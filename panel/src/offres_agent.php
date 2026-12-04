@@ -17,8 +17,8 @@ declare(strict_types=1);
  *                                 la conversion
  *   2 relances sans réponse       il vous demande d'appeler le client (3 jours après la seconde)
  *
- * Trois modes : Éteint (par défaut, comme le pilote de la boîte), Prépare (tout attend « Envoyer »), Relance seul (les deux
- * relances partent seules). Jamais seul : un prix, une remise, un produit, une conversion — l'envoi de l'offre et chaque
+ * Trois modes : Éteint, Prépare (tout attend « Envoyer » ; le mode par défaut depuis le 04/12/2026 : oaAllumerParDefaut),
+ * Relance seul (les deux relances partent seules). Jamais seul : un prix, une remise, un produit, une conversion — l'envoi de l'offre et chaque
  * réponse attendent le magasin, et la conversion reste son geste (« Convertir en commande », le jour et l'heure remplis).
  * Ce qui part seul part de 9 h à 19 h, jamais le dimanche, et plus rien à 2 jours de l'événement ; il s'arrête dès que le
  * client répond, ou que l'offre est convertie ou archivée. Ce que le magasin valide part tout de suite : c'est son geste.
@@ -548,11 +548,17 @@ function oaTourner(string $shop, array $c, ?int $now = null): array
     return $r;
 }
 
-/** L'horloge de la boîte (bmCron) : chaque magasin dont le Spécialiste vente est allumé. */
+/** L'horloge de la boîte (bmCron) : l'allumage par défaut (oaAllumerReseau), puis chaque magasin dont le Spécialiste vente est allumé. */
 function oaCron(): array
 {
     oaTables();
     $rapport = [];
+    if (function_exists('accesMagasins')) {
+        try {
+            $a = oaAllumerReseau(array_keys(accesMagasins()), static fn (string $s) => bmCompte($s), oaMaintenant());
+            if ($a) { $rapport['allumés par défaut'] = implode(', ', $a); }
+        } catch (Throwable $e) { $rapport['allumage par défaut'] = 'erreur : ' . $e->getMessage(); }
+    }
     foreach (Db::rows('SELECT shop_id FROM panel_offre_agent WHERE mode > 0') as $x) {
         $shop = (string) $x['shop_id'];
         $c = bmCompte($shop);
@@ -794,6 +800,13 @@ function oaEcrire(string $shop, array $c, array $b, ?int $now = null): array
 function oaModeEcrire(string $shop, int $mode, int $now, ?array $c = null): array
 {
     if (!isset(OA_MODES[$mode])) { return bmErreur(422, 'Ce mode n’existe pas.'); }
+    oaModePoser($shop, $mode, $now);
+    return ['ok' => true] + oaLire($shop, $now, $c);
+}
+
+/** Le mode en base, ses relances qui attendent, le jeton de l'horloge et le journal ($pourquoi : ajouté au journal). */
+function oaModePoser(string $shop, int $mode, int $now, string $pourquoi = ''): void
+{
     $avant = oaReglage($shop)['mode'];
     Db::exec('INSERT INTO panel_offre_agent (shop_id, mode, depuis, uidvalidity, dernier_uid, maj_le) VALUES (?, ?, ?, 0, 0, ?)'
         . ' ON DUPLICATE KEY UPDATE depuis = IF(VALUES(mode) > 0 AND mode = 0, VALUES(depuis), depuis), uidvalidity = IF(VALUES(mode) > 0 AND mode = 0, 0, uidvalidity),'
@@ -805,15 +818,44 @@ function oaModeEcrire(string $shop, int $mode, int $now, ?array $c = null): arra
         Db::exec('UPDATE panel_offre_suivi SET etat = ?, maj_le = ? WHERE shop_id = ? AND etat = ? AND etape IN (?, ?)', ['a_valider', oaSql($now), $shop, 'prevu', 'relance1', 'relance2']);
     }
     if ($mode > 0) { bmJeton(); }   // l'horloge a besoin de son jeton
-    if ($avant !== $mode) { journalAdd('Magasin ' . $shop, 'Offres', null, OA_POSTE['nom'] . ' : ' . OA_MODES[$avant] . ' → ' . OA_MODES[$mode]); }
-    return ['ok' => true] + oaLire($shop, $now, $c);
+    if ($avant !== $mode) { journalAdd('Magasin ' . $shop, 'Offres', null, OA_POSTE['nom'] . ' : ' . OA_MODES[$avant] . ' → ' . OA_MODES[$mode] . $pourquoi); }
+}
+
+/**
+ * Allumé par défaut (04/12/2026, Sam : « allume le Spécialiste vente dans les dashboards franchisés section offre » ; il
+ * était éteint par défaut) : un magasin qui n'a jamais choisi de mode — aucune ligne dans panel_offre_agent — passe en
+ * « Prépare, vous validez » dès que sa boîte est reliée. Rien ne part sans son « Envoyer » ; comme un allumage à la main, il
+ * part de maintenant (les offres créées avant ne sont pas envoyées, celles en cours ont leurs relances à valider). Un
+ * magasin qui a choisi « Éteint » le reste ; sans boîte, il ne peut rien et attend qu'elle soit reliée. Vrai s'il l'a allumé.
+ */
+const OA_MODE_DEFAUT = 1;
+
+function oaAllumerParDefaut(string $shop, int $now, ?array $c): bool
+{
+    if ($c === null || Db::row('SELECT shop_id FROM panel_offre_agent WHERE shop_id = ?', [$shop]) !== null) { return false; }
+    oaModePoser($shop, OA_MODE_DEFAUT, $now, ' (allumé par défaut)');
+    return true;
+}
+
+/** L'allumage par défaut, magasin par magasin ($compte : la boîte reliée d'un magasin, ou null). Rend les magasins allumés. */
+function oaAllumerReseau(array $shops, callable $compte, int $now): array
+{
+    $deja = array_flip(array_map(static fn ($r) => (string) $r['shop_id'], Db::rows('SELECT shop_id FROM panel_offre_agent')));
+    $allumes = [];
+    foreach ($shops as $shop) {
+        $shop = (string) $shop;
+        if ($shop === '' || isset($deja[$shop])) { continue; }
+        if (oaAllumerParDefaut($shop, $now, $compte($shop))) { $allumes[] = $shop; }
+    }
+    return $allumes;
 }
 
 /** Les routes /dashboard/boite/offres-suivi… (appelées par bmRoute, la boîte reliée et ouverte). */
 function oaRoute(string $method, string $sous, string $shop, array $c, array $b): ?array
 {
     oaTables();
-    if ($sous === '/offres-suivi') { return $method === 'POST' ? oaEcrire($shop, $c, $b) : oaLire($shop, null, $c); }
+    if ($sous === '/offres-suivi' && $method === 'POST') { return oaEcrire($shop, $c, $b); }
+    if ($sous === '/offres-suivi') { oaAllumerParDefaut($shop, oaMaintenant(), $c); return oaLire($shop, null, $c); }
     if ($method === 'GET' && $sous === '/offres-suivi/fil') { return oaFil($shop, (int) ($_GET['id'] ?? 0)); }
     return null;
 }

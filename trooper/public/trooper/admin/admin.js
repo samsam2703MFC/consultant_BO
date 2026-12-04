@@ -96,13 +96,13 @@
           <label class="champ">Tout le réseau ensemble, tablettes comprises (€/jour, 0 = fermé)<input type="number" min="0" step="0.5" id="b-fo-reseau" value="${esc((b.formateur || {}).reseau)}"></label>
           <button class="btn fonce" id="b-fo-ok">Enregistrer</button></div></div>
         <h2 style="margin-top:22px">Community manager des boutiques</h2>
-        <p class="aide">Dans « Créer un post » de chaque boutique. Par boutique et par mois : la boutique voit le montant montré ; le coût réel est ce montant divisé par le coefficient (100 € montrés, coefficient 2 : 50 € au plus).</p>
+        <p class="aide">Dans « Créer un post » de chaque boutique. Par boutique et par mois, ses conversations, la pub de ses posts et les textes de « Avec Trooper » : la boutique voit le montant montré ; le coût réel est ce montant divisé par le coefficient (500 € montrés, coefficient 5 : 100 € au plus).</p>
         <div class="carte"><div class="ligne">
           <label class="champ">Montré par boutique (€/mois, 0 = fermé)<input type="number" min="0" step="1" id="b-btq" value="${esc(b.boutique_mois)}"></label>
           <label class="champ">Coefficient (montré ÷ réel)<input type="number" min="1" step="0.1" id="b-coef" value="${esc(b.boutique_coef)}"></label>
           <button class="btn fonce" id="b-ok2">Enregistrer</button></div>
-          ${(b.boutiques || []).length ? `<table class="grille" style="margin-top:12px"><thead><tr><th>Boutique</th><th>Montré</th><th>Coût réel</th></tr></thead><tbody>${b.boutiques.map((x) =>
-            `<tr><td>${esc(x.nom || x.boutique)} <small class="aide">${esc(x.client)}</small></td><td${x.epuise ? ' style="color:#a33"' : ''}>${euros(x.depense)} <small>sur ${euros(x.budget)}</small></td><td>${euros(x.reel_depense)} <small>sur ${euros(x.reel_budget)}</small></td></tr>`).join('')}</tbody></table>`
+          ${(b.boutiques || []).length ? `<table class="grille" style="margin-top:12px"><thead><tr><th>Boutique</th><th>Montré</th><th>Coût réel</th><th title="Engagé pour la pub des posts, compris dans le coût réel">Dont pub</th></tr></thead><tbody>${b.boutiques.map((x) =>
+            `<tr><td>${esc(x.nom || x.boutique)} <small class="aide">${esc(x.client)}</small></td><td${x.epuise ? ' style="color:#a33"' : ''}>${euros(x.depense)} <small>sur ${euros(x.budget)}</small></td><td>${euros(x.reel_depense)} <small>sur ${euros(x.reel_budget)}</small></td><td>${euros(x.reel_pub || 0)}</td></tr>`).join('')}</tbody></table>`
             : '<p class="aide" style="margin:10px 0 0">Aucune boutique ce mois-ci.</p>'}</div>`;
     },
     postes() {

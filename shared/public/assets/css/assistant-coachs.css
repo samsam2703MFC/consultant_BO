@@ -11,7 +11,7 @@
 .ac-bloc{padding:12px 16px 14px;display:flex;flex-direction:column;gap:8px}
 .ac-bloc h4{margin:0;font-size:12px;font-weight:400;text-transform:uppercase;letter-spacing:.04em;color:var(--fi-2)}
 .ac-axe-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.ac-axe.fort{box-shadow:inset 3px 0 0 var(--color-primary)}
+.ac-axe.fort h4{color:var(--color-primary)}
 .ac-axe.non{opacity:.75}
 .ac-seg{display:inline-flex;background:var(--fi-fill);border-radius:8px;padding:2px}
 .ac-seg button{border:none;background:transparent;font:400 12px var(--font-ui);padding:4px 10px;border-radius:6px;color:var(--fi-2);cursor:pointer}

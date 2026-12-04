@@ -14135,7 +14135,7 @@ class App {
             + 'justify-content:center;font-size:12px;font-weight:400;color:#fff;background:' + (lv.couleur || '#B0792A'),
           rowSt: 'display:flex;gap:9px;padding:10px 13px;border-bottom:1px solid var(--color-border-tertiary);'
             + 'align-items:flex-start;cursor:pointer;'
-            + (sel === i ? 'background:rgba(141,29,44,0.045);box-shadow:inset 3px 0 0 var(--color-primary)' : ''),
+            + (sel === i ? 'background:rgba(141,29,44,0.07)' : ''),
           pick: () => this.zPatch({ zSel: i }),
           setTxt: e => this.zRepSet(i, 'txt', e.target.value),
           niveaux: this.zNiveaux().map(lv2 => ({ n: lv2.n, nom: court(lv2.nom), couleur: lv2.couleur,
@@ -14966,8 +14966,7 @@ class App {
         lvlSt: 'display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:400;border-radius:8px;padding:2px 9px 2px 4px;white-space:nowrap;background:' + l.couleur + '1f;color:' + l.couleur,
         lvlNumSt: 'width:15px;height:15px;border-radius:50%;color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;background:' + l.couleur,
         etat, etatSt: 'font-size:10.5px;font-weight:400;border-radius:8px;padding:2px 9px;background:' + etatC + '1f;color:' + etatC,
-        rowSt: 'display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--color-border-tertiary)'
-          + (g.ouvert ? ';border-left:3px solid ' + l.couleur : ''),
+        rowSt: 'display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--color-border-tertiary)',
         note: brouillon, majNote,
         vu: acte('vu', false), traiter: acte('traite', true), rouvrir: acte('nouveau', false)
       }; });

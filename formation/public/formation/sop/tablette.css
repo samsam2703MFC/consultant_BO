@@ -73,8 +73,8 @@ a{color:var(--accent)}
 .prog i{display:block;height:100%;background:var(--green);border-radius:4px}
 .prog i.att{background:var(--prize)}.prog i.pr{background:var(--accent)}
 .vide{padding:30px;text-align:center;color:var(--muted)}
-.erreur{background:rgba(179,38,30,.07);border-left:3px solid var(--danger);border-radius:8px;padding:10px 12px;color:var(--danger);margin-bottom:14px}
-.note{background:var(--prize-soft);border-left:3px solid var(--prize);border-radius:8px;padding:10px 12px;color:var(--prize-ink);margin-bottom:14px;font-size:12px}
+.erreur{background:rgba(179,38,30,.07);border-radius:8px;padding:10px 12px;color:var(--danger);margin-bottom:14px}
+.note{background:var(--prize-soft);border-radius:8px;padding:10px 12px;color:var(--prize-ink);margin-bottom:14px;font-size:12px}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:10px 18px;font-size:13px;z-index:50}
 .pied{margin-top:18px;font-size:11px;color:var(--muted);line-height:1.55}
 
@@ -108,7 +108,7 @@ a{color:var(--accent)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:12.5px}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0}
-.crit-box{background:rgba(179,38,30,.07);border-left:3px solid var(--danger);border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.5}
+.crit-box{background:rgba(179,38,30,.07);border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.5}
 .crit-box ul{margin:4px 0 0;padding-left:18px}
 .question{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--paper);margin-bottom:10px}
 .question b{display:block;font-size:13px;margin-bottom:4px}
@@ -336,7 +336,7 @@ textarea.in{min-height:64px;resize:vertical;line-height:1.45}
    le PIN du responsable les ouvre. L'or est celui du design system (--prize). */
 .tb-grp--res .sec-t{color:var(--prize)}
 .tb-grp--cons .sec-t{color:#7A5207}
-.tb-sop.res{border-color:var(--prize);box-shadow:inset 4px 0 0 var(--prize)}
+.tb-sop.res{border-color:var(--prize)}
 .tb-sop.res:hover{border-color:var(--prize)}
 .tb-sop.res .st{color:var(--prize);background:#F8EEDC;display:flex;align-items:center;justify-content:center}
 .tb-sop.res .x small{color:var(--prize)}

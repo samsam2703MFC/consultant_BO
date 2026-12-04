@@ -1,0 +1,63 @@
+{
+  "version": "2026-12-04",
+  "source": "Demande de Sam du 04/12/2026 : une sous-recette « Ganache Montée », 1 litre de crème fraîche pour 300 g de chocolat Callebaut 811, 50 g par bûche ; les recettes qui la reçoivent, d'après sa réponse du même jour : « Réveillon chocolat praliné et bûche chocolat praliné » (n° 631, et les deux bûches dont la pièce est la « Buche Chocolat & Praline » : n° 624 et n° 625). La mise en route et la procédure viennent de son mail « Testy » du 28/05/2026 (ganache montée de la tarte Kinder Bueno : un tiers de la crème bouillie et versée sur le chocolat, le reste ajouté froid, 12 heures au froid, puis montée), sans l'infusion de noisettes de ce mail. Rangée comme la sous-recette n° 632 (stockage, catégorie). Le prix du Callebaut 811, demandé le même jour, se donne au lancement (champ « prix », clé c811) : il n'est pas dans ce fichier.",
+  "sous_recette": {
+    "creer": {
+      "comme": 632
+    },
+    "nom": "Ganache Montée",
+    "rendement": 1300
+  },
+  "matieres": [
+    {
+      "cle": "creme",
+      "libelle": "Crème fraîche (1 litre)",
+      "quantite": 1000,
+      "id": 397,
+      "nom": "Crème debic 40 %",
+      "indices": [
+        "creme",
+        "debic"
+      ]
+    },
+    {
+      "cle": "c811",
+      "libelle": "Callets chocolat 811",
+      "quantite": 300,
+      "id": 502,
+      "nom": "Chocolat Callebaut 811",
+      "indices": [
+        "811"
+      ],
+      "remplacer_prix": true
+    }
+  ],
+  "etapes": [
+    "Mise en route, la veille : porter à ébullition un tiers de la crème (330 g).",
+    "Verser la crème bouillante sur le chocolat 811.",
+    "Ajouter le reste de la crème, froide (670 g).",
+    "Laisser refroidir 12 heures au frigo.",
+    "Le jour même : monter la ganache au fouet.",
+    "Compter 50 g de ganache montée par bûche."
+  ],
+  "recettes": [
+    {
+      "id": 631,
+      "nom": "Réveillon – Chocolat & Praliné",
+      "quantite": 50,
+      "etapes": false
+    },
+    {
+      "id": 624,
+      "nom": "Bûche Praliné & Noisettes – 4/6 personnes",
+      "quantite": 50,
+      "etapes": false
+    },
+    {
+      "id": 625,
+      "nom": "Bûche Praliné & Noisettes – Ind.",
+      "quantite": 50,
+      "etapes": false
+    }
+  ]
+}

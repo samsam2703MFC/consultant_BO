@@ -68,6 +68,66 @@
         </div>
     </div>
 
+    {# [465] B2 : tout ce que le kierownik a saisi sur la tablette (« Nowy produkt »), en lecture : le bureau vérifie, fixe
+       prix et TVA, puis « Wprowadź » (l'assistant reprend poids, sachet, carton et ingrédients). #}
+    {% set np = new_product ?? null %}
+    {% if np %}
+    {% set npPh = root ~ '/test-products/' ~ product.id ~ '/new-product-photos/' %}
+    <div class="card at-np" id="z-tabletu">
+        <div class="card-header d-flex flex-wrap align-items-center gap-2"><h4 class="card-title mb-0"><i class="bi bi-tablet"></i> Z tabletu : Nowy produkt</h4>
+            <span class="at-sub">{{ np.created_by ? 'zaczął(a) ' ~ np.created_by ~ ' · ' : '' }}{% if np.status == 'sent' %}wysłane do biura {{ np.sent_at|date('d.m.Y H:i') }}{{ np.sent_by ? ' (' ~ np.sent_by ~ ')' : '' }}{% else %}w trakcie na tablecie (zapisane {{ np.updated_at|date('d.m.Y H:i') }}){% endif %}</span>
+            {% if np.missing|length %}<span class="at-np-tag at-np-tag-warn">Brakuje : {{ np.missing|map(m => m.label)|join(', ') }}</span>{% else %}<span class="at-np-tag at-np-tag-ok">Komplet</span>{% endif %}
+        </div>
+        <div class="card-body pt-0">
+            <div class="at-np-grid">
+                <div class="at-np-main">
+                    {% if np.product.main_photo_id %}<a href="{{ npPh ~ np.product.main_photo_id }}" target="_blank" rel="noopener"><img src="{{ npPh ~ np.product.main_photo_id }}" alt="" loading="lazy"></a>{% else %}<div class="at-np-noph">bez zdjęcia</div>{% endif %}
+                    <small>Zdjęcie produktu (miniatura po wprowadzeniu)</small>
+                    {% if np.product.cut_photo_id %}<a href="{{ npPh ~ np.product.cut_photo_id }}" target="_blank" rel="noopener"><img src="{{ npPh ~ np.product.cut_photo_id }}" alt="" loading="lazy"></a><small>Przekrój</small>{% endif %}
+                </div>
+                <div>
+                    <dl class="at-np-dl">
+                        <dt>Nazwa</dt><dd>{{ np.name }}{% if np.name_fr %} <span class="text-muted">· FR : {{ np.name_fr }}</span>{% endif %}</dd>
+                        <dt>Kategoria</dt><dd>{{ np.product.category ? np.product.category.name : '—' }}</dd>
+                        <dt>Do sklepu jako</dt><dd>{{ np.product.bake_state_label ?? '—' }}</dd>
+                        <dt>Waga</dt><dd>po upieczeniu {{ (np.product.weight_g is null ? '—' : (np.product.weight_g)|number_format(1, ',', ' ')|replace({',0': ''})) }} g · przed upieczeniem {{ (np.product.weight_raw_g is null ? '—' : (np.product.weight_raw_g)|number_format(1, ',', ' ')|replace({',0': ''})) }} g</dd>
+                        <dt>Kontrola wagi</dt><dd>{% if np.quality.target_g is not null %}{{ (np.quality.target_g is null ? '—' : (np.quality.target_g)|number_format(1, ',', ' ')|replace({',0': ''})) }} g ± {{ (np.quality.tolerance_g ?? 0)|number_format(1, ',', ' ')|replace({',0': ''}) }} g{% else %}—{% endif %}</dd>
+                        <dt>Pakowanie</dt><dd>{% set pk = np.packaging %}{% if pk.ppb %}{{ pk.ppb }} szt. w opakowaniu{{ pk.pack_type_label ? ' (' ~ pk.pack_type_label ~ ')' : '' }} × {{ pk.bpc ?? '…' }} w kartonie{{ pk.ppc ? ' = ' ~ pk.ppc ~ ' szt./karton' : '' }}{% else %}—{% endif %}</dd>
+                        <dt>Blacha w sklepie</dt><dd>{% if pk.tray %}{{ pk.tray.name }} : sztuka {{ pk.piece_w_mm ?? '…' }} × {{ pk.piece_d_mm ?? '…' }} mm, odstęp {{ pk.gap_mm ?? 0 }} mm → <strong>{{ pk.per_tray ?? '…' }} szt. na blachę</strong>{{ pk.packs_per_tray ? ' = ' ~ pk.packs_per_tray ~ ' opak.' : '' }}{% else %}—{% endif %}</dd>
+                    </dl>
+                </div>
+            </div>
+            <h5 class="at-np-h">Receptura (zarób{{ np.recipe.yield_pcs is not null ? ' = ' ~ (np.recipe.yield_pcs is null ? '—' : (np.recipe.yield_pcs)|number_format(1, ',', ' ')|replace({',0': ''})) ~ ' szt.' : '' }})</h5>
+            {% if np.recipe.lines|length %}
+            <table class="table table-sm at-np-lines mb-2"><thead><tr><th>Składnik</th><th></th><th class="text-end">Ilość / zarób</th></tr></thead><tbody>
+                {% for l in np.recipe.lines %}<tr><td>{{ l.name }}</td><td class="text-muted">{{ l.kind == 'semi' ? 'półprodukt' : 'surowiec' }}</td><td class="text-end">{{ l.quantity|number_format(3, ',', ' ')|trim('0', 'right')|trim(',', 'right') }} {{ l.unit }}</td></tr>{% endfor %}
+            </tbody></table>
+            {% else %}<p class="text-muted">Brak składników.</p>{% endif %}
+            {% for block in [['Etapy receptury', np.recipe.steps], ['Wykończenie', np.product.finishing]] %}
+            {% if block[1]|length %}
+            <h5 class="at-np-h">{{ block[0] }}</h5>
+            <div class="at-np-steps">{% for s in block[1] %}
+                <figure>{% if s.photo_id %}<a href="{{ npPh ~ s.photo_id }}" target="_blank" rel="noopener"><img src="{{ npPh ~ s.photo_id }}" alt="" loading="lazy"></a>{% else %}<div class="at-np-noph">—</div>{% endif %}
+                    <figcaption><b class="at-np-no">{{ loop.index }}</b> {{ s.title }}
+                        <span class="at-np-clim">{% if s.temp_c is not null %}<span><i class="bi bi-thermometer-half"></i> {{ (s.temp_c is null ? '—' : (s.temp_c)|number_format(1, ',', ' ')|replace({',0': ''})) }} °C</span>{% endif %}{% if s.humidity_pct is not null %}<span><i class="bi bi-droplet"></i> {{ s.humidity_pct }} %</span>{% endif %}{% if s.minutes is not null %}<span><i class="bi bi-clock"></i> {{ s.minutes }} min</span>{% endif %}</span>
+                        {% if s.body %}<small>{{ s.body }}</small>{% endif %}</figcaption></figure>
+            {% endfor %}</div>
+            {% endif %}
+            {% endfor %}
+            {% if np.quality.good|length or np.quality.bad|length %}
+            <h5 class="at-np-h">Kontrola jakości : wzorce</h5>
+            <div class="at-np-steps">
+                {% for q in np.quality.good %}<figure class="good"><a href="{{ npPh ~ q.photo_id }}" target="_blank" rel="noopener"><img src="{{ npPh ~ q.photo_id }}" alt="" loading="lazy"></a><figcaption><span class="at-np-tag at-np-tag-ok">Dobry</span> {{ q.caption }}</figcaption></figure>{% endfor %}
+                {% for q in np.quality.bad %}<figure class="bad"><a href="{{ npPh ~ q.photo_id }}" target="_blank" rel="noopener"><img src="{{ npPh ~ q.photo_id }}" alt="" loading="lazy"></a><figcaption><span class="at-np-tag at-np-tag-bad">Niedobry</span> {{ q.reason_label ?? '' }}{% if q.caption %} — {{ q.caption }}{% endif %}</figcaption></figure>{% endfor %}
+            </div>
+            {% endif %}
+            {% if np.launched %}<p class="at-np-foot mb-0"><i class="bi bi-check2-circle"></i> Wprowadzony : etapy, wykończenie i wzorce są w instrukcji receptury produktu (do zatwierdzenia w « Instrukcja receptury »).</p>
+            {% else %}<p class="at-np-foot mb-0"><i class="bi bi-info-circle"></i> « Wprowadź » : kreator wpisze nazwę, kategorię, wagę, opakowanie i składniki zarobu (przeliczone na 1 karton) — ustaw cenę i VAT. Etapy, zdjęcia i wzorce trafią do instrukcji receptury, zdjęcie produktu do miniatury.
+                Blachy sklepów : <a href="{{ root }}/recipe-instructions/trays">ustawienia</a>.</p>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+
     {# Karta technologiczna z filmu i prognoza sprzedaży [196]. #}
     {% if card and card.card %}
     <div class="card at-devcard">
@@ -304,6 +364,27 @@
 
 {% block scripts %}
 {% include "page_components/ajax_helpers.twig" %}
+{# [465] B2 : bloc « Z tabletu » — rectangles arrondis seulement (pas de pastilles ni de cercles). #}
+<style>
+.at-np-grid{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;margin-bottom:6px}
+.at-np-main{display:flex;flex-direction:column;gap:4px}.at-np-main img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block}
+.at-np-main small{color:#8a847b;font-size:11.5px;margin-bottom:6px}
+.at-np-noph{display:grid;place-items:center;aspect-ratio:4/3;border:1.5px dashed #cdbfae;border-radius:10px;color:#9a8b78;font-size:12px;background:#faf7f4}
+.at-np-dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 12px;margin:0;font-size:13.5px}.at-np-dl dt{font-weight:500;color:#8a847b}.at-np-dl dd{margin:0}
+.at-np-h{font-size:14.5px;margin:14px 0 8px}
+.at-np-lines td,.at-np-lines th{font-size:13px}
+.at-np-steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.at-np-steps figure{margin:0;border:1px solid var(--at-line,#e6e0d8);border-radius:10px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.at-np-steps img,.at-np-steps .at-np-noph{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border-radius:0;border:0}
+.at-np-steps figure.good{border-color:#bfe0cb}.at-np-steps figure.bad{border-color:#f3c9c3}
+.at-np-steps figcaption{padding:8px 10px;font-size:12.5px;display:flex;flex-direction:column;gap:4px}.at-np-steps figcaption small{color:#5c5852}
+.at-np-no{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:6px;background:#8a1c2b;color:#fff;font-size:12px;margin-right:4px}
+.at-np-clim{display:flex;flex-wrap:wrap;gap:6px}.at-np-clim span{background:#f1ece4;border-radius:6px;padding:1px 7px;font-size:11.5px}
+.at-np-tag{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600}
+.at-np-tag-ok{background:#e6f4ea;color:#2e7d4f}.at-np-tag-warn{background:#fff4dc;color:#8a5a00}.at-np-tag-bad{background:#fbe9e7;color:#b3261e}
+.at-np-foot{margin-top:12px;font-size:12.5px;color:#5c5852}
+@media (max-width: 767.98px){.at-np-grid{grid-template-columns:1fr}.at-np-dl{grid-template-columns:1fr}}
+</style>
 <script>
 (function () {
     const id = {{ product.id }};

@@ -17,7 +17,8 @@ body { background: var(--paper); }
 .ca-msg.warn { background: var(--prize-soft); border-color: #EBD3A8; color: var(--prize-ink); }
 
 .kpi-row { background: #fff; border: 1px solid var(--line); border-radius: 12px; margin: 0 0 16px; }
-.kpi.stop { border-left-color: var(--stop); } .kpi.warn { border-left-color: var(--prize); } .kpi.ok { border-left-color: var(--green); }
+/* jamais de bande sur le bord d'une vignette (04/12/2026) : l'état se dit par la couleur du chiffre */
+.kpi.stop .kpi__value { color: var(--stop); } .kpi.warn .kpi__value { color: var(--prize-ink, #8a5200); } .kpi.ok .kpi__value { color: var(--green); }
 .kpi__value small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
 .ca-body h2 { font-size: .95rem; font-weight: 400; margin: 0 0 .5rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .blk { margin: 0 0 16px; }
@@ -144,8 +145,8 @@ table.rp .rp-g th small { color: var(--muted); font-size: 10.5px; }
 table.rp .cs { border-left: 1px solid var(--line); }
 table.rp tr.rp-l { cursor: pointer; }
 table.rp tr.rp-l:hover td { background: var(--table-head); }
-table.rp tr.rp-l.stop td:first-child { box-shadow: inset 3px 0 0 var(--stop); }
-table.rp tr.rp-l.warn td:first-child { box-shadow: inset 3px 0 0 var(--prize); }
+table.rp tr.rp-l.stop td:first-child { color: var(--stop); }
+table.rp tr.rp-l.warn td:first-child { color: var(--prize-ink, #8a5200); }
 table.rp .rp-j small { display: inline; margin-left: 6px; font-size: 10px; color: var(--faint); }
 table.rp td small { display: block; font-size: 10.5px; color: var(--muted); }
 table.rp td.x, table.rp td .x { color: var(--stop); font-weight: 700; }

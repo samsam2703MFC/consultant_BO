@@ -155,9 +155,19 @@ verifie('une question du réseau n’est jamais à faire pour le magasin', agtAF
 verifie('chaque page nommée par une règle est une page du dashboard', (static function (): bool {
     $js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
     $vues = array_merge(array_column(array_filter(AGT_ACTIONS), 1), array_column(array_filter(AGT_ACTIONS_OUINON), 1), array_column(AGT_ROUTES, 0));
-    foreach (array_unique($vues) as $v) { if (!preg_match("/\\['" . preg_quote($v, '/') . "', '/", $js)) { echo "      page inconnue : $v\n"; return false; } }
+    $rx = (string) file_get_contents(__DIR__ . '/../public/dashboard/reseaux.js');
+    foreach (array_unique($vues) as $v) {
+        [$v, $onglet] = explode(':', $v, 2) + [1 => ''];
+        if (!preg_match("/\\['" . preg_quote($v, '/') . "', '/", $js)) { echo "      page inconnue : $v\n"; return false; }
+        // « social:publier » : l'onglet est une page de l'espace boutique que reseaux.js sait ouvrir
+        if ($onglet !== '' && ($v !== 'social' || !preg_match('/CLE_DE_PAGE = \{[^}]*\b' . preg_quote($onglet, '/') . ": '/", $rx))) { echo "      onglet inconnu : $v:$onglet\n"; return false; }
+    }
     return true;
 })());
+$cm = agtAFaire([q('j:posts-quota', 'Posts de la semaine : 0 % du quota', 0.0, 5, ['unite' => '% du quota', 'normale' => 75, 'source' => 'social'])]);
+verifie('le community manager qui demande les posts envoie droit sur l’onglet « Créer un post » des Réseaux sociaux', $cm[0]['faire'] === 'Publier les posts de la semaine' && $cm[0]['vue'] === 'social:publier' && $cm[0]['bouton'] === 'Créer un post', json_encode($cm, JSON_UNESCAPED_UNICODE));
+verifie('… et le dashboard sait le faire : la page, puis son onglet, dit une fois au module des Réseaux sociaux', str_contains($js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js'), "split(':')")
+    && str_contains($js, "if (vue === 'social') { S.rxPage = intention && intention.onglet") && str_contains($js, 'racine(S.shop, { apiBase: API, page })'));
 
 echo "Ce qui part au navigateur\n";
 $P = agtPublic($E);
@@ -203,6 +213,13 @@ verifie('qui il est, ce qu’il suit, son humeur pour CE magasin et le ton qui v
 verifie('ce qu’il a mesuré, en % de l’objectif', str_contains($p, '- 13 tâches obligatoires d\'hier pas faites : 0 % de l\'objectif') && str_contains($p, 'aucun chiffre absent'), $p);
 $p = agtPersona(agtChoisir('acheteur', 'x', 2, $troop));
 verifie('l’humeur du réseau n’est pas reprochée au magasin', str_contains($p, 'pour le réseau') && str_contains($p, 'ne le lui reproche pas') && str_contains($p, '(chiffre du réseau)'), $p);
+// Face à UN magasin, l'agent ne dit jamais « chaque magasin » (04/12/2026, Sam) : la consigne au modèle, et les textes du module
+verifie('la consigne au modèle : l’agent de CE magasin, « votre magasin », jamais « chaque magasin »', str_contains($p, "l'agent de CE magasin") && str_contains($p, 'jamais « chaque magasin »'), $p);
+$textes = [];
+array_walk_recursive($E, static function ($v) use (&$textes): void { if (is_string($v)) { $textes[] = $v; } });
+foreach ([AGT_AGENTS, AGT_ACTIONS, AGT_ACTIONS_OUINON, AGT_ROUTES] as $c) { array_walk_recursive($c, static function ($v) use (&$textes): void { if (is_string($v)) { $textes[] = $v; } }); }
+$fautes = array_values(array_filter($textes, static fn ($t) => preg_match('/chaque\s+(?:magasin|boutique)|(?:magasin|boutique)\s+par\s+(?:magasin|boutique)|\bpar\s+(?:magasin|boutique)\b/iu', $t)));
+verifie('aucun texte de l’équipe rendue au dashboard ni des règles du module (' . count($textes) . ') ne dit « chaque magasin » ni « par magasin »', count($textes) > 100 && $fautes === [], implode(' | ', array_slice($fautes, 0, 6)));
 
 echo "L'appel au modèle\n";
 $appels = [];

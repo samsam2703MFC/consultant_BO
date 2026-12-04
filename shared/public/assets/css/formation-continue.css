@@ -31,7 +31,7 @@
 .fcc-cats button{border:1px solid var(--color-border-tertiary);background:#fff;border-radius:8px;padding:4px 9px;font:inherit;font-size:12px;color:var(--muted-2);cursor:pointer}
 .fcc-cats button.on{background:var(--accent);border-color:var(--accent);color:#fff}.fcc-cats button i{font-style:normal;opacity:.7}
 .fcc-l{display:flex;align-items:center;gap:10px;width:100%;padding:8px 14px;border:0;border-bottom:1px solid var(--color-border-tertiary);background:#fff;font:inherit;text-align:left;cursor:pointer;color:var(--color-text)}
-.fcc-l.on{background:#F6EDEE;box-shadow:inset 3px 0 0 var(--accent)}
+.fcc-l.on{background:#F6EDEE}.fcc-l.on .c b{color:var(--accent)}
 .fcc-l .c{flex:1;min-width:0}.fcc-l .c b{display:block;font-weight:400;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fcc-l .c small{display:block;font-size:11px;color:var(--color-text-muted);margin-top:2px}
 .fcc-l .s{width:92px;flex:0 0 auto}.fcc-l .e{width:46px;flex:0 0 auto;font-size:12px;color:var(--muted-2)}.fcc-l .e.ret{color:var(--stop)}
 .fcc-avenir{padding:10px 14px;font-size:11.5px;color:var(--color-text-muted)}
@@ -40,7 +40,7 @@
 .fcc-sec{padding:12px 16px;border-bottom:1px solid var(--color-border-tertiary)}.fcc-sec:last-child{border-bottom:0}
 .fcc-st-t{display:flex;align-items:center;gap:8px;margin-bottom:8px}.fcc-st-t .n{width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:11.5px;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
 .fcc-st-t b{font-weight:400;font-size:14px}.fcc-st-t i{margin-left:auto;font-style:normal;font-size:11.5px;color:var(--color-text-muted)}
-.fcc-diff{font-size:12px;line-height:1.5;border-left:3px solid #F2C9A0;background:#FFF8F1;padding:8px 10px;border-radius:0 8px 8px 0;margin:0 0 8px}
+.fcc-diff{font-size:12px;line-height:1.5;background:#FFF8F1;padding:8px 10px;border-radius:8px;margin:0 0 8px}
 .fcc-diff s{color:var(--color-text-muted)}.fcc-diff b{color:var(--accent);font-weight:700}
 .fcc-cont{font-size:12px;margin:0 0 8px}.fcc-cont summary{cursor:pointer;color:var(--accent)}
 .fcc-et{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--color-border-tertiary)}.fcc-et span{width:18px;color:var(--color-text-muted)}.fcc-et b{display:block;font-weight:400}.fcc-et.crit span{color:var(--accent)}

@@ -34,7 +34,7 @@
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <a class="btn btn-sm btn-outline-dark" href="{{ base }}/edit"><i class="bi bi-pencil"></i> Edytuj recepturę</a>
-                <a class="btn btn-sm btn-outline-secondary" href="{{ root }}/recipes/{{ recipe.id }}/preparation-steps"><i class="bi bi-list-ol"></i> Instrukcja</a>
+                {% if can_see('/recipe-instructions/' ~ recipe.id) %}<a class="btn btn-sm btn-outline-secondary" href="{{ root }}/recipe-instructions/{{ recipe.id }}" title="Etapy ze zdjęciami i wzorce jakości (tablet)"><i class="bi bi-list-ol"></i> Instrukcja</a>{% endif %}
                 <a class="btn btn-sm btn-outline-secondary" href="{{ root }}/recipes/{{ recipe.id }}/history" title="Wersje « obowiązuje od » i koszt surowców miesiąc po miesiącu"><i class="bi bi-clock-history"></i> Historia</a>
                 {% if product %}
                     <a class="btn btn-sm btn-outline-secondary" href="{{ root }}/workshop/products#/product/{{ product.id }}"><i class="bi bi-card-text"></i> Karta produktu</a>
@@ -82,7 +82,7 @@
                 {% if saved.problems %}<div class="text-danger mt-1">{% for p in saved.problems %}{{ p }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
                 {% if saved.new %}<div class="mt-1">Do uzupełnienia :
                     {% if missing %}<a href="{{ root }}/materials/{{ missing[0].id }}/edit">ceny surowców bez ceny ({{ missing|length }})</a> · {% endif %}
-                    <a href="{{ root }}/recipes/{{ recipe.id }}/preparation-steps">zdjęcia i kolejność kroków</a>
+                    <a href="{{ root }}/recipe-instructions/{{ recipe.id }}">instrukcja : etapy ze zdjęciami</a>
                     {% if kind == 'product' and product %} · <a href="{{ root }}/workshop/products#/product/{{ product.id }}">karta produktu « {{ product.name }} » (grupa, wypiek, cena)</a>{% elseif kind != 'product' %} · <a href="{{ root }}/recipes">użyj w recepturze produktu</a>{% endif %}</div>{% endif %}
             </div>
         </div>

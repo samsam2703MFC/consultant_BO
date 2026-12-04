@@ -73,7 +73,7 @@
 .sf-ac{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .sf-ac table{border-collapse:collapse;width:100%;min-width:0;table-layout:fixed;font-size:13px;line-height:1.45}
 .sf-ac .c0{width:13%}
-.sf-ac thead th{text-align:left;vertical-align:top;padding:16px 14px 12px;border-bottom:3px solid var(--c, var(--line));font-weight:400;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);background:#fff}
+.sf-ac thead th{text-align:left;vertical-align:top;padding:16px 14px 12px;border-bottom:1px solid var(--line);font-weight:400;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);background:#fff}
 .sf-ac-ic{display:flex;width:38px;height:38px;border-radius:11px;align-items:center;justify-content:center;margin-bottom:8px;color:var(--en);background:var(--fd)}
 .sf-ac-ic.ct{outline:1.5px solid var(--en);outline-offset:-1.5px}
 .sf-ac thead th.ct{border-bottom-style:dashed}
@@ -121,8 +121,8 @@
   .sf-l{padding:11px 14px}.sf-l .ph{width:54px;height:42px}
   .sf-ac{display:none}
   .sf-cartes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .sf-carte{display:flex;flex-direction:column;gap:4px;text-align:left;background:#fff;border:1px solid var(--line);border-top:3px solid var(--c);border-radius:12px;padding:12px;font:inherit;color:var(--ink);cursor:pointer}
+  .sf-carte{display:flex;flex-direction:column;gap:4px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;color:var(--ink);cursor:pointer}
   .sf-carte b{font-weight:400;font-size:15px}.sf-carte span:not(.mot){font-size:11.5px;color:var(--muted);line-height:1.4}.sf-carte small{font-size:11px;color:var(--muted)}
-  .sf-carte.ct{border-top-style:dashed}
+  .sf-carte.ct{border-style:dashed}
   .sf-tir{width:100vw}.sf-et img{width:84px;height:64px}
 }

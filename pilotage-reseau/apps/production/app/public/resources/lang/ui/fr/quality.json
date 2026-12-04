@@ -81,7 +81,7 @@
   "pad_ok": "OK",
   "appearance_title": "Aspect",
   "app_good": "Bon",
-  "app_bad": "Mauvais",
+  "app_bad": "Pas bon",
   "photo": "Photo",
   "photo_ok": "Photo enregistrée.",
   "lots_title": "Sacs de ce lot",
@@ -253,5 +253,11 @@
   "cold_already": "déjà ici",
   "cold_added": "Ajouté : {name}.",
   "cold_remove": "N'est plus ici — retirer",
-  "cold_removed": "Retiré de ce lieu : {name}."
+  "cold_removed": "Retiré de ce lieu : {name}.",
+  "refs_title": "À quoi ça doit ressembler",
+  "ref_good": "Bon",
+  "ref_bad": "Pas bon",
+  "reason_why": "Pourquoi ?",
+  "reason_needed": "Choisissez la raison, puis enregistrez.",
+  "refs_close": "Fermer"
 }

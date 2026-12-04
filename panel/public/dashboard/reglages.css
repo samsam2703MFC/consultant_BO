@@ -41,7 +41,6 @@
 .rgl-copies { font-size: 12px; margin-bottom: 8px; }
 .rgl-corps { white-space: pre-wrap; margin-bottom: 10px; }
 .rgl-corps:last-child { margin-bottom: 0; }
-.rgl-mien { border-left: 2px solid var(--prize-ink); padding-left: 10px; }
 .rgl-moi .rgl-nom { font-size: 18px; color: var(--ink); margin-bottom: 2px; }
 .rgl-licence b { font-weight: 600; }
 .rgl .cai-ok { color: var(--green); }

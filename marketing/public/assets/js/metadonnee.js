@@ -99,7 +99,7 @@
 .md .t td{padding:8px;border-bottom:1px solid var(--color-border-tertiary);vertical-align:middle;font-size:12.5px}
 .md .t td small{display:block;color:var(--color-text-muted);font-size:11px;margin-top:2px}
 .md .t tr.on>td{background:#FBF4F0}
-.md .t tr.on>td:first-child{box-shadow:inset 3px 0 0 var(--color-primary)}
+.md .t tr.on>td:first-child{color:var(--color-primary)}
 .md .t tr.neuf>td{background:#FFF8EC}
 .md .t tr.gp>td{background:#F5F1EB;font-weight:400;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-text-muted);padding:7px 8px}
 .md .t tr.clic{cursor:pointer}

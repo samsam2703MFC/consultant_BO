@@ -632,7 +632,7 @@
             api('GET', '/kiosk/complaints/summary').catch(() => null)]);
         if (session !== s || !s) return;
         s.machines = machines ? machines.machines.length : 0;
-        s.dev = dev ? dev.products.length : 0;
+        s.dev = devCount(dev);
         // Zakładka Reklamacje : gdy grupa miała reklamacje przyjęte przez biuro w ostatnich 12 miesiącach.
         s.complaints = complaints ? complaints.year : 0;
         const bar = el.querySelector('.kiosk-tabs:not(.is-home)');
@@ -799,7 +799,7 @@
             let machines, dev;
             [me, machines, dev] = await Promise.all([api('GET', '/kiosk/me', undefined, true), api('GET', '/kiosk/machines', undefined, true).catch(() => null),
                 api('GET', '/kiosk/development', undefined, true).catch(() => null)]);
-            if (session) { session.machines = machines ? machines.machines.length : 0; session.dev = dev ? dev.products.length : 0; }
+            if (session) { session.machines = machines ? machines.machines.length : 0; session.dev = devCount(dev); }
         } catch (err) { if (!err.code) toast(err.message, true); return; }
         idleSeconds = me.idle_logout_s || 45;
         resetIdle();
@@ -2233,7 +2233,8 @@
         document.body.appendChild(box);
     }
 
-    async function renderRecipe(id, component) {
+    // [465] stay : retour depuis l'instruction (sans la rouvrir d'elle-même).
+    async function renderRecipe(id, component, stay) {
         longIdle = true;
         resetIdle();
         let r;
@@ -2270,6 +2271,7 @@
                     <div class="kiosk-row kiosk-rec-presets" data-presets>${presets.map(p => `<button type="button" class="kiosk-btn" data-f="${p.f}">${esc(p.label)}</button>`).join('')}
                         <label class="kiosk-rec-custom">${esc(customLabel)}<input data-custom inputmode="decimal"></label></div>
                     <p class="kiosk-status" data-rec-for></p></div></section>
+            <div data-instr></div>
             ${media.steps.length ? `<section class="kiosk-card"><h2>${icon('camera')} ${esc(t('rec_steps_photos'))}</h2><div class="kiosk-rec-stepgrid">${media.steps.map(st =>
                 `<figure class="kiosk-rec-step">${st.src ? `<img src="${st.src}" alt="" data-zoom>` : `<div class="kiosk-rec-step-empty">${icon('image')}</div>`}
                     <figcaption><span class="kiosk-rec-stepno">${st.no}</span><span>${esc(st.text)}</span></figcaption></figure>`).join('')}</div></section>` : ''}
@@ -2297,6 +2299,9 @@
         });
         mark();
         draw();
+        // [465] Instrukcja receptury (kiosk-instruction.js) : krok po kroku (wersja zatwierdzona), « Nagraj instrukcję ».
+        if (window.tfbKioskInstruction && r.tree) window.tfbKioskInstruction.mount(el.querySelector('[data-instr]'), instrKit, {recipeId: r.tree.recipe_id,
+            forLabel: () => (el.querySelector('[data-rec-for]') || {}).textContent || '', back: () => renderRecipe(id, component, true), auto: !stay});
     }
 
     // --- Nowe produkty : rozwój od pomysłu do wprowadzenia. Test (zdjęcia, ilość, wynik, co zmienić) i receptura
@@ -2309,13 +2314,17 @@
     const devProgress = (dev) => dev.step ? `<span class="kiosk-dev-progress" aria-hidden="true"><span style="width:${Math.round(dev.step / dev.steps * 100)}%"></span></span>` : '';
     const devNext = (dev) => dev.next ? `<span class="kiosk-dev-next ${dev.next.kind === 'office' ? '' : 'is-action'}">${icon(NEXT_ICON[dev.next.kind], 'is-sm')} ${esc(dev.next.label)}</span>` : '';
 
+    // [465] B2 : « Nowy produkt » (kiosk-newproduct.js) pour qui a le droit « recipe_instructions » — l'onglet compte alors.
+    const devCount = (d) => d ? d.products.length + (d.new_product && d.new_product.allowed ? 1 : 0) : 0;
+    const npCore = () => Object.assign({}, hala, {header, tabs, zoom, renderDev});
     async function renderDev(message) {
         longIdle = true;
         resetIdle();
         let d;
         try { d = await api('GET', '/kiosk/development', undefined, true); } catch (err) { if (!err.code || err.code === 'DEVICE_WITHOUT_GROUP') toast(err.message, true); return; }
-        if (session) session.dev = d.products.length;
-        el.innerHTML = personHeader() + tabs('dev') + `
+        if (session) session.dev = devCount(d);
+        const np = window.tfbNewProduct && d.new_product && d.new_product.allowed;
+        el.innerHTML = personHeader() + tabs('dev') + `${np ? '<div data-np-home></div>' : ''}
             <section class="kiosk-card"><h2>${esc(t('dev_title'))}</h2><p class="kiosk-muted">${esc(t('dev_help'))}</p></section>
             ${d.products.length ? `<div class="kiosk-recipe-grid">${d.products.map(p => `<button type="button" class="kiosk-card kiosk-recipe-tile kiosk-dev-tile" data-dev="${p.id}">
                 <span class="kiosk-dev-stage">${esc(p.dev.stage_label)}</span>
@@ -2326,6 +2335,7 @@
                 : `<section class="kiosk-card"><p class="kiosk-muted">${esc(t('dev_none'))}</p></section>`}`;
         if (message) toast(message);
         el.querySelectorAll('[data-dev]').forEach(b => b.addEventListener('click', () => renderDevProduct(Number(b.dataset.dev))));
+        if (np) window.tfbNewProduct.mount(npCore(), el.querySelector('[data-np-home]'), d.new_product);
     }
 
     async function renderDevProduct(id, message) {
@@ -2903,6 +2913,7 @@
     let scanning = null; // {stream, timer, card}
 
     function stopScan() {
+        if (window.tfbKioskInstruction) window.tfbKioskInstruction.stop(); // [465] kamera « Nagraj instrukcję »
         if (!scanning) return;
         const s = scanning;
         scanning = null;
@@ -3057,6 +3068,8 @@
         resetIdle, logout, openTab, renderHome, renderBatch: (id) => renderBatch(id),
         setLongIdle: (v) => { longIdle = !!v; resetIdle(); },
     };
+    // [465] Instrukcje receptur (kiosk-instruction.js) : mêmes outils.
+    const instrKit = {el, root, api, esc, icon, toast, resetIdle, lang: () => lang, session: () => session};
     // Stockage « persistant » : le navigateur ne l'efface plus de lui-même (manque de place, inactivité).
     function persist() {
         try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* non pris en charge */ }

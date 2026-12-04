@@ -16,6 +16,7 @@ defined('TROOPER') || exit;
 const TR_FONCTIONS = [
     'kpi_magasins'   => ['KPI de ses magasins', "Ventes, objectifs, tendances, plannings et classements des magasins de la personne (par l'ERP, avec SES droits)", ['erp_mes_magasins'], false],
     'commandes'      => ['Commandes', "Les commandes de ses magasins (lecture ; une commande passée l'est après confirmation à l'écran)", ['erp_mes_magasins'], false],
+    'recettes'       => ['Recettes des produits', "La recette d'un produit de ses magasins pour un nombre de pièces : ingrédients multipliés, étapes, allergènes (par l'ERP, avec SES droits ; le coût matière reste au siège)", ['recette_produit'], false],
     'graphiques'     => ['Graphiques', 'Courbes, barres, camemberts dans la bulle', ['graphique'], false],
     'web'            => ['Recherche web', 'Chercher et lire des pages sur internet', ['web_search', 'web_fetch'], false],
     'formation_lire' => ['Formation (lecture)', 'Le Manuel du réseau, les SOP, les formations, les vidéos de la Médiathèque ; les examens et le suivi des personnes au siège seulement (le Formateur du catalogue des manuels : src/formateur.php)', ['formation_lire', 'videos_chercher'], false],

@@ -347,6 +347,8 @@
     if (vue === 'factures') { S.facOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'rapports') { S.rptOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'boutique') { S.btqOng = intention && intention.onglet ? intention.onglet : null; }
+    // Un agent de l'Assistant IA envoie droit sur un onglet des Réseaux sociaux (« Créer un post », 04/12/2026) : dit une fois à reseaux.js.
+    if (vue === 'social') { S.rxPage = intention && intention.onglet ? intention.onglet : null; S.intention = null; }
     if (vue === 'assistance') { S.asOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'reglages') { S.rgOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'marketing') { S.mkLocales = !!(intention && intention.onglet === 'campagnes'); }
@@ -6507,7 +6509,8 @@
     // L'origine de la question part avec elle (gardée au cockpit, pour décider des agents spécialisés).
     b.querySelectorAll('[data-iaq]:not([data-iamode])').forEach(e => e.addEventListener('click', () => iaDemander(e.dataset.iaq, null, e.classList.contains('ia-tq') ? 'tuile' : 'liste')));
     b.querySelectorAll('[data-iaagent]').forEach(e => e.addEventListener('click', () => { IA.agent = IA.agent === e.dataset.iaagent ? '' : e.dataset.iaagent; iaRendre(); }));
-    b.querySelectorAll('[data-agaller]').forEach(e => e.addEventListener('click', () => { if (IA.ouvert) { iaFermer(); } allerVers(e.dataset.agaller); }));
+    // « social:publier » : la page, puis son onglet
+    b.querySelectorAll('[data-agaller]').forEach(e => e.addEventListener('click', () => { const [vue, onglet] = String(e.dataset.agaller).split(':'); if (IA.ouvert) { iaFermer(); } allerVers(vue, onglet ? { onglet } : null); }));
     b.querySelectorAll('[data-iaaller]').forEach(e => e.addEventListener('click', () => iaAller(e.dataset.iaaller)));
     b.querySelectorAll('[data-iavue]').forEach(e => e.addEventListener('click', () => { IA.vues[e.dataset.iavue] = e.dataset.v; iaRendre(); }));
     b.querySelectorAll('[data-iacsv]').forEach(e => e.addEventListener('click', () => { const v = IA.reg[e.dataset.iacsv]; if (v) { iaCsv(v); } }));
@@ -8422,6 +8425,8 @@
     ['reclamation', 'hors', 'Hors produit'],
     ['boutique', 'reglages', 'Réglages'], ['boutique', 'paiements', 'Paiements'],
     ['catalogue', 'supports', 'Supports marketing'],
+    ['social', 'publier', 'Créer un post'], ['social', 'calendrier', 'Calendrier'], ['social', 'commentaires', 'Commentaires'], ['social', 'messages', 'Messages privés'],
+    ['social', 'avis-google', 'Avis Google'], ['social', 'operations', 'Publicités et opérations'], ['social', 'instagram', 'Grille Instagram'],
     ['assistance', 'demandes', 'Mes demandes'], ['assistance', 'reseau', 'Demandes au réseau'], ['assistance', 'consultants', 'Consultants'],
     ['assistance', 'reunions', 'Réunions'], ['assistance', 'savoir', 'Base de connaissance'],
     ['reglages', 'appareils', 'Appareils'], ['reglages', 'etiquettes', 'Imprimante d’étiquettes'], ['reglages', 'vente', 'Paramètres de vente'],
@@ -8846,9 +8851,11 @@
     let n = document.getElementById('db-reseaux');
     if (!on) { if (n) { n.hidden = true; } return; }
     if (!window.DashReseaux) { return; }
-    if (!n) { n = document.createElement('div'); n.id = 'db-reseaux'; $.insertAdjacentElement('afterend', n); n.appendChild(window.DashReseaux.racine(S.shop, { apiBase: API })); }
+    // l'onglet demandé par allerVers n'est dit qu'une fois : ensuite, c'est le franchisé qui choisit ses onglets
+    const page = S.rxPage || null; S.rxPage = null;
+    if (!n) { n = document.createElement('div'); n.id = 'db-reseaux'; $.insertAdjacentElement('afterend', n); n.appendChild(window.DashReseaux.racine(S.shop, { apiBase: API, page })); }
     n.hidden = false;
-    window.DashReseaux.racine(S.shop, { apiBase: API });
+    window.DashReseaux.racine(S.shop, { apiBase: API, page });
   }
   /* --- Production (03/12/2026, étape 1 du transfert de TF Buddy, maquette docs/maquettes/rail-transfert-tfb/ validée :
    * « B, reprendre, 3 ok 4 ok ») : l'application /production du magasin entre dans le rail, sous La journée. Ses quatre

@@ -52,7 +52,7 @@
 .pt-ligne { min-height: 42px; padding-top: 5px; padding-bottom: 5px; border-bottom: 1px solid var(--row-line); color: var(--ink);
   text-decoration: none; font-size: 13px; }
 a.pt-ligne:hover { background: var(--table-head); }
-.pt-ligne.is-sel { background: rgba(141, 29, 44, 0.06); box-shadow: inset 3px 0 0 var(--accent); }
+.pt-ligne.is-sel { background: rgba(141, 29, 44, 0.06); color: var(--accent); }
 .pt-ligne small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
 .pt-grp { display: flex; gap: 8px; padding: 12px 14px 6px; color: var(--muted); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; }
 .pt-grp i { font-style: normal; color: var(--faint); }
@@ -146,7 +146,7 @@ a.pt-it:hover .pt-it__tx { color: var(--accent); }
   text-decoration: none; font-size: 13px; }
 .pt-lp .pt-it__cd { flex: 0 0 30px; }
 .pt-lp:hover { background: var(--table-head); }
-.pt-lp.is-sel { background: rgba(141, 29, 44, 0.06); box-shadow: inset 3px 0 0 var(--accent); color: var(--accent); }
+.pt-lp.is-sel { background: rgba(141, 29, 44, 0.06); color: var(--accent); }
 .pt-lp__n { margin-left: auto; font-size: 11.5px; color: var(--muted); }
 .pt-hdp { display: flex; align-items: flex-end; gap: 12px; margin: 0 0 12px; }
 .pt-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

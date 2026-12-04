@@ -94,10 +94,11 @@ body.pf-emb{background:transparent}
 
 /* Tuiles */
 .pf-tuiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px}
-.pf-tuiles>div{background:#fff;border:1px solid var(--pf-trait);border-radius:12px;padding:11px 14px;border-left:4px solid var(--accent)}
-.pf-tuiles>div.veille{border-left-color:var(--pf-bleu);background:#f6f9fc}
-.pf-tuiles>div.jete{border-left-color:var(--pf-ko)}
-.pf-tuiles>div.vide{border-left-color:var(--pf-att)}
+/* jamais de bande sur le bord d'une vignette (04/12/2026) : l'état se dit par la couleur du chiffre */
+.pf-tuiles>div{background:#fff;border:1px solid var(--pf-trait);border-radius:12px;padding:11px 14px}
+.pf-tuiles>div.veille{background:#f6f9fc}.pf-tuiles>div.veille .v{color:var(--pf-bleu)}
+.pf-tuiles>div.jete .v{color:var(--pf-ko)}
+.pf-tuiles>div.vide .v{color:var(--pf-att)}
 .pf-tab td.der{white-space:nowrap}
 .pf-tuiles .k{font:400 10px var(--font-ui);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .pf-tuiles .v{font:400 26px var(--font-display);margin:3px 0 2px}
@@ -126,7 +127,7 @@ body.pf-emb{background:transparent}
 .pf-tab td.prop,.pf-tab th.prop{background:#fbf7ee}
 .pf-tab td.prop small,.pf-tab th.prop small{display:block;font-size:10px;color:var(--faint);font-weight:400;text-transform:none;letter-spacing:0}
 .pf-tab td.j7v{font-size:10.5px;white-space:nowrap}
-.pf-tuiles>div.j7t{border-left-color:var(--pf-att)}
+.pf-tuiles>div.j7t .v{color:var(--pf-att)}
 .pf-pied.j7{background:#fbf7ee}
 .pf-pied.j7 .pf-mini{flex-basis:100%}
 .pf-tab td.q .wa b{color:#B45309}
@@ -162,7 +163,7 @@ body.pf-emb{background:transparent}
 .pf-gantt .gb.ap{opacity:.85;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.14) 0 3px,transparent 3px 8px)}
 .pf-gantt .gb.late.hs{}
 .pf-leg i.hs{background:#fff;box-shadow:inset 0 0 0 2px var(--pf-att)}.pf-leg i.gsl{background:rgba(63, 122, 82, .15);box-shadow:inset 2px 0 0 rgba(63, 122, 82, .45)}
-.pf-tuiles>div.op{border-left-color:var(--pf-ok)}
+.pf-tuiles>div.op .v{color:var(--pf-ok)}
 .pf-tab.etapes tr.etc td{background:var(--paper);font-weight:400}
 .pf-tab.etapes tr.et td{border-top:none;padding-top:3px;padding-bottom:3px}
 .pf-tab.etapes .pf-in{width:170px}.pf-tab.etapes .pf-in.court{width:64px}

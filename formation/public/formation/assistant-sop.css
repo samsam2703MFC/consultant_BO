@@ -22,7 +22,7 @@
 .as-toks { align-items: center; }
 .as-sel { max-width: 340px; }
 .as-et { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; margin: 0 0 10px; background: #fff; }
-.as-et.is-crit { border-left: 3px solid var(--prize); }
+.as-et.is-crit { border-color: var(--prize); }
 .as-et__h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .as-et__n { width: 24px; height: 24px; border-radius: 50%; background: var(--chip); color: var(--muted-2); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
 .as-et.is-crit .as-et__n { background: var(--prize-soft); color: var(--prize-ink); }

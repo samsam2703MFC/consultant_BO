@@ -548,7 +548,15 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   la fiche du magasin pour les autres. « Ton de l'assistant » est retiré des Paramètres. La clé gardée avec une question
   (`panel_aia_question.coach`, 20 caractères) est l'identifiant de l'agent, coupé (`agtCleGardee`). Route
   `GET /assistant/magasin/equipe?shop=`. Banc : `docs/maquettes/assistant-agents/banc/banc.php` (un Troop local qui mesure
-  sur la production en lecture seule) ; captures `code-*.png`. Tests : `php panel/bin/tests_assistant_agents.php`,
+  sur la production en lecture seule) ; captures `code-*.png`. **L'agent parle à UN magasin** (04/12/2026, Sam) : il ne dit
+  jamais « chaque magasin » ni « par magasin » — Troop relit tout texte avant de le rendre (`trooper/CLAUDE.md`, « L'équipe
+  d'une boutique »), `agtPersona` le dit au modèle (« votre magasin »), et les tests le vérifient sur les textes du module.
+  **Droit sur l'onglet** (04/12/2026, Sam : « le community manager qui demande les posts doit relier directement vers l'onglet
+  Créer un post ») : la page d'une règle peut nommer son onglet (`social:publier`, bouton « Créer un post ») ; le bouton
+  appelle `allerVers('social', {onglet})`, dit une fois à `reseaux.js` (`S.rxPage`, `racine(…, {page})`) : ensuite le
+  franchisé choisit ses onglets. Les onglets des Réseaux sociaux sont aussi dans la case « Aller à une page… »
+  (`RQ_ONGLETS`). Captures `creer-post-*.png` (`capturer-creer-post.cjs`).
+  Tests : `php panel/bin/tests_assistant_agents.php`,
   `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
   montrent l'écran d'avant : à retourner.
 - **Vendre › Offres : le Spécialiste vente de Troop** (`src/offres_agent.php`, le bloc `ag*` de `public/dashboard/offres.js`,
@@ -556,7 +564,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   réponses…) » ; maquette `docs/maquettes/offres-agent-commercial` validée : « 1 oui 2 oui 3 oui 4 oui, code-le ») : le poste
   MET-27 de Troop (nom fixe, portrait à l'humeur des faits) suit les offres en cours — l'envoi (e-mail avec le PDF depuis la
   boîte du magasin, et un SMS), la relance SMS à J+3, la relance e-mail à J+7, « à appeler » après deux relances, les
-  réponses des clients lues dans la réception et préparées par l'IA. Trois modes, **Éteint par défaut** ; seules les
+  réponses des clients lues dans la réception et préparées par l'IA. Trois modes, **« Prépare, vous validez » par défaut** depuis le 04/12/2026 (Sam : « allume le Spécialiste vente dans les
+  dashboards franchisés » ; `oaAllumerParDefaut` : un magasin qui n'a jamais choisi, sa boîte reliée, à l'horloge ou à
+  l'ouverture de ses offres ; « Éteint » choisi reste éteint ; maquette `docs/maquettes/offres-agent-allume`) ; seules les
   relances partent seules (« Relance seul », 9 h – 19 h, pas le dimanche, plus rien à 2 jours de l'événement) ; l'envoi de
   l'offre et chaque réponse attendent « Envoyer » ; « Envoyer et convertir en commande » ouvre la conversion habituelle, le
   jour et l'heure remplis, **jamais de conversion seule**. Remplace la règle « Relance d'une offre sans réponse » de la boîte.

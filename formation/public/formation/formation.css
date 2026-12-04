@@ -1283,14 +1283,13 @@ td .fm-barre {
   gap: 12px;
 }
 
-/* Une alerte chiffrée : la valeur est un chiffre clé (700), le filet gauche dit l'état. */
+/* Une alerte chiffrée : la valeur est un chiffre clé (700), sa couleur dit l'état (jamais de bande sur le bord d'une vignette, 04/12/2026). */
 .fm-alerte {
   display: block;
   width: 100%;
   margin: 0;
   background: #fff;
   border: 1px solid var(--line);
-  border-left: 3px solid var(--danger);
   border-radius: 10px;
   padding: 12px 14px;
   color: inherit;
@@ -1300,12 +1299,16 @@ td .fm-barre {
   cursor: pointer;
 }
 
-.fm-alerte.is-w {
-  border-left-color: var(--prize);
+.fm-alerte b {
+  color: var(--danger);
 }
 
-.fm-alerte.is-ok {
-  border-left-color: var(--green);
+.fm-alerte.is-w b {
+  color: var(--prize-ink, #7A5207);
+}
+
+.fm-alerte.is-ok b {
+  color: var(--green);
 }
 
 .fm-alerte b {
