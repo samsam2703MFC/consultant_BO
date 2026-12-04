@@ -126,7 +126,7 @@
         const slim = refs.length && refs.length % 3 === 0;
         const add = refs.length < MAX_REFS ? `<div class="ri-ref add ${slim ? 'slim' : ''} ${pasteKind === kind ? 'on' : ''}" data-add-ref="${kind}" tabindex="0" role="button" aria-label="Dodaj zdjęcie « ${KIND[kind]} »">
             <div><i class="bi bi-camera"></i><span>Dodaj zdjęcie</span><small>plik albo Ctrl+V</small></div><input type="file" accept="image/*" data-ref-file="${kind}" hidden></div>` : '';
-        return `<div class="${kind}"><h5><i class="bi ${kind === 'good' ? 'bi-check-circle-fill' : 'bi-x-circle-fill'}"></i> ${kind === 'good' ? 'Dobry — tak ma wyglądać' : 'Niedobry — z powodem'}</h5>
+        return `<div class="${kind}"><h5><i class="bi ${kind === 'good' ? 'bi-check-square-fill' : 'bi-x-square-fill'}"></i> ${kind === 'good' ? 'Dobry — tak ma wyglądać' : 'Niedobry — z powodem'}</h5>
             <div class="ri-grid">${refs.map(([q, idx], k) => refCard(q, idx, k + 1)).join('')}${add}</div></div>`;
     }
 
@@ -147,7 +147,7 @@
                 ${tiles()}
                 ${r.products.length ? `<div class="small text-muted">Produkty z tą recepturą (karta produktu pokazuje te etapy)</div><div class="ri-prod">${r.products.map(p => `<a class="btn btn-sm btn-light" href="${at.root}/workshop/products#/product/${p.id}"><i class="bi bi-card-text"></i> ${esc(p.name)}</a>`).join('')}</div>` : ''}
                 ${S.state === 'changed' ? tw.alert(`Zmieniona od v${S.version} — tablet nadal pokazuje v${S.version}, dopóki nowa wersja nie zostanie zatwierdzona.`, '', 'bi-pencil-square') : ''}
-                ${S.state === 'draft' ? tw.alert('Szkic — zespół zobaczy instrukcję na tablecie dopiero po zatwierdzeniu (krok 4).', 'info', 'bi-info-circle') : ''}
+                ${S.state === 'draft' ? tw.alert('Szkic — zespół zobaczy instrukcję na tablecie dopiero po zatwierdzeniu (krok 4).', 'info', 'bi-info-square') : ''}
                 ${kioskHint()}`;
         }
         if (step === 2) return `<div class="ri-bar"><p class="tw-lead">Jedno polecenie na etap. Zdjęcie : z tabletu (na żywo), aparat albo plik, Ctrl+V.</p><span class="ri-sp"></span>${spellBtn}${kioskBtn}</div>

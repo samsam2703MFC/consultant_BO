@@ -1874,7 +1874,7 @@ button.at-skill-level:focus-visible { outline: 2px solid var(--at-primary); outl
 .tfb-media-grid { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; }
 .tfb-media-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .tfb-media-photo, .tfb-media-step { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-.tfb-media-no { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--at-primary); color: #fff; font-size: 11px; margin-right: 6px; }
+.tfb-media-no { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--at-primary); color: #fff; font-size: 11px; margin-right: 6px; }
 .tfb-media-zone { position: relative; aspect-ratio: 4 / 3; border: 2px dashed var(--at-line-2); border-radius: var(--at-radius); display: grid; place-items: center; cursor: pointer; overflow: hidden; background: var(--at-bg-2); }
 .tfb-media-zone.is-photo { aspect-ratio: 1; }
 .tfb-media-zone.has-image { border-style: solid; border-color: var(--at-line); }
