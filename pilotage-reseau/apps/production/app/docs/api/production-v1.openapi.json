@@ -18506,6 +18506,960 @@
                 ]
             }
         },
+        "/kiosk/new-products": {
+            "get": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Nowy produkt : do dokończenia / Nouveau produit : à reprendre",
+                "operationId": "newProducts",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/NewProductHome"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "Produits commencés sur la tablette, pas encore lancés ni arrêtés (brouillons d'abord), et listes de choix (catégories, plaques actives, cuisson, emballages, raisons « Niedobry »). Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY).",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Nowy produkt / Nouveau produit",
+                "operationId": "newProductCreate",
+                "responses": {
+                    "201": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/NewProduct"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "Produit de test (Propozycja) dans le circuit « Nowe produkty », étape « Pomysł », hors des tablettes de groupe tant qu'il n'est pas envoyé ; section du groupe de la tablette. Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY).",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NewProductCreate"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/new-products/items": {
+            "get": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Szukaj surowca lub półproduktu / Chercher une matière ou un semi-produit",
+                "operationId": "newProductItems",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/NewProductItem"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "20 résultats au plus, les noms les plus courts d'abord. Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY).",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "description": "au moins 2 caractères"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/new-products/{id}": {
+            "get": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Nowy produkt : 4 kroki / Nouveau produit : 4 écrans",
+                "operationId": "newProduct",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/NewProduct"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "Reprise du fil. Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Zapisz / Enregistrer",
+                "operationId": "newProductSave",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/NewProduct"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "Sections données seulement (recipe, product, quality, packaging) ; lines remplace la liste. Pièces par plaque recalculées (meilleure orientation). Produit lancé ou arrêté : 409 NEW_PRODUCT_CLOSED. Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY). Réponse : le fil complet (NewProduct).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NewProductInput"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/new-products/{id}/steps": {
+            "post": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Dodaj etap (receptura lub wykończenie) / Ajouter une étape",
+                "operationId": "newProductStep",
+                "responses": {
+                    "201": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/NewProduct"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "Étape de l'instruction du produit (phase prep = receptura, finish = wykończenie), photo en data URL (JPEG / PNG / WebP, 2,5 MB). Refus métier : 422 NEW_PRODUCT_REFUSED. Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY). Réponse : le fil complet (NewProduct).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NewProductStepInput"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/new-products/{id}/steps/{step}": {
+            "delete": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Usuń etap / Supprimer une étape",
+                "operationId": "newProductStepDelete",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/NewProduct"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": " Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY). Réponse : le fil complet (NewProduct).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "step",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/new-products/{id}/quality": {
+            "post": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Wzorzec Dobry / Niedobry / Référence Bon / Pas bon",
+                "operationId": "newProductQuality",
+                "responses": {
+                    "201": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/NewProduct"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "Photo de référence ; « bad » : raison de la liste commune obligatoire (422 NEW_PRODUCT_REFUSED). Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY). Réponse : le fil complet (NewProduct).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NewProductQualityInput"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/new-products/{id}/quality/{ref}": {
+            "delete": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Usuń wzorzec / Supprimer une référence",
+                "operationId": "newProductQualityDelete",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/NewProduct"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": " Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY). Réponse : le fil complet (NewProduct).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "ref",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/new-products/{id}/photo": {
+            "post": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Zdjęcie produktu lub przekroju / Photo du produit ou de la coupe",
+                "operationId": "newProductPhoto",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/NewProduct"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "main = photo principale (vignette du produit lancé), cut = coupe. Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY). Réponse : le fil complet (NewProduct).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/NewProductPhotoInput"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/new-products/{id}/photos/{photo}": {
+            "get": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Zdjęcie / Photo",
+                "operationId": "newProductPhotoShow",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/NewProductPhoto"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "Seulement une photo de ce produit (étape, finition, qualité, principale, coupe), en data URL. Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "photo",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
+        "/kiosk/new-products/{id}/send": {
+            "post": {
+                "tags": [
+                    "kiosk"
+                ],
+                "summary": "Wyślij do biura / Envoyer au bureau",
+                "operationId": "newProductSend",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/NewProduct"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    }
+                },
+                "description": "Tout le nécessaire saisi (sinon 422 NEW_PRODUCT_INCOMPLETE, missing) → étape « Wprowadzenie » (recette confirmée par la personne), produit visible sur la tablette du groupe, cloche ERP. Le bureau vérifie, fixe prix et TVA et lance le produit. Personne identifiée dont le poste a le droit « recipe_instructions » (sinon 403 NEW_PRODUCT_RIGHT ; migration 277 absente : 409 NEW_PRODUCT_NOT_READY). Réponse : le fil complet (NewProduct).",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Lang"
+                    }
+                ],
+                "security": [
+                    {
+                        "deviceToken": [],
+                        "employeeToken": []
+                    }
+                ]
+            }
+        },
         "/kiosk/quality": {
             "get": {
                 "tags": [
@@ -20059,7 +21013,7 @@
                         "$ref": "#/components/responses/Error500"
                     }
                 },
-                "description": "Toute tablette appairée : commandes fournisseurs livrées ce jour (date de livraison ou réception ce jour, due = true) et commandes ouvertes en retard (14 jours), contrôle du jour par commande, compteurs, types de non-conformité et décisions, personnes pointées (opérateur).",
+                "description": "Toute tablette appairée : commandes fournisseurs livrées ce jour (date de livraison ou réception ce jour, due = true) et commandes ouvertes en retard (14 jours) ; [461] aussi les commandes ouvertes sans date ou attendues dans les 7 jours (livraison en avance : la tablette Przyjęcia est le seul poste de réception), planned = day | late | ahead | undated ; contrôle du jour par commande, compteurs, types de non-conformité et décisions, personnes pointées (opérateur).",
                 "parameters": [
                     {
                         "name": "date",
@@ -28439,7 +29393,7 @@
                                         "type": "object",
                                         "additionalProperties": true
                                     },
-                                    "description": "commande, fournisseur, date, lignes utiles à l'équipe (besoin de la semaine, produits)"
+                                    "description": "commande, fournisseur, date, received_at (dernière réception, tablette Przyjęcia), lignes utiles à l'équipe (besoin de la semaine, produits)"
                                 }
                             }
                         }
@@ -29373,6 +30327,15 @@
                                 "due": {
                                     "type": "boolean"
                                 },
+                                "planned": {
+                                    "type": "string",
+                                    "enum": [
+                                        "day",
+                                        "late",
+                                        "ahead",
+                                        "undated"
+                                    ]
+                                },
                                 "lines": {
                                     "type": "integer"
                                 },
@@ -29696,6 +30659,15 @@
                                         "return",
                                         "manager"
                                     ]
+                                },
+                                "severity": {
+                                    "type": "string",
+                                    "enum": [
+                                        "minor",
+                                        "major",
+                                        "critical"
+                                    ],
+                                    "description": "waga NC ; sans elle : major pour un retour ou qualité / température / date, sinon minor"
                                 },
                                 "photos": {
                                     "type": "array",
@@ -43948,6 +44920,904 @@
                                 }
                             }
                         }
+                    }
+                }
+            },
+            "NewProductHome": {
+                "type": "object",
+                "properties": {
+                    "employee": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "name": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "drafts": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "status": {
+                                    "type": "string",
+                                    "enum": [
+                                        "draft",
+                                        "sent"
+                                    ]
+                                },
+                                "step": {
+                                    "type": "integer"
+                                },
+                                "step_label": {
+                                    "type": "string"
+                                },
+                                "stage_label": {
+                                    "type": "string"
+                                },
+                                "updated_at": {
+                                    "type": "string"
+                                },
+                                "created_by": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
+                                "main_photo_id": {
+                                    "type": "integer",
+                                    "nullable": true
+                                }
+                            }
+                        }
+                    },
+                    "options": {
+                        "type": "object",
+                        "properties": {
+                            "categories": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            },
+                            "trays": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "width_mm": {
+                                            "type": "integer"
+                                        },
+                                        "depth_mm": {
+                                            "type": "integer"
+                                        }
+                                    }
+                                }
+                            },
+                            "bake_states": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            },
+                            "pack_types": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            },
+                            "reasons": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "type": "string"
+                                        },
+                                        "label": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            },
+                            "steps": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "NewProductItem": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "material",
+                            "semi"
+                        ],
+                        "description": "material = surowiec, semi = półprodukt (recette de type 2)"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "unit": {
+                        "type": "string"
+                    }
+                }
+            },
+            "NewProductCreate": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "name"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 255
+                    }
+                }
+            },
+            "NewProduct": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "name_fr": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "draft",
+                            "sent"
+                        ]
+                    },
+                    "step": {
+                        "type": "integer"
+                    },
+                    "stage": {
+                        "type": "string"
+                    },
+                    "stage_label": {
+                        "type": "string"
+                    },
+                    "launched": {
+                        "type": "boolean"
+                    },
+                    "final_product_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "created_by": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "updated_at": {
+                        "type": "string"
+                    },
+                    "sent_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "sent_by": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "recipe": {
+                        "type": "object",
+                        "properties": {
+                            "yield_pcs": {
+                                "type": "number",
+                                "nullable": true,
+                                "description": "pièces par zarób"
+                            },
+                            "lines": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                                "material",
+                                                "semi"
+                                            ],
+                                            "description": "material = surowiec, semi = półprodukt (recette de type 2)"
+                                        },
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "name": {
+                                            "type": "string"
+                                        },
+                                        "unit": {
+                                            "type": "string"
+                                        },
+                                        "quantity": {
+                                            "type": "number",
+                                            "description": "pour un zarób"
+                                        }
+                                    }
+                                }
+                            },
+                            "steps": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "title": {
+                                            "type": "string"
+                                        },
+                                        "body": {
+                                            "type": "string",
+                                            "nullable": true
+                                        },
+                                        "minutes": {
+                                            "type": "integer",
+                                            "nullable": true
+                                        },
+                                        "temp_c": {
+                                            "type": "number",
+                                            "nullable": true
+                                        },
+                                        "humidity_pct": {
+                                            "type": "integer",
+                                            "nullable": true
+                                        },
+                                        "phase": {
+                                            "type": "string",
+                                            "enum": [
+                                                "prep",
+                                                "finish"
+                                            ]
+                                        },
+                                        "photo_id": {
+                                            "type": "integer",
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "product": {
+                        "type": "object",
+                        "properties": {
+                            "category": {
+                                "type": "object",
+                                "nullable": true,
+                                "properties": {
+                                    "id": {
+                                        "type": "integer"
+                                    },
+                                    "name": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "weight_g": {
+                                "type": "number",
+                                "nullable": true,
+                                "description": "après cuisson"
+                            },
+                            "weight_raw_g": {
+                                "type": "number",
+                                "nullable": true,
+                                "description": "avant cuisson"
+                            },
+                            "bake_state": {
+                                "type": "string",
+                                "nullable": true,
+                                "enum": [
+                                    "none",
+                                    "par_baked",
+                                    "baked"
+                                ],
+                                "description": "none = surowy mrożony, par_baked = podpieczony, baked = upieczony"
+                            },
+                            "bake_state_label": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "main_photo_id": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "cut_photo_id": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "finishing": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "title": {
+                                            "type": "string"
+                                        },
+                                        "body": {
+                                            "type": "string",
+                                            "nullable": true
+                                        },
+                                        "minutes": {
+                                            "type": "integer",
+                                            "nullable": true
+                                        },
+                                        "temp_c": {
+                                            "type": "number",
+                                            "nullable": true
+                                        },
+                                        "humidity_pct": {
+                                            "type": "integer",
+                                            "nullable": true
+                                        },
+                                        "phase": {
+                                            "type": "string",
+                                            "enum": [
+                                                "prep",
+                                                "finish"
+                                            ]
+                                        },
+                                        "photo_id": {
+                                            "type": "integer",
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "quality": {
+                        "type": "object",
+                        "properties": {
+                            "target_g": {
+                                "type": "number",
+                                "nullable": true
+                            },
+                            "tolerance_g": {
+                                "type": "number",
+                                "nullable": true
+                            },
+                            "good": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                                "good",
+                                                "bad"
+                                            ]
+                                        },
+                                        "photo_id": {
+                                            "type": "integer",
+                                            "nullable": true
+                                        },
+                                        "caption": {
+                                            "type": "string",
+                                            "nullable": true
+                                        },
+                                        "reason_code": {
+                                            "type": "string",
+                                            "nullable": true
+                                        },
+                                        "reason_label": {
+                                            "type": "string",
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            },
+                            "bad": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                                "good",
+                                                "bad"
+                                            ]
+                                        },
+                                        "photo_id": {
+                                            "type": "integer",
+                                            "nullable": true
+                                        },
+                                        "caption": {
+                                            "type": "string",
+                                            "nullable": true
+                                        },
+                                        "reason_code": {
+                                            "type": "string",
+                                            "nullable": true
+                                        },
+                                        "reason_label": {
+                                            "type": "string",
+                                            "nullable": true
+                                        }
+                                    }
+                                }
+                            },
+                            "reasons": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "packaging": {
+                        "type": "object",
+                        "properties": {
+                            "id_tray": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "tray": {
+                                "type": "object",
+                                "nullable": true,
+                                "properties": {
+                                    "name": {
+                                        "type": "string"
+                                    },
+                                    "width_mm": {
+                                        "type": "integer"
+                                    },
+                                    "depth_mm": {
+                                        "type": "integer"
+                                    }
+                                }
+                            },
+                            "piece_w_mm": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "piece_d_mm": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "gap_mm": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "per_tray": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "ppb": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "bpc": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "ppc": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "packs_per_tray": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "pack_type": {
+                                "type": "string",
+                                "nullable": true,
+                                "enum": [
+                                    "bag_pe",
+                                    "carton",
+                                    "tray"
+                                ],
+                                "description": "bag_pe = worek PE, carton = karton, tray = tacka"
+                            },
+                            "pack_type_label": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "calc": {
+                                "type": "object",
+                                "nullable": true,
+                                "properties": {
+                                    "count": {
+                                        "type": "integer"
+                                    },
+                                    "cols": {
+                                        "type": "integer"
+                                    },
+                                    "rows": {
+                                        "type": "integer"
+                                    },
+                                    "rotated": {
+                                        "type": "boolean"
+                                    },
+                                    "recommended": {
+                                        "type": "integer",
+                                        "nullable": true
+                                    },
+                                    "options": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "ppb": {
+                                                    "type": "integer"
+                                                },
+                                                "packs": {
+                                                    "type": "integer"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "done": {
+                        "type": "object",
+                        "properties": {
+                            "recipe": {
+                                "type": "boolean"
+                            },
+                            "product": {
+                                "type": "boolean"
+                            },
+                            "quality": {
+                                "type": "boolean"
+                            },
+                            "packaging": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "missing": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "code": {
+                                    "type": "string"
+                                },
+                                "label": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "summary": {
+                        "type": "object",
+                        "properties": {
+                            "recipe": {
+                                "type": "string"
+                            },
+                            "product": {
+                                "type": "string"
+                            },
+                            "quality": {
+                                "type": "string"
+                            },
+                            "packaging": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "NewProductInput": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "step": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4,
+                        "description": "écran où reprendre"
+                    },
+                    "recipe": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "yield_pcs": {
+                                "type": "number",
+                                "nullable": true,
+                                "exclusiveMinimum": 0
+                            },
+                            "lines": {
+                                "type": "array",
+                                "maxItems": 60,
+                                "items": {
+                                    "type": "object",
+                                    "required": [
+                                        "kind",
+                                        "id",
+                                        "quantity"
+                                    ],
+                                    "properties": {
+                                        "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                                "material",
+                                                "semi"
+                                            ],
+                                            "description": "material = surowiec, semi = półprodukt (recette de type 2)"
+                                        },
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "quantity": {
+                                            "type": "number",
+                                            "exclusiveMinimum": 0
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "product": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "minLength": 2,
+                                "maxLength": 255
+                            },
+                            "name_fr": {
+                                "type": "string",
+                                "nullable": true
+                            },
+                            "id_category": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "weight_g": {
+                                "type": "number",
+                                "nullable": true
+                            },
+                            "weight_raw_g": {
+                                "type": "number",
+                                "nullable": true
+                            },
+                            "bake_state": {
+                                "type": "string",
+                                "nullable": true,
+                                "enum": [
+                                    "none",
+                                    "par_baked",
+                                    "baked"
+                                ],
+                                "description": "none = surowy mrożony, par_baked = podpieczony, baked = upieczony"
+                            }
+                        }
+                    },
+                    "quality": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "target_g": {
+                                "type": "number",
+                                "nullable": true
+                            },
+                            "tolerance_g": {
+                                "type": "number",
+                                "nullable": true,
+                                "description": "inférieure au poids cible"
+                            }
+                        }
+                    },
+                    "packaging": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "id_tray": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "piece_w_mm": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "piece_d_mm": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "gap_mm": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "ppb": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "bpc": {
+                                "type": "integer",
+                                "nullable": true
+                            },
+                            "pack_type": {
+                                "type": "string",
+                                "nullable": true,
+                                "enum": [
+                                    "bag_pe",
+                                    "carton",
+                                    "tray"
+                                ],
+                                "description": "bag_pe = worek PE, carton = karton, tray = tacka"
+                            }
+                        }
+                    }
+                }
+            },
+            "NewProductStepInput": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "title"
+                ],
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "body": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "minutes": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "temp_c": {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": -40,
+                        "maximum": 350
+                    },
+                    "humidity_pct": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 0,
+                        "maximum": 100
+                    },
+                    "phase": {
+                        "type": "string",
+                        "enum": [
+                            "prep",
+                            "finish"
+                        ]
+                    },
+                    "photo": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "data URL"
+                    }
+                }
+            },
+            "NewProductQualityInput": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "kind",
+                    "photo"
+                ],
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "good",
+                            "bad"
+                        ]
+                    },
+                    "photo": {
+                        "type": "string",
+                        "description": "data URL"
+                    },
+                    "caption": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "reason_code": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                }
+            },
+            "NewProductPhotoInput": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "kind",
+                    "photo"
+                ],
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "main",
+                            "cut"
+                        ]
+                    },
+                    "photo": {
+                        "type": "string",
+                        "description": "data URL"
+                    }
+                }
+            },
+            "NewProductPhoto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "src": {
+                        "type": "string",
+                        "description": "data URL"
                     }
                 }
             },
