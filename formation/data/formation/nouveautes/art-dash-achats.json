@@ -1,0 +1,371 @@
+{
+ "aConfirmer": [
+  "Les commandes (En cours, Reçues, Demandes d’achat), les conditions des fournisseurs et toutes les écritures ne répondent qu’au compte TF Buddy du magasin : sans lui, la capture « En cours » montre l’invitation à se connecter (photo réelle, Halle, 04/12/2026). Reçues, Demandes d’achat, la réception et la livraison libre sont décrites d’après le code, sans capture.",
+  "Halle (04/12/2026) : 634 références et aucune sous le minimum ; le filtre « À corriger » n’apparaît que quand des minimums de 500 et plus par jour existent : il n’est pas sur les photos.",
+  "Au téléphone : seulement Réclamations et Inventaire (panel/CLAUDE.md, décision 8 de la maquette) ; le chemin exact au téléphone (Contrôle › Inventaire selon la maquette) n’a pas été capturé.",
+  "Réclamations › Produits : le formulaire est celui que décrit déjà 0.0.37 (« Réclamer au fournisseur », au téléphone) ; depuis le 03/12, les photos partent en pièces jointes de la réclamation dans TF Buddy et le formulaire trouve aussi les produits reliés par le catalogue du fournisseur. 0.0.37 est à mettre à jour (signalé, pas réécrit).",
+  "Voisins : 0.0.17 « Inventaire et gestion des stocks » (le métier) et 0.0.12 « Réception des marchandises et ProdAtelier » : un renvoi depuis eux vers cet article ?",
+  "Classement : sous-catégorie D5.4 (Stocks & Approvisionnement) ; formations FO-25 et FO-26 ; compétences C-STOCK.Inventaire et C-STOCK.Réception (toutes deux dans la liste des compétences du référentiel v25). Durée (« 20 min ») estimée.",
+  "NL : traduction de travail, à relire."
+ ],
+ "id": "art-dash-achats",
+ "code": "",
+ "type": "Article",
+ "dossier": "05",
+ "version": "1.0",
+ "statut": "a_valider",
+ "langue_origine": "FR",
+ "poste": "production",
+ "moment": null,
+ "acces": "responsable",
+ "duree": "20 min de lecture, avec le groupe Achats ouvert sur son magasin",
+ "titre": {
+  "fr": "Le dashboard : Achats (matières, commandes fournisseurs, stock et inventaires, réclamations)",
+  "nl": "Het dashboard: Aankopen (grondstoffen, leveranciersbestellingen, voorraad en inventarissen, klachten)"
+ },
+ "objectif": {
+  "fr": "Tenir les achats du magasin depuis le dashboard : lire ses matières et ses fournisseurs, commander et réceptionner, régler les minimums, faire l’inventaire et réclamer au fournisseur.",
+  "nl": "De aankopen van de winkel vanuit het dashboard beheren: de grondstoffen en leveranciers lezen, bestellen en ontvangen, de minimums instellen, de inventaris doen en klachten indienen bij de leverancier."
+ },
+ "pour": {
+  "fr": "Chefs de section, adjoint manager, manager, locataire gérant et franchisé (P4 à P9, P11, P12). À lire après « Comprendre le dashboard magasin » (0.0.15) ; le métier de l’inventaire est dans 0.0.17.",
+  "nl": "Sectiechefs, adjunct-manager, manager, gerant-huurder en franchisenemer (P4 tot P9, P11, P12). Te lezen na « Comprendre le dashboard magasin » (0.0.15); het vak van de inventaris staat in 0.0.17."
+ },
+ "classement": {
+  "souscat": "D5.4",
+  "phases": [
+   "ouverture",
+   "operationnel"
+  ],
+  "postes": [
+   "P4",
+   "P5",
+   "P6",
+   "P7",
+   "P8",
+   "P9",
+   "P11",
+   "P12"
+  ],
+  "competences": [
+   "C-STOCK.Inventaire",
+   "C-STOCK.Réception"
+  ],
+  "formations": [
+   "FO-25",
+   "FO-26"
+  ],
+  "checklists": []
+ },
+ "sections": [
+  {
+   "titre": {
+    "fr": "Avant de commencer",
+    "nl": "Voor je begint"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Où se trouve le groupe Achats",
+      "nl": "Waar de groep Achats staat"
+     },
+     "texte": {
+      "fr": "Au dashboard, dans le rail : le groupe « Achats », sous « Vendre ».\nQuatre entrées : « Matières », « Commandes fournisseurs », « Stock et inventaires », « Réclamations ».\nLes groupes du rail se replient ; fermé, un groupe montre son nombre d’entrées, ou en bordeaux ce qu’il cache à traiter.\nLe rail compte les livraisons attendues aujourd’hui ou avant (« Commandes fournisseurs ») et les minimums à corriger (« Stock et inventaires »).\nC’est le menu « Matières premières » du panel TF Buddy, repris au dashboard : tout se lit et s’écrit dans TF Buddy, rien n’est gardé au cockpit.",
+      "nl": "In het dashboard, in de rail: de groep « Achats », onder « Vendre ».\nVier items: « Matières », « Commandes fournisseurs », « Stock et inventaires », « Réclamations ».\nDe groepen van de rail klappen in; dicht toont een groep zijn aantal items, of in bordeaux wat er te behandelen valt.\nDe rail telt de leveringen die vandaag of eerder verwacht worden (« Commandes fournisseurs ») en de minimums die verbeterd moeten worden (« Stock et inventaires »).\nHet is het menu « Matières premières » van het TF Buddy-panel, overgenomen in het dashboard: alles wordt in TF Buddy gelezen en geschreven, niets wordt in de cockpit bewaard."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Le compte TF Buddy du magasin",
+      "nl": "De TF Buddy-account van de winkel"
+     },
+     "texte": {
+      "fr": "Sans compte connecté : les matières, le stock, les fournisseurs et les réclamations se lisent.\nLes commandes, les conditions des fournisseurs et toutes les écritures (commander, réceptionner, inventorier) passent par le compte TF Buddy du magasin (téléphone, PIN, code SMS), comme Vendre › Clients.\nSans lui, l’écran le dit : « Connecter le compte TF Buddy du magasin » et « Relire ».\nUne écriture est inscrite dans TF Buddy au nom de la personne connectée.",
+      "nl": "Zonder verbonden account: de grondstoffen, de voorraad, de leveranciers en de klachten zijn leesbaar.\nDe bestellingen, de voorwaarden van de leveranciers en alle schrijfacties (bestellen, ontvangen, inventariseren) gaan via de TF Buddy-account van de winkel (telefoon, pincode, sms-code), zoals Vendre › Clients.\nZonder die account zegt het scherm het: « Connecter le compte TF Buddy du magasin » en « Relire ».\nEen schrijfactie wordt in TF Buddy ingeschreven op naam van de verbonden persoon."
+     },
+     "critique": true,
+     "photo": "art-dash-achats-cours.jpg",
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Matières",
+    "nl": "Grondstoffen"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Matières, Tarifs, Fournisseurs",
+      "nl": "Matières, Tarifs, Fournisseurs"
+     },
+     "texte": {
+      "fr": "« Matières » : chaque matière, rangée par catégorie de stock (les catégories se plient) : fournisseur, source (centrale ou libre), unité, « Prix unitaire HT », « En stock », ses recettes.\nLe prix unitaire est le prix HT de l’emballage divisé par sa quantité.\nUne recherche (« Rechercher une matière ou un SKU ») et le choix du fournisseur filtrent la liste.\n« Tarifs » : le calendrier des prix d’un fournisseur, « À venir » ou « Tout » ; la hausse en rouge, la baisse en vert ; « évolution » déplie l’historique ; « tarif PDF ».\n« Fournisseurs » : source, nombre de matières, jours de livraison et délai de commande, minimum, frais de port, contacts, « tarif PDF ».\nUn fournisseur libre reçoit la commande par e-mail : il lui faut un contact.",
+      "nl": "« Matières »: elke grondstof, gerangschikt per voorraadcategorie (de categorieën klappen in): leverancier, bron (centraal of vrij), eenheid, « Prix unitaire HT », « En stock », de recepten.\nDe eenheidsprijs is de prijs excl. btw van de verpakking gedeeld door de hoeveelheid.\nEen zoekveld (« Rechercher une matière ou un SKU ») en de keuze van de leverancier filteren de lijst.\n« Tarifs »: de prijskalender van een leverancier, « À venir » of « Tout »; een stijging in het rood, een daling in het groen; « évolution » toont de geschiedenis; « tarif PDF ».\n« Fournisseurs »: bron, aantal grondstoffen, leverdagen en besteltermijn, minimum, verzendkosten, contactpersonen, « tarif PDF ».\nEen vrije leverancier krijgt de bestelling per e-mail: hij heeft een contactpersoon nodig."
+     },
+     "critique": false,
+     "photo": "art-dash-achats-matieres.jpg",
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Commandes fournisseurs",
+    "nl": "Leveranciersbestellingen"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "En cours et la réception",
+      "nl": "En cours en de ontvangst"
+     },
+     "texte": {
+      "fr": "« En cours » : chaque commande, sa date, sa livraison (en rouge si elle est en retard), ce qu’en dit le fournisseur (« Pas encore averti », « En route »…), sa valeur HT.\nUne commande à un fournisseur libre part par e-mail ; celle d’un fournisseur central lui est transmise.\nPas encore averti : « Envoyer l’e-mail ». Sinon : « Réceptionner ».\nLa réception : commandé, livré (modifiable, il part de ce que le fournisseur a expédié), l’écart, la « Valeur reçue » ; puis « Réceptionner la commande ».\n« archiver » sort une commande des commandes en cours sans la réceptionner ; le fournisseur n’en est pas averti.\nUne livraison sans commande (un fournisseur libre, un achat au magasin) : « saisir une livraison libre ».",
+      "nl": "« En cours »: elke bestelling, de datum, de levering (in het rood als ze te laat is), wat de leverancier erover zegt (« Pas encore averti », « En route »…), de waarde excl. btw.\nEen bestelling bij een vrije leverancier vertrekt per e-mail; die van een centrale leverancier wordt hem doorgestuurd.\nNog niet verwittigd: « Envoyer l’e-mail ». Anders: « Réceptionner ».\nDe ontvangst: besteld, geleverd (aanpasbaar, vertrekt van wat de leverancier verzonden heeft), het verschil, de « Valeur reçue »; daarna « Réceptionner la commande ».\n« archiver » haalt een bestelling uit de lopende bestellingen zonder ze te ontvangen; de leverancier wordt niet verwittigd.\nEen levering zonder bestelling (een vrije leverancier, een aankoop in de winkel): « saisir une livraison libre »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Nouvelle commande, sur une page",
+      "nl": "Nouvelle commande, op één pagina"
+     },
+     "texte": {
+      "fr": "En haut : « Fournisseur », « Livrée le » (ses jours de livraison), « Pour » N « jours », « dès le », « Ventes prévues » (de 70 % à 150 %).\nTF Buddy calcule le besoin : la consommation prévue et le minimum, moins le stock, arrondi au colis.\nLes colis se changent ligne par ligne (− / +) ; « + ajouter une matière » montre les autres matières du fournisseur.\nEn bas : sous-total, frais de port, « Total HT » ; sous le minimum de commande du fournisseur, l’écran dit combien il manque.\n« Passer la commande » envoie la commande ; « Enregistrer comme demande d’achat » la garde pour plus tard.\nUn minimum de 500 et plus par jour est un chiffre de remplissage : la ligne est écartée du calcul, « à corriger » dans Stock.",
+      "nl": "Bovenaan: « Fournisseur », « Livrée le » (zijn leverdagen), « Pour » N « jours », « dès le », « Ventes prévues » (van 70 % tot 150 %).\nTF Buddy berekent de behoefte: het voorziene verbruik en het minimum, min de voorraad, afgerond op de colli.\nDe colli worden regel per regel aangepast (− / +); « + ajouter une matière » toont de andere grondstoffen van de leverancier.\nOnderaan: subtotaal, verzendkosten, « Total HT »; onder het bestelminimum van de leverancier zegt het scherm hoeveel er ontbreekt.\n« Passer la commande » verstuurt de bestelling; « Enregistrer comme demande d’achat » bewaart ze voor later.\nEen minimum van 500 en meer per dag is een opvulcijfer: de regel wordt uit de berekening gehouden, « à corriger » in Stock."
+     },
+     "critique": false,
+     "photo": "art-dash-achats-nouvelle.jpg",
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Reçues et Demandes d’achat",
+      "nl": "Reçues en Demandes d’achat"
+     },
+     "texte": {
+      "fr": "« Reçues » : les commandes réceptionnées, la plus récente en haut, leurs écarts ; « détail » déplie les lignes.\n« réclamer » sur une ligne ouvre Réclamations › Produits, la livraison et la matière déjà choisies.\n« Demandes d’achat » : le calcul de « Nouvelle commande » gardé pour plus tard.\n« commander » ouvre Nouvelle commande avec ses quantités ; « clôturer » la retire (« réalisée » dans TF Buddy), rien n’est commandé.\n« Clôturer celles de plus d’un mois » : toutes les demandes en attente depuis plus de 30 jours, en une fois.",
+      "nl": "« Reçues »: de ontvangen bestellingen, de recentste bovenaan, hun verschillen; « détail » toont de regels.\n« réclamer » op een regel opent Réclamations › Produits, met de levering en de grondstof al gekozen.\n« Demandes d’achat »: de berekening van « Nouvelle commande » bewaard voor later.\n« commander » opent Nouvelle commande met haar hoeveelheden; « clôturer » haalt ze weg (« réalisée » in TF Buddy), er wordt niets besteld.\n« Clôturer celles de plus d’un mois »: alle aanvragen die al meer dan 30 dagen wachten, in één keer."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Stock et inventaires",
+    "nl": "Voorraad en inventarissen"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Stock et les minimums",
+      "nl": "Stock en de minimums"
+     },
+     "texte": {
+      "fr": "« Stock » : les filtres « Sous le minimum », « À zéro », « À corriger » (s’il y en a) et « Tout ».\nChaque matière : « En stock », « Minimum / jour », « Minimum 7 jours », « Modifié le ».\n« minimum » règle le minimum par jour (0 : pas de minimum) ; « Nouvelle commande » le multiplie par la période.\nÀ l’Opérationnel, la ligne des références sous le minimum mène ici.",
+      "nl": "« Stock »: de filters « Sous le minimum », « À zéro », « À corriger » (als die er zijn) en « Tout ».\nElke grondstof: « En stock », « Minimum / jour », « Minimum 7 jours », « Modifié le ».\n« minimum » stelt het minimum per dag in (0: geen minimum); « Nouvelle commande » vermenigvuldigt het met de periode.\nIn Opérationnel leidt de regel van de referenties onder het minimum hierheen."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "L’inventaire",
+      "nl": "De inventaris"
+     },
+     "texte": {
+      "fr": "« Inventaire » : « Saisir » (catégorie par catégorie, « ‹ Précédente » / « Suivante › ») ou « Scanner » (un code par colis, au lecteur ou par « Photo du code », puis « Reconnaître les codes »).\nChaque ligne : « Dans le système », « Compté », « Écart ».\nCe qui est compté reste sur l’appareil jusqu’à la validation.\nUne matière pas comptée garde son stock ; un 0 compté la met à zéro.\n« Résumé et validation » montre tous les écarts, puis « Valider l’inventaire ».\nUn code inconnu de TF Buddy : compter ce produit en mode Saisir.",
+      "nl": "« Inventaire »: « Saisir » (categorie per categorie, « ‹ Précédente » / « Suivante › ») of « Scanner » (één code per colli, met de lezer of via « Photo du code », daarna « Reconnaître les codes »).\nElke regel: « Dans le système », « Compté », « Écart ».\nWat geteld is, blijft op het toestel tot de validatie.\nEen grondstof die niet geteld is, houdt haar voorraad; een getelde 0 zet ze op nul.\n« Résumé et validation » toont alle verschillen, daarna « Valider l’inventaire ».\nEen code die TF Buddy niet kent: dat product tellen in de modus Saisir."
+     },
+     "critique": true,
+     "photo": "art-dash-achats-inventaire.jpg",
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Historique",
+      "nl": "Historique"
+     },
+     "texte": {
+      "fr": "Chaque inventaire validé, le plus récent en haut : qui, saisi ou scanné, la valeur estimée HT, le détail des écarts, le PDF.\nSeul le dernier s’annule (« Annuler cet inventaire ») : le stock d’avant revient, dans TF Buddy.",
+      "nl": "Elke gevalideerde inventaris, de recentste bovenaan: wie, ingegeven of gescand, de geschatte waarde excl. btw, de details van de verschillen, de pdf.\nAlleen de laatste kan geannuleerd worden (« Annuler cet inventaire »): de vorige voorraad komt terug, in TF Buddy."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Réclamations",
+    "nl": "Klachten"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Produits",
+      "nl": "Produits"
+     },
+     "texte": {
+      "fr": "Au bureau, le formulaire et « Mes réclamations · 12 derniers mois » côte à côte.\nLe formulaire est celui du téléphone (voir 0.0.37) : « La photo obligatoire », le produit (« Scanner » ou « Saisir »), « Combien », « Le problème », « Un mot pour le fournisseur ».\nLes photos partent avec la réclamation au fournisseur.\nÀ droite, les filtres (« Toutes », « En attente », « Sans suite », « Réglées », « Refusées ») et chaque réclamation avec son état.",
+      "nl": "Op kantoor staan het formulier en « Mes réclamations · 12 derniers mois » naast elkaar.\nHet formulier is dat van de telefoon (zie 0.0.37): « La photo obligatoire », het product (« Scanner » of « Saisir »), « Combien », « Le problème », « Un mot pour le fournisseur ».\nDe foto’s vertrekken met de klacht naar de leverancier.\nRechts de filters (« Toutes », « En attente », « Sans suite », « Réglées », « Refusées ») en elke klacht met haar status."
+     },
+     "critique": false,
+     "photo": "art-dash-achats-reclamations.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Hors produit",
+      "nl": "Hors produit"
+     },
+     "texte": {
+      "fr": "Un problème qui n’est pas un produit : la livraison, le transport, le chauffeur, un retard.\n« Signaler un problème hors produit » : « Fournisseur », « Commande concernée » (facultatif), « Le problème », « Ce qui s’est passé », « Photos » (facultatif, deux au plus).\n« Envoyer la réclamation » ; à droite, les réclamations hors produit des 12 derniers mois, avec la réponse du fournisseur.",
+      "nl": "Een probleem dat geen product is: de levering, het transport, de chauffeur, een vertraging.\n« Signaler un problème hors produit »: « Fournisseur », « Commande concernée » (facultatief), « Le problème », « Ce qui s’est passé », « Photos » (facultatief, hoogstens twee).\n« Envoyer la réclamation »; rechts de klachten buiten product van de laatste 12 maanden, met het antwoord van de leverancier."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  }
+ ],
+ "points_critiques": [
+  {
+   "fr": "Les commandes et toutes les écritures passent par le compte TF Buddy du magasin : on le connecte, et chaque geste est inscrit au nom de la personne connectée.",
+   "nl": "De bestellingen en alle schrijfacties gaan via de TF Buddy-account van de winkel: die wordt verbonden, en elke handeling wordt ingeschreven op naam van de verbonden persoon."
+  },
+  {
+   "fr": "Réceptionner chaque livraison avec ce qui est vraiment arrivé : l’écart se réclame ensuite depuis Reçues.",
+   "nl": "Elke levering ontvangen met wat echt aangekomen is: het verschil wordt daarna vanuit Reçues geclaimd."
+  },
+  {
+   "fr": "Un minimum de 500 et plus par jour est un chiffre de remplissage, écarté des commandes : donner le vrai minimum dans Stock.",
+   "nl": "Een minimum van 500 en meer per dag is een opvulcijfer, uit de bestellingen gehouden: het echte minimum in Stock ingeven."
+  },
+  {
+   "fr": "Inventaire : une matière pas comptée garde son stock, un 0 compté la met à zéro ; relire le résumé avant de valider.",
+   "nl": "Inventaris: een niet getelde grondstof houdt haar voorraad, een getelde 0 zet ze op nul; de samenvatting nalezen voor het valideren."
+  }
+ ],
+ "quiz": [
+  {
+   "question": {
+    "fr": "Sans le compte TF Buddy du magasin connecté, que peut-on faire dans Achats ?",
+    "nl": "Wat kan er in Achats zonder verbonden TF Buddy-account van de winkel?"
+   },
+   "choix": {
+    "fr": [
+     "Lire les matières et le stock",
+     "Passer une commande",
+     "Valider un inventaire"
+    ],
+    "nl": [
+     "De grondstoffen en de voorraad lezen",
+     "Een bestelling plaatsen",
+     "Een inventaris valideren"
+    ]
+   },
+   "bonne": 0
+  },
+  {
+   "question": {
+    "fr": "Une livraison est arrivée avec un écart : où le réclamer ?",
+    "nl": "Een levering is aangekomen met een verschil: waar wordt het geclaimd?"
+   },
+   "choix": {
+    "fr": [
+     "Dans Nouvelle commande",
+     "Dans Matières › Tarifs",
+     "Depuis Reçues, « réclamer » sur la ligne"
+    ],
+    "nl": [
+     "In Nouvelle commande",
+     "In Matières › Tarifs",
+     "Vanuit Reçues, « réclamer » op de regel"
+    ]
+   },
+   "bonne": 2
+  },
+  {
+   "question": {
+    "fr": "À l’inventaire, une matière n’est pas comptée : que devient son stock ?",
+    "nl": "Bij de inventaris is een grondstof niet geteld: wat wordt haar voorraad?"
+   },
+   "choix": {
+    "fr": [
+     "Il passe à zéro",
+     "Il reste tel quel",
+     "Il prend le minimum"
+    ],
+    "nl": [
+     "Hij gaat naar nul",
+     "Hij blijft zoals hij is",
+     "Hij neemt het minimum"
+    ]
+   },
+   "bonne": 1
+  },
+  {
+   "question": {
+    "fr": "Que fait « Enregistrer comme demande d’achat » ?",
+    "nl": "Wat doet « Enregistrer comme demande d’achat »?"
+   },
+   "choix": {
+    "fr": [
+     "Elle envoie la commande au fournisseur",
+     "Elle valide l’inventaire",
+     "Elle garde le calcul pour plus tard, sans rien commander"
+    ],
+    "nl": [
+     "Ze stuurt de bestelling naar de leverancier",
+     "Ze valideert de inventaris",
+     "Ze bewaart de berekening voor later, zonder iets te bestellen"
+    ]
+   },
+   "bonne": 2
+  },
+  {
+   "question": {
+    "fr": "Quel inventaire peut-on annuler dans Historique ?",
+    "nl": "Welke inventaris kan in Historique geannuleerd worden?"
+   },
+   "choix": {
+    "fr": [
+     "Seulement le dernier",
+     "N’importe lequel",
+     "Aucun"
+    ],
+    "nl": [
+     "Alleen de laatste",
+     "Om het even welke",
+     "Geen enkele"
+    ]
+   },
+   "bonne": 0
+  }
+ ]
+}
