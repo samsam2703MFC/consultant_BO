@@ -27,3 +27,19 @@ table.cai-mini.fac-notes { margin-top: 10px; }
 .fac-choix .fac-ligne .sub { display: block; font-size: 11.5px; }
 @media (max-width: 1100px) { .fac-2 { grid-template-columns: 1fr; } }
 .fac td.num { white-space: nowrap; }
+/* La reprise du 04/12/2026 : le destinataire, la référence et Peppol sous le détail ; la note de crédit complète ; les
+ * fenêtres de saisie (destinataire, référence, ticket). Sobre : la couleur du texte dit l'état. */
+.fac-dest { display: grid; gap: 4px; margin-top: 10px; }
+.fac-dest .cai-aide { display: block; }
+.fac input.fac-nb, .cai-fen input.fac-nb { width: 78px; text-align: right; padding: 4px 8px; height: 30px; }
+.fac input.fac-nb.fac-q { width: 60px; }
+.fac table.fac-avoir td { vertical-align: middle; }
+.fac td.fac-ajout { padding-top: 10px; padding-bottom: 10px; }
+.fac td.fac-ajout .fac-prod { min-width: 280px; margin-right: 8px; }
+.fac-insc { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fac-fen-champs { display: grid; gap: 8px; margin: 8px 0; }
+.cai-fen .fac-champ { display: grid; gap: 4px; }
+.cai-fen .fac-champ input.input { width: 100%; }
+.fac-tva { display: flex; align-items: flex-end; gap: 8px; }
+.fac-tva .fac-champ { flex: 1; }
+.fac .sub.cai-ko { color: var(--stop); }
