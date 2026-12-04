@@ -3072,7 +3072,6 @@ button.rv-x:hover{background:rgba(0,0,0,.06)}
 .ia-page .ia-b{overflow:visible;padding:18px 22px 22px}
 .ia-page .ia-corps{grid-template-columns:300px 1fr}
 .ia-page .ia-h b{font-size:15px}
-.ia-page .ia-ton{flex:1 1 0;min-width:0}
 body.ia-ouvert{overflow:hidden}
 .ia-voile{position:fixed;inset:0;z-index:60;background:rgba(24,18,20,.42)}
 .ia-modale{position:fixed;z-index:61;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 40px)}
@@ -3139,24 +3138,59 @@ body.ia-ouvert{overflow:hidden}
 .ia-ligne{display:flex;align-items:flex-start;gap:9px;align-self:flex-start;max-width:92%}.ia-ligne .ia-bulle{max-width:none}
 @media (prefers-reduced-motion: reduce){.ia-icone .etin{animation:none!important}}
 
-/* Le choix de l'assistant (12/11/2026) : trois cartes sous l'entête de la modale ; le nom de l'assistant en tête de bulle. */
-.ia-tons{display:flex;align-items:stretch;gap:8px;padding:10px 22px;border-bottom:1px solid var(--color-border-tertiary);background:var(--color-background-secondary)}
-.ia-tons-t{align-self:center;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2);margin-right:6px}
-.ia-ton{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;border:1px solid var(--color-border-secondary);background:var(--color-surface);border-radius:8px;padding:6px 12px;cursor:pointer;font:400 12.5px var(--font-ui);color:var(--color-text)}
-.ia-ton b{font-weight:400;font-size:13px}.ia-ton span{font-size:11.5px;color:var(--color-text-muted)}
-.ia-ton:hover{border-color:var(--color-primary)}
-.ia-ton.on{border-color:var(--color-primary);box-shadow:inset 0 0 0 1px var(--color-primary);background:rgba(141,29,44,.05)}.ia-ton.on b{color:var(--color-primary)}
+/* L'équipe des agents (04/12/2026, maquette docs/maquettes/assistant-agents, V1) : une rangée de douze vignettes — le
+ * portrait à l'humeur du jour et le nom, rien d'autre (Sam : « trop de texte sous les agents ») ; au survol, une petite
+ * carte : l'humeur (sa couleur ; grise : celle du réseau), ce qui la cause, ce que l'agent suit ; au clic, le panneau de
+ * l'agent dessous. Ni badge ni pastille : la couleur du texte dit l'état. Le nom de l'agent en tête de bulle. */
+.ag-h{display:flex;align-items:center;gap:12px;padding:14px 22px 2px}
+.ag-h b{font-weight:400;font-size:16px}.ag-h span.t{font-size:12px;color:var(--color-text-muted)}.ag-h .ia-modes{margin-left:auto}
+.ag-att{margin:0;padding:10px 22px 12px;font-size:12.5px;color:var(--color-text-muted)}
+.ag-c{font:inherit;cursor:pointer;background:var(--color-surface);border:1px solid transparent;border-radius:10px;color:var(--color-text)}
+.ag-c:hover{border-color:var(--color-border-secondary)}
+.ag-c.on{border-color:var(--color-primary);box-shadow:inset 0 0 0 1px var(--color-primary);background:rgba(141,29,44,.05)}
+.ag-c{position:relative}.ag-c img{display:block}.ag-c b{font-weight:400;display:block}
+.ag-s{display:none;position:absolute;z-index:6;top:calc(100% + 4px);left:50%;transform:translateX(-50%);width:232px;padding:10px 12px;text-align:left;background:var(--color-surface);border:1px solid var(--color-border-secondary);border-radius:10px;box-shadow:0 6px 18px rgba(34,34,34,.12);font-size:12px;line-height:1.4;pointer-events:none}
+.ag-s span{display:block}.ag-s .d{color:var(--color-text);margin-top:2px}.ag-s .f{color:var(--color-text-muted);margin-top:6px}
+.ag-c:hover .ag-s,.ag-c:focus-visible .ag-s{display:block}
+.v1 .ag-c:nth-child(-n+2) .ag-s{left:0;transform:none}.v1 .ag-c:nth-last-child(-n+2) .ag-s{left:auto;right:0;transform:none}
+@media (hover:none){.ag-c .ag-s{display:none!important}}
+.ag-h1,.ag-h2{color:#3f7a52}.ag-h3{color:#5c5852}.ag-h4{color:#7A5207}.ag-h5{color:#A32014}.ag-hr{color:#7a736a}
+.ag-g.v1{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;padding:8px 18px 14px;flex:none}
+.v1 .ag-c{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 2px 8px;min-width:0}
+.v1 .ag-c img{width:78px;height:68px;max-width:100%;object-fit:contain}.v1 .ag-c b{font-size:12px;line-height:1.3;height:31px;margin-top:4px;overflow:hidden}
+.ag-d{display:grid;grid-template-columns:200px 1fr;gap:20px;padding:16px 22px 20px;border-top:1px solid var(--color-border-tertiary);background:var(--color-background-secondary)}
+.ag-d-q{text-align:center}.ag-d-q img{width:176px;height:154px;display:block;margin:0 auto}
+.ag-d-q b{display:block;font-weight:400;font-size:15px}.ag-d-q span{display:block;font-size:12px;margin-top:2px}
+.ag-d-q .d{color:var(--color-text);margin-top:6px;line-height:1.4}.ag-d-q .f{color:#7a736a;margin-top:6px;line-height:1.4}
+.ag-d-t{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#5c5852;margin:2px 0 8px}
+.ag-d-r{margin:0;padding:12px 14px;font-size:13px;color:var(--color-text-muted);background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:8px}
+.ag-d table{width:100%;border-collapse:separate;border-spacing:0;background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:8px;overflow:hidden}
+.ag-d td{padding:10px 14px;font-size:13px;border-bottom:1px solid rgba(34,34,34,.06);vertical-align:middle}
+.ag-d tr:last-child td{border-bottom:0}
+.ag-d td.n{width:26px;color:#7a736a;padding-right:0}.ag-d td.q{color:#7a736a;font-size:12px}.ag-d td.a{text-align:right;white-space:nowrap}
+.ag-d .ia-saisie{margin-top:16px}.ag-d .ia-tqs{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
+.ia-page .ag-d+.ia-b{border-top:1px solid var(--color-border-tertiary)}
+/* Dans la fenêtre (le téléphone, le Formateur depuis le dossier de formation) : la rangée défile de côté, tout défile en Bilan. */
+.ia-defile{flex:1;min-height:0;overflow:auto}
+.ia-modale .ia-defile .ia-b{overflow:visible;max-height:none;flex:none}
+.ia-modale .ag-g.v1{display:flex;overflow-x:auto;padding:8px 12px 10px}.ia-modale .v1 .ag-c{flex:1 0 86px}
+.ia-modale .ag-att{padding:10px 18px}.ia-modale .ag-c .ag-s{display:none!important}
+@media (max-width:900px){
+  .ag-g.v1{display:flex;overflow-x:auto;padding:8px 12px 10px}.v1 .ag-c{flex:1 0 86px}.ag-c .ag-s{display:none!important}
+  .ag-d{grid-template-columns:1fr;gap:12px;padding:12px 14px 16px}
+  .ag-d-q{display:grid;grid-template-columns:78px 1fr;column-gap:12px;text-align:left;align-items:center}.ag-d-q img{width:78px;height:68px;grid-row:1 / span 4;margin:0}.ag-d-q .f{margin-top:2px}
+  .ag-d tr{display:grid;grid-template-columns:26px 1fr;padding:6px 0;border-bottom:1px solid rgba(34,34,34,.06)}.ag-d tr:last-child{border-bottom:0}
+  .ag-d td{border:0;padding:2px 12px}.ag-d td.n{width:auto;padding-right:0}.ag-d td.q,.ag-d td.a{grid-column:2;text-align:left}
+  .ag-d .ia-tqs{grid-template-columns:1fr}
+}
 .ia-qui{margin:0 0 4px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted-2)}
-@media (max-width:760px){.ia-tons{flex-wrap:wrap}.ia-tons-t{width:100%}}
 
-/* Le portrait de l'assistant (12/11/2026 : Pierre) : dans la pastille, carré arrondi ; il respire pendant la lecture. */
-.ia-av:has(.ia-portrait){background:none;overflow:hidden}
-.ia-portrait{display:block;width:100%;height:100%;border-radius:8px;object-fit:cover}
-.ia-portrait.lit{animation:ia-respire 1.3s ease-in-out infinite}
+/* Le portrait de l'agent qui répond : sans pastille ; il respire pendant la lecture. */
+.ia-av:has(.ag-portrait){background:none;width:auto;height:auto}
+.ag-portrait{display:block;object-fit:contain}
+.ag-portrait.lit{animation:ia-respire 1.3s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.ag-portrait.lit{animation:none!important}}
 @keyframes ia-respire{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
-.ia-ton{flex-direction:row;align-items:center;gap:10px}
-.ia-ton-t{display:flex;flex-direction:column;gap:1px}
-@media (prefers-reduced-motion: reduce){.ia-portrait.lit{animation:none!important}}
 
 /* La phrase de finition de l'assistant (12/11/2026) : après les puces et les priorités, en accent bordeaux. */
 .ia-fin{margin:12px 0 2px;padding:9px 12px;border-left:3px solid var(--line);background:var(--table-head);border-radius:0 8px 8px 0;font-size:13px;line-height:1.5;color:var(--color-text)}
@@ -3200,10 +3234,6 @@ body.ia-ouvert{overflow:hidden}
 .fd-tq{stroke:var(--color-border-tertiary);stroke-width:1}
 .fd-tl{font:400 10.5px var(--font-ui);fill:var(--color-text-muted)}
 
-/* Les avatars des coachs, plus grands (12/11/2026, Sam) : la pastille prend la taille du portrait. */
-.ia-av:has(.ia-portrait){width:auto;height:auto}
-.ia-portrait{border-radius:12px}
-.ia-ton .ia-av:has(.ia-portrait){margin:-2px 0}
 
 /* La part des tickets scannés : aujourd'hui en grand ; le mois et l'année en moyenne dessous, repérés sur l'échelle. */
 .fd-scan-b>em.fd-scan-m{top:-3px;width:2px;height:14px;margin-left:-1px;background:var(--muted-2);border:none;border-radius:1px}
@@ -3222,10 +3252,6 @@ body.ia-ouvert{overflow:hidden}
 .fd-can-l span{display:inline-flex;align-items:baseline;gap:6px}.fd-can-l i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .fd-can-l b{font-weight:400}.fd-can-l small{color:var(--color-text-muted);font-size:11.5px}
 
-/* Les avatars, plus grands encore (12/11/2026, Sam) : 96 px au choix, 72 px aux réponses ; les cartes s'y ajustent. */
-.ia-ton{padding:8px 16px 8px 8px;gap:14px}
-.ia-ton b{font-size:15px}
-.ia-portrait{border-radius:16px}
 .ia-ligne{gap:12px}
 
 /* Les cartes de fidélité (13/11/2026, maquette A1) : sous-onglets, entonnoir, cartes, clients, réseau ; la carte dans la fiche client. */

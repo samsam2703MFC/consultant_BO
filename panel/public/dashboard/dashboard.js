@@ -3978,7 +3978,7 @@
       if (E.alertes) { L.push({ sig: 'stop', txt: `${pl(E.alertes, 'référence', 'références')} sous le minimum${E.ruptures ? ' · ' + fN(E.ruptures) + ' à zéro' : ''}`, attr: 'data-ac="op-stock" data-acg="stock:sous"' }); }
       else if (E.vieux) { L.push({ sig: 'prize', txt: `Inventaire non recompté depuis ${fN(E.jours)} jours`, attr: 'data-ac="op-stock" data-acg="stock:inventaire"' }); }
     }
-    if (fcAFaire()) { L.push({ sig: 'prize', txt: `Dossier de formation : ${fN(fcAFaire())} à faire`, attr: 'data-fcouvrir="1" title="Mon dossier de formation : les formations continues du magasin, la photo du jour, le Professeur"' }); }
+    if (fcAFaire()) { L.push({ sig: 'prize', txt: `Dossier de formation : ${fN(fcAFaire())} à faire`, attr: 'data-fcouvrir="1" title="Mon dossier de formation : les formations continues du magasin, la photo du jour, le Formateur"' }); }
     const m = D.m, obj = m && m.objectifJour ? m.objectifJour : null, ca = D.ca;
     const proj = auj && m && !D.fin && m.projection != null && m.projectionPart != null && m.projectionPart < 100 ? m.projection : null;
     const pret = !!(D.U && S.aux['stock|' + S.shop] && (!auj || C));
@@ -4277,7 +4277,7 @@
       : (S.pmRelErr ? 'relecture du panel impossible : ' + esc(S.pmRelErr) : (P && P.lu ? 'relu au panel ' + (P.luJour && P.luJour !== AUJ ? 'le ' + esc(P.luJour.slice(8, 10) + '/' + P.luJour.slice(5, 7)) + ' ' : '') + 'à ' + esc(P.lu) : ''));
     // Le titre est celui de la barre (26/11/2026, comme Tâches et Temps morts) : le fil d'Ariane et la case « Magasin » (le nom
     // du magasin, déjà en kicker) sont retirés ; ici, la relecture du panel et ce qu'on fait de la page.
-    let h = `<p class="db-sous pm-sous">${relu ? relu + (S.pmRelecture ? '' : ' · ') : ''}${S.pmRelecture ? '' : '<button class="pm-lien" data-pmrelire="1">↻ relire le panel</button>'} · Le Coach Vente prépare vos bundles avec vos prix et vos coûts : vous validez, la promotion passe en caisse le lundi qui suit et l’équipe reçoit sa fiche. Les autres promotions se créent au cockpit (Promotions › Édition).</p>`;
+    let h = `<p class="db-sous pm-sous">${relu ? relu + (S.pmRelecture ? '' : ' · ') : ''}${S.pmRelecture ? '' : '<button class="pm-lien" data-pmrelire="1">↻ relire le panel</button>'} · Le Spécialiste vente prépare vos bundles avec vos prix et vos coûts : vous validez, la promotion passe en caisse le lundi qui suit et l’équipe reçoit sa fiche. Les autres promotions se créent au cockpit (Promotions › Édition).</p>`;
     if (S.pmMsg) { h += `<div class="pm-ok">${S.pmMsg}<button class="pm-x" data-pmmsg="1" aria-label="fermer">✕</button></div>`; }
     if (S.pmBonV) { h += rendPmBonCodes(); }
     if (S.err[k]) { return h + `<div class="db-err">Promotions : ${esc(S.err[k])}</div>`; }
@@ -4296,7 +4296,7 @@
     const p = document.getElementById('db-bundles');
     if (!p) { return; }
     if (!window.DashBundles) { p.innerHTML = '<div class="db-err">Le module des bundles n’a pas été chargé.</div>'; return; }
-    p.replaceWith(window.DashBundles.racine(S.shop, { apiBase: API, aller: allerVers, coach: () => { IA.ton = 'vente'; try { localStorage.setItem('dbIaTon', 'vente'); } catch (e) { /* stockage refusé */ } iaPage('a'); } }));
+    p.replaceWith(window.DashBundles.racine(S.shop, { apiBase: API, aller: allerVers, portrait: iaConnu('specialiste-vente'), coach: () => { IA.agent = 'specialiste-vente'; iaPage('a'); } }));
   }
 
   /* --- Où les promotions sont utilisées (18/10/2026, maquette C, le coefficient en plus) ---------------------------
@@ -6022,21 +6022,71 @@
    * CONVERSATION : les questions toutes prêtes à gauche, le fil à droite, les questions de suite. Le fil vit le temps de
    * la page. La modale est hors de #dash : rendre() ne l'efface pas.
    * Lectures : GET /assistant/magasin/questions ; POST /assistant/magasin {shop, question, fil}. */
-  /* Le choix de l'assistant (12/11/2026, Sam) : Pierre ou le Coach, gardé dans ce navigateur. Il ne change que le ton
-   * des réponses ; la liste vient de GET /assistant/magasin/questions (tons). */
-  let tonGarde = '';
-  try { tonGarde = localStorage.getItem('dbIaTon') || ''; } catch (e) { /* stockage refusé */ }
-  const IA = { ouvert: false, mode: 'b', pm: 'b', fil: [], questions: null, saisie: '', ton: tonGarde, conv: '', reg: {}, vues: {}, modMsg: {}, modeles: null, pdf: {} };
-  const iaTons = () => (IA.questions && IA.questions.tons) || [];
-  const iaTonCle = () => (iaTons().some(t => t.cle === IA.ton) ? IA.ton : ((IA.questions && IA.questions.tonDefaut) || ''));
-  const iaNomTon = k => { const t = iaTons().find(x => x.cle === k); return t ? t.nom : ''; };
-  /** Le visage de l'assistant : son portrait s'il en a un (Pierre), sinon l'icône bulle ; `lit` fait pulser l'icône. */
-  const iaVisage = (k, taille, lit) => { const t = iaTons().find(x => x.cle === k);
-    return t && t.avatar ? `<img class="ia-portrait${lit ? ' lit' : ''}" src="${esc(t.avatar)}" width="${taille}" height="${taille}" style="width:${taille}px;height:${taille}px" alt="${esc(t.nom)}">` : iaIcone(Math.round(taille * 0.6), lit ? 'lit' : ''); };
-  function iaChoixTon() {
-    const T = iaTons();
-    if (!T.length) { return ''; }
-    return `<div class="ia-tons"><span class="ia-tons-t">Votre assistant</span>${T.map(t => `<button class="ia-ton${iaTonCle() === t.cle ? ' on' : ''}" data-iaton="${esc(t.cle)}" aria-pressed="${iaTonCle() === t.cle}"><span class="ia-av">${iaVisage(t.cle, T.length > 3 ? 64 : 96)}</span><span class="ia-ton-t"><b>${esc(t.nom)}</b><span>${esc(t.dit)}</span></span></button>`).join('')}</div>`;
+  /* L'équipe (04/12/2026, Sam : « présenter tous les agents, leur fonction et leur humeur (pour le magasin) ; au clic il
+   * propose des to-do adaptés au franchisé » ; maquette docs/maquettes/assistant-agents, V1) : les douze agents de Troop
+   * remplacent les quatre assistants (Mr. Pierre, le Coach, le Coach Vente, le Professeur). Une rangée de vignettes — le
+   * portrait à l'humeur du jour, le nom, une ligne dont la couleur dit l'humeur (grise : celle du réseau, faute de mesure
+   * pour le magasin) ; un clic ouvre dessous ce que l'agent propose de faire (des règles, sans modèle) et la question
+   * qu'on lui pose. Sans agent choisi, l'agent que la question regarde répond.
+   * Lectures : GET /assistant/magasin/equipe?shop= ; les noms et portraits neutres avec /assistant/magasin/questions. */
+  try { localStorage.removeItem('dbIaTon'); } catch (e) { /* stockage refusé */ }
+  const IA = { ouvert: false, mode: 'b', pm: 'b', fil: [], questions: null, saisie: '', agent: '', equipe: null, eqShop: null, eqLe: 0, eqEnCours: false, conv: '', reg: {}, vues: {}, modMsg: {}, modeles: null, pdf: {} };
+  const iaAgents = () => (IA.equipe && IA.eqShop === S.shop && IA.equipe.agents) || [];
+  /** Un agent de l'équipe lue (son humeur, ses « à faire ») ; null tant qu'elle ne l'est pas. */
+  const iaAgent = k => iaAgents().find(a => a.id === k) || null;
+  /** L'agent choisi par le magasin ('' : aucun, l'agent concerné répondra). */
+  const iaTonCle = () => IA.agent || '';
+  /** Qui parle dans un tour du fil : l'agent rendu avec la réponse, sinon l'agent choisi (lu, ou seulement connu). */
+  const iaDe = t => { const k = t && t.ton, C = IA.questions && IA.questions.agents; return (t && t.agent) || iaAgent(k) || (k && C && C[k]) || null; };
+  /** Le portrait neutre d'un agent, pour les pages qui le nomment (Promotions, Formation) ; '' tant que rien n'est lu. */
+  const iaConnu = k => { const C = IA.questions && IA.questions.agents; return (C && C[k] && C[k].portrait) || ''; };
+  const iaNomTon = t => { const a = iaDe(t); return a ? a.nom : ''; };
+  /** Le visage : le portrait de l'agent à son humeur, sinon l'icône bulle ; `lit` le fait respirer. */
+  const iaVisage = (t, taille, lit) => { const a = iaDe(t);
+    return a && a.portrait ? `<img class="ag-portrait${lit ? ' lit' : ''}" src="${esc(a.portrait)}" width="${taille}" height="${Math.round(taille * 68 / 78)}" alt="${esc(a.nom)}">` : iaIcone(Math.round(taille * 0.6), lit ? 'lit' : ''); };
+  /** Un deux-points, un point d'interrogation, % ou € ne passe pas seul à la ligne. */
+  const agTxt = s => esc(s).replace(/ ([?!:;»%€])/g, '\u00a0$1');
+  const agHeure = h => (/^\d\d:\d\d/.test(h || '') ? (+h.slice(0, 2)) + '\u00a0h\u00a0' + h.slice(3, 5) : '');
+  /** La couleur de l'humeur ; grise quand elle est celle du réseau, ou pas mesurée. */
+  const agCoul = a => (a.humeur == null || a.portee === 'reseau' ? 'ag-hr' : 'ag-h' + a.humeur);
+  /** Lit l'équipe du magasin : une fois par magasin, relue après dix minutes (Troop mesure à l'heure, pas à l'ouverture). */
+  function iaEquipeLire() {
+    if (IA.eqEnCours || (IA.eqShop === S.shop && Date.now() - IA.eqLe < 600000)) { return; }
+    IA.eqEnCours = true;
+    const shop = S.shop;
+    lire('/assistant/magasin/equipe?shop=' + encodeURIComponent(shop)).then(d => { IA.equipe = d; IA.eqLe = Date.now(); }, () => { IA.equipe = null; IA.eqLe = Date.now() - 540000; })
+      .then(() => { IA.eqShop = shop; IA.eqEnCours = false; if (IA.agent && IA.equipe && !iaAgent(IA.agent) && shop === S.shop) { IA.agent = ''; } iaRendre(); });
+  }
+  function iaEquipeTete(modes) {
+    const E = IA.equipe && IA.eqShop === S.shop ? IA.equipe : null, h = iaAgents().map(a => a.mesureA || '').sort().pop();
+    const t = !E ? '' : (E.troop ? [E.magasin + (agHeure(h) ? ', mesuré à ' + agHeure(h) : ''), 'un clic : l’agent vous dit quoi faire'] : ['Les humeurs ne sont pas lues pour l’instant', 'un clic : posez votre question à l’agent']).join(' · ');
+    return `<header class="ag-h"><b>Votre équipe aujourd’hui</b><span class="t">${agTxt(t)}</span>${modes}</header>`;
+  }
+  /** La rangée des agents (V1) : le moins content d'abord, l'ordre vient du serveur. Sous le portrait, le nom seul
+   * (04/12/2026, Sam : « trop de texte sous les agents, faire apparaître le texte au survol ») : l'humeur, ce qui la
+   * cause et ce que l'agent suit sont dans une petite carte au survol ; au téléphone, dans le panneau du clic. */
+  const agHumeur = a => (a.humeur == null ? '' : `<span class="${agCoul(a)}">${agTxt((a.portee === 'reseau' ? 'réseau : ' : '') + a.humeurNom)}</span>`);
+  const agPhrase = a => (a.phrase || '').replace(/\.$/, '');
+  function iaEquipe() {
+    const A = iaAgents();
+    if (!A.length) { return `<p class="ag-att">${IA.eqShop === S.shop && !IA.eqEnCours ? 'Votre équipe ne répond pas pour l’instant. Votre question, elle, sera lue.' : 'Lecture de votre équipe…'}</p>`; }
+    return `<div class="ag-g v1" role="group" aria-label="Votre équipe">${A.map(a => {
+      const dit = [a.humeur == null ? '' : (a.portee === 'reseau' ? 'réseau : ' : '') + a.humeurNom, agPhrase(a), a.fonction].filter(Boolean).join(' · ');
+      return `<button type="button" class="ag-c${IA.agent === a.id ? ' on' : ''}" data-iaagent="${esc(a.id)}" aria-pressed="${IA.agent === a.id}" aria-label="${esc(a.nom + ' : ' + dit)}"><img alt="" src="${esc(a.portrait)}" width="78" height="68"><b>${esc(a.nom)}</b><span class="ag-s" aria-hidden="true">${agHumeur(a)}${agPhrase(a) ? `<span class="d">${agTxt(agPhrase(a))}</span>` : ''}<span class="f">${esc(a.fonction)}</span></span></button>`; }).join('')}</div>`;
+  }
+  /** Le clic : qui est l'agent, ce qu'il propose de faire dans ce magasin, et la question qu'on lui pose. */
+  function iaAgentPanneau() {
+    const a = iaAgent(IA.agent), E = IA.equipe;
+    if (!a) { return ''; }
+    const F = a.aFaire || [], ici = esc(E.magasin || 'votre magasin');
+    const rien = a.humeur == null ? (E.troop ? 'Pas encore mesuré aujourd’hui : rien à proposer pour l’instant.' : 'Les humeurs ne sont pas lues pour l’instant : rien à proposer.')
+      : a.portee === 'reseau' ? `Rien n’est mesuré pour ${ici} à ce poste : son humeur est celle du réseau.`
+        : a.humeur >= 4 ? `Rien que ${ici} puisse faire seul : ${esc(agPhrase(a))}.` : `Rien à signaler à ${ici} aujourd’hui.`;
+    const quoi = F.length ? `<p class="ag-d-t">À faire à ${ici}, dans l’ordre</p><table>${F.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${agTxt(f.faire)}</td><td class="q">${agTxt(f.raison)}</td><td class="a">${f.vue ? `<button type="button" class="db-btn" data-agaller="${esc(f.vue)}">${esc(f.bouton)} ›</button>` : ''}</td></tr>`).join('')}</table>`
+      : `<p class="ag-d-t">À faire à ${ici}</p><p class="ag-d-r">${agTxt(rien)}</p>`;
+    const dern = IA.fil[IA.fil.length - 1];
+    return `<div class="ag-d"><div class="ag-d-q"><img alt="" src="${esc(a.portrait)}" width="176" height="154"><b>${esc(a.nom)}</b>${agHumeur(a)}${agPhrase(a) ? `<span class="d">${agTxt(agPhrase(a))}</span>` : ''}<span class="f">${esc(a.fonction)}</span></div>
+      <div>${quoi}${IA.questions && IA.questions.actif ? `${iaSaisie(true)}<div class="ia-tqs">${(a.questions || []).map(q => `<button class="ia-tq${dern && dern.q === q ? ' on' : ''}" data-iaq="${esc(q)}"><b>${agTxt(q)}</b></button>`).join('')}</div>` : ''}</div></div>`;
   }
   const IA_ECRANS = { produits: 'Voir mes produits', taches: 'Ouvrir les contrôles', semaine: 'Voir ma semaine', mois: 'Voir mon mois', fidelite: 'Voir mes clients', ops: 'Voir ma journée', promos: 'Voir mes promotions', concurrence: 'Voir la concurrence' };
   /* L'icône de l'assistant (12/11/2026, Sam : « mettre une icône assistant ») : une bulle de dialogue au trait, une
@@ -6073,7 +6123,7 @@
     IA.fil.push(t); IA.saisie = '';
     iaRendre();
     ecrire('/assistant/magasin', { shop: S.shop, question: q, fil, ton: t.ton, origine: origine || 'libre', conversation: iaConv() })
-      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; }).catch(e => { t.err = e.message; })
+      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } }).catch(e => { t.err = e.message; })
       .finally(() => { t.attente = false; iaRendre(); });
   }
   /* La réponse en PDF (17/11/2026, Sam : « output pdf ») : le serveur compose la page A4 (gabarit du cockpit) depuis la
@@ -6310,7 +6360,7 @@
   function iaModeleOuvrir(id) {
     const m = (IA.modeles || []).find(x => String(x.id) === String(id));
     if (!m || IA.fil.some(t => t.attente)) { return; }
-    const t = { q: '★ ' + m.nom, attente: true, ton: iaTonCle(), modele: true };
+    const t = { q: '★ ' + m.nom, attente: true, ton: '', modele: true };
     IA.fil.push(t); iaRendre();
     lire('/assistant/magasin/modeles/' + encodeURIComponent(id) + '?shop=' + encodeURIComponent(S.shop))
       .then(d => { t.r = { titre: m.nom, resume: 'Votre modèle, refait avec les chiffres du jour.', chiffres: [], points: [], priorites: [], suites: [], sources: [], visuels: [d.visuel] }; t.visIds = [d.visuel.id]; })
@@ -6323,32 +6373,30 @@
     const L = IA.modeles || [];
     return L.length ? `<div class="ia-mods"><span>Mes modèles</span>${L.map(m => `<span class="ia-mod"><button data-iamodo="${esc(m.id)}" title="Refaire avec les chiffres du jour">★ ${esc(m.nom)}</button><button class="x" data-iamodx="${esc(m.id)}" aria-label="Retirer ${esc(m.nom)}">×</button></span>`).join('')}</div>` : '';
   }
-  /** Les questions toutes prêtes de l'assistant choisi : celles du Professeur viennent du manuel. */
-  const iaProf = () => iaTonCle() === 'professeur';
-  const iaQ = () => { const Q = IA.questions || {}, k = iaTonCle(); return (Q.parTon && Q.parTon[k]) || (k === 'professeur' && Q.professeur) || Q; };
-  const iaLit = k => (k === 'professeur' ? 'ouvre le manuel opératoire…' : 'lit les chiffres du magasin…');
+  /** Les questions toutes prêtes de l'agent choisi : celles du Formateur viennent du manuel, celles du Spécialiste vente de ses prix. */
+  const iaProf = () => iaTonCle() === 'formateur';
+  const iaQ = () => { const Q = IA.questions || {}, k = iaTonCle(), a = iaAgent(k), P = Q.parTon && Q.parTon[k];
+    return P || (a ? { tuiles: Q.tuiles, groupes: [[a.nom, a.questions || []]].concat(Q.groupes || []) } : Q); };
+  const iaLit = t => (((t.agent && t.agent.id) || t.ton) === 'formateur' ? 'ouvre le manuel opératoire…' : 'lit les chiffres du magasin…');
   function iaSaisie(haut) {
-    const occupe = IA.fil.some(t => t.attente), p = iaProf();
-    const v = iaTonCle() === 'vente';
-    const ph = p ? (haut ? 'Posez votre question sur le manuel : « comment fermer la caisse ? », « à quelle température cuire les croissants ? »…' : 'Posez votre question sur le manuel…')
-      : v ? (haut ? 'Posez votre question : « mon croissant est-il bien placé face aux concurrents ? », « quel bundle pour le matin ? »…' : 'Vos prix, vos bundles, vos ventes…')
-        : (haut ? 'Posez votre question : « quel est mon jour le plus faible ? », « que mettre en avant samedi ? »…' : 'Posez votre question sur votre magasin…');
-    return `<form class="ia-saisie${haut ? ' haut' : ''}" data-iaform="1"><input type="text" maxlength="500" placeholder="${ph}" value="${esc(IA.saisie)}"${occupe ? ' disabled' : ''}>
+    const occupe = IA.fil.some(t => t.attente), nom = iaNomTon({ ton: iaTonCle() });
+    const ph = nom ? 'Posez votre question à ' + nom + '…' : 'Posez votre question : l’agent concerné vous répond';
+    return `<form class="ia-saisie${haut ? ' haut' : ''}" data-iaform="1"><input type="text" maxlength="500" placeholder="${esc(ph)}" value="${esc(IA.saisie)}"${occupe ? ' disabled' : ''}>
       <button class="db-btn ia-envoi" type="submit"${occupe ? ' disabled' : ''}>${haut ? 'Demander' : '→'}</button></form>`;
   }
   function iaBilan() {
-    const Q = iaQ(), dern = IA.fil[IA.fil.length - 1], k = IA.fil.length - 1;
-    let h = iaSaisie(true);
-    h += `<div class="ia-tqs">${(Q.tuiles || []).map(([t, s]) => `<button class="ia-tq${dern && dern.q === t ? ' on' : ''}" data-iaq="${esc(t)}"><b>${esc(t).replace(/ ([?!:;»])/g, '\u00a0$1')}</b><span>${esc(s)}</span></button>`).join('')}</div>`;
+    const Q = iaQ(), dern = IA.fil[IA.fil.length - 1], k = IA.fil.length - 1, choisi = !!iaAgent(iaTonCle());
+    // Un agent choisi : sa question et ses trois questions toutes prêtes sont dans son panneau, au-dessus.
+    let h = choisi ? '' : iaSaisie(true) + `<div class="ia-tqs">${(Q.tuiles || []).map(([t, s]) => `<button class="ia-tq${dern && dern.q === t ? ' on' : ''}" data-iaq="${esc(t)}"><b>${agTxt(t)}</b><span>${esc(s)}</span></button>`).join('')}</div>`;
     h += iaMesModeles();
-    if (!dern) { return h + `<p class="ia-vide">Choisissez une question, ou posez la vôtre. ${iaProf() ? 'Le Professeur lit le manuel opératoire du réseau, document par document.' : 'L’assistant lit les chiffres de votre magasin dans l’ERP au moment de la question, et le manuel opératoire.'} Il propose un tableau ou un graphique quand il aide.</p>`; }
-    if (dern.attente) { return h + `<div class="ia-rep"><p class="ia-att"><span class="ia-av">${iaVisage(dern.ton, 64, true)}</span>${esc(iaNomTon(dern.ton) || 'L’assistant')} ${iaLit(dern.ton)} « ${esc(dern.q)} »</p></div>`; }
+    if (!dern) { return h + (choisi ? '' : `<p class="ia-vide">Choisissez un agent, une question, ou posez la vôtre. L’agent lit les chiffres de votre magasin au moment de la question ; le Formateur lit le manuel opératoire.</p>`); }
+    if (dern.attente) { return h + `<div class="ia-rep"><p class="ia-att"><span class="ia-av">${iaVisage(dern, 64, true)}</span>${esc(iaNomTon(dern) || 'L’agent concerné')} ${iaLit(dern)} « ${esc(dern.q)} »</p></div>`; }
     if (dern.err) { return h + `<div class="ia-rep"><p class="db-err">${esc(dern.err)}</p></div>`; }
-    const r = dern.r;
-    h += `<section class="ia-rep"><div class="ia-rep-h"><h3>${esc(r.titre || dern.q)}</h3><span>${[dern.modele ? 'Mes modèles' : iaNomTon(dern.ton), dern.luLe ? 'chiffres lus à ' + esc(dern.luLe.slice(11, 16)) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
+    const r = dern.r, qui = dern.modele ? 'Mes modèles' : (iaNomTon(dern) ? iaNomTon(dern) + (dern.agent && dern.agent.devine ? ' vous répond' : '') : '');
+    h += `<section class="ia-rep"><div class="ia-rep-h"><h3>${esc(r.titre || dern.q)}</h3><span>${[qui, dern.luLe ? 'chiffres lus à ' + esc(dern.luLe.slice(11, 16)) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
       <p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + k)}${iaPrios(r, false)}${iaSources(r)}${iaFin(r)}
       ${iaSuites(r)}
-      <div class="ia-pied"><span>Rédigé par l’assistant à partir des chiffres du magasin et du manuel. Vérifiez avant d’agir.</span><span class="ia-pied-bt">${iaBoutonPdf(k, 'db-btn')}<button class="db-btn" data-iamode="a">Continuer en conversation ›</button></span></div></section>`;
+      <div class="ia-pied"><span>Rédigé par l’agent à partir des chiffres du magasin et du manuel. Vérifiez avant d’agir.</span><span class="ia-pied-bt">${iaBoutonPdf(k, 'db-btn')}<button class="db-btn" data-iamode="a">Continuer en conversation ›</button></span></div></section>`;
     return h;
   }
   function iaConversation() {
@@ -6356,12 +6404,12 @@
     const gauche = `<aside class="ia-q"><p class="ia-q-t">${iaProf() ? 'Le manuel, famille par famille' : 'Questions toutes prêtes'}</p>${(Q.groupes || []).map(([g, L]) => `<p class="ia-q-g">${esc(g)}</p>${L.map(q => `<button class="ia-qb" data-iaq="${esc(q)}">${esc(q)}</button>`).join('')}`).join('')}${(IA.modeles || []).length ? `<p class="ia-q-g">Mes modèles</p>${IA.modeles.map(m => `<button class="ia-qb" data-iamodo="${esc(m.id)}">★ ${esc(m.nom)}</button>`).join('')}` : ''}</aside>`;
     const fil = IA.fil.map((t, i) => {
       let h = `<div class="ia-bulle moi">${esc(t.q)}</div>`;
-      if (t.attente) { return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t.ton, 64, true)}</span><div class="ia-bulle ia"><p class="ia-att">${esc(iaNomTon(t.ton) || 'L’assistant')} ${iaLit(t.ton)}</p></div></div>`; }
+      if (t.attente) { return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 64, true)}</span><div class="ia-bulle ia"><p class="ia-att">${esc(iaNomTon(t) || 'L’agent concerné')} ${iaLit(t)}</p></div></div>`; }
       if (t.err) { return h + `<div class="ia-bulle ia"><p class="db-err">${esc(t.err)}</p></div>`; }
       const r = t.r;
-      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t.ton, 72)}</span><div class="ia-bulle ia">${iaNomTon(t.ton) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t.ton))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
+      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 72)}</span><div class="ia-bulle ia">${iaNomTon(t) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
     }).join('') || `<p class="ia-vide">Choisissez une question à gauche, ou posez la vôtre en bas.</p>`;
-    return `<div class="ia-corps">${gauche}<section class="ia-conv"><div class="ia-fil">${fil}</div>${iaSaisie(false)}<p class="ia-pied2">Les réponses sont rédigées par l’assistant à partir des chiffres du magasin et du manuel opératoire. Vérifiez avant d’agir.</p></section></div>`;
+    return `<div class="ia-corps">${gauche}<section class="ia-conv"><div class="ia-fil">${fil}</div>${iaSaisie(false)}<p class="ia-pied2">Les réponses sont rédigées par l’agent à partir des chiffres du magasin et du manuel opératoire. Vérifiez avant d’agir.</p></section></div>`;
   }
   /* --- Le helpdesk (15/11/2026) ; une seule voie (03/12/2026, audit des doublons, Sam : « Une seule voie ») ------------
    * La demande au bureau ne vit plus dans la fenêtre de l'assistant : « ✉ Demande au bureau » ouvre Se former et aide ›
@@ -6393,7 +6441,11 @@
     if (S.vue === 'assistant') { iaRendre(); return; }
     S.vue = 'assistant'; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); window.scrollTo(0, 0);
   }
-  function iaCorps(m) { return m === 'a' ? iaConversation() : `<div class="ia-b">${iaBilan()}</div>`; }
+  function iaCorps(m) {
+    if (m === 'a') { return iaConversation(); }
+    const b = iaBilan();
+    return iaAgentPanneau() + (b ? `<div class="ia-b">${b}</div>` : '');
+  }
   /** Les graphiques se dessinent à la largeur réelle de leur cadre : les textes gardent leur taille (17/11/2026). */
   function iaDessiner(b) { b.querySelectorAll('[data-iagraphe]').forEach(el => { const v = IA.reg[el.dataset.iagraphe]; if (v) { el.innerHTML = iaDessin(v, Math.max(260, Math.floor(el.clientWidth))); } }); }
   /** La conversation tient dans l'écran : le fil défile, la saisie reste en bas. */
@@ -6407,13 +6459,13 @@
     if (!IA.ouvert) { b.innerHTML = ''; document.body.classList.remove('ia-ouvert'); }
     else {
       document.body.classList.add('ia-ouvert');
+      iaEquipeLire();
       const filEl = b.querySelector('.ia-fil'), basAvant = filEl ? filEl.scrollHeight - filEl.scrollTop - filEl.clientHeight < 40 : true;
       b.innerHTML = `<div class="ia-voile" data-iafermer="1"></div><div class="ia-modale ${IA.mode === 'a' ? 'ma' : 'mb'}" role="dialog" aria-modal="true" aria-label="Assistant du magasin">
-      <header class="ia-h"><span class="ia-ic">${iaIcone(20, IA.fil.some(t => t.attente) ? 'lit' : '')}</span><div><b>Assistant du magasin</b><span>${esc(nomShop())} · ${iaProf() ? 'le Professeur lit le manuel opératoire du réseau' : 'il lit les chiffres de votre magasin et le manuel opératoire'}</span></div>
+      <header class="ia-h"><span class="ia-ic">${iaIcone(20, IA.fil.some(t => t.attente) ? 'lit' : '')}</span><div><b>Assistant du magasin</b><span>${esc(nomShop())} · votre équipe : un clic, l’agent vous dit quoi faire</span></div>
         <span class="ia-modes">${(IA.questions && IA.questions.actif ? [['b', 'Bilan'], ['a', 'Conversation']] : []).map(([m, l]) => `<button class="${IA.mode === m ? 'on' : ''}" data-iamode="${m}">${l}</button>`).join('')}<button data-iabureau="1" title="Assistance › Mes demandes">✉ Demande au bureau</button></span>
         <button class="ia-x" data-iafermer="1" aria-label="Fermer">×</button></header>
-      ${iaChoixTon()}
-      ${iaCorps(IA.mode)}</div>`;
+      ${IA.mode === 'a' ? iaEquipe() + iaCorps('a') : `<div class="ia-defile">${iaEquipe()}${iaCorps('b')}</div>`}</div>`;
       iaDessiner(b);
       const f = b.querySelector('.ia-fil');
       if (f && basAvant) { f.scrollTop = f.scrollHeight; }
@@ -6429,9 +6481,8 @@
     const filEl = p.querySelector('.ia-fil'), basAvant = filEl ? filEl.scrollHeight - filEl.scrollTop - filEl.clientHeight < 40 : true;
     const enCours = IA.fil.some(t => t.attente);
     p.className = 'ia-page ' + (m === 'a' ? 'ma' : 'mb');
-    p.innerHTML = `<header class="ia-h"><span class="ia-ic">${iaIcone(20, enCours ? 'lit' : '')}</span><div><b>${iaProf() ? 'Le Professeur lit le manuel opératoire du réseau' : 'Il lit les chiffres de votre magasin dans l’ERP et le manuel opératoire'}</b><span>${m === 'a' ? 'Les questions toutes prêtes à gauche, le fil à droite' : 'Une question, sa réponse : résumé, chiffres, tableau ou graphique, priorités'}</span></div>
-        <span class="ia-modes">${[['b', 'Bilan'], ['a', 'Conversation']].map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-iamode="${k}">${l}</button>`).join('')}</span></header>
-      ${iaChoixTon()}${iaCorps(m)}`;
+    iaEquipeLire();
+    p.innerHTML = `${iaEquipeTete(`<span class="ia-modes">${[['b', 'Bilan'], ['a', 'Conversation']].map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-iamode="${k}">${l}</button>`).join('')}</span>`)}${iaEquipe()}${iaCorps(m)}`;
     iaPageHauteur(p);
     iaDessiner(p);
     const f = p.querySelector('.ia-fil');
@@ -6455,11 +6506,8 @@
     }));
     // L'origine de la question part avec elle (gardée au cockpit, pour décider des agents spécialisés).
     b.querySelectorAll('[data-iaq]:not([data-iamode])').forEach(e => e.addEventListener('click', () => iaDemander(e.dataset.iaq, null, e.classList.contains('ia-tq') ? 'tuile' : 'liste')));
-    b.querySelectorAll('[data-iaton]').forEach(e => e.addEventListener('click', () => {
-      IA.ton = e.dataset.iaton;
-      try { localStorage.setItem('dbIaTon', IA.ton); } catch (er) { /* stockage refusé */ }
-      iaRendre();
-    }));
+    b.querySelectorAll('[data-iaagent]').forEach(e => e.addEventListener('click', () => { IA.agent = IA.agent === e.dataset.iaagent ? '' : e.dataset.iaagent; iaRendre(); }));
+    b.querySelectorAll('[data-agaller]').forEach(e => e.addEventListener('click', () => { if (IA.ouvert) { iaFermer(); } allerVers(e.dataset.agaller); }));
     b.querySelectorAll('[data-iaaller]').forEach(e => e.addEventListener('click', () => iaAller(e.dataset.iaaller)));
     b.querySelectorAll('[data-iavue]').forEach(e => e.addEventListener('click', () => { IA.vues[e.dataset.iavue] = e.dataset.v; iaRendre(); }));
     b.querySelectorAll('[data-iacsv]').forEach(e => e.addEventListener('click', () => { const v = IA.reg[e.dataset.iacsv]; if (v) { iaCsv(v); } }));
@@ -8058,9 +8106,9 @@
   /** Le dossier de formation (22/11/2026) : ce qu'il reste à faire (en retard, en cours) et les nouveautés pas encore ouvertes. */
   function fcAFaire() { const F = S.aux['fc|' + S.shop]; return F && F.reperes ? (F.reperes.enRetard || 0) + (F.reperes.enCours || 0) : 0; }
   function fcNouveaux() { const F = S.aux['fc|' + S.shop]; return F && F.nouveautes ? F.nouveautes.filter(n => n.nouveau).length : 0; }
-  /** Le Professeur, depuis le dossier de formation : l'assistant s'ouvre sur lui, la question posée si elle est donnée. */
+  /** Le Formateur (le Professeur d'avant), depuis le dossier de formation : l'assistant s'ouvre sur lui, la question posée si elle est donnée. */
   function fcProfesseur(q, origine) {
-    IA.ton = 'professeur'; try { localStorage.setItem('dbIaTon', 'professeur'); } catch (e) { /* stockage refusé */ }
+    IA.agent = 'formateur';
     iaOuvrir('a');
     if (q) { iaDemander(q, 'a', origine || 'tuile'); }
   }
@@ -8070,7 +8118,7 @@
     if (!p) { return; }
     if (!window.DashFormation) { p.innerHTML = '<div class="db-err">Le module de formation n’a pas été chargé.</div>'; return; }
     const fc = new URLSearchParams(location.search).get('fc');
-    const el = window.DashFormation.racine(S.shop, { apiBase: API, aller: allerVers, professeur: fcProfesseur, fc: fc ? +fc : null });
+    const el = window.DashFormation.racine(S.shop, { apiBase: API, aller: allerVers, professeur: fcProfesseur, portrait: iaConnu('formateur'), fc: fc ? +fc : null });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
   }
   /** Mon équipe (23/11/2026) : le module dans l'élément `id` ; « Demander au bureau » ouvre la demande au bureau. */
@@ -8552,14 +8600,12 @@
         { k: 'alertes', ic: 'cloche', nom: 'Alertes de stock', desc: alerteKo ? (S.pushMotif || 'indisponibles sur cet appareil') : 'une notification quand une référence passe sous son minimum',
           sw: S.pushEtat === 'abonne', swKo: alerteKo || S.pushOccupe }]]
     ];
-    if (iaTons().length) { G.push(['Assistant IA', [{ k: 'ton', ic: 'bulle', nom: 'Ton de l’assistant', desc: 'qui vous répond quand vous l’ouvrez', ton: true }]]); }
     return G;
   }
   function parRangee(x) {
     const et = x.et && x.et[1] ? `<span class="par-et ${x.et[0]}">${esc(x.et[1])}</span>` : '';
     let droite;
     if (x.sw != null) { droite = `<button type="button" class="par-sw${x.sw ? ' on' : ''}" data-parsw="1" role="switch" aria-checked="${x.sw ? 'true' : 'false'}" aria-label="${esc(x.nom)}"${x.swKo ? ' disabled' : ''}></button>`; }
-    else if (x.ton) { droite = `<select class="par-ton" data-parton="1" aria-label="Ton de l’assistant">${iaTons().map(t => `<option value="${esc(t.cle)}"${t.cle === iaTonCle() ? ' selected' : ''}>${esc(t.nom)}</option>`).join('')}</select>`; }
     else { droite = `${et}<span class="par-chev" aria-hidden="true">›</span>`; }
     const actif = !!(x.aller || x.detail);
     return `<div class="par-it${actif ? ' cl' : ''}" data-pari="${esc(x.k)}"${actif ? ' role="button" tabindex="0"' : ''}><span class="par-ic">${parSvg(x.ic)}</span><span class="t"><b>${esc(x.nom)}</b><small>${esc(x.desc)}</small></span>${droite}</div>`;
@@ -8688,10 +8734,6 @@
       b.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); parChoisir(b.dataset.pari); } });
     });
     el.querySelectorAll('[data-parsw]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); Promise.resolve(pushBasculer()).finally(parRendre); parRendre(); }));
-    el.querySelectorAll('[data-parton]').forEach(s2 => s2.addEventListener('change', () => {
-      IA.ton = s2.value; try { localStorage.setItem('dbIaTon', IA.ton); } catch (er) { /* stockage refusé */ }
-      railMaj(avecRail()); parRendre();
-    }));
     el.querySelectorAll('[data-paraller]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.paraller; parFermer(); allerVers(v); }));
     // Les SMS des formulaires : les interrupteurs redessinent, les numéros se gardent à la saisie (sans redessiner).
     el.querySelectorAll('[data-parsms]').forEach(b => b.addEventListener('click', () => { const F = PAR.smsF; if (!F || PAR.occupe) { return; } F.actif = !F.actif; PAR.smsEdite = true; PAR.flash = null; parRendre(); }));
@@ -8792,7 +8834,7 @@
     // onglets gardent leur titre et leur date, et rien du tout quand ils ont déjà leur propre titre.
     if (S.vue !== 'ops') { return haut.trim() ? `<div class="db-nav db-nav--rail db-nav--seul${S.vue === 'boite' ? ' db-nav--boite' : ''}">${haut}</div>` : ''; }
     return `<div class="db-nav db-nav--rail">${haut.trim() ? haut + '<span style="flex:1"></span>' : ''}
-      <span class="db-avs">${fcAFaire() ? '' : av('data-fcouvrir="1" title="Mon dossier de formation : les formations continues du magasin, la photo du jour, le Professeur"', ' db-av--fc', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + RAIL_ICO.formation + '"/></svg>', 'Dossier de formation', fcAFaire() ? fcAFaire() + ' à faire' : 'à jour')}${av('data-recharger="1" title="Relire les chiffres de la page"', Object.values(S.enCours).some(Boolean) ? ' lit' : '', RELIRE_ICO, 'Relire', Object.values(S.enCours).some(Boolean) ? 'lecture…' : (S.luA ? 'lu à ' + new Date(S.luA).toTimeString().slice(0, 5).replace(':', ' h ') : 'les chiffres'))}
+      <span class="db-avs">${fcAFaire() ? '' : av('data-fcouvrir="1" title="Mon dossier de formation : les formations continues du magasin, la photo du jour, le Formateur"', ' db-av--fc', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + RAIL_ICO.formation + '"/></svg>', 'Dossier de formation', fcAFaire() ? fcAFaire() + ' à faire' : 'à jour')}${av('data-recharger="1" title="Relire les chiffres de la page"', Object.values(S.enCours).some(Boolean) ? ' lit' : '', RELIRE_ICO, 'Relire', Object.values(S.enCours).some(Boolean) ? 'lecture…' : (S.luA ? 'lu à ' + new Date(S.luA).toTimeString().slice(0, 5).replace(':', ' h ') : 'les chiffres'))}
       <span class="db-vwrap">${valoPanneau()}<button type="button" class="db-vign${S.valoOuvert ? ' ouv' : ''}" aria-expanded="${S.valoOuvert ? 'true' : 'false'}" data-vdrop="1" title="${VALO_REGLE}"><span class="db-av__o">${VIGN_ICO.valeur}</span><span class="db-av__t"><span class="k">Valeur du magasin</span><span class="v">${val}</span></span></button></span>
       ${av('data-iaouvrir="d"', hdOuvertes() ? ' hd' : '', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>', 'Demande au bureau', hdOuvertes() ? hdOuvertes() + ' ouverte' + (hdOuvertes() > 1 ? 's' : '') : 'nouvelle')}
       ${av('data-rvouvrir="1"', vif ? ' vif' : '', rvLogo('#8D1D2C', vif ? '#8D1D2C' : '#5c5852'), 'Revue du soir', rv)}

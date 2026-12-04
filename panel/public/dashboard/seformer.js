@@ -152,7 +152,7 @@
     return `<div class="sf-ap">${tgType(x)}<span class="sf-meta">${esc(meta)}</span><h3>${esc(x.titre)}</h3>${corps}
       <div class="sf-bts"><button type="button" class="db-btn sf-b prim" data-sf-ouvrir="${st.sel}">${esc(go)}</button>
         ${x.k === 'fo' ? `<a class="db-btn sf-b" href="../formation/#/rfformations/pre/${encodeURIComponent(x.code)}" target="_blank" rel="noopener">Dans le module Formation ↗</a>` : MANUEL[x.cat] ? `<a class="db-btn sf-b" href="${versCatalogue(x.cat)}" target="_blank" rel="noopener">Feuilleter dans le catalogue ↗</a>` : ''}
-        ${st.o.professeur ? `<button type="button" class="db-btn sf-b abr" data-sf-prof="1">Demander au Professeur</button>` : ''}</div></div>`;
+        ${st.o.professeur ? `<button type="button" class="db-btn sf-b abr" data-sf-prof="1">Demander au Formateur</button>` : ''}</div></div>`;
   }
   function panneau(R) {
     const tous = st.cat ? (() => { const c = st.cat; st.cat = ''; const T = chercher(); st.cat = c; return T; })() : R;
@@ -161,7 +161,7 @@
     const L = R.slice(0, 60);
     return `<div class="sf-pan"><div class="sf-f"><div class="h">Catalogues</div><button type="button" class="it${!st.cat ? ' on' : ''}" data-sf-cat=""><b>Tout</b><span class="nb">${tous.length}</span></button>
         ${st.idx.liste.map(c => `<button type="button" class="it${st.cat === c.cle ? ' on' : ''}" data-sf-cat="${c.cle}">${tg(c.cle)}<span class="nb">${st.q.trim() ? n(c.cle) : c.n}</span></button>`).join('')}
-        <div class="sep"></div><p class="pq">Rien ne répond ? Le <b>Professeur</b> lit le manuel et votre dossier de formation.</p></div>
+        <div class="sep"></div><p class="pq">Rien ne répond ? Le <b>Formateur</b> lit le manuel et votre dossier de formation.</p></div>
       <div class="sf-r">${vide}${L.length ? (st.q.trim() && L.length > 3 ? `<div class="sf-g">Le plus pertinent</div>${L.slice(0, 2).map(ligne).join('')}<div class="sf-g">Les autres résultats</div>${L.slice(2).map((r, i) => ligne(r, i + 2)).join('')}` : L.map(ligne).join('')) : ''}
         ${R.length > 60 ? `<div class="sf-g">… et ${R.length - 60} autres : précisez la recherche</div>` : ''}</div>
       ${apercu(L[st.sel])}
@@ -235,7 +235,7 @@
       const etapes = (C.sections || []).map(s => `${(C.sections || []).length > 1 && t(s.titre) ? `<div class="sf-sec">${esc(t(s.titre))}</div>` : ''}${(s.etapes || []).map(e => `<div class="sf-et${e.critique ? ' crit' : ''}"><span class="n">${esc(e.numero)}</span><div class="tx">${t(e.titre) ? `<b>${esc(t(e.titre))}</b>` : ''}${esc(t(e.texte)).replace(/\n/g, '<br>')}${e.critique ? '<em>point critique</em>' : ''}${e.video ? `<a class="sf-lien" href="${esc(e.video)}" target="_blank" rel="noopener">▶ la vidéo</a>` : ''}</div>${e.photo ? `<img src="${esc(etapePhoto(e.photo))}" alt="" loading="lazy">` : ''}</div>`).join('')}`).join('');
       const crit = (C.points_critiques || []).length ? `<div class="sf-crit">${C.points_critiques.map(p => `<div><b>Point critique</b>${esc(t(p))}</div>`).join('')}</div>` : '';
       corps = `${t(C.objectif) ? `<p class="sf-obj">${esc(t(C.objectif))}</p>` : ''}${t(C.pour) ? `<p class="sf-n">Pour : ${esc(t(C.pour))}${C.duree ? ' · ' + esc(C.duree) : ''}</p>` : ''}${etapes || '<p class="sf-n">Pas encore d’étape.</p>'}${crit}
-        <div class="sf-bts">${MANUEL[x.cat] ? `<a class="db-btn sf-b" href="${versCatalogue(x.cat)}" target="_blank" rel="noopener">Feuilleter dans le catalogue ↗</a>` : ''}${st.o.professeur ? '<button type="button" class="db-btn sf-b abr" data-sf-prof="l">Demander au Professeur</button>' : ''}</div>`;
+        <div class="sf-bts">${MANUEL[x.cat] ? `<a class="db-btn sf-b" href="${versCatalogue(x.cat)}" target="_blank" rel="noopener">Feuilleter dans le catalogue ↗</a>` : ''}${st.o.professeur ? '<button type="button" class="db-btn sf-b abr" data-sf-prof="l">Demander au Formateur</button>' : ''}</div>`;
     }
     D.innerHTML = `<div class="sf-ombre" data-sf-lferme="1"></div><aside class="sf-tir" role="dialog" aria-label="${esc(x.titre)}"><div class="h"><span>${tgType(x)} <code>${esc(x.code)}</code><b>${esc(x.titre)}</b></span><button type="button" class="x" data-sf-lferme="1" aria-label="Fermer">×</button></div><div class="c">${corps}</div></aside>`;
     D.querySelectorAll('[data-sf-lferme]').forEach(b => b.addEventListener('click', () => { st.lect = null; rendreLect(); }));
