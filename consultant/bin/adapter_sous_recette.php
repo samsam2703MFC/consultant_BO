@@ -15,18 +15,25 @@ declare(strict_types=1);
  *             --choix64=…           « clé:numéro » séparés par des virgules, en base64 : la matière à prendre pour une
  *                                   ligne du plan (le champ « choix » de l'action GitHub : rien de ce qu'on y tape
  *                                   n'arrive tel quel dans la commande)
+ *             --prix64=…            « clé:prix/quantité » séparés par des virgules, en base64 (ex. c823:89.50/10kg) : le
+ *                                   prix d'achat HT d'un conditionnement, en g ou en kg. Il ne vit pas dans le plan :
+ *                                   le dépôt est public.
  *             --racine=/var/www/…   --rapport=chemin.json (le détail : corps envoyés, coûts par magasin)
  *
  * Les matières : une ligne du plan nomme sa matière par son numéro (et son nom, vérifié), sinon par des mots cherchés
- * dans les noms des matières en grammes. Une seule matière trouvée : elle est prise. Aucune ou plusieurs : RIEN n'est
- * écrit, l'essai liste les matières proches, et « choix » tranche. Aucune matière n'est créée ici (il lui faudrait un
- * prix, que le plan ne connaît pas).
+ * dans les noms des matières en grammes. Une seule matière trouvée : elle est prise. Plusieurs : RIEN n'est écrit,
+ * l'essai liste les matières proches, et « choix » tranche. Aucune : la ligne qui porte un bloc « creer » (nom, matière
+ * modèle pour la catégorie et l'origine, TVA, allergènes) est créée par POST /materials, avec son prix de référence —
+ * sans prix donné, rien n'est créé ni écrit. Une matière trouvée sans prix de référence reçoit celui qu'on donne ; un
+ * prix déjà là n'est jamais remplacé.
  *
  * Prudence : la sous-recette est relue avant d'écrire ; un autre nom que ceux du plan, une sous-recette imbriquée ou
  * des compétences requises arrêtent tout ; une écriture ne compte que si la relecture la montre. Relancer ne réécrit
- * rien de ce qui est en place. La sortie standard ne porte ni prix ni jeton (les journaux d'actions sont publics).
+ * rien de ce qui est en place, ni ne recrée une matière (son nom la fait retrouver). La sortie standard ne porte ni prix
+ * ni jeton (les journaux d'actions sont publics).
  *
- * Sortie : 0 tout bon ; 1 une matière à choisir, un refus ou une relecture différente ; 2 rien de lu (compte, plan).
+ * Sortie : 0 tout bon ; 1 une matière à choisir, un prix manquant, un refus ou une relecture différente ; 2 rien de lu
+ * (compte, plan, champ illisible).
  */
 
 const ASR_GRAMME = 3;   // id_unit des grammes dans TF Buddy (4 = ml, 5 = pièce)
@@ -96,7 +103,7 @@ function asrCorrespond(string $nomNorm, array $ligne): bool
 
 /**
  * Chaque ligne du plan et sa matière. Rend {lignes : [{cle, libelle, quantite, id, nom}], manques : [{cle, libelle,
- * raison, candidats : [{id, nom}]}]} ; une ligne manquante suffit à ne rien écrire. Fonction pure.
+ * raison, absente (aucune matière de ce nom : elle peut être créée), candidats : [{id, nom}]}]}. Fonction pure.
  */
 function asrResoudre(array $plan, array $matieres, array $choix = []): array
 {
@@ -110,7 +117,7 @@ function asrResoudre(array $plan, array $matieres, array $choix = []): array
         foreach ($grammes as $m) {
             foreach ((array) ($p['indices'] ?? []) as $w) { if (str_contains(asrNorm($m['nom']), asrNorm((string) $w))) { $proches[$m['id']] = $m; break; } }
         }
-        $prise = null; $raison = '';
+        $prise = null; $raison = ''; $absente = false;
         if (isset($choix[$cle])) {
             $m = $matieres[$choix[$cle]] ?? null;
             if ($m === null) { $raison = 'le choix n° ' . $choix[$cle] . ' n\'est pas une matière de TF Buddy'; }
@@ -125,17 +132,87 @@ function asrResoudre(array $plan, array $matieres, array $choix = []): array
         } else {
             $trouvees = array_values(array_filter($grammes, static fn ($m) => asrCorrespond(asrNorm($m['nom']), $p)));
             if (count($trouvees) === 1) { $prise = $trouvees[0]; }
-            elseif ($trouvees === []) { $raison = 'aucune matière en grammes ne porte ce nom'; }
+            elseif ($trouvees === []) { $raison = 'aucune matière en grammes ne porte ce nom'; $absente = true; }
             else { $raison = 'plusieurs matières possibles'; $proches = array_column($trouvees, null, 'id'); }
         }
-        if ($prise === null) { $manques[] = $base + ['raison' => $raison, 'candidats' => $court(array_values($proches))]; continue; }
+        if ($prise === null) { $manques[] = $base + ['raison' => $raison, 'absente' => $absente, 'candidats' => $court(array_values($proches))]; continue; }
         $lignes[] = $base + ['id' => $prise['id'], 'nom' => $prise['nom']];
     }
     $ids = array_column($lignes, 'id');
     foreach (array_keys(array_filter(array_count_values($ids), static fn ($n) => $n > 1)) as $double) {
-        $manques[] = ['cle' => '', 'libelle' => 'matière n° ' . $double, 'raison' => 'prise par deux lignes du plan', 'candidats' => []];
+        $manques[] = ['cle' => '', 'libelle' => 'matière n° ' . $double, 'raison' => 'prise par deux lignes du plan', 'absente' => false, 'candidats' => []];
     }
     return ['lignes' => $lignes, 'manques' => $manques];
+}
+
+/** Le champ « prix » : « c823:89.50/10kg, huile:14,20/5000g » en base64 → [clé => {achat_ht, quantite, unite}] ; null s'il est illisible. */
+function asrPrix(string $b64): ?array
+{
+    if ($b64 === '') { return []; }
+    $t = base64_decode($b64, true);
+    if (!is_string($t)) { return null; }
+    $o = [];
+    // Un point-virgule, un saut de ligne, ou une virgule suivie d'une clé (« 14,20 » garde sa virgule décimale).
+    foreach (preg_split('/[;\n]|,(?=\s*[a-z0-9]{1,20}\s*[:=])/i', trim($t)) ?: [] as $p) {
+        $p = str_replace(' ', '', trim($p));
+        if ($p === '') { continue; }
+        if (preg_match('#^([a-z0-9]{1,20})[:=](\d{1,7}(?:[.,]\d{1,4})?)(?:€|eur)?/(\d{1,7}(?:[.,]\d{1,3})?)(g|kg)$#i', $p, $m) !== 1) { return null; }
+        $prix = (float) str_replace(',', '.', $m[2]);
+        $q = (float) str_replace(',', '.', $m[3]);
+        if ($prix <= 0 || $q <= 0) { return null; }
+        $o[strtolower($m[1])] = ['achat_ht' => $prix, 'quantite' => $q, 'unite' => strtolower($m[4])];
+    }
+    return $o;
+}
+
+/** Le prix de référence d'une matière en grammes, dans la forme du contrat : le prix d'achat HT d'un conditionnement. */
+function asrPrixCorps(array $prix): array
+{
+    return ['reference_purchase_price_net' => (float) $prix['achat_ht'], 'reference_purchase_quantity' => (float) $prix['quantite'], 'reference_purchase_unit' => (string) $prix['unite']];
+}
+
+/** Les allergènes de GET /allergens : [code comparable => numéro] (le code et le nom mènent au même numéro). */
+function asrAllergenes(mixed $r): array
+{
+    if (is_array($r) && !array_is_list($r)) {
+        foreach (['data', 'allergens', 'items'] as $k) { if (is_array($r[$k] ?? null)) { $r = $r[$k]; break; } }
+    }
+    $o = [];
+    foreach ((array) $r as $a) {
+        if (!is_array($a) || !is_numeric($a['id'] ?? null)) { continue; }
+        foreach (['code', 'name'] as $k) { if (is_string($a[$k] ?? null) && asrNorm($a[$k]) !== '') { $o[asrNorm($a[$k])] ??= (int) $a['id']; } }
+    }
+    return $o;
+}
+
+/**
+ * Le corps de POST /materials pour une ligne du plan absente de TF Buddy : le nom du bloc « creer », en grammes, la
+ * catégorie, l'origine (CENTRAL ou OPEN) et le type de la matière modèle, la TVA et les allergènes du bloc, le prix
+ * d'achat donné. Rend {corps, erreur}. Fonction pure : rien n'est deviné, ce qui manque arrête la création.
+ */
+function asrCreation(array $ligne, ?array $modele, array $allergenes, ?array $prix): array
+{
+    $c = (array) ($ligne['creer'] ?? []);
+    $rien = static fn (string $e) => ['corps' => null, 'erreur' => $e];
+    if ($modele === null || !is_numeric($modele['id_category'] ?? null) || !in_array($modele['source_type'] ?? null, ['CENTRAL', 'OPEN'], true)) {
+        return $rien('la matière modèle n° ' . ($c['comme'] ?? '?') . ' n\'a pas pu être lue (catégorie, origine)');
+    }
+    if ((int) ($modele['id_unit'] ?? 0) !== ASR_GRAMME) { return $rien('la matière modèle n° ' . ($c['comme'] ?? '?') . ' n\'est pas comptée en grammes'); }
+    $ids = [];
+    // Un allergène : son code dans TF Buddy, ou plusieurs écritures possibles du même (« soy », « soja »…).
+    foreach ((array) ($c['allergenes'] ?? []) as $codes) {
+        $id = null;
+        foreach ((array) $codes as $code) { $id ??= $allergenes[asrNorm((string) $code)] ?? null; }
+        if ($id === null) { return $rien('l\'allergène « ' . implode(' / ', (array) $codes) . ' » n\'existe pas dans TF Buddy (connus : ' . implode(', ', array_keys($allergenes)) . ')'); }
+        $ids[] = $id;
+    }
+    // Le prix en dernier : un essai sans prix dit déjà si le modèle et les allergènes sont bons.
+    if ($prix === null) { return $rien('son prix d\'achat n\'est pas donné (champ « prix » : ' . ($ligne['cle'] ?? '?') . ':prix/quantité, ex. ' . ($ligne['cle'] ?? 'cle') . ':89.50/10kg)'); }
+    $corps = ['name' => trim((string) $c['nom']), 'id_category' => (int) $modele['id_category'], 'id_unit' => ASR_GRAMME, 'source_type' => (string) $modele['source_type'],
+        'material_type' => in_array($modele['material_type'] ?? null, ['RAW', 'PACKAGING'], true) ? (string) $modele['material_type'] : 'RAW',
+        'allergens' => array_values(array_unique($ids))];
+    if (is_numeric($c['tva'] ?? null)) { $corps['vat_rates'] = [['country_code' => 'BE', 'vat_rate' => (float) $c['tva']]]; }
+    return ['corps' => $corps + asrPrixCorps($prix), 'erreur' => null];
 }
 
 /** Les étapes lues ({step_number, step_description} ou des textes) : les textes, dans l'ordre. */
@@ -269,6 +346,17 @@ function asrPlanErreur(mixed $plan): ?string
         $cles[$cle] = true;
         if (!is_numeric($m['quantite'] ?? null) || (float) $m['quantite'] <= 0) { return 'matière « ' . $cle . ' » sans quantité'; }
         if (!is_int($m['id'] ?? null) && empty($m['cherche'])) { return 'matière « ' . $cle . ' » sans numéro ni mots à chercher'; }
+        if (array_key_exists('creer', $m)) {
+            $c = $m['creer'];
+            if (!is_array($c) || trim((string) ($c['nom'] ?? '')) === '' || mb_strlen((string) $c['nom']) > 255 || !is_int($c['comme'] ?? null)) { return 'matière « ' . $cle . ' » : « creer » demande un nom et une matière modèle (comme)'; }
+            // Le nom créé doit se retrouver par les mots de la ligne : sinon une relance la créerait une seconde fois.
+            if (is_int($m['id'] ?? null) || !asrCorrespond(asrNorm((string) $c['nom']), $m)) { return 'matière « ' . $cle . ' » : le nom à créer ne se retrouverait pas par « cherche »'; }
+            foreach ((array) ($c['allergenes'] ?? []) as $a) {
+                foreach ((array) $a as $x) { if (!is_string($x) || trim($x) === '') { return 'matière « ' . $cle . ' » : allergène illisible'; } }
+                if ($a === []) { return 'matière « ' . $cle . ' » : allergène illisible'; }
+            }
+            if (isset($c['tva']) && (!is_numeric($c['tva']) || $c['tva'] < 0 || $c['tva'] > 100)) { return 'matière « ' . $cle . ' » : TVA illisible'; }
+        }
     }
     foreach ((array) ($plan['etapes'] ?? []) as $e) { if (!is_string($e) || trim($e) === '') { return 'une étape est vide'; } }
     foreach ((array) ($plan['recettes'] ?? []) as $r) { if (!is_int($r['id'] ?? null) || trim((string) ($r['nom'] ?? '')) === '') { return 'recettes : id et nom sont requis'; } }
@@ -300,6 +388,12 @@ $e = asrPlanErreur($plan);
 if ($e !== null) { fwrite(STDERR, 'plan illisible (' . $planFichier . ') : ' . $e . "\n"); exit(2); }
 $choix = asrChoix((string) ($opt('choix64') ?? ''));
 if ($choix === null) { fwrite(STDERR, "choix illisible : attendu « clé:numéro », séparés par des virgules.\n"); exit(2); }
+$prix = asrPrix((string) ($opt('prix64') ?? ''));
+if ($prix === null) { fwrite(STDERR, "prix illisible : attendu « clé:prix/quantité » en g ou en kg, séparés par des virgules (ex. c823:89.50/10kg).\n"); exit(2); }
+$parCle = array_column($plan['matieres'], null, 'cle');
+foreach (array_keys($choix + $prix) as $k) {
+    if (!isset($parCle[$k])) { fwrite(STDERR, 'clé inconnue du plan : « ' . $k . ' » (clés : ' . implode(', ', array_keys($parCle)) . ").\n"); exit(2); }
+}
 if (!ErpApi::disponible()) {
     fwrite(STDERR, "compte admin de l'ERP non configuré (cockpit, Paramètres › ERP) : rien n'est lu ni écrit.\n");
     exit(2);
@@ -309,7 +403,7 @@ $idSous = (int) $sr['id'];
 $dire(($appliquer ? 'ÉCRITURE' : 'ESSAI À BLANC (rien n\'est écrit)') . ' — plan ' . ($plan['version'] ?? '?') . ' : sous-recette n° ' . $idSous
     . ' « ' . $sr['nom_actuel'] . ' » → « ' . $sr['nom'] . ' »');
 
-$rapport = ['mode' => $appliquer ? 'appliquer' : 'essai à blanc', 'debut' => date('c'), 'plan' => $planFichier, 'choix' => $choix];
+$rapport = ['mode' => $appliquer ? 'appliquer' : 'essai à blanc', 'debut' => date('c'), 'plan' => $planFichier, 'choix' => $choix, 'prix' => $prix];
 $sortie = 0;
 $finir = static function (int $code) use (&$rapport, $rapportFichier, $dire): never {
     $rapport['fin'] = date('c');
@@ -361,11 +455,45 @@ foreach (ErpApi::getParallele(array_slice($aLire, 0, 80, true)) as $id => $f) {
 }
 $res = asrResoudre($plan, $matieres, $choix);
 $rapport['matieres'] = $res;
-foreach ($res['lignes'] as $l) { $dire('  ✓ ' . $l['libelle'] . ' : ' . $l['quantite'] . ' g de la matière n° ' . $l['id'] . ' « ' . $l['nom'] . ' »'); }
+$fiche = static function (int $id): ?array {
+    $f = ErpApi::get('/materials/' . $id);
+    $f = is_array($f) && is_array($f['material'] ?? null) ? $f['material'] : $f;
+    return is_array($f) && $f !== [] ? $f : null;
+};
+$trouvees = array_column($res['lignes'], null, 'cle');
+foreach ($trouvees as $l) { $dire('  ✓ ' . $l['libelle'] . ' : ' . $l['quantite'] . ' g de la matière n° ' . $l['id'] . ' « ' . $l['nom'] . ' »'); }
+
+// Les matières absentes que le plan sait créer : leur corps, d'après la matière modèle, les allergènes et le prix donné.
+$bloquants = []; $aCreer = [];
+$allergenes = null;
 foreach ($res['manques'] as $m) {
+    $p = $parCle[$m['cle']] ?? null;
+    if (empty($m['absente']) || !is_array($p['creer'] ?? null)) { $bloquants[] = $m; continue; }
+    $allergenes ??= asrAllergenes(ErpApi::get('/allergens'));
+    $c = asrCreation($p, $fiche((int) $p['creer']['comme']), $allergenes, $prix[$m['cle']] ?? null);
+    if ($c['erreur'] !== null) { $bloquants[] = ['raison' => 'absente de TF Buddy ; à créer, mais ' . $c['erreur']] + $m; continue; }
+    $aCreer[$m['cle']] = $c['corps'];
+    $dire('  + ' . $m['libelle'] . ' : ' . $m['quantite'] . ' g d\'une matière à créer, « ' . $c['corps']['name'] . ' » (catégorie et origine de la n° ' . $p['creer']['comme']
+        . ', ' . (isset($c['corps']['vat_rates']) ? 'TVA ' . $c['corps']['vat_rates'][0]['vat_rate'] . ' %, ' : '') . 'allergènes : '
+        . (($p['creer']['allergenes'] ?? []) !== [] ? implode(', ', array_map(static fn ($a) => (string) ((array) $a)[0], $p['creer']['allergenes'])) : 'aucun') . ', prix de référence donné)');
+}
+foreach ($bloquants as $m) {
     $dire('  ! ' . $m['libelle'] . ' — ' . $m['raison'] . ($m['cle'] !== '' ? ' (clé « ' . $m['cle'] . ' »)' : ''));
     foreach ($m['candidats'] as $c) { $dire('      proche : n° ' . $c['id'] . ' « ' . $c['nom'] . ' »'); }
 }
+// Un prix donné pour une matière trouvée : posé seulement si elle n'a pas de prix de référence.
+$aPrix = [];
+foreach ($trouvees as $cle => $l) {
+    if (!isset($prix[$cle])) { continue; }
+    $f = $fiche($l['id']);
+    if ($f === null) { $dire('  ! ' . $l['libelle'] . ' : fiche illisible, son prix n\'est pas touché'); $sortie = 1; continue; }
+    $ref = $f['reference_unit_price_net'] ?? null;
+    if (is_numeric($ref) && (float) $ref > 0) { $dire('  = ' . $l['libelle'] . ' : la matière n° ' . $l['id'] . ' a déjà un prix de référence, laissé tel quel'); continue; }
+    $aPrix[$cle] = ['id' => $l['id'], 'corps' => asrPrixCorps($prix[$cle])];
+    $dire('  € ' . $l['libelle'] . ' : la matière n° ' . $l['id'] . ' n\'a pas de prix de référence, celui donné sera posé');
+}
+$rapport['a_creer'] = $aCreer;
+$rapport['a_prix'] = $aPrix;
 
 // 2. La sous-recette, telle qu'elle est.
 $lu = ErpApi::get('/subrecipes/' . $idSous);
@@ -373,17 +501,26 @@ if (!is_array($lu) || $lu === []) { fwrite(STDERR, 'lecture de la sous-recette i
 $rapport['avant'] = array_intersect_key($lu, array_flip(['id', 'name', 'id_unit', 'yield_quantity', 'id_storage', 'id_category', 'materials', 'subrecipes', 'preparation_types', 'preparation_steps']));
 $dire('Aujourd\'hui : « ' . ($lu['name'] ?? '') . ' », rendement ' . ($lu['yield_quantity'] ?? '?') . ' g, ' . count((array) ($lu['materials'] ?? [])) . ' matières, '
     . count(asrEtapes($lu['preparation_steps'] ?? [])) . ' étapes');
-if ($res['manques'] !== []) {
-    $dire("\nRien n'est écrit : " . count($res['manques']) . ' matière(s) à trancher. Relancer avec « choix » = clé:numéro (ex. '
-        . ($res['manques'][0]['cle'] ?: 'c823') . ':123), ou créer la matière dans TF Buddy.');
+if ($bloquants !== []) {
+    $dire("\nRien n'est écrit ni créé : " . count($bloquants) . ' matière(s) à trancher. « choix » = clé:numéro prend une matière existante ; « prix » = clé:prix/quantité'
+        . ' (ex. ' . ($bloquants[0]['cle'] ?: 'c823') . ':89.50/10kg) donne le prix d\'achat HT de celle à créer.');
     $finir(1);
 }
-$s = asrCorpsSous($plan, $lu, $res['lignes']);
+/** Les lignes dans l'ordre du plan ; une matière à créer porte un numéro d'attente (négatif) jusqu'à sa création. */
+$lignesDe = static function (array $crees) use ($plan, $trouvees, $aCreer): array {
+    $l = []; $n = 0;
+    foreach ($plan['matieres'] as $p) {
+        $cle = $p['cle'];
+        if (isset($trouvees[$cle])) { $l[] = $trouvees[$cle]; continue; }
+        $l[] = ['cle' => $cle, 'libelle' => (string) ($p['libelle'] ?? $cle), 'quantite' => (float) $p['quantite'], 'id' => $crees[$cle] ?? --$n, 'nom' => $aCreer[$cle]['name']];
+    }
+    return $l;
+};
+$s = asrCorpsSous($plan, $lu, $lignesDe([]));
 if ($s['erreur'] !== null) { $dire('Rien n\'est écrit : ' . $s['erreur']); $rapport['erreur'] = $s['erreur']; $finir(1); }
-$rapport['corps_sous_recette'] = $s['corps'];
 $total = array_sum(array_column($s['corps']['materials'], 'quantity'));
 $dire('Après : « ' . $s['corps']['name'] . ' », rendement ' . $s['corps']['yield_quantity'] . ' g (matières : ' . $total . ' g), '
-    . count($s['corps']['materials']) . ' matières, ' . count($s['corps']['preparation_steps']) . ' étapes');
+    . count($s['corps']['materials']) . ' matières' . ($aCreer !== [] ? ' dont ' . count($aCreer) . ' à créer' : '') . ', ' . count($s['corps']['preparation_steps']) . ' étapes');
 
 // 3. Les recettes de produit dont les étapes décrivent la sous-recette.
 $recettes = [];
@@ -399,12 +536,41 @@ foreach ((array) ($plan['recettes'] ?? []) as $r) {
 $rapport['recettes'] = array_map(static fn ($x) => ['id' => $x['r']['id'], 'etapes_avant' => $x['avant'], 'corps' => $x['c']['corps'], 'deja' => $x['c']['deja']], $recettes);
 
 if (!$appliquer) {
-    $dire("\n" . ($s['deja'] ? 'La sous-recette est déjà en place.' : 'La sous-recette serait écrite.') . ' Pour écrire : ECRIRE.');
+    $rapport['corps_sous_recette'] = $s['corps'];
+    $dire("\n" . ($s['deja'] ? 'La sous-recette est déjà en place.' : 'La sous-recette serait écrite' . ($aCreer !== [] ? ', après la création de ' . count($aCreer) . ' matière(s)' : '') . '.')
+        . ' Pour écrire : ECRIRE, avec les mêmes champs.');
     $finir($sortie);
 }
 
-// 4. L'écriture, puis la relecture.
+// 4. Les matières à créer et les prix à poser, puis l'écriture et la relecture.
 $couts('avant');
+$crees = [];
+foreach ($aCreer as $cle => $corps) {
+    $w = ErpApi::ecrire('POST', '/materials', $corps);
+    if ($w['erreur'] !== null) { $dire('! matière « ' . $corps['name'] . ' » refusée : ' . $w['erreur'] . ' — la sous-recette n\'est pas touchée'); $rapport['refus'] = $w['erreur']; $finir(1); }
+    usleep(300_000);
+    // Le numéro rendu peut n'être qu'un « vrai » (1) : on retrouve la matière par son nom, qui doit être unique.
+    $id = (int) ($w['corps']['inserted_id'] ?? 0);
+    $f = $id > 1 ? $fiche($id) : null;
+    if ($f === null || asrNorm((string) ($f['name'] ?? '')) !== asrNorm($corps['name'])) {
+        $memes = array_filter(asrMatieres(ErpApi::get('/materials')), static fn ($m) => asrNorm($m['nom']) === asrNorm($corps['name']));
+        $id = count($memes) === 1 ? (int) array_key_first($memes) : 0;
+    }
+    if ($id <= 0) { $dire('? matière « ' . $corps['name'] . ' » créée, mais introuvable à la relecture : la sous-recette n\'est pas touchée'); $finir(1); }
+    $crees[$cle] = $id;
+    $dire('✓ matière créée : n° ' . $id . ' « ' . $corps['name'] . ' »');
+}
+$rapport['crees'] = $crees;
+foreach ($aPrix as $cle => $x) {
+    $w = ErpApi::ecrire('PATCH', '/materials/' . $x['id'], $x['corps']);
+    if ($w['erreur'] !== null) { $dire('! prix de la matière n° ' . $x['id'] . ' refusé : ' . $w['erreur']); $sortie = 1; continue; }
+    $dire('✓ prix de référence posé sur la matière n° ' . $x['id']);
+}
+if ($crees !== []) {
+    $s = asrCorpsSous($plan, $lu, $lignesDe($crees));
+    if ($s['erreur'] !== null) { $dire('Rien n\'est écrit dans la sous-recette : ' . $s['erreur']); $finir(1); }
+}
+$rapport['corps_sous_recette'] = $s['corps'];
 if ($s['deja']) {
     $dire('= sous-recette déjà en place');
 } else {

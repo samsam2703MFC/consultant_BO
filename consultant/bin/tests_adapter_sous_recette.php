@@ -63,10 +63,41 @@ $v(asrResoudre($plan, $sans, ['noisettes' => 53])['manques'][0]['raison'] !== ''
 $v(count(asrResoudre($plan, $sans, ['noisettes' => 99999])['manques']) === 1, 'un choix inconnu est refusé');
 $v(count(asrResoudre($plan, $sans, ['noisettes' => 902])['manques']) === 1, 'une matière prise par deux lignes est refusée');
 
+$v($r2['manques'][0]['absente'] === true, 'absente : elle peut être créée');
+
+// Le champ « prix » : le prix d'achat HT d'un conditionnement, jamais dans le plan (le dépôt est public).
+$lus = asrPrix(base64_encode('c823:89.50/10kg, huile:14,20/5000g; pate = 31/2,5 kg'));
+$v(asrPrix('') === [] && $lus === ['c823' => ['achat_ht' => 89.5, 'quantite' => 10.0, 'unite' => 'kg'], 'huile' => ['achat_ht' => 14.2, 'quantite' => 5000.0, 'unite' => 'g'],
+    'pate' => ['achat_ht' => 31.0, 'quantite' => 2.5, 'unite' => 'kg']], 'prix lus, virgule décimale comprise : ' . json_encode($lus));
+$v(asrPrix(base64_encode('c823:89.50')) === null && asrPrix(base64_encode('c823:0/10kg')) === null && asrPrix(base64_encode('c823:10/1l')) === null && asrPrix('%%') === null, 'prix sans quantité, nul ou en litres : refusé en entier');
+$v(asrPrixCorps(['achat_ht' => 89.5, 'quantite' => 10.0, 'unite' => 'kg']) === ['reference_purchase_price_net' => 89.5, 'reference_purchase_quantity' => 10.0, 'reference_purchase_unit' => 'kg'], 'le trio du contrat');
+
+// Une matière absente que le plan sait créer : le corps de POST /materials.
+$alls = asrAllergenes([['id' => 1, 'code' => 'gluten', 'name' => 'gluten'], ['id' => 7, 'code' => 'milk', 'name' => 'milk'], ['id' => 6, 'code' => 'soybeans', 'name' => 'soybeans'], ['id' => 8, 'code' => 'nuts', 'name' => 'Fruits à coque']]);
+$v($alls === ['gluten' => 1, 'milk' => 7, 'soybeans' => 6, 'nuts' => 8, 'fruits a coque' => 8] && asrAllergenes(['data' => [['id' => 7, 'code' => 'milk']]]) === ['milk' => 7], 'allergènes par code et par nom');
+$modele = ['id' => 503, 'name' => 'Brésilienne noisettes 30%', 'id_category' => 12, 'id_unit' => 3, 'source_type' => 'OPEN', 'material_type' => 'RAW', 'reference_unit_price_net' => '0.03273000'];
+$l823 = array_column($plan['matieres'], null, 'cle')['c823'];
+$unPrix = ['achat_ht' => 89.5, 'quantite' => 10.0, 'unite' => 'kg'];
+$k = asrCreation($l823, $modele, $alls, $unPrix);
+$v($k['erreur'] === null && $k['corps'] === ['name' => 'Chocolat Callebaut 823', 'id_category' => 12, 'id_unit' => 3, 'source_type' => 'OPEN', 'material_type' => 'RAW', 'allergens' => [7, 6],
+    'vat_rates' => [['country_code' => 'BE', 'vat_rate' => 6.0]], 'reference_purchase_price_net' => 89.5, 'reference_purchase_quantity' => 10.0, 'reference_purchase_unit' => 'kg'], 'le 823 à créer : ' . json_encode($k, JSON_UNESCAPED_UNICODE));
+$v(asrCreation($l823, $modele, $alls, null)['erreur'] !== null, 'sans prix donné : rien');
+$v(asrCreation($l823, null, $alls, $unPrix)['erreur'] !== null && asrCreation($l823, ['id_unit' => 5] + $modele, $alls, $unPrix)['erreur'] !== null, 'modèle illisible ou à la pièce : rien');
+$v(asrCreation($l823, $modele, ['milk' => 7], $unPrix)['erreur'] !== null, 'un allergène inconnu de TF Buddy : rien, jamais une matière sans lui');
+foreach ($plan['matieres'] as $pm) {
+    if (!isset($pm['creer'])) { continue; }
+    $avec = $m + [9999 => ['id' => 9999, 'nom' => $pm['creer']['nom'], 'unite' => 3]];
+    foreach ([900, 901, 902, 903] as $x) { unset($avec[$x]); }
+    $rr = asrResoudre($plan, $avec);
+    $v(array_column($rr['lignes'], 'id', 'cle') === ['c811' => 502, $pm['cle'] => 9999] && count($rr['manques']) === 3, 'une fois créée, « ' . $pm['creer']['nom'] . ' » est retrouvée par sa seule ligne');
+}
+$mauvais = $plan; $mauvais['matieres'][1]['creer']['nom'] = 'Chocolat au lait';
+$v(asrPlanErreur($mauvais) !== null, 'un nom à créer que « cherche » ne retrouverait pas est refusé');
+
 // Deux matières possibles : rien n'est pris.
 $deux = $m; $deux[906] = ['id' => 906, 'nom' => 'Callets lait 823 - 10 kg', 'unite' => 3];
 $r4 = asrResoudre($plan, $deux);
-$v(count($r4['manques']) === 1 && $r4['manques'][0]['cle'] === 'c823' && count($r4['manques'][0]['candidats']) === 2, 'deux « 823 » : à trancher');
+$v(count($r4['manques']) === 1 && $r4['manques'][0]['cle'] === 'c823' && count($r4['manques'][0]['candidats']) === 2 && $r4['manques'][0]['absente'] === false, 'deux « 823 » : à trancher, jamais à créer');
 // La matière fixée par son numéro doit porter son nom.
 $autre = $m; $autre[502]['nom'] = 'Chocolat blanc W2';
 $v(asrResoudre($plan, $autre)['manques'][0]['cle'] === 'c811', 'le n° 502 renommé arrête tout');
@@ -88,7 +119,7 @@ $s = asrCorpsSous($plan, $lu, $r['lignes']);
 $c = $s['corps'] ?? [];
 $v($s['erreur'] === null && $s['deja'] === false, 'corps prêt : ' . ($s['erreur'] ?? ''));
 $v(array_keys($c) === ['name', 'yield_quantity', 'id_unit', 'id_storage', 'id_category', 'materials', 'subrecipes', 'preparation_types', 'preparation_steps'], 'les champs du contrat, aucun champ photo ni id : ' . implode(',', array_keys($c)));
-$v($c['name'] === 'Enrobage rocher noisette' && $c['yield_quantity'] === 1040.0 && $c['id_storage'] === 30 && $c['id_category'] === 4, 'nom, rendement, stockage et catégorie gardés');
+$v($c['name'] === 'Enrobage Rocher-Noisette' && $c['yield_quantity'] === 1040.0 && $c['id_storage'] === 30 && $c['id_category'] === 4, 'nom, rendement, stockage et catégorie gardés');
 $v($c['materials'][0] === ['id' => 502, 'quantity' => 300.0, 'connection_id' => 1449, 'waste_amount_perc' => 0.0], 'le 811 garde sa ligne : ' . json_encode($c['materials'][0]));
 $v($c['materials'][1] === ['id' => 900, 'quantity' => 300.0, 'waste_amount_perc' => 0.0], 'une matière neuve part sans ligne ni perte');
 $v(array_column($c['materials'], 'id') === [502, 900, 901, 902, 903], 'la brésilienne et la crème ne repartent pas');
@@ -96,7 +127,7 @@ $v($c['subrecipes'] === [] && $c['preparation_types'] === [['id' => 2, 'duration
 $v(count($c['preparation_steps']) === 6 && $c['preparation_steps'][3] === 'Ajouter les noisettes FROIDES.' && $c['preparation_steps'][5] === 'Napper à la louche.', 'les six étapes de la recette, en textes');
 
 // La relecture.
-$apres = ['name' => 'Enrobage rocher noisette', 'yield_quantity' => '1040.00', 'id_unit' => 3,
+$apres = ['name' => 'Enrobage Rocher-Noisette', 'yield_quantity' => '1040.00', 'id_unit' => 3,
     'materials' => array_map(static fn ($l, $i) => ['id' => $l['id'], 'connection_id' => 2000 + $i, 'quantity' => number_format($l['quantity'], 2, '.', ''), 'waste_amount_perc' => '0.0000'], $c['materials'], array_keys($c['materials'])),
     'preparation_steps' => array_map(static fn ($t, $i) => ['step_number' => $i + 1, 'step_description' => $t], $c['preparation_steps'], array_keys($c['preparation_steps']))];
 $v(asrSousPareille($c, $apres), 'relue pareille (quantités en texte, étapes en objets)');

@@ -9,8 +9,12 @@ name: Recettes — adapter une sous-recette dans TF Buddy
 # À LA MAIN seulement (Actions › ce workflow › Run workflow). « essai » ne fait que lire : il dit quelle matière de
 # TF Buddy chaque ligne du plan prendrait, et liste les matières proches quand il n'en trouve aucune ou plusieurs.
 # « choix » tranche alors (clé:numéro, ex. « noisettes:903, c823:745 » ; passé en base64 : rien de ce qu'on y tape
-# n'entre dans la commande). « ECRIRE » n'écrit que si toutes les matières sont trouvées. Aucune matière n'est créée.
-# Relancer ne réécrit rien de ce qui est déjà en place.
+# n'entre dans la commande). Une matière absente que le plan sait créer (bloc « creer ») l'est par ECRIRE, avec le prix
+# d'achat HT donné dans « prix » (clé:prix/quantité, ex. « c823:89.50/10kg, huile:14.20/5kg ») ; ce prix se pose aussi
+# sur une matière trouvée qui n'en a pas, jamais par-dessus un prix déjà là. Sans prix, rien n'est créé ni écrit.
+# Les prix ne sont ni dans le dépôt ni dans ce journal (tous deux publics) : le champ est lu dans l'événement, masqué,
+# et le script ne les affiche pas. « ECRIRE » n'écrit que si chaque ligne a sa matière. Relancer ne réécrit rien de ce
+# qui est déjà en place et ne recrée aucune matière.
 
 on:
   workflow_dispatch:
@@ -23,6 +27,10 @@ on:
         options: [essai, ECRIRE]
       choix:
         description: "La matière à prendre pour une ligne du plan : clé:numéro, séparés par des virgules (ex. noisettes:903)"
+        required: false
+        default: ""
+      prix:
+        description: "Prix d'achat HT d'un conditionnement : clé:prix/quantité en g ou kg (ex. c823:89.50/10kg, huile:14.20/5kg)"
         required: false
         default: ""
       plan:
@@ -74,10 +82,20 @@ jobs:
           fi
           CHOIX64=""
           if [ -n "${CHOIX}" ]; then CHOIX64="--choix64=$(printf '%s' "${CHOIX}" | base64 -w0)"; fi
+          # Les prix : lus dans l'événement (pas dans `env`, que le journal afficherait), masqués, passés en base64.
+          PRIX64=""
+          PRIX="$(jq -r '.inputs.prix // ""' "${GITHUB_EVENT_PATH}")"
+          if [ -n "${PRIX}" ]; then
+            B64="$(printf '%s' "${PRIX}" | base64 -w0)"
+            echo "::add-mask::${PRIX}"
+            echo "::add-mask::${B64}"
+            PRIX64="--prix64=${B64}"
+            echo "prix : donnés (masqués)"
+          fi
           echo "mode : ${NOM} — plan : ${PLAN}"
           sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
             "mkdir -p /var/lib/consulant_bo/prive/recettes && chmod 700 /var/lib/consulant_bo/prive/recettes && \
-             cd '${TARGET_DIR}' && timeout 600 php consultant/bin/adapter_sous_recette.php ${MODE} ${CHOIX64} \
+             cd '${TARGET_DIR}' && timeout 600 php consultant/bin/adapter_sous_recette.php ${MODE} ${CHOIX64} ${PRIX64} \
                --plan=consultant/docs/recettes/${PLAN}.json \
                --rapport=/var/lib/consulant_bo/prive/recettes/${PLAN}_${NOM}_\$(date +%Y%m%d_%H%M).json; \
              rc=\$?; echo \"sortie du script : \$rc\"; [ \$rc -eq 0 ]"
