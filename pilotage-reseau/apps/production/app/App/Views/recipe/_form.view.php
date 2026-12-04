@@ -257,7 +257,7 @@ $added = array_values(array_filter((array) ($old[$sub['key']] ?? []), fn($item) 
                         <?php else: ?>
                             <a href="<?= ROOT . $labels['list'] ?>" class="btn btn-outline-secondary">Powrót</a>
                         <?php endif; ?>
-                        <button class="btn btn-success" data-at-steps-submit><?= $isNew ? 'Utwórz' : 'Zapisz' ?></button>
+                        <button class="btn btn-primary" data-at-steps-submit><?= $isNew ? 'Utwórz' : 'Zapisz' ?></button>
                     </div>
                 </form>
             </div>

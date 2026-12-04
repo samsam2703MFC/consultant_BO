@@ -36,7 +36,7 @@
                     <div class="row mt-4">
                         <div class="col-4"></div>
                         <div class="col-4">
-                            <button class="btn btn-success">Zapisz</button>
+                            <button class="btn btn-primary">Zapisz</button>
                             <a href="<?=ROOT?>/clients/<?=$id_customer?>/price-list" role="button" class="btn btn-secondary float-end">Powrót</a>
                         </div>
                     </div>

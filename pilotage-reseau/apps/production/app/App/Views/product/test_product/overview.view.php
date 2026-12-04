@@ -32,7 +32,6 @@
                 <div class="row">
                     <div class="col-8"></div>
                     <div class="col-4">
-                        <a href="<?=ROOT?>/TestProduct/synchronizeInFranchisee" class="btn btn-success  float-end" role="button">Prześlij do franczyzy</a>
                     </div>
                 </div>
                 <div class="row">

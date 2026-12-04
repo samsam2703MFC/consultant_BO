@@ -105,7 +105,7 @@
                         </section>
 
                         <a href="<?= ROOT ?>/production-employees" class="btn btn-link px-0">Anuluj</a>
-                        <button class="btn btn-success" data-at-steps-submit><i class="bi bi-check2"></i> Utwórz pracownika</button>
+                        <button class="btn btn-primary" data-at-steps-submit><i class="bi bi-check2"></i> Utwórz pracownika</button>
                     </form>
                 </div>
             </div>
