@@ -5,9 +5,16 @@
  *     semaine (l'exception) ; un produit se modifie sur sa ligne, avec ses ventes des six dernières semaines et la
  *     proposition de TF Buddy (qui remplit les cases vides, à la demande) ; la liste de production en PDF ;
  *   - RETOURS : le rapprochement du jour de TF Buddy (ouverture, production, ventes, retours, attendu, compté, écart) à
- *     confirmer puis valider en une fois ; et le retour physique d'une vente du jour (revendable ou jeté, avec la raison).
+ *     confirmer puis valider en une fois ; le retour physique d'une vente du jour (revendable ou jeté, avec la raison) ;
+ *     et le REGISTRE DE PRODUCTION DU JOUR de TF Buddy (audit du 04/12/2026) : recevoir une cuisson, corriger ou affecter
+ *     une réception, relancer les ventes en attente, le journal. La page des cuissons du cockpit est retirée (23/10/2026) :
+ *     ces écritures n'ont pas d'autre écran. La perte se déclare dans Produits › Pertes, la clôture dans Clôture.
+ * Le modèle se filtre comme au panel (groupe, catégorie, secteur, période ou « sans période », obligatoires ou
+ * optionnels, plusieurs durées de vie) ; une case vide prend la proposition de TF Buddy au serveur (jamais `null`).
  * Tout se lit et s'écrit dans TF Buddy (panel/src/production_tfb.php : GET /dashboard/production/…, POST
- * /dashboard/production/{modele|approuver|retour}) ; les écritures avec le compte du magasin connecté (tfb-magasin.js).
+ * /dashboard/production/{modele|approuver|retour|reception|correction|affectation|ventes}) ; les écritures avec le
+ * compte du magasin connecté (tfb-magasin.js). Une écriture sans réponse est incertaine : l'écran le dit, relit, ne
+ * renvoie rien.
  * Mise en page de la Caisse (caisse.css, .cai-*), plus production-tfb.css (.ptf-*). Sobre : la couleur du texte dit l'état.
  *
  * `window.DashProdTfb.racine(shop, {apiBase, onglet: 'modele'|'retours', date})` rend l'élément du module, gardé d'un
@@ -29,11 +36,13 @@
   const cleUnique = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2))).replace(/[^a-zA-Z0-9_-]/g, '');
   const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
   const JOURS_L = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-  const DUREES = [['', 'Toutes les conservations'], ['SSL', 'Courte conservation'], ['MSL', 'Conservation moyenne'], ['LSL', 'Longue conservation']];
+  const DUREES = [['SSL', 'courte'], ['MSL', 'moyenne'], ['LSL', 'longue']];
   const nombre = v => { const t = String(v == null ? '' : v).trim().replace(',', '.'); return t === '' ? null : (/^\d{1,10}(\.\d{1,4})?$/.test(t) ? +t : NaN); };
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'modele', D: {}, err: {}, lit: {}, msg: null, busy: false,
-    m: { date: null, q: '', filtre: 'tous', duree: '', edit: null }, r: { date: null, filtre: 'tous', saisie: null, version: null, revue: null, retour: null } };
+    m: mVide(null), r: rVide(null) };
+  function mVide(date) { return { date, q: '', filtre: 'tous', durees: [], groupe: '', cat: '', secteur: '', periode: '', edit: null }; }
+  function rVide(date) { return { date, filtre: 'tous', saisie: null, version: null, revue: null, retour: null, reg: null, plus: [], suite: undefined }; }
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -47,17 +56,22 @@
       .catch(e => { st.err[cle] = e.message; delete st.D[cle]; })
       .finally(() => { delete st.lit[cle]; rendre(); });
   }
-  const cleM = () => 'modele|' + st.m.date, cleR = () => 'retours|' + st.r.date;
+  const cleM = () => 'modele|' + st.m.date, cleR = () => 'retours|' + st.r.date, cleG = () => 'registre|' + st.r.date;
   const R = {
     modele: f => lire(cleM(), '/dashboard/production/modele', { date: st.m.date }, f),
     stats: (id, f) => lire('stats|' + st.m.date + '|' + id, '/dashboard/production/suggestions', { date: st.m.date, ids: id }, f),
     retours: f => lire(cleR(), '/dashboard/production/retours', { date: st.r.date }, f),
+    registre: f => { if (f) { st.r.plus = []; st.r.suite = undefined; } return lire(cleG(), '/dashboard/production/registre', { date: st.r.date }, f); },
   };
-  function charger(force) { return st.onglet === 'retours' ? R.retours(force) : R.modele(force); }
+  function charger(force) { return st.onglet === 'retours' ? Promise.all([R.retours(force), R.registre(force)]) : R.modele(force); }
   function ecrire(action, corps, texte, apres) {
     st.busy = true; st.msg = null; rendre();
     return post(action, corps).then(d => { st.msg = { texte: typeof texte === 'function' ? texte(d) : texte }; if (apres) { apres(d); } })
-      .catch(e => { st.msg = { err: e.message, corps: e.corps || null }; if (e.corps && e.corps.relire) { st.r.revue = null; delete st.D[cleR()]; delete st.D[cleM()]; charger(true); } })
+      .catch(e => {
+        st.msg = { err: e.message, corps: e.corps || null };
+        // Sans réponse de TF Buddy (incertain) ou état bougé : on ferme la saisie et on relit ; rien n'est renvoyé.
+        if (e.corps && (e.corps.relire || e.corps.incertain)) { st.r.revue = null; st.r.reg = null; st.r.retour = null; delete st.D[cleR()]; delete st.D[cleM()]; delete st.D[cleG()]; charger(true); }
+      })
       .finally(() => { st.busy = false; rendre(); });
   }
   const doc = prm => window.DashDoc.ouvrir({ url: st.api + '/dashboard/production/document?' + new URLSearchParams(Object.assign({ shop: st.shop, type: 'liste' }, prm)).toString(), entetes: tfb,
@@ -73,7 +87,7 @@
   function message() {
     const m = st.msg;
     if (!m) { return ''; }
-    return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(m.err || m.texte)}${m.corps && m.corps.refus ? C.LIEN : ''}</div>`;
+    return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(m.err || m.texte)}${m.corps && m.corps.incertain ? ' L’écran a été relu.' : ''}${m.corps && m.corps.refus ? C.LIEN : ''}</div>`;
   }
   function refus(D, err, quoi) {
     const texte = err || (D && (D.texte || D.motif)) || ('TF Buddy ne donne pas ' + quoi + '.');
@@ -90,8 +104,25 @@
 
   /* ── Modèle de la semaine ───────────────────────────────────────────────────────────────────────────────────── */
   const quantiteDu = (p, D, i) => { const d = D.semaine[i]; return p.exceptions && p.exceptions[d] != null ? p.exceptions[d] : p.jours[i]; };
-  const M_FILTRES = [['tous', 'Tous', 'n'], ['aCompleter', 'À compléter', 'aCompleter'], ['obligatoires', 'Obligatoires', 'obligatoires'], ['saison', 'Saisonniers', 'saison']];
-  const mGarde = (p, f) => f === 'aCompleter' ? p.aCompleter : f === 'obligatoires' ? p.obligatoire : f === 'saison' ? p.saison : true;
+  const M_FILTRES = [['tous', 'Tous', 'n'], ['aCompleter', 'À compléter', 'aCompleter'], ['obligatoires', 'Obligatoires', 'obligatoires'], ['optionnels', 'Optionnels', 'optionnels'], ['saison', 'Saisonniers', 'saison']];
+  const mGarde = (p, f) => f === 'aCompleter' ? p.aCompleter : f === 'obligatoires' ? p.obligatoire : f === 'optionnels' ? !p.obligatoire : f === 'saison' ? p.saison : true;
+  /** Les filtres du panel (production-weekly-template.js) : groupe, catégorie, secteur, période (ou « sans »), durées. */
+  const mPasse = (p, m) => (!m.durees.length || m.durees.includes(p.duree)) && (!m.groupe || (p.groupes || []).includes(+m.groupe))
+    && (!m.cat || p.idCat === +m.cat) && (!m.secteur || p.idSecteur === +m.secteur)
+    && (!m.periode || (m.periode === 'sans' ? !(p.periodes || []).length : (p.periodes || []).includes(+m.periode)));
+  const mFiltre = m => !!(m.durees.length || m.groupe || m.cat || m.secteur || m.periode || m.q || m.filtre !== 'tous');
+  function choix(champ, tous, L, val, plus) {
+    if (!L.length && !plus) { return ''; }
+    return `<select class="input cai-sel" data-champ="${champ}" aria-label="${esc(tous)}"><option value="">${esc(tous)}</option>${plus || ''}${L.map(x => `<option value="${x.id}"${String(x.id) === String(val) ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select>`;
+  }
+  function filtresModele(D) {
+    const F = D.filtres || {}, m = st.m;
+    const cats = (F.categories || []).filter(c => !m.groupe || (c.groupes || []).includes(+m.groupe));
+    const durees = `<span class="ptf-durees">durée de vie ${DUREES.map(([k, l]) => `<label class="cai-case"><input type="checkbox" data-champ="mduree" value="${k}"${m.durees.includes(k) ? ' checked' : ''}> ${l}</label>`).join('')}</span>`;
+    return `<div class="pdt-filtres ptf-filtres">${choix('mgroupe', 'Tous les groupes', F.groupes || [], m.groupe)}${choix('mcat', 'Toutes les catégories', cats, m.cat)}${choix('msecteur', 'Tous les secteurs', F.secteurs || [], m.secteur)}
+      ${choix('mperiode', 'Toutes les périodes', F.periodes || [], m.periode, `<option value="sans"${m.periode === 'sans' ? ' selected' : ''}>Sans période</option>`)}${durees}
+      ${mFiltre(m) ? '<button type="button" class="linklike" data-act="m-effacer">tout effacer</button>' : ''}</div>`;
+  }
   function pageModele() {
     const sem = st.D[cleM()] && st.D[cleM()].semaine;
     const nav = `<span class="ptf-nav"><button type="button" class="btn btn--sm btn--ghost" data-act="msem" data-v="-7" aria-label="Semaine précédente">‹</button>
@@ -102,11 +133,11 @@
     if (!D) { return barre(nav, outils) + vide; }
     const S = D.resume, E = D.evenements;
     const res = resume(`<b>${S.n} ${pl(S.n, 'produit', 'produits')}</b> au modèle${S.aCompleter ? ` · <span class="cai-att">${S.aCompleter} à compléter</span>` : ''}${S.obligatoires ? ` · ${S.obligatoires} ${pl(S.obligatoires, 'obligatoire', 'obligatoires')} (au moins 1 pièce chaque jour)` : ''}${E.length ? ` · ${E.length > 1 ? 'événements' : 'événement'} : ${E.map(e => `${esc(e.nom)} le ${fD(e.date)}`).join(', ')}` : ''}. La quantité de chaque jour revient chaque semaine ; un jour d’événement a la sienne.`);
-    const filtres = `<div class="pdt-filtres">${seg('mfiltre', M_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.m.filtre || S[c] > 0).map(([k, l, c]) => [k, l + ' ' + S[c]]), st.m.filtre)}
-      <select class="input cai-sel" data-champ="mduree" aria-label="Conservation">${DUREES.map(([k, l]) => `<option value="${k}"${k === st.m.duree ? ' selected' : ''}>${l}</option>`).join('')}</select>
-      <span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="liste-pdf">Liste de production</button></div>`;
+    const SN = Object.assign({ optionnels: S.n - (S.obligatoires || 0) }, S);
+    const filtres = `<div class="pdt-filtres">${seg('mfiltre', M_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.m.filtre || SN[c] > 0).map(([k, l, c]) => [k, l + ' ' + SN[c]]), st.m.filtre)}
+      <span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="liste-pdf">Liste de production</button></div>` + filtresModele(D);
     const q = norm(st.m.q);
-    const V = D.produits.filter(p => mGarde(p, st.m.filtre) && (!st.m.duree || p.duree === st.m.duree) && (!q || norm(p.nom).includes(q) || norm(p.categorie).includes(q)));
+    const V = D.produits.filter(p => mGarde(p, st.m.filtre) && mPasse(p, st.m) && (!q || norm(p.nom).includes(q) || norm(p.categorie).includes(q)));
     const nCol = 9 + E.length;
     const tete = `<tr><th>Produit</th>${D.semaine.map((d, i) => `<th class="num">${JOURS[i]}<span class="sub">${fD(d)}</span></th>`).join('')}${E.map(e => `<th class="num ptf-ev">${esc(e.nom)}<span class="sub">${fD(e.date)}</span><span class="sub" title="la date de référence de TF Buddy">réf. ${fDA(e.comparaison)}</span></th>`).join('')}<th></th></tr>`;
     let h = '', cat = null;
@@ -148,7 +179,7 @@
     return `<table class="cai-mini ptf-stats"><thead><tr><th>Six dernières semaines</th>${JOURS.map(j => `<th class="num">${j}</th>`).join('')}${E.map(e => `<th class="num">${esc(e.nom)}</th>`).join('')}</tr></thead><tbody>
       <tr><td>Vendus en moyenne</td>${X.jours.map(cel).join('')}${E.map(e => cel(X.evenements[e.date])).join('')}</tr>
       <tr><td>Proposition de TF Buddy</td>${X.jours.map(prop).join('')}${E.map(e => prop(X.evenements[e.date])).join('')}</tr></tbody></table>
-      <div class="cai-fin cai-sous"><span class="cai-aide">La moyenne des mêmes jours sur six semaines (jours vus / attendus) ; un jour d’événement se compare à sa date de référence.${p.obligatoire ? ' Produit obligatoire : au moins 1 pièce chaque jour.' : ''}</span>
+      <div class="cai-fin cai-sous"><span class="cai-aide">La moyenne des mêmes jours sur six semaines (jours vus / attendus) ; un jour d’événement se compare à sa date de référence. Une case laissée vide prend la proposition de TF Buddy à l’enregistrement.${p.obligatoire ? ' Produit obligatoire : au moins 1 pièce chaque jour.' : ''}</span>
       <span class="cai-btns">${vides ? '<button type="button" class="btn btn--sm btn--ghost" data-act="m-proposer">Compléter les cases vides</button>' : ''}<button type="button" class="btn btn--sm btn--ghost" data-act="m-annuler">Annuler</button><button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="m-ok"${st.busy ? ' disabled' : ''}>Enregistrer</button></span></div>`;
   }
   function editerModele(id) {
@@ -174,14 +205,17 @@
     const J = e.jours.map(v => nombre(v));
     const mal = J.findIndex(v => Number.isNaN(v) || (v != null && !Number.isInteger(v)));
     if (mal >= 0) { st.msg = { err: JOURS_L[mal] + ' : un nombre entier de pièces, 0 ou plus.' }; rendre(); return; }
-    if (p.obligatoire && J.some(v => v == null || v < 1)) { st.msg = { err: 'Produit obligatoire : au moins 1 pièce chaque jour.' }; rendre(); return; }
+    // Une case vide n'est jamais envoyée vide : le serveur prend la proposition de TF Buddy (au moins 1 pour un
+    // obligatoire) ou refuse en nommant le jour (E16, audit du 04/12/2026).
+    if (p.obligatoire && J.some(v => v != null && v < 1)) { st.msg = { err: 'Produit obligatoire : au moins 1 pièce chaque jour.' }; rendre(); return; }
     const ex = {};
     for (const ev of D.evenements) {
       const v = nombre(e.ex[ev.date]);
       if (Number.isNaN(v) || (v != null && !Number.isInteger(v))) { st.msg = { err: ev.nom + ' : un nombre entier de pièces, ou vide pour garder la quantité du jour.' }; rendre(); return; }
       if (v != null || (p.exceptions && p.exceptions[ev.date] != null)) { ex[ev.date] = v; }
     }
-    ecrire('modele', { date: st.m.date, id: p.id, revision: e.revision, jours: J, exceptions: ex }, d => `Modèle de ${d.nom} enregistré dans TF Buddy.`, d => {
+    const vides = J.filter(v => v == null).length;
+    ecrire('modele', { date: st.m.date, id: p.id, revision: e.revision, jours: J, exceptions: ex }, d => `Modèle de ${d.nom} enregistré dans TF Buddy${vides ? ` (${vides} ${pl(vides, 'case vide remplie', 'cases vides remplies')} par sa proposition)` : ''}.`, d => {
       p.jours = d.jours; p.revision = d.revision; p.exceptions = Object.assign({}, Array.isArray(p.exceptions) ? {} : p.exceptions);
       (d.exceptions || []).forEach(x => { if (x.quantity == null) { delete p.exceptions[x.date]; } else { p.exceptions[x.date] = x.quantity; } });
       p.aCompleter = p.jours.some(v => v == null) || (p.obligatoire && p.jours.some(v => v < 1));
@@ -207,14 +241,14 @@
       <input class="input cai-date" type="date" data-champ="rdate" value="${esc(j)}" max="${AUJ()}" aria-label="Jour"><button type="button" class="btn btn--sm btn--ghost" data-act="rjour" data-v="1" aria-label="Jour suivant"${j >= AUJ() ? ' disabled' : ''}>›</button>
       ${j !== AUJ() ? '<button type="button" class="linklike" data-act="rjour" data-v="0">aujourd’hui</button>' : ''}</span>`;
     const [D, vide] = pret(cleR(), 'le rapprochement du jour');
-    if (!D) { return barre(nav) + vide; }
+    if (!D) { return barre(nav) + vide + registreHtml(); }
     saisieDe(D);
     const S = D.resume, ed = D.peutValider && magasinConnecte();
     const etat = D.statut === 'approved' ? 'cai-ok' : D.statut === 'disabled' ? 'cai-faible' : 'cai-att';
     const res = resume(`Rapprochement du ${fDA(D.date)} : <b class="${etat}">${esc(D.statutTexte)}</b>${D.validation ? ` le ${esc(D.validation.le || '—')}${D.validation.par ? ' par ' + esc(D.validation.par) : ''}` : ''}
       · ${S.n} ${pl(S.n, 'produit', 'produits')}${S.ecarts ? ` · <span class="cai-ko">${S.ecarts} ${pl(S.ecarts, 'écart', 'écarts')}</span>` : ''}${S.manques ? ` · <span class="cai-att">${S.manques} sans donnée complète</span>` : ''}${S.recompter ? ` · <span class="cai-ko">${S.recompter} à recompter</span>` : ''}.`);
     const alertes = D.alertes.length ? `<div class="cai-msg cai-att">${D.alertes.map(esc).join(' · ')}</div>` : '';
-    if (!D.pilote) { return barre(nav) + res + `<section class="card cai-refus"><p>Le rapprochement du jour n’est pas ouvert à ce magasin dans TF Buddy : il s’ouvre au réseau.</p></section>` + ventesHtml(D); }
+    if (!D.pilote) { return barre(nav) + res + `<section class="card cai-refus"><p>Le rapprochement du jour n’est pas ouvert à ce magasin dans TF Buddy : il s’ouvre au réseau.</p></section>` + ventesHtml(D) + registreHtml(); }
     const filtres = `<div class="pdt-filtres">${seg('rfiltre', R_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.r.filtre || S[c] > 0).map(([k, l, c]) => [k, l + ' ' + S[c]]), st.r.filtre)}</div>`;
     const V = D.lignes.filter(l => st.r.filtre === 'tous' || l.etat === st.r.filtre);
     const lignes = V.map(l => {
@@ -233,7 +267,7 @@
     const table = carte(`<table class="ptf-t ptf-rap"><thead><tr><th>Produit</th><th class="num">Ouverture</th><th class="num">Production</th><th class="num">Vendus</th><th class="num">Attendu</th><th class="num">Compté</th><th class="num">Écart</th><th class="num">Confirmé</th><th class="num">Stock après</th><th>Recomptage, raison</th></tr></thead><tbody>${lignes}</tbody></table>`);
     const pied = ed && D.lignes.length ? (st.r.revue ? revueHtml(D) : `<div class="cai-fin"><span class="cai-aide">Le confirmé de chaque produit devient son stock du soir ; le stock d’après tient compte des ventes enregistrées après le comptage.</span><span class="cai-btns"><button type="button" class="btn btn--primary" data-act="r-revoir">${D.statut === 'approved' ? 'Valider à nouveau…' : 'Valider le rapprochement…'}</button></span></div>`)
       : (!D.peutValider && D.lignes.length ? '<p class="cai-aide">TF Buddy ne laisse pas valider ce jour (droit du compte, ou journée pas encore close).</p>' : '');
-    return barre(nav, `<button type="button" class="btn btn--sm btn--ghost" data-act="relire">Relire</button>`) + res + alertes + filtres + table + pied + sansMagasin('valider le rapprochement ou reprendre un retour') + ventesHtml(D);
+    return barre(nav, `<button type="button" class="btn btn--sm btn--ghost" data-act="relire">Relire</button>`) + res + alertes + filtres + table + pied + sansMagasin('valider le rapprochement ou reprendre un retour') + ventesHtml(D) + registreHtml();
   }
   function revueHtml(D) {
     const L = D.lignes.map(l => { const s = st.r.saisie[l.id]; const [t, aj] = cible(l, s); return { l, t, aj }; }).filter(x => x.aj);
@@ -292,6 +326,96 @@
       () => { st.r.retour = null; st.r.saisie = null; st.r.version = null; delete st.D[cleR()]; R.retours(true); });
   }
 
+  /* ── Le registre de production du jour (TF Buddy) ───────────────────────────────────────────────────────────────
+   * Ce que le panel fait dans son suivi de production (shop-production-workspace.js) et que le cockpit ne fait nulle
+   * part ailleurs : recevoir une cuisson, corriger ou affecter une réception, relancer les ventes, lire le journal. La
+   * perte se déclare dans Produits › Pertes ; la clôture (comptage, écarts, événements à rapprocher) dans Clôture. */
+  function registreHtml() {
+    const G = st.D[cleG()], err = st.err[cleG()], titre = '<h3 class="ptf-h">Registre de production du jour</h3>';
+    if (!G && !err) { return titre + '<p class="cai-aide">Lecture du registre de TF Buddy…</p>'; }
+    if (!G || !G.ok) { return titre + `<p class="cai-aide cai-att">${esc(err || 'TF Buddy ne donne pas le registre du jour.')}</p>`; }
+    if (!G.actif) { return titre + '<p class="cai-aide">Le registre de production de TF Buddy n’est pas actif dans ce magasin : rien à enregistrer ici.</p>'; }
+    const ed = G.peutEcrire && magasinConnecte(), o = st.r.reg;
+    const aide = `<p class="cai-aide">Ce que la production a sorti du four, cuisson par cuisson ; les ventes, retours et pertes s’y inscrivent seuls. Une perte se déclare dans Produits › Pertes, la journée se clôture dans Clôture.${G.pourquoi ? ` <span class="cai-att">Rien ne s’enregistre : ${esc(G.pourquoi)}.</span>` : ''}</p>`
+      + (G.blocages.length ? `<p class="cai-aide cai-ko">${G.blocages.map(esc).join(' · ')}</p>` : '');
+    // Les cuissons du plan du jour.
+    const cuis = G.cuissons.map(c => {
+      const ouv = o && o.type === 'reception' && o.id === c.id, sansCompte = c.lignes.filter(l => l.reste > 0 && !l.compte);
+      const prevu = c.lignes.reduce((s, l) => s + l.prevu, 0), fait = c.lignes.reduce((s, l) => s + l.fait, 0);
+      const act = ed && c.reste > 0 ? `<button type="button" class="linklike" data-act="reg" data-t="reception" data-v="${esc(c.id)}">${ouv ? 'fermer' : 'recevoir…'}</button>` : '';
+      let h = `<tr class="${ouv ? 'cai-ouv' : ''}"><td>${esc(c.nom)}${sansCompte.length ? `<span class="sub cai-ko">pas encore compté : ${sansCompte.map(l => esc(l.nom)).join(', ')}</span>` : ''}</td><td>${esc(c.debut || '—')}${c.fin ? '–' + esc(c.fin) : ''}</td>
+        <td class="num">${fQ(prevu)}</td><td class="num">${fQ(fait)}</td><td class="num">${c.reste > 0 ? `<span class="cai-ko">${fQ(c.reste)}</span>` : '<span class="cai-faible">0</span>'}</td><td class="cai-act">${act}</td></tr>`;
+      if (ouv) {
+        const L = c.lignes.filter(l => l.reste > 0);
+        h += `<tr class="cai-det"><td colspan="6"><div class="cai-fin cai-sous"><span class="cai-aide">Reçu maintenant : ${L.map(l => `${fQ(l.reste)} × ${esc(l.nom)}`).join(', ')}.${sansCompte.length ? ' <span class="cai-ko">Comptez d’abord ' + sansCompte.map(l => esc(l.nom)).join(', ') + ' (Produits › Stock).</span>' : ''}</span>
+          <span class="cai-btns"><button type="button" class="btn btn--sm btn--ghost" data-act="reg-fermer">Annuler</button><button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="reg-ok"${st.busy || sansCompte.length ? ' disabled' : ''}>Enregistrer la réception</button></span></div></td></tr>`;
+      }
+      return h;
+    }).join('') || '<tr><td colspan="6" class="cai-plus">Aucune cuisson au plan du jour de TF Buddy.</td></tr>';
+    // Les réceptions : celles qui attendent une cuisson, puis les affectées.
+    const recs = G.aAffecter.concat(G.receptions).map(r => {
+      const ouv = o && (o.type === 'correction' || o.type === 'affectation') && o.id === r.id;
+      const acts = ed ? [r.affectee ? '' : `<button type="button" class="linklike" data-act="reg" data-t="affectation" data-v="${esc(r.id)}">affecter…</button>`,
+        `<button type="button" class="linklike" data-act="reg" data-t="correction" data-v="${esc(r.id)}">corriger…</button>`].filter(Boolean).join(' · ') : '';
+      let h = `<tr class="${ouv ? 'cai-ouv' : ''}"><td>${esc(r.quand || '—')}</td><td>${esc(r.nom)}</td><td class="num">${fQ(r.q)}${r.origine != null && r.q !== r.origine ? `<span class="sub">reçu ${fQ(r.origine)}</span>` : ''}</td>
+        <td>${r.affectee ? esc(r.cuisson || '—') : '<span class="cai-ko">à affecter</span>'}</td><td class="cai-act">${acts}</td></tr>`;
+      if (ouv) { h += `<tr class="cai-det"><td colspan="5">${o.type === 'affectation' ? affecterForm(r) : corrigerForm(r)}</td></tr>`; }
+      return h;
+    }).join('') || '<tr><td colspan="5" class="cai-plus">Aucune réception aujourd’hui.</td></tr>';
+    // Le journal des événements.
+    const E = G.evenements.concat(st.r.plus), suite = st.r.suite === undefined ? G.suite : st.r.suite, aTraiter = E.filter(e => e.aTraiter && e.type === 'vente').length;
+    const evs = E.map(e => `<tr><td>${esc(e.quand || '—')}</td><td>${esc(e.nom)}</td><td>${esc(e.type)}</td><td class="num">${fQ(e.q)}</td><td class="${e.aTraiter ? 'cai-ko' : 'cai-faible'}">${esc(e.etat)}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="cai-plus">Aucun événement aujourd’hui.</td></tr>';
+    const relance = ed && aTraiter ? `<div class="cai-fin"><span class="cai-aide"><span class="cai-ko">${aTraiter} ${pl(aTraiter, 'vente n’est pas encore appliquée', 'ventes ne sont pas encore appliquées')}</span> au registre.</span><span class="cai-btns"><button type="button" class="btn btn--sm${st.busy ? ' is-busy' : ''}" data-act="reg-ventes"${st.busy ? ' disabled' : ''}>Relancer les ventes</button></span></div>` : '';
+    return titre + aide
+      + carte(`<table class="ptf-t"><thead><tr><th>Cuisson</th><th>Heures</th><th class="num">Prévu</th><th class="num">Reçu</th><th class="num">Reste</th><th></th></tr></thead><tbody>${cuis}</tbody></table>`)
+      + carte(`<table class="ptf-t"><thead><tr><th>Reçue à</th><th>Produit</th><th class="num">Quantité</th><th>Cuisson</th><th></th></tr></thead><tbody>${recs}</tbody></table>`)
+      + carte(`<table class="ptf-t"><thead><tr><th>Heure</th><th>Produit</th><th>Événement</th><th class="num">Quantité</th><th>État</th></tr></thead><tbody>${evs}</tbody></table>`)
+      + (suite ? '<p class="cai-plus"><button type="button" class="linklike" data-act="reg-suite">événements suivants</button></p>' : '') + relance
+      + (G.pourquoi ? '' : sansMagasin('enregistrer au registre'));
+  }
+  function corrigerForm(r) {
+    const o = st.r.reg;
+    const borne = r.borne ? `<span class="ptf-borne">Un comptage a eu lieu à ${esc(r.borne.quand || '—')}, après cette réception. Comprenait-il déjà la correction ?
+      ${seg('reg-inclus', [['oui', 'oui'], ['non', 'non']], o.inclus == null ? '' : (o.inclus ? 'oui' : 'non'))}</span>` : '';
+    return `<div class="ptf-ret"><label>Quantité reçue <input class="input ptf-q" id="ptf-gq" inputmode="decimal" value="${esc(o.q)}" aria-label="Quantité corrigée"></label>
+      <input class="input ptf-raison" id="ptf-gr" maxlength="500" value="${esc(o.raison)}" placeholder="Pourquoi la réception est corrigée (obligatoire)" aria-label="Raison de la correction">${borne}
+      <button type="button" class="btn btn--sm btn--ghost" data-act="reg-fermer">Annuler</button><button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="reg-ok"${st.busy || (r.borne && o.inclus == null) ? ' disabled' : ''}>Corriger</button></div>`;
+  }
+  function affecterForm(r) {
+    const o = st.r.reg;
+    if (!r.choix.length) { return '<p class="cai-aide cai-att">Aucune cuisson du jour ne prévoit ce produit : TF Buddy ne peut pas l’y affecter.</p>'; }
+    return `<div class="ptf-ret"><label>Cuisson <select class="input cai-sel" data-champ="reg-ligne" aria-label="Cuisson">${r.choix.map(c => `<option value="${esc(c.ligne)}"${c.ligne === o.ligne ? ' selected' : ''}>${esc(c.nom)}</option>`).join('')}</select></label>
+      <button type="button" class="btn btn--sm btn--ghost" data-act="reg-fermer">Annuler</button><button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="reg-ok"${st.busy ? ' disabled' : ''}>Affecter</button></div>`;
+  }
+  function ouvrirReg(type, id) {
+    const G = st.D[cleG()];
+    if (st.r.reg && st.r.reg.type === type && st.r.reg.id === id) { st.r.reg = null; rendre(); return; }
+    const r = G && G.aAffecter.concat(G.receptions).find(x => x.id === id);
+    st.r.reg = { type, id, cle: cleUnique(), q: r && r.q != null ? String(r.q) : '', raison: '', inclus: null, ligne: r && r.choix && r.choix[0] ? r.choix[0].ligne : '' };
+    st.msg = null; rendre();
+  }
+  function enregistrerReg() {
+    const o = st.r.reg, G = st.D[cleG()];
+    if (!o || !G || st.busy) { return; }
+    const fini = () => { st.r.reg = null; R.registre(true); };
+    const base = { date: G.date, cle: o.cle };
+    if (o.type === 'reception') { ecrire('reception', Object.assign(base, { cuisson: o.id }), d => d.texte, fini); return; }
+    if (o.type === 'affectation') { ecrire('affectation', Object.assign(base, { reception: o.id, ligne: o.ligne }), d => d.texte, fini); return; }
+    const q = nombre(o.q);
+    if (q == null || Number.isNaN(q)) { st.msg = { err: 'La quantité reçue : 0 ou plus, au plus quatre décimales.' }; rendre(); return; }
+    if (!String(o.raison).trim()) { st.msg = { err: 'Dites pourquoi la réception est corrigée.' }; rendre(); return; }
+    const r = G.aAffecter.concat(G.receptions).find(x => x.id === o.id);
+    if (r && r.borne && o.inclus == null) { st.msg = { err: 'Dites si le comptage d’après comprenait déjà la correction.' }; rendre(); return; }
+    ecrire('correction', Object.assign(base, { reception: o.id, quantite: String(o.q).replace(',', '.'), raison: String(o.raison).trim() }, r && r.borne ? { comptageInclus: o.inclus } : {}), d => d.texte, fini);
+  }
+  function suiteJournal() {
+    const G = st.D[cleG()], c = st.r.suite === undefined ? G && G.suite : st.r.suite;
+    if (!c) { return; }
+    get('/dashboard/production/registre', { date: st.r.date, curseur: c }).then(d => { st.r.plus = st.r.plus.concat(d.evenements || []); st.r.suite = d.suite || null; })
+      .catch(e => { st.msg = { err: e.message }; }).finally(rendre);
+  }
+
   /* ── Le rendu ───────────────────────────────────────────────────────────────────────────────────────────────── */
   function rendre() {
     if (!st.el) { return; }
@@ -309,7 +433,7 @@
     if (a.tagName === 'LABEL' || a.tagName === 'INPUT') { return; }
     ev.preventDefault();
     switch (act) {
-      case 'relire': st.D = {}; st.err = {}; st.r.saisie = null; st.r.version = null; st.r.revue = null; rendre(); charger(true); break;
+      case 'relire': st.D = {}; st.err = {}; st.r.saisie = null; st.r.version = null; st.r.revue = null; st.r.reg = null; rendre(); charger(true); break;
       case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); break;
       // Le modèle.
       case 'msem': st.m.date = +v === 0 ? AUJ() : decaler(st.m.date, +v); st.m.edit = null; st.msg = null; rendre(); R.modele(); break;
@@ -318,9 +442,10 @@
       case 'm-annuler': st.m.edit = null; rendre(); break;
       case 'm-ok': enregistrerModele(); break;
       case 'm-proposer': proposer(); break;
-      case 'liste-pdf': { const D = st.D[cleM()]; doc({ date: st.m.date, durees: st.m.duree || 'SSL,MSL,LSL', obligatoire: st.m.filtre === 'obligatoires' ? 'mandatory' : 'all' }); break; }
+      case 'liste-pdf': doc({ date: st.m.date, durees: st.m.durees.length ? st.m.durees.join(',') : 'SSL,MSL,LSL', obligatoire: st.m.filtre === 'obligatoires' ? 'mandatory' : st.m.filtre === 'optionnels' ? 'optional' : 'all' }); break;
+      case 'm-effacer': Object.assign(st.m, { q: '', filtre: 'tous', durees: [], groupe: '', cat: '', secteur: '', periode: '' }); rendre(); break;
       // Les retours.
-      case 'rjour': st.r.date = +v === 0 ? AUJ() : decaler(st.r.date, +v); if (st.r.date > AUJ()) { st.r.date = AUJ(); } st.r.saisie = null; st.r.version = null; st.r.revue = null; st.r.retour = null; st.msg = null; rendre(); R.retours(); break;
+      case 'rjour': { const j = +v === 0 ? AUJ() : decaler(st.r.date, +v); st.r = Object.assign(rVide(j > AUJ() ? AUJ() : j), { filtre: st.r.filtre }); st.msg = null; rendre(); charger(false); break; }
       case 'rfiltre': st.r.filtre = v; rendre(); break;
       case 'r-revoir': revoir(); break;
       case 'r-revue-annuler': st.r.revue = null; rendre(); break;
@@ -328,6 +453,13 @@
       case 'ret': st.r.retour = st.r.retour && st.r.retour.vente === v ? null : { vente: v, q: '1', sort: null, raison: '', cle: cleUnique() }; st.msg = null; rendre(); break;
       case 'ret-sort': if (st.r.retour) { st.r.retour.sort = v; rendre(); } break;
       case 'ret-ok': enregistrerRetour(); break;
+      // Le registre.
+      case 'reg': ouvrirReg(a.dataset.t, v); break;
+      case 'reg-fermer': st.r.reg = null; rendre(); break;
+      case 'reg-inclus': if (st.r.reg) { st.r.reg.inclus = v === 'oui'; rendre(); } break;
+      case 'reg-ok': enregistrerReg(); break;
+      case 'reg-ventes': ecrire('ventes', { date: st.r.date, cle: cleUnique() }, d => d.texte, () => R.registre(true)); break;
+      case 'reg-suite': suiteJournal(); break;
     }
   }
   function saisie(ev) {
@@ -340,17 +472,25 @@
     if (/^ptf-r-\d+$/.test(t.id) && st.r.saisie) { const s = st.r.saisie[t.dataset.ligne]; if (s) { s.raison = val; st.r.revue = null; } return; }
     if (t.id === 'ptf-rq' && st.r.retour) { st.r.retour.q = val; return; }
     if (t.id === 'ptf-rr' && st.r.retour) { st.r.retour.raison = val; return; }
+    if (t.id === 'ptf-gq' && st.r.reg) { st.r.reg.q = val; return; }
+    if (t.id === 'ptf-gr' && st.r.reg) { st.r.reg.raison = val; return; }
     if (!c) { return; }
     switch (c) {
-      case 'mduree': st.m.duree = val; rendre(); break;
+      case 'mduree': st.m.durees = DUREES.map(([k]) => k).filter(k => k === val ? t.checked : st.m.durees.includes(k)); rendre(); break;
+      case 'mgroupe': st.m.groupe = val; st.m.cat = ''; rendre(); break;
+      case 'mcat': st.m.cat = val; rendre(); break;
+      case 'msecteur': st.m.secteur = val; rendre(); break;
+      case 'mperiode': st.m.periode = val; rendre(); break;
+      case 'reg-ligne': if (st.r.reg) { st.r.reg.ligne = val; } break;
       case 'recompte': { const s = st.r.saisie && st.r.saisie[t.dataset.ligne]; if (s) { s.recompte = t.checked; st.r.revue = null; rendre(); } break; }
-      case 'rdate': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { st.r.date = val; st.r.saisie = null; st.r.version = null; st.r.revue = null; st.r.retour = null; rendre(); R.retours(); } break;
+      case 'rdate': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { st.r = Object.assign(rVide(val), { filtre: st.r.filtre }); rendre(); charger(false); } break;
     }
   }
   function touche(ev) {
     if (ev.key === 'Enter' && /^ptf-(j\d|e-)/.test(ev.target.id)) { ev.preventDefault(); enregistrerModele(); }
     if (ev.key === 'Enter' && /^ptf-r[qr]$/.test(ev.target.id)) { ev.preventDefault(); enregistrerRetour(); }
-    if (ev.key === 'Escape' && (st.m.edit || st.r.retour || st.r.revue)) { st.m.edit = null; st.r.retour = null; st.r.revue = null; rendre(); }
+    if (ev.key === 'Enter' && /^ptf-g[qr]$/.test(ev.target.id)) { ev.preventDefault(); enregistrerReg(); }
+    if (ev.key === 'Escape' && (st.m.edit || st.r.retour || st.r.revue || st.r.reg)) { st.m.edit = null; st.r.retour = null; st.r.revue = null; st.r.reg = null; rendre(); }
   }
 
   window.DashProdTfb = {
@@ -359,13 +499,13 @@
       st.api = o.apiBase || st.api;
       if (!st.el || st.shop !== String(shop)) {
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null,
-          m: { date: AUJ(), q: '', filtre: 'tous', duree: '', edit: null }, r: { date: AUJ(), filtre: 'tous', saisie: null, version: null, revue: null, retour: null } });
+          m: mVide(AUJ()), r: rVide(AUJ()) });
         st.el = document.createElement('div'); st.el.className = 'pdt-module ptf-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie); st.el.addEventListener('keydown', touche);
       }
       if (o.date && /^\d{4}-\d{2}-\d{2}$/.test(o.date) && o.date !== st.dateVue) { st.dateVue = o.date; st.m.date = o.date; st.r.date = o.date > AUJ() ? AUJ() : o.date; }
       const onglet = o.onglet === 'retours' ? 'retours' : 'modele';
-      if (onglet !== st.onglet) { st.msg = null; st.m.edit = null; st.r.retour = null; st.r.revue = null; }
+      if (onglet !== st.onglet) { st.msg = null; st.m.edit = null; st.r.retour = null; st.r.revue = null; st.r.reg = null; }
       st.onglet = onglet;
       rendre(); charger(false);
       return st.el;

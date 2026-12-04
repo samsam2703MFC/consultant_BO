@@ -19,6 +19,15 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  * perte se déclare à la production ou à la caisse ; (3) le stock se compte au dashboard (le nombre compté, pas un ajout),
  * avec une confirmation, seulement pour un produit à la pièce ; (4) pas de compte au rail ; (5) rien au téléphone.
  *
+ * Reprise du 04/12/2026 (audit C) : le détail En caisse se lit dans `data.products[0]` (E2) ; un mouvement prend son type
+ * dans `movement_type` puis sa raison, son signe dans `direction`, un delta absent est une « entrée historique » (E15) ;
+ * les mouvements se filtrent comme au panel (recherche, raison, produit, page suivante par `next_cursor`), le CSV avec
+ * tous les filtres ; le stock se compte à quatre décimales ; la liste des prix part avec la date, le public (magasin ou
+ * B2B), l'italien et le polonais, sans date, plusieurs catégories ; le PDF des allergènes, la fiche technique et le PDF
+ * des périodes cochées. LA PERTE SE DÉCLARE ICI (Pertes › « Déclarer une perte », `…/production/waste` du registre de
+ * production de TF Buddy) : le cockpit n'a pas d'autre écran pour elle. Une écriture : le compte TF Buddy du magasin
+ * seul, et le bon (`btqBonMagasin`) ; sans réponse, « issue incertaine, relisez », jamais renvoyée (`pdtIncertain`).
+ *
  * Les routes et les champs sont ceux que le panel TF Buddy appelle (dépôt ThaiZu/tfb-panel : controllers/Product/
  * PriceController.php, SaleDiagnosticController.php, AvailabilityPeriodController.php, StockController.php,
  * Evidence/WasteController.php ; repositories/ProductRepository.php, Product/StockRepository.php…), confirmés par la
@@ -31,16 +40,20 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   GET  /dashboard/produits/caisse-detail?shop=&id=   les contrôles d'un produit (stock, prix, période…)
  *   GET  /dashboard/produits/periodes?shop=            les périodes de vente du réseau
  *   GET  /dashboard/produits/stock?shop=               le stock des produits finis
- *   GET  /dashboard/produits/mouvements?shop=&du=&au=&sens=&type=&produit=&curseur=   les mouvements de stock
+ *   GET  /dashboard/produits/mouvements?shop=&du=&au=&sens=&type=&raison=&q=&produit=&curseur=   les mouvements de stock
  *   GET  /dashboard/produits/pertes?shop=&du=&au=      les pertes d'une période, par catégorie
- *   GET  /dashboard/produits/document?shop=&type=tarifs|periode|pertes|pertes-detail|mouvements&…   le PDF (ou CSV) de TF Buddy
+ *   GET  /dashboard/produits/perte-produits?shop=&date=  les produits dont une perte peut se déclarer (registre du jour)
+ *   GET  /dashboard/produits/document?shop=&type=tarifs|periode|periodes|pertes|pertes-detail|mouvements|allergenes|fiche&…
+ *        le PDF (ou CSV) de TF Buddy, ou composé
  *   POST /dashboard/produits/{prix|portion|stock}     prix, portion : {id[, produit], prix[, apercu]} → pxpEcrire, l'unique
  *        écrivain du prix de vente (panel/src/prix_produit.php ; audit des doublons du 03/12/2026, doublon 4)
+ *   POST /dashboard/produits/perte   {id, quantite, raison, commentaire, cle}   une perte au registre de production
  */
 
 /** Le coefficient de prix d'une catégorie qui n'en dit pas (celui du panel). */
 const PDT_COEF = 2.15;
-const PDT_LANGUES = ['fr', 'nl', 'en'];
+/** Les langues de la liste des prix (manage.twig) ; it et pl : l'original de TF Buddy seulement. */
+const PDT_LANGUES = ['fr', 'nl', 'en', 'it', 'pl'];
 /** Les contrôles de « En caisse » (`checks[].code`), dits au magasin ; `owner` dit qui peut les régler. */
 const PDT_CONTROLES = [
     'PRODUCT_ACTIVE' => 'le produit est actif au réseau',
@@ -60,6 +73,14 @@ const PDT_RAISONS = ['expiration' => 'date dépassée', 'damage' => 'abîmé', '
 /** Les types de mouvement de stock. */
 const PDT_MOUVEMENTS = ['PRODUCTION' => 'production', 'SALE' => 'vente', 'WASTE' => 'perte', 'RETURN' => 'retour', 'ADJUSTMENT' => 'comptage',
     'DELIVERY' => 'livraison', 'TRANSFER_IN' => 'transfert reçu', 'TRANSFER_OUT' => 'transfert envoyé'];
+/** Les raisons d'un mouvement de stock (`reason`, movements.twig : movement_reason_*), et le type qu'elles disent. */
+const PDT_RAISONS_MVT = ['carryover' => 'report de la veille', 'damage' => 'abîmé', 'expiration' => 'date dépassée', 'inventory_gain' => 'comptage, en plus',
+    'inventory_loss' => 'comptage, en moins', 'order_sale' => 'vente', 'other_waste' => 'autre perte', 'quality' => 'qualité', 'standard_production' => 'production',
+    'tasting' => 'dégustation', 'physical_return' => 'retour physique'];
+const PDT_RAISON_TYPE = ['carryover' => 'PRODUCTION', 'standard_production' => 'PRODUCTION', 'order_sale' => 'SALE', 'damage' => 'WASTE', 'expiration' => 'WASTE',
+    'other_waste' => 'WASTE', 'quality' => 'WASTE', 'tasting' => 'WASTE', 'inventory_gain' => 'ADJUSTMENT', 'inventory_loss' => 'ADJUSTMENT', 'physical_return' => 'RETURN'];
+/** Les raisons d'une perte déclarée (`/panel/shops/{s}/production/waste`, ProductionService). */
+const PDT_RAISONS_PERTE = ['expiration' => 'date dépassée', 'damage' => 'abîmé', 'quality' => 'qualité', 'tasting' => 'dégustation', 'other_waste' => 'autre (dites pourquoi)'];
 /** Les refus nommés de TF Buddy sur ces écritures. */
 const PDT_ERREURS = [
     'PRODUCT_PRICE_CONFLICTS_WITH_PROMOTION' => 'une promotion en cours fixe ce prix : changez-le après la promotion',
@@ -71,6 +92,9 @@ const PDT_ERREURS = [
 /* ── Les formes ─────────────────────────────────────────────────────────────────────────────────────────────────── */
 
 function pdtNb($v): ?float { return is_numeric($v) ? (float) $v : null; }
+
+/** Une quantité envoyée à TF Buddy : une chaîne, au plus quatre décimales, sans zéros inutiles (« 12 », « 0.5 »). */
+function pdtEnvoi(float $q): string { $s = rtrim(rtrim(number_format(max(0.0, $q), 4, '.', ''), '0'), '.'); return $s === '' ? '0' : $s; }
 
 /** Le coût d'un produit ou d'une portion (`manufacturing`) : [coût TTC | null, état 'complet'|'partiel'|'manquant']. */
 function pdtCout(?array $m, $repli = null): array
@@ -196,15 +220,29 @@ function pdtStock(array $s): array
         'initialise' => $init, 'mouvement' => pclTexte((string) ($s['last_movement_id'] ?? '')) ?: '0'];
 }
 
-/** Un mouvement de stock (`/panel/shops/{s}/inventory/movements`). */
+/**
+ * Un mouvement de stock (`/panel/shops/{s}/inventory/movements`, history.items[] ; product-stock/movements.twig). E15
+ * (audit du 04/12/2026) : `source` est l'origine (la caisse, un appareil, la production), pas le type ; le type est
+ * `movement_type` (ou `type`), sinon déduit de la raison. Le sens vient de `direction` (in : +, out : −) et la quantité est
+ * |stock_quantity_delta|, sinon `quantity` : un delta absent est une entrée historique, non vérifiée (« movement_unverified »).
+ */
 function pdtMouvement(array $m): array
 {
-    $type = strtoupper(pclTexte($m['source'] ?? $m['type'] ?? ''));
-    $q = pdtNb($m['stock_quantity_delta'] ?? $m['quantity'] ?? null) ?? 0.0;
-    return ['id' => pclTexte((string) ($m['id'] ?? '')), 'produit' => pclTexte($m['product_name'] ?? ''), 'quand' => pclTexte($m['created_at_local'] ?? $m['created_at'] ?? ''),
-        'type' => PDT_MOUVEMENTS[$type] ?? (strtolower($type) ?: '—'), 'q' => round($q, 3), 'avant' => pdtNb($m['stock_before'] ?? null), 'apres' => pdtNb($m['stock_after'] ?? null),
-        'raison' => ($r = pclTexte($m['reason'] ?? '')) !== '' ? (PDT_RAISONS[strtolower($r)] ?? strtolower($r)) : null,
-        'qui' => pclTexte($m['employee_name'] ?? '') ?: null, 'commentaire' => pclTexte($m['comment'] ?? '') ?: null];
+    $raison = strtolower(pclTexte($m['reason'] ?? ''));
+    $type = strtoupper(pclTexte($m['movement_type'] ?? $m['type'] ?? ''));
+    if (!isset(PDT_MOUVEMENTS[$type])) { $type = PDT_RAISON_TYPE[$raison] ?? $type; }
+    $delta = pdtNb($m['stock_quantity_delta'] ?? null);
+    $q = abs($delta ?? pdtNb($m['quantity'] ?? null) ?? 0.0);
+    $sens = strtolower(pclTexte($m['direction'] ?? ''));
+    if (!in_array($sens, ['in', 'out'], true)) { $sens = $delta !== null && $delta < 0 ? 'out' : ($delta !== null && $delta > 0 ? 'in' : ''); }
+    $releve = !empty($m['stock_state_recorded']) || (!array_key_exists('stock_state_recorded', $m) && isset($m['stock_before'], $m['stock_after']));
+    return ['id' => pclTexte((string) ($m['id'] ?? '')), 'produit' => pclTexte($m['product_name'] ?? ''), 'code' => pclTexte((string) ($m['product_code'] ?? '')) ?: null,
+        'quand' => pclTexte($m['created_at_local'] ?? $m['created_at'] ?? ''),
+        'type' => PDT_MOUVEMENTS[$type] ?? (strtolower($type) ?: null), 'sens' => $sens ?: null, 'q' => round($sens === 'out' ? -$q : $q, 4), 'historique' => $delta === null,
+        'avant' => $releve ? pdtNb($m['stock_before'] ?? null) : null, 'apres' => $releve ? pdtNb($m['stock_after'] ?? null) : null,
+        'raison' => $raison !== '' ? (PDT_RAISONS_MVT[$raison] ?? str_replace('_', ' ', $raison)) : null,
+        'qui' => pclTexte($m['employee_name'] ?? '') ?: (pclTexte($m['device_name'] ?? '') ?: null), 'source' => pclTexte($m['source'] ?? '') ?: null,
+        'document' => pclTexte((string) ($m['source_reference'] ?? '')) ?: null, 'commentaire' => pclTexte($m['comment'] ?? '') ?: null];
 }
 
 /** Une ligne des pertes (`/shops/{s}/products/waste`, `grouped_products[].products[]`). */
@@ -322,24 +360,43 @@ function ep_produits_caisse_detail(int $shop): array
     [$d, $r] = achLire('/shops/' . $shop . '/products/' . $id . '/sale-diagnostics', 25);
     $o = achObjet($d);
     if ($o === null) { return achIllisible($r, 'les contrôles de ce produit'); }
-    $p = is_array($o['products'][0] ?? null) ? $o['products'][0] : $o;
+    // La forme réelle (SaleDiagnosticController::detail, product-sale-diagnostics.js) : {shop, date, timezone, generated_at,
+    // products: [{id, name, available, reasons, checks, inventory, variants, periods}]} — le produit est products[0] et tout
+    // se lit en lui (E2, audit du 04/12/2026 : les contrôles étaient lus à la racine, la fenêtre restait vide).
+    $p = is_array($o['products'][0] ?? null) ? $o['products'][0] : null;
+    if ($p === null || (int) ($p['id'] ?? $id) !== $id) { return achIllisible($r, 'les contrôles de ce produit'); }
     $C = [];
-    foreach ((array) ($o['checks'] ?? []) as $c) {
+    foreach ((array) ($p['checks'] ?? []) as $c) {
         if (!is_array($c)) { continue; }
         $C[] = ['texte' => pdtControleDit(pclTexte($c['code'] ?? '')), 'ok' => !empty($c['passed']), 'qui' => strtolower(pclTexte($c['owner'] ?? '')) === 'shop' ? 'magasin' : 'réseau'];
     }
     $V = [];
-    foreach ((array) ($o['variants'] ?? []) as $v) {
+    foreach ((array) ($p['variants'] ?? []) as $v) {
         if (!is_array($v)) { continue; }
         $t = strtoupper(pclTexte($v['portion_type'] ?? ''));
         $V[] = ['nom' => ['WHOLE' => 'entier', 'WEIGHT' => 'au poids', 'ONE_HALF' => '1/2', 'ONE_QUARTER' => '1/4'][$t] ?? (strtolower($t) ?: 'entier'),
             'prix' => pdtNb($v['price'] ?? null), 'pret' => !empty($v['ready'])];
     }
     $P = [];
-    foreach ((array) ($o['periods'] ?? []) as $x) { if (is_array($x)) { $P[] = ['nom' => pclTexte($x['name'] ?? ''), 'aujourdhui' => !empty($x['matches_today'])]; } }
-    $inv = is_array($o['inventory'] ?? null) ? $o['inventory'] : [];
-    return ['ok' => true, 'id' => $id, 'nom' => pclTexte($p['name'] ?? ''), 'dispo' => !empty($p['available']), 'controles' => $C, 'portions' => $V, 'periodes' => $P,
-        'stock' => ['compte' => !empty($inv['initialized']), 'q' => pdtNb($inv['in_stock'] ?? null)]];
+    foreach ((array) ($p['periods'] ?? []) as $x) {
+        if (!is_array($x)) { continue; }
+        $P[] = ['nom' => pclTexte($x['name'] ?? ''), 'aujourdhui' => !empty($x['matches_today']), 'quand' => pdtPeriodeQuand(pdtPeriode($x + ['is_active' => 1], date('Y-m-d')))];
+    }
+    $inv = is_array($p['inventory'] ?? null) ? $p['inventory'] : [];
+    $R = array_values(array_filter(array_map(static fn ($x) => is_array($x) ? pclTexte($x['code'] ?? '') : pclTexte($x), (array) ($p['reasons'] ?? []))));
+    return ['ok' => true, 'id' => $id, 'nom' => pclTexte($p['name'] ?? ''), 'dispo' => !empty($p['available']), 'raisons' => array_map('pdtControleDit', $R),
+        'controles' => $C, 'portions' => $V, 'periodes' => $P,
+        'stock' => ['compte' => !empty($inv['initialized']), 'q' => pdtNb($inv['in_stock'] ?? null)], 'lu' => pclTexte($o['generated_at'] ?? '') ?: null];
+}
+
+/** Quand une période vend, en clair : « toute l'année », « chaque année du 18/10 au 15/01 », « du 01/12/2026 au 24/12/2026 ». */
+function pdtPeriodeQuand(array $P): string
+{
+    if ($P['toujours']) { return 'toute l’année'; }
+    if ($P['du'] === null || $P['au'] === null) { return ''; }
+    if ($P['recurrente']) { return 'chaque année du ' . substr($P['du'], 3, 2) . '/' . substr($P['du'], 0, 2) . ' au ' . substr($P['au'], 3, 2) . '/' . substr($P['au'], 0, 2); }
+    $f = static fn (string $d) => substr($d, 8, 2) . '/' . substr($d, 5, 2) . '/' . substr($d, 0, 4);
+    return 'du ' . $f($P['du']) . ' au ' . $f($P['au']);
 }
 
 /** GET /dashboard/produits/periodes — les périodes de vente du réseau, et combien de produits du magasin chacune ouvre. */
@@ -383,19 +440,38 @@ function ep_produits_stock(int $shop): array
 function ep_produits_mouvements(int $shop): array
 {
     [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, date('Y-m-d'));
-    $q = ['from' => $du, 'to' => $au, 'direction' => in_array($_GET['sens'] ?? '', ['in', 'out'], true) ? $_GET['sens'] : 'all'];
-    $type = strtoupper((string) ($_GET['type'] ?? ''));
-    if (isset(PDT_MOUVEMENTS[$type])) { $q['type'] = $type; }
-    if ((int) ($_GET['produit'] ?? 0) > 0) { $q['product_id'] = (int) $_GET['produit']; }
-    if (preg_match('/^[A-Za-z0-9_=-]{1,200}$/', (string) ($_GET['curseur'] ?? ''))) { $q['cursor'] = (string) $_GET['curseur']; }
+    $q = pdtFiltresMvt($_GET, $du, $au);
+    if (preg_match('/^[A-Za-z0-9_=.:+\/-]{1,300}$/', (string) ($_GET['curseur'] ?? ''))) { $q['cursor'] = (string) $_GET['curseur']; }
     [$d, $r] = achLire('/panel/shops/' . $shop . '/inventory/movements?' . http_build_query($q), 30);
     $o = achObjet($d);
     if ($o === null && $d === null) { return achIllisible($r, 'les mouvements de stock'); }
     $o = $o ?? [];
     $S = is_array($o['summary'] ?? null) ? $o['summary'] : [];
+    // Les raisons que TF Buddy connaît pour ce magasin (history.reasons), pour le filtre ; sinon les connues.
+    $R = [];
+    foreach ((array) ($o['reasons'] ?? []) as $x) { $k = strtolower(pclTexte(is_array($x) ? ($x['code'] ?? $x['reason'] ?? '') : $x)); if (preg_match('/^[a-z_]{2,40}$/', $k)) { $R[$k] = PDT_RAISONS_MVT[$k] ?? str_replace('_', ' ', $k); } }
+    if ($R === []) { $R = PDT_RAISONS_MVT; }
     return ['ok' => true, 'du' => $du, 'au' => $au, 'mouvements' => array_map('pdtMouvement', array_filter((array) ($o['items'] ?? achListe($d)), 'is_array')),
         'resume' => ['recus' => pdtNb($S['received_quantity'] ?? null), 'vendus' => pdtNb($S['sold_quantity'] ?? null), 'jetes' => pdtNb($S['waste_quantity'] ?? null),
-            'comptages' => isset($S['adjustment_count']) ? (int) $S['adjustment_count'] : null], 'suite' => pclTexte((string) ($o['next_cursor'] ?? '')) ?: null];
+            'comptages' => isset($S['adjustment_count']) ? (int) $S['adjustment_count'] : null, 'incomplets' => isset($S['incomplete_count']) ? (int) $S['incomplete_count'] : null],
+        'raisons' => $R, 'suite' => pclTexte((string) ($o['next_cursor'] ?? '')) ?: null];
+}
+
+/**
+ * Les filtres des mouvements, tels que le panel les envoie (movements.twig : q, from, to, direction, type, reason,
+ * product_id) ; les mêmes pour l'écran, le CSV composé et l'export de TF Buddy.
+ */
+function pdtFiltresMvt(array $G, string $du, string $au): array
+{
+    $q = ['from' => $du, 'to' => $au, 'direction' => in_array($G['sens'] ?? '', ['in', 'out'], true) ? $G['sens'] : 'all'];
+    $t = trim(is_scalar($G['q'] ?? null) ? (string) $G['q'] : '');
+    if ($t !== '') { $q['q'] = mb_substr($t, 0, 80); }
+    $type = strtoupper((string) ($G['type'] ?? ''));
+    if (in_array($type, ['PRODUCTION', 'WASTE', 'SALE', 'RETURN', 'ADJUSTMENT'], true)) { $q['type'] = $type; }
+    $raison = strtolower((string) ($G['raison'] ?? ''));
+    if (preg_match('/^[a-z_]{2,40}$/', $raison)) { $q['reason'] = $raison; }
+    if ((int) ($G['produit'] ?? 0) > 0) { $q['product_id'] = (int) $G['produit']; }
+    return $q;
 }
 
 /** GET /dashboard/produits/pertes?du=&au= — les pertes d'une période, par catégorie. */
@@ -406,6 +482,41 @@ function ep_produits_pertes(int $shop): array
     if (!is_array($d)) { return achIllisible($r, 'les pertes'); }
     // TF Buddy joint à cette réponse la fiche complète du magasin (dont des secrets) : seuls les chiffres des pertes sortent.
     return ['ok' => true, 'du' => $du, 'au' => $au] + pdtPertes($d);
+}
+
+/**
+ * Le suivi du jour de TF Buddy (`/panel/shops/{s}/production/tracking/workspace?date=`, ProductionController) : [suivi |
+ * null, réponse, ce qui empêche d'y écrire | null]. On n'y écrit que le jour même, registre actif, journée ouverte
+ * (shop-production-workspace.js : canExecute = readiness.state ACTIVE, date du jour, day_status open).
+ */
+function pdtSuiviLu(int $shop, string $date): array
+{
+    [$d, $r] = achLire('/panel/shops/' . $shop . '/production/tracking/workspace?date=' . $date, 40);
+    $o = achObjet($d);
+    if (!is_array($o) || !is_array($o['tracking'] ?? null)) { return [null, $r, null]; }
+    $etat = strtoupper(pclTexte($o['readiness']['state'] ?? ''));
+    $auj = pclTexte($o['tracking']['today'] ?? $o['plans']['today'] ?? '') ?: date('Y-m-d');
+    $statut = strtolower(pclTexte($o['tracking']['day_status'] ?? $o['plans']['day_status'] ?? 'open'));
+    $bloque = empty($o['readiness']['ledger_active']) && $etat !== 'ACTIVE' ? 'le registre de production de TF Buddy n’est pas actif dans ce magasin'
+        : ($etat !== '' && $etat !== 'ACTIVE' ? 'le registre de production de TF Buddy n’est pas prêt (' . strtolower($etat) . ')'
+        : ($date !== $auj ? 'on ne déclare que pour aujourd’hui' : ($statut !== 'open' ? 'la journée est clôturée dans TF Buddy' : null)));
+    return [$o, $r, $bloque];
+}
+
+/** GET /dashboard/produits/perte-produits — ce qu'on peut déclarer perdu aujourd'hui : les produits comptés et leur stock. */
+function ep_produits_perte_produits(int $shop): array
+{
+    $date = date('Y-m-d');
+    [$o, $r, $bloque] = pdtSuiviLu($shop, $date);
+    if ($o === null) { return achIllisible($r, 'le suivi du jour'); }
+    $P = [];
+    foreach ((array) ($o['tracking']['lines'] ?? []) as $l) {
+        if (!is_array($l) || ($l['initialized'] ?? null) !== true || (int) ($l['id_product'] ?? 0) <= 0) { continue; }
+        $P[] = ['id' => (int) $l['id_product'], 'nom' => pclTexte($l['name'] ?? '') ?: 'produit n° ' . (int) $l['id_product'], 'stock' => pdtNb($l['current_stock'] ?? null)];
+    }
+    usort($P, static fn ($a, $b) => strcoll(mb_strtolower($a['nom']), mb_strtolower($b['nom'])));
+    return ['ok' => true, 'date' => $date, 'possible' => $bloque === null && $P !== [], 'pourquoi' => $bloque ?? ($P === [] ? 'aucun produit compté aujourd’hui' : null),
+        'produits' => $P, 'raisons' => PDT_RAISONS_PERTE];
 }
 
 /**
@@ -420,12 +531,16 @@ function ep_produits_document(): void
         http_response_code($code); header('Content-Type: application/json; charset=utf-8'); echo json_encode(['error' => $msg], JSON_UNESCAPED_UNICODE); exit;
     };
     $shop = achShop(); $type = (string) ($_GET['type'] ?? '');
-    if ($shop <= 0 || !in_array($type, ['tarifs', 'periode', 'pertes', 'pertes-detail', 'mouvements'], true)) { $json(400, 'document inconnu'); }
+    if ($shop <= 0 || !in_array($type, ['tarifs', 'periode', 'periodes', 'pertes', 'pertes-detail', 'mouvements', 'allergenes', 'fiche'], true)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
     @set_time_limit(90);
     $auj = date('Y-m-d');
     $lang = in_array($_GET['lang'] ?? '', PDT_LANGUES, true) ? $_GET['lang'] : 'fr';
-    if (!empty($_GET['original'])) { pdtDocumentOriginal($shop, $type, $lang, $auj, $json); }
+    // Ce que le cockpit ne compose pas est servi tel que TF Buddy le fait : le tableau des allergènes, la fiche technique
+    // d'un produit, la liste des prix en italien ou en polonais (dmT ne parle que FR, NL, EN) ou « sans date » (la liste
+    // générale du panel : TF Buddy ne filtre pas par jour).
+    $tel = in_array($type, ['allergenes', 'fiche'], true) || ($type === 'tarifs' && (!in_array($lang, ['fr', 'nl', 'en'], true) || !empty($_GET['sansdate'])));
+    if (!empty($_GET['original']) || $tel) { pdtDocumentOriginal($shop, $type, $lang, $auj, $json); }
     $m = dmMagasin($shop);
     switch ($type) {
         case 'tarifs': {
@@ -452,11 +567,34 @@ function ep_produits_document(): void
             })), $m);
             dmSortie($html, dmFichier('Periode', $P['nom'], dmCourt($m)), dmPied($m, 'Période ' . $P['nom'], 'fr'), 'fr');
         }
+        case 'periodes': {
+            // Plusieurs périodes en un document (le PDF groupé du panel, AvailabilityPeriodRepository : un POST que le
+            // cockpit ne sait pas lire en fichier) : composé ici, une période après l'autre.
+            $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', (string) ($_GET['ids'] ?? ''))), static fn ($x) => $x > 0)));
+            if ($ids === [] || count($ids) > 40) { $json(400, 'choisissez de une à quarante périodes'); }
+            $D = achParallele(['p' => '/product-availability-periods', 'a' => '/shops/' . $shop . '/products/available?include=portions,availability_periods'], 40);
+            if ($D['p'] === null) { $json(502, 'TF Buddy ne rend pas les périodes de vente.'); }
+            $corps = ''; $noms = [];
+            foreach (achListe($D['p']) as $x) {
+                $id = (int) ($x['id'] ?? 0);
+                if (!in_array($id, $ids, true)) { continue; }
+                $P = pdtPeriode($x, $auj); $noms[] = $P['nom'];
+                $corps .= dmTitre($P['nom']) . pdtCorpsPeriode($P, array_values(array_filter(achListe($D['a']), static function ($p) use ($id) {
+                    foreach ((array) ($p['availability_periods'] ?? []) as $y) { if (is_array($y) && (int) ($y['id'] ?? 0) === $id) { return true; } }
+                    return false;
+                })), false);
+            }
+            if ($noms === []) { $json(404, 'ces périodes n’existent pas'); }
+            $corps .= dmNote('Les périodes se règlent au réseau ; un produit se vend tant qu’une de ses périodes est en cours.');
+            $html = dmDoc(['type' => 'Périodes de vente', 'refs' => count($noms) . ' périodes · ' . dmCourt($m), 'corps' => $corps, 'pied' => dmPied($m, 'Périodes de vente', 'fr'), 'titre' => 'Périodes de vente']);
+            dmSortie($html, dmFichier('Periodes', dmCourt($m), $auj), dmPied($m, 'Périodes de vente', 'fr'), 'fr');
+        }
         case 'mouvements': {
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
             $L = []; $curseur = null;
+            $F = pdtFiltresMvt($_GET, $du, $au);
             for ($i = 0; $i < 25; $i++) {
-                $q = ['from' => $du, 'to' => $au, 'direction' => 'all', 'limit' => 200] + ($curseur ? ['cursor' => $curseur] : []);
+                $q = $F + ['limit' => 200] + ($curseur ? ['cursor' => $curseur] : []);
                 [$d, $r] = achLire('/panel/shops/' . $shop . '/inventory/movements?' . http_build_query($q), 30);
                 $o = achObjet($d);
                 if ($o === null && $d === null) { if ($i === 0) { $json(!empty($r['refus']) ? 403 : 502, 'TF Buddy ne rend pas les mouvements de stock.'); } break; }
@@ -464,8 +602,9 @@ function ep_produits_document(): void
                 $curseur = pclTexte((string) (($o ?? [])['next_cursor'] ?? '')) ?: null;
                 if ($curseur === null) { break; }
             }
-            dmCsv(dmFichier('Mouvements-de-stock', dmCourt($m), $du, $au), ['Date', 'Heure', 'Produit', 'Mouvement', 'Quantité', 'Stock avant', 'Stock après', 'Raison', 'Qui', 'Commentaire'],
-                array_map(static fn ($x) => [dmDate(substr($x['quand'], 0, 10)), substr($x['quand'], 11, 5), $x['produit'], $x['type'], $x['q'], $x['avant'], $x['apres'], $x['raison'], $x['qui'], $x['commentaire']], $L));
+            dmCsv(dmFichier('Mouvements-de-stock', dmCourt($m), $du, $au), ['Date', 'Heure', 'Produit', 'Code', 'Mouvement', 'Quantité', 'Entrée historique', 'Stock avant', 'Stock après', 'Raison', 'Qui', 'Origine', 'Document', 'Commentaire'],
+                array_map(static fn ($x) => [dmDate(substr($x['quand'], 0, 10)), substr($x['quand'], 11, 5), $x['produit'], $x['code'], $x['type'], $x['q'], $x['historique'] ? 'oui' : '',
+                    $x['avant'], $x['apres'], $x['raison'], $x['qui'], $x['source'], $x['document'], $x['commentaire']], $L));
         }
         default: {
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
@@ -483,18 +622,27 @@ function ep_produits_document(): void
 function pdtDocumentOriginal(int $shop, string $type, string $lang, string $auj, callable $json): void
 {
     switch ($type) {
+        case 'allergenes':
+            dmOriginal('/products/allergens/document', 'Allergenes');
+        case 'fiche':
+            $id = (int) ($_GET['id'] ?? 0);
+            if ($id <= 0) { $json(400, 'produit manquant'); }
+            dmOriginal('/products/' . $id . '/technical-sheet', 'Fiche-technique_' . $id);
         case 'tarifs':
-            $date = achDate($_GET['date'] ?? '') ?? $auj;
+            // ProductRepository::getPriceList : lang_code, date (absente : la liste générale), type b2b|shop, category_ids.
+            $date = empty($_GET['sansdate']) ? (achDate($_GET['date'] ?? '') ?? $auj) : null;
             $cats = implode(',', array_filter(array_map('intval', explode(',', (string) ($_GET['categories'] ?? ''))), static fn ($x) => $x > 0));
-            $q = ['lang_code' => $lang, 'date' => $date, 'type' => ($_GET['public'] ?? '') === 'b2b' ? 'b2b' : 'shop'] + ($cats !== '' ? ['category_ids' => $cats] : []);
-            dmOriginal('/shops/' . $shop . '/products/price-list/document?' . http_build_query($q), 'Tarifs_' . $date);
+            $q = ['lang_code' => $lang] + ($date !== null ? ['date' => $date] : []) + ['type' => ($_GET['public'] ?? '') === 'b2b' ? 'b2b' : 'shop', 'category_ids' => $cats];
+            dmOriginal('/shops/' . $shop . '/products/price-list/document?' . http_build_query($q), 'Tarifs_' . ($date ?? 'general') . '_' . strtoupper($lang));
+        case 'periodes':
+            $json(400, 'le PDF de plusieurs périodes n’est que composé ici');
         case 'periode':
             $id = (int) ($_GET['id'] ?? 0);
             if ($id <= 0) { $json(400, 'période manquante'); }
             dmOriginal('/shops/' . $shop . '/product-availability-periods/' . $id . '/products/document', 'Periode_' . $id);
         case 'mouvements':
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
-            [$code, $raw] = achBinaire('/panel/shops/' . $shop . '/inventory/movements/export?' . http_build_query(['from' => $du, 'to' => $au, 'direction' => 'all']));
+            [$code, $raw] = achBinaire('/panel/shops/' . $shop . '/inventory/movements/export?' . http_build_query(pdtFiltresMvt($_GET, $du, $au)));
             if ($code !== 200 || !is_string($raw) || $raw === '') { $json($code === 404 ? 404 : 502, 'TF Buddy ne rend pas ce document (HTTP ' . $code . ').'); }
             dmCsvSortie($raw, 'Mouvements_' . $du . '_' . $au);
         default:
@@ -544,6 +692,13 @@ function pdtDocTarifs(array $brut, array $m, string $lang, string $date, bool $b
 /** Une période : quand elle vend, et les produits du magasin qu'elle ouvre, avec leur prix. */
 function pdtDocPeriode(array $P, array $brut, array $m): string
 {
+    $corps = pdtCorpsPeriode($P, $brut, true);
+    return dmDoc(['type' => 'Période de vente', 'refs' => $P['nom'] . ' · ' . dmCourt($m), 'corps' => $corps, 'pied' => dmPied($m, 'Période ' . $P['nom'], 'fr'), 'titre' => 'Période ' . $P['nom']]);
+}
+
+/** Le corps d'une période (seule, avec sa note ; ou l'une d'un document groupé). */
+function pdtCorpsPeriode(array $P, array $brut, bool $note): string
+{
     $quand = $P['toujours'] ? 'toute l’année' : ($P['recurrente'] ? 'chaque année, du ' . substr((string) $P['du'], 3, 2) . '/' . substr((string) $P['du'], 0, 2) . ' au ' . substr((string) $P['au'], 3, 2) . '/' . substr((string) $P['au'], 0, 2)
         : 'du ' . dmDate($P['du']) . ' au ' . dmDate($P['au']));
     $G = [];
@@ -557,11 +712,10 @@ function pdtDocPeriode(array $P, array $brut, array $m): string
     ksort($G, SORT_LOCALE_STRING);
     $L = [];
     foreach ($G as $c => $l) { usort($l, static fn ($a, $b) => strcoll($a[0]['t'], $b[0]['t'])); $L[] = ['groupe' => $c]; array_push($L, ...$l); }
-    $corps = ($P['description'] ? '<p style="margin:0 0 14px">' . dmE($P['description']) . '</p>' : '')
+    return ($P['description'] ? '<p style="margin:0 0 14px">' . dmE($P['description']) . '</p>' : '')
         . dmRefs([['Quand', $quand], ['Aujourd’hui', !$P['active'] ? 'inactive' : ($P['enCours'] ? 'en cours' : 'pas en cours')], ['Webshop', $P['webshop'] ? 'oui' : 'non'], ['Produits du magasin', (string) count($brut)]])
         . dmTable([['Produit', ''], ['Prix TTC', 'num', 70]], $L, 'Aucun produit du magasin dans cette période.')
-        . dmNote('Les périodes se règlent au réseau ; un produit se vend tant qu’une de ses périodes est en cours.');
-    return dmDoc(['type' => 'Période de vente', 'refs' => $P['nom'] . ' · ' . dmCourt($m), 'corps' => $corps, 'pied' => dmPied($m, 'Période ' . $P['nom'], 'fr'), 'titre' => 'Période ' . $P['nom']]);
+        . ($note ? dmNote('Les périodes se règlent au réseau ; un produit se vend tant qu’une de ses périodes est en cours.') : '');
 }
 
 /** Les pertes : la synthèse (le résumé, les catégories, les produits qui coûtent le plus) ou le détail (tous les produits). */
@@ -600,6 +754,27 @@ function pdtDocPertes(array $W, array $m, string $du, string $au, bool $detail):
 /** Un refus de TF Buddy sur une écriture des Produits (ses refus nommés, puis le conflit de stock), dit au magasin. */
 function pdtEchec(array $r, string $quoi): array { return tfaEchec($r, $quoi, PDT_ERREURS, PDT_ERREURS['STOCK_CONFLICT'] . '.'); }
 
+/**
+ * Une écriture avec le compte TF Buddy du magasin seul, et le bon (btqBonMagasin : TF Buddy ne compare pas le magasin au
+ * jeton) ; jamais celui du cockpit à sa place. → [ok, réponse, refus à rendre | null]. Sans réponse (délai) : l'issue est
+ * incertaine, elle n'est jamais rejouée et l'écran le dit (« relisez »).
+ */
+function pdtEcrireMagasin(int $shop, string $quoi, string $methode, string $chemin, array $corps, int $timeout = 40): array
+{
+    if (($x = btqBonMagasin($shop, $quoi)) !== null) { return [false, null, $x]; }
+    $r = tfaMagasin($methode, $chemin, $corps, $timeout);
+    if ($r === null) { return [false, null, btqSansMagasin($quoi)]; }
+    if ((int) $r['code'] === 0) { return [false, $r, pdtIncertain($quoi)]; }
+    return [tfaOk($r), $r + ['refus' => pclRefus((int) $r['code'], $r['corps'] ?? null)], null];
+}
+
+/** Une écriture restée sans réponse : peut-être passée, jamais rejouée ; l'écran relit. */
+function pdtIncertain(string $quoi): array
+{
+    http_response_code(504);
+    return ['ok' => false, 'incertain' => true, 'relire' => true, 'error' => 'TF Buddy n’a pas répondu : issue incertaine pour ' . $quoi . '. Relisez avant de recommencer, rien n’est renvoyé.'];
+}
+
 /** POST /dashboard/produits/{action}. */
 function wr_produits(string $action): array
 {
@@ -607,7 +782,6 @@ function wr_produits(string $action): array
     $shop = achShop($b);
     if ($shop <= 0) { return achMauvaisShop(); }
     $mal = static function (string $m): array { http_response_code(400); return ['error' => $m]; };
-    $emp = achEmploye();
     @set_time_limit(60);
     $id = (int) ($b['id'] ?? 0);
     switch ($action) {
@@ -621,14 +795,52 @@ function wr_produits(string $action): array
             if ($err !== null) { return $mal($err); }
             return pxpEcrire($shop, $produit, $action === 'portion' ? $id : null, $prix, null, !empty($b['apercu']), 'tarifs');
         }
+        // Déclarer une perte (le bloquant de l'audit du 04/12/2026 : la page Pertes ne faisait que lire) : la ligne du rebut
+        // du registre de production de TF Buddy (`/panel/shops/{s}/production/waste`, ProductionService 'waste'), avec la
+        // révision du jour et le stock relus ici, jamais ceux du navigateur.
+        case 'perte': {
+            if ($id <= 0) { return $mal('produit manquant'); }
+            $t = str_replace(',', '.', trim(is_scalar($b['quantite'] ?? null) ? (string) $b['quantite'] : ''));
+            if (!preg_match('/^(?:0|[1-9]\d{0,7})(?:\.\d{1,4})?$/', $t) || (float) $t <= 0) { return $mal('la quantité jetée : plus que 0, au plus quatre décimales'); }
+            $raison = (string) ($b['raison'] ?? '');
+            if (!isset(PDT_RAISONS_PERTE[$raison])) { return $mal('choisissez la raison'); }
+            $com = achTxt($b['commentaire'] ?? '', 500);
+            if ($raison === 'other_waste' && $com === '') { return $mal('« autre » : dites pourquoi'); }
+            $cle = (string) ($b['cle'] ?? '');
+            if (!preg_match('/^[A-Za-z0-9._:-]{16,80}$/', $cle)) { return $mal('clé d’opération manquante'); }
+            if (($x = btqBonMagasin($shop, 'la déclaration d’une perte')) !== null) { return $x; }
+            $date = date('Y-m-d');
+            [$o, $r, $bloque] = pdtSuiviLu($shop, $date);
+            if ($o === null) { return achEchec($r, 'la lecture du suivi du jour'); }
+            if ($bloque !== null) { http_response_code(409); return ['error' => 'Pas de perte déclarée : ' . $bloque . '.']; }
+            $rev = $o['tracking']['day_revision'] ?? null;
+            if (!is_int($rev)) { return achEchec(['code' => 502, 'corps' => null, 'refus' => false], 'la lecture du suivi du jour'); }
+            $l = null;
+            foreach ((array) ($o['tracking']['lines'] ?? []) as $x) { if (is_array($x) && (int) ($x['id_product'] ?? 0) === $id) { $l = $x; } }
+            if ($l === null) { return caiPasAMoi('Ce produit n’est pas dans le suivi du jour de ce magasin.'); }
+            if (($l['initialized'] ?? null) !== true || !is_numeric($l['current_stock'] ?? null)) { http_response_code(409); return ['error' => 'Le stock de ce produit n’a pas encore été compté : comptez-le d’abord (Stock).', 'relire' => true]; }
+            if ((float) $t > (float) $l['current_stock'] + 0.00005) { return $mal('au plus ' . pdtEnvoi((float) $l['current_stock']) . ' : le stock lu'); }
+            $nom = pclTexte($l['name'] ?? '') ?: 'produit n° ' . $id;
+            $corps = ['request_id' => $cle, 'date' => $date, 'expected_day_revision' => $rev, 'comment' => $com !== '' ? $com : null,
+                'lines' => [['id_product' => $id, 'quantity' => pdtEnvoi((float) $t), 'reason' => $raison, 'expected_stock' => pdtEnvoi((float) $l['current_stock']),
+                    'expected_last_movement_id' => isset($l['last_movement_id']) ? (string) $l['last_movement_id'] : null]]];
+            [$ok, $r, $x] = pdtEcrireMagasin($shop, 'la déclaration d’une perte', 'POST', '/panel/shops/' . $shop . '/production/waste', $corps, 40);
+            if ($x !== null) { return $x; }
+            if (!$ok) { return pdtEchec($r, 'cette perte'); }
+            $c = achObjet($r['corps'] ?? null) ?? [];
+            tfaJournal('produits', $shop, 'perte déclarée : ' . pdtEnvoi((float) $t) . ' × ' . $nom . ' (' . PDT_RAISONS_PERTE[$raison] . ')');
+            return ['ok' => true, 'id' => $id, 'nom' => $nom, 'quantite' => (float) $t, 'raison' => PDT_RAISONS[$raison] ?? $raison, 'document' => pclTexte((string) ($c['id_document'] ?? '')) ?: null];
+        }
         case 'stock': {
             if ($id <= 0) { return $mal('produit manquant'); }
             $t = str_replace(',', '.', trim(is_scalar($b['compte'] ?? null) ? (string) $b['compte'] : ''));
-            if (!preg_match('/^\d{1,8}$/', $t)) { return $mal('le nombre compté : un nombre entier, 0 ou plus'); }
+            // StockService::save : `^\d{1,8}(?:\.\d{1,4})?$` (une pièce entamée se compte : 12,25).
+            if (!preg_match('/^\d{1,8}(?:\.\d{1,4})?$/', $t)) { return $mal('le nombre compté : 0 ou plus, au plus quatre décimales'); }
+            $t = pdtEnvoi((float) $t);
             if (empty($b['confirme'])) { return $mal('confirmez que c’est le nombre compté, pas un ajout'); }
             $cle = (string) ($b['cle'] ?? '');
             if (!preg_match('/^[a-zA-Z0-9_-]{16,100}$/', $cle)) { return $mal('clé de comptage manquante'); }
-            if ($emp === null) { return achSansMagasin('compter le stock'); }
+            if (($x = btqBonMagasin($shop, 'le comptage du stock')) !== null) { return $x; }
             [$L, $r] = pdtStockLu($shop);
             if ($L === null) { return achEchec($r, 'la lecture du stock'); }
             $s = null;
@@ -642,7 +854,8 @@ function wr_produits(string $action): array
                 'expected_movement_id' => preg_match('/^(0|[1-9]\d{0,18})$/', (string) ($b['attenduMouvement'] ?? '')) ? (string) $b['attenduMouvement'] : $s['mouvement'],
                 'idempotency_key' => $cle];
             if ($corps['expected_in_stock'] === '') { $corps['expected_in_stock'] = '0'; }
-            [$ok, $r] = achEcrire('POST', '/panel/shops/' . $shop . '/inventory/' . $id, $corps, 30);
+            [$ok, $r, $x] = pdtEcrireMagasin($shop, 'le comptage du stock', 'POST', '/panel/shops/' . $shop . '/inventory/' . $id, $corps, 30);
+            if ($x !== null) { return $x; }
             if (!$ok) { return pdtEchec($r, 'ce comptage'); }
             $c = is_array($r['corps'] ?? null) ? (achObjet($r['corps']) ?? []) : [];
             tfaJournal('produits', $shop, 'stock de ' . $s['nom'] . ' compté : ' . $t . ' (avant ' . ($s['stock'] === null ? '—' : $s['stock']) . ')');
@@ -656,16 +869,16 @@ function wr_produits(string $action): array
 function pdtRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/produits/')) { return null; }
-    if ($method === 'GET' && preg_match('#^/dashboard/produits/(tarifs|cout|caisse|caisse-detail|periodes|stock|mouvements|pertes)$#', $path, $m)) {
+    if ($method === 'GET' && preg_match('#^/dashboard/produits/(tarifs|cout|caisse|caisse-detail|periodes|stock|mouvements|pertes|perte-produits)$#', $path, $m)) {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
         return match ($m[1]) {
             'tarifs' => ep_produits_tarifs($shop), 'cout' => ep_produits_cout($shop), 'caisse' => ep_produits_caisse($shop),
             'caisse-detail' => ep_produits_caisse_detail($shop), 'periodes' => ep_produits_periodes($shop), 'stock' => ep_produits_stock($shop),
-            'mouvements' => ep_produits_mouvements($shop), 'pertes' => ep_produits_pertes($shop),
+            'mouvements' => ep_produits_mouvements($shop), 'pertes' => ep_produits_pertes($shop), 'perte-produits' => ep_produits_perte_produits($shop),
         };
     }
-    if ($method === 'POST' && preg_match('#^/dashboard/produits/(prix|portion|stock)$#', $path, $m)) { return wr_produits($m[1]); }
+    if ($method === 'POST' && preg_match('#^/dashboard/produits/(prix|portion|stock|perte)$#', $path, $m)) { return wr_produits($m[1]); }
     http_response_code(404);
     return ['error' => 'route inconnue'];
 }
