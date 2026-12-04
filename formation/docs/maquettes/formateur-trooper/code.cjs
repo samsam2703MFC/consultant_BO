@@ -1,5 +1,6 @@
 /* Les captures du CODE (04/12/2026, après la maquette validée — Sam : « ok valide, 1 oui, 2 ouvrir aux franchisés, 3 ici ») :
- * le vrai Formateur (formation/public/formation/catalogue/formateur.js et .css) dans le vrai catalogue, qui parle au vrai
+ * le vrai Formateur (trooper/public/trooper/formateur/formateur.js et .css ; dans le catalogue jusqu'au 04/12/2026, passé
+ * dans Trooper pour servir aussi au dashboard et à la tablette : suite/) dans le vrai catalogue, qui parle au vrai
  * Trooper (trooper/public/trooper/api/formateur.php, src/formateur.php). Rien n'est posé par-dessus la page.
  *
  *   node formation/docs/maquettes/formateur-trooper/code.cjs

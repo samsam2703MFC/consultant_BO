@@ -12,8 +12,6 @@
     <link rel="icon" href="../img/logo.png" />
     <link rel="stylesheet" href="../ds.css" />
     <link rel="stylesheet" href="catalogue.css" />
-    <!-- Le Formateur de Trooper (04/12/2026, formateur.js) : son dessin, celui de la page de Trooper. -->
-    <link rel="stylesheet" href="formateur.css" />
   </head>
   <body>
     <div id="ct" class="ct"><div class="ct-corps"><p class="ct-msg">Ouverture du catalogue…</p></div></div>
@@ -21,7 +19,8 @@
     <!-- Les QR codes : qrcode-generator (MIT), déjà servi par le cockpit (assets/vendor/qrcode). -->
     <script src="../../assets/vendor/qrcode/qrcode.js"></script>
     <script src="catalogue.js"></script>
-    <!-- Le Formateur parle par Trooper, servi à côté du site (/trooper/) : chemin relatif à cette page. -->
-    <script src="formateur.js" data-trooper="../../trooper/"></script>
+    <!-- Le Formateur de Trooper (04/12/2026) : son script et son dessin sont à Trooper, servi à côté du site (/trooper/) ;
+         chemin relatif à cette page. catalogue.js lui dit où l'on est. -->
+    <script src="../../trooper/formateur/formateur.js"></script>
   </body>
 </html>

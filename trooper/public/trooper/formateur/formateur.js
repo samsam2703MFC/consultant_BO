@@ -1,74 +1,85 @@
-/* Le Formateur de Trooper dans le catalogue des manuels (04/12/2026, Sam : « il faut que l'agent Trooper formation soit dans
- * la vidéo et le Manuel opératoire, pour demander comment il peut aider » ; maquette validée — formation/docs/maquettes/
- * formateur-trooper/ —, puis « ouvrir aux franchisés », « ici »).
+/* Le Formateur de Trooper, posé sur les écrans de la Formation et du magasin (04/12/2026).
+ *   - le catalogue des manuels : la Médiathèque et le Manuel opératoire (Sam : « il faut que l'agent Trooper formation soit
+ *     dans la vidéo et le Manuel opératoire, pour demander comment il peut aider » ; maquette formation/docs/maquettes/
+ *     formateur-trooper/) ;
+ *   - le lecteur des vidéos du dashboard magasin et l'onglet Manuel de la tablette du magasin (maquette …/suite/, validée :
+ *     « 1 oui, 2 A, 3 oui », et « toujours éviter les pastilles, mettre des rectangles aux coins arrondis »).
  *
- * Fermé : en bas à droite, le Formateur (poste MET-32 de Trooper) et sa bulle « Bonjour ! Comment puis-je t'aider ? » ; ✕
- * referme la bulle pour la visite, le Formateur reste. Un clic : la scène de Trooper, sa bulle dit où l'on est, trois
- * demandes propres à la page, « Écris au Formateur… » et le micro (la dictée du navigateur, quand il en a une).
- * Pages : la Médiathèque (#/videos…) et le Manuel opératoire (#/m/operatoire…). Le catalogue dit où l'on est
- * (window.CtCatalogue.ou(), événement « ct:ou » à chaque page tournée).
+ * Fermé : le Formateur (poste MET-32 de Trooper) et sa bulle ; ✕ referme la bulle pour la visite, le Formateur reste. Un
+ * clic : la scène de Trooper, sa bulle dit où l'on est, trois demandes propres à l'écran, « Écris au Formateur… » et le
+ * micro (la dictée du navigateur, quand il en a une).
  *
- * Il parle par Trooper (trooper/public/trooper/api/formateur.php, src/formateur.php), servi à côté du site : l'adresse est
- * celle de data-trooper (chemin relatif à la page, ../../trooper/ par défaut). Une vraie connexion est exigée : la session
- * de Trooper (identifiants de l'ERP : franchisé, consultant, siège) ou le mot de passe du siège du cockpit ; sinon la bulle
- * propose de se connecter (api/connexion.php). Rien n'est gardé dans le navigateur, sauf « bulle fermée » pour la visite. */
+ * Un seul fichier pour tous les écrans : il charge son dessin (formateur.css, à côté de lui) et parle par l'API de Trooper
+ * (../api/formateur.php, à côté de lui aussi). L'écran le branche en lui disant ce qu'il est (son « hôte ») :
+ *
+ *   TrFormateur.monter({
+ *     ou()        la page ouverte, envoyée à Trooper (vue, document, vidéo, langue…) — une indication, jamais un ordre ;
+ *     ici()       s'il se montre maintenant (défaut : oui) ;
+ *     textes(p)   ce qu'il dit : { bulle, accueil, sug: [[libellé, ce qui part]…] } (p : « Prénom » ou '') ;
+ *     conteneur() où le poser (défaut : la page, en bas à droite) ; dans un conteneur, il en prend la place ;
+ *     forme       'ligne' : fermé, la bulle à gauche du portrait (la tablette) ;
+ *     place(o)    un style pour sa position (o : ouvert ?), recalculé à chaque dessin ;
+ *     entetes()   des en-têtes en plus (la tablette : X-Tablette, le jeton de son appareil) ;
+ *     connexion   false : pas de connexion (sansConnexion : ce qu'il dit alors) ; un objet : la connexion de l'écran à la
+ *                 place de celle de l'ERP — { texte, champs: [{cle, type, placeholder, inputmode, maxlength}], bouton,
+ *                 envoyer(valeurs) → Promise<'' | le refus à dire> } (la tablette : le PIN du magasin, une fois) ;
+ *     adresse(h)  l'adresse d'un lien du catalogue (#/m/…, #/videos/v/…) sur cet écran ; lien(h) : true s'il l'a ouvert ;
+ *     cle         la clé de « bulle fermée » (sessionStorage).
+ *   })
+ * Un écran qui le charge avant d'avoir monté son hôte le pousse dans window.TrFormateurAttente. L'écran rappelle
+ * TrFormateur.rendre() quand il se redessine (TrFormateur.actualiser() quand il change seulement de page : une conversation
+ * en cours garde sa saisie, seule sa place se recalcule) ; TrFormateur.oublier() vide la conversation (la tablette,
+ * après 10 minutes sans geste). Ouvert, la classe trf-ouvert est posée sur <body> : l'écran lui fait place.
+ *
+ * Qui parle : la session de Trooper (identifiants de l'ERP : franchisé, consultant, siège) ou le mot de passe du siège du
+ * cockpit ; sans elle, la bulle propose de se connecter (api/connexion.php). Sur la tablette, la tablette elle-même (le
+ * jeton de son appareil, vérifié par la Formation ; sans lui, la bulle demande le PIN du magasin, une fois). Rien n'est
+ * gardé dans le navigateur, sauf « bulle fermée » pour la visite. */
 (function () {
   'use strict';
+  if (window.TrFormateur) return;
   var script = document.currentScript;
-  var BASE = new URL((script && script.getAttribute('data-trooper')) || '../../trooper/', location.href).href;
+  var BASE = new URL('../', (script && script.src) || location.href).href;
   var API = BASE + 'api/';
   var PORTRAIT = BASE + 'metiers/trooper_M04-direction_MET-32_formateur_H2-content.svg';
   var MICRO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
   var Reco = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
-  var E = { ouvert: false, etat: null, chargement: null, fil: [], enCours: false, nouvelle: false, cx: false, reco: null,
-    discret: (function () { try { return sessionStorage.getItem('ctFormateur') === 'discret'; } catch (e) { return false; } })() };
+  if (!document.getElementById('trf-css')) {
+    var l = document.createElement('link');
+    l.id = 'trf-css'; l.rel = 'stylesheet'; l.href = BASE + 'formateur/formateur.css';
+    document.head.appendChild(l);
+  }
+
+  var H = null;   // l'hôte : l'écran qui l'a monté
+  var E = { ouvert: false, etat: null, chargement: null, fil: [], enCours: false, nouvelle: false, cx: false, reco: null, discret: false };
 
   /* ── petits outils ── */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function ou() { try { return (window.CtCatalogue && window.CtCatalogue.ou()) || { vue: 'catalogue' }; } catch (e) { return { vue: 'catalogue' }; } }
+  function ou() { try { return (H && H.ou && H.ou()) || {}; } catch (e) { return {}; } }
   function nl() { return ou().langue === 'nl'; }
   function T(fr, nlTxt) { return nl() ? nlTxt : fr; }
-  /** Il se montre dans la Médiathèque et dans le Manuel opératoire (les pages validées). */
-  function ici() { var o = ou(); return o.vue === 'videos' || (o.vue === 'manuel' && o.manuel === 'operatoire'); }
+  function ici() { try { return !!H && (!H.ici || !!H.ici()); } catch (e) { return false; } }
   function prenom() { var p = E.etat && E.etat.moi && E.etat.moi.prenom; return p ? ' ' + p : ''; }
-
-  /** Ce qu'il dit, page par page : la bulle fermée, l'accueil de la scène, trois demandes [libellé, ce qui part]. */
   function textes() {
-    var o = ou();
-    if (o.vue === 'videos') return {
-      bulle: T('Bonjour ! Comment puis-je t’aider ?', 'Hallo! Hoe kan ik je helpen?'),
-      accueil: T('Bonjour' + prenom() + ' ! Dis-moi ce que tu veux apprendre, je te trouve la bonne vidéo. Comment puis-je t’aider ?',
-        'Hallo' + prenom() + '! Zeg me wat je wilt leren, ik zoek de juiste video. Hoe kan ik je helpen?'),
-      // « Corriger un ticket » de la maquette : aucune vidéo ne le montre ; « faire les horaires » en a une (equipe-horaires).
-      sug: [[T('Faire les horaires', 'De uurroosters maken'), T('Comment faire les horaires de mon équipe ? Montre-moi la vidéo.', 'Hoe maak ik de uurroosters van mijn team? Toon me de video.')],
-        [T('Par où commencer ?', 'Waar begin ik?'), T('Je débute : par quelles vidéos commencer ?', 'Ik ben nieuw: met welke video’s begin ik?')],
-        [T('Demander une vidéo', 'Een video vragen'), T('Je cherche une vidéo sur un geste précis.', 'Ik zoek een video over een bepaalde handeling.')]]
-    };
-    if (o.doc) return {
-      bulle: T('Bonjour ! Une question sur cet article ?', 'Hallo! Een vraag over dit artikel?'),
-      accueil: T('Bonjour' + prenom() + ' ! Tu lis la page ' + (o.titre || 'ouverte') + '. Comment puis-je t’aider ?',
-        'Hallo' + prenom() + '! Je leest de pagina ' + (o.titre || '') + '. Hoe kan ik je helpen?'),
-      sug: [[T('Résume-le en 3 points', 'Vat het samen in 3 punten'), T('Résume cet article en 3 points.', 'Vat dit artikel samen in 3 punten.')],
-        [T('Pose-moi 3 questions', 'Stel me 3 vragen'), T('Pose-moi 3 questions pour vérifier que j’ai compris cet article.', 'Stel me 3 vragen om te controleren of ik dit artikel begrepen heb.')],
-        [T('La vidéo du geste', 'De video van de handeling'), T('Y a-t-il une vidéo qui montre ce qu’explique cet article ?', 'Is er een video die toont wat dit artikel uitlegt?')]]
-    };
-    return {
-      bulle: T('Bonjour ! Comment puis-je t’aider ?', 'Hallo! Hoe kan ik je helpen?'),
-      accueil: T('Bonjour' + prenom() + ' ! Tu feuillettes le Manuel opératoire. Comment puis-je t’aider ?', 'Hallo' + prenom() + '! Je bladert door het operationeel handboek. Hoe kan ik je helpen?'),
-      sug: [[T('Par où commencer ?', 'Waar begin ik?'), T('Je débute : quels articles du Manuel lire d’abord ?', 'Ik ben nieuw: welke artikels lees ik eerst?')],
-        [T('Trouver un article', 'Een artikel zoeken'), T('Je cherche l’article qui explique un geste précis.', 'Ik zoek het artikel dat een bepaalde handeling uitlegt.')],
-        [T('Une vidéo', 'Een video'), T('Je préfère une vidéo : laquelle regarder ?', 'Ik heb liever een video: welke bekijk ik?')]]
-    };
+    var t = H && H.textes ? H.textes(prenom()) : null;
+    return t || { bulle: T('Bonjour ! Comment puis-je t’aider ?', 'Hallo! Hoe kan ik je helpen?'), accueil: T('Bonjour' + prenom() + ' ! Comment puis-je t’aider ?', 'Hallo' + prenom() + '! Hoe kan ik je helpen?'), sug: [] };
   }
+  function cleDiscret() { return (H && H.cle) || 'trFormateur'; }
+  function lireDiscret() { try { return sessionStorage.getItem(cleDiscret()) === 'discret'; } catch (e) { return false; } }
+  function entetes(h) { var x = H && H.entetes ? H.entetes() : null; if (x) Object.keys(x).forEach(function (k) { if (x[k]) h[k] = x[k]; }); return h; }
+  function avecConnexion() { return !H || H.connexion !== false; }
+  /** La connexion propre à l'écran (un objet), sinon null : celle de l'ERP. */
+  function cxEcran() { return H && H.connexion && typeof H.connexion === 'object' ? H.connexion : null; }
 
-  /** Un markdown réduit, sûr : titres, listes, gras, et les seuls liens du catalogue (#/…). */
+  /** Un markdown réduit, sûr : titres, listes, gras, et les seuls liens du catalogue (#/…), que l'écran traduit. */
   function md(s) {
     var lignes = String(s || '').split(/\r?\n/), h = '', liste = '';
     function fermer() { if (liste) { h += '</' + liste + '>'; liste = ''; } }
     function enLigne(t) {
       return esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\[([^\]]{1,160})\]\((#\/[A-Za-z0-9_\-./%]{1,160})\)/g, function (m, txt, href) {
-        return '<a href="' + href + '">' + txt + '</a>';
+        var a = H && H.adresse ? H.adresse(href) : null;
+        return '<a href="' + esc(a || href) + '" data-trf-lien="' + esc(href) + '"' + (a && !/^#/.test(a) ? ' target="_blank" rel="noopener"' : '') + '>' + txt + '</a>';
       });
     }
     lignes.forEach(function (l) {
@@ -87,30 +98,36 @@
 
   /* ── le dessin ── */
   var racine = null;
-  function monter() {
+  function monterRacine() {
     if (!racine) {
       racine = document.createElement('div');
       racine.className = 'trf';
-      // Les touches tapées ici ne tournent pas les pages du manuel (flèches, Échap du catalogue).
+      // Les touches tapées ici ne tournent pas les pages de l'écran (flèches, Échap).
       racine.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Escape' && E.ouvert) fermer(); });
       racine.addEventListener('click', clic);
       racine.addEventListener('submit', function (e) { e.preventDefault(); });
-      document.body.appendChild(racine);
     }
+    var c = (H && H.conteneur && H.conteneur()) || document.body;
+    if (racine.parentNode !== c) c.appendChild(racine);
+    racine.className = 'trf' + (c !== document.body ? ' dans' : '') + (H && H.forme === 'ligne' ? ' ligne' : '');
     return racine;
   }
+  function style(o) { var s = H && H.place ? H.place(o) : ''; return s ? ' style="' + esc(s) + '"' : ''; }
   function rendre() {
-    var r = monter();
-    if (!ici()) { r.innerHTML = ''; return; }
-    var tx = textes();
+    if (!H) return;
+    var montre = ici();
+    document.body.classList.toggle('trf-ouvert', montre && E.ouvert);
+    document.body.classList.toggle('trf-la', montre);
+    if (!montre) { if (racine) racine.innerHTML = ''; if (E.ouvert) { arreterReco(); E.ouvert = false; } return; }
+    var r = monterRacine(), tx = textes();
     if (!E.ouvert) {
-      r.innerHTML = '<div class="trf-ag' + (E.discret ? ' discret' : '') + '">' +
+      r.innerHTML = '<div class="trf-ag' + (E.discret ? ' discret' : '') + (H.forme === 'ligne' ? ' ligne' : '') + '"' + style(false) + '>' +
         (E.discret ? '' : '<div class="trf-b" data-trf="ouvrir" role="button" tabindex="0"><span class="trf-qui">Formateur</span>' + esc(tx.bulle) +
           '<button type="button" class="trf-x" data-trf="discret" aria-label="' + esc(T('Fermer la bulle', 'Ballon sluiten')) + '">✕</button></div>') +
         '<button type="button" class="trf-por" data-trf="ouvrir" aria-label="' + esc(T('Parler au Formateur', 'Met de Formateur praten')) + '"><img src="' + esc(PORTRAIT) + '" alt=""></button></div>';
       return;
     }
-    r.innerHTML = '<section class="trf-sc" role="dialog" aria-label="' + esc(T('Le Formateur', 'De Formateur')) + '">' +
+    r.innerHTML = '<section class="trf-sc" role="dialog" aria-label="' + esc(T('Le Formateur', 'De Formateur')) + '"' + style(true) + '>' +
       '<div class="trf-h"><span class="trf-t">Formateur<small>Trooper · ' + esc(T('la formation', 'de opleiding')) + '</small></span>' +
         (E.fil.length ? '<button type="button" class="trf-x" data-trf="nouvelle" title="' + esc(T('Nouvelle conversation', 'Nieuw gesprek')) + '" aria-label="' + esc(T('Nouvelle conversation', 'Nieuw gesprek')) + '">↺</button>' : '') +
         '<button type="button" class="trf-x" data-trf="fermer" aria-label="' + esc(T('Fermer', 'Sluiten')) + '">✕</button></div>' +
@@ -127,7 +144,8 @@
   function fil(tx) {
     var h = '';
     if (!E.etat) return '<div class="trf-b trf-lui"><span class="trf-qui">Formateur</span><span class="trf-attente"><i></i><i></i><i></i></span></div>';
-    if (!E.etat.connecte || E.cx) return connexion();
+    if (!E.etat.connecte || E.cx) return avecConnexion() ? connexion() : '<div class="trf-b trf-lui"><span class="trf-qui">Formateur</span>' +
+      esc((H && H.sansConnexion) || T('Je ne sais pas qui me parle : rouvre cet écran.', 'Ik weet niet wie met me praat: open dit scherm opnieuw.')) + '</div>';
     var dernier = E.fil.length - 1;
     if (!E.fil.length || E.etat.refus) {
       h += '<div class="trf-b trf-lui' + (E.fil.length ? ' vieux' : '') + '"><span class="trf-qui">Formateur</span>' + esc(E.etat.refus || tx.accueil) +
@@ -150,6 +168,12 @@
     return h;
   }
   function connexion() {
+    var c = cxEcran();
+    if (c) return '<div class="trf-b trf-lui"><span class="trf-qui">Formateur</span>' + esc(c.texte || '') + '<div class="trf-cx">' +
+      (c.champs || []).map(function (x) {
+        return '<input type="' + esc(x.type || 'text') + '" autocomplete="off" data-trf-cx="' + esc(x.cle) + '" placeholder="' + esc(x.placeholder || '') + '"' +
+          (x.inputmode ? ' inputmode="' + esc(x.inputmode) + '"' : '') + (x.maxlength ? ' maxlength="' + esc(x.maxlength) + '"' : '') + '>';
+      }).join('') + '<span class="trf-err" role="alert"></span><button type="button" class="trf-ok" data-trf="connecter">' + esc(c.bouton || 'OK') + '</button></div></div>';
     return '<div class="trf-b trf-lui"><span class="trf-qui">Formateur</span>' +
       esc(T('Pour te répondre, je dois savoir qui tu es : connecte-toi avec ton compte de l’ERP.', 'Om je te antwoorden moet ik weten wie je bent: log in met je ERP-account.')) +
       '<div class="trf-cx"><input type="tel" autocomplete="username" data-trf-cx="tel" placeholder="' + esc(T('Téléphone (04…)', 'Telefoon (04…)')) + '">' +
@@ -160,9 +184,11 @@
 
   /* ── les gestes ── */
   function clic(e) {
+    var a = e.target.closest('a[data-trf-lien]');
+    if (a) { if (H && H.lien && H.lien(a.getAttribute('data-trf-lien')) === true) e.preventDefault(); return; }
     var b = e.target.closest('[data-trf]'); if (!b) return;
     var q = b.getAttribute('data-trf');
-    if (q === 'discret') { e.stopPropagation(); E.discret = true; try { sessionStorage.setItem('ctFormateur', 'discret'); } catch (x) { /* */ } rendre(); return; }
+    if (q === 'discret') { e.stopPropagation(); E.discret = true; try { sessionStorage.setItem(cleDiscret(), 'discret'); } catch (x) { /* */ } rendre(); return; }
     if (q === 'ouvrir') { ouvrir(); return; }
     if (q === 'fermer') { fermer(); return; }
     if (q === 'nouvelle') { E.fil = []; E.nouvelle = true; rendre(); focus(); return; }
@@ -171,14 +197,15 @@
     if (q === 'connecter') { connecter(); return; }
   }
   function ouvrir() {
+    if (!ici()) return;
     E.ouvert = true; rendre(); charger().then(function () { rendre(); focus(); });
   }
   function fermer() { arreterReco(); E.ouvert = false; rendre(); }
-  function focus() { var i = racine && racine.querySelector(E.etat && !E.etat.connecte ? '[data-trf-cx="tel"]' : '.trf-bas input'); if (i && !i.disabled) i.focus(); }
+  function focus() { var i = racine && racine.querySelector(E.etat && !E.etat.connecte ? '[data-trf-cx]' : '.trf-bas input'); if (i && !i.disabled) i.focus({ preventScroll: true }); }
 
   function charger() {
     if (E.chargement) return E.chargement;
-    E.chargement = fetch(API + 'formateur.php', { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' })
+    E.chargement = fetch(API + 'formateur.php', { credentials: 'same-origin', headers: entetes({ Accept: 'application/json' }), cache: 'no-store' })
       .then(function (r) {
         // L'adresse finale (un renvoi de /consulant_bo/trooper/ vers /trooper/) : les POST partent là directement.
         if (r.url) API = r.url.replace(/formateur\.php(\?.*)?$/, '');
@@ -190,8 +217,22 @@
     return E.chargement;
   }
 
+  /** Connecté (par l'ERP ou par l'écran) : l'état se relit, la conversation s'ouvre. */
+  function connecte() { E.cx = false; E.etat = null; rendre(); return charger().then(function () { rendre(); focus(); }); }
   function connecter() {
+    var c = cxEcran();
+    if (c) {
+      var v = {}, err0 = racine.querySelector('.trf-err'), ok0 = racine.querySelector('[data-trf="connecter"]');
+      racine.querySelectorAll('[data-trf-cx]').forEach(function (i) { v[i.getAttribute('data-trf-cx')] = i.value; });
+      if (ok0) ok0.disabled = true; if (err0) err0.textContent = '';
+      Promise.resolve().then(function () { return c.envoyer(v); }).then(function (refus) {
+        if (!refus) return connecte();
+        if (ok0) ok0.disabled = false; if (err0) err0.textContent = refus;
+      }, function () { if (ok0) ok0.disabled = false; if (err0) err0.textContent = T('Pas de réseau : réessaie.', 'Geen netwerk: probeer opnieuw.'); });
+      return;
+    }
     var tel = racine.querySelector('[data-trf-cx="tel"]'), mdp = racine.querySelector('[data-trf-cx="mdp"]'), err = racine.querySelector('.trf-err'), ok = racine.querySelector('[data-trf="connecter"]');
+    if (!tel || !mdp) return;
     if (!tel.value.trim() || !mdp.value) { err.textContent = T('Ton téléphone et ton mot de passe de l’ERP.', 'Je telefoon en je ERP-wachtwoord.'); return; }
     ok.disabled = true; err.textContent = '';
     fetch(API + 'connexion.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1', Accept: 'application/json' },
@@ -199,8 +240,7 @@
       .then(function (r) { return r.json().then(function (j) { return [r.status, j]; }); })
       .then(function (x) {
         if (x[0] !== 200) { ok.disabled = false; err.textContent = (x[1] && x[1].erreur) || T('Connexion refusée.', 'Inloggen geweigerd.'); return; }
-        E.cx = false; E.etat = null; rendre();
-        return charger().then(function () { rendre(); focus(); });
+        return connecte();
       }, function () { ok.disabled = false; err.textContent = T('Pas de réseau : réessaie.', 'Geen netwerk: probeer opnieuw.'); });
   }
 
@@ -213,13 +253,13 @@
     E.enCours = true; rendre();
     var corps = { texte: texte, page: ou(), nouvelle: E.nouvelle };
     E.nouvelle = false;
-    fetch(API + 'formateur.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1', Accept: 'text/event-stream' }, body: JSON.stringify(corps) })
+    fetch(API + 'formateur.php', { method: 'POST', credentials: 'same-origin', headers: entetes({ 'Content-Type': 'application/json', 'X-Trooper': '1', Accept: 'text/event-stream' }), body: JSON.stringify(corps) })
       .then(function (r) {
         if (r.status === 401) { E.fil.pop(); E.etat = { connecte: false }; E.cx = true; return null; }
         if (!/event-stream/.test(r.headers.get('content-type') || '')) return r.json().then(function (j) { x.erreur = (j && j.erreur) || ('HTTP ' + r.status); x.fini = true; });
         return lireFlux(r, x);
       })
-      .then(function () { if (!x.fini && !x.erreur && x.question) return suivre(x, 0); if (!x.fini && !x.erreur) x.erreur = T('La réponse s’est perdue en route. Repose ta question.', 'Het antwoord is onderweg verloren gegaan. Stel je vraag opnieuw.'); },
+      .then(function () { if (!x.fini && !x.erreur && x.question) return suivre(x, 0); if (!x.fini && !x.erreur && E.etat.connecte) x.erreur = T('La réponse s’est perdue en route. Repose ta question.', 'Het antwoord is onderweg verloren gegaan. Stel je vraag opnieuw.'); },
         function () { return x.question ? suivre(x, 0) : (x.erreur = T('Pas de réseau : réessaie.', 'Geen netwerk: probeer opnieuw.')); })
       .then(function () { E.enCours = false; rendre(); focus(); });
   }
@@ -260,7 +300,7 @@
   function suivre(x, n) {
     x.statut = T('Je finis ma réponse…', 'Ik maak mijn antwoord af…'); majBulle();
     return new Promise(function (ok) { setTimeout(ok, n ? 3000 : 1000); })
-      .then(function () { return fetch(API + 'formateur.php?q=' + x.question, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } }); })
+      .then(function () { return fetch(API + 'formateur.php?q=' + x.question, { credentials: 'same-origin', cache: 'no-store', headers: entetes({ Accept: 'application/json' }) }); })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.statut && j.statut !== 'en_cours') { x.parole = j.parole || ''; x.detail = j.detail || ''; x.choix = j.choix || []; x.fini = true; return; }
@@ -288,15 +328,33 @@
   }
   function arreterReco() { if (E.reco) { try { E.reco.stop(); } catch (e) { /* */ } } }
 
-  /* ── au départ, et à chaque page ── */
+  /* ── l'entrée, au clavier ── */
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' || !racine || !racine.contains(e.target)) return;
     if (e.target.matches('.trf-bas input')) { e.preventDefault(); var v = e.target.value; e.target.value = ''; dire(v); }
     else if (e.target.matches('[data-trf-cx]')) { e.preventDefault(); connecter(); }
     else if (e.target.matches('.trf-ag [data-trf="ouvrir"]')) { e.preventDefault(); ouvrir(); }
   }, true);
-  document.addEventListener('ct:ou', function () { if (!E.ouvert || !E.fil.length) rendre(); });
-  window.addEventListener('hashchange', function () { setTimeout(function () { if (!E.ouvert || !E.fil.length) rendre(); else if (!ici()) { E.ouvert = false; rendre(); } }, 30); });
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rendre); else rendre();
-  window.CtFormateur = { ouvrir: ouvrir, fermer: fermer, dire: dire };
+  /** Seule la position se recalcule (H.place) : la saisie en cours reste. */
+  function placer() { if (!H || !H.place) return; var el = racine && racine.firstElementChild; if (el) el.setAttribute('style', H.place(E.ouvert) || ''); }
+  // L'écran change de taille (la tablette tourne).
+  var redim = 0;
+  window.addEventListener('resize', function () { clearTimeout(redim); redim = setTimeout(placer, 120); });
+
+  /* ── l'écran le branche ── */
+  function monter(hote) {
+    H = hote || null;
+    E.discret = lireDiscret();
+    E.etat = null; E.chargement = null;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', rendre, { once: true }); else rendre();
+  }
+  /** L'écran a changé de page : redessiné s'il est fermé ou sans conversation (une conversation en cours garde sa saisie). */
+  function actualiser() { if (!E.ouvert || !E.fil.length || !ici()) rendre(); else placer(); }
+  /** La conversation oubliée (la tablette partagée, après 10 minutes sans geste) : la prochaine question en ouvre une neuve. */
+  function oublier() { arreterReco(); E.fil = []; E.nouvelle = true; E.ouvert = false; E.cx = false; rendre(); }
+
+  window.TrFormateur = { monter: monter, rendre: rendre, actualiser: actualiser, ouvrir: ouvrir, fermer: fermer, dire: dire, oublier: oublier,
+    estOuvert: function () { return E.ouvert; } };
+  (window.TrFormateurAttente || []).forEach(monter);
+  window.TrFormateurAttente = { push: monter };
 })();

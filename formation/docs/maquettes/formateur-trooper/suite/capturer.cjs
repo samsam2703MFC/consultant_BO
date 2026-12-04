@@ -31,7 +31,8 @@ const srv = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', path.join(TMP, 'site'
 const finir = () => { srv.kill(); fs.rmSync(TMP, { recursive: true, force: true }); };
 
 // Le dessin du code, tel quel (la police du nom du poste : servie par Trooper, à la racine du site).
-const CSS = fs.readFileSync(path.join(DEPOT, 'formation/public/formation/catalogue/formateur.css'), 'utf8').replace("url('../../trooper/fonts/", "url('/trooper/fonts/");
+// (Le dessin est passé dans Trooper avec le code, le 04/12/2026 : trooper/public/trooper/formateur/formateur.css.)
+const CSS = fs.readFileSync(path.join(DEPOT, 'trooper/public/trooper/formateur/formateur.css'), 'utf8').replace("url('../fonts/", "url('/trooper/fonts/");
 // Ajout proposé pour la tablette (à écrire dans formateur.css avec le code) : fermé, « en ligne », la bulle à gauche du
 // portrait, qui pointe vers lui ; 84 px de haut, il tient sous la liste et au-dessus des boutons du bas.
 const LIGNE = `.trf-ag.ligne { flex-direction: row; align-items: center; gap: 16px; }

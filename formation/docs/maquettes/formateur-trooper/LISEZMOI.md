@@ -59,8 +59,10 @@ Sam : « ok valide, 1 oui, 2 ouvrir aux franchisés, 3 ici ».
 
 ## Le code
 
-- L'écran : `formation/public/formation/catalogue/formateur.js` et `formateur.css` (chargés par `index.html` du catalogue ;
-  `catalogue.js` dit où l'on est : `window.CtCatalogue.ou()` et l'événement `ct:ou`).
+- L'écran : le composant de Trooper, `trooper/public/trooper/formateur/formateur.js` et `formateur.css` (d'abord écrit dans
+  le catalogue, déplacé chez Trooper avec la suite pour servir aussi au dashboard et à la tablette ; chargé par `index.html`
+  du catalogue ; `catalogue.js` dit où l'on est : `window.CtCatalogue.ou()` et l'événement `ct:ou`). La suite (lecteur du
+  dashboard, tablette) : `suite/LISEZMOI.md` › Le code.
 - Le serveur : `trooper/src/formateur.php`, `trooper/public/trooper/api/formateur.php` (voir `trooper/CLAUDE.md`).
 - Une différence avec la maquette : dans la Médiathèque, « Corriger un ticket » devient **« Faire les horaires »** —
   aucune vidéo du registre ne montre la correction d'un ticket ; « Mon équipe : faire ses horaires » existe.

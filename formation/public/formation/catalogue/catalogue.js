@@ -1375,7 +1375,46 @@
     return o;
   }
   window.CtCatalogue = { ou: ouSuisJe };
-  function signalerOu() { try { document.dispatchEvent(new CustomEvent('ct:ou')); } catch (e) { /* vieux navigateur : le Formateur relit à l'ouverture */ } }
+  function signalerOu() {
+    try { document.dispatchEvent(new CustomEvent('ct:ou')); } catch (e) { /* vieux navigateur : le Formateur relit à l'ouverture */ }
+    if (window.TrFormateur) window.TrFormateur.actualiser();
+  }
+  /* Le Formateur (trooper/public/trooper/formateur/formateur.js, chargé par index.html) : il se montre dans la Médiathèque et
+     dans le Manuel opératoire (les pages validées) ; ce qu'il dit, page par page : la bulle fermée, l'accueil, trois
+     demandes [libellé, ce qui part]. Ses liens (#/m/…, #/videos/v/…) sont ceux du catalogue. */
+  var hoteFormateur = {
+    cle: 'ctFormateur',
+    ou: ouSuisJe,
+    ici: function () { var o = ouSuisJe(); return o.vue === 'videos' || (o.vue === 'manuel' && o.manuel === 'operatoire'); },
+    textes: function (p) {
+      var o = ouSuisJe();
+      if (o.vue === 'videos') return {
+        bulle: T('Bonjour ! Comment puis-je t’aider ?', 'Hallo! Hoe kan ik je helpen?'),
+        accueil: T('Bonjour' + p + ' ! Dis-moi ce que tu veux apprendre, je te trouve la bonne vidéo. Comment puis-je t’aider ?',
+          'Hallo' + p + '! Zeg me wat je wilt leren, ik zoek de juiste video. Hoe kan ik je helpen?'),
+        // « Corriger un ticket » de la maquette : aucune vidéo ne le montre ; « faire les horaires » en a une (equipe-horaires).
+        sug: [[T('Faire les horaires', 'De uurroosters maken'), T('Comment faire les horaires de mon équipe ? Montre-moi la vidéo.', 'Hoe maak ik de uurroosters van mijn team? Toon me de video.')],
+          [T('Par où commencer ?', 'Waar begin ik?'), T('Je débute : par quelles vidéos commencer ?', 'Ik ben nieuw: met welke video’s begin ik?')],
+          [T('Demander une vidéo', 'Een video vragen'), T('Je cherche une vidéo sur un geste précis.', 'Ik zoek een video over een bepaalde handeling.')]]
+      };
+      if (o.doc) return {
+        bulle: T('Bonjour ! Une question sur cet article ?', 'Hallo! Een vraag over dit artikel?'),
+        accueil: T('Bonjour' + p + ' ! Tu lis la page ' + (o.titre || 'ouverte') + '. Comment puis-je t’aider ?', 'Hallo' + p + '! Je leest de pagina ' + (o.titre || '') + '. Hoe kan ik je helpen?'),
+        sug: [[T('Résume-le en 3 points', 'Vat het samen in 3 punten'), T('Résume cet article en 3 points.', 'Vat dit artikel samen in 3 punten.')],
+          [T('Pose-moi 3 questions', 'Stel me 3 vragen'), T('Pose-moi 3 questions pour vérifier que j’ai compris cet article.', 'Stel me 3 vragen om te controleren of ik dit artikel begrepen heb.')],
+          [T('La vidéo du geste', 'De video van de handeling'), T('Y a-t-il une vidéo qui montre ce qu’explique cet article ?', 'Is er een video die toont wat dit artikel uitlegt?')]]
+      };
+      return {
+        bulle: T('Bonjour ! Comment puis-je t’aider ?', 'Hallo! Hoe kan ik je helpen?'),
+        accueil: T('Bonjour' + p + ' ! Tu feuillettes le Manuel opératoire. Comment puis-je t’aider ?', 'Hallo' + p + '! Je bladert door het operationeel handboek. Hoe kan ik je helpen?'),
+        sug: [[T('Par où commencer ?', 'Waar begin ik?'), T('Je débute : quels articles du Manuel lire d’abord ?', 'Ik ben nieuw: welke artikels lees ik eerst?')],
+          [T('Trouver un article', 'Een artikel zoeken'), T('Je cherche l’article qui explique un geste précis.', 'Ik zoek het artikel dat een bepaalde handeling uitlegt.')],
+          [T('Une vidéo', 'Een video'), T('Je préfère une vidéo : laquelle regarder ?', 'Ik heb liever een video: welke bekijk ik?')]]
+      };
+    }
+  };
+  if (window.TrFormateur) window.TrFormateur.monter(hoteFormateur); else (window.TrFormateurAttente = window.TrFormateurAttente || []).push(hoteFormateur);
+  window.addEventListener('hashchange', function () { setTimeout(function () { if (window.TrFormateur) window.TrFormateur.actualiser(); }, 30); });
 
   /* ── l'adresse ── */
   function route() { var h = location.hash.replace(/^#\/?/, '').split('/'); return { ecran: h[0] || '', cle: h[1] || '', action: h[2] || '', id: h[3] ? decodeURIComponent(h[3]) : '' }; }
