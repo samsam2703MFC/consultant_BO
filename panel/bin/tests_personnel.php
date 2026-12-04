@@ -30,7 +30,7 @@ final class PanelApi
 }
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corps'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-$GLOBALS['charge'] = ['id_owner' => 57, 'shop' => 3];
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
 function tfbmCharge(string $j): ?array { return $GLOBALS['charge']; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
@@ -177,13 +177,13 @@ $GLOBALS['jeton'] = 'j';
 
 echo "Le bon magasin (03/12/2026, audit des doublons, point 7)\n";
 $GLOBALS['rep']['GET /shops/3/task-reminders'] = [200, $rap(['valid_until' => date(DATE_ATOM, time() + 300)])];
-$GLOBALS['charge'] = ['id_owner' => 58, 'shop' => 4];
+$GLOBALS['charge'] = ['sub' => 58, 'id_shop' => 4];
 $r = get('/dashboard/taches/retard');
 verifie('un jeton d’un autre magasin : refusé (403), rien ne part à TF Buddy', http_response_code() === 403 && !empty($r['refus']) && $r['magasin'] === false && $r['taches'] === [] && $GLOBALS['envois'] === [], json_encode($r));
 $GLOBALS['charge'] = ['id_owner' => 58, 'id_shop' => '4'];
 $r = get('/dashboard/taches/retard');
 verifie('le magasin dit autrement (id_shop) : refusé aussi', http_response_code() === 403 && $GLOBALS['envois'] === []);
-$GLOBALS['charge'] = ['id_owner' => 57, 'shop' => 3];
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
 $r = get('/dashboard/taches/retard');
 verifie('le jeton du magasin : lu', ($r['ok'] ?? false) && $r['magasin'] === true && $r['n'] === 2 && count($GLOBALS['envois']) === 1);
 $r = get('/dashboard/taches/retard', ['shop' => '4']);

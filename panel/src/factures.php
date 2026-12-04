@@ -23,7 +23,7 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  * InvoiceRepository.php, TransactionRepository.php, EmailRepository.php ; views/document/invoice/generated.twig,
  * credit_note_creator.twig, views/document/invoice.view.php et deferral.view.php), confirmés par la spécification
  * test.tfbuddy.com/docs/openapi.json. Le compte du magasin d'abord (achTf, panel/src/achats.php). Toute écriture exige
- * ce compte : TF Buddy inscrit la facture, l'e-mail, la relance au nom de la personne connectée (`id_owner` de son jeton).
+ * ce compte : TF Buddy inscrit la facture, l'e-mail, la relance au nom de la personne connectée (`sub` de son jeton).
  *
  *   GET  /dashboard/factures/a-facturer?shop=&type=facture|differe   les clients qui ont des tickets à facturer
  *   GET  /dashboard/factures/tickets?shop=&client=&type=             les tickets d'un client, à facturer

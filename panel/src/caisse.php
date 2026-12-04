@@ -21,7 +21,7 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *
  * Le compte du magasin d'abord (achTf, panel/src/achats.php) : les routes /panel/… du Contrôle ne répondent qu'à lui ;
  * le consultant lit les tickets d'un jour et leurs lignes. Toute écriture exige le compte du magasin : TF Buddy inscrit
- * la correction, son annulation, le statut d'une paire au nom de la personne connectée (`id_owner` de son jeton).
+ * la correction, son annulation, le statut d'une paire au nom de la personne connectée (`sub` de son jeton).
  *
  *   GET  /dashboard/caisse/tickets?shop=&date=          les tickets d'un jour, rangés et numérotés ; le résumé du jour
  *   GET  /dashboard/caisse/ticket?shop=&id=             un ticket, ses lignes, ce qui en reste à rendre

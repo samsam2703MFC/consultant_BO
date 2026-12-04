@@ -36,7 +36,9 @@ final class PanelApi
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
 $GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
-function tfbmCharge(string $j): ?array { return ['id_owner' => 57, 'shop' => 3]; }
+/* La forme du vrai jeton du panel TF Buddy : l'employé dans `sub`, le magasin dans `id_shop` (core/JwtService.php). */
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3, 'panel_session_id' => 'x', 'exp' => 2000000000, 'owner_name' => 'Test', 'owner_role' => 'OWNER', 'owner_lang_code' => 'fr', 'permissions' => []];
+function tfbmCharge(string $j): ?array { return $GLOBALS['charge']; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
@@ -216,6 +218,14 @@ $GLOBALS['rep']['GET /invoices/77'] = [0, null]; $GLOBALS['envois'] = [];
 $r = achTf('GET', '/invoices/77');
 verifie('une lecture sans réponse : reprise ailleurs (rien d’envoyé)', $GLOBALS['envois'] === [] && empty($r['incertain']));
 unset($GLOBALS['rep']['POST /invoices/77/send/peppol'], $GLOBALS['rep']['GET /invoices/77']);
+
+echo "L'employé du jeton (04/12/2026 : TF Buddy le porte dans sub)\n";
+verifie('le vrai jeton (sub) : l’employé est reconnu', achEmploye() === 57);
+$GLOBALS['charge'] = ['id_owner' => 58, 'shop' => 3];
+verifie('un ancien jeton (id_owner) : reconnu aussi', achEmploye() === 58);
+$GLOBALS['charge'] = ['id_shop' => 3];
+verifie('un jeton sans employé : aucun', achEmploye() === null);
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";
