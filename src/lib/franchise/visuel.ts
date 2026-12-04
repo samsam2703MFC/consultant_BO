@@ -51,6 +51,8 @@ export interface ChampsVisuel {
 export interface PhotoVisuel {
   src: string
   cut?: boolean
+  /** Une photo du produit détourée (fond transparent) : posée telle quelle, sans le cadre crème des dessins. */
+  detouree?: boolean
   name?: string
   zoom?: number
   x?: number

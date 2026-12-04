@@ -57,7 +57,8 @@ export interface Saisie {
   time: string
   lang: Langue
   link: string
-  pmode: 'mine' | 'illus' | null
+  /** La photo : null = la photo détourée du webshop (sinon celle avec son fond), puis l'illustration du catalogue. */
+  pmode: 'mine' | 'illus' | 'webshop' | null
   pv: 'fb' | 'ig' | 'story'
   tel: boolean
   format: Format
@@ -165,11 +166,17 @@ export function initiale(e: EtatFranchise): Saisie {
 }
 
 
-/** La façon dont la photo du post est prise : la sienne, celle du webshop, ou l'illustration du catalogue. */
-export function photoModeDe(t: Modele | null, s: Saisie, prod: Produit | null): 'mine' | 'webshop' | 'illus' {
+/** Où ranger, dans les photos rapatriées, la version détourée d'une photo du webshop ('' : pas de détourage possible). */
+export const detoureeCle = (src: string) => `detouree:${src}`
+
+/**
+ * La façon dont la photo du post est prise : la sienne, la photo du webshop détourée (par défaut, 04/12/2026), la même
+ * avec son fond (choisie, ou quand le détourage n'est pas possible), ou l'illustration du catalogue.
+ */
+export function photoModeDe(t: Modele | null, s: Saisie, prod: Produit | null, ws?: Record<string, string>): 'mine' | 'detouree' | 'webshop' | 'illus' {
   if (!t) return 'illus'
   if (t.photo === 'upload' || (t.photo === 'choix' && s.pmode === 'mine')) return 'mine'
-  if (s.pmode !== 'illus' && prod?.photo) return 'webshop'
+  if (s.pmode !== 'illus' && prod?.photo) return s.pmode === 'webshop' || ws?.[detoureeCle(prod.photo)] === '' ? 'webshop' : 'detouree'
   return 'illus'
 }
 
@@ -202,13 +209,15 @@ export function reglagesDe(etat: EtatFranchise, t: Modele | null, s: Saisie, ws:
   const prod = produitDe(etat, s)
   const ao = offreDe(s)
   const fields = champsDe(t, s, prod, ao)
-  const mode = photoModeDe(t, s, prod)
+  const mode = photoModeDe(t, s, prod, ws)
   const wsSrc = prod?.photo || ''
   const persoOn = etat.rules.persoVisuel !== false && !estFixe(t)
   const vueStory = s.format === 'story' || (s.format === 'post_story' && s.pv === 'story')
-  const photoSrc = mode === 'webshop' ? ws[wsSrc] || '' : mode === 'illus' ? media(prod?.img) : s.photo || ''
+  // Détourée : tant qu'elle n'est pas arrivée, la photo avec son fond tient sa place.
+  const det = mode === 'detouree' ? ws[detoureeCle(wsSrc)] || '' : ''
+  const photoSrc = det || (mode === 'webshop' || mode === 'detouree' ? ws[wsSrc] || '' : mode === 'illus' ? media(prod?.img) : s.photo || '')
   let c = control(t, { ...fields, photo: mode === 'mine' ? s.photo : null }, L)
-  c = { ...c, photos: photoSrc ? [{ src: photoSrc, cut: mode === 'illus', name: prod?.name || 'Photo de la boutique', ...s.adj }] : [] }
+  c = { ...c, photos: photoSrc ? [{ src: photoSrc, cut: mode === 'illus' || !!det, detouree: !!det, name: prod?.name || 'Photo de la boutique', ...s.adj }] : [] }
   if (ao) c = { ...c, showPromo: true, promo: ao.court || ao.nom, promoSub: ao.court ? ao.nom : '' }
   const v: ReglagesVisuel = { format: 'carre', fondu: 60, ...c, ...(persoOn ? s.vo : {}), ...(persoOn ? s.vt[L] || {} : {}) }
   if (vueStory) v.format = 'story'

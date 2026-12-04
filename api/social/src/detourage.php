@@ -73,12 +73,58 @@ function socDetourer(array $b): array
         socLog(socUser(), 'Visuel', 'Photo détourée (remove.bg' . ($credits !== null ? ', ' . $credits . ' crédit(s)' : '') . ')');
         return ['src' => 'data:image/png;base64,' . base64_encode($png), 'credits' => $credits !== null ? (float) $credits : null];
     }
-    $motif = (string) ($j['errors'][0]['title'] ?? ('HTTP ' . $code));
-    throw match (true) {
+    throw socDetourageErreur($code, $j);
+}
+
+/** L'erreur de remove.bg, en mots. */
+function socDetourageErreur(int $code, mixed $j): HttpError
+{
+    $motif = (string) (is_array($j) ? ($j['errors'][0]['title'] ?? ('HTTP ' . $code)) : ('HTTP ' . $code));
+    return match (true) {
         $code === 402 => new HttpError(409, 'crédits remove.bg épuisés (' . $motif . ')'),
         $code === 401 || $code === 403 => new HttpError(409, 'clé remove.bg refusée (' . $motif . ') : vérifiez-la dans Paramètres'),
         $code === 429 => new HttpError(429, 'remove.bg : trop de demandes, réessayez dans une minute'),
         $code === 400 => new HttpError(422, 'remove.bg n’a pas pu détourer cette photo : ' . $motif),
         default => new HttpError(502, 'remove.bg : ' . $motif),
     };
+}
+
+/**
+ * La photo d'un produit du webshop, détourée, pour les posts des boutiques (« Créer un post », 04/12/2026 : « photo non
+ * détourée »). Gardée sur le disque (`uploads/detourees/`, nommée d'après l'adresse de la photo, qui change avec la
+ * photo) : une photo du catalogue coûte un crédit remove.bg une fois, pour toutes les boutiques. Un verrou évite de la
+ * payer deux fois quand deux écrans la demandent ensemble. Null quand le détourage n'est pas configuré (pas de clé
+ * remove.bg) : l'écran garde alors la photo avec son fond.
+ */
+function socDetoureeWebshop(string $url, string $qui): ?SocFichier
+{
+    $url = trim($url);
+    $hote = strtolower((string) parse_url($url, PHP_URL_HOST));
+    if (!preg_match('#^https://[^/?\#@]+/#i', $url) || !socMediaHoteAdmis($hote)) { throw new HttpError(422, 'image refusée : seules les images du catalogue du webshop passent'); }
+    $dir = socUploadsDir() . '/detourees';
+    $f = $dir . '/' . sha1($url) . '.png';
+    $lire = static fn (): ?SocFichier => is_file($f) && ($o = (string) file_get_contents($f)) !== '' ? new SocFichier('image/png', $o) : null;
+    if (($deja = $lire()) !== null) { return $deja; }
+    if (!SocDetourage::configured()) { return null; }
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) { throw new HttpError(500, 'dossier des photos détourées impossible à créer'); }
+    $verrou = fopen($f . '.verrou', 'c');
+    if ($verrou === false) { throw new HttpError(500, 'verrou du détourage impossible à poser'); }
+    try {
+        flock($verrou, LOCK_EX);
+        if (($deja = $lire()) !== null) { return $deja; }
+        $octets = socMediaWebshop($url)->octets;
+        [$code, $corps, $h] = SocDetourage::appel(['image_file_b64' => base64_encode($octets), 'size' => 'auto', 'format' => 'png', 'type' => 'auto']);
+        $j = json_decode($corps, true);
+        if ($code !== 200) { throw socDetourageErreur($code, $j); }
+        $png = base64_decode((string) ($j['data']['result_b64'] ?? ''), true);
+        if ($png === false || $png === '' || socMediaType($png) !== 'image/png') { throw new HttpError(502, 'remove.bg n’a pas rendu d’image'); }
+        $tmp = $f . '.' . bin2hex(random_bytes(4));
+        if (file_put_contents($tmp, $png) === false || !rename($tmp, $f)) { @unlink($tmp); throw new HttpError(500, 'photo détourée impossible à garder'); }
+        $credits = $h['x-credits-charged'] ?? null;
+        socLog($qui, 'Visuel', 'Photo du webshop détourée pour les posts des boutiques (remove.bg' . ($credits !== null ? ', ' . $credits . ' crédit(s)' : '') . ', gardée pour toutes)');
+        return new SocFichier('image/png', $png);
+    } finally {
+        flock($verrou, LOCK_UN);
+        fclose($verrou);
+    }
 }

@@ -157,6 +157,47 @@ export function photoLocale(src: string): Promise<string> {
   return p
 }
 
+const DETOUREES = new Map<string, Promise<string>>()
+/**
+ * La photo d'un produit du webshop, détourée par le module (remove.bg, gardée sur le serveur : une photo, un détourage),
+ * en PNG transparent (data:). '' quand le détourage n'est pas possible (pas de clé remove.bg, photo refusée…) : le
+ * visuel garde alors la photo avec son fond.
+ */
+export function photoDetouree(src: string): Promise<string> {
+  src = String(src || '')
+  if (!/^https?:\/\//i.test(src)) return Promise.resolve('')
+  const k = `${BOUTIQUE}|${src}`
+  const deja = DETOUREES.get(k)
+  if (deja) return deja
+  const p = (async () => {
+    const r = await fetch(`${RACINE}/franchise/media/webshop/detouree?${sh()}&u=${encodeURIComponent(src)}`, { credentials: 'same-origin' })
+    if (!r.ok) return ''
+    const url = URL.createObjectURL(await r.blob())
+    try {
+      const img = await new Promise<HTMLImageElement>((ok, ko) => {
+        const i = new Image()
+        i.onload = () => ok(i)
+        i.onerror = () => ko(new Error('photo détourée illisible'))
+        i.src = url
+      })
+      const k2 = Math.min(1, 1600 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1))
+      const c = document.createElement('canvas')
+      c.width = Math.max(1, Math.round(img.naturalWidth * k2))
+      c.height = Math.max(1, Math.round(img.naturalHeight * k2))
+      const g = c.getContext('2d')
+      if (!g) return ''
+      g.drawImage(img, 0, 0, c.width, c.height)
+      return c.toDataURL('image/png')
+    } catch {
+      return ''
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  })()
+  DETOUREES.set(k, p)
+  return p
+}
+
 // ---------------------------------------------------------------------------
 // Réseau : opérations, publicités, kit, repost, boost, bilan
 // ---------------------------------------------------------------------------

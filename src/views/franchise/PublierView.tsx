@@ -19,11 +19,11 @@ import {
   webshopUrl,
 } from '../../lib/franchise/store'
 import type { EtatFranchise, Produit, SaisiePost } from '../../lib/franchise/store'
-import { lireCalendrier, lireKit, lireOffres, photoLocale } from '../../lib/franchise/api'
+import { lireCalendrier, lireKit, lireOffres, photoDetouree, photoLocale } from '../../lib/franchise/api'
 import { FORMATS, STYLES } from '../../lib/franchise/visuel'
 import type { ChampsVisuel, ReglagesVisuel } from '../../lib/franchise/visuel'
 import VisuelPost from './VisuelPost'
-import { champsDe, corpsDe, creneauDuJour, estFixe, initiale, param, photoModeDe, pourModele, reglagesDe, texteComplet } from './saisie'
+import { champsDe, corpsDe, creneauDuJour, detoureeCle, estFixe, initiale, param, photoModeDe, pourModele, reglagesDe, texteComplet } from './saisie'
 import AssistantCM from './AssistantCM'
 import type { Etape, Format, Offres, OffreActive, Saisie } from './saisie'
 import type { VisuelHandle } from './VisuelPost'
@@ -176,6 +176,15 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
       vivant = false
     }
   }, [wsSrc, ws])
+  // Et sa version détourée (par défaut sur le visuel ; '' si le détourage n'est pas possible).
+  useEffect(() => {
+    if (!wsSrc || ws[detoureeCle(wsSrc)] !== undefined) return
+    let vivant = true
+    void photoDetouree(wsSrc).then((d) => vivant && setWs((x) => ({ ...x, [detoureeCle(wsSrc)]: d })))
+    return () => {
+      vivant = false
+    }
+  }, [wsSrc, ws])
 
   // Les promotions, bundles et formules du produit choisi (TFBuddy), une fois par produit.
   useEffect(() => {
@@ -200,7 +209,7 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
   const L = s.lang
 
   const fields: ChampsVisuel = champsDe(t, s, prod, ao)
-  const mode = photoModeDe(t, s, prod)
+  const mode = photoModeDe(t, s, prod, ws)
   const persoOn = !!t && r.persoVisuel !== false && !estFixe(t)
   const vueStory = s.format === 'story' || (s.format === 'post_story' && s.pv === 'story')
 
@@ -230,9 +239,14 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
         const h = visuel.current
         if (!h) throw new Error('Le visuel n’est pas prêt : patientez une seconde et recommencez.')
         // La photo du webshop doit être rapatriée avant l'export (sinon le visuel ne se dessine pas).
-        if (mode === 'webshop' && prod?.photo && !ws[prod.photo]) {
+        if ((mode === 'webshop' || mode === 'detouree') && prod?.photo && !ws[prod.photo]) {
           const d = await photoLocale(prod.photo)
           setWs((x) => ({ ...x, [String(prod.photo)]: d }))
+          await new Promise((ok) => setTimeout(ok, 400))
+        }
+        if (mode === 'detouree' && prod?.photo && ws[detoureeCle(prod.photo)] === undefined) {
+          const d = await photoDetouree(prod.photo)
+          setWs((x) => ({ ...x, [detoureeCle(String(prod.photo))]: d }))
           await new Promise((ok) => setTimeout(ok, 400))
         }
         if (s.format === 'post_story') {
@@ -477,7 +491,7 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
   // ----- Photo -----
   const up = t.photo === 'upload'
   const ch = t.photo === 'choix'
-  const vignette = mode === 'mine' ? s.photo : mode === 'webshop' ? ws[wsSrc] || wsSrc : prod ? media(prod.img) : ''
+  const vignette = mode === 'mine' ? s.photo : mode === 'detouree' ? ws[detoureeCle(wsSrc)] || ws[wsSrc] || wsSrc : mode === 'webshop' ? ws[wsSrc] || wsSrc : prod ? media(prod.img) : ''
   const notePhoto =
     mode === 'mine'
       ? s.photo
@@ -485,9 +499,15 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
         : up
           ? 'Ce modèle demande votre photo.'
           : 'Importez votre photo.'
-      : mode === 'webshop'
+      : mode === 'detouree'
+        ? ws[detoureeCle(wsSrc)]
+          ? 'La photo du produit sur votre webshop, détourée.'
+          : 'Photo détourée en préparation…'
+        : mode === 'webshop'
         ? ws[wsSrc]
-          ? 'La photo du produit sur votre webshop.'
+          ? ws[detoureeCle(wsSrc)] === '' && s.pmode !== 'webshop'
+            ? 'La photo du produit sur votre webshop (le détourage n’est pas possible pour l’instant).'
+            : 'La photo du produit sur votre webshop, avec son fond.'
           : wsErr
             ? `Photo du webshop illisible (${wsErr}) : prenez l’illustration.`
             : 'Photo du webshop en chargement…'
@@ -531,8 +551,9 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
     <div className="social-native fpub">
       {tete}
       {alerteQuota}
-      {kitBloc}
-      {modes}
+      {/* En modification d'une proposition : ni le kit du mois ni le choix du mode (ils repartiraient d'un autre modèle). */}
+      {edition ? null : kitBloc}
+      {edition ? null : modes}
       {assistant}
       {avecCm ? null : (
         <>
@@ -738,7 +759,8 @@ function Publier({ etat, props }: { etat: EtatFranchise; props: PublierViewProps
                 <Section titre={up ? 'Votre photo (obligatoire)' : 'Photo du post'}>
                   {!up ? (
                     <div className="fpub__puces">
-                      {puce(mode === 'webshop', 'Photo du webshop', () => wsSrc && S({ pmode: null }), !wsSrc, wsSrc ? '' : prod ? 'Pas de photo de ce produit sur le webshop' : 'Choisissez d’abord un produit')}
+                      {puce(mode === 'detouree', 'Photo détourée', () => wsSrc && S({ pmode: null }), !wsSrc || ws[detoureeCle(wsSrc)] === '', !wsSrc ? (prod ? 'Pas de photo de ce produit sur le webshop' : 'Choisissez d’abord un produit') : ws[detoureeCle(wsSrc)] === '' ? 'Détourage indisponible pour l’instant' : '')}
+                      {puce(mode === 'webshop', 'Avec son fond', () => wsSrc && S({ pmode: 'webshop' }), !wsSrc, wsSrc ? '' : prod ? 'Pas de photo de ce produit sur le webshop' : 'Choisissez d’abord un produit')}
                       {puce(mode === 'illus', 'Illustration du catalogue', () => S({ pmode: 'illus' }))}
                       {ch ? puce(mode === 'mine', 'Ma photo', () => S({ pmode: 'mine' })) : null}
                     </div>

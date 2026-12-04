@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { addDays, check, creerPost, dLabel, etatFranchise, langues, lundi, media } from '../../lib/franchise/store'
 import type { EtatFranchise, PostFranchise } from '../../lib/franchise/store'
-import { demanderPropositions, ecouteAssistant, lireAssistant, photoLocale, voixAssistant } from '../../lib/franchise/api'
+import { demanderPropositions, ecouteAssistant, lireAssistant, photoDetouree, photoLocale, voixAssistant } from '../../lib/franchise/api'
+import EditionCm from './EditionCm'
 import VisuelPost from './VisuelPost'
 import type { VisuelHandle } from './VisuelPost'
-import { corpsDe, estFixe, initiale, photoModeDe, pourModele, produitDe, reglagesDe, texteComplet } from './saisie'
+import { corpsDe, detoureeCle, estFixe, initiale, photoModeDe, pourModele, produitDe, reglagesDe, texteComplet } from './saisie'
 import type { Saisie } from './saisie'
 
 /**
  * Le community manager de Troop dans « Créer un post » (04/12/2026) : il demande combien de posts et quels jours (le
  * calendrier des trois semaines, dans les règles du réseau), propose un post par jour (modèle du réseau, produit du
- * catalogue, offre, heure), qu'on modifie (le pas-à-pas déjà rempli), remplace (« Autre idée ») ou retire, puis les
+ * catalogue, offre, heure), qu'on modifie (dans sa carte, ou le pas-à-pas déjà rempli), remplace (« Autre idée ») ou retire, puis les
  * programme comme le pas-à-pas (`POST /franchise/posts`). Son portrait et son ton suivent son humeur, celle de la
  * semaine de la boutique ; on lui parle par écrit ou à la voix, et il parle.
  */
@@ -132,7 +133,7 @@ export interface AssistantCMProps {
   /** Les photos du webshop déjà rapatriées (adresse → data:), partagées avec le pas-à-pas. */
   ws: Record<string, string>
   poserPhoto: (src: string, data: string) => void
-  /** « Modifier » : le pas-à-pas s'ouvre sur cette saisie ; `rendre` y revient avec la saisie changée. */
+  /** « Tout modifier pas à pas » : le pas-à-pas s'ouvre sur cette saisie ; `rendre` y revient avec la saisie changée. */
   onModifier: (s: Saisie, rendre: (s: Saisie) => void) => void
   onPasAPas: () => void
   onCalendrier: () => void
@@ -151,6 +152,8 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
   const [dire, setDire] = useState('')
   const [ecoute, setEcoute] = useState(false)
   const [parle, setParle] = useState(false)
+  /** Le jour de la carte qu'on modifie (son éditeur s'ouvre dans la carte). */
+  const [edite, setEdite] = useState<string | null>(null)
   const refs = useRef<Record<string, VisuelHandle | null>>({})
   const rec = useRef<MediaRecorder | null>(null)
   const L = langues(etat)[0]
@@ -164,8 +167,11 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
     void relireCm()
   }, [])
 
-  // Les photos du webshop des produits proposés, rapatriées pour que leurs visuels se dessinent et s'exportent.
-  const aCharger = cartes.map((c) => produitDe(etat, c.saisie)?.photo || '').filter((src) => src && !ws[src])
+  // Les photos du webshop des produits proposés, rapatriées pour que leurs visuels se dessinent et s'exportent, et leur
+  // version détourée (par défaut sur le visuel ; '' si le détourage n'est pas possible).
+  const photos = cartes.map((c) => produitDe(etat, c.saisie)?.photo || '').filter(Boolean)
+  const aCharger = photos.filter((src) => !ws[src])
+  const aDetourer = photos.filter((src) => ws[detoureeCle(src)] === undefined)
   useEffect(() => {
     aCharger.forEach((src) => {
       photoLocale(src)
@@ -174,6 +180,10 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aCharger.join('|')])
+  useEffect(() => {
+    aDetourer.forEach((src) => void photoDetouree(src).then((d) => poserPhoto(detoureeCle(src), d)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aDetourer.join('|')])
 
   if (lecture) return <p className="muted">Le community manager arrive…</p>
   const cal = cm?.calendrier
@@ -211,6 +221,7 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
     setErreur('')
     try {
       const r = await demanderPropositions<ReponseCm>(corps)
+      setEdite(null)
       recevoir(r, remplacer)
       setPhase('propositions')
     } catch (e) {
@@ -236,6 +247,7 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
 
   // ----- Programmer, comme le pas-à-pas -----
   async function programmer() {
+    setEdite(null)
     setBusy('programmer')
     setErreur('')
     let suite = [...cartes]
@@ -251,8 +263,13 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
         if (errs.length) throw new Error(errs.join(' '))
         if (!estFixe(t)) {
           const prod = produitDe(e, c.saisie)
-          if (photoModeDe(t, c.saisie, prod) === 'webshop' && prod?.photo && !ws[prod.photo]) {
+          const mode = photoModeDe(t, c.saisie, prod, ws)
+          if ((mode === 'webshop' || mode === 'detouree') && prod?.photo && !ws[prod.photo]) {
             poserPhoto(prod.photo, await photoLocale(prod.photo))
+            await new Promise((ok) => setTimeout(ok, 400))
+          }
+          if (mode === 'detouree' && prod?.photo && ws[detoureeCle(prod.photo)] === undefined) {
+            poserPhoto(detoureeCle(prod.photo), await photoDetouree(prod.photo))
             await new Promise((ok) => setTimeout(ok, 400))
           }
           const h = refs.current[c.saisie.date]
@@ -482,8 +499,21 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
           const j = c.saisie.date
           const canaux = [c.saisie.fb ? 'Facebook' : '', c.saisie.ig ? 'Instagram' : ''].filter(Boolean).join(' + ')
           const autre = busy === `autre:${j}`
+          const enEdition = edite === j && !c.post
+          const changer = (patch: Partial<Saisie>) =>
+            setCartes((cs) => cs.map((x) => (x.saisie.date === j ? { ...x, saisie: { ...x.saisie, ...patch }, modifiee: true, erreur: undefined } : x)))
+          const visuel = estFixe(t) ? (
+            <img className="fcm__fixe" src={media(t.visual?.media?.[0]?.src)} alt="" />
+          ) : v ? (
+            <VisuelPost
+              ref={(x) => {
+                refs.current[j] = x
+              }}
+              reglages={v}
+            />
+          ) : null
           return (
-            <article key={j} className={`card fcm__carte${c.post ? ' is-fait' : ''}`}>
+            <article key={j} className={`card fcm__carte${c.post ? ' is-fait' : ''}${enEdition ? ' is-edition' : ''}`}>
               <div className="fcm__carte-tete">
                 <div>
                   <span className="fpub__fort">{dLabel(j)}</span>
@@ -498,7 +528,10 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
                     title="Retirer ce post"
                     aria-label="Retirer ce post"
                     disabled={!!busy}
-                    onClick={() => setCartes((cs) => cs.filter((x) => x.saisie.date !== j))}
+                    onClick={() => {
+                      if (enEdition) setEdite(null)
+                      setCartes((cs) => cs.filter((x) => x.saisie.date !== j))
+                    }}
                   >
                     ×
                   </button>
@@ -507,31 +540,44 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
               <span className="muted fpub__petit" title={c.prop.idee || undefined}>
                 Modèle « {t.name} »{c.modifiee ? ' · modifié' : ''}
               </span>
-              {estFixe(t) ? (
-                <img className="fcm__fixe" src={media(t.visual?.media?.[0]?.src)} alt="" />
-              ) : v ? (
-                <VisuelPost
-                  ref={(x) => {
-                    refs.current[j] = x
-                  }}
-                  reglages={v}
-                />
-              ) : null}
-              <p className="fcm__texte">{texteComplet(etat, t, c.saisie)}</p>
+              {enEdition ? (
+                <div className="fcm__edition-corps">
+                  <div className="fcm__edition-apercu">
+                    {visuel}
+                    <p className="fcm__texte is-entier">{texteComplet(etat, t, c.saisie)}</p>
+                  </div>
+                  <EditionCm etat={etat} t={t} s={c.saisie} ws={ws} onChange={changer} />
+                </div>
+              ) : (
+                <>
+                  {visuel}
+                  <p className="fcm__texte">{texteComplet(etat, t, c.saisie)}</p>
+                </>
+              )}
               {c.prop.erreurs.length && !c.modifiee ? <span className="fcm__ko">{c.prop.erreurs.join(' ')}</span> : null}
               {c.erreur ? <span className="fcm__ko">{c.erreur}</span> : null}
               {c.post ? (
                 <span className="fpub__statut is-ok">{c.post.status === 'À valider' ? 'Envoyé au réseau' : 'Programmé'}</span>
-              ) : (
+              ) : enEdition ? (
                 <div className="fcm__actions">
+                  <button type="button" className="btn btn--sm btn--primary" onClick={() => setEdite(null)}>
+                    OK
+                  </button>
                   <button
                     type="button"
-                    className="btn btn--sm"
-                    disabled={!!busy}
-                    onClick={() =>
+                    className="btn btn--sm btn--ghost"
+                    title="Le modèle, le texte, le visuel en détail"
+                    onClick={() => {
+                      setEdite(null)
                       onModifier(c.saisie, (s) => setCartes((cs) => cs.map((x) => (x.saisie.date === j ? { ...x, saisie: s, modifiee: true, erreur: undefined } : x))))
-                    }
+                    }}
                   >
+                    Tout modifier pas à pas
+                  </button>
+                </div>
+              ) : (
+                <div className="fcm__actions">
+                  <button type="button" className="btn btn--sm" disabled={!!busy} onClick={() => setEdite(j)}>
                     Modifier
                   </button>
                   <button type="button" className={`btn btn--sm${autre ? ' is-busy' : ''}`} disabled={!!busy} onClick={() => autreIdee(j)}>

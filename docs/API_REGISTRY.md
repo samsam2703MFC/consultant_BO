@@ -399,10 +399,12 @@ appelle Troop de serveur à serveur (`/trooper/api/boutique.php` de consultant_B
 | `POST /franchise/assistant/propositions` | `{genre: proposer, jours, idee}`, `{genre: message, message, propositions}` ou `{genre: autre, jour, propositions}` → `phrase`, `propositions` (`jour`, `heure`, `modele`, `produit`, `remise`, `offre`, `prixPromo`, `du`, `au`, `phrase`, `idee`, `titre`, `texte`, `erreurs`), `humeur`, `portrait`, `budget`. Jours fermés ou au-delà des places de la semaine : 422 avant Troop ; budget épuisé : 402 |
 | `POST /franchise/assistant/voix` | sa dernière phrase dite : `audio` (mp3 en base64) ; 429 au-delà de 80 par jour et par boutique |
 | `POST /franchise/assistant/ecoute` | `{audio (base64, 4 Mo au plus), type}` → `texte` : la dictée |
+| `GET /franchise/media/webshop/detouree?u=` | la photo d'un produit du webshop **détourée** (PNG transparent ; 04/12/2026), par défaut sur le visuel, dans les deux sorties (community manager et pas-à-pas). Détourée par remove.bg (clé du réseau `removebg_api_key`), gardée sur le disque (`uploads/detourees/`) : une photo, un crédit, une fois pour toutes les boutiques. 409 sans clé remove.bg (l'écran garde la photo avec son fond) ; 422 hors des images du webshop |
 
 Programmer passe par `POST /franchise/posts`, comme un post fait pas à pas. Écarts au standard : ceux de l'espace franchisé
 (chemin sans segment `{app}`, pas d'enveloppe, erreurs sans code machine, session et non JWT) ; le portrait est une image
-`data:` (quelques Ko, dessinée par Troop) et la voix du mp3 en base64, au lieu d'une URL R2.
+`data:` (quelques Ko, dessinée par Troop) et la voix du mp3 en base64, au lieu d'une URL R2 ; la photo détourée est
+servie par le module (même origine, pour que le visuel s'exporte) et non par une URL R2 présignée.
 
 **Routes lues par le Calendrier marketing** (vue Réseau seule, lecture seule) :
 

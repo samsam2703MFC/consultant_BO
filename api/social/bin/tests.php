@@ -2870,6 +2870,28 @@ sfSessionOuvrir(['4'], 'Test photo', 'code');
 [$code, $f] = $fmedia('https://cdn.r2.dev/webshop/p11.webp');
 check('franchisé : la photo du produit (R2) servie par le module ; autre hôte ou autre boutique refusés', $code === 200 && $f instanceof SocFichier && $f->type === 'image/webp'
     && $fmedia('https://exemple.com/x.webp')[0] === 422 && $fmedia('https://cdn.r2.dev/webshop/p11.webp', ['shop' => '5'])[0] === 403);
+// La photo détourée (04/12/2026, « photo non détourée ») : remove.bg simulé, gardée sur le disque, payée une fois pour
+// toutes les boutiques. Adresse propre à chaque passage : la suite passe deux fois sur la même base.
+$fdet = static function (string $u, array $q = []): array { $_GET = ['u' => $u] + $q; try { return socRoute('GET', '/franchise/media/webshop/detouree'); } catch (HttpError $e) { return [$e->status, $e->getMessage()]; } finally { $_GET = []; } };
+$rbAppels = [];
+SocDetourage::$transport = static function (array $corps) use (&$rbAppels, $png1): array { $rbAppels[] = $corps; return [200, json_encode(['data' => ['result_b64' => $png1]]), ['x-credits-charged' => '1']]; };
+socSettingPut('removebg_api_key', null, true);
+$uDet = 'https://cdn.r2.dev/webshop/p11-' . bin2hex(random_bytes(4)) . '.webp';
+check('photo détourée sans clé remove.bg : 409, rien envoyé (l’écran garde la photo avec son fond)', $fdet($uDet)[0] === 409 && $rbAppels === []);
+socSettingPut('removebg_api_key', 'rb-test', true);
+[$code, $f] = $fdet($uDet);
+check('photo détourée : PNG rendu, la photo du webshop envoyée à remove.bg', $code === 200 && $f instanceof SocFichier && $f->type === 'image/png'
+    && count($rbAppels) === 1 && ($rbAppels[0]['image_file_b64'] ?? '') === base64_encode("RIFF\x24\x00\x00\x00WEBPVP8 image"), json_encode([$code, count($rbAppels)]));
+[$code2] = $fdet($uDet);
+sfSessionOuvrir(['5'], 'Test photo', 'code');
+[$code3] = $fdet($uDet, ['shop' => '5']);
+check('la même photo une seconde fois, ou pour une autre boutique : gardée sur le disque, aucun crédit de plus', $code2 === 200 && $code3 === 200 && count($rbAppels) === 1
+    && is_file(socUploadsDir() . '/detourees/' . sha1($uDet) . '.png'), json_encode([$code2, $code3, count($rbAppels)]));
+check('photo détourée : hôte hors du webshop refusé (422), rien envoyé', $fdet('https://exemple.com/x.webp', ['shop' => '5'])[0] === 422 && count($rbAppels) === 1);
+unset($_COOKIE[SF_COOKIE]);
+check('photo détourée sans session : 401', $fdet($uDet)[0] === 401);
+SocDetourage::$transport = null; socSettingPut('removebg_api_key', null, true);
+sfSessionOuvrir(['4'], 'Test photo', 'code');
 // Le catalogue du webshop de la boutique (en cache) donne la photo du produit 1 ; le catalogue de caisse, ses produits.
 $navAvant = socSetting('tfb_cache_nav');
 socSettingPut('tfb_cache_nav', ['v' => 1, 'shops' => ['4' => ['le' => time(), 'data' => ['groupes' => [], 'categories' => [], 'gammes' => [],
