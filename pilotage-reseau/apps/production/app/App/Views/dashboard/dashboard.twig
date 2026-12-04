@@ -47,7 +47,7 @@
                 <i class="bi bi-receipt"></i> Ceny z faktur zakupu
                 {% if ia.done %}<span class="badge bg-success">sprawdzone</span>{% else %}<span class="tag-warn">{{ ia.todo ? ia.todo ~ ' do sprawdzenia' : (ia.ready ? ia.ready ~ ' do zatwierdzenia' : 'do sprawdzenia') }}</span>{% endif %}</a>
             {% endif %}
-            <a class="btn btn-sm btn-outline-primary" href="{{ root }}/task-forms"><i class="bi bi-journal-text"></i> Protokoły</a>
+            <a class="btn btn-sm btn-outline-primary" href="{{ root }}/task-forms"><i class="bi bi-journal-text"></i> Protokoły zebrań</a>
         </div>
     </div>
 {% endblock %}
@@ -111,7 +111,7 @@
                         <p class="mt-who">{{ member.position_name }} · {{ member.displayed_name ?: member.login }}</p>
                     </div>
                     <div class="mt-box mt-links">
-                        <a href="{{ root }}/task-forms"><i class="bi bi-journal-text"></i> Protokoły zadań</a>
+                        <a href="{{ root }}/task-forms"><i class="bi bi-journal-text"></i> Protokoły zebrań</a>
                         {% if can_see('/organization/team-tasks') %}<a href="{{ root }}/organization/team-tasks?tab=stanowiska"><i class="bi bi-people"></i> Zadania zespołu</a>{% endif %}
                         {% if can_see('/organization/week-plan/' ~ member.id_position) %}<a href="{{ root }}/organization/week-plan/{{ member.id_position }}"><i class="bi bi-sliders"></i> Zadania stanowiska</a>{% endif %}
                     </div>

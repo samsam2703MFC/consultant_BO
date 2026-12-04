@@ -141,5 +141,13 @@ $check(!str_contains($src('App/Views/dashboard/monthly_report.twig'), 'onchange=
 $check(str_contains($src('App/Views/dashboard/profitability.twig'), 'powyżej celu') && str_contains($src('App/Views/dashboard/profitability.twig'), '> w normie'), 'D-49 state said by a word');
 foreach (['dashboard/dashboard.twig', 'dashboard/profitability.twig', 'dashboard/results.twig', 'dashboard/groups.twig', 'dashboard/monthly_report.twig', 'dashboard/_period.twig'] as $t) $check($compiles($t), "{$t} compiles");
 
+// --- D-27, D-31, D-36, D-46 : un nom par page, une action principale, textes polonais, styles du DS (organisation).
+$check(!str_contains($src('App/Views/organization/structure.twig'), '> Stanowiska i zadania</a>') && str_contains($src('App/Views/organization/positions.twig'), '> Zadania stanowiska</a>')
+    && !str_contains($src('App/Views/dashboard/dashboard.twig'), 'Protokoły zadań'), 'D-27 one name per page (Funkcje i zadania, Zadania stanowiska, Protokoły zebrań)');
+$sheet = $src('App/Views/organization/position_sheet.twig');
+$check(substr_count($sheet, 'btn btn-primary') === 1 && !str_contains($sheet, 'Organisation') && !str_contains($sheet, 'Contenu de la fiche'), 'D-31/D-36 position sheet : one primary action, Polish titles');
+$check(!preg_match('/box-shadow:0 /', $src('App/Views/organization/structure.twig')) && !str_contains($src('App/Views/organization/structure.twig'), '#2e7d4f'), 'D-46 structure : no shadow, DS green');
+$check($compiles('organization/structure.twig') && $compiles('organization/position_sheet.twig'), 'organization/structure.twig, position_sheet.twig compile');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);
