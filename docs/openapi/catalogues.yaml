@@ -212,9 +212,11 @@ info:
       boutique sans produit : `ORDER_FORM_NO_PRODUCT`.
     v1.30 (04/12/2026, client : « dans le Marketing, affiche les ingrédients en attendant » ; maquettes D1-D6) : la
     description sous les photos des produits.
-    - Lue au webshop (`include=webshop`, `lang_code` fr et nl) : `information_1` / `information_2` de TFBuddy quand ils
-      sont remplis (courte = `information_1`, longue = `information_1` + `information_2`), sinon `webshop.ingredients` —
-      une seule fonction choisit (`ProductDescription::pick`). Nettoyée : préfixe « Ingrédients: » / « Ingrediënten: »
+    - Lue au webshop (`include=webshop`, `lang_code` fr et nl) : la fiche produit écrite par le Cockpit —
+      `information_1` = la description FR, `information_2` = la description NL — quand elle est remplie, sinon
+      `webshop.ingredients` de la langue ; jamais le français dans la version NL ; une seule fonction choisit
+      (`ProductDescription::pick`). Courte et longue sont le même texte : la courte est coupée au nombre de lignes de
+      la mise en page, la longue s'imprime en entier. Nettoyée : préfixe « Ingrédients: » / « Ingrediënten: »
       retiré, espaces doubles et point final en double (« g.. ») ramenés à un ; un texte qui ne redit que le nom et le
       poids (comparé sans accents ni casse) est vide ; coupée au mot à 1000 caractères.
     - `catalogue-products` : `products[].description` `{fr: {short, long}, nl: {short, long}}` (null : rien).
@@ -1930,7 +1932,7 @@ components:
         currency: { type: string, const: EUR }
         weightGrams: { type: [integer, 'null'], description: "v1.7 — Poids d'une pièce (single_weight de l'ERP, sinon celui du nom « 400 g ») ; null : pas saisi (alerte PRODUCT_NO_WEIGHT)." }
         allergens: { type: array, items: { $ref: '#/components/schemas/Allergen' }, description: "v1.7 — Les allergènes de la recette (grouped_allergens de l'ERP), dans l'ordre de l'annexe II du règlement UE 1169/2011 ; les traces ne sont pas reprises." }
-        description: { type: [string, 'null'], description: "v1.30 — La description sous la photo, dans la langue de la version (information_1/2, sinon les ingrédients du webshop, nettoyés) : la longue dans une grande case, la courte ailleurs ; null : rien à imprimer, ou éteinte sur la page." }
+        description: { type: [string, 'null'], description: "v1.30 — La description sous la photo, dans la langue de la version (information_1 en FR, information_2 en NL, sinon les ingrédients du webshop de la langue, nettoyés) : la longue dans une grande case, la courte ailleurs ; null : rien à imprimer, ou éteinte sur la page." }
     Allergen:
       type: string
       enum: [gluten, crustaces, oeufs, poisson, arachides, soja, lait, fruits_coque, celeri, moutarde, sesame, sulfites, lupin, mollusques]

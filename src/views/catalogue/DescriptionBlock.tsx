@@ -8,7 +8,7 @@ import { Seg } from './CatalogueWizard'
  * toute la catégorie ou une seule de ses pages, lignes au plus (sous les vignettes et sous les grandes cases), taille,
  * couleur et police, en listes fermées de la charte. « Auto » = la valeur de la mise en page (le serveur la résout :
  * 2 lignes en grille, 1 sous le nom en liste, 5 sous la vedette…). Rien n'est saisi ici : les textes viennent de
- * TFBuddy (les ingrédients du webshop en attendant `information_1` / `information_2`).
+ * TFBuddy (la fiche produit : `information_1` en FR, `information_2` en NL ; sinon les ingrédients du webshop).
  */
 
 const sizeLabel = (mm: number): string => mm.toLocaleString('fr-BE', { minimumFractionDigits: 1 })
@@ -139,7 +139,7 @@ export function DescriptionBlock({
         </>
       ) : null}
       <small className="wz-desc__src">
-        Les textes viennent de TFBuddy : les ingrédients du webshop, en attendant les descriptions (information_1, information_2), en FR et en NL — ils se corrigent sur la fiche du produit.
+        Les textes viennent de TFBuddy : la description de la fiche produit (information_1 en FR, information_2 en NL), sinon les ingrédients du webshop — ils se corrigent sur la fiche du produit.
         {missing ? ` ${missing} produit${missing > 1 ? 's' : ''} sans description ici : rien ne s’imprime sous sa photo, la place est gardée.` : ''}
       </small>
     </div>

@@ -8,10 +8,9 @@ namespace Marketing\Support;
  * La description d'un produit sous sa photo, dans un catalogue imprimé (04/12/2026, client : « dans le Marketing,
  * affiche les ingrédients en attendant »).
  *
- * Une seule fonction choisit la source (`pick`) : les champs de description de TFBuddy (`information_1`,
- * `information_2`) quand ils seront remplis — courte = `information_1`, longue = `information_1` + `information_2` —,
- * sinon les ingrédients du webshop (`webshop.ingredients`, lus avec `include=webshop`, en FR et en NL par `lang_code`).
- * Aujourd'hui `information_1/2` sont vides partout : ce sont les ingrédients qui s'impriment.
+ * Une seule fonction choisit la source (`pick`) : la description de la fiche produit écrite par le Cockpit
+ * (`information_1` en français, `information_2` en néerlandais) quand elle est remplie, sinon les ingrédients du webshop
+ * (`webshop.ingredients`, lus avec `include=webshop`, en FR et en NL par `lang_code`).
  *
  * Le texte est nettoyé (`clean`) : le préfixe « Ingrédients: » / « Ingrediënten: » retiré, les espaces doubles et le
  * point final en double (« g.. ») ramenés à un ; un texte qui ne dit rien de plus que le nom du produit et son poids
@@ -27,12 +26,17 @@ final class ProductDescription
     private const UNITES = ['g', 'gr', 'gram', 'grammes', 'gramme', 'kg', 'mg', 'ml', 'cl', 'dl', 'l', 'litre', 'liter', 'x', 'pc', 'pcs', 'piece', 'pieces', 'st', 'stuk', 'stuks', 'cm'];
 
     /**
-     * La courte et la longue d'une ligne de l'ERP (une langue), nettoyées ; null quand il n'y a rien à dire.
+     * La description d'une ligne de l'ERP dans une langue, nettoyée ; null quand il n'y a rien à dire. Le Cockpit écrit
+     * les fiches produits ainsi (04/12/2026) : `information_1` = la description FRANÇAISE, `information_2` = la
+     * NÉERLANDAISE. Version FR : `information_1`, sinon les ingrédients lus en `fr` ; version NL : `information_2`, sinon
+     * les ingrédients lus en `nl` — jamais le texte français. Courte et longue sont le même texte : la courte est coupée
+     * au nombre de lignes de la mise en page à l'impression, la longue s'imprime en entier.
      *
-     * @param array<string, mixed> $row une ligne de `GET /shops/{id}/products/available` (avec `include=webshop`)
+     * @param array<string, mixed> $row une ligne de `GET /shops/{id}/products/available` (avec `include=webshop`) lue
+     *                                  dans la langue `$lang`
      * @return array{short: ?string, long: ?string}
      */
-    public static function pick(array $row, string $name): array
+    public static function pick(array $row, string $name, string $lang = 'fr'): array
     {
         $web = is_array($row['webshop'] ?? null) ? $row['webshop'] : [];
         $field = static function (string $key) use ($row, $web, $name): ?string {
@@ -40,17 +44,9 @@ final class ProductDescription
 
             return is_string($v) ? self::clean($v, $name) : null;
         };
-        $info1 = $field('information_1');
-        $info2 = $field('information_2');
-        if ($info1 !== null || $info2 !== null) {
-            $short = $info1 ?? $info2;
-            $long = $info1 !== null && $info2 !== null ? self::cut($info1 . ' ' . $info2) : $short;
+        $text = $field($lang === 'nl' ? 'information_2' : 'information_1') ?? $field('ingredients');
 
-            return ['short' => $short, 'long' => $long];
-        }
-        $ingredients = $field('ingredients');
-
-        return ['short' => $ingredients, 'long' => $ingredients];
+        return ['short' => $text, 'long' => $text];
     }
 
     /** Le texte nettoyé ; null quand il est vide ou ne redit que le nom et le poids du produit. */

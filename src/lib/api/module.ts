@@ -3303,8 +3303,8 @@ export interface CatalogueDocProduct {
   /** Les allergènes de la recette (codes de l'annexe II, `allergens.tsx`). */
   allergens?: string[]
   /**
-   * La description sous la photo (v1.30), dans la langue de la version : `information_1/2` de TFBuddy quand ils sont
-   * remplis, sinon les ingrédients du webshop, nettoyés ; null : rien à imprimer (ou éteinte sur la page).
+   * La description sous la photo (v1.30), dans la langue de la version : `information_1` (FR) / `information_2` (NL) de la
+   * fiche produit, sinon les ingrédients du webshop de la langue, nettoyés ; null : rien à imprimer (ou éteinte sur la page).
    */
   description?: string | null
 }

@@ -960,8 +960,10 @@ fin SANS produit partent — sinon `422 CATALOGUE_PAGES_NOT_EMPTY` (une ligne pa
 **Description sous les photos (04/12/2026, v1.30).** Client : « dans le Marketing, affiche les ingrédients en
 attendant » (maquettes D1-D6). Les champs de description de TFBuddy (`information_1`, `information_2`) sont vides
 partout ; seuls les ingrédients du webshop (`webshop.ingredients`, lus avec `include=webshop` en `lang_code` fr et nl)
-sont remplis. Une seule fonction choisit la source (`Support/ProductDescription::pick`) : `information_1/2` d'abord
-(courte = 1, longue = 1 + 2), sinon les ingrédients. Nettoyage : préfixe « Ingrédients: » / « Ingrediënten: »
+sont remplis. Une seule fonction choisit la source (`Support/ProductDescription::pick`) : la fiche produit du Cockpit
+d'abord — `information_1` = FR, `information_2` = NL (décision du 04/12/2026) —, sinon les ingrédients de la langue ;
+jamais le français en NL, aucune concaténation. Courte = le texte coupé au nombre de lignes de la mise en page, longue =
+le même texte en entier. Nettoyage : préfixe « Ingrédients: » / « Ingrediënten: »
 retiré, espaces doubles et point final en double ramenés à un, texte vide quand il ne redit que le nom et le poids
 (sans accents ni casse), coupé au mot à 1000 caractères. `catalogue-products` rend `description {fr, nl}` ; le
 document rend `products[].description` dans la langue de la version (null : rien — jamais de français en NL) et

@@ -5215,9 +5215,9 @@ $tfbCat = static function (string $url, array $entetes = [], int $delai = 5, str
         return [200, (string) json_encode(['data' => [
             $produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'),
             $produit(13, 'Cougnou 500 g', 'Kerstbrood 500 g', $fete, '7.00', '7.00'),
-            // `information_1` / `information_2` remplis : ils passent avant les ingrédients (courte = 1, longue = 1 + 2).
+            // La fiche produit du Cockpit : `information_1` = FR, `information_2` = NL (une valeur par champ, quelle que soit la langue lue).
             array_replace_recursive($produit(14, 'Pain d’épices', 'Peperkoek', $fete, '5.50', '5.50'), ['availability_periods' => [['id' => 14, 'name' => 'Gamme Noël'], ['id' => 16, 'name' => 'Saint-Nicolas']],
-                'webshop' => ['ingredients' => 'Ingrédients: Farine, miel.', 'information_1' => $nl ? 'Met honing en kaneel.' : 'Au miel et à la cannelle.', 'information_2' => $nl ? '' : 'Moelleux plusieurs jours.']]),
+                'webshop' => ['ingredients' => $nl ? 'Ingrediënten: Bloem, honing.' : 'Ingrédients: Farine, miel.', 'information_1' => 'Au miel et à la cannelle.', 'information_2' => 'Met honing en kaneel.']]),
         ]])];
     }
     if ($p === '/api/v1/product-availability-periods') {
@@ -5344,8 +5344,11 @@ check('descriptions : un texte qui ne dit que le nom et le poids est vide (accen
         && \Marketing\Support\ProductDescription::clean('Ingrédients: Coca-Cola.', 'Coca-Cola 33 cl') === null
         && \Marketing\Support\ProductDescription::clean('Ingrediënten: Kerstboom van peperkoek – 250 g.', 'Kerstboom van peperkoek') === null
         && \Marketing\Support\ProductDescription::clean('Ingrédients: Coca-Cola, sucre.', 'Coca-Cola') === 'Coca-Cola, sucre.');
-check('descriptions : une seule source — information_1/2 d’abord (courte = 1, longue = 1 + 2), sinon les ingrédients ; coupé au mot à 1000 caractères',
-    \Marketing\Support\ProductDescription::pick(['webshop' => ['ingredients' => 'Ingrédients: Farine.', 'information_1' => 'Court.', 'information_2' => 'Long.']], 'X') === ['short' => 'Court.', 'long' => 'Court. Long.']
+check('descriptions : une seule source — information_1 (FR) / information_2 (NL) d’abord, sinon les ingrédients de la langue ; jamais le français en NL ; courte = longue ; coupé au mot à 1000 caractères',
+    \Marketing\Support\ProductDescription::pick(['webshop' => ['ingredients' => 'Ingrédients: Farine.', 'information_1' => 'Au miel.', 'information_2' => 'Met honing.']], 'X', 'fr') === ['short' => 'Au miel.', 'long' => 'Au miel.']
+        && \Marketing\Support\ProductDescription::pick(['webshop' => ['ingredients' => 'Ingrediënten: Bloem.', 'information_1' => 'Au miel.', 'information_2' => 'Met honing.']], 'X', 'nl') === ['short' => 'Met honing.', 'long' => 'Met honing.']
+        && \Marketing\Support\ProductDescription::pick(['webshop' => ['ingredients' => 'Ingrediënten: Bloem.', 'information_1' => 'Au miel.', 'information_2' => '']], 'X', 'nl') === ['short' => 'Bloem.', 'long' => 'Bloem.']
+        && \Marketing\Support\ProductDescription::pick(['webshop' => ['information_1' => 'Au miel.']], 'X', 'nl') === ['short' => null, 'long' => null]
         && \Marketing\Support\ProductDescription::pick(['webshop' => ['ingredients' => 'Ingrédients: Farine.', 'information_1' => '', 'information_2' => null]], 'X') === ['short' => 'Farine.', 'long' => 'Farine.']
         && \Marketing\Support\ProductDescription::pick([], 'X') === ['short' => null, 'long' => null]
         && mb_substr((string) \Marketing\Support\ProductDescription::clean(str_repeat('beurre ', 300)), -1) === '…'
@@ -5354,7 +5357,7 @@ check('descriptions : lues au webshop en FR et en NL, une boutique complète l�
     ($prods[11]['description'] ?? null) === ['fr' => ['short' => 'Biscuit noisette, crème pralinée, éclats croustillants - 650 g.', 'long' => 'Biscuit noisette, crème pralinée, éclats croustillants - 650 g.'], 'nl' => ['short' => 'Hazelnootbiscuit, pralinécrème, krokante stukjes – 650 g.', 'long' => 'Hazelnootbiscuit, pralinécrème, krokante stukjes – 650 g.']]
         && ($prods[12]['description'] ?? null) === ['fr' => ['short' => null, 'long' => null], 'nl' => ['short' => null, 'long' => null]]
         && ($prods[13]['description']['fr']['short'] ?? null) === 'Brioche au beurre, sucre perlé.' && ($prods[13]['description']['nl'] ?? []) === ['short' => null, 'long' => null]
-        && ($prods[14]['description'] ?? null) === ['fr' => ['short' => 'Au miel et à la cannelle.', 'long' => 'Au miel et à la cannelle. Moelleux plusieurs jours.'], 'nl' => ['short' => 'Met honing en kaneel.', 'long' => 'Met honing en kaneel.']],
+        && ($prods[14]['description'] ?? null) === ['fr' => ['short' => 'Au miel et à la cannelle.', 'long' => 'Au miel et à la cannelle.'], 'nl' => ['short' => 'Met honing en kaneel.', 'long' => 'Met honing en kaneel.']],
     json_encode(array_map(static fn (array $p): mixed => $p['description'] ?? null, $prods), JSON_UNESCAPED_UNICODE));
 // Les familles du catalogue du Marketing dont aucun produit n'est sur le webshop (26/11/2026, « je ne vois pas toutes
 // les catégories ») : nommées à part, avec leur nombre de produits ; une famille dont un produit est au webshop n'y est pas.
@@ -5539,7 +5542,7 @@ check('descriptions : catalogue d’avant — activées d’office, réglage de 
         && ($pages[3]['desc']['lines'] ?? 0) === 2 && ($pages[3]['layout'] ?? '') === 'grille',
     json_encode([$pages[2]['desc'] ?? null, $descOf($pages[2]), $descOf($pages[3]), array_keys($pages[2]['products'][1] ?? [])], JSON_UNESCAPED_UNICODE));
 $pNl = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document', ['lang' => 'nl'])['body']['data']['pages'] ?? [];
-check('descriptions : version néerlandaise — le texte NL, rien quand il manque (jamais de français) ; information_1 avant les ingrédients',
+check('descriptions : version néerlandaise — le texte NL, rien quand il manque (jamais de français) ; information_2 avant les ingrédients NL',
     ($descOf($pNl[2])[11] ?? null) === 'Hazelnootbiscuit, pralinécrème, krokante stukjes – 650 g.' && array_key_exists(11, $descOf($pB[2])) && $descOf($pB[2])[11] === null
         && array_key_exists(13, $descOf($pB[3])) && $descOf($pB[3])[13] === null && ($descOf($pB[3])[14] ?? null) === 'Met honing en kaneel.',
     json_encode([$descOf($pNl[2] ?? []), $descOf($pB[2]), $descOf($pB[3] ?? [])], JSON_UNESCAPED_UNICODE));

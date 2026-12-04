@@ -287,7 +287,7 @@ final class WebshopCatalogueRepository
                 foreach (ErpClient::rows($this->lire('/api/v1/shops/' . $erpShopId . '/products/available', ['lang_code' => 'nl'] + $query)) as $row) {
                     $nl[(string) ($row['id'] ?? '')] = trim((string) ($row['name'] ?? ''));
                     // La description en néerlandais (les ingrédients du webshop lus en `nl`), comparée au nom néerlandais.
-                    $nlDesc[(string) ($row['id'] ?? '')] = ProductDescription::pick($row, trim((string) ($row['name'] ?? '')));
+                    $nlDesc[(string) ($row['id'] ?? '')] = ProductDescription::pick($row, trim((string) ($row['name'] ?? '')), 'nl');
                     $cat = is_array($row['category'] ?? null) ? $row['category'] : [];
                     $catId = (int) ($row['id_category'] ?? ($cat['id'] ?? 0));
                     if ($catId > 0) {
@@ -345,7 +345,7 @@ final class WebshopCatalogueRepository
                     // La description sous la photo (04/12/2026) : courte et longue, en FR et en NL (`ProductDescription::pick`) ;
                     // sans version néerlandaise lue, rien en NL (jamais de français dans un catalogue néerlandais).
                     'description'    => [
-                        'fr' => ProductDescription::pick($row, $name),
+                        'fr' => ProductDescription::pick($row, $name, 'fr'),
                         'nl' => $nlDesc[(string) $row['id']] ?? ['short' => null, 'long' => null],
                     ],
                 ];
