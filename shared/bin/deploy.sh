@@ -90,6 +90,9 @@ command -v curl      >/dev/null 2>&1 || need+=(curl)
 # le build Ubuntu n'est pas headless) rend le PDF téléchargeable.
 php -m 2>/dev/null | grep -qi '^gd$' || need+=(php-gd)
 command -v wkhtmltopdf >/dev/null 2>&1 || need+=(wkhtmltopdf xvfb)
+# Les pages « Document de transfert » du rapport du mois de TF Buddy, refaites au gabarit (04/12/2026,
+# panel/src/rapport_transferts.php) : lire le texte du PDF, le couper et le recoudre.
+command -v pdfunite >/dev/null 2>&1 || need+=(poppler-utils)
 # Trooper : les visuels des posts (SVG au design system → PNG, polices de trooper/visuel/polices).
 command -v rsvg-convert >/dev/null 2>&1 || need+=(librsvg2-bin)
 if [[ ${#need[@]} -gt 0 ]]; then

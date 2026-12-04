@@ -22,7 +22,7 @@ const TR_FONCTIONS = [
     'marketing_lire' => ['Marketing (lecture)', 'Le module Marketing, le site public, le module Social, le design system', ['marketing_module_lire', 'landing_lire', 'social_lire', 'design_system_visuels'], false],
     'reseau_kpi'     => ['KPI de tout le réseau', "Toute l'API du cockpit en lecture : ventes, exploitation, production, réseau, visites, marketing, fidélité ; son reporting", ['cockpit_lire', 'rapport_cockpit', 'photos_taches'], true],
     'formation_ecrire' => ['Formation (écriture)', 'Créer et modifier le Manuel, les SOP, les formations', ['formation_ecrire'], true],
-    'facebook'       => ['Posts Facebook et affiches', 'Préparer des posts (brouillons), les publier ou les programmer sur demande expresse ; composer des affiches A4', ['preparer_post_facebook', 'publier_post_facebook', 'preparer_affiche', 'mediatheque_erp', 'modele_visuel', 'essayer_visuel'], true],
+    'facebook'       => ['Posts Facebook et affiches', 'Préparer des posts (brouillons), les publier ou les programmer sur demande expresse ; composer des affiches A4', ['preparer_post_facebook', 'publier_post_facebook', 'preparer_affiche', 'mediatheque_erp', 'modele_visuel', 'essayer_visuel', 'modeles_post'], true],
     'sms'            => ['SMS', 'Préparer des SMS, envoyés après confirmation à l\'écran', ['envoyer_sms'], true],
     'memoire_lire'   => ['Mémoire du PDG (lecture)', 'Les idées, décisions, faits, procédures, personnes et risques du PDG', ['chercher_memoire'], true],
     'memoire_ecrire' => ['Mémoire du PDG (écriture)', 'Noter et corriger la mémoire', ['noter', 'modifier_memoire'], true],
@@ -230,6 +230,8 @@ function tr_acces_etat(): array {
         'noms_profils' => TR_PROFILS,
         'personnes' => $personnes,
         'budget' => ['pdg' => (string) tr_reglage('budget.jour'), 'audit' => (string) tr_reglage('budget.audit'), 'reseau' => (string) tr_reglage('budget.reseau', '0'),
-            'depense_pdg' => tr_budget_jour()['depense'], 'depense_reseau' => round(tr_depense_reseau(), 2)],
+            'depense_pdg' => tr_budget_jour()['depense'], 'depense_reseau' => round(tr_depense_reseau(), 2),
+            // le community manager des boutiques (src/boutiques.php) : le budget montré par boutique et par mois, son coefficient
+            'boutique_mois' => (string) tr_reglage('boutique.budget_mois'), 'boutique_coef' => (string) tr_reglage('boutique.coef'), 'boutiques' => tr_btq_budgets_du_mois()],
     ];
 }
