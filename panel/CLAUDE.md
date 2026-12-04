@@ -314,6 +314,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Lecture directe, sans cache** (03/12/2026, Sam : « lecture directe dans les API sans cache » ; Marketing v1.28) : les
   produits à cocher (`/bon/produits` → `catalogue-products?direct=1`), l'aperçu, le bon composé et son PDF lisent TF Buddy à
   chaque appel, sans la lecture gardée du Marketing ni repli (TF Buddy muet : le bon le dit) ; un aperçu à la fois.
+  **La description du webshop** (04/12/2026, Marketing v1.30, `docs/maquettes/catalogue-descriptions` validée) : sous le
+  nom de chaque produit, au bon comme au catalogue (pas dans la mise en page liste), `information_1` en français,
+  `information_2` en néerlandais ; rien à changer au cockpit, il montre ce que le Marketing compose.
 - **QR codes** (`src/qr_magasin.php`, `public/dashboard/qrcodes.js` + `.css`, rail › Marketing, 03/12/2026, maquette
   `docs/maquettes/qr-codes-marketing` validée : « A, une langue, le siège ne prend pas ») : au bout du groupe Marketing, trois
   cartes — **Webshop** (`…/?shop={id}`), **Google Maps** (la fiche Google du magasin) et **Avis Google** (« Laisser un avis »
