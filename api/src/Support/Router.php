@@ -59,6 +59,7 @@ final class Router
 
     public function dispatch(Request $request): array
     {
+        RequestScope::begin();
         $pathMatched = false;
 
         foreach ($this->routes as $route) {

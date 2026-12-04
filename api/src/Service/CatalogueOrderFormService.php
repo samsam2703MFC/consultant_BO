@@ -575,7 +575,7 @@ final class CatalogueOrderFormService
     /**
      * L'aperçu du bon de la boutique tel qu'il est à l'écran, pas encore enregistré (29/11/2026, Sam : « la visualisation
      * doit être quasi instantanée ») : `{title, langs, products, conditions?}` validés comme à l'enregistrement, composés
-     * sur les lectures de TF Buddy gardées en cache (le PDF, lui, relit tout). Rien n'est écrit. Sans `conditions` :
+     * sur TF Buddy lu en direct, comme le PDF (02/12/2026). Rien n'est écrit. Sans `conditions` :
      * celles enregistrées.
      *
      * @param array<string,mixed> $input

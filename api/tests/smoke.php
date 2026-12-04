@@ -5343,17 +5343,49 @@ check('catalogues : les familles du catalogue du Marketing absentes du webshop �
         && array_values(array_filter(array_column($horsWeb['body']['data']['offWebshopCategories'] ?? [], 'name'), static fn (string $n): bool => $n === 'Bûches' || stripos($n, 'B2B') === 0)) === []
         && array_keys($horsWeb['body']['data']['products'] ?? []) !== [] && array_column($horsWeb['body']['data']['products'], 'id') === array_keys($prods),
     json_encode($horsWeb['body']['data']['offWebshopCategories'] ?? $horsWeb['body']));
-// « ↻ Relire le webshop » : `relire=1` relit l'ERP au lieu de la lecture gardée (ici vidée exprès) et la remplace.
-$pdo->exec("UPDATE mar_catalogue_cache SET payload = '[]', read_at = UTC_TIMESTAMP() WHERE cle LIKE 'produits:%'");
-$pdo->exec("INSERT INTO mar_catalogue_cache (cle, payload, read_at) VALUES ('produits:0', '[]', UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE payload = '[]'");
+// En direct (02/12/2026, client : « dans les catalogues, je ne veux pas de cache, seulement du direct API ») : `relire=1`
+// (l'ancien « ↻ Relire le webshop ») reste accepté, sans effet ; rien n'est plus écrit dans `mar_catalogue_cache`.
+$cacheAvant = (int) $pdo->query('SELECT COUNT(*) FROM mar_catalogue_cache')->fetchColumn();
 $avecRelire = call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => $catA . ',' . $catB, 'relire' => '1']);
-$videes = (int) $pdo->query("SELECT COUNT(*) FROM mar_catalogue_cache WHERE cle LIKE 'produits:%' AND cle <> 'produits:0' AND payload = '[]'")->fetchColumn();
-$relues = (int) $pdo->query("SELECT COUNT(*) FROM mar_catalogue_cache WHERE cle LIKE 'produits:%' AND cle <> 'produits:0' AND payload <> '[]'")->fetchColumn();
-check('catalogues : « relire=1 » ignore la lecture gardée et la remplace ; « relire=2 » refusé (422)',
-    $avecRelire['status'] === 200 && count($avecRelire['body']['data']['products'] ?? []) > 0 && $videes === 0 && $relues > 0
-        && call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['relire' => '2'])['status'] === 422,
-    json_encode([$videes, $relues, count($avecRelire['body']['data']['products'] ?? [])]));
-$pdo->exec("DELETE FROM mar_catalogue_cache WHERE cle = 'produits:0'");
+$sansRelire = call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => $catA . ',' . $catB]);
+check('catalogues : « relire=1 » accepté sans effet (même réponse) ; « relire=2 » refusé (422) ; `mar_catalogue_cache` n’est plus écrite',
+    $avecRelire['status'] === 200 && count($avecRelire['body']['data']['products'] ?? []) > 0
+        && array_column($avecRelire['body']['data']['products'], 'priceCents', 'id') === array_column($sansRelire['body']['data']['products'] ?? [], 'priceCents', 'id')
+        && call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['relire' => '2'])['status'] === 422
+        && (int) $pdo->query('SELECT COUNT(*) FROM mar_catalogue_cache')->fetchColumn() === $cacheAvant,
+    json_encode([$avecRelire['status'], $cacheAvant]));
+// Une lecture n'est plus gardée d'une requête à l'autre : le faux ERP change de prix entre deux appels, le catalogue suit
+// aussitôt ; l'ERP en panne, l'erreur est dite et l'ancien prix n'est pas servi.
+$prixDirect = '4.00';
+$tfbDirect = static function (string $url, array $entetes = [], int $delai = 5, string $methode = 'GET', ?string $corps = null) use (&$prixDirect, $tfbCat): array {
+    if ((string) parse_url($url, PHP_URL_PATH) === '/api/v1/shops/9104/products/available') {
+        if ($prixDirect === 'panne') {
+            return [503, 'Service Unavailable'];
+        }
+        $fete = ['id' => 600, 'name' => 'Viennoiseries de fête'];
+        return [200, (string) json_encode([['id' => 13, 'name' => 'Cougnou 500 g', 'is_active' => 1, 'id_category' => 600, 'category_name' => $fete['name'], 'category' => $fete,
+            'portion_price' => $prixDirect, 'webshop' => ['price_gross' => $prixDirect]]])];
+    }
+    return $tfbCat($url, $entetes, $delai, $methode, $corps);
+};
+$directRouter = new Router();
+$directRouter->get('/api/v1/marketing/catalogue-products', [new \Marketing\Controller\CatalogueController(new \Marketing\Service\CatalogueService(
+    new \Marketing\Repository\CatalogueRepository(),
+    new \Marketing\Repository\WebshopCatalogueRepository(new \Marketing\Support\ErpClient($tfbDirect))
+)), 'products']);
+$prixDe13 = static fn (array $r): ?int => array_column($r['body']['data']['products'] ?? [], 'priceCents', 'id')[13] ?? null;
+$direct1 = call($directRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => (string) $catA]);
+$prixDirect = '4.50';
+$direct2 = call($directRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => (string) $catA]);
+$prixDirect = 'panne';
+$direct3 = call($directRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => (string) $catA]);
+$erreur3 = (string) ($direct3['body']['data']['shops'][0]['error'] ?? '');
+check('catalogues en direct : le prix changé dans l’ERP se lit à l’appel suivant (aucune lecture gardée)',
+    $prixDe13($direct1) === 400 && $prixDe13($direct2) === 450, json_encode([$prixDe13($direct1), $prixDe13($direct2)]));
+check('catalogues en direct : l’ERP en panne — l’erreur est dite (503), l’ancien prix n’est pas servi, aucune date de lecture',
+    $direct3['status'] === 200 && str_contains($erreur3, '503') && $prixDe13($direct3) !== 450
+        && array_key_exists('readAt', $direct3['body']['data']['shops'][0] ?? []) && $direct3['body']['data']['shops'][0]['readAt'] === null,
+    json_encode([$erreur3, $prixDe13($direct3)]));
 check('catalogues : paramètre illisible (422)', call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['shopIds' => 'a'])['status'] === 422
     && call($catRouter, 'GET', '/api/v1/marketing/catalogue-products', ['pirate' => '1'])['status'] === 422);
 
@@ -5473,7 +5505,8 @@ check('catalogues : modifié — une page « liste » prend tout, titrée par se
     && count($docMaj['body']['data']['pages'][2]['products'] ?? []) === 3 && ($docMaj['body']['data']['pages'][2]['title'] ?? '') === 'Bûches · Viennoiseries de fête' && ($docMaj['body']['data']['pages'][3]['title'] ?? '') === 'Notre sélection'
     && ($docMaj['body']['data']['pages'][3]['products'] ?? null) === [],
     json_encode([$maj['body']['error'] ?? null, $docMaj['body']['data']['pages'] ?? null]));
-$trop = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pages' => array_fill(0, 4, ['layout' => 'grille', 'category' => 600])]);
+// Au nombre de pages fixé (`pageCountFixed`, l'ancienne règle) : la place manque, le document le dit.
+$trop = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCountFixed' => true, 'pages' => array_fill(0, 4, ['layout' => 'grille', 'category' => 600])]);
 $docTrop = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document');
 check('catalogues : un produit sans page est signalé, pas perdu en silence', $trop['status'] === 200
     && in_array('PRODUCTS_OVERFLOW', array_column($docTrop['body']['data']['warnings'] ?? [], 'code'), true));
@@ -5485,7 +5518,7 @@ check('catalogues : pages vides = répartition automatique, exactement les 4 pag
 // Nombre de pages : un nombre pair de 8 à 16 (« rajouter une page, c'est toujours par 2 »), dont les 4 de la marque.
 $formats = [];
 foreach ([10, 12, 14, 16] as $n) {
-    $f = call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'Format ' . $n, 'source' => ['kind' => 'choix'], 'shopIds' => [$catA], 'pageCount' => $n, 'products' => [['id' => 13, 'on' => true]]]);
+    $f = call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'Format ' . $n, 'source' => ['kind' => 'choix'], 'shopIds' => [$catA], 'pageCountFixed' => true, 'pageCount' => $n, 'products' => [['id' => 13, 'on' => true]]]);
     $formats[$n] = [$f['status'], $f['body']['data']['pageCount'] ?? null, count($f['body']['data']['pages'] ?? [])];
     $fd = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . ($f['body']['data']['id'] ?? 0) . '/document');
     $formats[$n][] = count($fd['body']['data']['pages'] ?? []);
@@ -5496,20 +5529,20 @@ check('catalogues : 10, 12, 14 et 16 pages — 6, 8, 10 et 12 pages intérieures
     $formats[10] === [201, 10, 6, 10, [0, 1, 8, 9]] && $formats[12] === [201, 12, 8, 12, [0, 1, 10, 11]]
         && $formats[14] === [201, 14, 10, 14, [0, 1, 12, 13]] && $formats[16] === [201, 16, 12, 16, [0, 1, 14, 15]], json_encode($formats));
 $refusFormat = [
-    call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'x', 'source' => ['kind' => 'choix'], 'pageCount' => 9]),
-    call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'x', 'source' => ['kind' => 'choix'], 'pageCount' => '12']),
-    call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'x', 'source' => ['kind' => 'choix'], 'pageCount' => 18]),
-    call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'x', 'source' => ['kind' => 'choix'], 'pageCount' => 6]),
-    call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'x', 'source' => ['kind' => 'choix'], 'pages' => array_fill(0, 5, ['layout' => 'grille', 'category' => null])]),
-    call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCount' => 11]),
-    call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCount' => 12, 'pages' => array_fill(0, 9, ['layout' => 'grille', 'category' => null])]),
+    call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'x', 'source' => ['kind' => 'choix'], 'pageCountFixed' => true, 'pageCount' => 9]),
+    call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'x', 'source' => ['kind' => 'choix'], 'pageCountFixed' => true, 'pageCount' => '12']),
+    call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'x', 'source' => ['kind' => 'choix'], 'pageCountFixed' => true, 'pageCount' => 18]),
+    call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'x', 'source' => ['kind' => 'choix'], 'pageCountFixed' => true, 'pageCount' => 6]),
+    call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'x', 'source' => ['kind' => 'choix'], 'pageCountFixed' => true, 'pages' => array_fill(0, 5, ['layout' => 'grille', 'category' => null])]),
+    call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCountFixed' => true, 'pageCount' => 11]),
+    call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCountFixed' => true, 'pageCount' => 12, 'pages' => array_fill(0, 9, ['layout' => 'grille', 'category' => null])]),
 ];
 check('catalogues : nombre de pages refusé (422) — 9, texte, 18, 6, 11 pages, trop de pages intérieures pour le format',
     array_unique(array_column($refusFormat, 'status')) === [422] && ($refusFormat[0]['body']['error']['details'][0]['field'] ?? '') === 'pageCount'
         && ($refusFormat[2]['body']['error']['details'][0]['field'] ?? '') === 'pageCount' && ($refusFormat[4]['body']['error']['details'][0]['field'] ?? '') === 'pages'
         && (int) $pdo->query("SELECT COUNT(*) FROM mar_catalogue WHERE title = 'x'")->fetchColumn() === 0,
     json_encode(array_column($refusFormat, 'body')));
-$vers12 = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCount' => 12]);
+$vers12 = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCountFixed' => true, 'pageCount' => 12]);
 check('catalogues : passer à 12 pages ajoute 4 pages intérieures vides à la fin, rien ne bouge avant',
     $vers12['status'] === 200 && ($vers12['body']['data']['pageCount'] ?? 0) === 12 && count($vers12['body']['data']['pages'] ?? []) === 8
         && array_slice($vers12['body']['data']['pages'] ?? [], 0, 2) === [['layout' => 'vedette', 'category' => 500], ['layout' => 'grille', 'category' => 600]]
@@ -5520,18 +5553,18 @@ $plein = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], [
     ['layout' => 'grille', 'category' => 600], ['layout' => 'grille', 'category' => 600], ['layout' => 'grille', 'category' => 600], ['layout' => 'grille', 'category' => 600],
     ['layout' => 'grille', 'category' => 600], ['layout' => 'grille', 'category' => 600], ['layout' => 'grille', 'category' => 600], ['layout' => 'vedette', 'category' => 500],
 ]]);
-$reduit = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCount' => 8]);
+$reduit = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCountFixed' => true, 'pageCount' => 8]);
 $apres = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat);
 check('catalogues : réduire à 8 pages refusé (422 CATALOGUE_PAGES_NOT_EMPTY) quand une page retirée porte des produits — rien n\'est écrit',
     $plein['status'] === 200 && $reduit['status'] === 422 && ($reduit['body']['error']['code'] ?? '') === 'CATALOGUE_PAGES_NOT_EMPTY'
         && ($reduit['body']['error']['details'][0]['field'] ?? '') === 'pages[7]' && ($apres['body']['data']['pageCount'] ?? 0) === 12,
     json_encode([$plein['body']['error'] ?? null, $reduit['body'], $apres['body']['data']['pageCount'] ?? null]));
-$redistribue = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCount' => 8, 'pages' => []]);
+$redistribue = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCountFixed' => true, 'pageCount' => 8, 'pages' => []]);
 check('catalogues : réduire avec « Répartir automatiquement » (pages: []) passe — 4 pages intérieures',
     $redistribue['status'] === 200 && ($redistribue['body']['data']['pageCount'] ?? 0) === 8 && count($redistribue['body']['data']['pages'] ?? []) === 4,
     json_encode($redistribue['body']));
-call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCount' => 12]);
-$reduitVide = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCount' => 8]);
+call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCountFixed' => true, 'pageCount' => 12]);
+$reduitVide = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idCat, [], ['pageCountFixed' => true, 'pageCount' => 8]);
 check('catalogues : réduire quand les pages retirées sont vides — elles partent, les autres restent',
     $reduitVide['status'] === 200 && ($reduitVide['body']['data']['pages'] ?? []) === ($redistribue['body']['data']['pages'] ?? null),
     json_encode($reduitVide['body']));
@@ -5627,10 +5660,10 @@ $refusB = [
     call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes bûches', 'source' => ['kind' => 'choix'], 'shopIds' => [$catB]]),
     call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes bûches', 'source' => ['kind' => 'choix'], 'pages' => [['layout' => 'magazine', 'category' => null]]]),
     call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes bûches', 'source' => ['kind' => 'choix'], 'products' => [['id' => 11, 'on' => true, 'price' => 1]]]),
-    call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes bûches', 'source' => ['kind' => 'choix'], 'pageCount' => 18]),
+    call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes bûches', 'source' => ['kind' => 'choix'], 'pageCountFixed' => true, 'pageCount' => 18]),
     call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes bûches', 'source' => ['kind' => 'choix'], 'pages' => [['kind' => 'brand', 'title' => 'Ma page 2']]]),
     call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes bûches', 'source' => ['kind' => 'choix'], 'page2' => ['titleFr' => 'Chez moi']]),
-    call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes bûches', 'source' => ['kind' => 'choix'], 'pageCount' => 8, 'pages' => array_fill(0, 6, ['layout' => 'grille', 'category' => null])]),
+    call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes bûches', 'source' => ['kind' => 'choix'], 'pageCountFixed' => true, 'pageCount' => 8, 'pages' => array_fill(0, 6, ['layout' => 'grille', 'category' => null])]),
 ];
 check('boutique : contraintes du serveur (422) — produit pas vendu par la boutique, source campagne, couverture, autre boutique, mise en page, prix saisi, 18 pages, contenu des pages de la marque, trop de pages intérieures',
     array_unique(array_column($refusB, 'status')) === [422] && ($refusB[0]['body']['error']['code'] ?? '') === 'CATALOGUE_PRODUCT_NOT_SOLD'
@@ -5655,15 +5688,15 @@ check('boutique : modifié dans ses contraintes', $majMien['status'] === 200 && 
     && ($majMien['body']['data']['productCount'] ?? 0) === 1);
 check('boutique : la modification garde les contraintes (produit d\'une autre boutique, 9 pages, pages de la marque : 422)',
     call($catRouter, 'PUT', $SA . '/catalogues/' . $idMien, [], ['products' => [['id' => 14, 'on' => true]]])['status'] === 422
-        && call($catRouter, 'PUT', $SA . '/catalogues/' . $idMien, [], ['pageCount' => 9])['status'] === 422
+        && call($catRouter, 'PUT', $SA . '/catalogues/' . $idMien, [], ['pageCountFixed' => true, 'pageCount' => 9])['status'] === 422
         && call($catRouter, 'PUT', $SA . '/catalogues/' . $idMien, [], ['penultimate' => ['titleFr' => 'Chez moi']])['status'] === 422);
-$mien16 = call($catRouter, 'PUT', $SA . '/catalogues/' . $idMien, [], ['pageCount' => 16]);
+$mien16 = call($catRouter, 'PUT', $SA . '/catalogues/' . $idMien, [], ['pageCountFixed' => true, 'pageCount' => 16]);
 $docMien16 = call($catRouter, 'GET', $SA . '/catalogues/' . $idMien . '/document');
 check('boutique : passe à 16 pages — 12 pages intérieures, la marque aux pages 1, 2, 15, 16',
     $mien16['status'] === 200 && ($mien16['body']['data']['pageCount'] ?? 0) === 16 && count($mien16['body']['data']['pages'] ?? []) === 12
         && array_keys(array_filter($docMien16['body']['data']['pages'] ?? [], static fn (array $p): bool => ($p['locked'] ?? false) === true)) === [0, 1, 14, 15],
     json_encode([$mien16['body'], count($docMien16['body']['data']['pages'] ?? [])]));
-call($catRouter, 'PUT', $SA . '/catalogues/' . $idMien, [], ['pageCount' => 8, 'pages' => []]);
+call($catRouter, 'PUT', $SA . '/catalogues/' . $idMien, [], ['pageCountFixed' => true, 'pageCount' => 8, 'pages' => []]);
 $listeA = call($catRouter, 'GET', $SA . '/catalogues');
 $listeB = call($catRouter, 'GET', $SBo . '/catalogues');
 check('boutique : isolation — elle liste les siens ; l\'autre boutique ne les voit pas, ni ceux de la marque',
@@ -5685,14 +5718,14 @@ check('boutique : lien d\'impression signé (48 h) — la page du Marketing comp
     $lien['status'] === 201 && str_contains((string) ($lien['body']['data']['url'] ?? ''), '/catalogue/?t=') && $imprime['status'] === 200
         && ($imprime['body']['data']['version']['lang'] ?? '') === 'nl' && ($imprime['body']['data']['version']['shop']['erpShopId'] ?? 0) === 9104,
     json_encode([$lien['body'], $imprime['body']['error'] ?? null]));
-// Ce qui s'imprime relit TF Buddy (29/11/2026, « il faut absolument relire les api ») : une copie gardée, vidée exprès et
-// datée de maintenant, est remplacée par la lecture au lieu d'être servie.
-$pdo->exec("INSERT INTO mar_catalogue_cache (cle, payload, read_at) VALUES ('produits:9104', '[]', UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE payload = '[]', read_at = UTC_TIMESTAMP()");
+// Ce qui s'imprime relit TF Buddy (29/11/2026, « il faut absolument relire les api ») : en direct, comme tout (02/12/2026).
+$appelsAvantImpression = count($appelsCat);
 $imprimeFrais = call($catRouter, 'GET', '/api/v1/public/marketing/catalogue-prints/' . $token);
-$relu9104 = (string) $pdo->query("SELECT payload FROM mar_catalogue_cache WHERE cle = 'produits:9104'")->fetchColumn();
-check('impression : le PDF relit TF Buddy (prix, promotions), jamais la copie gardée',
-    $imprimeFrais['status'] === 200 && $relu9104 !== '[]' && $relu9104 !== '' && count($imprimeFrais['body']['data']['pages'] ?? []) === count($imprime['body']['data']['pages'] ?? []),
-    json_encode([$imprimeFrais['status'], strlen($relu9104)]));
+$relusImpression = array_slice($appelsCat, $appelsAvantImpression);
+check('impression : le PDF relit TF Buddy en direct (produits de la boutique), même nombre de pages',
+    $imprimeFrais['status'] === 200 && array_filter($relusImpression, static fn (string $u): bool => str_contains($u, '/shops/9104/products/available')) !== []
+        && count($imprimeFrais['body']['data']['pages'] ?? []) === count($imprime['body']['data']['pages'] ?? []),
+    json_encode([$imprimeFrais['status'], count($relusImpression)]));
 $falsifie = substr($token, 0, -2) . (str_ends_with($token, 'AA') ? 'BB' : 'AA');
 $expire = $catService->printToken($idMien, 'fr', time() - 200000)['token'] ?? '';
 check('boutique : lien falsifié, expiré ou mal formé (404)', call($catRouter, 'GET', '/api/v1/public/marketing/catalogue-prints/' . $falsifie)['status'] === 404
@@ -5954,7 +5987,7 @@ check('franchisé : « Le prendre tel quel » (idempotent) — sa version : ses 
         && call($catRouter, 'GET', $SA . '/brand-catalogues/' . $idCat . '/document', ['lang' => 'de'])['status'] === 422,
     json_encode([$pris1['body'], $docRecu['body']['error'] ?? null], JSON_UNESCAPED_UNICODE));
 
-$monCat = call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mon catalogue à vérifier', 'source' => ['kind' => 'gamme', 'ref' => 14], 'pageCount' => 10]);
+$monCat = call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mon catalogue à vérifier', 'source' => ['kind' => 'gamme', 'ref' => 14], 'pageCountFixed' => true, 'pageCount' => 10]);
 $idMon = (int) ($monCat['body']['data']['id'] ?? 0);
 $v1 = call($catRouter, 'GET', $SA . '/catalogues/' . $idMon . '/checks');
 $pv = array_column($v1['body']['data']['items'] ?? [], null, 'code');
@@ -6072,7 +6105,9 @@ call($catRouter, 'POST', '/api/v1/marketing/catalogue-charter/publications', [],
 AuthContext::set(1, 'BRAND_ADMIN', 1);
 $appelsAvant = count($appelsCat);
 call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idCat . '/document');
-check('catalogues : les lectures du webshop sont gardées (pas de nouvel appel à TFBuddy)', count($appelsCat) === $appelsAvant, (string) (count($appelsCat) - $appelsAvant));
+$relusDocument = array_slice($appelsCat, $appelsAvant);
+check('catalogues : chaque composition relit TFBuddy en direct, et une même lecture n’est pas faite deux fois dans la requête',
+    $relusDocument !== [] && count($relusDocument) === count(array_unique($relusDocument)), json_encode($relusDocument));
 $e1 = call($catRouter, 'DELETE', '/api/v1/marketing/catalogues/' . $idCat);
 $e2 = call($catRouter, 'DELETE', '/api/v1/marketing/catalogues/' . $idCat);
 check('catalogues : supprimé (204), puis introuvable (404)', $e1['status'] === 204 && $e2['status'] === 404);
@@ -6524,19 +6559,19 @@ check('présentation : refusé (422 VALIDATION_FAILED, champ nommé) — mise en
             'pages[1].fillerMediaId', 'pages[1].fillerMediaId', 'pages[1].fillerMediaId', 'pages[1].fillerMediaId', 'pages[1].fillerMediaId', 'pages[1].couleur']
         && ($apresRefus['body']['data']['pages'] ?? null) === ($majG2['body']['data']['pages'] ?? []),
     json_encode($refusPres));
-$reduitPres = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCount' => 12]);
+$reduitPres = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCountFixed' => true, 'pageCount' => 12]);
 $retourPres = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pages' => [$pageOk, $pageOk, $pageOk, $pageOk, $pageOk, $pageOk, $pageOk, ['layout' => 'presentation', 'category' => null, 'gamme' => 16]]]);
-$reduitPres2 = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCount' => 8]);
+$reduitPres2 = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCountFixed' => true, 'pageCount' => 8]);
 check('présentation : une page de présentation n\'est pas retirée en silence en réduisant le nombre de pages (422 CATALOGUE_PAGES_NOT_EMPTY)',
     $reduitPres['status'] === 200 && $retourPres['status'] === 200 && $reduitPres2['status'] === 422 && ($reduitPres2['body']['error']['code'] ?? '') === 'CATALOGUE_PAGES_NOT_EMPTY'
         && str_contains((string) json_encode($reduitPres2['body']['error']['details'] ?? [], JSON_UNESCAPED_UNICODE), 'La page 10 présente une gamme'),
     json_encode([$reduitPres['status'], $retourPres['status'], $reduitPres2['body']]));
 // « Rajouter une page, c'est toujours par 2 » : + 2 pages = deux pages intérieures vides en fin ; − 2 refusé quand elles portent quelque chose.
-$plus2 = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCount' => 8, 'pages' => []]);
-$plus2b = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCount' => 10]);
-$moins2 = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCount' => 8]);
-$plus2c = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCount' => 10, 'pages' => array_merge(array_slice($moins2['body']['data']['pages'] ?? [], 0, 3), [$pageOk, ['layout' => 'presentation', 'category' => null, 'gamme' => 14]])]);
-$moins2b = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCount' => 8]);
+$plus2 = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCountFixed' => true, 'pageCount' => 8, 'pages' => []]);
+$plus2b = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCountFixed' => true, 'pageCount' => 10]);
+$moins2 = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCountFixed' => true, 'pageCount' => 8]);
+$plus2c = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCountFixed' => true, 'pageCount' => 10, 'pages' => array_merge(array_slice($moins2['body']['data']['pages'] ?? [], 0, 3), [$pageOk, ['layout' => 'presentation', 'category' => null, 'gamme' => 14]])]);
+$moins2b = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idG2, [], ['pageCountFixed' => true, 'pageCount' => 8]);
 check('catalogues : pages par 2 — 8 → 10 ajoute deux pages vides en fin, 10 → 8 les retire ; refusé (422) quand une page retirée présente une gamme',
     $plus2['status'] === 200 && $plus2b['status'] === 200 && count($plus2b['body']['data']['pages'] ?? []) === 6
         && array_slice($plus2b['body']['data']['pages'] ?? [], 4) === array_fill(0, 2, ['layout' => 'grille', 'category' => null])
@@ -6591,7 +6626,7 @@ check('boutique : importer une photo — dans sa médiathèque (201, puis 200 sa
         && in_array('Cougnou 4+1 (test)', array_column($listeImport['body']['data'] ?? [], 'name'), true)
         && array_unique($refusImport) === [422] && $sansJetonImport === 401,
     json_encode([$import['status'], $import['body'], $importBis['status'], $refusImport, $sansJetonImport]));
-$mienPres = call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes fêtes', 'source' => ['kind' => 'gamme', 'ref' => [14, 16]], 'pageCount' => 8]);
+$mienPres = call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes fêtes', 'source' => ['kind' => 'gamme', 'ref' => [14, 16]], 'pageCountFixed' => true, 'pageCount' => 8]);
 $idMienPres = (int) ($mienPres['body']['data']['id'] ?? 0);
 $mienPages = [
     ['layout' => 'presentation_liste', 'category' => null, 'gamme' => 14, 'template' => 'C', 'text' => 'Chez nous à Sombreffe.', 'textNl' => 'Bij ons in Sombreffe.'],
@@ -6666,13 +6701,84 @@ $ajout = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPc, [], ['
 $docPc = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idPc . '/document');
 $pPc = $docPc['body']['data']['pages'] ?? [];
 $sansBuches = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPc, [], ['products' => [['id' => 11, 'on' => false], ['id' => 12, 'on' => false], ['id' => 13, 'on' => true], ['id' => 14, 'on' => true]]]);
-check('une catégorie ajoutée (API) : ses produits cochés lui donnent sa page (la page vide reprise) ; le document ne mélange pas ; retirée, sa page reste vide',
-    $parCatApi['status'] === 201 && $ajout['status'] === 200
+check('une catégorie ajoutée (API) : ses produits cochés lui donnent sa page (la page vide reprise) ; le document ne mélange pas ; décochée, sa page part (nombre de pages calculé, 8 au moins)',
+    $parCatApi['status'] === 201 && $ajout['status'] === 200 && ($ajout['body']['data']['pageCountFixed'] ?? null) === false
         && array_slice($ajout['body']['data']['pages'] ?? [], 0, 2) === [['layout' => 'vedette', 'category' => 500], ['layout' => 'grille', 'category' => 600]]
         && ($pPc[3]['title'] ?? '') === 'Viennoiseries de fête' && array_column($pPc[3]['products'] ?? [], 'id') === [13, 14]
         && !in_array('CATEGORY_NO_PAGE', array_column($docPc['body']['data']['warnings'] ?? [], 'code'), true)
-        && ($sansBuches['body']['data']['pages'] ?? null) === ($ajout['body']['data']['pages'] ?? []) && ($sansBuches['body']['data']['pageCount'] ?? 0) === 8,
+        && ($sansBuches['body']['data']['pages'] ?? null) === [['layout' => 'grille', 'category' => 600], ['layout' => 'grille', 'category' => null], ['layout' => 'grille', 'category' => null], ['layout' => 'grille', 'category' => null]]
+        && ($sansBuches['body']['data']['pageCount'] ?? 0) === 8,
     json_encode([$ajout['body']['data']['pages'] ?? $ajout['body'], array_slice($pPc, 2, 2), $docPc['body']['data']['warnings'] ?? null]));
+// Le nombre de pages AUTOMATIQUE (02/12/2026, client : « le catalogue doit s'adapter au nombre de pages des catégories
+// cochées, par paire ») : un faux webshop de 10 catégories de 13 produits ; le total suit, à la hausse comme à la baisse,
+// dans les deux modes ; au-delà de 16, 422 qui nomme ce qui ne tient pas ; « Fixer le nombre de pages » garde l'ancienne règle.
+$tfbPages = static function (string $url, array $entetes = [], int $delai = 5, string $methode = 'GET', ?string $corps = null) use ($tfbCat): array {
+    if ((string) parse_url($url, PHP_URL_PATH) === '/api/v1/shops/9104/products/available') {
+        $lignes = [];
+        for ($k = 0; $k < 10; $k++) {
+            $cat = ['id' => 900 + $k, 'name' => 'Famille ' . $k];
+            for ($j = 0; $j < 13; $j++) {
+                $lignes[] = ['id' => 9000 + $k * 20 + $j, 'name' => 'Article ' . $k . '-' . $j, 'is_active' => 1, 'id_category' => $cat['id'], 'category_name' => $cat['name'], 'category' => $cat,
+                    'portion_price' => '3.00', 'webshop' => ['price_gross' => '3.00'], 'availability_periods' => [['id' => 14, 'name' => 'Gamme Noël']]];
+            }
+        }
+        return [200, (string) json_encode($lignes)];
+    }
+    return $tfbCat($url, $entetes, $delai, $methode, $corps);
+};
+$pagesService = new \Marketing\Service\CatalogueService(new \Marketing\Repository\CatalogueRepository(), new \Marketing\Repository\WebshopCatalogueRepository(new \Marketing\Support\ErpClient($tfbPages)));
+$pagesRouter = new Router();
+$pagesBrand = new \Marketing\Controller\CatalogueController($pagesService);
+$pagesRouter->post('/api/v1/marketing/catalogues', [$pagesBrand, 'store']);
+$pagesRouter->put('/api/v1/marketing/catalogues/{id}', [$pagesBrand, 'update']);
+$pagesRouter->get('/api/v1/marketing/catalogues/{id}', [$pagesBrand, 'show']);
+$pagesRouter->get('/api/v1/marketing/catalogues/{id}/document', [$pagesBrand, 'document']);
+$familles = static function (array $cats, int $n = 6): array {
+    $out = [];
+    foreach ($cats as $k) {
+        for ($j = 0; $j < $n; $j++) {
+            $out[] = ['id' => 9000 + $k * 20 + $j, 'on' => true];
+        }
+    }
+    return $out;
+};
+$nbPages = static fn (array $r): array => [$r['status'], $r['body']['data']['pageCount'] ?? null, count($r['body']['data']['pages'] ?? []), $r['body']['error']['code'] ?? null];
+$auto2 = call($pagesRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'Pages automatiques', 'source' => ['kind' => 'choix'], 'shopIds' => [$catA], 'pageCount' => 16, 'products' => $familles([0, 1])]);
+$idAuto = (int) ($auto2['body']['data']['id'] ?? 0);
+$auto6 = call($pagesRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idAuto, [], ['products' => $familles([0, 1, 2, 3, 4, 5])]);
+$docAuto6 = call($pagesRouter, 'GET', '/api/v1/marketing/catalogues/' . $idAuto . '/document');
+$auto2b = call($pagesRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idAuto, [], ['products' => $familles([0, 1])]);
+$avantTrop = call($pagesRouter, 'GET', '/api/v1/marketing/catalogues/' . $idAuto);
+$autoTrop = call($pagesRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idAuto, [], ['products' => $familles(range(0, 9), 13)]);
+$apresTrop = call($pagesRouter, 'GET', '/api/v1/marketing/catalogues/' . $idAuto);
+check('pages automatiques : 2 catégories → 8 pages (le pageCount envoyé seul n’y change rien) ; 6 catégories → 12 (une page libre de parité) ; décochées → 8 ; le document a le même nombre de pages',
+    $nbPages($auto2) === [201, 8, 4, null] && ($auto2['body']['data']['pageCountFixed'] ?? null) === false
+        && $nbPages($auto6) === [200, 12, 8, null] && count($docAuto6['body']['data']['pages'] ?? []) === 12
+        && count(array_filter($auto6['body']['data']['pages'] ?? [], static fn (array $p): bool => ($p['category'] ?? null) === null)) === 1
+        && !in_array('CATEGORY_NO_PAGE', array_column($docAuto6['body']['data']['warnings'] ?? [], 'code'), true)
+        && $nbPages($auto2b) === [200, 8, 4, null],
+    json_encode([$nbPages($auto2), $nbPages($auto6), $auto6['body']['data']['pages'] ?? null, $nbPages($auto2b)]));
+check('pages automatiques : au-delà de 16 pages, refusé (422 CATALOGUE_PAGES_OVERFLOW, les catégories sans place nommées) — rien n’est écrit',
+    $nbPages($autoTrop) === [422, null, 0, 'CATALOGUE_PAGES_OVERFLOW'] && str_contains((string) json_encode($autoTrop['body']['error']['details'] ?? [], JSON_UNESCAPED_UNICODE), 'Famille')
+        && ($apresTrop['body']['data']['pages'] ?? null) === ($avantTrop['body']['data']['pages'] ?? []) && ($apresTrop['body']['data']['pageCount'] ?? 0) === 8,
+    json_encode([$autoTrop['body']['error'] ?? null]));
+$fixe14 = call($pagesRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idAuto, [], ['pageCountFixed' => true, 'pageCount' => 14]);
+$fixe14b = call($pagesRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idAuto, [], ['products' => $familles([0])]);
+$recalc = call($pagesRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idAuto, [], ['pageCountFixed' => false]);
+check('« Fixer le nombre de pages » : 14 gardé quand on décoche ; rendu au calcul (pageCountFixed: false), retour à 8 ; booléen exigé (422)',
+    $nbPages($fixe14) === [200, 14, 10, null] && ($fixe14['body']['data']['pageCountFixed'] ?? null) === true && $nbPages($fixe14b) === [200, 14, 10, null]
+        && $nbPages($recalc) === [200, 8, 4, null] && ($recalc['body']['data']['pageCountFixed'] ?? null) === false
+        && call($pagesRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idAuto, [], ['pageCountFixed' => 'oui'])['status'] === 422,
+    json_encode([$nbPages($fixe14), $nbPages($fixe14b), $nbPages($recalc)]));
+// Gamme par gamme : la présentation de la gamme (à gauche, une page libre de parité devant) et ses catégories.
+$blocA = call($pagesRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idAuto, [], ['gammeBlocks' => [14], 'products' => $familles([0, 1])]);
+$blocB = call($pagesRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idAuto, [], ['products' => $familles([0, 1, 2, 3, 4, 5])]);
+$blocC = call($pagesRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idAuto, [], ['products' => $familles([0, 1])]);
+$layoutsB = array_map(static fn (array $p): string => $p['layout'] . ':' . ($p['category'] ?? '-'), $blocB['body']['data']['pages'] ?? []);
+check('pages automatiques, gamme par gamme : 2 catégories → 8 ; 6 → 12 (page libre de parité, présentation, 6 pages) ; décochées → 8',
+    $nbPages($blocA) === [200, 8, 4, null] && $nbPages($blocB) === [200, 12, 8, null] && ($layoutsB[1] ?? '') === 'presentation:-' && $nbPages($blocC) === [200, 8, 4, null],
+    json_encode([$nbPages($blocA), $layoutsB, $nbPages($blocC)]));
+$pdo->exec('DELETE FROM mar_catalogue WHERE id = ' . $idAuto);
 // Plus aucune page vide : la catégorie ajoutée fait passer le catalogue à 10 pages.
 $sansPlace = [['layout' => 'grille', 'category' => 500, 'template' => 'B'], ['layout' => 'presentation', 'category' => null, 'gamme' => 14], ['layout' => 'presentation', 'category' => null, 'gamme' => 16], ['layout' => 'presentation', 'category' => null, 'gamme' => 14]];
 call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPc, [], ['products' => [['id' => 11, 'on' => true], ['id' => 13, 'on' => false], ['id' => 14, 'on' => false]], 'pages' => $sansPlace]);
@@ -6683,7 +6789,7 @@ check('une catégorie ajoutée sans page vide : +2 pages (10), sa page avec le g
     json_encode($plus2['body']['data']['pages'] ?? $plus2['body']));
 // À 16 pages sans page libre : rien ne bouge, le document le dit.
 $plein16 = array_merge([['layout' => 'grille', 'category' => 500]], array_fill(0, 11, ['layout' => 'presentation', 'category' => null, 'gamme' => 14]));
-call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPc, [], ['pageCount' => 16, 'products' => [['id' => 11, 'on' => true], ['id' => 13, 'on' => false], ['id' => 14, 'on' => false]], 'pages' => $plein16]);
+call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPc, [], ['pageCountFixed' => true, 'pageCount' => 16, 'products' => [['id' => 11, 'on' => true], ['id' => 13, 'on' => false], ['id' => 14, 'on' => false]], 'pages' => $plein16]);
 $au16 = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPc, [], ['products' => [['id' => 11, 'on' => true], ['id' => 13, 'on' => true], ['id' => 14, 'on' => true]]]);
 $doc16 = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idPc . '/document');
 $avert16 = array_column($doc16['body']['data']['warnings'] ?? [], 'message', 'code');
@@ -6693,7 +6799,7 @@ check('une catégorie ajoutée à 16 pages sans page libre : pages inchangées, 
     json_encode([$au16['body']['data']['pages'] ?? $au16['body'], $avert16]));
 
 // En-tête (titre · bandeau · grande) et grandes vignettes 2 × 2 (mosaique) : validés, rangés dans un ordre de clés fixe, rendus.
-$entetes = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPc, [], ['pageCount' => 8, 'pages' => [
+$entetes = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPc, [], ['pageCountFixed' => true, 'pageCount' => 8, 'pages' => [
     ['script' => true, 'header' => 'grande', 'category' => 500, 'template' => 'C', 'layout' => 'mosaique'],
     ['header' => 'bandeau', 'layout' => 'grille', 'category' => 600],
     ['layout' => 'liste', 'category' => null, 'header' => 'titre'],
@@ -6810,7 +6916,7 @@ check('gammes : refusés (422, champ nommé) — couleur hors palette, taille ho
 
 // Un catalogue des deux boutiques, quatre produits : Bûches (11, 12 — Noël), Cougnou (13 — Noël), Pain d'épices (14 — Noël
 // et Saint-Nicolas) ; catégorie 500 = Bûches, 600 = Viennoiseries de fête.
-$parGam = call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'Gamme par gamme', 'source' => ['kind' => 'choix'], 'shopIds' => [$catA, $catB], 'langs' => ['fr', 'nl'], 'pageCount' => 8,
+$parGam = call($catRouter, 'POST', '/api/v1/marketing/catalogues', [], ['title' => 'Gamme par gamme', 'source' => ['kind' => 'choix'], 'shopIds' => [$catA, $catB], 'langs' => ['fr', 'nl'], 'pageCountFixed' => true, 'pageCount' => 8,
     'products' => [['id' => 11, 'on' => true], ['id' => 12, 'on' => true], ['id' => 13, 'on' => true], ['id' => 14, 'on' => true]]]);
 $idGam = (int) ($parGam['body']['data']['id'] ?? 0);
 $pagesAvant = $parGam['body']['data']['pages'] ?? null;
@@ -6974,7 +7080,7 @@ $refusBlocs = [
     call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['gammesOk' => [99]]),
     call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['presentations' => ['14' => ['layout' => 'cinq']]]),
     call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['presentations' => ['14' => ['photos' => [['mediaId' => $mGam['vieille']]]]]]),
-    call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['pageCount' => 8]),
+    call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['pageCountFixed' => true, 'pageCount' => 8]),
 ];
 check('gamme par gamme : refusés (422) — gamme inconnue, liste invalide, doublon, gamme validée hors des blocs, présentation invalide, photo archivée ; à 8 pages les gammes ne tiennent plus (CATALOGUE_PAGES_OVERFLOW, bloc par bloc)',
     array_map(static fn (array $r): array => [$r['status'], $r['body']['error']['details'][0]['field'] ?? ''], $refusBlocs) === [
@@ -7719,13 +7825,11 @@ $viderCopie();
 $prodD = array_column(call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['direct' => '1'])['body']['data']['products'] ?? [], 'id');
 $viderCopie();
 $prodG = array_column(call($promoRouter, 'GET', $SA4 . '/catalogue-products')['body']['data']['products'] ?? [], 'id');
-check('bon de la boutique : lu dans TF Buddy à chaque appel — ni le bon, ni l’aperçu, ni ses produits à cocher ne servent la copie gardée (sans `direct`, Mon catalogue la sert) ; direct=2 ou un autre paramètre : 422',
+check('bon de la boutique : lu dans TF Buddy à chaque appel — ni le bon, ni l’aperçu, ni ses produits à cocher (avec ou sans `direct` : plus aucune lecture gardée, v1.29) ne servent la copie de mar_catalogue_cache ; direct=2 : 422',
     $docD['status'] === 200 && isset($luD[11], $luD[12]) && ($luD[11]['oldPriceCents'] ?? null) === 3290 && ($luD[11]['priceCents'] ?? null) === 2961
-        && $copieD !== '[]' && $copieD !== ''
         && $apD['status'] === 200 && array_keys($apDl) === [11] && ($apDl[11]['priceCents'] ?? null) === 2961
-        && in_array(11, $prodD, true) && in_array(12, $prodD, true) && !in_array(11, $prodG, true) && !in_array(12, $prodG, true)
-        && call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['direct' => '2'])['status'] === 422
-        && call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['relire' => '1'])['status'] === 422,
+        && in_array(11, $prodD, true) && in_array(12, $prodD, true) && in_array(11, $prodG, true) && in_array(12, $prodG, true)
+        && call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['direct' => '2'])['status'] === 422,
     json_encode([$docD['body']['error'] ?? null, $luD[11] ?? null, strlen($copieD), $apD['body']['error'] ?? null, $prodD, $prodG], JSON_UNESCAPED_UNICODE));
 // TF Buddy muet : le bon le dit, et la copie gardée (pleine, datée de maintenant) ne revient pas en repli.
 call($promoRouter, 'GET', $SA4 . '/catalogue-products', ['direct' => '1']);
@@ -7738,10 +7842,10 @@ $muetRouter->get($SB . '/order-form/document', [$bonMuet, 'shopOrderFormDocument
 $muetRouter->get($SB . '/catalogue-products', [$bonMuet, 'products'], true);
 $docM = call($muetRouter, 'GET', $SA4 . '/order-form/document');
 $prodM = array_column(call($muetRouter, 'GET', $SA4 . '/catalogue-products')['body']['data']['products'] ?? [], 'id');
-check('bon de la boutique : TF Buddy muet — le bon le dit (WEBSHOP_UNREADABLE), sans les produits de la copie gardée ; Mon catalogue, lui, garde son repli',
+check('bon de la boutique : TF Buddy muet — le bon le dit (WEBSHOP_UNREADABLE), sans les produits de la copie gardée ; Mon catalogue non plus ne la sert plus (v1.29)',
     $docM['status'] === 200 && $itemsBon($docM['body']['data'] ?? []) === []
         && in_array('WEBSHOP_UNREADABLE', array_column($docM['body']['data']['warnings'] ?? [], 'code'), true)
-        && in_array(11, $prodM, true),
+        && !in_array(11, $prodM, true),
     json_encode([$docM['body']['error'] ?? null, $docM['body']['data']['warnings'] ?? null, $prodM], JSON_UNESCAPED_UNICODE));
 $lienBb = call($promoRouter, 'POST', $SA4 . '/order-form/print-links', [], ['lang' => 'fr']);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marketing\Support;
 
 use RuntimeException;
+use Throwable;
 
 /**
  * Le seul point d'appel de l'API de l'ERP.
@@ -130,6 +131,99 @@ final class ErpClient
             [$status, $body] = $this->send($url);
         }
 
+        return $this->decode($path, $status, $body);
+    }
+
+    /**
+     * Plusieurs GET indépendants envoyés ENSEMBLE (cURL multi) : la composition d'un catalogue lit les produits de
+     * chaque boutique, en français et en néerlandais, les gammes, les boutiques et les promotions — l'un après l'autre,
+     * chaque appel ajoutait son temps de réponse. Chaque réponse est rendue comme `get()` la rendrait, ou l'erreur
+     * qu'il aurait levée (un appel en échec n'empêche pas les autres). Sans cURL, ou avec un transport de test : l'un
+     * après l'autre, par `get()`.
+     *
+     * @param array<string, array{0:string, 1:array<string, string|int|null>}> $requests clé → [chemin, paramètres]
+     * @return array<string, array<mixed>|Throwable> dans l'ordre des clés reçues
+     */
+    public function getMany(array $requests): array
+    {
+        $out = [];
+        if ($this->transport !== null || !function_exists('curl_multi_init') || count($requests) < 2) {
+            foreach ($requests as $key => [$path, $query]) {
+                try {
+                    $out[$key] = $this->get($path, $query);
+                } catch (Throwable $e) {
+                    $out[$key] = $e;
+                }
+            }
+
+            return $out;
+        }
+
+        try {
+            $headers = $this->headers(null);
+        } catch (Throwable $e) {
+            return array_map(static fn (): Throwable => $e, $requests);
+        }
+        $timeout = max(1, (int) (Config::get('MAR_ERP_API_TIMEOUT', '5') ?? '5'));
+        $multi = curl_multi_init();
+        $handles = [];
+        foreach ($requests as $key => [$path, $query]) {
+            try {
+                $handle = curl_init($this->url($path, $query));
+            } catch (Throwable $e) {
+                $out[$key] = $e;
+                continue;
+            }
+            curl_setopt_array($handle, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => $timeout,
+                CURLOPT_CONNECTTIMEOUT => $timeout,
+                CURLOPT_HTTPHEADER     => $headers,
+            ]);
+            curl_multi_add_handle($multi, $handle);
+            $handles[$key] = $handle;
+        }
+        do {
+            $code = curl_multi_exec($multi, $running);
+            if ($running > 0) {
+                curl_multi_select($multi, 1.0);
+            }
+        } while ($running > 0 && $code === CURLM_OK);
+
+        foreach ($handles as $key => $handle) {
+            [$path, $query] = $requests[$key];
+            $body   = curl_multi_getcontent($handle);
+            $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
+            $error  = curl_error($handle);
+            curl_multi_remove_handle($multi, $handle);
+            curl_close($handle);
+            try {
+                if ($status === 0) {
+                    throw new RuntimeException(sprintf('ERP injoignable : %s', $error === '' ? 'appel impossible' : $error));
+                }
+                // Jeton de connexion périmé : la voie ordinaire, qui se reconnecte une fois.
+                $out[$key] = $status === 401 && self::usesLogin() ? $this->get($path, $query) : $this->decode($path, $status, (string) $body);
+            } catch (Throwable $e) {
+                $out[$key] = $e;
+            }
+        }
+        curl_multi_close($multi);
+
+        $ordered = [];
+        foreach (array_keys($requests) as $key) {
+            $ordered[$key] = $out[$key];
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * Une réponse de l'ERP à un GET : son corps décodé, ou l'erreur dite en clair.
+     *
+     * @return array<mixed>
+     */
+    private function decode(string $path, int $status, string $body): array
+    {
         if ($status === 401 || $status === 403) {
             // L'ERP dit souvent quel droit manque (« lacks MENU.BUNDLE.MANAGE ») : on le reprend.
             $raison = json_decode($body, true);
@@ -297,6 +391,12 @@ final class ErpClient
     /** @return array{0:int, 1:string} */
     private function send(string $url, string $method = 'GET', ?string $payload = null): array
     {
+        return $this->transmit($url, $this->headers($payload), $method, $payload);
+    }
+
+    /** @return list<string> Les en-têtes d'un appel (jeton compris). */
+    private function headers(?string $payload): array
+    {
         $token = $this->token();
 
         $headers = [
@@ -313,7 +413,7 @@ final class ErpClient
             $headers[] = 'Content-Type: application/json';
         }
 
-        return $this->transmit($url, $headers, $method, $payload);
+        return $headers;
     }
 
     /**
