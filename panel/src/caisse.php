@@ -675,6 +675,16 @@ function caiDocControle(array $R, array $m): array
 /** Ce qui est à un autre magasin : ni lu ni changé d'ici. */
 function caiPasAMoi(string $t): array { http_response_code(404); return ['error' => $t]; }
 
+/**
+ * Le refus d'une écriture de la Caisse (et de la Préparation), dit au magasin : sa session TF Buddy expirée (401) se dit
+ * comme telle, le cockpit n'ayant pas écrit à sa place (04/12/2026, audit fonctionnel) ; sinon tfaEchec.
+ */
+function caiEchec(array $r, string $quoi, array $nommes = [], ?string $conflit = null): array
+{
+    if (!empty($r['magasinExpire'])) { return tfaRefusMagasin('La session TF Buddy du magasin a expiré : reconnectez-vous, puis recommencez.') + ['magasinExpire' => true]; }
+    return tfaEchec($r, $quoi, $nommes, $conflit);
+}
+
 /** POST /dashboard/caisse/{action}. */
 function wr_caisse(string $action): array
 {
@@ -713,7 +723,7 @@ function wr_caisse(string $action): array
                 $corps['remark'] = achTxt($b['remarque'] ?? '', 255);
             }
             [$ok, $r] = tfaEcrireMagasin('PATCH', '/transactions/' . $id, $corps);
-            if (!$ok) { return tfaEchec($r, $quoi, CAI_ERREURS); }
+            if (!$ok) { return caiEchec($r, $quoi, CAI_ERREURS); }
             tfaJournal('caisse', $shop, $action . ' ticket ' . $id . ' ' . json_encode($corps, JSON_UNESCAPED_UNICODE));
             [$o2] = caiTicketBrut($shop, $id, false);
             return ['ok' => true, 'ticket' => caiTicket($o2 ?? array_merge($o, $corps))];
@@ -739,7 +749,7 @@ function wr_caisse(string $action): array
             if ($err !== null) { return $mal($err); }
             $corps = ['reason' => $motif, 'id_refund_payment_type' => $rb, 'disposition' => $disp, 'idempotency_key' => caiCle($b['cle'] ?? ''), 'items' => $items];
             [$ok, $r] = tfaEcrireMagasin('POST', '/transactions/' . $id . '/corrections', $corps);
-            if (!$ok) { return tfaEchec($r, 'cette correction', CAI_ERREURS); }
+            if (!$ok) { return caiEchec($r, 'cette correction', CAI_ERREURS); }
             $c = achObjet($r['corps'] ?? null) ?? [];
             $h = is_array($c['header'] ?? null) ? $c['header'] : $c;
             tfaJournal('caisse', $shop, 'correction du ticket ' . $id . ' (' . count($items) . ' ligne(s), ' . caiPaiement($rb) . ') : ' . $motif);
@@ -756,7 +766,7 @@ function wr_caisse(string $action): array
             if ($c === null) { return !empty($r['autre']) ? caiPasAMoi('Cette correction n’est pas celle du magasin.') : achEchec($r, 'la lecture de la correction'); }
             if ($c['statut'] !== 'reglee') { http_response_code(409); return ['error' => 'Cette correction est déjà annulée.', 'relire' => true]; }
             [$ok, $r] = tfaEcrireMagasin('POST', '/sales-corrections/' . $id . '/cancel', ['reason' => $motif]);
-            if (!$ok) { return tfaEchec($r, 'l’annulation de cette correction', CAI_ERREURS); }
+            if (!$ok) { return caiEchec($r, 'l’annulation de cette correction', CAI_ERREURS); }
             tfaJournal('caisse', $shop, 'correction ' . ($c['numero'] ?: $id) . ' annulée : ' . $motif);
             return ['ok' => true, 'numero' => $c['numero']];
         }
@@ -769,7 +779,7 @@ function wr_caisse(string $action): array
             if ($emp === null) { return achSansMagasin('lancer l’analyse'); }
             if (($x = tfaBonMagasin($shop, 'lancer l’analyse')) !== null) { return $x; }
             [$ok, $r] = tfaEcrireMagasin('POST', '/panel/sales-anomalies/detect', ['date_from' => $p[0], 'date_to' => $p[1], 'window_minutes' => $fen, 'dry_run' => false], 90);
-            if (!$ok) { return achEchec($r, 'l’analyse'); }
+            if (!$ok) { return caiEchec($r, 'l’analyse'); }
             $c = is_array($r['corps'] ?? null) ? $r['corps'] : [];
             $s = $c['data']['data']['summary'] ?? $c['data']['summary'] ?? $c['summary'] ?? [];
             tfaJournal('caisse', $shop, 'analyse du Contrôle du ' . $p[0] . ' au ' . $p[1] . ' (' . $fen . ' min)');
@@ -783,7 +793,7 @@ function wr_caisse(string $action): array
             if ($emp === null) { return achSansMagasin('changer le statut d’une paire'); }
             if (($x = tfaBonMagasin($shop, 'changer le statut d’une paire')) !== null) { return $x; }
             [$ok, $r] = tfaEcrireMagasin('PATCH', '/panel/sales-anomalies/' . $id . '/status', ['status' => $st]);
-            if (!$ok) { return achEchec($r, 'ce statut'); }
+            if (!$ok) { return caiEchec($r, 'ce statut'); }
             tfaJournal('caisse', $shop, 'paire ' . $id . ' : ' . $st);
             return ['ok' => true, 'id' => $id, 'statut' => $st];
         }
