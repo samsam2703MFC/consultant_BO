@@ -35,7 +35,7 @@
     let view = 'who';        // who | round | check | trace | cold | coldPlace
     let round = null;        // GET /kiosk/quality-round
     let batch = null;        // GET /kiosk/quality-round/batches/{id}
-    let draft = null;        // kontrola w toku : {weights[], appearance, photoId, photoUrl, sampleLater}
+    let draft = null;        // kontrola w toku : {weights[], appearance, reason, photoId, photoUrl, sampleLater}
     let trace = null;        // {scan, lot}
     let cold = null;         // [432] GET /kiosk/cold-visit
     let place = null;        // [432] GET /kiosk/cold-visit/places/{id}
@@ -305,7 +305,7 @@
             batch = await api('GET', `/kiosk/quality-round/batches/${id}`);
         } catch (err) { if (session) toast(err.message, true); return; }
         view = 'check';
-        if (!keepDraft || !draft || draft.id !== id) draft = {id, weights: Array(batch.weight.pieces).fill(null), appearance: null, photoId: null, photoUrl: null, sampleLater: false};
+        if (!keepDraft || !draft || draft.id !== id) draft = {id, weights: Array(batch.weight.pieces).fill(null), appearance: null, reason: null, photoId: null, photoUrl: null, sampleLater: false};
         renderCheck();
     }
 
@@ -322,7 +322,7 @@
         const w = weigh();
         const s = batch.sample.state;
         return {
-            weight: w.complete, appearance: draft.appearance !== null,
+            weight: w.complete, appearance: draft.appearance !== null && (draft.appearance !== 'bad' || !reasonList().length || !!draft.reason),
             lots: batch.missing_lots === 0 || batch.requested !== null,
             sample: s === 'stored' || s === 'not_required' || draft.sampleLater,
         };
@@ -368,7 +368,8 @@
                 <div class="row3"><button type="button" class="btn md ${draft.appearance === 'good' ? 'is-good' : ''}" data-app="good" aria-pressed="${draft.appearance === 'good'}">${icon('up')}${esc(t('app_good'))}</button>
                     <button type="button" class="btn md ${draft.appearance === 'bad' ? 'is-bad' : ''}" data-app="bad" aria-pressed="${draft.appearance === 'bad'}">${icon('down')}${esc(t('app_bad'))}</button>
                     <label class="btn md" style="position:relative">${draft.photoUrl ? `<img class="thumb" src="${draft.photoUrl}" alt="">` : icon('img')}${esc(t('photo'))}
-                        <input type="file" accept="image/*" capture="environment" data-photo style="position:absolute;inset:0;opacity:0;width:100%"></label></div></div>
+                        <input type="file" accept="image/*" capture="environment" data-photo style="position:absolute;inset:0;opacity:0;width:100%"></label></div>
+                ${refStrip()}${reasonRow()}</div>
             <div class="card panel"><p class="h2">${esc(t('lots_title'))}</p>
                 <div class="list lots-list">${lots}</div>
                 <div class="row3"><button type="button" class="btn sm" data-scan-lot ${missing ? '' : 'disabled'}>${icon('qr')}${esc(t('scan_self'))}</button>
@@ -380,7 +381,10 @@
         // [431] Karta produktu du lot : fiche de l'article (étape 1 « Produkt »), sinon création à partir du produit.
         el.querySelector('[data-card]')?.addEventListener('click', () => { stopCam(); location.href = `${root}/workshop/products?tablet=1#/` + (b.item_id ? `item/${b.item_id}/1` : `product/${b.product_id}`); });
         el.querySelectorAll('[data-piece]').forEach(x => x.addEventListener('click', () => weightPad(Number(x.dataset.piece))));
-        el.querySelectorAll('[data-app]').forEach(x => x.addEventListener('click', () => { draft.appearance = x.dataset.app; renderCheck(); }));
+        el.querySelectorAll('[data-app]').forEach(x => x.addEventListener('click', () => { draft.appearance = x.dataset.app; if (draft.appearance !== 'bad') draft.reason = null; renderCheck(); }));
+        el.querySelectorAll('[data-reason]').forEach(x => x.addEventListener('click', () => { draft.reason = x.dataset.reason; renderCheck(); }));
+        el.querySelectorAll('[data-qref]').forEach(x => x.addEventListener('click', () => refSheet()));
+        fillRefs(el);
         el.querySelector('[data-photo]').addEventListener('change', (e) => takePhoto(e.target.files && e.target.files[0]));
         el.querySelector('[data-scan-lot]').addEventListener('click', () => lotSheet());
         el.querySelector('[data-send]').addEventListener('click', sendGroup);
@@ -568,6 +572,39 @@
         tick();
     }
 
+    // [465] Wzorce Dobry / Niedobry receptury (wersja zatwierdzona) i powody « Niedobry » (produktu, inaczej cała lista).
+    const refPhotos = new Map(); // id → Promise<data URL>
+    function reasonList() { return (batch && batch.quality_guide && batch.quality_guide.reasons) || []; }
+    function refStrip() {
+        const g = batch.quality_guide;
+        if (!g || !(g.good.length + g.bad.length)) return '';
+        const one = (q, kind) => `<button type="button" class="qref is-${kind}" data-qref aria-label="${esc(t(kind === 'good' ? 'ref_good' : 'ref_bad') + (q.reason ? ' : ' + q.reason : ''))}"><img data-ref-photo="${q.photo_id}" alt=""></button>`;
+        return `<div class="qref-row"><span class="qref-label">${icon('img')}${esc(t('refs_title'))}</span>${g.good.slice(0, 3).map(q => one(q, 'good')).join('')}${g.bad.slice(0, 3).map(q => one(q, 'bad')).join('')}</div>`;
+    }
+    function reasonRow() {
+        if (draft.appearance !== 'bad' || !reasonList().length) return '';
+        return `<div class="field qref-why">${esc(t('reason_why'))}<div class="reasons qref-reasons">${reasonList().map(r => `<button type="button" class="btn sm ${draft.reason === r.code ? 'is-on' : ''}" data-reason="${esc(r.code)}" aria-pressed="${draft.reason === r.code}">${esc(r.label)}</button>`).join('')}</div>
+            ${draft.reason ? '' : `<span class="qref-need">${esc(t('reason_needed'))}</span>`}</div>`;
+    }
+    function fillRefs(root) {
+        root.querySelectorAll('img[data-ref-photo]').forEach(img => {
+            const id = Number(img.dataset.refPhoto);
+            if (!refPhotos.has(id)) refPhotos.set(id, api('GET', `/kiosk/recipe-instructions/photos/${id}`, undefined, false).then(r => r.src).catch(() => { refPhotos.delete(id); return null; }));
+            refPhotos.get(id).then(src => { if (src) img.src = src; });
+        });
+    }
+    // « Jak ma wyglądać » : zdjęcia wzorcowe w dużym formacie (makieta 5).
+    function refSheet() {
+        const g = batch.quality_guide;
+        const card = (q, kind) => `<figure class="qref-card is-${kind}"><img data-ref-photo="${q.photo_id}" alt="">
+            <figcaption>${q.reason ? `<b>${esc(q.reason)}</b>` : ''}${q.caption ? `<span>${esc(q.caption)}</span>` : ''}</figcaption></figure>`;
+        const box = sheet(`<h3>${esc(t('refs_title'))}</h3>
+            ${g.good.length ? `<p class="h2 small qref-kind is-good">${icon('up')}${esc(t('ref_good'))}</p><div class="qref-grid">${g.good.map(q => card(q, 'good')).join('')}</div>` : ''}
+            ${g.bad.length ? `<p class="h2 small qref-kind is-bad">${icon('down')}${esc(t('ref_bad'))}</p><div class="qref-grid">${g.bad.map(q => card(q, 'bad')).join('')}</div>` : ''}
+            <button type="button" class="btn md" data-close>${esc(t('refs_close'))}</button>`, true);
+        fillRefs(box);
+    }
+
     function stopCam() { if (camStop) camStop(); }
 
     // « Zapisz kontrolę » : poza normą — propozycja niezgodności (zgłoś albo zapisz bez NC).
@@ -576,8 +613,9 @@
         const reasons = [];
         if (w.result === 'light') reasons.push(t('nc_reason_weight_light', {avg: num(w.avg), min: num(batch.weight.min_g)}));
         if (w.result === 'heavy') reasons.push(t('nc_reason_weight_heavy', {avg: num(w.avg), max: num(batch.weight.max_g)}));
-        if (draft.appearance === 'bad') reasons.push(t('nc_reason_appearance_bad'));
-        const body = {weights: draft.weights, appearance: draft.appearance, photo_id: draft.photoId};
+        const why = draft.appearance === 'bad' ? reasonList().find(r => r.code === draft.reason) : null;
+        if (draft.appearance === 'bad') reasons.push(t('nc_reason_appearance_bad') + (why ? ` (${why.label})` : ''));
+        const body = {weights: draft.weights, appearance: draft.appearance, photo_id: draft.photoId, ...(why ? {reason_code: why.code} : {})};
         if (!reasons.length) return post(body);
         let severity = 'minor';
         const text = reasons.join(' ; ');
