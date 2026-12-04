@@ -6,8 +6,10 @@ dans les captures `ecran-*.png`.
 ## Ce qui est codé
 
 - **Espace boutique** (`src/views/franchise/AssistantCM.tsx`, `saisie.ts`, `PublierView.tsx`) : « Créer un post » s'ouvre sur
-  **Avec le community manager** ; « Moi-même, pas à pas » reste à côté. Modifier une proposition ouvre le pas-à-pas déjà rempli, puis
-  « Rendre au community manager » la remet parmi les autres.
+  **Avec le community manager** ; « Moi-même, pas à pas » reste à côté. Depuis le 04/12/2026 au soir (retour de Sam), « Modifier »
+  ouvre un éditeur **dans la carte** (produit, remise ou offre, dates, heure, phrase, photo) sans changer de modèle ; « Tout modifier pas à
+  pas » ouvre le pas-à-pas déjà rempli, puis « Rendre au community manager » la remet parmi les autres. La photo du webshop est
+  **détourée** par défaut (`GET /franchise/media/webshop/detouree`, remove.bg, gardée une fois pour toutes les boutiques).
 - **Module Social** (`api/social/src/assistant.php`) : `GET /franchise/assistant`, `POST /franchise/assistant/propositions`,
   `/voix`, `/ecoute`. Il calcule le calendrier (jours ouverts sur trois semaines, places par semaine), envoie à Troop la boutique, ses
   modèles, son catalogue et ce qui est déjà prévu, puis remet chaque proposition dans les règles du modèle et du réseau. Programmer passe
@@ -19,7 +21,7 @@ dans les captures `ecran-*.png`.
 | --- | --- |
 | `ecran-1-questions.png` | Le nombre (1 à 9, borné par les places libres), les jours touchés dans le calendrier (le jour même est fermé : délai du réseau), l'idée. À droite : portrait et humeur de la semaine, sa phrase, répondre (écrit, micro), l'écouter, la jauge du budget. |
 | `ecran-2-propositions.png` | Un post par jour choisi, avec le visuel et le texte du modèle tels qu'ils seront publiés. Modifier, Autre idée, × pour retirer. |
-| `ecran-3-modifier.png` | Modifier : le pas-à-pas rempli avec la proposition, et « Rendre au community manager ». |
+| `ecran-3-modifier.png` | « Tout modifier pas à pas » (avant le 04/12 au soir, c'était « Modifier ») : le pas-à-pas rempli avec la proposition, et « Rendre au community manager ». |
 | `ecran-4-programmes.png` | Programmés : les trois posts sont dans le calendrier de la boutique ; le compteur de la semaine est passé à 1 / 3. |
 
 Ce qui est réel dans ces captures : l'écran construit (`franchise/index.html`), les règles, le calendrier et les modèles de Corbais, son
