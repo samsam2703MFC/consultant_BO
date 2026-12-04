@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-04T05:25:32Z",
+ "genere": "2026-12-04T06:13:51Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -43,7 +43,7 @@
     "GET"
    ],
    "fichiers": [
-    "analyse.js:173",
+    "analyse.js:182",
     "dashboard.js:9058"
    ],
    "magasin": true,
@@ -149,7 +149,7 @@
     "GET"
    ],
    "fichiers": [
-    "analyse.js:165",
+    "analyse.js:174",
     "dashboard.js:9026"
    ],
    "magasin": true,
@@ -672,12 +672,12 @@
    ]
   },
   {
-   "chemin": "/dashboard/analyse/jours",
+   "chemin": "/dashboard/analyse/document",
    "methodes": [
     "GET"
    ],
    "fichiers": [
-    "analyse.js:168"
+    "analyse.js:397"
    ],
    "magasin": true,
    "routes": [
@@ -687,18 +687,17 @@
      ],
      "chemin": "/dashboard/analyse…",
      "handler": "daRoute",
-     "source": "panel/src/dashboard_analyse.php:412",
+     "source": "panel/src/dashboard_analyse.php:529",
      "resume": "Le routeur du module : null si la route n'est pas la sienne."
     }
    ]
   },
   {
-   "chemin": "/dashboard/analyse/mois",
+   "chemin": "/dashboard/analyse/jours",
    "methodes": [
     "GET"
    ],
    "fichiers": [
-    "analyse.js:167",
     "analyse.js:177"
    ],
    "magasin": true,
@@ -709,7 +708,29 @@
      ],
      "chemin": "/dashboard/analyse…",
      "handler": "daRoute",
-     "source": "panel/src/dashboard_analyse.php:412",
+     "source": "panel/src/dashboard_analyse.php:529",
+     "resume": "Le routeur du module : null si la route n'est pas la sienne."
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/analyse/mois",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "analyse.js:176",
+    "analyse.js:186"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/analyse…",
+     "handler": "daRoute",
+     "source": "panel/src/dashboard_analyse.php:529",
      "resume": "Le routeur du module : null si la route n'est pas la sienne."
     }
    ]
@@ -720,7 +741,8 @@
     "GET"
    ],
    "fichiers": [
-    "analyse.js:158"
+    "analyse.js:163",
+    "analyse.js:168"
    ],
    "magasin": true,
    "routes": [
@@ -730,7 +752,7 @@
      ],
      "chemin": "/dashboard/analyse…",
      "handler": "daRoute",
-     "source": "panel/src/dashboard_analyse.php:412",
+     "source": "panel/src/dashboard_analyse.php:529",
      "resume": "Le routeur du module : null si la route n'est pas la sienne."
     }
    ]
@@ -741,8 +763,8 @@
     "GET"
    ],
    "fichiers": [
-    "analyse.js:166",
-    "analyse.js:172"
+    "analyse.js:175",
+    "analyse.js:181"
    ],
    "magasin": true,
    "routes": [
@@ -752,7 +774,7 @@
      ],
      "chemin": "/dashboard/analyse…",
      "handler": "daRoute",
-     "source": "panel/src/dashboard_analyse.php:412",
+     "source": "panel/src/dashboard_analyse.php:529",
      "resume": "Le routeur du module : null si la route n'est pas la sienne."
     }
    ]
@@ -3064,7 +3086,7 @@
     "GET"
    ],
    "fichiers": [
-    "analyse.js:162",
+    "analyse.js:171",
     "dashboard.js:2172"
    ],
    "magasin": true,
@@ -4706,7 +4728,7 @@
     "GET"
    ],
    "fichiers": [
-    "analyse.js:159",
+    "analyse.js:164",
     "dashboard.js:170",
     "dashboard.js:235",
     "dashboard.js:243",
@@ -4827,7 +4849,8 @@
     "GET"
    ],
    "fichiers": [
-    "analyse.js:160",
+    "analyse.js:165",
+    "analyse.js:167",
     "dashboard.js:282"
    ],
    "magasin": true,

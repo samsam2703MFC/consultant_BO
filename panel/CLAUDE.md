@@ -377,4 +377,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     blanche `rglHtmlSur`). `btqBonMagasin` partout dans Boutique et Campagnes. Assistance : Word, Excel, texte, ZIP (type
     lu dans les octets) et l'onglet Base de connaissance (`?as=savoir`).
   Non repris (confort, lot 4) : la fin de chaque rapport d'audit et le `LISEZMOI.md` de chaque dossier de captures.
+- **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
+  vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
+  maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,
+  comparé au même jour de la semaine d'avant, J − 7 ; la frise des 14 jours, un clic ouvre le jour) ; l'interrupteur
+  **L'essentiel · Tous les produits** (`an=tous`), pour toute période : famille › catégorie › produit, pièces, CA TTC et
+  HT, prix moyen, coût matière, food cost (vert ≤ 40 %, or ≤ 60 %, rouge au-delà, `daZoneFc`), marge brute, part du CA,
+  évolution ; une recette sans coût est « coût manquant » et sort du food cost et de la marge ; « Tout replier ». « Exporter
+  en PDF » : `GET /dashboard/analyse/document` (`daDocumentHtml`, A4 paysage, `doc_magasin.php`). Aucune lecture nouvelle
+  de TF Buddy : `/dashboard/analyse/periode` (API, `apTranches2`). Tests : `php panel/bin/tests_analyse.php`.
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).

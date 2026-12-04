@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/doc_magasin.php';   // l'export PDF de Tous les produits (daDocumentHtml)
+
 /*
  * Vendre › Analyse du dashboard magasin (15/11/2026, maquettes A, E et F de docs/maquettes/rail-franchise : « go E et F,
  * A en entrée »). Les pages lisent surtout des routes qui existent déjà :
@@ -408,11 +410,127 @@ function daInvendusJours(int $sid, array $dates): array
     return $out;
 }
 
+/* --- Tous les produits et son export PDF (04/12/2026, maquette docs/maquettes/analyse-par-jour ; Sam : « une vue complète
+ * des produits par catégories, CA et marge, food cost… avec export en PDF », puis « push online ») ------------------------- */
+
+/** Le food cost (coût matière ÷ CA HT) sur l'échelle de la marge brute, retournée : 40 % et moins bon, 40 à 60 % à surveiller. */
+function daZoneFc(?float $fc): string
+{
+    return $fc === null ? 'mut' : ($fc <= 40.0 ? 'ok' : ($fc <= 60.0 ? 'att' : 'ko'));
+}
+
+/**
+ * Les totaux d'un ensemble de produits (daProduits) : pièces, CA TTC et HT, et, sur les seuls produits dont la recette a un
+ * coût, le coût matière, la marge brute et le food cost ; `manque` compte les autres (« coût manquant »).
+ */
+function daTotaux(array $L): array
+{
+    $C = array_values(array_filter($L, static fn ($p) => $p['cm'] !== null));
+    $caC = array_sum(array_column($C, 'ht'));
+    return ['q' => array_sum(array_column($L, 'q')), 'v' => array_sum(array_column($L, 'v')), 'ht' => array_sum(array_map(static fn ($p) => (float) ($p['ht'] ?? 0), $L)),
+        'cm' => array_sum(array_column($C, 'cm')), 'marge' => array_sum(array_column($C, 'marge')),
+        'fc' => $caC > 0 ? 100 * array_sum(array_column($C, 'cm')) / $caC : null,
+        'vp' => array_sum(array_column($L, 'vp')), 'manque' => count($L) - count($C)];
+}
+
+/**
+ * Tous les produits d'une période (la réponse de ep_dashboard_analyse_periode) rangés famille › catégorie › produit, du plus
+ * gros chiffre au plus petit à chaque niveau. Un produit : pièces, CA TTC, CA HT, coût matière (CA HT − marge de daMarge),
+ * marge brute, food cost, la période d'avant. → ['total' => totaux, 'familles' => [[nom, t, cats => [[nom, t, produits]]]]]
+ */
+function daProduits(array $D): array
+{
+    $P = [];
+    foreach ((array) ($D['produits'] ?? []) as $p) {
+        $q = (float) array_sum((array) $p['q']); $v = (float) array_sum((array) $p['v']);
+        $c = ($p['prixHt'] ?? null) !== null ? ['ttc' => $p['prix'] ?? null, 'ht' => $p['prixHt'], 'cout' => $p['cout'] ?? null] : null;
+        [$ht, $marge] = daMarge($q, $v, $c);
+        $cm = $marge !== null && $ht !== null ? $ht - $marge : null;
+        $P[] = ['id' => $p['id'] ?? null, 'nom' => (string) $p['nom'], 'cat' => (string) ($p['cat'] ?? ''), 'groupe' => (string) ($p['groupe'] ?? 'Autres'),
+            'q' => $q, 'v' => $v, 'ht' => $ht, 'marge' => $cm !== null ? $marge : null, 'cm' => $cm, 'fc' => $cm !== null && $ht ? 100 * $cm / $ht : null,
+            'vp' => (float) ($p['vp'] ?? 0)];
+    }
+    $parV = static fn ($a, $b) => $b['t']['v'] <=> $a['t']['v'];
+    $F = [];
+    foreach ($P as $p) { $F[$p['groupe']][$p['cat']][] = $p; }
+    $familles = [];
+    foreach ($F as $g => $cats) {
+        $C = [];
+        foreach ($cats as $c => $L) {
+            usort($L, static fn ($a, $b) => $b['v'] <=> $a['v']);
+            $C[] = ['nom' => (string) $c, 't' => daTotaux($L), 'produits' => $L];
+        }
+        usort($C, $parV);
+        $familles[] = ['nom' => (string) $g, 't' => daTotaux(array_merge(...array_column($C, 'produits'))), 'cats' => $C];
+    }
+    usort($familles, $parV);
+    return ['total' => daTotaux($P), 'familles' => $familles];
+}
+
+/** Le document « Ventes par produit » : la page HTML au gabarit des documents (A4 paysage, doc_magasin.php). */
+function daDocumentHtml(array $D, string $magasin): string
+{
+    $X = daProduits($D); $T = $X['total'];
+    $j = max(1, (int) ($D['jours'] ?? 1)); $jp = max(1, (int) ($D['precedent']['jours'] ?? 1));
+    $evo = static function (float $v, float $vp) use ($j, $jp): array {
+        if ($vp <= 0) { return ['t' => $v > 0 ? 'nouveau' : '—', 'c' => 'mut']; }
+        $x = 100 * (($v / $j) / ($vp / $jp) - 1);
+        return ['t' => ($x >= 0.05 ? '+' : ($x <= -0.05 ? '−' : '')) . number_format(abs($x), 1, ',', ' ') . "\u{00A0}%", 'c' => $x >= 5 ? 'ok' : ($x <= -5 ? 'att' : 'mut')];
+    };
+    $cases = static function (array $t) use ($T, $evo): array {
+        $sans = $t['cm'] === null || ($t['manque'] > 0 && !$t['cm']);
+        return [dmQ((float) $t['q']), dmEur((float) $t['v']), $t['ht'] !== null ? dmEur((float) $t['ht']) : '—', $sans ? ['t' => 'coût manquant', 'c' => 'mut'] : dmEur((float) $t['cm']),
+            ['t' => dmPct($t['fc']), 'c' => daZoneFc($t['fc'])], $sans ? '—' : dmEur((float) $t['marge']), dmPct($T['v'] > 0 ? 100 * $t['v'] / $T['v'] : null), $evo((float) $t['v'], (float) $t['vp'])];
+    };
+    $tp = static fn (array $p): array => ['q' => $p['q'], 'v' => $p['v'], 'ht' => $p['ht'], 'cm' => $p['cm'], 'marge' => $p['marge'], 'fc' => $p['fc'], 'vp' => $p['vp'], 'manque' => $p['cm'] === null ? 1 : 0];
+    $cols = [['Famille · catégorie · produit', '', null], ['Pièces', 'num', 16], ['CA TTC', 'num', 24], ['CA HT', 'num', 24], ['Coût matière', 'num', 24],
+        ['Food cost', 'num', 18], ['Marge brute', 'num', 24], ['Part du CA', 'num', 17], ['Évolution', 'num', 18]];
+    $lignesF = []; $lignes = [];
+    foreach ($X['familles'] as $f) {
+        $lignesF[] = array_merge([$f['nom']], $cases($f['t']));
+        foreach ($f['cats'] as $c) {
+            $lignes[] = ['groupe' => $f['nom'] . ' · ' . $c['nom'], 'droite' => $cases($c['t'])];
+            foreach ($c['produits'] as $p) { $lignes[] = array_merge([$p['nom']], $cases($tp($p))); }
+        }
+    }
+    $un = ($D['du'] ?? '') === ($D['au'] ?? '');
+    $per = $un ? 'le ' . dmDate($D['du']) : 'du ' . dmDate($D['du'] ?? null) . ' au ' . dmDate($D['au'] ?? null);
+    $totalL = ['total' => array_merge([$un ? 'Total du jour' : 'Total de la période'], $cases($T))];
+    $avant = $jp === 1 ? 'le ' . dmDate($D['precedent']['du'] ?? null) : 'les ' . $jp . ' jours d’avant (du ' . dmDate($D['precedent']['du'] ?? null) . ' au ' . dmDate($D['precedent']['au'] ?? null) . ')';
+    $nb = array_sum(array_map(static fn ($f) => array_sum(array_map(static fn ($c) => count($c['produits']), $f['cats'])), $X['familles']));
+    $corps = dmTuiles([['Chiffre d’affaires TTC', dmEur((float) $T['v'], 0), null, $per], ['Chiffre d’affaires HT', dmEur((float) $T['ht'], 0)], ['Coût matière', dmEur((float) $T['cm'], 0)],
+            ['Food cost', dmPct($T['fc']), $T['fc'] !== null ? daZoneFc($T['fc']) : null, 'du CA HT'], ['Marge brute', dmEur((float) $T['marge'], 0)], ['Pièces vendues', dmQ((float) $T['q']), null, $nb . ' références']])
+        . dmTitre('Par famille') . dmTable($cols, array_merge($lignesF, [$totalL]), 'Aucune vente.')
+        . dmTitre('Par catégorie et produit') . dmTable($cols, array_merge($lignes, [$totalL]), 'Aucune vente.')
+        . dmNote('Ventes lues dans TF Buddy, jour par jour. Coût matière : pièces × coût de la recette (TF Buddy) ; food cost : coût matière ÷ CA HT ; '
+            . 'une recette sans coût est « coût manquant » et sort du food cost et de la marge' . ($T['manque'] ? ' (' . $T['manque'] . ' ici)' : '') . '. Évolution : face à ' . $avant . ', au jour.');
+    return dmDoc(['lang' => 'fr', 'type' => 'Ventes par produit', 'refs' => $magasin . ' · ' . $per, 'corps' => $corps, 'paysage' => true,
+        'pied' => dmPied(['nom' => $magasin], 'Ventes par produit', 'fr'), 'titre' => 'Ventes par produit']);
+}
+
+/**
+ * GET /dashboard/analyse/document?shop=4&du=…&au=…[&prec=…][&format=html] — « Exporter en PDF » de Tous les produits : la
+ * même lecture que /dashboard/analyse/periode, composée au gabarit des documents ; le nom du magasin vient de sa fiche dans
+ * TF Buddy (dmMagasin, liste blanche).
+ */
+function ep_dashboard_analyse_document(): array
+{
+    $D = ep_dashboard_analyse_periode();
+    if (isset($D['error'])) { return $D; }
+    $sid = (int) $D['shop'];
+    $m = function_exists('dmMagasin') ? dmMagasin($sid) : [];
+    $nom = trim((string) ($m['nom'] ?? '')) !== '' ? (string) $m['nom'] : 'Magasin ' . $sid;
+    $html = daDocumentHtml($D, $nom);
+    dmSortie($html, dmFichier('Ventes-par-produit', dmCourt(['nom' => $nom]), $D['du'], $D['du'] === $D['au'] ? '' : $D['au']), dmPied(['nom' => $nom], 'Ventes par produit', 'fr'), 'fr', true);
+    return [];
+}
+
 /** Le routeur du module : null si la route n'est pas la sienne. */
 function daRoute(string $method, string $path): ?array
 {
     if ($path !== '/dashboard/analyse' && !str_starts_with($path, '/dashboard/analyse/')) { return null; }
     if ($method === 'GET' && $path === '/dashboard/analyse/periode') { return ep_dashboard_analyse_periode(); }
+    if ($method === 'GET' && $path === '/dashboard/analyse/document') { return ep_dashboard_analyse_document(); }
     if ($method === 'GET' && $path === '/dashboard/analyse/reseau') { return ep_dashboard_analyse_reseau(); }
     if ($method === 'GET' && $path === '/dashboard/analyse/mois') { return ep_dashboard_analyse_mois(); }
     if ($method === 'GET' && $path === '/dashboard/analyse/jours') { return ep_dashboard_analyse_jours(); }
