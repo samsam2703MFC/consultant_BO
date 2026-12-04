@@ -91,7 +91,10 @@ verifie('délai > 720 h, capacité 0 actif, durée < 5 : refusés', btqCorpsMode
     && btqCorpsMode(['capacite' => 0] + $B, 'collect')[0] === null && btqCorpsMode(['duree' => 4] + $B, 'collect')[0] === null);
 verifie('mode coupé : capacité 0, créneaux vides ignorés', btqCorpsMode(['actif' => false, 'capacite' => 0, 'creneaux' => [['debut' => '', 'fin' => '']], 'jours' => [], 'debut' => '', 'fin' => ''] + $B, 'delivery')[0] !== null);
 verifie('mode inconnu : refusé', btqCorpsMode($B, 'drone')[0] === null);
-verifie('créer selon les horaires : de 08:00 à 10:30 par 60 min', btqGenerer('08:00', '10:30', 60) === [['debut' => '08:00', 'fin' => '09:00'], ['debut' => '09:00', 'fin' => '10:00']]);
+// Lot 4 (04/12/2026, confort 13) : le dernier créneau s'arrête à l'heure de fin, comme le panel (Math.min).
+verifie('créer selon les horaires : de 08:00 à 10:30 par 60 min, le dernier tronqué', btqGenerer('08:00', '10:30', 60) === [['debut' => '08:00', 'fin' => '09:00'], ['debut' => '09:00', 'fin' => '10:00'], ['debut' => '10:00', 'fin' => '10:30']]);
+verifie('créer selon les horaires : pile à l’heure de fin, pas de créneau vide', btqGenerer('08:00', '10:00', 60) === [['debut' => '08:00', 'fin' => '09:00'], ['debut' => '09:00', 'fin' => '10:00']]);
+verifie('créer selon les horaires : au plus 288', count(btqGenerer('00:00', '23:59', 5)) === 288);
 verifie('créer selon les horaires : horaires faux → rien', btqGenerer('10:00', '08:00', 60) === [] && btqGenerer('08:00', '10:00', 2) === []);
 
 $X = [['date' => '2026-12-25', 'type' => 'closed', 'motif' => 'Noël', 'retrait' => true, 'retraitDebut' => '08:00', 'retraitFin' => '10:00'],
@@ -139,6 +142,18 @@ $ST = btqStripeDe(['success' => true, 'data' => ['seller' => ['name' => 'Sociét
 verifie('Stripe lu : statut, à compléter, reprise en français', $ST['statut'] === 'pending' && $ST['aCompleter'] && $ST['peutConnecter'] && $ST['environnement'] === 'test'
     && str_contains($ST['reprise']['raison'], 'vendeur') && !isset($ST['account_id']));
 verifie('Stripe : statut inconnu → indisponible', btqStripeDe(['status' => 'bizarre'])['statut'] === 'unavailable');
+// « Copier les détails pour le support » (lot 4, confort 14) : le résumé limité du panel, jamais le compte ni un lien.
+$SU = btqStripeSupport(btqDonnees(['success' => true, 'data' => ['environment' => 'test', 'status' => 'pending', 'account_id' => 'acct_fictif', 'onboarding_url' => 'https://connect.stripe.com/x',
+    'recovery' => ['kind' => 'seller', 'reason' => 'seller_data_missing', 'reference' => 'r-1']]]) ?? [], 3);
+verifie('support Stripe : magasin, environnement, référence, état, raison', $SU === "Magasin : 3\nEnvironnement : test\nRéférence : r-1\nÉtat : seller\nRaison : seller_data_missing");
+verifie('support Stripe : ni compte ni adresse', !str_contains((string) $SU, 'acct_') && !str_contains((string) $SU, 'https'));
+verifie('support Stripe : une valeur qui n’est pas un code → « - »', str_contains((string) btqStripeSupport(['environment' => 'test', 'disabled_reason' => 'stripe_not_configured', 'recovery' => ['reference' => "<b>x</b>\nY"]], 3), 'Référence : -'));
+verifie('support Stripe : rien à reprendre → rien', btqStripeSupport(['status' => 'ready', 'account_id' => 'acct_x'], 3) === null && btqStripeSupport([], 3) === null);
+verifie('support Stripe : un compte en cours sans raison → « account »', str_contains((string) btqStripeSupport(['status' => 'restricted', 'account_id' => 'acct_x'], 3), 'État : account'));
+// Les fuseaux (lot 4, confort 12) : toutes les zones, Europe d'abord.
+$FZ = btqFuseaux();
+verifie('fuseaux : toutes les zones IANA, Europe d’abord', count($FZ) === count(DateTimeZone::listIdentifiers()) && str_starts_with($FZ[0], 'Europe/') && in_array('America/Toronto', $FZ, true)
+    && in_array('Africa/Casablanca', $FZ, true) && array_search('Europe/Zurich', $FZ, true) < array_search('Africa/Abidjan', $FZ, true));
 verifie('adresse Stripe : https chez Stripe seulement', btqStripeUrl('https://connect.stripe.com/setup/e/acct_x/abc') !== null && btqStripeUrl('https://accounts.stripe.com/x') !== null
     && btqStripeUrl('http://connect.stripe.com/x') === null && btqStripeUrl('https://connect.stripe.com.exemple.be/x') === null && btqStripeUrl('https://evil@connect.stripe.com/') === null
     && btqStripeUrl('javascript:alert(1)') === null && btqStripeUrl(null) === null);
@@ -157,6 +172,7 @@ $GLOBALS['rep'] = [
     'GET ' . P . 'webshop-mail-settings' => $ok200(['configured' => true, 'host' => 'smtp.exemple.be', 'password' => 'NE-DOIT-PAS-SORTIR', 'from_email' => 'b@exemple.be']),
 ];
 $r = get('/dashboard/boutique/reglages');
+verifie('réglages : tous les fuseaux proposés (lot 4)', in_array('America/Toronto', $r['fuseaux'] ?? [], true) && ($r['fuseaux'][0] ?? '') === 'Europe/Amsterdam');
 verifie('réglages : tout lu avec le compte du magasin', ($r['ok'] ?? false) && $r['retrait']['creneaux'] === [['debut' => '08:00', 'fin' => '09:00']] && $r['exceptions'][0]['motif'] === 'Noël'
     && count($r['remises']) === 7 && $r['restrictions']['liste'][0]['id'] === 5 && $r['fuseau'] === 'Europe/Brussels', json_encode($r));
 verifie('réglages : jamais le mot de passe vers le navigateur', !str_contains(json_encode($r), 'NE-DOIT-PAS-SORTIR'));
@@ -172,7 +188,10 @@ verifie('sans compte du magasin : refus, rien n’est parti', !empty($r['refus']
 $GLOBALS['jeton'] = 'j';
 $GLOBALS['rep']['GET ' . P . 'webshop-stripe/status'] = $ok200(['status' => 'ready', 'charges_enabled' => true, 'checkout_enabled' => true]);
 $r = get('/dashboard/boutique/paiements');
-verifie('paiements : prêt, encaissement', ($r['statut'] ?? '') === 'ready' && $r['encaissement'] === true && $r['caisseEnLigne']);
+verifie('paiements : prêt, encaissement', ($r['statut'] ?? '') === 'ready' && $r['encaissement'] === true && $r['caisseEnLigne'] && $r['support'] === null);
+$GLOBALS['rep']['GET ' . P . 'webshop-stripe/status'] = $ok200(['status' => 'restricted', 'environment' => 'live', 'account_id' => 'acct_NE_SORT_PAS', 'recovery' => ['kind' => 'account', 'reason' => 'stripe_requirements_due', 'reference' => 'rec_1']]);
+$r = get('/dashboard/boutique/paiements');
+verifie('paiements à reprendre : les détails pour le support, sans le compte', str_contains((string) ($r['support'] ?? ''), 'Référence : rec_1') && !str_contains(json_encode($r), 'acct_NE_SORT_PAS'));
 $GLOBALS['rep']['GET ' . P . 'webshop-delivery-interests'] = $ok200(['data' => ['items' => [['id' => 9, 'management_status' => 'contacted', 'created_at' => '2026-12-01 09:00:00']]]]);
 $r = get('/dashboard/boutique/demandes');
 verifie('demandes : plus d’onglet à la Boutique (doublon 2 : Livraison › Bureaux) → 404', isset($r['error']) && http_response_code() === 404);
@@ -191,6 +210,7 @@ verifie('créneau utilisé par une restriction : 409 dit en clair', http_respons
 $GLOBALS['rep']['PUT ' . P . 'webshop-settings'] = $ok200([]);
 verifie('fuseau : un fuseau connu seulement', isset(post('/dashboard/boutique/fuseau', ['fuseau' => 'Mars/Olympus'])['error']) && (post('/dashboard/boutique/fuseau', ['fuseau' => 'Europe/Paris'])['ok'] ?? false)
     && $GLOBALS['envois'][0][3]['settings'] === ['timezone' => 'Europe/Paris']);
+verifie('fuseau hors d’Europe : enregistré (lot 4)', (post('/dashboard/boutique/fuseau', ['fuseau' => 'America/Toronto'])['ok'] ?? false) && $GLOBALS['envois'][0][3]['settings'] === ['timezone' => 'America/Toronto']);
 verifie('exceptions : scope exceptions', (post('/dashboard/boutique/exceptions', ['exceptions' => $X])['ok'] ?? false) && $GLOBALS['envois'][0][3]['scope'] === 'exceptions');
 $GLOBALS['rep']['PUT ' . P . 'webshop-weekday-discounts'] = $ok200(['discounts' => [['weekday' => 6, 'discount_percent' => 5, 'minimum_cart_gross' => 0]]]);
 $r = post('/dashboard/boutique/remises', ['remises' => $L7]);

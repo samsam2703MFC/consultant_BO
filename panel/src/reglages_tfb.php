@@ -48,7 +48,8 @@ const RGL_MODELES = [
     'soft_payment_reminder' => ['nom' => 'Relance aimable', 'vars' => ['client_name', 'franchise_name', 'dates_and_invoice_numbers']],
     'hard_payment_reminder' => ['nom' => 'Relance ferme', 'vars' => ['client_name', 'franchise_name', 'dates_and_invoice_numbers']],
 ];
-const RGL_LANGUES_MODELE = ['fr' => 'Français', 'nl' => 'Néerlandais', 'en' => 'Anglais'];
+// Les quatre langues des modèles du panel TF Buddy (le polonais : 04/12/2026, lot 4, confort 15).
+const RGL_LANGUES_MODELE = ['fr' => 'Français', 'nl' => 'Néerlandais', 'en' => 'Anglais', 'pl' => 'Polonais'];
 const RGL_LANGUES = ['fr' => 'Français', 'nl' => 'Nederlands', 'en' => 'English', 'pl' => 'Polski', 'it' => 'Italiano'];
 const RGL_LICENCES = ['active' => 'Active', 'trialing' => 'Période d’essai', 'past_due' => 'Paiement en retard', 'expired' => 'Expirée',
     'canceled' => 'Résiliée', 'blocked' => 'Bloquée'];
@@ -460,15 +461,28 @@ function wr_reglages_modeles(array $b, int $shop): array
 
 /* ── Mon profil ─────────────────────────────────────────────────────────────────────────────── */
 
+/**
+ * La fiche du magasin, en lecture (04/12/2026, lot 4, confort 11 ; « Mon magasin » du panel, `/shops/me`) : la liste blanche
+ * des documents (`dmMagasinDe` : nom, raison sociale, adresse, TVA, téléphone, Peppol) SANS la banque (IBAN, BIC). Le reste
+ * de la fiche (le mot de passe de la boîte mail, entre autres) n'est jamais lu. Une fiche d'un autre magasin : null.
+ */
+function rglFicheMagasin(array $s, int $shop): ?array
+{
+    if (isset($s['id']) && is_numeric($s['id']) && (int) $s['id'] !== $shop) { return null; }
+    $f = dmMagasinDe($s);
+    unset($f['iban'], $f['bic']);
+    return $f === [] ? null : $f;
+}
 function ep_reglages_profil(int $shop): array
 {
     if (($x = btqBonMagasin($shop, 'votre profil')) !== null) { return $x; }
     [$e, $x] = rglMoi($shop);
     if ($e === null) { return $x; }
     $magasin = null;
-    [$s] = rglLire('/shops/' . $shop, 'votre profil');
-    if (is_array($s)) { $magasin = dmMagasinDe(isset($s['shop']) && is_array($s['shop']) ? $s['shop'] : $s)['nom'] ?? null; }
-    return ['ok' => true, 'profil' => rglProfilDe($e) + ['magasin' => $magasin], 'langues' => RGL_LANGUES];
+    $fiche = null;
+    [$s] = rglLire('/shops/' . $shop . '?include=peppol_identifiers', 'votre profil');
+    if (is_array($s)) { $fiche = rglFicheMagasin(isset($s['shop']) && is_array($s['shop']) ? $s['shop'] : $s, $shop); $magasin = $fiche['nom'] ?? null; }
+    return ['ok' => true, 'profil' => rglProfilDe($e) + ['magasin' => $magasin], 'fiche' => $fiche, 'langues' => RGL_LANGUES];
 }
 function wr_reglages_profil_langue(array $b, int $shop): array
 {

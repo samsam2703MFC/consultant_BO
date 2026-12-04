@@ -748,6 +748,7 @@
   const HZ_STATUTS = [['new', 'Nouvelle'], ['reviewing', 'En analyse'], ['contacted', 'Contacté'], ['closed', 'Clôturée']];
   const HZ_MAIL = { sent: ['notification envoyée', 'pcl-hz-faible'], failed: ['notification non envoyée', 'pcl-hz-ko'], pending: ['notification en attente', 'pcl-hz-att'] };
   const hzCle = l => l.tfb ? 't' + l.tfb.id : 'c' + l.copie.id;
+  const hzNorm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   /** Les demandes hors zone, UN SEUL ENDROIT (03/12/2026, audit des doublons, doublon 2 ; Sam : « Un seul endroit :
    *  Livraison »). Chaque « Ma zone n'est pas dans la liste » des deux pages Livraison au bureau (atelierby.be, webshop),
    *  rangée à la boutique la plus proche choisie par le visiteur. La liste est celle de TF Buddy (l'original, lu avec le
@@ -760,14 +761,25 @@
     const B = st.b, Z = B.hz;
     const titre = n => `<div class="pcl-lien-titre">Demandes hors zone${n ? ` <span class="page-tabs__count">${nf(n)}</span>` : ''}</div>`;
     if (!Z) { return `<div class="pcl-tz">${titre(0)}<div class="pcl-aide">${B.hzErr ? 'Les demandes hors zone ne se lisent pas : ' + esc(B.hzErr) : 'Lecture des demandes hors zone…'}</div></div>`; }
-    const L = Z.lignes || [], O = L.filter(l => l.ouverte), F = L.filter(l => !l.ouverte), lu = Z.tfbuddy === 'ok';
+    const L = Z.lignes || [], O = L.filter(l => l.ouverte), lu = Z.tfbuddy === 'ok';
     const msg = B.hzMsg ? `<p class="pcl-hz-msg ${B.hzMsg.err ? 'error' : 'pcl-ok'}" style="margin:6px 0">${esc(B.hzMsg.err || B.hzMsg.texte)}</p>` : '';
     const etat = lu ? 'Le statut est celui de TF Buddy : il se change ici, sur la ligne, et s’y écrit.'
       : Z.tfbuddy === 'sans' ? `Le statut de traitement est dans TF Buddy, lu et changé avec le compte du magasin : <button type="button" class="linklike" data-act="tfb-connecter">le connecter</button>. En attendant, les copies du cockpit.`
       : esc(Z.texte || 'TF Buddy ne donne pas les demandes.') + ' En attendant, les copies du cockpit.';
     const tete = `${titre(O.length)}<div class="pcl-aide">Les bureaux qui ne trouvent pas leur zone sur une page Livraison au bureau et choisissent ce magasin comme le plus proche. ${etat}</div>`;
-    const voirF = F.length ? `<div class="pcl-pied"><button type="button" class="linklike" data-act="hz-fermees">${B.hzFermees ? 'masquer' : 'voir'} ${F.length > 1 ? 'les ' + nf(F.length) + ' demandes clôturées ou reprises' : 'la demande clôturée ou reprise'}</button></div>` : '';
-    if (!O.length && !(B.hzFermees && F.length)) { return `<div class="pcl-tz">${tete}${msg}${O.length || F.length ? '' : '<div class="pcl-aide">Aucune demande.</div>'}${voirF}</div>`; }
+    // Le filtre par statut, avec les nombres, et la recherche (04/12/2026, lot 4, confort 9 ; comme le panel TF Buddy) :
+    // ouvertes par défaut, chacun des quatre statuts de TF Buddy (quand sa liste est lue), toutes ; la recherche porte sur
+    // le code postal, la commune, la société et l'e-mail. Plus de lien « voir les clôturées » : le filtre le fait.
+    const f = B.hzF || '', q = hzNorm(B.hzQ);
+    const stDe = l => l.tfb && lu ? l.tfb.statut : null;
+    const nbS = k => L.filter(l => stDe(l) === k).length;
+    const parF = l => f === 'toutes' || (f === '' ? l.ouverte : stDe(l) === f);
+    const parQ = l => !q || hzNorm([l.cp, l.ville, l.societe, l.email].join(' ')).includes(q);
+    const lib = (t, n) => `${t} <span class="muted">${nf(n)}</span>`;
+    const filtres = L.length > 1 ? `<div class="pcl-filtres pcl-hz-filtres">${seg('hz-f', f, [['', lib('Ouvertes', O.length)]].concat(lu ? HZ_STATUTS.map(([k, n]) => [k, lib(n, nbS(k))]) : [], [['toutes', lib('Toutes', L.length)]]))}
+      <input id="pcl-hzq" type="search" placeholder="Code postal, commune, société, e-mail" value="${esc(B.hzQ || '')}" autocomplete="off" aria-label="Rechercher une demande hors zone"></div>` : '';
+    const V = L.filter(l => parF(l) && parQ(l));
+    if (!V.length) { return `<div class="pcl-tz">${tete}${msg}${filtres}<div class="pcl-aide">${L.length ? (q || f ? 'Aucune demande ne correspond.' : 'Aucune demande ouverte.') : 'Aucune demande.'}</div></div>`; }
     const km = v => v != null ? String(v).replace('.', ',') + ' km du magasin' : '';
     const occupe = l => B.hzBusy === hzCle(l) ? ' disabled' : '';
     // L'assistant crée le bureau avec le compte TF Buddy du magasin : comme « Ajouter un bureau », grisé sans lui.
@@ -800,8 +812,7 @@
         <td>${l.email ? `<a href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : '—'}${m ? `<span class="sub ${m[1]}">${m[0]}</span>` : ''}</td>
         <td>${statut(l)}</td><td class="num">${actions(l)}</td></tr>`;
     };
-    const V = O.concat(B.hzFermees ? F : []);
-    return `<div class="pcl-tz">${tete}${msg}<div class="table-scroll"><table class="ds-table pcl-table"><thead><tr><th>Reçue</th><th>Code postal · commune</th><th>Société</th><th>E-mail</th><th>Statut</th><th></th></tr></thead><tbody>${V.map(ligne).join('')}</tbody></table></div>${voirF}</div>`;
+    return `<div class="pcl-tz">${tete}${msg}${filtres}<div class="table-scroll"><table class="ds-table pcl-table"><thead><tr><th>Reçue</th><th>Code postal · commune</th><th>Société</th><th>E-mail</th><th>Statut</th><th></th></tr></thead><tbody>${V.map(ligne).join('')}</tbody></table></div></div>`;
   }
   /** Le statut de l'original, changé sur sa ligne : écrit dans TF Buddy, puis relu. */
   function hzStatut(id, v, sel) {
@@ -1757,7 +1768,7 @@
       case 'w-logo-retirer': B.w.logo = null; B.w.logoErr = null; rendre(); break;
       case 'geo-place': geoChoisir(a.dataset.cle, a.dataset.id); break;
       case 'dev-traitees': B.devTraitees = !B.devTraitees; rendre(); break;
-      case 'hz-fermees': B.hzFermees = !B.hzFermees; rendre(); break;
+      case 'hz-f': B.hzF = v; rendre(); break;
       case 'hz-creer': { const x = B.hz && B.hz.lignes.find(l => hzCle(l) === a.dataset.cle); if (!x) { break; }
         // L'assistant « Ajouter un bureau », pré-rempli de la demande ; la société se choisit seule si elle est déjà cliente.
         const w = nouvelAssistant({});
@@ -1819,6 +1830,7 @@
     if (t.id === 'pcl-pq') { st.p.q = t.value; clearTimeout(tRech); tRech = setTimeout(() => lireParticuliers(), 300); return; }
     if (t.id === 'pcl-eq') { st.e.q = t.value; rendre(); return; }
     if (t.id === 'pcl-bq') { st.b.q = t.value; rendre(); return; }
+    if (t.id === 'pcl-hzq') { if (ev.type === 'input') { st.b.hzQ = t.value; rendre(); } return; }   // pas au « change » d'un blur : il arrive pendant le rendu
     if (t.dataset && t.dataset.hzStatut !== undefined) { if (ev.type === 'change') { hzStatut(+t.dataset.id, t.value, t); } return; }
     if (t.dataset && t.dataset.lienShop !== undefined && ev.type === 'change') { st.b.lienShop = t.value; st.b.lienCopie = null; rendre(); return; }
     if (t.dataset && t.dataset.logo && ev.type === 'change') { logoLire(t.files && t.files[0]); return; }

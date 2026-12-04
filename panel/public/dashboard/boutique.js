@@ -25,11 +25,13 @@
   const JOURS_L = { 1: 'lundi', 2: 'mardi', 3: 'mercredi', 4: 'jeudi', 5: 'vendredi', 6: 'samedi', 7: 'dimanche' };
   const MODES = { collect: ['retrait', 'Retrait sur place', 'le retrait'], delivery: ['livraison', 'Livraison', 'la livraison'] };
   const CIBLES = [['product', 'Produit', 'produits'], ['category', 'Catégorie', 'categories'], ['category_group', 'Groupe de catégories', 'groupes']];
+  const FUSEAU_REGIONS = { Europe: 'Europe', Africa: 'Afrique', America: 'Amérique', Antarctica: 'Antarctique', Arctic: 'Arctique', Asia: 'Asie', Atlantic: 'Atlantique',
+    Australia: 'Australie', Indian: 'Océan Indien', Pacific: 'Pacifique', UTC: 'Temps universel' };
   const STRIPE = { not_started: ['Non connecté', 'cai-faible'], pending: ['Configuration ou vérification en cours', 'cai-att'], ready: ['Compte prêt', 'cai-ok'],
     restricted: ['Compte limité', 'cai-ko'], unavailable: ['Indisponible', 'cai-faible'] };
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'reglages', onOnglet: null,
-    D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, confirme: false, relance: false, stripe: null };
+    D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, rsQ: '', confirme: false, relance: false, stripe: null, copie: null };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -119,8 +121,14 @@
   function blocFuseau(D) {
     const z = st.B.fuseau;
     const L = D.fuseaux.includes(z) ? D.fuseaux : [z].concat(D.fuseaux);
+    // Toutes les zones (04/12/2026, lot 4, confort 12), rangées par région dans l'ordre reçu (Europe d'abord).
+    const R = [];
+    L.forEach(x => { const r = x.includes('/') ? x.split('/')[0] : 'Autres'; let g = R.find(y => y[0] === r); if (!g) { g = [r, []]; R.push(g); } g[1].push(x); });
+    // « Europe · Brussels », « Amérique · Toronto » : la région reste lisible quand la liste est fermée.
+    const opt = x => { const r = x.includes('/') ? x.split('/')[0] : ''; const v = (r ? x.slice(x.indexOf('/') + 1) : x).replace(/_/g, ' ').replace(/\//g, ' / ');
+      return `<option value="${esc(x)}"${x === z ? ' selected' : ''}>${esc(r ? (FUSEAU_REGIONS[r] || r) + ' · ' + v : v)}</option>`; };
     return bloc('fuseau', 'Fuseau horaire', D.fuseauLu ? '' : '<span class="cai-att">Pas encore enregistré</span>',
-      `<div class="btq-f"><select class="cai-date" data-b="fuseau" aria-label="Fuseau horaire du magasin">${L.map(x => `<option value="${esc(x)}"${x === z ? ' selected' : ''}>${esc(x.replace('_', ' '))}</option>`).join('')}</select>
+      `<div class="btq-f"><select class="cai-date" data-b="fuseau" aria-label="Fuseau horaire du magasin">${R.map(([r, X]) => `<optgroup label="${esc(FUSEAU_REGIONS[r] || r)}">${X.map(opt).join('')}</optgroup>`).join('')}</select>
         <span class="cai-aide">Les horaires de la boutique sont à l’heure locale du magasin.</span></div>${pied('fuseau', 'Enregistrer le fuseau')}`);
   }
   function blocExceptions() {
@@ -153,17 +161,33 @@
       ${pied('remises', 'Enregistrer les réductions')}`;
     return bloc('remises', 'Réductions par jour de retrait', n ? `<span class="cai-ok">${n} jour${n > 1 ? 's' : ''} avec réduction</span>` : '<span class="cai-faible">Aucune réduction</span>', corps);
   }
+  const rsNorm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  /** La recherche dans la liste des éléments, appliquée sur place (le champ garde le curseur ; pas de nouveau rendu). */
+  function rsFiltrer(champ) {
+    st.rsQ = champ.value;
+    const q = rsNorm(st.rsQ), sel = st.el.querySelector('[data-rs="cible"]');
+    if (!sel) { return; }
+    let n = 0, seul = null;
+    Array.from(sel.options).forEach(o => { if (!o.value) { return; } const vu = q === '' || rsNorm(o.textContent).includes(q) || o.selected; o.hidden = !vu; if (vu) { n++; seul = o; } });
+    // Un seul élément correspond : il est choisi.
+    if (q !== '' && n === 1 && seul && !seul.selected) { seul.selected = true; garder(); }
+  }
   function blocRestrictions(D) {
     const K = D.restrictions;
     if (!K) { return bloc('restrictions', 'Restrictions de retrait', '', '<p class="cai-aide cai-ko">TF Buddy ne rend pas les restrictions de retrait. Relisez dans un instant.</p>', true); }
     const f = st.rs || { id: null, type: 'product', cible: '', heure: '', creneau: '' };
     const liste = (CIBLES.find(c => c[0] === f.type) || CIBLES[0])[2];
+    // Chercher dans la liste (04/12/2026, lot 4, confort 16 : des centaines de produits) : le champ ne retient que les
+    // options qui contiennent le texte, sans accents ni casse ; l'élément choisi reste visible.
+    const Lc = K[liste] || [], q = rsNorm(st.rsQ);
+    const cache = x => q !== '' && !rsNorm(x.nom).includes(q) && String(x.id) !== String(f.cible);
+    const chercher = Lc.length > 12 ? `<input type="search" class="cai-date btq-rs-q" data-champ="rsq" value="${esc(st.rsQ)}" placeholder="Chercher parmi ${Lc.length}…" aria-label="Chercher un élément" autocomplete="off">` : '';
     const lignes = K.liste.map(r => `<tr${f.id === r.id ? ' class="cai-ouv"' : ''}><td>${esc(r.typeNom)}</td><td>${esc(r.nom)}</td><td class="num">${esc(r.heure || '—')}</td><td>${esc(r.creneauNom || '—')}</td>
       <td class="cai-act">${st.rsSuppr === r.id ? `<span class="cai-ko">Supprimer ?</span><button type="button" class="linklike" data-act="rs-suppr-oui" data-id="${r.id}">Oui</button><button type="button" class="linklike" data-act="rs-suppr-non">Non</button>`
         : `<button type="button" class="linklike" data-act="rs-modif" data-id="${r.id}">Modifier</button><button type="button" class="linklike" data-act="rs-suppr" data-id="${r.id}">Supprimer</button>`}</td></tr>`).join('');
     const form = `<div class="btq-rs-form">
       <label class="btq-f"><span class="cai-lab">Type</span><select class="cai-date" data-rs="type">${CIBLES.map(([k, l]) => `<option value="${k}"${k === f.type ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label class="btq-f btq-rs-cible"><span class="cai-lab">Élément</span><select class="cai-date" data-rs="cible"><option value="">Choisir…</option>${(K[liste] || []).map(x => `<option value="${x.id}"${String(x.id) === String(f.cible) ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></label>
+      <div class="btq-f btq-rs-cible"><span class="cai-lab">Élément</span><span class="btq-rs-choix">${chercher}<select class="cai-date" data-rs="cible" aria-label="Élément"><option value="">Choisir…</option>${Lc.map(x => `<option value="${x.id}"${String(x.id) === String(f.cible) ? ' selected' : ''}${cache(x) ? ' hidden' : ''}>${esc(x.nom)}</option>`).join('')}</select></span></div>
       <label class="btq-f"><span class="cai-lab">Heure limite</span><input type="time" class="cai-date btq-h" data-rs="heure" value="${esc(f.heure)}"></label>
       <label class="btq-f"><span class="cai-lab">Premier créneau du lendemain</span><select class="cai-date" data-rs="creneau"><option value="">Choisir…</option>${K.creneaux.map(x => `<option value="${x.id}"${String(x.id) === String(f.creneau) ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></label>
       </div>`;
@@ -220,6 +244,14 @@
     if (D.aCompleter) { notes.push('<p class="cai-aide cai-att">Stripe demande des informations supplémentaires : poursuivez la configuration pour les compléter.</p>'); }
     if (D.raison) { notes.push(`<p class="cai-aide cai-ko">${esc(maj(D.raison))}.</p>`); }
     if (D.reprise) { notes.push(`<p class="cai-aide cai-att">Que faire ensuite : ${esc(D.reprise.raison || 'actualisez le statut')}.${D.reprise.reference ? ` <span class="cai-faible">Référence à donner à l’administrateur : ${esc(D.reprise.reference)}.</span>` : ''}</p>`); }
+    // « Copier les détails pour le support » (04/12/2026, lot 4, confort 14) : le résumé limité que compose le serveur
+    // (magasin, environnement, référence, état, raison), seulement quand il y a quelque chose à reprendre, comme au panel.
+    if (D.support) {
+      const c = st.copie;
+      notes.push(`<p class="cai-aide btq-support"><button type="button" class="linklike" data-act="stripe-copier">Copier les détails pour le support</button>
+        ${c === 'ok' ? '<span class="cai-ok">Copiés : transmettez-les à l’administrateur de TF Buddy.</span>' : '<span class="cai-faible">sans clé ni mot de passe ; la copie n’envoie rien</span>'}</p>
+        ${c === 'manuel' ? `<textarea class="cai-date btq-support-t" rows="5" readonly aria-label="Détails pour le support">${esc(D.support)}</textarea><p class="cai-aide cai-att">La copie automatique n’a pas marché : sélectionnez le texte et copiez-le.</p>` : ''}`);
+    }
     const relancer = D.reprise && /reject|rejet/i.test(D.reprise.type || '');
     const connecter = D.peutConnecter ? `<div class="btq-stripe-go">
         <label class="cai-case"><input type="checkbox" data-champ="confirme"${st.confirme ? ' checked' : ''}> Je confirme représenter le vendeur indiqué et connecter son compte pour recevoir les paiements de ce magasin.</label>
@@ -310,7 +342,7 @@
     if (b === 'restrictions') {
       const f = st.rs || {};
       return ecrire(b, '/dashboard/boutique/restriction', { id: f.id || null, type: f.type || 'product', cible: f.cible ? +f.cible : null, heure: f.heure, creneau: f.creneau ? +f.creneau : null },
-        r => { st.rs = null; if (r.restrictions && st.D.reglages) { st.D.reglages.restrictions = r.restrictions; } else { relireBloc('restrictions'); } });
+        r => { st.rs = null; st.rsQ = ''; if (r.restrictions && st.D.reglages) { st.D.reglages.restrictions = r.restrictions; } else { relireBloc('restrictions'); } });
     }
   }
   function supprimerRestriction(id) {
@@ -336,7 +368,7 @@
         throw new Error('TF Buddy n’a pas rendu une adresse de Stripe.');
       }
       const D = Object.assign({}, r); delete D.texte;
-      st.D.paiements = D; st.msg = { texte: r.texte || 'Statut relu chez Stripe.' };
+      st.D.paiements = D; st.copie = null; st.msg = { texte: r.texte || 'Statut relu chez Stripe.' };
     }).catch(e => { st.msg = { err: e.message }; if (e.corps && e.corps.refus) { st.D.paiements = e.corps; } })
       .finally(() => { delete st.occ.stripe; rendre(); });
   }
@@ -362,19 +394,27 @@
         garder();
         const k = a.dataset.mode, m = st.B[k], d0 = mn(m.debut), d1 = mn(m.fin), du = +m.duree;
         if (d0 == null || d1 == null || d0 >= d1 || !(du >= 5 && du <= 1440)) { st.bmsg[k] = { err: 'indiquez des horaires valables et une durée de 5 à 1440 minutes' }; rendre(); break; }
-        const L = []; for (let t = d0; t + du <= d1 && L.length < 288; t += du) { L.push({ debut: hm(t), fin: hm(t + du) }); }
+        // Comme le panel (04/12/2026, lot 4, confort 13) : le dernier créneau s'arrête à l'heure de fin.
+        const L = []; for (let t = d0; t < d1 && L.length < 288; t += du) { L.push({ debut: hm(t), fin: hm(Math.min(t + du, d1)) }); }
         m.creneaux = L; st.bmsg[k] = { texte: L.length + ' créneau' + (L.length > 1 ? 'x' : '') + ' préparé' + (L.length > 1 ? 's' : '') + ' : vérifiez, puis enregistrez' };
         rendre(); break;
       }
       case 'ex-ajout': garder(); st.B.exceptions.push({ date: '', type: 'closed', motif: '', retrait: null, retraitDebut: '', retraitFin: '', livraison: null, livraisonDebut: '', livraisonFin: '' }); delete st.bmsg.exceptions; rendre(); break;
       case 'ex-ote': garder(); st.B.exceptions.splice(+a.dataset.i, 1); delete st.bmsg.exceptions; rendre(); break;
       case 'rs-modif': { garder(); const r = st.D.reglages.restrictions.liste.find(x => x.id === +a.dataset.id); if (r) { st.rs = { id: r.id, type: r.type, cible: String(r.cible), heure: r.heure || '', creneau: String(r.creneau || '') }; st.rsSuppr = null; delete st.bmsg.restrictions; rendre(); } break; }
-      case 'rs-annuler': st.rs = null; delete st.bmsg.restrictions; rendre(); break;
+      case 'rs-annuler': st.rs = null; st.rsQ = ''; delete st.bmsg.restrictions; rendre(); break;
       case 'rs-suppr': garder(); st.rsSuppr = +a.dataset.id; rendre(); break;
       case 'rs-suppr-non': garder(); st.rsSuppr = null; rendre(); break;
       case 'rs-suppr-oui': supprimerRestriction(+a.dataset.id); break;
       case 'mail-test': mailTest(); break;
       case 'stripe': stripe(v); break;
+      case 'stripe-copier': {
+        const t = st.D.paiements && st.D.paiements.support;
+        if (!t) { break; }
+        const fait = ok => { st.copie = ok ? 'ok' : 'manuel'; rendre(); if (!ok) { const x = st.el.querySelector('.btq-support-t'); if (x) { x.focus(); x.select(); } } };
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(() => fait(true), () => fait(false)); } else { fait(false); }
+        break;
+      }
     }
   }
   function saisie(ev) {
@@ -384,7 +424,8 @@
       if (ev.type === 'change' && /(\.actif|\.type|\.jour|^exceptions\.\d+\.(retrait|livraison))$/.test(t.dataset.b)) { rendre(true); }
       return;
     }
-    if (t.dataset && t.dataset.rs) { if (ev.type === 'change' && t.dataset.rs === 'type') { garder(); st.rs.cible = ''; rendre(); } return; }
+    if (t.dataset && t.dataset.champ === 'rsq') { if (ev.type === 'input') { rsFiltrer(t); } return; }
+    if (t.dataset && t.dataset.rs) { if (ev.type === 'change' && t.dataset.rs === 'type') { garder(); st.rs.cible = ''; st.rsQ = ''; rendre(); } return; }
     const c = t.dataset && t.dataset.champ;
     if (!c) { return; }
     if (ev.type !== 'change') { return; }
@@ -399,7 +440,7 @@
       st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet;
       const neuf = !st.el || st.shop !== String(shop);
       if (neuf) {
-        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, confirme: false, relance: false });
+        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, rsQ: '', confirme: false, relance: false, copie: null });
         st.el = document.createElement('div'); st.el.className = 'btq-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('change', saisie); st.el.addEventListener('input', saisie);
       }

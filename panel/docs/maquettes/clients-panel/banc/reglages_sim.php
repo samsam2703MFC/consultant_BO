@@ -31,7 +31,7 @@ function bancRglDepart(): array
             'bc' => $type === 'invoice' ? 'compta@exemple.be' : '', 'bcc' => ''];
     };
     $M = []; $id = 300;
-    foreach (['invoice', 'offer', 'material_order', 'soft_payment_reminder', 'hard_payment_reminder'] as $t) { foreach (['fr', 'nl', 'en'] as $l) { $M[] = $modele(++$id, $t, $l); } }
+    foreach (['invoice', 'offer', 'material_order', 'soft_payment_reminder', 'hard_payment_reminder'] as $t) { foreach (['fr', 'nl', 'en', 'pl'] as $l) { $M[] = $modele(++$id, $t, $l); } }
     // Le modèle d'un autre magasin (le même type) : l'écran ne doit jamais le lire ni l'écrire.
     $M[] = ['id' => 999, 'id_shop' => 5, 'email_type' => 'invoice', 'locale' => 'fr', 'subject' => 'LEURRE autre magasin', 'body' => 'LEURRE', 'franchisor_additional_body' => '', 'franchisee_additional_body' => 'LEURRE', 'bc' => 'leurre@exemple.be', 'bcc' => ''];
     $fac = static fn (string $sid, string $le, float $m, string $st, string $pkg = 'sklep', string $ext = '3') => ['package_code' => $pkg, 'external_id' => $ext, 'stripe_invoice_id' => $sid,

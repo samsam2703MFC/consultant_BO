@@ -117,6 +117,8 @@ if ($chemin === '/banc/assistance-raz') { bancAstEtat(bancAstDepart()); @unlink(
 if ($chemin === '/banc/campagnes-raz') { bancCpgEtat(bancCpgDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/hors-zone-raz') { bancHzEtat(bancHzDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/boutique-raz') { bancBtqEtat(bancBtqDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
+// Stripe à reprendre (04/12/2026, lot 4, « Copier les détails pour le support ») : le compte demande des informations, avec une référence FICTIVE.
+if ($chemin === '/banc/boutique-stripe-reprise') { $E = bancBtqEtat(); $E['stripe']['status'] = 'restricted'; $E['stripe']['recovery'] = ['kind' => 'account', 'reason' => 'stripe_requirements_due', 'reference' => 'rec_banc_0042']; bancBtqEtat($E); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/offres-raz') { bancOffEtat(bancOffDepart()); @unlink(sys_get_temp_dir() . '/banc-offres-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/clients-raz') { bancCliEtat(bancCliDepart()); @unlink(sys_get_temp_dir() . '/banc-clients-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 // Les documents des bureaux (affiche, cartes, brochure, réimpression ; 04/12/2026) : clients_sim.php.

@@ -174,11 +174,15 @@ $GLOBALS['rep']['GET /shops/3/email-templates?type=offer&locale=nl'] = $ok200($m
 $GLOBALS['rep']['GET /shops/3/email-templates?type=hard_payment_reminder&locale=nl'] = $ok200(['template' => $mod(314, 'hard_payment_reminder', 'nl')]);
 $x = get('/dashboard/reglages/modeles');
 verifie('modèle : facture en français par défaut, sans identifiant', $x['ok'] && $x['modele']['type'] === 'invoice' && $x['modele']['langue'] === 'fr' && !isset($x['modele']['id']) && $x['modele']['complement'] === 'Merci');
-verifie('modèle : ni mot de passe, types et langues', propre($x) && count($x['types']) === 5 && array_keys($x['langues']) === ['fr', 'nl', 'en']);
+verifie('modèle : ni mot de passe, types et langues (polonais compris, lot 4)', propre($x) && count($x['types']) === 5 && array_keys($x['langues']) === ['fr', 'nl', 'en', 'pl']);
 verifie('modèle enveloppé : relance ferme en néerlandais', get('/dashboard/reglages/modeles', ['type' => 'hard_payment_reminder', 'langue' => 'nl'])['modele']['type'] === 'hard_payment_reminder');
 verifie('TF Buddy rend un autre type : 502', !(get('/dashboard/reglages/modeles', ['type' => 'offer', 'langue' => 'nl'])['ok'] ?? true) && http_response_code() === 502);
 verifie('type ou langue inconnus : 422 sans appel', !(get('/dashboard/reglages/modeles', ['type' => 'pirate'])['ok'] ?? true) && http_response_code() === 422 && $GLOBALS['envois'] === []
-    && !(get('/dashboard/reglages/modeles', ['langue' => 'pl'])['ok'] ?? true) && $GLOBALS['envois'] === []);
+    && !(get('/dashboard/reglages/modeles', ['langue' => 'de'])['ok'] ?? true) && $GLOBALS['envois'] === []);
+// Lot 4 (04/12/2026, confort 15) : le modèle en polonais, lu comme les autres (`locale=pl`).
+$GLOBALS['rep']['GET /shops/3/email-templates?type=invoice&locale=pl'] = $ok200($mod(320, 'invoice', 'pl'));
+$x = get('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'pl']);
+verifie('modèle en polonais : lu par locale=pl', $x['ok'] && $x['modele']['langue'] === 'pl' && envoyes('GET')[0][2] === '/shops/3/email-templates?type=invoice&locale=pl');
 $GLOBALS['rep']['PATCH /email-templates/301'] = [204, null];
 $x = post('/dashboard/reglages/modeles', ['type' => 'invoice', 'langue' => 'fr', 'id' => 999, 'cc' => 'compta@exemple.be', 'cci' => '', 'complement' => "Merci <b>!\nÉchéance : [[ due_date ]]",
     'objet' => 'PIRATE', 'franchisor_additional_body' => 'PIRATE', 'email_type' => 'offer']);
@@ -233,10 +237,16 @@ verifie('modèle relu sans identifiant : 502, rien écrit', !(post('/dashboard/r
 echo "\nMon profil\n";
 $moi = ['id' => 57, 'id_shop' => 3, 'name' => 'Sandra', 'surname' => 'Exemple', 'lang_code' => 'fr', 'pin' => '4321', 'password' => 'LEURRE', 'refresh_token' => 'LEURRE', 'money_per_hour' => 'LEURRE'];
 $GLOBALS['rep']['GET /employees/57?include=positions,competencies'] = $ok200($moi);
-$GLOBALS['rep']['GET /shops/3'] = $ok200(['shop' => ['name' => 'Atelier Exemple', 'email_password' => 'LEURRE', 'bank_iban' => 'BE00 0000 0000 0000']]);
+// La fiche du magasin (lot 4, confort 11) : lue avec ses identifiants Peppol, par la liste blanche des documents, sans la banque.
+$GLOBALS['rep']['GET /shops/3?include=peppol_identifiers'] = $ok200(['shop' => ['id' => 3, 'name' => 'Atelier Exemple', 'billing_name' => 'SRL Exemple', 'street' => 'rue de l’Exemple', 'street_num' => '12',
+    'zip' => '6041', 'city' => 'Gosselies', 'full_tax_number' => 'BE0000000097', 'phone' => '+32 71 00 00 00', 'email_password' => 'LEURRE', 'bank_iban' => 'BE00 0000 0000 0000', 'bank_swift' => 'GEBABEBB',
+    'peppol_identifiers' => [['identifier' => '0208:0000000097', 'is_active' => 1]]]]);
 $x = get('/dashboard/reglages/profil');
 verifie('profil : la personne connectée et son magasin', $x['ok'] && $x['profil']['id'] === 57 && $x['profil']['magasin'] === 'Atelier Exemple');
-verifie('profil : ni PIN, ni mot de passe, ni jeton, ni taux, ni fiche du magasin', propre($x) && !str_contains(json_encode($x), 'BE00'));
+verifie('profil : ni PIN, ni mot de passe, ni jeton, ni taux, ni banque', propre($x) && !str_contains(json_encode($x), '0000 0000') && !str_contains(json_encode($x), 'GEBA') && !str_contains(json_encode($x), 'LEURRE'));
+verifie('fiche du magasin : nom, raison sociale, adresse, TVA, téléphone, Peppol', ($x['fiche'] ?? null) === ['nom' => 'Atelier Exemple', 'raison' => 'SRL Exemple', 'adresse' => 'rue de l’Exemple 12',
+    'cpVille' => '6041 Gosselies', 'tva' => 'BE0000000097', 'tel' => '+32 71 00 00 00', 'peppol' => '0208:0000000097']);
+verifie('fiche d’un autre magasin : pas montrée', rglFicheMagasin(['id' => 5, 'name' => 'Autre'], 3) === null && rglFicheMagasin(['bank_iban' => 'BE00', 'email_password' => 'x'], 3) === null);
 $GLOBALS['rep']['GET /employees/57?include=positions,competencies'] = $ok200($moi + ['id_shop' => 5]);
 $GLOBALS['rep']['GET /employees/57?include=positions,competencies'][1]['data']['id_shop'] = 5;
 verifie('personne d’un autre magasin : 403', !(get('/dashboard/reglages/profil')['ok'] ?? true) && http_response_code() === 403);

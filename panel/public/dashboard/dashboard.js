@@ -8340,7 +8340,7 @@
         { k: 'rg-matieres', ic: 'modele', nom: 'Commande de matières', desc: 'l’e-mail d’une commande au fournisseur', aller: ['reglages', { onglet: 'modeles', modele: 'material_order' }] },
         { k: 'rg-relances', ic: 'modele', nom: 'Relances', desc: 'les rappels de paiement, aimable et ferme', aller: ['reglages', { onglet: 'modeles', modele: 'soft_payment_reminder' }] }]],
       ['Compte', [
-        { k: 'rg-profil', ic: 'personne', nom: 'Mon profil', desc: 'mes coordonnées, ma langue, mon PIN', aller: ['reglages', { onglet: 'profil' }] },
+        { k: 'rg-profil', ic: 'personne', nom: 'Mon profil', desc: 'mes coordonnées et celles du magasin, ma langue, mon PIN', aller: ['reglages', { onglet: 'profil' }] },
         { k: 'rg-abonnement', ic: 'carte', nom: 'Abonnement', desc: 'la licence TF Buddy du magasin, ses factures', aller: ['reglages', { onglet: 'abonnement' }] }]],
       ['Cet appareil', [
         { k: 'alertes', ic: 'cloche', nom: 'Alertes de stock', desc: alerteKo ? (S.pushMotif || 'indisponibles sur cet appareil') : 'une notification quand une référence passe sous son minimum',

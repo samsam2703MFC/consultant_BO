@@ -248,6 +248,14 @@
   }
 
   /* ── Mon profil ─────────────────────────────────────────────────────────────────────────────── */
+  /** La fiche du magasin dans TF Buddy, en lecture (04/12/2026, lot 4, confort 11) : ce que le serveur laisse passer
+   *  (liste blanche des documents, sans la banque ni le mot de passe de la boîte mail), les lignes présentes seulement. */
+  function ficheMagasin(F) {
+    if (!F) { return ''; }
+    const L = [['Nom', F.nom], ['Raison sociale', F.raison !== F.nom ? F.raison : ''], ['Adresse', [F.adresse, F.cpVille].filter(Boolean).join(', ')], ['TVA', F.tva], ['Téléphone', F.tel], ['Peppol', F.peppol]].filter(x => x[1]);
+    return `<section class="card rgl-carte"><h3 class="rgl-h">Le magasin</h3><table class="rgl-t rgl-fiche"><tbody>${L.map(([l, v]) => `<tr><th>${l}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
+      <p class="cai-aide">La fiche du magasin dans TF Buddy, en lecture : l’émetteur de vos factures et documents.</p></section>`;
+  }
   function pageProfil(D) {
     const P = D.profil;
     const ligne = (l, v) => `<tr><th>${l}</th><td>${v ? esc(v) : '<span class="cai-faible">—</span>'}</td></tr>`;
@@ -263,13 +271,13 @@
         <h3 class="rgl-h">Langue de TF Buddy</h3>
         <div class="rgl-ligne"><select class="cai-sel" data-f="langue" aria-label="Langue de TF Buddy"${dis()}>${Object.entries(D.langues).map(([k, l]) => `<option value="${k}"${k === st.f.langue ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
           <button type="button" class="btn btn--primary${occupe('langue')}" data-act="langue-ok"${dis()}${st.f.langue && st.f.langue !== P.langue ? '' : ' disabled'}>Enregistrer</button></div></section>
-      <section class="card rgl-carte"><h3 class="rgl-h">Changer mon PIN</h3>
+      <div>${ficheMagasin(D.fiche)}<section class="card rgl-carte"><h3 class="rgl-h">Changer mon PIN</h3>
         <form class="rgl-pin" data-form="pin" autocomplete="off">
           <label class="rgl-champ"><span class="cai-lab">PIN actuel</span><input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" data-f="pin" data-v="actuel" autocomplete="current-password"${dis()}></label>
           <label class="rgl-champ"><span class="cai-lab">Nouveau PIN</span><input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" data-f="pin" data-v="nouveau" autocomplete="new-password"${dis()}></label>
           <label class="rgl-champ"><span class="cai-lab">Confirmer le nouveau PIN</span><input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" data-f="pin" data-v="confirmation" autocomplete="new-password"${dis()}></label>
           <p class="cai-aide">Quatre chiffres, ni suite ni chiffres identiques. Vos autres sessions TF Buddy se ferment ; celle-ci continue.</p>
-          <div class="cai-acts"><button type="submit" class="btn btn--primary${occupe('pin')}"${dis()}${pinOk ? '' : ' disabled'}>Changer le PIN</button></div></form></section></div>
+          <div class="cai-acts"><button type="submit" class="btn btn--primary${occupe('pin')}"${dis()}${pinOk ? '' : ' disabled'}>Changer le PIN</button></div></form></section></div></div>
       <section class="card rgl-carte"><h3 class="rgl-h">Mes postes</h3>${P.postes.length ? `<table class="rgl-t"><thead><tr><th>Poste</th><th>Niveau</th><th>Description</th></tr></thead><tbody>${P.postes.map(p => `<tr><td>${esc(p.nom)}</td><td>${esc(p.niveau || '—')}</td><td class="cai-faible">${esc(p.description || '—')}</td></tr>`).join('')}</tbody></table>` : '<p class="cai-faible rgl-p">Aucun poste.</p>'}</section>
       <section class="card rgl-carte"><div class="rgl-ligne rgl-entre"><h3 class="rgl-h">Mes compétences <span class="cai-faible">${P.competences.length}</span></h3>${P.competences.length > 5 ? `<input type="search" class="cai-q" data-f="comp-q" placeholder="Chercher une compétence" value="${esc(st.compQ)}">` : ''}</div>
         ${C.length ? `<table class="rgl-t"><thead><tr><th>Compétence</th><th>Catégorie</th><th>Vérification</th><th>Depuis le</th></tr></thead><tbody>${C.map(c => `<tr><td>${esc(c.nom)}</td><td>${esc(c.categorie || '—')}${c.sousCategorie ? `<div class="cai-faible">${esc(c.sousCategorie)}</div>` : ''}</td><td>${esc(c.verification || '—')}</td><td>${esc(date(c.le))}</td></tr>`).join('')}</tbody></table>` : `<p class="cai-faible rgl-p">${P.competences.length ? 'Aucune compétence ne correspond.' : 'Aucune compétence validée.'}</p>`}</section>`;
