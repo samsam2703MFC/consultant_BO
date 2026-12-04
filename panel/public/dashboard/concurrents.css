@@ -38,6 +38,8 @@
 .cnq-ong{margin:0}
 .cnq-form-nv p.lg{grid-column:1/-1;font-size:12px}
 .cnq-form-el label.lg2{grid-column:span 2}
+/* Ma catégorie, mon produit, l'unité et la taille d'un prix (audit fonctionnel du 04/12/2026, 7) : la note, sur toute la ligne */
+.cnq-form-el label.lg3{grid-column:1/-1}
 .cnq-barre{flex-wrap:wrap}
 .cnq-barre label{display:flex;align-items:center;gap:6px;font-size:12px}
 .cnq-barre .input{padding:6px 9px;font-size:12.5px;border:1px solid var(--line);border-radius:8px;background:#fff;font-family:inherit;color:var(--ink)}

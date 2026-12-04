@@ -132,6 +132,9 @@ table.ach-mini tr.ach-sous input { width: 100%; font-size: 12px; }
 table.ach-mini .ach-u-sel { width: auto; margin-left: 6px; }
 .ach-nf { margin: 8px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
 .ach-nf .ach-ligne { flex-wrap: wrap; gap: 8px 12px; margin-bottom: 6px; }
+/* Une case à cocher dans une fenêtre (« mettre aussi le stock à jour ») : sans le cadre des champs. */
+.ach-case { margin: 0 0 8px; color: var(--ink); }
+.ach-case input[type="checkbox"] { width: 15px; height: 15px; padding: 0; margin: 0; }
 /* La livraison libre, ligne par ligne : la fenêtre s'élargit, les champs se serrent. */
 .ach-fen .confirm__box.ach-fen-l:has(.ach-libre) { width: min(1120px, 100%); }
 table.ach-libre td { padding: 6px; vertical-align: top; }

@@ -102,7 +102,9 @@ require __DIR__ . '/../src/equipe.php';
 require __DIR__ . '/../src/equipe_fiche.php';
 require __DIR__ . '/../src/equipe_absences.php';
 
-// Le compte TF Buddy du magasin (04/12/2026 : supprimer une note s'écrit avec lui seul, `btqBonMagasin`, `tfaMagasin`).
+// Le compte TF Buddy du magasin (04/12/2026 : supprimer une note s'écrit avec lui seul, `btqBonMagasin`, `tfaMagasin` ;
+// puis toutes les écritures de Mon équipe, audit fonctionnel, 7, Différent 2). `rep` null : la réponse que règle
+// PanelApi::$code (201 rend un numéro, 77), comme le panel en doublure des écritures d'avant.
 $MAG = ['jeton' => null, 'charge' => ['sub' => 13, 'id_shop' => 1], 'rep' => [200, ['success' => true]], 'appels' => []];
 function tfbmJeton(): ?string { return $GLOBALS['MAG']['jeton']; }
 function tfbmCharge(string $j): ?array { return $GLOBALS['MAG']['charge']; }
@@ -110,9 +112,14 @@ function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['MAG']['jeton'] === null) { return null; }
     $GLOBALS['MAG']['appels'][] = [$m, $p, $b];
+    if ($GLOBALS['MAG']['rep'] === null) {
+        $c = PanelApi::$code;
+        return ['code' => $c, 'corps' => $c === 201 ? ['inserted_id' => 77] : null, 'erreur' => $c >= 300 ? 'HTTP ' . $c : ($c === 0 ? 'délai dépassé' : null), 'compte' => 'magasin'];
+    }
     return ['code' => $GLOBALS['MAG']['rep'][0], 'corps' => $GLOBALS['MAG']['rep'][1], 'erreur' => null, 'compte' => 'magasin'];
 }
 require __DIR__ . '/../src/boutique_tfb.php';
+require __DIR__ . '/../src/clients_panel.php';   // pclRefus : un refus de droits de TF Buddy (tfaEcrireMagasin)
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -153,16 +160,18 @@ verifie('une source vide reste vide, pas couverte', eqpCarte(1, [], [], [])['res
 verifie('un sans-poste compté', $c['resume']['sansPoste'] === 1);
 
 echo "Les postes d'une personne\n";
+// Les écritures de Mon équipe partent avec le compte TF Buddy du magasin 1 (le jeton du magasin, `id_shop` 1).
+$MAG['jeton'] = 'j'; $MAG['rep'] = null; $MAG['appels'] = [];
 PanelApi::$reponses = ['/shops/1/employees?include=positions' => $employes, '/operational-framework/workstations' => $postes, '/shops/1/products/available' => $produits];
 $CORPS = ['shop' => 1, 'employe' => 10, 'postes' => [4, 4], 'attendus' => [2, 1]];
 $r = wr_equipe_postes();
-verifie('l’écriture ne porte que des identifiants validés, sans doublon', PanelApi::$ecrits === [['PUT', '/employees/10/workstations', ['workstation_ids' => [4]]]], json_encode(PanelApi::$ecrits));
+verifie('l’écriture ne porte que des identifiants validés, sans doublon', $MAG['appels'] === [['PUT', '/employees/10/workstations', ['workstation_ids' => [4]]]], json_encode($MAG['appels']));
 verifie('la carte relue revient avec ok', !empty($r['ok']) && isset($r['resume']));
 verifie('le journal dit les postes', ($JOURNAL[0] ?? '') === 'Postes de Anna Lambert : Décor', json_encode($JOURNAL));
 $CORPS = ['shop' => 1, 'employe' => 10, 'postes' => [], 'attendus' => [1, 2]];
 wr_equipe_postes();
-verifie('une liste vide retire les postes', PanelApi::$ecrits[1][2]['workstation_ids'] === []);
-$avant = count(PanelApi::$ecrits);
+verifie('une liste vide retire les postes', $MAG['appels'][1][2]['workstation_ids'] === []);
+$avant = count($MAG['appels']);
 foreach ([true, '1', 0, -1, 1.5, [], null] as $x) {
     $CORPS = ['shop' => 1, 'employe' => 10, 'postes' => [$x], 'attendus' => [1, 2]];
     $r = wr_equipe_postes();
@@ -176,7 +185,7 @@ $cas = [
     'attendus manquants' => [['shop' => 1, 'employe' => 10, 'postes' => [4]], 'postes_invalides'],
 ];
 foreach ($cas as $nom => [$b, $motif]) { $CORPS = $b; $r = wr_equipe_postes(); verifie($nom, ($r['motif'] ?? '') === $motif, json_encode($r)); }
-verifie('rien n’est écrit quand c’est refusé', count(PanelApi::$ecrits) === $avant);
+verifie('rien n’est écrit quand c’est refusé', count($MAG['appels']) === $avant);
 PanelApi::$reponses['/operational-framework/workstations'] = [['id' => 1, 'name' => 'Sans migration']];
 $_GET = ['shop' => '1'];
 $r = ep_equipe_carte();
@@ -203,10 +212,10 @@ echo "Modifier un service\n";
 $d = date('Y-m-d');
 PanelApi::$reponses['/shops/1/schedule?date=' . $d] = array_map(static fn ($x) => ['work_date' => $d] + $x, $sch);
 PanelApi::$reponses['/shops/1/employees'] = $employes;
-PanelApi::$ecrits = []; PanelApi::$code = 201;
+$MAG['appels'] = []; PanelApi::$code = 201;
 $CORPS = ['shop' => 1, 'employe' => 14, 'date' => $d, 'de' => '07:00', 'a' => '11:00'];
 $r = wr_equipe_service_creer();
-verifie('ajout : POST /schedule avec les champs du panel', !empty($r['ok']) && (PanelApi::$ecrits[0] ?? null) === ['POST', '/schedule', ['id_employee' => 14, 'work_date' => $d, 'start_hour' => '07:00:00', 'end_hour' => '11:00:00']], json_encode([$r, PanelApi::$ecrits]));
+verifie('ajout : POST /schedule avec les champs du panel', !empty($r['ok']) && ($MAG['appels'][0] ?? null) === ['POST', '/schedule', ['id_employee' => 14, 'work_date' => $d, 'start_hour' => '07:00:00', 'end_hour' => '11:00:00']], json_encode([$r, $MAG['appels']]));
 verifie('ajout : le numéro rendu par le panel', ($r['id'] ?? null) === 77);
 $CORPS = ['shop' => 1, 'employe' => 10, 'date' => $d, 'de' => '11:00', 'a' => '13:00'];
 verifie('ajout refusé : chevauche', (wr_equipe_service_creer()['motif'] ?? '') === 'chevauchement');
@@ -216,19 +225,34 @@ $CORPS = ['shop' => 1, 'employe' => 14, 'date' => $d, 'de' => '11:00', 'a' => '0
 verifie('ajout refusé : la fin avant le début', isset(wr_equipe_service_creer()['error']));
 $CORPS = ['shop' => 1, 'employe' => 14, 'date' => $d, 'de' => '07:03', 'a' => '11:00'];
 verifie('ajout refusé : hors du pas de 5 minutes', isset(wr_equipe_service_creer()['error']));
-PanelApi::$code = 204; PanelApi::$ecrits = [];
+PanelApi::$code = 204; $MAG['appels'] = [];
 $CORPS = ['shop' => 1, 'id' => 5, 'date' => $d, 'de' => '05:00', 'a' => '12:30'];
 $r = wr_equipe_service_modifier();
-verifie('modification : PATCH /schedule/5', !empty($r['ok']) && (PanelApi::$ecrits[0] ?? null) === ['PATCH', '/schedule/5', ['start_hour' => '05:00:00', 'end_hour' => '12:30:00']], json_encode([$r, PanelApi::$ecrits]));
+verifie('modification : PATCH /schedule/5', !empty($r['ok']) && ($MAG['appels'][0] ?? null) === ['PATCH', '/schedule/5', ['start_hour' => '05:00:00', 'end_hour' => '12:30:00']], json_encode([$r, $MAG['appels']]));
 $CORPS = ['shop' => 1, 'id' => 7, 'date' => $d, 'de' => '05:00', 'a' => '12:30'];
 verifie('modification refusée : le service d’un autre magasin', (wr_equipe_service_modifier()['motif'] ?? '') === 'service_inconnu');
 $CORPS = ['shop' => 1, 'id' => 6, 'date' => $d];
 $r = wr_equipe_service_supprimer();
-verifie('suppression : DELETE /schedule/6', !empty($r['ok']) && end(PanelApi::$ecrits) === ['DELETE', '/schedule/6', null]);
-PanelApi::$code = 403;
+verifie('suppression : DELETE /schedule/6', !empty($r['ok']) && end($MAG['appels']) === ['DELETE', '/schedule/6', []]);
+PanelApi::$code = 422;
 $CORPS = ['shop' => 1, 'id' => 6, 'date' => $d];
 $r = wr_equipe_service_supprimer();
-verifie('un refus du panel est rendu tel quel', ($r['error'] ?? '') === 'le panel a refusé la suppression' && ($r['detail'] ?? '') === 'HTTP 403', json_encode($r));
+verifie('un refus du panel est rendu tel quel', ($r['error'] ?? '') === 'le panel a refusé la suppression' && ($r['detail'] ?? '') === 'HTTP 422' && http_response_code() === 422, json_encode($r));
+PanelApi::$code = 403;
+$r = wr_equipe_service_supprimer();
+verifie('un refus de droits : celui du compte du magasin (403), sans repli', !empty($r['refus']) && http_response_code() === 403 && PanelApi::$ecrits === [] && ErpApi::$ecrits === [], json_encode($r));
+// Le compte du magasin, et le bon (04/12/2026, audit fonctionnel, 7, Différent 2) : avant toute écriture.
+PanelApi::$code = 201; $MAG['appels'] = []; $MAG['jeton'] = null;
+$CORPS = ['shop' => 1, 'employe' => 14, 'date' => $d, 'de' => '07:00', 'a' => '11:00'];
+$r = wr_equipe_service_creer();
+verifie('sans le compte du magasin : refus (403), rien ne part, ni au cockpit ni à l’admin', !empty($r['refus']) && http_response_code() === 403 && $MAG['appels'] === [] && PanelApi::$ecrits === [] && ErpApi::$ecrits === [], json_encode($r));
+$MAG['jeton'] = 'j'; $MAG['charge'] = ['sub' => 13, 'id_shop' => 2];
+$r = wr_equipe_service_creer();
+verifie('le jeton d’un autre magasin : 403, rien ne part', !empty($r['refus']) && http_response_code() === 403 && $MAG['appels'] === [], json_encode($r));
+$MAG['charge'] = ['sub' => 13, 'id_shop' => 1]; PanelApi::$code = 0;
+$r = wr_equipe_service_creer();
+verifie('sans réponse : « incertain » (504), un seul POST, rien de rejoué', http_response_code() === 504 && !empty($r['incertain']) && count($MAG['appels']) === 1 && PanelApi::$ecrits === [], json_encode($r));
+$MAG['appels'] = [];
 $CORPS = ['shop' => 1, 'id' => 6, 'date' => date('Y-m-d', strtotime('+200 days'))];
 verifie('date trop loin refusée', isset(wr_equipe_service_supprimer()['error']));
 
@@ -310,14 +334,22 @@ $_GET = ['shop' => '1', 'du' => $lun];
 $ap = ep_equipe_recopie();
 verifie('l’aperçu : deux services à recopier, celui d’un autre magasin ignoré', count($ap['propositions'] ?? []) === 2 && ($ap['source']['services'] ?? 0) === 2, json_encode($ap));
 verifie('l’aperçu porte le nom', ($ap['propositions'][0]['nom'] ?? '') === 'Anna Lambert');
-PanelApi::$ecrits = []; PanelApi::$code = 201;
+$MAG['appels'] = []; PanelApi::$code = 201;
 $CORPS = ['shop' => 1, 'du' => $lun, 'sources' => [702]];
 $r = wr_equipe_recopie();
-verifie('seul le service coché est créé', ($r['crees'] ?? 0) === 1 && PanelApi::$ecrits === [['POST', '/schedule', ['id_employee' => 13, 'work_date' => $lun, 'start_hour' => '12:30:00', 'end_hour' => '18:30:00']]], json_encode([$r, PanelApi::$ecrits]));
-PanelApi::$ecrits = []; PanelApi::$code = 403;
+verifie('seul le service coché est créé', ($r['crees'] ?? 0) === 1 && $MAG['appels'] === [['POST', '/schedule', ['id_employee' => 13, 'work_date' => $lun, 'start_hour' => '12:30:00', 'end_hour' => '18:30:00']]], json_encode([$r, $MAG['appels']]));
+$MAG['appels'] = []; PanelApi::$code = 403;
 $CORPS = ['shop' => 1, 'du' => $lun, 'sources' => [701, 702]];
 $r = wr_equipe_recopie();
-verifie('un refus de droits arrête tout au premier service', count(PanelApi::$ecrits) === 1 && isset($r['error']) && str_contains($r['error'], '403'), json_encode($r));
+verifie('un refus de droits arrête tout au premier service', count($MAG['appels']) === 1 && !empty($r['refus']) && http_response_code() === 403, json_encode($r));
+$MAG['appels'] = []; PanelApi::$code = 0;
+$CORPS = ['shop' => 1, 'du' => $lun, 'sources' => [701, 702]];
+$r = wr_equipe_recopie();
+verifie('sans réponse : arrêt au premier service, « incertain », rien de rejoué ni poursuivi', count($MAG['appels']) === 1 && !empty($r['incertain']) && http_response_code() === 504, json_encode($r));
+$MAG['jeton'] = null; $MAG['appels'] = []; PanelApi::$code = 201;
+$r = wr_equipe_recopie();
+verifie('sans le compte du magasin : rien n’est recopié', !empty($r['refus']) && $MAG['appels'] === [] && PanelApi::$ecrits === [], json_encode($r));
+$MAG['jeton'] = 'j'; PanelApi::$code = 403;
 $CORPS = ['shop' => 1, 'du' => $lun, 'sources' => [703]];
 verifie('un service hors de l’aperçu (autre magasin) n’est jamais créé', isset(wr_equipe_recopie()['error']));
 $CORPS = ['shop' => 1, 'du' => $lun, 'sources' => ['701']];
@@ -380,10 +412,10 @@ $_GET = ['shop' => '1', 'du' => $lunG];
 $ap = ep_equipe_generer();
 verifie('l’aperçu : D en semaine 1, matin du lundi au vendredi ; la personne d’un autre magasin est écartée', ($ap['cycle'] ?? 0) === 1 && count($ap['propositions'] ?? []) === 5 && count(array_filter($ap['ecartes'], static fn ($x) => $x['motif'] === 'plus dans l’équipe')) === 5, json_encode($ap));
 verifie('les actifs sans lettre sont nommés', array_column($ap['sansLettre'], 'nom') === ['Caissière', 'Nouveau'], json_encode($ap['sansLettre']));
-PanelApi::$ecrits = []; PanelApi::$code = 201;
+$MAG['appels'] = []; PanelApi::$code = 201;
 $CORPS = ['shop' => 1, 'du' => $lunG, 'cles' => [$ap['propositions'][0]['cle'], $ap['propositions'][1]['cle']]];
 $r = wr_equipe_generer();
-verifie('seuls les services cochés sont créés', ($r['crees'] ?? 0) === 2 && count(PanelApi::$ecrits) === 2 && PanelApi::$ecrits[0][2] === ['id_employee' => 10, 'work_date' => $lunG, 'start_hour' => '07:00:00', 'end_hour' => '14:00:00'], json_encode([$r, PanelApi::$ecrits]));
+verifie('seuls les services cochés sont créés', ($r['crees'] ?? 0) === 2 && count($MAG['appels']) === 2 && $MAG['appels'][0][2] === ['id_employee' => 10, 'work_date' => $lunG, 'start_hour' => '07:00:00', 'end_hour' => '14:00:00'], json_encode([$r, $MAG['appels']]));
 $CORPS = ['shop' => 1, 'du' => $lunG, 'cles' => ['e12-' . $lunG . '-07:00']];
 verifie('une clé hors de l’aperçu n’est jamais créée', isset(wr_equipe_generer()['error']));
 $CORPS = ['shop' => 1, 'du' => $lunG, 'cles' => ['n’importe quoi']];
@@ -408,18 +440,23 @@ $CORPS = ['shop' => 1, 'matrice' => $md];
 $r = wr_equipe_matrice();
 verifie('une matrice valide est enregistrée', !empty($r['ok']) && str_contains(Db::$exec[count(Db::$exec) - 1][0], 'INSERT INTO panel_equipe_matrice'), json_encode($r));
 
-echo "Le compte admin quand le compte du cockpit est refusé\n";
+echo "Le compte admin quand le compte du cockpit est refusé (les lectures seulement)\n";
 PanelApi::$reponses = ['/a' => [['id' => 1]]]; PanelApi::$lus = [];
 ErpApi::$actif = true; ErpApi::$reponses = ['/b' => [['id' => 2]]]; ErpApi::$lus = [];
 $r = eqpGetParallele(['a' => '/a', 'b' => '/b', 'c' => '/c']);
 verifie('ce que le cockpit obtient vient du cockpit, le reste de l’admin', $r['a'] === [['id' => 1]] && $r['b'] === [['id' => 2]] && $r['c'] === null, json_encode($r));
 verifie('l’admin ne relit que ce qui manque', ErpApi::$lus === ['/b', '/c'], json_encode(ErpApi::$lus));
-PanelApi::$ecrits = []; ErpApi::$ecrits = []; PanelApi::$code = 403; ErpApi::$code = 201;
+// Une écriture : le compte du magasin seul (04/12/2026, audit fonctionnel, 7, Différent 2) ; ni le cockpit ni l'admin en repli.
+PanelApi::$ecrits = []; ErpApi::$ecrits = []; $MAG['appels'] = []; PanelApi::$code = 403; ErpApi::$code = 201;
 $w = eqpEcrire('POST', '/schedule', ['id_employee' => 10]);
-verifie('une écriture refusée au cockpit (403) repart avec l’admin', count(PanelApi::$ecrits) === 1 && ErpApi::$ecrits === [['POST', '/schedule', ['id_employee' => 10]]] && $w['code'] === 201 && ($w['data']['inserted_id'] ?? 0) === 88, json_encode([$w, ErpApi::$ecrits]));
-PanelApi::$code = 422; ErpApi::$ecrits = [];
+verifie('une écriture refusée au compte du magasin (403) ne repart ni avec le cockpit ni avec l’admin', count($MAG['appels']) === 1 && PanelApi::$ecrits === [] && ErpApi::$ecrits === [] && $w['code'] === 403 && $w['refus'] === true, json_encode([$w, ErpApi::$ecrits]));
+PanelApi::$code = 0; $MAG['appels'] = [];
 $w = eqpEcrire('POST', '/schedule', ['id_employee' => 10]);
-verifie('une écriture refusée pour une autre raison (422) ne repart pas', ErpApi::$ecrits === [] && $w['code'] === 422);
+verifie('une écriture sans réponse : « incertaine », envoyée une fois, jamais rejouée', count($MAG['appels']) === 1 && $w['incertain'] === true && PanelApi::$ecrits === [] && ErpApi::$ecrits === [], json_encode($w));
+$MAG['jeton'] = null; $MAG['appels'] = [];
+$w = eqpEcrire('POST', '/schedule', ['id_employee' => 10]);
+verifie('sans le compte du magasin : rien ne part, refus', $MAG['appels'] === [] && PanelApi::$ecrits === [] && ErpApi::$ecrits === [] && $w['refus'] === true, json_encode($w));
+$MAG['jeton'] = 'j';
 ErpApi::$actif = false; ErpApi::$lus = [];
 $r = eqpGetParallele(['b' => '/b']);
 verifie('sans compte admin : pas de reprise', $r['b'] === null && ErpApi::$lus === []);
@@ -485,11 +522,11 @@ $lunA = date('Y-m-d', strtotime('monday next week')); $marA = date('Y-m-d', strt
 PanelApi::$reponses = ['/shops/1/employees' => $employes];
 for ($i = 0; $i < 7; $i++) { PanelApi::$reponses['/shops/1/schedule?date=' . date('Y-m-d', strtotime($lunA . ' +' . $i . ' days'))] = []; }
 PanelApi::$reponses['/shops/1/schedule?date=' . $marA] = [['id_schedule' => 801, 'id_employee' => 13, 'work_date' => $marA, 'start_hour' => '07:00:00', 'end_hour' => '11:00:00', 'id_shop' => 1]];
-PanelApi::$ecrits = []; PanelApi::$code = 201;
+$MAG['appels'] = []; PanelApi::$code = 201;
 $CORPS = ['shop' => 1, 'du' => $lunA, 'services' => [['employe' => 10, 'date' => $lunA, 'de' => '04:00', 'a' => '12:00'], ['employe' => 13, 'date' => $marA, 'de' => '12:30', 'a' => '18:30']]];
 $r = wr_equipe_semaine_creer();
-verifie('les services préparés sont créés tels quels', ($r['crees'] ?? 0) === 2 && PanelApi::$ecrits === [['POST', '/schedule', ['id_employee' => 10, 'work_date' => $lunA, 'start_hour' => '04:00:00', 'end_hour' => '12:00:00']], ['POST', '/schedule', ['id_employee' => 13, 'work_date' => $marA, 'start_hour' => '12:30:00', 'end_hour' => '18:30:00']]], json_encode([$r, PanelApi::$ecrits]));
-$refus = static function (array $services) use ($lunA): array { global $CORPS; PanelApi::$ecrits = []; $CORPS = ['shop' => 1, 'du' => $lunA, 'services' => $services]; $r = wr_equipe_semaine_creer(); return [isset($r['error']) && PanelApi::$ecrits === [], $r]; };
+verifie('les services préparés sont créés tels quels', ($r['crees'] ?? 0) === 2 && $MAG['appels'] === [['POST', '/schedule', ['id_employee' => 10, 'work_date' => $lunA, 'start_hour' => '04:00:00', 'end_hour' => '12:00:00']], ['POST', '/schedule', ['id_employee' => 13, 'work_date' => $marA, 'start_hour' => '12:30:00', 'end_hour' => '18:30:00']]], json_encode([$r, $MAG['appels']]));
+$refus = static function (array $services) use ($lunA): array { global $CORPS, $MAG; $MAG['appels'] = []; $CORPS = ['shop' => 1, 'du' => $lunA, 'services' => $services]; $r = wr_equipe_semaine_creer(); return [isset($r['error']) && $MAG['appels'] === [], $r]; };
 [$x, $r] = $refus([['employe' => 13, 'date' => $marA, 'de' => '10:00', 'a' => '14:00']]);
 verifie('chevauche ce qui est déjà au planning : rien n’est créé', $x && str_contains($r['error'], 'déjà au planning'), json_encode($r));
 [$x] = $refus([['employe' => 10, 'date' => $lunA, 'de' => '04:00', 'a' => '12:00'], ['employe' => 10, 'date' => $lunA, 'de' => '11:00', 'a' => '15:00']]);
@@ -590,19 +627,22 @@ PanelApi::$reponses['/shops/1/schedule?date=' . $lunR] = [['id_schedule' => 901,
     ['id_schedule' => 902, 'id_employee' => 13, 'work_date' => $lunR, 'start_hour' => '07:00:00', 'end_hour' => '11:00:00', 'id_shop' => 1]];
 PanelApi::$reponses['/shops/1/schedule?date=' . $jeuR] = [['id_schedule' => 903, 'id_employee' => 10, 'work_date' => $jeuR, 'start_hour' => '06:00:00', 'end_hour' => '14:00:00', 'id_shop' => 1],
     ['id_schedule' => 904, 'id_employee' => 10, 'work_date' => $jeuR, 'start_hour' => '15:00:00', 'end_hour' => '18:00:00', 'id_shop' => 2]];
-PanelApi::$ecrits = []; PanelApi::$code = 204;
+$MAG['appels'] = []; PanelApi::$code = 204;
 $CORPS = ['shop' => 1, 'du' => $lunR, 'employe' => 10];
 $r = wr_equipe_semaine_retirer();
-verifie('ses services de la semaine, dans ce magasin, sont retirés ; ceux des autres et d’un autre magasin restent', ($r['retires'] ?? 0) === 2 && array_column(PanelApi::$ecrits, 1) === ['/schedule/901', '/schedule/903'], json_encode([$r, PanelApi::$ecrits]));
-PanelApi::$ecrits = []; $CORPS = ['shop' => 1, 'du' => $lunR, 'employe' => 77];
-verifie('personne au planning de la semaine : rien n’est retiré', (wr_equipe_semaine_retirer()['retires'] ?? -1) === 0 && PanelApi::$ecrits === []);
+verifie('ses services de la semaine, dans ce magasin, sont retirés ; ceux des autres et d’un autre magasin restent', ($r['retires'] ?? 0) === 2 && array_column($MAG['appels'], 1) === ['/schedule/901', '/schedule/903'], json_encode([$r, $MAG['appels']]));
+$MAG['appels'] = []; $CORPS = ['shop' => 1, 'du' => $lunR, 'employe' => 77];
+verifie('personne au planning de la semaine : rien n’est retiré', (wr_equipe_semaine_retirer()['retires'] ?? -1) === 0 && $MAG['appels'] === []);
 $CORPS = ['shop' => 1, 'du' => $lunR, 'employe' => '10'];
 verifie('un identifiant en texte : refusé', isset(wr_equipe_semaine_retirer()['error']));
-PanelApi::$ecrits = []; PanelApi::$code = 403; $CORPS = ['shop' => 1, 'du' => $lunR, 'employe' => 10];
+$MAG['appels'] = []; PanelApi::$code = 403; $CORPS = ['shop' => 1, 'du' => $lunR, 'employe' => 10];
 $r = wr_equipe_semaine_retirer();
-verifie('un refus de droits arrête au premier service', count(PanelApi::$ecrits) === 1 && isset($r['error']), json_encode($r));
-PanelApi::$reponses['/shops/1/schedule?date=' . $jeuR] = null; PanelApi::$ecrits = []; PanelApi::$code = 204;
-verifie('un jour muet : rien n’est retiré à l’aveugle', isset(wr_equipe_semaine_retirer()['error']) && PanelApi::$ecrits === []);
+verifie('un refus de droits arrête au premier service', count($MAG['appels']) === 1 && isset($r['error']), json_encode($r));
+$MAG['jeton'] = null; $MAG['appels'] = []; PanelApi::$code = 204;
+verifie('sans le compte du magasin : rien n’est retiré', !empty(wr_equipe_semaine_retirer()['refus']) && $MAG['appels'] === [] && PanelApi::$ecrits === []);
+$MAG['jeton'] = 'j';
+PanelApi::$reponses['/shops/1/schedule?date=' . $jeuR] = null; $MAG['appels'] = []; PanelApi::$code = 204;
+verifie('un jour muet : rien n’est retiré à l’aveugle', isset(wr_equipe_semaine_retirer()['error']) && $MAG['appels'] === []);
 
 echo "La fiche d'une personne\n";
 ErpApi::$actif = false; ErpApi::$reponses = [];
@@ -624,17 +664,22 @@ verifie('un taux hors bornes, un contrat inconnu, un prénom vide : refusés', e
 verifie('un champ inconnu (le PIN) : refusé', eqfCorpsPatch(['pin' => '1234'], $act, [])[1] !== null);
 verifie('changé au panel entre-temps : conflit', eqfCorpsPatch(['taux' => 20], $act, ['taux' => 17])[1] === 'conflit');
 verifie('le même taux, écrit autrement : pas de conflit', eqfCorpsPatch(['taux' => 20], $act, ['taux' => '18.50'])[1] === null);
-PanelApi::$reponses = ['/shops/1/employees?include=positions' => $employes]; PanelApi::$ecrits = []; PanelApi::$code = 204;
+PanelApi::$reponses = ['/shops/1/employees?include=positions' => $employes]; $MAG['appels'] = []; PanelApi::$code = 204;
 $CORPS = ['shop' => 1, 'id' => 10, 'champs' => ['taux' => 19.25, 'affiche' => 'Anna'], 'avant' => ['taux' => 18.5]];
 $r = wr_equipe_personne();
-verifie('PATCH /employees/10 : le taux et le nom affiché, rien d’autre', ($r['ok'] ?? false) && PanelApi::$ecrits === [['PATCH', '/employees/10', ['money_per_hour' => 19.25, 'display_name' => 'Anna']]], json_encode([$r, PanelApi::$ecrits]));
-PanelApi::$ecrits = []; $CORPS = ['shop' => 1, 'id' => 12, 'champs' => ['taux' => 20]];
-verifie('une personne d’un autre magasin : rien n’est écrit', isset(wr_equipe_personne()['error']) && PanelApi::$ecrits === []);
+verifie('PATCH /employees/10 : le taux et le nom affiché, rien d’autre', ($r['ok'] ?? false) && $MAG['appels'] === [['PATCH', '/employees/10', ['money_per_hour' => 19.25, 'display_name' => 'Anna']]], json_encode([$r, $MAG['appels']]));
+verifie('le journal dit « taux horaire modifié », jamais le montant (audit fonctionnel du 04/12/2026, 7, confort 1)', end($JOURNAL) === 'Fiche de Anna Lambert : taux horaire modifié, nom affiché' && !str_contains(implode(' ', $JOURNAL), '19,25'), json_encode(end($JOURNAL)));
+$MAG['appels'] = []; $CORPS = ['shop' => 1, 'id' => 12, 'champs' => ['taux' => 20]];
+verifie('une personne d’un autre magasin : rien n’est écrit', isset(wr_equipe_personne()['error']) && $MAG['appels'] === []);
 $CORPS = ['shop' => 1, 'id' => 11, 'champs' => ['taux' => 20]];
-verifie('une personne désactivée : rien n’est écrit', isset(wr_equipe_personne()['error']) && PanelApi::$ecrits === []);
-PanelApi::$code = 403; ErpApi::$actif = true; ErpApi::$ecrits = []; ErpApi::$code = 204; $CORPS = ['shop' => 1, 'id' => 10, 'champs' => ['taux' => 19.25]];
-verifie('refusé au compte du cockpit : le compte admin l’écrit', (wr_equipe_personne()['ok'] ?? false) && ErpApi::$ecrits === [['PATCH', '/employees/10', ['money_per_hour' => 19.25]]], json_encode(ErpApi::$ecrits));
-ErpApi::$actif = false; PanelApi::$code = 204;
+verifie('une personne désactivée : rien n’est écrit', isset(wr_equipe_personne()['error']) && $MAG['appels'] === []);
+PanelApi::$code = 403; ErpApi::$actif = true; ErpApi::$ecrits = []; ErpApi::$code = 204; $MAG['appels'] = []; $CORPS = ['shop' => 1, 'id' => 10, 'champs' => ['taux' => 19.25]];
+$r = wr_equipe_personne();
+verifie('refusé au compte du magasin : ni le cockpit ni l’admin ne l’écrivent', !empty($r['refus']) && count($MAG['appels']) === 1 && ErpApi::$ecrits === [] && PanelApi::$ecrits === [], json_encode([$r, ErpApi::$ecrits]));
+$MAG['jeton'] = null; $MAG['appels'] = []; PanelApi::$code = 204;
+$r = wr_equipe_personne();
+verifie('la fiche sans le compte du magasin : refus, rien ne part', !empty($r['refus']) && $MAG['appels'] === [] && ErpApi::$ecrits === [] && PanelApi::$ecrits === [], json_encode($r));
+$MAG['jeton'] = 'j'; ErpApi::$actif = false;
 
 echo "Les évaluations\n";
 $hier = date('Y-m-d', strtotime('-1 day')); $auj = date('Y-m-d');
@@ -648,29 +693,33 @@ PanelApi::$reponses['/shops/1/schedule?date=' . $auj] = [['id_schedule' => 704, 
 $E = ep_equipe_personne_evaluations(1, 10);
 verifie('ses notes, avec qui a noté', count($E['evaluations']) === 1 && $E['evaluations'][0]['note'] === 4 && $E['evaluations'][0]['par'] === 'Caissière' && $E['moyenne'] === 4.0, json_encode($E['evaluations']));
 verifie('à noter : son service non noté, fini ; ni celui d’un autre, ni un service pas fini', array_column($E['aNoter'], 'service') === [702], json_encode($E['aNoter']));
-PanelApi::$ecrits = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 702, 'date' => $hier, 'note' => 5, 'mot' => 'Top'];
+$MAG['appels'] = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 702, 'date' => $hier, 'note' => 5, 'mot' => 'Top'];
 $r = wr_equipe_personne_evaluation();
-verifie('POST /schedule/702/evaluation {rating, note}', ($r['ok'] ?? false) && PanelApi::$ecrits === [['POST', '/schedule/702/evaluation', ['rating' => 5, 'note' => 'Top']]], json_encode([$r, PanelApi::$ecrits]));
-PanelApi::$ecrits = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 703, 'date' => $hier, 'note' => 5];
-verifie('le service d’une autre personne : refusé, rien n’est écrit', isset(wr_equipe_personne_evaluation()['error']) && PanelApi::$ecrits === []);
+verifie('POST /schedule/702/evaluation {rating, note}', ($r['ok'] ?? false) && $MAG['appels'] === [['POST', '/schedule/702/evaluation', ['rating' => 5, 'note' => 'Top']]], json_encode([$r, $MAG['appels']]));
+$MAG['appels'] = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 703, 'date' => $hier, 'note' => 5];
+verifie('le service d’une autre personne : refusé, rien n’est écrit', isset(wr_equipe_personne_evaluation()['error']) && $MAG['appels'] === []);
 $CORPS = ['shop' => 1, 'id' => 10, 'service' => 704, 'date' => $auj, 'note' => 5];
-verifie('un service pas encore fini : refusé', isset(wr_equipe_personne_evaluation()['error']) && PanelApi::$ecrits === []);
+verifie('un service pas encore fini : refusé', isset(wr_equipe_personne_evaluation()['error']) && $MAG['appels'] === []);
 $CORPS = ['shop' => 1, 'id' => 10, 'service' => 702, 'date' => $hier, 'note' => 6];
-verifie('une note hors de 1 à 5 : refusée', isset(wr_equipe_personne_evaluation()['error']) && PanelApi::$ecrits === []);
+verifie('une note hors de 1 à 5 : refusée', isset(wr_equipe_personne_evaluation()['error']) && $MAG['appels'] === []);
+$MAG['jeton'] = null; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 702, 'date' => $hier, 'note' => 5];
+verifie('noter sans le compte du magasin : refus, rien ne part', !empty(wr_equipe_personne_evaluation()['refus']) && $MAG['appels'] === [] && PanelApi::$ecrits === []);
+$MAG['jeton'] = 'j';
 
 echo "Les notes : modifier, supprimer, au-delà de 14 jours (04/12/2026, audit E, gênant 4)\n";
 $vieux = date('Y-m-d', strtotime('-90 days'));
 PanelApi::$reponses['/employees/10/evaluations'][] = ['id' => 6, 'id_schedule' => 650, 'id_employee' => 10, 'evaluated_date' => $vieux, 'start_hour' => '06:00:00', 'end_hour' => '12:00:00', 'rating' => 2, 'note' => 'Retard', 'evaluated_by' => 13];
 PanelApi::$reponses['/shops/1/schedule?date=' . $vieux] = [['id_schedule' => 650, 'id_employee' => 10, 'work_date' => $vieux, 'start_hour' => '06:00:00', 'end_hour' => '12:00:00', 'id_shop' => 1],
     ['id_schedule' => 651, 'id_employee' => 10, 'work_date' => $vieux, 'start_hour' => '13:00:00', 'end_hour' => '17:00:00', 'id_shop' => 1]];
-PanelApi::$ecrits = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 650, 'date' => $vieux, 'note' => 3, 'mot' => ''];
+$MAG['appels'] = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 650, 'date' => $vieux, 'note' => 3, 'mot' => ''];
 $r = wr_equipe_personne_evaluation();
-verifie('modifier une note de 90 jours : le même upsert, le mot vide part à null (comme le panel)', ($r['ok'] ?? false) && PanelApi::$ecrits === [['POST', '/schedule/650/evaluation', ['rating' => 3, 'note' => null]]], json_encode([$r, PanelApi::$ecrits]));
-PanelApi::$ecrits = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 651, 'date' => $vieux, 'note' => 4];
-verifie('une NOUVELLE note à 90 jours : refusée (60 jours au plus), rien n’est écrit', isset(wr_equipe_personne_evaluation()['error']) && PanelApi::$ecrits === []);
-PanelApi::$ecrits = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 650, 'date' => date('Y-m-d', strtotime('-400 days')), 'note' => 4];
-verifie('au-delà d’un an : refusée', isset(wr_equipe_personne_evaluation()['error']) && PanelApi::$ecrits === []);
+verifie('modifier une note de 90 jours : le même upsert, le mot vide part à null (comme le panel)', ($r['ok'] ?? false) && $MAG['appels'] === [['POST', '/schedule/650/evaluation', ['rating' => 3, 'note' => null]]], json_encode([$r, $MAG['appels']]));
+$MAG['appels'] = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 651, 'date' => $vieux, 'note' => 4];
+verifie('une NOUVELLE note à 90 jours : refusée (60 jours au plus), rien n’est écrit', isset(wr_equipe_personne_evaluation()['error']) && $MAG['appels'] === []);
+$MAG['appels'] = []; $CORPS = ['shop' => 1, 'id' => 10, 'service' => 650, 'date' => date('Y-m-d', strtotime('-400 days')), 'note' => 4];
+verifie('au-delà d’un an : refusée', isset(wr_equipe_personne_evaluation()['error']) && $MAG['appels'] === []);
 // Supprimer : le compte du magasin seul, et le bon.
+$MAG['rep'] = [200, ['success' => true]];
 PanelApi::$ecrits = []; ErpApi::$ecrits = []; $MAG['appels'] = []; $MAG['jeton'] = null; $CORPS = ['shop' => 1, 'id' => 10, 'evaluation' => 5];
 $r = wr_equipe_personne_evaluation_supprimer();
 verifie('supprimer sans le compte du magasin : refus, rien ne part (ni cockpit ni admin)', !empty($r['refus']) && $MAG['appels'] === [] && PanelApi::$ecrits === [] && ErpApi::$ecrits === [] , json_encode($r));
@@ -826,28 +875,36 @@ PanelApi::$reponses = [
     '/shops/1/schedule?date=' . $j1 => [['id_schedule' => 21, 'id_employee' => 201, 'work_date' => $j1, 'start_hour' => '12:45:00', 'end_hour' => '19:15:00', 'id_shop' => 1]],
     '/shops/1/schedule?date=' . $j2 => [['id_schedule' => 22, 'id_employee' => 201, 'work_date' => $j2, 'start_hour' => '13:00:00', 'end_hour' => '19:15:00', 'id_shop' => 1]],
 ];
-PanelApi::$ecrits = []; PanelApi::$code = 201; Db::$exec = [];
+// Un service retiré ou un remplaçant ajouté : le compte du magasin seul (04/12/2026, audit fonctionnel, 7, Différent 2).
+$MAG['jeton'] = null; $MAG['rep'] = null; $MAG['appels'] = []; PanelApi::$ecrits = []; PanelApi::$code = 201; Db::$exec = [];
+$CORPS = ['shop' => 1, 'employe' => 201, 'du' => $j1, 'au' => $j2, 'motif' => 'maladie', 'certificat' => true, 'remplacements' => [['date' => $j1, 'employe' => 208]]];
+$r = wr_equipe_absence();
+verifie('un remplaçant sans le compte du magasin : refus avant tout, rien n’est écrit (ni au panel ni au cockpit)', !empty($r['refus']) && $MAG['appels'] === [] && PanelApi::$ecrits === [] && Db::$exec === [], json_encode($r));
+$CORPS = ['shop' => 1, 'employe' => 201, 'du' => $j1, 'au' => $j2, 'motif' => 'maladie', 'certificat' => true];
+$r = wr_equipe_absence();
+verifie('une maladie payée sans remplaçant : gardée au cockpit, sans compte du magasin', ($r['ok'] ?? false) && $MAG['appels'] === [] && PanelApi::$ecrits === [], json_encode($r));
+$MAG['jeton'] = 'j'; Db::$exec = [];
 $CORPS = ['shop' => 1, 'employe' => 201, 'du' => $j1, 'au' => $j2, 'motif' => 'maladie', 'certificat' => true, 'remplacements' => [['date' => $j1, 'employe' => 208]]];
 $r = wr_equipe_absence();
 $ins = array_values(array_filter(Db::$exec, static fn ($x) => str_starts_with($x[0], 'INSERT INTO panel_equipe_absence')));
 $upd = array_values(array_filter(Db::$exec, static fn ($x) => str_starts_with($x[0], 'UPDATE panel_equipe_absence SET remplacant_id')));
-verifie('malade sous contrat : deux absences payées, le service reste au panel', ($r['ok'] ?? false) && $r['absences'] === 2 && $r['payee'] === true && count($ins) === 2 && !array_filter(PanelApi::$ecrits, static fn ($e) => $e[0] === 'DELETE'), json_encode($r));
+verifie('malade sous contrat : deux absences payées, le service reste au panel', ($r['ok'] ?? false) && $r['absences'] === 2 && $r['payee'] === true && count($ins) === 2 && !array_filter($MAG['appels'], static fn ($e) => $e[0] === 'DELETE'), json_encode($r));
 verifie('le remplaçant : un service au panel aux mêmes heures, noté sur l’absence',
-    PanelApi::$ecrits === [['POST', '/schedule', ['id_employee' => 208, 'work_date' => $j1, 'start_hour' => '12:45:00', 'end_hour' => '19:15:00']]] && count($upd) === 1 && $upd[0][1][0] === 208 && $upd[0][1][1] === 77 && $upd[0][1][4] === 21, json_encode([PanelApi::$ecrits, $upd]));
-PanelApi::$ecrits = []; PanelApi::$code = 204; Db::$exec = [];
+    $MAG['appels'] === [['POST', '/schedule', ['id_employee' => 208, 'work_date' => $j1, 'start_hour' => '12:45:00', 'end_hour' => '19:15:00']]] && count($upd) === 1 && $upd[0][1][0] === 208 && $upd[0][1][1] === 77 && $upd[0][1][4] === 21, json_encode([$MAG['appels'], $upd]));
+$MAG['appels'] = []; PanelApi::$code = 204; Db::$exec = [];
 $CORPS = ['shop' => 1, 'employe' => 201, 'du' => $j1, 'au' => $j1, 'motif' => 'nonpaye'];
 $r = wr_equipe_absence();
-verifie('non payée : le service quitte le panel, l’absence garde ses heures', ($r['ok'] ?? false) && $r['payee'] === false && PanelApi::$ecrits === [['DELETE', '/schedule/21', null]]
-    && count(array_filter(Db::$exec, static fn ($x) => str_starts_with($x[0], 'INSERT INTO panel_equipe_absence') && $x[1][4] === '12:45' && $x[1][7] === 0)) === 1, json_encode([$r, PanelApi::$ecrits]));
-PanelApi::$ecrits = []; Db::$exec = [];
+verifie('non payée : le service quitte le panel, l’absence garde ses heures', ($r['ok'] ?? false) && $r['payee'] === false && $MAG['appels'] === [['DELETE', '/schedule/21', []]]
+    && count(array_filter(Db::$exec, static fn ($x) => str_starts_with($x[0], 'INSERT INTO panel_equipe_absence') && $x[1][4] === '12:45' && $x[1][7] === 0)) === 1, json_encode([$r, $MAG['appels']]));
+$MAG['appels'] = []; Db::$exec = [];
 $CORPS = ['shop' => 1, 'employe' => 208, 'du' => $j1, 'au' => $j1, 'motif' => 'maladie'];
-verifie('quelqu’un sans service ces jours-là : rien n’est écrit', isset(wr_equipe_absence()['error']) && PanelApi::$ecrits === [] && Db::$exec === []);
+verifie('quelqu’un sans service ces jours-là : rien n’est écrit', isset(wr_equipe_absence()['error']) && $MAG['appels'] === [] && Db::$exec === []);
 $CORPS = ['shop' => 1, 'employe' => 300, 'du' => $j1, 'au' => $j1, 'motif' => 'maladie'];
 verifie('une personne d’un autre magasin : 404', isset(wr_equipe_absence()['error']) && http_response_code() === 404);
 foreach ([['motif' => 'vacances'], ['au' => date('Y-m-d', strtotime('+200 days'))], ['du' => $j2, 'au' => $j1], ['remplacements' => [['date' => $j1, 'externe' => ['nom' => 'Intérim', 'taux' => 0]]]],
     ['remplacements' => [['date' => date('Y-m-d', strtotime('+9 days')), 'employe' => 208]]]] as $k => $x) {
     $CORPS = array_merge(['shop' => 1, 'employe' => 201, 'du' => $j1, 'au' => $j2, 'motif' => 'maladie'], $x);
-    verifie('refusé avant toute écriture : ' . ['un motif inconnu', 'trop loin', 'une période à l’envers', 'un extérieur sans taux', 'un remplacement hors période'][$k], isset(wr_equipe_absence()['error']) && PanelApi::$ecrits === []);
+    verifie('refusé avant toute écriture : ' . ['un motif inconnu', 'trop loin', 'une période à l’envers', 'un extérieur sans taux', 'un remplacement hors période'][$k], isset(wr_equipe_absence()['error']) && $MAG['appels'] === []);
 }
 
 // Le planning imprimé : l'absente porte son motif (pas ses heures), le remplaçant « remplace … ».

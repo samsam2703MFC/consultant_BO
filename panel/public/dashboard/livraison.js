@@ -388,8 +388,8 @@
       const cmd = A.map(a => {
         const c = C.find(y => y.id === a.commande), r = String(a.retrait || ''), j = r.slice(0, 10), h = r.slice(11, 16);
         const quand = h ? ' · ' + (j && j !== st.date ? court(j) + ' ' : '') + esc(h) : '';
-        return 'n° ' + esc(a.commande) + (c ? ' · ' + esc(c.client) : '') + quand + (a.perime ? '<span class="ko">date de la commande changée : affectation à corriger</span>' : '');
-      }).join('<br>');
+        return '<div>n° ' + esc(a.commande) + (c ? ' · ' + esc(c.client) : '') + quand + (a.perime ? '<span class="ko">date de la commande changée : affectation à corriger</span>' : '') + '</div>';
+      }).join('');
       return `<tr><td>${i + 1}</td><td>${esc(x.s.nom)}<span class="sub">${esc(adresse(x.s))}${x.s.acces ? ' · ' + nf(x.s.acces) + ' min sur place' : ''}</span></td><td>${B.map(b => esc(b.nom)).join('<br>') || '—'}</td>
         <td class="num">${x.a && x.a.arrivee ? esc(x.a.arrivee) : ''}</td><td>${cmd || '—'}</td></tr>`;
     }).join('');

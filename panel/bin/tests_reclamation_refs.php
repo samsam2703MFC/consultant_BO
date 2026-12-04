@@ -148,6 +148,9 @@ $liv = array_column($r3['livraisons'], null, 'id');
 verifie('bloquant 1 : une commande livrée du magasin est une livraison qu’on réclame', ($liv['486']['source'] ?? '') === 'livrée' && $liv['486']['le'] === '2026-11-27' && $liv['486']['fournisseur'] === '1', json_encode($r3['livraisons']));
 verifie('… pas celle d’un autre magasin, pas une commande en route', !isset($liv['487']) && !isset($liv['488']));
 verifie('… la plus récente en tête, la note le dit', $r3['livraisons'][0]['id'] === '486' && !empty($r3['livreesLues']) && str_contains($r3['note'], 'livrées'));
+// Audit fonctionnel du 04/12/2026, 6, « Différent » 8 : les livrées lues, la commande en cours chez le fournisseur (325) sort de
+// la liste ; sans le compte du magasin (plus haut), elle y restait.
+verifie('« Différent » 8 : les livrées lues, plus de livraison en cours (325)', !isset($liv['325']) && ($r['livraisons'][0]['id'] ?? '') === '325' && !str_contains($r3['note'], 'en cours'), json_encode(array_keys($liv)));
 
 $x = rcLigneLivree(2, 486, 68);
 verifie('§17 : la ligne livrée : SKU et unité de la livraison, plafond = livré × taille du colis', ($x['plafond'] ?? null) === 48.0 && $x['ligne']['supplier_sku'] === '1003351' && $x['ligne']['id_unit'] === 5 && $x['idFournisseur'] === 1, json_encode($x));

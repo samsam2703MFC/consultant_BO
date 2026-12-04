@@ -47,7 +47,9 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (04
  * (modifier, supprimer, réglages, catalogue, offres, sites, contacts, départements, personnel, bons, cartes de bienvenue)
  * passent par le compte TF Buddy du magasin seul, et le bon (`btqBonMagasin`) ; une écriture restée sans réponse est
  * « incertaine », jamais rejouée, et l'écran le dit (relisez). L'identifiant Peppol d'une entreprise est contrôlé
- * (`pclPeppol`) ; « à compléter » compte la rue, le numéro, le code postal, la ville et Peppol (`pclManques`).
+ * (`pclPeppol`) ; « à compléter » compte la rue, le numéro, le code postal et la ville (`pclManques`) ; un identifiant
+ * Peppol absent n'y compte plus (audit fonctionnel du 04/12/2026 : TF Buddy cherche l'entreprise par sa TVA), un
+ * identifiant mal écrit, si (`peppol_forme`, la clé de Factures).
  *
  * Ce qui ne sort jamais : les champs secrets d'une réponse (mot de passe, hachage, jeton, PIN, IBAN…, pclPropre), le
  * téléphone entier d'un particulier dans une liste (la fiche le montre). Une écriture sur un client vérifie d'abord qu'il
@@ -59,10 +61,13 @@ const PCL_TTL_LISTE = 900;       // la liste des clients d'un magasin, gardée u
 const PCL_LIMITE = 50;           // une recherche de particuliers rend 50 fiches au plus
 const PCL_PAGE = 500;            // le repli par pages (limit + offset), comme les bons (marketing/src/promos_bons.php)
 const PCL_PAGES_MAX = 80;
+/** Une lecture d'une route /panel/ avec les comptes du cockpit (audit fonctionnel du 04/12/2026, Clients 2) : 8 s au plus,
+ *  puis le repli (le relevé des tickets pro, la liste de base). Elles répondent en 1 à 3 s quand elles répondent. */
+const PCL_DELAI_COCKPIT_PANEL = 8;
 /** La forme d'une ligne gardée (`pclClients:{shop}:{type}`) : 2 depuis le 28/11/2026, la date de la dernière connexion au
  *  webshop (`connexion`), la société et le bureau (`societeId`, `bureauId`). Une liste gardée sous une autre forme se relit
  *  dans TF Buddy. */
-const PCL_VERSION_LISTE = 3;   // 3 (04/12/2026) : « à compléter » compte la rue, le numéro, le code postal, la ville et Peppol
+const PCL_VERSION_LISTE = 4;   // 4 (04/12/2026, audit fonctionnel) : un identifiant Peppol absent n'est plus « à compléter », un mal écrit l'est
 /** Le filtre du compte en ligne des particuliers (28/11/2026) : ceux qui ont un compte webshop, ceux qui n'en ont pas. */
 const PCL_FILTRES_COMPTE = ['en_ligne', 'sans_compte'];
 const PCL_TYPES_CLIENT = ['standard', 'vip', 'restaurant', 'hotel', 'wholesale', 'other'];
@@ -168,9 +173,12 @@ function pclManques(array $c): array
     foreach (['street' => 'rue', 'street_number' => 'numero', 'zip' => 'cp', 'city' => 'ville'] as $k => $nom) { if (pclTexte($c[$k] ?? '') === '') { $m[] = $nom; } }
     if (pclTexte($c['tax_number'] ?? '') === '') { $m[] = 'tva'; }
     if (pclTexte($c['email'] ?? '') === '' && pclTexte($c['phone'] ?? '') === '') { $m[] = 'contact'; }
-    // L'identifiant Peppol : seulement quand la réponse le porte (la fiche le porte ; une liste qui ne le donne pas ne fait
-    // pas croire qu'il manque).
-    if (array_key_exists('peppol_identifier', $c) && pclTexte($c['peppol_identifier']) === '') { $m[] = 'peppol'; }
+    // L'identifiant Peppol (audit fonctionnel du 04/12/2026, Clients 4) : absent, il ne manque pas — Factures envoie sans
+    // lui, TF Buddy cherche l'entreprise par son numéro de TVA (à Gosselies, aucune n'en a). Mal écrit, il est à corriger
+    // (la règle de `pclPeppol`, la clé `peppol_forme` de Factures), seulement quand la réponse le porte.
+    if (pclTexte($c['peppol_identifier'] ?? '') !== '') {
+        try { pclPeppol($c['peppol_identifier']); } catch (InvalidArgumentException $e) { $m[] = 'peppol_forme'; }
+    }
     return $m;
 }
 
@@ -465,8 +473,8 @@ function pclIds($v): array
  */
 function pclAttributs(int $shop, int $id): array
 {
-    $d = pclTf('GET', '/panel/shops/' . $shop . '/b2b/dictionaries');
-    $a = pclTf('GET', '/panel/shops/' . $shop . '/b2b/clients/' . $id . '/attributes');
+    $d = pclTf('GET', '/panel/shops/' . $shop . '/b2b/dictionaries', null, 25, false, PCL_DELAI_COCKPIT_PANEL);
+    $a = pclTf('GET', '/panel/shops/' . $shop . '/b2b/clients/' . $id . '/attributes', null, 25, false, PCL_DELAI_COCKPIT_PANEL);
     if (!($d['code'] >= 200 && $d['code'] < 300 && is_array($d['corps'])) || !($a['code'] >= 200 && $a['code'] < 300 && is_array($a['corps']))) {
         $r = $d['code'] >= 200 && $d['code'] < 300 ? $a : $d;
         return ['ok' => false, 'motif' => !empty($r['refus']) ? 'TF Buddy ne donne le classement qu’au compte du magasin : connectez-le.' : 'TF Buddy ne rend pas le classement (' . pclMotif($r) . ').'];
@@ -589,16 +597,22 @@ function pclMotif(array $r): string
  * est refusé (401, 403, le 404 d'un magasin non couvert) ou injoignable. Une écriture refusée n'a rien changé : la
  * reprendre avec l'autre compte ne fait rien deux fois. → {code, corps, compte, erreur, refus}.
  */
-function pclTf(string $methode, string $chemin, ?array $corps = null, int $timeout = 25, bool $sansMagasin = false): array
+function pclTf(string $methode, string $chemin, ?array $corps = null, int $timeout = 25, bool $sansMagasin = false, ?int $delaiCockpit = null): array
 {
     // Trois comptes (25/11/2026, « all should work either with admin, consultant or shop token ») : le jeton du magasin
     // (tfb_magasin.php, une session du panel ouverte depuis le dashboard), le consultant (PanelApi), l'admin (ErpApi).
     // Les routes /panel/shops/{s}/… essaient le magasin d'abord (lui seul y a le droit) ; les autres, en dernier.
+    // `$delaiCockpit` (audit fonctionnel du 04/12/2026, Clients 2) : une lecture d'une route /panel/ que TF Buddy laisse sans
+    // réponse aux comptes du cockpit (le tableau de bord B2B : 25 s du consultant, puis 20 s de l'admin, à chaque mois)
+    // attend ce délai au plus avec le consultant, et l'admin n'est pas essayé après un consultant sans réponse : l'écran
+    // passe vite à son repli. Le compte du magasin garde `$timeout`. Seuls les appels de ce module le demandent.
+    $court = $delaiCockpit !== null && $methode === 'GET' && str_starts_with($chemin, '/panel/');
+    $tCockpit = $court ? max(1, min($timeout, $delaiCockpit)) : $timeout;
     $magasin = static fn () => function_exists('tfbmAppel') ? tfbmAppel($methode, $chemin, $corps, $timeout) : null;
-    $consultant = static function () use ($methode, $chemin, $corps, $timeout): ?array {
+    $consultant = static function () use ($methode, $chemin, $corps, $tCockpit): ?array {
         if (!class_exists('PanelApi') || !PanelApi::configured()) { return null; }
-        if ($methode === 'GET') { $r = PanelApi::sondeGet($chemin, $timeout); return ['code' => (int) ($r['code'] ?? 0), 'corps' => $r['corps'] ?? null, 'erreur' => $r['erreur'] ?? null, 'compte' => 'consultant']; }
-        $r = PanelApi::requete($methode, $chemin, $corps, $timeout);
+        if ($methode === 'GET') { $r = PanelApi::sondeGet($chemin, $tCockpit); return ['code' => (int) ($r['code'] ?? 0), 'corps' => $r['corps'] ?? null, 'erreur' => $r['erreur'] ?? null, 'compte' => 'consultant']; }
+        $r = PanelApi::requete($methode, $chemin, $corps, $tCockpit);
         return ['code' => (int) ($r['code'] ?? 0), 'corps' => $r['data'] ?? null, 'erreur' => $r['erreur'] ?? null, 'compte' => 'consultant'];
     };
     $admin = static function () use ($methode, $chemin, $corps): ?array {
@@ -619,6 +633,8 @@ function pclTf(string $methode, string $chemin, ?array $corps = null, int $timeo
         $essais[] = $r;
         // Une écriture refusée pour une autre raison qu'un droit (422, 409, 404 d'une chose absente) : on s'arrête là.
         if ($r['code'] !== 0 && !pclRefus($r['code'], $r['corps'])) { return $r + ['refus' => false]; }
+        // Le consultant sans réponse sur une lecture courte : l'admin, au même serveur, attendrait autant (voir plus haut).
+        if ($court && $r['code'] === 0 && $r['compte'] === 'consultant') { break; }
     }
     if (!$essais) { return ['code' => 0, 'corps' => null, 'erreur' => 'aucun compte TF Buddy configuré au cockpit', 'compte' => null, 'refus' => true]; }
     // Le refus le plus parlant : celui qui a un code (un injoignable ne dit rien du droit).
@@ -642,6 +658,13 @@ function pclA(string $quoi): string
 /** Un refus d'accès dit au magasin : ce que TF Buddy ne donne pas au compte du cockpit, et pourquoi. */
 function pclRefusDit(array $r, string $quoi): array
 {
+    // TF Buddy n'a pas répondu (code 0, sans refus : un délai, une coupure) : ce n'est pas un droit qui manque, et
+    // connecter le compte du magasin n'y changerait rien de sûr (audit fonctionnel du 04/12/2026, Clients 3).
+    if (empty($r['refus']) && empty($r['magasinExpire']) && (int) ($r['code'] ?? 0) === 0) {
+        return ['ok' => false, 'refus' => false, 'injoignable' => true, 'quoi' => $quoi, 'motif' => pclMotif($r), 'comptes' => $r['compte'] ?? null,
+            'magasin' => function_exists('tfbmJeton') && tfbmJeton() !== null, 'magasinExpire' => false,
+            'texte' => 'TF Buddy ne répond pas pour ' . $quoi . ' : réessayez dans un moment.'];
+    }
     return ['ok' => false, 'refus' => true, 'quoi' => $quoi, 'motif' => pclMotif($r), 'comptes' => $r['compte'] ?? null,
         // Au magasin, en clair : se connecter avec son compte TF Buddy (tfb_magasin.php) ouvre ces données tout de suite ;
         // l'accès de service (R1 de panel/docs/livreur/CAHIER_DES_CHARGES_TFBUDDY.md) les ouvrira sans connexion.
@@ -794,9 +817,21 @@ function ep_clients_entreprises(): array
 {
     $shop = pclShop();
     if ($shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
-    $r = pclTf('GET', '/panel/shops/' . $shop . '/b2b/clients?type=b2b&with_profile=1&limit=1000&offset=0');
+    $r = pclTf('GET', '/panel/shops/' . $shop . '/b2b/clients?type=b2b&with_profile=1&limit=1000&offset=0', null, 25, false, PCL_DELAI_COCKPIT_PANEL);
     if ($r['code'] >= 200 && $r['code'] < 300 && is_array($r['corps'])) {
-        $l = array_values(array_filter(array_map(static fn ($c) => is_array($c) ? pclEntreprisePanel($c) : null, pclItems($r['corps'])), static fn ($c) => $c !== null && $c['id'] > 0));
+        $items = pclItems($r['corps']);
+        $l = array_values(array_filter(array_map(static fn ($c) => is_array($c) ? pclEntreprisePanel($c) : null, $items), static fn ($c) => $c !== null && $c['id'] > 0));
+        // Un identifiant Peppol mal écrit compte ici comme dans la fiche (audit fonctionnel du 04/12/2026, Clients 4) : la
+        // liste du panel ne le porte pas ; la liste de base (`/shops/{s}/clients?type=b2b`, gardée un quart d'heure) le dit.
+        $avecPeppol = array_filter($items, static fn ($c) => is_array($c) && array_key_exists('peppol_identifier', $c));
+        if ($l && !$avecPeppol) {
+            $lu = null;
+            $base = pclListe($shop, 'b2b', false, $lu) ?? [];
+            foreach ($l as &$e) {
+                if (in_array('peppol_forme', (array) ($base[$e['id']]['manques'] ?? []), true)) { $e['manques'][] = 'peppol_forme'; }
+            }
+            unset($e);
+        }
         return ['shop' => $shop, 'source' => 'panel', 'compte' => $r['compte'], 'entreprises' => $l, 'total' => count($l),
             'incompletes' => count(array_filter($l, static fn ($c) => $c['manques'] !== []))];
     }
@@ -850,7 +885,7 @@ function ep_clients_fiche(): array
             $out['impayesMotif'] = !empty($rf['refus']) ? 'TF Buddy ne donne pas les factures non payées de ce client à ce compte : connectez le compte du magasin.' : 'TF Buddy ne rend pas les factures non payées de ce client (' . pclMotif($rf) . ').';
         }
         // Les commandes de l'entreprise : la route du panel, tentée (refusée tant que l'accès de service manque).
-        $o = pclTf('GET', '/panel/shops/' . $shop . '/b2b/clients/' . $id . '/orders?limit=20');
+        $o = pclTf('GET', '/panel/shops/' . $shop . '/b2b/clients/' . $id . '/orders?limit=20', null, 25, false, PCL_DELAI_COCKPIT_PANEL);
         // La forme du panel (details.twig:9) : {orders_12m, ca_12m, avg_ticket, last_order_at, recurrence, recent: [{id, date,
         // amount, id_order_status, id_transaction, ticket_key}]} — `recent`, pas une liste (04/12/2026, audit B, E8).
         $rec = $o['code'] >= 200 && $o['code'] < 300 && is_array($o['corps']) ? ($o['corps']['recent'] ?? null) : null;
@@ -880,7 +915,7 @@ function ep_clients_analyse(): array
     if ($mois < 1 || $mois > 12 || $annee < 2020 || $annee > (int) date('Y')) { http_response_code(400); return ['error' => 'mois invalide']; }
     $cle = sprintf('%04d-%02d', $annee, $mois);
     if ($cle > substr($auj, 0, 7)) { http_response_code(400); return ['error' => 'ce mois n’est pas commencé']; }
-    $r = pclTf('GET', '/panel/shops/' . $shop . '/b2b/dashboard?year=' . $annee . '&month=' . $mois);
+    $r = pclTf('GET', '/panel/shops/' . $shop . '/b2b/dashboard?year=' . $annee . '&month=' . $mois, null, 25, false, PCL_DELAI_COCKPIT_PANEL);
     if ($r['code'] >= 200 && $r['code'] < 300 && is_array($r['corps']) && is_array($r['corps']['kpi'] ?? null)) {
         $ch = [];
         foreach (array_values((array) ($r['corps']['chart']['months'] ?? $r['corps']['chart'] ?? [])) as $i => $x) {
@@ -1079,9 +1114,14 @@ function pclCorpsBureau(string $m, string $ch, ?array $c): ?array
             if ($txt($o['name'] ?? '', 160) === '') { throw new InvalidArgumentException('le nom du bureau est attendu'); }
             $of = ['name' => $txt($o['name'], 160), 'tax_number' => strtoupper((string) preg_replace('/[\s.\-]+/', '', $txt($o['tax_number'] ?? '', 30))),
                 'delivery_days' => $jours($o['delivery_days'] ?? []), 'billing_mode' => $fact($o['billing_mode'] ?? '')];
-            $k = is_array($c['contact'] ?? null) ? $c['contact'] : null;
-            $ct = $k === null ? null : ['id' => $ent($k['id'] ?? null), 'name' => $txt($k['name'] ?? '', 160), 'email' => $txt($k['email'] ?? '', 190), 'phone' => $txt($k['phone'] ?? '', 40)];
-            if ($ct !== null && $ct['email'] !== '' && !filter_var($ct['email'], FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('e-mail du contact invalide'); }
+            // Comme l'éditeur du panel (offices-edit.js:19-21, audit fonctionnel du 04/12/2026, Clients 6) : la TVA, le nom et
+            // l'e-mail du contact sont attendus, et le contact part toujours (le sien s'il en a un, sinon un nouveau).
+            if ($of['tax_number'] === '') { throw new InvalidArgumentException('la TVA du bureau est attendue'); }
+            $k = is_array($c['contact'] ?? null) ? $c['contact'] : [];
+            $ct = ['id' => $ent($k['id'] ?? null), 'name' => $txt($k['name'] ?? '', 160), 'email' => $txt($k['email'] ?? '', 190), 'phone' => $txt($k['phone'] ?? '', 40)];
+            if ($ct['name'] === '') { throw new InvalidArgumentException('le nom du contact du bureau est attendu'); }
+            if ($ct['email'] === '') { throw new InvalidArgumentException('l’e-mail du contact du bureau est attendu'); }
+            if (!filter_var($ct['email'], FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('e-mail du contact invalide'); }
             return ['office' => $of, 'contact' => $ct, 'site' => null];
         case 'settings':
             $seg = $txt($c['segment'] ?? '', 20);
@@ -1132,6 +1172,9 @@ function pclCorpsBureau(string $m, string $ch, ?array $c): ?array
             if (array_key_exists('name', $d) && $txt($d['name'], 160) === '') { throw new InvalidArgumentException('le nom est attendu'); }
             if (($d['email'] ?? '') !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) { throw new InvalidArgumentException('e-mail invalide'); }
             if ($res === 'staff' && $m === 'POST' && ($d['email'] ?? '') === '') { throw new InvalidArgumentException('l’e-mail de la personne est attendu'); }
+            // Un contact a un e-mail, comme au panel (offices.js:217, audit fonctionnel du 04/12/2026, Clients 7) : à l'ajout,
+            // et à la modification quand on le vide.
+            if ($res === 'contacts' && ($m === 'POST' || array_key_exists('email', $d)) && trim((string) ($d['email'] ?? '')) === '') { throw new InvalidArgumentException('l’e-mail du contact est attendu'); }
             return $d;
         case 'vouchers':
             if ($ent($c['id_voucher_code'] ?? null) === null) { throw new InvalidArgumentException('choisissez un bon'); }
