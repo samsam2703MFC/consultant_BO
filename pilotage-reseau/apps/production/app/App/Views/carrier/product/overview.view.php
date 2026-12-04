@@ -1,48 +1,42 @@
 <?php $this->view("page_components/header"); ?>
 
     <div class="page-heading">
-        <div class="page-title">
-            <div class="row">
-                <div class="col-12 col-md-6 order-md-1 order-last">
-                    <h3>Przewoźnik</h3>
-                </div>
-                <div class="col-12 col-md-6 order-md-2 order-first">
-                    <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
-                        <ol class="breadcrumb">
-                            <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                            <li class="breadcrumb-item active" aria-current="page">Przewoźnik
-                            </li>
-                        </ol>
-                    </nav>
-                </div>
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <div class="page-title">
+                <h3>Przewoźnicy</h3>
+                <p class="text-subtitle text-muted">Firmy przewozowe na CMR ; ich pojazdy i kierowcy : Logistyka › Pojazdy i kierowcy</p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="<?=ROOT?>/product-carriers/new" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Dodaj przewoźnika</a>
             </div>
         </div>
         <section class="section">
             <div class="card">
-                <div class="card-header">
-                    <h4 class="card-title">Lista przewoźników <a href="<?=ROOT?>/product-carriers/new" class="btn btn-primary" role="button">Dodaj nowy</a></h4>
-                </div>
-                <div class="card-body">
-                    <table class="table table-striped">
-                        <thead>
-                        <th style="width: 55%">Nazwa</th>
-                        <th style="width: 15%"></th>
-                        <th style="width: 15%"></th>
-                        <th style="width: 15%"></th>
-                        </thead>
-                        <tbody>
-                        <?php if(!empty($rows)): ?>
+                <div class="card-body pt-0">
+                    <?php if(!empty($rows)): ?>
+                    <div class="table-responsive">
+                        <table class="table mb-0">
+                            <thead><tr>
+                                <th>Nazwa</th>
+                                <th class="text-end"><span class="visually-hidden">Akcje</span></th>
+                            </tr></thead>
+                            <tbody>
                             <?php foreach($rows as $row): ?>
                                 <tr>
-                                    <td><?= $row['name']?></td>
-                                    <td><a href="<?=ROOT?>/product-carriers/<?=$row['id']?>/vehicles" class="btn btn-info">Pojazdy</a></td>
-                                    <td><a href="<?=ROOT?>/product-carriers/<?=$row['id']?>/edit" class="btn btn-warning">Edytuj</a></td>
-                                    <td><a href="<?=ROOT?>/product-carriers/<?=$row['id']?>/delete" class="btn btn-danger">Usuń</a></td>
+                                    <td><?=htmlspecialchars((string) $row['name'])?></td>
+                                    <td class="text-end text-nowrap">
+                                        <a href="<?=ROOT?>/logistics/vehicles?carrier=<?=(int) $row['id']?>" class="btn btn-sm btn-link">Pojazdy</a>
+                                        <a href="<?=ROOT?>/product-carriers/<?=(int) $row['id']?>/edit" class="btn btn-sm btn-link">Edytuj</a>
+                                        <a href="<?=ROOT?>/product-carriers/<?=(int) $row['id']?>/delete" class="btn btn-sm btn-danger" aria-label="Usuń <?=htmlspecialchars((string) $row['name'])?>">Usuń</a>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
-                        <?php endif; ?>
-                        </tbody>
-                    </table>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php else: ?>
+                        <p class="at-empty">Brak przewoźników — dodaj pierwszego.</p>
+                    <?php endif; ?>
                 </div>
             </div>
         </section>

@@ -2,38 +2,25 @@
 
 <div class="page-heading">
     <div class="page-title">
-        <div class="row">
-            <div class="col-12 col-md-6 order-md-1 order-last">
-                <h3>Faktura</h3>
-            </div>
-            <div class="col-12 col-md-6 order-md-2 order-first">
-                <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
-                    <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                        <li class="breadcrumb-item active" aria-current="page">Faktura
-                        </li>
-                    </ol>
-                </nav>
-            </div>
-        </div>
+        <h3>Faktury</h3>
+        <p class="text-subtitle text-muted">Faktury sprzedaży poza wysyłką : PDF i e-mail do klienta.</p>
     </div>
     <section class="section">
         <div class="card">
             <div class="card-header">
-                <h4 class="card-title">Istniejące faktury <button class="btn btn-primary" type="button" onclick="runClientPickerModal()">Nowa faktura</button>
-
-<!--                    <a href="--><?php //=ROOT?><!--/invoice-documents/new" class="btn btn-primary" role="button">Nowa faktura</a></h4>-->
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><h4 class="card-title mb-0">Istniejące faktury</h4>
+                    <button class="btn btn-primary" type="button" onclick="runClientPickerModal()"><i class="bi bi-plus-lg"></i> Nowa faktura</button></div>
             </div>
             <div class="card-body">
                 <div class="row">
                     <div class="col-12">
                         <table class="table table-hover" data-at-table>
-                            <thead>
+                            <thead><tr>
                             <th>Faktura</th>
                             <th>Klient</th>
                             <th>Data utworzenia</th>
-                            <th></th>
-                            </thead>
+                            <th><span class="visually-hidden">Akcje</span></th>
+                            </tr></thead>
                             <tbody>
                             <?php if(!empty($existed_invoices)): ?>
                                 <?php foreach($existed_invoices as $invoice): ?>
@@ -41,9 +28,11 @@
                                         <td><?=$invoice['doc_num']?></td>
                                         <td><?=$invoice['company']?></td>
                                         <td><?=$invoice['create_timestamp']?></td>
-                                        <td class="d-flex gap-2"><button class="btn btn-primary" type="button" onclick="generateInvoice(<?=$invoice['id']?>)">PDF</button><a class="btn btn-outline-primary" href="<?= ROOT ?>/communication/compose/invoice/<?= (int)$invoice['id'] ?>">E-mail</a></td>
+                                        <td class="d-flex gap-2"><button class="btn btn-sm btn-outline-primary" type="button" onclick="generateInvoice(<?=$invoice['id']?>)">PDF</button><a class="btn btn-sm btn-link" href="<?= ROOT ?>/communication/compose/invoice/<?= (int)$invoice['id'] ?>">E-mail</a></td>
                                     </tr>
                                 <?php endforeach; ?>
+                            <?php else: ?>
+                                <tr><td colspan="4" class="at-empty">Brak faktur — utwórz pierwszą przyciskiem « Nowa faktura ».</td></tr>
                             <?php endif; ?>
                             </tbody>
                         </table>
@@ -59,9 +48,10 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="clientPickerModalLabel">Wybierz klienta</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
             </div>
             <div class="modal-body">
+                <label class="form-label" for="clientSelect">Klient</label>
                 <select class="form-select" id="clientSelect">
                     <option value="" selected disabled>Wybierz klienta</option>
                     <?php foreach ($clients as $client): ?>
@@ -70,8 +60,8 @@
                 </select>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
-                <button type="button" class="btn btn-primary" onclick="moveToCreator()">Utwórz fakture</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+                <button type="button" class="btn btn-primary" onclick="moveToCreator()">Utwórz fakturę</button>
             </div>
         </div>
     </div>

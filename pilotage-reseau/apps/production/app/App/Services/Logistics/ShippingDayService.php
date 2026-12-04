@@ -6,9 +6,10 @@ namespace App\Services\Logistics;
 use App\Repositories\Logistics\ShippingDayRepository;
 
 /**
- * Dzień wysyłki (audyt 2, P3) : jeden dzień logistyki jako 7 etapów, pokazanych nad zakładkami Dzień wysyłki —
- * 1 Plan (trasy, pojazdy) → 2 Załadunek (palety) → 3 Powiadomienia klientów → 4 Dokumenty WZ / CMR / WDT →
- * 5 KSeF i sklepy → 6 Kierowcy (wydruki, tablet) → 7 Po dostawie (potwierdzenia, problemy).
+ * Dzień wysyłki (audyt 2, P3) : jeden dzień logistyki jako etapy, pokazane w pasku « Dzień wysyłki » —
+ * [458] jedyna nawigacja grupy (pasek zakładek grupy nie jest już rysowany), etykieta etapu = zakładka = tytuł strony :
+ * 1 Plan dnia (trasy) → 2 Załadunek ciężarówki (pojazdy, kolejność) → 3 Ekran paletyzacji (palety) → 4 Powiadomienia
+ * klientów → 5 Wyślij dzień (WZ / CMR / WDT) → 6 KSeF i sklepy → 7 Dokumenty dla kierowców → 8 Potwierdzenia dostaw.
  * Każdy etap : ile klientów dnia jest gotowych, stan i link do strony, na której się go kończy. Nic tu nie zapisuje.
  */
 final class ShippingDayService
@@ -26,6 +27,7 @@ final class ShippingDayService
         $ids = array_column($customers, 'id');
         $shipments = $this->repo->shipments($date);
         // Dokumenty utworzone = klient zaplanowany i załadowany (pojazd na CMR, palety zeskanowane do WZ).
+        $toured = count(array_filter($customers, fn($c) => ($c['tour_id'] ?? null) !== null || isset($shipments[$c['id']])));
         $planned = count(array_filter($customers, fn($c) => $c['vehicle_id'] !== null || isset($shipments[$c['id']])));
         $loaded = count(array_filter($customers, fn($c) => isset($shipments[$c['id']]) || ((int) $c['pallets'] > 0 && (int) $c['scanned'] >= (int) $c['pallets'])));
         $notified = count(array_intersect($ids, $this->repo->notifiedCustomers($date)));
@@ -45,16 +47,18 @@ final class ShippingDayService
         $count = fn(int $done, int $of) => $of > 0 ? "{$done} / {$of}" : '—';
         $state = fn(int $done, int $of, bool $warn = false) => $warn ? 'warn' : ($of > 0 && $done >= $of ? 'done' : ($done > 0 ? 'current' : 'todo'));
         $steps = [
-            ['label' => 'Plan : trasy i pojazdy', 'detail' => $count($planned, $total) . ' klientów z pojazdem', 'state' => $state($planned, $total), 'url' => '/logistics' . $q],
-            ['label' => 'Załadunek palet', 'detail' => $count($loaded, $total) . ' klientów zeskanowanych', 'state' => $state($loaded, $total), 'url' => '/logistics/live' . $q],
+            ['label' => 'Plan dnia', 'detail' => $count($toured, $total) . ' klientów z trasą', 'state' => $state($toured, $total), 'url' => '/logistics' . $q],
+            ['label' => 'Załadunek ciężarówki', 'detail' => $count($planned, $total) . ' klientów z pojazdem', 'state' => $state($planned, $total), 'url' => '/logistics/loading' . $q],
+            ['label' => 'Ekran paletyzacji', 'detail' => $count($loaded, $total) . ' klientów zeskanowanych', 'state' => $state($loaded, $total), 'url' => '/logistics/live' . $q],
             ['label' => 'Powiadomienia klientów', 'detail' => $count($notified, $total) . ' powiadomionych', 'state' => $state($notified, $total), 'url' => '/logistics/notices' . $q],
-            ['label' => 'Dokumenty WZ / CMR / WDT', 'detail' => $count($documents, $total) . ' klientów (Wyślij dzień)', 'state' => $state($documents, $total), 'url' => '/shipping/wizard' . $q],
+            ['label' => 'Wyślij dzień', 'detail' => 'WZ / CMR / WDT : ' . $count($documents, $total) . ' klientów', 'state' => $state($documents, $total), 'url' => '/shipping/wizard' . $q],
             ['label' => 'KSeF i sklepy', 'detail' => ($shipments ? "KSeF {$accepted} / " . count($shipments) : 'KSeF —')
                 . ($shopFailed ? " · sklepy : {$shopFailed} błąd" : ($shopWaiting ? " · sklepy : {$shopWaiting} w kolejce" : '')),
                 'state' => $state($accepted, count($shipments), $ksefFailed > 0 || $shopFailed > 0),
-                'url' => $ksefFailed || ($shipments && $accepted < count($shipments)) ? '/client-orders/queue?rule=ksef' : ($shopFailed ? '/communication/outbox?source=shipment' : '/shipments')],
-            ['label' => 'Kierowcy : wydruki i tablet', 'detail' => $count($runs, $vehicles) . ' tras otwartych na tablecie', 'state' => $state($runs, $vehicles), 'url' => '/logistics/documents' . $q],
-            ['label' => 'Po dostawie', 'detail' => $count($delivered, $total) . ' dostarczonych' . ($problems ? " · {$problems} problem" : ''),
+                // [458] E-26 : une seule liste d'action KSeF — Wysyłki i dokumenty filtrée « KSeF : nieprzyjęte » (bouton « Wyślij KSeF »).
+                'url' => $ksefFailed || ($shipments && $accepted < count($shipments)) ? '/shipments?type=ksef-pending' : ($shopFailed ? '/communication/outbox?source=shipment' : '/shipments')],
+            ['label' => 'Dokumenty dla kierowców', 'detail' => $count($runs, $vehicles) . ' tras otwartych na tablecie', 'state' => $state($runs, $vehicles), 'url' => '/logistics/documents' . $q],
+            ['label' => 'Potwierdzenia dostaw', 'detail' => $count($delivered, $total) . ' dostarczonych' . ($problems ? " · {$problems} problem" : ''),
                 'state' => $state($delivered, $total, $problems > 0), 'url' => '/logistics/deliveries' . $q],
         ];
         foreach ($steps as $i => &$s) $s = ['n' => $i + 1] + $s;

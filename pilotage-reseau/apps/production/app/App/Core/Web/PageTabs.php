@@ -215,9 +215,9 @@ final class PageTabs
             ['/logistics', 'Plan dnia', 'bi-stack', true],   // /logistics/week, /vehicles, /tours : osobne strony
             ['/logistics/loading', 'Załadunek ciężarówki', 'bi-truck-flatbed'],
             ['/logistics/live', 'Ekran paletyzacji', 'bi-display'],
+            ['/logistics/notices', 'Powiadomienia klientów', 'bi-chat-dots'],
             ['/shipping/wizard', 'Wyślij dzień', 'bi-send-check'],
             ['/logistics/documents', 'Dokumenty dla kierowców', 'bi-printer'],
-            ['/logistics/notices', 'Powiadomienia klientów', 'bi-chat-dots'],
             ['/logistics/deliveries', 'Potwierdzenia dostaw', 'bi-clipboard2-check'],
         ]],
         // Ciężarówki : plan na 12 tygodni (prognoza palet, klienci na ciężarówkach, święta, urlopy kierowców) [200] i tydzień
@@ -352,6 +352,9 @@ final class PageTabs
     {
         $group = self::forPath($path ?? self::currentPath());
         if ($group === null) return '';
+        // [458] Audit UX E-21 : Dzień wysyłki = jedna nawigacja, pasek etapów (AppExtension::shippingDaySteps) z tymi samymi
+        // stronami i etykietami ; grupa zostaje (rail, wyszukiwarka, pasek etapów), jej pasek zakładek nie jest rysowany.
+        if ($group['key'] === 'shipping_day') return '';
         $query = in_array($group['key'], self::DATED, true) && $date !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? '?date=' . $date : '';
         $e = fn(string $v) => htmlspecialchars($v, ENT_QUOTES);
         $links = '';

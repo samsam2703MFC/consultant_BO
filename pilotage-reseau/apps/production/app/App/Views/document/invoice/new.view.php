@@ -2,22 +2,10 @@
 
 <div class="page-heading">
     <div class="page-title">
-        <div class="row">
-            <div class="col-12 col-md-6 order-md-1 order-last">
-                <h3>Faktura</h3>
-            </div>
-            <div class="col-12 col-md-6 order-md-2 order-first">
-                <nav aria-label="breadcrumb" class="breadcrumb-header float-start float-lg-end">
-                    <ol class="breadcrumb">
-                        <li class="breadcrumb-item"><a href="<?=ROOT?>/dashboard">Dashboard</a></li>
-                        <li class="breadcrumb-item active" aria-current="page">Faktura
-                        </li>
-                    </ol>
-                </nav>
-            </div>
-        </div>
+        <h3>Nowa faktura</h3>
+        <p class="text-subtitle text-muted">Faktura sprzedaży dla klienta : produkty, ilości, ceny.</p>
     </div>
-    <div class="mb-3"><a class="btn btn-outline-secondary btn-sm" href="<?= ROOT ?>/archive/documents/invoices"><i class="bi bi-archive me-1"></i>Archiwum faktur</a></div>
+    <div class="mb-3"><a class="btn btn-outline-secondary btn-sm" href="<?= ROOT ?>/invoice-documents"><i class="bi bi-list-ul me-1"></i>Wszystkie faktury</a></div>
     <section class="section">
 
         <?php if (!empty($client)): ?>
@@ -142,15 +130,15 @@
                     <div class="row">
                         <div class="col-12">
                             <table class="table table-hover">
-                                <thead>
+                                <thead><tr>
                                 <th style="width: 10%">Numer</th>
                                 <th style="width: 40%">Produkt</th>
                                 <th style="width: 10%">Ilość kartonów</th>
                                 <th style="width: 10%">Cena/karton</th>
                                 <th style="width: 10%">Stawka VAT</th>
                                 <th style="width: 10%">Sztuk/karton</th>
-                                <th style="width: 10%"></th>
-                                </thead>
+                                <th style="width: 10%"><span class="visually-hidden">Akcje</span></th>
+                                </tr></thead>
                                 <tbody id="product_table">
                                 <?php if (!empty($old_values['invoice_product'])): ?>
                                     <?php foreach ($old_values['invoice_product'] as $old_product): ?>
@@ -207,9 +195,9 @@
                                             <?php endif; ?>
                                         </select>
                                     </td>
-                                    <td><input class="form-control"></td>
+                                    <td><input class="form-control" aria-label="Ilość kartonów nowego produktu"></td>
                                     <td>
-                                        <button class="btn btn-success" type="button" onclick="add(this)">Dodaj</button>
+                                        <button class="btn btn-outline-primary" type="button" onclick="add(this)">Dodaj</button>
                                     </td>
                                     <td colspan="3"></td>
                                 </tr>
@@ -219,7 +207,7 @@
                     </div>
                     <div class="row">
                         <div class="col-4">
-                            <button class="btn btn-primary">Utwórz</button>
+                            <button class="btn btn-primary">Utwórz fakturę</button>
                         </div>
                     </div>
                 </form>
@@ -357,7 +345,7 @@
         new_row.insertCell(3).innerHTML = `<input type="text" class="form-control" name="invoice_product[${product_data.id}][single_price]" value="${product_data.single_price}" required>`;
         new_row.insertCell(4).innerHTML = `<input type="text" class="form-control" name="invoice_product[${product_data.id}][tax_perc]" value="${product_data.tax_perc ?? 0}" required>`;
         new_row.insertCell(5).innerHTML = `<input type="text" class="form-control" name="invoice_product[${product_data.id}][ppc]" value="${product_data.ppc}" required>`;
-        new_row.insertCell(6).innerHTML = `<button class="btn btn-danger" type="button" onclick="removeProduct(this)">X</button>`;
+        new_row.insertCell(6).innerHTML = `<button class="btn btn-danger btn-sm" type="button" onclick="removeProduct(this)" aria-label="Usuń produkt ${String(product_data.name).replace(/[&<>"']/g, '')}"><i class="bi bi-trash" aria-hidden="true"></i></button>`;
 
         if (!quantityOverride && input) input.value = '';
     }

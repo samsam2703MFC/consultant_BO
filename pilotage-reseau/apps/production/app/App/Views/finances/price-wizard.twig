@@ -5,8 +5,10 @@
 {% block page_heading %}
     <div class="page-heading">
         <div class="page-title">
-            <h3>Ścieżka cen — od faktur KSeF do cennika klientów</h3>
-            <p class="text-subtitle text-muted mb-0">Co czwartek, 4 kroki : ceny z faktur KSeF → ceny katalogowe (koszt receptur po nowych cenach vs koszt przy ostatnim cenniku, próg ±3 % : podwyżka albo obniżka) → zmiana cennika od daty (ceny klientów, rabaty zachowane) → e-mail z cennikiem do klientów.</p>
+            {# [458] E-40 : titre = onglet (« Asystent cen ») ; E-52 : sous-titre d'une ligne, le détail en repli. #}
+            <h3>Asystent cen</h3>
+            <p class="text-subtitle text-muted mb-0">Od faktur KSeF do cennika klientów : jedyna droga zmiany ceny sprzedaży (publikacja od daty).</p>
+            <details class="at-sub"><summary>Jak to działa</summary>Co czwartek, 4 kroki : ceny z faktur KSeF → ceny katalogowe (koszt receptur po nowych cenach vs koszt przy ostatnim cenniku, próg ±3 % : podwyżka albo obniżka) → zmiana cennika od daty (ceny klientów, rabaty zachowane) → e-mail z cennikiem do klientów.</details>
         </div>
     </div>
 {% endblock %}
