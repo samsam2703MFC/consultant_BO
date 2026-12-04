@@ -5,11 +5,50 @@ declare(strict_types=1);
  * Le banc : TF Buddy simulé pour Se former et aide › Assistance (03/12/2026, module 11 du transfert ;
  * panel/src/assistance_tfb.php). Les routes `/cases…` et `/demands…`, `/shops/3/demands…` (le compte du magasin seul),
  * `/panel/consultants`, `/consultant-memberships/{id}/area-descriptions`, `/panel/shops/3/meetings` (tout jeton) et
- * `/attachments/{id}/presigned-url`. Les PERSONNES ET SOCIÉTÉS SONT FICTIVES (exemple.be). Il garde ses écritures
+ * `/attachments/{id}/presigned-url`, et la base de connaissance (04/12/2026) : `/shops/3/knowledge-base/resources`,
+ * `/knowledge-base/categories` (tout jeton ; comme TF Buddy, les ressources affectées sans regarder leurs dates). Les PERSONNES ET SOCIÉTÉS SONT FICTIVES (exemple.be). Il garde ses écritures
  * (banc-assistance.json) ; GET /banc/assistance-raz le remet à zéro. Les leurres : l'e-mail du demandeur et des
  * participants (LEURRE), une demande et une réunion d'un autre magasin, un point d'ordre du jour d'un autre magasin, un
- * commentaire interne du réseau — rien de cela ne doit arriver au navigateur.
+ * commentaire interne du réseau — rien de cela ne doit arriver au navigateur. Dans la base de connaissance : une ressource
+ * expirée, une à venir, un brouillon, une d'un autre magasin, un lien en http et un en javascript:, une qui renvoie à la
+ * médiathèque de formation du cockpit, et l'e-mail des magasins affectés (LEURRE).
  */
+
+/** Les catégories de la base de connaissance (fictives). */
+function bancAstCategories(): array
+{
+    $t = '2026-09-01 08:00:00';
+    return [['id' => 1, 'name' => 'Caisse et application', 'created_at' => $t, 'updated_at' => $t],
+        ['id' => 2, 'name' => 'Hygiène et sécurité', 'created_at' => $t, 'updated_at' => $t],
+        ['id' => 3, 'name' => 'Vente et comptoir', 'created_at' => $t, 'updated_at' => $t],
+        ['id' => 4, 'name' => 'Catégorie vide', 'created_at' => $t, 'updated_at' => $t]];
+}
+/** Les ressources affectées au magasin 3 (fictives), avec leurs leurres. */
+function bancAstRessources(): array
+{
+    $j = static fn (int $n): string => date('Y-m-d', strtotime(($n >= 0 ? '+' : '') . $n . ' days')) . ' 08:00:00';
+    $mag = static fn (int ...$ids): array => array_map(static fn ($i) => ['id' => $i, 'name' => 'Atelier By - ' . ($i === 3 ? 'Gosselies' : 'LEURRE'),
+        'representative_name' => 'LEURRE représentant', 'city' => 'Gosselies', 'phone' => '+32 470 00 00 00', 'email' => 'leurre.magasin@exemple.be'], $ids);
+    $r = static fn (int $id, string $titre, string $resume, string $url, int $cat, string $catNom, array $plus = []) => $plus + ['id' => $id, 'title' => $titre,
+        'slug' => 'ressource-' . $id, 'summary' => $resume, 'url' => $url, 'id_category' => $cat, 'status' => 'published', 'publish_at' => $j(-60), 'expires_at' => null,
+        'created_by' => 12, 'updated_by' => 12, 'ulid_str' => '01JBANC' . $id, 'created_at' => $j(-60), 'updated_at' => $j(-10), 'shops' => $mag(3), 'category_name' => $catNom];
+    return [
+        $r(11, 'Clôturer la caisse le soir', 'Les étapes de la clôture, le comptage du fond de caisse et l’envoi du rapport.', 'https://aide.exemple.be/caisse/cloture', 1, 'Caisse et application'),
+        $r(12, 'Faire une correction de ticket', 'Rendre une partie d’un ticket, en espèces ou par carte, avec le motif.', 'https://aide.exemple.be/caisse/correction', 1, 'Caisse et application', ['expires_at' => $j(30)]),
+        $r(13, 'Le plan de nettoyage de la semaine', 'Qui nettoie quoi, chaque jour, et la fiche à signer.', 'https://aide.exemple.be/hygiene/nettoyage.pdf', 2, 'Hygiène et sécurité'),
+        $r(14, 'Températures des frigos : ce qu’il faut noter', 'Les relevés du matin et du soir, et que faire au-dessus de 4 °C.', 'https://aide.exemple.be/hygiene/temperatures', 2, 'Hygiène et sécurité'),
+        $r(15, 'Accueillir un client au comptoir', 'Le bonjour, la proposition du jour, le ticket et le merci.', 'https://aide.exemple.be/vente/accueil', 3, 'Vente et comptoir'),
+        $r(16, 'Proposer le café avec la viennoiserie', 'La phrase qui marche, et quand ne pas la dire.', '', 3, 'Vente et comptoir'),
+        // Les leurres : rien de ceci ne doit être montré tel quel.
+        $r(90, 'LEURRE ressource expirée', 'LEURRE', 'https://aide.exemple.be/leurre/expiree', 1, 'Caisse et application', ['expires_at' => $j(-2)]),
+        $r(91, 'LEURRE ressource à venir', 'LEURRE', 'https://aide.exemple.be/leurre/a-venir', 1, 'Caisse et application', ['publish_at' => $j(5)]),
+        $r(92, 'LEURRE brouillon', 'LEURRE', 'https://aide.exemple.be/leurre/brouillon', 2, 'Hygiène et sécurité', ['status' => 'draft']),
+        $r(93, 'LEURRE ressource d’un autre magasin', 'LEURRE', 'https://aide.exemple.be/leurre/autre', 3, 'Vente et comptoir', ['shops' => $mag(5)]),
+        $r(94, 'Le lien en http (montré sans lien)', 'Une ressource dont le lien n’est pas en https.', 'http://aide.exemple.be/vieux-lien', 3, 'Vente et comptoir'),
+        $r(95, 'Le lien en javascript (montré sans lien)', 'Une ressource dont le lien n’est pas une adresse.', 'javascript:alert(1)', 3, 'Vente et comptoir'),
+        $r(96, 'LEURRE vidéo de la médiathèque', 'Déjà dans Se former.', 'https://cockpit.exemple.be/formation/catalogue/#/videos/v/caisse-cloture', 1, 'Caisse et application'),
+    ];
+}
 
 function bancAstFichier(): string { return sys_get_temp_dir() . '/banc-assistance.json'; }
 function bancAstDepart(): array
@@ -146,6 +185,11 @@ function bancAssistance(string $m, string $chem, array $Q, $b, bool $magasin): ?
         $R = bancAstReunions();
         if (($x[2] ?? '') === '/upcoming') { $R = array_values(array_filter($R, static fn ($r) => $r['meeting_date'] >= date('Y-m-d'))); }
         return [200, ['data' => $R]];
+    }
+    // La base de connaissance (04/12/2026) : tout jeton ; un autre magasin n'a rien d'affecté dans le banc.
+    if ($m === 'GET' && $chem === '/knowledge-base/categories') { return [200, ['status' => 'success', 'data' => bancAstCategories()]]; }
+    if ($m === 'GET' && preg_match('#^/shops/(\d+)/knowledge-base/resources$#', $chem, $x)) {
+        return [200, ['status' => 'success', 'data' => (int) $x[1] === 3 ? bancAstRessources() : []]];
     }
     if ($m === 'GET' && preg_match('#^/attachments/(\d+)/presigned-url$#', $chem, $x)) { return [200, ['data' => ['url' => 'https://medias.exemple.be/pieces/' . $x[1] . '?sig=banc', 'expires_at' => time() + 1200]]]; }
     // Le compte du cockpit (le helpdesk, 03/12/2026) : toutes les demandes du magasin par son chemin (le leurre du magasin 5

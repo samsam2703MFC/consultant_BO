@@ -32,6 +32,8 @@ declare(strict_types=1);
  *   GET /banc/barre-raz la remet à zéro.
  *   La caisse (03/12/2026, Les chiffres › Caisse : Tickets, Corrections, Contrôle ; caiRoute) : caisse_sim.php, même
  *   principe ; GET /banc/caisse-raz la remet à zéro.
+ *   Les frais du magasin (04/12/2026, Trésorerie › Frais : lire, ajouter, modifier, supprimer, copier du mois précédent ;
+ *   /exploitation/frais*, panel/src/frais.php) : frais_sim.php, données FICTIVES ; GET /banc/frais-raz les remet à zéro.
  *     PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8098 panel/docs/maquettes/clients-panel/banc/banc.php   (depuis la racine du dépôt)
  *   puis http://127.0.0.1:8098/banc/ */
 define('RACINE', dirname(__DIR__, 5));
@@ -50,6 +52,7 @@ require __DIR__ . '/assistance_sim.php';
 require __DIR__ . '/redevances_sim.php';
 require __DIR__ . '/reglages_sim.php';
 require __DIR__ . '/barre_sim.php';
+require __DIR__ . '/frais_sim.php';
 $u = parse_url($_SERVER['REQUEST_URI']);
 $chemin = $u['path'];
 // Le webshop simulé (26/11/2026) : l'inscription d'un client (un e-mail qui contient « deja » existe déjà), sa session
@@ -100,6 +103,7 @@ if ($chemin === '/banc/factures-raz') { bancFacEtat(bancFacDepart()); @unlink(sy
 if ($chemin === '/banc/caisse-raz') { bancCaiEtat(bancCaiDepart()); @unlink(sys_get_temp_dir() . '/banc-caisse-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/personnel-raz') { bancPstEtat(bancPstDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/reglages-raz') { bancRglEtat(bancRglDepart()); @unlink(sys_get_temp_dir() . '/banc-reglages-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
+if ($chemin === '/banc/frais-raz') { bancFraisEtat(bancFraisDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/barre-raz') { bancBarEtat(bancBarDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/redevances-raz') { bancRedEtat(bancRedDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/assistance-raz') { bancAstEtat(bancAstDepart()); @unlink(sys_get_temp_dir() . '/banc-hdk.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
@@ -297,6 +301,8 @@ function bancRep(string $m, string $p, ?array $b): array
     if (($x = bancReglages($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // La barre du haut (03/12/2026) : barre_sim.php (recherche, notifications).
     if (($x = bancBarre($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
+    // Les frais du magasin (04/12/2026) : frais_sim.php (tout jeton valide, comme TF Buddy).
+    if (($x = bancFrais($m, $chem, $Q, $b)) !== null) { return $x; }
     // Le menu Finances › Factures de TF Buddy (Factures, 03/12/2026) : factures_sim.php, avant les clients (ses routes /shops/3/clients/…).
     if (($x = bancFactures($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // L'équipe de TF Buddy (Mon équipe, Tâches en retard ; 03/12/2026) : personnel_sim.php, avant les produits (il donne
@@ -465,6 +471,10 @@ require RACINE . '/panel/src/redevances_tfb.php';
 require RACINE . '/panel/src/reglages_tfb.php';
 require RACINE . '/panel/src/barre_tfb.php';
 require RACINE . '/consultant/src/helpdesk.php';   // une seule voie vers le bureau (03/12/2026) : l'Assistance part par le helpdesk
+// Les frais du magasin (04/12/2026) : le P&L hors TVA partagé et l'onglet Frais, sur le TF Buddy simulé (frais_sim.php).
+if (!function_exists('nombreOuNull')) { function nombreOuNull(array $d, array $cles): ?float { foreach ($cles as $c) { if (isset($d[$c]) && is_numeric($d[$c])) { return (float) $d[$c]; } } return null; } }
+require RACINE . '/shared/src/pnl_ht.php';
+require RACINE . '/panel/src/frais.php';
 header('Content-Type: application/json; charset=utf-8');
 $path = preg_replace('#^.*/api/cockpit#', '', $chemin);
 parse_str($u['query'] ?? '', $_GET);
@@ -478,6 +488,11 @@ if ($path === '/dashboard/preparation/document') { ep_preparation_document(); }
 if ($path === '/dashboard/rapports/document') { ep_rapports_document(); }
 if ($path === '/helpdesk/magasin' && $_SERVER['REQUEST_METHOD'] === 'GET') { echo json_encode(ep_helpdesk_magasin(), JSON_UNESCAPED_UNICODE); return true; }   // le nombre de demandes ouvertes
 if ($path === '/analyse/produits/prix' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(wr_analyse_produit_prix(), JSON_UNESCAPED_UNICODE); return true; }   // « Adapter mon prix de vente »
+if (str_starts_with($path, '/exploitation/frais')) {
+    $fn = $_SERVER['REQUEST_METHOD'] === 'GET' ? 'ep_exploitation_frais' : 'wr_exploitation_frais_' . basename($path);
+    try { $r = function_exists($fn) ? $fn() : ['error' => 'route inconnue']; } catch (Throwable $e) { http_response_code(500); $r = ['error' => get_class($e) . ' : ' . $e->getMessage() . ' @' . $e->getLine()]; }
+    echo json_encode($r, JSON_UNESCAPED_UNICODE); return true;
+}
 if ($path === '/fournisseurs/reclamations') { echo json_encode(bancAchReclamations(), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/m/(\d{1,6})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublicMagasin($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/([a-f0-9]{32})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublic($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }

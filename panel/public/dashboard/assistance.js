@@ -23,10 +23,17 @@
   'use strict';
   const esc = window.DashTfb.esc;
   const maj = window.DashTfb.maj;
-  const ONGLETS = [['demandes', 'Mes demandes'], ['reseau', 'Demandes au réseau'], ['consultants', 'Consultants'], ['reunions', 'Réunions']];
+  // La base de connaissance (04/12/2026, audit de reprise F, gênant 5) : le cinquième onglet, lu dans TF Buddy.
+  const ONGLETS = [['demandes', 'Mes demandes'], ['reseau', 'Demandes au réseau'], ['consultants', 'Consultants'], ['reunions', 'Réunions'], ['savoir', 'Base de connaissance']];
   const C_STATUT = { NEW: 'cai-att', IN_PROGRESS: 'cai-bleu', RESOLVED: 'cai-ok', CLOSED: 'cai-faible', CANCELLED: 'cai-faible' };
   const R_STATUT = { NEW: 'cai-att', IN_PROGRESS: 'cai-bleu', IN_REVIEW: 'cai-bleu', APPROVED: 'cai-ok', PUBLISHED: 'cai-ok', REJECTED: 'cai-ko' };
   const FICHIERS = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf', 'video/mp4'];
+  // Word, Excel, texte et ZIP (04/12/2026, audit de reprise F, gênant 8 : ce que le panel accepte) : reconnus à leur
+  // extension (le navigateur ne donne pas toujours leur type) ; le serveur lit le vrai type dans les octets (astTypeDe).
+  const BUREAU = ['.doc', '.docx', '.xls', '.xlsx', '.txt', '.zip'];
+  const ACCEPTE = FICHIERS.concat(BUREAU).join(',');
+  const FORMATS = 'JPEG, PNG, GIF, WebP, PDF, MP4, Word, Excel, texte ou ZIP';
+  const admis = f => FICHIERS.includes(f.type) || BUREAU.includes((String(f.name).match(/\.[^.]+$/) || [''])[0].toLowerCase());
   const FICHIER_MAX = 6 * 1024 * 1024;
   const PHOTOS = ['image/jpeg', 'image/png', 'image/webp'];   // réduites, puis envoyées par le helpdesk (4 au plus)
   const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -34,7 +41,7 @@
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'demandes', onOnglet: null, onEnvoi: null, D: {}, err: {}, lit: {}, msg: null,
     vue: { demandes: 'liste', reseau: 'liste' }, fiche: { demandes: null, reseau: null }, fid: { demandes: 0, reseau: 0 },
-    f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '' }, F: null, R: null, fichiers: [], occ: false, com: '' };
+    f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '', kcat: '', kq: '' }, F: null, R: null, fichiers: [], occ: false, com: '' };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -42,7 +49,7 @@
   const { get, post } = C;
 
   const CH = { demandes: '/dashboard/assistance/demandes', reseau: '/dashboard/assistance/reseau', consultants: '/dashboard/assistance/consultants',
-    reunions: '/dashboard/assistance/reunions', formulaire: '/dashboard/assistance/formulaire' };
+    reunions: '/dashboard/assistance/reunions', formulaire: '/dashboard/assistance/formulaire', savoir: '/dashboard/assistance/savoir' };
   function lire(cle, force) {
     if (!force && (st.D[cle] || st.lit[cle])) { return Promise.resolve(st.D[cle]); }
     st.lit[cle] = true; delete st.err[cle];
@@ -103,16 +110,16 @@
   const choix = (f, v, L, vide, cls) => `<select class="field cai-sel ${cls == null ? 'ast-in' : cls}" data-f="${f}">${vide != null ? `<option value="">${esc(vide)}</option>` : ''}${L.map(o => `<option value="${esc(o.cle)}"${String(v) === String(o.cle) ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>`;
   function pieces(L, quoi, id, ajout) {
     const l = L && L.length ? `<ul class="ast-pieces">${L.map(p => `<li><span>${esc(p.nom)}</span> <span class="cai-faible">${esc(taille(p.taille))}</span> <button type="button" class="linklike" data-act="piece" data-quoi="${quoi}" data-id="${id}" data-p="${p.id}">Ouvrir</button></li>`).join('')}</ul>` : '<p class="cai-faible ast-txt">Aucune pièce jointe.</p>';
-    const plus = ajout && (L || []).length < 10 ? `<label class="btn btn--sm ast-fic">Joindre un fichier<input type="file" hidden data-act="joindre" data-quoi="${quoi}" data-id="${id}" accept="${FICHIERS.join(',')}" multiple></label>
-      <span class="cai-aide">JPEG, PNG, GIF, WebP, PDF ou MP4 · 6 Mo au plus · 10 fichiers par demande</span>` : '';
+    const plus = ajout && (L || []).length < 10 ? `<label class="btn btn--sm ast-fic">Joindre un fichier<input type="file" hidden data-act="joindre" data-quoi="${quoi}" data-id="${id}" accept="${ACCEPTE}" multiple></label>
+      <span class="cai-aide">${FORMATS} · 6 Mo au plus · 10 fichiers par demande</span>` : '';
     return l + (plus ? `<div class="ast-joindre">${plus}</div>` : '');
   }
   function aJoindre(compte) {
     const aide = st.onglet === 'demandes' && st.vue.demandes === 'nouvelle'
-      ? `Photos JPEG, PNG ou WebP : 4 au plus, réduites, vues par le consultant · ${compte === 'cockpit' ? 'un PDF ou une vidéo demande le compte TF Buddy du magasin' : 'PDF, GIF ou MP4 : joints dans TF Buddy, 6 Mo au plus'}`
-      : 'JPEG, PNG, GIF, WebP, PDF ou MP4 · 6 Mo au plus · 10 fichiers';
+      ? `Photos JPEG, PNG ou WebP : 4 au plus, réduites, vues par le consultant · ${compte === 'cockpit' ? 'un autre fichier (PDF, vidéo, Word, Excel, texte, ZIP) demande le compte TF Buddy du magasin' : 'PDF, GIF, MP4, Word, Excel, texte ou ZIP : joints dans TF Buddy, 6 Mo au plus'}`
+      : FORMATS + ' · 6 Mo au plus · 10 fichiers';
     return `<div class="ast-f ast-large"><span class="cai-lab">Photos et pièces jointes</span>
-      <div class="ast-joindre"><label class="btn btn--sm ast-fic">Choisir des fichiers<input type="file" hidden data-act="ajouter" accept="${FICHIERS.join(',')}" multiple></label>
+      <div class="ast-joindre"><label class="btn btn--sm ast-fic">Choisir des fichiers<input type="file" hidden data-act="ajouter" accept="${ACCEPTE}" multiple></label>
       <span class="cai-aide">${aide}</span></div>
       ${st.fichiers.length ? `<ul class="ast-pieces">${st.fichiers.map((f, i) => `<li><span>${esc(f.nom)}</span> <span class="cai-faible">${esc(taille(f.taille))}</span> <button type="button" class="linklike" data-act="retirer" data-i="${i}">Retirer</button></li>`).join('')}</ul>` : ''}</div>`;
   }
@@ -320,6 +327,34 @@
     return tete() + note + `<h2 class="ast-h2 ast-sec">À venir</h2>${av}<h2 class="ast-h2 ast-sec">Passées</h2>${pa}`;
   }
 
+  /* ── Base de connaissance ───────────────────────────────────────────────────────────────────── */
+  // Les ressources que le magasin peut voir aujourd'hui (le serveur écarte les expirées, les brouillons, celles d'un autre
+  // magasin, et celles qui sont déjà dans la médiathèque de Se former) ; un lien en https seulement, ouvert à côté.
+  function ressource(r) {
+    const titre = r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.titre)}</a>` : esc(r.titre);
+    return `<li class="ast-k"><div class="ast-k-t">${titre}${r.au ? ` <span class="cai-faible">· jusqu’au ${esc(date(r.au))}</span>` : ''}</div>
+      ${r.resume ? `<p class="cai-faible ast-txt">${esc(r.resume)}</p>` : ''}${r.url ? '' : '<p class="cai-faible ast-k-sans">Sans lien</p>'}</li>`;
+  }
+  function pageSavoir() {
+    const [D, x] = pret('savoir', 'la base de connaissance');
+    if (!D) { return tete() + x; }
+    const f = st.f;
+    const q = f.kq.trim().toLowerCase();
+    const cats = D.categories.map(c => ({ cle: c.nom, nom: `${c.nom} (${c.n})` }));
+    const outils = `${choix('filtre.kcat', f.kcat, cats, `Toutes les catégories (${D.ressources.length})`, 'cai-sel')}
+      <input type="search" class="field cai-q" data-f="filtre.kq" value="${esc(f.kq)}" placeholder="Titre ou résumé" aria-label="Rechercher dans la base de connaissance">`;
+    const L = D.ressources.filter(r => (!f.kcat || r.categorie === f.kcat) && (!q || (r.titre + ' ' + r.resume + ' ' + r.categorie).toLowerCase().includes(q)));
+    const groupes = [];
+    L.forEach(r => { const g = groupes.find(x => x.nom === r.categorie); if (g) { g.L.push(r); } else { groupes.push({ nom: r.categorie, L: [r] }); } });
+    const notes = [D.compte === 'cockpit' ? 'Lu avec le compte du cockpit.' : '',
+      D.dansSeFormer ? `${D.dansSeFormer === 1 ? 'Une ressource renvoie' : D.dansSeFormer + ' ressources renvoient'} à la médiathèque de Se former : ${D.dansSeFormer === 1 ? 'elle n’est pas répétée' : 'elles ne sont pas répétées'} ici.` : '']
+      .filter(Boolean).map(t => `<p class="cai-aide ast-note">${esc(t)}</p>`).join('');
+    const corps = !D.ressources.length ? attente('Aucune ressource n’est publiée pour le magasin : celles que le siège publie apparaîtront ici.')
+      : !L.length ? attente('Aucune ressource ne correspond à la recherche.')
+      : groupes.map(g => `<section class="card ast-carte"><h3 class="cai-titre2">${esc(g.nom || 'Sans catégorie')}</h3><ul class="ast-klist">${g.L.map(ressource).join('')}</ul></section>`).join('');
+    return tete(outils) + `<div class="ast-savoir">${corps}</div>` + notes;
+  }
+
   /* ── Le rendu, les gestes ───────────────────────────────────────────────────────────────────── */
   let rend = false;
   function rendre() {
@@ -329,7 +364,7 @@
       const a = document.activeElement;
       const garde = a && st.el.contains(a) && a.dataset ? a.dataset.f : null;
       const pos = garde && typeof a.selectionStart === 'number' ? a.selectionStart : null;
-      const corps = st.onglet === 'reseau' ? pageReseau() : st.onglet === 'consultants' ? pageConsultants() : st.onglet === 'reunions' ? pageReunions() : pageDemandes();
+      const corps = st.onglet === 'reseau' ? pageReseau() : st.onglet === 'consultants' ? pageConsultants() : st.onglet === 'reunions' ? pageReunions() : st.onglet === 'savoir' ? pageSavoir() : pageDemandes();
       const lecture = Object.keys(st.lit).length > 0;
       st.el.innerHTML = `<div class="cai ast">${lecture ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>`;
       const re = garde ? st.el.querySelector(`[data-f="${garde}"]:not([type="checkbox"])`) : null;
@@ -365,7 +400,7 @@
     const L = Array.from(liste || []);
     const refus = [];
     const ok = L.filter(f => {
-      if (!FICHIERS.includes(f.type)) { refus.push(f.name + ' (format refusé)'); return false; }
+      if (!admis(f)) { refus.push(f.name + ' (format refusé)'); return false; }
       if (f.size > FICHIER_MAX && !PHOTOS.includes(f.type)) { refus.push(f.name + ' (plus de 6 Mo)'); return false; }
       return true;
     }).slice(0, Math.max(0, 10 - deja));
@@ -506,7 +541,7 @@
       st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet; st.onEnvoi = o.onEnvoi || st.onEnvoi;
       if (!st.el || st.shop !== String(shop)) {
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, vue: { demandes: 'liste', reseau: 'liste' }, fiche: { demandes: null, reseau: null }, fid: { demandes: 0, reseau: 0 },
-          f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '' }, F: null, R: null, fichiers: [], occ: false, com: '' });
+          f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '', kcat: '', kq: '' }, F: null, R: null, fichiers: [], occ: false, com: '' });
         st.el = document.createElement('div'); st.el.className = 'ast-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('change', entree); st.el.addEventListener('input', entree);
       }

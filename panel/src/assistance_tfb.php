@@ -24,7 +24,9 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   5. Listes blanches : ni l'e-mail du demandeur, ni celui des participants d'une réunion ; l'ordre du jour d'une
  *      réunion de groupe ne garde que les points du magasin ; les commentaires internes du réseau ne sortent pas.
  *   6. Les fichiers : un par envoi, JPEG, PNG, GIF, WebP, PDF ou MP4 (le type lu dans les octets), 6 Mo au plus, 10 par
- *      demande. Le statut d'une demande au réseau reste au siège (TF Buddy le réserve à l'administrateur).
+ *      demande ; et depuis le 04/12/2026 (audit de reprise F, gênant 8 : ce que le panel accepte) Word et Excel (.doc,
+ *      .docx, .xls, .xlsx), texte (.txt) et ZIP, toujours lus dans les octets : un document Office avec des macros
+ *      (vbaProject.bin, _VBA_PROJECT) et un texte qui commence par une balise sont refusés. Le statut d'une demande au réseau reste au siège (TF Buddy le réserve à l'administrateur).
  *   7. Une seule voie vers le bureau (03/12/2026, audit des doublons, Sam : « Une seule voie ») : une demande aux
  *      consultants part par le helpdesk du cockpit (consultant/src/helpdesk.php : hdkPreparer, hdkSuivre) — « urgent »,
  *      « un passage du consultant », jusqu'à quatre photos, la ligne de suivi du consultant, le SMS au bureau. La
@@ -32,8 +34,16 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *      avec le compte du cockpit, comme le helpdesk le faisait ; un jeton d'un autre magasin reste refusé. La liste dit
  *      le suivi du consultant : urgente, la date de réponse prévue, la visite qui reprend la demande.
  *
+ *   8. La base de connaissance (04/12/2026, audit de reprise F, gênant 5 : « Baza wiedzy » du panel) : un cinquième onglet,
+ *      lu dans TF Buddy (`/shops/{s}/knowledge-base/resources`, `/knowledge-base/categories`) avec le compte du magasin
+ *      s'il est là, sinon celui du cockpit. TF Buddy rend les ressources affectées au magasin sans regarder leurs dates
+ *      (contrat de l'API) : le cockpit ne garde que les publiées, déjà parues et pas encore expirées, affectées au magasin ;
+ *      liste blanche (titre, résumé, catégorie, dates, lien) — jamais la liste des magasins affectés (leurs e-mails et
+ *      téléphones) ; un lien en https seulement ; une ressource qui renvoie à la médiathèque de formation du cockpit
+ *      (`/formation/catalogue`, les vidéos du dashboard) n'est pas répétée : elle est déjà dans Se former.
+ *
  * Routes (relayées par shared/public/api/index.php) : GET /dashboard/assistance/{demandes, demande, formulaire, piece,
- * reseau, reseau/fiche, consultants, reunions}, POST /dashboard/assistance/{demande, piece, reseau, reseau/commentaire}.
+ * reseau, reseau/fiche, consultants, reunions, savoir}, POST /dashboard/assistance/{demande, piece, reseau, reseau/commentaire}.
  */
 
 const AST_DOMAINES = ['strategy' => 'Stratégie', 'product' => 'Produit', 'operational_activities' => 'Activités opérationnelles',
@@ -49,7 +59,12 @@ const AST_ROLES = ['franchisee' => 'Franchisé', 'manager' => 'Manager', 'employ
 const AST_BESOINS = ['new_feature' => 'Nouvelle fonctionnalité', 'bug_fix' => 'Correction de bug', 'improvement' => 'Amélioration',
     'integration' => 'Intégration', 'report' => 'Rapport', 'access_rights' => 'Droits d’accès', 'other' => 'Autre'];
 const AST_PRIORITES = ['LOW' => 'Faible', 'MEDIUM' => 'Moyenne', 'HIGH' => 'Élevée', 'CRITICAL' => 'Critique'];
-const AST_FICHIERS = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp', 'application/pdf' => 'pdf', 'video/mp4' => 'mp4'];
+const AST_FICHIERS = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp', 'application/pdf' => 'pdf', 'video/mp4' => 'mp4',
+    'application/msword' => 'doc', 'application/vnd.ms-excel' => 'xls',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+    'application/zip' => 'zip', 'text/plain' => 'txt'];
+const AST_FICHIERS_DIT = 'JPEG, PNG, GIF, WebP, PDF, MP4, Word, Excel, texte ou ZIP';
 const AST_FICHIER_MAX = 6 * 1024 * 1024;
 const AST_FICHIERS_PAR_DEMANDE = 10;
 
@@ -192,8 +207,8 @@ function astFichier($data, $nom): array
     $bin = base64_decode($m[1], true);
     if ($bin === false || $bin === '') { return [null, 'fichier illisible']; }
     if (strlen($bin) > AST_FICHIER_MAX) { return [null, 'fichier trop lourd — 6 Mo au maximum']; }
-    $type = astTypeDe($bin);
-    if ($type === null) { return [null, 'format refusé : JPEG, PNG, GIF, WebP, PDF ou MP4']; }
+    $type = astTypeDe($bin, is_scalar($nom) ? (string) $nom : '');
+    if ($type === null) { return [null, 'format refusé : ' . AST_FICHIERS_DIT]; }
     $n = preg_replace('/[^\p{L}\p{N} ._()-]+/u', '_', pclTexte($nom)) ?? '';
     $n = mb_substr(trim($n, ' ._'), 0, 120);
     $ext = AST_FICHIERS[$type];
@@ -201,10 +216,30 @@ function astFichier($data, $nom): array
     if (!str_ends_with(mb_strtolower($n), '.' . $ext) && !($ext === 'jpg' && str_ends_with(mb_strtolower($n), '.jpeg'))) { $n .= '.' . $ext; }
     return [$bin, $type, $n];
 }
-/** Le type d'un fichier d'après ses premiers octets (les six formats admis) ; null sinon. */
-function astTypeDe(string $b): ?string
+/**
+ * Le type d'un fichier d'après ses octets (les formats admis) ; null sinon. Le nom ne fait que départager un document
+ * Office ancien (.doc ou .xls : le même conteneur OLE) ; il ne suffit jamais à faire accepter un fichier.
+ */
+function astTypeDe(string $b, string $nom = ''): ?string
 {
-    return match (true) {
+    $ext = strtolower(pathinfo($nom, PATHINFO_EXTENSION));
+    $u16 = static fn (string $t): string => implode("\0", str_split($t)) . "\0";   // un nom de flux OLE (UTF-16LE)
+    if (str_starts_with($b, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1")) {
+        // Word ou Excel 97-2003 : le flux WordDocument ou Workbook ; avec des macros (_VBA_PROJECT, Macros), refusé.
+        if (str_contains($b, $u16('_VBA_PROJECT')) || str_contains($b, $u16('Macros'))) { return null; }
+        $word = str_contains($b, $u16('WordDocument')); $excel = str_contains($b, $u16('Workbook')) || str_contains($b, $u16('Book'));
+        if ($word && (!$excel || $ext === 'doc')) { return 'application/msword'; }
+        if ($excel && (!$word || $ext === 'xls')) { return 'application/vnd.ms-excel'; }
+        return null;
+    }
+    if (str_starts_with($b, "PK\x03\x04") || str_starts_with($b, "PK\x05\x06")) {
+        // Un document Office récent est un ZIP : docx (word/document.xml), xlsx (xl/workbook.xml) ; avec des macros, refusé.
+        if (str_contains($b, 'vbaProject.bin')) { return null; }
+        if (str_contains($b, 'word/document.xml')) { return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'; }
+        if (str_contains($b, 'xl/workbook.xml')) { return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; }
+        return 'application/zip';
+    }
+    $t = match (true) {
         str_starts_with($b, "\xFF\xD8\xFF") => 'image/jpeg',
         str_starts_with($b, "\x89PNG\r\n\x1A\n") => 'image/png',
         str_starts_with($b, 'GIF87a') || str_starts_with($b, 'GIF89a') => 'image/gif',
@@ -213,6 +248,12 @@ function astTypeDe(string $b): ?string
         substr($b, 4, 4) === 'ftyp' => 'video/mp4',
         default => null,
     };
+    if ($t !== null) { return $t; }
+    // Du texte : de l'UTF-8 valable, sans octet de contrôle (tabulation et retours permis), et pas une page balisée
+    // (HTML, SVG, XML) qu'un navigateur pourrait interpréter ; seulement sous un nom en .txt.
+    $sans = str_starts_with($b, "\xEF\xBB\xBF") ? substr($b, 3) : $b;
+    if ($ext === 'txt' && mb_check_encoding($sans, 'UTF-8') && !preg_match('/[\x00-\x08\x0B\x0E-\x1F\x7F]/', $sans) && !preg_match('/^\s*</', $sans)) { return 'text/plain'; }
+    return null;
 }
 
 /** Le corps d'une nouvelle demande aux consultants, contrôlé comme au panel ; ['erreur' => …] sinon. */
@@ -525,6 +566,79 @@ function ep_assistance_reunions(int $shop): array
     return ['ok' => true, 'compte' => $compte, 'avenir' => $A, 'passees' => array_slice($P, 0, 60)];
 }
 
+/** Une adresse qui mène à la médiathèque de formation du cockpit (déjà dans Se former) : pas répétée dans la base. */
+function astVersMediatheque(string $url): bool
+{
+    $ch = (string) (parse_url($url, PHP_URL_PATH) ?? '');
+    return preg_match('#/formation/catalogue(/|$)|/dashboard/videos/#i', $ch) === 1;
+}
+/**
+ * Une ressource de la base de connaissance, si le magasin peut la voir aujourd'hui : publiée (ou sans statut), parue,
+ * pas expirée, affectée au magasin quand TF Buddy dit à qui ; liste blanche. null sinon.
+ */
+function astRessourceDe(array $r, int $shop, array $cats, string $auj): ?array
+{
+    $id = (int) ($r['id'] ?? 0);
+    $titre = mb_substr(pclTexte($r['title'] ?? ''), 0, 200);
+    if ($id <= 0 || $titre === '') { return null; }
+    $st = strtolower(pclTexte($r['status'] ?? ''));
+    if ($st !== '' && $st !== 'published') { return null; }
+    $du = cpgDate($r['publish_at'] ?? null);
+    $au = cpgDate($r['expires_at'] ?? null);
+    if (($du !== null && $du > $auj) || ($au !== null && $au < $auj)) { return null; }
+    if (is_array($r['shops'] ?? null) && $r['shops'] !== []) {
+        $ids = array_map(static fn ($x) => is_array($x) ? (int) ($x['id'] ?? 0) : (int) $x, $r['shops']);
+        if (!in_array($shop, $ids, true)) { return null; }
+    }
+    $cid = (int) ($r['id_category'] ?? 0);
+    $cat = $cats[$cid] ?? mb_substr(pclTexte($r['category_name'] ?? ''), 0, 120);
+    return ['id' => $id, 'titre' => $titre, 'resume' => astLong($r['summary'] ?? '', 2000), 'categorieId' => $cid > 0 ? $cid : null,
+        'categorie' => $cat, 'du' => $du, 'au' => $au, 'url' => astHttps($r['url'] ?? '')];
+}
+
+/**
+ * GET /dashboard/assistance/savoir : la base de connaissance du magasin (04/12/2026, audit de reprise F, gênant 5) —
+ * les ressources que le magasin peut voir aujourd'hui et leurs catégories. Ce que le cockpit écarte est compté
+ * (`ecartees` : expirées, à venir, pas publiées, d'un autre magasin ; `dansSeFormer` : déjà dans la médiathèque).
+ */
+function ep_assistance_savoir(int $shop): array
+{
+    [$r, $compte] = astLireOuCockpit($shop, '/shops/' . $shop . '/knowledge-base/resources');
+    if (!btqOk($r)) {
+        $c = (int) $r['code'];
+        if ($c === 404) { return ['ok' => true, 'compte' => $compte, 'ressources' => [], 'categories' => [], 'ecartees' => 0, 'dansSeFormer' => 0]; }
+        return astErreur($c >= 400 && $c < 500 ? 422 : 502, 'TF Buddy ne rend pas la base de connaissance (' . ($c === 0 ? 'pas de réponse' : 'HTTP ' . $c) . ').');
+    }
+    [$k] = astLireOuCockpit($shop, '/knowledge-base/categories');
+    $cats = [];
+    foreach (btqOk($k) ? astListe($k['corps']) : [] as $x) {
+        $id = (int) ($x['id'] ?? 0);
+        $nom = mb_substr(pclTexte($x['name'] ?? ''), 0, 120);
+        if ($id > 0 && $nom !== '') { $cats[$id] = $nom; }
+    }
+    $auj = date('Y-m-d');
+    $R = [];
+    $vus = [];
+    $ecartees = 0;
+    $seFormer = 0;
+    foreach (astListe($r['corps']) as $x) {
+        $o = astRessourceDe($x, $shop, $cats, $auj);
+        if ($o === null) { $ecartees++; continue; }
+        if (isset($vus[$o['id']])) { continue; }
+        $vus[$o['id']] = true;
+        if ($o['url'] !== '' && astVersMediatheque($o['url'])) { $seFormer++; continue; }
+        $R[] = $o;
+    }
+    usort($R, static fn ($a, $b) => [mb_strtolower($a['categorie']), mb_strtolower($a['titre'])] <=> [mb_strtolower($b['categorie']), mb_strtolower($b['titre'])]);
+    // Les catégories qui ont au moins une ressource, dans l'ordre des noms.
+    $C = [];
+    foreach ($R as $o) { if ($o['categorie'] !== '') { $C[$o['categorie']] = ($C[$o['categorie']] ?? 0) + 1; } }
+    ksort($C, SORT_FLAG_CASE | SORT_STRING);
+    return ['ok' => true, 'compte' => $compte, 'ressources' => $R,
+        'categories' => array_map(static fn ($n, $c) => ['nom' => (string) $n, 'n' => $c], array_keys($C), $C),
+        'ecartees' => $ecartees, 'dansSeFormer' => $seFormer];
+}
+
 /* ── Les écritures ─────────────────────────────────────────────────────────────────────────────── */
 
 /** POST /dashboard/assistance/demande : une nouvelle demande aux consultants. */
@@ -650,6 +764,7 @@ function astRoute(string $method, string $path): ?array
             '/dashboard/assistance/reseau/fiche' => ep_assistance_reseau_fiche($shop),
             '/dashboard/assistance/consultants' => ep_assistance_consultants($shop),
             '/dashboard/assistance/reunions' => ep_assistance_reunions($shop),
+            '/dashboard/assistance/savoir' => ep_assistance_savoir($shop),
             default => $inconnue(),
         };
     }

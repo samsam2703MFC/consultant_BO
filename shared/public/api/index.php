@@ -1026,6 +1026,10 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/exploitation/frais/tva') { return wr_exploitation_frais_tva(); }
     if ($method === 'POST' && $path === '/exploitation/frais/ajout') { return wr_exploitation_frais_ajout(); }
     if ($method === 'POST' && $path === '/exploitation/frais/annuler') { return wr_exploitation_frais_annuler(); }
+    // Les lignes du mois, comme au panel TF Buddy (04/12/2026, audit de reprise F) : le compte du magasin seul, et le bon.
+    if ($method === 'POST' && $path === '/exploitation/frais/modifier') { return wr_exploitation_frais_modifier(); }
+    if ($method === 'POST' && $path === '/exploitation/frais/supprimer') { return wr_exploitation_frais_supprimer(); }
+    if ($method === 'POST' && $path === '/exploitation/frais/copier') { return wr_exploitation_frais_copier(); }
     if ($method === 'POST' && $path === '/analyse/produits/prix') { return wr_analyse_produit_prix(); }
     if ($method === 'POST' && $path === '/production/plan/params') { return wr_production_params(); }
     if ($method === 'POST' && $path === '/production/plan/fait') { return wr_production_fait(); }

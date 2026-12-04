@@ -499,7 +499,10 @@ function ep_campagnes_fiche(int $shop): array
 /** GET /dashboard/supports : les supports marketing du magasin et leurs types. */
 function ep_supports(int $shop): array
 {
-    $magasin = tfaAvecMagasin();
+    // Le compte du magasin s'il est là et que c'est le bon (04/12/2026, E17) ; le jeton d'un autre magasin ne lit rien :
+    // les supports se lisent alors avec le compte du cockpit, comme sans compte.
+    $s = btqShopDuJeton();
+    $magasin = tfaAvecMagasin() && ($s === null || $s === $shop);
     $lire = static function (string $p) use ($magasin): array {
         if ($magasin) { $r = tfbmAppel('GET', $p); } else { $s = PanelApi::sondeGet($p, 25); $r = ['code' => (int) ($s['code'] ?? 0), 'corps' => $s['corps'] ?? null]; }
         return $r ?? ['code' => 0, 'corps' => null];
@@ -542,6 +545,7 @@ function wr_campagnes_enregistrer(array $b, int $shop): array
     }
     $w = btqMagasin('POST', cpgChemin($shop), $corps);
     if ($w === null) { return btqSansMagasin('les campagnes'); }
+    if (!empty($w['incertain'])) { return btqEchec($w, 'la campagne'); }
     if ((int) $w['code'] === 409) { return cpgErreur(409, 'La campagne a été modifiée entre-temps dans TF Buddy : vos saisies restent à l’écran ; relisez-la dans un autre onglet avant d’enregistrer à nouveau.'); }
     if (!btqOk($w)) { return btqEchec($w, 'la campagne'); }
     $d = cpgDonnees($w['corps']) ?? [];
@@ -590,9 +594,12 @@ function cpgRoute(string $method, string $path): ?array
     if (!str_starts_with($path, '/dashboard/campagnes/') && $path !== '/dashboard/supports') { return null; }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { http_response_code(503); return ['ok' => false, 'error' => 'TF Buddy n’est pas configuré au cockpit']; }
     $inconnue = static function (): array { http_response_code(404); return ['error' => 'route inconnue']; };
+    // Le compte du magasin, et le bon (04/12/2026, audit de reprise F, E17) : les campagnes ne se lisent ni ne s'écrivent
+    // avec le jeton d'un autre magasin (TF Buddy ne compare pas le magasin au jeton). Les supports ont leur règle (ep_supports).
     if ($method === 'GET') {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
+        if ($path !== '/dashboard/supports' && ($refus = btqBonMagasin($shop, 'les campagnes')) !== null) { return $refus; }
         return match ($path) {
             '/dashboard/campagnes/liste' => ep_campagnes_liste($shop),
             '/dashboard/campagnes/fiche' => ep_campagnes_fiche($shop),
@@ -604,6 +611,7 @@ function cpgRoute(string $method, string $path): ?array
         $b = body();
         $shop = achShop($b);
         if ($shop <= 0) { return achMauvaisShop(); }
+        if (($refus = btqBonMagasin($shop, 'les campagnes')) !== null) { return $refus; }
         return match ($path) {
             '/dashboard/campagnes/enregistrer' => wr_campagnes_enregistrer($b, $shop),
             '/dashboard/campagnes/analyse' => wr_campagnes_analyse($b, $shop),
