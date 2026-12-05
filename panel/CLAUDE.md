@@ -139,6 +139,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (supprimer le stock) reste hors du dashboard. Au téléphone : Réclamations et Inventaire seulement. Banc :
   `docs/maquettes/clients-panel/banc/achats_sim.php` ; captures `docs/maquettes/achats/code-*.png`. Tests :
   `php panel/bin/tests_achats.php`.
+  **La frappe** (05/12/2026, décision 21 de l'audit complet) : quand `achats.js` change, lancer à la main, le banc démarré
+  (`BANC_ACCES=panel`), `node panel/bin/frappe_banc.cjs http://127.0.0.1:<port>` : cinq gestes tapés à l'écran, code 1 si
+  une saisie se perd. Hors des tests du déploiement.
 - **Achats › le stock théorique** (`src/stock_theorique.php`, 04/12/2026, Sam : « lance-toi, commence par le stock
   théorique », `docs/maquettes/stock-theorique`) : le stock de TF Buddy ne baisse pas avec les ventes (dernier inventaire
   + livraisons réceptionnées) ; théorique = stock − ventes depuis l'inventaire × recette − produits jetés × recette, et

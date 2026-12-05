@@ -9,6 +9,8 @@ declare(strict_types=1);
  *   un TF Buddy qui garde ses écritures ; GET /banc/livraison-raz le remet à zéro.
  *   Les matières premières (03/12/2026, Achats › Matières, Commandes fournisseurs, Stock et inventaires, Réclamations ›
  *   Hors produit ; achRoute) : achats_sim.php, même principe ; GET /banc/achats-raz le remet à zéro.
+ *   La frappe dans Achats (05/12/2026, décision 21 de l'audit complet) : `node panel/bin/frappe_banc.cjs http://127.0.0.1:<port>`,
+ *   à lancer à la main quand achats.js change (ce banc démarré avec BANC_ACCES=panel) ; il n'est pas dans les tests du déploiement.
  *   Les factures (03/12/2026, Les chiffres › Factures ; facRoute) : factures_sim.php, même principe ; GET /banc/factures-raz.
  *   Les produits (03/12/2026, Vendre › Produits ; pdtRoute) : produits_sim.php, même principe ; GET /banc/produits-raz.
  *   Le prix de vente, un seul écrivain (03/12/2026, doublon 4) : Tarifs et « Adapter mon prix de vente » (POST /analyse/produits/prix).
