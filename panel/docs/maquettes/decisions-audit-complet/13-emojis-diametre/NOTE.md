@@ -14,10 +14,15 @@ et pictogrammes : tels que proposés ci-dessous. `planche.png` et `apres.png` re
 - Les espaces : seules celles que le retrait d'un émoji laisse sont retirées (en début ou en fin de ligne, après « ( » ou
   « [ », avant « ) », « ] » ou « , » ; entre deux mots il en reste une). Le prototype resserrait les espaces de tout le
   texte dès qu'il portait un émoji ; le code ne touche qu'autour de l'émoji, et pas du tout pour « ⌀ ».
-- Tests : `panel/bin/tests_documents.php` (133 ok, 27 de plus : les cas ci-dessous, « Ø » pour « ⌀ », nulle part
+- Tests : `panel/bin/tests_documents.php` (134 ok, 28 de plus : les cas ci-dessous, « Ø » pour « ⌀ », nulle part
   « diam. », `dmE`, `dmCssTexte`, un document entier et son pied) ; `panel/bin/tests_documents_police.php` (11 ok, trois
   de plus : une pièce dont le titre, une ligne et le pied portent un émoji et « ⌀ » ne sort qu'en `Gotham-Light` et
   `Gotham-Medium`, « 180Ø » dans le texte du PDF) ; `tests_produits` 171 ok.
+- Vérifié le 05/12/2026 : aucun document composé n'écrit lui-même un caractère des plages retirées (« ✓ », « ★ »,
+  « ☎ », « ☐ »…). Les dix modules de `panel/src` qui composent au gabarit (`dm…`) n'en portent que dans deux commentaires
+  (« ☐ », la case à cocher est dessinée en CSS : `.c-case`) ; ni échappement `\u{…}`, ni entité. Les « ★ », « ✓ » et « ✗ »
+  des documents du consultant et du marketing ne passent pas par `dmE` (leurs propres gabarits) : rien n'y change. Un test
+  le garde (`tests_documents.php` : le code, hors commentaires, de chaque module qui compose).
 - Des « Incertain » du bas : le premier est tranché (« Ø » partout) ; les trois autres restent.
 
 ---

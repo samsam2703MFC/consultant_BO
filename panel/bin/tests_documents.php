@@ -412,6 +412,19 @@ verifie('13 : un document entier : ni émoji ni « ⌀ » dans la page', preg_ma
     preg_match('/.{0,30}[\x{2300}' . DM_EMOJIS . '].{0,10}/u', $h13, $m13) ? $m13[0] : '');
 verifie('13 : le pied du PDF (dmPiedHtml) aussi', preg_match('/[\x{2300}' . DM_EMOJIS . ']/u', dmPiedHtml("Atelier by Exemple · \u{1F95E} Chandeleur 180\u{2300}", 'fr')) === 0
     && str_contains(dmPiedHtml("Atelier by Exemple · \u{1F95E} Chandeleur 180\u{2300}", 'fr'), 'Atelier by Exemple · Chandeleur 180Ø'));
+// Aucun document composé n'écrit lui-même un caractère que dmTexte retire (« ✓ », « ★ », « ☎ », « ☐ »…) : il disparaîtrait
+// en silence. Lu dans le code (hors commentaires) de chaque module de panel/src qui compose au gabarit.
+$fautifs13 = []; $lus13 = 0;
+foreach (glob(__DIR__ . '/../src/*.php') ?: [] as $f13) {
+    $src13 = (string) file_get_contents($f13);
+    if (!preg_match('/\bdm(E|Doc|Table|Note|Titre|Tuiles|Encadre|PiedHtml|CssTexte|Sortie)\(/', $src13)) { continue; }
+    $lus13++;
+    foreach (token_get_all($src13) as $tk13) {
+        if (!is_array($tk13) || in_array($tk13[0], [T_COMMENT, T_DOC_COMMENT], true)) { continue; }
+        if (preg_match('/[\x{2300}' . DM_EMOJIS . ']/u', $tk13[1], $m13)) { $fautifs13[] = basename($f13) . ':' . $tk13[2] . ' « ' . $m13[0] . ' »'; }
+    }
+}
+verifie('13 : aucun module qui compose au gabarit n’écrit lui-même un caractère retiré (' . $lus13 . ' fichiers lus)', $lus13 >= 10 && $fautifs13 === [], implode(', ', $fautifs13));
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";
