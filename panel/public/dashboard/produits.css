@@ -7,7 +7,7 @@
 .pdt-lang .linklike { color: var(--muted); }
 .pdt-lang .linklike.pdt-on { color: var(--accent); text-decoration: underline; }
 .pdt td.num { white-space: nowrap; }
-.pdt tr.pdt-cat td { background: var(--table-head); font-weight: 600; font-size: 12.5px; letter-spacing: .01em; }
+.pdt tr.pdt-cat td { background: var(--table-head); font-weight: 400; font-size: 12.5px; letter-spacing: .01em; } /* 400 : une ligne de catégorie n'est pas un accent du §4.3 (05/12/2026, audit complet, part 5, D2) */
 .pdt tr.pdt-portion td:first-child { padding-left: 30px; color: var(--muted); }
 .pdt .pdt-px { font-variant-numeric: tabular-nums; }
 .pdt .pdt-edit { display: inline-flex; align-items: center; gap: 6px; }
@@ -33,7 +33,7 @@
 .pdt-photos img { height: 104px; width: auto; border-radius: 8px; object-fit: cover; background: var(--table-head); }
 .pdt-fiche-haut { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 .pdt-fiche-haut .cai-aide { margin: 6px 0 0; }
-.pdt-fiche .pdt-total td { font-weight: 600; }
+.pdt-fiche .pdt-total td { font-weight: 400; background: var(--total-line); } /* 400 : un total d’écran n’est pas un accent du §4.3 ; le fond --total-line le dit (05/12/2026, audit complet, part 5, D2) */
 .pdt-attr { margin: 0; display: grid; gap: 4px; font-size: 13px; }
 .pdt-attr div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 2px 0; }
 .pdt-attr dt { color: var(--muted); }

@@ -363,14 +363,16 @@
     if (!P) { return `<section class="card cai-carte pdt-decl">${vide}</section>`; }
     if (!P.possible) { return `<section class="card cai-carte pdt-decl"><p class="cai-aide">Pas de perte à déclarer : ${esc(P.pourquoi || 'TF Buddy ne l’ouvre pas')}. <button type="button" class="linklike" data-act="decl-annuler">fermer</button></p></section>`; }
     const p = P.produits.find(x => x.id === +d.id);
-    const pret2 = p && QTE.test(String(d.q).trim()) && +String(d.q).replace(',', '.') > 0 && d.raison && (d.raison !== 'other_waste' || String(d.com).trim()) && magasinConnecte() && !st.busy;
+    // La perte bornée au stock lu, à l'écran (05/12/2026, audit complet, part 5, A3) : le serveur refusait seul « au plus 3 ».
+    const trop = p && p.stock != null && QTE.test(String(d.q).trim()) && +String(d.q).replace(',', '.') > p.stock + 0.00005;
+    const pret2 = p && QTE.test(String(d.q).trim()) && +String(d.q).replace(',', '.') > 0 && !trop && d.raison && (d.raison !== 'other_waste' || String(d.com).trim()) && magasinConnecte() && !st.busy;
     return `<section class="card cai-carte pdt-decl"><div class="pdt-filtres"><b>Déclarer une perte</b><span class="cai-faible">aujourd’hui, ${fD(P.date)}</span></div><div class="pdt-filtres">
       <select class="input cai-sel" data-champ="dprod" aria-label="Produit"><option value="">Produit…</option>${P.produits.map(x => `<option value="${x.id}"${x.id === +d.id ? ' selected' : ''}>${esc(x.nom)} · en stock ${fQ(x.stock)}</option>`).join('')}</select>
       <input class="input pdt-prix" id="pdt-dq" inputmode="decimal" value="${esc(d.q)}" placeholder="Quantité" aria-label="Quantité jetée">
       <select class="input cai-sel" data-champ="draison" aria-label="Raison"><option value="">Raison…</option>${Object.entries(P.raisons).map(([k, l]) => `<option value="${k}"${k === d.raison ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <input class="input cai-q" id="pdt-dcom" value="${esc(d.com)}" placeholder="${d.raison === 'other_waste' ? 'Pourquoi (obligatoire)' : 'Commentaire (facultatif)'}" aria-label="Commentaire">
       <button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="decl-ok"${pret2 ? '' : ' disabled'}>Enregistrer</button><button type="button" class="linklike" data-act="decl-annuler">annuler</button></div>
-      <p class="cai-aide">La perte sort du stock dans TF Buddy, au nom de la personne connectée ; le stock lu à l’instant fait foi.${p && p.stock != null ? ` En stock : ${fQ(p.stock)}.` : ''}</p>${sansMagasin('déclarer une perte')}</section>`;
+      <p class="cai-aide">La perte sort du stock dans TF Buddy, au nom de la personne connectée ; le stock lu à l’instant fait foi.${p && p.stock != null ? (trop ? ` <span class="cai-ko">Au plus ${fQ(Math.max(0, p.stock))} : le stock lu.</span>` : ` En stock : ${fQ(p.stock)}.`) : ''}</p>${sansMagasin('déclarer une perte')}</section>`;
   }
   function pagePertes() {
     const outils = `${seg('wper', [['jour', 'Aujourd’hui'], ['7', '7 jours'], ['mois', 'Ce mois'], ['avant', 'Mois dernier']], wPer())}<input type="date" class="cai-date" data-champ="wdu" value="${esc(st.w.du)}" max="${AUJ()}" aria-label="Du"><input type="date" class="cai-date" data-champ="wau" value="${esc(st.w.au)}" max="${AUJ()}" aria-label="Au">`
@@ -647,6 +649,12 @@
         if (st.w.du === st.w.au) { [st.w.du, st.w.au] = moisAvant(j); }
         st.el = document.createElement('div'); st.el.className = 'pdt-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie); st.el.addEventListener('keydown', touche);
+        // Échap ferme la fiche d'un produit ou la Liste des prix même quand le focus a quitté le module au rendu
+        // (05/12/2026, audit complet, part 5, B4) ; un document ouvert par-dessus (.doc-modale) garde son Échap.
+        document.addEventListener('keydown', ev => {
+          if (ev.key !== 'Escape' || !st.mo || !st.el || !st.el.isConnected || st.el.contains(ev.target) || document.querySelector('.doc-modale')) { return; }
+          touche(ev);
+        });
       }
       const M = miens();
       const onglet = o.intention && M.includes(o.intention.onglet) ? o.intention.onglet : M.includes(o.onglet) ? o.onglet : (M.includes(st.onglet) ? st.onglet : 'tarifs');
