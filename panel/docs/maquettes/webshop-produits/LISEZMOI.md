@@ -5,7 +5,8 @@ webshop ? regarde via les API TF Buddy, avec les produits obligatoires et compag
 dans le dashboard du franchisé ». Devant la version 1 (catégories repliées, « retirés par vous ») : « est-ce qu'on
 peut faire un grand tableau pour plus de facilité ? ne garder que les possibilités offertes par les API de TF Buddy »,
 et « vérifie le swagger test.tfbuddy.com/docs ». Devant la version 2 (des interrupteurs sur les réglages du réseau) :
-« tu ne peux pas donner accès au setup du réseau à un magasin ». Rien n'est codé : l'onglet est dessiné par
+« tu ne peux pas donner accès au setup du réseau à un magasin », puis « si c'est obligatoire alors le toggle est
+grisé ». Rien n'est codé : l'onglet est dessiné par
 `capturer.cjs` dans la vraie page.
 
 | Avant | Après |
@@ -63,6 +64,8 @@ sur un produit obligatoire.
   d'interrupteur : un magasin n'écrit pas les réglages du réseau (Sam, 05/12/2026).
 - **Votre magasin — un interrupteur** : En vente ici (`sale_enabled`, `PATCH /shops/{s}/products/{id}`), le seul
   réglage que l'API tient par magasin. Il coupe la caisse et le webshop ensemble ; la confirmation, sur la ligne, le dit.
+- **Un produit obligatoire reste en vente** : son interrupteur est allumé et grisé, sans geste (Sam, 05/12/2026).
+  L'API de TF Buddy ne le refuse pas : c'est l'écran, et le serveur du cockpit avant tout envoi, qui le tiennent.
 - Pour retirer un produit du seul webshop (les 4 magasins) : « demande au réseau », le lien du pied vers Se former et
   aide › Assistance › Demandes au réseau, qui existe déjà.
 - Pas de badge, pas de pastille.
@@ -80,10 +83,9 @@ pas depuis une session cloud).
    « la vente s'ouvre magasin par magasin au réseau »). C'est le seul geste que la maquette laisse au magasin ; s'il
    reste au réseau lui aussi, l'onglet est une lecture pure. Ce que TF Buddy accepte du compte d'un magasin sur cette
    route en production n'a pas été essayé (aucune écriture pendant la maquette).
-2. **Un produit obligatoire** : le magasin peut-il cesser de le vendre ? L'API ne le refuse pas ; l'écran peut.
-3. **Le côté siège** : les trois réglages du réseau (webshop, retrait, bureau) s'écrivent aujourd'hui dans le panel
+2. **Le côté siège** : les trois réglages du réseau (webshop, retrait, bureau) s'écrivent aujourd'hui dans le panel
    TF Buddy. Un écran au cockpit du siège est une autre maquette, si elle est voulue.
-4. **L'emplacement** : Boutique en ligne › Produits (maquette), ou un onglet « Webshop » de Vendre › Produits.
+3. **L'emplacement** : Boutique en ligne › Produits (maquette), ou un onglet « Webshop » de Vendre › Produits.
 
 ## Refaire les captures
 

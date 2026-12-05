@@ -4,7 +4,7 @@
  * changé). Un seul tableau, une ligne par produit en vente dans le magasin. Ce que le réseau règle se LIT (gamme,
  * obligatoire, webshop_active, click_and_collect, office_delivery : un magasin n'écrit pas les réglages du réseau,
  * Sam, 05/12/2026) ; le magasin n'a qu'un interrupteur, celui que l'API de TF Buddy tient par magasin : sale_enabled
- * (PATCH /shops/{s}/products/{id} : ce magasin, caisse et webshop ensemble). Tout ce que montre le tableau est lu
+ * (PATCH /shops/{s}/products/{id} : ce magasin, caisse et webshop ensemble), grisé pour un produit obligatoire. Tout ce que montre le tableau est lu
  * dans TF Buddy (GET /shops/3/products/available?include=webshop,availability_periods, lecture publique), SAUF la
  * colonne « Obligatoire », un EXEMPLE : elle ne se lit qu'avec le compte TF Buddy du magasin (weekly-template).
  *   php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8098 -t <site> <site>/router.php &
@@ -82,6 +82,7 @@ function produits() {
         .mq-wp .pdt-t th.mq-s, .mq-wp .pdt-t td.mq-s { text-align: center; }
         .mq-wp .pdt-t th.mq-b, .mq-wp .pdt-t td.mq-b { border-left: 1px solid var(--line); }
         .mq-wp .mq-sw.switch { display: inline-flex; width: auto; padding: 0; border: 0; background: none; border-radius: 0; vertical-align: middle; }
+        .mq-wp .mq-sw.is-fixe { cursor: not-allowed; } .mq-wp .mq-sw.is-fixe.is-on .switch__track { background: #CFC8BD; }
         .mq-wp td.mq-n { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
         .mq-wp tr.mq-off td:first-child { color: var(--muted); }
         .mq-wp .mq-tri { color: var(--accent); }`;
@@ -101,13 +102,15 @@ function produits() {
     const V = D.L.filter(x => (filtre === 'hors' ? !x.webshop : true) && (!q || (x.nom + ' ' + x.cat).toLowerCase().includes(q)));
     const on = v => v ? 'oui' : '<span class="cai-faible">—</span>';
     const sw = (on, quoi) => `<button type="button" class="switch mq-sw${on ? ' is-on' : ''}" role="switch" aria-checked="${on}" aria-label="${quoi}"><span class="switch__track" aria-hidden="true"></span></button>`;
+    // Un produit obligatoire reste en vente : son interrupteur est allumé et grisé, sans geste (Sam, 05/12/2026).
+    const fixe = '<span class="switch mq-sw is-on is-fixe" role="switch" aria-checked="true" aria-disabled="true" title="Produit obligatoire : il reste en vente dans votre magasin"><span class="switch__track" aria-hidden="true"></span></span>';
     const confirme = (texte, bouton) => `<tr class="pdt-apercu-l"><td colspan="9"><div class="pdt-apercu"><span>${texte}</span>
       <span class="cai-btns"><button type="button" class="btn btn--sm btn--primary">${bouton}</button><button type="button" class="btn btn--sm btn--ghost">Annuler</button></span></div></td></tr>`;
     const corps = V.map(pr => {
       const obl = OBLIGATOIRES.includes(pr.nom);
       let h = `<tr class="${pr.webshop ? '' : 'mq-off'}"><td>${esc(pr.nom)}</td><td class="mq-n">${esc(pr.cat)}</td><td class="num">${pr.prix > 0 ? fE(pr.prix) : '<span class="cai-faible">par portion</span>'}</td>
         <td class="mq-n mq-b">${esc(pr.gamme)}${pr.fin ? ` · jusqu’au ${pr.fin}` : ''}</td><td class="mq-n">${obl ? 'oui' : ''}</td>
-        <td class="mq-s">${on(pr.webshop)}</td><td class="mq-s">${on(pr.retrait)}</td><td class="mq-s">${on(pr.bureau)}</td><td class="mq-s mq-b">${sw(true, 'En vente ici')}</td></tr>`;
+        <td class="mq-s">${on(pr.webshop)}</td><td class="mq-s">${on(pr.retrait)}</td><td class="mq-s">${on(pr.bureau)}</td><td class="mq-s mq-b">${obl ? fixe : sw(true, 'En vente ici')}</td></tr>`;
       if (etat === 'ici' && pr.nom === 'Pain 10 Céréales') {
         h += confirme('Ne plus vendre « Pain 10 Céréales » à Gosselies ? Il sort de la <b>caisse et du webshop</b> de votre magasin. Les autres magasins ne changent pas.', 'Ne plus le vendre à Gosselies');
       }
@@ -121,7 +124,7 @@ function produits() {
         <tr class="mq-g"><th colspan="3"></th><th colspan="5" class="mq-b">Réglé par le réseau <em>· les 4 magasins</em></th><th class="mq-s mq-b">Votre magasin</th></tr>
         <tr><th>Produit</th><th>Catégorie <span class="mq-tri">↑</span></th><th class="num">Prix TTC</th><th class="mq-b">Gamme</th><th>Obligatoire</th><th class="mq-s">Webshop</th><th class="mq-s">Retrait</th><th class="mq-s">Bureau</th><th class="mq-s mq-b">En vente ici</th></tr>
         </thead><tbody>${corps}</tbody></table></div></section>
-      <p class="cai-aide">Webshop, Retrait et Bureau (livraison au bureau) valent pour les 4 magasins : le réseau les règle, comme la gamme et l’obligation. « En vente ici » ne touche que votre magasin, caisse et webshop ensemble. Pour retirer un produit du seul webshop : <button type="button" class="linklike">demande au réseau</button>.</p></div>`);
+      <p class="cai-aide">Webshop, Retrait et Bureau (livraison au bureau) valent pour les 4 magasins : le réseau les règle, comme la gamme et l’obligation. « En vente ici » ne touche que votre magasin, caisse et webshop ensemble ; pour un produit obligatoire il est grisé. Pour retirer un produit du seul webshop : <button type="button" class="linklike">demande au réseau</button>.</p></div>`);
     window.scrollTo(0, 0);
   }, [D, OBLIGATOIRES, etat]);
 
