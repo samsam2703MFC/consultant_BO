@@ -63,7 +63,7 @@
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'jour', onOnglet: null, aller: null, onChoix: null,
     D: {}, err: {}, lit: {}, msg: null, tele: {}, date: null, mois: null, du: null, au: null, mdu: null, mau: null, omois: null, tard: false,
-    rmois: null, edu: null, eau: null };
+    rmois: null, edu: null, eau: null, graphe: null };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -83,6 +83,7 @@
     mois: (m, f) => lire('m|' + m, '/dashboard/rapports/mois', { mois: m }, f),
     objectifs: (m, f) => lire('o|' + m, '/dashboard/rapports/objectifs', { mois: m }, f),
     reseau: (m, f) => lire('r|' + m, '/dashboard/rapports/reseau', { mois: m }, f),
+    reseauMois: (du, au, f) => lire('rm|' + du + '|' + au, '/dashboard/rapports/reseau/mois', { du, au }, f),
     efficacite: (du, au, f) => lire('e|' + du + '|' + au, '/dashboard/rapports/efficacite', { du, au }, f),
     marge: (du, au, f) => lire('g|' + du + '|' + au, '/dashboard/rapports/marge', { du, au }, f),
   };
@@ -395,6 +396,92 @@
   const pc = (v, d) => v == null ? '<span class="cai-faible">—</span>' : nf(v, d == null ? 1 : d) + ' %';
   const dlt = v => v == null ? '<span class="cai-faible">—</span>' : `<span class="${v < 0 ? 'cai-ko' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${nf(Math.abs(v), 1)} %</span>`;
   const eur0 = v => v == null ? '—' : nf(v, 0) + ' €';
+
+  /* ── Efficacité : le graphique d'une colonne (Sam, 05/12/2026 : variante B, 12 mois complets, la moyenne du réseau là où TF Buddy la donne) ───────────────────────────────
+   * Un clic sur l'en-tête d'une colonne : les 12 derniers mois complets du magasin (le mois en cours n'est pas compté),
+   * et la moyenne du réseau en gris (`/dashboard/rapports/reseau`, un mois par appel, `network_avg` de TF Buddy). Un mois
+   * sans chiffre (pas de ventes, « — ») ou sans comparaison (moins de trois magasins) est un trou, jamais un zéro. Rien
+   * n'est gardé au cockpit : les lectures restent dans la page (st.D), comme les autres onglets. */
+  const MOISC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  const pcT = v => v == null ? '—' : nf(v, 1) + ' %';
+  /** Les colonnes : [titre du graphique, la valeur d'un mois, la mesure du réseau (`insights`) ou null, le format]. */
+  const GCOL = {
+    tickets: ['Tickets', x => x.tickets, 'transactions_count', v => nf(v)],
+    ca: ['CA TTC', x => x.ca, 'revenue', v => nf(v, 0) + ' €'],
+    b2b: ['B2B', x => x.b2b, null, v => nf(v, 0) + ' €'],
+    web: ['Webshop, commandes', x => x.webRetrait ? x.webRetrait.n + x.webLivraison.n : null, null, v => nf(v)],
+    panier: ['Panier moyen', x => x.panier, 'avg_ticket', v => nf(v, 2) + ' €'],
+    matiere: ['Matière', x => x.matiere, 'material_cost_pct', pcT],
+    personnel: ['Personnel', x => x.personnel, 'employee_cost_pct', pcT],
+    pertes: ['Pertes', x => x.pertes, 'waste_pct', pcT],
+    net: ['Résultat', x => x.net, null, v => nf(v, 0) + ' €'],
+  };
+  /** Le nom d'une mesure dans la phrase « pas de moyenne du réseau pour … ». */
+  const GNOM = { web: 'le webshop', b2b: 'le B2B', matiere: 'la matière', personnel: 'le personnel', pertes: 'les pertes', net: 'le résultat' };
+  /** Les 12 mois complets avant celui-ci. */
+  const gMois = () => { const m0 = AUJ().slice(0, 7); return [moisDecale(m0, -12), moisDecale(m0, -1)]; };
+  function grapheLire() {
+    const g = st.graphe; if (!g) { return; }
+    const [du, au] = gMois();
+    R.efficacite(du, au);
+    if (GCOL[g][2]) { R.reseauMois(du, au); }
+  }
+  /** Le pas « rond » d'une échelle : 1, 2, 2,5 ou 5 × 10^n. */
+  const gPas = e => { const p = Math.pow(10, Math.floor(Math.log10(e || 1))); return [1, 2, 2.5, 5, 10].map(x => x * p).find(x => e / x <= 1) || p * 10; };
+  /** La courbe : le magasin (bordeaux, plein, des points) et le réseau (gris, tirets) ; un null coupe la ligne. */
+  function grapheSvg(mois, moi, res, fmt) {
+    // La largeur de l'écran, pour que le texte garde sa taille (au téléphone : l'initiale du mois).
+    const W = Math.max(300, Math.min(720, (window.innerWidth || 720) - 64)), etroit = W < 480, H = etroit ? 210 : 236, gl = etroit ? 52 : 64, gr = 10, gt = 14, gb = 34, n = mois.length;
+    const tous = moi.concat(res || []).filter(v => v != null);
+    let lo = Math.min(...tous), hi = Math.max(...tous);
+    if (lo === hi) { lo -= Math.abs(lo) * 0.1 || 1; hi += Math.abs(hi) * 0.1 || 1; }
+    const pas = gPas((hi - lo) / 4); lo = Math.floor(lo / pas) * pas; hi = Math.ceil(hi / pas) * pas;
+    if (lo < 0 && Math.min(...tous) >= 0) { lo = 0; }
+    const x = i => gl + (W - gl - gr) * (i + 0.5) / n, y = v => gt + (H - gt - gb) * (1 - (v - lo) / (hi - lo || 1));
+    let g = '';
+    for (let v = lo; v <= hi + pas / 1e6; v += pas) { g += `<line x1="${gl}" x2="${W - gr}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="rpt-g-gl"/><text x="${gl - 8}" y="${(y(v) + 4).toFixed(1)}" class="rpt-g-ax" text-anchor="end">${esc(fmt(Math.round(v * 1e6) / 1e6))}</text>`; }
+    mois.forEach((m, i) => {
+      const a = +m.slice(5, 7) === 1 || (i === 0 && !etroit);   // l'année sous janvier (et sous le premier mois, au bureau)
+      g += `<text x="${x(i).toFixed(1)}" y="${H - 18}" class="rpt-g-ax" text-anchor="middle">${etroit ? MOISC[+m.slice(5, 7) - 1].charAt(0).toUpperCase() : MOISC[+m.slice(5, 7) - 1]}</text>${a ? `<text x="${x(i).toFixed(1)}" y="${H - 4}" class="rpt-g-ax rpt-g-an" text-anchor="middle">${m.slice(0, 4)}</text>` : ''}`;
+    });
+    const trace = (vals, cls, r) => {
+      let s = '', seg = [];
+      const fin = () => { if (seg.length > 1) { s += `<polyline points="${seg.join(' ')}" class="${cls}"/>`; } seg = []; };
+      vals.forEach((v, i) => { if (v == null) { fin(); } else { seg.push(x(i).toFixed(1) + ',' + y(v).toFixed(1)); } }); fin();
+      vals.forEach((v, i) => { if (v != null && (r || vals[i - 1] == null && vals[i + 1] == null)) { s += `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${r || 2.5}" class="${cls}-p"/>`; } });
+      return s;
+    };
+    if (res) { g += trace(res, 'rpt-g-res', 0); }
+    g += trace(moi, 'rpt-g-moi', 3.5);
+    // Le survol : un mois, ses deux chiffres.
+    mois.forEach((m, i) => { g += `<rect x="${(x(i) - (W - gl - gr) / n / 2).toFixed(1)}" y="${gt}" width="${((W - gl - gr) / n).toFixed(1)}" height="${H - gt - gb}" class="rpt-g-hit"><title>${esc(fM(m))} · votre magasin ${moi[i] == null ? '—' : esc(fmt(moi[i]))}${res ? ` · le réseau ${res[i] == null ? '—' : esc(fmt(res[i]))}` : ''}</title></rect>`; });
+    return `<svg class="rpt-g-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="les 12 derniers mois">${g}</svg>`;
+  }
+  function graphe() {
+    const g = st.graphe; if (!g) { return ''; }
+    const [nom, val, cle, fmt] = GCOL[g], [du, au] = gMois();
+    const tete = `<div class="rpt-g-t"><h3>${esc(nom)}</h3><span class="rpt-g-per">${esc(MOISC[+du.slice(5, 7) - 1])} ${du.slice(0, 4)} → ${esc(MOISC[+au.slice(5, 7) - 1])} ${au.slice(0, 4)}</span>
+      <button type="button" class="btn btn--ghost btn--sm rpt-g-x" data-act="graphe" data-v="" aria-label="Fermer">×</button></div>`;
+    const [D, vide] = pret('e|' + du + '|' + au, 'des 12 derniers mois');
+    let corps;
+    if (!D) { corps = vide; } else {
+      const mois = []; for (let m = du; m <= au; m = moisDecale(m, 1)) { mois.push(m); }
+      const par = {}; D.mois.forEach(x => { par[x.mois] = x; });
+      const moi = mois.map(m => { const x = par[m]; if (!x || x.vide) { return null; } const v = val(x); return v == null || !isFinite(v) ? null : +v; });
+      const RM = cle ? st.D['rm|' + du + '|' + au] : null;
+      const res = cle ? mois.map(m => { const r = RM && RM.mois ? RM.mois[m] : null; const v = r && r.moyennes ? r.moyennes[cle] : null; return v != null && isFinite(v) ? +v : null; }) : null;
+      const attend = !!(cle && st.lit['rm|' + du + '|' + au]);
+      const rien = res && !attend && res.every(v => v == null);
+      if (moi.every(v => v == null) && (!res || res.every(v => v == null))) { corps = '<p class="cai-aide">Pas de chiffre sur ces 12 mois.</p>'; }
+      else {
+        corps = grapheSvg(mois, moi, res && !rien ? res : null, fmt)
+          + `<div class="rpt-g-leg"><span><i class="rpt-g-lm"></i>Votre magasin</span>${res && !rien ? '<span><i class="rpt-g-lr"></i>Moyenne du réseau</span>' : ''}${attend ? '<span class="cai-faible">lecture du réseau…</span>' : ''}</div>`
+          + (!cle ? `<p class="cai-aide rpt-g-n">TF Buddy ne donne pas de moyenne du réseau pour ${esc(GNOM[g])}.</p>` : rien ? `<p class="cai-aide rpt-g-n">TF Buddy ne donne pas de moyenne du réseau pour ${esc(GNOM[g] || nom)}${RM ? '' : ' (pas lue)'}.</p>` : '');
+      }
+    }
+    // Variante B (Sam, 05/12/2026) : une fenêtre, là où l'on est ; le tableau reste derrière le voile.
+    return `<div class="rpt-g-voile" data-act="graphe" data-v=""><div class="card rpt-g rpt-g-fen" data-act="g-rien" role="dialog" aria-modal="true" aria-label="${esc(nom)}, les 12 derniers mois">${tete}${corps}</div></div>`;
+  }
   function pageEfficacite() {
     const [ok, e] = moisOk(st.edu, st.eau);
     const racc = `<span class="rpt-racc">${periodesEff().map(([l, a, b]) => `<button type="button" class="linklike${st.edu === a && st.eau === b ? ' rpt-on' : ''}" data-act="eper" data-du="${a}" data-au="${b}">${l}</button>`).join(' · ')}</span>`;
@@ -416,8 +503,9 @@
       : `<p class="cai-aide rpt-valo">Valeur estimée du magasin : <span class="cai-ko">marge nette de ${pc(V.marge)}</span> sur ${V.mois} mois complets ; à ${nf(V.margeCible, 0)} % de marge, ${eur0(V.cible)}.</p>`)
       : `<p class="cai-aide rpt-valo">La valeur estimée du magasin demande ${esc(V.raison)}${V.mois ? ` (${V.mois} sur cette période)` : ''}.</p>`;
     const faible = t => `<span class="cai-faible">${t}</span>`;
-    // Le webshop dit ce qu'il compte : « 16 retraits », les livraisons seulement s'il y en a, puis le montant (05/12/2026).
-    const webDe = (r, l, ca) => r || l ? `${r ? `${nf(r)} ${pl(r, 'retrait', 'retraits')}` : `${nf(l)} ${pl(l, 'livraison', 'livraisons')}`}${r && l ? `<span class="sub">${nf(l)} ${pl(l, 'livraison', 'livraisons')}</span>` : ''}<span class="sub">${eur0(ca)}</span>` : faible('—');
+    // Le webshop : ses commandes (`is_webshop` de TF Buddy, 05/12/2026), le montant en première ligne, comme ses voisines (B2B, CA, tickets), puis ce qu'il compte sur une ligne,
+    // « 16 retraits · 2 livraisons », les livraisons seulement s'il y en a (Sam, 05/12/2026 : les montants alignés).
+    const webDe = (r, l, ca) => r || l ? `${eur0(ca)}<span class="sub">${[r ? `${nf(r)} ${pl(r, 'retrait', 'retraits')}` : '', l ? `${nf(l)} ${pl(l, 'livraison', 'livraisons')}` : ''].filter(Boolean).join(' · ')}</span>` : faible('—');
     // La matière que le cockpit calcule (TF Buddy n'a pas tout le coût des recettes) : la part du CA sans coût, dessous.
     const matDe = x => x.matiere == null ? `<span class="cai-faible" title="Ni TF Buddy ni ses ventes par produit ne donnent le coût matière de ce mois.">—</span>`
       : x.matiereSource === 'cockpit' ? `<span title="Coût des recettes ÷ CA hors TVA des produits au coût connu (${nf(x.matiereCouvert, 0)} % du CA hors TVA).">${pc(x.matiere)}</span>${x.matiereSans >= 0.5 ? `<span class="sub">${nf(x.matiereSans, 0)} % sans coût</span>` : ''}` : pc(x.matiere);
@@ -431,7 +519,7 @@
       return `<tr><td>${lib}</td><td class="num">${nf(x.tickets)}<span class="sub">${x.ticketsJour != null ? nf(x.ticketsJour, 0) + ' / jour' : ''}</span></td>
         <td class="num"><b>${eur0(x.ca)}</b><span class="sub">${x.mmPct != null ? dlt(x.mmPct) : ''}</span></td>
         ${n1 ? `<td class="num">${x.n1 != null ? eur0(x.n1) : faible('—')}<span class="sub">${dlt(x.n1Pct)}</span></td>` : ''}
-        <td class="num">${b2b}</td><td class="num">${webDe(x.webRetrait.n, x.webLivraison.n, x.webRetrait.ca + x.webLivraison.ca)}</td>
+        <td class="num">${b2b}</td><td class="num">${x.webRetrait ? webDe(x.webRetrait.n, x.webLivraison.n, x.webRetrait.ca + x.webLivraison.ca) : `<span class="cai-faible" title="Les commandes du webshop de ce mois n’ont pas pu être lues dans TF Buddy.">pas lu</span>`}</td>
         <td class="num">${fE(x.panier)}<span class="sub">${x.produitsTicket != null ? nf(x.produitsTicket, 1) + ' art.' : ''}</span></td>
         <td class="num">${matDe(x)}</td><td class="num">${pc(x.personnel)}</td><td class="num">${perDe(x)}</td><td class="num">${netDe(x)}</td></tr>`;
     }).join('');
@@ -439,15 +527,17 @@
       <td class="num">${T.webRetrait != null ? webDe(T.webRetrait, T.webLivraison, T.webCa) : ''}</td><td class="num">${fE(T.panier)}</td><td class="num">${T.matiere != null ? pc(T.matiere) : ''}</td><td class="num">${T.personnel != null ? pc(T.personnel) : ''}</td>
       <td class="num">${pc(T.pertes)}${T.pertesMontant != null ? `<span class="sub">${eur0(T.pertesMontant)}</span>` : ''}</td>
       <td class="num">${T.net == null ? '—' : `<span class="${T.net < 0 ? 'cai-ko' : ''}">${eur0(T.net)}</span><span class="sub">${pc(T.marge)}</span>`}</td></tr>` : '';
-    const table = carte(`<table class="rpt-eff"><thead><tr><th>Mois</th><th class="num">Tickets</th><th class="num" title="Sous le CA : l’écart au mois d’avant">CA TTC</th>${n1 ? '<th class="num">L’an dernier</th>' : ''}<th class="num">B2B</th><th class="num" title="Commandes du webshop retirées au magasin et livrées">Webshop</th>
-      <th class="num">Panier</th><th class="num">Matière</th><th class="num">Personnel</th><th class="num">Pertes</th><th class="num">Résultat</th></tr></thead><tbody>${lignes}${tot}</tbody></table>`);
+    // Un en-tête ouvre le graphique de sa colonne (les 12 derniers mois) ; un second clic le ferme.
+    const gTh = (k, lib, t) => `<th class="num${st.graphe === k ? ' rpt-g-on' : ''}"${t ? ` title="${esc(t)}"` : ''}><button type="button" class="linklike rpt-g-col" data-act="graphe" data-v="${k}" aria-pressed="${st.graphe === k}">${lib}</button></th>`;
+    const table = carte(`<table class="rpt-eff"><thead><tr><th>Mois</th>${gTh('tickets', 'Tickets')}${gTh('ca', 'CA TTC', 'Sous le CA : l’écart au mois d’avant')}${n1 ? '<th class="num">L’an dernier</th>' : ''}${gTh('b2b', 'B2B')}${gTh('web', 'Webshop', 'Commandes du webshop retirées au magasin et livrées')}
+      ${gTh('panier', 'Panier')}${gTh('matiere', 'Matière')}${gTh('personnel', 'Personnel')}${gTh('pertes', 'Pertes')}${gTh('net', 'Résultat')}</tr></thead><tbody>${lignes}${tot}</tbody></table>`);
     // Ce que le cockpit calcule quand TF Buddy ne le donne pas : dit une fois, sous le tableau.
     const calc = D.mois.some(x => x.matiereSource === 'cockpit' || x.pertesSource === 'cockpit');
-    const note = `<p class="cai-aide rpt-note">Le résumé mensuel de TF Buddy${n1 ? ', et le même mois un an plus tôt' : ''} ; sous le CA, l’écart au mois d’avant ; sous le panier, les articles par ticket. Matière en part du CA hors TVA, personnel et pertes en part du CA TTC.`
+    const note = `<p class="cai-aide rpt-note">Le résumé mensuel de TF Buddy${n1 ? ', et le même mois un an plus tôt' : ''} ; sous le CA, l’écart au mois d’avant ; sous le panier, les articles par ticket. Matière en part du CA hors TVA, personnel et pertes en part du CA TTC. Le webshop : ses commandes dans TF Buddy, retirées ou livrées.`
       + (calc ? ' Quand TF Buddy ne les donne pas, le cockpit calcule la matière sur les produits au coût connu et les pertes au coût des recettes jetées.' : '')
       + ' Le résultat et la marge nette sont ceux de TF Buddy.'
       + ` La position face aux objectifs est dans l’onglet Objectifs.</p>`;
-    return tete(outils) + res + valo + table + note;
+    return tete(outils) + res + valo + table + note + graphe();
   }
 
   /* ── Réseau (lot 4, confort 13) ─────────────────────────────────────────────────────────────────────────────── */
@@ -497,7 +587,7 @@
   }
   function allerOnglet(o) {
     if (!ONGLETS.some(x => x[0] === o)) { return; }
-    st.onglet = o; st.msg = null;
+    st.onglet = o; st.msg = null; st.graphe = null;
     if (st.onOnglet) { st.onOnglet(o); }
     rendre(); charger(false);
   }
@@ -517,6 +607,12 @@
       case 'mpas': { const c = a.dataset.champ2, m = moisDecale(st[c], +v); if (m <= AUJ().slice(0, 7)) { st[c] = m; st.msg = null; st.tard = false; rendre(); charger(false); } break; }
       case 'racc': st[a.dataset.a] = a.dataset.du; st[a.dataset.b] = a.dataset.au; st.msg = null; rendre(); charger(false); break;
       case 'tard': st.tard = true; rendre(); break;
+      case 'graphe': {
+        st.graphe = a.dataset.v && a.dataset.v !== st.graphe ? a.dataset.v : null; rendre(); grapheLire();
+        const x = st.graphe && st.el.querySelector('.rpt-g-x'); if (x && x.focus) { x.focus(); }
+        break;
+      }
+      case 'g-rien': break;
       case 'eper': st.edu = a.dataset.du; st.eau = a.dataset.au; st.msg = null; rendre(); charger(false); break;
       // Vers Caisse › Corrections (lot 4, confort 15) : les corrections faites ce jour-là, ou une correction faite plus tard.
       case 'corr-jour': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: st.date.slice(0, 7), jour: st.date }); } break;
@@ -557,6 +653,7 @@
           rmois: a.slice(0, 7), edu: a.slice(0, 4) + '-01', eau: a.slice(0, 7) });
         st.el = document.createElement('div'); st.el.className = 'rpt-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('change', saisie);
+        if (document.addEventListener) { document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.graphe && st.el.isConnected) { st.graphe = null; rendre(); } }); }
       }
       const L = ONGLETS.map(x => x[0]);
       const onglet = o.intention && L.includes(o.intention.onglet) ? o.intention.onglet : L.includes(o.onglet) ? o.onglet : (L.includes(st.onglet) ? st.onglet : 'jour');
