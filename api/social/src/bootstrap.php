@@ -421,6 +421,16 @@ function socJetonServiceValide(): bool
 }
 
 /**
+ * La valeur du jeton de service des portails (`erp_cles.erp_jeton_service`, en clair), pour appeler un autre portail du
+ * serveur : Troop (TroopCm), le cockpit sans session du siège (BoCockpit). '' sans table ni ligne.
+ */
+function socJetonService(): string
+{
+    $r = Db::hasTable('erp_cles') ? Db::row("SELECT valeur FROM erp_cles WHERE cle = 'erp_jeton_service'") : null;
+    return $r !== null ? trim((string) $r['valeur']) : '';
+}
+
+/**
  * Le jeton de Trooper (le socle, sur son propre serveur), présenté et juste : en-tête X-Trooper-Jeton comparé à temps
  * constant à `erp_cles.trooper_jeton_service` (en clair, comme `erp_jeton_service`), qui doit faire 32 caractères au
  * moins. Il ne vaut que là où le jeton de service vaut en lecture (authOk) et pour les posts de Troop (src/troop.php).

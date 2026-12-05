@@ -24,6 +24,7 @@ require_once __DIR__ . '/instagram.php';
 require_once __DIR__ . '/darkposts.php';
 require_once __DIR__ . '/franchise.php';
 require_once __DIR__ . '/assistant.php';
+require_once __DIR__ . '/auditgoogle.php';
 require_once __DIR__ . '/metacampagnes.php';
 require_once __DIR__ . '/calendriers.php';
 require_once __DIR__ . '/suivi.php';

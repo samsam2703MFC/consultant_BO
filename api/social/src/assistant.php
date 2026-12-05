@@ -23,6 +23,9 @@ declare(strict_types=1);
  *                                             | {genre: autre, jour, propositions} → sa phrase et ses propositions
  *   POST /franchise/assistant/voix            sa dernière phrase, dite (mp3 en base64)
  *   POST /franchise/assistant/ecoute          {audio (base64), type} → {texte} : la dictée
+ *   GET  /franchise/assistant/audit           l'audit Google de la boutique (Fiche, Classement, Avis) et ses gestes, écrit
+ *                                             par Troop sur les faits du serveur, gardé 24 h (`relire=1` : refait) —
+ *                                             src/auditgoogle.php
  */
 
 const SF_CM_POSTS_MAX = 9;
@@ -44,8 +47,7 @@ final class TroopCm
     public static function appeler(array $corps, int $delai = 150): array
     {
         if (self::$transport) { return (self::$transport)($corps); }
-        $r = Db::hasTable('erp_cles') ? Db::row("SELECT valeur FROM erp_cles WHERE cle = 'erp_jeton_service'") : null;
-        $jeton = $r !== null ? trim((string) $r['valeur']) : '';
+        $jeton = socJetonService();
         if ($jeton === '') { throw new HttpError(503, 'Le community manager n’est pas joignable : jeton de service absent (erp_cles « erp_jeton_service »).'); }
         $ch = curl_init(self::url());
         curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_FOLLOWLOCATION => false,
@@ -78,6 +80,7 @@ final class TroopCm
 function sfCmRoute(string $method, string $path, string $shop): array
 {
     if ($method === 'GET' && $path === '/franchise/assistant') { return [200, sfCmEtat($shop)]; }
+    if ($method === 'GET' && $path === '/franchise/assistant/audit') { return [200, sfAgAudit($shop, !empty($_GET['relire']))]; }
     if ($method === 'POST' && $path === '/franchise/assistant/propositions') { return [200, sfCmProposer($shop, body())]; }
     if ($method === 'POST' && $path === '/franchise/assistant/voix') {
         $d = TroopCm::exiger(TroopCm::appeler(['op' => 'voix'] + sfCmQui($shop, false), 60));
