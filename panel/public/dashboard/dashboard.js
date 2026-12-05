@@ -8981,6 +8981,9 @@
       // La production se pilote sur ordinateur (demande du 03/10/2026) : pas d'écran au téléphone.
       // Produits, Boutique en ligne et Redevances (04/12/2026, variante A de docs/maquettes/telephone-pwa) : en lecture,
       // ouverts depuis « Plus » ; seul « Payer par carte » des redevances agit.
+      // Les Réglages TF Buddy restent à l'ordinateur (règle du téléphone) : le téléphone le dit, au lieu d'ouvrir la journée
+      // sans rien dire (05/12/2026, audit complet, part 9, A4).
+      if (S.vue === 'reglages') { $.innerHTML = mbEntete({ boutons: 'aucun', sous: 'Réglages TF Buddy' }) + '<div class="mb-sc"><div style="flex:1 0 auto;padding:12px"><p class="muted">Les réglages se font à l’ordinateur.</p></div></div>' + mbOnglets(); $.classList.add('mob'); brancher(); return; }
       if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'stock', 'assistance', 'produits', 'boutique', 'redevances'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
       // Le coffre-fort et Formations et suivi (22/11/2026) : la même page qu'au bureau, en une colonne, sous l'en-tête du téléphone.
       // L'Assistance (03/12/2026) : « ✉ Demande au bureau » du téléphone y mène (une seule voie vers le bureau).

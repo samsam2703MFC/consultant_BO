@@ -352,6 +352,19 @@ verifie('TF Buddy sans réponse : 504 incertain, « le PIN a peut-être changé 
     && $x['error'] === 'TF Buddy n’a pas répondu : le PIN a peut-être changé. Essayez le nouveau à la prochaine connexion.' && count($GLOBALS['pinEnvois']) === 1, json_encode($x, JSON_UNESCAPED_UNICODE));
 verifie('le PIN n’est jamais journalisé', !preg_match('/1357|2580|4321/', json_encode($GLOBALS['journal'] ?? [])));
 
+echo "\nL'écran des réglages (05/12/2026, audit complet, part 9, D2, D3, D11, A3, A4 ; lecture du code)\n";
+$rjs = (string) file_get_contents(__DIR__ . '/../public/dashboard/reglages.js');
+$rcss = (string) file_get_contents(__DIR__ . '/../public/dashboard/reglages.css');
+$tjs = (string) file_get_contents(__DIR__ . '/../public/dashboard/tfb-magasin.js');
+$djs = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+verifie('D2 : une action principale par écran (menus et langue en bouton secondaire)', str_contains($rjs, 'class="btn${occupe(\'menus\')}"') && str_contains($rjs, 'class="btn${occupe(\'langue\')}"')
+    && str_contains($rjs, 'btn btn--primary${occupe(\'composes\')}') && str_contains($rjs, '>Changer le PIN</button>'));
+verifie('D3 : graisses 400 et 700, plus de bleu en dur', !preg_match('/font-weight:\s*[56]00/', $rcss) && !str_contains(strtolower($rcss), '#1f5f8b'));
+verifie('D11 : plus de window.prompt pour le lien ; la fenêtre du design system', !preg_match('/=\s*lienOk\(window\.prompt/', $rjs) && str_contains($rjs, 'window.DashTfb.demander({ titre: \'Ajouter un lien\'')
+    && str_contains($tjs, "confirmer: o => fenetre(o || {}, false)") && str_contains($tjs, "el.className = 'confirm dash-fen'"));
+verifie('A3 : l’ordre des tailles averti pendant la saisie, sans redessiner', str_contains($rjs, "L coûte plus que XL") && str_contains($rjs, "const o = ordreTailles(st.f.prix), x = st.el.querySelector('[data-ordre]')"));
+verifie('A4 : au téléphone, « Les réglages se font à l’ordinateur. »', str_contains($djs, "if (S.vue === 'reglages') { \$.innerHTML = mbEntete({ boutons: 'aucun', sous: 'Réglages TF Buddy' })") && str_contains($djs, 'Les réglages se font à l’ordinateur.'));
+
 echo "\nLa fenêtre de connexion (05/12/2026, audit complet, part 9, D12, A1, A2)\n";
 $cx = static function (string $fn, array $b) { $GLOBALS['corps'] = $b; $GLOBALS['pinEnvois'] = []; http_response_code(200); return $fn(); };
 verifie('D12 : les motifs de TF Buddy commencent par une majuscule et finissent par un point', tfbmMotif(401, ['error' => 'PANEL_INVALID_CREDENTIALS']) === 'Téléphone ou PIN incorrect, ou accès inactif (TF Buddy : PANEL_INVALID_CREDENTIALS).'

@@ -411,5 +411,11 @@ verifie('savoir : TF Buddy en panne → 502 dit', !($x['ok'] ?? true) && http_re
 $x = post('/dashboard/assistance/savoir', []);
 verifie('savoir : rien ne s’écrit (POST inconnu)', http_response_code() === 404 && envoyes() === []);
 
+echo "\nL'écran (05/12/2026, audit complet, part 9, D4 et D8 ; lecture du code)\n";
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/assistance.js');
+$css = (string) file_get_contents(__DIR__ . '/../public/dashboard/assistance.css');
+verifie('D4 : « En cours » et la reprise à la visite sans le bleu hors jetons', !str_contains($js, 'cai-bleu'));
+verifie('D8 : graisses 400 et 700 seulement', !preg_match('/font-weight:\s*[56]00/', $css));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

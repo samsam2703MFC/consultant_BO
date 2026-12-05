@@ -137,6 +137,8 @@ $v('catalogue.css, la médiathèque : aucune pilule, ni 500 ni 600', $ccss !== '
 $css = (string) file_get_contents("$dash/tutos.css");
 $v('tutos.css : aucune pilule', !preg_match('/border-radius:\s*(999|9999)px/', $css));
 $v('tutos.css : ni 500 ni 600', !preg_match('/font-weight:\s*[56]00|font:\s*[56]00/', $css));
+// Ni badge ni pastille (05/12/2026, audit complet, part 9, D6) : plus de compteur en coin sur le carré des vidéos.
+$v('le carré des vidéos : sans compteur en coin, le nombre dans le titre', !str_contains($tu, 'class="tu-n"') && !str_contains($css, '.tu-n ') && str_contains($tu, "' nouvelle' + (n > 1 ? 's' : '')"));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

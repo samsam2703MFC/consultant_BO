@@ -215,8 +215,41 @@
     };
   }
 
+  /* ── Les fenêtres de confirmation et de saisie (05/12/2026, audit complet, part 9, D11) ─────────────────────────────
+   * À la place de window.confirm() et window.prompt() : la fenêtre `.confirm` du design system, en français, aux boutons
+   * du dashboard. Annuler, Échap ou un clic à côté : false (null pour une saisie) ; Entrée dans le champ valide.
+   *   DashTfb.confirmer({ titre, texte, ok, danger }) → Promise<boolean>
+   *   DashTfb.demander({ titre, texte, libelle, valeur, ok }) → Promise<string | null> */
+  function fenetre(o, champ) {
+    return new Promise(res => {
+      const avant = document.activeElement, non = champ ? null : false;
+      const el = document.createElement('div');
+      el.className = 'confirm dash-fen';
+      el.innerHTML = `<div class="confirm__box card" role="dialog" aria-modal="true" aria-label="${esc(o.titre || '')}" style="width:min(440px,100%)">
+        <h3>${esc(o.titre || '')}</h3>${o.texte ? `<p style="font-size:13px;line-height:1.5">${esc(o.texte)}</p>` : ''}
+        ${champ ? `<label class="tfbm-champ">${esc(o.libelle || '')}<input type="text" data-fen="champ" value="${esc(o.valeur || '')}" autocomplete="off" spellcheck="false"></label>` : ''}
+        <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-fen="non">Annuler</button><button type="button" class="btn ${o.danger ? 'confirm__danger' : 'btn--primary'}" data-fen="oui">${esc(o.ok || 'Confirmer')}</button></div></div>`;
+      const valeur = () => (champ ? el.querySelector('[data-fen="champ"]').value : true);
+      const fin = v => { document.removeEventListener('keydown', cle, true); el.remove(); if (avant && avant.isConnected && avant.focus) { avant.focus(); } res(v); };
+      const cle = ev => {
+        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); fin(non); }
+        else if (ev.key === 'Enter' && champ && ev.target.matches && ev.target.matches('[data-fen="champ"]')) { ev.preventDefault(); fin(valeur()); }
+      };
+      el.addEventListener('click', ev => {
+        if (ev.target === el) { fin(non); return; }
+        const b = ev.target.closest('[data-fen]'); if (!b) { return; }
+        if (b.dataset.fen === 'non') { fin(non); } else if (b.dataset.fen === 'oui') { fin(valeur()); }
+      });
+      document.addEventListener('keydown', cle, true);
+      document.body.appendChild(el);
+      const f = el.querySelector(champ ? '[data-fen="champ"]' : '[data-fen="oui"]'); if (f) { f.focus(); if (champ) { f.select(); } }
+    });
+  }
+
   window.DashTfb = {
     client,
+    confirmer: o => fenetre(o || {}, false),
+    demander: o => fenetre(o || {}, true),
     esc,
     maj,
     /** L'en-tête du jeton, et le même jeton dans un cookie court (5 min) : il passe même si l'en-tête se perd en route. */
