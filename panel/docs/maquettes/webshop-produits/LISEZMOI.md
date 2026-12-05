@@ -1,13 +1,15 @@
 # Boutique en ligne › Produits — le grand tableau des produits du webshop
 
-**Statut : maquette, version 4, en attente de validation** (05/12/2026). Sam : « comment je supprime des produits du
+**Statut : version 4 validée et codée** (05/12/2026 ; Sam : « parfait, code it, push it online, mais avant fais tous les
+tests pour être sûr que si un magasin retire son produit tous les magasins ne retirent pas leurs produits » ; la
+section « Code » en bas). L'histoire de la maquette : Sam : « comment je supprime des produits du
 webshop ? regarde via les API TF Buddy, avec les produits obligatoires et compagnie ; fais-moi un mock-up à intégrer
 dans le dashboard du franchisé ». Devant la version 1 (catégories repliées, « retirés par vous ») : « est-ce qu'on
 peut faire un grand tableau pour plus de facilité ? ne garder que les possibilités offertes par les API de TF Buddy »,
 et « vérifie le swagger test.tfbuddy.com/docs ». Devant la version 2 (des interrupteurs sur les réglages du réseau) :
 « tu ne peux pas donner accès au setup du réseau à un magasin », puis « si c'est obligatoire alors le toggle est
-grisé », puis « retravaille le tableau avec les catégories / produits » (version 4). Rien n'est codé : l'onglet est
-dessiné par `capturer.cjs` dans la vraie page.
+grisé », puis « retravaille le tableau avec les catégories / produits » (version 4). Dans les captures `apres-*`, l'onglet est
+dessiné par `capturer.cjs` dans la vraie page ; les captures `code-*` sont celles de l'onglet codé.
 
 | Avant | Après |
 |---|---|
@@ -80,7 +82,7 @@ Webshop, Retrait, Bureau. « En vente ici » est allumé partout parce que la li
 **Exemple** : les « oui » de la colonne Obligatoire (la vraie liste ne se lit qu'avec le compte TF Buddy du magasin,
 pas depuis une session cloud).
 
-## À décider avant de coder
+## À décider avant de coder (état du 05/12/2026 : le 1 et le 3 sont tranchés par la validation, le 2 reste ouvert)
 
 1. **« En vente ici » au magasin** : le 03/12/2026 il avait été gardé au réseau (Produits › En caisse, en lecture :
    « la vente s'ouvre magasin par magasin au réseau »). C'est le seul geste que la maquette laisse au magasin ; s'il
@@ -95,3 +97,58 @@ pas depuis une session cloud).
     php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8098 -t <site> <site>/router.php &
     BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8099 panel/docs/maquettes/clients-panel/banc/banc.php &
     node panel/docs/maquettes/webshop-produits/capturer.cjs
+
+## Code (05/12/2026)
+
+`panel/src/boutique_produits.php`, l'onglet `produits` de `panel/public/dashboard/boutique.js` (+ `.css`), routes
+`GET /dashboard/boutique/produits` et `POST /dashboard/boutique/produits/vente`. Pas au téléphone.
+
+**La question de Sam : un magasin qui retire un produit ne le retire-t-il qu'à lui ?** Le risque est réel, et il est dans
+le contrat de TF Buddy : la route du magasin (`PATCH /shops/{s}/products/{id}`) « peut mettre à jour tous les magasins »
+— un `max_portion_price` non nul dans le corps l'envoie à chaque magasin, sans regarder le magasin de l'adresse — et la
+route `PATCH /products/{id}/sale-availability` coupe tout magasin qui n'est pas dans sa liste. Ce que fait le code :
+
+1. **Une route, un corps, bâtis au serveur** : `/shops/{magasin de la session}/products/{id}` et `{"sale_enabled": 0|1}`,
+   rien d'autre. Ce que le navigateur envoie en plus n'y entre pas ; la seconde route n'est jamais appelée.
+2. **Le compte TF Buddy du magasin seul, et le bon** : un jeton d'un autre magasin est refusé avant tout appel.
+3. **Les quatre magasins lus avant, relus après** (`GET /products/{id}/sale-availability`). Avant illisible : rien ne
+   part. Après : si un autre magasin a changé, le cockpit le remet comme il était, l'écran le dit (« prévenez le
+   réseau ») et le journal porte « ALERTE ».
+4. **Un produit obligatoire ne se retire pas** (l'interrupteur est grisé, et le serveur refuse) ; la liste des
+   obligatoires illisible : rien ne se retire.
+5. **Le magasin ne rouvre que ce qu'il a retiré d'ici** (table `panel_vente_coupee`) : il n'ouvre pas ce que le réseau
+   lui a fermé.
+6. Sans réponse de TF Buddy : « issue incertaine, relisez », jamais renvoyé.
+
+**Ajouts à la maquette**, nécessaires au geste : le filtre « Retirés par vous N » (il n'apparaît que s'il y en a) et la
+ligne grisée « retiré par vous le JJ/MM » — la liste de TF Buddy ne rend que les produits en vente, il faut bien un
+endroit pour remettre le sien ; et la phrase après chaque geste (« Les 3 autres magasins n'ont pas changé (relu dans TF
+Buddy) »).
+
+**Ce qui a été vérifié**
+
+| Quoi | Comment | Résultat |
+|---|---|---|
+| Le contrat | la spécification de test de TF Buddy, les deux routes | le piège `max_portion_price` et la route « tous les magasins » sont connus et fermés |
+| La vente est bien tenue par magasin, en production | lecture seule des quatre listes le 05/12/2026 | 498, 488, 467 et 481 produits ; 466 vendus partout ; chaque magasin a déjà les siens en moins |
+| La forme de l'état par magasin, en production | lecture seule depuis le serveur (`tools/essai_vente_magasin.php`, mode `essai`) | une ligne par magasin, `sale_enabled` |
+| Le serveur du cockpit | `php panel/bin/tests_boutique_produits.php` : un TF Buddy simulé qui tient l'état des quatre magasins, le bon et le fautif | 75 vérifications |
+| Les gestes dans la page | `node panel/docs/maquettes/webshop-produits/capturer-code.cjs`, au banc | 17 vérifications : un seul envoi, un seul PATCH, le magasin 3 seul |
+| Le reste du dashboard | les 63 suites `panel/bin/tests_*.php`, `tests_noms_globaux`, `test_chargement` | aucune en échec |
+
+**Ce que seul un essai réel peut dire** : que le TF Buddy de production fait bien ce que dit son contrat, et qu'il
+accepte l'écriture et la lecture de l'état avec le compte d'un magasin. L'essai est prêt
+(`.github/workflows/essai-vente-magasin.yml`, mode `ECRIRE` : couper un produit dans un magasin, relire les quatre, le
+remettre, relire) ; il écrit dans TF Buddy, il attend l'accord de Sam.
+
+| Capture | |
+|---|---|
+| `code-1-tableau.png` | l'onglet, catégorie › produits ; les obligatoires grisés |
+| `code-2-confirmation.png` | la confirmation sur la ligne |
+| `code-3-retire.png` | retiré : la phrase, le filtre « Retirés par vous 1 » |
+| `code-4-retires-par-vous.png` | la ligne grisée, à remettre en vente |
+| `code-5-remis-en-vente.png` | remis en vente |
+| `code-6-tout-replie.png`, `code-7-recherche.png` | « Tout replier », la recherche |
+
+Au banc (`clients-panel/banc/boutique_sim.php`), les produits sont ceux du banc ; leurs réglages du webshop et l'état des
+autres magasins sont fictifs. `GET /banc/vente-raz` remet tout en vente, `GET /banc/vente-etat` rend l'état.

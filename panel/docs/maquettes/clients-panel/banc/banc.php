@@ -23,6 +23,8 @@ declare(strict_types=1);
  *   FICTIFS ; GET /banc/concurrents-raz les remet à zéro.
  *   La boutique en ligne (03/12/2026, Marketing › Boutique en ligne : réglages, Stripe, demandes de livraison ; btqRoute) :
  *   boutique_sim.php, sociétés et adresses FICTIVES ; GET /banc/boutique-raz la remet à zéro.
+ *   « En vente ici » de son onglet Produits (05/12/2026, boutique_produits.php) : l'état des quatre magasins, FICTIF ;
+ *   GET /banc/vente-raz remet tout en vente, GET /banc/vente-etat le rend.
  *   Les campagnes et les supports marketing (03/12/2026, Mon marketing · Campagnes locales, Mon catalogue · Supports
  *   marketing ; cpgRoute) : campagnes_sim.php, sociétés FICTIVES ; GET /banc/campagnes-raz les remet à zéro.
  *   L'Assistance (03/12/2026, Se former et aide › Assistance ; astRoute) : assistance_sim.php, personnes FICTIVES ;
@@ -119,6 +121,8 @@ if ($chemin === '/banc/redevances-raz') { bancRedEtat(bancRedDepart()); header('
 if ($chemin === '/banc/assistance-raz') { bancAstEtat(bancAstDepart()); @unlink(sys_get_temp_dir() . '/banc-hdk.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/campagnes-raz') { bancCpgEtat(bancCpgDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/hors-zone-raz') { bancHzEtat(bancHzDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
+if ($chemin === '/banc/vente-raz') { bancBqpEtat(['hors' => [], 'table' => [], 'ecrit' => []]); header('Content-Type: text/plain'); echo 'ok'; return true; }
+if ($chemin === '/banc/vente-etat') { header('Content-Type: application/json'); echo json_encode(bancBqpEtat(), JSON_UNESCAPED_UNICODE); return true; }
 if ($chemin === '/banc/boutique-raz') { bancBtqEtat(bancBtqDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 // Stripe à reprendre (04/12/2026, lot 4, « Copier les détails pour le support ») : le compte demande des informations, avec une référence FICTIVE.
 if ($chemin === '/banc/boutique-stripe-reprise') { $E = bancBtqEtat(); $E['stripe']['status'] = 'restricted'; $E['stripe']['recovery'] = ['kind' => 'account', 'reason' => 'stripe_requirements_due', 'reference' => 'rec_banc_0042']; bancBtqEtat($E); header('Content-Type: text/plain'); echo 'ok'; return true; }
@@ -149,7 +153,7 @@ if (!str_contains($chemin, '/api/cockpit')) {
 
 // Une vraie base si COCKPIT_DB_NAME est donnée (les bureaux en développement gardent leurs demandes), sinon une doublure.
 if (getenv('COCKPIT_DB_NAME')) { require RACINE . '/shared/src/Db.php'; }
-else { eval('final class Db { public static function exec(string $s, array $a = []): int { if (str_contains($s, "panel_appel_offre")) { return bancApoEcrit($s, $a); } bancHdkEcrit($s, $a); return bancHzEcrit($s, $a); } public static function row(string $s, array $a = []): ?array { return str_contains($s, "panel_appel_offre") ? bancApoLigne($s, $a) : bancHzLigne($s, $a); } public static function rows(string $s, array $a = []): array { return str_contains($s, "panel_appel_offre") ? bancApoLignes($s, $a) : (str_contains($s, "FROM panel_bureau_dev") ? bancHzCopies($s) : bancHdkLit($s)); } public static function pdo() { return new class { public function lastInsertId() { return "1"; } }; } }'); }
+else { eval('final class Db { public static function exec(string $s, array $a = []): int { if (str_contains($s, "panel_vente_coupee")) { return (int) bancBqpSql($s, $a); } if (str_contains($s, "panel_appel_offre")) { return bancApoEcrit($s, $a); } bancHdkEcrit($s, $a); return bancHzEcrit($s, $a); } public static function row(string $s, array $a = []): ?array { return str_contains($s, "panel_appel_offre") ? bancApoLigne($s, $a) : bancHzLigne($s, $a); } public static function rows(string $s, array $a = []): array { if (str_contains($s, "panel_vente_coupee")) { return (array) bancBqpSql($s, $a); } return str_contains($s, "panel_appel_offre") ? bancApoLignes($s, $a) : (str_contains($s, "FROM panel_bureau_dev") ? bancHzCopies($s) : bancHdkLit($s)); } public static function pdo() { return new class { public function lastInsertId() { return "1"; } }; } }'); }
 /* Les copies du cockpit des demandes hors zone (bureaux_dev.php ; 03/12/2026, doublon 2 : Livraison › Bureaux les réunit à
  * l'original de TF Buddy, boutique_sim.php) sans base, FICTIVES : 501 et 502 vont aux originaux 31 et 30, 504 à l'original
  * 24 (reprise en bureau n° 41), 503 n'est pas arrivée dans TF Buddy. Gardées dans banc-hz.json ; GET /banc/hors-zone-raz. */
@@ -330,6 +334,9 @@ function bancRep(string $m, string $p, ?array $b): array
     if (($x = bancFrais($m, $chem, $Q, $b)) !== null) { return $x; }
     // Le menu Finances › Factures de TF Buddy (Factures, 03/12/2026) : factures_sim.php, avant les clients (ses routes /shops/3/clients/…).
     if (($x = bancFactures($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
+    // « En vente ici » de la Boutique en ligne › Produits (05/12/2026) : boutique_sim.php, avant l'équipe et les produits
+    // (elle prend la liste des produits demandée avec leurs réglages du webshop, et l'écriture de la vente d'un magasin).
+    if (($x = bancVente($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
     // L'équipe de TF Buddy (Mon équipe, Tâches en retard ; 03/12/2026) : personnel_sim.php, avant les produits (il donne
     // leur secteur aux produits disponibles, pour la carte de Mon équipe).
     if (($x = bancPersonnel($m, $chem, $Q, $b, $magasin)) !== null) { return $x; }
@@ -496,6 +503,7 @@ require RACINE . '/panel/src/personnel_tfb.php';
 require RACINE . '/panel/src/concurrents_tfb.php';
 require RACINE . '/consultant/src/benchmark.php';   // « + Relevé terrain » (POST /benchmarks/releve) au banc, avec le compte du magasin (05/12/2026, audit complet, part 5, B2)
 require RACINE . '/panel/src/boutique_tfb.php';
+require RACINE . '/panel/src/boutique_produits.php';
 require RACINE . '/panel/src/campagnes_tfb.php';
 require RACINE . '/panel/src/assistance_tfb.php';
 require RACINE . '/panel/src/redevances_tfb.php';

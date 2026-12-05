@@ -192,3 +192,67 @@ function bancBoutique(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
     }
     return null;
 }
+
+/*
+ * Boutique en ligne › Produits (05/12/2026, panel/src/boutique_produits.php) : « En vente ici », magasin par magasin.
+ * Les produits sont ceux du banc (produits-gosselies.json) ; FICTIFS : leurs trois réglages du réseau (webshop, retrait,
+ * bureau), calculés sur leur numéro, et l'état des trois autres magasins. Comme TF Buddy : la liste d'un magasin ne rend
+ * que ce qu'il vend ; `PATCH /shops/3/products/{id}` ne coupe que le magasin 3 — et, comme le dit son contrat, un
+ * `max_portion_price` non nul dans le corps part chez TOUS les magasins (le cockpit ne l'envoie jamais : le banc le
+ * vérifierait). GET /banc/vente-raz remet tout en vente ; GET /banc/vente-etat rend l'état des quatre magasins.
+ */
+function bancBqpFichier(): string { return sys_get_temp_dir() . '/banc-vente.json'; }
+function bancBqpEtat(?array $E = null): array
+{
+    if ($E !== null) { file_put_contents(bancBqpFichier(), json_encode($E, JSON_UNESCAPED_UNICODE)); return $E; }
+    $x = is_file(bancBqpFichier()) ? json_decode((string) file_get_contents(bancBqpFichier()), true) : null;
+    return is_array($x) && isset($x['hors']) ? $x : bancBqpEtat(['hors' => [], 'table' => [], 'ecrit' => []]);
+}
+const BANC_BQP_MAGASINS = [2 => ['Atelier by - Corbais', 'Exemple Corbais SRL'], 3 => ['Atelier by - Gosselies', 'SRL Boulangerie Exemple'], 4 => ['Atelier by - Halle', 'Exemple Halle SRL'], 5 => ['Atelier by - Sombreffe', 'Exemple Sombreffe SRL']];
+function bancVente(string $m, string $chem, array $Q, $b, bool $magasin): ?array
+{
+    if ($m === 'GET' && $chem === '/shops/3/products/available' && str_contains((string) ($Q['include'] ?? ''), 'webshop') && function_exists('bancProduits')) {
+        $r = bancProduits($m, $chem, $Q, $b, $magasin);
+        if (!is_array($r) || !is_array($r[1] ?? null)) { return $r; }
+        $hors = bancBqpEtat()['hors'];
+        $L = [];
+        foreach ($r[1] as $x) {
+            $id = (int) ($x['id'] ?? 0);
+            if (isset($hors['3:' . $id])) { continue; }
+            $w = $id % 5 !== 0;
+            $L[] = $x + ['webshop_active' => $w ? 1 : 0, 'click_and_collect' => $w && $id % 7 !== 0 ? 1 : 0, 'office_delivery' => $w && $id % 3 === 0 ? 1 : 0];
+        }
+        return [200, $L];
+    }
+    if ($m === 'GET' && preg_match('#^/products/(\d+)/sale-availability$#', $chem, $x)) {
+        $hors = bancBqpEtat()['hors'];
+        $L = [];
+        foreach (BANC_BQP_MAGASINS as $s => $n) { $L[] = ['id' => $s, 'representative_name' => $n[0], 'name' => $n[1], 'sale_enabled' => isset($hors[$s . ':' . $x[1]]) ? 0 : 1]; }
+        return [200, $L];
+    }
+    if ($m === 'PATCH' && preg_match('#^/shops/(\d+)/products/(\d+)$#', $chem, $x) && is_array($b) && array_key_exists('sale_enabled', $b)) {
+        if (!$magasin && !bancPanel()) { return [403, ['status' => 'error', 'description' => 'FORBIDDEN', 'errors' => []]]; }
+        $E = bancBqpEtat();
+        $partout = ($b['max_portion_price'] ?? null) !== null;
+        foreach ($partout ? array_keys(BANC_BQP_MAGASINS) : [(int) $x[1]] as $s) {
+            if ((int) $b['sale_enabled'] === 1) { unset($E['hors'][$s . ':' . $x[2]]); } else { $E['hors'][$s . ':' . $x[2]] = 1; }
+        }
+        $E['ecrit'][] = [$m, $chem, $b];
+        bancBqpEtat($E);
+        return [204, null];
+    }
+    return null;
+}
+/** La table panel_vente_coupee du cockpit (la doublure de Db du banc). */
+function bancBqpSql(string $s, array $a): array|int
+{
+    $E = bancBqpEtat();
+    if (str_starts_with($s, 'SELECT')) { return array_values(array_filter($E['table'], static fn ($r) => (string) $r['shop_id'] === (string) ($a[0] ?? ''))); }
+    if (str_starts_with($s, 'DELETE')) { $E['table'] = array_values(array_filter($E['table'], static fn ($r) => !((string) $r['shop_id'] === (string) $a[0] && (int) $r['produit_id'] === (int) $a[1]))); bancBqpEtat($E); return 1; }
+    if (str_starts_with($s, 'INSERT')) {
+        $E['table'] = array_values(array_filter($E['table'], static fn ($r) => !((string) $r['shop_id'] === (string) $a[0] && (int) $r['produit_id'] === (int) $a[1])));
+        $E['table'][] = array_combine(['shop_id', 'produit_id', 'produit', 'categorie', 'categorie_id', 'prix', 'coupe_le', 'coupe_par'], array_slice($a, 0, 8));
+        bancBqpEtat($E); return 1;
+    }
+    return 0;
+}
