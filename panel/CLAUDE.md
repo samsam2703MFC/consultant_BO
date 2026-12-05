@@ -261,6 +261,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/rapports_sim.php` ; captures `docs/maquettes/rapports-tfb/code-*.png`. Tests :
   `php panel/bin/tests_rapports.php`.
+  **Efficacité au Z** (décision 08 de l'audit complet, 05/12/2026) : le CA de chaque mois est le Z du monthly-summary
+  (`rptMoisVentes`), sans lui `total_sales` ; panier = CA ÷ tickets, TVA de TF Buddy au prorata.
 - **Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard** (`src/personnel_tfb.php`,
   `public/dashboard/personnel.js` + `.css`, 03/12/2026, module 8 du transfert, « fais tout » ; `docs/maquettes/personnel-tfb`) :
   le bouton « Nouvelle personne » de Responsabilités (`POST /employees`, le PIN envoyé à TF Buddy et gardé nulle part),
