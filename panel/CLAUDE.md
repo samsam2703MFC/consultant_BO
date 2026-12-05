@@ -28,7 +28,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Les absences** (`src/equipe_absences.php`, 27/11/2026, module principal) : sous contrat de travail, une absence payée (maladie, congé payé,
   circonstance) **garde son service au panel** (son coût reste partout, Résultat compris) et sort de la présence ; le remplaçant aux mêmes heures
   est un vrai service (son coût s'ajoute) ou un extérieur connu du cockpit ; seule l'absence non payée retire le service du panel.
-  Une maladie suit le salaire garanti (30 jours, puis la mutuelle ; employé·e ou ouvrier·ère : `panel_equipe_statut`, dans la fiche) ;
+  Une maladie suit le salaire garanti (30 jours, puis la mutuelle ; employé·e ou ouvrier·ère : `panel_equipe_statut`, dans la fiche),
+  compté depuis le début de l'incapacité : un certificat qui commence au plus le lendemain de la fin du précédent en est la suite
+  (`eqaDebutChaine`, 05/12/2026 ; la rechute après une reprise, dans les 14 jours, reste à décider). L'assistant de la semaine pose les
+  absences payées (le motif se choisit à l'étape 2) ; « Retirer de l'horaire de la semaine » ne retire que les services à venir
+  (`eqpAVenir`, heure de Bruxelles) ;
   l'app employés montre l'absence à la place du service ; l'Opérationnel, les primes et le consultant (l'équipe de la
   visite, les ventes par heure) ne la comptent pas comme du travail
   (son coût reste au coût du planning). Pas de solde des congés (Sam, 27/11/2026 : « non »).
@@ -529,6 +533,42 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       Buddy ; un CSV se télécharge (`doc.js`) ; plus de `finalize-export` pour une réclamation produit ; « au plus N »
       d'une réclamation (`GET /fournisseurs/reclamation/plafond`) ; « Livrer à » du bon = la rue du magasin ; Payonic
       (paiement 7) nommé.
+  - **Audit complet et ses correctifs** (05/12/2026, Sam : « faire un audit complet et profond … », puis « pour le
+    moment effectue tout sauf Stripe » ; `docs/audit-complet-2026-12-05/` : la synthèse, la table des correctifs et les
+    points « à décider » dans `LISEZMOI.md`, un rapport par part et ses captures avant / après du banc dans
+    `correctifs/`). Rien sur Stripe (part 8 : B1, B10). Ce qui change une règle :
+    - **Le CA est celui du rapport de caisse (Z)** : `correction_financials.gross.sales_before_corrections` du
+      daily-summary (`resZ`, `resCaAuZ`, `shared/src/resultat.php`), au Jour, à la Semaine, au Mois, à l'Opérationnel et
+      à `/resultat-mobile` ; `caSource` dit d'où vient le chiffre, un jour sans Z garde celui de margin-heatmap. L'Année,
+      la série des semaines et l'Analyse n'y sont pas encore (à décider). La TVA d'un ticket se recalcule
+      (`vpTvaTicket`, `phPartTfb` : TF Buddy écrit « TTC × taux ») ; la valorisation de l'Efficacité est hors TVA.
+    - **Frais** : « Ajouter un frais » et « Annuler cet ajout » partent avec le compte du magasin seul (`tfaBonMagasin`
+      puis `tfaEcrireMagasin`), sans `id_shop` dans le corps ; sans réponse : « incertain », rien n'est renvoyé.
+    - **Un coût de recette incomplet** (`margin_status` COST_INCOMPLETE, `cost_unknown`) sort de la marge et du food
+      cost (`apCondense` index 4, `apCoutsIncomplets`, `apTranches2(…, true)`), à l'Analyse et à la page Marketing.
+    - **Prix d'un produit** : un prix sous la moitié du prix en caisse est refusé (`PXP_PLANCHER`, à confirmer par Sam).
+    - **Compte du magasin** : un jeton qui ne dit pas son magasin est refusé comme celui d'un autre (`btqBonMagasin`,
+      donc `tfaBonMagasin`) ; la connexion refuse en 409 le compte d'un autre magasin et ne garde pas sa session
+      (`tfbmAutreMagasin`) ; le téléphone est complété en +32. Le Contrôle de la Caisse, « Passer en entreprise » (le
+      différé et la remise par `PATCH /panel/shops/{s}/b2b/clients/{id}`, plus de délai) et la validation d'une demande
+      de bureau passent par ce compte seul.
+    - **La garde** (`shared/src/acces.php`) : un magasin qui n'est ni un entier positif ni une chaîne de chiffres, ou
+      passé sous une clé voisine (`id_shop`, `store`, `Shop`…), rend 400 « Magasin illisible ». Les réclamations des
+      fournisseurs refusent une session de magasin sans `shop` (400) ou pour un autre magasin (403) : `rcRefusSession`.
+    - **Jamais de renvoi** : `POST /helpdesk/magasin` ne renvoie plus une demande avec le compte admin (504 « issue
+      incertaine » sans réponse) ; `cmAppel` ne refait un essai que pour une lecture ; le changement de PIN, l'e-mail de
+      test de la Boutique et la validation d'un bureau disent « issue incertaine » au lieu d'un échec.
+    - **Plus de `flatten`** : `?sondeRecette=` et `mfSondeRecette()` sont retirés (`matiere_fiche.php`) ; un test cherche
+      `flatten` dans tout le PHP et le JS.
+    - **Documents** : sans `X-Document: compose` le PDF servi est l'original, dit sous le titre, sans bascule ;
+      l'original se télécharge sous le nom du composé suffixé `_TF-Buddy` (Caisse, Factures) ; U+00A0 pour les milliers,
+      ni « → » ni « ☐ » (Gotham ne les a pas) ; la facture composée a ses colonnes PU HT et Remise.
+    - **Écran** : `DashTfb.confirmer()` et `DashTfb.demander()` (`tfb-magasin.js`) à la place de `window.confirm` et
+      `window.prompt` ; l'état par la couleur du texte (plus de `.chip` ni de `.tag-warn` pour un état) ; « aujourd'hui »
+      et l'heure à Bruxelles (Commandes, Préparation, Production, Supports, la barre) ; une saisie suivie d'un clic ne se
+      perd plus (`rendreApres`, `majDependances` : l'état d'abord, le rendu après le geste) ;
+      `POST /dashboard/social/ouvrir` (un GET : 405).
+    - Tests ajoutés : `php panel/bin/tests_planning_sync.php`, `php shared/bin/tests_acces_magasin.php`.
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
   maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,

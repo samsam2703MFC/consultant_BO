@@ -522,6 +522,12 @@ français (« 06/11/2026 » ou « 6 nov. 2026 »).
 .confirm__danger { color: #fff; background: var(--danger); border-color: var(--danger); }
 ```
 
+**Dashboard magasin** (05/12/2026, audit complet, part 9) : une confirmation ou une saisie courte s'ouvre par
+`DashTfb.confirmer({ titre, texte, ok, danger })` (→ `Promise<boolean>`) et `DashTfb.demander({ titre, texte, libelle,
+valeur, ok })` (→ `Promise<string | null>`), de `tfb-magasin.js` : la fenêtre `.confirm`, en français. Plus de
+`window.confirm` ni de `window.prompt`. Au-dessus d'une fenêtre de module, la confirmation passe devant
+(`.eqp-conf .confirm`, `z-index: 80`).
+
 ### 7.12 Icônes
 
 SVG **linéaires** 16 × 16, `viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`,

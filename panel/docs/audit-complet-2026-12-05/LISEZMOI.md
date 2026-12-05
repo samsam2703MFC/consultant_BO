@@ -90,3 +90,108 @@ Les correctifs du 04/12/2026 tiennent dans toutes les parts : aucune régression
 Sam (05/12/2026) : « Pour le moment effectue tout sauf Stripe ». Tout ce que l'audit a trouvé est corrigé, part par part,
 sauf ce qui touche Stripe (part 8 : B1, B10). Les améliorations qui demandent un choix sont « à décider ». Chaque part a
 son rapport de correctifs et ses captures avant / après, prises au banc : `correctifs/`.
+
+| Part | Rapport | Faits | Pas faits | À décider |
+|---|---|---|---|---|
+| 1. La journée | `correctifs/1-la-journee.md` | 20 | 0 | 4 |
+| 2. Mon équipe | `correctifs/2-mon-equipe.md` | 30 | 0 | 2 |
+| 3. Les chiffres | `correctifs/3-les-chiffres.md` | 15, et B1 en partie | 0 | 5 |
+| 4. Caisse et Factures | `correctifs/4-caisse-factures.md` | 24 | 0 | 6 |
+| 5. Vendre | `correctifs/5-analyse-produits.md` | 18 | 0 | 4 |
+| 6. Clients, Offres, Livraison | `correctifs/6-clients-offres-livraison.md` | 26 | 0 | 3 |
+| 7. Achats | `correctifs/7-achats.md` | 30 | 1 (A3, sans objet) | 1 |
+| 8. Marketing | `correctifs/8-marketing.md` | 31 | 2 (Stripe : B1, B10) | 4 |
+| 9. Transversal | `correctifs/9-transversal.md` | 27 | 0 | 5 |
+| **Total** | | **221** | **3** | **34** |
+
+Les quinze bloquants sont corrigés, B1 de la part 3 en partie (voir « À décider »). À la réunion des neuf branches,
+quatre points de plus ont été corrigés :
+- la marge de la page Marketing ne compte plus un coût de recette incomplet (suite de B1, part 5) ;
+- les résumés du jour se gravent par lots de 60 (suite de B1, part 3) ;
+- la zone du graphe des Promotions n'a plus de hauteur négative (erreur de console, vue à l'essai d'ensemble) ;
+- une écriture au Marketing restée sans réponse n'est plus renvoyée (`cmAppel`).
+
+Tests : 126 fichiers de tests, tous verts sauf `consultant/bin/tests_ia_assistant.php`, qui échouait déjà avant ce lot
+(ses dates sont écrites en dur, novembre 2026, contre une fenêtre de 30 jours ; hors audit). Essai d'ensemble au banc :
+les 39 pages du rail et leurs onglets, sans erreur de script.
+
+### Ce qui change pour le magasin
+
+- **Le chiffre d'affaires est celui du rapport de caisse (Z)** au Jour, à la Semaine, au Mois, à l'Opérationnel et au
+  téléphone. Exemple, Gosselies le 03/12 : 2 938,16 € au lieu de 3 137,30 €.
+- **La prolongation d'une maladie** se compte depuis le début de l'incapacité (exemple du banc : 651 € au lieu de 758 €
+  pour la deuxième semaine d'un·e ouvrier·ère).
+- **Un prix sous la moitié du prix en caisse est refusé** (à confirmer par Sam).
+- **« Retirer de l'horaire »** ne supprime plus que les services à venir.
+- **Les frais** s'ajoutent avec le compte du magasin, plus avec celui du cockpit.
+- **Un compte TF Buddy d'un autre magasin est refusé** dès la connexion.
+
+### À décider
+
+| Part | Point | Proposition |
+|---|---|---|
+| 1 | A4, P&L du jour avant la fermeture | l'écrire « provisoire », frais au prorata des heures d'ouverture écoulées |
+| 1 | A5, `/production` sans magasin (siège) | le dernier magasin choisi sur le poste, sinon la liste |
+| 1 | A6, un seul CA sur l'Opérationnel | une seule lecture pour toutes les cartes, avec son heure |
+| 1 | commande du webshop payée en ligne dite « remise » | une lecture réelle d'une telle commande, puis la règle |
+| 2 | rechute d'une maladie dans les 14 jours | demander « même maladie ? », compte à confirmer par le secrétariat social |
+| 2 | A1, taux horaire dans Nouvelle personne | enchaîner le PATCH du taux après la création |
+| 3 | reste de B1 : Année, série des semaines, Analyse | le Z par mois pour l'Année ; la moisson regrave les jours sans Z |
+| 3 | Efficacité : CA après corrections, ailleurs avant | choisir l'un des deux |
+| 3 | A2, dire la source du CA sous le chiffre | seulement quand un jour reste sans Z |
+| 3 | A4, un lecteur de montants commun | garder les trois lecteurs, identiques et testés |
+| 3 | A5, « pages de TF Buddy telles quelles » | un en-tête `X-Document: tel-quel` |
+| 4 | A6, note de crédit composée pour un prix | une ligne par écart de total |
+| 4 | A7, entier pour une pièce non divisible | la règle des commandes, une fois TF Buddy d'accord |
+| 4 | A9, langue de la facture selon le client | la langue de la fiche par défaut, si TF Buddy la porte |
+| 4 | reste d'A2 : noms de fichier des Produits et de la Production | la même règle, `_TF-Buddy` |
+| 4 | D2, émojis et « ⌀ » des libellés de TF Buddy | les retirer à la composition, « diam. » |
+| 4 | D2, pied du document 23 | Helvetica dans le rapport du mois, Gotham seul |
+| 5 | A1, le CA HT de TF Buddy (`sales_net`) | le préférer quand il est là ; les marges baissent |
+| 5 | A5, écart invraisemblable des Prix comparés | au-delà de ±50 % : « unité à vérifier » |
+| 5 | reste d'A2, vente sous le coût de recette | une case à cocher avant « Adapter » |
+| 5 | reste d'A3, comptage dix fois le stock attendu | le dire dans la case à cocher |
+| 6 | A5, aucune tournée publiée pour Gosselies | les publier dans TF Buddy (pas du code) |
+| 6 | A8, le banc garde toutes les écritures | une passe sur le banc |
+| 6 | la société d'une demande créée par le compte du cockpit | le compte du magasin seul, une fois TF Buddy vérifié |
+| 7 | A2, un test d'écran de la frappe | un script lancé à la main, hors CI |
+| 8 | D6, « Á EMPORTER » dans le logo | le bon fichier du logo |
+| 8 | A1, le cockpit en https | certificat et redirection sur le serveur |
+| 8 | A3, QR : la réputation d'un seul magasin | une lecture de la fiche Google du seul magasin |
+| 8 | A7, conflit de version | relire la version de TF Buddy en gardant la saisie |
+| 9 | D13, 422 couleurs et 44 ombres en dur de `dashboard.css` | un lot à part, page par page |
+| 9 | A3, plafond du prix d'un produit composé | un avertissement au-delà de 100 €, sans refus |
+| 9 | A5, « Déposer » au coffre sur le téléphone | le garder (photo d'un document) |
+| 9 | D6, compteur du carré des vidéos retiré | à valider ; sinon un point de 8 px |
+| 9 | D10, encre crème des couvertures sans jeton | un jeton `--catalogue-encre` |
+
+À confirmer aussi : le plancher d'un prix (la moitié du prix en caisse, part 5) ; un jeton qui ne dit pas son magasin
+est refusé (part 9, à surveiller en ligne) ; les comptes de plusieurs magasins (`/panel/auth/switch-shop` du panel, pas
+encore utilisé) ; `.filter.is-on` en aplat bordeaux contre le §2 du design system (liseré) ; les filtres des Tâches
+encore teintés.
+
+### À dire à TF Buddy et au Marketing
+
+- La TVA écrite « TTC × taux » (tickets, daily-summary, monthly-summary) : 6,00 € au lieu de 5,66 € pour 100 € à 6 %.
+- Trois chiffres d'affaires pour le même jour : `income` (3 137,30 €) et `sales_before_corrections` (2 938,16 €), mêmes
+  tickets. La somme de `product-category-groups` ne tombe sur aucun des deux.
+- `PATCH /employees/{id}` accepte un nom vide.
+- `GET /panel/sales-anomalies` prend le magasin du jeton, sans paramètre.
+- Les lignes d'une facture ne séparent pas la remise du produit de celle du client.
+- Garder `margin_status` et `cost_unknown` sur chaque ligne des ventes par produit.
+- L'écart moyen du benchmark compte des relevés à une autre unité (au kilo contre la pièce).
+- Une valeur livrée dans la liste des commandes livrées ; `document_type` / `document_number` à confirmer.
+- Une commande du webshop payée en ligne porte-t-elle un `id_transaction` avant d'être remise ?
+- Au Marketing : les produits du bon de commande (`catalogue-products?direct=1`) mettent 22 à 25 s.
+
+### Hors de l'audit, vu en passant
+
+- `consultant/bin/tests_ia_assistant.php` : dates en dur, à rendre relatives.
+- Le CA net du consultant (`ca_net_mois`) et la vérification du CA (`con_verif_ca.caisse_tva`) gardent la TVA
+  « TTC × taux ». La tablette Objectifs compte encore le CA de margin-heatmap.
+- Des gestionnaires lisent encore le magasin largement (`achShop`, `frais.php`, `production_flux.php`,
+  `prix_produit.php`, `revue_soir.php`, `benchmark.php`) : la garde les couvre. Trois lectures acceptent encore un jeton
+  qui ne dit pas son magasin (`campagnes_tfb.php`, `frais.php`, `production_flux.php`).
+- Mon équipe : l'éditeur de service a deux boutons primaires ; le nom et le taux d'un extérieur redessinent la fenêtre
+  d'absence ; les rubans des paliers gardent leur forme.
+- Le « NOUVEAU » des nouveautés (Formations) et le liseré de la ligne choisie au coffre.

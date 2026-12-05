@@ -12,6 +12,10 @@ Ce qui sert à plusieurs domaines (règle de la réorganisation du 19/11/2026) :
   (`shared/public/api/index.php`, servi à `/consulant_bo/api/cockpit/…` et `/formation/api/cockpit/…`), le design system.
 - `shared/sql/schema.sql`, `shared/sql/seed.sql`, `shared/sql/grants.sql` ; `shared/config/` (`config.php` hors Git) ; `db/migrations/`.
 - `bin/` : `deploy.sh`, `migrer.php`, `assembler_public.php`, les tests transverses, la console des comptes.
+- **La garde d'accès** (`src/acces.php`) : une session de magasin est limitée à son magasin. Un magasin qui n'est ni un
+  entier positif ni une chaîne de chiffres, ou passé sous une clé voisine (`id_shop`, `store`, `Shop`… :
+  `ACCES_CLES_VOISINES`), rend 400 « Magasin illisible » avant tout gestionnaire (05/12/2026, audit complet, part 9 ;
+  `php shared/bin/tests_acces_magasin.php`).
 
 ## Stack
 - **Backend** : PHP ≥ 8.1, sans framework et sans Composer à la racine. PDO MySQL via `shared/src/Db.php`.
