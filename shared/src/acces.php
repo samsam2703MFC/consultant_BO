@@ -60,7 +60,10 @@ const ACCES_FRANCHISE = ['/exploitation', '/ventes', '/fidelite', '/analyse', '/
     '/formation/mediatheque/liste',
     // Les fiches techniques des produits (04/12/2026, E20 de l'audit de la reprise) : en lecture (ftRoute ne répond qu'aux
     // GET), les fiches du réseau et leurs photos ; aucune donnée d'un magasin.
-    '/formation/ref/fiches'];
+    '/formation/ref/fiches',
+    // Le manuel « L'équipe IA » (05/12/2026) : les agents tels qu'ils sont réglés, en lecture, pour le catalogue des manuels ;
+    // aucune donnée d'un magasin. L'écriture des traductions (PUT …/textes) revérifie le siège (eiaSiege).
+    '/formation/equipe-ia'];
 
 /**
  * Les lectures du catalogue des manuels (05/12/2026, dashboard › Formations et suivi › « Manuels à feuilleter ») :

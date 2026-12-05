@@ -213,8 +213,16 @@ function wr_visibilite_sync(): array
         http_response_code(422);
         return ['error' => 'Clé Google absente — renseignez-la dans Paramètres.'];
     }
+    return visibiliteRelireTout(trim((string) (body()['magasinId'] ?? '')), 'CEO');
+}
+
+/**
+ * Relit Google pour un magasin ($un), ou pour tous ($un vide) ; $qui : l'auteur de la ligne du journal
+ * (« CEO » depuis l'écran, « Horloge » le lundi). Suppose la clé Google présente (les appelants le vérifient).
+ */
+function visibiliteRelireTout(string $un, string $qui): array
+{
     @set_time_limit(180);
-    $un = trim((string) (body()['magasinId'] ?? ''));
     $r = visibiliteReleve();
     $r['site'] = visibiliteLireSite((array) ($r['site'] ?? []));
     $faits = 0; $appels = 0; $erreurs = [];
@@ -228,7 +236,7 @@ function wr_visibilite_sync(): array
         $faits++;
     }
     visibiliteEnregistrer($r);
-    journalAdd('CEO', 'Visibilité Google', $un !== '' ? $un : '—', 'Relecture Google : ' . $faits . ' magasin(s), ' . $appels . ' appel(s)'
+    journalAdd($qui, 'Visibilité Google', $un !== '' ? $un : '—', 'Relecture Google : ' . $faits . ' magasin(s), ' . $appels . ' appel(s)'
         . ($erreurs !== [] ? ' — ' . count($erreurs) . ' erreur(s)' : ''));
     return ['ok' => true, 'magasins' => $faits, 'appels' => $appels, 'erreurs' => $erreurs];
 }
@@ -277,9 +285,33 @@ function visibiliteLien(string $lien): string
     return in_array(rtrim($p, '/'), ['', '/nl', '/fr'], true) ? 'accueil' : 'page';
 }
 
-/** GET /visibilite — le relevé, les écarts calculés, l'état du connecteur. */
+/** Le jeton de l'horloge (bin/visibilite_cron.sh le lit en base) : semé une fois, comme mdJeton. */
+function visibiliteJeton(): string
+{
+    Db::exec('INSERT IGNORE INTO ceo_app_setting VALUES (?, ?)', ['visibiliteJeton', json_encode(bin2hex(random_bytes(24)))]);
+    return (string) setting('visibiliteJeton', '');
+}
+
+/** Ce que voit le jeton de service : la même réponse que le siège, sans le connecteur (empreinte de la clé Google). */
+function visibiliteVuService(array $v): array
+{
+    unset($v['connecteur']);
+    return $v;
+}
+
+/** GET /visibilite/cron?jeton= — l'horloge du lundi : relit toutes les fiches et tous les rangs. */
+function ep_visibilite_cron(): array
+{
+    $jeton = (string) ($_GET['jeton'] ?? '');
+    if ($jeton === '' || !hash_equals(visibiliteJeton(), $jeton)) { http_response_code(403); return ['error' => 'jeton invalide']; }
+    if (!GoogleApi::configured()) { return ['ok' => false, 'raison' => 'Clé Google absente']; }
+    return visibiliteRelireTout('', 'Horloge');
+}
+
+/** GET /visibilite — le relevé, les écarts calculés, l'état du connecteur (le jeton de service n'a pas le connecteur). */
 function ep_visibilite(): array
 {
+    visibiliteJeton();
     $r = visibiliteReleve();
     $site = (array) ($r['site'] ?? []);
     $siteLu = ($site['lu_le'] ?? '') !== '' && empty($site['erreur']);
@@ -297,7 +329,7 @@ function ep_visibilite(): array
             'lien' => $fiche ? visibiliteLien((string) $fiche['site']) : null,
             'site' => $b, 'ecarts' => $ec, 'rangs' => $rel['rangs'] ?? [], 'precedent' => $rel['precedent'] ?? null];
     }
-    return [
+    $out = [
         'connecteur' => GoogleApi::statut(),
         'lu_le' => $dernier,
         'site' => ['url' => $site['url'] ?? visibiliteSiteUrl(), 'lu_le' => $site['lu_le'] ?? null, 'erreur' => $site['erreur'] ?? null,
@@ -307,4 +339,5 @@ function ep_visibilite(): array
         'ecarts' => $ecarts,
         'magasins' => $magasins,
     ];
+    return erpJetonServiceOk() ? visibiliteVuService($out) : $out;
 }

@@ -95,7 +95,7 @@ $avant = count($claude());
 $q = $claude()[$avant]['body'] ?? [];
 ok('trois jours demandés : trois propositions, une par jour, dans l\'ordre', $c === 200 && array_column($j['propositions'] ?? [], 'jour') === [$j1, $j2, $j3], json_encode($j, JSON_UNESCAPED_UNICODE));
 ok('sa phrase suit son humeur (H4) ; humeur, portrait et budget rendus', str_starts_with((string) ($j['phrase'] ?? ''), 'Humeur H4') && ($j['humeur']['n'] ?? 0) === 4 && str_contains((string) ($j['portrait'] ?? ''), '<svg'));
-ok('un seul outil pour Claude : proposer_posts (ni mémoire, ni code, ni Facebook)', array_column($q['tools'] ?? [], 'name') === ['proposer_posts'], implode(',', array_column($q['tools'] ?? [], 'name')));
+ok('ses seuls outils pour Claude : proposer_posts et rendre_audit (ni mémoire, ni code, ni Facebook)', array_column($q['tools'] ?? [], 'name') === ['proposer_posts', 'rendre_audit'], implode(',', array_column($q['tools'] ?? [], 'name')));
 $sysQ = (string) ($q['system'][0]['text'] ?? '');
 ok('son prompt : le community manager de la boutique, sa fiche, ses règles ; rien du PDG ni du siège', str_contains($sysQ, 'COMMUNITY MANAGER (MET-26)') && str_contains($sysQ, 'Berlo - Corbais')
     && str_contains($sysQ, 'Fiche du poste « Community manager »') && !str_contains($sysQ, 'mémoire du PDG') && !str_contains($sysQ, 'Tes algorithmes'), mb_substr($sysQ, 0, 200));
@@ -134,6 +134,36 @@ $wav = 'RIFF' . str_repeat("\0", 3000);
 [$c, $t] = btq(['op' => 'ecoute', 'client' => 'atelier-by', 'boutique' => $corbais, 'audio' => base64_encode($wav), 'type' => 'audio/webm']);
 ok('la dictée du gérant (Scribe)', $c === 200 && ($t['texte'] ?? '') !== '', json_encode($t, JSON_UNESCAPED_UNICODE));
 
+echo "L'audit Google (audit_google, rendre_audit)\n";
+$faits = ['langue' => 'nl', 'releve' => ['le' => '2026-12-01 08:00', 'ancien' => false],
+    'fiche' => ['ecarts' => [['gravite' => 3, 'quoi' => 'Horaires des fêtes absents', 'detail' => 'Le 24 et le 31.', 'qui' => 'vous']]],
+    'classement' => [['theme' => 'cougnous', 'nom' => 'Cougnous', 'requete' => 'koekebrood Halle', 'rang' => 9, 'total' => 20, 'avant' => 12, 'devant' => ['A', 'B', 'C']]],
+    'avis' => ['note' => 4.4, 'n' => 60, 'cible' => 4.6, 'aRepondre' => 1, 'reseau' => 1],
+    'actions' => [['genre' => 'post', 'theme' => 'cougnous', 'nom' => 'Cougnous', 'requete' => 'koekebrood Halle', 'produits' => [['nom' => 'Koekebrood', 'prix' => '9,50']]]]];
+$avant = count($claude());
+[$c, $a] = btq(['op' => 'audit_google', 'client' => 'atelier-by', 'boutique' => $corbais, 'faits' => $faits]);
+$req = $claude()[$avant]['body'] ?? [];
+ok('audit : ses phrases et le texte Google de chaque idée, rendus tels quels', $c === 200 && str_starts_with($a['phrase'] ?? '', 'Humeur H')
+    && ($a['fiche'] ?? '') !== '' && ($a['actions'][0] ?? null) === ['theme' => 'cougnous', 'google' => 'Texte Google pour cougnous'], json_encode($a, JSON_UNESCAPED_UNICODE));
+ok('audit : la demande porte les faits et l’outil rendre_audit (dans la conversation de la boutique)', str_contains(json_encode($req, JSON_UNESCAPED_UNICODE), 'koekebrood Halle')
+    && in_array('rendre_audit', array_column($req['tools'] ?? [], 'name'), true) && ($a['conversation'] ?? 0) > 0);
+[$c, $v] = btq(['op' => 'voix', 'client' => 'atelier-by', 'boutique' => $corbais]);
+$el = array_map(fn($l) => json_decode($l, true), file("$tmp/el.jsonl", FILE_IGNORE_NEW_LINES));   // relu : la liste de la ligne 129 est figée
+ok('audit : sa phrase est celle qu’il dit ensuite', $c === 200 && str_contains((string) (end($el)['corps']['text'] ?? ''), 'ton audit'));
+$f2 = $faits; $f2['marqueur'] = 'MARQUEUR_CHIFFRE_INCONNU';
+[$c, $a] = btq(['op' => 'audit_google', 'client' => 'atelier-by', 'boutique' => $corbais, 'faits' => $f2]);
+ok('audit : un chiffre hors faits dans sa phrase → phrase neutre, rendue', $c === 200 && !str_contains((string) ($a['phrase'] ?? ''), '37') && ($a['phrase'] ?? '') === 'Ton audit Google est prêt.', json_encode($a, JSON_UNESCAPED_UNICODE));
+[$c, $v] = btq(['op' => 'voix', 'client' => 'atelier-by', 'boutique' => $corbais]);
+$el = array_map(fn($l) => json_decode($l, true), file("$tmp/el.jsonl", FILE_IGNORE_NEW_LINES));
+ok('audit : « Écouter » ne dit pas le chiffre refusé', $c === 200 && !str_contains((string) (end($el)['corps']['text'] ?? ''), '37') && str_contains((string) (end($el)['corps']['text'] ?? ''), 'audit Google est prêt'), json_encode(end($el)));
+$f3 = $faits; $f3['marqueur'] = 'MARQUEUR_GOOGLE_LONG';
+$f3['actions'][] = ['genre' => 'post', 'theme' => 'galettes', 'nom' => 'Galettes', 'requete' => 'galette Halle', 'produits' => []];
+[$c, $a] = btq(['op' => 'audit_google', 'client' => 'atelier-by', 'boutique' => $corbais, 'faits' => $f3]);
+$th = array_column($a['actions'] ?? [], 'theme');
+ok('audit : un texte Google de plus de 750 caractères → l\'action tombe (jamais coupée)', $c === 200 && !in_array('cougnous', $th, true) && in_array('galettes', $th, true), json_encode($th));
+[$c] = btq(['op' => 'audit_google', 'client' => 'atelier-by', 'boutique' => $corbais, 'faits' => ['langue' => 'fr']]);
+ok('audit sans fiche, classement ni avis : 422', $c === 422);
+
 echo "Le budget du mois (montré, coefficient)\n";
 $b = tr_btq_budget('atelier-by', '2', true);
 ok('montré = coût réel × 5 ; 500 montrés, le réel au plus 100 €', abs($b['depense'] - round($b['reel_depense'] * 5, 2)) < 0.06 && $b['budget'] == 500.0 && $b['reel_budget'] == 100.0 && $b['coef'] == 5.0, json_encode($b));
@@ -141,6 +171,9 @@ tr_reglage_ecrire('boutique.budget_mois', '0.02');
 $avant = count($claude());
 [$c, $j] = btq(['op' => 'proposer', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => ['genre' => 'proposer', 'jours' => [$j1]]]);
 ok('budget épuisé : 402, en mots, sans appel à Claude', $c === 402 && str_contains((string) ($j['erreur'] ?? ''), 'budget du mois') && count($claude()) === $avant, json_encode($j, JSON_UNESCAPED_UNICODE));
+$avant = count($claude());
+[$c, $j] = btq(['op' => 'audit_google', 'client' => 'atelier-by', 'boutique' => $corbais, 'faits' => $faits]);
+ok('audit, budget épuisé : 402, sans appel à Claude', $c === 402 && str_contains((string) ($j['erreur'] ?? ''), 'budget du mois') && count($claude()) === $avant);
 [, $j] = btq(['op' => 'etat', 'client' => 'atelier-by', 'boutique' => $corbais, 'semaine' => $semaine]);
 ok('l\'écran le voit : jauge pleine, phrase « épuisé »', ($j['budget']['epuise'] ?? false) === true && ($j['budget']['pct'] ?? 0) === 100 && str_contains((string) $j['phrase'], 'épuisé'));
 ok('les autres boutiques gardent le leur (compté par boutique)', tr_btq_budget('atelier-by', '4')['depense'] == 0.0);

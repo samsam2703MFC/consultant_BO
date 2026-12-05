@@ -5663,6 +5663,13 @@ Réponse : `{genere, base, baseLue, apis, routes, tables, liees, limites}`.
 ligne ; le réseau reste en comparaison). `aFaire` y ajoute `canal: avis` : fiche Google à raccorder, note sous la
 cible (avec le nombre d'avis 5★ à obtenir), avis non relus depuis plus de 7 jours (connecteur configuré seulement).
 
+**Visibilité Google (relevé des fiches et des rangs ; lu par l'audit Google du module Social).**
+
+| Route | Accès | Corps | Réponse |
+|---|---|---|---|
+| `GET /visibilite` | siège ou jeton de service | — | le relevé Google des boutiques (fiche, écarts, rangs) ; au jeton de service, sans la clé `connecteur` |
+| `GET /visibilite/cron?jeton=` | jeton de l'horloge (`visibiliteJeton`) | — | relit toutes les fiches et tous les rangs (lundi 06:40, `marketing/bin/visibilite_cron.sh`) ; `{ok:false, raison}` sans clé Google |
+
 **Règles de l'agent : les paramètres ne se perdent plus (13/10/2026).** `PUT /parametres/fbControle` reçoit le pack
 tel que `/referentiels/facebook-regles` le sert, c'est-à-dire **sans** `params` : activer une règle enregistrait des
 règles sans mots, sans domaines, sans seuils — « Conditions de promotion » ne relevait plus rien. `fbRegles()` reprend
@@ -6596,6 +6603,26 @@ https d'un fichier vidéo). Le rail du portail mène aussi à chaque collection 
 Une vidéo rendue : `{id, collection, categorie, titre, titreNl, resume, resumeNl, source, fichier, taille, url, lien:
 {type: youtube | vimeo | drive | fichier, id} | null, affiche, dureeS, duree, publie, ordre, creeLe, majLe, par}`.
 Tests : `php formation/bin/tests_mediatheque.php`.
+
+## Formation · Le manuel « L'équipe IA » (05/12/2026, formation/src/equipe_ia.php, table `for_equipe_ia_texte`)
+
+Le 7e manuel du catalogue (`#/m/equipe-ia`) : les agents de l'Assistant IA du dashboard, pour le magasin et au siège. Le
+manuel n'a pas de texte à lui : la route assemble le réglage des postes chez Troop (op `manuel` de son entrée de serveur
+à serveur, gardée 600 s ; Troop muet : la dernière réponse lue, `ancien: true`) et les règles du dashboard.
+
+| Route | Qui | Corps | Réponse |
+|---|---|---|---|
+| `GET /formation/equipe-ia` (`?rafraichir=1` relit Troop) | magasins et siège | — | `{agents, humeurs, garde, pente, aFaireMax, nl, aTraduire, passe, luLe, ancien}` ; 503 `{error}` si Troop n'a jamais été lu |
+| `PUT /formation/equipe-ia/textes` | siège | `{textes: [{fr, nl}], par?, resume?}` (400 textes, 600 caractères chacun au plus ; `textes` vide : la passe seule) | `{ok, ecrits, passe: {le, par, resume}}` |
+
+Un agent : `{id, code, nom, fonction, suit, moteur: coach | vente | manuel, demandes[3], portraits{1..5}, version, mission,
+doit[], limites, questions[], siege: {controles[], rapportTitre, rapport[]}, echelle{1..5: {de, a}}, offres | null,
+rapportMagasin[]}` (`rapportMagasin` : les libellés des lignes de son rapport propre au magasin, `AGT_RAPPORTS` ; vide sans rapport). Une
+question : `{sorte: chiffre | ouinon, texte (dite au magasin), siege, haut, bas, unite, poids, objectif, pourMagasin,
+faire: {texte, bouton} | null, heure, previent: {cas: oui | non, action: notification | sms, a: pdg | franchise | numero} | null}`.
+`nl` : `{texte français: néerlandais}` pour les textes de la réponse ; `aTraduire` : ceux qui n'en ont pas (lus en français).
+Les `demandes` d'un agent et le libellé d'un bouton restent en français : c'est ce que l'écran du dashboard montre ; son `nom` se traduit.
+Tests : `php formation/bin/tests_equipe_ia.php`.
 
 ## Formation · Examens théoriques (26/11/2026, formation/src/examens.php, tables `for_exam_*`)
 

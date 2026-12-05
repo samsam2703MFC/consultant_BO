@@ -4,7 +4,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
 
 - **Périmètre** : le Manuel du réseau (référentiel commun, guides, SOP en français et néerlandais, versions, suivi par
   personne), les postes et le référentiel v25, les tablettes des magasins (accès par PIN, code de gestion).
-- **Tables** : `for_*` (`for_sop*`, `for_ref_*`, `for_manuel_*`, `for_tablette_*`, `for_mediatheque_video`).
+- **Tables** : `for_*` (`for_sop*`, `for_ref_*`, `for_manuel_*`, `for_tablette_*`, `for_mediatheque_video`, `for_equipe_ia_texte`).
 - **Code** : `src/` (`formation.php`, `sop.php`, `referentiel*.php`, `tablettes.php`…), l'écran `formation/public/formation/`
   servi à `/formation/` (son API à `/formation/api/cockpit/…`), les contenus `formation/data/formation/`, les outils
   `formation/tools/formation/` (à lancer depuis `formation/`).
@@ -34,9 +34,19 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   demande une fois le code PIN du magasin (route existante `sop/tablette/appareil/ouvrir`) ; la lecture reste ouverte sans
   PIN. Rien n'est écrit dans les tables `for_` ; Trooper lit la Formation par l'API du cockpit, le contenu des manuels
   seulement, et vérifie le jeton de la tablette par `GET sop/tablette/appareil`.
+- **Le manuel « L'équipe IA »** (05/12/2026, `src/equipe_ia.php`, 7e manuel du catalogue : `#/m/equipe-ia`) : une page
+  générale, le tableau « Qui fait quoi », puis chaque agent (pour le magasin, puis au siège), en FR et NL. **Il n'a pas de
+  texte à lui** : `GET /formation/equipe-ia` (ouverte aux magasins) assemble ce que Troop a réglé (son entrée de serveur à
+  serveur, op `manuel`, gardée 10 minutes dans le dossier privé ; Troop muet : la dernière réponse lue) et les règles du
+  dashboard (`panel/src/assistant_agents.php`, `offres_agent.php`). Ne rien écrire d'un agent dans `catalogue.js` : changer
+  le réglage chez Troop ou la règle du dashboard, le manuel suit. Le néerlandais : une traduction par texte français —
+  le semis `data/formation/equipe-ia/nl.json`, puis la table `for_equipe_ia_texte`, écrite par
+  `PUT /formation/equipe-ia/textes` (siège) ; un texte sans traduction se lit en français et la réponse le nomme
+  (`aTraduire`). Conception et captures : `docs/maquettes/manuel-agents-ia/LISEZMOI.md`.
 - **Examens théoriques** (26/11/2026, `src/examens.php`, tables `for_exam_*`, écran `#/rfexamens` — `examens.js`) : la
   banque de questions des candidats franchisés (dix thèmes, sources suivies par empreinte), relue chaque mois
   (`bin/examens_cron.sh`, cron 06:20, une fois par mois) ; le CRM la lit (`GET /formation/examens/banque`, jeton de
   service) et fait passer l'examen dans l'application du candidat. Rien n'entre dans un examen sans validation ici.
   Contrat : `shared/docs/contrat-api.md` § Formation · Examens théoriques.
-- **Tests** : `php formation/bin/tests_formation.php`, `php formation/bin/tests_manuel_chiffres.php`, `php formation/bin/tests_mediatheque.php`, `php formation/bin/tests_manuels_magasin.php`.
+- **Tests** : `php formation/bin/tests_formation.php`, `php formation/bin/tests_manuel_chiffres.php`, `php formation/bin/tests_mediatheque.php`,
+  `php formation/bin/tests_manuels_magasin.php`, `php formation/bin/tests_equipe_ia.php` (il lance le vrai code de Troop sur une base neuve).

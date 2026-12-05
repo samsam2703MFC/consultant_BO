@@ -278,6 +278,12 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `tr_eqb_indicateur_boutique` (l'objet ou l'attribut d'une question dont le sujet est « chaque magasin ») et le filet
   `tr_eqb_une_boutique`, par lequel tout texte passe avant de partir (« le réseau » → « le magasin », « des franchisés » retiré
   quand le chiffre est le sien). Les phrases du siège (`tr_humeur_phrase`) ne changent pas.
+  **`manuel`** (05/12/2026, `tr_eqb_manuel`, pour le manuel « L'équipe IA » de la Formation) : chaque poste actif tel
+  qu'il est réglé — la fiche à sa dernière version validée (mission, responsabilités, limites, points de contrôle, rapport),
+  ses questions (dites au siège et au magasin, point haut, point bas, poids, unité ; pour un contrôle oui ou non : son heure
+  et ce qui part), son échelle des humeurs, la pente et la garde de la jauge. Lecture seule, sans boutique, sans mesure ; rien
+  de technique n'en sort (`tr_eqb_sans_route` retire routes, outils et séries de graphique). Un texte de fiche changé
+  ici change le manuel à sa lecture suivante.
   Tests : `php trooper/tests/equipe_boutique.php` (toutes les questions et tous les contrôles de départ y passent).
 - **Le community manager des boutiques** (04/12/2026, Sam : « un vrai agent Troop community manager avec ses humeurs dans
   l'assistant de création de post » ; A, « 100 € par boutique par mois, une jauge et un coefficient : montré 100 et en fait
@@ -286,7 +292,7 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   même que Troop présente au module Social ; `X-Trooper: 1`). Le module Social l'appelle pour la boutique connectée à
   « Créer un post » : `etat` (humeur de la boutique par la jauge du community manager, magasin par magasin, reconnu par son
   nom ; portrait SVG ; phrase d'accueil sans Claude ; budget montré), `proposer` (genre proposer / message / autre : une
-  conversation par boutique et par séance, type `boutique`, rôle `boutique` avec le seul outil `proposer_posts` ; Troop
+  conversation par boutique et par séance, type `boutique`, rôle `boutique` avec deux outils de fin, `proposer_posts` et `rendre_audit` (l'audit Google, op `audit_google`) ; Troop
   propose, le module Social vérifie et programme par la route des franchisés), `voix` (il ne dit que SA dernière phrase,
   gardée dans `btq.phrase.<client>.<boutique>`), `ecoute` (dictée Scribe) ; 80 phrases dites ou dictées par boutique et
   par jour. Socle multi-clients : chaque demande porte `client` et `boutique`, gardés sur `ai_tro_conversations`
@@ -296,7 +302,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   colonne « Dont pub ». Le budget couvre ses conversations, **la pub de ses posts et la rédaction de « Avec Trooper »**
   (Sam : « qui reprend les posts + les tokens de Trooper ») : table `ai_tro_btq_depenses` (schéma 10 : `client`,
   `boutique`, `ref` unique par client, `genre` pub | ia, `reel`, `statut` engage | rendu). Opérations de l'entrée de
-  serveur à serveur, pour le module Social : `pub_budgets {jours_max}` (les budgets que Trooper propose : 1 · Sans pub ;
+  serveur à serveur, pour le module Social : `audit_google {faits}` (05/12/2026 : l'audit Google de la boutique — le module Social
+  calcule les faits, Troop n'écrit que les phrases, par l'outil de fin `rendre_audit` : `phrase`, `fiche`, `classement`, `avis`
+  et, pour chaque idée de post, `actions [{theme, google}]` (texte Google, 750 caractères, sans lien ni @ ni #) ; compté au budget
+  du mois de la boutique comme `proposer`, 402 sans appel à Claude quand il est épuisé, 422 sans fiche, classement ni avis ;
+  `tr_btq_audit`), `pub_budgets {jours_max}` (les budgets que Trooper propose : 1 · Sans pub ;
   2 · Coup de pouce, la moitié d'une semaine du reste du mois, 3 jours, 8 km ; 3 · Temps fort, la semaine entière,
   7 jours, 15 km ; montrés arrondis à 5 € en dessous, 1 € réel par jour au moins, `jours_max` borné par la fin de la
   promotion ; le réel accompagne chaque option pour le module Social, jamais pour l'écran), `pub_engager {ref, montre,

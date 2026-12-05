@@ -65,7 +65,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Master » (03/12/2026, `POST /masters/assistant`, une transaction) : le Master, sa zone avec les magasins qu'elle prend,
   leurs zones de chalandise et les magasins à ouvrir (`con_master_magasin`, clé `p{id}`, sur la carte et pour le CRM, sans
   chiffre), le récapitulatif. Le CRM lit `GET /masters/carte` (zones, magasins ouverts et à ouvrir, chalandises) avec le
-  jeton de service (`X-Service-Token`, `erpRouteIntegration`).
+  jeton de service (`X-Service-Token`, `erpRouteIntegration`), comme `GET /visibilite` (sans la clé `connecteur`).
 - **Checklist « Période de Fêtes »** (04/12/2026, Sam) : `bin/checklist_periode_fetes.php` crée au panel, par le moteur de
   l'assistant Tâches (`tkConstruire`) et le compte du cockpit, « 1.2.03 · Période de Fêtes » : dégustations de bûches et de
   galettes samedi et dimanche, photo des bons de commande sur le comptoir chaque jour, toutes à 11:00, obligatoires, photo

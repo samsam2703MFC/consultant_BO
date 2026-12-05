@@ -587,3 +587,6 @@
 2026-12-05T08:50:52Z Assistant IA du dashboard : ombre légère à la couleur de l'humeur sous les pieds des agents, portrait +30 % et ombre un peu renforcée au survol (panel/public/dashboard)
 2026-12-05T09:11:52Z Assistant IA : le Spécialiste vente lit les offres (fonction, 4 questions, « à faire » des offres, outil offres_clients) ; boite_cron.sh pose son jeton s'il manque, l'horloge de la boîte démarre seule (panel/)
 2026-12-05T09:35:01Z Assistant IA du dashboard : le rapport de quatre agents au clic (offres, marketing, notes des contrôles, formations de produit) ; le Spécialiste vente suit aussi les bureaux, les entreprises, les commandes et la livraison (panel/src/assistant_rapports.php)
+2026-12-05T09:46:40Z Formation : le manuel « L'équipe IA » (7e manuel du catalogue, FR et NL, lu dans le réglage des agents : GET /formation/equipe-ia, op « manuel » de Troop), page 9 du dépliant
+2026-12-05T10:06:27Z Troop : le libellé d'une question dit au magasin ne finit plus par « et ? » (manuel « L'équipe IA », Assistant IA du dashboard)
+2026-12-05T10:16:43Z Audit Google de Trooper : GET /visibilite au jeton de service (sans le connecteur), relecture des fiches chaque lundi à 06:40, op audit_google de Troop (outil rendre_audit)
