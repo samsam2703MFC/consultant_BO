@@ -311,10 +311,24 @@
       "sources": [
         "90ee95a",
         "ae11fd4",
-        "2026-12-03T16:18:20Z"
+        "0d56793e",
+        "a739fb70",
+        "f3147ddc",
+        "a67b1d9e",
+        "544c4460",
+        "500cbb6f",
+        "2026-12-03T16:18:20Z transfert TF Buddy",
+        "2026-12-04T05:27:30Z reprise lots 0 à 3",
+        "2026-12-04T06:57:34Z lot 4",
+        "2026-12-04T10:03:11Z renvoi Peppol",
+        "2026-12-04T15:50:24Z",
+        "2026-12-04T16:23:06Z",
+        "2026-12-04T17:07:49Z"
       ],
-      "etat": "a_rediger",
-      "proposeLe": "2026-12-04"
+      "etat": "redige",
+      "proposeLe": "2026-12-04",
+      "fichier": "art-dash-factures.json",
+      "redigeLe": "2026-12-05"
     },
     {
       "n": 17,

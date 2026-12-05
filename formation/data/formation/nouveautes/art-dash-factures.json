@@ -1,0 +1,454 @@
+{
+ "aConfirmer": [
+  "Captures prises sans le compte TF Buddy du magasin (lecture seule, Halle) : « À facturer » affiche « Les comptes du cockpit n’ont pas accès aux clients à facturer dans TF Buddy… » et « Connecter le compte TF Buddy du magasin » ; « Paiements différés », « Émises », le détail d’une facture et « Peppol » se lisent, les boutons d’écriture montrent l’invitation « se connecter ». Aucune capture de la note de crédit, des fenêtres (payée, relance, destinataire, renvoi Peppol) ni de « Documents » (novembre vide à Halle) : le compte du magasin est nécessaire ou la période est vide.",
+  "Les chiffres visibles sur les photos (Émises et Peppol sur l’année 2026, un paiement différé) sont ceux de Halle ; ils ne sont pas dans le texte.",
+  "Floutés sur les photos : noms, TVA et ville des clients et entreprises, le destinataire et les tickets du détail, les identifiants Peppol du magasin (son numéro d’entreprise).",
+  "« À facturer » ne se lit pas sans le compte du magasin, alors que « Paiements différés » se lit avec les comptes du cockpit : voulu ? Le rail compte pourtant les clients à facturer sans connexion.",
+  "Délai d’un paiement différé : l’écran propose celui du client, sinon 14 jours, et accepte 120 jours au plus (ou le délai du client s’il est plus long) : lu dans factures.js et panel/src/factures.php (FAC_DELAI_MAX). À confirmer comme règle du réseau.",
+  "Émises ne montre que les factures des entreprises ; celles des particuliers sont dites d’une ligne et restent dans Documents. L’article le dit tel quel.",
+  "Factures n’est pas au téléphone (« Rien au téléphone » dans le code) : non vérifié à l’écran.",
+  "Voisins : 0.0.75 « la page Caisse » (rattacher un ticket, « Facture requise ») et 0.0.68 « Vendre › Clients » (la fiche de l’entreprise, son identifiant Peppol, ses impayés). Un renvoi depuis ces deux articles vers celui-ci ?",
+  "Classement : sous-catégorie D7.2 (Caisse & Paiements), faute d’une sous-catégorie « facturation » ; formations FO-14 (Encaissement & gestion caisse) et FO-05 (Pilotage commercial) ; compétences C-VENTE.Caisse, C-VENTE.B2B et C-PILOTAGE.Finance. Durée (« 20 min ») estimée.",
+  "NL : traduction de travail, à relire."
+ ],
+ "id": "art-dash-factures",
+ "code": "",
+ "type": "Article",
+ "dossier": "05",
+ "version": "1.0",
+ "statut": "a_valider",
+ "langue_origine": "FR",
+ "poste": "vente",
+ "moment": null,
+ "acces": "responsable",
+ "duree": "20 min de lecture, avec Factures ouverte sur son magasin",
+ "titre": {
+  "fr": "Le dashboard : la page Factures (à facturer, émises, paiements différés, documents, Peppol)",
+  "nl": "Het dashboard: de pagina Factures (te factureren, uitgereikt, uitgestelde betalingen, documenten, Peppol)"
+ },
+ "objectif": {
+  "fr": "Établir la facture d’un client à partir de ses tickets, suivre les factures émises jusqu’au paiement, relancer un client, corriger une facture par une note de crédit, et envoyer les factures des entreprises par Peppol.",
+  "nl": "De factuur van een klant opmaken op basis van zijn tickets, de uitgereikte facturen opvolgen tot de betaling, een klant herinneren, een factuur corrigeren met een creditnota, en de facturen van bedrijven via Peppol versturen."
+ },
+ "pour": {
+  "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire après « Comprendre le dashboard magasin » (0.0.15) et « la page Caisse » (0.0.75), avec la page Factures ouverte.",
+  "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen na « Comprendre le dashboard magasin » (0.0.15) en « la page Caisse » (0.0.75), met de pagina Factures open."
+ },
+ "classement": {
+  "souscat": "D7.2",
+  "phases": [
+   "operationnel"
+  ],
+  "postes": [
+   "P7",
+   "P8",
+   "P9",
+   "P10",
+   "P11",
+   "P12"
+  ],
+  "competences": [
+   "C-VENTE.Caisse",
+   "C-VENTE.B2B",
+   "C-PILOTAGE.Finance"
+  ],
+  "formations": [
+   "FO-14",
+   "FO-05"
+  ],
+  "checklists": []
+ },
+ "sections": [
+  {
+   "titre": {
+    "fr": "Avant de commencer",
+    "nl": "Voor je begint"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Où se trouve la page",
+      "nl": "Waar de pagina staat"
+     },
+     "texte": {
+      "fr": "Au dashboard, dans le rail : « Les chiffres » › « Factures », après « Caisse » et avant « Trésorerie ».\nCinq onglets : « À facturer », « Émises », « Paiements différés », « Documents », « Peppol ».\nCe sont les écrans Finances › Factures et Paiements différés du panel TF Buddy, repris au dashboard (03/12/2026, complétés le 04/12/2026).\nTout est lu et écrit dans TF Buddy : rien n’est gardé au dashboard.\nLe rail compte en bordeaux, sur « Factures », les clients à facturer (factures et paiements différés).\nPas de pastille : la couleur du texte dit l’état (vert : payée, envoyée ; ocre : à payer ; bordeaux : en retard).\nPas au téléphone : la page est faite pour le bureau.",
+      "nl": "Op het dashboard, in de rail: « Les chiffres » › « Factures », na « Caisse » en voor « Trésorerie ».\nVijf tabbladen: « À facturer », « Émises », « Paiements différés », « Documents », « Peppol ».\nHet zijn de schermen Finances › Factures en Paiements différés van het TF Buddy-panel, overgenomen in het dashboard (03/12/2026, aangevuld op 04/12/2026).\nAlles wordt gelezen en geschreven in TF Buddy: het dashboard bewaart niets.\nDe rail telt in bordeaux, op « Factures », de te factureren klanten (facturen en uitgestelde betalingen).\nGeen bolletje: de kleur van de tekst zegt de toestand (groen: betaald, verzonden; oker: te betalen; bordeaux: te laat).\nNiet op de telefoon: de pagina is gemaakt voor het bureau."
+     },
+     "critique": false,
+     "photo": "art-dash-factures-afacturer.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Le compte TF Buddy du magasin",
+      "nl": "De TF Buddy-account van de winkel"
+     },
+     "texte": {
+      "fr": "Les factures s’établissent, se paient et s’envoient avec le compte TF Buddy du magasin (téléphone, PIN, code SMS), comme la Caisse et Achats.\nSans lui, « À facturer » affiche « Connecter le compte TF Buddy du magasin » et « Relire ».\nLes autres onglets se lisent ; chaque bouton d’écriture rappelle : « Pour …, connectez le compte TF Buddy du magasin : TF Buddy l’inscrit au nom de la personne connectée. » et « se connecter ».\nChaque écriture porte le nom de la personne connectée.\nSi TF Buddy ne répond pas à temps, le message dit « Issue incertaine » : relire dans un instant avant de recommencer, pour ne pas faire deux fois la même écriture.",
+      "nl": "Facturen worden opgemaakt, betaald en verstuurd met de TF Buddy-account van de winkel (telefoon, pincode, sms-code), zoals Caisse en Achats.\nZonder die account toont « À facturer » de knoppen « Connecter le compte TF Buddy du magasin » en « Relire ».\nDe andere tabbladen zijn leesbaar; bij elke schrijfknop staat: « Pour …, connectez le compte TF Buddy du magasin : TF Buddy l’inscrit au nom de la personne connectée. » en « se connecter ».\nElke wijziging draagt de naam van de aangemelde persoon.\nAntwoordt TF Buddy niet op tijd, dan zegt de melding « Issue incertaine »: even later opnieuw lezen voor je herbegint, om niet twee keer hetzelfde te schrijven."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "À facturer",
+    "nl": "À facturer (te factureren)"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Les clients et leurs tickets",
+      "nl": "De klanten en hun tickets"
+     },
+     "texte": {
+      "fr": "L’onglet liste les clients qui ont des tickets « facture requise » : « Client », « Tickets », « Montant », « Depuis ».\nUn ticket y arrive quand il est rattaché à un client avec « Facture requise » (Caisse › Tickets).\nCliquer un client : ses tickets s’affichent à droite, déjà cochés.\nUne demande du webshop n’est pas cochée : « demande du webshop : facturée seule ».\n« remarque » sur un ticket : une note, lue aussi dans TF Buddy.\nListe vide : « Aucun ticket à facturer. »",
+      "nl": "Het tabblad toont de klanten met tickets « facture requise »: « Client », « Tickets », « Montant », « Depuis ».\nEen ticket komt hier terecht wanneer het aan een klant gekoppeld is met « Facture requise » (Caisse › Tickets).\nOp een klant klikken: zijn tickets verschijnen rechts, al aangevinkt.\nEen aanvraag van de webshop is niet aangevinkt: « demande du webshop : facturée seule » (wordt apart gefactureerd).\n« remarque » op een ticket: een nota, ook te lezen in TF Buddy.\nLege lijst: « Aucun ticket à facturer. »"
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Établir la facture",
+      "nl": "De factuur opmaken"
+     },
+     "texte": {
+      "fr": "Cocher ou décocher les tickets à mettre dans la facture ; la case d’en-tête coche tout.\n« Date de la facture » : d’office la date proposée par TF Buddy, jamais après aujourd’hui.\nUn ticket d’un autre mois que la date demande une confirmation : la case « … je les mets dans cette facture ».\nLe pied dit le nombre de tickets et le montant.\n« Établir la facture » : le message « Facture … établie pour … » s’affiche et le PDF s’ouvre tout de suite.\n« PDF » et « voir dans Émises » dans le message retrouvent la facture.",
+      "nl": "De tickets voor de factuur aan- of uitvinken; het vakje in de kop vinkt alles aan.\n« Date de la facture »: standaard de datum die TF Buddy voorstelt, nooit na vandaag.\nEen ticket uit een andere maand dan de datum vraagt een bevestiging: het vakje « … je les mets dans cette facture ».\nOnderaan staan het aantal tickets en het bedrag.\n« Établir la facture »: de melding « Facture … établie pour … » verschijnt en de pdf opent meteen.\n« PDF » en « voir dans Émises » in de melding brengen je naar de factuur."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Paiements différés",
+    "nl": "Paiements différés (uitgestelde betalingen)"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "La facture différée",
+      "nl": "De uitgestelde factuur"
+     },
+     "texte": {
+      "fr": "L’onglet liste les clients dont des tickets n’ont pas été payés à la caisse : le client paie sur facture, dans son délai.\nMême geste que « À facturer » : choisir le client, cocher ses tickets, la date.\n« Délai de paiement » en jours : d’office celui du client ; sans délai fixé, 14 jours. 120 jours au plus, ou le délai du client s’il est plus long.\n« Remise personnelle de … % » : cochée d’office quand le client en a une.\nLe pied dit la date d’échéance : « à payer le … ».\n« Établir la facture différée ».",
+      "nl": "Het tabblad toont de klanten van wie tickets niet aan de kassa betaald zijn: de klant betaalt op factuur, binnen zijn termijn.\nZelfde handeling als « À facturer »: de klant kiezen, zijn tickets aanvinken, de datum.\n« Délai de paiement » in dagen: standaard die van de klant; zonder vaste termijn 14 dagen. Hoogstens 120 dagen, of de termijn van de klant als die langer is.\n« Remise personnelle de … % »: standaard aangevinkt wanneer de klant er een heeft.\nOnderaan staat de vervaldatum: « à payer le … ».\n« Établir la facture différée »."
+     },
+     "critique": false,
+     "photo": "art-dash-factures-differes.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Bon de commande et remises d’un ticket",
+      "nl": "Bestelbon en kortingen van een ticket"
+     },
+     "texte": {
+      "fr": "Colonne « Bon de commande » : le numéro de bon du client ; il figure sur la facture.\nLes tickets d’un autre bon se facturent à part : ils se grisent dès qu’un ticket d’un bon est coché.\n« bon » : saisir ou changer le bon de commande d’un ticket (60 caractères au plus).\n« remises » : la remise de chaque produit, en euros, de 0 au montant de la ligne ; « Sur tout le ticket … % » la calcule pour tous les produits.\nLa remise est reprise sur la facture différée.",
+      "nl": "Kolom « Bon de commande »: het bestelbonnummer van de klant; het staat op de factuur.\nTickets van een andere bon worden apart gefactureerd: ze worden grijs zodra een ticket van één bon aangevinkt is.\n« bon »: de bestelbon van een ticket invullen of wijzigen (hoogstens 60 tekens).\n« remises »: de korting per product, in euro, van 0 tot het bedrag van de lijn; « Sur tout le ticket … % » berekent ze voor alle producten.\nDe korting wordt overgenomen op de uitgestelde factuur."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Émises",
+    "nl": "Émises (uitgereikte facturen)"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "La liste des factures",
+      "nl": "De lijst van de facturen"
+     },
+     "texte": {
+      "fr": "« Mois » ou « Année », puis le mois ou l’année à lire.\nLe résumé : le nombre de factures, le total, celles à payer, dont celles en retard, les refus de Peppol.\nLes filtres : « Toutes », « À payer », « En retard », « Payées », « Différées », chacun avec son nombre ; un filtre vide ne s’affiche pas.\nLe tableau : « N° », « Client », « Date », « Échéance », « Montant TTC », « Paiement », « Peppol ».\n« Paiement » : « payée le … », « à payer », « en retard », « créditée ». « Peppol » : « envoyée », « en cours d’envoi », « refusée », « pas envoyée ».\nLa recherche « N°, client, montant ou date » prend aussi une date (« 24/11 » ou « 24/11/2026 ») : celle de la facture ou de son échéance.\nLa liste montre les factures des entreprises ; celles des particuliers sont comptées sous la liste et se trouvent dans Documents.\n« PDF en » FR, NL, EN, PL ou IT : la langue du document. Cocher des factures puis « Télécharger les … (ZIP) ».",
+      "nl": "« Mois » of « Année », daarna de maand of het jaar.\nDe samenvatting: het aantal facturen, het totaal, de te betalen facturen, waarvan de te late, de weigeringen van Peppol.\nDe filters: « Toutes », « À payer », « En retard », « Payées », « Différées », elk met zijn aantal; een lege filter wordt niet getoond.\nDe tabel: « N° », « Client », « Date », « Échéance », « Montant TTC », « Paiement », « Peppol ».\n« Paiement »: « payée le … », « à payer », « en retard », « créditée ». « Peppol »: « envoyée », « en cours d’envoi », « refusée », « pas envoyée ».\nHet zoekveld « N°, client, montant ou date » aanvaardt ook een datum (« 24/11 » of « 24/11/2026 »): die van de factuur of van haar vervaldag.\nDe lijst toont de facturen van bedrijven; die van particulieren worden onder de lijst geteld en staan in Documents.\n« PDF en » FR, NL, EN, PL of IT: de taal van het document. Facturen aanvinken en dan « Télécharger les … (ZIP) »."
+     },
+     "critique": false,
+     "photo": "art-dash-factures-emises.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Le détail d’une facture",
+      "nl": "Het detail van een factuur"
+     },
+     "texte": {
+      "fr": "« détail » ouvre la facture sous sa ligne ; « fermer » la referme ; « PDF » ouvre le document.\nSes lignes : « Produit », « Prix TTC », « Qté », « TVA », « Total » ; puis ses notes de crédit, le HT et la TVA, ses tickets.\n« Destinataire » › « corriger » : le nom, l’adresse et la TVA imprimés sur la facture ; « Vérifier (VIES) » contrôle le numéro. La fiche de l’entreprise ne change pas.\n« Référence » › « ajouter » ou « changer » : la référence de l’acheteur ou son bon de commande ; Peppol l’exige pour beaucoup d’entreprises.\nUne facture remise ou en cours d’envoi par Peppol ne change plus de destinataire ni de référence.\nLes boutons : « Relancer le client », « Envoyer par e-mail », « Envoyer par Peppol », « Note de crédit », « Marquer payée ».",
+      "nl": "« détail » opent de factuur onder haar lijn; « fermer » sluit ze; « PDF » opent het document.\nHaar lijnen: « Produit », « Prix TTC », « Qté », « TVA », « Total »; daarna haar creditnota’s, het bedrag excl. btw en de btw, haar tickets.\n« Destinataire » › « corriger »: de naam, het adres en het btw-nummer die op de factuur staan; « Vérifier (VIES) » controleert het nummer. De fiche van het bedrijf verandert niet.\n« Référence » › « ajouter » of « changer »: de referentie van de koper of zijn bestelbon; Peppol eist ze voor veel bedrijven.\nEen factuur die via Peppol afgeleverd is of onderweg is, verandert niet meer van bestemmeling of referentie.\nDe knoppen: « Relancer le client », « Envoyer par e-mail », « Envoyer par Peppol », « Note de crédit », « Marquer payée »."
+     },
+     "critique": false,
+     "photo": "art-dash-factures-detail.jpg",
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Marquer payée",
+      "nl": "Als betaald aanduiden"
+     },
+     "texte": {
+      "fr": "Quand le paiement est reçu (virement, espèces au comptoir…) : « Marquer payée ».\n« Payée le » : la date du paiement reçu, entre la date de la facture et aujourd’hui.\nLa facture passe à « payée le … », en vert, et sort de « À payer » et « En retard ».",
+      "nl": "Wanneer de betaling ontvangen is (overschrijving, cash aan de toonbank…): « Marquer payée ».\n« Payée le »: de datum van de ontvangen betaling, tussen de factuurdatum en vandaag.\nDe factuur wordt « payée le … », in het groen, en verdwijnt uit « À payer » en « En retard »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "4",
+     "titre": {
+      "fr": "Relancer un client et les impayés des entreprises",
+      "nl": "Een klant herinneren en de onbetaalde facturen van bedrijven"
+     },
+     "texte": {
+      "fr": "« Relancer le client » ouvre « Relancer … » : TF Buddy envoie au client un e-mail avec les factures cochées.\nLe ton : « Aimable » ou « Ferme » ; les factures échues sont cochées d’office, et le ton passe à « Ferme ».\n« Impayés des entreprises » : toutes les entreprises qui ont des factures à payer, l’échu d’abord (« Factures », « À payer », « Échu », « À échoir »).\n« voir » ouvre les factures de l’entreprise (« À payer » ou « Toutes ses factures ») ; « relancer… » ouvre la relance.\nLa fiche d’une entreprise, dans Vendre › Clients, ouvre la même page.",
+      "nl": "« Relancer le client » opent « Relancer … »: TF Buddy stuurt de klant een e-mail met de aangevinkte facturen.\nDe toon: « Aimable » of « Ferme »; de vervallen facturen zijn standaard aangevinkt, en de toon wordt « Ferme ».\n« Impayés des entreprises »: alle bedrijven met te betalen facturen, de vervallen eerst (« Factures », « À payer », « Échu », « À échoir »).\n« voir » opent de facturen van het bedrijf (« À payer » of « Toutes ses factures »); « relancer… » opent de herinnering.\nDe fiche van een bedrijf, in Vendre › Clients, opent dezelfde pagina."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "La note de crédit",
+    "nl": "De creditnota"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Ce qu’est une note de crédit",
+      "nl": "Wat een creditnota is"
+     },
+     "texte": {
+      "fr": "Les lignes d’une facture émise ne se modifient pas : elles se corrigent par une note de crédit.\nLa note de crédit donne l’état final de la facture : une quantité ou un prix baissé, une remise ajoutée, une ligne retirée, un produit ajouté.\nElle a son numéro et son PDF ; pour une entreprise, elle s’envoie par Peppol comme la facture.\nUne note de crédit réduit la facture : pour facturer plus, établir une nouvelle facture.",
+      "nl": "De lijnen van een uitgereikte factuur worden niet gewijzigd: ze worden gecorrigeerd met een creditnota.\nDe creditnota geeft de eindtoestand van de factuur: een lagere hoeveelheid of prijs, een extra korting, een geschrapte lijn, een toegevoegd product.\nZe heeft haar nummer en haar pdf; voor een bedrijf wordt ze via Peppol verstuurd zoals de factuur.\nEen creditnota verlaagt de factuur: om meer te factureren, een nieuwe factuur opmaken."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Les gestes",
+      "nl": "De handelingen"
+     },
+     "texte": {
+      "fr": "Émises › « détail » › « Note de crédit » : la page « Note de crédit sur la facture … » s’ouvre.\nPour chaque produit : « Prix TTC », « Quantité » (« − » et « + », jamais plus que la quantité facturée), « Remise € » ; « Après » et « Note de crédit » suivent.\n« retirer » enlève la ligne ; « remettre » la rétablit.\n« Ajouter un produit… » puis « Ajouter » : un produit en vente, avec son prix et sa quantité.\n« Motif » (obligatoire) : ce qui est retiré de la facture, et pourquoi.\n« Établir la note de crédit · − … € » ; « Annuler » ou « ‹ Factures » revient sans rien enregistrer.\nEnsuite : le PDF de la note s’ouvre ; dans la liste, la facture montre son nouveau montant et « avant note : … ».",
+      "nl": "Émises › « détail » › « Note de crédit »: de pagina « Note de crédit sur la facture … » opent.\nVoor elk product: « Prix TTC », « Quantité » (« − » en « + », nooit meer dan de gefactureerde hoeveelheid), « Remise € »; « Après » en « Note de crédit » volgen.\n« retirer » haalt de lijn weg; « remettre » zet ze terug.\n« Ajouter un produit… » en dan « Ajouter »: een product uit de verkoop, met zijn prijs en hoeveelheid.\n« Motif » (verplicht): wat van de factuur gehaald wordt, en waarom.\n« Établir la note de crédit · − … € »; « Annuler » of « ‹ Factures » keert terug zonder iets op te slaan.\nDaarna: de pdf van de nota opent; in de lijst toont de factuur haar nieuwe bedrag en « avant note : … »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Documents et Peppol",
+    "nl": "Documents en Peppol"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Documents : le récapitulatif du mois",
+      "nl": "Documents: het overzicht van de maand"
+     },
+     "texte": {
+      "fr": "L’onglet s’ouvre sur le mois d’avant : celui dont le comptable attend le récapitulatif.\n« Récapitulatif PDF » : le relevé que TF Buddy prépare pour le comptable, en français.\nDessous : chaque facture et chaque note de crédit du mois, entreprises et particuliers (« Document », « N° », « Client », « Date », « Montant TTC », « Peppol »), avec son « PDF » dans la langue choisie.",
+      "nl": "Het tabblad opent op de vorige maand: die waarvan de boekhouder het overzicht verwacht.\n« Récapitulatif PDF »: het overzicht dat TF Buddy voor de boekhouder klaarmaakt, in het Frans.\nDaaronder: elke factuur en elke creditnota van de maand, bedrijven en particulieren (« Document », « N° », « Client », « Date », « Montant TTC », « Peppol »), met haar « PDF » in de gekozen taal."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Peppol : envoyer aux entreprises",
+      "nl": "Peppol: versturen naar bedrijven"
+     },
+     "texte": {
+      "fr": "Peppol remet la facture électronique directement au logiciel comptable de l’entreprise.\nEn tête : « Le magasin est inscrit sur Peppol ». Sinon : « Le magasin n’est pas inscrit sur Peppol : aucune facture ne peut partir. » et le bouton « Inscrire le magasin ».\nL’onglet s’ouvre sur « À envoyer » ; à côté : « Refusés », « Envoyés », « Tous » (et « En cours » quand un envoi est en route).\n« envoyer » sur une ligne, ou « Envoyer les … » : les documents partent l’un après l’autre, jusqu’à deux minutes chacun.\nUn refus est dit sur sa ligne ; les autres partent quand même.\nUn envoi « en cours d’envoi » n’a pas de bouton : l’état se relit dans un instant.",
+      "nl": "Peppol levert de elektronische factuur rechtstreeks af in het boekhoudprogramma van het bedrijf.\nBovenaan: « Le magasin est inscrit sur Peppol ». Anders: « Le magasin n’est pas inscrit sur Peppol : aucune facture ne peut partir. » en de knop « Inscrire le magasin ».\nHet tabblad opent op « À envoyer »; ernaast: « Refusés », « Envoyés », « Tous » (en « En cours » wanneer een verzending onderweg is).\n« envoyer » op een lijn, of « Envoyer les … »: de documenten vertrekken een voor een, tot twee minuten elk.\nEen weigering staat op haar lijn; de andere vertrekken toch.\nEen verzending « en cours d’envoi » heeft geen knop: de toestand wordt even later opnieuw gelezen."
+     },
+     "critique": false,
+     "photo": "art-dash-factures-peppol.jpg",
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Ce qui bloque un envoi, et un refus",
+      "nl": "Wat een verzending blokkeert, en een weigering"
+     },
+     "texte": {
+      "fr": "Bloquent l’envoi : un identifiant Peppol mal écrit (forme attendue : 0208:0123456789), une adresse vide ou incomplète (rue, code postal, ville), ni numéro de TVA ni identifiant Peppol.\nLa ligne le dit en bordeaux ; « compléter la fiche » ouvre la fiche de l’entreprise dans Vendre › Clients › Entreprises B2B.\nSans identifiant Peppol, rien ne bloque : « TF Buddy cherchera l’entreprise par son numéro de TVA ».\nUn refus est dit en clair, par exemple : « La facture n’a ni référence de l’acheteur ni bon de commande : ajoutez sa référence (détail de la facture), puis renvoyez. »\nOu : « Le destinataire n’est pas inscrit sur Peppol : vérifiez son identifiant Peppol dans sa fiche, sinon envoyez la facture par e-mail. »\nAprès la correction : « renvoyer ».",
+      "nl": "Blokkeren de verzending: een verkeerd geschreven Peppol-identificatie (verwachte vorm: 0208:0123456789), een leeg of onvolledig adres (straat, postcode, gemeente), geen btw-nummer en geen Peppol-identificatie.\nDe lijn zegt het in bordeaux; « compléter la fiche » opent de fiche van het bedrijf in Vendre › Clients › Entreprises B2B.\nZonder Peppol-identificatie blokkeert niets: « TF Buddy cherchera l’entreprise par son numéro de TVA ».\nEen weigering staat er in klare taal, bijvoorbeeld: « La facture n’a ni référence de l’acheteur ni bon de commande : ajoutez sa référence (détail de la facture), puis renvoyez. »\nOf: « Le destinataire n’est pas inscrit sur Peppol : vérifiez son identifiant Peppol dans sa fiche, sinon envoyez la facture par e-mail. »\nNa de correctie: « renvoyer »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "4",
+     "titre": {
+      "fr": "Renvoyer un document déjà remis",
+      "nl": "Een al afgeleverd document opnieuw versturen"
+     },
+     "texte": {
+      "fr": "« renvoyer… » (onglet Peppol) ou « Renvoyer par Peppol… » (détail) sur un document « envoyée » ouvre « Renvoyer par Peppol ».\nRenvoyée, l’entreprise la recevra une seconde fois dans son logiciel comptable.\nÀ faire seulement si elle ne l’a pas reçue, ou après avoir corrigé son identifiant Peppol.\nCocher « L’entreprise dit ne pas l’avoir reçue », puis « Renvoyer par Peppol ».",
+      "nl": "« renvoyer… » (tabblad Peppol) of « Renvoyer par Peppol… » (detail) op een document « envoyée » opent « Renvoyer par Peppol ».\nOpnieuw verstuurd, ontvangt het bedrijf het document een tweede keer in zijn boekhoudprogramma.\nAlleen doen als het bedrijf het niet ontvangen heeft, of nadat zijn Peppol-identificatie verbeterd is.\n« L’entreprise dit ne pas l’avoir reçue » aanvinken, dan « Renvoyer par Peppol »."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    }
+   ]
+  }
+ ],
+ "points_critiques": [
+  {
+   "fr": "Établir, payer, envoyer ou corriger une facture demande le compte TF Buddy du magasin : chaque écriture est inscrite au nom de la personne connectée.",
+   "nl": "Een factuur opmaken, betalen, versturen of corrigeren vraagt de TF Buddy-account van de winkel: elke wijziging wordt op naam van de aangemelde persoon ingeschreven."
+  },
+  {
+   "fr": "Les lignes d’une facture émise ne se modifient pas : elles se corrigent par une note de crédit, avec un motif obligatoire. Une note de crédit ne fait que réduire la facture.",
+   "nl": "De lijnen van een uitgereikte factuur worden niet gewijzigd: ze worden gecorrigeerd met een creditnota, met een verplichte reden. Een creditnota kan de factuur alleen verlagen."
+  },
+  {
+   "fr": "« Issue incertaine » : relire avant de recommencer. Un document resté sans réponse n’est jamais renvoyé à l’aveugle.",
+   "nl": "« Issue incertaine »: opnieuw lezen voor je herbegint. Een document zonder antwoord wordt nooit blind opnieuw verstuurd."
+  },
+  {
+   "fr": "Renvoyer par Peppol un document déjà remis : l’entreprise le reçoit une seconde fois. Seulement si elle dit ne pas l’avoir reçu, ou après correction de son identifiant.",
+   "nl": "Een al afgeleverd document opnieuw via Peppol versturen: het bedrijf ontvangt het een tweede keer. Alleen als het zegt het niet ontvangen te hebben, of na verbetering van zijn identificatie."
+  },
+  {
+   "fr": "Un ticket d’un autre mois que la date de la facture demande une confirmation avant d’entrer dans la facture.",
+   "nl": "Een ticket uit een andere maand dan de factuurdatum vraagt een bevestiging voor het op de factuur komt."
+  }
+ ],
+ "quiz": [
+  {
+   "question": {
+    "fr": "Un ticket doit être facturé à une entreprise : comment arrive-t-il dans « À facturer » ?",
+    "nl": "Een ticket moet aan een bedrijf gefactureerd worden: hoe komt het in « À facturer »?"
+   },
+   "choix": {
+    "fr": [
+     "Il y arrive seul, à la clôture de la caisse",
+     "Il faut le recopier à la main dans Factures",
+     "En le rattachant au client avec « Facture requise » (Caisse › Tickets)"
+    ],
+    "nl": [
+     "Het komt er vanzelf, bij het afsluiten van de kassa",
+     "Het moet met de hand overgetikt worden in Factures",
+     "Door het aan de klant te koppelen met « Facture requise » (Caisse › Tickets)"
+    ]
+   },
+   "bonne": 2
+  },
+  {
+   "question": {
+    "fr": "Une facture émise contient 10 pièces de trop : que faire ?",
+    "nl": "Een uitgereikte factuur bevat 10 stuks te veel: wat te doen?"
+   },
+   "choix": {
+    "fr": [
+     "Émises › « détail » › « Note de crédit » : baisser la quantité, écrire le motif",
+     "Établir une seconde facture pour la différence",
+     "Corriger le ticket dans Caisse"
+    ],
+    "nl": [
+     "Émises › « détail » › « Note de crédit »: de hoeveelheid verlagen, de reden schrijven",
+     "Een tweede factuur opmaken voor het verschil",
+     "Het ticket corrigeren in Caisse"
+    ]
+   },
+   "bonne": 0
+  },
+  {
+   "question": {
+    "fr": "Un paiement différé, pour un client sans délai fixé : quel délai l’écran propose-t-il ?",
+    "nl": "Een uitgestelde betaling, voor een klant zonder vaste termijn: welke termijn stelt het scherm voor?"
+   },
+   "choix": {
+    "fr": [
+     "30 jours",
+     "14 jours",
+     "120 jours"
+    ],
+    "nl": [
+     "30 dagen",
+     "14 dagen",
+     "120 dagen"
+    ]
+   },
+   "bonne": 1
+  },
+  {
+   "question": {
+    "fr": "L’entreprise n’a pas d’identifiant Peppol dans sa fiche : la facture peut-elle partir par Peppol ?",
+    "nl": "Het bedrijf heeft geen Peppol-identificatie in zijn fiche: kan de factuur via Peppol vertrekken?"
+   },
+   "choix": {
+    "fr": [
+     "Non, jamais",
+     "Oui : TF Buddy cherchera l’entreprise par son numéro de TVA",
+     "Seulement après une relance"
+    ],
+    "nl": [
+     "Nee, nooit",
+     "Ja: TF Buddy zoekt het bedrijf op via zijn btw-nummer",
+     "Alleen na een herinnering"
+    ]
+   },
+   "bonne": 1
+  },
+  {
+   "question": {
+    "fr": "Une facture est déjà « envoyée » par Peppol : quand la renvoyer ?",
+    "nl": "Een factuur is al « envoyée » via Peppol: wanneer opnieuw versturen?"
+   },
+   "choix": {
+    "fr": [
+     "Chaque mois, tant qu’elle n’est pas payée",
+     "Dès qu’elle est en retard",
+     "Seulement si l’entreprise dit ne pas l’avoir reçue, ou après correction de son identifiant Peppol"
+    ],
+    "nl": [
+     "Elke maand, zolang ze niet betaald is",
+     "Zodra ze te laat is",
+     "Alleen als het bedrijf zegt ze niet ontvangen te hebben, of na verbetering van zijn Peppol-identificatie"
+    ]
+   },
+   "bonne": 2
+  }
+ ]
+}
