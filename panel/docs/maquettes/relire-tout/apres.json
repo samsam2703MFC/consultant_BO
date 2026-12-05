@@ -1,0 +1,349 @@
+{
+ "ouverture": [
+  {
+   "m": "GET",
+   "p": "/acces/moi",
+   "q": ""
+  },
+  {
+   "m": "GET",
+   "p": "/assistant/magasin/questions",
+   "q": ""
+  },
+  {
+   "m": "GET",
+   "p": "/stores",
+   "q": "?statut=tous"
+  },
+  {
+   "m": "GET",
+   "p": "/soir/revue",
+   "q": "?shop=3&date=2026-12-05&leger=1"
+  },
+  {
+   "m": "GET",
+   "p": "/meta",
+   "q": ""
+  },
+  {
+   "m": "GET",
+   "p": "/coffre/magasin",
+   "q": "?shop=3"
+  },
+  {
+   "m": "GET",
+   "p": "/formation/continue/magasin",
+   "q": "?shop=3"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/jour",
+   "q": "?date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/marketing/avis",
+   "q": ""
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/mensuel",
+   "q": "?shop=3&mois=30&fc=3&_cache=600"
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/stats",
+   "q": "?shop=3&vue=jour&date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/periode",
+   "q": "?vue=mois&date=2026-11-30"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/periode",
+   "q": "?vue=mois&date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/stock",
+   "q": "?shop=3&_cache=120"
+  },
+  {
+   "m": "GET",
+   "p": "/production/flux/suivi",
+   "q": "?shop=3&date=2026-12-05&_cache=90"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/notes",
+   "q": "?shop=3&date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/pwa/tasks",
+   "q": "?date=2026-12-05&_cache=120"
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/commandes",
+   "q": "?shop=3&_cache=120"
+  },
+  {
+   "m": "GET",
+   "p": "/dashboard/caisse/resume-jour",
+   "q": "?shop=3&date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/canaux",
+   "q": "?shop=3&date=2026-12-05&_cache=300"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/invendus",
+   "q": "?shop=3&date=2026-12-05&_cache=300"
+  },
+  {
+   "m": "GET",
+   "p": "/pwa/tasks/nc",
+   "q": "?shop=3&date=2026-12-04&_cache=300"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/promos",
+   "q": "?shop=3&date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/pwa/tasks/photos",
+   "q": "?shop=3&date=2026-12-05&_cache=300"
+  },
+  {
+   "m": "GET",
+   "p": "/dashboard/version",
+   "q": ""
+  },
+  {
+   "m": "GET",
+   "p": "/helpdesk/magasin",
+   "q": "?shop=3"
+  },
+  {
+   "m": "GET",
+   "p": "/dashboard/boite",
+   "q": "?shop=3"
+  }
+ ],
+ "clic1": [
+  {
+   "m": "GET",
+   "p": "/soir/revue",
+   "q": "?shop=3&date=2026-12-05&leger=1&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/meta",
+   "q": ""
+  },
+  {
+   "m": "GET",
+   "p": "/coffre/magasin",
+   "q": "?shop=3&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/formation/continue/magasin",
+   "q": "?shop=3&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/jour",
+   "q": "?date=2026-12-05&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/marketing/avis",
+   "q": ""
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/mensuel",
+   "q": "?shop=3&mois=30&fc=3&_cache=600"
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/stats",
+   "q": "?shop=3&vue=jour&date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/periode",
+   "q": "?vue=mois&date=2026-11-30"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/periode",
+   "q": "?vue=mois&date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/stock",
+   "q": "?shop=3&_cache=120&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/production/flux/suivi",
+   "q": "?shop=3&date=2026-12-05&_cache=90&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/notes",
+   "q": "?shop=3&date=2026-12-05&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/pwa/tasks",
+   "q": "?date=2026-12-05&_cache=120&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/commandes",
+   "q": "?shop=3&_cache=120&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/dashboard/caisse/resume-jour",
+   "q": "?shop=3&date=2026-12-05&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/canaux",
+   "q": "?shop=3&date=2026-12-05&_cache=300&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/invendus",
+   "q": "?shop=3&date=2026-12-05&_cache=300&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/pwa/tasks/nc",
+   "q": "?shop=3&date=2026-12-04&_cache=300&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/promos",
+   "q": "?shop=3&date=2026-12-05&rafraichir=1"
+  },
+  {
+   "m": "GET",
+   "p": "/pwa/tasks/photos",
+   "q": "?shop=3&date=2026-12-05&rafraichir=1&_cache=300"
+  }
+ ],
+ "clic2": [
+  {
+   "m": "GET",
+   "p": "/soir/revue",
+   "q": "?shop=3&date=2026-12-05&leger=1"
+  },
+  {
+   "m": "GET",
+   "p": "/coffre/magasin",
+   "q": "?shop=3"
+  },
+  {
+   "m": "GET",
+   "p": "/formation/continue/magasin",
+   "q": "?shop=3"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/jour",
+   "q": "?date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/marketing/avis",
+   "q": ""
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/mensuel",
+   "q": "?shop=3&mois=30&fc=3&_cache=600"
+  },
+  {
+   "m": "GET",
+   "p": "/meta",
+   "q": ""
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/stats",
+   "q": "?shop=3&vue=jour&date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/periode",
+   "q": "?vue=mois&date=2026-11-30"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/periode",
+   "q": "?vue=mois&date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/stock",
+   "q": "?shop=3&_cache=120"
+  },
+  {
+   "m": "GET",
+   "p": "/production/flux/suivi",
+   "q": "?shop=3&date=2026-12-05&_cache=90"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/notes",
+   "q": "?shop=3&date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/pwa/tasks",
+   "q": "?date=2026-12-05&_cache=120"
+  },
+  {
+   "m": "GET",
+   "p": "/ventes/commandes",
+   "q": "?shop=3&_cache=120"
+  },
+  {
+   "m": "GET",
+   "p": "/dashboard/caisse/resume-jour",
+   "q": "?shop=3&date=2026-12-05"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/canaux",
+   "q": "?shop=3&date=2026-12-05&_cache=300"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/invendus",
+   "q": "?shop=3&date=2026-12-05&_cache=300"
+  },
+  {
+   "m": "GET",
+   "p": "/pwa/tasks/nc",
+   "q": "?shop=3&date=2026-12-04&_cache=300"
+  },
+  {
+   "m": "GET",
+   "p": "/exploitation/promos",
+   "q": "?shop=3&date=2026-12-05"
+  }
+ ],
+ "err": []
+}
