@@ -216,6 +216,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Clôture valide aussi le rapprochement du jour de TF Buddy (`pfVersRetours` : ses comptages font foi, version lue, clé
   d'opération ; un produit à recompter, sans comptage ou qui laisserait un stock négatif : rien n'est validé, c'est dit,
   Retours). Une règle pour les obligatoires : 1 pièce (`PF_MIN_OBLIG`, 2 jusque-là).
+  **Sans `?shop`** (05/12/2026, décision 02 de l'audit complet) : `/production` prend le magasin ouvert dans le dashboard de
+  ce navigateur (`localStorage cockpit.shop`, écrit par le dashboard et par un choix dans `/production`), sinon la liste ;
+  une session de magasin attend `window.ACCES_PRET` (`garde.js`) et lit son magasin ; le rail (`?embed=1`) ne change pas.
 - **Commandes : Préparation, Nouvelle commande** (`src/preparation_tfb.php`, `public/dashboard/preparation.js` + `.css`,
   03/12/2026, module 6 du transfert, « fais tout » ; `docs/maquettes/preparation-tfb`) : la troisième vue de Commandes
   (Liste · Tournées · **Préparation**) et « Nouvelle commande » dans sa barre, repris du hub de préparation et de
