@@ -1740,3 +1740,29 @@ validation ici.
 - `#/rfexamens/releve` : **la relecture mensuelle** (la routine) — la dernière relecture, à qui part le rapport,
   « Relire maintenant ». Elle tourne seule une fois par mois (`bin/examens_cron.sh`, cron 06:20) : une question validée
   dont la source a changé passe *à revoir*.
+
+## Le manuel « L'équipe IA » (05/12/2026)
+
+Sam : « faire un nouveau document dans les documents de formation dédié aux AI agents : une page générale pour expliquer
+le fonctionnement, une page par agent pour expliquer ce qu'il fait (analyse, action…) », puis : un 7e manuel du catalogue,
+« pour tout le monde » (le siège avec le magasin), français et néerlandais, et « un tableau avec ce que les assistants ont
+comme fonction principale et ce qu'ils doivent faire ».
+
+- **Où.** Catalogue des manuels, `#/m/equipe-ia` (couverture Abricot, texte Ruby, quatre portraits). 32 pages A5 au
+  05/12/2026 : « Comment fonctionne l'équipe » (2 pages), « Qui fait quoi » (3 pages), puis chaque agent — sa page pour le
+  magasin (ce qu'il mesure, ce qu'il propose, ce qu'il fait seul, à lui demander, ce qu'il ne fait pas), puis « Au siège »
+  (ce qu'il suit, ce qu'il doit faire, ses points de contrôle, son rapport au PDG).
+- **D'où viennent les textes.** D'aucun fichier du manuel : `GET /formation/equipe-ia` (`src/equipe_ia.php`) lit le réglage
+  des postes chez Troop (op `manuel`, `trooper/src/equipe_boutique.php`) et les règles du dashboard
+  (`panel/src/assistant_agents.php` : la rangée, l'« à faire », le bouton ; `offres_agent.php` : les relances du Spécialiste
+  vente ; `assistant_rapports.php` : les lignes du rapport propre au magasin de quatre agents, demandées sans source). Un point haut changé au back office de Troop est au manuel dans les dix minutes.
+- **Le néerlandais.** Une traduction par texte français : `data/formation/equipe-ia/nl.json` (le semis), puis la table
+  `for_equipe_ia_texte` (elle prime), écrite par `PUT /formation/equipe-ia/textes`. Ce que l'écran du dashboard montre en
+  français (les questions toutes prêtes d'un agent, un bouton) reste en français, entre guillemets ; le nom d'un agent est
+  traduit (Sam : « corrige le nom des agents en néerlandais »), et sa page rappelle le nom que l'écran montre.
+- **La mise en page.** Les blocs `{html, neuve}` du catalogue ; `neuve: 'suite'` (nouveau) : une page neuve seulement si
+  l'entrée en est encore à sa première page — « Au siège » ouvre sa page, sauf quand un bloc du magasin a déjà débordé.
+  Les classes `.ia-*` de `catalogue.css` ; `ds.css` donne 820 px au moins à toute table : annulé dans les pages.
+- **Le dépliant** (Sam : « oui ») passe à 9 pages et 7 manuels : page 9 « L'équipe IA », « Manuel n sur 7 », « Page n / 9 » ;
+  ses trois nombres (agents, questions mesurées, humeurs) sont lus dans `/formation/equipe-ia`.
+- Conception, captures et aperçu local : `docs/maquettes/manuel-agents-ia/`. Tests : `php formation/bin/tests_equipe_ia.php`.

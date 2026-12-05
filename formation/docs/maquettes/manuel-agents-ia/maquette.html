@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Manuel « L’équipe IA »</title>
+<!-- La vraie feuille du catalogue des manuels : les pages A5 de la maquette sont celles du feuilletage. -->
+<link rel="stylesheet" href="../../../public/formation/catalogue/catalogue.css">
+<style>
+  body { margin: 0; background: #faf7f2; font-family: GothamPage, Gotham, Arial, sans-serif; }
+  .planche { padding: 28px 28px 18px; display: inline-block; }
+  .planche > h1 { font: 400 15px/1.3 GothamPage, Arial, sans-serif; color: #7a736a; margin: 0 0 14px; letter-spacing: .02em; }
+  .planche > h1 b { font-weight: 400; color: #1c1a17; }
+  .livre { display: flex; border: 1px solid #e6e0d8; background: #fff; position: relative; }
+  .livre::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 16px; margin-left: -8px; background: linear-gradient(90deg, rgba(28,26,23,.09), rgba(28,26,23,0) 50%, rgba(28,26,23,.09)); }
+  .note { font: 400 11px/1.4 GothamPage, Arial, sans-serif; color: #7a736a; margin: 10px 0 0; max-width: 296mm; }
+
+  /* ---- ce que le manuel ajoute à catalogue.css (classes .ia-*) ---- */
+  .pg .ia-tete { display: flex; gap: 5mm; align-items: center; margin-bottom: 2mm; }
+  .pg .ia-tete img { width: 24mm; height: 21mm; flex: none; }
+  .pg .ia-tete h2 { margin: 0 0 .8mm; }
+  .pg .ia-suit { font-size: 9pt; color: #7a736a; }
+  .pg .ia-mission { font-size: 9.5pt; margin: 0 0 1mm; }
+  .pg h3 { margin: 3mm 0 1mm; }
+  .pg table.ia { width: 100%; border-collapse: collapse; font-size: 8pt; line-height: 1.35; }
+  .pg table.ia th { text-align: left; font-weight: 400; font-size: 6.6pt; letter-spacing: .07em; text-transform: uppercase; color: #7a736a; padding: 0 1.5mm 1mm 0; border-bottom: 1px solid #e6e0d8; white-space: nowrap; }
+  .pg table.ia td { padding: .85mm 1.5mm .85mm 0; border-bottom: 1px dotted #e6e0d8; vertical-align: top; }
+  .pg table.ia td.n, .pg table.ia th.n { text-align: right; padding-right: 0; white-space: nowrap; }
+  .pg table.ia td.c, .pg table.ia th.c { white-space: nowrap; }
+  .pg .v { color: #3f7a52; } .pg .o { color: #7A5207; } .pg .r { color: #A32014; } .pg .g { color: #7a736a; } .pg .a { color: #8D1D2C; }
+  .pg .ia-p { font-size: 8.3pt; line-height: 1.45; margin: 0 0 1mm; }
+  .pg .ia-q { font-size: 8.3pt; margin: 0; padding: 0; list-style: none; }
+  .pg .ia-q li { padding: .5mm 0; }
+  .pg .ia-maj { position: absolute; left: 0; right: 0; bottom: 0; font-size: 6.8pt; color: #7a736a; }
+  .pg .ia-hum { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1mm; margin: 1mm 0 1.5mm; text-align: center; }
+  .pg .ia-hum img { width: 21mm; height: 18.5mm; }
+  .pg .ia-hum b { display: block; font-weight: 400; font-size: 7.8pt; line-height: 1.25; }
+  .pg .ia-hum small { display: block; font-size: 7pt; color: #7a736a; }
+  .pg .ia-cap { border: 1px solid #e6e0d8; border-radius: 2mm; overflow: hidden; margin: 1.5mm 0 1mm; }
+  .pg .ia-cap img { display: block; width: 100%; }
+  .pg .ia-leg { font-size: 7pt; color: #7a736a; margin: 0 0 1mm; }
+  .pg .ia-ex { background: #faf7f2; border-radius: 2mm; padding: 2mm 3mm; font-size: 8.3pt; line-height: 1.45; margin: 1.5mm 0; }
+  .pg .ia-som { display: flex; align-items: center; gap: 2.5mm; padding: .9mm 0; border-bottom: 1px dotted #e6e0d8; font-size: 8.5pt; }
+  .pg .ia-som img { width: 10mm; height: 8.8mm; flex: none; }
+  .pg .ia-som .t { flex: 1; }
+  .pg .ia-som .t small { color: #7a736a; font-size: 7.5pt; margin-left: 1.5mm; }
+  .pg .ia-som .n { color: #8D1D2C; }
+  .pg table.ia th.n, .pg table.ia td.n { padding-left: 2.5mm; }
+  .pg table.ia td.f { color: #1c1a17; }
+  .pg table.ia td.f small { display: block; color: #8D1D2C; font-size: 7.5pt; }
+  .pg .ia-2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 6mm; }
+  .pg .ia-2 h3 { margin-top: 3mm; }
+  .pg.couv .robots { position: absolute; left: 12mm; right: 12mm; bottom: 136.5mm; display: flex; justify-content: space-between; align-items: flex-end; }
+  .pg.couv .robots img { width: 29mm; height: auto; display: block; }
+</style>
+</head>
+<body>
+
+<!-- =========================================================== 1 · couverture et sommaire -->
+<div class="planche" id="p1">
+  <h1><b>1 · Couverture et sommaire</b> — un 7<sup>e</sup> manuel dans le catalogue des manuels</h1>
+  <div class="livre">
+    <section class="pg couv">
+      <div class="logo"><img src="../../../public/formation/img/logo.png" alt="L’Atelier By"></div>
+      <div class="haut" style="top:28mm"><div class="gros">12</div><p>agents · une page chacun</p></div>
+      <div class="robots">
+        <img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-23_controle-qualite_H2-content.svg" alt="">
+        <img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-27_specialiste-vente_H1-tres-content.svg" alt="">
+        <img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-26_community-manager_H2-content.svg" alt="">
+        <img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-30_acheteur_H3-neutre.svg" alt="">
+      </div>
+      <div class="bande" style="background:#F2C9A0;color:#8D1D2C;height:112mm">
+        <div class="k">Manuel du réseau L’Atelier By</div>
+        <div class="t">L’équipe IA</div>
+        <div class="s">Qui fait quoi : ce que chaque agent mesure, propose et fait</div>
+        <div class="ed">Édition du 05/12/2026 · relue chaque matin</div>
+        <div class="qr"><svg viewBox="0 0 21 21" shape-rendering="crispEdges"><rect width="21" height="21" fill="#fff"/><path fill="#1c1a17" d="M0 0h7v7H0zM14 0h7v7h-7zM0 14h7v7H0zM9 1h1v2H9zM11 2h2v1h-2zM8 4h2v1H8zM11 5h1v2h-1zM8 8h1v1H8zM10 9h3v1h-3zM2 9h2v1H2zM5 10h2v1H5zM14 9h1v2h-1zM17 8h2v1h-2zM19 10h2v1h-2zM9 11h1v3H9zM11 12h2v2h-2zM15 12h2v1h-2zM18 13h1v2h-1zM14 15h2v2h-2zM17 17h3v1h-3zM9 16h2v1H9zM12 17h1v3h-1zM15 19h2v2h-2zM19 19h2v2h-2zM8 19h2v1H8z"/><path fill="#fff" d="M1 1h5v5H1zM15 1h5v5h-5zM1 15h5v5H1z"/><path fill="#1c1a17" d="M2 2h3v3H2zM16 2h3v3h-3zM2 16h3v3H2z"/></svg></div>
+      </div>
+    </section>
+    <section class="pg">
+      <div class="pg-tete"><img src="../../../public/formation/img/logo.png" alt=""><span>L’équipe IA</span></div>
+      <div class="pg-corps">
+        <h2>Sommaire</h2>
+        <div class="som-sec">Pour commencer</div>
+        <div class="ia-som"><span class="t">Comment fonctionne l’équipe <small>l’humeur, le clic, la question</small></span><span class="n">3</span></div>
+        <div class="som-sec">Les douze agents</div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-21_assistant-direction_H3-neutre.svg" alt=""><span class="t">Assistant de direction <small>Ce qui reste à faire, les rappels</small></span><span class="n">5</span></div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-23_controle-qualite_H3-neutre.svg" alt=""><span class="t">Contrôle qualité <small>Tâches, autocontrôles, réclamations</small></span><span class="n">6</span></div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-28_assistant-technique_H3-neutre.svg" alt=""><span class="t">Assistant technique <small>Vos photos : comptoirs, cuisson, étiquettes</small></span><span class="n">7</span></div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-24_recruteur_H3-neutre.svg" alt=""><span class="t">Spécialiste R.H. <small>Horaires, heures, budget de l’équipe</small></span><span class="n">8</span></div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-27_specialiste-vente_H3-neutre.svg" alt=""><span class="t">Spécialiste vente <small>Panier, articles par ticket, rayons</small></span><span class="n">9</span></div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-31_responsable-production_H3-neutre.svg" alt=""><span class="t">Responsable production <small>Plan de production, invendus, recettes</small></span><span class="n">10</span></div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-25_directeur-financier_H3-neutre.svg" alt=""><span class="t">Directeur financier <small>Ventes, marges, coûts</small></span><span class="n">11</span></div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-22_specialiste-marketing_H3-neutre.svg" alt=""><span class="t">Spécialiste marketing <small>Promotions, fidélité, catalogues</small></span><span class="n">12</span></div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-26_community-manager_H3-neutre.svg" alt=""><span class="t">Community manager <small>Facebook, Instagram, avis Google</small></span><span class="n">13</span></div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-30_acheteur_H3-neutre.svg" alt=""><span class="t">Acheteur <small>Commandes, fournisseurs, stock</small></span><span class="n">14</span></div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-32_formateur_H3-neutre.svg" alt=""><span class="t">Formateur <small>Formation de l’équipe, procédures</small></span><span class="n">15</span></div>
+        <div class="ia-som"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-29_animateur-reseau_H3-neutre.svg" alt=""><span class="t">Animateur réseau <small>Visites, plan d’action, demandes au bureau</small></span><span class="n">16</span></div>
+      </div>
+      <div class="pg-pied"><span>L’Atelier By · L’équipe IA</span><span>Page 2 / 16</span></div>
+    </section>
+  </div>
+</div>
+
+<!-- =========================================================== 2 · la page générale -->
+<div class="planche" id="p2">
+  <h1><b>2 · La page générale</b> — comment fonctionne l’équipe (deux pages A5)</h1>
+  <div class="livre">
+    <section class="pg">
+      <div class="pg-tete"><img src="../../../public/formation/img/logo.png" alt=""><span>L’équipe IA</span></div>
+      <div class="pg-corps">
+        <div class="doc-code">Pour commencer</div>
+        <h2>Comment fonctionne l’équipe</h2>
+        <p class="ia-p">Douze agents, un par métier. Chacun suit votre magasin sur son sujet, dit comment ça va, propose quoi faire, et répond à vos questions.</p>
+        <p class="ia-p g">Dashboard magasin › Assistant IA › « Votre équipe aujourd’hui ».</p>
+        <div class="ia-cap"><img src="../../../../panel/docs/maquettes/assistant-agents/ombre-apres-survol.png" alt=""></div>
+        <p class="ia-leg">La rangée des agents : le moins content d’abord. Au survol : son humeur, ce qui la cause, ce qu’il suit.</p>
+
+        <h3>L’humeur : cinq visages</h3>
+        <div class="ia-hum">
+          <div><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-23_controle-qualite_H1-tres-content.svg" alt=""><b class="v">très content</b><small>115 % et plus</small></div>
+          <div><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-23_controle-qualite_H2-content.svg" alt=""><b class="v">content</b><small>105 à 115 %</small></div>
+          <div><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-23_controle-qualite_H3-neutre.svg" alt=""><b>neutre</b><small>95 à 105 %</small></div>
+          <div><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-23_controle-qualite_H4-pas-content.svg" alt=""><b class="o">pas content</b><small>85 à 95 %</small></div>
+          <div><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-23_controle-qualite_H5-pas-content-du-tout.svg" alt=""><b class="r">pas content du tout</b><small>moins de 85 %</small></div>
+        </div>
+        <p class="ia-p">L’humeur est un score, pas une impression. 100 % = la normale.</p>
+
+        <h3>D’où vient le score</h3>
+        <table class="ia">
+          <tr><td class="c a">1</td><td>Chaque agent a ses questions. Chacune se mesure dans les chiffres du magasin.</td></tr>
+          <tr><td class="c a">2</td><td>Chaque question a un point haut (très content) et un point bas (pas content du tout). Leur milieu est la normale.</td></tr>
+          <tr><td class="c a">3</td><td>Chaque question a un poids. Le score de l’agent est la moyenne pondérée.</td></tr>
+          <tr><td class="c a">4</td><td>C’est un calcul, sans IA. Une mesure est gardée 10 minutes.</td></tr>
+        </table>
+        <div class="ia-ex">Exemple du manuel : panier moyen, point haut 15 €, point bas 11 €. La normale est 13 €. À 13 €, la question vaut 100 % ; à 15 €, 115 % ; à 11 €, 85 %.</div>
+      </div>
+      <div class="pg-pied"><span>L’Atelier By · L’équipe IA</span><span>Page 3 / 16</span></div>
+    </section>
+    <section class="pg">
+      <div class="pg-tete"><img src="../../../public/formation/img/logo.png" alt=""><span>L’équipe IA</span></div>
+      <div class="pg-corps">
+        <h3 style="margin-top:0">Votre magasin, ou le réseau</h3>
+        <table class="ia">
+          <tr><td class="c">En couleur</td><td>L’humeur est mesurée pour votre magasin.</td></tr>
+          <tr><td class="c g">En gris, « réseau : … »</td><td>Rien ne mesure ce sujet dans votre magasin : c’est l’humeur du réseau.</td></tr>
+          <tr><td class="c g">Sans humeur</td><td>La mesure n’a pas répondu. L’agent reste là et répond aux questions.</td></tr>
+        </table>
+
+        <h3>Un clic : ce qu’il propose de faire</h3>
+        <table class="ia">
+          <tr><td class="c a">Quoi</td><td>Ses « à faire » : les questions où le magasin est sous la normale.</td></tr>
+          <tr><td class="c a">Combien</td><td>Trois au plus, la plus basse d’abord, chacune avec son chiffre.</td></tr>
+          <tr><td class="c a">Le bouton</td><td>Il ouvre la page du dashboard qui règle le point.</td></tr>
+          <tr><td class="c a">Jamais</td><td>Ce que le magasin ne peut pas faire lui-même (une photo qui attend l’avis du consultant, une commande qui attend à la centrale).</td></tr>
+        </table>
+        <p class="ia-p g" style="margin-top:1.2mm">Les « à faire » viennent de règles, sans IA : ils sont immédiats.</p>
+
+        <h3>Une question : qui répond, avec quoi</h3>
+        <table class="ia">
+          <tr><th>Agent</th><th>Il répond avec</th></tr>
+          <tr><td class="c">Formateur</td><td>le manuel opératoire</td></tr>
+          <tr><td class="c">Spécialiste vente</td><td>les prix, les bundles, les objectifs 2026</td></tr>
+          <tr><td class="c">Les dix autres</td><td>la fiche de faits du magasin</td></tr>
+        </table>
+        <p class="ia-p" style="margin-top:1.2mm">Sans agent choisi, l’agent que la question regarde répond, et la réponse dit qui. Les dix autres répondent dans le ton de leur humeur du jour.</p>
+
+        <h3>Ce qu’un agent ne fait jamais</h3>
+        <table class="ia">
+          <tr><td>Montrer un autre magasin : il ne reçoit que votre ligne et le chiffre du réseau.</td></tr>
+          <tr><td>Envoyer un message à un client sans votre accord, sauf les relances que vous avez allumées (Spécialiste vente, page 9).</td></tr>
+          <tr><td>Changer un prix, un planning ou une commande à votre place.</td></tr>
+        </table>
+        <div class="ia-maj">Relu chaque matin d’après la version en ligne · dernière passe : 05/12/2026</div>
+      </div>
+      <div class="pg-pied"><span>L’Atelier By · L’équipe IA</span><span>Page 4 / 16</span></div>
+    </section>
+  </div>
+</div>
+
+<!-- =========================================================== 3 · deux pages d'agent -->
+<div class="planche" id="p3">
+  <h1><b>3 · Une page par agent</b> — le même plan pour les douze (ici : Contrôle qualité, Spécialiste vente)</h1>
+  <div class="livre">
+    <section class="pg">
+      <div class="pg-tete"><img src="../../../public/formation/img/logo.png" alt=""><span>L’équipe IA</span></div>
+      <div class="pg-corps">
+        <div class="ia-tete">
+          <img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-23_controle-qualite_H3-neutre.svg" alt="">
+          <div><div class="doc-code">Agent · MET-23</div><h2>Contrôle qualité</h2><div class="ia-suit">Tâches, autocontrôles, réclamations</div></div>
+        </div>
+        <p class="ia-mission">Sa mission : la même qualité, en toute sécurité alimentaire, tous les jours.</p>
+
+        <h3>Ce qu’il mesure, ce qu’il propose</h3>
+        <table class="ia" style="table-layout:fixed">
+          <colgroup><col style="width:34%"><col style="width:9%"><col style="width:9%"><col style="width:8%"><col></colgroup>
+          <tr><th>Il mesure</th><th class="n">Haut</th><th class="n">Bas</th><th class="n">Poids</th><th style="padding-left:4mm">S’il est sous la normale</th></tr>
+          <tr><td>Tâches obligatoires d’hier : toutes faites ?</td><td class="n v">oui</td><td class="n r">non</td><td class="n">1</td><td class="f" style="padding-left:4mm">Faire les tâches obligatoires<small>ouvre les tâches</small></td></tr><tr><td>Photos des tâches d’hier : toutes rendues ?</td><td class="n v">oui</td><td class="n r">non</td><td class="n">1</td><td class="f" style="padding-left:4mm">Rendre les photos de contrôle demandées<small>ouvre les contrôles</small></td></tr><tr><td>Photos des tâches d’hier : toutes notées ?</td><td class="n v">oui</td><td class="n r">non</td><td class="n">1</td><td class="f" style="padding-left:4mm"><span class="g">rien : le consultant les note</span></td></tr><tr><td>Réclamations fournisseurs ouvertes</td><td class="n v">0</td><td class="n r">4</td><td class="n">1</td><td class="f" style="padding-left:4mm">Suivre les réclamations ouvertes<small>ouvre les réclamations</small></td></tr><tr><td>Réclamations ouvertes depuis plus de 7 jours</td><td class="n v">0</td><td class="n r">2</td><td class="n">2</td><td class="f" style="padding-left:4mm">Relancer les réclamations de plus de 7 jours<small>ouvre les réclamations</small></td></tr>
+        </table>
+
+        <h3>Ce qu’il fait seul</h3>
+        <p class="ia-p">Dans le dashboard : rien. Il mesure, il propose, il répond.</p>
+        <p class="ia-p g">Au siège : un contrôle à « non » prévient le PDG (tâches à 8 h 30, photos à 10 h).</p>
+
+        <div class="ia-2">
+          <div><h3>À lui demander</h3><ul class="ia-q"><li>« Où en sont mes contrôles ? »</li><li>« Quelles tâches n’ont pas été faites cette semaine ? »</li><li>« Mes réclamations aux fournisseurs avancent-elles ? »</li></ul></div>
+          <div><h3>Ce qu’il ne fait pas</h3><p class="ia-p">Il ne sanctionne pas. La formation de l’équipe passe au Spécialiste R.H., les coûts au Directeur financier.</p></div>
+        </div>
+        <div class="ia-maj">Relu chaque matin d’après la version en ligne · dernière passe : 05/12/2026</div>
+      </div>
+      <div class="pg-pied"><span>L’Atelier By · L’équipe IA</span><span>Page 6 / 16</span></div>
+    </section>
+    <section class="pg">
+      <div class="pg-tete"><img src="../../../public/formation/img/logo.png" alt=""><span>L’équipe IA</span></div>
+      <div class="pg-corps">
+        <div class="ia-tete">
+          <img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-27_specialiste-vente_H3-neutre.svg" alt="">
+          <div><div class="doc-code">Agent · MET-27</div><h2>Spécialiste vente</h2><div class="ia-suit">Panier, articles par ticket, rayons</div></div>
+        </div>
+        <p class="ia-mission">Sa mission : que chaque client reparte avec un panier plus plein.</p>
+
+        <h3>Ce qu’il mesure, ce qu’il propose</h3>
+        <table class="ia" style="table-layout:fixed">
+          <colgroup><col style="width:34%"><col style="width:9%"><col style="width:9%"><col style="width:8%"><col></colgroup>
+          <tr><th>Il mesure</th><th class="n">Haut</th><th class="n">Bas</th><th class="n">Poids</th><th style="padding-left:4mm">S’il est sous la normale</th></tr>
+          <tr><td>Panier moyen de la semaine</td><td class="n v">15 €</td><td class="n r">11 €</td><td class="n">2</td><td class="f" style="padding-left:4mm">Proposer une vente additionnelle à chaque client<small>ouvre mon analyse</small></td></tr><tr><td>Articles par ticket, cette semaine</td><td class="n v">4</td><td class="n r">3,2</td><td class="n">2</td><td class="f" style="padding-left:4mm">Pousser le menu et le deuxième article<small>ouvre mon analyse</small></td></tr><tr><td>Photos types des rayons posées</td><td class="n v">100 %</td><td class="n r">60 %</td><td class="n">1</td><td class="f" style="padding-left:4mm"><span class="g">rien : mesuré pour le réseau</span></td></tr>
+        </table>
+
+        <h3>Ce qu’il fait seul <span class="g" style="font-size:8pt">· Vendre › Offres</span></h3>
+        <table class="ia">
+          <tr><th>Quand</th><th>Ce qu’il fait</th><th class="n">Part seul ?</th></tr>
+          <tr><td class="c">Offre prête</td><td>Prépare l’e-mail avec le PDF, et un SMS</td><td class="n">non : « Envoyer »</td></tr>
+          <tr><td class="c">J + 3</td><td>Relance par SMS</td><td class="n">si « Relance seul »</td></tr>
+          <tr><td class="c">J + 7</td><td>Relance par e-mail</td><td class="n">si « Relance seul »</td></tr>
+          <tr><td class="c">Après deux relances</td><td>Passe l’offre « à appeler »</td><td class="n">oui</td></tr>
+          <tr><td class="c">Un client répond</td><td>Prépare la réponse</td><td class="n">non : « Envoyer »</td></tr>
+        </table>
+        <p class="ia-p g" style="margin-top:1.2mm">Mode par défaut : « Prépare, vous validez ». Relances de 9 h à 19 h, pas le dimanche, plus rien à 2 jours de l’événement. Jamais de conversion en commande seule.</p>
+
+        <div class="ia-2">
+          <div><h3>À lui demander</h3><ul class="ia-q"><li>« Comment faire monter mon panier ? »</li><li>« Mes prix sont-ils bien placés face à la concurrence ? »</li><li>« Quel bundle créer cette semaine ? »</li></ul></div>
+          <div><h3>Ce qu’il ne fait pas</h3><p class="ia-p">Les prix et les marges passent au Directeur financier, les campagnes au Spécialiste marketing, les plannings au Spécialiste R.H.</p></div>
+        </div>
+        <div class="ia-maj">Relu chaque matin d’après la version en ligne · dernière passe : 05/12/2026</div>
+      </div>
+      <div class="pg-pied"><span>L’Atelier By · L’équipe IA</span><span>Page 9 / 16</span></div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

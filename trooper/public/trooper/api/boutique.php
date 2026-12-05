@@ -16,6 +16,9 @@
 // L'équipe d'une boutique (04/12/2026, src/equipe_boutique.php), appelée par le dashboard du magasin :
 //   POST {op: equipe, client, boutique {id, nom, autres}} → {agents: [{id, nom, portee, humeur, phrase, portrait, questions}]}
 //   POST {op: concerne, client, question}         → {agent} : le poste que la question regarde
+// Le manuel « L'équipe IA » de la Formation (05/12/2026), lu par le module Formation du cockpit :
+//   POST {op: manuel, client}                     → {postes: [{id, nom, code, suit, mission, responsabilites, limites, controles,
+//                                                    rapport, questions, echelle}], humeurs, garde} : les postes tels que réglés
 define('TR_SANS_GARDE', true);
 require __DIR__ . '/_amorce.php';
 header('Cache-Control: no-store');
@@ -33,12 +36,13 @@ try {
         'ecoute' => tr_btq_ecoute($in),
         'equipe' => tr_eqb_equipe($in),
         'concerne' => tr_eqb_concerne($in),
+        'manuel' => tr_eqb_manuel($in),
         'budget' => tr_btq_budget_op($in),
         'pub_budgets' => tr_btq_pub_budgets($in),
         'pub_engager' => tr_btq_pub_engager($in),
         'pub_liberer' => tr_btq_pub_liberer($in),
         'conso' => tr_btq_conso($in),
-        default => throw new InvalidArgumentException('op : etat, proposer, voix, ecoute, equipe, concerne, budget, pub_budgets, pub_engager, pub_liberer ou conso'),
+        default => throw new InvalidArgumentException('op : etat, proposer, voix, ecoute, equipe, concerne, manuel, budget, pub_budgets, pub_engager, pub_liberer ou conso'),
     });
 } catch (InvalidArgumentException $e) {
     tr_erreur($e->getMessage(), 422);
