@@ -162,6 +162,29 @@ verifie('Suivi 502 : la relance prévue vendredi (gris)', ($s['texte'] ?? '') ==
 verifie('Suivi 504 (événement dans 2 jours) : rien de prévu', $suivi(504, $T1) === null);
 $v = oaLire($shop, $T1);
 verifie('les chiffres : 2 offres à valider, 1 relance prévue', $v['chiffres']['aValider'] === 2 && $v['chiffres']['relances'] === 1, json_encode($v['chiffres']));
+
+echo "\nDans l'Assistant IA (05/12/2026)\n";
+$af = oaAFaire((int) $shop, $T1, $OFFRES);
+verifie('les « à faire » du Spécialiste vente : les messages à valider, avec le bouton des offres',
+    $af === [['faire' => 'Valider les messages préparés', 'raison' => '2 offres : le message est écrit, il attend votre accord', 'vue' => 'offres', 'bouton' => 'Ouvrir les offres']],
+    json_encode($af, JSON_UNESCAPED_UNICODE));
+verifie('un magasin qui ne l’a jamais allumé : rien, et rien n’est créé pour lui', oaAFaire(99, $T1, $OFFRES) === []
+    && Db::row('SELECT shop_id FROM panel_offre_agent WHERE shop_id = ?', ['99']) === null);
+$m0 = oaReglage($shop)['mode'];
+Db::exec('UPDATE panel_offre_agent SET mode = 0 WHERE shop_id = ?', [$shop]);
+verifie('éteint par le magasin : rien', oaAFaire((int) $shop, $T1, $OFFRES) === []);
+Db::exec('UPDATE panel_offre_agent SET mode = ? WHERE shop_id = ?', [$m0, $shop]);
+$o = oaOutil('offres_clients', [], (int) $shop, $T1, $OFFRES);
+verifie('l’outil offres_clients : en cours, devenues commandes, ce qui attend le magasin, le mode',
+    $o['offres'] === ['enCours' => 7, 'devenuesCommandes' => 1, 'archivees' => 0, 'montantDesCommandes' => $o['offres']['montantDesCommandes']]
+    && $o['attendLeMagasin'] === ['messagesAValider' => 2, 'clientsAAppeler' => 0] && $o['suiviParLeSpecialisteVente'] === OA_MODES[$m0]
+    && count($o['offresEnCours']) === 7 && $o['offresEnCours'][0]['offre'] === 504 && $o['dernieresCommandes'][0]['offre'] === 505, json_encode($o, JSON_UNESCAPED_UNICODE));
+$j = json_encode($o, JSON_UNESCAPED_UNICODE);
+verifie('… sans e-mail ni téléphone du client, ni texte des messages', !str_contains($j, '@') && !preg_match('/04\d\d ?\d\d/', $j) && !str_contains($j, '"texte"'), $j);
+$o1 = oaOutil('offres_clients', [], (int) $shop, $T1, $OFFRES);
+verifie('… en lecture : relu, rien n’a bougé (ni planifié, ni envoyé)', $o1 === $o && oaLire($shop, $T1)['chiffres'] === $v['chiffres'] && MdSms::$envoyes === []);
+verifie('… un autre outil n’est pas le sien', oaOutil('appel_offres', [], (int) $shop, $T1, $OFFRES) === null);
+verifie('… un magasin jamais allumé : ses offres quand même, et « jamais allumé »', oaOutil('offres_clients', [], 99, $T1, $OFFRES)['suiviParLeSpecialisteVente'] === 'jamais allumé dans ce magasin');
 $r = oaPlanifier($shop, $c, oaReglage($shop), $OFFRES, $T1 + 600);
 verifie('un passage de plus : rien de nouveau', $r['envois'] === 0 && $r['relances'] === 0, json_encode($r));
 

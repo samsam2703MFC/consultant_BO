@@ -46,8 +46,10 @@ const AGT_AGENTS = [
         'questions' => ['Comment va ma journée ?', 'Que dois-je faire en premier aujourd’hui ?', 'Comment s’est passée ma semaine ?']],
     'recruteur' => ['nom' => 'Spécialiste R.H.', 'code' => 'MET-24', 'fonction' => 'Horaires, heures, budget de l’équipe', 'moteur' => 'coach',
         'questions' => ['Mes salaires collent-ils à mes ventes ?', 'Quel jour ai-je trop d’heures ?', 'Mon équipe est-elle bien placée aux heures de pointe ?']],
-    'specialiste-vente' => ['nom' => 'Spécialiste vente', 'code' => 'MET-27', 'fonction' => 'Panier, articles par ticket, rayons', 'moteur' => 'vente',
-        'questions' => ['Comment faire monter mon panier ?', 'Mes prix sont-ils bien placés face à la concurrence ?', 'Quel bundle créer cette semaine ?']],
+    // Les offres aux clients (05/12/2026, maquette docs/maquettes/assistant-offres ; Sam : « la concurrence est un point
+    // important de la gestion commerciale ») : quatre questions, la concurrence gardée.
+    'specialiste-vente' => ['nom' => 'Spécialiste vente', 'code' => 'MET-27', 'fonction' => 'Panier, rayons, offres aux clients', 'moteur' => 'vente',
+        'questions' => ['Où en sont mes offres ?', 'Comment faire monter mon panier ?', 'Mes prix sont-ils bien placés face à la concurrence ?', 'Quel bundle créer cette semaine ?']],
     'responsable-production' => ['nom' => 'Responsable production', 'code' => 'MET-31', 'fonction' => 'Plan de production, invendus, recettes', 'moteur' => 'coach',
         'questions' => ['Combien d’invendus cette semaine ?', 'Quels produits dois-je produire en moins ?', 'Qu’est-ce que je vends le plus le matin ?']],
     'directeur-financier' => ['nom' => 'Directeur financier', 'code' => 'MET-25', 'fonction' => 'Ventes, marges, coûts', 'moteur' => 'coach',
@@ -230,8 +232,9 @@ function agtAFaire(array $questions): array
  * le franchisé, le moins content d'abord. $appel : la demande à Troop (agtTroopAppel ; une doublure dans les tests).
  * `troop` : false quand Troop n'a pas répondu — les douze agents restent, sans humeur.
  * $receptions : l'à-faire local de l'acheteur (stkAFaire ; une doublure dans les tests).
+ * $offres : l'à-faire local du Spécialiste vente (oaAFaire, src/offres_agent.php ; une doublure dans les tests).
  */
-function agtEquipe(int $sid, ?callable $appel = null, ?callable $receptions = null): array
+function agtEquipe(int $sid, ?callable $appel = null, ?callable $receptions = null, ?callable $offres = null): array
 {
     $appel ??= 'agtTroopAppel';
     // Les commandes fournisseurs arrivées et pas réceptionnées (stkAFaire, 04/12/2026) : l'acheteur le rappelle en tête de
@@ -239,6 +242,11 @@ function agtEquipe(int $sid, ?callable $appel = null, ?callable $receptions = nu
     $receptions ??= function_exists('stkAFaire') ? 'stkAFaire' : null;
     try { $aRecevoir = $receptions !== null ? array_values(array_filter((array) $receptions($sid), 'is_array')) : []; }
     catch (Throwable $e) { $aRecevoir = []; }
+    // Ce qui attend le magasin dans Vendre › Offres (oaAFaire, 05/12/2026) : le Spécialiste vente le rappelle en tête, que
+    // Troop réponde ou non — un message préparé à valider, un client à appeler.
+    $offres ??= function_exists('oaAFaire') ? 'oaAFaire' : null;
+    try { $aSuivre = $offres !== null ? array_values(array_filter((array) $offres($sid), 'is_array')) : []; }
+    catch (Throwable $e) { $aSuivre = []; }
     $b = agtBoutique($sid);
     try { [$code, $j] = $appel(['op' => 'equipe', 'client' => AGT_CLIENT, 'boutique' => ['id' => $b['id'], 'nom' => $b['nom'], 'autres' => $b['autres']]]); }
     catch (Throwable $e) { [$code, $j] = [0, null]; }
@@ -263,7 +271,8 @@ function agtEquipe(int $sid, ?callable $appel = null, ?callable $receptions = nu
             'portee' => $portee, 'humeur' => $h, 'humeurNom' => $h === null ? '' : (string) ($libelles[$h] ?? $libelles[(string) $h] ?? AGT_HUMEURS[$h]),
             'score' => is_numeric($a['score'] ?? null) ? (float) $a['score'] : null, 'mesureA' => is_string($a['le'] ?? null) ? $a['le'] : null,
             'phrase' => trim((string) ($a['phrase'] ?? '')), 'portrait' => AGT_PORTRAITS . $portrait,
-            'aFaire' => array_slice(array_merge($id === 'acheteur' ? $aRecevoir : [], $portee === 'magasin' ? agtAFaire($questions) : []), 0, AGT_A_FAIRE_MAX),
+            'aFaire' => array_slice(array_merge($id === 'acheteur' ? $aRecevoir : [], $id === 'specialiste-vente' ? $aSuivre : [],
+                $portee === 'magasin' ? agtAFaire($questions) : []), 0, AGT_A_FAIRE_MAX),
             'questions' => $d['questions'], '_ton' => (string) ($a['ton'] ?? ''), '_mesures' => $questions, '_rang' => $rang];
     }
     // le moins content d'abord (H5 → H1), puis le score le plus bas ; ceux du réseau après ceux du magasin à humeur égale ;
