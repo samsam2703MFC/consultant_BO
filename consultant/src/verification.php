@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../shared/src/cache_date.php';   // cacheDate(), cacheGarder() : un cache relu identique ne se réécrit pas
+
 /**
  * Vérification — lot 1 : les recettes douteuses ou manquantes (demande du 31/10/2026).
  * Plan : docs/plan-verification.md § 3.5 ; maquette : docs/maquettes/verification/e.png.
@@ -163,16 +165,16 @@ function vfCache(string $cle, int $maxSec): ?array
 {
     try { $c = setting($cle); } catch (Throwable $e) { return null; }
     if (!is_array($c) || !isset($c['le'], $c['v']) || !is_array($c['v'])) { return null; }
-    if (time() - (int) $c['le'] >= $maxSec) { return null; }
+    // La date qui vaut : celle de la valeur, ou celle de sa ligne `le:` quand une relecture a rendu la même valeur.
+    $c['le'] = cacheDate($cle, (int) $c['le']);
+    if (time() - $c['le'] >= $maxSec) { return null; }
     return $c;
 }
 
+/** Garde `$v` sous `$cle`. Relue identique (l'analyse, 120 Ko), la valeur ne se réécrit pas : seule sa date part (05/12/2026). */
 function vfGarder(string $cle, array $v): void
 {
-    try {
-        $j = json_encode(['le' => time(), 'v' => $v], JSON_UNESCAPED_UNICODE);
-        if ($j !== false) { Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$cle, $j]); }
-    } catch (Throwable $e) { /* sans cache : la lecture suivante recommencera */ }
+    try { cacheGarder($cle, ['le' => time(), 'v' => $v]); } catch (Throwable $e) { /* sans cache : la lecture suivante recommencera */ }
 }
 
 /* ---------------------------------------------------------------------------------------------
