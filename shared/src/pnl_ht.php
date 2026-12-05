@@ -257,6 +257,8 @@ function phLignesPanel(mixed $r): array
         if ($m === null) { continue; }
         $type = $txt($x, ['cost_name', 'type_name', 'cost_type_name', 'type.name', 'cost_type.name', 'category_name', 'category.name', 'cost.name', 'category', 'cost_type', 'type']);
         $nom = $txt($x, ['description', 'name', 'label', 'title']);
+        // Structure de marque publiée (05/12/2026) : une ligne au type d'un poste porte ce poste (frais_structure.php).
+        if (function_exists('ffNomDeLigne')) { $nom = ffNomDeLigne($nom, isset($x['id_cost']) && is_numeric($x['id_cost']) ? (int) $x['id_cost'] : null, $type); }
         if ($nom === '') { $nom = $type !== '' ? $type : 'Frais ' . (string) ($x['id'] ?? (count($out) + 1)); }
         $cle = phCle($nom);
         if (isset($out[$cle])) { $out[$cle]['montant'] += $m; continue; }

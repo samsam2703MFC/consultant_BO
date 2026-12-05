@@ -3192,19 +3192,29 @@ leur appel le plus lent.
 
 La marque donne les postes de frais (groupes, postes, TVA de chaque poste, repère de chaque groupe en % du CA hors TVA) ;
 le magasin ne remplit qu'eux ; le siège vérifie, corrige, rattache ou efface. Les montants restent dans TF Buddy et là
-seulement : un poste d'un mois, ce sont les lignes de `/shops/{s}/costs?period=` dont la description (à défaut le type)
-porte le nom du poste (`phCle`) ou un de ses anciens noms. Structure : réglage `fraisStructure`
+seulement. **Les postes sont des types de frais de TF Buddy** (Sam, 05/12/2026 : pas de liste en double) : un poste
+d'un mois, ce sont les lignes de `/shops/{s}/costs?period=` dont la description (à défaut le type) porte le nom du poste
+(`phCle`) ou un de ses anciens noms, et celles qui ont son type (`id_cost`) sans nommer un autre poste — le nom d'abord
+(`ffNomDeLigne`, la même règle au cockpit, au dashboard et dans le P&L). Structure : réglage `fraisStructure`
 `{brouillon, publie, publieLe, publiePar}` (`shared/src/frais_structure.php`). Trace des corrections et vérification :
 `con_frais_fixes_corr`, `con_frais_fixes_verif`. Module `consultant/src/frais_fixes.php`, siège seul.
 
 - `GET /frais-fixes[?mois=AAAA-MM]` (défaut : le dernier mois clos) →
-  `{mois, moisLib, clos, taux, types, structure: {edition, brouillon, publiee, publieLe, publiePar}, magasins: [{id, nom,
-  lu, caHt, vue, verif}], indispo?}`. `vue` (`ffVue`) : `groupes[{id, nom, repere, ht, remplis, pct, haut, postes[{id,
-  nom, tva, taux, montant, ht, lignes, corrige?}]}]`, `postes`, `remplis`, `aRemplir`, `saisi`, `ht`, `tva`, `caHt`,
+  `{mois, moisLib, clos, taux, types, structure: {edition, brouillon, publiee, publieLe, publiePar, tenus}, magasins:
+  [{id, nom, lu, caHt, vue, verif}], indispo?}`. `types` : les types de frais de TF Buddy (`GET /costs`) ; `tenus` :
+  `{idPoste: idType}`, le type que tient chaque poste publié. `vue` (`ffVue`) : `groupes[{id, nom, repere, ht, remplis,
+  pct, haut, postes[{id, nom, tva, taux, montant, ht, lignes, autres, corrige?}]}]` (`autres` : les libellés que le
+  magasin a donnés aux lignes du poste, quand ce n'est pas son nom), `postes`, `remplis`, `aRemplir`, `saisi`, `ht`, `tva`, `caHt`,
   `pct`, `repere`, `haut`, `hors[{id, description, type, typeNom, date, montant}]`, `horsTotal`. `verif` :
   `{le, par, aJour}` (`aJour` faux quand un montant a changé depuis). Sans structure publiée, aucun frais n'est lu.
 - `PUT /frais-fixes/structure {structure}` garde le brouillon ; `POST /frais-fixes/structure/publier {structure}` le
-  publie (au moins un poste retenu, chacun avec un type de TF Buddy ; 422 sinon). Un poste renommé garde ses anciens noms.
+  publie (au moins un poste retenu ; 422 sinon) et rend en plus `crees: [nom]`, `renommes: ["avant → après"]`. Publier
+  donne à chaque poste retenu son type de frais dans TF Buddy, avec le compte du cockpit, sur la liste relue
+  (`GET /costs`) : le type qui porte déjà son nom est repris ; sinon le type que le poste tenait est renommé
+  (`PATCH /costs/{id} {name}`) ; sinon il est créé (`POST /costs {name}`). Jamais deux types du même nom (après une
+  création sans réponse ou sans numéro, la liste est relue), aucun type supprimé, le `type` envoyé par l'écran ignoré.
+  TF Buddy refuse ou se tait : 502, ou 504 `{incertain: true}`, rien n'est publié ; ce qui est déjà créé est dit, mis au
+  journal et repris à la publication suivante. Un poste renommé garde ses anciens noms.
 - `POST /frais-fixes/structure/reprendre {structure, mois}` : le brouillon complété des postes vus chez Halle puis
   Sombreffe sur le mois et les deux d'avant. Lecture seule : rien n'est gardé, rien n'est écrit dans TF Buddy.
 - `POST /frais-fixes/corriger {shop, mois, poste, montant}`, `/rattacher {shop, mois, ligne, poste}`,

@@ -89,7 +89,7 @@ fera là, par « Reprendre de Halle et Sombreffe ».
 Ce qui s'écarte de la maquette v3 :
 
 - **Structure** : une colonne « Groupe » (changer un poste de groupe) ; un groupe « À classer » pour les postes repris
-  dont le groupe ne se devine pas.
+  dont le groupe ne se devine pas. Pas de colonne « type TF Buddy » (voir plus bas).
 - **Franchisé** : le résumé du design system (§7.13 : le chiffre clé et « À corriger », un bouton par poste à remplir) à
   la place des quatre tuiles ; aucune ligne « corrigé par la marque ».
 - **Mois** : le cockpit s'ouvre sur le dernier mois clos ; la part du CA d'un mois en cours est grise (ni verte ni rouge).
@@ -97,6 +97,28 @@ Ce qui s'écarte de la maquette v3 :
   on pose son montant ; un champ vidé supprime la ligne (le poste redevient « à remplir »).
 - **Vérifié** : la marque retient les montants du moment ; s'ils changent ensuite, l'écran dit « modifié depuis ».
 - Pas encore : un poste « sans objet » pour un magasin (aujourd'hui il reste « à remplir »).
+
+### Les postes sont les types de frais de TF Buddy (05/12/2026)
+
+Sam : « est-ce que je peux écrire les postes en TF Buddy pour ne pas créer de doublon » — oui (« oui » à « je le
+code ? »). Il n'y a plus de type à choisir par poste : **publier** donne à chaque poste retenu son type de frais dans
+TF Buddy (`POST /costs`, `PATCH /costs/{id}`, compte du cockpit) :
+
+- un type porte déjà le nom du poste : il est repris, rien n'est écrit ;
+- le poste a été renommé : le type qu'il tenait est renommé ;
+- sinon le type est créé. Jamais deux types du même nom, aucun type existant supprimé.
+
+L'écran le dit avant (« 13 postes sans type de frais dans TF Buddy : ils seront créés à la publication », et la liste
+dans la confirmation) et après. Si TF Buddy refuse en cours de route, rien n'est publié ; ce qui est déjà créé est repris
+à la publication suivante.
+
+Ce que cela change pour les lignes : une ligne **au type d'un poste** compte dans ce poste même si son libellé est autre
+(« bail commercial » au type « Loyer » → « Loyer » ; le cockpit montre ce libellé sous le poste, « dans TF Buddy : bail
+commercial »). Le nom passe d'abord : une ligne qui porte le nom d'un autre poste, retenu ou pas, le suit. Le cockpit, le
+dashboard du magasin et le P&L rangent pareil.
+
+Pas vérifié face au vrai TF Buddy (ses routes de frais ne répondent pas depuis la session de travail) : la forme de la
+réponse de `POST /costs`. Le code lit `inserted_id`, `id` ou `data.id`, et sinon relit la liste.
 
 Refaire les captures : `php shared/bin/assembler_public.php <site>`, `php -S 127.0.0.1:8098 -t <site> <site>/router.php`,
 puis `node consultant/docs/maquettes/frais-fixes/capturer-code.cjs`.

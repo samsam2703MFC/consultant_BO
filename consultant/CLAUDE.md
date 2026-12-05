@@ -68,11 +68,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   jeton de service (`X-Service-Token`, `erpRouteIntegration`), comme `GET /visibilite` (sans la clé `connecteur`).
 - **Frais fixes** (05/12/2026, `src/frais_fixes.php`, `shared/src/frais_structure.php`, écran `assets/js/frais-fixes-*.js`
   et `assets/css/frais-fixes.css`, préfixe `frf-` ; Vérification › Frais fixes, siège seul) : la marque donne la structure
-  des frais (groupes avec un repère en % du CA hors TVA, postes avec leur type TF Buddy et leur TVA ; réglage
+  des frais (groupes avec un repère en % du CA hors TVA, postes avec leur TVA ; réglage
   `fraisStructure`, brouillon puis publiée ; « Reprendre de Halle et Sombreffe » lit leurs lignes pour le brouillon). Une
   fois publiée, le magasin ne remplit que ces postes (dashboard, Trésorerie › Frais : `panel/src/frais.php`,
   `POST /exploitation/frais/poste`, son compte TF Buddy seul, sans mention d'une correction de la marque). Les montants
-  restent dans TF Buddy : un poste = les lignes du mois qui portent son nom. Le siège corrige un montant (le saisi du
+  restent dans TF Buddy, et les postes y sont des **types de frais** (Sam, 05/12/2026 : pas de liste en double) :
+  publier reprend le type qui porte le nom du poste, renomme celui qu'il tenait ou le crée (`ffxTypes`, `POST /costs`,
+  `PATCH /costs/{id}`, compte du cockpit ; aucun type supprimé, jamais deux du même nom). Un poste = les lignes du mois
+  qui portent son nom, ou son type sans nommer un autre poste (`ffNomDeLigne`, le nom d'abord). Le siège corrige un montant (le saisi du
   franchisé reste barré au cockpit, `con_frais_fixes_corr`), rattache une ligne hors structure à un poste ou l'efface, et
   marque le mois vérifié (`con_frais_fixes_verif`) : ces écritures partent dans TF Buddy **avec le compte du cockpit**
   (Sam, 05/12/2026). La TVA ne se règle que dans la structure, la même pour tous : elle sert à lire les frais hors TVA

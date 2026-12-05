@@ -8,7 +8,6 @@ function structure(V, x){
   const ligne = p => `<tr>
       <td><input class="frf-champ frf-nom${p.nom ? '' : ' manque'}" value="${esc(p.nom)}" maxlength="120" placeholder="nom du poste" aria-label="nom du poste" ${x.C(p.poserNom)}></td>
       <td><select class="frf-champ" aria-label="groupe" ${x.C(p.poserGroupe)}>${p.groupes.map(o => `<option value="${esc(o.id)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select></td>
-      <td><select class="frf-champ${p.sansType ? ' manque' : ''}" aria-label="type de frais dans TF Buddy" ${x.C(p.poserType)}>${p.types.map(o => `<option value="${esc(o.id)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select></td>
       <td>${seg([{ nom: 'Oui', on: p.retenu, fort: true, clic: p.retenir }, { nom: 'Non', on: !p.retenu, clic: p.ecarter }])}</td>
       <td>${seg([{ nom: 'Oui', on: p.tva, fort: true, clic: p.tvaOui }, { nom: 'Non', on: !p.tva, clic: p.tvaNon }])}</td>
       <td>${seg(p.taux.map(t => ({ nom: t.nom, on: t.on, clic: t.choisir })))}</td>
@@ -19,16 +18,16 @@ function structure(V, x){
       ${T.garder ? `<button type="button" class="btn btn--ghost" ${x.A(T.garder)}>Garder le brouillon</button>` : ''}
       <button type="button" class="btn btn--primary" ${x.A(T.publier)}${T.publier ? '' : ' disabled'}>${T.publication ? 'Publication…' : 'Publier aux magasins'}</button></div>
     <section class="card frf-carte"><table class="frf-t frf-st">
-      <thead><tr><th>Poste</th><th>Groupe</th><th>Type TF Buddy</th><th>Dans la structure</th><th>TVA comprise ?</th><th>Taux de TVA</th><th>Vu chez</th></tr></thead>
-      <tbody>${T.groupes.map(g => `<tr class="frf-groupe"><td colspan="7"><input class="frf-champ frf-gnom" value="${esc(g.nom)}" maxlength="80" aria-label="nom du groupe" ${x.C(g.poserNom)}>
+      <thead><tr><th>Poste</th><th>Groupe</th><th>Dans la structure</th><th>TVA comprise ?</th><th>Taux de TVA</th><th>Vu chez</th></tr></thead>
+      <tbody>${T.groupes.map(g => `<tr class="frf-groupe"><td colspan="6"><input class="frf-champ frf-gnom" value="${esc(g.nom)}" maxlength="80" aria-label="nom du groupe" ${x.C(g.poserNom)}>
           <span class="frf-rp">repère, en % du CA hors TVA <input class="frf-champ frf-rep" value="${esc(g.repere)}" inputmode="decimal" aria-label="repère de ${esc(g.nom)}" ${x.C(g.poserRepere)}>
           ${g.retirer ? `<button type="button" class="frf-lien" ${x.A(g.retirer)}>Retirer le groupe</button>` : ''}</span></td></tr>
         ${g.postes.map(ligne).join('')}
-        <tr class="frf-ajout"><td colspan="7"><button type="button" class="frf-lien" ${x.A(g.ajouter)}>+ Ajouter un poste</button></td></tr>`).join('')}
-        <tr class="frf-ajout"><td colspan="7"><button type="button" class="frf-lien" ${x.A(T.ajouterGroupe)}>+ Ajouter un groupe</button></td></tr>
-        ${T.ecartes.length ? `<tr class="frf-groupe"><td colspan="7">Pas retenus <span>· vus chez Halle ou Sombreffe ; le franchisé ne peut pas les saisir</span></td></tr>${T.ecartes.map(ligne).join('')}` : ''}
+        <tr class="frf-ajout"><td colspan="6"><button type="button" class="frf-lien" ${x.A(g.ajouter)}>+ Ajouter un poste</button></td></tr>`).join('')}
+        <tr class="frf-ajout"><td colspan="6"><button type="button" class="frf-lien" ${x.A(T.ajouterGroupe)}>+ Ajouter un groupe</button></td></tr>
+        ${T.ecartes.length ? `<tr class="frf-groupe"><td colspan="6">Pas retenus <span>· vus chez Halle ou Sombreffe ; le franchisé ne peut pas les saisir</span></td></tr>${T.ecartes.map(ligne).join('')}` : ''}
       </tbody></table>
-      <p class="frf-pied">${esc(T.compte)} « Publier » donne ce formulaire à chaque magasin (Trésorerie › Frais) : il ne remplit que les postes retenus. Un montant saisi TVA comprise se lit hors TVA, face au CA hors TVA.</p></section>`;
+      <p class="frf-pied">${esc(T.compte)}${T.tfb ? ' ' + esc(T.tfb) : ''} « Publier » donne ce formulaire à chaque magasin (Trésorerie › Frais) : il ne remplit que les postes retenus. Un montant saisi TVA comprise se lit hors TVA, face au CA hors TVA.</p></section>`;
 }
 
 function reseau(V, x){

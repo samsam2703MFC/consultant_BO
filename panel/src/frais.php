@@ -249,6 +249,19 @@ function ensureFraisAjout(): void
     $fait = true;
 }
 
+/** Les types de frais d'une réponse de `GET /costs` : [['id', 'nom']]. */
+function phTypesLus(mixed $r): array
+{
+    $t = [];
+    foreach (phListePanel($r) as $x) {
+        if (!is_array($x) || !isset($x['id']) || !is_scalar($x['id']) || (string) $x['id'] === '') { continue; }
+        $nom = '';
+        foreach (array_merge(PH_CLES_LIBELLE, ['type_name']) as $c) { if (is_string($x[$c] ?? null) && trim($x[$c]) !== '') { $nom = trim($x[$c]); break; } }
+        $t[] = ['id' => (string) $x['id'], 'nom' => $nom !== '' ? mb_substr($nom, 0, 120) : 'Type ' . $x['id']];
+    }
+    return $t;
+}
+
 /** Les types de frais du panel (/costs) : [['id' => '3', 'nom' => 'Loyer']], gardés un jour dans `phTypes`. */
 function phTypesFrais(bool $relire = false): array
 {
@@ -263,13 +276,7 @@ function phTypesFrais(bool $relire = false): array
         catch (Throwable $e) { /* relu la prochaine fois */ }
         return $vieux ?? [];
     }
-    $t = [];
-    foreach (phListePanel($r) as $x) {
-        if (!is_array($x) || !isset($x['id']) || !is_scalar($x['id']) || (string) $x['id'] === '') { continue; }
-        $nom = '';
-        foreach (array_merge(PH_CLES_LIBELLE, ['type_name']) as $c) { if (is_string($x[$c] ?? null) && trim($x[$c]) !== '') { $nom = trim($x[$c]); break; } }
-        $t[] = ['id' => (string) $x['id'], 'nom' => $nom !== '' ? mb_substr($nom, 0, 120) : 'Type ' . $x['id']];
-    }
+    $t = phTypesLus($r);
     try { Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['phTypes', json_encode(['q' => time(), 't' => $t], JSON_UNESCAPED_UNICODE)]); }
     catch (Throwable $e) { /* relu la prochaine fois */ }
     return $t;
@@ -653,7 +660,8 @@ function phTxt(mixed $v, int $max = PH_DESC_MAX): string
 
 /**
  * Les lignes du mois pour l'écran, par liste blanche : [{id, type, typeNom, date, montant, description, poste, ajout}],
- * par date. `poste` : la règle de phLignesPanel (la description, sinon la catégorie) ; `ajout` : la ligne vient
+ * par date. `poste` : la règle de phLignesPanel (la description, sinon la catégorie ; le poste de la structure de marque
+ * quand la ligne en porte le type) ; `ajout` : la ligne vient
  * d'« Ajouter un frais » (encore annulable d'ici).
  */
 function phDetailLignes(array $liste, int $shop): array
@@ -671,8 +679,11 @@ function phDetailLignes(array $liste, int $shop): array
         $typeNom = phTxt($x['cost_name'] ?? '', 120);
         $desc = phTxt($x['description'] ?? '');
         $id = (int) $x['id'];
-        $out[] = ['id' => $id, 'type' => isset($x['id_cost']) && is_numeric($x['id_cost']) ? (int) $x['id_cost'] : null, 'typeNom' => $typeNom,
-            'date' => $date, 'montant' => round($m, 2), 'description' => $desc, 'poste' => $desc !== '' ? $desc : $typeNom,
+        $type = isset($x['id_cost']) && is_numeric($x['id_cost']) ? (int) $x['id_cost'] : null;
+        // Structure de marque publiée (05/12/2026) : une ligne au type d'un poste porte ce poste (frais_structure.php).
+        $nom = function_exists('ffNomDeLigne') ? ffNomDeLigne($desc, $type, $typeNom) : $desc;
+        $out[] = ['id' => $id, 'type' => $type, 'typeNom' => $typeNom,
+            'date' => $date, 'montant' => round($m, 2), 'description' => $desc, 'poste' => $nom !== '' ? $nom : $typeNom,
             'ajout' => isset($ajouts[(string) $id])];
     }
     usort($out, static fn ($a, $b) => [(string) $a['date'], $a['id']] <=> [(string) $b['date'], $b['id']]);

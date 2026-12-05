@@ -9,13 +9,19 @@ declare(strict_types=1);
  * retenus par la marque » ; « la TVA est seulement pour que les frais soient calculés HT par rapport au CA HT » ; « ce qui
  * est hors structure, je l'efface à la main via le dashboard consultant ».
  *
- * La structure : des groupes (un nom, un repère en % du CA hors TVA) et des postes (un nom, le type de frais de TF Buddy,
- * « TVA comprise ? » et le taux, retenu ou non). Elle se prépare au cockpit (le brouillon) et se publie ; publiée, le
- * dashboard du magasin ne montre plus que ses postes (Trésorerie › Frais), et le P&L court prend leur TVA.
+ * La structure : des groupes (un nom, un repère en % du CA hors TVA) et des postes (un nom, « TVA comprise ? » et le
+ * taux, retenu ou non). Elle se prépare au cockpit (le brouillon) et se publie ; publiée, le dashboard du magasin ne
+ * montre plus que ses postes (Trésorerie › Frais), et le P&L court prend leur TVA.
  *
- * Rien n'est gardé des montants : un poste d'un mois, ce sont les lignes de frais de TF Buddy dont la description porte
- * son nom (`phCle` ; sans description, la catégorie). « Aligner », c'est donc écrire ce nom dans TF Buddy. Une ligne qui
- * ne porte le nom d'aucun poste retenu est « hors structure ». Un poste renommé garde ses anciens noms (`anciens`) : les
+ * Les postes sont des types de frais de TF Buddy (Sam, 05/12/2026 : « écrire les postes en TF Buddy pour ne pas créer de
+ * doublon ») : à la publication, chaque poste retenu reçoit en `type` le type de TF Buddy qui porte son nom — repris
+ * s'il existe, créé sinon (`POST /costs`), renommé si le poste l'est (consultant/src/frais_fixes.php, ffxTypes). Une
+ * seule liste de postes, celle de TF Buddy ; les groupes, les repères et la TVA restent ici, TF Buddy n'ayant qu'un nom.
+ *
+ * Rien n'est gardé des montants : un poste d'un mois, ce sont les lignes de frais de TF Buddy dont le type est celui du
+ * poste, ou dont la description porte son nom (`phCle` ; sans description, la catégorie) — le nom d'abord, pour les
+ * lignes saisies avant la structure (ffNomDeLigne). « Aligner », c'est donner à la ligne le type et le nom du poste.
+ * Une ligne d'aucun poste retenu est « hors structure ». Un poste renommé garde ses anciens noms (`anciens`) : les
  * lignes des mois déjà saisis le suivent.
  *
  * Ce fichier est partagé : le cockpit (consultant/src/frais_fixes.php), le dashboard (panel/src/frais.php) et le P&L
@@ -78,10 +84,9 @@ function ffTxt(mixed $v, int $max): string
 
 /**
  * Une structure contrôlée et remise en forme : [structure, null] ou [null, le refus]. Pour publier ($pourPublier) : au
- * moins un poste retenu, et chacun avec son type de frais de TF Buddy (sans lui, la ligne ne se crée pas) — l'un des
- * types lus ($types : [['id', 'nom']]) quand TF Buddy les a rendus.
+ * moins un poste retenu. Le type de TF Buddy d'un poste (`type`) n'est pas choisi : la publication le pose (ffxTypes).
  */
-function ffValider(mixed $s, bool $pourPublier = false, array $types = []): array
+function ffValider(mixed $s, bool $pourPublier = false): array
 {
     if (!is_array($s) || !is_array($s['groupes'] ?? null) || !is_array($s['postes'] ?? null)) { return [null, 'Structure attendue : des groupes et des postes.']; }
     if (count($s['groupes']) > FF_GROUPES_MAX) { return [null, FF_GROUPES_MAX . ' groupes au plus.']; }
@@ -98,7 +103,6 @@ function ffValider(mixed $s, bool $pourPublier = false, array $types = []): arra
         if ($rep !== null && (!is_numeric($rep) || (float) $rep < 0 || (float) $rep > 100)) { return [null, 'Le repère de « ' . $nom . ' » : un pourcentage entre 0 et 100.']; }
         $G[$gid] = ['id' => $gid, 'nom' => $nom, 'repere' => $rep === null ? null : round((float) $rep, 2)];
     }
-    $typesOk = array_map('strval', array_column($types, 'id'));
     $P = []; $ids = []; $noms = []; $retenus = 0;
     foreach ($s['postes'] as $p) {
         $pid = is_array($p) ? $id($p['id'] ?? null) : null;
@@ -114,10 +118,6 @@ function ffValider(mixed $s, bool $pourPublier = false, array $types = []): arra
         if ($gid !== null && !isset($G[$gid])) { $gid = null; }
         if ($retenu && $gid === null) { return [null, 'Le poste « ' . $nom . ' » n’a pas de groupe.']; }
         $type = isset($p['type']) && is_numeric($p['type']) && (int) $p['type'] > 0 ? (int) $p['type'] : null;
-        if ($pourPublier && $retenu) {
-            if ($type === null) { return [null, 'Le poste « ' . $nom . ' » n’a pas de type TF Buddy.']; }
-            if ($typesOk !== [] && !in_array((string) $type, $typesOk, true)) { return [null, 'Le type du poste « ' . $nom . ' » n’existe pas dans TF Buddy.']; }
-        }
         $tva = !empty($p['tva']);
         $taux = $p['taux'] ?? null;
         if ($taux !== null && $taux !== '' && (!is_numeric($taux) || (float) $taux < 0 || (float) $taux > 30)) { return [null, 'Le taux de TVA de « ' . $nom . ' » : entre 0 et 30 %.']; }
@@ -166,6 +166,28 @@ function ffIndex(array $S): array
 }
 
 /**
+ * Le nom sous lequel une ligne de frais de TF Buddy se range (05/12/2026). Le nom d'abord : une ligne qui porte le nom
+ * d'un poste de la structure publiée, retenu ou pas, garde sa description — « Leasing voiture » au type « Loyer » reste
+ * au leasing. Sinon elle porte le nom du poste retenu dont c'est l'ancien nom, ou dont elle a le type de TF Buddy :
+ * « bail commercial » au type « Loyer » compte dans « Loyer ». Sert les lignes de l'écran (phDetailLignes) et celles du
+ * P&L (phLignesPanel) : le cockpit, le dashboard et le P&L rangent pareil.
+ */
+function ffNomDeLigne(string $desc, ?int $type, string $typeNom): string
+{
+    $S = ffPubliee();
+    if ($S === null) { return $desc; }
+    // Le nom d'abord : une ligne qui porte le nom d'un poste, retenu ou pas, suit ce nom.
+    $cle = phCle($desc !== '' ? $desc : $typeNom);
+    foreach ($S['postes'] as $p) { if (phCle((string) $p['nom']) === $cle) { return $desc; } }
+    // L'ancien nom d'un poste renommé, puis le type de frais que tient un poste : la ligne porte le nom du poste.
+    $p = ffIndex($S)[$cle] ?? null;
+    if ($p !== null) { return (string) $p['nom']; }
+    if ($type === null || $type <= 0) { return $desc; }
+    foreach ($S['postes'] as $p) { if (!empty($p['retenu']) && (int) ($p['type'] ?? 0) === $type) { return (string) $p['nom']; } }
+    return $desc;
+}
+
+/**
  * La TVA des postes de la structure publiée, pour le P&L hors TVA (phChoix) : [clé du poste => ['tva', 'taux']]. Elle est
  * la même pour tous les magasins et passe devant le choix du magasin (Sam, 05/12/2026).
  */
@@ -211,8 +233,14 @@ function ffVue(array $S, array $detail, ?float $caHt): array
             $h = $m === null ? null : round(phHt($m, !empty($p['tva']), (float) ($p['taux'] ?? 0)), 2);
             $n++;
             if ($m === null) { $aRemplir[] = (string) $p['nom']; } else { $remplis++; $gRemplis++; $saisi += $m; $ht += $h; $gHt += $h; }
+            // Les libellés que le magasin a donnés à ses lignes, quand ce n'est pas le nom du poste (lignes à son type de TF Buddy).
+            $autres = [];
+            foreach ($L as $l) {
+                $d = trim((string) ($l['description'] ?? ''));
+                if ($d !== '' && phCle($d) !== phCle((string) $p['nom']) && !in_array($d, $autres, true) && count($autres) < 5) { $autres[] = $d; }
+            }
             $postes[] = ['id' => (string) $p['id'], 'nom' => (string) $p['nom'], 'tva' => !empty($p['tva']), 'taux' => (float) ($p['taux'] ?? 0),
-                'montant' => $m, 'ht' => $h, 'lignes' => array_map(static fn ($l) => (int) $l['id'], $L)];
+                'montant' => $m, 'ht' => $h, 'lignes' => array_map(static fn ($l) => (int) $l['id'], $L), 'autres' => $autres];
         }
         if ($postes === []) { continue; }
         $gp = $gRemplis > 0 ? $pct($gHt) : null;

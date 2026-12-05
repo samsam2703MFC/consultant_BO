@@ -13,7 +13,8 @@ declare(strict_types=1);
  *   GET  /frais-fixes[?mois=AAAA-MM]             la structure à l'édition, et le mois de chaque magasin face à la structure publiée
  *   PUT  /frais-fixes/structure {structure}      le brouillon gardé
  *   POST /frais-fixes/structure/reprendre {structure, mois}   le brouillon complété des postes vus chez Halle, puis Sombreffe (rien n'est gardé)
- *   POST /frais-fixes/structure/publier {structure}           la structure donnée aux magasins (Trésorerie › Frais du dashboard)
+ *   POST /frais-fixes/structure/publier {structure}           la structure donnée aux magasins (Trésorerie › Frais du dashboard) ;
+ *                                                             ses postes deviennent des types de frais de TF Buddy (ffxTypes)
  *   POST /frais-fixes/corriger {shop, mois, poste, montant}   le montant d'un poste corrigé dans TF Buddy
  *   POST /frais-fixes/rattacher {shop, mois, ligne, poste}    une ligne hors structure prend le nom d'un poste
  *   POST /frais-fixes/effacer {shop, mois, lignes: [id]}      des lignes hors structure supprimées dans TF Buddy
@@ -155,7 +156,9 @@ function ffxDonnees(string $ym): array
     $out = ['mois' => $ym, 'moisLib' => ffxMoisLib($ym), 'clos' => ffMoisClos($ym), 'taux' => PH_TAUX,
         'types' => function_exists('phTypesFrais') ? phTypesFrais() : [],
         'structure' => ['edition' => $L['brouillon'] ?? $S ?? ['groupes' => ffGroupesDefaut(), 'postes' => []],
-            'brouillon' => $L['brouillon'] !== null, 'publiee' => $S !== null, 'publieLe' => $L['publieLe'], 'publiePar' => $L['publiePar']],
+            'brouillon' => $L['brouillon'] !== null, 'publiee' => $S !== null, 'publieLe' => $L['publieLe'], 'publiePar' => $L['publiePar'],
+            // Le type de frais de TF Buddy que tient chaque poste publié : un poste renommé renommera son type.
+            'tenus' => (object) array_column(array_filter($S['postes'] ?? [], static fn ($p) => !empty($p['retenu']) && (int) ($p['type'] ?? 0) > 0), 'type', 'id')],
         'magasins' => []];
     $lus = [];
     $ca = [];
@@ -231,6 +234,82 @@ function ffxEchec(array $r, string $quoi): array
 function ffxEur(?float $v): string
 {
     return $v === null ? 'rien' : number_format($v, 2, ',', ' ') . ' €';
+}
+
+/**
+ * Les postes retenus deviennent des types de frais de TF Buddy (Sam, 05/12/2026 : « écrire les postes en TF Buddy pour ne
+ * pas créer de doublon »). La liste des types est relue, puis pour chaque poste retenu : le type qui porte déjà son nom
+ * est repris ; sinon, un poste renommé depuis la dernière publication renomme son type (`PATCH /costs/{id}`) ; sinon le
+ * type est créé (`POST /costs {name}`). Jamais deux types du même nom : on cherche avant de créer, et une création restée
+ * sans réponse se tranche en relisant la liste. $avant : la structure publiée d'avant (les types que les postes tenaient).
+ * Rend ['S' => la structure avec ses types, 'crees' => [noms], 'renommes' => [[avant, après]]] ou ['refus' => réponse] ;
+ * après un refus, ce qui est déjà créé reste dans TF Buddy et sera repris par son nom à la publication suivante.
+ */
+function ffxTypes(array $S, ?array $avant): array
+{
+    if (!class_exists('PanelApi') || !PanelApi::configured()) { return ['refus' => ffxErreur(503, 'Compte de TF Buddy non configuré : rien n’est publié.')]; }
+    $lire = static function (): ?array {
+        $r = PanelApi::get('/costs');
+        if (!is_array($r)) { return null; }
+        $parNom = []; $parId = [];
+        foreach (phTypesLus($r) as $t) { if ((int) $t['id'] > 0) { $parNom[phCle((string) $t['nom'])] ??= (int) $t['id']; $parId[(int) $t['id']] = (string) $t['nom']; } }
+        return [$parNom, $parId];
+    };
+    @set_time_limit(180);   // un appel par type à créer ou à renommer
+    $T = $lire();
+    if ($T === null) { return ['refus' => ffxErreur(502, 'TF Buddy ne rend pas ses types de frais : rien n’est publié.')]; }
+    [$parNom, $parId] = $T;
+    $tenus = [];
+    foreach (is_array($avant['postes'] ?? null) ? $avant['postes'] : [] as $p) { if (!empty($p['retenu']) && (int) ($p['type'] ?? 0) > 0) { $tenus[(string) $p['id']] = (int) $p['type']; } }
+    $ecrire = ffxEcrire();
+    $crees = []; $renommes = []; $pris = []; $reste = [];
+    $refus = static function (int $code, string $m, array $plus = []) use (&$crees, &$renommes): array {
+        if ($crees !== [] || $renommes !== []) {
+            if (function_exists('phTypesFrais')) { phTypesFrais(true); }
+            $fait = ($crees !== [] ? 'créés : ' . implode(', ', $crees) : '') . ($crees !== [] && $renommes !== [] ? ' ; ' : '') . ($renommes !== [] ? 'renommés : ' . implode(', ', array_map(static fn ($x) => $x[0] . ' → ' . $x[1], $renommes)) : '');
+            journalAdd('Siège', 'Frais fixes', null, 'Types de frais de TF Buddy, publication interrompue — ' . $fait);
+            $m .= ' Déjà dans TF Buddy (' . $fait . ') : ils seront repris à la prochaine publication.';
+        }
+        return ['refus' => ffxErreur($code, $m, $plus)];
+    };
+    foreach ($S['postes'] as $i => $p) {
+        if (empty($p['retenu'])) { continue; }
+        $id = $parNom[phCle((string) $p['nom'])] ?? null;
+        if ($id === null) { $reste[] = $i; continue; }
+        $S['postes'][$i]['type'] = $id; $pris[$id] = true;
+    }
+    foreach ($reste as $i) {
+        $p = $S['postes'][$i]; $nom = (string) $p['nom'];
+        $id = $tenus[(string) $p['id']] ?? null;
+        if ($id !== null && isset($parId[$id]) && !isset($pris[$id])) {
+            $r = $ecrire('PATCH', '/costs/' . $id, ['name' => $nom]);
+            if (!ffOk($r)) {
+                return (int) $r['code'] === 0
+                    ? $refus(504, 'TF Buddy n’a pas répondu en renommant le type « ' . $parId[$id] . ' » : rien n’est publié, publiez à nouveau.', ['incertain' => true])
+                    : $refus(502, 'TF Buddy refuse de renommer le type « ' . $parId[$id] . ' » en « ' . $nom . ' » (' . ffMotif($r) . ') : rien n’est publié.');
+            }
+            $renommes[] = [$parId[$id], $nom]; $pris[$id] = true; $S['postes'][$i]['type'] = $id;
+            continue;
+        }
+        $r = $ecrire('POST', '/costs', ['name' => $nom]);
+        if (!ffOk($r) && (int) $r['code'] !== 0) { return $refus(502, 'TF Buddy refuse de créer le type de frais « ' . $nom . ' » (' . ffMotif($r) . ') : rien n’est publié.'); }
+        $c = is_array($r['corps'] ?? null) ? $r['corps'] : [];
+        $neuf = null;
+        foreach ([$c['inserted_id'] ?? null, $c['id'] ?? null, is_array($c['data'] ?? null) ? ($c['data']['id'] ?? $c['data']['inserted_id'] ?? null) : null] as $v) { if ($neuf === null && is_numeric($v) && (int) $v > 0) { $neuf = (int) $v; } }
+        if ($neuf === null || isset($pris[$neuf])) {
+            // Sans numéro lisible, ou sans réponse : la liste relue dit si le type existe — jamais une seconde création à l'aveugle.
+            $T2 = $lire();
+            $neuf = $T2 === null ? null : ($T2[0][phCle($nom)] ?? null);
+            if ($neuf === null || isset($pris[$neuf])) {
+                return (int) $r['code'] === 0
+                    ? $refus(504, 'TF Buddy n’a pas répondu en créant le type de frais « ' . $nom . ' » : rien n’est publié, publiez à nouveau.', ['incertain' => true])
+                    : $refus(502, 'Le type de frais « ' . $nom . ' » ne se retrouve pas dans TF Buddy après sa création : rien n’est publié.');
+            }
+        }
+        $crees[] = $nom; $pris[$neuf] = true; $S['postes'][$i]['type'] = $neuf;
+    }
+    if (($crees !== [] || $renommes !== []) && function_exists('phTypesFrais')) { phTypesFrais(true); }
+    return ['S' => $S, 'crees' => $crees, 'renommes' => $renommes];
 }
 
 /** POST /frais-fixes/corriger {shop, mois, poste, montant} — le montant d'un poste, écrit dans TF Buddy à la place de celui du franchisé. */
@@ -390,15 +469,21 @@ function ffxRoute(string $method, string $path): ?array
         return ['ok' => true, 'structure' => $S];
     }
     if ($method === 'POST' && $path === '/frais-fixes/structure/publier') {
-        [$S, $e] = ffValider(body()['structure'] ?? null, true, function_exists('phTypesFrais') ? phTypesFrais() : []);
+        [$S, $e] = ffValider(body()['structure'] ?? null, true);
         if ($S === null) { return ffxErreur(422, (string) $e); }
         $L = ffLire(true);
         $S = ffAnciens($S, $L['publie']);
+        // Les postes retenus deviennent des types de frais de TF Buddy ; sans eux, rien n'est publié.
+        $T = ffxTypes($S, $L['publie']);
+        if (isset($T['refus'])) { return $T['refus']; }
+        $S = $T['S'];
         ffEcrire(['brouillon' => null, 'publie' => $S, 'publieLe' => date('c'), 'publiePar' => ffxQui()]);
         if (function_exists('phPerimerResultat')) { phPerimerResultat(); }   // le P&L court prend la TVA de la structure
         $n = count(array_filter($S['postes'], static fn ($p) => !empty($p['retenu'])));
-        journalAdd('Siège', 'Frais fixes', null, 'Structure de marque publiée aux magasins : ' . $n . ' poste' . ($n > 1 ? 's' : '') . ' dans ' . count($S['groupes']) . ' groupes');
-        return ['ok' => true, 'structure' => $S, 'postes' => $n];
+        $ren = array_map(static fn ($x) => $x[0] . ' → ' . $x[1], $T['renommes']);
+        journalAdd('Siège', 'Frais fixes', null, 'Structure de marque publiée aux magasins : ' . $n . ' poste' . ($n > 1 ? 's' : '') . ' dans ' . count($S['groupes']) . ' groupes'
+            . ($T['crees'] !== [] ? ' ; types de frais créés dans TF Buddy : ' . implode(', ', $T['crees']) : '') . ($ren !== [] ? ' ; renommés : ' . implode(', ', $ren) : ''));
+        return ['ok' => true, 'structure' => $S, 'postes' => $n, 'crees' => $T['crees'], 'renommes' => $ren];
     }
     if ($method === 'POST' && $path === '/frais-fixes/structure/reprendre') { return ffxReprendre(body()); }
     if ($method === 'POST' && $path === '/frais-fixes/corriger') { return ffxCorriger(body()); }

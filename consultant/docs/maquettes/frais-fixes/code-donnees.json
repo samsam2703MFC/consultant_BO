@@ -389,7 +389,8 @@
             "brouillon": true,
             "publiee": false,
             "publieLe": null,
-            "publiePar": null
+            "publiePar": null,
+            "tenus": {}
         },
         "magasins": [
             {
@@ -464,6 +465,58 @@
             {
                 "id": "11",
                 "nom": "Divers"
+            },
+            {
+                "id": "12",
+                "nom": "Charges locatives"
+            },
+            {
+                "id": "13",
+                "nom": "Électricité et gaz"
+            },
+            {
+                "id": "14",
+                "nom": "Eau"
+            },
+            {
+                "id": "15",
+                "nom": "Crédit d’investissement"
+            },
+            {
+                "id": "16",
+                "nom": "Leasing four et vitrines"
+            },
+            {
+                "id": "17",
+                "nom": "Comptable"
+            },
+            {
+                "id": "18",
+                "nom": "Secrétariat social"
+            },
+            {
+                "id": "19",
+                "nom": "Téléphone, internet, caisse"
+            },
+            {
+                "id": "20",
+                "nom": "Frais bancaires et terminaux"
+            },
+            {
+                "id": "21",
+                "nom": "Royalties et assistance"
+            },
+            {
+                "id": "22",
+                "nom": "Cotisation marketing réseau"
+            },
+            {
+                "id": "23",
+                "nom": "Entretien et nettoyage"
+            },
+            {
+                "id": "24",
+                "nom": "Maintenance du matériel"
             }
         ],
         "structure": {
@@ -529,7 +582,7 @@
                         "id": "pe2324178",
                         "groupe": "loyer",
                         "nom": "Charges locatives",
-                        "type": 1,
+                        "type": 12,
                         "tva": false,
                         "taux": 0,
                         "retenu": true,
@@ -542,7 +595,7 @@
                         "id": "p123e483a",
                         "groupe": "energie",
                         "nom": "Électricité et gaz",
-                        "type": 2,
+                        "type": 13,
                         "tva": true,
                         "taux": 21,
                         "retenu": true,
@@ -556,7 +609,7 @@
                         "id": "p3e1a5378",
                         "groupe": "energie",
                         "nom": "Eau",
-                        "type": 2,
+                        "type": 14,
                         "tva": true,
                         "taux": 6,
                         "retenu": true,
@@ -570,7 +623,7 @@
                         "id": "p06e683f3",
                         "groupe": "credit",
                         "nom": "Crédit d’investissement",
-                        "type": 5,
+                        "type": 15,
                         "tva": false,
                         "taux": 0,
                         "retenu": true,
@@ -583,7 +636,7 @@
                         "id": "pe0124a6a",
                         "groupe": "credit",
                         "nom": "Leasing four et vitrines",
-                        "type": 6,
+                        "type": 16,
                         "tva": true,
                         "taux": 21,
                         "retenu": true,
@@ -596,7 +649,7 @@
                         "id": "p285f50e1",
                         "groupe": "gestion",
                         "nom": "Comptable",
-                        "type": 4,
+                        "type": 17,
                         "tva": true,
                         "taux": 21,
                         "retenu": true,
@@ -610,7 +663,7 @@
                         "id": "pe0b69790",
                         "groupe": "gestion",
                         "nom": "Secrétariat social",
-                        "type": 4,
+                        "type": 18,
                         "tva": true,
                         "taux": 21,
                         "retenu": true,
@@ -636,7 +689,7 @@
                         "id": "p74962ff9",
                         "groupe": "gestion",
                         "nom": "Téléphone, internet, caisse",
-                        "type": 7,
+                        "type": 19,
                         "tva": true,
                         "taux": 21,
                         "retenu": true,
@@ -650,7 +703,7 @@
                         "id": "pd0024262",
                         "groupe": "gestion",
                         "nom": "Frais bancaires et terminaux",
-                        "type": 5,
+                        "type": 20,
                         "tva": false,
                         "taux": 0,
                         "retenu": true,
@@ -664,7 +717,7 @@
                         "id": "pddde846d",
                         "groupe": "marque",
                         "nom": "Royalties et assistance",
-                        "type": 8,
+                        "type": 21,
                         "tva": true,
                         "taux": 21,
                         "retenu": true,
@@ -678,7 +731,7 @@
                         "id": "p93bd5b8a",
                         "groupe": "marketing",
                         "nom": "Cotisation marketing réseau",
-                        "type": 9,
+                        "type": 22,
                         "tva": true,
                         "taux": 21,
                         "retenu": true,
@@ -692,7 +745,7 @@
                         "id": "p3674dd49",
                         "groupe": "entretien",
                         "nom": "Entretien et nettoyage",
-                        "type": 10,
+                        "type": 23,
                         "tva": true,
                         "taux": 21,
                         "retenu": true,
@@ -706,7 +759,7 @@
                         "id": "p952f5cdf",
                         "groupe": "entretien",
                         "nom": "Maintenance du matériel",
-                        "type": 10,
+                        "type": 24,
                         "tva": true,
                         "taux": 21,
                         "retenu": true,
@@ -799,8 +852,25 @@
             },
             "brouillon": false,
             "publiee": true,
-            "publieLe": "2026-12-05T15:58:34+00:00",
-            "publiePar": "Sam"
+            "publieLe": "2026-12-05T16:23:28+00:00",
+            "publiePar": "Sam",
+            "tenus": {
+                "pee14a054": 1,
+                "pe2324178": 12,
+                "p123e483a": 13,
+                "p3e1a5378": 14,
+                "p06e683f3": 15,
+                "pe0124a6a": 16,
+                "p285f50e1": 17,
+                "pe0b69790": 18,
+                "p0c20d21d": 3,
+                "p74962ff9": 19,
+                "pd0024262": 20,
+                "pddde846d": 21,
+                "p93bd5b8a": 22,
+                "p3674dd49": 23,
+                "p952f5cdf": 24
+            }
         },
         "magasins": [
             {
@@ -829,7 +899,8 @@
                                     "ht": 12240,
                                     "lignes": [
                                         431
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pe2324178",
@@ -840,7 +911,8 @@
                                     "ht": 1660,
                                     "lignes": [
                                         432
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -862,7 +934,8 @@
                                     "ht": 3900.83,
                                     "lignes": [
                                         433
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p3e1a5378",
@@ -873,7 +946,8 @@
                                     "ht": 287.74,
                                     "lignes": [
                                         434
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -895,7 +969,8 @@
                                     "ht": 4180,
                                     "lignes": [
                                         435
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pe0124a6a",
@@ -906,7 +981,8 @@
                                     "ht": 3454.55,
                                     "lignes": [
                                         436
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -928,7 +1004,8 @@
                                     "ht": 1644.63,
                                     "lignes": [
                                         437
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pe0b69790",
@@ -939,7 +1016,8 @@
                                     "ht": 884.3,
                                     "lignes": [
                                         438
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p0c20d21d",
@@ -950,7 +1028,8 @@
                                     "ht": 995,
                                     "lignes": [
                                         439
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p74962ff9",
@@ -961,7 +1040,8 @@
                                     "ht": 599.17,
                                     "lignes": [
                                         440
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pd0024262",
@@ -972,7 +1052,8 @@
                                     "ht": 480,
                                     "lignes": [
                                         441
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -994,7 +1075,8 @@
                                     "ht": 5123.97,
                                     "lignes": [
                                         442
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1016,7 +1098,8 @@
                                     "ht": 2198.35,
                                     "lignes": [
                                         443
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1038,7 +1121,8 @@
                                     "ht": 1095.04,
                                     "lignes": [
                                         444
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p952f5cdf",
@@ -1049,7 +1133,8 @@
                                     "ht": 380.17,
                                     "lignes": [
                                         445
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         }
@@ -1092,7 +1177,7 @@
                 "lu": true,
                 "caHt": 62271.48,
                 "verif": {
-                    "le": "2026-12-05 15:58:34",
+                    "le": "2026-12-05 16:23:28",
                     "par": "Sam",
                     "aJour": true
                 },
@@ -1116,7 +1201,8 @@
                                     "ht": 5040,
                                     "lignes": [
                                         446
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pe2324178",
@@ -1127,7 +1213,8 @@
                                     "ht": 685,
                                     "lignes": [
                                         447
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1149,7 +1236,8 @@
                                     "ht": 1607.44,
                                     "lignes": [
                                         448
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p3e1a5378",
@@ -1160,7 +1248,8 @@
                                     "ht": 117.92,
                                     "lignes": [
                                         449
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1182,7 +1271,8 @@
                                     "ht": 1720,
                                     "lignes": [
                                         450
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pe0124a6a",
@@ -1193,7 +1283,8 @@
                                     "ht": 1421.49,
                                     "lignes": [
                                         451
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1215,7 +1306,8 @@
                                     "ht": 677.69,
                                     "lignes": [
                                         452
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pe0b69790",
@@ -1226,7 +1318,8 @@
                                     "ht": 363.64,
                                     "lignes": [
                                         453
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p0c20d21d",
@@ -1235,7 +1328,8 @@
                                     "taux": 0,
                                     "montant": null,
                                     "ht": null,
-                                    "lignes": []
+                                    "lignes": [],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p74962ff9",
@@ -1246,7 +1340,8 @@
                                     "ht": 247.93,
                                     "lignes": [
                                         454
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pd0024262",
@@ -1257,7 +1352,8 @@
                                     "ht": 195,
                                     "lignes": [
                                         455
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1279,7 +1375,8 @@
                                     "ht": 2111.57,
                                     "lignes": [
                                         456
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1301,7 +1398,8 @@
                                     "ht": 904.96,
                                     "lignes": [
                                         457
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1323,7 +1421,8 @@
                                     "ht": 450.41,
                                     "lignes": [
                                         458
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p952f5cdf",
@@ -1334,7 +1433,8 @@
                                     "ht": 157.02,
                                     "lignes": [
                                         459
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         }
@@ -1399,7 +1499,8 @@
                                     "ht": 4800,
                                     "lignes": [
                                         401
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pe2324178",
@@ -1410,7 +1511,8 @@
                                     "ht": 650,
                                     "lignes": [
                                         402
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1432,7 +1534,8 @@
                                     "ht": 1528.93,
                                     "lignes": [
                                         403
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p3e1a5378",
@@ -1443,7 +1546,8 @@
                                     "ht": 113.21,
                                     "lignes": [
                                         404
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1466,9 +1570,10 @@
                                     "lignes": [
                                         405
                                     ],
+                                    "autres": [],
                                     "corrige": {
                                         "saisi": 1640,
-                                        "le": "2026-12-05 15:58:34",
+                                        "le": "2026-12-05 16:23:28",
                                         "par": "Sam"
                                     }
                                 },
@@ -1481,7 +1586,8 @@
                                     "ht": 1355.37,
                                     "lignes": [
                                         406
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1503,7 +1609,8 @@
                                     "ht": 644.63,
                                     "lignes": [
                                         407
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pe0b69790",
@@ -1512,7 +1619,8 @@
                                     "taux": 21,
                                     "montant": null,
                                     "ht": null,
-                                    "lignes": []
+                                    "lignes": [],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p0c20d21d",
@@ -1521,7 +1629,8 @@
                                     "taux": 0,
                                     "montant": null,
                                     "ht": null,
-                                    "lignes": []
+                                    "lignes": [],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p74962ff9",
@@ -1532,7 +1641,8 @@
                                     "ht": 235.54,
                                     "lignes": [
                                         408
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pd0024262",
@@ -1543,7 +1653,8 @@
                                     "ht": 187.65,
                                     "lignes": [
                                         413
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1565,7 +1676,8 @@
                                     "ht": 2009.8,
                                     "lignes": [
                                         409
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1587,7 +1699,8 @@
                                     "ht": 861.34,
                                     "lignes": [
                                         410
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1609,7 +1722,8 @@
                                     "ht": 429.75,
                                     "lignes": [
                                         411
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p952f5cdf",
@@ -1620,7 +1734,8 @@
                                     "ht": 148.76,
                                     "lignes": [
                                         412
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         }
@@ -1710,7 +1825,8 @@
                                     "ht": 5375,
                                     "lignes": [
                                         419
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pe2324178",
@@ -1719,7 +1835,8 @@
                                     "taux": 0,
                                     "montant": null,
                                     "ht": null,
-                                    "lignes": []
+                                    "lignes": [],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1741,7 +1858,8 @@
                                     "ht": 1710.74,
                                     "lignes": [
                                         420
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p3e1a5378",
@@ -1752,7 +1870,8 @@
                                     "ht": 127.36,
                                     "lignes": [
                                         421
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1772,7 +1891,8 @@
                                     "taux": 0,
                                     "montant": null,
                                     "ht": null,
-                                    "lignes": []
+                                    "lignes": [],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pe0124a6a",
@@ -1781,7 +1901,8 @@
                                     "taux": 21,
                                     "montant": null,
                                     "ht": null,
-                                    "lignes": []
+                                    "lignes": [],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1803,7 +1924,8 @@
                                     "ht": 723.14,
                                     "lignes": [
                                         422
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pe0b69790",
@@ -1814,7 +1936,8 @@
                                     "ht": 388.43,
                                     "lignes": [
                                         423
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p0c20d21d",
@@ -1825,7 +1948,8 @@
                                     "ht": 435,
                                     "lignes": [
                                         424
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p74962ff9",
@@ -1836,7 +1960,8 @@
                                     "ht": 264.46,
                                     "lignes": [
                                         425
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "pd0024262",
@@ -1847,7 +1972,8 @@
                                     "ht": 210,
                                     "lignes": [
                                         426
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1869,7 +1995,8 @@
                                     "ht": 2252.07,
                                     "lignes": [
                                         427
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1891,7 +2018,8 @@
                                     "ht": 962.81,
                                     "lignes": [
                                         428
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         },
@@ -1913,7 +2041,8 @@
                                     "ht": 479.34,
                                     "lignes": [
                                         429
-                                    ]
+                                    ],
+                                    "autres": []
                                 },
                                 {
                                     "id": "p952f5cdf",
@@ -1924,7 +2053,8 @@
                                     "ht": 165.29,
                                     "lignes": [
                                         430
-                                    ]
+                                    ],
+                                    "autres": []
                                 }
                             ]
                         }
@@ -1980,7 +2110,7 @@
         "tauxOui": 21,
         "source": "le panel : frais du magasin du mois (/shops/{id}/costs?period=2026-11)",
         "lu": true,
-        "luLe": "2026-12-05T15:58:34+00:00",
+        "luLe": "2026-12-05T16:23:28+00:00",
         "jour": null,
         "types": [
             {
@@ -2026,6 +2156,58 @@
             {
                 "id": "11",
                 "nom": "Divers"
+            },
+            {
+                "id": "12",
+                "nom": "Charges locatives"
+            },
+            {
+                "id": "13",
+                "nom": "Électricité et gaz"
+            },
+            {
+                "id": "14",
+                "nom": "Eau"
+            },
+            {
+                "id": "15",
+                "nom": "Crédit d’investissement"
+            },
+            {
+                "id": "16",
+                "nom": "Leasing four et vitrines"
+            },
+            {
+                "id": "17",
+                "nom": "Comptable"
+            },
+            {
+                "id": "18",
+                "nom": "Secrétariat social"
+            },
+            {
+                "id": "19",
+                "nom": "Téléphone, internet, caisse"
+            },
+            {
+                "id": "20",
+                "nom": "Frais bancaires et terminaux"
+            },
+            {
+                "id": "21",
+                "nom": "Royalties et assistance"
+            },
+            {
+                "id": "22",
+                "nom": "Cotisation marketing réseau"
+            },
+            {
+                "id": "23",
+                "nom": "Entretien et nettoyage"
+            },
+            {
+                "id": "24",
+                "nom": "Maintenance du matériel"
             }
         ],
         "ajouts": [],
@@ -2072,8 +2254,8 @@
             },
             {
                 "id": 405,
-                "type": 5,
-                "typeNom": "Banque",
+                "type": 15,
+                "typeNom": "Crédit d’investissement",
                 "date": "2026-11-01",
                 "montant": 2150,
                 "description": "Crédit d’investissement",
@@ -2234,7 +2416,8 @@
                             "ht": 4800,
                             "lignes": [
                                 401
-                            ]
+                            ],
+                            "autres": []
                         },
                         {
                             "id": "pe2324178",
@@ -2245,7 +2428,8 @@
                             "ht": 650,
                             "lignes": [
                                 402
-                            ]
+                            ],
+                            "autres": []
                         }
                     ]
                 },
@@ -2267,7 +2451,8 @@
                             "ht": 1528.93,
                             "lignes": [
                                 403
-                            ]
+                            ],
+                            "autres": []
                         },
                         {
                             "id": "p3e1a5378",
@@ -2278,7 +2463,8 @@
                             "ht": 113.21,
                             "lignes": [
                                 404
-                            ]
+                            ],
+                            "autres": []
                         }
                     ]
                 },
@@ -2300,7 +2486,8 @@
                             "ht": 2150,
                             "lignes": [
                                 405
-                            ]
+                            ],
+                            "autres": []
                         },
                         {
                             "id": "pe0124a6a",
@@ -2311,7 +2498,8 @@
                             "ht": 1355.37,
                             "lignes": [
                                 406
-                            ]
+                            ],
+                            "autres": []
                         }
                     ]
                 },
@@ -2333,7 +2521,8 @@
                             "ht": 644.63,
                             "lignes": [
                                 407
-                            ]
+                            ],
+                            "autres": []
                         },
                         {
                             "id": "pe0b69790",
@@ -2342,7 +2531,8 @@
                             "taux": 21,
                             "montant": null,
                             "ht": null,
-                            "lignes": []
+                            "lignes": [],
+                            "autres": []
                         },
                         {
                             "id": "p0c20d21d",
@@ -2351,7 +2541,8 @@
                             "taux": 0,
                             "montant": null,
                             "ht": null,
-                            "lignes": []
+                            "lignes": [],
+                            "autres": []
                         },
                         {
                             "id": "p74962ff9",
@@ -2362,7 +2553,8 @@
                             "ht": 235.54,
                             "lignes": [
                                 408
-                            ]
+                            ],
+                            "autres": []
                         },
                         {
                             "id": "pd0024262",
@@ -2373,7 +2565,8 @@
                             "ht": 187.65,
                             "lignes": [
                                 413
-                            ]
+                            ],
+                            "autres": []
                         }
                     ]
                 },
@@ -2395,7 +2588,8 @@
                             "ht": 2009.8,
                             "lignes": [
                                 409
-                            ]
+                            ],
+                            "autres": []
                         }
                     ]
                 },
@@ -2417,7 +2611,8 @@
                             "ht": 861.34,
                             "lignes": [
                                 410
-                            ]
+                            ],
+                            "autres": []
                         }
                     ]
                 },
@@ -2439,7 +2634,8 @@
                             "ht": 429.75,
                             "lignes": [
                                 411
-                            ]
+                            ],
+                            "autres": []
                         },
                         {
                             "id": "p952f5cdf",
@@ -2450,7 +2646,8 @@
                             "ht": 148.76,
                             "lignes": [
                                 412
-                            ]
+                            ],
+                            "autres": []
                         }
                     ]
                 }
@@ -2512,7 +2709,7 @@
             {
                 "poste": "Crédit d’investissement",
                 "cle": "crédit d’investissement",
-                "type": "Banque",
+                "type": "",
                 "montant": 2150,
                 "tva": false,
                 "taux": 0,

@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-05T16:07:25Z",
+ "genere": "2026-12-05T16:24:44Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -3129,7 +3129,7 @@
      ],
      "chemin": "/exploitation/frais/ajout",
      "handler": "wr_exploitation_frais_ajout",
-     "source": "panel/src/frais.php:445",
+     "source": "panel/src/frais.php:452",
      "resume": "un frais ajouté au panel, pour un mois ou mois après mois (voir plus haut)."
     }
    ]
@@ -3150,7 +3150,7 @@
      ],
      "chemin": "/exploitation/frais/annuler",
      "handler": "wr_exploitation_frais_annuler",
-     "source": "panel/src/frais.php:541",
+     "source": "panel/src/frais.php:548",
      "resume": "shop, lot} — un ajout défait : chaque ligne créée au panel supprimée (DELETE /shops/costs/{id})."
     }
    ]
@@ -3171,7 +3171,7 @@
      ],
      "chemin": "/exploitation/frais/copier",
      "handler": "wr_exploitation_frais_copier",
-     "source": "panel/src/frais.php:834",
+     "source": "panel/src/frais.php:845",
      "resume": "shop, mois, remplace} — « Copier du mois précédent » : TF Buddy supprime les frais du mois puis recopie ceux du mois d'avant."
     }
    ]
@@ -3192,7 +3192,7 @@
      ],
      "chemin": "/exploitation/frais/modifier",
      "handler": "wr_exploitation_frais_modifier",
-     "source": "panel/src/frais.php:746",
+     "source": "panel/src/frais.php:757",
      "resume": "shop, id, mois, type, date, montant, description} — une ligne corrigée dans TF Buddy."
     }
    ]
@@ -3234,7 +3234,7 @@
      ],
      "chemin": "/exploitation/frais/supprimer",
      "handler": "wr_exploitation_frais_supprimer",
-     "source": "panel/src/frais.php:802",
+     "source": "panel/src/frais.php:813",
      "resume": "shop, id, mois} — une ligne du mois supprimée dans TF Buddy, quelle qu'en soit l'origine."
     }
    ]

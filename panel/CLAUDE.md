@@ -457,7 +457,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     `POST /exploitation/frais/poste` écrit avec le compte TF Buddy du magasin seul ; ni ligne libre ni « Ajouter un
     frais » (409 côté serveur), « Copier du mois précédent » reste ; aucune mention d'une correction de la marque. Le
     montant part quand on quitte le champ ou sur Entrée, pas sur `change` (le navigateur l'émet aussi quand un nouveau
-    dessin ôte un champ en cours de frappe). Tests : `php consultant/bin/tests_frais_fixes.php`.
+    dessin ôte un champ en cours de frappe). Un poste est un type de frais de TF Buddy : une ligne à son type compte
+    dans le poste même sous un autre libellé (`ffNomDeLigne` dans `phDetailLignes` et `phLignesPanel` — l'onglet et le
+    P&L rangent pareil). Tests : `php consultant/bin/tests_frais_fixes.php`.
   **Lot 4, le confort** (Sam : « let's go » ; captures `lot4-avant-*` / `lot4-apres-*` dans les mêmes dossiers, section
   « Lot 4 » de chaque `LISEZMOI.md`, qui dit aussi ce qui est écarté et pourquoi) :
   - **Factures** : cases et « Télécharger les n (ZIP) » (`POST /dashboard/factures/zip`, `PanelApi::binairePost`,

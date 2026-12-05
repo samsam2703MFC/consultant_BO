@@ -11,7 +11,7 @@ declare(strict_types=1);
  *
  * La structure contrôlée ; un mois face à la structure (un poste = les lignes qui portent son nom, le hors TVA, la part
  * du CA hors TVA face au repère, le hors structure) ; le brouillon repris de Halle puis de Sombreffe ; la TVA de la
- * structure dans le P&L ; au cockpit : publier, corriger (le montant du franchisé gardé pour le barrer), rattacher,
+ * structure dans le P&L ; les postes en types de frais de TF Buddy (repris, créés, renommés, jamais en double) ; au cockpit : publier, corriger (le montant du franchisé gardé pour le barrer), rattacher,
  * effacer, vérifier ; au dashboard : les postes seuls, écrits avec le compte du magasin, les gestes libres refusés, et
  * aucune trace de la correction du siège.
  */
@@ -45,14 +45,31 @@ function accesIdentite(): ?array { return ['nom' => 'Sam']; }
 function journalAdd(string $a, string $k, ?string $p, string $m): void { $GLOBALS['journal'][] = $m; }
 function viMagasins(): array { return ['2' => ['court' => 'Corbais'], '3' => ['court' => 'Gosselies'], '4' => ['court' => 'Halle'], '5' => ['court' => 'Sombreffe']]; }
 
-/** TF Buddy : les lignes de frais [id => ligne], que les deux comptes lisent et écrivent. `panne` : [verbe => code] pour un refus (403) ou un silence (0). */
+/** TF Buddy : les lignes de frais [id => ligne], que les deux comptes lisent et écrivent. `panne` : [verbe => code] pour un refus (403) ou un silence (0).
+ *  Les types de frais [id => nom] se créent (POST /costs {name}) et se renomment (PATCH /costs/{id} {name}) ; `panneType` : « muet » (créé, sans
+ *  réponse), « sansId » (créé, réponse sans numéro), « refus » (403, rien n'est créé). */
 $GLOBALS['tfb'] = []; $GLOBALS['seq'] = 900; $GLOBALS['panne'] = []; $GLOBALS['envois'] = []; $GLOBALS['corps'] = []; $GLOBALS['journal'] = []; $GLOBALS['ca'] = [];
 const TYPES = [1 => 'Loyer', 2 => 'Énergie', 3 => 'Assurances', 4 => 'Honoraires', 5 => 'Banque', 6 => 'Divers'];
+$GLOBALS['types'] = TYPES; $GLOBALS['panneType'] = null; $GLOBALS['panneNom'] = null;
+function typeNom(int $id): string { return $GLOBALS['types'][$id] ?? ''; }
 function tfb(string $compte, string $m, string $p, ?array $b): array
 {
     $GLOBALS['envois'][] = [$compte, $m, $p, $b];
     if (isset($GLOBALS['panne'][$m])) { return [$GLOBALS['panne'][$m], $GLOBALS['panne'][$m] === 0 ? null : ['status' => 'error', 'description' => 'REFUS_TEST']]; }
-    if ($m === 'GET' && $p === '/costs') { return [200, array_map(static fn ($id, $n) => ['id' => $id, 'name' => $n], array_keys(TYPES), TYPES)]; }
+    if ($m === 'GET' && $p === '/costs') { return [200, array_map(static fn ($id, $n) => ['id' => $id, 'name' => $n], array_keys($GLOBALS['types']), $GLOBALS['types'])]; }
+    if ($m === 'POST' && $p === '/costs') {
+        $pt = $GLOBALS['panneNom'] === null || $GLOBALS['panneNom'] === $b['name'] ? $GLOBALS['panneType'] : null;
+        if ($pt === 'refus') { return [403, ['status' => 'error', 'description' => 'REFUS_TEST']]; }
+        $id = max(array_keys($GLOBALS['types'])) + 1;
+        $GLOBALS['types'][$id] = (string) $b['name'];
+        if ($pt === 'muet') { return [0, null]; }
+        return [201, ['status' => 'success'] + ($pt === 'sansId' ? [] : ['inserted_id' => $id])];
+    }
+    if ($m === 'PATCH' && preg_match('#^/costs/(\d+)$#', $p, $x) && isset($GLOBALS['types'][(int) $x[1]])) {
+        if ($GLOBALS['panneType'] === 'refus') { return [403, ['status' => 'error', 'description' => 'REFUS_TEST']]; }
+        $GLOBALS['types'][(int) $x[1]] = (string) $b['name'];
+        return [204, null];
+    }
     if ($m === 'GET' && preg_match('#^/shops/(\d+)/costs\?period=(\d{4}-\d{2})$#', $p, $x)) {
         return [200, ['status' => 'success', 'data' => array_values(array_filter($GLOBALS['tfb'], static fn ($l) => $l['id_shop'] === (int) $x[1] && str_starts_with($l['date'], $x[2])))]];
     }
@@ -61,13 +78,13 @@ function tfb(string $compte, string $m, string $p, ?array $b): array
     }
     if ($m === 'POST' && preg_match('#^/shops/(\d+)/costs$#', $p, $x)) {
         $id = ++$GLOBALS['seq'];
-        $GLOBALS['tfb'][$id] = ['id' => $id, 'id_shop' => (int) $x[1], 'id_cost' => (int) $b['id_cost'], 'cost_name' => TYPES[(int) $b['id_cost']] ?? '', 'date' => $b['date'], 'amount' => (float) $b['amount'], 'description' => (string) $b['description']];
+        $GLOBALS['tfb'][$id] = ['id' => $id, 'id_shop' => (int) $x[1], 'id_cost' => (int) $b['id_cost'], 'cost_name' => typeNom((int) $b['id_cost']), 'date' => $b['date'], 'amount' => (float) $b['amount'], 'description' => (string) $b['description']];
         return [201, ['status' => 'success', 'inserted_id' => $id]];
     }
     if (preg_match('#^/shops/costs/(\d+)$#', $p, $x) && isset($GLOBALS['tfb'][(int) $x[1]])) {
         if ($m === 'DELETE') { unset($GLOBALS['tfb'][(int) $x[1]]); return [204, null]; }
         if ($m === 'PATCH') {
-            $GLOBALS['tfb'][(int) $x[1]] = ['id_cost' => (int) $b['id_cost'], 'cost_name' => TYPES[(int) $b['id_cost']] ?? '', 'date' => $b['date'], 'amount' => (float) $b['amount'], 'description' => (string) $b['description']] + $GLOBALS['tfb'][(int) $x[1]];
+            $GLOBALS['tfb'][(int) $x[1]] = ['id_cost' => (int) $b['id_cost'], 'cost_name' => typeNom((int) $b['id_cost']), 'date' => $b['date'], 'amount' => (float) $b['amount'], 'description' => (string) $b['description']] + $GLOBALS['tfb'][(int) $x[1]];
             return [204, null];
         }
     }
@@ -103,7 +120,7 @@ require __DIR__ . '/../src/frais_fixes.php';
 $M = date('Y-m', (int) strtotime(date('Y-m-01') . ' -1 month'));
 $M1 = date('Y-m', (int) strtotime($M . '-01 -1 month'));
 $ligne = static function (int $id, int $shop, string $ym, float $m, string $desc, int $type) {
-    $GLOBALS['tfb'][$id] = ['id' => $id, 'id_shop' => $shop, 'id_cost' => $type, 'cost_name' => TYPES[$type], 'date' => $ym . '-01', 'amount' => $m, 'description' => $desc, 'bank_account' => 'BE00 LEURRE'];
+    $GLOBALS['tfb'][$id] = ['id' => $id, 'id_shop' => $shop, 'id_cost' => $type, 'cost_name' => typeNom($type), 'date' => $ym . '-01', 'amount' => $m, 'description' => $desc, 'bank_account' => 'BE00 LEURRE'];
 };
 function cockpit(string $methode, string $chemin, array $b = [], array $q = []): array
 {
@@ -137,8 +154,7 @@ verifie('un poste retenu sans groupe : refus', ffValider(['groupes' => $S0['grou
 verifie('un poste pas retenu peut rester sans groupe', $S['postes'][4]['groupe'] === null && $S['postes'][4]['retenu'] === false);
 verifie('un repère hors de 0–100 : refus', ffValider(['groupes' => [['id' => 'g', 'nom' => 'G', 'repere' => 140]], 'postes' => []])[0] === null);
 $sansType = $S0; $sansType['postes'][1]['type'] = null;
-verifie('le brouillon accepte un poste sans type, la publication non', ffValider($sansType)[0] !== null && ffValider($sansType, true)[0] === null && str_contains((string) ffValider($sansType, true)[1], 'type TF Buddy'));
-verifie('publier : un type inconnu de TF Buddy est refusé', ffValider($S0, true, [['id' => '1', 'nom' => 'Loyer']])[0] === null && ffValider($S0, true, phTypesFrais())[0] !== null);
+verifie('un poste sans type passe, au brouillon comme à la publication : publier le lui donne', ffValider($sansType)[0] !== null && ffValider($sansType, true)[0] !== null);
 verifie('publier sans poste retenu : refus', ffValider(['groupes' => $S0['groupes'], 'postes' => [$S0['postes'][4]]], true)[0] === null);
 
 echo "\nUn mois face à la structure\n";
@@ -162,7 +178,7 @@ $Sr = ffAnciens(ffValider($Sr)[0], $S);
 verifie('un poste renommé garde ses lignes d’avant (ancien nom)', $Sr['postes'][0]['anciens'] === ['loyer'] && posteDe(ffVue($Sr, $D, null), 'p1')['montant'] === 4800.0);
 
 echo "\nLe brouillon : Halle, complété avec Sombreffe\n";
-$l = static fn (string $poste, int $type, float $m = 100.0) => ['id' => 1, 'type' => $type, 'typeNom' => TYPES[$type], 'date' => $M . '-01', 'montant' => $m, 'description' => $poste, 'poste' => $poste];
+$l = static fn (string $poste, int $type, float $m = 100.0) => ['id' => 1, 'type' => $type, 'typeNom' => typeNom($type), 'date' => $M . '-01', 'montant' => $m, 'description' => $poste, 'poste' => $poste];
 [$B, $n] = ffBrouillonDepuis(['groupes' => [], 'postes' => []], ['Halle' => [$l('Loyer', 1), $l('Eau', 2), $l('Comptable', 4), $l('Cadeaux clients', 6)], 'Sombreffe' => [$l('loyer', 1), $l('Assurance incendie', 3), $l('Eau', 2)]],
     ['Halle' => ['comptable' => ['tva' => false, 'taux' => 0.0]]]);
 $noms = array_column($B['postes'], null, 'nom');
@@ -180,7 +196,7 @@ echo "\nAu cockpit : rien n’est publié\n";
 $ligne(401, 4, $M, 4800.0, 'Loyer', 1); $ligne(402, 4, $M, 1210.0, 'Électricité et gaz', 2); $ligne(403, 4, $M, 695.0, 'Leasing voiture', 6); $ligne(404, 4, $M, 240.0, 'Carburant', 6);
 $ligne(405, 4, $M, 300.0, 'Compta', 4); $ligne(406, 4, $M1, 4800.0, 'Loyer', 1);
 $ligne(501, 5, $M, 4600.0, 'Loyer', 1); $ligne(502, 5, $M, 130.0, 'Eau', 2); $ligne(503, 5, $M1, 800.0, 'Secrétariat social', 4);
-$ligne(301, 3, $M, 5000.0, 'loyer magasin', 1);
+$ligne(301, 3, $M, 5000.0, 'loyer magasin', 1); $ligne(302, 3, $M, 60.0, 'parking', 6);
 $GLOBALS['ca'] = [2 => 150000.0, 3 => 60000.0, 4 => 50000.0, 5 => 66000.0];
 $d = cockpit('GET', '/frais-fixes');
 verifie('le dernier mois clos par défaut', $d['mois'] === $M && $d['clos'] === true);
@@ -209,8 +225,19 @@ $P = ffPubliee();
 $id = array_column($P['postes'] ?? [], 'id', 'nom');
 verifie('publier : la structure passe aux magasins, le brouillon s’efface', ($r['ok'] ?? false) && $r['postes'] === 5 && $P !== null && ffLire()['brouillon'] === null && ffLire()['publiePar'] === 'Sam', json_encode($r));
 verifie('la publication est au journal', str_contains(end($GLOBALS['journal']), 'Structure de marque publiée'));
-$bad = $E; $bad['postes'][0]['type'] = 99;
-verifie('publier un poste au type inconnu : 422, l’ancienne structure reste', (cockpit('POST', '/frais-fixes/structure/publier', ['structure' => $bad])['ok'] ?? null) === false && http_response_code() === 422 && ffPubliee() === $P);
+$tp = array_column($P['postes'], 'type', 'nom');
+$e = ecritures();
+verifie('chaque poste retenu a son type de frais dans TF Buddy : « Loyer » reprend celui qui porte son nom, les autres sont créés',
+    $tp['Loyer'] === 1 && $r['crees'] === ['Électricité et gaz', 'Comptable', 'Eau', 'Secrétariat social'] && $r['renommes'] === []
+    && array_map(static fn ($x) => [$x[0], $x[1], $x[2], $x[3]], $e) === array_map(static fn ($n) => ['cockpit', 'POST', '/costs', ['name' => $n]], $r['crees']), json_encode([$r, $e]));
+verifie('le poste garde le numéro de son type, un par poste', $GLOBALS['types'][$tp['Eau']] === 'Eau' && $GLOBALS['types'][$tp['Comptable']] === 'Comptable' && count(array_unique(array_filter([$tp['Loyer'], $tp['Électricité et gaz'], $tp['Comptable'], $tp['Eau'], $tp['Secrétariat social']]))) === 5);
+verifie('aucun type d’avant n’est renommé ni supprimé, un poste pas retenu n’en crée pas', array_slice($GLOBALS['types'], 0, 6, true) === TYPES && count($GLOBALS['types']) === 10 && !in_array('Carburant', $GLOBALS['types'], true));
+verifie('les types créés sont au journal', str_contains(end($GLOBALS['journal']), 'Secrétariat social') && str_contains(end($GLOBALS['journal']), 'TF Buddy'), (string) end($GLOBALS['journal']));
+$d = cockpit('GET', '/frais-fixes');
+verifie('le cockpit dit le type que tient chaque poste publié, et relit les types', (array) $d['structure']['tenus'] === array_combine(array_map(static fn ($n) => $id[$n], ['Loyer', 'Électricité et gaz', 'Comptable', 'Eau', 'Secrétariat social']), [1, 7, 8, 9, 10]) && count($d['types']) === 10, json_encode($d['structure']['tenus']));
+$r = cockpit('POST', '/frais-fixes/structure/publier', ['structure' => $d['structure']['edition']]);
+verifie('publier à nouveau la même structure : rien n’est écrit dans TF Buddy', ($r['ok'] ?? false) && $r['crees'] === [] && $r['renommes'] === [] && ecritures() === [] && array_column(ffPubliee()['postes'], 'type', 'nom') === $tp);
+$P = ffPubliee();
 
 echo "\nLa TVA de la structure dans le P&L hors TVA\n";
 ensureFraisTva();
@@ -225,7 +252,8 @@ $d = cockpit('GET', '/frais-fixes', [], ['mois' => $M]);
 $H = magasinDe($d, 4); $G = magasinDe($d, 3); $Co = magasinDe($d, 2);
 verifie('Halle : ses postes, son CA hors TVA, sa part', $H['lu'] && $H['caHt'] === 50000.0 && posteDe($H['vue'], $id['Loyer'])['montant'] === 4800.0 && posteDe($H['vue'], $id['Électricité et gaz'])['ht'] === 1000.0 && $H['vue']['pct'] === 11.6, json_encode($H['vue']['pct'] ?? null));
 verifie('Halle : la ligne « Compta » d’avant le renommage reste hors structure, avec le leasing et le carburant', array_column($H['vue']['hors'], 'id') === [403, 404, 405] && $H['vue']['aRemplir'] === ['Eau', 'Comptable', 'Secrétariat social']);
-verifie('Gosselies : « loyer magasin » ne porte le nom d’aucun poste', array_column($G['vue']['hors'], 'description') === ['loyer magasin'] && $G['vue']['remplis'] === 0);
+verifie('Gosselies : « loyer magasin », au type du poste « Loyer », compte dans ce poste, sous son libellé', array_column($G['vue']['hors'], 'description') === ['parking'] && $G['vue']['remplis'] === 1
+    && posteDe($G['vue'], $id['Loyer'])['montant'] === 5000.0 && posteDe($G['vue'], $id['Loyer'])['autres'] === ['loyer magasin'] && posteDe($H['vue'], $id['Loyer'])['autres'] === []);
 verifie('Corbais : rien de saisi, tout est à remplir', $Co['lu'] && $Co['vue']['remplis'] === 0 && count($Co['vue']['aRemplir']) === 5 && $Co['vue']['pct'] === null);
 verifie('aucune écriture pour lire', ecritures() === []);
 
@@ -245,7 +273,7 @@ cockpit('POST', '/frais-fixes/corriger', ['shop' => 4, 'mois' => $M, 'poste' => 
 verifie('remis au montant du franchisé : plus de correction', !isset(posteDe(magasinDe(cockpit('GET', '/frais-fixes', [], ['mois' => $M]), 4)['vue'], $id['Loyer'])['corrige']));
 $r = cockpit('POST', '/frais-fixes/corriger', ['shop' => 4, 'mois' => $M, 'poste' => $id['Eau'], 'montant' => '120']);
 $e = ecritures();
-verifie('un poste pas rempli : la ligne est créée au 1er du mois, au type et au nom du poste', ($r['fait'] ?? '') === 'cree' && $e[0][1] === 'POST' && $e[0][2] === '/shops/4/costs' && $e[0][3] === ['id_cost' => 2, 'date' => $M . '-01', 'amount' => 120.0, 'description' => 'Eau']);
+verifie('un poste pas rempli : la ligne est créée au 1er du mois, au type et au nom du poste', ($r['fait'] ?? '') === 'cree' && $e[0][1] === 'POST' && $e[0][2] === '/shops/4/costs' && $e[0][3] === ['id_cost' => $tp['Eau'], 'date' => $M . '-01', 'amount' => 120.0, 'description' => 'Eau']);
 $p = posteDe(magasinDe(cockpit('GET', '/frais-fixes', [], ['mois' => $M]), 4)['vue'], $id['Eau']);
 verifie('ce que le siège a rempli se lit « pas rempli » barré', $p['montant'] === 120.0 && array_key_exists('saisi', $p['corrige']) && $p['corrige']['saisi'] === null);
 $r = cockpit('POST', '/frais-fixes/corriger', ['shop' => 4, 'mois' => $M, 'poste' => $id['Eau'], 'montant' => 120]);
@@ -271,7 +299,7 @@ $GLOBALS['panne'] = [];
 echo "\nRattacher une ligne hors structure\n";
 $r = cockpit('POST', '/frais-fixes/rattacher', ['shop' => 4, 'mois' => $M, 'ligne' => 405, 'poste' => $id['Comptable']]);
 $e = ecritures();
-verifie('la ligne prend le nom et le type du poste, son montant et sa date restent', ($r['ok'] ?? false) && count($e) === 1 && $e[0][2] === '/shops/costs/405' && $e[0][3] === ['id_cost' => 4, 'date' => $M . '-01', 'amount' => 300.0, 'description' => 'Comptable'], json_encode($e));
+verifie('la ligne prend le nom et le type du poste, son montant et sa date restent', ($r['ok'] ?? false) && count($e) === 1 && $e[0][2] === '/shops/costs/405' && $e[0][3] === ['id_cost' => $tp['Comptable'], 'date' => $M . '-01', 'amount' => 300.0, 'description' => 'Comptable'], json_encode($e));
 $H = magasinDe(cockpit('GET', '/frais-fixes', [], ['mois' => $M]), 4);
 verifie('elle compte dans le poste et sort du hors structure', posteDe($H['vue'], $id['Comptable'])['montant'] === 300.0 && array_column($H['vue']['hors'], 'id') === [403, 404]);
 verifie('une ligne déjà dans la structure ne se rattache pas', (cockpit('POST', '/frais-fixes/rattacher', ['shop' => 4, 'mois' => $M, 'ligne' => 401, 'poste' => $id['Comptable']])['ok'] ?? null) === false && http_response_code() === 404 && ecritures() === []);
@@ -306,7 +334,7 @@ verifie('aucune trace de la correction du siège, ni des lignes hors structure',
 verifie('le nombre de lignes du mois, pour « Copier du mois précédent »', $T['nLignes'] === 4);
 $r = magasin('poste', ['shop' => 4, 'mois' => $M, 'poste' => $id['Eau'], 'montant' => 113.4]);
 $e = ecritures();
-verifie('le magasin remplit un poste : créé avec SON compte, jamais celui du cockpit', ($r['ok'] ?? false) && count($e) === 1 && $e[0][0] === 'magasin' && $e[0][1] === 'POST' && $e[0][3] === ['id_cost' => 2, 'date' => $M . '-01', 'amount' => 113.4, 'description' => 'Eau'] && ecritures('cockpit') === [], json_encode([$r, $e]));
+verifie('le magasin remplit un poste : créé avec SON compte, jamais celui du cockpit', ($r['ok'] ?? false) && count($e) === 1 && $e[0][0] === 'magasin' && $e[0][1] === 'POST' && $e[0][3] === ['id_cost' => $tp['Eau'], 'date' => $M . '-01', 'amount' => 113.4, 'description' => 'Eau'] && ecritures('cockpit') === [], json_encode([$r, $e]));
 $r = magasin('poste', ['shop' => 4, 'mois' => $M, 'poste' => $id['Eau'], 'montant' => 118]);
 verifie('il le change : la ligne prend le montant', ($r['fait'] ?? '') === 'modifie' && ecritures()[0][1] === 'PATCH' && posteDe(magasin('lire', ['shop' => '4', 'mois' => $M])['structure'], $id['Eau'])['montant'] === 118.0);
 $r = magasin('poste', ['shop' => 4, 'mois' => $M, 'poste' => $id['Eau'], 'montant' => '']);
@@ -330,6 +358,83 @@ foreach ([['ajout', ['shop' => 4, 'nom' => 'Voiture', 'montant' => 100, 'mois' =
 }
 verifie('la ligne 401 n’a pas bougé', $GLOBALS['tfb'][401]['amount'] === 5150.5 && $GLOBALS['tfb'][401]['description'] === 'Loyer');
 
+echo "\nLes postes sont les types de frais de TF Buddy\n";
+$editer = static fn (): array => cockpit('GET', '/frais-fixes')['structure']['edition'];
+$avec = static function (array $E, string ...$noms): array {
+    foreach ($noms as $n) { $E['postes'][] = ['id' => 't' . substr(md5($n), 0, 8), 'groupe' => 'gestion', 'nom' => $n, 'tva' => true, 'taux' => 21, 'retenu' => true]; }
+    return $E;
+};
+$publier = static fn (array $E): array => cockpit('POST', '/frais-fixes/structure/publier', ['structure' => $E]);
+$combien = static fn (string $n): int => count(array_keys($GLOBALS['types'], $n, true));
+$P = ffPubliee(); $nT = count($GLOBALS['types']); $nJ = count($GLOBALS['journal']);
+$GLOBALS['panneType'] = 'refus';
+$r = $publier($avec($editer(), 'Internet'));
+verifie('TF Buddy refuse de créer un type : 502, rien n’est publié, l’ancienne structure reste', ($r['ok'] ?? null) === false && http_response_code() === 502 && str_contains($r['error'], 'REFUS_TEST') && str_contains($r['error'], 'rien n’est publié')
+    && ffPubliee() === $P && ffLire(true)['publie'] === $P && count($GLOBALS['types']) === $nT && count($GLOBALS['journal']) === $nJ, json_encode($r));
+$GLOBALS['panneNom'] = 'Téléphone';
+$r = $publier($avec($editer(), 'Internet', 'Téléphone'));
+verifie('un refus en cours de route : rien n’est publié, ce qui est déjà créé est dit et mis au journal', ($r['ok'] ?? null) === false && http_response_code() === 502 && str_contains($r['error'], 'créés : Internet') && ffPubliee() === $P
+    && $combien('Internet') === 1 && $combien('Téléphone') === 0 && str_contains(end($GLOBALS['journal']), 'publication interrompue'), json_encode($r));
+$GLOBALS['panneType'] = null; $GLOBALS['panneNom'] = null;
+$r = $publier($avec($editer(), 'Internet', 'Téléphone'));
+verifie('à la publication suivante le type déjà créé est repris par son nom, jamais créé deux fois', ($r['ok'] ?? false) && $r['crees'] === ['Téléphone'] && $combien('Internet') === 1 && $combien('Téléphone') === 1
+    && count(array_filter(ecritures(), static fn ($x) => $x[2] === '/costs')) === 1 && $r['postes'] === 7, json_encode($r));
+$GLOBALS['panneType'] = 'muet';
+$r = $publier($avec($editer(), 'Nettoyage'));
+$e = array_values(array_filter($GLOBALS['envois'], static fn ($x) => $x[2] === '/costs'));
+verifie('TF Buddy crée le type sans répondre : la liste relue le retrouve, une seule création', ($r['ok'] ?? false) && $r['crees'] === ['Nettoyage'] && $combien('Nettoyage') === 1
+    && array_column($e, 1) === ['GET', 'POST', 'GET', 'GET'] && array_column(ffPubliee()['postes'], 'type', 'nom')['Nettoyage'] === array_search('Nettoyage', $GLOBALS['types'], true), json_encode([$r, array_column($e, 1)]));
+$GLOBALS['panneType'] = 'sansId';
+$r = $publier($avec($editer(), 'Alarme'));
+verifie('une réponse sans numéro : le type est retrouvé par son nom', ($r['ok'] ?? false) && $combien('Alarme') === 1 && array_column(ffPubliee()['postes'], 'type', 'nom')['Alarme'] === array_search('Alarme', $GLOBALS['types'], true));
+$GLOBALS['panneType'] = null; $GLOBALS['panne'] = ['POST' => 0];
+$P = ffPubliee();
+$r = $publier($avec($editer(), 'Gardiennage'));
+verifie('TF Buddy muet, et rien de créé : incertain (504), rien n’est publié', ($r['incertain'] ?? false) === true && http_response_code() === 504 && ffPubliee() === $P && $combien('Gardiennage') === 0, json_encode($r));
+$GLOBALS['panne'] = ['GET' => 0];
+verifie('TF Buddy ne rend pas ses types : rien n’est publié, rien n’est écrit', ($publier($editer())['ok'] ?? null) === false && http_response_code() === 502 && ecritures() === [] && ffPubliee() === $P);
+$GLOBALS['panne'] = [];
+
+$E = $editer(); $tEau = $tp['Eau'];
+foreach ($E['postes'] as $i => $p) { if ($p['nom'] === 'Eau') { $E['postes'][$i]['nom'] = 'Eau de ville'; } }
+$r = $publier($E);
+$e = ecritures();
+$P = ffPubliee(); $pEau = array_column($P['postes'], null, 'id')[$id['Eau']];
+verifie('un poste renommé renomme son type dans TF Buddy, sans en créer', ($r['ok'] ?? false) && $r['renommes'] === ['Eau → Eau de ville'] && $r['crees'] === [] && count($e) === 1 && $e[0] === ['cockpit', 'PATCH', '/costs/' . $tEau, ['name' => 'Eau de ville']]
+    && $GLOBALS['types'][$tEau] === 'Eau de ville' && $pEau['type'] === $tEau && $pEau['anciens'] === ['eau'] && str_contains(end($GLOBALS['journal']), 'Eau → Eau de ville'), json_encode([$r, $e]));
+$GLOBALS['panneType'] = 'refus';
+$E = $editer();
+foreach ($E['postes'] as $i => $p) { if ($p['nom'] === 'Eau de ville') { $E['postes'][$i]['nom'] = 'Eau courante'; } }
+verifie('TF Buddy refuse le renommage : rien n’est publié', ($publier($E)['ok'] ?? null) === false && http_response_code() === 502 && ffPubliee() === $P && $GLOBALS['types'][$tEau] === 'Eau de ville');
+$GLOBALS['panneType'] = null;
+$E = $editer();
+foreach ($E['postes'] as $i => $p) { if ($p['nom'] === 'Comptable') { $E['postes'][$i]['nom'] = 'Honoraires'; } }
+$r = $publier($E);
+verifie('renommé au nom d’un type qui existe : le poste prend ce type, rien n’est écrit', ($r['ok'] ?? false) && ecritures() === [] && array_column(ffPubliee()['postes'], 'type', 'nom')['Honoraires'] === 4 && $GLOBALS['types'][$tp['Comptable']] === 'Comptable');
+$E = $editer(); $E['postes'][0]['type'] = 3;
+foreach ($E['postes'] as $i => $p) { if ($p['nom'] === 'Carburant') { $E['postes'][$i]['retenu'] = true; $E['postes'][$i]['groupe'] = 'gestion'; $E['postes'][$i]['type'] = 2; } }
+$r = $publier($E);
+$tp2 = array_column(ffPubliee()['postes'], 'type', 'nom');
+verifie('le type envoyé par l’écran ne compte pas : celui du poste est celui de TF Buddy', ($r['ok'] ?? false) && $tp2['Loyer'] === 1 && $r['crees'] === ['Carburant'] && $tp2['Carburant'] === array_search('Carburant', $GLOBALS['types'], true) && $tp2['Carburant'] !== 2, json_encode([$r, $tp2]));
+
+$S = ffPubliee(); $tLoyer = $tp2['Loyer'];
+$GLOBALS['tfb'] = array_filter($GLOBALS['tfb'], static fn ($l) => $l['id_shop'] !== 2);
+$ligne(201, 2, $M, 3000.0, 'bail commercial', $tLoyer); $ligne(202, 2, $M, 150.0, 'Leasing voiture', $tLoyer); $ligne(203, 2, $M, 90.0, 'Secrétariat social', $tLoyer);
+$ligne(204, 2, $M, 40.0, 'eau', $tEau); $ligne(205, 2, $M, 25.0, 'compteur', $tEau); $ligne(206, 2, $M, 12.0, 'divers', 6); $ligne(207, 2, $M, 70.0, '', $tLoyer);
+$Co = magasinDe(cockpit('GET', '/frais-fixes', [], ['mois' => $M]), 2)['vue'];
+verifie('une ligne au type d’un poste compte dans ce poste, quel que soit son libellé', posteDe($Co, $id['Loyer'])['montant'] === 3070.0 && posteDe($Co, $id['Loyer'])['lignes'] === [201, 207] && posteDe($Co, $id['Loyer'])['autres'] === ['bail commercial'], json_encode(posteDe($Co, $id['Loyer'])));
+verifie('le nom d’abord : une ligne au nom d’un autre poste le suit, celle au nom d’un poste pas retenu reste hors structure', posteDe($Co, $id['Secrétariat social'])['montant'] === 90.0 && array_column($Co['hors'], 'id') === [202, 206], json_encode(array_column($Co['hors'], 'id')));
+verifie('l’ancien nom et le type mènent au même poste renommé', posteDe($Co, $id['Eau'])['montant'] === 65.0 && posteDe($Co, $id['Eau'])['nom'] === 'Eau de ville' && posteDe($Co, $id['Eau'])['autres'] === ['eau', 'compteur']);
+$PL = array_column(phLignesPanel(PanelApi::get('/shops/2/costs?period=' . $M)), 'montant', 'cle');
+verifie('le P&L range les lignes comme le cockpit', ($PL['loyer'] ?? null) === 3070.0 && ($PL['eau de ville'] ?? null) === 65.0 && !isset($PL['eau']) && ($PL['secrétariat social'] ?? null) === 90.0 && ($PL['leasing voiture'] ?? null) === 150.0 && ($PL['divers'] ?? null) === 12.0, json_encode($PL));
+$dl = array_column(phDetailLignes(phListeDuMagasin(PanelApi::get('/shops/2/costs?period=' . $M), 2), 2), null, 'id');
+verifie('le dashboard aussi, et le libellé du magasin reste lisible', $dl[201]['poste'] === 'Loyer' && $dl[201]['description'] === 'bail commercial' && $dl[202]['poste'] === 'Leasing voiture' && $dl[207]['poste'] === 'Loyer' && $dl[206]['poste'] === 'divers');
+$r = cockpit('POST', '/frais-fixes/corriger', ['shop' => 2, 'mois' => $M, 'poste' => $id['Loyer'], 'montant' => 3100]);
+$e = ecritures();
+verifie('corriger ce poste : la plus ancienne ligne prend le montant et le nom du poste, l’autre est réunie', ($r['ok'] ?? false) && ($r['reunies'] ?? 0) === 1 && $e[0][2] === '/shops/costs/201' && $e[0][3] === ['id_cost' => $tLoyer, 'date' => $M . '-01', 'amount' => 3100.0, 'description' => 'Loyer']
+    && $e[1][1] === 'DELETE' && $e[1][2] === '/shops/costs/207' && isset($GLOBALS['tfb'][202], $GLOBALS['tfb'][203]), json_encode($e));
+verifie('sans structure publiée, une ligne garde son libellé', (static function () use ($tLoyer) { $g = Db::row('SELECT value FROM ceo_app_setting WHERE key = ?', [FF_CLE])['value']; Db::exec('UPDATE ceo_app_setting SET value = ? WHERE key = ?', ['{}', FF_CLE]); ffLire(true); $n = ffNomDeLigne('bail commercial', $tLoyer, 'Loyer'); Db::exec('UPDATE ceo_app_setting SET value = ? WHERE key = ?', [$g, FF_CLE]); ffLire(true); return $n === 'bail commercial' && ffNomDeLigne('bail commercial', $tLoyer, 'Loyer') === 'Loyer'; })());
+
 echo "\nLes fichiers de l’écran\n";
 $racine = dirname(__DIR__, 2);
 $app = (string) file_get_contents($racine . '/shared/public/assets/js/app.js');
@@ -345,6 +450,9 @@ $db = (string) file_get_contents(__DIR__ . '/../../panel/public/dashboard/dashbo
 verifie('le dashboard montre le formulaire dès qu’une structure est publiée', str_contains($db, 'if (D.structure && window.DashFrais && window.DashFrais.structure) { return frStructure(D, nav, relire); }') && str_contains($fr, 'window.DashFrais = { html, brancher, confirmer, structure };'));
 // Le navigateur émet « change » quand un nouveau dessin ôte un champ en cours de frappe : « 39 » partirait pour « 390 ».
 verifie('un montant part en quittant le champ ou sur Entrée, jamais sur « change »', !preg_match("/data-frsm.{0,400}addEventListener\('change'/s", $fr) && str_contains($fr, "if (!el.isConnected || document.activeElement === el) { return; }") && str_contains($fr, "if (e.key === 'Enter')"));
+$vals = (string) file_get_contents(__DIR__ . '/../public/assets/js/frais-fixes-vals.js'); $gab = (string) file_get_contents(__DIR__ . '/../public/assets/js/frais-fixes-tpl.js');
+verifie('la structure n’a plus de type à choisir : publier dit ce qui sera créé ou renommé dans TF Buddy', !str_contains($gab, 'type de frais dans TF Buddy') && !str_contains($gab, 'poserType') && !str_contains($vals, 'poserType') && !str_contains($gab, 'colspan="7"')
+    && str_contains($vals, 'St.tenus') && str_contains($vals, 'r.crees') && str_contains($vals, 'r.renommes'));
 $css = (string) file_get_contents(__DIR__ . '/../public/assets/css/frais-fixes.css');
 verifie('la feuille du cockpit a son préfixe (frf-), pas celui de la fiche franchisé (ff-)', !preg_match('/(^|[\s,}])\.ff[-{ .]/m', $css) && str_contains($css, '.frf-t{'));
 

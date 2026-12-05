@@ -58,14 +58,10 @@ function valsStructure(app, D, v){
   const types = D.types || [];
   const poste = p => {
     const sur = fn => modifier(N => { const x = N.postes.find(y => y.id === p.id); if (x) { fn(x, N); } });
-    const connu = types.some(t => String(t.id) === String(p.type));
-    return { id: p.id, nom: p.nom, retenu: !!p.retenu, tva: !!p.tva, vu: (p.vu || []).join(', '), sansType: !!p.retenu && p.type == null,
-      types: [{ id: '', nom: '— type —', on: p.type == null }].concat(p.type != null && !connu ? [{ id: String(p.type), nom: 'type n° ' + p.type, on: true }] : [],
-        types.map(t => ({ id: String(t.id), nom: t.nom, on: String(t.id) === String(p.type) }))),
+    return { id: p.id, nom: p.nom, retenu: !!p.retenu, tva: !!p.tva, vu: (p.vu || []).join(', '),
       groupes: (p.groupe ? [] : [{ id: '', nom: '— groupe —', on: true }]).concat(E.groupes.map(g => ({ id: g.id, nom: g.nom, on: g.id === p.groupe }))),
       taux: (D.taux || [0, 6, 12, 21]).map(t => ({ nom: nf(t, 0) + ' %', on: (p.tva ? +p.taux : 0) === +t, choisir: () => sur(x => { x.taux = +t; x.tva = +t > 0; }) })),
       poserNom: e => sur(x => { x.nom = e.target.value; }),
-      poserType: e => sur(x => { x.type = e.target.value === '' ? null : +e.target.value; }),
       poserGroupe: e => sur(x => { x.groupe = e.target.value || null; }),
       retenir: () => sur((x, N) => { x.retenu = true; if (!x.groupe && N.groupes.length) { x.groupe = N.groupes[0].id; } }),
       ecarter: () => sur(x => { x.retenu = false; }),
@@ -74,6 +70,19 @@ function valsStructure(app, D, v){
       retirer: p.retenu ? null : () => modifier(N => { N.postes = N.postes.filter(y => y.id !== p.id); }) };
   };
   const retenus = E.postes.filter(p => p.retenu), ecartes = E.postes.filter(p => !p.retenu);
+  // Ce que publier fera dans TF Buddy (le serveur tranche, sur la liste relue) : un poste dont un type porte déjà le nom
+  // le reprend ; un poste renommé renomme le type qu'il tenait ; les autres créent le leur.
+  const cle = t => String(t == null ? '' : t).trim().replace(/\s+/g, ' ').toLowerCase();
+  const parNom = {}, parId = {}; types.forEach(t => { if (!(cle(t.nom) in parNom)) { parNom[cle(t.nom)] = String(t.id); } parId[String(t.id)] = t.nom; });
+  const tenus = St.tenus || {}, pris = {}, aCreer = [], aRenommer = [];
+  retenus.forEach(p => { if (cle(p.nom) in parNom) { pris[parNom[cle(p.nom)]] = true; } });
+  retenus.forEach(p => {
+    if (!p.nom.trim() || cle(p.nom) in parNom) { return; }
+    const t = tenus[p.id] == null ? null : String(tenus[p.id]);
+    if (t && parId[t] != null && !pris[t]) { pris[t] = true; aRenommer.push(parId[t] + ' → ' + p.nom.trim()); } else { aCreer.push(p.nom.trim()); }
+  });
+  const dansTfb = (aCreer.length ? ' Dans TF Buddy, ' + pl(aCreer.length, 'type') + ' de frais ' + (aCreer.length > 1 ? 'seront créés' : 'sera créé') + ' : ' + aCreer.map(n => '« ' + n + ' »').join(', ') + '.' : '')
+    + (aRenommer.length ? ' ' + (aRenommer.length > 1 ? 'Types renommés' : 'Type renommé') + ' dans TF Buddy : ' + aRenommer.join(', ') + '.' : '');
   const modifiee = !!S.ffS;
   v.structure = {
     groupes: E.groupes.map(g => {
@@ -87,6 +96,7 @@ function valsStructure(app, D, v){
     ecartes: ecartes.map(poste),
     ajouterGroupe: () => modifier(N => { N.groupes.push({ id: idNeuf('g', N.groupes.map(y => y.id)), nom: 'Nouveau groupe', repere: null }); }),
     compte: pl(retenus.length, 'poste') + ' dans la structure' + (ecartes.length ? ', ' + ecartes.length + ' pas retenu' + (ecartes.length > 1 ? 's' : '') : '') + '.',
+    tfb: aCreer.length ? pl(aCreer.length, 'poste') + ' sans type de frais dans TF Buddy : ' + (aCreer.length > 1 ? 'ils seront créés' : 'il sera créé') + ' à la publication.' : (retenus.length ? 'Chaque poste a son type de frais dans TF Buddy.' : ''),
     etat: !St.publiee ? 'Pas encore publiée : les magasins saisissent encore leurs frais librement.'
       : (modifiee || St.brouillon ? 'Modifiée depuis la publication du ' + jour(St.publieLe) + ' : les magasins ont encore la structure d’avant.'
         : 'Publiée le ' + jour(St.publieLe) + (St.publiePar ? ' par ' + St.publiePar : '') + ' : chaque magasin la remplit dans Trésorerie › Frais.'),
@@ -100,8 +110,9 @@ function valsStructure(app, D, v){
     garder: modifiee && !occupe ? () => envoyer(app, 'garder', 'PUT', '/frais-fixes/structure', { structure: E }, (r, ok) => { if (ok) { app.setState({ ffS: null, ffMsg: { cls: 'ok', txt: 'Brouillon gardé. Les magasins ne voient rien tant qu’il n’est pas publié.' } }); } }) : null,
     annuler: modifiee && !occupe ? () => app.setState({ ffS: null, ffMsg: null }) : null,
     publier: (modifiee || St.brouillon || !St.publiee) && retenus.length && !occupe ? () => app.setState({ ffConf: { titre: 'Publier la structure aux magasins ?',
-      texte: 'Dans Trésorerie › Frais, chaque magasin ne pourra plus remplir que ' + (retenus.length > 1 ? 'ces ' + retenus.length + ' postes' : 'ce poste') + '. Ses autres lignes restent dans TF Buddy, hors structure, jusqu’à ce que vous les rattachiez ou les effaciez.',
-      bouton: 'Publier', oui: () => envoyer(app, 'publier', 'POST', '/frais-fixes/structure/publier', { structure: E }, (r, ok) => { if (ok) { app.setState({ ffS: null, ffMsg: { cls: 'ok', txt: 'Structure publiée : ' + pl(r.postes, 'poste') + ' à remplir par magasin.' } }); } }) } }) : null,
+      texte: 'Dans Trésorerie › Frais, chaque magasin ne pourra plus remplir que ' + (retenus.length > 1 ? 'ces ' + retenus.length + ' postes' : 'ce poste') + '. Ses autres lignes restent dans TF Buddy, hors structure, jusqu’à ce que vous les rattachiez ou les effaciez.' + dansTfb,
+      bouton: 'Publier', oui: () => envoyer(app, 'publier', 'POST', '/frais-fixes/structure/publier', { structure: E }, (r, ok) => { if (ok) { app.setState({ ffS: null, ffMsg: { cls: 'ok', txt: 'Structure publiée : ' + pl(r.postes, 'poste') + ' à remplir par magasin.'
+        + ((r.crees || []).length ? ' ' + pl(r.crees.length, 'type') + ' de frais créé' + (r.crees.length > 1 ? 's' : '') + ' dans TF Buddy.' : '') + ((r.renommes || []).length ? ' Renommé' + (r.renommes.length > 1 ? 's' : '') + ' dans TF Buddy : ' + r.renommes.join(', ') + '.' : '') } }); } }) } }) : null,
     publication: S.ffEnvoi === 'publier'
   };
 }
@@ -149,7 +160,7 @@ function valsMagasin(app, D, v, m){
       postes: g.postes.map(p => {
         const C = p.corrige, vide = p.montant == null;
         return { nom: p.nom, vide, tva: tvaTxt(p), ht: vide ? '—' : eur(p.ht), enCours: S.ffEnvoi === 'c' + p.id,
-          note: C ? 'corrigé le ' + jour(C.le) + (C.par ? ' par ' + C.par : '') : '',
+          note: [(p.autres || []).length ? 'dans TF Buddy : ' + p.autres.join(', ') : '', C ? 'corrigé le ' + jour(C.le) + (C.par ? ' par ' + C.par : '') : ''].filter(Boolean).join(' · '),
           saisi: C ? (C.saisi == null ? 'pas rempli' : eur(C.saisi)) : (vide ? 'pas rempli' : eur(p.montant)), barre: !!C, saisiKo: !C && vide,
           val: vide ? '' : nf(p.montant, 2), corr: !!C,
           poser: e => {
