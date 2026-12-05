@@ -30,8 +30,12 @@
   const fE = n => nf(n, 2) + ' €';
   const fD = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) : '—';
   const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const AUJ = () => ymd(new Date());
-  const HEURE = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  // Le jour et l'heure de Bruxelles, pas ceux de l'horloge du poste : une tablette mal réglée ne change ni le jour ni le retrait
+  // proposé (05/12/2026, audit complet, part 1, A8). → { j: 'AAAA-MM-JJ', h: 'HH:MM' }
+  const BXL = t => { const d = t || new Date(); try { const s = d.toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }); if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s)) { return { j: s.slice(0, 10), h: s.slice(11, 16) }; } } catch (e) { /* sans Intl : l'horloge du poste */ }
+    return { j: ymd(d), h: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }; };
+  const AUJ = () => BXL().j;
+  const HEURE = () => BXL().h;
   const decaler = (j, n) => { const d = new Date(j + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
   const pl = (n, un, plusieurs) => n > 1 ? plusieurs : un;
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -123,8 +127,11 @@
       <select class="input prp-h" id="prp-fuseau" aria-label="Fuseau horaire">${fz.map(([k, l]) => `<option value="${esc(k)}"${k === st.coupure.fuseau ? ' selected' : ''}>heure de ${esc(l)}</option>`).join('')}</select>
       <button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="coup-ok"${st.busy ? ' disabled' : ''}>Enregistrer</button><button type="button" class="linklike" data-act="coup-annuler">annuler</button></span>`
       : ` <button type="button" class="linklike" data-act="coup">changer</button>`;
-    const res = `<p class="cai-res"><b>${R.commandes} ${pl(R.commandes, 'commande', 'commandes')}</b> · ${fE(R.montant)} · <b>${R.aPreparer}</b> à préparer
-      (${R.nouvelle} ${pl(R.nouvelle, 'nouvelle', 'nouvelles')}, ${R.production} en production) · ${R.prete} ${pl(R.prete, 'prête', 'prêtes')} · ${R.remise} ${pl(R.remise, 'remise', 'remises')}${R.nonretiree ? ` · <span class="cai-ko">${R.nonretiree} pas ${pl(R.nonretiree, 'retirée', 'retirées')}</span>` : ''}${R.attente ? ` · <span class="cai-att">${R.attente} paiement${R.attente > 1 ? 's' : ''} en attente</span>` : ''}
+    // Le total dit à côté de lui la commande qu'il laisse de côté (paiement en ligne en attente), pour que la Liste (qui la compte) et
+    // la Préparation ne semblent pas se contredire (05/12/2026, audit complet, part 1, B5).
+    const sansAtt = R.attente ? ` <span class="cai-att">(sans ${R.attente} ${pl(R.attente, 'commande', 'commandes')} en attente de paiement)</span>` : '';
+    const res = `<p class="cai-res"><b>${R.commandes} ${pl(R.commandes, 'commande', 'commandes')}</b> · ${fE(R.montant)}${sansAtt} · <b>${R.aPreparer}</b> à préparer
+      (${R.nouvelle} ${pl(R.nouvelle, 'nouvelle', 'nouvelles')}, ${R.production} en production) · ${R.prete} ${pl(R.prete, 'prête', 'prêtes')} · ${R.remise} ${pl(R.remise, 'remise', 'remises')}${R.nonretiree ? ` · <span class="cai-ko">${R.nonretiree} pas ${pl(R.nonretiree, 'retirée', 'retirées')}</span>` : ''}
       <span class="prp-coupure">· ${coup}${G ? coupForm : ''}</span></p>`;
     const q = norm(st.q);
     const L = D.commandes.filter(c => garde(c, st.filtre) && (!st.source || c.canal === st.source)
@@ -232,7 +239,7 @@
   function nouvelleSaisie() {
     const d = st.date >= AUJ() ? st.date : AUJ();
     let h = '';
-    if (d === AUJ()) { const t = new Date(Date.now() + 60 * 60000); h = String(t.getHours()).padStart(2, '0') + ':' + (t.getMinutes() < 30 ? '30' : '00'); if (t.getMinutes() >= 30) { h = String((t.getHours() + 1) % 24).padStart(2, '0') + ':00'; } }
+    if (d === AUJ()) { const t = BXL(new Date(Date.now() + 60 * 60000)), H = +t.h.slice(0, 2), M = +t.h.slice(3, 5); h = M < 30 ? String(H).padStart(2, '0') + ':30' : String((H + 1) % 24).padStart(2, '0') + ':00'; }
     st.saisie = { mode: 'creer', id: null, client: null, cq: '', clients: [], rd: d, rh: h || '10:00', com: '', bon: '', pq: '', cat: null, catErr: null, lignes: [], payee: false };
     st.msg = null; st.ouvert = null; st.geste = null; rendre(); catalogue();
   }
@@ -362,6 +369,8 @@
         const G = st.D.reglages, h = st.coupure.heure;
         if (!/^\d{2}:\d{2}$/.test(h)) { st.msg = { err: 'Une heure, HH:MM.' }; rendre(); break; }
         const z = st.coupure.fuseau || G.fuseau || 'Europe/Brussels';
+        // Rien de changé : la fenêtre se ferme sans écrire dans TF Buddy ni au journal (05/12/2026, audit complet, part 1, A7).
+        if (G.configure && G.heure && h === G.heure && z === (G.fuseau || 'Europe/Brussels')) { st.coupure = null; rendre(); break; }
         ecrire('reglages', { heure: h, fuseau: z, version: G.version }, `Les commandes du lendemain se prennent jusqu’à ${h}${z !== 'Europe/Brussels' ? ' (heure de ' + nomFuseau(z) + ')' : ''}.`, () => { st.coupure = null; });
         break;
       }
