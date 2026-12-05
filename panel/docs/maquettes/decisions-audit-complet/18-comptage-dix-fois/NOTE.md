@@ -1,5 +1,25 @@
 # 18 · Produits › Stock : un comptage dix fois plus grand que le stock attendu
 
+**Codé le 05/12/2026 : tel que proposé, avec le seuil de 100 pièces sans stock attendu (jamais compté, 0 ou négatif),
+validé par Sam (« 18 ok »).**
+- La règle (`COMPTE_FOIS`, `COMPTE_SANS_REPERE`, `panel/public/dashboard/produits.js:309` ; `compteDit` `:311`) : plus de
+  dix fois le stock lu, strictement ; sans repère, dès 100. Le nombre au format français, espaces insécables (`nfi`).
+- La case de `pageStock` (`:340`) porte le libellé en ocre (`.cai-att`), sur deux lignes ; en dessous du seuil, « c’est
+  le nombre compté » comme avant. La saisie (`saisieCompte` `:319`, appelée `:636`) : le libellé suit le nombre ; s'il
+  change, la case se décoche et « Enregistrer » s'éteint.
+- CSS : `panel/public/dashboard/produits.css:20`. Écart avec la maquette : pas de `flex-wrap: nowrap` — à 1440 px la
+  ligne tient comme sur `apres.png` ; sur un écran étroit (1024 px) la saisie se replie comme avant, alors que `nowrap`
+  poussait « Enregistrer » hors de l'écran (vu au banc).
+- Serveur et TF Buddy : rien ne change (la même écriture, `confirme` toujours exigé ; rien de gardé).
+- Tests : `php panel/bin/tests_produits.php` (183, dont 12 « 18 : … », `:525`) — `compteDit` et `saisieCompte` pris tels
+  quels dans `produits.js` et joués par node (30 et 31 pour 3 ; 99 et 100 jamais compté, à 0, négatif ; 0,25 ; la case
+  qui se décoche) ; le serveur refuse toujours sans `confirme`. Captures du code au banc, mêmes cadrages : `code.png`
+  (en stock : 3, 99999999), `code-jamais.png` (jamais compté, 250) —
+  `ETAPE=code node …/18-comptage-dix-fois/capturer.cjs` (y compris un stock attendu de 0 : « 100, pour un stock attendu
+  de 0 ») ; aucune écriture.
+- Reste incertain : les trois derniers points ci-dessous (une pièce entamée à 0,25 ; le serveur accepte toujours
+  99 999 999 une fois la case cochée ; un stock négatif s'écrit « -2 », avec le signe de `toLocaleString`).
+
 **Décision de Sam.** `| 18 | 5 | reste d'A3, comptage dix fois le stock attendu | oui : la case dit le nombre et l'écart |`
 
 **Aujourd'hui** (`avant.png`). Vendre › Produits › Stock, « compter » : `pageStock` (`panel/public/dashboard/produits.js`)
