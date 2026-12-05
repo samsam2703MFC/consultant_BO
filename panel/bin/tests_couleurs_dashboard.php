@@ -34,9 +34,12 @@ const PAGES_FAITES = [
     'Produits', 'Concurrence', 'Fidélité', 'Promotions', 'Frais (Trésorerie)', 'Primes (Mon équipe)', 'Temps morts',
     // Lot 2, 05/12/2026 : peu de presque jetons ; ceux à ΔE > 2 attendent Sam (planche-lot2.png).
     'Assistant IA', 'commun', 'Semaine, Mois, Année', 'Réclamations (Achats)',
+    // Lot 3, 05/12/2026 : Tâches et contrôles, Production, Revue du soir ; ceux à ΔE > 2 attendent Sam (planche-lot3.png).
+    'Tâches et contrôles', 'Production', 'Revue du soir',
 ];
 /** La raison des presque jetons laissés pour Sam. */
 const CCD_SAM = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : montré à Sam sur planche-lot2.png, en attente de sa réponse';
+const CCD_SAM3 = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : montré à Sam sur planche-lot3.png, en attente de sa réponse';
 
 /** Les valeurs gardées exprès, par page : la valeur (hex en capitales, ou rgba(r, g, b, a)) → sa raison. */
 const PERMISES = [
@@ -95,6 +98,55 @@ const PERMISES = [
         '#FF3B4A' => 'le repère rouge du viseur de la caméra, sans jeton',
         '#3ECF6A' => 'le viseur de la caméra quand l’étiquette est lue, sans jeton',
         '#FFD54A' => 'le bouton allumé sur l’image de la caméra (la lampe), sans jeton',
+    ],
+    'Tâches et contrôles' => [
+        '#F0F7F2' => 'le fond vert pâle d’une réussite (tuile faite, pastille faite, bandeau sans écart, constat conforme), sans jeton : d’une autre teinte que --table-head ; --green-soft est transparent, sur le papier du bandeau l’écart se verrait',
+        '#A8B545' => 'le vert-jaune d’une checklist en partie faite, dans le fil en miniature : une identification sans jeton',
+        '#E5B6BC' => 'le rose d’une tâche non faite (fil, pastilles, points, reprise d’un écart) : une identification sans jeton',
+        '#FBF3F4' => 'le fond rose pâle de la pastille « non faite », sans jeton (d’une autre teinte que --table-head)',
+        '#EAD3D7' => 'le bord de la pastille « non faite » : presque --chart-prev (ΔE 0,6), mais ce jeton est réservé aux graphiques ; gardé',
+        '#1F4E8C' => 'le bleu « contrôlé » d’un écart (puce, état, point) : un des bleus que la NOTE compte avec ceux des canaux ; il suit la décision du bleu (--canal-web) au lot Opérationnel',
+        '#F6FAF7' => 'le fond du bandeau « tout est repris » : ' . CCD_SAM3 . ' (--table-head, ΔE 2,8)',
+        '#FBE3E6' => 'le fond de la gravité « majeure » : ' . CCD_SAM3 . ' (--stop-soft, ΔE 3,3)',
+        '#E8B4BB' => 'le liseré de la gravité « majeure » et d’un écart à reprendre, un rose sans jeton',
+        '#E8C9A0' => 'le liseré de la gravité « mineure », sans jeton (ΔE 9 de --prize-soft)',
+        '#E8EEF8' => 'le fond de l’état « contrôlé » d’un écart : ' . CCD_SAM3 . ' (--chart-goal-soft, ΔE 3, un jeton d’identification)',
+        'rgba(34, 34, 34, 0.03)' => 'le survol d’une ligne d’écart : le gris des filets du système (34, 34, 34, celui de --row-line) à 3 % ; --table-head, le survol du système, est à ΔE 2,1',
+        'rgba(22, 18, 14, 0.94)' => 'le fond de la loupe d’une photo : ' . CCD_SAM3 . ' (l’encre à 94 %, ΔE 2,5 à 2,8)',
+        '#0D0B09' => 'le fond de la loupe au téléphone : ' . CCD_SAM3 . ' (--ink, ΔE 4)',
+        'rgba(0, 0, 0, 0.6)' => 'l’ombre du titre posé sur la photo, au téléphone : gardée (Sam : les textes sur photo gardent leur ombre)',
+        '#DDD3C6' => 'la ligne et le rond de la frise des contrôles : ' . CCD_SAM3 . ' (--line, ΔE 3,8) ; aucun script n’écrit .cqf-x ni .cqf-d, règles sans doute mortes',
+        '#B9AD9F' => 'le pointillé d’une photo facultative : ' . CCD_SAM3 . ' (--faint, ΔE 3,1)',
+    ],
+    'Production' => [
+        '#F8E3E5' => 'le fond d’un message d’échec et de « Recuire » : ' . CCD_SAM3 . ' (--stop-soft, ΔE 2,8)',
+        '#7A4A12' => 'la cuisson 1 (bord de sa tuile, son étiquette, les barres de sa période) : l’identification d’une cuisson, sans jeton',
+        '#F08A2C' => 'le bord de la tuile de la cuisson 2 : identification',
+        '#1F5F8B' => 'la cuisson 3 (bord, texte de l’étiquette) : identification ; le bleu du canal Click & collect, sans en être un',
+        '#5C5247' => 'la cuisson 4 (bord, texte de l’étiquette) : identification ; presque --muted-2 (ΔE 4,1), montré sur planche-lot3.png, gardé (recommandé)',
+        '#2D7A3E' => 'le bord de la tuile de la cuisson 5 : identification',
+        '#F1E4D2' => 'le fond de l’étiquette de la cuisson 1 : identification ; presque --prize-soft (ΔE 2,6), montré sur planche-lot3.png, gardé (recommandé)',
+        '#FDEBD8' => 'le fond de l’étiquette de la cuisson 2 : identification ; presque --prize-soft (ΔE 3,4), montré sur planche-lot3.png, gardé (recommandé)',
+        '#B15D12' => 'le texte de l’étiquette de la cuisson 2 : identification',
+        '#E2EEF7' => 'le fond de l’étiquette de la cuisson 3 : identification ; presque --chart-goal-soft (ΔE 0,9), un jeton réservé aux graphiques : gardé',
+        '#E7E3DE' => 'le fond de l’étiquette de la cuisson 4 : identification ; presque --line (ΔE 1,6), le jeton des filets pour un fond : gardé',
+        '#D9D1C6' => 'les barres de la prévision heure par heure : ' . CCD_SAM3 . ' (--line, ΔE 3,7)',
+        '#EEF6F0' => 'le fond vert pâle de l’alerte « rien à recuire », sans jeton',
+        '#FDF3F4' => 'le fond rose pâle de l’heure en cours, sans jeton',
+    ],
+    'Revue du soir' => [
+        '#2D7A3E' => 'le vert d’une tâche faite (texte, rond, bord) : sans jeton, à ΔE 5,1 de --green ; montré à Sam sur planche-lot3.png (« aussi à voir »)',
+        'rgba(45, 122, 62, 0.12)' => 'le fond du même vert, à 12 % : il suit le vert',
+        '#F2D268' => 'l’or du mot « en cours » sur le bouton sombre de la revue, sans jeton',
+        '#2E2924' => 'le survol du bouton sombre de la revue, sans jeton (ΔE 5,3 de --ink)',
+        'rgba(0, 0, 0, 0.35)' => 'l’ombre portée du cadre de téléphone de la revue : gardée (Sam)',
+        '#B45309' => 'l’orange d’une réponse à surveiller, sans jeton (le même qu’à Semaine, Mois, Année)',
+        '#C0182B' => 'le rouge d’une tâche pas faite et d’une erreur : ' . CCD_SAM3 . ' (--stop, ΔE 7,6 ; --danger pour l’erreur, ΔE 4,8)',
+        'rgba(192, 24, 43, 0.18)' => 'le filet d’une tâche pas faite, le même rouge à 18 % : ' . CCD_SAM3 . ' (--stop à 18 %, ΔE 3,9)',
+        '#FDF4F5' => 'le fond rose pâle d’une checklist pas finie, sans jeton (d’une autre teinte que --paper)',
+        '#FBE9EB' => 'le fond d’un message d’erreur : ' . CCD_SAM3 . ' (--stop-soft, ΔE 3,5)',
+        '#7FB08A' => 'le rond « fait, pas coché », un vert pâle sans jeton',
+        '#C9BFB2' => 'les trois points d’attente : ' . CCD_SAM3 . ' (--faint, ΔE 4,1)',
     ],
 ];
 

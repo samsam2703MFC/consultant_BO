@@ -386,8 +386,9 @@ verifie('27 : l’état par un point de 8 px (--stop, --prize, --green), aucun p
     str_contains($dcss, ".tj-f.ko::before,.tj-f.wa::before,.tj-f.ok::before{content:'';width:8px;height:8px;border-radius:50%;flex:none}")
     && str_contains($dcss, '.tj-f.ko::before{background:var(--stop)}.tj-f.wa::before{background:var(--prize)}.tj-f.ok::before{background:var(--green)}')
     && !str_contains($dcss, '.tj-f.mu::before') && !str_contains($dcss, '.tj-f::before'));
+// Le fond à peine teinté s'écrit --accent-soft depuis la décision 24 (lot 3, 05/12/2026) : rgba(141, 29, 44, 0.05), le même rendu.
 verifie('27 : le filtre choisi en liseré bordeaux sur fond à peine teinté, jamais en blanc sur aplat',
-    str_contains($dcss, '.tj-f.on{background:rgba(141,29,44,.05);border-color:var(--accent);color:var(--accent)}') && !preg_match('/\.tj-f\.on[^{]*\{[^}]*color:\s*#fff/', $dcss));
+    str_contains($dcss, '.tj-f.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}') && !preg_match('/\.tj-f\.on[^{]*\{[^}]*color:\s*#fff/', $dcss));
 verifie('27 : le markup des filtres ne change pas', str_contains($djs, 'const filtre = (v, lib, cls) => `<button type="button" class="tj-f ${cls}${S.tjF === v ? \' on\' : \'\'}" data-tjf="${v}">${lib}</button>`;'));
 
 echo "L'écran (lecture du code de personnel.js : 05/12/2026, audit complet, part 2)\n";
