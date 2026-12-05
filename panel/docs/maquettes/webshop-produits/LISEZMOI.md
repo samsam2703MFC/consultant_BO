@@ -134,12 +134,19 @@ Buddy) »).
 | La forme de l'état par magasin, en production | lecture seule depuis le serveur (`tools/essai_vente_magasin.php`, mode `essai`) | une ligne par magasin, `sale_enabled` |
 | Le serveur du cockpit | `php panel/bin/tests_boutique_produits.php` : un TF Buddy simulé qui tient l'état des quatre magasins, le bon et le fautif | 75 vérifications |
 | Les gestes dans la page | `node panel/docs/maquettes/webshop-produits/capturer-code.cjs`, au banc | 17 vérifications : un seul envoi, un seul PATCH, le magasin 3 seul |
+| L'écriture réelle, en production | l'essai `ECRIRE` du 05/12/2026 (ci-dessous) | Gosselies seul coupé, les trois autres inchangés ; tout remis |
 | Le reste du dashboard | les 63 suites `panel/bin/tests_*.php`, `tests_noms_globaux`, `test_chargement` | aucune en échec |
 
-**Ce que seul un essai réel peut dire** : que le TF Buddy de production fait bien ce que dit son contrat, et qu'il
-accepte l'écriture et la lecture de l'état avec le compte d'un magasin. L'essai est prêt
-(`.github/workflows/essai-vente-magasin.yml`, mode `ECRIRE` : couper un produit dans un magasin, relire les quatre, le
-remettre, relire) ; il écrit dans TF Buddy, il attend l'accord de Sam.
+**L'essai réel** (05/12/2026, avec l'accord de Sam : « essai réel puis en ligne ») :
+`.github/workflows/essai-vente-magasin.yml`, mode `ECRIRE`, depuis le serveur du cockpit, compte du réseau. « Cassonade -
+Portion » (n° 6700159), en vente dans les quatre magasins, coupé à Gosselies puis remis. Pendant : Gosselies à
+`sale_enabled 0` et sorti de sa liste, son prix, son maximum et son stock inchangés ; Corbais, Halle et Sombreffe à
+`sale_enabled 1`, dans leur liste, prix, maximum et stock inchangés (« ISOLATION : OK »). Après : les quatre magasins
+comme avant (« RETOUR : OK »). Deux `PATCH`, deux réponses 204.
+
+**Pas encore vu en production** : la même écriture faite avec le compte TF Buddy d'un magasin (l'essai a pris le compte
+du réseau ; seul un magasin connecté a ce jeton). Si TF Buddy la refuse à un magasin, rien ne change nulle part et
+l'écran le dit ; le premier retrait d'un franchisé le montrera.
 
 | Capture | |
 |---|---|

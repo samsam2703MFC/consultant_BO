@@ -295,7 +295,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`id`, `vendre`, `confirme`). Pas au téléphone. Tests : `php bin/tests_boutique_produits.php` (un TF Buddy simulé qui
   tient l'état des quatre magasins, le fautif compris) ; les gestes au banc : `node
   docs/maquettes/webshop-produits/capturer-code.cjs`, captures `code-*.png` ; l'essai réel sur le serveur :
-  `tools/essai_vente_magasin.php` (`.github/workflows/essai-vente-magasin.yml`).
+  `tools/essai_vente_magasin.php` (`.github/workflows/essai-vente-magasin.yml`), fait le 05/12/2026 avec le compte du
+  réseau : Gosselies seul coupé, les trois autres inchangés, tout remis. Pas encore vu : la même écriture au compte d'un
+  magasin (refusée, rien ne change ; l'écran le dit).
 - **Mon marketing · Campagnes locales et Mon catalogue · Supports marketing** (`src/campagnes_tfb.php`,
   `public/dashboard/campagnes.js` + `.css`, 03/12/2026, module 10 du transfert, « fais tout » ; `docs/maquettes/campagnes-tfb`) :
   les campagnes de la franchise du panel TF Buddy en onglet de Mon marketing (`?mk=campagnes`) — liste, fiche (cadrage,
