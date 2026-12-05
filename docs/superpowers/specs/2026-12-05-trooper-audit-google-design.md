@@ -170,17 +170,20 @@ Approche choisie par Sam : **A**. Trooper rédige l'audit dans son chat, et le s
 - Les trois actions : corriger la fiche, publier des posts, répondre aux avis.
 - L'approche A.
 
-## Question ouverte (à Sam)
+## « Créer ce post » : les deux (décision de Sam, 05/12/2026)
 
-**« Créer ce post » : quel post ?** Trooper ne prépare que des posts Facebook et Instagram, et le module ne publie
-rien sur Google. Or le classement mesuré est celui de Google Maps, qu'un post Facebook ou Instagram ne fait pas monter
-directement. Le vrai levier, d'après la maquette Visibilité Google, c'est ce qui est sur la fiche : ses produits et
-ses actualités.
+Trooper ne prépare que des posts Facebook et Instagram, et le module ne publie rien sur Google. Or le classement mesuré
+est celui de Google Maps, qu'un post Facebook ou Instagram ne fait pas monter directement. Le vrai levier, d'après la
+maquette Visibilité Google, c'est ce qui est sur la fiche : ses produits et ses actualités.
 
-Les choix :
-- un post Facebook / Instagram, formulé sans promesse de classement ;
-- un texte court à coller dans « Ajouter une actualité » de la fiche Google, avec un bouton « Copier » ;
-- les deux.
+Sam a choisi **les deux**. Chaque ligne du Classement qui appelle une action porte deux boutons :
+- **Créer ce post** : l'agent Trooper s'ouvre avec l'idée remplie, et le post Facebook / Instagram suit les règles
+  habituelles. L'idée ne promet aucun gain de classement.
+- **Copier pour Google** : un texte court qui reprend le mot de la recherche (« koekebrood »…) et les produits en vente.
+  Trooper l'écrit pendant l'audit (champ `google` de chaque action dans `rendre_audit`, 750 caractères au plus, sans
+  lien). Le bouton le copie et dit où le coller : « Ajouter une actualité » de la fiche, ouverte par `fiche.lien`.
+  Son début s'affiche sous la ligne. Sans Trooper (injoignable, budget épuisé), il n'y a pas de texte pour Google, et
+  pas de bouton.
 
 ## Décisions prises en relisant le code (à vérifier par Sam)
 

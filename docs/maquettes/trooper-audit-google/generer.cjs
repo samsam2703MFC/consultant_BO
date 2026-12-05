@@ -56,9 +56,9 @@ async function ouvrir(b) {
         + L('Horaires absents du site', 'atelierby.be ne publie pas les horaires de Halle.', '', reseau))}
       ${bloc('Classement', 'Tu tiens bien « bakkerij Halle ». Les cougnous et les broodjes, pas encore.',
         L('« bakkerij Halle » : 3<sup>e</sup>', '', 'ok', '')
-        + L('« koekebrood Halle » : 9<sup>e</sup>', 'était 12<sup>e</sup> au relevé d’avant', 'ko', btn('Créer ce post'))
-        + L('« broodjes Halle » : 11<sup>e</sup>', '', 'ko', btn('Créer ce post'))
-        + L('« broodjeszaak Halle » : pas dans les 20 premiers', '', 'ko', btn('Créer ce post'))
+        + L('« koekebrood Halle » : 9<sup>e</sup>', 'était 12<sup>e</sup> au relevé d’avant<br><i>Pour Google : « Notre koekebrood est là jusqu’au 31/01, au beurre et au sucre perlé. 4 achetés, le 5e offert… »</i>', 'ko', btn('Créer ce post') + ' ' + btn('Copier pour Google'))
+        + L('« broodjes Halle » : 11<sup>e</sup>', '<i>Pour Google : « Broodjes belegd elke ochtend vers, Pistolet à l’Ancienne… »</i>', 'ko', btn('Créer ce post') + ' ' + btn('Copier pour Google'))
+        + L('« broodjeszaak Halle » : pas dans les 20 premiers', '<i>Pour Google : « Uw broodjeszaak in Halle : … »</i>', 'ko', btn('Créer ce post') + ' ' + btn('Copier pour Google'))
         + L('« driekoningentaart Halle » : 4<sup>e</sup>', '', 'ok', ''))}
       ${bloc('Avis', avis.note < avis.cible ? 'Ta note est un peu sous la cible du réseau. Un avis négatif attend : le réseau s’en occupe. Pour remonter, demande des avis à tes habitués.' : 'Ta note tient la cible du réseau.',
         L(`${v(avis.note)} ★ sur ${avis.n} avis`, `cible du réseau : ${v(avis.cible)}`, avis.note < avis.cible ? 'ko' : 'ok', '')
