@@ -9803,7 +9803,9 @@
     box.querySelectorAll('[data-fong]').forEach(b => b.addEventListener('click', () => { S.fiche.onglet = +b.dataset.fong; S.fiche.tip = null; ficheRendre(); }));
     box.querySelectorAll('[data-fmois]').forEach(b => b.addEventListener('click', () => { S.fiche.mois = +b.dataset.fmois; ficheLire(); ficheRendre(); }));
     // Le prix de vente de l'onglet « Recette & marge » : tapé ou par pas de 5 centimes ; il recalcule la pièce.
-    const prixEnc = F.q > 0 && F.v != null ? F.v / F.q : null;
+    // Sans vente ce jour (fiche ouverte depuis Produits › Développement) : le prix HT du catalogue, comme ficheRecette ; jamais
+    // 0, que « + » et « − » menaient à 0,05 € (05/12/2026, audit complet, part 5, B3).
+    const prixEnc = F.q > 0 && F.v != null ? F.v / F.q : (F.p > 0 ? F.p : null);
     const simA = (v, saisie) => { S.fiche.simPrix = v > 0 && (prixEnc == null || Math.abs(v - prixEnc) >= 0.005) ? Math.round(v * 100) / 100 : null; if (saisie != null) { S.fiche.simSaisie = saisie; } else { delete S.fiche.simSaisie; } ficheRendre(); };
     const refocus = (sel, pos) => { const n = document.querySelector('#db-fiche ' + sel); if (n) { n.focus(); if (pos != null) { try { n.setSelectionRange(pos, pos); } catch (e) { /* champ sans sélection */ } } } };
     box.querySelectorAll('[data-fmat]').forEach(tr => {
@@ -9814,7 +9816,7 @@
     box.querySelectorAll('[data-fmatrelire]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); ficheLireMatiere(b.dataset.fmatrelire, true); ficheRendre(); }));
     box.querySelectorAll('[data-fsimx]').forEach(b => b.addEventListener('click', () => simA(null)));
     box.querySelectorAll('[data-fadapt]').forEach(b => b.addEventListener('click', () => ficheAdapterAgir(b.dataset.fadapt)));
-    box.querySelectorAll('[data-fsimpas]').forEach(b => b.addEventListener('click', () => { simA(Math.max(0.05, (S.fiche.simPrix != null ? S.fiche.simPrix : (prixEnc || 0)) + +b.dataset.fsimpas)); refocus(`[data-fsimpas="${b.dataset.fsimpas}"]`); }));
+    box.querySelectorAll('[data-fsimpas]').forEach(b => b.addEventListener('click', () => { const base = S.fiche.simPrix != null ? S.fiche.simPrix : prixEnc; if (base == null) { return; } simA(Math.max(0.05, base + +b.dataset.fsimpas)); refocus(`[data-fsimpas="${b.dataset.fsimpas}"]`); }));
     const inp = box.querySelector('[data-fsiminput]');
     if (inp) {
       const lire = () => parseFloat(String(inp.value).replace(/\s/g, '').replace(',', '.'));
@@ -9822,7 +9824,7 @@
       inp.addEventListener('blur', () => { if (ficheEnRendu || !inp.isConnected || !S.fiche) { return; } const v = lire(); simA(v > 0 ? v : (S.fiche.simPrix != null ? S.fiche.simPrix : prixEnc)); });
       inp.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
-        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = lire(); simA(Math.max(0.05, (v > 0 ? v : (prixEnc || 0)) + (e.key === 'ArrowUp' ? 0.05 : -0.05))); refocus('[data-fsiminput]'); const n = document.querySelector('#db-fiche [data-fsiminput]'); if (n) { n.select(); } }
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = lire(), base = v > 0 ? v : prixEnc; if (base == null) { return; } simA(Math.max(0.05, base + (e.key === 'ArrowUp' ? 0.05 : -0.05))); refocus('[data-fsiminput]'); const n = document.querySelector('#db-fiche [data-fsiminput]'); if (n) { n.select(); } }
       });
     }
     ficheEnRendu = false;
