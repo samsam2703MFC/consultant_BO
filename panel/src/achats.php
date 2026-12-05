@@ -63,6 +63,9 @@ const ACH_ERREURS = [
 /** Les langues d'un contact fournisseur que TF Buddy connaît (une autre y devient `fr`). */
 const ACH_LANGUES = ['fr', 'nl', 'en', 'pl'];
 const ACH_TYPES_PDF = ['commande', 'demande', 'inventaire', 'tarif', 'complement', 'fournisseur'];
+/** Les documents du fournisseur (`supplier-fulfillment/documents`), en français : à l'écran et dans le nom du fichier ; un type
+ * inconnu reste « Document » (05/12/2026, audit complet, part 7, B13 et A5). */
+const ACH_DOCS_FOURNISSEUR = ['DELIVERY_NOTE' => 'Bon de livraison', 'INVOICE_PROFORMA' => 'Facture pro forma', 'INVOICE' => 'Facture', 'CMR' => 'CMR'];
 /** Les familles d'unités de la livraison libre (tfb-panel manual_open_delivery) : une matière se reçoit dans une unité de sa famille. */
 const ACH_UNITES = ['kg' => 'masse', 'g' => 'masse', 'l' => 'volume', 'lt' => 'volume', 'ml' => 'volume', 'szt' => 'piece', 'pcs' => 'piece', 'pc' => 'piece', 'pièce' => 'piece', 'piece' => 'piece', 'st' => 'piece'];
 /** Les unités où le prix géré du réseau (par gramme, par millilitre) se multiplie par 1 000 (delivery.view.php). */
@@ -698,7 +701,10 @@ function achExecution(array $f, ?array $docs, ?array $cmr): array
         'transport' => $t === null ? null : ['transporteur' => achTxt($t['carrier_name'] ?? $t['carrier'] ?? '', 120), 'chauffeur' => achTxt($t['carrier_driver_name'] ?? '', 80),
             'plaque' => achTxt($t['vehicle_registration_number'] ?? '', 30), 'enlevement' => substr((string) ($t['planned_pickup_date'] ?? ''), 0, 10),
             'livraison' => substr((string) ($t['planned_delivery_date'] ?? ''), 0, 10), 'consignes' => achTxt($t['instructions'] ?? '', 300)],
-        'documents' => array_values(array_map(static fn ($d) => ['id' => (int) ($d['id'] ?? 0), 'type' => achTxt($d['type'] ?? '', 40), 'numero' => achTxt($d['number'] ?? '', 60),
+        // `document_type` / `document_number` : les noms que lit le panel TF Buddy (order/pending.view.php) ; `nom` : le type en
+        // français (05/12/2026, audit complet, part 7, B13).
+        'documents' => array_values(array_map(static fn ($d) => ['id' => (int) ($d['id'] ?? 0), 'type' => achTxt($d['type'] ?? $d['document_type'] ?? '', 40), 'numero' => achTxt($d['number'] ?? $d['document_number'] ?? '', 60),
+            'nom' => ACH_DOCS_FOURNISSEUR[strtoupper(achTxt($d['type'] ?? $d['document_type'] ?? '', 40))] ?? 'Document',
             'le' => substr((string) ($d['created_at'] ?? ''), 0, 10)], array_filter(achListe($docs), static fn ($d) => (int) ($d['id'] ?? 0) > 0))),
         'cmr' => $cmr === null ? null : ['statut' => strtoupper(achTxt($cmr['status'] ?? '', 30)), 'manque' => array_values(array_map(static fn ($x) => achTxt($x, 120), array_filter((array) ($cmr['missing'] ?? []), 'is_scalar')))]];
 }
@@ -1315,6 +1321,32 @@ function achReclamationsDe($d, int $shop): array
  * panel/src/doc_magasin.php), composée depuis ce que TF Buddy donne : le bon de commande au fournisseur, la demande
  * d'achat, l'inventaire compté, le tarif d'un fournisseur (`id` : le fournisseur). `original=1` sert l'original TF Buddy.
  */
+/**
+ * Le refus d'un document : [code HTTP, message]. Ce que le compte du magasin ne trouve pas (404) est « introuvable » (404),
+ * et non le refus du compte consultant essayé ensuite (« HTTP 403 : SHOP_TOKEN_REQUIRED ») ; une chose lue qui n'est pas
+ * au magasin, 404 ; un autre refus, 403 et son motif (05/12/2026, audit complet, part 7, B9).
+ */
+function achRefusDocument(?array $d, array $r, string $chemin, string $quoi): array
+{
+    if ($d === null && !empty($r['refus']) && tfaAvecMagasin()) {
+        $m = tfaMagasin('GET', $chemin, null, 20);
+        if ($m !== null && (int) $m['code'] === 404) { return [404, $quoi . ' introuvable pour ce magasin']; }
+    }
+    return [$d === null && !empty($r['refus']) ? 403 : 404, $d === null ? pclMotif($r) : 'ce document n’est pas celui du magasin'];
+}
+
+/**
+ * Le nom du fichier d'un document du fournisseur : « Bon-de-livraison_BL-2026-1203 » quand TF Buddy donne son type et son
+ * numéro, sinon « Document-fournisseur_<commande>_<id> » ; le CMR, « CMR_<commande> » (05/12/2026, audit complet, part 7, A5).
+ */
+function achNomDocFournisseur(?array $x, string $cle, string $doc): string
+{
+    if ($doc === 'cmr') { return dmFichier('CMR', $cle); }
+    $nom = ACH_DOCS_FOURNISSEUR[strtoupper(achTxt($x['type'] ?? $x['document_type'] ?? '', 40))] ?? 'Document-fournisseur';
+    $num = achTxt($x['number'] ?? $x['document_number'] ?? '', 60);
+    return $num !== '' ? dmFichier($nom, $num) : dmFichier($nom, $cle, $doc);
+}
+
 function ep_achats_document(): void
 {
     $json = static function (int $code, string $msg): void {
@@ -1337,20 +1369,22 @@ function ep_achats_document(): void
         if (!preg_match('/^(\d{1,12}|cmr)$/', $doc)) { $json(400, 'document inconnu'); }
         [$d, $r] = achLire('/orders/' . $id, 20);
         $o = achObjet($d);
-        if (!achAMoi($o, $shop)) { $json($d === null && !empty($r['refus']) ? 403 : 404, $d === null ? pclMotif($r) : 'ce document n’est pas celui du magasin'); }
+        if (!achAMoi($o, $shop)) { $json(...achRefusDocument($d, $r, '/orders/' . $id, 'commande')); }
         $base = '/shops/' . $shop . '/orders/' . $id . '/supplier-fulfillment/documents';
+        $x = null;
         if ($doc !== 'cmr') {
             [$L] = achLire($base, 20);
-            if (!in_array((int) $doc, array_map(static fn ($x) => (int) ($x['id'] ?? 0), achListe($L)), true)) { $json(404, 'ce document n’est pas celui de la commande'); }
+            $x = array_values(array_filter(achListe($L), static fn ($x) => (int) ($x['id'] ?? 0) === (int) $doc))[0] ?? null;
+            if ($x === null) { $json(404, 'ce document n’est pas celui de la commande'); }
         }
-        dmOriginal($base . '/' . $doc, dmFichier($doc === 'cmr' ? 'CMR' : 'Document-fournisseur', (string) ($o['order_key'] ?? '') ?: (string) $id, $doc === 'cmr' ? '' : $doc));
+        dmOriginal($base . '/' . $doc, achNomDocFournisseur($x, (string) ($o['order_key'] ?? '') ?: (string) $id, $doc));
     }
     $verif = ['commande' => '/orders/' . $id . '?include=products', 'demande' => '/material-requisitions/' . $id, 'inventaire' => '/stocktakings/' . $id . '?include=items,summary'][$type] ?? null;
     $o = null;
     if ($verif !== null) {
         [$d, $r] = achLire($verif, 20);
         $o = achObjet($d);
-        if (!achAMoi($o, $shop)) { $json($d === null && !empty($r['refus']) ? 403 : 404, $d === null ? pclMotif($r) : 'ce document n’est pas celui du magasin'); }
+        if (!achAMoi($o, $shop)) { $json(...achRefusDocument($d, $r, $verif, ['commande' => 'commande', 'demande' => 'demande d’achat', 'inventaire' => 'inventaire'][$type])); }
     }
     $chemin = ['commande' => '/orders/' . $id . '/document', 'demande' => '/material-requisitions/' . $id . '/document',
         'inventaire' => '/materials/stocktakings/' . $id . '/document', 'tarif' => '/shops/' . $shop . '/material-suppliers/' . $id . '/price-lists/pdf'][$type];
@@ -1438,8 +1472,8 @@ function achDocDemande(array $o, array $inventaire, array $m): ?array
     $statuts = ['PENDING' => 'en attente', 'REALISED' => 'commandée', 'REJECTED' => 'refusée', 'CANCELLED' => 'annulée'];
     $fin = $dm['debut'] !== '' && $dm['jours'] > 0 ? date('Y-m-d', strtotime($dm['debut'] . ' +' . ($dm['jours'] - 1) . ' days')) : '';
     $corps = dmRefs([['Demande', 'n° ' . $dm['id']], ['Faite le', dmDate(substr($dm['le'], 0, 10))], ['Par', $dm['par']],
-            ['Période', $dm['debut'] !== '' ? dmDate($dm['debut']) . ($fin !== '' ? ' → ' . dmDate($fin) : '') : ''], ['État', $statuts[$dm['statut']] ?? mb_strtolower($dm['statut'])]])
-        . dmTuiles([['Matières', (string) array_sum(array_map('count', $P))], ['Ventes prévues', $dm['ventes'] > 0 ? (string) $dm['ventes'] : ''],
+            ['Période', $dm['debut'] !== '' ? ($fin !== '' ? 'du ' : '') . dmDate($dm['debut']) . ($fin !== '' ? ' au ' . dmDate($fin) : '') : ''], /* « au » : Gotham n'a pas « → » (05/12/2026, audit complet, part 4, D2) */ ['État', $statuts[$dm['statut']] ?? mb_strtolower($dm['statut'])]])
+        . dmTuiles([['Matières', (string) array_sum(array_map('count', $P))], ['Ventes prévues', $dm['ventes'] > 0 ? dmPct((float) $dm['ventes'], 0) : ''],   // « 120 % » (05/12/2026, audit complet, part 7, B14)
             ['Valeur estimée', $dm['valeur'] !== null ? dmEur($dm['valeur']) : '', null, 'HT']])
         . dmTable([['Matière', '', null], ['En stock', 'num', 24], ['À commander', 'num', 26], ['Unité', '', 18]], $R)
         . dmNote('Stock tel que TF Buddy le tient à l’édition. Une demande d’achat devient une commande au fournisseur au dashboard, Achats › Commandes.');
@@ -1670,7 +1704,11 @@ function wr_achats(string $action): array
             if ($id <= 0) { return $mal('commande manquante'); }
             if ($emp === null) { return achSansMagasin('réceptionner une commande'); }
             $quand = trim((string) ($b['quand'] ?? ''));
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $quand)) { $quand = date('Y-m-d\TH:i'); }
+            // L'heure du magasin (Europe/Brussels, celle du champ du navigateur), et pas de date future : TF Buddy la prenait
+            // (05/12/2026, audit complet, part 7, B12). Dix minutes de marge pour une horloge qui avance.
+            $ici = new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels'));
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $quand)) { $quand = $ici->format('Y-m-d\TH:i'); }
+            elseif ($quand > $ici->modify('+10 minutes')->format('Y-m-d\TH:i')) { return $mal('la date de livraison est dans le futur : mettez le jour et l’heure où la commande est arrivée', 422); }
             [$o, $L, $r] = achCommandeEnRoute($shop, $id);
             if ($o === null) { return $r['code'] >= 200 && $r['code'] < 300 ? $mal('cette commande n’est pas celle du magasin') : achEchec($r, 'la lecture de la commande'); }
             if ($L === []) { return $mal('cette commande n’a rien en route'); }

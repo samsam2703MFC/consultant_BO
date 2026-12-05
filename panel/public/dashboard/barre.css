@@ -3,22 +3,30 @@
  * du texte dit l'état (bordeaux : à lire, urgent ; ocre : important ; vert : bonne nouvelle). */
 .bar-place, .bar { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; }
 .db-nav--rail .bar { order: 5; }
+/* Trois alertes ne font plus déborder la barre (05/12/2026, audit complet, part 9, B6) : la barre ne dépasse pas sa ligne,
+ * les alertes passent à la ligne entre elles, à droite ; les deux boutons restent en place. */
+.bar { max-width: 100%; min-width: 0; }
+.bar-als { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; column-gap: 12px; row-gap: 2px; min-width: 0; flex: 0 1 auto; }
+.bar-als .bar-alerte { white-space: normal; text-align: right; }
 .bar-b { box-sizing: border-box; height: 38px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink);
   display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 12.5px; cursor: pointer; }
-.bar-b svg { width: 16px; height: 16px; color: #5c5852; }
-.bar-b:hover, .bar-b.on { border-color: #cfc6ba; background: var(--paper, #f7f3ed); }
-.bar-b:focus-visible { outline: 2px solid var(--prize-ink); outline-offset: 1px; }
-.bar-n { font-weight: 600; color: var(--stop); }
+.bar-b svg { width: 16px; height: 16px; color: var(--muted-2, #5c5852); }
+.bar-b:hover, .bar-b.on { border-color: var(--faint); background: var(--paper, #f7f3ed); }
+/* Jetons, graisses 400 et 700, contour bordeaux, panneau sans ombre (05/12/2026, audit complet, part 9, D1). */
+.bar-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bar-n { font-weight: 700; color: var(--stop); }
 /* Les alertes licence et redevances (04/12/2026) : du texte seul, la couleur dit l'état (bordeaux à traiter, gris pour information). */
 .bar-alerte { border: 0; background: transparent; padding: 0 4px; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 .bar-alerte:hover { text-decoration: underline; }
-.bar-alerte:focus-visible { outline: 2px solid var(--prize-ink); outline-offset: 1px; }
+.bar-alerte:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .bar-pan { position: fixed; z-index: 60; width: min(540px, calc(100vw - 24px)); max-height: min(72vh, 680px); overflow: auto; background: #fff;
-  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 48px rgba(40, 30, 20, .16); font-size: 13px; color: var(--ink); }
+  border: 1px solid var(--line); border-radius: 12px; font-size: 13px; color: var(--ink); }
 .bar-pan[data-quoi="n"] { width: min(460px, calc(100vw - 24px)); }
 .bar-champ { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: #fff; border-bottom: 1px solid var(--line); }
 .bar-champ svg { width: 17px; height: 17px; color: var(--muted); flex: 0 0 17px; }
 .bar-champ input { flex: 1; border: 0; outline: 0; font: inherit; font-size: 14px; background: transparent; color: var(--ink); min-width: 0; }
+/* Le × du champ, gris comme celui du rail (05/12/2026, audit complet, part 9, D7). */
+.bar-champ input::-webkit-search-cancel-button { filter: grayscale(1) opacity(.6); }
 .bar-corps { padding: 10px 14px 12px; }
 .bar-aide { margin: 6px 0; color: var(--muted); line-height: 1.5; }
 .bar-faible { color: var(--faint, #9a948c); font-weight: 400; }
@@ -32,18 +40,18 @@
   background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .bar-res:hover, .bar-res.on { background: var(--paper, #f7f3ed); }
 .bar-res-t { display: grid; gap: 2px; min-width: 0; }
-.bar-res-t b { font-weight: 500; overflow-wrap: anywhere; }
+.bar-res-t b { font-weight: 400; overflow-wrap: anywhere; }
 .bar-res-t small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .bar-res-k { flex: 0 0 auto; font-size: 12px; color: var(--muted); white-space: nowrap; padding-top: 1px; }
 .bar-tete { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-.bar-tete b { font-weight: 600; font-size: 14px; }
+.bar-tete b { font-weight: 700; font-size: 14px; }
 .bar-msg { margin: 8px 0; }
 .bar-not { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .bar-not:last-child { border-bottom: 0; }
-.bar-not-t { font-weight: 600; line-height: 1.35; }
-.bar-mot { font-weight: 600; }
-.bar-not p { margin: 4px 0 6px; line-height: 1.5; color: #3b3631; white-space: pre-line; }
-.bar-not--lue .bar-not-t { font-weight: 500; }
+.bar-not-t { font-weight: 700; line-height: 1.35; }
+.bar-mot { font-weight: 700; }
+.bar-not p { margin: 4px 0 6px; line-height: 1.5; color: var(--ink); white-space: pre-line; }
+.bar-not--lue .bar-not-t { font-weight: 400; }
 .bar-not--lue p { color: var(--muted); }
 .bar-not-p { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
 .bar-acts { display: inline-flex; gap: 12px; align-items: center; }

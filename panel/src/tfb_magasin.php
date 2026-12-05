@@ -123,8 +123,29 @@ function tfbmMotif(int $code, $c): string
         'PANEL_AUTH_LIMIT' => 'TF Buddy bloque les connexions pour quelques minutes (trop d’essais pour ce téléphone ou depuis le serveur du cockpit) : c’est une limite de TF Buddy, pas du dashboard',
         'PANEL_SMS_UNAVAILABLE' => 'TF Buddy n’arrive pas à envoyer le SMS pour le moment', 'PANEL_AUTH_UNAVAILABLE' => 'la connexion TF Buddy est indisponible pour le moment'][$e] ?? null;
     if ($lib === null && $code === 429) { $lib = 'TF Buddy limite les connexions pour le moment : c’est une limite de TF Buddy, pas du dashboard'; }
-    if ($lib !== null) { return $lib . ($e !== '' ? ' (TF Buddy : ' . $e . ')' : ' (TF Buddy : HTTP ' . $code . ')'); }
-    return $code === 0 ? 'TF Buddy injoignable' : 'TF Buddy refuse (HTTP ' . $code . ($e !== '' ? ' : ' . mb_substr($e, 0, 120) : '') . ')';
+    // Une majuscule et un point, comme les autres messages de la fenêtre (05/12/2026, audit complet, part 9, D12).
+    $t = $lib !== null ? $lib . ($e !== '' ? ' (TF Buddy : ' . $e . ')' : ' (TF Buddy : HTTP ' . $code . ')')
+        : ($code === 0 ? 'TF Buddy injoignable' : 'TF Buddy refuse (HTTP ' . $code . ($e !== '' ? ' : ' . mb_substr($e, 0, 120) : '') . ')');
+    return mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1) . '.';
+}
+
+/**
+ * Le compte qui vient de se connecter est-il celui du magasin de la page (05/12/2026, audit complet, part 9, A1) ? Le
+ * jeton de TF Buddy dit son magasin (`id_shop`) ; un autre magasin, ou aucun, et la session n'est pas rendue : elle est
+ * fermée chez TF Buddy (au mieux) et la fenêtre le dit. Null si c'est le bon, ou si la page ne dit pas son magasin.
+ */
+function tfbmAutreMagasin(array $j, $shop): ?array
+{
+    $shop = is_int($shop) ? $shop : (is_string($shop) && ctype_digit($shop) ? (int) $shop : 0);
+    if ($shop <= 0) { return null; }
+    $c = tfbmCharge((string) $j['acces']) ?? [];
+    $s = null;
+    foreach (['shop', 'id_shop', 'shop_id'] as $k) { if (isset($c[$k]) && is_numeric($c[$k])) { $s = (int) $c[$k]; break; } }
+    if ($s === $shop) { return null; }
+    if (is_string($j['renouvellement'] ?? null) && $j['renouvellement'] !== '') { tfbmPost('/panel/auth/logout', ['refresh_token' => $j['renouvellement']]); }
+    http_response_code(409);
+    return ['error' => $s === null ? 'Ce compte TF Buddy ne dit pas son magasin : la session n’est pas gardée. Connectez le compte d’un employé de ce magasin.'
+        : 'Ce compte TF Buddy est celui d’un autre magasin : la session n’est pas gardée. Connectez le compte d’un employé de ce magasin.', 'autreMagasin' => true];
 }
 
 /**
@@ -153,16 +174,24 @@ function wr_tfb_connexion(): array
     $b = body();
     $tel = preg_replace('/[^\d+]/', '', (string) ($b['phone'] ?? ''));
     $pin = preg_replace('/\D/', '', (string) ($b['pin'] ?? ''));
-    if (strlen($tel) < 8 || strlen($pin) < 4) { http_response_code(422); return ['error' => 'le téléphone (avec l’indicatif, +32…) et le PIN sont attendus']; }
+    if (strlen($tel) < 8 || strlen($pin) < 4) { http_response_code(422); return ['error' => 'Le téléphone et le PIN sont attendus.']; }
+    // Un numéro sans indicatif (05/12/2026, audit complet, part 9, A2) : 00… devient +…, un numéro belge 0… devient +32… ;
+    // TF Buddy n'attend que le format international.
+    $tel = str_starts_with($tel, '00') ? '+' . substr($tel, 2) : (str_starts_with($tel, '0') ? '+32' . substr($tel, 1) : $tel);
+    if (preg_match('/^\+[1-9]\d{7,14}$/', $tel) !== 1) { http_response_code(422); return ['error' => 'Numéro de téléphone invalide : au format international (+32…, +48…).', 'code' => 'PANEL_AUTH_INPUT']; }
     [$code, $c] = tfbmPost('/panel/auth/login', ['phone' => $tel, 'pin' => $pin]);
-    if ($code === 200 && ($j = tfbmJetons($c)) !== null) { return ['etape' => 'ok', 'jetons' => $j]; }
+    if ($code === 200 && ($j = tfbmJetons($c)) !== null) {
+        if (($x = tfbmAutreMagasin($j, $b['shop'] ?? null)) !== null) { return $x; }
+        return ['etape' => 'ok', 'jetons' => $j];
+    }
     $ch = is_array($c) ? ($c['challenge'] ?? $c['data']['challenge'] ?? null) : null;
     if ($code >= 200 && $code < 300 && is_string($ch) && $ch !== '') {
         return ['etape' => 'sms', 'challenge' => $ch, 'texte' => 'Un code a été envoyé par SMS au ' . substr($tel, 0, 4) . '•••' . substr($tel, -2) . '.'];
     }
     // Pas de pause ajoutée ici : les limites d'essais sont celles de TF Buddy. `attente` : un code SMS est déjà parti
     // (PANEL_AUTH_RESEND_WAIT) ; le navigateur reprend le code en cours au lieu de redemander une connexion.
-    http_response_code($code === 0 ? 502 : ($code === 429 ? 429 : 401));
+    // Un numéro refusé par TF Buddy (PANEL_AUTH_INPUT) se dit en 422, avec la phrase du format (A2).
+    http_response_code($code === 0 ? 502 : ($code === 429 ? 429 : (tfbmCodeErreur($c) === 'PANEL_AUTH_INPUT' ? 422 : 401)));
     return ['error' => tfbmMotif($code, $c), 'code' => tfbmCodeErreur($c) ?: null, 'attente' => tfbmCodeErreur($c) === 'PANEL_AUTH_RESEND_WAIT'];
 }
 
@@ -171,9 +200,10 @@ function wr_tfb_confirmer(): array
     $b = body();
     $ch = trim((string) ($b['challenge'] ?? ''));
     $sms = preg_replace('/\D/', '', (string) ($b['code'] ?? ''));
-    if ($ch === '' || strlen($sms) < 4) { http_response_code(422); return ['error' => 'le code reçu par SMS est attendu']; }
+    if ($ch === '' || strlen($sms) < 4) { http_response_code(422); return ['error' => 'Le code reçu par SMS est attendu.']; }
     [$code, $c] = tfbmPost('/panel/auth/confirm', ['challenge' => $ch, 'code' => $sms]);
     if ($code >= 200 && $code < 300 && ($j = tfbmJetons($c)) !== null) {
+        if (($x = tfbmAutreMagasin($j, $b['shop'] ?? null)) !== null) { return $x; }
         if (function_exists('journalAdd')) { journalAdd('dashboard', 'tfbuddy', null, 'Magasin ' . (int) ($b['shop'] ?? 0) . ' : connexion au panel TF Buddy depuis le dashboard'); }
         return ['ok' => true, 'jetons' => $j];
     }
@@ -184,7 +214,7 @@ function wr_tfb_confirmer(): array
 function wr_tfb_sms(): array
 {
     $ch = trim((string) (body()['challenge'] ?? ''));
-    if ($ch === '') { http_response_code(422); return ['error' => 'challenge manquant']; }
+    if ($ch === '') { http_response_code(422); return ['error' => 'Le code SMS en cours est perdu : recommencez la connexion.']; }
     [$code, $c] = tfbmPost('/panel/auth/resend', ['challenge' => $ch]);
     if ($code >= 200 && $code < 300) { return ['ok' => true]; }
     http_response_code($code === 0 ? 502 : ($code === 429 ? 429 : 422));
@@ -194,7 +224,7 @@ function wr_tfb_sms(): array
 function wr_tfb_renouveler(): array
 {
     $r = trim((string) (body()['renouvellement'] ?? ''));
-    if ($r === '') { http_response_code(422); return ['error' => 'jeton de renouvellement manquant']; }
+    if ($r === '') { http_response_code(422); return ['error' => 'La session TF Buddy a expiré : reconnectez-vous.']; }
     [$code, $c] = tfbmPost('/panel/auth/refresh', ['refresh_token' => $r]);
     if ($code >= 200 && $code < 300 && ($j = tfbmJetons($c)) !== null) {
         if ($j['renouvellement'] === null) { $j['renouvellement'] = $r; }
@@ -215,7 +245,7 @@ function wr_tfb_pin(): array
     $r = trim((string) ($b['renouvellement'] ?? ''));
     $pin = static fn ($k) => is_string($b[$k] ?? null) ? $b[$k] : '';
     [$actuel, $nouveau, $conf] = [$pin('actuel'), $pin('nouveau'), $pin('confirmation')];
-    if ($r === '') { http_response_code(401); return ['error' => 'la session TF Buddy a expiré : reconnectez-vous', 'expire' => true]; }
+    if ($r === '') { http_response_code(401); return ['error' => 'La session TF Buddy a expiré : reconnectez-vous.', 'expire' => true]; }
     foreach ([$actuel, $nouveau, $conf] as $x) { if (preg_match('/^[0-9]{4}$/', $x) !== 1) { http_response_code(422); return ['error' => 'Un PIN a exactement 4 chiffres.']; } }
     if ($nouveau !== $conf) { http_response_code(422); return ['error' => 'La confirmation ne correspond pas au nouveau PIN.']; }
     if ($nouveau === $actuel) { http_response_code(422); return ['error' => 'Le nouveau PIN est celui d’aujourd’hui.']; }
@@ -228,7 +258,9 @@ function wr_tfb_pin(): array
     $e = tfbmCodeErreur($c);
     $lib = ['PANEL_PIN_CURRENT_INVALID' => 'Le PIN actuel est incorrect.', 'PANEL_PIN_INVALID' => 'TF Buddy refuse ce nouveau PIN (trop simple).',
         'PANEL_AUTH_LIMIT' => 'Trop d’essais : TF Buddy bloque le changement de PIN quelques minutes.'][$e] ?? null;
-    http_response_code($code === 0 ? 502 : ($code === 401 && $lib === null ? 401 : 422));
+    // Sans réponse, le PIN a pu changer : « issue incertaine », jamais « injoignable » (05/12/2026, audit complet, part 9, B4).
+    if ($code === 0) { http_response_code(504); return ['error' => 'TF Buddy n’a pas répondu : le PIN a peut-être changé. Essayez le nouveau à la prochaine connexion.', 'incertain' => true, 'expire' => false]; }
+    http_response_code($code === 401 && $lib === null ? 401 : 422);
     return ['error' => $lib ?? tfbmMotif($code, $c), 'expire' => $code === 401 && $lib === null];
 }
 /** Quatre chiffres identiques ou une suite montante ou descendante. */
@@ -256,7 +288,7 @@ function wr_tfb_deconnexion(): array
 function ep_tfb_etat(): array
 {
     $shop = (int) ($_GET['shop'] ?? 0);
-    if ($shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
+    if ($shop <= 0) { http_response_code(400); return ['error' => 'Magasin manquant.']; }
     [$j, $par] = tfbmJetonRecu();
     $out = ['shop' => $shop, 'recu' => $j !== null, 'par' => $par, 'entete' => trim((string) ($_SERVER[TFBM_ENTETE] ?? '')) !== '',
         'cookie' => isset($_COOKIE['tfb_jeton_' . $shop]), 'expire' => $j !== null ? tfbmExpiration($j) : null, 'maintenant' => time()];

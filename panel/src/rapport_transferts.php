@@ -28,8 +28,12 @@ require_once __DIR__ . '/doc_magasin.php';
 
 /** Le titre d'une section de TF Buddy : « Document de transfert - entrees de facturation » (ou sorties). */
 const RTR_TITRE = '/Document\s+de\s+transfert\s*-\s*(entr[eé]es|sorties)\s+de\s+facturation/iu';
-/** Un montant du texte de TF Buddy : « 212.44 », « -3.10 », « 1,234.56 ». */
-const RTR_NB = '-?\d[\d,]*(?:\.\d+)?';
+/**
+ * Un montant du texte de TF Buddy : « 212.44 », « -3.10 », « 1,234.56 », et « 5 824.73 » : l'espace (normale, insécable ou
+ * fine) sépare aussi les milliers (05/12/2026, audit complet, part 3, B4 : dès 1 000 €, aucune page ne se relisait). Les
+ * motifs qui l'emploient portent le drapeau /u.
+ */
+const RTR_NB = '-?(?:\d{1,3}(?:[, \x{00A0}\x{2009}\x{202F}]\d{3})+|\d+)(?:\.\d+)?';
 /** Les noms des mois, pour l'en-tête d'un document seul. */
 const RTR_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
@@ -37,8 +41,8 @@ const RTR_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juille
 function rtrCentimes(string $s): ?int
 {
     $s = trim($s);
-    if (!preg_match('/^' . RTR_NB . '$/', $s)) { return null; }
-    $s = str_replace(',', '', $s);
+    if (!preg_match('/^' . RTR_NB . '$/u', $s)) { return null; }
+    $s = str_replace([',', ' ', "\u{00A0}", "\u{2009}", "\u{202F}"], '', $s);
     return (int) round(((float) $s) * 100);
 }
 
@@ -59,7 +63,7 @@ function rtrLire(string $texte): ?array
 {
     $S = []; $s = null; $pied = null; $magasin = null; $mode = ''; $derniere = null;
     $ligne = '/^\s*(\S(?:.*?\S)?)\s{2,}(\d{4}-\d{2}-\d{2})\s+(\d{4}-\d{2})\s+(\d{4}-\d{2})\s+(\d+(?:[.,]\d+)?)\s+(' . RTR_NB . ')\s+(' . RTR_NB . ')\s*$/u';
-    $taux = '/^\s*(\d+(?:[.,]\d+)?)\s+(' . RTR_NB . ')\s+(' . RTR_NB . ')\s*$/';
+    $taux = '/^\s*(\d+(?:[.,]\d+)?)\s+(' . RTR_NB . ')\s+(' . RTR_NB . ')\s*$/u';
     foreach (preg_split('/\r?\n|\f/', $texte) as $l) {
         if (trim($l) === '' || stripos($l, 'Powered by TCPDF') !== false) { continue; }
         if (preg_match(RTR_TITRE, $l, $m)) {
@@ -72,7 +76,7 @@ function rtrLire(string $texte): ?array
         if (preg_match('/^\s*(.+?)\s{2,}Page\s+\d+\s*\/\s*\d+\s*$/u', $l, $m)) { $pied = trim($m[1]); $derniere = null; continue; }
         if ($s === null) { continue; }
         if (preg_match('/^\s*Mois\s*:\s*(\d{4}-\d{2})\s*$/', $l, $m)) { $s['mois'] = $m[1]; continue; }
-        if (preg_match('/Total\s+HT\s*:\s*(' . RTR_NB . ')\s*\|\s*TVA\s*:\s*(' . RTR_NB . ')\s*\|\s*Total\s+TTC\s*:\s*(' . RTR_NB . ')/i', $l, $m)) {
+        if (preg_match('/Total\s+HT\s*:\s*(' . RTR_NB . ')\s*\|\s*TVA\s*:\s*(' . RTR_NB . ')\s*\|\s*Total\s+TTC\s*:\s*(' . RTR_NB . ')/iu', $l, $m)) {
             [$s['ht'], $s['tva'], $s['ttc']] = [rtrCentimes($m[1]), rtrCentimes($m[2]), rtrCentimes($m[3])];
             continue;
         }

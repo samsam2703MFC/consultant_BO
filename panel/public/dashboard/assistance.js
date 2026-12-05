@@ -25,8 +25,9 @@
   const maj = window.DashTfb.maj;
   // La base de connaissance (04/12/2026, audit de reprise F, gênant 5) : le cinquième onglet, lu dans TF Buddy.
   const ONGLETS = [['demandes', 'Mes demandes'], ['reseau', 'Demandes au réseau'], ['consultants', 'Consultants'], ['reunions', 'Réunions'], ['savoir', 'Base de connaissance']];
-  const C_STATUT = { NEW: 'cai-att', IN_PROGRESS: 'cai-bleu', RESOLVED: 'cai-ok', CLOSED: 'cai-faible', CANCELLED: 'cai-faible' };
-  const R_STATUT = { NEW: 'cai-att', IN_PROGRESS: 'cai-bleu', IN_REVIEW: 'cai-bleu', APPROVED: 'cai-ok', PUBLISHED: 'cai-ok', REJECTED: 'cai-ko' };
+  // « En cours » dit à l'encre, sans le bleu ajouté hors des jetons (05/12/2026, audit complet, part 9, D4).
+  const C_STATUT = { NEW: 'cai-att', IN_PROGRESS: '', RESOLVED: 'cai-ok', CLOSED: 'cai-faible', CANCELLED: 'cai-faible' };
+  const R_STATUT = { NEW: 'cai-att', IN_PROGRESS: '', IN_REVIEW: '', APPROVED: 'cai-ok', PUBLISHED: 'cai-ok', REJECTED: 'cai-ko' };
   const FICHIERS = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf', 'video/mp4'];
   // Word, Excel, texte et ZIP (04/12/2026, audit de reprise F, gênant 8 : ce que le panel accepte) : reconnus à leur
   // extension (le navigateur ne donne pas toujours leur type) ; le serveur lit le vrai type dans les octets (astTypeDe).
@@ -154,7 +155,7 @@
   function suivi(d) {
     if (d.reponse) { return '<span class="cai-ok">Réponse du siège</span>'; }
     const ouverte = d.statut === 'NEW' || d.statut === 'IN_PROGRESS';
-    if (ouverte && d.visite) { return `<span class="cai-bleu">Reprise à la visite${d.visite.le ? ' du ' + esc(date(d.visite.le)) : ''}</span>${d.visite.consultant ? `<div class="cai-faible">${esc(d.visite.consultant)}</div>` : ''}`; }
+    if (ouverte && d.visite) { return `<span>Reprise à la visite${d.visite.le ? ' du ' + esc(date(d.visite.le)) : ''}</span>${d.visite.consultant ? `<div class="cai-faible">${esc(d.visite.consultant)}</div>` : ''}`; }
     if (ouverte && d.echeance) { return `<span class="cai-att">Réponse prévue d’ici le ${esc(date(d.echeance))}</span>`; }
     return '<span class="cai-faible">—</span>';
   }

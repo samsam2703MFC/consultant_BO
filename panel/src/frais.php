@@ -16,9 +16,10 @@ declare(strict_types=1);
  *   POST /exploitation/frais/copier {shop, mois, remplace}  « Copier du mois précédent », comme le panel (04/12/2026)
  *
  * Tables : `panel_frais_tva` (ensureFraisTva, src/pnl_ht.php) ; `panel_frais_ajout` (ensureFraisAjout, ci-dessous), les
- * lignes que le dashboard a créées au panel, pour pouvoir les défaire. « Ajouter un frais » et « Annuler cet ajout »
- * écrivent avec le compte du cockpit (comme avant) ; modifier, supprimer et copier (04/12/2026, audit de reprise F,
- * bloquants 1-3) avec le compte TF Buddy du magasin seul, et le bon.
+ * lignes que le dashboard a créées au panel, pour pouvoir les défaire. Toutes les écritures partent avec le compte TF Buddy
+ * du magasin seul, et le bon : modifier, supprimer et copier depuis le 04/12/2026 (audit de reprise F, bloquants 1-3) ;
+ * « Ajouter un frais » et « Annuler cet ajout » depuis le 05/12/2026 (audit complet, part 3, B5 : ils écrivaient avec le
+ * compte du cockpit), avec le corps du panel {id_cost, date, amount, description}. Les lectures gardent le cockpit en repli.
  */
 
 /* --- les routes ------------------------------------------------------------------------------------------------------- */
@@ -222,25 +223,6 @@ function phCleType(string $k): bool
 }
 
 /**
- * Une ligne de frais déjà saisie au magasin, pour reprendre ses noms de champs : le mois de l'ajout, sinon les trois
- * d'avant ; la liste des frais du magasin (/shops/{id}/costs) d'abord, celle de l'onglet ensuite. Lues de front.
- */
-function phGabarit(int $shop, string $ym): ?array
-{
-    $ch = [];
-    for ($i = 0; $i < 4; $i++) {
-        $m = date('Y-m', strtotime($ym . '-01 -' . $i . ' month'));
-        $ch['s' . $i] = '/shops/' . $shop . '/costs?period=' . $m;
-        $ch['o' . $i] = '/shops/' . $shop . '/owner/costs?period=' . $m;
-    }
-    $r = PanelApi::getParallele($ch, 4, 15);
-    foreach (array_keys($ch) as $k) {
-        foreach (phListePanel($r[$k] ?? null) as $x) { if (is_array($x) && $x !== [] && !array_is_list($x)) { return $x; } }
-    }
-    return null;
-}
-
-/**
  * Le corps de la ligne au panel. Avec un gabarit : ses champs, remplis — magasin, type, montant, libellé (le premier
  * champ de PH_CLES_LIBELLE présent), mois ou dates au format de la ligne lue (AAAA-MM, AAAA-MM-JJ, avec l'heure) ;
  * l'identifiant, les horodatages, le nom de la catégorie (`cost_name`), les objets imbriqués et les champs inconnus ne se
@@ -347,11 +329,13 @@ function phIdsPris(int $shop): array
     catch (Throwable $e) { return []; }
 }
 
-/** Ce que le panel a dit d'un refus : le code, son message, et le détail des champs s'il le donne. */
-function phMotifPanel(array $r): string
+/** Le refus d'une écriture faite avec le compte du magasin (tfaEcrireMagasin, tfaMagasin) : le code, le nom de l'erreur de TF Buddy, le détail des champs (05/12/2026, part 3, B5). */
+function phMotifMagasin(array $r): string
 {
-    $m = (string) ($r['erreur'] ?? ('HTTP ' . (int) ($r['code'] ?? 0)));
-    $e = is_array($r['data'] ?? null) ? ($r['data']['errors'] ?? null) : null;
+    $c = is_array($r['corps'] ?? null) ? $r['corps'] : [];
+    $nom = is_scalar($c['description'] ?? $c['message'] ?? null) ? trim((string) ($c['description'] ?? $c['message'])) : '';
+    $m = 'HTTP ' . (int) ($r['code'] ?? 0) . ($nom !== '' ? ' : ' . mb_substr($nom, 0, 200) : (!empty($r['erreur']) ? ' : ' . (string) $r['erreur'] : ''));
+    $e = $c['errors'] ?? null;
     if (is_array($e) && $e !== []) { $m .= ' · ' . mb_substr((string) json_encode($e, JSON_UNESCAPED_UNICODE), 0, 300); }
     return $m;
 }
@@ -398,6 +382,9 @@ function wr_exploitation_frais_ajout(): array
     if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $ym) || abs((int) substr($ym, 0, 4) - (int) date('Y')) > 1) { http_response_code(422); return ['error' => 'mois : AAAA-MM, de l’année passée à l’année prochaine']; }
     if ($tva !== null && !is_bool($tva)) { http_response_code(422); return ['error' => 'tva : true, false ou null']; }
     if ($taux !== null && (!is_numeric($taux) || (float) $taux < 0 || (float) $taux > 30)) { http_response_code(422); return ['error' => 'taux : entre 0 et 30 %']; }
+    // Le compte TF Buddy du magasin, et le bon, avant tout appel (05/12/2026, audit complet, part 3, B5) : jamais le compte
+    // du cockpit à sa place, le jeton d'un autre magasin refusé.
+    if (($refus = tfaBonMagasin($shop, 'l’ajout des frais')) !== null) { return $refus; }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { http_response_code(503); return ['error' => 'compte du panel non configuré']; }
     if ($type !== null) {
         $types = phTypesFrais();
@@ -406,7 +393,6 @@ function wr_exploitation_frais_ajout(): array
     @set_time_limit(120);
     $mois = phMoisCibles($ym, $repeter);
     $montants = phMontants((float) $montant, $base, count($mois));
-    $g = phGabarit($shop, $ym);
     $lot = bin2hex(random_bytes(8));
     $qui = phQui();
     ensureFraisAjout();
@@ -414,14 +400,25 @@ function wr_exploitation_frais_ajout(): array
     $lire = static fn (string $m): mixed => PanelApi::get('/shops/' . $shop . '/costs?period=' . $m);
     // Le mois qui suit le premier, avant : combien de fois il porte déjà ce frais (le panel le reporte-t-il de lui-même ?).
     $avant = count($mois) > 1 ? phCompterFrais($lire($mois[1]), $nom, $montants[0], $type) : 0;
-    $res = []; $reporte = false; $champs = null;
+    $res = []; $reporte = false; $champs = null; $incertain = false;
     foreach ($mois as $i => $m) {
-        $corps = phCorpsFrais($g, ['shop' => $shop, 'type' => $type, 'nom' => $nom, 'montant' => $montants[$i], 'mois' => $m, 'jour' => $jour]);
+        // Le corps du panel (TFB-Panel, views/shop/costs.twig › addCost) : {id_cost, date, amount, description}, sans
+        // id_shop (le magasin est celui du chemin et du jeton) ; plus de gabarit relu au compte du cockpit (B5).
+        $corps = array_diff_key(phCorpsFrais(null, ['shop' => $shop, 'type' => $type, 'nom' => $nom, 'montant' => $montants[$i], 'mois' => $m, 'jour' => $jour]), ['id_shop' => true]);
         $champs ??= array_keys($corps);
-        $r = PanelApi::requete('POST', '/shops/' . $shop . '/costs', $corps);
-        $ok = $r['code'] >= 200 && $r['code'] < 300;
-        $id = $ok ? phIdCree($r['data']) : null;
-        $res[] = ['mois' => $m, 'montant' => $montants[$i], 'ok' => $ok, 'id' => $id, 'erreur' => $ok ? null : phMotifPanel($r)];
+        [$ok, $r] = tfaEcrireMagasin('POST', '/shops/' . $shop . '/costs', $corps);
+        // Sans compte du magasin, ou sa session expirée, dès le premier mois : rien n'est parti, le refus est dit.
+        if (!$ok && $i === 0 && (!empty($r['sansMagasin']) || !empty($r['magasinExpire']))) {
+            return !empty($r['sansMagasin']) ? (tfaBonMagasin($shop, 'l’ajout des frais') ?? tfaRefusMagasin('Connectez le compte TF Buddy du magasin.')) : phEchecTfb($r, 'l’ajout du frais');
+        }
+        // Sans réponse : la ligne a pu être créée ; rien n'est renvoyé, ni ce mois ni les suivants (issue incertaine).
+        if (!empty($r['incertain'])) {
+            $incertain = true;
+            $res[] = ['mois' => $m, 'montant' => $montants[$i], 'ok' => false, 'id' => null, 'incertain' => true, 'erreur' => 'TF Buddy n’a pas répondu : issue incertaine, relisez le mois avant de recommencer'];
+            break;
+        }
+        $id = $ok ? phIdCree($r['corps'] ?? null) : null;
+        $res[] = ['mois' => $m, 'montant' => $montants[$i], 'ok' => $ok, 'id' => $id, 'erreur' => $ok ? null : phMotifMagasin($r)];
         if (!$ok) { break; }   // un refus : le même corps le serait aux mois suivants
         Db::exec('INSERT INTO panel_frais_ajout (shop_id, lot, mois, poste, montant, panel_id, cree_le, cree_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [(string) $shop, $lot, $m, mb_substr($nom, 0, 190), $montants[$i], $id, date('Y-m-d H:i:s'), $qui]);
@@ -449,10 +446,11 @@ function wr_exploitation_frais_ajout(): array
         phOublierFrais($shop, $mois);
     }
     $refus = array_values(array_filter($res, static fn ($x) => !$x['ok']));
+    if ($crees === [] && $incertain) { return phIncertain() + ['mois' => $res, 'crees' => 0, 'lot' => null]; }
     if ($crees === []) { http_response_code(502); }
     return ['ok' => $crees !== [] && $refus === [], 'lot' => $crees !== [] ? $lot : null, 'poste' => $nom, 'mois' => $res,
         'crees' => count($crees), 'reporteParLePanel' => $reporte, 'annulable' => true,
-        'champs' => $champs, 'gabarit' => $g !== null,
+        'champs' => $champs, 'incertain' => $incertain, 'relire' => $incertain,
         'error' => $crees === [] ? 'le panel a refusé le frais : ' . (string) ($refus[0]['erreur'] ?? 'sans réponse') : null];
 }
 
@@ -466,28 +464,34 @@ function wr_exploitation_frais_annuler(): array
     ensureFraisAjout();
     $rows = Db::rows('SELECT mois, poste, montant, panel_id FROM panel_frais_ajout WHERE shop_id = ? AND lot = ? AND annule_le IS NULL ORDER BY mois', [(string) $shop, $lot]);
     if ($rows === []) { http_response_code(404); return ['error' => 'ajout inconnu pour ce magasin, ou déjà annulé']; }
+    // Le compte du magasin, et le bon, avant tout appel (05/12/2026, audit complet, part 3, B5).
+    if (($refus = tfaBonMagasin($shop, 'l’annulation d’un ajout de frais')) !== null) { return $refus; }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { http_response_code(503); return ['error' => 'compte du panel non configuré']; }
     // Les lignes dont le panel n'a pas rendu l'identifiant : retrouvées dans les frais du mois (même libellé, même montant).
     $manque = [];
     foreach ($rows as $r) { if ((string) ($r['panel_id'] ?? '') === '') { $manque[(string) $r['mois']] = '/shops/' . $shop . '/costs?period=' . $r['mois']; } }
     $lus = $manque !== [] ? PanelApi::getParallele($manque, 4, 15) : [];
     $pris = phIdsPris($shop);
-    $faits = []; $sansId = []; $refus = [];
+    $faits = []; $sansId = []; $refus = []; $incertain = false;
     foreach ($rows as $r) {
         $id = (string) ($r['panel_id'] ?? '');
         if ($id === '') { $id = (string) phIdLigne($lus[(string) $r['mois']] ?? null, (string) $r['poste'], (float) $r['montant'], $pris); if ($id !== '') { $pris[] = $id; } }
         if ($id === '') { $sansId[] = (string) $r['mois']; continue; }
-        $x = PanelApi::requete('DELETE', '/shops/costs/' . rawurlencode($id));
-        if ($x['code'] >= 200 && $x['code'] < 300) {
+        // Le DELETE du panel, avec le compte du magasin seul (B5) ; sans réponse : incertain, la suite n'est pas envoyée.
+        $x = tfaMagasin('DELETE', '/shops/costs/' . rawurlencode($id));
+        if ($x === null) { return phRefusCompte($shop, 'l’annulation d’un ajout de frais') ?? tfaRefusMagasin('Connectez le compte TF Buddy du magasin.'); }
+        if ((int) $x['code'] === 0) { $incertain = true; $refus[] = ['mois' => (string) $r['mois'], 'incertain' => true, 'erreur' => 'TF Buddy n’a pas répondu : issue incertaine, relisez le mois']; break; }
+        if (tfaOk($x)) {
             Db::exec('UPDATE panel_frais_ajout SET annule_le = ?, panel_id = ? WHERE shop_id = ? AND lot = ? AND mois = ?', [date('Y-m-d H:i:s'), $id, (string) $shop, $lot, (string) $r['mois']]);
             $faits[] = (string) $r['mois'];
         } else {
-            $refus[] = ['mois' => (string) $r['mois'], 'erreur' => phMotifPanel($x)];
+            $refus[] = ['mois' => (string) $r['mois'], 'erreur' => phMotifMagasin($x)];
         }
     }
     if ($faits !== []) { phOublierFrais($shop, $faits); }
+    if ($faits === [] && $incertain) { return phIncertain() + ['annules' => [], 'sansId' => $sansId, 'refus' => $refus]; }
     if ($faits === []) { http_response_code(502); }
-    return ['ok' => $sansId === [] && $refus === [], 'annules' => $faits, 'sansId' => $sansId, 'refus' => $refus,
+    return ['ok' => $sansId === [] && $refus === [], 'annules' => $faits, 'sansId' => $sansId, 'refus' => $refus, 'incertain' => $incertain, 'relire' => $incertain,
         'error' => $faits === [] ? ($refus !== [] ? 'le panel a refusé la suppression : ' . $refus[0]['erreur'] : 'lignes introuvables au panel (déjà supprimées ?) : à vérifier au panel') : null];
 }
 

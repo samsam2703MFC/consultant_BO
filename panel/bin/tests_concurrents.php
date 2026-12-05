@@ -286,6 +286,71 @@ verifie('plus de 366 jours : 422', http_response_code() === 422 && $GLOBALS['env
 $r = get('/dashboard/concurrents/prix', ['du' => $auj, 'au' => $du]);
 verifie('du après au : 422', http_response_code() === 422);
 
+echo "« + Relevé terrain » avec le compte du magasin (05/12/2026, audit complet, part 5, B2)\n";
+// Le relevé terrain (consultant/src/benchmark.php, wr_benchmark_releve) écrivait avec le compte consultant du cockpit
+// (BenchmarkApi, la doublure note « cockpit ») ; il passe par cnqReleveTerrain : le compte du magasin seul, et le bon.
+function releve(array $b): array { $_GET = []; $GLOBALS['corps'] = $b + ['shop' => 3]; http_response_code(200); $GLOBALS['envois'] = []; return wr_benchmark_releve(); }
+$cockpit = static fn () => array_values(array_filter($GLOBALS['envois'], static fn ($x) => $x[0] === 'cockpit'));
+$GLOBALS['jeton'] = 'j'; $GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3]; $GLOBALS['seq'] = []; $GLOBALS['journal'] = [];
+$tag = '[cockpit:terrain:' . cnqAujourdhui() . ']';
+$GLOBALS['rep']['GET /shops/3/benchmarks/competitors?include=observations'] = [200, $liste];
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/71/observations'] = [201, ['success' => true, 'inserted_id' => 805]];
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/71/observations/805/items'] = [201, ['success' => true, 'inserted_id' => 9010]];
+$r = releve(['concurrentId' => 71, 'nom' => 'Croissant', 'prix' => '1,30', 'promo' => '1,10', 'unite' => 'piece']);
+$w = $ecrits();
+verifie('concurrent du magasin : le relevé du jour créé (Bruxelles, étiqueté), puis le prix, au compte du magasin', ($r['ok'] ?? false) && $r['observation'] === 805 && $r['element'] === 9010 && count($w) === 2
+    && $w[0][0] === 'magasin' && $w[0][2] === '/shops/3/benchmarks/competitors/71/observations' && $w[0][3] === ['observed_at' => cnqAujourdhui(), 'notes' => 'Relevé terrain (dashboard magasin) ' . $tag]
+    && $w[1][0] === 'magasin' && $w[1][2] === '/shops/3/benchmarks/competitors/71/observations/805/items' && $cockpit() === [], json_encode([$r, $GLOBALS['envois']], JSON_UNESCAPED_UNICODE));
+verifie('la promo lue avec la virgule (1,10 → 1.1), pas tronquée', ($w[1][3]['promo_price'] ?? null) === 1.1 && ($w[1][3]['is_promo'] ?? null) === true && $w[1][3]['price'] === 1.3, json_encode($w[1][3] ?? null));
+verifie('au journal du cockpit', str_contains((string) end($GLOBALS['journal']), 'relevé terrain : Croissant à 1,30 €'));
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors'] = [201, ['success' => true, 'inserted_id' => 75]];
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/75/observations'] = [201, ['success' => true, 'inserted_id' => 806]];
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/75/observations/806/items'] = [201, ['success' => true, 'inserted_id' => 9011]];
+$r = releve(['concurrent' => ['nom' => 'Boulangerie Nouvelle', 'type' => 'GMS', 'cp' => '6041'], 'nom' => 'Baguette', 'prix' => '1.15']);
+$w = $ecrits();
+verifie('nouveau concurrent : créé au compte du magasin (type du panel), puis le relevé et le prix', ($r['ok'] ?? false) && $r['concurrentId'] === 75 && count($w) === 3 && $w[0][2] === '/shops/3/benchmarks/competitors'
+    && $w[0][3]['name'] === 'Boulangerie Nouvelle' && $w[0][3]['type'] === 'market' && array_unique(array_column($w, 0)) === ['magasin'] && $cockpit() === [], json_encode($w, JSON_UNESCAPED_UNICODE));
+$r = releve(['concurrent' => ['nom' => 'boulangerie du centre'], 'nom' => 'Baguette', 'prix' => '1.15']);
+verifie('un nom déjà dans la liste du magasin (casse, accents) : repris, pas recréé', ($r['ok'] ?? false) && $r['concurrentId'] === 71 && $ecrits()[0][2] === '/shops/3/benchmarks/competitors/71/observations');
+$auj = $liste; $auj['data'][0]['observations'][] = ['id' => 807, 'competitor_id' => 71, 'observed_at' => cnqAujourdhui() . ' 09:00:00', 'notes' => 'Relevé terrain (dashboard magasin) ' . $tag];
+$GLOBALS['rep']['GET /shops/3/benchmarks/competitors?include=observations'] = [200, $auj];
+$GLOBALS['seq']['GET /shops/3/benchmarks/observations/807?include=items'] = [[200, ['data' => ['id' => 807, 'items' => [['id' => 9020]]]]], [200, ['data' => ['id' => 807, 'items' => [['id' => 9020], ['id' => 9021]]]]]];
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/71/observations/807/items'] = [201, ['success' => true]];
+$r = releve(['concurrentId' => 71, 'nom' => 'Éclair', 'prix' => '2,90']);
+$w = $ecrits();
+verifie('le relevé du jour existe : repris ; un prix posé sans identifiant rendu se reconnaît à la relecture', ($r['ok'] ?? false) && $r['observation'] === 807 && $r['element'] === 9021 && count($w) === 1, json_encode([$r, $w]));
+$GLOBALS['rep']['GET /shops/3/benchmarks/competitors?include=observations'] = [200, $liste];
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/71/observations/805/items'] = [0, null];
+$r = releve(['concurrentId' => 71, 'nom' => 'Croissant', 'prix' => '1,30']);
+verifie('sans réponse au prix : 504 « incertain », envoyé une fois, jamais rejoué (ni par le cockpit)', http_response_code() === 504 && !empty($r['incertain']) && str_contains($r['error'], 'Relisez')
+    && count(array_filter($ecrits(), static fn ($x) => str_ends_with($x[2], '/items'))) === 1 && $cockpit() === [], json_encode([$r, $GLOBALS['envois']]));
+$GLOBALS['rep']['POST /shops/3/benchmarks/competitors/71/observations/805/items'] = [403, ['description' => 'FORBIDDEN']];
+$r = releve(['concurrentId' => 71, 'nom' => 'Croissant', 'prix' => '1,30']);
+verifie('refusé au compte du magasin : 403 dit, pas de repli sur le compte du cockpit', http_response_code() === 403 && !empty($r['refus']) && $cockpit() === []);
+$r = releve(['concurrentId' => 90, 'nom' => 'Croissant', 'prix' => '1,30']);
+verifie('le concurrent d’un autre magasin : 404, rien n’est écrit', http_response_code() === 404 && $ecrits() === []);
+$r = releve(['concurrentId' => 71, 'nom' => 'Croissant', 'prix' => '1,30', 'promo' => '2']);
+verifie('une promo au-dessus du prix : 422 avant tout envoi (plus de relevé vide laissé)', http_response_code() === 422 && $GLOBALS['envois'] === []);
+$GLOBALS['jeton'] = null;
+$r = releve(['concurrentId' => 71, 'nom' => 'Croissant', 'prix' => '1,30']);
+verifie('sans le compte du magasin : refus 403, rien ne part (jamais le compte du cockpit)', http_response_code() === 403 && !empty($r['refus']) && $GLOBALS['envois'] === []);
+$GLOBALS['jeton'] = 'j'; $GLOBALS['charge'] = ['sub' => 58, 'id_shop' => 4];
+$r = releve(['concurrentId' => 71, 'nom' => 'Croissant', 'prix' => '1,30']);
+verifie('le jeton d’un autre magasin : 403, rien ne part', http_response_code() === 403 && !empty($r['refus']) && $GLOBALS['envois'] === []);
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
+verifie('benchmark.php : le relevé terrain n’écrit plus par BenchmarkApi', !preg_match('/function wr_benchmark_releve\(\): array\s*\{(?:(?!\nfunction ).)*BenchmarkApi::/s', $bm) && str_contains($bm, "return cnqReleveTerrain(\$shop, \$cid, \$nouveau, benchmarkItemPourApi(\$corps), 'benchmarkNomCle');"));
+$dj = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+verifie('dashboard.js : le relevé terrain part par ecrireTfb (le jeton du magasin)', str_contains($dj, "ecrireTfb('/benchmarks/releve', corps)") && !str_contains($dj, "ecrire('/benchmarks/releve'"));
+
+echo "Saisies et affichage (05/12/2026, audit complet, part 5, B6 à B8)\n";
+verifie('B7 : « 1 234,50 » avec l’espace fine ou insécable du navigateur se relit 1234.5', cnqNombre("1\u{202F}234,50") === 1234.5 && cnqNombre("1\u{00A0}234,50") === 1234.5 && cnqNombre('1 234,50') === 1234.5);
+$cj = (string) file_get_contents(__DIR__ . '/../public/dashboard/concurrents.js');
+verifie('B7 : le champ prix rempli sans séparateur de milliers', str_contains($cj, 'useGrouping: false') && str_contains($cj, 'prix: champ2(x.prix)'));
+verifie('B6 : la taille sans arrondi à l’unité (0,5 kg, pas 1 kg)', str_contains($cj, 'nfL(i.taille, 3)') && !str_contains($cj, 'nf(i.taille, 0)'));
+verifie('B8 : « aujourd’hui », « hier », « il y a N jours »', str_contains($cj, "n === 0 ? 'aujourd’hui' : n === 1 ? 'hier'") && str_contains($cj, '(${depuis(K.fraicheur)})'));
+$cc = (string) file_get_contents(__DIR__ . '/../public/dashboard/concurrents.css');
+verifie('D5 : le tiroir bordé par --line, sans ombre', str_contains($cc, 'border-left:1px solid var(--line)') && !str_contains($cc, 'box-shadow:-12px 0 40px'));
+
 echo "Le routeur\n";
 verifie('hors du module : rien', cnqRoute('GET', '/dashboard/concurrence') === null && cnqRoute('GET', '/benchmarks/magasin') === null);
 verifie('route inconnue : 404', isset(get('/dashboard/concurrents/tout')['error']) && http_response_code() === 404);

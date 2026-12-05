@@ -31,7 +31,10 @@
     restricted: ['Compte limité', 'cai-ko'], unavailable: ['Indisponible', 'cai-faible'] };
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'reglages', onOnglet: null, lecture: false,
-    D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, rsQ: '', confirme: false, relance: false, stripe: null, copie: null };
+    D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, rsQ: '', confirme: false, relance: false, stripe: null, copie: null,
+    Bgarde: null, relireQ: false };
+  // Le jour à Bruxelles, pas en UTC (05/12/2026, audit complet, part 8, B14).
+  const aujBxl = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' });
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -42,7 +45,8 @@
   function lire(cle, force) {
     if (!force && (st.D[cle] || st.lit[cle])) { return Promise.resolve(st.D[cle]); }
     st.lit[cle] = true; delete st.err[cle];
-    return get(CH[cle]).then(d => { st.D[cle] = d; if (cle === 'reglages') { st.B = brouillon(d); } return d; })
+    // Après une reconnexion, la saisie gardée revient (05/12/2026, audit complet, part 8, B8).
+    return get(CH[cle]).then(d => { st.D[cle] = d; if (cle === 'reglages') { st.B = d && d.ok && st.Bgarde ? st.Bgarde : brouillon(d); if (d && d.ok && st.Bgarde) { st.Bgarde = null; st.msg = { texte: 'Vos saisies sont gardées : enregistrez chaque bloc modifié.' }; } } return d; })
       .catch(e => { st.err[cle] = e.message; st.D[cle] = e.corps && e.corps.refus ? e.corps : undefined; if (!st.D[cle]) { delete st.D[cle]; } })
       .finally(() => { delete st.lit[cle]; rendre(); if (cle === 'paiements' && st.stripe === 'retour') { st.stripe = null; stripe('actualiser'); } });
   }
@@ -61,6 +65,10 @@
   /* ── Les morceaux de page ───────────────────────────────────────────────────────────────────── */
   const attente = t => C.attente(t);
   function message() {
+    if (st.relireQ) {
+      return `<div class="cai-msg cai-att btq-question" role="alertdialog" aria-label="Relire et perdre vos saisies ?"><span>Relire depuis TF Buddy ? Vos saisies pas encore enregistrées seront perdues.</span>
+        <span class="cai-btns"><button type="button" class="btn btn--sm" data-act="relire-non">Garder mes saisies</button><button type="button" class="btn btn--ghost btn--sm" data-act="relire-oui">Relire quand même</button></span></div>`;
+    }
     const m = st.msg;
     if (!m) { return ''; }
     return `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}">${esc(maj(m.err || m.texte))}</div>`;
@@ -85,7 +93,7 @@
     const m = st.bmsg[bloc];
     const occ = st.occ[bloc];
     return `<div class="btq-pied">${m ? `<p class="cai-aide ${m.err ? 'cai-ko' : 'cai-ok'}" role="status">${esc(maj(m.err || m.texte))}</p>` : '<span></span>'}
-      <span class="cai-btns">${extra || ''}<button type="button" class="btn btn--primary btn--sm${occ ? ' is-busy' : ''}" data-act="enregistrer" data-bloc="${bloc}"${occ ? ' disabled' : ''}>${lib}</button></span></div>`;
+      <span class="cai-btns">${extra || ''}<button type="button" class="btn btn--sm${occ ? ' is-busy' : ''}" data-act="enregistrer" data-bloc="${bloc}"${occ ? ' disabled' : ''}>${lib}</button></span></div>`;
   }
   const bloc = (id, titre, etat, corps, large) => `<section class="card btq-bloc${large ? ' btq-large' : ''}" data-bloc="${id}"><div class="btq-bt"><h3 class="cai-titre2">${titre}</h3>${etat ? `<span class="btq-etat">${etat}</span>` : ''}</div>${corps}</section>`;
   const heure = (champ, v, lab, extra) => `<input type="time" class="cai-date btq-h" data-b="${champ}" value="${esc(v || '')}"${lab ? ` aria-label="${esc(lab)}"` : ''}${extra || ''}>`;
@@ -138,7 +146,7 @@
     const lignes = E.map((e, i) => {
       const p = 'exceptions.' + i + '.', ferme = e.type === 'closed';
       const mode = (k, lib) => ferme ? `<td class="cai-faible">${lib} ${k === 'livraison' ? 'fermée' : 'fermé'}</td>` : `<td><span class="btq-ligne">${choix(p + k, e[k])} ${heure(p + k + 'Debut', e[k + 'Debut'], lib + ' à partir de')}<span class="cai-faible">–</span>${heure(p + k + 'Fin', e[k + 'Fin'], lib + ' jusqu’à')}</span></td>`;
-      return `<tr><td><input type="date" class="cai-date" data-b="${p}date" value="${esc(e.date)}" aria-label="Date"></td>
+      return `<tr><td><input type="date" class="cai-date" data-b="${p}date" value="${esc(e.date)}" min="${esc(e.date && e.date < aujBxl() ? e.date : aujBxl())}" aria-label="Date"></td>
         <td><select class="cai-date" data-b="${p}type"><option value="closed"${ferme ? ' selected' : ''}>Fermé</option><option value="custom"${ferme ? '' : ' selected'}>Réglages du jour</option></select></td>
         <td><input type="text" class="cai-date btq-motif" data-b="${p}motif" value="${esc(e.motif)}" maxlength="200" placeholder="Jour férié, dimanche ouvert…" aria-label="Motif"></td>
         ${mode('retrait', 'Retrait')}${mode('livraison', 'Livraison')}
@@ -147,7 +155,7 @@
     const corps = `<p class="cai-aide">Fermez un jour férié, ou ouvrez exceptionnellement (un dimanche, par exemple). Les horaires vides reprennent ceux de la semaine.</p>
       ${E.length ? `<div class="table-scroll"><table class="cai-mini btq-ex"><thead><tr><th>Date</th><th>Type</th><th>Motif</th><th>Retrait</th><th>Livraison</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>` : '<p class="cai-faible btq-rien">Aucune exception.</p>'}
       ${pied('exceptions', 'Enregistrer les exceptions', '<button type="button" class="btn btn--ghost btn--sm" data-act="ex-ajout">Ajouter une exception</button>')}`;
-    const a = new Date().toISOString().slice(0, 10), n = E.filter(e => e.date >= a).length;
+    const a = aujBxl(), n = E.filter(e => e.date >= a).length;
     return bloc('exceptions', 'Exceptions par date', E.length ? `<span class="cai-faible">${n} à venir</span>` : '', corps, true);
   }
   function blocRemises() {
@@ -215,7 +223,7 @@
         ${t('nom', M.nom, 'Nom de l’expéditeur')}
         ${t('reponse', M.reponse, 'Adresse de réponse <em>facultative</em>', 'email', ' autocomplete="off"')}
       </div>
-      <p class="cai-aide">Le mot de passe part chiffré à TF Buddy ; il n’est ni gardé au cockpit ni réaffiché.</p>
+      <p class="cai-aide">Le mot de passe est envoyé à TF Buddy ; il n’est ni gardé au cockpit ni réaffiché.</p>
       ${pied('mail', 'Enregistrer la boîte', `<button type="button" class="btn btn--ghost btn--sm${st.occ.test ? ' is-busy' : ''}" data-act="mail-test"${testable && !st.occ.test ? '' : ' disabled'} title="${testable ? 'TF Buddy envoie un e-mail à l’adresse d’expédition' : 'Activez la boîte et enregistrez-la d’abord'}">Envoyer un e-mail de test</button>`)}`;
     return bloc('mail', 'Boîte e-mail du magasin', etat, corps);
   }
@@ -292,7 +300,7 @@
     const [P, y] = pret('paiements', 'les paiements de la boutique en ligne');
     let h = '<p class="cai-res">Lu dans TF Buddy. <b>Lecture seule</b> au téléphone : les réglages et Stripe se changent à l’ordinateur.</p>';
     if (D) {
-      const auj = new Date().toISOString().slice(0, 10), E = (D.exceptions || []).filter(e => e.date >= auj).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8);
+      const auj = aujBxl(), E = (D.exceptions || []).filter(e => e.date >= auj).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8);
       const dt = j => { const d = new Date(j + 'T12:00:00'); return d.toLocaleDateString('fr-BE', { weekday: 'short' }) + ' ' + j.slice(8, 10) + '/' + j.slice(5, 7); };
       h += carteLec('Retrait sur place', modeLecture(D.retrait, false)) + carteLec('Livraison', modeLecture(D.livraison, true))
         + carteLec('Exceptions à venir', E.length ? kv(E.map(e => { const [t, c] = exceptionTxt(e, D); return [esc(dt(e.date)), t, c]; })) : '<p class="cai-aide">Aucune.</p>');
@@ -345,6 +353,22 @@
     st.el.querySelectorAll('[data-rs]').forEach(i => { f[i.dataset.rs] = i.value; });
     if (st.el.querySelector('[data-rs]')) { st.rs = f; }
   }
+  /** La saisie des réglages diffère-t-elle de ce que TF Buddy a rendu ? (les nombres comparés en texte et le vide comme « », comme les champs). */
+  function modifie() {
+    const D = st.D.reglages;
+    if (st.Bgarde) { return true; }
+    if (!st.B || !D || !D.ok) { return false; }
+    garder();
+    const plat = o => JSON.stringify(o, (k, v) => (typeof v === 'number' ? String(v) : v == null ? '' : v));
+    return plat(st.B) !== plat(brouillon(D));
+  }
+  /** « Relire » avec une saisie pas enregistrée : la question dans la page d'abord (05/12/2026, audit complet, part 8, A5). */
+  function demanderRelire() {
+    if (st.lecture || st.relireQ || !modifie()) { return false; }
+    st.relireQ = true; rendre(true);
+    return true;
+  }
+  function toutRelire() { st.relireQ = false; st.D = {}; st.err = {}; st.B = null; st.bmsg = {}; rendre(); charger(true); }
   function allerOnglet(o) {
     if (!ONGLETS.some(x => x[0] === o)) { return; }
     garder();
@@ -358,7 +382,7 @@
     if (st.occ[blocId]) { return; }
     st.occ[blocId] = true; delete st.bmsg[blocId]; rendre(true);
     return post(chemin, corps).then(r => { garder(); st.bmsg[blocId] = { texte: r.texte || 'Enregistré dans TF Buddy.' }; if (apres) { apres(r); } })
-      .catch(e => { garder(); st.bmsg[blocId] = { err: e.message }; if (e.corps && e.corps.refus) { st.D.reglages = e.corps; st.B = null; } })
+      .catch(e => { garder(); st.bmsg[blocId] = { err: e.message }; if (e.corps && e.corps.refus) { st.D.reglages = e.corps; st.Bgarde = st.B; st.B = null; } })
       .finally(() => { delete st.occ[blocId]; rendre(); });
   }
   /** Les réglages relus après une écriture, le brouillon des autres blocs gardé. */
@@ -373,9 +397,9 @@
       return ecrire(b, '/dashboard/boutique/mode', { mode: b, actif: !!m.actif, jours: m.jours, debut: m.debut, fin: m.fin, limite: m.limite, delai: m.delai, capacite: m.capacite, duree: m.duree, creneaux: m.creneaux },
         () => relireBloc(b === 'collect' ? 'collect' : 'delivery'));
     }
-    if (b === 'fuseau') { return ecrire(b, '/dashboard/boutique/fuseau', { fuseau: B.fuseau }); }
+    if (b === 'fuseau') { return ecrire(b, '/dashboard/boutique/fuseau', { fuseau: B.fuseau }, () => { if (st.D.reglages) { st.D.reglages.fuseau = B.fuseau; } }); }
     if (b === 'exceptions') { return ecrire(b, '/dashboard/boutique/exceptions', { exceptions: B.exceptions }, () => relireBloc('exceptions')); }
-    if (b === 'remises') { return ecrire(b, '/dashboard/boutique/remises', { remises: B.remises }, r => { if (r.remises) { B.remises = r.remises; } }); }
+    if (b === 'remises') { return ecrire(b, '/dashboard/boutique/remises', { remises: B.remises }, r => { if (r.remises) { B.remises = r.remises; if (st.D.reglages) { st.D.reglages.remises = r.remises; } } }); }
     if (b === 'mail') {
       // Le mot de passe : lu dans son champ au moment d'envoyer, jamais gardé dans l'état du module.
       const mdpEl = st.el.querySelector('[data-mdp]');
@@ -429,8 +453,11 @@
     if (st.lecture && act !== 'relire' && act !== 'tfb-connecter') { return; }
     switch (act) {
       case 'onglet': allerOnglet(v); break;
-      case 'relire': st.D = {}; st.err = {}; st.B = null; st.bmsg = {}; rendre(); charger(true); break;
-      case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.B = null; st.msg = null; rendre(); charger(true); }); break;
+      case 'relire': if (demanderRelire()) { break; } toutRelire(); break;
+      case 'relire-oui': st.Bgarde = null; toutRelire(); break;
+      case 'relire-non': st.relireQ = false; rendre(true); break;
+      // Le brouillon gardé passe la reconnexion (05/12/2026, audit complet, part 8, B8).
+      case 'tfb-connecter': C.connecter(() => { if (st.B) { garder(); st.Bgarde = st.B; } st.D = {}; st.err = {}; st.B = null; st.msg = null; rendre(); charger(true); }); break;
       case 'enregistrer': enregistrer(a.dataset.bloc); break;
       case 'cr-ajout': { garder(); const m = st.B[a.dataset.mode], der = m.creneaux[m.creneaux.length - 1], d = der ? mn(der.fin) : mn(m.debut);
         m.creneaux.push(d != null && d + (+m.duree || 60) <= 1440 ? { debut: hm(d), fin: hm(d + (+m.duree || 60)) } : { debut: '', fin: '' }); delete st.bmsg[a.dataset.mode]; rendre(); break; }
@@ -486,7 +513,7 @@
       if (!!o.lecture !== st.lecture) { st.lecture = !!o.lecture; st.msg = null; }
       const neuf = !st.el || st.shop !== String(shop);
       if (neuf) {
-        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, rsQ: '', confirme: false, relance: false, copie: null });
+        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, rsQ: '', confirme: false, relance: false, copie: null, Bgarde: null, relireQ: false });
         st.el = document.createElement('div'); st.el.className = 'btq-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('change', saisie); st.el.addEventListener('input', saisie);
       }
@@ -502,10 +529,12 @@
       if (onglet !== st.onglet && !i.stripe) { st.msg = null; }
       st.onglet = onglet;
       if (st.onOnglet) { st.onOnglet(onglet); }
-      rendre(); charger(false);
+      // Un rendu du dashboard (une lecture de fond) reporte d'abord les champs dans le brouillon : la saisie en cours n'est
+      // plus remplacée par la valeur lue (05/12/2026, audit complet, part 8, B7).
+      rendre(!neuf); charger(false);
       return st.el;
     },
-    relire() { if (st.el) { st.D = {}; st.err = {}; st.B = null; st.bmsg = {}; rendre(); charger(true); } },
+    relire() { if (st.el) { if (demanderRelire()) { return; } toutRelire(); } },
     onglets: () => ONGLETS.map(x => x[0]),
   };
 })();

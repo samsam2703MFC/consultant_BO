@@ -46,6 +46,12 @@ function bancOffErp(string $m, string $p, ?array $b): ?array
         file_put_contents(sys_get_temp_dir() . '/banc-offres-ecrit.json', json_encode(['POST', $b], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
         bancOffEtat($E); return [201, ['id' => $id]];
     }
+    // La conversion en commande (05/12/2026, audit complet, part 6, A7) : l'offre passe à « convertie » (status 1).
+    if ($m === 'POST' && preg_match('#^/offers/(\d+)/convert-to-order$#', (string) $chem, $mm)) {
+        if (!isset($E['offres'][$mm[1]])) { return [404, ['description' => 'OFFER_NOT_FOUND']]; }
+        file_put_contents(sys_get_temp_dir() . '/banc-offres-ecrit.json', json_encode([$m . ' ' . $chem, $b], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        $E['offres'][$mm[1]]['status'] = 1; bancOffEtat($E); return [201, ['id_order' => 9000 + (int) $mm[1]]];
+    }
     if (preg_match('#^/offers/(\d+)$#', (string) $chem, $mm)) {
         $o = $E['offres'][$mm[1]] ?? null;
         if (!$o) { return [404, ['description' => 'OFFER_NOT_FOUND']]; }

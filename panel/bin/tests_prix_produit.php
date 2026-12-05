@@ -98,6 +98,14 @@ verifie('un prix déjà au-dessus du maximum : la même phrase partout', pxpHors
 $hs = pxpPlanTtc(pxpCible($spag), 9.5);
 verifie('le ramener sous le maximum : permis, l’aperçu le rappelle', $hs['erreur'] === null && $hs['horsMax'] === true && str_contains($hs['texte'], 'est au-dessus du maximum du réseau (9,90 €)'));
 
+// Le plancher (05/12/2026, audit complet, part 5, B3 et A2) : moins de la moitié du prix en caisse n'est pas écrit d'ici.
+$bas = pxpPlan($tarte, 4.0);   // 4,00 € HT à 6 % : 4,24 → 4,25 € TTC, moins de la moitié de 10,50 €
+verifie('plancher : 4,25 € face à 10,50 € en caisse, refusé, motif « bas »', $bas['bloque'] === 'bas' && str_contains((string) $bas['erreur'], 'Moins de la moitié du prix en caisse : 4,25 € TTC demandé, 10,50 € TTC aujourd’hui'), json_encode($bas));
+verifie('plancher : la moitié exactement (5,25 €), permise', pxpPlan($tarte, 4.96)['ecrit'] === 5.25 && pxpPlan($tarte, 4.96)['erreur'] === null);
+$croissant = ['id' => 1610006, 'name' => 'Croissant', 'tax_value_percent' => 6, 'portion_price' => 1.7, 'max_portion_price' => 2.2];
+verifie('plancher : le « + » de la fiche sans prix encaissé (0,05 € face à 1,70 €), refusé', pxpPlan($croissant, 0.05)['bloque'] === 'bas');
+verifie('plancher : sans prix en caisse connu, pas de plancher', pxpPlan(['tax_value_percent' => 6], 0.05)['bloque'] === null);
+
 // --- la route de la fiche ------------------------------------------------------------
 $GLOBALS['rep']['GET /shops/4/products/available?include=portions'] = [200, ['data' => [$tarte, $quart, $spag]]];
 $GLOBALS['rep']['GET /shops/4/products/2300010?include=economics'] = [200, ['data' => ['portion_price_gross' => 12.6, 'economics' => ['margin_percent' => 58.2]]]];
@@ -108,6 +116,14 @@ $r = appel(['shop' => 4, 'pid' => '2300010', 'prixHt' => 13.0, 'apercu' => true]
 verifie('aperçu au-dessus du maximum : dit, sans erreur HTTP', $r['ok'] === false && str_contains($r['texte'], 'maximum') && http_response_code() === 200);
 $r = appel(['shop' => 4, 'pid' => '2300010', 'prixHt' => 13.0]);
 verifie('écriture au-dessus du maximum : 422, rien d’envoyé', http_response_code() === 422 && isset($r['error']) && $GLOBALS['envois'] === []);
+
+$r = appel(['shop' => 4, 'pid' => '2300010', 'prixHt' => 4.0, 'apercu' => true]);
+verifie('aperçu sous le plancher : dit, sans erreur HTTP (B3, A2)', $r['ok'] === false && ($r['bloque'] ?? null) === 'bas' && str_contains((string) $r['texte'], 'Moins de la moitié') && http_response_code() === 200, json_encode($r));
+$r = appel(['shop' => 4, 'pid' => '2300010', 'prixHt' => 4.0]);
+verifie('écriture sous le plancher : 422, rien d’envoyé (B3, A2)', http_response_code() === 422 && isset($r['error']) && $GLOBALS['envois'] === [], json_encode([http_response_code(), $r]));
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+verifie('B3 : le pas de la fiche part du prix encaissé, ou du prix en caisse, jamais de 0', str_contains($js, 'const prixEnc = F.q > 0 && F.v != null ? F.v / F.q : (F.p > 0 ? F.p : null);')
+    && str_contains($js, 'const base = S.fiche.simPrix != null ? S.fiche.simPrix : prixEnc; if (base == null) { return; }') && str_contains($js, 'base = v > 0 ? v : prixEnc; if (base == null) { return; }'));
 
 $r = appel(['shop' => 4, 'pid' => 2300010, 'prixHt' => 11.9]);
 verifie('écriture : PATCH du prix TTC, compte du magasin', $GLOBALS['envois'] === [['PATCH /shops/4/products/2300010/price', ['id_product' => 2300010, 'portion_price' => '12.60']]], json_encode($GLOBALS['envois']));

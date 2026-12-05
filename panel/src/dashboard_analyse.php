@@ -28,6 +28,8 @@ require_once __DIR__ . '/doc_magasin.php';   // l'export PDF de Tous les produit
  * La marge réalisée d'un produit sur une période, à partir des pièces, du chiffre TTC et du prix du catalogue
  * (adPrixCatalogue : [ttc, ht, cout]). Vendu aussi en portions ou en variantes (prix moyen encaissé à plus de 15 % du
  * prix de la pièce entière), on applique le taux de marge de la recette au CA HT au lieu du coût d'une pièce entière.
+ * Un coût que TF Buddy dit incomplet (`$c['incomplet']`, apCoutsIncomplets) n'a pas de marge : « coût de la recette à
+ * compléter », comme Tarifs (05/12/2026, audit complet, part 5, B1).
  * → [caHt, marge, motif, methode]
  */
 function daMarge(float $q, float $ca, ?array $c): array
@@ -37,6 +39,7 @@ function daMarge(float $q, float $ca, ?array $c): array
     if ($q <= 0) { $marge = 0.0; }
     elseif ($c === null || $c['ht'] === null) { $motif = 'prix du catalogue inconnu'; }
     elseif ($c['cout'] === null) { $motif = 'coût de la recette manquant'; }
+    elseif (!empty($c['incomplet'])) { $motif = 'coût de la recette à compléter'; }
     elseif ($c['cout'] >= $c['ht'] || $c['cout'] < 0.05 * $c['ht']) { $motif = 'recette à vérifier'; }
     elseif ($caHt !== null) {
         $prixMoyen = $ca / $q;
@@ -142,8 +145,10 @@ function ep_dashboard_analyse_periode(): array
     @set_time_limit(120);
     [$pas, $T] = daDecoupe($du, $au);
     $n = count($T);
-    $lu = apTranches2(array_merge(array_map(static fn ($t) => [$sid, $t[0], $t[1]], $T), [[$sid, $pDu, $pAu]]));
+    $lu = apTranches2(array_merge(array_map(static fn ($t) => [$sid, $t[0], $t[1]], $T), [[$sid, $pDu, $pAu]]), true);
     $prec = $lu[$sid . ':' . $pDu] ?? null;
+    // Les coûts que TF Buddy dit incomplets, la tranche la plus récente d'abord (05/12/2026, audit complet, part 5, B1).
+    $incomplet = apCoutsIncomplets(array_merge([$prec], array_map(static fn ($t) => $lu[$sid . ':' . $t[0]] ?? null, $T)));
     $catDe = function_exists('svCategories') ? svCategories() : [];
     $grpDe = function_exists('svGroupes') ? svGroupes() : [];
     $prix = adPrixCatalogue($sid);
@@ -175,7 +180,8 @@ function ep_dashboard_analyse_periode(): array
             'v' => array_map(static fn ($a) => round($a, 2), $x['v']), 'q' => array_map(static fn ($a) => round($a, 1), $x['q']),
             'vp' => round($x['vp'], 2), 'qp' => round($x['qp'], 1), 'evo' => daEvoPeriode($v, $q, $j, $x['vp'], $x['qp'], $jp, $x['v']),
             'prix' => $c !== null && $c['ttc'] !== null ? round($c['ttc'], 2) : null, 'prixHt' => $c !== null && $c['ht'] !== null ? round($c['ht'], 2) : null,
-            'cout' => $c !== null && $c['cout'] !== null ? round($c['cout'], 3) : null];
+            'cout' => $c !== null && $c['cout'] !== null ? round($c['cout'], 3) : null,
+            'coutIncomplet' => $c !== null && $c['cout'] !== null && isset($incomplet[$id])];
     }
     usort($produits, static fn ($a, $b) => array_sum($b['v']) <=> array_sum($a['v']));
     $groupes = [];
@@ -329,8 +335,10 @@ function ep_dashboard_analyse_mois(): array
         $t = strtotime(date('Y-m-01') . " -$i month");
         $mois[] = ['cle' => date('Y-m', $t), 'du' => date('Y-m-01', $t), 'au' => min(date('Y-m-t', $t), $auj), 'enCours' => $i === 0];
     }
-    $lu = apTranches2(array_map(static fn ($m) => [$sid, $m['du'], $m['au']], $mois));
+    $lu = apTranches2(array_map(static fn ($m) => [$sid, $m['du'], $m['au']], $mois), true);
     $prix = adPrixCatalogue($sid);
+    // Un coût que TF Buddy dit incomplet n'a pas de marge (05/12/2026, audit complet, part 5, B1).
+    foreach (apCoutsIncomplets(array_map(static fn ($m) => $lu[$sid . ':' . $m['du']] ?? null, $mois)) as $id => $_) { if (isset($prix[$id])) { $prix[$id]['incomplet'] = true; } }
     $out = []; $total = []; $ouvert = false;
     foreach ($mois as $m) {
         $p = $lu[$sid . ':' . $m['du']] ?? null;
@@ -421,7 +429,8 @@ function daZoneFc(?float $fc): string
 
 /**
  * Les totaux d'un ensemble de produits (daProduits) : pièces, CA TTC et HT, et, sur les seuls produits dont la recette a un
- * coût, le coût matière, la marge brute et le food cost ; `manque` compte les autres (« coût manquant »).
+ * coût, le coût matière, la marge brute et le food cost ; `manque` compte les autres (« coût manquant »), `inc` ceux d'entre
+ * eux au coût que TF Buddy dit incomplet (« coût à compléter », 05/12/2026, audit complet, part 5, B1).
  */
 function daTotaux(array $L): array
 {
@@ -430,7 +439,8 @@ function daTotaux(array $L): array
     return ['q' => array_sum(array_column($L, 'q')), 'v' => array_sum(array_column($L, 'v')), 'ht' => array_sum(array_map(static fn ($p) => (float) ($p['ht'] ?? 0), $L)),
         'cm' => array_sum(array_column($C, 'cm')), 'marge' => array_sum(array_column($C, 'marge')),
         'fc' => $caC > 0 ? 100 * array_sum(array_column($C, 'cm')) / $caC : null,
-        'vp' => array_sum(array_column($L, 'vp')), 'manque' => count($L) - count($C)];
+        'vp' => array_sum(array_column($L, 'vp')), 'manque' => count($L) - count($C),
+        'inc' => count(array_filter($L, static fn ($p) => $p['cm'] === null && !empty($p['inc'])))];
 }
 
 /**
@@ -443,12 +453,12 @@ function daProduits(array $D): array
     $P = [];
     foreach ((array) ($D['produits'] ?? []) as $p) {
         $q = (float) array_sum((array) $p['q']); $v = (float) array_sum((array) $p['v']);
-        $c = ($p['prixHt'] ?? null) !== null ? ['ttc' => $p['prix'] ?? null, 'ht' => $p['prixHt'], 'cout' => $p['cout'] ?? null] : null;
+        $c = ($p['prixHt'] ?? null) !== null ? ['ttc' => $p['prix'] ?? null, 'ht' => $p['prixHt'], 'cout' => $p['cout'] ?? null, 'incomplet' => !empty($p['coutIncomplet'])] : null;
         [$ht, $marge] = daMarge($q, $v, $c);
         $cm = $marge !== null && $ht !== null ? $ht - $marge : null;
         $P[] = ['id' => $p['id'] ?? null, 'nom' => (string) $p['nom'], 'cat' => (string) ($p['cat'] ?? ''), 'groupe' => (string) ($p['groupe'] ?? 'Autres'),
             'q' => $q, 'v' => $v, 'ht' => $ht, 'marge' => $cm !== null ? $marge : null, 'cm' => $cm, 'fc' => $cm !== null && $ht ? 100 * $cm / $ht : null,
-            'vp' => (float) ($p['vp'] ?? 0)];
+            'vp' => (float) ($p['vp'] ?? 0), 'inc' => !empty($p['coutIncomplet'])];
     }
     $parV = static fn ($a, $b) => $b['t']['v'] <=> $a['t']['v'];
     $F = [];
@@ -479,10 +489,11 @@ function daDocumentHtml(array $D, string $magasin): string
     };
     $cases = static function (array $t) use ($T, $evo): array {
         $sans = $t['cm'] === null || ($t['manque'] > 0 && !$t['cm']);
-        return [dmQ((float) $t['q']), dmEur((float) $t['v']), $t['ht'] !== null ? dmEur((float) $t['ht']) : '—', $sans ? ['t' => 'coût manquant', 'c' => 'mut'] : dmEur((float) $t['cm']),
+        $mot = ($t['inc'] ?? 0) > 0 && ($t['inc'] ?? 0) === $t['manque'] ? 'coût à compléter' : 'coût manquant';   // 05/12/2026, part 5, B1
+        return [dmQ((float) $t['q']), dmEur((float) $t['v']), $t['ht'] !== null ? dmEur((float) $t['ht']) : '—', $sans ? ['t' => $mot, 'c' => 'mut'] : dmEur((float) $t['cm']),
             ['t' => dmPct($t['fc']), 'c' => daZoneFc($t['fc'])], $sans ? '—' : dmEur((float) $t['marge']), dmPct($T['v'] > 0 ? 100 * $t['v'] / $T['v'] : null), $evo((float) $t['v'], (float) $t['vp'])];
     };
-    $tp = static fn (array $p): array => ['q' => $p['q'], 'v' => $p['v'], 'ht' => $p['ht'], 'cm' => $p['cm'], 'marge' => $p['marge'], 'fc' => $p['fc'], 'vp' => $p['vp'], 'manque' => $p['cm'] === null ? 1 : 0];
+    $tp = static fn (array $p): array => ['q' => $p['q'], 'v' => $p['v'], 'ht' => $p['ht'], 'cm' => $p['cm'], 'marge' => $p['marge'], 'fc' => $p['fc'], 'vp' => $p['vp'], 'manque' => $p['cm'] === null ? 1 : 0, 'inc' => $p['cm'] === null && $p['inc'] ? 1 : 0];
     $cols = [['Famille · catégorie · produit', '', null], ['Pièces', 'num', 16], ['CA TTC', 'num', 24], ['CA HT', 'num', 24], ['Coût matière', 'num', 24],
         ['Food cost', 'num', 18], ['Marge brute', 'num', 24], ['Part du CA', 'num', 17], ['Évolution', 'num', 18]];
     $lignesF = []; $lignes = [];
@@ -503,7 +514,8 @@ function daDocumentHtml(array $D, string $magasin): string
         . dmTitre('Par famille') . dmTable($cols, array_merge($lignesF, [$totalL]), 'Aucune vente.')
         . dmTitre('Par catégorie et produit') . dmTable($cols, array_merge($lignes, [$totalL]), 'Aucune vente.')
         . dmNote('Ventes lues dans TF Buddy, jour par jour. Coût matière : pièces × coût de la recette (TF Buddy) ; food cost : coût matière ÷ CA HT ; '
-            . 'une recette sans coût est « coût manquant » et sort du food cost et de la marge' . ($T['manque'] ? ' (' . $T['manque'] . ' ici)' : '') . '. Évolution : face à ' . $avant . ', au jour.');
+            . 'une recette sans coût est « coût manquant », une recette au coût incomplet dans TF Buddy « coût à compléter » ; les deux sortent du food cost et de la marge'
+            . ($T['manque'] ? ' (' . $T['manque'] . ' ici)' : '') . '. Évolution : face à ' . $avant . ', au jour.');
     return dmDoc(['lang' => 'fr', 'type' => 'Ventes par produit', 'refs' => $magasin . ' · ' . $per, 'corps' => $corps, 'paysage' => true,
         'pied' => dmPied(['nom' => $magasin], 'Ventes par produit', 'fr'), 'titre' => 'Ventes par produit']);
 }

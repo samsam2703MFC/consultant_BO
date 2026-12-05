@@ -1,7 +1,8 @@
 /* Vendre › Concurrence › Gérer les concurrents (04/12/2026, reprise de l'audit E ; concurrents.js). Le tiroir de droite,
    comme ceux de Livraison (.ml-tir). Pas de badge : le bordeaux dit ce qui est à traiter, le gris ce qui est secondaire. */
 .cnq-fond{position:fixed;inset:0;background:rgba(0,0,0,.18);z-index:40}
-.cnq-tir{position:fixed;top:0;right:0;bottom:0;width:min(680px,100%);background:#fff;z-index:41;box-shadow:-12px 0 40px rgba(0,0,0,.12);overflow-y:auto;padding:22px 26px 30px;box-sizing:border-box;display:grid;gap:14px;align-content:start;font-size:13px;color:var(--ink)}
+/* Pas d'ombre : une bordure --line à gauche du tiroir (05/12/2026, audit complet, part 5, D5). */
+.cnq-tir{position:fixed;top:0;right:0;bottom:0;width:min(680px,100%);background:#fff;z-index:41;border-left:1px solid var(--line);overflow-y:auto;padding:22px 26px 30px;box-sizing:border-box;display:grid;gap:14px;align-content:start;font-size:13px;color:var(--ink)}
 .cnq-tir h3{margin:0;padding-right:40px;font-size:20px;font-weight:400}
 .cnq-tir h4{margin:0 0 4px;font-size:11px;font-weight:400;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .cnq-x{position:absolute;top:18px;right:20px}

@@ -147,5 +147,60 @@ unset($GLOBALS['tfb'][$ch($hier)]);
 $lu = apTranches2([[3, $hier, $hier]]);
 verifie('TF Buddy muet sur une tranche pas sûre : rien (null), jamais l’ancienne lecture', array_key_exists('3:' . $hier, $lu) && $lu['3:' . $hier] === null);
 
+echo "Le coût que TF Buddy dit incomplet (05/12/2026, audit complet, part 5, B1)\n";
+// Les chiffres sont fictifs : un croissant à 1,80 € TTC (1,70 € HT), une recette à 0,68 € que TF Buddy dit incomplète.
+$P = apCondense(['data' => [
+    ['product_id' => 1, 'product_name' => 'Croissant', 'category_name' => 'Croissants', 'sold_qty' => 100, 'sales_value' => 180.0, 'margin_status' => 'COST_INCOMPLETE', 'total_cost' => 68.0],
+    ['product_id' => 2, 'product_name' => 'Baguette', 'category_name' => 'Pains', 'sold_qty' => 10, 'sales_value' => 14.0, 'margin_status' => 'COMPLETE'],
+    ['product_id' => 3, 'product_name' => 'Éclair', 'category_name' => 'Pâtisserie', 'sold_qty' => 5, 'sales_value' => 15.0],
+    ['product_id' => 4, 'product_name' => 'Tarte', 'category_name' => 'Pâtisserie', 'sold_qty' => 2, 'sales_value' => 30.0, 'margin_status' => 'COMPLETE_REFERENCE', 'cost_unknown' => true],
+]]);
+verifie('apCondense : COST_INCOMPLETE → 1, COMPLETE → 0, sans statut → null, cost_unknown → 1', $P[1][4] === 1 && $P[2][4] === 0 && $P[3][4] === null && $P[4][4] === 1, json_encode(array_column($P, 4)));
+$I = apCoutsIncomplets([[1 => ['Croissant', 'C', 1.0, 1.0, 1], 2 => ['Baguette', 'P', 1.0, 1.0, 1]], null, [1 => ['Croissant', 'C', 1.0, 1.0, 0], 2 => ['Baguette', 'P', 1.0, 1.0, null]]]);
+verifie('apCoutsIncomplets : la tranche la plus récente qui en dit quelque chose l’emporte', $I === [2 => true], json_encode($I));
+[$caHt, $m, $motif] = daMarge(100, 180.0, ['ttc' => 1.80, 'ht' => 1.70, 'cout' => 0.68, 'incomplet' => true]);
+verifie('daMarge : coût incomplet → pas de marge, « coût de la recette à compléter », le CA HT reste (170 €)', $m === null && $motif === 'coût de la recette à compléter' && $proche($caHt, 170.0), json_encode([$caHt, $m, $motif]));
+[, $m, $motif] = daMarge(10, 18.0, ['ttc' => 1.8, 'ht' => 1.7, 'cout' => 0.0, 'incomplet' => false]);
+verifie('daMarge : le piège du coût 0 reste (« recette à vérifier »)', $m === null && $motif === 'recette à vérifier');
+[, $m, $motif] = daMarge(10, 18.0, ['ttc' => 1.8, 'ht' => 1.7, 'cout' => null, 'incomplet' => true]);
+verifie('daMarge : sans coût du tout, « manquant » d’abord', $m === null && $motif === 'coût de la recette manquant');
+$D2 = $D; $D2['produits'][0]['coutIncomplet'] = true;
+$X2 = daProduits($D2); $T2 = $X2['total']; $cr2 = $X2['familles'][0]['cats'][0]['produits'][0];
+verifie('daProduits : le croissant au coût incomplet sort du coût matière et de la marge', $cr2['cm'] === null && $cr2['marge'] === null && $cr2['fc'] === null && $cr2['inc'] === true, json_encode($cr2));
+verifie('total : 2 sans coût (le nougat manquant, le croissant à compléter), coût matière du seul pain au chocolat (28,30 €)', $T2['manque'] === 2 && $T2['inc'] === 1 && $proche($T2['cm'], 50 * 0.566), json_encode([$T2['manque'], $T2['inc'], $T2['cm']]));
+verifie('total : food cost sur le seul produit au coût complet (30,0 % au lieu de 36,4 %)', $proche($T2['fc'], 100 * 28.3 / 94.35) && !$proche($T['fc'], $T2['fc']), json_encode([$T['fc'], $T2['fc']]));
+$D3 = $D; $D3['produits'] = [$D['produits'][0] + ['coutIncomplet' => true]];
+$h3 = daDocumentHtml($D3, 'Magasin test');
+verifie('le PDF : « coût à compléter » quand tous les manquants sont incomplets, et la note le dit', str_contains($h3, 'coût à compléter') && !str_contains($h3, '>coût manquant<') && str_contains($h3, 'coût incomplet dans TF Buddy'));
+// Une tranche gardée « pour de bon » avant la règle (sans le statut) : relue une fois quand l'écran veut le statut.
+$vieux2 = date('Y-m-d', strtotime('-40 days'));
+$GLOBALS['reglages'] = ['apB3:' . $vieux2 . ':' . $vieux2 => ['quand' => time() - 86400, 'p' => [1 => ['Croissant', 'Croissants', 100.0, 180.0]]]];
+$GLOBALS['tfb'] = [$ch($vieux2) => ['data' => [['product_id' => 1, 'product_name' => 'Croissant', 'category_name' => 'Croissants', 'sold_qty' => 100, 'sales_value' => 180.0, 'margin_status' => 'COST_INCOMPLETE']]]];
+$GLOBALS['lus'] = [];
+apTranches2([[3, $vieux2, $vieux2]]);
+verifie('sans le statut demandé : la tranche gardée n’est pas relue', $GLOBALS['lus'] === []);
+$lu = apTranches2([[3, $vieux2, $vieux2]], true);
+verifie('avec le statut : relue une fois, le statut gardé (ms)', count($GLOBALS['lus']) === 1 && ($lu['3:' . $vieux2][1][4] ?? null) === 1 && !empty($GLOBALS['reglages']['apB3:' . $vieux2 . ':' . $vieux2]['ms']));
+$GLOBALS['lus'] = [];
+apTranches2([[3, $vieux2, $vieux2]], true);
+verifie('…puis gardée, plus relue', $GLOBALS['lus'] === []);
+$GLOBALS['reglages']['apB3:' . $vieux2 . ':' . $vieux2] = ['quand' => time() - 86400, 'p' => [1 => ['Croissant', 'Croissants', 100.0, 180.0]]];
+$GLOBALS['tfb'] = [];
+$lu = apTranches2([[3, $vieux2, $vieux2]], true);
+verifie('TF Buddy muet pendant cette relecture : l’ancienne lecture, sûre, est gardée', abs((float) ($lu['3:' . $vieux2][1][3] ?? 0) - 180.0) < 0.001);
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/analyse.js');
+verifie('analyse.js : un coût incomplet n’a pas de coût à l’écran (coutDe), « à compléter »', str_contains($js, 'if (p.coutIncomplet) { return null; }') && str_contains($js, "p.coutIncomplet ? 'à compléter' : 'manquant'"));
+
+echo "Analyse, l'écran (05/12/2026, audit complet, part 5, B5, D1, D3, D4)\n";
+verifie('B5 : une plage décalée ne finit jamais après aujourd’hui', str_contains($js, 'if (p.au > auj && p.du <= auj) { p.au = auj; }'));
+verifie('D1 : l’en-tête « Évolution », le détail en titre', str_contains($js, '<th class="sep" title="${esc(P.face)}, au jour">Évolution</th>'));
+$css = (string) file_get_contents(__DIR__ . '/../public/dashboard/analyse.css');
+verifie('D3, D4 : pas de pastille ronde, les couleurs de la frise en jetons', !preg_match('/\.an-qn\s*\{[^}]*border-radius:\s*50%/', $css) && str_contains($css, 'var(--chart-prev)') && str_contains($css, 'var(--chip)'));
+
+echo "La marge de la page Marketing du dashboard (05/12/2026, réunion des correctifs, part 5, B1)\n";
+$mk = (string) file_get_contents(__DIR__ . '/../src/dashboard_marketing.php');
+verifie('les ventes de la période se lisent avec le statut du coût', str_contains($mk, 'apTranches2([[$shop, $du, $auLu]], true)'));
+verifie('un coût incomplet y sort de la marge, comme dans l’Analyse', str_contains($mk, "foreach (apCoutsIncomplets([\$p]) as \$id => \$_) { if (isset(\$prix[\$id])) { \$prix[\$id]['incomplet'] = true; } }"));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

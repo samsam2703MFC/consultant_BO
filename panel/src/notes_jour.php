@@ -110,6 +110,12 @@ function wr_note_jour(): array
         http_response_code(400);
         return ['error' => 'magasin ou jour manquant'];
     }
+    // Un magasin inconnu (« 999 », « abc ») ne reçoit pas de note : le contrôle de /exploitation/temps-morts
+    // (05/12/2026, audit complet, part 1, B7).
+    if (!ctype_digit($shop) || (function_exists('tmMagasinExiste') && !tmMagasinExiste((int) $shop))) {
+        http_response_code(404);
+        return ['error' => 'magasin inconnu'];
+    }
     if ($texte === '') {
         Db::exec('DELETE FROM panel_shop_day_note WHERE shop_id = ? AND jour = ?', [$shop, $jour]);
         return ['ok' => true, 'vide' => true];

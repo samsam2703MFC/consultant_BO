@@ -5,7 +5,8 @@
  * Les pages de l'espace boutique du Marketing — Calendrier, Vues et abonnés, Suivi de ma boutique, Commentaires,
  * Messages privés, Avis Google, Créer un post, Publicités et opérations, Grille Instagram — affichées ici en mode intégré,
  * fondues dans la page : pas de cadre visible, le fond du cockpit, une seule barre d'onglets.
- *   GET …/dashboard/social/ouvrir?shop=&page=   un lien court qui ouvre la session de l'espace pour ce magasin
+ *   POST …/dashboard/social/ouvrir?shop=&page=  un lien court qui ouvre la session de l'espace pour ce magasin (un POST :
+ *                                               la route ouvre une session au Marketing, 05/12/2026, audit complet, part 8, A2)
  *                                              (src/franchise/dashboard_marketing.php → API Social du Marketing)
  * Le dialogue avec l'espace (même origine, src/franchise/EspaceFranchise.tsx du Marketing) :
  *   - l'espace envoie son menu à chaque changement (`{source: 'espace-boutique', type: 'menu', entrees, quota}`) : les
@@ -37,7 +38,7 @@
   function ouvrir(k) {
     const d = depart(k);
     st.k = k; st.err = null; st.url = null; st.menu = null; st.attente = d[3] ? k : null; rendre();
-    fetch(st.api + '/dashboard/social/ouvrir?shop=' + encodeURIComponent(st.shop) + '&page=' + encodeURIComponent(d[2]), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+    fetch(st.api + '/dashboard/social/ouvrir?shop=' + encodeURIComponent(st.shop) + '&page=' + encodeURIComponent(d[2]), { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: '{}', credentials: 'same-origin' })
       .then(r => r.json().catch(() => ({})).then(j => r.ok ? j : Promise.reject(new Error((j && j.error) || ('HTTP ' + r.status)))))
       .then(x => { if (st.k === k) { st.url = x.url; } })
       .catch(e => { if (st.k === k) { st.err = e.message; } })

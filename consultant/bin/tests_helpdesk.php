@@ -70,9 +70,12 @@ final class PanelApi
     public static function configured(): bool { return true; }
     public static function liste(mixed $r): array { return is_array($r) && isset($r['data']) && is_array($r['data']) ? $r['data'] : []; }
     public static function get(string $path): mixed { return ['data' => self::$cases]; }
+    /** Une panne de POST /cases (05/12/2026, audit complet, part 9, B2) : [lastError, réponse] ; null, la demande passe. */
+    public static ?array $echecCases = null;
     public static function envoi(string $m, string $path, array $corps): array
     {
         self::$envois[] = [$m, $path, $corps];
+        if ($m === 'POST' && $path === '/cases' && self::$echecCases !== null) { self::$lastError = self::$echecCases[0]; return [false, self::$echecCases[1]]; }
         if ($m === 'POST' && $path === '/cases') {
             return [true, ['data' => ['id' => 501, 'ref' => 'CASE-20261120-AB12C', 'shop_id' => $corps['shop_id'], 'shop_name' => 'Atelier by Harmonie - Sombreffe',
                 'requester_name' => 'Marie', 'title' => $corps['title'], 'area_key' => $corps['area_key'], 'status' => 'NEW']]];
@@ -410,6 +413,35 @@ verifie('la description polonaise passe en français, avec ses valeurs', $pl['de
 verifie('le domaine du panel a un nom français', $pl['domaineNom'] === 'Webshop : n° de TVA en double');
 $fr = hdkDemande(['id' => 78, 'area_key' => 'strategy', 'title' => 'Vitrine', 'description' => 'Texte libre du magasin.']);
 verifie('un texte hors modèle reste tel quel', $fr['titre'] === 'Vitrine' && $fr['description'] === 'Texte libre du magasin.');
+
+echo "Une demande sans réponse ou refusée n'est jamais renvoyée (05/12/2026, audit complet, part 9, B2)\n";
+$cases = static fn (): int => count(array_filter(PanelApi::$envois, static fn ($e) => $e[0] === 'POST' && $e[1] === '/cases'));
+PanelApi::$echecCases = ['HTTP 0 : délai dépassé (doublure)', null];
+PanelApi::$envois = []; MdSms::$partis = [];
+$r = nouvelle();
+verifie('sans réponse (HTTP 0) : un seul POST /cases, aucun renvoi avec le compte administrateur', $cases() === 1, 'POST /cases : ' . $cases());
+verifie('sans réponse : « issue incertaine, relisez », sans le libellé technique de la route', $r['ok'] === false && ($r['incertain'] ?? false) === true
+    && str_contains($r['error'], 'issue incertaine') && str_contains($r['error'], 'relisez') && !str_contains($r['error'], 'POST /cases'), json_encode($r, JSON_UNESCAPED_UNICODE));
+verifie('sans réponse : aucun SMS au bureau, rien de suivi', MdSms::$partis === [], json_encode(MdSms::$partis));
+PanelApi::$echecCases = ['HTTP 403 : interdit (doublure)', ['message' => 'Brak uprawnień']];
+PanelApi::$envois = [];
+$r = nouvelle();
+verifie('refus explicite (403) : un seul POST /cases, aucune nouvelle tentative avec un autre compte', $cases() === 1, 'POST /cases : ' . $cases());
+verifie('refus explicite : dit en clair, non incertain', $r['ok'] === false && empty($r['incertain']) && $r['error'] === 'TF Buddy refuse la demande (Brak uprawnień).'
+    && str_contains($r['error'], 'Brak uprawnień') && !str_contains($r['error'], 'POST /cases'), json_encode($r, JSON_UNESCAPED_UNICODE));
+PanelApi::$echecCases = ['HTTP 500 : erreur (doublure)', null];
+PanelApi::$envois = [];
+$r = nouvelle();
+verifie('erreur du serveur (500) : un seul envoi, le code dit', $cases() === 1 && $r['ok'] === false && str_contains($r['error'], 'HTTP 500') && empty($r['incertain']), json_encode($r, JSON_UNESCAPED_UNICODE));
+$js = (string) file_get_contents(__DIR__ . '/../../panel/public/dashboard/dashboard.js');
+verifie('la fiche produit : sans réponse, pas de bouton « Renvoyer la demande », la phrase du serveur telle quelle',
+    str_contains($js, "incertain: /issue incertaine/.test(x.message || '')") && str_contains($js, "p.bloque !== 'max' || (D && D.incertain) ? ''"));
+PanelApi::$echecCases = null;
+PanelApi::$envois = [];
+foreach ([4.0, '4.0', true, '4abc'] as $v) {
+    $r = nouvelle(['shop' => $v]);
+    verifie('un magasin illisible (' . var_export($v, true) . ') n’est pas lu comme le 4 : rien ne part', $r['ok'] === false && $cases() === 0, json_encode($r, JSON_UNESCAPED_UNICODE));
+}
 
 echo "\n" . $ok . ' ok, ' . $ko . " KO\n";
 exit($ko > 0 ? 1 : 0);

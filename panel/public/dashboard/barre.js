@@ -39,9 +39,15 @@
   const { get, post, connecte } = C;
 
   /* ── Les formes ─────────────────────────────────────────────────────────────────────────── */
+  /** Aujourd'hui à Bruxelles, AAAA-MM-JJ (05/12/2026, audit complet, part 9, B10 : toISOString donnait le jour UTC, faux
+   *  entre minuit et 1 h, 2 h en été). */
+  function jourBxl() {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+    catch (e) { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  }
   function quand(d) {
     if (!d) { return ''; }
-    const [a, m, j] = d.slice(0, 10).split('-'), auj = new Date().toISOString().slice(0, 10);
+    const [a, m, j] = d.slice(0, 10).split('-'), auj = jourBxl();
     const h = d.length > 10 ? d.slice(11, 16).replace(':', ' h ') : '';
     return (d.slice(0, 10) === auj ? 'aujourd’hui' : `${+j} ${MOIS[+m - 1]}${a !== auj.slice(0, 4) ? ' ' + a : ''}`) + (h ? ' · ' + h : '');
   }
@@ -71,7 +77,9 @@
   }
   function boutons() {
     const n = st.nombre;
-    st.el.innerHTML = alertes() + `<button type="button" class="bar-b${st.ouvert === 'r' ? ' on' : ''}" data-bar="r" aria-haspopup="dialog" aria-expanded="${st.ouvert === 'r'}" title="Rechercher un client, une offre, un ticket (/)">${ICO.loupe}<span>Rechercher</span></button>`
+    // Les alertes dans leur rangée, qui passe à la ligne plutôt que de pousser les boutons hors de l'écran (B6).
+    const A = alertes();
+    st.el.innerHTML = (A ? `<span class="bar-als">${A}</span>` : '') + `<button type="button" class="bar-b${st.ouvert === 'r' ? ' on' : ''}" data-bar="r" aria-haspopup="dialog" aria-expanded="${st.ouvert === 'r'}" title="Rechercher un client, une offre, un ticket (/)">${ICO.loupe}<span>Rechercher</span></button>`
       + `<button type="button" class="bar-b${st.ouvert === 'n' ? ' on' : ''}" data-bar="n" aria-haspopup="dialog" aria-expanded="${st.ouvert === 'n'}" title="Les notifications de TF Buddy pour ce magasin">${ICO.cloche}<span>Notifications</span>${n ? `<b class="bar-n" aria-label="${n} à lire">${n}</b>` : ''}</button>`;
   }
 
@@ -256,8 +264,13 @@
   });
   window.addEventListener('resize', placer);
   window.addEventListener('scroll', placer, { passive: true });
-  // « / » ouvre la recherche, hors d'un champ de saisie.
+  // « / » ouvre la recherche, hors d'un champ de saisie. Échap ferme le panneau ouvert où que soit le focus (ouvert à la
+  // souris, le focus n'y est pas) et rend le focus au bouton ; une fenêtre ouverte par-dessus garde son Échap
+  // (05/12/2026, audit complet, part 9, B5).
   document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && st.ouvert && !ev.defaultPrevented && !document.querySelector('.tfbm-fen, .confirm')) {
+      ev.preventDefault(); const b = st.ouvert; fermer(); const x = st.el && st.el.querySelector(`[data-bar="${b}"]`); if (x) { x.focus(); } return;
+    }
     if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey || !st.el || !st.el.isConnected) { return; }
     const t = ev.target;
     if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) { return; }

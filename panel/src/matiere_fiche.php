@@ -223,7 +223,9 @@ function mfMediane(array $v): ?float
 function ep_analyse_matiere_fiche(): array
 {
     $mid = (int) ($_GET['mid'] ?? 0); $sid = (int) ($_GET['shop'] ?? 0);
-    if (!empty($_GET['sondeRecette'])) { return mfSondeRecette((int) $_GET['sondeRecette'], $sid, (int) ($_GET['pid'] ?? 0)); }
+    // `?sondeRecette=` retiré : la sonde appelait `/recipes/{id}/flatten`, une écriture dans TF Buddy, derrière un GET ouvert
+    // aux sessions de magasin. La recette aplatie se lit par `/shops/{s}/recipes/{id}/cost` (recette_produit.php)
+    // (05/12/2026, audit complet, part 7, B6).
     if ($mid <= 0 || $sid <= 0) { http_response_code(400); return ['error' => 'mid et shop requis']; }
     if (!PanelApi::configured()) { http_response_code(503); return ['error' => 'API panel non configurée (Mon compte)']; }
     $frais = !empty($_GET['rafraichir']);
@@ -314,40 +316,6 @@ function ep_analyse_matiere_fiche(): array
             }
             $out['sonde']['formule'][] = $st;
         }
-    }
-    return $out;
-}
-
-/**
- * Sonde, lecture seule : ce que les routes de recette du swagger rendent (recette, aplatie, coût par magasin, produit),
- * pour décider si la recette de la modale peut venir de l'API plutôt que de la copie locale.
- */
-function mfSondeRecette(int $rid, int $sid, int $pid): array
-{
-    if (!PanelApi::configured()) { http_response_code(503); return ['error' => 'API panel non configurée']; }
-    $apercu = static function ($b) {
-        if (!is_array($b)) { return is_string($b) ? mb_substr($b, 0, 300) : $b; }
-        $l = mfListe($b);
-        if ($l !== []) { return ['liste' => count($l), 'cles' => is_array($l[0]) ? array_keys($l[0]) : null, 'premier' => $l[0], 'second' => $l[1] ?? null, 'enveloppe' => array_is_list($b) ? null : array_keys($b)]; }
-        $out = ['cles' => array_slice(array_keys($b), 0, 80)];
-        foreach (array_slice($b, 0, 40, true) as $k => $v) { $out['extrait'][$k] = is_array($v) ? (array_is_list($v) ? ['liste' => count($v), 'premier' => $v[0] ?? null, 'second' => $v[1] ?? null] : array_slice($v, 0, 30, true)) : $v; }
-        return $out;
-    };
-    $essais = ['recette' => '/recipes/' . $rid, 'aplatie' => '/recipes/' . $rid . '/flatten', 'cout' => '/recipes/' . $rid . '/cost', 'coutMagasin' => '/shops/' . $sid . '/recipes/' . $rid . '/cost',
-        'texte' => '/recipes/' . $rid . '/text', 'recettesMagasin' => '/shops/' . $sid . '/recipes', 'calcul' => '/franchise/1/product-recipe/' . $rid . '/calculation',
-        'sousRecettes' => '/subrecipes', 'produitsRecettes' => '/shops/' . $sid . '/products/' . $pid . '/recipe'];
-    if ($pid > 0) { $essais['produit'] = '/products/' . $pid; $essais['produitMagasin'] = '/shops/' . $sid . '/products/' . $pid; }
-    $out = ['rid' => $rid, 'shop' => $sid, 'routes' => []];
-    // `brut=1` : les corps entiers du coût par magasin et de la recette (et d'une sous-recette `sous=`), pour lire leur forme complète.
-    if (!empty($_GET['brut'])) {
-        $out['brut'] = ['coutMagasin' => PanelApi::get('/shops/' . $sid . '/recipes/' . $rid . '/cost'), 'recette' => PanelApi::get('/recipes/' . $rid)];
-        $sous = (int) ($_GET['sous'] ?? 0);
-        if ($sous > 0) { $out['brut']['sousCout'] = PanelApi::get('/shops/' . $sid . '/recipes/' . $sous . '/cost'); $out['brut']['sousRecette'] = PanelApi::get('/recipes/' . $sous); $out['brut']['sousFiche'] = PanelApi::get('/subrecipes/' . $sous); }
-        return $out;
-    }
-    foreach ($essais as $k => $chemin) {
-        $r = PanelApi::sondeGet($chemin, 15);
-        $out['routes'][$k] = ['chemin' => $chemin, 'code' => $r['code'] ?? null, 'erreur' => isset($r['erreur']) && $r['erreur'] !== null ? mb_substr((string) $r['erreur'], 0, 160) : null, 'apercu' => $apercu($r['corps'] ?? null)];
     }
     return $out;
 }

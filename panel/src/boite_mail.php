@@ -186,7 +186,8 @@ function bmRoute(string $method, string $path): ?array
     try { bmTables(); } catch (Throwable $e) { return bmErreur(503, 'les tables de la boîte ne se créent pas : ' . $e->getMessage()); }
 
     $b = in_array($method, ['POST', 'PUT', 'DELETE'], true) ? body() : [];
-    if (!isset($_GET['shop']) && isset($b['shop'])) { $_GET['shop'] = (string) $b['shop']; }
+    // Le magasin du corps : un entier ou une chaîne de chiffres, sinon il n'est pas repris (05/12/2026, audit complet, part 9, B1).
+    if (!isset($_GET['shop']) && (is_int($b['shop'] ?? null) || (is_string($b['shop'] ?? null) && ctype_digit($b['shop'])))) { $_GET['shop'] = (string) $b['shop']; }
     [$id, $err] = cmBoutique();
     if ($err !== null) { return $err; }
     $shop = (string) $id;

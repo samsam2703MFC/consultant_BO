@@ -178,6 +178,8 @@ function ocMienne(int $shop, int $id): array
 {
     if ($shop <= 0 || $id <= 0) { return [null, 400, 'magasin ou offre manquant']; }
     $r = ErpApi::sondeGet('/offers/' . $id . '?include=products,client');
+    // Une offre que TF Buddy ne connaît pas (05/12/2026, audit complet, part 6, B9) : 404 dit, plus « l'ERP refuse » en 502.
+    if ((int) $r['code'] === 404) { return [null, 404, 'cette offre n’existe plus dans TF Buddy']; }
     if ($r['code'] < 200 || $r['code'] >= 300 || !is_array($r['corps'])) { return [null, 502, ocErreur($r, 'la lecture de l’offre n° ' . $id)]; }
     $o = isset($r['corps']['data']) && is_array($r['corps']['data']) && !isset($r['corps']['id']) ? $r['corps']['data'] : $r['corps'];
     if ((int) ($o['id_shop'] ?? 0) !== $shop) { return [null, 404, 'offre introuvable pour ce magasin']; }
@@ -272,6 +274,12 @@ function ocCorps(int $shop, array $d, bool $creation): array
             $pid = (int) ($l['idProduit'] ?? 0); $q = ocNombre($l['qte'] ?? null); $pu = ocNombre($l['pu'] ?? null);
             if ($pid <= 0 || $q === null || $q <= 0 || $q > 100000 || $pu === null || $pu < 0 || $pu > 100000) { return [null, 'une ligne est incomplète : produit, quantité et prix']; }
             if ($cat !== null && !isset($cat[$pid])) { return [null, 'un produit n’est pas au catalogue du magasin (n° ' . $pid . ')']; }
+            // Une remise de 0 à 100 %, ou en euros au plus le prix d'une pièce (05/12/2026, audit complet, part 6, B8) : au-delà,
+            // la ligne tombait à 0 € et TF Buddy recevait 150 % tel quel.
+            $vr = ocNombre($l['remiseValeur'] ?? null);
+            if ($vr !== null && ($vr < 0 || ((int) ($l['remiseType'] ?? 0) === 2 ? $vr > $pu : $vr > 100))) {
+                return [null, 'la remise de « ' . ($cat[$pid] ?? $txt($l['nom'] ?? '', 255)) . ' » : ' . ((int) ($l['remiseType'] ?? 0) === 2 ? 'de 0 € au prix d’une pièce' : 'de 0 à 100 %')];
+            }
             // La remise est recalculée ici, à la règle du panel, plutôt que reprise du navigateur (un onglet resté sur
             // l'ancien offres.js enverrait encore le montant faux) ; le montant reçu ne sert qu'à une remise sans valeur.
             [$rm, $tot, $rv] = ocRemiseLigne($q, $pu, ocNombre($l['remiseValeur'] ?? null), (int) ($l['remiseType'] ?? 0), ocNombre($l['remiseMontant'] ?? null) ?? 0.0);
@@ -318,7 +326,11 @@ function wr_offres_client(): array
     switch ($action) {
         case 'modifier':
             if ($o['etat'] === 'conv') { http_response_code(409); return ['error' => 'l’offre est déjà convertie en commande : elle ne se modifie plus']; }
-            [$corps, $err] = ocCorps($shop, is_array($b['offre'] ?? null) ? $b['offre'] : [], false);
+            // Le client d'une offre ne se retire pas (05/12/2026, audit complet, part 6, B6) : sans id_client, TF Buddy garde
+            // l'ancien et l'écran disait « Offre enregistrée ». Comme au panel (client grisé à la modification), on en change.
+            $od = is_array($b['offre'] ?? null) ? $b['offre'] : [];
+            if (array_key_exists('clientId', $od) && (int) $od['clientId'] <= 0 && !empty($o['client'])) { http_response_code(422); return ['error' => 'le client d’une offre ne se retire pas : choisissez-en un autre']; }
+            [$corps, $err] = ocCorps($shop, $od, false);
             if ($err !== null) { http_response_code(422); return ['error' => $err]; }
             $w = ErpApi::ecrire('PATCH', '/offers/' . $id, $corps);
             if ($w['erreur'] !== null) { http_response_code(502); return ['error' => ocErreur($w, 'la modification de l’offre') . ' Une modification sans changement est refusée par TF Buddy.']; }
@@ -341,7 +353,10 @@ function wr_offres_client(): array
             if (!preg_match('/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/', $quand, $m)) { http_response_code(422); return ['error' => 'la date et l’heure de retrait sont obligatoires']; }
             $emp = (int) ($b['employe'] ?? 0);
             $equipe = function_exists('invOperateurs') ? invOperateurs($shop) : [];
-            if ($emp <= 0 || ($equipe && !isset($equipe[(string) $emp]))) { http_response_code(422); return ['error' => 'choisissez qui prépare la commande, dans l’équipe du magasin']; }
+            if ($emp <= 0) { http_response_code(422); return ['error' => 'choisissez qui prépare la commande, dans l’équipe du magasin']; }
+            // Sans la liste des employés, l'employé ne se contrôle pas : rien ne part (05/12/2026, audit complet, part 6, B7).
+            if (!$equipe) { http_response_code(503); return ['error' => 'la liste des employés ne se lit pas : la conversion attend qu’elle revienne']; }
+            if (!isset($equipe[(string) $emp])) { http_response_code(422); return ['error' => 'choisissez qui prépare la commande, dans l’équipe du magasin']; }
             $w = ErpApi::ecrire('POST', '/offers/' . $id . '/convert-to-order', ['pick_up_datetime' => $m[1] . ' ' . $m[2] . ':00', 'id_employee' => $emp]);
             if ($w['erreur'] !== null) { http_response_code(502); return ['error' => ocErreur($w, 'la conversion de l’offre en commande')]; }
             return $fin($shop, $id);

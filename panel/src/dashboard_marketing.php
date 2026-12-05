@@ -152,10 +152,12 @@ function ep_dashboard_marketing_ventes_periode(): array
     if (!function_exists('apTranches2') || !function_exists('adPrixCatalogue') || !PanelApi::configured()) { http_response_code(503); return ['error' => 'les ventes du panel ne se lisent pas'];
     }
     $auLu = min($au, date('Y-m-d'));
-    $lu = apTranches2([[$shop, $du, $auLu]]);
+    $lu = apTranches2([[$shop, $du, $auLu]], true);   // avec le coût que TF Buddy dit incomplet (05/12/2026, audit complet, part 5, B1)
     $p = $lu[$shop . ':' . $du] ?? null;
     if (!is_array($p)) { http_response_code(502); return ['error' => 'le panel n’a pas rendu les ventes de la période']; }
     $prix = adPrixCatalogue($shop);
+    // Un coût de recette incomplet dans TF Buddy n'a pas de marge, comme dans l'Analyse (daMarge : « coût de la recette à compléter »).
+    foreach (apCoutsIncomplets([$p]) as $id => $_) { if (isset($prix[$id])) { $prix[$id]['incomplet'] = true; } }
     $out = []; $tot = ['q' => 0.0, 'ca' => 0.0, 'caHt' => 0.0, 'marge' => 0.0, 'sansMarge' => 0];
     foreach ($pids as $pid) {
         $x = $p[$pid] ?? null; $c = $prix[$pid] ?? null;
@@ -228,7 +230,10 @@ function dmRoute(string $method, string $path): ?array
  * l'espace boutique du Marketing, affichées dans le dashboard en mode intégré. Le cockpit ne lit ni n'écrit leurs tables :
  * il demande à l'API Social du Marketing (jeton de service de l'ERP) un lien court qui ouvre la session de SA boutique.
  *
- *   GET /dashboard/social/ouvrir?shop=4&page=publier    → {url} : l'adresse que le cadre du dashboard ouvre
+ *   POST /dashboard/social/ouvrir?shop=4&page=publier   → {url} : l'adresse que le cadre du dashboard ouvre
+ *
+ * Un POST, plus un GET : la route ouvre une session au Marketing, ce qu'un préchargement ou un robot ne doit pas
+ * déclencher ; un GET est refusé (405) (05/12/2026, audit complet, part 8, A2).
  */
 const DS_PAGES = ['calendrier', 'publier', 'commentaires', 'messages', 'avis-google', 'operations', 'instagram'];
 
@@ -242,7 +247,7 @@ function dsAdresseSocial(): string
 function dsRoute(string $method, string $path): ?array
 {
     if ($path !== '/dashboard/social/ouvrir') { return null; }
-    if ($method !== 'GET') { http_response_code(405); return ['error' => 'méthode non admise']; }
+    if ($method !== 'POST') { http_response_code(405); header('Allow: POST'); return ['error' => 'méthode non admise : l’espace s’ouvre par un POST']; }
     [$shop, $err] = cmBoutique();
     if ($err !== null) { return ['error' => $err['error']['message'] ?? 'magasin']; }
     $page = in_array((string) ($_GET['page'] ?? ''), DS_PAGES, true) ? (string) $_GET['page'] : 'calendrier';

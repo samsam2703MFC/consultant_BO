@@ -377,7 +377,7 @@ function ep_preparation_document(): void
 /** Une quantité lisible : entière pour une pièce, sinon trois décimales au plus. */
 function prpQ(float $q, bool $piece): string
 {
-    return $piece ? number_format(floor($q + 0.00001), 0, ',', "\u{202F}") : rtrim(rtrim(number_format($q, 3, ',', ''), '0'), ',');
+    return $piece ? number_format(floor($q + 0.00001), 0, ',', "\u{00A0}") : rtrim(rtrim(number_format($q, 3, ',', ''), '0'), ',');   // U+00A0 : Gotham n'a pas U+202F (05/12/2026, audit complet, part 4, D2)
 }
 
 /** La fiche de production du jour : les produits de toutes les commandes à préparer, ensemble. */
@@ -409,7 +409,7 @@ function prpDocFiches(array $C, array $m, string $date, bool $une): string
         $L = [];
         foreach ($c['lignes'] as $l) {
             $s = implode(' · ', array_filter([$l['portion'], $l['poids'] !== null ? $l['poids'] . ' g' : null, implode(' · ', $l['options']), $l['note'] !== null ? 'note : ' . $l['note'] : null]));
-            $L[] = [['t' => $l['nom'], 's' => $s], ['t' => prpQ($l['quantite'], $l['piece']), 'b' => true], ['t' => '☐']];
+            $L[] = [['t' => $l['nom'], 's' => $s], ['t' => prpQ($l['quantite'], $l['piece']), 'b' => true], ['t' => '', 'c' => 'case']];   // une case dessinée : Gotham n'a pas « ☐ » (05/12/2026, audit complet, part 4, D2)
         }
         $corps .= ($i > 0 ? '<div class="saut"></div>' : '')
             . dmRefs([['Commande', 'n° ' . $c['id'] . ($c['ref'] !== null ? ' · ' . $c['ref'] : '')], ['Client', $c['client']], ['Retrait', $c['retrait'] !== null ? dmDate(substr($c['retrait'], 0, 10)) . ' à ' . $c['heure'] : ''],
@@ -450,6 +450,16 @@ function prpRetraitSaisi($v): ?string
 
 /** L'heure du magasin, maintenant (« 2026-12-03 14:32 »). */
 function prpMaintenant(): string { return (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i'); }
+
+/**
+ * Modifier : un retrait déplacé vers un moment passé est refusé, comme à la création ; un retrait inchangé passe, pour qu'une
+ * commande d'hier se corrige encore (05/12/2026, audit complet, part 1, B3). Les moments : « AAAA-MM-JJ HH:MM ».
+ */
+function prpRetraitPasse(string $neuf, ?string $avant, string $maintenant): bool
+{
+    $neuf = substr($neuf, 0, 16);
+    return $neuf !== $avant && $neuf < $maintenant;
+}
 
 /**
  * Les lignes saisies → les lignes envoyées à TF Buddy. Une ligne nouvelle vient du catalogue du jour (nom, TVA, prix par
@@ -504,6 +514,8 @@ function prpLignesSaisies($E, ?array $V, array $avant): array
 function prpSaisie($v, bool $piece): array
 {
     $t = str_replace(',', '.', trim(is_scalar($v) ? (string) $v : ''));
+    // Trop grand se dit pour lui-même : « un nombre entier de pièces » pour 12000 trompait (05/12/2026, audit complet, part 1, B4).
+    if (preg_match('/^\d+(\.\d+)?$/', $t) && (float) $t > 9999) { return [null, $piece ? '9 999 pièces au plus' : 'une quantité de 9 999 au plus']; }
     if (!preg_match($piece ? '/^\d{1,4}$/' : '/^\d{1,4}(\.\d{1,3})?$/', $t)) { return [null, $piece ? 'un nombre entier de pièces' : 'une quantité, trois décimales au plus']; }
     $q = (float) $t;
     return $q <= 0 ? [null, 'une quantité au-dessus de 0'] : [$q, null];
@@ -580,6 +592,7 @@ function wr_preparation(string $action): array
             } else {
                 $retrait = prpRetraitSaisi($b['retrait'] ?? '');
                 if ($retrait === null) { return $mal('le jour et l’heure du retrait'); }
+                if (prpRetraitPasse($retrait, prpRetrait($e['pick_up_datetime'] ?? null), prpMaintenant())) { return $mal('le retrait est déjà passé : choisissez un moment à venir'); }
                 $corps = ['pick_up_datetime' => $retrait, 'comment' => achTxt($b['commentaire'] ?? '', 500)];
                 if (array_key_exists('lignes', $b) && $b['lignes'] !== null) {
                     if ($e['_payee']) { http_response_code(409); return ['error' => 'Cette commande est payée : ses lignes ne changent plus (la date et le commentaire, oui).']; }

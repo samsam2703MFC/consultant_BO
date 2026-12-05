@@ -93,7 +93,9 @@
     const qmax = Math.max(1000, ...P.map(p => p.q)), lmax = Math.log10(qmax * 1.4);
     const lx = q => g + W * Math.log10(Math.max(1, q)) / lmax, ly = m => hh + H * (1 - Math.max(0, Math.min(100, m)) / 100);
     const cs = couples(), xs = new Set(cs.map(c => c.x)), ys = new Set(cs.map(c => c.y)), sel = couple();
-    let s = `<rect x="${lx(qmax / 8).toFixed(1)}" y="${ly(base).toFixed(1)}" width="${(g + W - lx(qmax / 8)).toFixed(1)}" height="${(ly(5) - ly(base)).toFixed(1)}" fill="${C.x}" fill-opacity=".06" rx="6"/>`
+    // La zone des produits vendus sous la marge de base : jamais de hauteur négative quand la marge de base est sous 5 %
+    // (05/12/2026, vu à l'essai d'ensemble des correctifs : le navigateur écrivait une erreur à la console).
+    let s = `<rect x="${lx(qmax / 8).toFixed(1)}" y="${ly(base).toFixed(1)}" width="${(g + W - lx(qmax / 8)).toFixed(1)}" height="${Math.max(0, ly(5) - ly(base)).toFixed(1)}" fill="${C.x}" fill-opacity=".06" rx="6"/>`
       + `<rect x="${g}" y="${ly(100).toFixed(1)}" width="${W}" height="${(ly(st.d.regles.margeHaute) - ly(100)).toFixed(1)}" fill="${C.y}" fill-opacity=".06" rx="6"/>`;
     for (let m = 0; m <= 100; m += 20) { s += `<line x1="${g}" x2="${g + W}" y1="${ly(m).toFixed(1)}" y2="${ly(m).toFixed(1)}" stroke="${C.grille}"/><text x="${g - 8}" y="${(ly(m) + 4).toFixed(1)}" font-size="11" text-anchor="end" fill="${C.axe}">${m} %</text>`; }
     for (const q of [1, 10, 100, 1000, 10000]) { if (q <= qmax * 1.4) { s += `<line x1="${lx(q).toFixed(1)}" x2="${lx(q).toFixed(1)}" y1="${hh}" y2="${hh + H}" stroke="${C.grille}"/><text x="${lx(q).toFixed(1)}" y="${hh + H + 16}" font-size="11" text-anchor="middle" fill="${C.axe}">${nf(q)}</text>`; } }

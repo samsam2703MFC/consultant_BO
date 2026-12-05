@@ -4,12 +4,13 @@
 .ptf-module { display: block; }
 .ptf-barre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
 .ptf-nav { display: inline-flex; align-items: center; gap: 8px; }
-.ptf-nav b { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Graisse 400 : ni 500 ni 600 dans l’interface (05/12/2026, audit complet, part 1, D4). */
+.ptf-nav b { font-weight: 400; font-variant-numeric: tabular-nums; }
 .ptf-t td.num, .ptf-t th.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ptf-t th .sub, .ptf-t td .sub { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); }
 .ptf-t th.ptf-ev { color: var(--accent); }
-.ptf-t tr.pdt-cat td { background: var(--table-head); font-weight: 600; font-size: 12.5px; letter-spacing: .01em; }
-.ptf-t tr.ptf-tot td { font-weight: 600; border-top: 1px solid var(--line); }
+.ptf-t tr.pdt-cat td { background: var(--table-head); font-weight: 400; font-size: 12.5px; letter-spacing: .01em; }
+.ptf-t tr.ptf-tot td { font-weight: 400; border-top: 1px solid var(--line); }
 .ptf-q { width: 56px; text-align: right; padding: 4px 8px; height: 30px; font-variant-numeric: tabular-nums; }
 .ptf-q.ptf-vide { border-color: var(--warn, #b7791f); }
 .ptf-raison { min-width: 200px; height: 30px; padding: 4px 8px; }
@@ -21,7 +22,7 @@
 .ptf-stats { width: 100%; }
 .ptf-stats td:first-child { white-space: nowrap; }
 .ptf-revue { padding: 14px 16px; margin: 0 0 12px; }
-.ptf-revue h3, .ptf-h { font-size: 15px; font-weight: 600; margin: 18px 0 6px; }
+.ptf-revue h3, .ptf-h { font-size: 15px; font-weight: 400; margin: 18px 0 6px; }
 .ptf-revue h3 { margin-top: 0; }
 .ptf-ret { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ptf-ret label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
@@ -36,6 +37,6 @@
 .ptf-borne { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
 /* Lot 4 (04/12/2026) : la fenêtre des documents du modèle (la liste ; l'analyse de planification et le planogramme de TF Buddy). */
 .cai-fen .confirm__box.ptf-docs { width: min(640px, 100%); }
-.ptf-docs .ptf-h4 { font-size: 13.5px; font-weight: 600; margin: 6px 0 0; }
+.ptf-docs .ptf-h4 { font-size: 13.5px; font-weight: 400; margin: 6px 0 0; }
 .ptf-docs .pdt-filtres { margin: 0; }
 .ptf-docs .cai-case { font-size: 12.5px; white-space: nowrap; }

@@ -33,7 +33,8 @@
   const fD = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) : '—';
   const fDA = s => s ? fD(s) + '/' + String(s).slice(0, 4) : '—';
   const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const AUJ = () => ymd(new Date());
+  // Aujourd'hui à Bruxelles, pas à l'horloge du poste (05/12/2026, audit complet, part 1, A8).
+  const AUJ = () => { try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' }); } catch (e) { return ymd(new Date()); } };
   const decaler = (j, n) => { const d = new Date(j + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
   const pl = (n, un, plusieurs) => n > 1 ? plusieurs : un;
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();

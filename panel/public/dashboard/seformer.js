@@ -30,24 +30,25 @@
   const AC_LIGNES = [['quoi', 'C’est quoi ?'], ['qui', 'Pour qui ?'], ['quand', 'Quand ?'], ['ou', 'Où ?'], ['comment', 'Comment ?'], ['pourquoi', 'Pourquoi ?'], ['valide', 'Comment c’est validé ?'], ['code', 'Le code'], ['ex', 'Exemple']];
   /** Les quatre colonnes de l'accueil du module (portail.js › ecranAccueil) ; `cat` : le catalogue que la colonne ouvre.
    * Les couleurs : celles des couvertures du catalogue (Sam, 22/11/2026 : « gardons les codes couleur des catalogues ») ;
-   * les formations, hors catalogue, en contour Ruby, comme leur étiquette. */
+   * les formations, hors catalogue, en contour Ruby, comme leur étiquette. Écrites par leurs jetons du design system quand
+   * il en a un (05/12/2026, audit complet, part 9, D10) ; l'encre crème des couvertures (#F5EFE4) n'en a pas. */
   const COLS = [
-    { k: 'fo', cat: 'fo', nom: 'Formations', mot: 'Apprendre', coul: '#8D1D2C', fd: '#FFFFFF', en: '#8D1D2C', ct: true, n: i => nb(i.catalogues.fo, 'formation', 'formations'),
+    { k: 'fo', cat: 'fo', nom: 'Formations', mot: 'Apprendre', coul: 'var(--accent)', fd: '#fff', en: 'var(--accent)', ct: true, n: i => nb(i.catalogues.fo, 'formation', 'formations'),
       quoi: 'Un parcours pour acquérir les compétences d’un poste.', qui: 'Chaque poste, de l’opérateur au franchisé : chaque formation dit pour quel poste elle est obligatoire ou recommandée.',
       quand: 'À une phase : avant l’ouverture, pendant les 6 semaines de lancement, puis en formation continue (recyclages).', ou: 'Ce portail, menu Formation : Formations, Postes, Compétences.',
       comment: 'Un formateur ou le business coach la donne ; elle renvoie aux articles du manuel et aux SOP à lire et à faire.', pourquoi: 'Pour que chacun sache faire son métier selon les standards du réseau.',
       valide: 'Quand ses compétences sont acquises, elles sont cochées au panel pour la personne.', code: 'FO-01, FO-02…', ex: ['FO-01 · Vendeur (initiale + recyclage)', 'fo:FO-01'] },
-    { k: 'man', cat: 'man', nom: 'Manuel opératoire', mot: 'Comprendre', coul: '#8D1D2C', fd: '#8D1D2C', en: '#F5EFE4', n: i => nb(i.types.Article, 'article', 'articles'),
+    { k: 'man', cat: 'man', nom: 'Manuel opératoire', mot: 'Comprendre', coul: 'var(--accent)', fd: 'var(--accent)', en: '#F5EFE4', n: i => nb(i.types.Article, 'article', 'articles'),
       quoi: 'Les articles qui expliquent le pourquoi : la marque, les règles du réseau, les outils, les chiffres.', qui: 'Toute l’équipe ; certains articles sont réservés au franchisé et au responsable (cadenas or, PIN).',
       quand: 'Avant la première journée, puis à relire quand une règle change (nouvelle version).', ou: 'La tablette du magasin, onglet Manuel ; le portail, fiche de chaque formation.',
       comment: 'Il se lit partie par partie (« Partie 3 sur 9 »), avec une photo par partie et parfois un petit quiz.', pourquoi: 'Pour comprendre avant d’agir : on applique mieux une règle dont on connaît la raison.',
       valide: '« n sur N parties lues » ; le quiz, s’il y en a un.', code: '0.0.01, 0.0.02… (0 : le manuel, .0 : sans moment)', ex: ['0.0.14 · Les checklists du magasin : la structure', 'doc:art-chk-01'] },
-    { k: 'sop', cat: 'std', nom: 'SOP', mot: 'Faire', coul: '#222222', fd: '#222222', en: '#F5EFE4', n: i => nb(i.types.SOP, 'SOP', 'SOP'),
+    { k: 'sop', cat: 'std', nom: 'SOP', mot: 'Faire', coul: 'var(--ink)', fd: 'var(--ink)', en: '#F5EFE4', n: i => nb(i.types.SOP, 'SOP', 'SOP'),
       quoi: 'Le geste exact, étape par étape : comment on fait, ici, chez L’Atelier By.', qui: 'La personne du poste concerné (vente, cuisson, production, nettoyage).',
       quand: 'Au moment du geste : à l’ouverture (0.1), en journée (0.2), l’après-midi (0.3), à la fermeture (0.4).', ou: 'La tablette du poste, onglets Ouverture, Journée de travail, Fermeture ; en FR et en NL.',
       comment: 'Une étape à la fois, avec sa photo ; les points critiques en rouge ; un quiz à la fin.', pourquoi: 'Pour que le geste soit le même dans chaque magasin, quel que soit celui qui le fait.',
       valide: 'Le responsable l’a « vu faire » et valide avec son PIN ; toutes les SOP d’une compétence vues → compétence cochée au panel.', code: '0.1.01 (0 : SOP · 1 : ouverture · 01 : numéro)', ex: ['0.1.01 · Ouverture du magasin et des comptoirs', 'doc:ouv-mag'] },
-    { k: 'chk', cat: 'chk', nom: 'Checklists', mot: 'Vérifier', coul: '#78554B', fd: '#78554B', en: '#F5EFE4', n: i => nb(i.types.Checklist, 'checklist', 'checklists'),
+    { k: 'chk', cat: 'chk', nom: 'Checklists', mot: 'Vérifier', coul: 'var(--color-popup)', fd: 'var(--color-popup)', en: '#F5EFE4', n: i => nb(i.types.Checklist, 'checklist', 'checklists'),
       quoi: 'La liste des tâches à cocher chaque jour, à heure fixe.', qui: 'L’équipe du magasin, selon son poste (« Fait par ») ; le contrôleur note les photos.',
       quand: 'Chaque jour, ou chaque semaine, ou chaque mois, à l’heure de la checklist.', ou: 'L’application du magasin ; le suivi dans le dashboard magasin, onglet Tâches.',
       comment: 'On coche chaque tâche ; une tâche à photo n’est faite que si la photo est rendue.', pourquoi: 'Pour vérifier chaque jour que la SOP a bien été appliquée.',
@@ -132,7 +133,7 @@
     const quoi = { Article: 'Lire l’article', SOP: 'Ouvrir la SOP', Mémo: 'Lire le mémo', Fiche: 'Ouvrir la fiche', Checklist: 'Voir la checklist', FC: 'Ouvrir la formation' }[x.type] || 'Ouvrir';
     return [quoi, ou];
   }
-  const tg = (cat, texte) => { const c = st.idx && st.idx.cats[cat]; return `<span class="sf-tg${c && c.contour ? ' ct' : ''}" style="--fd:${c ? c.couleur : '#eee'};--en:${c ? c.encre : '#222'}">${esc(texte || (c ? c.nom : cat))}</span>`; };
+  const tg = (cat, texte) => { const c = st.idx && st.idx.cats[cat]; return `<span class="sf-tg${c && c.contour ? ' ct' : ''}" style="--fd:${c ? c.couleur : 'var(--chip)'};--en:${c ? c.encre : 'var(--ink)'}">${esc(texte || (c ? c.nom : cat))}</span>`; };
   const tgType = x => tg(x.cat, x.k === 'doc' && x.cat === 'std' ? x.type : x.k === 'doc' && x.cat === 'fc' ? 'Formation continue' : null);
 
   /* --- le rendu : la barre et son panneau ----------------------------------------------------------------------------- */

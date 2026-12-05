@@ -108,7 +108,7 @@
         imp: { mode: 'imprimeur', langue: 'fr', qte: 250 }, affiche: { taille: 'A4', titre: '' }, grand: null, creation: false, listeErr: null, prod: null, prodErr: null, cat: null, etape: 1,
         src: null, titre: '', choix: null, pages: null, format: 'A5', langs: ['fr'], lang: 'fr', doc: {}, docErr: {}, msg: null,
         occupe: false, rech: '', modifie: false, nbPages: 8, ouverts: null, proposer: null,
-        medias: null, mediasErr: null, mediasQ: '', choixPhoto: null };
+        medias: null, mediasErr: null, mediasQ: '', choixPhoto: null, confirmer: null };
       el.addEventListener('click', ev => clic(etats[shop], ev));
       el.addEventListener('input', ev => saisie(etats[shop], ev));
       el.addEventListener('change', ev => changement(etats[shop], ev));
@@ -374,8 +374,8 @@
     }), 'Le prendre tel quel');
   }
   /** « L'adapter à ma boutique » : une copie à moi, que la marque ne modifie plus ; je reprends à l'étape 2. */
-  function adapter(S, id) {
-    if (!window.confirm('Faire une copie à moi de ce catalogue ? La marque ne la modifiera plus : ses mises à jour ne m’arriveront plus.')) { return; }
+  function adapter(S, id, ok) {
+    if (!ok) { demander(S, 'Faire une copie à moi de ce catalogue ? La marque ne la modifiera plus : ses mises à jour ne m’arriveront plus.', 'Faire ma copie', () => adapter(S, id, true)); return; }
     occupe(S, appel('POST', '/marque/' + id + '/adaptation' + qs(S), {}).then(j => {
       const retires = (j.meta && j.meta.removedProducts) || [];
       S.liste = null; S.recus = null; chargerListe(S);
@@ -538,7 +538,7 @@
     }), 'Marquer imprimé');
   }
   function nouveauLien(S, confirmer) {
-    if (confirmer && !window.confirm('Faire un nouveau lien ? L’ancien QR (affiches, catalogues déjà distribués) ne mènera plus au catalogue.')) { return; }
+    if (confirmer) { demander(S, 'Faire un nouveau lien ? L’ancien QR (affiches, catalogues déjà distribués) ne mènera plus au catalogue.', 'Faire un nouveau lien', () => nouveauLien(S, false)); return; }
     occupe(S, appel('POST', chemin(S) + '/lien' + qs(S), {}).then(j => { S.lien = j.data; }), 'Lien du catalogue en ligne');
   }
   /** Le lien permanent, créé s'il n'existe pas encore, puis l'action. */
@@ -571,9 +571,9 @@
   function statut(S, id, st) {
     occupe(S, appel('PUT', '/' + id + qs(S), { status: st }).then(j => { if (S.cat && +S.cat.id === +id) { adopter(S, j.data); } return chargerListe(S); }), 'Changement d’état');
   }
-  function supprimer(S, id) {
+  function supprimer(S, id, ok) {
     const c = (S.liste || []).find(x => +x.id === +id);
-    if (!window.confirm('Supprimer le catalogue « ' + (c ? c.title : id) + ' » ? Il disparaît aussi du Marketing.')) { return; }
+    if (!ok) { demander(S, 'Supprimer le catalogue « ' + (c ? c.title : id) + ' » ? Il disparaît aussi du Marketing.', 'Supprimer', () => supprimer(S, id, true)); return; }
     occupe(S, appel('DELETE', '/' + id + qs(S)).then(() => chargerListe(S)), 'Suppression');
   }
 
@@ -599,12 +599,22 @@
     const noms = refs.map(r => (gammes(S).find(g => String(g.id) === String(r)) || {}).name).filter(Boolean);
     return noms.length === refs.length && noms.length ? noms : (src.label ? [src.label] : noms);
   }
+  /** La question avant un geste qui ne se défait pas, dans la page, plus la fenêtre du navigateur (05/12/2026, audit
+   *  complet, part 8, D5). */
+  function demander(S, texte, oui, faire) {
+    S.confirmer = { texte, oui, faire }; rendre(S);
+    const q = S.el.querySelector('.cm-conf');
+    if (q && q.scrollIntoView) { q.scrollIntoView({ block: 'nearest' }); }
+  }
   function clic(S, ev) {
     const m = ev.target.closest('[data-cmac]');
     if (m && S.el.contains(m)) { montrer(S, m.dataset.cmac); return; }
     const b = ev.target.closest('[data-cm]');
     if (!b || b.disabled || !S.el.contains(b)) { return; }
     const a = b.dataset.cm, v = b.dataset.v;
+    // La question en cours : « Oui » fait le geste, « Non » ou tout autre geste la retire (D5).
+    if (a === 'confOui' || a === 'confNon') { ev.stopPropagation(); const c = S.confirmer; S.confirmer = null; if (a === 'confOui' && c) { c.faire(); } else { rendre(S); } return; }
+    if (S.confirmer) { S.confirmer = null; }
     if (a === 'nouveau') { nouveau(S); }
     else if (a === 'liste') { aller(S, 1); }
     else if (a === 'relire') { S.liste = null; S.recus = null; S.prod = null; chargerListe(S); rendre(S); }
@@ -760,6 +770,10 @@
 
   /* --- le rendu ------------------------------------------------------------------------------------------------- */
   function message(S) {
+    if (S.confirmer) {
+      return '<div class="cm-msg warn cm-conf" role="alertdialog"><span>' + esc(S.confirmer.texte) + '</span><span class="cm-conf-b">'
+        + '<button type="button" class="btn btn--sm" data-cm="confNon">Non</button><button type="button" class="btn btn--sm" data-cm="confOui">' + esc(S.confirmer.oui) + '</button></span></div>';
+    }
     if (!S.msg) { return ''; }
     const d = S.msg.details && S.msg.details.length ? '<ul>' + S.msg.details.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '';
     const r = S.proposer ? '<div style="margin-top:8px"><button class="cm-btn pri" data-cm="repartirN" data-v="' + S.proposer + '">Répartir automatiquement sur ' + S.proposer + ' pages</button></div>' : '';

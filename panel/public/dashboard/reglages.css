@@ -4,7 +4,8 @@
 .rgl-module { display: block; }
 .rgl .cai-tete { margin-bottom: 14px; }
 .rgl-carte { padding: 16px 18px; margin: 0 0 14px; }
-.rgl-h { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--ink); }
+/* Graisses 400 et 700, couleurs des jetons (05/12/2026, audit complet, part 9, D3). */
+.rgl-h { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--ink); }
 .rgl-h + .rgl-t, .rgl-carte .rgl-h:not(:first-child) { margin-top: 16px; }
 .rgl-intro { margin: 0 0 12px; }
 .rgl-p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
@@ -34,7 +35,7 @@
 @media (max-width: 1100px) { .rgl-deux { grid-template-columns: 1fr; } }
 .rgl-barre { margin-bottom: 14px; }
 .rgl-vars { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 14px; }
-.rgl-var { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #1f5f8b; }
+.rgl-var { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--muted-2, #5c5852); }
 .rgl-msg { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.55; }
 .rgl-obj { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 .rgl-obj .cai-lab { margin-right: 8px; }
@@ -42,9 +43,9 @@
 .rgl-corps { white-space: pre-wrap; margin-bottom: 10px; }
 .rgl-corps:last-child { margin-bottom: 0; }
 .rgl-moi .rgl-nom { font-size: 18px; color: var(--ink); margin-bottom: 2px; }
-.rgl-licence b { font-weight: 600; }
+.rgl-licence b { font-weight: 700; }
 .rgl .cai-ok { color: var(--green); }
-.rgl .cai-bleu { color: #1f5f8b; }
+.rgl .cai-bleu { color: var(--ink); }
 /* Le complément mis en forme (04/12/2026, audit de reprise F, E4) : la barre de mise en forme et le champ éditable. */
 .rgl-mef { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--color-background-secondary, #faf7f3); }
 .rgl-mef-b { font: inherit; font-size: 12px; padding: 3px 8px; border: 0; border-radius: 6px; background: none; color: var(--muted-2); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
@@ -57,5 +58,5 @@
 .rgl-edit[contenteditable="false"] { color: var(--muted); }
 .rgl-edit p, .rgl-mien p { margin: 0 0 .6em; }
 .rgl-edit ul, .rgl-edit ol, .rgl-mien ul, .rgl-mien ol { margin: 0 0 .6em; padding-left: 20px; }
-.rgl-edit a, .rgl-mien a { color: #1f5f8b; }
+.rgl-edit a, .rgl-mien a { color: var(--accent); }
 .rgl-mien { white-space: normal; }

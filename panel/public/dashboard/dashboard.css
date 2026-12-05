@@ -173,9 +173,10 @@ table.db-t{width:100%;border-collapse:collapse;font-size:12px}
 .db-bench{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:12px;padding:10px;margin-bottom:6px}
 .db-bt{background:var(--color-background-secondary);border-radius:9px;padding:9px 11px;min-width:0;min-height:112px;display:flex;flex-direction:column}
 .db-bt .k{font:400 10px var(--font-ui);letter-spacing:.07em;text-transform:uppercase;color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.db-bt .rg{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;background:var(--color-text);color:#fff;border-radius:6px;padding:2px 8px;font:400 11px var(--font-ui);margin:6px 0 4px;white-space:nowrap}
-.db-bt .rg small{font-weight:400;opacity:.75;font-size:10px}
-.db-bt .rg.top{background:var(--green)}.db-bt .rg.bas{background:var(--color-primary)}.db-bt .rg.mu{background:var(--faint)}
+/* Le rang en chiffres, l'état par la couleur du texte, sans étiquette pleine (05/12/2026, audit complet, part 1, D7). */
+.db-bt .rg{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;color:var(--ink);font:400 12px var(--font-ui);margin:6px 0 4px;white-space:nowrap}
+.db-bt .rg small{font-weight:400;color:var(--muted-2);font-size:10px}
+.db-bt .rg.top{color:var(--green)}.db-bt .rg.bas{color:var(--stop)}.db-bt .rg.mu{color:var(--muted-2)}
 .db-bt .jg{position:relative;height:18px;margin:2px 6px 4px}
 .db-bt .jg .l{position:absolute;left:0;right:0;top:8px;height:3px;border-radius:2px;background:linear-gradient(90deg,#e5b6bc,#e9e2d8 50%,#bfdcc6)}
 .db-bt .jg .pt{position:absolute;top:5px;width:9px;height:9px;border-radius:50%;background:var(--faint);border:2px solid #fff;transform:translateX(-50%)}
@@ -693,9 +694,10 @@ body:has(.pcl-tir) .mb-hd{visibility:hidden}
    (toi en couleur, les autres en gris, la médiane en trait). */
 .mb-clg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
 .mb-r .mb-cl{padding:0;min-width:0;border:none}
-.mb-cl .rg{display:inline-flex;align-items:baseline;gap:3px;background:var(--color-text);color:#fff;border-radius:6px;padding:2px 7px;font:400 12px var(--font-ui);margin:4px 0 2px;white-space:nowrap}
-.mb-cl .rg small{font-weight:400;opacity:.75;font-size:10px}
-.mb-cl .rg.top{background:var(--green)}.mb-cl .rg.bas{background:var(--color-primary)}.mb-cl .rg.mu{background:var(--faint)}
+/* Au téléphone aussi : le rang en chiffres, la couleur du texte (05/12/2026, audit complet, part 1, D7). */
+.mb-cl .rg{display:inline-flex;align-items:baseline;gap:3px;color:var(--ink);font:400 12px var(--font-ui);margin:4px 0 2px;white-space:nowrap}
+.mb-cl .rg small{font-weight:400;color:var(--muted-2);font-size:10px}
+.mb-cl .rg.top{color:var(--green)}.mb-cl .rg.bas{color:var(--stop)}.mb-cl .rg.mu{color:var(--muted-2)}
 .mb-cl .jg{position:relative;height:16px;margin:3px 7px 2px}
 .mb-cl .jg .l{position:absolute;left:0;right:0;top:7px;height:3px;border-radius:2px;background:linear-gradient(90deg,#e5b6bc,#e9e2d8 50%,#bfdcc6)}
 .mb-cl .jg .pt{position:absolute;top:4px;width:8px;height:8px;border-radius:50%;background:var(--faint);border:2px solid var(--color-bg,var(--chip));transform:translateX(-50%)}
@@ -1050,7 +1052,7 @@ html.db-cq-ouvert,html.db-cq-ouvert body{overflow:hidden}
 textarea.rc-in{resize:vertical;line-height:1.45;min-height:70px}
 .rc-pt{font-size:12px;color:var(--color-text-muted);padding:8px 0}
 .rc-err{font-size:12px;line-height:1.45;padding:9px 11px;border-radius:9px;background:var(--stop-soft);color:var(--stop);margin:4px 0 10px}
-.rc-aide{font-size:11.5px;line-height:1.45;color:#7a4a12}
+.rc-aide{font-size:11.5px;line-height:1.45;color:var(--prize-ink)}
 .rc-lien{border:none;background:none;padding:0;font:400 12px var(--font-ui);color:var(--color-primary);cursor:pointer;text-decoration:underline}
 /* La photo : un grand bouton, l'appareil s'ouvre. */
 .rc-prise{width:100%;height:132px;border-radius:12px;border:none;background:var(--color-primary);color:#fff;
@@ -1069,7 +1071,8 @@ textarea.rc-in{resize:vertical;line-height:1.45;min-height:70px}
 /* Le produit. */
 .rc-puces{display:flex;flex-wrap:wrap;gap:6px}
 .rc-puces button{border:1px solid var(--color-border-secondary);border-radius:8px;padding:8px 12px;font:400 12.5px var(--font-ui);color:var(--color-text);background:var(--table-head);cursor:pointer}
-.rc-puces button.on{background:var(--color-primary);border-color:var(--color-primary);color:#fff}
+/* Le motif choisi : une pastille de choix (.choice-pill.is-on), pas un bouton d'envoi (05/12/2026, audit complet, part 7, D4). */
+.rc-puces button.on{border:2px solid var(--accent);background:rgba(141,29,44,.05);color:var(--accent);padding:7px 11px}
 .rc-sugg{display:flex;flex-direction:column;border:1px solid var(--color-border-tertiary);border-radius:10px;overflow:hidden}
 .rc-sugg:empty{display:none}
 .rc-sugg button{border:none;border-top:1px solid var(--color-border-tertiary);background:none;text-align:left;padding:10px 12px;display:flex;flex-direction:column;gap:1px;cursor:pointer;font:400 13px var(--font-ui);color:var(--color-text)}
@@ -1097,12 +1100,12 @@ textarea.rc-in{resize:vertical;line-height:1.45;min-height:70px}
 .rc-envoi{margin-top:4px}
 .rc-btn{width:100%;border:none;border-radius:12px;padding:15px 18px;font:400 15px var(--font-ui);background:var(--color-primary);color:#fff;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rc-btn:disabled{background:var(--color-background-secondary);color:var(--color-text-muted);cursor:default}
-.rc-fait{display:flex;align-items:center;gap:11px;padding:10px 6px 10px 11px;border-radius:12px;background:rgba(63, 122, 82, 0.12);color:#24502f;margin-bottom:14px}
+.rc-fait{display:flex;align-items:center;gap:11px;padding:10px 6px 10px 11px;border-radius:12px;background:rgba(63, 122, 82, 0.12);color:var(--ink);margin-bottom:14px}
 .rc-fait .rond{width:30px;height:30px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;flex:0 0 auto}
 .rc-fait>div{flex:1;min-width:0}
 .rc-fait b{display:block;font-size:13px}
 .rc-fait small{display:block;font-size:11px}
-.rc-fait button{width:30px;height:30px;border:none;background:none;color:#24502f;font-size:14px;cursor:pointer;flex:0 0 auto}
+.rc-fait button{width:30px;height:30px;border:none;background:none;color:var(--muted);font-size:14px;cursor:pointer;flex:0 0 auto}
 /* Les réclamations du magasin. */
 .rc-lab{font:400 10px var(--font-ui);letter-spacing:.07em;text-transform:uppercase;color:var(--color-text-muted);margin:0 2px 4px}
 .rc-resume{font-size:12px;color:var(--color-text-muted);margin:0 2px 8px}
@@ -1110,9 +1113,9 @@ textarea.rc-in{resize:vertical;line-height:1.45;min-height:70px}
 .rc-filtres{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .rc-filtres button{border:1px solid var(--color-border-secondary);border-radius:8px;padding:6px 11px;font:400 11.5px var(--font-ui);color:var(--color-text-muted);background:var(--color-surface);cursor:pointer}
 .rc-filtres button b{color:var(--color-text);margin-left:5px}
-.rc-filtres button.on{background:var(--color-text);color:#fff;border-color:var(--color-text)}.rc-filtres button.on b{color:#fff}
+.rc-filtres button.on{background:var(--accent);color:#fff;border-color:var(--accent)}.rc-filtres button.on b{color:#fff}   /* comme .filter.is-on (D4, 05/12/2026) */
 /* L'état d'une réclamation : la couleur du texte seule, sans pastille (lot 4, 04/12/2026). */
-.rc-st{font:500 11px var(--font-ui);white-space:nowrap}
+.rc-st{font:400 11px var(--font-ui);white-space:nowrap}   /* deux graisses, 400 et 700 (D5, 05/12/2026) */
 .rc-st.att{color:var(--muted)}.rc-st.ok{color:var(--green)}
 .rc-st.sans{color:var(--prize-ink)}.rc-st.ko{color:var(--stop)}
 .rc-carte{background:var(--color-surface);border-radius:12px;padding:10px 12px;margin-top:8px}
@@ -1121,10 +1124,12 @@ textarea.rc-in{resize:vertical;line-height:1.45;min-height:70px}
 .rc-carte .ref{display:block;font-size:13px;font-weight:400;margin-top:5px}
 .rc-carte .l2{font-size:11px;color:var(--color-text-muted);margin-top:1px}
 .rc-carte .tx{font-size:11.5px;margin-top:4px;color:var(--color-text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.rc-carte .rep{font-size:11px;line-height:1.4;margin-top:6px;padding:5px 9px;border-radius:7px;background:#f0f7f2;color:#24502f}
-.rc-carte .rep.ko{background:rgba(141, 29, 44, 0.05);color:var(--accent)}
-.rc-carte .rep.sans{background:#fdf5ec;color:#8a3d0b}
-.rc-carte .rep.att{background:#eef4fa;color:#0b4a7a}
+/* La réponse et l'attente dites par la couleur du texte, sans aplat dans la carte ; un refus en rouge d'arrêt, pas en
+   bordeaux (05/12/2026, audit complet, part 7, D2, D6, D7). */
+.rc-carte .rep{font-size:11px;line-height:1.4;margin-top:6px;color:var(--green)}
+.rc-carte .rep.ko{color:var(--stop)}
+.rc-carte .rep.sans{color:var(--prize-ink)}
+.rc-carte .rep.att{color:var(--muted)}
 .rc-vign{display:flex;gap:6px;margin-top:6px}
 .rc-vign a{display:block;width:56px;height:56px;border-radius:7px;overflow:hidden;background:#2a2622}
 .rc-vign img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1133,10 +1138,10 @@ textarea.rc-in{resize:vertical;line-height:1.45;min-height:70px}
   background:var(--color-surface);color:var(--color-primary);padding:13px 14px;font:400 14px var(--font-ui);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .rc-scan:disabled{opacity:.6;cursor:default}
 .rc-scan svg{flex:0 0 auto}
-.rc-scanmsg{font-size:11.5px;line-height:1.45;padding:8px 11px;border-radius:9px;background:#eef4fa;color:#0b4a7a}
-.rc-scanmsg.ok{background:rgba(63, 122, 82, 0.12);color:#24502f;display:flex;align-items:flex-start;gap:8px}
+.rc-scanmsg{font-size:11.5px;line-height:1.45;padding:8px 11px;border-radius:9px;background:var(--table-head);color:var(--ink)}   /* jetons (D2, 05/12/2026) */
+.rc-scanmsg.ok{background:rgba(63, 122, 82, 0.12);color:var(--green);display:flex;align-items:flex-start;gap:8px}
 .rc-scanmsg.ok svg{flex:0 0 auto;margin-top:1px}.rc-scanmsg.ok span{flex:1;min-width:0}
-.rc-scanmsg.ko{background:rgba(141, 29, 44, 0.05);color:var(--accent)}
+.rc-scanmsg.ko{background:var(--stop-soft);color:var(--stop)}   /* l'erreur en rouge d'arrêt (D6, 05/12/2026) */
 .rc-scanmsg b{word-break:break-all}
 /* Scanner ou saisir : deux positions, une seule visible à la fois. */
 .rc-mode{display:grid;grid-template-columns:1fr 1fr;background:var(--color-background-secondary);border-radius:12px;padding:3px}
@@ -3323,7 +3328,7 @@ tr.moi td{background:rgba(141,29,44,.05)}
    bouton « Demande au bureau » et son nombre ; le formulaire est parti dans Assistance (audit des doublons, 03/12/2026). */
 .ma-rc.hd-rc{border-color:var(--color-primary);color:var(--color-primary)}
 .hd-b{margin-left:6px;font-size:10.5px;background:var(--color-primary);color:#fff;border-radius:9px;padding:1px 7px}
-.rc-carte .rep.att{background:#e3eef8;color:#0b4a7a}.rc-carte .rep.sans{background:#fbe6d4;color:#8a3d0b}
+.rc-carte .rep.att{color:var(--muted)}.rc-carte .rep.sans{color:var(--prize-ink)}   /* sans aplat (D7, 05/12/2026) */
 @media (max-width:760px){.ia-modale .ia-b{max-height:calc(100vh - 140px)}}
 .ma-rc+.ma-rc{margin-top:8px}
 /* La fenêtre de l'assistant au téléphone (15/11/2026) : plein écran, les modes sous le titre. */
@@ -4024,11 +4029,11 @@ body.db-vue-social{overflow:hidden}
 .op-ds .db-bt.tit{border:0}
 .op-ds .db-bt .k{font-size:10.5px;letter-spacing:.06em;color:var(--muted);white-space:normal}
 .op-ds .db-bt.tit .k{font-size:.95rem;color:var(--muted)}
-.op-ds .db-bt .rg{background:var(--chip);color:var(--ink)}
+.op-ds .db-bt .rg{color:var(--ink)}   /* sans fond teinté (05/12/2026, audit complet, part 1, D7) */
 .op-ds .db-bt .rg small{opacity:1;color:var(--muted-2)}
-.op-ds .db-bt .rg.top{background:rgba(63,122,82,.12);color:var(--green)}
-.op-ds .db-bt .rg.bas{background:var(--stop-soft);color:var(--stop)}
-.op-ds .db-bt .rg.mu{background:var(--chip);color:var(--muted-2)}
+.op-ds .db-bt .rg.top{color:var(--green)}
+.op-ds .db-bt .rg.bas{color:var(--stop)}
+.op-ds .db-bt .rg.mu{color:var(--muted-2)}
 .op-ds .db-bt .jg .l{background:var(--chip)}
 .op-ds .db-bt .jg .md{background:var(--ink)}
 .op-ds .db-bt .jg .mo{top:3px;width:13px;height:13px;background:var(--chart-real)}

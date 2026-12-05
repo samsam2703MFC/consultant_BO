@@ -242,5 +242,27 @@ $CORPS = ['shop' => 'x', 'version' => 0, 'donnees' => $plan];
 $r = wr_tresorerie_plan();
 verifie('un magasin qui n’est pas un identifiant : 400', http_response_code() === 400);
 
+// Le nombre tapé au plan, à la belge (05/12/2026, audit complet, part 3, B3) : lireNombre de tresorerie.js, tiré tel quel
+// et joué par node.
+fwrite(STDOUT, "\nUn nombre tapé au plan, à la belge (B3)\n");
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+$trJs = (string) file_get_contents(__DIR__ . '/../public/dashboard/tresorerie.js');
+$okL = preg_match('/const lireNombre = (t => \{[\s\S]*?\n  \});/', $trJs, $mL) === 1;
+verifie('lireNombre et node trouvés', $okL && $node !== '');
+if ($okL && $node !== '') {
+    $cas = ['1.234,56' => 1234.56, '1 234,56' => 1234.56, "1\u{202F}234,56" => 1234.56, "1\u{00A0}234,56" => 1234.56, '1234,56' => 1234.56, '1234.56' => 1234.56,
+        '1.234' => 1234.0, "\u{2212}1.234,5" => -1234.5, '12 %' => 12.0, '2.450,00 €' => 2450.0, '' => 'vide', 'abc' => 'illisible', '1,2,3' => 'illisible'];
+    $f = tempnam(sys_get_temp_dir(), 'treso') . '.cjs';
+    file_put_contents($f, 'const f = ' . $mL[1] . ";\nconst cas = " . json_encode(array_map('strval', array_keys($cas)), JSON_UNESCAPED_UNICODE)
+        . ";\nconsole.log(JSON.stringify(cas.map(v => { const x = f(v); return x === null ? 'vide' : x === undefined ? 'illisible' : x; })));\n");
+    $out = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($f) . ' 2>&1'), true);
+    @unlink($f);
+    $i = 0;
+    foreach ($cas as $v => $attendu) {
+        $r = is_array($out) ? ($out[$i++] ?? null) : null;
+        verifie('« ' . $v . ' » → ' . $attendu, is_string($attendu) ? $r === $attendu : (is_numeric($r) && abs($r - $attendu) < 1e-9), json_encode($r));
+    }
+}
+
 fwrite(STDOUT, "\n$ok ok, $ko KO\n");
 exit($ko === 0 ? 0 : 1);

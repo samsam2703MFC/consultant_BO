@@ -16,7 +16,8 @@
 .prp-lignes td { padding: 3px 6px; border: 0; vertical-align: top; }
 .prp-lignes td.num { white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
 .prp-lignes td:first-child { width: 1%; }
-.prp-lignes tfoot td { border-top: 1px solid var(--line); font-weight: 600; padding-top: 6px; }
+/* Graisse 400 : ni 500 ni 600 dans l’interface (05/12/2026, audit complet, part 1, D4). */
+.prp-lignes tfoot td { border-top: 1px solid var(--line); font-weight: 400; padding-top: 6px; }
 .prp-lignes .sub { display: block; font-size: 11.5px; color: var(--muted); }
 .prp-info { display: grid; gap: 8px; font-size: 13px; align-content: start; }
 .prp-info > div { display: grid; gap: 2px; }
@@ -30,12 +31,12 @@
 .prp-res button { display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 13px; cursor: pointer; }
 .prp-res button:last-child { border-bottom: 0; }
 .prp-res button:hover, .prp-res button:focus-visible { background: var(--table-head, #f6f3ee); }
-.prp-res b { font-weight: 600; }
+.prp-res b { font-weight: 400; }
 .prp-res > span { padding: 7px 10px; font-size: 13px; }
 .prp-geste .prp-cherche { flex: 1 1 320px; }
 .prp-client { display: inline-flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .prp-carte { padding: 12px 14px; margin: 0; }
-.prp-carte h3 { font-size: 14px; font-weight: 600; margin: 0 0 8px; display: flex; justify-content: space-between; gap: 8px; }
+.prp-carte h3 { font-size: 14px; font-weight: 400; margin: 0 0 8px; display: flex; justify-content: space-between; gap: 8px; }
 .prp-carte h3 span { font-weight: 400; font-size: 12px; }
 .prp-mini { width: 100%; font-size: 13px; }
 .prp-mini td { padding: 3px 0; border: 0; border-bottom: 1px solid var(--line); }
@@ -51,7 +52,7 @@
 .prp-coup { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; }
 .prp-h { width: 110px; height: 30px; }
 .prp-tete { display: flex; align-items: baseline; gap: 14px; }
-.prp-tete h2 { font-size: 18px; font-weight: 600; margin: 0; }
+.prp-tete h2 { font-size: 18px; font-weight: 400; margin: 0; }
 .prp-saisie { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
 .prp-ligne { display: flex; gap: 8px; }
 .prp-ligne input[type=date] { width: 170px; }

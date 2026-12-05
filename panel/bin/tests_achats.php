@@ -320,7 +320,7 @@ $X = achExecution(['supplier_fulfillment_status' => 'REJECTED', 'reason' => 'Rup
 $xj = json_encode($X);
 verifie('§5 : l’état, le motif, la comparaison, les totaux', $X['statut'] === 'REJECTED' && $X['motif'] === 'Rupture' && $X['refusee'] === '2026-12-02 10:00' && $X['changements'][0]['ecart'] === -1.0 && $X['totaux']['ecart'] === -40.0, $xj);
 verifie('§5 : le transport sans téléphone ni contact', $X['transport']['chauffeur'] === 'Luc' && !str_contains($xj, '+32') && !str_contains($xj, 'Ana'), $xj);
-verifie('§6 : les documents sans leur adresse, le CMR et ce qui manque', $X['documents'] === [['id' => 7, 'type' => 'invoice', 'numero' => 'F-1', 'le' => '2026-12-02']] && $X['cmr'] === ['statut' => 'MISSING', 'manque' => ['signature']], $xj);
+verifie('§6 : les documents sans leur adresse, le CMR et ce qui manque', $X['documents'] === [['id' => 7, 'type' => 'invoice', 'numero' => 'F-1', 'nom' => 'Facture', 'le' => '2026-12-02']] && $X['cmr'] === ['statut' => 'MISSING', 'manque' => ['signature']], $xj);
 verifie('§16 : une adresse de pièce jointe : https et un hôte nommé seulement', achUrlSure('https://s3.example.com/a?sig=1') !== null && achUrlSure('http://s3.example.com/a') === null
     && achUrlSure('https://127.0.0.1/a') === null && achUrlSure('https://localhost/a') === null && achUrlSure('https://u:p@s3.example.com/a') === null && achUrlSure('javascript:alert(1)') === null);
 $K = achComplement(['id' => 31, 'reference' => 'SUP-1', 'supplier_name' => 'SLFood', 'status' => 'new', 'id_shop' => 3, 'products' => [['name' => 'Gobelets', 'sku' => 'G1', 'quantity' => 2, 'pack_quantity' => 2, 'pack_price_net' => 4.5]]]);
@@ -633,6 +633,95 @@ verifie('« Différent » 2 : la colonne « Matière (franchise) », par produit
 $GLOBALS['rep']['GET /material-suppliers/11/catalog-mappings'] = [200, ['data' => []]];
 $h3 = achDocTarif(3, 11, ['nom' => 'SLFood', 'adresse' => '', 'email' => '', 'tel' => ''], ['nom' => 'Magasin test'])['html'] ?? '';
 verifie('« Différent » 2 : sans liaison du tout, pas de colonne', $h3 !== '' && !str_contains($h3, 'Matière (franchise)'));
+
+echo "Audit complet du 05/12/2026, part 7\n";
+// B6 : aucun appel à `flatten` (`/recipes/flatten`, `/recipes/{id}/flatten` : des écritures dans TF Buddy) dans le code qui
+// parle à TF Buddy : les chaînes du PHP (src, public) et les littéraux du JS, commentaires exclus, de chaque domaine.
+$racine = dirname(__DIR__, 2); $plats = []; $vus = 0;
+foreach (['panel', 'consultant', 'shared', 'marketing', 'formation', 'trooper', 'commercial'] as $dom) {
+    foreach (['src', 'public'] as $sous) {
+        $d = $racine . '/' . $dom . '/' . $sous;
+        if (!is_dir($d)) { continue; }
+        $it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(new RecursiveDirectoryIterator($d, FilesystemIterator::SKIP_DOTS),
+            static fn ($f) => !in_array($f->getFilename(), ['vendor', 'node_modules', 'uploads'], true)));
+        foreach ($it as $f) {
+            $p = $f->getPathname(); $ext = strtolower($f->getExtension());
+            if ($ext === 'php') {
+                $vus++;
+                foreach (token_get_all((string) file_get_contents($p)) as $t) {
+                    if (is_array($t) && in_array($t[0], [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true) && preg_match('/flatten(?!ed_)/i', $t[1])) { $plats[] = substr($p, strlen($racine) + 1) . ':' . $t[2]; }
+                }
+            } elseif ($ext === 'js' && !str_ends_with($p, '.min.js')) {
+                $vus++;
+                $s = (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents($p));
+                foreach (explode("\n", $s) as $i => $l) {
+                    $l = (string) preg_replace('#(^|\s)//.*$#', '', $l);
+                    if (preg_match('/([\'"`])[^\'"`]*flatten(?!ed_)[^\'"`]*\1/i', $l)) { $plats[] = substr($p, strlen($racine) + 1) . ':' . ($i + 1); }
+                }
+            }
+        }
+    }
+}
+verifie('B6 : plus aucun appel à flatten (' . $vus . ' fichiers PHP et JS lus)', $vus > 100 && $plats === [], implode(', ', $plats));
+verifie('B6 : la sonde `sondeRecette` est retirée de la fiche matière', !str_contains((string) file_get_contents($racine . '/panel/src/matiere_fiche.php'), "\$_GET['sondeRecette']")
+    && !function_exists('mfSondeRecette'));
+
+// B9 : la commande (ou la demande, l'inventaire) qui n'existe pas : 404 « introuvable », plus un 403 de droits.
+$refus = ['code' => 403, 'refus' => true, 'corps' => ['description' => 'SHOP_TOKEN_REQUIRED'], 'erreur' => null];
+$GLOBALS['rep']['GET /orders/999?include=products'] = [404, ['description' => 'ORDER_NOT_FOUND']];
+verifie('B9 : la commande inconnue du magasin : 404, « commande introuvable pour ce magasin »', achRefusDocument(null, $refus, '/orders/999?include=products', 'commande') === [404, 'commande introuvable pour ce magasin']);
+$GLOBALS['rep']['GET /stocktakings/998?include=items,summary'] = [403, ['description' => 'FORBIDDEN']];
+verifie('B9 : un vrai refus du compte du magasin reste un 403', achRefusDocument(null, $refus, '/stocktakings/998?include=items,summary', 'inventaire')[0] === 403);
+$GLOBALS['jeton'] = null;
+verifie('B9 : sans compte du magasin : 403 et le motif de TF Buddy', achRefusDocument(null, $refus, '/orders/999?include=products', 'commande') === [403, 'HTTP 403 : SHOP_TOKEN_REQUIRED'], json_encode(achRefusDocument(null, $refus, '/orders/999?include=products', 'commande')));
+$GLOBALS['jeton'] = 'j';
+verifie('B9 : la commande d’un autre magasin : 404 sans relire', achRefusDocument(['id' => 5], ['code' => 200], '/orders/5', 'commande') === [404, 'ce document n’est pas celui du magasin']);
+
+// A5 : le nom du fichier d'un document du fournisseur : son type et son numéro, comme le CMR.
+verifie('A5 : le bon de livraison : Bon-de-livraison_BL-2026-1203.pdf', achNomDocFournisseur(['type' => 'DELIVERY_NOTE', 'number' => 'BL-2026-1203'], 'SLF-2026-1203', '9001') === dmFichier('Bon de livraison', 'BL-2026-1203'),
+    achNomDocFournisseur(['type' => 'DELIVERY_NOTE', 'number' => 'BL-2026-1203'], 'SLF-2026-1203', '9001'));
+verifie('A5 : les champs document_type / document_number aussi', achNomDocFournisseur(['document_type' => 'invoice_proforma', 'document_number' => 'PF-1'], 'SLF-1', '9002') === dmFichier('Facture pro forma', 'PF-1'));
+verifie('A5 : le CMR garde son nom, un document sans type ni numéro : la commande et son id', achNomDocFournisseur(null, 'SLF-1', 'cmr') === dmFichier('CMR', 'SLF-1')
+    && achNomDocFournisseur(['type' => 'AUTRE'], 'SLF-1', '9') === dmFichier('Document-fournisseur', 'SLF-1', '9'));
+
+// B13 : les documents nommés en français, quel que soit le nom des champs.
+$X = achExecution([], ['data' => [['id' => 9001, 'document_type' => 'DELIVERY_NOTE', 'document_number' => 'BL-2026-1203', 'created_at' => '2026-12-03']]], null);
+verifie('B13 : document_type / document_number : « Bon de livraison BL-2026-1203 »', ($X['documents'][0]['nom'] ?? '') === 'Bon de livraison' && $X['documents'][0]['numero'] === 'BL-2026-1203' && $X['documents'][0]['type'] === 'DELIVERY_NOTE', json_encode($X['documents']));
+
+// B12 : la réception datée dans le futur : refusée avant TF Buddy.
+[$r, $code, $env] = ecrit('receptionner', ['id' => 501, 'quand' => '2099-01-01T10:00']);
+verifie('B12 : livrée le 01/01/2099 : 422, rien n’est envoyé', $code === 422 && $env === [] && str_contains($r['error'] ?? '', 'futur'), json_encode([$code, $r]));
+[$r, $code, $env] = ecrit('receptionner', ['id' => 501, 'quand' => (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->modify('-1 day')->format('Y-m-d\TH:i')]);
+verifie('B12 : livrée hier : la date passe (la suite de la réception décide)', !str_contains($r['error'] ?? '', 'futur'), json_encode([$code, $r]));
+
+// B14 : les ventes prévues de la demande d'achat : « 120 % », pas « 120 ».
+$hd = achDocDemande(['id' => 366, 'created_at' => '2026-12-04 08:00:00', 'beginning_of_period' => '2026-12-04', 'requisition_period_days' => 14, 'sales_forecast' => 120, 'status' => 'PENDING',
+    'materials' => [['id_material' => 1, 'material_name' => 'Beurre', 'qty_to_order' => 3]]], [], ['nom' => 'Magasin test'])['html'] ?? '';
+verifie('B14 : la tuile « Ventes prévues » : 120 %', str_contains($txt($hd), 'Ventes prévues 120 %') || str_contains($txt($hd), "Ventes prévues 120\u{00A0}%"), $txt($hd));
+
+// Le code du dashboard (achats.js, dashboard.js), lu comme source.
+$js = (string) file_get_contents($racine . '/panel/public/dashboard/achats.js');
+$dj = (string) file_get_contents($racine . '/panel/public/dashboard/dashboard.js');
+$css = (string) file_get_contents($racine . '/panel/public/dashboard/achats.css');
+$dcss = (string) file_get_contents($racine . '/panel/public/dashboard/dashboard.css');
+verifie('B2 : Reçues ne titre plus « Valeur reçue HT » ; reçue ou estimée, c’est dit', !str_contains($js, 'Valeur reçue HT') && str_contains($js, "'reçue' : 'estimée'"));
+verifie('B4 : livré, colis et compté se mettent à jour sans redessiner la vue', preg_match('/case \'livre\':[^\n]*rendreEnPlace\(\)/', $js) === 1 && preg_match('/case \'colis\':[^\n]*rendreEnPlace\(\)/', $js) === 1
+    && preg_match('/case \'compte\':[^\n]*rendreEnPlace\(\)/', $js) === 1);
+verifie('B5 : la TVA et le nom du fournisseur libre ne redessinent plus la vue à la première lettre', preg_match('/k === \'tva\' \|\| k === \'nom\'\)\) \{ rendre\(\)/', $js) === 0 && str_contains($js, 'nfBoutons('));
+verifie('B7 : « Remettre à zéro » de l’inventaire prend les lignes affichées (invLignes)', preg_match('/st\.D\.stock\.lignes\.filter\(l => l\.cat === st\.inv\.cat\)/', $js) === 0);
+verifie('B10 : jours et ventes ramenés dans leurs bornes à chaque changement', !str_contains($js, "change && +val >= 1") && !str_contains($js, "change && +val > 0"));
+verifie('B11 : « Enregistrer » le minimum vide : refusé', str_contains($js, "case 'minimum-ok': if (String(m.v).trim() === '')"));
+verifie('B13 : les états du fournisseur en français (NEW, FINALIZED, CANCELLED)', preg_match('/const PREP = \{[^}]*FINALIZED: \'Finalisée\'[^}]*CANCELLED: \'Annulée\'/', $js) === 1 && preg_match('/const PREP = \{[^}]*NEW: \'Nouvelle\'/', $js) === 1);
+verifie('B15 : « Commander » depuis une demande reprend sa période, son début et ses ventes', preg_match('/case \'dem-commander\':[^\n]*jours:[^\n]*ventes:/', $js) === 1);
+verifie('A1 : Échap ferme la fenêtre', str_contains($js, "ev.key === 'Escape' && st.mo"));
+verifie('D2 : plus de bleu (#1f5f8b) pour « en trop »', !str_contains($css, '#1f5f8b'));
+verifie('D3 : plus de ✓ en texte dans Achats', !str_contains($js, '✓'));
+verifie('B8 : la recherche par SKU : contient, pas « commence par »', str_contains($dj, 'rcNorm(m.sku).includes(q)') && !str_contains($dj, 'String(m.sku).startsWith(q)'));
+verifie('B16 : la valeur de la ligne au centime', preg_match('/<b>\$\{fU\(q \* m\.prix\)\}<\/b>/', $dj) === 1);
+$i = strpos($dj, 'const rcNorm = '); $j = $i === false ? false : strpos($dj, 'Démarrage de la caméra', $i);
+$bloc = $i !== false && $j !== false ? (string) preg_replace('#^\s*//.*$#m', '', substr($dj, $i, $j - $i)) : '';
+verifie('D3 : les glyphes des réclamations (✓ ✕ ＋ ⌨) remplacés par des icônes', $bloc !== '' && preg_match('/[✓✕＋⌨]/u', $bloc) === 0);
+verifie('D4 à D7 : les réclamations aux couleurs du design system (plus de bleu ni de marron en dur)', !preg_match('/\.rc-[a-z-]+[^{]*\{[^}]*(#0b4a7a|#e3eef8|#7a4a12|#24502f|#eef4fa|#fbe6d4|#8a3d0b)/', $dcss));
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";

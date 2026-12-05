@@ -32,10 +32,11 @@
 .of-t .of-vide { padding: 22px 12px; text-align: center; color: var(--muted); cursor: default; }
 .of-pied { padding: 8px 12px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted-2); background: var(--table-head); }   /* petit texte sur fond teinté : --muted-2 (§7.13) */
 .of-lien { border: 0; padding: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-.of-etat { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 10.5px; white-space: nowrap; text-transform: none; letter-spacing: 0; }
-.of-etat.cours { background: var(--prize-soft); color: var(--prize-ink); }
-.of-etat.conv { background: rgba(63, 122, 82, 0.12); color: var(--green); }
-.of-etat.arch { background: var(--chip); color: var(--muted-2); }
+/* L'état se dit par la couleur du texte, sans pastille (05/12/2026, audit complet, part 6, D1 ; règle de Sam). */
+.of-etat { display: inline; font-size: 11.5px; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.of-etat.cours { color: var(--prize-ink); }
+.of-etat.conv { color: var(--green); }
+.of-etat.arch { color: var(--muted-2); }
 
 .of-d { border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow: hidden; }
 .of-d--vide { padding: 28px 18px; text-align: center; font-size: 12.5px; color: var(--muted); }

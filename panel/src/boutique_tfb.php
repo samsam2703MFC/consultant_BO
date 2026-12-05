@@ -234,7 +234,8 @@ function btqCorpsRemises($L): array
     $par = [];
     foreach ($L as $r) {
         $j = is_array($r) ? btqEntier($r['jour'] ?? null, 1, 7) : null;
-        $p = is_array($r) && is_numeric($r['pourcent'] ?? null) ? (float) $r['pourcent'] : null;
+        // Un pourcentage vide vaut 0 (pas de réduction ce jour), comme le minimum (05/12/2026, audit complet, part 8, B21).
+        $p = is_array($r) && (($r['pourcent'] ?? '') === '' || $r['pourcent'] === null) ? 0.0 : (is_array($r) && is_numeric($r['pourcent'] ?? null) ? (float) $r['pourcent'] : null);
         $m = is_array($r) && (($r['minimum'] ?? '') === '' || $r['minimum'] === null) ? 0.0 : (is_array($r) && is_numeric($r['minimum'] ?? null) ? (float) $r['minimum'] : null);
         if ($j === null || $p === null || $p < 0 || $p > 100 || $m === null || $m < 0 || $m > 9999999999.99) { return [null, 'une réduction de 0 à 100 % et un minimum de panier positif pour chaque jour']; }
         $par[$j] = ['weekday' => $j, 'discount_percent' => round($p, 2), 'minimum_cart_gross' => round($m, 2)];
@@ -431,7 +432,11 @@ function btqBonMagasin(int $shop, string $quoi): ?array
 {
     if (!tfaAvecMagasin()) { return btqSansMagasin($quoi); }
     $s = btqShopDuJeton();
-    if ($s !== null && $s !== $shop) { return tfaRefusMagasin('Le compte TF Buddy connecté est celui d’un autre magasin : connectez celui de ce magasin.'); }
+    // Un jeton de magasin dit toujours son magasin (`id_shop` ; TFB-Panel services/AuthService.php:58 refuse une session
+    // dont le jeton ne porte pas le magasin) : un jeton muet est refusé, comme celui d'un autre magasin (05/12/2026, audit
+    // complet, part 9, B9).
+    if ($s === null) { return tfaRefusMagasin('Le compte TF Buddy connecté ne dit pas son magasin : reconnectez celui de ce magasin.'); }
+    if ($s !== $shop) { return tfaRefusMagasin('Le compte TF Buddy connecté est celui d’un autre magasin : connectez celui de ce magasin.'); }
     return null;
 }
 /** Le refus de TF Buddy, dit en clair. Le corps envoyé (avec un mot de passe) n'y figure jamais. */
@@ -505,7 +510,8 @@ function btqReglages(int $shop, array $corps, string $quoi): array
     $w = btqMagasin('PUT', btqChemin($shop, 'webshop-settings'), $corps);
     if ($w === null) { return btqSansMagasin('les réglages de la boutique en ligne'); }
     if (!btqOk($w)) { return btqEchec($w, $quoi); }
-    return ['ok' => true, 'texte' => ucfirst($quoi) . ' : enregistré dans TF Buddy.'];
+    // « Enregistré dans TF Buddy : la livraison. » : l'accord ne dépend plus du bloc (05/12/2026, audit complet, part 8, B9).
+    return ['ok' => true, 'texte' => 'Enregistré dans TF Buddy : ' . $quoi . '.'];
 }
 
 function wr_boutique_mode(array $b, int $shop): array
@@ -595,7 +601,8 @@ function wr_boutique_mail_test(int $shop): array
     if ($w === null) { return btqSansMagasin('les réglages de la boutique en ligne'); }
     if (!btqOk($w)) {
         $x = btqEchec($w, 'l’e-mail de test');
-        if (empty($x['refus'])) { $x['error'] = 'L’e-mail de test n’est pas parti : vérifiez le serveur, le port, le chiffrement, le nom d’utilisateur et le mot de passe SMTP.'; }
+        // Sans réponse, l'issue reste incertaine : le message de btqEchec est gardé (05/12/2026, audit complet, part 8, B11).
+        if (empty($x['refus']) && empty($x['incertain'])) { $x['error'] = 'L’e-mail de test n’est pas parti : vérifiez le serveur, le port, le chiffrement, le nom d’utilisateur et le mot de passe SMTP.'; }
         return $x;
     }
     return ['ok' => true, 'texte' => 'Un e-mail de test a été envoyé à l’adresse d’expédition.'];

@@ -15,6 +15,10 @@ declare(strict_types=1);
  * réécrit que la FENÊTRE utile — du lendemain du dernier planning local
  * (premier passage) ou de J-7 (ensuite), jusqu'à J+35. Sur cette fenêtre,
  * l'API fait foi : les lignes locales sont remplacées, jamais dupliquées.
+ *
+ * (05/12/2026, audit complet, part 2, B18) La fenêtre s'efface et se réécrit dans UNE transaction : un arrêt au milieu
+ * ne laisse plus de fenêtre vide. Et seuls les magasins relus perdent leur fenêtre : un magasin inactif (pas relu)
+ * garde ses services.
  */
 
 function planningSync(bool $force = false): array
@@ -38,7 +42,9 @@ function planningSync(bool $force = false): array
             $du = date('Y-m-d', strtotime($maxD . ' +1 day'));
         }
     } catch (PDOException $e) {
-        return ['ok' => false, 'motif' => 'table locale illisible : ' . $e->getMessage()];
+        // Le détail au journal du serveur, pas dans la réponse (05/12/2026, audit complet, part 2, B14).
+        error_log('Synchro du planning : ' . $e->getMessage());
+        return ['ok' => false, 'motif' => 'table locale illisible'];
     }
 
     $chemins = [];
@@ -111,21 +117,37 @@ function planningSync(bool $force = false): array
 
     // La fenêtre se remplace d'un bloc : l'API est la source de vérité, et
     // c'est ce qui rend le passage rejouable sans jamais doubler une ligne.
-    Db::exec('DELETE FROM franchisee_employee_schedule WHERE work_date >= ? AND work_date <= ?', [$du, $au]);
+    // B18 (05/12/2026) : d'un bloc pour de bon (une transaction : tout ou
+    // rien), et pour les seuls magasins relus (la colonne id_shop, quand la
+    // table la porte) : un magasin inactif garde sa fenêtre.
+    $relus = array_map('intval', array_keys($chemins));
+    if ($relus === []) { return ['ok' => true, 'fenetre' => [$du, $au], 'lignes' => 0, 'recues' => 0, 'motif' => 'aucun magasin actif']; }
+    $parMagasin = in_array('id_shop', $cols, true) ? ' AND id_shop IN (' . implode(',', array_fill(0, count($relus), '?')) . ')' : '';
     $n = 0;
     $sql = 'INSERT INTO franchisee_employee_schedule (' . implode(', ', $ordre) . ') VALUES ('
         . implode(', ', array_fill(0, count($ordre), '?')) . ')';
-    foreach ($lignes as $r) {
-        $vals = [];
-        foreach ($ordre as $c) {
-            $vals[] = match ($c) {
-                'id', 'id_schedule' => (int) ($r['id_schedule'] ?? 0),
-                'create_timestamp' => (string) ($r['create_timestamp'] ?? date('Y-m-d H:i:s')),
-                default => $r[$c] ?? null,
-            };
+    $pdo = Db::pdo();
+    try {
+        $pdo->beginTransaction();
+        Db::exec('DELETE FROM franchisee_employee_schedule WHERE work_date >= ? AND work_date <= ?' . $parMagasin, array_merge([$du, $au], $parMagasin !== '' ? $relus : []));
+        foreach ($lignes as $r) {
+            $vals = [];
+            foreach ($ordre as $c) {
+                $vals[] = match ($c) {
+                    'id', 'id_schedule' => (int) ($r['id_schedule'] ?? 0),
+                    'create_timestamp' => (string) ($r['create_timestamp'] ?? date('Y-m-d H:i:s')),
+                    default => $r[$c] ?? null,
+                };
+            }
+            try { Db::exec($sql, $vals); $n++; }
+            catch (PDOException $e) { /* une ligne refusée (employé inconnu…) ne bloque pas les autres */ }
         }
-        try { Db::exec($sql, $vals); $n++; }
-        catch (PDOException $e) { /* une ligne refusée (employé inconnu…) ne bloque pas les autres */ }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        error_log('Synchro du planning, fenêtre ' . $du . ' → ' . $au . ' : ' . $e->getMessage());
+        journalAdd('CEO', 'Planning', 'Synchro', 'Fenêtre ' . $du . ' → ' . $au . ' non réécrite : rien n’a changé');
+        return ['ok' => false, 'motif' => 'la fenêtre n’a pas pu être réécrite : l’ancienne est gardée'];
     }
 
     Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)',

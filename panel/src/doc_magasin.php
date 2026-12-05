@@ -31,7 +31,8 @@ const DM_TEXTES = [
         'conditions' => 'Conditions', 'tvaNo' => 'TVA', 'tel' => 'Tél.', 'remise' => 'Remise', 'aDeduire' => 'à déduire', 'facture' => 'Facture',
         'note' => 'Note de crédit', 'surFacture' => 'sur la facture', 'payee' => 'Payée le', 'listePrix' => 'Liste des prix', 'valable' => 'Prix au',
         'b2b' => 'Prix entreprises', 'nProduits' => 'Produits', 'categorie' => 'Catégorie', 'aucun' => 'Aucune ligne.', 'tvaComprise' => 'Prix TVA comprise.',
-        'po' => 'Bon de commande', 'tickets' => 'Tickets', 'typePaiement' => 'Type de paiement', 'sur' => 'sur'],
+        'po' => 'Bon de commande', 'tickets' => 'Tickets', 'typePaiement' => 'Type de paiement', 'sur' => 'sur',
+        'motif' => 'Motif', 'dateFacture' => 'Date facture', 'dp' => "\u{00A0}: "],
     'nl' => ['page' => 'Pagina', 'emetteur' => 'Uitgever', 'client' => 'Klant', 'date' => 'Datum', 'echeance' => 'Vervaldatum', 'periode' => 'Periode',
         'total' => 'Totaal', 'totalHt' => 'Totaal excl. btw', 'tva' => 'Btw', 'totalTtc' => 'Totaal incl. btw', 'aPayer' => 'Te betalen', 'paiement' => 'Betaling',
         'iban' => 'IBAN', 'bic' => 'BIC', 'communication' => 'Mededeling', 'designation' => 'Omschrijving', 'qte' => 'Aantal', 'pu' => 'EP incl.', 'puHt' => 'EP excl.',
@@ -39,7 +40,8 @@ const DM_TEXTES = [
         'conditions' => 'Voorwaarden', 'tvaNo' => 'Btw', 'tel' => 'Tel.', 'remise' => 'Korting', 'aDeduire' => 'in mindering', 'facture' => 'Factuur',
         'note' => 'Creditnota', 'surFacture' => 'op factuur', 'payee' => 'Betaald op', 'listePrix' => 'Prijslijst', 'valable' => 'Prijzen op',
         'b2b' => 'Bedrijfsprijzen', 'nProduits' => 'Producten', 'categorie' => 'Categorie', 'aucun' => 'Geen regels.', 'tvaComprise' => 'Prijzen incl. btw.',
-        'po' => 'Bestelbon', 'tickets' => 'Kassatickets', 'typePaiement' => 'Betaalwijze', 'sur' => 'op'],
+        'po' => 'Bestelbon', 'tickets' => 'Kassatickets', 'typePaiement' => 'Betaalwijze', 'sur' => 'op',
+        'motif' => 'Reden', 'dateFacture' => 'Factuurdatum', 'dp' => ': '],
     'en' => ['page' => 'Page', 'emetteur' => 'Issuer', 'client' => 'Customer', 'date' => 'Date', 'echeance' => 'Due date', 'periode' => 'Period',
         'total' => 'Total', 'totalHt' => 'Total excl. VAT', 'tva' => 'VAT', 'totalTtc' => 'Total incl. VAT', 'aPayer' => 'Amount due', 'paiement' => 'Payment',
         'iban' => 'IBAN', 'bic' => 'BIC', 'communication' => 'Reference', 'designation' => 'Description', 'qte' => 'Qty', 'pu' => 'Unit incl.', 'puHt' => 'Unit excl.',
@@ -47,8 +49,11 @@ const DM_TEXTES = [
         'conditions' => 'Terms', 'tvaNo' => 'VAT', 'tel' => 'Tel.', 'remise' => 'Discount', 'aDeduire' => 'to deduct', 'facture' => 'Invoice',
         'note' => 'Credit note', 'surFacture' => 'on invoice', 'payee' => 'Paid on', 'listePrix' => 'Price list', 'valable' => 'Prices on',
         'b2b' => 'Business prices', 'nProduits' => 'Products', 'categorie' => 'Category', 'aucun' => 'No lines.', 'tvaComprise' => 'Prices include VAT.',
-        'po' => 'Purchase order', 'tickets' => 'Receipts', 'typePaiement' => 'Payment type', 'sur' => 'on'],
+        'po' => 'Purchase order', 'tickets' => 'Receipts', 'typePaiement' => 'Payment type', 'sur' => 'on',
+        'motif' => 'Reason', 'dateFacture' => 'Invoice date', 'dp' => ': '],
 ];
+// 05/12/2026 (audit complet, part 4) : `motif` (B9, le motif d'une note de crédit), `dateFacture` et `dp` (D3 : « Invoice
+// date », la ponctuation de chaque langue : « : » insécable en français, « : » collé en anglais et en néerlandais).
 
 function dmT(string $lang): array { return DM_TEXTES[$lang] ?? DM_TEXTES['fr']; }
 function dmE($v): string { return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
@@ -60,7 +65,8 @@ function dmQ(?float $v): string
 {
     if ($v === null) { return '—'; }
     $d = abs($v - round($v)) < 1e-9 ? 0 : (abs($v * 10 - round($v * 10)) < 1e-9 ? 1 : 2);
-    return str_replace(' ', "\u{202F}", number_format($v, $d, ',', ' '));
+    // D2 (05/12/2026, audit complet, part 4) : l'espace insécable (U+00A0) ; Gotham n'a pas l'espace fine (U+202F).
+    return str_replace(' ', "\u{00A0}", number_format($v, $d, ',', ' '));
 }
 /** « 5,5 % ». */
 function dmPct(?float $v, int $dec = 1): string { return $v === null ? '—' : number_format($v, $dec, ',', ' ') . "\u{00A0}%"; }
@@ -286,7 +292,11 @@ function dmCss(): string
         . ".t .grp td.num{font-size:11px;letter-spacing:0;text-transform:none;color:$ink}"
         . ".t .tot td{border-top:1px solid $ligne;border-bottom:0;font-weight:500;padding-top:8px}"
         . ".sub{display:block;font-size:9.5px;color:$mut;margin-top:1px}"
-        . ".c-mut{color:$mut}.c-ok{color:" . DOC_GREEN . "}.c-att{color:#7A5207}.c-ko{color:$ruby}"
+        // D1 (05/12/2026, audit complet, part 4) : un état « à traiter » en encre Medium, plus en Ruby (§13.1, §13.7 : le Ruby au
+        // filet d'en-tête, au total dû et à l'encadré seulement, jamais pour une erreur). D2 : `.c-case`, une case à cocher
+        // dessinée (le « ☐ » n'est pas dans Gotham).
+        . ".c-mut{color:$mut}.c-ok{color:" . DOC_GREEN . "}.c-att{color:#7A5207}.c-ko{color:$ink;font-weight:500}"
+        . ".c-case:before{content:'';display:inline-block;width:8px;height:8px;border:1px solid $ink;vertical-align:-1px}"
         . ".tx{width:46%;margin:14px 0 0 auto}.tx td{padding:4px 0 4px 8px}.tx td.num{text-align:right;white-space:nowrap}"
         . ".tx .du td{padding-top:9px;border-top:1px solid $ligne;font-size:13px;font-weight:500;color:$ruby}"
         . ".box{border-left:3px solid $ruby;padding:2px 0 2px 12px;margin:22px 0 0;page-break-inside:avoid}.box td{padding:2px 16px 2px 0;vertical-align:top}.box .k{color:$mut;width:110px}"

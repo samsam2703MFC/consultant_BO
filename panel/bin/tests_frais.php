@@ -230,5 +230,71 @@ verifie('inserted_id de TF Buddy lu d’abord', phIdCree(['status' => 'success',
 $x = ecrire('ajout', ['shop' => 3, 'nom' => 'Eau', 'type' => '2', 'montant' => 10, 'base' => 'mois', 'mois' => '2026-11', 'repeter' => 'mois', 'jour' => 32]);
 verifie('ajout : un jour hors de 1 à 31 refusé', http_response_code() === 422 && str_contains($x['error'] ?? '', 'jour') && envoyes('cockpit') === []);
 
+echo "\nAjouter un frais, l’annuler : le compte du magasin seul, et le bon (05/12/2026, audit complet, part 3, B5)\n";
+$aj = ['shop' => 3, 'nom' => 'Assurance (fictif)', 'type' => '3', 'montant' => 120, 'base' => 'mois', 'mois' => '2026-11', 'repeter' => 'mois', 'jour' => 1];
+$GLOBALS['shopJeton'] = 5;
+$x = ecrire('ajout', $aj);
+verifie('jeton d’un autre magasin : refusé avant tout appel (ni lecture ni écriture)', ($x['refus'] ?? false) && http_response_code() === 403 && $GLOBALS['envois'] === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+$GLOBALS['shopJeton'] = 3; $GLOBALS['jeton'] = null;
+$x = ecrire('ajout', $aj);
+verifie('sans compte du magasin : refusé, jamais le compte du cockpit à sa place', ($x['refus'] ?? false) && str_contains($x['error'], 'compte du magasin') && $GLOBALS['envois'] === []);
+$GLOBALS['jeton'] = 'j';
+$GLOBALS['rep']['POST /shops/3/costs'] = [201, ['status' => 'success', 'message' => 'created', 'inserted_id' => 530]];
+$x = ecrire('ajout', $aj);
+$w = ecritures();
+verifie('le POST du panel, avec le compte du magasin', ($x['ok'] ?? false) && count($w) === 1 && $w[0][1] === 'POST' && $w[0][2] === '/shops/3/costs' && envoyes('cockpit') !== [] && array_filter(envoyes('cockpit'), static fn ($e) => $e[1] !== 'GET') === [], json_encode([$x, $w], JSON_UNESCAPED_UNICODE));
+verifie('le corps du panel {id_cost, date, amount, description}, jamais id_shop', $w[0][3] === ['id_cost' => 3, 'date' => '2026-11-01', 'amount' => 120.0, 'description' => 'Assurance (fictif)'], json_encode($w[0][3], JSON_UNESCAPED_UNICODE));
+verifie('l’identifiant rendu (inserted_id) garde l’ajout annulable', ($x['mois'][0]['id'] ?? null) === '530' && preg_match('/^[a-f0-9]{16}$/', (string) $x['lot']));
+$lot = $x['lot'];
+$GLOBALS['shopJeton'] = 5; $GLOBALS['corps'] = ['shop' => 3, 'lot' => $lot]; $GLOBALS['envois'] = []; http_response_code(200);
+$a = wr_exploitation_frais_annuler();
+verifie('annuler avec le jeton d’un autre magasin : refusé avant tout appel', ($a['refus'] ?? false) && $GLOBALS['envois'] === []);
+$GLOBALS['shopJeton'] = 3;
+$GLOBALS['rep']['DELETE /shops/costs/530'] = [0, null];
+$GLOBALS['envois'] = []; http_response_code(200);
+$a = wr_exploitation_frais_annuler();
+verifie('annuler sans réponse : « incertain », une seule tentative, rien d’autre', http_response_code() === 504 && ($a['incertain'] ?? false) && count(ecritures()) === 1 && array_filter(envoyes('cockpit'), static fn ($e) => $e[1] !== 'GET') === [], json_encode($a, JSON_UNESCAPED_UNICODE));
+$GLOBALS['rep']['DELETE /shops/costs/530'] = [200, ['status' => 'success']];
+$GLOBALS['envois'] = []; http_response_code(200);
+$a = wr_exploitation_frais_annuler();
+$w = ecritures();
+verifie('annuler : le DELETE du panel, avec le compte du magasin', ($a['ok'] ?? false) && $a['annules'] === ['2026-11'] && count($w) === 1 && $w[0][1] === 'DELETE' && $w[0][2] === '/shops/costs/530', json_encode([$a, $w], JSON_UNESCAPED_UNICODE));
+$GLOBALS['rep']['POST /shops/3/costs'] = [0, null];
+$x = ecrire('ajout', ['repeter' => 'fin'] + $aj);
+verifie('ajout sans réponse : « incertain », jamais renvoyé, ni les mois suivants', http_response_code() === 504 && ($x['incertain'] ?? false) && ($x['relire'] ?? false) && count(ecritures()) === 1 && str_contains($x['error'], 'issue incertaine'), json_encode($x, JSON_UNESCAPED_UNICODE));
+$GLOBALS['rep']['POST /shops/3/costs'] = [401, ['status' => 'error', 'description' => 'UNAUTHORIZED']];
+$x = ecrire('ajout', $aj);
+verifie('la session du magasin expirée : dit, rien d’autre n’est tenté', ($x['magasinExpire'] ?? false) && count(ecritures()) === 1 && array_filter(envoyes('cockpit'), static fn ($e) => $e[1] !== 'GET') === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+
+echo "\nLes montants tapés à la belge, les confirmations (05/12/2026, audit complet, part 3 : B3, B10, D3, A1, B5)\n";
+// Les lecteurs de montant de frais.js (Modifier une ligne) et de dashboard.js (Ajouter un frais), tirés tels quels et joués
+// par node : « 1.234,56 » vaut 1 234,56 €, « 1.234 » vaut 1 234 (l'écriture belge), « 1234.56 » garde son point.
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+$fraisJs = (string) file_get_contents(__DIR__ . '/../public/dashboard/frais.js');
+$dashJs = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+$okM = preg_match('/const montant = (v => \{[\s\S]*?\n  \});/', $fraisJs, $mF) === 1;
+$okD = preg_match('/const frMontant = (F => \{[\s\S]*?\n  \});/', $dashJs, $mD) === 1;
+verifie('les deux lecteurs et node trouvés', $okM && $okD && $node !== '');
+if ($okM && $okD && $node !== '') {
+    $cas = ['1.234,56' => 1234.56, '1 234,56' => 1234.56, "1\u{00A0}234,56" => 1234.56, "1\u{2009}234,56" => 1234.56, "1\u{202F}234,56" => 1234.56,
+        '1234,56' => 1234.56, '1234.56' => 1234.56, '1.234' => 1234.0, '2.450,00' => 2450.0, '12,5' => 12.5, '0.5' => 0.5, '1,2,3' => null, 'abc' => null];
+    $f = tempnam(sys_get_temp_dir(), 'frais') . '.cjs';
+    file_put_contents($f, 'const a = ' . $mF[1] . ";\nconst b = " . $mD[1] . ";\nconst cas = " . json_encode(array_keys($cas), JSON_UNESCAPED_UNICODE)
+        . ";\nconst n = x => Number.isNaN(x) ? null : x;\nconsole.log(JSON.stringify(cas.map(v => [n(a(v)), n(b({ montant: v }))])));\n");
+    $out = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($f) . ' 2>&1'), true);
+    @unlink($f);
+    $i = 0;
+    foreach ($cas as $v => $attendu) {
+        $r = is_array($out) ? ($out[$i++] ?? null) : null;
+        verifie('« ' . $v . ' » → ' . ($attendu === null ? 'illisible' : $attendu) . ' (frais.js, dashboard.js)', is_array($r) && ($attendu === null ? $r[0] === null && $r[1] === null : is_numeric($r[0]) && is_numeric($r[1]) && abs($r[0] - $attendu) < 1e-9 && abs($r[1] - $attendu) < 1e-9), json_encode($r));
+    }
+}
+verifie('frais.js : plus de window.confirm, la fenêtre .confirm du design system (D3)', !str_contains($fraisJs, 'window.confirm(') && str_contains($fraisJs, "el.className = 'confirm frl-fen'") && str_contains($fraisJs, 'confirmer(o)'));
+verifie('dashboard.js : ajouter sur plusieurs mois et annuler un ajout passent par elle (D3)', preg_match('/function frEnvoyer\(\)[\s\S]*?frConfirmer\(/', $dashJs) === 1 && preg_match('/function frAnnuler\(lot\)[\s\S]*?frConfirmer\(/', $dashJs) === 1
+    && preg_match('/function frAnnuler\(lot\) \{[\s\S]*?\n  \}/', $dashJs, $fa) === 1 && !str_contains($fa[0], 'window.confirm'));
+verifie('« le frais déjà saisi… sera remplacé », « à la place de celui de » au singulier (B10)', str_contains($fraisJs, 'Le frais déjà saisi pour ') && str_contains($fraisJs, "', à la place de celui'") && !str_contains($fraisJs, "', à la place des ' + L.length + ' de '"));
+verifie('« ce mois seulement » par défaut (A1)', str_contains($dashJs, "repeter: 'mois', tva: null, taux: null, jour: '1'"));
+verifie('ajouter et annuler envoient le jeton du magasin (ecrireTfb, B5)', str_contains($dashJs, "ecrireTfb('/exploitation/frais/ajout'") && str_contains($dashJs, "ecrireTfb('/exploitation/frais/annuler'"));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

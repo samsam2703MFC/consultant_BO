@@ -114,19 +114,28 @@
       const J = st.f.jours || D.menus.jours, change = J.join() !== D.menus.jours.join();
       menus = `<div class="rgl-jours">${JOURS.map(([n, l]) => `<label class="rgl-case rgl-jour"><input type="checkbox" data-f="jour" data-v="${n}"${J.includes(n) ? ' checked' : ''}${dis()}> ${l}</label>`).join('')}</div>
         ${J.length ? '' : '<p class="cai-att rgl-p">Aucun jour : les menus seront désactivés en caisse et sur le webshop.</p>'}
-        <div class="cai-acts"><button type="button" class="btn btn--primary${occupe('menus')}" data-act="menus-ok"${dis()}${change ? '' : ' disabled'}>Enregistrer</button></div>`;
+        <div class="cai-acts"><button type="button" class="btn${occupe('menus')}" data-act="menus-ok"${dis()}${change ? '' : ' disabled'}>Enregistrer</button></div>`;
     }
     let comp;
     if (!D.composes) { comp = `<p class="cai-ko rgl-p">${esc(E.composes || 'Les prix des produits composés n’ont pas pu être lus.')}</p>`; }
     else {
-      const C = D.composes, P = st.f.prix || C.prix, ro = !C.peut;
+      const C = D.composes, P = st.f.prix || C.prix, ro = !C.peut, ordre = ordreTailles(P);
       comp = `${C.stockPret ? '' : '<p class="cai-att rgl-p">Le stock de production n’est pas encore prêt dans TF Buddy : la vente des produits composés l’attend.</p>'}
         <div class="rgl-prix">${['L', 'XL', 'XXL'].map(t => `<label class="rgl-champ"><span class="cai-lab">${t}</span><span class="rgl-eur"><input type="text" inputmode="decimal" data-f="prix" data-v="${t}" value="${esc(P[t] == null ? '' : String(P[t]).replace('.', ','))}"${ro ? ' disabled' : dis()} aria-label="Prix ${t} TTC"> €</span></label>`).join('')}</div>
+        <p class="cai-att rgl-p" data-ordre aria-live="polite"${ordre ? '' : ' hidden'}>${esc(ordre)}</p>
         ${ro ? '<p class="cai-faible rgl-p">Seul le franchisé ou un partenaire de la franchise peut changer ces prix.</p>'
           : `<div class="cai-acts"><button type="button" class="btn btn--primary${occupe('composes')}" data-act="composes-ok"${dis()}>Enregistrer</button></div>`}`;
     }
     return carte('Disponibilité des menus', menus, 'Les jours où les menus se vendent, en caisse et sur le webshop.')
       + carte('Produits composés', comp, 'Les prix TTC des produits composés, par taille, pour ce magasin.');
+  }
+
+  /** L'ordre des tailles des produits composés (05/12/2026, audit complet, part 9, A3) : un avertissement, pas un refus. */
+  function ordreTailles(P) {
+    const n = v => { const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : null; };
+    const [l, xl, xxl] = ['L', 'XL', 'XXL'].map(t => n(P && P[t]));
+    const L = [l != null && xl != null && l > xl ? 'L coûte plus que XL' : '', xl != null && xxl != null && xl > xxl ? 'XL coûte plus que XXL' : ''].filter(Boolean);
+    return L.length ? L.join(', ') + ' : vérifiez les prix avant d’enregistrer.' : '';
   }
 
   /* ── Modèles de messages ────────────────────────────────────────────────────────────────────── */
@@ -238,9 +247,21 @@
     const t = editeurPret(); if (!t) { return; }
     document.execCommand('styleWithCSS', false, false);
     if (v === 'lien') {
-      const u = lienOk(window.prompt('Adresse du lien (https://… ou mailto:…)', 'https://'));
-      if (!u) { st.msg = { err: 'Un lien commence par https:// (ou mailto: pour une adresse e-mail).' }; const m = st.el.querySelector('.cai-msg'); if (m) { m.outerHTML = message(); } else { t.insertAdjacentHTML('afterend', message()); } return; }
-      document.execCommand('createLink', false, u);
+      // La fenêtre du design system plutôt que window.prompt (05/12/2026, audit complet, part 9, D11) : la sélection du
+      // texte est gardée pendant la saisie, puis rendue à l'éditeur pour poser le lien. Annuler : rien ne change.
+      const s = window.getSelection(), r = s.rangeCount ? s.getRangeAt(0).cloneRange() : null;
+      const demande = window.DashTfb && window.DashTfb.demander ? window.DashTfb.demander({ titre: 'Ajouter un lien', libelle: 'Adresse du lien (https://… ou mailto:…)', valeur: 'https://', ok: 'Ajouter le lien' })
+        : Promise.resolve(window.prompt('Adresse du lien (https://… ou mailto:…)', 'https://'));
+      demande.then(a => {
+        if (a == null || !t.isConnected) { return; }
+        const u = lienOk(a);
+        if (!u) { st.msg = { err: 'Un lien commence par https:// (ou mailto: pour une adresse e-mail).' }; const m = st.el.querySelector('.cai-msg'); if (m) { m.outerHTML = message(); } else { t.insertAdjacentHTML('afterend', message()); } return; }
+        t.focus(); if (r) { s.removeAllRanges(); s.addRange(r); }
+        document.execCommand('styleWithCSS', false, false);
+        document.execCommand('createLink', false, u);
+        complementSaisi(t);
+      });
+      return;
     } else if (v.startsWith('couleur:')) { document.execCommand('foreColor', false, v.slice(8)); }
     else if (v === 'sansforme') { document.execCommand('removeFormat'); document.execCommand('unlink'); }
     else { document.execCommand(v); }
@@ -270,7 +291,7 @@
         <p class="cai-aide">Ces coordonnées se changent dans Mon équipe, par le franchisé.</p>
         <h3 class="rgl-h">Langue de TF Buddy</h3>
         <div class="rgl-ligne"><select class="cai-sel" data-f="langue" aria-label="Langue de TF Buddy"${dis()}>${Object.entries(D.langues).map(([k, l]) => `<option value="${k}"${k === st.f.langue ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
-          <button type="button" class="btn btn--primary${occupe('langue')}" data-act="langue-ok"${dis()}${st.f.langue && st.f.langue !== P.langue ? '' : ' disabled'}>Enregistrer</button></div></section>
+          <button type="button" class="btn${occupe('langue')}" data-act="langue-ok"${dis()}${st.f.langue && st.f.langue !== P.langue ? '' : ' disabled'}>Enregistrer</button></div></section>
       <div>${ficheMagasin(D.fiche)}<section class="card rgl-carte"><h3 class="rgl-h">Changer mon PIN</h3>
         <form class="rgl-pin" data-form="pin" autocomplete="off">
           <label class="rgl-champ"><span class="cai-lab">PIN actuel</span><input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" data-f="pin" data-v="actuel" autocomplete="current-password"${dis()}></label>
@@ -375,7 +396,11 @@
     } else if (f === 'jour') {
       const n = +t.dataset.v, J = (st.f.jours || D.menus.jours).filter(x => x !== n);
       if (t.checked) { J.push(n); } J.sort((a, b) => a - b); st.f.jours = J; rendre();
-    } else if (f === 'prix') { st.f.prix = Object.assign({}, st.f.prix || D.composes.prix, { [t.dataset.v]: t.value }); }
+    } else if (f === 'prix') {
+      st.f.prix = Object.assign({}, st.f.prix || D.composes.prix, { [t.dataset.v]: t.value });
+      // L'avertissement de l'ordre des tailles suit la saisie, sans redessiner (A3).
+      const o = ordreTailles(st.f.prix), x = st.el.querySelector('[data-ordre]'); if (x) { x.textContent = o; x.hidden = !o; }
+    }
     else if (f === 'modele-langue') { st.modele.langue = t.value; st.D.modeles = null; st.f.modele = null; st.msg = null; charger(true); }
     else if (f === 'modele-complement') { complementSaisi(t); }
     else if (f.startsWith('modele-')) {

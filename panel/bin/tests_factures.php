@@ -658,6 +658,92 @@ $tRC = $texte($RC['html']);
 verifie('récapitulatif : le libellé en tête, pas le titulaire', str_contains($RC['html'], 'Novembre 2026 · Atelier by Exemple - Gosselies') && !str_contains($tRC, 'Prénom Exemple'), $tRC);
 verifie('récapitulatif : la créditée dite « créditée », pas « en retard »', str_contains($tRC, 'créditée') && !str_contains($tRC, 'en retard'), $tRC);
 
+echo "Audit complet du 05/12/2026, part 4\n";
+// B4 : le PU hors TVA et la remise de chaque ligne ; la ligne retombe à l'œil (16 × 2,20 € − 5,28 € = 29,92 €).
+$tb = facDocTable([['nom' => 'Pistolet', 'q' => 16.0, 'pu' => 2.2, 'tva' => 6.0, 'total' => 29.92], ['nom' => 'Club', 'q' => 2.0, 'pu' => 6.2, 'tva' => 6.0, 'total' => 12.4]], 'fr');
+$entetes = preg_match_all('#<th[^>]*>(.*?)</th>#u', $tb, $x) ? array_map(static fn ($v) => trim(html_entity_decode(strip_tags($v), ENT_QUOTES, 'UTF-8')), $x[1]) : [];
+verifie('B4 : les colonnes Désignation, Qté, PU HT, PU TTC, Remise, TVA, Total', $entetes === ['Désignation', 'Qté', 'PU HT', 'PU TTC', 'Remise', 'TVA', 'Total'], json_encode($entetes, JSON_UNESCAPED_UNICODE));
+$lignesTb = preg_match_all('#<tr[^>]*>(.*?)</tr>#su', $tb, $x) ? array_values(array_filter(array_map(static fn ($tr) => preg_match_all('#<td[^>]*>(.*?)</td>#su', $tr, $y)
+    ? implode(' | ', array_map(static fn ($c) => trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace('<span', ' <span', $c)), ENT_QUOTES, 'UTF-8'))), $y[1])) : '', $x[1]))) : [];
+verifie('B4 : 16 × 2,20 € : PU HT 2,08 €, remise 5,28 € (15 %), total 29,92 €', ($lignesTb[0] ?? '') === 'Pistolet | 16 | 2,08 € | 2,20 € | 5,28 € 15 % | 6 % | 29,92 €', json_encode($lignesTb, JSON_UNESCAPED_UNICODE));
+verifie('B4 : une ligne sans remise : « — »', ($lignesTb[1] ?? '') === 'Club | 2 | 5,85 € | 6,20 € | — | 6 % | 12,40 €', json_encode($lignesTb, JSON_UNESCAPED_UNICODE));
+verifie('B4 : en anglais, « Unit excl. » et « Discount »', str_contains(facDocTable([['nom' => 'x', 'q' => 1.0, 'pu' => 1.0, 'tva' => 6.0, 'total' => 1.0]], 'en'), 'Unit excl.')
+    && str_contains(facDocTable([['nom' => 'x', 'q' => 1.0, 'pu' => 1.0, 'tva' => 6.0, 'total' => 1.0]], 'en'), 'Discount'));
+// B9 : le motif d'une note de crédit sous « Motif » (« Référence » est le champ de l'acheteur).
+$avoirM = $avoir; $avoirM['corrections'][0]['reason'] = 'Plateaux abîmés';
+$AM = facDocAvoir($avoirM, 7032, $mag, 'fr'); $tAM = $AM ? $eur($texte($AM['html'])) : '';
+verifie('B9 : le motif sous « Motif », pas sous « Référence »', $AM !== null && preg_match('/Motif\s*Plateaux abîmés/u', $tAM) === 1 && preg_match('/Référence\s*Plateaux/u', $tAM) === 0, $tAM);
+$AMn = facDocAvoir($avoirM, 7032, $mag, 'nl');
+verifie('B9 : en néerlandais, « Reden »', $AMn !== null && preg_match('/Reden\s*Plateaux abîmés/u', $eur($texte($AMn['html']))) === 1);
+// D3 : la ponctuation de la langue et « Invoice date ».
+$PEn = facDocFacture($emis, $fiche, 'en', [['id' => 930020, 'ticket_key' => '3202611040930020', 'insert_timestamp' => '2026-11-04 08:12:00', 'id_payment_type' => 2]]);
+$tEn = $PEn ? $texte($PEn['html']) : '';
+verifie('D3 : « Receipts: » en anglais, sans espace avant le deux-points', str_contains($tEn, 'Receipts: 3202611040930020') && !preg_match('/Receipts\s:/u', $tEn), $tEn);
+$PFr = facDocFacture($emis, $fiche, 'fr', [['id' => 930020, 'ticket_key' => '3202611040930020', 'insert_timestamp' => '2026-11-04 08:12:00', 'id_payment_type' => 2]]);
+verifie('D3 : « Tickets : » en français, l’espace insécable avant le deux-points', $PFr !== null && str_contains($texte($PFr['html']), "Tickets\u{00A0}: 3202611040930020"));
+$AEn = facDocAvoir($avoir, 7032, $mag, 'en'); $tAEn = $AEn ? $eur($texte($AEn['html'])) : '';
+verifie('D3 : la note en anglais : « Invoice date », « on invoice F-…: to deduct »', $AEn !== null && str_contains($tAEn, 'Invoice date') && !str_contains($tAEn, 'Date invoice')
+    && str_contains($tAEn, 'on invoice F-3-2026-0124: to deduct'), $tAEn);
+$AFr = facDocAvoir($avoir, 7032, $mag, 'fr');
+verifie('D3 : la note en français : « Date facture », « sur la facture F-… : à déduire »', $AFr !== null && str_contains($texte($AFr['html']), 'Date facture')
+    && str_contains($texte($AFr['html']), "sur la facture F-3-2026-0124\u{00A0}: à déduire"));
+// A4 : plus de 60 clients à facturer : les 60 premiers, et `tronque`.
+$cl = []; for ($i = 1; $i <= 62; $i++) { $cl[] = ['id' => 900 + $i, 'company_name' => sprintf('Client %02d', $i)]; }
+$GLOBALS['rep']['GET /shops/3/clients/invoice-pending'] = [200, ['data' => $cl]];
+$_GET = ['shop' => '3', 'type' => 'facture']; http_response_code(200);
+$af = facRoute('GET', '/dashboard/factures/a-facturer');
+verifie('A4 : 62 clients : les 60 premiers par nom, `tronque`', ($af['tronque'] ?? null) === true && count($af['clients'] ?? []) === 60 && $af['clients'][59]['nom'] === 'Client 60', json_encode([$af['tronque'] ?? null, count($af['clients'] ?? [])]));
+$GLOBALS['rep']['GET /shops/3/clients/invoice-pending'] = [200, ['data' => array_slice($cl, 0, 3)]];
+$af = facRoute('GET', '/dashboard/factures/a-facturer');
+verifie('A4 : 3 clients : pas `tronque`', ($af['tronque'] ?? null) === false && count($af['clients']) === 3);
+unset($GLOBALS['rep']['GET /shops/3/clients/invoice-pending']);
+// A2 : l'original porte le nom du composé, suffixé « _TF-Buddy » (ep_factures_document sort par exit : lu dans le source).
+$srcF = (string) file_get_contents(__DIR__ . '/../src/factures.php');
+verifie('A2 : facture, note et repli : « …_TF-Buddy » ; le récapitulatif : Factures_<magasin>_<mois>_TF-Buddy', substr_count($srcF, "dmOriginal(\$chemin, \$nom . '_TF-Buddy')") === 2
+    && str_contains($srcF, "dmFichier('Factures', dmCourt(dmMagasin(\$shop)), \$mois, 'TF-Buddy')") && dmFichier('Factures', 'Gosselies', '2026-11', 'TF-Buddy') === 'Factures_Gosselies_2026-11_TF-Buddy');
+
+// L'écran (factures.js).
+$jsF = (string) file_get_contents(__DIR__ . '/../public/dashboard/factures.js');
+verifie('B1 : un client déjà ouvert : ses tickets se recochent (apresLecture sur sa lecture gardée)', preg_match("/case 'client': if \(String\(at\.client\) !== String\(id\)\) \{[^\n]*const k = 'tk\|' \+ type \+ '\|' \+ id; if \(st\.D\[k\]\) \{ apresLecture\(k, st\.D\[k\]\); \} rendre\(\); R\.tickets\(type, id\);/", $jsF) === 1);
+verifie('B3 : les nombres de la note et le délai attendent la fin du geste (rendreApres)', preg_match("/case 'aq': case 'apu': case 'arem':[\s\S]{0,700}?rendreApres\(\);/", $jsF) === 1
+    && preg_match("/case 'xpu': case 'xq':[^\n]*rendreApres\(\); \} break;/", $jsF) === 1 && preg_match("/case 'delai':[^\n]*rendreApres\(\); \} break;/", $jsF) === 1
+    && str_contains($jsF, "st.el.addEventListener('pointerdown', () => { appui = true; }, true);"));
+verifie('B11 : Peppol : le montant de la facture qui part (f.avant), pas celui d’après ses notes', preg_match('/function docsPeppol\(D\) \{[\s\S]{0,400}?t: \'facture\'[^\n]*montant: f\.avant,/', $jsF) === 1);
+verifie('B4 : le détail d’une facture a sa colonne Remise', str_contains($jsF, '<th class="num">Remise</th>') && str_contains($jsF, 'const remise = l => Math.round((l.pu * l.q - l.total) * 100) / 100;'));
+verifie('A1 : Échap ferme la fenêtre ouverte', str_contains($jsF, "document.addEventListener('keydown', clavier)") && preg_match("/function clavier\(ev\) \{\s*if \(ev\.key !== 'Escape'[^\n]*st\.mo\.busy/", $jsF) === 1);
+verifie('A3 : sans le compte du magasin, le bouton de la fenêtre est désactivé', preg_match('/const pied = [^\n]*ok && magasinConnecte\(\)/', $jsF) === 1);
+verifie('A4 : l’écran dit les 60 premiers clients', str_contains($jsF, 'D.tronque ?') && str_contains($jsF, 'Les 60 premiers clients'));
+verifie('A5 : le magasin pas inscrit : « Inscrire le magasin » au lieu d’envoyer ; son inscription lue avec le détail', str_contains($jsF, "pasInscrit ? btn('pinscrire', 'Inscrire le magasin', 'btn--ghost')")
+    && preg_match("/case 'fdet':[^\n]*R\.facture\(id\); R\.peppol\(''\);/", $jsF) === 1 && str_contains($jsF, 'Peppol : le magasin n’est pas inscrit'));
+verifie('l’élision : « d’octobre », « de novembre »', str_contains($jsF, "const deM = m => { const t = fM(m); return (/^[aeiouéèêâ]/i.test(t) ? 'd’' : 'de ') + t; };"));
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+if ($node !== '') {
+    $extrait = static function (string $src, string $debut, string $fin): string { $a = strpos($src, $debut); $b = $a === false ? false : strpos($src, $fin, $a); return $a === false || $b === false ? '' : substr($src, $a, $b - $a + strlen($fin)); };
+    $max = $extrait($jsF, 'const delaiMax = ', ";\n");
+    $delai = $extrait($jsF, "case 'delai': if (change)", "} break;");
+    $geste = $extrait($jsF, 'let appui = false', "setTimeout(rendreAttendu, 0); } };\n");
+    $h0 = tempnam(sys_get_temp_dir(), 'facp4'); $h = $h0 . '.cjs'; $e = $h0 . '.json';
+    file_put_contents($e, json_encode([$max, $delai, $geste]));
+    file_put_contents($h, <<<'JS'
+const vm = require('vm'), [max, delai, geste] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const ctx = { st: { D: { 'tk|differe|9': { client: { delai: 30 } }, 'tk|differe|8': { client: {} } } }, at: { client: 9 }, type: 'differe', rendus: 0 };
+vm.runInNewContext(max + '\nfunction rendreApres() { rendus++; }\nthis.essai = (client, val) => { at.client = client; const change = true, t = {}; switch (\'delai\') { ' + delai + ' } return at.delai; };', ctx);
+const o = { zero: ctx.essai(9, '0'), vide: ctx.essai(9, ''), videSans: ctx.essai(8, ' '), grand: ctx.essai(9, '200'), virgule: ctx.essai(9, '7,4'), neg: ctx.essai(9, '-3'), rendus: ctx.rendus };
+const g = { rendus: 0, setTimeout };
+vm.runInNewContext('function rendre() { rendus++; }\n' + geste + '\nthis.appuyer = () => { appui = true; }; this.rendreApres = rendreApres; this.relache = relache;', g);
+g.appuyer(); g.rendreApres();
+setTimeout(() => { o.pendant = g.rendus; g.relache(); setTimeout(() => { o.apres = g.rendus; process.stdout.write(JSON.stringify(o)); }, 10); }, 10);
+JS);
+    $r = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($h) . ' < ' . escapeshellarg($e) . ' 2>&1'), true);
+    @unlink($h0); @unlink($h); @unlink($e);
+    verifie('le harnais part 4 a tourné (les extraits de factures.js trouvés)', is_array($r) && $max !== '' && $delai !== '' && $geste !== '', is_array($r) ? '' : 'node n’a pas rendu de JSON');
+    $r = is_array($r) ? $r : [];
+    verifie('B10 : « 0 » donne 1 (le minimum du champ), pas 14 ; « -3 » aussi', ($r['zero'] ?? null) === 1 && ($r['neg'] ?? null) === 1, json_encode($r));
+    verifie('B10 : un champ vide : le délai du client (30), sinon 14', ($r['vide'] ?? null) === 30 && ($r['videSans'] ?? null) === 14, json_encode($r));
+    verifie('B10 : « 200 » : le plafond (120) ; « 7,4 » : 7', ($r['grand'] ?? null) === 120 && ($r['virgule'] ?? null) === 7, json_encode($r));
+    verifie('B3 : le délai : rendu après le geste ; pendant un clic, rien ; au relâchement, une fois', ($r['rendus'] ?? null) === 6 && ($r['pendant'] ?? null) === 0 && ($r['apres'] ?? null) === 1, json_encode($r));
+}
+
 echo "Sans le compte du magasin\n";
 $GLOBALS['jeton'] = null;
 foreach ([['etablir', ['type' => 'facture', 'client' => 802, 'tickets' => [2], 'date' => $auj]], ['payee', ['id' => 6008, 'date' => $auj]], ['email', ['id' => 6008]],

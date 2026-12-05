@@ -65,7 +65,7 @@
     if (p.type === 'mois') { return { du: premier(an, m), au: dernier(an, m), prec: premier(an, m - 1), lib: MOISL[m] + ' ' + an, sur: 'en ' + MOISL[m], avant: MOISL[(m + 11) % 12], face: 'face à ' + MOISL[(m + 11) % 12] }; }
     if (p.type === 'trimestre') { const q = Math.floor(m / 3); return { du: premier(an, 3 * q), au: dernier(an, 3 * q + 2), prec: premier(an, 3 * q - 3), lib: (q + 1) + (q ? 'e' : 'er') + ' trimestre ' + an, sur: 'sur le trimestre', avant: 'le trimestre d’avant', face: 'face au trimestre d’avant' }; }
     if (p.type === 'annee') { return { du: an + '-01-01', au: an + '-12-31', prec: (an - 1) + '-01-01', lib: 'année ' + an, sur: 'en ' + an, avant: String(an - 1), face: 'face à ' + (an - 1) }; }
-    if (p.type === 'plage') { const n = nbJours(p.du, p.au); return { du: p.du, au: p.au, prec: plus(p.du, -n), lib: 'du ' + dfr(p.du) + ' au ' + dfr(p.au), sur: 'sur la période', avant: 'les ' + n + ' jours d’avant', face: 'face aux ' + n + ' jours d’avant' }; }
+    if (p.type === 'plage') { const n = nbJours(p.du, p.au); return { du: p.du, au: p.au, prec: plus(p.du, -n), lib: 'du ' + dfr(p.du) + ' au ' + dfr(p.au), sur: 'sur la période', avant: n > 1 ? 'les ' + n + ' jours d’avant' : 'le jour d’avant', face: n > 1 ? 'face aux ' + n + ' jours d’avant' : 'face au jour d’avant' }; }   // 1 jour : au singulier (05/12/2026, part 5, B5)
     const du = plus(lundi(a), -84); return { du, au: a, prec: plus(du, -91), lib: '13 semaines, du ' + dfr(du) + ' au ' + dfr(a), sur: 'sur 13 semaines', avant: 'les 13 semaines d’avant', face: 'face aux 13 semaines d’avant' };
   }
   /** La période d'à côté : ‹ (−1) ou › (+1). */
@@ -76,7 +76,9 @@
     else if (p.type === 'mois') { p.ancre = premier(an, m + sens); }
     else if (p.type === 'trimestre') { p.ancre = premier(an, m + 3 * sens); }
     else if (p.type === 'annee') { p.ancre = (an + sens) + a.slice(4); }
-    else if (p.type === 'plage') { const n = nbJours(p.du, p.au); p.du = plus(p.du, n * sens); p.au = plus(p.au, n * sens); }
+    // La fin d'une plage jamais après aujourd'hui (05/12/2026, audit complet, part 5, B5) : la plage d'après s'arrête à
+    // aujourd'hui, se compare aux jours d'avant de même longueur, et › s'éteint sur une plage qui finit aujourd'hui.
+    else if (p.type === 'plage') { const n = nbJours(p.du, p.au), auj = iso(new Date()); p.du = plus(p.du, n * sens); p.au = plus(p.au, n * sens); if (p.au > auj && p.du <= auj) { p.au = auj; } }
     else { p.ancre = plus(a, 91 * sens); }
   }
   const PER = () => bornesPer(st.per);
@@ -203,6 +205,8 @@
     return { caHt, marge: taux ? caHt * (1 - cout / ht) : caHt - q * cout, taux };
   }
   function coutDe(p) {
+    // Un coût que TF Buddy dit incomplet n'est pas un coût connu : ni marge, ni food cost, ni couverture (05/12/2026, audit complet, part 5, B1).
+    if (p.coutIncomplet) { return null; }
     const c = p.cout != null ? p.cout : (p.prixHt && p.marge != null ? p.prixHt * (1 - p.marge / 100) : null);
     return c != null && p.prixHt && c < p.prixHt && c >= 0.05 * p.prixHt ? c : null;
   }
@@ -314,7 +318,7 @@
       ctx: [`<p>${n0(T.q)} pièces vendues<span>${n0(P.rythme(T.q))} ${P.unite}</span></p><p>${panier}</p>`,
         `<p>Marge réalisée ${k1(T.marge)}<span>${zM ? `<i class="an-pt an-pt--${zM.sig}" aria-hidden="true"></i>${pc(T.margePct)} du CA HT : ${zM.mot} · ` : ''}connue sur ${n0(T.couverture)} % du CA</span></p>`
           + `<p>${n0(P.produits.length)} références vendues<span>${nb('monte')} en hausse · ${nb('baisse')} en baisse · ${nb('nouveau')} nouvelle${nb('nouveau') > 1 ? 's' : ''}</span></p>`],
-      L: sansCout.slice(0, MAXC).map(p => ({ sig: 'prize', txt: `${esc(p.nom)} : coût de recette manquant`, attr: `data-pid="${esc(p.id)}" title="Marge inconnue, à compléter au panel : ouvrir la fiche du produit"` })),
+      L: sansCout.slice(0, MAXC).map(p => ({ sig: 'prize', txt: `${esc(p.nom)} : coût de recette ${p.coutIncomplet ? 'à compléter' : 'manquant'}`, attr: `data-pid="${esc(p.id)}" title="Marge inconnue, à compléter au panel : ouvrir la fiche du produit"` })),
       reste: sansCout.length > MAXC ? `et ${sansCout.length - MAXC} autres` : '',
       ok: 'Rien à corriger : toutes les recettes vendues ont leur coût, la marge se lit partout.',
     });
@@ -363,7 +367,7 @@
   function totauxTous(L) {
     const C = L.filter(p => p.marge != null && p.caHt != null), caC = somme(C.map(p => p.caHt)), cm = somme(C.map(p => p.caHt - p.marge));
     return { q: somme(L.map(p => p.q13)), v: somme(L.map(p => p.v13)), ht: somme(L.map(p => p.caHt || 0)), cm, marge: somme(C.map(p => p.marge)),
-      fc: caC ? 100 * cm / caC : null, vp: somme(L.map(p => p.vp || 0)), manque: L.length - C.length };
+      fc: caC ? 100 * cm / caC : null, vp: somme(L.map(p => p.vp || 0)), manque: L.length - C.length, inc: L.filter(p => p.marge == null && p.coutIncomplet).length };
   }
   function vueTous(P) {
     const T = totauxTous(P.produits), j = P.D.jours, jp = P.D.precedent.jours || j;
@@ -371,7 +375,7 @@
     const cases = (t, prix) => {
       const sans = t.manque > 0 && !t.cm, zf = zoneFc(t.fc);
       return `<td>${n0(t.q)}</td><td>${e2(t.v)}</td><td>${e2(t.ht)}</td><td class="mu">${prix != null ? e2(prix) : ''}</td>
-        <td>${sans ? '<span class="mu">coût manquant</span>' : e2(t.cm)}</td><td class="${zf ? zf.cl : 'mu'}">${pc(t.fc)}</td><td>${sans ? '—' : e2(t.marge)}</td>
+        <td>${sans ? `<span class="mu">${t.inc && t.inc === t.manque ? 'coût à compléter' : 'coût manquant'}</span>` : e2(t.cm)}</td><td class="${zf ? zf.cl : 'mu'}">${pc(t.fc)}</td><td>${sans ? '—' : e2(t.marge)}</td>
         <td class="mu">${pc(T.v ? 100 * t.v / T.v : null)}</td><td class="sep">${evo(t.v, t.vp)}</td>`;
     };
     const corps = P.groupes.map(g => {
@@ -382,12 +386,13 @@
           + (st.replie ? '' : x.L.map(p => `<tr class="pr an-lien" data-pid="${esc(p.id)}" title="Ouvrir la fiche du produit"><td>${esc(p.nom)}</td>${cases(totauxTous([p]), p.q13 ? p.v13 / p.q13 : null)}</tr>`).join(''))).join('');
     }).join('');
     const un = P.D.du === P.D.au, quand = un ? PER().lib : `du ${dfr(P.D.du)} au ${dfr(P.D.au)} ${P.D.au.slice(0, 4)} · ${j} jours`;
+    // L'en-tête de l'évolution dit « Évolution », le détail est dans la note : le tableau tient à 1440 px (05/12/2026, audit complet, part 5, D1).
     const table = `<section class="an-carte"><div class="an-tp-h"><h3>Tous les produits <small>${esc(quand)}</small></h3>
         <span class="an-tp-act"><button type="button" class="an-btn" data-replie="1">${st.replie ? 'Tout déplier' : 'Tout replier'}</button><button type="button" class="an-btn" data-pdf="1">${ico(I.pdf)}Exporter en PDF</button></span></div>
       ${st.msgPdf ? `<p class="an-err">${esc(st.msgPdf)}</p>` : ''}
-      <div class="an-defile"><table class="an-tp"><thead><tr><th>Famille · catégorie · produit</th><th>Pièces</th><th>CA TTC</th><th>CA HT</th><th>Prix moyen</th><th>Coût matière</th><th>Food cost</th><th>Marge brute</th><th>Part du CA</th><th class="sep">${esc(P.face)}</th></tr></thead>
+      <div class="an-defile"><table class="an-tp"><thead><tr><th>Famille · catégorie · produit</th><th>Pièces</th><th>CA TTC</th><th>CA HT</th><th>Prix moyen</th><th>Coût matière</th><th>Food cost</th><th>Marge brute</th><th>Part du CA</th><th class="sep" title="${esc(P.face)}, au jour">Évolution</th></tr></thead>
       <tbody>${corps}<tr class="tot"><td>${un ? 'Total du jour' : 'Total de la période'}</td>${cases(T)}</tr></tbody></table></div>
-      <p class="an-src">Food cost : coût matière ÷ CA HT (<span class="mz ok">40 % et moins</span> · <span class="mz att">40 à 60 %</span> · <span class="mz ko">plus de 60 %</span>) · coût matière : pièces × coût de la recette (TF Buddy) ; une recette sans coût est « coût manquant » et sort du food cost et de la marge · évolution ${esc(P.face)}, au jour · un clic sur un produit ouvre sa fiche</p></section>`;
+      <p class="an-src">Food cost : coût matière ÷ CA HT (<span class="mz ok">40 % et moins</span> · <span class="mz att">40 à 60 %</span> · <span class="mz ko">plus de 60 %</span>) · coût matière : pièces × coût de la recette (TF Buddy) ; une recette sans coût est « coût manquant », une recette au coût incomplet dans TF Buddy « coût à compléter » ; les deux sortent du food cost et de la marge · évolution ${esc(P.face)}, au jour · un clic sur un produit ouvre sa fiche</p></section>`;
     return resumeAccueil(P) + (st.per.type === 'jour' ? friseJours() : '') + table;
   }
   function exporterPdf() {
@@ -416,7 +421,7 @@
       + `<div class="an-leg"><span><i style="background:#B03048"></i>vous, pièces ${parTranche(P)}</span>${R && R.reseau ? '<span><i style="background:#7a736a"></i>les autres magasins, ramenés à votre taille</span>' : ''}${P.D.enCours ? `<span>${esc(libs[P.n - 1])} : en cours</span>` : ''}</div>`
       + (R ? '' : manque(cleR, 'Le réseau') || ''));
     // 2. Combien il me rapporte ?
-    const q2 = mu == null ? Q(2, 'Combien il me rapporte ?', `Le coût de la recette n’est pas renseigné au panel${p.tauxCatalogue == null && ht == null ? ', ni le prix' : ''} : la marge ne se calcule pas. Le chiffre : <b>${k1(p.v13)} ${P.sur}</b>, ${er(rgCA)} du magasin.`)
+    const q2 = mu == null ? Q(2, 'Combien il me rapporte ?', `${p.coutIncomplet ? 'Le coût de la recette est incomplet dans TF Buddy, à compléter au panel' : 'Le coût de la recette n’est pas renseigné au panel'}${p.tauxCatalogue == null && ht == null ? ', ni le prix' : ''} : la marge ne se calcule pas. Le chiffre : <b>${k1(p.v13)} ${P.sur}</b>, ${er(rgCA)} du magasin.`)
       : Q(2, 'Combien il me rapporte ?', `<b>${e2(mu)} par pièce</b>, soit ${pc(100 * mu / ht)} du prix hors TVA. <b>${k1(p.marge)} ${P.sur}</b> : ${ere(rgM)} marge du magasin.`,
         `<div class="an-eq"><span><b>${e2(p.prix)}</b>prix TTC</span><i>−</i><span><b>${e2(p.prix - ht)}</b>TVA</span><i>=</i><span><b>${e2(ht)}</b>hors TVA</span><i>−</i><span><b>${e2(cout)}</b>recette</span><i>=</i><span class="ok"><b>${e2(mu)}</b>marge</span></div>
         <table class="an-t an-t--kv"><tbody><tr><td>Coefficient (prix HT ÷ recette)</td><td class="n">× ${n1(ht / cout)}</td></tr><tr><td>Part du chiffre · de la marge du magasin</td><td class="n">${pc(partCA)} · ${pc(partM)}</td></tr><tr><td>Rang au chiffre · à la marge</td><td class="n">${er(rgCA)} · ${er(rgM)} sur ${P.produits.length}</td></tr></tbody></table>

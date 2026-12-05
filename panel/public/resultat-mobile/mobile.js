@@ -22,7 +22,9 @@
 
   /* --- formats ---------------------------------------------------------------- */
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const nf = (n, d) => Number(n).toLocaleString('fr-BE', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // Le moins typographique, « net −5 125 € » comme « −745 » (05/12/2026, audit complet, part 3, D4) : toLocaleString
+  // écrit un trait d'union.
+  const nf = (n, d) => Number(n).toLocaleString('fr-BE', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/^-/, '−');
   const fE = n => n == null || isNaN(n) ? '—' : nf(Math.round(n), 0) + ' €';
   const fK = n => n == null || isNaN(n) ? '—' : (Math.abs(n) >= 10000 ? nf(n / 1000, 1) + ' k€' : fE(n));
   const fU = n => n == null || isNaN(n) ? '—' : nf(n, 2) + ' €';

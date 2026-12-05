@@ -413,7 +413,10 @@ function rptMoisVentes(array $r): ?array
     $p = substr(pclTexte($r['period'] ?? $r['month'] ?? $r['year_month'] ?? ''), 0, 7);
     if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $p)) { return null; }
     $ca = rptM($r['total_sales'] ?? null) ?? 0.0; $b2b = rptM($r['b2b_total_sales'] ?? null) ?? 0.0;
-    return ['mois' => $p, 'ca' => $ca, 'tva' => rptM($r['total_tax'] ?? null) ?? 0.0, 'tickets' => (int) ($r['transactions_count'] ?? 0),
+    // La TVA du résumé est « TTC × taux » (audit du 04/12/2026, bloquant 3) : ramenée à « TTC × taux ÷ (100 + taux) » sur
+    // la somme du mois, TVA ÷ (1 + TVA ÷ TTC) (05/12/2026, audit complet, part 3, B9) — le hors TVA de la valorisation.
+    $tvaTfb = rptM($r['total_tax'] ?? null) ?? 0.0;
+    return ['mois' => $p, 'ca' => $ca, 'tva' => $ca > 0 && $tvaTfb > 0 ? round($tvaTfb * $ca / ($ca + $tvaTfb), 2) : $tvaTfb, 'tickets' => (int) ($r['transactions_count'] ?? 0),
         'ticketsJour' => rptM($r['avg_transactions_count'] ?? null), 'panier' => rptM($r['avg_ticket_value'] ?? null), 'produitsTicket' => rptM($r['avg_products_per_transaction'] ?? null),
         'b2b' => $b2b, 'detail' => round($ca - $b2b, 2), 'b2bTickets' => (int) ($r['b2b_transactions_count'] ?? 0), 'b2bClients' => (int) ($r['b2b_unique_clients_count'] ?? 0),
         'webRetrait' => ['n' => (int) ($r['webshop_pickup_count'] ?? 0), 'ca' => rptM($r['webshop_pickup_sales'] ?? null) ?? 0.0],
@@ -430,7 +433,8 @@ function rptMoisPlus(string $m, int $n): string { return (new DateTimeImmutable(
 
 /**
  * La valorisation du panel : CA annuel (moyenne des mois complets × 12) × marge nette (résultat net ÷ CA hors TVA) × 4,5 ;
- * à côté, la même à 15 % de marge. Il faut trois mois complets (le mois en cours n'en est pas un) ; un mois dont TF Buddy
+ * à côté, la même à 15 % de marge. Le CA annuel est hors TVA, comme la marge (05/12/2026, audit complet, part 3, B9) : le
+ * panel prend le TTC, et sa TVA « TTC × taux », la valeur en sortait gonflée d'environ 6 %. Il faut trois mois complets (le mois en cours n'en est pas un) ; un mois dont TF Buddy
  * ne connaît pas le résultat (coût matière incomplet) est laissé de côté, là où le panel renonce à toute la valorisation.
  */
 function rptValorisation(array $L, string $moisEnCours): array
@@ -440,8 +444,8 @@ function rptValorisation(array $L, string $moisEnCours): array
     if ($n < 3) { return ['ok' => false, 'mois' => $n, 'raison' => 'trois mois complets au moins, au résultat connu de TF Buddy']; }
     $ca = array_sum(array_column($P, 'ca')); $ht = $ca - array_sum(array_column($P, 'tva'));
     if ($ht <= 0) { return ['ok' => false, 'mois' => $n, 'raison' => 'pas de chiffre d’affaires']; }
-    $annuel = $ca / $n * 12; $marge = array_sum(array_column($P, 'net')) / $ht;
-    return ['ok' => true, 'mois' => $n, 'caAnnuel' => round($annuel, 2), 'marge' => round($marge * 100, 1), 'valeur' => round($annuel * $marge * RPT_VALO_X, 0),
+    $annuel = $ht / $n * 12; $marge = array_sum(array_column($P, 'net')) / $ht;
+    return ['ok' => true, 'mois' => $n, 'base' => 'ht', 'caAnnuel' => round($annuel, 2), 'marge' => round($marge * 100, 1), 'valeur' => round($annuel * $marge * RPT_VALO_X, 0),
         'cible' => round($annuel * RPT_VALO_MARGE * RPT_VALO_X, 0), 'margeCible' => RPT_VALO_MARGE * 100, 'multiple' => RPT_VALO_X];
 }
 
@@ -610,7 +614,8 @@ function rptSortieCsv(string $csv, string $nom): void
 function rptVal(?float $v, string $u): string
 {
     if ($v === null) { return '—'; }
-    return match ($u) { 'pct' => number_format($v, 1, ',', "\u{202F}") . ' %', 'amount' => number_format($v, abs($v) < 1000 ? 2 : 0, ',', "\u{202F}") . ' €', default => number_format($v, 0, ',', "\u{202F}") };
+    // U+00A0 : Gotham n'a pas l'espace fine U+202F, le PDF la prenait dans Inter (05/12/2026, audit complet, part 4, D2).
+    return match ($u) { 'pct' => number_format($v, 1, ',', "\u{00A0}") . ' %', 'amount' => number_format($v, abs($v) < 1000 ? 2 : 0, ',', "\u{00A0}") . ' €', default => number_format($v, 0, ',', "\u{00A0}") };
 }
 function rptTendance(?string $t, bool $bas): string { return ['better' => 'mieux', 'worse' => 'moins bien', 'flat' => 'stable'][$t] ?? ''; }
 

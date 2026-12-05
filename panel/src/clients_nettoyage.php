@@ -182,7 +182,7 @@ function wr_clients_nettoyage(): array
         if (class_exists('Db')) {
             try { ensureClientsNettoyage(); Db::exec('DELETE FROM panel_clients_nettoyage WHERE fait_le < NOW() - INTERVAL ' . PCN_GARDE_JOURS . ' DAY'); } catch (Throwable $e) { /* la table se nettoiera au prochain lot */ }
         }
-        $faits = []; $echecs = []; $ignores = 0;
+        $faits = []; $echecs = []; $ignores = 0; $nonNotes = 0;   // A3 : les fiches mises en forme dont l'annulation n'a pas pu être notée
         foreach ($ids as $id) {
             $p = isset($l[$id]) ? pcnProposer($l[$id]) : null;
             if ($p === null) { $ignores++; continue; }   // pas un particulier de ce magasin, ou déjà propre
@@ -190,25 +190,32 @@ function wr_clients_nettoyage(): array
             $r = pclTf('PATCH', '/clients/' . $id, $corps);
             if ($r['code'] < 200 || $r['code'] >= 300) { $echecs[] = ['id' => $id, 'nom' => $p['nom'], 'motif' => pclMotif($r)]; continue; }
             $faits[] = $id;
+            // Écrit dans TF Buddy ; si la ligne d'annulation ne se note pas, l'écran le dit (05/12/2026, audit complet, part 6, A3).
             if (class_exists('Db')) {
                 try {
                     Db::exec('INSERT INTO panel_clients_nettoyage (shop_id, lot, client_id, avant, apres, fait_le) VALUES (?, ?, ?, ?, ?, NOW())',
                         [(string) $shop, $lot, $id, json_encode($p['avant'], JSON_UNESCAPED_UNICODE), json_encode($p['apres'], JSON_UNESCAPED_UNICODE)]);
-                } catch (Throwable $e) { /* écrit dans TF Buddy ; seule l'annulation de cette fiche manquera */ }
-            }
+                } catch (Throwable $e) { $nonNotes++; }
+            } else { $nonNotes++; }
         }
         if ($faits) { pclOublier($shop); }
         if (function_exists('journalAdd') && ($faits || $echecs)) {
             journalAdd('dashboard', 'clients', null, 'Magasin ' . $shop . ' : nettoyage de la base, ' . count($faits) . ' fiche(s) mises en forme dans TF Buddy' . ($echecs ? ', ' . count($echecs) . ' refusée(s)' : '') . ' (lot ' . $lot . ')');
         }
-        return ['ok' => true, 'lot' => $lot, 'faits' => $faits, 'echecs' => $echecs, 'ignores' => $ignores];
+        return ['ok' => true, 'lot' => $lot, 'faits' => $faits, 'echecs' => $echecs, 'ignores' => $ignores, 'nonNotes' => $nonNotes];
     }
     if ($action === 'annuler') {
         if ($lot === '') { http_response_code(422); return ['error' => 'quel nettoyage annuler ?']; }
         if (!class_exists('Db')) { http_response_code(503); return ['error' => 'pas de base : rien à annuler']; }
         ensureClientsNettoyage();
         $L = Db::rows('SELECT id, client_id, avant, apres FROM panel_clients_nettoyage WHERE shop_id = ? AND lot = ? AND etat = "fait" ORDER BY id LIMIT ' . PCN_LOT_MAX, [(string) $shop, $lot]);
-        if (!$L) { return ['ok' => true, 'lot' => $lot, 'annules' => 0, 'laisses' => 0, 'echecs' => [], 'reste' => 0]; }
+        if (!$L) {
+            // Rien de noté pour ce lot : il ne s'annule pas, et l'écran le dit (plus « 0 fiche remise comme avant » ;
+            // 05/12/2026, audit complet, part 6, A3). Un lot déjà annulé garde sa réponse.
+            $vu = Db::row('SELECT COUNT(*) AS n FROM panel_clients_nettoyage WHERE shop_id = ? AND lot = ?', [(string) $shop, $lot]);
+            if ((int) ($vu['n'] ?? 0) === 0) { http_response_code(409); return ['error' => 'ce nettoyage ne peut pas être annulé : rien n’en a été noté']; }
+            return ['ok' => true, 'lot' => $lot, 'annules' => 0, 'laisses' => 0, 'echecs' => [], 'reste' => 0];
+        }
         $l = pcnBrut($shop);
         if ($l === null) { http_response_code(502); return ['error' => 'les particuliers du magasin ne se lisent pas dans TF Buddy']; }
         $annules = 0; $laisses = 0; $echecs = [];

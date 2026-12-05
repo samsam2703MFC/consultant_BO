@@ -45,14 +45,28 @@ final class PanelApi {
   static function configured() { return true; }
   static function getParallele(array $ch, int $f = 4, int $t = 25): array { $o = []; foreach ($ch as $k => $c) { self::$appels++; $o[$k] = self::$faux ? self::get($c) : self::$reponse; } return $o; }
   static function get(string $c) { if (self::$faux) { $r = (self::$faux)('GET', $c, null); return $r['code'] === 200 ? $r['data'] : null; } return self::$ds; }
-  static function requete(string $m, string $c, ?array $b = null, int $t = 20): array { $r = (self::$faux)($m, $c, $b); return $r + ['erreur' => $r['code'] >= 200 && $r['code'] < 300 ? null : 'HTTP ' . $r['code'] . (isset($r['data']['description']) ? ' : ' . $r['data']['description'] : '')]; }
+  static function requete(string $m, string $c, ?array $b = null, int $t = 20): array { $GLOBALS['ecritsCockpit'][] = $m . ' ' . $c; $r = (self::$faux)($m, $c, $b); return $r + ['erreur' => $r['code'] >= 200 && $r['code'] < 300 ? null : 'HTTP ' . $r['code'] . (isset($r['data']['description']) ? ' : ' . $r['data']['description'] : '')]; }
   static array $catalogue = [];
   static function produitsDisponibles(int $s): array { return self::$catalogue; }
+}
+/** Le compte TF Buddy du magasin (05/12/2026, part 3, B5 : l'ajout et l'annulation écrivent avec lui seul) : son jeton dit le magasin. */
+$GLOBALS['jetonMagasin'] = 'j'; $GLOBALS['shopJeton'] = 5; $GLOBALS['ecritsMagasin'] = []; $GLOBALS['ecritsCockpit'] = []; $GLOBALS['muet'] = false;
+function tfbmJeton(): ?string { return $GLOBALS['jetonMagasin']; }
+function tfbmCharge(string $j): ?array { return ['sub' => 57, 'shop' => $GLOBALS['shopJeton']]; }
+function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
+{
+    if ($GLOBALS['jetonMagasin'] === null) { return null; }
+    if ($m !== 'GET') { $GLOBALS['ecritsMagasin'][] = $m . ' ' . $p; if ($GLOBALS['muet']) { return ['code' => 0, 'corps' => null, 'erreur' => 'délai dépassé', 'compte' => 'magasin']; } }
+    $r = (PanelApi::$faux)($m, $p, $b);
+    return ['code' => $r['code'], 'corps' => $r['data'], 'erreur' => null, 'compte' => 'magasin'];
 }
 
 Db::exec('CREATE TABLE ceo_app_setting (key TEXT PRIMARY KEY, value TEXT)');
 Db::exec('CREATE TABLE con_verif_ca (shop_id INT, jour TEXT, caisse_ttc REAL, caisse_tva REAL, PRIMARY KEY (shop_id, jour))');
 require __DIR__ . '/../../shared/src/pnl_ht.php';
+require __DIR__ . '/../src/clients_panel.php';
+require __DIR__ . '/../src/achats.php';
+require __DIR__ . '/../src/boutique_tfb.php';
 require __DIR__ . '/../src/frais.php';
 require __DIR__ . '/../../consultant/src/ventes_pro.php';
 
@@ -69,14 +83,50 @@ verifie('part du relevé = TVA ÷ TTC lus', proche((float) phPartReleve($b), 2.7
 verifie('un relevé d’avant (sans TVA) ne donne rien', phPartReleve(['ca' => 100.0]) === null);
 verifie('une part au-delà de 25 % est rejetée', phPartReleve(['tva' => 40.0, 'caT' => 100.0]) === null);
 
+echo "La TVA juste, ticket par ticket et sur la somme (05/12/2026, audit complet, part 3, B2)\n";
+// TF Buddy écrit TTC × taux : 6,00 € pour 100 € à 6 % ; la juste est 100 × 6 ÷ 106 = 5,66 €.
+verifie('un ticket à 6 % « TTC × taux » : refait', vpTvaTicket(100.0, 6.00) === 5.66 && vpTvaTicket(12.40, 0.74) === 0.70);
+verifie('à 12 % et à 21 % aussi', vpTvaTicket(50.0, 6.00) === 5.36 && vpTvaTicket(24.20, 5.08) === 4.20);
+verifie('un ticket déjà juste reste tel quel', vpTvaTicket(106.0, 6.00) === 6.00 && vpTvaTicket(12.10, 2.10) === 2.10 && vpTvaTicket(10.60, 0.60) === 0.60);
+// Deux taux sur un ticket : la répartition n'est pas connue, la TVA est ramenée sur la somme (à quelques centimes).
+$mix = vpTvaTicket(40.0, 0.06 * 30 + 0.21 * 10); $mixJ = 30 * 6 / 106 + 10 * 21 / 121;
+verifie('un ticket à deux taux (6 et 21 %), « TTC × taux » ligne à ligne : ramené sur la somme', abs($mix - $mixJ) < 0.15 && abs($mix - $mixJ) < abs(3.90 - $mixJ) / 3, $mix . ' / ' . round($mixJ, 2));
+verifie('sans TTC, sans TVA, une remise : rien de refait', vpTvaTicket(0.0, 0.0) === 0.0 && vpTvaTicket(-5.0, -0.30) === -0.30);
+// Une journée fictive : 40 tickets à 6 % « TTC × taux », 6 à 21 %, 4 déjà justes, 3 à deux taux.
+$jour = []; $juste = 0.0; $ttc = 0.0;
+for ($i = 0; $i < 40; $i++) { $g = round(3.20 + $i * 1.37, 2); $jour[] = ['total_gross_amount_after_discount' => $g, 'tax_amount_after_discount' => round($g * 0.06, 2)]; $juste += $g * 6 / 106; $ttc += $g; }
+for ($i = 0; $i < 6; $i++) { $g = round(2.50 + $i * 0.80, 2); $jour[] = ['total_gross_amount_after_discount' => $g, 'tax_amount_after_discount' => round($g * 0.21, 2)]; $juste += $g * 21 / 121; $ttc += $g; }
+for ($i = 0; $i < 4; $i++) { $g = round(30 + $i * 11.30, 2); $jour[] = ['total_gross_amount_after_discount' => $g, 'tax_amount_after_discount' => round($g * 6 / 106, 2)]; $juste += $g * 6 / 106; $ttc += $g; }
+foreach ([[12.40, 3.00], [25.90, 4.50], [8.20, 2.60]] as [$a6, $a21]) { $jour[] = ['total_gross_amount_after_discount' => $a6 + $a21, 'tax_amount_after_discount' => round($a6 * 0.06, 2) + round($a21 * 0.21, 2)]; $juste += $a6 * 6 / 106 + $a21 * 21 / 121; $ttc += $a6 + $a21; }
+$bJ = vpDuListe($jour);
+$brut = array_sum(array_column($jour, 'tax_amount_after_discount'));
+verifie('la journée : la TVA refaite tombe à 0,15 € de la juste', abs($bJ['tva'] - $juste) <= 0.15 && $bJ['tv'] === 2, json_encode([$bJ['tva'], round($juste, 2), round($brut, 2)]));
+verifie('celle de TF Buddy en était loin (> 3 €)', $brut - $juste > 3, (string) round($brut - $juste, 2));
+verifie('la part du relevé : TVA juste ÷ TTC', proche((float) phPartReleve($bJ), $juste / $ttc, 0.0001));
+// Les jours relevés par l'audit du 04/12/2026 (TTC ; TVA du Z ; TVA « TTC × taux » de TF Buddy) : un relevé gravé
+// avant (sans `tv`) est ramené sur sa somme : chaque jour à moins de 5 € du Z (il en était jusqu'à 16,03 €) et, sur les
+// neuf jours, 19 € d'écart au lieu de 75 €. Sans le détail des tickets c'est une approximation : un jour (2 486,65 €)
+// passe de 3,65 € au-dessus à 4,28 € en dessous ; les relevés refaits ticket par ticket (`tv` 2) n'en ont pas besoin.
+$sZ = 0.0; $sAvant = 0.0; $sApres = 0.0;
+foreach ([[4246.66, 240.38, 253.02], [4342.57, 248.79, 263.05], [5166.50, 292.44, 308.47], [2280.56, 131.50, 138.81], [2050.82, 116.43, 121.76],
+    [2938.16, 169.76, 176.70], [2756.75, 156.04, 160.76], [1793.60, 101.52, 105.45], [2486.65, 140.75, 144.40]] as [$c, $z, $tfb]) {
+    $p = phPartReleve(['tva' => $tfb, 'caT' => $c]);
+    verifie('relevé d’avant, ' . number_format($c, 2, ',', ' ') . ' € : TVA ' . number_format($p * $c, 2, ',', ' ') . ' € (Z ' . number_format($z, 2, ',', ' ') . ' €)',
+        $p !== null && abs($p * $c - $z) < 5);
+    $sZ += $z; $sAvant += $tfb; $sApres += $p * $c;
+}
+verifie('les neuf jours : ' . round(abs($sApres - $sZ)) . ' € d’écart au Z au lieu de ' . round(abs($sAvant - $sZ)) . ' €', abs($sApres - $sZ) < 20 && abs($sAvant - $sZ) > 70);
+verifie('un relevé refait (tv 2) n’est pas ramené deux fois', proche((float) phPartReleve(['tva' => 169.76, 'caT' => 2938.16, 'tv' => 2]), 169.76 / 2938.16, 0.000001));
+
 echo "La TVA de chaque jour : tickets, caisse, taux habituel, défaut\n";
 Db::exec('INSERT INTO con_verif_ca VALUES (4, ?, ?, ?)', ['2026-11-14', 1000.0, 60.0]);
 Db::exec('INSERT INTO con_verif_ca VALUES (4, ?, ?, ?)', ['2026-11-15', 2000.0, 100.0]);
-$T = phTvaJours(4, ['2026-11-14', '2026-11-15', '2026-11-16'], ['2026-11-16' => ['tva' => 150.0, 'caT' => 2650.0]]);
+$T = phTvaJours(4, ['2026-11-14', '2026-11-15', '2026-11-16'], ['2026-11-16' => ['tva' => 150.0, 'caT' => 2650.0, 'tv' => 2]]);
 verifie('le jour regardé : ses tickets', $T['2026-11-16']['src'] === 'tickets' && proche($T['2026-11-16']['part'], 150 / 2650, 0.0001));
-verifie('un jour clos : la caisse gravée', $T['2026-11-14']['src'] === 'caisse' && proche($T['2026-11-14']['part'], 0.06, 0.0001));
+// La caisse gravée porte la TVA de TF Buddy, TTC × taux (05/12/2026, part 3, B2) : 60 € sur 1 000 € reviennent à 60 ÷ 1 060.
+verifie('un jour clos : la caisse gravée, sa TVA ramenée (B2)', $T['2026-11-14']['src'] === 'caisse' && proche($T['2026-11-14']['part'], 60 / 1060, 0.0001));
 $T2 = phTvaJours(4, ['2026-11-16']);
-verifie('sans tickets : le taux habituel sur huit semaines', $T2['2026-11-16']['src'] === 'habituel' && proche($T2['2026-11-16']['part'], 160 / 3000, 0.0001), json_encode($T2));
+verifie('sans tickets : le taux habituel sur huit semaines', $T2['2026-11-16']['src'] === 'habituel' && proche($T2['2026-11-16']['part'], 160 / 3160, 0.0001), json_encode($T2));
 $T3 = phTvaJours(9, ['2026-11-16']);
 verifie('un magasin sans caisse gravée : 6 % par défaut', $T3['2026-11-16']['src'] === 'defaut' && proche($T3['2026-11-16']['part'], 6 / 106, 0.0001));
 verifie('la source se dit', phTvaSourceLib(['tickets']) === 'lue ticket par ticket' && str_contains(phTvaSourceLib(['tickets', 'habituel']), '1 jour sur 2'));
@@ -168,7 +218,7 @@ PanelApi::$catalogue = [['id' => 11, 'tax_value_percent' => 6], ['id' => 12, 'ta
 $H = phHtProduit(4);
 verifie('un produit à 6 % : TTC ÷ 1,06', proche($H(11, 10.60), 10.00));
 verifie('une portion « 12:moitié » prend le taux de son produit', proche($H('12:moitié', 12.10), 10.00));
-verifie('un produit sans taux : la part habituelle du magasin', proche($H(13, 100.0), 100 * (1 - 160 / 3000), 0.001));
+verifie('un produit sans taux : la part habituelle du magasin', proche($H(13, 100.0), 100 * (1 - 160 / 3160), 0.001));
 verifie('le taux du catalogue se garde', is_array(setting('phTvaP:4')) && (setting('phTvaP:4')['t'][11] ?? null) == 6);
 
 echo "Ajouter un frais : les mois, les montants, le corps\n";
@@ -231,8 +281,9 @@ Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?)', ['phF:5:2026-11', json_enc
 $GLOBALS['corps'] = ['shop' => 5, 'nom' => 'Assurance incendie', 'type' => '4', 'montant' => 1200, 'base' => 'total', 'mois' => '2026-11', 'repeter' => 'annee', 'tva' => false, 'taux' => null];
 $r = wr_exploitation_frais_ajout();
 verifie('douze lignes créées au panel, de janvier à décembre', ($r['ok'] ?? false) && $r['crees'] === 12 && count($GLOBALS['panel']['posts']) === 12 && $GLOBALS['panel']['posts'][0]['date'] === '2026-01-01', json_encode($r, JSON_UNESCAPED_UNICODE));
-verifie('100 € par mois, le type au panel', $GLOBALS['panel']['posts'][5] === ['id_shop' => 5, 'id_cost' => 4, 'date' => '2026-06-01', 'amount' => 100.0, 'description' => 'Assurance incendie'], json_encode($GLOBALS['panel']['posts'][5], JSON_UNESCAPED_UNICODE));
-verifie('à partir du 2e mois, le corps suit la ligne du 1er (le gabarit)', $GLOBALS['panel']['posts'][11] === ['id_shop' => 5, 'id_cost' => 4, 'date' => '2026-12-01', 'amount' => 100.0, 'description' => 'Assurance incendie'], json_encode($GLOBALS['panel']['posts'][11], JSON_UNESCAPED_UNICODE));
+verifie('100 € par mois, le type au panel, le corps du panel (sans id_shop)', $GLOBALS['panel']['posts'][5] === ['id_cost' => 4, 'date' => '2026-06-01', 'amount' => 100.0, 'description' => 'Assurance incendie'], json_encode($GLOBALS['panel']['posts'][5], JSON_UNESCAPED_UNICODE));
+verifie('chaque mois, le même corps que le panel', $GLOBALS['panel']['posts'][11] === ['id_cost' => 4, 'date' => '2026-12-01', 'amount' => 100.0, 'description' => 'Assurance incendie'], json_encode($GLOBALS['panel']['posts'][11], JSON_UNESCAPED_UNICODE));
+verifie('B5 : les douze POST avec le compte du magasin, aucun avec celui du cockpit', count($GLOBALS['ecritsMagasin']) === 12 && $GLOBALS['ecritsMagasin'][0] === 'POST /shops/5/costs' && $GLOBALS['ecritsCockpit'] === [], json_encode([$GLOBALS['ecritsMagasin'], $GLOBALS['ecritsCockpit']]));
 verifie('le panel ne rend pas l’identifiant : la relecture le retrouve', count(array_filter($r['mois'], static fn ($x) => $x['id'] !== null)) === 12 && $r['mois'][0]['id'] === '100' && $r['mois'][11]['id'] === '111', json_encode(array_column($r['mois'], 'id')));
 $L5 = phLignesPanel(PanelApi::get('/shops/5/owner/costs?period=2026-11'));
 verifie('l’onglet montre le libellé saisi, la catégorie dessous', ($L5[0]['poste'] ?? '') === 'Assurance incendie' && $L5[0]['type'] === 'Frais de Vente', json_encode($L5, JSON_UNESCAPED_UNICODE));
@@ -248,8 +299,13 @@ $lot = $r['lot'];
 $GLOBALS['corps'] = ['shop' => 4, 'lot' => $lot];
 verifie('un autre magasin ne défait pas l’ajout', isset(wr_exploitation_frais_annuler()['error']) && count($GLOBALS['panel']['deletes']) === 0);
 $GLOBALS['corps'] = ['shop' => 5, 'lot' => $lot];
+$GLOBALS['shopJeton'] = 4; $GLOBALS['ecritsMagasin'] = [];
+$a = wr_exploitation_frais_annuler();
+verifie('B5 : annuler avec le jeton d’un autre magasin : refusé avant tout envoi', ($a['refus'] ?? false) && $GLOBALS['ecritsMagasin'] === [] && count($GLOBALS['panel']['deletes']) === 0, json_encode($a, JSON_UNESCAPED_UNICODE));
+$GLOBALS['shopJeton'] = 5; $GLOBALS['ecritsCockpit'] = [];
 $a = wr_exploitation_frais_annuler();
 verifie('annuler : les douze lignes supprimées au panel', ($a['ok'] ?? false) && count($a['annules']) === 12 && count($GLOBALS['panel']['lignes']) === 0, json_encode($a));
+verifie('B5 : les DELETE avec le compte du magasin, aucun avec celui du cockpit', count($GLOBALS['ecritsMagasin']) === 12 && str_starts_with($GLOBALS['ecritsMagasin'][0], 'DELETE /shops/costs/') && $GLOBALS['ecritsCockpit'] === []);
 verifie('annulé : il ne se relit plus, et ne s’annule pas deux fois', phAjoutsRecents(5) === [] && isset(wr_exploitation_frais_annuler()['error']));
 
 echo "Annuler un ajout dont l'identifiant n'a pas été relu (l'essai du 21/11/2026)\n";
@@ -287,6 +343,44 @@ foreach ([['repeter' => 'toujours'], ['mois' => '2030-01'], ['montant' => -4], [
     verifie('refusé : ' . json_encode($mauvais, JSON_UNESCAPED_UNICODE), isset(wr_exploitation_frais_ajout()['error']));
 }
 verifie('les types de frais du panel, gardés un jour', phTypesFrais() === [['id' => '3', 'nom' => 'Frais de Bureau'], ['id' => '4', 'nom' => 'Frais de Vente'], ['id' => '8', 'nom' => "Autres charges d'exploitation"]] && is_array(setting('phTypes')), json_encode(phTypesFrais(), JSON_UNESCAPED_UNICODE));
+PanelApi::$faux = null;
+
+echo "Le CA d'un jour : celui du rapport de caisse, le Z (05/12/2026, audit complet, part 3, B1)\n";
+require __DIR__ . '/../../shared/src/resultat.php';
+verifie('le Z : les ventes avant corrections du daily-summary', resZ(['income' => 3137.30, 'sales_before_corrections' => 2938.16]) === 2938.16
+    && resZ(['correction_financials' => ['gross' => ['sales_before_corrections' => 1000.5]]]) === 1000.5 && resZ(['income' => 5.0]) === null && resZ(null) === null);
+// Le 03/12 de l'audit, en chiffres fictifs de la même forme : margin-heatmap compte 3 137,30 €, le Z 2 938,16 €.
+$hmJ = ['ca' => 3137.30, 'mb' => 1882.38, 'mbConnu' => true, 'tickets' => 147, 'ouvert' => true];
+$zJ = resCaAuZ($hmJ, 2938.16);
+verifie('un jour au Z : le CA du Z, le taux de marge de margin-heatmap, ses tickets', $zJ['ca'] === 2938.16 && proche($zJ['mb'], 2938.16 * 0.6) && $zJ['tickets'] === 147 && $zJ['caHm'] === 3137.30 && $zJ['caZ'] === true && $zJ['ouvert'] === true, json_encode($zJ));
+verifie('sans Z : margin-heatmap tel quel, et dit', resCaAuZ($hmJ, null) === $hmJ + ['caZ' => false]);
+verifie('un jour fermé sans vente au Z reste fermé', resCaAuZ(['ca' => 0.0, 'mb' => null, 'mbConnu' => false, 'tickets' => 0, 'ouvert' => false], 0.0)['ouvert'] === false);
+verifie('la source dite : Z, mêlée, ou margin-heatmap seul', resCaSource(30, 0) === 'rapport de caisse de TF Buddy (Z)'
+    && resCaSource(29, 1) === 'rapport de caisse de TF Buddy (Z) sur 29 jours, mesure du panel (margin-heatmap) sur 1 jour'
+    && resCaSource(0, 2) === 'mesure du panel (margin-heatmap) : rapport de caisse sans réponse');
+// resJoursPanel : le Z se lit avec le personnel et les frais, et se grave ; un jour gravé avant, sans Z, se relit une fois.
+$lusDs = [];
+PanelApi::$faux = static function (string $m, string $c, ?array $b) use (&$lusDs): array {
+    if (preg_match('~^/shops/(\d+)/statistics/daily-summary\?date=(\S+)$~', $c, $q)) {
+        $lusDs[] = $q[2];
+        return ['code' => 200, 'data' => ['employee_cost' => 300.0, 'shop_cost' => 120.0, 'income' => 1100.0, 'sales_before_corrections' => 1000.0 + (int) substr($q[2], 8)]];
+    }
+    return ['code' => 404, 'data' => null];
+};
+Db::exec('INSERT INTO ceo_app_setting VALUES (?,?)', ['dsJ:3:2026-11-02', json_encode(['lab' => 280.0, 'oh' => 110.0, 'ca' => 1090.0, 'le' => '2026-11-05'])]);
+$R = resJoursPanel([3], ['2026-11-01', '2026-11-02'], '2026-12-05');
+verifie('un jour lu : son Z ; un jour gravé avant le Z : pas relu par défaut', $lusDs === ['2026-11-01'] && $R[3]['2026-11-01']['z'] === 1001.0 && $R[3]['2026-11-02']['z'] === null && (float) $R[3]['2026-11-02']['lab'] === 280.0, json_encode([$lusDs, $R]));
+$lusDs = [];
+$R = resJoursPanel([3], ['2026-11-01', '2026-11-02'], '2026-12-05', true);
+verifie('avec le Z demandé : le jour gravé sans Z se relit, l’autre non', $lusDs === ['2026-11-02'] && $R[3]['2026-11-02']['z'] === 1002.0, json_encode($lusDs));
+$lusDs = [];
+resJoursPanel([3], ['2026-11-01', '2026-11-02'], '2026-12-05', true);
+verifie('… une fois : gravé avec son Z', $lusDs === [] && (setting('dsJ:3:2026-11-02')['z'] ?? null) === 1002);
+verifie('les Z gravés, en une requête, sans lecture au panel', resZGraves(3, ['2026-11-01', '2026-11-02', '2026-11-03']) === ['2026-11-01' => 1001.0, '2026-11-02' => 1002.0] && $lusDs === []);
+// Un mois : la somme des jours au Z est le total du rapport du mois (le PDF), là où margin-heatmap en comptait plus.
+$sZ = 0.0; $sHm = 0.0;
+for ($i = 1; $i <= 30; $i++) { $x = resCaAuZ(['ca' => 2200.0 + $i * 7.3, 'mb' => 1300.0, 'mbConnu' => true, 'tickets' => 150, 'ouvert' => true], 2194.15 + $i * 7.3); $sZ += $x['ca']; $sHm += $x['caHm']; }
+verifie('un mois de 30 jours : la somme des Z, ' . number_format($sZ, 2, ',', ' ') . ' €, au lieu de ' . number_format($sHm, 2, ',', ' ') . ' €', proche($sZ, 30 * 2194.15 + 7.3 * 465) && proche($sHm - $sZ, 30 * 5.85));
 PanelApi::$faux = null;
 
 echo "\n$ok ok, $ko KO\n";

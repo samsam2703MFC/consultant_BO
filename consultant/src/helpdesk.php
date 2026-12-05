@@ -225,7 +225,29 @@ function hdkEnvoi(string $m, string $route, array $corps): array
         return ['ok' => true, 'res' => $res];
     }
     $msg = is_array($res) ? (string) ($res['description'] ?? ($res['message'] ?? '')) : '';
-    return ['ok' => false, 'error' => 'Le panel a refusé ' . $m . ' ' . $route . ($msg !== '' ? ' : ' . $msg : '') . ' (' . (PanelApi::$lastError ?? 'pas de réponse') . ')'];
+    // Le code de TF Buddy (05/12/2026, audit complet, part 9, B2) : 0 si l'écriture est partie sans réponse (délai, réseau) —
+    // elle a pu passer : « incertaine », jamais renvoyée ; null si rien n'est parti (pas de compte).
+    $code = preg_match('/HTTP (\d{1,3})\b/', (string) PanelApi::$lastError, $x) ? (int) $x[1] : null;
+    return ['ok' => false, 'error' => 'Le panel a refusé ' . $m . ' ' . $route . ($msg !== '' ? ' : ' . $msg : '') . ' (' . (PanelApi::$lastError ?? 'pas de réponse') . ')',
+        'code' => $code, 'motif' => $msg, 'incertain' => $code === 0 && $m !== 'GET'];
+}
+
+/**
+ * L'échec d'une demande envoyée au bureau, dit au franchisé (05/12/2026, audit complet, part 9, B2 et B3) : sans réponse,
+ * « issue incertaine, relisez » (504) ; un refus de TF Buddy, en clair, sans le libellé technique de la route. Jamais
+ * renvoyée, ni avec un autre compte.
+ */
+function hdkEchecDemande(array $r): array
+{
+    if (!empty($r['incertain'])) {
+        http_response_code(504);
+        return ['ok' => false, 'incertain' => true, 'relire' => true, 'error' => 'TF Buddy n’a pas répondu : issue incertaine, relisez vos demandes avant de recommencer.'];
+    }
+    $c = $r['code'] ?? null;
+    http_response_code(is_int($c) && $c >= 400 && $c < 500 ? 422 : 502);
+    if (!is_int($c)) { return ['ok' => false, 'error' => 'La demande n’est pas partie : le cockpit n’a pas de compte TF Buddy pour l’envoyer.']; }
+    $motif = mb_substr(trim((string) ($r['motif'] ?? '')), 0, 160);
+    return ['ok' => false, 'error' => 'TF Buddy refuse la demande (' . ($motif !== '' ? $motif : 'HTTP ' . $c) . ').'];
 }
 
 /*
@@ -622,12 +644,16 @@ function wr_helpdesk_magasin(): array
 {
     hdkTable();
     $b = body();
-    $shop = (int) ($b['shop'] ?? 0);
+    // Le magasin : un entier positif ou une chaîne de chiffres, rien d'autre ((int) 4e0 = 4 ; 05/12/2026, audit complet, part 9, B1).
+    $v = $b['shop'] ?? null;
+    $shop = is_int($v) ? $v : (is_string($v) && ctype_digit($v) ? (int) $v : 0);
     $p = hdkPreparer($b, $shop);
     if (!$p['ok']) { return $p; }
+    // Un seul envoi, avec un seul compte (05/12/2026, audit complet, part 9, B2) : la demande n'est plus renvoyée avec le
+    // compte administrateur après un échec — sans réponse, elle a pu partir (deux demandes au bureau) ; refusée, un autre
+    // compte n'est pas une réponse (règle des écritures du 04/12/2026).
     $r = hdkEnvoi('POST', '/cases', $p['corps']);
-    if (!$r['ok'] && hdkAdmin()) { $r = hdkEnvoi('POST', '/cases', $p['corps']); }
-    if (!$r['ok']) { return $r; }
+    if (!$r['ok']) { return hdkEchecDemande($r); }
     $c = is_array($r['res']) ? (vrcDeballer($r['res'], ['data', 'case']) ?? $r['res']) : [];
     $s = hdkSuivre($c, $shop, $p['suivi']);
     return ['ok' => true, 'id' => $s['id'], 'ref' => $s['ref']];

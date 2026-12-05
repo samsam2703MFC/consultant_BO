@@ -586,5 +586,13 @@ verifie('sans magasin : 400', isset(ep_livraison()['error']));
 $_GET = [];
 verifie('une route inconnue : 404 ; une autre adresse : pas la nôtre', isset(livRoute('POST', '/dashboard/livraison/rien')['error']) && livRoute('GET', '/dashboard/livraisons') === null);
 
+echo "L'écran Livraison (lecture du code, 05/12/2026, audit complet, part 6)\n";
+$lj = (string) file_get_contents(__DIR__ . '/../public/dashboard/livraison.js');
+verifie('B3 : la recherche des clients des bureaux redessine sur la frappe seulement', str_contains($lj, "if (t.id === 'lv-q') { if (ev.type === 'input') {"));
+verifie('B4 : le bloc VIES suit la frappe du numéro de TVA, pas sa sortie', str_contains($lj, "((k === 'tax_number' && ev.type === 'input') || k === 'b2b')"));
+verifie('B12 : Échap laisse l’aperçu d’un document se fermer seul', str_contains($lj, "if (document.getElementById('db-doc')) { return; }"));
+verifie('A6 : ouvrir une fenêtre efface le message de la page', (bool) preg_match('/const ouvrir = \(type, f, plus\) => \{[^\n]*st\.msg = null;/', $lj));
+verifie('D5 : les résumés sans <b>', !preg_match('/class="ml-res"><b>/', $lj));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

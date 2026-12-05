@@ -219,8 +219,12 @@ function pmMienne(int $shop, int $id): ?array { return $id === 321 ? pmMiennes($
 function pbLire(int $camp, array $c = []): ?array { return ['campagne' => $camp, 'cible' => 'clients', 'code' => null]; }
 function pbGenerer(int $n = 8, string $p = ''): string { $c = ''; for ($i = 0; $i < $n; $i++) { $c .= 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[random_int(0, 31)]; } return $p . $c; }
 // Le compte admin : l'API des offres de TF Buddy (offres_sim.php, 04/12/2026), sinon rien.
-final class ErpApi { public static function disponible(): bool { return true; } public static function ecrire(string $m, string $p, ?array $b = null): array { $x = bancOffErp($m, $p, $b); if ($x !== null) { return ['code' => $x[0], 'corps' => $x[1], 'erreur' => $x[0] >= 300 ? 'HTTP ' . $x[0] : null]; } return ['code' => 200, 'corps' => ['id' => 5], 'erreur' => null]; } public static function sondeGet(string $p): array { $x = bancOffErp('GET', $p, null); return $x !== null ? ['code' => $x[0], 'corps' => $x[1], 'erreur' => $x[0] >= 300 ? 'HTTP ' . $x[0] : null] : ['code' => 404, 'corps' => null, 'erreur' => 'banc']; } public static function brut(string $p): array { return ['code' => 200, 'corps' => bancCliPdf('Offre ' . $p), 'erreur' => null]; } public static ?string $lastError = null; public static function getParallele(array $c, int $n = 4): array { return array_map(static fn () => null, $c); } }
+// Une route que le banc ne connaît pas répond 404 (05/12/2026, audit complet, part 6, A7) : elle répondait 200 {id: 5}, et une
+// écriture « réussissait » au banc sans preuve. Le banc connaît l'API des offres (offres_sim.php) et les codes de bon.
+final class ErpApi { public static function disponible(): bool { return true; } public static function ecrire(string $m, string $p, ?array $b = null): array { $x = bancOffErp($m, $p, $b) ?? ($m === 'POST' && preg_match('#^/admin/voucher-campaigns/(\d+)/codes$#', $p, $mm) ? [201, ['id' => (int) $mm[1]]] : [404, ['description' => 'banc : route inconnue (' . $m . ' ' . $p . ')']]); return ['code' => $x[0], 'corps' => $x[1], 'erreur' => $x[0] >= 300 ? 'HTTP ' . $x[0] : null]; } public static function sondeGet(string $p): array { $x = bancOffErp('GET', $p, null); return $x !== null ? ['code' => $x[0], 'corps' => $x[1], 'erreur' => $x[0] >= 300 ? 'HTTP ' . $x[0] : null] : ['code' => 404, 'corps' => null, 'erreur' => 'banc']; } public static function brut(string $p): array { return ['code' => 200, 'corps' => bancCliPdf('Offre ' . $p), 'erreur' => null]; } public static ?string $lastError = null; public static function getParallele(array $c, int $n = 4): array { return array_map(static fn () => null, $c); } }
 function setting(string $k, mixed $d = null): mixed { return $d; }
+// L'équipe du magasin, comme offres_sim.php la donne (05/12/2026, audit complet, part 6, B7 : sans elle, la conversion attend).
+if (!function_exists('invOperateurs')) { function invOperateurs(int $sid): array { return $sid === 3 ? ['57' => 'Sandra M.', '58' => 'Julie D.'] : []; } }
 function body(): array { static $b = null; if ($b === null) { $b = json_decode(file_get_contents('php://input') ?: '[]', true) ?: []; } return $b; }
 function journalAdd(string $a, string $k, ?string $p, string $m): void { error_log('journal : ' . $m); }
 
@@ -488,6 +492,7 @@ require RACINE . '/panel/src/equipe.php';
 require RACINE . '/panel/src/equipe_fiche.php';
 require RACINE . '/panel/src/personnel_tfb.php';
 require RACINE . '/panel/src/concurrents_tfb.php';
+require RACINE . '/consultant/src/benchmark.php';   // « + Relevé terrain » (POST /benchmarks/releve) au banc, avec le compte du magasin (05/12/2026, audit complet, part 5, B2)
 require RACINE . '/panel/src/boutique_tfb.php';
 require RACINE . '/panel/src/campagnes_tfb.php';
 require RACINE . '/panel/src/assistance_tfb.php';
@@ -514,6 +519,7 @@ if ($path === '/dashboard/production/document') { ep_production_document(); }
 if ($path === '/dashboard/preparation/document') { ep_preparation_document(); }
 if ($path === '/dashboard/rapports/document') { ep_rapports_document(); }
 if ($path === '/helpdesk/magasin' && $_SERVER['REQUEST_METHOD'] === 'GET') { echo json_encode(ep_helpdesk_magasin(), JSON_UNESCAPED_UNICODE); return true; }   // le nombre de demandes ouvertes
+if ($path === '/benchmarks/releve' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(wr_benchmark_releve(), JSON_UNESCAPED_UNICODE); return true; }   // « + Relevé terrain » (05/12/2026, part 5, B2)
 if ($path === '/analyse/produits/prix' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(wr_analyse_produit_prix(), JSON_UNESCAPED_UNICODE); return true; }   // « Adapter mon prix de vente »
 if (str_starts_with($path, '/exploitation/frais')) {
     $fn = $_SERVER['REQUEST_METHOD'] === 'GET' ? 'ep_exploitation_frais' : 'wr_exploitation_frais_' . basename($path);

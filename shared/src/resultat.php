@@ -42,9 +42,11 @@ function ep_exploitation_periode(): array
  * (/shops/{id}/statistics/daily-summary : employee_cost = le coût du planning du jour, shop_cost =
  * les frais du mois répartis) — la même source que Résultat du jour. Un jour lu deux jours plus tard
  * se grave (le planning n'y bouge plus) ; les jours récents et aujourd'hui se relisent.
- * @return array<int, array<string, array{lab: ?float, oh: ?float}>>
+ * `z` : le CA TTC du rapport de caisse du jour (resZ, 05/12/2026, audit complet, part 3, B1) ; avec $avecZ, un jour
+ * gravé avant, sans `z`, se relit une fois.
+ * @return array<int, array<string, array{lab: ?float, oh: ?float, ca: ?float, z: ?float}>>
  */
-function resJoursPanel(array $ids, array $jours, string $auj): array
+function resJoursPanel(array $ids, array $jours, string $auj, bool $avecZ = false): array
 {
     $out = []; $paths = [];
     $clos = date('Y-m-d', strtotime($auj . ' -2 day'));
@@ -52,23 +54,83 @@ function resJoursPanel(array $ids, array $jours, string $auj): array
         foreach ($jours as $j) {
             if ($j > $auj) { continue; }
             $g = $j <= $clos ? setting('dsJ:' . $id . ':' . $j) : null;
-            if (is_array($g) && array_key_exists('lab', $g)) { $out[$id][$j] = ['lab' => $g['lab'], 'oh' => $g['oh'] ?? null, 'ca' => $g['ca'] ?? null]; continue; }
+            if (is_array($g) && array_key_exists('lab', $g) && (!$avecZ || array_key_exists('z', $g))) { $out[$id][$j] = ['lab' => $g['lab'], 'oh' => $g['oh'] ?? null, 'ca' => $g['ca'] ?? null, 'z' => $g['z'] ?? null]; continue; }
             $paths[$id . '|' . $j] = '/shops/' . $id . '/statistics/daily-summary?date=' . $j;
         }
     }
-    foreach ($paths === [] ? [] : PanelApi::getParallele($paths, 6) as $k => $r) {
+    // Par lots de 60 (05/12/2026, à la réunion des correctifs de l'audit complet) : chaque lot se grave dès qu'il est lu.
+    // Un calcul coupé par le délai garde ce qu'il a lu et le suivant ne relit que le reste : la relecture unique des jours
+    // gravés sans Z (part 3, B1) demande un daily-summary par jour et par magasin.
+    foreach (array_chunk($paths, 60, true) as $lot) {
+      foreach (PanelApi::getParallele($lot, 6) as $k => $r) {
         if (!is_array($r)) { continue; }
         [$id, $j] = explode('|', (string) $k); $id = (int) $id;
-        $lab = nombreOuNull($r, ['employee_cost']); $oh = nombreOuNull($r, ['shop_cost']); $caJ = nombreOuNull($r, ['income']);
-        $out[$id][$j] = ['lab' => $lab, 'oh' => $oh, 'ca' => $caJ];
+        $lab = nombreOuNull($r, ['employee_cost']); $oh = nombreOuNull($r, ['shop_cost']); $caJ = nombreOuNull($r, ['income']); $z = resZ($r);
+        $out[$id][$j] = ['lab' => $lab, 'oh' => $oh, 'ca' => $caJ, 'z' => $z];
         // Un jour clos se grave dès que le panel a répondu, même sans planning (11/10/2026) : un jour sans
         // planning (avant l'ouverture, ou jamais encodé) ne se relit pas à chaque appel.
-        if ($j <= $clos && ($lab !== null || $caJ !== null)) {
-            try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['dsJ:' . $id . ':' . $j, json_encode(['lab' => $lab, 'oh' => $oh, 'ca' => $caJ, 'le' => $auj])]); }
+        if ($j <= $clos && ($lab !== null || $caJ !== null || $z !== null)) {
+            try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['dsJ:' . $id . ':' . $j, json_encode(['lab' => $lab, 'oh' => $oh, 'ca' => $caJ, 'z' => $z, 'le' => $auj])]); }
             catch (Throwable $e) { /* sans gravure : relu la prochaine fois */ }
         }
+      }
     }
     return $out;
+}
+
+/**
+ * Le CA TTC d'un jour au rapport de caisse de TF Buddy, le Z (05/12/2026, audit complet, part 3, B1) : les ventes avant
+ * corrections du daily-summary, en brut — le chiffre du rapport du jour, et leur somme celui du PDF du mois.
+ * margin-heatmap compte autre chose (le 03/12 à Gosselies : 3 137,30 € contre 2 938,16 € au Z). null sans le champ.
+ */
+function resZ($r): ?float
+{
+    if (!is_array($r)) { return null; }
+    $f = is_array($r['correction_financials'] ?? null) ? $r['correction_financials'] : [];
+    $v = $f['gross']['sales_before_corrections'] ?? $r['sales_before_corrections'] ?? $f['sales_before_corrections'] ?? null;
+    return is_numeric($v) ? round((float) $v, 2) : null;
+}
+
+/**
+ * Un jour lu sur margin-heatmap (`ca`, `mb`, `ouvert`) prend le CA du Z (05/12/2026, audit complet, part 3, B1) :
+ * margin-heatmap ne garde que le taux de sa marge, appliqué au CA du Z. `caHm` garde son CA ; `caZ` dit la source.
+ */
+function resCaAuZ(array $x, ?float $z): array
+{
+    if ($z === null || (empty($x['ouvert']) && $z <= 0)) { return $x + ['caZ' => false]; }
+    $hm = (float) ($x['ca'] ?? 0);
+    if (($x['mb'] ?? null) !== null) {
+        if ($hm > 0) { $x['mb'] = (float) $x['mb'] * $z / $hm; } else { $x['mb'] = null; $x['mbConnu'] = false; }
+    }
+    return array_merge($x, ['ca' => $z, 'caHm' => $hm, 'caZ' => true, 'ouvert' => $z > 0]);
+}
+
+/**
+ * Les Z déjà gravés de quelques jours d'un magasin (resJoursPanel), en une requête : [date => CA] — sans lecture au panel
+ * (05/12/2026, audit complet, part 3, B1).
+ * @return array<string, float>
+ */
+function resZGraves(int $id, array $jours): array
+{
+    $cles = array_values(array_unique(array_map(static fn ($j) => 'dsJ:' . $id . ':' . $j, $jours)));
+    if ($cles === []) { return []; }
+    try { $L = Db::rows('SELECT `key` k, value v FROM ceo_app_setting WHERE `key` IN (' . implode(',', array_fill(0, count($cles), '?')) . ')', $cles); }
+    catch (Throwable $e) { return []; }
+    $o = [];
+    foreach ($L as $l) {
+        $g = json_decode((string) $l['v'], true);
+        if (is_array($g) && is_numeric($g['z'] ?? null)) { $o[substr((string) $l['k'], strlen('dsJ:' . $id . ':'))] = (float) $g['z']; }
+    }
+    return $o;
+}
+
+/** D'où vient le CA d'une période (05/12/2026, audit complet, part 3, B1) : n jours au Z, m à margin-heatmap. */
+function resCaSource(int $z, int $hm): string
+{
+    if ($hm === 0) { return 'rapport de caisse de TF Buddy (Z)'; }
+    $j = static fn (int $n): string => $n . ' jour' . ($n > 1 ? 's' : '');
+    return $z === 0 ? 'mesure du panel (margin-heatmap) : rapport de caisse sans réponse'
+        : 'rapport de caisse de TF Buddy (Z) sur ' . $j($z) . ', mesure du panel (margin-heatmap) sur ' . $j($hm);
 }
 
 /**
@@ -332,7 +394,7 @@ function exPeriodeCalcul(): array
         'ponderation' => ['ok' => $pj !== null, 'adopteLe' => $pj['adopteLe'] ?? null,
             'motif' => $pj === null ? 'Aucune pondération des jours adoptée : les objectifs du jour et de la semaine ne se calculent pas. Calculez-la dans Paramètres du budget.' : null],
         'magasins' => [], 'reseau' => null,
-        'source' => 'API panel — ventes et marge brute mesurées par jour ; main-d’œuvre et frais généraux du mois courant répartis par jour d’ouverture'];
+        'source' => 'API panel — CA du rapport de caisse (Z) et taux de marge brute mesuré, par jour ; main-d’œuvre et frais généraux du mois courant répartis par jour d’ouverture'];
     if (!PanelApi::configured()) {
         return $out + ['indispo' => true, 'motif' => 'compte consultant non configuré (Mon compte)'];
     }
@@ -394,7 +456,8 @@ function exPeriodeCalcul(): array
     // un jour clos se grave (resJoursPanel) et le cron les remplit d'avance (resCoutsMoisson).
     $joursDs = [];
     for ($d = $du; $d <= $jusqua; $d = date('Y-m-d', strtotime($d . ' +1 day'))) { $joursDs[] = $d; }
-    $dsJ = resJoursPanel(array_map(static fn ($s) => (int) $s['id'], $shops), $joursDs, $auj);
+    // 05/12/2026 (audit complet, part 3, B1) : avec le CA du Z de chaque jour (`z`).
+    $dsJ = resJoursPanel(array_map(static fn ($s) => (int) $s['id'], $shops), $joursDs, $auj, true);
     // Les clients pro de l'étendue : le relevé de chaque jour (gravé par la
     // moisson ou le dashboard), complété par une trentaine de listes lues en
     // parallèle. Un jour non lu se dit — le comptoir ne s'en déduit pas.
@@ -492,6 +555,7 @@ function exPeriodeCalcul(): array
         $labMesures = 0; $joursSansCout = 0;
         $objAucun = true; $src = null; $ouvertUnJour = false;
         $pro = ['ca' => 0.0, 'tk' => 0, 'lus' => 0, 'jours' => 0];
+        $nZ = 0; $nHm = 0;
         for ($d = $du; $d <= $au; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
             $ym = substr($d, 0, 7); $wd = (int) date('N', strtotime($d));
             $b = $budgets[(string) $id][$ym] ?? null;
@@ -504,8 +568,11 @@ function exPeriodeCalcul(): array
             } elseif ($b === null && !$ferme) { $sansBudget[$ym] = true; }
             $passe = $d <= $jusqua;
             $x = $parJour[$d] ?? null;
+            // Le CA du jour : celui du rapport de caisse (Z) quand le daily-summary l'a rendu (05/12/2026, audit
+            // complet, part 3, B1) ; margin-heatmap n'en garde que le taux de marge et les tickets.
+            if ($x !== null && $passe) { $x = resCaAuZ($x, $dsJ[$id][$d]['z'] ?? null); }
             $ouvert = $passe && $x !== null && $x['ouvert'];
-            if ($ouvert) { $ouvertUnJour = true; }
+            if ($ouvert) { $ouvertUnJour = true; if (!empty($x['caZ'])) { $nZ++; } else { $nHm++; } }
             $partTvaD = (float) ($tvaJ[$d]['part'] ?? 0.0);
             $ligne = ['date' => $d, 'jour' => $wd, 'court' => PJ_COURTS[$wd] . ' ' . (int) substr($d, 8, 2),
                 'objectif' => $obj !== null ? round($obj, 2) : null, 'ferme' => $ferme, 'passe' => $passe,
@@ -569,6 +636,7 @@ function exPeriodeCalcul(): array
             'attendu' => $objAucun ? null : round($attendu, 2),
             'prevu' => $objAucun ? null : round($prevu, 2),          // ce que la pondération attend encore
             'realise' => round($realise, 2),
+            'caSource' => resCaSource($nZ, $nHm),
             'reste' => $objAucun ? null : round($objectif - $realise, 2),
             'ecart' => $ecart !== null ? round($ecart, 2) : null,
             'atteinte' => (!$objAucun && $attendu > 0) ? round($realise / $attendu, 4) : null,

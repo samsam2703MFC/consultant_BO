@@ -2348,6 +2348,14 @@ function exJourCalcul(): array
             continue;
         }
         ksort($parJour);
+        // Le CA de chaque jour : celui du rapport de caisse (Z), comme Rapports › Jour (05/12/2026, audit complet,
+        // part 3, B1) — le jour regardé par son daily-summary, déjà lu ; les autres (la série du mois, les jours de
+        // référence) par leur Z gravé, sans lecture de plus. Un jour sans Z garde le CA de margin-heatmap.
+        if (function_exists('resCaAuZ')) {
+            $zJ = resZGraves($id, array_keys($parJour));
+            if (($zD = resZ($res['ds' . $id] ?? null)) !== null) { $zJ[$date] = $zD; }
+            foreach ($zJ as $jZ => $vZ) { if (isset($parJour[$jZ])) { $parJour[$jZ] = resCaAuZ($parJour[$jZ], $vZ); } }
+        }
 
         // Jours d'ouverture du mois : les jours de semaine vus actifs, comptés
         // sur le mois entier. Même diviseur que l'écran rentabilité.
@@ -2781,6 +2789,7 @@ function exJourCalcul(): array
             'planningHeuresZero' => round($hZero, 2),        // salariés sans taux : une anomalie de fiche
             'planningZeroNoms' => $zeroNoms,
             'ca' => round($ca, 2),
+            'caSource' => function_exists('resCaSource') ? resCaSource(empty($jour['caZ']) ? 0 : 1, empty($jour['caZ']) ? 1 : 0) : null,   // 05/12/2026, part 3, B1
             'refCa' => $refCa !== null ? round($refCa, 2) : null,
             'refJours' => $refN,
             'caDelta' => $ecart($ca, $refCa),

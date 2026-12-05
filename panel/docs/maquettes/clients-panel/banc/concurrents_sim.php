@@ -106,6 +106,17 @@ function bancConcurrents(string $m, string $chem, array $Q, $b, bool $magasin): 
             'last_observation_date' => $dern, 'freshness_days' => $dern ? (int) ((strtotime(date('Y-m-d')) - strtotime($dern)) / 86400) : null, 'avg_gap_percent' => $gaps ? round(array_sum($gaps) / count($gaps), 1) : null], 'products' => $P]]];
     }
     if (!$magasin) { return [403, ['status' => 'error', 'description' => 'FORBIDDEN']]; }
+    // Un nouveau concurrent (05/12/2026, audit complet, part 5, B2 : « + Relevé terrain » avec le compte du magasin) : le
+    // compte du magasin, comme le panel TF Buddy.
+    if ($m === 'POST' && $chem === '/shops/3/benchmarks/competitors') {
+        if (!is_array($b) || trim((string) ($b['name'] ?? '')) === '') { return [422, ['status' => 'error', 'description' => 'VALIDATION_ERROR']]; }
+        $id = max(array_keys($E['c'])) + 1;
+        $E['c'][$id] = ['id' => $id, 'shop_id' => 3, 'name' => $b['name'], 'type' => $b['type'] ?? 'bakery', 'distance_km' => $b['distance_km'] ?? null, 'city' => $b['city'] ?? null,
+            'notes' => $b['notes'] ?? null, 'is_active' => (int) ($b['is_active'] ?? 1)];
+        $E['ecrit'][] = [$m, $chem, $b];
+        bancCnqEtat($E);
+        return [201, ['success' => true, 'inserted_id' => $id]];
+    }
     // Un nouveau relevé et ses prix (04/12/2026, lot 4) : le compte du magasin.
     if ($m === 'POST' && preg_match('#^/shops/3/benchmarks/competitors/(\d+)/observations$#', $chem, $x)) {
         if (!isset($E['c'][(int) $x[1]]) || (int) $E['c'][(int) $x[1]]['shop_id'] !== 3) { return [404, ['status' => 'error', 'description' => 'COMPETITOR_NOT_FOUND']]; }

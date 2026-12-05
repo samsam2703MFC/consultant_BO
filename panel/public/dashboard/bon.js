@@ -43,7 +43,7 @@
       el.className = 'bdcp';
       etats[shop] = { shop, el, nom: '', form: null, cond: null, prod: null, err: null, f: null, rech: '', ouverts: new Set(),
         doc: null, apErr: null, lien: null, lienErr: null, ap: 'fr', modifie: false, occupe: false, msg: null,
-        ifr: null, pret: false, seq: 0, minuteur: null, compose: false, encore: false };
+        ifr: null, pret: false, seq: 0, minuteur: null, compose: false, encore: false, prodErr: null, prodSeq: 0 };
       el.addEventListener('click', ev => clic(etats[shop], ev));
       el.addEventListener('input', ev => saisie(etats[shop], ev));
       el.addEventListener('change', ev => saisie(etats[shop], ev, true));
@@ -69,20 +69,39 @@
     };
   }
 
+  /** Le titre d'une lecture qui n'a pas abouti : ce qui manque, dit tel quel. */
+  const titrer = t => e => { e.titre = t; throw e; };
   function charger(S) {
     S.err = null;
-    // Les produits à cocher : lus dans TF Buddy à l'instant (…/bon/produits, 03/12/2026), pas la lecture gardée de Mon catalogue.
-    return Promise.all([appel('GET', '/bon' + qs(S)), appel('GET', '/conditions' + qs(S)), appel('GET', '/bon/produits' + qs(S))])
-      .then(([b, c, p]) => {
-        S.form = b.data; S.cond = c.data; S.prod = p.data || {}; S.f = brouillon(S.form, S.cond); S.modifie = false;
+    // Le bon et ses conditions d'abord (ils s'enregistrent ensemble), les produits du webshop à part : leur lecture
+    // (22 à 25 s au Marketing) ne fait plus tomber toute la page ; elle a son propre « Relire » (05/12/2026, audit
+    // complet, part 8, B4, A4).
+    lireProduits(S);
+    return Promise.all([appel('GET', '/bon' + qs(S)).catch(titrer('Le bon de commande n’a pas pu être lu')),
+      appel('GET', '/conditions' + qs(S)).catch(titrer('Les conditions du bon (retrait, acompte, contact…) n’ont pas pu être lues'))])
+      .then(([b, c]) => {
+        S.form = b.data; S.cond = c.data; S.f = brouillon(S.form, S.cond); S.modifie = false;
         if (!S.f.langs.includes(S.ap)) { S.ap = S.f.langs[0]; }
-        // Les catégories ouvertes d'abord : celles qui ont des produits cochés.
-        const coches = new Set(S.f.products);
-        produits(S).forEach(x => { if (coches.has(+x.id)) { S.ouverts.add(String(x.categoryId == null ? '' : x.categoryId)); } });
+        ouvrirCoches(S);
         lien(S); apercuBientot(S, 0);
       })
       .catch(e => { S.err = e; })
       .finally(() => rendre(S));
+  }
+  /** Les produits à cocher : lus dans TF Buddy à l'instant (…/bon/produits, 03/12/2026), pas la lecture gardée de Mon
+   *  catalogue ; une lecture à la fois, la dernière demandée gagne. */
+  function lireProduits(S) {
+    const n = ++S.prodSeq;
+    S.prod = null; S.prodErr = null;
+    return appel('GET', '/bon/produits' + qs(S)).then(p => { if (n === S.prodSeq) { S.prod = p.data || {}; ouvrirCoches(S); } })
+      .catch(e => { if (n === S.prodSeq) { S.prodErr = e; } })
+      .finally(() => { if (n === S.prodSeq) { rendre(S); } });
+  }
+  /** Les catégories ouvertes d'abord : celles qui ont des produits cochés (quand le bon et les produits sont là). */
+  function ouvrirCoches(S) {
+    if (!S.f || !S.prod) { return; }
+    const coches = new Set(S.f.products);
+    produits(S).forEach(x => { if (coches.has(+x.id)) { S.ouverts.add(String(x.categoryId == null ? '' : x.categoryId)); } });
   }
   /* --- l'aperçu (29/11/2026, Sam : « la visualisation doit être quasi instantanée ») -----------------------------
    * Le cadre charge UNE fois la page d'impression du Marketing, en écoute (`&ecoute=1`) : il ne relit rien. À chaque
@@ -180,11 +199,15 @@
     const f = S.f, err = [];
     const n = v => v.trim() === '' ? null : (/^\d+$/.test(v.trim()) ? parseInt(v.trim(), 10) : NaN);
     const lv = n(f.lv), dp = n(f.dp), rk = n(f.rk);
-    const fee = f.fee.trim() === '' ? null : Math.round(parseFloat(f.fee.replace(',', '.')) * 100);
+    // Les frais : un montant entier (« 12abc » ne vaut plus 12 €) ; l'acompte : de 0 à 100 %, vérifié avant tout envoi
+    // (05/12/2026, audit complet, part 8, B17, B18).
+    const ft = f.fee.trim();
+    const fee = ft === '' ? null : /^\d+([.,]\d{1,2})?$/.test(ft) ? Math.round(parseFloat(ft.replace(',', '.')) * 100) : NaN;
     if (Number.isNaN(lv)) { err.push('Délai : un nombre entier.'); }
     if (Number.isNaN(dp)) { err.push('Acompte : un nombre entier (0 = pas d’acompte).'); }
+    else if (dp !== null && dp > 100) { err.push('Acompte : de 0 à 100 %.'); }
     if (Number.isNaN(rk)) { err.push('Rayon de livraison : un nombre de km.'); }
-    if (fee !== null && (Number.isNaN(fee) || fee < 0)) { err.push('Frais de livraison : un montant en euros.'); }
+    if (fee !== null && (Number.isNaN(fee) || fee < 0)) { err.push('Frais de livraison : un montant en euros (ex. 3,50).'); }
     const dl = f.dl.filter(d => d.for || d.until);
     if (dl.some(d => !d.for || !d.until)) { err.push('Dates limites : chaque ligne a sa date et son dernier jour de commande.'); }
     const slots = f.slots.filter(x => x.date || x.from || x.to);
@@ -197,21 +220,32 @@
       pickupSlots: slots, contact: { phone: f.phone.trim(), email: f.email.trim() }, webshopUrl: f.web.trim(),
     }];
   }
+  /** Les champs nommés par le Marketing dans ses refus, dits comme à l'écran (05/12/2026, audit complet, part 8, B18). */
+  const CHAMPS = { title: 'Titre', langs: 'Langues', products: 'Produits', descriptions: 'Description', depositPct: 'Acompte',
+    minDelay: 'Délai', holidayDeadlines: 'Dates limites', pickupSlots: 'Jours de retrait', pickup: 'Retrait', delivery: 'Livraison',
+    contact: 'Contact', webshopUrl: 'Webshop (QR)', note: 'Mention' };
+  const champ = c => CHAMPS[String(c).split(/[.[]/)[0]] || c;
   function enregistrer(S) {
     const [err, bon, cond] = corps(S);
     if (err.length) { S.msg = { type: 'err', liste: err }; rendre(S); return Promise.reject(new Error('invalide')); }
     S.occupe = true; S.msg = null; rendre(S);
-    return appel('PUT', '/bon' + qs(S), bon).then(b => appel('PUT', '/conditions' + qs(S), cond).then(c => {
+    let bonOk = false;
+    return appel('PUT', '/bon' + qs(S), bon).then(b => { bonOk = true; S.form = b.data; return appel('PUT', '/conditions' + qs(S), cond).then(c => {
       S.form = b.data; S.cond = c.data; S.f = brouillon(S.form, S.cond); S.modifie = false;
       S.msg = { type: 'ok', titre: 'Enregistré.' };
       apercuBientot(S, 0);
-    })).catch(e => {
-      S.msg = { type: 'err', titre: 'Pas enregistré — ' + e.message, liste: (e.details || []).map(d => (d.field ? d.field + ' : ' : '') + d.message) };
+    }); }).catch(e => {
+      // Le bon passé, ses conditions refusées : dit tel quel, la saisie reste à l'écran (B18).
+      S.msg = { type: 'err', titre: (bonOk ? 'Bon enregistré, conditions refusées — ' : 'Pas enregistré — ') + e.message,
+        liste: (e.details || []).map(d => (d.field ? champ(d.field) + ' : ' : '') + d.message) };
+      e.dejaDit = true;
       throw e;
     }).finally(() => { S.occupe = false; rendre(S); });
   }
   /** « Télécharger le PDF » · « Imprimer » : enregistrer si besoin, puis la page d'impression du Marketing, relue dans TF Buddy. */
   function pdf(S, quoi) {
+    // L'ancien message ne cache plus l'échec de ce PDF (05/12/2026, audit complet, part 8, B3).
+    S.msg = null;
     const w = window.open('', '_blank');
     if (w) { try { w.document.write('<p style="font:15px system-ui;padding:24px;color:#5c5852">Préparation du bon de commande…</p>'); } catch (e) { /* rien */ } }
     const suite = () => appel('POST', '/bon/impression' + qs(S), { lang: S.f.langs[0] }).then(j => {
@@ -221,8 +255,12 @@
       if (w) { w.location.href = cible; } else { window.open(cible, '_blank'); }
       S.msg = { type: 'ok', titre: 'Le bon s’ouvre dans un nouvel onglet (' + S.f.langs.map(l => l.toUpperCase()).join(' + ') + ') : ' + (quoi === 'pdf' ? 'choisissez « Enregistrer au format PDF »' : 'imprimez-le') + '. Prix et promotions relus dans TF Buddy.' };
     });
-    (S.modifie || !S.form || !S.form.configured ? enregistrer(S).then(suite) : suite())
-      .catch(e => { if (w) { w.close(); } if (e.message !== 'invalide' && !S.msg) { S.msg = { type: 'err', titre: e.message }; } })
+    let enr = false;
+    (S.modifie || !S.form || !S.form.configured ? enregistrer(S).then(() => { enr = true; return suite(); }) : suite())
+      .catch(e => {
+        if (w) { w.close(); }
+        if (e.message !== 'invalide' && !e.dejaDit) { S.msg = { type: 'err', titre: (enr ? 'Enregistré, mais le bon ne s’est pas ouvert — ' : 'Le bon ne s’est pas ouvert — ') + e.message }; }
+      })
       .finally(() => rendre(S));
   }
 
@@ -232,6 +270,7 @@
     if (!b || b.disabled || !S.el.contains(b)) { return; }
     const a = b.dataset.b, v = b.dataset.v, f = S.f;
     if (a === 'relire') { S.prod = null; S.form = null; S.f = null; rendre(S); charger(S); return; }
+    if (a === 'relireProd') { lireProduits(S); rendreTableau(S); return; }
     if (!f) { return; }
     if (a === 'prod') { const id = +v, i = f.products.indexOf(id); if (i >= 0) { f.products.splice(i, 1); } else { f.products.push(id); } S.modifie = true; }
     else if (a === 'cat') { S.ouverts.has(v) ? S.ouverts.delete(v) : S.ouverts.add(v); }
@@ -273,6 +312,11 @@
 
   /* --- le rendu ------------------------------------------------------------------------------------------------ */
   function tableauHtml(S) {
+    // Les produits pas encore là, ou pas lus : dit dans le tableau, le reste de la page sert déjà (B4).
+    if (!S.prod) {
+      return '<tr><td colspan="4" class="bdcp-vide">' + (S.prodErr ? '<span class="bdcp-ko">Les produits du webshop n’ont pas pu être lus — ' + esc(S.prodErr.message) + '</span> '
+        + '<button type="button" class="btn btn--sm" data-b="relireProd">Relire les produits</button>' : 'Lecture des produits du webshop dans TF Buddy (jusqu’à une demi-minute)…') + '</td></tr>';
+    }
     const f = S.f, coches = new Set(f.products), q = norm(S.rech.trim());
     let h = '';
     groupes(S).forEach(g => {
@@ -295,15 +339,17 @@
     const tb = S.el.querySelector('.bdcp-prod tbody');
     if (tb) { tb.innerHTML = tableauHtml(S); } else { rendre(S); }
   }
-  const seg = (a, opts, on) => '<div class="cm-seg">' + opts.map(o => '<button type="button" data-b="' + a + '" data-v="' + o[0] + '" class="' + (on === o[0] ? 'on' : '') + '">' + o[1] + '</button>').join('') + '</div>';
-  const sw = (a, on, oui, non) => '<button type="button" class="cm-sw abr' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" data-b="' + a + '"><span class="tr" aria-hidden="true"></span><span class="l">' + (on ? oui : non) + '</span></button>';
+  // Les segments et les interrupteurs du design system (.seg, .switch), plus ceux de Mon catalogue (05/12/2026, audit
+  // complet, part 8, D2).
+  const seg = (a, opts, on) => '<div class="seg">' + opts.map(o => '<button type="button" data-b="' + a + '" data-v="' + o[0] + '" class="' + (on === o[0] ? 'is-on' : '') + '" aria-pressed="' + (on === o[0]) + '">' + o[1] + '</button>').join('') + '</div>';
+  const sw = (a, on, oui, non) => '<button type="button" class="switch bdcp-sw' + (on ? ' is-on' : '') + '" role="switch" aria-checked="' + on + '" data-b="' + a + '"><span class="switch__track" aria-hidden="true"></span><span class="switch__label">' + (on ? oui : non) + '</span></button>';
   const inp = (k, v, attrs, cls) => '<input class="bdcp-in' + (cls ? ' ' + cls : '') + '" data-k="' + k + '" value="' + esc(v) + '"' + (attrs || '') + '>';
 
   function rendre(S) {
     if (S.err || !S.f) {
       S.ifr = null; S.pret = false;
-      S.el.innerHTML = S.err ? '<div class="cm-msg err" role="alert"><b>Le bon de commande n’a pas pu être lu</b> — ' + esc(S.err.message) + '</div><button type="button" class="cm-btn" data-b="relire">↻ Relire</button>'
-        : '<div class="bdcp-card"><div class="bdcp-vide">Lecture du bon, des produits du webshop et des conditions…</div></div>';
+      S.el.innerHTML = S.err ? '<div class="cm-msg err" role="alert"><b>' + esc(S.err.titre || 'Le bon de commande n’a pas pu être lu') + '</b> — ' + esc(S.err.message) + '</div><button type="button" class="btn btn--sm" data-b="relire">↻ Relire</button>'
+        : '<div class="bdcp-card"><div class="bdcp-vide">Lecture du bon et de ses conditions…</div></div>';
       return;
     }
     // Le squelette, une fois : la colonne de gauche se redessine, l'aperçu garde son cadre (il ne se recharge pas).
@@ -321,17 +367,17 @@
       + '<div class="bdcp-titre"><span>Titre</span>' + inp('title', f.title, ' maxlength="120" placeholder="Bon de commande — ex. Fêtes de fin d’année"', 'w') + '</div>'
       + '<div class="bdcp-titre"><span>Description</span>' + sw('desc', f.desc, 'Avec la description du webshop', 'Sans la description') + '</div>'
       + '<div class="bdcp-defile"><table class="bdcp-t bdcp-prod"><thead><tr><th style="width:24px"></th><th>Produit</th><th class="n">Mon prix</th><th>Promotion (TF Buddy)</th></tr></thead><tbody>' + tableauHtml(S) + '</tbody></table></div>'
-      + '<div class="bdcp-foot"><span>' + nb + ' sur ' + total + (nb ? ' · <button type="button" class="cm-lien" data-b="aucun">Tout décocher</button>' : '') + '</span><span class="sp"></span><span>prix et promotions relus dans TF Buddy à chaque PDF</span></div></section>';
+      + '<div class="bdcp-foot"><span>' + (S.prod ? nb + ' sur ' + total : nb + ' produit' + (nb > 1 ? 's' : '') + ' coché' + (nb > 1 ? 's' : '')) + (nb ? ' · <button type="button" class="linklike" data-b="aucun">Tout décocher</button>' : '') + '</span><span class="sp"></span><span>prix et promotions relus dans TF Buddy à chaque PDF</span></div></section>';
     // Retrait et commande.
     const slots = f.slots.map((x, i) => '<div class="bdcp-l"><input type="date" class="bdcp-in" data-k="slot" data-i="' + i + '" data-c="date" value="' + esc(x.date) + '">'
       + '<input type="time" class="bdcp-in" data-k="slot" data-i="' + i + '" data-c="from" value="' + esc(x.from) + '"> – <input type="time" class="bdcp-in" data-k="slot" data-i="' + i + '" data-c="to" value="' + esc(x.to) + '">'
-      + '<button type="button" class="cm-lien" data-b="slotSuppr" data-v="' + i + '" aria-label="Retirer ce jour">×</button></div>').join('');
+      + '<button type="button" class="linklike" data-b="slotSuppr" data-v="' + i + '" aria-label="Retirer ce jour">×</button></div>').join('');
     const dls = f.dl.map((x, i) => '<div class="bdcp-l"><span>pour le</span><input type="date" class="bdcp-in" data-k="dl" data-i="' + i + '" data-c="for" value="' + esc(x.for) + '"><span>jusqu’au</span>'
-      + '<input type="date" class="bdcp-in" data-k="dl" data-i="' + i + '" data-c="until" value="' + esc(x.until) + '"><button type="button" class="cm-lien" data-b="dlSuppr" data-v="' + i + '" aria-label="Retirer cette date">×</button></div>').join('');
+      + '<input type="date" class="bdcp-in" data-k="dl" data-i="' + i + '" data-c="until" value="' + esc(x.until) + '"><button type="button" class="linklike" data-b="dlSuppr" data-v="' + i + '" aria-label="Retirer cette date">×</button></div>').join('');
     h += '<section class="bdcp-card"><div class="bdcp-h"><span class="k">Retrait et commande</span></div><table class="bdcp-t bdcp-d"><tbody>'
-      + '<tr><td>Jours de retrait</td><td>' + slots + (f.slots.length < SLOTS_MAX ? '<button type="button" class="cm-lien" data-b="slotAjout">＋ un jour</button>' : '') + '</td></tr>'
+      + '<tr><td>Jours de retrait</td><td>' + slots + (f.slots.length < SLOTS_MAX ? '<button type="button" class="linklike" data-b="slotAjout">＋ un jour</button>' : '') + '</td></tr>'
       + '<tr><td>Commander au plus tard</td><td><div class="bdcp-l">' + inp('lv', f.lv, ' inputmode="numeric" size="3"') + seg('unite', [['hours', 'heures'], ['days', 'jours']], f.lu) + '<span>avant</span></div>' + dls
-      + (f.dl.length < 10 ? '<button type="button" class="cm-lien" data-b="dlAjout">＋ une date limite</button>' : '') + '</td></tr>'
+      + (f.dl.length < 10 ? '<button type="button" class="linklike" data-b="dlAjout">＋ une date limite</button>' : '') + '</td></tr>'
       + '<tr><td>Acompte</td><td><div class="bdcp-l">' + inp('dp', f.dp, ' inputmode="numeric" size="3"') + '<span>%</span></div></td></tr>'
       + '<tr><td>Retrait · livraison</td><td><div class="bdcp-l">' + sw('pk', f.pk, 'Retrait', 'Pas de retrait') + sw('dv', f.dv, 'Livraison', 'Pas de livraison')
       + (f.dv ? inp('rk', f.rk, ' inputmode="numeric" size="3"') + '<span>km · frais</span>' + inp('fee', f.fee, ' inputmode="decimal" size="5" placeholder="0,00"') + '<span>€</span>' : '') + '</div></td></tr>'
@@ -345,8 +391,8 @@
         + (S.msg.liste && S.msg.liste.length ? '<ul>' + S.msg.liste.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') + '</div>';
     }
     const off = S.occupe ? ' disabled' : '';
-    h += '<div class="bdcp-pied"><button type="button" class="cm-btn pri" data-b="pdf" data-v="pdf"' + off + '>Télécharger le PDF</button><button type="button" class="cm-btn" data-b="pdf" data-v="imprimer"' + off + '>Imprimer</button>'
-      + '<button type="button" class="cm-btn" data-b="enregistrer"' + off + '>' + (S.occupe ? 'Enregistrement…' : 'Enregistrer') + '</button>'
+    h += '<div class="bdcp-pied"><button type="button" class="btn btn--primary btn--sm" data-b="pdf" data-v="pdf"' + off + '>Télécharger le PDF</button><button type="button" class="btn btn--sm" data-b="pdf" data-v="imprimer"' + off + '>Imprimer</button>'
+      + '<button type="button" class="btn btn--sm" data-b="enregistrer"' + off + '>' + (S.occupe ? 'Enregistrement…' : 'Enregistrer') + '</button>'
       + '<span class="cm-cpt bdcp-modif"' + (S.modifie ? '' : ' hidden') + '>modifications pas encore enregistrées</span><span class="sp"></span>'
       + '<span class="cm-cpt">' + f.langs.map(l => l.toUpperCase()).join(' + ') + ' · ' + f.langs.length + ' feuille' + (f.langs.length > 1 ? 's' : '') + ' A4</span></div></section>';
     S.el.querySelector('.bdcp-gauche').innerHTML = h;

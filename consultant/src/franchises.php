@@ -161,7 +161,8 @@ function frReclamationsTous(): array
     if ($cache !== null) { return $cache; }
     if (!function_exists('ep_fournisseurs_reclamations')) { return $cache = ['indispo' => true, 'motif' => 'module absent']; }
     $get = $_GET; $_GET = ['mois' => '2'];
-    try { $r = ep_fournisseurs_reclamations(); } catch (Throwable $e) { $r = ['indispo' => true, 'motif' => $e->getMessage()]; }
+    // `true` : la synthèse du réseau, sans la garde de session de la route (05/12/2026, audit complet, part 7, B3).
+    try { $r = ep_fournisseurs_reclamations(true); } catch (Throwable $e) { $r = ['indispo' => true, 'motif' => $e->getMessage()]; }
     $_GET = $get;
     return $cache = is_array($r) ? $r : ['indispo' => true, 'motif' => 'sans réponse'];
 }

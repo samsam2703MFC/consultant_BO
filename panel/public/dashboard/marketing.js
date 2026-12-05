@@ -283,7 +283,10 @@
   }
 
   function campagne(c) {
-    const portee = c.portee === 'Réseau' ? `tout le réseau${c.nMagasins ? ' · ' + c.nMagasins + ' magasins' : ''}` : `${c.nMagasins || 'quelques'} magasins désignés, dont le vôtre`;
+    // Le singulier : « seulement votre magasin », « 1 magasin » (05/12/2026, audit complet, part 8, B15).
+    const nM = +c.nMagasins || 0;
+    const portee = c.portee === 'Réseau' ? `tout le réseau${nM ? ' · ' + nM + (nM > 1 ? ' magasins' : ' magasin') : ''}`
+      : nM === 1 ? 'seulement votre magasin' : `${nM || 'quelques'} magasins désignés, dont le vôtre`;
     const img = c.image ? (/^(https?:)?\/\//.test(c.image) ? c.image : '../assistant/' + String(c.image).replace(/^\.?\//, '')) : null;
     const gauche = vise(c) + produits(c) + mot(c);
     const droite = calendrier(c) + communication(c) + documents(c);

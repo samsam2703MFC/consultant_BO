@@ -17,7 +17,10 @@
 .pst-rt{width:100%;border-collapse:collapse;font-size:13px}
 .pst-rt td{padding:8px 16px;border-top:1px solid var(--line)}
 .pst-rt td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
-.pst-rt td.pst-ko{color:var(--color-primary,var(--accent))}
+/* Un retard en rouge d'arrêt, pas dans la couleur de la marque (05/12/2026, audit complet, part 1, D6). */
+.pst-rt td.pst-ko{color:var(--stop)}
+/* Au téléphone, l'échéance et le retard passent sous le nom : le bloc ne déborde plus de la page (05/12/2026, audit complet, part 1, B2). */
+@media (max-width:700px){.pst-rt tr{display:flex;flex-wrap:wrap;gap:2px 12px;padding:8px 12px;border-top:1px solid var(--line)}.pst-rt td{padding:0;border-top:0}.pst-rt td:first-child{flex:1 0 100%}.pst-rt td.num{text-align:left;white-space:normal}}
 /* Dans Mon équipe : la ligne des personnes désactivées, le bouton de la fiche */
 .pst-des{margin-top:14px}
 .pst-des-l{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}

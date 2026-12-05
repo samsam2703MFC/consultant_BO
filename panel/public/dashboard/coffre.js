@@ -23,6 +23,9 @@
 (function () {
   'use strict';
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  /** La fenêtre de confirmation du design system (tfb-magasin.js, DashTfb.confirmer), plutôt que window.confirm
+   *  (05/12/2026, audit complet, part 9, D11) ; sans elle, la fenêtre native. → Promise<boolean> */
+  const confirmer = o => (window.DashTfb && window.DashTfb.confirmer ? window.DashTfb.confirmer(o) : Promise.resolve(window.confirm(o.texte)));
   const dfr = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4) : '—';
   const dh = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + ' · ' + String(s).slice(11, 16) : '';
   const taille = o => o >= 1048576 ? (o / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round((o || 0) / 1024)) + ' Ko';
@@ -120,10 +123,13 @@
   }
   function retirerDate(id) {
     const d = ((st.dates || {}).dates || []).find(x => x.id === id);
-    if (!d || !window.confirm('Retirer « ' + d.titre + ' » des grandes dates ?')) { return; }
-    appel('DELETE', '/coffre/magasin/dates?shop=' + encodeURIComponent(st.shop) + '&id=' + id)
-      .then(r => { st.dates = Object.assign({}, st.dates || {}, { dates: r.dates }); flash(true, 'Date retirée.'); charger(); })
-      .catch(e => flash(false, 'Retrait impossible : ' + e.message));
+    if (!d) { return; }
+    confirmer({ titre: 'Retirer la date', texte: 'Retirer « ' + d.titre + ' » des grandes dates ?', ok: 'Retirer', danger: true }).then(oui => {
+      if (!oui) { return; }
+      appel('DELETE', '/coffre/magasin/dates?shop=' + encodeURIComponent(st.shop) + '&id=' + id)
+        .then(r => { st.dates = Object.assign({}, st.dates || {}, { dates: r.dates }); flash(true, 'Date retirée.'); charger(); })
+        .catch(e => flash(false, 'Retrait impossible : ' + e.message));
+    });
   }
 
   /* --- le dépôt : la fenêtre, l'envoi, l'assistant, le rangement -------------------------------------------------- */
@@ -456,7 +462,7 @@
     on('[data-cf-mail]', 'click', e => { const id = +e.currentTarget.dataset.cfMail, x = docs().find(d => d.id === id); if (st.aller && x) { st.sel = null; st.aller('boite', { ecrire: { objet: x.titre, coffre: [id] } }); } });
     on('[data-cf-releve]', 'click', e => { const x = docs().find(d => d.id === +e.currentTarget.dataset.cfReleve); if (x) { relever(x); } });
     on('[data-cf-depot]', 'click', e => { e.stopPropagation(); ouvrirDepot(e.currentTarget.dataset.cfDepot); });
-    on('[data-cf-exclure]', 'click', e => { e.stopPropagation(); const p = piece(e.currentTarget.dataset.cfExclure); if (p && window.confirm('« ' + p.nom + ' » ne concerne pas votre boutique ? Elle ne comptera plus dans votre coffre.')) { exclure(p.cle, true); } });
+    on('[data-cf-exclure]', 'click', e => { e.stopPropagation(); const p = piece(e.currentTarget.dataset.cfExclure); if (p) { confirmer({ titre: 'Pièce non concernée', texte: '« ' + p.nom + ' » ne concerne pas votre boutique ? Elle ne comptera plus dans votre coffre.', ok: 'Elle ne me concerne pas' }).then(oui => { if (oui) { exclure(p.cle, true); } }); } });
     on('[data-cf-reintegrer]', 'click', e => { e.stopPropagation(); exclure(e.currentTarget.dataset.cfReintegrer, false); });
     const q = E.querySelector('[data-cf-q]'); if (q) { q.addEventListener('input', () => { st.q = q.value; if (st.q && st.dos !== 'tout') { st.dos = 'tout'; } rendre(); }); }
     // Les grandes dates.
@@ -471,8 +477,9 @@
     const D = st.depot;
     if (D) {
       on('[data-cf-depot-ferme]', 'click', () => { const enCours = D.etape === 'lu' && D.as && D.as.etat === 'pret' && D.as.coches.size;
-        if (enCours && !window.confirm('Fermer sans ranger les grandes dates proposées ? Le document reste dans votre coffre.')) { return; }
-        st.depot = null; if (D.etape === 'lu' && !D.relecture) { flash(true, '« ' + D.doc.titre + ' » est rangé dans votre coffre.'); } else { rendre(); } });
+        const fermerDepot = () => { st.depot = null; if (D.etape === 'lu' && !D.relecture) { flash(true, '« ' + D.doc.titre + ' » est rangé dans votre coffre.'); } else { rendre(); } };
+        if (enCours) { confirmer({ titre: 'Fermer sans ranger', texte: 'Fermer sans ranger les grandes dates proposées ? Le document reste dans votre coffre.', ok: 'Fermer' }).then(oui => { if (oui && st.depot === D) { fermerDepot(); } }); return; }
+        fermerDepot(); });
       on('[data-cf-piece]', 'click', e => { const k = e.currentTarget.dataset.cfPiece, p = piece(k), avant = piece(D.piece); D.pieceAs = false;
         if (!D.titre || (avant && D.titre === avant.nom) || (D.fichier && D.titre === D.fichier.name.replace(/\.[^.]+$/, ''))) { D.titre = p ? p.nom : D.titre; }
         D.piece = k; rendre(); });

@@ -31,8 +31,9 @@ body.pf-emb{background:transparent}
 .pf-ong{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}
 .pf-ong button{font:400 12px var(--font-ui);padding:8px 14px;border-radius:8px;border:1px solid var(--pf-trait2);background:#fff;color:var(--muted-2);cursor:pointer;display:flex;align-items:center;gap:8px}
 .pf-ong button b{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--pf-doux);font-size:10.5px}
-.pf-ong button.on{background:var(--color-primary,var(--accent));color:#fff;border-color:var(--color-primary,var(--accent))}
-.pf-ong button.on b{background:rgba(255,255,255,.25)}
+/* Une sélection : liseré bordeaux sur fond teinté, pas l'aplat de l'action principale (05/12/2026, audit complet, part 1, D3). */
+.pf-ong button.on{background:rgba(141,29,44,.05);color:var(--color-primary,var(--accent));border-color:var(--color-primary,var(--accent))}
+.pf-ong button.on b{background:rgba(141,29,44,.1)}
 
 /* La barre des jours */
 .pf-jours{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--pf-trait);border-radius:12px;padding:8px 12px;margin:0 0 14px}
@@ -40,8 +41,8 @@ body.pf-emb{background:transparent}
 .pf-jours .ch button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;font:400 12px var(--font-ui);padding:6px 11px;border-radius:9px;border:1px solid var(--pf-trait2);background:#fff;color:var(--ink);cursor:pointer;min-width:84px;text-transform:capitalize}
 .pf-jours .ch button small{font:400 10px var(--font-ui);color:var(--muted);text-transform:none}
 .pf-jours .ch button.auj{border-color:var(--ink)}
-.pf-jours .ch button.on{background:var(--color-primary,var(--accent));border-color:var(--color-primary,var(--accent));color:#fff}
-.pf-jours .ch button.on small{color:rgba(255,255,255,.8)}
+.pf-jours .ch button.on{background:rgba(141,29,44,.05);border-color:var(--color-primary,var(--accent));color:var(--color-primary,var(--accent))}
+.pf-jours .ch button.on small{color:var(--muted-2)}
 .pf-jours .autre{margin-left:auto;display:flex;align-items:center;gap:6px}
 .pf-jours input[type=date]{font:400 12px var(--font-ui);padding:6px 10px;border:1px solid var(--pf-trait2);border-radius:8px;background:#fff}
 .pf-jours input[type=date].on{border-color:var(--color-primary,var(--accent));}
@@ -86,8 +87,9 @@ body.pf-emb{background:transparent}
 .pf-barre{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--pf-trait);border-radius:12px;padding:10px 16px;position:sticky;bottom:10px;}
 .pf-barre.in{position:static;box-shadow:none;border:none;border-top:1px solid var(--pf-trait);border-radius:0}
 .pf-barre label{font-size:11.5px;color:var(--muted-2);display:flex;align-items:center;gap:6px}
-.pf-tag{display:inline-block;font:400 10px var(--font-ui);padding:2px 7px;border-radius:8px;background:var(--pf-doux);color:var(--muted);vertical-align:1px}
-.pf-tag.or{background:#f7edc8;color:#7d6310}.pf-tag.ok{background:rgba(63, 122, 82, 0.12);color:var(--pf-ok)}.pf-tag.att{background:#fbecd8;color:#9a5a06}.pf-tag.ko{background:#f8e0e3;color:var(--pf-ko)}.pf-tag.bleu{background:#e2ecf5;color:var(--pf-bleu)}
+/* L'état par la couleur du texte, sans étiquette teintée (05/12/2026, audit complet, part 1, D1). */
+.pf-tag{display:inline-block;font:400 11px var(--font-ui);color:var(--muted)}
+.pf-tag.or{color:#7d6310}.pf-tag.ok{color:var(--pf-ok)}.pf-tag.att{color:#9a5a06}.pf-tag.ko{color:var(--pf-ko)}.pf-tag.bleu{color:var(--pf-bleu)}
 .pf-ob{color:var(--pf-or)}
 .pf-sk{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--chip),#f7f3ee,#efe9e1);background-size:200% 100%;animation:pfsk 1.2s infinite;margin:12px 16px}
 @keyframes pfsk{to{background-position:-200% 0}}

@@ -82,7 +82,7 @@ button.ast-nom:hover { color: var(--accent); }
 /* Une seule voie vers le bureau (03/12/2026) : « passage du consultant », « urgent », le suivi, le compte du cockpit. */
 .ast-choix { display: flex; flex-wrap: wrap; gap: 6px 24px; }
 .ast-choix .cai-aide { margin-left: 4px; }
-.ast-urg { font-size: 12px; font-weight: 600; }
+.ast-urg { font-size: 12px; font-weight: 700; }   /* 400 ou 700 (05/12/2026, audit complet, part 9, D8) */
 .ast-cockpit { margin: -4px 0 12px; }
 /* Au téléphone (03/12/2026) : « ✉ Demande au bureau » y mène. Les onglets défilent, les filtres passent à la ligne, une
  * demande est une carte (plus de tableau large), le formulaire en une colonne. */

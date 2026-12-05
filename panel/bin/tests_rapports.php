@@ -192,7 +192,7 @@ verifie('un PDF n’est pas un CSV', rptCsvDe(200, '%PDF-1.4 ...', 'application/
 verifie('une page HTML ou une erreur : non', rptCsvDe(200, '<html>login</html>', 'text/html') === null && rptCsvDe(404, 'a;b', 'text/csv') === null && rptCsvDe(200, '', 'text/csv') === null);
 
 echo "Les valeurs, le CSV et le document des objectifs\n";
-$nb = "\u{202F}";
+$nb = "\u{00A0}";   // l'espace insécable des documents (05/12/2026, audit complet, part 4, D2)
 verifie('montant : 2 décimales sous 1000 €', rptVal(11.5, 'amount') === '11,50 €' && rptVal(61213.0, 'amount') === '61' . $nb . '213 €');
 verifie('pourcentage, nombre, rien', rptVal(17.7, 'pct') === '17,7 %' && rptVal(4694.0, 'count') === '4' . $nb . '694' && rptVal(null, 'pct') === '—');
 $M = [$m, $s, rptMesure(['metric' => 'avg_ticket', 'unit' => 'amount', 'realized' => 12.4, 'prev_realized' => 12.1, 'target' => ['t1' => 13, 't2' => 12, 't3' => 11], 'level' => 'medium', 'source' => 'consultant', 'trend' => 'flat'])];
@@ -348,10 +348,10 @@ $r = lit('reseau', ['mois' => '2026-11']);
 verifie('réseau sans le compte du magasin (le cockpit refusé) : à connecter', !($r['ok'] ?? false) && !empty($r['refus']) && http_response_code() === 403);
 $GLOBALS['jeton'] = 'j';
 
-/** Un mois de `monthly-summary` à la forme du panel (revenue_dashboard.twig), montants FICTIFS. */
+/** Un mois de `monthly-summary` à la forme du panel (revenue_dashboard.twig), montants FICTIFS ; sa TVA « TTC × taux », comme TF Buddy (B9). */
 function mv(string $p, float $ca, ?float $net = 0.0, float $b2b = 0.0): array
 {
-    return ['period' => $p, 'total_sales' => $ca, 'total_tax' => round($ca - $ca / 1.06, 2), 'net_income' => $net, 'profit_margin' => $net === null ? null : round($net / ($ca / 1.06) * 100, 1),
+    return ['period' => $p, 'total_sales' => $ca, 'total_tax' => round($ca * 0.06, 2), 'net_income' => $net, 'profit_margin' => $net === null ? null : round($net / ($ca / 1.06) * 100, 1),
         'transactions_count' => (int) round($ca / 12.5), 'avg_transactions_count' => 130.0, 'avg_ticket_value' => 12.5, 'avg_products_per_transaction' => 2.1,
         'material_cost' => $net === null ? null : $ca * 0.35, 'material_cost_share' => $net === null ? null : 37.1, 'employee_cost' => $ca * 0.18, 'employee_cost_share' => 18.0,
         'shop_cost' => $ca * 0.14, 'shop_cost_share' => 14.0, 'waste_cost' => $ca * 0.03, 'waste_cost_share' => 3.0,
@@ -370,11 +370,14 @@ verifie('efficacité : détail et B2B, webshop', $M['2026-01']['b2b'] === 4000.0
 verifie('efficacité : coût matière inconnu → ni matière ni résultat', $M['2026-02']['matiere'] === null && $M['2026-02']['net'] === null && $M['2026-01']['matiere'] === 37.1 && $M['2026-01']['pertes'] === 3.0);
 verifie('efficacité : le total, N-1 sur les mois comparables', $r['total']['ca'] === 205000.0 && $r['total']['n1Pct'] === 5.0 && $r['total']['n1Mois'] === 2 && $r['total']['net'] === null && $r['total']['pertes'] === 3.0, json_encode($r['total']));
 $V = $r['valorisation'];
-// Les mois complets au résultat connu : janvier, mars, mai (février laissé de côté) : 165 000 € → 660 000 € par an ;
-// marge 17 600 ÷ (165 000 ÷ 1,06) ; × 4,5.
-$caHt = 50000 / 1.06 + 55000 / 1.06 + 60000 / 1.06; $tvaArr = (50000 - round(50000 - 50000 / 1.06, 2)) + (55000 - round(55000 - 55000 / 1.06, 2)) + (60000 - round(60000 - 60000 / 1.06, 2));
-verifie('efficacité : la valorisation du panel (× 4,5 ; à 15 %)', $V['ok'] && $V['mois'] === 3 && $V['caAnnuel'] === 660000.0 && $V['cible'] === round(660000 * 0.15 * 4.5, 0)
-    && $V['valeur'] === round(660000 * (17600 / $tvaArr) * 4.5, 0), json_encode($V));
+// Les mois complets au résultat connu : janvier, mars, mai (février laissé de côté) : 165 000 € TTC. La TVA « TTC × taux »
+// du résumé (9 900 €) est ramenée à 165 000 × 6 ÷ 106 = 9 339,62 € (B9, 05/12/2026) : 155 660,38 € hors TVA, 622 641,51 €
+// par an ; marge 17 600 ÷ 155 660,38 = 11,3 % ; valeur = 17 600 × 4 × 4,5 = 316 800 € (avant : 660 000 € TTC × 17 600 ÷
+// (165 000 − 9 900) × 4,5 = 337 006 €, gonflée de 6 %).
+$htV = 50000 - round(50000 * 0.06 * 50000 / 53000, 2) + 55000 - round(55000 * 0.06 * 55000 / 58300, 2) + 60000 - round(60000 * 0.06 * 60000 / 63600, 2);
+verifie('efficacité : la TVA du résumé ramenée à « TTC × taux ÷ (100 + taux) »', $M['2026-01']['tva'] === round(50000 * 6 / 106, 2), (string) $M['2026-01']['tva']);
+verifie('efficacité : la valorisation (× 4,5 ; à 15 %), CA annuel et marge hors TVA (B9)', $V['ok'] && $V['mois'] === 3 && $V['base'] === 'ht' && abs($V['caAnnuel'] - 165000 / 1.06 * 4) < 0.05
+    && $V['marge'] === 11.3 && $V['valeur'] === round(17600 * 4 * 4.5, 0) && $V['cible'] === round($htV * 4 * 0.15 * 4.5, 0), json_encode($V));
 $GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-01&date_to=2026-02'] = [200, ['success' => true, 'data' => [mv('2026-01', 50000, 5000), mv('2026-02', 40000, 3000)]]];
 $r = lit('efficacite', ['du' => '2026-01', 'au' => '2026-02']);
 verifie('efficacité : moins de trois mois → pas de valorisation ; N-1 illisible → sans', ($r['ok'] ?? false) && !$r['valorisation']['ok'] && $r['valorisation']['mois'] === 2 && $r['n1Lu'] === false && $r['mois'][0]['n1'] === null);
@@ -486,6 +489,33 @@ JS);
         && ($r['moisAvenir']['choix'] ?? null) === ['rj' => null, 'rm' => null], json_encode($r['moisAvenir'] ?? null));
     verifie('Période : ni rj ni rm', ($r['periode'] ?? null) === ['rj' => null, 'rm' => null], json_encode($r['periode'] ?? null));
 }
+
+echo "\nL'écran des rapports, « aujourd'hui » du dashboard, le téléphone (05/12/2026, audit complet, part 3 : B6, B7, D1, D4)\n";
+$rjs = (string) file_get_contents(__DIR__ . '/../public/dashboard/rapports.js');
+$mjs = (string) file_get_contents(__DIR__ . '/../public/resultat-mobile/mobile.js');
+$djs = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+$okR = preg_match('/  const nf = (\(n, d\) => [^\n]+);\n/', $rjs, $nR) === 1;
+$okMo = preg_match('/  const nf = (\(n, d\) => [^\n]+);\n/', $mjs, $nM) === 1;
+$okA = preg_match('/  const AUJ_BXL = (\(\(\) => \{[\s\S]*?\n  \}\)\(\));\n/', $djs, $aB) === 1;
+verifie('les formats et « aujourd’hui » trouvés, node aussi', $okR && $okMo && $okA && $node !== '');
+if ($okR && $okMo && $okA && $node !== '') {
+    $f = tempnam(sys_get_temp_dir(), 'rpt') . '.cjs';
+    // 30/11/2026 à 23 h 30 UTC : 1er décembre 0 h 30 à Bruxelles ; 31/05/2026 à 22 h 30 UTC : 1er juin 0 h 30 (heure d'été).
+    file_put_contents($f, "const r = " . $nR[1] . ";\nconst m = " . $nM[1] . ";\nconst RD = Date;\nconst auj = t => { global.Date = class extends RD { constructor(...a) { super(...(a.length ? a : [t])); } }; const v = " . $aB[1] . "; global.Date = RD; return v; };\n"
+        . "console.log(JSON.stringify([r(-10.15, 2), r(1234.5, 2), m(-5125, 0), m(745, 0), auj('2026-11-30T23:30:00Z'), auj('2026-05-31T22:30:00Z'), auj('2026-12-05T10:00:00Z')]));\n");
+    $o = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($f) . ' 2>&1'), true);
+    @unlink($f);
+    verifie('rapports : « −10,15 » (le moins typographique), « 1 234,50 » (D4)', is_array($o) && $o[0] === "\u{2212}10,15" && preg_match('/^1\D234,50$/u', (string) $o[1]) === 1, json_encode($o, JSON_UNESCAPED_UNICODE));
+    verifie('téléphone : « −5 125 » comme « −745 » (D4)', is_array($o) && preg_match('/^\x{2212}5\D125$/u', (string) $o[2]) === 1 && $o[3] === '745', json_encode($o, JSON_UNESCAPED_UNICODE));
+    verifie('dashboard : à 0 h 30 à Bruxelles, aujourd’hui est déjà le 1er (hiver et été, B6)', is_array($o) && $o[4] === '2026-12-01' && $o[5] === '2026-06-01' && $o[6] === '2026-12-05', json_encode($o));
+}
+verifie('dashboard : plus de date UTC pour aujourd’hui (B6)', !str_contains($djs, 'const AUJ = new Date().toISOString()') && str_contains($djs, 'const AUJ = AUJ_BXL;') && !str_contains($djs, "q.get('date') : new Date().toISOString()"));
+verifie('rapports : « + 0,80 € » devient « +0,80 € » (D4)', !str_contains($rjs, "'+ '") && !str_contains($rjs, "'− '"));
+verifie('rapports : pas de gras dans les phrases (synthèse, valorisation, D1)', preg_match('/resume\(`[^`]*<b>/', $rjs) === 0 && !str_contains($rjs, 'Valeur estimée du magasin : <b>'));
+verifie('rapports : un jour ou un mois futur remet le champ et le dit, sans redessiner (B7)', str_contains($rjs, "refuse(st.date, val > AUJ() ? 'pas de rapport pour un jour futur") && str_contains($rjs, "'pas de rapport pour un mois futur'")
+    && preg_match('/const refuse = [\s\S]*?\n    \};/', $rjs, $rf) === 1 && !str_contains($rf[0], 'rendre()'));
+verifie('rapports : « CA annuel hors TVA » dans la valorisation (B9)', str_contains($rjs, '(CA annuel hors TVA ${eur0(V.caAnnuel)}'));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

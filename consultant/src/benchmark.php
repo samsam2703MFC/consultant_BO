@@ -1105,27 +1105,19 @@ function wr_benchmark_releve(): array
     $nom = trim((string) ($b['nom'] ?? ''));
     $prix = (float) str_replace(',', '.', (string) ($b['prix'] ?? 0));
     if ($shop <= 0 || $nom === '' || $prix <= 0) { http_response_code(400); return ['ok' => false, 'error' => 'magasin, produit et prix sont requis']; }
-    if (!BenchmarkApi::disponible()) { http_response_code(503); return ['ok' => false, 'error' => 'compte consultant du panel non configuré']; }
+    // Le compte TF Buddy du magasin seul, et le bon (05/12/2026, audit complet, part 5, B2) : le relevé partait avec le compte
+    // consultant du cockpit (BenchmarkApi), même sans compte du magasin. L'écriture est maintenant celle de
+    // panel/src/concurrents_tfb.php (cnqReleveTerrain) ; sans elle, rien ne part. Tout est vérifié avant le premier envoi.
+    if (!function_exists('cnqReleveTerrain')) { http_response_code(503); return ['ok' => false, 'error' => 'L’écriture du relevé terrain n’est pas chargée : rien n’est écrit.']; }
     $cid = (int) ($b['concurrentId'] ?? 0);
+    $nouveau = null;
     if ($cid <= 0) {
         $c = (array) ($b['concurrent'] ?? []);
         $cn = trim((string) ($c['nom'] ?? ''));
         if ($cn === '') { http_response_code(400); return ['ok' => false, 'error' => 'concurrent requis']; }
-        foreach ((array) BenchmarkApi::concurrents($shop) as $x) { if (benchmarkNomCle((string) ($x['name'] ?? '')) === benchmarkNomCle($cn)) { $cid = (int) $x['id']; } }
-        if ($cid <= 0) {
-            $cid = (int) BenchmarkApi::creerConcurrent($shop, array_filter(['name' => mb_substr($cn, 0, 120), 'type' => benchmarkTypePanel((string) ($c['type'] ?? '')),
-                'city' => mb_substr((string) ($c['ville'] ?? ''), 0, 80), 'distance_km' => isset($c['distance']) && $c['distance'] !== '' ? (float) $c['distance'] : null,
-                'notes' => trim(benchmarkCpNote((string) ($c['ville'] ?? ''), (string) ($c['cp'] ?? '')), ' ·'), 'is_active' => true], fn ($v) => $v !== null && $v !== ''));
-            if ($cid <= 1) { foreach ((array) BenchmarkApi::concurrents($shop) as $x) { if (benchmarkNomCle((string) ($x['name'] ?? '')) === benchmarkNomCle($cn)) { $cid = (int) $x['id']; } } }
-            if ($cid <= 1) { http_response_code(502); return ['ok' => false, 'error' => 'TFBuddy n’a pas créé le concurrent : ' . (BenchmarkApi::$lastError ?? '?')]; }
-        }
-    }
-    $jour = date('Y-m-d'); $tag = '[cockpit:terrain:' . $jour . ']'; $oid = 0;
-    foreach ((array) BenchmarkApi::observations($shop, $cid) as $o) { if (str_contains((string) ($o['notes'] ?? ''), $tag)) { $oid = (int) $o['id']; } }
-    if ($oid === 0) {
-        $oid = (int) BenchmarkApi::creerObservation($shop, $cid, ['observed_at' => $jour, 'notes' => 'Relevé terrain (dashboard magasin) ' . $tag]);
-        if ($oid <= 1) { foreach ((array) BenchmarkApi::observations($shop, $cid) as $o) { if (str_contains((string) ($o['notes'] ?? ''), $tag)) { $oid = (int) $o['id']; } } }
-        if ($oid <= 1) { http_response_code(502); return ['ok' => false, 'error' => 'TFBuddy n’a pas créé l’observation : ' . (BenchmarkApi::$lastError ?? '?')]; }
+        $nouveau = array_filter(['name' => mb_substr($cn, 0, 120), 'type' => benchmarkTypePanel((string) ($c['type'] ?? '')),
+            'city' => mb_substr((string) ($c['ville'] ?? ''), 0, 80), 'distance_km' => isset($c['distance']) && $c['distance'] !== '' ? (float) $c['distance'] : null,
+            'notes' => trim(benchmarkCpNote((string) ($c['ville'] ?? ''), (string) ($c['cp'] ?? '')), ' ·'), 'is_active' => true], fn ($v) => $v !== null && $v !== '');
     }
     // La promo jamais au-dessus du prix, la qualité de 0 à 10 (04/12/2026, reprise de l'audit E du panel, lot 4, confort 11).
     $promoV = isset($b['promo']) && $b['promo'] !== '' && $b['promo'] !== null ? (float) str_replace(',', '.', (string) $b['promo']) : null;
@@ -1133,19 +1125,16 @@ function wr_benchmark_releve(): array
     $qual = isset($b['qualite']) && $b['qualite'] !== '' && $b['qualite'] !== null ? str_replace(',', '.', (string) $b['qualite']) : null;
     if ($qual !== null && (!ctype_digit($qual) || (int) $qual > 10)) { http_response_code(422); return ['ok' => false, 'error' => 'la qualité : un nombre entier de 0 à 10']; }
     $u = in_array($b['unite'] ?? '', ['g', 'kg', 'cm', 'piece'], true) ? (string) $b['unite'] : '';
+    // La promo et la taille lues avec la virgule (05/12/2026, audit complet, part 5, B2 : « 2,90 » partait à 2 €).
+    $taille = (float) str_replace(',', '.', (string) ($b['taille'] ?? 0));
     $corps = array_filter([
         'name_raw' => mb_substr($nom, 0, 150), 'price' => $prix,
-        'promo_price' => isset($b['promo']) && (float) $b['promo'] > 0 ? (float) $b['promo'] : null, 'is_promo' => isset($b['promo']) && (float) $b['promo'] > 0,
-        'unit_type' => $u !== '' ? $u : null, 'unit_size' => $u !== '' && (float) ($b['taille'] ?? 0) > 0 ? (float) $b['taille'] : null,
+        'promo_price' => $promoV !== null && $promoV > 0 ? $promoV : null, 'is_promo' => $promoV !== null && $promoV > 0,
+        'unit_type' => $u !== '' ? $u : null, 'unit_size' => $u !== '' && $taille > 0 ? $taille : null,
         'my_product_id' => (int) ($b['produitId'] ?? 0) > 0 ? (int) $b['produitId'] : null, 'notes' => mb_substr(trim('terrain ' . (string) ($b['notes'] ?? '')), 0, 250),
         'quality_score' => $qual !== null ? (int) $qual : null,
     ], fn ($v) => $v !== null && $v !== '');
-    $avant = count((array) BenchmarkApi::items($shop, $oid));
-    BenchmarkApi::creerItem($shop, $cid, $oid, benchmarkItemPourApi($corps));
-    $apres = count((array) BenchmarkApi::items($shop, $oid));
-    if ($apres <= $avant) { http_response_code(502); return ['ok' => false, 'error' => 'TFBuddy a répondu sans enregistrer le prix (' . (BenchmarkApi::$lastError ?? 'ligne refusée') . ')']; }
-    if (function_exists('journalAdd')) { journalAdd('Dashboard', 'benchmark', 'Relevé terrain', "Magasin $shop : $nom à " . number_format($prix, 2, ',', ' ') . ' € chez le concurrent ' . $cid . '.'); }
-    return ['ok' => true, 'concurrentId' => $cid, 'observation' => $oid];
+    return cnqReleveTerrain($shop, $cid, $nouveau, benchmarkItemPourApi($corps), 'benchmarkNomCle');
 }
 
 

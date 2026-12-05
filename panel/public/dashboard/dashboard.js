@@ -31,9 +31,15 @@
   // `docs/maquettes/decisions-audit/04-…`) ; lus seulement avec vue=rapports, donnés au module une fois (`rptDepart`).
   const RPT_J = q.get('vue') === 'rapports' && /^\d{4}-\d{2}-\d{2}$/.test(q.get('rj') || '') ? q.get('rj') : null;
   const RPT_M = q.get('vue') === 'rapports' && /^\d{4}-\d{2}$/.test(q.get('rm') || '') ? q.get('rm') : null;
+  // « Aujourd'hui » à Bruxelles (05/12/2026, audit complet, part 3, B6) : toISOString donnait la date UTC, la veille entre
+  // 0 h et 1 h (2 h en été). 'en-CA' écrit AAAA-MM-JJ, comme AUJ() de rapports.js.
+  const AUJ_BXL = (() => {
+    try { const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) { return t; } } catch (e) { /* sans Intl : l'heure du navigateur */ }
+    const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  })();
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
   const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : AUJ_BXL,
     heure: null, mode: 'moy', tOuvert: false, nOuvert: false, perOuvert: false, perCol: 'ca', cOuv: {}, cVue: (function () { try { const v = localStorage.getItem('db.cVue'); return ['treemap', 'promo', 'portion'].includes(v) ? v : 'liste'; } catch (e) { return 'liste'; } })(), jourH: null, pOuvert: false, stores: [], res: {}, st: {}, enCours: {}, err: {}, relances: {}, aux: {}, relus: {},
     ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false,
     livN: { sites: 0, bureaux: 0 },
@@ -68,7 +74,7 @@
     fdProfil: null, fdT: 90, fdOnglet: q.get('pub') ? 'c' : 'p', fdPer: 'mois', fdCQ: '', fdCF: 'tous', fdCarte: null, fdPub: q.get('pub') === 'e' ? 'e' : 'p', fdClient: /^\d+$/.test(q.get('client') || '') ? q.get('client') : null,
     tjF: 'tout', tjOuv: {}, tjRetTout: false, tjGuide: (function () { try { return localStorage.getItem('db.tjGuide') !== '0'; } catch (e) { return true; } })(),
     tmSeuil: (function () { try { const v = +localStorage.getItem('db.tmSeuil'); return [5, 10, 15].includes(v) ? v : 10; } catch (e) { return 10; } })() };
-  const AUJ = new Date().toISOString().slice(0, 10);
+  const AUJ = AUJ_BXL;
   const $ = document.getElementById('dash');
 
   /* --- formats ------------------------------------------------------------ */
@@ -2714,7 +2720,8 @@
     if (C && C.complet === false) {
       const P = (C.produits || []).map(p => `<li>${esc(p.produit)}${p.portion ? ' (' + esc(p.portion) + ')' : ''}${p.lignes != null ? ' · ' + p.lignes + ' ligne' + (p.lignes > 1 ? 's' : '') : ''} : ${esc((p.raisons || []).join(' ; '))}</li>`).join('');
       const nb = C.manquantes != null && C.lignes != null ? ` : ${C.manquantes} ligne${C.manquantes > 1 ? 's' : ''} sur ${C.lignes} sans coût connu` : '';
-      cout = `<div style="margin-top:6px;color:var(--color-primary)">Coût matière incomplet${nb}.</div>`
+      // Un manque se dit en or, pas dans la couleur de la marque (05/12/2026, audit complet, part 1, D6).
+      cout = `<div style="margin-top:6px;color:var(--prize-ink)">Coût matière incomplet${nb}.</div>`
         + (P ? `<details style="margin-top:4px"><summary class="db-mini" style="cursor:pointer">Pourquoi</summary><ul class="db-mini" style="margin:6px 0 0 18px;padding:0">${P}${C.plus ? `<li>et ${C.plus} autre${C.plus > 1 ? 's' : ''}</li>` : ''}</ul></details>` : '');
     }
     // La première et la dernière vente de chaque vendeur (04/12/2026, lot 4, audit A confort 26) : une ligne, en gris.
@@ -4333,11 +4340,12 @@
     const D = S.aux[clePMC()], M = S.pmCanM, J = S.pmCanJ;
     if (!D || S.err[clePMC()]) { return ''; }
     const { tot, fv, part } = pmCanComptes(), P = D.promos || [], T = D.total || { compt: {}, cc: {}, liv: {} }, nT = tot(T);
-    const Rg = (S.aux[clePM()] || {}).regles || {}, min = Rg.coefMin || 2, Lg = pmLignes(), L = [];
+    const Rg = (S.aux[clePM()] || {}).regles || {}, min = Rg.coefMin || 2, Lg = pmLignes(), L = [], nP = P.filter(p => p.id !== 'x').length;
     P.forEach(p => { const l = pmCanLigne(p, Lg); if (!l || l.sorte !== 'xy') { return; } const c = pmCoefVal(l);
       if (c != null && c < min) { L.push({ sig: 'stop', txt: `${esc(p.nom)} : coef. ${fX(c)}, sous le repère ${fXm(min)}`, attr: `data-pmcoef="${esc(l.src + ':' + l.id)}" title="le coefficient de marge en détail"` }); } });
     return acBloc(L, !!pmProduits(), { v: M === 'r' ? fU(nT) : nf(nT, 0), q: M === 'r' ? `de remise accordée par les promotions en ${J} jours` : `utilisation${nT > 1 ? 's' : ''} de promotions en ${J} jours`,
-      s: nT ? `${part(T)} % sur le webshop · ${P.filter(p => p.id !== 'x').length} promotion${P.length > 1 ? 's' : ''} reconnue${P.length > 1 ? 's' : ''} dans les tickets · le détail par canal juste dessous` : 'aucune promotion reconnue dans les tickets' });
+      // Le pluriel suit le nombre affiché, les autres remises (id « x ») mises à part (05/12/2026, audit complet, part 5, B9).
+      s: nT ? `${part(T)} % sur le webshop · ${nP} promotion${nP > 1 ? 's' : ''} reconnue${nP > 1 ? 's' : ''} dans les tickets · le détail par canal juste dessous` : 'aucune promotion reconnue dans les tickets' });
   }
   function rendPmCanaux() {
     const k = clePMC(), D = S.aux[k], M = S.pmCanM, J = S.pmCanJ;
@@ -5832,8 +5840,10 @@
       if (corps.promo && !(nb(corps.promo) > 0 && nb(corps.promo) <= nb(corps.prix))) { S.bmMsg = 'Le prix promo : plus grand que 0 et pas plus que le prix.'; rendre(); return; }
       if (qv != null && !(Number.isInteger(qv) && qv >= 0 && qv <= 10)) { S.bmMsg = 'La qualité : un nombre entier de 0 à 10.'; rendre(); return; }
       S.bmEnvoi = true; rendre();
-      ecrire('/benchmarks/releve', corps).then(() => { S.bmForm = null; S.bmMsg = 'Relevé posé dans TFBuddy : ' + esc(corps.nom) + ' à ' + esc(String(corps.prix)) + ' €.'; lireAux(cleBM(), cheminBM() + '&rafraichir=1', true); })
-        .catch(e => { S.bmMsg = '<span class="ko">Relevé refusé : ' + esc(e.message) + '</span>'; })
+      // Avec le compte TF Buddy du magasin seul (05/12/2026, audit complet, part 5, B2) : plus le compte du cockpit ; sans réponse,
+      // l'issue est incertaine et rien n'est renvoyé.
+      ecrireTfb('/benchmarks/releve', corps).then(() => { S.bmForm = null; S.bmMsg = 'Relevé posé dans TFBuddy : ' + esc(corps.nom) + ' à ' + esc(String(corps.prix)) + ' €.'; lireAux(cleBM(), cheminBM() + '&rafraichir=1', true); })
+        .catch(e => { S.bmMsg = '<span class="ko">' + (e.corps && e.corps.incertain ? 'Relevé incertain : ' : 'Relevé refusé : ') + esc(e.message) + '</span>'; })
         .finally(() => { S.bmEnvoi = false; rendre(); });
     }));
   }
@@ -7256,7 +7266,8 @@
       if (!L.length && s) { L = s.split(/,\s*(?=[0-9]\.[1-9]\.\d{2}|[A-Z]{2,5}-)/).map(x => x.trim()).filter(Boolean); }
       (L.length ? [...new Set(L)] : ['']).forEach(n => { (G[n] = G[n] || []).push(t); });
     });
-    const hNow = S.date === AUJ ? new Date().toTimeString().slice(0, 5) : null;
+    // L'heure de Bruxelles, pas celle du poste (05/12/2026, audit complet, part 1, A8).
+    const mNow = opMaintenant(), hNow = mNow == null ? null : opHM(mNow);
     const rang = c => !c.code ? 2 : (/^\d/.test(c.code) ? 0 : 1);
     return Object.keys(G).map(nom => {
       const L = G[nom], c = tjCode(nom), cl = conn.find(x => x.nom === nom);
@@ -7500,13 +7511,13 @@
     h += tjGuide(CL);
     h += tjRecherche(niveaux);
     if (!T.length) { return h + `<div class="db-card"><div class="db-mini" style="padding:16px">Aucune tâche obligatoire pour ce jour.</div></div>`; }
-    const n = { pas: CL.filter(c => c.etat === 'pas').length, partie: CL.filter(c => c.etat === 'partie').length, faite: CL.filter(c => c.etat === 'faite').length };
+    const n = { pas: CL.filter(c => c.etat === 'pas').length, partie: CL.filter(c => c.etat === 'partie').length, faite: CL.filter(c => c.etat === 'faite').length, avenir: CL.filter(c => c.etat === 'avenir').length };
     const F = S.tjF === 'tout' ? CL : CL.filter(c => c.etat === S.tjF);
     const filtre = (v, lib, cls) => `<button type="button" class="tj-f ${cls}${S.tjF === v ? ' on' : ''}" data-tjf="${v}">${lib}</button>`;
     const X = {}; (cqListe() || []).forEach(x => { X[String(x.taskId)] = x; });
     const P = S.aux[cleCQ()];
     h += `<div class="db-card"><div class="ct"><span class="db-lab">Les checklists du jour</span><span class="db-mini">dans l’ordre des codes · ${CL.length} checklist${CL.length > 1 ? 's' : ''} · ${T.length} tâches obligatoires${P ? '' : (S.err[cleCQ()] ? ' · photos : ' + esc(S.err[cleCQ()]) : ' · lecture des photos…')}</span>
-        <span class="tj-filtres">${filtre('tout', 'Toutes ' + CL.length, 'mu')}${filtre('pas', (S.date === AUJ ? 'Pas commencées ' : 'Pas faites ') + n.pas, 'ko')}${filtre('partie', 'En partie ' + n.partie, 'wa')}${filtre('faite', 'Faites ' + n.faite, 'ok')}</span>
+        <span class="tj-filtres">${filtre('tout', 'Toutes ' + CL.length, 'mu')}${filtre('pas', (S.date === AUJ ? 'Pas commencées ' : 'Pas faites ') + n.pas, 'ko')}${filtre('partie', 'En partie ' + n.partie, 'wa')}${filtre('faite', 'Faites ' + n.faite, 'ok')}${n.avenir || S.tjF === 'avenir' ? filtre('avenir', 'À venir ' + n.avenir, 'mu') : ''}</span>
         <button type="button" class="db-btn" data-tjtout="${F.every(c => S.tjOuv[c.cle]) ? '0' : '1'}">${F.length && F.every(c => S.tjOuv[c.cle]) ? 'Tout replier' : 'Tout déplier'}</button></div>
       ${F.length ? F.map(c => tjLigne(c, X, niveaux)).join('') : '<div class="db-mini" style="padding:14px 16px">Aucune checklist dans ce filtre.</div>'}</div>`;
     return h;
@@ -7555,7 +7566,8 @@
     if (L.revue && L.revue.statut === 'cloturee') { return 'faite'; }
     if (L.revue) { return 'encours'; }
     if (S.date < AUJ) { return 'pasfaite'; }
-    return S.date === AUJ && new Date().toTimeString().slice(0, 5) >= (L.heure || '18:00') ? 'afaire' : '';
+    const m = opMaintenant();   // l'heure de Bruxelles, pas celle du poste (05/12/2026, audit complet, part 1, A8)
+    return m != null && opHM(m) >= (L.heure || '18:00') ? 'afaire' : '';
   }
   /** Le logo de la revue du soir (maquette L2, 08/11/2026) : la planchette qu'on passe en revue, une petite lune au coin.
    * `c` : la lune, `d` : le trait ; sur fond sombre, la lune dorée et le trait blanc. */
@@ -7629,7 +7641,7 @@
         : !C.taches ? 'aucune tâche obligatoire n’était prévue'
         : pf ? `<b class="ko">${pl(pf, 'tâche obligatoire', 'tâches obligatoires')} pas faite${pf > 1 ? 's' : ''}</b> sur ${C.taches}`
         : `<b class="ok">les ${C.taches} tâches obligatoires sont faites</b>`;
-      return `<div class="rv-bul">Bonsoir${R.par ? ' ' + esc(R.par.split(' ')[0]) : ''} 👋<br>Aujourd’hui, ${jour}. On passe en revue ${n ? `<b>${n} checklist${n > 1 ? 's' : ''} pas finie${n > 1 ? 's' : ''}</b> et ` : ''}<b>${g} point${g > 1 ? 's' : ''} de gestion</b>. Environ ${Math.max(1, Math.round((n + g) / 5))} minute${n + g > 7 ? 's' : ''}.</div>
+      return `<div class="rv-bul">Bonsoir${R.par ? ' ' + esc(R.par.split(' ')[0]) : ''}<br>Aujourd’hui, ${jour}. On passe en revue ${n ? `<b>${n} checklist${n > 1 ? 's' : ''} pas finie${n > 1 ? 's' : ''}</b> et ` : ''}<b>${g} point${g > 1 ? 's' : ''} de gestion</b>. Environ ${Math.max(1, Math.round((n + g) / 5))} minute${n + g > 7 ? 's' : ''}.</div>
         ${n ? `<div class="rv-cards">${C.liste.slice(0, 6).map(c => { const m = c.total - c.faites; return `<div class="rv-mini">${rvPill(c)}<span>${esc(c.titre)}</span><b>${m} pas faite${m > 1 ? 's' : ''}</b></div>`; }).join('')}${n > 6 ? `<div class="rv-n">+ ${n - 6} autre${n - 6 > 1 ? 's' : ''}…</div>` : ''}</div>` : ''}
         <div class="rv-q">Qui fait la revue ?</div><div class="rv-rep">${qui.map(q => `<button type="button" class="rv-chip${q === R.par ? ' on' : ''}" data-rvpar="${esc(q)}">${esc(q)}</button>`).join('')}<button type="button" class="rv-chip plus" data-rvautre="1">Autre…</button></div>${autre}
         <div class="rv-pied"><button type="button" class="rv-b p" data-rvsuivant="1">${deja ? 'Reprendre · ' + deja + ' réponse' + (deja > 1 ? 's déjà données' : ' déjà donnée') : 'Commencer'}</button><button type="button" class="rv-b" data-rvfermer="1">Plus tard</button></div>`;
@@ -7705,9 +7717,11 @@
     const R = S.rv, retour = R.D && R.i > 0 && R.etapes[R.i].k !== 'fin';
     const corps = R.charge ? '<div class="rv-bul">Je regarde la journée : les tâches, les invendus, le stock, les commandes…</div><div class="rv-att"><i></i><i></i><i></i></div>'
       : R.err ? `<div class="rv-err">La revue n’a pas pu être lue : ${esc(R.err)}</div><div class="rv-pied"><button type="button" class="rv-b" data-rvfermer="1">Fermer</button></div>` : rvEcran();
+    // Une réponse refusée se dit sous l'étape en cours, dès le refus ; l'étape « demain » le dit déjà (05/12/2026, audit complet, part 1, B6).
+    const errEtape = !R.charge && !R.err && R.errEnr && R.etapes && R.etapes[R.i] && R.etapes[R.i].k !== 'demain' ? `<div class="rv-err">Pas enregistrée : ${esc(R.errEnr)}</div>` : '';
     o.innerHTML = `<div class="rv-fond" data-rvfond="1"><div class="rv-tel" role="dialog" aria-label="Revue du soir">
       <div class="rv-hd">${retour ? '<button type="button" class="rv-x" data-rvprec="1" aria-label="précédent">‹</button>' : '<span class="rv-x"></span>'}<div><b>${rvLogo('#8D1D2C', '#2b2622')}Revue du soir</b><span>${esc(nomShop())} · ${esc(rvJour())}</span></div><button type="button" class="rv-x" data-rvfermer="1" aria-label="fermer">✕</button></div>
-      <div class="rv-sc">${corps}</div></div></div>`;
+      <div class="rv-sc">${corps}${errEtape}</div></div></div>`;
     const sc = o.querySelector('.rv-sc'); if (sc && R.basBas) { sc.scrollTop = sc.scrollHeight; R.basBas = false; }
   }
   function rvAller(n) { const R = S.rv; R.i = Math.max(0, Math.min(R.etapes.length - 1, R.i + n)); R.autre = null; R.com = null; R.voir = false; rvRendre(); const sc = document.querySelector('#rv .rv-sc'); if (sc) { sc.scrollTop = 0; } }
@@ -7865,7 +7879,8 @@
    * seule si le panel reporte le frais de lui-même) et le dit mois par mois ; « Annuler » supprime au panel ce qu'il a
    * créé. La TVA du nouveau poste peut s'indiquer d'emblée. */
   function frForm() {
-    if (!S.frF) { S.frF = { nom: '', type: '', montant: '', base: 'mois', mois: S.frMois || AUJ.slice(0, 7), repeter: 'annee', tva: null, taux: null, jour: '1' }; }
+    // « Ce mois seulement » par défaut (05/12/2026, audit complet, part 3, A1 : « toute l'année » réécrivait les mois passés).
+    if (!S.frF) { S.frF = { nom: '', type: '', montant: '', base: 'mois', mois: S.frMois || AUJ.slice(0, 7), repeter: 'mois', tva: null, taux: null, jour: '1' }; }
     return S.frF;
   }
   /** Les mois d'un ajout, comme le serveur (phMoisCibles). */
@@ -7875,7 +7890,19 @@
     return o;
   }
   const frPlage = (du, au) => du === au ? frMoisLib(du) : (du.slice(0, 4) === au.slice(0, 4) ? MOIS[+du.slice(5, 7) - 1] : frMoisLib(du)) + ' → ' + frMoisLib(au);
-  const frMontant = F => parseFloat(String(F.montant).replace(/\s/g, '').replace(',', '.'));
+  /** Le montant tapé, à la belge (05/12/2026, audit complet, part 3, B3 : « 1.234,56 » devenait 1,23 €) : espaces (dont
+   *  l'insécable et la fine) et « € » ôtés ; une virgule est la décimale, les points des milliers ; sans virgule, « 1.234 »
+   *  vaut 1 234 et « 1234.56 » garde son point décimal. Illisible : NaN (le formulaire dit « le montant »). */
+  const frMontant = F => {
+    let t = String(F.montant == null ? '' : F.montant).replace(/[\s\u00a0\u2009\u202f€]/g, '');
+    if (t.indexOf(',') >= 0) { if (!/^\d{1,3}(\.\d{3})*,\d*$|^\d+,\d*$/.test(t)) { return NaN; } t = t.replace(/\./g, '').replace(',', '.'); }
+    else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(t)) { t = t.replace(/\./g, ''); }
+    return /^(\d+\.?\d*|\.\d+)$/.test(t) ? parseFloat(t) : NaN;
+  };
+  /** Le compte TF Buddy du magasin est-il connecté sur cet appareil ? L'ajout et l'annulation s'écrivent avec lui seul (B5). */
+  const frCx = () => !!(window.DashTfb && window.DashTfb.etat(S.shop).connecte);
+  /** La fenêtre .confirm du design system (frais.js), plus window.confirm (05/12/2026, audit complet, part 3, D3). */
+  const frConfirmer = o => window.DashFrais && window.DashFrais.confirmer ? window.DashFrais.confirmer(o) : Promise.resolve(window.confirm(o.titre + (o.texte ? '\n' + o.texte : '')));
   /** Le jour du mois choisi (04/12/2026, gênant 6 : la date du frais, comme au panel) ; 1 sinon. Borné à la fin du mois au serveur. */
   const frJour = F => { const j = parseInt(F.jour, 10); return j >= 1 && j <= 31 ? j : 1; };
   /** Ce qui manque au formulaire, sinon '' : le libellé, le montant, le type (quand le panel en propose). */
@@ -7920,22 +7947,23 @@
           <div class="pm-f"><label>Répéter</label>${segF('repeter', [['mois', 'ce mois seulement'], ['fin', 'jusqu’en décembre'], ['annee', 'toute l’année']])}</div>
           <div class="pm-f"><label>TVA comprise dans le montant ?</label><span>${segF('tva', [[true, 'Oui'], [false, 'Non']])}${F.tva !== null ? segF('taux', TAUX.map(t => [+t, nf(+t, 0) + ' %'])) : ''}</span></div>
         </div>
-        <div class="fx-aj-pied"><span class="fx-aj-ap" id="fx-aj-ap">${esc(frApercu(F, D))}</span><button type="button" class="db-btn fx-aj-ok" data-fraj="1"${S.frEnv || manque ? ' disabled' : ''}>${S.frEnv ? 'Envoi au panel…' : esc(frBouton(F))}</button></div>
+        <div class="fx-aj-pied"><span class="fx-aj-ap" id="fx-aj-ap">${esc(frApercu(F, D))}</span><button type="button" class="db-btn fx-aj-ok" data-fraj="1"${S.frEnv || manque || !frCx() ? ' disabled' : ''}>${S.frEnv ? 'Envoi au panel…' : esc(frBouton(F))}</button></div>
+        ${frCx() ? '' : '<p class="fx-aj-cx">Ajouter un frais se fait avec le compte TF Buddy du magasin. <button type="button" class="linklike" data-frcx="1">Connecter le compte du magasin</button></p>'}
       </div>`;
-    if (S.err.frAj) { h += `<div class="db-err fx-aj-msg">Ajout : ${esc(S.err.frAj)}</div>`; }
+    if (S.err.frAj) { h += `<div class="db-err fx-aj-msg">Ajout : ${esc(S.err.frAj)}${S.frAjCx && frCx() ? ' <button type="button" class="linklike" data-frcx="1">Connecter le compte du magasin</button>' : ''}</div>`; }
     const R = S.frR && S.frR.shop === S.shop ? S.frR : null;
     if (R) {
       const ok = (R.mois || []).filter(x => x.ok), ko = (R.mois || []).filter(x => !x.ok), cree = ok.filter(x => !x.parLePanel), absents = ok.filter(x => x.vu === false);
       h += `<div class="fx-aj-res${ko.length ? ' ko' : ''}"><b>${esc(R.poste)}</b> : ${R.reporteParLePanel
         ? `créé au panel pour ${esc(frMoisLib(cree[0].mois))} ; le panel le reporte de lui-même sur les mois suivants, rien d’autre n’a été créé.`
         : (cree.length ? `créé au panel pour ${cree.length} mois (${esc(frPlage(cree[0].mois, cree[cree.length - 1].mois))}).` : 'rien n’a été créé.')}
-        ${ko.length ? `<br>Refusé par le panel pour ${esc(frMoisLib(ko[0].mois))} : ${esc(ko[0].erreur || 'sans réponse')}. Les mois suivants n’ont pas été envoyés.` : ''}
+        ${ko.length ? (ko[0].incertain ? `<br>Pas de réponse du panel pour ${esc(frMoisLib(ko[0].mois))} : issue incertaine, relisez le mois avant de recommencer. Les mois suivants n’ont pas été envoyés.` : `<br>Refusé par le panel pour ${esc(frMoisLib(ko[0].mois))} : ${esc(ko[0].erreur || 'sans réponse')}. Les mois suivants n’ont pas été envoyés.`) : ''}
         ${absents.length ? `<br><span class="wa">Pas encore visible au panel : ${absents.map(x => esc(MOIS[+x.mois.slice(5, 7) - 1])).join(', ')}.</span>` : ''}
         ${R.lot && R.annulable ? `<button type="button" class="db-btn" data-fran="${esc(R.lot)}"${S.frAnn ? ' disabled' : ''}>${S.frAnn === R.lot ? 'Annulation…' : 'Annuler cet ajout'}</button>` : ''}</div>`;
     }
     const AR = S.frAnnR && S.frAnnR.shop === S.shop ? S.frAnnR : null;
     if (AR) {
-      h += `<div class="fx-aj-res${(AR.refus || []).length || (AR.sansId || []).length ? ' ko' : ''}">Ajout annulé : ${(AR.annules || []).length} mois supprimé${(AR.annules || []).length > 1 ? 's' : ''} au panel.${(AR.refus || []).length ? ' Refusé pour ' + esc(frMoisLib(AR.refus[0].mois)) + ' : ' + esc(AR.refus[0].erreur || '') + '.' : ''}${(AR.sansId || []).length ? ' ' + AR.sansId.length + ' mois introuvable' + (AR.sansId.length > 1 ? 's' : '') + ' au panel (déjà supprimé' + (AR.sansId.length > 1 ? 's' : '') + ' ?).' : ''}</div>`;
+      h += `<div class="fx-aj-res${(AR.refus || []).length || (AR.sansId || []).length ? ' ko' : ''}">Ajout annulé : ${(AR.annules || []).length} mois supprimé${(AR.annules || []).length > 1 ? 's' : ''} au panel.${(AR.refus || []).length ? (AR.refus[0].incertain ? ' Pas de réponse pour ' + esc(frMoisLib(AR.refus[0].mois)) + ' : issue incertaine, relisez le mois.' : ' Refusé pour ' + esc(frMoisLib(AR.refus[0].mois)) + ' : ' + esc(AR.refus[0].erreur || '') + '.') : ''}${(AR.sansId || []).length ? ' ' + AR.sansId.length + ' mois introuvable' + (AR.sansId.length > 1 ? 's' : '') + ' au panel (déjà supprimé' + (AR.sansId.length > 1 ? 's' : '') + ' ?).' : ''}</div>`;
     }
     const A = (D.ajouts || []).filter(a => !R || a.lot !== R.lot);
     if (A.length) {
@@ -7951,24 +7979,37 @@
     Object.keys(S.res).forEach(c => { delete S.res[c]; }); lireAux('jourM|' + S.date, '/exploitation/jour?date=' + S.date, true);
     lireAux(cleFR(), cheminFR(), true);
   }
+  /** Un refus de l'ajout ou de l'annulation : le message ; le compte du magasin à (re)connecter ; sans réponse, relire. */
+  function frErreur(e, M) {
+    const j = e.corps || {};
+    S.err.frAj = j.error || e.message; S.frAjCx = !!(j.refus || j.magasinExpire);
+    if (j.magasinExpire && window.DashTfb && window.DashTfb.oublier) { window.DashTfb.oublier(S.shop); }
+    if (j.incertain) { frRelire(M); }
+  }
   function frEnvoyer() {
     const F = frForm(), D = S.aux[cleFR()] || {};
     if (S.frEnv || frManque(F, D)) { return; }
     const M = frMoisAjout(F);
-    if (M.length > 1 && !window.confirm(`Créer « ${F.nom.trim()} » au panel pour ${M.length} mois (${frPlage(M[0], M[M.length - 1])}) ?`)) { return; }
-    S.frEnv = true; delete S.err.frAj; S.frR = null; S.frAnnR = null; rendre();
-    ecrire('/exploitation/frais/ajout', { shop: S.shop, nom: F.nom.trim(), type: F.type || null, montant: frMontant(F), base: F.base, mois: F.mois, jour: frJour(F), repeter: F.repeter, tva: F.tva, taux: F.tva === null ? null : F.taux })
-      .then(r => { S.frR = Object.assign({ shop: S.shop }, r); if (r.crees) { S.frF = null; frRelire(M); } })
-      .catch(e => { S.err.frAj = e.message; })
-      .finally(() => { S.frEnv = false; rendre(); });
+    (M.length > 1 ? frConfirmer({ titre: `Créer « ${F.nom.trim()} » au panel pour ${M.length} mois ?`, texte: `${frPlage(M[0], M[M.length - 1])}, une ligne par mois.`, bouton: frBouton(F) }) : Promise.resolve(true)).then(oui => {
+      if (!oui || S.frEnv) { return; }
+      S.frEnv = true; delete S.err.frAj; S.frAjCx = false; S.frR = null; S.frAnnR = null; rendre();
+      // Avec le compte TF Buddy du magasin (en-tête X-TFB-Jeton), lui seul (05/12/2026, audit complet, part 3, B5).
+      ecrireTfb('/exploitation/frais/ajout', { shop: S.shop, nom: F.nom.trim(), type: F.type || null, montant: frMontant(F), base: F.base, mois: F.mois, jour: frJour(F), repeter: F.repeter, tva: F.tva, taux: F.tva === null ? null : F.taux })
+        .then(r => { S.frR = Object.assign({ shop: S.shop }, r); if (r.crees) { S.frF = null; } if (r.crees || r.incertain) { frRelire(M); } })
+        .catch(e => { frErreur(e, M); })
+        .finally(() => { S.frEnv = false; rendre(); });
+    });
   }
   function frAnnuler(lot) {
-    if (S.frAnn || !window.confirm('Supprimer au panel les lignes créées par cet ajout ?')) { return; }
-    S.frAnn = lot; delete S.err.frAj; S.frAnnR = null; rendre();
-    ecrire('/exploitation/frais/annuler', { shop: S.shop, lot: lot })
-      .then(r => { if (S.frR && S.frR.lot === lot) { S.frR = null; } S.frAnnR = Object.assign({ shop: S.shop }, r); frRelire(r.annules); })
-      .catch(e => { S.err.frAj = e.message; })
-      .finally(() => { S.frAnn = null; rendre(); });
+    if (S.frAnn) { return; }
+    frConfirmer({ titre: 'Annuler cet ajout ?', texte: 'Les lignes qu’il a créées au panel y sont supprimées.', bouton: 'Supprimer au panel', danger: true }).then(oui => {
+      if (!oui || S.frAnn) { return; }
+      S.frAnn = lot; delete S.err.frAj; S.frAjCx = false; S.frAnnR = null; rendre();
+      ecrireTfb('/exploitation/frais/annuler', { shop: S.shop, lot: lot })
+        .then(r => { if (S.frR && S.frR.lot === lot) { S.frR = null; } S.frAnnR = Object.assign({ shop: S.shop }, r); frRelire(r.annules); })
+        .catch(e => { frErreur(e, []); })
+        .finally(() => { S.frAnn = null; rendre(); });
+    });
   }
   function frBrancherAjout() {
     if (!$.querySelector('.fx-aj')) { return; }
@@ -7977,7 +8018,7 @@
     const maj = () => {
       const D = S.aux[cleFR()] || {}, ap = document.getElementById('fx-aj-ap'), b = $.querySelector('[data-fraj]');
       if (ap) { ap.textContent = frApercu(F, D); }
-      if (b && !S.frEnv) { b.disabled = !!frManque(F, D); b.textContent = frBouton(F); }
+      if (b && !S.frEnv) { b.disabled = !!frManque(F, D) || !frCx(); b.textContent = frBouton(F); }
     };
     $.querySelectorAll('[data-frin]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
       const k = el.dataset.frin;
@@ -7995,6 +8036,7 @@
     }));
     $.querySelectorAll('[data-fraj]').forEach(b => b.addEventListener('click', frEnvoyer));
     $.querySelectorAll('[data-fran]').forEach(b => b.addEventListener('click', () => frAnnuler(b.dataset.fran)));
+    $.querySelectorAll('[data-frcx]').forEach(b => b.addEventListener('click', () => { if (window.DashTfb) { window.DashTfb.ouvrir(S.shop, API, () => { delete S.err.frAj; S.frAjCx = false; rendre(); }); } }));
   }
   /* --- Le rail (15/11/2026, maquette docs/maquettes/rail-franchise, « le vrai dashboard avec un rail à côté ») ------------
    * Au bureau (1 024 px et plus), hors cadre : l'en-tête et la rangée d'onglets cèdent la place à un rail à gauche (le §8
@@ -8981,6 +9023,9 @@
       // La production se pilote sur ordinateur (demande du 03/10/2026) : pas d'écran au téléphone.
       // Produits, Boutique en ligne et Redevances (04/12/2026, variante A de docs/maquettes/telephone-pwa) : en lecture,
       // ouverts depuis « Plus » ; seul « Payer par carte » des redevances agit.
+      // Les Réglages TF Buddy restent à l'ordinateur (règle du téléphone) : le téléphone le dit, au lieu d'ouvrir la journée
+      // sans rien dire (05/12/2026, audit complet, part 9, A4).
+      if (S.vue === 'reglages') { $.innerHTML = mbEntete({ boutons: 'aucun', sous: 'Réglages TF Buddy' }) + '<div class="mb-sc"><div style="flex:1 0 auto;padding:12px"><p class="muted">Les réglages se font à l’ordinateur.</p></div></div>' + mbOnglets(); $.classList.add('mob'); brancher(); return; }
       if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'stock', 'assistance', 'produits', 'boutique', 'redevances'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
       // Le coffre-fort et Formations et suivi (22/11/2026) : la même page qu'au bureau, en une colonne, sous l'en-tête du téléphone.
       // L'Assistance (03/12/2026) : « ✉ Demande au bureau » du téléphone y mène (une seule voie vers le bureau).
@@ -9581,9 +9626,11 @@
     const p = A.plan || {};
     if (p.erreur) {
       // Au-dessus du maximum du réseau : la demande de le relever part au bureau (le helpdesk), d'un clic.
-      const D = A.demande, dem = p.bloque !== 'max' ? '' : (D && D.etat === 'fait' ? '' : `<button type="button" class="db-btn prim" data-fadapt="demander"${D && D.etat === 'envoi' ? ' disabled' : ''}>${D && D.etat === 'envoi' ? 'Envoi de la demande…' : (D && D.etat === 'erreur' ? 'Renvoyer la demande' : 'Demander au réseau de relever le maximum')}</button>`);
+      // Une demande restée sans réponse n'offre pas « Renvoyer » : elle a pu partir ; la phrase du serveur se lit telle quelle
+      // (05/12/2026, audit complet, part 9, B2).
+      const D = A.demande, dem = p.bloque !== 'max' || (D && D.incertain) ? '' : (D && D.etat === 'fait' ? '' : `<button type="button" class="db-btn prim" data-fadapt="demander"${D && D.etat === 'envoi' ? ' disabled' : ''}>${D && D.etat === 'envoi' ? 'Envoi de la demande…' : (D && D.etat === 'erreur' ? 'Renvoyer la demande' : 'Demander au réseau de relever le maximum')}</button>`);
       if (D && D.etat === 'fait') { return `<div class="fi-radapt fait ok"><span><b>Demande envoyée au réseau${D.ref ? ' (réf. ' + esc(D.ref) + ')' : ''}.</b> Votre consultant la reçoit ; la réponse arrive dans vos demandes. En attendant, le prix en caisse ne change pas.</span></div>`; }
-      return `<div class="fi-radapt fait ko"><span>${esc(p.texte || p.erreur)}${D && D.etat === 'erreur' ? ' La demande n’est pas partie : ' + esc(D.err || 'pas de réponse') + '.' : ''}</span>${dem}</div>`;
+      return `<div class="fi-radapt fait ko"><span>${esc(p.texte || p.erreur)}${D && D.etat === 'erreur' ? (/[.!?…]$/.test(D.err || '') ? ' ' + esc(D.err) : ' La demande n’est pas partie : ' + esc(D.err || 'pas de réponse') + '.') : ''}</span>${dem}</div>`;
     }
     // Sans le compte du magasin : l'aperçu se lit, rien ne s'écrit (le serveur le dit, `compte`).
     return `<div class="fi-radapt conf"><span>${esc(p.texte || '')}${p.magasin === false ? ` <span class="cai-att">${esc(p.compte || '')}</span>` : ''}</span>
@@ -9610,7 +9657,7 @@
       A.demande = { etat: 'envoi' }; ficheRendre();
       ecrire('/helpdesk/magasin', { shop: S.shop, domaine: 'sales', titre: ('Prix maximum à relever : ' + F.nom).slice(0, 190), description: desc })
         .then(r => { if (F.adapt !== A) { return; } A.demande = r && r.ok ? { etat: 'fait', ref: r.ref || '' } : { etat: 'erreur', err: (r && (r.error || r.erreur)) || 'refusée' }; })
-        .catch(x => { if (F.adapt === A) { A.demande = { etat: 'erreur', err: x.message }; } })
+        .catch(x => { if (F.adapt === A) { A.demande = { etat: 'erreur', err: x.message, incertain: /issue incertaine/.test(x.message || '') }; } })
         .finally(() => { if (S.fiche === F) { ficheRendre(); } });
       return;
     }
@@ -9801,7 +9848,9 @@
     box.querySelectorAll('[data-fong]').forEach(b => b.addEventListener('click', () => { S.fiche.onglet = +b.dataset.fong; S.fiche.tip = null; ficheRendre(); }));
     box.querySelectorAll('[data-fmois]').forEach(b => b.addEventListener('click', () => { S.fiche.mois = +b.dataset.fmois; ficheLire(); ficheRendre(); }));
     // Le prix de vente de l'onglet « Recette & marge » : tapé ou par pas de 5 centimes ; il recalcule la pièce.
-    const prixEnc = F.q > 0 && F.v != null ? F.v / F.q : null;
+    // Sans vente ce jour (fiche ouverte depuis Produits › Développement) : le prix HT du catalogue, comme ficheRecette ; jamais
+    // 0, que « + » et « − » menaient à 0,05 € (05/12/2026, audit complet, part 5, B3).
+    const prixEnc = F.q > 0 && F.v != null ? F.v / F.q : (F.p > 0 ? F.p : null);
     const simA = (v, saisie) => { S.fiche.simPrix = v > 0 && (prixEnc == null || Math.abs(v - prixEnc) >= 0.005) ? Math.round(v * 100) / 100 : null; if (saisie != null) { S.fiche.simSaisie = saisie; } else { delete S.fiche.simSaisie; } ficheRendre(); };
     const refocus = (sel, pos) => { const n = document.querySelector('#db-fiche ' + sel); if (n) { n.focus(); if (pos != null) { try { n.setSelectionRange(pos, pos); } catch (e) { /* champ sans sélection */ } } } };
     box.querySelectorAll('[data-fmat]').forEach(tr => {
@@ -9812,7 +9861,7 @@
     box.querySelectorAll('[data-fmatrelire]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); ficheLireMatiere(b.dataset.fmatrelire, true); ficheRendre(); }));
     box.querySelectorAll('[data-fsimx]').forEach(b => b.addEventListener('click', () => simA(null)));
     box.querySelectorAll('[data-fadapt]').forEach(b => b.addEventListener('click', () => ficheAdapterAgir(b.dataset.fadapt)));
-    box.querySelectorAll('[data-fsimpas]').forEach(b => b.addEventListener('click', () => { simA(Math.max(0.05, (S.fiche.simPrix != null ? S.fiche.simPrix : (prixEnc || 0)) + +b.dataset.fsimpas)); refocus(`[data-fsimpas="${b.dataset.fsimpas}"]`); }));
+    box.querySelectorAll('[data-fsimpas]').forEach(b => b.addEventListener('click', () => { const base = S.fiche.simPrix != null ? S.fiche.simPrix : prixEnc; if (base == null) { return; } simA(Math.max(0.05, base + +b.dataset.fsimpas)); refocus(`[data-fsimpas="${b.dataset.fsimpas}"]`); }));
     const inp = box.querySelector('[data-fsiminput]');
     if (inp) {
       const lire = () => parseFloat(String(inp.value).replace(/\s/g, '').replace(',', '.'));
@@ -9820,7 +9869,7 @@
       inp.addEventListener('blur', () => { if (ficheEnRendu || !inp.isConnected || !S.fiche) { return; } const v = lire(); simA(v > 0 ? v : (S.fiche.simPrix != null ? S.fiche.simPrix : prixEnc)); });
       inp.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
-        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = lire(); simA(Math.max(0.05, (v > 0 ? v : (prixEnc || 0)) + (e.key === 'ArrowUp' ? 0.05 : -0.05))); refocus('[data-fsiminput]'); const n = document.querySelector('#db-fiche [data-fsiminput]'); if (n) { n.select(); } }
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = lire(), base = v > 0 ? v : prixEnc; if (base == null) { return; } simA(Math.max(0.05, base + (e.key === 'ArrowUp' ? 0.05 : -0.05))); refocus('[data-fsiminput]'); const n = document.querySelector('#db-fiche [data-fsiminput]'); if (n) { n.select(); } }
       });
     }
     ficheEnRendu = false;
@@ -11245,7 +11294,8 @@
     const R = rcForm(), F = rcRefs(); if (!F) { return ''; }
     const q = rcNorm(R.q).trim();
     if (q.length < 2) { return ''; }
-    const M = (F.matieres || []).filter(m => rcNorm(m.nom).includes(q) || String(m.sku).startsWith(q)).slice(0, 7);
+    // Le SKU trouvé entier ou en partie, quelle que soit la casse (« S11-213 », « s11 », « 213 ») (05/12/2026, audit complet, part 7, B8).
+    const M = (F.matieres || []).filter(m => rcNorm(m.nom).includes(q) || rcNorm(m.sku).includes(q)).slice(0, 7);
     if (!M.length) { return `<div class="vide">Aucun produit ne contient « ${esc(R.q)} ».</div>`; }
     return M.map(m => `<button data-rcmat="${esc(m.id)}"><span>${esc(m.nom)}</span><small>${esc(rcFournNom(F, m.fournisseur))} · SKU ${esc(m.sku)}${m.unite ? ' · ' + esc(m.unite) : ''}</small></button>`).join('');
   }
@@ -11286,7 +11336,7 @@
   function rcValeur(F, R) {
     const m = F ? rcMatiere(F, R) : null, q = rcQte(R);
     if (!m || !q || m.prix == null) { return ''; }
-    return `${nf(q, q % 1 ? 2 : 0)} × ${fU(m.prix)} = <b>${fE(q * m.prix)}</b>`;
+    return `${nf(q, q % 1 ? 2 : 0)} × ${fU(m.prix)} = <b>${fU(q * m.prix)}</b>`;   // au centime, comme le prix (05/12/2026, audit complet, part 7, B16)
   }
   function rcBoutonEnvoi(F, R) {
     const manque = F ? rcManque(F, R) : 'Lecture des produits…';
@@ -11300,15 +11350,15 @@
     let h = '';
     const f = S.rcFait;
     if (f) {
-      h += `<div class="rc-fait"><span class="rond">✓</span><div><b>Envoyée à ${esc(f.fournisseur)}</b><small>${esc(f.nom)} · ${nf(f.qte, f.qte % 1 ? 2 : 0)}${f.unite ? ' ' + esc(f.unite) : ''} · ${f.photos ? rcPl(f.photos, 'photo') : 'sans photo'}${f.id ? ' · n° ' + f.id : ''}</small></div><button data-rcfaitx="1" aria-label="Fermer">✕</button></div>`;
+      h += `<div class="rc-fait"><span class="rond">${RC_ICO.ok}</span><div><b>Envoyée à ${esc(f.fournisseur)}</b><small>${esc(f.nom)} · ${nf(f.qte, f.qte % 1 ? 2 : 0)}${f.unite ? ' ' + esc(f.unite) : ''} · ${f.photos ? rcPl(f.photos, 'photo') : 'sans photo'}${f.id ? ' · n° ' + f.id : ''}</small></div><button data-rcfaitx="1" aria-label="Fermer">${RC_ICO.x}</button></div>`;
     }
     // 1. La photo : un seul bouton, l'appareil s'ouvre.
     const P = R.photos, plein = P.length + R.traite >= RC_MAX;
     h += '<div class="rc-champ"><label>La photo <em>obligatoire</em></label>';
     if (P.length || R.traite) {
-      h += `<div class="rc-photos">${P.map((p, i) => `<div class="ph"><img src="${p.url}" alt=""><button data-rcsuppr="${i}" aria-label="Retirer la photo">✕</button></div>`).join('')}`
+      h += `<div class="rc-photos">${P.map((p, i) => `<div class="ph"><img src="${p.url}" alt=""><button data-rcsuppr="${i}" aria-label="Retirer la photo">${RC_ICO.x}</button></div>`).join('')}`
         + (R.traite ? '<div class="ph att"><span>…</span></div>' : '')
-        + (plein ? '' : '<button class="plus" data-rcphoto="1" aria-label="Une autre photo"><b>＋</b>Une autre</button>') + '</div>';
+        + (plein ? '' : '<button class="plus" data-rcphoto="1" aria-label="Une autre photo"><b>' + RC_ICO.plus + '</b>Une autre</button>') + '</div>';
     } else {
       h += '<button class="rc-prise" data-rcphoto="1"><span>Prendre la photo</span></button>';
       const ko = rcLignes().filter(l => l.statut === 'REJECTED' && !l.pj && !(l.photos || []).length && !l.texte);
@@ -11324,7 +11374,7 @@
     // produit est choisi une fois, puis reconnu.
     const saisie = mode === 'saisie' || (sc && sc.etat === 'inconnu');
     if (!mSel) {
-      h += `<div class="rc-mode" role="tablist">${[['scan', RC_CODEBARRE + '<span>Scanner</span>'], ['saisie', '<b aria-hidden="true">⌨</b><span>Saisir</span>']]
+      h += `<div class="rc-mode" role="tablist">${[['scan', RC_CODEBARRE + '<span>Scanner</span>'], ['saisie', '<b aria-hidden="true">' + RC_ICO.clavier + '</b><span>Saisir</span>']]
         .map(o => `<button role="tab" aria-selected="${mode === o[0]}" data-rcmode="${o[0]}" class="${mode === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div>`;
       if (mode === 'scan') {
         h += `<button class="rc-scan" data-rcscan="1"${sc && sc.etat === 'lecture' ? ' disabled' : ''}>${RC_CODEBARRE}<span>${sc && sc.etat === 'lecture' ? 'Lecture du code-barres…' : 'Scanner l’étiquette'}</span></button>`;
@@ -11345,7 +11395,7 @@
       const m = mSel;
       if (m) {
         const L = rcLivraisons(F, m), liv = rcLivraison(F, R);
-        h += `<div class="rc-choix"><div><b>${esc(m.nom)}</b><small>${esc(rcFournNom(F, m.fournisseur))} · SKU ${esc(m.sku)}${m.unite ? ' · ' + esc(m.unite) : ''}</small></div><button data-rcmatx="1" aria-label="Changer de produit">✕</button></div>`;
+        h += `<div class="rc-choix"><div><b>${esc(m.nom)}</b><small>${esc(rcFournNom(F, m.fournisseur))} · SKU ${esc(m.sku)}${m.unite ? ' · ' + esc(m.unite) : ''}</small></div><button data-rcmatx="1" aria-label="Changer de produit">${RC_ICO.x}</button></div>`;
         const et = rcEtiquette(sc);
         if (sc && sc.code && (sc.etat === 'ok' || sc.etat === 'appris')) {
           h += `<div class="rc-scanmsg ok">${RC_CODEBARRE}<span>${sc.etat === 'appris' ? 'Code retenu : reconnu au prochain scan' : 'Reconnu par le code-barres'}${et ? ' · ' + esc(et) : ''}</span></div>`;
@@ -11364,7 +11414,7 @@
     h += '</div>';
     // 3. Combien.
     const mu = F ? rcMatiere(F, R) : null;
-    h += `<div class="rc-champ"><label for="rc-qte">Combien${mu && mu.unite ? ' · en ' + esc(mu.unite) : ''}</label><div class="rc-ql"><div class="rc-qte"><button data-rcpas="-1" aria-label="Un de moins">−</button><input id="rc-qte" data-rcqte="1" inputmode="decimal" autocomplete="off" value="${esc(R.qte)}"><button data-rcpas="1" aria-label="Un de plus">＋</button></div><span id="rc-valeur" class="rc-val">${rcValeur(F, R)}</span></div><div id="rc-max" class="rc-max">${F ? rcMaxTexte(F, R) : ''}</div></div>`;
+    h += `<div class="rc-champ"><label for="rc-qte">Combien${mu && mu.unite ? ' · en ' + esc(mu.unite) : ''}</label><div class="rc-ql"><div class="rc-qte"><button data-rcpas="-1" aria-label="Un de moins">${RC_ICO.moins}</button><input id="rc-qte" data-rcqte="1" inputmode="decimal" autocomplete="off" value="${esc(R.qte)}"><button data-rcpas="1" aria-label="Un de plus">${RC_ICO.plus}</button></div><span id="rc-valeur" class="rc-val">${rcValeur(F, R)}</span></div><div id="rc-max" class="rc-max">${F ? rcMaxTexte(F, R) : ''}</div></div>`;
     // 4. Le problème.
     const motifs = F && F.motifs && F.motifs.length ? F.motifs : Object.keys(RC_MOTIFS).map(k => ({ code: k, nom: RC_MOTIFS[k] }));
     h += `<div class="rc-champ"><label>Le problème</label><div class="rc-puces">${motifs.map(x => `<button data-rcmotif="${esc(x.code)}" class="${R.motif === x.code ? 'on' : ''}">${esc(RC_MOTIFS[x.code] || x.nom)}</button>`).join('')}</div></div>`;
@@ -11470,6 +11520,11 @@
    * SKU du fournisseur quand le code le porte, sinon par ce que le cockpit a
    * appris au premier scan (POST /fournisseurs/matiere-code). */
   const RC_CODEBARRE = '<svg viewBox="0 0 24 24" width="20" height="16" fill="currentColor" aria-hidden="true"><rect x="2" y="4" width="2" height="16"/><rect x="5.5" y="4" width="1" height="16"/><rect x="8" y="4" width="2" height="16"/><rect x="11.5" y="4" width="1" height="16"/><rect x="14" y="4" width="3" height="16"/><rect x="18.5" y="4" width="1" height="16"/><rect x="21" y="4" width="1.5" height="16"/></svg>';
+  // Les icônes linéaires des réclamations (DESIGN_SYSTEM §8.4) à la place des glyphes ✓ ✕ ＋ − et du clavier, qui passait en
+  // emoji rouge au téléphone (05/12/2026, audit complet, part 7, D3).
+  const RC_SVG = (d, t) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const RC_ICO = { ok: RC_SVG('M20 6L9 17l-5-5', 16), x: RC_SVG('M18 6L6 18M6 6l12 12', 14), plus: RC_SVG('M12 5v14M5 12h14', 18), moins: RC_SVG('M5 12h14', 18),
+    clavier: RC_SVG('M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10', 20) };
   const RC_ZX = '../assets/vendor/zxing/';
   const RC_FORMATS = ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E', 'Code128', 'Code39', 'ITF', 'DataBar', 'DataBarExpanded', 'DataMatrix', 'QRCode'];
   let rcZx = null, rcFichierScan = null;
@@ -11521,7 +11576,7 @@
     el.className = 'rc-direct';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Scanner le code-barres');
     el.innerHTML = '<video playsinline muted autoplay></video><div class="vise"><i></i></div>'
-      + '<div class="hd"><span>Visez le code-barres de l’étiquette</span><button data-x aria-label="Fermer">✕</button></div>'
+      + '<div class="hd"><span>Visez le code-barres de l’étiquette</span><button data-x aria-label="Fermer">' + RC_ICO.x + '</button></div>'
       + '<div class="msg">Démarrage de la caméra…</div>'
       + '<div class="pied"><button data-torche hidden>Lampe</button><button data-photo disabled>Prendre en photo</button></div>';
     document.body.appendChild(el);
