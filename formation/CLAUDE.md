@@ -10,6 +10,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `formation/tools/formation/` (à lancer depuis `formation/`).
 - **Lu par les autres domaines** : `GET /formation/ref`, `/formation/v25`, `/formation/referentiel`,
   `/formation/procedure` (jeton de service pour les autres portails).
+- **Le catalogue lu par un magasin** (05/12/2026 ; le dashboard y mène : Formations et suivi › Manuels à feuilleter) : quand
+  la session est exigée, un magasin lit `GET /formation/sop/liste`, `/formation/sop/fiche/{id}`, `/formation/ref` et
+  `/formation/v25` (`ACCES_FRANCHISE_LECTURE`, GET seulement) et reçoit sa vue (`foPourMagasin`, `src/sop.php`) : le
+  contenu publié — ni brouillon, ni versions, ni source, ni auteur, ni progression du réseau, ni manques du référentiel.
+  Une lecture de plus ouverte aux magasins passe par cette règle. Tests : `php formation/bin/tests_manuels_magasin.php`.
 - **Médiathèque** (23/11/2026, refaite le 26/11 : sections du rail, pages, onglets, titres, recherche) : le catalogue des
   manuels (`public/formation/catalogue/`, `#/videos`, `#/videos/<page>`) range les vidéos d'instruction du dashboard
   magasin, lues dans leur registre `panel/public/dashboard/videos/videos.json` (fichier public, à l'adresse du cockpit) :
@@ -44,4 +49,4 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   service) et fait passer l'examen dans l'application du candidat. Rien n'entre dans un examen sans validation ici.
   Contrat : `shared/docs/contrat-api.md` § Formation · Examens théoriques.
 - **Tests** : `php formation/bin/tests_formation.php`, `php formation/bin/tests_manuel_chiffres.php`, `php formation/bin/tests_mediatheque.php`,
-  `php formation/bin/tests_equipe_ia.php` (il lance le vrai code de Troop sur une base neuve).
+  `php formation/bin/tests_manuels_magasin.php`, `php formation/bin/tests_equipe_ia.php` (il lance le vrai code de Troop sur une base neuve).

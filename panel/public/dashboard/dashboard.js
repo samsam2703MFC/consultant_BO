@@ -41,7 +41,7 @@
     // l'onglet des Réclamations (Produits, ou Hors produit : ?rc=hors).
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
-    caiN: null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'efficacite', 'objectifs', 'reseau'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    caiN: null, fcOng: q.get('fo') === 'manuels' ? 'manuels' : null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'efficacite', 'objectifs', 'reseau'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
     rptJ: RPT_J, rptM: RPT_M, rptDepart: RPT_J || RPT_M ? { date: RPT_J, mois: RPT_M } : null,
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
     mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
@@ -357,6 +357,8 @@
     // Un agent de l'Assistant IA envoie droit sur un onglet des Réseaux sociaux (« Créer un post », 04/12/2026) : dit une fois à reseaux.js.
     if (vue === 'social') { S.rxPage = intention && intention.onglet ? intention.onglet : null; S.intention = null; }
     if (vue === 'assistance') { S.asOng = intention && intention.onglet ? intention.onglet : null; }
+    // Formations et suivi › Manuels à feuilleter (05/12/2026) : la case « Aller à une page… » y mène.
+    if (vue === 'formation') { S.fcOng = intention && intention.onglet === 'manuels' ? 'manuels' : null; S.intention = null; }
     if (vue === 'reglages') { S.rgOng = intention && intention.onglet ? intention.onglet : null; }
     if (vue === 'marketing') { S.mkLocales = !!(intention && intention.onglet === 'campagnes'); }
     if (vue === 'catalogue') { S.ctOng = intention && intention.onglet === 'supports' ? 'supports' : 'catalogue'; }
@@ -379,6 +381,7 @@
     if (S.vue === 'rapports' && S.rptM) { u.searchParams.set('rm', S.rptM); } else { u.searchParams.delete('rm'); }
     if (S.vue === 'boutique' && S.btqOng) { u.searchParams.set('bo', S.btqOng); } else { u.searchParams.delete('bo'); }
     if (S.vue === 'assistance' && S.asOng) { u.searchParams.set('as', S.asOng); } else { u.searchParams.delete('as'); }
+    if (S.vue === 'formation' && S.fcOng) { u.searchParams.set('fo', S.fcOng); } else { u.searchParams.delete('fo'); }
     if (S.vue === 'reglages' && S.rgOng) { u.searchParams.set('rg', S.rgOng); } else { u.searchParams.delete('rg'); }
     u.searchParams.delete('abo'); u.searchParams.delete('session_id');
     u.searchParams.delete('stripe');
@@ -8156,13 +8159,15 @@
     iaOuvrir('a');
     if (q) { iaDemander(q, 'a', origine || 'tuile'); }
   }
-  /** Le module « Formations et suivi » dans l'élément `id` (?fc= ouvre une formation : le lien des Nouveautés). */
+  /** Le module « Formations et suivi » dans l'élément `id` (?fc= ouvre une formation : le lien des Nouveautés ;
+   *  ?fo=manuels : l'onglet « Manuels à feuilleter », 05/12/2026). */
   function fcMonter(id) {
     const p = document.getElementById(id);
     if (!p) { return; }
     if (!window.DashFormation) { p.innerHTML = '<div class="db-err">Le module de formation n’a pas été chargé.</div>'; return; }
     const fc = new URLSearchParams(location.search).get('fc');
-    const el = window.DashFormation.racine(S.shop, { apiBase: API, aller: allerVers, professeur: fcProfesseur, portrait: iaConnu('formateur'), fc: fc ? +fc : null });
+    const el = window.DashFormation.racine(S.shop, { apiBase: API, aller: allerVers, professeur: fcProfesseur, portrait: iaConnu('formateur'), fc: fc ? +fc : null, onglet: S.fcOng || 'formation',
+      onOnglet: o => { const k = o === 'manuels' ? 'manuels' : null; if (S.vue === 'formation' && S.fcOng !== k) { S.fcOng = k; urlMaj(); } } });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
   }
   /** Mon équipe (23/11/2026) : le module dans l'élément `id` ; « Demander au bureau » ouvre la demande au bureau. */
@@ -8468,6 +8473,7 @@
     ['catalogue', 'supports', 'Supports marketing'],
     ['social', 'publier', 'Créer un post'], ['social', 'calendrier', 'Calendrier'], ['social', 'commentaires', 'Commentaires'], ['social', 'messages', 'Messages privés'],
     ['social', 'avis-google', 'Avis Google'], ['social', 'operations', 'Publicités et opérations'], ['social', 'instagram', 'Grille Instagram'],
+    ['formation', 'manuels', 'Manuels à feuilleter'],
     ['assistance', 'demandes', 'Mes demandes'], ['assistance', 'reseau', 'Demandes au réseau'], ['assistance', 'consultants', 'Consultants'],
     ['assistance', 'reunions', 'Réunions'], ['assistance', 'savoir', 'Base de connaissance'],
     ['reglages', 'appareils', 'Appareils'], ['reglages', 'etiquettes', 'Imprimante d’étiquettes'], ['reglages', 'vente', 'Paramètres de vente'],

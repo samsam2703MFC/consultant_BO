@@ -590,3 +590,4 @@
 2026-12-05T09:46:40Z Formation : le manuel « L'équipe IA » (7e manuel du catalogue, FR et NL, lu dans le réglage des agents : GET /formation/equipe-ia, op « manuel » de Troop), page 9 du dépliant
 2026-12-05T10:06:27Z Troop : le libellé d'une question dit au magasin ne finit plus par « et ? » (manuel « L'équipe IA », Assistant IA du dashboard)
 2026-12-05T10:16:43Z Audit Google de Trooper : GET /visibilite au jeton de service (sans le connecteur), relecture des fiches chaque lundi à 06:40, op audit_google de Troop (outil rendre_audit)
+2026-12-05T10:57:38Z Dashboard magasin › Formations et suivi : l'onglet « Manuels à feuilleter » (les sept couvertures du catalogue, « Feuilleter » et « PDF », ?fo=manuels, dans « Aller à une page… ») ; le catalogue lu par une session de magasin, en lecture seule (ACCES_FRANCHISE_LECTURE, vue du magasin sans brouillon) (panel/public/dashboard/formation.js, shared/src/acces.php, formation/src/sop.php)

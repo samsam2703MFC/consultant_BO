@@ -65,6 +65,16 @@ const ACCES_FRANCHISE = ['/exploitation', '/ventes', '/fidelite', '/analyse', '/
     // aucune donnée d'un magasin. L'écriture des traductions (PUT …/textes) revérifie le siège (eiaSiege).
     '/formation/equipe-ia'];
 
+/**
+ * Les lectures du catalogue des manuels (05/12/2026, dashboard › Formations et suivi › « Manuels à feuilleter ») :
+ * ouvertes aux magasins en GET SEULEMENT, chemin entier — ces chemins portent aussi les écritures du siège
+ * (PUT /formation/sop/fiche/{id}, PUT /formation/ref/…), qu'un préfixe d'ACCES_FRANCHISE ouvrirait avec elles. Chaque
+ * route rend au magasin sa vue (formation/src/sop.php, foPourMagasin) : le contenu publié, ni brouillon, ni versions,
+ * ni suivi du réseau. Le PDF d'un document, ses versions, les compétences par magasin et le référentiel du panel
+ * restent au siège. Tests : php formation/bin/tests_manuels_magasin.php.
+ */
+const ACCES_FRANCHISE_LECTURE = ['#^/formation/sop/liste\z#', '#^/formation/sop/fiche/[\w-]{1,32}\z#', '#^/formation/ref\z#', '#^/formation/v25\z#'];
+
 /** Les paramètres qui désignent un magasin, dans l'adresse ou dans le corps JSON. */
 const ACCES_CLES_MAGASIN = ['shop', 'shops', 'shopId', 'shop_id', 'magasin', 'magasins', 'magasinId'];
 
@@ -318,10 +328,16 @@ function accesMagasinsDemandes(): array
     return array_values(array_unique($vals));
 }
 
-/** La route est-elle un écran de magasin (ACCES_FRANCHISE) ? */
-function accesRouteFranchise(string $path): bool
+/**
+ * La route est-elle un écran de magasin (ACCES_FRANCHISE) ? Avec la méthode, et pour un GET seulement, les lectures
+ * d'ACCES_FRANCHISE_LECTURE aussi ; sans méthode dite, elles restent fermées.
+ */
+function accesRouteFranchise(string $path, ?string $method = null): bool
 {
     foreach (ACCES_FRANCHISE as $p) { if ($path === $p || str_starts_with($path, $p . '/')) { return true; } }
+    if ($method === 'GET') {
+        foreach (ACCES_FRANCHISE_LECTURE as $re) { if (preg_match($re, $path) === 1) { return true; } }
+    }
     return false;
 }
 
@@ -360,7 +376,7 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
     $id = accesIdentite();
     if ($id === null) { return [401, ['error' => 'auth', 'connexion' => 'acces', 'message' => 'Connectez-vous : mot de passe du siège ou code du magasin.']]; }
     if ($id['role'] === 'siege') { return null; }
-    if (!accesRouteFranchise($path)) {
+    if (!accesRouteFranchise($path, $method)) {
         return [403, ['error' => 'acces', 'message' => 'Cet écran est réservé au siège.']];
     }
     foreach (accesMagasinsDemandes() as $s) {

@@ -393,9 +393,12 @@ function rfSopPourPersonne(array $sop, array $p): bool
  */
 function ep_rf_ref(): array
 {
-    $detail = !empty($_GET['detail']);
+    // Un magasin (05/12/2026, le catalogue des manuels ; foPourMagasin de sop.php) : le référentiel publié — ni le
+    // détail de l'atelier, ni les brouillons, ni les manques, ni l'adresse du CRM.
+    $magasin = function_exists('foPourMagasin') && foPourMagasin();
+    $detail = !$magasin && !empty($_GET['detail']);
     $v = rfV25();
-    $sops = Db::rows('SELECT * FROM for_sop ORDER BY dossier, ordre, id');
+    $sops = Db::rows('SELECT * FROM for_sop' . ($magasin ? " WHERE statut <> 'brouillon' AND (type <> 'FC' OR statut = 'publiee')" : '') . ' ORDER BY dossier, ordre, id');
     $corr = rfCorrespLignes();
     $standards = [];
     $parComp = [];
@@ -449,13 +452,13 @@ function ep_rf_ref(): array
         'formations' => $formations,
         'competences' => $competences,
         'plans' => array_map(static fn ($p) => ['code' => (string) $p['code'], 'fr' => (string) $p['nom']], $v['plans']),
-        'manques' => [
+        'manques' => $magasin ? ['competencesSansStandard' => [], 'standardsSansCompetence' => [], 'standardsSansSouscat' => []] : [
             'competencesSansStandard' => $sansStd,
             'standardsSansCompetence' => array_values(array_map(static fn ($s) => $s['id'], array_filter($standards, static fn ($s) => $s['competences'] === []))),
             'standardsSansSouscat' => array_values(array_map(static fn ($s) => $s['id'], array_filter($standards, static fn ($s) => $s['souscat'] === null))),
         ],
         'formationUrl' => rfFormationUrl(),
-        'crmUrl' => rfCrmUrl(),
+        'crmUrl' => $magasin ? null : rfCrmUrl(),
     ];
     if ($detail) {
         $out['checklistsConnues'] = rfChecklistsV25();
