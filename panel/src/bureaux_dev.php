@@ -16,6 +16,10 @@ declare(strict_types=1);
  * Le BUREAU, lui, ne se crée qu'à la validation : ses routes (/panel/shops/{s}/offices) n'ouvrent qu'au compte TF Buddy
  * du magasin, connecté dans le dashboard (tfb_magasin.php) — une page publique n'en a pas. Valider crée le bureau
  * (onboard, statut « active » ou « pending »), avec la société, le contact, le site, et relie la personne (members).
+ * Deux comptes pour la société (05/12/2026, décision 20 de l'audit complet) : la demande (questionnaire public, sans
+ * session du magasin) la crée avec les comptes du cockpit (bdvSociete) ; à la validation, une société qui manque encore
+ * se crée avec le compte du magasin seul, par les routes B2B du panel TF Buddy (bdvSocieteMagasin : vat-lookup, puis
+ * b2b/clients avec le seul numéro de TVA, VIES remplit le reste).
  *
  *   GET  /bureau-questionnaire/{jeton}                  PUBLIC : le questionnaire (magasin, titre, message, bon)
  *   POST /bureau-questionnaire/{jeton}                  PUBLIC : une réponse → {ok, bon: {code, texte} | null}
@@ -318,6 +322,70 @@ function bdvSociete(string $shop, array $d): array
         'email' => ($d['emailFact'] ?? '') ?: $d['email'], 'phone' => $d['tel']], static fn ($v) => $v !== ''));
     $id = $r['code'] >= 200 && $r['code'] < 300 ? bdvIdClient($r['corps']) : null;
     return [$id, $id === null ? 'société non créée dans TF Buddy : ' . pclMotif($r) : null];
+}
+
+/** Une réponse de TF Buddy sur la société : ses données (`data`, ou la réponse elle-même, comme le panel : ApiClient::post). */
+function bdvSocieteDonnees($corps): array
+{
+    if (!is_array($corps)) { return []; }
+    return is_array($corps['data'] ?? null) ? $corps['data'] : $corps;
+}
+
+/**
+ * Le numéro d'une société du magasin par sa TVA, lu là où le panel TF Buddy le lit : sa liste des entreprises
+ * (`GET /panel/shops/{s}/b2b/clients`, B2BClientRepository::getList ; `id` et `tax_number` de chaque ligne), avec le compte
+ * du magasin seul. Une lecture ; null si la liste ne se lit pas ou ne porte pas cette TVA.
+ */
+function bdvSocieteListe(int $shop, string $tva): ?int
+{
+    $net = static fn ($v): string => strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', is_scalar($v) ? (string) $v : ''));
+    $l = tfaMagasin('GET', '/panel/shops/' . $shop . '/b2b/clients?type=b2b&with_profile=1&limit=1000&offset=0');
+    if (!tfaOk($l)) { return null; }
+    foreach (pclItems($l['corps']) as $c) {
+        if (is_array($c) && $net($c['tax_number'] ?? '') === $net($tva) && is_numeric($c['id'] ?? null) && (int) $c['id'] > 0) { return (int) $c['id']; }
+    }
+    return null;
+}
+
+/**
+ * La société B2B d'une demande, à la validation (05/12/2026, décision 20 de l'audit complet, variante B) : le compte
+ * TF Buddy du magasin seul, par les routes B2B du panel (TFB-Panel, B2BClientRepository::vatLookup, ::createFromVat ;
+ * l'écran « Firmy B2B », views/b2b/clients/index.twig). À appeler après tfaBonMagasin. Seul le numéro de TVA part.
+ *   1. `POST …/b2b/clients/vat-lookup` (une lecture) : la société déjà là (`already_added`) rend son numéro, sans création ;
+ *   2. sinon `POST …/b2b/clients {vat_number}` : VIES remplit la société. « Déjà là » a deux formes, comme au panel :
+ *      `already_added` dans les données, ou le refus `CLIENT_ALREADY_EXISTS`.
+ * Le numéro se lit dans la réponse, sinon dans la liste des entreprises du magasin (bdvSocieteListe).
+ * Une création restée sans réponse : 504, issue incertaine, jamais rejouée ni reprise par un autre compte.
+ * → [id, null], ou [null, la réponse d'erreur à rendre].
+ */
+function bdvSocieteMagasin(int $shop, string $tva): array
+{
+    $base = '/panel/shops/' . $shop . '/b2b/clients';
+    $expire = static fn (): array => [null, tfaRefusMagasin('La session TF Buddy du magasin a expiré : reconnectez-vous, puis validez.') + ['magasinExpire' => true]];
+    $l = tfaMagasin('POST', $base . '/vat-lookup', ['vat_number' => $tva]);
+    if ($l !== null && (int) $l['code'] === 401) { return $expire(); }
+    $ld = tfaOk($l) ? bdvSocieteDonnees($l['corps']) : [];
+    if (!empty($ld['already_added']) && ($id = bdvIdClient($ld) ?? bdvSocieteListe($shop, $tva)) !== null) { return [$id, null]; }
+    [$ok, $r] = tfaEcrireMagasin('POST', $base, ['vat_number' => $tva]);
+    if ($ok) {
+        $id = bdvIdClient($r['corps']) ?? bdvSocieteListe($shop, $tva);
+        if ($id !== null) { return [$id, null]; }
+        http_response_code(502);
+        return [null, ['error' => 'TF Buddy a répondu sans rendre le numéro de la société : relisez les entreprises, puis validez.']];
+    }
+    if (!empty($r['incertain'])) {
+        http_response_code(504);
+        return [null, ['ok' => false, 'incertain' => true, 'error' => 'TF Buddy n’a pas répondu pour la société : issue incertaine. Relisez les entreprises avant de recommencer (rien n’est renvoyé d’ici).']];
+    }
+    if (!empty($r['magasinExpire'])) { return $expire(); }
+    if (tfaNomErreur($r) === 'CLIENT_ALREADY_EXISTS' || !empty(bdvSocieteDonnees($r['corps'] ?? null)['already_added'])) {
+        if (($id = bdvIdClient($r['corps'] ?? null) ?? bdvSocieteListe($shop, $tva)) !== null) { return [$id, null]; }
+        http_response_code(409);
+        return [null, ['error' => 'TF Buddy connaît déjà cette société, mais elle n’est pas dans les entreprises du magasin : ajoutez-la dans Clients › Entreprises, puis validez.']];
+    }
+    if (!empty($r['refus'])) { return [null, tfaRefusMagasin('La société se crée avec le compte TF Buddy du magasin, qui la refuse ici : vérifiez qu’il est celui de ce magasin, puis validez.')]; }
+    http_response_code(502);
+    return [null, ['error' => 'Société non créée dans TF Buddy : ' . pclMotif($r) . '.']];
 }
 
 /**
@@ -900,8 +968,8 @@ function bdvCorpsOnboard(array $d, string $nom, string $tva, int $societeId, str
 
 /**
  * Valider une demande : le bureau créé dans TF Buddy (POST /panel/shops/{s}/offices/onboard), avec la société (créée
- * ici si la TVA arrive à la validation), le contact, le site, puis la personne reliée (members). Le compte TF Buddy du
- * magasin doit être connecté : ces routes n'ouvrent qu'à lui.
+ * ici si la TVA arrive à la validation : bdvSocieteMagasin), le contact, le site, puis la personne reliée (members). Le
+ * compte TF Buddy du magasin doit être connecté : ces routes n'ouvrent qu'à lui, et lui seul écrit ici.
  */
 function wr_bureaux_dev_valider(): array
 {
@@ -920,8 +988,10 @@ function wr_bureaux_dev_valider(): array
     $societeId = $r['societe_id'] !== null ? (int) $r['societe_id'] : null;
     if ($societeId === null) {
         if ($tva === '') { http_response_code(422); return ['error' => 'TF Buddy demande une société B2B pour créer un bureau : donnez son numéro de TVA.']; }
-        [$societeId, $e] = bdvSociete($shop, ['tva' => $tva] + $d + ['societe' => '', 'adresse' => '', 'cp' => '', 'ville' => '', 'email' => '', 'tel' => '']);
-        if ($societeId === null) { http_response_code(502); return ['error' => ucfirst((string) $e) . '.']; }
+        // Décision 20 (audit complet du 05/12/2026) : la société avec le compte du magasin seul, par les routes B2B du panel ;
+        // le questionnaire public, lui, garde bdvSociete et les comptes du cockpit.
+        [$societeId, $x] = bdvSocieteMagasin((int) $shop, $tva);
+        if ($societeId === null) { return $x; }
         Db::exec('UPDATE panel_bureau_dev SET societe_id = ? WHERE id = ?', [$societeId, (int) $r['id']]);
     }
     $route = isset($b['route_id']) && (int) $b['route_id'] > 0 ? (int) $b['route_id'] : null;

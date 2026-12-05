@@ -1,5 +1,21 @@
 # 19 · Banc › Clients et Offres : le banc garde toutes les écritures
 
+**Codé le 05/12/2026 : variante A** (le banc seul, `panel/docs/maquettes/clients-panel/banc/` : `clients_sim.php:68`
+`bancCliUn`, `:75` `bancCliProfil`, `:82` `bancCliListe`, `:92` `bancCliCherche`, `:103` `bancCliCree`, les routes à
+`:153-196` ; `offres_sim.php:12` `bancOffNote`, `:21` `bancOffAvecClient` ; `factures_sim.php:347` ; `banc.php:362` ;
+`decisions-audit/08-offre-retrait-null/capturer.cjs:23`).
+
+- Le prototype tel quel. En plus : `bancCliEtat` (`clients_sim.php:53`) lit aussi un état écrit avant la décision
+  (sans `crees`, `profils`, `n`) ; dans `banc.php`, les réponses « fait » toutes prêtes des écritures sont retirées
+  (créer : ids 1999 et 2999 ; `PATCH /shops/3/clients/{id}` ; `/clients/{id}`).
+- Le journal `banc-offres-ecrit.json` est une liste ; `08-offre-retrait-null/capturer.cjs` en lit le dernier élément.
+- Tests : `php panel/bin/tests_clients.php` (9 vérifications « le banc : … », `:499`, dans un dossier temporaire à lui).
+- Capture : `capturer.cjs code` → `code.png` (9 relues sur 9), `code-offres.png`, `releve-code.json`.
+- Relancés sur ce banc, sans erreur : `08-offre-retrait-null`, `07-delai-paiement` (`code`), `reprise-clients`
+  (`capturer.cjs apres`, `capturer-lot4.cjs apres`), `offres-agent-commercial` (ses offres semées prennent le nom du
+  banc des clients quand le numéro du client y existe : 805, 1007…). `clients-panel/banc/voir.cjs` : 3 étapes sur 9
+  passent, les mêmes avant et après (le script est plus vieux que l'écran).
+
 **Décision de Sam.** `| 19 | 6 | A8, le banc garde toutes les écritures des clients et des offres | oui |`
 
 **Aujourd'hui** (`avant.png`, `offres-avant.png`, `releve-avant.json`). A8 (`audit-complet-2026-12-05/6-clients-offres-livraison.md:541-543`) : le

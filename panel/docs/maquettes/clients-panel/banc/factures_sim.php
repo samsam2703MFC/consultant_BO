@@ -344,7 +344,9 @@ function bancFactures(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
     // La fiche d'une entreprise : lue ici (son identifiant Peppol) ; ses écritures restent au banc des clients.
     if (preg_match('#^/shops/3/clients/(\d+)$#', $chem, $mm)) {
         if ($m !== 'GET' || ($c = bancFacFiche((int) $mm[1])) === null) { return null; }
-        return [200, ['client' => $c, 'profile' => bancDonnees()['profil'][(int) $mm[1]] ?? null]];
+        $X = bancCliEtat();   // décision 19 : la fiche relit les écritures du banc des clients
+        if (in_array((int) $mm[1], $X['supprimes'], true)) { return null; }
+        return [200, ['client' => array_merge($c, $X['clients'][$mm[1]] ?? []), 'profile' => bancCliProfil($X, bancDonnees(), (int) $mm[1])]];
     }
     // Le bon de commande, la remarque, les remises d'un ticket à facturer (les autres tickets : le banc de la caisse).
     if (preg_match('#^/transactions/(\d+)(/products)?$#', $chem, $mm)) {
