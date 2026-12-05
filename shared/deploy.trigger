@@ -582,3 +582,4 @@
 2026-12-05T04:19:37Z SOP du dashboard magasin : article v1.16, SOP v1.11 (recherche des pages du rail, équipe de l'Assistant IA, résumé du jour de TF Buddy, lignes des Frais, concurrents, « Plus » au téléphone)
 2026-12-05T04:39:36Z Manuel opératoire : thèmes 16, 17, 18 publiés (codes 0.0.76 Factures, 0.0.77 Production, 0.0.78 Rapports)
 2026-12-05T07:41:32Z Recettes : poser des allergènes sur une matière qui existe (lait et soja sur le Callebaut 811), remplacer le prix de la crème et de la Brésilienne d'après bruyerre.be (consultant/bin/adapter_sous_recette.php)
+2026-12-05T07:45:21Z Recettes : renommer une matière d'après un plan (la crème n° 397 devient « Crème fraiche 40% », consultant/bin/adapter_sous_recette.php)
