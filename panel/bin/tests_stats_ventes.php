@@ -94,5 +94,33 @@ PanelApi::$lus = [];
 $H = svHeuresJours(3, [$J2]);
 verifie('relu il y a moins d’une heure : pas relu de nouveau', PanelApi::$lus === [] && ($H[$J2]['10']['ca'] ?? null) === 305.8, json_encode(PanelApi::$lus));
 
+echo "\nUn seul chiffre d'affaires sur l'Opérationnel (décision 03 de l'audit complet, 05/12/2026)\n";
+// Le raccord des heures au CA du rapport de caisse : opRaccordHeures de dashboard.js, tirée telle quelle et jouée par node.
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+$dash = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+$okR = preg_match('/  function opRaccordHeures\(H, ca\) \{[\s\S]*?\n  \}/', $dash, $mR) === 1;
+verifie('opRaccordHeures et node trouvés', $okR && $node !== '');
+if ($okR && $node !== '') {
+    $cas = [
+        // les heures de /ventes/stats (un ticket de plus : 790,20 €) et le CA du rapport de caisse, 785,30 €
+        'z' => [[['h' => 7, 'ca' => 120.4, 'tickets' => 11], ['h' => 8, 'ca' => 210.1, 'tickets' => 17], ['h' => 9, 'ca' => 175.33, 'tickets' => 13], ['h' => 10, 'ca' => 199.97, 'tickets' => 14], ['h' => 11, 'ca' => 84.4, 'tickets' => 5]], 785.3],
+        'tiers' => [[['h' => 8, 'ca' => 1], ['h' => 9, 'ca' => 1], ['h' => 10, 'ca' => 1]], 100],
+        'vide' => [[], 785.3], 'sansCa' => [[['h' => 8, 'ca' => 10, 'tickets' => 1]], null], 'zero' => [[['h' => 8, 'ca' => 0, 'tickets' => 1]], 50],
+    ];
+    $f = tempnam(sys_get_temp_dir(), 'racc') . '.cjs';
+    file_put_contents($f, $mR[0] . "\nconst cas = " . json_encode($cas) . ";\nconst o = {};\nfor (const k in cas) { o[k] = opRaccordHeures(cas[k][0], cas[k][1]); }\nconsole.log(JSON.stringify(o));\n");
+    $r = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($f) . ' 2>&1'), true);
+    @unlink($f);
+    $somme = static fn (array $H): float => round(array_sum(array_column($H, 'ca')), 2);
+    verifie('la somme des heures raccordées vaut le CA du jour au centime (785,30 €)', is_array($r) && $somme($r['z']) === 785.3, json_encode($r['z'] ?? $r));
+    verifie('…chaque heure × CA ÷ somme, les clients par heure inchangés', is_array($r) && abs($r['z'][0]['ca'] - round(120.4 * 785.3 / 790.2, 2)) < 0.001 && array_column($r['z'], 'tickets') === [11, 17, 13, 14, 5]);
+    verifie('l’arrondi va à la dernière heure vendue (3 × 33,33 + 33,34)', is_array($r) && array_column($r['tiers'], 'ca') === [33.33, 33.33, 33.34], json_encode($r['tiers'] ?? null));
+    verifie('sans heures, sans CA ou sans ventes aux heures : rien ne change', is_array($r) && $r['vide'] === [] && $r['sansCa'] === $cas['sansCa'][0] && $r['zero'] === $cas['zero'][0], json_encode([$r['vide'] ?? null, $r['sansCa'] ?? null, $r['zero'] ?? null]));
+}
+verifie('opDonnees : le CA et les clients du rapport de caisse d’abord, /ventes/stats en repli', str_contains($dash, 'const ca = caZ ? m.ca : (ST && ST.totaux ? ST.totaux.ca : null), tk = m && m.tickets != null ? m.tickets : (ST && ST.totaux ? ST.totaux.tickets : null);')
+    && str_contains($dash, 'const heures = caZ ? opRaccordHeures(hBrut, m.ca) : hBrut;') && str_contains($dash, 'const hA = D.heures || [];'));
+verifie('la case du jour de la semaine : le rapport de caisse d’abord', str_contains($dash, 'const caVif = vif && vif.ca != null ? vif.ca : (STv && STv.totaux'));
+verifie('le résumé du jour : « lu à … » (cache.le) à la place de « , en direct »', !str_contains($dash, 'aujourd’hui, en direct') && str_contains($dash, "qLu: auj && D.lu ? 'lu à ' + D.lu : ''") && str_contains($dash, 'opLuA(JD.cache.le)'));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);
