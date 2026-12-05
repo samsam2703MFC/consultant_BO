@@ -1,10 +1,11 @@
-/* « Boutique en ligne › Produits : retirer un produit de mon webshop » (05/12/2026) : avant / après.
+/* « Boutique en ligne › Produits : le grand tableau » (05/12/2026, version 2) : avant / après.
  * AVANT : le vrai dashboard d'aujourd'hui (site assemblé servi en local), magasin 3, la page Boutique en ligne.
  * APRÈS : la même page, où un troisième onglet « Produits » est DESSINÉ par ce script (aucun code du dashboard n'est
- * changé). Les produits, catégories, prix et gammes sont ceux que le webshop de Gosselies lit dans TF Buddy
- * (GET /shops/3/products/available?include=webshop,availability_periods, lecture publique) ; les produits marqués
- * « obligatoire » et « retiré » sont des EXEMPLES (voir LISEZMOI.md : la liste des obligatoires ne se lit qu'avec le
- * compte TF Buddy du magasin, et le retrait par magasin n'existe pas encore dans l'API).
+ * changé). Un seul tableau, une ligne par produit en vente dans le magasin, et seulement les réglages que l'API de TF
+ * Buddy offre : webshop_active, click_and_collect, office_delivery (PATCH /products/{id}, les quatre magasins) et
+ * sale_enabled (PATCH /shops/{s}/products/{id}, ce magasin, caisse et webshop). Tout ce que montre le tableau est lu
+ * dans TF Buddy (GET /shops/3/products/available?include=webshop,availability_periods, lecture publique), SAUF la
+ * colonne « Obligatoire », un EXEMPLE : elle ne se lit qu'avec le compte TF Buddy du magasin (weekly-template).
  *   php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8098 -t <site> <site>/router.php &
  *   BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8099 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   node panel/docs/maquettes/webshop-produits/capturer.cjs */
@@ -13,25 +14,25 @@ const path = require('path'), { execFileSync } = require('child_process');
 const OUT = __dirname, PROD = 'http://185.180.206.46/consulant_bo/api/cockpit', BANC = 'http://127.0.0.1:8099/api/cockpit';
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const T = Math.floor(Date.now() / 1000), JETON = 'eyJhbGciOiJub25lIn0.' + b64({ exp: T + 3600, shop: 3, id_owner: 57 }) + '.banc-magasin';
-// Exemples de la maquette (pas des données) : ce que le réseau rendrait obligatoire, ce que le magasin aurait retiré.
+// Exemple de la maquette (pas une donnée) : ce que le modèle de la semaine dirait obligatoire.
 const OBLIGATOIRES = ['Pain Demi-Gris', 'Pain Doré', 'Baguette Tradition', 'Croissant'];
-const RETIRES = { 'Pavé Seigle & Froment': 'retiré le 02/12', 'Focaccia - Olives': 'retiré le 28/11', 'Quiche Grecque': 'retiré le 28/11' };
-const OUVERTES = ['Pain'];
 
 /** Les produits du webshop de Gosselies, lus dans TF Buddy (curl : il passe par le proxy de la session). */
 function produits() {
   const brut = execFileSync('curl', ['-sS', '-m', '60', 'https://atelierby.tfbuddy.com/api/v1/shops/3/products/available?include=webshop,availability_periods'], { maxBuffer: 64 * 1024 * 1024 });
   const tous = JSON.parse(brut.toString('utf8'));
-  const enLigne = tous.filter(p => p.webshop_active);
-  const cats = new Map();
-  enLigne.sort((a, b) => a.id_category - b.id_category || a.name.localeCompare(b.name, 'fr')).forEach(p => {
-    if (!cats.has(p.id_category)) { cats.set(p.id_category, { nom: (p.category_name || '').trim(), produits: [] }); }
-    // La gamme : seulement une gamme de saison (la « Gamme Standard » de tous les produits ne dit rien), sans son émoji.
-    const g = (p.availability_periods || []).find(x => !/standard/i.test(x.name || ''));
-    cats.get(p.id_category).produits.push({ nom: p.name.replace(/\s+/g, ' ').trim(), prix: parseFloat(p.portion_price_gross) || 0,
-      retrait: !!p.click_and_collect, bureau: !!p.office_delivery, gamme: g ? g.name.replace(/[^\p{L}\p{N}\s&'’.-]/gu, '').trim() : '' });
+  const net = t => String(t || '').replace(/[^\p{L}\p{N}\s&'’.,()/+Ø⌀-]/gu, '').replace(/\s+/g, ' ').trim();
+  const jm = d => /^\d{4}-(\d\d)-(\d\d)/.test(d || '') ? RegExp.$2 + '/' + RegExp.$1 : '';
+  const L = tous.sort((a, b) => a.id_category - b.id_category || a.name.localeCompare(b.name, 'fr')).map(p => {
+    // La gamme en cours aujourd'hui : celle de saison s'il y en a une (avec sa fin), sinon la gamme standard.
+    const md = (new Date().getMonth() + 1) * 100 + new Date().getDate();
+    const couvre = x => x.from_md == null || x.to_md == null ? true : x.from_md <= x.to_md ? md >= x.from_md && md <= x.to_md : md >= x.from_md || md <= x.to_md;
+    const P = (p.availability_periods || []).filter(couvre), g = P.find(x => !/standard/i.test(x.name || '')) || P[0];
+    return { nom: net(p.name), cat: net(p.category_name), prix: parseFloat(p.portion_price_gross) || 0, webshop: !!p.webshop_active,
+      retrait: !!p.click_and_collect, bureau: !!p.office_delivery, gamme: g ? net(g.name).replace(/^Gamme /, '') : '',
+      fin: g && !/standard/i.test(g.name || '') ? jm(g.end_date) : '' };
   });
-  return { cats: [...cats.values()], nTous: tous.length, nWebshop: enLigne.length };
+  return { L, n: L.length, nWebshop: L.filter(x => x.webshop).length };
 }
 
 (async () => {
@@ -65,20 +66,24 @@ function produits() {
   await photo('avant-1-boutique-deux-onglets');
 
   // APRÈS : l'onglet « Produits », dessiné dans la vraie page avec les classes du dashboard (.cai-*, .pdt-*, .seg, .switch).
-  const dessiner = async etat => p.evaluate(([D, OBLIGATOIRES, RETIRES, OUVERTES, etat]) => {
+  const dessiner = async etat => p.evaluate(([D, OBLIGATOIRES, etat]) => {
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const fE = v => v.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
     const m = document.querySelector('.btq-module'), tete = m.querySelector('.cai-tete');
     if (!document.getElementById('mq-style')) {
       const s = document.createElement('style'); s.id = 'mq-style';
-      s.textContent = `.mq-wp .pdt-t { width: 100%; } .mq-wp tr.pdt-cat td { cursor: pointer; }
-        .mq-wp tr.pdt-cat .mq-ch { display: inline-block; width: 14px; color: var(--muted); }
-        .mq-wp .mq-sw.switch { display: inline-flex; width: auto; gap: 8px; padding: 2px 0; border: 0; background: none; border-radius: 0; }
-        .mq-wp .mq-sw .switch__label { font-size: 12.5px; min-width: 62px; text-align: left; }
-        .mq-wp .mq-sw.is-fixe { cursor: default; } .mq-wp .mq-sw.is-fixe .switch__track { opacity: .45; }
-        .mq-wp .mq-sw.is-fixe .switch__label { color: var(--muted); }
-        .mq-wp td.mq-c { width: 190px; white-space: nowrap; } .mq-wp td.mq-n { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-        .mq-wp tr.mq-off td:first-child, .mq-wp tr.mq-off td.num { color: var(--muted); }`;
+      s.textContent = `.mq-wp .pdt-t { width: 100%; table-layout: fixed; } .mq-wp .pdt-t td { padding-top: 6px; padding-bottom: 6px; }
+        .mq-wp .pdt-t td, .mq-wp .pdt-t th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 10px; padding-right: 10px; }
+        .mq-wp .pdt-t td:first-child, .mq-wp .pdt-t th:first-child { padding-left: 16px; }
+        .mq-wp .pdt-t tr.pdt-apercu-l td { white-space: normal; }
+        .mq-wp .pdt-t thead tr.mq-g th { padding-bottom: 0; border-bottom: 0; color: var(--ink); letter-spacing: .02em; text-transform: none; font-size: 12.5px; }
+        .mq-wp .pdt-t thead tr.mq-g th em { font-style: normal; color: var(--muted); }
+        .mq-wp .pdt-t th.mq-s, .mq-wp .pdt-t td.mq-s { text-align: center; }
+        .mq-wp .pdt-t th.mq-b, .mq-wp .pdt-t td.mq-b { border-left: 1px solid var(--line); }
+        .mq-wp .mq-sw.switch { display: inline-flex; width: auto; padding: 0; border: 0; background: none; border-radius: 0; vertical-align: middle; }
+        .mq-wp td.mq-n { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+        .mq-wp tr.mq-off td:first-child { color: var(--muted); }
+        .mq-wp .mq-tri { color: var(--accent); }`;
       document.head.appendChild(s);
     }
     // Les onglets : Réglages · Paiements · Produits (le nouveau, ouvert).
@@ -89,48 +94,43 @@ function produits() {
     tete.querySelector('.cai-outils').innerHTML = '<input class="input cai-q" type="search" placeholder="Produit ou catégorie" aria-label="Produit ou catégorie">';
     while (tete.nextSibling) { tete.nextSibling.remove(); }
 
-    const retires = Object.assign({}, RETIRES); if (etat === 'retire') { retires['Pain 10 Céréales'] = 'retiré aujourd’hui'; }
-    const nRet = Object.keys(retires).length, nObl = OBLIGATOIRES.length;
-    const sw = pr => {
-      if (OBLIGATOIRES.includes(pr.nom)) { return '<span class="switch mq-sw is-on is-fixe" title="Le réseau garde ce produit en ligne dans tous les magasins"><span class="switch__track" aria-hidden="true"></span><span class="switch__label">obligatoire</span></span>'; }
-      const on = !retires[pr.nom];
-      return `<button type="button" class="switch mq-sw${on ? ' is-on' : ''}" role="switch" aria-checked="${on}"><span class="switch__track" aria-hidden="true"></span><span class="switch__label${on ? '' : ' cai-ko'}">${on ? 'en ligne' : 'retiré'}</span></button>`;
-    };
-    const ligne = pr => {
-      const off = !!retires[pr.nom];
-      let h = `<tr class="${off ? 'mq-off' : ''}"><td>${esc(pr.nom)}${pr.gamme ? `<span class="sub">${esc(pr.gamme)}</span>` : ''}</td><td class="num">${pr.prix > 0 ? fE(pr.prix) : '<span class="cai-faible">par portion</span>'}</td>
-        <td class="mq-n">${pr.retrait && pr.bureau ? 'retrait · livraison au bureau' : pr.retrait ? 'retrait' : pr.bureau ? 'livraison au bureau' : '—'}</td><td class="mq-n">${off ? esc(retires[pr.nom]) : ''}</td><td class="mq-c">${sw(pr)}</td></tr>`;
-      if (etat === 'confirme' && pr.nom === 'Pain 10 Céréales') {
-        h += `<tr class="pdt-apercu-l"><td colspan="5"><div class="pdt-apercu"><span>Retirer « Pain 10 Céréales » du webshop de Gosselies ? Il reste en caisse et dans les autres magasins. Les commandes déjà passées ne changent pas.</span>
-          <span class="cai-btns"><button type="button" class="btn btn--sm btn--primary">Retirer du webshop</button><button type="button" class="btn btn--sm btn--ghost">Annuler</button></span></div></td></tr>`;
+    const filtre = etat === 'hors' ? 'hors' : 'tous';
+    const q = etat === 'webshop' || etat === 'ici' ? 'pain' : '';
+    tete.querySelector('.cai-q').value = q;
+    const V = D.L.filter(x => (filtre === 'hors' ? !x.webshop : true) && (!q || (x.nom + ' ' + x.cat).toLowerCase().includes(q)));
+    const sw = (on, quoi) => `<button type="button" class="switch mq-sw${on ? ' is-on' : ''}" role="switch" aria-checked="${on}" aria-label="${quoi}"><span class="switch__track" aria-hidden="true"></span></button>`;
+    const confirme = (texte, bouton) => `<tr class="pdt-apercu-l"><td colspan="9"><div class="pdt-apercu"><span>${texte}</span>
+      <span class="cai-btns"><button type="button" class="btn btn--sm btn--primary">${bouton}</button><button type="button" class="btn btn--sm btn--ghost">Annuler</button></span></div></td></tr>`;
+    const corps = V.map(pr => {
+      const obl = OBLIGATOIRES.includes(pr.nom);
+      let h = `<tr class="${pr.webshop ? '' : 'mq-off'}"><td>${esc(pr.nom)}</td><td class="mq-n">${esc(pr.cat)}</td><td class="num">${pr.prix > 0 ? fE(pr.prix) : '<span class="cai-faible">par portion</span>'}</td>
+        <td class="mq-n">${esc(pr.gamme)}${pr.fin ? ` · jusqu’au ${pr.fin}` : ''}</td><td class="mq-n">${obl ? 'oui' : ''}</td>
+        <td class="mq-s mq-b">${sw(pr.webshop, 'Au webshop')}</td><td class="mq-s">${sw(pr.retrait, 'Retrait')}</td><td class="mq-s">${sw(pr.bureau, 'Livraison au bureau')}</td><td class="mq-s mq-b">${sw(true, 'En vente ici')}</td></tr>`;
+      if (etat === 'webshop' && pr.nom === 'Pain 10 Céréales') {
+        h += confirme('Retirer « Pain 10 Céréales » du webshop ? Ce réglage de TF Buddy vaut pour <b>les 4 magasins</b>. Le produit reste en caisse.', 'Retirer du webshop des 4 magasins');
+      }
+      if (etat === 'ici' && pr.nom === 'Pain 10 Céréales') {
+        h += confirme('Ne plus vendre « Pain 10 Céréales » à Gosselies ? Il sort de la <b>caisse et du webshop</b> de ce magasin. Les autres magasins ne changent pas.', 'Ne plus le vendre à Gosselies');
       }
       return h;
-    };
-    let corps = '';
-    const filtre = etat === 'retires';
-    D.cats.forEach(c => {
-      const R = c.produits.filter(x => retires[x.nom]), O = c.produits.filter(x => OBLIGATOIRES.includes(x.nom));
-      if (filtre && !R.length) { return; }
-      const ouvert = filtre || OUVERTES.includes(c.nom);
-      const enLigne = c.produits.length - R.length;
-      corps += `<tr class="pdt-cat"><td colspan="5"><span class="mq-ch">${ouvert ? '▾' : '▸'}</span>${esc(c.nom)}<span class="cai-faible"> · ${enLigne} en ligne${O.length ? ` · ${O.length} ${O.length > 1 ? 'obligatoires' : 'obligatoire'}` : ''}</span>${R.length ? `<span class="cai-ko"> · ${R.length} ${R.length > 1 ? 'retirés' : 'retiré'}</span>` : ''}</td></tr>`;
-      if (ouvert) { corps += (filtre ? R : c.produits).map(ligne).join(''); }
-    });
+    }).join('');
     const seg = L => `<div class="seg cai-seg" role="group">${L.map(([l, on]) => `<button type="button" class="${on ? 'is-on' : ''}">${l}</button>`).join('')}</div>`;
-    const msg = etat === 'retire' ? '<div class="cai-msg cai-ok">« Pain 10 Céréales » n’est plus sur le webshop de Gosselies. Il reste en caisse.</div>' : '';
     tete.insertAdjacentHTML('afterend', `<div class="pdt mq-wp">
-      <p class="cai-res"><b>${D.nWebshop - nRet} produits en ligne</b> sur le webshop de Gosselies · <span class="cai-ko">${nRet} retirés par vous</span> · ${nObl} obligatoires, que le réseau garde en ligne. Un produit retiré ici reste en caisse.</p>
-      ${msg}
-      <div class="pdt-filtres">${seg([['Tous ' + D.nWebshop, !filtre], ['En ligne ' + (D.nWebshop - nRet), false], ['Retirés par vous ' + nRet, filtre], ['Obligatoires ' + nObl, false]])}<span class="cai-btns"><button type="button" class="btn btn--sm btn--ghost">Voir mon webshop</button></span></div>
-      <section class="card table-card cai-carte"><div class="table-scroll"><table class="pdt-t"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th>Proposé en</th><th></th><th>Sur mon webshop</th></tr></thead><tbody>${corps}</tbody></table></div></section>
-      <p class="cai-aide">Retirer un produit ici ne touche que le webshop de Gosselies. Le réseau choisit les produits proposés au webshop, leur gamme et ceux qui sont obligatoires ; le prix se change dans Vendre › Produits › Tarifs.</p></div>`);
+      <p class="cai-res"><b>${D.nWebshop} produits au webshop</b> sur ${D.n} en vente à Gosselies. Chaque interrupteur écrit dans TF Buddy, après confirmation.</p>
+      <div class="pdt-filtres">${seg([['Tous ' + D.n, filtre === 'tous'], ['Au webshop ' + D.nWebshop, false], ['Pas au webshop ' + (D.n - D.nWebshop), filtre === 'hors'], ['Obligatoires ' + OBLIGATOIRES.length, false]])}<span class="cai-btns"><button type="button" class="btn btn--sm btn--ghost">Voir mon webshop</button></span></div>
+      <section class="card table-card cai-carte"><div class="table-scroll"><table class="pdt-t"><colgroup><col><col style="width:158px"><col style="width:84px"><col style="width:176px"><col style="width:104px"><col style="width:84px"><col style="width:84px"><col style="width:84px"><col style="width:104px"></colgroup><thead>
+        <tr class="mq-g"><th colspan="5"></th><th colspan="3" class="mq-s mq-b">Les 4 magasins</th><th class="mq-s mq-b">Gosselies</th></tr>
+        <tr><th>Produit</th><th>Catégorie <span class="mq-tri">↑</span></th><th class="num">Prix TTC</th><th>Gamme</th><th>Obligatoire</th><th class="mq-s mq-b">Webshop</th><th class="mq-s">Retrait</th><th class="mq-s">Bureau</th><th class="mq-s mq-b">En vente ici</th></tr>
+        </thead><tbody>${corps}</tbody></table></div></section>
+      <p class="cai-aide">Webshop, Retrait et Bureau (livraison au bureau) sont des réglages du produit dans TF Buddy : ils valent pour les 4 magasins. « En vente ici » ne touche que Gosselies, caisse et webshop ensemble. La gamme et l’obligation se lisent, elles se règlent au réseau.</p></div>`);
     window.scrollTo(0, 0);
-  }, [D, OBLIGATOIRES, RETIRES, OUVERTES, etat]);
+  }, [D, OBLIGATOIRES, etat]);
 
-  await dessiner('liste'); await photo('apres-1-onglet-produits');
-  await dessiner('confirme'); await photo('apres-2-retirer-confirmer');
-  await dessiner('retire'); await photo('apres-3-retire');
-  await dessiner('retires'); await photo('apres-4-retires-par-vous');
+  // Captures 2 et 3 : la recherche « pain » (où sont trois des obligatoires d'exemple), puis un clic sur un interrupteur.
+  await dessiner('tous'); await photo('apres-1-grand-tableau');
+  await dessiner('webshop'); await photo('apres-2-retirer-du-webshop');
+  await dessiner('ici'); await photo('apres-3-ne-plus-vendre-ici');
+  await dessiner('hors'); await photo('apres-4-pas-au-webshop');
   if (err.length) { console.log('erreurs de page :', err); }
   await b.close();
 })();
