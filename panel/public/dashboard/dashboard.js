@@ -51,7 +51,7 @@
     rptJ: RPT_J, rptM: RPT_M, rptDepart: RPT_J || RPT_M ? { date: RPT_J, mois: RPT_M } : null,
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
     mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
-    auxLu: {}, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
+    auxLu: {}, vieux: {}, toutA: 0, cqFiltre: 'tout', cqVoir: null, cqTente: {}, cqRaz: false,
     rc: null, rcFiltre: 'tout', rcFait: null, rcHaut: false, rcMode: null,
     calVal: (function () { try { const v = localStorage.getItem('db.calVal'); return ['ca', 'att', 'cli'].includes(v) ? v : 'ca'; } catch (e) { return 'ca'; } })(),
     levVue: (function () { try { return ['annee', 'cumul'].includes(localStorage.getItem('db.levVue')) ? 'annee' : 'mois'; } catch (e) { return 'mois'; } })(),
@@ -159,10 +159,34 @@
    */
   const CACHE_AUX = { 'pd': 900, 'bm': 900, 'bmTop': 900, 'opSuivi': 90, 'valo': 600, 'notif': 120, 's6': 600, 's12': 600, 'm12': 600, 'an12': 600, 'stock': 120, 'taches': 120, 'tj': 120, 'record': 600, 'tend': 300, 'tachesP': 600, 'cmd': 120, 'rentab': 600, 'canaux': 300, 'offres': 300, 'inv': 300, 'invd': 120, 'nc': 300, 'fiche': 900, 'pmProd': 600, 'pmCan': 300, 'lev': 900, 'b2bd': 120, 'cmdd': 60, 'cqph': 300 };
   const avecCache = (cle, path) => { const n = CACHE_AUX[String(cle).split('|')[0]]; return n ? path + (path.includes('?') ? '&' : '?') + '_cache=' + n : path; };
+  /**
+   * « ↻ Relire » relit tout (05/12/2026, Sam : « dans le refresh du dashboard faire un reload de tout le dashboard, de toutes
+   * les sections de l'opérationnel », « parfait qu'il relise les photos aussi »). Pendant cette relecture (NEUF), chaque
+   * lecture de la page demande au serveur un calcul neuf (`rafraichir=1` : ni la réponse gardée par `_cache`, ni celle du
+   * Résultat), sauf les longues séries qui ne bougent pas dans la journée (NEUF_SAUF : les 30 mois de ventes, les mois de la
+   * frise, les seuils, la note Google). Ce que les autres pages gardaient en mémoire est marqué « à relire » (S.vieux) : elles
+   * se relisent à leur ouverture, leurs chiffres restent affichés d'ici là. Une fois par minute au plus ; entre deux, le
+   * bouton relit comme avant. La relecture automatique (toutes les deux minutes) ne change pas.
+   */
+  let NEUF = false;
+  const NEUF_SAUF = ['valo', 'frJ', 'meta', 'avis'];
+  const avecNeuf = (cle, path) => NEUF && !NEUF_SAUF.includes(String(cle).split('|')[0]) && !/[?&]rafraichir=/.test(path) ? path + (path.includes('?') ? '&' : '?') + 'rafraichir=1' : path;
+  function relireTout() {
+    S.luA = Date.now();
+    const complet = Date.now() - (S.toutA || 0) >= 60000;
+    if (complet) {
+      S.toutA = Date.now();
+      Object.keys(S.aux).forEach(k => { S.vieux['a|' + k] = true; });
+      Object.keys(S.res).forEach(k => { S.vieux['r|' + k] = true; });
+      Object.keys(S.st).forEach(k => { S.vieux['s|' + k] = true; });
+    }
+    NEUF = complet;
+    try { charger(true); } finally { NEUF = false; }
+  }
   function lireAux(cle, path, force) {
-    if ((force || !S.aux[cle]) && !S.enCours[cle]) {
-      S.enCours[cle] = true; delete S.err[cle];
-      lire(avecCache(cle, path)).then(d => {
+    if ((force || !S.aux[cle] || S.vieux['a|' + cle]) && !S.enCours[cle]) {
+      S.enCours[cle] = true; delete S.err[cle]; delete S.vieux['a|' + cle];
+      lire(avecNeuf(cle, avecCache(cle, path))).then(d => {
         S.aux[cle] = d; S.auxLu[cle] = Date.now();
         relirePerime(cle, d, () => lireAux(cle, path, true));
         // Le stock vient d'être relu : si une référence est passée sous son
@@ -283,10 +307,10 @@
     // Le Résultat et les ventes d'abord : le navigateur n'ouvre que six connexions vers le serveur
     // et sert les lectures dans l'ordre où elles partent (04/10/2026 : demandé en dernier, le
     // Résultat attendait derrière dix-sept autres lectures, 6 à 8 s pour une réponse d'une seconde).
-    if (S.vue !== 'ops' && (force || !S.res[kr]) && !S.enCours[kr]) {
-      S.enCours[kr] = true; delete S.err[kr];
+    if (S.vue !== 'ops' && (force || !S.res[kr] || S.vieux['r|' + kr]) && !S.enCours[kr]) {
+      S.enCours[kr] = true; delete S.err[kr]; delete S.vieux['r|' + kr];
       const p = S.vue === 'jour' ? '/exploitation/jour?date=' + S.date : '/exploitation/periode?vue=' + S.vue + '&date=' + S.date;
-      lire(p).then(d => { S.res[kr] = d;
+      lire(avecNeuf('res', p)).then(d => { S.res[kr] = d;
         relirePerime(kr, d, () => lire(p).then(d2 => { S.res[kr] = d2; rendre(); }).catch(() => {})); })
         .catch(e => { S.err[kr] = e.message; }).finally(() => { S.enCours[kr] = false; rendre(); });
     }
@@ -299,8 +323,8 @@
       lireAux('jourM|' + S.date, '/exploitation/jour?date=' + S.date, force);
       lireAux(cleSemJ(), '/exploitation/semaine-jours?shop=' + encodeURIComponent(S.shop) + '&date=' + S.date, force);
     }
-    if ((force || !S.st[ks]) && !S.enCours[ks]) {
-      S.enCours[ks] = true; delete S.err[ks];
+    if ((force || !S.st[ks] || S.vieux['s|' + ks]) && !S.enCours[ks]) {
+      S.enCours[ks] = true; delete S.err[ks]; delete S.vieux['s|' + ks];
       lire('/ventes/stats?shop=' + encodeURIComponent(S.shop) + '&vue=' + (S.vue === 'ops' ? 'jour' : S.vue) + '&date=' + dateH())
         .then(d => { S.st[ks] = d; if (S.heure === null && d.meilleure) { S.heure = d.meilleure.h; }
           // Une lecture partielle (tickets à suivre) se complète toute seule.
@@ -2729,7 +2753,8 @@
     lireAux(cleNC(), urlNC(ncFenetre()), force);
     lireAux(clePromo(), cheminPromo(), force);
     // Les photos ne se relisent pas toutes les deux minutes : leur lien signé vit vingt minutes
-    // et cqListe le renouvelle au quart d'heure.
+    // et cqListe le renouvelle au quart d'heure. « ↻ Relire » les relit (05/12/2026), liens neufs, une fois par minute au plus.
+    if (NEUF) { cqRelire(); }
     lireAux(cleCQ(), cheminCQ(), force && !S.aux[cleCQ()]);
   }
   /** Le résumé du jour de TF Buddy (04/12/2026, audit A, gênants 13 et 14) : sur place, à emporter, livraison, et pourquoi
@@ -12449,7 +12474,7 @@
       S.date = d; S.heure = null; S.jourH = null; urlMaj(); charger(false); }));
     $.querySelectorAll('[data-fdate]').forEach(b => b.addEventListener('click', () => { const d = b.dataset.fdate; if (!d || d > AUJ) { return; } S.date = d; S.heure = null; S.jourH = null; urlMaj(); charger(false); }));
     $.querySelectorAll('[data-fan]').forEach(b => b.addEventListener('click', () => { const y = annee() + (+b.dataset.fan); const d = y + S.date.slice(4, 7) + '-01'; S.date = d > AUJ ? AUJ : finMois(d.slice(0, 7)); S.heure = null; S.jourH = null; urlMaj(); charger(false); }));
-    $.querySelectorAll('[data-recharger]').forEach(b => b.addEventListener('click', () => { S.luA = Date.now(); charger(true); }));
+    $.querySelectorAll('[data-recharger]').forEach(b => b.addEventListener('click', relireTout));
     $.querySelectorAll('[data-apiouvrir]').forEach(b => b.addEventListener('click', () => { if (window.DashApi) { window.DashApi.ouvrir(); } }));
     $.querySelectorAll('[data-tmseuil]').forEach(b => b.addEventListener('click', () => { S.tmSeuil = +b.dataset.tmseuil; try { localStorage.setItem('db.tmSeuil', String(S.tmSeuil)); } catch (e) { /* navigation privée */ } charger(false); }));
     $.querySelectorAll('[data-tmjour]').forEach(b => b.addEventListener('click', () => { const d = b.dataset.tmjour; if (!d || d > AUJ || d === S.date) { return; } S.date = d; urlMaj(); charger(false); }));
