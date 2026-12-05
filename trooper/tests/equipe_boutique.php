@@ -209,5 +209,36 @@ foreach ([$waterloo, ['id' => '99', 'nom' => 'Ailleurs']] as $b) { [, $jx] = btq
     foreach ((array) ($jx['agents'] ?? []) as $a) { $textes[] = (string) $a['phrase']; foreach ($a['questions'] as $qq) { $textes[] = (string) $qq['texte']; $textes[] = (string) $qq['question']; } } }
 $fautes = array_values(array_filter($textes, static fn($t) => preg_match($interdit, $t)));
 ok('la réponse « equipe » d\'une boutique (' . count($textes) . ' textes : phrases, questions, constats) : aucun « chaque magasin »', count($textes) > 10 && $fautes === [], implode(' | ', array_slice($fautes, 0, 8)));
+echo "Le manuel de l'équipe (la Formation)\n";
+[$c] = btq(['op' => 'manuel', 'client' => 'atelier-by'], null);
+ok('sans jeton de service : 401', $c === 401);
+[$c, $jm, $brut] = btq(['op' => 'manuel', 'client' => 'atelier-by']);
+$pm = fn(string $id): array => array_values(array_filter($jm['postes'] ?? [], fn($p) => $p['id'] === $id))[0] ?? [];
+ok('les douze postes actifs, dans l\'ordre de la matrice, avec les noms des cinq humeurs et la garde de la mesure',
+    $c === 200 && array_column($jm['postes'] ?? [], 'id') === array_keys(tr_roles()) && count($jm['humeurs'] ?? []) === 5 && ($jm['garde'] ?? 0) === TR_JAUGE_CACHE && (float) ($jm['pente'] ?? 0) === (float) TR_JAUGE_PENTE, mb_substr($brut, 0, 200));
+$sv = $pm('specialiste-vente');
+ok('la fiche : la mission telle quelle, les responsabilités ligne par ligne, sans puce', ($sv['mission'] ?? '') === TR_FICHES['specialiste-vente']['mission']
+    && count($sv['responsabilites'] ?? []) === substr_count(TR_FICHES['specialiste-vente']['responsabilites'], "\n") + 1 && !str_starts_with($sv['responsabilites'][0], '-'), json_encode($sv['responsabilites'] ?? null, JSON_UNESCAPED_UNICODE));
+$panier = array_values(array_filter($sv['questions'] ?? [], fn($q) => $q['cle'] === 'j:panier-semaine'))[0] ?? [];
+$jp = array_values(array_filter(tr_jauges_de('specialiste-vente'), fn($j) => $j['id'] === 'panier-semaine'))[0];
+ok('une question chiffrée : ses points et son poids, ceux du réglage', ($panier['sorte'] ?? '') === 'chiffre' && (float) $panier['haut'] === (float) $jp['haut'] && (float) $panier['bas'] === (float) $jp['bas']
+    && (float) $panier['poids'] === (float) $jp['poids'] && $panier['unite'] === trim((string) $jp['unite']), json_encode($panier, JSON_UNESCAPED_UNICODE));
+// un point changé au back office : le manuel le dit, pas la valeur d'origine
+tr_jauge_ecrire('specialiste-vente', array_merge($jp, ['haut' => (float) $jp['haut'] + 1]));
+[, $jm2] = btq(['op' => 'manuel', 'client' => 'atelier-by']);
+$sv2 = array_values(array_filter($jm2['postes'], fn($p) => $p['id'] === 'specialiste-vente'))[0];
+$panier2 = array_values(array_filter($sv2['questions'], fn($q) => $q['cle'] === 'j:panier-semaine'))[0] ?? [];
+ok('un point haut changé au back office : le manuel rend la nouvelle valeur', (float) ($panier2['haut'] ?? 0) === (float) $jp['haut'] + 1, json_encode($panier2, JSON_UNESCAPED_UNICODE));
+tr_jauge_ecrire('specialiste-vente', $jp);
+$cq = $pm('controle-qualite');
+$on = array_values(array_filter($cq['questions'] ?? [], fn($q) => $q['sorte'] === 'ouinon'));
+ok('un contrôle oui / non : son heure, ses points en % des magasins, et qui il prévient si non', count($on) >= 3 && preg_match('/^\d\d:\d\d$/', $on[0]['heure']) === 1
+    && (float) $on[0]['haut'] === 100.0 && $on[0]['si_non'] === ['action' => 'notification', 'a' => 'pdg'] && $on[0]['si_oui'] === null, json_encode($on[0] ?? null, JSON_UNESCAPED_UNICODE));
+ok('la question dite à un magasin accompagne celle du siège', isset($on[0]['boutique']) && !preg_match($interdit, $on[0]['boutique']), (string) ($on[0]['boutique'] ?? ''));
+$lignes = array_merge(...array_map(fn($p) => array_merge([$p['mission'], $p['limites']], $p['responsabilites'], $p['controles'], $p['rapport']), $jm['postes']));
+$techniques = array_values(array_filter($lignes, fn($l) => preg_match('#(?:^|[(\s→])/[a-z]{3,}|→|\b[a-z]+_[a-z]+\b|\((?:realise|objectif|precedent)\)#u', $l) === 1));
+ok('rien de technique ne sort (' . count($lignes) . ' lignes) : ni route (/…), ni flèche, ni outil, ni série de graphique, ni source, ni vision', $techniques === [] && !isset($sv['sources']) && !isset($sv['vision']), implode("\n      ", array_slice($techniques, 0, 12)));
+ok('le rapport et les points de contrôle du siège, ligne par ligne', count($sv['rapport'] ?? []) >= 5 && count($sv['controles'] ?? []) >= 4 && str_ends_with($sv['controles'][0], '?'), json_encode([$sv['rapport'] ?? null, $sv['controles'] ?? null], JSON_UNESCAPED_UNICODE));
+ok('l\'échelle du poste : cinq humeurs, leurs bornes en % de l\'objectif', ($sv['echelle']['1'] ?? $sv['echelle'][1] ?? null) === ['de' => 115.0, 'a' => null] || ($sv['echelle']['1']['de'] ?? null) == 115, json_encode($sv['echelle'] ?? null));
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

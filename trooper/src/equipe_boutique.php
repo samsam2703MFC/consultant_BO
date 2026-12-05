@@ -228,3 +228,89 @@ function tr_eqb_concerne(array $in): array {
     $role = tr_role_devine($q);
     return ['agent' => $role !== null && isset(tr_roles()[$role]) ? $role : null];
 }
+
+// ----------------------------------------------------------------------------
+//  Le manuel « L'équipe IA » de la Formation (05/12/2026).
+//
+//  Sam : « faire un nouveau document dans les documents de formation dédié aux AI agents : une page générale pour
+//  expliquer le fonctionnement, une page par agent pour expliquer ce qu'il fait (analyse, action…) », puis « pour tout
+//  le monde » (la vue du siège avec celle du magasin) et « un tableau avec ce que les assistants ont comme fonction
+//  principale et ce qu'ils doivent faire ».
+//
+//    op « manuel » : chaque poste actif TEL QU'IL EST RÉGLÉ aujourd'hui (la fiche à sa dernière version validée, les
+//                    questions pondérées du back office, leurs points et leurs poids, l'échelle des humeurs, et la
+//                    pente du point bas au point haut : 30 points, donc 85 % et 115 % de l'objectif), pour que
+//                    le manuel ne dise jamais une valeur d'origine que le PDG a changée.
+//
+//  Des lectures de réglages : ni mesure, ni cockpit, ni Claude, aucun chiffre de magasin. Rien de technique ne sort : ni
+//  route, ni source, ni outil (la vision et les sources de la fiche restent ici). La Formation le lit de serveur à serveur.
+// ----------------------------------------------------------------------------
+
+/**
+ * Un texte de fiche sans ce qui est technique : ses routes (« … (/exploitation/reseau) », « … → /taches/classement »), ses
+ * outils (« (photos_taches, contient : comptoir) », « (chercher_memoire) ») et les séries de ses graphiques (« (realise) »).
+ * $ou : la ligne est « question ? → où la réponse se lit » (les points de contrôle) : tout ce qui suit la flèche tombe.
+ */
+function tr_eqb_sans_route(string $t, bool $ou = false): string {
+    $t = (string) preg_replace($ou ? '/\s*→[^\n]*/u' : '/\s*→[^\n]*?(?:\s\/[a-z]|_lire\b)[^\n]*/u', '', $t);
+    $t = (string) preg_replace('/\s*\((?:[^()\n]*\s)?\/[a-z][^()\n]*\)/iu', '', $t);
+    $t = (string) preg_replace('/\s*\((?:realise|objectif|precedent)\)/u', '', $t);
+    $t = (string) preg_replace('/\s*\([^()\n]*\b[a-z]+_[a-z_]+\b[^()\n]*\)/u', '', $t);
+    return trim((string) preg_replace('/[ \t]{2,}/u', ' ', $t));
+}
+
+/** Les lignes d'un champ de fiche (« - a\n- b », « 1. a\n2. b ») : le texte de chaque ligne, sans puce ni numéro. */
+function tr_eqb_lignes(string $t): array {
+    $l = [];
+    foreach (preg_split('/\R/u', $t) ?: [] as $x) {
+        $x = trim((string) preg_replace('/^\s*(?:[-•]|\d{1,2}[.)])\s+/u', '', $x));
+        if ($x !== '') $l[] = $x;
+    }
+    return $l;
+}
+
+/** Ce qui part quand un contrôle répond oui ou non : ['action' => notification|sms, 'a' => pdg|franchise|numero], ou null (rien). */
+function tr_eqb_alerte(array $c, string $cas): ?array {
+    $a = (string) ($c["si_{$cas}_action"] ?? 'rien');
+    return $a === 'notification' || $a === 'sms' ? ['action' => $a, 'a' => (string) ($c["si_{$cas}_dest"] ?? 'pdg')] : null;
+}
+
+/** Le manuel de l'équipe : les postes actifs, leur fiche partagée, leurs questions réglées, leur échelle. */
+function tr_eqb_manuel(array $in): array {
+    tr_btq_client((string) ($in['client'] ?? ''));
+    $postes = [];
+    foreach (tr_roles() as $id => [$nom, $code, $prend]) {
+        $f = tr_fiche($id);
+        $c = $f['champs'];
+        $questions = [];
+        foreach (tr_questions_ponderees($id) as $q) {
+            $it = $q['item'];
+            if ((float) $q['poids'] <= 0) continue;
+            if ($q['sorte'] === 'chiffre') {
+                $texte = (string) ($it['indicateur'] ?? '');
+                $questions[] = ['cle' => (string) $q['cle'], 'sorte' => 'chiffre', 'question' => $texte,
+                    'boutique' => tr_eqb_libelle($it, $texte), 'haut' => (float) $it['haut'], 'bas' => (float) $it['bas'],
+                    'unite' => trim((string) ($it['unite'] ?? '')), 'poids' => (float) $q['poids'],
+                    'objectif' => ($it['source'] ?? '') === 'objectif', 'source' => (string) ($it['source'] ?? ''), 'chemin' => (string) ($it['chemin'] ?? '')];
+            } else {
+                $pd = tr_ctrl_ponderation((int) $it['id']);
+                $texte = (string) ($it['question'] ?? '');
+                $questions[] = ['cle' => (string) $q['cle'], 'sorte' => 'ouinon', 'question' => $texte,
+                    'boutique' => tr_eqb_libelle($it, $texte), 'haut' => (float) $pd['haut'], 'bas' => (float) $pd['bas'],
+                    'unite' => '%', 'poids' => (float) $q['poids'], 'objectif' => false,
+                    'source' => (string) ($it['source'] ?? ''), 'chemin' => (string) ($it['chemin'] ?? ''),
+                    'heure' => (string) ($it['heure'] ?? ''), 'si_oui' => tr_eqb_alerte($it, 'oui'), 'si_non' => tr_eqb_alerte($it, 'non')];
+            }
+        }
+        $rapport = tr_eqb_lignes(tr_eqb_sans_route((string) ($c['rapport'] ?? '')));
+        $postes[] = ['id' => $id, 'nom' => $nom, 'code' => $code, 'suit' => $prend, 'version' => (int) $f['version'],
+            'mission' => trim((string) ($c['mission'] ?? '')),
+            'responsabilites' => tr_eqb_lignes(tr_eqb_sans_route((string) ($c['responsabilites'] ?? ''))),
+            'limites' => trim(tr_eqb_sans_route((string) ($c['limites'] ?? ''))),
+            'controles' => tr_eqb_lignes(tr_eqb_sans_route((string) ($c['controles'] ?? ''), true)),
+            'rapport' => $rapport,
+            'questions' => $questions,
+            'echelle' => array_map(static fn(array $e): array => ['de' => $e['de'], 'a' => $e['a']], tr_echelle($id))];
+    }
+    return ['postes' => $postes, 'humeurs' => tr_humeurs()['bilans'], 'slugs' => TR_BILANS, 'garde' => TR_JAUGE_CACHE, 'pente' => TR_JAUGE_PENTE, 'le' => tr_maintenant()];
+}
