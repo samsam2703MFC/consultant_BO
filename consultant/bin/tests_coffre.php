@@ -172,6 +172,7 @@ $cfCss = (string) file_get_contents(__DIR__ . '/../../panel/public/dashboard/cof
 verifie('D9 : les types de fichiers aux jetons (aucune couleur en dur)', !preg_match('/\.cf2-ty[^{]*\{[^}]*#[0-9A-Fa-f]{6}/', $cfCss) && str_contains($cfCss, '.cf2-ty.pdf{background:var(--danger)}'));
 verifie('D11 : plus de window.confirm appelé directement au coffre', preg_match_all('/window\.confirm\(/', $cfJs) === 1 && str_contains($cfJs, 'window.DashTfb.confirmer(o)'));
 verifie('D11 : retirer une date, exclure une pièce, fermer le dépôt passent par confirmer()', substr_count($cfJs, 'confirmer({ titre:') === 3);
+verifie('B8 : au téléphone, les boutons « À corriger » passent à la ligne (le .btn est en nowrap)', (bool) preg_match('/@media \(max-width:1023px\)\{[^@]*\.cf2-rs-b\{display:block;white-space:normal/', $cfCss));
 
 // Le banc s'efface.
 foreach ([$shop, $autre] as $s) { array_map('unlink', glob(docDossier($s) . '/*') ?: []); @rmdir(docDossier($s)); }

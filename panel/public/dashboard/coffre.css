@@ -234,7 +234,8 @@
   .cf2-rs-l2{flex-direction:column;gap:8px}
   /* Les boutons « À corriger » passent à la ligne (le .btn du design system est en nowrap) : au téléphone, la ligne
      « Votre contrat et votre DIP… » faisait 418 px pour 390 (05/12/2026, audit complet, part 9, B8). */
-  .cf2-rs-l{max-width:100%}.cf2-rs-b{white-space:normal;text-align:left;max-width:100%}
+  .cf2-rs-l{max-width:100%}.cf2-rs-b{display:block;white-space:normal;text-align:left;max-width:100%;line-height:1.4}
+  .cf2-rs-b .cf2-pe{display:inline-block;margin-right:6px;vertical-align:1px}.cf2-rs-b .cf2-rs-j{margin-right:5px}
   .cf2-fr .ev span{display:none}.cf2-fr{height:64px}.cf2-fr .m{top:52px}.cf2-fr .m.sec{display:none}.cf2-frise .cf2-k i{display:none}
   .cf2-corps{grid-template-columns:1fr}
   .cf2-dos{position:static;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px}
