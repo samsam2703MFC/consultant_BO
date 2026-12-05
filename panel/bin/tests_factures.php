@@ -697,10 +697,11 @@ $GLOBALS['rep']['GET /shops/3/clients/invoice-pending'] = [200, ['data' => array
 $af = facRoute('GET', '/dashboard/factures/a-facturer');
 verifie('A4 : 3 clients : pas `tronque`', ($af['tronque'] ?? null) === false && count($af['clients']) === 3);
 unset($GLOBALS['rep']['GET /shops/3/clients/invoice-pending']);
-// A2 : l'original porte le nom du composé, suffixé « _TF-Buddy » (ep_factures_document sort par exit : lu dans le source).
+// A2, décision 12 (05/12/2026, Sam : « retire TF Buddy des noms de fichier ») : l'original porte le nom du composé, sans
+// suffixe (ep_factures_document sort par exit : lu dans le source).
 $srcF = (string) file_get_contents(__DIR__ . '/../src/factures.php');
-verifie('A2 : facture, note et repli : « …_TF-Buddy » ; le récapitulatif : Factures_<magasin>_<mois>_TF-Buddy', substr_count($srcF, "dmOriginal(\$chemin, \$nom . '_TF-Buddy')") === 2
-    && str_contains($srcF, "dmFichier('Factures', dmCourt(dmMagasin(\$shop)), \$mois, 'TF-Buddy')") && dmFichier('Factures', 'Gosselies', '2026-11', 'TF-Buddy') === 'Factures_Gosselies_2026-11_TF-Buddy');
+verifie('12 : facture, note et repli sous le nom du composé ; le récapitulatif : Factures_<magasin>_<mois>, comme le composé', substr_count($srcF, "dmOriginal(\$chemin, \$nom)") === 2
+    && str_contains($srcF, "dmFichier('Factures', dmCourt(dmMagasin(\$shop)), \$mois)); }") && str_contains($srcF, "dmFichier('Factures', dmCourt(\$m), \$mois)") && !str_contains($srcF, 'TF-Buddy'));
 
 // L'écran (factures.js).
 $jsF = (string) file_get_contents(__DIR__ . '/../public/dashboard/factures.js');

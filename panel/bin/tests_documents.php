@@ -234,7 +234,7 @@ $tk6 = $tk + ['correction_flags' => ['is_fully_corrected' => false], 'active_cor
 $t6 = $texte(caiDocRecu(caiRecu($tk6), $m)['html']);
 verifie('un client rattaché : nommé ; un ticket corrigé depuis : une ligne le dit', str_contains($t6, 'Client Fictif') && str_contains($t6, 'corrigé depuis'));
 $srcC = (string) file_get_contents(__DIR__ . '/../src/caisse.php');
-verifie('la route : un ticket non facturé se compose, l’original à côté (original=1) et en repli, suffixé _TF-Buddy', preg_match("#if \(\\\$original\) \{ dmOriginal\('/transactions/' \. \\\$id \. '/receipt', \\\$nom \. '_TF-Buddy'\); \}#", $srcC) === 1
+verifie('la route : un ticket non facturé se compose, l’original à côté (original=1) et en repli, sous le même nom', preg_match("#if \(\\\$original\) \{ dmOriginal\('/transactions/' \. \\\$id \. '/receipt', \\\$nom\); \}#", $srcC) === 1
     && str_contains($srcC, '$rc = caiRecu($o, caiTauxDesLignes($o, $id));') && str_contains($srcC, '$doc = caiDocRecu($rc, dmMagasin($shop));'));
 
 echo "Achats\n";
@@ -306,7 +306,7 @@ const ouvreur = { nom: 'ouvreur', isConnected: true, focus() { D.activeElement =
 const D = { body: { nom: 'body', appendChild(x) { x.isConnected = true; D.dernier = x; } }, activeElement: ouvreur, createElement: () => modale(),
   addEventListener(t, f) { docL[t] = f; }, removeEventListener(t, f) { if (docL[t] === f) { delete docL[t]; } } };
 let xdoc = null;
-const fetch = () => Promise.resolve({ ok: true, headers: { get: k => k === 'X-Document' ? xdoc : k === 'Content-Disposition' ? 'inline; filename="Facture_F-1_TF-Buddy.pdf"' : null }, blob: () => Promise.resolve({ type: 'application/pdf' }) });
+const fetch = () => Promise.resolve({ ok: true, headers: { get: k => k === 'X-Document' ? xdoc : k === 'Content-Disposition' ? 'inline; filename="Facture_F-1.pdf"' : null }, blob: () => Promise.resolve({ type: 'application/pdf' }) });
 const window = { matchMedia: () => ({ matches: false }), open() {} };
 // Les minuteries longues (la libération de l'URL après 60 s) ne retiennent pas node.
 const minuterie = (f, ms) => (ms > 1000 ? 0 : setTimeout(f, ms));
@@ -333,7 +333,7 @@ JS);
     @unlink($h0); @unlink($h);
     verifie('le harnais de la visionneuse a tourné', is_array($r) && !isset($r['erreur']), is_array($r) ? (string) ($r['erreur'] ?? '') : 'node n’a pas rendu de JSON');
     $r = is_array($r) ? $r + ['sans' => '', 'compose' => '', 'refait' => ''] : ['sans' => '', 'compose' => '', 'refait' => ''];
-    verifie('B8 : l’original servi à la place du composé (sans X-Document) : dit sous le titre, sans bascule', str_contains($r['sans'], 'Facture_F-1_TF-Buddy.pdf · original TF Buddy')
+    verifie('B8 : l’original servi à la place du composé (sans X-Document) : dit sous le titre, sans bascule', str_contains($r['sans'], 'Facture_F-1.pdf · original TF Buddy')
         && !str_contains($r['sans'], 'data-doc="original"') && !str_contains($r['sans'], 'data-doc="compose"'), $r['sans']);
     verifie('B8 : le composé (X-Document: compose) ou la page refaite : la bascule « Original TF Buddy »', str_contains($r['compose'], 'data-doc="original"') && str_contains($r['compose'], 'Original TF Buddy')
         && !str_contains($r['compose'], '· original TF Buddy') && str_contains($r['refait'], 'data-doc="original"'));
@@ -343,6 +343,31 @@ JS);
         && ($r['tabFin'] ?? null) === 'imprimer' && ($r['tabDebut'] ?? null) === 'doc-cadre' && ($r['tabMilieu'] ?? null) === 'telecharger' && ($r['pd'] ?? null) === 2, json_encode($r));
     verifie('A8 : Échap ferme et rend le focus au bouton qui avait ouvert ; l’écoute du clavier s’arrête', ($r['retour'] ?? null) === 'ouvreur' && ($r['ecoute'] ?? null) === false, json_encode([$r['retour'] ?? null, $r['ecoute'] ?? null]));
 }
+
+echo "Décision 12 de l'audit complet (05/12/2026, Sam : « retire TF Buddy des noms de fichier »)\n";
+// Aucun « TF-Buddy » dans le code servi (le PHP de src et public, le JS de public, commentaires compris) de chaque domaine :
+// un original de TF Buddy part sous le nom de son composé, sans suffixe, ou sous son nom à lui s'il n'en a pas.
+$racine = dirname(__DIR__, 2); $suffixes = []; $vus = 0;
+foreach (['panel', 'consultant', 'shared', 'marketing', 'formation', 'trooper', 'commercial'] as $dom) {
+    foreach (['src', 'public'] as $sous) {
+        $d = $racine . '/' . $dom . '/' . $sous;
+        if (!is_dir($d)) { continue; }
+        $it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(new RecursiveDirectoryIterator($d, FilesystemIterator::SKIP_DOTS),
+            static fn ($f) => !in_array($f->getFilename(), ['vendor', 'node_modules', 'uploads'], true)));
+        foreach ($it as $f) {
+            $ext = strtolower($f->getExtension());
+            if (!in_array($ext, ['php', 'js'], true)) { continue; }
+            $vus++;
+            foreach (explode("\n", (string) file_get_contents($f->getPathname())) as $i => $l) {
+                if (preg_match('/TF[-_]Buddy/', $l)) { $suffixes[] = substr($f->getPathname(), strlen($racine) + 1) . ':' . ($i + 1); }
+            }
+        }
+    }
+}
+verifie('12 : plus aucun « TF-Buddy » dans le PHP et le JS servis (' . $vus . ' fichiers lus)', $vus > 100 && $suffixes === [], implode(', ', $suffixes));
+$srcR = (string) file_get_contents(__DIR__ . '/../src/rapports_tfb.php');
+verifie('12 : Ventes et marge : l’original sous le nom du composé (Ventes-et-marge_<magasin>_<du>_<au>)', str_contains($srcR, "\$nom = dmFichier('Ventes-et-marge', dmCourt(\$m), \$du, \$au);")
+    && !str_contains($srcR, "\$nom .= '_"));
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";

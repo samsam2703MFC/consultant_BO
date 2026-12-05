@@ -368,7 +368,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Le ticket de caisse reste celui de TF Buddy (pièce du système de caisse). `original=1` sert toujours l'original,
   `format=html` la page. Au dashboard, chaque document s'ouvre dans l'aperçu commun (`DashDoc.ouvrir` : Télécharger
   sous son nom, Imprimer, Original TF Buddy, Fermer ; au téléphone le fichier directement ; le CSV se télécharge).
-  Tests : `php panel/bin/tests_documents.php`. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
+  Tests : `php panel/bin/tests_documents.php`. **Le nom de l'original** (05/12/2026, décision 12 de l'audit complet, Sam :
+  « retire TF Buddy des noms de fichier ») : celui du composé, sans suffixe (`pdtNomFichier`, `ptfNomListe`) ; un original
+  sans composé (allergènes, fiches, liste des prix IT, PL ou générale, rapports de TF Buddy) garde le sien. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
   `docs/maquettes/documents-graisse`) : en ligne, tout sortait en Gotham-Black (la « Gotham » du moteur des PDF, dont le
   fichier Regular, prise par wkhtmltopdf pour le texte, et le gras fait par-dessus). Le gabarit a sa famille, `GothamDoc` :
   le texte en 200 (Light), les accents en 500 (Medium), jamais d'autre graisse. Test du PDF lui-même avec le wkhtmltopdf du
@@ -597,7 +599,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     - **Plus de `flatten`** : `?sondeRecette=` et `mfSondeRecette()` sont retirés (`matiere_fiche.php`) ; un test cherche
       `flatten` dans tout le PHP et le JS.
     - **Documents** : sans `X-Document: compose` le PDF servi est l'original, dit sous le titre, sans bascule ;
-      l'original se télécharge sous le nom du composé suffixé `_TF-Buddy` (Caisse, Factures) ; U+00A0 pour les milliers,
+      l'original se télécharge sous le nom du composé, sans suffixe (décision 12) ; U+00A0 pour les milliers,
       ni « → » ni « ☐ » (Gotham ne les a pas) ; la facture composée a ses colonnes PU HT et Remise.
     - **Écran** : `DashTfb.confirmer()` et `DashTfb.demander()` (`tfb-magasin.js`) à la place de `window.confirm` et
       `window.prompt` ; l'état par la couleur du texte (plus de `.chip` ni de `.tag-warn` pour un état) ; « aujourd'hui »

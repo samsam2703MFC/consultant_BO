@@ -697,27 +697,27 @@ function ep_caisse_document(): void
             // docs/maquettes/demandes-2026-12-05/ticket-de-caisse). L'original TF Buddy à côté (`original=1`), et servi à sa
             // place quand une ligne n'a pas de taux ou que les lignes ne retombent pas sur le total (caiRecu → null).
             $nom = dmFichier('Ticket', (string) ($o['ticket_key'] ?? '') ?: (string) $id);
-            if ($original) { dmOriginal('/transactions/' . $id . '/receipt', $nom . '_TF-Buddy'); }
+            if ($original) { dmOriginal('/transactions/' . $id . '/receipt', $nom); }
             $rc = caiRecu($o, caiTauxDesLignes($o, $id));
-            if ($rc === null) { dmOriginal('/transactions/' . $id . '/receipt', $nom . '_TF-Buddy'); }
+            if ($rc === null) { dmOriginal('/transactions/' . $id . '/receipt', $nom); }
             $doc = caiDocRecu($rc, dmMagasin($shop));
             dmSortie($doc['html'], $nom, $doc['pied'], 'fr');
         }
         [$f] = function_exists('facFactureBrute') ? facFactureBrute($shop, $fac, '?include=products&with_corrections=1') : [null];
         $nom = dmFichier('Facture', is_array($f) ? pclTexte($f['invoice_number'] ?? '') ?: (string) $fac : (string) $fac);
-        // A2 (05/12/2026, audit complet, part 4) : l'original porte le nom du composé, suffixé « _TF-Buddy ».
-        if ($original || !is_array($f)) { dmOriginal('/invoices/' . $fac . '/document?lang=fr', $nom . '_TF-Buddy'); }
+        // A2 et décision 12 (05/12/2026, audit complet) : l'original porte le nom du composé, sans suffixe.
+        if ($original || !is_array($f)) { dmOriginal('/invoices/' . $fac . '/document?lang=fr', $nom); }
         // B6 (05/12/2026, audit complet, part 4) : ses tickets (numéro, heure, paiement), comme la même pièce aux Factures.
         [$dT] = achLire('/invoices/' . $fac . '/transactions', 20);
         $doc = facDocFacture($f, dmMagasin($shop), 'fr', achListe($dT));
-        if ($doc === null) { dmOriginal('/invoices/' . $fac . '/document?lang=fr', $nom . '_TF-Buddy'); }
+        if ($doc === null) { dmOriginal('/invoices/' . $fac . '/document?lang=fr', $nom); }
         dmSortie($doc['html'], $nom, $doc['pied'], 'fr');
     }
     if ($type === 'correction') {
         [$c, $r] = caiCorrectionLue($shop, $id);
         if ($c === null) { $json(!empty($r['refus']) ? 403 : 404, 'cette correction n’est pas celle du magasin'); }
         $nom = dmFichier('Correction', $c['numero'] ?: (string) $id);
-        if ($original) { dmOriginal('/sales-corrections/' . $id . '/document', $nom . '_TF-Buddy'); }   // A2
+        if ($original) { dmOriginal('/sales-corrections/' . $id . '/document', $nom); }   // A2
         $m = dmMagasin($shop);
         $doc = caiDocCorrection($c, $m);
         dmSortie($doc['html'], $nom, $doc['pied'], 'fr');
@@ -730,7 +730,7 @@ function ep_caisse_document(): void
     $nom = dmFichier('Controle', $p[0], $p[1]);
     // Les filtres de l'écran : l'original les passe à TF Buddy comme le panel, le composé garde les mêmes paires que l'écran.
     $f = caiFiltresControle($_GET);
-    if ($original) { dmOriginal('/panel/sales-anomalies/report.pdf?' . http_build_query(['date_from' => $p[0], 'date_to' => $p[1]] + caiFiltresTfb($f)), $nom . '_TF-Buddy'); }   // A2
+    if ($original) { dmOriginal('/panel/sales-anomalies/report.pdf?' . http_build_query(['date_from' => $p[0], 'date_to' => $p[1]] + caiFiltresTfb($f)), $nom); }   // A2
     $_GET['du'] = $p[0]; $_GET['au'] = $p[1];
     $R = ep_caisse_controle($shop);
     if (empty($R['ok'])) { $json(502, 'TF Buddy ne rend pas le Contrôle de cette période.'); }

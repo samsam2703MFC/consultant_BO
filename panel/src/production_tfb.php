@@ -501,6 +501,9 @@ function ep_production_ventes(int $shop): array
 
 /* ── Le document ────────────────────────────────────────────────────────────────────────────────────────────────── */
 
+/** Le nom de fichier de la liste de production, composée ou originale : « Liste-de-production_Gosselies_semaine-du-2026-11-30 ». */
+function ptfNomListe(array $m, string $lundi): string { return dmFichier('Liste-de-production', dmCourt($m), 'semaine-du-' . $lundi); }
+
 /** GET /dashboard/production/document?type=liste&date=&jours=1,2&durees=SSL,MSL&obligatoire=all|mandatory|optional. */
 function ep_production_document(): void
 {
@@ -520,15 +523,17 @@ function ep_production_document(): void
     $durees = array_values(array_intersect(array_map('strtoupper', explode(',', (string) ($_GET['durees'] ?? 'SSL,MSL,LSL'))), array_keys(PTF_DUREES)));
     if ($durees === []) { $durees = array_keys(PTF_DUREES); }
     $oblig = in_array($_GET['obligatoire'] ?? '', ['mandatory', 'optional'], true) ? $_GET['obligatoire'] : 'all';
+    // L'original de TF Buddy part sous le nom du composé (décision 12 de l'audit complet, 05/12/2026 : sans « TF Buddy »
+    // dans le nom) ; le lundi de la semaine se calcule sans TF Buddy, le nom du magasin par sa fiche (dmMagasin).
     if (!empty($_GET['original'])) {
         dmOriginal('/panel/shops/' . $shop . '/production/weekly-template/pdf?' . http_build_query(['days' => implode(',', $jours), 'shelf_lives' => implode(',', $durees), 'mandatory' => $oblig]),
-            dmFichier('Liste-de-production', 'TF-Buddy', $date));
+            ptfNomListe(dmMagasin($shop), ptfSemaine($date)[0]));
     }
     [$M, $r] = ptfModeleLu($shop, $date);
     if ($M === null) { $json(!empty($r['refus']) ? 403 : 502, 'TF Buddy ne rend pas le modèle de la semaine (' . pclMotif($r) . ').'); }
     $m = dmMagasin($shop);
     $html = ptfDocListe($M, $m, $jours, $durees, $oblig);
-    $fichier = dmFichier('Liste-de-production', dmCourt($m), 'semaine-du-' . $M['semaine'][0]);
+    $fichier = ptfNomListe($m, $M['semaine'][0]);
     dmSortie($html, $fichier, dmPied($m, 'Liste de production', 'fr'), 'fr', count($jours) > 4);
 }
 

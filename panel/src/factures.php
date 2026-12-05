@@ -910,8 +910,8 @@ function ep_factures_document(): void
     @set_time_limit(90);
     if ($type === 'recap') {
         [$mois] = caiMois($_GET['periode'] ?? '', date('Y-m-d'));
-        // A2 (05/12/2026, audit complet, part 4) : l'original porte le nom du composé, suffixé « _TF-Buddy ».
-        if ($original) { dmOriginal('/shops/' . $shop . '/invoices/summary?period=' . $mois, dmFichier('Factures', dmCourt(dmMagasin($shop)), $mois, 'TF-Buddy')); }
+        // A2 et décision 12 (05/12/2026, audit complet) : l'original porte le nom du composé, sans suffixe.
+        if ($original) { dmOriginal('/shops/' . $shop . '/invoices/summary?period=' . $mois, dmFichier('Factures', dmCourt(dmMagasin($shop)), $mois)); }
         [$F, $r] = facFacturesDe($shop, $mois);
         if ($F === null) { $json(!empty($r['refus']) ? 403 : 502, 'TF Buddy ne rend pas les factures de ce mois.'); }
         $m = dmMagasin($shop);
@@ -927,13 +927,13 @@ function ep_factures_document(): void
     $num = $type === 'facture' ? $f['numero'] : (string) (array_values(array_filter($f['corrections'], static fn ($c) => $c['id'] === $id))[0]['numero'] ?? $id);
     $chemin = ($type === 'facture' ? '/invoices/' : '/corrections/') . $id . '/document?lang=' . $lang;
     $nom = dmFichier($type === 'facture' ? 'Facture' : 'Note-de-credit', $num);
-    if ($original) { dmOriginal($chemin, $nom . '_TF-Buddy'); }   // A2
+    if ($original) { dmOriginal($chemin, $nom); }   // A2
     $m = dmMagasin($shop);
     // Les tickets de la facture (numéro, heure, moyen de paiement) ; illisibles, ceux que portent ses lignes.
     $T = [];
     if ($type === 'facture') { [$dT] = achLire('/invoices/' . $id . '/transactions', 20); $T = achListe($dT); }
     $doc = $type === 'facture' ? facDocFacture($o, $m, $lang, $T) : facDocAvoir($o, $id, $m, $lang);
-    if ($doc === null) { dmOriginal($chemin, $nom . '_TF-Buddy'); }   // A2
+    if ($doc === null) { dmOriginal($chemin, $nom); }   // A2
     dmSortie($doc['html'], $nom, $doc['pied'], $lang);
 }
 
