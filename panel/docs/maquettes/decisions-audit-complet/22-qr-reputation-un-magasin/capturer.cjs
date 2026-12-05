@@ -12,7 +12,16 @@
  *   php panel/docs/maquettes/decisions-audit-complet/22-qr-reputation-un-magasin/semer.php cockpit_test_p8
  *   SITE=http://127.0.0.1:8880 BASE_TEST=cockpit_test_p8 node panel/docs/maquettes/decisions-audit-complet/22-qr-reputation-un-magasin/capturer.cjs
  *
- * Images : avant.png, apres.png (ce que la route lit), page-avant.png, page-apres.png (la page), planche.png. */
+ * Images : avant.png, apres.png (ce que la route lit), page-avant.png, page-apres.png (la page), planche.png.
+ *
+ * ETAPE=code (05/12/2026, la décision est codée, le rail aussi) : le code du dépôt tel quel, au site assemblé, sans
+ * réponse servie à la place du serveur. `code.png` : la page des QR codes, même cadrage que page-apres.png, comparée à
+ * page-avant.png ; `rail-code.png` : la carte « Note Google » du rail, comparée à `rail-avant.png` (image et HTML,
+ * rail.json), et les routes que la page a appelées (plus de /marketing/avis) ; `mesure-code.json` : la mesure de
+ * mesurer.php sur le code servi (la route d'avant y est gardée pour la comparaison), QR codes et rail.
+ * ETAPE=rail-avant : la même carte, à prendre sur le commit d'avant (4b0bcbd6e, où le rail lit /marketing/avis) ; elle
+ * écrit rail-avant.png et l'HTML de la carte dans rail.json.
+ *   ETAPE=code SITE=http://127.0.0.1:8740 BASE_TEST=cockpit_test_q2 node panel/docs/maquettes/decisions-audit-complet/22-qr-reputation-un-magasin/capturer.cjs */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), cp = require('child_process');
 const OUT = __dirname, RACINE = path.resolve(__dirname, '../../../../..'), SITE = process.env.SITE || 'http://127.0.0.1:8880';
@@ -90,6 +99,63 @@ async function pageQr(b, nom, reponse) {
   return { cadre: c, err };
 }
 
+/** La carte « Note Google » du rail (magasin `shop`), au site assemblé : l'image, son HTML et les routes d'avis appelées. */
+async function railGoogle(b, nom, shop) {
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 940 }, deviceScaleFactor: 2, locale: 'fr-BE', timezoneId: 'Europe/Brussels' });
+  await ctx.addInitScript(([j, t, s]) => { localStorage.setItem('tfb-magasin:' + s, JSON.stringify({ acces: j, renouvellement: null, expireAcces: t + 3600, expireSession: t + 43200 })); }, [JETON, T, shop]);
+  await ctx.route('**/*', r => { const u = r.request().url(); return /^https?:\/\/127\.0\.0\.1[:/]/.test(u) || /^(data|blob|about):/.test(u) ? r.fallback() : r.abort(); });
+  const p = await ctx.newPage(); const err = [], appels = [];
+  p.on('pageerror', e => err.push(e.message));
+  p.on('request', r => { const u = new URL(r.url()); const c = u.pathname.replace(/^.*\/api\/cockpit/, ''); if (/^\/marketing\/avis$|note-google/.test(c)) { appels.push(r.method() + ' ' + c + u.search.replace(/[?&]_cache=\d+/, '')); } });
+  await p.goto(SITE + '/dashboard/?shop=' + shop + '&vue=qr', { waitUntil: 'domcontentloaded' });
+  const carte = p.locator('#db-rail .db-rail-rep .db-rcarte', { hasText: 'Note Google' });
+  await carte.waitFor({ timeout: 90000 });
+  await p.waitForFunction(() => { const c = [...document.querySelectorAll('#db-rail .db-rail-rep .db-rcarte')].find(x => /Note Google/.test(x.textContent)); return c && !/lecture…/.test(c.textContent); }, null, { timeout: 90000 });
+  await p.addStyleTag({ content: '.tu-annonce { display: none !important; }' });
+  await p.waitForTimeout(1500);
+  const html = await carte.evaluate(x => x.outerHTML.replace(/\s+/g, ' '));
+  if (nom) { await carte.screenshot({ path: path.join(OUT, nom + '.png') }); console.log('✓', nom); }
+  await ctx.close();
+  return { html, appels, err };
+}
+const lireRail = () => { try { return JSON.parse(fs.readFileSync(path.join(OUT, 'rail.json'), 'utf8')); } catch (e) { return {}; } };
+const SHOPS_RAIL = ['3', '5', '99'];   // une fiche ; pas de fiche ; un magasin qui n'est pas ouvert
+
+/** ETAPE=rail-avant : la carte du rail telle que le commit d'avant la rend (elle lit /marketing/avis). */
+async function etapeRailAvant(b) {
+  const R = { avant: {} };
+  for (const s of SHOPS_RAIL) { const r = await railGoogle(b, s === SHOP ? 'rail-avant' : null, s); R.avant[s] = { html: r.html, appels: r.appels }; if (r.err.length) { throw new Error('erreurs de page : ' + r.err.join(' | ')); } }
+  fs.writeFileSync(path.join(OUT, 'rail.json'), JSON.stringify(R, null, 1) + '\n');
+  console.log(JSON.stringify(R, null, 1));
+}
+/** ETAPE=code : le code du dépôt, rien de servi à sa place. */
+async function etapeCode(b) {
+  // La mesure sur le code servi : la route d'avant (gardée dans mesurer.php) face à la route d'aujourd'hui, le rail aussi.
+  const M = mesurer();
+  fs.writeFileSync(path.join(OUT, 'mesure-code.json'), JSON.stringify(M, null, 1) + '\n');
+  const ecrit = L => L.filter(q => !/^(SELECT|SHOW)\b/i.test(q)).length;
+  console.log(`QR codes : ${M.avant.requetes.length} → ${M.apres.requetes.length} requêtes, ${ecrit(M.avant.requetes)} → ${ecrit(M.apres.requetes)} écritures, réponses ${M.identique && !Object.values(M.cas).includes(false) ? 'identiques à l’octet' : 'DIFFÉRENTES'}`);
+  console.log(`rail : ${M.rail.avant.requetes.length} → ${M.rail.apres.requetes.length} requêtes, ${ecrit(M.rail.avant.requetes)} → ${ecrit(M.rail.apres.requetes)} écritures, note / avis / cible ${M.rail.identique && !Object.values(M.rail.cas).includes(false) ? 'identiques' : 'DIFFÉRENTS'}`);
+  if (!M.identique || Object.values(M.cas).includes(false) || !M.rail.identique || Object.values(M.rail.cas).includes(false) || ecrit(M.apres.requetes) || ecrit(M.rail.apres.requetes)) { throw new Error('la mesure ne tient pas'); }
+  const pc = await pageQr(b, 'code', null);
+  const d = await comparer(b, 'page-avant.png', 'code.png');
+  console.log('page des QR codes, code.png face à page-avant.png : ' + (d.octets ? 'identiques à l’octet' : d.points === 0 ? 'identiques au point près' : d.points + ' points diffèrent'));
+  const R = lireRail(); if (!R.avant) { throw new Error('rail.json sans « avant » : lancer ETAPE=rail-avant sur le commit d’avant'); }
+  R.code = {}; const err = pc.err.slice(); let memes = true;
+  for (const s of SHOPS_RAIL) {
+    const r = await railGoogle(b, s === SHOP ? 'rail-code' : null, s); err.push(...r.err);
+    R.code[s] = { html: r.html, appels: r.appels, memeHtml: r.html === R.avant[s].html };
+    memes = memes && R.code[s].memeHtml && !r.appels.some(a => / \/marketing\/avis/.test(a));
+    console.log('rail, magasin ' + s + ' : ' + (R.code[s].memeHtml ? 'le même HTML qu’avant' : 'HTML DIFFÉRENT') + ' ; appels : ' + r.appels.join(', '));
+  }
+  const dr = await comparer(b, 'rail-avant.png', 'rail-code.png');
+  R.image = dr.octets ? 'identiques à l’octet' : dr.points === 0 ? 'identiques au point près' : dr.points + ' points diffèrent';
+  console.log('rail, rail-code.png face à rail-avant.png : ' + R.image);
+  fs.writeFileSync(path.join(OUT, 'rail.json'), JSON.stringify(R, null, 1) + '\n');
+  console.log(err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page');
+  if (!memes || !(d.octets || d.points === 0) || !(dr.octets || dr.points === 0) || err.length) { throw new Error('le rendu a changé'); }
+}
+
 /** Deux PNG comparés point par point (décodés dans une page) : le nombre de points qui diffèrent. */
 async function comparer(b, f1, f2) {
   const a = fs.readFileSync(path.join(OUT, f1)), c = fs.readFileSync(path.join(OUT, f2));
@@ -125,6 +191,11 @@ async function planche(b, r, sortie) {
 }
 
 (async () => {
+  if (process.env.ETAPE === 'rail-avant' || process.env.ETAPE === 'code') {
+    const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
+    try { await (process.env.ETAPE === 'code' ? etapeCode(b) : etapeRailAvant(b)); } finally { await b.close(); }
+    return;
+  }
   const M = mesurer();
   if (!M.identique || Object.values(M.cas).includes(false)) { throw new Error('les deux réponses diffèrent : ' + JSON.stringify(M.cas)); }
   fs.writeFileSync(path.join(OUT, 'mesure.json'), JSON.stringify(M, null, 1) + '\n');

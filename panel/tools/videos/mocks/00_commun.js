@@ -20,7 +20,8 @@ module.exports = function (m, p, q) {
   if (m !== 'GET') return undefined;
   if (p === '/stores') return [{ id: 4, nom: D.NOM, status: 'ouvert' }];
   if (p === '/meta') return { seuils: { food: 32, labour: 17, overhead: 13.5, royalties: 3, financieres: 2.2 } };
-  if (p === '/marketing/avis') return { cible: 4.5, magasins: [{ id: '4', note: 4.6, avis: 318 }] };
+  // La « Note Google » du rail : la fiche du magasin seul (05/12/2026 ; avant, /marketing/avis, tout le réseau).
+  if (p === '/dashboard/marketing/note-google') return { note: 4.6, avis: 318, cible: 4.5 };
   if (p === '/soir/revue') return { heure: '18:00', revue: null };
   // Servis par leurs modules : /coffre/magasin (23_coffre.js), /formation/continue/magasin (72_formation.js),
   // /assistant/magasin/questions (71_assistant.js), /dashboard/boite (70_boite.js : fermée au départ, s'ouvre par son

@@ -422,9 +422,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   cartes — **Webshop** (`…/?shop={id}`), **Google Maps** (la fiche Google du magasin) et **Avis Google** (« Laisser un avis »
   de la fiche) —, chacune en **PNG avec légende** (1200 × 1500 : logo, QR, ce qu'il fait, nom du magasin ; en français) ou
   **PNG QR seul** (1024 × 1024), dessinés dans le navigateur, et « Copier le lien ». `GET /dashboard/marketing/qr-codes` : la
-  fiche par la réputation (`ep_reputation`, côté serveur : `/marketing/avis` n'est pas ouverte aux magasins), l'adresse du
+  fiche Google du magasin seul (`reputationFiche`, `shared/src/endpoints.php` ; `/marketing/avis` n'est pas ouverte aux magasins), l'adresse du
   webshop par la clé `webshop_url` d'erp_cles (puis `webshopUrl` de config.php, `WEBSHOP_URL`, le webshop d'aujourd'hui).
   Le magasin ouvert, sans choix pour le siège ; pas au téléphone. Rien n'est gardé. Tests : `php panel/bin/tests_qr_codes.php`.
+  **La fiche d'un seul magasin** (05/12/2026, décision 22 de l'audit complet) : la route ne calcule plus la réputation du réseau
+  (21 → 4 requêtes, plus d'écriture, réponse identique à l'octet) ; la « Note Google » du rail lit
+  `GET /dashboard/marketing/note-google?shop=` (`{note, avis, cible}`, même module) à la place de `/marketing/avis`, restée au Marketing.
 - **Recherche des pages** (rail, 04/12/2026, maquette `docs/maquettes/rail-recherche` validée : « ok code le et met en
   ligne ») : la case « Aller à une page… » au-dessus de Boîte mail (`rqChamp`, `rqTrouver`, `rqOuvrir` dans
   `public/dashboard/dashboard.js`). Pages du rail, Boîte mail, coffre, paramètres et les onglets que `allerVers` sait ouvrir

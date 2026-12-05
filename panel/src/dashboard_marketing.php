@@ -215,6 +215,8 @@ function dmRoute(string $method, string $path): ?array
     if ($method === 'GET' && $path === '/dashboard/marketing/campagnes/annexe') { return $campagnes('ep_dashboard_marketing_annexe'); }
     // Marketing › QR codes (03/12/2026) : le webshop, Maps et l'avis Google du magasin (src/qr_magasin.php).
     if ($method === 'GET' && $path === '/dashboard/marketing/qr-codes') { return ep_dashboard_qr_codes(); }
+    // La « Note Google » du rail (05/12/2026) : la fiche du magasin seul, pas la réputation du réseau (src/qr_magasin.php).
+    if ($method === 'GET' && $path === '/dashboard/marketing/note-google') { return ep_dashboard_note_google(); }
     // Vendre › Offres › Newsletter : le module newsletter du cockpit, au rôle du magasin (src/franchise/offres_newsletter.php).
     if (($n = dnRoute($method, $path)) !== null) { return $n; }
     http_response_code(404);
