@@ -47,6 +47,44 @@ cadre de la revue, l'ombre du titre sur photo) sont notés dans `PERMISES` avec 
 téléphone ne sont pas capturés (le téléphone est au lot 5). **Reste** : les réponses de Sam sur les planches des lots 2
 et 3 ; les lots 4 (Opérationnel, avec `--canal-web`) et 5 (le téléphone) ; les autres `.fi-voile` ; les règles `.cqf-x`,
 `.cqf-d`, `.cqf-c`, `.cqf-fl` qu'aucun script n'écrit, à retirer plutôt.
+
+**Codé le 05/12/2026 : lot 4** (l'Opérationnel, avec le bleu unique des canaux) : 99 valeurs de `dashboard.css` dans les
+293 de l'Opérationnel, plus 3 aux Promotions et 4 dans `dashboard.js` — 17 égales à un jeton (`#7A5C2E` ×8 → `--canal-pro`,
+le rouge d'une heure choisie de l'équipe → `--accent`, les trois couleurs du ruban des canaux `.op-rb` → `--prize`,
+`--accent`, `--canal-web`, 5 replis retirés), 23 teintes du §3 (9 `--accent-soft`, 13 `--green-soft`, 1 `--pill-line`),
+47 b à ΔE ≤ 2 (les fonds clairs `#fdf8f0`, `#f6f1ea`, `#faf6f0`, `#f4f1ec`… → `--total-line`, `#faf7f3` → `--paper` ; le
+noir `#1d1d1b` ×10 → `--ink`, 1,7 ; les pistes `#ebe5dc`, `#eee6da`, `#efe9e0`, `#efe8dc` → `--chip`, 0,4 à 1,4 ; les
+filets `#eee6db`, `#ece6de`, `#e6ded3` → `--line` ; le bleu de J−7 `#2F6EA5` ×12 → `--chart-goal`, 1,9 ; le fond d'une
+baisse d'un canal → `--stop` à 10 %, 0,5 posé sur blanc), 2 noirs en transparence → l'encre, les quatre voiles des feuilles
+(fiche produit, invendus, fiche de stock, B2B / commandes / équipe) → `--veil` : tous les `.fi-voile` de la feuille y sont,
+l'ombre du sélecteur des courbes → `--shadow-seg`. **Le bleu des canaux** (décidé par Sam) : le webshop et le click &
+collect `#1F5F8B` → `--canal-web` (ΔE 6,1, il se voit) dans la carte des canaux, les piles, la barre des commandes, les
+Promotions (barres, étiquette) et les quatre bleus écrits dans `dashboard.js` (légende des piles, tuile du mois, barre des
+commandes, graphique des Promotions). Preuve (`capturer-lots.cjs 4`, `comparaison-lot4.json`, `dashboard.js` servi lui
+aussi depuis l'avant) : 18 écrans ; le duel (et ses courbes clients, panier, combinés) identique à l'octet (`.op-ds` couvre
+la plupart des anciennes règles au bureau) ; la vitrine, l'équipe, le stock ne changent que de 4 à 7 / 255 ; sous une
+feuille le voile (11 / 255) — le voile remis, l'équipe et les invendus sont identiques à l'octet, la fiche produit à
+2 / 255, la fiche de stock à 7 / 255, les commandes à 29 / 255 (le bleu) ; les canaux du Mois, de la Semaine, les
+Promotions, 29 à 30 / 255 (le bleu) ; le téléphone, 20 / 255 (le bleu de J−7). **Pour Sam, `planche-lot4a.png` à
+`planche-lot4d.png`** (les écrans avant / après, les b codés agrandis, le bleu des canaux, puis les laissés) : 30 valeurs à
+ΔE > 2 laissées en dur, 52 endroits — `#FBECD8` ×5 → `--prize-soft` (2,3), `#F8E0E3` ×5 → `--stop-soft` (3,3), `#8C1020` ×4
+→ `--chart-real` comme `.op-ds` (11 ; `--stop` 8,5 pour une part pro trop haute), `#222` ×4 → `--ink` (3,4), `#A61E1E` ×3 →
+`--stop` (2,8), `#2A78D6` ×3 → `--chart-goal` (7,2 ; le plus proche, `--mc-fb`, est Facebook), `#9B1324` ×2 et `#9F1424`
+→ `--stop` (6,9 et 6,2), `#F8E3E5` ×2, `#FBE3E5`, `#FBE3E6` → `--stop-soft` (2,8 à 3,3), `#FFF2E3` ×2 → `--chip` (4,2),
+`#B8742A` ×2 → `--prize` (4,1), `#EADFCE` → `--line` (3,8), `#E9C4C9` → `--chart-prev` (5), et 16 autres d'un endroit
+chacun (plusieurs couverts au bureau par `.op-ds` ou dans des règles sans doute mortes) ; 9 se voient au banc et ont leur
+« aujourd'hui / proposé ». À part, 7 bleus qui ne disent pas le webshop (23 endroits) : `#1F5F8B` ×10 (le pro en bleu → le
+brun `--canal-pro` ; une commande en cours, la facture, la dégustation → `--chart-goal`, 6,1), la livraison `#0F3B5C` ×5
+(gardée : au bleu du click & collect, les deux canaux ne se distingueraient plus), `#2F5D8A` ×3 (la fin de J−7 au
+téléphone → `--chart-goal`, 7,3), `#1F4E8C` ×2 (12,3), `#1F3F5E`, les hachures `#9FBBD6` / `#C6D8E8` (sans jeton proche).
+Sept b à ΔE ≤ 2 ne sont pas codés, le jeton n'ayant pas le rôle : les pâles des étiquettes de canal et d'invendu (`#E7F0F7`,
+`#E6EEF5`, `#DDE7EF`, `#E2EEF7`, `#E2ECF5` ≈ `--chart-goal-soft`, réservé aux graphiques), `#F0E9DF` (≈ `--chip`, pour un
+filet), `#E6DED3` (≈ `--line`, pour un fond). Les d (l'or de l'objectif atteint et du record, les roses, verts et oranges
+d'état sans jeton, les violets et bruns de l'équipe, les bruns du B2B, les gris sans jeton) sont notés dans `PERMISES`
+avec leur raison ; l'Opérationnel est dans le garde-fou. Un doute : `--chart-goal` est le bleu de l'objectif, J−7 n'en est
+pas un ; au bureau `.op-ds` met J−7 à `--chart-prev`, au téléphone il reste bleu. **Reste** (remplace celui du lot 3) :
+les réponses de Sam sur les planches des lots 2, 3 et 4 ; le lot 5 (le téléphone) ; les règles qu'aucun script n'écrit
+(`.cqf-*`, la frise des postes `.db-fz .hs`, la frise `.op-fl` retirée le 19/11/2026), à retirer plutôt.
 `releve.json` reste l'état de l'étude (avant les lots).
 
 **Décision de Sam du 05/12/2026 devant la planche : « ok vas-y, je te confie ».** Les quatre recommandations sont prises :
