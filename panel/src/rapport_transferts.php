@@ -136,7 +136,7 @@ function rtrTaux(float $t): string { return str_replace('.', ',', rtrim(rtrim(nu
  * Le HTML des pages refaites, au gabarit (dmCss) : $o['type'] (« Document de caisse » ou « Factures reportées »),
  * $o['refs'] (« Novembre 2026 · édité le 04/12/2026 »), $o['seul'] (document seul : la note ne parle pas de « ce » document
  * de caisse). La police est celle des autres documents composés (`GothamDoc` de dmCss : Light pour le texte, Medium pour
- * les accents) ; seul le pied reste en Helvetica (rtrPiedHtml).
+ * les accents), le pied aussi (rtrPiedHtml, décision 14 du 05/12/2026).
  */
 function rtrHtml(array $sections, array $o): string
 {
@@ -179,13 +179,15 @@ function rtrHtml(array $sections, array $o): string
 
 /**
  * Le pied des pages refaites : le texte du pied de TF Buddy à gauche, « Page n / N » à droite, n compté depuis $debut ;
- * en Helvetica, comme le pied des pages de TF Buddy qui l'entourent (maquette B : « même pied »).
+ * en Gotham Light, exactement le pied des autres documents composés (dmPiedHtml) : décision 14 de l'audit complet du
+ * 05/12/2026, « Gotham partout » (jusque-là en Helvetica, que le serveur n'a pas : il sortait en Liberation Sans). Les pages
+ * de TF Buddy qui entourent la page refaite ne sont pas refaites : elles gardent leur propre pied.
  */
 function rtrPiedHtml(string $gauche, int $debut, int $total): string
 {
-    return '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:#fff}'
+    return '<!doctype html><html><head><meta charset="utf-8"><style>' . dmPolices(true) . 'html,body{margin:0;padding:0;background:#fff}'
         . 'table{width:100%;border-collapse:collapse;border-top:1px solid ' . DOC_LINE . '}'
-        . 'td{font:400 8.5px/1.6 Helvetica,Arial,sans-serif;color:' . DOC_MUTED . ';padding-top:2.4mm;vertical-align:top}</style>'
+        . "td{font:200 8.5px/1.6 'GothamDoc',Helvetica,Arial,sans-serif;color:" . DOC_MUTED . ';padding-top:2.4mm;vertical-align:top}</style>'
         . '<script>function pied(){var v={},q=document.location.search.substring(1).split("&");for(var i=0;i<q.length;i++){var kv=q[i].split("=");v[kv[0]]=decodeURIComponent(kv[1]||"");}'
         . 'var el=document.getElementById("pg");if(el){el.textContent=(' . ($debut - 1) . '+parseInt(v.page||"1",10))+" / ' . $total . '";}}</script></head>'
         . '<body onload="pied()"><table><tr><td>' . dmE($gauche) . '</td><td style="text-align:right;white-space:nowrap;padding-left:6mm">Page <span id="pg"></span></td></tr></table></body></html>';

@@ -30,12 +30,17 @@ require_once __DIR__ . '/doc_magasin.php';   // l'export PDF de Tous les produit
  * prix de la pièce entière), on applique le taux de marge de la recette au CA HT au lieu du coût d'une pièce entière.
  * Un coût que TF Buddy dit incomplet (`$c['incomplet']`, apCoutsIncomplets) n'a pas de marge : « coût de la recette à
  * compléter », comme Tarifs (05/12/2026, audit complet, part 5, B1).
+ * Le CA HT (05/12/2026, décision 15, variante B) : le TTC encaissé ÷ (1 + `$taux`), le taux de TVA du produit en %
+ * (daTaux : celui du catalogue, sinon celui lu sur ses lignes de ventes) — la règle de Rapports › Ventes et marge
+ * (shared/src/tva_ligne.php), jamais le `sales_net` de TF Buddy ; sans taux, l'estimation d'avant : TTC × prix HT ÷
+ * prix TTC du catalogue.
  * → [caHt, marge, motif, methode]
  */
-function daMarge(float $q, float $ca, ?array $c): array
+function daMarge(float $q, float $ca, ?array $c, ?float $taux = null): array
 {
     $caHt = null; $marge = null; $motif = null; $methode = null;
-    if ($c !== null && $c['ht'] !== null && $c['ttc'] !== null && $c['ttc'] > 0) { $caHt = $ca * $c['ht'] / $c['ttc']; }
+    if ($taux !== null && $taux >= 0) { $caHt = $ca / (1 + $taux / 100); }
+    elseif ($c !== null && $c['ht'] !== null && $c['ttc'] !== null && $c['ttc'] > 0) { $caHt = $ca * $c['ht'] / $c['ttc']; }
     if ($q <= 0) { $marge = 0.0; }
     elseif ($c === null || $c['ht'] === null) { $motif = 'prix du catalogue inconnu'; }
     elseif ($c['cout'] === null) { $motif = 'coût de la recette manquant'; }
@@ -47,6 +52,19 @@ function daMarge(float $q, float $ca, ?array $c): array
         else { $marge = $caHt * (1 - $c['cout'] / $c['ht']); $methode = 'taux'; }
     }
     return [$caHt, $marge, $motif, $methode];
+}
+
+/**
+ * Le taux de TVA (%) de chaque produit, pour son CA HT (daMarge) : celui du catalogue (`tva` d'adPrixCatalogue), à défaut
+ * celui que ses lignes de ventes laissent lire dans les tranches (apTauxLus). pid → % ; un produit sans l'un ni l'autre n'y
+ * est pas (05/12/2026, décision 15, variante B).
+ * @param array<int,?array> $tranches
+ */
+function daTaux(array $prix, array $tranches): array
+{
+    $taux = function_exists('apTauxLus') ? apTauxLus($tranches) : [];
+    foreach ($prix as $pid => $c) { if (is_array($c) && isset($c['tva']) && is_numeric($c['tva'])) { $taux[(int) $pid] = (float) $c['tva']; } }
+    return $taux;
 }
 
 /** Le groupe (la famille) d'une catégorie, comme l'onglet Produits : le premier segment de svGroupes. */
@@ -132,7 +150,8 @@ function daEvoPeriode(float $v, float $q, int $j, float $vp, float $qp, int $jp,
  * GET /dashboard/analyse/periode?shop=4&du=2026-10-01&au=2026-10-31[&prec=2026-09-01] — le magasin sur une période :
  * chaque produit vendu (sa catégorie, sa famille), ses pièces et son chiffre tranche par tranche (des jours, des semaines
  * ou des mois, daDecoupe), ses totaux sur la période d'avant, son évolution (daEvoPeriode), son prix et sa recette du
- * catalogue ; les familles et le magasin entier de même. Aucun autre magasin n'est lu.
+ * catalogue, son taux de TVA (`tva`, daTaux : l'écran et le PDF en tirent le CA HT, TTC ÷ (1 + taux)) ; les familles et
+ * le magasin entier de même. Aucun autre magasin n'est lu.
  */
 function ep_dashboard_analyse_periode(): array
 {
@@ -152,6 +171,8 @@ function ep_dashboard_analyse_periode(): array
     $catDe = function_exists('svCategories') ? svCategories() : [];
     $grpDe = function_exists('svGroupes') ? svGroupes() : [];
     $prix = adPrixCatalogue($sid);
+    // Le taux de TVA de chaque produit, pour son CA HT : le catalogue, sinon ses lignes de ventes de la période (décision 15, B).
+    $taux = daTaux($prix, array_map(static fn ($t) => $lu[$sid . ':' . $t[0]] ?? null, $T));
     $j = daJours($du, $au); $jp = daJours($pDu, $pAu);
     $X = []; $muettes = [];
     $ajoute = static function (int $id, array $x) use (&$X, $catDe, $grpDe, $n): void {
@@ -181,7 +202,8 @@ function ep_dashboard_analyse_periode(): array
             'vp' => round($x['vp'], 2), 'qp' => round($x['qp'], 1), 'evo' => daEvoPeriode($v, $q, $j, $x['vp'], $x['qp'], $jp, $x['v']),
             'prix' => $c !== null && $c['ttc'] !== null ? round($c['ttc'], 2) : null, 'prixHt' => $c !== null && $c['ht'] !== null ? round($c['ht'], 2) : null,
             'cout' => $c !== null && $c['cout'] !== null ? round($c['cout'], 3) : null,
-            'coutIncomplet' => $c !== null && $c['cout'] !== null && isset($incomplet[$id])];
+            'coutIncomplet' => $c !== null && $c['cout'] !== null && isset($incomplet[$id]),
+            'tva' => $taux[$id] ?? null];
     }
     usort($produits, static fn ($a, $b) => array_sum($b['v']) <=> array_sum($a['v']));
     $groupes = [];
@@ -198,7 +220,7 @@ function ep_dashboard_analyse_periode(): array
             'evo' => daEvoPeriode(array_sum($tot['v']), array_sum($tot['q']), $j, $tot['vp'], $tot['qp'], $jp, $tot['v'])],
         'groupes' => $groupes, 'produits' => $produits,
         'regle' => 'évolution : la période face à la période d’avant, au jour ; en hausse à + 8 % et plus, en baisse à − 8 % et moins',
-        'source' => 'ventes du panel (product-category-groups) du magasin, tranche par tranche ; prix et recette : products/available'];
+        'source' => 'ventes du panel (product-category-groups) du magasin, tranche par tranche ; prix, recette et taux de TVA : products/available ; CA HT : TTC ÷ (1 + taux de TVA du produit)'];
 }
 
 /**
@@ -339,6 +361,7 @@ function ep_dashboard_analyse_mois(): array
     $prix = adPrixCatalogue($sid);
     // Un coût que TF Buddy dit incomplet n'a pas de marge (05/12/2026, audit complet, part 5, B1).
     foreach (apCoutsIncomplets(array_map(static fn ($m) => $lu[$sid . ':' . $m['du']] ?? null, $mois)) as $id => $_) { if (isset($prix[$id])) { $prix[$id]['incomplet'] = true; } }
+    $taux = daTaux($prix, array_map(static fn ($m) => $lu[$sid . ':' . $m['du']] ?? null, $mois));   // le CA HT : TTC ÷ (1 + taux) (décision 15, B)
     $out = []; $total = []; $ouvert = false;
     foreach ($mois as $m) {
         $p = $lu[$sid . ':' . $m['du']] ?? null;
@@ -352,7 +375,7 @@ function ep_dashboard_analyse_mois(): array
         foreach ($pids as $id) {
             $x = is_array($p) ? ($p[$id] ?? null) : null;
             $q = $x !== null ? (float) $x[2] : 0.0; $v = $x !== null ? (float) $x[3] : 0.0;
-            [$caHt, $marge] = daMarge($q, $v, $prix[$id] ?? null);
+            [$caHt, $marge] = daMarge($q, $v, $prix[$id] ?? null, $taux[$id] ?? null);
             $ligne[(string) $id] = is_array($p) ? [round($q, 1), round($v, 2), $caHt !== null ? round($caHt, 2) : null, $marge !== null ? round($marge, 2) : null] : null;
         }
         $m['produits'] = $ligne;
@@ -454,7 +477,7 @@ function daProduits(array $D): array
     foreach ((array) ($D['produits'] ?? []) as $p) {
         $q = (float) array_sum((array) $p['q']); $v = (float) array_sum((array) $p['v']);
         $c = ($p['prixHt'] ?? null) !== null ? ['ttc' => $p['prix'] ?? null, 'ht' => $p['prixHt'], 'cout' => $p['cout'] ?? null, 'incomplet' => !empty($p['coutIncomplet'])] : null;
-        [$ht, $marge] = daMarge($q, $v, $c);
+        [$ht, $marge] = daMarge($q, $v, $c, isset($p['tva']) && is_numeric($p['tva']) ? (float) $p['tva'] : null);
         $cm = $marge !== null && $ht !== null ? $ht - $marge : null;
         $P[] = ['id' => $p['id'] ?? null, 'nom' => (string) $p['nom'], 'cat' => (string) ($p['cat'] ?? ''), 'groupe' => (string) ($p['groupe'] ?? 'Autres'),
             'q' => $q, 'v' => $v, 'ht' => $ht, 'marge' => $cm !== null ? $marge : null, 'cm' => $cm, 'fc' => $cm !== null && $ht ? 100 * $cm / $ht : null,

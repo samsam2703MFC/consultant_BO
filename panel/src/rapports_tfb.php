@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/doc_magasin.php';
 require_once __DIR__ . '/tfb_appel.php';   // tfaBinaire, avec son délai (04/12/2026)
 require_once __DIR__ . '/rapport_transferts.php';   // les pages « Document de transfert » refaites au gabarit (04/12/2026)
+require_once __DIR__ . '/../../shared/src/tva_ligne.php';   // le CA HT d'une ligne de ventes : TTC ÷ (1 + TVA du produit) (05/12/2026, décision 15, B)
 
 /**
  * Dashboard magasin › Les chiffres › Rapports (03/12/2026, module 7 du transfert de TF Buddy ; Sam : « fais tout »).
@@ -61,8 +62,9 @@ require_once __DIR__ . '/rapport_transferts.php';   // les pages « Document de 
  * maquette `docs/maquettes/demandes-2026-12-05/efficacite`) : quand le résumé mensuel de TF Buddy rend null (coût de
  * recette incomplet : Halle, toute l'année 2026), le cockpit lit, pour ces mois seulement, en parallèle, à chaque ouverture
  * (rien n'est gardé au cockpit) :
- *   - la matière : Σ `total_cost` ÷ Σ `sales_net` des lignes au coût connu de `statistics/sales/product-category-groups`
- *     (ni `cost_unknown`, ni COST_INCOMPLETE), et la part du CA hors TVA sans coût (`matiereSans`) ;
+ *   - la matière : Σ `total_cost` ÷ Σ CA HT des lignes au coût connu de `statistics/sales/product-category-groups`
+ *     (ni `cost_unknown`, ni COST_INCOMPLETE), et la part du CA hors TVA sans coût (`matiereSans`). Le CA HT d'une ligne
+ *     est son TTC encaissé ÷ (1 + TVA du produit), pas son `sales_net` (rptCaHtLigne ; décision 15, variante B) ;
  *   - les pertes : le coût de recette jeté de `products/waste` (`period_summary.total_recipe_waste_gross`, TTC, et rien
  *     d'autre : la réponse porte la fiche du magasin et ses secrets), en part du CA TTC comme le personnel ; « rien
  *     déclaré » à 0.
@@ -484,15 +486,44 @@ function rptMoisVentes(array $r): ?array
 }
 
 /**
- * Une réponse de `statistics/sales/product-category-groups` (une ligne par produit) → {net, netConnu, cout} : le CA hors
- * TVA de toutes les lignes, celui des lignes au coût connu et leur coût matière ; null si ce n'est pas une réponse.
+ * Le taux de TVA de chaque produit au catalogue du magasin, pid → % (phTvaProduits : `tax_value_percent` de
+ * products/available, la lecture déjà gardée six heures pour les Ventes par catégorie) ; [] s'il ne se lit pas.
  */
-function rptMatiereDe($d): ?array
+function rptTauxTva(int $shop): array
+{
+    if (!function_exists('phTvaProduits')) { return []; }
+    try { return phTvaProduits($shop); } catch (Throwable $e) { return []; }
+}
+
+/**
+ * Le CA hors TVA d'une ligne de `statistics/sales/product-category-groups` (05/12/2026, décision 15 de l'audit complet,
+ * variante B) : son TTC encaissé (`sales_value`) ÷ (1 + le taux de TVA du produit) — le taux du catalogue ($taux, pid → %),
+ * à défaut celui que la ligne laisse lire (tvaCaHtLigne). TF Buddy écrit la TVA « TTC × taux » : son `sales_net` est trop
+ * bas (0,36 % à 6 %, 4,4 % à 21 %) et n'est repris que si aucun taux ne se lit (ou sans `sales_value`). Non arrondi.
+ * C'est la règle de Vendre › Analyse (daMarge) : les deux pages disent le même CA HT.
+ */
+function rptCaHtLigne(array $l, array $taux = []): float
+{
+    $net = is_numeric($l['sales_net'] ?? null) ? (float) $l['sales_net'] : 0.0;
+    $ttc = $l['sales_value'] ?? ($l['total_earning'] ?? null);
+    if (!is_numeric($ttc)) { return $net; }
+    $t = $taux[(int) ($l['product_id'] ?? 0)] ?? null;
+    [$ht] = tvaCaHtLigne((float) $ttc, $l['sales_net'] ?? null, is_numeric($t) ? (float) $t : null);
+    return $ht ?? $net;
+}
+
+/**
+ * Une réponse de `statistics/sales/product-category-groups` (une ligne par produit) → {net, netConnu, cout} : le CA hors
+ * TVA de toutes les lignes (rptCaHtLigne, $taux : rptTauxTva), celui des lignes au coût connu et leur coût matière ; null
+ * si ce n'est pas une réponse.
+ */
+function rptMatiereDe($d, array $taux = []): ?array
 {
     if (!is_array($d)) { return null; }
     $net = 0.0; $netConnu = 0.0; $cout = 0.0;
     foreach (achListe($d) as $l) {
-        $n = is_numeric($l['sales_net'] ?? null) ? (float) $l['sales_net'] : 0.0;
+        if (!is_array($l)) { continue; }
+        $n = rptCaHtLigne($l, $taux);
         $net += $n;
         $incomplet = !empty($l['cost_unknown']) || strtoupper(pclTexte($l['margin_status'] ?? '')) === 'COST_INCOMPLETE' || !is_numeric($l['total_cost'] ?? null);
         if (!$incomplet) { $netConnu += $n; $cout += (float) $l['total_cost']; }
@@ -533,9 +564,10 @@ function rptComplements(int $shop, array $besoins): array
         if ($per) { $chemins['p|' . $m] = '/shops/' . $shop . '/products/waste?' . $q; }
     }
     if ($chemins === []) { return $out; }
+    $taux = array_filter(array_column($besoins, 0)) !== [] ? rptTauxTva($shop) : [];   // le CA HT de la matière : TTC ÷ (1 + TVA du produit)
     foreach (achParallele($chemins, 40) as $k => $d) {
         [$t, $m] = explode('|', (string) $k, 2);
-        $out[$m][$t === 'm' ? 'mat' : 'per'] = $t === 'm' ? rptMatiereDe($d) : rptPertesDe($d);
+        $out[$m][$t === 'm' ? 'mat' : 'per'] = $t === 'm' ? rptMatiereDe($d, $taux) : rptPertesDe($d);
         unset($d);   // la réponse brute (la fiche du magasin, avec les pertes) ne va pas plus loin
     }
     return $out;
@@ -878,7 +910,10 @@ function rptDocObjectifs(array $M, array $m, string $mois): string
  * résumé, écrit les % à 8 décimales et garde dans la marge d'un groupe les produits sans coût (lectures réelles du
  * 05/12/2026, Halle). La même matière se lit en JSON : `GET /shops/{s}/statistics/sales/product-category-groups`, une
  * ligne par produit (le CA HT de l'original est son `sales_net`). Ici :
- *   - CA HT = `sales_net` ; coût matière HT = `total_cost` ; marge = CA − coût ; marge % = marge ÷ CA ; chaque ligne
+ *   - CA HT = le TTC encaissé (`sales_value`) ÷ (1 + TVA du produit), jamais `sales_net` (rptCaHtLigne ; 05/12/2026,
+ *     décision 15, variante B : TF Buddy écrit la TVA « TTC × taux », son hors TVA est trop bas). Le total HT ne retombe
+ *     donc plus sur celui de l'original de TF Buddy : c'est voulu, et c'est le CA HT de Vendre › Analyse ;
+ *   - coût matière HT = `total_cost` (déjà hors TVA) ; marge = CA − coût ; marge % = marge ÷ CA ; chaque ligne
  *     arrondie au cent, les totaux sont la somme des lignes (le document s'additionne), les % à une décimale ;
  *   - un produit au coût inconnu (`cost_unknown` = 1, `margin_status` COST_INCOMPLETE, ou un coût de 0) compte dans le CA
  *     et dans les quantités, pas dans le coût ni la marge : coût, marge et marge % d'un total portent sur les seuls produits
@@ -907,8 +942,9 @@ function rptMargeTotal(array $P): array
 /**
  * Une réponse product-category-groups → ['resume' => total, 'groupes' => [[nom, tot, categories => [[nom, tot, produits]]]]],
  * groupes, catégories et produits du plus gros CA au plus petit ; null si ce n'est pas une liste de ventes.
+ * $taux : le taux de TVA de chaque produit au catalogue (rptTauxTva), pour le CA HT (rptCaHtLigne).
  */
-function rptMargeDe($d): ?array
+function rptMargeDe($d, array $taux = []): ?array
 {
     if (!is_array($d)) { return null; }
     $L = array_is_list($d) ? $d : (is_array($d['data'] ?? null) && array_is_list($d['data']) ? $d['data'] : null);
@@ -916,7 +952,7 @@ function rptMargeDe($d): ?array
     $G = [];
     foreach ($L as $l) {
         if (!is_array($l) || !isset($l['product_id'])) { continue; }
-        $ca = round((float) ($l['sales_net'] ?? 0), 2); $cout = round((float) ($l['total_cost'] ?? 0), 2);
+        $ca = round(rptCaHtLigne($l, $taux), 2); $cout = round((float) ($l['total_cost'] ?? 0), 2);
         $statut = strtoupper(trim((string) ($l['margin_status'] ?? '')));
         $inconnu = !empty($l['cost_unknown']) || $statut === 'COST_INCOMPLETE' || $cout <= 0;
         $nom = trim((string) ($l['product_name'] ?? '')) ?: 'Produit ' . (int) $l['product_id'];
@@ -945,7 +981,7 @@ function rptMargeDe($d): ?array
 function rptMargeLue(int $shop, string $du, string $au): array
 {
     [$d, $r] = achLire('/shops/' . $shop . '/statistics/sales/product-category-groups?' . http_build_query(['date_from' => $du, 'date_to' => $au]), RPT_DELAI_MARGE);
-    return [$d === null ? null : rptMargeDe($d), $r];
+    return [$d === null ? null : rptMargeDe($d, rptTauxTva($shop)), $r];
 }
 
 /** GET /dashboard/rapports/marge?du=&au= : le résumé et les catégories (les produits sont dans le PDF). */
@@ -997,7 +1033,7 @@ function rptDocMarge(array $V, array $m, string $du, string $au): string
     }
     $lu = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('d/m/Y à H:i');
     $corps = $tuiles . ($corps !== '' ? $corps : dmNote('Aucune vente sur la période.'))
-        . dmNote('Coût, marge et marge % sur les seuls produits au coût connu ; un produit au coût inconnu compte dans le CA, pas dans la marge. Montants hors TVA. Ventes de TF Buddy lues le ' . $lu . '.');
+        . dmNote('Coût, marge et marge % sur les seuls produits au coût connu ; un produit au coût inconnu compte dans le CA, pas dans la marge. CA hors TVA : le TTC encaissé ÷ (1 + la TVA du produit). Ventes de TF Buddy lues le ' . $lu . '.');
     return dmDoc(['type' => 'Ventes et marge', 'refs' => dmCourt($m) . ' · ' . rptMargePeriode($du, $au), 'corps' => $corps,
         'pied' => dmPied($m, 'Ventes et marge · ' . rptMargePeriode($du, $au), 'fr'), 'titre' => 'Ventes et marge ' . dmCourt($m) . ' ' . $du . ' ' . $au]);
 }

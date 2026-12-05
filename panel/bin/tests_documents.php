@@ -377,6 +377,55 @@ $srcR = (string) file_get_contents(__DIR__ . '/../src/rapports_tfb.php');
 verifie('12 : Ventes et marge : l’original sous le nom du composé (Ventes-et-marge_<magasin>_<du>_<au>)', str_contains($srcR, "\$nom = dmFichier('Ventes-et-marge', dmCourt(\$m), \$du, \$au);")
     && !str_contains($srcR, "\$nom .= '_"));
 
+echo "Décision 13 de l'audit complet (05/12/2026, Sam : « laisser seulement Ø ») : les émojis retirés, « ⌀ » écrit « Ø »\n";
+$t13 = [
+    ["\u{1F956} Gamme Standard", 'Gamme Standard', 'un émoji en tête'],
+    ["\u{2744}\u{FE0F} Gamme Hivernale (Décembre à Février)", 'Gamme Hivernale (Décembre à Février)', 'un émoji et son sélecteur de variante (U+FE0F)'],
+    ["180\u{2300}", '180Ø', '« 180⌀ » : « 180Ø », collé, pas de « diam. »'],
+    ["\u{2300}28 cm", 'Ø28 cm', '« ⌀28 cm » : « Ø28 cm »'],
+    ["Tarte (\u{2300} 28)", 'Tarte (Ø 28)', '« Tarte (⌀ 28) » : l’espace d’origine gardée'],
+    ["A  B 180\u{2300}", 'A  B 180Ø', '« ⌀ » seul : le reste du texte à l’octet près (double espace gardée)'],
+    ["Promo \u{1F389}", 'Promo', 'un émoji en fin de ligne'],
+    ["Ligne 1 \u{1F384}\r\nLigne 2", "Ligne 1\r\nLigne 2", 'un émoji en fin de première ligne'],
+    ["1\u{FE0F}\u{20E3} Premier", '1 Premier', 'une touche « 1️⃣ » : le chiffre reste'],
+    ["Famille \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} ici", 'Famille ici', 'une famille liée par U+200D'],
+    ["Belgique \u{1F1E7}\u{1F1EA}", 'Belgique', 'un drapeau'],
+    ["\u{1F44D}\u{1F3FD} ok", 'ok', 'une teinte de peau'],
+    ["Tarte (\u{1F353} fraise)", 'Tarte (fraise)', 'après « ( »'],
+    ["Tarte (fraise \u{1F353}), x \u{1F956}, y", 'Tarte (fraise), x, y', 'avant « ) » et « , »'],
+    ["la crêpe maison \u{1F60D} À l’occasion", 'la crêpe maison À l’occasion', 'entre deux mots : une seule espace'],
+    ["a \u{1F956} \u{1F956} b", 'a b', 'deux émojis séparés d’une espace'],
+    ["\u{1F956}", '', 'un émoji seul : rien'],
+];
+foreach ($t13 as [$avant13, $attendu13, $nom13]) { verifie('13 : ' . $nom13, dmTexte($avant13) === $attendu13, json_encode(dmTexte($avant13), JSON_UNESCAPED_UNICODE)); }
+foreach (['© ® ™ → ≥ ½', 'ENTREMETS - 190Ø', 'Éclair café  (x2) , 12 €', '', "a\xC3\x28b"] as $tel13) {
+    verifie('13 : tel quel, à l’octet près : ' . json_encode($tel13, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), dmTexte($tel13) === $tel13);
+}
+verifie('13 : nulle part « diam. »', !str_contains(dmTexte("180\u{2300} \u{2300}28"), 'diam') && !str_contains((string) file_get_contents(__DIR__ . '/../src/doc_magasin.php'), "' diam. '"));
+verifie('13 : dmE passe par dmTexte, puis échappe', dmE("\u{1F956} <b>Tarte</b> 180\u{2300}") === '&lt;b&gt;Tarte&lt;/b&gt; 180Ø');
+verifie('13 : le pied @page de la page format=html (dmCssTexte)', dmCssTexte("\u{1F95E} Chandeleur \"x\" 180\u{2300}") === 'Chandeleur \\"x\\" 180Ø');
+$h13 = dmDoc(['type' => "\u{1F95E} Période de vente", 'refs' => "Chandeleur \u{1F95E}", 'titre' => "\u{1F95E} Chandeleur",
+    'corps' => dmTitre("\u{1F956} Gamme Standard") . dmNote("ENTREMETS - 180\u{2300}") . dmTable([["Produit \u{2B50}"]], [[['t' => "Tarte \u{2300}28", 's' => "\u{2744}\u{FE0F} hiver"]]]),
+    'pied' => "Atelier by Exemple · \u{1F95E} Chandeleur"]);
+verifie('13 : un document entier : ni émoji ni « ⌀ » dans la page', preg_match('/[\x{2300}' . DM_EMOJIS . ']/u', $h13) === 0
+    && str_contains($h13, 'ENTREMETS - 180Ø') && str_contains($h13, 'Tarte Ø28') && str_contains($h13, '<h2>Gamme Standard</h2>') && str_contains($h13, '<span class="sub">hiver</span>'),
+    preg_match('/.{0,30}[\x{2300}' . DM_EMOJIS . '].{0,10}/u', $h13, $m13) ? $m13[0] : '');
+verifie('13 : le pied du PDF (dmPiedHtml) aussi', preg_match('/[\x{2300}' . DM_EMOJIS . ']/u', dmPiedHtml("Atelier by Exemple · \u{1F95E} Chandeleur 180\u{2300}", 'fr')) === 0
+    && str_contains(dmPiedHtml("Atelier by Exemple · \u{1F95E} Chandeleur 180\u{2300}", 'fr'), 'Atelier by Exemple · Chandeleur 180Ø'));
+// Aucun document composé n'écrit lui-même un caractère que dmTexte retire (« ✓ », « ★ », « ☎ », « ☐ »…) : il disparaîtrait
+// en silence. Lu dans le code (hors commentaires) de chaque module de panel/src qui compose au gabarit.
+$fautifs13 = []; $lus13 = 0;
+foreach (glob(__DIR__ . '/../src/*.php') ?: [] as $f13) {
+    $src13 = (string) file_get_contents($f13);
+    if (!preg_match('/\bdm(E|Doc|Table|Note|Titre|Tuiles|Encadre|PiedHtml|CssTexte|Sortie)\(/', $src13)) { continue; }
+    $lus13++;
+    foreach (token_get_all($src13) as $tk13) {
+        if (!is_array($tk13) || in_array($tk13[0], [T_COMMENT, T_DOC_COMMENT], true)) { continue; }
+        if (preg_match('/[\x{2300}' . DM_EMOJIS . ']/u', $tk13[1], $m13)) { $fautifs13[] = basename($f13) . ':' . $tk13[2] . ' « ' . $m13[0] . ' »'; }
+    }
+}
+verifie('13 : aucun module qui compose au gabarit n’écrit lui-même un caractère retiré (' . $lus13 . ' fichiers lus)', $lus13 >= 10 && $fautifs13 === [], implode(', ', $fautifs13));
+
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);
