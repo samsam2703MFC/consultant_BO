@@ -341,7 +341,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   est retiré, Mon marketing montre les campagnes du réseau et leur note puis, dessous, la liste de TF Buddy (« lues dans
   TF Buddy », en gris ; une campagne du réseau de même nom que l'application Marketing décrit déjà n'y est pas répétée :
   `DashMarketing.connue`) ; `?mk=campagnes` mène à cette liste ; le serveur écarte les campagnes d'une autre boutique et les
-  supports destinés à d'autres boutiques seulement (`cpgSupportDuMagasin`).
+  supports destinés à d'autres boutiques seulement (`cpgSupportDuMagasin`). **Conflit de version** (05/12/2026, décision
+  23 ; `docs/maquettes/decisions-audit-complet/23-boutique-conflit-version`) : au 409 (ou sans réponse), l'assistant attend
+  « Relire la version de TF Buddy » (un GET de la fiche), garde la saisie et écrit en `.cpg-tfb` (couleur du texte) ce que
+  TF Buddy a changé, jusqu'à l'enregistrement ; règle `fusion` / `fusionner`, un tableau du brief compte pour un champ.
 - **Se former et aide › Assistance** (`src/assistance_tfb.php`, `public/dashboard/assistance.js` + `.css`, 03/12/2026, module 11
   du transfert, « fais tout » ; `docs/maquettes/assistance-tfb`) : une entrée du groupe Se former et aide avec quatre onglets
   repris du panel TF Buddy — **Mes demandes** (aux consultants, `/cases` : liste filtrée, fiche avec la réponse, la réunion et
@@ -376,6 +379,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   licence, les factures du magasin seul, le portail ou le paiement de Stripe, « Vérifier » au retour). Le compte TF Buddy
   du magasin seul, et le bon. Appareils lus par liste blanche (ni identifiant, ni clé, ni PIN d'administration). Pas de
   nombre au rail ; pas au téléphone. Routes `/dashboard/reglages/*`. Tests : `php bin/tests_reglages.php`.
+  **Produits composés, un avertissement** (05/12/2026, décisions de l'audit complet, 25 A) : `avertir(P)` (`reglages.js`) dit en une
+  phrase ocre, sous les trois champs, l'ordre des tailles et tout prix au-delà de 100 € (`COMPOSE_PLAFOND` ; 100,00 € ne dit rien) ;
+  à l'ouverture et pendant la frappe, sans redessiner ; jamais un refus, rien au serveur.
 - **La barre du haut : Rechercher et Notifications** (`src/barre_tfb.php`, `public/dashboard/barre.js` + `.css`, 03/12/2026,
   module 14 du transfert, « fais tout » ; `docs/maquettes/barre-tfb`) : deux boutons en haut à droite (pas au téléphone).
   **Rechercher** (« / ») : clients, offres, tickets de TF Buddy (`/search`), chaque résultat mène à sa page du dashboard
@@ -438,9 +444,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   cartes — **Webshop** (`…/?shop={id}`), **Google Maps** (la fiche Google du magasin) et **Avis Google** (« Laisser un avis »
   de la fiche) —, chacune en **PNG avec légende** (1200 × 1500 : logo, QR, ce qu'il fait, nom du magasin ; en français) ou
   **PNG QR seul** (1024 × 1024), dessinés dans le navigateur, et « Copier le lien ». `GET /dashboard/marketing/qr-codes` : la
-  fiche par la réputation (`ep_reputation`, côté serveur : `/marketing/avis` n'est pas ouverte aux magasins), l'adresse du
+  fiche Google du magasin seul (`reputationFiche`, `shared/src/endpoints.php` ; `/marketing/avis` n'est pas ouverte aux magasins), l'adresse du
   webshop par la clé `webshop_url` d'erp_cles (puis `webshopUrl` de config.php, `WEBSHOP_URL`, le webshop d'aujourd'hui).
   Le magasin ouvert, sans choix pour le siège ; pas au téléphone. Rien n'est gardé. Tests : `php panel/bin/tests_qr_codes.php`.
+  **La fiche d'un seul magasin** (05/12/2026, décision 22 de l'audit complet) : la route ne calcule plus la réputation du réseau
+  (21 → 4 requêtes, plus d'écriture, réponse identique à l'octet) ; la « Note Google » du rail lit
+  `GET /dashboard/marketing/note-google?shop=` (`{note, avis, cible}`, même module) à la place de `/marketing/avis`, restée au Marketing.
 - **Recherche des pages** (rail, 04/12/2026, maquette `docs/maquettes/rail-recherche` validée : « ok code le et met en
   ligne ») : la case « Aller à une page… » au-dessus de Boîte mail (`rqChamp`, `rqTrouver`, `rqOuvrir` dans
   `public/dashboard/dashboard.js`). Pages du rail, Boîte mail, coffre, paramètres et les onglets que `allerVers` sait ouvrir

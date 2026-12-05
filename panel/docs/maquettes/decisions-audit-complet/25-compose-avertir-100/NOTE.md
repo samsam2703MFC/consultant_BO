@@ -1,5 +1,24 @@
 # 25 · Paramètres de vente : avertir au-delà de 100 € pour un produit composé
 
+**Codé le 05/12/2026 : la variante A (Sam : « 25 A »).**
+- `panel/public/dashboard/reglages.js` : le plafond `COMPOSE_PLAFOND = 100` (`:135`) ; `avertir(P)` (`:138`) remplace
+  `ordreTailles(P)` : l'ordre des tailles, puis les tailles au-delà de 100 €, en une phrase (la règle de `capturer.cjs`,
+  mot pour mot) ; ses deux appels : à l'ouverture, dans `pageVente()` (`:122`), et pendant la frappe, sans redessiner
+  (`:409`). Le paragraphe est celui d'avant (`<p class="cai-att rgl-p" data-ordre aria-live="polite">`, `:125`).
+- Rien au serveur : `rglPrix()` et `wr_reglages_vente_composes()` (`panel/src/reglages_tfb.php`) ne sont pas touchés ;
+  « Enregistrer » reste permis. Rien de nouveau n'est lu, écrit ni gardé.
+- Tests : `php panel/bin/tests_reglages.php` (159, dont 12 neufs) : la constante et la fonction sont prises telles
+  quelles dans `reglages.js` et jouées par node (100 et 100,00 → rien ; 100,01 ; une, deux, trois tailles ; l'ordre seul,
+  mot pour mot ; l'ordre et le plafond en une phrase ; vide et « abc » → rien) ; aucun plafond dans `rglPrix`.
+- Au banc (`ETAPE=code` de `capturer.cjs`) : `code.png` et `code-ordre.png` sont identiques à l'octet à `apres-A.png` et
+  `apres-A-ordre.png` ; 100 → rien, 100,01 → la phrase pendant la frappe (le même champ, la main et le curseur gardés) ;
+  vide, « abc », 100,00 → rien ; 129,90 puis « Enregistrer » → 200, « Enregistré. », la phrase reste ; rouverte, la page
+  la montre sans rien saisir (`code-ouverture.png`).
+- Un écart avec ce NOTE : le TF Buddy simulé reçoit `"XXL": "129.90"` (la forme de `rglPrix`, deux décimales en texte),
+  pas `129.9` ; c'est l'écriture d'avant, inchangée.
+- Incertain : les deux points ci-dessous restent vrais (aucun prix réel relu ; le panel TF Buddy n'avertit pas). Une
+  saisie avec une espace (« 1 000 ») se lit 1 et n'avertit pas ; le serveur la refuse déjà (422), elle ne s'enregistre pas.
+
 **Décision de Sam.** `| 25 | 9 | A3, plafond du prix d'un produit composé | avertir au-delà de 100 €, sans refuser |`
 
 **Aujourd'hui** (`avant.png`). La roue › Réglages TF Buddy › Paramètres de vente, carte « Produits composés » : trois prix

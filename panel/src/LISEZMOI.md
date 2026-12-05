@@ -156,7 +156,8 @@ autre) », « une vidéo type formative, à utiliser en formation », les pages 
 - **L'accès** : une session de magasin n'ouvre que les préfixes de `ACCES_FRANCHISE` (`shared/src/acces.php`), et le magasin
   de la requête (`shop`…) doit être le sien. Une route qui désigne un objet par son numéro (une offre, un post) vérifie
   elle-même qu'il est de ce magasin. L'index de l'API signale les chemins qu'une session de magasin se verrait refuser
-  en mode « console » (aujourd'hui : `/marketing/avis`, `/meta`, `/produits`).
+  en mode « console » (aujourd'hui : `/meta`, `/products`, `/produits` ; `/marketing/avis` n'est plus lue par le
+  rail depuis le 05/12/2026 : `/dashboard/marketing/note-google`).
 - **Les autres portails** : par leur API, jamais leurs tables (`CLAUDE.md` à la racine). Le Marketing : `mar_api_url` et
   `erp_jeton_service` d'`erp_cles` (Mon catalogue, Réseaux sociaux). L'ERP TF Buddy : `ErpApi` (compte admin).
 - **Le déploiement** : celui du cockpit (`shared/bin/deploy.sh`, `deploy.trigger`). `shared/bin/deploy.sh`, `shared/bin/tests.php`,
