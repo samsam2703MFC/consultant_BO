@@ -562,6 +562,39 @@ function rptCompleter(array $x, ?array $c): array
     return $x;
 }
 
+/**
+ * Les commandes du webshop d'un mois, d'une réponse de `/shops/{s}/client-orders?date_from&date_to` : celles que TF Buddy
+ * marque `is_webshop`, en retrait ou en livraison (`fulfilment_mode`), leur nombre et leur montant (`total_value`), sans
+ * les annulées ; null si ce n'est pas une réponse. Le résumé mensuel de TF Buddy compte, lui, les tickets payés « webshop »
+ * (paiement de type 15, revenue_dashboard.twig) : à Halle, 92 tickets du comptoir de mars à août 2026, avant le webshop, et
+ * aucune des vraies commandes depuis septembre (Sam, 05/12/2026 : « oui », les commandes du webshop).
+ *
+ * @return array{retrait: array{n: int, ca: float}, livraison: array{n: int, ca: float}}|null
+ */
+function rptWebshopDe($d): ?array
+{
+    if (!is_array($d)) { return null; }
+    $o = ['retrait' => ['n' => 0, 'ca' => 0.0], 'livraison' => ['n' => 0, 'ca' => 0.0]];
+    foreach (achListe($d) as $c) {
+        if (empty($c['is_webshop']) || preg_match('/cancel|annul|reject|refus|delete/i', (string) ($c['order_status'] ?? ''))) { continue; }
+        $k = strtolower((string) ($c['fulfilment_mode'] ?? '')) === 'delivery' ? 'livraison' : 'retrait';
+        $o[$k]['n']++; $o[$k]['ca'] += (float) (is_numeric($c['total_value'] ?? null) ? $c['total_value'] : 0);
+    }
+    foreach ($o as $k => $v) { $o[$k]['ca'] = round($v['ca'], 2); }
+    return $o;
+}
+
+/** Les commandes du webshop des mois demandés, lues de front : mois → rptWebshopDe (null : pas lu). */
+function rptWebshop(int $shop, array $mois): array
+{
+    $C = [];
+    foreach ($mois as $m) { $C[$m] = '/shops/' . $shop . '/client-orders?' . http_build_query(['date_from' => $m . '-01', 'date_to' => date('Y-m-t', strtotime($m . '-01'))]); }
+    $R = $C === [] ? [] : achParallele($C, 30);
+    $o = [];
+    foreach ($C as $m => $_) { $o[$m] = rptWebshopDe($R[$m] ?? null); }
+    return $o;
+}
+
 /** Un mois décalé de n mois. */
 function rptMoisPlus(string $m, int $n): string { return (new DateTimeImmutable($m . '-01'))->modify(($n >= 0 ? '+' : '') . $n . ' months')->format('Y-m'); }
 
@@ -612,6 +645,9 @@ function ep_rapports_efficacite(int $shop): array
     }
     $C = $besoins === [] ? [] : rptComplements($shop, $besoins);
     foreach ($N as $m => $x) { if ($x['ca'] > 0) { $N[$m] = rptCompleter($x, $C[$m] ?? null); } }
+    // Le webshop : ses vraies commandes, pas les tickets « paiement webshop » du résumé (05/12/2026) ; un mois pas lu : null.
+    $W = rptWebshop($shop, array_values(array_filter(array_keys($N), static fn ($m) => $m >= $du && $m <= $au)));
+    foreach ($W as $m => $w) { $N[$m]['webRetrait'] = $w['retrait'] ?? null; $N[$m]['webLivraison'] = $w['livraison'] ?? null; }
     $L = []; $avant = null;
     for ($m = $du; $m <= $au; $m = rptMoisPlus($m, 1)) {
         $x = $N[$m] ?? null;
@@ -639,6 +675,7 @@ function ep_rapports_efficacite(int $shop): array
     // La matière et le personnel du total : quand chaque mois les a (la matière sur le CA hors TVA, le personnel sur le TTC).
     $matConnue = $P !== [] && !in_array(null, array_column($P, 'matiereMontant'), true);
     $empConnu = $P !== [] && !in_array(null, array_column($P, 'personnelMontant'), true);
+    $webLu = $P !== [] && !in_array(null, array_column($P, 'webRetrait'), true);
     return ['ok' => true, 'du' => $du, 'au' => $au, 'mois' => $L, 'n1Lu' => $N1 !== null,
         // Une période d'un an plus tôt sans aucune vente : l'écran masque « L'an dernier » et le dit (05/12/2026).
         'n1Ventes' => $N1 !== null && array_filter($N1, static fn ($x) => $x['ca'] > 0) !== [],
@@ -646,8 +683,9 @@ function ep_rapports_efficacite(int $shop): array
             'net' => $netConnu ? round($net, 2) : null, 'marge' => $netConnu && $ht > 0 ? round($net / $ht * 100, 1) : null,
             'matiere' => $matConnue && $ht > 0 ? round(array_sum(array_column($P, 'matiereMontant')) / $ht * 100, 1) : null,
             'personnel' => $empConnu && $ca > 0 ? round(array_sum(array_column($P, 'personnelMontant')) / $ca * 100, 1) : null,
-            'webRetrait' => array_sum(array_map(static fn ($x) => $x['webRetrait']['n'], $P)), 'webLivraison' => array_sum(array_map(static fn ($x) => $x['webLivraison']['n'], $P)),
-            'webCa' => round(array_sum(array_map(static fn ($x) => $x['webRetrait']['ca'] + $x['webLivraison']['ca'], $P)), 2),
+            // Le total du webshop : seulement si chaque mois a été lu.
+            'webRetrait' => $webLu ? array_sum(array_map(static fn ($x) => $x['webRetrait']['n'], $P)) : null, 'webLivraison' => $webLu ? array_sum(array_map(static fn ($x) => $x['webLivraison']['n'], $P)) : null,
+            'webCa' => $webLu ? round(array_sum(array_map(static fn ($x) => $x['webRetrait']['ca'] + $x['webLivraison']['ca'], $P)), 2) : null,
             'pertes' => $caPP > 0 ? round(array_sum(array_column($PP, 'pertesMontant')) / $caPP * 100, 1) : null,
             'pertesMontant' => $PP !== [] ? round(array_sum(array_column($PP, 'pertesMontant')), 2) : null,
             // Face à N-1 : sur les mois que les deux années ont.
