@@ -8532,19 +8532,23 @@
   // Les onglets que allerVers sait ouvrir, libellés repris des modules (rapports.js, caisse.js, factures.js, produits.js,
   // achats.js, boutique.js, assistance.js, reglages.js, le catalogue) : [vue, onglet, libellé]. L'onglet qui porte le nom
   // de sa page (Matières, Stock) n'y est pas : la page suffit.
+  // Les mots-clés (05/12/2026, Sam : « je ne voyais pas dans le search bar » — royalties, système de caisse, Stripe
+  // Connect ; maquette panel/docs/maquettes/rail-recherche-mots-cles/) : un quatrième élément, les mots qu'on tape pour
+  // cet onglet et qui ne sont pas dans son libellé. Trouvée par un mot-clé, la ligne l'écrit dessous, en gris.
   const RQ_ONGLETS = [
     ['rapports', 'jour', 'Jour'], ['rapports', 'mois', 'Mois'], ['rapports', 'periode', 'Période'], ['rapports', 'marge', 'Ventes et marge'],
     ['rapports', 'efficacite', 'Efficacité'], ['rapports', 'objectifs', 'Objectifs'], ['rapports', 'reseau', 'Réseau'],
     ['caisse', 'tickets', 'Tickets'], ['caisse', 'corrections', 'Corrections'], ['caisse', 'controle', 'Contrôle'],
     ['factures', 'afacturer', 'À facturer'], ['factures', 'emises', 'Émises'], ['factures', 'differes', 'Paiements différés'],
     ['factures', 'documents', 'Documents'], ['factures', 'peppol', 'Peppol'],
+    ['tresorerie', 'frais', 'Frais'], ['tresorerie', 'redevances', 'Redevances', ['royalties']],
     ['produits', 'developpement', 'Développement'], ['produits', 'tarifs', 'Tarifs'], ['produits', 'caisse', 'En caisse'],
     ['produits', 'periodes', 'Périodes'], ['produits', 'stock', 'Stock'], ['produits', 'pertes', 'Pertes'],
     ['matieres', 'tarifs', 'Tarifs'], ['matieres', 'fournisseurs', 'Fournisseurs'], ['matieres', 'appels', 'Appels d’offres'],
     ['cmdfour', 'cours', 'En cours'], ['cmdfour', 'nouvelle', 'Nouvelle commande'], ['cmdfour', 'recues', 'Reçues'], ['cmdfour', 'demandes', 'Demandes d’achat'],
     ['stock', 'inventaire', 'Inventaire'], ['stock', 'historique', 'Historique'],
     ['reclamation', 'hors', 'Hors produit'],
-    ['boutique', 'reglages', 'Réglages'], ['boutique', 'paiements', 'Paiements'], ['boutique', 'produits', 'Produits'],
+    ['boutique', 'reglages', 'Réglages'], ['boutique', 'paiements', 'Paiements', ['Stripe Connect']], ['boutique', 'produits', 'Produits'],
     ['catalogue', 'supports', 'Supports marketing'],
     ['social', 'publier', 'Créer un post'], ['social', 'calendrier', 'Calendrier'], ['social', 'commentaires', 'Commentaires'], ['social', 'messages', 'Messages privés'],
     ['social', 'avis-google', 'Avis Google'], ['social', 'operations', 'Publicités et opérations'], ['social', 'instagram', 'Grille Instagram'],
@@ -8552,7 +8556,7 @@
     ['assistance', 'demandes', 'Mes demandes'], ['assistance', 'reseau', 'Demandes au réseau'], ['assistance', 'consultants', 'Consultants'],
     ['assistance', 'reunions', 'Réunions'], ['assistance', 'savoir', 'Base de connaissance'],
     ['reglages', 'appareils', 'Appareils'], ['reglages', 'etiquettes', 'Imprimante d’étiquettes'], ['reglages', 'vente', 'Paramètres de vente'],
-    ['reglages', 'modeles', 'Modèles de messages'], ['reglages', 'profil', 'Mon profil'], ['reglages', 'abonnement', 'Abonnement'],
+    ['reglages', 'modeles', 'Modèles de messages'], ['reglages', 'profil', 'Mon profil'], ['reglages', 'abonnement', 'Abonnement', ['licence', 'système de caisse']],
   ];
   const rqSvg = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${PAR_ICO[k]}</svg>`;
   /** Les pages (celles du rail, puis la Boîte mail, le coffre et les paramètres) et les onglets, faits une fois. */
@@ -8565,7 +8569,7 @@
     mettre('coffre', 'Mon coffre-fort', railIco(RAIL_ICO.coffre));
     mettre('mails', 'Mails et automatisations', railIco(RAIL_ICO.auto));
     mettre('reglages', 'Réglages TF Buddy', rqSvg('roue'));
-    RQ_ONGLETS.forEach(([v, o, l]) => { if (page[v]) { P.push({ vue: v, onglet: o, lib: l, page: page[v].lib, ico: page[v].ico }); } });
+    RQ_ONGLETS.forEach(([v, o, l, mots]) => { if (page[v]) { P.push({ vue: v, onglet: o, lib: l, page: page[v].lib, ico: page[v].ico, mots: mots || [] }); } });
     return (RQ.idx = P);
   }
   /** Où q commence un mot de t, accents et casse ignorés : [début, fin] en caractères de t, ou null. */
@@ -8582,13 +8586,18 @@
     }
     return null;
   }
-  /** Les lignes trouvées (huit au plus) : ce qui commence par q d'abord, les pages avant les onglets, dans l'ordre du rail. */
+  /** Les lignes trouvées (huit au plus) : ce qui commence par q d'abord, les pages avant les onglets, dans l'ordre du rail ;
+   *  puis celles qu'un mot-clé trouve (`mot`, `mm` : le mot-clé et la partie tapée), leur libellé n'ayant rien donné. */
   function rqTrouver(q) {
     const n = parNorm(q).trim().replace(/\s+/g, ' ');
     if (!n) { return []; }
     const L = railIaOuvert() ? [{ vue: 'assistant', lib: 'Assistant IA', ico: iaIcone(16, '') }].concat(rqIndex()) : rqIndex();
-    return L.map((r, k) => { const m = rqMot(r.lib, n); return m ? Object.assign({ m, rang: (m[0] ? 2 : 0) + (r.onglet ? 1 : 0), k }, r) : null; })
-      .filter(Boolean).sort((a, b) => a.rang - b.rang || a.k - b.k).slice(0, 8);
+    return L.map((r, k) => {
+      const m = rqMot(r.lib, n);
+      if (m) { return Object.assign({ m, rang: (m[0] ? 2 : 0) + (r.onglet ? 1 : 0), k }, r); }
+      for (const mot of r.mots || []) { const mm = rqMot(mot, n); if (mm) { return Object.assign({ mot, mm, rang: 4 + (mm[0] ? 1 : 0), k }, r); } }
+      return null;
+    }).filter(Boolean).sort((a, b) => a.rang - b.rang || a.k - b.k).slice(0, 8);
   }
   const rqTfb = () => !!(window.DashBarre && window.DashBarre.rechercher);
   function rqChamp() {
@@ -8598,7 +8607,11 @@
     const q = RQ.q.trim(), L = rqTrouver(q), tfb = rqTfb(), nb = L.length + (tfb ? 1 : 0);
     if (RQ.i >= nb) { RQ.i = 0; }
     const fort = (l, m) => { const c = [...l]; return esc(c.slice(0, m[0]).join('')) + '<b>' + esc(c.slice(m[0], m[1]).join('')) + '</b>' + esc(c.slice(m[1]).join('')); };
-    return `<div class="db-rq-res">${L.length ? L.map((r, k) => `<button type="button" class="sidebar__item${k === RQ.i ? ' rq-1' : ''}" data-rqi="${k}">${r.ico}<span class="sidebar__item-label">${fort(r.lib, r.m)}</span>${r.page ? `<small>${esc(r.page)}</small>` : ''}</button>`).join('')
+    // Trouvée par un mot-clé : le libellé, puis dessous en gris le mot-clé (la partie tapée en gras) et la page.
+    const ligne = (r, k) => r.mot
+      ? `<button type="button" class="sidebar__item rq-mot${k === RQ.i ? ' rq-1' : ''}" data-rqi="${k}">${r.ico}<span class="sidebar__item-label">${esc(r.lib)}<small>${fort(r.mot, r.mm)}${r.page ? ' \u00b7 ' + esc(r.page) : ''}</small></span></button>`
+      : `<button type="button" class="sidebar__item${k === RQ.i ? ' rq-1' : ''}" data-rqi="${k}">${r.ico}<span class="sidebar__item-label">${fort(r.lib, r.m)}</span>${r.page ? `<small>${esc(r.page)}</small>` : ''}</button>`;
+    return `<div class="db-rq-res">${L.length ? L.map(ligne).join('')
       : `<p class="db-rq-vide">Aucune page « ${esc(q)} ».</p>`}${tfb ? `<button type="button" class="sidebar__item db-rq-tfb${RQ.i === L.length ? ' rq-1' : ''}" data-rqtfb="1">${rqSvg('loupe')}<span class="sidebar__item-label">Chercher « ${esc(q)} » dans TF Buddy<small>clients, tickets, offres</small></span></button>` : ''}</div>`;
   }
   /** Redessine le corps du rail seul : la case n'est pas touchée pendant la frappe. */
@@ -8646,6 +8659,8 @@
     if (k < 0) { if (rqTfb()) { window.DashBarre.rechercher(q); } return; }
     if (!r) { return; }
     if (!r.onglet) { S.vue = r.vue; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); return; }
+    // Un onglet de la Trésorerie (Frais, Redevances) : dit à son module par S.trOnglet, comme « vue=frais ».
+    if (r.vue === 'tresorerie') { S.vue = 'tresorerie'; S.trOnglet = r.onglet; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); return; }
     allerVers(r.vue, r.vue === 'reclamation' ? { hors: true } : { onglet: r.onglet });
   }
   /* --- Les paramètres (22/11/2026, Sam : « Mails et automatisations sont des paramètres : pour gagner de la place dans
