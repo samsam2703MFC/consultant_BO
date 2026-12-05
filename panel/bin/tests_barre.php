@@ -169,5 +169,16 @@ $x = get('/dashboard/barre/alertes');
 verifie('sans compte du magasin : rien, en silence', $x === ['ok' => true, 'alertes' => []] && http_response_code() === 200);
 $GLOBALS['jeton'] = 'j';
 
+echo "\nL'écran de la barre (05/12/2026, audit complet, part 9, B5, B6, B10, D1, D7 ; lecture du code)\n";
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/barre.js');
+$css = (string) file_get_contents(__DIR__ . '/../public/dashboard/barre.css');
+verifie('B10 : « aujourd’hui » à Bruxelles, plus en UTC', str_contains($js, "timeZone: 'Europe/Brussels'") && !str_contains($js, 'toISOString().slice(0, 10)'));
+verifie('B5 : Échap ferme le panneau depuis le document', (bool) preg_match("/ev\.key === 'Escape' && st\.ouvert && !ev\.defaultPrevented/", $js));
+verifie('B6 : les alertes dans leur rangée, qui passe à la ligne ; la barre ne dépasse pas sa ligne', str_contains($js, '<span class="bar-als">')
+    && str_contains($css, '.bar-als { display: flex; flex-wrap: wrap;') && str_contains($css, '.bar { max-width: 100%; min-width: 0; }'));
+verifie('D1 : graisses 400 et 700 seulement, contour bordeaux, pas d’ombre, pas de gris en dur', !preg_match('/font-weight:\s*[56]00/', $css)
+    && !str_contains($css, 'prize-ink); outline') && !str_contains($css, 'box-shadow') && !preg_match('/#(5c5852|cfc6ba|3b3631)\b(?!\))/i', str_replace('var(--muted-2, #5c5852)', '', $css)));
+verifie('D7 : le × du champ, gris', str_contains($css, '.bar-champ input::-webkit-search-cancel-button { filter: grayscale(1) opacity(.6); }'));
+
 echo "\n" . ($ko === 0 ? "Tout passe ($ok)." : "$ko échec(s), $ok réussite(s).") . "\n";
 exit($ko === 0 ? 0 : 1);
