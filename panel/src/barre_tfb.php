@@ -13,7 +13,9 @@ declare(strict_types=1);
  *   GET  /dashboard/barre/recherche?q=&type=       la recherche de TF Buddy (`GET /search?q&types`) : clients, offres, tickets
  *   GET  /dashboard/barre/notifications             celles du magasin à lire (`GET /shops/{s}/notifications?status=published`)
  *   GET  /dashboard/barre/notifications/lues?page=  l'historique (`GET /shops/{s}/notifications/read?limit&offset`)
- *   GET  /dashboard/barre/alertes                   la licence et les redevances, s'il y a quelque chose à faire (04/12/2026)
+ *   GET  /dashboard/barre/alertes                   la licence et les redevances, s'il y a quelque chose à faire (04/12/2026) ;
+ *                                                   et `etats`, l'état toujours dit des trois micro-icônes (05/12/2026) :
+ *                                                   le système de caisse (licence), les redevances, les paiements en ligne
  *   POST /dashboard/barre/notifications/lue {id}    marquer lue (`POST /notifications/{id}/read`), si elle est relue parmi
  *                                                   celles du magasin
  *
@@ -222,17 +224,74 @@ function barAlerteRedevances($d): ?array
     }
     return null;
 }
-/** GET /dashboard/barre/alertes — la licence et les redevances, s'il y a quelque chose à faire. Sans le compte du magasin
- *  (ou avec celui d'un autre magasin) : rien, en silence (la barre ne réclame pas de connexion pour cela). */
+/* ── Les trois micro-icônes (05/12/2026, Sam : « oui toujours visible (micro icône) » ; maquette barre-micro-icones) ───────
+ * Devant Rechercher, toujours là : le système de caisse (la licence TF Buddy), les redevances, les paiements en ligne
+ * (Stripe Connect). Un état dit toujours quelque chose : `ok` (vert, à jour), `att` (or, bientôt ou à compléter), `ko`
+ * (bordeaux, à traiter), `faible` (gris, pas lu). Ce qui n'est pas lu n'est jamais dit à jour. La même règle que les
+ * alertes (barAlerteLicence, barAlerteRedevances) : une alerte donne le ton et le texte, son absence dit « à jour ». */
+
+const BAR_PAS_LU = 'Pas lu : TF Buddy ne le donne pas';
+/** Un état : ce que l'icône montre (le ton), ce que sa bulle écrit (titre, détail), où mène le clic. */
+function barEtat(string $quoi, string $ton, string $detail): array
+{
+    [$titre, $aller] = match ($quoi) {
+        'licence' => ['Système de caisse', ['vue' => 'reglages', 'onglet' => 'abonnement']],
+        'redevances' => ['Redevances', ['vue' => 'redevances']],
+        default => ['Paiements en ligne', ['vue' => 'boutique', 'onglet' => 'paiements']],
+    };
+    return ['quoi' => $quoi, 'ton' => $ton, 'titre' => $titre, 'detail' => mb_substr($detail, 0, 120), 'aller' => $aller];
+}
+/** La licence TF Buddy du magasin (le système de caisse). */
+function barEtatLicence($d): array
+{
+    if (!is_array($d) || !isset($d['license_status'])) { return barEtat('licence', 'faible', BAR_PAS_LU); }
+    $a = barAlerteLicence($d);
+    if ($a !== null) { return barEtat('licence', $a['ton'] === 'ko' ? 'ko' : 'att', $a['texte']); }
+    $j = rglLicenceDe($d)['jusquau'];
+    return barEtat('licence', 'ok', 'Licence TF Buddy active' . ($j !== null ? ' jusqu’au ' . substr($j, 8, 2) . '/' . substr($j, 5, 2) : ''));
+}
+/** Les redevances : le texte de l'alerte sans « Redevances » (le titre de la bulle le dit), sinon « à jour ». */
+function barEtatRedevances($d): array
+{
+    if (!is_array($d) || $d === []) { return barEtat('redevances', 'faible', BAR_PAS_LU); }
+    $a = barAlerteRedevances($d);
+    if ($a !== null) {
+        $t = preg_replace('/^Redevances( : | )/u', '', $a['texte']) ?? $a['texte'];
+        return barEtat('redevances', $a['ton'] === 'ko' ? 'ko' : 'att', mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1));
+    }
+    $E = redEtatDe($d);
+    return barEtat('redevances', 'ok', 'À jour' . ($E['prochaineLe'] !== null ? ' · prochaine échéance le ' . substr($E['prochaineLe'], 8, 2) . '/' . substr($E['prochaineLe'], 5, 2) : ''));
+}
+/** Le compte Stripe du magasin (la réponse de `webshop-stripe/status`, entière). Jamais le code brut de Stripe. */
+function barEtatStripe($corps): array
+{
+    if (!is_array($corps)) { return barEtat('stripe', 'faible', BAR_PAS_LU); }
+    $S = btqStripeDe($corps);
+    if ($S['statut'] === 'unavailable') { return barEtat('stripe', 'faible', BAR_PAS_LU); }
+    if ($S['statut'] === 'restricted') { return barEtat('stripe', 'ko', 'Compte Stripe limité : action requise'); }
+    if ($S['aCompleter']) { return barEtat('stripe', 'att', 'Stripe demande des informations : à compléter'); }
+    if ($S['statut'] === 'not_started') { return barEtat('stripe', 'att', 'Compte Stripe pas encore connecté'); }
+    if ($S['statut'] === 'pending') { return barEtat('stripe', 'att', 'Configuration ou vérification en cours'); }
+    if ($S['encaissement'] === false) { return barEtat('stripe', 'att', 'Compte Stripe prêt, encaissement désactivé'); }
+    return barEtat('stripe', 'ok', 'Compte Stripe prêt' . ($S['encaissement'] === true ? ', encaissement activé' : ''));
+}
+/** GET /dashboard/barre/alertes — la licence et les redevances, s'il y a quelque chose à faire (`alertes`), et l'état des
+ *  trois micro-icônes (`etats`, toujours trois avec le compte du magasin). Sans le compte du magasin (ou avec celui d'un
+ *  autre magasin) : rien, en silence (la barre ne réclame pas de connexion pour cela ; l'écran met ses icônes en gris). */
 function ep_barre_alertes(int $shop): array
 {
-    if (btqBonMagasin($shop, 'les alertes') !== null) { http_response_code(200); return ['ok' => true, 'alertes' => []]; }
+    if (btqBonMagasin($shop, 'les alertes') !== null) { http_response_code(200); return ['ok' => true, 'alertes' => [], 'etats' => []]; }
     $A = [];
     $l = btqMagasin('GET', '/panel/billing/status');
-    if (btqOk($l) && ($x = barAlerteLicence(cpgDonnees($l['corps']))) !== null) { $A[] = ['quoi' => 'licence'] + $x; }
+    $dl = btqOk($l) ? cpgDonnees($l['corps']) : null;
+    if (($x = barAlerteLicence($dl)) !== null) { $A[] = ['quoi' => 'licence'] + $x; }
     $r = btqMagasin('GET', '/panel/royalties/billing-status');
-    if (btqOk($r) && ($x = barAlerteRedevances(cpgDonnees($r['corps']))) !== null) { $A[] = ['quoi' => 'redevances'] + $x; }
-    return ['ok' => true, 'alertes' => $A];
+    $dr = btqOk($r) ? cpgDonnees($r['corps']) : null;
+    if (($x = barAlerteRedevances($dr)) !== null) { $A[] = ['quoi' => 'redevances'] + $x; }
+    $s = btqMagasin('GET', btqChemin($shop, 'webshop-stripe/status'));
+    // Une lecture muette n'est pas un échec de la route : son icône passe en gris, les autres restent dites.
+    http_response_code(200);
+    return ['ok' => true, 'alertes' => $A, 'etats' => [barEtatLicence($dl), barEtatRedevances($dr), barEtatStripe(btqOk($s) ? $s['corps'] : null)]];
 }
 
 function barRoute(string $method, string $path): ?array

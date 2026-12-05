@@ -19,6 +19,22 @@
 .bar-alerte { border: 0; background: transparent; padding: 0 4px; font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 .bar-alerte:hover { text-decoration: underline; }
 .bar-alerte:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Les trois micro-icônes (05/12/2026, maquette barre-micro-icones) : le système de caisse, les redevances, les paiements en
+ * ligne, toujours là devant Rechercher. La couleur de l'icône dit l'état (.bar-ok, .bar-att, .bar-ko, .bar-faible) ; le
+ * détail dans une bulle au survol et au focus : un rectangle blanc, une bordure, pas d'ombre. Ni badge ni pastille. */
+.bar-ets { display: inline-flex; align-items: center; gap: 2px; margin-right: 4px; flex: 0 0 auto; }
+.bar-e { position: relative; box-sizing: border-box; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: transparent;
+  display: inline-grid; place-items: center; font: inherit; cursor: pointer; }
+.bar-e svg { width: 18px; height: 18px; }
+.bar-e:hover, .bar-e:focus-visible { background: var(--paper, #f7f3ed); }
+.bar-e:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bar-e-b { display: none; position: absolute; top: 36px; right: -6px; z-index: 5; box-sizing: border-box; width: max-content; min-width: 230px;
+  max-width: min(400px, calc(100vw - 24px)); padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+  text-align: left; font-size: 12.5px; font-weight: 400; line-height: 1.45; white-space: normal; }
+.bar-e:hover .bar-e-b, .bar-e:focus-visible .bar-e-b { display: block; }
+.bar-e-b b { display: block; font-weight: 700; color: var(--ink); }
+.bar-e-b i { display: block; font-style: normal; }
+.bar-e-b small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--faint, #9a948c); }
 .bar-pan { position: fixed; z-index: 60; width: min(540px, calc(100vw - 24px)); max-height: min(72vh, 680px); overflow: auto; background: #fff;
   border: 1px solid var(--line); border-radius: 12px; font-size: 13px; color: var(--ink); }
 .bar-pan[data-quoi="n"] { width: min(460px, calc(100vw - 24px)); }
