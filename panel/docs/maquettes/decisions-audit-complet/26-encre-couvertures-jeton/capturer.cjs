@@ -9,6 +9,8 @@
  *      COCKPIT_DB_HOST=127.0.0.1 COCKPIT_ACCES=ouvert HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 \
  *      php -S 127.0.0.1:8880 -t . router.php &)
  *   SITE=http://127.0.0.1:8880 node panel/docs/maquettes/decisions-audit-complet/26-encre-couvertures-jeton/capturer.cjs
+ *   ETAPE=code SITE=… node …/capturer.cjs : une fois le jeton codé (05/12/2026), les deux pages servies telles quelles,
+ *   dans code-seformer.png et code-couvertures.png, comparées à l'octet aux « avant » de ce dossier (non réécrites).
  * Images : avant.png, apres.png (les occurrences), couvertures-avant.png, couvertures-apres.png (Formations et suivi ›
  * Manuels à feuilleter), seformer-avant.png, seformer-apres.png (Formations et suivi › Formation), planche.png. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
@@ -81,12 +83,13 @@ const cadre = (p, haut, bas) => p.evaluate(([h, b2]) => {
   return { x: Math.round(a.left + scrollX) - 12, y: Math.round(a.top + scrollY) - 12, width: Math.round(a.width) + 24, height: Math.round(z.bottom - a.top) + 24 };
 }, [haut, bas]);
 /** Les deux cadres d'une page : l'accueil de Se former (la phrase et l'en-tête des colonnes), puis les couvertures. */
-async function photos(p, suf) {
-  await p.screenshot({ path: path.join(OUT, 'seformer-' + suf + '.png'), clip: await cadre(p, '.sf-cats', '.sf-ac thead'), fullPage: true }); console.log('✓ seformer-' + suf);
+async function photos(p, suf, nom) {
+  nom = nom || (n => n + '-' + suf);
+  await p.screenshot({ path: path.join(OUT, nom('seformer') + '.png'), clip: await cadre(p, '.sf-cats', '.sf-ac thead'), fullPage: true }); console.log('✓ ' + nom('seformer'));
   const encres = { seformer: await p.$$eval('.sf-ac-ic, .sf-phrase .sf-tg', L => L.map(x => [x.getAttribute('style'), getComputedStyle(x).color])) };
   await p.click('[data-fs-onglet="manuels"]'); await p.waitForSelector('.fs-man-c'); await p.waitForTimeout(1200);
   await p.evaluate(() => { if (document.activeElement) { document.activeElement.blur(); } }); await p.mouse.move(5, 5); await p.waitForTimeout(300);
-  await p.screenshot({ path: path.join(OUT, 'couvertures-' + suf + '.png'), clip: await cadre(p, '.fs-man', '.fs-man'), fullPage: true }); console.log('✓ couvertures-' + suf);
+  await p.screenshot({ path: path.join(OUT, nom('couvertures') + '.png'), clip: await cadre(p, '.fs-man', '.fs-man'), fullPage: true }); console.log('✓ ' + nom('couvertures'));
   encres.couvertures = await p.$$eval('.fs-man-c', L => L.map(x => [x.getAttribute('style'), getComputedStyle(x).color, getComputedStyle(x).backgroundColor]));
   return encres;
 }
@@ -124,7 +127,42 @@ async function planche(b, r, sortie) {
   await ctx.close();
 }
 
+/** ETAPE=code : le jeton est codé. Les deux pages, servies telles quelles (rien n'est réécrit), sont prises au même
+ * cadrage dans code-seformer.png et code-couvertures.png, puis comparées à l'octet aux captures « avant » de ce dossier,
+ * qui ne sont pas réécrites. Échoue si le dépôt porte encore la couleur en dur, si la page ne porte pas le jeton, si une
+ * couleur calculée n'est pas celle d'avant, ou si une image diffère. */
+async function etapeCode() {
+  const DASH = ['panel/public/dashboard/seformer.js', 'panel/public/dashboard/formation.js'];
+  const reste = DASH.flatMap(f => occurrences(f).map(x => f + ':' + x.n));
+  if (reste.length) { throw new Error('encore en dur : ' + reste.join(', ')); }
+  if (!new RegExp('\\n\\s*' + JETON_CSS + ':\\s*' + HEX + ';').test(fs.readFileSync(path.join(RACINE, 'shared/public/assets/ds/global.css'), 'utf8'))) { throw new Error('le jeton manque à global.css'); }
+  const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
+  const p = await page(b, false);
+  await p.waitForSelector('.sf-cats .sf-cb', { timeout: 60000 }); await p.waitForTimeout(600);   // l'index du catalogue est lu (à froid, il tarde)
+  const e = await photos(p, 'code', n => 'code-' + n); const err = p.err.slice();
+  const creme = await p.evaluate(j => getComputedStyle(document.documentElement).getPropertyValue(j).trim(), JETON_CSS);
+  await p.context().close();
+  const nV = L => L.filter(x => x[0].includes('var(' + JETON_CSS + ')')).length;
+  console.log('le jeton à la page :', JETON_CSS, '=', creme, '; styles au jeton :', nV(e.seformer), '(Se former) +', nV(e.couvertures), '(couvertures)');
+  if (creme.toUpperCase() !== HEX || nV(e.seformer) === 0 || nV(e.couvertures) === 0) { throw new Error('la page ne porte pas le jeton'); }
+  // Le crème calculé : le texte des icônes et étiquettes de Se former, le texte de 3 couvertures et le fond d'une.
+  const rgb = 'rgb(245, 239, 228)';
+  const vus = { seformer: e.seformer.filter(x => x[0].includes(JETON_CSS) && x[1] === rgb).length, encre: e.couvertures.filter(x => x[1] === rgb).length, fond: e.couvertures.filter(x => x[2] === rgb).length };
+  console.log('crème calculé :', JSON.stringify(vus));
+  if (vus.seformer !== nV(e.seformer) || vus.encre !== 3 || vus.fond !== 1) { throw new Error('une couleur calculée n’est pas le crème attendu'); }
+  let ko = 0;
+  for (const n of ['seformer', 'couvertures']) {
+    const d = await comparer(b, n + '-avant.png', 'code-' + n + '.png');
+    console.log(n + ' : code contre avant :', d.points === 0 ? '0 point différent sur ' + d.total + (d.octets ? ', fichiers identiques à l’octet' : ', mais les fichiers diffèrent') : d.points + ' points diffèrent');
+    if (d.points !== 0 || !d.octets) { ko++; }
+  }
+  console.log(err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page');
+  await b.close();
+  if (ko || err.length) { process.exit(1); }
+}
+
 (async () => {
+  if (process.env.ETAPE === 'code') { return etapeCode(); }
   // 1. Le relevé, dans le dépôt tel qu'il est.
   const TOUS = fichiers('.', []).sort((a, b) => a[0].localeCompare(b[0]));
   const DASH = ['panel/public/dashboard/seformer.js', 'panel/public/dashboard/formation.js'];

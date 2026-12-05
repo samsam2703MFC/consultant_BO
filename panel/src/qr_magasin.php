@@ -7,13 +7,18 @@ declare(strict_types=1);
  * « Laisser un avis » sur cette fiche. Les QR et les PNG (avec légende, QR seul) se font dans le navigateur.
  *
  *   GET /dashboard/marketing/qr-codes?shop=3   → {magasin, webshop: {url}, google: {maps, avis, note, nbAvis} | null, raison}
+ *   GET /dashboard/marketing/note-google?shop=3 → {note, avis, cible} : la « Note Google » du rail (05/12/2026)
  *
  * Le webshop : l'adresse du webshop du réseau, réglable comme celle de TF Buddy (panel_api.php) — la clé `webshop_url`
  * d'erp_cles, puis `webshopUrl` de config/config.php, puis la variable WEBSHOP_URL, à défaut celle d'aujourd'hui — et le
  * magasin en `?shop={id}` (ou à la place de `{shop}` si l'adresse réglée le contient).
- * Maps et l'avis : la fiche Google du magasin, raccordée au Marketing, telle que la réputation la rend (ep_reputation :
- * placeId, url, note, avis) — aucune lecture directe des tables du Marketing. Une fiche absente se dit (`raison`).
- * Rien n'est gardé. La route est sous /dashboard (ACCES_FRANCHISE) : l'accès vérifie le magasin de la requête.
+ * Maps et l'avis : la fiche Google du magasin, raccordée au Marketing, telle que la réputation la rend pour CE magasin
+ * (reputationFiche, shared/src/endpoints.php : placeId, url, note, avis) — aucune lecture directe des tables du Marketing.
+ * Une fiche absente se dit (`raison`). Jusqu'au 05/12/2026 la route calculait la réputation de tout le réseau
+ * (ep_reputation : 21 requêtes dont 5 écritures dans la table des connecteurs) pour n'en garder qu'une ligne ; la
+ * réponse est restée la même à l'octet (décision 22 de l'audit complet).
+ * Rien n'est gardé, rien n'est écrit. Les deux routes sont sous /dashboard (ACCES_FRANCHISE) : l'accès vérifie le
+ * magasin de la requête, et chacune exige ce magasin (400 sans `shop`).
  */
 
 /** L'adresse du webshop d'aujourd'hui, quand rien n'est réglé (même règle que l'adresse de TF Buddy, panel_api.php). */
@@ -57,12 +62,10 @@ function ep_dashboard_qr_codes(): array
     $shop = trim((string) ($_GET['shop'] ?? ''));
     if (!preg_match('/^\d{1,6}$/', $shop) || (int) $shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
 
-    $r = function_exists('ep_reputation') ? ep_reputation() : ['indispo' => true, 'raison' => 'La réputation n’est pas chargée.'];
-    $m = null;
-    foreach (($r['magasins'] ?? []) as $x) { if (is_array($x) && (string) ($x['id'] ?? '') === $shop) { $m = $x; break; } }
+    $m = function_exists('reputationFiche') ? reputationFiche($shop) : ['indispo' => true, 'raison' => 'La réputation n’est pas chargée.'];
 
     $google = null; $raison = null;
-    if (!empty($r['indispo'])) { $raison = (string) ($r['raison'] ?? 'Les avis Google sont indisponibles.'); }
+    if (is_array($m) && !empty($m['indispo'])) { $raison = (string) ($m['raison'] ?? 'Les avis Google sont indisponibles.'); $m = null; }
     elseif ($m === null) { $raison = 'Ce magasin n’est pas dans la liste des magasins ouverts.'; }
     elseif (($g = qrmLiensGoogle($m)) === null) { $raison = 'La fiche Google du magasin n’est pas raccordée (Marketing › Avis Google).'; }
     else { $google = $g + ['note' => isset($m['note']) ? (float) $m['note'] : null, 'nbAvis' => (int) ($m['avis'] ?? 0)]; }
@@ -73,4 +76,23 @@ function ep_dashboard_qr_codes(): array
         'google' => $google,
         'raison' => $raison,
     ];
+}
+
+/**
+ * GET /dashboard/marketing/note-google?shop=3 — la « Note Google » du rail du dashboard, pour ce magasin seul
+ * (05/12/2026, décision 22 : le rail lisait GET /marketing/avis, la réputation de tout le réseau, sur chaque page).
+ * Rend ce que la carte affiche, rien d'autre : {note, avis, cible} — la note et le nombre d'avis de la fiche du magasin
+ * (null et 0 sans fiche, ou si le magasin n'est pas ouvert), la note visée par le réseau. Tables de réputation absentes :
+ * {indispo: true, raison, note: null, avis: 0, cible}. Trois lectures, aucune écriture, rien n'est gardé.
+ */
+function ep_dashboard_note_google(): array
+{
+    $shop = trim((string) ($_GET['shop'] ?? ''));
+    if (!preg_match('/^\d{1,6}$/', $shop) || (int) $shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
+    if (!function_exists('reputationFiche')) { http_response_code(503); return ['error' => 'la réputation n’est pas chargée']; }
+
+    $m = reputationFiche($shop);
+    $r = ['note' => isset($m['note']) ? (float) $m['note'] : null, 'avis' => (int) ($m['avis'] ?? 0), 'cible' => reputationCible()];
+    if (is_array($m) && !empty($m['indispo'])) { $r = ['indispo' => true, 'raison' => (string) ($m['raison'] ?? '')] + $r; }
+    return $r;
 }

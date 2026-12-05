@@ -6561,6 +6561,22 @@ est en réalité du Black).
 Réglages : `mar_api_url` (erp_cles, portail `commun` ; ex. `https://<hôte>/marketing/api`, l'adresse du module
 `…/marketing` est acceptée), à défaut `marketingApi` de `shared/config/config.php` ; jeton `erp_jeton_service` (erp_cles).
 
+### Dashboard › Marketing — les QR codes et la « Note Google » du rail (03/12/2026, 05/12/2026)
+
+Code : `panel/src/qr_magasin.php` (aiguillé par `dmRoute`, `panel/src/dashboard_marketing.php`) ; tests :
+`php panel/bin/tests_qr_codes.php`. Sous `/dashboard` : une session de magasin n'y lit que son magasin (`shared/src/acces.php`),
+et chaque route exige `shop` (400 « shop manquant »). Lectures seules ; rien n'est gardé.
+
+    GET /dashboard/marketing/qr-codes?shop=    → {magasin: {id, nom, ville}, webshop: {url}, google: {maps, avis, note, nbAvis} | null, raison}
+    GET /dashboard/marketing/note-google?shop= → {note, avis, cible}   (tables de réputation absentes : {indispo: true, raison, note: null, avis: 0, cible})
+
+Depuis le 05/12/2026 (décision 22 de l'audit complet) les deux lisent la fiche Google d'UN magasin
+(`reputationFiche`, `shared/src/endpoints.php` : sa ligne de `mar_avis_fiche`, puis le magasin dans `shops`, à défaut
+`ceo_shop`), sans écriture ; la réponse des QR codes est restée la même à l'octet. `note` : la note de la fiche (`null`
+sans fiche, ou si le magasin n'est pas ouvert), `avis` : son nombre d'avis, `cible` : la note visée par le réseau
+(`reputationCible`, 4,5 par défaut). `GET /marketing/avis` (la réputation de tout le réseau, `ep_reputation`) reste au
+Marketing et au siège ; le rail du dashboard ne la lit plus.
+
 ### `GET /marketing/ticket/client` — la fiche produits du ticket de caisse (21/11/2026)
 
 Code : `marketing/src/ticket_client.php` ; page : `ticket/?t={boutique}-{transaction}-{clé}` (`marketing/public/ticket/`) ;

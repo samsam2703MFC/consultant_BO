@@ -47,7 +47,7 @@
     // l'onglet des Réclamations (Produits, ou Hors produit : ?rc=hors).
     achN: {}, achOng: q.get('ao') || null,
     // Caisse (03/12/2026) : les paires de tickets à vérifier (le rail, en bordeaux) et l'onglet ouvert (?ca=).
-    caiN: null, fcOng: q.get('fo') === 'manuels' ? 'manuels' : null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'efficacite', 'objectifs', 'reseau'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions', 'savoir'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
+    caiN: null, fcOng: q.get('fo') === 'manuels' ? 'manuels' : null, caiOng: ['tickets', 'corrections', 'controle'].includes(q.get('ca')) ? q.get('ca') : null, facN: null, facOng: ['afacturer', 'emises', 'differes', 'documents', 'peppol'].includes(q.get('fa')) ? q.get('fa') : null, rptOng: ['jour', 'mois', 'periode', 'marge', 'efficacite', 'objectifs', 'reseau'].includes(q.get('rp')) ? q.get('rp') : null, btqOng: ['reglages', 'paiements'].includes(q.get('bo')) ? q.get('bo') : null, asOng: ['demandes', 'reseau', 'consultants', 'reunions'].includes(q.get('as')) ? q.get('as') : null, rgOng: ['appareils', 'etiquettes', 'vente', 'modeles', 'profil', 'abonnement'].includes(q.get('rg')) ? q.get('rg') : null, rgRetour: q.get('abo') === 'retour' ? { session: q.get('session_id') || null } : null, btqStripe: ['retour', 'relancer'].includes(q.get('stripe')) ? q.get('stripe') : null, pdOng: PD_ONGLETS.includes(q.get('pr')) ? q.get('pr') : null, rcOng: q.get('rc') === 'hors' ? 'hors' : 'produits',
     rptJ: RPT_J, rptM: RPT_M, rptDepart: RPT_J || RPT_M ? { date: RPT_J, mois: RPT_M } : null,
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, campagnes.js) : l'onglet ouvert.
     mkLocales: q.get('mk') === 'campagnes', ctOng: q.get('ct') === 'supports' ? 'supports' : 'catalogue',
@@ -106,8 +106,11 @@
   }
   /** Une écriture : le statut HTTP fait foi, comme pour la lecture. */
   function ecrire(path, corps) {
+    // Le corps et le statut d'un refus restent sur l'erreur (e.corps, e.statut) : l'Assistant IA y lit le budget épuisé
+    // et le numéro de la question tombée en erreur (05/12/2026).
+    const refus = (r, j) => { const e = new Error((j && j.error) || ('HTTP ' + r.status)); e.corps = j || null; e.statut = r.status; return Promise.reject(e); };
     return fetch(API + path, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(corps) })
-      .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error((j && j.error) || ('HTTP ' + r.status))), () => Promise.reject(new Error('HTTP ' + r.status))));
+      .then(r => r.ok ? r.json() : r.json().then(j => refus(r, j), () => refus(r, null)));
   }
   /** Une lecture qui passe par TF Buddy : avec le compte du magasin s'il est connecté sur cet appareil (en-tête X-TFB-Jeton
    *  de tfb-magasin.js) — les tournées et les bureaux ne s'ouvrent qu'à lui (le rapport du Spécialiste vente, 05/12/2026). */
@@ -199,6 +202,10 @@
    * hors clients pro) — la clé porte donc le magasin. */
   function clePerf() { return 'perf|' + annee() + '|' + S.shop; }
   function cheminPerf() { return '/stores/perf?granularite=mois&annees=' + (annee() - 1) + ',' + annee() + '&pro=' + encodeURIComponent(S.shop); }
+  /** La « Note Google » du rail (05/12/2026, décision 22) : la fiche de CE magasin (/dashboard/marketing/note-google), plus
+   * la réputation de tout le réseau (/marketing/avis, restée au Marketing) — la clé porte donc le magasin. */
+  function cleNoteG() { return 'noteG|' + S.shop; }
+  function cheminNoteG() { return '/dashboard/marketing/note-google?shop=' + encodeURIComponent(S.shop); }
   function charger(force) {
     // La revue du soir (08/11/2026) : l'état de la revue du jour, pour le bouton — une lecture légère, sans sonde.
     if (!EMBED && !EMBED_PM) { lireAux(cleRVL(), cheminRVL(), force); }
@@ -209,7 +216,7 @@
     // Le dossier de formation (22/11/2026) : ce qu'il reste à faire, sur le bouton abricot ; ses nouveautés, sur le rail.
     if (!EMBED && !EMBED_PM) { lireAux('fc|' + S.shop, '/formation/continue/magasin?shop=' + encodeURIComponent(S.shop), force); }
     // Le rail du bureau (15/11/2026) : l'objectif du jour et la note Google, en haut du rail, sur tous les onglets.
-    if (avecRail()) { lireAux('jourM|' + S.date, '/exploitation/jour?date=' + S.date, force); lireAux('avis', '/marketing/avis', force); lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force); lireAux('meta', '/meta', force); }
+    if (avecRail()) { lireAux('jourM|' + S.date, '/exploitation/jour?date=' + S.date, force); lireAux(cleNoteG(), cheminNoteG(), force); lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force); lireAux('meta', '/meta', force); }
     // Le plan d'action n'est pas une période : le module des visites lit lui-même.
     if (S.vue === 'actions' || S.vue === 'campagne') { rendre(); return; }
     // Mon catalogue (14/11/2026) : le module lit lui-même ses catalogues, relayés au Marketing (catalogue.js).
@@ -1659,7 +1666,7 @@
   const MB_LIVRE = 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5';
   const MB_PLUS = [['La journée', [['commandes', 'Commandes', 'commandes', 'webshop, comptoir, bureau'], ['tournees', 'Tournées', 'camion', 'le jour de livraison, l’itinéraire'], ['bureaux', 'Bureaux', 'immeuble', 'dont les demandes hors zone']]],
     ['Vendre', [['produits', 'Produits', 'bundles', 'Tarifs, En caisse · lecture']]], ['Marketing', [['boutique', 'Boutique en ligne', 'boutique', 'réglages et paiements · lecture']]],
-    ['Argent', [['redevances', 'Redevances', 'fonds', 'les factures, payer par carte']]], ['Aide', [['savoir', 'Base de connaissance', null, ''], ['demande', 'Demande au bureau', 'assistance', '']]]];
+    ['Argent', [['redevances', 'Redevances', 'fonds', 'les factures, payer par carte']]], ['Aide', [['demande', 'Demande au bureau', 'assistance', '']]]];
   function mbPlusMot(v) {
     const n = c => c ? c[0] : 0;
     if (v === 'commandes' && n(railCompte('commandes'))) { return [n(railCompte('commandes')) + ' à préparer', 'at']; }
@@ -1678,7 +1685,7 @@
     let box = document.getElementById('db-mbplus');
     if (!S.mbPlus || !estMobile()) { if (box) { box.remove(); } return; }
     if (!box) { box = document.createElement('div'); box.id = 'db-mbplus'; document.body.appendChild(box); }
-    const ent = ([v, l, i, s]) => { const m = mbPlusMot(v), on = v === 'savoir' ? S.vue === 'assistance' && S.asOng === 'savoir' : S.vue === v;
+    const ent = ([v, l, i, s]) => { const m = mbPlusMot(v), on = S.vue === v;
       return `<button type="button" class="mbp-ent${on ? ' on' : ''}" data-mbpv="${v}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${i ? RAIL_ICO[i] : MB_LIVRE}"/></svg><span class="l">${l}${s ? `<small>${s}</small>` : ''}</span>${m ? `<span class="d ${m[1]}">${esc(m[0])}</span>` : ''}<span class="chev" aria-hidden="true">›</span></button>`; };
     box.innerHTML = `<div class="mbp-voile" data-mbpx="1"></div><div class="mbp-feuil" role="dialog" aria-modal="true" aria-label="Plus"><div class="mbp-poi"></div><h2>Plus</h2>`
       + MB_PLUS.map(([g, L]) => `<div class="mbp-grp">${g}</div>${L.map(ent).join('')}`).join('')
@@ -1686,7 +1693,7 @@
     box.querySelectorAll('[data-mbpx]').forEach(b => b.addEventListener('click', () => mbPlusOuvrir(false)));
     box.querySelectorAll('[data-mbpv]').forEach(b => b.addEventListener('click', () => {
       const v = b.dataset.mbpv; mbPlusOuvrir(false);
-      if (v === 'demande') { hdAller(); } else if (v === 'savoir') { allerVers('assistance', { onglet: 'savoir' }); } else { allerVers(v); }
+      if (v === 'demande') { hdAller(); } else { allerVers(v); }
     }));
   }
   function mbPlusOuvrir(o) {
@@ -6132,7 +6139,7 @@
    * qu'on lui pose. Sans agent choisi, l'agent que la question regarde répond.
    * Lectures : GET /assistant/magasin/equipe?shop= ; les noms et portraits neutres avec /assistant/magasin/questions. */
   try { localStorage.removeItem('dbIaTon'); } catch (e) { /* stockage refusé */ }
-  const IA = { ouvert: false, mode: 'b', pm: 'b', fil: [], questions: null, saisie: '', agent: '', equipe: null, eqShop: null, eqLe: 0, eqEnCours: false, conv: '', reg: {}, vues: {}, modMsg: {}, modeles: null, pdf: {}, rapports: {} };
+  const IA = { ouvert: false, mode: 'b', pm: 'b', fil: [], questions: null, saisie: '', agent: '', equipe: null, eqShop: null, eqLe: 0, eqEnCours: false, conv: '', reg: {}, vues: {}, modMsg: {}, modeles: null, pdf: {}, rapports: {}, budget: null, bgShop: null, bgLe: 0, bgEnCours: false };
   const iaAgents = () => (IA.equipe && IA.eqShop === S.shop && IA.equipe.agents) || [];
   /** Un agent de l'équipe lue (son humeur, ses « à faire ») ; null tant qu'elle ne l'est pas. */
   const iaAgent = k => iaAgents().find(a => a.id === k) || null;
@@ -6159,10 +6166,45 @@
     lire('/assistant/magasin/equipe?shop=' + encodeURIComponent(shop)).then(d => { IA.equipe = d; IA.eqLe = Date.now(); }, () => { IA.equipe = null; IA.eqLe = Date.now() - 540000; })
       .then(() => { IA.eqShop = shop; IA.eqEnCours = false; if (IA.agent && IA.equipe && !iaAgent(IA.agent) && shop === S.shop) { IA.agent = ''; } iaRendre(); });
   }
+  /* Le budget IA du magasin (05/12/2026, Sam : « mettre la jauge de token disponible (500 euros) par magasin » ; maquette
+   * docs/maquettes/assistant-jauge-budget validée) : ce qui reste du budget du mois de la boutique chez Troop (montré :
+   * les questions aux agents, les textes des posts, leur publicité), dans l'en-tête de l'équipe. Le magasin le lit, il ne
+   * le règle pas. À zéro, la question est fermée jusqu'au 1er ; les « à faire » (des règles, sans modèle) restent.
+   * Lecture : GET /assistant/magasin/budget?shop= (Troop muet : pas de jauge, la question passe) ; relu après dix
+   * minutes et après chaque question, dont la réponse porte déjà le budget. */
+  const iaBudget = () => (IA.budget && IA.budget.lu && IA.bgShop === S.shop ? IA.budget : null);
+  /** Le budget du mois est épuisé : plus de question au modèle jusqu'au 1er. */
+  const iaFerme = () => { const B = iaBudget(); return !!(B && B.epuise); };
+  const iaFermeTexte = B => `Le budget IA de ${B.moisNom} est épuisé : vos agents répondent de nouveau le ${B.revient}`;
+  function iaBudgetLire(force) {
+    if (IA.bgEnCours || (!force && IA.bgShop === S.shop && Date.now() - IA.bgLe < 600000)) { return; }
+    IA.bgEnCours = true;
+    const shop = S.shop;
+    lire('/assistant/magasin/budget?shop=' + encodeURIComponent(shop)).then(d => { IA.budget = d; }, () => { if (IA.bgShop !== shop) { IA.budget = null; } })
+      .then(() => { IA.bgShop = shop; IA.bgLe = Date.now(); IA.bgEnCours = false; iaRendre(); });
+  }
+  /** Le budget rendu avec une question (ou avec son refus) : l'état tout de suite, le détail par usage relu ensuite. */
+  function iaBudgetRecu(b) {
+    if (!b || typeof b.budget !== 'number') { return; }
+    IA.budget = Object.assign({ lu: true }, b, !b.detail && IA.budget && IA.budget.detail && IA.bgShop === S.shop ? { detail: IA.budget.detail } : {}); IA.bgShop = S.shop; IA.bgLe = Date.now();
+    setTimeout(() => iaBudgetLire(true), 0);
+  }
+  const iaEuros = n => nf(Math.max(0, Math.round(n)), 0) + '\u00a0€';
+  function iaJauge() {
+    const B = iaBudget();
+    if (!B) { return ''; }
+    const part = B.budget > 0 ? B.reste / B.budget : 0, etat = B.epuise ? ' vide' : (part <= 0.2 ? ' bas' : '');
+    const t = B.epuise ? `<b>Budget IA de ${esc(B.moisNom)} épuisé</b>`
+      : `Budget IA <span class="b"><i style="width:${Math.max(0, Math.min(100, Math.round(part * 100)))}%"></i></span> <b>reste ${nf(Math.max(0, Math.floor(B.reste)), 0)}\u00a0€</b> sur ${iaEuros(B.budget)}`;
+    const D = B.detail, lignes = D ? [['Questions aux agents', D.questions], ['Posts écrits avec Trooper', D.textes], ['Publicité des posts', D.pub]].map(([l, v]) => `<tr><td>${l}</td><td>${iaEuros(v)}</td></tr>`).join('') : '';
+    const bulle = `<span class="bulle" role="tooltip">Le budget IA de votre magasin pour ${esc(B.moisNom)}. Il repart à ${iaEuros(B.budget)} le ${esc(B.revient)}.
+      <table>${lignes}<tr class="m"><td>Utilisé en ${esc(B.moisNom)}</td><td>${iaEuros(B.depense)}</td></tr></table></span>`;
+    return `<span class="jb${etat}" tabindex="0" aria-label="${esc(B.epuise ? iaFermeTexte(B) : 'Budget IA : reste ' + Math.max(0, Math.floor(B.reste)) + ' euros sur ' + Math.round(B.budget))}">${t}${bulle}</span>`;
+  }
   function iaEquipeTete(modes) {
     const E = IA.equipe && IA.eqShop === S.shop ? IA.equipe : null, h = iaAgents().map(a => a.mesureA || '').sort().pop();
     const t = !E ? '' : (E.troop ? [E.magasin + (agHeure(h) ? ', mesuré à ' + agHeure(h) : ''), 'un clic : l’agent vous dit quoi faire'] : ['Les humeurs ne sont pas lues pour l’instant', 'un clic : posez votre question à l’agent']).join(' · ');
-    return `<header class="ag-h"><b>Votre équipe aujourd’hui</b><span class="t">${agTxt(t)}</span>${modes}</header>`;
+    return `<header class="ag-h"><b>Votre équipe aujourd’hui</b><span class="t">${agTxt(t)}</span>${iaJauge()}${modes}</header>`;
   }
   /** La rangée des agents (V1) : le moins content d'abord, l'ordre vient du serveur. Sous le portrait, le nom seul
    * (04/12/2026, Sam : « trop de texte sous les agents, faire apparaître le texte au survol ») : l'humeur, ce qui la
@@ -6259,15 +6301,50 @@
   }
   function iaDemander(q, mode, origine) {
     q = String(q || '').trim();
-    if (!q || IA.fil.some(t => t.attente)) { return; }
+    if (!q || IA.fil.some(t => t.attente) || iaFerme()) { return; }
     if (mode) { if (IA.ouvert) { IA.mode = mode; } else { IA.pm = mode; } }
     const fil = IA.fil.filter(t => t.r && !t.modele).map(t => ({ q: t.q, r: t.r }));
     const t = { q, attente: true, ton: iaTonCle() };
     IA.fil.push(t); IA.saisie = '';
     iaRendre();
     ecrire('/assistant/magasin', { shop: S.shop, question: q, fil, ton: t.ton, origine: origine || 'libre', conversation: iaConv() })
-      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } }).catch(e => { t.err = e.message; })
+      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } iaBudgetRecu(d.budget); })
+      .catch(e => {
+        // Une question tombée en erreur garde son numéro (elle peut partir au bureau) ; le budget épuisé ferme la question.
+        const c = e.corps || {};
+        t.err = e.message; t.qid = c.question || null; t.sansBudget = e.statut === 402;
+        if (c.agent && c.agent.id) { t.agent = c.agent; t.ton = c.agent.id; }
+        iaBudgetRecu(c.budget);
+      })
       .finally(() => { t.attente = false; iaRendre(); });
+  }
+  /* Une question sans réponse part au bureau, si le franchisé le veut (05/12/2026, Sam : « s'il n'y a pas de réponse à la
+   * question, demander s'il faut la transmettre au helpdesk ; si oui, utiliser l'API en place » ; maquette
+   * docs/maquettes/assistant-sans-reponse-helpdesk validée). L'agent le dit lui-même (`sansReponse` de sa réponse) ; la
+   * même proposition sous une question tombée en erreur. « Oui » : POST /assistant/magasin/transmettre {shop, question} —
+   * le serveur relit la question gardée et l'envoie par l'écriture de « Nouvelle demande » (Assistance › Mes demandes),
+   * le sujet déduit de l'agent. Jamais seul, jamais deux fois ; sans réponse du serveur : issue incertaine, pas de renvoi. */
+  function iaBureau(t, i) {
+    if (!t || t.modele || !t.qid || t.sansBudget || t.hdNon || !(t.err || (t.r && t.r.sansReponse))) { return ''; }
+    const H = t.hd || {}, voir = `<span class="b"><button type="button" class="db-btn" data-iahdvoir="1">Voir mes demandes ›</button></span>`;
+    if (H.etat === 'fait') { return `<div class="ia-hd"><p><span class="ok">${H.deja ? 'Cette question est déjà au bureau' : 'Question transmise au bureau'}${H.ref ? ' (' + esc(H.ref) + ')' : ''}.</span><span class="m">Votre consultant la reçoit ; sa réponse arrive dans Assistance › Mes demandes.</span></p>${voir}</div>`; }
+    if (H.etat === 'incertain') { return `<div class="ia-hd"><p><span class="att">${esc(H.msg)}</span></p>${voir}</div>`; }
+    const envoi = H.etat === 'envoi';
+    return `<div class="ia-hd"><p>${H.etat === 'erreur' ? `<span class="ko">${esc(H.msg)}</span>` : ''}Voulez-vous que je transmette votre question au bureau ?<span class="m">${t.err ? 'Votre consultant la reçoit.' : 'Votre consultant la reçoit, avec ce que je vous ai répondu.'}</span></p>
+      <span class="b"><button type="button" class="db-btn prim" data-iahd="${i}"${envoi ? ' disabled' : ''}>${envoi ? 'Envoi au bureau…' : 'Oui, transmettre au bureau'}</button><button type="button" class="db-btn" data-iahdnon="${i}"${envoi ? ' disabled' : ''}>Non merci</button></span></div>`;
+  }
+  function iaTransmettre(i) {
+    const t = IA.fil[+i];
+    if (!t || !t.qid || (t.hd && ['envoi', 'fait', 'incertain'].includes(t.hd.etat))) { return; }
+    t.hd = { etat: 'envoi' }; iaRendre();
+    ecrireTfb('/assistant/magasin/transmettre', { shop: S.shop, question: t.qid })
+      .then(d => { t.hd = { etat: 'fait', ref: d.ref || '', deja: !!d.deja }; hdLire(true); })
+      .catch(e => {
+        const c = e.corps;
+        // Sans réponse lisible du serveur, ou une issue qu'il dit incertaine : la demande a pu partir, on ne la renvoie pas.
+        t.hd = !c || c.incertain ? { etat: 'incertain', msg: (c && c.error) || 'Pas de réponse du serveur : issue incertaine. Regardez dans Assistance › Mes demandes avant de recommencer.' } : { etat: 'erreur', msg: e.message };
+      })
+      .then(iaRendre);
   }
   /* La réponse en PDF (17/11/2026, Sam : « output pdf ») : le serveur compose la page A4 (gabarit du cockpit) depuis la
    * réponse gardée ; l'écran lui envoie ses graphiques en PNG, dessinés à 900 px, pour qu'ils sortent tels qu'à l'écran. */
@@ -6522,8 +6599,8 @@
     return P || (a ? { tuiles: Q.tuiles, groupes: [[a.nom, a.questions || []]].concat(Q.groupes || []) } : Q); };
   const iaLit = t => (((t.agent && t.agent.id) || t.ton) === 'formateur' ? 'ouvre le manuel opératoire…' : 'lit les chiffres du magasin…');
   function iaSaisie(haut) {
-    const occupe = IA.fil.some(t => t.attente), nom = iaNomTon({ ton: iaTonCle() });
-    const ph = nom ? 'Posez votre question à ' + nom + '…' : 'Posez votre question : l’agent concerné vous répond';
+    const B = iaFerme() ? iaBudget() : null, occupe = IA.fil.some(t => t.attente) || !!B, nom = iaNomTon({ ton: iaTonCle() });
+    const ph = B ? iaFermeTexte(B) : nom ? 'Posez votre question à ' + nom + '…' : 'Posez votre question : l’agent concerné vous répond';
     return `<form class="ia-saisie${haut ? ' haut' : ''}" data-iaform="1"><input type="text" maxlength="500" placeholder="${esc(ph)}" value="${esc(IA.saisie)}"${occupe ? ' disabled' : ''}>
       <button class="db-btn ia-envoi" type="submit"${occupe ? ' disabled' : ''}>${haut ? 'Demander' : '→'}</button></form>`;
   }
@@ -6534,11 +6611,11 @@
     h += iaMesModeles();
     if (!dern) { return h + (choisi ? '' : `<p class="ia-vide">Choisissez un agent, une question, ou posez la vôtre. L’agent lit les chiffres de votre magasin au moment de la question ; le Formateur lit le manuel opératoire.</p>`); }
     if (dern.attente) { return h + `<div class="ia-rep"><p class="ia-att"><span class="ia-av">${iaVisage(dern, 64, true)}</span>${esc(iaNomTon(dern) || 'L’agent concerné')} ${iaLit(dern)} « ${esc(dern.q)} »</p></div>`; }
-    if (dern.err) { return h + `<div class="ia-rep"><p class="db-err">${esc(dern.err)}</p></div>`; }
+    if (dern.err) { return h + `<div class="ia-rep"><p class="db-err">${esc(dern.err)}</p>${iaBureau(dern, k)}</div>`; }
     const r = dern.r, qui = dern.modele ? 'Mes modèles' : (iaNomTon(dern) ? iaNomTon(dern) + (dern.agent && dern.agent.devine ? ' vous répond' : '') : '');
     h += `<section class="ia-rep"><div class="ia-rep-h"><h3>${esc(r.titre || dern.q)}</h3><span>${[qui, dern.luLe ? 'chiffres lus à ' + esc(dern.luLe.slice(11, 16)) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
       <p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + k)}${iaPrios(r, false)}${iaSources(r)}${iaFin(r)}
-      ${iaSuites(r)}
+      ${iaSuites(r)}${iaBureau(dern, k)}
       <div class="ia-pied"><span>Rédigé par l’agent à partir des chiffres du magasin et du manuel. Vérifiez avant d’agir.</span><span class="ia-pied-bt">${iaBoutonPdf(k, 'db-btn')}<button class="db-btn" data-iamode="a">Continuer en conversation ›</button></span></div></section>`;
     return h;
   }
@@ -6548,9 +6625,9 @@
     const fil = IA.fil.map((t, i) => {
       let h = `<div class="ia-bulle moi">${esc(t.q)}</div>`;
       if (t.attente) { return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 64, true)}</span><div class="ia-bulle ia"><p class="ia-att">${esc(iaNomTon(t) || 'L’agent concerné')} ${iaLit(t)}</p></div></div>`; }
-      if (t.err) { return h + `<div class="ia-bulle ia"><p class="db-err">${esc(t.err)}</p></div>`; }
+      if (t.err) { return h + `<div class="ia-bulle ia"><p class="db-err">${esc(t.err)}</p>${iaBureau(t, i)}</div>`; }
       const r = t.r;
-      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 72)}</span><div class="ia-bulle ia">${iaNomTon(t) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
+      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 72)}</span><div class="ia-bulle ia">${iaNomTon(t) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}${iaBureau(t, i)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
     }).join('') || `<p class="ia-vide">Choisissez une question à gauche, ou posez la vôtre en bas.</p>`;
     return `<div class="ia-corps">${gauche}<section class="ia-conv"><div class="ia-fil">${fil}</div>${iaSaisie(false)}<p class="ia-pied2">Les réponses sont rédigées par l’agent à partir des chiffres du magasin et du manuel opératoire. Vérifiez avant d’agir.</p></section></div>`;
   }
@@ -6602,9 +6679,9 @@
     if (!IA.ouvert) { b.innerHTML = ''; document.body.classList.remove('ia-ouvert'); }
     else {
       document.body.classList.add('ia-ouvert');
-      iaEquipeLire();
+      iaEquipeLire(); iaBudgetLire();
       const filEl = b.querySelector('.ia-fil'), basAvant = filEl ? filEl.scrollHeight - filEl.scrollTop - filEl.clientHeight < 40 : true;
-      b.innerHTML = `<div class="ia-voile" data-iafermer="1"></div><div class="ia-modale ${IA.mode === 'a' ? 'ma' : 'mb'}" role="dialog" aria-modal="true" aria-label="Assistant du magasin">
+      b.innerHTML = `<div class="ia-voile" data-iafermer="1"></div><div class="ia-modale ${IA.mode === 'a' ? 'ma' : 'mb'}${iaFerme() ? ' ia-ferme' : ''}" role="dialog" aria-modal="true" aria-label="Assistant du magasin">
       <header class="ia-h"><span class="ia-ic">${iaIcone(20, IA.fil.some(t => t.attente) ? 'lit' : '')}</span><div><b>Assistant du magasin</b><span>${esc(nomShop())} · votre équipe : un clic, l’agent vous dit quoi faire</span></div>
         <span class="ia-modes">${(IA.questions && IA.questions.actif ? [['b', 'Bilan'], ['a', 'Conversation']] : []).map(([m, l]) => `<button class="${IA.mode === m ? 'on' : ''}" data-iamode="${m}">${l}</button>`).join('')}<button data-iabureau="1" title="Assistance › Mes demandes">✉ Demande au bureau</button></span>
         <button class="ia-x" data-iafermer="1" aria-label="Fermer">×</button></header>
@@ -6623,8 +6700,8 @@
     if (!IA.questions.actif) { p.className = 'ia-page'; p.innerHTML = '<div class="db-card"><p class="ia-vide">L’assistant n’est pas encore ouvert pour ce magasin. La demande au bureau reste dans sa vignette, en haut de la page.</p></div>'; return; }
     const filEl = p.querySelector('.ia-fil'), basAvant = filEl ? filEl.scrollHeight - filEl.scrollTop - filEl.clientHeight < 40 : true;
     const enCours = IA.fil.some(t => t.attente);
-    p.className = 'ia-page ' + (m === 'a' ? 'ma' : 'mb');
-    iaEquipeLire();
+    p.className = 'ia-page ' + (m === 'a' ? 'ma' : 'mb') + (iaFerme() ? ' ia-ferme' : '');
+    iaEquipeLire(); iaBudgetLire();
     p.innerHTML = `${iaEquipeTete(`<span class="ia-modes">${[['b', 'Bilan'], ['a', 'Conversation']].map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-iamode="${k}">${l}</button>`).join('')}</span>`)}${iaEquipe()}${iaCorps(m)}`;
     iaPageHauteur(p);
     iaDessiner(p);
@@ -6660,6 +6737,9 @@
     b.querySelectorAll('[data-iamodo]').forEach(e => e.addEventListener('click', () => iaModeleOuvrir(e.dataset.iamodo)));
     b.querySelectorAll('[data-iamodx]').forEach(e => e.addEventListener('click', () => iaModeleRetirer(e.dataset.iamodx)));
     b.querySelectorAll('[data-iabureau]').forEach(e => e.addEventListener('click', hdAller));
+    b.querySelectorAll('[data-iahd]').forEach(e => e.addEventListener('click', () => iaTransmettre(e.dataset.iahd)));
+    b.querySelectorAll('[data-iahdnon]').forEach(e => e.addEventListener('click', () => { const t = IA.fil[+e.dataset.iahdnon]; if (t) { t.hdNon = true; iaRendre(); } }));
+    b.querySelectorAll('[data-iahdvoir]').forEach(e => e.addEventListener('click', () => { if (IA.ouvert) { iaFermer(); } allerVers('assistance', { onglet: 'demandes' }); }));
     b.querySelectorAll('[data-iaform]').forEach(fm => {
       const i = fm.querySelector('input');
       i.addEventListener('input', () => { IA.saisie = i.value; });
@@ -8146,7 +8226,8 @@
    * du design system commun, global.css) et à une barre du haut. Le contenu des onglets ne change pas.
    * - le rail : les mêmes onglets, dans le même ordre, rangés en groupes ; le plan d'action et la campagne (des vues du
    *   dashboard qui n'avaient pas d'onglet) ; en haut, l'objectif du jour (/exploitation/jour, la lecture jourM de la
-   *   page ; le trait : la projection de fin de journée) et la note Google (/marketing/avis, face à la cible du réseau) ;
+   *   page ; le trait : la projection de fin de journée) et la note Google (/dashboard/marketing/note-google, la fiche du
+   *   magasin seul depuis le 05/12/2026, face à la cible du réseau) ;
    *   pas de lien vers le cockpit (« Cockpit › Résultat », retiré le 15/11/2026) ;
    * - la barre du haut : le magasin et l'onglet, la date, « Relire », puis la valeur en vignette, le coach (l'assistant) et
    *   la revue du soir, deux avatars de même taille et de même forme. */
@@ -8432,7 +8513,7 @@
     if (!window.DashAssistance) { p.innerHTML = '<div class="db-err">Le module Assistance n’a pas été chargé.</div>'; return; }
     const i = S.intention; S.intention = null;
     const el = window.DashAssistance.racine(S.shop, { apiBase: API, onglet: S.asOng, intention: i,
-      onOnglet: o => { if (S.vue === 'assistance' && S.asOng !== o) { S.asOng = o; urlMaj(); const t = estMobile() && $.querySelector('.mb-hd .sous'); if (t) { t.textContent = o === 'savoir' ? 'Base de connaissance' : 'Demande au bureau'; } } },
+      onOnglet: o => { if (S.vue === 'assistance' && S.asOng !== o) { S.asOng = o; urlMaj(); const t = estMobile() && $.querySelector('.mb-hd .sous'); if (t) { t.textContent = 'Demande au bureau'; } } },
       onEnvoi: () => { HLP.d = null; hdLire(true); } });
     p.replaceWith(el);
     urlMaj();
@@ -8532,13 +8613,13 @@
       <div class="db-rech"><i class="${pct >= 100 ? 'ok' : 'att'}" style="width:${Math.min(100, pct).toFixed(1)}%"></i>${proj != null ? `<b style="left:${Math.min(100, proj).toFixed(1)}%${proj >= 100 ? ';margin-left:-2px' : ''}"></b>` : ''}</div>
       <div class="s">${fE(m.ca || 0)}${proj != null ? ' · trait : projection ' + fE(m.projection) : ''}</div></button>`;
   }
-  /** La note Google de la fiche du magasin, sur l'échelle 4,0 → 5,0, le trait à la cible du réseau. */
+  /** La note Google de la fiche du magasin, sur l'échelle 4,0 → 5,0, le trait à la cible du réseau. La lecture :
+   * {note, avis, cible} pour ce magasin (cleNoteG) ; la carte dit les mêmes choses qu'avec la réputation du réseau. */
   function railGoogle() {
-    const D = S.aux.avis;
-    if (!D) { return `<div class="db-rcarte"><div class="k">Note Google<em>${S.err.avis ? '' : 'lecture…'}</em></div>${S.err.avis ? `<div class="s">${esc(S.err.avis)}</div>` : ''}</div>`; }
-    const m = (D.magasins || []).find(x => String(x.id) === String(S.shop));
-    if (!m || m.note == null) { return `<div class="db-rcarte"><div class="k">Note Google</div><div class="s">${D.indispo ? esc(D.raison || 'réputation indisponible') : 'pas de fiche Google raccordée'}</div></div>`; }
-    const cible = D.cible, pos = v => Math.max(0, Math.min(100, (v - 4) * 100)), plein = Math.round(m.note - 0.4);
+    const cle = cleNoteG(), m = S.aux[cle];
+    if (!m) { return `<div class="db-rcarte"><div class="k">Note Google<em>${S.err[cle] ? '' : 'lecture…'}</em></div>${S.err[cle] ? `<div class="s">${esc(S.err[cle])}</div>` : ''}</div>`; }
+    if (m.note == null) { return `<div class="db-rcarte"><div class="k">Note Google</div><div class="s">${m.indispo ? esc(m.raison || 'réputation indisponible') : 'pas de fiche Google raccordée'}</div></div>`; }
+    const cible = m.cible, pos = v => Math.max(0, Math.min(100, (v - 4) * 100)), plein = Math.round(m.note - 0.4);
     const et = [1, 2, 3, 4, 5].map(i => `<svg viewBox="0 0 24 24" class="${i <= plein ? 'on' : ''}" aria-hidden="true"><path d="${RAIL_ICO.etoile}"/></svg>`).join('');
     return `<div class="db-rcarte"><div class="k">Note Google<em>${fN(m.avis || 0)} avis</em></div><div class="v">${nf(m.note, 1)}<span class="db-retoiles">${et}</span>${cible != null ? `<small>cible ${nf(cible, 1)}</small>` : ''}</div>
       <div class="db-rech"><i class="${cible == null || m.note >= cible ? 'ok' : 'att'}" style="width:${pos(m.note)}%"></i>${cible != null ? `<b style="left:${pos(cible)}%"></b>` : ''}</div></div>`;
@@ -8629,7 +8710,7 @@
     ['social', 'avis-google', 'Avis Google'], ['social', 'operations', 'Publicités et opérations'], ['social', 'instagram', 'Grille Instagram'],
     ['formation', 'manuels', 'Manuels à feuilleter'],
     ['assistance', 'demandes', 'Mes demandes'], ['assistance', 'reseau', 'Demandes au réseau'], ['assistance', 'consultants', 'Consultants'],
-    ['assistance', 'reunions', 'Réunions'], ['assistance', 'savoir', 'Base de connaissance'],
+    ['assistance', 'reunions', 'Réunions'],
     ['reglages', 'appareils', 'Appareils'], ['reglages', 'etiquettes', 'Imprimante d’étiquettes'], ['reglages', 'vente', 'Paramètres de vente'],
     ['reglages', 'modeles', 'Modèles de messages'], ['reglages', 'profil', 'Mon profil'], ['reglages', 'abonnement', 'Abonnement', ['licence', 'système de caisse']],
   ];
@@ -9154,7 +9235,7 @@
       // L'Assistance (03/12/2026) : « ✉ Demande au bureau » du téléphone y mène (une seule voie vers le bureau).
       if (S.vue === 'coffre' || S.vue === 'formation' || S.vue === 'equipe' || S.vue === 'commandes' || S.vue === 'clients' || LIV_VUES.includes(S.vue) || S.vue === 'stock' || S.vue === 'assistance' || ['produits', 'boutique', 'redevances'].includes(S.vue)) {
         const lec = ' <span class="mb-lec">· lecture</span>';
-        $.innerHTML = mbEntete({ boutons: 'relire', sous: S.vue === 'coffre' ? 'Mon coffre-fort' : S.vue === 'equipe' ? 'Mon équipe' : S.vue === 'commandes' ? 'Commandes' : S.vue === 'clients' ? 'Clients' : S.vue === 'stock' ? 'Inventaire' : S.vue === 'assistance' ? (S.asOng === 'savoir' ? 'Base de connaissance' : 'Demande au bureau') : LIV_VUES.includes(S.vue) ? railLib(S.vue) : S.vue === 'produits' ? 'Produits' + lec : S.vue === 'boutique' ? 'Boutique en ligne' + lec : S.vue === 'redevances' ? 'Redevances' : 'Formations et suivi' }) + '<div class="mb-sc"><div id="db-mod-mob" style="flex:1 0 auto;padding:12px"></div></div>' + mbOnglets();
+        $.innerHTML = mbEntete({ boutons: 'relire', sous: S.vue === 'coffre' ? 'Mon coffre-fort' : S.vue === 'equipe' ? 'Mon équipe' : S.vue === 'commandes' ? 'Commandes' : S.vue === 'clients' ? 'Clients' : S.vue === 'stock' ? 'Inventaire' : S.vue === 'assistance' ? 'Demande au bureau' : LIV_VUES.includes(S.vue) ? railLib(S.vue) : S.vue === 'produits' ? 'Produits' + lec : S.vue === 'boutique' ? 'Boutique en ligne' + lec : S.vue === 'redevances' ? 'Redevances' : 'Formations et suivi' }) + '<div class="mb-sc"><div id="db-mod-mob" style="flex:1 0 auto;padding:12px"></div></div>' + mbOnglets();
         $.classList.add('mob'); brancher();
         if (S.vue === 'formation') { fcMonter('db-mod-mob'); } else if (S.vue === 'equipe') { eqpMonter('db-mod-mob'); } else if (S.vue === 'commandes') { pcoMonter('db-mod-mob'); } else if (S.vue === 'clients') { pclMonter('db-mod-mob'); } else if (LIV_VUES.includes(S.vue)) { livMonter('db-mod-mob'); } else if (S.vue === 'stock') { achMonter('db-mod-mob'); } else if (S.vue === 'assistance') { asMonter('db-mod-mob'); }
         else if (S.vue === 'produits') { pdMonter('db-mod-mob'); } else if (S.vue === 'boutique') { btqMonter('db-mod-mob'); }

@@ -290,5 +290,37 @@ verifie('les tuiles communes, et les listes propres au Formateur et au Spéciali
     && !isset($Q['tons']) && !isset($Q['tonDefaut']) && $Q['actif'] === true, json_encode(array_keys($Q)));
 verifie('le nom et le portrait neutre de chaque agent, sans demander à Troop', count($Q['agents']) === 12 && $Q['agents']['formateur'] === ['nom' => 'Formateur', 'portrait' => '/trooper/metiers/trooper_M04-direction_' . AGT_AGENTS['formateur']['code'] . '_formateur_H3-neutre.svg']);
 
+echo "Le budget IA du magasin (05/12/2026)\n";
+$vus = [];
+$troopB = static function (array $c, int $d = 5) use (&$vus): array {
+    $vus[] = $c;
+    if ($c['op'] === 'budget') { return [200, ['budget' => ['mois' => '2026-12', 'budget' => 500, 'depense' => 88.0, 'pct' => 18, 'epuise' => false] + (!empty($c['detail']) ? ['detail' => ['questions' => 31, 'textes' => 12, 'pub' => 45]] : [])]]; }
+    if ($c['op'] === 'conso') { return [200, ['budget' => ['mois' => '2026-12', 'budget' => 500, 'depense' => 91.5, 'pct' => 18, 'epuise' => false]]]; }
+    return [404, null];
+};
+$B = agtBudget(2, $troopB, true);
+verifie('le budget lu chez Troop : montré, le reste, le mois, le retour le 1ᵉʳ', $B !== null && $B['budget'] === 500.0 && $B['depense'] === 88.0 && $B['reste'] === 412.0 && $B['pct'] === 18
+    && $B['epuise'] === false && $B['moisNom'] === 'décembre' && $B['revient'] === '1ᵉʳ janvier', json_encode($B, JSON_UNESCAPED_UNICODE));
+verifie('le détail par usage, demandé seulement par la jauge', $B['detail'] === ['questions' => 31.0, 'textes' => 12.0, 'pub' => 45.0] && $vus[0]['detail'] === true
+    && !isset(agtBudget(2, $troopB)['detail']) && !isset($vus[1]['detail']));
+verifie('la demande porte le client et la boutique, jamais un autre magasin', $vus[0]['client'] === 'atelier-by' && $vus[0]['boutique']['id'] === '2');
+verifie('ni coût réel ni coefficient ne sortent', agtBudgetDe(['mois' => '2026-12', 'budget' => 500, 'depense' => 10, 'coef' => 5, 'reel_depense' => 2, 'reel_budget' => 100]) === ['mois' => '2026-12', 'moisNom' => 'décembre',
+    'budget' => 500.0, 'depense' => 10.0, 'reste' => 490.0, 'pct' => 2, 'epuise' => false, 'revient' => '1ᵉʳ janvier']);
+$E = agtBudgetDe(['mois' => '2026-06', 'budget' => 500, 'depense' => 492, 'epuise' => true]);
+verifie('épuisé (la marge de Troop comprise) : il ne reste rien, et la phrase dit le mois et le retour', $E['epuise'] === true && $E['reste'] === 0.0
+    && agtBudgetEpuise($E) === 'Le budget IA de juin est épuisé : vos agents répondent de nouveau le 1ᵉʳ juillet.', agtBudgetEpuise($E));
+verifie('Troop muet, ou une réponse sans budget : pas de budget (la question passe, la jauge se tait)', agtBudget(2, static fn () => [0, null]) === null
+    && agtBudget(2, static fn () => [200, ['budget' => 'x']]) === null && agtBudget(2, static function () { throw new RuntimeException('x'); }) === null);
+$vus = [];
+$C = agtConso(2, 731, 'claude-opus-5-5', ['input_tokens' => 20000, 'cache_read_input_tokens' => 5000, 'output_tokens' => 1500], 'Assistant IA · Acheteur', $troopB);
+verifie('une question déclarée à Troop : sa référence, le modèle, les jetons ; le budget revient', ($C['depense'] ?? 0) === 91.5 && $vus[0]['op'] === 'conso' && $vus[0]['ref'] === 'assistant:731'
+    && $vus[0]['modele'] === 'claude-opus-5-5' && $vus[0]['usage']['output_tokens'] === 1500 && $vus[0]['libelle'] === 'Assistant IA · Acheteur' && $vus[0]['boutique']['id'] === '2', json_encode($vus));
+$vus = [];
+verifie('rien à compter (pas de modèle, pas de jeton) : rien ne part', agtConso(2, 5, '', ['input_tokens' => 10], 'x', $troopB) === null && agtConso(2, 5, 'claude-opus-5-5', [], 'x', $troopB) === null && $vus === []);
+agtConso(2, null, 'claude-opus-5-5', ['input_tokens' => 10], 'x', $troopB);
+verifie('une question que la base n’a pas gardée a quand même une référence, à ce magasin', (bool) preg_match('/^assistant:s2-[0-9a-f]{12}$/', $vus[0]['ref'] ?? ''), $vus[0]['ref'] ?? '');
+verifie('la réponse de l’agent porte « sansReponse », obligatoire', in_array('sansReponse', amSchema()['required'], true) && amSchema()['properties']['sansReponse'] === ['type' => 'boolean']);
+verifie('les consignes communes disent quand le mettre', str_contains(AIA_CONSIGNES, '`sansReponse`') && str_contains(AIA_SYSTEME_PROF, '`sansReponse`'));
+
 echo "\n" . ($ko === 0 ? "Tout est vert : $ok vérifications." : "$ko échec(s), $ok réussite(s).") . "\n";
 exit($ko === 0 ? 0 : 1);

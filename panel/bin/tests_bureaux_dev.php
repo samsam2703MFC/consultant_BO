@@ -38,7 +38,9 @@ final class PanelApi
     public static function configured(): bool { return true; }
     private static function rep(string $k): array { if (self::$jetonImpose !== null) { self::$vus[] = 'magasin ' . $k; return self::$repMagasin[$k] ?? [401, ['error' => 'PANEL_SESSION_EXPIRED']]; } self::$vus[] = $k; return self::$rep[$k] ?? [403, ['error' => 'FORBIDDEN']]; }
     public static function sondeGet(string $p, int $t = 12): array { $r = self::rep('GET ' . $p); return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null]; }
-    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { $r = self::rep($m . ' ' . $p); return ['code' => $r[0], 'data' => $r[1], 'erreur' => $r[0] === 0 ? 'Operation timed out' : null]; }
+    /** Le corps de chaque écriture, par « MÉTHODE chemin » (décision 20 : seul le numéro de TVA part pour la société). */
+    public static array $corps = [];
+    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { self::$corps[$m . ' ' . $p] = $b; $r = self::rep($m . ' ' . $p); return ['code' => $r[0], 'data' => $r[1], 'erreur' => $r[0] === 0 ? 'Operation timed out' : null]; }
 }
 $GLOBALS['cible'] = 'clients';
 function pmMienne(int $shop, int $id): ?array { return $id === 321 ? ['panelId' => 321, 'nom' => '−20 % le premier lunch', 'description' => 'une fois', 'statut' => 'en_caisse', 'bon' => ['campagne' => 900]] : null; }
@@ -265,7 +267,7 @@ require __DIR__ . '/../src/boutique_tfb.php';   // btqBonMagasin (chargé après
 function bdvJetonTest(int $shop): string { return 'eyJhbGciOiJIUzI1NiJ9.' . rtrim(strtr(base64_encode(json_encode(['exp' => time() + 3600, 'shop' => $shop, 'sub' => 7])), '+/', '-_'), '=') . '.c2lnbmF0dXJlLWJhbmM'; }
 function bdvRemettre(?int $shopJeton, string $statut = 'a_valider'): void
 {
-    PanelApi::$rep = []; PanelApi::$repMagasin = []; PanelApi::$vus = []; ErpApi::$vus = []; Db::$exec = []; Db::$base = null;
+    PanelApi::$rep = []; PanelApi::$repMagasin = []; PanelApi::$vus = []; PanelApi::$corps = []; ErpApi::$vus = []; Db::$exec = []; Db::$base = null;
     Db::$ligne = ['id' => 9, 'shop_id' => '3', 'statut' => $statut, 'societe_id' => 2999, 'client_id' => 4567, 'office_id' => null, 'erreurs' => null,
         'donnees' => json_encode(['bureau' => 'Exemple Fictif', 'societe' => 'Exemple Fictif', 'tva' => 'BE0777000999', 'email' => 'lou@exemple-bureau.be', 'emailFact' => 'lou@exemple-bureau.be', 'jours' => [2], 'de' => '11:00', 'a' => '12:00'])];
     if ($shopJeton === null) { unset($_SERVER['HTTP_X_TFB_JETON']); } else { $_SERVER['HTTP_X_TFB_JETON'] = bdvJetonTest($shopJeton); }
@@ -298,6 +300,138 @@ verifie('B10 : une demande déjà traitée ne se refuse plus (409)', http_respon
 bdvRemettre(3);
 $r = wr_bureaux_dev_refuser();
 verifie('B10 : une demande à valider se refuse', ($r['ok'] ?? false) && $maj('refuse'), json_encode($r));
+unset($_SERVER['HTTP_X_TFB_JETON']);
+
+echo "La société d'une demande, à la validation : le compte du magasin seul (05/12/2026, décision 20 de l'audit complet)\n";
+const BDV_B2B = 'POST /panel/shops/3/b2b/clients', BDV_VUE = 'POST /panel/shops/3/b2b/clients/vat-lookup', BDV_LISTE = 'GET /panel/shops/3/b2b/clients?type=b2b&with_profile=1&limit=1000&offset=0';
+/** Une demande sans société, le compte du magasin 3 connecté ; le bureau et son membre répondent. */
+function bdvSansSociete(): void
+{
+    bdvRemettre(3);
+    Db::$ligne['societe_id'] = null;
+    $GLOBALS['corps'] = ['shop' => '3', 'id' => 9, 'nom' => 'Bureau renommé', 'route_id' => '2'];
+    PanelApi::$repMagasin['POST /panel/shops/3/offices/onboard'] = [200, ['office' => ['id' => 40]]];
+    PanelApi::$repMagasin['POST /panel/shops/3/offices/40/members'] = [200, ['success' => true]];
+}
+$societe = static function (): ?int { foreach (Db::$exec as $e) { if (str_contains($e[0], 'SET societe_id = ?')) { return (int) $e[1][0]; } } return null; };
+$tfb = static fn (): array => array_map(static fn ($v) => (string) preg_replace('#^(magasin )?(\w+) /panel/shops/3/(offices/|b2b/clients)?#', '$1$2 ', $v), PanelApi::$vus);
+$vide = ['success' => true, 'data' => ['tax_number' => 'BE0777000999', 'company_name' => 'Exemple Fictif SRL', 'street' => 'rue de Namur', 'street_number' => '8', 'zip' => '6041', 'city' => 'Gosselies', 'already_added' => false]];
+// Une société nouvelle : la vue VIES puis la création, au jeton du magasin, le seul numéro de TVA dans les deux corps.
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [200, $vide];
+PanelApi::$repMagasin[BDV_B2B] = [201, ['success' => true, 'data' => ['id' => 3000, 'tax_number' => 'BE0777000999', 'company_name' => 'Exemple Fictif SRL']]];
+$r = wr_bureaux_dev_valider();
+verifie('20 : sans société, deux appels au jeton du magasin (vat-lookup, b2b/clients), puis le bureau ; aucun au cockpit', ($r['ok'] ?? false) && $r['officeId'] === 40
+    && $tfb() === ['magasin POST /vat-lookup', 'magasin POST ', 'magasin POST onboard', 'magasin POST 40/members'] && ErpApi::$vus === [] && $maj('cree'), json_encode([$r, PanelApi::$vus, ErpApi::$vus]));
+verifie('20 : seul le numéro de TVA part (ni e-mail ni téléphone) ; la société est gardée sur la demande et donnée au bureau', PanelApi::$corps[BDV_VUE] === ['vat_number' => 'BE0777000999']
+    && PanelApi::$corps[BDV_B2B] === ['vat_number' => 'BE0777000999'] && $societe() === 3000 && PanelApi::$corps['POST /panel/shops/3/offices/onboard']['office']['id_company_client'] === 3000, json_encode([PanelApi::$corps, Db::$exec]));
+// La TVA donnée au tiroir, à la validation.
+bdvSansSociete();
+Db::$ligne['donnees'] = json_encode(['bureau' => 'Exemple Fictif', 'tva' => '', 'email' => 'lou@exemple-bureau.be', 'jours' => [2]]);
+$GLOBALS['corps']['tva'] = 'be 0999.000.222';
+PanelApi::$repMagasin[BDV_VUE] = [200, $vide];
+PanelApi::$repMagasin[BDV_B2B] = [201, ['id' => 3001]];
+$r = wr_bureaux_dev_valider();
+verifie('20 : la TVA donnée à la validation part mise en forme ; l’id lu aussi hors de `data`', ($r['ok'] ?? false) && PanelApi::$corps[BDV_B2B] === ['vat_number' => 'BE0999000222'] && $societe() === 3001, json_encode([$r, PanelApi::$corps]));
+bdvSansSociete();
+Db::$ligne['donnees'] = json_encode(['bureau' => 'Exemple Fictif', 'tva' => '']);
+$r = wr_bureaux_dev_valider();
+verifie('20 : sans TVA, 422 avant tout appel', http_response_code() === 422 && PanelApi::$vus === [] && !$maj('cree'), json_encode([$r, PanelApi::$vus]));
+// « Déjà là », première forme : already_added à la vue. Aucune création.
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [200, ['success' => true, 'data' => ['id' => 812, 'already_added' => true] + $vide['data']]];
+$r = wr_bureaux_dev_valider();
+verifie('20 : already_added avec son numéro : aucune création, le bureau prend la société déjà là', ($r['ok'] ?? false) && $tfb() === ['magasin POST /vat-lookup', 'magasin POST onboard', 'magasin POST 40/members'] && $societe() === 812, json_encode([$r, PanelApi::$vus]));
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [200, ['already_added' => true] + $vide['data']];   // sans `data` ni numéro : le panel n'en lit que les champs affichés
+PanelApi::$repMagasin[BDV_LISTE] = [200, ['data' => [['id' => 800, 'tax_number' => 'BE0412338901'], ['id' => 813, 'tax_number' => 'BE 0777.000.999']]]];
+$r = wr_bureaux_dev_valider();
+verifie('20 : already_added sans numéro : lu dans la liste des entreprises du magasin, aucune création', ($r['ok'] ?? false) && $tfb() === ['magasin POST /vat-lookup', 'magasin GET ?type=b2b&with_profile=1&limit=1000&offset=0', 'magasin POST onboard', 'magasin POST 40/members']
+    && $societe() === 813, json_encode([$r, PanelApi::$vus]));
+// « Déjà là », seconde forme : la création refusée par CLIENT_ALREADY_EXISTS ; ou rendue avec already_added.
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [200, $vide];
+PanelApi::$repMagasin[BDV_B2B] = [409, ['status' => 'error', 'description' => 'CLIENT_ALREADY_EXISTS']];
+PanelApi::$repMagasin[BDV_LISTE] = [200, [['id' => 814, 'tax_number' => 'BE0777000999']]];
+$r = wr_bureaux_dev_valider();
+verifie('20 : CLIENT_ALREADY_EXISTS à la création : le numéro lu dans la liste, le bureau se crée', ($r['ok'] ?? false) && $societe() === 814
+    && $tfb() === ['magasin POST /vat-lookup', 'magasin POST ', 'magasin GET ?type=b2b&with_profile=1&limit=1000&offset=0', 'magasin POST onboard', 'magasin POST 40/members'], json_encode([$r, PanelApi::$vus]));
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [200, $vide];
+PanelApi::$repMagasin[BDV_B2B] = [200, ['success' => false, 'message' => 'CLIENT_ALREADY_EXISTS']];
+PanelApi::$repMagasin[BDV_LISTE] = [200, ['data' => []]];
+$r = wr_bureaux_dev_valider();
+verifie('20 : CLIENT_ALREADY_EXISTS sans la société dans la liste : 409, dit en clair, pas de bureau', http_response_code() === 409 && str_contains($r['error'] ?? '', 'connaît déjà cette société') && $societe() === null
+    && !in_array('magasin POST onboard', $tfb(), true) && !$maj('cree'), json_encode([$r, PanelApi::$vus]));
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [500, ['description' => 'VIES_UNAVAILABLE']];
+PanelApi::$repMagasin[BDV_B2B] = [200, ['success' => true, 'data' => ['id' => 815, 'already_added' => true]]];
+$r = wr_bureaux_dev_valider();
+verifie('20 : la vue en panne, la création rend la société déjà là (already_added) : son numéro', ($r['ok'] ?? false) && $societe() === 815 && $tfb() === ['magasin POST /vat-lookup', 'magasin POST ', 'magasin POST onboard', 'magasin POST 40/members'], json_encode([$r, PanelApi::$vus]));
+// Les erreurs : refus, sans réponse, session expirée, autre.
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [200, $vide];
+PanelApi::$repMagasin[BDV_B2B] = [403, ['description' => 'PANEL_SHOP_FORBIDDEN']];
+PanelApi::$rep[BDV_B2B] = [201, ['data' => ['id' => 4000]]];   // le cockpit saurait : il n'est jamais essayé
+$r = wr_bureaux_dev_valider();
+verifie('20 : refus du magasin : 403 dit en clair, rien n’est créé, pas de bureau, le cockpit n’essaie pas', http_response_code() === 403 && !empty($r['refus']) && str_contains($r['error'] ?? '', 'compte TF Buddy du magasin, qui la refuse ici')
+    && $tfb() === ['magasin POST /vat-lookup', 'magasin POST '] && ErpApi::$vus === [] && $societe() === null && !$maj('cree'), json_encode([$r, PanelApi::$vus]));
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [200, $vide];
+PanelApi::$repMagasin[BDV_B2B] = [0, null];
+PanelApi::$repMagasin[BDV_LISTE] = [200, [['id' => 816, 'tax_number' => 'BE0777000999']]];
+$r = wr_bureaux_dev_valider();
+verifie('20 : la création sans réponse : 504 « issue incertaine », envoyée une fois, rien de relu ni rejoué, pas de bureau', http_response_code() === 504 && !empty($r['incertain']) && str_contains($r['error'] ?? '', 'Relisez les entreprises')
+    && $tfb() === ['magasin POST /vat-lookup', 'magasin POST '] && ErpApi::$vus === [] && $societe() === null && !$maj('cree'), json_encode([$r, PanelApi::$vus]));
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [0, null];
+PanelApi::$repMagasin[BDV_B2B] = [201, ['data' => ['id' => 3002]]];
+$r = wr_bureaux_dev_valider();
+verifie('20 : la vue sans réponse (une lecture) : la création part quand même, une fois', ($r['ok'] ?? false) && $societe() === 3002 && $tfb() === ['magasin POST /vat-lookup', 'magasin POST ', 'magasin POST onboard', 'magasin POST 40/members'], json_encode([$r, PanelApi::$vus]));
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [401, ['error' => 'PANEL_SESSION_EXPIRED']];
+$r = wr_bureaux_dev_valider();
+verifie('20 : session du magasin expirée : dit dès la vue, aucune écriture', http_response_code() === 403 && !empty($r['magasinExpire']) && $tfb() === ['magasin POST /vat-lookup'] && !$maj('cree'), json_encode([$r, PanelApi::$vus]));
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [200, $vide];
+PanelApi::$repMagasin[BDV_B2B] = [401, ['error' => 'PANEL_SESSION_EXPIRED']];
+$r = wr_bureaux_dev_valider();
+verifie('20 : session expirée à la création : dit comme telle, pas de bureau', http_response_code() === 403 && !empty($r['magasinExpire']) && $tfb() === ['magasin POST /vat-lookup', 'magasin POST '] && !$maj('cree'), json_encode([$r, PanelApi::$vus]));
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [404, ['description' => 'VAT_NOT_FOUND']];
+PanelApi::$repMagasin[BDV_B2B] = [422, ['description' => 'VAT_NOT_FOUND']];
+$r = wr_bureaux_dev_valider();
+verifie('20 : une autre erreur de TF Buddy : 502 avec sa raison, pas de bureau', http_response_code() === 502 && ($r['error'] ?? '') === 'Société non créée dans TF Buddy : HTTP 422 : VAT_NOT_FOUND.' && $societe() === null && !$maj('cree'), json_encode([$r, PanelApi::$vus]));
+bdvSansSociete();
+PanelApi::$repMagasin[BDV_VUE] = [200, $vide];
+PanelApi::$repMagasin[BDV_B2B] = [201, ['success' => true]];
+PanelApi::$repMagasin[BDV_LISTE] = [503, null];
+$r = wr_bureaux_dev_valider();
+verifie('20 : créée sans numéro rendu, et la liste illisible : 502, pas de bureau au hasard', http_response_code() === 502 && str_contains($r['error'] ?? '', 'sans rendre le numéro') && !$maj('cree') && !in_array('magasin POST onboard', $tfb(), true), json_encode([$r, PanelApi::$vus]));
+// Une demande qui a déjà sa société (créée par le questionnaire) : rien de tout cela.
+bdvRemettre(3);
+PanelApi::$repMagasin['POST /panel/shops/3/offices/onboard'] = [200, ['office' => ['id' => 40]]];
+PanelApi::$repMagasin['POST /panel/shops/3/offices/40/members'] = [200, ['success' => true]];
+$r = wr_bureaux_dev_valider();
+verifie('20 : une demande qui a sa société : ni vue ni création', ($r['ok'] ?? false) && $tfb() === ['magasin POST onboard', 'magasin POST 40/members'] && $societe() === null, json_encode(PanelApi::$vus));
+// Le questionnaire public et la saisie d'une demande : toujours les comptes du cockpit (pclTf), même un jeton de magasin présent.
+bdvRemettre(3);
+PanelApi::$rep['POST /shops/3/clients/vat-lookup'] = [200, ['found' => true, 'client_exists' => false, 'data' => ['company_name' => 'Exemple Fictif SRL']]];
+PanelApi::$rep['POST /shops/3/clients'] = [201, ['success' => true, 'data' => ['id' => 2999]]];
+$dq = ['tva' => 'BE0777000999', 'societe' => 'Exemple Fictif', 'adresse' => 'rue de Namur 8', 'cp' => '6041', 'ville' => 'Gosselies', 'email' => 'lou@exemple-bureau.be', 'tel' => '+32470000009'];
+[$idQ, $eQ] = bdvSociete('3', $dq);
+verifie('20 : bdvSociete (le questionnaire) garde le compte du cockpit et son corps complet', $idQ === 2999 && $eQ === null && PanelApi::$vus === ['POST /shops/3/clients/vat-lookup', 'POST /shops/3/clients']
+    && PanelApi::$corps['POST /shops/3/clients']['email'] === 'lou@exemple-bureau.be' && PanelApi::$corps['POST /shops/3/clients']['phone'] === '+32470000009', json_encode([$idQ, $eQ, PanelApi::$vus]));
+bdvRemettre(3);
+PanelApi::$rep['POST /shops/3/clients/vat-lookup'] = [200, ['found' => true, 'client_exists' => false]];
+PanelApi::$rep['POST /shops/3/clients'] = [201, ['success' => true, 'data' => ['id' => 2999]]];
+Db::$ligne += ['source' => 'dashboard', 'cree_le' => '2026-12-05 10:00:00', 'bon_code' => null, 'bon_texte' => null, 'traite_le' => null];   // la ligne relue après la création
+$rq = bdvCreer('3', $dq + ['prenom' => 'Lou', 'nom' => 'Fictif', 'bureau' => 'Exemple Fictif', 'fonction' => ''], 'dashboard');
+$routesSociete = array_values(array_filter(PanelApi::$vus, static fn ($v) => str_contains($v, 'vat-lookup') || str_contains($v, 'b2b/clients')));
+verifie('20 : une demande saisie (bdvCreer) : la société par /shops/3/clients, compte du cockpit, jamais les routes B2B du magasin', $routesSociete === ['POST /shops/3/clients/vat-lookup']
+    && !array_filter(PanelApi::$vus, static fn ($v) => str_starts_with($v, 'magasin ')) && in_array('POST /shops/3/clients', PanelApi::$vus, true), json_encode([$rq, PanelApi::$vus]));
+$srcQ = (string) file_get_contents(__DIR__ . '/../src/bureaux_dev.php');
+verifie('20 : bdvSocieteMagasin n’est appelée qu’à la validation', substr_count($srcQ, 'bdvSocieteMagasin((int) $shop, $tva)') === 1 && substr_count($srcQ, 'bdvSocieteMagasin(') === 2 && substr_count($srcQ, '= bdvSociete($shop, $d)') === 2);
 unset($_SERVER['HTTP_X_TFB_JETON']);
 
 echo "\n$ok ok, $ko KO\n";

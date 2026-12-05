@@ -23,8 +23,9 @@
   'use strict';
   const esc = window.DashTfb.esc;
   const maj = window.DashTfb.maj;
-  // La base de connaissance (04/12/2026, audit de reprise F, gênant 5) : le cinquième onglet, lu dans TF Buddy.
-  const ONGLETS = [['demandes', 'Mes demandes'], ['reseau', 'Demandes au réseau'], ['consultants', 'Consultants'], ['reunions', 'Réunions'], ['savoir', 'Base de connaissance']];
+  // L'onglet « Base de connaissance » (04/12/2026) est retiré le 05/12/2026 (Sam : « retirer cette page, n'a plus lieu
+  // d'être ») : un lien gardé vers `?as=savoir` ouvre Mes demandes (un onglet inconnu y mène, voir `racine`).
+  const ONGLETS = [['demandes', 'Mes demandes'], ['reseau', 'Demandes au réseau'], ['consultants', 'Consultants'], ['reunions', 'Réunions']];
   // « En cours » dit à l'encre, sans le bleu ajouté hors des jetons (05/12/2026, audit complet, part 9, D4).
   const C_STATUT = { NEW: 'cai-att', IN_PROGRESS: '', RESOLVED: 'cai-ok', CLOSED: 'cai-faible', CANCELLED: 'cai-faible' };
   const R_STATUT = { NEW: 'cai-att', IN_PROGRESS: '', IN_REVIEW: '', APPROVED: 'cai-ok', PUBLISHED: 'cai-ok', REJECTED: 'cai-ko' };
@@ -44,7 +45,7 @@
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'demandes', onOnglet: null, onEnvoi: null, D: {}, err: {}, lit: {}, msg: null,
     vue: { demandes: 'liste', reseau: 'liste' }, fiche: { demandes: null, reseau: null }, fid: { demandes: 0, reseau: 0 },
-    f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '', kcat: '', kq: '', mtype: '' }, F: null, R: null, fichiers: [], occ: false, com: '' };
+    f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '', mtype: '' }, F: null, R: null, fichiers: [], occ: false, com: '' };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -52,7 +53,7 @@
   const { get, post } = C;
 
   const CH = { demandes: '/dashboard/assistance/demandes', reseau: '/dashboard/assistance/reseau', consultants: '/dashboard/assistance/consultants',
-    reunions: '/dashboard/assistance/reunions', formulaire: '/dashboard/assistance/formulaire', savoir: '/dashboard/assistance/savoir' };
+    reunions: '/dashboard/assistance/reunions', formulaire: '/dashboard/assistance/formulaire' };
   function lire(cle, force) {
     if (!force && (st.D[cle] || st.lit[cle])) { return Promise.resolve(st.D[cle]); }
     st.lit[cle] = true; delete st.err[cle];
@@ -338,34 +339,6 @@
     return tete(outils) + note + `<h2 class="ast-h2 ast-sec">À venir</h2>${av}<h2 class="ast-h2 ast-sec">Passées</h2>${pa}`;
   }
 
-  /* ── Base de connaissance ───────────────────────────────────────────────────────────────────── */
-  // Les ressources que le magasin peut voir aujourd'hui (le serveur écarte les expirées, les brouillons, celles d'un autre
-  // magasin, et celles qui sont déjà dans la médiathèque de Se former) ; un lien en https seulement, ouvert à côté.
-  function ressource(r) {
-    const titre = r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.titre)}</a>` : esc(r.titre);
-    return `<li class="ast-k"><div class="ast-k-t">${titre}${r.au ? ` <span class="cai-faible">· jusqu’au ${esc(date(r.au))}</span>` : ''}</div>
-      ${r.resume ? `<p class="cai-faible ast-txt">${esc(r.resume)}</p>` : ''}${r.url ? '' : '<p class="cai-faible ast-k-sans">Sans lien</p>'}</li>`;
-  }
-  function pageSavoir() {
-    const [D, x] = pret('savoir', 'la base de connaissance');
-    if (!D) { return tete() + x; }
-    const f = st.f;
-    const q = f.kq.trim().toLowerCase();
-    const cats = D.categories.map(c => ({ cle: c.nom, nom: `${c.nom} (${c.n})` }));
-    const outils = `${choix('filtre.kcat', f.kcat, cats, `Toutes les catégories (${D.ressources.length})`, 'cai-sel')}
-      <input type="search" class="field cai-q" data-f="filtre.kq" value="${esc(f.kq)}" placeholder="Titre ou résumé" aria-label="Rechercher dans la base de connaissance">`;
-    const L = D.ressources.filter(r => (!f.kcat || r.categorie === f.kcat) && (!q || (r.titre + ' ' + r.resume + ' ' + r.categorie).toLowerCase().includes(q)));
-    const groupes = [];
-    L.forEach(r => { const g = groupes.find(x => x.nom === r.categorie); if (g) { g.L.push(r); } else { groupes.push({ nom: r.categorie, L: [r] }); } });
-    const notes = [D.compte === 'cockpit' ? 'Lu avec le compte du cockpit.' : '',
-      D.dansSeFormer ? `${D.dansSeFormer === 1 ? 'Une ressource renvoie' : D.dansSeFormer + ' ressources renvoient'} à la médiathèque de Se former : ${D.dansSeFormer === 1 ? 'elle n’est pas répétée' : 'elles ne sont pas répétées'} ici.` : '']
-      .filter(Boolean).map(t => `<p class="cai-aide ast-note">${esc(t)}</p>`).join('');
-    const corps = !D.ressources.length ? attente('Aucune ressource n’est publiée pour le magasin : celles que le siège publie apparaîtront ici.')
-      : !L.length ? attente('Aucune ressource ne correspond à la recherche.')
-      : groupes.map(g => `<section class="card ast-carte"><h3 class="cai-titre2">${esc(g.nom || 'Sans catégorie')}</h3><ul class="ast-klist">${g.L.map(ressource).join('')}</ul></section>`).join('');
-    return tete(outils) + `<div class="ast-savoir">${corps}</div>` + notes;
-  }
-
   /* ── Le rendu, les gestes ───────────────────────────────────────────────────────────────────── */
   let rend = false;
   function rendre() {
@@ -375,7 +348,7 @@
       const a = document.activeElement;
       const garde = a && st.el.contains(a) && a.dataset ? a.dataset.f : null;
       const pos = garde && typeof a.selectionStart === 'number' ? a.selectionStart : null;
-      const corps = st.onglet === 'reseau' ? pageReseau() : st.onglet === 'consultants' ? pageConsultants() : st.onglet === 'reunions' ? pageReunions() : st.onglet === 'savoir' ? pageSavoir() : pageDemandes();
+      const corps = st.onglet === 'reseau' ? pageReseau() : st.onglet === 'consultants' ? pageConsultants() : st.onglet === 'reunions' ? pageReunions() : pageDemandes();
       const lecture = Object.keys(st.lit).length > 0;
       st.el.innerHTML = `<div class="cai ast">${lecture ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>`;
       const re = garde ? st.el.querySelector(`[data-f="${garde}"]:not([type="checkbox"])`) : null;
@@ -553,7 +526,7 @@
       st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet; st.onEnvoi = o.onEnvoi || st.onEnvoi;
       if (!st.el || st.shop !== String(shop)) {
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, vue: { demandes: 'liste', reseau: 'liste' }, fiche: { demandes: null, reseau: null }, fid: { demandes: 0, reseau: 0 },
-          f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '', kcat: '', kq: '', mtype: '' }, F: null, R: null, fichiers: [], occ: false, com: '' });
+          f: { statut: 'tous', domaine: '', q: '', rstatut: 'tous', type: '', rq: '', cdom: '', cq: '', mtype: '' }, F: null, R: null, fichiers: [], occ: false, com: '' });
         st.el = document.createElement('div'); st.el.className = 'ast-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('change', entree); st.el.addEventListener('input', entree);
       }

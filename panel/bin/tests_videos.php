@@ -142,7 +142,16 @@ $v('le carré des vidéos : sans compteur en coin, le nombre dans le titre', !st
 // Les couleurs de Se former et de Formations et suivi aux jetons du design system (05/12/2026, audit complet, part 9, D9, D10).
 $sf = (string) file_get_contents("$dash/seformer.js");
 $fcss = (string) file_get_contents("$dash/formation.css");
-$v('seformer.js : couleurs des colonnes en jetons (seule l’encre crème des couvertures reste)', !preg_match('/\'#(8D1D2C|222222|78554B|FFFFFF|eee|222)\'/i', $sf) && str_contains($sf, "coul: 'var(--accent)'") && str_contains($sf, "'var(--color-popup)'"));
+$v('seformer.js : couleurs des colonnes en jetons', !preg_match('/\'#(8D1D2C|222222|78554B|FFFFFF|eee|222)\'/i', $sf) && str_contains($sf, "coul: 'var(--accent)'") && str_contains($sf, "'var(--color-popup)'"));
+// Le crème des couvertures (#F5EFE4) : un jeton (05/12/2026, audit complet, décision 26). Plus écrit en dur dans les deux
+// scripts (hors commentaire) ; le jeton est dans global.css avec cette valeur, et les 7 endroits le portent.
+$fj = (string) file_get_contents("$dash/formation.js");
+$gcss = (string) file_get_contents(dirname(__DIR__, 2) . '/shared/public/assets/ds/global.css');
+$horsCom = static fn (string $t): string => implode("\n", array_filter(explode("\n", $t), static fn ($l) => !preg_match('~^\s*(\*|//|/\*)~', $l)));
+$v('le crème des couvertures : le jeton --color-creme (global.css), plus de #F5EFE4 dans seformer.js ni formation.js',
+    preg_match('/\n\s*--color-creme:\s*#F5EFE4;/', $gcss) === 1 && stripos($horsCom($sf), '#F5EFE4') === false && stripos($horsCom($fj), '#F5EFE4') === false
+    && substr_count($sf, "en: 'var(--color-creme)'") === 3 && substr_count($fj, "encre: 'var(--color-creme)'") === 3 && substr_count($fj, "couleur: 'var(--color-creme)'") === 1,
+    substr_count($sf, 'var(--color-creme)') . ' + ' . substr_count($fj, 'var(--color-creme)'));
 $v('formation.css : étiquettes et bandeaux sans couleur en dur ni dégradé', !preg_match('/\.fs-(tag|nc-b)[^{]*\{[^}]*(#[0-9A-Fa-f]{3,6}\b(?<!#fff)|linear-gradient)/', $fcss));
 
 echo "\n$ok ok, $ko KO\n";

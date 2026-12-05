@@ -119,7 +119,7 @@
     let comp;
     if (!D.composes) { comp = `<p class="cai-ko rgl-p">${esc(E.composes || 'Les prix des produits composés n’ont pas pu être lus.')}</p>`; }
     else {
-      const C = D.composes, P = st.f.prix || C.prix, ro = !C.peut, ordre = ordreTailles(P);
+      const C = D.composes, P = st.f.prix || C.prix, ro = !C.peut, ordre = avertir(P);
       comp = `${C.stockPret ? '' : '<p class="cai-att rgl-p">Le stock de production n’est pas encore prêt dans TF Buddy : la vente des produits composés l’attend.</p>'}
         <div class="rgl-prix">${['L', 'XL', 'XXL'].map(t => `<label class="rgl-champ"><span class="cai-lab">${t}</span><span class="rgl-eur"><input type="text" inputmode="decimal" data-f="prix" data-v="${t}" value="${esc(P[t] == null ? '' : String(P[t]).replace('.', ','))}"${ro ? ' disabled' : dis()} aria-label="Prix ${t} TTC"> €</span></label>`).join('')}</div>
         <p class="cai-att rgl-p" data-ordre aria-live="polite"${ordre ? '' : ' hidden'}>${esc(ordre)}</p>
@@ -130,12 +130,19 @@
       + carte('Produits composés', comp, 'Les prix TTC des produits composés, par taille, pour ce magasin.');
   }
 
-  /** L'ordre des tailles des produits composés (05/12/2026, audit complet, part 9, A3) : un avertissement, pas un refus. */
-  function ordreTailles(P) {
+  /** Au-delà de ce prix TTC (en €), un produit composé avertit (05/12/2026, décision 25 de l'audit complet) : 100,00 € ne dit
+   *  rien, 100,01 € avertit. Un avertissement, jamais un refus : le serveur n'a pas de plafond. */
+  const COMPOSE_PLAFOND = 100;
+  /** Ce qu'il y a à vérifier dans les prix des produits composés, en UNE phrase ('' : rien) : l'ordre des tailles
+   *  (05/12/2026, audit complet, part 9, A3), puis les tailles au-delà de COMPOSE_PLAFOND. Un avertissement, pas un refus. */
+  function avertir(P) {
     const n = v => { const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(x) ? x : null; };
-    const [l, xl, xxl] = ['L', 'XL', 'XXL'].map(t => n(P && P[t]));
+    const T = ['L', 'XL', 'XXL'], [l, xl, xxl] = T.map(t => n(P && P[t]));
     const L = [l != null && xl != null && l > xl ? 'L coûte plus que XL' : '', xl != null && xxl != null && xl > xxl ? 'XL coûte plus que XXL' : ''].filter(Boolean);
-    return L.length ? L.join(', ') + ' : vérifiez les prix avant d’enregistrer.' : '';
+    const H = T.filter(t => { const x = n(P && P[t]); return x != null && x > COMPOSE_PLAFOND; });
+    if (H.length) { L.push((H.length > 1 ? H.slice(0, -1).join(', ') + ' et ' + H[H.length - 1] + ' dépassent ' : H[0] + ' dépasse ') + COMPOSE_PLAFOND + ' €'); }
+    if (!L.length) { return ''; }
+    return L.join(', ') + (L.length === 1 && H.length === 1 ? ' : vérifiez le prix avant d’enregistrer.' : ' : vérifiez les prix avant d’enregistrer.');
   }
 
   /* ── Modèles de messages ────────────────────────────────────────────────────────────────────── */
@@ -398,8 +405,8 @@
       if (t.checked) { J.push(n); } J.sort((a, b) => a - b); st.f.jours = J; rendre();
     } else if (f === 'prix') {
       st.f.prix = Object.assign({}, st.f.prix || D.composes.prix, { [t.dataset.v]: t.value });
-      // L'avertissement de l'ordre des tailles suit la saisie, sans redessiner (A3).
-      const o = ordreTailles(st.f.prix), x = st.el.querySelector('[data-ordre]'); if (x) { x.textContent = o; x.hidden = !o; }
+      // L'avertissement (l'ordre des tailles, A3 ; un prix au-delà de 100 €, décision 25) suit la saisie, sans redessiner.
+      const o = avertir(st.f.prix), x = st.el.querySelector('[data-ordre]'); if (x) { x.textContent = o; x.hidden = !o; }
     }
     else if (f === 'modele-langue') { st.modele.langue = t.value; st.D.modeles = null; st.f.modele = null; st.msg = null; charger(true); }
     else if (f === 'modele-complement') { complementSaisi(t); }

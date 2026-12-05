@@ -243,7 +243,7 @@ function amSchema(): array
     $txt = ['type' => 'string'];
     return [
         'type' => 'object', 'additionalProperties' => false,
-        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources'],
+        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources', 'sansReponse'],
         'properties' => [
             'titre' => $txt,
             'resume' => $txt,
@@ -259,6 +259,9 @@ function amSchema(): array
             // du manuel lus (17/11/2026, src/franchise/assistant_ia.php).
             'visuels' => aiaSchemaVisuels(),
             'sources' => ['type' => 'array', 'items' => $txt],
+            // L'agent n'a pas pu répondre (05/12/2026) : l'écran propose alors de transmettre la question au bureau
+            // (src/assistant_bureau.php). Il ne le devine pas dans le texte.
+            'sansReponse' => ['type' => 'boolean'],
         ],
     ];
 }
@@ -1060,8 +1063,10 @@ function amDemander(array $faits, string $question, array $fil, string $ton, int
         if ($err !== null) { return ['erreur' => $err]; }
         foreach ($usage as $k => $v) { $usage[$k] = $v + (int) ($rep['usage'][$k] ?? 0); }
         $stop = (string) ($rep['stop_reason'] ?? '');
-        if ($stop === 'refusal') { return ['erreur' => 'L’assistant a décliné cette question. Reformulez-la sur les chiffres du magasin ou sur le manuel.']; }
-        if ($stop === 'max_tokens') { return ['erreur' => 'La réponse a été coupée : posez une question plus précise.']; }
+        // Une question qui finit en erreur a coûté quand même : ses jetons restent avec elle (gardés, comptés au budget IA).
+        $cout = ['modele' => (string) ($rep['model'] ?? $modele), 'usage' => $usage];
+        if ($stop === 'refusal') { return ['erreur' => 'L’assistant a décliné cette question. Reformulez-la sur les chiffres du magasin ou sur le manuel.'] + $cout; }
+        if ($stop === 'max_tokens') { return ['erreur' => 'La réponse a été coupée : posez une question plus précise.'] + $cout; }
         if ($stop === 'tool_use' && !$fin) {
             $messages[] = ['role' => 'assistant', 'content' => $obj->content ?? []];
             $resultats = [];
@@ -1081,7 +1086,7 @@ function amDemander(array $faits, string $question, array $fil, string $ton, int
                 if (is_array($j)) { return ['reponse' => $j, 'modele' => (string) ($rep['model'] ?? $modele), 'usage' => $usage, 'outils' => $outils]; }
             }
         }
-        return ['erreur' => 'Réponse illisible de l’assistant.'];
+        return ['erreur' => 'Réponse illisible de l’assistant.'] + $cout;
     }
 }
 
@@ -1123,6 +1128,10 @@ function wr_assistant_magasin(): array
     if ($sid <= 0 || $q === '') { http_response_code(422); return ['error' => 'magasin ou question manquant']; }
     if (mb_strlen($q) > 500) { http_response_code(422); return ['error' => 'question trop longue (500 caractères au plus)']; }
     // L'agent qui répond (04/12/2026) : celui que le magasin a choisi, sinon celui que la question regarde. `$ton` : son moteur.
+    // Le budget IA du magasin (05/12/2026, Sam : « les questions aux agents comptent aussi dans les 500 € », « à zéro, la
+    // question est fermée jusqu'au 1er ») : épuisé chez Troop, rien n'est demandé au modèle. Troop muet : la question passe.
+    $budget = agtBudget($sid);
+    if ($budget !== null && $budget['epuise']) { http_response_code(402); return ['error' => agtBudgetEpuise($budget), 'code' => 'BUDGET_IA_EPUISE', 'budget' => $budget]; }
     $agent = agtChoisir(is_string($b['ton'] ?? null) ? $b['ton'] : '', $q, $sid);
     $ton = agtMoteur($agent);
     // Le Formateur (le manuel) ne lit pas l'ERP : il démarre tout de suite, sur le sommaire du manuel et les photos de contrôle.
@@ -1137,15 +1146,20 @@ function wr_assistant_magasin(): array
     $ms = (int) round((microtime(true) - $t0) * 1000);
     $demandes = $r['reponse']['visuels'] ?? [];
     $qid = aiaGarderQuestion($conv, $sid, $garde, $orig, $q, count($fil), $r, $ms, is_array($demandes) ? min(AIA_VISUELS_MAX, count($demandes)) : 0);
-    if (isset($r['erreur'])) { http_response_code(502); return ['error' => $r['erreur']]; }
+    // Ce que la question a coûté part au budget de la boutique chez Troop, une fois par question (sa référence).
+    $budget = agtConso($sid, $qid, (string) ($r['modele'] ?? ''), is_array($r['usage'] ?? null) ? $r['usage'] : [], 'Assistant IA · ' . $agent['nom']) ?? $budget;
+    $de = ['id' => $agent['id'], 'nom' => $agent['nom'], 'portrait' => $agent['portrait'], 'humeur' => $agent['humeur'], 'devine' => $agent['devine']];
+    // Une erreur garde sa question (son numéro) : l'écran propose de la transmettre au bureau (src/assistant_bureau.php).
+    if (isset($r['erreur'])) { http_response_code(502); return ['error' => $r['erreur'], 'question' => $qid, 'agent' => $de, 'budget' => $budget]; }
     $reponse = $r['reponse'];
+    $reponse['sansReponse'] = !empty($reponse['sansReponse']);
     $reponse['visuels'] = aiaVisuels($demandes, $sid, $qid);
     $reponse['sources'] = aiaSources($reponse['sources'] ?? []);
     $avec = !empty($r['outils']) ? ' · outils : ' . implode(', ', array_unique($r['outils'])) : '';
     $qui = $agent['nom'];
     if (function_exists('journalAdd')) { journalAdd('Dashboard', 'Assistant', null, 'Magasin ' . $sid . ' (' . $qui . ') : « ' . mb_substr($q, 0, 120) . ' »' . $avec); }
     return ['reponse' => $reponse, 'question' => $qid, 'luLe' => $faits['luLe'] ?? null, 'modele' => $r['modele'], 'ton' => $agent['id'],
-        'agent' => ['id' => $agent['id'], 'nom' => $agent['nom'], 'portrait' => $agent['portrait'], 'humeur' => $agent['humeur'], 'devine' => $agent['devine']]];
+        'agent' => $de, 'budget' => $budget];
 }
 
 /** GET /assistant/coachs → les coachs réglés, leurs valeurs de départ, les axes et les niveaux ; le catalogue des KPI lus

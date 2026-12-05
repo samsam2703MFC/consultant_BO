@@ -2733,9 +2733,14 @@ body.pm-emb .pm-ok{flex-wrap:wrap}
 .tj-g-txt p{margin:0 0 6px;font-size:12px;line-height:1.5;color:var(--color-text-muted)}
 .tj-code{display:inline-block;font-size:11px;color:#fff;border-radius:6px;padding:3px 8px;font-variant-numeric:tabular-nums;letter-spacing:.03em;white-space:nowrap}
 .tj-filtres{margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap}
-.tj-f{border:1px solid transparent;border-radius:6px;padding:3px 10px;font:400 11px var(--font-ui);cursor:pointer;background:var(--color-background-secondary);color:var(--muted-2)}
-.tj-f.ko{background:var(--stop-soft);color:var(--stop)}.tj-f.wa{background:var(--prize-soft);color:var(--prize-ink)}.tj-f.ok{background:rgba(63,122,82,.12);color:var(--green)}
-.tj-f.on{border-color:currentColor;font-weight:400}
+/* Les filtres des checklists du jour (05/12/2026, décision 27 de l'audit complet, variante A) : blancs, bordés de --line,
+   sans fond d'état ; l'état par un point de 8 px (aucun pour « Toutes » et « À venir ») ; le choisi en liseré bordeaux,
+   comme .filter.is-on. Le markup ne change pas (dashboard.js, `filtre`). `.tj-f.mu` : sans lui, le `.mu` d'une feuille
+   chargée après (bundles.css) remet « Toutes » et « À venir » en --muted. */
+.tj-f,.tj-f.mu{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:3px 10px;font:400 11px var(--font-ui);cursor:pointer;background:#fff;color:var(--muted-2)}
+.tj-f.ko::before,.tj-f.wa::before,.tj-f.ok::before{content:'';width:8px;height:8px;border-radius:50%;flex:none}
+.tj-f.ko::before{background:var(--stop)}.tj-f.wa::before{background:var(--prize)}.tj-f.ok::before{background:var(--green)}
+.tj-f.on{background:rgba(141,29,44,.05);border-color:var(--accent);color:var(--accent)}
 .tj-cl{border-bottom:1px solid var(--color-border-tertiary)}
 .tj-cl:last-child{border-bottom:none}
 .tj-h{display:grid;grid-template-columns:76px minmax(0,1fr) minmax(200px,300px) 112px 64px;gap:14px;align-items:center;padding:10px 16px;cursor:pointer}
@@ -3152,6 +3157,33 @@ body.ia-ouvert{overflow:hidden}
  * l'agent dessous. Ni badge ni pastille : la couleur du texte dit l'état. Le nom de l'agent en tête de bulle. */
 .ag-h{display:flex;align-items:center;gap:12px;padding:14px 22px 2px}
 .ag-h b{font-weight:400;font-size:16px}.ag-h span.t{font-size:12px;color:var(--color-text-muted)}.ag-h .ia-modes{margin-left:auto}
+/* Le budget IA du magasin (05/12/2026, maquette docs/maquettes/assistant-jauge-budget) : dans l'en-tête de l'équipe, ce
+   qui reste du mois, une barre fine, la couleur du texte dit l'état (vert, or sous 20 %, bordeaux épuisé) ; le détail
+   par usage dans une bulle au survol et au focus (bordure, pas d'ombre). Sobre : ni badge ni pastille. */
+.ag-h > b{white-space:nowrap}.ag-h span.t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jb{display:inline-flex;align-items:center;gap:9px;margin-left:auto;flex:none;font-size:12px;color:var(--color-text-muted);cursor:help;position:relative;white-space:nowrap;border-radius:6px}
+.jb + .ia-modes{margin-left:14px}
+.jb b{font-weight:400;font-size:12px;color:var(--color-text);font-variant-numeric:tabular-nums}
+.jb .b{width:96px;height:6px;border-radius:999px;background:var(--color-background-secondary);overflow:hidden}
+.jb .b i{display:block;height:100%;border-radius:999px;background:#3f7a52}
+.jb.bas b{color:#7A5207}.jb.bas .b i{background:#E39A1F}
+.jb.vide b{color:#A32014}
+.jb .bulle{display:none;position:absolute;right:0;top:calc(100% + 8px);width:310px;white-space:normal;background:var(--color-surface,#fff);border:1px solid var(--color-border-secondary,#e4ddd2);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.5;color:var(--color-text);z-index:5;cursor:default}
+.jb:hover .bulle,.jb:focus .bulle,.jb:focus-within .bulle{display:block}
+.jb:focus-visible{outline:2px solid var(--color-primary);outline-offset:3px}
+.jb .bulle table{width:100%;border-collapse:collapse;margin-top:6px}.jb .bulle td{padding:2px 0;font-variant-numeric:tabular-nums}.jb .bulle td:last-child{text-align:right}
+.jb .bulle .m td{color:var(--color-text-muted);border-top:1px solid var(--color-border-tertiary);padding-top:5px}
+/* Le budget épuisé : la question est fermée, les questions toutes prêtes aussi ; les « à faire » restent. */
+.ia-ferme .ia-saisie input{background:var(--color-background-secondary)}.ia-ferme .ia-saisie .ia-envoi{opacity:.45}
+.ia-ferme [data-iaq]{opacity:.45;pointer-events:none}
+/* Une question sans réponse : la proposition de la transmettre au bureau (05/12/2026, maquette
+   docs/maquettes/assistant-sans-reponse-helpdesk), sous la réponse ou sous l'erreur. */
+.ia-hd{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--color-border-tertiary);font-size:13px}
+.ia-hd p{margin:0}.ia-hd .m{display:block;font-size:12px;color:var(--color-text-muted);margin-top:2px}.ia-hd .b{display:flex;gap:8px;flex:none}
+.ia-hd .ok{color:#3f7a52}.ia-hd .att{color:#7A5207}.ia-hd .ko{display:block;color:#A32014;margin-bottom:4px}
+.ia-rep > .db-err + .ia-hd,.ia-bulle > .db-err + .ia-hd{border-top:0;padding-top:0;margin-top:0}
+.ia-bulle .ia-hd{flex-wrap:wrap}
+@media (max-width:900px){.jb{display:none}.ia-hd{flex-direction:column;align-items:flex-start}}
 .ag-att{margin:0;padding:10px 22px 12px;font-size:12.5px;color:var(--color-text-muted)}
 .ag-c{font:inherit;cursor:pointer;background:var(--color-surface);border:1px solid transparent;border-radius:10px;color:var(--color-text)}
 .ag-c:hover{border-color:var(--color-border-secondary)}

@@ -8218,8 +8218,7 @@ function ep_ia_statut(): array
  */
 function ep_reputation(): array
 {
-    $cible = (float) setting('reputationCible', 4.5);
-    if ($cible < 1 || $cible > 5) { $cible = 4.5; }
+    $cible = reputationCible();
 
     try {
         $agr = [];
@@ -8318,6 +8317,44 @@ function ep_reputation(): array
         ],
         'magasins' => $magasins,
     ];
+}
+
+/** La note Google visée par le réseau (`ceo_app_setting.reputationCible`, Paramètres) : 4,5 par défaut, et hors de 1 à 5. */
+function reputationCible(): float
+{
+    $cible = (float) setting('reputationCible', 4.5);
+    return $cible < 1 || $cible > 5 ? 4.5 : $cible;
+}
+
+/**
+ * La fiche Google d'UN magasin (05/12/2026, décision 22 de l'audit complet), telle qu'ep_reputation() la rend dans
+ * `magasins` : id, nom, ville, note, avis, placeId, url, synchro. Deux lectures, aucune écriture : sa ligne de
+ * `mar_avis_fiche`, puis le magasin dans la liste des magasins ouverts (`shops`, à défaut le miroir `ceo_shop`, comme
+ * ep_reputation). Ni les derniers avis, ni la répartition, ni l'état du connecteur, ni la moyenne du réseau.
+ * null : le magasin n'est pas ouvert ; ['indispo' => true, 'raison' => …] : les tables de réputation manquent (dit avant
+ * de chercher le magasin, comme ep_reputation). Pour le dashboard d'un magasin : ses QR codes, la « Note Google » du rail.
+ */
+function reputationFiche(string $shopId): ?array
+{
+    try {
+        $a = Db::row('SELECT * FROM mar_avis_fiche WHERE shop_id = ?', [$shopId]);
+    } catch (PDOException $e) {
+        return ['indispo' => true, 'raison' => 'Les tables de réputation sont absentes de cette base.'];
+    }
+    try {
+        $s = Db::row('SELECT id, name, city, zone, region FROM shops WHERE active = 1 AND id = ?', [$shopId]);
+        $ville = $s === null ? '' : (string) ($s['city'] ?: ($s['zone'] ?: ($s['region'] ?: '')));
+    } catch (PDOException $e) {
+        $s = Db::row("SELECT id, name, zone FROM ceo_shop WHERE status = 'Ouvert' AND id = ?", [$shopId]);
+        $ville = $s === null ? '' : (string) $s['zone'];
+    }
+    // Le numéro tel qu'il est écrit (« 03 » n'est pas le magasin 3 : ep_reputation compare des chaînes).
+    if ($s === null || (string) $s['id'] !== $shopId) { return null; }
+    if ($a !== null && (string) $a['shop_id'] !== $shopId) { $a = null; }
+    return ['id' => $shopId, 'nom' => $s['name'], 'ville' => $ville,
+        'note' => ($a && $a['rating_avg'] !== null) ? (float) $a['rating_avg'] : null, 'avis' => $a ? (int) $a['rating_count'] : 0,
+        'placeId' => $a['place_id'] ?? null, 'url' => $a['profile_url'] ?? null,
+        'synchro' => ($a && $a['synced_at'] !== null) ? substr((string) $a['synced_at'], 0, 16) : null];
 }
 
 /**

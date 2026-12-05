@@ -20,7 +20,7 @@ async function ecrire(corps) {
   const r = await fetch(BASE + '/api/cockpit/exploitation/offres-client', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(Object.assign({ shop: 3 }, corps)) });
   const j = await r.json();
   if (!r.ok) { throw new Error('banc : ' + r.status + ' ' + JSON.stringify(j)); }
-  return JSON.parse(fs.readFileSync(JOURNAL, 'utf8'));   // [méthode, corps] : la dernière écriture du TF Buddy simulé
+  return JSON.parse(fs.readFileSync(JOURNAL, 'utf8')).at(-1);   // [méthode, corps] : la dernière écriture du journal (une liste depuis la décision 19 de l'audit complet)
 }
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 /** Le corps, une clé par ligne ; les quatre champs du retrait en couleur, les produits résumés. */

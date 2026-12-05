@@ -77,6 +77,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (compte du magasin). Tables `panel_bureau_questionnaire`, `panel_bureau_dev`. Le formulaire public en six étapes
   (`public/bureau/`, 26/11/2026) crée aussi le compte webshop, sans jamais recevoir de mot de passe ; le générateur de liens
   par magasin (`…/bureau/?m={shop}`, QR) est dans Livraison › Bureaux (l'onglet Bureaux de Clients jusqu'au 03/12/2026).
+  **La société à la validation** (05/12/2026, décision 20 de l'audit complet) : une demande sans société la crée avec le
+  compte du magasin seul, par les routes B2B du panel (`bdvSocieteMagasin` : `b2b/clients/vat-lookup`, puis `b2b/clients`
+  avec la seule TVA ; sans réponse, 504 et rien n'est rejoué) ; le questionnaire public garde `bdvSociete` et le cockpit.
+  Tests : `php panel/bin/tests_bureaux_dev.php`.
   **Les demandes hors zone** (27/11/2026) : « Ma zone n'est pas dans la liste » des deux pages Livraison au bureau (landing
   atelierby.be, landing du webshop) part dans TF Buddy (`delivery-interest`) ; une copie reste dans `panel_bureau_dev`
   (source `hors_zone`, route publique `POST /bureau-hors-zone`), au magasin le plus proche choisi par le visiteur. La base
@@ -96,6 +100,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Les SMS des formulaires** (`src/sms_formulaires.php`, 28/11/2026) : une inscription ou une demande hors zone envoie un
   SMS au GSM du franchisé (Paramètres › Alertes SMS) et au siège : les destinataires de « SMS au bureau » du cockpit, jamais
   montrés ni réglés au dashboard (accès ouvert).
+  **Le banc** (05/12/2026, décision 19 de l'audit complet) : le TF Buddy simulé (`docs/maquettes/clients-panel/banc/clients_sim.php`,
+  `offres_sim.php`) garde toutes les écritures des clients et des offres (créés numérotés dès 3000, profil, client d'une
+  offre relu depuis `id_client`) ; son journal `banc-offres-ecrit.json` est une liste. Tests : `php panel/bin/tests_clients.php`.
 - **Livraison** (`src/livraison.php`, `public/dashboard/livraison.js`, 03/12/2026, maquette `docs/maquettes/rail-livraison`
   validée : « ok valide, 1 oui, 2 lire TF Buddy, code-le ») : un groupe du rail sous La journée, les quatre onglets de la page
   Tournées du panel TF Buddy — **Tournées** (le jour de livraison, chaque tournée, ses horaires, l'itinéraire du jour par
@@ -132,6 +139,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (supprimer le stock) reste hors du dashboard. Au téléphone : Réclamations et Inventaire seulement. Banc :
   `docs/maquettes/clients-panel/banc/achats_sim.php` ; captures `docs/maquettes/achats/code-*.png`. Tests :
   `php panel/bin/tests_achats.php`.
+  **La frappe** (05/12/2026, décision 21 de l'audit complet) : quand `achats.js` change, lancer à la main, le banc démarré
+  (`BANC_ACCES=panel`), `node panel/bin/frappe_banc.cjs http://127.0.0.1:<port>` : cinq gestes tapés à l'écran, code 1 si
+  une saisie se perd. Hors des tests du déploiement.
 - **Achats › le stock théorique** (`src/stock_theorique.php`, 04/12/2026, Sam : « lance-toi, commence par le stock
   théorique », `docs/maquettes/stock-theorique`) : le stock de TF Buddy ne baisse pas avec les ventes (dernier inventaire
   + livraisons réceptionnées) ; théorique = stock − ventes depuis l'inventaire × recette − produits jetés × recette, et
@@ -292,6 +302,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   … », la source en gris ; « N en retard » sous la checklist) ; le bloc « En retard, hors des checklists du jour » ne garde
   que les autres, et disparaît s'il n'en reste pas : aucune tâche deux fois, le nombre du rail est celui de la page. Le
   jeton d'un autre magasin est refusé avant l'appel (`btqBonMagasin` : TF Buddy ne compare pas le magasin au jeton).
+  **Les filtres des checklists du jour** (décision 27, variante A, 05/12/2026 ; `.tj-f`, `dashboard.css`) : blancs, sans
+  fond d'état ; l'état par un point de 8 px ; le choisi en liseré bordeaux. Le markup ne change pas.
 - **Marketing › Boutique en ligne** (`src/boutique_tfb.php`, `public/dashboard/boutique.js` + `.css`, 03/12/2026, module 9
   du transfert, « fais tout » ; `docs/maquettes/boutique-tfb`) : les pages webshop du panel TF Buddy en deux onglets —
   Réglages (retrait, livraison, créneaux, fuseau, exceptions, restrictions de retrait, réductions par jour, boîte e-mail
@@ -331,7 +343,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   est retiré, Mon marketing montre les campagnes du réseau et leur note puis, dessous, la liste de TF Buddy (« lues dans
   TF Buddy », en gris ; une campagne du réseau de même nom que l'application Marketing décrit déjà n'y est pas répétée :
   `DashMarketing.connue`) ; `?mk=campagnes` mène à cette liste ; le serveur écarte les campagnes d'une autre boutique et les
-  supports destinés à d'autres boutiques seulement (`cpgSupportDuMagasin`).
+  supports destinés à d'autres boutiques seulement (`cpgSupportDuMagasin`). **Conflit de version** (05/12/2026, décision
+  23 ; `docs/maquettes/decisions-audit-complet/23-boutique-conflit-version`) : au 409 (ou sans réponse), l'assistant attend
+  « Relire la version de TF Buddy » (un GET de la fiche), garde la saisie et écrit en `.cpg-tfb` (couleur du texte) ce que
+  TF Buddy a changé, jusqu'à l'enregistrement ; règle `fusion` / `fusionner`, un tableau du brief compte pour un champ.
 - **Se former et aide › Assistance** (`src/assistance_tfb.php`, `public/dashboard/assistance.js` + `.css`, 03/12/2026, module 11
   du transfert, « fais tout » ; `docs/maquettes/assistance-tfb`) : une entrée du groupe Se former et aide avec quatre onglets
   repris du panel TF Buddy — **Mes demandes** (aux consultants, `/cases` : liste filtrée, fiche avec la réponse, la réunion et
@@ -366,6 +381,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   licence, les factures du magasin seul, le portail ou le paiement de Stripe, « Vérifier » au retour). Le compte TF Buddy
   du magasin seul, et le bon. Appareils lus par liste blanche (ni identifiant, ni clé, ni PIN d'administration). Pas de
   nombre au rail ; pas au téléphone. Routes `/dashboard/reglages/*`. Tests : `php bin/tests_reglages.php`.
+  **Produits composés, un avertissement** (05/12/2026, décisions de l'audit complet, 25 A) : `avertir(P)` (`reglages.js`) dit en une
+  phrase ocre, sous les trois champs, l'ordre des tailles et tout prix au-delà de 100 € (`COMPOSE_PLAFOND` ; 100,00 € ne dit rien) ;
+  à l'ouverture et pendant la frappe, sans redessiner ; jamais un refus, rien au serveur.
 - **La barre du haut : Rechercher et Notifications** (`src/barre_tfb.php`, `public/dashboard/barre.js` + `.css`, 03/12/2026,
   module 14 du transfert, « fais tout » ; `docs/maquettes/barre-tfb`) : deux boutons en haut à droite (pas au téléphone).
   **Rechercher** (« / ») : clients, offres, tickets de TF Buddy (`/search`), chaque résultat mène à sa page du dashboard
@@ -428,9 +446,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   cartes — **Webshop** (`…/?shop={id}`), **Google Maps** (la fiche Google du magasin) et **Avis Google** (« Laisser un avis »
   de la fiche) —, chacune en **PNG avec légende** (1200 × 1500 : logo, QR, ce qu'il fait, nom du magasin ; en français) ou
   **PNG QR seul** (1024 × 1024), dessinés dans le navigateur, et « Copier le lien ». `GET /dashboard/marketing/qr-codes` : la
-  fiche par la réputation (`ep_reputation`, côté serveur : `/marketing/avis` n'est pas ouverte aux magasins), l'adresse du
+  fiche Google du magasin seul (`reputationFiche`, `shared/src/endpoints.php` ; `/marketing/avis` n'est pas ouverte aux magasins), l'adresse du
   webshop par la clé `webshop_url` d'erp_cles (puis `webshopUrl` de config.php, `WEBSHOP_URL`, le webshop d'aujourd'hui).
   Le magasin ouvert, sans choix pour le siège ; pas au téléphone. Rien n'est gardé. Tests : `php panel/bin/tests_qr_codes.php`.
+  **La fiche d'un seul magasin** (05/12/2026, décision 22 de l'audit complet) : la route ne calcule plus la réputation du réseau
+  (21 → 4 requêtes, plus d'écriture, réponse identique à l'octet) ; la « Note Google » du rail lit
+  `GET /dashboard/marketing/note-google?shop=` (`{note, avis, cible}`, même module) à la place de `/marketing/avis`, restée au Marketing.
 - **Recherche des pages** (rail, 04/12/2026, maquette `docs/maquettes/rail-recherche` validée : « ok code le et met en
   ligne ») : la case « Aller à une page… » au-dessus de Boîte mail (`rqChamp`, `rqTrouver`, `rqOuvrir` dans
   `public/dashboard/dashboard.js`). Pages du rail, Boîte mail, coffre, paramètres et les onglets que `allerVers` sait ouvrir
@@ -451,6 +472,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   catalogue s'ajoute à `MANUELS` de `formation.js` (`php formation/bin/tests_manuels_magasin.php` le vérifie). Session
   exigée : un magasin lit le catalogue par `ACCES_FRANCHISE_LECTURE` (GET seulement, `shared/src/acces.php`). Gestes au
   banc : `node docs/maquettes/formation-manuels/capturer.cjs code`. La vidéo `22-01-accueil` est à retourner.
+  **Le crème des couvertures** (décision 26, 05/12/2026) : le jeton `--color-creme` de `global.css`, dans `MANUELS` et
+  dans `COLS` de `seformer.js` ; plus de `#F5EFE4` en dur au dashboard (le portail Formation garde le sien).
 - **Vidéos d'instruction** (23/11/2026) : le carré du rail, à côté d'Assistant IA (`public/dashboard/tutos.js`), le registre
   `public/dashboard/videos/videos.json`, le tournage `panel/tools/videos/` (données fictives). Une nouvelle fonction du
   dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. **L'icône du titre**
@@ -513,7 +536,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   - **Frais, Réglages, Boutique, Assistance** : Trésorerie › Frais lit `/shops/{s}/costs` comme le panel, modifie, supprime,
     copie du mois précédent ; mois à venir, jour du mois. Le complément des modèles d'e-mail garde sa mise en forme (liste
     blanche `rglHtmlSur`). `btqBonMagasin` partout dans Boutique et Campagnes. Assistance : Word, Excel, texte, ZIP (type
-    lu dans les octets) et l'onglet Base de connaissance (`?as=savoir`).
+    lu dans les octets). L'onglet Base de connaissance (`?as=savoir`), ajouté ce jour-là, est retiré le 05/12/2026 (voir
+    « Assistance sans la Base de connaissance »).
   - **Frais, la structure de marque** (05/12/2026, Sam ; `shared/src/frais_structure.php`, cockpit : Vérification › Frais
     fixes, `consultant/src/frais_fixes.php`) : quand la marque a publié ses postes, Trésorerie › Frais devient un
     formulaire (`DashFrais.structure`, `frStructure`) : un montant par poste et par mois, la TVA du poste lue (jamais
@@ -574,8 +598,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   - **Le téléphone, variante A** (04/12/2026, Sam : « fait comme tu recommandes » ; `docs/maquettes/telephone-pwa/`, section
     « Code ») : au téléphone on lit, à l'ordinateur on écrit, sauf « Payer par carte » et « Déposer » au coffre (la photo d'un
     document ; Sam, 05/12/2026 : exception gardée). Le rond « Plus » (☰, `mbPlus`,
-    dashboard.js) ouvre Commandes, Tournées, Bureaux, Produits, Boutique en ligne, Redevances, Base de connaissance et
-    Demande au bureau, avec un mot en couleur, sans badge (`railCompte`, `/dashboard/barre/alertes`). Produits (Tarifs, En
+    dashboard.js) ouvre Commandes, Tournées, Bureaux, Produits, Boutique en ligne, Redevances et Demande au bureau (la Base
+    de connaissance en est retirée le 05/12/2026), avec un mot en couleur, sans badge (`railCompte`, `/dashboard/barre/alertes`). Produits (Tarifs, En
     caisse) et la Boutique sont en lecture (`lecture: true`) ; Redevances en trois colonnes avec le PDF et « Payer par
     carte » (`mobile: true`), relue au retour. Rien ne change à l'ordinateur ni au serveur ; B, Réglages et `?abo=retour`
     restent à l'ordinateur. Captures `code-A-*.png`.
@@ -664,6 +688,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       et l'heure à Bruxelles (Commandes, Préparation, Production, Supports, la barre) ; une saisie suivie d'un clic ne se
       perd plus (`rendreApres`, `majDependances` : l'état d'abord, le rendu après le geste) ;
       `POST /dashboard/social/ouvrir` (un GET : 405).
+    - **Design system, le filtre choisi** (décision 27, 05/12/2026) : `.filter.is-on` en liseré (bordure bordeaux, fond
+      `rgba(141,29,44,.05)`, texte bordeaux) dans `global.css` et ses copies (`formation/…/ds.css`, `commercial.css`) ;
+      plus d'aplat, il reste à l'action principale. `.db-ong button.on`, `.rc-filtres button.on` et l'application Tâches
+      du cockpit sont encore en aplat : planche `27b-filtres-equivalents-lisere`, à montrer à Sam avant de coder.
     - Tests ajoutés : `php panel/bin/tests_planning_sync.php`, `php shared/bin/tests_acces_magasin.php`.
     - **Les décisions** (05/12/2026, Sam : « prends point par point et je dis oui ou non ») : la table est dans
       `LISEZMOI.md` de l'audit ; chaque point accepté a son avant / après dans
@@ -743,6 +771,42 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Pas encore : l'humeur et la phrase de l'agent n'en tiennent pas compte, et l'agent qui répond en conversation ne
   reçoit pas son rapport. Tests `php panel/bin/tests_assistant_rapports.php` ; banc sur les réponses réelles et captures :
   `rapports-banc.php`, `capturer-rapports.cjs`, `rapport-*.png`.
+  **Le budget IA du magasin** (05/12/2026, Sam : « mettre la jauge de token disponible (500 euros) par magasins » ; maquette
+  `docs/maquettes/assistant-jauge-budget` validée : les questions aux agents comptent, à zéro la question est fermée
+  jusqu'au 1ᵉʳ, la jauge dans l'en-tête « Votre équipe aujourd'hui ») : c'est le budget de la boutique chez Troop
+  (`trooper/src/boutiques.php` : montré 500 €, le même que « Créer un post » — la boutique porte le numéro du magasin),
+  lu et compté de serveur à serveur (`agtBudget`, `agtConso`, ops `budget` et `conso` de `boutique.php`) ; le magasin le
+  LIT, il ne le règle pas, et ni le coefficient ni le coût réel ne sortent (`agtBudgetDe`). `GET
+  /assistant/magasin/budget?shop=` → `{lu, mois, moisNom, budget, depense, reste, pct, epuise, revient, detail}` ;
+  `POST /assistant/magasin` compte chaque question APRÈS l'avoir gardée (réf. `assistant:<n° de la question>`, une fois ;
+  une question tombée en erreur après l'appel au modèle compte aussi) et rend `budget` ; épuisé : 402
+  `BUDGET_IA_EPUISE` sans appel au modèle. Troop muet : pas de jauge, la question passe. À l'écran (`iaJauge`) : une
+  barre fine et « reste 412 € sur 500 € », le montant en or à 20 % ou moins, « Budget IA de décembre épuisé » en
+  bordeaux ; le détail (questions, posts écrits, publicité) dans une bulle au survol et au focus ; épuisé, la question
+  et les questions toutes prêtes sont fermées, les agents, leurs « à faire », leurs rapports et Mes modèles (sans
+  modèle d'IA) restent. Pas de jauge sous 900 px (la fermeture tient). Gestes au banc : `node
+  docs/maquettes/assistant-jauge-budget/capturer-code.cjs <banc>`, captures `code-*.png`.
+  **Une question sans réponse part au bureau, si le franchisé le veut** (05/12/2026, Sam : « s'il n'y a pas de réponse à
+  la question, demander s'il faut la transmettre au helpdesk ; si oui utiliser l'API en place » ; maquette
+  `docs/maquettes/assistant-sans-reponse-helpdesk` validée : « ok », « oui déduire ») : `src/assistant_bureau.php`.
+  L'agent le dit lui-même (`sansReponse`, dernier champ d'`amSchema` ; la consigne est dans `AIA_CONSIGNES`) ; l'écran
+  propose alors « Oui, transmettre au bureau · Non merci » sous la réponse (Bilan et Conversation), et aussi sous une
+  question tombée en erreur (pas sous un refus de budget). Il n'envoie jamais seul. `POST
+  /assistant/magasin/transmettre {shop, question}` (par `ecrireTfb`) : la question GARDÉE du magasin est relue au
+  serveur — aucun texte ne vient du navigateur — et part par l'écriture de « Nouvelle demande »
+  (`wr_assistance_demande` : le helpdesk du cockpit, une seule voie vers le bureau). Le sujet se déduit de l'agent
+  (`AGB_DOMAINES` : community manager → Réseaux sociaux ; vente, marketing → Ventes ; production, acheteur → Produit ;
+  assistant technique → Application ; financier, assistant de direction → Stratégie ; les autres → Activités
+  opérationnelles). Jamais deux fois : la question est réservée avant l'envoi (`panel_aia_question.transmis_ref`,
+  `transmis_le`, ajoutées au premier appel), un refus net la libère, une issue incertaine la laisse réservée (409
+  ensuite : « regardez dans Assistance › Mes demandes »). Après : la référence en vert, « Voir mes demandes › ».
+  Tests : `php panel/bin/tests_assistant_bureau.php` ; gestes au banc (la vraie route, le vrai helpdesk simulé) :
+  `node docs/maquettes/assistant-sans-reponse-helpdesk/capturer-code.cjs <banc>`.
+  **Assistance sans la Base de connaissance** (05/12/2026, Sam : « retirer cette page, n'a plus lieu d'être », « rien ne
+  la remplace » ; `docs/maquettes/assistance-sans-base-connaissance`) : l'onglet, son écran, son entrée au rond « Plus »
+  et dans « Aller à une page… » sont retirés ; `?as=savoir` ouvre Mes demandes. `GET /dashboard/assistance/savoir`
+  répond une liste vide (`retire: true`) sans lire TF Buddy, pour un onglet du navigateur pas rechargé : **à retirer à
+  la livraison suivante**. Rien n'est effacé dans TF Buddy.
   Tests : `php panel/bin/tests_assistant_agents.php`,
   `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
   montrent l'écran d'avant : à retourner.

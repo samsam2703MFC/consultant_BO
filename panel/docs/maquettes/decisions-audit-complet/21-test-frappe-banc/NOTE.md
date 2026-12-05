@@ -1,5 +1,17 @@
 # 21 · Achats › un test d'écran de la frappe, lancé à la main au banc
 
+**Codé le 05/12/2026 : variante A** (`panel/bin/frappe_banc.cjs:1`, les cinq gestes à `:62` ; l'en-tête de
+`panel/bin/tests_achats.php:11` ; `panel/docs/maquettes/clients-panel/banc/banc.php:12` ; `panel/CLAUDE.md`, Achats).
+
+- Le prototype tel quel, sauf le début : l'adresse est contrôlée avant de charger Playwright, et Playwright absent se
+  dit en clair (code 2, comme une adresse hors de 127.0.0.1).
+- Se lance à la main : le banc démarré avec `BANC_ACCES=panel`, puis `node panel/bin/frappe_banc.cjs http://127.0.0.1:<port>`.
+  Le déploiement ne le voit pas (ni `tests_*.php`, ni sous `public/`).
+- Tests : `php panel/bin/tests_achats.php`, trois vérifications « 21 : … » sans navigateur (hors du déploiement ; ses
+  champs, gestes et classes existent encore dans `achats.js` ; refus hors de 127.0.0.1).
+- Capture : `ETAPE=code … capturer.cjs` → `code.png`, `sorties-code.json` : 5 ✓ et code 0 sur le code d'aujourd'hui,
+  3 ✗ et code 1 avec l'`achats.js` d'avant les correctifs.
+
 **Décision de Sam.** `| 21 | 7 | A2, un test d'écran de la frappe | oui : un script lancé à la main au banc, hors des tests
 du déploiement |`
 

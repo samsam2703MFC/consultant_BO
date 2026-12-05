@@ -566,6 +566,26 @@ $css = (string) file_get_contents(__DIR__ . '/../public/production/production.cs
 $js = (string) file_get_contents(__DIR__ . '/../public/production/production.js');
 verifie('D1 : les étiquettes .pf-tag sans fond', !preg_match('/\.pf-tag[^{]*\{[^}]*background/', $css));
 verifie('D3 : une sélection en liseré sur fond teinté, pas en aplat', !preg_match('/button\.on\{[^}]*color:#fff/', $css) && substr_count($css, 'background:rgba(141,29,44,.05)') === 2);
+// Décision 27 de l'audit complet (05/12/2026) : la même règle pour tout filtre choisi (`.filter.is-on`), dans global.css
+// et dans ses deux copies. Aucune règle d'un filtre choisi n'écrit en blanc ni ne remet l'aplat bordeaux, dans aucune
+// feuille servie avec l'une des trois (texte blanc sur fond clair : illisible).
+$racine = dirname(__DIR__, 2);
+$feuilles = ['shared/public/assets/ds/global.css', 'formation/public/formation/ds.css', 'commercial/public/commercial/commercial.css'];
+$lisere = '.filter.is-on { background: rgba(141, 29, 44, 0.05); border-color: var(--accent); color: var(--accent); }';
+foreach ($feuilles as $f) {
+    $t = (string) file_get_contents("$racine/$f");
+    verifie("27 : $f : le filtre choisi en liseré (bordure bordeaux, fond à peine teinté, texte bordeaux), une seule fois", substr_count($t, $lisere) === 1);
+}
+$aplats = [];
+foreach (array_merge(glob("$racine/shared/public/assets/{ds,css}/*.css", GLOB_BRACE) ?: [], glob("$racine/{formation,commercial,consultant,marketing,panel,trooper}/public/{*,*/*,*/*/*}.css", GLOB_BRACE) ?: []) as $f) {
+    $t = (string) preg_replace('~/\*.*?\*/~s', '', (string) file_get_contents($f));
+    preg_match_all('/([^{}]*\.filter[^{}]*\.is-on[^{}]*)\{([^}]*)\}/', $t, $m, PREG_SET_ORDER);
+    foreach ($m as $x) {
+        $regles = array_filter(array_map('trim', explode(',', $x[1])), static fn ($sel) => (bool) preg_match('/\.filter\b[^ >+~]*\.is-on|\.is-on[^ >+~]*\.filter\b/', $sel));
+        if ($regles !== [] && preg_match('/(?<![-\w])color:\s*(#fff(fff)?\b|white)|background(-color)?:\s*(var\(--accent\)|#8D1D2C)/i', $x[2])) { $aplats[] = substr($f, strlen($racine) + 1) . ' : ' . trim($x[1]); }
+    }
+}
+verifie('27 : aucune feuille ne remet un filtre choisi en blanc sur aplat bordeaux', $aplats === [], implode(' | ', $aplats));
 verifie('A8 : aujourd’hui à Bruxelles', str_contains($js, "toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' })"));
 
 echo "/production ouverte sans magasin (décision 02 de l'audit complet, 05/12/2026)\n";

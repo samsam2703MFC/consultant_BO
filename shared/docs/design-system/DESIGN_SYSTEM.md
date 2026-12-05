@@ -75,7 +75,8 @@ libellés (sauf faute ou anglais), mêmes comportements.
   décorer un titre.
 - **Gris chauds** (brunâtres), jamais de gris bleuté ni de noir pur.
 - **Un bouton FAIT, une pastille CHOISIT** : les deux ne se ressemblent jamais. Le bordeaux plein = l'action
-  principale ; une sélection = liseré bordeaux sur fond teinté.
+  principale ; une sélection = liseré bordeaux sur fond teinté. Le filtre choisi d'une barre est une sélection : il
+  suit cette règle (§7.6, décision du 05/12/2026 ; il était en aplat).
 - **Petites tailles, beaucoup d'air** : l'essentiel du texte est entre 11 et 13 px ; les titres sont rares.
 - **Rectangles aux coins arrondis, jamais de pilule** : une pastille, un badge, une étiquette, un bouton ou un
   onglet a des coins de 4 à 8 px, pas un bord entièrement rond (`border-radius: 999px`). Restent ronds les
@@ -129,7 +130,7 @@ Couleurs dérivées (garde-les sous cette forme) :
 | Usage | Valeur |
 |---|---|
 | Survol de l'action principale | `#6f1622` |
-| Fond d'une sélection (pastille, carte de choix) | `rgba(141, 29, 44, 0.05)` |
+| Fond d'une sélection (filtre, pastille, carte de choix) | `rgba(141, 29, 44, 0.05)` |
 | Fond de l'entrée active du rail | `rgba(141, 29, 44, 0.08)` (≈ `#F6EDEE` sur blanc) |
 | Fond « réussite / mesuré » | `rgba(63, 122, 82, 0.12)` avec texte `--green` |
 | Survol d'un bouton destructeur | fond `rgba(179, 38, 30, 0.07)`, texte `--danger` |
@@ -402,10 +403,11 @@ l'aspect natif, alignées avec leur libellé (`gap: 7px`, 13 px, `--ink`).
 ### 7.6 Choisir : filtres, pastilles de choix, sélecteur segmenté
 
 ```css
-/* Filtre (choix exclusif dans une barre) : rectangle, bordeaux plein quand actif */
+/* Filtre (choix exclusif dans une barre) : rectangle ; liseré bordeaux sur fond teinté quand actif (§2 : une
+   sélection, jamais l'aplat de l'action principale — décision du 05/12/2026). La bordure reste à 1 px : rien ne bouge. */
 .filter { margin: 0; padding: 6px 13px; font-size: 12.5px; border: 1px solid var(--line);
   border-radius: 8px; background: #fff; color: var(--muted-2); }
-.filter.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.filter.is-on { background: rgba(141, 29, 44, 0.05); border-color: var(--accent); color: var(--accent); }
 
 /* Pastille de choix (option d'un formulaire) : liseré bordeaux 2 px et fond teinté quand choisie */
 .choice-pill { margin: 0; background: #fff; border: 1px solid rgba(34, 34, 34, 0.14); border-radius: 10px;

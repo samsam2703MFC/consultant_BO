@@ -1,5 +1,29 @@
 # 27 · Design system › le filtre choisi en liseré
 
+**Codé le 05/12/2026 : les lots 1 et 2** (Sam : « 27 ok », variante A pour les Tâches). Le lot 3 n'est pas codé : sa
+planche est dans `../27b-filtres-equivalents-lisere/`.
+
+- **Lot 1, la règle** : `shared/public/assets/ds/global.css:286`, `formation/public/formation/ds.css:160`,
+  `commercial/public/commercial/commercial.css:37` ; les deux design systems, §7.6 et la phrase du §2 qui lève la
+  contradiction (`docs/DESIGN_SYSTEM.md:78-79`, `:416` ; `shared/docs/design-system/DESIGN_SYSTEM.md:78-79`, `:410`).
+  Texte bordeaux sur le fond teinté : 8,2:1 sur blanc, 7,7:1 sur papier. Le nombre des filtres du Commercial
+  (`.filter em`, à 70 %) tombait à 4,2:1 : `commercial.css:39` le met à 85 % quand le filtre est choisi (6,0:1).
+  Aucune règle plus précise ne remet l'aplat : `.jnav .filter.ko` (Caisse) ne se pose jamais sur le jour choisi.
+- **Lot 2, les Tâches** : `panel/public/dashboard/dashboard.css:2736-2743`. `.tj-f.mu` est écrit avec `.tj-f` : sans
+  lui, le `.mu` de `bundles.css`, chargé après, laissait « Toutes » et « À venir » en `--muted`.
+- **Tests** : `panel/bin/tests_production.php:569-588` (la règle dans les trois feuilles ; aucune feuille servie ne remet
+  un filtre choisi en blanc ou en aplat) ; `panel/bin/tests_personnel.php:379-391` (les Tâches : pas de fond d'état, les
+  trois points, le liseré, le markup inchangé).
+- **Au banc** : `ETAPE=code node capturer.cjs`, pages servies telles quelles. `code-formations.png` égale
+  `formations-apres.png` à l'octet. `code-taches.png` : la carte est décalée d'un demi-point par rapport à
+  `taches-apres.png` (la base de test n'est pas celle de la planche ; l'« avant » rejoué ici bouge de même) ; rejouée sur
+  ce site, la maquette de l'après égale le code à l'octet. Deux autres pages touchées : `code-commercial.png`
+  (Commercial › Leads Meta) et `code-caisse.png` (Caisse du cockpit › Jour, semaine fictive et vide). Le script mesure le
+  filtre choisi de chaque page : texte `rgb(141, 29, 44)`, fond `rgba(141, 29, 44, 0.05)`, bordure 1 px bordeaux, aucun
+  texte blanc.
+- **Non touché** : `pilotage-reseau/public/hr/ds.css:620` et `:1206` (module RH, hors périmètre) gardent l'aplat ;
+  `shared/docs/design-system/INVENTAIRE.md:216` décrit encore l'ancien état (un relevé daté).
+
 **Décision de Sam.** `| 27 | DS | le filtre choisi (`.filter.is-on`) | le liseré partout (bordure bordeaux, fond à peine
 teinté), plus d'aplat ; avant / après sur une page d'abord ; les filtres des Tâches suivent |`
 

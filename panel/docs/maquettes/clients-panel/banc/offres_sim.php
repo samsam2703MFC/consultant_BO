@@ -8,6 +8,25 @@ declare(strict_types=1);
  * `final_total_price` ; `event_day` porte le jour et l'heure (« 2026-12-12T11:30 ») ou le jour seul. Données FICTIVES. */
 
 function bancOffFichier(): string { return sys_get_temp_dir() . '/banc-offres.json'; }
+/** Le journal des écritures, à la suite (décision 19 : avant, seule la dernière restait). */
+function bancOffNote(string $m, ?array $b): void
+{
+    $f = sys_get_temp_dir() . '/banc-offres-ecrit.json';
+    $J = json_decode((string) @file_get_contents($f), true);
+    $J = is_array($J) && array_is_list($J) && (!$J || is_array($J[0])) ? $J : [];
+    $J[] = [$m, $b];
+    file_put_contents($f, json_encode($J, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+}
+/** Une offre telle que TF Buddy la rend : son client relu depuis id_client (décision 19). */
+function bancOffAvecClient(array $o): array
+{
+    $id = (int) ($o['id_client'] ?? 0);
+    if ($id <= 0) { $o['client'] = null; return $o; }
+    $c = function_exists('bancCliUn') ? bancCliUn(bancCliEtat(), bancDonnees(), $id) : null;
+    if ($c === null && (int) ($o['client']['id'] ?? 0) === $id) { return $o; }   // un client que seul le banc des offres connaît (801)
+    $o['client'] = $c === null ? null : array_intersect_key($c, array_flip(['id', 'is_b2b', 'company_name', 'name', 'surname', 'tax_number', 'street', 'street_number', 'zip', 'city', 'email', 'phone']));
+    return $o;
+}
 function bancOffDepart(): array
 {
     $cli = ['id' => 801, 'is_b2b' => 1, 'company_name' => 'Centre de formation Horizon', 'name' => 'Anne', 'surname' => 'Lambert', 'tax_number' => 'BE0789114256',
@@ -39,24 +58,24 @@ function bancOffErp(string $m, string $p, ?array $b): ?array
 {
     $chem = parse_url($p, PHP_URL_PATH);
     $E = bancOffEtat();
-    if ($m === 'GET' && $chem === '/shops/3/offers') { return [200, ['data' => array_values($E['offres'])]]; }
+    if ($m === 'GET' && $chem === '/shops/3/offers') { return [200, ['data' => array_map('bancOffAvecClient', array_values($E['offres']))]]; }
     if ($m === 'POST' && $chem === '/offers') {
         $id = (int) $E['n']; $E['n']++;
         $E['offres'][(string) $id] = ['id' => $id, 'create_timestamp' => date('Y-m-d H:i:s')] + ($b ?? []);
-        file_put_contents(sys_get_temp_dir() . '/banc-offres-ecrit.json', json_encode(['POST', $b], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        bancOffNote('POST', $b);
         bancOffEtat($E); return [201, ['id' => $id]];
     }
     // La conversion en commande (05/12/2026, audit complet, part 6, A7) : l'offre passe à « convertie » (status 1).
     if ($m === 'POST' && preg_match('#^/offers/(\d+)/convert-to-order$#', (string) $chem, $mm)) {
         if (!isset($E['offres'][$mm[1]])) { return [404, ['description' => 'OFFER_NOT_FOUND']]; }
-        file_put_contents(sys_get_temp_dir() . '/banc-offres-ecrit.json', json_encode([$m . ' ' . $chem, $b], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        bancOffNote($m . ' ' . $chem, $b);
         $E['offres'][$mm[1]]['status'] = 1; bancOffEtat($E); return [201, ['id_order' => 9000 + (int) $mm[1]]];
     }
     if (preg_match('#^/offers/(\d+)$#', (string) $chem, $mm)) {
         $o = $E['offres'][$mm[1]] ?? null;
         if (!$o) { return [404, ['description' => 'OFFER_NOT_FOUND']]; }
-        if ($m === 'GET') { return [200, $o]; }
-        file_put_contents(sys_get_temp_dir() . '/banc-offres-ecrit.json', json_encode([$m, $b], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        if ($m === 'GET') { return [200, bancOffAvecClient($o)]; }
+        bancOffNote($m, $b);
         if ($m === 'DELETE') { unset($E['offres'][$mm[1]]); } else { $E['offres'][$mm[1]] = array_merge($o, $b ?? []); }
         bancOffEtat($E); return [200, ['success' => true]];
     }

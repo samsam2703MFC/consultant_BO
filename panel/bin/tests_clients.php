@@ -495,5 +495,88 @@ PanelApi::$repMagasin['GET /panel/shops/3/franchise/delivery-routes/postcodes?qu
 $r = ep_clients_tournees_codes();
 verifie('les codes postaux proposés par TF Buddy', ($r['ok'] ?? false) && $r['codes'] === [['cp' => '6040', 'ville' => 'Jumet'], ['cp' => '6041', 'ville' => 'Gosselies']], json_encode($r));
 $_GET = [];
+
+// --- Le TF Buddy simulé du banc garde les écritures des clients et des offres (décision 19 de l'audit complet du 05/12/2026) ---
+// Le banc écrit son état dans sys_get_temp_dir() : le test lui donne un dossier à lui, et ne lance rien s'il ne l'a pas.
+remettre();
+$dossierBanc = rtrim((string) (getenv('TMPDIR') ?: '/tmp'), '/') . '/tests-clients-banc-' . getmypid();
+@mkdir($dossierBanc, 0700, true);
+putenv('TMPDIR=' . $dossierBanc);
+if (sys_get_temp_dir() !== $dossierBanc) {
+    verifie('le banc : un dossier temporaire au test seul', false, sys_get_temp_dir());
+} else {
+    function bancDonnees(): array
+    {
+        return ['b2b' => [800 => ['id' => 800, 'is_b2b' => 1, 'company_name' => 'Hainaut Assurances', 'tax_number' => 'BE0412338901', 'email' => 'accueil@exemple.be', 'personal_discount_percent' => 5]],
+            'b2c' => [1003 => ['id' => 1003, 'is_b2b' => 0, 'name' => 'LAURA', 'surname' => 'GILLES', 'phone' => '+32470000003']],
+            'profil' => [800 => ['score' => 'A', 'credit_enabled' => 1, 'credit_limit' => 2500]],
+            'riche' => [['id' => 800, 'is_b2b' => 1, 'company_name' => 'Hainaut Assurances', 'tax_number' => 'BE0412338901', 'personal_discount_percent' => 5, 'profile' => ['score' => 'A']]]];
+    }
+    require __DIR__ . '/../docs/maquettes/clients-panel/banc/clients_sim.php';
+    require __DIR__ . '/../docs/maquettes/clients-panel/banc/offres_sim.php';
+    $D = bancDonnees();
+    $tfb = static fn (string $m, string $chem, ?array $b = null, array $Q = []) => bancClients($m, $chem, $Q, $b, $D);
+    // Un état écrit avant la décision : les trois clés nouvelles prennent leur valeur de départ.
+    file_put_contents(bancCliFichier(), json_encode(['clients' => [], 'attributs' => [], 'supprimes' => [], 'produits' => [], 'bureaux' => [], 'lots' => []]));
+    $E = bancCliEtat();
+    verifie('le banc : un état d’avant la décision se lit (créés, profils, numéro)', $E['crees'] === [] && $E['profils'] === [] && $E['n'] === 3000, json_encode(array_keys($E)));
+    bancCliEtat(bancCliDepart());
+    // Un particulier créé se relit ; le même téléphone ne crée pas de doublon ; sans téléphone, refus.
+    [$c1, $r1] = $tfb('POST', '/shops/3/clients', ['name' => 'Zoé', 'surname' => 'Fictive', 'phone' => '0470 11 22 33']);
+    [$c2, $r2] = $tfb('POST', '/shops/3/clients', ['name' => 'Zoé', 'surname' => 'Fictive', 'phone' => '+32 470 11 22 33']);
+    [$c3] = $tfb('POST', '/shops/3/clients', ['name' => 'Sans', 'surname' => 'Téléphone']);
+    $liste = $tfb('GET', '/shops/3/clients', null, ['type' => 'b2c'])[1];
+    $fiche = $tfb('GET', '/shops/3/clients/3000');
+    verifie('le banc : un particulier créé se relit dans la liste et dans sa fiche', $c1 === 201 && $r1['client_created'] === true && $r1['data']['id'] === 3000
+        && array_column($liste, 'id') === [1003, 3000] && $fiche[0] === 200 && $fiche[1]['client']['surname'] === 'Fictive', json_encode([$r1, $liste, $fiche]));
+    verifie('le banc : le même téléphone rend le client déjà là, sans doublon ; sans téléphone, 422', $c2 === 200 && $r2['client_created'] === false && $r2['data']['id'] === 3000 && $c3 === 422 && count($liste) === 2, json_encode([$c2, $r2, $c3]));
+    // Une entreprise créée se relit : la liste, la liste riche du panel, la recherche par TVA.
+    [$c4, $r4] = $tfb('POST', '/shops/3/clients', ['vat_number' => 'BE 0999.000.222', 'company_name' => 'Traiteur Exemple SRL']);
+    $tva = $tfb('POST', '/shops/3/clients/vat-lookup', ['vat_number' => 'BE0999000222']);
+    $neuve = $tfb('POST', '/shops/3/clients/vat-lookup', ['vat_number' => 'BE0111222333']);
+    $riche = $tfb('GET', '/panel/shops/3/b2b/clients')[1];
+    verifie('le banc : une entreprise créée se relit (liste, liste riche, recherche par TVA) ; une TVA inconnue part à VIES', $c4 === 201 && $r4['data']['id'] === 3001 && $r4['data']['tax_number'] === 'BE0999000222'
+        && array_column($tfb('GET', '/shops/3/clients', null, ['type' => 'b2b'])[1], 'id') === [800, 3001] && array_column($riche, 'id') === [800, 3001]
+        && $tva[1]['client_exists'] === true && $tva[1]['data']['id'] === 3001 && $neuve === null, json_encode([$r4, $tva, $neuve]));
+    // Le profil commercial écrit se relit ; un client inconnu : 404, rien de gardé.
+    $w = $tfb('PATCH', '/shops/3/clients/800', ['score' => 'C', 'credit_enabled' => 1, 'credit_limit' => 900, 'inconnu' => 1]);
+    $x = $tfb('PATCH', '/shops/3/clients/4242', ['score' => 'B']);
+    $fiche = $tfb('GET', '/shops/3/clients/800')[1];
+    $riche = $tfb('GET', '/panel/shops/3/b2b/clients')[1];
+    verifie('le banc : le profil écrit se relit dans la fiche et dans la liste riche ; un client inconnu, 404', $w[0] === 200 && $fiche['profile'] === ['score' => 'C', 'credit_enabled' => 1, 'credit_limit' => 900]
+        && $riche[0]['profile']['score'] === 'C' && $x[0] === 404 && !isset(bancCliEtat()['profils']['4242']), json_encode([$w, $fiche, $x]));
+    // Les routes B2B du panel : fermées aux comptes du cockpit, ouvertes au compte du magasin (la société d'une demande de bureau).
+    $refus = $tfb('POST', '/panel/shops/3/b2b/clients', ['vat_number' => 'BE0888777666']);
+    PanelApi::$jetonImpose = 'x.y.banc-magasin';
+    $vu = $tfb('POST', '/panel/shops/3/b2b/clients/vat-lookup', ['vat_number' => 'BE0888777666']);
+    $cree = $tfb('POST', '/panel/shops/3/b2b/clients', ['vat_number' => 'BE0888777666']);
+    $deja = $tfb('POST', '/panel/shops/3/b2b/clients', ['vat_number' => 'BE0888777666']);
+    $revu = $tfb('POST', '/panel/shops/3/b2b/clients/vat-lookup', ['vat_number' => 'be 0888 777 666']);
+    PanelApi::$jetonImpose = null;
+    verifie('le banc : les routes B2B du panel refusent le cockpit ; au magasin, la société se crée une fois, puis « déjà là »', $refus[0] === 404 && $refus[1]['description'] === 'ORDER_NOT_FOUND'
+        && $vu[1]['data']['already_added'] === false && !isset($vu[1]['data']['id']) && $cree[0] === 201 && $cree[1]['data']['id'] === 3002
+        && $deja[0] === 200 && $deja[1]['data']['already_added'] === true && $deja[1]['data']['id'] === 3002 && $revu[1]['data']['already_added'] === true && $revu[1]['data']['id'] === 3002
+        && bancCliEtat()['n'] === 3003, json_encode([$refus, $vu, $cree, $deja, $revu]));
+    // Les offres : le client se relit depuis id_client (un nom par client) ; le journal garde chaque écriture.
+    bancOffEtat(bancOffDepart());
+    [$co, $ro] = bancOffErp('POST', '/offers', ['id_shop' => 3, 'name' => 'Réunion du 18/12', 'id_client' => 3000]);
+    bancOffErp('PATCH', '/offers/412', ['id_client' => 3001]);
+    $O = array_column(bancOffErp('GET', '/shops/3/offers?include=products,client', null)[1]['data'], null, 'id');
+    $J = json_decode((string) file_get_contents($dossierBanc . '/banc-offres-ecrit.json'), true);
+    verifie('le banc : le client d’une offre se relit depuis id_client (créée, puis changée)', $co === 201 && $O[$ro['id']]['client']['surname'] === 'Fictive' && $O[412]['client']['company_name'] === 'Traiteur Exemple SRL'
+        && $O[411]['client']['surname'] === 'GILLES' && bancOffErp('GET', '/offers/412', null)[1]['client']['id'] === 3001, json_encode($O));
+    verifie('le banc : le journal des offres garde chaque écriture, à la suite', is_array($J) && count($J) === 2 && $J[0][0] === 'POST' && $J[0][1]['id_client'] === 3000 && $J[1] === ['PATCH', ['id_client' => 3001]], json_encode($J));
+    // Un client que seul le banc des offres connaît garde sa fiche ; sans client, null ; un client supprimé disparaît de l'offre.
+    bancOffErp('PATCH', '/offers/412', ['id_client' => 801]);
+    bancOffErp('PATCH', '/offers/411', ['id_client' => null]);
+    $tfb('DELETE', '/clients/3000');
+    $O = array_column(bancOffErp('GET', '/shops/3/offers', null)[1]['data'], null, 'id');
+    verifie('le banc : un client des seules offres est gardé ; sans client, null ; un client supprimé quitte la liste et l’offre', $O[412]['client']['company_name'] === 'Centre de formation Horizon'
+        && $O[411]['client'] === null && $O[$ro['id']]['client'] === null && array_column($tfb('GET', '/shops/3/clients', null, ['type' => 'b2c'])[1], 'id') === [1003]
+        && $tfb('GET', '/shops/3/clients/3000')[0] === 404, json_encode($O));
+}
+foreach (glob($dossierBanc . '/banc-*') ?: [] as $f) { @unlink($f); }
+@rmdir($dossierBanc);
+remettre();
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);
