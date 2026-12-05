@@ -52,7 +52,7 @@ function parametresDeDepart() {
   const j = Number(p.get('jours'))
   const c = p.get('couleur') ?? ''
   const couleur = (['rouge', 'orange', 'vert'].includes(c) ? c : '') as Couleur
-  return { jours: ([30, 90, 365, 3650].includes(j) ? j : 365) as Jours, couleur, nonTraites: couleur !== '' && couleur !== 'vert' }
+  return { jours: ([30, 90, 365, 3650].includes(j) ? j : 365) as Jours, couleur, nonTraites: p.get('nonTraites') === '1' || (couleur !== '' && couleur !== 'vert') }
 }
 
 export default function GoogleFranchiseView() {

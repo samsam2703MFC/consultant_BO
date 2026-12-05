@@ -166,7 +166,7 @@ export default function EspaceFranchise() {
           onOperations={() => aller('camp')}
         />
       ) : null}
-      {page === 'pub' ? <PublierView onCalendrier={(query) => aller('cal', query)} /> : null}
+      {page === 'pub' ? <PublierView onCalendrier={(query) => aller('cal', query)} onGoogle={(q) => aller('google', q)} /> : null}
       {page === 'com' ? <CommentairesView /> : null}
       {page === 'msg' ? <MessagesView /> : null}
       {page === 'google' ? <GoogleFranchiseView /> : null}

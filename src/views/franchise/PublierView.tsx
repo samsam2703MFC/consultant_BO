@@ -38,6 +38,8 @@ export interface PublierViewProps {
    * Sans elle, l'écran ouvre `?ecran=sf-cal&…`.
    */
   onCalendrier?: (query: string) => void
+  /** « Répondre » de l'audit Google de Trooper : l'écran des avis Google de l'espace, sur ceux à traiter. Sans elle, l'adresse de l'espace. */
+  onGoogle?: (query: string) => void
 }
 
 interface KitItem {
@@ -379,6 +381,7 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
         onCalendrier={versCalendrier}
         jourVoulu={param('date')}
         ideeVoulue={ideeVoulue}
+        onAvisGoogle={props.onGoogle ? () => props.onGoogle?.('nonTraites=1') : undefined}
       />
     </div>
   )
