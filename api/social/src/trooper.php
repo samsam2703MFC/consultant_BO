@@ -223,7 +223,7 @@ function socTrPromotionsBoutique(string $shop, array $cat, string $auj, string $
 {
     $limite = date('Y-m-d', strtotime($auj . ' +' . SOC_TR_HORIZON . ' days'));
     $prix = array_values(array_filter($cat, static fn ($p) => (float) str_replace(',', '.', (string) ($p['price'] ?? '')) > 0));
-    $out = [];
+    $out = []; $vues = []; $muettes = 0;
     foreach (socPromotions() as $x) {
         if (empty($x['tous']) && !in_array($shop, array_map('strval', (array) ($x['shops'] ?? [])), true)) { continue; }
         $du = socJour($x['du'] ?? null); $au = socJour($x['au'] ?? null);
@@ -231,17 +231,23 @@ function socTrPromotionsBoutique(string $shop, array $cat, string $auj, string $
         $ps = array_values(array_filter($prix, static fn ($p) => in_array((int) ($p['apiId'] ?? 0), (array) $x['produits'], true)
             || (!empty($p['categoryId']) && in_array((int) $p['categoryId'], (array) $x['categories'], true))));
         if (!$ps) { continue; }
+        // Une seule des promotions identiques ; une promotion sans offre lisible (rien que son nom) ne fait pas un post.
+        if (isset($vues[$k = socPromoCle($x)])) { continue; }
+        $vues[$k] = true;
+        if (socPromoMuette($x)) { $muettes++; continue; }
         $enCours = $du === null || $du <= $auj;
         $quand = $enCours ? ($au !== null ? 'jusqu’au ' . sfDate($au) : 'en ce moment') : 'à partir du ' . sfDate($du);
         $out[] = ['id' => 'pr-' . (int) $x['id'], 'type' => 'promotion', 'titre' => (string) $x['nom'], 'source' => 'Promotions de TF Buddy',
-            'pourquoi' => 'Promotion du réseau valable chez vous ' . $quand . ' : ' . $x['libelle'] . '.', 'du' => $du, 'au' => $au,
+            'pourquoi' => 'Promotion du réseau valable chez vous ' . $quand . ' : ' . trim((string) $x['libelle']) . '.', 'du' => $du, 'au' => $au,
             'produits' => array_map('socTrProduit', array_slice(socTrTrier($ps), 0, 6)),
             'offre' => ['genre' => 'promotion', 'id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'libelle' => (string) $x['libelle'], 'court' => (string) ($x['court'] ?? ''),
                 'du' => $du, 'au' => $au, 'mention' => sfMention($x, $nomBoutique, 'fr'), 'mentionNl' => sfMention($x, $nomBoutique, 'nl')],
             'gabarits' => ['produit-4x5', 'reseau', 'annonce-4x5'], 'postType' => 'Produit', 'score' => $enCours ? 92 : 74];
     }
     $n = count($out);
-    return [$out, ['nom' => 'Promotions du réseau', 'lu' => true, 'detail' => $n ? $n . ' valable' . ($n > 1 ? 's' : '') . ' chez vous' : 'aucune chez vous en ce moment']];
+    $detail = ($n ? $n . ' valable' . ($n > 1 ? 's' : '') . ' chez vous' : 'aucune chez vous en ce moment')
+        . ($muettes ? ' · ' . $muettes . ' sans remise lisible dans TF Buddy, écartée' . ($muettes > 1 ? 's' : '') : '');
+    return [$out, ['nom' => 'Promotions du réseau', 'lu' => true, 'detail' => $detail]];
 }
 
 /** Les opérations du réseau qui concernent la boutique : en cours, ou qui commencent dans les 14 jours. */

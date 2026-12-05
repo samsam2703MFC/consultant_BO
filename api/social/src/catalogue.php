@@ -395,6 +395,24 @@ function socPromotions(bool $forcer = false): array
     return $out;
 }
 
+/**
+ * La clé d'une promotion telle que la boutique la voit : son nom, son offre, ses dates, ses boutiques et ce qu'elle vise.
+ * Deux promotions de même clé sont la même pour un post (TF Buddy en compte parfois des dizaines d'identiques : 65 « Café »
+ * chez Halle le 05/12/2026) : l'écran n'en montre qu'une.
+ */
+function socPromoCle(array $x): string
+{
+    $tri = static function (array $l): array { $l = array_map('strval', $l); sort($l); return $l; };
+    return json_encode([mb_strtolower(trim((string) ($x['nom'] ?? ''))), trim((string) ($x['libelle'] ?? '')), trim((string) ($x['court'] ?? '')),
+        $x['du'] ?? null, $x['au'] ?? null, !empty($x['tous']), $tri((array) ($x['shops'] ?? [])), $tri((array) ($x['produits'] ?? [])), $tri((array) ($x['categories'] ?? []))]);
+}
+
+/** Une promotion dont TF Buddy ne donne pas l'offre : ni remise, ni prix, rien que son nom. */
+function socPromoMuette(array $x): bool
+{
+    return trim((string) ($x['court'] ?? '')) === '' && mb_strtolower(trim((string) ($x['libelle'] ?? ''))) === mb_strtolower(trim((string) ($x['nom'] ?? '')));
+}
+
 /** Une promotion de l'API → {id, type, nom, libelle, du, au, tous, shops, produits, categories}. */
 function socPromotionNorm(array $d): ?array
 {
@@ -434,6 +452,13 @@ function socPromotionNorm(array $d): ?array
     } elseif (str_contains($type, 'QUANTITY')) {
         $produits = $ids((array) ($d['eligible_product_ids'] ?? []));
         $categories = $ids((array) ($d['eligible_category_ids'] ?? []));
+        // « 3 pour le prix de 2 » : le mécanisme décrit par le contrat de TF Buddy (`quantity_promotion`, exemple « 3 for 2 »).
+        $qp = is_array($d['quantity_promotion'] ?? null) ? $d['quantity_promotion'] : [];
+        $bq = (int) ($qp['bundle_quantity'] ?? 0); $fq = (int) ($qp['free_quantity'] ?? 0);
+        if (strtoupper((string) ($qp['mechanism_type'] ?? '')) === 'BUY_X_GET_Y' && $bq > $fq && $fq > 0) {
+            $court = $bq . ' pour ' . ($bq - $fq);
+            $libelle = $bq . ' pour le prix de ' . ($bq - $fq);
+        }
     } else {
         $produits = $ids((array) ($d['reward_product_ids'] ?? []));
         $categories = $ids((array) ($d['reward_category_ids'] ?? []));
@@ -471,8 +496,11 @@ function socNavOffres(array $q): array
     $promos = [];
     $erreur = null;
     try {
+        $vues = [];
         foreach (socPromotions() as $x) {
             if (!array_intersect($x['produits'], $mesProduits) && !array_intersect($x['categories'], $mesCats)) { continue; }
+            if (isset($vues[$k = socPromoCle($x)])) { continue; }  // une seule des promotions identiques
+            $vues[$k] = true;
             $ici = $x['tous'] || $shop === '' || in_array($shop, $x['shops'], true);
             $noms = array_map(static fn ($s) => (socShop($s) ?? ['name' => $s])['name'], $x['shops']);
             $promos[] = $x + ['ici' => $ici, 'portee' => $x['tous'] ? 'Toutes les boutiques' : implode(', ', $noms)];

@@ -3067,9 +3067,22 @@ Tfb::$transport = static function (string $m, string $url, array $h, ?string $bo
 socSettingPut('tfb_cache_promos', ['le' => time(), 'items' => [
     ['id' => 901, 'type' => 'BUY_X_GET_Y', 'nom' => '2 brioches + 1', 'libelle' => '2 brioches achetées, la 3e offerte', 'court' => '2+1', 'du' => $jT(0), 'au' => $jT(12), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []],
     ['id' => 902, 'type' => 'BUY_X_GET_Y', 'nom' => 'Wavre seule', 'libelle' => 'x', 'court' => 'x', 'du' => null, 'au' => null, 'tous' => false, 'shops' => [5], 'produits' => [1], 'categories' => []],
-    ['id' => 903, 'type' => 'BUY_X_GET_Y', 'nom' => 'Trop loin', 'libelle' => 'x', 'court' => 'x', 'du' => $jT(30), 'au' => $jT(40), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []]]], false);
+    ['id' => 903, 'type' => 'BUY_X_GET_Y', 'nom' => 'Trop loin', 'libelle' => 'x', 'court' => 'x', 'du' => $jT(30), 'au' => $jT(40), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []],
+    // La même que 901 sous un autre numéro, et deux « Café » sans offre lisible (65 chez Halle le 05/12/2026).
+    ['id' => 906, 'type' => 'BUY_X_GET_Y', 'nom' => '2 brioches + 1', 'libelle' => '2 brioches achetées, la 3e offerte', 'court' => '2+1', 'du' => $jT(0), 'au' => $jT(12), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []],
+    ['id' => 904, 'type' => 'quantite', 'nom' => 'Café', 'libelle' => 'Café ', 'court' => '', 'du' => null, 'au' => null, 'tous' => false, 'shops' => ['4', '5'], 'produits' => [1], 'categories' => []],
+    ['id' => 905, 'type' => 'quantite', 'nom' => 'Café', 'libelle' => 'Café ', 'court' => '', 'du' => null, 'au' => null, 'tous' => false, 'shops' => ['5', '4'], 'produits' => [1], 'categories' => []]]], false);
 
 [$code, $tp] = $fr('GET', '/franchise/trooper');
+check('promotions : une seule des promotions identiques, aucune sans offre lisible (rien que son nom), et le compte le dit',
+    !array_intersect(array_column($tp['propositions'] ?? [], 'id'), ['pr-904', 'pr-905', 'pr-906'])
+    && str_contains(json_encode(array_column($tp['sources'] ?? [], 'detail', 'nom'), JSON_UNESCAPED_UNICODE), '1 valable chez vous · 1 sans remise lisible dans TF Buddy, écartée'),
+    json_encode([array_column($tp['propositions'] ?? [], 'id'), $tp['sources'] ?? null], JSON_UNESCAPED_UNICODE));
+$cleA = socPromoCle(['nom' => 'Café', 'libelle' => 'Café ', 'court' => '', 'shops' => ['4', '5'], 'produits' => [1]]);
+check('promotions : la clé ignore l’ordre des boutiques et la casse du nom ; « 3 pour le prix de 2 » lu dans quantity_promotion',
+    $cleA === socPromoCle(['nom' => 'café', 'libelle' => 'Café', 'court' => '', 'shops' => ['5', '4'], 'produits' => [1]])
+    && (socPromotionNorm(['id' => 7, 'promotion_type' => 'QUANTITY', 'name' => 'Café', 'quantity_promotion' => ['mechanism_type' => 'BUY_X_GET_Y', 'bundle_quantity' => 3, 'free_quantity' => 1]])['court'] ?? '') === '3 pour 2',
+    $cleA);
 $ids = array_column($tp['propositions'] ?? [], 'id');
 $parId = array_column($tp['propositions'] ?? [], null, 'id');
 check('propositions : la gamme qui finit dans 5 jours d’abord, la promotion du réseau valable chez Halle, la caisse du mois dernier', $code === 200
