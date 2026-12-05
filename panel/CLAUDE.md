@@ -556,6 +556,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   appelle `allerVers('social', {onglet})`, dit une fois à `reseaux.js` (`S.rxPage`, `racine(…, {page})`) : ensuite le
   franchisé choisit ses onglets. Les onglets des Réseaux sociaux sont aussi dans la case « Aller à une page… »
   (`RQ_ONGLETS`). Captures `creer-post-*.png` (`capturer-creer-post.cjs`).
+  **L'humeur sous les pieds** (05/12/2026, Sam : « un blur shadow en dessous de leurs petits pieds avec la couleur de
+  l'humeur, visible dès le premier coup ; au survol il grandit de 30 % et l'étiquette de détail devient visible », puis
+  « plus léger ») : le portrait est dans un `.ag-p` qui porte la classe de l'humeur (`agCoul`), son `::before` est une
+  ombre floue légère (opacité .45) à cette couleur — grise pour l'humeur du réseau, aucune pour un poste pas mesuré. Au
+  survol et au focus le `.ag-p` passe à `scale(1.3)` depuis les pieds (la rangée a 26 px au-dessus pour ça), son ombre
+  se renforce un peu (opacité .68 : « au survol la couleur devient légèrement moins légère ») et
+  l'étiquette `.ag-s` s'ouvre comme avant. Pas d'agrandissement dans la modale, ni sous 900 px, ni sans souris. Captures
+  `ombre-*.png` (`capturer-ombre.cjs`).
   Tests : `php panel/bin/tests_assistant_agents.php`,
   `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
   montrent l'écran d'avant : à retourner.

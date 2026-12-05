@@ -3155,7 +3155,17 @@ body.ia-ouvert{overflow:hidden}
 .v1 .ag-c:nth-child(-n+2) .ag-s{left:0;transform:none}.v1 .ag-c:nth-last-child(-n+2) .ag-s{left:auto;right:0;transform:none}
 @media (hover:none){.ag-c .ag-s{display:none!important}}
 .ag-h1,.ag-h2{color:#3f7a52}.ag-h3{color:#5c5852}.ag-h4{color:#7A5207}.ag-h5{color:#A32014}.ag-hr{color:#7a736a}
-.ag-g.v1{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;padding:8px 18px 14px;flex:none}
+/* L'ombre sous les pieds, à la couleur de l'humeur (05/12/2026, Sam : « une ombre floue en dessous de leurs petits pieds avec la
+   couleur de l'humeur, que ça se voie dès le premier coup ; au survol il grandit de 30 % et l'étiquette de détail devient
+   visible ») : grise pour l'humeur du réseau, aucune pour un poste pas mesuré. Le mot de l'humeur reste dans l'étiquette. */
+.ag-p{position:relative;display:block;transform-origin:50% 100%;transition:transform .16s ease}
+.ag-p::before{content:"";position:absolute;left:50%;bottom:-3px;width:56%;height:10px;margin-left:-28%;border-radius:50%;background:var(--ag-o,transparent);filter:blur(5px);opacity:.45;transition:opacity .16s ease}
+.ag-p img{position:relative}
+.ag-p.ag-h1{--ag-o:#2E9E55}.ag-p.ag-h2{--ag-o:#86C596}.ag-p.ag-h3{--ag-o:#B9B3A9}.ag-p.ag-h4{--ag-o:#E39A1F}.ag-p.ag-h5{--ag-o:#D93A2B}.ag-p.ag-hr{--ag-o:#CFC9C0}
+@media (hover:hover){.ag-c:hover,.ag-c:focus-visible{z-index:5}.ag-c:hover .ag-p,.ag-c:focus-visible .ag-p{transform:scale(1.3)}.ag-c:hover .ag-p::before,.ag-c:focus-visible .ag-p::before{opacity:.68}}
+.ia-modale .ag-c .ag-p{transform:none!important}
+@media (prefers-reduced-motion: reduce){.ag-p,.ag-p::before{transition:none}}
+.ag-g.v1{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;padding:26px 18px 14px;flex:none}
 .v1 .ag-c{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 2px 8px;min-width:0}
 .v1 .ag-c img{width:78px;height:68px;max-width:100%;object-fit:contain}.v1 .ag-c b{font-size:12px;line-height:1.3;height:31px;margin-top:4px;overflow:hidden}
 .ag-d{display:grid;grid-template-columns:200px 1fr;gap:20px;padding:16px 22px 20px;border-top:1px solid var(--color-border-tertiary);background:var(--color-background-secondary)}
@@ -3176,7 +3186,7 @@ body.ia-ouvert{overflow:hidden}
 .ia-modale .ag-g.v1{display:flex;overflow-x:auto;padding:8px 12px 10px}.ia-modale .v1 .ag-c{flex:1 0 86px}
 .ia-modale .ag-att{padding:10px 18px}.ia-modale .ag-c .ag-s{display:none!important}
 @media (max-width:900px){
-  .ag-g.v1{display:flex;overflow-x:auto;padding:8px 12px 10px}.v1 .ag-c{flex:1 0 86px}.ag-c .ag-s{display:none!important}
+  .ag-g.v1{display:flex;overflow-x:auto;padding:8px 12px 10px}.v1 .ag-c{flex:1 0 86px}.ag-c .ag-s{display:none!important}.ag-c .ag-p{transform:none!important}
   .ag-d{grid-template-columns:1fr;gap:12px;padding:12px 14px 16px}
   .ag-d-q{display:grid;grid-template-columns:78px 1fr;column-gap:12px;text-align:left;align-items:center}.ag-d-q img{width:78px;height:68px;grid-row:1 / span 4;margin:0}.ag-d-q .f{margin-top:2px}
   .ag-d tr{display:grid;grid-template-columns:26px 1fr;padding:6px 0;border-bottom:1px solid rgba(34,34,34,.06)}.ag-d tr:last-child{border-bottom:0}

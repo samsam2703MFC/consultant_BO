@@ -584,3 +584,4 @@
 2026-12-05T07:41:32Z Recettes : poser des allergènes sur une matière qui existe (lait et soja sur le Callebaut 811), remplacer le prix de la crème et de la Brésilienne d'après bruyerre.be (consultant/bin/adapter_sous_recette.php)
 2026-12-05T07:45:21Z Recettes : renommer une matière d'après un plan (la crème n° 397 devient « Crème fraiche 40% », consultant/bin/adapter_sous_recette.php)
 2026-12-05T08:27:44Z recettes : l'Enrobage Rocher-Noisette sur les deux Bûche Praliné & Noisettes (plan)
+2026-12-05T08:50:52Z Assistant IA du dashboard : ombre légère à la couleur de l'humeur sous les pieds des agents, portrait +30 % et ombre un peu renforcée au survol (panel/public/dashboard)
