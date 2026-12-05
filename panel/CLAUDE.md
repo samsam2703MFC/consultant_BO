@@ -77,6 +77,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (compte du magasin). Tables `panel_bureau_questionnaire`, `panel_bureau_dev`. Le formulaire public en six étapes
   (`public/bureau/`, 26/11/2026) crée aussi le compte webshop, sans jamais recevoir de mot de passe ; le générateur de liens
   par magasin (`…/bureau/?m={shop}`, QR) est dans Livraison › Bureaux (l'onglet Bureaux de Clients jusqu'au 03/12/2026).
+  **La société à la validation** (05/12/2026, décision 20 de l'audit complet) : une demande sans société la crée avec le
+  compte du magasin seul, par les routes B2B du panel (`bdvSocieteMagasin` : `b2b/clients/vat-lookup`, puis `b2b/clients`
+  avec la seule TVA ; sans réponse, 504 et rien n'est rejoué) ; le questionnaire public garde `bdvSociete` et le cockpit.
+  Tests : `php panel/bin/tests_bureaux_dev.php`.
   **Les demandes hors zone** (27/11/2026) : « Ma zone n'est pas dans la liste » des deux pages Livraison au bureau (landing
   atelierby.be, landing du webshop) part dans TF Buddy (`delivery-interest`) ; une copie reste dans `panel_bureau_dev`
   (source `hors_zone`, route publique `POST /bureau-hors-zone`), au magasin le plus proche choisi par le visiteur. La base
@@ -96,6 +100,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Les SMS des formulaires** (`src/sms_formulaires.php`, 28/11/2026) : une inscription ou une demande hors zone envoie un
   SMS au GSM du franchisé (Paramètres › Alertes SMS) et au siège : les destinataires de « SMS au bureau » du cockpit, jamais
   montrés ni réglés au dashboard (accès ouvert).
+  **Le banc** (05/12/2026, décision 19 de l'audit complet) : le TF Buddy simulé (`docs/maquettes/clients-panel/banc/clients_sim.php`,
+  `offres_sim.php`) garde toutes les écritures des clients et des offres (créés numérotés dès 3000, profil, client d'une
+  offre relu depuis `id_client`) ; son journal `banc-offres-ecrit.json` est une liste. Tests : `php panel/bin/tests_clients.php`.
 - **Livraison** (`src/livraison.php`, `public/dashboard/livraison.js`, 03/12/2026, maquette `docs/maquettes/rail-livraison`
   validée : « ok valide, 1 oui, 2 lire TF Buddy, code-le ») : un groupe du rail sous La journée, les quatre onglets de la page
   Tournées du panel TF Buddy — **Tournées** (le jour de livraison, chaque tournée, ses horaires, l'itinéraire du jour par
@@ -132,6 +139,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (supprimer le stock) reste hors du dashboard. Au téléphone : Réclamations et Inventaire seulement. Banc :
   `docs/maquettes/clients-panel/banc/achats_sim.php` ; captures `docs/maquettes/achats/code-*.png`. Tests :
   `php panel/bin/tests_achats.php`.
+  **La frappe** (05/12/2026, décision 21 de l'audit complet) : quand `achats.js` change, lancer à la main, le banc démarré
+  (`BANC_ACCES=panel`), `node panel/bin/frappe_banc.cjs http://127.0.0.1:<port>` : cinq gestes tapés à l'écran, code 1 si
+  une saisie se perd. Hors des tests du déploiement.
 - **Achats › le stock théorique** (`src/stock_theorique.php`, 04/12/2026, Sam : « lance-toi, commence par le stock
   théorique », `docs/maquettes/stock-theorique`) : le stock de TF Buddy ne baisse pas avec les ventes (dernier inventaire
   + livraisons réceptionnées) ; théorique = stock − ventes depuis l'inventaire × recette − produits jetés × recette, et

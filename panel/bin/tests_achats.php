@@ -8,6 +8,9 @@ ob_start(); // http_response_code() des écritures, sans en-têtes déjà partis
  *
  *   php panel/bin/tests_achats.php
  *
+ * La frappe (un chiffre tapé puis un clic, une TVA lettre à lettre) se joue à l'écran, à la main, au banc :
+ * `node panel/bin/frappe_banc.cjs http://127.0.0.1:<port>` (décision 21 de l'audit complet) ; à relancer quand achats.js change.
+ *
  * Le stock et ses états (dont le minimum de remplissage, 999/jour : « à corriger »), les jours et dates de livraison, les
  * conditions d'un fournisseur, les tarifs (en vigueur, à venir, précédent), les demandes de plus d'un mois, le besoin
  * arrondi au colis, les lignes d'une commande, d'une conversion, d'une demande, la réception, l'inventaire, les codes-barres,
@@ -722,6 +725,35 @@ $i = strpos($dj, 'const rcNorm = '); $j = $i === false ? false : strpos($dj, 'D�
 $bloc = $i !== false && $j !== false ? (string) preg_replace('#^\s*//.*$#m', '', substr($dj, $i, $j - $i)) : '';
 verifie('D3 : les glyphes des réclamations (✓ ✕ ＋ ⌨) remplacés par des icônes', $bloc !== '' && preg_match('/[✓✕＋⌨]/u', $bloc) === 0);
 verifie('D4 à D7 : les réclamations aux couleurs du design system (plus de bleu ni de marron en dur)', !preg_match('/\.rc-[a-z-]+[^{]*\{[^}]*(#0b4a7a|#e3eef8|#7a4a12|#24502f|#eef4fa|#fbe6d4|#8a3d0b)/', $dcss));
+
+// --- Le test d'écran de la frappe (05/12/2026, décision 21 de l'audit complet) : panel/bin/frappe_banc.cjs, lancé à la
+// main au banc. Ici, sans navigateur : il reste hors du déploiement, ne tape que dans un banc local, et ses sélecteurs
+// existent encore dans achats.js (sinon il dirait « geste impossible » au lieu de ✓).
+$frappe = __DIR__ . '/frappe_banc.cjs';
+$srcFrappe = (string) @file_get_contents($frappe);
+$deploiement = (string) @file_get_contents(__DIR__ . '/../../.github/workflows/deploy.yml');
+verifie('21 : le test de frappe existe, hors des tests du déploiement (ni tests_*.php, ni sous public/)', $srcFrappe !== '' && !fnmatch('tests_*.php', basename($frappe))
+    && !str_contains($deploiement, 'frappe_banc') && ($deploiement === '' || str_contains($deploiement, 'for t in */bin/tests_*.php')) && !is_file(__DIR__ . '/../public/dashboard/frappe_banc.cjs'));
+preg_match_all('/data-champ="(\w+)"|suite\(p, \'(\w+)\'/', $srcFrappe, $mc);
+preg_match_all('/data-act="(\w+)"/', $srcFrappe, $ma);
+preg_match_all('/\.(ach-[a-z]+)\b/', $srcFrappe, $mk);
+$champsF = array_values(array_unique(array_filter(array_merge($mc[1], $mc[2]))));
+$actesF = array_values(array_unique($ma[1]));
+$classesF = array_values(array_unique($mk[1]));
+$achatsJs = (string) file_get_contents(__DIR__ . '/../public/dashboard/achats.js');
+$manque = [];
+// Un champ est écrit tel quel ou par stepper('nom', …) ; un geste est écrit tel quel ou choisi dans le gabarit, et a toujours son `case`.
+foreach ($champsF as $c) { if (!str_contains($achatsJs, 'data-champ="' . $c . '"') && !str_contains($achatsJs, "stepper('" . $c . "'")) { $manque[] = 'champ ' . $c; } }
+foreach ($actesF as $a) { if (!str_contains($achatsJs, 'data-act="' . $a . '"') && !(str_contains($achatsJs, "'" . $a . "'}\"") && str_contains($achatsJs, "case '" . $a . "':"))) { $manque[] = 'geste ' . $a; } }
+foreach ($classesF as $k) { if (!preg_match('/\b' . preg_quote($k, '/') . '\b/', $achatsJs)) { $manque[] = 'classe ' . $k; } }
+sort($champsF);
+verifie('21 : les champs, les gestes et les classes que le test de frappe touche existent dans achats.js', $manque === [] && $champsF === ['colis', 'compte', 'livre', 'nfNom', 'nfTva']
+    && count($actesF) >= 4 && count($classesF) >= 4, json_encode([$manque, $champsF, $actesF, $classesF]));
+if ($node !== '') {
+    $sortieF = []; $codeF = -1;
+    exec(escapeshellarg($node) . ' ' . escapeshellarg($frappe) . ' http://banc.exemple.test 2>&1', $sortieF, $codeF);
+    verifie('21 : hors de 127.0.0.1, le test de frappe refuse de se lancer (code 2), avant de charger un navigateur', $codeF === 2 && implode("\n", $sortieF) === 'le banc est sur 127.0.0.1', json_encode([$codeF, $sortieF]));
+}
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";

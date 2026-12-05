@@ -10,6 +10,8 @@
  *   (le prototype hors commit appliqué : git apply …/prototype.diff)
  *   TMPDIR=<dossier> BANC=http://127.0.0.1:8770 node …/capturer.cjs apres     le banc proposé → releve-apres.json, offres-apres.png
  *   node …/capturer.cjs planche                                               avant.png, apres.png (les relevés), planche.png
+ * Le banc codé (05/12/2026) : `capturer.cjs code` → releve-code.json, code.png (le relevé, cadré comme apres.png),
+ * code-offres.png (l'écran Vendre › Offres, cadré comme offres-apres.png).
  * Chaque passe remet les clients et les offres du banc à zéro (/banc/clients-raz, /banc/offres-raz), avant et après. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), os = require('os');
@@ -152,9 +154,12 @@ async function planche(b, r, sortie) {
     const R = await releve();
     fs.writeFileSync(path.join(OUT, 'releve-' + PASSE + '.json'), JSON.stringify(R, null, 1) + '\n');
     console.log(R.L.map((r, i) => (i + 1) + '. ' + (r.ok ? 'relu ' : 'PAS RELU ') + r.quoi + ' → ' + r.lu).join('\n'));
-    const err = await ecranOffres(b, 'offres-' + PASSE);
+    const ko = R.L.filter(r => !r.ok).length;
+    if (PASSE === 'code') { await tableau(b, 'code', R.L, `Le banc codé : ${R.L.length - ko} relue${R.L.length - ko > 1 ? 's' : ''} sur ${R.L.length}`); }
+    const err = await ecranOffres(b, PASSE === 'code' ? 'code-offres' : 'offres-' + PASSE);
     await raz();
     console.log(err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page');
+    if (PASSE === 'code' && (ko || err.length)) { process.exitCode = 1; }
   }
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });

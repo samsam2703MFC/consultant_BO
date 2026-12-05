@@ -45,13 +45,17 @@ function bancCliDepart(): array
                 [['id' => 3, 'code' => 'BIENVENUE5', 'status' => 'active', 'usage_count' => 4, 'usage_limit' => 50, 'valid_from' => '2026-11-01', 'valid_to' => '2027-01-31']]),
         ],
         'lots' => [],          // lots de cartes imprimés (print-batches)
+        'crees' => [],         // id => client créé (POST /shops/3/clients, POST /panel/shops/3/b2b/clients) ; décision 19 de l'audit complet
+        'profils' => [],       // id => profil écrit (PATCH /shops/3/clients/{id}, POST /panel/shops/3/b2b/clients/{id}/profile)
+        'n' => 3000,           // le prochain numéro de client créé
     ];
 }
 function bancCliEtat(?array $E = null): array
 {
     if ($E !== null) { file_put_contents(bancCliFichier(), json_encode($E, JSON_UNESCAPED_UNICODE)); return $E; }
     $x = is_file(bancCliFichier()) ? json_decode((string) file_get_contents(bancCliFichier()), true) : null;
-    return is_array($x) ? $x : bancCliDepart();
+    // Un état écrit avant la décision 19 n'a pas ces trois clés : elles prennent leur valeur de départ.
+    return is_array($x) ? $x + ['crees' => [], 'profils' => [], 'n' => 3000] : bancCliDepart();
 }
 function bancCliNote(string $m, string $chem, ?array $b): void
 {
@@ -59,6 +63,51 @@ function bancCliNote(string $m, string $chem, ?array $b): void
     $J = json_decode((string) @file_get_contents($f), true) ?: [];
     $J[] = [$m, $chem, $b];
     file_put_contents($f, json_encode($J, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+}
+/** Un client connu du banc (départ ou créé), avec ses écritures ; null s'il n'existe pas ou a été supprimé (décision 19). */
+function bancCliUn(array $E, array $D, int $id): ?array
+{
+    if (in_array($id, $E['supprimes'], true)) { return null; }
+    $c = $D['b2b'][$id] ?? $D['b2c'][$id] ?? ($E['crees'][(string) $id] ?? null);
+    return $c === null ? null : array_merge($c, $E['clients'][(string) $id] ?? []);
+}
+/** Le profil d'un client (départ, puis écrit). */
+function bancCliProfil(array $E, array $D, int $id): ?array
+{
+    $p = $D['profil'][$id] ?? null;
+    $x = $E['profils'][(string) $id] ?? null;
+    return $x === null ? $p : array_merge($p ?? ['status' => 'active', 'joined_at' => date('Y-m-d')], $x);
+}
+/** Tous les clients d'un type (b2b, b2c), écritures comprises. */
+function bancCliListe(array $E, array $D, string $t): array
+{
+    $L = [];
+    foreach (array_merge(array_keys($D['b2b']), array_keys($D['b2c']), array_map('intval', array_keys($E['crees']))) as $id) {
+        $c = bancCliUn($E, $D, (int) $id);
+        if ($c !== null && !empty($c['is_b2b']) === ($t === 'b2b')) { $L[] = $c; }
+    }
+    return $L;
+}
+/** Un client existant par sa TVA (b2b) ou son téléphone (b2c), comme POST /shops/{s}/clients le cherche. */
+function bancCliCherche(array $E, array $D, array $b): ?array
+{
+    $tva = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($b['vat_number'] ?? '')));
+    $tel = preg_replace('/\D/', '', (string) ($b['phone'] ?? ''));
+    foreach (bancCliListe($E, $D, $tva !== '' ? 'b2b' : 'b2c') as $c) {
+        if ($tva !== '' && strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($c['tax_number'] ?? ''))) === $tva) { return $c; }
+        if ($tva === '' && $tel !== '' && substr(preg_replace('/\D/', '', (string) ($c['phone'] ?? '')), -9) === substr($tel, -9)) { return $c; }
+    }
+    return null;
+}
+/** Un client créé au banc : gardé, relu ensuite par la liste et la fiche. */
+function bancCliCree(array &$E, array $b, bool $b2b): array
+{
+    $id = (int) $E['n']; $E['n']++;
+    $c = ['id' => $id, 'id_main_shop' => 3, 'is_b2b' => $b2b ? 1 : 0, 'can_deferral' => 0, 'personal_discount_percent' => 0, 'create_timestamp' => date('Y-m-d H:i:s'), 'last_login_at' => null]
+        + array_intersect_key($b, array_flip(['name', 'surname', 'company_name', 'street', 'street_number', 'zip', 'city', 'phone', 'email', 'comment']));
+    if ($b2b) { $c['tax_number'] = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($b['vat_number'] ?? ''))); $c += ['company_name' => 'Société ' . $c['tax_number']]; }
+    $E['crees'][(string) $id] = $c;
+    return $c;
 }
 /** Un bureau de l'état (créé à la demande à partir de la liste : chaque bureau a un détail). */
 function bancCliBureau(array &$E, int $id, array $o): array
@@ -101,21 +150,53 @@ function bancClients(string $m, string $chem, array $Q, ?array $b, array $D): ?a
     $E = bancCliEtat(); $b = $b ?? [];
     $fusion = static function (array $c) use ($E): array { return array_merge($c, $E['clients'][(string) $c['id']] ?? $E['clients'][$c['id']] ?? []); };
     // Les clients : la liste, la fiche, les écritures.
-    if ($m === 'GET' && $chem === '/shops/3/clients') {
-        $t = ($Q['type'] ?? '') === 'b2b' ? 'b2b' : 'b2c';
-        $L = [];
-        foreach (array_merge($D['b2b'], $D['b2c']) as $c) {
-            if (in_array($c['id'], $E['supprimes'], true)) { continue; }
-            $c = $fusion($c);
-            if (!empty($c['is_b2b']) === ($t === 'b2b')) { $L[] = $c; }
+    // Décision 19 (audit complet du 05/12/2026, part 6, A8) : les créations et le profil se relisent.
+    if ($m === 'POST' && $chem === '/shops/3/clients') {
+        bancCliNote($m, $chem, $b);
+        $b2b = trim((string) ($b['vat_number'] ?? '')) !== '';
+        if (!$b2b && (trim((string) ($b['surname'] ?? '')) === '' || trim((string) ($b['phone'] ?? '')) === '')) { return [422, ['success' => false, 'description' => 'SURNAME_AND_PHONE_REQUIRED']]; }
+        $x = bancCliCherche($E, $D, $b);
+        if ($x !== null) { return [200, ['success' => true, 'type' => $b2b ? 'b2b' : 'b2c', 'client_created' => false, 'shop_assignment_created' => false, 'data' => $x]]; }
+        $c = bancCliCree($E, $b, $b2b); bancCliEtat($E);
+        return [201, ['success' => true, 'type' => $b2b ? 'b2b' : 'b2c', 'client_created' => true, 'shop_assignment_created' => true, 'data' => $c]];
+    }
+    if ($m === 'POST' && $chem === '/shops/3/clients/vat-lookup') {
+        $x = bancCliCherche($E, $D, $b);
+        if ($x !== null) { return [200, ['found' => true, 'source' => 'database', 'client_exists' => true, 'assigned_to_shop' => true, 'data' => $x]]; }
+        return null;   // VIES : la réponse toute faite de banc.php
+    }
+    if (preg_match('#^/shops/3/clients/(\d+)$#', $chem, $mm) && $m === 'PATCH') {
+        bancCliNote($m, $chem, $b);
+        if (bancCliUn($E, $D, (int) $mm[1]) === null) { return [404, ['description' => 'CLIENT_NOT_FOUND']]; }
+        $E['profils'][$mm[1]] = array_merge($E['profils'][$mm[1]] ?? [], array_intersect_key($b, array_flip(['client_type', 'service_mode', 'credit_enabled', 'credit_limit', 'score', 'id_b2b_client_type', 'id_b2b_client_sector', 'status'])));
+        bancCliEtat($E);
+        return [200, ['success' => true]];
+    }
+    // Les routes B2B du panel, au compte du magasin seul (TFB-Panel, B2BClientRepository::vatLookup, createFromVat, upsertProfile).
+    if ($m === 'POST' && preg_match('#^/panel/shops/3/b2b/clients(/vat-lookup|/(\d+)/profile)?$#', $chem, $mm)) {
+        if (PanelApi::$jetonImpose === null || !str_ends_with(PanelApi::$jetonImpose, '.banc-magasin')) { return [404, ['status' => 'error', 'description' => 'ORDER_NOT_FOUND', 'errors' => []]]; }
+        $sous = $mm[1] ?? '';
+        if ($sous === '/vat-lookup') {
+            $x = bancCliCherche($E, $D, $b);
+            return [200, ['success' => true, 'data' => $x !== null ? $x + ['already_added' => true] : ['tax_number' => $b['vat_number'] ?? '', 'company_name' => 'Traiteur Exemple SRL', 'street' => 'rue de Namur', 'street_number' => '8', 'zip' => '6041', 'city' => 'Gosselies', 'already_added' => false]]];
         }
-        return [200, $L];
+        bancCliNote($m, $chem, $b);
+        if ($sous === '') {
+            $x = bancCliCherche($E, $D, $b);
+            if ($x !== null) { return [200, ['success' => true, 'data' => $x + ['already_added' => true]]]; }
+            $c = bancCliCree($E, ['vat_number' => $b['vat_number'] ?? '', 'company_name' => 'Traiteur Exemple SRL', 'street' => 'rue de Namur', 'street_number' => '8', 'zip' => '6041', 'city' => 'Gosselies'], true); bancCliEtat($E);
+            return [201, ['success' => true, 'data' => $c]];
+        }
+        $E['profils'][$mm[2]] = array_merge($E['profils'][$mm[2]] ?? [], array_intersect_key($b, array_flip(['client_type', 'service_mode', 'credit_enabled', 'credit_limit', 'score', 'status']))); bancCliEtat($E);
+        return [200, ['success' => true]];
+    }
+    if ($m === 'GET' && $chem === '/shops/3/clients') {
+        return [200, bancCliListe($E, $D, ($Q['type'] ?? '') === 'b2b' ? 'b2b' : 'b2c')];
     }
     if (preg_match('#^/shops/3/clients/(\d+)$#', $chem, $mm) && $m === 'GET') {
-        $id = (int) $mm[1];
-        $c = $D['b2b'][$id] ?? $D['b2c'][$id] ?? null;
-        if (!$c || in_array($id, $E['supprimes'], true)) { return [404, ['description' => 'CLIENT_NOT_FOUND']]; }
-        return [200, ['client' => $fusion($c), 'profile' => $D['profil'][$id] ?? null]];
+        $c = bancCliUn($E, $D, (int) $mm[1]);
+        if ($c === null) { return [404, ['description' => 'CLIENT_NOT_FOUND']]; }
+        return [200, ['client' => $c, 'profile' => bancCliProfil($E, $D, (int) $mm[1])]];
     }
     if (preg_match('#^/clients/(\d+)$#', $chem, $mm) && in_array($m, ['PATCH', 'DELETE'], true)) {
         bancCliNote($m, $chem, $b);
@@ -135,10 +216,14 @@ function bancClients(string $m, string $chem, array $Q, ?array $b, array $D): ?a
     }
     if ($chem === '/panel/shops/3/b2b/clients' && $m === 'GET') {
         $L = [];
-        foreach ($D['riche'] as $c) {
+        $riche = $D['riche'];
+        foreach ($E['crees'] as $c) { if (!empty($c['is_b2b'])) { $riche[] = $c + ['orders_12m' => 0, 'ca_12m' => 0, 'avg_ticket' => null, 'last_order_at' => null, 'profile' => null, 'recurrence' => null, 'credit' => ['enabled' => false]]; } }
+        foreach ($riche as $c) {
             if (in_array($c['id'], $E['supprimes'], true)) { continue; }
             $x = $E['clients'][(string) $c['id']] ?? [];
-            $L[] = array_merge($c, array_intersect_key($x, array_flip(['company_name', 'tax_number', 'street', 'street_number', 'zip', 'city', 'phone', 'email', 'can_deferral'])));
+            $c = array_merge($c, array_intersect_key($x, array_flip(['company_name', 'tax_number', 'street', 'street_number', 'zip', 'city', 'phone', 'email', 'can_deferral', 'personal_discount_percent'])));
+            if (isset($E['profils'][(string) $c['id']])) { $c['profile'] = array_merge((array) ($c['profile'] ?? []), $E['profils'][(string) $c['id']]); }
+            $L[] = $c;
         }
         return [200, $L];
     }

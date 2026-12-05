@@ -9,6 +9,8 @@ declare(strict_types=1);
  *   un TF Buddy qui garde ses écritures ; GET /banc/livraison-raz le remet à zéro.
  *   Les matières premières (03/12/2026, Achats › Matières, Commandes fournisseurs, Stock et inventaires, Réclamations ›
  *   Hors produit ; achRoute) : achats_sim.php, même principe ; GET /banc/achats-raz le remet à zéro.
+ *   La frappe dans Achats (05/12/2026, décision 21 de l'audit complet) : `node panel/bin/frappe_banc.cjs http://127.0.0.1:<port>`,
+ *   à lancer à la main quand achats.js change (ce banc démarré avec BANC_ACCES=panel) ; il n'est pas dans les tests du déploiement.
  *   Les factures (03/12/2026, Les chiffres › Factures ; facRoute) : factures_sim.php, même principe ; GET /banc/factures-raz.
  *   Les produits (03/12/2026, Vendre › Produits ; pdtRoute) : produits_sim.php, même principe ; GET /banc/produits-raz.
  *   Le prix de vente, un seul écrivain (03/12/2026, doublon 4) : Tarifs et « Adapter mon prix de vente » (POST /analyse/produits/prix).
@@ -386,13 +388,13 @@ function bancRep(string $m, string $p, ?array $b): array
     // Les clients, leurs commandes, l'analyse B2B et les bureaux, avec leurs écritures (04/12/2026, reprise B) : clients_sim.php.
     if (($x = bancClients($m, $chem, $Q, $b, $D)) !== null) { return $x; }
     if ($m === 'GET' && $chem === '/shops/3/clients') { $t = ($Q['type'] ?? '') === 'b2b' ? 'b2b' : 'b2c'; return [200, array_values($D[$t])]; }
-    if ($m === 'POST' && $chem === '/shops/3/clients') { return [201, ['success' => true, 'client_created' => true, 'shop_assignment_created' => true, 'data' => ['id' => isset($b['vat_number']) ? 2999 : 1999]]]; }
+    // Décision 19 (audit complet du 05/12/2026) : les écritures des clients (créer, profil, PATCH et DELETE /clients/{id})
+    // sont gardées par clients_sim.php ; plus de réponse « fait » toute prête ici (les ids 1999 et 2999 d'avant).
     if (preg_match('#^/shops/3/clients/(\d+)$#', $chem, $mm)) {
         $c = $D['b2b'][(int) $mm[1]] ?? $D['b2c'][(int) $mm[1]] ?? null;
         if (!$c) { return [404, ['description' => 'CLIENT_NOT_FOUND']]; }
-        return $m === 'GET' ? [200, ['client' => $c, 'profile' => $D['profil'][$c['id']] ?? null]] : [200, ['ok' => true]];
+        if ($m === 'GET') { return [200, ['client' => $c, 'profile' => $D['profil'][$c['id']] ?? null]]; }
     }
-    if (preg_match('#^/clients/(\d+)$#', $chem)) { return [200, ['ok' => true]]; }
     if ($chem === '/shops/3/clients/vat-lookup') { return [200, ['found' => true, 'source' => 'vies', 'client_exists' => false, 'assigned_to_shop' => false, 'data' => ['company_name' => 'Imprimerie Lefèvre SRL', 'tax_number' => $b['vat_number'] ?? '', 'street' => 'rue de Gosselies', 'street_number' => '12', 'zip' => '6040', 'city' => 'Jumet']]]; }
     if ($chem === '/panel/shops/3/b2b/clients') { return [200, $D['riche']]; }
     if (preg_match('#^/panel/shops/3/b2b/clients/(\d+)/orders$#', $chem)) { return [200, [['id' => 91, 'pick_up_datetime' => '2026-11-24 12:00:00', 'total_value' => 118.3, 'description' => '14 lunchs'], ['id' => 88, 'pick_up_datetime' => '2026-11-19 12:00:00', 'total_value' => 101.4, 'description' => '12 lunchs'], ['id' => 85, 'pick_up_datetime' => '2026-11-17 12:00:00', 'total_value' => 164.0, 'description' => 'Réunion · 20 pers.']]]; }
@@ -463,6 +465,15 @@ function bancRep(string $m, string $p, ?array $b): array
     if (preg_match('#^/panel/shops/3/offices/(\d+)$#', $chem)) { return [200, ['offers' => [['id' => 1, 'name' => 'Lunch du vendredi', 'discount_percent' => 10, 'valid_to' => '2026-12-31']]]]; }
     return [404, ['description' => 'NOT_FOUND']];
 }
+/** Décision 20 de l'audit complet (05/12/2026) : chaque appel à TF Buddy et son compte, une ligne chacun dans banc-trace.jsonl
+ * (TMPDIR). La trace ne s'écrit que si le fichier existe : un script de capture le pose vide, puis l'efface. */
+function bancTrace(string $m, string $p, ?array $b, int $c): void
+{
+    if (!is_file(sys_get_temp_dir() . '/banc-trace.jsonl')) { return; }
+    $j = PanelApi::$jetonImpose;
+    $compte = $j === null ? 'cockpit (consultant)' : (str_ends_with($j, '.banc-magasin') ? 'magasin' : (str_ends_with($j, '.banc-client') ? 'client du webshop' : 'autre'));
+    file_put_contents(sys_get_temp_dir() . '/banc-trace.jsonl', json_encode(['compte' => $compte, 'm' => $m, 'p' => $p, 'corps' => $b, 'code' => $c], JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
+}
 final class PanelApi
 {
     public static ?string $jetonImpose = null;
@@ -472,8 +483,8 @@ final class PanelApi
     public static function get(string $p): mixed { [$c, $b] = bancRep('GET', $p, null); self::$lastError = $c >= 300 ? 'HTTP ' . $c : null; return $c >= 200 && $c < 300 ? $b : null; }
     public static function liste(mixed $r): array { return is_array($r) && is_array($r['data'] ?? null) ? $r['data'] : []; }
     public static function envoi(string $m, string $p, array $b): array { [$c, $r] = bancRep($m, $p, $b); self::$lastError = $c >= 300 ? 'HTTP ' . $c : null; return [$c >= 200 && $c < 300, $r]; }
-    public static function sondeGet(string $p, int $t = 12): array { [$c, $b] = bancRep('GET', $p, null); return ['code' => $c, 'corps' => $b, 'erreur' => null]; }
-    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { [$c, $r] = bancRep($m, $p, $b); return ['code' => $c, 'data' => $r, 'erreur' => null]; }
+    public static function sondeGet(string $p, int $t = 12): array { [$c, $b] = bancRep('GET', $p, null); bancTrace('GET', $p, null, $c); return ['code' => $c, 'corps' => $b, 'erreur' => null]; }
+    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { [$c, $r] = bancRep($m, $p, $b); bancTrace($m, $p, $b, $c); return ['code' => $c, 'data' => $r, 'erreur' => null]; }
     public static function jetonSonde(): ?string { return null; }
     // photoBase (lot 4, 04/12/2026) : l'hôte https des photos de TF Buddy, FICTIF ; les captures y répondent par une image.
     public static function config(): array { return ['base' => 'http://127.0.0.1:' . $_SERVER['SERVER_PORT'] . '/tfb-sim', 'photoBase' => 'https://photos.banc.test']; }

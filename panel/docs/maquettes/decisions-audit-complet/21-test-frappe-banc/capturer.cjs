@@ -11,11 +11,14 @@
  *     PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8770 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   puis, depuis la racine du dépôt (FRAPPE : le chemin du script proposé, par défaut panel/bin/frappe_banc.cjs) :
  *     BANC=http://127.0.0.1:8770 FRAPPE=<frappe_banc.cjs> node panel/docs/maquettes/decisions-audit-complet/21-test-frappe-banc/capturer.cjs
- * Images : avant.png, apres.png, planche.png ; les sorties brutes : sorties.json. */
+ * Images : avant.png, apres.png, planche.png ; les sorties brutes : sorties.json.
+ * Le code (05/12/2026, variante A codée : panel/bin/frappe_banc.cjs) : `ETAPE=code` → code.png (les deux passages du script
+ * codé, cadré comme apres.png) et sorties-code.json ; avant.png, apres.png et planche.png ne sont pas refaits. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process');
 const OUT = __dirname, RACINE = path.resolve(__dirname, '../../../../..'), BASE = process.env.BANC || 'http://127.0.0.1:8770';
 const FRAPPE = process.env.FRAPPE || path.join(RACINE, 'panel/bin/frappe_banc.cjs');
+const CODE = process.env.ETAPE === 'code';
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE)) { throw new Error('le banc est sur 127.0.0.1'); }
 const MORT = { HTTPS_PROXY: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9', ALL_PROXY: 'http://127.0.0.1:9' };
 
@@ -71,10 +74,20 @@ async function planche(b, r, sortie) {
   const auj = lancer('node', [FRAPPE, BASE]);
   const old = lancer('node', [FRAPPE, BASE], { ACHATS_JS: vieux });
   old.cmd = 'ACHATS_JS=<achats.js d’avant les correctifs> ' + old.cmd;
-  fs.writeFileSync(path.join(OUT, 'sorties.json'), JSON.stringify({ php: { cmd: php.cmd, code: php.code, garde, resume }, aujourdhui: auj, avantCorrectifs: old }, null, 1) + '\n');
+  fs.writeFileSync(path.join(OUT, CODE ? 'sorties-code.json' : 'sorties.json'), JSON.stringify({ php: { cmd: php.cmd, code: php.code, garde, resume }, aujourdhui: auj, avantCorrectifs: old }, null, 1) + '\n');
   console.log(auj.sortie + '\n---\n' + old.sortie);
 
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'] });
+  if (CODE) {
+    await terminal(b, 'code', 'Codé : panel/bin/frappe_banc.cjs, lancé à la main au banc', [
+      { note: 'Sur le code d’aujourd’hui (les correctifs du 05/12/2026 en place).', cmd: auj.cmd, code: auj.code, lignes: auj.sortie.split('\n') },
+      { note: 'Le même script, avec l’achats.js d’avant les correctifs : il retrouve les saisies perdues de l’audit (B4, B5).', cmd: old.cmd, code: old.code, lignes: old.sortie.split('\n') },
+    ]);
+    await b.close();
+    // Le contrôle : le code d'aujourd'hui garde tout (0), celui d'avant les correctifs perd des saisies (1).
+    if (auj.code !== 0 || old.code !== 1) { console.error('CONTRÔLE EN ÉCHEC : codes ' + auj.code + ' et ' + old.code + ' (attendus 0 et 1)'); process.exit(1); }
+    return;
+  }
   await terminal(b, 'avant', 'Aujourd’hui : la frappe n’est jouée par aucun test', [
     { note: 'Les tests d’Achats (lancés par le déploiement) : B4 et B5 y sont gardés par un motif cherché dans le texte d’achats.js, rien n’est tapé.', cmd: php.cmd, code: php.code, lignes: garde.concat(resume) },
     { note: 'Ce que ces deux lignes vérifient : un motif dans le texte (preg_match, str_contains). Le déploiement ajoute node --check (la syntaxe), rien de plus.', cmd: "grep -n \"verifie('B[45]\" panel/bin/tests_achats.php", code: 0, lignes: motifs },

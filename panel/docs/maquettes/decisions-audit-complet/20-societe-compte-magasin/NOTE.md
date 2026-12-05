@@ -1,5 +1,24 @@
 # 20 · Livraison › Bureaux : la société d'une demande, créée par le compte du magasin
 
+**Codé le 05/12/2026 : variante B** (`panel/src/bureaux_dev.php:361` `bdvSocieteMagasin`, `:339` `bdvSocieteListe`,
+`:328` `bdvSocieteDonnees`, l'appel à `:993` dans `wr_bureaux_dev_valider`, l'en-tête à `:19` ; le banc :
+`panel/docs/maquettes/clients-panel/banc/banc.php:441` `bancTrace`, `clients_sim.php:175` les routes B2B du point 19).
+
+- À la validation, après `tfaBonMagasin` : `tfaMagasin POST …/b2b/clients/vat-lookup`, puis
+  `tfaEcrireMagasin POST …/b2b/clients`, le seul `vat_number` dans les deux corps. Aucun compte du cockpit.
+- « Déjà là », les deux formes du panel : `already_added` (à la vue ou à la création, `data` ou la réponse elle-même,
+  comme `ApiClient::post`) et le refus `CLIENT_ALREADY_EXISTS`. Le numéro se lit dans la réponse, sinon dans la liste
+  des entreprises du magasin, là où le panel le lit (`GET …/b2b/clients`, `B2BClientRepository::getList` : `id`,
+  `tax_number`), au compte du magasin. Introuvable : 409 (« ajoutez-la dans Clients › Entreprises »), pas de bureau.
+- Les erreurs : sans réponse 504 « issue incertaine », jamais rejoué ni relu ; session expirée (`magasinExpire`, dès la
+  vue si elle rend 401) ; refus 403 (« …qui la refuse ici… ») ; autre 502 avec la raison de TF Buddy.
+- `bdvCreer` (questionnaire, saisie) : inchangé, `bdvSociete` et les comptes du cockpit.
+- `bancTrace` ne s'écrit que si `banc-trace.jsonl` existe (le script de capture le pose, puis l'efface).
+- Tests : `php panel/bin/tests_bureaux_dev.php` (20 vérifications « 20 : … », `:305`). Capture : `capturer.cjs code` →
+  `code.png` (quatre écritures, toutes « magasin »), `code-tiroir.png`, `code-ecran.png`, `requetes-code.json`.
+- Incertain : la forme réelle des réponses de TF Buddy (où est l'id, quel code porte `CLIENT_ALREADY_EXISTS`) n'est lue
+  que dans le code du panel ; rien n'est essayé contre le vrai TF Buddy.
+
 **Décision de Sam.** `| 20 | 6 | la société d'une demande de bureau créée par le compte du cockpit | oui : le compte du
 magasin seul, à la validation, une fois vérifié dans le code du panel TF Buddy que ce compte en a le droit ; le
 questionnaire public garde le compte du cockpit |`
