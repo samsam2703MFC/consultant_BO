@@ -585,3 +585,5 @@
 2026-12-05T07:45:21Z Recettes : renommer une matière d'après un plan (la crème n° 397 devient « Crème fraiche 40% », consultant/bin/adapter_sous_recette.php)
 2026-12-05T08:27:44Z recettes : l'Enrobage Rocher-Noisette sur les deux Bûche Praliné & Noisettes (plan)
 2026-12-05T08:50:52Z Assistant IA du dashboard : ombre légère à la couleur de l'humeur sous les pieds des agents, portrait +30 % et ombre un peu renforcée au survol (panel/public/dashboard)
+2026-12-05T09:11:52Z Assistant IA : le Spécialiste vente lit les offres (fonction, 4 questions, « à faire » des offres, outil offres_clients) ; boite_cron.sh pose son jeton s'il manque, l'horloge de la boîte démarre seule (panel/)
+2026-12-05T09:35:01Z Assistant IA du dashboard : le rapport de quatre agents au clic (offres, marketing, notes des contrôles, formations de produit) ; le Spécialiste vente suit aussi les bureaux, les entreprises, les commandes et la livraison (panel/src/assistant_rapports.php)

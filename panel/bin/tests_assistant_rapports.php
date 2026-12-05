@@ -39,10 +39,10 @@ verifie('les offres en cours, celles dont le jour est passé dites en rouge', $v
 verifie('les converties des 30 derniers jours et leur montant', $val($r, 'Converties en commande, 30 jours')['valeur'] === '1 sur 3' && str_contains($val($r, 'Converties en commande, 30 jours')['detail'], '638'), $j($r['lignes']));
 verifie('poste éteint : relancer les offres sans suite, convertir ou archiver les passées', array_column($r['aFaire'], 'faire') === ['Relancer les offres en cours', 'Convertir ou archiver les offres passées']
     && $r['aFaire'][0]['raison'] === "1\u{a0}offre sans suite depuis plus de 3 jours" && $r['aFaire'][0]['vue'] === 'offres' && $r['aFaire'][0]['bouton'] === 'Ouvrir les offres', $j($r['aFaire']));
-verifie('poste éteint : pas de ligne « à valider » ni « à appeler »', $val($r, 'Envois à valider') === null && $val($r, 'Clients à appeler') === null);
+verifie('poste éteint : pas de ligne « à valider » ni « à appeler »', $val($r, 'Messages à valider') === null && $val($r, 'Clients à appeler') === null);
 $r = agrVente($offres, ['mode' => 1, 'chiffres' => ['aValider' => 2, 'aAppeler' => 1, 'relances' => 3]], $now);
-verifie('poste allumé : ce qu’il a préparé attend le magasin, les relances sont les siennes', array_column($r['aFaire'], 'faire') === ['Valider les envois préparés', "Appeler 1\u{a0}client", 'Convertir ou archiver les offres passées']
-    && $val($r, 'Envois à valider')['valeur'] === '2' && $val($r, 'Envois à valider')['ton'] === 'mal' && $val($r, 'Relances prévues')['valeur'] === '3', $j($r));
+verifie('poste allumé : les comptes de ce qu’il a préparé ; valider et appeler restent les à-faire de la rangée (oaAFaire), pas répétés', array_column($r['aFaire'], 'faire') === ['Convertir ou archiver les offres passées']
+    && $val($r, 'Messages à valider')['valeur'] === '2' && $val($r, 'Messages à valider')['ton'] === 'mal' && $val($r, 'Clients à appeler')['valeur'] === '1' && $val($r, 'Relances prévues')['valeur'] === '3', $j($r));
 $r = agrVente([$offres[2]], null, $now);
 verifie('toutes les offres en cours sont passées : dit sans « dont »', $val($r, 'Offres en cours')['valeur'] === '1' && $val($r, 'Offres en cours')['detail'] === 'leur jour est passé', $j($r['lignes'][0]));
 $r = agrVente([], null, $now);

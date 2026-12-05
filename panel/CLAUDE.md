@@ -617,4 +617,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   magasin (n°, ce qui attend, depuis quand) ; les totaux du réseau, dont celles qui attendent depuis plus d'un jour. Sans la
   boîte, rien n'est envoyé ni planifié, et ni texte, ni e-mail, ni téléphone n'en sort. La fiche du poste de Troop
   (`trooper/src/formation_postes.php`) la cite : ce qu'il sait faire, un point de contrôle, la section 5 de son rapport.
+  **Dans l'Assistant IA** (05/12/2026, Sam : « décide au mieux, mais la concurrence est un point important de la gestion
+  commerciale » ; `docs/maquettes/assistant-offres`, section « Code ») :
+  - Sa fonction devient « Panier, rayons, offres aux clients » (puis, le même jour, « Offres, bureaux, livraison, panier » :
+    son rapport suit aussi les bureaux et la livraison, voir « Le rapport d'un agent »). Il a quatre questions toutes prêtes sur une rangée :
+    « Où en sont mes offres ? » d'abord, puis celle de la concurrence, gardée.
+  - Ses « à faire » des offres (`oaAFaire`, par règles, à partir de `oaLire`) passent en tête, avant ceux de Troop.
+  - Son moteur a l'outil `offres_clients` (`oaOutil`, ajouté à la FIN de `amOutils`). Il est en lecture seule et
+    n'envoie, ne relance et ne convertit jamais rien. Il ne lit ni e-mail, ni téléphone, ni texte de message.
+  - **L'horloge démarre seule** : `bin/boite_cron.sh` pose le jeton `boiteJeton` s'il manque. Avant cela, l'horloge
+    s'arrêtait sans jeton, et le jeton ne naissait qu'avec un magasin (le 05/12/2026 : `allumes: 0`, `horloge: null`).
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).

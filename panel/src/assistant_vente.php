@@ -37,6 +37,8 @@ const AIV_QUESTIONS = [
     ],
     'groupes' => [
         ['Les prix', ['Où suis-je plus cher que mes concurrents ?', 'Quel prix adapter sur la viennoiserie ?', 'Mon croissant face aux boulangeries proches ?']],
+        // Les offres aux clients (05/12/2026, l'outil offres_clients de src/offres_agent.php).
+        ['Les offres', ['Où en sont mes offres ?', 'Quelles offres attendent une réponse ?', 'Combien de mes offres deviennent des commandes ?']],
         ['Les bundles', ['Quel bundle pour le petit-déjeuner ?', 'Quel bundle pour faire découvrir mes points faibles ?', 'Mes bundles en cours marchent-ils ?']],
         ['Les ventes', ['Qu’est-ce que je vends le plus le matin ?', 'Quels produits portent mon panier ?', 'Comment ont évolué mes samedis sur un an ?']],
         // Les objectifs 2026 (18/11/2026, src/coach_objectifs.php) : food cost, personnel, clients scannés, menus.

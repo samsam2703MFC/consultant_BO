@@ -98,7 +98,8 @@ function agrLire(string $fonction, array $get): ?array
 /**
  * $offres : la liste du magasin (ocNormaliser : etat cours | conv | arch, cree, jour) ; $suivi : oaLire (mode, chiffres)
  * ou null ; $now : l'heure. Éteint, le poste ne relance rien : les offres laissées sans suite sont à relancer par le
- * magasin ; allumé, ce qui attend le magasin est ce qu'il a préparé (à valider) et les clients à appeler.
+ * magasin ; allumé, ce qui attend le magasin est ce qu'il a préparé (à valider) et les clients à appeler : le rapport en
+ * donne les comptes, les à-faire sont ceux d'oaAFaire dans la rangée.
  */
 function agrVente(?array $offres, ?array $suivi, int $now): array
 {
@@ -125,7 +126,7 @@ function agrVente(?array $offres, ?array $suivi, int $now): array
         $passees > 0 ? ($passees === count($cours) ? 'leur jour est passé' : 'dont ' . $passees . ' au jour passé') : ($vieilles > 0 ? 'dont ' . $vieilles . ' sans suite depuis plus de ' . AGR_OFFRE_VIEILLE . ' jours' : ''),
         $passees > 0 ? 'mal' : '', 'offres', 'Ouvrir les offres')];
     if ($mode > 0) {
-        $L[] = agrLigne('Envois à valider', (string) $aValider, $aValider > 0 ? 'préparés, ils attendent votre « Envoyer »' : '', $aValider > 0 ? 'mal' : '', 'offres', 'Ouvrir les offres');
+        $L[] = agrLigne('Messages à valider', (string) $aValider, $aValider > 0 ? 'écrits, ils attendent votre accord' : '', $aValider > 0 ? 'mal' : '', 'offres', 'Ouvrir les offres');
         $L[] = agrLigne('Clients à appeler', (string) $aAppeler, $aAppeler > 0 ? '2 relances sans réponse' : '', $aAppeler > 0 ? 'mal' : '', 'offres', 'Ouvrir les offres');
         $L[] = agrLigne('Relances prévues', (string) (int) ($ch['relances'] ?? 0), '', '', 'offres', 'Ouvrir les offres');
     }
@@ -134,8 +135,8 @@ function agrVente(?array $offres, ?array $suivi, int $now): array
 
     $F = [];
     $f = static fn (string $faire, string $raison) => ['faire' => $faire, 'raison' => $raison, 'vue' => 'offres', 'bouton' => 'Ouvrir les offres'];
-    if ($aValider > 0) { $F[] = $f('Valider les envois préparés', agrCompte($aValider, 'offre') . ($aValider > 1 ? ' attendent' : ' attend') . ' votre « Envoyer »'); }
-    if ($aAppeler > 0) { $F[] = $f('Appeler ' . agrCompte($aAppeler, 'client'), '2 relances sans réponse'); }
+    // « Valider les messages préparés » et « Appeler les clients » sont déjà en tête des à-faire de l'agent dans la rangée
+    // (oaAFaire, offres_agent.php, le même 05/12/2026) : le rapport ne les répète pas, il en donne les comptes.
     if ($mode === 0 && $vieilles > 0) { $F[] = $f('Relancer les offres en cours', agrCompte($vieilles, 'offre') . ' sans suite depuis plus de ' . AGR_OFFRE_VIEILLE . ' jours'); }
     if ($passees > 0) { $F[] = $f('Convertir ou archiver les offres passées', agrCompte($passees, 'offre') . ' en cours dont le jour est passé'); }
     return ['lignes' => $L, 'aFaire' => $F];
