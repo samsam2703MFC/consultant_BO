@@ -126,49 +126,53 @@ les 39 pages du rail et leurs onglets, sans erreur de script.
 - **Les frais** s'ajoutent avec le compte du magasin, plus avec celui du cockpit.
 - **Un compte TF Buddy d'un autre magasin est refusé** dès la connexion.
 
-### À décider
+### Les décisions de Sam (05/12/2026)
 
-| Part | Point | Proposition |
-|---|---|---|
-| 1 | A4, P&L du jour avant la fermeture | l'écrire « provisoire », frais au prorata des heures d'ouverture écoulées |
-| 1 | A5, `/production` sans magasin (siège) | le dernier magasin choisi sur le poste, sinon la liste |
-| 1 | A6, un seul CA sur l'Opérationnel | une seule lecture pour toutes les cartes, avec son heure |
-| 1 | commande du webshop payée en ligne dite « remise » | une lecture réelle d'une telle commande, puis la règle |
-| 2 | rechute d'une maladie dans les 14 jours | demander « même maladie ? », compte à confirmer par le secrétariat social |
-| 2 | A1, taux horaire dans Nouvelle personne | enchaîner le PATCH du taux après la création |
-| 3 | reste de B1 : Année, série des semaines, Analyse | le Z par mois pour l'Année ; la moisson regrave les jours sans Z |
-| 3 | Efficacité : CA après corrections, ailleurs avant | choisir l'un des deux |
-| 3 | A2, dire la source du CA sous le chiffre | seulement quand un jour reste sans Z |
-| 3 | A4, un lecteur de montants commun | garder les trois lecteurs, identiques et testés |
-| 3 | A5, « pages de TF Buddy telles quelles » | un en-tête `X-Document: tel-quel` |
-| 4 | A6, note de crédit composée pour un prix | une ligne par écart de total |
-| 4 | A7, entier pour une pièce non divisible | la règle des commandes, une fois TF Buddy d'accord |
-| 4 | A9, langue de la facture selon le client | la langue de la fiche par défaut, si TF Buddy la porte |
-| 4 | reste d'A2 : noms de fichier des Produits et de la Production | la même règle, `_TF-Buddy` |
-| 4 | D2, émojis et « ⌀ » des libellés de TF Buddy | les retirer à la composition, « diam. » |
-| 4 | D2, pied du document 23 | Helvetica dans le rapport du mois, Gotham seul |
-| 5 | A1, le CA HT de TF Buddy (`sales_net`) | le préférer quand il est là ; les marges baissent |
-| 5 | A5, écart invraisemblable des Prix comparés | au-delà de ±50 % : « unité à vérifier » |
-| 5 | reste d'A2, vente sous le coût de recette | une case à cocher avant « Adapter » |
-| 5 | reste d'A3, comptage dix fois le stock attendu | le dire dans la case à cocher |
-| 6 | A5, aucune tournée publiée pour Gosselies | les publier dans TF Buddy (pas du code) |
-| 6 | A8, le banc garde toutes les écritures | une passe sur le banc |
-| 6 | la société d'une demande créée par le compte du cockpit | le compte du magasin seul, une fois TF Buddy vérifié |
-| 7 | A2, un test d'écran de la frappe | un script lancé à la main, hors CI |
-| 8 | D6, « Á EMPORTER » dans le logo | le bon fichier du logo |
-| 8 | A1, le cockpit en https | certificat et redirection sur le serveur |
-| 8 | A3, QR : la réputation d'un seul magasin | une lecture de la fiche Google du seul magasin |
-| 8 | A7, conflit de version | relire la version de TF Buddy en gardant la saisie |
-| 9 | D13, 422 couleurs et 44 ombres en dur de `dashboard.css` | un lot à part, page par page |
-| 9 | A3, plafond du prix d'un produit composé | un avertissement au-delà de 100 €, sans refus |
-| 9 | A5, « Déposer » au coffre sur le téléphone | le garder (photo d'un document) |
-| 9 | D6, compteur du carré des vidéos retiré | à valider ; sinon un point de 8 px |
-| 9 | D10, encre crème des couvertures sans jeton | un jeton `--catalogue-encre` |
+Sam : « prends point par point et je dis oui ou non ». Chaque point accepté a son avant / après avant d'être codé :
+`../maquettes/decisions-audit-complet/<NN>-<sujet>/` (`NOTE.md`, `avant.png`, `apres.png`, `planche.png`).
 
-À confirmer aussi : le plancher d'un prix (la moitié du prix en caisse, part 5) ; un jeton qui ne dit pas son magasin
-est refusé (part 9, à surveiller en ligne) ; les comptes de plusieurs magasins (`/panel/auth/switch-shop` du panel, pas
-encore utilisé) ; `.filter.is-on` en aplat bordeaux contre le §2 du design system (liseré) ; les filtres des Tâches
-encore teintés.
+| N° | Part | Point | Décision de Sam |
+|---|---|---|---|
+| 01 | 1 | A4, P&L du jour avant la fermeture | oui : « provisoire » jusqu'à la fermeture, frais au prorata des heures d'ouverture écoulées |
+| 02 | 1 | A5, `/production` sans magasin (siège) | oui : le dernier magasin choisi sur le poste, sinon la liste |
+| 03 | 1 | A6, un seul CA sur l'Opérationnel | oui : une lecture pour toutes les cartes, avec son heure |
+| 04 | 1 | commande du webshop payée en ligne dite « remise » | oui : lire une vraie commande (lecture seule), puis adapter la règle |
+| 05 | 2 | rechute d'une maladie dans les 14 jours | oui : demander « même maladie ? » ; le compte des jours reste à confirmer par le secrétariat social |
+| 06 | 2 | A1, taux horaire dans Nouvelle personne | oui : un champ facultatif, écrit juste après la création, compte du magasin |
+| 07 | 3 | reste de B1 : Année, série des semaines | oui : l'Année au Z de chaque mois, la série des semaines aussi (la moisson de nuit regrave les jours sans Z) ; l'Analyse reste à part |
+| 08 | 3 | Efficacité | oui : au CA du rapport de caisse, comme ailleurs |
+| 09 | 3 | A2, dire la source du CA | oui : une ligne grise, seulement quand un jour reste sans Z |
+| — | 3 | A4, un lecteur de montants commun | non : les trois lecteurs restent |
+| 10 | 3 | A5, « pages de TF Buddy telles quelles » | oui |
+| 11 | 4 | A6, note de crédit composée pour un prix | oui (ne s'essaie qu'au banc) |
+| — | 4 | A7, entier pour une pièce non divisible | attendre TF Buddy (question ajoutée ci-dessous) |
+| — | 4 | A9, langue de la facture selon le client | demander à TF Buddy une langue sur la fiche du client |
+| 12 | 4 | reste d'A2 : noms de fichier des Produits et de la Production | oui : la même règle, `_TF-Buddy` |
+| 13 | 4 | D2, émojis et « ⌀ » des libellés de TF Buddy | oui : retirés à la composition, « diam. » |
+| 14 | 4 | D2, pied des « Factures reportées » | Gotham partout |
+| 15 | 5 | A1, le CA HT de TF Buddy (`sales_net`) dans l'Analyse | oui |
+| 16 | 5 | A5, écart invraisemblable des Prix comparés | oui : au-delà de ±50 %, « unité à vérifier », et deux moyennes |
+| 17 | 5 | reste d'A2, prix sous le coût de recette | oui : « marge négative : −X € par pièce » et une case à cocher avant « Adapter » |
+| 18 | 5 | reste d'A3, comptage dix fois le stock attendu | oui : la case dit le nombre et l'écart |
+| — | 5 | le plancher d'un prix (la moitié du prix en caisse) | gardé |
+| — | 6 | A5, aucune tournée publiée pour Gosselies | Sam les publie dans TF Buddy |
+| 19 | 6 | A8, le banc garde toutes les écritures des clients et des offres | oui |
+| 20 | 6 | la société d'une demande de bureau créée par le compte du cockpit | oui : le compte du magasin seul, à la validation, une fois vérifié dans le code du panel TF Buddy que ce compte en a le droit ; le questionnaire public garde le compte du cockpit |
+| 21 | 7 | A2, un test d'écran de la frappe | oui : un script lancé à la main au banc, hors des tests du déploiement |
+| — | 8 | D6, « Á EMPORTER » dans le logo | Sam envoie le bon fichier (PNG 708 × 121, fond transparent) |
+| — | 8 | A1, le cockpit en https | Sam donne un nom de domaine ; certificat et redirection préparés, activés à son accord |
+| 22 | 8 | A3, QR : la réputation d'un seul magasin | oui |
+| 23 | 8 | A7, conflit de version dans la Boutique | oui : « Relire la version de TF Buddy », la saisie gardée, les champs changés en couleur |
+| 24 | 9 | D13, 422 couleurs et 44 ombres en dur de `dashboard.css` | oui : un lot à part, page par page, captures avant / après |
+| 25 | 9 | A3, plafond du prix d'un produit composé | avertir au-delà de 100 €, sans refuser |
+| — | 9 | A5, « Déposer » au coffre sur le téléphone | gardé : exception voulue (la photo d'un document), écrite dans `panel/CLAUDE.md` |
+| — | 9 | D6, carré des vidéos sans compteur | validé |
+| 26 | 9 | D10, encre crème des couvertures | oui : un jeton |
+| 27 | DS | le filtre choisi (`.filter.is-on`) | le liseré partout (bordure bordeaux, fond à peine teinté), plus d'aplat ; avant / après sur une page d'abord ; les filtres des Tâches suivent |
+
+Reste à demander : les comptes de plusieurs magasins (`/panel/auth/switch-shop` du panel, pas utilisé ; depuis ce lot,
+le compte d'un autre magasin est refusé à la connexion). À surveiller en ligne : un jeton qui ne dit pas son magasin est
+refusé (part 9).
 
 ### À dire à TF Buddy et au Marketing
 
@@ -182,6 +186,9 @@ encore teintés.
 - L'écart moyen du benchmark compte des relevés à une autre unité (au kilo contre la pièce).
 - Une valeur livrée dans la liste des commandes livrées ; `document_type` / `document_number` à confirmer.
 - Une commande du webshop payée en ligne porte-t-elle un `id_transaction` avant d'être remise ?
+- Une correction de vente accepte-t-elle une quantité décimale pour une pièce non divisible ? (décision de Sam du
+  05/12/2026 : la règle de l'entier attend la réponse.)
+- Une langue sur la fiche du client, pour choisir celle de sa facture (FR / NL / EN).
 - Au Marketing : les produits du bon de commande (`catalogue-products?direct=1`) mettent 22 à 25 s.
 
 ### Hors de l'audit, vu en passant
