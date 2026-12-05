@@ -1,5 +1,37 @@
 # 22 · Marketing › QR codes : la réputation d'un seul magasin
 
+**Codé le 05/12/2026 : tel que proposé, et le rail aussi (Sam : « 22 ok », puis « ok » pour la « Note Google » du rail).**
+- La fiche d'un magasin : `reputationFiche()` (`shared/src/endpoints.php:8337`), deux lectures, aucune écriture ; la cible
+  du réseau : `reputationCible()` (`:8323`, la même règle qu'avant, sortie d'`ep_reputation()` `:8219` qui l'appelle).
+- La page des QR codes : `ep_dashboard_qr_codes()` (`panel/src/qr_magasin.php:60`) appelle `reputationFiche($shop)`
+  (`:65`). Réponse identique à l'octet (magasins 2, 3, 4, 5, 99 sur la base de TEST : `mesure-code.json`), 21 → 4 requêtes
+  (3 en ligne), 5 → 0 écritures ; `code.png` est identique à l'octet à `page-avant.png`.
+- **Deux écarts du prototype, corrigés pour garder la réponse d'avant** : (1) la fiche se lit AVANT le magasin : avec le
+  prototype, tables de réputation absentes et magasin inconnu donnaient « pas dans la liste des magasins ouverts » au lieu
+  de « Les tables de réputation sont absentes » ; (2) le numéro se compare en chaîne : `?shop=03` trouvait le magasin 3
+  dans `shops` (colonne d'entiers), alors qu'`ep_reputation()` ne le trouve pas. Les deux sont testés.
+- Le rail : `GET /dashboard/marketing/note-google?shop=` (`ep_dashboard_note_google()`, `panel/src/qr_magasin.php:88` ;
+  aiguillée par `dmRoute`, `panel/src/dashboard_marketing.php:219`) rend ce que la carte affiche, rien d'autre :
+  `{note, avis, cible}` (`{indispo, raison, …}` si les tables manquent). La carte n'affiche pas de lien : la route n'en
+  rend pas. Sous `/dashboard` : la garde vérifie le magasin de la session, la route exige `shop` (400 sinon).
+  `dashboard.js` : `cleNoteG()` / `cheminNoteG()` (`:180`), l'appel du rail (`:192`), `railGoogle()` (`:8517`). 21 → 4
+  requêtes (3 en ligne : la fiche, le magasin, la cible), 5 → 0 écritures, sur chaque page du dashboard.
+- Le rendu du rail : `rail-avant.png` (commit 4b0bcbd6e, par `/marketing/avis`) et `rail-code.png` sont identiques à
+  l'octet ; le HTML de la carte est le même pour les magasins 3 (une fiche), 5 (sans fiche) et 99 (pas ouvert) : `rail.json`.
+- `GET /marketing/avis` (`ep_reputation`) reste telle quelle pour le Marketing, le siège et Trooper ; un onglet du
+  dashboard ouvert avant la mise en ligne continue donc de lire sa note par elle.
+- Tests : `php panel/bin/tests_qr_codes.php` (94 : le vrai `reputationFiche` sur une base en mémoire qui note chaque
+  requête ; la route d'avant y est gardée pour la comparaison à l'octet) ; `php shared/bin/tests_acces_magasin.php`
+  (40, dont 3 neufs : la note de son magasin passe, celle d'un autre 403, `/marketing/avis` 403).
+- `ETAPE=code` de `capturer.cjs` refait la mesure, `code.png`, `rail-code.png` et les comparaisons ; `mesurer.php` porte
+  maintenant la route d'avant (le prototype est dans le code servi). Les mocks des vidéos servent la nouvelle route
+  (`panel/tools/videos/mocks/00_commun.js:24`) ; l'ancien banc de la maquette des QR aussi (`qr-codes-marketing/banc_qr.php`).
+- **Incertain, à dire à Sam** : en mode d'accès « console » (connexion exigée ; en ligne c'est « ouvert » depuis le
+  13/11/2026), `/marketing/avis` est refusée aux sessions de magasin (403) : leur carte « Note Google » affichait ce refus.
+  Avec la route sous `/dashboard`, elle affichera leur note. En mode « ouvert », rien ne change à l'écran.
+- Incertain aussi : le temps en ligne n'est toujours pas mesuré (aucun appel réel) ; au site assemblé, `Server-Timing`
+  donne `calcul` 1,4 ms pour la note du rail. `shops` manque dans la base de TEST (le repli `ceo_shop` a répondu).
+
 **Décision de Sam.** `| 22 | 8 | A3, QR : la réputation d'un seul magasin | oui |`
 
 **Aujourd'hui.** `ep_dashboard_qr_codes()` (`panel/src/qr_magasin.php:55`) appelle `ep_reputation()`

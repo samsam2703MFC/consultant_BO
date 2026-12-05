@@ -178,6 +178,10 @@
    * hors clients pro) — la clé porte donc le magasin. */
   function clePerf() { return 'perf|' + annee() + '|' + S.shop; }
   function cheminPerf() { return '/stores/perf?granularite=mois&annees=' + (annee() - 1) + ',' + annee() + '&pro=' + encodeURIComponent(S.shop); }
+  /** La « Note Google » du rail (05/12/2026, décision 22) : la fiche de CE magasin (/dashboard/marketing/note-google), plus
+   * la réputation de tout le réseau (/marketing/avis, restée au Marketing) — la clé porte donc le magasin. */
+  function cleNoteG() { return 'noteG|' + S.shop; }
+  function cheminNoteG() { return '/dashboard/marketing/note-google?shop=' + encodeURIComponent(S.shop); }
   function charger(force) {
     // La revue du soir (08/11/2026) : l'état de la revue du jour, pour le bouton — une lecture légère, sans sonde.
     if (!EMBED && !EMBED_PM) { lireAux(cleRVL(), cheminRVL(), force); }
@@ -188,7 +192,7 @@
     // Le dossier de formation (22/11/2026) : ce qu'il reste à faire, sur le bouton abricot ; ses nouveautés, sur le rail.
     if (!EMBED && !EMBED_PM) { lireAux('fc|' + S.shop, '/formation/continue/magasin?shop=' + encodeURIComponent(S.shop), force); }
     // Le rail du bureau (15/11/2026) : l'objectif du jour et la note Google, en haut du rail, sur tous les onglets.
-    if (avecRail()) { lireAux('jourM|' + S.date, '/exploitation/jour?date=' + S.date, force); lireAux('avis', '/marketing/avis', force); lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force); lireAux('meta', '/meta', force); }
+    if (avecRail()) { lireAux('jourM|' + S.date, '/exploitation/jour?date=' + S.date, force); lireAux(cleNoteG(), cheminNoteG(), force); lireAux('valo|' + S.shop, '/ventes/mensuel?shop=' + encodeURIComponent(S.shop) + '&mois=30&fc=3', force); lireAux('meta', '/meta', force); }
     // Le plan d'action n'est pas une période : le module des visites lit lui-même.
     if (S.vue === 'actions' || S.vue === 'campagne') { rendre(); return; }
     // Mon catalogue (14/11/2026) : le module lit lui-même ses catalogues, relayés au Marketing (catalogue.js).
@@ -8197,7 +8201,8 @@
    * du design system commun, global.css) et à une barre du haut. Le contenu des onglets ne change pas.
    * - le rail : les mêmes onglets, dans le même ordre, rangés en groupes ; le plan d'action et la campagne (des vues du
    *   dashboard qui n'avaient pas d'onglet) ; en haut, l'objectif du jour (/exploitation/jour, la lecture jourM de la
-   *   page ; le trait : la projection de fin de journée) et la note Google (/marketing/avis, face à la cible du réseau) ;
+   *   page ; le trait : la projection de fin de journée) et la note Google (/dashboard/marketing/note-google, la fiche du
+   *   magasin seul depuis le 05/12/2026, face à la cible du réseau) ;
    *   pas de lien vers le cockpit (« Cockpit › Résultat », retiré le 15/11/2026) ;
    * - la barre du haut : le magasin et l'onglet, la date, « Relire », puis la valeur en vignette, le coach (l'assistant) et
    *   la revue du soir, deux avatars de même taille et de même forme. */
@@ -8583,13 +8588,13 @@
       <div class="db-rech"><i class="${pct >= 100 ? 'ok' : 'att'}" style="width:${Math.min(100, pct).toFixed(1)}%"></i>${proj != null ? `<b style="left:${Math.min(100, proj).toFixed(1)}%${proj >= 100 ? ';margin-left:-2px' : ''}"></b>` : ''}</div>
       <div class="s">${fE(m.ca || 0)}${proj != null ? ' · trait : projection ' + fE(m.projection) : ''}</div></button>`;
   }
-  /** La note Google de la fiche du magasin, sur l'échelle 4,0 → 5,0, le trait à la cible du réseau. */
+  /** La note Google de la fiche du magasin, sur l'échelle 4,0 → 5,0, le trait à la cible du réseau. La lecture :
+   * {note, avis, cible} pour ce magasin (cleNoteG) ; la carte dit les mêmes choses qu'avec la réputation du réseau. */
   function railGoogle() {
-    const D = S.aux.avis;
-    if (!D) { return `<div class="db-rcarte"><div class="k">Note Google<em>${S.err.avis ? '' : 'lecture…'}</em></div>${S.err.avis ? `<div class="s">${esc(S.err.avis)}</div>` : ''}</div>`; }
-    const m = (D.magasins || []).find(x => String(x.id) === String(S.shop));
-    if (!m || m.note == null) { return `<div class="db-rcarte"><div class="k">Note Google</div><div class="s">${D.indispo ? esc(D.raison || 'réputation indisponible') : 'pas de fiche Google raccordée'}</div></div>`; }
-    const cible = D.cible, pos = v => Math.max(0, Math.min(100, (v - 4) * 100)), plein = Math.round(m.note - 0.4);
+    const cle = cleNoteG(), m = S.aux[cle];
+    if (!m) { return `<div class="db-rcarte"><div class="k">Note Google<em>${S.err[cle] ? '' : 'lecture…'}</em></div>${S.err[cle] ? `<div class="s">${esc(S.err[cle])}</div>` : ''}</div>`; }
+    if (m.note == null) { return `<div class="db-rcarte"><div class="k">Note Google</div><div class="s">${m.indispo ? esc(m.raison || 'réputation indisponible') : 'pas de fiche Google raccordée'}</div></div>`; }
+    const cible = m.cible, pos = v => Math.max(0, Math.min(100, (v - 4) * 100)), plein = Math.round(m.note - 0.4);
     const et = [1, 2, 3, 4, 5].map(i => `<svg viewBox="0 0 24 24" class="${i <= plein ? 'on' : ''}" aria-hidden="true"><path d="${RAIL_ICO.etoile}"/></svg>`).join('');
     return `<div class="db-rcarte"><div class="k">Note Google<em>${fN(m.avis || 0)} avis</em></div><div class="v">${nf(m.note, 1)}<span class="db-retoiles">${et}</span>${cible != null ? `<small>cible ${nf(cible, 1)}</small>` : ''}</div>
       <div class="db-rech"><i class="${cible == null || m.note >= cible ? 'ok' : 'att'}" style="width:${pos(m.note)}%"></i>${cible != null ? `<b style="left:${pos(cible)}%"></b>` : ''}</div></div>`;

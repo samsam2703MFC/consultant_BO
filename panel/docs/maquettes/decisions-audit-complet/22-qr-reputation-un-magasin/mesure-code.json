@@ -1,0 +1,139 @@
+{
+ "base": "cockpit_test_q2",
+ "magasin": "3",
+ "tours": 200,
+ "magasinsOuverts": 4,
+ "avis": 90,
+ "identique": true,
+ "cas": {
+  "2": true,
+  "3": true,
+  "4": true,
+  "5": true,
+  "99": true
+ },
+ "avant": {
+  "reponse": {
+   "magasin": {
+    "id": "3",
+    "nom": "L’Atelier by Exempleville",
+    "ville": "Exempleville"
+   },
+   "webshop": {
+    "url": "https://webshop.atelierby.be/?shop=3"
+   },
+   "google": {
+    "maps": "https://maps.google.com/?cid=1234567890123456789",
+    "avis": "https://search.google.com/local/writereview?placeid=ChIJbancFictif0000000003",
+    "note": 4.6,
+    "nbAvis": 128
+   },
+   "raison": null
+  },
+  "requetes": [
+   "SELECT value FROM ceo_app_setting WHERE `key` = ?",
+   "SELECT * FROM mar_avis_fiche",
+   "SELECT id, name, city, zone, region FROM shops WHERE active = 1 ORDER BY name",
+   "SELECT id, name, zone FROM ceo_shop WHERE status = 'Ouvert' ORDER BY name",
+   "SELECT shop_id, rating, COUNT(*) n FROM mar_avis WHERE shop_id IN (?,?,?,?) GROUP BY shop_id, rating",
+   "SELECT * FROM mar_avis WHERE shop_id = ? ORDER BY reviewed_at DESC, id DESC LIMIT 5",
+   "SELECT * FROM mar_avis WHERE shop_id = ? ORDER BY reviewed_at DESC, id DESC LIMIT 5",
+   "SELECT * FROM mar_avis WHERE shop_id = ? ORDER BY reviewed_at DESC, id DESC LIMIT 5",
+   "SELECT * FROM mar_avis WHERE shop_id = ? ORDER BY reviewed_at DESC, id DESC LIMIT 5",
+   "SELECT value FROM ceo_app_setting WHERE `key` = ?",
+   "SELECT cle, valeur FROM erp_cles WHERE portail IN (?, ?, ?, ?)",
+   "CREATE TABLE IF NOT EXISTS ceo_connecteur (code VARCHAR(40) PRIMARY KEY,label VARCHAR(80) NOT NULL,last_run_at DATETIME NULL,last_ok_at DATETIME NULL,last_error VARCHAR(400) NULL,last_error_at DATETIME NULL,runs INT NOT NULL DEFAULT 0,items INT NOT NULL DEFAULT 0,detail VARCHAR(400) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+   "INSERT INTO ceo_connecteur (code, label) VALUES (?, ?) ON DUPLICATE KEY UPDATE label = VALUES(label)",
+   "INSERT INTO ceo_connecteur (code, label) VALUES (?, ?) ON DUPLICATE KEY UPDATE label = VALUES(label)",
+   "INSERT INTO ceo_connecteur (code, label) VALUES (?, ?) ON DUPLICATE KEY UPDATE label = VALUES(label)",
+   "INSERT INTO ceo_connecteur (code, label) VALUES (?, ?) ON DUPLICATE KEY UPDATE label = VALUES(label)",
+   "SELECT * FROM ceo_connecteur",
+   "SELECT value FROM ceo_app_setting WHERE `key` = ?",
+   "SELECT value FROM ceo_app_setting WHERE `key` = ?",
+   "SELECT value FROM ceo_app_setting WHERE `key` = ?",
+   "SELECT value FROM ceo_app_setting WHERE `key` = ?"
+  ],
+  "ms": 2.83
+ },
+ "apres": {
+  "reponse": {
+   "magasin": {
+    "id": "3",
+    "nom": "L’Atelier by Exempleville",
+    "ville": "Exempleville"
+   },
+   "webshop": {
+    "url": "https://webshop.atelierby.be/?shop=3"
+   },
+   "google": {
+    "maps": "https://maps.google.com/?cid=1234567890123456789",
+    "avis": "https://search.google.com/local/writereview?placeid=ChIJbancFictif0000000003",
+    "note": 4.6,
+    "nbAvis": 128
+   },
+   "raison": null
+  },
+  "requetes": [
+   "SELECT * FROM mar_avis_fiche WHERE shop_id = ?",
+   "SELECT id, name, city, zone, region FROM shops WHERE active = 1 AND id = ?",
+   "SELECT id, name, zone FROM ceo_shop WHERE status = 'Ouvert' AND id = ?",
+   "SELECT cle, valeur FROM erp_cles WHERE portail IN (?, ?, ?, ?)"
+  ],
+  "ms": 0.41
+ },
+ "rail": {
+  "identique": true,
+  "cas": {
+   "2": true,
+   "3": true,
+   "4": true,
+   "5": true,
+   "99": true
+  },
+  "avant": {
+   "reponse": {
+    "note": 4.6,
+    "avis": 128,
+    "cible": 4.5
+   },
+   "requetes": [
+    "SELECT value FROM ceo_app_setting WHERE `key` = ?",
+    "SELECT * FROM mar_avis_fiche",
+    "SELECT id, name, city, zone, region FROM shops WHERE active = 1 ORDER BY name",
+    "SELECT id, name, zone FROM ceo_shop WHERE status = 'Ouvert' ORDER BY name",
+    "SELECT shop_id, rating, COUNT(*) n FROM mar_avis WHERE shop_id IN (?,?,?,?) GROUP BY shop_id, rating",
+    "SELECT * FROM mar_avis WHERE shop_id = ? ORDER BY reviewed_at DESC, id DESC LIMIT 5",
+    "SELECT * FROM mar_avis WHERE shop_id = ? ORDER BY reviewed_at DESC, id DESC LIMIT 5",
+    "SELECT * FROM mar_avis WHERE shop_id = ? ORDER BY reviewed_at DESC, id DESC LIMIT 5",
+    "SELECT * FROM mar_avis WHERE shop_id = ? ORDER BY reviewed_at DESC, id DESC LIMIT 5",
+    "SELECT value FROM ceo_app_setting WHERE `key` = ?",
+    "SELECT cle, valeur FROM erp_cles WHERE portail IN (?, ?, ?, ?)",
+    "CREATE TABLE IF NOT EXISTS ceo_connecteur (code VARCHAR(40) PRIMARY KEY,label VARCHAR(80) NOT NULL,last_run_at DATETIME NULL,last_ok_at DATETIME NULL,last_error VARCHAR(400) NULL,last_error_at DATETIME NULL,runs INT NOT NULL DEFAULT 0,items INT NOT NULL DEFAULT 0,detail VARCHAR(400) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+    "INSERT INTO ceo_connecteur (code, label) VALUES (?, ?) ON DUPLICATE KEY UPDATE label = VALUES(label)",
+    "INSERT INTO ceo_connecteur (code, label) VALUES (?, ?) ON DUPLICATE KEY UPDATE label = VALUES(label)",
+    "INSERT INTO ceo_connecteur (code, label) VALUES (?, ?) ON DUPLICATE KEY UPDATE label = VALUES(label)",
+    "INSERT INTO ceo_connecteur (code, label) VALUES (?, ?) ON DUPLICATE KEY UPDATE label = VALUES(label)",
+    "SELECT * FROM ceo_connecteur",
+    "SELECT value FROM ceo_app_setting WHERE `key` = ?",
+    "SELECT value FROM ceo_app_setting WHERE `key` = ?",
+    "SELECT value FROM ceo_app_setting WHERE `key` = ?",
+    "SELECT value FROM ceo_app_setting WHERE `key` = ?"
+   ],
+   "ms": 2.99
+  },
+  "apres": {
+   "reponse": {
+    "note": 4.6,
+    "avis": 128,
+    "cible": 4.5
+   },
+   "requetes": [
+    "SELECT * FROM mar_avis_fiche WHERE shop_id = ?",
+    "SELECT id, name, city, zone, region FROM shops WHERE active = 1 AND id = ?",
+    "SELECT id, name, zone FROM ceo_shop WHERE status = 'Ouvert' AND id = ?",
+    "SELECT value FROM ceo_app_setting WHERE `key` = ?"
+   ],
+   "ms": 0.48
+  }
+ }
+}

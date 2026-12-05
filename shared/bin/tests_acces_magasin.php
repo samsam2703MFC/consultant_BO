@@ -101,6 +101,12 @@ foreach ([['id_shop' => '4'], ['store' => '4'], ['shop' => '3', 'Shop' => '4'], 
 ok('{"shop":3,"id_shop":4} : 400', $code(garde('POST', '/dashboard/assistance/demande', [], '{"shop":3,"id_shop":4}')) === 400);
 ok('un champ sans rapport (« boutique », « storage ») : passe', garde('POST', '/dashboard/assistance/demande', [], '{"shop":3,"boutique":"x","storage":1}') === null);
 
+echo "\nDécision 22 (05/12/2026) : la « Note Google » du rail se lit sous /dashboard, pour le magasin de la session\n";
+ok('GET /dashboard/marketing/note-google?shop=3 : passe', garde('GET', '/dashboard/marketing/note-google', ['shop' => '3']) === null);
+ok('la note d\'un autre magasin (?shop=4, ?shop=03, ?shops[]=4) : 403', $code(garde('GET', '/dashboard/marketing/note-google', ['shop' => '4'])) === 403
+    && $code(garde('GET', '/dashboard/marketing/note-google', ['shop' => '03'])) === 403 && $code(garde('GET', '/dashboard/marketing/note-google', ['shop' => '3', 'shops' => ['4']])) === 403);
+ok('GET /marketing/avis, la réputation de tout le réseau : au siège (403)', $code(garde('GET', '/marketing/avis', [])) === 403 && $code(garde('GET', '/marketing/avis', ['shop' => '3'])) === 403);
+
 echo "\nCe qui ne change pas\n";
 ok('écran du siège : 403', $code(garde('GET', '/helpdesk/cases', ['shop' => '3'])) === 403);
 ok('le corps d\'un GET n\'est pas lu', garde('GET', '/dashboard/reglages/profil', ['shop' => '3'], '{"shop":4.0}') === null);
