@@ -5,8 +5,11 @@ générale pour expliquer le fonctionnement, une page par agent pour expliquer c
 les mock-ups à valider pour les premiers documents ; une fois tout en ligne et validé, créer une routine pour mettre à
 jour tous les matins ».
 
-**État (05/12/2026) : maquettes et pages validées, mise en ligne demandée par Sam. La routine du matin n'est pas créée :
-elle vient après sa validation de la version en ligne.**
+**État (05/12/2026) : en ligne (PR #540, puis la correction du libellé « … du réseau et ? »). La routine du matin n'est
+pas créée : elle vient après la validation de la version en ligne par Sam.**
+
+En ligne, le manuel montre le réglage réel du back office de Troop, qui diffère du code sur quelques points (les poids du
+Spécialiste R.H. et du Community manager, le food cost du Directeur financier, une question reformulée) : c'est voulu.
 
 Réponses de Sam aux maquettes : « 1a, 2 pour tout le monde, 3 oui, 4 français et néerlandais », puis « fais un tableau
 avec ce que les assistants ont comme fonction principale et ce qu'ils doivent faire ».

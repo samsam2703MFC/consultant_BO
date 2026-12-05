@@ -128,6 +128,8 @@ function tr_eqb_une_boutique(string $t, bool $sienne = true): string {
         $t = (string) preg_replace('/\s+des franchisés\b/iu', '', $t);   // « 35 commandes des franchisés en attente » → les siennes
         $t = (string) preg_replace_callback('/\b(l)e réseau\b(?!\s+socia)/iu', static fn(array $m): string => $m[1] . 'e magasin', $t);
     }
+    // Ce qui reste d'une liste dont un terme est parti : « en moyenne du réseau et magasin par magasin ? » ne finit pas par « et ? ».
+    $t = (string) preg_replace('/\s*(?:,|\b(?:et|ou|puis)\b)(\s*)(?=[?.!:;]|$)/iu', '$1', $t);
     return trim((string) preg_replace('/\s{2,}/u', ' ', $t));
 }
 

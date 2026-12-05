@@ -179,6 +179,7 @@ ok('le filet : « magasin par magasin », « par magasin », « à chaque magasi
     && tr_eqb_une_boutique('Combien de signaux d\'alerte par magasin (visite due…) ?') === 'Combien de signaux d\'alerte (visite due…) ?'
     && tr_eqb_une_boutique('Un rappel est-il envoyé à chaque magasin ?') === 'Un rappel est-il envoyé au magasin ?'
     && tr_eqb_une_boutique('Chaque boutique a ses règles.') === 'La boutique a ses règles.'
+    && tr_eqb_une_boutique('Combien de CA par personne et par heure hier, en moyenne du réseau et magasin par magasin ?') === 'Combien de CA par personne et par heure hier, en moyenne du réseau ?'
     && tr_eqb_une_boutique('Le réseau atteint-il l\'objectif du jour ?') === 'Le magasin atteint-il l\'objectif du jour ?'
     && tr_eqb_une_boutique('Le réseau atteint-il l\'objectif du jour ?', false) === 'Le réseau atteint-il l\'objectif du jour ?'
     && tr_eqb_une_boutique('Combien de campagnes sont en cours dans le réseau ?') === 'Combien de campagnes sont en cours ?');
