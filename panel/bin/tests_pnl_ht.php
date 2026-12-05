@@ -45,14 +45,28 @@ final class PanelApi {
   static function configured() { return true; }
   static function getParallele(array $ch, int $f = 4, int $t = 25): array { $o = []; foreach ($ch as $k => $c) { self::$appels++; $o[$k] = self::$faux ? self::get($c) : self::$reponse; } return $o; }
   static function get(string $c) { if (self::$faux) { $r = (self::$faux)('GET', $c, null); return $r['code'] === 200 ? $r['data'] : null; } return self::$ds; }
-  static function requete(string $m, string $c, ?array $b = null, int $t = 20): array { $r = (self::$faux)($m, $c, $b); return $r + ['erreur' => $r['code'] >= 200 && $r['code'] < 300 ? null : 'HTTP ' . $r['code'] . (isset($r['data']['description']) ? ' : ' . $r['data']['description'] : '')]; }
+  static function requete(string $m, string $c, ?array $b = null, int $t = 20): array { $GLOBALS['ecritsCockpit'][] = $m . ' ' . $c; $r = (self::$faux)($m, $c, $b); return $r + ['erreur' => $r['code'] >= 200 && $r['code'] < 300 ? null : 'HTTP ' . $r['code'] . (isset($r['data']['description']) ? ' : ' . $r['data']['description'] : '')]; }
   static array $catalogue = [];
   static function produitsDisponibles(int $s): array { return self::$catalogue; }
+}
+/** Le compte TF Buddy du magasin (05/12/2026, part 3, B5 : l'ajout et l'annulation écrivent avec lui seul) : son jeton dit le magasin. */
+$GLOBALS['jetonMagasin'] = 'j'; $GLOBALS['shopJeton'] = 5; $GLOBALS['ecritsMagasin'] = []; $GLOBALS['ecritsCockpit'] = []; $GLOBALS['muet'] = false;
+function tfbmJeton(): ?string { return $GLOBALS['jetonMagasin']; }
+function tfbmCharge(string $j): ?array { return ['sub' => 57, 'shop' => $GLOBALS['shopJeton']]; }
+function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
+{
+    if ($GLOBALS['jetonMagasin'] === null) { return null; }
+    if ($m !== 'GET') { $GLOBALS['ecritsMagasin'][] = $m . ' ' . $p; if ($GLOBALS['muet']) { return ['code' => 0, 'corps' => null, 'erreur' => 'délai dépassé', 'compte' => 'magasin']; } }
+    $r = (PanelApi::$faux)($m, $p, $b);
+    return ['code' => $r['code'], 'corps' => $r['data'], 'erreur' => null, 'compte' => 'magasin'];
 }
 
 Db::exec('CREATE TABLE ceo_app_setting (key TEXT PRIMARY KEY, value TEXT)');
 Db::exec('CREATE TABLE con_verif_ca (shop_id INT, jour TEXT, caisse_ttc REAL, caisse_tva REAL, PRIMARY KEY (shop_id, jour))');
 require __DIR__ . '/../../shared/src/pnl_ht.php';
+require __DIR__ . '/../src/clients_panel.php';
+require __DIR__ . '/../src/achats.php';
+require __DIR__ . '/../src/boutique_tfb.php';
 require __DIR__ . '/../src/frais.php';
 require __DIR__ . '/../../consultant/src/ventes_pro.php';
 
@@ -231,8 +245,9 @@ Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?)', ['phF:5:2026-11', json_enc
 $GLOBALS['corps'] = ['shop' => 5, 'nom' => 'Assurance incendie', 'type' => '4', 'montant' => 1200, 'base' => 'total', 'mois' => '2026-11', 'repeter' => 'annee', 'tva' => false, 'taux' => null];
 $r = wr_exploitation_frais_ajout();
 verifie('douze lignes créées au panel, de janvier à décembre', ($r['ok'] ?? false) && $r['crees'] === 12 && count($GLOBALS['panel']['posts']) === 12 && $GLOBALS['panel']['posts'][0]['date'] === '2026-01-01', json_encode($r, JSON_UNESCAPED_UNICODE));
-verifie('100 € par mois, le type au panel', $GLOBALS['panel']['posts'][5] === ['id_shop' => 5, 'id_cost' => 4, 'date' => '2026-06-01', 'amount' => 100.0, 'description' => 'Assurance incendie'], json_encode($GLOBALS['panel']['posts'][5], JSON_UNESCAPED_UNICODE));
-verifie('à partir du 2e mois, le corps suit la ligne du 1er (le gabarit)', $GLOBALS['panel']['posts'][11] === ['id_shop' => 5, 'id_cost' => 4, 'date' => '2026-12-01', 'amount' => 100.0, 'description' => 'Assurance incendie'], json_encode($GLOBALS['panel']['posts'][11], JSON_UNESCAPED_UNICODE));
+verifie('100 € par mois, le type au panel, le corps du panel (sans id_shop)', $GLOBALS['panel']['posts'][5] === ['id_cost' => 4, 'date' => '2026-06-01', 'amount' => 100.0, 'description' => 'Assurance incendie'], json_encode($GLOBALS['panel']['posts'][5], JSON_UNESCAPED_UNICODE));
+verifie('chaque mois, le même corps que le panel', $GLOBALS['panel']['posts'][11] === ['id_cost' => 4, 'date' => '2026-12-01', 'amount' => 100.0, 'description' => 'Assurance incendie'], json_encode($GLOBALS['panel']['posts'][11], JSON_UNESCAPED_UNICODE));
+verifie('B5 : les douze POST avec le compte du magasin, aucun avec celui du cockpit', count($GLOBALS['ecritsMagasin']) === 12 && $GLOBALS['ecritsMagasin'][0] === 'POST /shops/5/costs' && $GLOBALS['ecritsCockpit'] === [], json_encode([$GLOBALS['ecritsMagasin'], $GLOBALS['ecritsCockpit']]));
 verifie('le panel ne rend pas l’identifiant : la relecture le retrouve', count(array_filter($r['mois'], static fn ($x) => $x['id'] !== null)) === 12 && $r['mois'][0]['id'] === '100' && $r['mois'][11]['id'] === '111', json_encode(array_column($r['mois'], 'id')));
 $L5 = phLignesPanel(PanelApi::get('/shops/5/owner/costs?period=2026-11'));
 verifie('l’onglet montre le libellé saisi, la catégorie dessous', ($L5[0]['poste'] ?? '') === 'Assurance incendie' && $L5[0]['type'] === 'Frais de Vente', json_encode($L5, JSON_UNESCAPED_UNICODE));
@@ -248,8 +263,13 @@ $lot = $r['lot'];
 $GLOBALS['corps'] = ['shop' => 4, 'lot' => $lot];
 verifie('un autre magasin ne défait pas l’ajout', isset(wr_exploitation_frais_annuler()['error']) && count($GLOBALS['panel']['deletes']) === 0);
 $GLOBALS['corps'] = ['shop' => 5, 'lot' => $lot];
+$GLOBALS['shopJeton'] = 4; $GLOBALS['ecritsMagasin'] = [];
+$a = wr_exploitation_frais_annuler();
+verifie('B5 : annuler avec le jeton d’un autre magasin : refusé avant tout envoi', ($a['refus'] ?? false) && $GLOBALS['ecritsMagasin'] === [] && count($GLOBALS['panel']['deletes']) === 0, json_encode($a, JSON_UNESCAPED_UNICODE));
+$GLOBALS['shopJeton'] = 5; $GLOBALS['ecritsCockpit'] = [];
 $a = wr_exploitation_frais_annuler();
 verifie('annuler : les douze lignes supprimées au panel', ($a['ok'] ?? false) && count($a['annules']) === 12 && count($GLOBALS['panel']['lignes']) === 0, json_encode($a));
+verifie('B5 : les DELETE avec le compte du magasin, aucun avec celui du cockpit', count($GLOBALS['ecritsMagasin']) === 12 && str_starts_with($GLOBALS['ecritsMagasin'][0], 'DELETE /shops/costs/') && $GLOBALS['ecritsCockpit'] === []);
 verifie('annulé : il ne se relit plus, et ne s’annule pas deux fois', phAjoutsRecents(5) === [] && isset(wr_exploitation_frais_annuler()['error']));
 
 echo "Annuler un ajout dont l'identifiant n'a pas été relu (l'essai du 21/11/2026)\n";

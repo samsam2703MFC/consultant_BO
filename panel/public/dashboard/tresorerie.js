@@ -48,11 +48,15 @@
     const j4 = Date.UTC(y, 0, 4), j4d = (new Date(j4).getUTCDay() + 6) % 7, premJ = j4 - j4d * DAY + 3 * DAY;
     return 1 + Math.round((th - premJ) / (7 * DAY));
   };
-  /** Un nombre tapé : espaces, €, %, virgule et signe moins typographique admis. Vide → null ; illisible → undefined. */
+  /** Un nombre tapé : espaces, €, %, virgule et signe moins typographique admis. Vide → null ; illisible → undefined.
+   *  À la belge (05/12/2026, audit complet, part 3, B3 : « 1.234,56 » devenait 1,234) : avec une virgule, elle est la
+   *  décimale et les points des milliers ; sans virgule, « 1.234 » vaut 1 234 et « 1234.56 » garde son point décimal. */
   const lireNombre = t => {
-    const s = String(t).trim().replace(/[\s  €%]/g, '').replace('−', '-').replace(',', '.');
+    let s = String(t).trim().replace(/[\s\u00a0\u2009\u202f€%]/g, '').replace(/^\u2212/, '-');
     if (s === '') { return null; }
-    const v = parseFloat(s); return isNaN(v) ? undefined : v;
+    if (s.indexOf(',') >= 0) { if (!/^-?\d{1,3}(\.\d{3})*,\d*$|^-?\d+,\d*$/.test(s)) { return undefined; } s = s.replace(/\./g, '').replace(',', '.'); }
+    else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) { s = s.replace(/\./g, ''); }
+    return /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? parseFloat(s) : undefined;
   };
   /** L'état d'un cash (§7.13, une échelle et ses mots) : découvert --stop, sous le coussin --prize, au-dessus --green. */
   const etatCash = (v, coussin) => v < 0 ? { sig: 'stop', mot: 'découvert' } : (v < coussin ? { sig: 'prize', mot: 'sous le coussin' } : { sig: 'ok', mot: 'au-dessus du coussin' });
