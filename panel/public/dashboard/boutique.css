@@ -63,3 +63,5 @@ table.btq-fiche tr:first-child th, table.btq-fiche tr:first-child td { border-to
 .btq-kv dd.cai-att { color: var(--prize-ink); }
 .btq-kv dd.cai-ko { color: var(--stop); }
 .btq-kv dd.cai-faible { color: var(--muted); }
+/* La question avant de relire une saisie pas enregistrée (05/12/2026, audit complet, part 8, A5). */
+.btq-question { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
