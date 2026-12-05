@@ -58,15 +58,6 @@ button.ast-nom:hover { color: var(--accent); }
 .ast-dom-t b { font-weight: 400; color: var(--ink); }
 .ast-dom-t .linklike { font-size: 12.5px; }
 .ast-missions { margin: 2px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted-2); display: grid; gap: 2px; }
-/* La base de connaissance (04/12/2026, audit de reprise F, gênant 5) : une carte par catégorie, une ligne par ressource. */
-.ast-savoir { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; align-items: start; margin-bottom: 10px; }
-.ast-klist { list-style: none; margin: 0; padding: 0; display: grid; }
-.ast-k { padding: 9px 0; border-top: 1px solid var(--row-line); display: grid; gap: 2px; }
-.ast-k:first-child { border-top: 0; }
-.ast-k-t { font-size: 14px; color: var(--ink); }
-.ast-k-t a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
-.ast-k-t a:hover { color: var(--accent); text-decoration-color: currentColor; }
-.ast-k .ast-txt, .ast-k-sans { margin: 0; font-size: 13px; }
 /* Les réunions. */
 .ast-reus { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; align-items: start; }
 .ast-reu-t { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -101,6 +92,6 @@ button.ast-nom:hover { color: var(--accent); }
   .ast tr { padding: 10px 4px; border-bottom: 1px solid var(--line); }
   .ast td { border: 0 !important; padding: 2px 10px !important; text-align: left !important; }
   .ast td:empty, .ast td > .cai-faible:only-child { display: none; }
-  .ast-grille, .ast-fiche, .ast-savoir { grid-template-columns: 1fr; }
+  .ast-grille, .ast-fiche { grid-template-columns: 1fr; }
   .ast-choix { flex-direction: column; }
 }

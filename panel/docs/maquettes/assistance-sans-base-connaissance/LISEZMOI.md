@@ -2,7 +2,7 @@
 
 Demande de Sam, 05/12/2026, devant l'onglet Base de connaissance d'Assistance : « retirer cette page, n'a plus lieu d'être ».
 
-**Maquette seulement : rien n'est codé.** `avant.png` est la vraie page (banc : TF Buddy simulé, articles fictifs) ;
+**Codé le 05/12/2026 (section « Code » en bas).** `avant.png` est la vraie page (banc : TF Buddy simulé, articles fictifs) ;
 `apres.png` est la même page, l'onglet ôté. `node capturer.cjs` les refait.
 
 Lu ainsi : **l'onglet Base de connaissance seul** (`?as=savoir`, ajouté le 04/12/2026). La page Assistance reste, avec ses
@@ -28,3 +28,23 @@ Rien n'est effacé dans TF Buddy : les articles y restent, le dashboard ne les m
 1. **L'onglet seul**, comme lu ci-dessus ? (Si c'était toute la page Assistance : non recommandé, Mes demandes sert au
    helpdesk et à la maquette `assistant-sans-reponse-helpdesk`.)
 2. Rien ne la remplace ? Recommandé : rien ; l'Assistant IA (le Formateur) et les Manuels à feuilleter répondent déjà.
+
+## Code (05/12/2026)
+
+Validé par Sam : l'onglet seul, « rien ne le remplace ».
+
+- `assistance.js`, `assistance.css` : l'onglet, `pageSavoir` et ses styles retirés ; un onglet inconnu (`?as=savoir`)
+  ouvre Mes demandes et l'adresse se corrige.
+- `dashboard.js` : l'entrée retirée du rond « Plus » (téléphone) et de « Aller à une page… ».
+- `assistance_tfb.php` : `GET /dashboard/assistance/savoir` répond une liste vide (`retire: true`) sans lire TF Buddy,
+  pour un onglet du navigateur pas rechargé. **À retirer à la livraison suivante**, avec ses quatre tests.
+
+| Capture du code | Ce qu'elle montre |
+|---|---|
+| `code-1-quatre-onglets.png` | Assistance, quatre onglets |
+| `code-2-ancien-lien.png` | `?as=savoir` : Mes demandes |
+| `code-3-recherche.png` | « Aller à une page… » : les autres onglets d'Assistance, plus celui-là |
+| `code-4-telephone-plus.png` | au téléphone, le rond « Plus » sans l'entrée |
+
+`node capturer-code.cjs` les refait et vérifie les gestes. La capture `5-base-connaissance` de
+`telephone-pwa/capturer-code.cjs` date d'avant : elle ouvrirait aujourd'hui Mes demandes.

@@ -2,7 +2,7 @@
 
 Demande de Sam, devant dashboard › Assistant IA (Corbais) : « mettre la jauge de token disponible (500 euros) par magasins ».
 
-**Rien n'est codé.** L'« après » est dessiné dans la vraie page par `capturer.cjs` (HTML et CSS injectés) ; le magasin est
+**Codé le 05/12/2026 (section « Code » en bas).** Dans la maquette, l'« après » est dessiné dans la vraie page par `capturer.cjs` (HTML et CSS injectés) ; le magasin est
 le « Magasin démo » des vidéos, les montants de la jauge sont fictifs.
 
 | Avant | Après |
@@ -48,3 +48,36 @@ le « Magasin démo » des vidéos, les montants de la jauge sont fictifs.
     php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> &
     php panel/docs/maquettes/demandes-2026-12-05/assistant-boutons/fabriquer.php <banc> avant
     node panel/docs/maquettes/assistant-jauge-budget/capturer.cjs <banc> && node panel/docs/maquettes/assistant-jauge-budget/planche.cjs
+
+## Code (05/12/2026)
+
+Validé par Sam : les questions aux agents comptent dans les 500 € (« oui ») ; à zéro, la question est fermée jusqu'au 1ᵉʳ
+du mois ; la jauge est dans l'en-tête « Votre équipe aujourd'hui » (« oui »).
+
+- **Troop** (`trooper/src/boutiques.php`) : l'op `budget` rend, avec `detail: true`, le dépensé par usage en montré
+  (`questions`, `textes`, `pub`) ; les questions du dashboard se comptent par l'op `conso`, réf. `assistant:<n°>`.
+- **Serveur** (`panel/src/assistant_agents.php`, `assistant_magasin.php`) : `GET /assistant/magasin/budget?shop=`
+  (`agtBudget`, `agtBudgetDe` : jamais le coefficient ni le coût réel) ; `POST /assistant/magasin` refuse en 402
+  (`BUDGET_IA_EPUISE`) avant tout appel au modèle, compte la question après l'avoir gardée (`agtConso`, une fois par
+  question, une erreur après l'appel au modèle comprise) et rend `budget`. Troop muet : la question passe, sans jauge.
+- **Écran** (`dashboard.js` : `iaJauge`, `iaBudgetLire`, `iaFerme` ; `dashboard.css` : `.jb`, `.ia-ferme`) : le
+  dessin de la maquette ; la bulle au survol et au focus ; relue après chaque question et toutes les dix minutes.
+- Épuisé : la saisie et les questions toutes prêtes sont fermées ; les agents, leurs « à faire », leurs rapports et
+  « Mes modèles » (refaits sans modèle d'IA) restent.
+- Sous 900 px (téléphone), la jauge n'est pas montrée ; la fermeture à zéro s'applique quand même.
+
+| Capture du code | Ce qu'elle montre |
+|---|---|
+| `code-1-arrivee.png` | la jauge lue au serveur, « reste 412 € sur 500 € » |
+| `code-2-survol.png` | la bulle : questions, posts, publicité, utilisé |
+| `code-3-bientot-epuise.png` | 20 % ou moins : le montant en or |
+| `code-4-epuise.png` | épuisé : la question fermée jusqu'au 1ᵉʳ |
+| `code-5-epuise-agent-ouvert.png` | épuisé, un agent ouvert : ses « à faire » restent |
+| `code-6-refus-402.png` | le budget se vide pendant la séance : le serveur refuse, l'écran se ferme |
+
+`node capturer-code.cjs <banc>` les refait et vérifie les gestes (aucune question ne part une fois épuisé, la bulle au
+clavier, pas de proposition « bureau » sous un refus de budget, Troop muet). Les réponses du serveur y sont fictives, à
+sa forme exacte. Tests : `php panel/bin/tests_assistant_agents.php`, `php trooper/tests/boutiques.php`.
+
+**Pas vérifié depuis ici** : la lecture et le comptage contre le vrai Troop du serveur (la session ne l'atteint pas) ;
+les tests couvrent l'appel et sa forme, et Troop couvre l'op de son côté.

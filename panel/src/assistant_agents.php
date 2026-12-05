@@ -351,6 +351,77 @@ function ep_assistant_equipe(): array
 }
 
 /* ---------------------------------------------------------------------------
+ * Le budget IA du magasin (05/12/2026, Sam : « mettre la jauge de token disponible (500 euros) par magasin » ; maquette
+ * docs/maquettes/assistant-jauge-budget validée : les questions aux agents comptent, à zéro la question est fermée
+ * jusqu'au 1er, la jauge dans l'en-tête « Votre équipe aujourd'hui »).
+ *
+ * Le budget est celui de la boutique chez Troop (500 € montrés par mois, réglés chez Troop : un magasin le LIT, il ne
+ * le règle pas), le même que celui du community manager et de la publicité des posts. Le dashboard ne lit aucune table
+ * de Troop : il demande (op `budget`, avec le détail par usage) et il déclare ce que chaque question a coûté (op
+ * `conso`, modèle et jetons : Troop compte au prix de Troop, une fois par référence). Jamais le coût réel ni le
+ * coefficient. Troop muet : pas de jauge (« pas lu »), et la question passe.
+ * ------------------------------------------------------------------------- */
+const AGT_MOIS = [1 => 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** Le budget rendu par Troop, tel que le navigateur le reçoit : montants montrés, le reste, le mois, le jour du retour. */
+function agtBudgetDe(mixed $b): ?array
+{
+    if (!is_array($b) || !is_numeric($b['budget'] ?? null) || !is_numeric($b['depense'] ?? null) || !preg_match('/^(\d{4})-(\d{2})$/', (string) ($b['mois'] ?? ''), $m)) { return null; }
+    $budget = round((float) $b['budget'], 2); $depense = max(0.0, min($budget, round((float) $b['depense'], 2)));
+    $epuise = !empty($b['epuise']);
+    $mois = (int) $m[2]; $suivant = $mois === 12 ? 1 : $mois + 1;
+    $out = ['mois' => $m[0], 'moisNom' => AGT_MOIS[$mois] ?? '', 'budget' => $budget, 'depense' => $depense, 'reste' => $epuise ? 0.0 : round($budget - $depense, 2),
+        'pct' => $budget > 0 ? (int) min(100, round($depense / $budget * 100)) : 100, 'epuise' => $epuise, 'revient' => '1ᵉʳ ' . (AGT_MOIS[$suivant] ?? '')];
+    if (is_array($b['detail'] ?? null)) {
+        $d = $b['detail'];
+        $out['detail'] = ['questions' => round((float) ($d['questions'] ?? 0), 2), 'textes' => round((float) ($d['textes'] ?? 0), 2), 'pub' => round((float) ($d['pub'] ?? 0), 2)];
+    }
+    return $out;
+}
+
+/** Le budget IA du mois du magasin, lu chez Troop ; null quand Troop ne répond pas. */
+function agtBudget(int $sid, ?callable $appel = null, bool $detail = false): ?array
+{
+    $appel ??= 'agtTroopAppel';
+    $b = agtBoutique($sid);
+    try { [$code, $j] = $appel(['op' => 'budget', 'client' => AGT_CLIENT, 'boutique' => ['id' => $b['id'], 'nom' => $b['nom']]] + ($detail ? ['detail' => true] : []), 3); }
+    catch (Throwable $e) { return null; }
+    return $code === 200 && is_array($j) ? agtBudgetDe($j['budget'] ?? null) : null;
+}
+
+/** La phrase du budget épuisé (l'écran et le refus de la question disent la même). */
+function agtBudgetEpuise(array $b): string
+{
+    return 'Le budget IA de ' . $b['moisNom'] . ' est épuisé : vos agents répondent de nouveau le ' . $b['revient'] . '.';
+}
+
+/**
+ * Ce qu'une question a coûté, déclaré à Troop : la référence de la question (une fois par question), le modèle et les
+ * jetons — Troop en fait des euros. Rend le budget après, ou null (rien à compter, Troop muet).
+ */
+function agtConso(int $sid, ?int $qid, string $modele, array $usage, string $libelle, ?callable $appel = null): ?array
+{
+    if ($modele === '' || array_sum(array_map('intval', $usage)) <= 0) { return null; }
+    $appel ??= 'agtTroopAppel';
+    $b = agtBoutique($sid);
+    $ref = 'assistant:' . ($qid !== null && $qid > 0 ? $qid : 's' . $sid . '-' . bin2hex(random_bytes(6)));
+    try { [$code, $j] = $appel(['op' => 'conso', 'client' => AGT_CLIENT, 'boutique' => ['id' => $b['id'], 'nom' => $b['nom']], 'ref' => $ref, 'modele' => $modele,
+        'usage' => array_map('intval', $usage), 'libelle' => mb_substr($libelle, 0, 200)], 3); }
+    catch (Throwable $e) { return null; }
+    if ($code !== 200) { error_log('assistant_agents : la question ' . $ref . ' n’a pas été comptée au budget IA (HTTP ' . $code . ')'); }
+    return $code === 200 && is_array($j) ? agtBudgetDe($j['budget'] ?? null) : null;
+}
+
+/** GET /assistant/magasin/budget?shop= → {lu, …le budget, detail} ; {lu: false} quand Troop ne répond pas. */
+function ep_assistant_budget(): array
+{
+    $sid = ctype_digit((string) ($_GET['shop'] ?? '')) ? (int) $_GET['shop'] : 0;
+    if ($sid <= 0) { http_response_code(422); return ['error' => 'magasin manquant']; }
+    $b = agtBudget($sid, null, true);
+    return $b === null ? ['lu' => false] : ['lu' => true] + $b;
+}
+
+/* ---------------------------------------------------------------------------
  * L'agent qui répond
  * ------------------------------------------------------------------------- */
 /** La clé gardée avec une question (panel_aia_question.coach, 20 caractères) : l'identifiant de l'agent, coupé. */

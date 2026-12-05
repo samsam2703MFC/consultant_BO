@@ -3,7 +3,7 @@
 Demande de Sam, 05/12/2026 : « s'il n'y a pas de réponse à la question, demander s'il faut la transmettre au helpdesk ; si
 oui, utiliser l'API en place pour envoyer au helpdesk » (Assistance › Mes demandes).
 
-**Maquette seulement : rien n'est codé.** Les captures sont la vraie page (site assemblé, « Magasin démo », équipe du banc) ;
+**Codé le 05/12/2026 (section « Code » en bas).** Les captures de la maquette sont la vraie page (site assemblé, « Magasin démo », équipe du banc) ;
 la proposition et la confirmation y sont dessinées. La dernière capture est la vraie page Mes demandes après un vrai envoi
 au banc (TF Buddy simulé, personnes fictives) avec le corps que l'écran enverrait. `node capturer.cjs <banc>` les refait.
 
@@ -51,3 +51,33 @@ au banc (TF Buddy simulé, personnes fictives) avec le corps que l'écran enverr
    sujet à côté du bouton, pré-rempli.
 4. **Le budget IA** (maquette `assistant-jauge-budget`) : une question sans réponse a quand même coûté ; elle compte comme
    les autres, sauf avis contraire.
+
+## Code (05/12/2026)
+
+Validé par Sam : proposer quand l'agent dit qu'il n'a pas la réponse **et** quand la question tombe en erreur (« ok ») ;
+le sujet déduit de l'agent (« oui déduire ») ; la question compte au budget IA comme les autres.
+
+- `panel/src/assistant_bureau.php` : `POST /assistant/magasin/transmettre {shop, question}`. La question gardée du
+  magasin est relue au serveur (rien du texte ne vient du navigateur) et part par `wr_assistance_demande`, l'écriture
+  de « Nouvelle demande ». Réservée avant l'envoi, jamais deux fois ; refus net : libérée ; issue incertaine : elle
+  reste réservée, et l'écran renvoie à Mes demandes.
+- `amSchema` : le champ `sansReponse` (le dernier) ; la consigne dans `AIA_CONSIGNES`.
+- `dashboard.js` : `iaBureau`, `iaTransmettre` (Bilan et Conversation).
+
+| Capture du code | Ce qu'elle montre |
+|---|---|
+| `code-1-propose.png` | l'agent dit qu'il n'a pas la réponse : la proposition |
+| `code-2-transmise.png` | après « Oui » : la référence, « Voir mes demandes › » |
+| `code-3-conversation-erreur.png` | en conversation, sous une question tombée en erreur |
+| `code-4-incertain.png` | le serveur ne répond pas : issue incertaine, pas de renvoi |
+| `code-5-mes-demandes.png` | la demande en tête de Mes demandes, une seule |
+
+`node capturer-code.cjs <banc>` : la vraie page, la vraie route au banc, le helpdesk simulé (personnes fictives) ; seule
+la réponse de l'agent y est fictive. Tests : `php panel/bin/tests_assistant_bureau.php`.
+
+**Écart avec la maquette** : la question de la maquette (« changer un nom de client ») y partait sous « Développement de
+l'application » ; avec la règle validée, elle part sous le sujet de l'agent qui a répondu — l'Assistant de direction,
+donc « Stratégie ». Une suite possible : laisser l'agent choisir le sujet dans sa réponse.
+
+**Pas vérifié depuis ici** : que le modèle remplit bien `sansReponse` sur de vraies questions (aucun appel au modèle
+dans cette session), et l'envoi vers le vrai TF Buddy (rien n'y est écrit pendant les essais).
