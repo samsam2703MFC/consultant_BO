@@ -17,6 +17,8 @@ declare(strict_types=1);
  *                                                             ses postes deviennent des types de frais de TF Buddy (ffxTypes)
  *   POST /frais-fixes/corriger {shop, mois, poste, montant}   le montant d'un poste corrigé dans TF Buddy
  *   POST /frais-fixes/rattacher {shop, mois, ligne, poste}    une ligne hors structure prend le nom d'un poste
+ *   POST /frais-fixes/cumuler {libelle, poste[, shop]}        « toujours » : le libellé compte dans ce poste, partout (la structure)
+ *   POST /frais-fixes/reecrire {shop, mois}                   les lignes du mois prennent le nom et le type de leur poste dans TF Buddy
  *   POST /frais-fixes/effacer {shop, mois, lignes: [id]}      des lignes hors structure supprimées dans TF Buddy
  *   POST /frais-fixes/verifier {shop, mois, verifie}          le mois du magasin marqué vérifié, ou plus
  *
@@ -34,6 +36,7 @@ declare(strict_types=1);
 
 const FFX_EFFACER_MAX = 60;      // lignes effacées d'un geste
 const FFX_REPRISE_MOIS = 3;      // « Reprendre de Halle et Sombreffe » : le mois choisi et les deux d'avant
+const FFX_REECRIRE_MAX = 60;     // lignes réécrites d'un appel (le reste au suivant)
 
 function ffxTables(): void
 {
@@ -189,6 +192,7 @@ function ffxDonnees(string $ym): array
             $m['caHt'] = $ca[$sid] ?? null;
             if ($detail !== null) {
                 $vue = ffVue($S, $detail, $m['caHt']);
+                $m['aReecrire'] = count(ffAReecrire($S, $detail));   // lignes qui ne portent pas le nom et le type de leur poste
                 $v = $verif[$sid] ?? null;
                 $m['verif'] = $v === null ? null : ['le' => (string) $v['verifie_le'], 'par' => $v['verifie_par'] !== null ? (string) $v['verifie_par'] : null, 'aJour' => (string) $v['empreinte'] === ffxEmpreinte($vue)];
                 $m['vue'] = ffxAvecCorrections($vue, $corr[$sid] ?? []);
@@ -373,6 +377,104 @@ function ffxRattacher(array $b): array
     return ['ok' => true, 'texte' => '« ' . $ligne['description'] . ' » rattachée à « ' . $poste['nom'] . ' ».'];
 }
 
+/**
+ * Un libellé cumulé dans un poste d'une structure : [structure, null] ou [null, [code, refus]]. Le libellé d'un poste
+ * pas retenu devient celui du poste visé (le poste pas retenu disparaît, ses propres libellés suivent) ; celui d'un poste
+ * retenu, ou déjà cumulé ailleurs, est refusé.
+ */
+function ffxCumulDans(array $S, string $pid, string $libelle, ?string $vuChez): array
+{
+    $cle = phCle($libelle);
+    $ip = null;
+    foreach ($S['postes'] as $i => $p) { if (!empty($p['retenu']) && (string) $p['id'] === $pid) { $ip = $i; } }
+    if ($ip === null) { return [null, [404, 'Ce poste n’est pas dans la structure.']]; }
+    if ($cle === '' || $cle === phCle((string) $S['postes'][$ip]['nom'])) { return [null, [422, '« ' . $libelle . ' » est le nom du poste.']]; }
+    $vu = $vuChez !== null ? [$vuChez] : []; $suite = []; $oter = null;
+    foreach ($S['postes'] as $i => $p) {
+        if ($i !== $ip && phCle((string) $p['nom']) === $cle) {
+            if (!empty($p['retenu'])) { return [null, [422, '« ' . $p['nom'] . ' » est un poste de la structure : retirez-le d’abord de la structure.']]; }
+            $oter = $i; $libelle = (string) $p['nom'];
+            $vu = array_values(array_unique(array_merge(is_array($p['vu'] ?? null) ? $p['vu'] : [], $vu)));
+            $suite = is_array($p['aussi'] ?? null) ? $p['aussi'] : [];
+        }
+        foreach (is_array($p['aussi'] ?? null) ? $p['aussi'] : [] as $a) {
+            if (phCle((string) ($a['nom'] ?? '')) !== $cle) { continue; }
+            if ($i === $ip) { return [$S, null]; }   // déjà là : rien à faire
+            return [null, [409, '« ' . $libelle . ' » est déjà cumulé dans « ' . $p['nom'] . ' » : retirez-le d’abord de ce poste, dans la structure.']];
+        }
+    }
+    $S['postes'][$ip]['aussi'] = array_merge(is_array($S['postes'][$ip]['aussi'] ?? null) ? array_values($S['postes'][$ip]['aussi']) : [], [['nom' => $libelle, 'vu' => $vu]], $suite);
+    if ($oter !== null) { array_splice($S['postes'], $oter, 1); }
+    [$N, $e] = ffValider($S);
+    return $N === null ? [null, [422, (string) $e]] : [$N, null];
+}
+
+/**
+ * « Toujours » : le libellé d'une ligne hors structure compte désormais dans un poste, dans tous les magasins et tous les
+ * mois. Seule la structure change (la publiée, et le brouillon s'il y en a un et qu'il s'y prête) : rien n'est écrit dans
+ * TF Buddy.
+ */
+function ffxCumuler(array $b): array
+{
+    $libelle = ffTxt($b['libelle'] ?? '', FF_NOM_MAX);
+    $pid = is_string($b['poste'] ?? null) ? $b['poste'] : '';
+    if ($libelle === '' || $pid === '') { return ffxErreur(400, 'Libellé et poste attendus.'); }
+    $L = ffLire(true);
+    if ($L['publie'] === null) { return ffxErreur(409, 'La structure n’est pas publiée.'); }
+    $mag = ffxMagasins();
+    $chez = is_numeric($b['shop'] ?? null) && isset($mag[(int) $b['shop']]) ? $mag[(int) $b['shop']] : null;
+    [$S, $refus] = ffxCumulDans($L['publie'], $pid, $libelle, $chez);
+    if ($S === null) { return ffxErreur($refus[0], $refus[1], $refus[0] === 404 ? ['relire' => true] : []); }
+    $brouillon = $L['brouillon'];
+    if ($brouillon !== null) { [$B, $_] = ffxCumulDans($brouillon, $pid, $libelle, $chez); if ($B !== null) { $brouillon = $B; } }
+    $nom = '';
+    foreach ($S['postes'] as $p) { if ((string) $p['id'] === $pid) { $nom = (string) $p['nom']; } }
+    if ($S !== $L['publie'] || $brouillon !== $L['brouillon']) {
+        ffEcrire(['brouillon' => $brouillon, 'publie' => $S, 'publieLe' => $L['publieLe'], 'publiePar' => $L['publiePar']]);
+        if (function_exists('phPerimerResultat')) { phPerimerResultat(); }   // le P&L range ces lignes dans le poste
+        journalAdd('Siège', 'Frais fixes', null, 'Structure de marque : « ' . $libelle . ' » compte désormais dans « ' . $nom . ' », dans tous les magasins');
+    }
+    return ['ok' => true, 'texte' => '« ' . $libelle . ' » compte désormais dans « ' . $nom . ' », dans tous les magasins.'];
+}
+
+/**
+ * Réécrire les lignes d'un magasin pour un mois (Sam, 05/12/2026 : « un bouton qui réécrit toutes les lignes ») : chaque
+ * ligne qui compte dans un poste sans en porter exactement le nom et le type les prend dans TF Buddy, avec le compte du
+ * cockpit ; son montant et sa date ne changent pas, le hors structure n'est pas touché. Le mois est relu avant ; au plus
+ * FFX_REECRIRE_MAX lignes par appel (`reste` dit ce qu'il en reste). Une écriture sans réponse arrête tout : incertain.
+ */
+function ffxReecrire(array $b): array
+{
+    $A = ffxAvant($b);
+    if (isset($A['refus'])) { return $A['refus']; }
+    $L = ffAReecrire($A['S'], $A['detail']);
+    $lot = array_slice($L, 0, FFX_REECRIRE_MAX);
+    @set_time_limit(240);
+    $ecrire = ffxEcrire();
+    $n = 0;
+    $fin = static function (int $n) use ($A): void {
+        if ($n === 0) { return; }
+        ffxOublier($A['shop'], $A['mois']);
+        journalAdd('Siège', 'Frais fixes', null, $A['nom'] . ', ' . ffxMoisLib($A['mois']) . ' : ' . $n . ' ligne' . ($n > 1 ? 's' : '') . ' réécrite' . ($n > 1 ? 's' : '') . ' dans TF Buddy au nom et au type de leur poste');
+    };
+    foreach ($lot as $x) {
+        $l = $x['ligne']; $p = $x['poste'];
+        $date = is_string($l['date'] ?? null) && str_starts_with($l['date'], $A['mois']) ? $l['date'] : $A['mois'] . '-01';
+        $r = $ecrire('PATCH', '/shops/costs/' . (int) $l['id'], ['id_cost' => (int) $p['type'], 'date' => $date, 'amount' => round((float) $l['montant'], 2), 'description' => (string) $p['nom']]);
+        if (!ffOk($r)) {
+            $fin($n);
+            ffxOublier($A['shop'], $A['mois']);
+            $ou = $A['nom'] . ', ' . ffxMoisLib($A['mois']) . ' : ';
+            return (int) $r['code'] === 0
+                ? ffxErreur(504, $ou . 'TF Buddy n’a pas répondu pour « ' . (string) $l['poste'] . ' » ; ' . $n . ' ligne' . ($n > 1 ? 's' : '') . ' réécrite' . ($n > 1 ? 's' : '') . ' avant. Relisez le mois avant de relancer.', ['incertain' => true, 'relire' => true, 'reecrites' => $n])
+                : ffxErreur(502, $ou . 'TF Buddy refuse de réécrire la ligne de « ' . (string) $p['nom'] . ' » (' . ffMotif($r) . ') ; ' . $n . ' réécrite' . ($n > 1 ? 's' : '') . ' avant.', ['relire' => true, 'reecrites' => $n]);
+        }
+        $n++;
+    }
+    $fin($n);
+    return ['ok' => true, 'reecrites' => $n, 'reste' => count($L) - count($lot), 'magasin' => $A['nom'], 'mois' => $A['mois']];
+}
+
 /** POST /frais-fixes/effacer {shop, mois, lignes: [id]} — des lignes hors structure supprimées dans TF Buddy, une à une. */
 function ffxEffacer(array $b): array
 {
@@ -453,8 +555,8 @@ function ffxReprendre(array $b): array
     }
     $choix = [];
     foreach (phChoixMagasins(array_keys($modeles)) as $sid => $c) { $choix[$modeles[$sid]] = $c; }
-    [$N, $ajoutes] = ffBrouillonDepuis($S, $par, $choix);
-    return ['ok' => true, 'structure' => $N, 'ajoutes' => $ajoutes, 'lus' => $lus];
+    [$N, $ajoutes, $cumules] = ffBrouillonDepuis($S, $par, $choix);
+    return ['ok' => true, 'structure' => $N, 'ajoutes' => $ajoutes, 'cumules' => $cumules, 'lus' => $lus];
 }
 
 function ffxRoute(string $method, string $path): ?array
@@ -488,6 +590,8 @@ function ffxRoute(string $method, string $path): ?array
     if ($method === 'POST' && $path === '/frais-fixes/structure/reprendre') { return ffxReprendre(body()); }
     if ($method === 'POST' && $path === '/frais-fixes/corriger') { return ffxCorriger(body()); }
     if ($method === 'POST' && $path === '/frais-fixes/rattacher') { return ffxRattacher(body()); }
+    if ($method === 'POST' && $path === '/frais-fixes/cumuler') { return ffxCumuler(body()); }
+    if ($method === 'POST' && $path === '/frais-fixes/reecrire') { return ffxReecrire(body()); }
     if ($method === 'POST' && $path === '/frais-fixes/effacer') { return ffxEffacer(body()); }
     if ($method === 'POST' && $path === '/frais-fixes/verifier') { return ffxVerifier(body()); }
     return ffxErreur(404, 'Route inconnue.');

@@ -123,7 +123,7 @@ réponse de `POST /costs`. Le code lit `inserted_id`, `id` ou `data.id`, et sino
 Refaire les captures : `php shared/bin/assembler_public.php <site>`, `php -S 127.0.0.1:8098 -t <site> <site>/router.php`,
 puis `node consultant/docs/maquettes/frais-fixes/capturer-code.cjs`.
 
-## Maquette : cumuler les libellés qui se ressemblent (05/12/2026) — pas codé, à valider
+## Cumuler les libellés qui se ressemblent (05/12/2026) — maquette, puis codé
 
 Sam : « il faudra standardiser (donc cumule les items qui se ressemblent : bail commercial, loyer…) ».
 
@@ -134,7 +134,22 @@ Sam : « il faudra standardiser (donc cumule les items qui se ressemblent : bail
 
 Dessin posé sur les vrais écrans par `capturer-cumul.cjs` ; libellés et montants d'exemple.
 
-Proposé, à trancher :
+Sam, sur les deux choix : « 1. cockpit ; 2. bouton qui réécrit toutes les lignes ». Codé le 05/12/2026 (les captures
+`code-*.png` montrent les écrans d'après, avec des libellés d'exemple qui se ressemblent) :
+
+- **Structure** : « cumule aussi » sous le poste, « retirer » rend le libellé aux « pas retenus » ; « Cumuler dans… »
+  range un libellé pas retenu dans un poste. À « Reprendre de Halle et Sombreffe », un libellé qui ressemble à un seul
+  poste lui est proposé (le message dit combien) ; s'il ressemble à deux postes, rien n'est proposé.
+- **Un magasin** : sous le poste, ce qu'il additionne ce mois-là ; une ligne hors structure se rattache « Cette ligne »
+  ou « Toujours ».
+- **Réécrire** (pas dans la maquette, demandé par Sam) : « Réécrire les lignes dans TF Buddy » dans Structure, une fois
+  la structure publiée et sans changement en attente — les 4 magasins, le mois en cours et les douze d'avant, magasin par
+  magasin et mois par mois, arrêt au premier refus ; et, dans l'onglet d'un magasin, « Réécrire dans TF Buddy » pour le
+  mois affiché, avec le nombre de lignes concernées. Chaque ligne prend le nom et le type de son poste ; montants et dates
+  ne changent pas ; le libellé d'origine est remplacé, sans retour. Les lignes ne sont pas réunies : un poste peut garder
+  plusieurs lignes à son nom.
+
+Ce qui avait été proposé :
 
 - **Qui décide de ce qui se ressemble** : à « Reprendre de Halle et Sombreffe », le cockpit propose (mêmes mots : « loyer
   magasin » → « Loyer » ; une courte liste de synonymes : bail → loyer, compta → comptable…) et Sam retire ce qui ne va

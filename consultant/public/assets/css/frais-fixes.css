@@ -53,6 +53,17 @@
 .frf-st select.frf-champ{width:170px}
 .frf-st td:last-child{white-space:nowrap}
 .frf-st td:last-child .frf-lien{margin-left:10px}
+.frf-st td:last-child .frf-dr{float:right;display:inline-flex;align-items:center;gap:12px;margin-left:12px}
+.frf-st td:last-child .frf-dr .frf-lien{margin-left:0}
+.frf-st td:last-child:has(.frf-dr){line-height:30px}
+.frf-st select.frf-cum{width:170px}
+/* ce qu'un poste cumule : sous sa ligne, sans filet entre les deux */
+.frf-t tr:has(+ tr.frf-aussi) td{border-bottom:0;padding-bottom:3px}
+.frf-t tr.frf-aussi td{padding-top:0;font-size:12px;color:var(--muted);white-space:normal}
+.frf-t tr.frf-aussi td span{white-space:nowrap;margin-right:20px}
+.frf-t tr.frf-aussi td b{font-weight:400;color:var(--ink)}
+.frf-t tr.frf-aussi .frf-lien{font-size:12px;margin-left:6px}
+.frf-fois{margin-left:14px}
 .frf-gnom{width:300px;font-weight:700}
 .frf-rp{float:right;font-weight:400;color:var(--muted);display:inline-flex;align-items:center;gap:8px}
 .frf-rep{width:56px;text-align:right}

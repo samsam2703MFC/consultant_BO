@@ -24,6 +24,12 @@ declare(strict_types=1);
  * Une ligne d'aucun poste retenu est « hors structure ». Un poste renommé garde ses anciens noms (`anciens`) : les
  * lignes des mois déjà saisis le suivent.
  *
+ * Standardiser (Sam, 05/12/2026 : « cumule les items qui se ressemblent : bail commercial, loyer… ») : un poste « cumule
+ * aussi » des libellés (`aussi` : [{nom, vu}]) — une ligne qui porte l'un d'eux compte dans le poste, dans tous les
+ * magasins. À la reprise, le cockpit propose (ffRessemble : les mêmes mots) et Sam retire ce qui ne va pas ; rien ne se
+ * cumule sans être écrit dans la structure. Un bouton réécrit les lignes dans TF Buddy au nom et au type de leur poste
+ * (ffAReecrire ; consultant/src/frais_fixes.php, ffxReecrire) : le montant et la date ne changent pas.
+ *
  * Ce fichier est partagé : le cockpit (consultant/src/frais_fixes.php), le dashboard (panel/src/frais.php) et le P&L
  * hors TVA (shared/src/pnl_ht.php, phChoix) le lisent. Réglage `fraisStructure` (ceo_app_setting) :
  * {brouillon, publie, publieLe, publiePar}.
@@ -34,6 +40,7 @@ const FF_MODELES = ['halle', 'sombreffe'];   // le brouillon : Halle, complété
 const FF_NOM_MAX = 120;
 const FF_POSTES_MAX = 80;
 const FF_GROUPES_MAX = 20;
+const FF_AUSSI_MAX = 30;                     // libellés cumulés dans un poste
 const FF_MONTANT_MAX = 1000000.0;
 const FF_CA_TTL = 3600;                      // le CA hors TVA du mois en cours : relu passée l'heure
 
@@ -126,11 +133,33 @@ function ffValider(mixed $s, bool $pourPublier = false): array
         foreach (is_array($p['vu'] ?? null) ? $p['vu'] : [] as $v) { if (($v = ffTxt($v, 40)) !== '' && !in_array($v, $vu, true) && count($vu) < 12) { $vu[] = $v; } }
         $anciens = [];
         foreach (is_array($p['anciens'] ?? null) ? $p['anciens'] : [] as $a) { if (is_string($a) && ($a = phCle($a)) !== '' && $a !== $cle && !in_array($a, $anciens, true) && count($anciens) < 10) { $anciens[] = $a; } }
+        // Les libellés que le poste cumule : [{nom, vu}] ; son propre nom n'en est pas un.
+        $aussi = []; $vusA = [];
+        foreach (is_array($p['aussi'] ?? null) ? $p['aussi'] : [] as $a) {
+            $an = ffTxt(is_array($a) ? ($a['nom'] ?? '') : $a, FF_NOM_MAX);
+            $ac = phCle($an);
+            if ($an === '' || $ac === $cle || isset($vusA[$ac])) { continue; }
+            if (count($aussi) >= FF_AUSSI_MAX) { return [null, '« ' . $nom . ' » cumule trop de libellés (' . FF_AUSSI_MAX . ' au plus).']; }
+            $av = [];
+            foreach (is_array($a) && is_array($a['vu'] ?? null) ? $a['vu'] : [] as $x) { if (($x = ffTxt($x, 40)) !== '' && !in_array($x, $av, true) && count($av) < 12) { $av[] = $x; } }
+            $vusA[$ac] = true;
+            $aussi[] = ['nom' => $an, 'vu' => $av];
+        }
         if ($retenu) { $retenus++; }
-        $P[] = ['id' => $pid, 'groupe' => $gid, 'nom' => $nom, 'type' => $type, 'tva' => $tva, 'taux' => $taux, 'retenu' => $retenu, 'vu' => $vu, 'anciens' => $anciens];
+        $P[] = ['id' => $pid, 'groupe' => $gid, 'nom' => $nom, 'type' => $type, 'tva' => $tva, 'taux' => $taux, 'retenu' => $retenu, 'vu' => $vu, 'anciens' => $anciens, 'aussi' => $aussi];
     }
-    // Un ancien nom repris par un autre poste n'est plus un ancien nom.
-    foreach ($P as $i => $p) { $P[$i]['anciens'] = array_values(array_filter($p['anciens'], static fn ($a) => !isset($noms[$a]))); }
+    // Un libellé cumulé est à un seul poste, et n'est le nom d'aucun.
+    $pris = [];
+    foreach ($P as $p) {
+        foreach ($p['aussi'] as $a) {
+            $ac = phCle($a['nom']);
+            if (isset($noms[$ac])) { return [null, '« ' . $a['nom'] . ' » est un poste : il ne peut pas être cumulé dans « ' . $p['nom'] . ' ».']; }
+            if (isset($pris[$ac])) { return [null, '« ' . $a['nom'] . ' » est cumulé dans « ' . $pris[$ac] . ' » et dans « ' . $p['nom'] . ' ».']; }
+            $pris[$ac] = $p['nom'];
+        }
+    }
+    // Un ancien nom repris par un autre poste, ou cumulé quelque part, n'est plus un ancien nom.
+    foreach ($P as $i => $p) { $P[$i]['anciens'] = array_values(array_filter($p['anciens'], static fn ($a) => !isset($noms[$a]) && !isset($pris[$a]))); }
     if ($pourPublier && $retenus === 0) { return [null, 'Aucun poste dans la structure : rien à publier.']; }
     return [['groupes' => array_values($G), 'postes' => $P], null];
 }
@@ -142,7 +171,10 @@ function ffAnciens(array $S, ?array $avant): array
     $vieux = [];
     foreach ($avant['postes'] as $p) { $vieux[(string) $p['id']] = $p; }
     $noms = [];
-    foreach ($S['postes'] as $p) { $noms[phCle((string) $p['nom'])] = true; }
+    foreach ($S['postes'] as $p) {
+        $noms[phCle((string) $p['nom'])] = true;
+        foreach (is_array($p['aussi'] ?? null) ? $p['aussi'] : [] as $a) { $noms[phCle((string) ($a['nom'] ?? ''))] = true; }
+    }
     foreach ($S['postes'] as $i => $p) {
         $v = $vieux[(string) $p['id']] ?? null;
         if ($v === null) { continue; }
@@ -153,11 +185,15 @@ function ffAnciens(array $S, ?array $avant): array
     return $S;
 }
 
-/** Les postes retenus d'une structure, par la clé de leur nom (`phCle`), puis de leurs anciens noms. */
+/** Les postes retenus d'une structure, par la clé de leur nom (`phCle`), des libellés qu'ils cumulent, puis de leurs anciens noms. */
 function ffIndex(array $S): array
 {
     $idx = [];
     foreach ($S['postes'] as $p) { if (!empty($p['retenu'])) { $idx[phCle((string) $p['nom'])] = $p; } }
+    foreach ($S['postes'] as $p) {
+        if (empty($p['retenu'])) { continue; }
+        foreach (is_array($p['aussi'] ?? null) ? $p['aussi'] : [] as $a) { $idx[phCle((string) ($a['nom'] ?? ''))] ??= $p; }
+    }
     foreach ($S['postes'] as $p) {
         if (empty($p['retenu'])) { continue; }
         foreach (is_array($p['anciens'] ?? null) ? $p['anciens'] : [] as $a) { $idx[(string) $a] ??= $p; }
@@ -168,8 +204,8 @@ function ffIndex(array $S): array
 /**
  * Le nom sous lequel une ligne de frais de TF Buddy se range (05/12/2026). Le nom d'abord : une ligne qui porte le nom
  * d'un poste de la structure publiée, retenu ou pas, garde sa description — « Leasing voiture » au type « Loyer » reste
- * au leasing. Sinon elle porte le nom du poste retenu dont c'est l'ancien nom, ou dont elle a le type de TF Buddy :
- * « bail commercial » au type « Loyer » compte dans « Loyer ». Sert les lignes de l'écran (phDetailLignes) et celles du
+ * au leasing. Sinon elle porte le nom du poste retenu qui cumule ce libellé (`aussi`) ou dont c'est l'ancien nom, ou
+ * dont elle a le type de TF Buddy : « bail commercial » au type « Loyer » compte dans « Loyer ». Sert les lignes de l'écran (phDetailLignes) et celles du
  * P&L (phLignesPanel) : le cockpit, le dashboard et le P&L rangent pareil.
  */
 function ffNomDeLigne(string $desc, ?int $type, string $typeNom): string
@@ -179,7 +215,8 @@ function ffNomDeLigne(string $desc, ?int $type, string $typeNom): string
     // Le nom d'abord : une ligne qui porte le nom d'un poste, retenu ou pas, suit ce nom.
     $cle = phCle($desc !== '' ? $desc : $typeNom);
     foreach ($S['postes'] as $p) { if (phCle((string) $p['nom']) === $cle) { return $desc; } }
-    // L'ancien nom d'un poste renommé, puis le type de frais que tient un poste : la ligne porte le nom du poste.
+    // Un libellé que le poste cumule, l'ancien nom d'un poste renommé, puis le type de frais que tient un poste : la ligne
+    // porte le nom du poste.
     $p = ffIndex($S)[$cle] ?? null;
     if ($p !== null) { return (string) $p['nom']; }
     if ($type === null || $type <= 0) { return $desc; }
@@ -233,14 +270,19 @@ function ffVue(array $S, array $detail, ?float $caHt): array
             $h = $m === null ? null : round(phHt($m, !empty($p['tva']), (float) ($p['taux'] ?? 0)), 2);
             $n++;
             if ($m === null) { $aRemplir[] = (string) $p['nom']; } else { $remplis++; $gRemplis++; $saisi += $m; $ht += $h; $gHt += $h; }
-            // Les libellés que le magasin a donnés à ses lignes, quand ce n'est pas le nom du poste (lignes à son type de TF Buddy).
-            $autres = [];
+            // Ce que le poste cumule ce mois-ci : le libellé que le magasin a donné à chaque ligne et son montant, dès
+            // qu'une ligne ne porte pas le nom du poste (un libellé cumulé, un ancien nom, une ligne à son type).
+            $cumul = []; $autre = false;
             foreach ($L as $l) {
                 $d = trim((string) ($l['description'] ?? ''));
-                if ($d !== '' && phCle($d) !== phCle((string) $p['nom']) && !in_array($d, $autres, true) && count($autres) < 5) { $autres[] = $d; }
+                if ($d === '') { $d = (string) $p['nom']; }
+                $k = phCle($d);
+                if ($k !== phCle((string) $p['nom'])) { $autre = true; }
+                if (isset($cumul[$k])) { $cumul[$k]['montant'] = round($cumul[$k]['montant'] + (float) $l['montant'], 2); }
+                elseif (count($cumul) < 8) { $cumul[$k] = ['nom' => $d, 'montant' => round((float) $l['montant'], 2)]; }
             }
             $postes[] = ['id' => (string) $p['id'], 'nom' => (string) $p['nom'], 'tva' => !empty($p['tva']), 'taux' => (float) ($p['taux'] ?? 0),
-                'montant' => $m, 'ht' => $h, 'lignes' => array_map(static fn ($l) => (int) $l['id'], $L), 'autres' => $autres];
+                'montant' => $m, 'ht' => $h, 'lignes' => array_map(static fn ($l) => (int) $l['id'], $L), 'cumul' => $autre ? array_values($cumul) : []];
         }
         if ($postes === []) { continue; }
         $gp = $gRemplis > 0 ? $pct($gHt) : null;
@@ -293,24 +335,37 @@ function ffBrouillonDepuis(array $courant, array $parMagasin, array $choix = [])
     $S = ['groupes' => is_array($courant['groupes'] ?? null) && $courant['groupes'] !== [] ? array_values($courant['groupes']) : ffGroupesDefaut(),
         'postes' => is_array($courant['postes'] ?? null) ? array_values($courant['postes']) : []];
     $groupes = array_column($S['groupes'], 'id');
+    // Où est déjà un libellé : [indice du poste, indice du libellé cumulé ou null].
     $ou = [];
     foreach ($S['postes'] as $i => $p) {
-        $ou[phCle((string) $p['nom'])] = $i;
-        foreach (is_array($p['anciens'] ?? null) ? $p['anciens'] : [] as $a) { $ou[(string) $a] ??= $i; }
+        $ou[phCle((string) $p['nom'])] = [$i, null];
+        foreach (is_array($p['aussi'] ?? null) ? $p['aussi'] : [] as $j => $a) { $ou[phCle((string) ($a['nom'] ?? ''))] ??= [$i, $j]; }
+        foreach (is_array($p['anciens'] ?? null) ? $p['anciens'] : [] as $a) { $ou[(string) $a] ??= [$i, null]; }
     }
     $ids = array_column($S['postes'], 'id');
-    $ajoutes = 0;
+    $ajoutes = 0; $cumules = 0;
+    $voir = static function (array $vu, string $magasin): array { if (!in_array($magasin, $vu, true)) { $vu[] = $magasin; } return $vu; };
     foreach ($parMagasin as $magasin => $lignes) {
         foreach ($lignes as $l) {
             $nom = ffTxt($l['poste'] ?? '', FF_NOM_MAX);
             if ($nom === '') { continue; }
             $cle = phCle($nom);
             if (isset($ou[$cle])) {
-                $i = $ou[$cle];
-                $vu = is_array($S['postes'][$i]['vu'] ?? null) ? $S['postes'][$i]['vu'] : [];
-                if (!in_array((string) $magasin, $vu, true)) { $vu[] = (string) $magasin; }
-                $S['postes'][$i]['vu'] = $vu;
+                [$i, $j] = $ou[$cle];
+                if ($j !== null) { $S['postes'][$i]['aussi'][$j]['vu'] = $voir(is_array($S['postes'][$i]['aussi'][$j]['vu'] ?? null) ? $S['postes'][$i]['aussi'][$j]['vu'] : [], (string) $magasin); continue; }
+                $S['postes'][$i]['vu'] = $voir(is_array($S['postes'][$i]['vu'] ?? null) ? $S['postes'][$i]['vu'] : [], (string) $magasin);
                 if (($S['postes'][$i]['type'] ?? null) === null && isset($l['type'])) { $S['postes'][$i]['type'] = (int) $l['type']; }
+                continue;
+            }
+            // Il ressemble à un poste, et à un seul : proposé en « cumule aussi » de ce poste (Sam retire ce qui ne va pas).
+            $proches = [];
+            foreach ($S['postes'] as $i => $p) { if (ffRessemble($nom, (string) $p['nom'])) { $proches[] = $i; } }
+            if (count($proches) === 1 && count(is_array($S['postes'][$proches[0]]['aussi'] ?? null) ? $S['postes'][$proches[0]]['aussi'] : []) < FF_AUSSI_MAX) {
+                $i = $proches[0];
+                $S['postes'][$i]['aussi'] = is_array($S['postes'][$i]['aussi'] ?? null) ? array_values($S['postes'][$i]['aussi']) : [];
+                $S['postes'][$i]['aussi'][] = ['nom' => $nom, 'vu' => [(string) $magasin]];
+                $ou[$cle] = [$i, count($S['postes'][$i]['aussi']) - 1];
+                $cumules++;
                 continue;
             }
             if (count($S['postes']) >= FF_POSTES_MAX) { continue; }
@@ -325,12 +380,55 @@ function ffBrouillonDepuis(array $courant, array $parMagasin, array $choix = [])
             do { $id = 'p' . substr(md5($cle . '|' . $sel++), 0, 8); } while (in_array($id, $ids, true));
             $ids[] = $id;
             $S['postes'][] = ['id' => $id, 'groupe' => $g, 'nom' => $nom, 'type' => isset($l['type']) ? (int) $l['type'] : null, 'tva' => $tva['tva'], 'taux' => $tva['taux'],
-                'retenu' => true, 'vu' => [(string) $magasin], 'anciens' => []];
-            $ou[$cle] = count($S['postes']) - 1;
+                'retenu' => true, 'vu' => [(string) $magasin], 'anciens' => [], 'aussi' => []];
+            $ou[$cle] = [count($S['postes']) - 1, null];
             $ajoutes++;
         }
     }
-    return [$S, $ajoutes];
+    return [$S, $ajoutes, $cumules];
+}
+
+/** Les mots qui comptent d'un libellé : sans accents ni pluriel, sans mots vides, quelques synonymes ramenés à un seul mot. */
+function ffMots(string $nom): array
+{
+    $t = strtr(mb_strtolower($nom), ['à' => 'a', 'â' => 'a', 'ä' => 'a', 'ç' => 'c', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ö' => 'o',
+        'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'œ' => 'oe', '’' => ' ', "'" => ' ']);
+    $vides = ['de', 'du', 'des', 'la', 'le', 'les', 'et', 'ou', 'au', 'aux', 'en', 'pour', 'sur', 'par', 'un', 'une', 'frais', 'magasin', 'boutique', 'mensuel', 'mensuelle', 'mois'];
+    $memes = ['bail' => 'loyer', 'compta' => 'comptable', 'comptabilite' => 'comptable', 'elec' => 'electricite', 'energie' => 'electricite', 'tel' => 'telephone', 'gsm' => 'telephone',
+        'assureur' => 'assurance', 'nettoyant' => 'nettoyage'];
+    $out = [];
+    foreach (preg_split('/[^a-z0-9]+/', $t) ?: [] as $m) {
+        if (strlen($m) < 2 || in_array($m, $vides, true)) { continue; }
+        if (strlen($m) > 3 && (str_ends_with($m, 's') || str_ends_with($m, 'x'))) { $m = substr($m, 0, -1); }
+        $m = $memes[$m] ?? $m;
+        if (!in_array($m, $vides, true)) { $out[$m] = true; }
+    }
+    return array_keys($out);
+}
+
+/** Deux libellés se ressemblent : les mots de l'un sont tous dans l'autre (« Loyer magasin » et « Loyer », « Bail » et « Loyer »). */
+function ffRessemble(string $a, string $b): bool
+{
+    $A = ffMots($a); $B = ffMots($b);
+    if ($A === [] || $B === []) { return false; }
+    return array_diff($A, $B) === [] || array_diff($B, $A) === [];
+}
+
+/**
+ * Les lignes d'un mois à réécrire dans TF Buddy : celles qui comptent dans un poste retenu sans en porter exactement le
+ * nom et le type. [['ligne' => ligne de phDetailLignes, 'poste' => poste]] ; le hors structure n'y est jamais.
+ */
+function ffAReecrire(array $S, array $detail): array
+{
+    $idx = ffIndex($S);
+    $out = [];
+    foreach ($detail as $l) {
+        $p = $idx[phCle((string) ($l['poste'] ?? ''))] ?? null;
+        if ($p === null || (int) ($p['type'] ?? 0) <= 0) { continue; }
+        if ((string) ($l['description'] ?? '') === (string) $p['nom'] && (int) ($l['type'] ?? 0) === (int) $p['type']) { continue; }
+        $out[] = ['ligne' => $l, 'poste' => $p];
+    }
+    return $out;
 }
 
 /** Une réponse 2xx de TF Buddy, et pas un `success: false`. */

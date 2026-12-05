@@ -109,10 +109,17 @@
                         "taux": 0,
                         "retenu": true,
                         "vu": [
-                            "Halle",
-                            "Sombreffe"
+                            "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": [
+                            {
+                                "nom": "Bail commercial",
+                                "vu": [
+                                    "Sombreffe"
+                                ]
+                            }
+                        ]
                     },
                     {
                         "id": "pe2324178",
@@ -125,7 +132,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p123e483a",
@@ -139,7 +147,15 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": [
+                            {
+                                "nom": "Gaz",
+                                "vu": [
+                                    "Halle"
+                                ]
+                            }
+                        ]
                     },
                     {
                         "id": "p3e1a5378",
@@ -153,7 +169,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p06e683f3",
@@ -166,7 +183,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "pe0124a6a",
@@ -179,7 +197,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p285f50e1",
@@ -190,10 +209,17 @@
                         "taux": 21,
                         "retenu": true,
                         "vu": [
-                            "Halle",
-                            "Sombreffe"
+                            "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": [
+                            {
+                                "nom": "Compta",
+                                "vu": [
+                                    "Sombreffe"
+                                ]
+                            }
+                        ]
                     },
                     {
                         "id": "pe0b69790",
@@ -206,7 +232,8 @@
                         "vu": [
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p0c20d21d",
@@ -219,7 +246,8 @@
                         "vu": [
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p74962ff9",
@@ -233,7 +261,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "pd0024262",
@@ -247,7 +276,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "pddde846d",
@@ -261,7 +291,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p93bd5b8a",
@@ -275,7 +306,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p3674dd49",
@@ -289,7 +321,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p952f5cdf",
@@ -303,7 +336,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p99524e55",
@@ -316,7 +350,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p145b07fa",
@@ -330,7 +365,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p61194035",
@@ -343,7 +379,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "pbaa2bcab",
@@ -356,7 +393,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p030ac42b",
@@ -369,7 +407,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p5844ae43",
@@ -382,7 +421,8 @@
                         "vu": [
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     }
                 ]
             },
@@ -573,10 +613,17 @@
                         "taux": 0,
                         "retenu": true,
                         "vu": [
-                            "Halle",
-                            "Sombreffe"
+                            "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": [
+                            {
+                                "nom": "Bail commercial",
+                                "vu": [
+                                    "Sombreffe"
+                                ]
+                            }
+                        ]
                     },
                     {
                         "id": "pe2324178",
@@ -589,7 +636,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p123e483a",
@@ -603,7 +651,15 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": [
+                            {
+                                "nom": "Gaz",
+                                "vu": [
+                                    "Halle"
+                                ]
+                            }
+                        ]
                     },
                     {
                         "id": "p3e1a5378",
@@ -617,7 +673,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p06e683f3",
@@ -630,7 +687,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "pe0124a6a",
@@ -643,7 +701,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p285f50e1",
@@ -654,10 +713,17 @@
                         "taux": 21,
                         "retenu": true,
                         "vu": [
-                            "Halle",
-                            "Sombreffe"
+                            "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": [
+                            {
+                                "nom": "Compta",
+                                "vu": [
+                                    "Sombreffe"
+                                ]
+                            }
+                        ]
                     },
                     {
                         "id": "pe0b69790",
@@ -670,7 +736,8 @@
                         "vu": [
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p0c20d21d",
@@ -683,7 +750,8 @@
                         "vu": [
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p74962ff9",
@@ -697,7 +765,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "pd0024262",
@@ -711,7 +780,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "pddde846d",
@@ -725,7 +795,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p93bd5b8a",
@@ -739,7 +810,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p3674dd49",
@@ -753,7 +825,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p952f5cdf",
@@ -767,7 +840,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p99524e55",
@@ -780,7 +854,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p145b07fa",
@@ -794,7 +869,8 @@
                             "Halle",
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p61194035",
@@ -807,7 +883,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "pbaa2bcab",
@@ -820,7 +897,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p030ac42b",
@@ -833,7 +911,8 @@
                         "vu": [
                             "Halle"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     },
                     {
                         "id": "p5844ae43",
@@ -846,13 +925,14 @@
                         "vu": [
                             "Sombreffe"
                         ],
-                        "anciens": []
+                        "anciens": [],
+                        "aussi": []
                     }
                 ]
             },
             "brouillon": false,
             "publiee": true,
-            "publieLe": "2026-12-05T16:23:28+00:00",
+            "publieLe": "2026-12-05T16:45:39+00:00",
             "publiePar": "Sam",
             "tenus": {
                 "pee14a054": 1,
@@ -878,6 +958,7 @@
                 "nom": "Corbais",
                 "lu": true,
                 "caHt": 155583.16,
+                "aReecrire": 13,
                 "verif": null,
                 "vue": {
                     "groupes": [
@@ -898,9 +979,9 @@
                                     "montant": 12240,
                                     "ht": 12240,
                                     "lignes": [
-                                        431
+                                        432
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pe2324178",
@@ -910,9 +991,9 @@
                                     "montant": 1660,
                                     "ht": 1660,
                                     "lignes": [
-                                        432
+                                        433
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -933,9 +1014,9 @@
                                     "montant": 4720,
                                     "ht": 3900.83,
                                     "lignes": [
-                                        433
+                                        434
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p3e1a5378",
@@ -945,9 +1026,9 @@
                                     "montant": 305,
                                     "ht": 287.74,
                                     "lignes": [
-                                        434
+                                        435
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -968,9 +1049,9 @@
                                     "montant": 4180,
                                     "ht": 4180,
                                     "lignes": [
-                                        435
+                                        436
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pe0124a6a",
@@ -980,9 +1061,9 @@
                                     "montant": 4180,
                                     "ht": 3454.55,
                                     "lignes": [
-                                        436
+                                        437
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1003,9 +1084,9 @@
                                     "montant": 1990,
                                     "ht": 1644.63,
                                     "lignes": [
-                                        437
+                                        438
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pe0b69790",
@@ -1015,9 +1096,9 @@
                                     "montant": 1070,
                                     "ht": 884.3,
                                     "lignes": [
-                                        438
+                                        439
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p0c20d21d",
@@ -1027,9 +1108,9 @@
                                     "montant": 995,
                                     "ht": 995,
                                     "lignes": [
-                                        439
+                                        440
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p74962ff9",
@@ -1039,9 +1120,9 @@
                                     "montant": 725,
                                     "ht": 599.17,
                                     "lignes": [
-                                        440
+                                        441
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pd0024262",
@@ -1051,9 +1132,9 @@
                                     "montant": 480,
                                     "ht": 480,
                                     "lignes": [
-                                        441
+                                        442
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1074,9 +1155,9 @@
                                     "montant": 6200,
                                     "ht": 5123.97,
                                     "lignes": [
-                                        442
+                                        443
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1097,9 +1178,9 @@
                                     "montant": 2660,
                                     "ht": 2198.35,
                                     "lignes": [
-                                        443
+                                        444
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1120,9 +1201,9 @@
                                     "montant": 1325,
                                     "ht": 1095.04,
                                     "lignes": [
-                                        444
+                                        445
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p952f5cdf",
@@ -1132,9 +1213,9 @@
                                     "montant": 460,
                                     "ht": 380.17,
                                     "lignes": [
-                                        445
+                                        446
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         }
@@ -1151,7 +1232,7 @@
                     "haut": false,
                     "hors": [
                         {
-                            "id": 462,
+                            "id": 463,
                             "description": "Leasing voiture",
                             "type": 6,
                             "typeNom": "Leasing",
@@ -1159,7 +1240,7 @@
                             "montant": 890
                         },
                         {
-                            "id": 463,
+                            "id": 464,
                             "description": "Rémunération de gestion",
                             "type": 4,
                             "typeNom": "Honoraires",
@@ -1176,8 +1257,9 @@
                 "nom": "Gosselies",
                 "lu": true,
                 "caHt": 62271.48,
+                "aReecrire": 14,
                 "verif": {
-                    "le": "2026-12-05 16:23:28",
+                    "le": "2026-12-05 16:45:39",
                     "par": "Sam",
                     "aJour": true
                 },
@@ -1200,9 +1282,14 @@
                                     "montant": 5040,
                                     "ht": 5040,
                                     "lignes": [
-                                        446
+                                        447
                                     ],
-                                    "autres": []
+                                    "cumul": [
+                                        {
+                                            "nom": "Loyer magasin",
+                                            "montant": 5040
+                                        }
+                                    ]
                                 },
                                 {
                                     "id": "pe2324178",
@@ -1212,9 +1299,9 @@
                                     "montant": 685,
                                     "ht": 685,
                                     "lignes": [
-                                        447
+                                        448
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1235,9 +1322,9 @@
                                     "montant": 1945,
                                     "ht": 1607.44,
                                     "lignes": [
-                                        448
+                                        449
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p3e1a5378",
@@ -1247,9 +1334,9 @@
                                     "montant": 125,
                                     "ht": 117.92,
                                     "lignes": [
-                                        449
+                                        450
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1270,9 +1357,9 @@
                                     "montant": 1720,
                                     "ht": 1720,
                                     "lignes": [
-                                        450
+                                        451
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pe0124a6a",
@@ -1282,9 +1369,9 @@
                                     "montant": 1720,
                                     "ht": 1421.49,
                                     "lignes": [
-                                        451
+                                        452
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1305,9 +1392,9 @@
                                     "montant": 820,
                                     "ht": 677.69,
                                     "lignes": [
-                                        452
+                                        453
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pe0b69790",
@@ -1317,9 +1404,9 @@
                                     "montant": 440,
                                     "ht": 363.64,
                                     "lignes": [
-                                        453
+                                        454
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p0c20d21d",
@@ -1329,7 +1416,7 @@
                                     "montant": null,
                                     "ht": null,
                                     "lignes": [],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p74962ff9",
@@ -1339,9 +1426,9 @@
                                     "montant": 300,
                                     "ht": 247.93,
                                     "lignes": [
-                                        454
+                                        455
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pd0024262",
@@ -1351,9 +1438,9 @@
                                     "montant": 195,
                                     "ht": 195,
                                     "lignes": [
-                                        455
+                                        456
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1374,9 +1461,9 @@
                                     "montant": 2555,
                                     "ht": 2111.57,
                                     "lignes": [
-                                        456
+                                        457
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1397,9 +1484,9 @@
                                     "montant": 1095,
                                     "ht": 904.96,
                                     "lignes": [
-                                        457
+                                        458
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1420,9 +1507,9 @@
                                     "montant": 545,
                                     "ht": 450.41,
                                     "lignes": [
-                                        458
+                                        459
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p952f5cdf",
@@ -1432,9 +1519,9 @@
                                     "montant": 190,
                                     "ht": 157.02,
                                     "lignes": [
-                                        459
+                                        460
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         }
@@ -1453,7 +1540,7 @@
                     "haut": false,
                     "hors": [
                         {
-                            "id": 464,
+                            "id": 465,
                             "description": "Carburant",
                             "type": 11,
                             "typeNom": "Divers",
@@ -1461,7 +1548,7 @@
                             "montant": 190
                         },
                         {
-                            "id": 465,
+                            "id": 466,
                             "description": "Publicité locale",
                             "type": 9,
                             "typeNom": "Marketing",
@@ -1478,6 +1565,7 @@
                 "nom": "Halle",
                 "lu": true,
                 "caHt": 57422.75,
+                "aReecrire": 12,
                 "verif": null,
                 "vue": {
                     "groupes": [
@@ -1500,7 +1588,7 @@
                                     "lignes": [
                                         401
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pe2324178",
@@ -1512,7 +1600,7 @@
                                     "lignes": [
                                         402
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1533,9 +1621,19 @@
                                     "montant": 1850,
                                     "ht": 1528.93,
                                     "lignes": [
-                                        403
+                                        403,
+                                        404
                                     ],
-                                    "autres": []
+                                    "cumul": [
+                                        {
+                                            "nom": "Électricité et gaz",
+                                            "montant": 1230
+                                        },
+                                        {
+                                            "nom": "Gaz",
+                                            "montant": 620
+                                        }
+                                    ]
                                 },
                                 {
                                     "id": "p3e1a5378",
@@ -1545,9 +1643,9 @@
                                     "montant": 120,
                                     "ht": 113.21,
                                     "lignes": [
-                                        404
+                                        405
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1568,12 +1666,12 @@
                                     "montant": 2150,
                                     "ht": 2150,
                                     "lignes": [
-                                        405
+                                        406
                                     ],
-                                    "autres": [],
+                                    "cumul": [],
                                     "corrige": {
                                         "saisi": 1640,
-                                        "le": "2026-12-05 16:23:28",
+                                        "le": "2026-12-05 16:45:39",
                                         "par": "Sam"
                                     }
                                 },
@@ -1585,9 +1683,9 @@
                                     "montant": 1640,
                                     "ht": 1355.37,
                                     "lignes": [
-                                        406
+                                        407
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1608,9 +1706,9 @@
                                     "montant": 780,
                                     "ht": 644.63,
                                     "lignes": [
-                                        407
+                                        408
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pe0b69790",
@@ -1620,7 +1718,7 @@
                                     "montant": null,
                                     "ht": null,
                                     "lignes": [],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p0c20d21d",
@@ -1630,7 +1728,7 @@
                                     "montant": null,
                                     "ht": null,
                                     "lignes": [],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p74962ff9",
@@ -1640,9 +1738,9 @@
                                     "montant": 285,
                                     "ht": 235.54,
                                     "lignes": [
-                                        408
+                                        409
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pd0024262",
@@ -1652,9 +1750,9 @@
                                     "montant": 187.65,
                                     "ht": 187.65,
                                     "lignes": [
-                                        413
+                                        414
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1675,9 +1773,9 @@
                                     "montant": 2431.86,
                                     "ht": 2009.8,
                                     "lignes": [
-                                        409
+                                        410
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1698,9 +1796,9 @@
                                     "montant": 1042.22,
                                     "ht": 861.34,
                                     "lignes": [
-                                        410
+                                        411
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1721,9 +1819,9 @@
                                     "montant": 520,
                                     "ht": 429.75,
                                     "lignes": [
-                                        411
+                                        412
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p952f5cdf",
@@ -1733,9 +1831,9 @@
                                     "montant": 180,
                                     "ht": 148.76,
                                     "lignes": [
-                                        412
+                                        413
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         }
@@ -1755,7 +1853,7 @@
                     "haut": true,
                     "hors": [
                         {
-                            "id": 414,
+                            "id": 415,
                             "description": "Leasing voiture",
                             "type": 6,
                             "typeNom": "Leasing",
@@ -1763,7 +1861,7 @@
                             "montant": 695
                         },
                         {
-                            "id": 415,
+                            "id": 416,
                             "description": "Carburant",
                             "type": 11,
                             "typeNom": "Divers",
@@ -1771,7 +1869,7 @@
                             "montant": 240
                         },
                         {
-                            "id": 416,
+                            "id": 417,
                             "description": "Restaurants et représentation",
                             "type": 11,
                             "typeNom": "Divers",
@@ -1779,7 +1877,7 @@
                             "montant": 310
                         },
                         {
-                            "id": 417,
+                            "id": 418,
                             "description": "Rémunération de gestion",
                             "type": 4,
                             "typeNom": "Honoraires",
@@ -1787,7 +1885,7 @@
                             "montant": 2500
                         },
                         {
-                            "id": 418,
+                            "id": 419,
                             "description": "Publicité locale",
                             "type": 9,
                             "typeNom": "Marketing",
@@ -1796,7 +1894,7 @@
                         }
                     ],
                     "horsTotal": 4045,
-                    "lignes": 18
+                    "lignes": 19
                 }
             },
             {
@@ -1804,6 +1902,7 @@
                 "nom": "Sombreffe",
                 "lu": true,
                 "caHt": 66180.65,
+                "aReecrire": 11,
                 "verif": null,
                 "vue": {
                     "groupes": [
@@ -1824,9 +1923,14 @@
                                     "montant": 5375,
                                     "ht": 5375,
                                     "lignes": [
-                                        419
+                                        420
                                     ],
-                                    "autres": []
+                                    "cumul": [
+                                        {
+                                            "nom": "Bail commercial",
+                                            "montant": 5375
+                                        }
+                                    ]
                                 },
                                 {
                                     "id": "pe2324178",
@@ -1836,7 +1940,7 @@
                                     "montant": null,
                                     "ht": null,
                                     "lignes": [],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1857,9 +1961,9 @@
                                     "montant": 2070,
                                     "ht": 1710.74,
                                     "lignes": [
-                                        420
+                                        421
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p3e1a5378",
@@ -1869,9 +1973,9 @@
                                     "montant": 135,
                                     "ht": 127.36,
                                     "lignes": [
-                                        421
+                                        422
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1892,7 +1996,7 @@
                                     "montant": null,
                                     "ht": null,
                                     "lignes": [],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pe0124a6a",
@@ -1902,7 +2006,7 @@
                                     "montant": null,
                                     "ht": null,
                                     "lignes": [],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1923,9 +2027,14 @@
                                     "montant": 875,
                                     "ht": 723.14,
                                     "lignes": [
-                                        422
+                                        423
                                     ],
-                                    "autres": []
+                                    "cumul": [
+                                        {
+                                            "nom": "Compta",
+                                            "montant": 875
+                                        }
+                                    ]
                                 },
                                 {
                                     "id": "pe0b69790",
@@ -1935,9 +2044,9 @@
                                     "montant": 470,
                                     "ht": 388.43,
                                     "lignes": [
-                                        423
+                                        424
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p0c20d21d",
@@ -1947,9 +2056,9 @@
                                     "montant": 435,
                                     "ht": 435,
                                     "lignes": [
-                                        424
+                                        425
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p74962ff9",
@@ -1959,9 +2068,9 @@
                                     "montant": 320,
                                     "ht": 264.46,
                                     "lignes": [
-                                        425
+                                        426
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "pd0024262",
@@ -1971,9 +2080,9 @@
                                     "montant": 210,
                                     "ht": 210,
                                     "lignes": [
-                                        426
+                                        427
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -1994,9 +2103,9 @@
                                     "montant": 2725,
                                     "ht": 2252.07,
                                     "lignes": [
-                                        427
+                                        428
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -2017,9 +2126,9 @@
                                     "montant": 1165,
                                     "ht": 962.81,
                                     "lignes": [
-                                        428
+                                        429
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         },
@@ -2040,9 +2149,9 @@
                                     "montant": 580,
                                     "ht": 479.34,
                                     "lignes": [
-                                        429
+                                        430
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 },
                                 {
                                     "id": "p952f5cdf",
@@ -2052,9 +2161,9 @@
                                     "montant": 200,
                                     "ht": 165.29,
                                     "lignes": [
-                                        430
+                                        431
                                     ],
-                                    "autres": []
+                                    "cumul": []
                                 }
                             ]
                         }
@@ -2075,7 +2184,7 @@
                     "haut": false,
                     "hors": [
                         {
-                            "id": 460,
+                            "id": 461,
                             "description": "Carburant",
                             "type": 11,
                             "typeNom": "Divers",
@@ -2083,7 +2192,7 @@
                             "montant": 260
                         },
                         {
-                            "id": 461,
+                            "id": 462,
                             "description": "Sponsoring local",
                             "type": 9,
                             "typeNom": "Marketing",
@@ -2110,7 +2219,7 @@
         "tauxOui": 21,
         "source": "le panel : frais du magasin du mois (/shops/{id}/costs?period=2026-11)",
         "lu": true,
-        "luLe": "2026-12-05T16:23:28+00:00",
+        "luLe": "2026-12-05T16:45:39+00:00",
         "jour": null,
         "types": [
             {
@@ -2237,7 +2346,7 @@
                 "type": 2,
                 "typeNom": "Énergie",
                 "date": "2026-11-01",
-                "montant": 1850,
+                "montant": 1230,
                 "description": "Électricité et gaz",
                 "poste": "Électricité et gaz",
                 "ajout": false
@@ -2247,13 +2356,23 @@
                 "type": 2,
                 "typeNom": "Énergie",
                 "date": "2026-11-01",
+                "montant": 620,
+                "description": "Gaz",
+                "poste": "Électricité et gaz",
+                "ajout": false
+            },
+            {
+                "id": 405,
+                "type": 2,
+                "typeNom": "Énergie",
+                "date": "2026-11-01",
                 "montant": 120,
                 "description": "Eau",
                 "poste": "Eau",
                 "ajout": false
             },
             {
-                "id": 405,
+                "id": 406,
                 "type": 15,
                 "typeNom": "Crédit d’investissement",
                 "date": "2026-11-01",
@@ -2263,7 +2382,7 @@
                 "ajout": false
             },
             {
-                "id": 406,
+                "id": 407,
                 "type": 6,
                 "typeNom": "Leasing",
                 "date": "2026-11-01",
@@ -2273,7 +2392,7 @@
                 "ajout": false
             },
             {
-                "id": 407,
+                "id": 408,
                 "type": 4,
                 "typeNom": "Honoraires",
                 "date": "2026-11-01",
@@ -2283,7 +2402,7 @@
                 "ajout": false
             },
             {
-                "id": 408,
+                "id": 409,
                 "type": 7,
                 "typeNom": "Télécom",
                 "date": "2026-11-01",
@@ -2293,7 +2412,7 @@
                 "ajout": false
             },
             {
-                "id": 409,
+                "id": 410,
                 "type": 8,
                 "typeNom": "Redevances",
                 "date": "2026-11-01",
@@ -2303,7 +2422,7 @@
                 "ajout": false
             },
             {
-                "id": 410,
+                "id": 411,
                 "type": 9,
                 "typeNom": "Marketing",
                 "date": "2026-11-01",
@@ -2313,7 +2432,7 @@
                 "ajout": false
             },
             {
-                "id": 411,
+                "id": 412,
                 "type": 10,
                 "typeNom": "Entretien",
                 "date": "2026-11-01",
@@ -2323,7 +2442,7 @@
                 "ajout": false
             },
             {
-                "id": 412,
+                "id": 413,
                 "type": 10,
                 "typeNom": "Entretien",
                 "date": "2026-11-01",
@@ -2333,7 +2452,7 @@
                 "ajout": false
             },
             {
-                "id": 413,
+                "id": 414,
                 "type": 5,
                 "typeNom": "Banque",
                 "date": "2026-11-01",
@@ -2343,7 +2462,7 @@
                 "ajout": false
             },
             {
-                "id": 414,
+                "id": 415,
                 "type": 6,
                 "typeNom": "Leasing",
                 "date": "2026-11-01",
@@ -2353,7 +2472,7 @@
                 "ajout": false
             },
             {
-                "id": 415,
+                "id": 416,
                 "type": 11,
                 "typeNom": "Divers",
                 "date": "2026-11-01",
@@ -2363,7 +2482,7 @@
                 "ajout": false
             },
             {
-                "id": 416,
+                "id": 417,
                 "type": 11,
                 "typeNom": "Divers",
                 "date": "2026-11-01",
@@ -2373,7 +2492,7 @@
                 "ajout": false
             },
             {
-                "id": 417,
+                "id": 418,
                 "type": 4,
                 "typeNom": "Honoraires",
                 "date": "2026-11-01",
@@ -2383,7 +2502,7 @@
                 "ajout": false
             },
             {
-                "id": 418,
+                "id": 419,
                 "type": 9,
                 "typeNom": "Marketing",
                 "date": "2026-11-01",
@@ -2396,7 +2515,7 @@
         "structure": {
             "lu": true,
             "clos": true,
-            "nLignes": 18,
+            "nLignes": 19,
             "groupes": [
                 {
                     "id": "loyer",
@@ -2417,7 +2536,7 @@
                             "lignes": [
                                 401
                             ],
-                            "autres": []
+                            "cumul": []
                         },
                         {
                             "id": "pe2324178",
@@ -2429,7 +2548,7 @@
                             "lignes": [
                                 402
                             ],
-                            "autres": []
+                            "cumul": []
                         }
                     ]
                 },
@@ -2450,9 +2569,19 @@
                             "montant": 1850,
                             "ht": 1528.93,
                             "lignes": [
-                                403
+                                403,
+                                404
                             ],
-                            "autres": []
+                            "cumul": [
+                                {
+                                    "nom": "Électricité et gaz",
+                                    "montant": 1230
+                                },
+                                {
+                                    "nom": "Gaz",
+                                    "montant": 620
+                                }
+                            ]
                         },
                         {
                             "id": "p3e1a5378",
@@ -2462,9 +2591,9 @@
                             "montant": 120,
                             "ht": 113.21,
                             "lignes": [
-                                404
+                                405
                             ],
-                            "autres": []
+                            "cumul": []
                         }
                     ]
                 },
@@ -2485,9 +2614,9 @@
                             "montant": 2150,
                             "ht": 2150,
                             "lignes": [
-                                405
+                                406
                             ],
-                            "autres": []
+                            "cumul": []
                         },
                         {
                             "id": "pe0124a6a",
@@ -2497,9 +2626,9 @@
                             "montant": 1640,
                             "ht": 1355.37,
                             "lignes": [
-                                406
+                                407
                             ],
-                            "autres": []
+                            "cumul": []
                         }
                     ]
                 },
@@ -2520,9 +2649,9 @@
                             "montant": 780,
                             "ht": 644.63,
                             "lignes": [
-                                407
+                                408
                             ],
-                            "autres": []
+                            "cumul": []
                         },
                         {
                             "id": "pe0b69790",
@@ -2532,7 +2661,7 @@
                             "montant": null,
                             "ht": null,
                             "lignes": [],
-                            "autres": []
+                            "cumul": []
                         },
                         {
                             "id": "p0c20d21d",
@@ -2542,7 +2671,7 @@
                             "montant": null,
                             "ht": null,
                             "lignes": [],
-                            "autres": []
+                            "cumul": []
                         },
                         {
                             "id": "p74962ff9",
@@ -2552,9 +2681,9 @@
                             "montant": 285,
                             "ht": 235.54,
                             "lignes": [
-                                408
+                                409
                             ],
-                            "autres": []
+                            "cumul": []
                         },
                         {
                             "id": "pd0024262",
@@ -2564,9 +2693,9 @@
                             "montant": 187.65,
                             "ht": 187.65,
                             "lignes": [
-                                413
+                                414
                             ],
-                            "autres": []
+                            "cumul": []
                         }
                     ]
                 },
@@ -2587,9 +2716,9 @@
                             "montant": 2431.86,
                             "ht": 2009.8,
                             "lignes": [
-                                409
+                                410
                             ],
-                            "autres": []
+                            "cumul": []
                         }
                     ]
                 },
@@ -2610,9 +2739,9 @@
                             "montant": 1042.22,
                             "ht": 861.34,
                             "lignes": [
-                                410
+                                411
                             ],
-                            "autres": []
+                            "cumul": []
                         }
                     ]
                 },
@@ -2633,9 +2762,9 @@
                             "montant": 520,
                             "ht": 429.75,
                             "lignes": [
-                                411
+                                412
                             ],
-                            "autres": []
+                            "cumul": []
                         },
                         {
                             "id": "p952f5cdf",
@@ -2645,9 +2774,9 @@
                             "montant": 180,
                             "ht": 148.76,
                             "lignes": [
-                                412
+                                413
                             ],
-                            "autres": []
+                            "cumul": []
                         }
                     ]
                 }

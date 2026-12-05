@@ -6,6 +6,9 @@
  *   Réseau      la structure de chaque magasin pour le mois, hors TVA, face au repère ;
  *   un magasin  ses postes (le montant se corrige : il s'écrit dans TF Buddy), ses lignes hors structure (rattacher,
  *               effacer), « Marquer vérifié ».
+ * Standardiser (Sam, 05/12/2026) : un poste « cumule aussi » des libellés (proposés à la reprise, rangés à la main, ou
+ * « toujours » depuis une ligne hors structure) ; « Réécrire les lignes dans TF Buddy » donne à chaque ligne le nom et le
+ * type de son poste, magasin par magasin et mois par mois.
  * Tout se relit après chaque écriture ; une écriture sans réponse de TF Buddy est dite, jamais rejouée.
  * Serveur : consultant/src/frais_fixes.php. Gabarit : frais-fixes-tpl.js. Style : frais-fixes.css (frf-). */
 import { readOne, write } from './api.js';
@@ -49,6 +52,42 @@ function envoyer(app, cle, methode, chemin, corps, fin){
   });
 }
 
+/** Les mois de l'écran : celui en cours et les douze d'avant. */
+function moisEcran(){
+  const opts = [], t = new Date();
+  for (let i = 0; i <= 12; i++) { const d = new Date(t.getFullYear(), t.getMonth() - i, 1); opts.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
+  return opts;
+}
+
+/**
+ * Réécrire les lignes dans TF Buddy : un appel par magasin et par mois (le serveur relit le mois, réécrit, dit ce qu'il
+ * reste), l'un après l'autre ; le premier refus arrête tout et se dit, avec ce qui est déjà fait. Rien n'est rejoué.
+ */
+function reecrire(app, cibles){
+  if (app.state.ffEnvoi) { return; }
+  let fait = 0, i = 0, tours = 0;
+  const finir = msg => { app.setState({ ffEnvoi: null, ffStd: null, ffMsg: msg }); charger(app, true); };
+  const suite = () => {
+    if (i >= cibles.length) {
+      finir({ cls: 'ok', txt: fait ? pl(fait, 'ligne') + ' réécrite' + (fait > 1 ? 's' : '') + ' dans TF Buddy, au nom et au type de leur poste.' : 'Rien à réécrire : chaque ligne porte déjà le nom et le type de son poste.' });
+      return;
+    }
+    const c = cibles[i];
+    app.setState({ ffEnvoi: 'reecrire', ffConf: null, ffMsg: null, ffStd: c.nom + ', ' + moisLib(c.mois) });
+    write(app.source || 'api', 'POST', '/frais-fixes/reecrire', { shop: c.shop, mois: c.mois }).then(r => {
+      if (!(r && r.ok)) {
+        fait += (r && r.reecrites) || 0;
+        finir({ cls: 'ko', txt: ((r && r.error) || 'Le serveur du cockpit n’a pas répondu pour ' + c.nom + ', ' + moisLib(c.mois) + '.') + (fait ? ' En tout, ' + pl(fait, 'ligne') + ' réécrite' + (fait > 1 ? 's' : '') + '.' : '') + ' La réécriture s’arrête là.' });
+        return;
+      }
+      fait += r.reecrites || 0;
+      if (r.reste > 0 && r.reecrites > 0 && ++tours < 30) { suite(); return; }   // le même mois, la suite de ses lignes
+      i++; tours = 0; suite();
+    });
+  };
+  suite();
+}
+
 /* --- la structure ------------------------------------------------------------------------------------------------- */
 
 function valsStructure(app, D, v){
@@ -59,6 +98,20 @@ function valsStructure(app, D, v){
   const poste = p => {
     const sur = fn => modifier(N => { const x = N.postes.find(y => y.id === p.id); if (x) { fn(x, N); } });
     return { id: p.id, nom: p.nom, retenu: !!p.retenu, tva: !!p.tva, vu: (p.vu || []).join(', '),
+      // Ce que le poste cumule : « retirer » rend le libellé aux « pas retenus ».
+      aussi: (p.aussi || []).map(a => ({ nom: a.nom, vu: (a.vu || []).join(', '),
+        retirer: () => modifier(N => {
+          const x = N.postes.find(y => y.id === p.id); if (!x) { return; }
+          x.aussi = (x.aussi || []).filter(y => y.nom !== a.nom);
+          N.postes.push({ id: idNeuf('p', N.postes.map(y => y.id)), groupe: x.groupe, nom: a.nom, type: null, tva: !!x.tva, taux: x.taux, retenu: false, vu: a.vu || [], anciens: [], aussi: [] });
+        }) })),
+      // Un libellé pas retenu se range dans un poste retenu : il disparaît de la liste et compte dans ce poste.
+      cibles: p.retenu || !String(p.nom || '').trim() ? null : E.postes.filter(y => y.retenu && String(y.nom || '').trim()).map(y => ({ id: y.id, nom: y.nom })),
+      cumulerDans: e => { const cible = e.target.value; if (!cible) { return; } modifier(N => {
+        const x = N.postes.find(y => y.id === cible), moi = N.postes.find(y => y.id === p.id); if (!x || !moi) { return; }
+        x.aussi = (x.aussi || []).concat([{ nom: moi.nom, vu: moi.vu || [] }], moi.aussi || []);
+        N.postes = N.postes.filter(y => y.id !== p.id);
+      }); },
       groupes: (p.groupe ? [] : [{ id: '', nom: '— groupe —', on: true }]).concat(E.groupes.map(g => ({ id: g.id, nom: g.nom, on: g.id === p.groupe }))),
       taux: (D.taux || [0, 6, 12, 21]).map(t => ({ nom: nf(t, 0) + ' %', on: (p.tva ? +p.taux : 0) === +t, choisir: () => sur(x => { x.taux = +t; x.tva = +t > 0; }) })),
       poserNom: e => sur(x => { x.nom = e.target.value; }),
@@ -90,7 +143,7 @@ function valsStructure(app, D, v){
       return { id: g.id, nom: g.nom, repere: rep(g.repere), postes: L.map(poste),
         poserNom: e => modifier(N => { N.groupes.find(y => y.id === g.id).nom = e.target.value; }),
         poserRepere: e => { const m = montantLu(e.target.value); if (Number.isNaN(m) || (m != null && m > 100)) { app.setState({ ffMsg: { cls: 'ko', txt: 'Le repère : un pourcentage, de 0 à 100.' } }); return; } modifier(N => { N.groupes.find(y => y.id === g.id).repere = m; }); },
-        ajouter: () => modifier(N => { N.postes.push({ id: idNeuf('p', N.postes.map(y => y.id)), groupe: g.id, nom: '', type: null, tva: true, taux: 21, retenu: true, vu: [], anciens: [] }); }),
+        ajouter: () => modifier(N => { N.postes.push({ id: idNeuf('p', N.postes.map(y => y.id)), groupe: g.id, nom: '', type: null, tva: true, taux: 21, retenu: true, vu: [], anciens: [], aussi: [] }); }),
         retirer: L.length || E.postes.some(p => p.groupe === g.id) ? null : () => modifier(N => { N.groupes = N.groupes.filter(y => y.id !== g.id); }) };
     }),
     ecartes: ecartes.map(poste),
@@ -104,7 +157,8 @@ function valsStructure(app, D, v){
     reprendre: occupe ? null : () => envoyer(app, 'reprendre', 'POST', '/frais-fixes/structure/reprendre', { structure: E, mois: D.mois }, (r, ok) => {
       if (!ok) { return; }
       const lus = (r.lus || []).map(l => l.nom + (l.lu ? ' (' + pl(l.lignes, 'ligne') + ')' : ' (pas de réponse)')).join(', ');
-      app.setState({ ffS: r.structure, ffMsg: { cls: 'ok', txt: (r.ajoutes ? pl(r.ajoutes, 'poste') + ' ajouté' + (r.ajoutes > 1 ? 's' : '') : 'Aucun poste nouveau') + ' · lu : ' + lus + '. Rien n’est encore gardé.' } });
+      app.setState({ ffS: r.structure, ffMsg: { cls: 'ok', txt: (r.ajoutes ? pl(r.ajoutes, 'poste') + ' ajouté' + (r.ajoutes > 1 ? 's' : '') : 'Aucun poste nouveau')
+        + (r.cumules ? ' · ' + pl(r.cumules, 'libellé') + ' proposé' + (r.cumules > 1 ? 's' : '') + ' en « cumule aussi » : retirez ceux qui ne vont pas' : '') + ' · lu : ' + lus + '. Rien n’est encore gardé.' } });
     }),
     reprise: S.ffEnvoi === 'reprendre',
     garder: modifiee && !occupe ? () => envoyer(app, 'garder', 'PUT', '/frais-fixes/structure', { structure: E }, (r, ok) => { if (ok) { app.setState({ ffS: null, ffMsg: { cls: 'ok', txt: 'Brouillon gardé. Les magasins ne voient rien tant qu’il n’est pas publié.' } }); } }) : null,
@@ -113,7 +167,17 @@ function valsStructure(app, D, v){
       texte: 'Dans Trésorerie › Frais, chaque magasin ne pourra plus remplir que ' + (retenus.length > 1 ? 'ces ' + retenus.length + ' postes' : 'ce poste') + '. Ses autres lignes restent dans TF Buddy, hors structure, jusqu’à ce que vous les rattachiez ou les effaciez.' + dansTfb,
       bouton: 'Publier', oui: () => envoyer(app, 'publier', 'POST', '/frais-fixes/structure/publier', { structure: E }, (r, ok) => { if (ok) { app.setState({ ffS: null, ffMsg: { cls: 'ok', txt: 'Structure publiée : ' + pl(r.postes, 'poste') + ' à remplir par magasin.'
         + ((r.crees || []).length ? ' ' + pl(r.crees.length, 'type') + ' de frais créé' + (r.crees.length > 1 ? 's' : '') + ' dans TF Buddy.' : '') + ((r.renommes || []).length ? ' Renommé' + (r.renommes.length > 1 ? 's' : '') + ' dans TF Buddy : ' + r.renommes.join(', ') + '.' : '') } }); } }) } }) : null,
-    publication: S.ffEnvoi === 'publier'
+    publication: S.ffEnvoi === 'publier',
+    cumul: E.postes.some(p => (p.aussi || []).length) ? '« Cumule aussi » : les lignes de TF Buddy qui portent ce libellé comptent dans le poste, dans tous les magasins.' : '',
+    // Réécrire : la structure publiée seule (pas de changement en attente), tous les magasins, les mois de l'écran.
+    reecrire: St.publiee && !modifiee && !St.brouillon ? (occupe ? null : () => {
+      const mois = moisEcran().reverse(), M = D.magasins || [], cibles = [];
+      M.forEach(m => mois.forEach(ym => cibles.push({ shop: m.id, nom: m.nom, mois: ym })));
+      app.setState({ ffConf: { titre: 'Réécrire les lignes dans TF Buddy ?', bouton: 'Réécrire',
+        texte: 'De ' + moisLib(mois[0]) + ' à ' + moisLib(mois[mois.length - 1]) + ', dans ' + (M.length > 1 ? 'les ' + M.length + ' magasins' : 'le magasin') + ' : chaque ligne qui compte dans un poste prend le nom et le type de ce poste. Les montants et les dates ne changent pas, le hors structure n’est pas touché. Le libellé d’origine est remplacé, sans retour.',
+        oui: () => reecrire(app, cibles) } });
+    }) : undefined,
+    reecriture: S.ffEnvoi === 'reecrire' ? 'Réécriture… ' + (S.ffStd || '') : ''
   };
 }
 
@@ -160,7 +224,7 @@ function valsMagasin(app, D, v, m){
       postes: g.postes.map(p => {
         const C = p.corrige, vide = p.montant == null;
         return { nom: p.nom, vide, tva: tvaTxt(p), ht: vide ? '—' : eur(p.ht), enCours: S.ffEnvoi === 'c' + p.id,
-          note: [(p.autres || []).length ? 'dans TF Buddy : ' + p.autres.join(', ') : '', C ? 'corrigé le ' + jour(C.le) + (C.par ? ' par ' + C.par : '') : ''].filter(Boolean).join(' · '),
+          note: [(p.cumul || []).map(c => c.nom + ' ' + eur(c.montant)).join(' + '), C ? 'corrigé le ' + jour(C.le) + (C.par ? ' par ' + C.par : '') : ''].filter(Boolean).join(' · '),
           saisi: C ? (C.saisi == null ? 'pas rempli' : eur(C.saisi)) : (vide ? 'pas rempli' : eur(p.montant)), barre: !!C, saisiKo: !C && vide,
           val: vide ? '' : nf(p.montant, 2), corr: !!C,
           poser: e => {
@@ -172,10 +236,19 @@ function valsMagasin(app, D, v, m){
           } };
       }) })),
     total: { ht: V.remplis ? eur(V.ht) : '—', pct: V.pct != null ? pc(V.pct) : '', pctCls: clsPct(V.haut, D.clos), repere: V.repere != null ? rep(V.repere) + ' %' : '', remplis: V.remplis + ' sur ' + V.postes },
-    hors: V.hors.map(l => ({ nom: l.description, type: l.typeNom, montant: eur(l.montant), enCours: S.ffEnvoi === 'r' + l.id,
-      postes: postes.map(p => ({ id: p.id, nom: p.nom })),
-      rattacher: e => { if (e.target.value) { envoyer(app, 'r' + l.id, 'POST', '/frais-fixes/rattacher', corps({ ligne: l.id, poste: e.target.value })); } },
-      effacer: occupe ? null : () => effacer([l]) })),
+    // Rattacher : le poste se choisit, puis « cette ligne » (elle seule, réécrite dans TF Buddy) ou « toujours » (le libellé
+    // s'ajoute à ce que le poste cumule, dans tous les magasins : la structure change, pas TF Buddy).
+    hors: V.hors.map(l => { const choisi = (S.ffRatt || {})[l.id] || ''; return { nom: l.description, type: l.typeNom, montant: eur(l.montant), enCours: S.ffEnvoi === 'r' + l.id,
+      postes: postes.map(p => ({ id: p.id, nom: p.nom, on: p.id === choisi })),
+      rattacher: e => app.setState({ ffRatt: Object.assign({}, S.ffRatt || {}, { [l.id]: e.target.value }), ffMsg: null }),
+      cetteLigne: choisi && !occupe ? () => envoyer(app, 'r' + l.id, 'POST', '/frais-fixes/rattacher', corps({ ligne: l.id, poste: choisi }), () => app.setState({ ffRatt: null })) : null,
+      toujours: choisi && !occupe ? () => envoyer(app, 'r' + l.id, 'POST', '/frais-fixes/cumuler', { libelle: l.description, poste: choisi, shop: m.id }, () => app.setState({ ffRatt: null })) : null,
+      choisi: !!choisi,
+      effacer: occupe ? null : () => effacer([l]) }; }),
+    reecrire: m.aReecrire ? { txt: pl(m.aReecrire, 'ligne') + ' sous un autre libellé ou un autre type que ' + (m.aReecrire > 1 ? 'leur' : 'son') + ' poste.', enCours: S.ffEnvoi === 'reecrire',
+      go: occupe ? null : () => app.setState({ ffConf: { titre: 'Réécrire ' + (m.aReecrire > 1 ? 'ces ' + m.aReecrire + ' lignes' : 'cette ligne') + ' dans TF Buddy ?', bouton: 'Réécrire',
+        texte: m.nom + ', ' + D.moisLib + ' : ' + (m.aReecrire > 1 ? 'elles prennent' : 'elle prend') + ' le nom et le type de ' + (m.aReecrire > 1 ? 'leur' : 'son') + ' poste. Les montants et les dates ne changent pas. Le libellé d’origine est remplacé, sans retour.',
+        oui: () => reecrire(app, [{ shop: m.id, nom: m.nom, mois: D.mois }]) } }) } : null,
     horsTotal: eur(V.horsTotal), horsN: pl(V.hors.length, 'ligne') + ' hors structure',
     toutEffacer: V.hors.length > 1 && !occupe ? () => effacer(V.hors) : null,
     effacement: S.ffEnvoi === 'effacer', occupe,
@@ -201,8 +274,7 @@ export function valsFraisFixes(app, c){
   v.onglets = [{ nom: 'Structure', on: tab === 'structure', choisir: aller('structure') }, { nom: 'Réseau', on: tab === 'reseau', choisir: aller('reseau') }]
     .concat(M.map(m => ({ nom: m.nom, on: tab === String(m.id), choisir: aller(String(m.id)) })));
   // Les mois : celui en cours et les douze d'avant ; le mois lu y est toujours.
-  const opts = [], t = new Date();
-  for (let i = 0; i <= 12; i++) { const d = new Date(t.getFullYear(), t.getMonth() - i, 1); opts.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
+  const opts = moisEcran();
   if (opts.indexOf(D.mois) < 0) { opts.push(D.mois); opts.sort().reverse(); }
   v.mois = { options: opts.map(m => ({ val: m, nom: moisLib(m), on: m === D.mois })), choisir: e => app.setState({ ffMois: e.target.value, ffMsg: null }), lecture: !!LL.chargement,
     relire: LL.chargement ? null : () => { app.setState({ ffMsg: null }); charger(app, true); } };

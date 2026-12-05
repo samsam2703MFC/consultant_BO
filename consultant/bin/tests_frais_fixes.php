@@ -155,6 +155,21 @@ verifie('un poste pas retenu peut rester sans groupe', $S['postes'][4]['groupe']
 verifie('un repère hors de 0–100 : refus', ffValider(['groupes' => [['id' => 'g', 'nom' => 'G', 'repere' => 140]], 'postes' => []])[0] === null);
 $sansType = $S0; $sansType['postes'][1]['type'] = null;
 verifie('un poste sans type passe, au brouillon comme à la publication : publier le lui donne', ffValider($sansType)[0] !== null && ffValider($sansType, true)[0] !== null);
+$Sa = $S0; $Sa['postes'][0]['aussi'] = [['nom' => ' Bail  commercial ', 'vu' => ['Sombreffe', 'Sombreffe']], 'loyer magasin', ['nom' => 'LOYER'], ['nom' => 'bail commercial']];
+$Va = ffValider($Sa)[0];
+verifie('un poste cumule des libellés : remis en forme, sans doublon ni son propre nom', $Va !== null && $Va['postes'][0]['aussi'] === [['nom' => 'Bail commercial', 'vu' => ['Sombreffe']], ['nom' => 'loyer magasin', 'vu' => []]] && $Va['postes'][1]['aussi'] === [], json_encode($Va['postes'][0]['aussi'] ?? null));
+$Sb = $Sa; $Sb['postes'][1]['aussi'] = [['nom' => 'bail commercial']];
+verifie('un libellé cumulé dans deux postes : refus', ffValider($Sb)[0] === null && str_contains((string) ffValider($Sb)[1], 'cumulé dans'));
+$Sb = $Sa; $Sb['postes'][1]['aussi'] = [['nom' => 'Leasing voiture']];
+verifie('le nom d’un poste, même pas retenu, ne se cumule pas ailleurs : refus', ffValider($Sb)[0] === null && str_contains((string) ffValider($Sb)[1], 'est un poste'));
+$Da = [['id' => 1, 'type' => 6, 'typeNom' => 'Divers', 'date' => $M . '-01', 'montant' => 4000.0, 'description' => 'bail commercial', 'poste' => 'bail commercial'],
+    ['id' => 2, 'type' => 6, 'typeNom' => 'Divers', 'date' => $M . '-01', 'montant' => 500.0, 'description' => 'Loyer magasin', 'poste' => 'Loyer magasin'],
+    ['id' => 3, 'type' => 1, 'typeNom' => 'Loyer', 'date' => $M . '-01', 'montant' => 300.0, 'description' => 'Loyer', 'poste' => 'Loyer']];
+$pa = posteDe(ffVue($Va, $Da, null), 'p1');
+verifie('les lignes qui portent un libellé cumulé comptent dans le poste, détail à l’appui', $pa['montant'] === 4800.0 && $pa['cumul'] === [['nom' => 'bail commercial', 'montant' => 4000.0], ['nom' => 'Loyer magasin', 'montant' => 500.0], ['nom' => 'Loyer', 'montant' => 300.0]] && ffVue($Va, $Da, null)['hors'] === [], json_encode($pa));
+$Vn = $Va; $Vn['postes'][0]['retenu'] = false;
+verifie('le libellé cumulé d’un poste pas retenu reste hors structure', count(ffVue($Vn, $Da, null)['hors']) === 3);
+verifie('à réécrire : les lignes d’un poste qui n’en portent pas le nom et le type exacts', array_map(static fn ($x) => $x['ligne']['id'], ffAReecrire($Va, array_map(static fn ($l) => ['poste' => in_array($l['id'], [1, 2], true) ? 'Loyer' : $l['poste']] + $l, $Da))) === [1, 2]);
 verifie('publier sans poste retenu : refus', ffValider(['groupes' => $S0['groupes'], 'postes' => [$S0['postes'][4]]], true)[0] === null);
 
 echo "\nUn mois face à la structure\n";
@@ -190,6 +205,18 @@ verifie('la TVA : celle que le magasin avait indiquée, sinon devinée', $noms['
 verifie('le brouillon repris se contrôle et garde le type de TF Buddy', ffValider($B)[0] !== null && $noms['Loyer']['type'] === 1);
 [$B2, $n2] = ffBrouillonDepuis($B, ['Halle' => [$l('Loyer', 1), $l('Nettoyage', 6)]]);
 verifie('reprendre à nouveau n’ajoute que ce qui manque', $n2 === 1 && count($B2['postes']) === 6 && end($B2['postes'])['groupe'] === 'entretien');
+verifie('se ressemblent : les mots de l’un sont dans l’autre, accents, pluriels et synonymes compris', ffRessemble('Loyer magasin', 'Loyer') && ffRessemble('Bail commercial', 'loyer commercial') && ffRessemble('Bail', 'Loyers')
+    && ffRessemble('Gaz et électricité', 'Électricité et gaz') && ffRessemble('Compta', 'Comptable') && ffRessemble('Assurance incendie', 'Assurances') && ffRessemble('Frais bancaires', 'Frais bancaires et terminaux'));
+verifie('ne se ressemblent pas : un mot de chaque côté en plus, ou rien de commun', !ffRessemble('Leasing voiture', 'Leasing four et vitrines') && !ffRessemble('Eau', 'Réseau') && !ffRessemble('Publicité locale', 'Sponsoring local')
+    && !ffRessemble('Frais', 'Frais bancaires') && !ffRessemble('Charges locatives', 'Loyer'));
+[$Bc, $nc, $cc] = ffBrouillonDepuis(['groupes' => [], 'postes' => []], ['Halle' => [$l('Loyer', 1), $l('Loyer magasin', 1), $l('Leasing voiture', 6), $l('Leasing four et vitrines', 6)],
+    'Sombreffe' => [$l('Bail', 1), $l('Leasing', 6), $l('loyer magasin', 1)]]);
+$nc2 = array_column($Bc['postes'], null, 'nom');
+verifie('reprise : un libellé qui ressemble à un seul poste lui est proposé en « cumule aussi », chez qui il a été vu', array_keys($nc2) === ['Loyer', 'Leasing voiture', 'Leasing four et vitrines', 'Leasing'] && $nc === 4 && $cc === 2
+    && $nc2['Loyer']['aussi'] === [['nom' => 'Loyer magasin', 'vu' => ['Halle', 'Sombreffe']], ['nom' => 'Bail', 'vu' => ['Sombreffe']]], json_encode([$nc, $cc, $nc2['Loyer']['aussi'] ?? null, array_keys($nc2)]));
+verifie('reprise : il ressemble à deux postes, rien n’est proposé', $nc2['Leasing']['aussi'] === [] && $nc2['Leasing voiture']['aussi'] === [] && ffValider($Bc)[0] !== null);
+[$Bc2, $nc3, $cc3] = ffBrouillonDepuis($Bc, ['Halle' => [$l('Bail', 1), $l('Loyer magasin', 1), $l('Loyer du magasin', 1)]]);
+verifie('reprendre à nouveau : un libellé déjà cumulé n’est ni proposé deux fois ni fait poste', $nc3 === 0 && $cc3 === 1 && array_column(array_column($Bc2['postes'], null, 'nom')['Loyer']['aussi'], 'vu', 'nom') === ['Loyer magasin' => ['Halle', 'Sombreffe'], 'Bail' => ['Sombreffe', 'Halle'], 'Loyer du magasin' => ['Halle']], json_encode(array_column($Bc2['postes'], null, 'nom')['Loyer']['aussi']));
 verifie('« réseau » ne se lit pas « eau », « prêt » se lit crédit', ffGroupeDevine('Cotisation marketing réseau', '') === 'marketing' && ffGroupeDevine('Bureau', '') === null && ffGroupeDevine('Prêt', 'Banque') === 'credit');
 
 echo "\nAu cockpit : rien n’est publié\n";
@@ -253,7 +280,7 @@ $H = magasinDe($d, 4); $G = magasinDe($d, 3); $Co = magasinDe($d, 2);
 verifie('Halle : ses postes, son CA hors TVA, sa part', $H['lu'] && $H['caHt'] === 50000.0 && posteDe($H['vue'], $id['Loyer'])['montant'] === 4800.0 && posteDe($H['vue'], $id['Électricité et gaz'])['ht'] === 1000.0 && $H['vue']['pct'] === 11.6, json_encode($H['vue']['pct'] ?? null));
 verifie('Halle : la ligne « Compta » d’avant le renommage reste hors structure, avec le leasing et le carburant', array_column($H['vue']['hors'], 'id') === [403, 404, 405] && $H['vue']['aRemplir'] === ['Eau', 'Comptable', 'Secrétariat social']);
 verifie('Gosselies : « loyer magasin », au type du poste « Loyer », compte dans ce poste, sous son libellé', array_column($G['vue']['hors'], 'description') === ['parking'] && $G['vue']['remplis'] === 1
-    && posteDe($G['vue'], $id['Loyer'])['montant'] === 5000.0 && posteDe($G['vue'], $id['Loyer'])['autres'] === ['loyer magasin'] && posteDe($H['vue'], $id['Loyer'])['autres'] === []);
+    && posteDe($G['vue'], $id['Loyer'])['montant'] === 5000.0 && posteDe($G['vue'], $id['Loyer'])['cumul'] === [['nom' => 'loyer magasin', 'montant' => 5000.0]] && posteDe($H['vue'], $id['Loyer'])['cumul'] === []);
 verifie('Corbais : rien de saisi, tout est à remplir', $Co['lu'] && $Co['vue']['remplis'] === 0 && count($Co['vue']['aRemplir']) === 5 && $Co['vue']['pct'] === null);
 verifie('aucune écriture pour lire', ecritures() === []);
 
@@ -422,9 +449,9 @@ $GLOBALS['tfb'] = array_filter($GLOBALS['tfb'], static fn ($l) => $l['id_shop'] 
 $ligne(201, 2, $M, 3000.0, 'bail commercial', $tLoyer); $ligne(202, 2, $M, 150.0, 'Leasing voiture', $tLoyer); $ligne(203, 2, $M, 90.0, 'Secrétariat social', $tLoyer);
 $ligne(204, 2, $M, 40.0, 'eau', $tEau); $ligne(205, 2, $M, 25.0, 'compteur', $tEau); $ligne(206, 2, $M, 12.0, 'divers', 6); $ligne(207, 2, $M, 70.0, '', $tLoyer);
 $Co = magasinDe(cockpit('GET', '/frais-fixes', [], ['mois' => $M]), 2)['vue'];
-verifie('une ligne au type d’un poste compte dans ce poste, quel que soit son libellé', posteDe($Co, $id['Loyer'])['montant'] === 3070.0 && posteDe($Co, $id['Loyer'])['lignes'] === [201, 207] && posteDe($Co, $id['Loyer'])['autres'] === ['bail commercial'], json_encode(posteDe($Co, $id['Loyer'])));
+verifie('une ligne au type d’un poste compte dans ce poste, quel que soit son libellé', posteDe($Co, $id['Loyer'])['montant'] === 3070.0 && posteDe($Co, $id['Loyer'])['lignes'] === [201, 207] && posteDe($Co, $id['Loyer'])['cumul'] === [['nom' => 'bail commercial', 'montant' => 3000.0], ['nom' => 'Loyer', 'montant' => 70.0]], json_encode(posteDe($Co, $id['Loyer'])));
 verifie('le nom d’abord : une ligne au nom d’un autre poste le suit, celle au nom d’un poste pas retenu reste hors structure', posteDe($Co, $id['Secrétariat social'])['montant'] === 90.0 && array_column($Co['hors'], 'id') === [202, 206], json_encode(array_column($Co['hors'], 'id')));
-verifie('l’ancien nom et le type mènent au même poste renommé', posteDe($Co, $id['Eau'])['montant'] === 65.0 && posteDe($Co, $id['Eau'])['nom'] === 'Eau de ville' && posteDe($Co, $id['Eau'])['autres'] === ['eau', 'compteur']);
+verifie('l’ancien nom et le type mènent au même poste renommé', posteDe($Co, $id['Eau'])['montant'] === 65.0 && posteDe($Co, $id['Eau'])['nom'] === 'Eau de ville' && posteDe($Co, $id['Eau'])['cumul'] === [['nom' => 'eau', 'montant' => 40.0], ['nom' => 'compteur', 'montant' => 25.0]]);
 $PL = array_column(phLignesPanel(PanelApi::get('/shops/2/costs?period=' . $M)), 'montant', 'cle');
 verifie('le P&L range les lignes comme le cockpit', ($PL['loyer'] ?? null) === 3070.0 && ($PL['eau de ville'] ?? null) === 65.0 && !isset($PL['eau']) && ($PL['secrétariat social'] ?? null) === 90.0 && ($PL['leasing voiture'] ?? null) === 150.0 && ($PL['divers'] ?? null) === 12.0, json_encode($PL));
 $dl = array_column(phDetailLignes(phListeDuMagasin(PanelApi::get('/shops/2/costs?period=' . $M), 2), 2), null, 'id');
@@ -434,6 +461,64 @@ $e = ecritures();
 verifie('corriger ce poste : la plus ancienne ligne prend le montant et le nom du poste, l’autre est réunie', ($r['ok'] ?? false) && ($r['reunies'] ?? 0) === 1 && $e[0][2] === '/shops/costs/201' && $e[0][3] === ['id_cost' => $tLoyer, 'date' => $M . '-01', 'amount' => 3100.0, 'description' => 'Loyer']
     && $e[1][1] === 'DELETE' && $e[1][2] === '/shops/costs/207' && isset($GLOBALS['tfb'][202], $GLOBALS['tfb'][203]), json_encode($e));
 verifie('sans structure publiée, une ligne garde son libellé', (static function () use ($tLoyer) { $g = Db::row('SELECT value FROM ceo_app_setting WHERE key = ?', [FF_CLE])['value']; Db::exec('UPDATE ceo_app_setting SET value = ? WHERE key = ?', ['{}', FF_CLE]); ffLire(true); $n = ffNomDeLigne('bail commercial', $tLoyer, 'Loyer'); Db::exec('UPDATE ceo_app_setting SET value = ? WHERE key = ?', [$g, FF_CLE]); ffLire(true); return $n === 'bail commercial' && ffNomDeLigne('bail commercial', $tLoyer, 'Loyer') === 'Loyer'; })());
+
+echo "\nStandardiser : cumuler un libellé pour toujours, réécrire les lignes\n";
+$GLOBALS['tfb'] = array_filter($GLOBALS['tfb'], static fn ($l) => $l['id_shop'] !== 2);
+$ligne(211, 2, $M, 3000.0, 'bail commercial', 6); $ligne(212, 2, $M, 150.0, 'Leasing voiture', 6); $ligne(213, 2, $M, 70.0, 'LOYER', $tLoyer); $ligne(214, 2, $M, 12.0, 'timbres', 6);
+$ligne(215, 2, $M, 40.0, 'Eau de ville', $tEau); $ligne(216, 2, $M1, 2900.0, 'bail commercial', 6);
+$P = ffPubliee(); $nJ = count($GLOBALS['journal']);
+$Co = magasinDe(cockpit('GET', '/frais-fixes', [], ['mois' => $M]), 2);
+verifie('avant : « bail commercial » est hors structure', array_column($Co['vue']['hors'], 'id') === [211, 212, 214] && posteDe($Co['vue'], $id['Loyer'])['montant'] === 70.0 && $Co['aReecrire'] === 1);
+$r = cockpit('POST', '/frais-fixes/cumuler', ['libelle' => 'bail commercial', 'poste' => $id['Loyer'], 'shop' => 2]);
+$pL = array_column(ffPubliee()['postes'], null, 'id')[$id['Loyer']];
+verifie('« toujours » : le libellé s’ajoute à ce que le poste cumule, rien n’est écrit dans TF Buddy', ($r['ok'] ?? false) && $pL['aussi'] === [['nom' => 'bail commercial', 'vu' => ['Corbais']]] && ecritures() === [] && $GLOBALS['envois'] === []
+    && str_contains(end($GLOBALS['journal']), 'bail commercial') && ffLire(true)['publieLe'] === ffLire()['publieLe'] && $pL['type'] === $tLoyer, json_encode([$r, $pL['aussi']]));
+$Co = magasinDe(cockpit('GET', '/frais-fixes', [], ['mois' => $M]), 2);
+verifie('la ligne compte dans le poste, ce mois-ci comme les autres', array_column($Co['vue']['hors'], 'id') === [212, 214] && posteDe($Co['vue'], $id['Loyer'])['montant'] === 3070.0 && $Co['aReecrire'] === 2
+    && posteDe(magasinDe(cockpit('GET', '/frais-fixes', [], ['mois' => $M1]), 2)['vue'], $id['Loyer'])['montant'] === 2900.0);
+verifie('le P&L et le dashboard la rangent dans le poste', (array_column(phLignesPanel(PanelApi::get('/shops/2/costs?period=' . $M)), 'montant', 'cle')['loyer'] ?? null) === 3070.0
+    && array_column(phDetailLignes(phListeDuMagasin(PanelApi::get('/shops/2/costs?period=' . $M), 2), 2), 'poste', 'id')[211] === 'Loyer');
+$nJ = count($GLOBALS['journal']);
+verifie('le même libellé dans le même poste : rien ne change', (cockpit('POST', '/frais-fixes/cumuler', ['libelle' => 'Bail  Commercial', 'poste' => $id['Loyer']])['ok'] ?? false) && count($GLOBALS['journal']) === $nJ && count(array_column(ffPubliee()['postes'], null, 'id')[$id['Loyer']]['aussi']) === 1);
+verifie('déjà cumulé dans un autre poste : 409', (cockpit('POST', '/frais-fixes/cumuler', ['libelle' => 'bail commercial', 'poste' => $id['Secrétariat social']])['ok'] ?? null) === false && http_response_code() === 409);
+verifie('le nom d’un poste retenu ne se cumule pas : 422', (cockpit('POST', '/frais-fixes/cumuler', ['libelle' => 'Secrétariat social', 'poste' => $id['Loyer']])['ok'] ?? null) === false && http_response_code() === 422);
+verifie('un poste inconnu ou pas retenu : 404', (cockpit('POST', '/frais-fixes/cumuler', ['libelle' => 'timbres', 'poste' => $id['Leasing voiture']])['ok'] ?? null) === false && http_response_code() === 404);
+cockpit('PUT', '/frais-fixes/structure', ['structure' => $editer()]);
+$r = cockpit('POST', '/frais-fixes/cumuler', ['libelle' => 'Leasing voiture', 'poste' => $id['Secrétariat social'], 'shop' => 2]);
+$Pn = ffPubliee(); $pS = array_column($Pn['postes'], null, 'id')[$id['Secrétariat social']];
+verifie('le libellé d’un poste pas retenu : ce poste disparaît, son libellé et ses magasins passent au poste', ($r['ok'] ?? false) && !in_array('Leasing voiture', array_column($Pn['postes'], 'nom'), true) && $pS['aussi'] === [['nom' => 'Leasing voiture', 'vu' => ['Halle', 'Corbais']]], json_encode($pS['aussi']));
+verifie('le brouillon en cours le reçoit aussi', array_column(ffLire(true)['brouillon']['postes'], null, 'id')[$id['Secrétariat social']]['aussi'] === $pS['aussi']);
+$r = $publier($editer());
+verifie('publier garde ce que les postes cumulent, sans type de plus dans TF Buddy', ($r['ok'] ?? false) && $r['crees'] === [] && array_column(ffPubliee()['postes'], null, 'id')[$id['Loyer']]['aussi'] === [['nom' => 'bail commercial', 'vu' => ['Corbais']]] && ffLire()['brouillon'] === null);
+
+$S = ffPubliee(); $tSec = array_column($S['postes'], 'type', 'id')[$id['Secrétariat social']];
+$Co = magasinDe(cockpit('GET', '/frais-fixes', [], ['mois' => $M]), 2);
+verifie('à réécrire : les lignes sous un autre libellé ou un autre type que leur poste', $Co['aReecrire'] === 3 && array_column($Co['vue']['hors'], 'id') === [214]);
+$avant = $GLOBALS['tfb'];
+$r = cockpit('POST', '/frais-fixes/reecrire', ['shop' => 2, 'mois' => $M]);
+$e = ecritures();
+verifie('réécrire : chaque ligne prend le nom et le type de son poste, avec le compte du cockpit', ($r['ok'] ?? false) && $r['reecrites'] === 3 && $r['reste'] === 0 && count($e) === 3 && array_unique(array_column($e, 0)) === ['cockpit'] && array_unique(array_column($e, 1)) === ['PATCH']
+    && $e[0][2] === '/shops/costs/211' && $e[0][3] === ['id_cost' => $tLoyer, 'date' => $M . '-01', 'amount' => 3000.0, 'description' => 'Loyer']
+    && $e[1][2] === '/shops/costs/212' && $e[1][3] === ['id_cost' => $tSec, 'date' => $M . '-01', 'amount' => 150.0, 'description' => 'Secrétariat social'] && $e[2][2] === '/shops/costs/213' && $e[2][3]['description'] === 'Loyer', json_encode([$r, $e]));
+verifie('ni montant ni date ne changent, le hors structure et les autres mois ne sont pas touchés', $GLOBALS['tfb'][211]['amount'] === 3000.0 && $GLOBALS['tfb'][214] === $avant[214] && $GLOBALS['tfb'][215] === $avant[215] && $GLOBALS['tfb'][216] === $avant[216]
+    && array_sum(array_column(array_filter($GLOBALS['tfb'], static fn ($l) => $l['id_shop'] === 2), 'amount')) === array_sum(array_column(array_filter($avant, static fn ($l) => $l['id_shop'] === 2), 'amount')));
+verifie('le mois est relu avant d’écrire, la réécriture est au journal', $GLOBALS['envois'][0][1] === 'GET' && $GLOBALS['envois'][0][2] === '/shops/2/costs?period=' . $M && str_contains(end($GLOBALS['journal']), '3 lignes réécrites'));
+$Co = magasinDe(cockpit('GET', '/frais-fixes', [], ['mois' => $M]), 2);
+verifie('après : le même total par poste, plus rien à réécrire', $Co['aReecrire'] === 0 && posteDe($Co['vue'], $id['Loyer'])['montant'] === 3070.0 && posteDe($Co['vue'], $id['Loyer'])['cumul'] === [] && posteDe($Co['vue'], $id['Secrétariat social'])['montant'] === 150.0);
+$r = cockpit('POST', '/frais-fixes/reecrire', ['shop' => 2, 'mois' => $M]);
+verifie('relancé : rien ne part', ($r['ok'] ?? false) && $r['reecrites'] === 0 && ecritures() === []);
+$GLOBALS['panne'] = ['PATCH' => 403];
+$r = cockpit('POST', '/frais-fixes/reecrire', ['shop' => 2, 'mois' => $M1]);
+verifie('TF Buddy refuse : 502, arrêt à la première ligne', ($r['ok'] ?? null) === false && http_response_code() === 502 && $r['reecrites'] === 0 && count(ecritures()) === 1 && str_contains($r['error'], 'REFUS_TEST'));
+$GLOBALS['panne'] = ['PATCH' => 0];
+$r = cockpit('POST', '/frais-fixes/reecrire', ['shop' => 2, 'mois' => $M1]);
+verifie('TF Buddy muet : incertain (504), rien n’est rejoué', ($r['incertain'] ?? false) === true && http_response_code() === 504 && count(ecritures()) === 1 && $GLOBALS['tfb'][216]['description'] === 'bail commercial');
+$GLOBALS['panne'] = [];
+for ($i = 0; $i < FFX_REECRIRE_MAX + 5; $i++) { $ligne(3000 + $i, 3, $M1, 1.0, 'bail commercial', 6); }
+$r = cockpit('POST', '/frais-fixes/reecrire', ['shop' => 3, 'mois' => $M1]);
+$r2 = cockpit('POST', '/frais-fixes/reecrire', ['shop' => 3, 'mois' => $M1]);
+verifie('beaucoup de lignes : un lot par appel, le reste au suivant', $r['reecrites'] === FFX_REECRIRE_MAX && $r['reste'] === 5 && $r2['reecrites'] === 5 && $r2['reste'] === 0);
+verifie('un magasin inconnu, un mois illisible : rien ne part', (cockpit('POST', '/frais-fixes/reecrire', ['shop' => 77, 'mois' => $M])['ok'] ?? null) === false && (cockpit('POST', '/frais-fixes/reecrire', ['shop' => 2, 'mois' => 'x'])['ok'] ?? null) === false && ecritures() === []);
 
 echo "\nLes fichiers de l’écran\n";
 $racine = dirname(__DIR__, 2);
@@ -453,6 +538,8 @@ verifie('un montant part en quittant le champ ou sur Entrée, jamais sur « chan
 $vals = (string) file_get_contents(__DIR__ . '/../public/assets/js/frais-fixes-vals.js'); $gab = (string) file_get_contents(__DIR__ . '/../public/assets/js/frais-fixes-tpl.js');
 verifie('la structure n’a plus de type à choisir : publier dit ce qui sera créé ou renommé dans TF Buddy', !str_contains($gab, 'type de frais dans TF Buddy') && !str_contains($gab, 'poserType') && !str_contains($vals, 'poserType') && !str_contains($gab, 'colspan="7"')
     && str_contains($vals, 'St.tenus') && str_contains($vals, 'r.crees') && str_contains($vals, 'r.renommes'));
+verifie('l’écran range les libellés (« cumule aussi », « Cumuler dans… », « Toujours ») et réécrit magasin par magasin, mois par mois', str_contains($gab, 'cumule aussi') && str_contains($gab, 'Cumuler dans…') && str_contains($gab, 'Toujours')
+    && str_contains($vals, "'/frais-fixes/cumuler'") && str_contains($vals, "'/frais-fixes/reecrire'") && str_contains($gab, 'Réécrire les lignes dans TF Buddy'));
 $css = (string) file_get_contents(__DIR__ . '/../public/assets/css/frais-fixes.css');
 verifie('la feuille du cockpit a son préfixe (frf-), pas celui de la fiche franchisé (ff-)', !preg_match('/(^|[\s,}])\.ff[-{ .]/m', $css) && str_contains($css, '.frf-t{'));
 

@@ -75,7 +75,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   restent dans TF Buddy, et les postes y sont des **types de frais** (Sam, 05/12/2026 : pas de liste en double) :
   publier reprend le type qui porte le nom du poste, renomme celui qu'il tenait ou le crée (`ffxTypes`, `POST /costs`,
   `PATCH /costs/{id}`, compte du cockpit ; aucun type supprimé, jamais deux du même nom). Un poste = les lignes du mois
-  qui portent son nom, ou son type sans nommer un autre poste (`ffNomDeLigne`, le nom d'abord). Le siège corrige un montant (le saisi du
+  qui portent son nom, un libellé qu'il cumule, ou son type sans nommer un autre poste (`ffNomDeLigne`, le nom d'abord).
+  **Standardiser** (Sam, 05/12/2026) : un poste « cumule aussi » des libellés (`aussi`), proposés à la reprise quand ils
+  ressemblent à un seul poste (`ffRessemble`), rangés à la main dans Structure (« Cumuler dans… », « retirer ») ou posés
+  depuis une ligne hors structure (« Toujours », `POST /frais-fixes/cumuler`) — rien ne se cumule sans être écrit dans la
+  structure ; « Réécrire les lignes dans TF Buddy » (`POST /frais-fixes/reecrire`, un magasin et un mois par appel)
+  donne à chaque ligne le nom et le type de son poste, montant et date inchangés. Le siège corrige un montant (le saisi du
   franchisé reste barré au cockpit, `con_frais_fixes_corr`), rattache une ligne hors structure à un poste ou l'efface, et
   marque le mois vérifié (`con_frais_fixes_verif`) : ces écritures partent dans TF Buddy **avec le compte du cockpit**
   (Sam, 05/12/2026). La TVA ne se règle que dans la structure, la même pour tous : elle sert à lire les frais hors TVA
