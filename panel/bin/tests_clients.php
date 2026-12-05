@@ -20,7 +20,8 @@ final class Db
     public static array $lignes = [];
     public static function rows(string $sql, array $a = []): array { foreach (self::$lignes as $motif => $L) { if (str_contains($sql, $motif)) { return $L; } } return []; }
     public static function row(string $sql, array $a = []): ?array { return null; }
-    public static function exec(string $sql, array $a = []): int { self::$exec[] = [$sql, $a]; return 1; }
+    public static ?string $refuse = null;   // une requête qui échoue (05/12/2026, audit complet, part 6, A3)
+    public static function exec(string $sql, array $a = []): int { if (self::$refuse !== null && str_contains($sql, self::$refuse)) { throw new RuntimeException('base indisponible'); } self::$exec[] = [$sql, $a]; return 1; }
 }
 /** Le compte consultant : des réponses toutes faites, par chemin. */
 final class PanelApi
@@ -217,6 +218,20 @@ $GLOBALS['corpsTest'] = ['shop' => 4, 'action' => 'annuler', 'lot' => 'abcdef123
 $wn = wr_clients_nettoyage();
 verifie('annuler : l’avant revient', (PanelApi::$corps['PATCH /clients/21'] ?? null) === ['surname' => 'GABRIELLE'], json_encode(PanelApi::$corps));
 verifie('annuler : une fiche changée depuis ne s’écrase pas', !isset(PanelApi::$corps['PATCH /clients/22']) && $wn['annules'] === 1 && $wn['laisses'] === 1, json_encode($wn));
+// 05/12/2026, audit complet, part 6, A3 : un lot dont rien n'a été noté ne s'annule pas, et l'écran le dit ; un INSERT en
+// échec est compté (l'annulation de ces fiches manquera).
+remettre();
+$GLOBALS['corpsTest'] = ['shop' => 4, 'action' => 'annuler', 'lot' => 'abcdef123456'];
+$wn = wr_clients_nettoyage();
+verifie('A3 : rien de noté pour ce lot : 409 « ne peut pas être annulé », plus « 0 fiche remise comme avant »', http_response_code() === 409 && str_contains($wn['error'] ?? '', 'ne peut pas être annulé') && PanelApi::$corps === [], json_encode($wn));
+remettre();
+PanelApi::$rep['GET /shops/4/clients?type=b2c'] = [200, $brut];
+PanelApi::$rep['PATCH /clients/21'] = [200, ['ok' => true]];
+Db::$refuse = 'INSERT INTO panel_clients_nettoyage';
+$GLOBALS['corpsTest'] = ['shop' => 4, 'action' => 'appliquer', 'ids' => [21]];
+$wa = wr_clients_nettoyage();
+Db::$refuse = null;
+verifie('A3 : l’avant qui ne se note pas est compté (nonNotes), la fiche reste faite', $wa['faits'] === [21] && $wa['nonNotes'] === 1, json_encode($wa));
 $GLOBALS['corpsTest'] = []; $_GET = [];
 
 echo "Le crédit\n";
@@ -311,12 +326,20 @@ PanelApi::$rep['GET /shops/3/clients/8'] = [200, ['client' => ['id' => 8, 'is_b2
 $r = wr_clients_client();
 verifie('un score hors A–D : refusé', ($r['error'] ?? '') === 'score A, B, C ou D');
 remettre();
-$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'entreprise', 'id' => 9, 'champs' => ['company_name' => 'Atelier Martin', 'tax_number' => 'be 0412.338.901', 'differe' => true, 'delai' => '14']];
+// 05/12/2026, audit complet, part 6, B1 : le différé ne part plus dans ce PATCH (ni le délai, décision 07) ; sans
+// condition changée, le passage seul part comme avant (le consultant, puis l'admin).
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'entreprise', 'id' => 9, 'champs' => ['company_name' => 'Atelier Martin', 'tax_number' => 'be 0412.338.901', 'differe' => false, 'delai' => '14']];
 PanelApi::$rep['GET /shops/3/clients/9'] = [200, ['client' => ['id' => 9, 'is_b2b' => 0, 'id_main_shop' => 3], 'profile' => null]];
 ErpApi::$rep['PATCH /clients/9'] = [200, ['ok' => true]];
 $r = wr_clients_client();
 $cb = ErpApi::$corps['PATCH /clients/9'] ?? [];
-verifie('passer en entreprise : le geste du panel, par l’admin si le consultant est refusé', ($r['ok'] ?? false) && $cb['is_b2b'] === 1 && $cb['tax_number'] === 'BE0412338901' && $cb['name'] === null && $cb['can_deferral'] === 1 && $cb['payment_terms'] === 14, json_encode($cb));
+verifie('passer en entreprise : le geste du panel, par l’admin si le consultant est refusé (ni différé ni délai dans ce PATCH)', ($r['ok'] ?? false) && $cb['is_b2b'] === 1 && $cb['tax_number'] === 'BE0412338901' && $cb['name'] === null && !array_key_exists('can_deferral', $cb) && !array_key_exists('payment_terms', $cb), json_encode($cb));
+remettre();
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'entreprise', 'id' => 9, 'champs' => ['company_name' => 'Atelier Martin', 'tax_number' => 'be 0412.338.901', 'differe' => true]];
+PanelApi::$rep['GET /shops/3/clients/9'] = [200, ['client' => ['id' => 9, 'is_b2b' => 0, 'id_main_shop' => 3], 'profile' => null]];
+ErpApi::$rep['PATCH /clients/9'] = [200, ['ok' => true]];
+$r = wr_clients_client();
+verifie('passer en entreprise avec le différé, sans le compte du magasin : refusé avant toute écriture', http_response_code() === 403 && !isset(ErpApi::$corps['PATCH /clients/9']) && PanelApi::$corps === [], json_encode($r));
 remettre();
 $GLOBALS['corpsTest'] = ['shop' => 3, 'methode' => 'POST', 'chemin' => '/../../clients', 'corps' => []];
 $r = wr_clients_bureaux();

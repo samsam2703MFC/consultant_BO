@@ -27,6 +27,19 @@ final class ErpApi
     public static function disponible(): bool { return true; }
     public static function ecrire(string $m, string $p, ?array $b = null): array { self::$vus[] = [$m, $p, $b]; return ['code' => 200, 'corps' => ['id' => 5], 'erreur' => null]; }
 }
+/** Le compte TF Buddy (05/12/2026, audit complet, part 6, A1, B10, B11) : avec un jeton imposé, le compte du magasin ($repMagasin). */
+final class PanelApi
+{
+    public static ?string $jetonImpose = null;
+    public static array $rep = [];
+    public static array $repMagasin = [];
+    public static array $vus = [];
+    public static function config(): array { return ['base' => 'https://tfb.test/api/v1']; }
+    public static function configured(): bool { return true; }
+    private static function rep(string $k): array { if (self::$jetonImpose !== null) { self::$vus[] = 'magasin ' . $k; return self::$repMagasin[$k] ?? [401, ['error' => 'PANEL_SESSION_EXPIRED']]; } self::$vus[] = $k; return self::$rep[$k] ?? [403, ['error' => 'FORBIDDEN']]; }
+    public static function sondeGet(string $p, int $t = 12): array { $r = self::rep('GET ' . $p); return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null]; }
+    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { $r = self::rep($m . ' ' . $p); return ['code' => $r[0], 'data' => $r[1], 'erreur' => $r[0] === 0 ? 'Operation timed out' : null]; }
+}
 $GLOBALS['cible'] = 'clients';
 function pmMienne(int $shop, int $id): ?array { return $id === 321 ? ['panelId' => 321, 'nom' => '−20 % le premier lunch', 'description' => 'une fois', 'statut' => 'en_caisse', 'bon' => ['campagne' => 900]] : null; }
 function pmMiennes(int $shop): array { return [[pmMienne($shop, 321), ['panelId' => 4, 'nom' => 'Sans bon', 'statut' => 'en_caisse', 'bon' => null]], null]; }
@@ -244,6 +257,48 @@ verifie('les plus récentes d’abord', array_column($L, 'le') === ['2026-12-03 
 $L2 = bdvHorsZoneFusion(null, $C);
 verifie('sans les originaux (pas de compte du magasin) : les copies seules', count($L2) === 3 && !array_filter($L2, static fn ($l) => $l['tfb'] !== null));
 verifie('sans le relais de la Boutique : les originaux ne se lisent pas, rien ne part', bdvInteretsTfb(3)['etat'] === 'sans');
+
+echo "Valider, refuser une demande : le compte du magasin seul (05/12/2026, audit complet, part 6)\n";
+require __DIR__ . '/../src/tfb_magasin.php';
+require __DIR__ . '/../src/clients_panel.php';
+require __DIR__ . '/../src/boutique_tfb.php';   // btqBonMagasin (chargé après clients_panel.php, comme au routeur)
+function bdvJetonTest(int $shop): string { return 'eyJhbGciOiJIUzI1NiJ9.' . rtrim(strtr(base64_encode(json_encode(['exp' => time() + 3600, 'shop' => $shop, 'sub' => 7])), '+/', '-_'), '=') . '.c2lnbmF0dXJlLWJhbmM'; }
+function bdvRemettre(?int $shopJeton, string $statut = 'a_valider'): void
+{
+    PanelApi::$rep = []; PanelApi::$repMagasin = []; PanelApi::$vus = []; ErpApi::$vus = []; Db::$exec = []; Db::$base = null;
+    Db::$ligne = ['id' => 9, 'shop_id' => '3', 'statut' => $statut, 'societe_id' => 2999, 'client_id' => 4567, 'office_id' => null, 'erreurs' => null,
+        'donnees' => json_encode(['bureau' => 'Exemple Fictif', 'societe' => 'Exemple Fictif', 'tva' => 'BE0777000999', 'email' => 'lou@exemple-bureau.be', 'emailFact' => 'lou@exemple-bureau.be', 'jours' => [2], 'de' => '11:00', 'a' => '12:00'])];
+    if ($shopJeton === null) { unset($_SERVER['HTTP_X_TFB_JETON']); } else { $_SERVER['HTTP_X_TFB_JETON'] = bdvJetonTest($shopJeton); }
+    http_response_code(200);
+}
+$maj = static fn (string $quoi): bool => (bool) array_filter(Db::$exec, static fn ($e) => str_contains($e[0], 'UPDATE panel_bureau_dev SET statut = "' . $quoi . '"'));
+bdvRemettre(null);
+PanelApi::$rep['POST /panel/shops/3/offices/onboard'] = [200, ['office' => ['id' => 40]]];
+$GLOBALS['corps'] = ['shop' => '3', 'id' => 9, 'nom' => 'Bureau renommé', 'route_id' => '2'];
+$r = wr_bureaux_dev_valider();
+verifie('A1 : sans le compte du magasin, refusé avant toute écriture (le consultant n’essaie plus)', http_response_code() === 403 && PanelApi::$vus === [] && ErpApi::$vus === [] && !$maj('cree'), json_encode([$r, PanelApi::$vus]));
+bdvRemettre(4);
+$r = wr_bureaux_dev_valider();
+verifie('A1 : le jeton d’un autre magasin, refusé avant l’appel', http_response_code() === 403 && PanelApi::$vus === [] && !$maj('cree'), json_encode($r));
+bdvRemettre(3);
+PanelApi::$repMagasin['POST /panel/shops/3/offices/onboard'] = [0, null];
+$r = wr_bureaux_dev_valider();
+verifie('B11 : sans réponse, 504 « issue incertaine, relisez les bureaux », envoyé une fois, la demande reste à valider', http_response_code() === 504 && !empty($r['incertain']) && str_contains($r['error'] ?? '', 'Relisez les bureaux')
+    && PanelApi::$vus === ['magasin POST /panel/shops/3/offices/onboard'] && ErpApi::$vus === [] && !$maj('cree'), json_encode([$r, PanelApi::$vus]));
+bdvRemettre(3);
+PanelApi::$repMagasin['POST /panel/shops/3/offices/onboard'] = [200, ['office' => ['id' => 40]]];
+PanelApi::$repMagasin['POST /panel/shops/3/offices/40/members'] = [200, ['success' => true]];
+$r = wr_bureaux_dev_valider();
+verifie('A1 : le bureau et son membre, avec le compte du magasin ; la demande passe à « créé »', ($r['ok'] ?? false) && $r['officeId'] === 40 && $r['notes'] === []
+    && PanelApi::$vus === ['magasin POST /panel/shops/3/offices/onboard', 'magasin POST /panel/shops/3/offices/40/members'] && $maj('cree'), json_encode([$r, PanelApi::$vus]));
+bdvRemettre(3, 'cree');
+$GLOBALS['corps'] = ['shop' => '3', 'id' => 9];
+$r = wr_bureaux_dev_refuser();
+verifie('B10 : une demande déjà traitée ne se refuse plus (409)', http_response_code() === 409 && ($r['error'] ?? '') === 'cette demande est déjà traitée' && !$maj('refuse'), json_encode($r));
+bdvRemettre(3);
+$r = wr_bureaux_dev_refuser();
+verifie('B10 : une demande à valider se refuse', ($r['ok'] ?? false) && $maj('refuse'), json_encode($r));
+unset($_SERVER['HTTP_X_TFB_JETON']);
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

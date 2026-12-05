@@ -910,6 +910,9 @@ function wr_bureaux_dev_valider(): array
     $r = bdvDemande($shop, (int) ($b['id'] ?? 0));
     if ($r === null) { http_response_code(404); return ['error' => 'demande introuvable']; }
     if ($r['statut'] !== 'a_valider') { http_response_code(409); return ['error' => 'cette demande est déjà traitée']; }
+    // Le bureau se crée avec le compte TF Buddy du magasin seul, et le bon (05/12/2026, audit complet, part 6, A1) : contrôlé
+    // avant toute écriture, la société comprise ; le compte du cockpit n'essaie plus à sa place.
+    if (($x = tfaBonMagasin((int) $shop, 'la création d’un bureau')) !== null) { return $x; }
     $d = json_decode((string) $r['donnees'], true) ?: [];
     $statut = ($b['statut'] ?? '') === 'pending' ? 'pending' : 'active';
     $nom = bdvTexte($b['nom'] ?? '') ?: (string) ($d['bureau'] ?? $d['societe'] ?? 'Bureau');
@@ -923,8 +926,11 @@ function wr_bureaux_dev_valider(): array
     }
     $route = isset($b['route_id']) && (int) $b['route_id'] > 0 ? (int) $b['route_id'] : null;
     $corps = bdvCorpsOnboard($d, $nom, $tva, (int) $societeId, $statut, $route, $r['client_id'] !== null ? (int) $r['client_id'] : null, (int) $r['id']);
-    $w = pclTf('POST', '/panel/shops/' . (int) $shop . '/offices/onboard', $corps);
-    if ($w['code'] < 200 || $w['code'] >= 300) {
+    [$okW, $w] = tfaEcrireMagasin('POST', '/panel/shops/' . (int) $shop . '/offices/onboard', $corps);
+    if (!$okW) {
+        // Sans réponse (05/12/2026, audit complet, part 6, B11) : le bureau a pu être créé ; rien n'est renvoyé d'ici.
+        if (!empty($w['incertain'])) { http_response_code(504); return ['ok' => false, 'incertain' => true, 'error' => 'TF Buddy n’a pas répondu : issue incertaine. Relisez les bureaux avant de recommencer (rien n’est renvoyé d’ici).']; }
+        if (!empty($w['magasinExpire'])) { return tfaRefusMagasin('La session TF Buddy du magasin a expiré : reconnectez-vous, puis validez.') + ['magasinExpire' => true]; }
         http_response_code($w['refus'] ? 403 : 502);
         return ['error' => $w['refus'] ? 'Le bureau se crée avec le compte TF Buddy du magasin : connectez-le (Clients, en haut à droite), puis validez.' : 'TF Buddy refuse le bureau (' . pclMotif($w) . ').', 'refus' => $w['refus']];
     }
@@ -932,13 +938,13 @@ function wr_bureaux_dev_valider(): array
     $officeId = (int) ($c['office']['id'] ?? $c['data']['office']['id'] ?? $c['id'] ?? $c['data']['id'] ?? 0) ?: null;
     $notes = [];
     if ($officeId !== null && $r['client_id'] !== null) {
-        $m = pclTf('POST', '/panel/shops/' . (int) $shop . '/offices/' . $officeId . '/members', ['client_id' => (int) $r['client_id']]);
-        if ($m['code'] < 200 || $m['code'] >= 300) { $notes[] = 'la personne n’a pas été reliée au bureau (' . pclMotif($m) . ')'; }
+        [$okM, $m] = tfaEcrireMagasin('POST', '/panel/shops/' . (int) $shop . '/offices/' . $officeId . '/members', ['client_id' => (int) $r['client_id']]);   // A1
+        if (!$okM) { $notes[] = 'la personne n’a pas été reliée au bureau (' . (!empty($m['incertain']) ? 'sans réponse : relisez le bureau' : pclMotif($m)) . ')'; }
     }
     $fact = (string) ($d['emailFact'] ?? '');
     if ($officeId !== null && $fact !== '' && $fact !== (string) ($d['email'] ?? '')) {
-        $m = pclTf('POST', '/panel/shops/' . (int) $shop . '/offices/' . $officeId . '/contacts', ['name' => 'Facturation', 'email' => $fact, 'role' => 'billing', 'active' => true]);
-        if ($m['code'] < 200 || $m['code'] >= 300) { $notes[] = 'le contact de facturation n’a pas été ajouté (' . pclMotif($m) . ')'; }
+        [$okC, $m] = tfaEcrireMagasin('POST', '/panel/shops/' . (int) $shop . '/offices/' . $officeId . '/contacts', ['name' => 'Facturation', 'email' => $fact, 'role' => 'billing', 'active' => true]);   // A1
+        if (!$okC) { $notes[] = 'le contact de facturation n’a pas été ajouté (' . (!empty($m['incertain']) ? 'sans réponse : relisez le bureau' : pclMotif($m)) . ')'; }
     }
     Db::exec('UPDATE panel_bureau_dev SET statut = "cree", office_id = ?, traite_le = NOW(), erreurs = CONCAT(COALESCE(erreurs, ""), ?) WHERE id = ?',
         [$officeId, $notes ? "\n" . implode("\n", $notes) : '', (int) $r['id']]);
@@ -952,6 +958,8 @@ function wr_bureaux_dev_refuser(): array
     $shop = bdvShop($b);
     $r = bdvDemande($shop, (int) ($b['id'] ?? 0));
     if ($r === null) { http_response_code(404); return ['error' => 'demande introuvable']; }
+    // Une demande déjà traitée (bureau créé, rejoint, refusée) ne se refuse plus (05/12/2026, audit complet, part 6, B10).
+    if ($r['statut'] !== 'a_valider') { http_response_code(409); return ['error' => 'cette demande est déjà traitée']; }
     Db::exec('UPDATE panel_bureau_dev SET statut = "refuse", traite_le = NOW() WHERE id = ?', [(int) $r['id']]);
     return ['ok' => true];
 }

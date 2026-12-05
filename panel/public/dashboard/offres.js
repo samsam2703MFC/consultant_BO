@@ -540,7 +540,7 @@
     return { id: o.id, nom: o.nom, description: o.description, client: o.client ? { id: o.client.id, nom: o.client.nom, b2b: o.client.b2b, ville: o.client.ville } : null,
       jour: /^\d{4}-\d{2}-\d{2}$/.test(o.jour) ? o.jour : '', heure: o.heure || '', retrait: o.retrait,
       livraison: { rue: o.livraison.rue || '', cp: o.livraison.cp || '', ville: o.livraison.ville || '', frais: o.livraison.frais ? String(o.livraison.frais).replace('.', ',') : '' },
-      conditions: o.conditions, lignes, lignesDepart: JSON.stringify(lignes) };
+      conditions: o.conditions, lignes, lignesDepart: JSON.stringify(lignes), clientDepart: !!o.client };
   }
   /** Au centime comme le panel TF Buddy : toFixed(2), sur la valeur binaire exacte (0,285 → 0,28 ; 0,125 → 0,13). */
   const centimes = x => +(+x).toFixed(2);
@@ -550,6 +550,15 @@
    *  entière, elle ratait 20 des 55 lignes remisées de TF Buddy (35 × 5,50 € à 5 % : 9,63 € au lieu de 9,80 €). La valeur
    *  est au centime, comme le champ du panel (step 0.01) et le discount_value qu'il envoie. Le serveur refait ce calcul
    *  (ocRemiseLigne) avant d'écrire. Une remise d'origine sans valeur garde son montant. Jamais plus que la ligne. */
+  /** (05/12/2026, audit complet, part 6, B8) Une remise de 0 à 100 %, ou en euros au plus le prix d'une pièce : au-delà, la
+   *  ligne tombait à 0 € sans un mot, et TF Buddy recevait la valeur telle quelle. Le texte du refus, ou ''. */
+  function remiseHors(l) {
+    const v = lireNombre(l.remiseValeur), pu = lireNombre(l.pu);
+    if (v == null) { return ''; }
+    if (v < 0) { return 'pas de remise négative'; }
+    if (l.remiseType === 2) { return pu != null && v > pu ? 'au plus le prix d’une pièce' : ''; }
+    return v > 100 ? 'de 0 à 100 %' : '';
+  }
   function totalLigne(l) {
     const q = lireNombre(l.qte), pu = lireNombre(l.pu);
     if (q == null || q === undefined || pu == null || pu === undefined) { return null; }
@@ -569,7 +578,7 @@
     const L = f.lignes.map((l, i) => { const t = totalLigne(l), m = ms[i]; return `<tr><td><input class="of-in" list="of-produits" data-ofl="${i}" data-ofc="nom" value="${esc(l.nom)}" placeholder="produit du catalogue du magasin">${l.idProduit ? '' : '<small class="of-ko">choisissez un produit de la liste</small>'}</td>
       <td class="n"><input class="of-in of-in--n" data-ofl="${i}" data-ofc="qte" value="${esc(nq(l.qte))}" inputmode="decimal"></td>
       <td class="n"><input class="of-in of-in--n" data-ofl="${i}" data-ofc="pu" value="${esc(l.pu == null ? '' : String(l.pu).replace('.', ','))}" inputmode="decimal"></td>
-      <td class="n"><span class="of-rem"><input class="of-in of-in--n" data-ofl="${i}" data-ofc="remiseValeur" value="${esc(l.remiseValeur == null ? '' : String(l.remiseValeur).replace('.', ','))}" inputmode="decimal" placeholder="0" aria-label="Remise"><select class="of-in of-in--u" data-ofl="${i}" data-ofc="remiseType" aria-label="Remise en"><option value="1"${l.remiseType !== 2 ? ' selected' : ''}>%</option><option value="2"${l.remiseType === 2 ? ' selected' : ''}>€ / pièce</option></select></span>${t && t.rm > 0 ? `<small class="of-mu">− ${eur(t.rm)}</small>` : ''}</td><td class="n">${t ? eur(t.total) : '—'}</td>
+      <td class="n"><span class="of-rem"><input class="of-in of-in--n" data-ofl="${i}" data-ofc="remiseValeur" value="${esc(l.remiseValeur == null ? '' : String(l.remiseValeur).replace('.', ','))}" inputmode="decimal" placeholder="0" aria-label="Remise"><select class="of-in of-in--u" data-ofl="${i}" data-ofc="remiseType" aria-label="Remise en"><option value="1"${l.remiseType !== 2 ? ' selected' : ''}>%</option><option value="2"${l.remiseType === 2 ? ' selected' : ''}>€ / pièce</option></select></span>${remiseHors(l) ? `<small class="of-ko">${remiseHors(l)}</small>` : t && t.rm > 0 ? `<small class="of-mu">− ${eur(t.rm)}</small>` : ''}</td><td class="n">${t ? eur(t.total) : '—'}</td>
       <td class="n">${m.marge != null ? `${eur(m.marge)}<small class="of-mz ${zoneMarge(m.pct)}">${pc1(m.pct)}</small>` : `<span class="of-mu">${l.idProduit && st.produits ? 'sans coût' : '—'}</span>`}</td>
       <td><button type="button" class="of-x" data-oflx="${i}" title="Retirer la ligne" aria-label="Retirer la ligne">×</button></td></tr>`; }).join('');
     const totP = f.lignes.reduce((s, l) => s + ((totalLigne(l) || {}).total || 0), 0);
@@ -632,6 +641,11 @@
     if (!f.nom.trim()) { st.msg = { ok: false, texte: 'Donnez un nom à l’offre.' }; return rendre(); }
     if (!lignes.length || lignes.some(l => !l.idProduit || !(l.qte > 0) || l.pu == null || l.pu === undefined || l.pu < 0)) { st.msg = { ok: false, texte: 'Chaque ligne demande un produit du catalogue, une quantité et un prix.' }; return rendre(); }
     if (f.heure && !f.jour) { st.msg = { ok: false, texte: 'Une heure demande aussi le jour de l’événement.' }; return rendre(); }
+    const hors = f.lignes.find(l => remiseHors(l));   // B8
+    if (hors) { st.msg = { ok: false, texte: 'La remise de « ' + (hors.nom || 'une ligne') + ' » : ' + remiseHors(hors) + '.' }; return rendre(); }
+    // Le client d'une offre ne se retire pas (05/12/2026, audit complet, part 6, B6) : « changer » vidé puis Enregistrer
+    // disait « Offre enregistrée » et TF Buddy gardait l'ancien client. Comme au panel, on en choisit un autre.
+    if (f.id != null && f.clientDepart && !f.client) { st.msg = { ok: false, texte: 'Le client d’une offre ne se retire pas : choisissez-en un autre.' }; return rendre(); }
     const corps = { nom: f.nom, description: f.description, conditions: f.conditions, jour: f.jour, heure: f.heure || '', retrait: f.retrait,
       livraison: { rue: f.livraison.rue, cp: f.livraison.cp, ville: f.livraison.ville, frais: lireNombre(f.livraison.frais) || 0 } };
     if (f.client) { corps.clientId = f.client.id; }
