@@ -226,6 +226,20 @@ ok('le back office voit la boutique qui n\'a fait que de la pub, pub et rédacti
 ok('budget presque vide : seulement « sans pub », conseillé', $c === 200 && count($pb3['options'] ?? []) === 1 && ($pb3['conseil'] ?? 0) === 1, json_encode([$e4, $pb3], JSON_UNESCAPED_UNICODE));
 [$c, $bud] = btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $halle]);
 ok('le budget se lit seul, montré (jamais le coefficient)', $c === 200 && isset($bud['budget']['depense']) && !isset($bud['budget']['coef']) && !isset($bud['budget']['reel_depense']));
+// Les questions posées aux agents dans le dashboard du magasin (l'Assistant IA, 05/12/2026) : le même budget, et le détail par usage.
+$wavre = ['id' => '9', 'nom' => 'Wavre', 'ville' => 'Wavre'];
+[$c, $q1] = btq(['op' => 'conso', 'client' => 'atelier-by', 'boutique' => $wavre, 'ref' => 'assistant:731', 'modele' => 'claude-opus-5-5', 'usage' => ['input_tokens' => 20000, 'output_tokens' => 2000], 'libelle' => 'Assistant IA · Acheteur']);
+btq(['op' => 'conso', 'client' => 'atelier-by', 'boutique' => $wavre, 'ref' => 'assistant:731', 'modele' => 'claude-opus-5-5', 'usage' => ['input_tokens' => 20000, 'output_tokens' => 2000]]);
+btq(['op' => 'conso', 'client' => 'atelier-by', 'boutique' => $wavre, 'ref' => 'tr-textes-9', 'modele' => 'claude-opus-5-5', 'usage' => ['input_tokens' => 4000, 'output_tokens' => 1500]]);
+btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $wavre, 'ref' => 'post-w-1', 'montre' => 40]);
+[$c2, $bd] = btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $wavre, 'detail' => true]);
+$dt = $bd['budget']['detail'] ?? [];
+ok('une question aux agents compte dans le budget de la boutique, une fois par référence', $c === 200 && ($q1['budget']['depense'] ?? 0) > 0
+    && abs(($dt['questions'] ?? 0) - ($q1['budget']['depense'] ?? -1)) < 0.02, json_encode([$q1, $bd], JSON_UNESCAPED_UNICODE));
+ok('le détail par usage, montré : questions, textes, publicité ; leur somme est la dépense', $c2 === 200 && ($dt['questions'] ?? 0) > 0 && ($dt['textes'] ?? 0) > 0 && ($dt['pub'] ?? 0) == 40.0
+    && abs(array_sum($dt) - ($bd['budget']['depense'] ?? -1)) < 0.05 && !isset($bd['budget']['coef']) && !isset($bd['budget']['reel_depense']), json_encode($bd, JSON_UNESCAPED_UNICODE));
+[, $bs] = btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $wavre]);
+ok('sans le demander, pas de détail (le module Social garde sa réponse)', !isset($bs['budget']['detail']));
 
 // Dans le cockpit (sans TROOPER_CONFIG), l'entrée de serveur à serveur lit le jeton avant tout accès à la base : la
 // lecture des clés (erpCle, shared/src/erp_cles.php) doit être chargée par tr_social_jeton lui-même (en ligne le

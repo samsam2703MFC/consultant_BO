@@ -365,49 +365,14 @@ verifie('au réseau : un .docx refusé (422) avant toute lecture, rien n’est e
 $x = post('/dashboard/assistance/piece', ['quoi' => 'demande', 'id' => 41, 'nom' => 'a.docx', 'fichier' => $dataUrl($zip('word/document.xml'))]);
 verifie('aux consultants : le même .docx reste admis', $x['ok'] ?? false, json_encode($x));
 
-echo "\nLa base de connaissance (gênant 5)\n";
-$auj = date('Y-m-d');
-$jour = static fn (int $n): string => date('Y-m-d', strtotime(($n >= 0 ? '+' : '') . $n . ' days')) . ' 08:00:00';
-$mag = static fn (int ...$ids): array => array_map(static fn ($i) => ['id' => $i, 'name' => 'M' . $i, 'representative_name' => 'leurre.rep', 'phone' => '+32 470 00 00 00', 'email' => 'leurre.magasin@exemple.be'], $ids);
-$res = static fn (int $id, array $plus = []) => $plus + ['id' => $id, 'title' => 'Ressource ' . $id, 'slug' => 's' . $id, 'summary' => 'Résumé ' . $id, 'url' => 'https://aide.exemple.be/' . $id,
-    'id_category' => 1, 'status' => 'published', 'publish_at' => $jour(-10), 'expires_at' => null, 'created_by' => 12, 'ulid_str' => 'leurre-ulid', 'shops' => $mag(3), 'category_name' => 'Caisse'];
+echo "\nLa base de connaissance : retirée le 05/12/2026 (la route répond vide pendant la transition)\n";
 $GLOBALS['jeton'] = 'j'; $GLOBALS['shopJeton'] = 3;
-$GLOBALS['rep']['GET /knowledge-base/categories'] = $ok200([['id' => 1, 'name' => 'Caisse et application'], ['id' => 2, 'name' => 'Hygiène'], ['id' => 0, 'name' => 'x']]);
-$GLOBALS['rep']['GET /shops/3/knowledge-base/resources'] = $ok200([
-    $res(11), $res(12, ['id_category' => 2, 'expires_at' => $jour(3)]), $res(13, ['id_category' => 9, 'category_name' => 'Vente', 'url' => 'http://aide.exemple.be/13']),
-    $res(14, ['url' => 'javascript:alert(1)', 'shops' => []]),
-    $res(90, ['expires_at' => $jour(-1)]), $res(91, ['publish_at' => $jour(2)]), $res(92, ['status' => 'draft']), $res(93, ['shops' => $mag(5, 7)]),
-    $res(94, ['url' => 'https://cockpit.exemple.be/formation/catalogue/#/videos/v/x']), $res(95, ['url' => 'https://cockpit.exemple.be/dashboard/videos/caisse.mp4']),
-    $res(11), $res(0), $res(96, ['title' => '']),
-]);
+$GLOBALS['rep']['GET /shops/3/knowledge-base/resources'] = $ok200([['id' => 11, 'title' => 'Ressource 11', 'status' => 'published', 'url' => 'https://aide.exemple.be/11']]);
 $x = get('/dashboard/assistance/savoir');
-$ids = array_column($x['ressources'] ?? [], 'id');
-verifie('savoir : lu avec le compte du magasin', ($x['ok'] ?? false) && $x['compte'] === 'magasin' && envoyes()[0][2] === '/shops/3/knowledge-base/resources' && envoyes('cockpit') === []);
-verifie('savoir : publiées, parues, pas expirées, du magasin (une fois chacune)', $ids === [11, 13, 14, 12] || (count($ids) === 4 && !array_diff([11, 12, 13, 14], $ids)), json_encode($ids));
-verifie('savoir : expirée, à venir, brouillon, autre magasin, vides écartés et comptés', $x['ecartees'] === 6, (string) ($x['ecartees'] ?? ''));
-verifie('savoir : médiathèque de Se former pas répétée, comptée', $x['dansSeFormer'] === 2 && !in_array(94, $ids, true) && !in_array(95, $ids, true));
-$par = array_column($x['ressources'], null, 'id');
-verifie('savoir : https seulement (http et javascript: → sans lien)', $par[11]['url'] === 'https://aide.exemple.be/11' && $par[13]['url'] === '' && $par[14]['url'] === '');
-verifie('savoir : la catégorie par son nom de TF Buddy, sinon category_name', $par[12]['categorie'] === 'Hygiène' && $par[11]['categorie'] === 'Caisse et application' && $par[13]['categorie'] === 'Vente');
-verifie('savoir : la date de fin dite', $par[12]['au'] === substr($jour(3), 0, 10) && $par[11]['au'] === null);
-verifie('savoir : liste blanche des champs', array_keys($par[11]) === ['id', 'titre', 'resume', 'categorieId', 'categorie', 'du', 'au', 'url']);
-verifie('savoir : ni magasins affectés, ni e-mail, ni téléphone, ni ulid', !preg_match('/leurre|shops|email|phone|ulid|\+32/i', json_encode($x)));
-verifie('savoir : les catégories qui ont une ressource, comptées', $x['categories'] === [['nom' => 'Caisse et application', 'n' => 2], ['nom' => 'Hygiène', 'n' => 1], ['nom' => 'Vente', 'n' => 1]], json_encode($x['categories']));
-$GLOBALS['jeton'] = null;
-$GLOBALS['rep']['COCKPIT /shops/3/knowledge-base/resources'] = $ok200([$res(11)]);
-$GLOBALS['rep']['COCKPIT /knowledge-base/categories'] = $ok200([]);
-$x = get('/dashboard/assistance/savoir');
-verifie('savoir sans compte du magasin : lu avec celui du cockpit, en lecture seule', ($x['ok'] ?? false) && $x['compte'] === 'cockpit' && array_column($x['ressources'], 'id') === [11] && $x['ressources'][0]['categorie'] === 'Caisse' && envoyes() === []);
-$GLOBALS['jeton'] = 'j'; $GLOBALS['shopJeton'] = 5;
-$x = get('/dashboard/assistance/savoir');
-verifie('savoir avec le jeton d’un autre magasin : ce jeton n’est pas utilisé (cockpit)', ($x['ok'] ?? false) && $x['compte'] === 'cockpit' && envoyes() === []);
-$GLOBALS['shopJeton'] = 3;
-$GLOBALS['rep']['GET /shops/3/knowledge-base/resources'] = [404, ['description' => 'NOT_FOUND']];
-$x = get('/dashboard/assistance/savoir');
-verifie('savoir : 404 de TF Buddy → base vide, pas une erreur', ($x['ok'] ?? false) && $x['ressources'] === []);
-$GLOBALS['rep']['GET /shops/3/knowledge-base/resources'] = [500, null];
-$x = get('/dashboard/assistance/savoir');
-verifie('savoir : TF Buddy en panne → 502 dit', !($x['ok'] ?? true) && http_response_code() === 502 && str_contains($x['error'] ?? '', 'base de connaissance'));
+verifie('savoir : un onglet d’avant la mise en ligne reçoit une base vide, pas une erreur', ($x['ok'] ?? false) && $x['ressources'] === [] && $x['categories'] === [] && $x['ecartees'] === 0
+    && $x['dansSeFormer'] === 0 && ($x['retire'] ?? false) === true && http_response_code() === 200, json_encode($x));
+verifie('savoir : plus rien n’est lu dans TF Buddy, ni par le magasin ni par le cockpit', envoyes() === [] && envoyes('cockpit') === []);
+verifie('savoir : le code de la base de connaissance est retiré', !function_exists('astRessourceDe') && !function_exists('astVersMediatheque'));
 $x = post('/dashboard/assistance/savoir', []);
 verifie('savoir : rien ne s’écrit (POST inconnu)', http_response_code() === 404 && envoyes() === []);
 

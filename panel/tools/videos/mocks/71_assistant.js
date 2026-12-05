@@ -257,6 +257,8 @@ module.exports = function (m, p, q, c) {
   c = c && typeof c === 'object' ? c : {};
   if (!p.startsWith('/assistant/magasin')) { return undefined; }
   if (p === '/assistant/magasin/questions') { return questions(); }
+  // Le budget IA du mois (05/12/2026), à la forme du serveur (agtBudgetDe) : la jauge de l'en-tête de l'équipe. Montants fictifs.
+  if (p === '/assistant/magasin/budget') { return { lu: true, mois: '2026-11', moisNom: 'novembre', budget: 500, depense: 88, reste: 412, pct: 18, epuise: false, revient: '1ᵉʳ décembre', detail: { questions: 31, textes: 22, pub: 35 } }; }
   if (p === '/assistant/magasin' && m === 'POST') { return repondre(c); }
   // La réponse en PDF (POST /assistant/magasin/pdf, rapPdfRendu au serveur) : une page de démonstration, qui se télécharge.
   if (p === '/assistant/magasin/pdf' && m === 'POST') { return { __body: '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n', type: 'application/pdf' }; }

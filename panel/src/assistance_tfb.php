@@ -36,13 +36,8 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *      avec le compte du cockpit, comme le helpdesk le faisait ; un jeton d'un autre magasin reste refusé. La liste dit
  *      le suivi du consultant : urgente, la date de réponse prévue, la visite qui reprend la demande.
  *
- *   8. La base de connaissance (04/12/2026, audit de reprise F, gênant 5 : « Baza wiedzy » du panel) : un cinquième onglet,
- *      lu dans TF Buddy (`/shops/{s}/knowledge-base/resources`, `/knowledge-base/categories`) avec le compte du magasin
- *      s'il est là, sinon celui du cockpit. TF Buddy rend les ressources affectées au magasin sans regarder leurs dates
- *      (contrat de l'API) : le cockpit ne garde que les publiées, déjà parues et pas encore expirées, affectées au magasin ;
- *      liste blanche (titre, résumé, catégorie, dates, lien) — jamais la liste des magasins affectés (leurs e-mails et
- *      téléphones) ; un lien en https seulement ; une ressource qui renvoie à la médiathèque de formation du cockpit
- *      (`/formation/catalogue`, les vidéos du dashboard) n'est pas répétée : elle est déjà dans Se former.
+ *   8. La base de connaissance (04/12/2026), un cinquième onglet : RETIRÉE le 05/12/2026 (Sam : « retirer cette page,
+ *      n'a plus lieu d'être »). La route `savoir` répond une base vide pendant la transition, sans lire TF Buddy.
  *
  * Routes (relayées par shared/public/api/index.php) : GET /dashboard/assistance/{demandes, demande, formulaire, piece,
  * reseau, reseau/fiche, consultants, reunions, savoir}, POST /dashboard/assistance/{demande, piece, reseau, reseau/commentaire}.
@@ -575,77 +570,15 @@ function ep_assistance_reunions(int $shop): array
     return ['ok' => true, 'compte' => $compte, 'avenir' => $A, 'passees' => array_slice($P, 0, 60)];
 }
 
-/** Une adresse qui mène à la médiathèque de formation du cockpit (déjà dans Se former) : pas répétée dans la base. */
-function astVersMediatheque(string $url): bool
-{
-    $ch = (string) (parse_url($url, PHP_URL_PATH) ?? '');
-    return preg_match('#/formation/catalogue(/|$)|/dashboard/videos/#i', $ch) === 1;
-}
 /**
- * Une ressource de la base de connaissance, si le magasin peut la voir aujourd'hui : publiée (ou sans statut), parue,
- * pas expirée, affectée au magasin quand TF Buddy dit à qui ; liste blanche. null sinon.
- */
-function astRessourceDe(array $r, int $shop, array $cats, string $auj): ?array
-{
-    $id = (int) ($r['id'] ?? 0);
-    $titre = mb_substr(pclTexte($r['title'] ?? ''), 0, 200);
-    if ($id <= 0 || $titre === '') { return null; }
-    $st = strtolower(pclTexte($r['status'] ?? ''));
-    if ($st !== '' && $st !== 'published') { return null; }
-    $du = cpgDate($r['publish_at'] ?? null);
-    $au = cpgDate($r['expires_at'] ?? null);
-    if (($du !== null && $du > $auj) || ($au !== null && $au < $auj)) { return null; }
-    if (is_array($r['shops'] ?? null) && $r['shops'] !== []) {
-        $ids = array_map(static fn ($x) => is_array($x) ? (int) ($x['id'] ?? 0) : (int) $x, $r['shops']);
-        if (!in_array($shop, $ids, true)) { return null; }
-    }
-    $cid = (int) ($r['id_category'] ?? 0);
-    $cat = $cats[$cid] ?? mb_substr(pclTexte($r['category_name'] ?? ''), 0, 120);
-    return ['id' => $id, 'titre' => $titre, 'resume' => astLong($r['summary'] ?? '', 2000), 'categorieId' => $cid > 0 ? $cid : null,
-        'categorie' => $cat, 'du' => $du, 'au' => $au, 'url' => astHttps($r['url'] ?? '')];
-}
-
-/**
- * GET /dashboard/assistance/savoir : la base de connaissance du magasin (04/12/2026, audit de reprise F, gênant 5) —
- * les ressources que le magasin peut voir aujourd'hui et leurs catégories. Ce que le cockpit écarte est compté
- * (`ecartees` : expirées, à venir, pas publiées, d'un autre magasin ; `dansSeFormer` : déjà dans la médiathèque).
+ * GET /dashboard/assistance/savoir : l'onglet « Base de connaissance » est retiré (05/12/2026, Sam : « retirer cette
+ * page, n'a plus lieu d'être » ; maquette docs/maquettes/assistance-sans-base-connaissance). La route reste le temps
+ * d'une transition : un onglet du navigateur ouvert avant la mise en ligne l'appelle encore, et reçoit une base vide
+ * au lieu d'une erreur. Plus rien n'est lu dans TF Buddy. À retirer à la livraison suivante.
  */
 function ep_assistance_savoir(int $shop): array
 {
-    [$r, $compte] = astLireOuCockpit($shop, '/shops/' . $shop . '/knowledge-base/resources');
-    if (!btqOk($r)) {
-        $c = (int) $r['code'];
-        if ($c === 404) { return ['ok' => true, 'compte' => $compte, 'ressources' => [], 'categories' => [], 'ecartees' => 0, 'dansSeFormer' => 0]; }
-        return astErreur($c >= 400 && $c < 500 ? 422 : 502, 'TF Buddy ne rend pas la base de connaissance (' . ($c === 0 ? 'pas de réponse' : 'HTTP ' . $c) . ').');
-    }
-    [$k] = astLireOuCockpit($shop, '/knowledge-base/categories');
-    $cats = [];
-    foreach (btqOk($k) ? astListe($k['corps']) : [] as $x) {
-        $id = (int) ($x['id'] ?? 0);
-        $nom = mb_substr(pclTexte($x['name'] ?? ''), 0, 120);
-        if ($id > 0 && $nom !== '') { $cats[$id] = $nom; }
-    }
-    $auj = date('Y-m-d');
-    $R = [];
-    $vus = [];
-    $ecartees = 0;
-    $seFormer = 0;
-    foreach (astListe($r['corps']) as $x) {
-        $o = astRessourceDe($x, $shop, $cats, $auj);
-        if ($o === null) { $ecartees++; continue; }
-        if (isset($vus[$o['id']])) { continue; }
-        $vus[$o['id']] = true;
-        if ($o['url'] !== '' && astVersMediatheque($o['url'])) { $seFormer++; continue; }
-        $R[] = $o;
-    }
-    usort($R, static fn ($a, $b) => [mb_strtolower($a['categorie']), mb_strtolower($a['titre'])] <=> [mb_strtolower($b['categorie']), mb_strtolower($b['titre'])]);
-    // Les catégories qui ont au moins une ressource, dans l'ordre des noms.
-    $C = [];
-    foreach ($R as $o) { if ($o['categorie'] !== '') { $C[$o['categorie']] = ($C[$o['categorie']] ?? 0) + 1; } }
-    ksort($C, SORT_FLAG_CASE | SORT_STRING);
-    return ['ok' => true, 'compte' => $compte, 'ressources' => $R,
-        'categories' => array_map(static fn ($n, $c) => ['nom' => (string) $n, 'n' => $c], array_keys($C), $C),
-        'ecartees' => $ecartees, 'dansSeFormer' => $seFormer];
+    return ['ok' => true, 'compte' => 'cockpit', 'ressources' => [], 'categories' => [], 'ecartees' => 0, 'dansSeFormer' => 0, 'retire' => true];
 }
 
 /* ── Les écritures ─────────────────────────────────────────────────────────────────────────────── */
@@ -698,7 +631,7 @@ function wr_assistance_demande(array $b, int $shop): array
         $c = is_array($c) ? $c : [];
         $id = astIdCree($r['corps']);
     }
-    if ($id <= 0) { return astErreur(502, 'TF Buddy n’a pas confirmé la demande ; relisez la liste avant de recommencer.'); }
+    if ($id <= 0) { return astErreur(502, 'TF Buddy n’a pas confirmé la demande ; relisez la liste avant de recommencer.') + ['incertain' => true, 'relire' => true]; }
     $ref = pclTexte($c['ref'] ?? '');
     if ($suivi !== null) { $ref = hdkSuivre(['id' => $id, 'ref' => $ref, 'shop_name' => $c['shop_name'] ?? '', 'requester_name' => $c['requester_name'] ?? ''], $shop, $suivi, 'Assistance')['ref']; }
     return ['ok' => true, 'id' => $id, 'ref' => $ref, 'compte' => $compte,

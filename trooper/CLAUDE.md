@@ -312,7 +312,9 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   promotion ; le réel accompagne chaque option pour le module Social, jamais pour l'écran), `pub_engager {ref, montre,
   libelle}` (à la programmation du post ; au-delà de ce qui reste : 402 ; la même `ref` ne se compte pas deux fois),
   `pub_liberer {ref}` (post retiré, refusé ou pas parti, pub refusée par Meta : le montant revient), `conso {ref, modele,
-  usage, libelle}` (les textes de « Avec Trooper », comptés au prix de Troop), `budget`. Le module Social crée la pub
+  usage, libelle}` (les textes de « Avec Trooper », comptés au prix de Troop ; **et, depuis le 05/12/2026, les questions de
+  l'Assistant IA du dashboard**, réf. `assistant:<n°>`, `TR_BTQ_REF_QUESTION`), `budget` (avec `detail: true` : ce qui est
+  dépensé, en montré, par usage — `questions`, `textes`, `pub` ; `tr_btq_budget_detail`, pour la jauge du dashboard). Le module Social crée la pub
   lui-même (`api/social/src/pubposts.php` du dépôt marketing). Ces conversations ne comptent ni dans le plafond du PDG ni
   dans ceux des personnes. ElevenLabs n'est pas compté au budget. Test : `php trooper/tests/boutiques.php`.
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
