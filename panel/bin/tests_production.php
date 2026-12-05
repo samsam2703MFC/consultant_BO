@@ -561,5 +561,12 @@ verifie('le magasin refusé par TF Buddy : la Clôture du cockpit reste enregist
     ($r['ok'] ?? false) === true && http_response_code() === 200 && ($r['tfbuddy']['etat'] ?? '') === 'refus' && $GLOBALS['cockpit'] === [], json_encode([$r, $GLOBALS['cockpit']]));
 unset($GLOBALS['rep']['POST /shops/3/production-reconciliation/approve']);
 
+echo "Le code de la page /production (05/12/2026, audit complet, part 1)\n";
+$css = (string) file_get_contents(__DIR__ . '/../public/production/production.css');
+$js = (string) file_get_contents(__DIR__ . '/../public/production/production.js');
+verifie('D1 : les étiquettes .pf-tag sans fond', !preg_match('/\.pf-tag[^{]*\{[^}]*background/', $css));
+verifie('D3 : une sélection en liseré sur fond teinté, pas en aplat', !preg_match('/button\.on\{[^}]*color:#fff/', $css) && substr_count($css, 'background:rgba(141,29,44,.05)') === 2);
+verifie('A8 : aujourd’hui à Bruxelles', str_contains($js, "toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' })"));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);
