@@ -2820,6 +2820,9 @@ function exJourCalcul(): array
             'planningZeroNoms' => $zeroNoms,
             'ca' => round($ca, 2),
             'caSource' => function_exists('resCaSource') ? resCaSource(empty($jour['caZ']) ? 0 : 1, empty($jour['caZ']) ? 1 : 0) : null,   // 05/12/2026, part 3, B1
+            // Un jour passé qui a vendu sans rapport de caisse (décisions de l'audit complet du 05/12/2026, 09) : l'écran le dit ;
+            // aujourd'hui ne compte pas (la journée est ouverte, son Z n'est pas final).
+            'joursSansZ' => function_exists('resJoursSansZ') && $ca > 0 ? resJoursSansZ([$date => !empty($jour['caZ'])], $auj) : 0,
             'refCa' => $refCa !== null ? round($refCa, 2) : null,
             'refJours' => $refN,
             'caDelta' => $ecart($ca, $refCa),

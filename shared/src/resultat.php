@@ -147,6 +147,18 @@ function resZMois(int $id, string $ym): ?float
     return count($jours) === $n ? round(array_sum($jours), 2) : null;
 }
 
+/**
+ * Les jours clos restés sans rapport de caisse (décisions de l'audit complet du 05/12/2026, 09) : $jours = [date => au Z ?]
+ * des jours vendus ; aujourd'hui ne compte pas (la journée est ouverte, son Z n'est pas final). La ligne grise du résumé
+ * du Mois, de la Semaine et de l'Opérationnel ; 0 : rien à dire.
+ */
+function resJoursSansZ(array $jours, string $auj): int
+{
+    $n = 0;
+    foreach ($jours as $d => $z) { if (!$z && (string) $d < $auj) { $n++; } }
+    return $n;
+}
+
 /** D'où vient le CA d'une période (05/12/2026, audit complet, part 3, B1) : n jours au Z, m à margin-heatmap. */
 function resCaSource(int $z, int $hm): string
 {
@@ -595,7 +607,7 @@ function exPeriodeCalcul(): array
         $labMesures = 0; $joursSansCout = 0;
         $objAucun = true; $src = null; $ouvertUnJour = false;
         $pro = ['ca' => 0.0, 'tk' => 0, 'lus' => 0, 'jours' => 0];
-        $nZ = 0; $nHm = 0;
+        $nZ = 0; $nHm = 0; $zJours = [];   // zJours : chaque jour vendu, au Z ou non (joursSansZ, 09)
         for ($d = $du; $d <= $au; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
             $ym = substr($d, 0, 7); $wd = (int) date('N', strtotime($d));
             $b = $budgets[(string) $id][$ym] ?? null;
@@ -612,7 +624,7 @@ function exPeriodeCalcul(): array
             // complet, part 3, B1) ; margin-heatmap n'en garde que le taux de marge et les tickets.
             if ($x !== null && $passe) { $x = resCaAuZ($x, $dsJ[$id][$d]['z'] ?? null); }
             $ouvert = $passe && $x !== null && $x['ouvert'];
-            if ($ouvert) { $ouvertUnJour = true; if (!empty($x['caZ'])) { $nZ++; } else { $nHm++; } }
+            if ($ouvert) { $ouvertUnJour = true; $zJours[$d] = !empty($x['caZ']); if (!empty($x['caZ'])) { $nZ++; } else { $nHm++; } }
             $partTvaD = (float) ($tvaJ[$d]['part'] ?? 0.0);
             $ligne = ['date' => $d, 'jour' => $wd, 'court' => PJ_COURTS[$wd] . ' ' . (int) substr($d, 8, 2),
                 'objectif' => $obj !== null ? round($obj, 2) : null, 'ferme' => $ferme, 'passe' => $passe,
@@ -677,6 +689,9 @@ function exPeriodeCalcul(): array
             'prevu' => $objAucun ? null : round($prevu, 2),          // ce que la pondération attend encore
             'realise' => round($realise, 2),
             'caSource' => resCaSource($nZ, $nHm),
+            // Les jours clos restés sans rapport de caisse (décisions de l'audit complet du 05/12/2026, 09) : la ligne grise du
+            // résumé ; aujourd'hui ne compte pas, sa journée est ouverte.
+            'joursSansZ' => resJoursSansZ($zJours, $auj),
             'reste' => $objAucun ? null : round($objectif - $realise, 2),
             'ecart' => $ecart !== null ? round($ecart, 2) : null,
             'atteinte' => (!$objAucun && $attendu > 0) ? round($realise / $attendu, 4) : null,

@@ -427,6 +427,23 @@ $ep = (string) file_get_contents(__DIR__ . '/../../shared/src/endpoints.php');
 verifie('/stores/perf : le mois clos à resZMois, le mois en cours à resCoutsPeriode, `caZ` dans la cellule', str_contains($ep, 'resZMois($sid, $ym)') && str_contains($ep, "'caZ' => true") && str_contains($ep, '$coursCo[$sidP] ?? resCoutsPeriode('));
 PanelApi::$faux = null;
 
+echo "Dire qu'un jour reste sans rapport de caisse (décisions de l'audit complet, 09, 05/12/2026)\n";
+$nov = []; for ($i = 1; $i <= 19; $i++) { $nov[sprintf('2026-11-%02d', $i)] = true; }
+$deux = array_merge($nov, ['2026-11-05' => false, '2026-11-17' => false]);
+verifie('une période avec deux jours clos sans Z : 2', resJoursSansZ($deux, '2026-11-19') === 2);
+verifie('tous au Z : 0 (rien à l’écran)', resJoursSansZ($nov, '2026-11-19') === 0);
+verifie('aujourd’hui sans Z ne compte pas (sa journée est ouverte)', resJoursSansZ(array_merge($nov, ['2026-11-19' => false]), '2026-11-19') === 0
+    && resJoursSansZ(array_merge($deux, ['2026-11-19' => false]), '2026-11-19') === 2);
+verifie('l’Opérationnel d’un jour passé sans Z : 1 ; du jour même : 0', resJoursSansZ(['2026-11-17' => false], '2026-11-19') === 1 && resJoursSansZ(['2026-11-19' => false], '2026-11-19') === 0
+    && resJoursSansZ([], '2026-11-19') === 0);
+$rs = (string) file_get_contents(__DIR__ . '/../../shared/src/resultat.php');
+verifie('/exploitation/periode : joursSansZ à côté de caSource, des jours vendus', str_contains($rs, "'joursSansZ' => resJoursSansZ(\$zJours, \$auj)") && str_contains($rs, "\$zJours[\$d] = !empty(\$x['caZ'])"));
+verifie('/exploitation/jour : joursSansZ du jour vendu', str_contains($ep, "'joursSansZ' => function_exists('resJoursSansZ') && \$ca > 0 ? resJoursSansZ([\$date => !empty(\$jour['caZ'])], \$auj) : 0"));
+$dash = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+verifie('l’écran : la ligne grise sous q2 (chrResume), au Mois, à la Semaine (le compte) et à l’Opérationnel (sans compte)', str_contains($dash, "\${o.q3 ? `<span>\${esc(o.q3)}</span>` : ''}")
+    && str_contains($dash, "q3: chrSansZ(m.joursSansZ, false)") && str_contains($dash, "q3: chrSansZ(m && m.joursSansZ, true)")
+    && str_contains($dash, "`\${n} jour\${n > 1 ? 's' : ''} sans rapport de caisse : chiffre provisoire`") && str_contains($dash, "'sans rapport de caisse : chiffre provisoire'"));
+
 echo "Le P&L du jour avant la fermeture (décision 01 de l'audit complet, variante B, 05/12/2026)\n";
 // L'exemple de la planche : magasin de démo, ouvert d'habitude de 7 h à 19 h, son planning du jeudi 19/11/2026.
 $hm = static fn (int $h, int $m): float => $h + $m / 60;

@@ -4068,6 +4068,8 @@
       // L'heure de lecture du rapport de caisse, une fois, en gris (décision 03, 05/12/2026), à la place de « , en direct ».
       q: 'de chiffre d’affaires' + (auj ? ' aujourd’hui' : ' le ' + fD(S.date)), qLu: auj && D.lu ? 'lu à ' + D.lu : '',
       q2: obj ? `${fP(100 * ca / obj)} de l’objectif de ${fE(obj)}` : 'pas d’objectif du jour',
+      // Un jour passé sans rapport de caisse (09) : « provisoire » n'y côtoie pas celui du P&L, qui ne vaut qu'aujourd'hui (01).
+      q3: chrSansZ(m && m.joursSansZ, true),
       jauge: obj ? chrJauge(ca, obj, repere, A, enCours ? 'attendu à cette heure' : 'objectif', proj) : '',
       meta: obj ? `${enCours ? 'attendu à ' + opHM(D.now) + ' : ' + fE(attendu) : 'objectif ' + fE(obj)} · <span class="${ca >= repere ? 'ok' : 'ko'}">${fS(ca - repere)}</span>` : '',
       lev, L, titre: 'À corriger', ok: pret ? 'Rien à corriger pour l’instant.' : ''
@@ -10227,7 +10229,8 @@
    * chiffre et ses quatre tuiles (clients, panier, marge brute, résultat : chacune déjà dans le résultat dessous). Ligne 1 : la
    * valeur clé (700, le seul gras) et son état en mots derrière un point ; ce qu'elle mesure ; la jauge ; ce qu'il faut faire.
    * Ligne 2, sous un filet : « À corriger » — les boutons du système (ac-b) qui mènent au bloc (acAller) — ou, pour une période
-   * passée, « Cette semaine-là » avec les seuls constats. o : { aria, v, et: { sig, mot }, q, q2, jauge, meta, lev, L, titre, ok }. */
+   * passée, « Cette semaine-là » avec les seuls constats. o : { aria, v, et: { sig, mot }, q, q2, q3, jauge, meta, lev, L, titre, ok }.
+   * q3 : une seconde ligne grise, texte seul (« N jours sans rapport de caisse », décisions de l'audit complet, 09). */
   function chrResume(o) {
     const L = o.L || [];
     const l2 = L.length
@@ -10235,10 +10238,13 @@
       : (o.ok ? `<div class="chr-l2"><p class="ac-ok">${esc(o.ok)}</p></div>` : '');
     return `<section class="db-card chr" aria-label="${esc(o.aria)}"><div class="chr-l1">
         <div class="chr-v"><span class="chr-kv">${o.v}</span>${o.et ? `<span class="chr-et"><i class="ac-ic ac-${o.et.sig}" aria-hidden="true"></i>${esc(o.et.mot)}</span>` : ''}</div>
-        <div class="chr-q">${esc(o.q)}${o.qLu ? `<i class="chr-lu"> · ${esc(o.qLu)}</i>` : ''}${o.q2 ? `<span>${o.q2}</span>` : ''}</div>
+        <div class="chr-q">${esc(o.q)}${o.qLu ? `<i class="chr-lu"> · ${esc(o.qLu)}</i>` : ''}${o.q2 ? `<span>${o.q2}</span>` : ''}${o.q3 ? `<span>${esc(o.q3)}</span>` : ''}</div>
         <div class="chr-g">${o.jauge || ''}${o.meta ? `<p class="chr-meta">${o.meta}</p>` : ''}</div>
         ${o.lev ? `<div class="chr-lev">${o.lev}</div>` : ''}</div>${l2}</section>`;
   }
+  /** Les jours clos restés sans rapport de caisse (`joursSansZ` du serveur, décisions de l'audit complet du 05/12/2026, 09) :
+   *  la ligne grise du résumé ; rien quand tous ont leur Z. `unJour` (l'Opérationnel) : sans le compte. */
+  const chrSansZ = (n, unJour) => !(n > 0) ? '' : (unJour ? 'sans rapport de caisse : chiffre provisoire' : `${n} jour${n > 1 ? 's' : ''} sans rapport de caisse : chiffre provisoire`);
   /** L'état d'une atteinte en mots : une période en cours se juge sur l'attendu à ce jour, une période close sur l'objectif. */
   const CHR_MOTS = { cours: { stop: 'en retard sur l’attendu', prize: 'un peu sous l’attendu', green: 'en avance sur l’attendu' },
     clos: { stop: 'objectif manqué', prize: 'proche de l’objectif', green: 'objectif atteint' } };
@@ -10282,6 +10288,7 @@
       et: A ? { sig: A.sig, mot: CHR_MOTS[enCours ? 'cours' : 'clos'][A.sig] } : null,
       q: sem ? 'de chiffre d’affaires du ' + fD(bornes()[0]) + ' au ' + fD(bornes()[1]) : 'de chiffre d’affaires en ' + libPeriode(),
       q2: sansO ? 'pas de budget pour cette période : pas d’objectif' : `${fN(att)} % ${enCours ? 'de l’attendu à ce jour' : 'de l’objectif'} · objectif ${fE(m.objectif)} (${srcO})`,
+      q3: chrSansZ(m.joursSansZ, false),
       jauge: sansO ? '' : chrJauge(m.realise, m.objectif, repere, A, enCours ? 'attendu à ce jour' : 'objectif'),
       meta: sansO ? '' : `${enCours ? 'attendu à ce jour ' + fE(m.attendu) : 'objectif ' + fE(m.objectif)} · <span class="${m.realise >= repere ? 'ok' : 'ko'}">${fS(m.realise - repere)}</span>`,
       lev, L: passee ? L.filter(x => !/^En retard/.test(x.txt)) : L, titre: passee ? (sem ? 'Cette semaine-là' : 'Ce mois-là') : 'À corriger',
