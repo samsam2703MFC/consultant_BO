@@ -1,5 +1,11 @@
 # 24 · Les couleurs et les ombres en dur de dashboard.css
 
+**Décision de Sam du 05/12/2026 devant la planche : « ok vas-y, je te confie ».** Les quatre recommandations sont prises :
+le voile du design system (`--veil`) ; tous les b au jeton, montrés lot par lot ; un seul bleu des canaux
+(`--canal-web: #1B6FA8`) ; les ombres portées : `--shadow-float` pour deux, un filet pour l'en-tête du téléphone, les
+autres gardées. Les lots se codent dans l'ordre ci-dessous ; un b dont l'écart se voit (ΔE > 2) est montré à Sam avant
+d'être codé.
+
 **Décision de Sam.** `| 24 | 9 | D13, 422 couleurs et 44 ombres en dur de dashboard.css | oui : un lot à part, page par
 page, captures avant / après |`. Rien n'est codé : cette note est l'étude, `planche.png` l'avant / après de la première page.
 
