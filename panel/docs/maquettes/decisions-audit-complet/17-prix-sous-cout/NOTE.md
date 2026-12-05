@@ -1,5 +1,30 @@
 # 17 · Vendre › Produits (Tarifs, fiche produit) : un prix sous le coût de la recette
 
+**Codé le 05/12/2026 : tel que proposé, « marge négative » (la marge de la recette seule ; Sam : « 17 ok »).**
+- Serveur : la cible garde le coût et son état (`pxpCible`, `panel/src/prix_produit.php:107`, par `pdtCout`) ; la perte
+  (`pxpPerte` `:142`) et sa phrase (`pxpPerteTexte` `:151`, la même dans les deux écrans et dans le refus) sont dans le
+  plan (`pxpPlanTtc` `:161` : `perte`, `perteTexte`, seulement pour un prix qui s'écrit) ; `pxpEcrire` (`:288`) répond 409
+  sans `aPerte` (`:305`, après le plancher, le maximum et le compte du magasin : rien n'est envoyé ni tracé) ; les deux
+  routes passent la case (`pxpAPerte` `:347` ; `panel/src/produits_tfb.php:1123`). Plancher, maximum, arrondi, trace,
+  compte du magasin seul, « incertain » jamais rejoué : inchangés.
+- La lecture : `products/available?include=portions,economics` (`pxpLigneLue` `:242`), les `include` de la lecture des
+  Tarifs moins les périodes : la même lecture, pas une de plus (premier « incertain » ci-dessous : non vérifié sur le
+  vrai TF Buddy, aucune lecture réelle n'a été faite pour ce point).
+- Écran : Tarifs (`apercuLigne`, `panel/public/dashboard/produits.js:183` ; la case `tperte` `:648` ; `enregistrerPrix`
+  `:524`) et la fiche (`ficheAdapter`, `panel/public/dashboard/dashboard.js:9724`, `:9748` ; `ficheAdapterAgir` `:9752`) :
+  la phrase du serveur en bordeaux, la case, « Confirmer ce prix » éteint sans elle, `aPerte: true` dans l'écriture. Un
+  prix retapé fait tomber l'aperçu et la case avec lui. CSS : `produits.css:28`, `dashboard.css:1789`.
+- Le « vu en passant » est corrigé (`ficheRendreApres`, `dashboard.js:9876` ; le `blur` du champ `:9996`) : l'état tout
+  de suite, le rendu après le geste. Vérifié au banc : avec le script d'avant, le clic direct est perdu ; avec celui du
+  dépôt, l'aperçu s'ouvre (et Tab pose le focus sur « + » au lieu de la croix).
+- Un onglet ouvert avant la mise en ligne n'a pas la case : le 409 le dit (« rechargez la page si la case n’apparaît pas »).
+- Tests : `php panel/bin/tests_prix_produit.php` (80, dont 33 « 17 : … », `:187`). Captures du code au banc, mêmes
+  cadrages : `code.png` (Tarifs), `code-fiche.png` (la fiche, ouverte sans Entrée) —
+  `ETAPE=code node …/17-prix-sous-cout/capturer.cjs` ; aucune écriture.
+- Reste incertain : le coût est celui de la colonne « Coût » des Tarifs (`pdtCout` : `manufacturing_cost.gross`, qui
+  peut compter l'emballage, avant `recipe_cost_gross`) ; pour un produit divisible vendu à la portion, le coût de la
+  pièce entière face au prix de la pièce (prix ÷ `portion_size`), comme le coefficient de la fiche.
+
 **Décision de Sam.** `| 17 | 5 | reste d'A2, prix sous le coût de recette | oui : « marge négative : −X € par pièce » et une case à cocher avant « Adapter » |`
 
 **Aujourd'hui** (`avant.png`, `avant-fiche.png`). Deux écrans écrivent un prix, par le même écrivain et le même aperçu

@@ -2181,7 +2181,9 @@ function suHorloge(array &$fait): void
     $fait += ['odj' => 0, 'rapportsRappel' => 0, 'rapportsAuto' => 0, 'relances' => 0, 'scoring' => 0];
     // Le scoring gardé est recalculé ici, hors de toute lecture d'écran, dès qu'il a plus de 25 minutes.
     $sc = setting('suScoring');
-    if (!is_array($sc) || !isset($sc['le']) || $now - (int) $sc['le'] > 1500) {
+    // Un scoring recalculé identique garde sa valeur : sa date est alors dans `le:suScoring` (shared/src/cache_date.php).
+    $scLe = is_array($sc) && isset($sc['le']) ? (function_exists('cacheDate') ? cacheDate('suScoring', (int) $sc['le']) : (int) $sc['le']) : null;
+    if ($scLe === null || $now - $scLe > 1500) {
         try { suScoringTous(true); $fait['scoring'] = 1; } catch (Throwable $e) { /* le prochain passage réessaiera */ }
     }
     if ($d['odjAuto']) {

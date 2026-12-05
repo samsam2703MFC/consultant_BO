@@ -697,10 +697,61 @@ $GLOBALS['rep']['GET /shops/3/clients/invoice-pending'] = [200, ['data' => array
 $af = facRoute('GET', '/dashboard/factures/a-facturer');
 verifie('A4 : 3 clients : pas `tronque`', ($af['tronque'] ?? null) === false && count($af['clients']) === 3);
 unset($GLOBALS['rep']['GET /shops/3/clients/invoice-pending']);
-// A2 : l'original porte le nom du composé, suffixé « _TF-Buddy » (ep_factures_document sort par exit : lu dans le source).
+echo "Décision 11 de l'audit complet (05/12/2026, variante A) : la note de crédit d'un prix ou d'une remise\n";
+// La lecture supposée (le banc ; la forme réelle n'a pas été vue) : la facture émise (`grouped_products`) à côté de ses
+// lignes d'après corrections. Club : le prix baisse (6,20 → 5,70 €, clé refaite par le panel) ; Pistolet : la quantité
+// (12 → 10) ; Quiche : une remise de 4,08 €. 6,00 + 6,20 + 4,08 = 16,28 €.
+$ligO = static fn (int $idp, string $nom, float $pu, float $q, float $t, ?string $cle = null): array => ['group_key' => $cle ?? $idp . '|' . number_format($pu, 2, '.', '') . '|6', 'id_product' => $idp,
+    'product_name' => $nom, 'unit_gross_price' => $pu, 'item_tax_perc' => 6, 'quantity' => $q, 'total_gross_value_after_discount' => $t];
+$ligA = static fn (int $idp, string $nom, float $pu, float $q, float $t, ?string $cle = null): array => ['group_key' => $cle ?? $idp . '|' . number_format($pu, 2, '.', '') . '|6', 'id_product' => $idp,
+    'product_name' => $nom, 'unit_gross_price' => $pu, 'item_tax_perc' => 6, 'quantity' => $q, 'quantity_after_corrections' => $q, 'total_gross_value_after_discount' => $t];
+$nc11 = static function (array $O, array $A, float $credit, array $plus = []) use ($avoir): array {
+    $f = $avoir; $f['invoice_value'] = $f['total_gross'] = round(array_sum(array_column($O, 'total_gross_value_after_discount')), 2);
+    $f['grouped_products'] = $O;
+    $f['after_corrections'] = ['total_gross' => round($f['invoice_value'] - $credit, 2), 'grouped_products' => $A];
+    $f['corrections'] = [['id' => 7032, 'correction_number' => 'NC-3-2026-0032', 'invoiced_date' => '2026-11-12', 'total_gross' => round($f['invoice_value'] - $credit, 2),
+        'products' => [['product_name' => 'Ligne', 'unit_gross_price' => -$credit, 'item_tax_perc' => 6, 'quantity' => 1, 'total_gross_value_after_discount' => -$credit]]]];
+    return array_replace_recursive($f, $plus);
+};
+$rangs = static fn (?array $D): array => $D === null ? [] : (preg_match_all('#<tbody>(.*?)</tbody>#su', $D['html'], $tb) && preg_match_all('#<tr[^>]*>(.*?)</tr>#su', $tb[1][0], $x)
+    ? array_values(array_filter(array_map(static fn ($tr) => preg_match_all('#<td[^>]*>(.*?)</td>#su', $tr, $y)
+        ? implode(' | ', array_map(static fn ($c) => trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace('<span', ' <span', $c)), ENT_QUOTES, 'UTF-8'))), $y[1])) : '', $x[1]))) : []);
+$O3 = [$ligO(11, 'Club', 6.2, 12, 74.4), $ligO(12, 'Pistolet', 3.1, 12, 37.2), $ligO(13, 'Quiche', 20.4, 1, 20.4)];
+$A3 = [$ligA(11, 'Club', 5.7, 12, 68.4), $ligA(12, 'Pistolet', 3.1, 10, 31.0), $ligA(13, 'Quiche', 20.4, 1, 16.32)];
+$N3 = facDocAvoir($nc11($O3, $A3, 16.28), 7032, $mag, 'fr'); $r3 = $rangs($N3);
+verifie('11 : prix, quantité, remise : une ligne par écart, 16,28 € à déduire', $N3 !== null && count($r3) === 3 && str_contains($eur($texte($N3['html'])), '16,28 €'), json_encode($r3, JSON_UNESCAPED_UNICODE));
+verifie('11 : le prix seul : la quantité × la baisse (12 × 0,50 €), « Prix TTC : de 6,20 € à 5,70 € » (la clé refaite par le panel)',
+    ($r3[0] ?? '') === "Club Prix TTC : de 6,20 € à 5,70 € | 12 | 0,47 € | 0,50 € | — | 6 % | 6,00 €", $r3[0] ?? '');
+verifie('11 : la quantité seule : les colonnes d’aujourd’hui (2 × 3,10 €), la ligne grise en plus', ($r3[1] ?? '') === "Pistolet Qté : de 12 à 10 | 2 | 2,92 € | 3,10 € | — | 6 % | 6,20 €", $r3[1] ?? '');
+verifie('11 : la remise seule : « — » et l’écart, « Remise : de 0,00 € à 4,08 € »', ($r3[2] ?? '') === "Quiche Remise : de 0,00 € à 4,08 € | — | — | — | — | 6 % | 4,08 €", $r3[2] ?? '');
+$N2 = facDocAvoir($nc11([$ligO(11, 'Club', 6.2, 12, 74.4)], [$ligA(11, 'Club', 5.7, 10, 57.0)], 17.4), 7032, $mag, 'fr'); $r2 = $rangs($N2);
+verifie('11 : prix et quantité ensemble : « — », les deux changements séparés par « · »', ($r2[0] ?? '') === "Club Qté : de 12 à 10 · Prix TTC : de 6,20 € à 5,70 € | — | — | — | — | 6 % | 17,40 €", json_encode($r2, JSON_UNESCAPED_UNICODE));
+$N10 = facDocAvoir($nc11([$ligO(14, 'Plateau', 10.0, 2, 18.0)], [$ligA(14, 'Plateau', 8.0, 2, 14.4)], 3.6), 7032, $mag, 'fr'); $r10 = $rangs($N10);
+verifie('11 : une remise de 10 % qui suit le prix : pas de mention, la remise recomptée (0,40 €, 10 %)', ($r10[0] ?? '') === "Plateau Prix TTC : de 10,00 € à 8,00 € | 2 | 1,89 € | 2,00 € | 0,40 € 10 % | 6 % | 3,60 €", json_encode($r10, JSON_UNESCAPED_UNICODE));
+// `products` par ticket (pas de `grouped_products`) : regroupées par leur clé.
+$parTicket = $nc11($O3, $A3, 16.28); unset($parTicket['grouped_products']);
+$parTicket['products'] = [$ligO(11, 'Club', 6.2, 7, 43.4), $ligO(11, 'Club', 6.2, 5, 31.0), $ligO(12, 'Pistolet', 3.1, 12, 37.2), $ligO(13, 'Quiche', 20.4, 1, 20.4)];
+verifie('11 : `products` par ticket, regroupés par clé : la même note', $rangs(facDocAvoir($parTicket, 7032, $mag, 'fr')) === $r3);
+verifie('11 : une ligne ajoutée par la note : l’original (null)', facDocAvoir($nc11($O3, array_merge($A3, [$ligA(15, 'Ajout', 2.0, 1, 2.0)]), 14.28), 7032, $mag, 'fr') === null);
+verifie('11 : des écarts qui ne retombent pas sur la note (16,28 ≠ 15,00) : l’original (null)', facDocAvoir($nc11($O3, $A3, 15.0), 7032, $mag, 'fr') === null);
+$sans = $nc11($O3, $A3, 16.28); unset($sans['grouped_products']);
+verifie('11 : sans les lignes émises : la note d’un prix reste en original (null), comme avant', facDocAvoir($sans, 7032, $mag, 'fr') === null);
+$trou = $nc11($O3, $A3, 16.28); unset($trou['grouped_products'][0]['unit_gross_price']);
+verifie('11 : une ligne émise sans son prix : comme sans lignes émises (null), jamais une note fausse', facDocOrigine($trou) === [] && facDocAvoir($trou, 7032, $mag, 'fr') === null);
+$rNl = $rangs(facDocAvoir($nc11($O3, $A3, 16.28), 7032, $mag, 'nl')); $rEn = $rangs(facDocAvoir($nc11($O3, $A3, 16.28), 7032, $mag, 'en'));
+verifie('11 : en néerlandais « Prijs incl.: van … naar … », « Aantal: van 12 naar 10 », « Korting: van … naar … »', str_starts_with($rNl[0] ?? '', 'Club Prijs incl.: van 6,20 € naar 5,70 €')
+    && str_starts_with($rNl[1] ?? '', 'Pistolet Aantal: van 12 naar 10') && str_starts_with($rNl[2] ?? '', 'Quiche Korting: van 0,00 € naar 4,08 €'), json_encode($rNl, JSON_UNESCAPED_UNICODE));
+verifie('11 : en anglais « Price incl.: from … to … », « Qty: from 12 to 10 », « Discount: from … to … »', str_starts_with($rEn[0] ?? '', 'Club Price incl.: from 6,20 € to 5,70 €')
+    && str_starts_with($rEn[1] ?? '', 'Pistolet Qty: from 12 to 10') && str_starts_with($rEn[2] ?? '', 'Quiche Discount: from 0,00 € to 4,08 €'), json_encode($rEn, JSON_UNESCAPED_UNICODE));
+$F11 = facDocFacture($nc11($O3, $A3, 16.28), $mag, 'fr'); $rF = $rangs($F11);
+verifie('11 : la facture qui porte la note : composée, ses lignes émises (12 × 6,20 €, 12 × 3,10 €, 20,40 €)', $F11 !== null && count($rF) === 3
+    && str_starts_with($rF[0] ?? '', 'Club | 12 | 5,85 € | 6,20 €') && str_ends_with($rF[1] ?? '', '37,20 €') && str_ends_with($rF[2] ?? '', '20,40 €'), json_encode($rF, JSON_UNESCAPED_UNICODE));
+verifie('11 : une ligne ajoutée par une note n’est pas de la facture émise', count($rangs(facDocFacture($nc11($O3, array_merge($A3, [$ligA(15, 'Ajout', 2.0, 1, 2.0)]), 14.28), $mag, 'fr'))) === 3);
+// A2, décision 12 (05/12/2026, Sam : « retire TF Buddy des noms de fichier ») : l'original porte le nom du composé, sans
+// suffixe (ep_factures_document sort par exit : lu dans le source).
 $srcF = (string) file_get_contents(__DIR__ . '/../src/factures.php');
-verifie('A2 : facture, note et repli : « …_TF-Buddy » ; le récapitulatif : Factures_<magasin>_<mois>_TF-Buddy', substr_count($srcF, "dmOriginal(\$chemin, \$nom . '_TF-Buddy')") === 2
-    && str_contains($srcF, "dmFichier('Factures', dmCourt(dmMagasin(\$shop)), \$mois, 'TF-Buddy')") && dmFichier('Factures', 'Gosselies', '2026-11', 'TF-Buddy') === 'Factures_Gosselies_2026-11_TF-Buddy');
+verifie('12 : facture, note et repli sous le nom du composé ; le récapitulatif : Factures_<magasin>_<mois>, comme le composé', substr_count($srcF, "dmOriginal(\$chemin, \$nom)") === 2
+    && str_contains($srcF, "dmFichier('Factures', dmCourt(dmMagasin(\$shop)), \$mois)); }") && str_contains($srcF, "dmFichier('Factures', dmCourt(\$m), \$mois)") && !str_contains($srcF, 'TF-Buddy'));
 
 // L'écran (factures.js).
 $jsF = (string) file_get_contents(__DIR__ . '/../public/dashboard/factures.js');

@@ -20,6 +20,15 @@ const ligneSansZ = (n, unJour) => !(n > 0) ? '' : (unJour ? 'sans rapport de cai
 /** Ce que le serveur dit déjà (resCaSource, shared/src/resultat.php), que l'écran ne montre pas. */
 const caSource = (z, hm) => { const j = n => n + ' jour' + (n > 1 ? 's' : ''); return hm === 0 ? 'rapport de caisse de TF Buddy (Z)' : (z === 0 ? 'mesure du panel (margin-heatmap) : rapport de caisse sans réponse' : `rapport de caisse de TF Buddy (Z) sur ${j(z)}, mesure du panel (margin-heatmap) sur ${j(hm)}`); };
 
+/* ETAPE=code (05/12/2026) : `joursSansZ` tel que le serveur codé le compte (resJoursSansZ, shared/src/resultat.php, appelé
+ * par php sur les jours de la réponse, aujourd'hui compris), et la ligne écrite par le dashboard codé (chrResume), rien
+ * d'ajouté dans la page. Images : code.png (le Mois, 2 jours), code-1-jour.png, code-sans.png, code-semaine.png,
+ * code-operationnel.png ; mêmes cadres que l'après. */
+const CODE = process.env.ETAPE === 'code';
+function joursSansZCode(J, sansZ) {
+  const jours = {}; J.forEach(d => { jours[d] = !sansZ.includes(d); });
+  return +require('child_process').execFileSync('php', ['-r', 'require $argv[1]; echo resJoursSansZ(json_decode($argv[2], true), $argv[3]);', path.join(DEPOT, 'shared/src/resultat.php'), JSON.stringify(jours), DEMO.date]).toString();
+}
 /** Le dashboard d'une vue ; `sansZ` : les jours fictifs restés sans rapport de caisse. */
 async function vue(b, nom, date, sansZ) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 940 }, deviceScaleFactor: 2, locale: 'fr-BE', timezoneId: 'Europe/Brussels' });
@@ -34,7 +43,7 @@ async function vue(b, nom, date, sansZ) {
       if (String(l.shopId) !== DEMO.shop) { return; }
       const J = pa === '/exploitation/periode' ? (l.jours || []).filter(j => j.passe && j.ca != null).map(j => j.date) : [R.date];
       const hm = J.filter(d => sansZ.includes(d)).length;
-      l.caSource = caSource(J.length - hm, hm); l.joursSansZ = hm;
+      l.caSource = caSource(J.length - hm, hm); l.joursSansZ = CODE ? joursSansZCode(J, sansZ) : hm;
       if ((pa === '/exploitation/periode') === (nom !== 'ops') && (pa === '/exploitation/jour' || u.searchParams.get('vue') === nom)) { vu.n = hm; }
     });
     return r.fulfill({ json: R });
@@ -83,6 +92,17 @@ async function planche(b, r, sortie) {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const erreurs = [], DEUX = ['2026-11-05', '2026-11-17'], UN = ['2026-11-17'];
   const fin = async p => { erreurs.push(...p.err); await p.context().close(); };
+  if (CODE) {
+    let q = await vue(b, 'mois', '', DEUX); await photo(q, 'code'); await fin(q);
+    q = await vue(b, 'mois', '', UN); await photo(q, 'code-1-jour'); await fin(q);
+    q = await vue(b, 'mois', '', []); await photo(q, 'code-sans'); await fin(q);
+    q = await vue(b, 'semaine', '', DEUX); await photo(q, 'code-semaine'); await fin(q);
+    q = await vue(b, 'ops', '2026-11-17', DEUX); await photo(q, 'code-operationnel'); await fin(q);
+    // Aujourd'hui sans Z : rien (sa journée est ouverte).
+    q = await vue(b, 'ops', '', [DEMO.date]); console.log('aujourd’hui sans Z :', await q.evaluate(() => document.querySelector('section.chr .chr-q').innerText.replace(/\n/g, ' | '))); await fin(q);
+    console.log(erreurs.length ? 'erreurs de page : ' + [...new Set(erreurs)].join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
 
   // Le Mois : deux jours de novembre sans rapport de caisse (le 5 et le 17). Aujourd'hui, puis la ligne.
   let p = await vue(b, 'mois', '', DEUX); const cadre = await photo(p, 'avant');

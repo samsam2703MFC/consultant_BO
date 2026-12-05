@@ -47,7 +47,7 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   GET  /dashboard/produits/perte-produits?shop=&date=  les produits dont une perte peut se déclarer (registre du jour)
  *   GET  /dashboard/produits/document?shop=&type=tarifs|periode|periodes|pertes|pertes-detail|mouvements|allergenes|fiche&…
  *        le PDF (ou CSV) de TF Buddy, ou composé
- *   POST /dashboard/produits/{prix|portion|stock}     prix, portion : {id[, produit], prix[, apercu]} → pxpEcrire, l'unique
+ *   POST /dashboard/produits/{prix|portion|stock}     prix, portion : {id[, produit], prix[, apercu][, aPerte]} → pxpEcrire, l'unique
  *        écrivain du prix de vente (panel/src/prix_produit.php ; audit des doublons du 03/12/2026, doublon 4)
  *   POST /dashboard/produits/perte   {id, quantite, raison, commentaire, cle}   une perte au registre de production
  *   POST /dashboard/produits/recalculer   {confirme}   recalculer les coûts des recettes du magasin (lot 4)
@@ -774,7 +774,7 @@ function ep_produits_document(): void
             if ($d === null) { $json(!empty($r['refus']) ? 403 : 502, 'TF Buddy ne rend pas les produits du magasin.'); }
             $html = pdtDocTarifs(achListe($d), $m, $lang, $date, $b2b, $cats);
             $T = dmT($lang);
-            dmSortie($html, dmFichier($T[$b2b ? 'b2b' : 'listePrix'], dmCourt($m), $date, strtoupper($lang)), dmPied($m, $T[$b2b ? 'b2b' : 'listePrix'], $lang), $lang);
+            dmSortie($html, (string) pdtNomFichier('tarifs', $m, ['lang' => $lang, 'date' => $date, 'b2b' => $b2b]), dmPied($m, $T[$b2b ? 'b2b' : 'listePrix'], $lang), $lang);
         }
         case 'periode': {
             $id = (int) ($_GET['id'] ?? 0);
@@ -788,7 +788,7 @@ function ep_produits_document(): void
                 foreach ((array) ($p['availability_periods'] ?? []) as $x) { if (is_array($x) && (int) ($x['id'] ?? 0) === $id) { return true; } }
                 return false;
             })), $m);
-            dmSortie($html, dmFichier('Periode', $P['nom'], dmCourt($m)), dmPied($m, 'Période ' . $P['nom'], 'fr'), 'fr');
+            dmSortie($html, (string) pdtNomFichier('periode', $m, ['nom' => $P['nom']]), dmPied($m, 'Période ' . $P['nom'], 'fr'), 'fr');
         }
         case 'periodes': {
             // Plusieurs périodes en un document (le PDF groupé du panel, AvailabilityPeriodRepository : un POST que le
@@ -825,7 +825,7 @@ function ep_produits_document(): void
                 $curseur = pclTexte((string) (($o ?? [])['next_cursor'] ?? '')) ?: null;
                 if ($curseur === null) { break; }
             }
-            dmCsv(dmFichier('Mouvements-de-stock', dmCourt($m), $du, $au), ['Date', 'Heure', 'Produit', 'Code', 'Mouvement', 'Quantité', 'Entrée historique', 'Stock avant', 'Stock après', 'Raison', 'Qui', 'Origine', 'Document', 'Commentaire'],
+            dmCsv((string) pdtNomFichier('mouvements', $m, ['du' => $du, 'au' => $au]), ['Date', 'Heure', 'Produit', 'Code', 'Mouvement', 'Quantité', 'Entrée historique', 'Stock avant', 'Stock après', 'Raison', 'Qui', 'Origine', 'Document', 'Commentaire'],
                 array_map(static fn ($x) => [dmDate(substr($x['quand'], 0, 10)), substr($x['quand'], 11, 5), $x['produit'], $x['code'], $x['type'], $x['q'], $x['historique'] ? 'oui' : '',
                     $x['avant'], $x['apres'], $x['raison'], $x['qui'], $x['source'], $x['document'], $x['commentaire']], $L));
         }
@@ -836,12 +836,53 @@ function ep_produits_document(): void
             $W = pdtPertes($d);   // les chiffres seuls : la fiche du magasin que TF Buddy joint ne sort pas
             $detail = $type === 'pertes-detail';
             $html = pdtDocPertes($W, $m, $du, $au, $detail);
-            dmSortie($html, dmFichier($detail ? 'Pertes-detail' : 'Pertes', dmCourt($m), $du, $au), dmPied($m, 'Pertes du ' . dmDate($du) . ' au ' . dmDate($au), 'fr'), 'fr');
+            dmSortie($html, (string) pdtNomFichier($type, $m, ['du' => $du, 'au' => $au]), dmPied($m, 'Pertes du ' . dmDate($du) . ' au ' . dmDate($au), 'fr'), 'fr');
         }
     }
 }
 
-/** L'original de TF Buddy (PDF ou CSV), tel quel. Puis exit. */
+/**
+ * Le nom de fichier d'un document des Produits : celui du composé, et celui de l'original de TF Buddy servi à sa place
+ * (décision 12 de l'audit complet, 05/12/2026, Sam : « retire TF Buddy des noms de fichier » : le même nom, sans
+ * suffixe). `$o` : lang, date (null : la liste générale), b2b ; nom (la période) ; du, au. null : un document que le
+ * cockpit ne compose pas (la liste des prix en italien, en polonais ou sans date) ; il garde le nom de son original.
+ * Fonction pure.
+ */
+function pdtNomFichier(string $type, array $m, array $o): ?string
+{
+    $court = dmCourt($m);
+    switch ($type) {
+        case 'tarifs':
+            $lang = (string) ($o['lang'] ?? 'fr');
+            if (!in_array($lang, ['fr', 'nl', 'en'], true) || empty($o['date'])) { return null; }
+            return dmFichier(dmT($lang)[!empty($o['b2b']) ? 'b2b' : 'listePrix'], $court, (string) $o['date'], strtoupper($lang));
+        case 'periode':
+            return dmFichier('Periode', (string) ($o['nom'] ?? ''), $court);
+        case 'pertes':
+        case 'pertes-detail':
+            return dmFichier($type === 'pertes-detail' ? 'Pertes-detail' : 'Pertes', $court, (string) ($o['du'] ?? ''), (string) ($o['au'] ?? ''));
+        case 'mouvements':
+            return dmFichier('Mouvements-de-stock', $court, (string) ($o['du'] ?? ''), (string) ($o['au'] ?? ''));
+        default:
+            return null;
+    }
+}
+
+/**
+ * Le nom d'une période de vente pour le fichier de son original : lu dans la liste du réseau, avec le compte du magasin
+ * d'abord (achLire) ; son numéro si la liste ne répond pas ou ne la porte pas (l'original part quand même).
+ */
+function pdtNomPeriode(int $id, string $auj): string
+{
+    [$d] = achLire('/product-availability-periods', 20);
+    foreach (achListe($d) as $x) { if (is_array($x) && (int) ($x['id'] ?? 0) === $id) { return pdtPeriode($x, $auj)['nom']; } }
+    return (string) $id;
+}
+
+/**
+ * L'original de TF Buddy (PDF ou CSV), tel quel. Puis exit. Un original qui a son composé part sous le nom du composé
+ * (pdtNomFichier, décision 12) ; les autres gardent le leur (allergènes, fiches, liste des prix IT, PL ou générale).
+ */
 function pdtDocumentOriginal(int $shop, string $type, string $lang, string $auj, callable $json): void
 {
     switch ($type) {
@@ -860,21 +901,25 @@ function pdtDocumentOriginal(int $shop, string $type, string $lang, string $auj,
             $date = empty($_GET['sansdate']) ? (achDate($_GET['date'] ?? '') ?? $auj) : null;
             $cats = pdtCatsListePrix($shop, pdtCatsDemandees((string) ($_GET['categories'] ?? '')), $date);
             if ($cats === []) { $json(502, 'TF Buddy ne donne pas les catégories des produits : la liste des prix ne se demande pas sans elles.'); }
-            dmOriginal('/shops/' . $shop . '/products/price-list/document?' . pdtRequeteListePrix($lang, $date, ($_GET['public'] ?? '') === 'b2b', $cats), 'Tarifs_' . ($date ?? 'general') . '_' . strtoupper($lang));
+            $b2b = ($_GET['public'] ?? '') === 'b2b';
+            $nom = pdtNomFichier('tarifs', [], ['lang' => $lang, 'date' => $date]) === null ? 'Tarifs_' . ($date ?? 'general') . '_' . strtoupper($lang)
+                : (string) pdtNomFichier('tarifs', dmMagasin($shop), ['lang' => $lang, 'date' => $date, 'b2b' => $b2b]);
+            dmOriginal('/shops/' . $shop . '/products/price-list/document?' . pdtRequeteListePrix($lang, $date, $b2b, $cats), $nom);
         case 'periodes':
             $json(400, 'le PDF de plusieurs périodes n’est que composé ici');
         case 'periode':
             $id = (int) ($_GET['id'] ?? 0);
             if ($id <= 0) { $json(400, 'période manquante'); }
-            dmOriginal('/shops/' . $shop . '/product-availability-periods/' . $id . '/products/document', 'Periode_' . $id);
+            dmOriginal('/shops/' . $shop . '/product-availability-periods/' . $id . '/products/document', (string) pdtNomFichier('periode', dmMagasin($shop), ['nom' => pdtNomPeriode($id, $auj)]));
         case 'mouvements':
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
             [$code, $raw] = achBinaire('/panel/shops/' . $shop . '/inventory/movements/export?' . http_build_query(pdtFiltresMvt($_GET, $du, $au)));
             if ($code !== 200 || !is_string($raw) || $raw === '') { $json($code === 404 ? 404 : 502, 'TF Buddy ne rend pas ce document (HTTP ' . $code . ').'); }
-            dmCsvSortie($raw, 'Mouvements_' . $du . '_' . $au);
+            dmCsvSortie($raw, (string) pdtNomFichier('mouvements', dmMagasin($shop), ['du' => $du, 'au' => $au]));
         default:
             [$du, $au] = pdtDuAu($_GET['du'] ?? null, $_GET['au'] ?? null, $auj);
-            dmOriginal('/shops/' . $shop . '/products/waste-evidence/' . ($type === 'pertes' ? 'general' : 'full') . '/pdf?date_from=' . $du . '&date_to=' . $au, 'Pertes_' . $du . '_' . $au);
+            dmOriginal('/shops/' . $shop . '/products/waste-evidence/' . ($type === 'pertes' ? 'general' : 'full') . '/pdf?date_from=' . $du . '&date_to=' . $au,
+                (string) pdtNomFichier($type === 'pertes-detail' ? 'pertes-detail' : 'pertes', dmMagasin($shop), ['du' => $du, 'au' => $au]));
     }
 }
 
@@ -1075,7 +1120,7 @@ function wr_produits(string $action): array
             if ($id <= 0 || $produit <= 0) { return $mal($action === 'portion' ? 'portion manquante' : 'produit manquant'); }
             [$prix, $err] = pxpPrixTape($b['prix'] ?? '');
             if ($err !== null) { return $mal($err); }
-            return pxpEcrire($shop, $produit, $action === 'portion' ? $id : null, $prix, null, !empty($b['apercu']), 'tarifs');
+            return pxpEcrire($shop, $produit, $action === 'portion' ? $id : null, $prix, null, !empty($b['apercu']), 'tarifs', pxpAPerte($b));
         }
         // Déclarer une perte (le bloquant de l'audit du 04/12/2026 : la page Pertes ne faisait que lire) : la ligne du rebut
         // du registre de production de TF Buddy (`/panel/shops/{s}/production/waste`, ProductionService 'waste'), avec la

@@ -588,5 +588,12 @@ verifie('une session de magasin : garde.js met son magasin dans l’adresse de /
     && str_contains($js, "if (!siens.includes(String(S.shop))) { S.shop = siens[0] || null; }"));
 verifie('un franchisé ne voit que ses magasins dans le sélecteur', str_contains($js, 'return S.stores.filter(s => siens.includes(String(s.id)));'));
 
+echo "Décision 12 de l'audit complet (05/12/2026) : la liste de production, l'original sous le nom du composé\n";
+verifie('12 : le nom de la liste : le magasin et le lundi de la semaine, sans « TF Buddy »', ptfNomListe(['nom' => 'Atelier by Exemple - Gosselies'], ptfSemaine('2026-12-05')[0]) === 'Liste-de-production_Gosselies_semaine-du-2026-11-30'
+    && ptfNomListe([], '2026-11-30') === 'Liste-de-production_semaine-du-2026-11-30');
+$srcPt = (string) file_get_contents(__DIR__ . '/../src/production_tfb.php');
+verifie('12 : l’original (original=1) et le composé nommés par ptfNomListe ; plus de « TF-Buddy » (la route sort par exit : lue dans le source)',
+    str_contains($srcPt, 'ptfNomListe(dmMagasin($shop), ptfSemaine($date)[0])') && str_contains($srcPt, '$fichier = ptfNomListe($m, $M[\'semaine\'][0]);') && !str_contains($srcPt, 'TF-Buddy'));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

@@ -10,9 +10,14 @@
  *   php -S 127.0.0.1:8930 panel/docs/maquettes/decisions-audit-complet/10-pages-tfb-telles-quelles/pieces.php &
  *   node panel/docs/maquettes/decisions-audit-complet/10-pages-tfb-telles-quelles/capturer.cjs   (depuis la racine du dépôt)
  * Images : avant.png (pages laissées telles quelles), avant-sans.png (pas de page de transfert : la même mention),
- * apres-A.png, apres-B.png, entetes-avant.png, entetes-apres.png, planche.png. */
+ * apres-A.png, apres-B.png, entetes-avant.png, entetes-apres.png, planche.png.
+ * Après le code (variante B) : `ETAPE=code node …/capturer.cjs`, avec le banc seul (pieces.php inutile) : le banc sert
+ * les trois cas selon le mois (rapports_sim.php, bancRptMoisPdf : octobre 2026 refait, novembre tel quel, août sans
+ * page de transfert), rien n'est réécrit. Images : code.png (novembre, le cadrage d'apres-B.png), code-sans.png,
+ * code-refait.png, code-entetes.png (les en-têtes lus au banc). */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
+const CODE = process.env.ETAPE === 'code', MOIS = { 'tel-quel': '2026-11', sans: '2026-08', refait: '2026-10' };
 const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8730', PIECES = process.env.PIECES || 'http://127.0.0.1:8930';
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const T = Math.floor(Date.now() / 1000), JETON = 'eyJhbGciOiJub25lIn0.' + b64({ exp: T + 3600, sub: 57, id_shop: 3, shop: 3, id_owner: 57 }) + '.banc-magasin';
@@ -38,7 +43,7 @@ async function apercu(b, cas) {
   await ctx.route('**/api/cockpit/**', async r => {
     const u = new URL(r.request().url()), pa = u.pathname.replace(/^.*\/api\/cockpit/, '');
     if (pa === '/acces/moi') { return r.fulfill({ status: 200, json: { connecte: true, role: 'franchise', nom: 'Banc', shops: ['3'] } }); }
-    if (pa === '/dashboard/rapports/document' && u.searchParams.get('type') === 'mois-pdf') { const x = await piece(cas); return r.fulfill({ status: x.status, headers: x.entetes, body: x.corps }); }
+    if (!CODE && pa === '/dashboard/rapports/document' && u.searchParams.get('type') === 'mois-pdf') { const x = await piece(cas); return r.fulfill({ status: x.status, headers: x.entetes, body: x.corps }); }
     return r.continue();
   });
   const p = await ctx.newPage(), M = '.rpt-module';
@@ -49,7 +54,7 @@ async function apercu(b, cas) {
   await p.addStyleTag({ content: '.tu-annonce { display: none !important; }' });
   await lu();
   await p.click(M + ' [data-act="onglet"][data-v="mois"]'); await lu();
-  await p.fill(M + ' [data-champ="mois"]', '2026-11'); await p.dispatchEvent(M + ' [data-champ="mois"]', 'change'); await lu();
+  await p.fill(M + ' [data-champ="mois"]', CODE ? MOIS[cas] : '2026-11'); await p.dispatchEvent(M + ' [data-champ="mois"]', 'change'); await lu();
   await p.evaluate(() => document.fonts.ready);
   await p.click(`${M} [data-act="fichier"][data-type="mois-pdf"]`);
   await p.waitForSelector('#db-doc .doc-t span', { timeout: 60000 }); await p.waitForTimeout(1200);
@@ -89,6 +94,25 @@ async function planche(b, r, sortie) {
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const erreurs = [], vu = {};
+  if (CODE) {
+    // Le vrai code, au banc : la mention écrite par doc.js et les en-têtes de la réponse, mois par mois.
+    for (const [cas, nom] of [['tel-quel', 'code'], ['sans', 'code-sans'], ['refait', 'code-refait']]) {
+      const p = await apercu(b, cas); vu[cas] = await p.mention(); await photo(p, nom); erreurs.push(...p.err); await p.context().close();
+    }
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const J = Math.floor(Date.now() / 1000);
+    const lignes = [];
+    for (const [c, nom] of CAS) {
+      const r = await fetch(BASE + '/api/cockpit/dashboard/rapports/document?shop=3&type=mois-pdf&mois=' + MOIS[c], { headers: { 'X-TFB-Jeton': JETON } }); await r.arrayBuffer();
+      const x = r.headers.get('x-document');
+      lignes.push(`<b>${esc(nom)}</b>  <span class="g">mois=${MOIS[c]}</span>\n  ${r.status}  Content-Disposition: ${esc(r.headers.get('content-disposition'))}\n       `
+        + (x ? `<span class="${x === 'tel-quel' ? 'ok' : ''}">X-Document: ${x}</span>` : '<span class="g">(pas d’en-tête X-Document)</span>')
+        + `\n       <span class="${x === 'tel-quel' ? 'ok' : 'g'}">l’aperçu écrit : « ${esc(vu[c].split(' · ').slice(1).join(' · ') || 'rien après le nom du fichier')} »</span>`);
+    }
+    await texte(b, 'code-entetes', 'Codé : la réponse du cockpit au banc, les trois cas', '<span class="g">GET /api/cockpit/dashboard/rapports/document?shop=3&amp;type=mois-pdf&amp;mois=…</span>\n\n' + lignes.join('\n\n'), 980);
+    console.log(erreurs.length ? 'erreurs de page : ' + erreurs.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
 
   // Aujourd'hui : les pages laissées telles quelles, puis un mois sans page de transfert : la même mention.
   let p = await apercu(b, 'tel-quel'); vu['tel-quel'] = await p.mention(); await photo(p, 'avant');

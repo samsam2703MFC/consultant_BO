@@ -124,6 +124,41 @@ function resZGraves(int $id, array $jours): array
     return $o;
 }
 
+/**
+ * Le CA d'un mois clos d'un magasin, la somme des jours gravés par la moisson (`dsJ`) : le Z de chaque jour, sinon le CA
+ * de ce jour — la règle de /exploitation/periode, jour pour jour (décisions de l'audit complet du 05/12/2026, 07, B).
+ * En une requête, sans lecture au panel. null si un jour du mois n'est pas gravé (la moisson n'y est pas encore passée) :
+ * l'appelant garde alors son CA (`sales/kpis` à l'Année).
+ */
+function resZMois(int $id, string $ym): ?float
+{
+    if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $ym)) { return null; }
+    $n = (int) date('t', strtotime($ym . '-01'));
+    $cles = [];
+    for ($i = 1; $i <= $n; $i++) { $cles[] = sprintf('dsJ:%d:%s-%02d', $id, $ym, $i); }
+    try { $L = Db::rows('SELECT `key` k, value v FROM ceo_app_setting WHERE `key` IN (' . implode(',', array_fill(0, $n, '?')) . ')', $cles); }
+    catch (Throwable $e) { return null; }
+    $jours = [];
+    foreach ($L as $l) {
+        $g = json_decode((string) $l['v'], true);
+        $v = is_array($g) ? ($g['z'] ?? $g['ca'] ?? null) : null;
+        if (is_numeric($v)) { $jours[(string) $l['k']] = (float) $v; }
+    }
+    return count($jours) === $n ? round(array_sum($jours), 2) : null;
+}
+
+/**
+ * Les jours clos restés sans rapport de caisse (décisions de l'audit complet du 05/12/2026, 09) : $jours = [date => au Z ?]
+ * des jours vendus ; aujourd'hui ne compte pas (la journée est ouverte, son Z n'est pas final). La ligne grise du résumé
+ * du Mois, de la Semaine et de l'Opérationnel ; 0 : rien à dire.
+ */
+function resJoursSansZ(array $jours, string $auj): int
+{
+    $n = 0;
+    foreach ($jours as $d => $z) { if (!$z && (string) $d < $auj) { $n++; } }
+    return $n;
+}
+
 /** D'où vient le CA d'une période (05/12/2026, audit complet, part 3, B1) : n jours au Z, m à margin-heatmap. */
 function resCaSource(int $z, int $hm): string
 {
@@ -193,7 +228,10 @@ function resObjectifsJours(int $id, array $jours): array
  * Mesuré le 11/10/2026 : le résumé quotidien les rend pour tout jour passé (14/03, 15/06, 15/09 à
  * Halle). $budget borne les lectures au panel (un jour non gravé = une lecture) ; ce qui manque
  * se lit au battement suivant du cron (resCoutsMoisson). `manque` = les jours encore sans chiffre.
- * @return array{lab: float, oh: float, jours: int, manque: int, sansPlanning: int}
+ * Le Z (décisions de l'audit complet du 05/12/2026, 07, B) : un jour n'est « fait » que gravé avec sa clé `z` ; gravé
+ * sans elle, il se relit sur le budget, et sans budget il compte tel quel (`sansZ`). `ca` : la somme du Z de chaque jour,
+ * sinon de son CA. La somme d'un mois (`dsM`) ne sert que si elle porte son `z`.
+ * @return array{lab: float, oh: float, jours: int, manque: int, sansPlanning: int, ca: float, sansZ: int}
  */
 function resCoutsPeriode(int $id, string $du, string $au, int &$budget, string $auj): array
 {
@@ -202,34 +240,47 @@ function resCoutsPeriode(int $id, string $du, string $au, int &$budget, string $
     // Un mois entier et clos, complet : sa somme se garde (dsM), le tableau des mois ne relit plus ses trente jours.
     $moisEntier = substr($du, 8) === '01' && $au === date('Y-m-t', strtotime($du)) && $au <= $clos;
     $cleM = 'dsM:' . $id . ':' . substr($du, 0, 7);
-    if ($moisEntier) { $gM = setting($cleM); if (is_array($gM) && isset($gM['lab'], $gM['jours'])) { return ['lab' => (float) $gM['lab'], 'oh' => (float) ($gM['oh'] ?? 0), 'jours' => (int) $gM['jours'], 'manque' => 0, 'sansPlanning' => (int) ($gM['sansPlanning'] ?? 0)]; } }
-    $jours = []; $manque = 0;
+    if ($moisEntier) {
+        $gM = setting($cleM);
+        if (is_array($gM) && isset($gM['lab'], $gM['jours']) && array_key_exists('z', $gM)) {
+            return ['lab' => (float) $gM['lab'], 'oh' => (float) ($gM['oh'] ?? 0), 'jours' => (int) $gM['jours'], 'manque' => 0, 'sansPlanning' => (int) ($gM['sansPlanning'] ?? 0), 'ca' => (float) $gM['z'], 'sansZ' => 0];
+        }
+    }
+    $ordre = []; $lire = []; $graves = []; $manque = 0; $sansZ = 0;
     for ($d = $du; $d <= $fin; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
         $g = $d <= $clos ? setting('dsJ:' . $id . ':' . $d) : null;
-        if (is_array($g) && array_key_exists('lab', $g)) { $jours[] = $d; continue; }
-        if ($budget > 0) { $jours[] = $d; $budget--; } else { $manque++; }
+        if (is_array($g) && array_key_exists('lab', $g)) {
+            $ordre[] = $d;
+            if (array_key_exists('z', $g) || $budget <= 0) {
+                $graves[$d] = ['lab' => $g['lab'], 'oh' => $g['oh'] ?? null, 'ca' => $g['ca'] ?? null, 'z' => $g['z'] ?? null];
+                if (!array_key_exists('z', $g)) { $sansZ++; }
+            } else { $lire[] = $d; $budget--; }
+            continue;
+        }
+        if ($budget > 0) { $ordre[] = $d; $lire[] = $d; $budget--; } else { $manque++; }
     }
-    $r = $jours === [] ? [] : (resJoursPanel([$id], $jours, $auj)[$id] ?? []);
-    $lab = 0.0; $oh = 0.0; $n = 0; $sansPl = 0;
-    foreach ($jours as $d) {
+    $r = $graves + ($lire === [] ? [] : (resJoursPanel([$id], $lire, $auj, true)[$id] ?? []));
+    $lab = 0.0; $oh = 0.0; $n = 0; $sansPl = 0; $ca = 0.0;
+    foreach ($ordre as $d) {
         $x = $r[$d] ?? null;
-        if ($x === null || ($x['lab'] === null && ($x['ca'] ?? null) === null)) { $manque++; continue; }
+        if ($x === null || ($x['lab'] === null && ($x['ca'] ?? null) === null && ($x['z'] ?? null) === null)) { $manque++; continue; }
         // Sans planning au panel : un jour sans vente (fermé, avant l'ouverture) compte 0 € ; un jour qui a
         // vendu laisse la main-d'œuvre du mois inconnue (`sansPlanning`).
-        if ($x['lab'] === null && (float) ($x['ca'] ?? 0) > 0) { $sansPl++; }
-        $lab += (float) ($x['lab'] ?? 0); $oh += (float) ($x['oh'] ?? 0); $n++;
+        if ($x['lab'] === null && (float) ($x['z'] ?? $x['ca'] ?? 0) > 0) { $sansPl++; }
+        $lab += (float) ($x['lab'] ?? 0); $oh += (float) ($x['oh'] ?? 0); $ca += (float) ($x['z'] ?? $x['ca'] ?? 0); $n++;
     }
-    if ($moisEntier && $manque === 0 && $n > 0) {
-        try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$cleM, json_encode(['lab' => round($lab, 2), 'oh' => round($oh, 2), 'jours' => $n, 'sansPlanning' => $sansPl, 'le' => $auj])]); }
+    if ($moisEntier && $manque === 0 && $sansZ === 0 && $n > 0) {
+        try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$cleM, json_encode(['lab' => round($lab, 2), 'oh' => round($oh, 2), 'jours' => $n, 'sansPlanning' => $sansPl, 'z' => round($ca, 2), 'le' => $auj])]); }
         catch (Throwable $e) { /* sans gravure : la somme se refait */ }
     }
-    return ['lab' => $lab, 'oh' => $oh, 'jours' => $n, 'manque' => $manque, 'sansPlanning' => $sansPl];
+    return ['lab' => $lab, 'oh' => $oh, 'jours' => $n, 'manque' => $manque, 'sansPlanning' => $sansPl, 'ca' => round($ca, 2), 'sansZ' => $sansZ];
 }
 
 /**
  * Au cron : graver le personnel et les frais de chaque jour de l'année en cours, magasin par magasin,
  * du plus récent au plus ancien, $budget lectures au plus — le tableau « mois par mois » et le P&L
- * d'un mois passé les lisent ensuite sans appel.
+ * d'un mois passé les lisent ensuite sans appel. Avec le Z de chaque jour (décisions de l'audit complet du 05/12/2026,
+ * 07, B) : un jour gravé sans `z` se relit et se regrave ; `joursRestants` compte aussi ceux-là.
  */
 function resCoutsMoisson(int $budget = 400): array
 {
@@ -238,10 +289,11 @@ function resCoutsMoisson(int $budget = 400): array
     foreach (analyseListe(PanelApi::consultantShops() ?? []) as $sh) { if ((int) ($sh['id'] ?? 0) > 0) { $ids[] = (int) $sh['id']; } }
     if ($ids === []) { return ['ok' => false, 'motif' => 'magasins illisibles']; }
     $auj = date('Y-m-d'); $restants = 0; $lus = $budget;
-    // L'année en cours puis la précédente : /stores/perf les montre toutes les deux.
-    for ($t = strtotime(date('Y-m-01')); $t >= strtotime((date('Y') - 1) . '-01-01'); $t = strtotime('-1 month', $t)) {
+    // L'année en cours et les deux précédentes (07, B) : /stores/perf montre les deux dernières, et l'Année les douze mois
+    // glissants face à leur N-1.
+    for ($t = strtotime(date('Y-m-01')); $t >= strtotime((date('Y') - 2) . '-01-01'); $t = strtotime('-1 month', $t)) {
         $du = date('Y-m-01', $t);
-        foreach ($ids as $id) { $r = resCoutsPeriode($id, $du, date('Y-m-t', $t), $budget, $auj); $restants += $r['manque']; }
+        foreach ($ids as $id) { $r = resCoutsPeriode($id, $du, date('Y-m-t', $t), $budget, $auj); $restants += $r['manque'] + $r['sansZ']; }
     }
     return ['ok' => true, 'lectures' => $lus - $budget, 'joursRestants' => $restants];
 }
@@ -555,7 +607,7 @@ function exPeriodeCalcul(): array
         $labMesures = 0; $joursSansCout = 0;
         $objAucun = true; $src = null; $ouvertUnJour = false;
         $pro = ['ca' => 0.0, 'tk' => 0, 'lus' => 0, 'jours' => 0];
-        $nZ = 0; $nHm = 0;
+        $nZ = 0; $nHm = 0; $zJours = [];   // zJours : chaque jour vendu, au Z ou non (joursSansZ, 09)
         for ($d = $du; $d <= $au; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
             $ym = substr($d, 0, 7); $wd = (int) date('N', strtotime($d));
             $b = $budgets[(string) $id][$ym] ?? null;
@@ -572,7 +624,7 @@ function exPeriodeCalcul(): array
             // complet, part 3, B1) ; margin-heatmap n'en garde que le taux de marge et les tickets.
             if ($x !== null && $passe) { $x = resCaAuZ($x, $dsJ[$id][$d]['z'] ?? null); }
             $ouvert = $passe && $x !== null && $x['ouvert'];
-            if ($ouvert) { $ouvertUnJour = true; if (!empty($x['caZ'])) { $nZ++; } else { $nHm++; } }
+            if ($ouvert) { $ouvertUnJour = true; $zJours[$d] = !empty($x['caZ']); if (!empty($x['caZ'])) { $nZ++; } else { $nHm++; } }
             $partTvaD = (float) ($tvaJ[$d]['part'] ?? 0.0);
             $ligne = ['date' => $d, 'jour' => $wd, 'court' => PJ_COURTS[$wd] . ' ' . (int) substr($d, 8, 2),
                 'objectif' => $obj !== null ? round($obj, 2) : null, 'ferme' => $ferme, 'passe' => $passe,
@@ -637,6 +689,9 @@ function exPeriodeCalcul(): array
             'prevu' => $objAucun ? null : round($prevu, 2),          // ce que la pondération attend encore
             'realise' => round($realise, 2),
             'caSource' => resCaSource($nZ, $nHm),
+            // Les jours clos restés sans rapport de caisse (décisions de l'audit complet du 05/12/2026, 09) : la ligne grise du
+            // résumé ; aujourd'hui ne compte pas, sa journée est ouverte.
+            'joursSansZ' => resJoursSansZ($zJours, $auj),
             'reste' => $objAucun ? null : round($objectif - $realise, 2),
             'ecart' => $ecart !== null ? round($ecart, 2) : null,
             'atteinte' => (!$objAucun && $attendu > 0) ? round($realise / $attendu, 4) : null,

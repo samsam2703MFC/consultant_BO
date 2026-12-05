@@ -170,7 +170,7 @@ $r = lit('stock', []);
 verifie('stock lu : un jamais compté', ($r['ok'] ?? false) && $r['resume']['jamais'] === 1 && $r['resume']['n'] === 3, json_encode($r['resume'] ?? $r));
 
 echo "Écritures\n";
-$GLOBALS['rep']['GET /shops/3/products/available?include=portions'] = [200, ['data' => [
+$GLOBALS['rep']['GET /shops/3/products/available?include=portions,economics'] = [200, ['data' => [
     ['id' => 11, 'name' => 'Croissant', 'portion_price_gross' => '1.70', 'max_portion_price' => '2.20', 'portions' => [['id' => 7, 'label' => 'demi', 'max_shop_price_gross' => 1.2]]],
     ['id' => 14, 'name' => 'Club', 'portion_price_gross' => '4.90']]]];
 $GLOBALS['rep']['GET /shops/3/products/11?include=economics'] = [200, ['data' => ['economics' => ['margin_percent' => 61.0]]]];
@@ -487,6 +487,95 @@ verifie('A3 : la perte bornée au stock lu, « Au plus N : le stock lu. », Enre
 $pc = (string) file_get_contents(__DIR__ . '/../public/dashboard/produits.css');
 verifie('D2 : la ligne de catégorie et le total de la fiche en 400, le total sur --total-line', (bool) preg_match('/\.pdt tr\.pdt-cat td \{[^}]*font-weight: 400/', $pc)
     && (bool) preg_match('/\.pdt-fiche \.pdt-total td \{ font-weight: 400; background: var\(--total-line\); \}/', $pc));
+
+echo "Décision 12 de l'audit complet (05/12/2026) : l'original sous le nom du composé, sans « TF Buddy »\n";
+$mG = ['nom' => 'Atelier by Exemple - Gosselies'];
+$noms = [
+    'tarifs FR' => pdtNomFichier('tarifs', $mG, ['lang' => 'fr', 'date' => '2026-12-05']),
+    'b2b FR' => pdtNomFichier('tarifs', $mG, ['lang' => 'fr', 'date' => '2026-12-05', 'b2b' => true]),
+    'b2b NL' => pdtNomFichier('tarifs', $mG, ['lang' => 'nl', 'date' => '2026-12-05', 'b2b' => true]),
+    'periode' => pdtNomFichier('periode', $mG, ['nom' => 'Gamme Standard']),
+    'pertes' => pdtNomFichier('pertes', $mG, ['du' => '2026-11-06', 'au' => '2026-12-05']),
+    'pertes-detail' => pdtNomFichier('pertes-detail', $mG, ['du' => '2026-11-06', 'au' => '2026-12-05']),
+    'mouvements' => pdtNomFichier('mouvements', $mG, ['du' => '2026-11-06', 'au' => '2026-12-05']),
+];
+verifie('12 : les noms du composé, un par document', $noms === ['tarifs FR' => 'Liste-des-prix_Gosselies_2026-12-05_FR', 'b2b FR' => 'Prix-entreprises_Gosselies_2026-12-05_FR',
+    'b2b NL' => 'Bedrijfsprijzen_Gosselies_2026-12-05_NL', 'periode' => 'Periode_Gamme-Standard_Gosselies', 'pertes' => 'Pertes_Gosselies_2026-11-06_2026-12-05',
+    'pertes-detail' => 'Pertes-detail_Gosselies_2026-11-06_2026-12-05', 'mouvements' => 'Mouvements-de-stock_Gosselies_2026-11-06_2026-12-05'], json_encode($noms));
+verifie('12 : sans composé (italien, polonais, liste générale sans date), pas de nom de composé : l’original garde le sien',
+    pdtNomFichier('tarifs', $mG, ['lang' => 'it', 'date' => '2026-12-05']) === null && pdtNomFichier('tarifs', $mG, ['lang' => 'pl', 'date' => '2026-12-05']) === null
+    && pdtNomFichier('tarifs', $mG, ['lang' => 'fr', 'date' => null]) === null && pdtNomFichier('allergenes', $mG, []) === null);
+verifie('12 : la fiche du magasin illisible : le nom sans le magasin, jamais vide', pdtNomFichier('pertes', [], ['du' => '2026-11-06', 'au' => '2026-12-05']) === 'Pertes_2026-11-06_2026-12-05'
+    && pdtNomFichier('periode', [], ['nom' => '14']) === 'Periode_14');
+$GLOBALS['rep']['GET /product-availability-periods'] = [200, ['data' => [['id' => 13, 'name' => 'Fêtes'], ['id' => 14, 'name' => 'Gamme Standard', 'is_recurring' => 0]]]];
+$nP = pdtNomPeriode(14, '2026-12-05');
+unset($GLOBALS['rep']['GET /product-availability-periods']);
+verifie('12 : le nom d’une période lu dans la liste du réseau ; illisible, son numéro', $nP === 'Gamme Standard' && pdtNomPeriode(14, '2026-12-05') === '14', $nP);
+// Les routes sortent par exit : lues dans le source. Le composé et l'original sortent de la même fonction.
+$srcP = (string) file_get_contents(__DIR__ . '/../src/produits_tfb.php');
+$orig = substr($srcP, (int) strpos($srcP, 'function pdtDocumentOriginal('), 4000);
+$orig = substr($orig, 0, (int) strpos($orig, "\n}\n"));
+$comp = substr($srcP, (int) strpos($srcP, 'function ep_produits_document('), (int) strpos($srcP, 'function pdtNomFichier(') - (int) strpos($srcP, 'function ep_produits_document('));
+verifie('12 : composé et original nommés par pdtNomFichier (liste des prix, période, pertes, mouvements)', substr_count($comp, 'pdtNomFichier(') === 4 && substr_count($orig, 'pdtNomFichier(') === 5
+    && str_contains($orig, "pdtNomFichier('periode', dmMagasin(\$shop), ['nom' => pdtNomPeriode(\$id, \$auj)])"));
+verifie('12 : plus de « Periode_ » . $id, de « Pertes_ », de « Mouvements_ » ni de « TF-Buddy » ; « Tarifs_ » pour la seule liste sans composé',
+    !str_contains($orig, "'Periode_' . \$id") && !str_contains($orig, "'Pertes_'") && !str_contains($orig, "'Mouvements_'") && !str_contains($srcP, 'TF-Buddy')
+    && substr_count($orig, "'Tarifs_'") === 1 && str_contains($orig, "pdtNomFichier('tarifs', [], ['lang' => \$lang, 'date' => \$date]) === null ? 'Tarifs_'"));
+
+echo "Décision 18 de l'audit complet (05/12/2026) : un comptage hors d'échelle, la case dit le nombre et l'écart\n";
+// Une règle d'écran (le serveur ne change pas) : compteDit et saisieCompte sont pris tels quels dans produits.js et joués
+// par node. Avec un stock attendu : au-delà de dix fois, strictement ; sans repère (jamais compté, 0, négatif) : dès 100.
+$okQ = preg_match('/^  const QTE = [^\n]+;$/m', $pj, $mq) === 1;
+$okR = preg_match('/^  const COMPTE_FOIS = .*?^  function saisieCompte\(val\) \{.*?^  \}$/ms', $pj, $mr) === 1;
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+verifie('18 : la règle (compteDit, saisieCompte), QTE et node trouvés', $okQ && $okR && $node !== '');
+if ($okQ && $okR && $node !== '') {
+    $f = tempnam(sys_get_temp_dir(), 'pdtjs') . '.cjs';
+    file_put_contents($f, "let rendus = 0; const rendre = () => { rendus++; };\nconst st = { s: { edit: null }, D: { stock: { produits: [] } } };\n" . $mq[0] . "\n" . $mr[0] . "\n" . <<<'JS'
+const trois = { id: 1, stock: 3, initialise: '2026-11-14' }, jamais = { id: 2, stock: null, initialise: null }, zero = { id: 3, stock: 0, initialise: '2026-11-14' },
+  moins = { id: 4, stock: -2, initialise: '2026-11-14' }, quart = { id: 5, stock: 0.25, initialise: '2026-11-14' }, jamais0 = { id: 6, stock: 0, initialise: null };
+st.D.stock.produits = [trois, jamais, zero];
+const tape = (s, depart, conf, val) => { st.s.edit = { id: s.id, val: depart, conf }; rendus = 0; saisieCompte(val); return { conf: st.s.edit.conf, val: st.s.edit.val, rendus }; };
+console.log(JSON.stringify({
+  t30: compteDit(trois, '30'), t31: compteDit(trois, '31'), t125: compteDit(trois, '12,5'), t305: compteDit(trois, '30,5'), t30p: compteDit(trois, '30.0001'), tGrand: compteDit(trois, '99999999'),
+  j99: compteDit(jamais, '99'), j100: compteDit(jamais, '100'), j250: compteDit(jamais, '250'), j0: compteDit(jamais0, '100'),
+  z99: compteDit(zero, '99'), z100: compteDit(zero, '100'), m100: compteDit(moins, '100'), m99: compteDit(moins, '99,99'),
+  q2: compteDit(quart, '2,5'), q3: compteDit(quart, '3'),
+  vide: compteDit(trois, ''), lettres: compteDit(trois, 'abc'), neufChiffres: compteDit(trois, '999999999'), sansProduit: compteDit(undefined, '500'),
+  seuils: [COMPTE_FOIS, COMPTE_SANS_REPERE],
+  decoche: tape(trois, '99999999', true, '9999999'),          // le libellé change (le nombre) : la case se décoche
+  apparait: tape(trois, '30', true, '300'),                  // le libellé apparaît : décochée
+  disparait: tape(trois, '31', true, '3'),                   // le libellé disparaît : décochée aussi (elle confirmait 31)
+  garde: tape(trois, '5', true, '7'),                        // sous le seuil avant et après : la case reste, pas de rendu
+  gardeJamais: tape(jamais, '9', true, '99'),
+  invalide: tape(trois, '7', true, '7,'),                    // le nombre devient illisible : un rendu (Enregistrer s'éteint), la case reste
+  seuilJamais: tape(jamais, '99', true, '100'),
+}));
+JS);
+    $out = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($f) . ' 2>&1'), true);
+    @unlink($f);
+    $nb = "\u{a0}";
+    verifie('18 : stock 3 : 30 et 12,5 ne changent rien (dix fois au plus) ; 31, 30,5 et 30,0001 disent le nombre et l’écart', is_array($out) && $out['t30'] === '' && $out['t125'] === ''
+        && $out['t31'] === "31, soit plus de dix fois<br>le stock attendu{$nb}(3)" && $out['t305'] === "30,5, soit plus de dix fois<br>le stock attendu{$nb}(3)" && $out['t30p'] !== '', json_encode($out, JSON_UNESCAPED_UNICODE));
+    verifie('18 : 99 999 999 au format français, espaces insécables', ($out['tGrand'] ?? null) === "99{$nb}999{$nb}999, soit plus de dix fois<br>le stock attendu{$nb}(3)", (string) ($out['tGrand'] ?? ''));
+    verifie('18 : jamais compté : rien à 99, le nombre dès 100, sans parler d’écart', ($out['j99'] ?? null) === '' && ($out['j100'] ?? null) === '100, pour un produit<br>jamais compté'
+        && ($out['j250'] ?? null) === '250, pour un produit<br>jamais compté' && ($out['j0'] ?? null) === '100, pour un produit<br>jamais compté', json_encode($out, JSON_UNESCAPED_UNICODE));
+    verifie('18 : stock attendu 0 ou négatif : le seuil de 100, « pour un stock attendu de … »', ($out['z99'] ?? null) === '' && ($out['z100'] ?? null) === "100, pour un stock<br>attendu de{$nb}0"
+        && ($out['m99'] ?? null) === '' && ($out['m100'] ?? null) === "100, pour un stock<br>attendu de{$nb}-2", json_encode($out, JSON_UNESCAPED_UNICODE));
+    verifie('18 : une pièce entamée (0,25) : dix fois, strictement (2,5 non, 3 oui)', ($out['q2'] ?? null) === '' && ($out['q3'] ?? null) === "3, soit plus de dix fois<br>le stock attendu{$nb}(0,25)");
+    verifie('18 : un nombre illisible, vide ou de neuf chiffres, un produit absent : le libellé d’avant', ($out['vide'] ?? 1) === '' && ($out['lettres'] ?? 1) === '' && ($out['neufChiffres'] ?? 1) === '' && ($out['sansProduit'] ?? 1) === '');
+    verifie('18 : les deux seuils : 10 fois, 100 pièces', ($out['seuils'] ?? null) === [10, 100]);
+    verifie('18 : le libellé change après la case cochée : elle se décoche, l’écran est rendu', ($out['decoche'] ?? null) === ['conf' => false, 'val' => '9999999', 'rendus' => 1]
+        && ($out['apparait']['conf'] ?? null) === false && ($out['disparait']['conf'] ?? null) === false && ($out['seuilJamais']['conf'] ?? null) === false, json_encode($out));
+    verifie('18 : sous le seuil avant et après : la case reste cochée, comme avant', ($out['garde'] ?? null) === ['conf' => true, 'val' => '7', 'rendus' => 0] && ($out['gardeJamais']['conf'] ?? null) === true
+        && ($out['invalide'] ?? null) === ['conf' => true, 'val' => '7,', 'rendus' => 1], json_encode($out));
+}
+verifie('18 : la case de pageStock porte le libellé (ocre, .cai-att) ; la saisie passe par saisieCompte ; « Enregistrer » attend toujours la case',
+    str_contains($pj, '<label class="cai-case${dit ? \' cai-att\' : \'\'}"><input type="checkbox" data-champ="sconf"${e.conf ? \' checked\' : \'\'}> ${dit ? `<span>${dit}</span>` : \'c’est le nombre compté\'}</label>')
+    && str_contains($pj, "if (t.id === 'pdt-compte' && st.s.edit) { saisieCompte(val); return; }") && str_contains($pj, 'data-act="compte-ok"${e.conf && QTE.test(String(e.val).trim()) && !st.busy && magasinConnecte() ? \'\' : \' disabled\'}')
+    && (bool) preg_match('/\.pdt \.pdt-compte \.cai-case\.cai-att \{ color: var\(--prize-ink\);/', $pc));
+[$r, $code, $env] = ecrit('stock', ['id' => 11, 'compte' => '99999999', 'cle' => str_repeat('b', 20), 'attendu' => 12, 'attenduInit' => '2026-11-22', 'attenduMouvement' => '501']);
+verifie('18 : le serveur ne change pas : sans `confirme`, rien n’est envoyé', $code === 400 && $env === [] && str_contains((string) ($r['error'] ?? ''), 'nombre compté'), json_encode([$code, $r, $env]));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

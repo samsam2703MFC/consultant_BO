@@ -1,5 +1,23 @@
 # 12 · Produits et Production : le nom de fichier de l'original de TF Buddy
 
+**Codé le 05/12/2026 : l'original de TF Buddy sous le nom du composé, sans suffixe** (`panel/src/produits_tfb.php:851`
+`pdtNomFichier`, `:875` `pdtNomPeriode`, `:886` `pdtDocumentOriginal` ; `panel/src/production_tfb.php:505` `ptfNomListe`,
+`:530` ; `panel/src/caisse.php:700` ; `panel/src/factures.php:914` ; `panel/src/rapports_tfb.php:779`).
+
+**Décision de Sam : non, pas de suffixe** (« 12 non, retire TF Buddy des noms de fichier »). Ce qui est codé :
+
+- Produits : le composé et l'original prennent leur nom à `pdtNomFichier` (liste des prix, prix entreprises, période,
+  pertes, détail des pertes, et les mouvements de stock en CSV, même règle). Pour la période, son nom est lu dans
+  `GET /product-availability-periods` (compte du magasin d'abord) ; illisible : son numéro (`Periode_14_Gosselies`),
+  l'original part quand même. Le magasin : `dmMagasin` (liste blanche). Sans composé (IT, PL, liste générale,
+  allergènes, fiches) : le nom d'aujourd'hui (`Tarifs_2026-12-05_IT.pdf`).
+- Production : `Liste-de-production_<magasin>_semaine-du-<lundi>`, composé comme original.
+- Caisse, Factures, Ventes et marge : le suffixe `_TF-Buddy` d'A2 retiré.
+- Tests : `tests_produits` (171 ok), `tests_production` (173 ok), `tests_caisse`, `tests_factures`, `tests_documents`
+  (aucun « TF-Buddy » dans le PHP et le JS servis de tous les domaines).
+- `code.png` : les noms lus au banc après le code (`ETAPE=code node capturer.cjs`). Composé et original portent le même
+  nom : téléchargés tous deux, le navigateur numérote le second.
+
 **Décision de Sam.** `| 12 | 4 | reste d'A2 : noms de fichier des Produits et de la Production | oui : la même règle, `_TF-Buddy` |`
 
 **Aujourd'hui.** L'original de TF Buddy se télécharge sous un nom à lui, sans le magasin, parfois sans rapport avec le

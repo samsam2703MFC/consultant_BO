@@ -179,8 +179,16 @@
         : `<div class="cnq-acts"><span class="cnq-sp"></span><button type="button" class="linklike cnq-ko" data-cnq="suppr-releve">Supprimer ce relevé</button></div>`}`;
   }
 
-  /* ── Prix comparés : la comparaison que TF Buddy calcule (lot 4, confort 12) ────────────────────────────────────── */
-  const ecartCl = v => v == null ? 'cnq-mu' : v > 10 ? 'cnq-ko' : '';
+  /* ── Prix comparés : la comparaison que TF Buddy calcule (lot 4, confort 12) ──────────────────────────────────────
+   * L'écart et ses moyennes viennent du serveur, recalculés dans le bon sens (05/12/2026, décision 16 de l'audit
+   * complet : positif = le magasin est plus cher) ; `aVerifier` (au-delà de ±50 %) grise l'écart, sans bordeaux. */
+  const ecartCl = x => x.ecartPct == null || x.aVerifier ? 'cnq-mu' : x.ecartPct > 10 ? 'cnq-ko' : '';
+  /* Les deux moyennes, sous le tableau : tous les écarts, puis sans ceux à vérifier (une seule s'il n'y en a aucun). */
+  const moyennes = K => {
+    if (K.ecartMoyen == null) { return ''; }
+    const v = n => `<span class="v">${signe(n)}</span>`;
+    return `<p class="cnq-mu cnq-moy">En moyenne face au moins cher : ${v(K.ecartMoyen)}${K.aVerifier ? ` · ${v(K.ecartMoyenSur)} sans ${K.aVerifier > 1 ? 'les ' + K.aVerifier + ' écarts' : 'l’écart'} à vérifier` : ''}.</p>`;
+  };
   const signe = v => v == null ? '—' : (v > 0 ? '+ ' : v < 0 ? '− ' : '') + nf(Math.abs(v), 1) + ' %';
   function rendPrix() {
     const raccs = [[29, '30 jours'], [89, '90 jours'], [364, '12 mois']].map(([n, l]) => { const du = decale(jourIso(new Date()), -n), on = C.pdu === du && C.pau === jourIso(new Date());
@@ -189,7 +197,7 @@
     const P = C.P;
     if (!P) { return barre + (C.Perr ? `<p class="cnq-err">La comparaison ne se lit pas : ${esc(C.Perr)}. <button type="button" class="linklike" data-cnq="relire">Relire</button></p>` : '<p class="cnq-mu">Lecture de la comparaison dans TF Buddy…</p>'); }
     const K = P.kpi;
-    const res = `<p class="cnq-mu">${K.produits} produit${K.produits > 1 ? 's' : ''} comparé${K.produits > 1 ? 's' : ''} à ${K.concurrents} concurrent${K.concurrents > 1 ? 's' : ''}, ${K.comparaisons} prix relevé${K.comparaisons > 1 ? 's' : ''}${K.dernier ? ` · dernier relevé le ${jour(K.dernier)}${K.fraicheur != null ? ` (${depuis(K.fraicheur)})` : ''}` : ''}${K.ecartMoyen != null ? ` · en moyenne ${signe(K.ecartMoyen)} face au moins cher` : ''}.</p>`;
+    const res = `<p class="cnq-mu">${K.produits} produit${K.produits > 1 ? 's' : ''} comparé${K.produits > 1 ? 's' : ''} à ${K.concurrents} concurrent${K.concurrents > 1 ? 's' : ''}, ${K.comparaisons} prix relevé${K.comparaisons > 1 ? 's' : ''}${K.dernier ? ` · dernier relevé le ${jour(K.dernier)}${K.fraicheur != null ? ` (${depuis(K.fraicheur)})` : ''}` : ''}.</p>`;
     const q = C.pq.trim().toLocaleLowerCase('fr');
     const vus = P.produits.filter(x => (!q || x.nom.toLocaleLowerCase('fr').includes(q)) && x.comparaisons >= C.pmin
       && (C.psigne === 'tous' || (C.psigne === 'plus' ? (x.ecart || 0) > 0.005 : C.psigne === 'moins' ? (x.ecart || 0) < -0.005 : x.ecart != null && Math.abs(x.ecart) <= 0.005)));
@@ -199,13 +207,13 @@
     const ligne = x => {
       const o = C.pouvert === x.id;
       let h = `<tr><td><button type="button" class="cnq-nom" data-cnq-pouvrir="${x.id}" aria-expanded="${o}">${esc(x.nom)}</button><span class="sub">${x.concurrents} concurrent${x.concurrents > 1 ? 's' : ''} · ${x.comparaisons} prix${x.promos ? ` · ${x.promos} en promo` : ''}${x.vuLe ? ' · vu le ' + jour(x.vuLe) : ''}</span></td>
-        <td class="num">${x.sansPrix ? '<span class="cnq-mu">sans prix</span>' : eur(x.monPrix)}</td><td class="num">${eur(x.min)}</td><td class="num cnq-mu">${eur(x.moy)}</td><td class="num cnq-mu">${eur(x.max)}</td><td class="num ${ecartCl(x.ecartPct)}">${signe(x.ecartPct)}</td></tr>`;
-      if (o) { h += `<tr class="cnq-obs-l"><td colspan="6">${x.detail.length ? x.detail.map(d => `<div class="cnq-obs"><span>${esc(d.concurrent)} <span class="cnq-mu">· vu le ${jour(d.vuLe)}</span></span><span class="num">${eur(d.prix)} <span class="${ecartCl(d.ecartPct)}">${signe(d.ecartPct)}</span></span></div>`).join('') : `<p class="cnq-mu">${P.detailLu ? 'Pas de détail par concurrent sur cette période.' : 'TF Buddy ne rend pas le détail par concurrent.'}</p>`}</td></tr>`; }
+        <td class="num">${x.sansPrix ? '<span class="cnq-mu">sans prix</span>' : eur(x.monPrix)}</td><td class="num">${eur(x.min)}</td><td class="num cnq-mu">${eur(x.moy)}</td><td class="num cnq-mu">${eur(x.max)}</td><td class="num ${ecartCl(x)}">${signe(x.ecartPct)}${x.aVerifier ? '<span class="sub">unité à vérifier</span>' : ''}</td></tr>`;
+      if (o) { h += `<tr class="cnq-obs-l"><td colspan="6">${x.detail.length ? x.detail.map(d => `<div class="cnq-obs"><span>${esc(d.concurrent)} <span class="cnq-mu">· vu le ${jour(d.vuLe)}</span></span><span class="num">${eur(d.prix)} <span class="${ecartCl(d)}">${signe(d.ecartPct)}</span></span></div>`).join('') : `<p class="cnq-mu">${P.detailLu ? 'Pas de détail par concurrent sur cette période.' : 'TF Buddy ne rend pas le détail par concurrent.'}</p>`}</td></tr>`; }
       return h;
     };
-    return barre + res + filtres + (vus.length ? `<table class="cnq-tab"><thead><tr><th>Mon produit</th><th class="num">Mon prix</th><th class="num">Moins cher</th><th class="num">Moyenne</th><th class="num">Plus cher</th><th class="num">Écart</th></tr></thead><tbody>${vus.map(ligne).join('')}</tbody></table>`
+    return barre + res + filtres + (vus.length ? `<table class="cnq-tab"><thead><tr><th>Mon produit</th><th class="num">Mon prix</th><th class="num">Moins cher</th><th class="num">Moyenne</th><th class="num">Plus cher</th><th class="num">Écart</th></tr></thead><tbody>${vus.map(ligne).join('')}</tbody></table>${moyennes(K)}`
       : `<p class="cnq-mu">${P.produits.length ? 'Aucun produit pour ces filtres.' : 'Aucun prix relevé rattaché à un produit du magasin sur cette période.'}</p>`)
-      + `<p class="cnq-mu cnq-pied">Calculé par TF Buddy sur les relevés rattachés à un produit du magasin, le dernier prix de chaque concurrent (promo comprise). Écart : mon prix face au moins cher ; en bordeaux, plus de 10 % au-dessus.</p>`;
+      + `<p class="cnq-mu cnq-pied">Prix calculés par TF Buddy sur les relevés rattachés à un produit du magasin, le dernier prix de chaque concurrent (promo comprise). Écart : mon prix face au moins cher ; en bordeaux, plus de 10 % au-dessus ; en gris, plus de ${P.seuil || 50} % d’écart.</p>`;
   }
 
   function monter() {

@@ -29,6 +29,10 @@ final class Db
     public static function rows(string $sql, array $a = []): array
     {
         if (str_contains($sql, 'FROM shops')) { return [['id' => 4, 'name' => 'Atelier by - Essai']]; }
+        // Les jours gravés par la moisson (resZGraves, décision 07) : tirés des réglages de la doublure.
+        if (str_contains($sql, 'FROM ceo_app_setting')) {
+            return array_values(array_filter(array_map(static fn ($k) => array_key_exists($k, $GLOBALS['reglages']) ? ['k' => $k, 'v' => json_encode($GLOBALS['reglages'][$k])] : null, $a)));
+        }
         if (str_contains($sql, 'LEFT JOIN client')) {
             self::$lecturesPro++;
             if (self::$panne) { throw new RuntimeException('base muette'); }
@@ -82,6 +86,7 @@ require __DIR__ . '/../../panel/src/stats_ventes.php';
 require __DIR__ . '/../../shared/src/panel_ventes.php';
 require __DIR__ . '/../src/ventes_pro.php';
 require __DIR__ . '/../../shared/src/ventes_semaines.php';
+require __DIR__ . '/../../shared/src/resultat.php';   // resZGraves : le Z gravé de chaque jour (décision 07)
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -310,6 +315,25 @@ verifie('la fusion des lignes garde l’heure de la lecture', !empty($tot['ligne
 [$d, $lus] = $appels(static fn () => panelVentesMois($m3));
 verifie('…le mois fusionné mais lu trop tôt se relit quand même', count($lus) === 2 * $nJ && ($d['ventes'][12]['lignes'] ?? null) === 3 * $nJ);
 PanelApi::$reponses = [];
+
+echo "La série au Z gravé de chaque jour (décisions de l'audit complet, 07, variante B, 05/12/2026)\n";
+// Le mois d'il y a trois mois, gardé au panel (margin-heatmap) : le 05 a son Z gravé par la moisson, le 06 non. FICTIF.
+$GLOBALS['reglages'] = ['vsP4:' . $m3 => ['quand' => time(), 'j' => [$m3 . '-05' => ['ca' => 3137.30, 'tickets' => 147], $m3 . '-06' => ['ca' => 1000.0, 'tickets' => 80]]],
+    'dsJ:4:' . $m3 . '-05' => ['lab' => 300.0, 'oh' => 100.0, 'ca' => 3137.30, 'z' => 2938.16, 'le' => $fin3]];
+PanelApi::$reponses = []; PanelApi::$lus = [];
+$per = vsPeriodes('mois', $m3 . '-15', 2);
+$lu = vsLireMagasin(4, $per);
+verifie('un jour au Z gravé : son CA est le Z, ses tickets ceux de margin-heatmap', ($lu['panel'][$m3 . '-05'] ?? null) === ['ca' => 2938.16, 'tickets' => 147, 'z' => true], json_encode($lu['panel'][$m3 . '-05'] ?? null));
+verifie('un jour sans Z gravé garde margin-heatmap, et le dit', ($lu['panel'][$m3 . '-06'] ?? null) === ['ca' => 1000.0, 'tickets' => 80, 'z' => false]);
+verifie('aucune lecture de plus au panel pour le Z (le mois gardé)', !in_array($hm($m3), PanelApi::$lus, true), json_encode(PanelApi::$lus));
+$_GET = ['shop' => '4', 'vue' => 'mois', 'date' => $m3 . '-15', 'n' => '2'];
+$r = ep_ventes_semaines();
+$pm = $r['semaines'][1] ?? null;
+verifie('/ventes/semaines : le CA du mois change, pas ses tickets', $pm !== null && $pm['du'] === $m3 . '-01' && $pm['ca'] === round(2938.16 + 1000.0, 2) && $pm['tickets'] === 227 && $pm['panier'] === round(3938.16 / 227, 2), json_encode($pm));
+verifie('/ventes/semaines : la source mixte, comptée', str_contains((string) $r['source'], 'rapport de caisse (Z) sur 1 jour, margin-heatmap sur 1 jour'), (string) $r['source']);
+verifie('la source : tout au Z, rien au Z', str_starts_with(vsSourceTexte(['panel' => true], 'mois', [30, 0]), 'rapport de caisse (Z), par jour ·')
+    && str_starts_with(vsSourceTexte(['panel' => true], 'mois', [0, 30]), 'panel (margin-heatmap, par jour) ·') && str_starts_with(vsSourceTexte(['panel' => true, 'caisse' => true], 'semaine'), 'panel (margin-heatmap, par jour) + copie de caisse'));
+$_GET = [];
 
 echo "\n" . ($ko === 0 ? "OK" : "ÉCHEC") . " — $ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);

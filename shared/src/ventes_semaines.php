@@ -48,7 +48,7 @@ function ep_ventes_semaines(): array
     if (!empty($_GET['pro'])) { $m['periodes'] = vsComptoirPeriodes($sid, $periodes, $m['periodes'], $lu); }
     return ['shop' => (string) $sid, 'vue' => $vue, 'n' => count($periodes), 'du' => $periodes[0]['du'], 'au' => end($periodes)['au'],
         'aujourdhui' => date('Y-m-d'), 'semaines' => $m['periodes'], 'total' => $m['total'], 'totalN1' => $m['totalN1'],
-        'n1Motif' => $m['n1Motif'], 'source' => vsSourceTexte($m['sources'], $vue)];
+        'n1Motif' => $m['n1Motif'], 'source' => vsSourceTexte($m['sources'], $vue, vsZCompte(vsZJours($lu)))];
 }
 
 /**
@@ -65,7 +65,7 @@ function ep_ventes_reseau(): array
     $periodes = vsPeriodes($vue, $date, $n);
     try { $shops = Db::rows('SELECT id, name FROM shops WHERE active = 1 ORDER BY name'); }
     catch (PDOException $e) { $shops = Db::rows("SELECT id, name FROM ceo_shop WHERE status = 'Ouvert' ORDER BY name"); }
-    $magasins = []; $sources = [];
+    $magasins = []; $sources = []; $zJ = [];
     // `articles=1` (Résultat › Année, articles par ticket, 24/10/2026) : les pièces de chaque fenêtre, un appel au panel
     // par fenêtre pour tout le réseau — lues une fois, avant la boucle des magasins.
     $A = !empty($_GET['articles']) ? vsArticles(vsArticlesFenetres($periodes)) : null;
@@ -75,6 +75,7 @@ function ep_ventes_reseau(): array
         $lu = vsLireMagasin($sid, $periodes);
         $m = vsMagasin($sid, $periodes, $lu);
         if ($m['total']['jours'] === 0 && $m['totalN1'] === null) { continue; } // jamais vendu : hors réseau
+        foreach (vsZJours($lu) as $jZ => $vZ) { $zJ[$sid . '|' . $jZ] = $vZ; }
         if ($A !== null) { $m['periodes'] = vsArticlesLignes((string) $sid, $periodes, $m['periodes'], $A); }
         foreach ($m['sources'] as $k => $v) { $sources[$k] = true; }
         $par = [];
@@ -102,7 +103,7 @@ function ep_ventes_reseau(): array
                 'caComp' => round($r['caComp'], 2), 'ticketsComp' => $r['ticketsComp']] : null];
     }
     return ['vue' => $vue, 'date' => $date, 'aujourdhui' => date('Y-m-d'), 'du' => $periodes[0]['du'], 'au' => end($periodes)['au'],
-        'periodes' => $out, 'magasins' => $magasins, 'source' => vsSourceTexte($sources, $vue)];
+        'periodes' => $out, 'magasins' => $magasins, 'source' => vsSourceTexte($sources, $vue, vsZCompte($zJ))];
 }
 
 /** Les fenêtres dont il faut les pièces : chaque période et son N-1 à date, et le mois N-1 entier (vues mois et année). */
@@ -225,7 +226,7 @@ function ep_ventes_evolution(): array
     $auj = date('Y-m-d');
     try { $shops = Db::rows('SELECT id, name FROM shops WHERE active = 1 ORDER BY name'); }
     catch (PDOException $e) { $shops = Db::rows("SELECT id, name FROM ceo_shop WHERE status = 'Ouvert' ORDER BY name"); }
-    $par = []; $sources = [];
+    $par = []; $sources = []; $zJ = [];
     $an = (int) substr($auj, 0, 4);
     for ($k = 0; $k < 10; $k++, $an--) {          // garde-fou : dix ans au plus
         $periodes = vsPeriodes('annee', $k === 0 ? $auj : $an . '-12-31', 12);
@@ -234,6 +235,7 @@ function ep_ventes_evolution(): array
             $sid = (int) $s['id'];
             $lu = vsLireMagasin($sid, $periodes);
             $m = vsMagasin($sid, $periodes, $lu);
+            foreach (vsZJours($lu) as $jZ => $vZ) { $zJ[$sid . '|' . $jZ] = $vZ; }
             // Les jours vendus de chaque mois et de son N-1, dans la source qui les a comptés : le B2B se lit sur
             // ces jours-là, une fois pour toute l'année (vsProJours).
             $vendus = static fn (?string $src, string $d1, string $d2): array => $src === null ? []
@@ -271,7 +273,7 @@ function ep_ventes_evolution(): array
     // Le plus ancien d'abord : l'histoire du réseau se lit dans l'ordre des ouvertures.
     usort($magasins, static fn ($a, $b) => strcmp($a['premier'], $b['premier']) ?: strcmp($a['nom'], $b['nom']));
     return ['aujourdhui' => $auj, 'du' => $magasins === [] ? null : min(array_column($magasins, 'premier')),
-        'magasins' => $magasins, 'source' => vsSourceTexte($sources, 'mois'),
+        'magasins' => $magasins, 'source' => vsSourceTexte($sources, 'mois', vsZCompte($zJ)),
         'sourcePro' => 'B2B : tickets des clients pro à TVA valide — relevé des tickets du panel depuis le ' . date('d/m/Y', strtotime(defined('SV_DEBUT') ? SV_DEBUT : $auj))
             . ', copie de caisse avant (client marqué pro) ; comptoir = le reste'];
 }
@@ -423,9 +425,16 @@ function vsParams(): array
     return [$vue, $date, $n];
 }
 
-function vsSourceTexte(array $sources, string $vue): string
+/**
+ * La source écrite en haut à droite de la série. $z : [jours au Z, jours à margin-heatmap] des jours du panel
+ * (vsZJours ; décisions de l'audit complet du 05/12/2026, 07, B) : « rapport de caisse (Z), par jour » quand tous ont
+ * leur Z, les deux comptes quand ils se mêlent, margin-heatmap seul sinon.
+ */
+function vsSourceTexte(array $sources, string $vue, array $z = [0, 0]): string
 {
-    $s = array_map(static fn ($k) => $k === 'panel' ? 'panel (margin-heatmap, par jour)' : 'copie de caisse (tickets)', array_keys($sources));
+    $j = static fn (int $n): string => $n . ' jour' . ($n > 1 ? 's' : '');
+    $panel = $z[0] > 0 ? ($z[1] > 0 ? 'rapport de caisse (Z) sur ' . $j($z[0]) . ', margin-heatmap sur ' . $j($z[1]) : 'rapport de caisse (Z), par jour') : 'panel (margin-heatmap, par jour)';
+    $s = array_map(static fn ($k) => $k === 'panel' ? $panel : 'copie de caisse (tickets)', array_keys($sources));
     $n1 = $vue === 'semaine' ? 'même semaine décalée de 364 jours' : 'même mois un an plus tôt';
     return implode(' + ', $s) . ' · N-1 = ' . $n1 . ', arrêté au même jour servi';
 }
@@ -482,6 +491,11 @@ function vsLireMagasin(int $sid, array $periodes): array
         $fen[] = [$p['du1'], $p['au1']];
     }
     $panel = vsPanelJours($sid, $fen);
+    // Le CA de chaque jour au Z gravé par la moisson (resZGraves, une requête ; décisions de l'audit complet du 05/12/2026,
+    // 07, B) ; les tickets restent ceux de margin-heatmap. Un jour sans Z gravé (les deux derniers, un jour pas encore
+    // relu) garde margin-heatmap : `z` le dit, la source le compte. vsPanelJours ne change pas (Trésorerie, équipe).
+    $Z = $panel !== [] && function_exists('resZGraves') ? resZGraves($sid, array_keys($panel)) : [];
+    foreach ($panel as $jP => $x) { $panel[$jP] = isset($Z[$jP]) ? ['ca' => $Z[$jP], 'tickets' => $x['tickets'], 'z' => true] : $x + ['z' => false]; }
     // La caisse ne se lit que pour les fenêtres où le panel n'a rien : un an
     // de tickets ne se relit pas pour confirmer ce que le panel sait déjà.
     $sans = [];
@@ -492,6 +506,12 @@ function vsLireMagasin(int $sid, array $periodes): array
     }
     return ['panel' => $panel, 'caisse' => vsCaisseJours($sid, $sans)];
 }
+
+/** Les jours du panel d'un magasin lu (vsLireMagasin), au Z ou non : [date => bool] ; la source les compte (vsZCompte). */
+function vsZJours(array $lu): array { return array_map(static fn ($x) => !empty($x['z']), $lu['panel'] ?? []); }
+
+/** [jours au Z, jours à margin-heatmap] de jours de vsZJours (une clé par magasin et par jour, chacun compté une fois). */
+function vsZCompte(array $jours): array { $z = count(array_filter($jours)); return [$z, count($jours) - $z]; }
 
 /** Un magasin : ses périodes sommées, ses totaux, son motif sans N-1. */
 function vsMagasin(int $sid, array $periodes, array $lu): array

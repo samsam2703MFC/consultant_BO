@@ -14,10 +14,18 @@
 .pdt .pdt-prix { width: 84px; text-align: right; padding: 4px 8px; height: 30px; }
 .pdt .pdt-compte { flex-wrap: wrap; justify-content: flex-end; }
 .pdt .pdt-compte .cai-case { font-size: 12px; white-space: nowrap; }
+/* Un comptage hors d'échelle (05/12/2026, audit complet, décision 18) : la case dit le nombre et l'écart, en ocre
+   (« à vérifier » : .cai-case force l'encre) ; le libellé sur deux lignes (un retour écrit) : sur un écran large la
+   ligne garde sa hauteur ; sur un écran étroit la saisie se replie comme avant, « Enregistrer » reste à l'écran. */
+.pdt .pdt-compte .cai-case.cai-att { color: var(--prize-ink); text-align: left; line-height: 1.3; }
+.pdt .pdt-compte .cai-case input { flex: 0 0 auto; }
 .pdt td .sub { display: block; font-size: 11.5px; color: var(--muted); }
 /* L'aperçu d'un prix tapé (03/12/2026, un seul écrivain du prix) : la phrase du serveur, puis Confirmer / Annuler. */
 .pdt tr.pdt-apercu-l td { background: var(--table-head); }
 .pdt .pdt-apercu { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+/* Un prix sous le coût de la recette (05/12/2026, audit complet, décision 17) : sous la phrase, la marge négative en
+   bordeaux (.cai-ko) et sa case ; les boutons ne bougent pas. */
+.pdt .pdt-apercu .pdt-perte { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; margin-top: 4px; }
 /* Lot 4 (04/12/2026) : la marge attendue sous la marge, en bordeaux quand elle n'est pas tenue de plus de 5 points. */
 .pdt td .sub.cai-ko { color: var(--stop); }
 .pdt .pdt-nom { color: inherit; text-align: left; }

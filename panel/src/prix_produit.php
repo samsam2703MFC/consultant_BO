@@ -7,9 +7,9 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  * LE PRIX DE VENTE D'UN MAGASIN — un seul écrivain (03/12/2026, audit des doublons, doublon 4 ;
  * panel/docs/maquettes/prix-un-ecrivain). Deux entrées, deux angles, une seule fonction qui écrit (pxpEcrire) :
  *
- *   POST /dashboard/produits/{prix|portion} {shop, id[, produit], prix[, apercu]}   Produits › Tarifs : le prix TTC tapé,
- *        d'un produit ou d'une portion (panel/src/produits_tfb.php, wr_produits) ;
- *   POST /analyse/produits/prix {shop, pid, prixHt[, apercu]}                        la fiche produit › Recette & marge,
+ *   POST /dashboard/produits/{prix|portion} {shop, id[, produit], prix[, apercu][, aPerte]}   Produits › Tarifs : le prix
+ *        TTC tapé, d'un produit ou d'une portion (panel/src/produits_tfb.php, wr_produits) ;
+ *   POST /analyse/produits/prix {shop, pid, prixHt[, apercu][, aPerte]}              la fiche produit › Recette & marge,
  *        « Adapter mon prix de vente » (demande du 21/11/2026) : le prix testé HORS TVA de la pièce entière, passé en TTC
  *        (× (1 + TVA du produit), × portion_size pour un produit divisible vendu à la portion).
  *
@@ -21,7 +21,13 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *     même prix : rien n'est écrit (`bloque: inchange`) ;
  *   - un prix que TF Buddy porte déjà au-dessus du maximum (12,90 € pour 9,90 €, Spaghetti Bolognaise à Gosselies, lu le
  *     03/12/2026) se signale de la même façon partout (pxpHorsMax, pxpHorsMaxTexte) : la liste des Tarifs, l'aperçu ;
- *   - la ligne du produit est lue dans TF Buddy (products/available?include=portions, compte du magasin d'abord : achLire) ;
+ *   - la ligne du produit est lue dans TF Buddy (products/available?include=portions,economics, compte du magasin d'abord :
+ *     achLire) ; elle porte aussi le coût de la recette (`manufacturing`, `recipe_cost_gross`), le même que la colonne « Coût »
+ *     des Tarifs (pdtCout) ;
+ *   - un prix sous le coût de la recette (05/12/2026, audit complet, décision 17) : au-dessus du plancher mais sous le coût,
+ *     le plan dit `perte` (hors TVA, par pièce ou par portion écrite) et `perteTexte` (« marge négative : −0,10 € par pièce ») ;
+ *     l'écriture exige alors `aPerte: true` (la case « Je vends ce produit à perte »), sinon 409 et rien n'est envoyé. La
+ *     marge est celle de la recette seule ; sans coût complet (inconnu, partiel), rien n'est dit ni exigé ;
  *   - l'écriture exige le compte TF Buddy du magasin, et le bon (tfaBonMagasin), et part avec lui seul (tfaEcrireMagasin :
  *     un refus n'est jamais rejoué avec le compte du cockpit ; sans réponse, « issue incertaine ») : PATCH /shops/{s}/products/{p}/price
  *     {id_product, portion_price} (le format réglé du cockpit s'il y en a un, `ppmFormat('prix')`), ou
@@ -94,8 +100,9 @@ function pxpHorsMaxTexte(float $prix, float $max): string
 
 /**
  * Ce que l'on change : le produit (son `portion_price`) ou une de ses portions (son prix au magasin), depuis la ligne de
- * products/available. Fonction pure. → {type, pid, portion, nom, tva, part, avant, max} ; null si la portion n'est pas de
- * ce produit.
+ * products/available. Fonction pure. → {type, pid, portion, nom, tva, part, avant, max, cout, coutEtat} ; null si la
+ * portion n'est pas de ce produit. `cout` : le coût TTC de la recette (de la pièce entière, ou de la portion écrite) et
+ * son état (complet | partiel | manquant), lus comme la colonne « Coût » des Tarifs (pdtCout).
  */
 function pxpCible(array $l, ?int $portion = null): ?array
 {
@@ -104,27 +111,52 @@ function pxpCible(array $l, ?int $portion = null): ?array
     $pid = (int) ($l['id'] ?? $l['id_product'] ?? $l['product_id'] ?? 0);
     $tva = pxpNum($l, ['tax_value_percent', 'tax_val_perc']);
     $pos = static fn (?float $v) => $v !== null && $v > 0 ? round($v, 2) : null;
+    $cout = static fn ($m, $repli): array => function_exists('pdtCout') ? pdtCout(is_array($m) ? $m : null, $repli) : [null, 'manquant'];
     if ($portion !== null) {
         foreach ((array) ($l['portions'] ?? []) as $o) {
             if (!is_array($o) || (int) ($o['id'] ?? $o['product_portion_id'] ?? 0) !== $portion) { continue; }
             $lib = '';
             foreach (['label', 'portion_type'] as $k) { if (!empty($o[$k]) && is_scalar($o[$k])) { $lib = trim((string) $o[$k]); break; } }
+            [$ct, $ce] = $cout($o['manufacturing'] ?? null, $o['calculated_cost']['gross'] ?? null);
             return ['type' => 'portion', 'pid' => $pid, 'portion' => $portion, 'nom' => $nom . ' · ' . ($lib !== '' ? $lib : 'portion'), 'tva' => $tva, 'part' => 1.0,
-                'avant' => $pos(pxpNum($o, ['shop_price_gross', 'shop_price'])), 'max' => $pos(pxpNum($o, ['max_shop_price_gross', 'max_shop_price']))];
+                'avant' => $pos(pxpNum($o, ['shop_price_gross', 'shop_price'])), 'max' => $pos(pxpNum($o, ['max_shop_price_gross', 'max_shop_price'])),
+                'cout' => $ct, 'coutEtat' => $ce];
         }
         return null;
     }
     $divisible = (int) ($l['is_divisible'] ?? 0) === 1;
     $taille = pxpNum($l, ['portion_size']);
+    [$ct, $ce] = $cout($l['manufacturing'] ?? null, $l['recipe_cost_gross'] ?? null);
     return ['type' => 'produit', 'pid' => $pid, 'portion' => null, 'nom' => $nom, 'tva' => $tva,
         'part' => $divisible && $taille !== null && $taille > 0 && $taille <= 1 ? $taille : 1.0,
-        'avant' => $pos(pxpNum($l, ['portion_price_gross', 'portion_price'])), 'max' => $pos(pxpNum($l, ['max_portion_price']))];
+        'avant' => $pos(pxpNum($l, ['portion_price_gross', 'portion_price'])), 'max' => $pos(pxpNum($l, ['max_portion_price'])),
+        'cout' => $ct, 'coutEtat' => $ce];
+}
+
+/**
+ * La perte d'un prix écrit sous le coût de la recette (05/12/2026, audit complet, décision 17) : (coût TTC − prix écrit TTC
+ * ÷ part) ÷ (1 + TVA), hors TVA comme le reste de la fiche, au centime, à partir de 0,01 € ; null quand le prix couvre le
+ * coût, et quand le coût n'est pas complet (inconnu ou partiel : on ne dit pas une perte qu'on ne sait pas) ou la TVA
+ * inconnue. La marge de la recette seule (ni le personnel, ni les frais). Fonction pure.
+ */
+function pxpPerte(array $c, float $ecrit): ?float
+{
+    $cout = $c['cout'] ?? null; $tva = $c['tva'] ?? null; $part = (float) ($c['part'] ?? 1.0) ?: 1.0;
+    if (($c['coutEtat'] ?? '') !== 'complet' || !is_numeric($cout) || (float) $cout <= 0 || $tva === null || $ecrit <= 0) { return null; }
+    $v = round(((float) $cout - $ecrit / $part) / (1 + (float) $tva / 100), 2);
+    return $v >= 0.01 ? $v : null;
+}
+
+/** Ce qui se dit d'une perte, la même phrase dans les deux écrans et dans le refus : « marge négative : −0,10 € par pièce ». */
+function pxpPerteTexte(float $perte, string $type): string
+{
+    return 'marge négative : −' . str_replace(' ', "\u{a0}", pxpEur($perte)) . ' par ' . ($type === 'portion' ? 'portion' : 'pièce');
 }
 
 /**
  * Le plan d'un prix TTC demandé pour ce que l'on change (la portion écrite). Fonction pure. Rend {tva, part, avant,
  * avantPiece, demande, ecrit, arrondi, pieceTtc, pieceHt, max, horsMax, change, erreur, bloque: max | inchange | tva | bas
- * | null, texte}.
+ * | null, texte, perte, perteTexte} ; `perte` seulement pour un prix qui s'écrit (ni refusé, ni inchangé).
  */
 function pxpPlanTtc(array $c, float $demande): array
 {
@@ -132,7 +164,7 @@ function pxpPlanTtc(array $c, float $demande): array
     $avant = $c['avant'] ?? null; $max = $c['max'] ?? null; $tva = $c['tva'] ?? null;
     $p = ['tva' => $tva, 'part' => $part, 'avant' => $avant, 'avantPiece' => $avant !== null ? round($avant / $part, 2) : null, 'demande' => round($demande, 2),
         'ecrit' => null, 'arrondi' => false, 'pieceTtc' => null, 'pieceHt' => null, 'max' => $max, 'horsMax' => pxpHorsMax($avant, $max),
-        'change' => false, 'erreur' => null, 'bloque' => null, 'texte' => ''];
+        'change' => false, 'erreur' => null, 'bloque' => null, 'texte' => '', 'perte' => null, 'perteTexte' => null];
     $ecrit = pxpArrondi5($demande);
     if ($ecrit <= 0) { $p['erreur'] = 'Ce prix est trop bas pour être écrit.'; $p['bloque'] = 'bas'; $p['texte'] = $p['erreur']; return $p; }
     $p['ecrit'] = $ecrit;
@@ -153,6 +185,10 @@ function pxpPlanTtc(array $c, float $demande): array
     } elseif (!$p['change']) {
         $p['bloque'] = 'inchange';
         $p['erreur'] = 'TF Buddy porte déjà ce prix : ' . pxpEur($ecrit) . ' TTC.';
+    } elseif (($perte = pxpPerte($c, $ecrit)) !== null) {
+        // Sous le coût de la recette (décision 17) : dit à l'aperçu ; l'écriture attend la case (pxpEcrire, `aPerte`).
+        $p['perte'] = $perte;
+        $p['perteTexte'] = pxpPerteTexte($perte, (string) ($c['type'] ?? 'produit'));
     }
     $p['texte'] = pxpTexte($p);
     return $p;
@@ -166,7 +202,7 @@ function pxpPlanHt(array $c, float $prixHt): array
         $e = 'TF Buddy ne donne pas la TVA de ce produit : le prix TTC ne se calcule pas.';
         return ['tva' => $tva, 'part' => $c['part'] ?? 1.0, 'avant' => $c['avant'] ?? null, 'avantPiece' => null, 'demande' => null, 'ecrit' => null, 'arrondi' => false,
             'pieceTtc' => null, 'pieceHt' => null, 'max' => $c['max'] ?? null, 'horsMax' => pxpHorsMax($c['avant'] ?? null, $c['max'] ?? null), 'change' => false,
-            'erreur' => $e, 'bloque' => 'tva', 'texte' => $e];
+            'erreur' => $e, 'bloque' => 'tva', 'texte' => $e, 'perte' => null, 'perteTexte' => null];
     }
     return pxpPlanTtc($c, $prixHt * (1 + $tva / 100) * (float) ($c['part'] ?? 1.0));
 }
@@ -199,10 +235,13 @@ function pxpLigne(array $lignes, int $pid): ?array
     return null;
 }
 
-/** La ligne d'un produit en vente du magasin, lue dans TF Buddy : [ligne | null, réponse (+ absent)]. */
+/**
+ * La ligne d'un produit en vente du magasin, lue dans TF Buddy : [ligne | null, réponse (+ absent)]. `economics` comme la
+ * lecture des Tarifs (décision 17) : la ligne porte alors le coût de la recette (`manufacturing`), sans lecture de plus.
+ */
 function pxpLigneLue(int $shop, int $pid): array
 {
-    [$d, $r] = achLire('/shops/' . $shop . '/products/available?include=portions', 40);
+    [$d, $r] = achLire('/shops/' . $shop . '/products/available?include=portions,economics', 40);
     if ($d === null) { return [null, $r]; }
     $l = pxpLigne(achListe($d), $pid);
     return $l !== null ? [$l, $r] : [null, $r + ['absent' => true]];
@@ -243,9 +282,10 @@ function pxpRelire(int $shop, array $c, array $reponse): array
 /**
  * L'UNIQUE écrivain du prix de vente d'un magasin. $ttc (les Tarifs) ou $ht (la fiche) ; $portion pour une portion ;
  * $depuis : « tarifs » ou « fiche », pour le journal. L'aperçu lit et calcule sans rien écrire, et dit si le compte du
- * magasin est là (`magasin`). Voir l'en-tête.
+ * magasin est là (`magasin`). $aPerte : la case « Je vends ce produit à perte », exigée pour écrire un prix sous le coût de
+ * la recette (`perte` du plan) — sans elle, 409 et rien n'est envoyé. Voir l'en-tête.
  */
-function pxpEcrire(int $shop, int $pid, ?int $portion, ?float $ttc, ?float $ht, bool $apercu, string $depuis): array
+function pxpEcrire(int $shop, int $pid, ?int $portion, ?float $ttc, ?float $ht, bool $apercu, string $depuis, bool $aPerte = false): array
 {
     if ($shop <= 0 || $pid <= 0) { http_response_code(400); return ['error' => 'magasin et produit attendus']; }
     [$l, $r] = pxpLigneLue($shop, $pid);
@@ -262,6 +302,14 @@ function pxpEcrire(int $shop, int $pid, ?int $portion, ?float $ttc, ?float $ht, 
     if ($apercu) { http_response_code(200); return ['ok' => $p['erreur'] === null, 'apercu' => true] + $base; }
     if ($p['erreur'] !== null) { http_response_code(422); return ['error' => $p['erreur']] + $base; }
     if ($refus !== null) { http_response_code(!empty($refus['refus']) ? 403 : 503); return $refus + $base; }
+    if ($p['perte'] !== null && !$aPerte) {
+        // Sous le coût de la recette, sans la case (décision 17) : rien n'est envoyé. Un onglet ouvert avant la mise en ligne
+        // n'a pas la case : le message le dit.
+        http_response_code(409);
+        return ['error' => 'Marge négative : ' . mb_substr((string) $p['perteTexte'], mb_strlen('marge négative : ')) . '. Cochez « Je vends '
+            . ($c['type'] === 'portion' ? 'cette portion' : 'ce produit') . ' à perte » pour confirmer ce prix (rechargez la page si la case n’apparaît pas).',
+            'bloque' => 'perte'] + $base;
+    }
 
     $ecrit = (float) $p['ecrit'];
     $e = pxpEnvoi($shop, $c, $ecrit);
@@ -295,6 +343,13 @@ function pxpEcrire(int $shop, int $pid, ?int $portion, ?float $ttc, ?float $ht, 
         'prix' => $relu !== null ? round($relu, 2) : $ecrit] + $base;
 }
 
+/** La case « Je vends ce produit à perte » dans le corps d'une écriture : `aPerte` à true (ou 1), rien d'autre. */
+function pxpAPerte(array $b): bool
+{
+    $v = $b['aPerte'] ?? null;
+    return $v === true || $v === 1 || $v === '1';
+}
+
 /** POST /analyse/produits/prix — le prix testé hors TVA de la fiche produit (voir l'en-tête). */
 function wr_analyse_produit_prix(): array
 {
@@ -304,5 +359,5 @@ function wr_analyse_produit_prix(): array
     $prixHt = $b['prixHt'] ?? null;
     if ($shop <= 0 || $pid <= 0) { http_response_code(400); return ['error' => 'magasin et produit attendus']; }
     if (!is_numeric($prixHt) || (float) $prixHt <= 0 || (float) $prixHt > PXP_PRIX_MAX) { http_response_code(422); return ['error' => 'prixHt : un prix positif, hors TVA']; }
-    return pxpEcrire($shop, $pid, null, null, round((float) $prixHt, 4), !empty($b['apercu']), 'fiche');
+    return pxpEcrire($shop, $pid, null, null, round((float) $prixHt, 4), !empty($b['apercu']), 'fiche', pxpAPerte($b));
 }

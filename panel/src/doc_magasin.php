@@ -32,7 +32,7 @@ const DM_TEXTES = [
         'note' => 'Note de crédit', 'surFacture' => 'sur la facture', 'payee' => 'Payée le', 'listePrix' => 'Liste des prix', 'valable' => 'Prix au',
         'b2b' => 'Prix entreprises', 'nProduits' => 'Produits', 'categorie' => 'Catégorie', 'aucun' => 'Aucune ligne.', 'tvaComprise' => 'Prix TVA comprise.',
         'po' => 'Bon de commande', 'tickets' => 'Tickets', 'typePaiement' => 'Type de paiement', 'sur' => 'sur',
-        'motif' => 'Motif', 'dateFacture' => 'Date facture', 'dp' => "\u{00A0}: "],
+        'motif' => 'Motif', 'dateFacture' => 'Date facture', 'dp' => "\u{00A0}: ", 'deA' => 'de %s à %s'],
     'nl' => ['page' => 'Pagina', 'emetteur' => 'Uitgever', 'client' => 'Klant', 'date' => 'Datum', 'echeance' => 'Vervaldatum', 'periode' => 'Periode',
         'total' => 'Totaal', 'totalHt' => 'Totaal excl. btw', 'tva' => 'Btw', 'totalTtc' => 'Totaal incl. btw', 'aPayer' => 'Te betalen', 'paiement' => 'Betaling',
         'iban' => 'IBAN', 'bic' => 'BIC', 'communication' => 'Mededeling', 'designation' => 'Omschrijving', 'qte' => 'Aantal', 'pu' => 'EP incl.', 'puHt' => 'EP excl.',
@@ -41,7 +41,7 @@ const DM_TEXTES = [
         'note' => 'Creditnota', 'surFacture' => 'op factuur', 'payee' => 'Betaald op', 'listePrix' => 'Prijslijst', 'valable' => 'Prijzen op',
         'b2b' => 'Bedrijfsprijzen', 'nProduits' => 'Producten', 'categorie' => 'Categorie', 'aucun' => 'Geen regels.', 'tvaComprise' => 'Prijzen incl. btw.',
         'po' => 'Bestelbon', 'tickets' => 'Kassatickets', 'typePaiement' => 'Betaalwijze', 'sur' => 'op',
-        'motif' => 'Reden', 'dateFacture' => 'Factuurdatum', 'dp' => ': '],
+        'motif' => 'Reden', 'dateFacture' => 'Factuurdatum', 'dp' => ': ', 'deA' => 'van %s naar %s'],
     'en' => ['page' => 'Page', 'emetteur' => 'Issuer', 'client' => 'Customer', 'date' => 'Date', 'echeance' => 'Due date', 'periode' => 'Period',
         'total' => 'Total', 'totalHt' => 'Total excl. VAT', 'tva' => 'VAT', 'totalTtc' => 'Total incl. VAT', 'aPayer' => 'Amount due', 'paiement' => 'Payment',
         'iban' => 'IBAN', 'bic' => 'BIC', 'communication' => 'Reference', 'designation' => 'Description', 'qte' => 'Qty', 'pu' => 'Unit incl.', 'puHt' => 'Unit excl.',
@@ -50,10 +50,11 @@ const DM_TEXTES = [
         'note' => 'Credit note', 'surFacture' => 'on invoice', 'payee' => 'Paid on', 'listePrix' => 'Price list', 'valable' => 'Prices on',
         'b2b' => 'Business prices', 'nProduits' => 'Products', 'categorie' => 'Category', 'aucun' => 'No lines.', 'tvaComprise' => 'Prices include VAT.',
         'po' => 'Purchase order', 'tickets' => 'Receipts', 'typePaiement' => 'Payment type', 'sur' => 'on',
-        'motif' => 'Reason', 'dateFacture' => 'Invoice date', 'dp' => ': '],
+        'motif' => 'Reason', 'dateFacture' => 'Invoice date', 'dp' => ': ', 'deA' => 'from %s to %s'],
 ];
 // 05/12/2026 (audit complet, part 4) : `motif` (B9, le motif d'une note de crédit), `dateFacture` et `dp` (D3 : « Invoice
 // date », la ponctuation de chaque langue : « : » insécable en français, « : » collé en anglais et en néerlandais).
+// `deA` (décision 11, 05/12/2026) : ce qui change sur une ligne d'une note de crédit, « Qté : de 12 à 10 ».
 
 function dmT(string $lang): array { return DM_TEXTES[$lang] ?? DM_TEXTES['fr']; }
 function dmE($v): string { return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
@@ -435,6 +436,8 @@ function dmOriginal(string $chemin, string $fichier, ?callable $refaire = null):
     if ($refaire !== null) {
         $neuf = $refaire($pdf);
         if (is_string($neuf) && str_starts_with($neuf, '%PDF')) { $pdf = $neuf; header('X-Document: refait'); }
+        // Des pages à refaire, laissées telles quelles (garde-fou, outil manquant) : l'aperçu le dit (doc.js).
+        elseif ($neuf === false) { header('X-Document: tel-quel'); }
     }
     header('Content-Type: application/pdf');
     header('Content-Length: ' . strlen($pdf));

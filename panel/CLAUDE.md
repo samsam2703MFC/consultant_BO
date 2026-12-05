@@ -200,7 +200,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `pxpEcrire` (`src/prix_produit.php`) — l'arrondi aux 5 centimes montré dans un aperçu avant d'enregistrer, la même
   phrase et le même message dans les deux écrans, refusé au-dessus du maximum du réseau (422), la trace `panel_prix_modif`
   et le journal, le compte TF Buddy du magasin seul et le bon (la fiche n'écrit plus avec le compte du cockpit) ; un
-  prix que TF Buddy porte déjà au-dessus du maximum est en bordeaux dans Tarifs, compté et filtrable.
+  prix que TF Buddy porte déjà au-dessus du maximum est en bordeaux dans Tarifs, compté et filtrable. **Un prix sous le
+  coût de la recette** (05/12/2026, décision 17 de l'audit complet) : l'aperçu dit « marge négative : −X € par pièce »
+  (`pxpPerte`, la recette seule, coût complet seulement) et « Confirmer ce prix » attend la case « Je vends ce produit à
+  perte » ; sans `aPerte`, `pxpEcrire` répond 409. **Un comptage hors d'échelle** (décision 18, Stock) : au-delà de dix
+  fois le stock lu (ou dès 100 pièces sans stock attendu), la case dit le nombre et l'écart en ocre (`compteDit`) et se
+  décoche si le libellé change ; règle d'écran, le serveur ne change pas.
 - **Production : Modèle de la semaine, Retours** (`src/production_tfb.php`, `public/dashboard/production-tfb.js`,
   03/12/2026, module 5 du transfert, « fais tout » ; `docs/maquettes/production-tfb`) : deux onglets de la page Production
   (Paramètres · **Modèle de la semaine** · Plan · Clôture · **Retours** · Fours, `?pf=`), repris du menu Production du
@@ -257,13 +262,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   - Les chiffres : relus dans le texte du PDF.
   - Les lignes : une par facture, date de vente et taux.
   - Le garde-fou : si les lignes ne retombent pas au centime sur les totaux, ou si poppler-utils / le rendu manquent,
-    le PDF part tel quel.
+    le PDF part tel quel. Des pages trouvées mais laissées : `X-Document: tel-quel`, l'aperçu écrit « original TF Buddy,
+    pages de transfert telles quelles » (décision 10, 05/12/2026).
   - Tests : `php panel/bin/tests_rapport_transferts.php`.
   Rien ne s'écrit : le magasin ne change pas ses objectifs (consultant ou réseau). L'« Objectif du jour » reste le budget
   du cockpit. Les dates sont contrôlées au cockpit (TF Buddy ne le fait pas partout). Les objectifs demandent le compte
   du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/rapports_sim.php` ; captures `docs/maquettes/rapports-tfb/code-*.png`. Tests :
   `php panel/bin/tests_rapports.php`.
+  **Efficacité au Z** (décision 08 de l'audit complet, 05/12/2026) : le CA de chaque mois est le Z du monthly-summary
+  (`rptMoisVentes`), sans lui `total_sales` ; panier = CA ÷ tickets, TVA de TF Buddy au prorata.
 - **Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard** (`src/personnel_tfb.php`,
   `public/dashboard/personnel.js` + `.css`, 03/12/2026, module 8 du transfert, « fais tout » ; `docs/maquettes/personnel-tfb`) :
   le bouton « Nouvelle personne » de Responsabilités (`POST /employees`, le PIN envoyé à TF Buddy et gardé nulle part),
@@ -384,7 +392,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Le ticket de caisse reste celui de TF Buddy (pièce du système de caisse). `original=1` sert toujours l'original,
   `format=html` la page. Au dashboard, chaque document s'ouvre dans l'aperçu commun (`DashDoc.ouvrir` : Télécharger
   sous son nom, Imprimer, Original TF Buddy, Fermer ; au téléphone le fichier directement ; le CSV se télécharge).
-  Tests : `php panel/bin/tests_documents.php`. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
+  Tests : `php panel/bin/tests_documents.php`. **Le nom de l'original** (05/12/2026, décision 12 de l'audit complet, Sam :
+  « retire TF Buddy des noms de fichier ») : celui du composé, sans suffixe (`pdtNomFichier`, `ptfNomListe`) ; un original
+  sans composé (allergènes, fiches, liste des prix IT, PL ou générale, rapports de TF Buddy) garde le sien. **La note de
+  crédit d'un prix** (décision 11, variante A) : une ligne par écart de total, ce qui change en gris dessous
+  (`facDocTableAvoir`), depuis les lignes émises (`facDocOrigine`) ; sans elles, ou si les écarts ne retombent pas sur
+  la note, l'original. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
   `docs/maquettes/documents-graisse`) : en ligne, tout sortait en Gotham-Black (la « Gotham » du moteur des PDF, dont le
   fichier Regular, prise par wkhtmltopdf pour le texte, et le gras fait par-dessus). Le gabarit a sa famille, `GothamDoc` :
   le texte en 200 (Light), les accents en 500 (Medium), jamais d'autre graisse. Test du PDF lui-même avec le wkhtmltopdf du
@@ -538,6 +551,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     acquises, manquantes et exigences (`/dashboard/equipe/personne/niveaux` ; TF Buddy n'ouvre `GET /employees/{id}` qu'au
     propriétaire : le compte du magasin d'abord). Vendre › Concurrence : Actifs · À mettre à jour · Inactifs, « Nouveau
     relevé » qui recopie le dernier, qualité et note d'un prix, « Prix comparés » (`/dashboard/concurrents/prix`).
+    **L'écart des Prix comparés est recalculé au cockpit** (05/12/2026, décision 16 ; `cnqEcart`) : (mon prix − le moins
+    cher) ÷ le moins cher, positif = plus cher ; TF Buddy rend l'inverse (`gap_*`, plus lus). Au-delà de ±50 % : gris,
+    « unité à vérifier », et deux moyennes (`kpi.ecartMoyen`, `kpi.ecartMoyenSur`).
     Rapports › **Réseau** (`/dashboard/rapports/reseau`, jamais le classement nominatif) et › **Efficacité**
     (`/dashboard/rapports/efficacite`, valeur estimée × 4,5) ; Jour et Mois mènent à Caisse › Corrections (`cJour`).
     **Le graphique d'une colonne d'Efficacité** (05/12/2026, Sam : « B, ok, a, oui » ;
@@ -603,7 +619,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     - **Le CA est celui du rapport de caisse (Z)** : `correction_financials.gross.sales_before_corrections` du
       daily-summary (`resZ`, `resCaAuZ`, `shared/src/resultat.php`), au Jour, à la Semaine, au Mois, à l'Opérationnel et
       à `/resultat-mobile` ; `caSource` dit d'où vient le chiffre, un jour sans Z garde celui de margin-heatmap. L'Année,
-      la série des semaines et l'Analyse n'y sont pas encore (décidé le 05/12/2026, voir « Les décisions »). La TVA d'un ticket se recalcule
+      l'Analyse n'y est pas (décision 15). **L'Année et la série au Z** (décision 07, B, codée le 05/12/2026) : le mois clos
+      = la somme des `dsJ` (`resZMois`, sinon `sales/kpis`), la série au Z gravé de chaque jour (`vsLireMagasin`, sa
+      source comptée) ; la moisson regrave les jours sans `z`, deux années en arrière. **Un jour sans Z se dit** (décision
+      09) : `joursSansZ` (`resJoursSansZ`, aujourd'hui exclu), une ligne grise sous le CA du Mois, de la Semaine et de
+      l'Opérationnel (`chrResume` q3 : « N jours sans rapport de caisse : chiffre provisoire »). La TVA d'un ticket se recalcule
       (`vpTvaTicket`, `phPartTfb` : TF Buddy écrit « TTC × taux ») ; la valorisation de l'Efficacité est hors TVA.
     - **Frais** : « Ajouter un frais » et « Annuler cet ajout » partent avec le compte du magasin seul (`tfaBonMagasin`
       puis `tfaEcrireMagasin`), sans `id_shop` dans le corps ; sans réponse : « incertain », rien n'est renvoyé.
@@ -624,7 +644,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     - **Plus de `flatten`** : `?sondeRecette=` et `mfSondeRecette()` sont retirés (`matiere_fiche.php`) ; un test cherche
       `flatten` dans tout le PHP et le JS.
     - **Documents** : sans `X-Document: compose` le PDF servi est l'original, dit sous le titre, sans bascule ;
-      l'original se télécharge sous le nom du composé suffixé `_TF-Buddy` (Caisse, Factures) ; U+00A0 pour les milliers,
+      l'original se télécharge sous le nom du composé, sans suffixe (décision 12) ; U+00A0 pour les milliers,
       ni « → » ni « ☐ » (Gotham ne les a pas) ; la facture composée a ses colonnes PU HT et Remise.
     - **Écran** : `DashTfb.confirmer()` et `DashTfb.demander()` (`tfb-magasin.js`) à la place de `window.confirm` et
       `window.prompt` ; l'état par la couleur du texte (plus de `.chip` ni de `.tag-warn` pour un état) ; « aujourd'hui »

@@ -515,7 +515,10 @@ for ($p = 1; $p <= 6; $p++) { unset($GLOBALS['rep'][$cheminCor($p)]); }
 verifie('B6 : la facture d’un ticket de Caisse lit ses tickets (/invoices/{id}/transactions) et les passe au composé',
     preg_match("#achLire\('/invoices/' \. \\\$fac \. '/transactions', 20\);\s*\\\$doc = facDocFacture\(\\\$f, dmMagasin\(\\\$shop\), 'fr', achListe\(\\\$dT\)\);#", $docSrc) === 1);
 // 05/12/2026 (le reçu composé d'un ticket non facturé) : son original aussi, à côté et en repli : 6.
-verifie('A2 : les originaux de la Caisse (ticket, facture, correction, Contrôle) suffixés « _TF-Buddy »', substr_count($docSrc, "\$nom . '_TF-Buddy'") === 6);
+// Décision 12 (05/12/2026, Sam : « retire TF Buddy des noms de fichier ») : sous le nom du composé, sans suffixe.
+verifie('12 : les originaux de la Caisse (ticket, facture, correction, Contrôle) sous le nom du composé, sans « _TF-Buddy »', !str_contains($docSrc, 'TF-Buddy')
+    && substr_count($docSrc, "/receipt', \$nom)") === 2 && substr_count($docSrc, "/document?lang=fr', \$nom)") === 2
+    && str_contains($docSrc, "/document', \$nom); }") && str_contains($docSrc, "caiFiltresTfb(\$f)), \$nom); }"));
 
 // L'écran (caisse.js) : B2 (la recherche d'un n°), B3 (le rendu après le geste), B7 (le titre « Facture »), B12, B13, A1, A3.
 $jsC = (string) file_get_contents(__DIR__ . '/../public/dashboard/caisse.js');
