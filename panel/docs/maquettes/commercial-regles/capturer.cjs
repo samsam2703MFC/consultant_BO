@@ -38,6 +38,8 @@ const CSS = `
 .mq-t td.q{color:#7a736a;font-size:12.5px}.mq-t td.s{width:52px;text-align:right}
 .mq-t tr.off td:not(.s){color:#9a948b}.mq-t tr.off td small{color:#b3ada4}
 .mq-par .t b em{font-style:normal;color:#7a736a;margin-left:6px;font-size:12px}
+.mq-e,.mq-par .t b em.mq-e{font-style:normal;color:#B0792A;margin-left:5px;font-size:12px}
+.mq-page p.mq-m .mq-e{margin:0 3px 0 10px}
 `;
 const sw = on => `<button type="button" class="par-sw${on ? ' on' : ''}" role="switch" aria-checked="${on}"></button>`;
 
@@ -55,10 +57,11 @@ const PROPOSE = `<p class="ag-d-t ag-d-t2">Ce qu’il propose · rien ne part sa
 <p class="mq-lien">Ses règles : 5 allumées sur 9 · <button type="button">les régler ›</button></p>`;
 
 /* 2 · la page des règles : le réseau les écrit, le magasin les allume */
-const R = (on, nom, desc, qui, quand, par, bon, envoi) => `<tr class="${on ? '' : 'off'}"><td>${nom}<small>${desc}</small></td><td class="q">${qui}</td><td class="q">${quand}</td><td class="q">${par}</td><td class="q">${bon}</td><td class="q">${envoi}</td><td class="s">${sw(on)}</td></tr>`;
+const E = '<em class="mq-e" title="compte dans un forfait du mois">€</em>';
+const R = (on, nom, desc, qui, quand, par, bon, envoi) => `<tr class="${on ? '' : 'off'}"><td>${nom}${/SMS/.test(par) ? E : ''}<small>${desc}</small></td><td class="q">${qui}</td><td class="q">${quand}</td><td class="q">${par}</td><td class="q">${bon}</td><td class="q">${envoi}</td><td class="s">${sw(on)}</td></tr>`;
 const REGLES = `<div class="mq-page">
   <p class="mq-i">Le réseau écrit les règles : le message, le bon, le rythme. Vous décidez lesquelles tournent à Corbais.</p>
-  <p class="mq-m">Ce mois-ci : 112 SMS sur 300 · 61 e-mails · 180 jetons sur 500</p>
+  <p class="mq-m">Ce mois-ci : 112 SMS sur 300 · 61 e-mails · 180 jetons sur 500 · ${E} compte dans un forfait du mois</p>
   <table class="mq-t">
     <tr><th>Règle</th><th>Pour qui</th><th>Quand</th><th>Par</th><th>Le bon</th><th>Envoi</th><th></th></tr>
     <tr class="g"><td colspan="7">Bureaux et livraison au bureau</td></tr>
@@ -81,6 +84,16 @@ const JAUGES = `<div class="par-g">Ce mois-ci</div>
   ${J('Jetons de l’assistant', 'questions posées, messages écrits par les agents', '180', '500', 'M12 3l2.5 5.5L20 9.5l-4 4 1 5.5-5-2.8-5 2.8 1-5.5-4-4 5.5-1z')}
   ${J('SMS', 'rappels, relances, bons envoyés aux clients', '112', '300', 'M4 5h16v11H9l-5 4z')}
   ${J('E-mails', 'envoyés par la boîte du magasin', '61', '1 000', 'M3 5h18v14H3zM3 6l9 7 9-7')}`;
+/* 3 bis · ce que le magasin autorise aux agents (05/12/2026 : « dans les paramètres il faut ce qu'il autorise ou pas à
+ * faire aux agents, et mettre un petit signe argent si c'est lié à un budget (SMS, tokens…) ») */
+const A = (on, nom, desc, budget, ic) => `<div class="par-it"><span class="par-ic"><svg viewBox="0 0 24 24"><path d="${ic}"/></svg></span><span class="t"><b>${nom}${budget ? E : ''}</b><small>${desc}</small></span>${sw(on)}</div>`;
+const AUTORISE = `<div class="par-g">Ce que vous autorisez aux agents</div>
+  ${A(true, 'Répondre à vos questions', 'les douze agents · jetons', true, 'M4 5h16v11H9l-5 4z')}
+  ${A(true, 'Écrire des messages pour vous', 'offres, relances, réponses de la boîte · jetons', true, 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4')}
+  ${A(true, 'Envoyer des SMS aux clients', 'Spécialiste vente : rappels, relances, bons · SMS', true, 'M7 3h10v18H7zM11 18h2')}
+  ${A(true, 'Envoyer des e-mails aux clients', 'depuis la boîte du magasin', false, 'M3 5h18v14H3zM3 6l9 7 9-7')}
+  ${A(false, 'Créer des bons', 'pour un bureau, pour un niveau de fidélité', false, 'M3 8h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 8v10')}
+  ${A(false, 'Envoyer sans vous demander', 'seulement les règles que le réseau laisse partir seules', false, 'M5 12l5 5L20 7')}`;
 const REGLE_PAR = `<div class="par-it cl"><span class="par-ic"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></svg></span><span class="t"><b>Règles du Spécialiste vente</b><small>5 allumées sur 9 : bureaux, fidélité, offres, mailing</small></span><span class="par-chev" aria-hidden="true">›</span></div>`;
 
 (async () => {
@@ -138,13 +151,14 @@ const REGLE_PAR = `<div class="par-it cl"><span class="par-ic"><svg viewBox="0 0
   await p.click('[data-par]'); await p.waitForSelector('.par-lst .par-it', { timeout: 15000 }); await p.waitForTimeout(800);
   // l'adresse de la boîte du magasin ne sort pas dans une capture ; le haut de la feuille suffit
   await p.evaluate(() => { document.querySelectorAll('.par-it .t small').forEach(e => { if (/@/.test(e.textContent)) { e.textContent = 'l’adresse e-mail du magasin'; } }); });
-  const zonePar = () => p.evaluate(() => { const h = document.querySelector('.par-hd'); let e = h.parentElement; const r = e.getBoundingClientRect(); return { x: Math.max(0, r.x - 12), y: Math.max(0, r.y - 12), width: r.width + 24, height: Math.min(980, r.height + 24) }; });
+  const zonePar = () => p.evaluate(() => { const h = document.querySelector('.par-hd'); let e = h.parentElement; const r = e.getBoundingClientRect(); return { x: Math.max(0, r.x - 12), y: Math.max(0, r.y - 12), width: r.width + 24, height: Math.min(1500, r.height + 24) }; });
   await photo('avant-3-parametres', await zonePar());
   await p.evaluate(([jauges, regle]) => {
     const L = document.querySelector('.par-lst'); L.insertAdjacentHTML('afterbegin', jauges);
+    L.querySelectorAll('.mq-par .t b').forEach((x, i) => { if (i < 2) { x.insertAdjacentHTML('beforeend', '<em class="mq-e">€</em>'); } });   // jetons et SMS : un budget
     const G = [...L.querySelectorAll('.par-g')].find(g => /automatisations/i.test(g.textContent));
     if (G) { G.insertAdjacentHTML('afterend', regle); }
-  }, [JAUGES, REGLE_PAR]);
+  }, [JAUGES + AUTORISE, REGLE_PAR]);
   await photo('apres-3-parametres', await zonePar());
 
   console.log(err.length ? 'ERREURS :\n' + err.join('\n') : 'aucune erreur de page');

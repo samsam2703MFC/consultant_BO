@@ -11,6 +11,9 @@
   Découverte (voir les différents niveaux dans Fidélité) ; ce sont des règles réseau que le franchisé décide oui ou non,
   toggle on ou off (faire une maquette screenshot pour voir comment organiser et ensuite on valide). »
 
+- « Dans les paramètres il faut ce qu'il autorise ou pas à faire aux agents, et mettre un petit signe argent si c'est lié
+  à un budget (SMS, tokens…). »
+
 | | Avant | Après (maquette) |
 |---|---|---|
 | L'agent, au clic | ![avant](avant-1-agent.png) | ![après](apres-1-agent.png) |
@@ -28,8 +31,12 @@ vrai dashboard (site assemblé), la maquette posée dedans.
 2. **La page « Règles du Spécialiste vente »** (depuis l'agent et depuis les Paramètres) : le réseau écrit chaque règle
    (le message, le bon, le rythme, et si elle part seule ou demande d'abord) ; le franchisé a un interrupteur par règle.
    Trois groupes : bureaux et livraison au bureau ; clients de la carte de fidélité ; offres et mailing.
-3. **Les Paramètres** : en tête, « Ce mois-ci » — jetons de l'assistant, SMS, e-mails, chacun avec sa jauge ; et une
-   entrée « Règles du Spécialiste vente » dans Automatisations.
+3. **Les Paramètres** : en tête, « Ce mois-ci » — jetons de l'assistant, SMS, e-mails, chacun avec sa jauge ; puis
+   « Ce que vous autorisez aux agents », un interrupteur par permission (répondre aux questions, écrire des messages,
+   envoyer des SMS, envoyer des e-mails, créer des bons, envoyer sans demander) ; et une entrée « Règles du Spécialiste
+   vente » dans Automatisations.
+4. **Le signe €** (du texte doré, pas une pastille) : sur tout ce qui compte dans un forfait du mois — les jetons et les
+   SMS dans les Paramètres, les règles qui envoient un SMS dans la page des règles.
 
 ## Ce qui est réel dans les captures, ce qui est un exemple
 
@@ -71,4 +78,6 @@ bureau reçue le 04/12, 6 offres en cours, et tout le rapport de l'agent.
 3. Quelles règles partent seules, lesquelles demandent d'abord ? La maquette propose : ce qui répond à un geste du client
    part seul (bienvenue, rappel), ce qui est publicitaire demande d'abord.
 4. Les bons : lesquels le réseau fixe-t-il (bienvenue du bureau, Découverte, mailing du mois) ?
-5. Par quoi commencer. Proposition : les compteurs et les jauges, puis les règles « bureaux », puis Découverte.
+5. Une permission éteinte dans les Paramètres éteint-elle les règles qui en dépendent (SMS éteints : toutes les règles
+   à SMS grisées) ? La maquette le suppose. Les bons comptent-ils aussi comme un budget (signe €) ?
+6. Par quoi commencer. Proposition : les compteurs et les jauges, puis les règles « bureaux », puis Découverte.
