@@ -15,7 +15,8 @@ declare(strict_types=1);
  *     poids, l'échelle des humeurs) : son entrée de SERVEUR À SERVEUR, op « manuel » (trooper/src/equipe_boutique.php),
  *     par agtTroopAppel (panel/src/assistant_agents.php : jeton de service des portails, jamais ses tables `ai_tro_`) ;
  *   - le dashboard du magasin (ce que chaque agent suit, ses trois questions toutes prêtes, l'« à faire » d'une question
- *     et la page qui agit) : AGT_AGENTS, agtRegle, AGT_A_FAIRE_MAX (panel/src/assistant_agents.php) ;
+ *     et la page qui agit) : AGT_AGENTS, agtRegle, AGT_A_FAIRE_MAX (panel/src/assistant_agents.php) ; le rapport propre
+ *     au magasin de quelques agents : AGT_RAPPORTS et les lignes d'assistant_rapports.php ;
  *   - le Spécialiste vente et les offres : les constantes d'offres_agent.php (panel/src).
  * Un point haut changé au back office de Troop est donc au manuel à la lecture suivante (gardée EIA_GARDE secondes).
  *
@@ -147,6 +148,28 @@ function eiaOffres(): ?array
 }
 
 /**
+ * Le rapport propre au magasin qu'un agent lit au clic (panel/src/assistant_rapports.php, AGT_RAPPORTS) : les libellés de
+ * ses lignes, tels que l'écran les montre. Demandés au dashboard lui-même, sans aucune source (chaque ligne dit alors
+ * « pas lu ») : rien n'est recopié ici. Un agent sans rapport : [].
+ */
+function eiaRapportMagasin(string $id): array
+{
+    if (!defined('AGT_RAPPORTS') || !in_array($id, AGT_RAPPORTS, true) || !function_exists('agrVente')) { return []; }
+    try {
+        $now = time();
+        $lignes = match ($id) {
+            'specialiste-vente' => array_merge(agrVente(null, null, $now)['lignes'] ?? [], agrVenteBureaux(null, null, null, null, null, $now)['lignes'] ?? []),
+            'specialiste-marketing' => agrMarketing(null, null, null, null, date('Y-m-d', $now))['lignes'] ?? [],
+            'controle-qualite' => agrQualite(null)['lignes'] ?? [],
+            'formateur' => agrFormation(null)['lignes'] ?? [],
+            default => [],
+        };
+    } catch (Throwable $e) { return []; }
+    $l = array_map(static fn ($x): string => is_array($x) ? trim((string) ($x['libelle'] ?? '')) : '', $lignes);
+    return array_values(array_unique(array_filter($l, static fn (string $x): bool => $x !== '')));
+}
+
+/**
  * Le manuel, d'après la réponse de Troop : les agents dans l'ordre de la rangée du dashboard (AGT_AGENTS), puis les postes
  * que Troop a en plus. Fonction pure : rien n'est lu ici.
  */
@@ -181,7 +204,8 @@ function eiaAssembler(array $troop): array
             'questions' => array_values(array_map('eiaQuestion', array_filter((array) ($p['questions'] ?? []), 'is_array'))),
             'siege' => ['controles' => array_values(array_map('strval', (array) ($p['controles'] ?? []))), 'rapportTitre' => $titre, 'rapport' => $rapport],
             'echelle' => $echelle,
-            'offres' => $id === 'specialiste-vente' ? eiaOffres() : null];
+            'offres' => $id === 'specialiste-vente' ? eiaOffres() : null,
+            'rapportMagasin' => eiaRapportMagasin($id)];
     }
     $humeurs = [];
     foreach ([1, 2, 3, 4, 5] as $h) { $humeurs[$h] = (string) ($troop['humeurs'][$h] ?? $troop['humeurs'][(string) $h] ?? (defined('AGT_HUMEURS') ? AGT_HUMEURS[$h] : '')); }

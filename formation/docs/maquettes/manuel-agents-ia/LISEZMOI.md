@@ -44,6 +44,13 @@ Les quatre points « à confirmer » des maquettes :
 3. La capture de la rangée est remplacée par les douze portraits : aucun chiffre d'un magasin dans le manuel.
 4. Le néerlandais est là.
 
+## Le manuel a suivi une nouveauté le jour même
+
+Pendant la mise au point, l'Assistant IA a reçu le rapport au clic de quatre agents et de nouvelles fonctions
+(`panel/src/assistant_rapports.php`, `AGT_RAPPORTS`). Le manuel les a pris sans réécriture : les fonctions viennent
+d'`AGT_AGENTS`, et « son rapport pour votre magasin » liste les libellés que le dashboard rend lui-même quand aucune
+source ne répond (`eiaRapportMagasin`). Seules quatre traductions étaient à ajouter : c'est le travail de la routine.
+
 ## Les vraies pages
 
 `pages/` : sept captures des pages codées (32 pages A5 en tout, FR et NL). Pour les refaire depuis le code :

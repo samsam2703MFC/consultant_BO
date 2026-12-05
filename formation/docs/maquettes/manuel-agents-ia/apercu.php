@@ -15,6 +15,7 @@ if ($dossier === '' || (!is_dir($dossier) && !mkdir($dossier, 0775, true))) { fw
 final class Db { public static function config(): array { return []; } }
 require $racine . '/panel/src/assistant_agents.php';
 require $racine . '/panel/src/offres_agent.php';
+require $racine . '/panel/src/assistant_rapports.php';
 require $racine . '/formation/src/equipe_ia.php';
 
 $troop = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($racine . '/formation/bin/tests_equipe_ia.php') . ' --troop 2>/dev/null'), true);

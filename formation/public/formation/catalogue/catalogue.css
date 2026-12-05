@@ -356,7 +356,7 @@ html, body { background: var(--paper, #faf7f2); }
 .pg table.ia th { text-align: left; font-weight: 300; font-size: 6.6pt; letter-spacing: .07em; text-transform: uppercase; color: #7a736a; padding: 0 1.5mm 1mm 0; border-bottom: 1px solid #e6e0d8; }
 .pg table.ia td { padding: .85mm 1.5mm .85mm 0; border-top: 0; border-bottom: 1px dotted #e6e0d8; vertical-align: top; }
 .pg table.ia td.n, .pg table.ia th.n { text-align: right; padding-right: 0; padding-left: 2.5mm; white-space: nowrap; }
-.pg table.ia td.c { white-space: nowrap; }
+.pg table.ia td.c { white-space: nowrap; width: 1%; }
 .pg table.ia td small { display: block; font-size: 7.3pt; }
 .pg table.ia.ia-mes, .pg table.ia.ia-off { table-layout: fixed; }
 .pg table.ia.ia-off td.c { white-space: normal; }

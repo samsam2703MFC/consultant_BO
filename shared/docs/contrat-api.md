@@ -6609,7 +6609,8 @@ manuel n'a pas de texte à lui : la route assemble le réglage des postes chez T
 | `PUT /formation/equipe-ia/textes` | siège | `{textes: [{fr, nl}], par?, resume?}` (400 textes, 600 caractères chacun au plus ; `textes` vide : la passe seule) | `{ok, ecrits, passe: {le, par, resume}}` |
 
 Un agent : `{id, code, nom, fonction, suit, moteur: coach | vente | manuel, demandes[3], portraits{1..5}, version, mission,
-doit[], limites, questions[], siege: {controles[], rapportTitre, rapport[]}, echelle{1..5: {de, a}}, offres | null}`. Une
+doit[], limites, questions[], siege: {controles[], rapportTitre, rapport[]}, echelle{1..5: {de, a}}, offres | null,
+rapportMagasin[]}` (`rapportMagasin` : les libellés des lignes de son rapport propre au magasin, `AGT_RAPPORTS` ; vide sans rapport). Une
 question : `{sorte: chiffre | ouinon, texte (dite au magasin), siege, haut, bas, unite, poids, objectif, pourMagasin,
 faire: {texte, bouton} | null, heure, previent: {cas: oui | non, action: notification | sms, a: pdg | franchise | numero} | null}`.
 `nl` : `{texte français: néerlandais}` pour les textes de la réponse ; `aTraduire` : ceux qui n'en ont pas (lus en français).

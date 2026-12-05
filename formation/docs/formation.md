@@ -1755,7 +1755,7 @@ comme fonction principale et ce qu'ils doivent faire ».
 - **D'où viennent les textes.** D'aucun fichier du manuel : `GET /formation/equipe-ia` (`src/equipe_ia.php`) lit le réglage
   des postes chez Troop (op `manuel`, `trooper/src/equipe_boutique.php`) et les règles du dashboard
   (`panel/src/assistant_agents.php` : la rangée, l'« à faire », le bouton ; `offres_agent.php` : les relances du Spécialiste
-  vente). Un point haut changé au back office de Troop est au manuel dans les dix minutes.
+  vente ; `assistant_rapports.php` : les lignes du rapport propre au magasin de quatre agents, demandées sans source). Un point haut changé au back office de Troop est au manuel dans les dix minutes.
 - **Le néerlandais.** Une traduction par texte français : `data/formation/equipe-ia/nl.json` (le semis), puis la table
   `for_equipe_ia_texte` (elle prime), écrite par `PUT /formation/equipe-ia/textes`. Ce que l'écran du dashboard montre en
   français (les questions toutes prêtes d'un agent, un bouton) reste en français, entre guillemets ; le nom d'un agent est

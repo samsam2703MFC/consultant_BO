@@ -1241,7 +1241,7 @@
       var u = uniteIa(ex.unite), c = function (v) { return chiffreIa(v, u); };
       exemple = '<div class="ia-b"><div class="ia-ex">' + T('Exemple : ', 'Voorbeeld: ') + gui(tn(ex.texte)) + T(', point haut ', ', hoog punt ') + c(ex.haut) + T(', point bas ', ', laag punt ') + c(ex.bas) + '. ' +
         T('La normale est ', 'Het normale is ') + c((ex.haut + ex.bas) / 2) + '. ' +
-        T('À ', 'Bij ') + c((ex.haut + ex.bas) / 2) + T(', la question vaut 100 % ; à ', ' is de vraag 100 % waard; bij ') + c(ex.haut) + ', ' + nombre(haut) + ' %' + T(' ; à ', '; bij ') + c(ex.bas) + ', ' + nombre(bas) + ' %.</div></div>';
+        T('À ', 'Bij ') + c((ex.haut + ex.bas) / 2) + T(', la question vaut 100 % ; à ', ': 100 %; bij ') + c(ex.haut) + ', ' + nombre(haut) + ' %' + T(' ; à ', '; bij ') + c(ex.bas) + ', ' + nombre(bas) + ' %.</div></div>';
     }
     var min = Math.round((+e.garde || 600) / 60);
     B.push({ html: '<div class="ia-b"><h3>' + T('D’où vient le score', 'Waar de score vandaan komt') + '</h3><table class="ia">' + [
@@ -1257,12 +1257,14 @@
       [T('En gris, « réseau : … »', 'Grijs, « réseau : … »'), T('Rien ne mesure ce sujet dans votre magasin : c’est l’humeur du réseau.', 'Niets meet dit in uw winkel: dit is het humeur van het netwerk.'), 'g'],
       [T('Sans humeur', 'Zonder humeur'), T('La mesure n’a pas répondu. L’agent reste là et répond aux questions.', 'De meting bleef uit. De agent blijft en beantwoordt de vragen.'), 'g'],
     ]) + '</div>' });
+    var avecRapport = A.filter(function (a) { return (a.rapportMagasin || []).length; }).map(nomIa);
     B.push({ html: '<div class="ia-b"><h3>' + T('Un clic : ce qu’il propose de faire', 'Eén klik: wat hij voorstelt te doen') + '</h3>' + table([
       [T('Quoi', 'Wat'), T('Ses « à faire » : les questions où le magasin est sous la normale.', 'Zijn « à faire »: de vragen waar de winkel onder het normale zit.')],
       [T('Combien', 'Hoeveel'), esc(T((e.aFaireMax || 3) + ' au plus, la plus basse d’abord, chacune avec son chiffre.', 'Hoogstens ' + (e.aFaireMax || 3) + ', de laagste eerst, elk met zijn cijfer.'))],
       [T('Le bouton', 'De knop'), T('Il ouvre la page du dashboard qui règle le point.', 'Hij opent de pagina van het dashboard die het punt regelt.')],
+    ].concat(avecRapport.length ? [[T('Son rapport', 'Zijn rapport'), esc(T(avecRapport.length + ' agents ont en plus un rapport propre à votre magasin.', avecRapport.length + ' agents hebben ook een rapport voor uw winkel.'))]] : []).concat([
       [T('Jamais', 'Nooit'), T('Ce que le magasin ne peut pas faire lui-même (une photo qui attend l’avis du consultant, une commande qui attend à la centrale).', 'Wat de winkel niet zelf kan doen (een foto die op het advies van de consultant wacht, een bestelling die bij de centrale wacht).')],
-    ], 'a') + '<p class="ia-p g ia-sous">' + T('Les « à faire » viennent de règles, sans IA : ils sont immédiats.', 'De « à faire » komen uit regels, zonder AI: ze zijn er meteen.') + '</p></div>' });
+    ]), 'a') + '<p class="ia-p g ia-sous">' + T('Les « à faire » viennent de règles, sans IA : ils sont immédiats.', 'De « à faire » komen uit regels, zonder AI: ze zijn er meteen.') + '</p></div>' });
     var parMoteur = { manuel: [], vente: [], coach: [] };
     A.forEach(function (a) { (parMoteur[a.moteur] || parMoteur.coach).push(nomIa(a)); });
     var qui = [];
@@ -1332,11 +1334,17 @@
         : '<p class="ia-p g">' + T('Aucune question n’est mesurée pour ce poste : il répond aux questions, sans humeur.', 'Voor deze functie wordt geen vraag gemeten: hij beantwoordt de vragen, zonder humeur.') + '</p>') +
       (ref && echelleCle(a) !== echelleCle(ref) ? '<p class="ia-p g ia-sous">' + T('Son échelle : ', 'Zijn schaal: ') + [1, 2, 3, 4, 5].map(function (h) { return esc(tn((S.eia.humeurs || {})[h])) + ' ' + esc(borneIa(a.echelle[h])); }).join(' · ') + '.</p>' : '') + '</div>' });
     var autos = (a.questions || []).filter(function (q) { return q.sorte === 'ouinon' && q.previent; });
-    if (a.offres) B.push({ html: blocOffres(a.offres) });
-    else B.push({ html: '<div class="ia-b"><h3>' + T('Ce qu’il fait seul', 'Wat hij alleen doet') + '</h3><p class="ia-p">' + T('Dans le dashboard : rien. Il mesure, il propose, il répond.', 'In het dashboard: niets. Hij meet, hij stelt voor, hij antwoordt.') + '</p></div>' });
-    if (autos.length) B.push({ html: '<div class="ia-b"><p class="ia-p g ia-sous">' + T('Au siège, chaque jour, sans IA :', 'Op de hoofdzetel, elke dag, zonder AI:') + '</p><table class="ia">' + autos.map(function (q) {
-      var p = q.previent, quoi = p.action === 'sms' ? T('un SMS part ', 'een sms vertrekt ') : T('une notification part ', 'een melding vertrekt ');
-      return '<tr><td class="c">' + (heureDite(q.heure) || T('avec son rapport', 'met zijn rapport')) + '</td><td>' + esc(tn(q.siege)) + '</td><td class="g">' + (p.cas === 'non' ? T('si non : ', 'zo nee: ') : T('si oui : ', 'zo ja: ')) + quoi + L(DEST_IA[p.a] || DEST_IA.pdg) + '</td></tr>';
+    // Son rapport propre au magasin (le dashboard, au clic) : les libellés de ses lignes, tels que l'écran les montre.
+    var rap = (a.rapportMagasin || []).length ? T('Au clic, son rapport pour votre magasin : ', 'Bij een klik, zijn rapport voor uw winkel: ') + a.rapportMagasin.map(gui).join(', ') + '.' : '';
+    if (a.offres) {
+      if (rap) B.push({ html: '<div class="ia-b"><h3>' + T('Son rapport', 'Zijn rapport') + '</h3><p class="ia-p">' + rap + '</p></div>' });
+      B.push({ html: blocOffres(a.offres) });
+    } else B.push({ html: '<div class="ia-b"><h3>' + T('Ce qu’il fait seul', 'Wat hij alleen doet') + '</h3><p class="ia-p">' + T('Dans le dashboard : rien. Il mesure, il propose, il répond.', 'In het dashboard: niets. Hij meet, hij stelt voor, hij antwoordt.') + (rap ? ' ' + rap : '') + '</p></div>' });
+    // Quand tous les contrôles préviennent sur un « non », la ligne d'en-tête le dit une fois : chaque question tient sur une ligne.
+    var tousNon = autos.every(function (q) { return q.previent.cas === 'non'; });
+    if (autos.length) B.push({ html: '<div class="ia-b"><p class="ia-p g ia-sous">' + (tousNon ? T('Au siège, chaque jour, sans IA ; si la réponse est non :', 'Op de hoofdzetel, elke dag, zonder AI; als het antwoord nee is:') : T('Au siège, chaque jour, sans IA :', 'Op de hoofdzetel, elke dag, zonder AI:')) + '</p><table class="ia">' + autos.map(function (q) {
+      var p = q.previent, quoi = p.action === 'sms' ? T('SMS ', 'sms ') : T('notification ', 'melding ');
+      return '<tr><td class="c">' + (heureDite(q.heure) || T('avec son rapport', 'met zijn rapport')) + '</td><td>' + esc(tn(q.siege)) + '</td><td class="c g">' + (tousNon ? '' : p.cas === 'non' ? T('si non : ', 'zo nee: ') : T('si oui : ', 'zo ja: ')) + quoi + L(DEST_IA[p.a] || DEST_IA.pdg) + '</td></tr>';
     }).join('') + '</table></div>' });
     B.push({ html: '<div class="ia-b ia-2"><div><h3>' + T('À lui demander', 'Om hem te vragen') + '</h3><ul class="ia-q">' + (a.demandes || []).map(function (d) { return '<li>' + gui(d) + '</li>'; }).join('') + '</ul></div>' +
       '<div><h3>' + T('Ce qu’il ne fait pas', 'Wat hij niet doet') + '</h3><p class="ia-p">' + esc(tn(a.limites)) + '</p></div></div>' });
