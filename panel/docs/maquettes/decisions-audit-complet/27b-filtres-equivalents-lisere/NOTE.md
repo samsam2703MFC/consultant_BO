@@ -1,5 +1,10 @@
 # 27b · Les filtres équivalents, encore en aplat : le liseré aussi ?
 
+**Décision de Sam du 05/12/2026 devant la planche : « C : on laisse tout en aplat. »** Rien ne se code : `.db-ong button.on`,
+`.rc-filtres button.on`, `.tl-j.on`, `.tk-chip.on`, `.dc-dd-hr button.on` et la barre de navigation sous 1 024 px gardent
+leur aplat bordeaux ; la planche reste comme trace. Le liseré vaut pour `.filter.is-on` et les filtres des Tâches du
+dashboard (décision 27).
+
 **Rien n'est codé.** C'est le lot 3 de la décision 27 (`../27-filtre-choisi-lisere/NOTE.md`), que Sam n'a pas encore vu.
 Les lots 1 et 2 sont codés (05/12/2026) : `.filter.is-on` et les filtres des Tâches du dashboard sont en liseré.
 
