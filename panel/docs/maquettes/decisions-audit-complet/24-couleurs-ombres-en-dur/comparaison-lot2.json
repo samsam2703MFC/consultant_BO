@@ -1,0 +1,546 @@
+{
+ "lot": 2,
+ "avant": "c12876c00",
+ "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19)",
+ "captures": "1280 × 900, échelle 2",
+ "declarations_changees": 63,
+ "ecrans": [
+  {
+   "ecran": "assistant",
+   "vue": "assistant",
+   "points": 3465,
+   "total": 4608000,
+   "ecart_max_canal": 3,
+   "zone": [
+    24,
+    446,
+    1025,
+    645
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "assistant-survol",
+   "vue": "assistant",
+   "points": 12088,
+   "total": 4608000,
+   "ecart_max_canal": 3,
+   "zone": [
+    24,
+    434,
+    1213,
+    755
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "assistant-choisi",
+   "vue": "assistant",
+   "points": 3465,
+   "total": 4608000,
+   "ecart_max_canal": 3,
+   "zone": [
+    24,
+    446,
+    1025,
+    645
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "rail-recherche",
+   "vue": "semaine",
+   "points": 31739,
+   "total": 4608000,
+   "ecart_max_canal": 5,
+   "zone": [
+    24,
+    578,
+    465,
+    727
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "operationnel",
+   "vue": "ops",
+   "points": 2058,
+   "total": 19640320,
+   "ecart_max_canal": 3,
+   "zone": [
+    24,
+    578,
+    465,
+    645
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "semaine",
+   "vue": "semaine",
+   "points": 2058,
+   "total": 9697280,
+   "ecart_max_canal": 3,
+   "zone": [
+    24,
+    578,
+    465,
+    645
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "mois",
+   "vue": "mois",
+   "points": 2058,
+   "total": 9630720,
+   "ecart_max_canal": 3,
+   "zone": [
+    24,
+    578,
+    465,
+    645
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "annee",
+   "vue": "annee",
+   "points": 3580,
+   "total": 9410560,
+   "ecart_max_canal": 6,
+   "zone": [
+    24,
+    578,
+    2345,
+    1741
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "reclamations",
+   "vue": "reclamation",
+   "points": 2058,
+   "total": 4633600,
+   "ecart_max_canal": 3,
+   "zone": [
+    24,
+    578,
+    465,
+    645
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "reclamations-hors",
+   "vue": "reclamation",
+   "points": 2058,
+   "total": 4608000,
+   "ecart_max_canal": 3,
+   "zone": [
+    24,
+    578,
+    465,
+    645
+   ],
+   "octets_identiques": false
+  }
+ ],
+ "regles_touchees": [
+  {
+   "selecteur": ".db-tui.vif",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-t tr.perte td",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-err",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-bt .jg .l",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".db-bt.msg.urg",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-act",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".db-act .st.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-rit i",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".db-an-3>.vif",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-an-3>.bon",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-dl.up",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-tf td",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".rc-photos .plus",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".rc-puces button.on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".rc-choix",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".rc-qte input:focus",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".rc-fait",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".rc-scanmsg.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cal-a .db-cal .d.clair .cal-jg",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cal-a .db-cal .d.enc .cal-jg",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".lv-c.b",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-btn-ia:hover",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-btn-ia.on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ia-voile",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ia-ic",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ia-modes button.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".ia-envoi:hover",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".ia-tq.on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ia-av",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jb .b i",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".jb.bas b",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jb.vide b",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jb .bulle",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".ia-hd .ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ia-hd .att",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ia-hd .ko",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ag-c.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".ag-s",
+   "elements_a_l_ecran": 6
+  },
+  {
+   "selecteur": ".ag-h1,.ag-h2",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".ag-h3",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".ag-h4",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".ag-h5",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".ag-hr",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".ag-p.ag-h3",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".ag-d-q .f",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".ag-d-t",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".ag-d td",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ag-d td.n",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ag-d td.q",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ag-d td.v.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ag-d td.v.mal",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ag-rap tr.g td",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ag-d tr",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-rq input",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-rq-res .sidebar__item.rq-1",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-av.vif .db-av__o",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": "::-webkit-scrollbar-thumb",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": "html,html *",
+   "elements_a_l_ecran": 1224
+  },
+  {
+   "selecteur": ".db-nav--rail .db-avs .db-av__o",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".ia-vis-bas button.on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-ong.db-ong--seg button.on",
+   "elements_a_l_ecran": 1
+  }
+ ],
+ "erreurs_de_page": [],
+ "planche": {
+  "codes_agrandis": [
+   {
+    "ou": "La recherche du rail (commun)",
+    "valeurs": [
+     {
+      "role": "bordure du champ",
+      "avant": "#e3ddd5",
+      "apres": "var(--line)",
+      "deltaE": 0.7
+     },
+     {
+      "role": "fond de la ligne trouvée",
+      "avant": "#f6efe9",
+      "apres": "var(--total-line)",
+      "deltaE": 1.7
+     }
+    ]
+   },
+   {
+    "ou": "La jauge d’un message (Opérationnel) : le trait du milieu est couvert, aucun point ne change",
+    "valeurs": [
+     {
+      "role": "milieu du dégradé",
+      "avant": "#e9e2d8",
+      "apres": "var(--chip)",
+      "deltaE": 1.2
+     }
+    ]
+   },
+   {
+    "ou": "Le rythme du plan (Année)",
+    "valeurs": [
+     {
+      "role": "un pas à venir",
+      "avant": "#e9e2d8",
+      "apres": "var(--chip)",
+      "deltaE": 1.2
+     }
+    ]
+   },
+   {
+    "ou": "L’ombre d’un agent « neutre » (Assistant IA)",
+    "valeurs": [
+     {
+      "role": "ombre sous les pieds",
+      "avant": "#B9B3A9",
+      "apres": "var(--faint)",
+      "deltaE": 0.3
+     }
+    ]
+   }
+  ],
+  "laisses_pour_sam": [
+   {
+    "selecteur": ".jb.bas .b i",
+    "propriete": "background",
+    "valeur": "#E39A1F",
+    "propose": "var(--lev-xp)",
+    "deltaE": 3.5,
+    "ou": "Assistant IA : la jauge du budget IA, quand il en reste peu",
+    "note": "le jeton le plus proche identifie le levier XP : --prize (or, attention) serait le rôle, à ΔE 13",
+    "capture": true
+   },
+   {
+    "selecteur": ".ag-p.ag-h4",
+    "propriete": "--ag-o",
+    "valeur": "#E39A1F",
+    "propose": "var(--lev-xp)",
+    "deltaE": 3.5,
+    "ou": "Assistant IA : l’ombre sous les pieds d’un agent « pas content »",
+    "note": "même valeur ; même remarque de rôle",
+    "capture": true
+   },
+   {
+    "selecteur": ".db-valoc:hover,.db-valoc.ouv",
+    "propriete": "background",
+    "valeur": "#fdf6e3",
+    "propose": "var(--prize-soft)",
+    "deltaE": 4.6,
+    "ou": "commun : la valeur du magasin ouverte (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "selecteur": ".db-tui.or",
+    "propriete": "background",
+    "valeur": "#fdf6e3",
+    "propose": "var(--prize-soft)",
+    "deltaE": 4.6,
+    "ou": "Semaine, Mois : la tuile « or » (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "selecteur": ".db-bt.msg .pri i.info",
+    "propriete": "background",
+    "valeur": "#e8eef8",
+    "propose": "var(--chart-goal-soft)",
+    "deltaE": 3,
+    "ou": "Opérationnel : la priorité « info » d’un message (pas à l’écran du banc)",
+    "note": "jeton d’identification (zone d’objectif d’un graphique)",
+    "capture": false
+   },
+   {
+    "selecteur": ".rc-photos .ph",
+    "propriete": "background",
+    "valeur": "#2a2622",
+    "propose": "var(--ink)",
+    "deltaE": 4.1,
+    "ou": "Réclamations : le fond d’une photo prise (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "selecteur": ".rc-vign a",
+    "propriete": "background",
+    "valeur": "#2a2622",
+    "propose": "var(--ink)",
+    "deltaE": 4.1,
+    "ou": "Réclamations : le fond d’une vignette de photo (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "selecteur": ".rc-direct .pied button[data-photo]",
+    "propriete": "color",
+    "valeur": "#111",
+    "propose": "var(--ink)",
+    "deltaE": 3.5,
+    "ou": "Réclamations : le bouton photo sur l’image de la caméra",
+    "capture": false
+   },
+   {
+    "selecteur": ".rc-direct .pied button.on",
+    "propriete": "color",
+    "valeur": "#111",
+    "propose": "var(--ink)",
+    "deltaE": 3.5,
+    "ou": "Réclamations : le bouton allumé sur l’image de la caméra (fond jaune)",
+    "capture": false
+   },
+   {
+    "selecteur": ".lv-c.m",
+    "propriete": "background",
+    "valeur": "rgba(192,24,43,.1)",
+    "propose": "rgba(163, 32, 20, 0.1)",
+    "deltaE": 2.3,
+    "ou": "Semaine, Mois : un levier « mauvais » (pas à l’écran du banc)",
+    "note": "une transparence presque --stop ; le texte est déjà --stop",
+    "capture": false
+   }
+  ]
+ }
+}

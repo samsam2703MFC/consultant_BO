@@ -1,0 +1,242 @@
+{
+ "lot": 1,
+ "avant": "d02e72766",
+ "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19)",
+ "captures": "1280 × 900, échelle 2",
+ "declarations_changees": 37,
+ "ecrans": [
+  {
+   "ecran": "produits",
+   "vue": "produits",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "produits-categorie",
+   "vue": "produits",
+   "points": 1232579,
+   "total": 4608000,
+   "ecart_max_canal": 11,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false,
+   "sans_le_voile": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  },
+  {
+   "ecran": "concurrence",
+   "vue": "concurrence",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "concurrence-cougnou",
+   "vue": "concurrence",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "fidelite",
+   "vue": "fidelite",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "fidelite-cartes",
+   "vue": "fidelite",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "fidelite-carte",
+   "vue": "fidelite",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "promotions",
+   "vue": "promos",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "promotions-coefficient",
+   "vue": "promos",
+   "points": 2990248,
+   "total": 4608000,
+   "ecart_max_canal": 11,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false,
+   "sans_le_voile": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  },
+  {
+   "ecran": "frais",
+   "vue": "frais",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "primes",
+   "vue": "primes",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "primes-annee",
+   "vue": "primes",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "temps-morts",
+   "vue": "morts",
+   "points": 0,
+   "octets_identiques": true
+  }
+ ],
+ "regles_touchees": [
+  {
+   "selecteur": ".pm-or.m",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pm-chip.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pm-opt.on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pm-fixe.ko",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pm-bcl:hover",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": "#db-pmc .fi-voile",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".pr-eqb-ch .ch",
+   "elements_a_l_ecran": 6
+  },
+  {
+   "selecteur": ".bm-tg.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".bm-res button",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".bm-tab td",
+   "elements_a_l_ecran": 100
+  },
+  {
+   "selecteur": ".bm-l",
+   "elements_a_l_ecran": 11
+  },
+  {
+   "selecteur": ":root",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".pd-quand",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pd-sous",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pd-gros.st,.pd-ti .big.st,.pd-evo.st",
+   "elements_a_l_ecran": 6
+  },
+  {
+   "selecteur": ".pd-gr text.d",
+   "elements_a_l_ecran": 26
+  },
+  {
+   "selecteur": ".pd-leg",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".pd-ti .s",
+   "elements_a_l_ecran": 6
+  },
+  {
+   "selecteur": "#db-pd .fi-voile",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".pd-prods td",
+   "elements_a_l_ecran": 61
+  },
+  {
+   "selecteur": ".pd-pr.ouv td",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".pd-ddb .s",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".pd-fiche:hover",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".pd-plus",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".fd-cal .c.cpt,.fd-sq.cpt",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".fd-bj i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".fd-hb i b",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".fdc-pret",
+   "elements_a_l_ecran": 8
+  },
+  {
+   "selecteur": "tr.moi td",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".fdc-row.on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".bm-rang.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cn-card .fi-seg button.on",
+   "elements_a_l_ecran": 2
+  }
+ ],
+ "erreurs_de_page": []
+}

@@ -121,6 +121,18 @@ libellés (sauf faute ou anglais), mêmes comportements.
   --stop: #A32014;       /* arrêt : une valeur devenue négative (marge…), le palier « rouge » d'un budget */
   --stop-soft: #F7E0DC;  /* fond de l'arrêt */
 
+  /* Couleurs dérivées : les valeurs du tableau ci-dessous, sous un nom (décision 24 de l'audit complet, 05/12/2026) */
+  --accent-hover: #6f1622;                  /* survol de l'action principale */
+  --accent-soft: rgba(141, 29, 44, 0.05);   /* fond d'une sélection (filtre, pastille, carte de choix) */
+  --accent-soft-2: rgba(141, 29, 44, 0.08); /* fond de l'entrée active du rail */
+  --green-soft: rgba(63, 122, 82, 0.12);    /* fond « réussite / mesuré », avec le texte --green */
+  --pill-line: rgba(34, 34, 34, 0.14);      /* bordure de pastille au repos */
+  --veil: rgba(24, 18, 20, 0.42);           /* voile d'une fenêtre modale */
+
+  /* Ombres : deux niveaux au plus (§2 : pas d'ombre ailleurs) */
+  --shadow-seg: 0 1px 2px rgba(0, 0, 0, 0.08);        /* l'onglet choisi d'un sélecteur segmenté (§7.6) */
+  --shadow-float: 0 6px 18px rgba(28, 26, 23, 0.12);  /* ce qui flotte au-dessus de la page : l'étiquette d'un agent, la flèche d'un carrousel */
+
   color-scheme: light;
   font-family: 'Gotham', system-ui, sans-serif;
   color: var(--ink);
@@ -130,17 +142,22 @@ libellés (sauf faute ou anglais), mêmes comportements.
 body { margin: 0; min-height: 100vh; }
 ```
 
-Couleurs dérivées (garde-les sous cette forme) :
+Couleurs dérivées (garde-les sous cette forme ; depuis le 05/12/2026, décision 24 de l'audit complet, un jeton les
+nomme : une feuille neuve écrit le jeton) :
 
-| Usage | Valeur |
-|---|---|
-| Survol de l'action principale | `#6f1622` |
-| Fond d'une sélection (filtre, pastille, carte de choix) | `rgba(141, 29, 44, 0.05)` |
-| Fond de l'entrée active du rail | `rgba(141, 29, 44, 0.08)` (≈ `#F6EDEE` sur blanc) |
-| Fond « réussite / mesuré » | `rgba(63, 122, 82, 0.12)` avec texte `--green` |
-| Survol d'un bouton destructeur | fond `rgba(179, 38, 30, 0.07)`, texte `--danger` |
-| Bordure de pastille au repos | `rgba(34, 34, 34, 0.14)` |
-| Voile d'une fenêtre modale | `rgba(24, 18, 20, 0.42)` |
+| Usage | Valeur | Jeton |
+|---|---|---|
+| Survol de l'action principale | `#6f1622` | `--accent-hover` |
+| Fond d'une sélection (filtre, pastille, carte de choix) | `rgba(141, 29, 44, 0.05)` | `--accent-soft` |
+| Fond de l'entrée active du rail | `rgba(141, 29, 44, 0.08)` (≈ `#F6EDEE` sur blanc) | `--accent-soft-2` |
+| Fond « réussite / mesuré » | `rgba(63, 122, 82, 0.12)` avec texte `--green` | `--green-soft` |
+| Survol d'un bouton destructeur | fond `rgba(179, 38, 30, 0.07)`, texte `--danger` | — |
+| Bordure de pastille au repos | `rgba(34, 34, 34, 0.14)` | `--pill-line` |
+| Voile d'une fenêtre modale | `rgba(24, 18, 20, 0.42)` | `--veil` |
+
+Une autre opacité d'un jeton (un filet `rgba(63, 122, 82, 0.25)`…) s'écrit en `rgba()` avec les trois nombres du jeton,
+pas en `color-mix()` (une tablette d'avant 2023 perdrait la couleur). Ombres : `--shadow-seg` (§7.6) et `--shadow-float`
+(ce qui flotte), aucune autre ; un filet de tête collée reste `box-shadow: 0 1px 0 var(--line)` (§7.13).
 
 Couleurs **réservées à l'identification**, jamais pour un texte courant ni un fond de bloc :
 
@@ -155,6 +172,8 @@ Couleurs **réservées à l'identification**, jamais pour un texte courant ni un
 | Graphique : période précédente | `--chart-prev` | `#EBD3D8` |
 | Graphique : objectif | `--chart-goal` | `#1B6FA8` |
 | Graphique : zone d'objectif | `--chart-goal-soft` | `#DEEAF3` |
+| Canal : le webshop (un seul bleu des canaux, décision 24 du 05/12/2026) | `--canal-web` | `#1B6FA8` |
+| Canal : les clients pro (B2B) | `--canal-pro` | `#7A5C2E` |
 | Couvertures des manuels : le crème (le texte sur une couverture de couleur, le fond de la couverture claire) | `--color-creme` | `#F5EFE4` |
 
 Règles de couleur :
