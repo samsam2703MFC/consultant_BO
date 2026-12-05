@@ -165,6 +165,39 @@ verifie('photo : trop lourde', !(post('/dashboard/campagnes/image', ['id' => 14,
 $GLOBALS['rep']['POST ' . $C . '/14/images'] = $ok200(['url' => 'http://pas-sur.example/p.jpg']);
 verifie('photo : adresse non https → 502', !(post('/dashboard/campagnes/image', ['id' => 14, 'image' => $img])['ok']) && http_response_code() === 502);
 
+echo "\nAudit complet du 05/12/2026, part 8\n";
+// B2 : une année tapée à moitié (« 0002 ») ou à plus de cinq ans ne part pas.
+$posts = static fn () => count(array_filter($GLOBALS['envois'], static fn ($e) => $e[1] === 'POST'));
+$w = post('/dashboard/campagnes/enregistrer', ['starts_on' => '0002-02-01'] + $base);
+verifie('B2 : début en l’an 0002 refusé ici (422), rien ne part', !$w['ok'] && http_response_code() === 422 && str_contains($w['error'], '2020') && $posts() === 0);
+$loin = ((int) (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y') + 6) . '-01-31';
+$w = post('/dashboard/campagnes/enregistrer', ['starts_on' => '2026-12-01', 'ends_on' => $loin] + $base);
+verifie('B2 : fin à plus de cinq ans refusée ici, rien ne part', !$w['ok'] && http_response_code() === 422 && str_contains($w['error'], 'date de fin') && $posts() === 0);
+verifie('B2 : cpgDatePlausible (2026 oui, 0002 et 2019 non, vide oui)', cpgDatePlausible('2026-12-05') && !cpgDatePlausible('0002-02-01') && !cpgDatePlausible('2019-12-31') && cpgDatePlausible(null));
+// B12 : l'analyse avec une définition illisible dit la vraie panne, pas « connectez le compte ».
+$garde = $GLOBALS['rep']['GET ' . $C . '/builder'];
+$GLOBALS['rep']['GET ' . $C . '/builder'] = [503, ['description' => 'SERVICE_UNAVAILABLE']];
+$a = post('/dashboard/campagnes/analyse', ['brief' => ['type_code' => 'fetes']]);
+verifie('B12 : analyse, définition en 503 : 502 dit, pas de refus de compte', !$a['ok'] && empty($a['refus']) && http_response_code() === 502 && str_contains($a['error'], 'HTTP 503'), json_encode($a, JSON_UNESCAPED_UNICODE));
+$GLOBALS['rep']['GET ' . $C . '/builder'] = [404, ['description' => 'ORDER_NOT_FOUND']];
+verifie('B12 : analyse, jeton sans le magasin (ORDER_NOT_FOUND) : connecter', !empty(post('/dashboard/campagnes/analyse', ['brief' => ['type_code' => 'fetes']])['refus']));
+$GLOBALS['rep']['GET ' . $C . '/builder'] = $garde;
+// B13 : la photo, relecture de la campagne ratée : la panne dite, pas « ne se modifie pas d'ici ».
+$garde = $GLOBALS['rep']['GET ' . $C . '/14'];
+$GLOBALS['rep']['GET ' . $C . '/14'] = [500, ['description' => 'INTERNAL']];
+$i = post('/dashboard/campagnes/image', ['id' => 14, 'image' => $img]);
+verifie('B13 : photo, relecture en 500 : 502 dit, rien n’est envoyé', !$i['ok'] && http_response_code() === 502 && !str_contains($i['error'], 'ne se modifie pas') && $posts() === 0, json_encode($i, JSON_UNESCAPED_UNICODE));
+$GLOBALS['rep']['GET ' . $C . '/14'] = [404, ['description' => 'CAMPAIGN_NOT_FOUND']];
+$i = post('/dashboard/campagnes/image', ['id' => 14, 'image' => $img]);
+verifie('B13 : photo, campagne hors périmètre (404) : « ne se modifie pas d’ici »', !$i['ok'] && http_response_code() === 403 && str_contains($i['error'], 'ne se modifie pas'));
+$GLOBALS['rep']['GET ' . $C . '/14'] = $garde;
+// B2, B5, B6 (le navigateur) : lus dans le source.
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/campagnes.js');
+verifie('B2/B5 : une date ou une adresse de photo ne redessine plus tout l’assistant pendant la saisie', str_contains($js, 'function majDependances(st, ch)') && str_contains($js, "if (t.type === 'checkbox' || t.tagName === 'SELECT') { rendre(st); } else { majDependances(st, ch); }"));
+verifie('B2 : année de 2020 à cinq ans d’ici vérifiée dans le navigateur', str_contains($js, 'une année de 2020 à'));
+verifie('B6 : quitter l’assistant demande d’abord (Rester / Quitter sans enregistrer)', str_contains($js, 'function demanderQuitter(st)') && str_contains($js, 'data-act="quitter-oui"'));
+verifie('B14 : « aujourd’hui » des supports compté à Bruxelles', str_contains($js, "toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' })"));
+
 echo "\nLes supports\n";
 $GLOBALS['rep']['GET /shops/3/marketing-materials'] = [200, ['data' => [['id' => 1, 'title' => 'A', 'url' => 'https://x.be/a.pdf', 'primary_type' => 'flyer', 'publish_at' => '2026-11-01', 'shops' => [['email' => 'leurre@exemple.be', 'phone' => '+32']]], ['id' => 2, 'title' => 'B', 'publish_at' => '2026-12-01']]]];
 $GLOBALS['rep']['GET /marketing-material-types'] = [200, ['data' => [['code' => 'flyer', 'name' => 'Flyer']]]];

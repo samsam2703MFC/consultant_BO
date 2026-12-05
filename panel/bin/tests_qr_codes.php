@@ -91,5 +91,12 @@ foreach (['', 'abc', '0', '3 OR 1=1', '1234567'] as $mauvais) {
     http_response_code(200);
 }
 
+// Audit complet du 05/12/2026, part 8 (le navigateur) : lus dans le source de qrcodes.js et qrcodes.css.
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/qrcodes.js');
+verifie('B19 : « Lien copié » seulement si la copie a réussi ; sinon le lien sélectionné, à copier', str_contains($js, "ok = document.execCommand('copy') === true;") && str_contains($js, 'if (ok) { fait(); return; }') && str_contains($js, 'Copie refusée : copiez-le (Ctrl+C).'));
+verifie('B20 : l’échec d’un PNG précédent est retiré au suivant', str_contains($js, "st.err = null;\n    st.enCours = cle + '|' + format;") && str_contains($js, 'if (!blob) {'));
+verifie('D1 : pas de bouton primaire sur les trois cartes', !str_contains($js, 'btn--primary'));
+verifie('D3 : la carte à 12 px', str_contains((string) file_get_contents(__DIR__ . '/../public/dashboard/qrcodes.css'), 'border-radius: 12px; background: #fff; text-align: center;'));
+
 echo "QR codes : $ok vérifications passées" . ($ko ? ", $ko en échec" : '') . "\n";
 exit($ko ? 1 : 0);

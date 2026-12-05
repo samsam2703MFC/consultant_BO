@@ -198,6 +198,17 @@ function cpgDate($v): ?string
     return checkdate($m, $j, $a) ? $s : null;
 }
 
+/**
+ * Une date plausible pour une campagne : de 2020 à cinq ans d'ici (05/12/2026, audit complet, part 8, B2 : une année tapée
+ * à moitié au clavier, « 0002-02-01 », partait telle quelle).
+ */
+function cpgDatePlausible(?string $d): bool
+{
+    if ($d === null) { return true; }
+    $an = (int) substr($d, 0, 4);
+    return $an >= 2020 && $an <= (int) (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y') + 5;
+}
+
 /** Un nombre (ou null). */
 function cpgNombre($v): ?float
 {
@@ -376,6 +387,8 @@ function cpgCorps(array $b, array $def): array
     $a = ($b['ends_on'] ?? '') === '' || ($b['ends_on'] ?? null) === null ? null : cpgDate($b['ends_on']);
     if (($b['starts_on'] ?? '') !== '' && ($b['starts_on'] ?? null) !== null && $de === null) { return ['erreur' => 'la date de début n’est pas valable']; }
     if (($b['ends_on'] ?? '') !== '' && ($b['ends_on'] ?? null) !== null && $a === null) { return ['erreur' => 'la date de fin n’est pas valable']; }
+    if (!cpgDatePlausible($de)) { return ['erreur' => 'la date de début n’est pas valable (une année de 2020 à cinq ans d’ici)']; }
+    if (!cpgDatePlausible($a)) { return ['erreur' => 'la date de fin n’est pas valable (une année de 2020 à cinq ans d’ici)']; }
     if ($st !== 'draft' && ($de === null || $a === null)) { return ['erreur' => 'une campagne ' . mb_strtolower(CPG_STATUTS[$st]) . ' demande ses dates de début et de fin']; }
     if ($de !== null && $a !== null && $a < $de) { return ['erreur' => 'la date de fin précède la date de début']; }
     $brief = cpgBriefCorps($b['brief'] ?? [], $def);
@@ -559,7 +572,11 @@ function wr_campagnes_enregistrer(array $b, int $shop): array
 function wr_campagnes_analyse(array $b, int $shop): array
 {
     $bd = cpgBuilder($shop);
-    if ($bd === null) { return btqSansMagasin('les campagnes'); }
+    if ($bd === null) {
+        // La vraie raison, comme l'enregistrement (05/12/2026, audit complet, part 8, B12) : toute panne n'est pas « connectez-le ».
+        $r = btqMagasin('GET', cpgChemin($shop, '/builder'));
+        return $r === null ? btqSansMagasin('les campagnes') : btqEchec($r, 'l’analyse des ventes', 'les campagnes');
+    }
     $brief = cpgBriefCorps($b['brief'] ?? null, $bd['definition']);
     if ($brief === null || $brief === []) { return cpgErreur(422, 'Le brief n’est pas valable.'); }
     if (strlen((string) json_encode($brief)) > 240000) { return cpgErreur(413, 'Le brief est trop long.'); }
@@ -579,7 +596,12 @@ function wr_campagnes_image(array $b, int $shop): array
     if (!preg_match('#^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$#', $img)) { return cpgErreur(422, 'JPEG, PNG ou WebP seulement.'); }
     $r = btqMagasin('GET', cpgChemin($shop, '/' . $id));
     if ($r === null) { return btqSansMagasin('les campagnes'); }
-    $c = btqOk($r) ? (cpgDonnees($r['corps'])['campaign'] ?? null) : null;
+    // Une relecture ratée (délai, 5xx) n'est pas « ne se modifie pas d'ici » (05/12/2026, audit complet, part 8, B13).
+    if (!btqOk($r)) {
+        if ((int) ($r['code'] ?? 0) === 404 && strtoupper(pclTexte($r['corps']['description'] ?? '')) !== 'ORDER_NOT_FOUND') { return cpgErreur(403, 'Cette campagne ne se modifie pas d’ici.'); }
+        return btqEchec($r, 'la campagne', 'les campagnes');
+    }
+    $c = cpgDonnees($r['corps'])['campaign'] ?? null;
     if (!is_array($c) || !cpgCampagneDe($c, $shop)['modifiable']) { return cpgErreur(403, 'Cette campagne ne se modifie pas d’ici.'); }
     $w = btqMagasin('POST', cpgChemin($shop, '/' . $id . '/images'), ['image' => $img], 60);
     if ($w === null) { return btqSansMagasin('les campagnes'); }

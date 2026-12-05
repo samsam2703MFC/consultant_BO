@@ -46,10 +46,11 @@
 .cm-tab .s{font-size:11px;color:var(--color-text-muted)}
 .cm-tab .n{font-variant-numeric:tabular-nums;white-space:nowrap}
 .cm-tab .act{text-align:right;white-space:nowrap}
-.cm-et{display:inline-block;min-width:92px;text-align:center;border-radius:6px;padding:3px 8px;font-size:11px;white-space:nowrap}
-.cm-et.brouillon{background:var(--chip);color:var(--muted-2)}
-.cm-et.pret{background:rgba(74,100,120,.12);color:#4A6478} /* « prête » (§7.13), plus le bordeaux */
-.cm-et.imprime{background:rgba(63,122,82,.12);color:var(--green)}
+/* Les états en couleur de texte, sans fond (05/12/2026, audit complet, part 8, D4). */
+.cm-et{display:inline-block;font-size:11px;white-space:nowrap}
+.cm-et.brouillon{color:var(--muted-2)}
+.cm-et.pret{color:#4A6478} /* « prête » (§7.13), plus le bordeaux */
+.cm-et.imprime{color:var(--green)}
 
 /* L'assistant : les quatre étapes */
 .cm-et4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
@@ -567,7 +568,7 @@
 .cm-et5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .cm-st.verrou .no{background:var(--chip);color:#7a736a}
 .cm-st.verrou .no svg{width:11px;height:11px}
-.cm-et.vif{background:var(--prize-soft);color:var(--prize-ink)} /* « À regarder » : à vérifier (§7.9) */
+.cm-et.vif{color:var(--prize-ink)} /* « À regarder » : à vérifier (§7.9) */
 .cm-recu{display:grid;grid-template-columns:auto minmax(0,1fr) 300px;gap:22px;align-items:center;background:var(--color-surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:14px}
 .cm-recu__pages{display:flex;gap:6px}
 .cm-recu__txt h3{font:400 18px/1.25 var(--font-display);margin:8px 0 4px}
@@ -1193,3 +1194,6 @@ button.cm-pas{cursor:pointer}
 .cat-list--desc .cat-row>.cat-desc{grid-column:2 / 5;grid-row:2;align-self:start;margin-top:calc(var(--u) * .5mm);min-width:0}
 .cat-list--desc .cat-row>.cat-name,.cat-list--desc .cat-row>.cat-facts,.cat-list--desc .cat-row>i,.cat-list--desc .cat-row>.cat-prices{grid-row:1;align-self:end}
 .cat-head-grande.cat-inner--liste .cat-list--desc .cat-row>.cat-desc{grid-column:2 / 4}
+/* La question avant Supprimer, Adapter, Nouveau lien, dans la page (05/12/2026, audit complet, part 8, D5). */
+.cm-conf{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.cm-conf-b{display:inline-flex;gap:8px;margin-left:auto}

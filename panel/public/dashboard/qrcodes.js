@@ -30,7 +30,7 @@
     { cle: 'avis', titre: 'Avis Google', affiche: 'Laissez-nous un avis', fichier: 'avis' },
   ];
 
-  const st = { shop: null, api: '../api/cockpit', el: null, d: null, err: null, lu: null, copie: null, enCours: null };
+  const st = { shop: null, api: '../api/cockpit', el: null, d: null, err: null, lu: null, copie: null, copieKo: null, enCours: null };
 
   function lire(p) {
     return fetch(st.api + p, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
@@ -114,11 +114,14 @@
   async function telecharger(cle, format) {
     const carte = CARTES.find(x => x.cle === cle), url = lien(cle);
     if (!carte || !url || st.enCours) { return; }
+    // L'échec d'un PNG précédent ne reste pas affiché (05/12/2026, audit complet, part 8, B20).
+    st.err = null;
     st.enCours = cle + '|' + format; rendre();
     try {
       if (!(await qrPret())) { throw new Error('le générateur de QR n’a pas été chargé'); }
       const c = await canevas(carte, url, format);
       const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+      if (!blob) { throw new Error('le navigateur n’a pas produit l’image'); }
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nomFichier(carte, format);
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -128,16 +131,22 @@
   }
   function copier(cle) {
     const url = lien(cle); if (!url) { return; }
-    const fait = () => { st.copie = cle; rendre(); setTimeout(() => { if (st.copie === cle) { st.copie = null; rendre(); } }, 2000); };
-    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(fait, () => copierVieux(url, fait)); }
-    else { copierVieux(url, fait); }
+    const fait = () => { st.copie = cle; st.copieKo = null; rendre(); setTimeout(() => { if (st.copie === cle) { st.copie = null; rendre(); } }, 2000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(fait, () => copierVieux(url, fait, cle)); }
+    else { copierVieux(url, fait, cle); }
   }
-  /** Sans l'accès au presse-papiers (page en http) : un champ caché, sélectionné. */
-  function copierVieux(url, fait) {
+  /** Sans l'accès au presse-papiers (page en http) : un champ caché, sélectionné. La copie refusée se dit : le lien est
+   *  montré sélectionné dans la carte, à copier soi-même (05/12/2026, audit complet, part 8, B19). */
+  function copierVieux(url, fait, cle) {
     const t = document.createElement('textarea'); t.value = url; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
     document.body.appendChild(t); t.select();
-    try { document.execCommand('copy'); fait(); } catch (e) { /* refusé : le lien reste lisible sur la carte */ }
+    let ok = false;
+    try { ok = document.execCommand('copy') === true; } catch (e) { ok = false; }
     t.remove();
+    if (ok) { fait(); return; }
+    st.copie = null; st.copieKo = cle; rendre();
+    const champ = st.el && st.el.querySelector('[data-qrm-champ]');
+    if (champ) { champ.focus(); champ.select(); }
   }
 
   /* --- la page ------------------------------------------------------------------------------------------------------ */
@@ -163,8 +172,9 @@
     return `<div class="qrm-carte"><h2>${carte.titre}</h2><div class="qrm-sous">${esc(sous(carte.cle))}</div>
       <div class="qrm-qr">${qr}</div>
       <a class="qrm-url" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(url)}">${esc(court(url))}</a>
-      <div class="qrm-acts">${bouton('legende', 'PNG avec légende', ' btn--primary')}${bouton('seul', 'PNG QR seul', '')}</div>
-      <button type="button" class="qrm-copier" data-qrm-copier="${carte.cle}">${st.copie === carte.cle ? 'Lien copié' : 'Copier le lien'}</button></div>`;
+      <div class="qrm-acts">${bouton('legende', 'PNG avec légende', '')}${bouton('seul', 'PNG QR seul', '')}</div>
+      ${st.copieKo === carte.cle ? `<div class="qrm-copie-ko"><input type="text" class="qrm-champ" readonly value="${esc(url)}" data-qrm-champ aria-label="Lien ${esc(carte.titre)}"><span>Copie refusée : copiez-le (Ctrl+C).</span></div>`
+        : `<button type="button" class="qrm-copier" data-qrm-copier="${carte.cle}">${st.copie === carte.cle ? 'Lien copié' : 'Copier le lien'}</button>`}</div>`;
   }
   function rendre() {
     const el = st.el; if (!el) { return; }
@@ -190,7 +200,7 @@
     racine(shop, o) {
       if (o && o.apiBase) { st.api = o.apiBase; }
       if (!st.el) { st.el = document.createElement('div'); st.el.className = 'qrm'; brancher(st.el); }
-      if (st.shop !== String(shop)) { st.shop = String(shop); st.d = null; st.err = null; st.copie = null; }
+      if (st.shop !== String(shop)) { st.shop = String(shop); st.d = null; st.err = null; st.copie = null; st.copieKo = null; }
       if (st.lu !== st.shop) { charger(); } else { rendre(); }
       return st.el;
     },

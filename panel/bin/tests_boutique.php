@@ -250,6 +250,37 @@ verifie('e-mail de test en échec : dit quoi vérifier', str_contains(post('/das
 $GLOBALS['rep']['POST ' . P . 'webshop-mail-settings'] = $ok200(['sent' => true]);
 verifie('e-mail de test : envoyé', (post('/dashboard/boutique/mail/test', [])['ok'] ?? false));
 
+echo "Audit complet du 05/12/2026, part 8\n";
+// B9 : « Enregistré dans TF Buddy : … », le même accord pour chaque bloc.
+$GLOBALS['rep']['PUT ' . P . 'webshop-settings'] = $ok200(['settings' => []]);
+$r = post('/dashboard/boutique/mode', ['mode' => 'delivery'] + $B);
+verifie('B9 : « Enregistré dans TF Buddy : la livraison. »', ($r['texte'] ?? '') === 'Enregistré dans TF Buddy : la livraison.', json_encode($r, JSON_UNESCAPED_UNICODE));
+$r = post('/dashboard/boutique/exceptions', ['exceptions' => $X]);
+verifie('B9 : « Enregistré dans TF Buddy : les exceptions par date. »', ($r['texte'] ?? '') === 'Enregistré dans TF Buddy : les exceptions par date.');
+// B11 : l'e-mail de test sans réponse : issue incertaine, pas « n'est pas parti ».
+$GLOBALS['rep']['POST ' . P . 'webshop-mail-settings'] = [0, null];
+$r = post('/dashboard/boutique/mail/test', []);
+verifie('B11 : e-mail de test sans réponse : « issue incertaine, relisez », 504, un seul envoi', !empty($r['incertain']) && str_contains($r['error'] ?? '', 'issue incertaine') && !str_contains($r['error'], 'n’est pas parti') && http_response_code() === 504
+    && count(array_filter($GLOBALS['envois'], static fn ($e) => $e[1] === 'POST')) === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
+$GLOBALS['rep']['POST ' . P . 'webshop-mail-settings'] = [502, null];
+verifie('B11 : e-mail de test refusé (502) : toujours « quoi vérifier »', str_contains(post('/dashboard/boutique/mail/test', [])['error'] ?? '', 'SMTP'));
+// B21 : un pourcentage vide vaut 0, comme le minimum.
+[$c21, $e21] = btqCorpsRemises(array_map(static fn ($j) => ['jour' => $j, 'pourcent' => $j === 1 ? '' : ($j === 2 ? null : '5'), 'minimum' => ''], range(1, 7)));
+verifie('B21 : pourcentage vide ou absent → 0 (pas de réduction ce jour)', $e21 === null && is_array($c21), (string) $e21);
+$par = is_array($c21) ? array_column($c21['discounts'] ?? $c21, null, 'weekday') : [];
+verifie('B21 : lundi et mardi à 0 %, les autres à 5 %', ($par[1]['discount_percent'] ?? null) === 0.0 && ($par[2]['discount_percent'] ?? null) === 0.0 && ($par[3]['discount_percent'] ?? null) === 5.0, json_encode($c21));
+[, $e21] = btqCorpsRemises([['jour' => 1, 'pourcent' => 'abc', 'minimum' => '']]);
+verifie('B21 : un pourcentage illisible reste refusé', $e21 !== null);
+// B7, B8, B14, B16, D1, A5, A8 (le navigateur) : lus dans le source.
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/boutique.js');
+verifie('B7 : un rendu venu du dashboard reporte d’abord la saisie (rendre(!neuf))', str_contains($js, 'rendre(!neuf); charger(false);'));
+verifie('B8 : le brouillon gardé passe le refus du compte et la reconnexion', str_contains($js, 'st.Bgarde = st.B; st.B = null;') && str_contains($js, 'st.B = d && d.ok && st.Bgarde ? st.Bgarde : brouillon(d)'));
+verifie('B14 : aujourd’hui compté à Bruxelles, plus en UTC', str_contains($js, "timeZone: 'Europe/Brussels'") && !str_contains($js, 'new Date().toISOString().slice(0, 10)'));
+verifie('B16 : plus de « part chiffré » (cockpit en http)', !str_contains($js, 'part chiffré') && str_contains($js, 'Le mot de passe est envoyé à TF Buddy'));
+verifie('D1 : les enregistrements de bloc en bouton secondaire', !str_contains($js, 'btn btn--primary btn--sm${occ'));
+verifie('A5 : « Relire » demande d’abord quand la saisie diffère', str_contains($js, 'function demanderRelire()') && str_contains($js, 'data-act="relire-oui"'));
+verifie('A8 : pas de date passée proposée aux exceptions', str_contains($js, 'min="${esc(e.date && e.date < aujBxl() ? e.date : aujBxl())}"'));
+
 verifie('Stripe : connecter sans confirmer le vendeur → 400, rien d’envoyé', isset(post('/dashboard/boutique/stripe', ['action' => 'connecter', 'confirme' => 'true'])['error']) && $GLOBALS['envois'] === []);
 $GLOBALS['rep']['POST ' . P . 'webshop-stripe/onboarding'] = $ok200(['url' => 'https://connect.stripe.com/setup/e/acct_fictif/x']);
 $r = post('/dashboard/boutique/stripe', ['action' => 'connecter', 'confirme' => true]);
