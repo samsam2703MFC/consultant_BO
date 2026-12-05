@@ -845,4 +845,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     n'envoie, ne relance et ne convertit jamais rien. Il ne lit ni e-mail, ni téléphone, ni texte de message.
   - **L'horloge démarre seule** : `bin/boite_cron.sh` pose le jeton `boiteJeton` s'il manque. Avant cela, l'horloge
     s'arrêtait sans jeton, et le jeton ne naissait qu'avec un magasin (le 05/12/2026 : `allumes: 0`, `horloge: null`).
+- **« ↻ Relire » relit tout** (05/12/2026, Sam : « dans le refresh du dashboard faire un reload de tout le dashboard, de
+  toutes les sections de l'opérationnel », « parfait qu'il relise les photos aussi » ; `docs/maquettes/relire-tout`) : le
+  bouton passe par `relireTout` (`public/dashboard/dashboard.js`). Une fois par minute au plus, les lectures de la page
+  partent avec `rafraichir=1` (`avecNeuf` : ni la réponse gardée par `_cache`, ni celle du Résultat du jour), sauf les
+  longues séries (`NEUF_SAUF` : 30 mois de ventes, frise, seuils, note Google) ; sur l'Opérationnel les photos du contrôle
+  qualité se relisent (`cqRelire`, liens neufs) ; ce que les autres pages ont en mémoire est marqué « à relire »
+  (`S.vieux`) et se relit à leur ouverture, sans vider l'écran. La relecture automatique (deux minutes) ne change pas ;
+  les modules qui lisent eux-mêmes gardent leur « Relire ». Une lecture ajoutée à une page suit la règle si elle passe par
+  `lireAux`. Tests : `php panel/bin/tests_relire_tout.php` ; les gestes : `node docs/maquettes/relire-tout/mesurer.cjs`.
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).
