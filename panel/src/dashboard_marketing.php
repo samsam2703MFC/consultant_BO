@@ -247,7 +247,7 @@ function dsAdresseSocial(): string
 function dsRoute(string $method, string $path): ?array
 {
     if ($path !== '/dashboard/social/ouvrir') { return null; }
-    if ($method !== 'POST') { http_response_code(405); header('Allow: POST'); return ['error' => 'méthode non admise : l’espace s’ouvre par un POST']; }
+    if ($method !== 'POST') { http_response_code(405); header('Allow: POST'); return ['error' => 'le dashboard a été mis à jour, rechargez la page (F5)']; }
     [$shop, $err] = cmBoutique();
     if ($err !== null) { return ['error' => $err['error']['message'] ?? 'magasin']; }
     $page = in_array((string) ($_GET['page'] ?? ''), DS_PAGES, true) ? (string) $_GET['page'] : 'calendrier';

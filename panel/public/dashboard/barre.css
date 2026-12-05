@@ -62,3 +62,15 @@
 .bar-vide p { margin: 0; }
 @media (max-width: 1300px) { .bar-b span { display: none; } .bar-b { padding: 0 10px; } }
 @media print { .bar, .bar-pan { display: none; } }
+/* « Une nouvelle version du dashboard est en ligne » (05/12/2026, version.js) : un rectangle blanc en bas de l'écran, du
+ * texte et « Recharger » ; aussi au téléphone. Pas de badge, pas d'ombre, aucune couleur neuve. */
+.ver-maj { position: fixed; z-index: 70; left: 50%; bottom: 16px; transform: translateX(-50%); box-sizing: border-box;
+  max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; background: #fff;
+  border: 1px solid var(--line); border-radius: 8px; font-size: 13px; color: var(--ink); }
+.ver-x { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 18px; line-height: 1; padding: 2px 6px; cursor: pointer; }
+.ver-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ver-maj span { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 760px) {
+  /* Au téléphone : toute la largeur, au-dessus de la barre d'onglets du bas. */
+  .ver-maj { left: 12px; right: 12px; transform: none; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}

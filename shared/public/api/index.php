@@ -185,6 +185,7 @@ require __DIR__ . '/../../../panel/src/revue_soir.php';         // la revue du s
 require __DIR__ . '/../../../panel/src/catalogues_magasin.php'; // Mon catalogue du dashboard magasin, relayé au Marketing (14/11/2026)
 require __DIR__ . '/../../../panel/src/offres_client.php';     // Vendre › Offres : les offres de prix aux clients, par l'API de TF Buddy (15/11/2026)
 require __DIR__ . '/../../../panel/src/dashboard_marketing.php'; // Marketing › Mon marketing : le hub du marketing d'un magasin (15/11/2026)
+require __DIR__ . '/../../../panel/src/dashboard_version.php';  // La version du dashboard : l'empreinte de son code, pour proposer de recharger (05/12/2026)
 require __DIR__ . '/../../../panel/src/qr_magasin.php';        // Marketing › QR codes : le webshop, Maps et l'avis Google du magasin (03/12/2026)
 require __DIR__ . '/../../../panel/src/offres_newsletter.php';  // Vendre › Offres › Newsletter : le module newsletter, au rôle du magasin (15/11/2026)
 require __DIR__ . '/../../../panel/src/boite_mail.php';         // Boîte mail du magasin : IMAP/SMTP de sa boîte OVH, modèles, messages automatiques (15/11/2026)
@@ -518,6 +519,8 @@ function route(string $method, string $path): mixed
     if (($c = dmRoute($method, $path)) !== null) { return $c; }
     // Dashboard › Réseaux sociaux (15/11/2026) : l'espace boutique du Marketing, ouvert pour le magasin de la session.
     if (($c = dsRoute($method, $path)) !== null) { return $c; }
+    // La version du dashboard (05/12/2026) : l'empreinte de son code ; un onglet ancien propose de recharger (panel/src/dashboard_version.php).
+    if (($c = dverRoute($method, $path)) !== null) { return $c; }
     // Dashboard › Boîte mail (15/11/2026) : la boîte du magasin, verrouillée par son propre mot de passe (src/franchise/boite_mail.php).
     if (($c = bmRoute($method, $path)) !== null) { return $c; }
     // Vendre › Analyse (15/11/2026) : les lectures propres aux pages Analyse (src/franchise/dashboard_analyse.php).
