@@ -621,8 +621,29 @@ function tr_btq_conso(array $in): array {
     return ['budget' => tr_btq_budget($client, $boutique)];
 }
 
-/** Le budget du mois de la boutique, montré (avant une rédaction de « Avec Trooper », par exemple). */
+/** Le budget du mois de la boutique, montré (avant une rédaction de « Avec Trooper », par exemple). `detail` : par usage. */
 function tr_btq_budget_op(array $in): array {
     [$client, $boutique] = tr_btq_qui($in);
-    return ['budget' => tr_btq_budget($client, $boutique)];
+    $b = tr_btq_budget($client, $boutique);
+    if (!empty($in['detail'])) $b['detail'] = tr_btq_budget_detail($client, $boutique);
+    return ['budget' => $b];
+}
+
+/** La référence d'une question posée aux agents dans le dashboard du magasin (l'Assistant IA, 05/12/2026) : « assistant:… ». */
+const TR_BTQ_REF_QUESTION = 'assistant:';
+
+/**
+ * Ce que le mois a coûté à la boutique, par usage, en euros MONTRÉS (coût réel × coefficient, jamais le réel) : les
+ * questions posées aux agents dans le dashboard (dépenses déclarées dont la référence commence par « assistant: »), les
+ * textes (les conversations du community manager et la rédaction de « Avec Trooper »), la publicité des posts.
+ */
+function tr_btq_budget_detail(string $client, string $boutique): array {
+    $coef = tr_btq_reglages($client)['coef'];
+    $depuis = date('Y-m-01 00:00:00');
+    $ia = tr_btq_depenses_declarees($client, $boutique, $depuis, 'ia');
+    $pub = tr_btq_depenses_declarees($client, $boutique, $depuis, 'pub');
+    $questions = round((float) tr_val("SELECT COALESCE(SUM(reel), 0) FROM ai_tro_btq_depenses WHERE client = ? AND boutique = ? AND statut = 'engage' AND genre = 'ia' AND cree >= ? AND ref LIKE ?",
+        [$client, $boutique, $depuis, TR_BTQ_REF_QUESTION . '%']), 4);
+    $textes = max(0.0, tr_btq_depense($client, $boutique, $depuis) - $pub - $questions);   // conversations + rédaction déclarée
+    return ['questions' => round($questions * $coef, 2), 'textes' => round($textes * $coef, 2), 'pub' => round($pub * $coef, 2)];
 }

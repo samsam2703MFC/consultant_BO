@@ -523,7 +523,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   - **Frais, Réglages, Boutique, Assistance** : Trésorerie › Frais lit `/shops/{s}/costs` comme le panel, modifie, supprime,
     copie du mois précédent ; mois à venir, jour du mois. Le complément des modèles d'e-mail garde sa mise en forme (liste
     blanche `rglHtmlSur`). `btqBonMagasin` partout dans Boutique et Campagnes. Assistance : Word, Excel, texte, ZIP (type
-    lu dans les octets) et l'onglet Base de connaissance (`?as=savoir`).
+    lu dans les octets). L'onglet Base de connaissance (`?as=savoir`), ajouté ce jour-là, est retiré le 05/12/2026 (voir
+    « Assistance sans la Base de connaissance »).
   - **Frais, la structure de marque** (05/12/2026, Sam ; `shared/src/frais_structure.php`, cockpit : Vérification › Frais
     fixes, `consultant/src/frais_fixes.php`) : quand la marque a publié ses postes, Trésorerie › Frais devient un
     formulaire (`DashFrais.structure`, `frStructure`) : un montant par poste et par mois, la TVA du poste lue (jamais
@@ -584,8 +585,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   - **Le téléphone, variante A** (04/12/2026, Sam : « fait comme tu recommandes » ; `docs/maquettes/telephone-pwa/`, section
     « Code ») : au téléphone on lit, à l'ordinateur on écrit, sauf « Payer par carte » et « Déposer » au coffre (la photo d'un
     document ; Sam, 05/12/2026 : exception gardée). Le rond « Plus » (☰, `mbPlus`,
-    dashboard.js) ouvre Commandes, Tournées, Bureaux, Produits, Boutique en ligne, Redevances, Base de connaissance et
-    Demande au bureau, avec un mot en couleur, sans badge (`railCompte`, `/dashboard/barre/alertes`). Produits (Tarifs, En
+    dashboard.js) ouvre Commandes, Tournées, Bureaux, Produits, Boutique en ligne, Redevances et Demande au bureau (la Base
+    de connaissance en est retirée le 05/12/2026), avec un mot en couleur, sans badge (`railCompte`, `/dashboard/barre/alertes`). Produits (Tarifs, En
     caisse) et la Boutique sont en lecture (`lecture: true`) ; Redevances en trois colonnes avec le PDF et « Payer par
     carte » (`mobile: true`), relue au retour. Rien ne change à l'ordinateur ni au serveur ; B, Réglages et `?abo=retour`
     restent à l'ordinateur. Captures `code-A-*.png`.
@@ -753,6 +754,42 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Pas encore : l'humeur et la phrase de l'agent n'en tiennent pas compte, et l'agent qui répond en conversation ne
   reçoit pas son rapport. Tests `php panel/bin/tests_assistant_rapports.php` ; banc sur les réponses réelles et captures :
   `rapports-banc.php`, `capturer-rapports.cjs`, `rapport-*.png`.
+  **Le budget IA du magasin** (05/12/2026, Sam : « mettre la jauge de token disponible (500 euros) par magasins » ; maquette
+  `docs/maquettes/assistant-jauge-budget` validée : les questions aux agents comptent, à zéro la question est fermée
+  jusqu'au 1ᵉʳ, la jauge dans l'en-tête « Votre équipe aujourd'hui ») : c'est le budget de la boutique chez Troop
+  (`trooper/src/boutiques.php` : montré 500 €, le même que « Créer un post » — la boutique porte le numéro du magasin),
+  lu et compté de serveur à serveur (`agtBudget`, `agtConso`, ops `budget` et `conso` de `boutique.php`) ; le magasin le
+  LIT, il ne le règle pas, et ni le coefficient ni le coût réel ne sortent (`agtBudgetDe`). `GET
+  /assistant/magasin/budget?shop=` → `{lu, mois, moisNom, budget, depense, reste, pct, epuise, revient, detail}` ;
+  `POST /assistant/magasin` compte chaque question APRÈS l'avoir gardée (réf. `assistant:<n° de la question>`, une fois ;
+  une question tombée en erreur après l'appel au modèle compte aussi) et rend `budget` ; épuisé : 402
+  `BUDGET_IA_EPUISE` sans appel au modèle. Troop muet : pas de jauge, la question passe. À l'écran (`iaJauge`) : une
+  barre fine et « reste 412 € sur 500 € », le montant en or à 20 % ou moins, « Budget IA de décembre épuisé » en
+  bordeaux ; le détail (questions, posts écrits, publicité) dans une bulle au survol et au focus ; épuisé, la question
+  et les questions toutes prêtes sont fermées, les agents, leurs « à faire », leurs rapports et Mes modèles (sans
+  modèle d'IA) restent. Pas de jauge sous 900 px (la fermeture tient). Gestes au banc : `node
+  docs/maquettes/assistant-jauge-budget/capturer-code.cjs <banc>`, captures `code-*.png`.
+  **Une question sans réponse part au bureau, si le franchisé le veut** (05/12/2026, Sam : « s'il n'y a pas de réponse à
+  la question, demander s'il faut la transmettre au helpdesk ; si oui utiliser l'API en place » ; maquette
+  `docs/maquettes/assistant-sans-reponse-helpdesk` validée : « ok », « oui déduire ») : `src/assistant_bureau.php`.
+  L'agent le dit lui-même (`sansReponse`, dernier champ d'`amSchema` ; la consigne est dans `AIA_CONSIGNES`) ; l'écran
+  propose alors « Oui, transmettre au bureau · Non merci » sous la réponse (Bilan et Conversation), et aussi sous une
+  question tombée en erreur (pas sous un refus de budget). Il n'envoie jamais seul. `POST
+  /assistant/magasin/transmettre {shop, question}` (par `ecrireTfb`) : la question GARDÉE du magasin est relue au
+  serveur — aucun texte ne vient du navigateur — et part par l'écriture de « Nouvelle demande »
+  (`wr_assistance_demande` : le helpdesk du cockpit, une seule voie vers le bureau). Le sujet se déduit de l'agent
+  (`AGB_DOMAINES` : community manager → Réseaux sociaux ; vente, marketing → Ventes ; production, acheteur → Produit ;
+  assistant technique → Application ; financier, assistant de direction → Stratégie ; les autres → Activités
+  opérationnelles). Jamais deux fois : la question est réservée avant l'envoi (`panel_aia_question.transmis_ref`,
+  `transmis_le`, ajoutées au premier appel), un refus net la libère, une issue incertaine la laisse réservée (409
+  ensuite : « regardez dans Assistance › Mes demandes »). Après : la référence en vert, « Voir mes demandes › ».
+  Tests : `php panel/bin/tests_assistant_bureau.php` ; gestes au banc (la vraie route, le vrai helpdesk simulé) :
+  `node docs/maquettes/assistant-sans-reponse-helpdesk/capturer-code.cjs <banc>`.
+  **Assistance sans la Base de connaissance** (05/12/2026, Sam : « retirer cette page, n'a plus lieu d'être », « rien ne
+  la remplace » ; `docs/maquettes/assistance-sans-base-connaissance`) : l'onglet, son écran, son entrée au rond « Plus »
+  et dans « Aller à une page… » sont retirés ; `?as=savoir` ouvre Mes demandes. `GET /dashboard/assistance/savoir`
+  répond une liste vide (`retire: true`) sans lire TF Buddy, pour un onglet du navigateur pas rechargé : **à retirer à
+  la livraison suivante**. Rien n'est effacé dans TF Buddy.
   Tests : `php panel/bin/tests_assistant_agents.php`,
   `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
   montrent l'écran d'avant : à retourner.
