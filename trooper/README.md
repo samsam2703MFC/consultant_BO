@@ -90,6 +90,10 @@ Toutes se règlent dans la roue → Clé API (ou Dépôts et API pour GitHub), e
   office (ventes, exploitation, production, réseau, visites, marketing,
   fidélité, formation, qualité, tablettes…). Fermés : le coffre-fort, les accès,
   l'administration et les routes qui lancent un travail (cron, sync, envoi…).
+  Depuis le 04/12/2026, Troop s'y présente avec un jeton réservé (`trooper_jeton_service` d'`erp_cles`, tiré sur le
+  serveur par `php shared/bin/trooper_jeton.php`) : il n'est ni le siège ni un magasin, n'ouvre que les lectures,
+  l'aperçu des rapports et la Formation (jamais les tablettes), et ne reçoit aucun lien qui connecte quelqu'un ou
+  permet d'écrire.
 - **La Formation, en lecture et en écriture** ; une suppression attend la
   confirmation du PDG dans Questions.
 - **Le module Marketing et le site public Landing**, en lecture.
@@ -103,10 +107,54 @@ Toutes se règlent dans la roue → Clé API (ou Dépôts et API pour GitHub), e
   néerlandais refuse un post sans texte néerlandais. Il prépare aussi une
   **affiche A4** : l'aperçu s'affiche dans la réponse, avec « Télécharger le PDF
   (A4) » ; rien n'est imprimé ni envoyé.
+- **Les modèles de « Créer un post »** (04/12/2026) : Troop peut préparer un post à partir d'un modèle du module
+  Social (produit, remise, offre, dates, phrase, photo…) pour les Pages des magasins : le module écrit le texte et
+  dessine le visuel, un par magasin (son prix, sa langue). En essai, les textes et les visuels reviennent à Troop et rien
+  n'est créé. Le post ne part qu'après la confirmation du PDG.
+- **Les liens Instagram et Facebook qu'on lui partage** (04/12/2026) : un lien collé dans la question (instagram.com,
+  facebook.com, m.facebook.com, fb.watch, fb.com) va tout de suite au community manager ; le module Social lit le post
+  (réseau, genre, auteur, texte) et en donne une analyse (sujet, ton, mise en page, idée). Troop ne recopie jamais le
+  texte ni l'image de l'autre compte ; sur demande, il propose un post à la manière de L'Atelier By. Un lien d'un autre
+  site est refusé avant tout appel.
+- **La recette d'un produit, pour un nombre de pièces** (04/12/2026, outil `recette_produit`) : le produit par son nom
+  ou son numéro, un nombre de pièces, un magasin. Les quantités sont multipliées sur le serveur (pièces ÷ rendement),
+  sous-recettes comprises ; Troop rend aussi les étapes (« aucune étape » quand l'ERP n'en a pas, jamais inventées), les
+  allergènes et, au siège seulement, le coût matière. Plusieurs produits portent le nom : il les liste avec leurs
+  numéros ; aucun : il le dit. La fonction « Recettes des produits » est hors des profils par défaut : le PDG l'ouvre au
+  back office → Accès.
+- **Le suivi des offres des magasins** (04/12/2026) : le Spécialiste vente lit, magasin par magasin, le suivi des offres
+  du dashboard (Vendre › Offres) : le mode, ce qui est à valider, à appeler, les relances, les offres suivies et
+  converties sur 30 jours, et celles qui attendent le magasin — sans texte ni contact du client, en lecture seule.
 - **Les visuels** : Troop part d'un modèle éprouvé (annonce 4:5, annonce A4,
   produit 4:5), regarde son propre rendu et le corrige (3 essais au plus) avant de
   le proposer ; les photos viennent du site de la marque et de la **Médiathèque de
   l'ERP**, en lecture seulement.
+
+## Troop hors de sa page (04/12/2026)
+
+- **Le Formateur, dans les manuels et les vidéos** : une bulle du poste Formateur dans le catalogue des manuels
+  (Médiathèque et Manuel opératoire), à droite de la vidéo dans le lecteur du dashboard des magasins, et dans l'onglet
+  Manuel › Manuel opératoire de la tablette (en français ou en néerlandais, la langue de la tablette). Il sait où l'on
+  est (la page, la vidéo, l'étape) et répond en 1 à 3 phrases, avec 2 ou 3 suites proposées et des liens du catalogue
+  seulement ; il lit le contenu des manuels et cherche dans les vidéos, sans rien inventer. Il écrit, il ne parle pas :
+  le micro de la bulle est la dictée du navigateur.
+  - *Qui* : toujours une vraie connexion — le téléphone et le mot de passe de l'ERP, demandés dans la bulle, ou la
+    session du siège. Sur la tablette partagée, c'est la tablette qui parle : la bulle demande une fois le code PIN du
+    magasin ; la conversation est oubliée après 10 minutes sans toucher l'écran.
+  - *Combien* : son budget à lui, 0,50 € par personne et par jour, 0,50 € par tablette et par jour, 5 € par jour pour
+    tout le réseau hors PDG (back office → Budget → « Le Formateur des manuels »). Le reste de Troop ne s'ouvre pas avec lui.
+  - *Ce qu'il montre hors du siège* : le contenu des manuels seulement (documents, fiches, procédures, référentiel,
+    recherche, Médiathèque) ; les examens, le suivi des personnes, les équipes et les tablettes restent au siège.
+- **L'équipe des agents dans l'Assistant IA du dashboard** : le dashboard d'un magasin demande à Troop, de serveur à
+  serveur, les postes actifs avec leur humeur pour ce magasin (sinon celle du réseau, dite comme telle), leur phrase et
+  leurs questions, et le poste qu'une question regarde. Lecture de la mesure gardée : ni mesure, ni Claude. L'agent
+  parle à UN magasin : jamais « chaque magasin », jamais le nom ni le chiffre d'une autre boutique.
+- **Le community manager des boutiques** : dans « Créer un post » du module Social, la boutique connectée voit le
+  community manager de Troop avec son humeur, lui parle (écrit ou voix, 80 phrases dites ou dictées par boutique et par
+  jour) et reçoit ses propositions de posts ; le module Social les vérifie et les programme. Le budget montré à la
+  boutique est de 500 € par mois (100 € réels : coefficient 5) ; il couvre ses conversations, la pub de ses posts et les
+  textes de « Avec Trooper ». Pour la pub, Troop propose trois budgets : Sans pub, Coup de pouce (3 jours, 8 km), Temps
+  fort (7 jours, 15 km). Le back office (Budget) voit le montré et le réel, et la colonne « Dont pub ».
 
 ## La voix et la dictée
 
@@ -154,10 +202,17 @@ public/trooper/api/*.php                     parler (flux), etat, questions, reg
                                              voix, ecoute, credit, salut, connexion, affiche (aperçu PNG, PDF A4)
 visuel/modeles/*.svg               les modèles des visuels (annonce 4:5, annonce A4, produit 4:5)
 src/*.php                          base, schéma, caractère, Claude, dépôts, outils, boucle, missions, voix, SMS, crédit
+src/formateur.php, public/trooper/api/formateur.php, public/trooper/formateur/formateur.js, .css
+                                   le Formateur des manuels et des vidéos (un composant, monté par chaque écran)
+src/boutiques.php, src/equipe_boutique.php, public/trooper/api/boutique.php
+                                   le community manager des boutiques et l'équipe d'une boutique (de serveur à serveur)
+src/recettes.php                   la recette d'un produit pour un nombre de pièces
 bin/worker.php                     un sous-agent (ligne de commande)
 tests/e2e_trooper.php              le test de bout en bout (faux serveur Claude, SQLite, vrais processus)
 tests/e2e_cockpit.php              le mode cockpit (base MySQL de test)
 tests/recettes.php                 la recette d'un produit pour un nombre de pièces (faux ERP, faux cockpit)
+tests/formateur.php                le Formateur (faux Claude)
+tests/boutiques.php, tests/equipe_boutique.php   le community manager des boutiques, l'équipe d'une boutique
 ```
 
 ## Vérifier
@@ -166,4 +221,7 @@ tests/recettes.php                 la recette d'un produit pour un nombre de pi�
 php trooper/tests/e2e_trooper.php
 php trooper/tests/reparation_historique.php
 php trooper/tests/recettes.php
+php trooper/tests/formateur.php
+php trooper/tests/boutiques.php
+php trooper/tests/equipe_boutique.php
 ```
