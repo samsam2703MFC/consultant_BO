@@ -130,6 +130,8 @@ verifie('B9 : « 1 promotion reconnue », le pluriel suit le nombre affiché', s
 $bc = (string) file_get_contents(__DIR__ . '/../public/dashboard/bundles.css');
 verifie('D3 : les numéros des étapes, de l’envoi et du suivi en rectangles arrondis, plus en pastilles', !preg_match('/\.bd-pas li span\{[^}]*border-radius:50%/', $bc) && !preg_match('/\.bd-n\{[^}]*border-radius:50%/', $bc) && !preg_match('/\.bd-pt\{[^}]*border-radius:50%/', $bc));
 verifie('D4 : le bleu de la légende au jeton --chart-goal', str_contains($bc, '.bd-l i.b{background:var(--chart-goal)}') && !str_contains($bc, '#1B6FA8'));
+$bj = (string) file_get_contents(__DIR__ . '/../public/dashboard/bundles.js');
+verifie('le graphe : la zone sous la marge de base n’a jamais de hauteur négative', str_contains($bj, 'height="${Math.max(0, ly(5) - ly(base)).toFixed(1)}"'));
 
 echo "\n" . ($ko === 0 ? "Tout est vert : $ok vérifications." : "$ko échec(s), $ok réussite(s).") . "\n";
 exit($ko === 0 ? 0 : 1);
