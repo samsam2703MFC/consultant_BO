@@ -1758,9 +1758,11 @@ comme fonction principale et ce qu'ils doivent faire ».
   vente). Un point haut changé au back office de Troop est au manuel dans les dix minutes.
 - **Le néerlandais.** Une traduction par texte français : `data/formation/equipe-ia/nl.json` (le semis), puis la table
   `for_equipe_ia_texte` (elle prime), écrite par `PUT /formation/equipe-ia/textes`. Ce que l'écran du dashboard montre en
-  français (le nom d'un agent, ses questions toutes prêtes, un bouton) reste en français, entre guillemets.
+  français (les questions toutes prêtes d'un agent, un bouton) reste en français, entre guillemets ; le nom d'un agent est
+  traduit (Sam : « corrige le nom des agents en néerlandais »), et sa page rappelle le nom que l'écran montre.
 - **La mise en page.** Les blocs `{html, neuve}` du catalogue ; `neuve: 'suite'` (nouveau) : une page neuve seulement si
   l'entrée en est encore à sa première page — « Au siège » ouvre sa page, sauf quand un bloc du magasin a déjà débordé.
   Les classes `.ia-*` de `catalogue.css` ; `ds.css` donne 820 px au moins à toute table : annulé dans les pages.
-- **Le dépliant** dit toujours « Manuel n sur 6 » : il n'a pas de page pour ce manuel (à décider).
+- **Le dépliant** (Sam : « oui ») passe à 9 pages et 7 manuels : page 9 « L'équipe IA », « Manuel n sur 7 », « Page n / 9 » ;
+  ses trois nombres (agents, questions mesurées, humeurs) sont lus dans `/formation/equipe-ia`.
 - Conception, captures et aperçu local : `docs/maquettes/manuel-agents-ia/`. Tests : `php formation/bin/tests_equipe_ia.php`.

@@ -192,14 +192,14 @@ function eiaAssembler(array $troop): array
 
 /**
  * Tous les textes français du manuel qui viennent des réglages et qu'il faut traduire, sans doublon. Ce que l'écran du
- * dashboard montre en français reste en français, entre guillemets (le nom de l'agent, ses trois questions toutes prêtes,
- * le libellé d'un bouton) : comme dans les autres manuels.
+ * dashboard montre en français reste en français, entre guillemets (les trois questions toutes prêtes d'un agent, le
+ * libellé d'un bouton) : comme dans les autres manuels. Le nom d'un agent, lui, se traduit (Sam, 05/12/2026).
  */
 function eiaTextes(array $doc): array
 {
     $t = array_values((array) ($doc['humeurs'] ?? []));
     foreach ((array) ($doc['agents'] ?? []) as $a) {
-        array_push($t, $a['fonction'], $a['suit'], $a['mission'], $a['limites'], $a['siege']['rapportTitre'], ...$a['doit'], ...$a['siege']['controles'], ...$a['siege']['rapport']);
+        array_push($t, $a['nom'], $a['fonction'], $a['suit'], $a['mission'], $a['limites'], $a['siege']['rapportTitre'], ...$a['doit'], ...$a['siege']['controles'], ...$a['siege']['rapport']);
         foreach ($a['questions'] as $q) { array_push($t, $q['texte'], $q['siege'], $q['unite'], (string) ($q['faire']['texte'] ?? '')); }
     }
     return array_values(array_unique(array_filter(array_map(static fn ($x): string => trim((string) $x), $t), static fn (string $x): bool => $x !== '' && preg_match('/\p{L}{2}/u', $x) === 1)));

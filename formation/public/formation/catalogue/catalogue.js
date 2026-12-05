@@ -638,7 +638,7 @@
     }).join('');
     var depliant = '<div class="ct-carte ct-carte-dep">' + illustration('depliant', 'ill-dep') +
       '<h3>' + T('Dépliant : comment lire les manuels', 'Folder: hoe de handboeken lezen') + '</h3>' +
-      '<p>' + T('Huit pages : la franchise, puis une page par manuel avec son QR code. À imprimer et à remettre à l’équipe.', 'Acht pagina’s: de franchise, dan één pagina per handboek met zijn QR-code. Om af te drukken en aan het team te geven.') + '</p>' +
+      '<p>' + T('Neuf pages : la franchise, puis une page par manuel avec son QR code. À imprimer et à remettre à l’équipe.', 'Negen pagina’s: de franchise, dan één pagina per handboek met zijn QR-code. Om af te drukken en aan het team te geven.') + '</p>' +
       '<div class="ct-actions"><a class="btn" href="depliant.html">' + T('Ouvrir', 'Openen') + '</a><a class="btn btn--primary" href="depliant.html#imprimer">PDF</a></div></div>';
     root.innerHTML = '<header class="ct-barre"><img src="../img/logo.png" alt="L’Atelier By"><div><div class="ct-titre">' + T('Catalogue des manuels', 'Catalogus van de handboeken') + '</div>' +
       '<div class="ct-sous">' + T('Formation · Documents', 'Opleiding · Documenten') + '</div></div><span class="ct-esp"></span>' + segLangue() +
@@ -1166,8 +1166,8 @@
    * Rien n'est écrit ici des agents eux-mêmes : GET /formation/equipe-ia (src/equipe_ia.php) rend les postes tels que Troop
    * les a réglés (fiche, questions, points, poids, échelle) et ce que le dashboard en fait (l'« à faire », le bouton). Le
    * néerlandais d'un texte venu des réglages se lit dans `nl` (une traduction par texte français) ; sans traduction, le
-   * français reste. Ce que l'écran du dashboard montre en français (le nom d'un agent, ses questions toutes prêtes, un
-   * bouton) reste en français, entre guillemets.
+   * français reste. Ce que l'écran du dashboard montre en français (les questions toutes prêtes d'un agent, un bouton)
+   * reste en français, entre guillemets ; le nom d'un agent est traduit, et sa page dit le nom que l'écran montre.
    */
   function chargerEquipe() {
     if (S.eia) return Promise.resolve();
@@ -1185,6 +1185,9 @@
   /** Un signe double ne commence jamais une ligne : l'espace qui le précède (et celle qui suit «) ne se coupe pas. */
   function insecable(t) { return String(t).replace(/ ([?!:;»])/g, ' $1').replace(/« /g, '« '); }
   function gui(t) { return '« ' + esc(insecable(t)) + ' »'; }
+  /** Le nom d'un agent dans la langue de la page (05/12/2026, Sam : « corrige le nom des agents en néerlandais ») ; l'écran du
+   *  dashboard, lui, le montre en français : la page de l'agent le rappelle. */
+  function nomIa(a) { return tn(a.nom); }
   function portraitIa(a, h) { return esc((a.portraits || {})[h || 3] || ''); }
   function heureDite(h) { var m = /^(\d\d):(\d\d)$/.exec(h || ''); return m ? (+m[1]) + ' h' + (m[2] === '00' ? '' : ' ' + m[2]) : ''; }
   function jourLu(iso) { var d = iso ? new Date(String(iso).replace(' ', 'T')) : null; return d && !isNaN(d) ? d.toLocaleDateString(S.langue === 'nl' ? 'nl-BE' : 'fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''; }
@@ -1225,7 +1228,7 @@
       '<p class="ia-p">' + esc(T(A.length + ' agents, un par métier. Chacun suit votre magasin sur son sujet, dit comment ça va, propose quoi faire, et répond à vos questions.',
         A.length + ' agents, één per vak. Elk volgt uw winkel op zijn onderwerp, zegt hoe het gaat, stelt voor wat te doen, en beantwoordt uw vragen.')) + '</p>' +
       '<p class="ia-p g">' + T('Dashboard magasin › Assistant IA › « Votre équipe aujourd’hui ».', 'Dashboard van de winkel › Assistant IA › « Votre équipe aujourd’hui ».') + '</p>' +
-      '<div class="ia-rang">' + A.map(function (a) { return '<div><img src="' + portraitIa(a, 3) + '" alt=""><span>' + esc(a.nom) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="ia-rang">' + A.map(function (a) { return '<div><img src="' + portraitIa(a, 3) + '" alt=""><span>' + esc(nomIa(a)) + '</span></div>'; }).join('') + '</div>' +
       '<p class="ia-leg">' + T('La rangée des agents. À l’écran : le moins content d’abord ; au survol, son humeur, ce qui la cause, ce qu’il suit.',
         'De rij van de agents. Op het scherm: de minst tevreden eerst; bij het overzweven zijn humeur, de oorzaak ervan en wat hij volgt.') + '</p></div>' });
     if (ref) B.push({ html: '<div class="ia-b"><h3>' + T('L’humeur : cinq visages', 'Het humeur: vijf gezichten') + '</h3><div class="ia-hum">' + [1, 2, 3, 4, 5].map(function (h) {
@@ -1261,7 +1264,7 @@
       [T('Jamais', 'Nooit'), T('Ce que le magasin ne peut pas faire lui-même (une photo qui attend l’avis du consultant, une commande qui attend à la centrale).', 'Wat de winkel niet zelf kan doen (een foto die op het advies van de consultant wacht, een bestelling die bij de centrale wacht).')],
     ], 'a') + '<p class="ia-p g ia-sous">' + T('Les « à faire » viennent de règles, sans IA : ils sont immédiats.', 'De « à faire » komen uit regels, zonder AI: ze zijn er meteen.') + '</p></div>' });
     var parMoteur = { manuel: [], vente: [], coach: [] };
-    A.forEach(function (a) { (parMoteur[a.moteur] || parMoteur.coach).push(a.nom); });
+    A.forEach(function (a) { (parMoteur[a.moteur] || parMoteur.coach).push(nomIa(a)); });
     var qui = [];
     if (parMoteur.manuel.length) qui.push([esc(parMoteur.manuel.join(', ')), T('le manuel opératoire', 'het operationeel handboek')]);
     if (parMoteur.vente.length) qui.push([esc(parMoteur.vente.join(', ')), T('les prix, les bundles, les objectifs 2026', 'de prijzen, de bundels, de doelstellingen 2026')]);
@@ -1272,7 +1275,7 @@
     var vente = A.filter(function (a) { return a.offres; })[0];
     B.push({ html: '<div class="ia-b"><h3>' + T('Ce qu’un agent ne fait jamais', 'Wat een agent nooit doet') + '</h3><table class="ia">' + [
       T('Montrer un autre magasin : il ne reçoit que votre ligne et le chiffre du réseau.', 'Een andere winkel tonen: hij krijgt alleen uw lijn en het cijfer van het netwerk.'),
-      vente ? T('Envoyer un message à un client sans votre accord, sauf les relances que vous avez allumées (voir ' + vente.nom + ').', 'Een bericht naar een klant sturen zonder uw akkoord, behalve de herinneringen die u hebt aangezet (zie ' + vente.nom + ').')
+      vente ? T('Envoyer un message à un client sans votre accord, sauf les relances que vous avez allumées (voir ' + nomIa(vente) + ').', 'Een bericht naar een klant sturen zonder uw akkoord, behalve de herinneringen die u hebt aangezet (zie ' + nomIa(vente) + ').')
         : T('Envoyer un message à un client sans votre accord.', 'Een bericht naar een klant sturen zonder uw akkoord.'),
       T('Changer un prix, un planning ou une commande à votre place.', 'In uw plaats een prijs, een planning of een bestelling wijzigen.'),
     ].map(function (t) { return '<tr><td>' + esc(t) + '</td></tr>'; }).join('') + '</table>' + lignePasse() + '</div>' });
@@ -1284,7 +1287,7 @@
       '<p class="ia-p">' + T('La fonction principale de chaque agent, et ce qu’il doit faire : sa fiche de poste, telle qu’elle est réglée.', 'De hoofdfunctie van elke agent, en wat hij moet doen: zijn functiefiche, zoals ze is ingesteld.') + '</p>' +
       '<div class="ia-qfq ia-qfq-t"><div>' + T('Agent', 'Agent') + '</div><div>' + T('Sa fonction principale', 'Zijn hoofdfunctie') + '</div><div>' + T('Ce qu’il doit faire', 'Wat hij moet doen') + '</div></div></div>' }];
     agentsIa().forEach(function (a) {
-      B.push({ html: '<div class="ia-b ia-qfq"><div class="q1"><img src="' + portraitIa(a, 3) + '" alt=""><span>' + esc(a.nom) + '<small>' + esc(a.code) + '</small></span></div>' +
+      B.push({ html: '<div class="ia-b ia-qfq"><div class="q1"><img src="' + portraitIa(a, 3) + '" alt=""><span>' + esc(nomIa(a)) + '<small>' + esc(a.code) + '</small></span></div>' +
         '<div>' + esc(tn(a.mission)) + '</div><div><ul>' + (a.doit || []).map(function (l) { return '<li>' + esc(tn(l)) + '</li>'; }).join('') + '</ul></div></div>' });
     });
     return B;
@@ -1321,7 +1324,7 @@
         '<td class="n">' + (q.poids == null ? '' : nombre(q.poids)) + '</td><td class="f">' + faire + '</td></tr>';
     }).join('');
     B.push({ neuve: true, html: '<div class="ia-b"><div class="ia-tete"><img src="' + portraitIa(a, 3) + '" alt="">' +
-      '<div><div class="doc-code">' + T('Agent', 'Agent') + ' · ' + esc(a.code) + '</div><h2>' + esc(a.nom) + '</h2><div class="ia-suit">' + esc(tn(a.fonction || a.suit)) + '</div></div></div>' +
+      '<div><div class="doc-code">' + T('Agent', 'Agent') + ' · ' + esc(a.code) + (nomIa(a) !== a.nom ? ' · ' + T('à l’écran ', 'op het scherm ') + gui(a.nom) : '') + '</div><h2>' + esc(nomIa(a)) + '</h2><div class="ia-suit">' + esc(tn(a.fonction || a.suit)) + '</div></div></div>' +
       '<p class="ia-mission">' + esc(tn(a.mission)) + '</p>' +
       '<h3>' + T('Ce qu’il mesure, ce qu’il propose', 'Wat hij meet, wat hij voorstelt') + '</h3>' +
       (lignes ? '<table class="ia ia-mes"><colgroup><col style="width:34%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:11%"><col></colgroup>' +
@@ -1339,7 +1342,7 @@
       '<div><h3>' + T('Ce qu’il ne fait pas', 'Wat hij niet doet') + '</h3><p class="ia-p">' + esc(tn(a.limites)) + '</p></div></div>' });
     // Au siège : ce que le poste suit pour tout le réseau (sa fiche chez Troop).
     var sg = a.siege || {};
-    B.push({ neuve: 'suite', html: '<div class="ia-b"><div class="doc-code">' + esc(a.nom) + ' · ' + esc(a.code) + '</div><h3>' + T('Au siège', 'Op de hoofdzetel') + ' <small>· ' + T('le même agent, pour tout le réseau', 'dezelfde agent, voor het hele netwerk') + '</small></h3>' +
+    B.push({ neuve: 'suite', html: '<div class="ia-b"><div class="doc-code">' + esc(nomIa(a)) + ' · ' + esc(a.code) + '</div><h3>' + T('Au siège', 'Op de hoofdzetel') + ' <small>· ' + T('le même agent, pour tout le réseau', 'dezelfde agent, voor het hele netwerk') + '</small></h3>' +
       (a.suit ? '<p class="ia-p">' + T('Il suit : ', 'Hij volgt: ') + esc(tn(a.suit)) + '.</p>' : '') +
       ((a.doit || []).length ? '<h4>' + T('Ce qu’il doit faire', 'Wat hij moet doen') + '</h4><ul class="ia-l">' + a.doit.map(function (l) { return '<li>' + esc(tn(l)) + '</li>'; }).join('') + '</ul>' : '') + '</div>' });
     if ((sg.controles || []).length) B.push({ html: '<div class="ia-b"><h4>' + T('Ses points de contrôle', 'Zijn controlepunten') + ' <small>' + T('oui ou non, magasin par magasin', 'ja of nee, winkel per winkel') + '</small></h4><ul class="ia-l">' +
@@ -1425,7 +1428,7 @@
         ajouter('fonctionnement', '', T('Comment fonctionne l’équipe', 'Hoe het team werkt'), blocsEquipeIntro());
         ajouter('qui-fait-quoi', '', T('Qui fait quoi : la fonction de chacun, ce qu’il doit faire', 'Wie doet wat: ieders functie, wat hij moet doen'), blocsEquipeTableau());
         titres.push({ sec: T('Les agents', 'De agents') });
-        agentsIa().forEach(function (a) { ajouter(a.id, a.code, a.nom, blocsAgent(a)); titres[titres.length - 1].ia = a; });
+        agentsIa().forEach(function (a) { ajouter(a.id, a.code, nomIa(a), blocsAgent(a)); titres[titres.length - 1].ia = a; });
       } else {
         ajouter('fonctionnement', '', T('L’équipe (illisible pour l’instant)', 'Het team (nu niet leesbaar)'),
           [{ neuve: true, html: '<h2>' + T('L’équipe IA', 'Het AI-team') + '</h2><p>' + T('Le réglage des agents est illisible pour l’instant : rouvrez le manuel plus tard.', 'De instelling van de agents is nu niet leesbaar: open het handboek later opnieuw.') + '</p>' }]);

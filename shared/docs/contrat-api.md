@@ -6613,7 +6613,7 @@ doit[], limites, questions[], siege: {controles[], rapportTitre, rapport[]}, ech
 question : `{sorte: chiffre | ouinon, texte (dite au magasin), siege, haut, bas, unite, poids, objectif, pourMagasin,
 faire: {texte, bouton} | null, heure, previent: {cas: oui | non, action: notification | sms, a: pdg | franchise | numero} | null}`.
 `nl` : `{texte français: néerlandais}` pour les textes de la réponse ; `aTraduire` : ceux qui n'en ont pas (lus en français).
-Le nom d'un agent, ses `demandes` et le libellé d'un bouton restent en français : c'est ce que l'écran du dashboard montre.
+Les `demandes` d'un agent et le libellé d'un bouton restent en français : c'est ce que l'écran du dashboard montre ; son `nom` se traduit.
 Tests : `php formation/bin/tests_equipe_ia.php`.
 
 ## Formation · Examens théoriques (26/11/2026, formation/src/examens.php, tables `for_exam_*`)

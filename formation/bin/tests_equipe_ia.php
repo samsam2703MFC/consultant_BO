@@ -136,8 +136,8 @@ $semis = eiaSemis();
 $textes = eiaTextes($doc);
 $manque = array_values(array_filter($textes, static fn (string $fr): bool => !isset($semis[$fr])));
 $v('chaque texte des réglages a son néerlandais au semis (' . count($textes) . ')', $textes !== [] && $manque === [], implode(' | ', array_slice($manque, 0, 3)));
-$v('ni le nom d’un agent, ni ses questions toutes prêtes, ni un bouton ne sont à traduire',
-    array_intersect($textes, array_merge(array_column($doc['agents'], 'nom'), ...array_column($doc['agents'], 'demandes'))) === []);
+$v('le nom de chaque agent est à traduire ; ses questions toutes prêtes ne le sont pas',
+    array_diff(array_column($doc['agents'], 'nom'), $textes) === [] && array_intersect($textes, array_merge(...array_column($doc['agents'], 'demandes'))) === []);
 $v('un semis illisible : aucun texte, pas d’erreur', eiaSemis($tmp . '/absent.json') === []);
 
 // --- les routes ----------------------------------------------------------------------------------------------------

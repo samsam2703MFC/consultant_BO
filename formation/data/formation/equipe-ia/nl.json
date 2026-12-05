@@ -9,7 +9,7 @@
     "Tâches, autocontrôles, réclamations": "Taken, zelfcontroles, klachten",
     "autocontrôles, contrôles qualité, réclamations, SOP, hygiène": "zelfcontroles, kwaliteitscontroles, klachten, SOP, hygiëne",
     "Que chaque magasin serve la même qualité, en toute sécurité alimentaire, tous les jours.": "Dat elke winkel dezelfde kwaliteit serveert, volledig voedselveilig, elke dag.",
-    "Il ne sanctionne pas ; la formation du personnel passe au recruteur ; les coûts au directeur financier.": "Hij sanctioneert niet; de opleiding van het personeel gaat naar de hr-specialist; de kosten naar de financieel directeur.",
+    "Il ne sanctionne pas ; la formation du personnel passe au formateur ; les coûts au directeur financier.": "Hij sanctioneert niet; de opleiding van het personeel gaat naar de opleider; de kosten naar de financieel directeur.",
     "Rapport de la semaine": "Weekrapport",
     "Autocontrôles et contrôles qualité des magasins.": "Zelfcontroles en kwaliteitscontroles van de winkels.",
     "Réclamations clients et matériel.": "Klachten van klanten en over materiaal.",
@@ -337,6 +337,18 @@
     "signaux": "signalen",
     "Traiter les points du plan d’action": "De punten van het actieplan aanpakken",
     "Combien de demandes des franchisés attendent au helpdesk ?": "Hoeveel aanvragen van de franchisenemers wachten bij de helpdesk?",
-    "demandes": "aanvragen"
+    "demandes": "aanvragen",
+    "Contrôle qualité": "Kwaliteitscontrole",
+    "Assistant technique": "Technisch assistent",
+    "Assistant de direction": "Directieassistent",
+    "Spécialiste R.H.": "Hr-specialist",
+    "Spécialiste vente": "Verkoopspecialist",
+    "Responsable production": "Productieverantwoordelijke",
+    "Directeur financier": "Financieel directeur",
+    "Spécialiste marketing": "Marketingspecialist",
+    "Community manager": "Community manager",
+    "Acheteur": "Aankoper",
+    "Formateur": "Opleider",
+    "Animateur réseau": "Netwerkanimator"
   }
 }

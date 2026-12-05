@@ -5,8 +5,8 @@ générale pour expliquer le fonctionnement, une page par agent pour expliquer c
 les mock-ups à valider pour les premiers documents ; une fois tout en ligne et validé, créer une routine pour mettre à
 jour tous les matins ».
 
-**État (05/12/2026) : maquettes validées, manuel codé sur la branche de travail. Pas encore en ligne ; la routine du
-matin n'est pas créée (elle vient après la validation de la version en ligne).**
+**État (05/12/2026) : maquettes et pages validées, mise en ligne demandée par Sam. La routine du matin n'est pas créée :
+elle vient après sa validation de la version en ligne.**
 
 Réponses de Sam aux maquettes : « 1a, 2 pour tout le monde, 3 oui, 4 français et néerlandais », puis « fais un tableau
 avec ce que les assistants ont comme fonction principale et ce qu'ils doivent faire ».
@@ -46,7 +46,7 @@ Les quatre points « à confirmer » des maquettes :
 
 ## Les vraies pages
 
-`pages/` : cinq captures des pages codées (32 pages A5 en tout, FR et NL). Pour les refaire depuis le code :
+`pages/` : sept captures des pages codées (32 pages A5 en tout, FR et NL). Pour les refaire depuis le code :
 
     php formation/docs/maquettes/manuel-agents-ia/apercu.php /tmp/equipe-ia
     node formation/docs/maquettes/manuel-agents-ia/apercu.cjs /tmp/equipe-ia/site /tmp/equipe-ia/doc.json /tmp/equipe-ia/sortie fr
@@ -54,13 +54,17 @@ Les quatre points « à confirmer » des maquettes :
 `apercu.cjs` dit, page par page, la place qui reste (`!` : la page déborde). L'aperçu montre les valeurs d'origine du code,
 pas le réglage du serveur.
 
-## Reste ouvert
+## Décidé après les captures (Sam, 05/12/2026 : « go and push online, 2 oui, 3 corrige, 4 ok, 5 corrige le nom des agents en néerlandais »)
 
-- **Le dépliant** dit « Manuel n sur 6 » et a 8 pages : une page de plus casse le cahier (8 → 12). Non touché.
-- **La fiche du Contrôle qualité chez Troop** dit encore « la formation du personnel passe au recruteur » : c'est un texte
-  de Troop, le manuel le montre tel quel.
-- **Le néerlandais à relire** : « rijs, bakken » (pousse, cuisson), « punt van de controlelijst » (point de grille),
-  « producten in de kijker » (mises en avant), « langlopende opdrachten » (missions de fond), « overzicht » (bilan).
+- **Le dépliant** a sa page 9 « L'équipe IA » (9 pages A4, « Manuel n sur 7 »).
+- **La fiche du Contrôle qualité chez Troop** : « la formation du personnel passe au formateur » (elle disait « au
+  recruteur », l'ancien nom du Spécialiste R.H. ; le Formateur est le poste de la formation). Version du code : si le PDG
+  a écrit sa propre version de ce champ au back office, c'est elle qui reste.
+- **Le néerlandais** : accepté tel quel.
+- **Le nom des agents** est traduit dans la version néerlandaise (Kwaliteitscontrole, Technisch assistent,
+  Directieassistent, Hr-specialist, Verkoopspecialist, Productieverantwoordelijke, Financieel directeur,
+  Marketingspecialist, Community manager, Aankoper, Opleider, Netwerkanimator) ; la page de l'agent rappelle le nom que
+  l'écran du dashboard montre. Ses questions toutes prêtes et les boutons restent en français, comme à l'écran.
 
 ---
 
