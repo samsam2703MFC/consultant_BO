@@ -58,7 +58,11 @@ function resJoursPanel(array $ids, array $jours, string $auj, bool $avecZ = fals
             $paths[$id . '|' . $j] = '/shops/' . $id . '/statistics/daily-summary?date=' . $j;
         }
     }
-    foreach ($paths === [] ? [] : PanelApi::getParallele($paths, 6) as $k => $r) {
+    // Par lots de 60 (05/12/2026, à la réunion des correctifs de l'audit complet) : chaque lot se grave dès qu'il est lu.
+    // Un calcul coupé par le délai garde ce qu'il a lu et le suivant ne relit que le reste : la relecture unique des jours
+    // gravés sans Z (part 3, B1) demande un daily-summary par jour et par magasin.
+    foreach (array_chunk($paths, 60, true) as $lot) {
+      foreach (PanelApi::getParallele($lot, 6) as $k => $r) {
         if (!is_array($r)) { continue; }
         [$id, $j] = explode('|', (string) $k); $id = (int) $id;
         $lab = nombreOuNull($r, ['employee_cost']); $oh = nombreOuNull($r, ['shop_cost']); $caJ = nombreOuNull($r, ['income']); $z = resZ($r);
@@ -69,6 +73,7 @@ function resJoursPanel(array $ids, array $jours, string $auj, bool $avecZ = fals
             try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['dsJ:' . $id . ':' . $j, json_encode(['lab' => $lab, 'oh' => $oh, 'ca' => $caJ, 'z' => $z, 'le' => $auj])]); }
             catch (Throwable $e) { /* sans gravure : relu la prochaine fois */ }
         }
+      }
     }
     return $out;
 }
