@@ -66,6 +66,8 @@ require __DIR__ . '/../../../consultant/src/verification_references.php';   // �
 require __DIR__ . '/../../../consultant/src/produit_parametrage.php';         // Produits › Paramétrage : la fiche d'un produit, modifiable (14/11/2026)
 require __DIR__ . '/../../../consultant/src/categories_sections.php';        // Produits › Catégories et sections : la zone de chaque catégorie, écrite dans TF Buddy (29/11/2026)
 require __DIR__ . '/../../../consultant/src/completude_erp.php';            // Complétude ERP : les jauges, pondérées par les ventes, tout par l'API (29/11/2026)
+require __DIR__ . '/../../../shared/src/frais_structure.php';              // La structure de marque des frais fixes : cockpit, dashboard, P&L hors TVA (05/12/2026)
+require __DIR__ . '/../../../consultant/src/frais_fixes.php';              // Vérification › Frais fixes : structure, correction, hors structure (05/12/2026)
 require __DIR__ . '/../../../consultant/src/masters.php';                  // Franchisés Master : zones, cheptels, redevances, actions fantômes, /masterzone/ (03/12/2026)
 require __DIR__ . '/../../../consultant/src/helpdesk.php';                  // Le helpdesk des franchisés : demandes, missions de visite (15/11/2026)
 require __DIR__ . '/../../../consultant/src/reclamations.php';              // Réclamations fournisseur : photos, part du livré, tableau annuel (21/11/2026)
@@ -513,6 +515,8 @@ function route(string $method, string $path): mixed
     if (($c = tclRoute($method, $path)) !== null) { return $c; }
     // Franchisés Master (03/12/2026) : zones, cheptels, redevances, actions fantômes, réglages (consultant/src/masters.php).
     if (($c = mstRoute($method, $path)) !== null) { return $c; }
+    // Vérification › Frais fixes (05/12/2026) : la structure de marque, le mois de chaque magasin, corriger, effacer (consultant/src/frais_fixes.php).
+    if (($c = ffxRoute($method, $path)) !== null) { return $c; }
     // Dashboard › Mon catalogue : relayé à l'API d'intégration du Marketing (src/catalogues_magasin.php).
     if (($c = cmRoute($method, $path)) !== null) { return $c; }
     // Dashboard › Mon marketing (15/11/2026) : le hub du marketing, pour le magasin de la requête (src/dashboard_marketing.php).
@@ -1074,6 +1078,7 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/exploitation/frais/modifier') { return wr_exploitation_frais_modifier(); }
     if ($method === 'POST' && $path === '/exploitation/frais/supprimer') { return wr_exploitation_frais_supprimer(); }
     if ($method === 'POST' && $path === '/exploitation/frais/copier') { return wr_exploitation_frais_copier(); }
+    if ($method === 'POST' && $path === '/exploitation/frais/poste') { return wr_exploitation_frais_poste(); }   // un poste de la structure de marque (05/12/2026)
     if ($method === 'POST' && $path === '/analyse/produits/prix') { return wr_analyse_produit_prix(); }
     if ($method === 'POST' && $path === '/production/plan/params') { return wr_production_params(); }
     if ($method === 'POST' && $path === '/production/plan/fait') { return wr_production_fait(); }
