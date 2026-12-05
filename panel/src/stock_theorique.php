@@ -795,7 +795,7 @@ function stkAFaire(int $shop, ?string $maintenant = null): array
         if ($c === null) { return []; }
         $R = stkCalcul(['stock' => [], 'depuis' => $maintenant, 'commandes' => $c], $maintenant, substr($maintenant, 0, 10));
         [$faire, $raison] = stkReceptionTexte($R['aReceptionner']);
-        return $faire === '' ? [] : [['faire' => $faire, 'raison' => $raison, 'vue' => 'cmdfour', 'bouton' => 'Ouvrir les commandes']];
+        return $faire === '' ? [] : [['faire' => $faire, 'raison' => $raison, 'vue' => 'cmdfour:cours', 'bouton' => 'Réceptionner les commandes']];
     } catch (Throwable $e) {
         error_log('stock théorique, à-faire : ' . $e->getMessage());
         return [];

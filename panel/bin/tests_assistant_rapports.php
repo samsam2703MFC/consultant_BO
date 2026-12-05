@@ -85,7 +85,7 @@ verifie('les commandes de bureau de 7 jours, en rouge quand elles baissent', $va
 verifie('deux groupes, dans l’ordre', array_values(array_unique(array_column($r['lignes'], 'groupe'))) === ['Bureaux et entreprises', 'Commandes et livraison']);
 verifie('à faire : placer dans une tournée d’abord (urgent), puis valider, relier, relancer pour demain', array_column($r['urgent'], 'faire') === ["Placer 2\u{a0}commandes dans une tournée"]
     && array_column($r['aFaire'], 'faire') === ["Valider 2\u{a0}demandes de bureau", "Relier 1\u{a0}bureau à un site de livraison", "Relancer 2\u{a0}bureaux pour demain"]
-    && $r['aFaire'][2]['raison'] === "pas encore de commande, à passer avant 16\u{a0}h" && $r['aFaire'][0]['vue'] === 'bureaux' && $r['urgent'][0]['vue'] === 'commandes', $j([$r['urgent'], $r['aFaire']]));
+    && $r['aFaire'][2]['raison'] === "pas encore de commande, à passer avant 16\u{a0}h" && $r['aFaire'][0]['vue'] === 'bureaux' && $r['urgent'][0]['vue'] === 'commandes::livrer' && $r['urgent'][0]['bouton'] === 'Voir les commandes à livrer', $j([$r['urgent'], $r['aFaire']]));
 verifie('aucun nom d’entreprise ni de bureau ne sort', !str_contains($j($r), 'secrète') && !preg_match('/"nom"/', $j($r)));
 $refus = ['ok' => false, 'refus' => true, 'texte' => 'Les comptes du cockpit n’ont pas accès…'];
 $r = agrVenteBureaux(['demandes' => [], 'questionnaire' => null], ['tfb' => $refus, 'totaux' => ['total' => $somme(0, 0), 'sansTournee' => 0], 'tournees' => [], 'demain' => ['ouvert' => false, 'commandes' => $somme(0, 0), 'tournees' => []]], $refus, null, null, $now);
@@ -114,7 +114,7 @@ verifie('les promotions en caisse aujourd’hui (ni brouillon, ni à venir, ni f
     $val($r, 'Promotions en cours')['valeur'] === '3' && $val($r, 'Promotions en cours')['detail'] === '2 du magasin, 1 du réseau · « Cougnous & Peperkoek » finit le 15/12' && $val($r, 'Promotions en cours')['vue'] === 'promos', $j($val($r, 'Promotions en cours')));
 verifie('les bundles en caisse, ceux à venir', $val($r, 'Bundles en caisse')['valeur'] === '1' && $val($r, 'Bundles en caisse')['detail'] === 'Café + croissant · 1 à venir', $j($val($r, 'Bundles en caisse')));
 verifie('la carte de fidélité : inscrits, actifs du mois, récompenses prêtes', $val($r, 'Carte de fidélité')['valeur'] === "101\u{a0}inscrits" && $val($r, 'Carte de fidélité')['detail'] === "5\u{a0}actifs ce mois · 52\u{a0}récompenses prêtes à remettre"
-    && $val($r, 'Carte de fidélité')['vue'] === 'fidelite', $j($val($r, 'Carte de fidélité')));
+    && $val($r, 'Carte de fidélité')['vue'] === 'fidelite:c' && $val($r, 'Récurrence des clients')['vue'] === 'fidelite:p', $j($val($r, 'Carte de fidélité')));
 verifie('la récurrence : qui revient chaque mois, qui vient deux fois ou plus', $val($r, 'Récurrence des clients')['valeur'] === "34\u{a0}% reviennent chaque mois"
     && $val($r, 'Récurrence des clients')['detail'] === "232 des 681\u{a0}clients reconnus en 90 jours · 14 viennent 2 fois par mois ou plus", $j($val($r, 'Récurrence des clients')));
 verifie('il informe, il ne demande rien', $r['aFaire'] === []);
@@ -131,7 +131,7 @@ $r = agrQualite($q, 'de décembre');
 verifie('la note moyenne des contrôles notés, en rouge sous le seuil', $r['lignes'][0]['libelle'] === 'Note des contrôles de décembre' && $r['lignes'][0]['valeur'] === '3,3 sur 5' && $r['lignes'][0]['ton'] === 'mal'
     && $r['lignes'][0]['detail'] === "4\u{a0}contrôles notés · 1 en attente d’avis", $j($r['lignes'][0]));
 verifie('les contrôles sous le seuil, nommés', $r['lignes'][1]['libelle'] === 'Sous la note 4 (conforme)' && $r['lignes'][1]['valeur'] === '2' && str_contains($r['lignes'][1]['detail'], 'Photo du comptoir - Pains'), $j($r['lignes'][1]));
-verifie('… et ce qu’il demande : les reprendre, dans les contrôles', $r['aFaire'] === [['faire' => 'Reprendre les contrôles notés non conformes', 'raison' => "2\u{a0}contrôles sous la note 4 de décembre", 'vue' => 'taches', 'bouton' => 'Ouvrir les contrôles']], $j($r['aFaire']));
+verifie('… et ce qu’il demande : les reprendre, dans les contrôles', $r['aFaire'] === [['faire' => 'Reprendre les contrôles notés non conformes', 'raison' => "2\u{a0}contrôles sous la note 4 de décembre", 'vue' => 'taches::retours', 'bouton' => 'Voir les non-conformités']], $j($r['aFaire']));
 $r = agrQualite(['seuil' => 4, 'niveaux' => [], 'lignes' => [['tache' => 'A', 'note' => 5, 'etat' => 5], ['tache' => 'B', 'note' => 4, 'etat' => 4]]]);
 verifie('tout est conforme : en vert, rien à faire', $r['lignes'][0]['valeur'] === '4,5 sur 5' && $r['lignes'][0]['ton'] === 'ok' && $r['lignes'][1]['valeur'] === '0' && $r['aFaire'] === [], $j($r));
 $r = agrQualite(['seuil' => 4, 'lignes' => [['tache' => 'A', 'note' => null, 'etat' => 'a_noter']]]);
@@ -152,6 +152,10 @@ verifie('les formations de produit à terminer (un nouveau produit, ou reliée �
 verifie('ce qu’il demande : terminer la formation (son échéance), déposer la photo du jour', $r['aFaire'] === [
     ['faire' => 'Terminer la formation « La bûche praliné »', 'raison' => 'échéance le 12/12', 'vue' => 'formation', 'bouton' => 'Ouvrir les formations'],
     ['faire' => 'Déposer la photo qualité du jour', 'raison' => "1\u{a0}formation attend sa photo", 'vue' => 'formation', 'bouton' => 'Ouvrir les formations']], $j($r['aFaire']));
+$D1 = $D; $D1[0]['id'] = 41;
+$r = agrFormation($D1);
+verifie('une seule formation à terminer, et son numéro : le bouton l’ouvre (05/12/2026)', $r['aFaire'][0]['vue'] === 'formation::41' && $r['aFaire'][0]['bouton'] === 'Ouvrir la formation' && $r['aFaire'][1]['vue'] === 'formation::41'
+    && $r['lignes'][0]['vue'] === 'formation', $j($r['aFaire']));
 $D[0]['retard'] = true;
 $r = agrFormation($D);
 verifie('en retard : dit en rouge, et dans la raison', $r['lignes'][0]['ton'] === 'mal' && str_contains($r['lignes'][0]['detail'], '1 en retard') && $r['aFaire'][0]['raison'] === "1\u{a0}formation en retard", $j($r));
@@ -167,7 +171,8 @@ verifie('chaque page ouverte par une ligne ou un à-faire est une page du dashbo
     foreach ($tout as $r) {
         foreach (array_merge($r['lignes'], $r['aFaire']) as $l) {
             if ($l['vue'] === '' || $l['bouton'] === '') { echo "      sans page : " . json_encode($l, JSON_UNESCAPED_UNICODE) . "\n"; return false; }
-            if (!preg_match("/\\['" . preg_quote($l['vue'], '/') . "', '/", $js)) { echo "      page inconnue : {$l['vue']}\n"; return false; }
+            if (!preg_match("/\\['" . preg_quote(explode(':', $l['vue'])[0], '/') . "', '/", $js)) { echo "      page inconnue : {$l['vue']}\n"; return false; }
+            if (!agtDestinationConnue($l['vue'])) { echo "      onglet ou filtre inconnu : {$l['vue']}\n"; return false; }
         }
     }
     return true;

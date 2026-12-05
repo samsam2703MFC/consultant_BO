@@ -369,7 +369,29 @@
     if (vue === 'marketing') { S.mkLocales = !!(intention && intention.onglet === 'campagnes'); }
     if (vue === 'catalogue') { S.ctOng = intention && intention.onglet === 'supports' ? 'supports' : 'catalogue'; }
     if (vue === 'produits') { S.pdOng = intention && PD_ONGLETS.includes(intention.onglet) ? intention.onglet : null; }
+    // Les boutons des agents de l'Assistant IA (05/12/2026, Sam : « répondre au message doit ouvrir l'onglet message… et ainsi
+    // de suite pour tous les agents ; le bouton doit aller directement vers la fonction désirée ») : l'onglet ou le filtre de
+    // la page, posé une fois à l'arrivée (src/assistant_agents.php, AGT_DESTINATIONS) ; ensuite le franchisé choisit.
+    const f = intention && intention.filtre ? String(intention.filtre) : '';
+    if (vue === 'taches' && f) { S.date = AUJ; if (f === 'retours') { S.tjAllerRet = true; } else { S.tjF = f; } S.intention = null; }
+    if (vue === 'ops' && f) { S.date = AUJ; S.cqFiltre = f; S.cqRaz = true; S.intention = null; agVers('op-cq'); }
+    if (vue === 'reclamation' && f) { S.rcFiltre = f; S.rcFour = ''; agVers('rc-hist'); }
+    if (vue === 'equipe') { S.eqpOng = intention && intention.onglet === 'planning' ? 'planning' : null; S.intention = null; }
+    if (vue === 'production' && intention && PF_PAGES.some(([k]) => k === intention.onglet)) { S.pfPage = intention.onglet; S.intention = null; }
+    if (vue === 'fidelite' && intention && (intention.onglet === 'c' || intention.onglet === 'p')) { S.fdOnglet = intention.onglet; S.fdClient = null; S.intention = null; }
+    if (vue === 'formation') { S.fcOuvrir = /^\d+$/.test(f) ? +f : null; }
     urlMaj(); charger(false); window.scrollTo(0, 0);
+  }
+  /** Le bloc où mène un bouton d'agent (`id`, sinon la classe), montré dès qu'il est lu : la page se dessine en plusieurs fois. */
+  function agVers(cible) {
+    const t0 = Date.now();
+    clearInterval(agVers.t);
+    agVers.t = setInterval(() => {
+      const el = document.getElementById(cible) || document.querySelector('.' + cible);
+      if (Date.now() - t0 > 8000) { clearInterval(agVers.t); return; }
+      if (!el || /lecture/i.test(el.textContent.slice(0, 200))) { return; }
+      clearInterval(agVers.t); acMontrer(el);
+    }, 250);
   }
   /** Les non-lus de la boîte mail du magasin, sur l'entrée du rail (null : boîte non reliée ou fermée sur cet appareil). */
   function bmCompte(n) { if (S.bmN !== n) { S.bmN = n; railMaj(avecRail()); } }
@@ -6117,9 +6139,15 @@
     }
     return IA.rapports[cle];
   }
-  /** Un bouton « Ouvrir … › » de l'agent : « social:publier » ouvre la page, puis son onglet. */
+  /** Un bouton de l'agent : `vue[:onglet[:filtre]]` (src/assistant_agents.php) — « social:messages » ouvre la page, puis son
+   * onglet ; « reclamation::att », la page et son filtre (05/12/2026). */
+  function agAller(dest) {
+    const [vue, onglet, filtre] = String(dest).split(':');
+    if (IA.ouvert) { iaFermer(); }
+    allerVers(vue, onglet || filtre ? { onglet: onglet || null, filtre: filtre || null } : null);
+  }
   function agAllerLier(racine) {
-    racine.querySelectorAll('[data-agaller]').forEach(e => e.addEventListener('click', () => { const [vue, onglet] = String(e.dataset.agaller).split(':'); if (IA.ouvert) { iaFermer(); } allerVers(vue, onglet ? { onglet } : null); }));
+    racine.querySelectorAll('[data-agaller]').forEach(e => e.addEventListener('click', () => agAller(e.dataset.agaller)));
   }
   /** Ce que l'agent demande au magasin (les à-faire de Troop, puis ceux de son rapport), et son rapport. */
   function iaAgentQuoi(a) {
@@ -8207,7 +8235,8 @@
     const p = document.getElementById(id);
     if (!p) { return; }
     if (!window.DashFormation) { p.innerHTML = '<div class="db-err">Le module de formation n’a pas été chargé.</div>'; return; }
-    const fc = new URLSearchParams(location.search).get('fc');
+    // « Ouvrir la formation » d'un agent (05/12/2026) : celle-là, sinon celle de l'adresse.
+    const fc = S.fcOuvrir || new URLSearchParams(location.search).get('fc'); S.fcOuvrir = null;
     const el = window.DashFormation.racine(S.shop, { apiBase: API, aller: allerVers, professeur: fcProfesseur, portrait: iaConnu('formateur'), fc: fc ? +fc : null, onglet: S.fcOng || 'formation',
       onOnglet: o => { const k = o === 'manuels' ? 'manuels' : null; if (S.vue === 'formation' && S.fcOng !== k) { S.fcOng = k; urlMaj(); } } });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
@@ -8219,7 +8248,9 @@
     const p = document.getElementById(id);
     if (!p) { return; }
     if (!window.DashCommandes) { p.innerHTML = '<div class="db-err">Le module Commandes n’a pas été chargé.</div>'; return; }
-    const el = window.DashCommandes.racine(S.shop, { apiBase: API, date: S.date, aller: allerVers, onCompte: n => { if (S.cmdN !== n) { S.cmdN = n; railMaj(avecRail()); } } });
+    // « Voir les commandes à livrer » d'un agent (05/12/2026) : la liste du jour, filtrée « À livrer », dite une fois.
+    const i = S.intention && S.intention.filtre ? { mode: S.intention.filtre } : null; S.intention = null;
+    const el = window.DashCommandes.racine(S.shop, { apiBase: API, date: S.date, aller: allerVers, intention: i, onCompte: n => { if (S.cmdN !== n) { S.cmdN = n; railMaj(avecRail()); } } });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
   }
   /** Livraison (03/12/2026) : l'élément du module (livraison.js), le même pour ses quatre pages, gardé d'un rendu à l'autre ;
@@ -8404,6 +8435,8 @@
     if (!window.DashEquipe) { p.innerHTML = '<div class="db-err">Le module Mon équipe n’a pas été chargé.</div>'; return; }
     const el = window.DashEquipe.racine(S.shop, { apiBase: API, aller: allerVers, bureau: hdAller, primes: () => allerVers('primes') });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
+    // « Ouvrir le planning » d'un agent (05/12/2026) : l'onglet Planning, dit une fois.
+    if (S.eqpOng && window.DashEquipe.onglet) { window.DashEquipe.onglet(S.eqpOng); S.eqpOng = null; }
   }
   /** La page des primes, onglet de Mon équipe (24/11/2026, « mettre les primes dans l'icône Mon équipe, après le
    *  planning ») : la rangée d'onglets du module (equipe.js), Primes allumé ; Responsabilités et Planning y ramènent. */
@@ -9153,7 +9186,9 @@
     if (S.vue === 'coffre') { h += '<div id="db-coffre"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-coffre'); if (p && window.DashCoffre) { p.replaceWith(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module du coffre-fort n’a pas été chargé.</div>'; } return; }
     if (S.vue === 'produits' && S.pdOng && !estMobile()) { h += '<div id="db-produits"></div>'; $.innerHTML = h; brancher(); pdMonter('db-produits'); return; }
     if (S.vue === 'produits') { h += pdOnglets() + rendProduits(); $.innerHTML = h; brancher(); $.querySelectorAll('[data-pdg]').forEach(b => b.addEventListener('click', () => pdOuvrir(b.dataset.pdg))); pdRendre(); return; }
-    if (S.vue === 'taches') { h += rendTachesMag() + cqLoupe(false); $.innerHTML = h; brancher(); tjBrancher(); cqRestaurer(cqPos); return; }
+    if (S.vue === 'taches') { h += rendTachesMag() + cqLoupe(false); $.innerHTML = h; brancher(); tjBrancher(); cqRestaurer(cqPos);
+      // « Voir les non-conformités » (un agent, ou « retours » depuis Contrôle) : la recherche et ses notes, dès qu'elle est là.
+      if (S.tjAllerRet) { const r = document.getElementById('tj-recherche'); if (r) { S.tjAllerRet = false; acMontrer(r); } } return; }
     if (S.vue === 'promos') { const g = pmGarder(); h += rendPromos(); $.innerHTML = h; brancher(); bndMonter(); pmRestaurer(g); return; }
     if (S.vue === 'concurrence') { const g = bmGarder(); h += rendConcurrence(); $.innerHTML = h; brancher(); bmBrancher(); bmRestaurer(g); return; }
     if (S.vue === 'primes') { const x = $.querySelector('.pr-defil'), sl = x ? x.scrollLeft : 0; h += eqpOngletsPrimes() + rendPrimes(); $.innerHTML = h; brancher(); const y = $.querySelector('.pr-defil'); if (y) { y.scrollLeft = sl; } return; }

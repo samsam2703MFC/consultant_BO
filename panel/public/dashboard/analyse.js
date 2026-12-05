@@ -724,7 +724,15 @@
     },
     /** « ↻ Relire » : tout relire une fois, sans le cache partagé. */
     relire() { st.d = {}; st.err = {}; st.prep = null; st.frais = true; st.cleBarre = null; charger(); rendre(); },
-    /** Ouvrir une page : {pid} → le produit, {groupe} → la famille, sinon l'entrée. */
-    ouvrir(i) { if (!st.el) { return; } if (i && i.pid) { ouvrir('produit', i.pid); } else if (i && i.groupe) { ouvrir('famille', i.groupe); } else { ouvrir('accueil'); } },
+    /** Ouvrir une page : {pid} → le produit, {groupe} → la famille, sinon l'entrée. {onglet: 'tous', filtre: 'mois'} (un agent
+     *  de l'Assistant IA, 05/12/2026 : « Voir le food cost par produit ») : Tous les produits, sur la période en cours de ce type. */
+    ouvrir(i) {
+      if (!st.el) { return; }
+      if (i && i.onglet === 'tous') {
+        st.mode = 'tous'; st.msgPdf = null;
+        if (i.filtre && TYPES.some(t => t[0] === i.filtre && t[0] !== 'plage') && st.per.type !== i.filtre) { st.per = { type: i.filtre, ancre: iso(new Date()), du: null, au: null }; st.prep = null; st.cleBarre = null; }
+      }
+      if (i && i.pid) { ouvrir('produit', i.pid); } else if (i && i.groupe) { ouvrir('famille', i.groupe); } else { ouvrir('accueil'); }
+    },
   };
 })();

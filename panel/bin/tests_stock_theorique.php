@@ -308,7 +308,7 @@ $GLOBALS['rep'] = $sauve;
 echo "L'à-faire de l'acheteur\n";
 $GLOBALS['lus'] = [];
 $f = stkAFaire(3, '2026-12-04 10:30:00');
-verifie('la commande arrivée : à réceptionner, vers les commandes fournisseurs', $f === [['faire' => 'Réceptionner la commande arrivée', 'raison' => 'Moulin, attendue hier', 'vue' => 'cmdfour', 'bouton' => 'Ouvrir les commandes']], json_encode($f, JSON_UNESCAPED_UNICODE));
+verifie('la commande arrivée : à réceptionner, vers les commandes fournisseurs', $f === [['faire' => 'Réceptionner la commande arrivée', 'raison' => 'Moulin, attendue hier', 'vue' => 'cmdfour:cours', 'bouton' => 'Réceptionner les commandes']], json_encode($f, JSON_UNESCAPED_UNICODE));
 verifie('une seule lecture, la liste des commandes', $GLOBALS['lus'] === ['GET /shops/3/orders?status=NEW,IN_TRANSIT'], json_encode($GLOBALS['lus']));
 verifie('avant le jour de la livraison : rien', stkAFaire(3, '2026-12-02 10:30:00') === []);
 verifie('le jour même : à réceptionner', (stkAFaire(3, '2026-12-03 07:00:00')[0]['raison'] ?? '') === 'Moulin, attendue aujourd’hui');

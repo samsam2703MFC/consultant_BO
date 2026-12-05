@@ -245,7 +245,7 @@ function agrVenteBureaux(?array $dev, ?array $jour, ?array $livraison, ?array $e
         $sans = (int) ($t['sansTournee'] ?? 0);
         $C[] = agrLigne('Commandes du jour', (string) $n('total'), implode(' · ', array_filter([agrEuros($ca('total')), $n('total') > 0 ? $n('webshop') . ' du webshop' : '', $n('total') > 0 ? $n('bureau') . ' de bureau' : ''])), '', ...$cmd);
         $C[] = agrLigne('À livrer aujourd’hui', (string) $n('livrer'), $sans > 0 ? ($sans === $n('livrer') ? 'sans tournée' : 'dont ' . $sans . ' sans tournée') : agrEuros($ca('livrer')), $sans > 0 ? 'mal' : '', ...$cmd);
-        if ($sans > 0) { $U[] = $f('Placer ' . agrCompte($sans, 'commande') . ' dans une tournée', 'à livrer aujourd’hui, sans tournée', ...$cmd); }
+        if ($sans > 0) { $U[] = $f('Placer ' . agrCompte($sans, 'commande') . ' dans une tournée', 'à livrer aujourd’hui, sans tournée', 'commandes::livrer', 'Voir les commandes à livrer'); }
 
         $tfb = is_array($jour['tfb'] ?? null) ? $jour['tfb'] : ['ok' => false];
         if (!empty($tfb['ok'])) {
@@ -335,16 +335,16 @@ function agrMarketing(?array $promos, ?array $bundles, ?array $cartes, ?array $p
         if (!$enCaisse && $prets > 0) { $d[] = agrCompte($prets, 'bundle') . ' à lancer ' . ($prets > 1 ? 'proposés' : 'proposé'); }
         $L[] = agrLigne('Bundles en caisse', (string) count($enCaisse), implode(' · ', $d), '', 'promos', 'Voir mes promotions');
     }
-    if ($cartes === null) { $L[] = agrLigne('Carte de fidélité', 'pas lu', '', '', 'fidelite', 'Voir mes clients'); }
+    if ($cartes === null) { $L[] = agrLigne('Carte de fidélité', 'pas lu', '', '', 'fidelite:c', 'Voir les cartes'); }
     else {
         $inscrits = (int) ($cartes['participants']['unique_customers'] ?? 0);
         $actifs = (int) ($cartes['participants']['active_in_period'] ?? 0);
         $pretes = array_sum(array_map(static fn ($c) => is_array($c) ? (int) ($c['pretes'] ?? 0) : 0, (array) ($cartes['cartes'] ?? [])));
         $d = [agrCompte($actifs, 'actif') . ' ce mois'];
         if ($pretes > 0) { $d[] = agrCompte($pretes, 'récompense') . ($pretes > 1 ? ' prêtes' : ' prête') . ' à remettre'; }
-        $L[] = agrLigne('Carte de fidélité', agrCompte($inscrits, 'inscrit'), implode(' · ', $d), '', 'fidelite', 'Voir mes clients');
+        $L[] = agrLigne('Carte de fidélité', agrCompte($inscrits, 'inscrit'), implode(' · ', $d), '', 'fidelite:c', 'Voir les cartes');
     }
-    if ($profils === null) { $L[] = agrLigne('Récurrence des clients', 'pas lu', '', '', 'fidelite', 'Voir mes clients'); }
+    if ($profils === null) { $L[] = agrLigne('Récurrence des clients', 'pas lu', '', '', 'fidelite:p', 'Voir mes clients'); }
     else {
         // Qui revient : les clients reconnus en caisse dont le profil demande au moins un passage par mois (le seuil du
         // profil, en passages par mois) ; souvent : au moins deux.
@@ -357,8 +357,8 @@ function agrMarketing(?array $promos, ?array $bundles, ?array $cartes, ?array $p
         $jours = (int) ($profils['memoire'] ?? 90);
         $L[] = $N > 0
             ? agrLigne('Récurrence des clients', agrNombre(100 * $mois / $N, 0) . "\u{a0}% reviennent chaque mois",
-                $mois . ' des ' . agrCompte($N, 'client') . ' reconnus en ' . $jours . ' jours · ' . $souvent . ($souvent > 1 ? ' viennent' : ' vient') . ' 2 fois par mois ou plus', '', 'fidelite', 'Voir mes clients')
-            : agrLigne('Récurrence des clients', 'aucun client reconnu', 'en ' . $jours . ' jours : la carte se scanne en caisse', '', 'fidelite', 'Voir mes clients');
+                $mois . ' des ' . agrCompte($N, 'client') . ' reconnus en ' . $jours . ' jours · ' . $souvent . ($souvent > 1 ? ' viennent' : ' vient') . ' 2 fois par mois ou plus', '', 'fidelite:p', 'Voir mes clients')
+            : agrLigne('Récurrence des clients', 'aucun client reconnu', 'en ' . $jours . ' jours : la carte se scanne en caisse', '', 'fidelite:p', 'Voir mes clients');
     }
     return ['lignes' => $L, 'aFaire' => []];
 }
@@ -370,7 +370,7 @@ function agrMarketing(?array $promos, ?array $bundles, ?array $cartes, ?array $p
 function agrQualite(?array $q, string $mois = 'du mois'): array
 {
     if ($q === null || !empty($q['api']['erreur']) && empty($q['lignes'])) {
-        return ['lignes' => [agrLigne('Note des contrôles ' . $mois, 'pas lu', 'les contrôles ne se lisent pas pour l’instant', '', 'taches', 'Ouvrir les contrôles')], 'aFaire' => []];
+        return ['lignes' => [agrLigne('Note des contrôles ' . $mois, 'pas lu', 'les contrôles ne se lisent pas pour l’instant', '', 'taches::retours', 'Voir les notes')], 'aFaire' => []];
     }
     $seuil = (int) ($q['seuil'] ?? 4);
     $nomSeuil = '';
@@ -387,16 +387,16 @@ function agrQualite(?array $q, string $mois = 'du mois'): array
     $moy = $n ? array_sum($notes) / $n : null;
     $L = [];
     $L[] = $moy === null
-        ? agrLigne('Note des contrôles ' . $mois, 'aucune note', $aNoter > 0 ? agrCompte($aNoter, 'photo') . ' attend' . ($aNoter > 1 ? 'ent' : '') . ' l’avis du consultant' : '', '', 'taches', 'Ouvrir les contrôles')
+        ? agrLigne('Note des contrôles ' . $mois, 'aucune note', $aNoter > 0 ? agrCompte($aNoter, 'photo') . ' attend' . ($aNoter > 1 ? 'ent' : '') . ' l’avis du consultant' : '', '', 'taches::retours', 'Voir les notes')
         : agrLigne('Note des contrôles ' . $mois, agrNombre($moy) . ' sur 5', agrCompte($n, 'contrôle noté', 'contrôles notés') . ($aNoter > 0 ? ' · ' . $aNoter . ' en attente d’avis' : ''),
-            $moy < $seuil ? 'mal' : 'ok', 'taches', 'Ouvrir les contrôles');
+            $moy < $seuil ? 'mal' : 'ok', 'taches::retours', 'Voir les notes');
     if ($n > 0) {
         $noms = array_values(array_unique(array_filter($sous)));
         $L[] = agrLigne('Sous la note ' . $seuil . ($nomSeuil !== '' ? ' (' . mb_strtolower($nomSeuil) . ')' : ''), (string) count($sous),
-            implode(', ', array_map(static fn ($t) => mb_substr($t, 0, 36), array_slice($noms, 0, 2))) . (count($noms) > 2 ? '…' : ''), $sous ? 'mal' : 'ok', 'taches', 'Ouvrir les contrôles');
+            implode(', ', array_map(static fn ($t) => mb_substr($t, 0, 36), array_slice($noms, 0, 2))) . (count($noms) > 2 ? '…' : ''), $sous ? 'mal' : 'ok', 'taches::retours', 'Voir les notes');
     }
     $F = $sous ? [['faire' => 'Reprendre les contrôles notés non conformes', 'raison' => agrCompte(count($sous), 'contrôle') . ' sous la note ' . $seuil . ' ' . $mois,
-        'vue' => 'taches', 'bouton' => 'Ouvrir les contrôles']] : [];
+        'vue' => 'taches::retours', 'bouton' => 'Voir les non-conformités']] : [];
     return ['lignes' => $L, 'aFaire' => $F];
 }
 
@@ -430,7 +430,9 @@ function agrFormation(?array $dossiers): array
     if ($autres > 0) { $L[] = agrLigne('Autres formations en cours', (string) $autres, '', '', ...$vue); }
 
     $F = [];
-    $f = static fn (string $faire, string $raison) => ['faire' => $faire, 'raison' => $raison, 'vue' => $vue[0], 'bouton' => $vue[1]];
+    // Une seule formation à terminer : le bouton l'ouvre (`formation::<id>`, 05/12/2026) ; plusieurs : la page.
+    $une = count($enCours) === 1 && (int) ($enCours[0]['id'] ?? 0) > 0 ? ['formation::' . (int) $enCours[0]['id'], 'Ouvrir la formation'] : $vue;
+    $f = static fn (string $faire, string $raison) => ['faire' => $faire, 'raison' => $raison, 'vue' => $une[0], 'bouton' => $une[1]];
     if ($enCours) {
         $ech = array_values(array_filter(array_map(static fn ($d) => (string) ($d['echeance'] ?? ''), $enCours)));
         sort($ech);

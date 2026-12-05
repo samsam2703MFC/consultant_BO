@@ -1,0 +1,218 @@
+[
+ [
+  "Contrôle qualité",
+  "Faire les tâches obligatoires",
+  "Ouvrir les tâches › Tâches, haut de page",
+  "Voir les tâches à faire › Tâches du jour, filtre « Pas commencées »"
+ ],
+ [
+  "Contrôle qualité",
+  "Rendre les photos de contrôle demandées",
+  "Ouvrir les contrôles › Tâches, haut de page",
+  "Voir les photos non rendues › Opérationnel › Contrôles en photo, filtre « Non rendues »"
+ ],
+ [
+  "Contrôle qualité",
+  "Relancer les réclamations de plus de 7 jours",
+  "Ouvrir les réclamations › Réclamations, toutes",
+  "Voir les réclamations en attente › Réclamations, filtre « En attente »"
+ ],
+ [
+  "Contrôle qualité",
+  "Reprendre les contrôles notés non conformes",
+  "Ouvrir les contrôles › Tâches, haut de page",
+  "Voir les non-conformités › Tâches › les notes sous 4 des 30 jours"
+ ],
+ [
+  "Community manager",
+  "Publier les posts de la semaine",
+  "Créer un post › Réseaux sociaux › Créer un post",
+  "inchangé"
+ ],
+ [
+  "Community manager",
+  "Répondre aux messages en retard",
+  "Ouvrir les réseaux sociaux › Réseaux sociaux › Calendrier",
+  "Répondre aux messages › Réseaux sociaux › Messages privés"
+ ],
+ [
+  "Community manager",
+  "Répondre aux commentaires et aux messages",
+  "Ouvrir les réseaux sociaux › Réseaux sociaux › Calendrier",
+  "Répondre aux commentaires › Réseaux sociaux › Commentaires"
+ ],
+ [
+  "Formateur",
+  "Terminer la formation « Bûche praliné »",
+  "Ouvrir les formations › Formations et suivi",
+  "Ouvrir la formation › la formation elle-même"
+ ],
+ [
+  "Formateur",
+  "Déposer la photo qualité du jour",
+  "Ouvrir les formations › Formations et suivi",
+  "Ouvrir la formation › la formation elle-même"
+ ],
+ [
+  "Spécialiste marketing",
+  "Répondre aux avis Google, en demander de nouveaux",
+  "Ouvrir les réseaux sociaux › Réseaux sociaux › Calendrier",
+  "Répondre aux avis › Réseaux sociaux › Avis Google"
+ ],
+ [
+  "Assistant technique",
+  "Refaire les photos notées non conformes",
+  "Ouvrir les contrôles › Tâches, haut de page",
+  "Voir les non-conformités › Tâches › les notes sous 4 des 30 jours"
+ ],
+ [
+  "Animateur réseau",
+  "Traiter les points du plan d’action",
+  "Ouvrir le plan d’action › Plan d’action",
+  "inchangé"
+ ],
+ [
+  "Animateur réseau",
+  "Rattraper l’objectif de la semaine",
+  "Voir ma semaine › Semaine",
+  "inchangé"
+ ],
+ [
+  "Acheteur",
+  "Réceptionner les commandes arrivées",
+  "Ouvrir les commandes › Commandes fournisseurs, dernier onglet",
+  "Réceptionner les commandes › Commandes fournisseurs › En cours"
+ ],
+ [
+  "Acheteur",
+  "Commander les références sous le minimum",
+  "Ouvrir le stock › Stock, dernier filtre choisi",
+  "Voir le stock sous le minimum › Stock, filtre « Sous le minimum »"
+ ],
+ [
+  "Responsable production",
+  "Ajuster le plan de production aux ventes",
+  "Ouvrir la production › Production, dernière page ouverte",
+  "Ouvrir le plan de production › Production › Plan de production"
+ ],
+ [
+  "Spécialiste R.H.",
+  "Poser le planning de la semaine",
+  "Ouvrir Mon équipe › Mon équipe › Responsabilités",
+  "Ouvrir le planning › Mon équipe › Planning"
+ ],
+ [
+  "Spécialiste R.H.",
+  "Ajuster les heures au chiffre d’affaires",
+  "Ouvrir Mon équipe › Mon équipe › Responsabilités",
+  "Ouvrir le planning › Mon équipe › Planning"
+ ],
+ [
+  "Spécialiste R.H.",
+  "Resserrer le planning des heures creuses",
+  "Ouvrir Mon équipe › Mon équipe › Responsabilités",
+  "Ouvrir le planning › Mon équipe › Planning"
+ ],
+ [
+  "Assistant de direction",
+  "Faire toutes les tâches du jour",
+  "Ouvrir les tâches › Tâches, haut de page",
+  "Voir les tâches à faire › Tâches du jour, filtre « Pas commencées »"
+ ],
+ [
+  "Assistant de direction",
+  "Rattraper l’objectif du jour",
+  "Voir ma journée › Opérationnel",
+  "inchangé"
+ ],
+ [
+  "Spécialiste vente",
+  "Valider les messages préparés",
+  "Ouvrir les offres › Offres (la bande du suivi en tête)",
+  "inchangé"
+ ],
+ [
+  "Spécialiste vente",
+  "Proposer une vente additionnelle à chaque client",
+  "Voir mon analyse › Analyse, l’essentiel (panier en tête)",
+  "Voir mon panier moyen › Analyse, l’essentiel (panier en tête)"
+ ],
+ [
+  "Spécialiste vente",
+  "Pousser le menu et le deuxième article",
+  "Voir mon analyse › Analyse, l’essentiel (panier en tête)",
+  "Voir mon panier moyen › Analyse, l’essentiel (panier en tête)"
+ ],
+ [
+  "Spécialiste vente",
+  "Placer N commandes dans une tournée",
+  "Ouvrir les commandes › Commandes, dernière vue",
+  "Voir les commandes à livrer › Commandes du jour, filtre « À livrer »"
+ ],
+ [
+  "Spécialiste vente",
+  "Convertir ou archiver les offres passées",
+  "Ouvrir les offres › Offres (la bande du suivi en tête)",
+  "inchangé"
+ ],
+ [
+  "Spécialiste vente",
+  "Valider N demandes de bureau",
+  "Ouvrir les bureaux › Livraison › Bureaux",
+  "inchangé"
+ ],
+ [
+  "Spécialiste vente",
+  "Relier N bureaux à un site de livraison",
+  "Ouvrir les bureaux › Livraison › Bureaux",
+  "inchangé"
+ ],
+ [
+  "Directeur financier",
+  "Ramener le food cost à la cible",
+  "Voir mon mois › Mois",
+  "Voir le food cost par produit › Analyse › Mois › Tous les produits (food cost)"
+ ],
+ [
+  "Directeur financier",
+  "Relancer le chiffre de la semaine",
+  "Voir ma semaine › Semaine",
+  "inchangé"
+ ],
+ [
+  "Contrôle qualité",
+  "Suivre les réclamations ouvertes",
+  "Ouvrir les réclamations › Réclamations, toutes",
+  "Voir les réclamations en attente › Réclamations, filtre « En attente »"
+ ],
+ [
+  "Community manager",
+  "Répondre aux avis Google, en demander de nouveaux",
+  "Ouvrir les réseaux sociaux › Réseaux sociaux › Calendrier",
+  "Répondre aux avis › Réseaux sociaux › Avis Google"
+ ],
+ [
+  "Community manager",
+  "(une question du Social sans règle écrite)",
+  "Ouvrir les réseaux sociaux › Réseaux sociaux › Calendrier",
+  "inchangé (pas de fonction connue)"
+ ],
+ [
+  "Spécialiste vente",
+  "Appeler le client · Relancer les offres en cours",
+  "Ouvrir les offres › Offres (la bande du suivi en tête)",
+  "inchangé"
+ ],
+ [
+  "Spécialiste vente",
+  "Relancer N bureaux pour demain",
+  "Ouvrir les commandes › Commandes, dernière vue",
+  "inchangé (pas de filtre « demain »)"
+ ],
+ [
+  "Tous",
+  "(question ajoutée au back office de Troop : par sa route)",
+  "/taches, /controles, /fournisseurs/reclamations, /centrale/stock, /exploitation/invendus › la page",
+  "la même fonction que la règle écrite du même sujet"
+ ]
+]
