@@ -122,3 +122,26 @@ réponse de `POST /costs`. Le code lit `inserted_id`, `id` ou `data.id`, et sino
 
 Refaire les captures : `php shared/bin/assembler_public.php <site>`, `php -S 127.0.0.1:8098 -t <site> <site>/router.php`,
 puis `node consultant/docs/maquettes/frais-fixes/capturer-code.cjs`.
+
+## Maquette : cumuler les libellés qui se ressemblent (05/12/2026) — pas codé, à valider
+
+Sam : « il faudra standardiser (donc cumule les items qui se ressemblent : bail commercial, loyer…) ».
+
+| Avant (codé) | Après (maquette) | Ce qui change |
+|---|---|---|
+| `code-a-structure.png` | `cumul-a-structure.png` | Structure : sous un poste, « cumule aussi » — les libellés qui comptent dans ce poste (chez qui ils ont été vus, « retirer ») ; un libellé pas retenu se range par « Cumuler dans… » |
+| `code-c-magasin.png` | `cumul-c-magasin.png` | Un magasin : sous le poste, ce qu'il cumule ce mois-là (libellé et montant) ; une ligne hors structure se rattache « cette ligne » ou « toujours » (le libellé s'ajoute à ce que le poste cumule) |
+
+Dessin posé sur les vrais écrans par `capturer-cumul.cjs` ; libellés et montants d'exemple.
+
+Proposé, à trancher :
+
+- **Qui décide de ce qui se ressemble** : à « Reprendre de Halle et Sombreffe », le cockpit propose (mêmes mots : « loyer
+  magasin » → « Loyer » ; une courte liste de synonymes : bail → loyer, compta → comptable…) et Sam retire ce qui ne va
+  pas. Rien ne se cumule sans être écrit dans la structure.
+- **Les lignes de TF Buddy ne sont pas réécrites en masse** : cumuler est une règle de lecture (cockpit, dashboard du
+  magasin, P&L). Une ligne ne prend le nom et le type du poste que lorsque son montant est saisi ou corrigé, comme
+  aujourd'hui.
+- **Le franchisé** ne voit toujours qu'un montant par poste : la somme.
+- TF Buddy n'a pas de synonymes pour ses types de frais (ses « alias » sont des traductions par langue) : la liste
+  « cumule aussi » reste dans la structure du cockpit, elle ne crée aucun type.
