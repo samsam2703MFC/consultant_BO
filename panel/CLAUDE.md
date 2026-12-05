@@ -281,6 +281,26 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   dashboard). Les Demandes de livraison, troisième onglet jusqu'au doublon 2 (03/12/2026), sont dans Livraison › Bureaux. Les routes `/panel/shops/{s}/webshop-*`, avec le compte
   TF Buddy du magasin seul. Le mot de passe SMTP ne fait que passer (liste blanche à la lecture) ; l'adresse de Stripe
   n'est ouverte que chez Stripe. Routes `/dashboard/boutique/*`. Tests : `php bin/tests_boutique.php`.
+  **Produits** (`src/boutique_produits.php`, 05/12/2026, maquette `docs/maquettes/webshop-produits` version 4 validée :
+  « parfait, code it, push it online, mais avant fais tous les tests pour être sûr que si un magasin retire son produit
+  tous les magasins ne retirent pas leurs produits ») : un troisième onglet, un seul tableau catégorie › produits. Ce que
+  le réseau règle se LIT (gamme, obligatoire, webshop, retrait, bureau) ; le magasin n'a qu'un interrupteur, « En vente
+  ici » (`sale_enabled`, caisse et webshop ensemble), grisé pour un produit obligatoire. **Un magasin ne coupe que lui** :
+  une seule route (`PATCH /shops/{s}/products/{id}`, `bqpCheminVente`) et un seul corps (`{"sale_enabled": 0|1}`,
+  `bqpCorpsVente`), bâtis au serveur — rien du navigateur n'y entre, car la même route envoie le corps à TOUS les magasins
+  dès qu'il porte un `max_portion_price`, et `PATCH /products/{id}/sale-availability` coupe tout magasin pas nommé (jamais
+  appelée ici) ; le compte TF Buddy du magasin seul, et le bon ; l'état des quatre magasins lu avant
+  (`GET /products/{id}/sale-availability` ; illisible : rien ne part) et relu après ; un autre magasin qui aurait changé est
+  remis comme il était par le compte du cockpit, et c'est dit (502, « prévenez le réseau », journal « ALERTE »). Un produit
+  obligatoire ne se retire pas (409 ; la liste illisible : rien ne se retire). Le magasin ne rouvre que ce qu'il a coupé
+  d'ici (table `panel_vente_coupee`, la trace : la liste de TF Buddy ne rend que les produits en vente) ; ce que le
+  réseau a fermé reste au réseau (403). `GET /dashboard/boutique/produits`, `POST /dashboard/boutique/produits/vente`
+  (`id`, `vendre`, `confirme`). Pas au téléphone. Tests : `php bin/tests_boutique_produits.php` (un TF Buddy simulé qui
+  tient l'état des quatre magasins, le fautif compris) ; les gestes au banc : `node
+  docs/maquettes/webshop-produits/capturer-code.cjs`, captures `code-*.png` ; l'essai réel sur le serveur :
+  `tools/essai_vente_magasin.php` (`.github/workflows/essai-vente-magasin.yml`), fait le 05/12/2026 avec le compte du
+  réseau : Gosselies seul coupé, les trois autres inchangés, tout remis. Pas encore vu : la même écriture au compte d'un
+  magasin (refusée, rien ne change ; l'écran le dit).
 - **Mon marketing · Campagnes locales et Mon catalogue · Supports marketing** (`src/campagnes_tfb.php`,
   `public/dashboard/campagnes.js` + `.css`, 03/12/2026, module 10 du transfert, « fais tout » ; `docs/maquettes/campagnes-tfb`) :
   les campagnes de la franchise du panel TF Buddy en onglet de Mon marketing (`?mk=campagnes`) — liste, fiche (cadrage,
@@ -382,6 +402,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`RQ_ONGLETS` : un onglet ajouté à un module s'y ajoute aussi), au début d'un mot, accents ignorés ; Entrée, ↑ ↓, Échap.
   La dernière ligne passe le texte à Rechercher en haut (`DashBarre.rechercher`). Rien n'est lu au serveur ; pas de rail,
   pas de case. Les gestes se vérifient au banc : `node docs/maquettes/rail-recherche/capturer.cjs code`.
+  **Les mots-clés** (05/12/2026, Sam : « je ne voyais pas dans le search bar » — royalties, système de caisse, Stripe
+  Connect ; maquette `docs/maquettes/rail-recherche-mots-cles` validée : « c'est bon push online ») : les onglets Frais et
+  Redevances de la Trésorerie sont dans la liste (ouverts par `S.trOnglet`), et un onglet peut porter des mots-clés
+  (quatrième élément de `RQ_ONGLETS` : « royalties », « Stripe Connect », « licence », « système de caisse ») ; une
+  ligne trouvée par un mot-clé passe après celles trouvées par leur libellé et l'écrit dessous, en gris, avec sa page
+  (`.rq-mot`). Gestes au banc : `node docs/maquettes/rail-recherche-mots-cles/capturer.cjs code`.
 - **Formations et suivi › Manuels à feuilleter** (`public/dashboard/formation.js` v3, 05/12/2026, Sam : « rajouter dans un
   onglet ou une icône qui donne les manuels à feuilleter » ; maquette `docs/maquettes/formation-manuels`, B validée) : deux
   onglets de page, « Formation » (l'accueil et le dossier, comme avant) et « Manuels à feuilleter » (`?fo=manuels`,
