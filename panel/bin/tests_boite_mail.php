@@ -197,5 +197,10 @@ if ($smtp && $u !== '') {
     catch (BmPartiel $e) { verifie('un destinataire refusé est dit (BmPartiel)', str_contains($e->getMessage(), 'refuse@exemple.be')); }
 }
 
+// D11 (05/12/2026, audit complet, part 9) : la fenêtre de confirmation du dashboard plutôt que window.confirm.
+$bxJs = (string) file_get_contents(__DIR__ . '/../public/dashboard/boite.js');
+verifie('D11 : plus de window.confirm appelé directement à la boîte mail', preg_match_all('/window\.confirm\(/', $bxJs) === 1 && str_contains($bxJs, 'window.DashTfb.confirmer(o)'));
+verifie('D11 : effacer (sélection, un e-mail) et allumer le pilote passent par confirmer()', substr_count($bxJs, 'confirmer({ titre:') === 3 && substr_count($bxJs, "ok: 'Effacer', danger: true") === 2);
+
 echo "\n$ok ok, $ko en échec\n";
 exit($ko === 0 ? 0 : 1);

@@ -139,6 +139,11 @@ $v('tutos.css : aucune pilule', !preg_match('/border-radius:\s*(999|9999)px/', $
 $v('tutos.css : ni 500 ni 600', !preg_match('/font-weight:\s*[56]00|font:\s*[56]00/', $css));
 // Ni badge ni pastille (05/12/2026, audit complet, part 9, D6) : plus de compteur en coin sur le carré des vidéos.
 $v('le carré des vidéos : sans compteur en coin, le nombre dans le titre', !str_contains($tu, 'class="tu-n"') && !str_contains($css, '.tu-n ') && str_contains($tu, "' nouvelle' + (n > 1 ? 's' : '')"));
+// Les couleurs de Se former et de Formations et suivi aux jetons du design system (05/12/2026, audit complet, part 9, D9, D10).
+$sf = (string) file_get_contents("$dash/seformer.js");
+$fcss = (string) file_get_contents("$dash/formation.css");
+$v('seformer.js : couleurs des colonnes en jetons (seule l’encre crème des couvertures reste)', !preg_match('/\'#(8D1D2C|222222|78554B|FFFFFF|eee|222)\'/i', $sf) && str_contains($sf, "coul: 'var(--accent)'") && str_contains($sf, "'var(--color-popup)'"));
+$v('formation.css : étiquettes et bandeaux sans couleur en dur ni dégradé', !preg_match('/\.fs-(tag|nc-b)[^{]*\{[^}]*(#[0-9A-Fa-f]{3,6}\b(?<!#fff)|linear-gradient)/', $fcss));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

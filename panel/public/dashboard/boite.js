@@ -25,6 +25,9 @@
 (function () {
   'use strict';
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  /** La fenêtre de confirmation du design system (tfb-magasin.js, DashTfb.confirmer), plutôt que window.confirm
+   *  (05/12/2026, audit complet, part 9, D11) ; sans elle, la fenêtre native. → Promise<boolean> */
+  const confirmer = o => (window.DashTfb && window.DashTfb.confirmer ? window.DashTfb.confirmer(o) : Promise.resolve(window.confirm(o.texte)));
   const ico = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"></path></svg>`;
   const I = {
     ecrire: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', repondre: 'M9 17l-5-5 5-5M4 12h11a5 5 0 0 1 5 5v2',
@@ -163,12 +166,13 @@
   }
   /** Le geste de la sélection : les cases cochées, ou tout le dossier. */
   function gesteSelection(action, vers, plus) {
+    const uids = [...st.coches], tout = st.tout;
+    const faire = () => geste(action, uids, vers, Object.assign({ tout }, plus || {})).then(() => { if (['lu', 'nonlu', 'suivi', 'nonsuivi'].includes(action)) { st.coches.clear(); st.tout = false; rendre(); } });
     if (action === 'effacer') {
-      const n = st.tout ? (st.liste ? st.liste.total : 0) : st.coches.size;
-      if (!window.confirm(`Effacer pour de bon ${n} e-mail${n > 1 ? 's' : ''} ? Ils ne pourront plus être récupérés.`)) { return; }
+      const n = tout ? (st.liste ? st.liste.total : 0) : uids.length;
+      return confirmer({ titre: 'Effacer pour de bon', texte: `Effacer pour de bon ${n} e-mail${n > 1 ? 's' : ''} ? Ils ne pourront plus être récupérés.`, ok: 'Effacer', danger: true }).then(oui => (oui ? faire() : undefined));
     }
-    const uids = [...st.coches];
-    return geste(action, uids, vers, Object.assign({ tout: st.tout }, plus || {})).then(() => { if (['lu', 'nonlu', 'suivi', 'nonsuivi'].includes(action)) { st.coches.clear(); st.tout = false; rendre(); } });
+    return faire();
   }
   function viderSelection() { st.coches.clear(); st.tout = false; st.rang = null; st.nouveauNom = null; }
 
@@ -886,8 +890,9 @@
     on('[data-bxu]', 'click', e => ouvrirMessage(+e.currentTarget.dataset.bxu));
     on('[data-bxg]', 'click', e => {
       const g = e.currentTarget.dataset.bxg; if (!st.msg) { return; }
-      if (g === 'effacer' && !window.confirm('Effacer cet e-mail pour de bon ? Il ne pourra plus être récupéré.')) { return; }
-      geste(g, [st.msg.uid]).then(() => { if (st.msg && (g === 'suivi' || g === 'nonsuivi')) { st.msg.suivi = g === 'suivi'; rendre(); } });
+      const m = st.msg, faire = () => geste(g, [m.uid]).then(() => { if (st.msg && (g === 'suivi' || g === 'nonsuivi')) { st.msg.suivi = g === 'suivi'; rendre(); } });
+      if (g === 'effacer') { confirmer({ titre: 'Effacer pour de bon', texte: 'Effacer cet e-mail pour de bon ? Il ne pourra plus être récupéré.', ok: 'Effacer', danger: true }).then(oui => { if (oui && st.msg === m) { faire(); } }); return; }
+      faire();
     });
     // La sélection : une case par e-mail (Maj+clic : toute la plage depuis la dernière case), « tout sélectionner » la page.
     // La case est dans un <label> : le clic du label arrive à la case sans la touche Maj, et Maj+clic sélectionnait le texte
@@ -917,8 +922,9 @@
     const brr = el.querySelector('#bx-br-rep'); if (brr) { brr.addEventListener('input', () => { const c = carteActuelle(); if (c) { c.lecture.reponse = brr.value; } }); }
     on('[data-bxpin]', 'click', e => {
       const n = +e.currentTarget.dataset.bxpin; if (!st.pi || n === st.pi.niveau) { return; }
-      if (n === 2 && !window.confirm(`Le pilote répondra seul, depuis ${st.etat.adresse}, aux e-mails simples qui arrivent à partir de maintenant : ${st.pi.delai} minutes après les avoir lus, annulables jusque-là. Jamais aux prix, remises, réclamations, allergènes, commandes ni aux professionnels. On l’allume ?`)) { return; }
-      ecrirePilote({ niveau: n }, n === 0 ? 'Pilote éteint : les envois prévus sont annulés.' : n === 1 ? 'Pilote en « Brouillons » : il rédige, vous envoyez.' : 'Pilote en « Simples » : il répond seul aux e-mails simples.');
+      const allumer = () => ecrirePilote({ niveau: n }, n === 0 ? 'Pilote éteint : les envois prévus sont annulés.' : n === 1 ? 'Pilote en « Brouillons » : il rédige, vous envoyez.' : 'Pilote en « Simples » : il répond seul aux e-mails simples.');
+      if (n === 2) { confirmer({ titre: 'Le pilote en « Simples »', texte: `Le pilote répondra seul, depuis ${st.etat.adresse}, aux e-mails simples qui arrivent à partir de maintenant : ${st.pi.delai} minutes après les avoir lus, annulables jusque-là. Jamais aux prix, remises, réclamations, allergènes, commandes ni aux professionnels. On l’allume ?`, ok: 'Allumer le pilote' }).then(oui => { if (oui) { allumer(); } }); return; }
+      allumer();
     });
     on('[data-bxpia]', 'click', e => ecrirePilote({ action: 'annuler', id: +e.currentTarget.dataset.bxpia }, 'Envoi annulé : la réponse ne partira pas.'));
     on('[data-bxpiv]', 'click', e => ecrirePilote({ action: 'vu', id: +e.currentTarget.dataset.bxpiv }));
