@@ -991,6 +991,18 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   (`e602a880`) : l'objectif reste le budget du cockpit. Hors champ : les modules repris de TF Buddy eux-mêmes.
   Article : parties 2, 16, 29. Captures non refaites (dashboard en ligne derrière la garde d'accès, https coupé ; code
   servi identique à la branche de déploiement) : `dash-entete` et `dash-frise` à refaire en plus des précédentes. NL à relire.
+- **05/12/2026 — ART-PIL-01 v1.16, SOP-PIL-01 v1.11 inchangée** (dashboard jusqu'à `dfb7ebe7` du 04/12, 68 commits du
+  dashboard depuis `e602a880`, la reprise du panel TF Buddy) : la case « Aller à une page… » du rail (`0d685983`) ;
+  l'Assistant IA en équipe d'agents, « Ton de l'assistant » retiré des Paramètres, le Coach Vente devient le Spécialiste
+  vente (`8a2acf5e`) ; les alertes (licence, redevances, notification urgente) devant Rechercher et la carte « Le résumé du
+  jour (TF Buddy) » sous le P&L court (`0609f945`, `fd5e51fa`) ; Frais : « Les lignes du mois » (modifier, supprimer,
+  copier du mois précédent), mois à venir, jour du mois (`ae98654d`) ; Concurrence : « Gérer les concurrents », « Nouveau
+  relevé », « Prix comparés », qualité et note d'un relevé (`c56ec5ef`, `7944ada5`) ; au téléphone, le rond « Plus »
+  (`e40eabd8`). Hors champ : les modules repris de TF Buddy, Mon équipe, le Formateur à côté des vidéos, les catalogues.
+  Article : parties 2, 30, 34, 36, 38 et nouvelle partie 11 « Le résumé du jour de TF Buddy » (38 parties, sans capture).
+  Captures non refaites (garde d'accès, https coupé ; fichiers servis identiques à la branche de déploiement) :
+  `dash-frais`, `dash-concurrence`, `dash-mobile`, `dash-promos` et la partie 11 s'ajoutent à la liste. NL à relire.
+  À décider : citer « Copier du mois précédent » dans la SOP 5.7 (geste nouveau) ; la partie 1 (« seuls… enregistrent »).
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
