@@ -73,8 +73,8 @@
       "nl": "De zijbalk en de bovenbalk"
      },
      "texte": {
-      "fr": "Les onglets sont rangés dans le rail, à gauche, par groupes ; l’onglet ouvert est surligné en bordeaux.\nLes groupes se replient : un toucher sur le nom du groupe l’ouvre ou le ferme. Ouverts d’office : La journée et le groupe de la page ouverte ; les autres restent comme on les a laissés sur l’appareil. Fermé, un groupe montre son nombre d’entrées, ou, en bordeaux, ce qu’il cache à traiter.\nEn tête : Boîte mail et Assistant IA ; à côté, le carré des vidéos d’instruction (en couleur, le nombre de nouveautés à voir).\nLa journée : Opérationnel, Commandes (le nombre de commandes à préparer aujourd’hui en pastille), Production, Tâches (le nombre de tâches en retard en pastille), Plan d’action (les actions du plan du magasin, suivies avec le consultant), Temps morts, Mon équipe (onglets Responsabilités, Planning, Primes).\nLivraison : Tournées, Sites de livraison, Bureaux, Clients des bureaux.\nLes chiffres : Semaine, Mois, Année, Rapports, Caisse, Factures, Trésorerie (les Frais et les Redevances sont des onglets de la Trésorerie).\nVendre : Analyse, Produits, Promotions, Clients, Offres, Concurrence.\nAchats : Matières, Commandes fournisseurs, Stock et inventaires, Réclamations.\nMarketing : Mon marketing, Boutique en ligne, Réseaux sociaux, Fidélité, Mon catalogue, Bon de commande, QR codes.\nSe former et aide : Formations et suivi, Assistance.\nTout en bas du rail : la roue des Paramètres (Mails et automatisations, le rappel la veille du retrait, l’équipe, les alertes de stock, le ton de l’assistant, Réglages TF Buddy) et Mon coffre-fort (contrat, légal, formation, rapports de visite).\nSur ordinateur, à droite du titre de la page : Rechercher (un client, une offre, un ticket ; la touche « / » l’ouvre aussi) et Notifications (le nombre à lire, en bordeaux). À côté du titre d’une page qui a sa vidéo d’explication, un petit carré l’ouvre.\nEn haut du rail, deux cartes sur tous les onglets : « Objectif du jour » (le CA du jour en % de l’objectif) et « Note Google » (la note, le nombre d’avis, la cible).\nEn haut de l’Opérationnel seulement, les vignettes : « Relire », « Valeur du magasin », « Demande au bureau », « Revue du soir », « API », et « Dossier de formation » quand il est à jour (avec des formations à faire, il passe dans « À corriger »). « Demande au bureau » ouvre Se former et aide › Assistance. « Revue du soir » ouvre la revue de fin de journée (partie « La revue du soir »). Les autres onglets gardent leur titre et leur date.\nSous les vignettes, la frise : une case par jour (Opérationnel), par semaine (Semaine) ou par mois (Mois) ; ‹ et › changent de période, un toucher ouvre la case.",
-      "nl": "De tabbladen staan in groepen in de zijbalk links; het open tabblad is in bordeaux gemarkeerd.\nDe groepen klappen dicht: een tik op de naam van de groep opent of sluit ze. Standaard open: La journée (De dag) en de groep van de open pagina; de andere blijven zoals je ze op het toestel liet. Gesloten toont een groep zijn aantal items, of, in bordeaux, wat hij verbergt om af te handelen.\nBovenaan: Mailbox en AI-assistent; ernaast het vierkantje van de instructievideo’s (in kleur: het aantal nieuwe video’s om te bekijken).\nDe dag: Operationeel, Bestellingen (Commandes; het aantal bestellingen om vandaag klaar te maken in een bolletje), Productie, Taken (het aantal taken met achterstand in een bolletje), Actieplan (Plan d’action; de acties van het plan van de winkel, opgevolgd met de consultant), Dode tijd, Mijn team (tabbladen Verantwoordelijkheden, Planning, Premies).\nLevering (Livraison): Rondes, Leveringsplaatsen, Kantoren, Klanten van de kantoren.\nDe cijfers: Week, Maand, Jaar, Rapporten, Kassa, Facturen, Thesaurie (Frais, de kosten, en Redevances, de royalty’s, zijn tabbladen van Thesaurie).\nVerkopen: Analyse, Producten, Promoties, Klanten, Aanbiedingen, Concurrentie.\nAankopen (Achats): Grondstoffen, Leveranciersbestellingen, Voorraad en inventarissen, Klachten.\nMarketing: Mijn marketing, Webwinkel (Boutique en ligne), Sociale netwerken, Klantentrouw, Mijn catalogus, Bestelbon (Bon de commande), QR-codes.\nOpleiding en hulp (Se former et aide): Opleidingen en opvolging, Assistentie.\nHelemaal onderaan de zijbalk: het tandwiel van de Instellingen (Mails en automatisaties, de herinnering de dag vóór het afhalen, het team, de voorraadmeldingen, de toon van de assistent, Réglages TF Buddy) en Mijn kluis (contract, juridisch, opleiding, bezoekverslagen).\nOp de computer, rechts van de titel van de pagina: Rechercher (zoeken: een klant, een offerte, een ticket; de toets « / » opent het ook) en Notifications (meldingen: het aantal te lezen, in bordeaux). Naast de titel van een pagina met een uitlegvideo opent een klein vierkantje die video.\nBovenaan de zijbalk, op alle tabbladen, twee kaarten: « Doelstelling van de dag » (de omzet van de dag in % van de doelstelling) en « Google-score » (de score, het aantal reviews, het doel).\nAlleen bovenaan Operationeel de vakken: « Herlezen », « Waarde van de winkel », « Vraag aan het kantoor », « Avondronde », « API », en « Opleidingsdossier » als het in orde is (met opleidingen te doen staat het in « À corriger », te verbeteren). « Vraag aan het kantoor » opent Opleiding en hulp › Assistentie. « Avondronde » opent de ronde van het einde van de dag (deel « De avondronde »). De andere tabbladen houden hun titel en hun datum.\nOnder de vakken de tijdlijn: één vak per dag (Operationeel), per week (Week) of per maand (Maand); ‹ en › wisselen van periode, een tik opent het vak."
+      "fr": "Les onglets sont rangés dans le rail, à gauche, par groupes ; l’onglet ouvert est surligné en bordeaux.\nLes groupes se replient : un toucher sur le nom du groupe l’ouvre ou le ferme. Ouverts d’office : La journée et le groupe de la page ouverte ; les autres restent comme on les a laissés sur l’appareil. Fermé, un groupe montre son nombre d’entrées, ou, en bordeaux, ce qu’il cache à traiter.\nAu-dessus de la Boîte mail, la case « Aller à une page… » : quelques lettres trouvent les pages du rail et leurs onglets, au début d’un mot, accents ignorés, même dans un groupe fermé (huit lignes au plus). Entrée ouvre la première ligne, ↑ et ↓ choisissent, Échap efface. La dernière ligne, « Chercher « … » dans TF Buddy », passe le texte à Rechercher (clients, tickets, offres).\nEn tête : Boîte mail et Assistant IA ; à côté, le carré des vidéos d’instruction (en couleur, le nombre de nouveautés à voir).\nL’Assistant IA s’ouvre sur « Votre équipe aujourd’hui » : une rangée d’agents, le portrait et le nom (l’humeur et sa cause au survol). Un clic sur un agent ouvre ce qu’il propose de faire dans le magasin et la question qu’on lui pose ; sans agent choisi, l’agent concerné répond.\nLa journée : Opérationnel, Commandes (le nombre de commandes à préparer aujourd’hui en pastille), Production, Tâches (le nombre de tâches en retard en pastille), Plan d’action (les actions du plan du magasin, suivies avec le consultant), Temps morts, Mon équipe (onglets Responsabilités, Planning, Primes).\nLivraison : Tournées, Sites de livraison, Bureaux, Clients des bureaux.\nLes chiffres : Semaine, Mois, Année, Rapports, Caisse, Factures, Trésorerie (les Frais et les Redevances sont des onglets de la Trésorerie).\nVendre : Analyse, Produits, Promotions, Clients, Offres, Concurrence.\nAchats : Matières, Commandes fournisseurs, Stock et inventaires, Réclamations.\nMarketing : Mon marketing, Boutique en ligne, Réseaux sociaux, Fidélité, Mon catalogue, Bon de commande, QR codes.\nSe former et aide : Formations et suivi, Assistance.\nTout en bas du rail : la roue des Paramètres (Mails et automatisations, le rappel la veille du retrait, l’équipe, les alertes de stock, Réglages TF Buddy) et Mon coffre-fort (contrat, légal, formation, rapports de visite).\nSur ordinateur, à droite du titre de la page : Rechercher (un client, une offre, un ticket ; la touche « / » l’ouvre aussi) et Notifications (le nombre à lire, en bordeaux). À côté du titre d’une page qui a sa vidéo d’explication, un petit carré l’ouvre.\nDevant Rechercher, avec le compte TF Buddy du magasin, une ligne de texte seulement quand il y a quelque chose à faire : une notification urgente, la licence ou les redevances (en bordeaux à traiter, en gris pour information) ; un clic mène à la page.\nEn haut du rail, deux cartes sur tous les onglets : « Objectif du jour » (le CA du jour en % de l’objectif) et « Note Google » (la note, le nombre d’avis, la cible).\nEn haut de l’Opérationnel seulement, les vignettes : « Relire », « Valeur du magasin », « Demande au bureau », « Revue du soir », « API », et « Dossier de formation » quand il est à jour (avec des formations à faire, il passe dans « À corriger »). « Demande au bureau » ouvre Se former et aide › Assistance. « Revue du soir » ouvre la revue de fin de journée (partie « La revue du soir »). Les autres onglets gardent leur titre et leur date.\nSous les vignettes, la frise : une case par jour (Opérationnel), par semaine (Semaine) ou par mois (Mois) ; ‹ et › changent de période, un toucher ouvre la case.",
+      "nl": "De tabbladen staan in groepen in de zijbalk links; het open tabblad is in bordeaux gemarkeerd.\nDe groepen klappen dicht: een tik op de naam van de groep opent of sluit ze. Standaard open: La journée (De dag) en de groep van de open pagina; de andere blijven zoals je ze op het toestel liet. Gesloten toont een groep zijn aantal items, of, in bordeaux, wat hij verbergt om af te handelen.\nBoven de Mailbox het vakje « Aller à une page… » (naar een pagina gaan): enkele letters vinden de pagina’s van de zijbalk en hun tabbladen, aan het begin van een woord, zonder op accenten te letten, ook in een gesloten groep (hoogstens acht lijnen). Enter opent de eerste lijn, ↑ en ↓ kiezen, Esc wist. De laatste lijn, « Chercher « … » dans TF Buddy », geeft de tekst door aan Rechercher (klanten, tickets, offertes).\nBovenaan: Mailbox en AI-assistent; ernaast het vierkantje van de instructievideo’s (in kleur: het aantal nieuwe video’s om te bekijken).\nDe AI-assistent opent op « Votre équipe aujourd’hui » (je team vandaag): een rij agenten, het portret en de naam (de stemming en haar oorzaak bij het overzweven). Een klik op een agent opent wat hij voorstelt te doen in de winkel en de vraag die je hem stelt; zonder gekozen agent antwoordt de betrokken agent.\nDe dag: Operationeel, Bestellingen (Commandes; het aantal bestellingen om vandaag klaar te maken in een bolletje), Productie, Taken (het aantal taken met achterstand in een bolletje), Actieplan (Plan d’action; de acties van het plan van de winkel, opgevolgd met de consultant), Dode tijd, Mijn team (tabbladen Verantwoordelijkheden, Planning, Premies).\nLevering (Livraison): Rondes, Leveringsplaatsen, Kantoren, Klanten van de kantoren.\nDe cijfers: Week, Maand, Jaar, Rapporten, Kassa, Facturen, Thesaurie (Frais, de kosten, en Redevances, de royalty’s, zijn tabbladen van Thesaurie).\nVerkopen: Analyse, Producten, Promoties, Klanten, Aanbiedingen, Concurrentie.\nAankopen (Achats): Grondstoffen, Leveranciersbestellingen, Voorraad en inventarissen, Klachten.\nMarketing: Mijn marketing, Webwinkel (Boutique en ligne), Sociale netwerken, Klantentrouw, Mijn catalogus, Bestelbon (Bon de commande), QR-codes.\nOpleiding en hulp (Se former et aide): Opleidingen en opvolging, Assistentie.\nHelemaal onderaan de zijbalk: het tandwiel van de Instellingen (Mails en automatisaties, de herinnering de dag vóór het afhalen, het team, de voorraadmeldingen, Réglages TF Buddy) en Mijn kluis (contract, juridisch, opleiding, bezoekverslagen).\nOp de computer, rechts van de titel van de pagina: Rechercher (zoeken: een klant, een offerte, een ticket; de toets « / » opent het ook) en Notifications (meldingen: het aantal te lezen, in bordeaux). Naast de titel van een pagina met een uitlegvideo opent een klein vierkantje die video.\nVóór Rechercher, met het TF Buddy-account van de winkel, een lijn tekst alleen als er iets te doen is: een dringende melding, de licentie of de royalty’s (in bordeaux af te handelen, in grijs ter informatie); een klik leidt naar de pagina.\nBovenaan de zijbalk, op alle tabbladen, twee kaarten: « Doelstelling van de dag » (de omzet van de dag in % van de doelstelling) en « Google-score » (de score, het aantal reviews, het doel).\nAlleen bovenaan Operationeel de vakken: « Herlezen », « Waarde van de winkel », « Vraag aan het kantoor », « Avondronde », « API », en « Opleidingsdossier » als het in orde is (met opleidingen te doen staat het in « À corriger », te verbeteren). « Vraag aan het kantoor » opent Opleiding en hulp › Assistentie. « Avondronde » opent de ronde van het einde van de dag (deel « De avondronde »). De andere tabbladen houden hun titel en hun datum.\nOnder de vakken de tijdlijn: één vak per dag (Operationeel), per week (Week) of per maand (Maand); ‹ en › wisselen van periode, een tik opent het vak."
      },
      "critique": false,
      "photo": "dash-frise.jpg",
@@ -203,6 +203,20 @@
     {
      "numero": "11",
      "titre": {
+      "fr": "Le résumé du jour de TF Buddy",
+      "nl": "De samenvatting van de dag van TF Buddy"
+     },
+     "texte": {
+      "fr": "Sous le P&L court, la carte « Le résumé du jour (TF Buddy) » : du texte seulement, et rien quand TF Buddy n’a rien dit.\nLes tickets du jour par service : sur place, à emporter, livraison.\n« Ventes » : la première et la dernière vente de chaque vendeur.\n« Coût matière incomplet » : le nombre de lignes sans coût connu sur le total des lignes ; « Pourquoi » déplie les produits en cause et la raison de chacun.\nUn coût incomplet fausse la marge brute du jour : il se corrige à la source, dans TF Buddy, puis on relit.",
+      "nl": "Onder de korte W&V de kaart « Le résumé du jour (TF Buddy) »: alleen tekst, en niets als TF Buddy niets gezegd heeft.\nDe tickets van de dag per dienst: sur place (ter plaatse), à emporter (om mee te nemen), livraison (levering).\n« Ventes »: de eerste en de laatste verkoop van elke verkoper.\n« Coût matière incomplet » (grondstofkost onvolledig): het aantal lijnen zonder gekende kost op het totaal van de lijnen; « Pourquoi » (waarom) klapt de betrokken producten open, met de reden van elk.\nEen onvolledige kost vervalst de brutomarge van de dag: je verbetert hem aan de bron, in TF Buddy, en leest daarna opnieuw."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "12",
+     "titre": {
       "fr": "Ventes par catégorie",
       "nl": "Verkoop per categorie"
      },
@@ -215,7 +229,7 @@
      "video": null
     },
     {
-     "numero": "12",
+     "numero": "13",
      "titre": {
       "fr": "La journée",
       "nl": "De dag"
@@ -229,7 +243,7 @@
      "video": null
     },
     {
-     "numero": "13",
+     "numero": "14",
      "titre": {
       "fr": "La vitrine",
       "nl": "De etalage"
@@ -243,7 +257,7 @@
      "video": null
     },
     {
-     "numero": "14",
+     "numero": "15",
      "titre": {
       "fr": "Les contrôles en photo",
       "nl": "De controles met foto"
@@ -257,7 +271,7 @@
      "video": null
     },
     {
-     "numero": "15",
+     "numero": "16",
      "titre": {
       "fr": "Le stock vivant",
       "nl": "De levende voorraad"
@@ -279,7 +293,7 @@
    },
    "etapes": [
     {
-     "numero": "16",
+     "numero": "17",
      "titre": {
       "fr": "L’onglet Tâches",
       "nl": "Het tabblad Taken"
@@ -293,7 +307,7 @@
      "video": null
     },
     {
-     "numero": "17",
+     "numero": "18",
      "titre": {
       "fr": "Comment c’est organisé",
       "nl": "Hoe het georganiseerd is"
@@ -307,7 +321,7 @@
      "video": null
     },
     {
-     "numero": "18",
+     "numero": "19",
      "titre": {
       "fr": "Les checklists du jour",
       "nl": "De checklists van de dag"
@@ -321,7 +335,7 @@
      "video": null
     },
     {
-     "numero": "19",
+     "numero": "20",
      "titre": {
       "fr": "Les retours du contrôle qualité",
       "nl": "De feedback van de kwaliteitscontrole"
@@ -335,7 +349,7 @@
      "video": null
     },
     {
-     "numero": "20",
+     "numero": "21",
      "titre": {
       "fr": "La revue du soir",
       "nl": "De avondronde"
@@ -357,7 +371,7 @@
    },
    "etapes": [
     {
-     "numero": "21",
+     "numero": "22",
      "titre": {
       "fr": "Les tâches de la période",
       "nl": "De taken van de periode"
@@ -371,7 +385,7 @@
      "video": null
     },
     {
-     "numero": "22",
+     "numero": "23",
      "titre": {
       "fr": "Le résultat de la période",
       "nl": "Het resultaat van de periode"
@@ -385,7 +399,7 @@
      "video": null
     },
     {
-     "numero": "23",
+     "numero": "24",
      "titre": {
       "fr": "Commandes et canaux",
       "nl": "Bestellingen en kanalen"
@@ -399,7 +413,7 @@
      "video": null
     },
     {
-     "numero": "24",
+     "numero": "25",
      "titre": {
       "fr": "Invendus et poubelle",
       "nl": "Onverkocht en afval"
@@ -413,7 +427,7 @@
      "video": null
     },
     {
-     "numero": "25",
+     "numero": "26",
      "titre": {
       "fr": "Le CA de chaque jour",
       "nl": "De omzet van elke dag"
@@ -427,7 +441,7 @@
      "video": null
     },
     {
-     "numero": "26",
+     "numero": "27",
      "titre": {
       "fr": "Douze semaines, douze mois et les heures",
       "nl": "Twaalf weken, twaalf maanden en de uren"
@@ -441,7 +455,7 @@
      "video": null
     },
     {
-     "numero": "27",
+     "numero": "28",
      "titre": {
       "fr": "Les six leviers (onglet Mois)",
       "nl": "De zes hefbomen (tabblad Maand)"
@@ -455,7 +469,7 @@
      "video": null
     },
     {
-     "numero": "28",
+     "numero": "29",
      "titre": {
       "fr": "La rentabilité jour par jour (onglet Mois)",
       "nl": "De rendabiliteit dag per dag (tabblad Maand)"
@@ -469,14 +483,14 @@
      "video": null
     },
     {
-     "numero": "29",
+     "numero": "30",
      "titre": {
       "fr": "Frais — les frais du mois et leur TVA",
       "nl": "Frais — de kosten van de maand en hun btw"
      },
      "texte": {
-      "fr": "Dans le rail, Les chiffres › Trésorerie, onglet Frais (entre Budget & étude et Redevances) ; le lien « Frais ▸ » du P&L court y mène aussi.\nLes frais du mois tels qu’ils sont saisis au panel, poste par poste ; ‹ et › changent de mois.\nLe poste est le libellé saisi au panel ; sa catégorie du panel est écrite dessous.\nPour chaque poste : « TVA comprise ? » Oui ou Non, et le taux (0, 6, 12 ou 21 %).\nOui : le montant saisi est celui de la facture, TVA comprise ; le P&L en retire la TVA au taux indiqué.\nNon : le montant est déjà hors TVA, ou le frais n’en a pas (loyer non soumis, assurances, frais bancaires : 0 %).\nLe choix se garde pour le poste, d’un mois à l’autre ; recliquer le choix le remet à indiquer.\nEn haut, le résumé : les frais hors TVA du mois, ce que le P&L court compte. « À corriger » : un bouton par poste à indiquer (« TVA à indiquer »), qui mène à sa ligne.\nUn poste à indiquer reste marqué « à indiquer » et compte tel que saisi dans le P&L.\n« Ajouter un frais » : le libellé, le type de frais du panel, le montant (par mois ou un total à répartir), la répétition (ce mois seulement, jusqu’en décembre, toute l’année) et la TVA ; le frais est créé au panel, une ligne par mois, et compte ensuite dans les frais généraux.\nEn bas, ce que ça change : les frais généraux du jour, saisis et hors TVA ; ceux du mois sont la ligne « Total du mois » du tableau.",
-      "nl": "In de zijbalk, De cijfers › Thesaurie, tabblad Frais (tussen Budget & étude en Redevances); de link « Frais ▸ » van de korte W&V leidt er ook naartoe.\nDe kosten van de maand zoals ingegeven in het panel, post per post; ‹ en › wisselen van maand.\nDe post is de omschrijving ingegeven in het panel; de categorie van het panel staat eronder.\nVoor elke post: « TVA comprise ? » (btw inbegrepen?) Oui (ja) of Non (nee), en het tarief (0, 6, 12 of 21 %).\nOui: het ingegeven bedrag is dat van de factuur, btw inbegrepen; de W&V haalt de btw eraf aan het aangeduide tarief.\nNon: het bedrag is al exclusief btw, of de kost heeft geen btw (huur niet onderworpen, verzekeringen, bankkosten: 0 %).\nDe keuze blijft bewaard voor de post, van maand tot maand; nog eens op de keuze klikken zet hem terug op aan te duiden.\nBovenaan de samenvatting: de kosten van de maand exclusief btw, wat de korte W&V telt. « À corriger »: één knop per post aan te duiden (« TVA à indiquer »), die naar zijn lijn leidt.\nEen post aan te duiden blijft gemarkeerd « à indiquer » en telt zoals ingegeven in de W&V.\n« Ajouter un frais » (een kost toevoegen): de omschrijving, het type kost van het panel, het bedrag (per maand of een totaal te verdelen), de herhaling (alleen deze maand, tot december, het hele jaar) en de btw; de kost wordt in het panel aangemaakt, één lijn per maand, en telt daarna mee in de algemene kosten.\nOnderaan wat het verandert: de algemene kosten van de dag, ingegeven en exclusief btw; die van de maand zijn de lijn « Total du mois » van de tabel."
+      "fr": "Dans le rail, Les chiffres › Trésorerie, onglet Frais (entre Budget & étude et Redevances) ; le lien « Frais ▸ » du P&L court y mène aussi.\nLes frais du mois tels qu’ils sont saisis au panel, poste par poste ; ‹ et › changent de mois, les mois à venir compris (jusqu’à décembre de l’année prochaine).\nLe poste est le libellé saisi au panel ; sa catégorie du panel est écrite dessous.\nPour chaque poste : « TVA comprise ? » Oui ou Non, et le taux (0, 6, 12 ou 21 %).\nOui : le montant saisi est celui de la facture, TVA comprise ; le P&L en retire la TVA au taux indiqué.\nNon : le montant est déjà hors TVA, ou le frais n’en a pas (loyer non soumis, assurances, frais bancaires : 0 %).\nLe choix se garde pour le poste, d’un mois à l’autre ; recliquer le choix le remet à indiquer.\nEn haut, le résumé : les frais hors TVA du mois, ce que le P&L court compte. « À corriger » : un bouton par poste à indiquer (« TVA à indiquer »), qui mène à sa ligne.\nUn poste à indiquer reste marqué « à indiquer » et compte tel que saisi dans le P&L.\n« Les lignes du mois » : les frais du mois tels que TF Buddy les rend, comme au panel (date, type, description, montant), et le « Total des lignes ».\nAvec le compte TF Buddy du magasin : « Modifier » une ligne, la « Supprimer », ou « Copier du mois précédent » (les frais du mois précédent prennent la place de ceux déjà saisis pour le mois ; une confirmation est demandée).\nUn geste resté sans réponse est dit incertain : « Relire le mois » avant de recommencer.\n« Ajouter un frais » : le libellé, le type de frais du panel, le montant (par mois ou un total à répartir), le jour du mois (1 à 31 ; au-delà de la fin du mois, le dernier jour), la répétition (ce mois seulement, jusqu’en décembre, toute l’année) et la TVA ; le frais est créé au panel, une ligne par mois, et compte ensuite dans les frais généraux.\nEn bas, ce que ça change : les frais généraux du jour, saisis et hors TVA ; ceux du mois sont la ligne « Total du mois » du tableau.",
+      "nl": "In de zijbalk, De cijfers › Thesaurie, tabblad Frais (tussen Budget & étude en Redevances); de link « Frais ▸ » van de korte W&V leidt er ook naartoe.\nDe kosten van de maand zoals ingegeven in het panel, post per post; ‹ en › wisselen van maand, ook naar de komende maanden (tot december van volgend jaar).\nDe post is de omschrijving ingegeven in het panel; de categorie van het panel staat eronder.\nVoor elke post: « TVA comprise ? » (btw inbegrepen?) Oui (ja) of Non (nee), en het tarief (0, 6, 12 of 21 %).\nOui: het ingegeven bedrag is dat van de factuur, btw inbegrepen; de W&V haalt de btw eraf aan het aangeduide tarief.\nNon: het bedrag is al exclusief btw, of de kost heeft geen btw (huur niet onderworpen, verzekeringen, bankkosten: 0 %).\nDe keuze blijft bewaard voor de post, van maand tot maand; nog eens op de keuze klikken zet hem terug op aan te duiden.\nBovenaan de samenvatting: de kosten van de maand exclusief btw, wat de korte W&V telt. « À corriger »: één knop per post aan te duiden (« TVA à indiquer »), die naar zijn lijn leidt.\nEen post aan te duiden blijft gemarkeerd « à indiquer » en telt zoals ingegeven in de W&V.\n« Les lignes du mois » (de lijnen van de maand): de kosten van de maand zoals TF Buddy ze geeft, zoals in het panel (datum, type, omschrijving, bedrag), en het « Total des lignes ».\nMet het TF Buddy-account van de winkel: een lijn « Modifier » (wijzigen), « Supprimer » (verwijderen), of « Copier du mois précédent » (de kosten van de vorige maand komen in de plaats van die al ingegeven voor de maand; er wordt een bevestiging gevraagd).\nEen handeling die zonder antwoord blijft, wordt onzeker genoemd: eerst « Relire le mois » (de maand herlezen), dan pas opnieuw.\n« Ajouter un frais » (een kost toevoegen): de omschrijving, het type kost van het panel, het bedrag (per maand of een totaal te verdelen), de dag van de maand (1 tot 31; voorbij het einde van de maand, de laatste dag), de herhaling (alleen deze maand, tot december, het hele jaar) en de btw; de kost wordt in het panel aangemaakt, één lijn per maand, en telt daarna mee in de algemene kosten.\nOnderaan wat het verandert: de algemene kosten van de dag, ingegeven en exclusief btw; die van de maand zijn de lijn « Total du mois » van de tabel."
      },
      "critique": false,
      "photo": "dash-frais.jpg",
@@ -491,7 +505,7 @@
    },
    "etapes": [
     {
-     "numero": "30",
+     "numero": "31",
      "titre": {
       "fr": "Le trimestre",
       "nl": "Het kwartaal"
@@ -505,7 +519,7 @@
      "video": null
     },
     {
-     "numero": "31",
+     "numero": "32",
      "titre": {
       "fr": "L’année",
       "nl": "Het jaar"
@@ -519,7 +533,7 @@
      "video": null
     },
     {
-     "numero": "32",
+     "numero": "33",
      "titre": {
       "fr": "Les douze mois",
       "nl": "De twaalf maanden"
@@ -541,21 +555,21 @@
    },
    "etapes": [
     {
-     "numero": "33",
+     "numero": "34",
      "titre": {
       "fr": "Concurrence",
       "nl": "Concurrentie"
      },
      "texte": {
-      "fr": "« Top 10 réseau » : nos dix produits les plus vendus du réseau, face aux prix relevés autour du magasin.\nEn haut, le résumé : combien sont au prix du marché, au-dessus, en dessous, sans relevé. « À corriger » : les produits au-dessus du marché (le bouton mène à leur ligne) et ceux sans relevé (le bouton ouvre le produit).\nPour chacun : notre prix à la pièce (promo comprise), la médiane des boulangeries, celle des supermarchés, la fourchette, la position, les relevés et l’écart.\nLe verdict se fait face aux boulangeries (artisans, chaînes, stations), hors supermarchés : au prix du marché à ± 5 % de la médiane, au-dessus (en or) ou en dessous (en vert) au-delà.\nUn produit vendu par lot (« 8 pc ») compte à son prix à la pièce.\n« Aller chercher un produit… » et les produits à côté du Top 10 ouvrent un autre produit ; « + Relevé terrain » ajoute un prix vu chez un concurrent.",
-      "nl": "« Top 10 netwerk »: onze tien best verkochte producten van het netwerk, tegenover de prijzen opgenomen rond de winkel.\nBovenaan de samenvatting: hoeveel er aan de marktprijs zitten, erboven, eronder, zonder prijsopname. « À corriger »: de producten boven de markt (de knop leidt naar hun lijn) en die zonder prijsopname (de knop opent het product).\nVoor elk product: onze prijs per stuk (promo inbegrepen), de mediaan van de bakkerijen, die van de supermarkten, de vork, de positie, de opnames en het verschil.\nHet oordeel valt tegenover de bakkerijen (ambachtelijk, ketens, tankstations), zonder supermarkten: aan de marktprijs binnen ± 5 % van de mediaan, erboven of eronder daarbuiten (boven in het goud, onder in het groen).\nEen product dat per lot verkocht wordt (« 8 st ») telt aan zijn prijs per stuk.\n« Een product opzoeken… » en de producten naast de Top 10 openen een ander product; « + Terreinopname » voegt een prijs toe die bij een concurrent gezien werd."
+      "fr": "« Top 10 réseau » : nos dix produits les plus vendus du réseau, face aux prix relevés autour du magasin.\nEn haut, le résumé : combien sont au prix du marché, au-dessus, en dessous, sans relevé. « À corriger » : les produits au-dessus du marché (le bouton mène à leur ligne) et ceux sans relevé (le bouton ouvre le produit).\nPour chacun : notre prix à la pièce (promo comprise), la médiane des boulangeries, celle des supermarchés, la fourchette, la position, les relevés et l’écart.\nLe verdict se fait face aux boulangeries (artisans, chaînes, stations), hors supermarchés : au prix du marché à ± 5 % de la médiane, au-dessus (en or) ou en dessous (en vert) au-delà.\nUn produit vendu par lot (« 8 pc ») compte à son prix à la pièce.\n« Aller chercher un produit… » et les produits à côté du Top 10 ouvrent un autre produit ; « + Relevé terrain » ajoute un prix vu chez un concurrent.\nUn relevé terrain porte aussi le type du concurrent (Boulangerie ; Pâtisserie, confiserie ; Supermarché ; Autre), une qualité de 0 à 10 et une note, facultatives ; le prix promo ne dépasse jamais le prix.\n« Gérer les concurrents » ouvre un tiroir, avec le compte TF Buddy du magasin : les concurrents du magasin (les modifier, les désactiver, les supprimer), leurs relevés, et « Nouveau relevé », qui recopie les prix du dernier relevé, à corriger. Le filtre « À mettre à jour » : les concurrents actifs sans relevé depuis 90 jours.\n« corriger », à côté d’un prix relevé dans TF Buddy, ouvre ce prix dans le tiroir.\n« Prix comparés » : la comparaison que TF Buddy calcule (mon prix, le moins cher, la moyenne, le plus cher, l’écart au moins cher, le détail par concurrent).",
+      "nl": "« Top 10 netwerk »: onze tien best verkochte producten van het netwerk, tegenover de prijzen opgenomen rond de winkel.\nBovenaan de samenvatting: hoeveel er aan de marktprijs zitten, erboven, eronder, zonder prijsopname. « À corriger »: de producten boven de markt (de knop leidt naar hun lijn) en die zonder prijsopname (de knop opent het product).\nVoor elk product: onze prijs per stuk (promo inbegrepen), de mediaan van de bakkerijen, die van de supermarkten, de vork, de positie, de opnames en het verschil.\nHet oordeel valt tegenover de bakkerijen (ambachtelijk, ketens, tankstations), zonder supermarkten: aan de marktprijs binnen ± 5 % van de mediaan, erboven of eronder daarbuiten (boven in het goud, onder in het groen).\nEen product dat per lot verkocht wordt (« 8 st ») telt aan zijn prijs per stuk.\n« Een product opzoeken… » en de producten naast de Top 10 openen een ander product; « + Terreinopname » voegt een prijs toe die bij een concurrent gezien werd.\nEen terreinopname draagt ook het type concurrent (Boulangerie, bakkerij; Pâtisserie, confiserie; Supermarché; Autre, andere), een kwaliteit van 0 tot 10 en een nota, facultatief; de promoprijs ligt nooit boven de prijs.\n« Gérer les concurrents » (de concurrenten beheren) opent een lade, met het TF Buddy-account van de winkel: de concurrenten van de winkel (wijzigen, deactiveren, verwijderen), hun opnames, en « Nouveau relevé » (nieuwe opname), dat de prijzen van de laatste opname overneemt, te verbeteren. De filter « À mettre à jour » (bij te werken): de actieve concurrenten zonder opname sinds 90 dagen.\n« corriger », naast een prijs die in TF Buddy werd opgenomen, opent die prijs in de lade.\n« Prix comparés » (vergeleken prijzen): de vergelijking die TF Buddy berekent (mijn prijs, de goedkoopste, het gemiddelde, de duurste, het verschil met de goedkoopste, het detail per concurrent)."
      },
      "critique": false,
      "photo": "dash-concurrence.jpg",
      "video": null
     },
     {
-     "numero": "34",
+     "numero": "35",
      "titre": {
       "fr": "Temps morts",
       "nl": "Dode tijd"
@@ -577,21 +591,21 @@
    },
    "etapes": [
     {
-     "numero": "35",
+     "numero": "36",
      "titre": {
       "fr": "Promotions",
       "nl": "Promoties"
      },
      "texte": {
-      "fr": "« Où les promotions sont utilisées » : combien de fois, au comptoir ou au webshop, sur 7 ou 30 jours, et jour par jour.\nEn haut, le résumé : les utilisations de promotions (ou la remise accordée) sur la période ; « À corriger » : les promotions dont le coefficient du lot passe sous le repère, le bouton ouvre son détail.\nLe coefficient du lot : ce que rapporte la vente avec la promotion ; en rouge et « sous … » quand il passe sous le repère.\nDessous, le Coach Vente prépare un bundle qui monte la marge, en cinq étapes : le constat, les couples, le prix, la fiche, le lancement.\nLe constat : la marge de base du magasin (prix hors TVA − coût de recette), ce qui fait le volume sous cette marge et ce qui rapporte le plus mais se vend peu.\nValidé, le bundle passe en caisse le lundi qui suit et l’équipe reçoit sa fiche.\nLes autres promotions se créent au cockpit (Promotions › Édition).",
-      "nl": "« Où les promotions sont utilisées » (waar de promoties gebruikt worden): hoe vaak, aan de toonbank of in de webshop, over 7 of 30 dagen, en dag per dag.\nBovenaan de samenvatting: het gebruik van promoties (of de toegekende korting) over de periode; « À corriger »: de promoties waarvan de coëfficiënt van het lot onder de richtwaarde zakt, de knop opent het detail.\nDe coëfficiënt van het lot: wat de verkoop met de promotie opbrengt; in het rood en « sous … » (onder) als hij onder de richtwaarde zakt.\nEronder bereidt de Coach Vente een bundel voor die de marge doet stijgen, in vijf stappen: de vaststelling, de koppels, de prijs, de fiche, de lancering.\nDe vaststelling: de basismarge van de winkel (prijs exclusief btw − receptkost), wat het volume maakt onder die marge en wat het meest opbrengt maar weinig verkoopt.\nEens gevalideerd gaat de bundel de maandag erna in de kassa en krijgt het team zijn fiche.\nDe andere promoties worden in de cockpit aangemaakt (Promoties › Bewerken)."
+      "fr": "« Où les promotions sont utilisées » : combien de fois, au comptoir ou au webshop, sur 7 ou 30 jours, et jour par jour.\nEn haut, le résumé : les utilisations de promotions (ou la remise accordée) sur la période ; « À corriger » : les promotions dont le coefficient du lot passe sous le repère, le bouton ouvre son détail.\nLe coefficient du lot : ce que rapporte la vente avec la promotion ; en rouge et « sous … » quand il passe sous le repère.\nDessous, le Spécialiste vente (un agent de l’Assistant IA, le Coach Vente d’avant) prépare un bundle qui monte la marge, en cinq étapes : le constat, les couples, le prix, la fiche, le lancement.\nLe constat : la marge de base du magasin (prix hors TVA − coût de recette), ce qui fait le volume sous cette marge et ce qui rapporte le plus mais se vend peu.\nValidé, le bundle passe en caisse le lundi qui suit et l’équipe reçoit sa fiche.\nLes autres promotions se créent au cockpit (Promotions › Édition).",
+      "nl": "« Où les promotions sont utilisées » (waar de promoties gebruikt worden): hoe vaak, aan de toonbank of in de webshop, over 7 of 30 dagen, en dag per dag.\nBovenaan de samenvatting: het gebruik van promoties (of de toegekende korting) over de periode; « À corriger »: de promoties waarvan de coëfficiënt van het lot onder de richtwaarde zakt, de knop opent het detail.\nDe coëfficiënt van het lot: wat de verkoop met de promotie opbrengt; in het rood en « sous … » (onder) als hij onder de richtwaarde zakt.\nEronder bereidt de Spécialiste vente (een agent van de AI-assistent, vroeger de Coach Vente) een bundel voor die de marge doet stijgen, in vijf stappen: de vaststelling, de koppels, de prijs, de fiche, de lancering.\nDe vaststelling: de basismarge van de winkel (prijs exclusief btw − receptkost), wat het volume maakt onder die marge en wat het meest opbrengt maar weinig verkoopt.\nEens gevalideerd gaat de bundel de maandag erna in de kassa en krijgt het team zijn fiche.\nDe andere promoties worden in de cockpit aangemaakt (Promoties › Bewerken)."
      },
      "critique": false,
      "photo": "dash-promos.jpg",
      "video": null
     },
     {
-     "numero": "36",
+     "numero": "37",
      "titre": {
       "fr": "Primes",
       "nl": "Premies"
@@ -605,14 +619,14 @@
      "video": null
     },
     {
-     "numero": "37",
+     "numero": "38",
      "titre": {
       "fr": "Au téléphone",
       "nl": "Op de telefoon"
      },
      "texte": {
-      "fr": "Sous 560 px de large, la même page se lit au pouce ; la barre des onglets reste en bas : Opérationnel, Exploitation, Contrôle, Tâches, Semaine, Primes.\nChaque onglet s’ouvre sur son chiffre en grand, puis des cartes.\nOpérationnel : les deux jauges, puis « Face à … dernier » (clients et panier, aujourd’hui et J−7 à la même heure, l’écart) à la place du duel ; le stock en bas.\nExploitation : le résultat du jour en grand, le verdict en une ligne et le compte en escalier.\nSemaine : l’avance ou le retard sur l’objectif à ce jour, et sept colonnes face au trait de leur objectif.\nDans « La journée », « L’équipe du jour » : au planning, faites, vendu, à l’heure de vente, puis une ligne par personne.\nLe mois, le trimestre et l’année se lisent sur ordinateur ou tablette.",
-      "nl": "Onder 560 px breed lees je dezelfde pagina met de duim; de balk met de tabbladen blijft onderaan: Operationeel, Exploitatie, Controle, Taken, Week, Premies.\nElk tabblad opent met zijn cijfer groot, daarna kaarten.\nOperationeel: de twee meters, daarna « Face à … dernier » (klanten en ticket, vandaag en D−7 op hetzelfde uur, het verschil) in plaats van het duel; de voorraad onderaan.\nExploitatie: het resultaat van de dag groot, het oordeel op één lijn en de rekening als trap.\nWeek: de voorsprong of achterstand op de doelstelling tot vandaag, en zeven kolommen tegenover de streep van hun doelstelling.\nIn « La journée », « L’équipe du jour » (het team van de dag): op de planning, gepresteerd, verkocht, per verkoopuur, daarna één lijn per persoon.\nDe maand, het kwartaal en het jaar lees je op een computer of tablet."
+      "fr": "Sous 560 px de large, la même page se lit au pouce ; la barre des onglets reste en bas : Opérationnel, Exploitation, Contrôle, Tâches, Semaine, Primes.\nDans l’en-tête, le rond « Plus » (☰) ouvre les pages en plus des six onglets : Commandes, Tournées, Bureaux, Produits (Tarifs et En caisse, en lecture), Boutique en ligne (réglages et paiements, en lecture), Redevances (les factures, « Payer par carte »), Base de connaissance, Demande au bureau.\nÀ droite d’une ligne, un mot en couleur quand il y a quelque chose à faire (« … à préparer », « en retard »).\nAu téléphone on lit : changer un prix, régler la boutique, les appareils ou l’abonnement se fait à l’ordinateur.\nChaque onglet s’ouvre sur son chiffre en grand, puis des cartes.\nOpérationnel : les deux jauges, puis « Face à … dernier » (clients et panier, aujourd’hui et J−7 à la même heure, l’écart) à la place du duel ; le stock en bas.\nExploitation : le résultat du jour en grand, le verdict en une ligne et le compte en escalier.\nSemaine : l’avance ou le retard sur l’objectif à ce jour, et sept colonnes face au trait de leur objectif.\nDans « La journée », « L’équipe du jour » : au planning, faites, vendu, à l’heure de vente, puis une ligne par personne.\nLe mois, le trimestre et l’année se lisent sur ordinateur ou tablette.",
+      "nl": "Onder 560 px breed lees je dezelfde pagina met de duim; de balk met de tabbladen blijft onderaan: Operationeel, Exploitatie, Controle, Taken, Week, Premies.\nIn de kop opent het rondje « Plus » (☰) de pagina’s naast de zes tabbladen: Commandes (bestellingen), Tournées (rondes), Bureaux (kantoren), Produits (Tarifs en En caisse, alleen lezen), Boutique en ligne (instellingen en betalingen, alleen lezen), Redevances (de facturen, « Payer par carte », met de kaart betalen), Base de connaissance (kennisbank), Demande au bureau (vraag aan het kantoor).\nRechts van een lijn een woord in kleur als er iets te doen is (« … à préparer », « en retard »).\nOp de telefoon lees je: een prijs wijzigen, de webwinkel, de toestellen of het abonnement regelen doe je op de computer.\nElk tabblad opent met zijn cijfer groot, daarna kaarten.\nOperationeel: de twee meters, daarna « Face à … dernier » (klanten en ticket, vandaag en D−7 op hetzelfde uur, het verschil) in plaats van het duel; de voorraad onderaan.\nExploitatie: het resultaat van de dag groot, het oordeel op één lijn en de rekening als trap.\nWeek: de voorsprong of achterstand op de doelstelling tot vandaag, en zeven kolommen tegenover de streep van hun doelstelling.\nIn « La journée », « L’équipe du jour » (het team van de dag): op de planning, gepresteerd, verkocht, per verkoopuur, daarna één lijn per persoon.\nDe maand, het kwartaal en het jaar lees je op een computer of tablet."
      },
      "critique": false,
      "photo": "dash-mobile.jpg",
