@@ -2917,14 +2917,18 @@ Demande : « rajouter un bouton (adapter mon prix de vente) », « post dans erp
 écran : la fiche produit du dashboard magasin, onglet Recette & marge, sous le verdict du prix testé (`ficheAdapter`) ;
 tests : `php panel/bin/tests_prix_produit.php`.
 
-`POST /analyse/produits/prix {shop, pid, prixHt[, apercu]}` : le prix testé (hors TVA, la pièce entière) devient le
+`POST /analyse/produits/prix {shop, pid, prixHt[, apercu][, aPerte]}` : le prix testé (hors TVA, la pièce entière) devient le
 prix de vente du magasin au panel. Le serveur lit la ligne du produit (`/shops/{id}/products/available` : TVA,
 `portion_price`, `max_portion_price`, `portion_size`), calcule le prix TTC arrondi aux 5 centimes les plus proches
 (celui de la portion pour un produit divisible) et l'écrit par `PATCH /shops/{s}/products/{p}/price {portion_price}`
 (ou le format réglé `ppmFormat_prix`), puis le relit (`/shops/{s}/products/{p}`).
 
 - `apercu: true` : rien n'est écrit ; rend `{ok, apercu, tva, part, avant, avantPiece, ecrit, pieceTtc, pieceHt, max,
-  change, erreur, bloque}` — l'écran montre ce plan avant « Confirmer ce prix ».
+  change, erreur, bloque, perte, perteTexte}` — l'écran montre ce plan avant « Confirmer ce prix ».
+- Sous le coût de la recette (05/12/2026, décision 17 de l'audit complet ; pareil pour `POST /dashboard/produits/{prix|portion}`) :
+  au-dessus du plancher mais sous le coût complet de la recette, le plan porte `perte` (hors TVA, par pièce ou par portion)
+  et `perteTexte` (« marge négative : −0,10 € par pièce ») ; l'écriture exige `aPerte: true` (la case « Je vends ce produit
+  à perte »), sinon 409 `{error, bloque: perte}` et rien n'est envoyé. Sans coût complet : ni `perte`, ni case.
 - Écriture : `{ok, resultat: ok|sans_effet, message, relu, …le plan}` ; 422 au-dessus du maximum du réseau, sans TVA, pour un prix trop bas,
   sans changement ou un `prixHt` hors de ]0 ; 10 000] ; 503 sans compte du panel ; 404 si le produit n'est pas dans la liste du magasin ; 400 pour une portion
   (« produit:portion ») ; 502 avec le motif quand le panel refuse.

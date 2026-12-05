@@ -170,7 +170,7 @@ $r = lit('stock', []);
 verifie('stock lu : un jamais compté', ($r['ok'] ?? false) && $r['resume']['jamais'] === 1 && $r['resume']['n'] === 3, json_encode($r['resume'] ?? $r));
 
 echo "Écritures\n";
-$GLOBALS['rep']['GET /shops/3/products/available?include=portions'] = [200, ['data' => [
+$GLOBALS['rep']['GET /shops/3/products/available?include=portions,economics'] = [200, ['data' => [
     ['id' => 11, 'name' => 'Croissant', 'portion_price_gross' => '1.70', 'max_portion_price' => '2.20', 'portions' => [['id' => 7, 'label' => 'demi', 'max_shop_price_gross' => 1.2]]],
     ['id' => 14, 'name' => 'Club', 'portion_price_gross' => '4.90']]]];
 $GLOBALS['rep']['GET /shops/3/products/11?include=economics'] = [200, ['data' => ['economics' => ['margin_percent' => 61.0]]]];

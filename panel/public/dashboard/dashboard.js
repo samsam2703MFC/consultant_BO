@@ -9717,7 +9717,10 @@
    * Tarifs) arrondit aux 5 centimes, borne au maximum du réseau, écrit avec le compte TF Buddy du magasin (le bon) et
    * rédige les phrases (texte de l'aperçu, message du résultat) : la fiche les montre telles quelles.
    * Au-dessus du prix maximum du réseau, rien ne s'écrit : « Demander au réseau de relever le maximum » envoie la demande
-   * au bureau par le helpdesk (POST /helpdesk/magasin, domaine Ventes) — F.adapt.demande = {etat, ref, err}. */
+   * au bureau par le helpdesk (POST /helpdesk/magasin, domaine Ventes) — F.adapt.demande = {etat, ref, err}.
+   * Un prix sous le coût de la recette (05/12/2026, audit complet, décision 17) : le plan porte `perte` et sa phrase
+   * (« marge négative : −0,10 € par pièce », la marge de la recette seule) ; « Confirmer ce prix » reste éteint tant que la
+   * case « Je vends ce produit à perte » (F.adapt.aPerte) n'est pas cochée ; l'écriture la porte (sans elle : 409). */
   function ficheAdapter(F, sim) {
     if (!/^\d+$/.test(String(F.pid || ''))) { return ''; }   // une portion (« produit:portion ») ne se règle pas d'ici
     const A = F.adapt && F.adapt.pour === sim ? F.adapt : null, fPt = n => n == null ? '—' : nf(n, 2) + ' €';
@@ -9742,8 +9745,9 @@
       return `<div class="fi-radapt fait ko"><span>${esc(p.texte || p.erreur)}${D && D.etat === 'erreur' ? (/[.!?…]$/.test(D.err || '') ? ' ' + esc(D.err) : ' La demande n’est pas partie : ' + esc(D.err || 'pas de réponse') + '.') : ''}</span>${dem}</div>`;
     }
     // Sans le compte du magasin : l'aperçu se lit, rien ne s'écrit (le serveur le dit, `compte`).
-    return `<div class="fi-radapt conf"><span>${esc(p.texte || '')}${p.magasin === false ? ` <span class="cai-att">${esc(p.compte || '')}</span>` : ''}</span>
-      <span class="b">${p.magasin === false ? connecter : '<button type="button" class="db-btn prim" data-fadapt="confirmer">Confirmer ce prix</button>'}<button type="button" class="db-btn" data-fadapt="annuler">Annuler</button></span></div>`;
+    const perte = p.perte > 0 ? p.perte : null;
+    return `<div class="fi-radapt conf"><span>${esc(p.texte || '')}${p.magasin === false ? ` <span class="cai-att">${esc(p.compte || '')}</span>` : ''}${perte ? `<span class="fi-perte"><span class="ko">${esc(p.perteTexte || 'marge négative')}</span>${p.magasin === false ? '' : `<label class="cai-case"><input type="checkbox" data-fperte="1"${A.aPerte ? ' checked' : ''}> Je vends ce produit à perte</label>`}</span>` : ''}</span>
+      <span class="b">${p.magasin === false ? connecter : `<button type="button" class="db-btn prim" data-fadapt="confirmer"${perte && !A.aPerte ? ' disabled' : ''}>Confirmer ce prix</button>`}<button type="button" class="db-btn" data-fadapt="annuler">Annuler</button></span></div>`;
   }
   function ficheAdapterAgir(quoi) {
     const F = S.fiche; if (!F || F.simPrix == null) { return; }
@@ -9770,10 +9774,11 @@
         .finally(() => { if (S.fiche === F) { ficheRendre(); } });
       return;
     }
-    const confirmer = quoi === 'confirmer';
+    const confirmer = quoi === 'confirmer', aPerte = !!(F.adapt && F.adapt.pour === sim && F.adapt.aPerte);
     if (F.adapt && (F.adapt.etat === 'lecture' || F.adapt.etat === 'envoi')) { return; }
+    if (confirmer && F.adapt && F.adapt.plan && F.adapt.plan.perte > 0 && !aPerte) { return; }   // sous le coût : la case d'abord
     F.adapt = { pour: sim, etat: confirmer ? 'envoi' : 'lecture', plan: F.adapt && F.adapt.plan }; ficheRendre();
-    ecrireTfb('/analyse/produits/prix', Object.assign({ shop: S.shop, pid: pid, prixHt: sim }, confirmer ? {} : { apercu: true }))
+    ecrireTfb('/analyse/produits/prix', Object.assign({ shop: S.shop, pid: pid, prixHt: sim }, confirmer ? (aPerte ? { aPerte: true } : {}) : { apercu: true }))
       .then(r => { if (!encore()) { return; } F.adapt = confirmer ? { pour: sim, etat: 'fait', r: r } : { pour: sim, etat: 'apercu', plan: r }; })
       .catch(e => { if (encore()) { F.adapt = { pour: sim, etat: 'erreur', err: e.message, corps: e.corps || null }; } })
       .finally(() => { if (S.fiche === F) { ficheRendre(); } });
@@ -9863,6 +9868,14 @@
     return `${h}<div class="fi-rdeux mb"><section class="fi-rc">${titreRec}${rec}</section><section class="fi-rc"><div class="fi-rct"><span class="fi-rh">Marge brute</span></div>${marge}</section></div>`;
   }
   let ficheEnRendu = false;   // vrai pendant le redessin : le blur que Chrome lance en retirant le champ n'est pas une sortie du champ
+  /* (05/12/2026, audit complet, décision 17, « vu en passant ») Un prix tapé dans « Prix de vente », puis un clic direct sur
+   * « Adapter mon prix de vente » : le blur du champ part au milieu du clic (bouton de la souris enfoncé) et redessinait la
+   * fiche sous la souris, le clic se perdait. Comme rendreApres ailleurs (caisse.js, factures.js) : l'état est à jour tout
+   * de suite, le rendu attend la fin du geste (bouton relâché), et ficheRendre rend le focus là où il est arrivé. */
+  let ficheAppui = false, ficheARendre = false, ficheEcoute = false;
+  function ficheRendreApres() { ficheARendre = true; if (!ficheAppui) { setTimeout(ficheRendreAttendu, 0); } }
+  function ficheRendreAttendu() { if (ficheARendre && !ficheAppui) { ficheARendre = false; if (S.fiche) { ficheRendre(); } } }
+  const ficheRelache = () => { if (ficheAppui) { ficheAppui = false; setTimeout(ficheRendreAttendu, 0); } };
   /** La fiche d'une matière première, dépliée sous sa ligne de recette : lue sur l'API du panel seulement. */
   function ficheMatiere(l, M, err) {
     const fDj = s => s && s.length >= 10 ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '—';
@@ -9895,7 +9908,9 @@
   function ficheRendre() {
     let box = document.getElementById('db-fiche');
     if (!S.fiche) { if (box) { box.innerHTML = ''; } document.documentElement.classList.remove('db-fiche-ouverte'); return; }
-    if (!box) { box = document.createElement('div'); box.id = 'db-fiche'; document.body.appendChild(box); }
+    if (!box) { box = document.createElement('div'); box.id = 'db-fiche'; document.body.appendChild(box);
+      box.addEventListener('pointerdown', () => { ficheAppui = true; }, true);
+      if (!ficheEcoute) { ficheEcoute = true; document.addEventListener('pointerup', ficheRelache, true); document.addEventListener('pointercancel', ficheRelache, true); } }
     document.documentElement.classList.add('db-fiche-ouverte');
     if (S.fiche.c12) { c12Rendre(box); return; }
     const F = S.fiche, k = cleFiche(), d = S.aux[k], err = S.err[k];
@@ -9910,7 +9925,7 @@
     // L'élément qui a le focus dans la modale (le champ du prix, un onglet, un bouton) le retrouve après le redessin,
     // que le redessin vienne d'un clic ou du rafraîchissement périodique de la page.
     const act = document.activeElement, focSel = (() => { if (!act || !box.contains(act)) { return null; }
-      for (const k of ['fsiminput', 'fsimpas', 'fadapt', 'fong', 'fsim', 'fmois', 'fmat']) { if (act.dataset && act.dataset[k] != null) { return `[data-${k}="${act.dataset[k]}"]`; } }
+      for (const k of ['fsiminput', 'fsimpas', 'fadapt', 'fperte', 'fong', 'fsim', 'fmois', 'fmat']) { if (act.dataset && act.dataset[k] != null) { return `[data-${k}="${act.dataset[k]}"]`; } }
       return act.classList.contains('fi-x') ? '.fi-x' : null; })(), focPos = focSel === '[data-fsiminput="1"]' ? act.selectionStart : null;
     ficheEnRendu = true;
     let corps;
@@ -9960,7 +9975,8 @@
     // Sans vente ce jour (fiche ouverte depuis Produits › Développement) : le prix HT du catalogue, comme ficheRecette ; jamais
     // 0, que « + » et « − » menaient à 0,05 € (05/12/2026, audit complet, part 5, B3).
     const prixEnc = F.q > 0 && F.v != null ? F.v / F.q : (F.p > 0 ? F.p : null);
-    const simA = (v, saisie) => { S.fiche.simPrix = v > 0 && (prixEnc == null || Math.abs(v - prixEnc) >= 0.005) ? Math.round(v * 100) / 100 : null; if (saisie != null) { S.fiche.simSaisie = saisie; } else { delete S.fiche.simSaisie; } ficheRendre(); };
+    const simEtat = (v, saisie) => { S.fiche.simPrix = v > 0 && (prixEnc == null || Math.abs(v - prixEnc) >= 0.005) ? Math.round(v * 100) / 100 : null; if (saisie != null) { S.fiche.simSaisie = saisie; } else { delete S.fiche.simSaisie; } };
+    const simA = (v, saisie) => { simEtat(v, saisie); ficheRendre(); };
     const refocus = (sel, pos) => { const n = document.querySelector('#db-fiche ' + sel); if (n) { n.focus(); if (pos != null) { try { n.setSelectionRange(pos, pos); } catch (e) { /* champ sans sélection */ } } } };
     box.querySelectorAll('[data-fmat]').forEach(tr => {
       const bascule = () => { const i = +tr.dataset.fmat; S.fiche.mat = S.fiche.mat === i ? null : i; ficheRendre(); };
@@ -9970,12 +9986,14 @@
     box.querySelectorAll('[data-fmatrelire]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); ficheLireMatiere(b.dataset.fmatrelire, true); ficheRendre(); }));
     box.querySelectorAll('[data-fsimx]').forEach(b => b.addEventListener('click', () => simA(null)));
     box.querySelectorAll('[data-fadapt]').forEach(b => b.addEventListener('click', () => ficheAdapterAgir(b.dataset.fadapt)));
+    box.querySelectorAll('[data-fperte]').forEach(b => b.addEventListener('change', () => { if (S.fiche && S.fiche.adapt) { S.fiche.adapt.aPerte = b.checked; ficheRendre(); } }));
     box.querySelectorAll('[data-fsimpas]').forEach(b => b.addEventListener('click', () => { const base = S.fiche.simPrix != null ? S.fiche.simPrix : prixEnc; if (base == null) { return; } simA(Math.max(0.05, base + +b.dataset.fsimpas)); refocus(`[data-fsimpas="${b.dataset.fsimpas}"]`); }));
     const inp = box.querySelector('[data-fsiminput]');
     if (inp) {
       const lire = () => parseFloat(String(inp.value).replace(/\s/g, '').replace(',', '.'));
       inp.addEventListener('input', () => { const v = lire(), pos = inp.selectionStart; if (!(v > 0)) { return; } simA(v, inp.value); refocus('[data-fsiminput]', pos); });
-      inp.addEventListener('blur', () => { if (ficheEnRendu || !inp.isConnected || !S.fiche) { return; } const v = lire(); simA(v > 0 ? v : (S.fiche.simPrix != null ? S.fiche.simPrix : prixEnc)); });
+      // La sortie du champ : l'état tout de suite, le rendu après le geste (un clic direct sur « Adapter mon prix de vente » garde son bouton).
+      inp.addEventListener('blur', () => { if (ficheEnRendu || !inp.isConnected || !S.fiche) { return; } const v = lire(); simEtat(v > 0 ? v : (S.fiche.simPrix != null ? S.fiche.simPrix : prixEnc)); ficheRendreApres(); });
       inp.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
         else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = lire(), base = v > 0 ? v : prixEnc; if (base == null) { return; } simA(Math.max(0.05, base + (e.key === 'ArrowUp' ? 0.05 : -0.05))); refocus('[data-fsiminput]'); const n = document.querySelector('#db-fiche [data-fsiminput]'); if (n) { n.select(); } }

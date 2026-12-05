@@ -14,13 +14,18 @@
  *   TMPDIR=<dossier> BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 \
  *     ALL_PROXY=http://127.0.0.1:9 php -S 127.0.0.1:8750 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   BANC=http://127.0.0.1:8750 node panel/docs/maquettes/decisions-audit-complet/17-prix-sous-cout/capturer.cjs
- * (depuis la racine du dépôt). Images : avant.png, apres.png (Tarifs), avant-fiche.png, apres-fiche.png, planche.png. */
+ * (depuis la racine du dépôt). Images : avant.png, apres.png (Tarifs), avant-fiche.png, apres-fiche.png, planche.png.
+ * ETAPE=code (05/12/2026, la décision est codée) : le code du dépôt tel quel, au banc, sans remplacement ni champ ajouté —
+ * `perte` et sa phrase viennent du serveur (pxpPlanTtc). Mêmes cadrages : code.png (Tarifs), code-fiche.png (la fiche) ; la
+ * fiche y est ouverte SANS Entrée (un prix tapé puis un clic direct sur « Adapter mon prix de vente » : le « vu en passant »
+ * corrigé). Les images avant / après et la planche ne sont pas refaites. Toujours aucune écriture. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
 const OUT = __dirname, RACINE = path.resolve(__dirname, '../../../../..'), BASE = process.env.BANC || 'http://127.0.0.1:8750';
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const T = Math.floor(Date.now() / 1000), JETON = 'eyJhbGciOiJub25lIn0.' + b64({ exp: T + 3600, sub: 57, id_shop: 3, shop: 3, id_owner: 57 }) + '.banc-magasin';
 const M = '.pdt-module', r2 = v => Math.round(v * 100) / 100;
+const CODE = process.env.ETAPE === 'code';
 const PID = 1300003, NOM = 'Baguette Tradition', TTC_TAPE = '1,40', HT_TAPE = '1,32';   // 2,50 € en caisse, coût 1,51 € TTC
 
 /** La règle proposée (le serveur) : la perte hors TVA par pièce écrite, si le coût de la recette est complet ; sinon null. */
@@ -128,11 +133,12 @@ async function photoTarifs(p, nom) {
   await p.screenshot({ path: path.join(OUT, nom + '.png'), clip: { x: c.x - 10, y: c.y - 10, width: c.w + 20, height: c.h + 20 } }); console.log('✓', nom);
 }
 /** La fiche produit depuis Développement : sa catégorie, le produit, « Fiche complète », Recette & marge, le prix testé, l'aperçu. */
-async function fiche(p, id, ht) {
+async function fiche(p, id, ht, sansEntree) {
   await p.click('.pd-ti[data-pdg="Pains"]', { timeout: 60000 }); await p.click(`#db-pd [data-pdp="${id}"]`); await p.click(`#db-pd [data-fprod="${id}"]`);
   await p.waitForSelector('.fi-modale [data-fong="3"]'); await p.waitForTimeout(900);
   await p.click('.fi-modale [data-fong="3"]'); await p.waitForSelector('.fi-modale [data-fsiminput]', { timeout: 30000 }); await p.waitForTimeout(500);
-  await p.fill('.fi-modale [data-fsiminput]', ht); await p.press('.fi-modale [data-fsiminput]', 'Enter'); await p.waitForTimeout(500);   // Entrée : le champ rend la main (voir NOTE.md, « vu en passant »)
+  await p.fill('.fi-modale [data-fsiminput]', ht);
+  if (!sansEntree) { await p.press('.fi-modale [data-fsiminput]', 'Enter'); await p.waitForTimeout(500); }   // Entrée : le champ rend la main (voir NOTE.md, « vu en passant ») ; le code corrigé s'en passe
   await p.click('.fi-modale [data-fadapt="lire"]'); await p.waitForSelector('.fi-modale .fi-radapt.conf', { timeout: 30000 }); await p.waitForTimeout(400);
   return p.evaluate(() => { const a = document.querySelector('.fi-modale .fi-radapt'), b = a.querySelector('[data-fadapt="confirmer"]'); return { texte: a.children[0].innerText.replace(/\s*\n\s*/g, ' | '), case: (a.querySelector('.cai-case') || {}).innerText || null, bouton: !b ? 'absent' : b.disabled ? 'éteint' : 'allumé' }; });
 }
@@ -162,6 +168,46 @@ async function planche(b, r, sortie) {
   await ctx.close();
 }
 
+/** ETAPE=code : le code du dépôt, sans remplacement. Tarifs puis la fiche ; la case, les cas sans message ; aucune écriture. */
+async function etapeCode(b, L, P, o) {
+  const { erreurs, ecrits, dit, clos } = o;
+  let p = await page(b, false, P); await p.ouvrir('shop=3&vue=produits&pr=tarifs'); await p.waitForSelector(M + ' [data-act="prix"]', { timeout: 60000 }); await p.lu();
+  dit.code = await tarifs(p, NOM, PID, TTC_TAPE); await photoTarifs(p, 'code');
+  dit.codeCouleur = await p.evaluate(() => { const k = document.querySelector('.pdt-module .pdt-perte .cai-ko'); return k ? getComputedStyle(k).color : null; });
+  await p.check(M + ' [data-champ="tperte"]'); await p.waitForTimeout(200);
+  dit.codeCochee = await p.evaluate(() => document.querySelector('.pdt-module [data-act="prix-confirmer"]').disabled ? 'éteint' : 'allumé');
+  // Le prix retapé : l'aperçu tombe, et la case avec lui (elle confirme le prix écrit).
+  await p.fill(M + ' #pdt-prix', '1,45'); await p.click(M + ' [data-act="prix-ok"]'); await p.waitForSelector(M + ' .pdt-apercu', { timeout: 30000 }); await p.lu();
+  dit.codeRetape = await p.evaluate(() => { const a = document.querySelector('.pdt-module .pdt-apercu'), c = a.querySelector('[data-champ="tperte"]'), b2 = a.querySelector('[data-act="prix-confirmer"]');
+    return { texte: a.children[0].innerText.replace(/\s*\n\s*/g, ' | '), case: c ? (c.checked ? 'cochée' : 'décochée') : 'aucune', bouton: b2.disabled ? 'éteint' : 'allumé' }; });
+  await p.click(M + ' [data-act="prix-annuler"]');
+  const cas = [];
+  for (const [nom, id, prix] of [[NOM, PID, '1,60'], ['Lunch (', 5100003, '3,50'], [NOM, PID, '1,20']]) {
+    const x = L.produits.find(y => y.id === id), r = await tarifs(p, nom, id, prix);
+    cas.push(`${x.nom} (${x.prix} €, coût ${x.cout == null ? 'inconnu' : x.cout + ' € ' + x.coutEtat}) à ${prix} € → ${r.texte} · case : ${r.case || 'aucune'} · bouton ${r.bouton}`);
+    await p.click(M + ' [data-act="prix-annuler"]');
+  }
+  // Une portion sous son coût : « par portion », « cette portion ».
+  const tarte = L.produits.find(y => y.portions.some(q => q.cout > 0 && q.coutEtat === 'complet' && q.prix > 0 && q.cout > q.prix * 0.55));
+  if (tarte) { const q = tarte.portions.find(q2 => q2.cout > 0 && q2.coutEtat === 'complet' && q2.cout > q2.prix * 0.55), prix = (Math.floor(q.cout * 20) / 20 - 0.1).toFixed(2).replace('.', ',');
+    await p.fill(M + ' #pdt-tq', tarte.nom); await p.waitForTimeout(300); await p.click(`${M} [data-act="prix"][data-type="portion"][data-id="${q.id}"]`); await p.fill(M + ' #pdt-prix', prix);
+    await p.click(M + ' [data-act="prix-ok"]'); await p.waitForSelector(M + ' .pdt-apercu', { timeout: 30000 }); await p.lu();
+    cas.push(`portion ${tarte.nom} · ${q.nom} (${q.prix} €, coût ${q.cout} €) à ${prix} € → ` + await p.evaluate(() => document.querySelector('.pdt-module .pdt-apercu').children[0].innerText.replace(/\s*\n\s*/g, ' | ')));
+    await p.click(M + ' [data-act="prix-annuler"]'); }
+  else { cas.push('portion : aucune portion du banc n’a un coût au-dessus de 55 % de son prix (cas couvert par tests_prix_produit.php)'); }
+  await clos(p);
+  // La fiche produit : le prix tapé, puis un clic direct sur « Adapter mon prix de vente », sans Entrée.
+  p = await page(b, false, P); await p.ouvrir('shop=3&vue=produits'); dit.codeFiche = await fiche(p, PID, HT_TAPE, true); await photoFiche(p, 'code-fiche');
+  dit.codeFicheCouleur = await p.evaluate(() => { const k = document.querySelector('.fi-modale .fi-perte .ko'); return k ? getComputedStyle(k).color : null; });
+  await p.check('.fi-modale [data-fperte]'); await p.waitForTimeout(300);
+  dit.codeFicheCochee = await p.evaluate(() => document.querySelector('.fi-modale [data-fadapt="confirmer"]').disabled ? 'éteint' : 'allumé');
+  await clos(p);
+  console.log(JSON.stringify(dit, null, 1)); console.log(cas.join('\n'));
+  console.log(ecrits.length ? 'ÉCRITURES : ' + ecrits.join(' ') : 'aucune écriture');
+  console.log(erreurs.length ? 'erreurs de page : ' + erreurs.join(' | ') : 'aucune erreur de page');
+  await b.close();
+}
+
 (async () => {
   await fetch(BASE + '/banc/produits-raz');
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
@@ -173,6 +219,7 @@ async function planche(b, r, sortie) {
   const L = await p.evaluate(async () => (await fetch('/api/cockpit/dashboard/produits/tarifs?shop=3', { headers: { 'X-TFB-Jeton': JSON.parse(localStorage.getItem('tfb-magasin:3')).acces } })).json());
   const P = L.produits.find(x => x.id === PID);
   if (!P || P.nom !== NOM) { throw new Error('le produit du banc a changé'); }
+  if (CODE) { await clos(p); return etapeCode(b, L, P, { erreurs, ecrits, dit, clos }); }
   dit.avant = await tarifs(p, NOM, PID, TTC_TAPE); await photoTarifs(p, 'avant'); await clos(p);
 
   // Tarifs, proposé.

@@ -176,13 +176,16 @@
     return `<button type="button" class="linklike pdt-px${prix > 0 && !hors ? '' : ' cai-ko'}" data-act="prix" data-type="${type}" data-id="${id}" data-p="${produit}" title="${esc(hors || 'changer le prix')}">${prix > 0 ? fE(prix) : 'sans prix'}</button>`;
   }
   /** L'aperçu d'un prix tapé (POST …/prix, apercu) : la phrase du serveur, la même que dans la fiche produit ; « Confirmer
-   *  ce prix » seulement s'il s'écrit (dans les règles, compte du magasin connecté). */
+   *  ce prix » seulement s'il s'écrit (dans les règles, compte du magasin connecté).
+   *  Un prix sous le coût de la recette (05/12/2026, audit complet, décision 17) : le serveur dit `perte` et sa phrase
+   *  (« marge négative : −0,10 € par pièce », en bordeaux) ; « Confirmer ce prix » reste éteint tant que la case « Je vends
+   *  ce produit à perte » n'est pas cochée, et l'écriture la porte (`aPerte` ; sans elle le serveur répond 409). */
   function apercuLigne(type, id) {
     const e = st.t.edit;
     if (!e || e.type !== type || e.id !== id || !e.apercu) { return ''; }
-    const A = e.apercu, pret = A.ok && A.magasin;
-    return `<tr class="pdt-apercu-l"><td colspan="${st.t.nc || 9}"><div class="pdt-apercu"><span class="${A.ok ? '' : 'cai-ko'}">${esc(A.texte || A.erreur || A.error || '')}${A.ok && !A.magasin ? ` <span class="cai-att">${esc(A.compte || '')}</span>` : ''}</span>
-      <span class="cai-btns">${pret ? `<button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="prix-confirmer"${st.busy ? ' disabled' : ''}>Confirmer ce prix</button>` : ''}${A.ok && !A.magasin && window.DashTfb ? '<button type="button" class="btn btn--sm" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : ''}<button type="button" class="btn btn--sm btn--ghost" data-act="prix-annuler">Annuler</button></span></div></td></tr>`;
+    const A = e.apercu, pret = A.ok && A.magasin, perte = A.ok && A.perte > 0 ? A.perte : null, quoi = e.type === 'portion' ? 'cette portion' : 'ce produit';
+    return `<tr class="pdt-apercu-l"><td colspan="${st.t.nc || 9}"><div class="pdt-apercu"><span class="${A.ok ? '' : 'cai-ko'}">${esc(A.texte || A.erreur || A.error || '')}${A.ok && !A.magasin ? ` <span class="cai-att">${esc(A.compte || '')}</span>` : ''}${perte ? `<span class="pdt-perte"><span class="cai-ko">${esc(A.perteTexte || 'marge négative')}</span>${pret ? `<label class="cai-case"><input type="checkbox" id="pdt-tperte" data-champ="tperte"${e.aPerte ? ' checked' : ''}> Je vends ${quoi} à perte</label>` : ''}</span>` : ''}</span>
+      <span class="cai-btns">${pret ? `<button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="prix-confirmer"${st.busy || (perte && !e.aPerte) ? ' disabled' : ''}>Confirmer ce prix</button>` : ''}${A.ok && !A.magasin && window.DashTfb ? '<button type="button" class="btn btn--sm" data-act="tfb-connecter">Connecter le compte TF Buddy du magasin</button>' : ''}<button type="button" class="btn btn--sm btn--ghost" data-act="prix-annuler">Annuler</button></span></div></td></tr>`;
   }
   /** Tarifs au téléphone : le produit et son coût, le prix TTC, le coefficient ; l'état par la couleur du texte. */
   function pageTarifsLecture() {
@@ -492,14 +495,14 @@
     const e = st.t.edit; if (!e || st.busy) { return; }
     st.busy = true; st.msg = null; rendre();
     post(e.type === 'portion' ? 'portion' : 'prix', Object.assign(corpsPrix(e), { apercu: 1 }))
-      .then(d => { if (st.t.edit === e) { e.apercu = d; } })
+      .then(d => { if (st.t.edit === e) { e.apercu = d; e.aPerte = false; } })   // la case confirme CET aperçu
       .catch(x => { if (st.t.edit === e) { e.apercu = { ok: false, texte: x.message }; } })
       .finally(() => { st.busy = false; rendre(); });
   }
   /** « Confirmer ce prix » : l'écriture, le message du serveur (le même que dans la fiche produit). */
   function enregistrerPrix() {
-    const e = st.t.edit; if (!e || !e.apercu || !e.apercu.ok) { return; }
-    ecrire(e.type === 'portion' ? 'portion' : 'prix', corpsPrix(e), d => d.message || `Prix de ${d.nom} : ${fE(d.prix)}.`,
+    const e = st.t.edit; if (!e || !e.apercu || !e.apercu.ok || (e.apercu.perte > 0 && !e.aPerte)) { return; }
+    ecrire(e.type === 'portion' ? 'portion' : 'prix', Object.assign(corpsPrix(e), e.aPerte ? { aPerte: true } : {}), d => d.message || `Prix de ${d.nom} : ${fE(d.prix)}.`,
       () => { st.t.edit = null; delete st.D.tarifs; delete st.D.caisse; R.tarifs(true); });
   }
   function enregistrerCompte() {
@@ -608,7 +611,7 @@
     if (t.id === 'pdt-tq') { st.t.q = val; rendre(); return; }
     if (t.id === 'pdt-cq') { st.c.q = val; rendre(); return; }
     if (t.id === 'pdt-sq') { st.s.q = val; rendre(); return; }
-    if (t.id === 'pdt-prix' && st.t.edit) { st.t.edit.val = val; if (st.t.edit.apercu) { delete st.t.edit.apercu; rendre(); } return; }
+    if (t.id === 'pdt-prix' && st.t.edit) { st.t.edit.val = val; if (st.t.edit.apercu) { delete st.t.edit.apercu; delete st.t.edit.aPerte; rendre(); } return; }
     if (t.id === 'pdt-compte' && st.s.edit) { const avant = QTE.test(String(st.s.edit.val).trim()); st.s.edit.val = val; if (avant !== QTE.test(val.trim())) { rendre(); } return; }
     if (!c) { return; }
     switch (c) {
@@ -621,6 +624,7 @@
       case 'sraison': st.s.raison = val; mvDuDebut(); break;
       case 'dprod': if (st.w.decl) { st.w.decl.id = val; rendre(); } break;
       case 'draison': if (st.w.decl) { st.w.decl.raison = val; rendre(); } break;
+      case 'tperte': if (st.t.edit) { st.t.edit.aPerte = t.checked; rendre(); } break;
       case 'sconf': if (st.s.edit) { st.s.edit.conf = t.checked; rendre(); } break;
       case 'sdu': case 'sau': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) { st.s[c === 'sdu' ? 'du' : 'au'] = val; if (st.s.du > st.s.au) { [st.s.du, st.s.au] = [st.s.au, st.s.du]; } mvDuDebut(); } break;
       case 'stype': st.s.type = val; mvDuDebut(); break;
