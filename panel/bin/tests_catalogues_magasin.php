@@ -84,6 +84,11 @@ $pAppel = (new ReflectionFunction('cmAppel'))->getParameters();
 verifie('B4 : cmAppel prend un délai, 25 s par défaut', count($pAppel) === 5 && $pAppel[4]->getName() === 'delai' && $pAppel[4]->getDefaultValue() === 25);
 verifie('B4 : 45 s pour …/bon/produits, passées à cmAppel', CM_DELAI_PRODUITS_BON === 45 && str_contains($src, "\$requete = ['direct' => 1];\n        // Le Marketing met 22 à 25 s") && str_contains($src, '$delai = CM_DELAI_PRODUITS_BON;')
     && str_contains($src, 'cmAppel($url, $method, $corps, $jeton, $delai)') && str_contains($src, 'CURLOPT_TIMEOUT => $delai'));
+// Une écriture partie et restée sans réponse n'est jamais renvoyée (le second essai : une lecture, ou rien n'est parti).
+verifie('écriture sans réponse : pas de second essai', str_contains($src, "if (\$code === 0 && (\$methode === 'GET' || !\$parti)) {")
+    && str_contains($src, "if (\$code === 0 && \$method !== 'GET' && \$parti) {") && str_contains($src, "'ISSUE_INCERTAINE'"));
+$r = cmAppel('http://127.0.0.1:9/rien', 'PUT', ['a' => 1], 'jeton-de-test', 2);
+verifie('écriture vers un port fermé : code 0, rien n’est parti', count($r) === 4 && $r[0] === 0 && $r[3] === false);
 // B3, B4, B17, B18, D2 (le navigateur) : lus dans le source du bon.
 $js = (string) file_get_contents(__DIR__ . '/../public/dashboard/bon.js');
 verifie('B4 : le bon et ses conditions d’abord, les produits à part avec leur « Relire »', str_contains($js, 'function lireProduits(S)') && str_contains($js, "data-b=\"relireProd\"")

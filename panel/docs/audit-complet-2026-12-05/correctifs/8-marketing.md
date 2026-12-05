@@ -64,12 +64,11 @@ sur `boutique.js` d'origine, remis le temps de la capture.
 - **A7 · conflit de version** : il faut choisir entre reprendre la version de TF Buddy (et perdre la saisie) ou montrer
   les champs qui diffèrent et fusionner. Proposition : « Relire la version de TF Buddy » reprend la version et garde la
   saisie à l'écran, les champs changés entre-temps signalés en couleur de texte.
-- **Vu en passant, hors audit · une écriture au Marketing renvoyée** : sur un code 0, `cmAppel`
-  (`catalogues_magasin.php`) fait un second essai en résolvant le nom en 127.0.0.1, quelle que soit la méthode. Une
-  écriture (PUT du bon, POST d'un catalogue…) qui a expiré au bout de 25 s peut donc repartir. De plus, la réponse
-  dit « Réessayez dans un instant » au lieu de « issue incertaine, relisez ». Proposition : ne refaire l'essai que pour
-  un GET, ou quand rien n'est parti (erreur curl 6 ou 7). Pour un PUT, POST ou DELETE sans réponse : « issue incertaine,
-  relisez ».
+- **Vu en passant, hors audit · une écriture au Marketing renvoyée** : **fait** (session principale, 05/12/2026). Sur un
+  code 0, `cmAppel` (`catalogues_magasin.php`) refaisait un essai quelle que soit la méthode : une écriture (PUT du bon,
+  POST d'un catalogue…) expirée pouvait repartir. Le second essai ne part plus que pour une lecture, ou quand rien n'est
+  parti (pas de connexion). Une écriture partie et restée sans réponse rend « Le Marketing n'a pas répondu :
+  l'enregistrement a pu se faire. Relisez la page avant de recommencer. » Test : `tests_catalogues_magasin.php`.
 
 ## À dire au Marketing
 

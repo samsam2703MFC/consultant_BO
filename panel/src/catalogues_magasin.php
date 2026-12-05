@@ -139,6 +139,9 @@ function cmBoutique(): array
  * Un appel au Marketing : [code HTTP, corps décodé ou null, texte brut]. Code 0 : injoignable. Même serveur : si
  * l'adresse publique ne répond pas (NAT en épingle), un second essai résout le nom en local (comme erpLireRecrutement).
  * `$delai` : l'attente de la réponse, en secondes (25 ; 45 pour les produits du bon, B4 du 05/12/2026).
+ * Le second essai ne part que si le premier n'a rien envoyé (pas de connexion), ou pour une lecture : une écriture
+ * envoyée et restée sans réponse n'est jamais renvoyée. 4e valeur : la requête est-elle partie (05/12/2026, audit
+ * complet, part 8).
  */
 function cmAppel(string $url, string $methode, ?array $corps, string $jeton, int $delai = 25): array
 {
@@ -160,20 +163,22 @@ function cmAppel(string $url, string $methode, ?array $corps, string $jeton, int
         curl_setopt_array($ch, $opts + $o);
         $brut = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        // Partie : la connexion était faite et la requête prête à l'envoi (sinon rien n'a quitté le serveur).
+        $parti = (float) curl_getinfo($ch, CURLINFO_PRETRANSFER_TIME) > 0;
         curl_close($ch);
-        return [$code, is_string($brut) ? $brut : ''];
+        return [$code, is_string($brut) ? $brut : '', $parti];
     };
-    [$code, $brut] = $essai();
-    if ($code === 0) {
+    [$code, $brut, $parti] = $essai();
+    if ($code === 0 && ($methode === 'GET' || !$parti)) {
         $p = parse_url($url);
         $hote = (string) ($p['host'] ?? '');
         $port = (int) ($p['port'] ?? (($p['scheme'] ?? '') === 'https' ? 443 : 80));
         if ($hote !== '' && !filter_var($hote, FILTER_VALIDATE_IP) && $hote !== 'localhost') {
-            [$code, $brut] = $essai([CURLOPT_RESOLVE => ["$hote:$port:127.0.0.1"]]);
+            [$code, $brut, $parti] = $essai([CURLOPT_RESOLVE => ["$hote:$port:127.0.0.1"]]);
         }
     }
     $j = $brut !== '' ? json_decode($brut, true) : null;
-    return [$code, is_array($j) ? $j : null, $brut];
+    return [$code, is_array($j) ? $j : null, $brut, $parti];
 }
 
 /**
@@ -304,7 +309,12 @@ function cmRoute(string $method, string $path): ?array
     }
 
     $url = $base . '/v1/integration/marketing/shops/' . $shop . $cible . ($requete ? '?' . http_build_query($requete) : '');
-    [$code, $j, $brut] = cmAppel($url, $method, $corps, $jeton, $delai);
+    [$code, $j, $brut, $parti] = cmAppel($url, $method, $corps, $jeton, $delai);
+    if ($code === 0 && $method !== 'GET' && $parti) {
+        // Une écriture partie et restée sans réponse : elle a pu être faite. Jamais renvoyée, et l'écran le dit.
+        error_log('catalogues magasin : écriture sans réponse du Marketing (' . $method . ' ' . $cible . ')');
+        return cmErreur(502, 'ISSUE_INCERTAINE', 'Le Marketing n’a pas répondu : l’enregistrement a pu se faire. Relisez la page avant de recommencer.');
+    }
     if ($code === 0) {
         error_log('catalogues magasin : Marketing injoignable (' . $method . ' ' . $cible . ')');
         return cmErreur(502, 'DEPENDENCY_UNAVAILABLE', 'Le Marketing ne répond pas. Réessayez dans un instant ; si cela dure, prévenez le siège.');
