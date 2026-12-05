@@ -95,6 +95,80 @@ $T2 = rtrLire($entrees . "\n\f" . $sorties);
 verifie('entrées puis sorties : deux sections', $T2 !== null && count($T2['sections']) === 2 && $T2['sections'][1]['sens'] === 'sorties'
     && $T2['sections'][1]['lignes'][0]['cible'] === '2026-12' && $T2['sections'][1]['lignes'][0]['client'] === 'Cabinet Fictif Gamma');
 
+echo "Le format réel, dès 1 000 € (05/12/2026, audit complet, part 3, B4 et A3)\n";
+// TF Buddy sépare les milliers par une espace : « Total HT : 5 824.73 ». Le texte de deux pages (entrées, puis sorties
+// sur la page suivante), tel que pdftotext -layout le rend ; magasin, factures et clients fictifs.
+verifie('montants à espace : « 5 824.73 », insécable, fine, « 1 234 567.00 »', rtrCentimes('5 824.73') === 582473 && rtrCentimes("5\u{00A0}824.73") === 582473
+    && rtrCentimes("5\u{202F}824.73") === 582473 && rtrCentimes("5\u{2009}824.73") === 582473 && rtrCentimes('1 234 567.00') === 123456700 && rtrCentimes('-1 000.50') === -100050);
+verifie('un groupe qui n’a pas trois chiffres n’est pas un montant', rtrCentimes('5 82.73') === null && rtrCentimes('58 24.73') === null && rtrCentimes('5  824.73') === null);
+$reel = <<<TXT
+                   Document de transfert - entrees de facturation
+                   Mois: 2026-11
+                   Factures émises ce mois-ci pour des ventes des mois précédents.
+
+                   Atelier by Exemple - Ville - Rue Fictive 1, 0000 Ville - BE0000.000.000
+
+                   Résumé
+                   Total HT : 5 824.73 | TVA : 349.48 | Total TTC : 6 174.21
+                   Factures : 3 | Transactions : 4
+
+                    Facture / Client                         Vente            Mois source     Mois cible     TVA       HT          TTC
+
+                    260601                                   2026-10-07       2026-10         2026-11        6     1 132.08     1 200.00
+                    Société Fictive Alpha
+
+                    260601                                   2026-10-07       2026-10         2026-11        6     2 358.49     2 500.00
+                    Société Fictive Alpha
+
+                    260602                                   2026-10-15       2026-10         2026-11        6     1 886.79     2 000.00
+                    Bureau Fictif Bêta
+
+                    260603                                   2026-10-20       2026-10         2026-11        6       447.37       474.21
+
+
+                    Taux de TVA                                                    Base HT          Montant TVA
+
+                    6                                                             5 824.73               349.48
+
+                   Atelier by Exemple - Ville · Rue Fictive 1, 0000 Ville · TVA BE0000.000.000                  Page 5 / 6
+\f                   Document de transfert - sorties de facturation
+                   Mois: 2026-11
+
+                   Résumé
+                   Total HT : 2 037.74 | TVA : 272.26 | Total TTC : 2 310.00
+                   Factures : 2 | Transactions : 2
+
+                    Facture / Client                         Vente            Mois source     Mois cible     TVA       HT          TTC
+
+                    260650                                   2026-11-28       2026-11         2026-12        6     1 037.74     1 100.00
+                    Cabinet Fictif Gamma
+
+                    260651                                   2026-11-29       2026-11         2026-12        21    1 000.00     1 210.00
+                    Cabinet Fictif Gamma
+
+                    Taux de TVA                                                    Base HT          Montant TVA
+
+                    6                                                             1 037.74                62.26
+                    21                                                            1 000.00               210.00
+
+                   Note : ce document est informatif et ne modifie pas le document de caisse, les totaux de caisse ni les fichiers CSV.
+
+                   Atelier by Exemple - Ville · Rue Fictive 1, 0000 Ville · TVA BE0000.000.000                  Page 6 / 6
+Powered by TCPDF (www.tcpdf.org)
+TXT;
+$R = rtrLire($reel);
+$e = $R['sections'][0] ?? []; $o = $R['sections'][1] ?? [];
+verifie('deux sections sur deux pages, relues', $R !== null && count($R['sections']) === 2 && ($e['sens'] ?? '') === 'entrees' && ($o['sens'] ?? '') === 'sorties', json_encode($R));
+verifie('entrées : 5 824,73 € HT, 349,48 € de TVA, 6 174,21 € TTC, quatre lignes', ($e['ht'] ?? 0) === 582473 && ($e['tva'] ?? 0) === 34948 && ($e['ttc'] ?? 0) === 617421 && count($e['lignes'] ?? []) === 4
+    && ($e['lignes'][0]['ht'] ?? 0) === 113208 && ($e['lignes'][3]['ttc'] ?? 0) === 47421 && ($e['taux'][0] ?? null) === ['taux' => 6.0, 'base' => 582473, 'tva' => 34948]);
+verifie('sorties : deux taux (6 et 21 %), 2 310,00 € TTC', ($o['ttc'] ?? 0) === 231000 && count($o['taux'] ?? []) === 2 && ($o['taux'][1] ?? null) === ['taux' => 21.0, 'base' => 100000, 'tva' => 21000]
+    && ($o['lignes'][1]['taux'] ?? 0) === 21.0 && ($o['lignes'][1]['client'] ?? '') === 'Cabinet Fictif Gamma');
+verifie('le pied de la dernière page, une ligne par facture', ($R['pied'] ?? '') === 'Atelier by Exemple - Ville · Rue Fictive 1, 0000 Ville · TVA BE0000.000.000' && count(rtrGrouper($e['lignes'] ?? [])) === 3);
+verifie('le garde-fou tient au format réel : un centime d’écart, rien', rtrLire(str_replace('1 886.79     2 000.00', '1 886.80     2 000.00', $reel)) === null);
+$hR = rtrHtml($R['sections'] ?? [], ['type' => 'Document de caisse', 'refs' => 'Novembre 2026']);
+$hR = str_replace(["\u{00A0}", "\u{202F}"], ' ', $hR);
+verifie('les montants au gabarit : « 6 174,21 », « 3 490,57 » (une ligne par facture)', str_contains($hR, '6 174,21') && str_contains($hR, '3 490,57'));
+
 echo "La page au gabarit\n";
 $h = rtrHtml($T2['sections'] ?? [], ['type' => 'Document de caisse', 'refs' => 'Novembre 2026 · édité le 04/12/2026']);
 verifie('en-tête : Document de caisse, le mois et la date d’édition', str_contains($h, 'Document de caisse') && str_contains($h, 'Novembre 2026 · édité le 04/12/2026'));
@@ -186,6 +260,16 @@ if (rtrOutil('pdfunite', ['-v']) === null && rtrOutil('pdfinfo', ['-v']) === nul
     $seul = rtrRefaire(pdfMini([$transfert]), $rendu);
     verifie('le document seul : refait en entier, « Factures reportées », pied « / 1 »', $seul !== null && str_contains($vu[0][0] ?? '', 'Factures reportées</b>')
         && str_contains($vu[0][0] ?? '', 'Novembre 2026 · édité le ') && str_contains($vu[0][1]['piedHtml'] ?? '', '" / 1"'));
+    // Dès 1 000 € (B4) : le même document, montants à espace de milliers, est refait.
+    $grand = array_merge([[50, 50, 'Document de transfert - entrees de facturation'], [50, 64, 'Mois: 2026-11'],
+        [50, 110, 'Total HT : 1 132.08 | TVA : 67.92 | Total TTC : 1 200.00'], [50, 124, 'Factures : 1 | Transactions : 1'],
+        [55, 150, 'Facture / Client'], [200, 150, 'Vente'], [270, 150, 'Mois source'], [330, 150, 'Mois cible'], [390, 150, 'TVA'], [440, 150, 'HT'], [500, 150, 'TTC']],
+        $ligne(170, '260601', '2026-10-07', '1 132.08', '1 200.00'), [[55, 181, 'Société Fictive Alpha']],
+        [[55, 220, 'Taux de TVA'], [300, 220, 'Base HT'], [450, 220, 'Montant TVA'], [55, 240, '6'], [300, 240, '1 132.08'], [450, 240, '67.92'],
+         [50, 800, 'Atelier by Exemple - Ville · Rue Fictive 1, 0000 Ville'], [500, 800, 'Page 2 / 2']]);
+    $vu = [];
+    $g = rtrRefaire(pdfMini([$caisse, $grand]), $rendu);
+    verifie('dès 1 000 € (« 1 132.08 ») : la page de transfert est refaite', $g !== null && str_contains($texte($g, 2), 'REFAIT-BANC') && str_contains(str_replace(["\u{00A0}", "\u{202F}"], ' ', $vu[0][0] ?? ''), '1 200,00'), $texte(pdfMini([$caisse, $grand]), 2));
     verifie('rien ne reste dans le dossier temporaire', glob(sys_get_temp_dir() . '/rtr-*') === $restes);
 }
 
