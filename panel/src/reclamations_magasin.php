@@ -37,8 +37,25 @@ function rcOuverte(array $c): bool
     return !in_array(strtoupper((string) ($c['status'] ?? '')), RC_DECIDEES, true);
 }
 
-function ep_fournisseurs_reclamations(): array
+/**
+ * Une session de magasin ne lit que ses réclamations et leurs références : `shop` obligatoire, et l'un des siens. Le siège,
+ * et le mode ouvert (personne d'identifié), lisent le réseau comme avant. La garde commune (shared/src/acces.php) ne contrôle
+ * que les magasins nommés dans la requête : sans `shop`, tout le réseau partait à un magasin. Sur le modèle de
+ * profilEquipeRefus (05/12/2026, audit complet, part 7, B3). → null, ou [code HTTP, corps].
+ */
+function rcRefusSession(int $shop): ?array
 {
+    $id = function_exists('accesIdentite') ? accesIdentite() : null;
+    if ($id === null || ($id['role'] ?? '') === 'siege') { return null; }
+    if ($shop <= 0) { return [400, ['error' => 'magasin attendu', 'message' => 'Le magasin manque à la demande.']]; }
+    if (!in_array((string) $shop, array_map('strval', (array) ($id['shops'] ?? [])), true)) { return [403, ['error' => 'acces', 'message' => 'Ce magasin n’est pas le vôtre.']]; }
+    return null;
+}
+
+/** `$interne` : l'appel d'un autre module (franchises.php, la synthèse du réseau), sans la garde de la session (B3). */
+function ep_fournisseurs_reclamations(bool $interne = false): array
+{
+    if (!$interne && ($x = rcRefusSession((int) ($_GET['shop'] ?? 0))) !== null) { http_response_code($x[0]); return $x[1]; }
     if (!PanelApi::configured()) {
         return ['indispo' => true, 'motif' => 'compte consultant non configuré'];
     }
@@ -51,14 +68,25 @@ function ep_fournisseurs_reclamations(): array
     $noms = rcNomsDesMagasins();
 
     // COMBIEN : le prix d'achat de la matière, pour chiffrer ce qui est réclamé.
-    // `/shops/{id}/materials` porte `base_unit_price_net` — la même matière a le
-    // même prix d'achat d'un magasin à l'autre, une lecture suffit donc.
-    $prix = [];
-    $mats = PanelApi::get('/shops/' . (int) (array_key_first($noms) ?: 3) . '/materials');
-    foreach ((array) (is_array($mats) ? (array_is_list($mats) ? $mats : ($mats['materials'] ?? [])) : []) as $m) {
-        $id = (int) ($m['id'] ?? 0);
-        $p = $m['base_unit_price_net'] ?? null;
-        if ($id > 0 && is_numeric($p)) { $prix[$id] = (float) $p; }
+    // `/shops/{id}/materials` porte `base_unit_price_net`, et ce prix change d'un magasin à l'autre : chaque réclamation
+    // est chiffrée au prix de SON magasin, jamais à celui d'un autre (05/12/2026, audit complet, part 7, B1). Une lecture par
+    // magasin présent, de front ; ce qui n'a pas pu se lire est relu une fois, sinon la réclamation reste sans montant.
+    $seulPrix = (int) ($_GET['shop'] ?? 0);
+    $chemins = [];
+    foreach ((array) ($r['shops'] ?? []) as $s) {
+        $x = (int) ($s['shop_id'] ?? 0);
+        if ($x > 0 && ($seulPrix <= 0 || $x === $seulPrix) && !empty($s['complaints'])) { $chemins[$x] = '/shops/' . $x . '/materials'; }
+    }
+    $lus = $chemins !== [] && method_exists('PanelApi', 'getParallele') ? PanelApi::getParallele($chemins) : [];
+    $prix = [];   // [magasin][matière] => prix d'achat
+    foreach ($chemins as $x => $chemin) {
+        $mats = $lus[$x] ?? null;
+        if (!is_array($mats)) { $mats = PanelApi::get($chemin); }
+        foreach ((array) (is_array($mats) ? (array_is_list($mats) ? $mats : ($mats['materials'] ?? [])) : []) as $m) {
+            $id = (int) ($m['id'] ?? 0);
+            $p = $m['base_unit_price_net'] ?? null;
+            if ($id > 0 && is_numeric($p)) { $prix[$x][$id] = (float) $p; }
+        }
     }
 
     $auj = new DateTimeImmutable('today');
@@ -90,7 +118,7 @@ function ep_fournisseurs_reclamations(): array
             $ouverte = rcOuverte($c);
             if ($depuis !== null && $le !== '' && $le < $depuis) { $ecartees++; continue; }
             $qte = isset($c['qty']) ? (float) $c['qty'] : null;
-            $pu = $prix[(int) ($c['id_material'] ?? 0)] ?? null;
+            $pu = $prix[$sid][(int) ($c['id_material'] ?? 0)] ?? null;
             $lignes[] = [
                 'id' => (int) ($c['id'] ?? 0),
                 'prixUnitaire' => $pu,
@@ -249,6 +277,7 @@ function rcPieces($a): array
  */
 function ep_reclamation_refs(): array
 {
+    if (($x = rcRefusSession((int) ($_GET['shop'] ?? 0))) !== null) { http_response_code($x[0]); return $x[1]; }   // B3 (05/12/2026)
     return rcRefsMagasin((int) ($_GET['shop'] ?? 0));
 }
 
