@@ -1,0 +1,56 @@
+/* Frais fixes — maquettes. Sur le design system (global.css). Ni pilule, ni badge, ni bande sur le bord d'une carte. */
+body{margin:0;background:var(--color-bg,#faf7f2);font-family:var(--font-ui);color:var(--color-text);font-size:13px}
+.app{display:flex;min-height:100vh}
+.rail{width:248px;flex:0 0 auto;background:#F5F1EB;border-right:.5px solid var(--line);padding:22px 16px}
+.rail .logo{font:400 24px/1 var(--font-display);letter-spacing:.14em}
+.rail .logo small{display:block;font:700 8px var(--font-ui);letter-spacing:.3em;color:var(--muted);margin-top:4px}
+.rail .pr{font:700 10px var(--font-ui);letter-spacing:.14em;color:var(--muted);margin:10px 0 14px}
+.rail .cherche{background:#EAE4DC;border-radius:8px;padding:8px 11px;color:var(--muted);font-size:12.5px;margin-bottom:10px}
+.rail .sec{font:700 10.5px var(--font-ui);letter-spacing:.12em;text-transform:uppercase;margin:14px 0 4px;padding-left:10px}
+.rail .it{padding:6px 10px;border-radius:8px;font-size:13px}
+.rail .it.on{background:rgba(141,29,44,.08);color:var(--accent)}
+main{flex:1;min-width:0;padding:20px 24px 40px}
+.bar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.bar .et{font:700 10.5px var(--font-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.bar .sp{flex:1}
+.b{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;font:400 12.5px var(--font-ui)}
+.b.p{background:var(--accent);color:#fff;border-color:var(--accent)}
+.b.sel::after{content:' ▾';color:var(--muted)}
+.onglets{display:inline-flex;gap:4px}
+.onglets span{border:1px solid transparent;border-radius:8px;padding:7px 12px;font-size:12.5px;color:var(--muted)}
+.onglets span.on{border-color:var(--accent);color:var(--accent);background:rgba(141,29,44,.06)}
+.titre{display:flex;align-items:baseline;gap:14px;margin:18px 0 14px}
+.titre h1{margin:0;font:400 26px/1.15 var(--font-display)}
+.titre .ss{color:var(--muted);font-size:12.5px}
+.carte{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;}
+.carte h3{margin:0 0 10px;font:400 15px/1.2 var(--font-display)}
+.carte h3 small{font:400 12px var(--font-ui);color:var(--muted);margin-left:8px}
+.pied{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+table.t th{font:700 10px var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:right;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t th small{display:block;font:400 11px var(--font-ui);letter-spacing:0;text-transform:none;margin-top:2px}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle}
+table.t td small{display:block;color:var(--muted);font-size:11px}
+table.t tr.groupe td{background:#FBF9F5;font-weight:700;padding-top:10px}
+table.t tr.groupe td span{font-weight:400;color:var(--muted)}
+table.t tr.total td{font-weight:700;border-top:1px solid var(--ink);border-bottom:none}
+table.t tr.sous td{border-bottom:none;color:var(--muted)}
+table.t .ok,table.t td small.ok{color:var(--green)}
+table.t .ko,table.t td small.ko{color:var(--danger)}
+table.t .mu{color:var(--muted)}
+table.t .g{text-align:left}
+table.t s{color:var(--muted)}
+.saisie{display:inline-block;min-width:74px;border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:#fff;text-align:right}
+.saisie.corr{border-color:var(--accent);color:var(--accent)}
+.saisie.vide{color:var(--muted)}
+.choix{display:inline-block;box-sizing:border-box;width:215px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:#fff;text-align:left}
+.choix{position:relative;padding-right:22px}.choix::after{content:"▾";position:absolute;right:8px;color:var(--muted)}
+.choix.afaire{border-color:var(--danger);color:var(--danger)}
+.chiffres{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.chiffres>div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.chiffres .k{font:700 10px var(--font-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.chiffres .v{font:400 24px/1.15 var(--font-display);margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.chiffres .s{font-size:11.5px;color:var(--muted)}
+.chiffres .s.ko{color:var(--danger)}
+table.t tr.sous td.ko{color:var(--danger)}table.t tr.sous td.ok{color:var(--green)}
