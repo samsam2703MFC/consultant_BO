@@ -362,7 +362,54 @@ verifie('D2 : une action principale par écran (menus et langue en bouton second
 verifie('D3 : graisses 400 et 700, plus de bleu en dur', !preg_match('/font-weight:\s*[56]00/', $rcss) && !str_contains(strtolower($rcss), '#1f5f8b'));
 verifie('D11 : plus de window.prompt pour le lien ; la fenêtre du design system', !preg_match('/=\s*lienOk\(window\.prompt/', $rjs) && str_contains($rjs, 'window.DashTfb.demander({ titre: \'Ajouter un lien\'')
     && str_contains($tjs, "confirmer: o => fenetre(o || {}, false)") && str_contains($tjs, "el.className = 'confirm dash-fen'"));
-verifie('A3 : l’ordre des tailles averti pendant la saisie, sans redessiner', str_contains($rjs, "L coûte plus que XL") && str_contains($rjs, "const o = ordreTailles(st.f.prix), x = st.el.querySelector('[data-ordre]')"));
+verifie('A3 : l’ordre des tailles averti pendant la saisie, sans redessiner', str_contains($rjs, "L coûte plus que XL") && str_contains($rjs, "const o = avertir(st.f.prix), x = st.el.querySelector('[data-ordre]'); if (x) { x.textContent = o; x.hidden = !o; }"));
+
+echo "\nUn produit composé au-delà de 100 € : avertir, sans refuser (05/12/2026, décision 25 de l'audit complet, variante A)\n";
+// La règle est prise telle quelle dans reglages.js (la constante et la fonction) et jouée par node.
+$okR = preg_match('/^  const COMPOSE_PLAFOND = (\d+);$/m', $rjs, $pl) === 1 && preg_match('/^  function avertir\(P\) \{\n.*?\n  \}\n/ms', $rjs, $fa) === 1;
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+verifie('reglages.js : le plafond (100), la règle avertir(P) et node trouvés', $okR && (int) ($pl[1] ?? 0) === 100 && $node !== '');
+verifie('plus d’ordreTailles : une seule règle, à l’ouverture (pageVente) et pendant la frappe', !str_contains($rjs, 'ordreTailles') && str_contains($rjs, 'ro = !C.peut, ordre = avertir(P);')
+    && str_contains($rjs, '<p class="cai-att rgl-p" data-ordre aria-live="polite"${ordre ? \'\' : \' hidden\'}>${esc(ordre)}</p>') && substr_count($rjs, 'avertir(') === 3);
+if ($okR && $node !== '') {
+    $f = tempnam(sys_get_temp_dir(), 'rgljs') . '.cjs';
+    file_put_contents($f, $pl[0] . "\n" . $fa[0] . <<<'JS'
+const CAS = {
+  cent: { L: '100', XL: '100,00', XXL: 100 },
+  centUn: { L: '9,90', XL: '12,90', XXL: '100,01' },
+  xxl: { L: '9,90', XL: '12,90', XXL: '129,90' },
+  point: { L: 9.9, XL: 12.9, XXL: 129.9 },
+  deux: { L: '9,90', XL: '120', XXL: '150' },
+  trois: { L: '100,01', XL: '120', XXL: '150' },
+  ordre: { L: '19,90', XL: '12,90', XXL: '14,90' },
+  ordreEtPlafond: { L: '19,90', XL: '12,90', XXL: '129,90' },
+  deuxOrdres: { L: '30', XL: '20', XXL: '10' },
+  toutALEnvers: { L: '150', XL: '120', XXL: '110' },
+  videEtLettres: { L: '', XL: 'abc', XXL: '12,90' },
+  million: { L: '', XL: 'abc', XXL: '1000000' },
+  rien: null,
+  normal: { L: '9,90', XL: '12,90', XXL: '14,90' },
+};
+const out = {}; for (const k in CAS) { out[k] = avertir(CAS[k]); }
+console.log(JSON.stringify(out));
+JS);
+    $o = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($f) . ' 2>&1'), true) ?: [];
+    @unlink($f);
+    $fin1 = ' : vérifiez le prix avant d’enregistrer.'; $finN = ' : vérifiez les prix avant d’enregistrer.';
+    verifie('100 €, 100,00 € : rien', ($o['cent'] ?? null) === '', json_encode($o, JSON_UNESCAPED_UNICODE));
+    verifie('100,01 € : « XXL dépasse 100 € »', ($o['centUn'] ?? null) === 'XXL dépasse 100 €' . $fin1);
+    verifie('XXL dépasse 100 € (129,90 saisi, 129.9 lu de TF Buddy à l’ouverture)', ($o['xxl'] ?? null) === 'XXL dépasse 100 €' . $fin1 && ($o['point'] ?? null) === 'XXL dépasse 100 €' . $fin1);
+    verifie('deux tailles : « XL et XXL dépassent 100 € »', ($o['deux'] ?? null) === 'XL et XXL dépassent 100 €' . $finN);
+    verifie('trois tailles : « L, XL et XXL dépassent 100 € »', ($o['trois'] ?? null) === 'L, XL et XXL dépassent 100 €' . $finN);
+    verifie('l’ordre des tailles seul : la phrase d’avant, mot pour mot', ($o['ordre'] ?? null) === 'L coûte plus que XL' . $finN && ($o['deuxOrdres'] ?? null) === 'L coûte plus que XL, XL coûte plus que XXL' . $finN);
+    verifie('l’ordre et le plafond : une seule phrase', ($o['ordreEtPlafond'] ?? null) === 'L coûte plus que XL, XXL dépasse 100 €' . $finN
+        && ($o['toutALEnvers'] ?? null) === 'L coûte plus que XL, XL coûte plus que XXL, L, XL et XXL dépassent 100 €' . $finN);
+    verifie('un champ vide ou « abc » ne déclenche rien ; 1 000 000 € avertit', ($o['videEtLettres'] ?? null) === '' && ($o['million'] ?? null) === 'XXL dépasse 100 €' . $fin1);
+    verifie('rien à dire : chaîne vide (le paragraphe reste caché)', ($o['rien'] ?? null) === '' && ($o['normal'] ?? null) === '');
+}
+$rphp = (string) file_get_contents(__DIR__ . '/../src/reglages_tfb.php');
+verifie('rien au serveur : aucun plafond dans rglPrix', preg_match('/function rglPrix\(\$v\): \?string\n\{\n(.*?)\n\}/s', $rphp, $rp) === 1 && !preg_match('/\b100\b|plafond/i', $rp[1])
+    && rglPrix('129,90') === '129.90' && rglPrix('100.01') === '100.01' && rglPrix('1000000') === '1000000.00');
 verifie('A4 : au téléphone, « Les réglages se font à l’ordinateur. »', str_contains($djs, "if (S.vue === 'reglages') { \$.innerHTML = mbEntete({ boutons: 'aucun', sous: 'Réglages TF Buddy' })") && str_contains($djs, 'Les réglages se font à l’ordinateur.'));
 
 echo "\nLa fenêtre de connexion (05/12/2026, audit complet, part 9, D12, A1, A2)\n";
