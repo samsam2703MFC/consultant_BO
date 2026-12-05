@@ -375,6 +375,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`RQ_ONGLETS` : un onglet ajouté à un module s'y ajoute aussi), au début d'un mot, accents ignorés ; Entrée, ↑ ↓, Échap.
   La dernière ligne passe le texte à Rechercher en haut (`DashBarre.rechercher`). Rien n'est lu au serveur ; pas de rail,
   pas de case. Les gestes se vérifient au banc : `node docs/maquettes/rail-recherche/capturer.cjs code`.
+- **Formations et suivi › Manuels à feuilleter** (`public/dashboard/formation.js` v3, 05/12/2026, Sam : « rajouter dans un
+  onglet ou une icône qui donne les manuels à feuilleter » ; maquette `docs/maquettes/formation-manuels`, B validée) : deux
+  onglets de page, « Formation » (l'accueil et le dossier, comme avant) et « Manuels à feuilleter » (`?fo=manuels`,
+  `S.fcOng`, dans `RQ_ONGLETS`) : les six couvertures du catalogue des manuels (`formation/public/formation/catalogue/`),
+  « Feuilleter » et « PDF » dans un autre onglet du navigateur. Rien n'est lu pour les dessiner ; un manuel ajouté au
+  catalogue s'ajoute à `MANUELS` de `formation.js` (`php formation/bin/tests_manuels_magasin.php` le vérifie). Session
+  exigée : un magasin lit le catalogue par `ACCES_FRANCHISE_LECTURE` (GET seulement, `shared/src/acces.php`). Gestes au
+  banc : `node docs/maquettes/formation-manuels/capturer.cjs code`. La vidéo `22-01-accueil` est à retourner.
 - **Vidéos d'instruction** (23/11/2026) : le carré du rail, à côté d'Assistant IA (`public/dashboard/tutos.js`), le registre
   `public/dashboard/videos/videos.json`, le tournage `panel/tools/videos/` (données fictives). Une nouvelle fonction du
   dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. **L'icône du titre**

@@ -17,16 +17,41 @@ le catalogue ↗ », au fond de l'aperçu d'un résultat de la méga-barre.
 Les couvertures de B sont celles du catalogue (mêmes titres, couleurs et illustrations), sans la tranche sombre du bord
 gauche : pas de bande sur le bord d'une vignette (`docs/DESIGN_SYSTEM.md` §2).
 
-## Ce que le code montre aussi : un magasin ne peut pas feuilleter aujourd'hui
+Validé le 05/12/2026 : « B, un onglet », et « oui, ouvrir en lecture » pour l'accès des magasins.
 
-Lu dans `shared/src/acces.php`, pas essayé en ligne (le serveur n'est pas joignable d'ici) : le catalogue lit
-`GET /formation/sop/liste`, `/formation/sop/fiche/{id}` et `/formation/ref`, et aucune de ces trois routes n'est dans
-`ACCES_FRANCHISE`. Avec une session de magasin, elles répondent 403 « Cet écran est réservé au siège » : les couvertures
-s'affichent, « Lecture impossible : HTTP 403 » aussi, et aucun manuel ne s'ouvre, sauf les Fiches techniques
-(`/formation/ref/fiches`, ouvertes le 04/12/2026, E20 de l'audit de la reprise) et la Médiathèque. Au siège, tout s'ouvre.
+## L'accès des magasins : corrigé après la validation
 
-Pour que le bouton ou l'onglet serve à un franchisé, ces trois lectures doivent s'ouvrir aux magasins, en GET seulement
-(les mêmes chemins portent les écritures du siège : `PUT /formation/sop/fiche/{id}`, `PUT /formation/ref/…`). Le contenu
-est celui du réseau, sans donnée d'un magasin, et la méga-barre le montre déjà aux magasins (`/formation/recherche`).
+La question posée à Sam disait qu'un magasin connecté ne peut pas feuilleter aujourd'hui. C'est vrai du code de la garde,
+pas du serveur en ligne : l'accès y est **ouvert** depuis le 13/11/2026 (`shared/bin/deploy.sh` : `acces` vaut « ouvert »
+sauf `COCKPIT_ACCES=console`), sans session, et tout le catalogue s'y lit déjà. Le blocage ne vaut que le jour où la
+connexion est remise : le catalogue lit `GET /formation/sop/liste`, `/formation/sop/fiche/{id}`, `/formation/ref` et
+`/formation/v25`, et aucune n'était dans `ACCES_FRANCHISE` (403 « réservé au siège » ; seules les Fiches techniques et la
+Médiathèque s'ouvraient, E20 de l'audit de la reprise).
 
-Refaire les captures : l'en-tête de `capturer.cjs`.
+Ce qui est fait pour ce jour-là, et qui ne change rien tant que l'accès est ouvert :
+
+- `ACCES_FRANCHISE_LECTURE` (`shared/src/acces.php`) : ces quatre lectures, en GET seulement et chemin entier — les mêmes
+  chemins portent les écritures du siège (`PUT /formation/sop/fiche/{id}`, `PUT /formation/ref/…`).
+- La vue du magasin (`foPourMagasin`, `formation/src/sop.php`) : la liste sans brouillon, sans formation continue pas
+  publiée, sans la progression du réseau ni l'auteur ; un document sans ses versions, sa source ni son auteur (un
+  brouillon : 404) ; le référentiel sans le détail de l'atelier, sans brouillon, sans les manques, sans l'adresse du CRM.
+- Restent au siège : le PDF d'un document, ses versions, `/formation/sop/competences` (les taux par magasin) et
+  `/formation/referentiel` (le panel). Dans le Manuel du réseau, les pages des postes se dessinent sans eux (niveaux du
+  panel et SOP par compétence en moins).
+
+## Code
+
+- `panel/public/dashboard/formation.js` (v3) et `formation.css` : les deux onglets de page (`.page-tabs`, §7.7) et la
+  grille des six couvertures (`MANUELS` : mêmes clés, titres, couleurs et illustrations que le catalogue). « Feuilleter »
+  et la couverture ouvrent `../formation/catalogue/#/m/<cle>`, « PDF » `…/imprimer`, dans un autre onglet du navigateur.
+  Une formation ouverte n'a pas d'onglets. Au téléphone : deux colonnes.
+- `panel/public/dashboard/dashboard.js` : `?fo=manuels` (`S.fcOng`), et « Manuels à feuilleter » dans la case « Aller à une
+  page… » (`RQ_ONGLETS`).
+- Tests : `php formation/bin/tests_manuels_magasin.php` (la garde, la vue du magasin, et le dashboard qui dessine les
+  manuels du catalogue : un manuel ajouté au catalogue sans l'être au dashboard fait échouer le test).
+- Au navigateur, sur le vrai code (fausse API des vidéos) : `node panel/docs/maquettes/formation-manuels/capturer.cjs code`
+  — 30 vérifications, `code-formation.png`, `code-manuels.png`, `code-telephone.png`.
+- Pas vérifié : le feuilletage avec une vraie session de magasin (pas de serveur joignable d'ici, et l'accès en ligne est
+  ouvert). La vidéo d'instruction de l'accueil (`22-01-accueil`) montre la page sans onglets : à retourner.
+
+Refaire les captures : l'en-tête de `capturer.cjs` (celles d'avant et d'après ne se refont plus telles quelles : la page a ses onglets).

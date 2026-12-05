@@ -15,8 +15,15 @@
  * s'ouvre sur l'ACCUEIL — la méga-barre et l'accueil du module Formation (seformer.js, window.DashSeFormer) — le dossier
  * de formation (ci-dessus) reste à un clic, en haut à droite, avec ses quatre nombres.
  *
- * `window.DashFormation.racine(shop, {apiBase, aller, professeur, fc})` rend l'élément du module, gardé d'un rendu à
- * l'autre ; `professeur(question)` ouvre l'assistant sur le Formateur, l'agent du manuel (le Professeur jusqu'au 04/12/2026 ; dashboard.js) ; `portrait` : son portrait ; `fc` : un dossier à ouvrir.
+ * v3 (05/12/2026, Sam : « rajouter dans un onglet ou une icône qui donne les manuels à feuilleter » ; maquette
+ * panel/docs/maquettes/formation-manuels/, B validée) : deux onglets de page — « Formation » (l'accueil et le dossier,
+ * comme avant) et « MANUELS À FEUILLETER » : les six manuels du catalogue (formation/public/formation/catalogue/), leur
+ * couverture ; « Feuilleter » ouvre le manuel page par page, « PDF » sa version à imprimer, dans un autre onglet du
+ * navigateur. Rien n'est lu pour les dessiner. Une formation ouverte n'a pas d'onglets (elle a son retour).
+ *
+ * `window.DashFormation.racine(shop, {apiBase, aller, professeur, fc, onglet, onOnglet})` rend l'élément du module, gardé d'un rendu à
+ * l'autre ; `professeur(question)` ouvre l'assistant sur le Formateur, l'agent du manuel (le Professeur jusqu'au 04/12/2026 ; dashboard.js) ; `portrait` : son portrait ; `fc` : un dossier à ouvrir ;
+ * `onglet` : 'formation' ou 'manuels' (?fo=manuels) ; `onOnglet(o)` : l'onglet choisi, pour l'adresse.
  */
 (function () {
   'use strict';
@@ -27,7 +34,7 @@
   const ST = { en_cours: 'brou', a_valider: 'aval', validee: 'val' };
   const PH = { conforme: ['ok', 'conforme'], a_refaire: ['ko', 'à refaire'], en_attente: ['att', 'envoyée, pas encore relue'], manquante: ['manq', 'pas de photo'], a_faire: ['faire', 'à faire aujourd’hui'], a_venir: ['venir', 'à venir'] };
 
-  const st = { shop: null, api: '../api/cockpit', el: null, aller: null, prof: null, d: null, err: null, fc: null, f: null, fErr: null, occupe: false, flash: null, personne: '', q: '', vue: 'accueil' };
+  const st = { shop: null, api: '../api/cockpit', el: null, aller: null, prof: null, d: null, err: null, fc: null, f: null, fErr: null, occupe: false, flash: null, personne: '', q: '', vue: 'accueil', onglet: 'formation', surOnglet: null };
 
   /* --- lectures et écritures ------------------------------------------------------------------------------------ */
   const json = r => r.json().catch(() => ({})).then(j => (r.ok ? j : Promise.reject(new Error((j && j.error) || ('HTTP ' + r.status)))));
@@ -69,6 +76,40 @@
   const svg = d => `<svg class="fs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICO_FO = svg('M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6');
   const ICO_DOC = svg('M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5');
+
+  const ICO_LIVRE = svg('M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z');
+
+  /* --- les onglets de page et les manuels à feuilleter (v3, 05/12/2026) ---------------------------------------------
+   * Les six manuels sont ceux du catalogue : mêmes clés (#/m/<cle>), titres, couleurs de couverture et illustrations de
+   * la marque que MANUELS et ILLUS de formation/public/formation/catalogue/catalogue.js (panel/bin/tests_formation_manuels.php
+   * le vérifie : un manuel ajouté au catalogue s'ajoute ici). Pas de tranche sombre au bord de la couverture : pas de
+   * bande sur le bord d'une vignette (docs/DESIGN_SYSTEM.md §2). */
+  const CATALOGUE = '../formation/catalogue/';
+  const MANUELS = [
+    { cle: 'operatoire', couleur: '#8D1D2C', encre: '#F5EFE4', titre: 'Manuel opératoire', sous: 'Le pourquoi : les articles, partie par partie', illu: '../tablette/img/p/croissant.png' },
+    { cle: 'standards', couleur: '#222222', encre: '#F5EFE4', titre: 'Standards (SOP)', sous: 'Le comment : les gestes, étape par étape', illu: '../tablette/img/p/bread-1.png' },
+    { cle: 'checklists', couleur: '#78554B', encre: '#F5EFE4', titre: 'Checklists', sous: 'Le quand : ce qu’on contrôle, et à quel moment', illu: '../tablette/img/p/sweet-tart-small.png' },
+    { cle: 'reseau', couleur: '#F2C9A0', encre: '#222222', titre: 'Manuel du réseau', sous: 'Le classeur : les domaines et les postes', illu: '../assets/img/newsletter/cake.png' },
+    { cle: 'preouverture', couleur: '#EAE4DC', encre: '#222222', titre: 'Pré-ouverture', sous: 'Le compte à rebours : de J-90 à l’ouverture', illu: '../tablette/img/p/rolls.png' },
+    { cle: 'fiches', couleur: '#F5EFE4', encre: '#8D1D2C', titre: 'Fiches techniques', sous: 'Les recettes : une fiche par produit', illu: '../tablette/img/p/sandwiches.png' },
+  ];
+  function onglets() {
+    const o = (k, l) => `<button type="button" class="page-tabs__tab${st.onglet === k ? ' is-on' : ''}" data-fs-onglet="${k}"${st.onglet === k ? ' aria-current="page"' : ''}>${l}</button>`;
+    return `<nav class="page-tabs fs-tabs" aria-label="Formations et suivi">${o('formation', 'Formation')}${o('manuels', ICO_LIVRE + 'Manuels à feuilleter')}</nav>`;
+  }
+  function manuels() {
+    return `<div class="fs-man">${MANUELS.map(m => {
+      const lien = CATALOGUE + '#/m/' + m.cle;
+      return `<div class="fs-man-m"><a class="fs-man-c" href="${lien}" target="_blank" rel="noopener" style="background:${m.couleur};color:${m.encre}" aria-label="Feuilleter : ${esc(m.titre)}">
+          <span class="n">Manuel</span><span class="ill" aria-hidden="true" style="-webkit-mask-image:url(${m.illu});mask-image:url(${m.illu})"></span>
+          <span class="bas"><span class="t">${esc(m.titre)}</span><span class="s">${esc(m.sous)}</span></span></a>
+        <div class="fs-man-a"><a class="db-btn p" href="${lien}" target="_blank" rel="noopener">Feuilleter</a><a class="db-btn" href="${lien}/imprimer" target="_blank" rel="noopener" title="Imprimer ou enregistrer en PDF">PDF</a></div></div>`;
+    }).join('')}</div>`;
+  }
+  function choisir(o) {
+    st.onglet = o === 'manuels' ? 'manuels' : 'formation'; st.flash = null; rendre(); window.scrollTo(0, 0);
+    if (st.surOnglet) { st.surOnglet(st.onglet); }
+  }
 
   /* --- morceaux communs ------------------------------------------------------------------------------------------ */
   const tagCat = x => `<span class="fs-tag ${CAT[x.categorie] || ''}"><i></i>${esc(x.categorieLib)}</span>`;
@@ -191,8 +232,9 @@
     if (!st.el) { return; }
     const foc = document.activeElement && st.el.contains(document.activeElement) ? document.activeElement : null;
     const garde = foc && (foc.dataset.fsQ || foc.dataset.fsPersonne) ? [foc.dataset.fsQ ? 'fs-q' : 'fs-personne', foc.selectionStart] : null;
-    let h = st.flash ? `<div class="fs-flash ${st.flash.ok ? 'ok' : 'ko'}">${esc(st.flash.texte)}</div>` : '';
+    let h = (st.fc ? '' : onglets()) + (st.flash ? `<div class="fs-flash ${st.flash.ok ? 'ok' : 'ko'}">${esc(st.flash.texte)}</div>` : '');
     if (st.fc) { h += fiche(); }
+    else if (st.onglet === 'manuels') { h += manuels(); }
     else if (st.vue === 'accueil') { h += accueil(); }
     else if (st.err && !st.d) { h += `<div class="db-err">Le dossier de formation ne se lit pas : ${esc(st.err)}</div>`; }
     else if (!st.d) { h += '<div class="db-attente">Ouverture du dossier de formation…</div>'; }
@@ -209,6 +251,7 @@
     const E = st.el, on = (sel, ev, fn) => E.querySelectorAll(sel).forEach(n => n.addEventListener(ev, fn));
     on('[data-fs-ouvrir]', 'click', e => ouvrir(+e.currentTarget.dataset.fsOuvrir));
     on('[data-fs-fermer]', 'click', fermer);
+    on('[data-fs-onglet]', 'click', e => choisir(e.currentTarget.dataset.fsOnglet));
     on('[data-fs-vue]', 'click', e => { st.vue = e.currentTarget.dataset.fsVue; st.flash = null; rendre(); window.scrollTo(0, 0); });
     on('[data-fs-coffre]', 'click', () => { if (st.aller) { st.aller('coffre'); } });
     on('[data-fs-q]', 'input', e => { st.q = e.currentTarget.value; });
@@ -230,11 +273,14 @@
       if (o.aller) { st.aller = o.aller; }
       if (o.professeur) { st.prof = o.professeur; }
       if (o.portrait) { st.portrait = o.portrait; }
+      if (o.onOnglet) { st.surOnglet = o.onOnglet; }
+      const ong = o.onglet === 'manuels' ? 'manuels' : (o.onglet === 'formation' ? 'formation' : st.onglet), change = ong !== st.onglet;
+      st.onglet = ong;
       if (!st.el || String(st.shop) !== String(shop)) {
         st.shop = String(shop); st.el = document.createElement('div'); st.el.className = 'fs-racine';
         Object.assign(st, { d: null, err: null, fc: null, f: null, flash: null });
         rendre(); charger();
-      }
+      } else if (change) { rendre(); }
       if (o.fc && +o.fc !== st.fc) { st.vue = 'dossier'; ouvrir(+o.fc); }
       return st.el;
     },

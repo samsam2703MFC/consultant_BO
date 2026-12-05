@@ -7,7 +7,11 @@
  * Refaire (depuis la racine du dépôt) :
  *   php shared/bin/assembler_public.php /tmp/site-maquette && php -S 127.0.0.1:8099 -t /tmp/site-maquette &
  *   node panel/docs/maquettes/formation-manuels/capturer.cjs
- * Images : avant.png, apres-a.png, apres-b-formation.png, apres-b-manuels.png, planche.png. */
+ * Images : avant.png, apres-a.png, apres-b-formation.png, apres-b-manuels.png, planche.png.
+ * Le code (05/12/2026, « B », « oui, ouvrir en lecture ») : `node …/capturer.cjs code` ouvre le vrai onglet, vérifie les
+ * gestes (l'onglet, l'adresse ?fo=manuels, les liens du catalogue, le rechargement, la case « Aller à une page… », le
+ * téléphone) et fait code-formation.png, code-manuels.png, code-telephone.png. Les captures d'AVANT et d'APRÈS ne se
+ * refont plus telles quelles : la page a maintenant ses onglets. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
 const { DEMO, nouveauContexte } = require('../../../tools/videos/mock');
@@ -92,8 +96,77 @@ async function planche(b) {
   await p.screenshot({ path: path.join(OUT, 'planche.png'), fullPage: true }); console.log('✓ planche.png'); await ctx.close();
 }
 
+/** Le code : le vrai onglet, cliqué ; chaque geste vérifié. */
+async function code(b) {
+  const ok = (c, m) => { if (!c) { throw new Error('KO : ' + m); } console.log('  ok', m); };
+  const ouvrir = async (suite, vp) => {
+    const { ctx } = await nouveauContexte(b, { viewport: vp || { width: L, height: 900 }, dsf: 1 });
+    const p = await ctx.newPage(); const err = [];
+    p.on('pageerror', e => err.push(e.message));
+    await p.goto(BASE + '/dashboard/?shop=' + DEMO.shop + '&vue=formation' + (suite || ''), { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('.fs-tabs', { timeout: 60000 }); await p.waitForTimeout(1500);
+    await p.addStyleTag({ content: '.tu-annonce { display: none !important; }' });
+    return { p, err };
+  };
+  const onglets = p => p.$$eval('.fs-tabs .page-tabs__tab', T => T.map(t => [t.innerText.trim(), t.classList.contains('is-on')]));
+  const adresse = p => new URL(p.url()).searchParams;
+  const sansErreur = err => ok(!err.length, 'aucune erreur JavaScript' + (err.length ? ' : ' + err.join(' ; ') : ''));
+  const tient = p => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+
+  let { p, err } = await ouvrir('');
+  await p.waitForSelector('.sf-ac table');
+  ok(JSON.stringify(await onglets(p)) === JSON.stringify([['Formation', true], ['Manuels à feuilleter', false]]), 'deux onglets, « Formation » ouvert');
+  ok(await p.$('.fs-acc-h') && await p.$('.sf-in'), 'l’onglet Formation est la page d’avant (le dossier, la méga-barre)');
+  ok(!adresse(p).has('fo'), 'pas de ?fo= sur l’onglet Formation');
+  await photo(p, 'code-formation.png', 470);
+  await p.click('.fs-tabs [data-fs-onglet=manuels]'); await p.waitForTimeout(500);
+  ok(JSON.stringify(await onglets(p)) === JSON.stringify([['Formation', false], ['Manuels à feuilleter', true]]), 'un clic ouvre « Manuels à feuilleter »');
+  ok(adresse(p).get('fo') === 'manuels', 'l’adresse garde ?fo=manuels');
+  ok(!await p.$('.fs-acc-h') && !await p.$('.sf-in'), 'l’onglet ne montre que les manuels');
+  const M = await p.$$eval('.fs-man-m', X => X.map(x => {
+    const c = x.querySelector('.fs-man-c'), r = c.getBoundingClientRect(), s = getComputedStyle(x.querySelector('.ill'));
+    return { titre: x.querySelector('.t').innerText, couv: c.href, cible: c.target, h: Math.round(r.height), l: Math.round(r.width), ill: s.maskImage || s.webkitMaskImage,
+      liens: [...x.querySelectorAll('.fs-man-a a')].map(a => [a.innerText.trim(), a.href, a.target, a.rel]) };
+  }));
+  ok(M.length === 6 && M.map(m => m.titre).join(' | ') === MANUELS.map(m => m[3]).join(' | '), 'six couvertures, dans l’ordre du catalogue : ' + M.map(m => m.titre).join(', '));
+  ok(M.every((m, i) => m.couv === BASE + '/formation/catalogue/#/m/' + MANUELS[i][0] && m.cible === '_blank'), 'chaque couverture mène au feuilletage de son manuel, dans un autre onglet');
+  ok(M.every(m => m.liens.length === 2 && m.liens[0][0] === 'Feuilleter' && m.liens[0][1] === m.couv && m.liens[1][0] === 'PDF' && m.liens[1][1] === m.couv + '/imprimer'
+    && m.liens.every(l => l[2] === '_blank' && l[3] === 'noopener')), '« Feuilleter » et « PDF » sous chacune');
+  ok(new Set(M.map(m => m.h)).size === 1 && new Set(M.map(m => m.l)).size === 1, 'six couvertures de la même taille (' + M[0].l + ' × ' + M[0].h + ')');
+  for (const [i, m] of MANUELS.entries()) { const r = await p.request.get(BASE + '/' + m[5]); ok(r.ok() && M[i].ill.includes(m[5]), 'l’illustration de « ' + m[3] + ' » est servie'); }
+  ok((await p.request.get(BASE + '/formation/catalogue/')).ok(), 'le catalogue des manuels est servi à côté du dashboard');
+  ok(await tient(p), 'rien ne déborde en largeur');
+  await photo(p, 'code-manuels.png', 470);
+  await p.click('.fs-tabs [data-fs-onglet=formation]'); await p.waitForTimeout(400);
+  ok(await p.$('.fs-acc-h') && !adresse(p).has('fo'), 'retour à « Formation » : la page d’avant, l’adresse sans ?fo=');
+  await p.click('.fs-mini'); await p.waitForTimeout(600);
+  ok((await onglets(p))[0][1] && await p.$('.fs-res'), 'le dossier de formation s’ouvre sous l’onglet Formation');
+  sansErreur(err); await p.context().close();
+
+  ({ p, err } = await ouvrir('&fo=manuels'));
+  ok((await onglets(p))[1][1] && (await p.$$('.fs-man-m')).length === 6, '?fo=manuels ouvre l’onglet (une page rechargée, un lien)');
+  // La case « Aller à une page… » du rail trouve l'onglet, depuis une autre page.
+  await p.click('#db-rail .sidebar__item[data-vue=ops]'); await p.waitForTimeout(800);
+  ok(!adresse(p).has('fo'), 'une autre page : ?fo= quitte l’adresse');
+  await p.fill('#db-rq', ''); await p.type('#db-rq', 'manuels', { delay: 30 }); await p.waitForTimeout(200);
+  const R = await p.$$eval('#db-rail .db-rq-res .sidebar__item', X => X.map(x => x.innerText.split(/\s+/).join(' ').trim()));
+  ok(R.includes('Manuels à feuilleter Formations et suivi'), 'la case « Aller à une page… » le propose : ' + R[0]);
+  await p.keyboard.press('Enter'); await p.waitForSelector('.fs-man-m', { timeout: 8000 });
+  ok(adresse(p).get('vue') === 'formation' && adresse(p).get('fo') === 'manuels' && (await onglets(p))[1][1], 'Entrée y mène : ?vue=formation&fo=manuels');
+  sansErreur(err); await p.context().close();
+
+  ({ p, err } = await ouvrir('&fo=manuels', { width: 390, height: 844 }));
+  const T = await p.$$eval('.fs-man-c', X => X.map(x => Math.round(x.getBoundingClientRect().left)));
+  ok(T.length === 6 && new Set(T).size === 2, 'au téléphone : six couvertures sur deux colonnes');
+  ok(await tient(p), 'au téléphone : rien ne déborde en largeur');
+  ok(await p.$$eval('.fs-man-a .db-btn', X => X.every(x => x.getBoundingClientRect().height >= 40)), 'au téléphone : des boutons de 40 px au moins');
+  sansErreur(err);
+  await p.screenshot({ path: path.join(OUT, 'code-telephone.png') }); console.log('✓ code-telephone.png'); await p.context().close();
+}
+
 (async () => {
   const b = await pw.chromium.launch({ args: ['--no-proxy-server'] });
+  if (process.argv[2] === 'code') { await code(b); await b.close(); return; }
   const H = 470;
   let p = await page(b); await photo(p, 'avant.png', H); await p.context().close();
   p = await page(b); await poserIcone(p); await photo(p, 'apres-a.png', H); await p.context().close();
