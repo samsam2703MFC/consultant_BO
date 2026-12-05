@@ -5,6 +5,8 @@ require_once __DIR__ . '/cibles_reseau.php';   // la cible du food cost du rése
 
 require_once __DIR__ . '/erp_cles.php';
 
+require_once __DIR__ . '/cache_date.php';      // cacheDate(), cacheGarder() : un cache relu identique ne se réécrit pas
+
 /**
  * Cockpit CEO — endpoints de lecture (GET), un par écran + référentiels.
  * Formes JSON : voir contrat-api.md. Aucune donnée métier dans le HTML :
@@ -1822,6 +1824,8 @@ function rcServi(string $cle, callable $calc, callable $ttl, bool $forcer = fals
     $fond = !empty($GLOBALS['rcFond']);
     $c = $forcer ? null : setting($cle);
     $ok = is_array($c) && is_array($c['r'] ?? null);
+    // La date qui vaut : celle de la valeur, ou celle de sa ligne `le:` quand une relecture a rendu la même réponse (cache_date.php).
+    if ($ok) { $c['le'] = cacheDate($cle, (int) ($c['le'] ?? 0)); }
     $age = $ok ? max(0, time() - (int) ($c['le'] ?? 0)) : null;
     // Gardé avant l'adoption de la pondération des jours en vigueur : ses objectifs sont ceux de
     // l'ancienne pondération, il part périmé et se recalcule (11/10/2026).
@@ -1845,14 +1849,21 @@ function rcServi(string $cle, callable $calc, callable $ttl, bool $forcer = fals
     catch (Throwable $e) { /* sans verrou : on calcule quand même */ }
     try {
         // Après l'attente, un autre appel a pu finir le même calcul.
-        if ($verrou && !$forcer) { $c2 = setting($cle); if (is_array($c2) && is_array($c2['r'] ?? null) && time() - (int) ($c2['le'] ?? 0) < (int) ($c2['ttl'] ?? 0) && !$avantPj($c2)) { return $avec($c2['r'], (int) $c2['le'], true); } }
+        if ($verrou && !$forcer) {
+            $c2 = setting($cle);
+            if (is_array($c2) && is_array($c2['r'] ?? null)) {
+                $c2['le'] = cacheDate($cle, (int) ($c2['le'] ?? 0));
+                if (time() - $c2['le'] < (int) ($c2['ttl'] ?? 0) && !$avantPj($c2)) { return $avec($c2['r'], $c2['le'], true); }
+            }
+        }
         // En arrière-plan, un calcul déjà en cours ailleurs suffit (sans rien en cache, on calcule quand même).
         if ($fond && !$verrou && $ok) { return $avec($c['r'], (int) $c['le'], false); }
         $r = $calc();
         $t = (int) $ttl($r);
         if ($t > 0) {
-            $j = json_encode(['le' => time(), 'ttl' => $t, 'r' => $r], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
-            if (is_string($j)) { try { Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$cle, $j]); } catch (Throwable $e) { /* sans cache : la réponse part quand même */ } }
+            // Une réponse identique à celle déjà gardée ne se réécrit pas : seule sa date part (cacheGarder).
+            try { cacheGarder($cle, ['le' => time(), 'ttl' => $t, 'r' => $r], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE); }
+            catch (Throwable $e) { /* sans cache : la réponse part quand même */ }
         }
         return $avec($r, time(), true);
     } finally {

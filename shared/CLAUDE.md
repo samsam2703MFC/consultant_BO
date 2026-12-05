@@ -12,6 +12,12 @@ Ce qui sert à plusieurs domaines (règle de la réorganisation du 19/11/2026) :
   (`shared/public/api/index.php`, servi à `/consulant_bo/api/cockpit/…` et `/formation/api/cockpit/…`), le design system.
 - `shared/sql/schema.sql`, `shared/sql/seed.sql`, `shared/sql/grants.sql` ; `shared/config/` (`config.php` hors Git) ; `db/migrations/`.
 - `bin/` : `deploy.sh`, `migrer.php`, `assembler_public.php`, les tests transverses, la console des comptes.
+- **La date d'un cache à part** (`src/cache_date.php`, 05/12/2026) : un cache gardé dans `ceo_app_setting` sous la
+  forme {le, …} (`rcServi`, `mfGarder`, `vfGarder`) passe par `cacheGarder()` ; relu identique à la date près, il ne se
+  réécrit pas, seule sa date part dans une petite ligne `le:<clé>` = {le, de}, qui ne vaut que pour la valeur datée
+  `de`. Qui lit la fraîcheur d'un de ces caches passe par `cacheDate($cle, $c['le'])`. Mesuré le 28/11/2026 : ces caches
+  (listes de prix, matières, analyse de la Vérification, Résultat) faisaient 90 % des écritures de MySQL.
+  `php shared/bin/tests_cache_date.php`.
 - **La garde d'accès** (`src/acces.php`) : une session de magasin est limitée à son magasin. Un magasin qui n'est ni un
   entier positif ni une chaîne de chiffres, ou passé sous une clé voisine (`id_shop`, `store`, `Shop`… :
   `ACCES_CLES_VOISINES`), rend 400 « Magasin illisible » avant tout gestionnaire (05/12/2026, audit complet, part 9 ;

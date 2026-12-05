@@ -66,8 +66,12 @@ function aivProduits(int $sid): array
 function aivBenchmark(int $sid): ?array
 {
     if (function_exists('setting')) {
-        $c = setting('rcG:' . md5('/benchmarks/magasin?shop=' . $sid));
-        if (is_array($c) && is_array($c['r'] ?? null) && time() - (int) ($c['le'] ?? 0) < AIV_BENCH_JOURS * 86400) { return $c['r']; }
+        $cle = 'rcG:' . md5('/benchmarks/magasin?shop=' . $sid);
+        $c = setting($cle);
+        // La date d'une lecture relue identique est dans sa ligne `le:` (shared/src/cache_date.php).
+        $le = is_array($c) ? (int) ($c['le'] ?? 0) : 0;
+        if ($le > 0 && function_exists('cacheDate')) { $le = cacheDate($cle, $le); }
+        if (is_array($c) && is_array($c['r'] ?? null) && time() - $le < AIV_BENCH_JOURS * 86400) { return $c['r']; }
     }
     $r = aiaCache('bench:' . $sid, 86400, static function () use ($sid) {
         if (!function_exists('ep_benchmark_magasin')) { return null; }
