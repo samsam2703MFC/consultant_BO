@@ -44,6 +44,7 @@ require_once __DIR__ . '/assistant_ia.php';
 require_once __DIR__ . '/coach_objectifs.php';
 // Les douze agents de Troop, qui remplacent les coachs et le Professeur au dashboard (04/12/2026).
 require_once __DIR__ . '/assistant_agents.php';
+require_once __DIR__ . '/assistant_rapports.php';   // le rapport propre au magasin de quatre agents, lu au clic (05/12/2026)
 // Le stock théorique des matières et les commandes à réceptionner, pour l'acheteur (04/12/2026).
 require_once __DIR__ . '/stock_theorique.php';
 require_once __DIR__ . '/appels_offres.php';

@@ -125,3 +125,25 @@ version plus marquée (opacité .8), allégée à la demande (« plus léger »,
 survolé se renforce un peu (.68).
 
     node panel/docs/maquettes/assistant-agents/capturer-ombre.cjs <dossier avec avant.json> avant|apres
+
+## Le rapport de quatre agents (05/12/2026)
+
+« Spécialiste vente : les offres, rajouter. Spécialiste marketing : informe sur les promotions en cours et fait un
+rapport (bundle, promotion, carte de fidélité, récurrence des clients). Contrôle qualité : suit les notes des contrôles
+qualité. Formateur : s'il y a des produits en attente de validation de formation. »
+
+| Agent | Avant | Après |
+|---|---|---|
+| Spécialiste vente | ![avant](rapport-specialiste-vente-avant.png) | ![après](rapport-specialiste-vente-apres.png) |
+| Spécialiste marketing | ![avant](rapport-specialiste-marketing-avant.png) | ![après](rapport-specialiste-marketing-apres.png) |
+| Contrôle qualité | ![avant](rapport-controle-qualite-avant.png) | ![après](rapport-controle-qualite-apres.png) |
+| Formateur | ![avant](rapport-formateur-avant.png) | ![après](rapport-formateur-apres.png) |
+
+Au clic sur l'agent, sous ses « à faire », « Son rapport » : un petit tableau (le chiffre en rouge ou en vert quand il
+dit quelque chose), un bouton par page. Ce que le rapport demande au magasin s'ajoute aux « à faire » de Troop. Les
+chiffres des captures sont ceux de Corbais le 05/12/2026, calculés par le code sur les réponses lues en ligne
+(`rapports-banc.php`) : 6 offres en cours dont le jour est passé, 8 promotions en caisse, 101 inscrits à la carte,
+34 % des clients reconnus reviennent chaque mois, 4 contrôles notés (tous à 1), aucune formation continue diffusée.
+
+    php panel/docs/maquettes/assistant-agents/rapports-banc.php <dossier des réponses>
+    node panel/docs/maquettes/assistant-agents/capturer-rapports.cjs <dossier> avant|apres

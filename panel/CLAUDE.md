@@ -564,6 +564,20 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   se renforce un peu (opacité .68 : « au survol la couleur devient légèrement moins légère ») et
   l'étiquette `.ag-s` s'ouvre comme avant. Pas d'agrandissement dans la modale, ni sous 900 px, ni sans souris. Captures
   `ombre-*.png` (`capturer-ombre.cjs`).
+  **Le rapport d'un agent** (05/12/2026, Sam, devant le tableau des douze fonctions : « Spécialiste vente : les offres,
+  rajouter ; Spécialiste marketing : informe sur les promotions en cours et fait un rapport (bundle, promotion, carte de
+  fidélité, récurrence des clients) ; Contrôle qualité : suit les notes des contrôles qualité ; Formateur : s'il y a des
+  produits en attente de validation de formation ») : `src/assistant_rapports.php`, `GET /assistant/magasin/rapport?shop=&agent=`
+  — ce que quatre agents (`AGT_RAPPORTS`, `rapport: true` dans l'équipe) savent en plus des jauges de Troop parce que le
+  dashboard le sait déjà : chacun relit sur le serveur la réponse de la page qui porte le sujet (`agrLire` : offres et
+  leur suivi sans la boîte, promotions, bundles, cartes, profils déjà lus, contrôles notés du mois, formations continues
+  du magasin), aucune table lue ici. Des lignes {libelle, valeur, detail, ton, vue, bouton} et des à-faire de la forme
+  d'`agtAFaire`, ajoutés à ceux de Troop. Lu AU CLIC (la fidélité demande des secondes ; le marketing est gardé 15 min,
+  `?frais=1`), seuls l'à-faire et le rapport se redessinent (`.ag-d-k` : la question en cours de frappe reste). Une
+  source muette : « pas lu », rien d'inventé. Les fonctions affichées ont suivi (« Offres, panier, articles par ticket »…).
+  Pas encore : l'humeur et la phrase de l'agent n'en tiennent pas compte, et l'agent qui répond en conversation ne
+  reçoit pas son rapport. Tests `php panel/bin/tests_assistant_rapports.php` ; banc sur les réponses réelles et captures :
+  `rapports-banc.php`, `capturer-rapports.cjs`, `rapport-*.png`.
   Tests : `php panel/bin/tests_assistant_agents.php`,
   `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
   montrent l'écran d'avant : à retourner.

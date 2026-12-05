@@ -126,7 +126,7 @@ verifie('le moins content d’abord : à humeur égale le score le plus bas, le 
     $ids === ['controle-qualite', 'assistant-direction', 'acheteur', 'assistant-technique', 'directeur-financier', 'formateur', 'community-manager', 'animateur-reseau', 'specialiste-marketing', 'recruteur', 'specialiste-vente', 'responsable-production'], json_encode($ids));
 $cq = $agent($E, 'controle-qualite');
 verifie('une vignette : le nom, ce qu’il suit, l’humeur du magasin et son nom (celui de Troop), la phrase, le portrait à cette humeur',
-    $cq['nom'] === 'Contrôle qualité' && $cq['fonction'] === 'Tâches, autocontrôles, réclamations' && $cq['portee'] === 'magasin' && $cq['humeur'] === 5 && $cq['humeurNom'] === 'furieux'
+    $cq['nom'] === 'Contrôle qualité' && $cq['fonction'] === 'Tâches, notes des contrôles, réclamations' && $cq['rapport'] === true && $cq['portee'] === 'magasin' && $cq['humeur'] === 5 && $cq['humeurNom'] === 'furieux'
     && $cq['phrase'] === '13 tâches obligatoires d\'hier pas faites.' && $cq['portrait'] === '/trooper/metiers/trooper_M04-direction_MET-23_controle-qualite_H5-pas-content-du-tout.svg' && $cq['mesureA'] === '19:20', json_encode($cq, JSON_UNESCAPED_UNICODE));
 verifie('les noms de Troop, sans leur parenthèse ni « et planogramme »', $agent($E, 'acheteur')['nom'] === 'Acheteur' && $agent($E, 'specialiste-vente')['nom'] === 'Spécialiste vente');
 $ach = $agent($E, 'acheteur');
@@ -208,7 +208,7 @@ verifie('la clé gardée avec la question tient dans 20 caractères et reste pro
 
 echo "Le personnage\n";
 $p = agtPersona(agtChoisir('controle-qualite', 'x', 2, $troop));
-verifie('qui il est, ce qu’il suit, son humeur pour CE magasin et le ton qui va avec, poli', str_contains($p, 'Tu es Contrôle qualité') && str_contains($p, 'tâches, autocontrôles, réclamations')
+verifie('qui il est, ce qu’il suit, son humeur pour CE magasin et le ton qui va avec, poli', str_contains($p, 'Tu es Contrôle qualité') && str_contains($p, 'tâches, notes des contrôles, réclamations')
     && str_contains($p, 'pour ce magasin : furieux') && str_contains($p, 'Alarmé') && str_contains($p, 'jamais d\'insulte') && str_contains($p, 'Tu vouvoies'), $p);
 verifie('ce qu’il a mesuré, en % de l’objectif', str_contains($p, '- 13 tâches obligatoires d\'hier pas faites : 0 % de l\'objectif') && str_contains($p, 'aucun chiffre absent'), $p);
 $p = agtPersona(agtChoisir('acheteur', 'x', 2, $troop));
