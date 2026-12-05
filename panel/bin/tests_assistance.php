@@ -171,10 +171,24 @@ verifie('formulaire : six sujets, leurs consultants', $x['ok'] && count($x['doma
 verifie('formulaire : réunions du magasin, non annulées', array_column($x['reunions'], 'id') === [1]);
 $GLOBALS['rep']['POST /cases'] = [201, ['success' => true, 'inserted_id' => 42]];
 $x = post('/dashboard/assistance/demande', ['domaine' => 'product', 'titre' => 'Couque', 'description' => 'D', 'reunion' => 1, 'shop_id' => 5]);
-$e = envoyes();
+$e = array_values(array_filter(envoyes(), static fn ($v) => $v[1] === 'POST'));   // la lecture des réunions passe avant (B7)
 verifie('envoi : créée, id rendu', $x['ok'] && $x['id'] === 42);
 verifie('envoi : le magasin de l’écran part, pas celui du corps', $e[0][1] === 'POST' && $e[0][2] === '/cases' && $e[0][3]['shop_id'] === 3 && $e[0][3]['area_key'] === 'product');
 verifie('envoi : sujet manquant refusé sans appel', !(post('/dashboard/assistance/demande', ['titre' => 'T', 'description' => 'D'])['ok'] ?? true) && http_response_code() === 422 && $GLOBALS['envois'] === []);
+// La réunion liée (05/12/2026, audit complet, part 9, B7) : une des réunions à venir du magasin, rien d'autre.
+$postes = static fn (): array => array_values(array_filter($GLOBALS['envois'], static fn ($v) => $v[1] === 'POST'));
+foreach ([2 => 'd’un autre magasin', 3 => 'annulée', 399 => 'qui n’existe pas', '1.5' => 'décimale'] as $id => $quoi) {
+    $x = post('/dashboard/assistance/demande', ['domaine' => 'product', 'titre' => 'T', 'description' => 'D', 'reunion' => is_int($id) ? $id : (float) $id]);
+    verifie("réunion $quoi : 422 « Réunion inconnue. », rien n’est envoyé", !$x['ok'] && $x['error'] === 'Réunion inconnue.' && http_response_code() === 422 && $postes() === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+}
+$x = post('/dashboard/assistance/demande', ['domaine' => 'product', 'titre' => 'T', 'description' => 'D', 'reunion' => '1']);
+verifie('réunion « 1 » (chaîne de chiffres) : acceptée', $x['ok'] && ($postes()[0][3]['id_meeting'] ?? null) === 1);
+$GLOBALS['rep']['GET /panel/shops/3/meetings/upcoming'] = [500, null];
+$x = post('/dashboard/assistance/demande', ['domaine' => 'product', 'titre' => 'T', 'description' => 'D', 'reunion' => 1]);
+verifie('réunions illisibles : 502, la demande ne part pas', !$x['ok'] && http_response_code() === 502 && $postes() === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+$x = post('/dashboard/assistance/demande', ['domaine' => 'product', 'titre' => 'T', 'description' => 'D']);
+verifie('sans réunion : les réunions ne sont pas lues', $x['ok'] && count($GLOBALS['envois']) === 1);
+$GLOBALS['rep']['GET /panel/shops/3/meetings/upcoming'] = $ok200($reus);
 $GLOBALS['rep']['POST /cases'] = [400, ['description' => 'INVALID_AREA']];
 $x = post('/dashboard/assistance/demande', ['domaine' => 'product', 'titre' => 'T', 'description' => 'D']);
 verifie('refus de TF Buddy dit en clair', !$x['ok'] && str_contains($x['error'], 'INVALID_AREA') && http_response_code() === 422);
@@ -260,7 +274,7 @@ verifie('magasin invalide refusé', !((astRoute('GET', '/dashboard/assistance/de
 echo "\nUne seule voie vers le bureau (le helpdesk)\n";
 // Le helpdesk du cockpit en doublure, déclaré ici seulement (pas hissé : les tests du dessus tournent sans lui).
 if (true) {
-    function hdkEnvoi(string $m, string $route, array $corps): array { $GLOBALS['envois'][] = ['helpdesk', $m, $route, $corps]; $r = $GLOBALS['rep']['HDK ' . $m . ' ' . $route] ?? [false, null]; return $r[0] ? ['ok' => true, 'res' => $r[1]] : ['ok' => false, 'error' => 'refus'] ; }
+    function hdkEnvoi(string $m, string $route, array $corps): array { $GLOBALS['envois'][] = ['helpdesk', $m, $route, $corps]; $r = $GLOBALS['rep']['HDK ' . $m . ' ' . $route] ?? [false, null]; return $r[0] ? ['ok' => true, 'res' => $r[1]] : ['ok' => false, 'error' => 'refus'] + ($r[2] ?? []); }
     function hdkPreparer(array $b, int $shop, int $titreMax = 190, int $descMax = 8000): array
     {
         $GLOBALS['prep'] = [$b, $shop, $titreMax, $descMax];
@@ -285,6 +299,7 @@ verifie('compte du cockpit : filtres appliqués au cockpit', array_column($x['de
 $GLOBALS['rep']['COCKPIT /shops/3/cases'] = [500, null];
 verifie('compte du cockpit muet : 502', !(get('/dashboard/assistance/demandes')['ok'] ?? true) && http_response_code() === 502);
 
+$GLOBALS['rep']['COCKPIT /panel/shops/3/meetings/upcoming'] = $ok200([['id' => 301, 'type' => 'individual', 'id_shop' => 3, 'meeting_date' => '2026-12-10']]);
 $GLOBALS['rep']['HDK POST /cases'] = [true, ['success' => true, 'data' => ['id' => 44, 'ref' => 'CASE-44', 'shop_name' => 'Gosselies']]];
 $x = post('/dashboard/assistance/demande', ['domaine' => 'sales', 'titre' => 'Vitrine', 'description' => 'En panne', 'contexte' => 'Ctx', 'reunion' => 301, 'urgent' => true, 'passage' => true, 'photos' => ['data:a'], 'shop_id' => 5]);
 $h = envoyes('helpdesk');
@@ -296,6 +311,14 @@ verifie('le texte dit l’urgence', str_contains($x['texte'], 'urgent'));
 $GLOBALS['rep']['HDK POST /cases'] = [false, null];
 $GLOBALS['suivi'] = [];
 verifie('helpdesk refusé : 502, pas de suivi', !(post('/dashboard/assistance/demande', ['domaine' => 'sales', 'titre' => 'T', 'description' => 'D'])['ok'] ?? true) && http_response_code() === 502 && $GLOBALS['suivi'] === []);
+// Compte du cockpit : sans réponse, « issue incertaine » ; un refus en clair, sans « POST /cases » (05/12/2026, audit complet, part 9, B3).
+$GLOBALS['rep']['HDK POST /cases'] = [false, null, ['code' => 0, 'motif' => '', 'incertain' => true]];
+$x = post('/dashboard/assistance/demande', ['domaine' => 'sales', 'titre' => 'T', 'description' => 'D']);
+verifie('compte du cockpit, sans réponse : 504 « issue incertaine », un seul envoi, pas de suivi', !$x['ok'] && ($x['incertain'] ?? false) && http_response_code() === 504
+    && str_contains($x['error'], 'issue incertaine') && count(envoyes('helpdesk')) === 1 && $GLOBALS['suivi'] === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+$GLOBALS['rep']['HDK POST /cases'] = [false, null, ['code' => 422, 'motif' => 'INVALID_AREA', 'incertain' => false]];
+$x = post('/dashboard/assistance/demande', ['domaine' => 'sales', 'titre' => 'T', 'description' => 'D']);
+verifie('compte du cockpit, refus : 422 en clair, sans la route', !$x['ok'] && http_response_code() === 422 && $x['error'] === 'TF Buddy refuse la demande (INVALID_AREA).', json_encode($x, JSON_UNESCAPED_UNICODE));
 verifie('cinq photos : 422 sans appel', !(post('/dashboard/assistance/demande', ['domaine' => 'sales', 'titre' => 'T', 'description' => 'D', 'photos' => [1, 2, 3, 4, 5]])['ok'] ?? true) && http_response_code() === 422 && $GLOBALS['envois'] === []);
 
 $GLOBALS['jeton'] = 'j'; $GLOBALS['shopJeton'] = 3; $GLOBALS['suivi'] = [];

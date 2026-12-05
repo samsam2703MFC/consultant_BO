@@ -9581,9 +9581,11 @@
     const p = A.plan || {};
     if (p.erreur) {
       // Au-dessus du maximum du réseau : la demande de le relever part au bureau (le helpdesk), d'un clic.
-      const D = A.demande, dem = p.bloque !== 'max' ? '' : (D && D.etat === 'fait' ? '' : `<button type="button" class="db-btn prim" data-fadapt="demander"${D && D.etat === 'envoi' ? ' disabled' : ''}>${D && D.etat === 'envoi' ? 'Envoi de la demande…' : (D && D.etat === 'erreur' ? 'Renvoyer la demande' : 'Demander au réseau de relever le maximum')}</button>`);
+      // Une demande restée sans réponse n'offre pas « Renvoyer » : elle a pu partir ; la phrase du serveur se lit telle quelle
+      // (05/12/2026, audit complet, part 9, B2).
+      const D = A.demande, dem = p.bloque !== 'max' || (D && D.incertain) ? '' : (D && D.etat === 'fait' ? '' : `<button type="button" class="db-btn prim" data-fadapt="demander"${D && D.etat === 'envoi' ? ' disabled' : ''}>${D && D.etat === 'envoi' ? 'Envoi de la demande…' : (D && D.etat === 'erreur' ? 'Renvoyer la demande' : 'Demander au réseau de relever le maximum')}</button>`);
       if (D && D.etat === 'fait') { return `<div class="fi-radapt fait ok"><span><b>Demande envoyée au réseau${D.ref ? ' (réf. ' + esc(D.ref) + ')' : ''}.</b> Votre consultant la reçoit ; la réponse arrive dans vos demandes. En attendant, le prix en caisse ne change pas.</span></div>`; }
-      return `<div class="fi-radapt fait ko"><span>${esc(p.texte || p.erreur)}${D && D.etat === 'erreur' ? ' La demande n’est pas partie : ' + esc(D.err || 'pas de réponse') + '.' : ''}</span>${dem}</div>`;
+      return `<div class="fi-radapt fait ko"><span>${esc(p.texte || p.erreur)}${D && D.etat === 'erreur' ? (/[.!?…]$/.test(D.err || '') ? ' ' + esc(D.err) : ' La demande n’est pas partie : ' + esc(D.err || 'pas de réponse') + '.') : ''}</span>${dem}</div>`;
     }
     // Sans le compte du magasin : l'aperçu se lit, rien ne s'écrit (le serveur le dit, `compte`).
     return `<div class="fi-radapt conf"><span>${esc(p.texte || '')}${p.magasin === false ? ` <span class="cai-att">${esc(p.compte || '')}</span>` : ''}</span>
@@ -9610,7 +9612,7 @@
       A.demande = { etat: 'envoi' }; ficheRendre();
       ecrire('/helpdesk/magasin', { shop: S.shop, domaine: 'sales', titre: ('Prix maximum à relever : ' + F.nom).slice(0, 190), description: desc })
         .then(r => { if (F.adapt !== A) { return; } A.demande = r && r.ok ? { etat: 'fait', ref: r.ref || '' } : { etat: 'erreur', err: (r && (r.error || r.erreur)) || 'refusée' }; })
-        .catch(x => { if (F.adapt === A) { A.demande = { etat: 'erreur', err: x.message }; } })
+        .catch(x => { if (F.adapt === A) { A.demande = { etat: 'erreur', err: x.message, incertain: /issue incertaine/.test(x.message || '') }; } })
         .finally(() => { if (S.fiche === F) { ficheRendre(); } });
       return;
     }

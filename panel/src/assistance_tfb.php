@@ -276,9 +276,11 @@ function astCorpsDemande(array $b, int $shop): array
     $ctx = is_string($b['contexte'] ?? null) ? trim($b['contexte']) : '';
     if (mb_strlen($ctx) > 10000) { return ['erreur' => 'Le contexte fait 10 000 caractères au plus.']; }
     $r = $b['reunion'] ?? null;
-    if ($r !== null && $r !== '' && $r !== 0 && (!is_numeric($r) || (int) $r <= 0)) { return ['erreur' => 'Réunion inconnue.']; }
+    // Un numéro de réunion entier, rien d'autre : 1.9 n'est pas la réunion 1 (05/12/2026, audit complet, part 9, B7).
+    $r = is_string($r) && ctype_digit($r) ? (int) $r : $r;
+    if ($r !== null && $r !== '' && $r !== 0 && (!is_int($r) || $r <= 0)) { return ['erreur' => 'Réunion inconnue.']; }
     return ['area_key' => $d, 'title' => $t, 'description' => $desc, 'context' => $ctx !== '' ? $ctx : null,
-        'id_meeting' => is_numeric($r) && (int) $r > 0 ? (int) $r : null, 'shop_id' => $shop];
+        'id_meeting' => is_int($r) && $r > 0 ? $r : null, 'shop_id' => $shop];
 }
 /** Le corps d'une nouvelle demande au réseau, selon son type, contrôlé comme au panel ; ['erreur' => …] sinon. */
 function astCorpsReseau(array $b, int $shop): array
@@ -654,6 +656,14 @@ function wr_assistance_demande(array $b, int $shop): array
     if (is_array($compte)) { return $compte; }
     $k = astCorpsDemande($b, $shop);
     if (isset($k['erreur'])) { return astErreur(422, $k['erreur']); }
+    // La réunion liée est une des réunions à venir du magasin, celles que le formulaire propose (non annulées, datées) :
+    // ni celle d'un autre magasin, ni une qui n'existe pas (05/12/2026, audit complet, part 9, B7).
+    if ($k['id_meeting'] !== null) {
+        [$rr] = astLireOuCockpit($shop, '/panel/shops/' . $shop . '/meetings/upcoming');
+        if (!btqOk($rr)) { return astErreur(502, 'Les réunions du magasin ne se lisent pas : la demande n’est pas partie. Réessayez, ou envoyez-la sans réunion.'); }
+        $ids = array_column(array_filter(astReunionsDuMagasin(astListe($rr['corps']), $shop), static fn ($m) => !$m['annulee'] && $m['date'] !== null), 'id');
+        if (!in_array($k['id_meeting'], $ids, true)) { return astErreur(422, 'Réunion inconnue.'); }
+    }
     // Le helpdesk prépare la demande : « urgent », « un passage du consultant », les photos (liens dans le texte).
     $suivi = null;
     if (function_exists('hdkPreparer')) {
@@ -665,7 +675,14 @@ function wr_assistance_demande(array $b, int $shop): array
     }
     if ($compte === 'cockpit') {
         $r = hdkEnvoi('POST', '/cases', $k);
-        if (!$r['ok']) { return astErreur(502, 'La demande n’est pas partie : ' . $r['error'] . '.'); }
+        if (!$r['ok']) {
+            // Sans réponse (HTTP 0), la demande a pu partir : « issue incertaine », comme avec le compte du magasin ; un refus
+            // se dit en clair, sans le libellé technique de la route (05/12/2026, audit complet, part 9, B3).
+            if (!empty($r['incertain'])) { return btqEchec(['code' => 0, 'incertain' => true], 'la demande', 'les demandes aux consultants'); }
+            $code = is_int($r['code'] ?? null) ? $r['code'] : null;
+            if ($code === null) { return astErreur(502, 'La demande n’est pas partie : le cockpit n’a pas de compte TF Buddy pour l’envoyer.'); }
+            return astErreur($code >= 400 && $code < 500 ? 422 : 502, 'TF Buddy refuse la demande (' . (($t = pclTexte($r['motif'] ?? '')) !== '' ? mb_substr($t, 0, 160) : 'HTTP ' . $code) . ').');
+        }
         $c = is_array($r['res']) ? (cpgDonnees($r['res']) ?? $r['res']) : [];
         $c = is_array($c['case'] ?? null) ? $c['case'] : $c;
         $id = astIdCree($r['res']) ?: (int) ($c['id'] ?? 0);
