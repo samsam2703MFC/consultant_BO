@@ -14,6 +14,7 @@ import { tplParamProduits } from './produit-parametrage-tpl.js';
 import { tplCatSections } from './categories-sections-tpl.js';
 import { tplMasters } from './masters-tpl.js';
 import { tplCompletude } from './completude-erp-tpl.js';
+import { tplFraisFixes } from './frais-fixes-tpl.js';
 import { tplHelpdesk, tplATraiter } from './helpdesk-tpl.js';
 import { tplFil } from './fil-tpl.js';
 import { tplBenchmark } from './benchmark-tpl.js';
@@ -69,7 +70,7 @@ const ICO_ECRAN = {
   // Franchisés Master
   masterZones: 'adresse', masterRemu: 'fonds', masterVue: 'crm', masterRole: 'form',
   // Vérification
-  verifFlux: 'liens', verifMatieres: 'modeles', verifRecettes: 'creer',
+  verifFlux: 'liens', verifMatieres: 'modeles', verifRecettes: 'creer', fraisFixes: 'fonds',
   // Produits
   catalogue: 'bundles', planogramme: 'ecran', paramProduits: 'reglages', catSections: 'modeles', completude: 'perf', benchmark: 'recherche', promoTableau: 'offres',
   // Marque & marketing
@@ -231,7 +232,7 @@ export function render(c, x){
       ${c.isInvendus ? tplInvendus(c, x) : ''}
       ${c.isSvTableau ? tplSvTableau(c, x) : ''}${c.isSvTablette ? tplSvTablette(c, x) : ''}${c.isSvMsp ? tplSvMsp(c, x) : ''}${c.isSvFranchise ? tplSvFranchise(c, x) : ''}${c.isSvAdmin ? tplSvAdmin(c, x) : ''}${c.isSvSources ? tplSvSources(c, x) : ''}
       ${c.isInventaires ? tplInventaires(c, x) : ''}
-      ${c.isVerifR ? tplVerification(c, x) : ''}${c.isParamProd ? tplParamProduits(c, x) : ''}${c.isCatSect ? tplCatSections(c, x) : ''}${c.isMstZ || c.isMstR || c.isMstV || c.isMstRo ? tplMasters(c, x) : ''}${c.isCompl ? tplCompletude(c, x) : ''}${c.isHelpdesk ? tplHelpdesk(c, x) : ''}${c.isFil ? tplFil(c, x) : ''}${c.isBench ? tplBenchmark(c, x) : ''}
+      ${c.isVerifR ? tplVerification(c, x) : ''}${c.isParamProd ? tplParamProduits(c, x) : ''}${c.isCatSect ? tplCatSections(c, x) : ''}${c.isMstZ || c.isMstR || c.isMstV || c.isMstRo ? tplMasters(c, x) : ''}${c.isCompl ? tplCompletude(c, x) : ''}${c.isFrF ? tplFraisFixes(c, x) : ''}${c.isHelpdesk ? tplHelpdesk(c, x) : ''}${c.isFil ? tplFil(c, x) : ''}${c.isBench ? tplBenchmark(c, x) : ''}
       ${c.isVerifFlux ? tplVerifFlux(c, x) : ''}${c.isVerifFuites ? tplVerifFuites(c, x) : ''}${c.isVerifEvol ? tplVerifEvol(c, x) : ''}${c.isVerifMat ? tplVerifMatieres(c, x) : ''}${c.isVerifMouv ? tplVerifMouvements(c, x) : ''}
       ${c.isFF ? tplFF(c, Object.assign({}, x, { sqSt, sqCartes: tplSqCartes })) : ''}${c.isCQM ? tplCQM(c, x) : ''}${c.isFCC ? tplFCC(c, x) : ''}
       ${c.isReporting ? tplReporting(c, x) : ''}
