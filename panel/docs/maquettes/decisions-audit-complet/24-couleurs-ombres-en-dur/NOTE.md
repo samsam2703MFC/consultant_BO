@@ -1,0 +1,126 @@
+# 24 · Les couleurs et les ombres en dur de dashboard.css
+
+**Décision de Sam.** `| 24 | 9 | D13, 422 couleurs et 44 ombres en dur de dashboard.css | oui : un lot à part, page par
+page, captures avant / après |`. Rien n'est codé : cette note est l'étude, `planche.png` l'avant / après de la première page.
+
+**Aujourd'hui** (`releve.json`, écrit par `node relever.cjs` ; `--verifier` dit s'il est encore à jour).
+
+- **Le recompte.** L'audit comptait par recherche de texte. La même recherche donne aujourd'hui 446 hex hors blanc et
+  45 `box-shadow` (435 et 44 au commit de l'audit : le 422 ne se retrouve pas exactement, le fichier a pris 85 lignes
+  depuis). Lue règle par règle : **670 couleurs en dur hors blanc** (446 hex, 224 `rgba()` que l'audit ne comptait pas ;
+  aucune `hsl()`, aucune nommée), en 290 valeurs, plus 199 blancs. **44 `box-shadow` et 3 `text-shadow`** : le 44 tient.
+- **Le classement des 670** (jetons de `shared/public/assets/ds/global.css`, écart en ΔE 2000) :
+
+| Classe | Nombre | Ce que c'est |
+|---|---|---|
+| **a** égale à un jeton | 66 | dont 26 replis de variable (`var(--muted-2,#5c5852)`) qui ne servent jamais |
+| **b** très proche d'un jeton (ΔE ≤ 5) | 169 | 30 à ΔE ≤ 1, 47 de 1 à 2, 92 de 2 à 5 ; pour 52, le jeton le plus proche n'a pas le même rôle |
+| **c** un jeton en transparence | 207 | 75 valeurs dérivées du design system (§3) ; 60 autres opacités d'un jeton ; 27 d'un presque jeton ; 27 blancs, 18 noirs |
+| **d** sans jeton | 228 | 106 valeurs, 12 reviennent 5 fois ou plus ; 53 sont à moins de ΔE 10 d'un gris ou d'un fond du système |
+
+- **Les ombres.** Sur 47 déclarations, peu sont des ombres : 5 `none`, 7 filets de tête collée (`0 1px 0 var(--line)`,
+  la forme du §7.13), 24 liserés ou filets sans flou (des bordures), 4 fois l'ombre du sélecteur segmenté (§7.6). Restent
+  **4 ombres portées** (`.ag-s`, `.cqf-fl`, `.rv-tel`, `.mb-hd`) et **3 ombres de texte** sur une photo.
+- `dashboard.css` n'est qu'une des 38 feuilles du dashboard : les 37 autres comptent 346 couleurs en dur (equipe 80,
+  catalogue 70, boîte 32, offres 27, commandes 23). Hors de cette décision.
+
+**Proposé.**
+
+- **a** → `var(--jeton)`, le repli retiré. Rendu inchangé, prouvé par la capture.
+- **b** → le jeton du même rôle, page par page ; chaque lot montre ses b agrandis. `nuancier-b.png` : les huit plus
+  fréquents face à leur jeton (jusqu'à ΔE 2 la jointure ne se voit pas ; à 3 et plus elle se voit).
+- **c** → un jeton de teinte pour les valeurs que le design system écrit déjà (rendu inchangé) ; les autres opacités d'un
+  jeton restent en `rgba()` avec les trois nombres du jeton. Pas de `color-mix` : essayé sur Produits, rendu identique,
+  mais une tablette d'avant 2023 perdrait la couleur.
+- **d** → laissée (identification : canaux, checklists, humeurs, or de l'objectif atteint), ou ramenée au gris du système
+  comme un b, dans le lot de sa page.
+- **Jetons neufs** (dans `global.css`, noms dans la veine de `--prize-soft`) :
+
+| Jeton | Valeur | Fois | Pourquoi |
+|---|---|---|---|
+| `--green-soft` | `rgba(63, 122, 82, 0.12)` | 32 | fond « réussite / mesuré » du §3 |
+| `--accent-soft` | `rgba(141, 29, 44, 0.05)` | 31 | fond d'une sélection du §3 |
+| `--accent-soft-2` | `rgba(141, 29, 44, 0.08)` | 5 | entrée active du rail |
+| `--pill-line` | `rgba(34, 34, 34, 0.14)` | 5 | bordure de pastille au repos |
+| `--accent-hover` | `#6f1622` | 4 | survol de l'action principale |
+| `--veil` | `rgba(24, 18, 20, 0.42)` | 2 | voile d'une fenêtre |
+| `--shadow-seg` | `0 1px 2px rgba(0, 0, 0, 0.08)` | 4 | la seule ombre du §7.6 |
+| `--canal-pro` | `#7A5C2E` | 7 | le brun du B2B, identification sans jeton |
+
+- **Ombres** : deux niveaux au plus, `--shadow-seg` et `--shadow-float` (`0 6px 18px rgba(28, 26, 23, 0.12)`, pour
+  l'étiquette d'un agent et la flèche du carrousel). L'en-tête du téléphone passe au filet. Le cadre de la revue du soir
+  et les textes sur photo gardent la leur.
+
+**Le découpage** (par le préfixe des classes ; `commun` : rail, barre du haut, valeur du magasin). Mon équipe, Caisse,
+Factures, Analyse, Clients, Achats et Mon marketing n'ont rien dans `dashboard.css` : ils ont leur feuille.
+
+| Page | Couleurs | a | b | c | d | Ombres |
+|---|---|---|---|---|---|---|
+| Produits | 23 | 14 | 0 | 9 | 0 | 0 |
+| Concurrence | 6 | 3 | 0 | 3 | 0 | 1 |
+| Fidélité (Marketing) | 14 | 3 | 0 | 10 | 1 | 3 |
+| Promotions | 19 | 0 | 0 | 14 | 5 | 1 |
+| Frais (Trésorerie) | 3 | 0 | 0 | 3 | 0 | 1 |
+| Primes (Mon équipe) | 3 | 0 | 0 | 3 | 0 | 0 |
+| Temps morts | 1 | 0 | 0 | 1 | 0 | 0 |
+| Assistant IA | 41 | 22 | 3 | 8 | 8 | 4 (1 portée) |
+| commun | 29 | 3 | 3 | 9 | 14 | 3 |
+| Semaine, Mois, Année | 38 | 2 | 4 | 21 | 11 | 2 |
+| Réclamations (Achats) | 21 | 0 | 4 | 13 | 4 | 2 (2 de texte) |
+| Tâches et contrôles | 70 | 5 | 9 | 40 | 16 | 9 (1 portée, 1 de texte) |
+| Production | 25 | 1 | 12 | 2 | 10 | 0 |
+| Revue du soir | 43 | 1 | 19 | 5 | 18 | 1 (portée) |
+| Opérationnel | 293 | 10 | 104 | 57 | 122 | 10 |
+| Téléphone (cadre, mur, journée) | 41 | 2 | 11 | 9 | 19 | 5 (1 portée) |
+
+L'ordre, du plus sûr au plus visible :
+
+1. **Les pages sans b** (69 valeurs) : Produits d'abord, puis Concurrence, Fidélité, Promotions, Frais, Primes, Temps
+   morts. Avec les jetons neufs dans `global.css`.
+2. **Peu de b** (129) : Assistant IA, commun, Semaine / Mois / Année, Réclamations.
+3. **Tâches et contrôles, Production, Revue du soir** (138).
+4. **Opérationnel** (293), bloc par bloc : vitrine, duel, canaux, fiche produit.
+5. **Le téléphone** (41), capturé à sa taille.
+
+**La première page : Vendre › Produits** (`planche.png`, `comparaison.json`). `capturer.cjs` sert à la page
+`dashboard.css` réécrit à la volée et `global.css` avec les jetons neufs ; aucun fichier n'est touché.
+
+- 23 couleurs : 17 passent au jeton (14 a, 3 teintes du §3). **0 point différent** sur 3 945 744 (la page) et sur
+  3 585 664 (la fenêtre d'une catégorie, un produit déplié) ; fichiers identiques à l'octet.
+- 5 autres opacités d'un jeton restent écrites.
+- 1 reste à trancher, le voile de la fenêtre : `rgba(34,30,26,.48)`, presque celui du design system
+  (`rgba(24,18,20,.42)`). Le changement se voit (228 624 points sur 672 000, 12 / 255 au plus) : montré à part.
+- Le détail b, pris sur le même écran dans la recherche du rail : bordure `#e3ddd5` → `--line` (ΔE 0,7), fond `#f6efe9` →
+  `--total-line` (ΔE 1,7). 31 739 points changent, de 5 / 255 au plus : à l'œil, rien.
+
+**À coder** (lot 1, après accord).
+- `shared/public/assets/ds/global.css` et `docs/DESIGN_SYSTEM.md` §3 : les jetons neufs.
+- `panel/public/dashboard/dashboard.css` : les 17 lignes de `comparaison.json` › `reecrites` (2939 à 3009), puis les six
+  autres pages du lot.
+- Aucune route, aucune donnée, rien à TF Buddy.
+
+**Tests.**
+- Le garde-fou : `node relever.cjs --faites "Produits"` sort en erreur s'il reste, dans une page faite, autre chose que
+  le blanc, une opacité d'un jeton ou une valeur notée exprès (`PERMISES`). Aujourd'hui 17 de trop ; 0 sur la feuille de
+  l'après. À porter en PHP (`panel/bin/tests_couleurs_dashboard.php`, même règle, la liste des pages faites dedans).
+- `node capturer.cjs` sur l'arbre modifié : les captures « avant » égalent celles de ce dossier, à l'octet.
+- `tests_noms_globaux` et `test_chargement` ne bougent pas.
+
+**Incertain.**
+- La page d'une règle vient du préfixe de sa classe. Des blocs servent à plusieurs pages (contrôles en photo, invendus,
+  canaux : Opérationnel, Semaine et Mois) ; ils sont comptés là où ils se capturent.
+- 32 valeurs sont dans des règles dont aucun script n'écrit la classe (`.pd-quand`, `.pd-sous`, `.db-ndrop`, `.db-fz`,
+  `.db-tf`, `.db-an-3`…) : sans doute mortes, à retirer plutôt qu'à mettre au jeton. Indice, pas preuve.
+- Des règles d'Opérationnel d'avant le 28/11 sont recouvertes par `.op-ds` : comptées quand même.
+- Le seuil ΔE 5 est un choix. Une teinte pâle d'une autre couleur (`#F0F7F2`, vert pâle) est classée d, pas b.
+- Les survols ne sont pas capturés ; leur valeur est la même par construction.
+- Données : la fausse API du tournage (`panel/tools/videos/mock.js`, « Magasin démo », 19/11/2026), fictive.
+
+**Questions pour Sam.**
+1. **Les presque jetons (b)** : tous au jeton, ou seulement ceux qu'on ne voit pas (ΔE ≤ 2, 77 sur 169) ?
+   Recommandé : tous, chaque lot montrant les siens agrandis.
+2. **Les bleus des canaux** : `#1F5F8B` (20 fois), `#2F6EA5` (12), `#1F4E8C` (8), `#0F3B5C` (6), alors que Commandes et
+   Fidélité écrivent le webshop `#1B6FA8`. Recommandé : un seul bleu, un jeton `--canal-web: #1B6FA8`, montré dans le
+   lot Opérationnel (ΔE 6,1 : il se verra).
+3. **Les 4 ombres portées** : le design system dit « pas d'ombre ». Recommandé : `--shadow-float` pour les deux éléments
+   qui flottent, un filet pour l'en-tête du téléphone, les autres gardées.
