@@ -22,7 +22,17 @@
   const ICO = {
     loupe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     cloche: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+    // Les trois micro-icônes (05/12/2026) : une caisse, un pour-cent, une carte.
+    licence: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="10.5" rx="2"/><path d="M12 14v3.5M7.5 20.5h9M3.5 20.5h17M8 17.5h8"/></svg>',
+    redevances: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="7.5" r="2.6"/><circle cx="16.5" cy="16.5" r="2.6"/><path d="M19 5 5 19"/></svg>',
+    stripe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 14.5h4"/></svg>',
   };
+  /* Les trois micro-icônes, dans l'ordre : [clé, titre, la page écrite dans la bulle, où mène le clic]. La destination est
+   * aussi ici pour que le clic ouvre la page même quand l'état n'a pas été lu. */
+  const ETATS = [['licence', 'Système de caisse', 'Réglages › Abonnement', { vue: 'reglages', onglet: 'abonnement' }],
+    ['redevances', 'Redevances', 'Trésorerie › Redevances', { vue: 'redevances' }],
+    ['stripe', 'Paiements en ligne', 'Boutique en ligne › Paiements', { vue: 'boutique', onglet: 'paiements' }]];
+  const TONS = ['ok', 'att', 'ko', 'faible'];
   const TYPES = [['tous', 'Tous'], ['client', 'Clients'], ['offer', 'Offres'], ['transaction', 'Tickets']];
   const TYPE_NOM = { client: 'Client', offer: 'Offre', transaction: 'Ticket' };
   const PRIO = { urgent: ['bar-ko', 'Urgent'], warning: ['bar-att', 'Important'], success: ['bar-ok', ''], info: ['', ''] };
@@ -30,7 +40,7 @@
   const st = { shop: null, api: '../api/cockpit', aller: null, el: null, pan: null, ouvert: null,
     r: { q: '', type: 'tous', D: null, err: null, lit: false, actif: 0, seq: 0, minuterie: 0 },
     n: { D: null, err: null, lit: false, msg: null, busy: {}, lues: null, luesErr: null, luesLit: false, page: 0, suite: false, voirLues: false },
-    nombre: null, releve: 0, alertes: [], alertesLe: 0 };
+    nombre: null, releve: 0, alertes: [], etats: [], etatsLit: false, alertesLe: 0 };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026) ; une
@@ -61,25 +71,44 @@
 
   /* ── Les boutons ────────────────────────────────────────────────────────────────────────── */
   /* Les alertes licence et redevances (04/12/2026, audit A § 10) : une ligne de texte devant les boutons, seulement quand il
-   * y a quelque chose à faire ; bordeaux à traiter, gris pour information ; un clic mène à la page. Pas de badge. */
+   * y a quelque chose à traiter (bordeaux) ; un clic mène à la page. Pas de badge. Depuis le 05/12/2026 ce qui n'est que
+   * pour information (une échéance qui approche) ne s'écrit plus : la micro-icône le dit, en or. */
   function alertes() {
     // Une notification urgente à lire (04/12/2026, lot 4, audit A confort 27 : les bandeaux du panel) : son titre, en texte, au
     // même endroit ; un clic ouvre les Notifications. Une seule ligne, quel que soit leur nombre.
     const U = ((st.n.D && st.n.D.ok && st.n.D.notifications) || []).filter(x => x.priorite === 'urgent');
     const urg = U.length ? `<button type="button" class="bar-alerte bar-ko" data-bar="n" title="Ouvrir les notifications">${esc(U[0].titre)}${U.length > 1 ? ` (et ${U.length - 1} autre${U.length > 2 ? 's' : ''} urgente${U.length > 2 ? 's' : ''})` : ''}</button>` : '';
-    return urg + (st.alertes || []).map((a, i) => `<button type="button" class="bar-alerte${a.ton === 'ko' ? ' bar-ko' : ' bar-faible'}" data-bar="alerte" data-i="${i}" title="Ouvrir ${a.quoi === 'licence' ? 'Réglages › Abonnement' : 'Trésorerie › Redevances'}">${esc(a.texte)}</button>`).join('');
+    // `i` reste le rang dans st.alertes (le geste « alerte » le relit).
+    return urg + (st.alertes || []).map((a, i) => a.ton === 'ko' ? `<button type="button" class="bar-alerte bar-ko" data-bar="alerte" data-i="${i}" title="Ouvrir ${a.quoi === 'licence' ? 'Réglages › Abonnement' : 'Trésorerie › Redevances'}">${esc(a.texte)}</button>` : '').join('');
+  }
+  /* Les trois micro-icônes (05/12/2026, Sam : « oui toujours visible (micro icône) » ; maquette barre-micro-icones) : le système
+   * de caisse (la licence TF Buddy), les redevances, les paiements en ligne (Stripe Connect), toujours là, devant Rechercher.
+   * La couleur de l'icône dit l'état (vert à jour, or bientôt ou à compléter, bordeaux à traiter, gris pas lu) ; le détail
+   * dans une bulle au survol et au focus ; un clic ouvre la page. Sans le compte TF Buddy du magasin : grises, et un clic
+   * le connecte. Ni badge ni pastille. */
+  function etats() {
+    const co = connecte();
+    return '<span class="bar-ets">' + ETATS.map(([k, titre, ou]) => {
+      const e = co ? (st.etats || []).find(x => x && x.quoi === k) : null;
+      const ton = e && TONS.includes(e.ton) ? e.ton : 'faible';
+      const detail = !co ? 'Pas lu : connectez le compte TF Buddy du magasin' : e && e.detail ? String(e.detail) : st.etatsLit ? 'Lecture…' : 'Pas lu';
+      return `<button type="button" class="bar-e bar-${ton}" data-bar="etat" data-k="${k}" aria-label="${esc(titre + ' : ' + detail)}">${ICO[k]}`
+        + `<span class="bar-e-b" role="tooltip"><b>${esc(titre)}</b><i class="bar-${ton}">${esc(detail)}</i><small>${co ? 'Un clic ouvre ' + ou : 'Un clic connecte le compte'}</small></span></button>`;
+    }).join('') + '</span>';
   }
   function lireAlertes() {
-    if (!connecte()) { if (st.alertes.length) { st.alertes = []; if (st.el) { boutons(); } } return; }
-    st.alertesLe = Date.now();
-    get('/dashboard/barre/alertes').then(d => { st.alertes = d && d.ok && Array.isArray(d.alertes) ? d.alertes : []; })
-      .catch(() => { st.alertes = []; }).finally(() => { if (st.el) { boutons(); } });
+    if (!connecte()) { if (st.alertes.length || st.etats.length) { st.alertes = []; st.etats = []; if (st.el) { boutons(); } } return; }
+    st.alertesLe = Date.now(); st.etatsLit = true;
+    get('/dashboard/barre/alertes').then(d => {
+      st.alertes = d && d.ok && Array.isArray(d.alertes) ? d.alertes : [];
+      st.etats = d && d.ok && Array.isArray(d.etats) ? d.etats : [];
+    }).catch(() => { st.alertes = []; st.etats = []; }).finally(() => { st.etatsLit = false; if (st.el) { boutons(); } });
   }
   function boutons() {
     const n = st.nombre;
     // Les alertes dans leur rangée, qui passe à la ligne plutôt que de pousser les boutons hors de l'écran (B6).
     const A = alertes();
-    st.el.innerHTML = (A ? `<span class="bar-als">${A}</span>` : '') + `<button type="button" class="bar-b${st.ouvert === 'r' ? ' on' : ''}" data-bar="r" aria-haspopup="dialog" aria-expanded="${st.ouvert === 'r'}" title="Rechercher un client, une offre, un ticket (/)">${ICO.loupe}<span>Rechercher</span></button>`
+    st.el.innerHTML = (A ? `<span class="bar-als">${A}</span>` : '') + etats() + `<button type="button" class="bar-b${st.ouvert === 'r' ? ' on' : ''}" data-bar="r" aria-haspopup="dialog" aria-expanded="${st.ouvert === 'r'}" title="Rechercher un client, une offre, un ticket (/)">${ICO.loupe}<span>Rechercher</span></button>`
       + `<button type="button" class="bar-b${st.ouvert === 'n' ? ' on' : ''}" data-bar="n" aria-haspopup="dialog" aria-expanded="${st.ouvert === 'n'}" title="Les notifications de TF Buddy pour ce magasin">${ICO.cloche}<span>Notifications</span>${n ? `<b class="bar-n" aria-label="${n} à lire">${n}</b>` : ''}</button>`;
   }
 
@@ -228,6 +257,13 @@
     switch (b.dataset.bar) {
       case 'r': case 'n': ouvrir(b.dataset.bar); break;
       case 'alerte': { const a = st.alertes[+b.dataset.i]; if (a && a.aller) { allerA({ aller: a.aller }); } break; }
+      case 'etat': {
+        // Sans le compte du magasin, rien n'est lu : le clic le connecte, puis tout se relit. Sinon il ouvre la page.
+        if (!connecte()) { C.connecter(() => { lireAlertes(); st.n.D = null; lireN(true); }); break; }
+        const k = b.dataset.k, e = (st.etats || []).find(x => x && x.quoi === k), d = ETATS.find(x => x[0] === k);
+        b.blur(); allerA({ aller: (e && e.aller) || (d && d[3]) });
+        break;
+      }
       case 'type': st.r.type = b.dataset.v; st.r.actif = 0; rendreR(); break;
       case 'aller': allerA(vus()[+b.dataset.i]); break;
       case 'ouvrir': { const x = notif(id); if (x) { marquer(id, () => allerA(x)); } break; }
@@ -290,7 +326,7 @@
       if (!st.el) { st.el = document.createElement('span'); st.el.className = 'bar'; st.el.addEventListener('click', geste); }
       if (st.shop !== shop) {
         fermer();
-        st.shop = shop; st.nombre = null; st.releve = 0; st.alertes = [];
+        st.shop = shop; st.nombre = null; st.releve = 0; st.alertes = []; st.etats = [];
         st.r = Object.assign(st.r, { q: '', type: 'tous', D: null, err: null, lit: false, actif: 0 });
         st.n = Object.assign(st.n, { D: null, err: null, msg: null, busy: {}, lues: null, luesErr: null, page: 0, suite: false, voirLues: false });
         boutons();

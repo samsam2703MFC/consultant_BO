@@ -158,16 +158,51 @@ verifie('échéance dans 12 jours : rien encore', barAlerteRedevances(['upcoming
 $GLOBALS['rep']['GET /panel/billing/status'] = $ok200(['license_status' => 'past_due', 'grace_period_until' => '2026-12-10', 'stripe_customer_id' => 'LEURRE']);
 $GLOBALS['rep']['GET /panel/royalties/billing-status'] = $ok200(['overdue_invoice_ids' => [4], 'amount_due' => 100]);
 $x = get('/dashboard/barre/alertes');
-verifie('les deux alertes, lues avec le compte du magasin, rien d’autre', $x['ok'] && array_column($x['alertes'], 'quoi') === ['licence', 'redevances'] && count(envoyes()) === 2 && envoyes('POST') === [] && propre($x), json_encode($x));
+verifie('les deux alertes, lues avec le compte du magasin, rien d’autre', $x['ok'] && array_column($x['alertes'], 'quoi') === ['licence', 'redevances'] && count(envoyes()) === 3 && envoyes('POST') === [] && propre($x), json_encode($x));
 $GLOBALS['rep']['GET /panel/royalties/billing-status'] = [500, null];
 verifie('redevances muettes : la licence seule, sans erreur', array_column(get('/dashboard/barre/alertes')['alertes'], 'quoi') === ['licence']);
 $GLOBALS['shopJeton'] = 5;
 $x = get('/dashboard/barre/alertes');
-verifie('le compte d’un autre magasin : rien, en silence, sans appel', $x === ['ok' => true, 'alertes' => []] && http_response_code() === 200 && envoyes() === []);
+verifie('le compte d’un autre magasin : rien, en silence, sans appel', $x === ['ok' => true, 'alertes' => [], 'etats' => []] && http_response_code() === 200 && envoyes() === []);
 $GLOBALS['shopJeton'] = 3; $GLOBALS['jeton'] = null;
 $x = get('/dashboard/barre/alertes');
-verifie('sans compte du magasin : rien, en silence', $x === ['ok' => true, 'alertes' => []] && http_response_code() === 200);
+verifie('sans compte du magasin : rien, en silence', $x === ['ok' => true, 'alertes' => [], 'etats' => []] && http_response_code() === 200);
 $GLOBALS['jeton'] = 'j';
+
+echo "\nLes trois micro-icônes : l'état toujours dit (05/12/2026, maquette barre-micro-icones)\n";
+$e = barEtatLicence(['license_status' => 'active', 'valid_until' => '2026-12-31']);
+verifie('licence active : vert, la date, vers Réglages › Abonnement', $e['quoi'] === 'licence' && $e['ton'] === 'ok' && $e['titre'] === 'Système de caisse' && str_contains($e['detail'], 'active') && str_contains($e['detail'], '31/12')
+    && $e['aller'] === ['vue' => 'reglages', 'onglet' => 'abonnement'], json_encode($e));
+verifie('licence en essai : or', barEtatLicence(['license_status' => 'trialing', 'trial_end' => '2026-12-20'])['ton'] === 'att' && str_contains(barEtatLicence(['license_status' => 'trialing', 'trial_end' => '2026-12-20'])['detail'], '20/12'));
+verifie('licence impayée ou annulée : bordeaux', barEtatLicence(['license_status' => 'past_due', 'grace_period_until' => '2026-12-10'])['ton'] === 'ko' && barEtatLicence(['license_status' => 'canceled'])['ton'] === 'ko');
+verifie('licence illisible : gris, « pas lu », jamais « active »', barEtatLicence(null)['ton'] === 'faible' && barEtatLicence(['x' => 1])['ton'] === 'faible' && str_contains(barEtatLicence(null)['detail'], 'as lu'));
+$e = barEtatRedevances(['payment_state' => 'ok', 'upcoming_invoice_id' => 9, 'upcoming_amount_due' => 280, 'upcoming_due_date' => '2026-12-20', 'days_until_due' => 15]);
+verifie('redevances à jour : vert, la prochaine échéance, vers Trésorerie › Redevances', $e['quoi'] === 'redevances' && $e['ton'] === 'ok' && str_contains($e['detail'], 'jour') && str_contains($e['detail'], '20/12') && $e['aller'] === ['vue' => 'redevances'], json_encode($e));
+$e = barEtatRedevances(['upcoming_invoice_id' => 9, 'upcoming_amount_due' => 280, 'upcoming_due_date' => '2026-12-08', 'days_until_due' => 4]);
+verifie('échéance dans 4 jours : or, la date et le montant, sans redire « Redevances »', $e['ton'] === 'att' && str_contains($e['detail'], '08/12') && str_contains($e['detail'], '280,00') && !str_contains($e['detail'], 'Redevances'), json_encode($e));
+$e = barEtatRedevances(['overdue_invoice_ids' => [4], 'amount_due' => '312.5']);
+verifie('redevances en retard : bordeaux, le montant', $e['ton'] === 'ko' && str_contains($e['detail'], '312,50') && barEtatRedevances(['is_blocked' => true])['ton'] === 'ko');
+verifie('redevances illisibles ou vides : gris, « pas lu », jamais « à jour »', barEtatRedevances(null)['ton'] === 'faible' && barEtatRedevances([])['ton'] === 'faible');
+$stripe = static fn (array $x) => barEtatStripe(['data' => $x]);
+$e = $stripe(['status' => 'ready', 'charges_enabled' => true, 'payouts_enabled' => true, 'account_id' => 'acct_LEURRE']);
+verifie('Stripe prêt : vert, vers Boutique en ligne › Paiements, sans identifiant', $e['quoi'] === 'stripe' && $e['ton'] === 'ok' && $e['titre'] === 'Paiements en ligne' && $e['aller'] === ['vue' => 'boutique', 'onglet' => 'paiements'] && propre($e), json_encode($e));
+verifie('Stripe à compléter, en cours ou pas connecté : or', $stripe(['status' => 'ready', 'charges_enabled' => true, 'requirements' => ['currently_due' => ['external_account']]])['ton'] === 'att'
+    && $stripe(['status' => 'pending'])['ton'] === 'att' && $stripe(['status' => 'not_started'])['ton'] === 'att' && $stripe(['status' => 'ready', 'charges_enabled' => false])['ton'] === 'att');
+$e = $stripe(['status' => 'restricted', 'disabled_reason' => 'stripe_requirements_due']);
+verifie('Stripe limité : bordeaux, sans le code brut de Stripe', $e['ton'] === 'ko' && !str_contains($e['detail'], 'stripe_') && !str_contains($e['detail'], '_'), json_encode($e));
+verifie('Stripe illisible : gris, « pas lu »', barEtatStripe(null)['ton'] === 'faible' && $stripe(['status' => 'x'])['ton'] === 'faible');
+$GLOBALS['envois'] = [];
+$GLOBALS['rep']['GET /panel/billing/status'] = $ok200(['license_status' => 'active', 'valid_until' => '2026-12-31', 'stripe_customer_id' => 'LEURRE']);
+$GLOBALS['rep']['GET /panel/royalties/billing-status'] = $ok200(['payment_state' => 'ok', 'upcoming_invoice_id' => 9, 'upcoming_amount_due' => 280, 'upcoming_due_date' => '2026-12-20', 'days_until_due' => 15]);
+$GLOBALS['rep']['GET /panel/shops/3/webshop-stripe/status'] = $ok200(['status' => 'ready', 'charges_enabled' => true, 'account_id' => 'acct_LEURRE']);
+$x = get('/dashboard/barre/alertes');
+verifie('tout à jour : aucune alerte en texte, trois états verts, trois lectures, rien d’écrit', $x['ok'] && $x['alertes'] === [] && array_column($x['etats'], 'quoi') === ['licence', 'redevances', 'stripe']
+    && array_column($x['etats'], 'ton') === ['ok', 'ok', 'ok'] && count(envoyes()) === 3 && envoyes('POST') === [] && propre($x), json_encode($x));
+verifie('un état ne porte que quoi, ton, titre, detail, aller', array_keys($x['etats'][0]) === ['quoi', 'ton', 'titre', 'detail', 'aller']);
+$GLOBALS['rep']['GET /panel/shops/3/webshop-stripe/status'] = [500, null];
+$GLOBALS['rep']['GET /panel/royalties/billing-status'] = $ok200(['overdue_invoice_ids' => [4], 'amount_due' => 100]);
+$x = get('/dashboard/barre/alertes');
+verifie('Stripe muet : son icône en gris, les autres dites ; le retard reste aussi en texte', array_column($x['etats'], 'ton') === ['ok', 'ko', 'faible'] && array_column($x['alertes'], 'quoi') === ['redevances'] && http_response_code() === 200, json_encode($x));
 
 echo "\nL'écran de la barre (05/12/2026, audit complet, part 9, B5, B6, B10, D1, D7 ; lecture du code)\n";
 $js = (string) file_get_contents(__DIR__ . '/../public/dashboard/barre.js');
@@ -178,6 +213,9 @@ verifie('B6 : les alertes dans leur rangée, qui passe à la ligne ; la barre ne
     && str_contains($css, '.bar-als { display: flex; flex-wrap: wrap;') && str_contains($css, '.bar { max-width: 100%; min-width: 0; }'));
 verifie('D1 : graisses 400 et 700 seulement, contour bordeaux, pas d’ombre, pas de gris en dur', !preg_match('/font-weight:\s*[56]00/', $css)
     && !str_contains($css, 'prize-ink); outline') && !str_contains($css, 'box-shadow') && !preg_match('/#(5c5852|cfc6ba|3b3631)\b(?!\))/i', str_replace('var(--muted-2, #5c5852)', '', $css)));
+verifie('micro-icônes : trois boutons devant Rechercher, la bulle au survol et au focus, en gris sans compte', str_contains($js, 'data-bar="etat"') && str_contains($js, 'class="bar-ets"')
+    && str_contains($css, '.bar-e:hover .bar-e-b, .bar-e:focus-visible .bar-e-b { display: block; }') && str_contains($js, 'connectez le compte TF Buddy du magasin'));
+verifie('micro-icônes : seul ce qui est à traiter reste écrit en texte', (bool) preg_match("/a\.ton === 'ko'/", $js));
 verifie('D7 : le × du champ, gris', str_contains($css, '.bar-champ input::-webkit-search-cancel-button { filter: grayscale(1) opacity(.6); }'));
 
 echo "\n" . ($ko === 0 ? "Tout passe ($ok)." : "$ko échec(s), $ok réussite(s).") . "\n";

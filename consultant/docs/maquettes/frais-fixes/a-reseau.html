@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="ff.css">
+<script src="donnees.js"></script><script src="coque.js"></script><title>A — Frais fixes · le réseau</title></head><body><script>
+const haut = (v, ca, r) => Math.round(1000 * v / ca) / 10 > r;
+const cell = (v, i, r) => v == null ? '<td class="ko">non saisi</td>' : `<td>${eur(v)}<small class="${haut(v, MAG[i].ca, r) ? 'ko' : 'ok'}">${pct(100 * v / MAG[i].ca)}</small></td>`;
+const tot = MAG.map((m, i) => STRUCTURE.reduce((s, l) => s + (l[2][i] || 0), 0));
+const repTot = STRUCTURE.reduce((s, l) => s + l[1], 0);
+const lignes = STRUCTURE.map((l) => `<tr><td>${l[0]}</td><td class="mu">${rep(l[1])}</td>${l[2].map((v, i) => cell(v, i, l[1])).join('')}</tr>`).join('')
+  + `<tr class="total"><td>Structure de marque</td><td class="mu">${rep(repTot)}</td>${tot.map((t, i) => `<td>${eur(t)}<small class="${haut(t, MAG[i].ca, repTot) ? 'ko' : 'ok'}">${pct(100 * t / MAG[i].ca)}</small></td>`).join('')}</tr>`
+  + `<tr class="sous"><td>Frais du franchisé, hors structure</td><td></td>${HORS.map((v) => `<td>${eur(v)}</td>`).join('')}</tr>`
+  + `<tr class="sous"><td>À classer</td><td></td>${A_CLASSER.map((v) => `<td class="${v ? 'ko' : ''}">${v ? eur(v) : '—'}</td>`).join('')}</tr>`
+  + `<tr class="sous"><td>Saisi au panel</td><td></td>${tot.map((t, i) => `<td>${eur(t + HORS[i] + A_CLASSER[i] - (i === 2 ? 510 : 0))}</td>`).join('')}</tr>`
+  + `<tr class="sous"><td>Vérification</td><td></td>${MAG.map((m) => `<td class="${m.verif.startsWith('vérifié') ? 'ok' : (m.verif === 'en cours' ? '' : 'ko')}">${m.verif}</td>`).join('')}</tr>`;
+coque('Réseau', `<div class="titre"><h1>Frais fixes</h1><span class="ss">novembre 2026 · les postes obligatoires de chaque magasin</span></div>
+<div class="carte" style="max-width:1180px"><table class="t"><thead><tr><th>Poste obligatoire</th><th>Repère</th>${MAG.map((m) => `<th>${m.nom}<small>CA ${eur(m.ca)}</small></th>`).join('')}</tr></thead><tbody>${lignes}</tbody></table>
+<div class="pied">Sous chaque montant : sa part du CA du mois, verte jusqu'au repère du réseau, rouge au-dessus. Seule la structure de marque entre dans le résultat d'exploitation type.</div></div>`);
+</script></body></html>

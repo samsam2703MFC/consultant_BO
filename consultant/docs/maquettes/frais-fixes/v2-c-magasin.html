@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="ff.css">
+<script src="donnees2.js"></script><script src="coque2.js"></script><title>V2 C — Frais fixes · un magasin, avec la TVA</title></head><body><script>
+const H = HALLE;
+const ligne = (p) => p.saisi == null
+  ? `<tr><td class="ko">${p.nom}</td><td class="ko">pas rempli</td><td class="g">${segTva(p.tva)}</td><td class="g">${segTaux(p.taux)}</td><td class="mu">—</td><td><span class="saisie vide">montant</span></td></tr>`
+  : `<tr><td>${p.nom}${p.corr ? '<small>corrigé le 03/12 · tableau d’amortissement</small>' : ''}</td><td class="mu">${eur2(p.saisi)}</td><td class="g">${segTva(p.tva)}</td><td class="g">${segTaux(p.taux)}</td><td class="mu">${p.corr ? `<s>${eur2(p.ht)}</s>` : eur2(p.ht)}</td><td><span class="saisie ${p.corr ? 'corr' : ''}">${n2(p.retenu)}</span></td></tr>`;
+let corps = '', tot = 0;
+for (const g of GROUPES) {
+  const v = hGroupe(g[0]); tot += v;
+  corps += `<tr class="groupe"><td colspan="5">${g[1]} <span>· <span class="${haut(v, H.ca, g[2]) ? 'ko' : 'ok'}">${pct(100 * v / H.ca)}</span> du CA hors TVA · repère ${rep(g[2])}</span></td><td>${eur2(v)}</td></tr>` + H_POSTES.filter((p) => p.g === g[0]).map(ligne).join('');
+}
+corps += `<tr class="total"><td colspan="5">Structure de marque <span class="${haut(tot, H.ca, REPERE) ? 'ko' : 'ok'}" style="font-weight:400">· ${pct(100 * tot / H.ca)} du CA hors TVA · repère ${rep(REPERE)}</span></td><td>${eur2(tot)}</td></tr>`;
+const libres = `<tr class="groupe"><td colspan="5">Frais du franchisé, hors structure <span>· hors résultat type</span></td><td>${eur2(H.hors)}</td></tr>`
+  + H_LIBRES.map((l) => `<tr><td>${l.nom}</td><td class="mu">${eur2(l.saisi)}</td><td class="g">${segTva(l.tva)}</td><td class="g">${segTaux(l.taux)}</td><td class="mu">${eur2(l.ht)}</td><td class="g"><span class="lien">passer dans la structure</span></td></tr>`).join('');
+const tvaTot = H_POSTES.filter((p) => p.saisi != null).reduce((s, p) => s + p.saisi - p.ht, 0) + H_LIBRES.reduce((s, l) => s + l.saisi - l.ht, 0);
+coque('Halle', `<div class="titre"><h1>Frais fixes · Halle</h1><span class="ss">novembre 2026 · CA hors TVA ${eur(H.ca)}</span></div>
+<div class="chiffres" style="max-width:1180px">
+ <div><div class="k">Structure de marque</div><div class="v">${eur(tot)}</div><div class="s ${haut(tot, H.ca, REPERE) ? 'ko' : ''}">${pct(100 * tot / H.ca)} du CA hors TVA · repère ${rep(REPERE)}</div></div>
+ <div><div class="k">À remplir</div><div class="v" style="color:var(--danger)">${H.manque} postes</div><div class="s">Secrétariat social, Assurances</div></div>
+ <div><div class="k">Hors structure</div><div class="v">${eur(H.hors)}</div><div class="s">hors TVA · hors résultat type</div></div>
+ <div><div class="k">TVA comprise</div><div class="v">${eur(tvaTot)}</div><div class="s">retirée des frais</div></div>
+</div>
+<div class="carte" style="max-width:1180px"><table class="t"><thead><tr><th>Poste</th><th>Saisi par le franchisé</th><th class="g">TVA comprise ?</th><th class="g">Taux de TVA</th><th>Hors TVA</th><th>Retenu hors TVA</th></tr></thead><tbody>${corps}${libres}</tbody></table>
+<div class="pied">Un montant corrigé garde celui du franchisé, barré. Le choix de TVA d'un poste se garde d'un mois à l'autre.</div></div>`,
+'<span class="b sel">Novembre 2026</span><span class="b p">Marquer vérifié</span>');
+</script></body></html>

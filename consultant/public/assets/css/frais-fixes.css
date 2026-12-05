@@ -1,0 +1,92 @@
+/* Vérification › Frais fixes (05/12/2026, maquette consultant/docs/maquettes/frais-fixes, v3). Préfixe frf-.
+   Sobre : ni badge ni pilule, ni bande sur le bord d'une carte ; l'état par la couleur du texte. */
+.frf{font-size:13px}
+.frf .ok{color:var(--green)}
+.frf .ko{color:var(--danger)}
+.frf .mu{color:var(--muted)}
+.frf-sp{flex:1}
+.frf-barre{display:flex;align-items:center;gap:10px;padding:8px 12px;margin-bottom:12px}
+.frf-onglets{display:inline-flex;gap:4px;flex-wrap:wrap}
+.frf-onglets button{border:1px solid transparent;border-radius:8px;background:none;padding:7px 12px;font:inherit;font-size:13px;color:var(--muted);cursor:pointer}
+.frf-onglets button:hover{color:var(--ink)}
+.frf-onglets button.on{border-color:var(--accent);color:var(--accent);background:rgba(141,29,44,.06)}
+.frf-barre2{display:flex;align-items:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
+.frf-etat{font-size:13px;color:var(--muted-2)}
+.frf-etat b{font-weight:700;color:var(--ink)}
+.frf-msg{margin:0 0 12px;font-size:13px}
+.frf-carte{padding:16px 18px;margin-bottom:14px}
+.frf-carte h3{margin:0 0 10px;font:400 15px/1.2 var(--font-display)}
+.frf-carte h3 small{font:400 12px var(--font-ui);color:var(--muted);margin-left:8px}
+.frf-vide{color:var(--muted-2)}
+.frf-pied{font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.5}
+.frf-lien{border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--accent);cursor:pointer}
+.frf-lien:hover{text-decoration:underline}
+.frf-lien:disabled{color:var(--muted);cursor:default;text-decoration:none}
+.frf-lien.ko{color:var(--danger)}
+.frf-champ{box-sizing:border-box;font:inherit;font-size:13px;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:#fff;max-width:100%}
+.frf-champ:focus{outline:2px solid rgba(141,29,44,.25);outline-offset:1px;border-color:var(--accent)}
+.frf-champ.manque{border-color:var(--danger)}
+.frf-champ:disabled{background:var(--table-head);color:var(--muted)}
+
+.frf-t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.frf-t th{font:700 10px var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.frf-t th small{display:block;font:400 11px var(--font-ui);letter-spacing:0;text-transform:none;margin-top:2px}
+.frf-t td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.frf-t td small{display:block;color:var(--muted);font-size:11px}
+.frf-t .n{text-align:right;white-space:nowrap}
+.frf-t s{color:var(--muted)}
+.frf-t tr.enc td{opacity:.55}
+.frf-t tr.frf-groupe td{background:var(--table-head);font-weight:700;padding-top:9px}
+.frf-t tr.frf-groupe td>span{font-weight:400;color:var(--muted)}
+.frf-t tr.frf-groupe td span.ok,.frf-t tr.frf-total td span.ok{color:var(--green)}
+.frf-t tr.frf-groupe td span.ko,.frf-t tr.frf-total td span.ko{color:var(--danger)}
+.frf-t tr.frf-total td{font-weight:700;border-top:1px solid var(--ink);border-bottom:0}
+.frf-t tr.frf-total td small{font-weight:400}
+.frf-t tr.frf-total td>span{font-weight:400}
+.frf-t tr.frf-ajout td{border-bottom:0;padding-top:5px;padding-bottom:9px}
+.frf-t tr.frf-sous td{border-bottom:0;color:var(--muted)}
+.frf-t tr.frf-sous td.ok{color:var(--green)}
+.frf-t tr.frf-sous td.ko{color:var(--danger)}
+
+/* la structure */
+.frf-st .frf-nom{width:230px}
+.frf-st select.frf-champ{width:170px}
+.frf-st td:last-child{white-space:nowrap}
+.frf-st td:last-child .frf-lien{margin-left:10px}
+.frf-st td:last-child .frf-dr{float:right;display:inline-flex;align-items:center;gap:12px;margin-left:12px}
+.frf-st td:last-child .frf-dr .frf-lien{margin-left:0}
+.frf-st td:last-child:has(.frf-dr){line-height:30px}
+.frf-st select.frf-cum{width:170px}
+/* ce qu'un poste cumule : sous sa ligne, sans filet entre les deux */
+.frf-t tr:has(+ tr.frf-aussi) td{border-bottom:0;padding-bottom:3px}
+.frf-t tr.frf-aussi td{padding-top:0;font-size:12px;color:var(--muted);white-space:normal}
+.frf-t tr.frf-aussi td span{white-space:nowrap;margin-right:20px}
+.frf-t tr.frf-aussi td b{font-weight:400;color:var(--ink)}
+.frf-t tr.frf-aussi .frf-lien{font-size:12px;margin-left:6px}
+.frf-fois{margin-left:14px}
+.frf-gnom{width:300px;font-weight:700}
+.frf-rp{float:right;font-weight:400;color:var(--muted);display:inline-flex;align-items:center;gap:8px}
+.frf-rep{width:56px;text-align:right}
+.frf-seg{display:inline-flex;background:var(--chip);border-radius:8px;padding:2px}
+.frf-seg button{border:0;background:none;font:inherit;font-size:12px;white-space:nowrap;padding:4px 8px;border-radius:6px;color:var(--muted);cursor:pointer}
+.frf-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.frf-seg button.on.oui{color:var(--accent)}
+
+/* le réseau */
+.frf-rs th:nth-child(n+2),.frf-rs td:nth-child(n+2){text-align:right;white-space:nowrap}
+.frf-col{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;cursor:pointer}
+.frf-col:hover{color:var(--accent)}
+
+/* un magasin */
+.frf-tuiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+.frf-tuiles .card{padding:12px 16px}
+.frf-tuiles .k{display:block;font:700 10px var(--font-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.frf-tuiles .v{display:block;font:400 24px/1.15 var(--font-display);margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.frf-tuiles .s{display:block;font-size:12px;color:var(--muted);min-height:16px}
+.frf-tuiles .s.ok{color:var(--green)}
+.frf-tuiles .s.ko{color:var(--danger)}
+.frf-m{width:104px;text-align:right}
+.frf-m.corr{border-color:var(--accent);color:var(--accent)}
+.frf-ratt{width:230px}
+.frf-conf-p{margin:0;font-size:13px;color:var(--muted-2);line-height:1.5}
+@media (max-width:1100px){.frf-tuiles{grid-template-columns:1fr}.frf-carte{overflow-x:auto}}
