@@ -4333,11 +4333,12 @@
     const D = S.aux[clePMC()], M = S.pmCanM, J = S.pmCanJ;
     if (!D || S.err[clePMC()]) { return ''; }
     const { tot, fv, part } = pmCanComptes(), P = D.promos || [], T = D.total || { compt: {}, cc: {}, liv: {} }, nT = tot(T);
-    const Rg = (S.aux[clePM()] || {}).regles || {}, min = Rg.coefMin || 2, Lg = pmLignes(), L = [];
+    const Rg = (S.aux[clePM()] || {}).regles || {}, min = Rg.coefMin || 2, Lg = pmLignes(), L = [], nP = P.filter(p => p.id !== 'x').length;
     P.forEach(p => { const l = pmCanLigne(p, Lg); if (!l || l.sorte !== 'xy') { return; } const c = pmCoefVal(l);
       if (c != null && c < min) { L.push({ sig: 'stop', txt: `${esc(p.nom)} : coef. ${fX(c)}, sous le repère ${fXm(min)}`, attr: `data-pmcoef="${esc(l.src + ':' + l.id)}" title="le coefficient de marge en détail"` }); } });
     return acBloc(L, !!pmProduits(), { v: M === 'r' ? fU(nT) : nf(nT, 0), q: M === 'r' ? `de remise accordée par les promotions en ${J} jours` : `utilisation${nT > 1 ? 's' : ''} de promotions en ${J} jours`,
-      s: nT ? `${part(T)} % sur le webshop · ${P.filter(p => p.id !== 'x').length} promotion${P.length > 1 ? 's' : ''} reconnue${P.length > 1 ? 's' : ''} dans les tickets · le détail par canal juste dessous` : 'aucune promotion reconnue dans les tickets' });
+      // Le pluriel suit le nombre affiché, les autres remises (id « x ») mises à part (05/12/2026, audit complet, part 5, B9).
+      s: nT ? `${part(T)} % sur le webshop · ${nP} promotion${nP > 1 ? 's' : ''} reconnue${nP > 1 ? 's' : ''} dans les tickets · le détail par canal juste dessous` : 'aucune promotion reconnue dans les tickets' });
   }
   function rendPmCanaux() {
     const k = clePMC(), D = S.aux[k], M = S.pmCanM, J = S.pmCanJ;
