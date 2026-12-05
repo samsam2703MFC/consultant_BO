@@ -182,8 +182,8 @@ $sansQ = $gm; unset($sansQ['recettes'][0]['quantite']);
 $v(asrPlanErreur($sansQ) !== null && $pe([], 0, ['quantite' => 0]) !== null && $pe([], 0, ['quantite' => 'x']) !== null, 'sous-recette à créer : chaque recette dit son poids');
 $v($pe([], 0, ['etapes' => 'non']) !== null && $pe([], 0, ['etapes' => ['']]) !== null && $pe([], 0, ['etapes' => ['Dresser.']]) === null, '« etapes » d\'une recette : une liste, ou false');
 $v($pe([], 1, ['id' => 631]) !== null, 'une recette nommée deux fois est refusée');
-$rp = $gm; unset($rp['matieres'][1]['id']); $rp['matieres'][1]['cherche'] = [['811']];
-$v(asrPlanErreur($rp) !== null, '« remplacer_prix » sans numéro de matière est refusé');
+$rp = $gm; $rp['matieres'][1]['remplacer_prix'] = 'oui';
+$v(asrPlanErreur($rp) !== null && array_column($plan['matieres'], null, 'cle')['noisettes']['remplacer_prix'] === true, '« remplacer_prix » : vrai ou faux ; la ligne des noisettes (la Brésilienne, par « choix ») le porte');
 $v(asrPlanErreur($plan) === null, 'le plan de l\'enrobage (à adapter) reste bon');
 
 // La liste des sous-recettes, quelle que soit l'enveloppe.
@@ -242,6 +242,23 @@ $v(asrMemePrix('0.00990000', 0.0099) && asrMemePrix(0.0099, 0.0099) && !asrMemeP
 $cout = ['id' => 632, 'elements' => [['material_id' => 503, 'ingredient_id' => 503, 'price_net' => 0.03273], ['material_id' => 502, 'ingredient_id' => 502, 'local_unit_price_net' => '0.02462000', 'price_net' => 0.02462],
     ['material_id' => 782, 'price_net' => null]]];
 $v(asrPrixDansCout($cout, 502) === 0.02462 && asrPrixDansCout($cout, 782) === null && asrPrixDansCout($cout, 999) === null && asrPrixDansCout(null, 502) === null, 'le prix que le coût d\'un magasin prend pour une matière');
+
+// Poser des allergènes sur une matière qui existe : en plus de ceux qu'elle a, jamais à la place (05/12/2026).
+$v(array_column($gm['matieres'], null, 'cle')['c811']['allergenes'] === ['milk', ['soy', 'soya', 'soja', 'soybeans', 'soybean']], 'ganache montée : lait et soja demandés sur le 811');
+$cout2 = ['elements' => [['material_id' => 502, 'allergens' => []], ['material_id' => 397, 'allergens' => ['milk']], ['material_id' => 782, 'allergens' => [['code' => 'soybeans'], ['name' => 'milk']]], ['material_id' => 9]]];
+$v(asrAllergenesDansCout($cout2, 502) === [] && asrAllergenesDansCout($cout2, 397) === ['milk'] && asrAllergenesDansCout($cout2, 782) === ['soybeans', 'milk']
+    && asrAllergenesDansCout($cout2, 9) === null && asrAllergenesDansCout($cout2, 77) === null && asrAllergenesDansCout(null, 502) === null, 'les allergènes d\'une matière dans un coût');
+$dem = $gm['matieres'][1]['allergenes'];
+$v(asrAllergenesAPoser($dem, [], $alls) === ['ids' => [7, 6], 'manquants' => ['milk', 'soybeans'], 'deja' => false, 'erreur' => null], 'le 811 sans allergène reçoit lait et soja : ' . json_encode(asrAllergenesAPoser($dem, [], $alls)));
+$x = asrAllergenesAPoser($dem, ['nuts', 'milk'], $alls);
+$v($x['erreur'] === null && $x['ids'] === [8, 7, 6] && count($x['manquants']) === 1 && $x['deja'] === false, 'ceux qu\'elle porte repartent, seul le manquant s\'ajoute');
+$v(asrAllergenesAPoser($dem, ['soybeans', 'milk'], $alls)['deja'] === true, 'relancer : déjà en place');
+$v(asrAllergenesAPoser($dem, ['sesame'], $alls)['erreur'] !== null, 'un allergène porté que la liste ne connaît pas : rien, pour ne pas le retirer');
+$v(asrAllergenesAPoser([['lupin']], [], $alls)['erreur'] !== null, 'un allergène demandé inconnu : rien');
+$al = $gm; unset($al['matieres'][1]['id']); $al['matieres'][1]['cherche'] = [['811']]; unset($al['matieres'][1]['remplacer_prix']);
+$v(asrPlanErreur($al) !== null, '« allergenes » sans numéro de matière est refusé');
+$al = $gm; $al['matieres'][1]['allergenes'] = [];
+$v(asrPlanErreur($al) !== null, '« allergenes » vide est refusé');
 
 // Les étapes.
 $v(asrEtapes([['step_number' => 2, 'step_description' => ' B '], ['step_number' => 1, 'step_description' => 'A'], ['step_number' => 3, 'step_description' => '']]) === ['A', 'B'], 'étapes dans l\'ordre, sans les vides');

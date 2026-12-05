@@ -1,6 +1,6 @@
 {
   "version": "2026-12-04",
-  "source": "Recette donnée par Sam le 04/12/2026 : la sous-recette « Ganache Noisette » (n° 632) devient l'« Enrobage Rocher-Noisette ». Les matières absentes de TF Buddy sont créées sur le modèle de la n° 503 (catégorie, origine) ; leur prix d'achat se donne au lancement (champ « prix »), il n'est pas dans ce fichier.",
+  "source": "Recette donnée par Sam le 04/12/2026 : la sous-recette « Ganache Noisette » (n° 632) devient l'« Enrobage Rocher-Noisette ». Les matières absentes de TF Buddy sont créées sur le modèle de la n° 503 (catégorie, origine) ; leur prix d'achat se donne au lancement (champ « prix »), il n'est pas dans ce fichier. Le 04/12/2026, Sam prend la Brésilienne (n° 503, champ « choix » : noisettes:503) à la place des noisettes ; le 05/12/2026, il fait remplacer son prix par celui de bruyerre.be (« remplacer_prix », prix donné au lancement).",
   "sous_recette": {
     "id": 632,
     "nom_actuel": "Ganache Noisette",
@@ -136,7 +136,8 @@
         "allergenes": [
           "nuts"
         ]
-      }
+      },
+      "remplacer_prix": true
     }
   ],
   "etapes": [

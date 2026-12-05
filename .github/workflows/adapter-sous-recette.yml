@@ -20,7 +20,8 @@ name: Recettes — adapter une sous-recette dans TF Buddy
 # plan : ganache-montee, 04/12/2026) : cherchée par son nom, elle n'est créée qu'absente (POST /subrecipes), et les
 # recettes du plan qui portent « quantite » la reçoivent pour ce poids. Une ligne marquée « remplacer_prix » prend le prix
 # donné dans « prix » même par-dessus un prix (ex. « c811:99/10kg ») : référence et magasins, relus. « recettes » ne
-# garde que certaines recettes du plan (leurs numéros).
+# garde que certaines recettes du plan (leurs numéros). Une ligne nommée par son numéro qui porte « allergenes » les
+# reçoit en plus de ceux que la matière a déjà (05/12/2026).
 
 on:
   workflow_dispatch:

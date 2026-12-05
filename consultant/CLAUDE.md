@@ -84,8 +84,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Noisette » n° 632 devient l'« Enrobage Rocher-Noisette ». Créer une sous-recette (04/12/2026, « Ganache Montée »,
   `docs/recettes/ganache-montee.json`) : `sous_recette.creer.comme` (la sous-recette modèle : stockage, catégorie, marque) au
   lieu d'un numéro ; cherchée par son nom dans `GET /subrecipes`, créée seulement absente (`POST /subrecipes`) ; une recette du
-  plan qui porte `quantite` la reçoit pour ce poids (`etapes: false` lui laisse ses étapes). Remplacer un prix : une ligne
-  nommée par son numéro et marquée `remplacer_prix` prend le prix donné, même par-dessus un prix (`PATCH
+  plan qui porte `quantite` la reçoit pour ce poids (`etapes: false` lui laisse ses étapes). Poser des allergènes (05/12/2026,
+  lait et soja sur le Callebaut 811) : une ligne nommée par son numéro qui porte `allergenes` les reçoit en plus de ceux
+  que la matière a déjà (`PATCH /materials/{id}`, liste entière ; lus et relus dans le coût de la sous-recette), jamais à la
+  place. Remplacer un prix (les prix se vérifient sur bruyerre.be, Sam, 05/12/2026) : une ligne
+  marquée `remplacer_prix` donne à sa matière le prix donné, même par-dessus un prix (`PATCH
   /admin/open-material-prices/{id}`, puis au besoin `PATCH /materials/{id}` et `POST /materials/{id}/manual-price`), relu sur la
   fiche et dans le coût de chaque magasin. Lancé par `.github/workflows/adapter-sous-recette.yml` (essai, ECRIRE ; le champ
   « recettes » ne garde que certaines recettes du plan). Tests :
