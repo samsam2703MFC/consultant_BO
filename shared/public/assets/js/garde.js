@@ -7,7 +7,11 @@
  * - personne de connecté : la page part sur la page de connexion, qui la rouvre ensuite ;
  * - un franchisé : le magasin de l'adresse (?shop=) doit être l'un des siens, sinon on ouvre le premier ;
  * - une page du siège (data-siege="1" : le cockpit, les visites, le marketing…) renvoie un franchisé à son dashboard ;
- * - window.ACCES dit qui est connecté (role « siege » ou « franchise », nom, magasins).
+ * - window.ACCES dit qui est connecté (role « siege » ou « franchise », nom, magasins) ; window.ACCES_PRET est une
+ *   promesse rendue quand la page s'affiche (ACCES, ou null sans réseau), jamais quand elle repart ailleurs : une page
+ *   qui l'attend ne lit rien sur un magasin qui n'est pas celui de la session (/production, 05/12/2026) ;
+ * - /dashboard/ et /production/ sans ?shop (ou avec un magasin d'un autre) : l'adresse reçoit le premier de la session
+ *   (décision 02 de l'audit complet, 05/12/2026 : /production ne lit plus de magasin refusé avant ce détour).
  * La page reste cachée le temps de la vérification. Sans réseau, elle s'affiche (ses lectures échoueront seules).
  * La page de connexion et le dashboard sont ceux du cockpit : à l'adresse que rend /acces/moi (`cockpit`, config.php
  * `cockpitUrl`), sinon à côté du script (../../). Un portail servi ailleurs (/commercial/, qui charge ce script par
@@ -36,11 +40,13 @@
     (document.body || racine).appendChild(b);
   }
   window.ACCES = null;
+  var pret;
+  window.ACCES_PRET = new Promise(function (r) { pret = r; });
   fetch(api + '/acces/moi', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
     .then(function (r) { return r.json().then(function (j) { return { code: r.status, j: j }; }); })
     .then(function (x) {
       var j = x.j || {};
-      if (x.code === 503) { message(j.message || 'Le serveur ne répond pas. Réessayez dans un instant.'); return; }
+      if (x.code === 503) { message(j.message || 'Le serveur ne répond pas. Réessayez dans un instant.'); pret(null); return; }
       if (!j.connecte) { location.replace(cockpit(j, 'connexion/') + '?retour=' + encodeURIComponent(location.href)); return; }
       window.ACCES = j;
       if (j.role === 'franchise') {
@@ -52,14 +58,15 @@
         }
         var q = new URLSearchParams(location.search);
         var s = q.get('shop');
-        var dashboard = /\/dashboard\/(index\.html)?$/.test(location.pathname);
-        if ((s !== null || dashboard) && shops.indexOf(s) < 0) {
+        var pageMagasin = /\/(dashboard|production)\/(index\.html)?$/.test(location.pathname);
+        if ((s !== null || pageMagasin) && shops.indexOf(s) < 0) {
           q.set('shop', shops[0]);
           location.replace(location.pathname + '?' + q.toString() + location.hash);
           return;
         }
       }
       montrer();
+      pret(j);
     })
-    .catch(function () { montrer(); });
+    .catch(function () { montrer(); pret(null); });
 })();

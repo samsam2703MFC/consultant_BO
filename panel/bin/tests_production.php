@@ -568,5 +568,25 @@ verifie('D1 : les étiquettes .pf-tag sans fond', !preg_match('/\.pf-tag[^{]*\{[
 verifie('D3 : une sélection en liseré sur fond teinté, pas en aplat', !preg_match('/button\.on\{[^}]*color:#fff/', $css) && substr_count($css, 'background:rgba(141,29,44,.05)') === 2);
 verifie('A8 : aujourd’hui à Bruxelles', str_contains($js, "toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' })"));
 
+echo "/production ouverte sans magasin (décision 02 de l'audit complet, 05/12/2026)\n";
+// Choix de Sam : le magasin ouvert dans le dashboard de ce navigateur (localStorage cockpit.shop), sinon la liste.
+$garde = (string) file_get_contents(__DIR__ . '/../../shared/public/assets/js/garde.js');
+$dash = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+verifie('plus de magasin 4 écrit en dur', !preg_match("/q\\.get\\('shop'\\)\\s*\\|\\|\\s*'4'/", $js));
+verifie('?shop= d’abord, sinon la mémoire du navigateur', str_contains($js, "const CLE_SHOP = 'cockpit.shop';") && str_contains($js, "shop: q.get('shop') || memoire(),"));
+verifie('le dashboard écrit la même clé, hors du rail et de l’assistant des promotions',
+    str_contains($dash, "if (!EMBED && !EMBED_PM) { try { localStorage.setItem('cockpit.shop', String(S.shop)); }"));
+verifie('un choix dans /production (liste, sélecteur) écrit la clé', str_contains($js, "retenir(S.shop); urlMaj(); charger(false);")
+    && str_contains($js, "on('#pf-shop', 'change', s => choisirShop(s.value));") && str_contains($js, "on('[data-choix]', 'click', b => choisirShop(b.dataset.choix));"));
+verifie('dans le rail (?embed=1), la mémoire n’est ni lue ni écrite', str_contains($js, 'const memoire = () => { if (EMBED) { return null; }') && str_contains($js, 'const retenir = id => { if (EMBED) { return; }'));
+verifie('sans magasin ou avant la session : aucune lecture, la liste « Choisissez un magasin »',
+    str_contains($js, "if (!S.shop || !S.pret) { rendre(); return; }") && str_contains($js, 'Choisissez un magasin') && str_contains($js, "if (!S.shop) { \$.innerHTML = entete() + onglets() + message() + (S.pret ? barreMagasins() : attente(3));"));
+verifie('un magasin retenu fermé depuis : oublié', str_contains($js, 'if (S.pret && S.deMemoire && S.stores.length && !S.stores.some('));
+verifie('une session de magasin : garde.js met son magasin dans l’adresse de /production, la page l’attend (ACCES_PRET)',
+    str_contains($garde, 'var pageMagasin = /\\/(dashboard|production)\\/(index\\.html)?$/') && str_contains($garde, 'window.ACCES_PRET = new Promise(')
+    && str_contains($garde, "montrer();\n      pret(j);") && str_contains($js, 'const session = window.ACCES_PRET || Promise.resolve(window.ACCES || null);')
+    && str_contains($js, "if (!siens.includes(String(S.shop))) { S.shop = siens[0] || null; }"));
+verifie('un franchisé ne voit que ses magasins dans le sélecteur', str_contains($js, 'return S.stores.filter(s => siens.includes(String(s.id)));'));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

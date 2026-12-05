@@ -1,5 +1,15 @@
 # 02 · `/production` ouverte sans magasin
 
+**Codé le 05/12/2026 : le magasin ouvert dans le dashboard** (choix de Sam : « le id shop du dashboard ouvert »), clé
+`localStorage cockpit.shop` (et non `pf.shop`, proposé plus bas) : écrite par le dashboard à chaque ouverture
+(`panel/public/dashboard/dashboard.js:402`, hors `?embed=`) et par un choix dans `/production` (`choisirShop`,
+`panel/public/production/production.js:117`) ; lue au départ (`production.js:41-45`), `?shop=` d'abord, sinon la liste
+(`barreMagasins`, `production.js:159`), aucune lecture sans magasin ; un magasin retenu fermé est oublié (`oublierFerme`,
+`production.js:781`). Une session de magasin : `garde.js` met son magasin dans l'adresse de `/production/` (ligne 61) et
+`production.js` attend `window.ACCES_PRET` (garde.js:44, production.js:791) — plus de 403 ; le sélecteur ne montre que ses
+magasins. Un `?shop=` reçu n'est pas retenu (seul un choix l'est). Tests : `panel/bin/tests_production.php` (« /production
+ouverte sans magasin »). Captures (`ETAPE=code node capturer.cjs`) : `code.png`, `code-liste.png`, `code-session.png`.
+
 **Décision de Sam.** « oui : le dernier magasin choisi sur le poste, sinon la liste » (part 1, A5).
 
 **Aujourd'hui.** `panel/public/production/production.js:37` : `shop: q.get('shop') || '4'`. Le siège qui ouvre

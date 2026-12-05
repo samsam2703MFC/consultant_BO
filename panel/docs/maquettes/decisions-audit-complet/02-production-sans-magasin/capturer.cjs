@@ -11,7 +11,11 @@
  * Images : avant.png (le siège, sans ?shop : « Halle », le magasin 4), apres.png (le magasin retenu par le poste :
  * la page ouverte avec ?shop=3, ce que ferait le code après avoir lu localStorage « pf.shop »), apres-liste.png (rien de
  * retenu : la liste, écran réel modifié dans la page), session-magasin.png (les requêtes d'une session de magasin,
- * relevées aujourd'hui), planche.png. Le code de /production n'est pas touché. */
+ * relevées aujourd'hui), planche.png. Le code de /production n'est pas touché.
+ * ETAPE=code (le code, 05/12/2026, choix de Sam : le magasin ouvert dans le dashboard, clé localStorage cockpit.shop) :
+ * code.png (le siège sans ?shop, cockpit.shop = 3 retenu par le dashboard), code-liste.png (rien de retenu : la liste,
+ * aucune lecture /production/flux/*), code-session.png (une session de magasin, la mémoire à 4 : ses requêtes, aucune
+ * réponse 403). */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
 const OUT = __dirname, SITE = process.env.SITE || 'http://127.0.0.1:8810';
@@ -21,10 +25,10 @@ const HEURE = '2026-12-05T09:30:00+01:00';   // un samedi matin, à Bruxelles
 const L = 1280;
 
 /** Une page de /production : `moi` (null : le siège du site en accès ouvert), `memoire` (le magasin retenu par le poste). */
-async function page(b, adresse, moi, memoire) {
+async function page(b, adresse, moi, memoire, cle) {
   const ctx = await b.newContext({ viewport: { width: L, height: 760 }, deviceScaleFactor: 2, locale: 'fr-BE', timezoneId: 'Europe/Brussels' });
   await ctx.clock.setFixedTime(new Date(HEURE));
-  if (memoire) { await ctx.addInitScript(m => { localStorage.setItem('pf.shop', m); }, memoire); }
+  if (memoire) { await ctx.addInitScript(([k, m]) => { localStorage.setItem(k, m); }, [cle || 'pf.shop', memoire]); }
   await ctx.route('**/*', r => { const u = r.request().url(); return /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(u) || /^(data|blob|file):/.test(u) ? r.fallback() : r.abort(); });
   const lu = [];
   await ctx.route('**/api/cockpit/**', r => {
@@ -79,8 +83,41 @@ async function planche(b, r, sortie) {
   await ctx.close();
 }
 
+/** Le code : la page ouverte sans ?shop, telle que production.js la sert maintenant (sans rien réécrire dans la page). */
+async function etapeCode(b) {
+  const erreurs = [];
+  const etat = p => p.evaluate(() => ({ adresse: location.search.replace(/&?date=[^&]*/, ''), magasin: (document.querySelector('#pf-shop') || { selectedOptions: [{ textContent: '' }] }).selectedOptions[0].textContent, memoire: localStorage.getItem('cockpit.shop') }));
+  // Le siège, le dashboard a retenu Gosselies (3) dans ce navigateur.
+  let p = await page(b, '/production/', null, '3', 'cockpit.shop');
+  const bas = await p.evaluate(() => Math.ceil(document.querySelector('.pf-jours').getBoundingClientRect().bottom));
+  CADRE = { x: 0, y: 0, width: L, height: bas + 16 };
+  const retenu = await etat(p), luR = p.lu.filter(l => /flux/.test(l));
+  await photo(p, 'code'); erreurs.push(...p.err); await p.context().close();
+  // Le siège, rien de retenu : la liste ; un clic sur Sombreffe écrit la clé.
+  p = await page(b, '/production/', null, null);
+  const liste = await etat(p), luL = p.lu.filter(l => /flux/.test(l));
+  await photo(p, 'code-liste');
+  await p.click('[data-choix="5"]'); await p.waitForTimeout(800);
+  const apresClic = await etat(p);
+  erreurs.push(...p.err); await p.context().close();
+  // Une session de magasin (Gosselies), la mémoire du navigateur à 4 (le siège a ouvert Halle sur ce poste).
+  p = await page(b, '/production/', MAGASIN, '4', 'cockpit.shop');
+  const mag = p.lu.slice(), fin = await etat(p);
+  erreurs.push(...p.err); await p.context().close();
+  const r403 = mag.filter(l => /403/.test(l)).length;
+  await texte(b, 'code-session', 'Le code · /production/ ouverte sans ?shop',
+    `<span class="g">Le siège, cockpit.shop = 3 (le magasin ouvert dans le dashboard)</span>\n  ${retenu.adresse} · « ${retenu.magasin} » · ${luR.join(' ; ')}`
+    + `\n\n<span class="g">Le siège, rien de retenu</span>\n  ${liste.adresse} · la liste · lectures /production/flux : ${luL.length}`
+    + `\n  un clic sur Sombreffe → ${apresClic.adresse} · cockpit.shop = ${apresClic.memoire}`
+    + `\n\n<span class="g">Une session de magasin (Gosselies), cockpit.shop = 4 sur ce poste</span>\n` + mag.map(l => '  ' + (/403/.test(l) ? `<span class="ko">${l}</span>` : l)).join('\n')
+    + `\n  → « ${fin.magasin} » (${fin.adresse}) · ` + (r403 ? `<span class="ko">${r403} réponse(s) 403</span>` : '<span class="ok">aucune réponse 403</span>'), L);
+  console.log(JSON.stringify({ retenu, luR, liste, luL, apresClic, mag, fin, r403 }, null, 1));
+  console.log(erreurs.length ? 'erreurs de page : ' + erreurs.join(' | ') : 'aucune erreur de page');
+}
+
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
+  if (process.env.ETAPE === 'code') { await etapeCode(b); await b.close(); return; }
   const erreurs = [];
 
   // Avant : le siège ouvre /production/ sans ?shop. Le cadre : de l'en-tête au bas de la barre des jours.

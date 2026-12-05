@@ -399,6 +399,7 @@
   function urlMaj() {
     const u = new URL(location.href);
     u.searchParams.set('shop', S.shop); u.searchParams.set('vue', S.vue); u.searchParams.set('date', S.date);
+    if (!EMBED && !EMBED_PM) { try { localStorage.setItem('cockpit.shop', String(S.shop)); } catch (e) { /* le magasin ouvert, que /production reprend (décision 02, 05/12/2026) */ } }
     if (EMBED) { u.searchParams.set('onglet', S.ppOnglet); }
     if (S.vue === 'production' && !EMBED) { u.searchParams.set('pf', S.pfPage); } else { u.searchParams.delete('pf'); }
     if (ACH_VUES.includes(S.vue) && S.achOng) { u.searchParams.set('ao', S.achOng); } else { u.searchParams.delete('ao'); }
