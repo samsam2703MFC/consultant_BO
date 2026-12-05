@@ -691,9 +691,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     - **Design system, le filtre choisi** (décision 27, 05/12/2026) : `.filter.is-on` en liseré (bordure bordeaux, fond
       `rgba(141,29,44,.05)`, texte bordeaux) dans `global.css` et ses copies (`formation/…/ds.css`, `commercial.css`) ;
       plus d'aplat, il reste à l'action principale. `.db-ong button.on`, `.rc-filtres button.on` et l'application Tâches
-      du cockpit sont encore en aplat : planche `27b-filtres-equivalents-lisere`, à montrer à Sam avant de coder.
+      du cockpit gardent leur aplat (Sam, 05/12/2026, devant la planche `27b-filtres-equivalents-lisere` : « C : on laisse tout en aplat »).
     - **Design system, les couleurs en dur de `dashboard.css`** (décision 24, 05/12/2026) : page par page, au jeton
-      (neufs dans `global.css` : `--accent-soft`, `--green-soft`, `--veil`, `--shadow-seg`…) ; lots 1 et 2 codés, les b à ΔE > 2 du lot 2 attendent Sam (`planche-lot2.png`). Une page faite ne
+      (neufs dans `global.css` : `--accent-soft`, `--green-soft`, `--veil`, `--shadow-seg`…) ; lots 1 à 3 codés (lot 3 : Tâches et contrôles, Production, Revue du soir), les b à ΔE > 2 attendent Sam (`planche-lot2.png`, `planche-lot3.png`) ; restent les lots 4 (Opérationnel) et 5 (le téléphone). Une page faite ne
       garde que le blanc, l'opacité d'un jeton en `rgba()` et ses `PERMISES` : `php panel/bin/tests_couleurs_dashboard.php`.
     - Tests ajoutés : `php panel/bin/tests_planning_sync.php`, `php shared/bin/tests_acces_magasin.php`.
     - **Les décisions** (05/12/2026, Sam : « prends point par point et je dis oui ou non ») : la table est dans

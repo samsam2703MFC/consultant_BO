@@ -19,8 +19,34 @@ du rail (5 / 255 au plus), l'ombre et l'étiquette des agents, le rythme de l'An
 → `--lev-xp` (3,5, un jeton d'identification), `#fdf6e3` ×2 → `--prize-soft` (4,6), `#e8eef8` → `--chart-goal-soft`
 (3), `#2a2622` ×2 → `--ink` (4,1), `#111` ×2 → `--ink` (3,5), `rgba(192,24,43,.1)` → `--stop` à 10 % (2,3). Les d de
 ces pages (humeurs, abricot du rail, gris de la recherche, couleurs de la caméra) et le noir posé sur une photo restent,
-notés dans `PERMISES`. **Reste** : la réponse de Sam sur la planche du lot 2 ; les lots 3 (Tâches et contrôles,
-Production, Revue du soir), 4 (Opérationnel, avec `--canal-web`) et 5 (le téléphone) ; les autres `.fi-voile`.
+notés dans `PERMISES`.
+
+**Codé le 05/12/2026 : lot 3** (Tâches et contrôles, Production, Revue du soir) : 37 valeurs de `dashboard.css`, 33 lignes
+de 351 à 2938 — 7 égales à un jeton (dont le repli de `.rv-tel` retiré ; `#8D1D2C` de la cuisson 6 et du cadre d'une photo
+obligatoire → `--accent`), 12 teintes du §3 (5 `--accent-soft`, dont le filtre choisi des Tâches, 6 `--green-soft`, le voile
+de la revue `.rv-fond` → `--veil` comme Sam l'a choisi), 15 b à ΔE ≤ 2 (le survol du fil des tâches → `--chip`, 0,2 ; les
+filets des lignes d'écart `rgba(34,34,34,.07)` → `--row-line`, 0,4 à 0,7 ; les lignes de section, sous-total et total de
+Production → `--chip`, `--paper`, `--chip`, 0,5 à 1,2 ; le noir `#1f1b17` de la revue ×7 → l'encre, 1,5 ; la piste de
+l'avancement → `--chip`, 1), 2 noirs en transparence → l'encre (le liseré d'une photo, 1,3 ; le survol de la croix), l'ombre
+de la flèche `.cqf-fl` → `--shadow-float` (règle sans doute morte). Preuve (`capturer-lots.cjs 3`, `comparaison-lot3.json`) :
+18 écrans (Tâches, Semaine et Mois avec « Tâches et contrôles » ouvert, Production intégrée au cockpit `?embed=1` sur un plan
+fictif, la revue du soir à quatre écrans) ; 9 identiques à l'octet, dont les deux écrans des filtres `.tj-f` (rendu inchangé,
+décision 27). Changent : le survol du fil (1 / 255), le tiroir des écarts (3 à 5 / 255), les tableaux de Production (6 / 255),
+le bouton de la revue (4 / 255) ; sous la revue, le voile (30 / 255 : ΔE 9,4, décidé par Sam) — le voile remis à l'ancienne
+valeur, le bilan est identique à l'octet et les trois autres ne diffèrent que de leurs b (4 / 255). **Pour Sam,
+`planche-lot3.png`** : 27 valeurs à ΔE > 2 laissées en dur — le rouge de la revue `#C0182B` ×8 → `--stop` (7,6 ; rôle des
+tâches pas faites) et ×1 → `--danger` (4,8, le message d'erreur), son filet à 18 % (3,9), `#fbe9eb` → `--stop-soft` (3,5),
+`#c9bfb2` → `--faint` (4,1), `#F8E3E5` ×2 → `--stop-soft` (2,8), `#d9d1c6` → `--line` (3,7), le fond de la loupe
+`rgba(22,18,14,.94)` → l'encre à 94 % (2,5 à 2,8), `#0d0b09` → `--ink` (4), `#e8eef8` → `--chart-goal-soft` (3),
+`#FBE3E6` → `--stop-soft` (3,3), `#f6faf7` → `--table-head` (2,8), `#b9ad9f` → `--faint` (3,1), `#ddd3c6` ×2 → `--line`
+(3,8, règles sans doute mortes), et quatre couleurs d'identification des cuissons (`#f1e4d2`, `#fdebd8`, `#5c5247` ×2 :
+gardées, recommandé) ; à part, le vert de la revue `#2D7A3E` ×7 (classe d, ΔE 5,1 de `--green`). Trois b à ΔE ≤ 2 ne sont pas
+codés, leur jeton n'ayant pas le rôle : `#ead3d7` (`--chart-prev`, 0,6), `#e2eef7` (`--chart-goal-soft`, 0,9), `#e7e3de`
+(`--line`, 1,6, identification d'une cuisson). Les d (checklists, cuissons, gravités, vert et orange de la revue, l'ombre du
+cadre de la revue, l'ombre du titre sur photo) sont notés dans `PERMISES` avec leur raison. Les survols et la loupe au
+téléphone ne sont pas capturés (le téléphone est au lot 5). **Reste** : les réponses de Sam sur les planches des lots 2
+et 3 ; les lots 4 (Opérationnel, avec `--canal-web`) et 5 (le téléphone) ; les autres `.fi-voile` ; les règles `.cqf-x`,
+`.cqf-d`, `.cqf-c`, `.cqf-fl` qu'aucun script n'écrit, à retirer plutôt.
 `releve.json` reste l'état de l'étude (avant les lots).
 
 **Décision de Sam du 05/12/2026 devant la planche : « ok vas-y, je te confie ».** Les quatre recommandations sont prises :

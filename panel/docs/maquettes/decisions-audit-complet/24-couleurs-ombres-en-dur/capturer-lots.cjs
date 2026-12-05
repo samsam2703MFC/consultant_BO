@@ -4,11 +4,15 @@
  *   lot 1 : 0 point différent attendu partout, sauf sous les deux voiles (#db-pd, #db-pmc), passés à --veil.
  *   lot 2 : les b à ΔE ≤ 2 et l'ombre de l'étiquette d'un agent changent un peu ; la planche du lot (planche-lot2.png)
  *           montre les b agrandis et, à part, ceux à ΔE > 2 laissés pour Sam avec leur jeton proposé.
+ *   lot 3 : Tâches et contrôles, Production, Revue du soir ; de même (planche-lot3.png). Sous la revue du soir, le voile
+ *           passe à --veil : l'après, le voile remis à son ancienne valeur, doit égaler l'avant. Production : l'écran
+ *           intégré au cockpit (?embed=1), un plan fictif servi par la route /production/plan (planProduction, plus bas).
+ *           La revue : l'état de la fausse API du tournage (mocks/11_barre_soir.js), posé avant d'ouvrir.
  * Données : la fausse API du tournage (panel/tools/videos/mock.js, « Magasin démo », 19/11/2026), plus, pour l'Assistant,
  * une équipe d'agents fictive (six humeurs) et un budget bas. Rien ne sort de 127.0.0.1.
  *   $SCR/outils/demarrer.sh <arbre> <nom> <port banc> <port site>
- *   AVANT=<commit> SITE=http://127.0.0.1:8780 OUT=<dossier des captures> node …/capturer-lots.cjs 1|2
- * Écrit comparaison-lot<N>.json à côté de lui (et planche-lot2.png pour le lot 2) ; les captures vont dans OUT. */
+ *   AVANT=<commit> SITE=http://127.0.0.1:8780 OUT=<dossier des captures> node …/capturer-lots.cjs 1|2|3
+ * Écrit comparaison-lot<N>.json à côté de lui (et planche-lot<N>.png pour les lots 2 et 3) ; les captures vont dans OUT. */
 'use strict';
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), { execFileSync } = require('child_process');
@@ -16,7 +20,7 @@ const { RACINE } = require('./relever.cjs');
 const { regles, deltaE } = require('./css.cjs');
 const mock = require(path.join(RACINE, 'panel/tools/videos/mock.js'));
 const LOT = process.argv[2], SITE = process.env.SITE || 'http://127.0.0.1:8780', AVANT = process.env.AVANT, OUT = process.env.OUT;
-if (!/^[12]$/.test(LOT) || !AVANT || !OUT) { throw new Error('usage : AVANT=<commit> OUT=<dossier> node capturer-lots.cjs 1|2'); }
+if (!/^[123]$/.test(LOT) || !AVANT || !OUT) { throw new Error('usage : AVANT=<commit> OUT=<dossier> node capturer-lots.cjs 1|2|3'); }
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(SITE)) { throw new Error('le site sur 127.0.0.1'); }
 fs.mkdirSync(OUT, { recursive: true });
 const DASH = 'panel/public/dashboard/dashboard.css', GLOBAL = 'shared/public/assets/ds/global.css';
@@ -60,19 +64,88 @@ const ECRANS = {
     { nom: 'reclamations', vue: 'reclamation' },
     { nom: 'reclamations-hors', vue: 'reclamation', gestes: async p => { const b = await p.$('[data-rcong="hors"], .rc-ong [data-v="hors"]'); if (b) { await b.click(); } } },
   ],
+  3: [
+    { nom: 'taches', vue: 'taches', attendre: '.tj-cl' },
+    { nom: 'taches-checklists', vue: 'taches', attendre: '.tj-cl', gestes: async p => { await p.click('[data-tjcl="1.1.01 · Ouverture du comptoir"]'); await p.waitForTimeout(500); await p.click('[data-tjcl="2.1.01 · Cuisson du matin"]'); await p.waitForSelector('.tj-cl.open .tj-t'); } },
+    { nom: 'taches-filtre', vue: 'taches', attendre: '.tj-cl', gestes: async p => { await p.click('.tj-filtres [data-tjf="partie"]'); } },
+    { nom: 'taches-mardi', vue: 'taches', attendre: '.tj-cl', gestes: async p => { await p.click('[data-tjjour="2026-11-17"]'); await p.waitForTimeout(1800); } },
+    { nom: 'taches-loupe', vue: 'taches', attendre: '.tj-cl', fenetre: true, gestes: async p => { await p.click('[data-tjcl="2.1.01 · Cuisson du matin"]'); await p.waitForSelector('.tj-ph[data-cqvoir="9003"]'); await p.click('.tj-ph[data-cqvoir="9003"]'); await p.waitForSelector('.db-cql .fi'); } },
+    { nom: 'operationnel', vue: 'ops', attendre: '.cqk-c' },
+    { nom: 'semaine-taches', vue: 'semaine', ls: { dbQbPlus: '{"taches":true}' }, attendre: '.db-taches .db-bt' },
+    { nom: 'semaine-taches-detail', vue: 'semaine', ls: { dbQbPlus: '{"taches":true}' }, attendre: '.db-taches .fil', gestes: async p => { await p.click('.db-taches .fil'); await p.waitForSelector('.db-tdrop'); } },
+    { nom: 'semaine-nc', vue: 'semaine', ls: { dbQbPlus: '{"taches":true}' }, attendre: '.db-ncbar:not(.mu)', gestes: async p => { await p.click('.db-ncbar'); await p.waitForSelector('.db-ncdl'); const l = await p.$('.db-ncl'); if (l) { await l.click(); } } },
+    { nom: 'mois-nc', vue: 'mois', ls: { dbQbPlus: '{"taches":true}' }, attendre: '.db-ncbar:not(.mu)', gestes: async p => { await p.click('.db-ncbar'); await p.waitForSelector('.db-ncdl'); } },
+    { nom: 'production-plan', vue: 'production', q: '&embed=1', production: true, attendre: '.pp-cuis' },
+    { nom: 'production-suivi', vue: 'production', q: '&embed=1&onglet=suivi', production: true, attendre: '.pp-alerte' },
+    { nom: 'production-params', vue: 'production', q: '&embed=1&onglet=params', production: true, attendre: '.pp-cuis-ed' },
+    // Sous 1 024 px, sans le rail : la barre du haut porte le bouton de la revue, sombre quand elle est en cours.
+    { nom: 'revue-bouton', vue: 'ops', largeur: 1000, revue: { par: 'Thomas D.', statut: 'encours', reponses: {} }, attendre: '.rv-btn.vif' },
+    { nom: 'revue-qui', vue: 'ops', fenetre: true, revue: null, gestes: async p => { await rvOuvrir(p); await p.click('#rv [data-rvpar="Thomas D."]'); } },
+    { nom: 'revue-checklist', vue: 'ops', fenetre: true, revue: 'reprise', gestes: async p => { await rvOuvrir(p); await p.click('#rv [data-rvsuivant]'); await p.waitForSelector('#rv .rv-pf'); } },
+    { nom: 'revue-point', vue: 'ops', fenetre: true, revue: 'reprise', gestes: async p => { await rvOuvrir(p); await rvJusqua(p, '.rv-ok'); } },
+    { nom: 'revue-bilan', vue: 'ops', fenetre: true, revue: 'cloturee', gestes: async p => { await rvOuvrir(p); await p.waitForSelector('#rv .rv-sc4'); } },
+  ],
 };
+/* La revue du soir : l'ouvrir, puis avancer jusqu'à l'écran voulu en redonnant la réponse déjà donnée (comme
+ * panel/tools/videos/scenarios/barre.js, soirJusqua). */
+async function rvOuvrir(p) { await p.click('#dash [data-rvouvrir]'); await p.waitForSelector('#rv .rv-tel'); await p.waitForTimeout(600); }
+async function rvJusqua(p, sel) {
+  for (let i = 0; i < 14; i++) {
+    if (await p.$('#rv ' + sel)) { return; }
+    const suiv = await p.$('#rv [data-rvsuivant]'); if (suiv) { await suiv.click(); await p.waitForTimeout(500); continue; }
+    const on = await p.$('#rv .rv-chip.on:not([data-rvpar])'); if (on) { await on.click(); await p.waitForTimeout(900); continue; }
+    throw new Error('revue du soir : écran sans réponse donnée, avant ' + sel);
+  }
+}
+/** Le plan de production d'un jeudi, fictif (forme de GET /production/plan, panel/src/production_plan.php) : six cuissons
+ *  (les six couleurs d'identification), des sections à plusieurs catégories (en-tête, sous-total, total), les commandes,
+ *  le suivi de l'après-midi avec ses quatre verdicts. */
+function planProduction() {
+  const H = (pic, k) => { const h = {}; for (let x = 5; x <= 19; x++) { h[x] = Math.max(0, Math.round(k * Math.exp(-Math.pow(x - pic, 2) / 6))); } return h; };
+  const CU = [['c1', 'Ouverture', '06:30', '10:00', 40, 1], ['c2', 'Matinée', '10:00', '12:00', 20, 2], ['c3', 'Midi', '12:00', '14:00', 15, 3],
+    ['c4', 'Après-midi', '14:00', '16:30', 12, 4], ['c5', 'Goûter', '16:30', '18:00', 8, 5], ['c6', 'Soir', '18:00', '19:00', 5, null]];
+  const four = de => { const [h, m] = de.split(':').map(Number), t = h * 60 + m - 45; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+  const L = (nom, cat, groupe, pic, prevJ, part, cmd, ws, plaque, prix) => { const prevu = Math.round(prevJ * part / 100 * 1.1), sortie = prevu + cmd + ws, pl = plaque ? Math.ceil(sortie / plaque) : null;
+    return { nom, cat, groupe, h: H(pic, prevJ / 4), zone: ['06:30', '10:00'], fenetre: Math.round(prevJ * part / 100), prevJ, part, prevu, cmd, ws, stock: 0, sortie, fait: null, plaques: pl, plaque, ca: prix == null ? null : sortie * prix }; };
+  const lignes = [L('Croissant', 'Viennoiseries', 'Boulangerie', 8, 96, 45, 6, 2, 12, 1.3), L('Pain au chocolat', 'Viennoiseries', 'Boulangerie', 8, 84, 45, 0, 4, 12, 1.5),
+    L('Baguette tradition', 'Pains', 'Boulangerie', 11, 70, 40, 4, 0, 10, 1.4), L('Pain gris', 'Pains', 'Boulangerie', 11, 22, 40, 0, 0, null, 3.2),
+    L('Éclair au café', 'Pâtisseries', 'Pâtisserie', 15, 18, 30, 0, 0, null, 3.9), L('Tarte aux pommes', 'Pâtisseries', 'Pâtisserie', 15, 9, 30, 2, 0, null, null)];
+  const tot = (ls, i) => ({ pieces: ls.reduce((a, l) => a + l.sortie, 0) * (i ? 0.4 : 1) | 0, plaques: ls.reduce((a, l) => a + (l.plaques || 0), 0), ca: ls.reduce((a, l) => a + (l.ca || 0), 0), categories: 4, cmd: 12, ws: 6, prevu: ls.reduce((a, l) => a + l.prevu, 0), stock: 0, sansPrix: 1 });
+  const plan = CU.map(([id, nom, de, a, pct, dp], i) => ({ id, k: i + 1, nom, four: four(de), de, a, pct, panel: dp != null, lignes, total: tot(lignes, i) }));
+  const S = (nom, cat, verdict, vendu, besoin, stock, couverture, plaques, aEnfourner, ecart) => ({ nom, cat, verdict, h: H(10, 20), plaque: plaques ? 12 : null, limite: verdict === 'tard' ? '14:00' : '17:00', produit: 60, vendu, jete: verdict === 'trop' ? 2 : 0, prevuMaintenant: vendu - 3, ecart, stock, besoin, jusqua: '16:30', plan: 24, couverture, plaques, aEnfourner });
+  return {
+    shop: 4, date: '2026-11-19', jourSemaine: 4, commandesLues: true,
+    base: { lus: ['2026-10-29', '2026-11-05', '2026-11-12'], jours: ['2026-10-22', '2026-10-29', '2026-11-05', '2026-11-12'], manquants: [], semaines: 4, piecesParJour: 420, fermes: ['2026-10-22'] },
+    params: { enregistre: true, cuissons: CU.map(([id, nom, de, a, pct, dp]) => ({ id, nom, pct, de, a, daypart: dp })), regles: { semaines: 4, securite: 10, minPlaques: 1, commandes: true, webshop: true, seuilRecuisson: 60, seuilTrop: 140, avance: 45 } },
+    dayparts: [1, 2, 3, 4, 5].map(i => ({ id: i, nom: CU[i - 1][1], de: CU[i - 1][2], a: CU[i - 1][3] })),
+    categories: [['vien', 'Viennoiseries', 'Boulangerie', 180, ['c1', 'c2']], ['pain', 'Pains', 'Boulangerie', 92, ['c1', 'c3']], ['pat', 'Pâtisseries', 'Pâtisserie', 27, ['c3', 'c4']]]
+      .map(([cle, nom, groupe, parJour, cuissons]) => ({ cle, nom, groupe, parJour, cuissons, plaque: cle === 'pat' ? null : 12, limite: '16:00', catId: cle, auto: false, ventesParCuisson: { c1: 45, c2: 20, c3: 15, c4: 12, c5: 5, c6: 3 } })),
+    plan, faits: { c1: true },
+    commandes: [{ heure: '09:30', canal: 'cc', lignes: [{ q: 6, nom: 'Croissant' }], montant: 7.8, cuissons: ['c1'] }, { heure: '11:15', canal: 'liv', lignes: [{ q: 4, nom: 'Baguette tradition' }], montant: 5.6, cuissons: ['c2'] },
+      { heure: '12:30', canal: 'pro', lignes: [{ q: 2, nom: 'Tarte aux pommes' }], montant: 31, cuissons: ['c3'] }, { heure: '15:00', canal: 'cc', sansDetail: true, montant: 18.5, cuissons: ['c4'] }],
+    suivi: { maintenant: '15:40', ventesLues: true, cuisson: { id: 'c4', nom: 'Après-midi', four: '13:15' }, total: { ecart: -6, plaques: 3, aEnfourner: 36, plan: 30, planPlaques: 3, ca: 49 },
+      lignes: [S('Croissant', 'Viennoiseries', 'recuire', 41, 30, 8, 27, 2, 24, -12), S('Pain au chocolat', 'Viennoiseries', 'tient', 33, 20, 18, 90, 0, 0, 3),
+        S('Éclair au café', 'Pâtisseries', 'trop', 6, 5, 9, 180, 0, 0, 14), S('Tarte aux pommes', 'Pâtisseries', 'tard', 4, 3, 1, 33, 0, 0, null)] },
+  };
+}
 
 async function ouvrir(b, cote, ecran, extra) {
-  const { ctx } = await mock.nouveauContexte(b, { viewport: { width: 1280, height: 900 }, dsf: 2, ctx: { serviceWorkers: 'block' } });
-  await ctx.addInitScript(() => { localStorage.setItem('db.tutoVu', '1'); });
+  const { ctx } = await mock.nouveauContexte(b, { viewport: { width: ecran.largeur || 1280, height: 900 }, dsf: 2, ctx: { serviceWorkers: 'block' } });
+  await ctx.addInitScript(ls => { localStorage.setItem('db.tutoVu', '1'); Object.entries(ls).forEach(([k, v]) => localStorage.setItem(k, v)); }, ecran.ls || {});
   await ctx.route('**/*', r => { const u = r.request().url(); return /^http:\/\/127\.0\.0\.1[:/]/.test(u) || /^(data|blob|about):/.test(u) ? r.fallback() : r.abort(); });
   await ctx.route('**/api/cockpit/assistant/magasin/equipe*', r => r.fulfill({ json: EQUIPE }));
+  if (ecran.production) { await ctx.route('**/api/cockpit/production/plan?*', r => r.fulfill({ json: planProduction() })); }
   if (extra && extra.budgetBas) { await ctx.route('**/api/cockpit/assistant/magasin/budget*', r => r.fulfill({ json: { lu: true, mois: '2026-11', moisNom: 'novembre', budget: 500, depense: 430, reste: 70, pct: 86, epuise: false, revient: '1ᵉʳ décembre', detail: { questions: 180, textes: 120, pub: 130 } } })); }
   const F = (extra && extra.feuilles) || FEUILLES[cote], servi = {};
   await ctx.route('**/dashboard/dashboard.css*', async r => { const rep = await r.fetch(); servi.dash = true; return r.fulfill({ response: rep, body: F.dash }); });
   await ctx.route('**/assets/ds/global.css*', async r => { const rep = await r.fetch(); servi.global = true; return r.fulfill({ response: rep, body: F.global }); });
   const p = await ctx.newPage(); p.err = []; p.on('pageerror', e => p.err.push(e.message));
-  await p.goto(`${SITE}/dashboard/?shop=${mock.DEMO.shop}&vue=${ecran.vue}&date=${mock.DEMO.date}`, { waitUntil: 'networkidle' });
+  if (ecran.revue !== undefined) {   // l'instance que mock.js vient de charger (son état), requise après la création du contexte
+    const soir = require(path.join(RACINE, 'panel/tools/videos/mocks/11_barre_soir.js'));
+    const R = ecran.revue === 'reprise' ? { par: 'Thomas D.', statut: 'encours', reponses: soir.REPONSES } : ecran.revue === 'cloturee' ? { par: 'Julie M.', statut: 'cloturee', reponses: soir.REPONSES } : ecran.revue;
+    soir('POST', '/__film/soir', null, { revue: R }); await soir.prioritaires(p);
+  }
+  await p.goto(`${SITE}/dashboard/?shop=${mock.DEMO.shop}&vue=${ecran.vue}&date=${mock.DEMO.date}${ecran.q || ''}`, { waitUntil: 'networkidle' });
   if (ecran.attendre) { await p.waitForSelector(ecran.attendre, { timeout: 60000 }); }
   await p.addStyleTag({ content: '.tu-annonce { display: none !important; } *, *::before, *::after { transition: none !important; animation: none !important; caret-color: transparent !important; }' });
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(900);
@@ -113,7 +186,8 @@ const touches = (p, sels) => p.evaluate(L => L.map(s => { if (s === ':root') { r
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const C = changees(), sels = [...new Set(C.map(c => c.selecteur))], vus = {}, res = [], err = [];
-  for (const e of ECRANS[LOT]) {
+  const SEUL = process.env.SEUL ? process.env.SEUL.split(',') : null;   // SEUL=taches,revue-bilan : ces écrans seulement (essai)
+  for (const e of ECRANS[LOT].filter(x => !SEUL || SEUL.includes(x.nom))) {
     for (const cote of ['avant', 'apres']) {
       const p = await ouvrir(b, cote, e); await capturer(p, `${e.nom}-${cote}.png`, e);
       if (cote === 'apres') { (await touches(p, sels)).forEach((n, i) => { vus[sels[i]] = Math.max(vus[sels[i]] || 0, n); }); }
@@ -127,6 +201,13 @@ const touches = (p, sels) => p.evaluate(L => L.map(s => { if (s === ':root') { r
       d.sans_le_voile = await comparer(b, `${e.nom}-avant.png`, `${e.nom}-apres-sans-voile.png`);
       console.log('  (le voile remis à rgba(34,30,26,.48) :', d.sans_le_voile.octets_identiques ? 'identiques à l’octet)' : d.sans_le_voile.points + ' points diffèrent)');
     }
+    // Lot 3 : sous la revue du soir, de même, le voile seul change (.rv-fond, rgba(30,25,20,.55) → --veil).
+    if (LOT === '3' && e.fenetre && /^revue/.test(e.nom)) {
+      const sansVoile = { dash: FEUILLES.apres.dash.replace(/(\.rv-fond\{[^}]*background:)var\(--veil\)/, '$1rgba(30,25,20,.55)'), global: FEUILLES.apres.global };
+      const p = await ouvrir(b, 'apres', e, { feuilles: sansVoile }); await capturer(p, `${e.nom}-apres-sans-voile.png`, e); await p.context().close();
+      d.sans_le_voile = await comparer(b, `${e.nom}-avant.png`, `${e.nom}-apres-sans-voile.png`);
+      console.log('  (le voile remis à rgba(30,25,20,.55) :', d.sans_le_voile.octets_identiques ? 'identiques à l’octet)' : d.sans_le_voile.points + ' points diffèrent, ' + d.sans_le_voile.ecart_max_canal + ' / 255 au plus)');
+    }
     res.push(Object.assign({ ecran: e.nom, vue: e.vue }, d));
     console.log(e.nom.padEnd(24), d.octets_identiques ? 'identiques à l’octet' : `${d.points} points diffèrent sur ${d.total} (écart d’un canal : ${d.ecart_max_canal} / 255 au plus ; zone ${JSON.stringify(d.zone)})`);
   }
@@ -134,6 +215,8 @@ const touches = (p, sels) => p.evaluate(L => L.map(s => { if (s === ':root') { r
     declarations_changees: C.length, ecrans: res,
     regles_touchees: sels.map(s => ({ selecteur: s, elements_a_l_ecran: vus[s] || 0 })), erreurs_de_page: err };
   if (LOT === '2') { sortie.planche = await planche(b); }
+  if (LOT === '3' && !SEUL) { sortie.planche = await planche3(b); }
+  if (SEUL) { console.log('essai (SEUL) : comparaison-lot' + LOT + '.json pas écrit ;', err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page'); await b.close(); return; }
   fs.writeFileSync(path.join(__dirname, `comparaison-lot${LOT}.json`), JSON.stringify(sortie, null, 1) + '\n');
   console.log(`règles changées à l’écran : ${sels.filter(s => vus[s] > 0).length} sur ${sels.length}`);
   console.log(err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page');
@@ -170,9 +253,11 @@ async function decouper(b, f, sortie, boite) {
   fs.writeFileSync(path.join(OUT, sortie), Buffer.from(data.split(',')[1], 'base64')); await ctx.close();
 }
 async function boiteDe(b, e, cote) {
-  const p = await ouvrir(b, cote, ECRANS[2].find(x => x.nom === e.nom));
-  const r = await p.evaluate(([s, s2, m]) => { const a = document.querySelector(s).getBoundingClientRect(), z = s2 ? document.querySelector(s2).getBoundingClientRect() : a;
-    return { x: Math.max(0, Math.round(a.left + scrollX) - m), y: Math.max(0, Math.round(a.top + scrollY) - m), width: Math.round(Math.max(a.right, z.right) - a.left) + 2 * m, height: Math.round(z.bottom - a.top) + 2 * m }; }, [e.zone, e.zoneBas || null, e.marge || 6]);
+  const p = await ouvrir(b, cote, ECRANS[LOT].find(x => x.nom === e.nom));
+  if (e.clip) { await p.screenshot({ path: path.join(OUT, `planche-${e.nom}-${cote}.png`), clip: e.clip }); await p.context().close(); return; }
+  await p.$eval(e.zone, el => el.scrollIntoView({ block: 'center' }));
+  const r = await p.evaluate(([s, s2, m, lm]) => { const a = document.querySelector(s).getBoundingClientRect(), z = s2 ? document.querySelector(s2).getBoundingClientRect() : a;
+    return { x: Math.max(0, Math.round(a.left + scrollX) - m), y: Math.max(0, Math.round(a.top + scrollY) - m), width: Math.min(lm, Math.round(Math.max(a.right, z.right) - a.left) + 2 * m), height: Math.round(z.bottom - a.top) + 2 * m }; }, [e.zone, e.zoneBas || null, e.marge || 6, e.largeurMax || 1e5]);
   await p.screenshot({ path: path.join(OUT, `planche-${e.nom}-${cote}.png`), clip: r, fullPage: true }); await p.context().close();
 }
 async function planche(b) {
@@ -217,4 +302,106 @@ async function planche(b) {
   console.log('✓ planche-lot2.png');
   return { codes_agrandis: CODES.map(e => ({ ou: e.titre, valeurs: e.lignes.map(l => ({ role: l[0], avant: l[1], apres: 'var(' + l[2] + ')', deltaE: +deltaE(hex(l[1]), hex(l[3])).toFixed(1) })) })),
     laisses_pour_sam: LAISSES.map(l => ({ selecteur: l.sel, propriete: l.prop, valeur: l.v, propose: l.compose ? l.j : 'var(' + l.j + ')', deltaE: +l.dE.toFixed(1), ou: l.ou, note: l.note, capture: !!l.nom })) };
+}
+
+/* ---- La planche du lot 3 ------------------------------------------------------------------------------------------ */
+/** Les b à ΔE ≤ 2 codés (et le voile, décidé par Sam), agrandis : où, la zone de l'écran, les valeurs. */
+const CODES3 = [
+  { nom: 'production-plan', titre: 'Production : les lignes de section, de sous-total, de total', zone: '.pp-tab tr.sec', zoneBas: '.pp-tab tr.sts', marge: 2, largeurMax: 470,
+    lignes: [['en-tête de section', '#efe7dc', '--chip', '#EDE7DE'], ['sous-total', '#faf7f3', '--paper', '#faf7f2'], ['total de section', '#f3ece3', '--chip', '#EDE7DE']] },
+  { nom: 'semaine-nc', titre: 'Tâches et contrôles : le tiroir des non-conformités', zone: '.db-ncdl', marge: 4, largeurMax: 560,
+    lignes: [['filet entre les lignes', 'rgba(34,34,34,.07)', '--row-line', 'rgba(34,34,34,.06)'], ['liseré d’une photo', 'rgba(0,0,0,.18)', 'l’encre à 18 %', 'rgba(28,26,23,.18)']] },
+  { nom: 'revue-checklist', titre: 'Revue du soir : l’avancement, ma réponse', zone: '.rv-prog', zoneBas: '.rv-rep', marge: 10,
+    lignes: [['piste de l’avancement', '#ece5da', '--chip', '#EDE7DE'], ['bulle « moi », réponse choisie', '#1f1b17', '--ink', '#1c1a17']] },
+  { nom: 'revue-bouton', titre: 'Le bouton de la revue en cours (barre du haut, sans le rail)', zone: '.rv-btn.vif', marge: 8,
+    lignes: [['fond et bord', '#1f1b17', '--ink', '#1c1a17']] },
+  { nom: 'revue-qui', titre: 'Le voile sous la revue (décidé : le voile du design system)', clip: { x: 230, y: 120, width: 260, height: 170 },
+    lignes: [['voile', 'rgba(30,25,20,.55)', '--veil', 'rgba(24,18,20,.42)']] },
+];
+/** Les b à ΔE > 2 laissés : la valeur, le jeton proposé (var ou valeur), l'écart, où ; `regles` : ce qui est servi à la page pour
+ *  la capture « proposé » (rien n'est écrit) ; `ecran` : le nom de l'écran du lot et la zone. */
+const ROUGES = ['.rv-bul b.ko', '.rv-pf .h', '.rv-mini b', '.rv-sc4 .e-ko b', '.rv-cl.e-ko .rv-ct small', '.rv-t.e-ko small'];
+const LAISSES3 = [
+  { v: '#C0182B', fois: 8, j: '--stop', jv: '#A32014', ou: 'Revue du soir : le rouge d’une tâche pas faite (texte, rond, bord)', note: 'le rouge des tâches pas faites est --stop ailleurs (Tâches) ; --danger (ΔE 4,8) est le rouge d’une erreur',
+    regles: ROUGES.map(x => x + '{color:var(--stop)}').concat(['.rv-rd.e-ko{background:var(--stop)}', '.rv-t.e-ko{border-color:var(--stop)}', '.rv-clt li{border-top-color:rgba(163,32,20,.18)}']),
+    ecran: { nom: 'revue-bilan', zone: '.rv-zc' } },
+  { v: 'rgba(192,24,43,.18)', compose: [[192, 24, 43], [163, 32, 20], 0.18], j: 'rgba(163, 32, 20, 0.18)', ou: 'Revue du soir : le filet d’une tâche pas faite (dans la même capture)' },
+  { v: '#fbe9eb', j: '--stop-soft', jv: '#F7E0DC', ou: 'Revue du soir : le fond d’un message d’erreur (pas à l’écran du banc)' },
+  { v: '#C0182B', j: '--danger', jv: '#b3261e', ou: 'Revue du soir : le texte d’un message d’erreur (pas à l’écran du banc)' },
+  { v: '#c9bfb2', j: '--faint', jv: '#B8B2A8', ou: 'Revue du soir : les trois points d’attente (pas à l’écran du banc)' },
+  { v: '#F8E3E5', fois: 2, j: '--stop-soft', jv: '#F7E0DC', ou: 'Production : « Recuire », un message d’échec', regles: ['.pp-tag.ko{background:var(--stop-soft)}'], ecran: { nom: 'production-suivi', zone: 'tr:has(.pp-tag.ko) td:last-child', marge: 8 } },
+  { v: '#d9d1c6', j: '--line', jv: '#e6e0d8', ou: 'Production : les barres de la prévision heure par heure', note: 'le jeton des filets pour une barre ; --chip est à ΔE 5', regles: ['.pp-spark i{background:var(--line)}'], ecran: { nom: 'production-plan', zone: '.pp-tab tr:not(.sec):not(.grp):not(.stc) .pp-spark', marge: 10 } },
+  { v: 'rgba(22,18,14,.94)', compose: [[22, 18, 14], [28, 26, 23], 0.94], j: 'rgba(28, 26, 23, 0.94)', ou: 'Tâches : le fond de la loupe d’une photo', regles: ['.db-cql{background:rgba(28,26,23,.94)}'], ecran: { nom: 'taches-loupe', zone: '.db-cql .hd', marge: 16 } },
+  { v: '#0d0b09', j: '--ink', jv: '#1c1a17', ou: 'Tâches : la loupe au téléphone (pas à l’écran du banc)' },
+  { v: '#e8eef8', j: '--chart-goal-soft', jv: '#DEEAF3', ou: 'Tâches : l’état « contrôlé » d’un écart (pas à l’écran du banc)', note: 'la même valeur qu’au lot 2 ; jeton d’identification' },
+  { v: '#FBE3E6', j: '--stop-soft', jv: '#F7E0DC', ou: 'Tâches : la gravité « majeure » (pas à l’écran du banc)' },
+  { v: '#f6faf7', j: '--table-head', jv: '#FBF9F5', ou: 'Tâches : le bandeau « tout est repris » (pas à l’écran du banc)' },
+  { v: '#b9ad9f', j: '--faint', jv: '#B8B2A8', ou: 'Tâches : le pointillé d’une photo facultative (pas à l’écran du banc)' },
+  { v: '#ddd3c6', fois: 2, j: '--line', jv: '#e6e0d8', ou: 'Tâches : la frise des contrôles', note: 'aucun script n’écrit .cqf-x ni .cqf-d : règles sans doute mortes, à retirer plutôt' },
+  { v: '#f1e4d2', j: '--prize-soft', jv: '#F6E7CE', ou: 'Production : l’étiquette de la cuisson 1', note: 'une couleur d’identification des cuissons : gardée, recommandé' },
+  { v: '#fdebd8', j: '--prize-soft', jv: '#F6E7CE', ou: 'Production : l’étiquette de la cuisson 2', note: 'identification, gardée' },
+  { v: '#5c5247', fois: 2, j: '--muted-2', jv: '#5c5852', ou: 'Production : le bord et le texte de la cuisson 4', note: 'identification, gardée' },
+];
+/** Aussi à voir : un vert sans jeton, du même rôle que --green (classe d). */
+const VERTS = { v: '#2D7A3E', fois: 7, j: '--green', jv: '#3f7a52', ou: 'Revue du soir : le vert d’une tâche faite (texte, rond, bord) et son fond à 12 % (→ --green-soft, ΔE 1,4)',
+  regles: ['.rv-bul b.ok,.rv-sc4 .e-ok b,.rv-ok>span,.rv-fin .rv-v{color:var(--green)}', '.rv-rd{background:var(--green)}', '.rv-t{border-color:var(--green)}', '.rv-ok>span{background:var(--green-soft)}'],
+  ecran: { nom: 'revue-bilan', zone: '.rv-zc' } };
+/** Les b à ΔE ≤ 2 non codés : le jeton le plus proche n'a pas le rôle. */
+const ROLES = [['#ead3d7', '--chart-prev', 0.6, 'Tâches : le bord de la pastille « non faite »', 'jeton réservé aux graphiques', '#EBD3D8'],
+  ['#e2eef7', '--chart-goal-soft', 0.9, 'Production : l’étiquette de la cuisson 3', 'identification d’une cuisson', '#DEEAF3'],
+  ['#e7e3de', '--line', 1.6, 'Production : l’étiquette de la cuisson 4', 'identification d’une cuisson ; le jeton des filets pour un fond', '#e6e0d8']];
+const rgbaDe = t => { const n = t.match(/[\d.]+/g).map(Number); return n; };
+const surBlanc = t => { if (t[0] === '#') { return hex(t); } const [r, g, bb, a] = rgbaDe(t); return [r, g, bb].map(v => Math.round(a * v + (1 - a) * 255)).concat(1); };
+async function capturerLaisse(b, l, cote) {
+  const e = ECRANS[3].find(x => x.nom === l.ecran.nom);
+  const F = cote === 'avant' ? FEUILLES.apres : { dash: FEUILLES.apres.dash + '\n' + l.regles.join('\n') + '\n', global: FEUILLES.apres.global };
+  const p = await ouvrir(b, 'apres', e, { feuilles: F });
+  await p.$eval(l.ecran.zone, el => el.scrollIntoView({ block: 'center' }));
+  const r = await p.evaluate(([s, m]) => { const a = document.querySelector(s).getBoundingClientRect(); return { x: Math.max(0, Math.round(a.left) - m), y: Math.max(0, Math.round(a.top) - m), width: Math.round(a.width) + 2 * m, height: Math.round(a.height) + 2 * m }; }, [l.ecran.zone, l.ecran.marge || 6]);
+  await p.screenshot({ path: path.join(OUT, `${l.nom}-${cote}.png`), clip: r }); await p.context().close();
+}
+async function planche3(b) {
+  for (const e of CODES3) { for (const cote of ['avant', 'apres']) { await boiteDe(b, e, cote); } }
+  for (const l of LAISSES3.concat([VERTS])) {
+    l.dE = l.compose ? deltaE(l.compose[0].map(v => Math.round(l.compose[2] * v + (1 - l.compose[2]) * 255)).concat(1), l.compose[1].map(v => Math.round(l.compose[2] * v + (1 - l.compose[2]) * 255)).concat(1)) : deltaE(hex(l.v), hex(l.jv));
+    if (!l.ecran) { continue; }
+    l.nom = 'laisse3-' + l.ecran.nom + '-' + l.v.replace(/[^a-z0-9]+/gi, '');
+    for (const cote of ['avant', 'propose']) { await capturerLaisse(b, l, cote); }
+  }
+  const W = 560, pt = n => String(Math.round(n * 10) / 10).replace('.', ',');
+  const dEcode = l => deltaE(surBlanc(l[1]), surBlanc(l[3]));
+  const ligneCode = e => `<div class="r"><div class="c"><p class="t">Avant · ${esc(e.titre)}</p><img src="${img(`planche-${e.nom}-avant.png`)}">${e.lignes.map(l => `<p class="v"><i style="background:${l[1]}"></i><code>${esc(l[1])}</code> ${esc(l[0])}</p>`).join('')}</div>
+    <div class="c"><p class="t">Après · au jeton</p><img src="${img(`planche-${e.nom}-apres.png`)}">${e.lignes.map(l => `<p class="v"><i style="background:${l[3]}"></i><code>${esc(/^--/.test(l[2]) ? 'var(' + l[2] + ')' : l[2])}</code> ΔE ${pt(dEcode(l))}</p>`).join('')}</div></div>`;
+  const nomJ = l => /^--/.test(l.j) ? 'var(' + l.j + ')' : l.j;
+  const ligneLaisse = l => `<tr><td><div class="a"><i style="background:${l.v}"></i><i style="background:${l.jv || l.j}"></i></div></td><td><code>${esc(l.v)}</code>${l.fois ? ' ×' + l.fois : ''} → <code>${esc(nomJ(l))}</code></td><td>ΔE ${pt(l.dE)}</td><td>${esc(l.ou)}${l.note ? `<br><span class="n">${esc(l.note)}</span>` : ''}</td></tr>
+    ${l.nom ? `<tr><td colspan="4"><div class="r2"><div><p class="t">Aujourd’hui</p><img src="${img(l.nom + '-avant.png')}"></div><div><p class="t">Proposé</p><img src="${img(l.nom + '-propose.png')}"></div></div></td></tr>` : ''}`;
+  const n = LAISSES3.reduce((a, l) => a + (l.fois || 1), 0);
+  const html = `<!doctype html><meta charset="utf-8"><style>
+    body{margin:0;padding:24px 26px 28px;background:#efebe6;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2b2b2b;width:${W * 2 + 22}px}
+    h1{font-size:22px;margin:0 0 4px} h2{font-size:18px;margin:26px 0 4px} .q{color:#555;margin:0 0 16px}
+    .r{display:flex;gap:22px;margin-bottom:20px;align-items:flex-start} .c{flex:0 0 auto;width:${W}px}
+    .t{font-weight:650;font-size:15px;margin:0 0 6px} .v{margin:6px 0 0;font-size:14px} code{font:13px ui-monospace,Menlo,Consolas,monospace}
+    .c img{display:block;width:${W}px;border:1px solid #cfc8c0;border-radius:6px;background:#fff}
+    .v i{display:inline-block;width:40px;height:16px;vertical-align:-3px;margin-right:8px;border:1px solid #bbb}
+    table{border-collapse:collapse;width:100%;background:#fff;border-radius:6px} td{padding:8px 10px;vertical-align:middle;border-top:1px solid #e6e0d8;font-size:14px}
+    .a{width:150px;height:34px;display:flex} .a i{flex:1} .n{color:#777;font-size:13px}
+    .r2{display:flex;gap:22px} .r2>div{flex:1;min-width:0} .r2 img{display:block;max-width:100%;border:1px solid #cfc8c0;border-radius:6px}</style>
+    <h1>24 · Lot 3 : Tâches et contrôles, Production, Revue du soir</h1>
+    <p class="q">Codé : les couleurs égales à un jeton, les teintes du design system, les presque jetons à ΔE ≤ 2 (agrandis 2 fois, avant à gauche, après à droite) et le voile de la revue. À trancher : ${n} valeurs à ΔE > 2, laissées.</p>
+    ${CODES3.map(ligneCode).join('')}
+    <h2>À trancher : ${n} valeurs à ΔE > 2, laissées en dur</h2>
+    <p class="q">À gauche la valeur d’aujourd’hui, à droite le jeton proposé, sans filet entre les deux.</p>
+    <table>${LAISSES3.map(ligneLaisse).join('')}</table>
+    <h2>Aussi à voir : un vert sans jeton, du même rôle</h2>
+    <table>${ligneLaisse(VERTS)}</table>
+    <h2>Presque un jeton (ΔE ≤ 2), gardés : le jeton n’a pas le rôle</h2>
+    <table>${ROLES.map(([v, j, d, ou, pq, jv]) => `<tr><td><div class="a"><i style="background:${v}"></i><i style="background:${jv}"></i></div></td><td><code>${v}</code> ≈ <code>${j}</code></td><td>ΔE ${pt(d)}</td><td>${esc(ou)}<br><span class="n">${esc(pq)}</span></td></tr>`).join('')}</table>`;
+  const ctx = await b.newContext({ viewport: { width: W * 2 + 74, height: 400 }, deviceScaleFactor: 2 }); const p = await ctx.newPage();
+  await p.setContent(html); await p.waitForTimeout(300);
+  await p.screenshot({ path: path.join(__dirname, 'planche-lot3.png'), fullPage: true }); await ctx.close();
+  console.log('✓ planche-lot3.png');
+  return { codes_agrandis: CODES3.map(e => ({ ou: e.titre, valeurs: e.lignes.map(l => ({ role: l[0], avant: l[1], apres: /^--/.test(l[2]) ? 'var(' + l[2] + ')' : l[3], deltaE: +dEcode(l).toFixed(1) })) })),
+    laisses_pour_sam: LAISSES3.map(l => ({ valeur: l.v, fois: l.fois || 1, propose: nomJ(l), deltaE: +l.dE.toFixed(1), ou: l.ou, note: l.note, capture: !!l.nom })),
+    aussi_a_voir: { valeur: VERTS.v, fois: VERTS.fois, propose: nomJ(VERTS), deltaE: +VERTS.dE.toFixed(1), ou: VERTS.ou },
+    presque_jetons_gardes_pour_le_role: ROLES.map(([v, j, d, ou, pq]) => ({ valeur: v, jeton: j, deltaE: d, ou, pourquoi: pq })) };
 }

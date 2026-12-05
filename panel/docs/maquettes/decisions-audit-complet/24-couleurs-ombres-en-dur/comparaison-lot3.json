@@ -1,0 +1,626 @@
+{
+ "lot": 3,
+ "avant": "44ee51762",
+ "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19)",
+ "captures": "1280 × 900, échelle 2",
+ "declarations_changees": 37,
+ "ecrans": [
+  {
+   "ecran": "taches",
+   "vue": "taches",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "taches-checklists",
+   "vue": "taches",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "taches-filtre",
+   "vue": "taches",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "taches-mardi",
+   "vue": "taches",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "taches-loupe",
+   "vue": "taches",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "operationnel",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "semaine-taches",
+   "vue": "semaine",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "semaine-taches-detail",
+   "vue": "semaine",
+   "points": 105016,
+   "total": 11714560,
+   "ecart_max_canal": 1,
+   "zone": [
+    1808,
+    3980,
+    2489,
+    4163
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "semaine-nc",
+   "vue": "semaine",
+   "points": 16168,
+   "total": 12359680,
+   "ecart_max_canal": 5,
+   "zone": [
+    574,
+    4088,
+    2477,
+    4473
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "mois-nc",
+   "vue": "mois",
+   "points": 3808,
+   "total": 11274240,
+   "ecart_max_canal": 3,
+   "zone": [
+    574,
+    4048,
+    2477,
+    4049
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "production-plan",
+   "vue": "production",
+   "points": 1102233,
+   "total": 8576000,
+   "ecart_max_canal": 6,
+   "zone": [
+    10,
+    1330,
+    2549,
+    2373
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "production-suivi",
+   "vue": "production",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "production-params",
+   "vue": "production",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "revue-bouton",
+   "vue": "ops",
+   "points": 29749,
+   "total": 17688000,
+   "ecart_max_canal": 4,
+   "zone": [
+    1348,
+    36,
+    1763,
+    111
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "revue-qui",
+   "vue": "ops",
+   "points": 3248825,
+   "total": 4608000,
+   "ecart_max_canal": 30,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false,
+   "sans_le_voile": {
+    "points": 15533,
+    "total": 4608000,
+    "ecart_max_canal": 4,
+    "zone": [
+     896,
+     826,
+     1293,
+     903
+    ],
+    "octets_identiques": false
+   }
+  },
+  {
+   "ecran": "revue-checklist",
+   "vue": "ops",
+   "points": 3293722,
+   "total": 4608000,
+   "ecart_max_canal": 30,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false,
+   "sans_le_voile": {
+    "points": 60430,
+    "total": 4608000,
+    "ecart_max_canal": 4,
+    "zone": [
+     896,
+     238,
+     1663,
+     1035
+    ],
+    "octets_identiques": false
+   }
+  },
+  {
+   "ecran": "revue-point",
+   "vue": "ops",
+   "points": 3237232,
+   "total": 4608000,
+   "ecart_max_canal": 30,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false,
+   "sans_le_voile": {
+    "points": 3940,
+    "total": 4608000,
+    "ecart_max_canal": 4,
+    "zone": [
+     896,
+     238,
+     1663,
+     245
+    ],
+    "octets_identiques": false
+   }
+  },
+  {
+   "ecran": "revue-bilan",
+   "vue": "ops",
+   "points": 3233287,
+   "total": 4608000,
+   "ecart_max_canal": 30,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false,
+   "sans_le_voile": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  }
+ ],
+ "regles_touchees": [
+  {
+   "selecteur": ".db-taches .db-bt.ko",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-taches .fil:hover",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-tdrop .pl.b",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-ncbar",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-ncst.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-ncst.rec",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-ncph",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-ncl",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".db-ncd",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-ncgr",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-nct td",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pp-msg.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pp-cuis>.k6",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".pp-tag.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".pp-tab tr.sec td",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".pp-tab tr.stc td",
+   "elements_a_l_ecran": 33
+  },
+  {
+   "selecteur": ".pp-tab tr.sts td",
+   "elements_a_l_ecran": 22
+  },
+  {
+   "selecteur": ".tj-nc.bon",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".tj-f.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".tj-cl.open",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".tj-st.ok",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".tj-jm-nc.bon",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".rv-btn.vif",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".rv-fond",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".rv-tel",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": "button.rv-x:hover",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".rv-prog",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".rv-bul.moi",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".rv-chip:hover",
+   "elements_a_l_ecran": 7
+  },
+  {
+   "selecteur": ".rv-chip.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".cqf-c",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-fl",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqk-c",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".db-cqc.obl .db-cqph",
+   "elements_a_l_ecran": 6
+  }
+ ],
+ "erreurs_de_page": [],
+ "planche": {
+  "codes_agrandis": [
+   {
+    "ou": "Production : les lignes de section, de sous-total, de total",
+    "valeurs": [
+     {
+      "role": "en-tête de section",
+      "avant": "#efe7dc",
+      "apres": "var(--chip)",
+      "deltaE": 1.1
+     },
+     {
+      "role": "sous-total",
+      "avant": "#faf7f3",
+      "apres": "var(--paper)",
+      "deltaE": 0.5
+     },
+     {
+      "role": "total de section",
+      "avant": "#f3ece3",
+      "apres": "var(--chip)",
+      "deltaE": 1.2
+     }
+    ]
+   },
+   {
+    "ou": "Tâches et contrôles : le tiroir des non-conformités",
+    "valeurs": [
+     {
+      "role": "filet entre les lignes",
+      "avant": "rgba(34,34,34,.07)",
+      "apres": "var(--row-line)",
+      "deltaE": 0.4
+     },
+     {
+      "role": "liseré d’une photo",
+      "avant": "rgba(0,0,0,.18)",
+      "apres": "rgba(28,26,23,.18)",
+      "deltaE": 1.3
+     }
+    ]
+   },
+   {
+    "ou": "Revue du soir : l’avancement, ma réponse",
+    "valeurs": [
+     {
+      "role": "piste de l’avancement",
+      "avant": "#ece5da",
+      "apres": "var(--chip)",
+      "deltaE": 1
+     },
+     {
+      "role": "bulle « moi », réponse choisie",
+      "avant": "#1f1b17",
+      "apres": "var(--ink)",
+      "deltaE": 1.5
+     }
+    ]
+   },
+   {
+    "ou": "Le bouton de la revue en cours (barre du haut, sans le rail)",
+    "valeurs": [
+     {
+      "role": "fond et bord",
+      "avant": "#1f1b17",
+      "apres": "var(--ink)",
+      "deltaE": 1.5
+     }
+    ]
+   },
+   {
+    "ou": "Le voile sous la revue (décidé : le voile du design system)",
+    "valeurs": [
+     {
+      "role": "voile",
+      "avant": "rgba(30,25,20,.55)",
+      "apres": "var(--veil)",
+      "deltaE": 9.4
+     }
+    ]
+   }
+  ],
+  "laisses_pour_sam": [
+   {
+    "valeur": "#C0182B",
+    "fois": 8,
+    "propose": "var(--stop)",
+    "deltaE": 7.6,
+    "ou": "Revue du soir : le rouge d’une tâche pas faite (texte, rond, bord)",
+    "note": "le rouge des tâches pas faites est --stop ailleurs (Tâches) ; --danger (ΔE 4,8) est le rouge d’une erreur",
+    "capture": true
+   },
+   {
+    "valeur": "rgba(192,24,43,.18)",
+    "fois": 1,
+    "propose": "rgba(163, 32, 20, 0.18)",
+    "deltaE": 3.9,
+    "ou": "Revue du soir : le filet d’une tâche pas faite (dans la même capture)",
+    "capture": false
+   },
+   {
+    "valeur": "#fbe9eb",
+    "fois": 1,
+    "propose": "var(--stop-soft)",
+    "deltaE": 3.5,
+    "ou": "Revue du soir : le fond d’un message d’erreur (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#C0182B",
+    "fois": 1,
+    "propose": "var(--danger)",
+    "deltaE": 4.8,
+    "ou": "Revue du soir : le texte d’un message d’erreur (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#c9bfb2",
+    "fois": 1,
+    "propose": "var(--faint)",
+    "deltaE": 4.1,
+    "ou": "Revue du soir : les trois points d’attente (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#F8E3E5",
+    "fois": 2,
+    "propose": "var(--stop-soft)",
+    "deltaE": 2.8,
+    "ou": "Production : « Recuire », un message d’échec",
+    "capture": true
+   },
+   {
+    "valeur": "#d9d1c6",
+    "fois": 1,
+    "propose": "var(--line)",
+    "deltaE": 3.7,
+    "ou": "Production : les barres de la prévision heure par heure",
+    "note": "le jeton des filets pour une barre ; --chip est à ΔE 5",
+    "capture": true
+   },
+   {
+    "valeur": "rgba(22,18,14,.94)",
+    "fois": 1,
+    "propose": "rgba(28, 26, 23, 0.94)",
+    "deltaE": 2.8,
+    "ou": "Tâches : le fond de la loupe d’une photo",
+    "capture": true
+   },
+   {
+    "valeur": "#0d0b09",
+    "fois": 1,
+    "propose": "var(--ink)",
+    "deltaE": 4,
+    "ou": "Tâches : la loupe au téléphone (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#e8eef8",
+    "fois": 1,
+    "propose": "var(--chart-goal-soft)",
+    "deltaE": 3,
+    "ou": "Tâches : l’état « contrôlé » d’un écart (pas à l’écran du banc)",
+    "note": "la même valeur qu’au lot 2 ; jeton d’identification",
+    "capture": false
+   },
+   {
+    "valeur": "#FBE3E6",
+    "fois": 1,
+    "propose": "var(--stop-soft)",
+    "deltaE": 3.3,
+    "ou": "Tâches : la gravité « majeure » (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#f6faf7",
+    "fois": 1,
+    "propose": "var(--table-head)",
+    "deltaE": 2.8,
+    "ou": "Tâches : le bandeau « tout est repris » (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#b9ad9f",
+    "fois": 1,
+    "propose": "var(--faint)",
+    "deltaE": 3.1,
+    "ou": "Tâches : le pointillé d’une photo facultative (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#ddd3c6",
+    "fois": 2,
+    "propose": "var(--line)",
+    "deltaE": 3.8,
+    "ou": "Tâches : la frise des contrôles",
+    "note": "aucun script n’écrit .cqf-x ni .cqf-d : règles sans doute mortes, à retirer plutôt",
+    "capture": false
+   },
+   {
+    "valeur": "#f1e4d2",
+    "fois": 1,
+    "propose": "var(--prize-soft)",
+    "deltaE": 2.6,
+    "ou": "Production : l’étiquette de la cuisson 1",
+    "note": "une couleur d’identification des cuissons : gardée, recommandé",
+    "capture": false
+   },
+   {
+    "valeur": "#fdebd8",
+    "fois": 1,
+    "propose": "var(--prize-soft)",
+    "deltaE": 3.4,
+    "ou": "Production : l’étiquette de la cuisson 2",
+    "note": "identification, gardée",
+    "capture": false
+   },
+   {
+    "valeur": "#5c5247",
+    "fois": 2,
+    "propose": "var(--muted-2)",
+    "deltaE": 4.1,
+    "ou": "Production : le bord et le texte de la cuisson 4",
+    "note": "identification, gardée",
+    "capture": false
+   }
+  ],
+  "aussi_a_voir": {
+   "valeur": "#2D7A3E",
+   "fois": 7,
+   "propose": "var(--green)",
+   "deltaE": 5.1,
+   "ou": "Revue du soir : le vert d’une tâche faite (texte, rond, bord) et son fond à 12 % (→ --green-soft, ΔE 1,4)"
+  },
+  "presque_jetons_gardes_pour_le_role": [
+   {
+    "valeur": "#ead3d7",
+    "jeton": "--chart-prev",
+    "deltaE": 0.6,
+    "ou": "Tâches : le bord de la pastille « non faite »",
+    "pourquoi": "jeton réservé aux graphiques"
+   },
+   {
+    "valeur": "#e2eef7",
+    "jeton": "--chart-goal-soft",
+    "deltaE": 0.9,
+    "ou": "Production : l’étiquette de la cuisson 3",
+    "pourquoi": "identification d’une cuisson"
+   },
+   {
+    "valeur": "#e7e3de",
+    "jeton": "--line",
+    "deltaE": 1.6,
+    "ou": "Production : l’étiquette de la cuisson 4",
+    "pourquoi": "identification d’une cuisson ; le jeton des filets pour un fond"
+   }
+  ]
+ }
+}
