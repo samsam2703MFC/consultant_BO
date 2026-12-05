@@ -87,7 +87,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   plan qui porte `quantite` la reçoit pour ce poids (`etapes: false` lui laisse ses étapes). Poser des allergènes (05/12/2026,
   lait et soja sur le Callebaut 811) : une ligne nommée par son numéro qui porte `allergenes` les reçoit en plus de ceux
   que la matière a déjà (`PATCH /materials/{id}`, liste entière ; lus et relus dans le coût de la sous-recette), jamais à la
-  place. Remplacer un prix (les prix se vérifient sur bruyerre.be, Sam, 05/12/2026) : une ligne
+  place. Renommer une matière (05/12/2026, la crème n° 397) : `renommer` sur une ligne nommée par son numéro, qui la
+  reconnaît sous l'ancien nom (`nom`) comme sous le nouveau (`PATCH /materials/{id} {name}`, relu ; rien si une autre matière
+  porte ce nom). Remplacer un prix (les prix se vérifient sur bruyerre.be, Sam, 05/12/2026) : une ligne
   marquée `remplacer_prix` donne à sa matière le prix donné, même par-dessus un prix (`PATCH
   /admin/open-material-prices/{id}`, puis au besoin `PATCH /materials/{id}` et `POST /materials/{id}/manual-price`), relu sur la
   fiche et dans le coût de chaque magasin. Lancé par `.github/workflows/adapter-sous-recette.yml` (essai, ECRIRE ; le champ

@@ -243,6 +243,14 @@ $cout = ['id' => 632, 'elements' => [['material_id' => 503, 'ingredient_id' => 5
     ['material_id' => 782, 'price_net' => null]]];
 $v(asrPrixDansCout($cout, 502) === 0.02462 && asrPrixDansCout($cout, 782) === null && asrPrixDansCout($cout, 999) === null && asrPrixDansCout(null, 502) === null, 'le prix que le coût d\'un magasin prend pour une matière');
 
+// Renommer une matière : la ligne la reconnaît sous son nom d'avant comme sous le nouveau (05/12/2026).
+$v($gm['matieres'][0]['renommer'] === 'Crème fraiche 40%' && $gm['matieres'][0]['nom'] === 'Crème debic 40 %', 'ganache montée : la crème n° 397 est à renommer');
+$v(asrResoudre($gm, $mg)['manques'] === [] && asrResoudre($gm, [397 => ['id' => 397, 'nom' => 'Crème fraiche 40%', 'unite' => 3]] + $mg)['manques'] === [], 'la crème est prise sous l\'ancien nom et sous le nouveau');
+$v(count(asrResoudre($gm, [397 => ['id' => 397, 'nom' => 'Lait entier', 'unite' => 3]] + $mg)['manques']) === 1, 'sous un troisième nom, elle arrête tout');
+$rn = $gm; $rn['matieres'][0]['renommer'] = ' ';
+$rn2 = $gm; unset($rn2['matieres'][0]['id']); $rn2['matieres'][0]['cherche'] = [['creme']];
+$v(asrPlanErreur($rn) !== null && asrPlanErreur($rn2) !== null, '« renommer » : un nom, et une matière nommée par son numéro');
+
 // Poser des allergènes sur une matière qui existe : en plus de ceux qu'elle a, jamais à la place (05/12/2026).
 $v(array_column($gm['matieres'], null, 'cle')['c811']['allergenes'] === ['milk', ['soy', 'soya', 'soja', 'soybeans', 'soybean']], 'ganache montée : lait et soja demandés sur le 811');
 $cout2 = ['elements' => [['material_id' => 502, 'allergens' => []], ['material_id' => 397, 'allergens' => ['milk']], ['material_id' => 782, 'allergens' => [['code' => 'soybeans'], ['name' => 'milk']]], ['material_id' => 9]]];

@@ -50,6 +50,10 @@ declare(strict_types=1);
  * contrat la remplace) ; ceux qu'elle a sont lus dans le coût de la sous-recette, où ils sont relus ensuite. Un
  * allergène lu que GET /allergens ne connaît pas arrête l'écriture : aucun n'est jamais retiré.
  *
+ * Renommer une matière (05/12/2026, Sam : la « Crème debic 40 % » devient « Crème fraiche 40% ») : une ligne nommée par
+ * son numéro qui porte « renommer » accepte la matière sous son nom d'avant (« nom ») ou sous le nouveau, et lui donne
+ * le nouveau (PATCH /materials/{id} {name}), relu sur sa fiche ; rien si une autre matière porte déjà ce nom.
+ *
  * Sortie : 0 tout bon ; 1 une matière à choisir, un prix manquant, un refus ou une relecture différente ; 2 rien de lu
  * (compte, plan, champ illisible).
  */
@@ -159,7 +163,7 @@ function asrResoudre(array $plan, array $matieres, array $choix = []): array
         } elseif (is_int($p['id'] ?? null)) {
             $m = $matieres[$p['id']] ?? null;
             if ($m === null) { $raison = 'la matière n° ' . $p['id'] . ' n\'existe plus'; }
-            elseif (asrNorm($m['nom']) !== asrNorm((string) ($p['nom'] ?? ''))) { $raison = 'la matière n° ' . $p['id'] . ' s\'appelle « ' . $m['nom'] . ' », pas « ' . ($p['nom'] ?? '') . ' »'; }
+            elseif (!in_array(asrNorm($m['nom']), array_map('asrNorm', array_filter([(string) ($p['nom'] ?? ''), (string) ($p['renommer'] ?? '')], static fn ($n) => trim($n) !== '')), true)) { $raison = 'la matière n° ' . $p['id'] . ' s\'appelle « ' . $m['nom'] . ' », pas « ' . ($p['nom'] ?? '') . ' »'; }
             elseif ($m['unite'] !== ASR_GRAMME) { $raison = 'la matière n° ' . $p['id'] . ' n\'est pas comptée en grammes'; }
             else { $prise = $m; }
         } else {
@@ -522,6 +526,9 @@ function asrPlanErreur(mixed $plan): ?string
         if (!is_numeric($m['quantite'] ?? null) || (float) $m['quantite'] <= 0) { return 'matière « ' . $cle . ' » sans quantité'; }
         if (!is_int($m['id'] ?? null) && empty($m['cherche'])) { return 'matière « ' . $cle . ' » sans numéro ni mots à chercher'; }
         if (array_key_exists('remplacer_prix', $m) && !is_bool($m['remplacer_prix'])) { return 'matière « ' . $cle . ' » : « remplacer_prix » est vrai ou faux'; }
+        if (array_key_exists('renommer', $m) && (!is_int($m['id'] ?? null) || !is_string($m['renommer']) || trim($m['renommer']) === '' || mb_strlen($m['renommer']) > 255)) {
+            return 'matière « ' . $cle . ' » : « renommer » demande une matière nommée par son numéro et un nom';
+        }
         if (array_key_exists('allergenes', $m)) {
             if (!is_int($m['id'] ?? null) || !is_array($m['allergenes']) || $m['allergenes'] === []) { return 'matière « ' . $cle . ' » : « allergenes » demande une matière nommée par son numéro et une liste'; }
             foreach ($m['allergenes'] as $a) {
@@ -711,6 +718,17 @@ foreach ($trouvees as $cle => $l) {
 $rapport['a_creer'] = $aCreer;
 $rapport['a_prix'] = $aPrix;
 $rapport['a_remplacer'] = $aRemplacer;
+// Les matières à renommer : celles qui ne portent pas encore, à la lettre, le nom demandé.
+$aRenommer = [];
+foreach ($trouvees as $cle => $l) {
+    $nouveau = trim((string) ($parCle[$cle]['renommer'] ?? ''));
+    if ($nouveau === '' || $l['nom'] === $nouveau) { continue; }
+    $autres = array_filter($matieres, static fn ($m) => $m['id'] !== $l['id'] && asrNorm($m['nom']) === asrNorm($nouveau));
+    if ($autres !== []) { $dire('  ! ' . $l['libelle'] . ' : une autre matière s\'appelle déjà « ' . $nouveau . ' » (n° ' . implode(', ', array_keys($autres)) . ') : la n° ' . $l['id'] . ' n\'est pas renommée'); $sortie = 1; continue; }
+    $aRenommer[$cle] = ['id' => $l['id'], 'avant' => $l['nom'], 'nom' => $nouveau];
+    $dire('  ✎ ' . $l['libelle'] . ' : la matière n° ' . $l['id'] . ' « ' . $l['nom'] . ' » sera renommée « ' . $nouveau . ' »');
+}
+$rapport['a_renommer'] = $aRenommer;
 // Les allergènes à ajouter à une matière trouvée : calculés après la sous-recette, dont le coût dit ceux qu'elle a.
 $aAllergenes = [];
 foreach ($trouvees as $cle => $l) { if (is_array($parCle[$cle]['allergenes'] ?? null)) { $aAllergenes[$cle] = ['id' => $l['id'], 'libelle' => $l['libelle'], 'demandes' => $parCle[$cle]['allergenes']]; } }
@@ -839,6 +857,15 @@ foreach ($aPrix as $cle => $x) {
     $w = ErpApi::ecrire('PATCH', '/materials/' . $x['id'], $x['corps']);
     if ($w['erreur'] !== null) { $dire('! prix de la matière n° ' . $x['id'] . ' refusé : ' . $w['erreur']); $sortie = 1; continue; }
     $dire('✓ prix de référence posé sur la matière n° ' . $x['id']);
+}
+foreach ($aRenommer as $cle => $x) {
+    $w = ErpApi::ecrire('PATCH', '/materials/' . $x['id'], ['name' => $x['nom']]);
+    if ($w['erreur'] !== null) { $dire('! matière n° ' . $x['id'] . ' : nouveau nom refusé : ' . $w['erreur']); $sortie = 1; continue; }
+    usleep(300_000);
+    $f = $fiche((int) $x['id']);
+    $bon = trim((string) ($f['name'] ?? '')) === $x['nom'];
+    $dire($bon ? '✓ matière n° ' . $x['id'] . ' renommée et relue : « ' . $x['nom'] . ' »' : '? matière n° ' . $x['id'] . ' : renommée, mais la relecture montre « ' . ($f['name'] ?? '') . ' »');
+    if (!$bon) { $sortie = 1; }
 }
 if ($crees !== []) {
     $s = $corpsSous($crees);
