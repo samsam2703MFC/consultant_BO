@@ -10,7 +10,11 @@ declare(strict_types=1);
  *
  * Le dossier contient : offres.json (/exploitation/offres-client?shop=), promos.json (/exploitation/promos-magasin),
  * bundles.json (/assistant/magasin/bundles), cartes.json (/fidelite/cartes), profils.json (/fidelite/profils/magasin),
- * qualite.json (/controles/qualite?shop=), formations.json (/formation/continue/magasin), avant.json (/assistant/magasin/equipe).
+ * qualite.json (/controles/qualite?shop=), formations.json (/formation/continue/magasin), avant.json (/assistant/magasin/equipe) ;
+ * et, pour le Spécialiste vente : bureaux-dev.json (/dashboard/bureaux-dev?shop=), commandes-jour.json
+ * (/dashboard/commandes/jour?shop=), commandes-periode.json (/dashboard/commandes/periode?shop=&du=&au=, 7 jours),
+ * livraison.json (/dashboard/livraison?shop=), entreprises.json (/dashboard/clients/entreprises?shop=). Ces réponses portent
+ * des noms et des coordonnées : le dossier reste hors du dépôt, et le banc n'en sort que des comptes.
  * Il y écrit rapport-<agent>.json (ce que GET /assistant/magasin/rapport répondra) et apres.json (l'équipe avec les
  * nouvelles fonctions), que capturer-rapports.cjs sert à l'écran.
  */
@@ -27,8 +31,13 @@ $lire = static function (string $f) use ($d): ?array {
 $now = time();
 $auj = date('Y-m-d', $now);
 $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][(int) date('n', $now) - 1];
+$vente = agrVente($lire('offres')['offres'] ?? null, null, $now);   // aucun magasin n'a allumé le poste (GET /reseau/offres-suivi)
+$jour = $lire('commandes-jour');
+// Comme agrRapport : refusés aux commandes, les comptes de TF Buddy le sont aux bureaux ; la réponse de la page fait foi sinon.
+$liv = is_array($jour) && !empty($jour['tfb']['refus']) ? ['ok' => false, 'refus' => true] : $lire('livraison');
+$bur = agrVenteBureaux($lire('bureaux-dev'), $jour, $liv, agrEntreprises($lire('entreprises')), agrSemaine($lire('commandes-periode')), $now);
 $R = [
-    'specialiste-vente' => agrVente($lire('offres')['offres'] ?? null, null, $now),   // aucun magasin n'a allumé le poste (GET /reseau/offres-suivi)
+    'specialiste-vente' => ['lignes' => array_merge(agrGroupe('Offres', $vente['lignes']), $bur['lignes']), 'aFaire' => array_merge($bur['urgent'], $vente['aFaire'], $bur['aFaire'])],
     'specialiste-marketing' => agrMarketing($lire('promos'), $lire('bundles'), $lire('cartes'), $lire('profils'), $auj),
     'controle-qualite' => agrQualite($lire('qualite'), preg_replace('/^de ([aeiouéèêh])/iu', 'd’$1', 'de ' . $mois)),
     'formateur' => agrFormation($lire('formations')['dossiers'] ?? null),

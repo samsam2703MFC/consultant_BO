@@ -103,6 +103,13 @@
     return fetch(API + path, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(corps) })
       .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error((j && j.error) || ('HTTP ' + r.status))), () => Promise.reject(new Error('HTTP ' + r.status))));
   }
+  /** Une lecture qui passe par TF Buddy : avec le compte du magasin s'il est connecté sur cet appareil (en-tête X-TFB-Jeton
+   *  de tfb-magasin.js) — les tournées et les bureaux ne s'ouvrent qu'à lui (le rapport du Spécialiste vente, 05/12/2026). */
+  function lireTfb(path) {
+    const h = window.DashTfb ? window.DashTfb.entetes(S.shop, API).catch(() => ({})) : Promise.resolve({});
+    return h.then(t => fetch(API + path, { headers: Object.assign({ Accept: 'application/json' }, t || {}), credentials: 'same-origin' }))
+      .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error((j && j.error) || ('HTTP ' + r.status))), () => Promise.reject(new Error('HTTP ' + r.status))));
+  }
   /** Une écriture dans TF Buddy avec le compte du magasin (en-tête X-TFB-Jeton de tfb-magasin.js) : le corps d'un refus
    *  reste sur l'erreur (e.corps), pour dire ce que le serveur dit (« Adapter mon prix de vente », 03/12/2026). */
   function ecrireTfb(path, corps) {
@@ -6088,7 +6095,7 @@
     const cle = S.shop + ':' + a.id, R = IA.rapports[cle];
     if (!R || (R.etat !== 'attente' && Date.now() - R.le > 300000)) {
       IA.rapports[cle] = { etat: 'attente', le: Date.now(), d: R ? R.d : null };
-      lire('/assistant/magasin/rapport?shop=' + encodeURIComponent(S.shop) + '&agent=' + encodeURIComponent(a.id))
+      lireTfb('/assistant/magasin/rapport?shop=' + encodeURIComponent(S.shop) + '&agent=' + encodeURIComponent(a.id))
         .then(d => { IA.rapports[cle] = { etat: 'ok', le: Date.now(), d }; }, () => { IA.rapports[cle] = { etat: 'ko', le: Date.now(), d: null }; })
         .then(() => {
           const k = document.querySelector('.ag-d-k'), b = iaAgent(IA.agent);
@@ -6113,8 +6120,8 @@
       : R && R.etat === 'attente' && !D ? '' : `<p class="ag-d-t">À faire à ${ici}</p><p class="ag-d-r">${agTxt(rien)}</p>`;
     if (!R) { return quoi; }
     const L = (D && D.lignes) || [];
-    // un seul bouton par page : la première ligne qui y mène le porte
-    const rapport = L.length ? `<table class="ag-rap">${L.map((l, i) => `<tr><td>${agTxt(l.libelle)}</td><td class="v${l.ton ? ' ' + esc(l.ton) : ''}">${agTxt(l.valeur)}</td><td class="q">${agTxt(l.detail || '')}</td><td class="a">${L.findIndex(x => x.vue === l.vue) === i ? bouton(l.vue, l.bouton) : ''}</td></tr>`).join('')}</table>`
+    // un seul bouton par page : la première ligne qui y mène le porte ; un intertitre quand le groupe change
+    const rapport = L.length ? `<table class="ag-rap">${L.map((l, i) => `${l.groupe && (i === 0 || L[i - 1].groupe !== l.groupe) ? `<tr class="g"><td colspan="4">${agTxt(l.groupe)}</td></tr>` : ''}<tr><td>${agTxt(l.libelle)}</td><td class="v${l.ton ? ' ' + esc(l.ton) : ''}">${agTxt(l.valeur)}</td><td class="q">${agTxt(l.detail || '')}</td><td class="a">${L.findIndex(x => x.vue === l.vue) === i ? bouton(l.vue, l.bouton) : ''}</td></tr>`).join('')}</table>`
       : `<p class="ag-d-r">${R.etat === 'attente' ? 'Je lis les chiffres du magasin…' : 'Le rapport ne se lit pas pour l’instant.'}</p>`;
     return `${quoi}<p class="ag-d-t ag-d-t2">Son rapport${D && D.luLe ? ' · lu à ' + esc(String(D.luLe).replace(':', ' h ')) : ''}</p>${rapport}`;
   }

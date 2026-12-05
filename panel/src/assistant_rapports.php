@@ -14,7 +14,12 @@ declare(strict_types=1);
  * (aucune table lue ici, aucun chiffre calculé deux fois) :
  *
  *   Spécialiste vente      les offres du magasin (src/offres_client.php) et leur suivi (src/offres_agent.php, sans la boîte :
- *                          des comptes, jamais un texte, un e-mail ni un téléphone)
+ *                          des comptes, jamais un texte, un e-mail ni un téléphone) ; puis (05/12/2026, « rajoute dans le
+ *                          spécialiste des ventes tout ce qui a trait au développement bureau, livraison… via les API
+ *                          TF Buddy ») les bureaux en développement (src/bureaux_dev.php), les bureaux livrés
+ *                          (src/livraison.php), les entreprises (src/clients_panel.php), les commandes et les tournées du
+ *                          jour, de demain et des 7 derniers jours (src/commandes_tournees.php) : ce que ces pages lisent
+ *                          à TF Buddy par son API, jamais une table de TF Buddy ; des comptes, jamais un nom
  *   Spécialiste marketing  les promotions en caisse (marketing/src/promos_magasin.php), les bundles lancés (src/bundles.php),
  *                          les cartes de fidélité (marketing/src/fidelite_cartes.php), les profils des clients reconnus
  *                          (marketing/src/fidelite_profils.php, ce qui est déjà lu : rien ne se relit à TF Buddy ici)
@@ -25,8 +30,12 @@ declare(strict_types=1);
  * du chiffre parle — et des « à faire » de la forme d'agtAFaire {faire, raison, vue, bouton}, que l'écran ajoute à ceux de
  * Troop. Une source qui ne répond pas : sa ligne dit « pas lu », rien n'est inventé.
  *
+ * Une ligne peut porter un `groupe` (« Offres », « Bureaux et entreprises », « Commandes et livraison ») : l'écran en fait
+ * un intertitre quand il change.
+ *
  * Lu AU CLIC sur l'agent, pas avec la rangée : la fidélité demande plusieurs secondes à TF Buddy. Le rapport du marketing
- * est gardé AGR_GARDE secondes par magasin (`?frais=1` le relit).
+ * est gardé AGR_GARDE secondes par magasin (`?frais=1` le relit) ; du Spécialiste vente, seuls les entreprises et les
+ * 7 derniers jours le sont (ce qui bouge lentement et se lit lentement), le reste se relit à chaque clic.
  *
  *   GET /assistant/magasin/rapport?shop=&agent=[&frais=1]
  *       → {agent, lignes: [...], aFaire: [...], luLe}          (un agent sans rapport : lignes et aFaire vides)
@@ -37,6 +46,8 @@ require_once __DIR__ . '/assistant_agents.php';
 const AGR_GARDE = 900;              // le rapport du marketing : un quart d'heure
 const AGR_OFFRE_VIEILLE = 3;        // jours : une offre en cours sans suite depuis plus de 3 jours se relance (OA_JOURS_SMS)
 const AGR_PROMO_FIN = 14;           // jours : une promotion qui finit dans les 14 jours est nommée
+const AGR_BUREAU_JOURS = 30;        // jours : « bureaux créés » se compte sur 30 jours
+const AGR_SEMAINE = 7;              // jours : les commandes de bureau se comparent aux 7 jours d'avant
 
 /* ---------------------------------------------------------------------------
  * Les outils
@@ -128,6 +139,145 @@ function agrVente(?array $offres, ?array $suivi, int $now): array
     if ($mode === 0 && $vieilles > 0) { $F[] = $f('Relancer les offres en cours', agrCompte($vieilles, 'offre') . ' sans suite depuis plus de ' . AGR_OFFRE_VIEILLE . ' jours'); }
     if ($passees > 0) { $F[] = $f('Convertir ou archiver les offres passées', agrCompte($passees, 'offre') . ' en cours dont le jour est passé'); }
     return ['lignes' => $L, 'aFaire' => $F];
+}
+
+/** Les lignes d'un groupe : l'écran en fait un intertitre. */
+function agrGroupe(string $groupe, array $lignes): array
+{
+    return array_map(static fn ($l) => $l + ['groupe' => $groupe], $lignes);
+}
+
+/** « 1 926 € » ; vide à zéro. */
+function agrEuros(float $v): string
+{
+    return $v > 0 ? agrNombre($v, 0) . "\u{a0}€" : '';
+}
+
+/* ---------------------------------------------------------------------------
+ * Spécialiste vente : le développement des bureaux, les entreprises, les commandes et la livraison
+ * ------------------------------------------------------------------------- */
+/**
+ * Les entreprises du magasin, réduites à des comptes (aucun nom ne sort d'ici) : {total, actives (null si TF Buddy ne
+ * donne pas la récurrence : la liste de base), commandent (au moins une commande en 12 mois), incompletes}.
+ */
+function agrEntreprises(?array $e): ?array
+{
+    if (!is_array($e['entreprises'] ?? null)) { return null; }
+    $L = array_values(array_filter($e['entreprises'], 'is_array'));
+    $avec = array_filter($L, static fn ($c) => ($c['recurrence'] ?? null) !== null);
+    return ['total' => count($L), 'actives' => $avec ? count(array_filter($L, static fn ($c) => ($c['recurrence'] ?? '') === 'active')) : null,
+        'commandent' => count(array_filter($L, static fn ($c) => (int) ($c['n12'] ?? 0) > 0)), 'incompletes' => (int) ($e['incompletes'] ?? 0)];
+}
+
+/** Les commandes de bureau d'une période face à celle d'avant (ep_commandes_periode), réduites à {n, ca, avant, bureaux}. */
+function agrSemaine(?array $p): ?array
+{
+    if (!is_array($p['totaux']['bureau'] ?? null)) { return null; }
+    return ['n' => (int) ($p['totaux']['bureau']['n'] ?? 0), 'ca' => (float) ($p['totaux']['bureau']['ca'] ?? 0),
+        'avant' => is_array($p['avant']['bureau'] ?? null) ? (int) ($p['avant']['bureau']['n'] ?? 0) : null,
+        'bureaux' => count(array_filter((array) ($p['bureaux'] ?? []), static fn ($b) => is_array($b) && (int) ($b['total']['n'] ?? 0) > 0))];
+}
+
+/**
+ * $dev : bdvLecture (les demandes de bureau, le formulaire d'inscription, null s'il n'existe pas) ; $jour : ep_commandes_jour (les commandes du
+ * jour par canal, les tournées de TF Buddy, demain) ; $livraison : ep_livraison (les bureaux livrés) ou son refus
+ * ({ok: false, refus, texte}) ; $entreprises : agrEntreprises ; $semaine : agrSemaine ; $now : l'heure.
+ * TF Buddy n'ouvre les tournées et les bureaux qu'au compte du magasin : sans lui, ces lignes disent « pas lu » et pourquoi.
+ */
+function agrVenteBureaux(?array $dev, ?array $jour, ?array $livraison, ?array $entreprises, ?array $semaine, int $now): array
+{
+    $B = []; $C = []; $F = []; $U = [];
+    $f = static fn (string $faire, string $raison, string $vue, string $bouton) => ['faire' => $faire, 'raison' => $raison, 'vue' => $vue, 'bouton' => $bouton];
+    $bur = ['bureaux', 'Ouvrir les bureaux']; $cmd = ['commandes', 'Ouvrir les commandes']; $tou = ['tournees', 'Ouvrir les tournées'];
+    $compte = 'connectez le compte TF Buddy du magasin';
+
+    /* Les bureaux en développement */
+    if ($dev === null) { $B[] = agrLigne('Demandes de bureau', 'pas lu', 'les demandes ne se lisent pas pour l’instant', '', ...$bur); }
+    else {
+        $D = array_values(array_filter((array) ($dev['demandes'] ?? []), 'is_array'));
+        $aValider = array_values(array_filter($D, static fn ($d) => ($d['statut'] ?? '') === 'a_valider'));
+        $recues = array_map(static fn ($d) => (string) ($d['le'] ?? ''), $aValider);
+        sort($recues);
+        $B[] = agrLigne('Demandes de bureau à valider', (string) count($aValider),
+            $aValider && agrJour($recues[0]) !== '' ? (count($aValider) > 1 ? 'la plus ancienne reçue le ' : 'reçue le ') . agrJour($recues[0]) : '', $aValider ? 'mal' : '', ...$bur);
+        $horsZone = count(array_filter($D, static fn ($d) => ($d['statut'] ?? '') === 'hors_zone'));
+        if ($horsZone > 0) { $B[] = agrLigne('Demandes hors zone', (string) $horsZone, '', '', ...$bur); }
+        $depuis = date('Y-m-d H:i', $now - AGR_BUREAU_JOURS * 86400);
+        $recentes = array_filter($D, static fn ($d) => (string) ($d['le'] ?? '') >= $depuis);
+        $crees = count(array_filter($D, static fn ($d) => in_array($d['statut'] ?? '', ['cree', 'rejoint'], true) && (string) ($d['traite'] ?? $d['le'] ?? '') >= $depuis));
+        $B[] = agrLigne('Bureaux créés, ' . AGR_BUREAU_JOURS . ' jours', $crees . ' sur ' . agrCompte(count($recentes), 'demande'), '', $crees > 0 ? 'ok' : '', ...$bur);
+        if (is_array($dev['questionnaire'] ?? null)) {
+            $actif = !empty($dev['questionnaire']['actif']);
+            $B[] = agrLigne('Formulaire d’inscription des bureaux', $actif ? 'en ligne' : 'éteint',
+                $actif ? (($dev['questionnaire']['promo'] ?? null) !== null ? 'avec son bon de bienvenue' : '') : 'aucun bureau ne peut s’inscrire', $actif ? '' : 'mal', ...$bur);
+        }
+        if ($aValider) { $F[] = $f('Valider ' . agrCompte(count($aValider), 'demande') . ' de bureau', (count($aValider) > 1 ? 'la plus ancienne attend' : 'elle attend') . (agrJour($recues[0]) !== '' ? ' depuis le ' . agrJour($recues[0]) : ''), ...$bur); }
+    }
+
+    /* Les bureaux livrés (TF Buddy, le compte du magasin) */
+    if (is_array($livraison['bureaux'] ?? null)) {
+        $L = array_values(array_filter($livraison['bureaux'], 'is_array'));
+        $actifs = count(array_filter($L, static fn ($b) => ($b['statut'] ?? 'active') === 'active'));
+        $sansSite = count(array_filter($L, static fn ($b) => ($b['statut'] ?? 'active') === 'active' && empty($b['site'])));
+        $B[] = agrLigne('Bureaux livrés', (string) $actifs, implode(' · ', array_filter([count($L) > $actifs ? agrCompte(count($L) - $actifs, 'autre') . ' à l’arrêt ou en attente' : '',
+            $sansSite > 0 ? $sansSite . ' sans site de livraison' : ''])), $sansSite > 0 ? 'mal' : '', ...$bur);
+        if ($sansSite > 0) { $F[] = $f('Relier ' . agrCompte($sansSite, 'bureau', 'bureaux') . ' à un site de livraison', 'sans site, ' . ($sansSite > 1 ? 'ils ne sont' : 'il n’est') . ' sur aucune tournée', ...$bur); }
+    } else {
+        $B[] = agrLigne('Bureaux livrés', 'pas lu', $livraison !== null && !empty($livraison['refus']) ? $compte : 'TF Buddy ne les donne pas pour l’instant', '', ...$bur);
+    }
+
+    /* Les entreprises */
+    if ($entreprises === null) { $B[] = agrLigne('Entreprises', 'pas lu', 'les entreprises ne se lisent pas pour l’instant', '', 'clients', 'Voir mes clients'); }
+    else {
+        $inc = (int) $entreprises['incompletes'] > 0 ? agrCompte((int) $entreprises['incompletes'], 'fiche incomplète', 'fiches incomplètes') : '';
+        $B[] = $entreprises['actives'] !== null
+            ? agrLigne('Entreprises actives', $entreprises['actives'] . ' sur ' . agrNombre((float) $entreprises['total'], 0), $inc, '', 'clients', 'Voir mes clients')
+            : agrLigne('Entreprises qui commandent, 12 mois', $entreprises['commandent'] . ' sur ' . agrNombre((float) $entreprises['total'], 0), $inc, '', 'clients', 'Voir mes clients');
+    }
+
+    /* Les commandes du jour, la livraison, demain */
+    $t = is_array($jour['totaux'] ?? null) ? $jour['totaux'] : null;
+    if ($t === null) { $C[] = agrLigne('Commandes du jour', 'pas lu', 'les commandes ne se lisent pas pour l’instant', '', ...$cmd); }
+    else {
+        $n = static fn (string $k) => (int) ($t[$k]['n'] ?? 0);
+        $ca = static fn (string $k) => (float) ($t[$k]['ca'] ?? 0);
+        $sans = (int) ($t['sansTournee'] ?? 0);
+        $C[] = agrLigne('Commandes du jour', (string) $n('total'), implode(' · ', array_filter([agrEuros($ca('total')), $n('total') > 0 ? $n('webshop') . ' du webshop' : '', $n('total') > 0 ? $n('bureau') . ' de bureau' : ''])), '', ...$cmd);
+        $C[] = agrLigne('À livrer aujourd’hui', (string) $n('livrer'), $sans > 0 ? ($sans === $n('livrer') ? 'sans tournée' : 'dont ' . $sans . ' sans tournée') : agrEuros($ca('livrer')), $sans > 0 ? 'mal' : '', ...$cmd);
+        if ($sans > 0) { $U[] = $f('Placer ' . agrCompte($sans, 'commande') . ' dans une tournée', 'à livrer aujourd’hui, sans tournée', ...$cmd); }
+
+        $tfb = is_array($jour['tfb'] ?? null) ? $jour['tfb'] : ['ok' => false];
+        if (!empty($tfb['ok'])) {
+            $T = array_values(array_filter((array) ($jour['tournees'] ?? []), 'is_array'));
+            $portees = array_sum(array_map(static fn ($x) => count((array) ($x['commandes'] ?? [])), $T));
+            $vides = array_sum(array_map(static fn ($x) => (int) ($x['sansCommande'] ?? 0), $T));
+            $C[] = agrLigne('Tournées du jour', (string) count($T), $T ? implode(' · ', array_filter([agrCompte($portees, 'commande'), $vides > 0 ? agrCompte($vides, 'bureau', 'bureaux') . ' sans commande' : ''])) : '', '', ...$tou);
+        } else {
+            $C[] = agrLigne('Tournées du jour', 'pas lu', !empty($tfb['refus']) ? $compte : 'TF Buddy ne les donne pas pour l’instant', '', ...$tou);
+        }
+
+        if (is_array($jour['demain'] ?? null)) {
+            $dem = $jour['demain'];
+            $arrets = array_merge(...array_values(array_map(static fn ($x) => array_values(array_filter((array) ($x['bureaux'] ?? []), 'is_array')), array_filter((array) ($dem['tournees'] ?? []), 'is_array'))) ?: [[]]);
+            $muets = count(array_filter($arrets, static fn ($b) => empty($b['commande'])));
+            $C[] = agrLigne('Commandes pour demain', (string) (int) ($dem['commandes']['n'] ?? 0),
+                implode(' · ', array_filter([agrEuros((float) ($dem['commandes']['ca'] ?? 0)), $muets > 0 ? $muets . ' sur ' . agrCompte(count($arrets), 'bureau', 'bureaux') . ' sans commande' : ''])), '', ...$cmd);
+            if ($muets > 0 && !empty($dem['ouvert'])) {
+                $F[] = $f('Relancer ' . agrCompte($muets, 'bureau', 'bureaux') . ' pour demain', 'pas encore de commande, à passer avant ' . str_replace(':00', "\u{a0}h", (string) ($dem['coupure'] ?? '16:00')), ...$cmd);
+            }
+        }
+    }
+
+    /* Les commandes de bureau, 7 jours face aux 7 d'avant */
+    if ($semaine === null) { $C[] = agrLigne('Commandes de bureau, ' . AGR_SEMAINE . ' jours', 'pas lu', '', '', ...$cmd); }
+    else {
+        $av = $semaine['avant'];
+        $C[] = agrLigne('Commandes de bureau, ' . AGR_SEMAINE . ' jours', (string) $semaine['n'],
+            implode(' · ', array_filter([agrEuros($semaine['ca']), $semaine['bureaux'] > 0 ? agrCompte($semaine['bureaux'], 'bureau', 'bureaux') : '', $av !== null ? $av . ' les ' . AGR_SEMAINE . ' jours d’avant' : ''])),
+            $av !== null && $semaine['n'] !== $av ? ($semaine['n'] > $av ? 'ok' : 'mal') : '', ...$cmd);
+    }
+    // `urgent` : ce qui part aujourd'hui, à faire avant les offres ; `aFaire` : le reste, après elles.
+    return ['lignes' => array_merge(agrGroupe('Bureaux et entreprises', $B), agrGroupe('Commandes et livraison', $C)), 'aFaire' => $F, 'urgent' => $U];
 }
 
 /* ---------------------------------------------------------------------------
@@ -293,6 +443,20 @@ function agrFormation(?array $dossiers): array
 /* ---------------------------------------------------------------------------
  * La lecture et la route
  * ------------------------------------------------------------------------- */
+/** Ce qui est gardé sous une clé depuis moins d'AGR_GARDE secondes (ceo_app_setting) ; null sinon, ou si on le veut frais. */
+function agrGarde(string $cle, int $now, bool $frais): ?array
+{
+    if ($frais || !function_exists('setting')) { return null; }
+    try { $g = setting($cle); } catch (Throwable $e) { return null; }
+    return is_array($g) && (int) ($g['ts'] ?? 0) > $now - AGR_GARDE ? $g : null;
+}
+
+function agrGarder(string $cle, array $quoi, int $now): void
+{
+    if (!function_exists('settingEcrire')) { return; }
+    try { settingEcrire($cle, ['ts' => $now] + $quoi); } catch (Throwable $e) { /* le rapport part quand même */ }
+}
+
 /** Le rapport d'un agent pour un magasin ; un agent sans rapport : vide. */
 function agrRapport(string $agent, int $shop, bool $frais = false): array
 {
@@ -307,11 +471,32 @@ function agrRapport(string $agent, int $shop, bool $frais = false): array
                 try { if (function_exists('oaTables')) { oaTables(); } $suivi = oaLire((string) $shop, null, null, $offres); }
                 catch (Throwable $e) { error_log('rapport d’agent, suivi des offres : ' . $e->getMessage()); }
             }
-            return agrVente($offres, $suivi, $now);
+            $v = agrVente($offres, $suivi, $now);
+            // Les bureaux, les entreprises, les commandes et la livraison : ce que leurs pages lisent à TF Buddy.
+            $jour = agrLire('ep_commandes_jour', ['shop' => $shop, 'date' => $auj]);
+            // Les mêmes comptes de TF Buddy ouvrent les tournées et les bureaux : refusés aux commandes, ils le sont ici.
+            $liv = is_array($jour) && !empty($jour['tfb']['refus']) ? ['ok' => false, 'refus' => true] : agrLire('ep_livraison', ['shop' => $shop, 'date' => $auj]);
+            $cle = 'agrRapport:b2b:' . $shop;
+            $g = agrGarde($cle, $now, $frais);
+            if (is_array($g['e'] ?? null) && is_array($g['s'] ?? null)) { $ent = $g['e']; $sem = $g['s']; }
+            else {
+                $ent = agrEntreprises(agrLire('ep_clients_entreprises', ['shop' => $shop]));
+                $sem = agrSemaine(agrLire('ep_commandes_periode', ['shop' => $shop, 'du' => date('Y-m-d', $now - (AGR_SEMAINE - 1) * 86400), 'au' => $auj]));
+                // Gardés seulement s'ils sont lus tous les deux : des comptes, aucun nom.
+                if ($ent !== null && $sem !== null) { agrGarder($cle, ['e' => $ent, 's' => $sem], $now); }
+            }
+            // Les demandes de bureau : lues sans rien créer (ep_bureaux_dev ouvrirait le formulaire d'un magasin qui n'en a pas).
+            $dev = null;
+            if (function_exists('bdvLecture')) {
+                try { $dev = bdvLecture((string) $shop); } catch (Throwable $e) { error_log('rapport d’agent, demandes de bureau : ' . $e->getMessage()); }
+            }
+            $b = agrVenteBureaux($dev, $jour, $liv, $ent, $sem, $now);
+            // Dans l'ordre de l'urgence : ce qui part aujourd'hui, puis les offres, puis le reste des bureaux.
+            return ['lignes' => array_merge(agrGroupe('Offres', $v['lignes']), $b['lignes']), 'aFaire' => array_merge($b['urgent'], $v['aFaire'], $b['aFaire'])];
         case 'specialiste-marketing':
             $cle = 'agrRapport:mkt:' . $shop;
-            $g = $frais ? null : setting($cle);
-            if (is_array($g) && is_array($g['r'] ?? null) && (int) ($g['ts'] ?? 0) > $now - AGR_GARDE) { return $g['r'] + ['gardeLe' => date('H:i', (int) $g['ts'])]; }
+            $g = agrGarde($cle, $now, $frais);
+            if (is_array($g['r'] ?? null)) { return $g['r'] + ['gardeLe' => date('H:i', (int) $g['ts'])]; }
             $profils = null;
             if (function_exists('fpMagasin')) {
                 // Ce qui est déjà lu des tickets : rien ne se relit à TF Buddy pour un rapport (la page Clients le fait).
@@ -320,9 +505,7 @@ function agrRapport(string $agent, int $shop, bool $frais = false): array
             $r = agrMarketing(agrLire('ep_promos_magasin_demandes', ['shop' => $shop]), agrLire('ep_bnd', ['shop' => $shop]),
                 agrLire('ep_fidelite_cartes', ['shop' => $shop, 'periode' => 'mois']), is_array($profils) ? $profils : null, $auj);
             // Gardé seulement s'il est entier : une source muette se redemande au clic suivant.
-            if (!array_filter($r['lignes'], static fn ($l) => $l['valeur'] === 'pas lu') && function_exists('settingEcrire')) {
-                try { settingEcrire($cle, ['ts' => $now, 'r' => $r]); } catch (Throwable $e) { /* le rapport part quand même */ }
-            }
+            if (!array_filter($r['lignes'], static fn ($l) => $l['valeur'] === 'pas lu')) { agrGarder($cle, ['r' => $r], $now); }
             return $r;
         case 'controle-qualite':
             $q = agrLire('ep_controles_qualite', ['shop' => $shop, 'm' => substr($auj, 0, 7)]);

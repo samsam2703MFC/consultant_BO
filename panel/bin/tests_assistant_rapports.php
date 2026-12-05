@@ -9,8 +9,8 @@ ob_start(); // http_response_code() de la route, sans en-têtes déjà partis
  *
  *   php bin/tests_assistant_rapports.php
  *
- * Les calculs reçoivent ce que les pages du dashboard reçoivent (offres, promotions, bundles, cartes, profils, contrôles,
- * formations), en petit : on vérifie ce que chaque agent en dit, ce qu'il demande au magasin, la page que chaque ligne
+ * Les calculs reçoivent ce que les pages du dashboard reçoivent (offres, demandes de bureau, commandes, tournées, bureaux,
+ * entreprises, promotions, bundles, cartes, profils, contrôles, formations), en petit : on vérifie ce que chaque agent en dit, ce qu'il demande au magasin, la page que chaque ligne
  * ouvre, une source muette (« pas lu », rien d'inventé), et la route.
  */
 
@@ -49,6 +49,54 @@ $r = agrVente([], null, $now);
 verifie('aucune offre : zéro partout, rien à faire', $val($r, 'Offres en cours')['valeur'] === '0' && $val($r, 'Offres en cours')['ton'] === '' && $r['aFaire'] === [], $j($r));
 $r = agrVente(null, null, $now);
 verifie('les offres illisibles : « pas lu », rien d’inventé', $r['lignes'][0]['valeur'] === 'pas lu' && $r['aFaire'] === []);
+
+// --- Spécialiste vente : les bureaux, les entreprises, les commandes, la livraison -------------------
+$dev = ['demandes' => [
+    ['id' => 3, 'statut' => 'a_valider', 'le' => '2026-12-04 14:03', 'traite' => null],
+    ['id' => 2, 'statut' => 'a_valider', 'le' => '2026-12-01 09:00', 'traite' => null],
+    ['id' => 1, 'statut' => 'hors_zone', 'le' => '2026-11-27 19:42', 'traite' => null],
+    ['id' => 5, 'statut' => 'cree', 'le' => '2026-11-20 10:00', 'traite' => '2026-11-22 11:00'],
+    ['id' => 4, 'statut' => 'rejoint', 'le' => '2026-09-01 10:00', 'traite' => '2026-09-02 11:00'],     // hors des 30 jours
+], 'questionnaire' => ['actif' => true, 'promo' => 118]];
+$somme = static fn (int $n, float $ca) => ['n' => $n, 'ca' => $ca];
+$jour = ['tfb' => ['ok' => true, 'refus' => false, 'motif' => null],
+    'totaux' => ['total' => $somme(29, 1926.25), 'webshop' => $somme(3, 121.3), 'comptoir' => $somme(22, 1500), 'bureau' => $somme(4, 304.95), 'livrer' => $somme(5, 400), 'retirer' => $somme(24, 1526.25), 'aPreparer' => 16, 'sansTournee' => 2],
+    'tournees' => [['id' => 1, 'commandes' => [11, 12], 'sansCommande' => 1], ['id' => 2, 'commandes' => [13], 'sansCommande' => 0]],
+    'demain' => ['date' => '2026-12-06', 'coupure' => '16:00', 'ouvert' => true, 'commandes' => $somme(26, 1214),
+        'tournees' => [['id' => 1, 'bureaux' => [['client' => 1, 'nom' => 'A', 'commande' => true], ['client' => 2, 'nom' => 'B', 'commande' => false], ['client' => 3, 'nom' => 'C', 'commande' => false]]]]]];
+$liv = ['ok' => true, 'bureaux' => [['id' => 1, 'statut' => 'active', 'site' => 4], ['id' => 2, 'statut' => 'active', 'site' => null], ['id' => 3, 'statut' => 'paused', 'site' => 5]]];
+$ent = agrEntreprises(['entreprises' => [['id' => 1, 'nom' => 'Société secrète', 'recurrence' => 'active', 'n12' => 12], ['id' => 2, 'nom' => 'Autre', 'recurrence' => 'inactif', 'n12' => 1], ['id' => 3, 'nom' => 'Muette', 'recurrence' => 'inactif', 'n12' => 0]], 'incompletes' => 2]);
+verifie('les entreprises réduites à des comptes, sans un nom', $ent === ['total' => 3, 'actives' => 1, 'commandent' => 2, 'incompletes' => 2], $j($ent));
+verifie('… la liste de base ne dit pas la récurrence : « actives » inconnu', agrEntreprises(['entreprises' => [['id' => 1, 'recurrence' => null, 'n12' => 2]], 'incompletes' => 0])['actives'] === null && agrEntreprises(['error' => 'x']) === null);
+$sem = agrSemaine(['totaux' => ['bureau' => $somme(6, 480.5)], 'avant' => ['du' => '2026-11-22', 'bureau' => $somme(9, 700)], 'bureaux' => [['client' => 1, 'nom' => 'A', 'total' => $somme(4, 300)], ['client' => 2, 'nom' => 'B', 'total' => $somme(2, 180.5)]]]);
+verifie('les commandes de bureau de la semaine face à celle d’avant', $sem === ['n' => 6, 'ca' => 480.5, 'avant' => 9, 'bureaux' => 2] && agrSemaine(null) === null, $j($sem));
+
+$r = agrVenteBureaux($dev, $jour, $liv, $ent, $sem, $now);
+verifie('les demandes de bureau à valider, la plus ancienne datée, en rouge', $val($r, 'Demandes de bureau à valider')['valeur'] === '2' && $val($r, 'Demandes de bureau à valider')['detail'] === 'la plus ancienne reçue le 01/12' && $val($r, 'Demandes de bureau à valider')['ton'] === 'mal', $j($r['lignes'][0]));
+verifie('les bureaux créés sur les demandes des 30 jours, le formulaire', $val($r, 'Bureaux créés, 30 jours')['valeur'] === "1 sur 4\u{a0}demandes" && $val($r, 'Demandes hors zone')['valeur'] === '1'
+    && $val($r, 'Formulaire d’inscription des bureaux')['valeur'] === 'en ligne' && $val($r, 'Formulaire d’inscription des bureaux')['detail'] === 'avec son bon de bienvenue', $j($r['lignes']));
+verifie('les bureaux livrés : les actifs, celui sans site de livraison', $val($r, 'Bureaux livrés')['valeur'] === '2' && str_contains($val($r, 'Bureaux livrés')['detail'], '1 sans site de livraison') && $val($r, 'Bureaux livrés')['ton'] === 'mal', $j($val($r, 'Bureaux livrés')));
+verifie('les entreprises actives sur le total, vers Clients', $val($r, 'Entreprises actives')['valeur'] === '1 sur 3' && $val($r, 'Entreprises actives')['vue'] === 'clients' && str_contains($val($r, 'Entreprises actives')['detail'], 'fiches incomplètes'), $j($val($r, 'Entreprises actives')));
+verifie('les commandes du jour par canal', $val($r, 'Commandes du jour')['valeur'] === '29' && str_contains($val($r, 'Commandes du jour')['detail'], '3 du webshop') && str_contains($val($r, 'Commandes du jour')['detail'], '4 de bureau'), $j($val($r, 'Commandes du jour')));
+verifie('à livrer aujourd’hui, celles sans tournée en rouge', $val($r, 'À livrer aujourd’hui')['valeur'] === '5' && $val($r, 'À livrer aujourd’hui')['detail'] === 'dont 2 sans tournée' && $val($r, 'À livrer aujourd’hui')['ton'] === 'mal');
+verifie('les tournées du jour, leurs commandes, les bureaux sans commande', $val($r, 'Tournées du jour')['valeur'] === '2' && $val($r, 'Tournées du jour')['detail'] === "3\u{a0}commandes · 1\u{a0}bureau sans commande" && $val($r, 'Tournées du jour')['vue'] === 'tournees', $j($val($r, 'Tournées du jour')));
+verifie('demain : les commandes, les bureaux qui n’ont pas commandé', $val($r, 'Commandes pour demain')['valeur'] === '26' && str_contains($val($r, 'Commandes pour demain')['detail'], "2 sur 3\u{a0}bureaux sans commande"), $j($val($r, 'Commandes pour demain')));
+verifie('les commandes de bureau de 7 jours, en rouge quand elles baissent', $val($r, 'Commandes de bureau, 7 jours')['valeur'] === '6' && str_contains($val($r, 'Commandes de bureau, 7 jours')['detail'], '9 les 7 jours d’avant') && $val($r, 'Commandes de bureau, 7 jours')['ton'] === 'mal', $j($val($r, 'Commandes de bureau, 7 jours')));
+verifie('deux groupes, dans l’ordre', array_values(array_unique(array_column($r['lignes'], 'groupe'))) === ['Bureaux et entreprises', 'Commandes et livraison']);
+verifie('à faire : placer dans une tournée d’abord (urgent), puis valider, relier, relancer pour demain', array_column($r['urgent'], 'faire') === ["Placer 2\u{a0}commandes dans une tournée"]
+    && array_column($r['aFaire'], 'faire') === ["Valider 2\u{a0}demandes de bureau", "Relier 1\u{a0}bureau à un site de livraison", "Relancer 2\u{a0}bureaux pour demain"]
+    && $r['aFaire'][2]['raison'] === "pas encore de commande, à passer avant 16\u{a0}h" && $r['aFaire'][0]['vue'] === 'bureaux' && $r['urgent'][0]['vue'] === 'commandes', $j([$r['urgent'], $r['aFaire']]));
+verifie('aucun nom d’entreprise ni de bureau ne sort', !str_contains($j($r), 'secrète') && !preg_match('/"nom"/', $j($r)));
+$refus = ['ok' => false, 'refus' => true, 'texte' => 'Les comptes du cockpit n’ont pas accès…'];
+$r = agrVenteBureaux(['demandes' => [], 'questionnaire' => null], ['tfb' => $refus, 'totaux' => ['total' => $somme(0, 0), 'sansTournee' => 0], 'tournees' => [], 'demain' => ['ouvert' => false, 'commandes' => $somme(0, 0), 'tournees' => []]], $refus, null, null, $now);
+verifie('TF Buddy refuse les tournées et les bureaux : « pas lu », et pourquoi', $val($r, 'Tournées du jour')['valeur'] === 'pas lu' && $val($r, 'Tournées du jour')['detail'] === 'connectez le compte TF Buddy du magasin'
+    && $val($r, 'Bureaux livrés')['valeur'] === 'pas lu' && $val($r, 'Bureaux livrés')['detail'] === 'connectez le compte TF Buddy du magasin', $j($r['lignes']));
+verifie('… rien à valider, pas de formulaire : zéro, rien à faire, rien d’inventé', $val($r, 'Demandes de bureau à valider')['valeur'] === '0' && $val($r, 'Demandes de bureau à valider')['ton'] === '' && $val($r, 'Formulaire d’inscription des bureaux') === null
+    && $val($r, 'Entreprises')['valeur'] === 'pas lu' && $val($r, 'Commandes de bureau, 7 jours')['valeur'] === 'pas lu' && $val($r, 'Commandes du jour')['valeur'] === '0' && $r['aFaire'] === [] && $r['urgent'] === [], $j($r));
+$r = agrVenteBureaux(['demandes' => [], 'questionnaire' => ['actif' => false, 'promo' => null]], null, null, $ent, $sem, $now);
+verifie('le formulaire éteint en rouge ; les commandes illisibles : « pas lu »', $val($r, 'Formulaire d’inscription des bureaux')['valeur'] === 'éteint' && $val($r, 'Formulaire d’inscription des bureaux')['ton'] === 'mal' && $val($r, 'Commandes du jour')['valeur'] === 'pas lu' && $val($r, 'Tournées du jour') === null);
+$tard = $jour; $tard['demain']['ouvert'] = false;
+verifie('après 16 h, plus de relance pour demain', !in_array("Relancer 2\u{a0}bureaux pour demain", array_column(agrVenteBureaux($dev, $tard, $liv, $ent, $sem, $now)['aFaire'], 'faire'), true));
 
 // --- Spécialiste marketing ---------------------------------------------------------------------------
 $promos = ['demandes' => [
@@ -113,8 +161,9 @@ verifie('les formations illisibles : « pas lu »', agrFormation(null)['lignes']
 
 // --- les pages, la route --------------------------------------------------------------------------------------
 $js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
-verifie('chaque page ouverte par une ligne ou un à-faire est une page du dashboard', (static function () use ($js, $offres, $promos, $bundles, $cartes, $profils, $q, $D, $now): bool {
-    $tout = [agrVente($offres, ['mode' => 1, 'chiffres' => ['aValider' => 1, 'aAppeler' => 1]], $now), agrMarketing($promos, $bundles, $cartes, $profils, '2026-12-05'), agrMarketing(null, null, null, null, '2026-12-05'), agrQualite($q), agrFormation($D)];
+verifie('chaque page ouverte par une ligne ou un à-faire est une page du dashboard', (static function () use ($js, $offres, $promos, $bundles, $cartes, $profils, $q, $D, $now, $dev, $jour, $liv, $ent, $sem): bool {
+    $b = agrVenteBureaux($dev, $jour, $liv, $ent, $sem, $now);
+    $tout = [agrVente($offres, ['mode' => 1, 'chiffres' => ['aValider' => 1, 'aAppeler' => 1]], $now), $b, ['lignes' => [], 'aFaire' => $b['urgent']], agrVenteBureaux(null, null, null, null, null, $now), agrMarketing($promos, $bundles, $cartes, $profils, '2026-12-05'), agrMarketing(null, null, null, null, '2026-12-05'), agrQualite($q), agrFormation($D)];
     foreach ($tout as $r) {
         foreach (array_merge($r['lignes'], $r['aFaire']) as $l) {
             if ($l['vue'] === '' || $l['bouton'] === '') { echo "      sans page : " . json_encode($l, JSON_UNESCAPED_UNICODE) . "\n"; return false; }
@@ -125,6 +174,7 @@ verifie('chaque page ouverte par une ligne ou un à-faire est une page du dashbo
 })());
 verifie('les quatre agents qui ont un rapport sont des agents de l’équipe', AGT_RAPPORTS === ['specialiste-vente', 'specialiste-marketing', 'controle-qualite', 'formateur'] && !array_diff(AGT_RAPPORTS, array_keys(AGT_AGENTS)));
 verifie('le dashboard le lit au clic et ne redessine que l’à-faire et le rapport', str_contains($js, "'/assistant/magasin/rapport?shop='") && str_contains($js, 'k.innerHTML = iaAgentQuoi(b)') && str_contains($js, 'class="ag-d-k"'));
+verifie('… avec le compte TF Buddy du magasin (les tournées et les bureaux ne s’ouvrent qu’à lui), un intertitre par groupe', str_contains($js, "lireTfb('/assistant/magasin/rapport?shop='") && str_contains($js, "window.DashTfb.entetes(S.shop, API)") && str_contains($js, '<tr class="g"><td colspan="4">'));
 
 $_GET = ['shop' => '2', 'agent' => 'acheteur'];
 $r = ep_assistant_rapport();
@@ -132,6 +182,8 @@ verifie('la route : un agent sans rapport répond vide', $r['agent'] === 'achete
 $_GET = ['shop' => '2', 'agent' => 'specialiste-vente'];
 $r = ep_assistant_rapport();
 verifie('… un agent dont la source n’est pas chargée : « pas lu », sans erreur', $r['lignes'][0]['valeur'] === 'pas lu' && $_GET === ['shop' => '2', 'agent' => 'specialiste-vente'], $j($r));
+verifie('… ses trois groupes, chaque source muette dite « pas lu »', array_values(array_unique(array_column($r['lignes'], 'groupe'))) === ['Offres', 'Bureaux et entreprises', 'Commandes et livraison']
+    && count(array_filter($r['lignes'], static fn ($l) => $l['valeur'] === 'pas lu')) === count($r['lignes']) && $r['aFaire'] === [], $j($r));
 $_GET = ['shop' => '2', 'agent' => 'formateur'];
 verifie('… le formateur sans le module Formation : « pas lu »', ep_assistant_rapport()['lignes'][0]['valeur'] === 'pas lu');
 $_GET = ['shop' => '2', 'agent' => 'inconnu'];

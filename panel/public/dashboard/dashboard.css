@@ -3181,6 +3181,7 @@ body.ia-ouvert{overflow:hidden}
 /* Le rapport d'un agent (05/12/2026) : un petit tableau, seule la couleur du chiffre parle. */
 .ag-d-t2{margin-top:16px}.ag-d td.v{white-space:nowrap;color:var(--color-text)}.ag-d td.v.ok{color:#3f7a52}.ag-d td.v.mal{color:#A32014}
 .ag-rap td:first-child{width:32%}
+.ag-rap tr.g td{padding:12px 14px 4px;border-bottom:0;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#7a736a}
 .ag-d .ia-saisie{margin-top:16px}.ag-d .ia-tqs{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
 .ia-page .ag-d+.ia-b{border-top:1px solid var(--color-border-tertiary)}
 /* Dans la fenêtre (le téléphone, le Formateur depuis le dossier de formation) : la rangée défile de côté, tout défile en Bilan. */

@@ -818,6 +818,19 @@ function ep_bureaux_dev(): array
         'promos' => bdvPromosABon((int) $shop), 'lienCourt' => bdvMagasinDuLien($shop), 'magasins' => bdvMagasinsDuLien()];
 }
 
+/**
+ * Les demandes d'un magasin et l'état de son formulaire, SANS RIEN CRÉER (le rapport du Spécialiste vente,
+ * assistant_rapports.php, 05/12/2026) : ep_bureaux_dev ouvre le formulaire d'un magasin qui n'en a pas, un rapport ne le
+ * doit pas. `questionnaire` : null si le magasin n'a jamais ouvert sa page Bureaux.
+ */
+function bdvLecture(string $shop): array
+{
+    $q = bdvQuestionnaire($shop);
+    $rows = Db::rows('SELECT * FROM panel_bureau_dev WHERE shop_id = ? ORDER BY statut = "a_valider" DESC, id DESC LIMIT 200', [$shop]);
+    return ['demandes' => array_map('bdvLigne', $rows),
+        'questionnaire' => $q !== null ? ['actif' => (bool) (int) $q['actif'], 'promo' => $q['promo'] !== null ? (int) $q['promo'] : null] : null];
+}
+
 function wr_bureaux_dev_creer(): array
 {
     $b = body();

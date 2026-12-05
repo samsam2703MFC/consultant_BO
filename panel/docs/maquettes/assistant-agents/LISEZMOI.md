@@ -147,3 +147,20 @@ chiffres des captures sont ceux de Corbais le 05/12/2026, calculés par le code 
 
     php panel/docs/maquettes/assistant-agents/rapports-banc.php <dossier des réponses>
     node panel/docs/maquettes/assistant-agents/capturer-rapports.cjs <dossier> avant|apres
+
+## Le Spécialiste vente : les bureaux et la livraison (05/12/2026)
+
+« Rajoute dans le spécialiste des ventes tout ce qui a trait au développement bureau, livraison… via les API TF Buddy. »
+
+| Avant (les offres seules) | Après |
+|---|---|
+| ![avant](rapport-specialiste-vente-bureaux-avant.png) | ![après](rapport-specialiste-vente-bureaux-apres.png) |
+
+Son rapport a trois groupes : Offres ; Bureaux et entreprises ; Commandes et livraison. Tout vient des pages qui lisent
+TF Buddy par son API, réduit à des comptes (aucun nom). Corbais le 05/12/2026 : 1 demande de bureau à valider (reçue le
+04/12), 1 hors zone, aucun bureau créé sur 2 demandes en 30 jours, le formulaire en ligne, 50 entreprises actives sur
+717 ; 29 commandes du jour (3 du webshop, aucune de bureau), aucune à livrer, 26 pour demain, aucune commande de bureau
+en 7 jours. « Bureaux livrés » et « Tournées du jour » disent « pas lu » : TF Buddy ne les ouvre qu'au compte du magasin,
+qui n'est pas connecté depuis l'outil de capture — connecté sur l'appareil du magasin, le rapport part avec lui.
+
+    node panel/docs/maquettes/assistant-agents/capturer-rapports.cjs <dossier> apres specialiste-vente bureaux-apres

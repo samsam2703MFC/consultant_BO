@@ -46,7 +46,7 @@ const AGT_AGENTS = [
         'questions' => ['Comment va ma journée ?', 'Que dois-je faire en premier aujourd’hui ?', 'Comment s’est passée ma semaine ?']],
     'recruteur' => ['nom' => 'Spécialiste R.H.', 'code' => 'MET-24', 'fonction' => 'Horaires, heures, budget de l’équipe', 'moteur' => 'coach',
         'questions' => ['Mes salaires collent-ils à mes ventes ?', 'Quel jour ai-je trop d’heures ?', 'Mon équipe est-elle bien placée aux heures de pointe ?']],
-    'specialiste-vente' => ['nom' => 'Spécialiste vente', 'code' => 'MET-27', 'fonction' => 'Offres, panier, articles par ticket', 'moteur' => 'vente',
+    'specialiste-vente' => ['nom' => 'Spécialiste vente', 'code' => 'MET-27', 'fonction' => 'Offres, bureaux, livraison, panier', 'moteur' => 'vente',
         'questions' => ['Comment faire monter mon panier ?', 'Mes prix sont-ils bien placés face à la concurrence ?', 'Quel bundle créer cette semaine ?']],
     'responsable-production' => ['nom' => 'Responsable production', 'code' => 'MET-31', 'fonction' => 'Plan de production, invendus, recettes', 'moteur' => 'coach',
         'questions' => ['Combien d’invendus cette semaine ?', 'Quels produits dois-je produire en moins ?', 'Qu’est-ce que je vends le plus le matin ?']],

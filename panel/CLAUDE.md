@@ -574,7 +574,21 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   du magasin), aucune table lue ici. Des lignes {libelle, valeur, detail, ton, vue, bouton} et des à-faire de la forme
   d'`agtAFaire`, ajoutés à ceux de Troop. Lu AU CLIC (la fidélité demande des secondes ; le marketing est gardé 15 min,
   `?frais=1`), seuls l'à-faire et le rapport se redessinent (`.ag-d-k` : la question en cours de frappe reste). Une
-  source muette : « pas lu », rien d'inventé. Les fonctions affichées ont suivi (« Offres, panier, articles par ticket »…).
+  source muette : « pas lu », rien d'inventé. Les fonctions affichées ont suivi (« Offres, bureaux, livraison, panier »…).
+  **Le Spécialiste vente suit aussi les bureaux et la livraison** (05/12/2026, « rajoute dans le spécialiste des ventes
+  tout ce qui a trait au développement bureau, livraison… via les API TF Buddy ») : `agrVenteBureaux`, trois groupes à
+  l'écran (`groupe` sur la ligne → un intertitre `tr.g`) — Offres ; Bureaux et entreprises (demandes à valider, hors
+  zone, bureaux créés en 30 jours, formulaire d'inscription, bureaux livrés, entreprises actives) ; Commandes et
+  livraison (commandes du jour par canal, à livrer et sans tournée, tournées du jour, demain et les bureaux sans
+  commande, commandes de bureau de 7 jours face aux 7 d'avant). Tout vient des pages qui lisent TF Buddy par son API
+  (`ep_commandes_jour`, `ep_commandes_periode`, `ep_livraison`, `ep_clients_entreprises`), réduit à des COMPTES (aucun
+  nom ne sort) ; les demandes de bureau par `bdvLecture` (bureaux_dev.php), qui ne crée rien — `ep_bureaux_dev` ouvrirait
+  le formulaire d'un magasin qui n'en a pas. Les tournées et les bureaux ne s'ouvrent qu'au compte TF Buddy du magasin :
+  le rapport part avec son en-tête (`lireTfb`), et sans lui ces lignes disent « pas lu · connectez le compte TF Buddy du
+  magasin ». Les entreprises et les 7 jours (lents, lents à bouger) sont gardés 15 min (`agrRapport:b2b:<shop>`), le reste
+  se relit au clic. À faire : placer les commandes sans tournée (avant les offres), valider les demandes, relier un
+  bureau sans site, relancer les bureaux sans commande pour demain (avant 16 h). Les primes B2B et l'analyse B2B n'y sont
+  pas : elles se lisent dans les tickets en SQL, pas par l'API. Captures `rapport-specialiste-vente-bureaux-*.png`.
   Pas encore : l'humeur et la phrase de l'agent n'en tiennent pas compte, et l'agent qui répond en conversation ne
   reçoit pas son rapport. Tests `php panel/bin/tests_assistant_rapports.php` ; banc sur les réponses réelles et captures :
   `rapports-banc.php`, `capturer-rapports.cjs`, `rapport-*.png`.
