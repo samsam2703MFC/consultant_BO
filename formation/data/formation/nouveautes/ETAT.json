@@ -1,9 +1,9 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "0616d214082a1e93b7fc5a37b6b66d50991d2e03",
-  "dernierCommitLuLe": "2026-12-04T05:18:26+01:00",
-  "passeLe": "2026-12-04",
-  "prochainNumero": 24,
+  "dernierCommitLu": "48abee94c5860e991877caf462c7c2a4e84b3770",
+  "dernierCommitLuLe": "2026-12-05T05:19:51+01:00",
+  "passeLe": "2026-12-05",
+  "prochainNumero": 28,
   "themes": [
     {
       "n": 1,
@@ -325,10 +325,14 @@
         "2026-12-04T16:23:06Z",
         "2026-12-04T17:07:49Z"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-04",
       "fichier": "art-dash-factures.json",
-      "redigeLe": "2026-12-05"
+      "redigeLe": "2026-12-05",
+      "publieLe": "2026-12-05",
+      "code": "0.0.76",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 17,
@@ -344,10 +348,14 @@
         "2026-12-04T05:27:30Z reprise du panel",
         "2026-12-04T06:57:34Z lot 4"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-04",
       "fichier": "art-dash-production.json",
-      "redigeLe": "2026-12-05"
+      "redigeLe": "2026-12-05",
+      "publieLe": "2026-12-05",
+      "code": "0.0.77",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 18,
@@ -370,10 +378,14 @@
         "2026-12-04T17:07:49Z",
         "2026-12-04T18:50:16Z Document de transfert"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-04",
       "fichier": "art-dash-rapports.json",
-      "redigeLe": "2026-12-05"
+      "redigeLe": "2026-12-05",
+      "publieLe": "2026-12-05",
+      "code": "0.0.78",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 19,
@@ -434,6 +446,59 @@
       ],
       "etat": "a_rediger",
       "proposeLe": "2026-12-04"
+    },
+    {
+      "n": 24,
+      "theme": "Le dashboard : Vendre › Offres et le Spécialiste vente (envoi de l'offre, relances à J+3 et J+7, réponses préparées)",
+      "id": "art-dash-offres",
+      "sources": [
+        "e980a55e",
+        "0536366c",
+        "15f0444b",
+        "2026-12-04T19:19:30Z",
+        "2026-12-04T20:17:49Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-05"
+    },
+    {
+      "n": 25,
+      "theme": "Le dashboard : Vendre › Analyse (le Jour, Tous les produits, l'export PDF)",
+      "id": "art-dash-analyse",
+      "sources": [
+        "4e20a369",
+        "2026-12-04T06:17:22Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-05"
+    },
+    {
+      "n": 26,
+      "theme": "Le Formateur de Trooper : dans le lecteur vidéo du dashboard, la Médiathèque et le Manuel opératoire de la tablette",
+      "id": "art-formateur",
+      "sources": [
+        "2788706f",
+        "28fdf59d",
+        "d1212999",
+        "b35afa15",
+        "2026-12-04T18:31:51Z",
+        "2026-12-04T19:07:58Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-05"
+    },
+    {
+      "n": 27,
+      "theme": "Le dashboard : Réseaux sociaux (« Créer un post », le community manager)",
+      "id": "art-dash-reseaux",
+      "sources": [
+        "38c2ec89",
+        "5e31f004",
+        "2026-12-04T18:38:08Z",
+        "2026-12-04T21:11:18Z"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-05"
     }
   ],
   "ecartes": [
@@ -1091,6 +1156,96 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-04"
+    },
+    {
+      "sujet": "Production : [449]–[465] Premie zespołów, audit UX et fusions de pages, Rentowność klienta, Półprodukty, maquettes C-13/C-15/B-45/B-26/A-18, instructions de recette, « Nowy produkt », design system du webshop",
+      "sources": [
+        "0af41237",
+        "5b163d51",
+        "a073b520",
+        "259a9c9b",
+        "e782f10a",
+        "0a47d7d0",
+        "57c8f981",
+        "945f7570",
+        "cdb15e3c",
+        "eafe08c7"
+      ],
+      "raison": "atelier de production (apps/production, écrans en polonais)",
+      "le": "2026-12-05"
+    },
+    {
+      "sujet": "Trooper / Troop : jeton réservé, community manager des boutiques (côté siège), liens partagés, budget des boutiques, recette pour un nombre de pièces, suivi des offres au siège",
+      "sources": [
+        "e3fabded",
+        "14a3aed5",
+        "68ecf6b0",
+        "7fada8cc",
+        "fdd0f938",
+        "bb47d9fe"
+      ],
+      "raison": "écran du siège (assistant vocal du PDG) et changements internes ; le côté magasin est dans les thèmes 24, 26, 27 et la mise à jour de 0.0.36",
+      "le": "2026-12-05"
+    },
+    {
+      "sujet": "Franchisés Master : rôle (CA par an), magasin repris par le siège",
+      "sources": [
+        "c1367173"
+      ],
+      "raison": "cockpit du siège et page du Master (déjà écarté le 04/12)",
+      "le": "2026-12-05"
+    },
+    {
+      "sujet": "Recettes : adapter ou créer une sous-recette dans TF Buddy d'après un plan (Enrobage Rocher-Noisette, Ganache Montée) ; fiches produits de Noël envoyées à TF Buddy",
+      "sources": [
+        "bce1b5d7",
+        "b88dbaf5",
+        "f60ae912",
+        "791d57c9"
+      ],
+      "raison": "scripts et actions du siège, sans écran nouveau en magasin",
+      "le": "2026-12-05"
+    },
+    {
+      "sujet": "Checklist « 1.2.03 · Période de Fêtes » : création au panel par script, niveaux écartés",
+      "sources": [
+        "83fbbd7b",
+        "75589142",
+        "d2bceda1"
+      ],
+      "raison": "un contenu de saison créé par script, pas un outil ni un geste nouveau (la structure des checklists : 0.0.14) ; à confirmer par Sam",
+      "le": "2026-12-05"
+    },
+    {
+      "sujet": "Apparence : plus de bandes de couleur sur le bord des cartes (dashboard et autres portails), documents du dashboard en Gotham Light",
+      "sources": [
+        "54c3e3be",
+        "7baa421c",
+        "127c64ff"
+      ],
+      "raison": "changement d'apparence sans nouveau geste",
+      "le": "2026-12-05"
+    },
+    {
+      "sujet": "Compte TF Buddy du magasin : l'employé du jeton lu dans sub ; écritures par le compte du magasin seul ; ventes gardées 7 jours ; messages de TF Buddy en français",
+      "sources": [
+        "8e1d31cc",
+        "2d20740f",
+        "3c596a31",
+        "99a1128d"
+      ],
+      "raison": "correctifs et changements internes ; les gestes visibles sont dans les thèmes 16 à 18 et les mises à jour signalées",
+      "le": "2026-12-05"
+    },
+    {
+      "sujet": "Manuel opératoire thèmes 13 à 15 ; Manuels du 05/12 ; SOP du dashboard magasin (article v1.16, SOP v1.11 : recherche des pages du rail, équipe de l'Assistant IA, « Plus » au téléphone)",
+      "sources": [
+        "e4bcb1a7",
+        "0cecb38c",
+        "7fdd8d41"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-05"
     }
   ],
   "misesAJourSignalees": [
@@ -1474,6 +1629,117 @@
         "4b9e833"
       ],
       "le": "2026-12-04"
+    },
+    {
+      "code": "0.0.36",
+      "titre": "Le dashboard : l'Assistant",
+      "change": "les douze agents de Troop remplacent les quatre assistants (humeur du magasin, « à faire » par règles, l'agent concerné répond) ; l'acheteur (stock théorique, à commander par fournisseur, écarts d'inventaire, prix, commandes à réceptionner) ; le community manager mène à « Créer un post » ; un agent dit « votre magasin » (04/12)",
+      "sources": [
+        "8a2acf5e",
+        "dfb7ebe7",
+        "5e31f004",
+        "a0b99c77"
+      ],
+      "le": "2026-12-05"
+    },
+    {
+      "code": "0.0.49",
+      "titre": "Le dashboard : au téléphone",
+      "change": "le téléphone en variante A : « Plus » (Commandes, Tournées, Bureaux, Produits et Boutique en lecture, Redevances et Payer par carte, Base de connaissance) (04/12)",
+      "sources": [
+        "c549e1f4"
+      ],
+      "le": "2026-12-05"
+    },
+    {
+      "code": "0.0.74",
+      "titre": "Le dashboard : Achats",
+      "change": "Achats › Matières : nouvel onglet « Appels d'offres » (demande de prix par e-mail aux fournisseurs) ; reprise de l'audit D et lot 4 (contacts, changement de prix, stock limité) ; réclamation : maximum et export finalisé (04/12)",
+      "sources": [
+        "dfb7ebe7",
+        "9fadf998",
+        "99a1128d"
+      ],
+      "le": "2026-12-05"
+    },
+    {
+      "code": "0.0.72",
+      "titre": "Le dashboard : le Bon de commande de la boutique",
+      "change": "interrupteur « avec ou sans la description du webshop » (Marketing v1.32), gardé avec le bon (04/12)",
+      "sources": [
+        "9754f9dc"
+      ],
+      "le": "2026-12-05"
+    },
+    {
+      "code": "0.0.52",
+      "titre": "Le dashboard : l'onglet Mon catalogue",
+      "change": "la description sous les photos des catalogues (ingrédients du webshop, Marketing v1.30) ; étape 5 : avec ou sans description (04/12)",
+      "sources": [
+        "4605b13f",
+        "9754f9dc"
+      ],
+      "le": "2026-12-05"
+    },
+    {
+      "code": "0.0.68",
+      "titre": "Le dashboard : Vendre › Clients",
+      "change": "reprise de l'audit B et lot 4 : tri, classement B2B, VIES, commande sur place ; conditions B2B (04/12)",
+      "sources": [
+        "e980a55e",
+        "ec549d68",
+        "04151130"
+      ],
+      "le": "2026-12-05"
+    },
+    {
+      "code": "0.0.75",
+      "titre": "Le dashboard : la page Caisse",
+      "change": "corrections et contrôle filtrés, offertes ; ventes corrigées plus tard ; jour dans l'adresse (04/12)",
+      "sources": [
+        "0b5bc5a3",
+        "99a1128d"
+      ],
+      "le": "2026-12-05"
+    },
+    {
+      "code": "0.0.43",
+      "titre": "Le dashboard : l'onglet Produits",
+      "change": "lot 4 : marge attendue, concurrents, fiche produit, recette par l'API seule ; pertes sur l'original de TF Buddy ; liste des prix (04/12)",
+      "sources": [
+        "0b5bc5a3",
+        "60052868"
+      ],
+      "le": "2026-12-05"
+    },
+    {
+      "code": "0.0.66",
+      "titre": "Le dashboard : Mon équipe",
+      "change": "reprise de l'audit E et lot 4 : PIN, téléphone, liste, notes, postes et niveaux ; Mon équipe par le compte du magasin seul (04/12)",
+      "sources": [
+        "c56ec5ef",
+        "7944ada5",
+        "04151130"
+      ],
+      "le": "2026-12-05"
+    },
+    {
+      "code": "0.0.34",
+      "titre": "Le dashboard : le haut de l'écran",
+      "change": "le rail gagne la case « Aller à une page… » (pages et onglets, puis la recherche TF Buddy) (04/12)",
+      "sources": [
+        "dc83afbd"
+      ],
+      "le": "2026-12-05"
+    },
+    {
+      "code": "0.0.67",
+      "titre": "Le dashboard : les vidéos d'instruction",
+      "change": "le Formateur de Trooper à côté de la vidéo du lecteur (04/12) ; sera décrit par le thème 26",
+      "sources": [
+        "28fdf59d"
+      ],
+      "le": "2026-12-05"
     }
   ],
   "regles": [

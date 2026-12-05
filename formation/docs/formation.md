@@ -1668,6 +1668,21 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   (tickets de Halle du 03/12, clients floutés).
 - Thèmes 16 à 23 (le reste du transfert de TF Buddy) en « à rédiger » ; dix mises à jour signalées (`ETAT.json`).
 
+### Passe du 05/12/2026 (publication automatique, décision de Sam du 24/11/2026)
+
+- 0.0.76 « Le dashboard : la page Factures (à facturer, émises, paiements différés, documents, Peppol) » — publiée, v1.0
+  (thème 16 ; bouton Franchisé ; D7.2, FO-14 et FO-05 ; 16 parties, 5 photos, 5 questions). Captures :
+  `data/formation/nouveautes/captures_factures.js` (clients, TVA et identifiants Peppol floutés ; sans le compte TF Buddy
+  du magasin).
+- 0.0.77 « Le dashboard : Production (modèle de la semaine, plan, clôture, retours) » — publiée, v1.0 (thème 17 ; bouton
+  Franchisé ; D5.3, FO-05, FO-27 et FO-12 ; 16 parties, 5 photos, 5 questions). Captures :
+  `data/formation/nouveautes/captures_production.js` (Modèle de la semaine et Retours sans le compte du magasin).
+- 0.0.78 « Le dashboard : la page Rapports (jour, mois, période, marge, efficacité, objectifs, réseau) » — publiée, v1.0
+  (thème 18 ; bouton Franchisé ; D7.1, FO-05 et FO-41 ; 16 parties, 4 photos, 5 questions). Captures :
+  `data/formation/nouveautes/captures_rapports.js`.
+- Thèmes 19 à 23 toujours « à rédiger » ; thèmes 24 à 27 ajoutés (Offres et Spécialiste vente, Analyse, le Formateur de
+  Trooper, Réseaux sociaux) ; onze mises à jour signalées (`ETAT.json`).
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
