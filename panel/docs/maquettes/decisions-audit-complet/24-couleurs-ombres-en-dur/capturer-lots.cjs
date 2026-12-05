@@ -457,8 +457,8 @@ const CODES4 = [
   { nom: 'stock', titre: 'Le stock : l’en-tête d’un groupe', zone: '.db-stt .grp', marge: 4, largeurMax: 700, lignes: [['fond du groupe', '#f6f1ea', '--total-line']] },
   { nom: 'equipe', titre: 'L’équipe : une heure sans personne', zone: '.eq-c.vide', marge: 10, w: 220, lignes: [['fond de la case vide', '#f8f2e9', '--total-line']] },
   { nom: 'fiche-stock', titre: 'La fiche de stock : le graphique', zone: '#db-stk .sk-gr', marge: 4, lignes: [['grille', '#ece6de', '--line'], ['fond des heures à venir', '#f7f3ed', '--total-line'], ['vente du jour (trait, point, légende)', '#1d1d1b', '--ink']] },
-  { nom: 'telephone', titre: 'Au téléphone : le duel avec J−7', zone: '.op-duel', marge: 4, lignes: [['la barre de J−7', '#2F6EA5', '--chart-goal'], ['piste', '#efe9e0', '--chip']] },
-  { nom: 'telephone', cle: 'telephone-v3', titre: 'Au téléphone : les onglets S, M, L de la vitrine', zone: '.op-v3s', marge: 4, lignes: [['piste de la jauge', '#eee6da', '--chip'], ['jauge et trait de L (long life)', '#2F6EA5', '--chart-goal']] },
+  { nom: 'telephone', titre: 'Au téléphone : le duel avec J−7', zone: '.op-duel', marge: 4, lignes: [['piste', '#efe9e0', '--chip']] },
+  { nom: 'telephone', cle: 'telephone-v3', titre: 'Au téléphone : les onglets S, M, L de la vitrine', zone: '.op-v3s', marge: 4, lignes: [['piste de la jauge', '#eee6da', '--chip']] },
 ];
 /** Le bleu unique des canaux (décidé par Sam) : où on le voit. */
 const CANAUX4 = [
@@ -512,17 +512,17 @@ const BLEUS4 = [
   { v: '#1F5F8B', fois: 10, j: '--chart-goal', ou: 'Les clients pro en bleu (carte B2B, part du pro, le bord de la carte des canaux), une commande « en cours », l’étiquette « facture », un invendu « dégustation »', note: 'le pro irait au brun du B2B (--canal-pro) ; les autres au bleu --chart-goal',
     regles: ['.db-inv-tag.degu{color:var(--chart-goal)}'], ecran: { nom: 'invendus', zone: '#db-invm .db-inv-tag.degu', marge: 12, margeX: 300 } },
   { v: '#0F3B5C', fois: 5, j: '--canal-web', garde: true, ou: 'Le canal livraison (barre, tuile, piles, étiquette) : à voir dans les cartes des canaux plus haut', note: 'gardé : au bleu du click & collect, les deux canaux ne se distingueraient plus' },
-  { v: '#2F5D8A', fois: 3, j: '--chart-goal', ou: 'La fin de journée J−7 du duel au téléphone ; le texte « trop » d’un produit (couvert au bureau)',
-    regles: ['.op-piste .val.fin{color:var(--chart-goal)}'], ecran: { nom: 'telephone', zone: '.op-duel' } },
+  { v: '#2F5D8A', fois: 3, j: '--chart-goal', garde: true, ou: 'La fin de journée J−7 du duel au téléphone ; le texte « trop » d’un produit (couvert au bureau)', note: 'J−7, comparaison, pas un objectif : --chart-goal n’a pas le rôle ; au bureau, .op-ds le met à --muted-2' },
   { v: '#9FBBD6', j: '--chart-goal-soft', garde: true, ou: 'Les hachures de J−7 du duel au téléphone (avec #C6D8E8), dans la capture précédente', note: 'aucun jeton proche ; au bureau, .op-ds les met à --chip et blanc : le même choix au téléphone ?' },
   { v: '#1F4E8C', fois: 2, j: '--chart-goal', ou: 'La réponse « pas besoin de recuire » ; le prix d’une promotion (pas à l’écran du banc)', note: 'le même qu’à Semaine et Tâches' },
-  { v: '#1F3F5E', j: '--chart-goal', ou: 'La fin de journée J−7 dans la barre du duel (couverte par .op-ds)' },
+  { v: '#1F3F5E', j: '--chart-goal', garde: true, ou: 'La fin de journée J−7 dans la barre du duel (couverte par .op-ds)', note: 'J−7, pas un objectif' },
 ];
 /** Les b à ΔE ≤ 2 non codés : le jeton le plus proche n'a pas le rôle. */
 const ROLES4 = [['#E7F0F7', '--chart-goal-soft', 'L’étiquette « facture » d’un client pro', 'jeton réservé aux graphiques'], ['#E6EEF5', '--chart-goal-soft', 'L’étiquette « click & collect »', 'jeton réservé aux graphiques'],
   ['#DDE7EF', '--chart-goal-soft', 'L’étiquette « livraison »', 'jeton réservé aux graphiques'], ['#E2EEF7', '--chart-goal-soft', 'Un invendu « dégustation »', 'jeton réservé aux graphiques'],
   ['#E2ECF5', '--chart-goal-soft', 'Un produit « trop » (couvert au bureau)', 'jeton réservé aux graphiques'], ['#F0E9DF', '--chip', 'Le filet entre les cuissons de la fiche de stock', 'un jeton de surface pour un filet'],
-  ['#E6DED3', '--line', 'La piste d’une jauge de la frise des jours', 'le jeton des filets pour un fond']];
+  ['#E6DED3', '--line', 'La piste d’une jauge de la frise des jours', 'le jeton des filets pour un fond'],
+  ['#2F6EA5', '--chart-goal', 'Le bleu de J−7 (duel, courbes, tableau) et du long life ×12', 'J−7, comparaison, pas un objectif']];
 const taillePng = f => { const t = fs.readFileSync(f); return [t.readUInt32BE(16), t.readUInt32BE(20)]; };
 async function capturerLaisse4(b, l, cote) {
   const e = ECRANS[4].find(x => x.nom === l.ecran.nom);

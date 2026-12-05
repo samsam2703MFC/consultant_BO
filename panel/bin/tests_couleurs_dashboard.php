@@ -195,7 +195,7 @@ const PERMISES = [
         '#B8742A' => 'le four et la production d’une heure de l’équipe : ' . CCD_SAM4 . ' (--prize, ΔE 4,1)',
         '#8A5A12' => 'l’étiquette d’une ligne de la frise : ' . CCD_SAM4 . ' (--prize-ink, ΔE 4,3)',
         '#9A5A06' => 'le texte d’un produit qui va manquer, d’une heure sous la prévision, un brun sans jeton (ΔE 8,3 de --prize-ink)',
-        '#2F5D8A' => 'le texte « trop » d’un produit, la fin de journée J−7 du duel (recouverts par .op-ds) : ' . CCD_BLEU . ' (--chart-goal, ΔE 7,3)',
+        '#2F5D8A' => 'le texte « trop » d’un produit, la fin de journée J−7 du duel (recouverts au bureau par .op-ds, visibles au téléphone) : ' . CCD_BLEU . ' ; J−7, comparaison, pas un objectif : --chart-goal (ΔE 7,3) n’a pas le rôle',
         '#9B1324' => 'le nombre de produits à manquer (recouvert par .op-ds : --stop), « sans recuisson » de la fiche de stock : ' . CCD_SAM4 . ' (--stop, ΔE 6,9)',
         '#F3F7F3' => 'le fond de l’heure d’un produit de la vitrine : ' . CCD_SAM4 . ' (--table-head, ΔE 3)',
         '#F3F7FB' => 'le fond de l’onglet long life choisi (recouvert par .op-ds) : ' . CCD_SAM4 . ' (--table-head, ΔE 4,5)',
@@ -213,7 +213,7 @@ const PERMISES = [
         '#E9C4C9' => 'les hachures de la projection du duel (recouvertes par .op-ds) : ' . CCD_SAM4 . ' (--chart-prev, ΔE 5)',
         '#9FBBD6' => 'les hachures de la journée J−7 du duel (au téléphone) : ' . CCD_BLEU,
         '#C6D8E8' => 'les hachures de la journée J−7 du duel (au téléphone) : ' . CCD_BLEU,
-        '#1F3F5E' => 'la fin de journée J−7 dans la barre du duel (recouverte par .op-ds) : ' . CCD_BLEU,
+        '#1F3F5E' => 'la fin de journée J−7 dans la barre du duel (recouverte par .op-ds) : ' . CCD_BLEU . ' ; J−7, comparaison, pas un objectif',
         '#A88D62' => 'le J−7 du B2B, le brun du canal pro éclairci : identification, sans jeton',
         '#D8C3A0' => 'les hachures de la journée J−7 du B2B : identification',
         '#E9DCC6' => 'les hachures de la journée J−7 du B2B (recouvertes par .op-ds) : ' . CCD_SAM4 . ' (--prize-soft, ΔE 2,7)',
@@ -240,6 +240,8 @@ const PERMISES = [
         '#DDE7EF' => 'le fond de l’étiquette « livraison » : presque --chart-goal-soft (ΔE 1), réservé aux graphiques : gardé',
         '#E2EEF7' => 'le fond d’un invendu « dégustation » : presque --chart-goal-soft (ΔE 0,9), réservé aux graphiques : gardé',
         '#E2ECF5' => 'le fond d’un produit « trop » (recouvert par .op-ds : --chip) : presque --chart-goal-soft (ΔE 1), réservé aux graphiques : gardé',
+        // Le bleu de J−7 : presque --chart-goal, mais J−7 est une comparaison, pas un objectif (règle de la session : non codé).
+        '#2F6EA5' => 'le bleu de J−7 (barre, courbe, points et légende du duel, chiffres du tableau), du long life (onglet L, jauge) et des commandes de la frise : presque --chart-goal (ΔE 1,9), mais J−7, comparaison, pas un objectif : gardé',
         // Les bleus qui ne disent pas le webshop.
         '#1F5F8B' => 'les clients pro en bleu (carte B2B, part du pro, la carte des canaux quand il y a du pro), l’état « en cours » d’une commande, l’étiquette « facture », un invendu « dégustation » : ' . CCD_BLEU . ' (le pro : --canal-pro, le brun du B2B ; les autres : --chart-goal, ΔE 6,1)',
         '#0F3B5C' => 'le canal Livraison (barre, tuile, piles, étiquette) : gardé (au bleu du click & collect, les deux ne se distingueraient plus) ; ' . CCD_BLEU,
