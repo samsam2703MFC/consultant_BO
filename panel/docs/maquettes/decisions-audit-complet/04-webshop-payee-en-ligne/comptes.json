@@ -1,0 +1,60 @@
+{
+ "avant": {
+  "jour": {
+   "aPreparer": 6,
+   "webshop": [
+    "09:15 · Encaissée · remise",
+    "11:00 · Encaissée · remise",
+    "13:00 · Paiement en attente · paiement en attente"
+   ]
+  },
+  "veille": {
+   "aPreparer": 5,
+   "webshop": [
+    "09:15 · Encaissée · remise",
+    "11:00 · Encaissée · remise",
+    "13:00 · Paiement en attente · paiement en attente"
+   ]
+  },
+  "rail": "6"
+ },
+ "A": {
+  "jour": {
+   "aPreparer": 7,
+   "webshop": [
+    "09:15 · Payée en ligne · prête",
+    "11:00 · Payée en ligne · à préparer (en retard)",
+    "13:00 · Paiement en attente · paiement en attente"
+   ]
+  },
+  "veille": {
+   "aPreparer": 5,
+   "webshop": [
+    "09:15 · Payée en ligne · remise",
+    "11:00 · Payée en ligne · remise",
+    "13:00 · Paiement en attente · paiement en attente"
+   ]
+  },
+  "rail": "7"
+ },
+ "B": {
+  "jour": {
+   "aPreparer": 7,
+   "webshop": [
+    "09:15 · Payée en ligne · prête",
+    "11:00 · Payée en ligne · à préparer (en retard)",
+    "13:00 · Paiement en attente · paiement en attente"
+   ]
+  },
+  "veille": {
+   "aPreparer": 6,
+   "webshop": [
+    "09:15 · Payée en ligne · prête",
+    "11:00 · Payée en ligne · à préparer (en retard)",
+    "13:00 · Paiement en attente · paiement en attente"
+   ]
+  },
+  "rail": "7"
+ },
+ "memeJour": true
+}
