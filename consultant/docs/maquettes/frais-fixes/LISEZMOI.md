@@ -67,3 +67,36 @@ effacer) partent avec le compte du cockpit, alors que les Frais du dashboard n'�
 (règle du 05/12/2026).
 
 Refaire les captures : `php -S 127.0.0.1:8099 -t .` à la racine du dépôt, puis `node consultant/docs/maquettes/frais-fixes/capturer.cjs`.
+
+## Codé (05/12/2026), sur la branche de travail, pas en ligne
+
+Sam, après la v3 : « 1. seulement le poste à compléter ; 2. oui ; 3. ok ; 4. oui » — le franchisé ne voit que le poste à
+compléter, sans mention d'une correction de la marque ; la TVA ne se règle que dans la structure ; « aligne » comme
+dessiné ; corriger et effacer depuis le cockpit écrivent dans TF Buddy avec le compte du cockpit.
+
+| Fichier | Ce que c'est |
+|---|---|
+| `code-a-structure.png` | le cockpit, Vérification › Frais fixes, onglet Structure : le brouillon repris de Halle et Sombreffe, avant publication |
+| `code-b-franchise.png` | le dashboard du magasin, Trésorerie › Frais, structure publiée : un champ par poste |
+| `code-c-magasin.png` | le cockpit, un magasin : le montant corrigé (le saisi du franchisé barré), les lignes hors structure |
+| `code-d-reseau.png` | le cockpit, le réseau |
+
+Ce sont les vrais écrans (site assemblé), devant une API doublée : `code-donnees.json` est ce que les vraies routes
+rendent devant un TF Buddy doublé qui porte les postes et montants **d'exemple** de la v3 ; seul le CA hors TVA de novembre
+2026 est réel. Les vraies lignes de Halle et de Sombreffe ne se lisent que sur le serveur du cockpit : le brouillon réel se
+fera là, par « Reprendre de Halle et Sombreffe ».
+
+Ce qui s'écarte de la maquette v3 :
+
+- **Structure** : une colonne « Groupe » (changer un poste de groupe) ; un groupe « À classer » pour les postes repris
+  dont le groupe ne se devine pas.
+- **Franchisé** : le résumé du design system (§7.13 : le chiffre clé et « À corriger », un bouton par poste à remplir) à
+  la place des quatre tuiles ; aucune ligne « corrigé par la marque ».
+- **Mois** : le cockpit s'ouvre sur le dernier mois clos ; la part du CA d'un mois en cours est grise (ni verte ni rouge).
+- **Un poste, une ligne** : plusieurs lignes de TF Buddy au nom d'un même poste sont réunies sur la plus ancienne quand
+  on pose son montant ; un champ vidé supprime la ligne (le poste redevient « à remplir »).
+- **Vérifié** : la marque retient les montants du moment ; s'ils changent ensuite, l'écran dit « modifié depuis ».
+- Pas encore : un poste « sans objet » pour un magasin (aujourd'hui il reste « à remplir »).
+
+Refaire les captures : `php shared/bin/assembler_public.php <site>`, `php -S 127.0.0.1:8098 -t <site> <site>/router.php`,
+puis `node consultant/docs/maquettes/frais-fixes/capturer-code.cjs`.

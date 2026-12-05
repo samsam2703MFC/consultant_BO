@@ -1,0 +1,2716 @@
+{
+    "brouillon": {
+        "mois": "2026-11",
+        "moisLib": "novembre 2026",
+        "clos": true,
+        "taux": [
+            0,
+            6,
+            12,
+            21
+        ],
+        "types": [
+            {
+                "id": "1",
+                "nom": "Loyer"
+            },
+            {
+                "id": "2",
+                "nom": "Énergie"
+            },
+            {
+                "id": "3",
+                "nom": "Assurances"
+            },
+            {
+                "id": "4",
+                "nom": "Honoraires"
+            },
+            {
+                "id": "5",
+                "nom": "Banque"
+            },
+            {
+                "id": "6",
+                "nom": "Leasing"
+            },
+            {
+                "id": "7",
+                "nom": "Télécom"
+            },
+            {
+                "id": "8",
+                "nom": "Redevances"
+            },
+            {
+                "id": "9",
+                "nom": "Marketing"
+            },
+            {
+                "id": "10",
+                "nom": "Entretien"
+            },
+            {
+                "id": "11",
+                "nom": "Divers"
+            }
+        ],
+        "structure": {
+            "edition": {
+                "groupes": [
+                    {
+                        "id": "loyer",
+                        "nom": "Loyer et charges locatives",
+                        "repere": 7
+                    },
+                    {
+                        "id": "energie",
+                        "nom": "Énergie",
+                        "repere": 5
+                    },
+                    {
+                        "id": "credit",
+                        "nom": "Crédit et leasing du matériel",
+                        "repere": 5
+                    },
+                    {
+                        "id": "gestion",
+                        "nom": "Gestion et assurances",
+                        "repere": 3
+                    },
+                    {
+                        "id": "marque",
+                        "nom": "Redevances de marque",
+                        "repere": 3.5
+                    },
+                    {
+                        "id": "marketing",
+                        "nom": "Marketing du réseau",
+                        "repere": 1.5
+                    },
+                    {
+                        "id": "entretien",
+                        "nom": "Entretien et maintenance",
+                        "repere": 1
+                    },
+                    {
+                        "id": "aclasser",
+                        "nom": "À classer",
+                        "repere": null
+                    }
+                ],
+                "postes": [
+                    {
+                        "id": "pee14a054",
+                        "groupe": "loyer",
+                        "nom": "Loyer",
+                        "type": 1,
+                        "tva": false,
+                        "taux": 0,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pe2324178",
+                        "groupe": "loyer",
+                        "nom": "Charges locatives",
+                        "type": 1,
+                        "tva": false,
+                        "taux": 0,
+                        "retenu": true,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p123e483a",
+                        "groupe": "energie",
+                        "nom": "Électricité et gaz",
+                        "type": 2,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p3e1a5378",
+                        "groupe": "energie",
+                        "nom": "Eau",
+                        "type": 2,
+                        "tva": true,
+                        "taux": 6,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p06e683f3",
+                        "groupe": "credit",
+                        "nom": "Crédit d’investissement",
+                        "type": 5,
+                        "tva": false,
+                        "taux": 0,
+                        "retenu": true,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pe0124a6a",
+                        "groupe": "credit",
+                        "nom": "Leasing four et vitrines",
+                        "type": 6,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p285f50e1",
+                        "groupe": "gestion",
+                        "nom": "Comptable",
+                        "type": 4,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pe0b69790",
+                        "groupe": "gestion",
+                        "nom": "Secrétariat social",
+                        "type": 4,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p0c20d21d",
+                        "groupe": "gestion",
+                        "nom": "Assurances",
+                        "type": 3,
+                        "tva": false,
+                        "taux": 0,
+                        "retenu": true,
+                        "vu": [
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p74962ff9",
+                        "groupe": "gestion",
+                        "nom": "Téléphone, internet, caisse",
+                        "type": 7,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pd0024262",
+                        "groupe": "gestion",
+                        "nom": "Frais bancaires et terminaux",
+                        "type": 5,
+                        "tva": false,
+                        "taux": 0,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pddde846d",
+                        "groupe": "marque",
+                        "nom": "Royalties et assistance",
+                        "type": 8,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p93bd5b8a",
+                        "groupe": "marketing",
+                        "nom": "Cotisation marketing réseau",
+                        "type": 9,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p3674dd49",
+                        "groupe": "entretien",
+                        "nom": "Entretien et nettoyage",
+                        "type": 10,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p952f5cdf",
+                        "groupe": "entretien",
+                        "nom": "Maintenance du matériel",
+                        "type": 10,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p99524e55",
+                        "groupe": "credit",
+                        "nom": "Leasing voiture",
+                        "type": 6,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p145b07fa",
+                        "groupe": "aclasser",
+                        "nom": "Carburant",
+                        "type": 11,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p61194035",
+                        "groupe": "aclasser",
+                        "nom": "Restaurants et représentation",
+                        "type": 11,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pbaa2bcab",
+                        "groupe": "gestion",
+                        "nom": "Rémunération de gestion",
+                        "type": 4,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p030ac42b",
+                        "groupe": "marketing",
+                        "nom": "Publicité locale",
+                        "type": 9,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p5844ae43",
+                        "groupe": "marketing",
+                        "nom": "Sponsoring local",
+                        "type": 9,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    }
+                ]
+            },
+            "brouillon": true,
+            "publiee": false,
+            "publieLe": null,
+            "publiePar": null
+        },
+        "magasins": [
+            {
+                "id": 2,
+                "nom": "Corbais"
+            },
+            {
+                "id": 3,
+                "nom": "Gosselies"
+            },
+            {
+                "id": 4,
+                "nom": "Halle"
+            },
+            {
+                "id": 5,
+                "nom": "Sombreffe"
+            }
+        ]
+    },
+    "publie": {
+        "mois": "2026-11",
+        "moisLib": "novembre 2026",
+        "clos": true,
+        "taux": [
+            0,
+            6,
+            12,
+            21
+        ],
+        "types": [
+            {
+                "id": "1",
+                "nom": "Loyer"
+            },
+            {
+                "id": "2",
+                "nom": "Énergie"
+            },
+            {
+                "id": "3",
+                "nom": "Assurances"
+            },
+            {
+                "id": "4",
+                "nom": "Honoraires"
+            },
+            {
+                "id": "5",
+                "nom": "Banque"
+            },
+            {
+                "id": "6",
+                "nom": "Leasing"
+            },
+            {
+                "id": "7",
+                "nom": "Télécom"
+            },
+            {
+                "id": "8",
+                "nom": "Redevances"
+            },
+            {
+                "id": "9",
+                "nom": "Marketing"
+            },
+            {
+                "id": "10",
+                "nom": "Entretien"
+            },
+            {
+                "id": "11",
+                "nom": "Divers"
+            }
+        ],
+        "structure": {
+            "edition": {
+                "groupes": [
+                    {
+                        "id": "loyer",
+                        "nom": "Loyer et charges locatives",
+                        "repere": 7
+                    },
+                    {
+                        "id": "energie",
+                        "nom": "Énergie",
+                        "repere": 5
+                    },
+                    {
+                        "id": "credit",
+                        "nom": "Crédit et leasing du matériel",
+                        "repere": 5
+                    },
+                    {
+                        "id": "gestion",
+                        "nom": "Gestion et assurances",
+                        "repere": 3
+                    },
+                    {
+                        "id": "marque",
+                        "nom": "Redevances de marque",
+                        "repere": 3.5
+                    },
+                    {
+                        "id": "marketing",
+                        "nom": "Marketing du réseau",
+                        "repere": 1.5
+                    },
+                    {
+                        "id": "entretien",
+                        "nom": "Entretien et maintenance",
+                        "repere": 1
+                    },
+                    {
+                        "id": "aclasser",
+                        "nom": "À classer",
+                        "repere": null
+                    }
+                ],
+                "postes": [
+                    {
+                        "id": "pee14a054",
+                        "groupe": "loyer",
+                        "nom": "Loyer",
+                        "type": 1,
+                        "tva": false,
+                        "taux": 0,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pe2324178",
+                        "groupe": "loyer",
+                        "nom": "Charges locatives",
+                        "type": 1,
+                        "tva": false,
+                        "taux": 0,
+                        "retenu": true,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p123e483a",
+                        "groupe": "energie",
+                        "nom": "Électricité et gaz",
+                        "type": 2,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p3e1a5378",
+                        "groupe": "energie",
+                        "nom": "Eau",
+                        "type": 2,
+                        "tva": true,
+                        "taux": 6,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p06e683f3",
+                        "groupe": "credit",
+                        "nom": "Crédit d’investissement",
+                        "type": 5,
+                        "tva": false,
+                        "taux": 0,
+                        "retenu": true,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pe0124a6a",
+                        "groupe": "credit",
+                        "nom": "Leasing four et vitrines",
+                        "type": 6,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p285f50e1",
+                        "groupe": "gestion",
+                        "nom": "Comptable",
+                        "type": 4,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pe0b69790",
+                        "groupe": "gestion",
+                        "nom": "Secrétariat social",
+                        "type": 4,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p0c20d21d",
+                        "groupe": "gestion",
+                        "nom": "Assurances",
+                        "type": 3,
+                        "tva": false,
+                        "taux": 0,
+                        "retenu": true,
+                        "vu": [
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p74962ff9",
+                        "groupe": "gestion",
+                        "nom": "Téléphone, internet, caisse",
+                        "type": 7,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pd0024262",
+                        "groupe": "gestion",
+                        "nom": "Frais bancaires et terminaux",
+                        "type": 5,
+                        "tva": false,
+                        "taux": 0,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pddde846d",
+                        "groupe": "marque",
+                        "nom": "Royalties et assistance",
+                        "type": 8,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p93bd5b8a",
+                        "groupe": "marketing",
+                        "nom": "Cotisation marketing réseau",
+                        "type": 9,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p3674dd49",
+                        "groupe": "entretien",
+                        "nom": "Entretien et nettoyage",
+                        "type": 10,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p952f5cdf",
+                        "groupe": "entretien",
+                        "nom": "Maintenance du matériel",
+                        "type": 10,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": true,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p99524e55",
+                        "groupe": "credit",
+                        "nom": "Leasing voiture",
+                        "type": 6,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p145b07fa",
+                        "groupe": "aclasser",
+                        "nom": "Carburant",
+                        "type": 11,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Halle",
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p61194035",
+                        "groupe": "aclasser",
+                        "nom": "Restaurants et représentation",
+                        "type": 11,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "pbaa2bcab",
+                        "groupe": "gestion",
+                        "nom": "Rémunération de gestion",
+                        "type": 4,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p030ac42b",
+                        "groupe": "marketing",
+                        "nom": "Publicité locale",
+                        "type": 9,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Halle"
+                        ],
+                        "anciens": []
+                    },
+                    {
+                        "id": "p5844ae43",
+                        "groupe": "marketing",
+                        "nom": "Sponsoring local",
+                        "type": 9,
+                        "tva": true,
+                        "taux": 21,
+                        "retenu": false,
+                        "vu": [
+                            "Sombreffe"
+                        ],
+                        "anciens": []
+                    }
+                ]
+            },
+            "brouillon": false,
+            "publiee": true,
+            "publieLe": "2026-12-05T15:58:34+00:00",
+            "publiePar": "Sam"
+        },
+        "magasins": [
+            {
+                "id": 2,
+                "nom": "Corbais",
+                "lu": true,
+                "caHt": 155583.16,
+                "verif": null,
+                "vue": {
+                    "groupes": [
+                        {
+                            "id": "loyer",
+                            "nom": "Loyer et charges locatives",
+                            "repere": 7,
+                            "ht": 13900,
+                            "remplis": 2,
+                            "pct": 8.9,
+                            "haut": true,
+                            "postes": [
+                                {
+                                    "id": "pee14a054",
+                                    "nom": "Loyer",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 12240,
+                                    "ht": 12240,
+                                    "lignes": [
+                                        431
+                                    ]
+                                },
+                                {
+                                    "id": "pe2324178",
+                                    "nom": "Charges locatives",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 1660,
+                                    "ht": 1660,
+                                    "lignes": [
+                                        432
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "energie",
+                            "nom": "Énergie",
+                            "repere": 5,
+                            "ht": 4188.57,
+                            "remplis": 2,
+                            "pct": 2.7,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p123e483a",
+                                    "nom": "Électricité et gaz",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 4720,
+                                    "ht": 3900.83,
+                                    "lignes": [
+                                        433
+                                    ]
+                                },
+                                {
+                                    "id": "p3e1a5378",
+                                    "nom": "Eau",
+                                    "tva": true,
+                                    "taux": 6,
+                                    "montant": 305,
+                                    "ht": 287.74,
+                                    "lignes": [
+                                        434
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "credit",
+                            "nom": "Crédit et leasing du matériel",
+                            "repere": 5,
+                            "ht": 7634.55,
+                            "remplis": 2,
+                            "pct": 4.9,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p06e683f3",
+                                    "nom": "Crédit d’investissement",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 4180,
+                                    "ht": 4180,
+                                    "lignes": [
+                                        435
+                                    ]
+                                },
+                                {
+                                    "id": "pe0124a6a",
+                                    "nom": "Leasing four et vitrines",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 4180,
+                                    "ht": 3454.55,
+                                    "lignes": [
+                                        436
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "gestion",
+                            "nom": "Gestion et assurances",
+                            "repere": 3,
+                            "ht": 4603.1,
+                            "remplis": 5,
+                            "pct": 3,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p285f50e1",
+                                    "nom": "Comptable",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 1990,
+                                    "ht": 1644.63,
+                                    "lignes": [
+                                        437
+                                    ]
+                                },
+                                {
+                                    "id": "pe0b69790",
+                                    "nom": "Secrétariat social",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 1070,
+                                    "ht": 884.3,
+                                    "lignes": [
+                                        438
+                                    ]
+                                },
+                                {
+                                    "id": "p0c20d21d",
+                                    "nom": "Assurances",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 995,
+                                    "ht": 995,
+                                    "lignes": [
+                                        439
+                                    ]
+                                },
+                                {
+                                    "id": "p74962ff9",
+                                    "nom": "Téléphone, internet, caisse",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 725,
+                                    "ht": 599.17,
+                                    "lignes": [
+                                        440
+                                    ]
+                                },
+                                {
+                                    "id": "pd0024262",
+                                    "nom": "Frais bancaires et terminaux",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 480,
+                                    "ht": 480,
+                                    "lignes": [
+                                        441
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "marque",
+                            "nom": "Redevances de marque",
+                            "repere": 3.5,
+                            "ht": 5123.97,
+                            "remplis": 1,
+                            "pct": 3.3,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "pddde846d",
+                                    "nom": "Royalties et assistance",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 6200,
+                                    "ht": 5123.97,
+                                    "lignes": [
+                                        442
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "marketing",
+                            "nom": "Marketing du réseau",
+                            "repere": 1.5,
+                            "ht": 2198.35,
+                            "remplis": 1,
+                            "pct": 1.4,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p93bd5b8a",
+                                    "nom": "Cotisation marketing réseau",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 2660,
+                                    "ht": 2198.35,
+                                    "lignes": [
+                                        443
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "entretien",
+                            "nom": "Entretien et maintenance",
+                            "repere": 1,
+                            "ht": 1475.21,
+                            "remplis": 2,
+                            "pct": 0.9,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p3674dd49",
+                                    "nom": "Entretien et nettoyage",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 1325,
+                                    "ht": 1095.04,
+                                    "lignes": [
+                                        444
+                                    ]
+                                },
+                                {
+                                    "id": "p952f5cdf",
+                                    "nom": "Maintenance du matériel",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 460,
+                                    "ht": 380.17,
+                                    "lignes": [
+                                        445
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "postes": 15,
+                    "remplis": 15,
+                    "aRemplir": [],
+                    "saisi": 43190,
+                    "ht": 39123.75,
+                    "tva": 4066.25,
+                    "caHt": 155583.16,
+                    "pct": 25.1,
+                    "repere": 26,
+                    "haut": false,
+                    "hors": [
+                        {
+                            "id": 462,
+                            "description": "Leasing voiture",
+                            "type": 6,
+                            "typeNom": "Leasing",
+                            "date": "2026-11-01",
+                            "montant": 890
+                        },
+                        {
+                            "id": 463,
+                            "description": "Rémunération de gestion",
+                            "type": 4,
+                            "typeNom": "Honoraires",
+                            "date": "2026-11-01",
+                            "montant": 2960
+                        }
+                    ],
+                    "horsTotal": 3850,
+                    "lignes": 17
+                }
+            },
+            {
+                "id": 3,
+                "nom": "Gosselies",
+                "lu": true,
+                "caHt": 62271.48,
+                "verif": {
+                    "le": "2026-12-05 15:58:34",
+                    "par": "Sam",
+                    "aJour": true
+                },
+                "vue": {
+                    "groupes": [
+                        {
+                            "id": "loyer",
+                            "nom": "Loyer et charges locatives",
+                            "repere": 7,
+                            "ht": 5725,
+                            "remplis": 2,
+                            "pct": 9.2,
+                            "haut": true,
+                            "postes": [
+                                {
+                                    "id": "pee14a054",
+                                    "nom": "Loyer",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 5040,
+                                    "ht": 5040,
+                                    "lignes": [
+                                        446
+                                    ]
+                                },
+                                {
+                                    "id": "pe2324178",
+                                    "nom": "Charges locatives",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 685,
+                                    "ht": 685,
+                                    "lignes": [
+                                        447
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "energie",
+                            "nom": "Énergie",
+                            "repere": 5,
+                            "ht": 1725.36,
+                            "remplis": 2,
+                            "pct": 2.8,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p123e483a",
+                                    "nom": "Électricité et gaz",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 1945,
+                                    "ht": 1607.44,
+                                    "lignes": [
+                                        448
+                                    ]
+                                },
+                                {
+                                    "id": "p3e1a5378",
+                                    "nom": "Eau",
+                                    "tva": true,
+                                    "taux": 6,
+                                    "montant": 125,
+                                    "ht": 117.92,
+                                    "lignes": [
+                                        449
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "credit",
+                            "nom": "Crédit et leasing du matériel",
+                            "repere": 5,
+                            "ht": 3141.49,
+                            "remplis": 2,
+                            "pct": 5,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p06e683f3",
+                                    "nom": "Crédit d’investissement",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 1720,
+                                    "ht": 1720,
+                                    "lignes": [
+                                        450
+                                    ]
+                                },
+                                {
+                                    "id": "pe0124a6a",
+                                    "nom": "Leasing four et vitrines",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 1720,
+                                    "ht": 1421.49,
+                                    "lignes": [
+                                        451
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "gestion",
+                            "nom": "Gestion et assurances",
+                            "repere": 3,
+                            "ht": 1484.26,
+                            "remplis": 4,
+                            "pct": 2.4,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p285f50e1",
+                                    "nom": "Comptable",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 820,
+                                    "ht": 677.69,
+                                    "lignes": [
+                                        452
+                                    ]
+                                },
+                                {
+                                    "id": "pe0b69790",
+                                    "nom": "Secrétariat social",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 440,
+                                    "ht": 363.64,
+                                    "lignes": [
+                                        453
+                                    ]
+                                },
+                                {
+                                    "id": "p0c20d21d",
+                                    "nom": "Assurances",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": null,
+                                    "ht": null,
+                                    "lignes": []
+                                },
+                                {
+                                    "id": "p74962ff9",
+                                    "nom": "Téléphone, internet, caisse",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 300,
+                                    "ht": 247.93,
+                                    "lignes": [
+                                        454
+                                    ]
+                                },
+                                {
+                                    "id": "pd0024262",
+                                    "nom": "Frais bancaires et terminaux",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 195,
+                                    "ht": 195,
+                                    "lignes": [
+                                        455
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "marque",
+                            "nom": "Redevances de marque",
+                            "repere": 3.5,
+                            "ht": 2111.57,
+                            "remplis": 1,
+                            "pct": 3.4,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "pddde846d",
+                                    "nom": "Royalties et assistance",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 2555,
+                                    "ht": 2111.57,
+                                    "lignes": [
+                                        456
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "marketing",
+                            "nom": "Marketing du réseau",
+                            "repere": 1.5,
+                            "ht": 904.96,
+                            "remplis": 1,
+                            "pct": 1.5,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p93bd5b8a",
+                                    "nom": "Cotisation marketing réseau",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 1095,
+                                    "ht": 904.96,
+                                    "lignes": [
+                                        457
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "entretien",
+                            "nom": "Entretien et maintenance",
+                            "repere": 1,
+                            "ht": 607.43,
+                            "remplis": 2,
+                            "pct": 1,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p3674dd49",
+                                    "nom": "Entretien et nettoyage",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 545,
+                                    "ht": 450.41,
+                                    "lignes": [
+                                        458
+                                    ]
+                                },
+                                {
+                                    "id": "p952f5cdf",
+                                    "nom": "Maintenance du matériel",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 190,
+                                    "ht": 157.02,
+                                    "lignes": [
+                                        459
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "postes": 15,
+                    "remplis": 14,
+                    "aRemplir": [
+                        "Assurances"
+                    ],
+                    "saisi": 17375,
+                    "ht": 15700.07,
+                    "tva": 1674.93,
+                    "caHt": 62271.48,
+                    "pct": 25.2,
+                    "repere": 26,
+                    "haut": false,
+                    "hors": [
+                        {
+                            "id": 464,
+                            "description": "Carburant",
+                            "type": 11,
+                            "typeNom": "Divers",
+                            "date": "2026-11-01",
+                            "montant": 190
+                        },
+                        {
+                            "id": 465,
+                            "description": "Publicité locale",
+                            "type": 9,
+                            "typeNom": "Marketing",
+                            "date": "2026-11-01",
+                            "montant": 1000
+                        }
+                    ],
+                    "horsTotal": 1190,
+                    "lignes": 16
+                }
+            },
+            {
+                "id": 4,
+                "nom": "Halle",
+                "lu": true,
+                "caHt": 57422.75,
+                "verif": null,
+                "vue": {
+                    "groupes": [
+                        {
+                            "id": "loyer",
+                            "nom": "Loyer et charges locatives",
+                            "repere": 7,
+                            "ht": 5450,
+                            "remplis": 2,
+                            "pct": 9.5,
+                            "haut": true,
+                            "postes": [
+                                {
+                                    "id": "pee14a054",
+                                    "nom": "Loyer",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 4800,
+                                    "ht": 4800,
+                                    "lignes": [
+                                        401
+                                    ]
+                                },
+                                {
+                                    "id": "pe2324178",
+                                    "nom": "Charges locatives",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 650,
+                                    "ht": 650,
+                                    "lignes": [
+                                        402
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "energie",
+                            "nom": "Énergie",
+                            "repere": 5,
+                            "ht": 1642.14,
+                            "remplis": 2,
+                            "pct": 2.9,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p123e483a",
+                                    "nom": "Électricité et gaz",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 1850,
+                                    "ht": 1528.93,
+                                    "lignes": [
+                                        403
+                                    ]
+                                },
+                                {
+                                    "id": "p3e1a5378",
+                                    "nom": "Eau",
+                                    "tva": true,
+                                    "taux": 6,
+                                    "montant": 120,
+                                    "ht": 113.21,
+                                    "lignes": [
+                                        404
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "credit",
+                            "nom": "Crédit et leasing du matériel",
+                            "repere": 5,
+                            "ht": 3505.37,
+                            "remplis": 2,
+                            "pct": 6.1,
+                            "haut": true,
+                            "postes": [
+                                {
+                                    "id": "p06e683f3",
+                                    "nom": "Crédit d’investissement",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 2150,
+                                    "ht": 2150,
+                                    "lignes": [
+                                        405
+                                    ],
+                                    "corrige": {
+                                        "saisi": 1640,
+                                        "le": "2026-12-05 15:58:34",
+                                        "par": "Sam"
+                                    }
+                                },
+                                {
+                                    "id": "pe0124a6a",
+                                    "nom": "Leasing four et vitrines",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 1640,
+                                    "ht": 1355.37,
+                                    "lignes": [
+                                        406
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "gestion",
+                            "nom": "Gestion et assurances",
+                            "repere": 3,
+                            "ht": 1067.82,
+                            "remplis": 3,
+                            "pct": 1.9,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p285f50e1",
+                                    "nom": "Comptable",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 780,
+                                    "ht": 644.63,
+                                    "lignes": [
+                                        407
+                                    ]
+                                },
+                                {
+                                    "id": "pe0b69790",
+                                    "nom": "Secrétariat social",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": null,
+                                    "ht": null,
+                                    "lignes": []
+                                },
+                                {
+                                    "id": "p0c20d21d",
+                                    "nom": "Assurances",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": null,
+                                    "ht": null,
+                                    "lignes": []
+                                },
+                                {
+                                    "id": "p74962ff9",
+                                    "nom": "Téléphone, internet, caisse",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 285,
+                                    "ht": 235.54,
+                                    "lignes": [
+                                        408
+                                    ]
+                                },
+                                {
+                                    "id": "pd0024262",
+                                    "nom": "Frais bancaires et terminaux",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 187.65,
+                                    "ht": 187.65,
+                                    "lignes": [
+                                        413
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "marque",
+                            "nom": "Redevances de marque",
+                            "repere": 3.5,
+                            "ht": 2009.8,
+                            "remplis": 1,
+                            "pct": 3.5,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "pddde846d",
+                                    "nom": "Royalties et assistance",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 2431.86,
+                                    "ht": 2009.8,
+                                    "lignes": [
+                                        409
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "marketing",
+                            "nom": "Marketing du réseau",
+                            "repere": 1.5,
+                            "ht": 861.34,
+                            "remplis": 1,
+                            "pct": 1.5,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p93bd5b8a",
+                                    "nom": "Cotisation marketing réseau",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 1042.22,
+                                    "ht": 861.34,
+                                    "lignes": [
+                                        410
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "entretien",
+                            "nom": "Entretien et maintenance",
+                            "repere": 1,
+                            "ht": 578.51,
+                            "remplis": 2,
+                            "pct": 1,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p3674dd49",
+                                    "nom": "Entretien et nettoyage",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 520,
+                                    "ht": 429.75,
+                                    "lignes": [
+                                        411
+                                    ]
+                                },
+                                {
+                                    "id": "p952f5cdf",
+                                    "nom": "Maintenance du matériel",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 180,
+                                    "ht": 148.76,
+                                    "lignes": [
+                                        412
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "postes": 15,
+                    "remplis": 13,
+                    "aRemplir": [
+                        "Secrétariat social",
+                        "Assurances"
+                    ],
+                    "saisi": 16636.73,
+                    "ht": 15114.98,
+                    "tva": 1521.75,
+                    "caHt": 57422.75,
+                    "pct": 26.3,
+                    "repere": 26,
+                    "haut": true,
+                    "hors": [
+                        {
+                            "id": 414,
+                            "description": "Leasing voiture",
+                            "type": 6,
+                            "typeNom": "Leasing",
+                            "date": "2026-11-01",
+                            "montant": 695
+                        },
+                        {
+                            "id": 415,
+                            "description": "Carburant",
+                            "type": 11,
+                            "typeNom": "Divers",
+                            "date": "2026-11-01",
+                            "montant": 240
+                        },
+                        {
+                            "id": 416,
+                            "description": "Restaurants et représentation",
+                            "type": 11,
+                            "typeNom": "Divers",
+                            "date": "2026-11-01",
+                            "montant": 310
+                        },
+                        {
+                            "id": 417,
+                            "description": "Rémunération de gestion",
+                            "type": 4,
+                            "typeNom": "Honoraires",
+                            "date": "2026-11-01",
+                            "montant": 2500
+                        },
+                        {
+                            "id": 418,
+                            "description": "Publicité locale",
+                            "type": 9,
+                            "typeNom": "Marketing",
+                            "date": "2026-11-01",
+                            "montant": 300
+                        }
+                    ],
+                    "horsTotal": 4045,
+                    "lignes": 18
+                }
+            },
+            {
+                "id": 5,
+                "nom": "Sombreffe",
+                "lu": true,
+                "caHt": 66180.65,
+                "verif": null,
+                "vue": {
+                    "groupes": [
+                        {
+                            "id": "loyer",
+                            "nom": "Loyer et charges locatives",
+                            "repere": 7,
+                            "ht": 5375,
+                            "remplis": 1,
+                            "pct": 8.1,
+                            "haut": true,
+                            "postes": [
+                                {
+                                    "id": "pee14a054",
+                                    "nom": "Loyer",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 5375,
+                                    "ht": 5375,
+                                    "lignes": [
+                                        419
+                                    ]
+                                },
+                                {
+                                    "id": "pe2324178",
+                                    "nom": "Charges locatives",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": null,
+                                    "ht": null,
+                                    "lignes": []
+                                }
+                            ]
+                        },
+                        {
+                            "id": "energie",
+                            "nom": "Énergie",
+                            "repere": 5,
+                            "ht": 1838.1,
+                            "remplis": 2,
+                            "pct": 2.8,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p123e483a",
+                                    "nom": "Électricité et gaz",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 2070,
+                                    "ht": 1710.74,
+                                    "lignes": [
+                                        420
+                                    ]
+                                },
+                                {
+                                    "id": "p3e1a5378",
+                                    "nom": "Eau",
+                                    "tva": true,
+                                    "taux": 6,
+                                    "montant": 135,
+                                    "ht": 127.36,
+                                    "lignes": [
+                                        421
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "credit",
+                            "nom": "Crédit et leasing du matériel",
+                            "repere": 5,
+                            "ht": 0,
+                            "remplis": 0,
+                            "pct": null,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p06e683f3",
+                                    "nom": "Crédit d’investissement",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": null,
+                                    "ht": null,
+                                    "lignes": []
+                                },
+                                {
+                                    "id": "pe0124a6a",
+                                    "nom": "Leasing four et vitrines",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": null,
+                                    "ht": null,
+                                    "lignes": []
+                                }
+                            ]
+                        },
+                        {
+                            "id": "gestion",
+                            "nom": "Gestion et assurances",
+                            "repere": 3,
+                            "ht": 2021.03,
+                            "remplis": 5,
+                            "pct": 3.1,
+                            "haut": true,
+                            "postes": [
+                                {
+                                    "id": "p285f50e1",
+                                    "nom": "Comptable",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 875,
+                                    "ht": 723.14,
+                                    "lignes": [
+                                        422
+                                    ]
+                                },
+                                {
+                                    "id": "pe0b69790",
+                                    "nom": "Secrétariat social",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 470,
+                                    "ht": 388.43,
+                                    "lignes": [
+                                        423
+                                    ]
+                                },
+                                {
+                                    "id": "p0c20d21d",
+                                    "nom": "Assurances",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 435,
+                                    "ht": 435,
+                                    "lignes": [
+                                        424
+                                    ]
+                                },
+                                {
+                                    "id": "p74962ff9",
+                                    "nom": "Téléphone, internet, caisse",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 320,
+                                    "ht": 264.46,
+                                    "lignes": [
+                                        425
+                                    ]
+                                },
+                                {
+                                    "id": "pd0024262",
+                                    "nom": "Frais bancaires et terminaux",
+                                    "tva": false,
+                                    "taux": 0,
+                                    "montant": 210,
+                                    "ht": 210,
+                                    "lignes": [
+                                        426
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "marque",
+                            "nom": "Redevances de marque",
+                            "repere": 3.5,
+                            "ht": 2252.07,
+                            "remplis": 1,
+                            "pct": 3.4,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "pddde846d",
+                                    "nom": "Royalties et assistance",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 2725,
+                                    "ht": 2252.07,
+                                    "lignes": [
+                                        427
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "marketing",
+                            "nom": "Marketing du réseau",
+                            "repere": 1.5,
+                            "ht": 962.81,
+                            "remplis": 1,
+                            "pct": 1.5,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p93bd5b8a",
+                                    "nom": "Cotisation marketing réseau",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 1165,
+                                    "ht": 962.81,
+                                    "lignes": [
+                                        428
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "id": "entretien",
+                            "nom": "Entretien et maintenance",
+                            "repere": 1,
+                            "ht": 644.63,
+                            "remplis": 2,
+                            "pct": 1,
+                            "haut": false,
+                            "postes": [
+                                {
+                                    "id": "p3674dd49",
+                                    "nom": "Entretien et nettoyage",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 580,
+                                    "ht": 479.34,
+                                    "lignes": [
+                                        429
+                                    ]
+                                },
+                                {
+                                    "id": "p952f5cdf",
+                                    "nom": "Maintenance du matériel",
+                                    "tva": true,
+                                    "taux": 21,
+                                    "montant": 200,
+                                    "ht": 165.29,
+                                    "lignes": [
+                                        430
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "postes": 15,
+                    "remplis": 12,
+                    "aRemplir": [
+                        "Charges locatives",
+                        "Crédit d’investissement",
+                        "Leasing four et vitrines"
+                    ],
+                    "saisi": 14560,
+                    "ht": 13093.64,
+                    "tva": 1466.36,
+                    "caHt": 66180.65,
+                    "pct": 19.8,
+                    "repere": 26,
+                    "haut": false,
+                    "hors": [
+                        {
+                            "id": 460,
+                            "description": "Carburant",
+                            "type": 11,
+                            "typeNom": "Divers",
+                            "date": "2026-11-01",
+                            "montant": 260
+                        },
+                        {
+                            "id": 461,
+                            "description": "Sponsoring local",
+                            "type": 9,
+                            "typeNom": "Marketing",
+                            "date": "2026-11-01",
+                            "montant": 2500
+                        }
+                    ],
+                    "horsTotal": 2760,
+                    "lignes": 14
+                }
+            }
+        ]
+    },
+    "magasin": {
+        "shop": "4",
+        "mois": "2026-11",
+        "moisMax": "2027-12",
+        "taux": [
+            0,
+            6,
+            12,
+            21
+        ],
+        "tauxOui": 21,
+        "source": "le panel : frais du magasin du mois (/shops/{id}/costs?period=2026-11)",
+        "lu": true,
+        "luLe": "2026-12-05T15:58:34+00:00",
+        "jour": null,
+        "types": [
+            {
+                "id": "1",
+                "nom": "Loyer"
+            },
+            {
+                "id": "2",
+                "nom": "Énergie"
+            },
+            {
+                "id": "3",
+                "nom": "Assurances"
+            },
+            {
+                "id": "4",
+                "nom": "Honoraires"
+            },
+            {
+                "id": "5",
+                "nom": "Banque"
+            },
+            {
+                "id": "6",
+                "nom": "Leasing"
+            },
+            {
+                "id": "7",
+                "nom": "Télécom"
+            },
+            {
+                "id": "8",
+                "nom": "Redevances"
+            },
+            {
+                "id": "9",
+                "nom": "Marketing"
+            },
+            {
+                "id": "10",
+                "nom": "Entretien"
+            },
+            {
+                "id": "11",
+                "nom": "Divers"
+            }
+        ],
+        "ajouts": [],
+        "detail": [
+            {
+                "id": 401,
+                "type": 1,
+                "typeNom": "Loyer",
+                "date": "2026-11-01",
+                "montant": 4800,
+                "description": "Loyer",
+                "poste": "Loyer",
+                "ajout": false
+            },
+            {
+                "id": 402,
+                "type": 1,
+                "typeNom": "Loyer",
+                "date": "2026-11-01",
+                "montant": 650,
+                "description": "Charges locatives",
+                "poste": "Charges locatives",
+                "ajout": false
+            },
+            {
+                "id": 403,
+                "type": 2,
+                "typeNom": "Énergie",
+                "date": "2026-11-01",
+                "montant": 1850,
+                "description": "Électricité et gaz",
+                "poste": "Électricité et gaz",
+                "ajout": false
+            },
+            {
+                "id": 404,
+                "type": 2,
+                "typeNom": "Énergie",
+                "date": "2026-11-01",
+                "montant": 120,
+                "description": "Eau",
+                "poste": "Eau",
+                "ajout": false
+            },
+            {
+                "id": 405,
+                "type": 5,
+                "typeNom": "Banque",
+                "date": "2026-11-01",
+                "montant": 2150,
+                "description": "Crédit d’investissement",
+                "poste": "Crédit d’investissement",
+                "ajout": false
+            },
+            {
+                "id": 406,
+                "type": 6,
+                "typeNom": "Leasing",
+                "date": "2026-11-01",
+                "montant": 1640,
+                "description": "Leasing four et vitrines",
+                "poste": "Leasing four et vitrines",
+                "ajout": false
+            },
+            {
+                "id": 407,
+                "type": 4,
+                "typeNom": "Honoraires",
+                "date": "2026-11-01",
+                "montant": 780,
+                "description": "Comptable",
+                "poste": "Comptable",
+                "ajout": false
+            },
+            {
+                "id": 408,
+                "type": 7,
+                "typeNom": "Télécom",
+                "date": "2026-11-01",
+                "montant": 285,
+                "description": "Téléphone, internet, caisse",
+                "poste": "Téléphone, internet, caisse",
+                "ajout": false
+            },
+            {
+                "id": 409,
+                "type": 8,
+                "typeNom": "Redevances",
+                "date": "2026-11-01",
+                "montant": 2431.86,
+                "description": "Royalties et assistance",
+                "poste": "Royalties et assistance",
+                "ajout": false
+            },
+            {
+                "id": 410,
+                "type": 9,
+                "typeNom": "Marketing",
+                "date": "2026-11-01",
+                "montant": 1042.22,
+                "description": "Cotisation marketing réseau",
+                "poste": "Cotisation marketing réseau",
+                "ajout": false
+            },
+            {
+                "id": 411,
+                "type": 10,
+                "typeNom": "Entretien",
+                "date": "2026-11-01",
+                "montant": 520,
+                "description": "Entretien et nettoyage",
+                "poste": "Entretien et nettoyage",
+                "ajout": false
+            },
+            {
+                "id": 412,
+                "type": 10,
+                "typeNom": "Entretien",
+                "date": "2026-11-01",
+                "montant": 180,
+                "description": "Maintenance du matériel",
+                "poste": "Maintenance du matériel",
+                "ajout": false
+            },
+            {
+                "id": 413,
+                "type": 5,
+                "typeNom": "Banque",
+                "date": "2026-11-01",
+                "montant": 187.65,
+                "description": "Frais bancaires et terminaux",
+                "poste": "Frais bancaires et terminaux",
+                "ajout": false
+            },
+            {
+                "id": 414,
+                "type": 6,
+                "typeNom": "Leasing",
+                "date": "2026-11-01",
+                "montant": 695,
+                "description": "Leasing voiture",
+                "poste": "Leasing voiture",
+                "ajout": false
+            },
+            {
+                "id": 415,
+                "type": 11,
+                "typeNom": "Divers",
+                "date": "2026-11-01",
+                "montant": 240,
+                "description": "Carburant",
+                "poste": "Carburant",
+                "ajout": false
+            },
+            {
+                "id": 416,
+                "type": 11,
+                "typeNom": "Divers",
+                "date": "2026-11-01",
+                "montant": 310,
+                "description": "Restaurants et représentation",
+                "poste": "Restaurants et représentation",
+                "ajout": false
+            },
+            {
+                "id": 417,
+                "type": 4,
+                "typeNom": "Honoraires",
+                "date": "2026-11-01",
+                "montant": 2500,
+                "description": "Rémunération de gestion",
+                "poste": "Rémunération de gestion",
+                "ajout": false
+            },
+            {
+                "id": 418,
+                "type": 9,
+                "typeNom": "Marketing",
+                "date": "2026-11-01",
+                "montant": 300,
+                "description": "Publicité locale",
+                "poste": "Publicité locale",
+                "ajout": false
+            }
+        ],
+        "structure": {
+            "lu": true,
+            "clos": true,
+            "nLignes": 18,
+            "groupes": [
+                {
+                    "id": "loyer",
+                    "nom": "Loyer et charges locatives",
+                    "repere": 7,
+                    "ht": 5450,
+                    "remplis": 2,
+                    "pct": 9.5,
+                    "haut": true,
+                    "postes": [
+                        {
+                            "id": "pee14a054",
+                            "nom": "Loyer",
+                            "tva": false,
+                            "taux": 0,
+                            "montant": 4800,
+                            "ht": 4800,
+                            "lignes": [
+                                401
+                            ]
+                        },
+                        {
+                            "id": "pe2324178",
+                            "nom": "Charges locatives",
+                            "tva": false,
+                            "taux": 0,
+                            "montant": 650,
+                            "ht": 650,
+                            "lignes": [
+                                402
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "energie",
+                    "nom": "Énergie",
+                    "repere": 5,
+                    "ht": 1642.14,
+                    "remplis": 2,
+                    "pct": 2.9,
+                    "haut": false,
+                    "postes": [
+                        {
+                            "id": "p123e483a",
+                            "nom": "Électricité et gaz",
+                            "tva": true,
+                            "taux": 21,
+                            "montant": 1850,
+                            "ht": 1528.93,
+                            "lignes": [
+                                403
+                            ]
+                        },
+                        {
+                            "id": "p3e1a5378",
+                            "nom": "Eau",
+                            "tva": true,
+                            "taux": 6,
+                            "montant": 120,
+                            "ht": 113.21,
+                            "lignes": [
+                                404
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "credit",
+                    "nom": "Crédit et leasing du matériel",
+                    "repere": 5,
+                    "ht": 3505.37,
+                    "remplis": 2,
+                    "pct": 6.1,
+                    "haut": true,
+                    "postes": [
+                        {
+                            "id": "p06e683f3",
+                            "nom": "Crédit d’investissement",
+                            "tva": false,
+                            "taux": 0,
+                            "montant": 2150,
+                            "ht": 2150,
+                            "lignes": [
+                                405
+                            ]
+                        },
+                        {
+                            "id": "pe0124a6a",
+                            "nom": "Leasing four et vitrines",
+                            "tva": true,
+                            "taux": 21,
+                            "montant": 1640,
+                            "ht": 1355.37,
+                            "lignes": [
+                                406
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "gestion",
+                    "nom": "Gestion et assurances",
+                    "repere": 3,
+                    "ht": 1067.82,
+                    "remplis": 3,
+                    "pct": 1.9,
+                    "haut": false,
+                    "postes": [
+                        {
+                            "id": "p285f50e1",
+                            "nom": "Comptable",
+                            "tva": true,
+                            "taux": 21,
+                            "montant": 780,
+                            "ht": 644.63,
+                            "lignes": [
+                                407
+                            ]
+                        },
+                        {
+                            "id": "pe0b69790",
+                            "nom": "Secrétariat social",
+                            "tva": true,
+                            "taux": 21,
+                            "montant": null,
+                            "ht": null,
+                            "lignes": []
+                        },
+                        {
+                            "id": "p0c20d21d",
+                            "nom": "Assurances",
+                            "tva": false,
+                            "taux": 0,
+                            "montant": null,
+                            "ht": null,
+                            "lignes": []
+                        },
+                        {
+                            "id": "p74962ff9",
+                            "nom": "Téléphone, internet, caisse",
+                            "tva": true,
+                            "taux": 21,
+                            "montant": 285,
+                            "ht": 235.54,
+                            "lignes": [
+                                408
+                            ]
+                        },
+                        {
+                            "id": "pd0024262",
+                            "nom": "Frais bancaires et terminaux",
+                            "tva": false,
+                            "taux": 0,
+                            "montant": 187.65,
+                            "ht": 187.65,
+                            "lignes": [
+                                413
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "marque",
+                    "nom": "Redevances de marque",
+                    "repere": 3.5,
+                    "ht": 2009.8,
+                    "remplis": 1,
+                    "pct": 3.5,
+                    "haut": false,
+                    "postes": [
+                        {
+                            "id": "pddde846d",
+                            "nom": "Royalties et assistance",
+                            "tva": true,
+                            "taux": 21,
+                            "montant": 2431.86,
+                            "ht": 2009.8,
+                            "lignes": [
+                                409
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "marketing",
+                    "nom": "Marketing du réseau",
+                    "repere": 1.5,
+                    "ht": 861.34,
+                    "remplis": 1,
+                    "pct": 1.5,
+                    "haut": false,
+                    "postes": [
+                        {
+                            "id": "p93bd5b8a",
+                            "nom": "Cotisation marketing réseau",
+                            "tva": true,
+                            "taux": 21,
+                            "montant": 1042.22,
+                            "ht": 861.34,
+                            "lignes": [
+                                410
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "entretien",
+                    "nom": "Entretien et maintenance",
+                    "repere": 1,
+                    "ht": 578.51,
+                    "remplis": 2,
+                    "pct": 1,
+                    "haut": false,
+                    "postes": [
+                        {
+                            "id": "p3674dd49",
+                            "nom": "Entretien et nettoyage",
+                            "tva": true,
+                            "taux": 21,
+                            "montant": 520,
+                            "ht": 429.75,
+                            "lignes": [
+                                411
+                            ]
+                        },
+                        {
+                            "id": "p952f5cdf",
+                            "nom": "Maintenance du matériel",
+                            "tva": true,
+                            "taux": 21,
+                            "montant": 180,
+                            "ht": 148.76,
+                            "lignes": [
+                                412
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "postes": 15,
+            "remplis": 13,
+            "aRemplir": [
+                "Secrétariat social",
+                "Assurances"
+            ],
+            "saisi": 16636.73,
+            "ht": 15114.98,
+            "tva": 1521.75,
+            "caHt": 57422.75,
+            "pct": 26.3,
+            "repere": 26,
+            "haut": true
+        },
+        "lignes": [
+            {
+                "poste": "Loyer",
+                "cle": "loyer",
+                "type": "",
+                "montant": 4800,
+                "tva": false,
+                "taux": 0,
+                "ht": 4800,
+                "tvaMontant": 0,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Rémunération de gestion",
+                "cle": "rémunération de gestion",
+                "type": "Honoraires",
+                "montant": 2500,
+                "tva": null,
+                "taux": null,
+                "ht": 2500,
+                "tvaMontant": 0,
+                "aIndiquer": true,
+                "majLe": null,
+                "majPar": null
+            },
+            {
+                "poste": "Royalties et assistance",
+                "cle": "royalties et assistance",
+                "type": "Redevances",
+                "montant": 2431.86,
+                "tva": true,
+                "taux": 21,
+                "ht": 2009.8,
+                "tvaMontant": 422.06,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Crédit d’investissement",
+                "cle": "crédit d’investissement",
+                "type": "Banque",
+                "montant": 2150,
+                "tva": false,
+                "taux": 0,
+                "ht": 2150,
+                "tvaMontant": 0,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Électricité et gaz",
+                "cle": "électricité et gaz",
+                "type": "Énergie",
+                "montant": 1850,
+                "tva": true,
+                "taux": 21,
+                "ht": 1528.93,
+                "tvaMontant": 321.07,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Leasing four et vitrines",
+                "cle": "leasing four et vitrines",
+                "type": "Leasing",
+                "montant": 1640,
+                "tva": true,
+                "taux": 21,
+                "ht": 1355.37,
+                "tvaMontant": 284.63,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Cotisation marketing réseau",
+                "cle": "cotisation marketing réseau",
+                "type": "Marketing",
+                "montant": 1042.22,
+                "tva": true,
+                "taux": 21,
+                "ht": 861.34,
+                "tvaMontant": 180.88,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Comptable",
+                "cle": "comptable",
+                "type": "Honoraires",
+                "montant": 780,
+                "tva": true,
+                "taux": 21,
+                "ht": 644.63,
+                "tvaMontant": 135.37,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Leasing voiture",
+                "cle": "leasing voiture",
+                "type": "Leasing",
+                "montant": 695,
+                "tva": null,
+                "taux": null,
+                "ht": 695,
+                "tvaMontant": 0,
+                "aIndiquer": true,
+                "majLe": null,
+                "majPar": null
+            },
+            {
+                "poste": "Charges locatives",
+                "cle": "charges locatives",
+                "type": "Loyer",
+                "montant": 650,
+                "tva": false,
+                "taux": 0,
+                "ht": 650,
+                "tvaMontant": 0,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Entretien et nettoyage",
+                "cle": "entretien et nettoyage",
+                "type": "Entretien",
+                "montant": 520,
+                "tva": true,
+                "taux": 21,
+                "ht": 429.75,
+                "tvaMontant": 90.25,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Restaurants et représentation",
+                "cle": "restaurants et représentation",
+                "type": "Divers",
+                "montant": 310,
+                "tva": null,
+                "taux": null,
+                "ht": 310,
+                "tvaMontant": 0,
+                "aIndiquer": true,
+                "majLe": null,
+                "majPar": null
+            },
+            {
+                "poste": "Publicité locale",
+                "cle": "publicité locale",
+                "type": "Marketing",
+                "montant": 300,
+                "tva": null,
+                "taux": null,
+                "ht": 300,
+                "tvaMontant": 0,
+                "aIndiquer": true,
+                "majLe": null,
+                "majPar": null
+            },
+            {
+                "poste": "Téléphone, internet, caisse",
+                "cle": "téléphone, internet, caisse",
+                "type": "Télécom",
+                "montant": 285,
+                "tva": true,
+                "taux": 21,
+                "ht": 235.54,
+                "tvaMontant": 49.46,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Carburant",
+                "cle": "carburant",
+                "type": "Divers",
+                "montant": 240,
+                "tva": null,
+                "taux": null,
+                "ht": 240,
+                "tvaMontant": 0,
+                "aIndiquer": true,
+                "majLe": null,
+                "majPar": null
+            },
+            {
+                "poste": "Frais bancaires et terminaux",
+                "cle": "frais bancaires et terminaux",
+                "type": "Banque",
+                "montant": 187.65,
+                "tva": false,
+                "taux": 0,
+                "ht": 187.65,
+                "tvaMontant": 0,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Maintenance du matériel",
+                "cle": "maintenance du matériel",
+                "type": "Entretien",
+                "montant": 180,
+                "tva": true,
+                "taux": 21,
+                "ht": 148.76,
+                "tvaMontant": 31.24,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            },
+            {
+                "poste": "Eau",
+                "cle": "eau",
+                "type": "Énergie",
+                "montant": 120,
+                "tva": true,
+                "taux": 6,
+                "ht": 113.21,
+                "tvaMontant": 6.79,
+                "aIndiquer": false,
+                "majLe": null,
+                "majPar": "la structure de marque"
+            }
+        ],
+        "saisi": 20681.73,
+        "ht": 19159.97,
+        "tva": 1521.76,
+        "part": 0.92642,
+        "postes": 18,
+        "aIndiquer": 5,
+        "aIndiquerEur": 4045
+    }
+}

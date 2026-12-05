@@ -66,6 +66,18 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   leurs zones de chalandise et les magasins à ouvrir (`con_master_magasin`, clé `p{id}`, sur la carte et pour le CRM, sans
   chiffre), le récapitulatif. Le CRM lit `GET /masters/carte` (zones, magasins ouverts et à ouvrir, chalandises) avec le
   jeton de service (`X-Service-Token`, `erpRouteIntegration`), comme `GET /visibilite` (sans la clé `connecteur`).
+- **Frais fixes** (05/12/2026, `src/frais_fixes.php`, `shared/src/frais_structure.php`, écran `assets/js/frais-fixes-*.js`
+  et `assets/css/frais-fixes.css`, préfixe `frf-` ; Vérification › Frais fixes, siège seul) : la marque donne la structure
+  des frais (groupes avec un repère en % du CA hors TVA, postes avec leur type TF Buddy et leur TVA ; réglage
+  `fraisStructure`, brouillon puis publiée ; « Reprendre de Halle et Sombreffe » lit leurs lignes pour le brouillon). Une
+  fois publiée, le magasin ne remplit que ces postes (dashboard, Trésorerie › Frais : `panel/src/frais.php`,
+  `POST /exploitation/frais/poste`, son compte TF Buddy seul, sans mention d'une correction de la marque). Les montants
+  restent dans TF Buddy : un poste = les lignes du mois qui portent son nom. Le siège corrige un montant (le saisi du
+  franchisé reste barré au cockpit, `con_frais_fixes_corr`), rattache une ligne hors structure à un poste ou l'efface, et
+  marque le mois vérifié (`con_frais_fixes_verif`) : ces écritures partent dans TF Buddy **avec le compte du cockpit**
+  (Sam, 05/12/2026). La TVA ne se règle que dans la structure, la même pour tous : elle sert à lire les frais hors TVA
+  face au CA hors TVA (groupes de catégories). Maquettes, choix et captures : `docs/maquettes/frais-fixes/LISEZMOI.md`.
+  Tests : `php consultant/bin/tests_frais_fixes.php`.
 - **Checklist « Période de Fêtes »** (04/12/2026, Sam) : `bin/checklist_periode_fetes.php` crée au panel, par le moteur de
   l'assistant Tâches (`tkConstruire`) et le compte du cockpit, « 1.2.03 · Période de Fêtes » : dégustations de bûches et de
   galettes samedi et dimanche, photo des bons de commande sur le comptoir chaque jour, toutes à 11:00, obligatoires, photo
