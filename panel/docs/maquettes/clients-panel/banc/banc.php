@@ -436,6 +436,15 @@ function bancRep(string $m, string $p, ?array $b): array
     if (preg_match('#^/panel/shops/3/offices/(\d+)$#', $chem)) { return [200, ['offers' => [['id' => 1, 'name' => 'Lunch du vendredi', 'discount_percent' => 10, 'valid_to' => '2026-12-31']]]]; }
     return [404, ['description' => 'NOT_FOUND']];
 }
+/** Décision 20 de l'audit complet (05/12/2026) : chaque appel à TF Buddy et son compte, une ligne chacun dans banc-trace.jsonl
+ * (TMPDIR). La trace ne s'écrit que si le fichier existe : un script de capture le pose vide, puis l'efface. */
+function bancTrace(string $m, string $p, ?array $b, int $c): void
+{
+    if (!is_file(sys_get_temp_dir() . '/banc-trace.jsonl')) { return; }
+    $j = PanelApi::$jetonImpose;
+    $compte = $j === null ? 'cockpit (consultant)' : (str_ends_with($j, '.banc-magasin') ? 'magasin' : (str_ends_with($j, '.banc-client') ? 'client du webshop' : 'autre'));
+    file_put_contents(sys_get_temp_dir() . '/banc-trace.jsonl', json_encode(['compte' => $compte, 'm' => $m, 'p' => $p, 'corps' => $b, 'code' => $c], JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
+}
 final class PanelApi
 {
     public static ?string $jetonImpose = null;
@@ -445,8 +454,8 @@ final class PanelApi
     public static function get(string $p): mixed { [$c, $b] = bancRep('GET', $p, null); self::$lastError = $c >= 300 ? 'HTTP ' . $c : null; return $c >= 200 && $c < 300 ? $b : null; }
     public static function liste(mixed $r): array { return is_array($r) && is_array($r['data'] ?? null) ? $r['data'] : []; }
     public static function envoi(string $m, string $p, array $b): array { [$c, $r] = bancRep($m, $p, $b); self::$lastError = $c >= 300 ? 'HTTP ' . $c : null; return [$c >= 200 && $c < 300, $r]; }
-    public static function sondeGet(string $p, int $t = 12): array { [$c, $b] = bancRep('GET', $p, null); return ['code' => $c, 'corps' => $b, 'erreur' => null]; }
-    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { [$c, $r] = bancRep($m, $p, $b); return ['code' => $c, 'data' => $r, 'erreur' => null]; }
+    public static function sondeGet(string $p, int $t = 12): array { [$c, $b] = bancRep('GET', $p, null); bancTrace('GET', $p, null, $c); return ['code' => $c, 'corps' => $b, 'erreur' => null]; }
+    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { [$c, $r] = bancRep($m, $p, $b); bancTrace($m, $p, $b, $c); return ['code' => $c, 'data' => $r, 'erreur' => null]; }
     public static function jetonSonde(): ?string { return null; }
     // photoBase (lot 4, 04/12/2026) : l'hôte https des photos de TF Buddy, FICTIF ; les captures y répondent par une image.
     public static function config(): array { return ['base' => 'http://127.0.0.1:' . $_SERVER['SERVER_PORT'] . '/tfb-sim', 'photoBase' => 'https://photos.banc.test']; }

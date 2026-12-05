@@ -1,0 +1,187 @@
+{
+ "demande": 5,
+ "message": "Bureau créé depuis la demande.",
+ "appels": [
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/webshop-delivery-interests",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/franchise/delivery-routes?date=2026-12-05",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/franchise/delivery-hub",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/offices",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/offices/options",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "POST",
+   "p": "/panel/shops/3/b2b/clients/vat-lookup",
+   "corps": {
+    "vat_number": "BE0999000222"
+   },
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "POST",
+   "p": "/panel/shops/3/b2b/clients",
+   "corps": {
+    "vat_number": "BE0999000222"
+   },
+   "code": 201
+  },
+  {
+   "compte": "magasin",
+   "m": "POST",
+   "p": "/panel/shops/3/offices/onboard",
+   "corps": {
+    "office": {
+     "id_company_client": 3001,
+     "name": "Traiteur Exemple · Gosselies",
+     "tax_number": "BE0999000222",
+     "status": "active",
+     "billing_mode": "company",
+     "show_prices": true,
+     "delivery_window_start": "11:30",
+     "delivery_window_end": "12:30",
+     "delivery_days": [
+      2,
+      4
+     ],
+     "contact_person": "Zoé Fictive",
+     "contact_email": "zoe.fictive@exemple.be"
+    },
+    "contact": {
+     "name": "Zoé Fictive",
+     "email": "zoe.fictive@exemple.be",
+     "phone": "+32470112233",
+     "function": "Office manager",
+     "role": "contact"
+    },
+    "sites": [
+     {
+      "name": "Traiteur Exemple · Gosselies",
+      "address": "rue de Namur 8",
+      "postal_code": "6041",
+      "city": "Gosselies",
+      "country": "BE",
+      "is_default": true,
+      "active": true
+     }
+    ],
+    "departments": [],
+    "staff": [],
+    "voucher_ids": [],
+    "request_key": "bdv-5",
+    "send_summary": false,
+    "send_membership": false,
+    "locale": "fr"
+   },
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "POST",
+   "p": "/panel/shops/3/offices/40/members",
+   "corps": {
+    "client_id": 3000
+   },
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/franchise/delivery-routes?date=2026-12-05",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/franchise/delivery-hub",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/webshop-delivery-interests",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/offices",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/offices/40/delivery-settings",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/offices/40/invite",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/offices/40",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/offices/40/print-batches",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/offices/40/assortment",
+   "corps": null,
+   "code": 200
+  },
+  {
+   "compte": "magasin",
+   "m": "GET",
+   "p": "/panel/shops/3/offices/40/members",
+   "corps": null,
+   "code": 200
+  }
+ ]
+}

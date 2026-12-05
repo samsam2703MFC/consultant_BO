@@ -12,6 +12,8 @@
  *   TMPDIR=<dossier> BANC=http://127.0.0.1:8770 node …/capturer.cjs avant     (trace et banc B2B, sans le changement de bureaux_dev.php)
  *   TMPDIR=<dossier> BANC=http://127.0.0.1:8770 node …/capturer.cjs apres     (tout le prototype)
  *   node …/capturer.cjs planche
+ * Le code (05/12/2026, variante B codée : bdvSocieteMagasin, la trace du banc à la demande) : `capturer.cjs code` →
+ * requetes-code.json, code.png (les appels et leur compte, cadré comme apres.png), code-tiroir.png, code-ecran.png.
  * Chaque passe : une demande saisie au dashboard SANS TVA (POST /dashboard/bureaux-dev, comme une demande dont la société n'a
  * pas pu être créée), la trace vidée, puis le vrai écran : Livraison › Bureaux › la demande, la TVA tapée, « Créer le bureau
  * dans TF Buddy ». Ce que le TF Buddy simulé a reçu, et avec quel compte → requetes-<passe>.json. */
@@ -23,6 +25,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g
 const T = Math.floor(Date.now() / 1000), JETON = 'eyJhbGciOiJub25lIn0.' + b64({ exp: T + 3600, shop: 3, id_shop: 3, id_owner: 57 }) + '.banc-magasin';
 const TRACE = path.join(process.env.TMPDIR || os.tmpdir(), 'banc-trace.jsonl');
 const TVA = 'BE0999000222';
+const NOM = quoi => PASSE === 'code' ? 'code-' + quoi : quoi + '-' + PASSE;
 // La demande FICTIVE : une personne, sa société sans TVA (elle arrive à la validation).
 const DEMANDE = { prenom: 'Zoé', nom: 'Fictive', fonction: 'Office manager', email: 'zoe.fictive@exemple.be', tel: '0470 11 22 33', societe: 'Traiteur Exemple SRL',
   bureau: 'Traiteur Exemple · Gosselies', adresse: 'rue de Namur 8', cp: '6041', ville: 'Gosselies', jours: [2, 4], de: '11:30', a: '12:30', paiement: 'company' };
@@ -60,13 +63,14 @@ async function passe(b) {
   await p.fill('#pcl-dv-tva', TVA);
   await p.waitForTimeout(600);
   const tir = p.locator('.pcl-tir').last();
-  await tir.screenshot({ path: path.join(OUT, 'tiroir-' + PASSE + '.png') }); console.log('✓ tiroir-' + PASSE);
+  await tir.screenshot({ path: path.join(OUT, NOM('tiroir') + '.png') }); console.log('✓', NOM('tiroir'));
   await p.click('[data-act="dev-valider"]');
   await p.waitForFunction(() => /Bureau créé depuis la demande|error/.test((document.querySelector('.pcl-tir:last-of-type') || document.body).innerHTML), null, { timeout: 60000 });
   await p.waitForTimeout(1200);
   const msg = await p.evaluate(() => { const e = document.querySelector('.pcl-tir .error, .pcl-tir .pcl-ok'); return e ? e.textContent.trim() : ''; });
-  await p.locator('.pcl-tir').last().screenshot({ path: path.join(OUT, 'ecran-' + PASSE + '.png') }); console.log('✓ ecran-' + PASSE, '«', msg, '»');
+  await p.locator('.pcl-tir').last().screenshot({ path: path.join(OUT, NOM('ecran') + '.png') }); console.log('✓', NOM('ecran'), '«', msg, '»');
   const trace = fs.readFileSync(TRACE, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+  fs.unlinkSync(TRACE);   // le banc ne trace que tant que le fichier existe
   fs.writeFileSync(path.join(OUT, 'requetes-' + PASSE + '.json'), JSON.stringify({ demande: id, message: msg, appels: trace }, null, 1) + '\n');
   console.log(trace.map(t => t.compte + ' ' + t.m + ' ' + t.p + ' → ' + t.code).join('\n'));
   const err = p.err; await p.context().close(); await fetch(BASE + '/banc/clients-raz');
@@ -129,6 +133,17 @@ async function planche(b, r, sortie) {
   } else {
     const err = await passe(b);
     console.log(err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page');
+    if (PASSE === 'code') {
+      const R = JSON.parse(fs.readFileSync(path.join(OUT, 'requetes-code.json'), 'utf8')), W = R.appels.filter(a => a.m !== 'GET');
+      await tableau(b, 'code', R, 'Codé (B) : tout par le compte du magasin, les routes B2B du panel TF Buddy');
+      // Le contrôle : quatre écritures, toutes au compte du magasin ; la société par vat-lookup puis b2b/clients avec la seule TVA,
+      // son numéro (créé au banc, dès 3000) donné au bureau, la personne reliée ensuite.
+      const attendu = ['/panel/shops/3/b2b/clients/vat-lookup', '/panel/shops/3/b2b/clients', '/panel/shops/3/offices/onboard'];
+      const bon = W.every(a => a.compte === 'magasin') && attendu.every((p, i) => W[i] && W[i].p === p) && JSON.stringify(W[0].corps) === JSON.stringify({ vat_number: TVA }) && JSON.stringify(W[1].corps) === JSON.stringify({ vat_number: TVA })
+        && W[2].corps.office.id_company_client >= 3000 && W[3] && W[2].corps.office.id_company_client !== W[3].corps.client_id && /Bureau créé depuis la demande/.test(R.message);
+      console.log(bon ? 'contrôle : la société et le bureau au compte du magasin seul' : 'CONTRÔLE EN ÉCHEC');
+      if (!bon || err.length) { process.exitCode = 1; }
+    }
   }
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });

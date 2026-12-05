@@ -77,6 +77,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (compte du magasin). Tables `panel_bureau_questionnaire`, `panel_bureau_dev`. Le formulaire public en six étapes
   (`public/bureau/`, 26/11/2026) crée aussi le compte webshop, sans jamais recevoir de mot de passe ; le générateur de liens
   par magasin (`…/bureau/?m={shop}`, QR) est dans Livraison › Bureaux (l'onglet Bureaux de Clients jusqu'au 03/12/2026).
+  **La société à la validation** (05/12/2026, décision 20 de l'audit complet) : une demande sans société la crée avec le
+  compte du magasin seul, par les routes B2B du panel (`bdvSocieteMagasin` : `b2b/clients/vat-lookup`, puis `b2b/clients`
+  avec la seule TVA ; sans réponse, 504 et rien n'est rejoué) ; le questionnaire public garde `bdvSociete` et le cockpit.
+  Tests : `php panel/bin/tests_bureaux_dev.php`.
   **Les demandes hors zone** (27/11/2026) : « Ma zone n'est pas dans la liste » des deux pages Livraison au bureau (landing
   atelierby.be, landing du webshop) part dans TF Buddy (`delivery-interest`) ; une copie reste dans `panel_bureau_dev`
   (source `hors_zone`, route publique `POST /bureau-hors-zone`), au magasin le plus proche choisi par le visiteur. La base
