@@ -96,6 +96,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Les SMS des formulaires** (`src/sms_formulaires.php`, 28/11/2026) : une inscription ou une demande hors zone envoie un
   SMS au GSM du franchisé (Paramètres › Alertes SMS) et au siège : les destinataires de « SMS au bureau » du cockpit, jamais
   montrés ni réglés au dashboard (accès ouvert).
+  **Le banc** (05/12/2026, décision 19 de l'audit complet) : le TF Buddy simulé (`docs/maquettes/clients-panel/banc/clients_sim.php`,
+  `offres_sim.php`) garde toutes les écritures des clients et des offres (créés numérotés dès 3000, profil, client d'une
+  offre relu depuis `id_client`) ; son journal `banc-offres-ecrit.json` est une liste. Tests : `php panel/bin/tests_clients.php`.
 - **Livraison** (`src/livraison.php`, `public/dashboard/livraison.js`, 03/12/2026, maquette `docs/maquettes/rail-livraison`
   validée : « ok valide, 1 oui, 2 lire TF Buddy, code-le ») : un groupe du rail sous La journée, les quatre onglets de la page
   Tournées du panel TF Buddy — **Tournées** (le jour de livraison, chaque tournée, ses horaires, l'itinéraire du jour par
