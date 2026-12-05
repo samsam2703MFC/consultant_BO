@@ -313,5 +313,12 @@ verifie('A8 : le moment « à venir » d’une checklist à l’heure de Bruxell
 verifie('A9 : un filtre « À venir »', str_contains($djs, "filtre('avenir', 'À venir ' + n.avenir, 'mu')"));
 verifie('D7 : les rangs du réseau sans étiquette pleine', !preg_match('/\.rg(\.(top|bas|mu))?\{[^}]*background/', $dcss));
 
+echo "L'écran (lecture du code de personnel.js : 05/12/2026, audit complet, part 2)\n";
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/personnel.js');
+verifie('B11 : un refus du compte du magasin garde le texte du serveur (« un autre magasin »), aux trois fenêtres',
+    substr_count($js, 'F.refus = e.message') === 3 && substr_count($js, '${esc(F.refus || ') === 3 && str_contains($js, 'F.refus = null; monter();'));
+verifie('A3 : le prénom prend le focus une fois, à l’ouverture', str_contains($js, "if (p && !p.value && !F.focusPrenom) { F.focusPrenom = true; p.focus(); }"));
+verifie('B17 : « le PIN d’Emma »', str_contains($js, 'const deNom = ') && str_contains($js, "'Le PIN ' + deNom(r.nom)") && !str_contains($js, "'Le PIN de ' + r.nom"));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

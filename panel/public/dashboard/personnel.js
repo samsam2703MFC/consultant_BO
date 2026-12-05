@@ -28,6 +28,8 @@
   const poster = (shop, api, p, corps) => tfb(shop, api).then(h => fetch(api + p, { method: 'POST', credentials: 'same-origin',
     headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), body: JSON.stringify(Object.assign({ shop: +shop }, corps)) })).then(json);
   const connecte = shop => !!(window.DashTfb && window.DashTfb.etat && window.DashTfb.etat(shop).connecte);
+  // « Le PIN de Emma » → « d’Emma » (05/12/2026, audit complet, part 2, B17).
+  const deNom = n => (/^[aeiouhàâäéèêëîïôöùûüœæ]/i.test(String(n || '')) ? 'd’' : 'de ') + n;
   const affiche = (p, n) => p ? p + (n ? ' ' + n.trim().charAt(0).toLocaleUpperCase('fr') + '.' : '') : '';
   // Les pays du sélecteur du panel, dans son ordre (PST_PAYS) ; l'indicatif d'un numéro complet dit son pays (PST_INDICATIFS).
   const PAYS = [['BE', 'Belgique'], ['FR', 'France'], ['NL', 'Pays-Bas'], ['LU', 'Luxembourg'], ['DE', 'Allemagne'], ['PL', 'Pologne'], ['IT', 'Italie'], ['GB', 'Royaume-Uni'], ['', 'International']];
@@ -75,12 +77,14 @@
     const ok = L && !sans && v.prenom.trim() && v.nom.trim() && v.telephone.trim();
     return `<div class="eqp-voile" data-pst-fermer="1"><div class="eqp-mod pst-mod card" role="dialog" aria-modal="true" aria-labelledby="pst-t">
       <h3 id="pst-t">Nouvelle personne</h3><p class="qui">Elle est créée dans TF Buddy, dans l’équipe de ce magasin. Elle se connecte à la caisse et à Kitchen avec son téléphone et son PIN.</p>
-      ${sans ? `<div class="pst-refus">TF Buddy ne crée une personne qu’avec le compte du magasin. <button type="button" class="linklike" data-pst-connecter="1">Connecter le compte TF Buddy du magasin</button></div>` : ''}
+      ${sans ? `<div class="pst-refus">${esc(F.refus || 'TF Buddy ne crée une personne qu’avec le compte du magasin.')} <button type="button" class="linklike" data-pst-connecter="1">Connecter le compte TF Buddy du magasin</button></div>` : ''}
       ${corps}
       ${F.msg ? `<p class="error" role="alert">${esc(F.msg)}</p>` : ''}
       <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-pst-fermer="1"${F.envoi ? ' disabled' : ''}>Annuler</button><button type="button" class="btn btn--primary${F.envoi ? ' is-busy' : ''}" data-pst-creer="1"${ok && !F.envoi ? '' : ' disabled'}>${F.envoi ? 'Création…' : 'Créer dans TF Buddy'}</button></div>
     </div></div>`;
   }
+  // Un refus du compte du magasin garde le texte du serveur, `F.refus` (« le compte connecté est celui d’un autre
+  // magasin… ») : il remplace la phrase générale de la fenêtre (05/12/2026, audit complet, part 2, B11).
   function creer() {
     if (!F || F.envoi) { return; }
     const champ = hote.querySelector('[data-pst-pin]'), pin = champ ? champ.value : '';
@@ -90,7 +94,7 @@
     poster(F.shop, F.api, '/dashboard/personnel/creer', { prenom: v.prenom, nom: v.nom, affiche: v.affiche || affiche(v.prenom, v.nom), telephone: v.telephone, pays: v.pays,
       langue: v.langue, contrat: v.contrat, pin, postes: [...v.postes] })
       .then(r => { const a = F.apres; F = null; monter(); if (a) { a('ok', r.nom + ' est dans l’équipe (TF Buddy).'); } })
-      .catch(e => { if (!F) { return; } F.envoi = false; if (e.j && e.j.refus) { F.magasin = false; } F.msg = e.j && e.j.refus ? '' : 'Rien n’est créé : ' + e.message; monter(); });
+      .catch(e => { if (!F) { return; } F.envoi = false; if (e.j && e.j.refus) { F.magasin = false; F.refus = e.message; } F.msg = e.j && e.j.refus ? '' : 'Rien n’est créé : ' + e.message; monter(); });
   }
 
   /* Désactiver, réactiver */
@@ -104,7 +108,7 @@
       <h3 id="pst-t">${des ? 'Désactiver ' : 'Réactiver '}${esc(p.nom)}</h3>
       <p class="qui">${des ? 'Elle ne pourra plus se connecter à la caisse ni à Kitchen : TF Buddy ferme ses sessions ouvertes. Son historique (ventes, services, évaluations) reste. Elle se réactive à tout moment.'
         : 'Elle pourra de nouveau se connecter à la caisse et à Kitchen, avec son téléphone et son PIN d’avant.'}</p>
-      ${F.magasin ? '' : `<div class="pst-refus">Cela se fait avec le compte TF Buddy du magasin. <button type="button" class="linklike" data-pst-connecter="1">Connecter le compte TF Buddy du magasin</button></div>`}
+      ${F.magasin ? '' : `<div class="pst-refus">${esc(F.refus || 'Cela se fait avec le compte TF Buddy du magasin.')} <button type="button" class="linklike" data-pst-connecter="1">Connecter le compte TF Buddy du magasin</button></div>`}
       ${F.msg ? `<p class="error" role="alert">${esc(F.msg)}</p>` : ''}
       <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-pst-fermer="1"${F.envoi ? ' disabled' : ''}>Annuler</button><button type="button" class="btn ${des ? 'btn--danger' : 'btn--primary'}${F.envoi ? ' is-busy' : ''}" data-pst-activer="1"${F.magasin && !F.envoi ? '' : ' disabled'}>${F.envoi ? 'Envoi…' : (des ? 'Désactiver' : 'Réactiver')}</button></div>
     </div></div>`;
@@ -114,7 +118,7 @@
     const p = F.p; F.envoi = true; F.msg = null; monter();
     poster(F.shop, F.api, '/dashboard/personnel/activer', { id: p.id, actif: !p.actif })
       .then(r => { const a = F.apres; F = null; monter(); if (a) { a('ok', r.nom + (r.actif ? ' est réactivé·e' : ' est désactivé·e') + (r.deja ? ' (c’était déjà le cas)' : '') + '.'); } })
-      .catch(e => { if (!F) { return; } F.envoi = false; if (e.j && e.j.refus) { F.magasin = false; } F.msg = e.j && e.j.refus ? '' : e.message; monter(); });
+      .catch(e => { if (!F) { return; } F.envoi = false; if (e.j && e.j.refus) { F.magasin = false; F.refus = e.message; } F.msg = e.j && e.j.refus ? '' : e.message; monter(); });
   }
 
   /* Réinitialiser le PIN, corriger le téléphone (04/12/2026, reprise de l'audit E, bloquant 1 et gênant 2) */
@@ -130,9 +134,9 @@
       : `<div class="eqp-fp-ch"><label for="pst-telephone">Téléphone</label><div><div class="pst-tel"><select class="input" data-pst="pays" aria-label="Pays du téléphone"${F.incertain ? ' disabled' : ''}>${optPays(v.pays)}</select><input class="input" id="pst-telephone" data-pst="telephone" value="${esc(v.telephone)}" inputmode="tel" autocomplete="off" placeholder="0470 12 34 56"${F.incertain ? ' disabled' : ''}></div><div class="aide">un numéro avec « + » porte son pays ; Intl : un numéro complet d’un autre pays</div></div></div>`;
     const pret = F.magasin && !F.envoi && !F.incertain && (pin || v.telephone.trim());
     return `<div class="eqp-voile" data-pst-fermer="1"><div class="eqp-mod pst-mod pst-acces card" role="dialog" aria-modal="true" aria-labelledby="pst-t">
-      <h3 id="pst-t">${pin ? 'Réinitialiser le PIN de ' : 'Corriger le téléphone de '}${esc(p.nom)}</h3>
+      <h3 id="pst-t">${pin ? 'Réinitialiser le PIN ' : 'Corriger le téléphone '}${esc(deNom(p.nom))}</h3>
       <p class="qui">${pin ? 'Son code de la caisse et de Kitchen. TF Buddy le remplace ; l’ancien ne sert plus.' : 'Son identifiant de l’app employés, de la caisse et de Kitchen. TF Buddy le vérifie.'}</p>
-      ${F.magasin ? '' : `<div class="pst-refus">Cela se fait avec le compte TF Buddy du magasin. <button type="button" class="linklike" data-pst-connecter="1">Connecter le compte TF Buddy du magasin</button></div>`}
+      ${F.magasin ? '' : `<div class="pst-refus">${esc(F.refus || 'Cela se fait avec le compte TF Buddy du magasin.')} <button type="button" class="linklike" data-pst-connecter="1">Connecter le compte TF Buddy du magasin</button></div>`}
       ${champ}
       ${F.msg ? `<p class="error" role="alert">${esc(F.msg)}</p>` : ''}
       <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-pst-fermer="1"${F.envoi ? ' disabled' : ''}>${F.incertain ? 'Fermer et relire' : 'Annuler'}</button>${F.incertain ? '' : `<button type="button" class="btn btn--primary${F.envoi ? ' is-busy' : ''}" data-pst-acces="1"${pret ? '' : ' disabled'}>${F.envoi ? 'Envoi…' : 'Enregistrer dans TF Buddy'}</button>`}</div>
@@ -149,10 +153,10 @@
     } else { corps.telephone = F.v.telephone; corps.pays = F.v.pays; }
     F.envoi = true; F.msg = null; monter();
     poster(F.shop, F.api, '/dashboard/personnel/acces', corps)
-      .then(r => { const a = F.apres; F = null; monter(); if (a) { a('ok', r.pin ? 'Le PIN de ' + r.nom + ' est réinitialisé dans TF Buddy.' : 'Le téléphone de ' + r.nom + ' est corrigé dans TF Buddy.'); } })
+      .then(r => { const a = F.apres; F = null; monter(); if (a) { a('ok', r.pin ? 'Le PIN ' + deNom(r.nom) + ' est réinitialisé dans TF Buddy.' : 'Le téléphone ' + deNom(r.nom) + ' est corrigé dans TF Buddy.'); } })
       .catch(e => {
         if (!F) { return; } F.envoi = false;
-        if (e.j && e.j.refus) { F.magasin = false; F.msg = ''; }
+        if (e.j && e.j.refus) { F.magasin = false; F.refus = e.message; F.msg = ''; }
         else if (e.j && e.j.incertain) { F.incertain = true; F.msg = 'Issue incertaine : TF Buddy n’a pas répondu. Relisez la fiche avant de recommencer.'; }
         else { F.msg = 'Rien n’est changé : ' + e.message; }
         monter();
@@ -176,8 +180,10 @@
     on('[data-pst-creer]', 'click', creer);
     on('[data-pst-activer]', 'click', envoyerActiver);
     on('[data-pst-acces]', 'click', envoyerAcces);
-    on('[data-pst-connecter]', 'click', () => { if (!window.DashTfb) { return; } const f = F; window.DashTfb.ouvrir(f.shop, f.api, () => { if (F === f) { F.magasin = true; F.msg = null; monter(); } }); });
-    const p = hote.querySelector('[data-pst="prenom"]'); if (p && !p.value && document.activeElement === document.body) { p.focus(); }
+    on('[data-pst-connecter]', 'click', () => { if (!window.DashTfb) { return; } const f = F; window.DashTfb.ouvrir(f.shop, f.api, () => { if (F === f) { F.magasin = true; F.msg = null; F.refus = null; monter(); } }); });
+    // Le prénom prend le focus la première fois qu'il paraît, même si le bouton qui a ouvert la fenêtre le gardait
+    // (05/12/2026, audit complet, part 2, A3).
+    const p = hote.querySelector('[data-pst="prenom"]'); if (p && !p.value && !F.focusPrenom) { F.focusPrenom = true; p.focus(); }
   }
 
   /* ── Les tâches en retard ───────────────────────────────────────────────────────────────────────────────────── */

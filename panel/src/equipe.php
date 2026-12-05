@@ -617,6 +617,8 @@ function ep_equipe_planning(): array
     if ($shop <= 0) { return eqpErreur(400, 'shop manquant'); }
     $du = (string) ($_GET['du'] ?? date('Y-m-d'));
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $du) || strtotime($du) === false) { return eqpErreur(400, 'du : AAAA-MM-JJ'); }
+    // Une date lointaine ne se lit pas (05/12/2026, audit complet, part 2, B15) : la borne d'un an d'equipe_chiffre.php.
+    if (!eqpDansLAn($du)) { return eqpErreur(422, 'du : à un an au plus d’aujourd’hui'); }
     $n = max(1, min(EQP_JOURS_MAX, (int) ($_GET['jours'] ?? 7)));
     if (!class_exists('PanelApi') || !PanelApi::configured()) { return eqpErreur(503, 'compte du panel non configuré'); }
     return eqpPlanningDonnees($shop, $du, $n);
@@ -766,7 +768,9 @@ function eqpPlanningDonnees(int $shop, string $du, int $n): array
         'etp' => eqpEtp(),
         'options' => $opts,
         'taches' => $opts['taches'] ? ['liste' => eqpTachesConfig(), 'fixes' => eqpTachesFixes(), 'places' => eqpTachesPlaces($shop, $jours[0], $jours[$n - 1])] : null,
-        'nonLus' => $muets, 'ouvertures' => (object) eqpOuvertures($shop)];
+        'nonLus' => $muets, 'ouvertures' => (object) eqpOuvertures($shop),
+        // Les maladies en cours la veille (05/12/2026, audit complet, part 2, B1 et A5) : un certificat posé ici en est la suite.
+        'suites' => (object) (function_exists('eqaSuites') ? eqaSuites($shop, $jours[0]) : [])];
     if ($n === 1) { $r['tempsMorts'] = eqpTempsMorts($shop, $jours[0]); }
     return $r;
 }
@@ -1005,11 +1009,28 @@ function wr_equipe_service_supprimer(): array
     return eqpServiceRendu($r, 'la suppression', $c, 'Service retiré : ' . $nom . ', ' . $c['date'] . ' ' . $s['de'] . '–' . $s['a']);
 }
 
+/** Maintenant, à l'heure du magasin : « AAAA-MM-JJ HH:MM » (Europe/Brussels, jamais l'heure du serveur). */
+function eqpMaintenantBxl(): string { return (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i'); }
+
+/** Une date à un an au plus d'aujourd'hui (la borne des lectures, equipe_chiffre.php). */
+function eqpDansLAn(string $d): bool { $t = strtotime($d); return $t !== false && abs($t - time()) <= 400 * 86400; }
+
+/**
+ * Un service encore à venir (05/12/2026, audit complet, part 2, B5) : un jour après aujourd'hui, ou aujourd'hui s'il n'a
+ * pas commencé. Un service passé ou en cours garde ses heures travaillées, leur coût et leurs primes. $maintenant :
+ * « AAAA-MM-JJ HH:MM » (eqpMaintenantBxl).
+ */
+function eqpAVenir(string $date, string $de, string $maintenant): bool
+{
+    $auj = substr($maintenant, 0, 10);
+    return $date > $auj || ($date === $auj && (int) eqpMinutes($de) >= (int) eqpMinutes(substr($maintenant, 11, 5)));
+}
+
 /**
  * POST /dashboard/equipe/semaine/retirer {shop, du, employe} — retirer quelqu'un de l'horaire de la semaine (23/11/2026,
- * Sam : « retire de l'horaire » : absent, en congé) : tous ses services du $du au $du + 6, au planning de ce magasin,
- * sont supprimés au panel, un par un ; arrêt au premier refus de droits. Le planning des sept jours est relu d'abord :
- * sans lui, rien n'est retiré.
+ * Sam : « retire de l'horaire » : absent, en congé) : ses services À VENIR du $du au $du + 6 (05/12/2026, audit complet,
+ * part 2, B5 : un service passé ou en cours reste), au planning de ce magasin, sont supprimés au panel, un par un ; arrêt
+ * au premier refus de droits. Le planning des sept jours est relu d'abord : sans lui, rien n'est retiré.
  */
 function wr_equipe_semaine_retirer(): array
 {
@@ -1018,6 +1039,9 @@ function wr_equipe_semaine_retirer(): array
     if ($shop <= 0) { return eqpErreur(400, 'shop manquant'); }
     $du = is_string($b['du'] ?? null) ? $b['du'] : '';
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $du) || strtotime($du) === false) { return eqpErreur(422, 'du : AAAA-MM-JJ'); }
+    // La borne des autres écritures du planning (05/12/2026, audit complet, part 2, B15).
+    $ecart = (strtotime($du) - strtotime(date('Y-m-d'))) / 86400;
+    if ($ecart < -31 || $ecart > 120) { return eqpErreur(422, 'semaine : d’un mois avant à quatre mois après aujourd’hui'); }
     $emp = $b['employe'] ?? null;
     if (!is_int($emp) || $emp < 1) { return eqpErreur(422, 'employe : un identifiant'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { return eqpErreur(503, 'compte du panel non configuré'); }
@@ -1026,12 +1050,17 @@ function wr_equipe_semaine_retirer(): array
     $chemins = [];
     foreach ($jours as $d) { $chemins['sch' . $d] = '/shops/' . $shop . '/schedule?date=' . $d; }
     $res = eqpGetParallele($chemins, 6);
-    $a = []; $nom = '';
+    $a = []; $nom = ''; $passes = 0; $maint = eqpMaintenantBxl();
     foreach ($jours as $d) {
         if (!is_array($res['sch' . $d] ?? null)) { return eqpErreur(502, 'le panel n’a pas rendu le planning du ' . $d . ' : rien n’est retiré'); }
-        foreach (eqpServices($res['sch' . $d], $shop, $d) as $s) { if ($s['employe'] === $emp && $s['id'] > 0) { $a[] = ['id' => $s['id'], 'date' => $d] + $s; if ($s['nom'] !== '') { $nom = $s['nom']; } } }
+        foreach (eqpServices($res['sch' . $d], $shop, $d) as $s) {
+            if ($s['employe'] !== $emp || $s['id'] < 1) { continue; }
+            if ($s['nom'] !== '') { $nom = $s['nom']; }
+            if (!eqpAVenir($d, $s['de'], $maint)) { $passes++; continue; }   // B5 : un service passé ou en cours reste
+            $a[] = ['id' => $s['id'], 'date' => $d] + $s;
+        }
     }
-    if ($a === []) { return ['ok' => true, 'du' => $du, 'retires' => 0, 'echecs' => []]; }
+    if ($a === []) { return ['ok' => true, 'du' => $du, 'retires' => 0, 'passes' => $passes, 'echecs' => []]; }
     @set_time_limit(180);
     $ok = 0; $echecs = []; $arret = null;
     foreach ($a as $s) {
@@ -1046,7 +1075,7 @@ function wr_equipe_semaine_retirer(): array
         catch (Throwable $e) { /* le journal ne bloque pas */ }
     }
     if ($ok === 0) { return $arret !== null ? eqpEchec($r, 'la suppression') + ['echecs' => $echecs] : eqpErreur(502, 'le panel a refusé toutes les suppressions', ['echecs' => $echecs]); }
-    return ['ok' => true, 'du' => $du, 'retires' => $ok, 'demandes' => count($a), 'echecs' => $echecs, 'arret' => $arret] + (!empty($r['incertain']) ? ['incertain' => true] : []);
+    return ['ok' => true, 'du' => $du, 'retires' => $ok, 'demandes' => count($a), 'passes' => $passes, 'echecs' => $echecs, 'arret' => $arret] + (!empty($r['incertain']) ? ['incertain' => true] : []);
 }
 
 /* ── Recopier la semaine précédente ───────────────────────────────────────────────────────────────────────────── */
@@ -1321,6 +1350,7 @@ function ep_equipe_taches(): array
     if ($shop <= 0) { return eqpErreur(400, 'shop manquant'); }
     $du = (string) ($_GET['du'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $du) || strtotime($du) === false) { return eqpErreur(422, 'du : AAAA-MM-JJ'); }
+    if (!eqpDansLAn($du)) { return eqpErreur(422, 'du : à un an au plus d’aujourd’hui'); }   // B15 (05/12/2026)
     $jours = array_map(static fn ($i) => date('Y-m-d', strtotime($du . ' +' . $i . ' days')), range(0, 6));
     $creux = eqpCreuxSemaine($shop, $jours);
     return ['shop' => $shop, 'du' => $du, 'creux' => $creux, 'joursLus' => count(array_filter($creux, static fn ($c) => $c !== null)), 'taches' => eqpTachesConfig(), 'fixes' => eqpTachesFixes(), 'places' => eqpTachesPlaces($shop, $jours[0], $jours[6])];
@@ -1338,6 +1368,8 @@ function wr_equipe_taches(): array
     if ($shop <= 0) { return eqpErreur(400, 'shop manquant'); }
     $du = is_string($b['du'] ?? null) ? $b['du'] : '';
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $du) || strtotime($du) === false) { return eqpErreur(422, 'du : AAAA-MM-JJ'); }
+    $ecart = (strtotime($du) - strtotime(date('Y-m-d'))) / 86400;   // B15 (05/12/2026) : la borne des écritures du planning
+    if ($ecart < -31 || $ecart > 120) { return eqpErreur(422, 'semaine : d’un mois avant à quatre mois après aujourd’hui'); }
     $L = $b['places'] ?? null;
     if (!is_array($L) || !array_is_list($L) || count($L) > 200) { return eqpErreur(422, 'places : la liste des tâches posées'); }
     $jours = array_map(static fn ($i) => date('Y-m-d', strtotime($du . ' +' . $i . ' days')), range(0, 6));
@@ -1405,32 +1437,43 @@ function eqpMatriceDepart(?string $reference = null): array
             'C' => [$c('RRPPPPP'), $c('MMMMMRR')], 'D' => [$c('MMMMMRR'), $c('RRPPPPP')]]];
 }
 
-/** Une matrice reçue, vérifiée et remise en forme ; null si elle ne tient pas. La référence est ramenée à son lundi. */
-function eqpMatriceValide(mixed $m): ?array
+/**
+ * Une matrice reçue, vérifiée et remise en forme ; null si elle ne tient pas, et `$err` dit ce qui ne tient pas (le
+ * créneau, la lettre : 05/12/2026, audit complet, part 2, B10). La référence est ramenée à son lundi.
+ */
+function eqpMatriceValide(mixed $m, ?string &$err = null): ?array
 {
+    $err = 'deux créneaux, une semaine de référence, et pour A, B, C, D deux semaines de sept jours en M, P ou R';
     if (!is_array($m) || !is_array($m['creneaux'] ?? null) || !is_array($m['lettres'] ?? null)) { return null; }
     $cr = [];
     foreach (['M', 'P'] as $k) {
-        $x = $m['creneaux'][$k] ?? null;
+        $x = $m['creneaux'][$k] ?? null; $nomC = $k === 'M' ? 'le matin' : 'l’après-midi';
         $de = is_array($x) && is_string($x['de'] ?? null) ? eqpMinutes($x['de']) : null; $a = is_array($x) && is_string($x['a'] ?? null) ? eqpMinutes($x['a']) : null;
-        if ($de === null || $a === null || $a <= $de || $a > 24 * 60 || $de % 5 || $a % 5) { return null; }
+        if ($de === null || $a === null) { $err = $nomC . ' : un début et une fin en HH:MM'; return null; }
+        if ($a <= $de) { $err = $nomC . ' finit à ' . eqpHeureTxt($a) . ', ' . ($a === $de ? 'à son début' : 'avant son début (' . eqpHeureTxt($de) . ')'); return null; }
+        if ($a > 24 * 60) { $err = $nomC . ' : la fin dans la journée (24:00 au plus)'; return null; }
+        if ($de % 5 || $a % 5) { $err = $nomC . ' : des heures par pas de 5 minutes'; return null; }
         $cr[$k] = ['de' => sprintf('%02d:%02d', intdiv($de, 60), $de % 60), 'a' => sprintf('%02d:%02d', intdiv($a, 60), $a % 60)];
     }
     $ref = is_string($m['reference'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $m['reference']) && strtotime($m['reference']) !== false ? $m['reference'] : null;
-    if ($ref === null) { return null; }
+    if ($ref === null) { $err = 'la semaine 1 : une date AAAA-MM-JJ'; return null; }
     $ref = date('Y-m-d', strtotime($ref . ' -' . ((int) date('N', strtotime($ref)) - 1) . ' days'));
     $L = [];
     foreach (EQP_LETTRES as $l) {
         $s = $m['lettres'][$l] ?? null;
-        if (!is_array($s) || count($s) !== 2) { return null; }
-        foreach ($s as $i => $sem) {
-            if (!is_array($sem) || count($sem) !== 7) { return null; }
-            foreach ($sem as $code) { if (!in_array($code, EQP_CODES, true)) { return null; } }
+        if (!is_array($s) || count($s) !== 2) { $err = 'la lettre ' . $l . ' : deux semaines'; return null; }
+        foreach (array_values($s) as $i => $sem) {
+            if (!is_array($sem) || count($sem) !== 7) { $err = 'la lettre ' . $l . ', semaine ' . ($i + 1) . ' : sept jours'; return null; }
+            foreach ($sem as $code) { if (!in_array($code, EQP_CODES, true)) { $err = 'la lettre ' . $l . ', semaine ' . ($i + 1) . ' : M, P ou R chaque jour'; return null; } }
             $L[$l][$i] = array_values($sem);
         }
     }
+    $err = null;
     return ['creneaux' => $cr, 'reference' => $ref, 'lettres' => $L];
 }
+
+/** Des minutes en « 06:00 » (le message d'un créneau). */
+function eqpHeureTxt(int $m): string { return sprintf('%02d:%02d', intdiv($m, 60), $m % 60); }
 
 /** La semaine du roulement (0 : semaine 1, 1 : semaine 2) du lundi $lundi, la semaine de $reference étant la semaine 1. */
 function eqpCycle(string $reference, string $lundi): int
@@ -1511,7 +1554,9 @@ function ep_equipe_matrice(): array
     $shop = eqpShop();
     if ($shop <= 0) { return eqpErreur(400, 'shop manquant'); }
     [$m, $depart] = eqpMatriceLire($shop);
-    return ['shop' => $shop, 'matrice' => $m, 'depart' => $depart, 'roulements' => (object) eqpRoulements($shop), 'lettres' => EQP_LETTRES];
+    // La matrice de départ (05/12/2026, audit complet, part 2, B7) : « Revenir à la matrice de départ » la met dans la
+    // fenêtre ; « Enregistrer » la garde, « Annuler » garde l'actuelle.
+    return ['shop' => $shop, 'matrice' => $m, 'depart' => $depart, 'matriceDepart' => eqpMatriceDepart(), 'roulements' => (object) eqpRoulements($shop), 'lettres' => EQP_LETTRES];
 }
 
 /** POST /dashboard/equipe/matrice {shop, matrice} — la matrice du magasin (ou {depart: true} pour revenir à celle de départ). */
@@ -1520,20 +1565,25 @@ function wr_equipe_matrice(): array
     $b = body();
     $shop = eqpShop($b);
     if ($shop <= 0) { return eqpErreur(400, 'shop manquant'); }
-    $m = !empty($b['depart']) ? eqpMatriceDepart() : eqpMatriceValide($b['matrice'] ?? null);
-    if ($m === null) { return eqpErreur(422, 'matrice : deux créneaux (HH:MM, par 5 minutes), une semaine de référence, et pour A, B, C, D deux semaines de sept jours en M, P ou R'); }
+    $errM = null;
+    $m = !empty($b['depart']) ? eqpMatriceDepart() : eqpMatriceValide($b['matrice'] ?? null, $errM);
+    if ($m === null) { return eqpErreur(422, (string) $errM, ['motif' => 'matrice_invalide']); }   // B10 : ce qui ne tient pas
     try {
         ensureEquipeMatrice();
         Db::exec('INSERT INTO panel_equipe_matrice (shop_id, matrice, maj_le, maj_par) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE matrice = VALUES(matrice), maj_le = VALUES(maj_le), maj_par = VALUES(maj_par)',
             [(string) $shop, json_encode($m, JSON_UNESCAPED_UNICODE), date('Y-m-d H:i:s'), eqpQui()]);
-    } catch (Throwable $e) { return eqpErreur(503, 'la matrice ne s’enregistre pas : ' . $e->getMessage()); }
+    } catch (Throwable $e) {
+        // Le détail au journal du serveur, jamais à l'écran (05/12/2026, audit complet, part 2, B14).
+        error_log('Mon équipe, matrice du magasin ' . $shop . ' : ' . $e->getMessage());
+        return eqpErreur(503, 'la base du cockpit ne répond pas, réessayez dans un instant');
+    }
     return ['ok' => true] + ep_equipe_matrice_de($shop);
 }
 
 function ep_equipe_matrice_de(int $shop): array
 {
     [$m, $depart] = eqpMatriceLire($shop);
-    return ['shop' => $shop, 'matrice' => $m, 'depart' => $depart, 'roulements' => (object) eqpRoulements($shop), 'lettres' => EQP_LETTRES];
+    return ['shop' => $shop, 'matrice' => $m, 'depart' => $depart, 'matriceDepart' => eqpMatriceDepart(), 'roulements' => (object) eqpRoulements($shop), 'lettres' => EQP_LETTRES];
 }
 
 /** POST /dashboard/equipe/roulement {shop, employe, lettre: 'A'…'D' | null} — la lettre d'un employé (sa fiche). */
@@ -1556,7 +1606,10 @@ function wr_equipe_roulement(): array
             Db::exec('INSERT INTO panel_equipe_roulement (shop_id, employe_id, lettre, maj_le, maj_par) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE lettre = VALUES(lettre), maj_le = VALUES(maj_le), maj_par = VALUES(maj_par)',
                 [(string) $shop, $emp, $l, date('Y-m-d H:i:s'), eqpQui()]);
         }
-    } catch (Throwable $e) { return eqpErreur(503, 'le roulement ne s’enregistre pas : ' . $e->getMessage()); }
+    } catch (Throwable $e) {
+        error_log('Mon équipe, roulement du magasin ' . $shop . ' : ' . $e->getMessage());   // B14 (05/12/2026) : au journal seulement
+        return eqpErreur(503, 'la base du cockpit ne répond pas, réessayez dans un instant');
+    }
     return ['ok' => true, 'employe' => $emp, 'lettre' => $l, 'roulements' => (object) eqpRoulements($shop)];
 }
 
