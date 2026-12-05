@@ -278,6 +278,12 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `tr_eqb_indicateur_boutique` (l'objet ou l'attribut d'une question dont le sujet est « chaque magasin ») et le filet
   `tr_eqb_une_boutique`, par lequel tout texte passe avant de partir (« le réseau » → « le magasin », « des franchisés » retiré
   quand le chiffre est le sien). Les phrases du siège (`tr_humeur_phrase`) ne changent pas.
+  **`manuel`** (05/12/2026, `tr_eqb_manuel`, pour le manuel « L'équipe IA » de la Formation) : chaque poste actif tel
+  qu'il est réglé — la fiche à sa dernière version validée (mission, responsabilités, limites, points de contrôle, rapport),
+  ses questions (dites au siège et au magasin, point haut, point bas, poids, unité ; pour un contrôle oui ou non : son heure
+  et ce qui part), son échelle des humeurs, la pente et la garde de la jauge. Lecture seule, sans boutique, sans mesure ; rien
+  de technique n'en sort (`tr_eqb_sans_route` retire routes, outils et séries de graphique). Un texte de fiche changé
+  ici change le manuel à sa lecture suivante.
   Tests : `php trooper/tests/equipe_boutique.php` (toutes les questions et tous les contrôles de départ y passent).
 - **Le community manager des boutiques** (04/12/2026, Sam : « un vrai agent Troop community manager avec ses humeurs dans
   l'assistant de création de post » ; A, « 100 € par boutique par mois, une jauge et un coefficient : montré 100 et en fait

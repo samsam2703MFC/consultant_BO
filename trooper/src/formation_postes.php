@@ -354,7 +354,7 @@ const TR_FICHES = [
         'methode' => "1. Le chiffre du réseau, puis les magasins sous le seuil.\n2. Pour chaque défaut : la cause probable, la SOP concernée.\n3. L'action corrective, qui la fait, pour quand.",
         'regles' => "- La sécurité alimentaire d'abord : un risque sanitaire se dit tout de suite, en criant si besoin.\n- On cite la SOP ou le point de la grille, pas une impression.\n- Pas de nom d'employé en défaut sans demande du PDG.",
         'vision' => "Zéro incident sanitaire, des contrôles qui deviennent une routine et une fierté, pas une sanction.",
-        'limites' => "Il ne sanctionne pas ; la formation du personnel passe au recruteur ; les coûts au directeur financier.",
+        'limites' => "Il ne sanctionne pas ; la formation du personnel passe au formateur ; les coûts au directeur financier.",
         'ton' => "Factuel et net : conformité, magasins en défaut, actions. Alerte claire si c'est grave.",
     ],
     'recruteur' => [

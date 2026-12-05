@@ -6604,6 +6604,26 @@ Une vidéo rendue : `{id, collection, categorie, titre, titreNl, resume, resumeN
 {type: youtube | vimeo | drive | fichier, id} | null, affiche, dureeS, duree, publie, ordre, creeLe, majLe, par}`.
 Tests : `php formation/bin/tests_mediatheque.php`.
 
+## Formation · Le manuel « L'équipe IA » (05/12/2026, formation/src/equipe_ia.php, table `for_equipe_ia_texte`)
+
+Le 7e manuel du catalogue (`#/m/equipe-ia`) : les agents de l'Assistant IA du dashboard, pour le magasin et au siège. Le
+manuel n'a pas de texte à lui : la route assemble le réglage des postes chez Troop (op `manuel` de son entrée de serveur
+à serveur, gardée 600 s ; Troop muet : la dernière réponse lue, `ancien: true`) et les règles du dashboard.
+
+| Route | Qui | Corps | Réponse |
+|---|---|---|---|
+| `GET /formation/equipe-ia` (`?rafraichir=1` relit Troop) | magasins et siège | — | `{agents, humeurs, garde, pente, aFaireMax, nl, aTraduire, passe, luLe, ancien}` ; 503 `{error}` si Troop n'a jamais été lu |
+| `PUT /formation/equipe-ia/textes` | siège | `{textes: [{fr, nl}], par?, resume?}` (400 textes, 600 caractères chacun au plus ; `textes` vide : la passe seule) | `{ok, ecrits, passe: {le, par, resume}}` |
+
+Un agent : `{id, code, nom, fonction, suit, moteur: coach | vente | manuel, demandes[3], portraits{1..5}, version, mission,
+doit[], limites, questions[], siege: {controles[], rapportTitre, rapport[]}, echelle{1..5: {de, a}}, offres | null,
+rapportMagasin[]}` (`rapportMagasin` : les libellés des lignes de son rapport propre au magasin, `AGT_RAPPORTS` ; vide sans rapport). Une
+question : `{sorte: chiffre | ouinon, texte (dite au magasin), siege, haut, bas, unite, poids, objectif, pourMagasin,
+faire: {texte, bouton} | null, heure, previent: {cas: oui | non, action: notification | sms, a: pdg | franchise | numero} | null}`.
+`nl` : `{texte français: néerlandais}` pour les textes de la réponse ; `aTraduire` : ceux qui n'en ont pas (lus en français).
+Les `demandes` d'un agent et le libellé d'un bouton restent en français : c'est ce que l'écran du dashboard montre ; son `nom` se traduit.
+Tests : `php formation/bin/tests_equipe_ia.php`.
+
 ## Formation · Examens théoriques (26/11/2026, formation/src/examens.php, tables `for_exam_*`)
 
 Client : « créer les examens théoriques concernant la marque et les autres thèmes de ce que le franchisé doit savoir avant
