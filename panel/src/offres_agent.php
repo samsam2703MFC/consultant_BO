@@ -708,6 +708,91 @@ function oaReseau(?int $now = null): array
             'heures' => [OA_HEURE_DEBUT, OA_HEURE_FIN], 'jamaisSeul' => 'l’envoi de l’offre, une réponse, un prix, une remise, un produit, une conversion']];
 }
 
+/* --- dans l'Assistant IA (05/12/2026, maquette docs/maquettes/assistant-offres ; Sam : « décide au mieux ») ----------
+ * Le Spécialiste vente de la rangée des agents (src/assistant_agents.php) est le même poste : ses « à faire » commencent
+ * par ce qui attend le magasin dans Vendre › Offres, et son moteur lit les offres avec l'outil `offres_clients`. Le même
+ * calcul que la bande (oaLire), sans la boîte : rien ne se planifie, rien ne part ; ni e-mail, ni téléphone, ni texte des
+ * messages. Envoyer, relancer, répondre et convertir restent dans Vendre › Offres. */
+
+/** Les « à faire » des offres, en tête de ceux du Spécialiste vente : rien pour un magasin qui ne l'a jamais allumé ou l'a éteint. */
+function oaAFaire(int $shop, ?int $now = null, ?array $offres = null): array
+{
+    try {
+        oaTables();
+        $s = (string) $shop;
+        if (Db::row('SELECT shop_id FROM panel_offre_agent WHERE shop_id = ?', [$s]) === null) { return []; }
+        $l = oaLire($s, $now, null, $offres ?? bmOffres($shop));
+        if ($l['mode'] === 0) { return []; }
+        $ch = $l['chiffres'];
+        $n = static fn (int $k) => $k . ' offre' . ($k > 1 ? 's' : '');
+        $out = [];
+        if ((int) $ch['aValider'] > 0) {
+            $out[] = ['faire' => 'Valider les messages préparés', 'raison' => $n((int) $ch['aValider']) . ' : le message est écrit, il attend votre accord',
+                'vue' => 'offres', 'bouton' => 'Ouvrir les offres'];
+        }
+        if ((int) $ch['aAppeler'] > 0) {
+            $out[] = ['faire' => (int) $ch['aAppeler'] > 1 ? 'Appeler les clients' : 'Appeler le client', 'raison' => $n((int) $ch['aAppeler']) . ' sans réponse après deux relances',
+                'vue' => 'offres', 'bouton' => 'Ouvrir les offres'];
+        }
+        return $out;
+    } catch (Throwable $e) {
+        error_log('offres, à-faire de l’assistant : ' . $e->getMessage());
+        return [];
+    }
+}
+
+/** L'outil du moteur du Spécialiste vente (ajouté à la FIN d'amOutils : l'ordre fait partie du préfixe gardé). */
+function oaOutils(): array
+{
+    return [[
+        'name' => 'offres_clients',
+        'description' => 'Les offres (devis) du magasin à ses clients et leur suivi par le Spécialiste vente dans Vendre › Offres : combien sont en cours, devenues des commandes, archivées ; '
+            . 'les offres en cours une à une (n°, événement, montant, où en est le suivi) ; ce qui attend le franchisé (un message préparé à valider, un client à appeler) ; '
+            . 'la conversion des offres suivies sur 30 jours. À appeler pour « où en sont mes offres ? », « qui dois-je relancer ? », « mes devis deviennent-ils des commandes ? ». '
+            . 'En lecture : rien ne part ; envoyer, relancer, répondre et convertir se font dans Vendre › Offres.',
+        'input_schema' => ['type' => 'object', 'properties' => new stdClass()],
+    ]];
+}
+
+/** Exécute `offres_clients` ; null pour un autre outil. */
+function oaOutil(string $nom, array $in, int $sid, ?int $now = null, ?array $offres = null): ?array
+{
+    if ($nom !== 'offres_clients') { return null; }
+    unset($in);
+    oaTables();
+    $now = $now ?? oaMaintenant();
+    $offres = $offres ?? (function_exists('bmOffres') ? bmOffres($sid) : null);
+    if ($offres === null) { return ['erreur' => 'Les offres ne se lisent pas pour le moment.']; }
+    $s = (string) $sid;
+    $l = oaLire($s, $now, null, $offres);
+    $jamais = Db::row('SELECT shop_id FROM panel_offre_agent WHERE shop_id = ?', [$s]) === null;
+    $tous = oaPas($s);
+    $par = ['cours' => 0, 'conv' => 0, 'arch' => 0];
+    $montant = 0.0;
+    $enCours = []; $commandes = [];
+    foreach ($offres as $o) {
+        $e = (string) ($o['etat'] ?? '');
+        if (isset($par[$e])) { $par[$e]++; }
+        $ligne = ['offre' => (int) $o['id'], 'nom' => (string) ($o['nom'] ?? ''), 'evenement' => ($o['jour'] ?? '') !== '' ? $o['jour'] : null,
+            'montant' => round((float) ($o['total'] ?? 0), 2)];
+        if ($e === 'conv') { $montant += $ligne['montant']; $commandes[] = $ligne; continue; }
+        if ($e !== 'cours') { continue; }
+        $sv = ((array) $l['suivi'])[(string) $o['id']] ?? null;
+        $att = array_map(static fn ($p) => (int) oaT($p['cree_le']), array_filter($tous[(int) $o['id']] ?? [], static fn ($p) => in_array($p['etat'], ['a_valider', 'echec'], true)));
+        $enCours[] = $ligne + ['suivi' => $sv['texte'] ?? null, 'detail' => $sv['sous'] ?? null, 'clientAccepte' => ($sv['ton'] ?? '') === 'ok',
+            'attendLeMagasinDepuis' => $att ? date('c', min($att)) : null];
+    }
+    usort($enCours, static fn ($a, $b) => strcmp((string) $a['evenement'], (string) $b['evenement']));
+    usort($commandes, static fn ($a, $b) => strcmp((string) $b['evenement'], (string) $a['evenement']));
+    $ch = $l['chiffres'];
+    return ['offres' => ['enCours' => $par['cours'], 'devenuesCommandes' => $par['conv'], 'archivees' => $par['arch'], 'montantDesCommandes' => round($montant, 2)],
+        'suiviParLeSpecialisteVente' => $jamais ? 'jamais allumé dans ce magasin' : (OA_MODES[$l['mode']] ?? ''),
+        'attendLeMagasin' => ['messagesAValider' => (int) $ch['aValider'], 'clientsAAppeler' => (int) $ch['aAppeler']],
+        'trenteDerniersJours' => ['offresSuivies' => (int) $ch['suivies'], 'devenuesCommandes' => (int) $ch['converties'], 'montant' => (float) $ch['convertiesTotal']],
+        'offresEnCours' => array_slice($enCours, 0, 15), 'dernieresCommandes' => array_slice($commandes, 0, 3),
+        'ouAgir' => 'Vendre › Offres'];
+}
+
 /** Une ligne du fil, pour l'écran. */
 function oaPasEcran(array $p): array
 {
