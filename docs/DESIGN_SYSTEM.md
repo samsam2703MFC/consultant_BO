@@ -480,6 +480,11 @@ Pas de bordure verticale entre colonnes, pas de rayure. Une ligne de total : fon
 | Négatif, bloquant | `.tag-stop` |
 | Erreur d'une action | texte `--danger` (`.error`) sous l'élément concerné |
 
+**Dashboard magasin** (règle de Sam, appliquée à l'audit complet du 05/12/2026) : pas de badge ni de pastille pour dire
+un état. L'état s'y dit par la couleur du texte (vert, or, gris, `--stop`) ou par un point de 8 px (`.dot`) ; `.chip`,
+`.badge`, `.tag-warn` et `.tag-stop` n'y servent plus à un état. Jamais de bande de couleur sur le bord d'une carte.
+Quand ce paragraphe et le tableau ci-dessus divergent, ce paragraphe gagne pour le dashboard magasin.
+
 ### 7.10 Chiffres clés (KPI)
 
 ```css
@@ -836,8 +841,9 @@ choisir, puis généraliser la version retenue.
   TVA, IBAN, conditions, numéros de pièce. **Rien n'est écrit en dur dans un gabarit**, rien n'est inventé ; une
   donnée absente bloque l'émission avec un message, elle n'est pas remplacée par un exemple.
 - **Langue du destinataire** (FR ou NL selon sa fiche), libellés traduits, apostrophes typographiques.
-- **Formats** : montants « 1 234,50 € » (espace fine insécable U+202F pour les milliers, virgule décimale, € après
-  le nombre) ; dates « 06/11/2026 » dans les tableaux, « 6 novembre 2026 » dans le texte ; pourcentages « 6 % ».
+- **Formats** : montants « 1 234,50 € » (espace insécable U+00A0 pour les milliers, virgule décimale, € après
+  le nombre ; pas l'espace fine U+202F, ni « → », ni « ☐ » : Gotham ne les a pas, le PDF les prenait dans une autre
+  police. On écrit « du … au … » et on dessine la case, 05/12/2026) ; dates « 06/11/2026 » dans les tableaux, « 6 novembre 2026 » dans le texte ; pourcentages « 6 % ».
 - **Nombres alignés à droite**, libellés à gauche ; pas de bordure verticale entre colonnes ; filet de ligne
   `rgba(34,34,34,.06)` ; en-têtes de colonne en petites capitales espacées.
 - **Pagination** dès deux pages : « Page 1 / 2 » dans le pied ; l'en-tête de tableau se répète ; une ligne ne se

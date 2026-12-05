@@ -197,5 +197,10 @@ verifie('D1 : l’en-tête « Évolution », le détail en titre', str_contains(
 $css = (string) file_get_contents(__DIR__ . '/../public/dashboard/analyse.css');
 verifie('D3, D4 : pas de pastille ronde, les couleurs de la frise en jetons', !preg_match('/\.an-qn\s*\{[^}]*border-radius:\s*50%/', $css) && str_contains($css, 'var(--chart-prev)') && str_contains($css, 'var(--chip)'));
 
+echo "La marge de la page Marketing du dashboard (05/12/2026, réunion des correctifs, part 5, B1)\n";
+$mk = (string) file_get_contents(__DIR__ . '/../src/dashboard_marketing.php');
+verifie('les ventes de la période se lisent avec le statut du coût', str_contains($mk, 'apTranches2([[$shop, $du, $auLu]], true)'));
+verifie('un coût incomplet y sort de la marge, comme dans l’Analyse', str_contains($mk, "foreach (apCoutsIncomplets([\$p]) as \$id => \$_) { if (isset(\$prix[\$id])) { \$prix[\$id]['incomplet'] = true; } }"));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

@@ -54,7 +54,7 @@ défaut par une PR, puis avancer.
   vérifient eux-mêmes le siège (examens, médiathèque, formation continue) l'acceptent sur ses routes, et ses écritures y
   sont signées « Trooper ».
   **Jamais un lien « capacité » par son jeton** (R31) — un lien qui authentifie une personne ou permet d'écrire, sans
-  autre identité : la route dont c'est l'objet est fermée (`TROOPER_LIENS` : `GET /suivi/lien`, `GET /dashboard/social/ouvrir`) ;
+  autre identité : la route dont c'est l'objet est fermée (`TROOPER_LIENS` : `GET /suivi/lien`, `POST /dashboard/social/ouvrir`, un POST depuis le 05/12/2026) ;
   le champ d'une route de données est retiré de ce qu'il lit (`TROOPER_CHAMPS_RETIRES`, `trooperExpurger`, appliqué par le
   routeur après le cache) : `/masters` › `masters[].jeton`, `/consultants/gestion` › `ics` et `webcal`, `/visites/reglages`
   et `/rapports` › `cronUrl`, `/marketing/newsletter` › `reglages.cron` ; un `jeton=` resté dans un texte (aperçu d'un

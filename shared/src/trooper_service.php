@@ -34,7 +34,7 @@ const TROOPER_INTERDITS = '~^/(coffre|auth|acces|admin)(/|$)|/(cron|sync|tick|we
  * Les routes dont l'objet est un lien « capacité » (R31, 04/12/2026) : un lien qui authentifie une personne, ou permet
  * d'écrire, sans autre identité, ne sort jamais par le jeton de Trooper (« jeton volé = lecture seule »). Fermées en
  * lecture comme en écriture : GET /suivi/lien (le lien de la page du franchisé, qui envoie ses corrections et marque ses
- * rapports lus), GET /dashboard/social/ouvrir (une session de l'espace boutique du Social, ouverte au Marketing).
+ * rapports lus), POST /dashboard/social/ouvrir (un POST depuis le 05/12/2026 ; une session de l'espace boutique du Social, ouverte au Marketing).
  */
 const TROOPER_LIENS = '~^/(suivi/lien|dashboard/social/ouvrir)(/|$)~';
 

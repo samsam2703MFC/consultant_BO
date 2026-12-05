@@ -152,10 +152,12 @@ function ep_dashboard_marketing_ventes_periode(): array
     if (!function_exists('apTranches2') || !function_exists('adPrixCatalogue') || !PanelApi::configured()) { http_response_code(503); return ['error' => 'les ventes du panel ne se lisent pas'];
     }
     $auLu = min($au, date('Y-m-d'));
-    $lu = apTranches2([[$shop, $du, $auLu]]);
+    $lu = apTranches2([[$shop, $du, $auLu]], true);   // avec le coût que TF Buddy dit incomplet (05/12/2026, audit complet, part 5, B1)
     $p = $lu[$shop . ':' . $du] ?? null;
     if (!is_array($p)) { http_response_code(502); return ['error' => 'le panel n’a pas rendu les ventes de la période']; }
     $prix = adPrixCatalogue($shop);
+    // Un coût de recette incomplet dans TF Buddy n'a pas de marge, comme dans l'Analyse (daMarge : « coût de la recette à compléter »).
+    foreach (apCoutsIncomplets([$p]) as $id => $_) { if (isset($prix[$id])) { $prix[$id]['incomplet'] = true; } }
     $out = []; $tot = ['q' => 0.0, 'ca' => 0.0, 'caHt' => 0.0, 'marge' => 0.0, 'sansMarge' => 0];
     foreach ($pids as $pid) {
         $x = $p[$pid] ?? null; $c = $prix[$pid] ?? null;
