@@ -113,6 +113,8 @@ if ($chemin === '/banc/factures-raz') { bancFacEtat(bancFacDepart()); @unlink(sy
 // La caisse simulée remise à son état de départ (caisse_sim.php).
 if ($chemin === '/banc/caisse-raz') { bancCaiEtat(bancCaiDepart()); @unlink(sys_get_temp_dir() . '/banc-caisse-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/personnel-raz') { bancPstEtat(bancPstDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
+// Le taux horaire refusé par le TF Buddy simulé (décision 06 du 05/12/2026 : la capture de l'échec) ; personnel-raz l'annule.
+if ($chemin === '/banc/personnel-refus-taux') { bancPstEtat(['refusTaux' => true] + bancPstEtat()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/concurrents-raz') { bancCnqEtat(bancCnqDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/reglages-raz') { bancRglEtat(bancRglDepart()); @unlink(sys_get_temp_dir() . '/banc-reglages-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/frais-raz') { bancFraisEtat(bancFraisDepart()); header('Content-Type: text/plain'); echo 'ok'; return true; }

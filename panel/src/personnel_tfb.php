@@ -248,25 +248,61 @@ function ep_personnel_desactives(int $shop): array
     return ['ok' => true, 'personnes' => $o];
 }
 
-/** POST /dashboard/personnel/creer {shop, prenom, nom, affiche, telephone, pays, langue, contrat, pin, postes[]}. */
+/**
+ * L'identifiant de la personne que `POST /employees` vient de créer : `id`, `id_employee`, `inserted_id` (le panel,
+ * `views/employee/new.twig:215`), à la racine ou sous `data` ; null s'il n'y est pas.
+ */
+function pstIdCree($c): ?int
+{
+    if (!is_array($c)) { return null; }
+    foreach ([achObjet($c) ?? [], $c] as $o) {
+        foreach (['id', 'id_employee', 'inserted_id'] as $k) {
+            if (isset($o[$k]) && is_numeric($o[$k]) && (int) $o[$k] > 0) { return (int) $o[$k]; }
+        }
+    }
+    return null;
+}
+
+/**
+ * POST /dashboard/personnel/creer {shop, prenom, nom, affiche, telephone, pays, langue, contrat, pin, postes[], taux?}.
+ *
+ * Le taux horaire, facultatif (05/12/2026, décision 06 de l'audit complet, Sam : « 6 ok ») : contrôlé avant la création
+ * comme dans la fiche (tfaTauxHoraire ; faux : 400, rien ne part) ; la personne créée, il part à part, comme au panel
+ * (`overview.twig`, saveSalary) : `PATCH /employees/{id}` {money_per_hour} seul, le compte du magasin seul. La réponse ne
+ * dit que son état, `taux` : `ecrit`, `refuse` (« mettez-le dans sa fiche ») ou `incertain` (sans réponse, rien n'est
+ * rejoué) ; jamais la valeur, ni ici ni au journal. Sans réponse à la création elle-même : « issue incertaine » (504),
+ * rien n'est rejoué (tfaEcrireMagasin, qui n'essaie jamais le compte du cockpit).
+ */
 function wr_personnel_creer(array $b, int $shop): array
 {
     if (!tfaAvecMagasin()) { return pstSansMagasin('créer une personne'); }
     // Le compte du magasin, et le bon (04/12/2026, audit fonctionnel) : TF Buddy crée la personne dans le magasin de la
     // requête, même avec le jeton d'un autre magasin ; refusé ici, avant toute lecture.
     if (($x = tfaBonMagasin($shop, 'créer une personne')) !== null) { return $x; }
+    $avecTaux = array_key_exists('taux', $b) && $b['taux'] !== null && $b['taux'] !== '';
+    $taux = $avecTaux ? tfaTauxHoraire($b['taux']) : null;
+    if ($avecTaux && $taux === null) { http_response_code(400); return ['ok' => false, 'error' => 'Le taux horaire doit être un nombre de 0 à 100 €/h (par exemple 15,80).']; }
     [$d, $r] = pstLire('/operational-framework/workstations');
     if ($d === null) { return achEchec($r, 'les postes de travail'); }
     [$corps, $err] = pstCorpsCreation($b, $shop, pstPostesDe($d));
     if ($corps === null) { http_response_code(400); return ['ok' => false, 'error' => 'Il manque ' . $err . '.']; }
-    $w = pstMagasin('POST', '/employees', $corps);
+    [$ok, $w] = tfaEcrireMagasin('POST', '/employees', $corps);
     unset($corps['pin']);
-    if ($w === null) { return pstSansMagasin('créer une personne'); }
-    $c = is_array($w['corps'] ?? null) ? $w['corps'] : [];
-    if ($w['code'] < 200 || $w['code'] >= 300 || (array_key_exists('success', $c) && $c['success'] === false)) { return pstEchec($w, 'la nouvelle personne'); }
-    $e = achObjet($c) ?? [];
-    $id = (int) ($e['id'] ?? $e['id_employee'] ?? 0);
-    return ['ok' => true, 'id' => $id ?: null, 'nom' => $corps['name'] . ' ' . $corps['surname'], 'affiche' => $corps['display_name'], 'postes' => count($corps['workstations'])];
+    if (!empty($w['sansMagasin'])) { return pstSansMagasin('créer une personne'); }
+    if (!empty($w['incertain'])) {
+        http_response_code(504);
+        return ['ok' => false, 'incertain' => true, 'error' => 'TF Buddy n’a pas répondu : issue incertaine, relisez l’équipe avant de recommencer.'];
+    }
+    if (!$ok) { return pstEchec($w, 'la nouvelle personne'); }
+    $id = pstIdCree($w['corps'] ?? null);
+    $nom = $corps['name'] . ' ' . $corps['surname'];
+    $o = ['ok' => true, 'id' => $id, 'nom' => $nom, 'affiche' => $corps['display_name'], 'postes' => count($corps['workstations'])];
+    if (!$avecTaux) { return $o; }
+    // Sans identifiant rendu, le taux ne peut pas partir : « mettez-le dans sa fiche ».
+    if ($id === null) { return $o + ['taux' => 'refuse']; }
+    [$okT, $wT] = tfaEcrireMagasin('PATCH', '/employees/' . $id, ['money_per_hour' => $taux]);
+    if ($okT) { tfaJournal('equipe', $shop, $nom . ' (nouvelle personne) : taux horaire modifié (compte du magasin)'); }
+    return $o + ['taux' => $okT ? 'ecrit' : (!empty($wT['incertain']) ? 'incertain' : 'refuse')];
 }
 
 /** POST /dashboard/personnel/activer {shop, id, actif} : désactiver ou réactiver, la personne relue avant. */

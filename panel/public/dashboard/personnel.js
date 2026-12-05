@@ -17,6 +17,8 @@
  * Le PIN ne vit que dans le champ de la fenêtre : il part à TF Buddy à l'envoi et la fenêtre l'efface aussitôt ; il n'est
  * gardé ni ici, ni au serveur du cockpit. Un numéro qui commence par « + » (ou « 00 ») porte son pays : le sélecteur le
  * suit (04/12/2026, audit E). Une écriture restée sans réponse est « incertaine » : la fenêtre le dit, et ne renvoie rien.
+ * Le taux horaire de Nouvelle personne (05/12/2026, décision 06 de l'audit complet) : facultatif, il part avec la
+ * création et le serveur l'écrit juste après ; la réponse n'en dit que l'état (`taux` : ecrit, refuse, incertain).
  */
 (function () {
   'use strict';
@@ -36,6 +38,8 @@
   const INDICATIFS = [['352', 'LU'], ['32', 'BE'], ['33', 'FR'], ['31', 'NL'], ['49', 'DE'], ['48', 'PL'], ['39', 'IT'], ['44', 'GB']];
   /** Le pays d'un numéro complet (« +33… », « 0033… ») : 'FR', '' (International) ; null pour un numéro local. */
   const paysDuNumero = t => { const s = String(t || '').trim().replace(/^00/, '+'); if (!s.startsWith('+')) { return null; } const c = s.replace(/\D/g, ''); const x = INDICATIFS.find(([i]) => c.startsWith(i)); return x ? x[1] : ''; };
+  // Le taux horaire saisi comme dans la fiche (equipe.js, tauxLu) : « 15,80 », « 15.80 », « 15,80 € » ; null s'il n'est pas un nombre.
+  const tauxLu = v => { const x = parseFloat(String(v == null ? '' : v).replace(/\s|€|\/h/g, '').replace(',', '.')); return Number.isFinite(x) ? x : null; };
   const optPays = cur => PAYS.map(([k, n]) => `<option value="${k}" title="${esc(n)}"${cur === k ? ' selected' : ''}>${k || 'Intl'}</option>`).join('');
 
   /* ── La fenêtre ─────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -47,31 +51,43 @@
     if (F) { brancher(); }
   }
   function fermer() { if (F && F.envoi) { return; } F = null; monter(); }
-  document.addEventListener('keydown', e => { if (F && e.key === 'Escape') { fermer(); } });
+  // Fermer une fenêtre dont l'écriture a eu lieu ou peut-être eu lieu : l'écran relit (la personne créée, une issue
+  // incertaine) ; sinon fermer() (05/12/2026, décision 06).
+  function clore() {
+    if (!F || F.envoi) { return; }
+    const a = F.apres, fait = F.fait, incertain = F.incertain;
+    if (!fait && !incertain) { fermer(); return; }
+    F = null; monter();
+    if (a) { if (fait) { a('ok', fait.nom + ' est dans l’équipe (TF Buddy).'); } else { a('relire', ''); } }
+  }
+  document.addEventListener('keydown', e => { if (F && e.key === 'Escape') { clore(); } });
 
   /* Nouvelle personne */
   function nouvelle(shop, api, apres) {
     F = { type: 'nouvelle', shop: String(shop), api, apres, L: null, err: null, envoi: false, magasin: connecte(shop),
-      v: { prenom: '', nom: '', affiche: '', afficheTouche: false, telephone: '', pays: 'BE', langue: 'fr', contrat: 'employment_contract', postes: new Set() } };
+      v: { prenom: '', nom: '', affiche: '', afficheTouche: false, telephone: '', pays: 'BE', langue: 'fr', contrat: 'employment_contract', taux: '', postes: new Set() } };
     monter();
     lire(shop, api, '/dashboard/personnel/postes').then(L => { if (F && F.type === 'nouvelle') { F.L = L; F.magasin = F.magasin || !!L.magasin; monter(); } })
       .catch(e => { if (F && F.type === 'nouvelle') { F.err = 'Les postes de travail ne se lisent pas : ' + e.message; monter(); } });
   }
   function rendNouvelle() {
     const L = F.L, v = F.v, o = (k, cur, l) => `<option value="${esc(k)}"${cur === k ? ' selected' : ''}>${esc(l)}</option>`;
-    const ch = (k, l, attrs, aide) => `<div class="eqp-fp-ch"><label for="pst-${k}">${l}</label><div><input class="input" id="pst-${k}" data-pst="${k}" value="${esc(v[k])}"${attrs || ''}>${aide ? `<div class="aide">${aide}</div>` : ''}</div></div>`;
-    const sel = (k, l, liste) => `<div class="eqp-fp-ch"><label for="pst-${k}">${l}</label><select class="input" id="pst-${k}" data-pst="${k}">${(liste || []).map(x => o(x.cle, v[k], x.nom)).join('')}</select></div>`;
-    const sans = !F.magasin;
+    // Créée (F.fait) ou peut-être créée (F.incertain) : les champs sont figés, rien ne se renvoie.
+    const fige = !!(F.fait || F.incertain), dis = fige ? ' disabled' : '';
+    const ch = (k, l, attrs, aide) => `<div class="eqp-fp-ch"><label for="pst-${k}">${l}</label><div><input class="input" id="pst-${k}" data-pst="${k}" value="${esc(v[k])}"${attrs || ''}${dis}>${aide ? `<div class="aide">${aide}</div>` : ''}</div></div>`;
+    const sel = (k, l, liste) => `<div class="eqp-fp-ch"><label for="pst-${k}">${l}</label><select class="input" id="pst-${k}" data-pst="${k}"${dis}>${(liste || []).map(x => o(x.cle, v[k], x.nom)).join('')}</select></div>`;
+    const sans = !F.magasin && !fige;
     const corps = !L ? `<p class="eqp-note">${F.err ? esc(F.err) : 'Lecture des postes de travail…'}</p>` : `
       <div class="pst-g">
         <div><div class="eqp-opt-g">Identité</div>${ch('prenom', 'Prénom', ' autocomplete="off" maxlength="60"')}${ch('nom', 'Nom', ' autocomplete="off" maxlength="60"')}
           ${ch('affiche', 'Nom affiché', ' maxlength="40"', 'sur la caisse, Kitchen et le planning imprimé')}
-          ${sel('langue', 'Langue', L.langues)}${sel('contrat', 'Contrat', L.contrats)}</div>
+          ${sel('langue', 'Langue', L.langues)}${sel('contrat', 'Contrat', L.contrats)}
+          ${ch('taux', 'Taux horaire (facultatif)', ' inputmode="decimal" autocomplete="off" placeholder="15,80"', 'en €/h ; sans taux, son coût ne compte pas')}</div>
         <div><div class="eqp-opt-g">Accès</div>
-          <div class="eqp-fp-ch"><label for="pst-telephone">Téléphone</label><div class="pst-tel"><select class="input" data-pst="pays" aria-label="Pays du téléphone">${optPays(v.pays)}</select><input class="input" id="pst-telephone" data-pst="telephone" value="${esc(v.telephone)}" inputmode="tel" autocomplete="off" placeholder="0470 12 34 56"></div></div>
-          <div class="eqp-fp-ch"><label for="pst-pin">PIN</label><div><input class="input pst-pin" id="pst-pin" data-pst-pin="1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="4 chiffres"><div class="aide">son code de la caisse et de Kitchen ; envoyé à TF Buddy, il n’est gardé nulle part ici</div></div></div>
+          <div class="eqp-fp-ch"><label for="pst-telephone">Téléphone</label><div class="pst-tel"><select class="input" data-pst="pays" aria-label="Pays du téléphone"${dis}>${optPays(v.pays)}</select><input class="input" id="pst-telephone" data-pst="telephone" value="${esc(v.telephone)}" inputmode="tel" autocomplete="off" placeholder="0470 12 34 56"${dis}></div></div>
+          <div class="eqp-fp-ch"><label for="pst-pin">PIN</label><div><input class="input pst-pin" id="pst-pin" data-pst-pin="1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="4 chiffres"${dis}><div class="aide">son code de la caisse et de Kitchen ; envoyé à TF Buddy, il n’est gardé nulle part ici</div></div></div>
           <div class="eqp-opt-g">Postes de travail</div>
-          ${L.postes.length ? `<div class="pst-postes">${L.postes.map(p => `<label class="eqp-opt${v.postes.has(p.id) ? ' on' : ''}"><input type="checkbox" data-pst-poste="${p.id}"${v.postes.has(p.id) ? ' checked' : ''}><span>${esc(p.nom)}</span></label>`).join('')}</div>` : '<p class="eqp-note">Aucun poste de travail au réseau.</p>'}
+          ${L.postes.length ? `<div class="pst-postes">${L.postes.map(p => `<label class="eqp-opt${v.postes.has(p.id) ? ' on' : ''}"><input type="checkbox" data-pst-poste="${p.id}"${v.postes.has(p.id) ? ' checked' : ''}${dis}><span>${esc(p.nom)}</span></label>`).join('')}</div>` : '<p class="eqp-note">Aucun poste de travail au réseau.</p>'}
         </div>
       </div>`;
     const ok = L && !sans && v.prenom.trim() && v.nom.trim() && v.telephone.trim();
@@ -79,22 +95,46 @@
       <h3 id="pst-t">Nouvelle personne</h3><p class="qui">Elle est créée dans TF Buddy, dans l’équipe de ce magasin. Elle se connecte à la caisse et à Kitchen avec son téléphone et son PIN.</p>
       ${sans ? `<div class="pst-refus">${esc(F.refus || 'TF Buddy ne crée une personne qu’avec le compte du magasin.')} <button type="button" class="linklike" data-pst-connecter="1">Connecter le compte TF Buddy du magasin</button></div>` : ''}
       ${corps}
+      ${F.fait ? `<p class="pst-fait">${esc(F.fait.nom)} est dans l’équipe (TF Buddy).</p>` : ''}
       ${F.msg ? `<p class="error" role="alert">${esc(F.msg)}</p>` : ''}
-      <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-pst-fermer="1"${F.envoi ? ' disabled' : ''}>Annuler</button><button type="button" class="btn btn--primary${F.envoi ? ' is-busy' : ''}" data-pst-creer="1"${ok && !F.envoi ? '' : ' disabled'}>${F.envoi ? 'Création…' : 'Créer dans TF Buddy'}</button></div>
+      <div class="confirm__actions">${F.fait ? `<button type="button" class="btn btn--primary" data-pst-fermer="1">${F.fait.taux === 'incertain' ? 'Fermer et relire' : 'Fermer'}</button>`
+        : F.incertain ? '<button type="button" class="btn btn--ghost" data-pst-fermer="1">Fermer et relire</button>'
+        : `<button type="button" class="btn btn--ghost" data-pst-fermer="1"${F.envoi ? ' disabled' : ''}>Annuler</button><button type="button" class="btn btn--primary${F.envoi ? ' is-busy' : ''}" data-pst-creer="1"${ok && !F.envoi ? '' : ' disabled'}>${F.envoi ? 'Création…' : 'Créer dans TF Buddy'}</button>`}</div>
     </div></div>`;
   }
   // Un refus du compte du magasin garde le texte du serveur, `F.refus` (« le compte connecté est celui d’un autre
   // magasin… ») : il remplace la phrase générale de la fenêtre (05/12/2026, audit complet, part 2, B11).
+  // Le taux horaire (05/12/2026, décision 06) : contrôlé ici avant tout envoi ; la réponse n'en dit que l'état. Écrit,
+  // la fenêtre se ferme comme avant ; refusé ou sans réponse, elle reste et le dit, figée (rien n'est renvoyé).
   function creer() {
-    if (!F || F.envoi) { return; }
+    if (!F || F.envoi || F.fait || F.incertain) { return; }
     const champ = hote.querySelector('[data-pst-pin]'), pin = champ ? champ.value : '';
     if (!/^\d{4}$/.test(pin)) { F.msg = 'Le PIN fait 4 chiffres.'; monter(); return; }
-    const v = F.v;
+    const v = F.v, tx = v.taux.trim() === '' ? null : tauxLu(v.taux);
+    if (v.taux.trim() !== '' && tx == null) { F.msg = 'Le taux horaire doit être un nombre (par exemple 15,80).'; monter(); return; }
+    if (tx != null && (tx < 0 || tx > 100)) { F.msg = 'Le taux horaire va de 0 à 100 €/h.'; monter(); return; }
+    const corps = { prenom: v.prenom, nom: v.nom, affiche: v.affiche || affiche(v.prenom, v.nom), telephone: v.telephone, pays: v.pays,
+      langue: v.langue, contrat: v.contrat, pin, postes: [...v.postes] };
+    if (tx != null) { corps.taux = tx; }
     F.envoi = true; F.msg = null; monter();
-    poster(F.shop, F.api, '/dashboard/personnel/creer', { prenom: v.prenom, nom: v.nom, affiche: v.affiche || affiche(v.prenom, v.nom), telephone: v.telephone, pays: v.pays,
-      langue: v.langue, contrat: v.contrat, pin, postes: [...v.postes] })
-      .then(r => { const a = F.apres; F = null; monter(); if (a) { a('ok', r.nom + ' est dans l’équipe (TF Buddy).'); } })
-      .catch(e => { if (!F) { return; } F.envoi = false; if (e.j && e.j.refus) { F.magasin = false; F.refus = e.message; } F.msg = e.j && e.j.refus ? '' : 'Rien n’est créé : ' + e.message; monter(); });
+    poster(F.shop, F.api, '/dashboard/personnel/creer', corps)
+      .then(r => {
+        if (!F) { return; }
+        F.envoi = false;
+        if (r.taux === 'refuse' || r.taux === 'incertain') {
+          F.fait = { nom: r.nom, taux: r.taux };
+          F.msg = r.taux === 'refuse' ? 'Son taux horaire n’a pas pu être enregistré : mettez-le dans sa fiche.' : 'Son taux horaire : issue incertaine, relisez sa fiche.';
+          monter(); return;
+        }
+        const a = F.apres; F = null; monter(); if (a) { a('ok', r.nom + ' est dans l’équipe (TF Buddy).'); }
+      })
+      .catch(e => {
+        if (!F) { return; } F.envoi = false;
+        if (e.j && e.j.refus) { F.magasin = false; F.refus = e.message; F.msg = ''; }
+        else if (e.j && e.j.incertain) { F.incertain = true; F.msg = 'Issue incertaine : TF Buddy n’a pas répondu. Relisez l’équipe avant de recommencer.'; }
+        else { F.msg = 'Rien n’est créé : ' + e.message; }
+        monter();
+      });
   }
 
   /* Désactiver, réactiver */
@@ -165,7 +205,7 @@
 
   function brancher() {
     const on = (sel, ev, f) => hote.querySelectorAll(sel).forEach(n => n.addEventListener(ev, f));
-    on('[data-pst-fermer]', 'click', e => { if (e.target === e.currentTarget) { if (F && F.incertain) { const a = F.apres; F = null; monter(); if (a) { a('relire', ''); } return; } fermer(); } });
+    on('[data-pst-fermer]', 'click', e => { if (e.target === e.currentTarget) { clore(); } });
     on('[data-pst]', 'input', e => {
       const k = e.target.dataset.pst, v = F.v; v[k] = e.target.value;
       if (k === 'telephone') { const p = paysDuNumero(v.telephone), s = hote.querySelector('select[data-pst="pays"]'); if (p !== null && s) { v.pays = p; s.value = p; } }
