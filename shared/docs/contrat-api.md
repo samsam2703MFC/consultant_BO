@@ -6622,6 +6622,8 @@ fois de `formation/data/formation/examens/questions.json` (189 questions, en BRO
 | `PUT /formation/examens/reglages` | siège | `{rapportA}` | adresses du rapport mensuel (`examensRapportA`) |
 | `POST /formation/examens/releve` | siège | `{proposer}` | « Relire maintenant » |
 | `GET /formation/examens/banque` | jeton de service | — | `{themes:[{code, nom:{fr,nl}, tirees, seuil, ordre}], questions:[{code, version, theme, type, enonce:{fr,nl}, choix:[{fr,nl,bon}], explication:{fr,nl}, bloquante, source:{type,ref,lib}}]}` — thèmes actifs qui ont au moins une question validée (un thème vide n'est pas servi : il bloquerait l'examen), questions VALIDÉES (avec les bonnes réponses : le CRM corrige côté serveur) |
+| `GET /visibilite` | siège ou jeton de service | — | le relevé Google des boutiques (fiche, écarts, rangs) ; au jeton de service, sans la clé `connecteur` |
+| `GET /visibilite/cron?jeton=` | jeton de l'horloge (`visibiliteJeton`) | — | relit toutes les fiches et tous les rangs (lundi 06:40, `marketing/bin/visibilite_cron.sh`) ; `{ok:false, raison}` sans clé Google |
 | `GET /formation/examens/releve-auto` | jeton de service | — | la relecture mensuelle, seulement si aucune n'a eu lieu ce mois-ci (`{fait:false, raison}` sinon) |
 
 **La routine** : une question validée porte l'empreinte (sha1 du texte normalisé) de sa source — `contrat` = l'article

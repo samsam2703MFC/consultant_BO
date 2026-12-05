@@ -727,6 +727,7 @@ function route(string $method, string $path): mixed
             preg_match('#^/rapports/run/(\d+)/pdf$#', $path, $m) === 1 => ep_rapport_run_pdf((int) $m[1]),
             $path === '/marketing/avis'                    => ep_reputation(),
             $path === '/visibilite'                        => ep_visibilite(),
+            $path === '/visibilite/cron'                   => ep_visibilite_cron(),
             $path === '/marketing/avis/recherche'          => ep_reputation_recherche(),
             $path === '/marketing'                     => ep_mkt(),
             // Le module Marketing (/marketing) : tous les canaux en une lecture.

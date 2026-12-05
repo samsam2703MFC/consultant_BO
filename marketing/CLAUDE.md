@@ -16,7 +16,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   dans `tools/`. Retirées le 21/11/2026 : les sources de l'ancien assistant (`tools/assistant-src`) et la copie de
   l'API du module (`public/api/marketing/`, avec `sql/mar-referentiels.sql` et `POST /admin/marketing-restaure`) —
   elles vivent dans le dépôt `marketing`.
-- **Crons** : `marketing/bin/metadonnee_cron.sh`, `marketing/bin/newsletter_cron.sh`, `marketing/bin/social_cron.sh` (posés par `shared/bin/deploy.sh`).
+- **Crons** : `marketing/bin/metadonnee_cron.sh`, `marketing/bin/visibilite_cron.sh` (le lundi, 06:40), `marketing/bin/newsletter_cron.sh`, `marketing/bin/social_cron.sh` (posés par `shared/bin/deploy.sh`).
 - **Clés** : Meta, SMSAPI, LinkedIn… par `shared/src/erp_cles.php` (portail `mar` ou `commun`), jamais en SQL direct.
 - **Fonds et types de campagne** (21/11/2026) : le cockpit n'écrit plus `mar_fund_*` ni `mar_campaign_type` ; ses
   écritures (`shared/src/writes.php`) passent par l'API du module (`marketingAppel`, jeton de service). Ne pas
