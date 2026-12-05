@@ -1,5 +1,15 @@
 # 24 · Les couleurs et les ombres en dur de dashboard.css
 
+**Codé le 05/12/2026 : lot 1** (Produits, Concurrence, Fidélité, Promotions, Frais, Primes, Temps morts) : 37 valeurs de
+`dashboard.css`, lignes 2203 à 3942 — 20 égales à un jeton (dont 17 replis de variable retirés), 13 teintes du §3 à
+leur jeton, les deux voiles (`#db-pd`, `#db-pmc .fi-voile`) à `--veil`, `.pm-fixe.ko` aux trois nombres de `--stop`,
+l'ombre du segmenté à `--shadow-seg` ; les jetons neufs dans `global.css` et `docs/DESIGN_SYSTEM.md` §3 (avec
+`--canal-web`, `--canal-pro`, `--shadow-float`). Preuve (`capturer-lots.cjs 1`, `comparaison-lot1.json`) : 13 écrans,
+11 identiques à l'octet ; sous les deux fenêtres seul le voile change (voile remis à l'ancienne valeur : identiques à
+l'octet). Laissés exprès, notés dans le garde-fou `panel/bin/tests_couleurs_dashboard.php` (`PERMISES`) : les bleus et
+le chiffre des canaux de Promotions (avec `--canal-web`, au lot Opérationnel), `--fd-bingo`, deux gris des points des
+primes. `releve.json` reste l'état de l'étude (avant les lots).
+
 **Décision de Sam du 05/12/2026 devant la planche : « ok vas-y, je te confie ».** Les quatre recommandations sont prises :
 le voile du design system (`--veil`) ; tous les b au jeton, montrés lot par lot ; un seul bleu des canaux
 (`--canal-web: #1B6FA8`) ; les ombres portées : `--shadow-float` pour deux, un filet pour l'en-tête du téléphone, les

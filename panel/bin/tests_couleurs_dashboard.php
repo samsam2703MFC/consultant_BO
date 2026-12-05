@@ -1,0 +1,314 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/**
+ * Le garde-fou des couleurs en dur de panel/public/dashboard/dashboard.css (décision 24 de l'audit complet, 05/12/2026 ;
+ * Sam : « un lot à part, page par page », puis « ok vas-y, je te confie »). Sans base, sans réseau, sans navigateur.
+ *
+ *   php panel/bin/tests_couleurs_dashboard.php
+ *
+ * La règle est celle de `relever.cjs --faites` (panel/docs/maquettes/decisions-audit-complet/24-couleurs-ombres-en-dur/),
+ * portée ici : une page faite (PAGES_FAITES) ne garde en dur que
+ *   - le blanc, et le blanc en transparence ;
+ *   - une autre opacité d'un jeton, écrite en rgba() avec les trois nombres du jeton (pas de color-mix : une tablette
+ *     d'avant 2023 perdrait la couleur) ;
+ *   - les valeurs de PERMISES, notées exprès pour la page, chacune avec sa raison.
+ * Tout le reste est une couleur de trop : égale à un jeton (→ var(--jeton)), le repli d'une variable que global.css
+ * définit toujours (→ retiré), une couleur dérivée du design system (→ son jeton de teinte : --accent-soft…), un presque
+ * jeton (→ le jeton, montré à Sam s'il se voit), le noir en transparence (→ l'encre --ink), une couleur sans jeton.
+ * La page d'une règle vient du préfixe de sa première classe, sinon du commentaire de section (comme relever.cjs).
+ */
+
+$racine = dirname(__DIR__, 2);
+$ok = 0; $ko = 0;
+function verifie(string $nom, bool $cond, string $detail = ''): void
+{
+    global $ok, $ko;
+    if ($cond) { $ok++; echo "  ok  $nom\n"; } else { $ko++; echo "  KO  $nom" . ($detail !== '' ? "\n      $detail" : '') . "\n"; }
+}
+
+/** Les pages faites, lot par lot (NOTE.md de la décision 24). */
+const PAGES_FAITES = [
+    // Lot 1, 05/12/2026 : les pages sans presque jeton.
+    'Produits', 'Concurrence', 'Fidélité', 'Promotions', 'Frais (Trésorerie)', 'Primes (Mon équipe)', 'Temps morts',
+];
+
+/** Les valeurs gardées exprès, par page : la valeur (hex en capitales, ou rgba(r, g, b, a)) → sa raison. */
+const PERMISES = [
+    'Promotions' => [
+        '#1F5F8B' => 'le bleu du canal Click & collect (le webshop) : passe à --canal-web (#1B6FA8, ΔE 6,1, il se verra) avec le lot Opérationnel, où les canaux se montrent',
+        'rgba(31, 95, 139, 0.1)' => 'le même bleu du webshop en fond, à 10 % : avec --canal-web, au lot Opérationnel',
+        '#0F3B5C' => 'le canal Livraison, un bleu nuit d’identification sans jeton : décidé avec les canaux, au lot Opérationnel',
+        '#3B342C' => 'le chiffre écrit sur la barre du comptoir (canaux), sans jeton (ΔE 9 de --ink) : avec les canaux, au lot Opérationnel',
+    ],
+    'Fidélité' => [
+        '#2E6385' => '--fd-bingo : la couleur d’identification de la carte Bingo, sans jeton, gardée',
+    ],
+    'Primes (Mon équipe)' => [
+        'rgba(34, 34, 34, 0.13)' => 'les points des primes : le gris des filets du système (34, 34, 34, celui de --row-line et --pill-line) à une autre opacité ; à --pill-line (0.14) le rendu changerait',
+        'rgba(34, 34, 34, 0.28)' => 'un point de prime perdu ou en route : le même gris des filets, plus appuyé',
+    ],
+];
+
+/** Les jetons de global.css proposés au relevé (§3), dans l'ordre de relever.cjs, plus ceux de la décision 24. */
+const CCD_JETONS = ['--ink', '--muted-2', '--muted', '--faint', '--paper', '--table-head', '--total-line', '--chip', '--prize-soft', '--stop-soft',
+    '--line', '--row-line', '--accent', '--danger', '--green', '--prize', '--prize-ink', '--stop',
+    '--mc-fb', '--mc-ig', '--mc-meta', '--mc-gg', '--mc-nl', '--chart-real', '--chart-prev', '--chart-goal', '--chart-goal-soft', '--color-popup',
+    '--lev-trafic', '--lev-recurrence', '--lev-xp', '--lev-food-cost', '--lev-labour-cost', '--lev-overhead-cost',
+    '--accent-hover', '--accent-soft', '--accent-soft-2', '--green-soft', '--pill-line', '--veil', '--canal-web', '--canal-pro'];
+/** Les couleurs dérivées du design system (§3) : elles ont leur jeton de teinte, écrites en dur elles sont de trop. */
+const CCD_DERIVEES = [[141, 29, 44, 0.05], [141, 29, 44, 0.08], [63, 122, 82, 0.12], [179, 38, 30, 0.07], [34, 34, 34, 0.14], [24, 18, 20, 0.42], [111, 22, 34, 1.0]];
+/** Les jetons neufs de la décision 24 (global.css et docs/DESIGN_SYSTEM.md §3). */
+const CCD_NEUFS = ['--accent-hover' => '#6f1622', '--accent-soft' => 'rgba(141, 29, 44, 0.05)', '--accent-soft-2' => 'rgba(141, 29, 44, 0.08)',
+    '--green-soft' => 'rgba(63, 122, 82, 0.12)', '--pill-line' => 'rgba(34, 34, 34, 0.14)', '--veil' => 'rgba(24, 18, 20, 0.42)',
+    '--shadow-seg' => '0 1px 2px rgba(0, 0, 0, 0.08)', '--shadow-float' => '0 6px 18px rgba(28, 26, 23, 0.12)', '--canal-web' => '#1B6FA8', '--canal-pro' => '#7A5C2E'];
+
+/* ---- La lecture d'une feuille (css.cjs) ------------------------------------------------------------------------- */
+/** Les règles : [{sel, media, ligne, section, decls: [{prop, val, ligne}]}] ; les commentaires deviennent des blancs. */
+function ccdRegles(string $css): array
+{
+    $coms = []; $nu = ''; $n = strlen($css);
+    for ($i = 0; $i < $n;) {
+        if (substr($css, $i, 2) === '/*') {
+            $f = strpos($css, '*/', $i + 2); $fin = $f === false ? $n : $f + 2; $t = substr($css, $i, $fin - $i);
+            $coms[] = ['pos' => $i, 'texte' => trim(substr($t, 2, -2)), 'enTete' => $i === 0 || $css[$i - 1] === "\n"];
+            $nu .= (string) preg_replace('/[^\n]/', ' ', $t); $i = $fin;
+        } elseif ($css[$i] === '"' || $css[$i] === "'") {
+            $j = $i + 1; while ($j < $n && $css[$j] !== $css[$i]) { if ($css[$j] === '\\') { $j++; } $j++; }
+            $nu .= substr($css, $i, $j + 1 - $i); $i = $j + 1;
+        } else { $nu .= $css[$i++]; }
+    }
+    $lignes = ccdIndexLignes($nu);
+    $section = static function (int $pos) use ($coms): ?string { $s = null; foreach ($coms as $c) { if ($c['pos'] > $pos) { break; } if ($c['enTete']) { $s = $c['texte']; } } return $s; };
+    $out = []; $pile = []; $debut = 0; $par = 0; $m = strlen($nu);
+    for ($i = 0; $i < $m; $i++) {
+        $ch = $nu[$i];
+        if ($ch === '(') { $par++; } elseif ($ch === ')') { $par--; }
+        elseif ($ch === '{' && $par === 0) {
+            $brut = substr($nu, $debut, $i - $debut);
+            $pile[] = ['tete' => (string) preg_replace('/\s+/', ' ', trim($brut)), 'pos' => $debut + (strlen($brut) - strlen(ltrim($brut))), 'corps' => $i + 1];
+            $debut = $i + 1;
+        } elseif ($ch === '}' && $par === 0) {
+            $b = array_pop($pile); if ($b === null) { $debut = $i + 1; continue; }
+            $dedans = substr($nu, $b['corps'], $i - $b['corps']);
+            if (!preg_match('/^@(media|supports|keyframes|-webkit-keyframes|container|layer)/', $b['tete']) && !str_contains($dedans, '{')) {
+                $out[] = ['sel' => $b['tete'], 'ligne' => ccdLigne($lignes, $b['pos']), 'section' => $section($b['pos']), 'decls' => ccdDeclarations($nu, $b['corps'], $i, $lignes)];
+            }
+            $debut = $i + 1;
+        } elseif ($ch === ';' && $par === 0 && !$pile) { $debut = $i + 1; }
+    }
+    return $out;
+}
+function ccdDeclarations(string $nu, int $a, int $z, array $lignes): array
+{
+    $L = []; $d = $a; $par = 0;
+    $pousser = static function (int $fin) use (&$d, &$L, $nu, $lignes): void {
+        $brut = substr($nu, $d, $fin - $d); $k = strpos($brut, ':'); if ($k === false || trim($brut) === '') { return; }
+        $prop = trim(substr($brut, 0, $k));
+        $L[] = ['prop' => str_starts_with($prop, '--') ? $prop : strtolower($prop), 'val' => trim(substr($brut, $k + 1)), 'ligne' => ccdLigne($lignes, $d + (strlen($brut) - strlen(ltrim($brut))))];
+    };
+    for ($i = $a; $i < $z; $i++) {
+        $ch = $nu[$i];
+        if ($ch === '(') { $par++; } elseif ($ch === ')') { $par--; }
+        elseif ($ch === '"' || $ch === "'") { $j = $i + 1; while ($j < $z && $nu[$j] !== $ch) { if ($nu[$j] === '\\') { $j++; } $j++; } $i = $j; }
+        elseif ($ch === ';' && $par === 0) { $pousser($i); $d = $i + 1; }
+    }
+    $pousser($z);
+    return $L;
+}
+function ccdIndexLignes(string $t): array { $idx = [0]; $o = 0; while (($p = strpos($t, "\n", $o)) !== false) { $idx[] = $p + 1; $o = $p + 1; } return $idx; }
+function ccdLigne(array $idx, int $pos): int { $a = 0; $b = count($idx) - 1; while ($a < $b) { $m = ($a + $b + 1) >> 1; if ($idx[$m] <= $pos) { $a = $m; } else { $b = $m - 1; } } return $a + 1; }
+
+/* ---- Les couleurs d'une valeur ---------------------------------------------------------------------------------- */
+const CCD_NOMMEES = ['white' => [255, 255, 255], 'black' => [0, 0, 0], 'red' => [255, 0, 0], 'green' => [0, 128, 0], 'blue' => [0, 0, 255], 'gray' => [128, 128, 128], 'grey' => [128, 128, 128],
+    'silver' => [192, 192, 192], 'orange' => [255, 165, 0], 'yellow' => [255, 255, 0], 'gold' => [255, 215, 0], 'purple' => [128, 0, 128], 'pink' => [255, 192, 203], 'brown' => [165, 42, 42],
+    'navy' => [0, 0, 128], 'teal' => [0, 128, 128], 'maroon' => [128, 0, 0], 'olive' => [128, 128, 0], 'lime' => [0, 255, 0], 'aqua' => [0, 255, 255], 'cyan' => [0, 255, 255], 'fuchsia' => [255, 0, 255], 'magenta' => [255, 0, 255],
+    'crimson' => [220, 20, 60], 'tomato' => [255, 99, 71], 'coral' => [255, 127, 80], 'salmon' => [250, 128, 114], 'khaki' => [240, 230, 140], 'beige' => [245, 245, 220], 'ivory' => [255, 255, 240], 'linen' => [250, 240, 230],
+    'whitesmoke' => [245, 245, 245], 'gainsboro' => [220, 220, 220], 'lightgray' => [211, 211, 211], 'lightgrey' => [211, 211, 211], 'darkgray' => [169, 169, 169], 'darkgrey' => [169, 169, 169], 'dimgray' => [105, 105, 105], 'dimgrey' => [105, 105, 105],
+    'firebrick' => [178, 34, 34], 'darkred' => [139, 0, 0], 'indianred' => [205, 92, 92], 'seagreen' => [46, 139, 87], 'forestgreen' => [34, 139, 34], 'darkgreen' => [0, 100, 0], 'steelblue' => [70, 130, 180], 'royalblue' => [65, 105, 225],
+    'slategray' => [112, 128, 144], 'slategrey' => [112, 128, 144], 'tan' => [210, 180, 140], 'peru' => [205, 133, 63], 'sienna' => [160, 82, 45], 'chocolate' => [210, 105, 30], 'goldenrod' => [218, 165, 32], 'darkorange' => [255, 140, 0], 'orangered' => [255, 69, 0]];
+
+/** Les couleurs écrites en dur dans une valeur : [{texte, i, rgba}]. Les url(…), les noms de variable et les chaînes ne comptent pas. */
+function ccdCouleurs(string $val): array
+{
+    $blanc = static fn (array $m): string => str_repeat(' ', strlen($m[0]));
+    $masque = (string) preg_replace_callback('/url\([^)]*\)/i', $blanc, $val);
+    $masque = (string) preg_replace_callback('/var\(\s*--[\w-]+/i', $blanc, $masque);
+    $masque = (string) preg_replace_callback('/(["\'])(?:\\\\.|(?!\1).)*\1/', $blanc, $masque);
+    $re = '/#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z_-])|\b(?:rgba?|hsla?)\(\s*[^()]*\)|(?<![\w#.-])(?:' . implode('|', array_keys(CCD_NOMMEES)) . ')(?![\w-]|\s*\()/i';
+    preg_match_all($re, $masque, $m, PREG_OFFSET_CAPTURE);
+    $L = [];
+    foreach ($m[0] as [$t, $i]) {
+        $tl = strtolower($t);
+        if ($t[0] === '#') { $rgba = ccdHex($t); }
+        elseif (str_starts_with($tl, 'rgb')) { $rgba = ccdRgb($t); }
+        elseif (str_starts_with($tl, 'hsl')) { $rgba = ccdHsl($t); }
+        else { $rgba = array_merge(CCD_NOMMEES[$tl], [1.0]); }
+        if ($rgba !== null) { $L[] = ['texte' => $t, 'i' => $i, 'rgba' => $rgba]; }
+    }
+    return $L;
+}
+function ccdHex(string $t): ?array
+{
+    $h = substr($t, 1); if (!in_array(strlen($h), [3, 4, 6, 8], true)) { return null; }
+    $p = strlen($h) <= 4 ? array_map(static fn ($c) => $c . $c, str_split($h)) : str_split($h, 2);
+    $n = array_map('hexdec', $p);
+    return [$n[0], $n[1], $n[2], count($n) > 3 ? round($n[3] / 255 * 1000) / 1000 : 1.0];
+}
+function ccdNombres(string $t): array { preg_match_all('/-?\d*\.?\d+%?/', substr($t, strpos($t, '(') + 1, -1), $m); return $m[0]; }
+function ccdRgb(string $t): ?array
+{
+    $n = ccdNombres($t); if (count($n) < 3) { return null; }
+    $c = array_map(static fn ($x) => str_ends_with($x, '%') ? (int) round((float) $x * 2.55) : (int) round((float) $x), array_slice($n, 0, 3));
+    $a = !isset($n[3]) ? 1.0 : (str_ends_with($n[3], '%') ? (float) $n[3] / 100 : (float) $n[3]);
+    return [$c[0], $c[1], $c[2], $a];
+}
+function ccdHsl(string $t): ?array
+{
+    $n = ccdNombres($t); if (count($n) < 3) { return null; }
+    $h = fmod(fmod((float) $n[0], 360) + 360, 360) / 360; $s = (float) $n[1] / 100; $l = (float) $n[2] / 100;
+    $q = $l < 0.5 ? $l * (1 + $s) : $l + $s - $l * $s; $p = 2 * $l - $q;
+    $f = static function (float $x) use ($p, $q): float { $x = fmod($x + 1, 1); return $x < 1 / 6 ? $p + ($q - $p) * 6 * $x : ($x < 1 / 2 ? $q : ($x < 2 / 3 ? $p + ($q - $p) * (2 / 3 - $x) * 6 : $p)); };
+    $a = !isset($n[3]) ? 1.0 : (str_ends_with($n[3], '%') ? (float) $n[3] / 100 : (float) $n[3]);
+    return [(int) round($f($h + 1 / 3) * 255), (int) round($f($h) * 255), (int) round($f($h - 1 / 3) * 255), $a];
+}
+function ccdMemes(array $x, array $y): bool { return $x[0] === $y[0] && $x[1] === $y[1] && $x[2] === $y[2] && abs($x[3] - $y[3]) < 0.0005; }
+/** La clé d'une valeur dans PERMISES : #RRGGBB, ou rgba(r, g, b, a). */
+function ccdCle(array $c): string
+{
+    return $c[3] >= 1 ? sprintf('#%02X%02X%02X', $c[0], $c[1], $c[2]) : sprintf('rgba(%d, %d, %d, %s)', $c[0], $c[1], $c[2], rtrim(rtrim(number_format($c[3], 3, '.', ''), '0'), '.'));
+}
+
+/* ---- Les jetons de global.css ----------------------------------------------------------------------------------- */
+/** [brut: toutes les variables du :root, J: nom → rgba des jetons proposés]. */
+function ccdJetons(string $globalCss): array
+{
+    $brut = [];
+    foreach (ccdRegles($globalCss) as $r) { if ($r['sel'] === ':root') { foreach ($r['decls'] as $d) { if (str_starts_with($d['prop'], '--')) { $brut[$d['prop']] = $d['val']; } } } }
+    $J = [];
+    foreach (CCD_JETONS as $n) { $c = isset($brut[$n]) ? (ccdCouleurs($brut[$n])[0]['rgba'] ?? null) : null; if ($c !== null) { $J[$n] = $c; } }
+    return [$brut, $J];
+}
+
+/* ---- La page d'une règle (relever.cjs, pageDe) ------------------------------------------------------------------ */
+const CCD_CONTEXTE = '/^(mob|db-mob|db-rail-on|db-vue-[\w-]+|pp-emb|pm-emb|on|off|ok|ko|wa)$/';
+const CCD_PAGES = [
+    ['Téléphone (cadre, mur, journée)', '/^(mb|mbp|ma|jm)(-|$)/'],
+    ['Opérationnel', '/^(op|vt|sk|eq|im|fr|co|fi)(-|$)|^db-(st(bar|t|l|d)?|pro|split|inv|j7|fz|per|cmdt|c12|or|badge|rec|promo|frise|al|tm|ent|jm|jours|casc|chart|pl|heat|hb)(-|$)|^bdl(-|$)/'],
+    ['Tâches et contrôles', '/^(tj|cqf|cqk|cq|cqbd)(-|$)|^db-(taches|tdrop|nc\w*|cq\w*)(-|$)/'],
+    ['Revue du soir', '/^rv(-|$)/'],
+    ['Temps morts', '/^tm(-|$)/'],
+    ['Production', '/^pp(-|$)/'],
+    ['Primes (Mon équipe)', '/^pr(-|$)/'],
+    ['Semaine, Mois, Année', '/^(qb|chr|cal|lv|ac|acp)(-|$)|^db-(an|nv|act|rit|s6\w*|dl|tui|bt|ndrop|tf|bench|rech)(-|$)/'],
+    ['Frais (Trésorerie)', '/^fx(-|$)/'],
+    ['Produits', '/^(pd|db-pd)(-|$)/'],
+    ['Promotions', '/^(pm|pmc|cn|db-pmc)(-|$)/'],
+    ['Concurrence', '/^bm(-|$)/'],
+    ['Fidélité', '/^(fd|fdc|fdp|moi)(-|$)/'],
+    ['Réclamations (Achats)', '/^rc(-|$)/'],
+    ['Assistant IA', '/^(ia|ag|jb)(-|$)|^db-btn-ia(-|$)/'],
+    ['Réseaux sociaux', '/^rx(-|$)/'],
+    ['commun', '/^db-(rail|rq|av|nav|vpop|valo\w*|vtr|ong|btn|err|card|t|hd|titre|lab|mini|note|sk|tu)(-|$)|^(sidebar|dash)(-|$)/'],
+];
+const CCD_MOTS = [
+    ['/t[ée]l[ée]phone|mobile/iu', 'Téléphone (cadre, mur, journée)'], ['/op[ée]rationnel|vitrine|short life|long life|duel|invendus|canaux|comptoir|clients pro/iu', 'Opérationnel'],
+    ['/t[âa]ches|checklist|contr[ôo]les? en photo|non-conformit/iu', 'Tâches et contrôles'], ['/revue du soir/iu', 'Revue du soir'], ['/temps morts/iu', 'Temps morts'],
+    ['/primes/iu', 'Primes (Mon équipe)'], ['/trimestre|ann[ée]e|semaine|mois|leviers|calendrier/iu', 'Semaine, Mois, Année'], ['/frais/iu', 'Frais (Trésorerie)'],
+    ['/promotion|coefficient/iu', 'Promotions'], ['/produit/iu', 'Produits'], ['/concurren/iu', 'Concurrence'], ['/fid[ée]lit/iu', 'Fidélité'], ['/r[ée]clamation/iu', 'Réclamations (Achats)'],
+    ['/assistant|agent/iu', 'Assistant IA'], ['/rail|barre du haut|valeur du magasin/iu', 'commun'],
+];
+function ccdPage(array $r): string
+{
+    $premier = explode(',', $r['sel'])[0];
+    if ($r['sel'] === ':root') {
+        foreach ($r['decls'] as $d) { if (str_starts_with($d['prop'], '--')) { foreach (CCD_PAGES as [$page, $re]) { if (preg_match($re, substr($d['prop'], 2))) { return $page; } } break; } }
+    }
+    if (preg_match('/\.op-ds(?![\w-])/', $premier)) { return 'Opérationnel'; }
+    preg_match_all('/[.#][a-zA-Z][\w-]*/', $premier, $m);
+    foreach ($m[0] as $c) { $c = substr($c, 1); if (preg_match(CCD_CONTEXTE, $c)) { continue; } foreach (CCD_PAGES as [$page, $re]) { if (preg_match($re, $c)) { return $page; } } }
+    $s = mb_substr((string) $r['section'], 0, 160);
+    foreach (CCD_MOTS as [$re, $page]) { if (preg_match($re, $s)) { return $page; } }
+    return 'commun';
+}
+
+/* ---- La règle des pages faites (relever.cjs, interdites) -------------------------------------------------------- */
+/** Les couleurs de trop : [{ligne, page, selecteur, propriete, valeur, pourquoi}]. */
+function ccdInterdites(string $css, string $globalCss, array $pages, array $permises): array
+{
+    [$brut, $J] = ccdJetons($globalCss);
+    $L = [];
+    foreach (ccdRegles($css) as $r) {
+        $page = ccdPage($r);
+        if (!in_array($page, $pages, true)) { continue; }
+        foreach ($r['decls'] as $d) {
+            foreach (ccdCouleurs($d['val']) as $c) {
+                [$R, $G, $B, $a] = $c['rgba'];
+                $blanc = $R === 255 && $G === 255 && $B === 255;
+                $pourquoi = null;
+                if (preg_match('/var\(\s*(--[\w-]+)\s*,\s*$/', substr($d['val'], 0, $c['i']), $mm) && isset($brut[$mm[1]])) { $pourquoi = 'le repli de ' . $mm[1] . ', que global.css définit toujours : à retirer'; }
+                elseif ($blanc && $a >= 1) { continue; }
+                else {
+                    foreach ($J as $n => $j) { if (ccdMemes($j, $c['rgba'])) { $pourquoi = 'égale à ' . $n . ' : var(' . $n . ')'; break; } }
+                    if ($pourquoi === null) { foreach (CCD_DERIVEES as $dv) { if (ccdMemes($dv, $c['rgba'])) { $pourquoi = 'une couleur dérivée du design system : son jeton (§3)'; break; } } }
+                    if ($pourquoi === null) {
+                        if ($a < 1) {
+                            if ($blanc) { continue; }
+                            $base = false; foreach ($J as $j) { if ($j[3] >= 1 && $j[0] === $R && $j[1] === $G && $j[2] === $B) { $base = true; break; } }
+                            if ($base) { continue; }
+                            $pourquoi = $R === 0 && $G === 0 && $B === 0 ? 'du noir en transparence : l’encre --ink (28, 26, 23)' : 'la transparence d’une couleur qui n’est pas un jeton';
+                        } else { $pourquoi = 'une couleur sans jeton, ou presque un jeton'; }
+                    }
+                }
+                if (isset($permises[$page][ccdCle($c['rgba'])]) && !str_starts_with($pourquoi, 'le repli')) { continue; }
+                $L[] = ['ligne' => $d['ligne'], 'page' => $page, 'selecteur' => $r['sel'], 'propriete' => $d['prop'], 'valeur' => $c['texte'], 'pourquoi' => $pourquoi];
+            }
+        }
+    }
+    return $L;
+}
+/** Les valeurs de PERMISES qui ne sont plus dans leur page (à retirer de la liste). */
+function ccdPermisesSansObjet(string $css, array $permises): array
+{
+    $vues = [];
+    foreach (ccdRegles($css) as $r) { $page = ccdPage($r); foreach ($r['decls'] as $d) { foreach (ccdCouleurs($d['val']) as $c) { $vues[$page][ccdCle($c['rgba'])] = true; } } }
+    $L = [];
+    foreach ($permises as $page => $V) { foreach (array_keys($V) as $v) { if (!isset($vues[$page][$v])) { $L[] = "$page : $v"; } } }
+    return $L;
+}
+
+/* ---- Les vérifications ------------------------------------------------------------------------------------------ */
+$css = (string) file_get_contents("$racine/panel/public/dashboard/dashboard.css");
+$global = (string) file_get_contents("$racine/shared/public/assets/ds/global.css");
+$ds = (string) file_get_contents("$racine/docs/DESIGN_SYSTEM.md");
+
+echo "Les jetons neufs (global.css, DESIGN_SYSTEM.md §3)\n";
+[$brut] = ccdJetons($global);
+foreach (CCD_NEUFS as $n => $v) {
+    verifie("$n: $v dans global.css", ($brut[$n] ?? null) === $v, 'trouvé : ' . ($brut[$n] ?? 'rien'));
+    verifie("$n dans DESIGN_SYSTEM.md §3", str_contains($ds, "$n: $v;") || str_contains($ds, "`$n` | `$v`"));
+}
+
+echo "La règle elle-même, sur une feuille d'essai\n";
+$essai = ".pd-a{color:#5c5852}.pd-b{color:var(--muted-2,#5c5852)}.pd-c{background:rgba(141,29,44,.05)}.pd-d{border:1px solid rgba(63,122,82,.25)}"
+    . ".pd-e{background:#fff;border-color:rgba(255,255,255,.4)}.pd-f{box-shadow:0 1px 2px rgba(0,0,0,.08)}.pd-g{color:#2a2622}.pd-h{color:var(--pd-x,#123456)}.bm-i{color:#5c5852}";
+$I = ccdInterdites($essai, $global, ['Produits'], []);
+verifie('égale à un jeton, repli inutile, dérivée, noir, presque jeton, variable locale : 6 de trop ; blanc, opacité d’un jeton, autre page : rien',
+    array_column($I, 'selecteur') === ['.pd-a', '.pd-b', '.pd-c', '.pd-f', '.pd-g', '.pd-h'], json_encode(array_column($I, 'selecteur')));
+verifie('une valeur permise ne compte plus', count(ccdInterdites($essai, $global, ['Produits'], ['Produits' => ['#2A2622' => 'essai', '#123456' => 'essai']])) === 4);
+verifie('la page d’une règle : préfixe, :root, commentaire de section', ccdPage(['sel' => '#db-pd .fi-voile', 'decls' => [], 'section' => null]) === 'Produits'
+    && ccdPage(['sel' => ':root', 'decls' => [['prop' => '--pd-avant', 'val' => '#fff', 'ligne' => 1]], 'section' => null]) === 'Produits'
+    && ccdPage(['sel' => '.zz', 'decls' => [], 'section' => 'Réclamation fournisseur'] ) === 'Réclamations (Achats)'
+    && ccdPage(['sel' => '.zz', 'decls' => [], 'section' => null]) === 'commun');
+
+echo "Les pages faites : " . implode(', ', PAGES_FAITES) . "\n";
+$I = ccdInterdites($css, $global, PAGES_FAITES, PERMISES);
+verifie('aucune couleur en dur de trop dans une page faite', $I === [],
+    implode("\n      ", array_map(static fn ($c) => "dashboard.css:{$c['ligne']}  {$c['selecteur']} { {$c['propriete']}: {$c['valeur']} }  [{$c['page']} : {$c['pourquoi']}]", array_slice($I, 0, 40))) . (count($I) > 40 ? "\n      … " . count($I) . ' en tout' : ''));
+verifie('chaque valeur permise est encore dans sa page (sinon : la retirer de PERMISES)', ccdPermisesSansObjet($css, PERMISES) === [], implode(' | ', ccdPermisesSansObjet($css, PERMISES)));
+verifie('chaque page de PERMISES est une page faite', array_diff(array_keys(PERMISES), PAGES_FAITES) === []);
+verifie('pas de color-mix() dans dashboard.css (une tablette d’avant 2023 perdrait la couleur)', !str_contains((string) preg_replace('~/\*.*?\*/~s', '', $css), 'color-mix('));
+
+echo "\n$ok ok, $ko KO\n";
+exit($ko > 0 ? 1 : 0);
