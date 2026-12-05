@@ -8,10 +8,17 @@ declare(strict_types=1);
  * écritures (banc-concurrents.json) ; GET /banc/concurrents-raz le remet à zéro. Lire : tout jeton ; modifier, supprimer :
  * le compte du magasin. Le concurrent 90 est d'un autre magasin (shop_id 4) : il ne doit jamais sortir. Corriger un prix
  * reprend aussi ma catégorie, mon produit, l'unité et la taille (04/12/2026, audit fonctionnel, 7, Différent 4).
+ * L'écart de la comparaison des prix est rendu dans le SENS RÉEL de TF Buddy (lu le 05/12/2026, décision 16 de l'audit
+ * complet) : (le prix du concurrent − mon prix), en % de MON prix ; positif = le magasin est moins cher (bancCnqGap).
+ * GET /banc/concurrents-raz?tarte=1 ajoute un relevé dans une autre unité (la part de « Tarte au riz » à 3,00 € face
+ * à la tarte du magasin à 17,40 €) ; ?tarte=2, aussi la tarte entière d'un second concurrent (16,50 €).
  */
 
 function bancCnqFichier(): string { return sys_get_temp_dir() . '/banc-concurrents.json'; }
-function bancCnqDepart(): array
+/** L'écart comme TF Buddy le rend : [concurrent − mon prix, en % de mon prix] (positif = le magasin est moins cher). */
+function bancCnqGap(float $mien, float $autre): array { return [round($autre - $mien, 2), $mien > 0 ? round(($autre - $mien) / $mien * 100, 1) : null]; }
+
+function bancCnqDepart(int $tarte = 0): array
 {
     $j = static fn (int $n) => date('Y-m-d', strtotime('-' . $n . ' days')) . ' 10:30:00';
     $C = [
@@ -36,9 +43,12 @@ function bancCnqDepart(): array
         $i(9004, 802, 'Croissant au beurre', 1.2), $i(9005, 803, 'Baguette', 1.15), $i(9006, 803, 'Pain au chocolat', 0.99, 0.79), $i(9007, 804, 'Tarte au riz (part)', 3.4),
         $i(9090, 890, 'Autre magasin', 9.99),
     ];
+    $lies = [];
+    if ($tarte >= 1) { $I[] = $i(9008, 801, 'Tarte au riz (la part)', 3.0); $lies[9008] = [506, 'Tarte au riz', null]; }
+    if ($tarte >= 2) { $I[] = $i(9009, 803, 'Tarte au riz 6 personnes', 16.5); $lies[9009] = [506, 'Tarte au riz', null]; }
     // Les produits du magasin auxquels les prix sont rattachés (la comparaison de TF Buddy, lot 4) ; la qualité de quelques-uns.
     foreach ([9001 => [501, 'Croissant au beurre', 7], 9002 => [502, 'Pain gris 800 g', null], 9003 => [503, 'Éclair au chocolat', 8], 9004 => [501, 'Croissant au beurre', null],
-        9005 => [504, 'Baguette', 5], 9006 => [505, 'Pain au chocolat', 6]] as $k => [$pid, $pn, $q]) {
+        9005 => [504, 'Baguette', 5], 9006 => [505, 'Pain au chocolat', 6]] + $lies as $k => [$pid, $pn, $q]) {
         foreach ($I as &$x) { if ($x['id'] === $k) { $x['my_product_id'] = $pid; $x['my_product_name'] = $pn; $x['quality_score'] = $q; } }
         unset($x);
     }
@@ -77,7 +87,7 @@ function bancConcurrents(string $m, string $chem, array $Q, $b, bool $magasin): 
     // de chaque concurrent par produit rattaché ; promo comprise) ; mes prix FICTIFS.
     if ($m === 'GET' && in_array($chem, ['/shops/3/benchmarks/analysis/my-products', '/shops/3/benchmarks/analysis/my-products/competitors'], true)) {
         $du = (string) ($Q['date_from'] ?? '0000-00-00'); $au = (string) ($Q['date_to'] ?? '9999-12-31');
-        $mes = [501 => ['Croissant au beurre', 1.30], 502 => ['Pain gris 800 g', 3.10], 503 => ['Éclair au chocolat', 2.60], 504 => ['Baguette', 1.40], 505 => ['Pain au chocolat', 1.45]];
+        $mes = [501 => ['Croissant au beurre', 1.30], 502 => ['Pain gris 800 g', 3.10], 503 => ['Éclair au chocolat', 2.60], 504 => ['Baguette', 1.40], 505 => ['Pain au chocolat', 1.45], 506 => ['Tarte au riz', 17.40]];
         $der = [];
         foreach ($E['i'] as $i) {
             $o = $E['o'][(int) $i['observation_id']] ?? null; $pid = (int) ($i['my_product_id'] ?? 0);
@@ -90,16 +100,18 @@ function bancConcurrents(string $m, string $chem, array $Q, $b, bool $magasin): 
         }
         if (str_ends_with($chem, '/competitors')) {
             $B = [];
-            foreach ($der as $pid => $C) { foreach ($C as $cid => $x) { $B[] = ['my_product_id' => $pid, 'competitor_id' => $cid, 'competitor_name' => $E['c'][$cid]['name'] ?? '?', 'last_seen' => $x['d'],
-                'competitor_price_used' => $x['p'], 'my_price' => $mes[$pid][1], 'gap_amount' => round($mes[$pid][1] - $x['p'], 2), 'gap_percent' => round(($mes[$pid][1] - $x['p']) / $x['p'] * 100, 1)]; } }
+            foreach ($der as $pid => $C) { foreach ($C as $cid => $x) { [$ga, $gp] = bancCnqGap($mes[$pid][1], $x['p']);
+                $B[] = ['my_product_id' => $pid, 'competitor_id' => $cid, 'competitor_name' => $E['c'][$cid]['name'] ?? '?', 'last_seen' => $x['d'],
+                    'competitor_price_used' => $x['p'], 'my_price' => $mes[$pid][1], 'gap_amount' => $ga, 'gap_percent' => $gp]; } }
             return [200, ['success' => true, 'data' => ['breakdown' => $B]]];
         }
         $P = []; $tous = []; $dern = null;
         foreach ($der as $pid => $C) {
             $px = array_column($C, 'p'); $min = min($px); $tous += array_flip(array_keys($C)); $d = max(array_column($C, 'd')); $dern = max($dern ?? $d, $d);
+            [$ga, $gp] = bancCnqGap($mes[$pid][1], $min);
             $P[] = ['my_product_id' => $pid, 'my_product_name' => $mes[$pid][0], 'my_price' => $mes[$pid][1], 'comparisons_count' => array_sum(array_column($C, 'n')), 'competitors_count' => count($C),
                 'competitor_min_price' => $min, 'competitor_avg_price' => round(array_sum($px) / count($px), 2), 'competitor_max_price' => max($px), 'promo_hits' => count(array_filter(array_column($C, 'promo'))),
-                'last_seen' => $d, 'gap_vs_min_amount' => round($mes[$pid][1] - $min, 2), 'gap_vs_min_percent' => round(($mes[$pid][1] - $min) / $min * 100, 1)];
+                'last_seen' => $d, 'gap_vs_min_amount' => $ga, 'gap_vs_min_percent' => $gp];
         }
         $gaps = array_column($P, 'gap_vs_min_percent');
         return [200, ['success' => true, 'data' => ['kpi' => ['tracked_products' => count($P), 'covered_competitors' => count($tous), 'comparisons_count' => array_sum(array_column($P, 'comparisons_count')),
@@ -187,7 +199,7 @@ function bancConcurrents(string $m, string $chem, array $Q, $b, bool $magasin): 
             [1610001, 71, 2.40, 2.60], [1410004, 73, 26.50, 24.90]];
         $noms = [71 => 'Boulangerie du Centre', 72 => 'Supermarché Exemple', 73 => 'Pâtisserie Imaginaire'];
         return [200, ['success' => true, 'data' => ['breakdown' => array_map(static fn ($x) => ['my_product_id' => $x[0], 'competitor_id' => $x[1], 'competitor_name' => $noms[$x[1]],
-            'last_seen' => $vu, 'competitor_price_used' => $x[2], 'my_price' => $x[3], 'gap_amount' => round($x[3] - $x[2], 2), 'gap_percent' => round(($x[3] - $x[2]) / $x[2] * 100, 1)], $L)]]];
+            'last_seen' => $vu, 'competitor_price_used' => $x[2], 'my_price' => $x[3], 'gap_amount' => bancCnqGap($x[3], $x[2])[0], 'gap_percent' => bancCnqGap($x[3], $x[2])[1]], $L)]]];
     }
     return [404, ['status' => 'error', 'description' => 'NOT_FOUND']];
 }

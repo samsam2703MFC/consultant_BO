@@ -8,13 +8,17 @@
  *     ALL_PROXY=http://127.0.0.1:9 php -S 127.0.0.1:8750 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   BANC=http://127.0.0.1:8750 node panel/docs/maquettes/decisions-audit-complet/18-comptage-dix-fois/capturer.cjs
  * (depuis la racine du dépôt). Images : avant.png, apres.png (un produit en stock : 3), avant-jamais.png, apres-jamais.png
- * (un produit jamais compté : la règle proposée sans stock attendu), planche.png. */
+ * (un produit jamais compté : la règle proposée sans stock attendu), planche.png.
+ * ETAPE=code (05/12/2026, la décision est codée) : le code du dépôt tel quel, au banc, sans remplacement ni CSS ajouté.
+ * Mêmes cadrages : code.png (en stock : 3, on tape 99999999), code-jamais.png (jamais compté, on tape 250) ; les mêmes
+ * vérifications (30, 31, 12,5, 30,5 ; 99, 100 ; un stock attendu de 0 ; la case qui se décoche). Les images avant / après
+ * et la planche ne sont pas refaites. Toujours aucune écriture. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
 const OUT = __dirname, RACINE = path.resolve(__dirname, '../../../../..'), BASE = process.env.BANC || 'http://127.0.0.1:8750';
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const T = Math.floor(Date.now() / 1000), JETON = 'eyJhbGciOiJub25lIn0.' + b64({ exp: T + 3600, sub: 57, id_shop: 3, shop: 3, id_owner: 57 }) + '.banc-magasin';
-const M = '.pdt-module';
+const M = '.pdt-module', CODE = process.env.ETAPE === 'code';
 // L'ocre de « à vérifier » (.cai-att) sur la case ; le libellé long tient sur deux lignes (un retour écrit) et la saisie
 // reste sur une ligne : la ligne du tableau garde sa hauteur et ses colonnes.
 const CSS_PROPOSE = '.pdt .pdt-compte .cai-case.cai-att{color:var(--prize-ink);text-align:left;line-height:1.3}.pdt .pdt-compte .cai-case input{flex:0 0 auto}.pdt .pdt-compte:has(.cai-case.cai-att){flex-wrap:nowrap}';
@@ -108,7 +112,9 @@ async function planche(b, r, sortie) {
   await fetch(BASE + '/banc/produits-raz');
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const erreurs = [], ecrit = [], dit = {};
-  for (const [nom, propose, produit, nombre] of [['avant', false, 'Bleuet', '99999999'], ['apres', true, 'Bleuet', '99999999'], ['avant-jamais', false, 'Abricot & Cerise', '250'], ['apres-jamais', true, 'Abricot & Cerise', '250']]) {
+  const IMAGES = CODE ? [['code', false, 'Bleuet', '99999999'], ['code-jamais', false, 'Abricot & Cerise', '250']]
+    : [['avant', false, 'Bleuet', '99999999'], ['apres', true, 'Bleuet', '99999999'], ['avant-jamais', false, 'Abricot & Cerise', '250'], ['apres-jamais', true, 'Abricot & Cerise', '250']];
+  for (const [nom, propose, produit, nombre] of IMAGES) {
     const p = await page(b, propose);
     dit[nom] = await compter(p, produit, nombre);
     await photo(p, nom);
@@ -116,9 +122,19 @@ async function planche(b, r, sortie) {
   }
   console.log(JSON.stringify(dit, null, 1));
   // Sous le seuil, le libellé d'aujourd'hui (vérifié sur l'écran proposé).
-  const p = await page(b, true); const sous = [];
+  const p = await page(b, !CODE); const sous = [];
   for (const n of ['30', '31', '12,5', '30,5']) { sous.push(n + ' → ' + (await compter(p, 'Bleuet', n)).case); await p.click(M + ' [data-act="compte-annuler"]'); }
   for (const n of ['99', '100']) { sous.push('jamais compté, ' + n + ' → ' + (await compter(p, 'Abricot & Cerise', n)).case); await p.click(M + ' [data-act="compte-annuler"]'); }
+  if (CODE) {
+    // Un stock attendu de 0 (un produit compté, à 0 au banc) : la règle sans repère, « pour un stock attendu de 0 ».
+    const L = await p.evaluate(async () => (await fetch('/api/cockpit/dashboard/produits/stock?shop=3', { headers: { 'X-TFB-Jeton': JSON.parse(localStorage.getItem('tfb-magasin:3')).acces } })).json());
+    const z = (L.produits || []).find(x => x.suivi && x.piece && x.initialise !== null && x.stock === 0);
+    if (z) { for (const n of ['99', '100']) { sous.push(z.nom + ' (en stock : 0), ' + n + ' → ' + (await compter(p, '#' + z.id, n)).case); await p.click(M + ' [data-act="compte-annuler"]'); } }
+    else { sous.push('stock attendu de 0 : aucun produit compté à 0 au banc (cas couvert par tests_produits.php)'); }
+    const c = await compter(p, 'Bleuet', '99999999');
+    sous.push('couleur du libellé : ' + await p.evaluate(() => getComputedStyle(document.querySelector('.pdt-module .pdt-compte .cai-case')).color) + ' · « jamais compté » : ' + await p.evaluate(() => { const d = document.createElement('span'); d.className = 'cai-att'; document.querySelector('.pdt-module .cai').appendChild(d); const k = getComputedStyle(d).color; d.remove(); return k; }));
+    await p.click(M + ' [data-act="compte-annuler"]');
+  }
   // La case cochée confirme le nombre écrit : s'il change, elle se décoche et « Enregistrer » s'éteint.
   await compter(p, 'Bleuet', '99999999'); await p.check(M + ' [data-champ="sconf"]'); await p.waitForTimeout(200);
   const etat = () => p.evaluate(() => { const t = document.querySelector('.pdt-module .pdt-compte'); return (t.querySelector('[data-champ="sconf"]').checked ? 'cochée' : 'décochée') + ', bouton ' + (t.querySelector('[data-act="compte-ok"]').disabled ? 'éteint' : 'allumé'); });
@@ -128,7 +144,7 @@ async function planche(b, r, sortie) {
   await p.click(M + ' [data-act="compte-annuler"]');
   console.log(sous.join('\n')); erreurs.push(...p.err); ecrit.push(...p.ecrit); await p.context().close();
 
-  await planche(b, {
+  if (!CODE) { await planche(b, {
     titre: '18 · Produits › Stock : un comptage dix fois plus grand que le stock attendu',
     question: 'La case « c’est le nombre compté » confirme déjà le nombre. Au-delà de dix fois le stock attendu, elle dit le nombre et l’écart ; en dessous, rien ne change. Stock fictif du banc ; rien n’est enregistré.',
     largeur: 1166,
@@ -138,7 +154,7 @@ async function planche(b, r, sortie) {
       [{ t: 'Sans stock attendu (jamais compté, ou 0) · aujourd’hui', s: 'on tape 250', f: 'avant-jamais.png' },
         { t: 'Sans stock attendu · proposé', s: 'pas de « dix fois » possible : la case dit le nombre dès 100 pièces (règle proposée, à confirmer)', f: 'apres-jamais.png' }],
     ],
-  }, 'planche.png');
+  }, 'planche.png'); }
   console.log(ecrit.length ? 'ÉCRITURES : ' + ecrit.join(' ') : 'aucune écriture');
   console.log(erreurs.length ? 'erreurs de page : ' + erreurs.join(' | ') : 'aucune erreur de page');
   await b.close();

@@ -1785,6 +1785,9 @@ html.db-fiche-ouverte{overflow:hidden}
 .fi-radapt.conf{background:var(--total-line);color:var(--ink)}
 .fi-radapt.fait.ok{background:rgba(63, 122, 82, 0.12);color:var(--green)}.fi-radapt.fait.ko{background:var(--stop-soft);color:var(--stop)}
 .fi-radapt .b{display:inline-flex;gap:8px;flex-wrap:wrap}
+/* Un prix sous le coût de la recette (05/12/2026, audit complet, décision 17) : la marge négative en bordeaux et sa case, sous la phrase. */
+.fi-radapt .fi-perte{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap;margin-top:4px}.fi-radapt .fi-perte .ko{color:var(--stop)}
+.fi-radapt .cai-case{font-size:12.5px}
 .fi-rtab{width:100%;border-collapse:collapse;font-size:12px}
 .fi-rtab th{font:400 10px var(--font-ui);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:right;padding:0 6px 6px;border-bottom:1px solid var(--line)}
 .fi-rtab th:first-child{text-align:left}.fi-rtab th.p{text-align:left;padding-left:10px}

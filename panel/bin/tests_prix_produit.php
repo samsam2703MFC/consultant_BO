@@ -107,7 +107,7 @@ verifie('plancher : le « + » de la fiche sans prix encaissé (0,05 € face à
 verifie('plancher : sans prix en caisse connu, pas de plancher', pxpPlan(['tax_value_percent' => 6], 0.05)['bloque'] === null);
 
 // --- la route de la fiche ------------------------------------------------------------
-$GLOBALS['rep']['GET /shops/4/products/available?include=portions'] = [200, ['data' => [$tarte, $quart, $spag]]];
+$GLOBALS['rep']['GET /shops/4/products/available?include=portions,economics'] = [200, ['data' => [$tarte, $quart, $spag]]];
 $GLOBALS['rep']['GET /shops/4/products/2300010?include=economics'] = [200, ['data' => ['portion_price_gross' => 12.6, 'economics' => ['margin_percent' => 58.2]]]];
 $r = appel(['shop' => 4, 'pid' => '2300010', 'prixHt' => 11.9, 'apercu' => true]);
 verifie('aperçu : le plan et sa phrase, sans rien écrire', $r['ok'] === true && $r['apercu'] === true && $r['ecrit'] === 12.6 && $r['magasin'] === true && $r['compte'] === null
@@ -183,6 +183,96 @@ verifie('produit absent du magasin : 404', isset(appel(['shop' => 4, 'pid' => 99
 verifie('une portion (« produit:portion ») : 400', isset(appel(['shop' => 4, 'pid' => '2300010:ONE_HALF', 'prixHt' => 2])['error']) && http_response_code() === 400);
 verifie('prix nul ou absent : 422', isset(appel(['shop' => 4, 'pid' => 7, 'prixHt' => 0])['error']) && http_response_code() === 422 && isset(appel(['shop' => 4, 'pid' => 7])['error']));
 verifie('sans magasin : 400', isset(appel(['pid' => 7, 'prixHt' => 2])['error']) && http_response_code() === 400);
+
+// --- Décision 17 de l'audit complet (05/12/2026) : un prix écrit sous le coût de la recette ---------------------
+// Au-dessus du plancher mais sous le coût : le plan dit la perte (hors TVA, la recette seule), l'écriture attend la case
+// « Je vends ce produit à perte » (`aPerte`) ; sans coût complet, rien n'est dit ni exigé ; le plancher garde la main.
+$bag = ['id' => 1300003, 'name' => 'Baguette Tradition', 'tax_val_perc' => 6, 'portion_price_gross' => '2.50', 'max_portion_price' => '2.50', 'recipe_cost_gross' => '1.51050000',
+    'manufacturing' => ['cost_status' => 'COMPLETE_LOCAL', 'cost_complete' => true, 'manufacturing_cost' => ['gross' => 1.5105]],
+    'portions' => [['id' => 31, 'label' => '1/2', 'shop_price_gross' => '4.00', 'manufacturing' => ['cost_status' => 'COMPLETE_LOCAL', 'manufacturing_cost' => ['gross' => 3.2]]]]];
+$cb = pxpCible($bag);
+verifie('17 : la cible garde le coût de la recette et son état (pdtCout, la colonne « Coût » des Tarifs)', $cb['cout'] === 1.51 && $cb['coutEtat'] === 'complet', json_encode($cb));
+$p = pxpPlanTtc($cb, 1.40);
+verifie('17 : 1,40 € face à un coût de 1,51 € TTC : perte de 0,10 € hors TVA, dite « marge négative : −0,10 € par pièce »', $p['perte'] === 0.1 && $p['erreur'] === null && $p['bloque'] === null
+    && $p['perteTexte'] === "marge négative : −0,10\u{a0}€ par pièce" && $p['texte'] === 'En caisse : 2,50 € → 1,40 € TTC, soit 1,32 € hors TVA · maximum du réseau 2,50 €.', json_encode($p, JSON_UNESCAPED_UNICODE));
+verifie('17 : 1,60 € couvre le coût : rien', pxpPlanTtc($cb, 1.60)['perte'] === null && pxpPlanTtc($cb, 1.60)['perteTexte'] === null && pxpPlanTtc($cb, 1.55)['perte'] === null);
+verifie('17 : à partir de 0,01 € (1,50 € face à 1,51 €)', pxpPlanTtc($cb, 1.50)['perte'] === 0.01);
+verifie('17 : le prix testé hors TVA de la fiche (1,32 € → 1,40 € TTC) : la même perte', pxpPlan($bag, 1.32)['ecrit'] === 1.4 && pxpPlan($bag, 1.32)['perte'] === 0.1);
+$sans = ['manufacturing' => ['cost_status' => 'ERROR', 'cost_complete' => false, 'manufacturing_cost' => ['gross' => 0]], 'recipe_cost_gross' => null] + $bag;
+$partiel = ['manufacturing' => ['cost_status' => 'PARTIAL', 'cost_complete' => false, 'manufacturing_cost' => ['gross' => 1.5105]]] + $bag;
+verifie('17 : coût inconnu : pas de perte dite', pxpCible($sans)['cout'] === null && pxpPlanTtc(pxpCible($sans), 1.40)['perte'] === null && pxpPlanTtc(pxpCible($sans), 1.40)['erreur'] === null);
+verifie('17 : coût partiel (une matière sans prix) : pas de perte dite', pxpCible($partiel)['coutEtat'] === 'partiel' && pxpPlanTtc(pxpCible($partiel), 1.40)['perte'] === null);
+verifie('17 : sans TVA : pas de perte dite', pxpPerte(['cout' => 1.51, 'coutEtat' => 'complet', 'tva' => null, 'part' => 1.0], 1.4) === null);
+verifie('17 : sous le plancher (1,20 € face à 2,50 €) : refusé comme avant, sans perte', pxpPlanTtc($cb, 1.20)['bloque'] === 'bas' && pxpPlanTtc($cb, 1.20)['perte'] === null);
+verifie('17 : le même prix, au-dessus du maximum : leurs refus, sans perte', pxpPlanTtc($cb, 2.50)['bloque'] === 'inchange' && pxpPlanTtc($cb, 2.50)['perte'] === null && pxpPlanTtc($cb, 2.60)['bloque'] === 'max');
+$po = pxpPlanTtc(pxpCible($bag, 31), 3.00);   // la portion : 3,20 € de coût, 3,00 € écrit → 0,20 ÷ 1,06 = 0,19
+verifie('17 : une portion : son coût, « par portion »', pxpCible($bag, 31)['cout'] === 3.2 && $po['perte'] === 0.19 && $po['perteTexte'] === "marge négative : −0,19\u{a0}€ par portion", json_encode($po, JSON_UNESCAPED_UNICODE));
+$qp = pxpPlanTtc(pxpCible(['recipe_cost_gross' => '14.00'] + $quart), 3.0);   // divisible : 3,00 € le quart = 12,00 € la pièce, coût 14,00 € → 2 ÷ 1,06
+verifie('17 : un produit divisible : le coût de la pièce entière face au prix de la pièce', $qp['perte'] === 1.89 && str_ends_with((string) $qp['perteTexte'], 'par pièce'), json_encode($qp, JSON_UNESCAPED_UNICODE));
+verifie('17 : la case dans le corps : true ou 1, rien d’autre', pxpAPerte(['aPerte' => true]) && pxpAPerte(['aPerte' => 1]) && pxpAPerte(['aPerte' => '1']) && !pxpAPerte([]) && !pxpAPerte(['aPerte' => false])
+    && !pxpAPerte(['aPerte' => 'non']) && !pxpAPerte(['aPerte' => 0]) && !pxpAPerte(['aPerte' => []]));
+
+$GLOBALS['rep']['GET /shops/4/products/available?include=portions,economics'] = [200, ['data' => [$tarte, $bag, $sans + ['x' => 1]]]];
+$GLOBALS['rep']['GET /shops/4/products/1300003?include=economics'] = [200, ['data' => ['portion_price_gross' => 1.4, 'economics' => ['margin_percent' => -7.9]]]];
+$n = count(Db::$trace); $nj = count($GLOBALS['journal']);
+$r = tarifs(['id' => 1300003, 'prix' => '1,40', 'apercu' => 1]);
+verifie('17 : aperçu sous le coût : ok, la perte et sa phrase, rien d’envoyé', http_response_code() === 200 && $r['ok'] === true && $r['perte'] === 0.1 && $r['perteTexte'] === "marge négative : −0,10\u{a0}€ par pièce"
+    && $r['magasin'] === true && $GLOBALS['envois'] === [], json_encode($r, JSON_UNESCAPED_UNICODE));
+$r = tarifs(['id' => 1300003, 'prix' => '1,40']);
+verifie('17 : écriture sous le coût sans `aPerte` : 409, rien d’envoyé, rien de tracé', http_response_code() === 409 && ($r['bloque'] ?? null) === 'perte' && $r['perte'] === 0.1 && $GLOBALS['envois'] === []
+    && str_starts_with((string) $r['error'], "Marge négative : −0,10\u{a0}€ par pièce. Cochez « Je vends ce produit à perte »") && count(Db::$trace) === $n && count($GLOBALS['journal']) === $nj, json_encode([http_response_code(), $r], JSON_UNESCAPED_UNICODE));
+$r = tarifs(['id' => 1300003, 'prix' => '1,40', 'aPerte' => 'non']);
+verifie('17 : `aPerte` qui n’est pas vrai : 409 aussi', http_response_code() === 409 && $GLOBALS['envois'] === []);
+$r = appel(['shop' => 4, 'pid' => 1300003, 'prixHt' => 1.32]);
+verifie('17 : la fiche sans `aPerte` : 409, rien d’envoyé', http_response_code() === 409 && ($r['bloque'] ?? null) === 'perte' && $GLOBALS['envois'] === [] && count(Db::$trace) === $n, json_encode([http_response_code(), $r], JSON_UNESCAPED_UNICODE));
+$r = tarifs(['id' => 1300003, 'prix' => '1,40', 'aPerte' => true]);
+verifie('17 : avec `aPerte` (Tarifs) : envoyé une fois, compte du magasin, tracé', http_response_code() === 200 && $r['ok'] === true && $GLOBALS['envois'] === [['PATCH /shops/4/products/1300003/price', ['id_product' => 1300003, 'portion_price' => '1.40']]]
+    && count(Db::$trace) === $n + 1 && end(Db::$trace)[3] === 2.5 && end(Db::$trace)[4] === 1.4 && end(Db::$trace)[8] === 'ok' && str_contains((string) end($GLOBALS['journal']), '2,50 → 1,40'), json_encode([http_response_code(), $r, $GLOBALS['envois']], JSON_UNESCAPED_UNICODE));
+$r = appel(['shop' => 4, 'pid' => 1300003, 'prixHt' => 1.32, 'aPerte' => true]);
+verifie('17 : avec `aPerte` (la fiche) : envoyé', $r['ok'] === true && $GLOBALS['envois'] === [['PATCH /shops/4/products/1300003/price', ['id_product' => 1300003, 'portion_price' => '1.40']]]);
+$r = tarifs(['id' => 1300003, 'prix' => '1,20', 'aPerte' => true]);
+verifie('17 : le plancher garde la main (1,20 €) : 422 même avec la case', http_response_code() === 422 && ($r['bloque'] ?? null) === 'bas' && $GLOBALS['envois'] === [], json_encode([http_response_code(), $r], JSON_UNESCAPED_UNICODE));
+$r = tarifs(['id' => 1300003, 'prix' => '2,60', 'aPerte' => true]);
+verifie('17 : le maximum du réseau garde la main : 422 même avec la case', http_response_code() === 422 && ($r['bloque'] ?? null) === 'max' && $GLOBALS['envois'] === []);
+$r = tarifs(['id' => 1300003, 'prix' => '1,43', 'aPerte' => true]);
+verifie('17 : l’arrondi aux 5 centimes reste (1,43 → 1,45)', $GLOBALS['envois'] === [['PATCH /shops/4/products/1300003/price', ['id_product' => 1300003, 'portion_price' => '1.45']]], json_encode($GLOBALS['envois']));
+$r = tarifs(['id' => 1300003, 'prix' => '1,60']);
+verifie('17 : un prix qui couvre le coût : écrit sans la case', http_response_code() === 200 && count($GLOBALS['envois']) === 1 && $r['perte'] === null);
+$GLOBALS['rep']['PATCH /shops/4/products/1300003/price'] = [0, null];
+$r = tarifs(['id' => 1300003, 'prix' => '1,40', 'aPerte' => true]);
+verifie('17 : sans réponse, avec la case : issue incertaine, envoyé une fois, jamais rejoué', http_response_code() === 504 && !empty($r['incertain']) && count($GLOBALS['envois']) === 1 && end(Db::$trace)[8] === 'incertain', json_encode([http_response_code(), $r, $GLOBALS['envois']], JSON_UNESCAPED_UNICODE));
+unset($GLOBALS['rep']['PATCH /shops/4/products/1300003/price']);
+$n = count(Db::$trace);
+$GLOBALS['shopJeton'] = 9;
+$r = tarifs(['id' => 1300003, 'prix' => '1,40', 'aPerte' => true]);
+verifie('17 : compte d’un autre magasin, avec la case : 403, rien d’envoyé', http_response_code() === 403 && !empty($r['refus']) && $GLOBALS['envois'] === [] && count(Db::$trace) === $n);
+unset($GLOBALS['shopJeton']);
+// Une portion sous son coût : la même règle, « cette portion ».
+$GLOBALS['corpsTest'] = ['shop' => 4, 'id' => 31, 'produit' => 1300003, 'prix' => '3,00']; $GLOBALS['envois'] = []; http_response_code(200);
+$r = pdtRoute('POST', '/dashboard/produits/portion');
+verifie('17 : une portion sous son coût sans la case : 409, « cette portion »', http_response_code() === 409 && str_contains((string) $r['error'], "−0,19\u{a0}€ par portion. Cochez « Je vends cette portion à perte »") && $GLOBALS['envois'] === [], json_encode([http_response_code(), $r], JSON_UNESCAPED_UNICODE));
+$GLOBALS['corpsTest'] = ['shop' => 4, 'id' => 31, 'produit' => 1300003, 'prix' => '3,00', 'aPerte' => 1]; $GLOBALS['envois'] = []; http_response_code(200);
+$r = pdtRoute('POST', '/dashboard/produits/portion');
+verifie('17 : la portion avec la case : envoyée', $GLOBALS['envois'] === [['PATCH /shops/4/product-portions/31/price', ['price' => '3.00']]], json_encode([http_response_code(), $r, $GLOBALS['envois']], JSON_UNESCAPED_UNICODE));
+// Le coût inconnu : l'écriture passe comme avant, sans case.
+$GLOBALS['rep']['GET /shops/4/products/available?include=portions,economics'] = [200, ['data' => [$sans]]];
+$r = tarifs(['id' => 1300003, 'prix' => '1,40']);
+verifie('17 : coût inconnu : écrit sans la case, comme avant', http_response_code() === 200 && $r['perte'] === null && count($GLOBALS['envois']) === 1, json_encode([http_response_code(), $r], JSON_UNESCAPED_UNICODE));
+$GLOBALS['rep']['GET /shops/4/products/available?include=portions,economics'] = [200, ['data' => [$partiel]]];
+$r = tarifs(['id' => 1300003, 'prix' => '1,40']);
+verifie('17 : coût partiel : écrit sans la case, comme avant', http_response_code() === 200 && $r['perte'] === null && count($GLOBALS['envois']) === 1);
+verifie('17 : la ligne du produit est lue avec `economics` (le coût sur la même lecture, aucune de plus)', str_contains((string) file_get_contents(__DIR__ . '/../src/prix_produit.php'), "/products/available?include=portions,economics'"));
+// L'écran : la phrase du serveur en bordeaux, la case, « Confirmer ce prix » éteint sans elle, `aPerte` dans l'écriture.
+$pj = (string) file_get_contents(__DIR__ . '/../public/dashboard/produits.js');
+verifie('17 : Tarifs : la ligne, la case, le bouton éteint, `aPerte` envoyé, la case tombe avec l’aperçu', str_contains($pj, '<span class="cai-ko">${esc(A.perteTexte')
+    && str_contains($pj, 'data-champ="tperte"') && str_contains($pj, "st.busy || (perte && !e.aPerte) ? ' disabled' : ''") && str_contains($pj, "e.aPerte ? { aPerte: true } : {}")
+    && str_contains($pj, "case 'tperte': if (st.t.edit) { st.t.edit.aPerte = t.checked; rendre(); } break;") && substr_count($pj, 'delete st.t.edit.aPerte') + substr_count($pj, 'e.aPerte = false') >= 2);
+verifie('17 : la fiche : la ligne, la case, le bouton éteint, `aPerte` envoyé', str_contains($js, '<span class="ko">${esc(p.perteTexte') && str_contains($js, 'data-fperte="1"')
+    && str_contains($js, "perte && !A.aPerte ? ' disabled' : ''") && str_contains($js, 'confirmer ? (aPerte ? { aPerte: true } : {}) : { apercu: true }'));
+// Vu en passant (NOTE 17) : un prix tapé puis un clic direct sur « Adapter mon prix de vente » se perdait (le blur du champ
+// redessinait la fiche sous la souris) : l'état d'abord, le rendu après le geste.
+verifie('17 : la fiche, un prix tapé puis un clic : le blur met l’état à jour, le rendu attend la fin du geste', str_contains($js, 'function ficheRendreApres()')
+    && str_contains($js, "simEtat(v > 0 ? v : (S.fiche.simPrix != null ? S.fiche.simPrix : prixEnc)); ficheRendreApres();") && str_contains($js, "box.addEventListener('pointerdown', () => { ficheAppui = true; }, true);"));
 
 echo "$ok réussis, $ko échecs\n";
 exit($ko ? 1 : 0);

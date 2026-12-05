@@ -47,7 +47,7 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   GET  /dashboard/produits/perte-produits?shop=&date=  les produits dont une perte peut se déclarer (registre du jour)
  *   GET  /dashboard/produits/document?shop=&type=tarifs|periode|periodes|pertes|pertes-detail|mouvements|allergenes|fiche&…
  *        le PDF (ou CSV) de TF Buddy, ou composé
- *   POST /dashboard/produits/{prix|portion|stock}     prix, portion : {id[, produit], prix[, apercu]} → pxpEcrire, l'unique
+ *   POST /dashboard/produits/{prix|portion|stock}     prix, portion : {id[, produit], prix[, apercu][, aPerte]} → pxpEcrire, l'unique
  *        écrivain du prix de vente (panel/src/prix_produit.php ; audit des doublons du 03/12/2026, doublon 4)
  *   POST /dashboard/produits/perte   {id, quantite, raison, commentaire, cle}   une perte au registre de production
  *   POST /dashboard/produits/recalculer   {confirme}   recalculer les coûts des recettes du magasin (lot 4)
@@ -1120,7 +1120,7 @@ function wr_produits(string $action): array
             if ($id <= 0 || $produit <= 0) { return $mal($action === 'portion' ? 'portion manquante' : 'produit manquant'); }
             [$prix, $err] = pxpPrixTape($b['prix'] ?? '');
             if ($err !== null) { return $mal($err); }
-            return pxpEcrire($shop, $produit, $action === 'portion' ? $id : null, $prix, null, !empty($b['apercu']), 'tarifs');
+            return pxpEcrire($shop, $produit, $action === 'portion' ? $id : null, $prix, null, !empty($b['apercu']), 'tarifs', pxpAPerte($b));
         }
         // Déclarer une perte (le bloquant de l'audit du 04/12/2026 : la page Pertes ne faisait que lire) : la ligne du rebut
         // du registre de production de TF Buddy (`/panel/shops/{s}/production/waste`, ProductionService 'waste'), avec la

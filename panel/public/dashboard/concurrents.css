@@ -47,6 +47,8 @@
 .cnq-q{min-width:180px}
 .cnq-on{text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
 .cnq-obs .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Prix comparés, les deux moyennes sous le tableau (05/12/2026, décision 16) : la valeur à l'encre, le reste en gris */
+.cnq-moy .v{color:var(--ink)}
 body:has(.cnq-tir) .mb-tabs{display:none}
 @media (max-width:640px){.cnq-tir{padding:18px 16px 26px}.cnq-form,.cnq-form-el{grid-template-columns:minmax(0,1fr)}.cnq-form-el label.lg2{grid-column:auto}}
 @media print{.cnq-fond,.cnq-tir{display:none}}
