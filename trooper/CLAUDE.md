@@ -296,7 +296,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   colonne « Dont pub ». Le budget couvre ses conversations, **la pub de ses posts et la rédaction de « Avec Trooper »**
   (Sam : « qui reprend les posts + les tokens de Trooper ») : table `ai_tro_btq_depenses` (schéma 10 : `client`,
   `boutique`, `ref` unique par client, `genre` pub | ia, `reel`, `statut` engage | rendu). Opérations de l'entrée de
-  serveur à serveur, pour le module Social : `pub_budgets {jours_max}` (les budgets que Trooper propose : 1 · Sans pub ;
+  serveur à serveur, pour le module Social : `audit_google {faits}` (05/12/2026 : l'audit Google de la boutique — le module Social
+  calcule les faits, Troop n'écrit que les phrases, par l'outil de fin `rendre_audit` : `phrase`, `fiche`, `classement`, `avis`
+  et, pour chaque idée de post, `actions [{theme, google}]` (texte Google, 750 caractères, sans lien ni @ ni #) ; compté au budget
+  du mois de la boutique comme `proposer`, 402 sans appel à Claude quand il est épuisé, 422 sans fiche, classement ni avis ;
+  `tr_btq_audit`), `pub_budgets {jours_max}` (les budgets que Trooper propose : 1 · Sans pub ;
   2 · Coup de pouce, la moitié d'une semaine du reste du mois, 3 jours, 8 km ; 3 · Temps fort, la semaine entière,
   7 jours, 15 km ; montrés arrondis à 5 € en dessous, 1 € réel par jour au moins, `jours_max` borné par la fin de la
   promotion ; le réel accompagne chaque option pour le module Social, jamais pour l'écran), `pub_engager {ref, montre,

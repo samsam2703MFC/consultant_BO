@@ -394,7 +394,7 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
         // L'outil qui termine la tâche ($ctx['fin_outil'] : proposer_posts du community manager des boutiques) : son entrée est la sortie.
         if (isset($ctx['fin_outil']) && $nom === $ctx['fin_outil']) {
             $res['sortie'] = json_decode((string) json_encode($b->input), true);
-            $resultats[] = ['type' => 'tool_result', 'tool_use_id' => $b->id, 'content' => 'Reçu : la boutique voit tes propositions.'];
+            $resultats[] = ['type' => 'tool_result', 'tool_use_id' => $b->id, 'content' => 'Reçu : la boutique voit ' . ($nom === 'rendre_audit' ? 'ton audit.' : 'tes propositions.')];
             $fini = true;
             continue;
         }

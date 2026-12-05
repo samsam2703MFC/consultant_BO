@@ -5,6 +5,8 @@
 //   POST {op: etat, client, boutique {id, nom, ville}, semaine {posts, quota, aTraiter, enRetard, note, programmes}, frais?}
 //   POST {op: proposer, client, boutique, semaine, demande {genre: proposer|message|autre, jours, idee, message, jour,
 //         propositions, nouvelle}, contexte {regles, modeles, catalogue, prevus, recents}}
+//   POST {op: audit_google, client, boutique, faits {langue, releve, fiche, classement, avis, actions}} → {phrase, fiche, classement, avis,
+//         actions [{theme, google}], humeur, portrait, budget, conversation} : les phrases de l'audit Google, au budget du mois
 //   POST {op: voix, client, boutique}            → sa dernière phrase en mp3 (base64) et son minutage
 //   POST {op: ecoute, client, boutique, audio, type} → {texte}
 // Le budget du mois de la boutique (500 € montrés, 100 € réels : ses conversations, la pub de ses posts, « Avec Trooper ») :
@@ -29,6 +31,7 @@ try {
     tr_json(match ($op) {
         'etat' => tr_btq_etat($in),
         'proposer' => tr_btq_proposer($in),
+        'audit_google' => tr_btq_audit($in),
         'voix' => tr_btq_voix($in),
         'ecoute' => tr_btq_ecoute($in),
         'equipe' => tr_eqb_equipe($in),
@@ -38,7 +41,7 @@ try {
         'pub_engager' => tr_btq_pub_engager($in),
         'pub_liberer' => tr_btq_pub_liberer($in),
         'conso' => tr_btq_conso($in),
-        default => throw new InvalidArgumentException('op : etat, proposer, voix, ecoute, equipe, concerne, budget, pub_budgets, pub_engager, pub_liberer ou conso'),
+        default => throw new InvalidArgumentException('op : etat, proposer, audit_google, voix, ecoute, equipe, concerne, budget, pub_budgets, pub_engager, pub_liberer ou conso'),
     });
 } catch (InvalidArgumentException $e) {
     tr_erreur($e->getMessage(), 422);

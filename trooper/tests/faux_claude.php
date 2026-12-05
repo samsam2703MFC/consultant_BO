@@ -147,6 +147,13 @@ if (str_contains($sys, 'COMMUNITY MANAGER (MET-26)')) {
     $der = '';
     foreach ($dernierUser['content'] ?? [] as $b) if (($b['type'] ?? '') === 'text') $der = (string) $b['text'];
     $h = preg_match('/Ton humeur : H(\d)/', $der, $mh) ? $mh[1] : '?';
+    if (str_contains($der, '# Audit Google demandé')) {
+        $go = [];
+        if (preg_match_all('/\{[^{}]*"genre":"post"[^{}]*"theme":"([^"]+)"|\{[^{}]*"theme":"([^"]+)"[^{}]*"genre":"post"/u', $der, $mt, PREG_SET_ORDER))
+            foreach ($mt as $x) { $t = $x[1] !== '' ? $x[1] : $x[2]; $go[] = ['theme' => $t, 'google' => "Texte Google pour $t"]; }
+        $outil('rendre_audit', ['phrase' => "Humeur H$h : ton audit.", 'fiche' => 'Fiche : à corriger.', 'classement' => 'Classement : à monter.', 'avis' => 'Avis : à répondre.', 'actions' => $go]);
+        $fin('tool_use'); exit;
+    }
     if (str_contains($der, 'Une autre idée pour le')) {
         preg_match('/\((\d{4}-\d{2}-\d{2})\)/', $der, $mj);
         $props = [['jour' => $mj[1] ?? '', 'heure' => '17:30', 'modele' => 'fp-produit', 'produit' => 'p9', 'idee' => 'le pain du dimanche']];
