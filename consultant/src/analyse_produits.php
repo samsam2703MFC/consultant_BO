@@ -56,7 +56,11 @@ function apTranches(int $mois): array
     return $out;
 }
 
-/** Condense une réponse product-category-groups : pid → [nom, cat, qté, CA]. */
+/**
+ * Condense une réponse product-category-groups : pid → [nom, cat, qté, CA, coût incomplet].
+ * Le coût incomplet (05/12/2026, audit complet, part 5, B1) : 1 quand TF Buddy marque le coût de la recette incomplet
+ * (`margin_status` COST_INCOMPLETE ou `cost_unknown`), 0 quand il le dit complet, null quand la ligne n'en dit rien.
+ */
 function apCondense(array $r): array
 {
     $p = [];
@@ -65,12 +69,30 @@ function apCondense(array $r): array
         if ($pid <= 0) { continue; }
         if (!isset($p[$pid])) {
             $p[$pid] = [trim((string) ($l['product_name'] ?? ('Produit ' . $pid))),
-                trim((string) ($l['category_name'] ?? '')), 0.0, 0.0];
+                trim((string) ($l['category_name'] ?? '')), 0.0, 0.0, null];
         }
         $p[$pid][2] += (float) ($l['sold_qty'] ?? 0);
         $p[$pid][3] += (float) ($l['sales_value'] ?? ($l['total_earning'] ?? 0));
+        $statut = strtoupper(trim((string) ($l['margin_status'] ?? '')));
+        if ($statut === 'COST_INCOMPLETE' || !empty($l['cost_unknown'])) { $p[$pid][4] = 1; }
+        elseif (($statut !== '' || array_key_exists('cost_unknown', $l)) && $p[$pid][4] === null) { $p[$pid][4] = 0; }
     }
     return $p;
+}
+
+/**
+ * Les coûts de recette que TF Buddy dit incomplets, d'après les tranches lues (apTranches2 avec le statut) : pid → true.
+ * La tranche la plus récente qui en dit quelque chose l'emporte (05/12/2026, audit complet, part 5, B1).
+ * @param array<int,?array> $tranches  du plus ancien au plus récent
+ */
+function apCoutsIncomplets(array $tranches): array
+{
+    $etat = [];
+    foreach ($tranches as $p) {
+        if (!is_array($p)) { continue; }
+        foreach ($p as $pid => $x) { if (isset($x[4])) { $etat[(int) $pid] = (int) $x[4] === 1; } }
+    }
+    return array_filter($etat);
 }
 
 /**
@@ -114,18 +136,21 @@ function apCategoriesInactives(): ?array
  * (apTrancheValable). Une tranche que l'API n'a pas servie vaut null : jamais
  * l'ancienne lecture à sa place, qui peut être fausse.
  *
+ * Avec `$avecStatut` (05/12/2026, audit complet, part 5, B1) : chaque produit porte aussi, à l'index 4, le coût incomplet
+ * de TF Buddy (apCondense) ; une tranche gardée avant cette règle (sans la marque `ms`) est relue une fois.
+ *
  * @param array<int,array{0:int,1:string,2:string}> $couples [sid, du, au]
- * @return array<string,?array>  clé « sid:du » → pid → [nom, cat, qté, CA]
+ * @return array<string,?array>  clé « sid:du » → pid → [nom, cat, qté, CA, coût incomplet]
  */
-function apTranches2(array $couples): array
+function apTranches2(array $couples, bool $avecStatut = false): array
 {
-    $out = []; $chemins = [];
+    $out = []; $chemins = []; $ancien = [];
     foreach ($couples as [$sid, $du, $au]) {
         $k = $sid . ':' . $du;
         $cache = setting('apB' . $sid . ':' . $du . ':' . $au);
         if (apTrancheValable($cache, $au)) {
-            $out[$k] = $cache['p'];
-            continue;
+            if (!$avecStatut || !empty($cache['ms'])) { $out[$k] = $cache['p']; continue; }
+            $ancien[$k] = $cache['p'];   // valable, mais sans le statut : relue une fois, gardée si TF Buddy ne répond pas
         }
         $chemins[$k] = '/shops/' . $sid . '/statistics/sales/product-category-groups?'
             . http_build_query(['date_from' => $du, 'date_to' => $au]);
@@ -136,11 +161,11 @@ function apTranches2(array $couples): array
             $k = $sid . ':' . $du;
             if (isset($out[$k]) || !isset($chemins[$k])) { continue; }
             $r = $res[$k] ?? null;
-            if (!is_array($r)) { $out[$k] = null; continue; }
+            if (!is_array($r)) { $out[$k] = $ancien[$k] ?? null; continue; }
             $p = apCondense($r);
             Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
                 ['apB' . $sid . ':' . $du . ':' . $au,
-                 json_encode(['quand' => time(), 'p' => $p], JSON_UNESCAPED_UNICODE)]);
+                 json_encode(['quand' => time(), 'p' => $p, 'ms' => 1], JSON_UNESCAPED_UNICODE)]);
             $out[$k] = $p;
         }
     }
@@ -504,7 +529,7 @@ function ep_analyse_developpement_magasin(): array
     if ($sid <= 0) { http_response_code(400); return ['error' => 'shop requis']; }
     if (!PanelApi::configured()) { return ['indispo' => true, 'motif' => 'compte panel non configuré (Mon compte)']; }
     $tranches = array_slice(apTranches(3), -13);
-    $lu = apTranches2(array_map(static fn ($t) => [$sid, $t[0], $t[1]], $tranches));
+    $lu = apTranches2(array_map(static fn ($t) => [$sid, $t[0], $t[1]], $tranches), true);   // avec le coût incomplet (05/12/2026, part 5, B1)
     $catDe = function_exists('svCategories') ? svCategories() : [];
     $grpDe = function_exists('svGroupes') ? svGroupes() : [];
     $nom = function_exists('magasinConnu') ? magasinConnu((string) $sid) : null;
@@ -540,6 +565,8 @@ function adCalculer(array $tranches, array $lu, int $sid, array $catDe, array $g
         }
     }
     $P = array_filter($P, static fn ($x) => array_sum($x['v']) > 0 || array_sum($x['q']) > 0);
+    // Les coûts que TF Buddy dit incomplets n'ont pas de marge (05/12/2026, audit complet, part 5, B1).
+    $incomplet = apCoutsIncomplets(array_map(static fn ($t) => $lu[$sid . ':' . $t[0]] ?? null, $tranches));
     $arrondi = static fn (array $x): array => ['v' => array_map(static fn ($v) => round($v, 2), $x['v']), 'q' => array_map(static fn ($v) => round($v, 1), $x['q'])];
     $produits = []; $G = []; $tot = ['v' => array_fill(0, $n, 0.0), 'q' => array_fill(0, $n, 0.0)];
     foreach ($P as $pid => $x) {
@@ -550,8 +577,10 @@ function adCalculer(array $tranches, array $lu, int $sid, array $catDe, array $g
         // Le prix de vente et la marge brute du catalogue : (prix HT − coût de la recette) ÷ prix HT. Une recette qui
         // coûte plus que le prix, ou moins de 5 % de celui-ci, n'est pas crue (la règle de vraisemblance du P&L).
         $c = $prix[$pid] ?? null; $marge = null; $margeSem = null; $motif = null;
+        $inc = $c !== null && $c['cout'] !== null && isset($incomplet[$pid]);
         if ($c !== null && $c['ht'] !== null && $c['cout'] !== null) {
-            if ($c['cout'] >= $c['ht'] || $c['cout'] < 0.05 * $c['ht']) { $motif = 'recette à vérifier'; }
+            if ($inc) { $motif = 'coût de la recette à compléter'; }
+            elseif ($c['cout'] >= $c['ht'] || $c['cout'] < 0.05 * $c['ht']) { $motif = 'recette à vérifier'; }
             else { $marge = round(100 * ($c['ht'] - $c['cout']) / $c['ht'], 1); $margeSem = round($evo['qApres'] * ($c['ht'] - $c['cout']), 2); }
         } elseif ($c !== null && $c['ht'] !== null) { $motif = 'coût de la recette manquant'; }
         $produits[] = ['id' => $pid, 'nom' => $x['nom'], 'cat' => $x['cat'], 'groupe' => $x['groupe']] + $arrondi($x)
@@ -560,6 +589,7 @@ function adCalculer(array $tranches, array $lu, int $sid, array $catDe, array $g
                 'prixHt' => $c !== null && $c['ht'] !== null ? round($c['ht'], 2) : null,
                 // Le coût de la recette du jour (15/11/2026) : la fiche de Vendre › Analyse en tire la marge par pièce.
                 'cout' => $c !== null && $c['cout'] !== null ? round($c['cout'], 3) : null,
+                'coutIncomplet' => $inc,
                 'prixEncaisse' => array_sum($x['q']) > 0 ? round(array_sum(array_slice($x['v'], AD_APRES[0], AD_APRES[1] - AD_APRES[0] + 1)) / max(0.0001, array_sum(array_slice($x['q'], AD_APRES[0], AD_APRES[1] - AD_APRES[0] + 1))), 2) : null,
                 'marge' => $marge, 'margeSemaine' => $margeSem, 'margeMotif' => $motif];
     }
