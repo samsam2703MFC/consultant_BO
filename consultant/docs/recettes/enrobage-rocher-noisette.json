@@ -1,6 +1,6 @@
 {
   "version": "2026-12-04",
-  "source": "Recette donnée par Sam le 04/12/2026 : la sous-recette « Ganache Noisette » (n° 632) devient l'« Enrobage Rocher-Noisette ». Les matières absentes de TF Buddy sont créées sur le modèle de la n° 503 (catégorie, origine) ; leur prix d'achat se donne au lancement (champ « prix »), il n'est pas dans ce fichier. Le 04/12/2026, Sam prend la Brésilienne (n° 503, champ « choix » : noisettes:503) à la place des noisettes ; le 05/12/2026, il fait remplacer son prix par celui de bruyerre.be (« remplacer_prix », prix donné au lancement).",
+  "source": "Recette donnée par Sam le 04/12/2026 : la sous-recette « Ganache Noisette » (n° 632) devient l'« Enrobage Rocher-Noisette ». Les matières absentes de TF Buddy sont créées sur le modèle de la n° 503 (catégorie, origine) ; leur prix d'achat se donne au lancement (champ « prix »), il n'est pas dans ce fichier. Le 04/12/2026, Sam prend la Brésilienne (n° 503, champ « choix » : noisettes:503) à la place des noisettes ; le 05/12/2026, il fait remplacer son prix par celui de bruyerre.be (« remplacer_prix », prix donné au lancement). Le 05/12/2026, Sam fait ajouter l'enrobage aux deux « Bûche Praliné & Noisettes » : 150 g sur la 4/6 personnes (n° 624), 50 g sur l'individuelle (n° 625) ; elles gardent leurs étapes.",
   "sous_recette": {
     "id": 632,
     "nom_actuel": "Ganache Noisette",
@@ -152,6 +152,18 @@
     {
       "id": 631,
       "nom": "Réveillon – Chocolat & Praliné"
+    },
+    {
+      "id": 624,
+      "nom": "Bûche Praliné & Noisettes – 4/6 personnes",
+      "quantite": 150,
+      "etapes": false
+    },
+    {
+      "id": 625,
+      "nom": "Bûche Praliné & Noisettes – Ind.",
+      "quantite": 50,
+      "etapes": false
     }
   ]
 }
