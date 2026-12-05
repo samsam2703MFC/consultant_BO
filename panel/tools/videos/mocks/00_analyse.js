@@ -68,7 +68,7 @@ function periode(q) {
     g.vp += vp; g.qp += qp; tot.vp += vp; tot.qp += qp;
     if (sv <= 0 && sq <= 0) { return; }
     produits.push({ id: p.pid, nom: p.nom, cat: p.cat, groupe: p.groupe, v: arr(v, r2), q: arr(qq, r1), vp: r2(vp), qp: r1(qp), evo: evo(sv, sq, j, vp, qp, jp, v),
-      prix: p.prix, prixHt: V.prixHt(p), cout: V.cout(p) });
+      prix: p.prix, prixHt: V.prixHt(p), cout: V.cout(p), tva: V.TVA });   // tva : le taux du produit, pour le CA HT (05/12/2026, décision 15, B)
   });
   const somme = a => a.reduce((s, x) => s + x, 0);
   produits.sort((a, b) => somme(b.v) - somme(a.v));

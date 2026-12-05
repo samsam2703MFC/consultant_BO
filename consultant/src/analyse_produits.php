@@ -16,6 +16,11 @@ declare(strict_types=1);
 
 // La durée de vie d'une lecture de ventes gardée, la même pour tout le cockpit (ventesGardeValable).
 require_once __DIR__ . '/../../shared/src/ventes_garde.php';
+// Le CA hors TVA d'une ligne de ventes : TTC ÷ (1 + taux du produit), jamais `sales_net` (tvaTauxLigne, tvaCaHtLigne).
+require_once __DIR__ . '/../../shared/src/tva_ligne.php';
+
+/** La marque d'une tranche gardée : 1, le coût incomplet (index 4) ; 2, le taux de TVA lu sur les lignes (index 5). */
+const AP_TRANCHE_V = 2;
 
 /**
  * La tranche gardée sert-elle encore ? Une tranche finie peut encore changer chez TF Buddy les jours qui suivent : une
@@ -57,27 +62,57 @@ function apTranches(int $mois): array
 }
 
 /**
- * Condense une réponse product-category-groups : pid → [nom, cat, qté, CA, coût incomplet].
+ * Condense une réponse product-category-groups : pid → [nom, cat, qté, CA, coût incomplet, taux de TVA lu].
  * Le coût incomplet (05/12/2026, audit complet, part 5, B1) : 1 quand TF Buddy marque le coût de la recette incomplet
  * (`margin_status` COST_INCOMPLETE ou `cost_unknown`), 0 quand il le dit complet, null quand la ligne n'en dit rien.
+ * Le taux de TVA lu (05/12/2026, décision 15, variante B) : celui que les lignes vendues du produit laissent lire
+ * (tvaTauxLigne : `sales_net` sur `sales_value`, ÷ (1 + t) ou × (1 − t) de 6, 12 ou 21 %), null si une ligne ne dit rien
+ * ou si deux lignes ne disent pas le même. Il ne sert que pour un produit dont le catalogue ne donne pas le taux ;
+ * `sales_net` lui-même n'est pas gardé (TF Buddy l'écrit « TTC × taux » : il n'est jamais le CA HT).
  */
 function apCondense(array $r): array
 {
-    $p = [];
+    $p = []; $tva = [];   // $tva : pid → le taux lu, false dès qu'une ligne vendue ne dit rien ou dit autre chose
     foreach (analyseListe($r) as $l) {
         $pid = (int) ($l['product_id'] ?? 0);
         if ($pid <= 0) { continue; }
         if (!isset($p[$pid])) {
             $p[$pid] = [trim((string) ($l['product_name'] ?? ('Produit ' . $pid))),
-                trim((string) ($l['category_name'] ?? '')), 0.0, 0.0, null];
+                trim((string) ($l['category_name'] ?? '')), 0.0, 0.0, null, null];
         }
         $p[$pid][2] += (float) ($l['sold_qty'] ?? 0);
-        $p[$pid][3] += (float) ($l['sales_value'] ?? ($l['total_earning'] ?? 0));
+        $ttc = (float) ($l['sales_value'] ?? ($l['total_earning'] ?? 0));
+        $p[$pid][3] += $ttc;
+        if ($ttc != 0.0 && ($tva[$pid] ?? null) !== false) {
+            $t = is_numeric($l['sales_net'] ?? null) ? tvaTauxLigne($ttc, (float) $l['sales_net']) : null;
+            $tva[$pid] = $t === null || (isset($tva[$pid]) && $tva[$pid] !== $t) ? false : $t;
+        }
         $statut = strtoupper(trim((string) ($l['margin_status'] ?? '')));
         if ($statut === 'COST_INCOMPLETE' || !empty($l['cost_unknown'])) { $p[$pid][4] = 1; }
         elseif (($statut !== '' || array_key_exists('cost_unknown', $l)) && $p[$pid][4] === null) { $p[$pid][4] = 0; }
     }
+    foreach ($tva as $pid => $t) { if ($t !== false) { $p[$pid][5] = $t; } }
     return $p;
+}
+
+/**
+ * Le taux de TVA que les lignes de ventes laissent lire pour chaque produit, d'après les tranches lues (apTranches2 avec
+ * le statut) : pid → %. Les tranches qui en disent quelque chose doivent dire le même ; sinon le produit n'y est pas
+ * (05/12/2026, décision 15, variante B : le taux d'un produit que le catalogue ne connaît pas).
+ * @param array<int,?array> $tranches
+ */
+function apTauxLus(array $tranches): array
+{
+    $taux = [];
+    foreach ($tranches as $p) {
+        if (!is_array($p)) { continue; }
+        foreach ($p as $pid => $x) {
+            if (!isset($x[5]) || !is_numeric($x[5])) { continue; }
+            $pid = (int) $pid; $t = (float) $x[5];
+            $taux[$pid] = isset($taux[$pid]) && $taux[$pid] !== $t ? false : $t;
+        }
+    }
+    return array_filter($taux, static fn ($t) => $t !== false);
 }
 
 /**
@@ -137,10 +172,11 @@ function apCategoriesInactives(): ?array
  * l'ancienne lecture à sa place, qui peut être fausse.
  *
  * Avec `$avecStatut` (05/12/2026, audit complet, part 5, B1) : chaque produit porte aussi, à l'index 4, le coût incomplet
- * de TF Buddy (apCondense) ; une tranche gardée avant cette règle (sans la marque `ms`) est relue une fois.
+ * de TF Buddy et, à l'index 5, le taux de TVA lu sur ses lignes (apCondense ; décision 15, variante B) ; une tranche gardée
+ * avant ces règles (une marque `ms` sous AP_TRANCHE_V) est relue une fois, gardée telle quelle si TF Buddy ne répond pas.
  *
  * @param array<int,array{0:int,1:string,2:string}> $couples [sid, du, au]
- * @return array<string,?array>  clé « sid:du » → pid → [nom, cat, qté, CA, coût incomplet]
+ * @return array<string,?array>  clé « sid:du » → pid → [nom, cat, qté, CA, coût incomplet, taux de TVA lu]
  */
 function apTranches2(array $couples, bool $avecStatut = false): array
 {
@@ -149,8 +185,8 @@ function apTranches2(array $couples, bool $avecStatut = false): array
         $k = $sid . ':' . $du;
         $cache = setting('apB' . $sid . ':' . $du . ':' . $au);
         if (apTrancheValable($cache, $au)) {
-            if (!$avecStatut || !empty($cache['ms'])) { $out[$k] = $cache['p']; continue; }
-            $ancien[$k] = $cache['p'];   // valable, mais sans le statut : relue une fois, gardée si TF Buddy ne répond pas
+            if (!$avecStatut || (int) ($cache['ms'] ?? 0) >= AP_TRANCHE_V) { $out[$k] = $cache['p']; continue; }
+            $ancien[$k] = $cache['p'];   // valable, mais sans le statut ou le taux lu : relue une fois, gardée si TF Buddy ne répond pas
         }
         $chemins[$k] = '/shops/' . $sid . '/statistics/sales/product-category-groups?'
             . http_build_query(['date_from' => $du, 'date_to' => $au]);
@@ -165,7 +201,7 @@ function apTranches2(array $couples, bool $avecStatut = false): array
             $p = apCondense($r);
             Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
                 ['apB' . $sid . ':' . $du . ':' . $au,
-                 json_encode(['quand' => time(), 'p' => $p, 'ms' => 1], JSON_UNESCAPED_UNICODE)]);
+                 json_encode(['quand' => time(), 'p' => $p, 'ms' => AP_TRANCHE_V], JSON_UNESCAPED_UNICODE)]);
             $out[$k] = $p;
         }
     }
@@ -632,7 +668,9 @@ function adEvolution(array $v, array $q, array $lib): array
 
 /**
  * Le prix de vente et le coût de recette de chaque produit au catalogue du magasin (products/available, la lecture de
- * l'onglet Recette & marge) : pid → [ttc, ht, cout], le prix de la pièce entière (un divisible porte celui de sa portion).
+ * l'onglet Recette & marge) : pid → [ttc, ht, cout, tva], le prix de la pièce entière (un divisible porte celui de sa
+ * portion) ; `tva` : le taux de TVA du produit (%, `tax_value_percent`), null s'il n'est pas dit — le CA HT de l'Analyse
+ * est le TTC encaissé ÷ (1 + ce taux) (05/12/2026, décision 15, variante B).
  */
 function adPrixCatalogue(int $sid): array
 {
@@ -648,7 +686,8 @@ function adPrixCatalogue(int $sid): array
         $ttc = $num($l, ['portion_price_gross', 'portion_price']); $ht = $num($l, ['portion_price_net']); $tva = $num($l, ['tax_value_percent', 'tax_val_perc']);
         if (($ht === null || $ht <= 0) && $ttc !== null && $ttc > 0 && $tva !== null) { $ht = $ttc / (1 + $tva / 100); }
         $cout = $num($l, ['recipe_cost_net']);
-        $out[$pid] = ['ttc' => $ttc !== null && $ttc > 0 ? $ttc / $part : null, 'ht' => $ht !== null && $ht > 0 ? $ht / $part : null, 'cout' => $cout !== null && $cout > 0 ? $cout : null];
+        $out[$pid] = ['ttc' => $ttc !== null && $ttc > 0 ? $ttc / $part : null, 'ht' => $ht !== null && $ht > 0 ? $ht / $part : null, 'cout' => $cout !== null && $cout > 0 ? $cout : null,
+            'tva' => $tva !== null && $tva >= 0 && $tva <= 30 ? $tva : null];
     }
     return $out;
 }

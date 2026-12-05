@@ -29,6 +29,7 @@ final class PanelApi
 {
     public static function configured(): bool { return true; }
     public static function toutes(string $p): array { return []; }
+    public static function produitsDisponibles(int $s): array { return $GLOBALS['dispo'] ?? []; }
     public static function getParallele(array $paths, int $front = 4, int $timeout = 25, bool $texte = false, bool $reessai = true): array
     {
         $o = [];
@@ -201,6 +202,113 @@ echo "La marge de la page Marketing du dashboard (05/12/2026, réunion des corre
 $mk = (string) file_get_contents(__DIR__ . '/../src/dashboard_marketing.php');
 verifie('les ventes de la période se lisent avec le statut du coût', str_contains($mk, 'apTranches2([[$shop, $du, $auLu]], true)'));
 verifie('un coût incomplet y sort de la marge, comme dans l’Analyse', str_contains($mk, "foreach (apCoutsIncomplets([\$p]) as \$id => \$_) { if (isset(\$prix[\$id])) { \$prix[\$id]['incomplet'] = true; } }"));
+
+echo "Décision 15, variante B (05/12/2026) : le CA HT = TTC encaissé ÷ (1 + TVA du produit), jamais sales_net\n";
+// Lu en réel le 05/12/2026 : 115 lignes sur 137 ont sales_net = sales_value × 0,94 (TF Buddy écrit la TVA « TTC × taux »).
+// Ici des cas de calcul, produits fictifs.
+verifie('tvaTauxLigne : ÷ 1,06 et × 0,94 disent 6 %', tvaTauxLigne(106.0, 100.0) === 6.0 && tvaTauxLigne(100.0, 94.0) === 6.0 && tvaTauxLigne(2938.16, 2761.87) === 6.0);
+verifie('tvaTauxLigne : 12 % et 21 %, justes ou « TTC × taux »', tvaTauxLigne(112.0, 100.0) === 12.0 && tvaTauxLigne(100.0, 88.0) === 12.0 && tvaTauxLigne(121.0, 100.0) === 21.0 && tvaTauxLigne(100.0, 79.0) === 21.0);
+verifie('tvaTauxLigne : hors de ces six lectures, rien (une remise, deux taux mêlés, 0 %)', tvaTauxLigne(100.0, 95.0) === null && tvaTauxLigne(100.0, 91.0) === null && tvaTauxLigne(100.0, 100.0) === null);
+verifie('tvaTauxLigne : quelques centimes où deux taux tombent : rien ; montants nuls ou de signes contraires : rien', tvaTauxLigne(0.10, 0.09) === null && tvaTauxLigne(0.0, 0.0) === null && tvaTauxLigne(10.0, -9.4) === null);
+verifie('tvaTauxLigne : un retour (montants négatifs) se lit comme une vente', tvaTauxLigne(-100.0, -94.0) === 6.0);
+[$h1, $t1, $s1] = tvaCaHtLigne(100.0, '94.00', 6.0);
+verifie('tvaCaHtLigne : le taux du produit d’abord : 100 € TTC à 6 % = 94,34 € HT (pas les 94,00 € de sales_net)', $proche($h1, 94.34) && $t1 === 6.0 && $s1 === 'produit');
+[$h2, $t2, $s2] = tvaCaHtLigne(121.0, '100.00', 6.0);
+verifie('tvaCaHtLigne : le taux du produit l’emporte sur ce que la ligne laisse lire', $proche($h2, 121 / 1.06) && $t2 === 6.0 && $s2 === 'produit');
+[$h3, $t3, $s3] = tvaCaHtLigne(100.0, '94.00', null);
+[$h4, $t4] = tvaCaHtLigne(100.0, 79.0, null);
+verifie('tvaCaHtLigne : sans taux connu, celui de la ligne (× 0,94 → 6 % : 94,34 € ; × 0,79 → 21 % : 82,64 €)', $proche($h3, 94.34) && $t3 === 6.0 && $s3 === 'ligne' && $proche($h4, 82.64) && $t4 === 21.0);
+verifie('tvaCaHtLigne : aucun taux ne se lit : rien (l’appelant garde son estimation)', tvaCaHtLigne(100.0, '95.00', null) === [null, null, null] && tvaCaHtLigne(100.0, null, null) === [null, null, null]);
+verifie('tvaCaHtLigne : un taux à 0 % est un taux ; un taux invraisemblable est ignoré', tvaCaHtLigne(50.0, null, 0.0) === [50.0, 0.0, 'produit'] && tvaCaHtLigne(100.0, '94.00', 600.0)[2] === 'ligne');
+
+$l15 = static fn (int $id, float $ttc, ?float $net, array $plus = []): array => ['product_id' => $id, 'product_name' => 'Produit ' . $id, 'category_name' => 'Cat', 'sold_qty' => 1, 'sales_value' => $ttc] + ($net !== null ? ['sales_net' => number_format($net, 2, '.', '')] : []) + $plus;
+$P15 = apCondense(['data' => [
+    $l15(1, 180.0, 169.20),                                       // × 0,94 : 6 %
+    $l15(2, 106.0, 100.0), $l15(2, 53.0, 49.82),                  // deux portions, ÷ 1,06 et × 0,94 : 6 %
+    $l15(3, 24.2, 20.0), $l15(3, 10.6, 10.0),                     // 21 % puis 6 % : pas de taux
+    $l15(4, 30.0, null),                                          // sans sales_net
+    $l15(5, 121.0, 95.59), $l15(5, 0.0, 0.0),                     // × 0,79 : 21 % ; une ligne à 0 € ne compte pas
+    $l15(6, 100.0, 95.0),                                         // rien ne se lit
+]]);
+verifie('apCondense : le taux lu sur les lignes à l’index 5 (6, 6, rien, rien, 21, rien)', ($P15[1][5] ?? null) === 6.0 && ($P15[2][5] ?? null) === 6.0 && $P15[3][5] === null && $P15[4][5] === null && ($P15[5][5] ?? null) === 21.0 && $P15[6][5] === null,
+    json_encode(array_map(static fn ($x) => $x[5], $P15)));
+verifie('apCondense : le CA TTC reste la somme des sales_value ; sales_net n’est pas gardé', $proche($P15[2][3], 159.0) && count($P15[1]) === 6 && !in_array(169.2, $P15[1], true));
+$TL = apTauxLus([[1 => ['A', 'C', 1.0, 10.0, null, 6.0], 2 => ['B', 'C', 1.0, 10.0, null, 6.0], 3 => ['C', 'C', 1.0, 10.0, null, null]], null,
+    [1 => ['A', 'C', 1.0, 10.0, null, 6.0], 2 => ['B', 'C', 1.0, 10.0, null, 21.0], 4 => ['D', 'C', 1.0, 10.0], 5 => ['E', 'C', 1.0, 10.0, 0, 12]]]);
+verifie('apTauxLus : les tranches d’accord donnent le taux ; en désaccord, sans index 5 ou muettes : rien', $TL === [1 => 6.0, 5 => 12.0], json_encode($TL));
+$TX = daTaux([1 => ['ttc' => 1.8, 'ht' => 1.7, 'cout' => 0.68, 'tva' => 6.0], 2 => ['ttc' => 2.0, 'ht' => 1.89, 'cout' => null, 'tva' => null], 5 => ['ttc' => 3.0, 'ht' => 2.48, 'cout' => 1.0, 'tva' => 21.0]],
+    [[2 => ['B', 'C', 1.0, 10.0, null, 6.0], 5 => ['E', 'C', 1.0, 10.0, null, 6.0], 7 => ['G', 'C', 1.0, 10.0, null, 21.0]]]);
+verifie('daTaux : le catalogue d’abord (1, 5), sinon les lignes (2, 7 hors catalogue)', $TX === [2 => 6.0, 5 => 21.0, 7 => 21.0, 1 => 6.0] || ($TX[1] === 6.0 && $TX[2] === 6.0 && $TX[5] === 21.0 && $TX[7] === 21.0 && count($TX) === 4), json_encode($TX));
+
+$c15 = ['ttc' => 1.80, 'ht' => 1.70, 'cout' => 0.68];
+[$caHt, $m, $motif, $methode] = daMarge(100, 180.0, $c15, 6.0);
+verifie('daMarge : avec le taux du produit, CA HT = 180 ÷ 1,06 = 169,81 € (170,00 € par les prix du catalogue), marge à la pièce 101,81 €', $proche($caHt, 169.81) && $proche($m, 169.81 - 68.0) && $methode === 'pieces' && $motif === null, json_encode([$caHt, $m]));
+[$caHt, $m, , $methode] = daMarge(100, 90.0, ['ttc' => 18.0, 'ht' => 17.0, 'cout' => 6.8], 6.0);
+verifie('daMarge : en portions, le taux de la recette sur ce CA HT (90 ÷ 1,06 × 60 %)', $proche($caHt, 84.91) && $proche($m, 90 / 1.06 * 0.6) && $methode === 'taux', json_encode([$caHt, $m]));
+[$caHt, $m, $motif] = daMarge(5, 12.1, null, 21.0);
+verifie('daMarge : hors catalogue, le taux lu sur les lignes donne le CA HT (10,00 €) ; pas de marge', $proche($caHt, 10.0) && $m === null && $motif === 'prix du catalogue inconnu');
+[$caHt, $m, $motif] = daMarge(100, 180.0, $c15 + ['incomplet' => true], 6.0);
+verifie('daMarge : coût incomplet : pas de marge, le CA HT reste (169,81 €)', $proche($caHt, 169.81) && $m === null && $motif === 'coût de la recette à compléter');
+[$caHt] = daMarge(100, 180.0, $c15);
+[$caHt0] = daMarge(100, 180.0, $c15, null);
+verifie('daMarge : sans taux, l’estimation d’avant (170,00 €)', $proche($caHt, 170.0) && $proche($caHt0, 170.0));
+
+$D15 = $D;
+foreach ($D15['produits'] as $i => $p15) { $D15['produits'][$i]['tva'] = $i === 0 ? 6.0 : ($i === 1 ? 21.0 : null); }
+$X15 = daProduits($D15); $T15 = $X15['total'];
+$tous15 = array_merge(...array_map(static fn ($f) => array_merge(...array_column($f['cats'], 'produits')), $X15['familles']));
+$parNom15 = array_column($tous15, null, 'nom');
+$n0 = (string) $D['produits'][0]['nom']; $n1 = (string) $D['produits'][1]['nom']; $n2 = (string) $D['produits'][2]['nom'];
+$v15 = static fn (int $i): float => (float) array_sum((array) $D['produits'][$i]['v']);
+verifie('daProduits : le CA HT de chaque produit = son TTC ÷ (1 + son taux) ; sans taux, l’estimation', $proche($parNom15[$n0]['ht'], $v15(0) / 1.06) && $proche($parNom15[$n1]['ht'], $v15(1) / 1.21)
+    && $proche($parNom15[$n2]['ht'], (float) daMarge(1, $v15(2), ['ttc' => $D['produits'][2]['prix'], 'ht' => $D['produits'][2]['prixHt'], 'cout' => null])[0]), json_encode(array_column($tous15, 'ht', 'nom')));
+verifie('daProduits : le total HT est la somme des produits', $proche($T15['ht'], (float) array_sum(array_column($tous15, 'ht'))), json_encode($T15['ht']));
+$cr15 = $parNom15[$n0];
+verifie('daProduits : le coût matière ne change pas (pièces × coût), la marge suit le CA HT', $proche($cr15['cm'], $cr['cm']) && $proche($cr15['marge'], $cr15['ht'] - $cr15['cm']) && $cr15['marge'] < $cr['marge'], json_encode([$cr15, $cr]));
+
+// Une tranche gardée avec le statut (ms = 1) mais sans le taux lu : relue une fois, puis gardée (ms = 2).
+$vieux3 = date('Y-m-d', strtotime('-45 days'));
+$cle3 = 'apB3:' . $vieux3 . ':' . $vieux3;
+$GLOBALS['reglages'] = [$cle3 => ['quand' => time() - 86400, 'ms' => 1, 'p' => [1 => ['Croissant', 'Croissants', 100.0, 180.0, 0]]]];
+$GLOBALS['tfb'] = [$ch($vieux3) => ['data' => [['product_id' => 1, 'product_name' => 'Croissant', 'category_name' => 'Croissants', 'sold_qty' => 100, 'sales_value' => 180.0, 'sales_net' => '169.20', 'margin_status' => 'COMPLETE']]]];
+$GLOBALS['lus'] = [];
+apTranches2([[3, $vieux3, $vieux3]]);
+verifie('15 : sans le statut demandé, la tranche gardée n’est pas relue', $GLOBALS['lus'] === []);
+$lu = apTranches2([[3, $vieux3, $vieux3]], true);
+verifie('15 : gardée sans le taux lu (ms 1) : relue une fois, le taux à l’index 5, ms 2', count($GLOBALS['lus']) === 1 && ($lu['3:' . $vieux3][1][5] ?? null) === 6.0 && ($GLOBALS['reglages'][$cle3]['ms'] ?? 0) === 2
+    && ($GLOBALS['reglages'][$cle3]['p'][1][5] ?? null) == 6.0, json_encode($GLOBALS['reglages'][$cle3] ?? null));
+$GLOBALS['lus'] = [];
+$lu = apTranches2([[3, $vieux3, $vieux3]], true);
+verifie('15 : …puis gardée, plus relue', $GLOBALS['lus'] === [] && (float) ($lu['3:' . $vieux3][1][5] ?? 0) === 6.0);
+$GLOBALS['reglages'][$cle3] = ['quand' => time() - 86400, 'ms' => 1, 'p' => [1 => ['Croissant', 'Croissants', 100.0, 180.0, 0]]];
+$GLOBALS['tfb'] = [];
+$lu = apTranches2([[3, $vieux3, $vieux3]], true);
+verifie('15 : TF Buddy muet pendant cette relecture : l’ancienne lecture est gardée telle quelle (sans taux lu)', abs((float) ($lu['3:' . $vieux3][1][3] ?? 0) - 180.0) < 0.001 && !isset($lu['3:' . $vieux3][1][5]));
+
+// La période entière, comme l'écran la demande : un jour, deux produits ; le 1 au catalogue (6 %), le 2 hors catalogue (lu : 21 %).
+$j15 = date('Y-m-d', strtotime('-50 days')); $jp15 = date('Y-m-d', strtotime('-51 days'));
+$GLOBALS['reglages'] = [];
+$GLOBALS['tfb'] = [$ch($j15) => ['data' => [
+    ['product_id' => 1, 'product_name' => 'Croissant', 'category_name' => 'Croissants', 'sold_qty' => 100, 'sales_value' => 180.0, 'sales_net' => '169.20', 'margin_status' => 'COMPLETE'],
+    ['product_id' => 2, 'product_name' => 'Eau plate', 'category_name' => 'Softs', 'sold_qty' => 10, 'sales_value' => 18.0, 'sales_net' => '14.22'],
+    ['product_id' => 3, 'product_name' => 'Divers', 'category_name' => 'Divers', 'sold_qty' => 1, 'sales_value' => 10.0, 'sales_net' => '9.50']]],
+    $ch($jp15) => ['data' => []]];
+$GLOBALS['dispo'] = [['id' => 1, 'portion_price_gross' => 1.80, 'portion_price_net' => 1.70, 'tax_value_percent' => 6, 'recipe_cost_net' => 0.68],
+    ['id' => 3, 'portion_price_gross' => 10.0, 'portion_price_net' => 9.43]];
+$catal = adPrixCatalogue(3);
+verifie('adPrixCatalogue : le taux de TVA du produit (`tva`), null s’il n’est pas dit', ($catal[1]['tva'] ?? null) === 6.0 && array_key_exists('tva', $catal[3]) && $catal[3]['tva'] === null);
+$_GET = ['shop' => '3', 'du' => $j15, 'au' => $j15];
+$R15 = ep_dashboard_analyse_periode();
+$pr15 = array_column((array) ($R15['produits'] ?? []), null, 'id');
+verifie('la période : `tva` par produit : 6 (catalogue), 21 (lu sur ses lignes), null (ni l’un ni l’autre)', ($pr15[1]['tva'] ?? null) === 6.0 && ($pr15[2]['tva'] ?? null) === 21.0 && array_key_exists('tva', $pr15[3] ?? []) && $pr15[3]['tva'] === null, json_encode(array_column($R15['produits'] ?? [], 'tva', 'id')));
+$X16 = daProduits($R15); $par16 = array_column(array_merge(...array_map(static fn ($f) => array_merge(...array_column($f['cats'], 'produits')), $X16['familles'])), null, 'id');
+verifie('la période : CA HT 169,81 € (pas 169,20 €), 14,88 € (pas 14,22 €), et l’estimation par les prix pour le dernier (9,43 €)', $proche($par16[1]['ht'], 169.81) && $proche($par16[2]['ht'], 14.88) && $proche($par16[3]['ht'], 9.43),
+    json_encode(array_column($par16, 'ht', 'id')));
+$_GET = [];
+verifie('analyse.js : margeDe prend le taux du produit (p.tva), l’estimation sinon', str_contains($js, 'function margeDe(q, ca, ttc, ht, cout, tva) {')
+    && str_contains($js, 'const caHt = tva != null && tva >= 0 ? ca / (1 + tva / 100) : (ttc && ht ? ca * ht / ttc : null);') && str_contains($js, 'M = margeDe(q13, v13, p.prix, p.prixHt, cout, p.tva);'));
+$srcA = (string) file_get_contents(__DIR__ . '/../src/dashboard_analyse.php') . (string) file_get_contents(__DIR__ . '/../../consultant/src/analyse_produits.php');
+verifie('ni l’Analyse ni les tranches ne prennent sales_net pour CA HT (il ne sert qu’à lire le taux)', substr_count($srcA, "['sales_net']") === 2 && str_contains($srcA, "tvaTauxLigne(\$ttc, (float) \$l['sales_net'])"));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

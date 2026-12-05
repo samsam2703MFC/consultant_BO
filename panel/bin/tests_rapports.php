@@ -68,6 +68,8 @@ function setting(string $k, mixed $d = null): mixed { return $GLOBALS['reglages'
 function settingEcrire(string $k, mixed $v): void { $GLOBALS['reglages'][$k] = $v; $GLOBALS['ecrits'][$k] = $v; }
 function body(): array { return []; }
 function journalAdd(string $a, string $k, ?string $p, string $m): void {}
+/** Le taux de TVA des produits au catalogue (shared/src/pnl_ht.php, phTvaProduits) : celui que le test pose, rien par défaut. */
+function phTvaProduits(int $sid): array { $GLOBALS['tvaLus'][] = $sid; return $GLOBALS['tva'] ?? []; }
 
 require __DIR__ . '/../src/clients_panel.php';
 require __DIR__ . '/../src/achats.php';
@@ -654,6 +656,54 @@ $GLOBALS['rep'] = [];
 verifie('marge, écran : TF Buddy muet → 502, le dire', !(lit('marge', ['du' => '2026-12-01', 'au' => '2026-12-05'])['ok'] ?? true) && http_response_code() === 502);
 $rjs0 = (string) file_get_contents(__DIR__ . '/../public/dashboard/rapports.js');
 verifie('marge, écran : l’original de TF Buddy à côté du composé, la lecture de l’onglet', str_contains($rjs0, "original: type === 'marge-pdf'") && str_contains($rjs0, "'/dashboard/rapports/marge'") && str_contains($rjs0, "st.onglet === 'marge'"));
+
+echo "\nDécision 15, variante B (05/12/2026) : le CA HT = TTC encaissé ÷ (1 + TVA du produit), jamais sales_net\n";
+// Lu en réel le 05/12/2026 : 115 lignes sur 137 ont sales_net = sales_value × 0,94. Ici des lignes FICTIVES à cette forme.
+$l15 = static fn (string $g, int $id, string $nom, float $ttc, float $net, string $cout, int $inc = 0) => ['group_name' => $g, 'category_name' => 'Cat', 'product_id' => $id, 'product_name' => $nom,
+    'sold_qty' => '10.000', 'sales_value' => number_format($ttc, 2, '.', ''), 'sales_net' => number_format($net, 2, '.', ''), 'total_cost' => $cout, 'cost_unknown' => $inc, 'margin_status' => $inc ? 'COST_INCOMPLETE' : 'COMPLETE'];
+$L15 = [$l15('Pains', 11, 'Baguette', 106.00, 99.64, '30.00000000000000000'),          // 6 %, « TTC × taux » : 99,64 au lieu de 100,00
+    $l15('Pains', 12, 'Pain gris', 53.00, 50.00, '15.00000000000000000'),               // 6 %, juste
+    $l15('Boissons', 13, 'Eau plate', 121.00, 95.59, '40.00000000000000000'),           // 21 %, « TTC × taux » : 95,59 au lieu de 100,00
+    $l15('Boissons', 14, 'Jus', 60.50, 47.80, '0.00000000000000000', 1),                // 21 %, coût inconnu
+    $l15('Divers', 15, 'Divers', 100.00, 95.00, '10.00000000000000000')];               // aucun taux ne se lit
+$eq = static fn (float $a, float $b): bool => abs($a - $b) < 0.005;
+verifie('15 : une ligne « TTC × taux » à 6 % : 106,00 € TTC = 100,00 € HT (pas 99,64 €)', $eq(rptCaHtLigne($L15[0]), 100.0) && $eq(rptCaHtLigne($L15[1]), 50.0));
+verifie('15 : à 21 % : 121,00 € TTC = 100,00 € HT (pas 95,59 €)', $eq(rptCaHtLigne($L15[2]), 100.0));
+verifie('15 : le taux du catalogue d’abord, même si la ligne en laisse lire un autre', $eq(rptCaHtLigne($L15[2], [13 => 6.0]), 121 / 1.06) && $eq(rptCaHtLigne($L15[4], [15 => 21]), 100 / 1.21));
+verifie('15 : aucun taux connu ni lu : le sales_net de TF Buddy, faute de mieux ; de même sans sales_value', $eq(rptCaHtLigne($L15[4]), 95.0) && $eq(rptCaHtLigne(['product_id' => 9, 'sales_net' => '12.50']), 12.5));
+$V15 = rptMargeDe($L15); $R15 = $V15['resume'];
+$net15 = round(array_sum(array_map(static fn ($l) => (float) $l['sales_net'], $L15)), 2);
+verifie('15 : Ventes et marge : CA HT 395,00 € (100 + 50 + 100 + 50 + 95), pas les 388,03 € de sales_net : le total ne retombe plus sur celui de TF Buddy, c’est voulu',
+    $R15['ca'] === 395.0 && $net15 === 388.03 && $R15['ca'] !== $net15, json_encode([$R15['ca'], $net15]));
+verifie('15 : le coût ne change pas (total_cost, déjà hors TVA) ; la marge et son % suivent le CA HT', $R15['cout'] === 95.0 && $R15['caConnu'] === 345.0 && $R15['marge'] === 250.0 && $R15['pct'] === 72.5 && $R15['caInconnu'] === 50.0, json_encode($R15));
+$tous15 = array_merge(...array_map(static fn ($g) => array_merge(...array_column($g['categories'], 'produits')), $V15['groupes']));
+verifie('15 : le document s’additionne : le total est la somme des lignes', $eq((float) array_sum(array_column($tous15, 'ca')), $R15['ca']) && $eq((float) array_sum(array_map(static fn ($g) => $g['tot']['ca'], $V15['groupes'])), $R15['ca']));
+$V15c = rptMargeDe($L15, [11 => 6.0, 12 => 6.0, 13 => 21.0, 14 => 21.0, 15 => 6.0]);
+verifie('15 : avec les taux du catalogue, le dernier produit aussi : 100 ÷ 1,06 = 94,34 €', $V15c['resume']['ca'] === 394.34, json_encode($V15c['resume']['ca']));
+// Le même CA HT que Vendre › Analyse (daMarge) : produit par produit, au centime.
+require_once __DIR__ . '/../src/dashboard_analyse.php';
+$tx15 = [11 => 6.0, 12 => 6.0, 13 => 21.0, 14 => 21.0, 15 => 6.0]; $meme = true;
+foreach ($L15 as $l) { $meme = $meme && $eq(round((float) daMarge(10.0, (float) $l['sales_value'], null, $tx15[$l['product_id']])[0], 2), round(rptCaHtLigne($l, $tx15), 2)); }
+verifie('15 : le même CA HT que l’Analyse (daMarge avec le taux du produit), ligne par ligne', $meme);
+$M15 = rptMatiereDe(['data' => $L15]);
+verifie('15 : Efficacité, la matière : Σ coût ÷ Σ CA HT des lignes au coût connu (95 ÷ 345, pas ÷ 340,23)', $M15 === ['net' => 395.0, 'netConnu' => 345.0, 'cout' => 95.0], json_encode($M15));
+$x15 = rptCompleter(['ca' => 440.5, 'tva' => 45.5, 'matiere' => null, 'matiereMontant' => null, 'pertesMontant' => null, 'pertes' => null], ['mat' => $M15, 'per' => null]);
+verifie('15 : Efficacité : 27,5 % de matière (27,9 % avec sales_net), 12,7 % du CA sans coût', $x15['matiere'] === 27.5 && round(95 / 340.23 * 100, 1) === 27.9 && $x15['matiereSans'] === 12.7 && $x15['matiereSource'] === 'cockpit', json_encode($x15));
+verifie('15 : la matière avec les taux du catalogue', rptMatiereDe($L15, [15 => 6.0])['netConnu'] === 344.34 && rptMatiereDe(null) === null);
+$doc15 = rptDocMarge($V15, $fiche, '2026-12-01', '2026-12-03');
+verifie('15 : le document dit la règle, et porte 395,00 € de CA HT', str_contains($doc15, 'CA hors TVA : le TTC encaissé ÷ (1 + la TVA du produit).') && str_contains($doc15, "395,00\u{00A0}€") && !str_contains($doc15, '388,03'));
+// L'écran et le document lisent le taux du catalogue (phTvaProduits), une fois par lecture.
+$GLOBALS['rep'] = ['GET /shops/3/statistics/sales/product-category-groups?date_from=2026-12-01&date_to=2026-12-03' => [200, $L15]];
+$GLOBALS['tva'] = [15 => 6.0]; $GLOBALS['tvaLus'] = [];
+$E15 = lit('marge', ['du' => '2026-12-01', 'au' => '2026-12-03']);
+verifie('15 : l’écran Ventes et marge : le catalogue lu pour ce magasin, CA HT 394,34 €', ($E15['ok'] ?? false) && $E15['resume']['ca'] === 394.34 && $GLOBALS['tvaLus'] === [3], json_encode([$E15['resume'] ?? null, $GLOBALS['tvaLus']]));
+$GLOBALS['tva'] = []; $GLOBALS['tvaLus'] = [];
+$E15 = lit('marge', ['du' => '2026-12-01', 'au' => '2026-12-03']);
+verifie('15 : sans catalogue lisible, le taux lu sur chaque ligne : 395,00 €', ($E15['ok'] ?? false) && $E15['resume']['ca'] === 395.0);
+$GLOBALS['rep'] = []; $GLOBALS['lus'] = [];
+$srcR15 = (string) file_get_contents(__DIR__ . '/../src/rapports_tfb.php');
+verifie('15 : sales_net n’est plus lu qu’en un endroit (rptCaHtLigne : le taux, et le dernier recours)', substr_count($srcR15, "\$l['sales_net']") === 3 && !str_contains($srcR15, "(float) (\$l['sales_net'] ?? 0)")
+    && str_contains($srcR15, 'rptMatiereDe($d, $taux)') && str_contains($srcR15, 'rptMargeDe($d, rptTauxTva($shop))'));
 
 echo "\nL'écran des rapports, « aujourd'hui » du dashboard, le téléphone (05/12/2026, audit complet, part 3 : B6, B7, D1, D4)\n";
 $rjs = (string) file_get_contents(__DIR__ . '/../public/dashboard/rapports.js');

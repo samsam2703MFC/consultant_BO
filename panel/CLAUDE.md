@@ -262,6 +262,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   - Le pied des pages refaites : en Gotham Light, celui des autres documents composés (`rtrPiedHtml`, décision 14,
     05/12/2026) ; les pages de TF Buddy autour gardent le leur.
   - Tests : `php panel/bin/tests_rapport_transferts.php`, `php panel/bin/tests_documents_police.php`.
+  - Ventes et marge, et la matière de l'Efficacité : le CA HT d'une ligne est son TTC ÷ (1 + la TVA du produit), pas
+    `sales_net` (`rptCaHtLigne`, décision 15, B, 05/12/2026 ; règle plus bas, « Le CA HT d'une ligne de ventes »).
   Rien ne s'écrit : le magasin ne change pas ses objectifs (consultant ou réseau). L'« Objectif du jour » reste le budget
   du cockpit. Les dates sont contrôlées au cockpit (TF Buddy ne le fait pas partout). Les objectifs demandent le compte
   du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
@@ -624,6 +626,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       puis `tfaEcrireMagasin`), sans `id_shop` dans le corps ; sans réponse : « incertain », rien n'est renvoyé.
     - **Un coût de recette incomplet** (`margin_status` COST_INCOMPLETE, `cost_unknown`) sort de la marge et du food
       cost (`apCondense` index 4, `apCoutsIncomplets`, `apTranches2(…, true)`), à l'Analyse et à la page Marketing.
+    - **Le CA HT d'une ligne de ventes** (décision 15, variante B, codée le 05/12/2026) : `sales_value` ÷ (1 + la TVA du
+      produit), jamais `sales_net` (TF Buddy l'écrit « TTC × taux » : 115 lignes réelles sur 137). Le taux : celui du
+      catalogue, sinon celui que la ligne laisse lire (6, 12, 21 %), sinon l'estimation d'avant (`tvaCaHtLigne`,
+      `tvaTauxLigne`, `shared/src/tva_ligne.php`). Le même à l'Analyse (`daTaux`, `daMarge`, `tva` par produit lu par
+      `margeDe`), à Rapports › Ventes et marge (`rptCaHtLigne`, `rptMargeDe` : le total HT n'est plus celui de l'original
+      de TF Buddy, voulu) et au % matière de l'Efficacité (`rptMatiereDe`). `total_cost` ne change pas. Les tranches
+      gardées se relisent une fois (`AP_TRANCHE_V`). La page Marketing et l'onglet Développement gardent l'estimation.
+      Tests : `php panel/bin/tests_analyse.php`, `php panel/bin/tests_rapports.php`.
     - **Prix d'un produit** : un prix sous la moitié du prix en caisse est refusé (`PXP_PLANCHER`, gardé par Sam le 05/12/2026).
     - **Compte du magasin** : un jeton qui ne dit pas son magasin est refusé comme celui d'un autre (`btqBonMagasin`,
       donc `tfaBonMagasin`) ; la connexion refuse en 409 le compte d'un autre magasin et ne garde pas sa session
