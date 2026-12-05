@@ -173,9 +173,10 @@ table.db-t{width:100%;border-collapse:collapse;font-size:12px}
 .db-bench{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:12px;padding:10px;margin-bottom:6px}
 .db-bt{background:var(--color-background-secondary);border-radius:9px;padding:9px 11px;min-width:0;min-height:112px;display:flex;flex-direction:column}
 .db-bt .k{font:400 10px var(--font-ui);letter-spacing:.07em;text-transform:uppercase;color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.db-bt .rg{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;background:var(--color-text);color:#fff;border-radius:6px;padding:2px 8px;font:400 11px var(--font-ui);margin:6px 0 4px;white-space:nowrap}
-.db-bt .rg small{font-weight:400;opacity:.75;font-size:10px}
-.db-bt .rg.top{background:var(--green)}.db-bt .rg.bas{background:var(--color-primary)}.db-bt .rg.mu{background:var(--faint)}
+/* Le rang en chiffres, l'état par la couleur du texte, sans étiquette pleine (05/12/2026, audit complet, part 1, D7). */
+.db-bt .rg{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;color:var(--ink);font:400 12px var(--font-ui);margin:6px 0 4px;white-space:nowrap}
+.db-bt .rg small{font-weight:400;color:var(--muted-2);font-size:10px}
+.db-bt .rg.top{color:var(--green)}.db-bt .rg.bas{color:var(--stop)}.db-bt .rg.mu{color:var(--muted-2)}
 .db-bt .jg{position:relative;height:18px;margin:2px 6px 4px}
 .db-bt .jg .l{position:absolute;left:0;right:0;top:8px;height:3px;border-radius:2px;background:linear-gradient(90deg,#e5b6bc,#e9e2d8 50%,#bfdcc6)}
 .db-bt .jg .pt{position:absolute;top:5px;width:9px;height:9px;border-radius:50%;background:var(--faint);border:2px solid #fff;transform:translateX(-50%)}
@@ -693,9 +694,10 @@ body:has(.pcl-tir) .mb-hd{visibility:hidden}
    (toi en couleur, les autres en gris, la médiane en trait). */
 .mb-clg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
 .mb-r .mb-cl{padding:0;min-width:0;border:none}
-.mb-cl .rg{display:inline-flex;align-items:baseline;gap:3px;background:var(--color-text);color:#fff;border-radius:6px;padding:2px 7px;font:400 12px var(--font-ui);margin:4px 0 2px;white-space:nowrap}
-.mb-cl .rg small{font-weight:400;opacity:.75;font-size:10px}
-.mb-cl .rg.top{background:var(--green)}.mb-cl .rg.bas{background:var(--color-primary)}.mb-cl .rg.mu{background:var(--faint)}
+/* Au téléphone aussi : le rang en chiffres, la couleur du texte (05/12/2026, audit complet, part 1, D7). */
+.mb-cl .rg{display:inline-flex;align-items:baseline;gap:3px;color:var(--ink);font:400 12px var(--font-ui);margin:4px 0 2px;white-space:nowrap}
+.mb-cl .rg small{font-weight:400;color:var(--muted-2);font-size:10px}
+.mb-cl .rg.top{color:var(--green)}.mb-cl .rg.bas{color:var(--stop)}.mb-cl .rg.mu{color:var(--muted-2)}
 .mb-cl .jg{position:relative;height:16px;margin:3px 7px 2px}
 .mb-cl .jg .l{position:absolute;left:0;right:0;top:7px;height:3px;border-radius:2px;background:linear-gradient(90deg,#e5b6bc,#e9e2d8 50%,#bfdcc6)}
 .mb-cl .jg .pt{position:absolute;top:4px;width:8px;height:8px;border-radius:50%;background:var(--faint);border:2px solid var(--color-bg,var(--chip));transform:translateX(-50%)}
@@ -4024,11 +4026,11 @@ body.db-vue-social{overflow:hidden}
 .op-ds .db-bt.tit{border:0}
 .op-ds .db-bt .k{font-size:10.5px;letter-spacing:.06em;color:var(--muted);white-space:normal}
 .op-ds .db-bt.tit .k{font-size:.95rem;color:var(--muted)}
-.op-ds .db-bt .rg{background:var(--chip);color:var(--ink)}
+.op-ds .db-bt .rg{color:var(--ink)}   /* sans fond teinté (05/12/2026, audit complet, part 1, D7) */
 .op-ds .db-bt .rg small{opacity:1;color:var(--muted-2)}
-.op-ds .db-bt .rg.top{background:rgba(63,122,82,.12);color:var(--green)}
-.op-ds .db-bt .rg.bas{background:var(--stop-soft);color:var(--stop)}
-.op-ds .db-bt .rg.mu{background:var(--chip);color:var(--muted-2)}
+.op-ds .db-bt .rg.top{color:var(--green)}
+.op-ds .db-bt .rg.bas{color:var(--stop)}
+.op-ds .db-bt .rg.mu{color:var(--muted-2)}
 .op-ds .db-bt .jg .l{background:var(--chip)}
 .op-ds .db-bt .jg .md{background:var(--ink)}
 .op-ds .db-bt .jg .mo{top:3px;width:13px;height:13px;background:var(--chart-real)}

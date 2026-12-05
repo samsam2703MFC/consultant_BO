@@ -2714,7 +2714,8 @@
     if (C && C.complet === false) {
       const P = (C.produits || []).map(p => `<li>${esc(p.produit)}${p.portion ? ' (' + esc(p.portion) + ')' : ''}${p.lignes != null ? ' · ' + p.lignes + ' ligne' + (p.lignes > 1 ? 's' : '') : ''} : ${esc((p.raisons || []).join(' ; '))}</li>`).join('');
       const nb = C.manquantes != null && C.lignes != null ? ` : ${C.manquantes} ligne${C.manquantes > 1 ? 's' : ''} sur ${C.lignes} sans coût connu` : '';
-      cout = `<div style="margin-top:6px;color:var(--color-primary)">Coût matière incomplet${nb}.</div>`
+      // Un manque se dit en or, pas dans la couleur de la marque (05/12/2026, audit complet, part 1, D6).
+      cout = `<div style="margin-top:6px;color:var(--prize-ink)">Coût matière incomplet${nb}.</div>`
         + (P ? `<details style="margin-top:4px"><summary class="db-mini" style="cursor:pointer">Pourquoi</summary><ul class="db-mini" style="margin:6px 0 0 18px;padding:0">${P}${C.plus ? `<li>et ${C.plus} autre${C.plus > 1 ? 's' : ''}</li>` : ''}</ul></details>` : '');
     }
     // La première et la dernière vente de chaque vendeur (04/12/2026, lot 4, audit A confort 26) : une ligne, en gris.
@@ -7256,7 +7257,8 @@
       if (!L.length && s) { L = s.split(/,\s*(?=[0-9]\.[1-9]\.\d{2}|[A-Z]{2,5}-)/).map(x => x.trim()).filter(Boolean); }
       (L.length ? [...new Set(L)] : ['']).forEach(n => { (G[n] = G[n] || []).push(t); });
     });
-    const hNow = S.date === AUJ ? new Date().toTimeString().slice(0, 5) : null;
+    // L'heure de Bruxelles, pas celle du poste (05/12/2026, audit complet, part 1, A8).
+    const mNow = opMaintenant(), hNow = mNow == null ? null : opHM(mNow);
     const rang = c => !c.code ? 2 : (/^\d/.test(c.code) ? 0 : 1);
     return Object.keys(G).map(nom => {
       const L = G[nom], c = tjCode(nom), cl = conn.find(x => x.nom === nom);
@@ -7500,13 +7502,13 @@
     h += tjGuide(CL);
     h += tjRecherche(niveaux);
     if (!T.length) { return h + `<div class="db-card"><div class="db-mini" style="padding:16px">Aucune tâche obligatoire pour ce jour.</div></div>`; }
-    const n = { pas: CL.filter(c => c.etat === 'pas').length, partie: CL.filter(c => c.etat === 'partie').length, faite: CL.filter(c => c.etat === 'faite').length };
+    const n = { pas: CL.filter(c => c.etat === 'pas').length, partie: CL.filter(c => c.etat === 'partie').length, faite: CL.filter(c => c.etat === 'faite').length, avenir: CL.filter(c => c.etat === 'avenir').length };
     const F = S.tjF === 'tout' ? CL : CL.filter(c => c.etat === S.tjF);
     const filtre = (v, lib, cls) => `<button type="button" class="tj-f ${cls}${S.tjF === v ? ' on' : ''}" data-tjf="${v}">${lib}</button>`;
     const X = {}; (cqListe() || []).forEach(x => { X[String(x.taskId)] = x; });
     const P = S.aux[cleCQ()];
     h += `<div class="db-card"><div class="ct"><span class="db-lab">Les checklists du jour</span><span class="db-mini">dans l’ordre des codes · ${CL.length} checklist${CL.length > 1 ? 's' : ''} · ${T.length} tâches obligatoires${P ? '' : (S.err[cleCQ()] ? ' · photos : ' + esc(S.err[cleCQ()]) : ' · lecture des photos…')}</span>
-        <span class="tj-filtres">${filtre('tout', 'Toutes ' + CL.length, 'mu')}${filtre('pas', (S.date === AUJ ? 'Pas commencées ' : 'Pas faites ') + n.pas, 'ko')}${filtre('partie', 'En partie ' + n.partie, 'wa')}${filtre('faite', 'Faites ' + n.faite, 'ok')}</span>
+        <span class="tj-filtres">${filtre('tout', 'Toutes ' + CL.length, 'mu')}${filtre('pas', (S.date === AUJ ? 'Pas commencées ' : 'Pas faites ') + n.pas, 'ko')}${filtre('partie', 'En partie ' + n.partie, 'wa')}${filtre('faite', 'Faites ' + n.faite, 'ok')}${n.avenir || S.tjF === 'avenir' ? filtre('avenir', 'À venir ' + n.avenir, 'mu') : ''}</span>
         <button type="button" class="db-btn" data-tjtout="${F.every(c => S.tjOuv[c.cle]) ? '0' : '1'}">${F.length && F.every(c => S.tjOuv[c.cle]) ? 'Tout replier' : 'Tout déplier'}</button></div>
       ${F.length ? F.map(c => tjLigne(c, X, niveaux)).join('') : '<div class="db-mini" style="padding:14px 16px">Aucune checklist dans ce filtre.</div>'}</div>`;
     return h;
@@ -7555,7 +7557,8 @@
     if (L.revue && L.revue.statut === 'cloturee') { return 'faite'; }
     if (L.revue) { return 'encours'; }
     if (S.date < AUJ) { return 'pasfaite'; }
-    return S.date === AUJ && new Date().toTimeString().slice(0, 5) >= (L.heure || '18:00') ? 'afaire' : '';
+    const m = opMaintenant();   // l'heure de Bruxelles, pas celle du poste (05/12/2026, audit complet, part 1, A8)
+    return m != null && opHM(m) >= (L.heure || '18:00') ? 'afaire' : '';
   }
   /** Le logo de la revue du soir (maquette L2, 08/11/2026) : la planchette qu'on passe en revue, une petite lune au coin.
    * `c` : la lune, `d` : le trait ; sur fond sombre, la lune dorée et le trait blanc. */
@@ -7629,7 +7632,7 @@
         : !C.taches ? 'aucune tâche obligatoire n’était prévue'
         : pf ? `<b class="ko">${pl(pf, 'tâche obligatoire', 'tâches obligatoires')} pas faite${pf > 1 ? 's' : ''}</b> sur ${C.taches}`
         : `<b class="ok">les ${C.taches} tâches obligatoires sont faites</b>`;
-      return `<div class="rv-bul">Bonsoir${R.par ? ' ' + esc(R.par.split(' ')[0]) : ''} 👋<br>Aujourd’hui, ${jour}. On passe en revue ${n ? `<b>${n} checklist${n > 1 ? 's' : ''} pas finie${n > 1 ? 's' : ''}</b> et ` : ''}<b>${g} point${g > 1 ? 's' : ''} de gestion</b>. Environ ${Math.max(1, Math.round((n + g) / 5))} minute${n + g > 7 ? 's' : ''}.</div>
+      return `<div class="rv-bul">Bonsoir${R.par ? ' ' + esc(R.par.split(' ')[0]) : ''}<br>Aujourd’hui, ${jour}. On passe en revue ${n ? `<b>${n} checklist${n > 1 ? 's' : ''} pas finie${n > 1 ? 's' : ''}</b> et ` : ''}<b>${g} point${g > 1 ? 's' : ''} de gestion</b>. Environ ${Math.max(1, Math.round((n + g) / 5))} minute${n + g > 7 ? 's' : ''}.</div>
         ${n ? `<div class="rv-cards">${C.liste.slice(0, 6).map(c => { const m = c.total - c.faites; return `<div class="rv-mini">${rvPill(c)}<span>${esc(c.titre)}</span><b>${m} pas faite${m > 1 ? 's' : ''}</b></div>`; }).join('')}${n > 6 ? `<div class="rv-n">+ ${n - 6} autre${n - 6 > 1 ? 's' : ''}…</div>` : ''}</div>` : ''}
         <div class="rv-q">Qui fait la revue ?</div><div class="rv-rep">${qui.map(q => `<button type="button" class="rv-chip${q === R.par ? ' on' : ''}" data-rvpar="${esc(q)}">${esc(q)}</button>`).join('')}<button type="button" class="rv-chip plus" data-rvautre="1">Autre…</button></div>${autre}
         <div class="rv-pied"><button type="button" class="rv-b p" data-rvsuivant="1">${deja ? 'Reprendre · ' + deja + ' réponse' + (deja > 1 ? 's déjà données' : ' déjà donnée') : 'Commencer'}</button><button type="button" class="rv-b" data-rvfermer="1">Plus tard</button></div>`;
@@ -7705,9 +7708,11 @@
     const R = S.rv, retour = R.D && R.i > 0 && R.etapes[R.i].k !== 'fin';
     const corps = R.charge ? '<div class="rv-bul">Je regarde la journée : les tâches, les invendus, le stock, les commandes…</div><div class="rv-att"><i></i><i></i><i></i></div>'
       : R.err ? `<div class="rv-err">La revue n’a pas pu être lue : ${esc(R.err)}</div><div class="rv-pied"><button type="button" class="rv-b" data-rvfermer="1">Fermer</button></div>` : rvEcran();
+    // Une réponse refusée se dit sous l'étape en cours, dès le refus ; l'étape « demain » le dit déjà (05/12/2026, audit complet, part 1, B6).
+    const errEtape = !R.charge && !R.err && R.errEnr && R.etapes && R.etapes[R.i] && R.etapes[R.i].k !== 'demain' ? `<div class="rv-err">Pas enregistrée : ${esc(R.errEnr)}</div>` : '';
     o.innerHTML = `<div class="rv-fond" data-rvfond="1"><div class="rv-tel" role="dialog" aria-label="Revue du soir">
       <div class="rv-hd">${retour ? '<button type="button" class="rv-x" data-rvprec="1" aria-label="précédent">‹</button>' : '<span class="rv-x"></span>'}<div><b>${rvLogo('#8D1D2C', '#2b2622')}Revue du soir</b><span>${esc(nomShop())} · ${esc(rvJour())}</span></div><button type="button" class="rv-x" data-rvfermer="1" aria-label="fermer">✕</button></div>
-      <div class="rv-sc">${corps}</div></div></div>`;
+      <div class="rv-sc">${corps}${errEtape}</div></div></div>`;
     const sc = o.querySelector('.rv-sc'); if (sc && R.basBas) { sc.scrollTop = sc.scrollHeight; R.basBas = false; }
   }
   function rvAller(n) { const R = S.rv; R.i = Math.max(0, Math.min(R.etapes.length - 1, R.i + n)); R.autre = null; R.com = null; R.voir = false; rvRendre(); const sc = document.querySelector('#rv .rv-sc'); if (sc) { sc.scrollTop = 0; } }

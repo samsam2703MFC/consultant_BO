@@ -1,6 +1,7 @@
 #!/usr/bin/env php
 <?php
 declare(strict_types=1);
+ob_start(); // http_response_code() de la note du jour, sans en-têtes déjà partis (05/12/2026, audit complet, part 1, B7)
 
 /**
  * Tests des temps morts — sans base, sans réseau.
@@ -15,14 +16,18 @@ declare(strict_types=1);
 final class Db
 {
     public static function rows(string $sql, array $a = []): array { return []; }
-    public static function row(string $sql, array $a = []): ?array { return null; }
-    public static function exec(string $sql, array $a = []): void {}
+    // Le magasin 3 existe (ceo_shop) ; les écritures sont gardées pour la note du jour (05/12/2026, audit complet, part 1, B7).
+    public static function row(string $sql, array $a = []): ?array { return str_contains($sql, 'ceo_shop') && ($a[0] ?? null) === '3' ? ['id' => '3'] : null; }
+    public static function exec(string $sql, array $a = []): void { $GLOBALS['ecrits'][] = [trim(strtok($sql, ' ')), $a]; }
 }
 function setting(string $k, mixed $d = null): mixed { return $d; }
 function svGrave(string $k, array $v): void {}
 function analyseListe($r): array { return is_array($r) && array_is_list($r) ? $r : (is_array($r['data'] ?? null) ? $r['data'] : []); }
 
 require __DIR__ . '/../src/temps_morts.php';
+require __DIR__ . '/../src/notes_jour.php';
+$CORPS = [];
+function body(): array { return $GLOBALS['CORPS']; }
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -92,6 +97,15 @@ verifie('aucune journée : zéro jour', tmMoyenne([null]) === ['jours' => 0]);
 
 echo "Le magasin\n";
 verifie('un magasin inconnu ne passe pas', tmMagasinExiste(99999) === false);
+
+echo "La note du jour : un magasin connu seulement (05/12/2026, audit complet, part 1, B7)\n";
+$note = static function (array $b): array { $GLOBALS['CORPS'] = $b; $GLOBALS['ecrits'] = []; http_response_code(200); $r = wr_note_jour(); return [$r, http_response_code(), array_values(array_filter($GLOBALS['ecrits'], static fn ($e) => $e[0] !== 'CREATE'))]; };
+[$r, $code, $e] = $note(['shop' => '999', 'jour' => '2026-12-05', 'texte' => 'x']);
+verifie('note pour le magasin 999 : 404, rien n’est écrit', $code === 404 && ($r['error'] ?? '') === 'magasin inconnu' && $e === [], json_encode([$code, $r, $e]));
+[$r, $code, $e] = $note(['shop' => 'abc', 'jour' => '2026-12-05', 'texte' => 'x']);
+verifie('note pour le magasin « abc » : 404, rien n’est écrit', $code === 404 && $e === [], json_encode([$code, $r, $e]));
+[$r, $code, $e] = $note(['shop' => '3', 'jour' => '2026-12-05', 'texte' => 'Essai fictif']);
+verifie('note pour le magasin 3 : écrite', $code === 200 && !empty($r['ok']) && ($e[0][0] ?? '') === 'INSERT' && $e[0][1][0] === '3', json_encode([$code, $r, $e]));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

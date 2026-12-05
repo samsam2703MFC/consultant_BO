@@ -109,5 +109,11 @@ verifie('ni la facultative ni la cochée sans photo non demandée', !in_array('F
 verifie('manquent : les mêmes noms, pour un écran d’avant', $C['liste'][0]['manquent'] === array_column($L, 'tache'));
 verifie('toutes : Ouverture 2/5, Fermeture 1/1', array_map(fn ($c) => [$c['nom'], $c['faites'], $c['total']], $C['toutes']) === [['1.1.01 · Ouverture', 2, 5], ['4.1.01 · Fermeture', 1, 1]]);
 
+echo "Le code de la page (05/12/2026, audit complet, part 1)\n";
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+verifie('B6 : une réponse refusée se dit sous l’étape en cours', str_contains($js, '<div class="rv-sc">${corps}${errEtape}</div>') && str_contains($js, "R.etapes[R.i].k !== 'demain' ? `<div class=\"rv-err\">Pas enregistrée : "));
+verifie('D5 : pas d’émoji dans le mot d’accueil', !str_contains($js, "\u{1F44B}"));
+verifie('A8 : l’étape selon l’heure de Bruxelles', str_contains($js, "const m = opMaintenant();   // l'heure de Bruxelles") && str_contains($js, "return m != null && opHM(m) >= (L.heure || '18:00') ? 'afaire' : '';") && !str_contains($js, "new Date().toTimeString().slice(0, 5) >= (L.heure"));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko ? 1 : 0);
