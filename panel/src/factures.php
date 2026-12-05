@@ -1009,13 +1009,76 @@ function facDocGroupes(array $o): array
 }
 
 /**
- * Les lignes de la facture telle qu'elle a été émise (avant ses notes de crédit) : [[nom, q, pu, tva, total], …]. Une ligne
- * corrigée reprend sa quantité d'origine ; son total suit (la remise est proportionnelle à la quantité).
+ * Les lignes de la facture telle que TF Buddy l'a émise, quand il les donne avec elle (`include=products` :
+ * `grouped_products`, sinon `products`, une ligne par ticket, regroupées ici par `group_key`) :
+ * [clé => {cle, idp, nom, portion, q, pu, tva, total}]. [] s'il ne les donne pas, ou si une ligne n'a pas son produit,
+ * sa quantité, son prix ou son taux : la pièce se compose alors comme avant (une note de prix part en original).
+ * Décision 11 de l'audit complet (05/12/2026, variante A) ; la forme réelle de ces lignes n'a pas été vue.
+ */
+function facDocOrigine(array $o): array
+{
+    $G = is_array($o['grouped_products'] ?? null) && $o['grouped_products'] !== [] ? $o['grouped_products'] : (array) ($o['products'] ?? []);
+    $O = [];
+    foreach ($G as $p) {
+        if (!is_array($p)) { continue; }
+        if (!isset($p['quantity'], $p['unit_gross_price'], $p['item_tax_perc']) || !is_numeric($p['quantity']) || !is_numeric($p['unit_gross_price'])
+            || !is_numeric($p['item_tax_perc']) || ((int) ($p['id_product'] ?? 0) <= 0 && pclTexte($p['group_key'] ?? '') === '')) { return []; }
+        $pu = round((float) ($p['unit_gross_price'] ?? 0), 2); $tva = round((float) ($p['item_tax_perc'] ?? 0), 2);
+        $idp = (int) ($p['id_product'] ?? 0);
+        $k = pclTexte($p['group_key'] ?? '') ?: $idp . '|' . number_format($pu, 2, '.', '') . '|' . $tva;
+        $q = (float) ($p['quantity'] ?? 0);
+        $t = isset($p['total_gross_value_after_discount']) ? (float) $p['total_gross_value_after_discount'] : $pu * $q - (float) ($p['item_discount_value'] ?? 0);
+        $O[$k] ??= ['cle' => $k, 'idp' => $idp, 'nom' => pclTexte($p['product_name'] ?? ''), 'portion' => pclTexte($p['product_portion_label'] ?? ''), 'q' => 0.0, 'pu' => $pu, 'tva' => $tva, 'total' => 0.0];
+        $O[$k]['q'] += $q; $O[$k]['total'] += $t;
+    }
+    return $O;
+}
+
+/**
+ * Les lignes de la facture telle qu'elle a été émise (avant ses notes de crédit) et ce qu'elles sont devenues :
+ * [[nom, portion, q, pu, tva, total, qa, puApres, totalApres], …].
+ * Décision 11 de l'audit complet (05/12/2026) : quand TF Buddy donne les lignes d'origine (facDocOrigine), chaque ligne d'après corrections
+ * retrouve la sienne, par sa clé, sinon par son produit (portion et TVA) s'il n'en reste qu'une de part et d'autre (le
+ * panel refait la clé `id|prix|tva` d'une ligne dont le prix change) ; une ligne d'origine sans suite est retirée (qa 0),
+ * une ligne sans origine est ajoutée par la note (q 0). Le prix, la remise et le total d'origine sont alors ceux de TF
+ * Buddy. Sans lignes d'origine : comme avant, la quantité d'origine et un total qui la suit (une note qui change un prix
+ * ne se recompose pas, le garde-fou sert l'original).
  */
 function facDocLignesEmises(array $o): array
 {
+    $A = facDocGroupes($o);
+    $O = is_array($o['after_corrections']['grouped_products'] ?? null) ? facDocOrigine($o) : [];
+    if ($O !== []) {
+        $prod = static fn (array $x): string => $x['idp'] . '|' . $x['portion'] . '|' . $x['tva'];
+        $apres = []; $libres = [];
+        foreach ($A as $p) {
+            $x = ['idp' => (int) ($p['id_product'] ?? 0), 'nom' => pclTexte($p['product_name'] ?? ''), 'portion' => pclTexte($p['product_portion_label'] ?? ''),
+                'qa' => (float) ($p['quantity_after_corrections'] ?? $p['quantity'] ?? 0), 'puApres' => round((float) ($p['unit_gross_price'] ?? 0), 2), 'tva' => round((float) ($p['item_tax_perc'] ?? 0), 2)];
+            $x['totalApres'] = (float) ($p['total_gross_value_after_discount'] ?? $x['puApres'] * $x['qa']);
+            $k = pclTexte($p['group_key'] ?? '');
+            if ($k !== '' && isset($O[$k]) && !isset($apres[$k])) { $apres[$k] = $x; } else { $libres[] = $x; }
+        }
+        // Les lignes dont la clé a changé : une seule ligne d'origine libre et une seule ligne d'après pour ce produit.
+        $restes = array_diff_key($O, $apres);
+        foreach ($libres as $i => $x) {
+            $c = array_keys(array_filter($restes, static fn ($y) => $prod($y) === $prod($x)));
+            $m = array_filter($libres, static fn ($y) => $prod($y) === $prod($x));
+            if (count($c) === 1 && count($m) === 1) { $apres[$c[0]] = $x; unset($restes[$c[0]], $libres[$i]); }
+        }
+        $L = [];
+        foreach ($O as $k => $y) {
+            $x = $apres[$k] ?? ['qa' => 0.0, 'puApres' => $y['pu'], 'totalApres' => 0.0];
+            $L[] = ['nom' => $y['nom'], 'portion' => $y['portion'], 'q' => round($y['q'], 3), 'qa' => round($x['qa'], 3), 'pu' => $y['pu'], 'puApres' => $x['puApres'],
+                'tva' => $y['tva'], 'total' => round($y['total'], 2), 'totalApres' => round($x['totalApres'], 2)];
+        }
+        foreach ($libres as $x) {
+            $L[] = ['nom' => $x['nom'], 'portion' => $x['portion'], 'q' => 0.0, 'qa' => round($x['qa'], 3), 'pu' => $x['puApres'], 'puApres' => $x['puApres'],
+                'tva' => $x['tva'], 'total' => 0.0, 'totalApres' => round($x['totalApres'], 2)];
+        }
+        return $L;
+    }
     $L = [];
-    foreach (facDocGroupes($o) as $p) {
+    foreach ($A as $p) {
         $qa = (float) ($p['quantity_after_corrections'] ?? $p['quantity'] ?? 0);
         $qo = isset($p['quantity_original']) ? (float) $p['quantity_original'] : (float) ($p['quantity'] ?? $qa);
         $pu = round((float) ($p['unit_gross_price'] ?? 0), 2);
@@ -1024,7 +1087,7 @@ function facDocLignesEmises(array $o): array
         elseif ($qa > 1e-9) { $t = $ta * $qo / $qa; }
         else { $t = $pu * $qo - (float) ($p['item_discount_value'] ?? 0); }
         $por = pclTexte($p['product_portion_label'] ?? '');
-        $L[] = ['nom' => pclTexte($p['product_name'] ?? ''), 'portion' => $por, 'q' => round($qo, 3), 'qa' => round($qa, 3), 'pu' => $pu,
+        $L[] = ['nom' => pclTexte($p['product_name'] ?? ''), 'portion' => $por, 'q' => round($qo, 3), 'qa' => round($qa, 3), 'pu' => $pu, 'puApres' => $pu,
             'tva' => round((float) ($p['item_tax_perc'] ?? 0), 2), 'total' => round($t, 2), 'totalApres' => round($ta, 2)];
     }
     return $L;
@@ -1179,6 +1242,41 @@ function facDocTable(array $L, string $lang, string $cleQ = 'q', string $cleT = 
 }
 
 /**
+ * Le tableau d'une note de crédit (décision 11 de l'audit complet, 05/12/2026, variante A : les colonnes de la facture) :
+ * une ligne par écart de total, et dessous, en gris, ce qui change (« Qté : de 12 à 10 », « Prix TTC : de 6,20 € à
+ * 5,70 € », « Remise : de 0,00 € à 4,08 € » ; la remise ne se dit que si son taux change). La ligne se recompte quand
+ * elle le peut : quantité retirée × prix (comme avant), ou quantité × baisse du prix ; sinon « — » et l'écart seul.
+ */
+function facDocTableAvoir(array $L, string $lang): string
+{
+    $T = dmT($lang);
+    $pct = static fn (float $t): string => dmPct($t, abs($t - round($t)) < 1e-9 ? 0 : 1);
+    $R = [];
+    foreach ($L as $l) {
+        $brutO = $l['pu'] * $l['q']; $brutA = $l['puApres'] * $l['qa'];
+        $remO = round($brutO - $l['total'], 2); $remA = round($brutA - $l['totalApres'], 2);
+        $qCh = abs($l['dq']) > 0.0005;
+        $pCh = $l['qa'] > 0 && abs($l['pu'] - $l['puApres']) > 0.004;
+        // La remise change si son taux change (une remise qui suit la quantité ou le prix ne se dit pas).
+        $rCh = $l['qa'] > 0 && $brutO > 0 && $brutA > 0 && abs($remO / $brutO - $remA / $brutA) > 0.0005;
+        $s = array_filter([$l['portion'] ?? '',
+            $qCh ? $T['qte'] . $T['dp'] . sprintf($T['deA'], dmQ($l['q']), dmQ($l['qa'])) : '',
+            $pCh ? $T['prix'] . $T['dp'] . sprintf($T['deA'], dmEur($l['pu']), dmEur($l['puApres'])) : '',
+            $rCh ? $T['remise'] . $T['dp'] . sprintf($T['deA'], dmEur($remO), dmEur($remA)) : '']);
+        $nom = ['t' => $l['nom'], 's' => implode(' · ', $s)];
+        $q = null; $pu = null;
+        if ($qCh && !$pCh && !$rCh) { $q = $l['dq']; $pu = $l['pu']; }                        // la quantité retirée, à son prix
+        elseif ($pCh && !$qCh && !$rCh) { $q = $l['q']; $pu = round($l['pu'] - $l['puApres'], 2); }   // la baisse du prix, sur la quantité
+        if ($q === null || $pu <= 0) { $R[] = [$nom, '—', '—', '—', '—', $pct($l['tva']), dmEur($l['dt'])]; continue; }
+        $rem = round($pu * $q - $l['dt'], 2);
+        $pc = $pu * $q > 0 ? round($rem / ($pu * $q) * 100, 1) : null;
+        $R[] = [$nom, dmQ($q), dmEur($pu / (1 + $l['tva'] / 100)), dmEur($pu),
+            $rem > 0.004 ? ['t' => dmEur($rem), 's' => $pc !== null ? dmPct($pc, abs($pc - round($pc)) < 1e-9 ? 0 : 1) : ''] : '—', $pct($l['tva']), dmEur($l['dt'])];
+    }
+    return dmTable([[$T['designation'], '', null], [$T['qte'], 'num', 14], [$T['puHt'], 'num', 20], [$T['pu'], 'num', 20], [$T['remise'], 'num', 20], [$T['tva'], 'num', 13], [$T['total'], 'num', 24]], $R, $T['aucun']);
+}
+
+/**
  * Les lignes de totaux : HT ($ht : celui de TF Buddy, sinon la somme des bases), la TVA de chaque taux avec sa base HT
  * (« TVA 6 % sur 96,70 € » : la mention légale, absente jusqu'au 04/12/2026, part 2, « Différent » 2), puis la ligne due.
  */
@@ -1203,7 +1301,8 @@ function facDocFacture(array $o, array $m, string $lang, array $tickets = []): ?
 {
     $T = dmT($lang);
     $m = facDocEmetteur($o, $m);
-    $L = facDocLignesEmises($o);
+    // Une ligne ajoutée par une note de crédit n'est pas de la facture émise (décision 11).
+    $L = array_values(array_filter(facDocLignesEmises($o), static fn ($l) => $l['q'] > 0 || abs($l['total']) > 0.004));
     $valeur = round((float) ($o['invoice_value'] ?? $o['total_gross'] ?? 0), 2);
     if (!facDocComplet($m, $o) || $L === [] || abs(array_sum(array_column($L, 'total')) - $valeur) > 0.02) { return null; }
     $num = pclTexte($o['invoice_number'] ?? $o['document_number'] ?? '');
@@ -1255,12 +1354,18 @@ function facDocAvoir(array $o, int $idc, array $m, string $lang): ?array
     if (!facDocComplet($m, $o)) { return null; }
     // Ce que la note retire (04/12/2026) : son `total_gross` est le total de la facture après elle (facAvoirCredite).
     $montant = facAvoirCredite($c, round((float) ($o['invoice_value'] ?? $o['total_gross'] ?? 0), 2));
+    // Décision 11 (05/12/2026, variante A) : une ligne par écart de total (quantité, prix ou remise). Une ligne que la
+    // note fait monter (ajoutée, quantité ou total plus haut) : pas de signe négatif isolé dans un composé (§13.4),
+    // l'original est servi.
     $L = [];
     foreach (facDocLignesEmises($o) as $l) {
-        $dq = round($l['q'] - $l['qa'], 3);
-        if ($dq <= 0) { continue; }
-        $L[] = $l + ['dq' => $dq, 'dt' => round($l['total'] - $l['totalApres'], 2)];
+        $dq = round($l['q'] - $l['qa'], 3); $dt = round($l['total'] - $l['totalApres'], 2);
+        if (abs($dq) < 0.0005 && abs($dt) < 0.005) { continue; }
+        if ($dt < 0.005) { return null; }
+        $L[] = $l + ['dq' => $dq, 'dt' => $dt];
     }
+    // Le garde-fou, inchangé : les écarts des lignes (la facture avant et après) retombent sur le montant de la note (la
+    // somme de ses propres lignes dans TF Buddy), à 2 cents près ; sinon l'original.
     if ($L === [] || $montant <= 0 || abs(array_sum(array_column($L, 'dt')) - $montant) > 0.02) { return null; }
     $num = pclTexte($c['correction_number'] ?? $c['invoice_number'] ?? $c['document_number'] ?? '');
     if ($num === '') { return null; }
@@ -1272,7 +1377,7 @@ function facDocAvoir(array $o, int $idc, array $m, string $lang): ?array
     $parTaux = $tfb ?? facDocTvaParTaux($L, 'dt');
     $corps = dmParties(dmEmetteur($m, $lang), facDocClient($o, $lang))
         . dmRefs([[$T['note'], $num], [$T['date'], dmDate($c['invoiced_date'] ?? null)], [$T['facture'], $numF], [$T['dateFacture'], dmDate($o['invoiced_date'] ?? null)]])   // D3 : « Invoice date »
-        . facDocTable($L, $lang, 'dq', 'dt')
+        . facDocTableAvoir($L, $lang)
         . dmTotaux(facDocTotaux($parTaux, $montant, $T['total'] . ' ' . $T['aDeduire'], $lang));
     // B9 (05/12/2026, audit complet, part 4) : le motif sous « Motif » ; « Référence » est le champ de l'acheteur sur la facture.
     if ($motif !== '') { $corps .= dmEncadre($T['note'], [[$T['motif'], $motif]]); }

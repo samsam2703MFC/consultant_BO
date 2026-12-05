@@ -371,7 +371,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   sous son nom, Imprimer, Original TF Buddy, Fermer ; au téléphone le fichier directement ; le CSV se télécharge).
   Tests : `php panel/bin/tests_documents.php`. **Le nom de l'original** (05/12/2026, décision 12 de l'audit complet, Sam :
   « retire TF Buddy des noms de fichier ») : celui du composé, sans suffixe (`pdtNomFichier`, `ptfNomListe`) ; un original
-  sans composé (allergènes, fiches, liste des prix IT, PL ou générale, rapports de TF Buddy) garde le sien. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
+  sans composé (allergènes, fiches, liste des prix IT, PL ou générale, rapports de TF Buddy) garde le sien. **La note de
+  crédit d'un prix** (décision 11, variante A) : une ligne par écart de total, ce qui change en gris dessous
+  (`facDocTableAvoir`), depuis les lignes émises (`facDocOrigine`) ; sans elles, ou si les écarts ne retombent pas sur
+  la note, l'original. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
   `docs/maquettes/documents-graisse`) : en ligne, tout sortait en Gotham-Black (la « Gotham » du moteur des PDF, dont le
   fichier Regular, prise par wkhtmltopdf pour le texte, et le gras fait par-dessus). Le gabarit a sa famille, `GothamDoc` :
   le texte en 200 (Light), les accents en 500 (Medium), jamais d'autre graisse. Test du PDF lui-même avec le wkhtmltopdf du
