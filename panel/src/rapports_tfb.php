@@ -57,6 +57,19 @@ require_once __DIR__ . '/rapport_transferts.php';   // les pages « Document de 
  *   - 11. Le mode de remboursement en français (RPT_REMBOURSEMENTS), pas le code brut (« CASH »).
  *   - 12. Efficacité : les pertes du total inconnues (null) quand TF Buddy ne les donne pour aucun mois, pas 0 %.
  *
+ * Les données manquantes de l'Efficacité (05/12/2026, Sam : « fix all the missing datas », puis ses choix du même jour ;
+ * maquette `docs/maquettes/demandes-2026-12-05/efficacite`) : quand le résumé mensuel de TF Buddy rend null (coût de
+ * recette incomplet : Halle, toute l'année 2026), le cockpit lit, pour ces mois seulement, en parallèle, à chaque ouverture
+ * (rien n'est gardé au cockpit) :
+ *   - la matière : Σ `total_cost` ÷ Σ `sales_net` des lignes au coût connu de `statistics/sales/product-category-groups`
+ *     (ni `cost_unknown`, ni COST_INCOMPLETE), et la part du CA hors TVA sans coût (`matiereSans`) ;
+ *   - les pertes : le coût de recette jeté de `products/waste` (`period_summary.total_recipe_waste_gross`, TTC, et rien
+ *     d'autre : la réponse porte la fiche du magasin et ses secrets), en part du CA TTC comme le personnel ; « rien
+ *     déclaré » à 0.
+ * Le résultat reste celui de TF Buddy : « — » tant qu'il ne le donne pas (Sam : pas de résultat estimé par le cockpit).
+ * Un mois sans vente est « pas de ventes » (ses frais fixes ne font pas un « −20 000 € ») ; `n1Ventes` dit si la période
+ * d'un an plus tôt a des ventes.
+ *
  * Routes (relayées par shared/public/api/index.php) : GET /dashboard/rapports/{jour, mois, objectifs, reseau,
  * efficacite, marge} et GET /dashboard/rapports/document?type=… (fichier, puis exit).
  */
@@ -427,9 +440,95 @@ function rptMoisVentes(array $r): ?array
         'webLivraison' => ['n' => (int) ($r['webshop_delivery_count'] ?? 0), 'ca' => rptM($r['webshop_delivery_sales'] ?? null) ?? 0.0],
         // Le coût matière inconnu (une recette sans coût) : null, comme au panel (« — »), et la marge avec lui.
         'matiere' => ($r['material_cost'] ?? null) === null ? null : rptM($r['material_cost_share'] ?? null),
+        'matiereMontant' => ($r['material_cost'] ?? null) === null ? null : rptM($r['material_cost']),
         'personnel' => rptM($r['employee_cost_share'] ?? null), 'frais' => rptM($r['shop_cost_share'] ?? null),
+        'personnelMontant' => rptM($r['employee_cost'] ?? null),
         'pertes' => rptM($r['waste_cost_share'] ?? null), 'pertesMontant' => rptM($r['waste_cost'] ?? null),
         'net' => rptM($r['net_income'] ?? null), 'marge' => rptM($r['profit_margin'] ?? null)];
+}
+
+/**
+ * Une réponse de `statistics/sales/product-category-groups` (une ligne par produit) → {net, netConnu, cout} : le CA hors
+ * TVA de toutes les lignes, celui des lignes au coût connu et leur coût matière ; null si ce n'est pas une réponse.
+ */
+function rptMatiereDe($d): ?array
+{
+    if (!is_array($d)) { return null; }
+    $net = 0.0; $netConnu = 0.0; $cout = 0.0;
+    foreach (achListe($d) as $l) {
+        $n = is_numeric($l['sales_net'] ?? null) ? (float) $l['sales_net'] : 0.0;
+        $net += $n;
+        $incomplet = !empty($l['cost_unknown']) || strtoupper(pclTexte($l['margin_status'] ?? '')) === 'COST_INCOMPLETE' || !is_numeric($l['total_cost'] ?? null);
+        if (!$incomplet) { $netConnu += $n; $cout += (float) $l['total_cost']; }
+    }
+    return ['net' => round($net, 2), 'netConnu' => round($netConnu, 2), 'cout' => round($cout, 2)];
+}
+
+/**
+ * Une réponse de `products/waste` → {brut} : le coût de recette jeté (TTC) de la période, `period_summary.total_recipe_waste_gross`
+ * et lui seul ; null s'il n'y est pas. TF Buddy y joint la fiche du magasin (mot de passe de la boîte, IBAN) : rien d'autre
+ * n'en sort.
+ */
+function rptPertesDe($d): ?array
+{
+    $o = achObjet($d);
+    $S = is_array($o['period_summary'] ?? null) ? $o['period_summary'] : null;
+    return $S !== null && is_numeric($S['total_recipe_waste_gross'] ?? null) ? ['brut' => round((float) $S['total_recipe_waste_gross'], 2)] : null;
+}
+
+/** Le premier et le dernier jour lus d'un mois (aujourd'hui pour le mois en cours). */
+function rptBornesMois(string $m): array
+{
+    $fin = (new DateTimeImmutable($m . '-01'))->format('Y-m-t');
+    return [$m . '-01', min($fin, rptAujourdhui())];
+}
+
+/**
+ * Ce que le résumé mensuel ne donne pas, lu dans TF Buddy en parallèle à chaque ouverture (rien n'est gardé au cockpit) :
+ * $besoins mois → [matière ?, pertes ?] ; rend mois → {mat: rptMatiereDe|null, per: rptPertesDe|null}.
+ */
+function rptComplements(int $shop, array $besoins): array
+{
+    $out = []; $chemins = [];
+    foreach ($besoins as $m => [$mat, $per]) {
+        $out[$m] = ['mat' => null, 'per' => null];
+        $q = http_build_query(array_combine(['date_from', 'date_to'], rptBornesMois($m)));
+        if ($mat) { $chemins['m|' . $m] = '/shops/' . $shop . '/statistics/sales/product-category-groups?' . $q; }
+        if ($per) { $chemins['p|' . $m] = '/shops/' . $shop . '/products/waste?' . $q; }
+    }
+    if ($chemins === []) { return $out; }
+    foreach (achParallele($chemins, 40) as $k => $d) {
+        [$t, $m] = explode('|', (string) $k, 2);
+        $out[$m][$t === 'm' ? 'mat' : 'per'] = $t === 'm' ? rptMatiereDe($d) : rptPertesDe($d);
+        unset($d);   // la réponse brute (la fiche du magasin, avec les pertes) ne va pas plus loin
+    }
+    return $out;
+}
+
+/**
+ * Un mois de ventes complété par le cockpit quand TF Buddy ne donne ni la matière ni les pertes : `matiereSource`,
+ * `pertesSource` (« tfb » ou « cockpit ») ; `matiereSans` (la part du CA hors TVA sans coût, en %) ; `pertesRien` (rien
+ * déclaré). Le résultat n'est jamais calculé ici : celui de TF Buddy, ou rien (Sam, 05/12/2026).
+ */
+function rptCompleter(array $x, ?array $c): array
+{
+    $ht = $x['ca'] - $x['tva'];
+    $x['matiereSource'] = $x['matiere'] !== null ? 'tfb' : null; $x['matiereSans'] = null; $x['matiereCouvert'] = $x['matiere'] !== null ? 100.0 : null;
+    $x['pertesSource'] = $x['pertesMontant'] !== null ? 'tfb' : null; $x['pertesRien'] = false;
+    $mat = $c['mat'] ?? null;
+    if ($x['matiere'] === null && $mat !== null && $mat['netConnu'] > 0 && $mat['net'] > 0) {
+        $x['matiere'] = round($mat['cout'] / $mat['netConnu'] * 100, 1);
+        $x['matiereCouvert'] = round(min(100.0, $mat['netConnu'] / $mat['net'] * 100), 1);
+        $x['matiereSans'] = round(100 - $x['matiereCouvert'], 1);
+        $x['matiereMontant'] = round($mat['cout'] / $mat['netConnu'] * $ht, 2);   // pour la matière du total
+        $x['matiereSource'] = 'cockpit';
+    }
+    $per = $c['per'] ?? null;
+    if ($x['pertesMontant'] === null && $per !== null) {
+        $x['pertesMontant'] = $per['brut']; $x['pertes'] = round($per['brut'] / $x['ca'] * 100, 1);
+        $x['pertesRien'] = $per['brut'] <= 0; $x['pertesSource'] = 'cockpit';
+    }
+    return $x;
 }
 
 /** Un mois décalé de n mois. */
@@ -471,6 +570,17 @@ function ep_rapports_efficacite(int $shop): array
     if ($R['n'] === null) { [, $r] = achLire($q($du, $au), 40); return rptRefus($r, 'les ventes mois par mois'); }
     $lire = static function ($d): array { $o = []; foreach (achListe($d) as $x) { if (($m = rptMoisVentes($x)) !== null) { $o[$m['mois']] = $m; } } return $o; };
     $N = $lire($R['n']); $N1 = $R['n1'] === null ? null : $lire($R['n1']);
+    // Un mois sans vente est « pas de ventes » : TF Buddy y met ses frais fixes en résultat (Halle, janvier 2026 : −20 000 €).
+    $N = array_filter($N, static fn ($x) => $x['ca'] > 0 || $x['tickets'] > 0);
+    // Ce que TF Buddy ne donne pas (matière, pertes), lu mois par mois, de front (05/12/2026).
+    $besoins = [];
+    foreach ($N as $m => $x) {
+        if ($m < $du || $m > $au || $x['ca'] <= 0) { continue; }
+        $b = [$x['matiere'] === null, $x['pertesMontant'] === null];
+        if ($b[0] || $b[1]) { $besoins[$m] = $b; }
+    }
+    $C = $besoins === [] ? [] : rptComplements($shop, $besoins);
+    foreach ($N as $m => $x) { if ($x['ca'] > 0) { $N[$m] = rptCompleter($x, $C[$m] ?? null); } }
     $L = []; $avant = null;
     for ($m = $du; $m <= $au; $m = rptMoisPlus($m, 1)) {
         $x = $N[$m] ?? null;
@@ -495,10 +605,20 @@ function ep_rapports_efficacite(int $shop): array
     // résumé mensuel ne les porte pas toujours, et « 0,0 % » le cachait (audit du 04/12/2026, 12).
     $PP = array_values(array_filter($P, static fn ($x) => ($x['pertesMontant'] ?? null) !== null));
     $caPP = array_sum(array_column($PP, 'ca'));
+    // La matière et le personnel du total : quand chaque mois les a (la matière sur le CA hors TVA, le personnel sur le TTC).
+    $matConnue = $P !== [] && !in_array(null, array_column($P, 'matiereMontant'), true);
+    $empConnu = $P !== [] && !in_array(null, array_column($P, 'personnelMontant'), true);
     return ['ok' => true, 'du' => $du, 'au' => $au, 'mois' => $L, 'n1Lu' => $N1 !== null,
+        // Une période d'un an plus tôt sans aucune vente : l'écran masque « L'an dernier » et le dit (05/12/2026).
+        'n1Ventes' => $N1 !== null && array_filter($N1, static fn ($x) => $x['ca'] > 0) !== [],
         'total' => ['ca' => round($ca, 2), 'tickets' => $tk, 'panier' => $tk > 0 ? round($ca / $tk, 2) : null, 'b2b' => round(array_sum(array_column($P, 'b2b')), 2),
             'net' => $netConnu ? round($net, 2) : null, 'marge' => $netConnu && $ht > 0 ? round($net / $ht * 100, 1) : null,
+            'matiere' => $matConnue && $ht > 0 ? round(array_sum(array_column($P, 'matiereMontant')) / $ht * 100, 1) : null,
+            'personnel' => $empConnu && $ca > 0 ? round(array_sum(array_column($P, 'personnelMontant')) / $ca * 100, 1) : null,
+            'webRetrait' => array_sum(array_map(static fn ($x) => $x['webRetrait']['n'], $P)), 'webLivraison' => array_sum(array_map(static fn ($x) => $x['webLivraison']['n'], $P)),
+            'webCa' => round(array_sum(array_map(static fn ($x) => $x['webRetrait']['ca'] + $x['webLivraison']['ca'], $P)), 2),
             'pertes' => $caPP > 0 ? round(array_sum(array_column($PP, 'pertesMontant')) / $caPP * 100, 1) : null,
+            'pertesMontant' => $PP !== [] ? round(array_sum(array_column($PP, 'pertesMontant')), 2) : null,
             // Face à N-1 : sur les mois que les deux années ont.
             'n1Pct' => $n1Compare > 0 && $caN1 > 0 ? round(($caComp - $caN1) / $caN1 * 100, 1) : null, 'n1Mois' => $n1Compare],
         'valorisation' => rptValorisation($L, $ce)];

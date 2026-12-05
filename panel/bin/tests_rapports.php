@@ -18,7 +18,9 @@ ob_start(); // http_response_code() des lectures, sans en-têtes déjà partis
  * (bloquant 3) ; le délai des CSV et « TF Buddy met trop de temps » au lieu de « HTTP 0 » (bloquant 2). Puis ses points
  * Différent et Confort : le mode de remboursement en français (11), les factures reportées comptées comme TF Buddy (7),
  * une lecture du mois refusée dite comme telle (9), le réseau (libellé, décimales, écart arrondi à zéro : 5, 6, 13), les
- * pertes inconnues de l'efficacité (12).
+ * pertes inconnues de l'efficacité (12). Les données manquantes de l'Efficacité (05/12/2026) : la matière et les pertes
+ * calculées quand TF Buddy ne les donne pas, le résultat de TF Buddy seul, un mois sans vente, l'an dernier sans ventes,
+ * rien de gardé au cockpit.
  */
 
 // --- doublures -----------------------------------------------------------------------
@@ -51,7 +53,7 @@ final class PanelApi
     public static function binaire(string $p, int $t = 30): array { $GLOBALS['fichiers'][] = [$p, $t]; return $GLOBALS['fic'][$p] ?? [404, '', 'text/plain']; }
 }
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les chemins lus. */
-$GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['lus'] = []; $GLOBALS['fic'] = []; $GLOBALS['fichiers'] = [];
+$GLOBALS['jeton'] = 'j'; $GLOBALS['reglages'] = []; $GLOBALS['ecrits'] = []; $GLOBALS['rep'] = []; $GLOBALS['lus'] = []; $GLOBALS['fic'] = []; $GLOBALS['fichiers'] = [];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
 function tfbmCharge(string $j): ?array { return ['sub' => 57, 'id_shop' => 3]; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
@@ -61,7 +63,9 @@ function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
     $r = $GLOBALS['rep'][$m . ' ' . $p] ?? [404, ['description' => 'NOT_FOUND_TEST']];
     return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null, 'compte' => 'magasin'];
 }
-function setting(string $k, mixed $d = null): mixed { return $d; }
+function setting(string $k, mixed $d = null): mixed { return $GLOBALS['reglages'][$k] ?? $d; }
+/** Ce que le cockpit garderait : l'Efficacité n'y écrit rien (Sam, 05/12/2026). */
+function settingEcrire(string $k, mixed $v): void { $GLOBALS['reglages'][$k] = $v; $GLOBALS['ecrits'][$k] = $v; }
 function body(): array { return []; }
 function journalAdd(string $a, string $k, ?string $p, string $m): void {}
 
@@ -361,7 +365,9 @@ $GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-01&date_
     mv('2026-01', 50000, 5000, 4000), mv('2026-02', 40000, null), mv('2026-03', 55000, 6000), mv('2026-05', 60000, 6600)]]];
 $GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2025-01&date_to=2025-05'] = [200, ['success' => true, 'data' => [mv('2025-01', 45000), mv('2025-03', 55000), mv('2025-04', 52000)]]];
 $r = lit('efficacite', ['du' => '2026-01', 'au' => '2026-05']);
-verifie('efficacité : la période et N-1, de front', ($r['ok'] ?? false) && $GLOBALS['lus'] === ['/shops/3/statistics/monthly-summary?date_from=2026-01&date_to=2026-05', '/shops/3/statistics/monthly-summary?date_from=2025-01&date_to=2025-05'], json_encode($GLOBALS['lus']));
+verifie('efficacité : la période et N-1, de front', ($r['ok'] ?? false) && array_slice($GLOBALS['lus'], 0, 2) === ['/shops/3/statistics/monthly-summary?date_from=2026-01&date_to=2026-05', '/shops/3/statistics/monthly-summary?date_from=2025-01&date_to=2025-05'], json_encode($GLOBALS['lus']));
+// Février sans coût matière chez TF Buddy : le cockpit lit ses ventes par produit (05/12/2026), ici sans réponse.
+verifie('efficacité : la matière manquante de février lue par produit, elle seule', array_values(array_unique(array_slice($GLOBALS['lus'], 2))) === ['/shops/3/statistics/sales/product-category-groups?date_from=2026-02-01&date_to=2026-02-28'], json_encode($GLOBALS['lus']));
 $M = array_column($r['mois'], null, 'mois');
 verifie('efficacité : chaque mois de la période, un mois sans ventes compris', array_keys($M) === ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05'] && !empty($M['2026-04']['vide']) && $M['2026-04']['n1'] === 52000.0, json_encode($r['mois']));
 verifie('efficacité : N-1 et Δ', $M['2026-01']['n1'] === 45000.0 && $M['2026-01']['n1Pct'] === 11.1 && $M['2026-03']['n1Pct'] === 0.0 && $M['2026-02']['n1'] === null && $M['2026-02']['n1Pct'] === null);
@@ -404,6 +410,68 @@ $_GET = ['shop' => '3', 'du' => '2026-03', 'au' => '2026-03']; $GLOBALS['lus'] =
 $GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-03&date_to=2026-03'] = [200, ['success' => true, 'data' => [['month' => '2026-03'] + mv('2026-03', 55000, 6000)]]];
 $r = rptRoute('GET', '/dashboard/rapports/efficacite');
 verifie('efficacité : la période sous « month » (forme du banc) aussi', ($r['ok'] ?? false) && $r['mois'][0]['ca'] === 55000.0);
+
+echo "Les données manquantes de l’Efficacité (05/12/2026, Sam : « fix all the missing datas »)\n";
+/** Un mois de `monthly-summary` comme Halle en 2026 (vraies données lues le 05/12/2026, montants FICTIFS) : ni matière, ni pertes, ni résultat. */
+function mvHalle(string $p, float $ca, float $emp, float $frais): array
+{
+    $m = mv($p, $ca, null);
+    unset($m['waste_cost'], $m['waste_cost_share']);
+    return ['employee_cost' => $emp, 'employee_cost_share' => round($emp / $ca * 100, 2), 'shop_cost' => $frais, 'shop_cost_share' => round($frais / $ca * 100, 2),
+        'webshop_delivery_count' => 0, 'webshop_delivery_sales' => 0, 'webshop_pickup_count' => 16, 'webshop_pickup_sales' => 198.14] + $m;
+}
+$vide = ['period' => '2026-01', 'total_sales' => 0, 'total_tax' => 0, 'transactions_count' => 0, 'material_cost' => '0.00000000000000000', 'shop_cost' => 20000, 'employee_cost' => 0,
+    'net_income' => -20000, 'profit_margin' => null, 'webshop_pickup_count' => 0, 'webshop_pickup_sales' => 0, 'webshop_delivery_count' => 0, 'webshop_delivery_sales' => 0];
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-01&date_to=2026-04'] = [200, ['success' => true, 'data' => [
+    $vide, mvHalle('2026-02', 10600, 1000, 3000), mvHalle('2026-03', 21200, 2500, 4000), mv('2026-04', 50000, 5000)]]];
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2025-01&date_to=2025-04'] = [200, ['success' => true, 'data' => array_map(
+    static fn ($m) => ['period' => $m, 'total_sales' => 0, 'total_tax' => 0, 'transactions_count' => 0, 'net_income' => 0], ['2025-01', '2025-02', '2025-03', '2025-04'])]];
+// Février : 10 000 € HT, dont 9 000 € au coût connu (3 150 € de coût : 35 %) ; un produit sans coût (1 000 € HT).
+$ligne = static fn (float $net, $cout, int $inconnu = 0, string $statut = 'OK') => ['product_name' => 'Produit fictif', 'sales_net' => (string) $net, 'sales_value' => (string) round($net * 1.06, 2),
+    'total_cost' => $cout === null ? null : (string) $cout, 'cost_unknown' => $inconnu, 'margin_status' => $statut];
+$GLOBALS['rep']['GET /shops/3/statistics/sales/product-category-groups?date_from=2026-02-01&date_to=2026-02-28'] = [200, ['success' => true, 'data' => [
+    $ligne(6000, 2100), $ligne(3000, 1050), $ligne(1000, '0', 1, 'COST_INCOMPLETE')]]];
+// Mars : 20 000 € HT, dont 15 000 € au coût connu (75 %).
+$GLOBALS['rep']['GET /shops/3/statistics/sales/product-category-groups?date_from=2026-03-01&date_to=2026-03-31'] = [200, ['success' => true, 'data' => [
+    $ligne(15000, 4800), $ligne(4000, null), $ligne(1000, '120', 0, 'COST_INCOMPLETE')]]];
+// Les pertes : la fiche du magasin jointe par TF Buddy (leurres), qui ne doit pas sortir.
+$fiche = ['id' => 3, 'email_password' => 'LEURRE-BOITE', 'bank_iban' => 'BE00LEURRE'];
+$GLOBALS['rep']['GET /shops/3/products/waste?date_from=2026-02-01&date_to=2026-02-28'] = [200, ['success' => true, 'data' => ['shop' => $fiche,
+    'period_summary' => ['net_turnover' => 10000.0, 'total_recipe_waste_gross' => 212.0, 'total_ca_waste_net' => 640.0, 'total_waste_qty' => 120], 'products' => [], 'grouped_products' => []]]];
+$GLOBALS['rep']['GET /shops/3/products/waste?date_from=2026-03-01&date_to=2026-03-31'] = [200, ['success' => true, 'data' => ['shop' => $fiche,
+    'period_summary' => ['net_turnover' => 20000.0, 'total_recipe_waste_gross' => '0.00', 'total_waste_qty' => 0], 'products' => [], 'grouped_products' => []]]];
+$GLOBALS['ecrits'] = [];
+$r = lit('efficacite', ['du' => '2026-01', 'au' => '2026-04']);
+$M = array_column($r['mois'], null, 'mois');
+$lus = array_values(array_unique($GLOBALS['lus']));
+verifie('manquantes : matière et pertes lues pour février et mars seulement (pas janvier sans vente, pas avril complet)', ($r['ok'] ?? false)
+    && array_slice($lus, 2) === ['/shops/3/statistics/sales/product-category-groups?date_from=2026-02-01&date_to=2026-02-28', '/shops/3/products/waste?date_from=2026-02-01&date_to=2026-02-28',
+        '/shops/3/statistics/sales/product-category-groups?date_from=2026-03-01&date_to=2026-03-31', '/shops/3/products/waste?date_from=2026-03-01&date_to=2026-03-31'], json_encode($lus));
+verifie('manquantes : un mois sans vente est « pas de ventes », pas « −20 000 € »', !empty($M['2026-01']['vide']) && !isset($M['2026-01']['net']), json_encode($M['2026-01']));
+verifie('manquantes : la matière sur les lignes au coût connu (35 %), 10 % du CA sans coût', $M['2026-02']['matiere'] === 35.0 && $M['2026-02']['matiereSans'] === 10.0
+    && $M['2026-02']['matiereSource'] === 'cockpit', json_encode($M['2026-02']));
+verifie('manquantes : mars, 32 % sur les 75 % du CA au coût connu', $M['2026-03']['matiere'] === 32.0 && $M['2026-03']['matiereSans'] === 25.0, json_encode($M['2026-03']));
+verifie('manquantes : les pertes au coût de recette jeté, en part du CA TTC (212 € : 2 %)', $M['2026-02']['pertesMontant'] === 212.0 && $M['2026-02']['pertes'] === 2.0 && !$M['2026-02']['pertesRien']);
+verifie('manquantes : rien de déclaré à la poubelle → 0 €, « rien déclaré »', $M['2026-03']['pertesMontant'] === 0.0 && $M['2026-03']['pertesRien']);
+verifie('manquantes : pas de résultat estimé par le cockpit (Sam) : null tant que TF Buddy ne le donne pas', $M['2026-02']['net'] === null && $M['2026-02']['marge'] === null
+    && $M['2026-03']['net'] === null && !array_key_exists('netSource', $M['2026-02']) && !array_key_exists('netRaison', $M['2026-02']));
+verifie('manquantes : un mois complet chez TF Buddy reste le sien', $M['2026-04']['matiere'] === 37.1 && $M['2026-04']['matiereSource'] === 'tfb' && $M['2026-04']['net'] === 5000.0);
+verifie('manquantes : l’an dernier sans aucune vente → n1Ventes faux', $r['n1Lu'] === true && $r['n1Ventes'] === false);
+verifie('manquantes : le total : matière, personnel, webshop, pertes ; le résultat « — »', $r['total']['net'] === null && $r['total']['matiere'] !== null && $r['total']['personnel'] !== null
+    && $r['total']['webRetrait'] === 82 && $r['total']['webLivraison'] === 10 && $r['total']['pertesMontant'] === 1712.0, json_encode($r['total']));
+$j = json_encode($r);
+verifie('manquantes : rien de la fiche du magasin ne sort', !str_contains($j, 'LEURRE') && !str_contains($j, 'email_password') && !str_contains($j, 'iban'));
+verifie('manquantes : rien n’est gardé au cockpit (Sam)', $GLOBALS['ecrits'] === [] && !str_contains((string) file_get_contents(__DIR__ . '/../src/rapports_tfb.php'), "settingEcrire('rptEff"), json_encode($GLOBALS['ecrits']));
+$r2 = lit('efficacite', ['du' => '2026-01', 'au' => '2026-04']);
+verifie('manquantes : relu à chaque ouverture', count(array_unique($GLOBALS['lus'])) === 6, json_encode($GLOBALS['lus']));
+// Les pertes ne se lisent que dans `period_summary` : sans lui, des produits ne suffisent pas.
+verifie('manquantes : les pertes sans period_summary → pas lues', rptPertesDe(['shop' => $fiche, 'products' => [['recipe_waste_gross' => 5.0]]]) === null
+    && rptPertesDe(['period_summary' => ['total_recipe_waste_gross' => 12.345]]) === ['brut' => 12.35] && rptPertesDe(null) === null);
+unset($GLOBALS['rep']['GET /shops/3/products/waste?date_from=2026-02-01&date_to=2026-02-28'], $GLOBALS['rep']['GET /shops/3/statistics/sales/product-category-groups?date_from=2026-02-01&date_to=2026-02-28']);
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-02&date_to=2026-02'] = [200, ['success' => true, 'data' => [mvHalle('2026-02', 10600, 1000, 3000)]]];
+$r2 = lit('efficacite', ['du' => '2026-02', 'au' => '2026-02']);
+verifie('manquantes : TF Buddy muet → matière et pertes « — »', $r2['mois'][0]['matiere'] === null && $r2['mois'][0]['pertes'] === null && $r2['mois'][0]['matiereSource'] === null, json_encode($r2['mois'][0]));
+$GLOBALS['ecrits'] = [];
 
 echo "Les CSV des rapports : le délai (audit du 04/12/2026, bloquant 2)\n";
 $mc = '/shops/3/reports/sales/monthly/csv?month_year=2026-11';
@@ -547,6 +615,9 @@ verifie('rapports : pas de gras dans les phrases (synthèse, valorisation, D1)',
 verifie('rapports : un jour ou un mois futur remet le champ et le dit, sans redessiner (B7)', str_contains($rjs, "refuse(st.date, val > AUJ() ? 'pas de rapport pour un jour futur") && str_contains($rjs, "'pas de rapport pour un mois futur'")
     && preg_match('/const refuse = [\s\S]*?\n    \};/', $rjs, $rf) === 1 && !str_contains($rf[0], 'rendre()'));
 verifie('rapports : « CA annuel hors TVA » dans la valorisation (B9)', str_contains($rjs, '(CA annuel hors TVA ${eur0(V.caAnnuel)}'));
+verifie('efficacité : le webshop en mots (« retraits », les livraisons s’il y en a), plus « 3 · 0 » (05/12/2026)', str_contains($rjs, "pl(r, 'retrait', 'retraits')") && !str_contains($rjs, '${x.webRetrait.n} · ${x.webLivraison.n}'));
+verifie('efficacité : l’an dernier sans ventes masqué et dit ; « rien déclaré » ; « 1 client » (05/12/2026)', str_contains($rjs, 'à comparer.') && str_contains($rjs, "faible('rien déclaré')")
+    && str_contains($rjs, "pl(x.b2bClients, 'client', 'clients')") && str_contains($rjs, '${n1 ? \'<th class="num">L’an dernier</th>\' : \'\'}'));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

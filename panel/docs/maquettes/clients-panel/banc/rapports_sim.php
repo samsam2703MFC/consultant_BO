@@ -86,6 +86,58 @@ function bancRptMoisVentes(string $mo): array
 }
 
 /**
+ * Le cas de Halle (05/12/2026, demande de Sam « fix all the missing datas » ; maquette demandes-2026-12-05/efficacite) :
+ * GET /banc/rapports-halle?on=1 le met, ?on=0 l'ôte. Le magasin vend depuis la mi-février 2026 (2025 : douze mois à 0) ;
+ * janvier : aucune vente, ses frais fixes en résultat (−20 000 €) ; ensuite TF Buddy ne rend ni la matière, ni les pertes,
+ * ni le résultat (coût de recette incomplet), le personnel et les frais oui ; le webshop en retraits seuls. Montants FICTIFS,
+ * la forme des vraies réponses lues le 05/12/2026 (`reel-marge/constat.md` de la session).
+ */
+function bancRptHalle(): bool { return is_file(sys_get_temp_dir() . '/banc-rapports-halle'); }
+
+/** Un mois de `monthly-summary` au cas de Halle. */
+function bancRptMoisHalle(string $mo): array
+{
+    $V = bancRptMoisVentes($mo);
+    $zero = ['period' => $mo, 'month' => $mo, 'transactions_count' => 0, 'total_sales' => 0, 'total_tax' => 0, 'avg_ticket_value' => 0, 'avg_transactions_count' => 0,
+        'avg_products_per_transaction' => 0, 'material_cost' => '0.00000000000000000', 'employee_cost' => 0, 'net_income' => 0, 'profit_margin' => null,
+        'b2b_transactions_count' => 0, 'b2b_unique_clients_count' => 0, 'b2b_total_sales' => 0,
+        'webshop_pickup_count' => 0, 'webshop_pickup_sales' => 0, 'webshop_delivery_count' => 0, 'webshop_delivery_sales' => 0];
+    if ($mo < '2026-01') { return $zero + ['shop_cost' => 0]; }
+    if ($mo === '2026-01') { return ['shop_cost' => 20000, 'net_income' => -20000] + $zero; }
+    $part = $mo === '2026-02' ? 0.13 : 1.0;
+    $ca = round((float) $V['total_sales'] * $part, 2); $tk = (int) round($V['transactions_count'] * $part);
+    $emp = round($ca * (0.05 + ($mo === '2026-02' ? 0 : bancRptN($mo . 'he', 8, 15) / 100)) + bancRptN($mo . 'hec', 0, 480), 2);
+    $frais = round(9000 + bancRptN($mo . 'hf', 0, 6000) + ($mo === '2026-02' ? 8000 : 0), 2);
+    $b2b = $mo < '2026-05' ? round(164.5 * $part, 2) : round($ca * 0.012, 2);
+    $pick = $mo === '2026-02' ? 3 : 10 + bancRptN($mo . 'hp', 0, 14);
+    return ['period' => $mo, 'month' => $mo, 'transactions_count' => $tk, 'total_sales' => $ca, 'total_tax' => round($ca * 0.06, 2),
+        'avg_ticket_value' => round($ca / max(1, $tk), 2), 'avg_transactions_count' => round($tk / ($mo === '2026-02' ? 4 : 30), 0), 'avg_products_per_transaction' => 4.2 + bancRptN($mo . 'hpp', 0, 5) / 10,
+        'material_cost' => null, 'material_cost_share' => null, 'net_income' => null, 'profit_margin' => null,
+        'employee_cost' => $emp, 'employee_cost_share' => round($emp / $ca * 100, 2), 'shop_cost' => $frais, 'shop_cost_share' => round($frais / $ca * 100, 2),
+        'b2b_total_sales' => $b2b, 'b2b_transactions_count' => $b2b > 0 ? 1 + (int) ($b2b / 160) : 0, 'b2b_unique_clients_count' => $b2b > 0 ? 1 + bancRptN($mo . 'hbc', 0, 2) : 0,
+        'webshop_pickup_count' => $pick, 'webshop_pickup_sales' => round($pick * (11.5 + bancRptN($mo . 'hps', 0, 25) / 10), 2), 'webshop_delivery_count' => 0, 'webshop_delivery_sales' => 0,
+        'cost_details' => ['cost_unknown' => 1, 'margin_status' => 'COST_INCOMPLETE', 'material_cost' => null]];
+}
+
+/**
+ * Les pertes d'une période au cas de Halle (`products/waste`, 05/12/2026) : le coût de recette jeté (TTC) d'un mois, 1,2 à
+ * 2,5 % du CA ; février, rien de déclaré. TF Buddy y joint la fiche du magasin : un leurre que le cockpit ne doit pas rendre.
+ * Null hors du cas de Halle (produits_sim.php garde sa réponse).
+ */
+function bancRptPertes(array $Q): ?array
+{
+    if (!bancRptHalle()) { return null; }
+    $mo = substr((string) ($Q['date_from'] ?? date('Y-m-d')), 0, 7);
+    $ca = (float) bancRptMoisHalle($mo)['total_sales'];
+    $brut = $mo === '2026-02' || $ca <= 0 ? 0.0 : round($ca * (1.2 + bancRptN($mo . 'hw', 0, 13) / 10) / 100, 2);
+    $P = $brut > 0 ? [['id_product' => 9100, 'product_name' => 'Croissant au beurre', 'category_name' => 'Viennoiserie', 'waste_qty' => round($brut * 0.4 / 0.52), 'recipe_waste_gross' => round($brut * 0.4, 2), 'ca_waste_net' => round($brut * 0.4 / 0.3, 2), 'top_reason' => 'expiration', 'top_reason_count' => 6],
+        ['id_product' => 9106, 'product_name' => 'Sandwich jambon-fromage', 'category_name' => 'Sandwichs', 'waste_qty' => round($brut * 0.6 / 2.1), 'recipe_waste_gross' => round($brut * 0.6, 2), 'ca_waste_net' => round($brut * 0.6 / 0.41, 2), 'top_reason' => 'expiration', 'top_reason_count' => 9]] : [];
+    return [200, ['success' => true, 'data' => ['shop' => ['id' => 3, 'email_password' => 'LEURRE-NE-DOIT-PAS-SORTIR', 'bank_iban' => 'BE00LEURRE'],
+        'period_summary' => ['net_turnover' => round($ca / 1.06, 2), 'total_waste_qty' => array_sum(array_column($P, 'waste_qty')), 'total_ca_waste_net' => round(array_sum(array_column($P, 'ca_waste_net')), 2),
+            'total_recipe_waste_gross' => $brut], 'products' => $P, 'grouped_products' => []]]];
+}
+
+/**
  * La comparaison des magasins (`/panel/shops/{s}/insights`, 04/12/2026, lot 4) : neuf mesures, le classement avec le nom
  * de magasins FICTIFS (il ne doit pas sortir du cockpit). Avant juin 2025 : moins de trois magasins, 422.
  */
@@ -156,7 +208,7 @@ function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         // Chaque mois de la période jusqu'à celui-ci (04/12/2026, lot 4 : la période et N-1 de l'efficacité des ventes).
         $mo = (string) ($Q['date_from'] ?? date('Y-m')); $fin = min((string) ($Q['date_to'] ?? $mo), date('Y-m'));
         $L = [];
-        for ($x = $mo, $i = 0; $x <= $fin && $i < 60; $x = (new DateTimeImmutable($x . '-01'))->modify('+1 month')->format('Y-m'), $i++) { $L[] = bancRptMoisVentes($x) + bancRptResume($x, 26.0); }
+        for ($x = $mo, $i = 0; $x <= $fin && $i < 60; $x = (new DateTimeImmutable($x . '-01'))->modify('+1 month')->format('Y-m'), $i++) { $L[] = bancRptHalle() ? bancRptMoisHalle($x) : bancRptMoisVentes($x) + bancRptResume($x, 26.0); }
         return [200, ['success' => true, 'data' => $L]];
     }
     if ($chem === '/panel/shops/3/insights') {
@@ -201,7 +253,8 @@ function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
                 ['id_invoice' => 4379, 'invoice_number' => 'FV/' . str_replace('-', '/', $avant) . '/060', 'client_name' => 'Cabinet Fictif Gamma', 'source_month' => (new DateTimeImmutable($mo . '-01'))->modify('-2 month')->format('Y-m'), 'target_month' => $mo, 'gross_value' => 58.4]],
                 'summary' => ['invoices_count' => 2, 'transactions_count' => 7, 'gross_value' => 496.6]]]]];
     }
-    // Ventes et marge (05/12/2026) : les ventes par produit d'une période, FICTIVES (bancRptMargeLignes).
+    // Ventes et marge (05/12/2026) : les ventes par produit d'une période, FICTIVES (bancRptMargeLignes). L'Efficacité y
+    // lit aussi la matière d'un mois que le résumé mensuel ne donne pas (05/12/2026).
     if ($chem === '/shops/3/statistics/sales/product-category-groups') {
         $du = (string) ($Q['date_from'] ?? date('Y-m-01')); $au = (string) ($Q['date_to'] ?? date('Y-m-d'));
         return [200, bancRptMargeLignes($du, $au)];
