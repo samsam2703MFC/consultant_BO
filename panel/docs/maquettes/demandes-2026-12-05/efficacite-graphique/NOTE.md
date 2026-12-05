@@ -153,6 +153,17 @@ forme du bureau sur un écran étroit (une tablette, une petite fenêtre, ou Rap
   - Faut-il un axe à partir de 0 pour les montants et les nombres ?
   - Faut-il Rapports au téléphone ? (Il n'y est pas aujourd'hui.)
 
+## Lecture réelle (session principale, 05/12/2026, GET seulement par le cockpit en ligne)
+
+- `insights` ne rend la moyenne du réseau que pour quatre mesures : `revenue`, `transactions_count`, `avg_ticket`,
+  `avg_products_per_transaction`. Rien pour B2B, matière, personnel, pertes, marge nette : le magasin n'a pas de ligne
+  grise sur ces colonnes, seulement sa courbe et une ligne qui le dit (comme le Webshop sur la planche). Les lignes grises
+  de Matière et Résultat sur la planche ne se produiront donc pas avec TF Buddy tel qu'il est.
+- `revenue` est le CA TTC du tableau, au centime ; tickets et panier aussi : les deux lignes se comparent.
+- Un mois vieux d'un an répond (200), avec la moyenne des magasins qui vendaient ce mois-là ; le magasin y est vide s'il
+  ne vendait pas encore.
+- Le nombre de magasins de la moyenne est rendu (`shop_count`) ; le magasin y semble compté.
+
 ## Alignement Webshop (`webshop-avant.png`, `webshop-apres.png`)
 
 Sam, 05/12/2026 : « faire en sorte d'aligner les montants et les ref (20 retraits) sur les mêmes lignes ».
