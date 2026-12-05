@@ -1118,7 +1118,7 @@ function ep_assistant_questions(): array
 function wr_assistant_magasin(): array
 {
     $b = body();
-    $sid = ctype_digit((string) ($b['shop'] ?? '')) ? (int) $b['shop'] : 0;
+    $sid = (is_int($b['shop'] ?? null) || is_string($b['shop'] ?? null)) && ctype_digit((string) $b['shop']) ? (int) $b['shop'] : 0;   // ni 4.0 ni true (05/12/2026, audit complet, part 9, B1)
     $q = trim(preg_replace('/\s+/u', ' ', (string) ($b['question'] ?? '')));
     if ($sid <= 0 || $q === '') { http_response_code(422); return ['error' => 'magasin ou question manquant']; }
     if (mb_strlen($q) > 500) { http_response_code(422); return ['error' => 'question trop longue (500 caractères au plus)']; }

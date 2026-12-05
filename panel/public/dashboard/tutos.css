@@ -20,8 +20,6 @@
 .tu-carre.nv:hover { background: #6f1622; border-color: #6f1622; }
 .tu-carre:focus-visible, .tu-item:focus-visible, .tu-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tu-carre svg { width: 16px; height: 16px; }
-.tu-n { position: absolute; top: -8px; right: -8px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 4px; box-sizing: content-box;
-  background: #fff; color: var(--accent); border: 1px solid var(--accent); font: 400 10px/14px 'Gotham', system-ui, sans-serif; font-style: normal; text-align: center; }
 
 /* L'annonce d'une nouvelle fonction : une bulle minimaliste accrochée au carré, à droite du rail — un filet, « Nouveau »,
    le titre, deux liens (23/11/2026, « plus minimaliste »). */

@@ -124,7 +124,9 @@
     const n = T.videos.filter(aVoir).length;
     const v = choix();
     const titre = n ? n + ' nouvelle' + (n > 1 ? 's' : '') + ' vidéo' + (n > 1 ? 's' : '') + ' à voir' : 'Vidéo : ' + (v ? v.titre : 'les vidéos');
-    return `<button type="button" class="tu-carre${n ? ' nv' : ''}" data-tu="ouvrir" title="${esc(titre)}" aria-label="${esc(titre)}">${ICO_VIDEO}${n ? `<i class="tu-n">${n}</i>` : ''}</button>`;
+    // Sans compteur en coin (05/12/2026, audit complet, part 9, D6 : ni badge ni pastille) : le carré bordeaux dit qu'il y a
+    // du nouveau, le titre et l'étiquette disent combien.
+    return `<button type="button" class="tu-carre${n ? ' nv' : ''}" data-tu="ouvrir" title="${esc(titre)}" aria-label="${esc(titre)}">${ICO_VIDEO}</button>`;
   }
   /* --- l'icône du titre ----------------------------------------------------------------------------------------- */
   /** La vidéo d'explication d'une page : sa vidéo de page (un mode d'emploi ou une nouveauté avant un module de formation). */

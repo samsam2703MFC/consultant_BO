@@ -310,20 +310,47 @@ function accesOublier(): void
     if ($cookie !== '') { @unlink(accesCacheFichier($cookie)); }
 }
 
-/** Les magasins nommés par la requête (adresse et corps JSON), en chaînes. */
-function accesMagasinsDemandes(): array
+/**
+ * Les clés voisines de celles du magasin, comparées sans casse ni « _ » ni « - » (05/12/2026, audit complet, part 9, A6) :
+ * `id_shop`, `store`, `Shop`… ne sont lues par aucun gestionnaire ; une requête de magasin qui en porte une est refusée,
+ * pour qu'un gestionnaire futur ne les lise jamais sans contrôle.
+ */
+const ACCES_CLES_VOISINES = ['shop', 'shops', 'shopid', 'idshop', 'store', 'stores', 'storeid', 'idstore', 'magasin', 'magasins', 'magasinid', 'idmagasin'];
+
+/**
+ * Les magasins nommés par la requête (adresse et corps JSON), en chaînes. `$illisible` : la première clé dont la valeur
+ * n'est ni un entier positif ni une chaîne de chiffres, ou une clé voisine (ACCES_CLES_VOISINES) — la garde la refuse.
+ * (05/12/2026, audit complet, part 9, B1) : un décimal (4.0, 4e0), un booléen, une chaîne vide, un objet passaient la garde,
+ * ignorés, et le gestionnaire les lisait ensuite ((int) 4.0 = 4, (string) true = « 1 », (int) ['id' => 3] = 1). Une liste
+ * n'est admise que pour `shops` et `magasins`, d'un seul niveau, d'entiers ou de chaînes de chiffres.
+ */
+function accesMagasinsDemandes(?string &$illisible = null): array
 {
+    $illisible = null;
     $vals = [];
-    $prendre = static function ($v) use (&$vals, &$prendre): void {
-        if (is_array($v)) { foreach ($v as $x) { $prendre(is_array($x) ? ($x['id'] ?? $x['shop'] ?? null) : $x); } return; }
-        if (is_int($v) || (is_string($v) && $v !== '')) {
-            foreach (preg_split('/[\s,;]+/', (string) $v) ?: [] as $p) { if ($p !== '') { $vals[] = $p; } }
+    $prendre = static function ($v, string $k, bool $liste) use (&$vals, &$illisible, &$prendre): void {
+        if (is_array($v)) {
+            if (!$liste || $v === []) { $illisible ??= $k; return; }
+            foreach ($v as $x) { if (is_array($x)) { $illisible ??= $k; return; } $prendre($x, $k, false); }
+            return;
         }
+        if (is_int($v) && $v > 0) { $vals[] = (string) $v; return; }
+        if (is_string($v)) {
+            $ps = array_values(array_filter(preg_split('/[\s,;]+/', $v) ?: [], static fn ($p) => $p !== ''));
+            if ($ps !== [] && array_filter($ps, static fn ($p) => !ctype_digit($p)) === []) { array_push($vals, ...$ps); return; }
+        }
+        $illisible ??= $k;
     };
     $corps = in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['POST', 'PUT', 'PATCH', 'DELETE'], true) ? body() : [];
     foreach (ACCES_CLES_MAGASIN as $k) {
-        if (isset($_GET[$k])) { $prendre($_GET[$k]); }
-        if (isset($corps[$k])) { $prendre($corps[$k]); }
+        if (array_key_exists($k, $_GET)) { $prendre($_GET[$k], $k, in_array($k, ['shops', 'magasins'], true)); }
+        if (isset($corps[$k])) { $prendre($corps[$k], $k, in_array($k, ['shops', 'magasins'], true)); }
+    }
+    foreach ([array_keys($_GET), array_keys($corps)] as $cles) {
+        foreach ($cles as $k) {
+            $k = (string) $k;
+            if (!in_array($k, ACCES_CLES_MAGASIN, true) && in_array(strtolower(str_replace(['_', '-'], '', $k)), ACCES_CLES_VOISINES, true)) { $illisible ??= $k; }
+        }
     }
     return array_values(array_unique($vals));
 }
@@ -379,7 +406,13 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
     if (!accesRouteFranchise($path, $method)) {
         return [403, ['error' => 'acces', 'message' => 'Cet écran est réservé au siège.']];
     }
-    foreach (accesMagasinsDemandes() as $s) {
+    // Un magasin illisible (décimal, booléen, objet, chaîne vide…) ou une clé voisine : refusé, jamais ignoré
+    // (05/12/2026, audit complet, part 9, B1 et A6).
+    $demandes = accesMagasinsDemandes($illisible);
+    if ($illisible !== null) {
+        return [400, ['error' => 'acces', 'message' => 'Magasin illisible (« ' . mb_substr($illisible, 0, 40) . ' ») : un numéro de magasin est attendu.']];
+    }
+    foreach ($demandes as $s) {
         if (!in_array((string) $s, $id['shops'] ?? [], true)) {
             return [403, ['error' => 'acces', 'message' => 'Ce magasin n’est pas sur votre session.', 'shops' => $id['shops']]];
         }

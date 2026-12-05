@@ -9023,6 +9023,9 @@
       // La production se pilote sur ordinateur (demande du 03/10/2026) : pas d'écran au téléphone.
       // Produits, Boutique en ligne et Redevances (04/12/2026, variante A de docs/maquettes/telephone-pwa) : en lecture,
       // ouverts depuis « Plus » ; seul « Payer par carte » des redevances agit.
+      // Les Réglages TF Buddy restent à l'ordinateur (règle du téléphone) : le téléphone le dit, au lieu d'ouvrir la journée
+      // sans rien dire (05/12/2026, audit complet, part 9, A4).
+      if (S.vue === 'reglages') { $.innerHTML = mbEntete({ boutons: 'aucun', sous: 'Réglages TF Buddy' }) + '<div class="mb-sc"><div style="flex:1 0 auto;padding:12px"><p class="muted">Les réglages se font à l’ordinateur.</p></div></div>' + mbOnglets(); $.classList.add('mob'); brancher(); return; }
       if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'stock', 'assistance', 'produits', 'boutique', 'redevances'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
       // Le coffre-fort et Formations et suivi (22/11/2026) : la même page qu'au bureau, en une colonne, sous l'en-tête du téléphone.
       // L'Assistance (03/12/2026) : « ✉ Demande au bureau » du téléphone y mène (une seule voie vers le bureau).
@@ -9623,9 +9626,11 @@
     const p = A.plan || {};
     if (p.erreur) {
       // Au-dessus du maximum du réseau : la demande de le relever part au bureau (le helpdesk), d'un clic.
-      const D = A.demande, dem = p.bloque !== 'max' ? '' : (D && D.etat === 'fait' ? '' : `<button type="button" class="db-btn prim" data-fadapt="demander"${D && D.etat === 'envoi' ? ' disabled' : ''}>${D && D.etat === 'envoi' ? 'Envoi de la demande…' : (D && D.etat === 'erreur' ? 'Renvoyer la demande' : 'Demander au réseau de relever le maximum')}</button>`);
+      // Une demande restée sans réponse n'offre pas « Renvoyer » : elle a pu partir ; la phrase du serveur se lit telle quelle
+      // (05/12/2026, audit complet, part 9, B2).
+      const D = A.demande, dem = p.bloque !== 'max' || (D && D.incertain) ? '' : (D && D.etat === 'fait' ? '' : `<button type="button" class="db-btn prim" data-fadapt="demander"${D && D.etat === 'envoi' ? ' disabled' : ''}>${D && D.etat === 'envoi' ? 'Envoi de la demande…' : (D && D.etat === 'erreur' ? 'Renvoyer la demande' : 'Demander au réseau de relever le maximum')}</button>`);
       if (D && D.etat === 'fait') { return `<div class="fi-radapt fait ok"><span><b>Demande envoyée au réseau${D.ref ? ' (réf. ' + esc(D.ref) + ')' : ''}.</b> Votre consultant la reçoit ; la réponse arrive dans vos demandes. En attendant, le prix en caisse ne change pas.</span></div>`; }
-      return `<div class="fi-radapt fait ko"><span>${esc(p.texte || p.erreur)}${D && D.etat === 'erreur' ? ' La demande n’est pas partie : ' + esc(D.err || 'pas de réponse') + '.' : ''}</span>${dem}</div>`;
+      return `<div class="fi-radapt fait ko"><span>${esc(p.texte || p.erreur)}${D && D.etat === 'erreur' ? (/[.!?…]$/.test(D.err || '') ? ' ' + esc(D.err) : ' La demande n’est pas partie : ' + esc(D.err || 'pas de réponse') + '.') : ''}</span>${dem}</div>`;
     }
     // Sans le compte du magasin : l'aperçu se lit, rien ne s'écrit (le serveur le dit, `compte`).
     return `<div class="fi-radapt conf"><span>${esc(p.texte || '')}${p.magasin === false ? ` <span class="cai-att">${esc(p.compte || '')}</span>` : ''}</span>
@@ -9652,7 +9657,7 @@
       A.demande = { etat: 'envoi' }; ficheRendre();
       ecrire('/helpdesk/magasin', { shop: S.shop, domaine: 'sales', titre: ('Prix maximum à relever : ' + F.nom).slice(0, 190), description: desc })
         .then(r => { if (F.adapt !== A) { return; } A.demande = r && r.ok ? { etat: 'fait', ref: r.ref || '' } : { etat: 'erreur', err: (r && (r.error || r.erreur)) || 'refusée' }; })
-        .catch(x => { if (F.adapt === A) { A.demande = { etat: 'erreur', err: x.message }; } })
+        .catch(x => { if (F.adapt === A) { A.demande = { etat: 'erreur', err: x.message, incertain: /issue incertaine/.test(x.message || '') }; } })
         .finally(() => { if (S.fiche === F) { ficheRendre(); } });
       return;
     }
