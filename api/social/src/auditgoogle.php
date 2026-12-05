@@ -78,8 +78,8 @@ function sfAgAudit(string $shop, bool $relire): array
     }
     $data = ['le' => date('Y-m-d H:i'), 'releve' => $releve, 'raisonReleve' => $raisonReleve, 'fiche' => $fiche, 'classement' => $classement, 'avis' => $avis,
         'actions' => $actions, 'phrases' => $trooper ?? sfAgSimples($pourPhrases), 'trooper' => $trooper, 'raison' => $raison] + $plus;
-    // Sans les mots de Trooper, rien n'est gardé : le clic suivant le redemande (et ne ressert pas un audit plus ancien).
-    if ($trooper !== null) { socSettingPut($cle, ['v' => SF_AG_VERSION, 'le' => time(), 'data' => $data], false); }
+    // Sans les mots de Trooper, ou sans relevé lisible, rien n'est gardé : le clic suivant le redemande (et ne ressert pas un audit plus ancien).
+    if ($trooper !== null && $releve !== null) { socSettingPut($cle, ['v' => SF_AG_VERSION, 'le' => time(), 'data' => $data], false); }
     else { socSettingDelete($cle); }
     return $data;
 }
@@ -106,7 +106,9 @@ function sfAgReleve(string $shop): array
 
 /**
  * La fiche : ses écarts (`vous` : sur la fiche Google, que le gérant corrige lui-même ; `reseau` : le site ou le cockpit)
- * et son lien — celui de la réputation, sinon celui que Google a rendu au relevé, sinon Maps par l'identifiant de la fiche.
+ * et son lien. Une fiche que Google n'a pas rendue (`fiche` nul : « Fiche illisible ») n'est pas l'affaire du gérant : tous
+ * les écarts sont au réseau, avec un détail neutre (l'erreur brute de Google peut nommer le projet cloud ou un code HTTP).
+ * Son lien — celui de la réputation, sinon celui que Google a rendu au relevé, sinon Maps par l'identifiant de la fiche.
  */
 function sfAgFiche(array $m, ?string $urlReputation): array
 {
@@ -114,11 +116,13 @@ function sfAgFiche(array $m, ?string $urlReputation): array
     $place = (string) ($m['placeId'] ?? '');
     $lien = $url($urlReputation) ?? $url($m['fiche']['url'] ?? null)
         ?? (preg_match('/^[\w-]{3,200}$/', $place) ? 'https://www.google.com/maps/place/?q=place_id:' . rawurlencode($place) : null);
+    $lue = ($m['fiche'] ?? null) !== null;
     $ecarts = [];
     foreach ((array) ($m['ecarts'] ?? []) as $e) {
         if (!is_array($e)) { continue; }
-        $ecarts[] = ['gravite' => (int) ($e['gravite'] ?? 4), 'quoi' => (string) ($e['quoi'] ?? ''), 'detail' => (string) ($e['detail'] ?? ''),
-            'qui' => ($e['ou'] ?? '') === 'google' ? 'vous' : 'reseau'];
+        $ecarts[] = ['gravite' => (int) ($e['gravite'] ?? 4), 'quoi' => (string) ($e['quoi'] ?? ''),
+            'detail' => $lue ? (string) ($e['detail'] ?? '') : 'Google n’a pas pu relire ta fiche ; le réseau relance la lecture.',
+            'qui' => $lue && ($e['ou'] ?? '') === 'google' ? 'vous' : 'reseau'];
     }
     return ['lien' => $lien, 'ecarts' => $ecarts];
 }

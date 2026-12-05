@@ -8,7 +8,7 @@ import { useFranchise } from '../../lib/franchise/store'
  */
 
 export interface AuditEcart {
-  gravite: string
+  gravite: number
   quoi: string
   detail: string
   qui: 'vous' | 'reseau'
@@ -25,7 +25,7 @@ export interface AuditRang {
 export type AuditAction =
   | { genre: 'corriger'; lien: string | null }
   | { genre: 'repondre'; n: number }
-  | { genre: 'post'; theme: string; nom: string; requete: string; idee: string; produits: { nom: string; prix: number }[]; google: string | null }
+  | { genre: 'post'; theme: string; nom: string; requete: string; idee: string; produits: { nom: string; prix: string }[]; google: string | null }
 export interface AuditPhrases {
   phrase: string
   fiche: string
@@ -79,17 +79,21 @@ export default function AuditGoogle({ audit, enCours, onRevenir, onRelire, onCre
   const { etat } = useFranchise()
   const [copie, setCopie] = useState<string | null>(null)
   const [echec, setEchec] = useState('')
+  /** Le texte entier, montré à sélectionner quand le presse-papiers refuse (l'extrait de la ligne n'en montre que le début). */
+  const [aSelectionner, setASelectionner] = useState<string | null>(null)
   const { releve, fiche, classement, avis, actions, phrases } = audit
   const post = (requete: string) => actions.find((a): a is Extract<AuditAction, { genre: 'post' }> => a.genre === 'post' && a.requete === requete)
 
   const copier = async (theme: string, texte: string) => {
     setEchec('')
+    setASelectionner(null)
     try {
       await navigator.clipboard.writeText(texte)
       setCopie(theme)
     } catch {
       setCopie(null)
-      setEchec('Copie impossible : sélectionne le texte et copie-le.')
+      setASelectionner(texte)
+      setEchec('Copie impossible : sélectionne le texte ci-dessous et copie-le.')
     }
   }
 
@@ -108,7 +112,8 @@ export default function AuditGoogle({ audit, enCours, onRevenir, onRelire, onCre
             </span>
           )}
           <span className="fag__boutons">
-            <button type="button" className={`btn btn--sm btn--ghost${enCours ? ' is-busy' : ''}`} disabled={enCours} onClick={onRelire}>
+            <button type="button" className={`btn btn--sm btn--ghost${enCours ? ' is-busy' : ''}`} disabled={enCours} onClick={onRelire}
+              title="Recalcule l’audit d’après le dernier relevé Google du réseau et redemande à Trooper d’écrire ses phrases.">
               {enCours ? 'Relecture…' : 'Relire'}
             </button>
             <button type="button" className="btn btn--sm btn--ghost" onClick={onRevenir}>
@@ -118,6 +123,9 @@ export default function AuditGoogle({ audit, enCours, onRevenir, onRelire, onCre
         </div>
         {!releve && audit.raisonReleve ? <span className="muted fpub__petit">{audit.raisonReleve}</span> : null}
         {echec ? <span className="fag__mal fpub__petit">{echec}</span> : null}
+        {aSelectionner ? (
+          <textarea className="input" readOnly rows={6} value={aSelectionner} aria-label="Texte pour Google" onFocus={(e) => e.currentTarget.select()} />
+        ) : null}
       </section>
 
       <section className="card fpub__bloc">
@@ -159,7 +167,13 @@ export default function AuditGoogle({ audit, enCours, onRevenir, onRelire, onCre
                 </strong>
                 {c.avant != null ? (
                   <span className="muted">
-                    était <Rang n={c.avant} /> au relevé d’avant
+                    {c.avant === 0 ? (
+                      'n’était pas dans les 20 premiers au relevé d’avant'
+                    ) : (
+                      <>
+                        était <Rang n={c.avant} /> au relevé d’avant
+                      </>
+                    )}
                   </span>
                 ) : null}
                 {a?.google ? (
@@ -205,10 +219,16 @@ export default function AuditGoogle({ audit, enCours, onRevenir, onRelire, onCre
           <>
             <div className="fag__item">
               <div className="fag__constat">
-                <strong className={avis.note != null && avis.cible != null && avis.note < avis.cible ? 'fag__mal' : 'fag__bien'}>
-                  {avis.note != null ? `${note(avis.note)} ★ ` : ''}sur {avis.n} avis
-                </strong>
-                {avis.cible != null ? <span className="muted">cible du réseau : {note(avis.cible)}</span> : null}
+                {avis.n === 0 ? (
+                  <span className="muted">Pas encore d’avis Google.</span>
+                ) : (
+                  <>
+                    <strong className={avis.note != null && avis.cible != null && avis.note < avis.cible ? 'fag__mal' : 'fag__bien'}>
+                      {avis.note != null ? `${note(avis.note)} ★ ` : ''}sur {avis.n} avis
+                    </strong>
+                    {avis.cible != null ? <span className="muted">cible du réseau : {note(avis.cible)}</span> : null}
+                  </>
+                )}
               </div>
             </div>
             {avis.aRepondre > 0 ? (

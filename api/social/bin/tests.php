@@ -2555,6 +2555,21 @@ check('audit, cockpit injoignable : pas de relevé (dit), ni fiche ni classement
     && $au['actions'] === [['genre' => 'repondre', 'n' => 1]], json_encode($au, JSON_UNESCAPED_UNICODE));
 check('… et Trooper ne parle pas d’une fiche qu’il n’a pas reçue : l’audit dit ce qui manque', $au['phrases']['fiche'] === $au['raisonReleve']
     && $au['phrases']['avis'] === 'Ta note est sous la cible.', json_encode($au['phrases'], JSON_UNESCAPED_UNICODE));
+// Un relevé illisible n'est pas gardé 24 h : la lecture suivante rappelle Troop (le cockpit est encore injoignable ici).
+$nIll = count($cmAudit);
+[$c2] = $fr('GET', '/franchise/assistant/audit');
+check('audit, relevé illisible : pas gardé 24 h, la lecture suivante rappelle Troop', $c2 === 200 && count($cmAudit) === $nIll + 1);
+// Une fiche que Google n'a pas rendue (erreur de l'API, « Fiche illisible ») : l'affaire du réseau, jamais « Corriger », et l'erreur brute n'est ni montrée ni envoyée.
+$agVis = $visAg([array_merge($halAg, ['fiche' => null, 'erreurFiche' => 'HTTP 429 : projet cloud-9', 'ecarts' => [
+    ['gravite' => 1, 'quoi' => 'Fiche illisible', 'detail' => 'HTTP 429 : projet cloud-9', 'ou' => 'google']]]), $wavAg]);
+$nFi = count($cmAudit);
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+check('audit, fiche illisible (Google en erreur) : écart au réseau, détail neutre, pas de « Corriger » ; « HTTP 429 » ni dans la réponse ni chez Troop', $c === 200
+    && array_column($au['fiche']['ecarts'], 'qui', 'quoi') === ['Fiche illisible' => 'reseau']
+    && str_contains($au['fiche']['ecarts'][0]['detail'], 'le réseau relance la lecture')
+    && !in_array('corriger', array_column($au['actions'], 'genre'), true)
+    && !str_contains(json_encode([$au, $cmAudit[$nFi] ?? null], JSON_UNESCAPED_UNICODE), 'HTTP 429'), json_encode($au['fiche'] ?? null, JSON_UNESCAPED_UNICODE));
+$agVis = $visAg([$halAg, $wavAg]);
 // Halle absente du relevé ; puis un relevé de 20 jours.
 $agVis = $visAg([$wavAg]);
 [$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
