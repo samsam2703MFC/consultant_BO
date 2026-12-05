@@ -8,7 +8,9 @@
  *     faites plus tard sur les ventes de ce mois, les factures reportées sur un autre mois (sortantes, entrantes, chacune
  *     son PDF) ; le rapport du mois, ses CSV ;
  *   - PÉRIODE : du… au…, le flux de caisse et sa répartition (CSV) ;
- *   - VENTES ET MARGE : du… au…, le PDF et le CSV de TF Buddy ;
+ *   - VENTES ET MARGE : du… au…, le résumé (CA HT, coût matière, marge, marge %, le CA au coût inconnu) et les
+ *     catégories ; le PDF et le CSV composés depuis les ventes par produit, l'original de TF Buddy à côté (05/12/2026,
+ *     Sam : « refaire l'ux et fix les datas ») ;
  *   - OBJECTIFS : les mesures du mois (ce qui dépend du magasin, ce que le réseau fixe), le réalisé, les trois seuils, le
  *     niveau, le mois d'avant et la tendance ; le PDF (composé) et le CSV. Le magasin ne les change pas.
  * Le lot 4 de la reprise (04/12/2026, audit E, confort 13, 14, 15) :
@@ -82,6 +84,7 @@
     objectifs: (m, f) => lire('o|' + m, '/dashboard/rapports/objectifs', { mois: m }, f),
     reseau: (m, f) => lire('r|' + m, '/dashboard/rapports/reseau', { mois: m }, f),
     efficacite: (du, au, f) => lire('e|' + du + '|' + au, '/dashboard/rapports/efficacite', { du, au }, f),
+    marge: (du, au, f) => lire('g|' + du + '|' + au, '/dashboard/rapports/marge', { du, au }, f),
   };
   function charger(force) {
     if (st.onglet === 'jour') { return R.jour(st.date, force); }
@@ -89,6 +92,7 @@
     if (st.onglet === 'objectifs') { return R.objectifs(st.omois, force); }
     if (st.onglet === 'reseau') { return R.reseau(st.rmois, force); }
     if (st.onglet === 'efficacite') { return moisOk(st.edu, st.eau)[0] ? R.efficacite(st.edu, st.eau, force) : Promise.resolve(); }
+    if (st.onglet === 'marge') { return periodeOk(st.mdu, st.mau)[0] ? R.marge(st.mdu, st.mau, force) : Promise.resolve(); }
     return Promise.resolve();
   }
 
@@ -99,7 +103,8 @@
     st.msg = null;
     if (!CSV.includes(type)) {
       if (!window.DashDoc) { err('L’aperçu des documents n’a pas été chargé.'); return; }
-      window.DashDoc.ouvrir({ url, entetes: tfb, titre, original: false, err });
+      // Ventes et marge est composé au cockpit : l'original de TF Buddy à côté (05/12/2026).
+      window.DashDoc.ouvrir({ url, entetes: tfb, titre, original: type === 'marge-pdf', err });
       return;
     }
     if (st.tele[type]) { return; }
@@ -302,16 +307,38 @@
       <p class="cai-aide">Les deux fichiers de la page « Rapport personnalisé » de TF Buddy, tels quels : le flux de caisse de la période, et le même réparti comme TF Buddy le découpe. Le rapport du jour et celui du mois sont dans leurs onglets.</p></section>`;
     return tete(choixPeriode('du', 'au')) + corps;
   }
+  /**
+   * Ventes et marge (05/12/2026, Sam : « refaire l'ux et fix les datas ») : le résumé et les catégories, lus dans les
+   * ventes par produit de TF Buddy (rapports_tfb.php › ep_rapports_marge). Coût, marge et marge % sur les seuls produits
+   * au coût connu ; un produit au coût inconnu compte dans le CA, dit à part. Le détail par produit est dans le PDF.
+   */
+  const pc1 = v => v == null ? '—' : nf(v, 1) + ' %';
+  function chiffresMarge(t) {
+    const rien = '<span class="cai-faible">—</span>';
+    return `<td class="num">${nf(t.qte, t.qte % 1 ? 1 : 0)}</td><td class="num">${fE(t.ca)}</td><td class="num">${t.cout == null ? rien : fE(t.cout)}</td>
+      <td class="num">${t.marge == null ? rien : fE(t.marge)}</td><td class="num">${t.pct == null ? rien : pc1(t.pct)}</td>
+      <td class="num">${t.nInconnu ? `<span class="cai-att">${fE(t.caInconnu)}</span>` : rien}</td>`;
+  }
   function pageMarge() {
     const [ok, e] = periodeOk(st.mdu, st.mau), P = { du: st.mdu, au: st.mau };
     const n = ok ? jours(st.mdu, st.mau) : 0;
-    const corps = `<section class="card cai-form rpt-form">
-      <div class="rpt-ligne"><p class="cai-lab">Ventes et marge d’une période</p>${raccourcis('mdu', 'mau')}</div>
-      <p class="cai-rem">Du ${esc(fJ(st.mdu))} au ${esc(fJ(st.mau))}${ok ? ` · ${n} ${pl(n, 'jour', 'jours')}` : ''}.</p>
-      ${ok ? '' : `<p class="cai-aide cai-ko">${esc(e)}</p>`}
-      <div class="cai-acts rpt-acts">${ok ? btnF('marge-pdf', P, 'Ventes et marge (PDF)', 'Ventes et marge', true) + btnF('marge-csv', P, 'Ventes et marge (CSV)', 'Ventes et marge') : ''}</div>
-      <p class="cai-aide">Le rapport « Marge dans la plage de dates » de TF Buddy : ce qui s’est vendu sur la période, et la marge que TF Buddy en calcule avec les coûts de ses fiches produits (Vendre › Produits › Tarifs). Une longue période prend du temps à TF Buddy.</p></section>`;
-    return tete(choixPeriode('mdu', 'mau')) + corps;
+    const outils = raccourcis('mdu', 'mau') + choixPeriode('mdu', 'mau');
+    if (!ok) { return tete(outils) + `<div class="cai-vide card cai-ko">${esc(e)}</div>`; }
+    const fic = fichiers(`Du ${esc(fJ(st.mdu))} au ${esc(fJ(st.mau))} · ${n} ${pl(n, 'jour', 'jours')}`,
+      btnF('marge-pdf', P, 'Ventes et marge (PDF)', 'Ventes et marge', true) + btnF('marge-csv', P, 'Ventes et marge (CSV)', 'Ventes et marge'));
+    const [D, vide] = pret('g|' + st.mdu + '|' + st.mau, 'les ventes de la période');
+    if (!D) { return tete(outils) + fic + vide; }
+    const R = D.resume;
+    if (!R.n) { return tete(outils) + fic + `<div class="cai-vide card">Aucune vente sur la période.</div>`; }
+    const kpi = (v, l, note, cls) => `<div class="kpi"><div class="kpi__value${cls ? ' ' + cls : ''}">${v}</div><div class="kpi__label">${l}</div>${note ? `<div class="kpi__note">${note}</div>` : ''}</div>`;
+    const kpis = `<section class="card rpt-kpis"><div class="kpi-row">${kpi(fE(R.ca), 'CA HT')}
+      ${kpi(fE(R.cout), 'Coût matière', R.nInconnu && R.cout != null ? `sur ${fE(R.caConnu)} de CA` : '')}${kpi(fE(R.marge), 'Marge')}${kpi(pc1(R.pct), 'Marge %')}
+      ${kpi(fE(R.caInconnu), 'Coût inconnu', R.nInconnu ? `${pc1(R.partInconnu)} du CA · ${R.nInconnu} ${pl(R.nInconnu, 'produit', 'produits')}` : '', R.nInconnu ? 'cai-att' : '')}</div></section>`;
+    const lignes = D.groupes.map(g => `<tr class="rpt-grp"><td>${esc(g.nom)}</td>${chiffresMarge(g.tot)}</tr>`
+      + g.categories.map(c => `<tr><td class="rpt-cat">${esc(c.nom)}</td>${chiffresMarge(c.tot)}</tr>`).join('')).join('');
+    const table = carte(`<table class="rpt-marge"><thead><tr><th>Groupe et catégorie</th><th class="num">Qté</th><th class="num">CA HT</th><th class="num">Coût</th><th class="num">Marge</th><th class="num">Marge %</th><th class="num" title="Le CA des produits dont TF Buddy ne connaît pas le coût">Coût inconnu</th></tr></thead><tbody>${lignes}</tbody></table>`);
+    return tete(outils) + fic + kpis + table
+      + `<p class="cai-aide rpt-note">Coût, marge et marge % sur les seuls produits au coût connu ; « coût inconnu » : le CA des autres. Hors TVA. Le détail par produit est dans le PDF.</p>`;
   }
 
   /* ── Objectifs ──────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -470,7 +497,7 @@
       case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); break;
       case 'pas': { const d = decaler(st.date, +v); if (d <= AUJ()) { st.date = d; st.msg = null; rendre(); R.jour(d); } break; }
       case 'mpas': { const c = a.dataset.champ2, m = moisDecale(st[c], +v); if (m <= AUJ().slice(0, 7)) { st[c] = m; st.msg = null; st.tard = false; rendre(); charger(false); } break; }
-      case 'racc': st[a.dataset.a] = a.dataset.du; st[a.dataset.b] = a.dataset.au; st.msg = null; rendre(); break;
+      case 'racc': st[a.dataset.a] = a.dataset.du; st[a.dataset.b] = a.dataset.au; st.msg = null; rendre(); charger(false); break;
       case 'tard': st.tard = true; rendre(); break;
       case 'eper': st.edu = a.dataset.du; st.eau = a.dataset.au; st.msg = null; rendre(); charger(false); break;
       // Vers Caisse › Corrections (lot 4, confort 15) : les corrections faites ce jour-là, ou une correction faite plus tard.
@@ -497,7 +524,7 @@
     if (c === 'date') { if (/^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { st.date = val; st.msg = null; rendre(); R.jour(val); } else { refuse(st.date, val > AUJ() ? 'pas de rapport pour un jour futur : le jour montré reste le ' + fJ(st.date) + '.' : 'date illisible : le jour montré reste le ' + fJ(st.date) + '.'); } return; }
     if (c === 'edu' || c === 'eau') { if (/^\d{4}-\d{2}$/.test(val)) { st[c] = val; st.msg = null; rendre(); charger(false); } return; }
     if (c === 'mois' || c === 'omois' || c === 'rmois') { if (/^\d{4}-\d{2}$/.test(val) && val <= AUJ().slice(0, 7)) { st[c] = val; st.msg = null; st.tard = false; rendre(); charger(false); } else { refuse(st[c], (val > AUJ().slice(0, 7) ? 'pas de rapport pour un mois futur' : 'mois illisible') + ' : le mois montré reste ' + fM(st[c]) + '.'); } return; }
-    if (['du', 'au', 'mdu', 'mau'].includes(c)) { if (/^\d{4}-\d{2}-\d{2}$/.test(val)) { st[c] = val; st.msg = null; rendre(); } }
+    if (['du', 'au', 'mdu', 'mau'].includes(c)) { if (/^\d{4}-\d{2}-\d{2}$/.test(val)) { st[c] = val; st.msg = null; rendre(); charger(false); } }
   }
 
   window.DashRapports = {

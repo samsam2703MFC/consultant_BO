@@ -203,6 +203,40 @@ verifie('motif dans l’historique', str_contains($tC, 'Historique') && str_cont
 $c['statut'] = 'annulee';
 verifie('annulée : dite, et le montant n’est pas « rendu »', str_contains($texte(caiDocCorrection($c, $m)['html']), 'Montant (annulé)'));
 
+echo "Reçu d'un ticket non facturé (05/12/2026, demande de Sam « refaire l'ux du fichier »)\n";
+// Six lignes à 6 %, 30,70 € en espèces ; la TVA de TF Buddy telle qu'il l'écrit (TTC × taux), qui ne doit pas servir.
+$lig = static fn (int $id, string $n, float $q, float $pu, float $rem = 0.0, ?float $t = 6.0) => ['id' => $id, 'product_name' => $n, 'quantity' => $q, 'unit_gross_price' => $pu,
+    'item_discount_value' => $rem, 'total_gross_value_after_discount' => round($q * $pu - $rem, 2), 'total_tax_value_after_discount' => round(($q * $pu - $rem) * 0.06, 2)] + ($t !== null ? ['item_tax_perc' => $t] : []);
+$tk = ['id' => 9, 'ticket_key' => '3202612050000009', 'insert_time' => '2026-12-05 12:12:39', 'id_payment_type' => 1, 'deferral_payment' => 0, 'id_client' => null,
+    'total_gross_amount_after_discount' => 30.7, 'discount_total_value' => 0,
+    'products' => [$lig(1, 'Quiche Grecque', 1, 13.9), $lig(2, 'Focaccia - Olives', 1, 3.7), $lig(3, 'Cougnou - Sucre & Raisin', 1, 2.9), $lig(4, 'Cougnou - Sucre & Chocolat', 1, 2.9),
+        $lig(5, 'Melocake Lait', 1, 4.2), $lig(6, 'Pain 10 Céréales', 1, 3.1)]];
+$rc = caiRecu($tk);
+verifie('six lignes, 6 % : base 28,96 €, TVA 1,74 € (TTC × 6 ÷ 106, pas TTC × 6 %)', $rc !== null && count($rc['lignes']) === 6 && $rc['tva'] === [['taux' => 6.0, 'base' => 28.96, 'tva' => 1.74, 'ttc' => 30.7]], json_encode($rc['tva'] ?? null));
+$Rc = caiDocRecu($rc, $m); $tRc = $texte($Rc['html']);
+verifie('« Reçu », le numéro du ticket, la date à l’heure, le paiement', str_contains($tRc, 'Reçu') && str_contains($tRc, 'Ticket 3202612050000009') && str_contains($tRc, '05/12/2026 à 12:12') && str_contains($tRc, 'espèces'));
+verifie('virgules et « € », Total HT, TVA 6 %, Total payé', str_contains($tRc, "13,90\u{00A0}€") && str_contains($tRc, 'Total HT') && str_contains($tRc, "TVA 6\u{00A0}%") && str_contains($tRc, "1,74\u{00A0}€")
+    && str_contains($tRc, 'Total payé') && str_contains($tRc, "30,70\u{00A0}€") && !preg_match('/\d\.\d{2}/', $texte(explode('<body>', $Rc['html'])[1] ?? '')));
+verifie('sans remise : pas de colonne Remise ; un seul taux : pas de colonne TVA', !str_contains($Rc['html'], '>Remise<') && !preg_match('#<th[^>]*>TVA</th>#', $Rc['html']));
+verifie('pas de mot de passe de la fiche, pas de badge', !str_contains($Rc['html'], 'LEURRE') && !str_contains($Rc['html'], 'badge'));
+$tk2 = $tk; $tk2['products'][2] = $lig(3, 'Cougnou - Sucre & Raisin', 1, 2.9, 2.9); $tk2['total_gross_amount_after_discount'] = 27.8;
+$tR2 = $texte(caiDocRecu(caiRecu($tk2), $m)['html']);
+verifie('une remise : la colonne Remise, sa ligne seule « −2,90 € »', str_contains(caiDocRecu(caiRecu($tk2), $m)['html'], '>Remise<') && substr_count($tR2, '−') === 1 && str_contains($tR2, "−2,90\u{00A0}€"));
+$tk3 = $tk; $tk3['products'][0] = $lig(1, 'Café', 1, 13.9, 0, 21.0);
+$rc3 = caiRecu($tk3); $H3 = caiDocRecu($rc3, $m)['html'];
+verifie('deux taux : une ligne de TVA par taux, et le taux sur chaque ligne', count($rc3['tva']) === 2 && $rc3['tva'][0]['taux'] === 6.0 && $rc3['tva'][1]['base'] === 11.49 && $rc3['tva'][1]['tva'] === 2.41
+    && str_contains($texte($H3), "TVA 21\u{00A0}%") && preg_match('#<th[^>]*>TVA</th>#', $H3) === 1, json_encode($rc3['tva']));
+$tk4 = $tk; $tk4['products'][1] = $lig(2, 'Focaccia - Olives', 1, 3.7, 0, null);
+verifie('une ligne sans taux : null (l’original est servi)… sauf si correction-state le donne', caiRecu($tk4) === null && caiRecu($tk4, [2 => 6.0]) !== null);
+$tk5 = $tk; $tk5['total_gross_amount_after_discount'] = 31.7;
+verifie('des lignes qui ne retombent pas sur le total : null ; sans ligne : null', caiRecu($tk5) === null && caiRecu(['products' => []] + $tk) === null);
+$tk6 = $tk + ['correction_flags' => ['is_fully_corrected' => false], 'active_corrections_count' => 1]; $tk6['id_client'] = 801; $tk6['client_name'] = 'Client Fictif';
+$t6 = $texte(caiDocRecu(caiRecu($tk6), $m)['html']);
+verifie('un client rattaché : nommé ; un ticket corrigé depuis : une ligne le dit', str_contains($t6, 'Client Fictif') && str_contains($t6, 'corrigé depuis'));
+$srcC = (string) file_get_contents(__DIR__ . '/../src/caisse.php');
+verifie('la route : un ticket non facturé se compose, l’original à côté (original=1) et en repli, suffixé _TF-Buddy', preg_match("#if \(\\\$original\) \{ dmOriginal\('/transactions/' \. \\\$id \. '/receipt', \\\$nom \. '_TF-Buddy'\); \}#", $srcC) === 1
+    && str_contains($srcC, '$rc = caiRecu($o, caiTauxDesLignes($o, $id));') && str_contains($srcC, '$doc = caiDocRecu($rc, dmMagasin($shop));'));
+
 echo "Achats\n";
 $cmd = ['id' => 501, 'id_shop' => 3, 'order_key' => 'SLF-2026-1203', 'id_supplier' => 11, 'supplier_name' => 'Fournisseur Exemple', 'order_date' => '2026-12-01 09:12:00',
     'planned_delivery_date' => '2026-12-03', 'status' => 'IN_TRANSIT', 'products' => [

@@ -31,3 +31,10 @@
 .rpt-lien { margin: -4px 0 8px; }
 .rpt table.rpt-eff td, .rpt table.rpt-eff th { white-space: nowrap; }
 .rpt table.rpt-eff td .sub { display: block; }
+
+/* Ventes et marge (05/12/2026) : les chiffres clés (.kpi-row du design system), puis groupe et catégorie. */
+.rpt-kpis { padding: 0; margin: 0; }
+.rpt table.rpt-marge tr.rpt-grp td { padding-top: 14px; color: var(--ink); }
+.rpt table.rpt-marge tr.rpt-grp td:first-child { font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.rpt table.rpt-marge td.rpt-cat { padding-left: 18px; }
+.rpt table.rpt-marge td .sub { display: block; }

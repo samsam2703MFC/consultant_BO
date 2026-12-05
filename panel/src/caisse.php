@@ -672,8 +672,8 @@ function ep_caisse_compte(int $shop): array
 /**
  * GET /dashboard/caisse/document?type=recu|correction|controle&id= — la pièce au gabarit des documents (version A,
  * panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa
- * facture, recomposée comme aux Factures. Le ticket de caisse lui-même reste celui de TF Buddy : c'est la pièce du
- * système de caisse enregistreur, elle ne se recompose pas. `original=1` sert toujours l'original TF Buddy.
+ * facture, recomposée comme aux Factures ; celui d'un ticket non facturé est composé depuis le ticket (caiDocRecu,
+ * 05/12/2026 : jusque-là l'original TF Buddy, décision 3 du 03/12/2026). `original=1` sert toujours l'original TF Buddy.
  */
 function ep_caisse_document(): void
 {
@@ -686,13 +686,23 @@ function ep_caisse_document(): void
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
     @set_time_limit(90);
     if ($type === 'recu') {
-        [$o, $r] = caiTicketBrut($shop, $id, false);
+        [$o, $r] = caiTicketBrut($shop, $id);
         if ($o === null) { $json(!empty($r['refus']) ? 403 : 404, 'ce ticket n’est pas celui du magasin'); }
         $fac = (int) ($o['id_invoice'] ?? 0);
         // Un différé pas encore facturé n'a pas de reçu : le panel ne le propose pas (transaction.view.php, `deferral_payment`),
         // et TF Buddy rend un ticket sans mode de paiement (04/12/2026, audit fonctionnel, part 3, différent 1). Sa pièce sera la facture.
         if ($fac <= 0 && !empty($o['deferral_payment'])) { $json(409, 'Ce ticket est en paiement différé : il n’a pas de reçu, sa pièce sera la facture (Factures › À facturer).'); }
-        if ($fac <= 0) { dmOriginal('/transactions/' . $id . '/receipt', dmFichier('Ticket', (string) ($o['ticket_key'] ?? '') ?: (string) $id)); }
+        if ($fac <= 0) {
+            // Le reçu d'un ticket non facturé, composé au gabarit (05/12/2026, Sam : « refaire l'ux du fichier » ; maquette
+            // docs/maquettes/demandes-2026-12-05/ticket-de-caisse). L'original TF Buddy à côté (`original=1`), et servi à sa
+            // place quand une ligne n'a pas de taux ou que les lignes ne retombent pas sur le total (caiRecu → null).
+            $nom = dmFichier('Ticket', (string) ($o['ticket_key'] ?? '') ?: (string) $id);
+            if ($original) { dmOriginal('/transactions/' . $id . '/receipt', $nom . '_TF-Buddy'); }
+            $rc = caiRecu($o, caiTauxDesLignes($o, $id));
+            if ($rc === null) { dmOriginal('/transactions/' . $id . '/receipt', $nom . '_TF-Buddy'); }
+            $doc = caiDocRecu($rc, dmMagasin($shop));
+            dmSortie($doc['html'], $nom, $doc['pied'], 'fr');
+        }
         [$f] = function_exists('facFactureBrute') ? facFactureBrute($shop, $fac, '?include=products&with_corrections=1') : [null];
         $nom = dmFichier('Facture', is_array($f) ? pclTexte($f['invoice_number'] ?? '') ?: (string) $fac : (string) $fac);
         // A2 (05/12/2026, audit complet, part 4) : l'original porte le nom du composé, suffixé « _TF-Buddy ».
@@ -738,6 +748,90 @@ function caiDocLe(string $s): string
 {
     $j = dmDate(substr($s, 0, 10)); $h = caiHeure($s);
     return trim($j . ($h !== '' ? ' à ' . $h : ''));
+}
+
+/**
+ * Le taux de TVA de chaque ligne d'un ticket qui ne le porte pas (`item_tax_perc` absent de `/transactions/{id}?include=
+ * products`) : celui que `correction-state` fige (`item_tax_perc_snapshot`), par `id` de ligne. [id de ligne => taux] ;
+ * [] quand toutes les lignes portent le leur (pas d'appel de plus).
+ */
+function caiTauxDesLignes(array $o, int $id): array
+{
+    $manque = false;
+    foreach (achListe($o['products'] ?? []) as $p) { if (!is_numeric($p['item_tax_perc'] ?? null)) { $manque = true; break; } }
+    if (!$manque) { return []; }
+    [$d] = achLire('/transactions/' . $id . '/correction-state', 20);
+    $e = achObjet($d);
+    $T = [];
+    foreach (achListe($e['items'] ?? []) as $i) {
+        if (is_numeric($i['id_transaction_product'] ?? null) && is_numeric($i['item_tax_perc_snapshot'] ?? null)) { $T[(int) $i['id_transaction_product']] = (float) $i['item_tax_perc_snapshot']; }
+    }
+    return $T;
+}
+
+/**
+ * Le reçu d'un ticket non facturé, depuis le ticket de TF Buddy (`/transactions/{id}?include=products`). Fonction pure.
+ * La TVA est refaite par taux sur le TTC des lignes (base = TTC × 100 ÷ (100 + taux), au centime), jamais lue dans
+ * `total_tax_value_after_discount` (TF Buddy y écrit TTC × taux, B2). → null (l'original est servi) si le ticket n'a pas
+ * de ligne, si une ligne n'a pas de taux, ou si les lignes ne retombent pas sur le total du ticket (à 2 cents près).
+ *
+ * @param array<int,float> $taux le taux d'une ligne qui ne le porte pas, par `id` de ligne (caiTauxDesLignes)
+ */
+function caiRecu(array $o, array $taux = []): ?array
+{
+    $P = achListe($o['products'] ?? []);
+    if ($P === []) { return null; }
+    $L = []; $somme = 0.0; $remise = 0.0; $parTaux = [];
+    foreach ($P as $p) {
+        $t = is_numeric($p['item_tax_perc'] ?? null) ? (float) $p['item_tax_perc'] : ($taux[(int) ($p['id'] ?? 0)] ?? null);
+        if ($t === null || $t < 0 || $t > 30) { return null; }
+        $l = caiLigne($p);
+        $L[] = $l + ['tva' => $t];
+        $somme += $l['total']; $remise += $l['remise'];
+        $k = (string) $t; $parTaux[$k] = ($parTaux[$k] ?? 0.0) + $l['total'];
+    }
+    $total = round((float) ($o['total_gross_amount_after_discount'] ?? $o['total_gross_amount'] ?? $somme), 2);
+    if (abs(round($somme, 2) - $total) > 0.02) { return null; }
+    ksort($parTaux, SORT_NUMERIC);
+    $V = [];
+    foreach ($parTaux as $k => $ttc) {
+        $ttc = round($ttc, 2); $base = round($ttc * 100 / (100 + (float) $k), 2);
+        $V[] = ['taux' => (float) $k, 'base' => $base, 'tva' => round($ttc - $base, 2), 'ttc' => $ttc];
+    }
+    $ts = (string) ($o['insert_time'] ?? $o['insert_timestamp'] ?? '');
+    $idCl = (int) ($o['id_client'] ?? 0);
+    $f = is_array($o['correction_flags'] ?? null) ? $o['correction_flags'] : [];
+    return ['cle' => (string) ($o['ticket_key'] ?? '') ?: (string) ($o['id'] ?? ''), 'le' => $ts,
+        'paiement' => caiPaiement(is_numeric($o['id_payment_type'] ?? null) ? (int) $o['id_payment_type'] : null, !empty($o['deferral_payment'])),
+        'client' => $idCl > 0 ? (trim((string) ($o['client_name'] ?? '')) ?: 'client n° ' . $idCl) : '',
+        'lignes' => $L, 'tva' => $V, 'remise' => round($remise, 2), 'total' => $total,
+        'corrige' => !empty($f['is_fully_corrected']) || (int) ($o['active_corrections_count'] ?? $o['corrections_count'] ?? 0) > 0];
+}
+
+/**
+ * Le reçu (A4, version A) : l'émetteur, la date et le paiement, les lignes (la remise et le taux seulement s'ils disent
+ * quelque chose : une remise, plusieurs taux), puis Total HT, la TVA de chaque taux et le total payé.
+ */
+function caiDocRecu(array $r, array $m): array
+{
+    $pct = static fn (float $t) => dmPct($t, abs($t - round($t)) < 1e-9 ? 0 : 1);
+    $avecRemise = $r['remise'] > 0; $plusieurs = count($r['tva']) > 1;
+    $R = [];
+    foreach ($r['lignes'] as $l) {
+        $R[] = array_merge([$l['nom'], dmQ($l['q']), dmEur($l['pu'])], $avecRemise ? [$l['remise'] > 0 ? '−' . dmEur($l['remise']) : ''] : [],
+            $plusieurs ? [$pct($l['tva'])] : [], [dmEur($l['total'])]);
+    }
+    $cols = array_merge([['Produit', '', null], ['Qté', 'num', 14], ['Prix', 'num', 22]], $avecRemise ? [['Remise', 'num', 22]] : [],
+        $plusieurs ? [['TVA', 'num', 14]] : [], [['Montant', 'num', 24]]);
+    $T = [['Total HT', dmEur(array_sum(array_column($r['tva'], 'base')))]];
+    foreach ($r['tva'] as $v) { $T[] = ['TVA ' . $pct($v['taux']), dmEur($v['tva'])]; }
+    $T[] = [in_array($r['paiement'], ['non payé', '—'], true) ? 'Total' : 'Total payé', dmEur($r['total']), true];
+    $corps = dmParties(dmEmetteur($m, 'fr'), $r['client'] !== '' ? dmPartie('Client', $r['client'], []) : '')
+        . dmRefs([['Date', caiDocLe($r['le'])], ['Paiement', in_array($r['paiement'], ['non payé', '—'], true) ? '' : $r['paiement']]])
+        . dmTable($cols, $R) . dmTotaux($T)
+        . ($r['corrige'] ? dmNote('Ce ticket a été corrigé depuis : les corrections sont dans Caisse › Corrections.') : '');
+    $pied = dmPied($m, 'Reçu du ticket ' . $r['cle'], 'fr');
+    return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Reçu', 'refs' => 'Ticket ' . $r['cle'], 'corps' => $corps, 'pied' => $pied, 'titre' => 'Reçu ' . $r['cle']]), 'pied' => $pied];
 }
 
 /** Une correction de vente (A4, version A) : ce qui a été rendu, sur quel ticket, comment, pourquoi, et son historique. */

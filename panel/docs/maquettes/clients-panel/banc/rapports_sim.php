@@ -201,6 +201,11 @@ function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
                 ['id_invoice' => 4379, 'invoice_number' => 'FV/' . str_replace('-', '/', $avant) . '/060', 'client_name' => 'Cabinet Fictif Gamma', 'source_month' => (new DateTimeImmutable($mo . '-01'))->modify('-2 month')->format('Y-m'), 'target_month' => $mo, 'gross_value' => 58.4]],
                 'summary' => ['invoices_count' => 2, 'transactions_count' => 7, 'gross_value' => 496.6]]]]];
     }
+    // Ventes et marge (05/12/2026) : les ventes par produit d'une période, FICTIVES (bancRptMargeLignes).
+    if ($chem === '/shops/3/statistics/sales/product-category-groups') {
+        $du = (string) ($Q['date_from'] ?? date('Y-m-01')); $au = (string) ($Q['date_to'] ?? date('Y-m-d'));
+        return [200, bancRptMargeLignes($du, $au)];
+    }
     if ($chem === '/panel/shops/3/targets/evaluation') {
         if (!$magasin) { return [401, ['status' => 401, 'error' => 'INVALID_TOKEN']]; }
         if (!isset($Q['month'])) { return [500, ['status' => 'error', 'description' => 'missing getForPanelYear']]; }
@@ -250,8 +255,124 @@ function bancRptBinaire(string $chem, bool $magasin): ?array
         $csv = "Data;Produkt;Ilosc;Brutto\r\n2026-12-03;Croissant;42;79,80\r\n2026-12-03;Baguette Tradition;31;71,30\r\n";
         return [200, $csv, 'text/csv'];
     }
+    // Ventes et marge (05/12/2026) : l'original reconstruit avec ses défauts, sur la période de la requête du dashboard.
+    if ($r === 'marge' && ($pdf = bancRptMargeOriginal((string) ($_GET['du'] ?? date('Y-m-01')), (string) ($_GET['au'] ?? date('Y-m-d')))) !== null) { return [200, $pdf, 'application/pdf']; }
     if (in_array($r, ['daily', 'daily/new', 'monthly', 'monthly/new', 'marge', 'monthly/invoice-period-transfers/document'], true)) {
         return [200, bancAchPdf('Banc TF Buddy : rapport ' . $r), 'application/pdf'];
     }
     return [404, '', 'text/plain'];
+}
+
+/*
+ * Ventes et marge (05/12/2026, demande de Sam : « refaire l'ux et fix les datas »). Le catalogue et les quantités sont
+ * FICTIFS. `GET /shops/3/statistics/sales/product-category-groups` à la forme réelle (une liste, une ligne par produit ;
+ * nombres en chaînes, `total_cost` à 17 décimales, `margin_percent` à 8 ; lectures réelles du 05/12/2026, Halle) ; des
+ * produits au coût inconnu (`cost_unknown` 1, COST_INCOMPLETE : coût partiel ou 0), un au coût 0 que TF Buddy dit complet,
+ * un au prix de référence (COMPLETE_REFERENCE). Le PDF `reports/sales/marge` est une RECONSTRUCTION des défauts vus sur
+ * l'original réel (« 262145 » collé aux nombres, « financial_summary », la ligne « NET · LEGACY_RECIPE_COST… », coût et
+ * marge du résumé vides, % à 8 décimales, produits sans coût gardés dans la marge du groupe), sur les mêmes lignes.
+ */
+
+/** [groupe, catégorie, id, produit, prix TTC, coût HT de l'unité (null : inconnu), vendus par jour, statut]. */
+function bancRptMargeCatalogue(): array
+{
+    return [
+        ['Pains', 'Pains de tradition', 3101, 'Baguette tradition', 1.60, 0.38, 46, 'COMPLETE'],
+        ['Pains', 'Pains de tradition', 3102, 'Pain gris', 3.40, 0.82, 18, 'COMPLETE'],
+        ['Pains', 'Pains de tradition', 3103, 'Pain aux céréales', 3.90, 1.02, 14, 'COMPLETE'],
+        ['Pains', 'Pains spéciaux', 3111, 'Pain au levain', 4.50, 1.15, 9, 'COMPLETE'],
+        ['Pains', 'Pains spéciaux', 3112, 'Fougasse aux olives', 3.80, 0.64, 6, 'COST_INCOMPLETE'],
+        ['Viennoiseries', 'Pur beurre', 3201, 'Croissant', 1.40, 0.36, 58, 'COMPLETE'],
+        ['Viennoiseries', 'Pur beurre', 3202, 'Pain au chocolat', 1.60, 0.44, 44, 'COMPLETE'],
+        ['Viennoiseries', 'Pur beurre', 3203, 'Pain aux raisins', 1.90, 0.52, 17, 'COMPLETE'],
+        ['Viennoiseries', 'Garnies', 3211, 'Couque suisse', 2.40, 0.71, 15, 'COMPLETE'],
+        ['Viennoiseries', 'Garnies', 3212, 'Chausson aux pommes', 2.20, 0.62, 12, 'COMPLETE'],
+        ['Pâtisseries', 'Tartes', 3301, 'Tarte au riz', 18.50, 5.10, 3, 'COMPLETE'],
+        ['Pâtisseries', 'Tartes', 3302, 'Tarte aux pommes', 17.50, 4.60, 2.4, 'COMPLETE'],
+        ['Pâtisseries', 'Individuelles', 3311, 'Éclair au café', 3.40, 0.95, 11, 'COMPLETE'],
+        ['Pâtisseries', 'Individuelles', 3312, 'Mille-feuille', 3.90, 1.05, 9, 'COMPLETE'],
+        ['Pâtisseries', 'Individuelles', 3313, 'Merveilleux', 3.60, 1.12, 8, 'COMPLETE'],
+        ['Pâtisseries', 'Bûches et entremets', 3321, 'Bûche moka 6 pers.', 29.00, 7.90, 1.2, 'COMPLETE'],
+        ['Pâtisseries', 'Bûches et entremets', 3322, 'Entremets trois chocolats', 26.00, null, 0.8, 'COST_INCOMPLETE'],
+        ['Snacking', 'Sandwichs', 3401, 'Sandwich jambon-fromage', 4.90, 1.48, 21, 'COMPLETE'],
+        ['Snacking', 'Sandwichs', 3402, 'Club poulet curry', 5.60, 0.92, 9, 'COST_INCOMPLETE'],
+        ['Snacking', 'Sandwichs', 3403, 'Sandwich végétarien', 5.20, 1.55, 9, 'COMPLETE'],
+        ['Snacking', 'Salades et soupes', 3411, 'Salade du moment', 8.50, null, 4, 'COST_INCOMPLETE'],
+        ['Snacking', 'Salades et soupes', 3412, 'Soupe du jour', 3.80, 0.70, 12, 'COMPLETE'],
+        ['Boissons chaudes', 'Cafés', 3501, 'Espresso', 2.20, null, 14, 'COST_INCOMPLETE'],
+        ['Boissons chaudes', 'Cafés', 3502, 'Cappuccino', 3.20, null, 10, 'COST_INCOMPLETE'],
+        ['Boissons chaudes', 'Cafés', 3503, 'Latte', 3.60, null, 7, 'COST_INCOMPLETE'],
+        ['Boissons chaudes', 'Thés', 3511, 'Thé en vrac', 2.60, null, 4, 'COST_INCOMPLETE'],
+        ['Boissons froides', 'Softs', 3601, 'Eau plate 50 cl', 1.80, 0.42, 16, 'COMPLETE'],
+        ['Boissons froides', 'Softs', 3602, 'Jus d’orange 25 cl', 2.90, 0.95, 10, 'COMPLETE_REFERENCE'],
+        ['Épicerie', 'Confiseries', 3701, 'Pralines, ballotin 250 g', 14.50, 6.20, 2.2, 'COMPLETE'],
+        ['Épicerie', 'Confiseries', 3702, 'Biscuits au beurre, sachet', 5.90, 2.10, 3, 'COMPLETE'],
+        ['Épicerie', 'Emballages', 3711, 'Sac cadeau', 0.50, 0.0, 4, 'COMPLETE'],
+        ['Saint-Nicolas', 'Spéculoos et massepain', 3801, 'Spéculoos 300 g', 6.50, 1.90, 5, 'COMPLETE'],
+        ['Saint-Nicolas', 'Spéculoos et massepain', 3802, 'Figurine en massepain', 4.50, 1.60, 4, 'COMPLETE'],
+        ['Saint-Nicolas', 'Cougnous', 3811, 'Cougnou 500 g', 7.50, 2.05, 6, 'COMPLETE'],
+    ];
+}
+
+/** Les lignes de `product-category-groups` d'une période, à la forme de TF Buddy (6 % de TVA). */
+function bancRptMargeLignes(string $du, string $au): array
+{
+    $j = max(1, (int) (new DateTimeImmutable($du))->diff(new DateTimeImmutable($au))->days + 1);
+    $s = static fn (float $x, int $d): string => number_format($x, $d, '.', '');
+    $L = [];
+    foreach (bancRptMargeCatalogue() as [$g, $c, $id, $nom, $prix, $cu, $parJour, $statut]) {
+        $q = round($parJour * $j * (0.85 + bancRptN($id . $du . $au, 0, 30) / 100));
+        if ($q <= 0) { continue; }
+        $ttc = round($q * $prix, 2); $ht = round($ttc / 1.06, 2);
+        $inconnu = $statut === 'COST_INCOMPLETE';
+        $cout = $cu === null ? 0.0 : $q * $cu;
+        $marge = $inconnu ? null : $ht - $cout;
+        $L[] = ['group_name' => $g, 'category_name' => $c, 'product_id' => $id, 'product_name' => $nom, 'is_pdm' => 0, 'sector_id' => null, 'sector_name' => null,
+            'preparation_lead_time_hours' => null, 'product_portion_id' => null, 'product_portion_type' => null, 'product_portion_label' => null,
+            'sold_qty' => $s($q, 3), 'sold_portion_quantity' => $s(0, 3), 'full_product_equivalent' => $s($q, 9), 'total_earning' => $s($ttc, 2), 'sales_value' => $s($ttc, 2),
+            'total_cost' => $s($cout, 17), 'portion_cost' => $s(0, 17), 'total_cost_gross' => $s($cout * 1.06, 17), 'portion_cost_gross' => $s(0, 17), 'sales_net' => $s($ht, 2),
+            'cost_unknown' => $inconnu ? 1 : 0, 'uses_reference_price' => $statut === 'COMPLETE_REFERENCE' ? 1 : 0, 'legacy_line_count' => '0',
+            'margin_value' => $marge === null ? null : $s($marge, 2), 'margin_percent' => $marge === null || $ht <= 0 ? null : $s($marge / $ht * 100, 8),
+            'food_cost_percent' => $marge === null || $ht <= 0 ? null : $s($cout / $ht * 100, 8), 'margin_status' => $statut, 'uses_reference_prices' => $statut === 'COMPLETE_REFERENCE'];
+    }
+    return $L;
+}
+
+/** Le PDF « Ventes et marge » de TF Buddy, RECONSTRUIT avec ses défauts (voir plus haut), sur les mêmes lignes. */
+function bancRptMargeOriginal(string $du, string $au): ?string
+{
+    if (!is_file('/usr/local/bin/wkhtmltopdf')) { return null; }
+    $L = bancRptMargeLignes($du, $au);
+    $x = static fn (float $v): string => number_format($v, 2, '.', '') . '262145';
+    $e = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+    $G = [];
+    foreach ($L as $l) { $G[$l['group_name']][] = $l; }
+    $brut = array_sum(array_map(static fn ($l) => (float) $l['sales_value'], $L)); $net = array_sum(array_map(static fn ($l) => (float) $l['sales_net'], $L));
+    $fr = static fn (float $v): string => number_format($v, 2, ',', ' ') . ' 262145';
+    $h = '<html><head><meta charset="utf-8"><style>body{font:10px/1.35 "DejaVu Sans",Arial,sans-serif;color:#111}h1{font-size:16px;margin:0 0 2px}h2{font-size:12px;margin:14px 0 4px;background:#e6e6e6;padding:3px 5px}'
+        . 'table{width:100%;border-collapse:collapse}td,th{border:1px solid #bbb;padding:2px 4px;text-align:right}td:first-child,th:first-child{text-align:left}th{background:#f2f2f2}tr.g td{font-weight:bold;background:#fafafa}</style></head><body>'
+        . '<h1>Ventes et marge</h1><div>Atelier By Max &amp; Sandra - Gosselies</div><div>' . $e($du) . ' - ' . $e($au) . '</div>'
+        . '<h2>financial_summary</h2><table><tr><th></th><th>Montant</th><th>Coût</th><th>Marge</th><th>Marge %</th></tr>'
+        . '<tr><td>BRUT</td><td>' . $fr($brut) . '</td><td>—</td><td>—</td><td>—</td></tr>'
+        . '<tr><td>TVA</td><td>' . $fr($brut - $net) . '</td><td>—</td><td>—</td><td>—</td></tr>'
+        . '<tr><td>NET · LEGACY_RECIPE_COST: 0 · MANUFACTURING_COST_SNAPSHOT: ' . count($L) * 11 . '</td><td>' . $fr($net) . '</td><td>—</td><td>—</td><td>—</td></tr></table>';
+    foreach ($G as $g => $P) {
+        $h .= '<h2>' . $e($g) . '</h2><table><tr><th>Produit</th><th>Catégorie</th><th>Quantité</th><th>CA HT</th><th>Coût</th><th>Marge</th><th>Marge %</th></tr>';
+        $ca = 0.0; $co = 0.0;
+        foreach ($P as $l) {
+            $ht = (float) $l['sales_net']; $c = (float) $l['total_cost']; $ca += $ht; $co += $c;
+            $sans = (int) $l['cost_unknown'] === 1;
+            $h .= '<tr><td>' . $e($l['product_name']) . '</td><td>' . $e($l['category_name']) . '</td><td>' . $x((float) $l['sold_qty']) . '</td><td>' . $x($ht) . '</td>'
+                . '<td>' . ($sans ? '' : $x($c)) . '</td><td>' . ($sans ? '' : $x($ht - $c)) . '</td><td>' . ($sans || $ht <= 0 ? '' : number_format(($ht - $c) / $ht * 100, 8, '.', '') . '%') . '</td></tr>';
+        }
+        // Le total du groupe garde le CA des produits sans coût, et leur coût à 0 : la marge du groupe en est gonflée.
+        $h .= '<tr class="g"><td>Total</td><td></td><td></td><td>' . $x($ca) . '</td><td>' . $x($co) . '</td><td>' . $x($ca - $co) . '</td><td>' . ($ca > 0 ? number_format(($ca - $co) / $ca * 100, 8, '.', '') . '%' : '') . '</td></tr></table>';
+    }
+    // wkhtmltopdf sans le gabarit du cockpit (rapPdfRendu pose Gotham) : une police quelconque, comme l'original.
+    $t = tempnam(sys_get_temp_dir(), 'bm'); $f = $t . '.html'; $o = $t . '.pdf';
+    file_put_contents($f, $h . '</body></html>');
+    @shell_exec('timeout 25 /usr/local/bin/wkhtmltopdf --quiet --page-size A4 --margin-top 12mm --margin-bottom 12mm --margin-left 12mm --margin-right 12mm ' . escapeshellarg($f) . ' ' . escapeshellarg($o) . ' 2>&1');
+    $pdf = is_file($o) ? (string) file_get_contents($o) : null;
+    @unlink($t); @unlink($f); @unlink($o);
+    return $pdf !== null && str_starts_with($pdf, '%PDF') ? $pdf : null;
 }
