@@ -77,3 +77,7 @@ button.cpg-nom:hover { color: var(--accent); }
   .cpg-etapes { position: static; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
   .cpg-kpis { grid-template-columns: 1fr 1fr 1fr; }
 }
+/* La question avant de quitter l'assistant, dans la page (05/12/2026, audit complet, part 8, B6) ; l'aperçu vide ne prend
+   pas de place (B5 : il se redessine seul). */
+.cpg-quitter { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.cpg-large[data-zone="apercu"]:empty { display: none; }

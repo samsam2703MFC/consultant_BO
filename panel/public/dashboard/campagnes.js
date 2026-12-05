@@ -203,8 +203,16 @@
     const etape = Math.max(0, def.etapes.indexOf(brief.draft_step));
     st.ed = { def, refs: D.references || {}, statuts: D.statuts, cibles: D.cibles, initial: c.statut,
       h: { id: c.id, version: c.version, name: c.nom, description: c.description, client_target: c.cible, status: c.statut, starts_on: c.debut || '', ends_on: c.fin || '' },
-      brief, etape: c.id ? etape : 0, occ: false, err: null, texte: null, analyse: null, inv: null, recherche: {} };
+      brief, etape: c.id ? etape : 0, occ: false, err: null, texte: null, analyse: null, inv: null, recherche: {}, quitter: false };
+    st.ed.ref = signature(st.ed);
     st.vue = 'edition';
+  }
+  /** Ce qui s'enregistre de l'assistant (cadrage et brief, sans l'étape), pour savoir si la saisie diffère de la dernière
+   *  écriture (05/12/2026, audit complet, part 8, B6 et A5). */
+  function signature(ed) {
+    const b = Object.assign({}, ed.brief); delete b.draft_step;
+    const h = ed.h;
+    return JSON.stringify([h.name, h.description, h.client_target, h.status, h.starts_on, h.ends_on, b]);
   }
   const lib = (st, cle) => (st.ed.def.champs[cle] || {}).libelle || cle;
   /** Les objectifs par boutique et par produit recalculés des objectifs boutique × produit (comme au panel). */
@@ -334,7 +342,7 @@
       if (f.etape !== e && !(f.cle === 'offer_items' && ['objectives', 'pricing', 'photos'].includes(e))) { return; }
       parts.push(f.type === 'rows' ? lignes(st, f, e) : controle(st, f, ed.brief[f.cle], 'b.' + f.cle));
     });
-    if (e === 'communication') { parts.push(apercu(st)); }
+    if (e === 'communication') { parts.push(`<div class="cpg-large" data-zone="apercu">${apercu(st)}</div>`); }
     return parts.join('');
   }
   function pageEdition(st) {
@@ -345,8 +353,13 @@
       <button type="button" class="btn btn--sm" data-act="quitter"${ed.occ ? ' disabled' : ''}>Enregistrer et quitter</button>
       ${dern ? `<button type="button" class="btn btn--primary btn--sm${ed.occ === 'final' ? ' is-busy' : ''}" data-act="final"${ed.occ ? ' disabled' : ''}>Enregistrer</button>` : `<button type="button" class="btn btn--primary btn--sm${ed.occ === 'suite' ? ' is-busy' : ''}" data-act="suite"${ed.occ ? ' disabled' : ''}>Étape suivante</button>`}</span></div>`;
     const titre = ed.h.id ? (ed.h.name || 'Campagne') : 'Nouvelle campagne locale';
-    return `<button type="button" class="linklike cpg-retour" data-act="${ed.h.id ? 'fiche-ed' : 'liste'}">‹ ${ed.h.id ? 'La fiche de la campagne' : 'Campagnes'}</button>
-      <div class="cpg-titre"><h2 class="cpg-h2">${esc(titre)}</h2><span class="cai-faible">${ed.h.id ? 'Version ' + ed.h.version + ' · ' : ''}l’enregistrement n’envoie aucun message</span></div>
+    // Une campagne publiée change dans TF Buddy à chaque « Étape suivante » : on le dit (05/12/2026, audit complet, part 8, A6).
+    const publiee = ed.h.id && ed.initial !== 'draft' ? ((ed.statuts || []).find(x => x.cle === ed.initial) || {}).nom : null;
+    // Quitter avec une saisie pas enregistrée : la question dans la page (05/12/2026, audit complet, part 8, B6).
+    const question = ed.quitter ? `<div class="cai-msg cai-att cpg-quitter" role="alertdialog" aria-label="Quitter sans enregistrer ?"><span>Quitter sans enregistrer ? Les changements depuis le dernier enregistrement seront perdus.</span>
+      <span class="cai-btns"><button type="button" class="btn btn--sm" data-act="quitter-non">Rester</button><button type="button" class="btn btn--ghost btn--sm" data-act="quitter-oui">Quitter sans enregistrer</button></span></div>` : '';
+    return `<button type="button" class="linklike cpg-retour" data-act="${ed.h.id ? 'fiche-ed' : 'liste'}">‹ ${ed.h.id ? 'La fiche de la campagne' : 'Campagnes'}</button>${question}
+      <div class="cpg-titre"><h2 class="cpg-h2">${esc(titre)}</h2><span class="cai-faible">${ed.h.id ? 'Version ' + ed.h.version + ' · ' : ''}${publiee ? `<span class="cai-att">campagne ${esc(publiee.toLowerCase())} : chaque étape s’enregistre aussitôt dans TF Buddy</span> · ` : ''}l’enregistrement n’envoie aucun message</span></div>
       <div class="cpg-ed">${nav}<section class="card cpg-pan"><h3 class="cai-titre2">${esc(def.etapesNoms[e] || e)}</h3><div class="btq-grille cpg-grille">${etapeCorps(st, e)}</div>${pied}</section></div>`;
   }
 
@@ -419,6 +432,12 @@
     if (!h.name.trim()) { return faute('h.name', 'Le nom de la campagne est obligatoire.'); }
     if (publier && (!h.starts_on || !h.ends_on)) { return faute(h.starts_on ? 'h.ends_on' : 'h.starts_on', 'Les dates de début et de fin sont obligatoires pour une campagne qui n’est pas un brouillon.'); }
     if (h.starts_on && h.ends_on && h.ends_on < h.starts_on) { return faute('h.ends_on', 'La date de fin précède la date de début.'); }
+    // Une année tapée à moitié (0002) ne part pas (05/12/2026, audit complet, part 8, B2) : de 2020 à cinq ans d'ici.
+    const anMax = new Date().getFullYear() + 5;
+    for (const k of ['starts_on', 'ends_on']) {
+      const a = h[k] ? +String(h[k]).slice(0, 4) : null;
+      if (a !== null && !(a >= 2020 && a <= anMax)) { return faute('h.' + k, 'La date de ' + (k === 'starts_on' ? 'début' : 'fin') + ' n’est pas valable : une année de 2020 à ' + anMax + '.'); }
+    }
     return true;
   }
   /** Enregistre : le statut lu pour une étape (le brouillon reste brouillon), le statut choisi pour la fin. */
@@ -436,7 +455,7 @@
     return post(st, '/dashboard/campagnes/enregistrer', { id: h.id, version: h.version, name: h.name, description: h.description, client_target: h.client_target, status: statutE,
       starts_on: h.starts_on || null, ends_on: h.ends_on || null, brief: ed.brief })
       .then(d => {
-        h.id = d.id; h.version = d.version; ed.texte = d.texte; st.D = null;
+        h.id = d.id; h.version = d.version; ed.texte = d.texte; st.D = null; ed.ref = signature(ed); ed.quitter = false;
         if (final || sortir) { st.ed = null; st.vue = 'fiche'; st.msg = { texte: d.texte }; chargerFiche(st, d.id); }
         return true;
       })
@@ -477,7 +496,8 @@
       <input type="search" class="field cai-q" data-champ="q" value="${esc(st.f.q)}" placeholder="Rechercher" aria-label="Rechercher un support par son titre">`;
     const q = st.f.q.trim().toLowerCase();
     const L = D.supports.filter(s => (!st.f.type || s.type === st.f.type) && (!q || (s.titre + ' ' + s.resume).toLowerCase().includes(q)));
-    const auj = new Date().toISOString().slice(0, 10);
+    // Le jour à Bruxelles, pas en UTC (05/12/2026, audit complet, part 8, B14).
+    const auj = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' });
     const lignes = L.map(s => {
       const fini = s.au && s.au < auj, avenir = s.du && s.du > auj;
       const lien = s.lien ? `<a href="${esc(s.lien)}" target="_blank" rel="noopener noreferrer">Ouvrir</a>` : '<span class="cai-faible">pas de lien sûr</span>';
@@ -512,9 +532,11 @@
       case 'relire': st.D = null; st.err = null; if (st.vue === 'fiche' && st.fiche && st.fiche.campagne) { chargerFiche(st, st.fiche.campagne.id); } rendre(st); charger(st, true); break;
       case 'tfb-connecter': cl(st).connecter(() => { st.D = null; st.msg = null; st.vue = 'liste'; st.ed = null; rendre(st); charger(st, true); }); break;
       case 'filtre': st.f.statut = a.dataset.v; rendre(st); break;
-      case 'liste': st.vue = 'liste'; st.ed = null; st.msg = null; rendre(st); charger(st, false); break;
+      case 'liste': if (ed && st.vue === 'edition' && demanderQuitter(st)) { break; } st.vue = 'liste'; st.ed = null; st.msg = null; rendre(st); charger(st, false); break;
       case 'fiche': st.vue = 'fiche'; st.msg = null; chargerFiche(st, +a.dataset.id); break;
-      case 'fiche-ed': { const id = ed.h.id; st.ed = null; st.vue = 'fiche'; chargerFiche(st, id); break; }
+      case 'fiche-ed': { if (demanderQuitter(st)) { break; } const id = ed.h.id; st.ed = null; st.vue = 'fiche'; chargerFiche(st, id); break; }
+      case 'quitter-non': ed.quitter = false; rendre(st); break;
+      case 'quitter-oui': { const id = ed.h.id; st.ed = null; st.msg = null; if (id) { st.vue = 'fiche'; chargerFiche(st, id); } else { st.vue = 'liste'; rendre(st); charger(st, false); } break; }
       case 'modifier': case 'nouvelle': st.vue = 'fiche'; st.msg = null; chargerFiche(st, a.dataset.act === 'nouvelle' ? 0 : +a.dataset.id, d => { if (d.ok && d.campagne.modifiable) { ouvrirEd(st, d); } }); break;
       case 'etape': aller(st, +a.dataset.i); break;
       case 'prec': ed.etape = Math.max(0, ed.etape - 1); ed.err = null; ed.inv = null; rendre(st); break;
@@ -530,6 +552,27 @@
         ed.brief[k].splice(i, 1); rendre(st); break;
       }
     }
+  }
+  /** Les parties qui dépendent d'un champ tapé, mises à jour sans rien remplacer d'autre (05/12/2026, audit complet, part 8, B2, B5). */
+  function majDependances(st, ch) {
+    const ed = st.ed, el = st.el;
+    if (!ed || !el) { return; }
+    if (ch === 'h.starts_on') { const f = el.querySelector('#cpg-h-ends_on'); if (f) { f.min = ed.h.starts_on || ''; } return; }
+    const p = ch.split('.');
+    if (p[0] === 'r' && p[3] === 'image_url') {
+      const r = (ed.brief[p[1]] || [])[+p[2]], c = el.querySelector('[data-f="r.' + p[1] + '.' + p[2] + '.show_photo"]');
+      if (r && c) { c.checked = !!r.show_photo; }
+    }
+    const z = el.querySelector('[data-zone="apercu"]');
+    if (z) { z.innerHTML = apercu(st); }
+  }
+  /** La question avant de quitter l'assistant, si la saisie diffère de la dernière écriture ; true si elle est posée. */
+  function demanderQuitter(st) {
+    const ed = st.ed;
+    if (!ed || ed.quitter || signature(ed) === ed.ref) { return false; }
+    ed.quitter = true; rendre(st);
+    const q = st.el.querySelector('.cpg-quitter'); if (q && q.scrollIntoView) { q.scrollIntoView({ block: 'nearest' }); }
+    return true;
   }
   /** Une saisie de l'assistant : écrite tout de suite dans le modèle ; un rendu seulement quand l'allure change. */
   function saisie(st, ev) {
@@ -558,7 +601,13 @@
       }
       if (p[0] === 'r' && p[3] === 'image_url' && v) { const r = ed.brief[p[1]][+p[2]]; if (r && 'show_photo' in r) { r.show_photo = true; } }
       if (ch === 'h.client_target' && v === 'b2c') { if ('lead_keys' in ed.brief) { ed.brief.lead_keys = []; } if ('create_crm_leads' in ed.brief) { ed.brief.create_crm_leads = false; } }
-      if (ev.type === 'change' && (ty === 'multi' || ty === 'boolean' || ch === 'h.client_target' || ch === 'h.starts_on' || /image_url|formats|focal_point_y|image_fit|color_/.test(ch))) { rendre(st); }
+      if (ev.type === 'change' && (ty === 'multi' || ty === 'boolean' || ch === 'h.client_target' || ch === 'h.starts_on' || /image_url|formats|focal_point_y|image_fit|color_/.test(ch))) {
+        // Un champ tapé (date, adresse, nombre, couleur) ne redessine pas tout le module (05/12/2026, audit complet, part 8,
+        // B2 et B5) : son `change` arrive pendant la frappe (la date, dès le premier chiffre de l'année) ou au mousedown du
+        // bouton suivant (le clic était perdu). Seules les parties qui en dépendent changent ; les cases et les listes,
+        // dont le `change` est le geste lui-même, redessinent comme avant.
+        if (t.type === 'checkbox' || t.tagName === 'SELECT') { rendre(st); } else { majDependances(st, ch); }
+      }
       return;
     }
     const c = t.dataset.champ;
