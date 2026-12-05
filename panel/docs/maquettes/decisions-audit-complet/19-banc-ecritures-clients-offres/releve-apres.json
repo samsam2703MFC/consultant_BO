@@ -1,0 +1,88 @@
+{
+ "L": [
+  {
+   "quoi": "Créer le particulier « Zoé Fictive »",
+   "route": "POST /shops/3/clients",
+   "ou": "Particuliers, recherche « Fictive »",
+   "attendu": "Zoé Fictive",
+   "lu": "Zoé Fictive",
+   "ok": true,
+   "ecrit": true
+  },
+  {
+   "quoi": "Créer l’entreprise « Traiteur Exemple SRL »",
+   "route": "POST /shops/3/clients {vat_number}",
+   "ou": "Entreprises B2B, la liste",
+   "attendu": "Traiteur Exemple SRL",
+   "lu": "Traiteur Exemple SRL",
+   "ok": true,
+   "ecrit": true
+  },
+  {
+   "quoi": "Profil de Hainaut Assurances : score C, crédit 900 €",
+   "route": "PATCH /shops/3/clients/800",
+   "ou": "Fiche de l’entreprise",
+   "attendu": "C · 900 €",
+   "lu": "C · 900 €",
+   "ok": true,
+   "ecrit": true
+  },
+  {
+   "quoi": "Remise de Hainaut Assurances : 7,5 %",
+   "route": "PATCH /panel/shops/3/b2b/clients/800",
+   "ou": "Fiche de l’entreprise",
+   "attendu": "7,5 %",
+   "lu": "7,5 %",
+   "ok": true,
+   "ecrit": true
+  },
+  {
+   "quoi": "E-mail de Hainaut Assurances",
+   "route": "PATCH /clients/800",
+   "ou": "Fiche de l’entreprise",
+   "attendu": "factures@hainaut-exemple.be",
+   "lu": "factures@hainaut-exemple.be",
+   "ok": true,
+   "ecrit": true
+  },
+  {
+   "quoi": "E-mail d’un particulier (n° 1003)",
+   "route": "PATCH /clients/1003",
+   "ou": "Fiche du particulier",
+   "attendu": "laura.nouvelle@exemple.be",
+   "lu": "laura.nouvelle@exemple.be",
+   "ok": true,
+   "ecrit": true
+  },
+  {
+   "quoi": "Offre « Réunion du 18/12 » pour Zoé Fictive",
+   "route": "POST /offers {id_client}",
+   "ou": "Offres, la liste",
+   "attendu": "Zoé Fictive",
+   "lu": "Zoé Fictive",
+   "ok": true,
+   "ecrit": true
+  },
+  {
+   "quoi": "Offre n° 412 : le client devient Traiteur Exemple SRL",
+   "route": "PATCH /offers/412 {id_client}",
+   "ou": "Offres, la liste",
+   "attendu": "Traiteur Exemple SRL",
+   "lu": "Traiteur Exemple SRL",
+   "ok": true,
+   "ecrit": true
+  },
+  {
+   "quoi": "Les deux écritures d’offres (7 et 8)",
+   "route": "journal du banc, banc-offres-ecrit.json",
+   "ou": "le fichier, relu par les scripts de capture",
+   "attendu": "2 écritures",
+   "lu": "2 écritures",
+   "ok": true,
+   "ecrit": true
+  }
+ ],
+ "idZ": 3000,
+ "idT": 3001,
+ "idO": 413
+}

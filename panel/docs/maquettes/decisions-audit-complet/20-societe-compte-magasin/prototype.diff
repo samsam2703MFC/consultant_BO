@@ -1,0 +1,72 @@
+diff --git a/panel/docs/maquettes/clients-panel/banc/banc.php b/panel/docs/maquettes/clients-panel/banc/banc.php
+index 75103ca06..641176837 100644
+--- a/panel/docs/maquettes/clients-panel/banc/banc.php
++++ b/panel/docs/maquettes/clients-panel/banc/banc.php
+@@ -427,6 +427,13 @@ function bancRep(string $m, string $p, ?array $b): array
+     if (preg_match('#^/panel/shops/3/offices/(\d+)$#', $chem)) { return [200, ['offers' => [['id' => 1, 'name' => 'Lunch du vendredi', 'discount_percent' => 10, 'valid_to' => '2026-12-31']]]]; }
+     return [404, ['description' => 'NOT_FOUND']];
+ }
++/** Décision 20 (prototype) : chaque appel à TF Buddy et son compte, une ligne chacun dans banc-trace.jsonl (TMPDIR). */
++function bancTrace(string $m, string $p, ?array $b, int $c): void
++{
++    $j = PanelApi::$jetonImpose;
++    $compte = $j === null ? 'cockpit (consultant)' : (str_ends_with($j, '.banc-magasin') ? 'magasin' : (str_ends_with($j, '.banc-client') ? 'client du webshop' : 'autre'));
++    file_put_contents(sys_get_temp_dir() . '/banc-trace.jsonl', json_encode(['compte' => $compte, 'm' => $m, 'p' => $p, 'corps' => $b, 'code' => $c], JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
++}
+ final class PanelApi
+ {
+     public static ?string $jetonImpose = null;
+@@ -436,8 +443,8 @@ final class PanelApi
+     public static function get(string $p): mixed { [$c, $b] = bancRep('GET', $p, null); self::$lastError = $c >= 300 ? 'HTTP ' . $c : null; return $c >= 200 && $c < 300 ? $b : null; }
+     public static function liste(mixed $r): array { return is_array($r) && is_array($r['data'] ?? null) ? $r['data'] : []; }
+     public static function envoi(string $m, string $p, array $b): array { [$c, $r] = bancRep($m, $p, $b); self::$lastError = $c >= 300 ? 'HTTP ' . $c : null; return [$c >= 200 && $c < 300, $r]; }
+-    public static function sondeGet(string $p, int $t = 12): array { [$c, $b] = bancRep('GET', $p, null); return ['code' => $c, 'corps' => $b, 'erreur' => null]; }
+-    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { [$c, $r] = bancRep($m, $p, $b); return ['code' => $c, 'data' => $r, 'erreur' => null]; }
++    public static function sondeGet(string $p, int $t = 12): array { [$c, $b] = bancRep('GET', $p, null); bancTrace('GET', $p, null, $c); return ['code' => $c, 'corps' => $b, 'erreur' => null]; }
++    public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array { [$c, $r] = bancRep($m, $p, $b); bancTrace($m, $p, $b, $c); return ['code' => $c, 'data' => $r, 'erreur' => null]; }
+     public static function jetonSonde(): ?string { return null; }
+     // photoBase (lot 4, 04/12/2026) : l'hôte https des photos de TF Buddy, FICTIF ; les captures y répondent par une image.
+     public static function config(): array { return ['base' => 'http://127.0.0.1:' . $_SERVER['SERVER_PORT'] . '/tfb-sim', 'photoBase' => 'https://photos.banc.test']; }
+diff --git a/panel/src/bureaux_dev.php b/panel/src/bureaux_dev.php
+index f54f2a232..40313d7b6 100644
+--- a/panel/src/bureaux_dev.php
++++ b/panel/src/bureaux_dev.php
+@@ -320,6 +320,26 @@ function bdvSociete(string $shop, array $d): array
+     return [$id, $id === null ? 'société non créée dans TF Buddy : ' . pclMotif($r) : null];
+ }
+ 
++/**
++ * La société B2B d'une demande, à la validation (décision 20 de l'audit complet du 05/12/2026) : le compte TF Buddy du
++ * magasin seul, par les routes du panel (TFB-Panel, B2BClientRepository::vatLookup, ::createFromVat) : celle que TF Buddy
++ * connaît déjà pour cette TVA, sinon créée depuis VIES. [id, null] ou [null, la réponse d'erreur].
++ */
++function bdvSocieteMagasin(int $shop, string $tva): array
++{
++    $l = tfaMagasin('POST', '/panel/shops/' . $shop . '/b2b/clients/vat-lookup', ['vat_number' => $tva]);
++    $ld = is_array($l['corps']['data'] ?? null) ? $l['corps']['data'] : [];
++    if ($l !== null && tfaOk($l) && !empty($ld['already_added']) && ($id = bdvIdClient($ld)) !== null) { return [$id, null]; }
++    [$ok, $r] = tfaEcrireMagasin('POST', '/panel/shops/' . $shop . '/b2b/clients', ['vat_number' => $tva]);
++    $id = $ok ? bdvIdClient($r['corps']['data'] ?? $r['corps']) : null;
++    if ($id !== null) { return [$id, null]; }
++    if (!empty($r['incertain'])) { http_response_code(504); return [null, ['ok' => false, 'incertain' => true, 'error' => 'TF Buddy n’a pas répondu pour la société : issue incertaine. Relisez les entreprises avant de recommencer.']]; }
++    if (!empty($r['magasinExpire'])) { return [null, tfaRefusMagasin('La session TF Buddy du magasin a expiré : reconnectez-vous, puis validez.') + ['magasinExpire' => true]]; }
++    if (!empty($r['refus'])) { return [null, tfaRefusMagasin('La société se crée avec le compte TF Buddy du magasin, qui la refuse ici : vérifiez qu’il est celui de ce magasin, puis validez.')]; }
++    http_response_code(502);
++    return [null, ['error' => 'Société non créée dans TF Buddy : ' . pclMotif($r) . '.']];
++}
++
+ /**
+  * Une demande enregistrée, puis, dans TF Buddy : la personne, la société (TVA), le bon. Au formulaire public, la personne
+  * reçoit un compte webshop, et rejoint aussitôt le bureau de sa société s'il existe déjà (la demande est alors « rejoint »).
+@@ -920,8 +940,9 @@ function wr_bureaux_dev_valider(): array
+     $societeId = $r['societe_id'] !== null ? (int) $r['societe_id'] : null;
+     if ($societeId === null) {
+         if ($tva === '') { http_response_code(422); return ['error' => 'TF Buddy demande une société B2B pour créer un bureau : donnez son numéro de TVA.']; }
+-        [$societeId, $e] = bdvSociete($shop, ['tva' => $tva] + $d + ['societe' => '', 'adresse' => '', 'cp' => '', 'ville' => '', 'email' => '', 'tel' => '']);
+-        if ($societeId === null) { http_response_code(502); return ['error' => ucfirst((string) $e) . '.']; }
++        // Décision 20 (audit complet du 05/12/2026) : la société avec le compte du magasin seul, par les routes B2B du panel.
++        [$societeId, $x] = bdvSocieteMagasin((int) $shop, $tva);
++        if ($societeId === null) { return $x; }
+         Db::exec('UPDATE panel_bureau_dev SET societe_id = ? WHERE id = ?', [$societeId, (int) $r['id']]);
+     }
+     $route = isset($b['route_id']) && (int) $b['route_id'] > 0 ? (int) $b['route_id'] : null;
