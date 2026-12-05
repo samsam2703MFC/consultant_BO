@@ -2820,6 +2820,9 @@ function exJourCalcul(): array
             'planningZeroNoms' => $zeroNoms,
             'ca' => round($ca, 2),
             'caSource' => function_exists('resCaSource') ? resCaSource(empty($jour['caZ']) ? 0 : 1, empty($jour['caZ']) ? 1 : 0) : null,   // 05/12/2026, part 3, B1
+            // Un jour passé qui a vendu sans rapport de caisse (décisions de l'audit complet du 05/12/2026, 09) : l'écran le dit ;
+            // aujourd'hui ne compte pas (la journée est ouverte, son Z n'est pas final).
+            'joursSansZ' => function_exists('resJoursSansZ') && $ca > 0 ? resJoursSansZ([$date => !empty($jour['caZ'])], $auj) : 0,
             'refCa' => $refCa !== null ? round($refCa, 2) : null,
             'refJours' => $refN,
             'caDelta' => $ecart($ca, $refCa),
@@ -5565,7 +5568,14 @@ function ep_perf(): array
             if ($kp === null || !($kp['ca'] > 0)) { continue; }
             $y = (int) substr($ym, 0, 4); $m = (int) substr($ym, 5, 2);
             $cells[$key($sid, $y, $m)] = ['ca' => round($kp['ca'], 2), 'tickets' => $kp['tickets'],
-                'panierMoyen' => $kp['panier'] !== null ? round($kp['panier'], 2) : ($kp['tickets'] > 0 ? round($kp['ca'] / $kp['tickets'], 2) : null)] + $vide($sid, $y, $m);
+                'panierMoyen' => $kp['panier'] !== null ? round($kp['panier'], 2) : ($kp['tickets'] > 0 ? round($kp['ca'] / $kp['tickets'], 2) : null), 'caZ' => false] + $vide($sid, $y, $m);
+            // Le CA d'un mois clos : la somme des jours gravés par la moisson, au Z (resZMois ; décisions de l'audit complet
+            // du 05/12/2026, 07, B), le chiffre du Mois au centime ; un mois dont un jour n'est pas gravé garde sales/kpis.
+            $zM = $ym < $moisC && function_exists('resZMois') ? resZMois($sid, $ym) : null;
+            if ($zM !== null && $zM > 0) {
+                $cells[$key($sid, $y, $m)] = array_merge($cells[$key($sid, $y, $m)], ['ca' => $zM, 'caZ' => true,
+                    'panierMoyen' => $kp['tickets'] > 0 ? round($zM / $kp['tickets'], 2) : null]);
+            }
         }
 
         // 2bis) Le MOIS COURANT vient de l'API du panel : la caisse en base
@@ -5594,6 +5604,21 @@ function ep_perf(): array
                 if ($caF !== null) { $cells[$k]['ca'] = round($caF, 2); }
                 if ($tkF !== null) { $cells[$k]['tickets'] = (int) $tkF; }
                 if ($paF !== null) { $cells[$k]['panierMoyen'] = round($paF, 2); }
+            }
+        }
+        // Le mois en cours au Z (07, B) : les jours gravés et les deux derniers lus au daily-summary (resCoutsPeriode, les
+        // lectures que l'étape 2quater faisait déjà : son résultat y est repris) ; un jour qui manque garde sales/kpis.
+        $coursCo = [];
+        if (in_array((int) date('Y'), $annees, true) && function_exists('resCoutsPeriode')) {
+            foreach ($ids as $sidC) {
+                $kC = $key($sidC, (int) date('Y'), (int) date('n'));
+                if (!isset($cells[$kC]) || !(($cells[$kC]['ca'] ?? 0) > 0)) { continue; }
+                $budC = 12;
+                $coursCo[$sidC] = $co = resCoutsPeriode($sidC, date('Y-m-01'), date('Y-m-t'), $budC, date('Y-m-d'));
+                if ($co['manque'] === 0 && $co['sansZ'] === 0 && $co['jours'] > 0 && $co['ca'] > 0) {
+                    $tkC = $cells[$kC]['tickets'];
+                    $cells[$kC] = array_merge($cells[$kC], ['ca' => $co['ca'], 'caZ' => true, 'panierMoyen' => $tkC > 0 ? round($co['ca'] / $tkC, 2) : null]);
+                } else { $cells[$kC]['caZ'] = false; }
             }
         }
 
@@ -5703,7 +5728,7 @@ function ep_perf(): array
                 // mesuré à Halle le 11/10 : 68,9 % de frais. Le cumul jour par jour à date le remplace.
                 if ($ym === date('Y-m') && function_exists('resCoutsPeriode')) {
                     $budCur = 12;
-                    $co = resCoutsPeriode($sidP, $ym . '-01', date('Y-m-t'), $budCur, $aujDs);
+                    $co = $coursCo[$sidP] ?? resCoutsPeriode($sidP, $ym . '-01', date('Y-m-t'), $budCur, $aujDs);
                     $p = $co['manque'] === 0 && $co['jours'] > 0 ? ['lab' => $co['lab'], 'oh' => $co['oh']] : null;
                 }
                 if ($p === null || $p['lab'] === null || $p['oh'] === null) { $cells[$kDs]['coutsManque'] = 1; continue; }

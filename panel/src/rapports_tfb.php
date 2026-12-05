@@ -460,12 +460,17 @@ function rptMoisVentes(array $r): ?array
 {
     $p = substr(pclTexte($r['period'] ?? $r['month'] ?? $r['year_month'] ?? ''), 0, 7);
     if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $p)) { return null; }
-    $ca = rptM($r['total_sales'] ?? null) ?? 0.0; $b2b = rptM($r['b2b_total_sales'] ?? null) ?? 0.0;
+    $apres = rptM($r['total_sales'] ?? null) ?? 0.0; $b2b = rptM($r['b2b_total_sales'] ?? null) ?? 0.0;
+    // Le CA du mois est celui du rapport de caisse (le Z, avant corrections), comme Les chiffres › Mois ; sans lui, le CA
+    // après corrections de TF Buddy (décisions de l'audit complet du 05/12/2026, 08).
+    $f = is_array($r['correction_financials'] ?? null) ? $r['correction_financials'] : [];
+    $z = rptM($f['gross']['sales_before_corrections'] ?? $r['sales_before_corrections'] ?? null);
+    $ca = $z !== null && $z > 0 ? $z : $apres; $tk = (int) ($r['transactions_count'] ?? 0);
     // La TVA du résumé est « TTC × taux » (audit du 04/12/2026, bloquant 3) : ramenée à « TTC × taux ÷ (100 + taux) » sur
     // la somme du mois, TVA ÷ (1 + TVA ÷ TTC) (05/12/2026, audit complet, part 3, B9) — le hors TVA de la valorisation.
     $tvaTfb = rptM($r['total_tax'] ?? null) ?? 0.0;
-    return ['mois' => $p, 'ca' => $ca, 'tva' => $ca > 0 && $tvaTfb > 0 ? round($tvaTfb * $ca / ($ca + $tvaTfb), 2) : $tvaTfb, 'tickets' => (int) ($r['transactions_count'] ?? 0),
-        'ticketsJour' => rptM($r['avg_transactions_count'] ?? null), 'panier' => rptM($r['avg_ticket_value'] ?? null), 'produitsTicket' => rptM($r['avg_products_per_transaction'] ?? null),
+    return ['mois' => $p, 'ca' => $ca, 'tva' => $apres > 0 && $tvaTfb > 0 ? round($tvaTfb * $ca / ($apres + $tvaTfb), 2) : $tvaTfb, 'tickets' => (int) ($r['transactions_count'] ?? 0),
+        'ticketsJour' => rptM($r['avg_transactions_count'] ?? null), 'panier' => $tk > 0 ? round($ca / $tk, 2) : rptM($r['avg_ticket_value'] ?? null), 'produitsTicket' => rptM($r['avg_products_per_transaction'] ?? null),
         'b2b' => $b2b, 'detail' => round($ca - $b2b, 2), 'b2bTickets' => (int) ($r['b2b_transactions_count'] ?? 0), 'b2bClients' => (int) ($r['b2b_unique_clients_count'] ?? 0),
         'webRetrait' => ['n' => (int) ($r['webshop_pickup_count'] ?? 0), 'ca' => rptM($r['webshop_pickup_sales'] ?? null) ?? 0.0],
         'webLivraison' => ['n' => (int) ($r['webshop_delivery_count'] ?? 0), 'ca' => rptM($r['webshop_delivery_sales'] ?? null) ?? 0.0],
@@ -776,7 +781,7 @@ function ep_rapports_document(): void
     if ($F === null) { $json(400, (string) $err); }
     [$chemin, $nom, $format] = $F;
     // Ventes et marge (05/12/2026) : composé depuis les ventes par produit ; `original=1`, ou TF Buddy sans ventes lisibles,
-    // sert son fichier tel quel, sous le nom du composé suffixé « _TF-Buddy » (A2 de l'audit complet).
+    // sert son fichier tel quel, sous le nom du composé, sans suffixe (A2 et décision 12 de l'audit complet).
     if ($type === 'marge-pdf' || $type === 'marge-csv') {
         [$du, $au] = rptPeriode($_GET['du'] ?? '', $_GET['au'] ?? '');
         $m = dmMagasin($shop);
@@ -786,7 +791,6 @@ function ep_rapports_document(): void
             if ($V !== null && $type === 'marge-csv') { rptMargeCsv($V, $nom); }
             if ($V !== null) { dmSortie(rptDocMarge($V, $m, $du, $au), $nom, dmPied($m, 'Ventes et marge', 'fr'), 'fr'); }
         }
-        $nom .= '_TF-Buddy';
     }
     // Le rapport du mois et les factures reportées : les pages « Document de transfert » de TF Buddy refaites au gabarit
     // (04/12/2026, Sam : « B, code-le et mets en ligne » ; rapport_transferts.php). Le reste part tel quel.

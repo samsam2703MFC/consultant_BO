@@ -253,8 +253,9 @@ if (rtrOutil('pdfunite', ['-v']) === null && rtrOutil('pdfinfo', ['-v']) === nul
     verifie('sans page de transfert : tel quel (null), rien de rendu', rtrRefaire(pdfMini([$caisse]), $rendu) === null && $vu === []);
     $faux = $transfert; $faux[] = [55, 240, '260514']; $faux[] = [200, 240, '2026-10-01']; $faux[] = [270, 240, '2026-10']; $faux[] = [330, 240, '2026-11'];
     $faux[] = [390, 240, '6']; $faux[] = [440, 240, '1.00']; $faux[] = [500, 240, '1.06'];
-    verifie('une ligne de plus que les totaux : tel quel (null)', rtrRefaire(pdfMini([$caisse, $faux]), $rendu) === null && $vu === []);
-    verifie('un rendu qui échoue : tel quel (null)', rtrRefaire($avant, static fn (): ?string => null) === null);
+    // Décision 10 (05/12/2026) : des pages de transfert trouvées mais laissées : false (dmOriginal dit « tel-quel »).
+    verifie('10 : une ligne de plus que les totaux : tel quel (false), rien de rendu', rtrRefaire(pdfMini([$caisse, $faux]), $rendu) === false && $vu === []);
+    verifie('10 : un rendu qui échoue : tel quel (false)', rtrRefaire($avant, static fn (): ?string => null) === false);
     verifie('pas un PDF : null', rtrRefaire('<html>', $rendu) === null);
     $vu = [];
     $seul = rtrRefaire(pdfMini([$transfert]), $rendu);
@@ -272,6 +273,13 @@ if (rtrOutil('pdfunite', ['-v']) === null && rtrOutil('pdfinfo', ['-v']) === nul
     verifie('dès 1 000 € (« 1 132.08 ») : la page de transfert est refaite', $g !== null && str_contains($texte($g, 2), 'REFAIT-BANC') && str_contains(str_replace(["\u{00A0}", "\u{202F}"], ' ', $vu[0][0] ?? ''), '1 200,00'), $texte(pdfMini([$caisse, $grand]), 2));
     verifie('rien ne reste dans le dossier temporaire', glob(sys_get_temp_dir() . '/rtr-*') === $restes);
 }
+
+echo "Décision 10 (05/12/2026) : l'en-tête de la réponse\n";
+// dmOriginal sort par exit : lu dans le source. « refait » si le PDF est neuf, « tel-quel » si rtrRefaire rend false.
+$srcDm = (string) file_get_contents(__DIR__ . '/../src/doc_magasin.php');
+verifie('10 : dmOriginal pose X-Document: tel-quel quand des pages de transfert sont laissées (false), rien quand null',
+    (bool) preg_match("/header\('X-Document: refait'\); \}\s*\/\/[^\n]*\n\s*elseif \(\\\$neuf === false\) \{ header\('X-Document: tel-quel'\); \}/", $srcDm)
+    && substr_count($srcDm, 'X-Document: tel-quel') === 1);
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

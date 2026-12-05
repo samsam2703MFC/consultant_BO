@@ -488,5 +488,39 @@ $pc = (string) file_get_contents(__DIR__ . '/../public/dashboard/produits.css');
 verifie('D2 : la ligne de catégorie et le total de la fiche en 400, le total sur --total-line', (bool) preg_match('/\.pdt tr\.pdt-cat td \{[^}]*font-weight: 400/', $pc)
     && (bool) preg_match('/\.pdt-fiche \.pdt-total td \{ font-weight: 400; background: var\(--total-line\); \}/', $pc));
 
+echo "Décision 12 de l'audit complet (05/12/2026) : l'original sous le nom du composé, sans « TF Buddy »\n";
+$mG = ['nom' => 'Atelier by Exemple - Gosselies'];
+$noms = [
+    'tarifs FR' => pdtNomFichier('tarifs', $mG, ['lang' => 'fr', 'date' => '2026-12-05']),
+    'b2b FR' => pdtNomFichier('tarifs', $mG, ['lang' => 'fr', 'date' => '2026-12-05', 'b2b' => true]),
+    'b2b NL' => pdtNomFichier('tarifs', $mG, ['lang' => 'nl', 'date' => '2026-12-05', 'b2b' => true]),
+    'periode' => pdtNomFichier('periode', $mG, ['nom' => 'Gamme Standard']),
+    'pertes' => pdtNomFichier('pertes', $mG, ['du' => '2026-11-06', 'au' => '2026-12-05']),
+    'pertes-detail' => pdtNomFichier('pertes-detail', $mG, ['du' => '2026-11-06', 'au' => '2026-12-05']),
+    'mouvements' => pdtNomFichier('mouvements', $mG, ['du' => '2026-11-06', 'au' => '2026-12-05']),
+];
+verifie('12 : les noms du composé, un par document', $noms === ['tarifs FR' => 'Liste-des-prix_Gosselies_2026-12-05_FR', 'b2b FR' => 'Prix-entreprises_Gosselies_2026-12-05_FR',
+    'b2b NL' => 'Bedrijfsprijzen_Gosselies_2026-12-05_NL', 'periode' => 'Periode_Gamme-Standard_Gosselies', 'pertes' => 'Pertes_Gosselies_2026-11-06_2026-12-05',
+    'pertes-detail' => 'Pertes-detail_Gosselies_2026-11-06_2026-12-05', 'mouvements' => 'Mouvements-de-stock_Gosselies_2026-11-06_2026-12-05'], json_encode($noms));
+verifie('12 : sans composé (italien, polonais, liste générale sans date), pas de nom de composé : l’original garde le sien',
+    pdtNomFichier('tarifs', $mG, ['lang' => 'it', 'date' => '2026-12-05']) === null && pdtNomFichier('tarifs', $mG, ['lang' => 'pl', 'date' => '2026-12-05']) === null
+    && pdtNomFichier('tarifs', $mG, ['lang' => 'fr', 'date' => null]) === null && pdtNomFichier('allergenes', $mG, []) === null);
+verifie('12 : la fiche du magasin illisible : le nom sans le magasin, jamais vide', pdtNomFichier('pertes', [], ['du' => '2026-11-06', 'au' => '2026-12-05']) === 'Pertes_2026-11-06_2026-12-05'
+    && pdtNomFichier('periode', [], ['nom' => '14']) === 'Periode_14');
+$GLOBALS['rep']['GET /product-availability-periods'] = [200, ['data' => [['id' => 13, 'name' => 'Fêtes'], ['id' => 14, 'name' => 'Gamme Standard', 'is_recurring' => 0]]]];
+$nP = pdtNomPeriode(14, '2026-12-05');
+unset($GLOBALS['rep']['GET /product-availability-periods']);
+verifie('12 : le nom d’une période lu dans la liste du réseau ; illisible, son numéro', $nP === 'Gamme Standard' && pdtNomPeriode(14, '2026-12-05') === '14', $nP);
+// Les routes sortent par exit : lues dans le source. Le composé et l'original sortent de la même fonction.
+$srcP = (string) file_get_contents(__DIR__ . '/../src/produits_tfb.php');
+$orig = substr($srcP, (int) strpos($srcP, 'function pdtDocumentOriginal('), 4000);
+$orig = substr($orig, 0, (int) strpos($orig, "\n}\n"));
+$comp = substr($srcP, (int) strpos($srcP, 'function ep_produits_document('), (int) strpos($srcP, 'function pdtNomFichier(') - (int) strpos($srcP, 'function ep_produits_document('));
+verifie('12 : composé et original nommés par pdtNomFichier (liste des prix, période, pertes, mouvements)', substr_count($comp, 'pdtNomFichier(') === 4 && substr_count($orig, 'pdtNomFichier(') === 5
+    && str_contains($orig, "pdtNomFichier('periode', dmMagasin(\$shop), ['nom' => pdtNomPeriode(\$id, \$auj)])"));
+verifie('12 : plus de « Periode_ » . $id, de « Pertes_ », de « Mouvements_ » ni de « TF-Buddy » ; « Tarifs_ » pour la seule liste sans composé',
+    !str_contains($orig, "'Periode_' . \$id") && !str_contains($orig, "'Pertes_'") && !str_contains($orig, "'Mouvements_'") && !str_contains($srcP, 'TF-Buddy')
+    && substr_count($orig, "'Tarifs_'") === 1 && str_contains($orig, "pdtNomFichier('tarifs', [], ['lang' => \$lang, 'date' => \$date]) === null ? 'Tarifs_'"));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

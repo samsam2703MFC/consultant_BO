@@ -1,5 +1,13 @@
 # 09 · Mois, Semaine, Opérationnel : dire qu'un jour reste sans rapport de caisse
 
+**Codé le 05/12/2026 : `joursSansZ` à côté de `caSource`, les jours clos vendus sans Z, aujourd'hui exclu
+(`resJoursSansZ`, `shared/src/resultat.php:155`, `:694` ; `/exploitation/jour`, `shared/src/endpoints.php:2825`) ; la ligne
+grise sous q2 (`chrResume`, `panel/public/dashboard/dashboard.js:10241`, mots `chrSansZ` `:10247`), au Mois et à la
+Semaine avec le compte (`:10291`), à l'Opérationnel sans (`:4072`).** « Provisoire » une seule fois : celui du P&L ne
+vaut qu'aujourd'hui avant la fermeture (01), la ligne jamais aujourd'hui. Pas au téléphone. Tests :
+`panel/bin/tests_pnl_ht.php` (« Dire qu'un jour reste sans rapport de caisse »). Captures `code*.png`
+(`ETAPE=code node capturer.cjs` : `joursSansZ` compté par `resJoursSansZ`, la ligne écrite par le dashboard codé).
+
 **Décision de Sam.** `| 09 | 3 | A2, dire la source du CA | oui : une ligne grise, seulement quand un jour reste sans Z |`
 
 **Aujourd'hui** (`avant.png`). Le CA de chaque jour est le Z (`resCaAuZ`, `shared/src/resultat.php:98`) ; un jour dont

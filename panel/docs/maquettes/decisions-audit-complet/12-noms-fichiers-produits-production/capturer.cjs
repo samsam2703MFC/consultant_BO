@@ -7,10 +7,13 @@
  *   TMPDIR=<dossier> BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 \
  *     php -S 127.0.0.1:8740 panel/docs/maquettes/clients-panel/banc/banc.php &            (depuis la racine du dépôt)
  *   node panel/docs/maquettes/decisions-audit-complet/12-noms-fichiers-produits-production/capturer.cjs
- * Images : avant.png (les noms d'aujourd'hui), apres.png (les noms proposés, même tableau), planche.png (les deux, en colonnes). */
+ * Images : avant.png (les noms d'aujourd'hui), apres.png (les noms proposés, même tableau), planche.png (les deux, en colonnes).
+ * Après le code (décision de Sam : sans « TF Buddy » dans le nom) : `ETAPE=code node …/capturer.cjs` relit les noms au
+ * banc et fait code.png seule (le même tableau, l'original lu ; plus la Caisse et les Factures par le récapitulatif du mois,
+ * Ventes et marge et les mouvements de stock, qui suivent la même règle). */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path');
-const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8740';
+const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8740', CODE = process.env.ETAPE === 'code';
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE)) { throw new Error('le banc seulement (127.0.0.1)'); }
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const T = Math.floor(Date.now() / 1000), JETON = 'eyJhbGciOiJub25lIn0.' + b64({ exp: T + 3600, sub: 57, id_shop: 3, shop: 3, id_owner: 57 }) + '.banc-magasin';
@@ -25,6 +28,13 @@ const DOCS = [
   ['16', 'Pertes, détail', 'produits', { type: 'pertes-detail', du: jour(-29), au: jour(0) }],
   ['17', 'Liste de production', 'production', { type: 'liste', date: jour(0) }],
 ];
+// Après le code : les autres originaux qui ont un composé (même règle), et un original sans composé (il garde son nom).
+if (CODE) {
+  DOCS.push(['—', 'Mouvements de stock (CSV)', 'produits', { type: 'mouvements', du: jour(-29), au: jour(0) }],
+    ['—', 'Factures du mois', 'factures', { type: 'recap', periode: jour(-30).slice(0, 7) }],
+    ['—', 'Ventes et marge', 'rapports', { type: 'marge-pdf', du: jour(-29), au: jour(0) }],
+    ['—', 'Liste des prix, en italien (sans composé)', 'produits', { type: 'tarifs', lang: 'it' }]);
+}
 
 /** Le nom de fichier qu'une route du banc donne (Content-Disposition), et si le document est composé (X-Document). */
 async function nom(mod, q, original) {
@@ -32,7 +42,7 @@ async function nom(mod, q, original) {
   await r.arrayBuffer();
   const m = /filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '');
   if (!r.ok || !m) { throw new Error(mod + ' ' + JSON.stringify(q) + (original ? ' (original)' : '') + ' : HTTP ' + r.status + ', pas de nom de fichier'); }
-  if (!original && r.headers.get('x-document') !== 'compose') { throw new Error(mod + ' ' + JSON.stringify(q) + ' : pas un document composé'); }
+  if (!original && r.headers.get('x-document') !== 'compose' && !(CODE && (q.type === 'mouvements' || q.lang === 'it'))) { throw new Error(mod + ' ' + JSON.stringify(q) + ' : pas un document composé'); }
   return m[1];
 }
 
@@ -46,7 +56,7 @@ const CSS = `body{margin:0;background:#fff;font:14px/1.45 system-ui,-apple-syste
   p.n{margin:12px 0 0;color:#7a736a;font-size:13px;white-space:normal}`;
 /** Le nom proposé, le suffixe en gras. */
 const propose = f => esc(f.replace(/\.pdf$/, '')) + '<b>_TF-Buddy</b>.pdf';
-const doc = l => `<td class="d">${l.n} · ${esc(l.t)}${l.hors ? ' <span>(même code que 16)</span>' : ''}</td>`;
+const doc = l => `<td class="d">${l.n === '—' ? '' : l.n + ' · '}${esc(l.t)}${l.hors ? ' <span>(même code que 16)</span>' : ''}</td>`;
 
 async function image(b, html, largeur, sortie, dsf) {
   const ctx = await b.newContext({ viewport: { width: largeur, height: 60 }, deviceScaleFactor: dsf });
@@ -74,6 +84,15 @@ async function image(b, html, largeur, sortie, dsf) {
     ${L.map(l => `<tr>${doc(l)}<td class="f g">${esc(l.compose)}</td><td class="f">${cell(l)}</td></tr>`).join('')}</tbody></table>${note ? `<p class="n">${note}</p>` : ''}</div>`;
   const b = await pw.chromium.launch();
   const W = 1180;
+  if (CODE) {
+    // Le même tableau que apres.png, l'original LU au banc après le code. Un nom en double serait dit sous le tableau.
+    L.forEach(l => { if (/sans composé/.test(l.t)) { l.compose = '—'; } });
+    const avec = L.filter(l => l.compose !== '—'), memes = avec.filter(l => l.original === l.compose).length, n = avec.length;
+    const noteCode = `L’original part sous le nom du composé pour ${memes} documents sur ${n} ; la liste des prix en italien, sans composé, garde le sien.`
+      + (new Set(L.map(l => l.original)).size === L.length ? ' Un nom par document.' : ' Des noms en double.');
+    await image(b, table('Codé : le fichier téléchargé', 'L’original de TF Buddy', l => esc(l.original), noteCode), W, 'code.png', 2);
+    await b.close(); return;
+  }
   await image(b, table('Aujourd’hui : le fichier téléchargé', 'L’original de TF Buddy', l => esc(l.original), noteAvant), W, 'avant.png', 2);
   await image(b, table('Proposé : le fichier téléchargé', 'L’original de TF Buddy', l => propose(l.compose), noteApres), W, 'apres.png', 2);
   // La planche : un seul tableau, « Aujourd'hui » et « Proposé » en colonnes voisines.

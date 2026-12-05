@@ -8,6 +8,7 @@
  *   BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8730 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   php -S 127.0.0.1:8931 panel/docs/maquettes/decisions-audit-complet/08-efficacite-ca-z/donnees.php &
  *   node panel/docs/maquettes/decisions-audit-complet/08-efficacite-ca-z/capturer.cjs   (depuis la racine du dépôt)
+ *   ETAPE=code node …/capturer.cjs : code.png, le code livré au banc seul (sans donnees.php), même cadre.
  * Images : avant.png, apres.png (juin à novembre 2026), chiffres.png (ce qui change, ce qui ne change pas), planche.png. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
@@ -26,7 +27,7 @@ async function efficacite(b, regle) {
   await ctx.route('**/api/cockpit/**', async r => {
     const u = new URL(r.request().url()), pa = u.pathname.replace(/^.*\/api\/cockpit/, '');
     if (pa === '/acces/moi') { return r.fulfill({ status: 200, json: { connecte: true, role: 'franchise', nom: 'Banc', shops: ['3'] } }); }
-    if (pa === '/dashboard/rapports/efficacite') {
+    if (pa === '/dashboard/rapports/efficacite' && regle !== null) {
       const res = await fetch(`${DONNEES}/?du=${u.searchParams.get('du')}&au=${u.searchParams.get('au')}${regle ? '&regle=' + regle : ''}`);
       return r.fulfill({ status: res.status, contentType: 'application/json; charset=utf-8', body: await res.text() });
     }
@@ -89,6 +90,11 @@ async function planche(b, r, sortie) {
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const erreurs = [];
+  // ETAPE=code : le code livré, au banc seul (sa route, son monthly-summary rendu cohérent), sans donnees.php.
+  if (process.env.ETAPE === 'code') {
+    const p = await efficacite(b, null); await photo(p, 'code'); await b.close();
+    console.log(p.err.length ? 'erreurs de page : ' + p.err.join(' | ') : 'aucune erreur de page'); return;
+  }
   let p = await efficacite(b, ''); const cadre = await photo(p, 'avant'); erreurs.push(...p.err); await p.context().close();
   p = await efficacite(b, 'z'); await photo(p, 'apres'); erreurs.push(...p.err); await p.context().close();
 
