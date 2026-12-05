@@ -61,6 +61,8 @@ function primesIdentiteSignee(): ?array { return $GLOBALS['IDENT']; }
 function primesJetonRecu(): ?string { return null; }
 function primesEmployeDuJeton(string $j): ?int { return null; }
 function primesResoudreEmploye(int $emp, string $nom): ?int { return null; }
+/** L'identité de la session (shared/src/acces.php) : le siège, un magasin, ou personne. */
+function accesIdentite(): ?array { return $GLOBALS['ID'] ?? null; }
 /** Les employés des ventes : deux à Halle (4), une à Namur (5). */
 function venteEmployes(): array
 {
@@ -199,6 +201,7 @@ $r = wr_profil_carte();
 verifie('photo par l’app (préfixe data: accepté)', http_response_code() === 200 && $r['carte']['verso'] !== null && profilCarteLire(12, 'verso') !== null);
 
 echo "\nLes routes du cockpit\n";
+$GLOBALS['ID'] = ['role' => 'siege', 'shops' => null];
 $_GET = ['shop' => '4'];
 $r = ep_profils_equipe();
 $noms = array_column($r['fiches'], 'nom');
@@ -218,6 +221,36 @@ verifie('une fiche : masquée, avec le nom, rien au journal', $r['masque'] === t
 $_GET = ['emp' => '11', 'voir' => '1'];
 $r = ep_profil_equipe();
 verifie('en clair : au journal', $r['masque'] === false && $r['profil']['paie']['iban'] === 'BE68 5390 0754 7034' && count($GLOBALS['JOURNAL']) === 1 && str_contains($GLOBALS['JOURNAL'][0], 'employé 11'));
+
+// Qui lit les fiches (05/12/2026, audit complet, part 2, B4) : jamais sans identité, même en accès ouvert.
+$GLOBALS['ID'] = null; $GLOBALS['JOURNAL'] = [];
+$_GET = ['emp' => '11', 'voir' => '1'];
+$r = ep_profil_equipe();
+verifie('sans identité : 401, ni fiche ni journal', http_response_code() === 401 && !isset($r['profil']) && $GLOBALS['JOURNAL'] === []);
+http_response_code(200);
+$_GET = ['shop' => '4'];
+$r = ep_profils_equipe();
+verifie('sans identité : la liste d’un magasin refusée (401)', http_response_code() === 401 && !isset($r['fiches']));
+http_response_code(200);
+$GLOBALS['ID'] = ['role' => 'franchise', 'shops' => ['4']];
+$_GET = ['emp' => '11', 'voir' => '1'];
+$r = ep_profil_equipe();
+verifie('le magasin de la personne (Halle) : la fiche en clair', http_response_code() === 200 && $r['masque'] === false && count($GLOBALS['JOURNAL']) === 1);
+$_GET = ['emp' => '21'];
+$r = ep_profil_equipe();
+verifie('une personne d’un autre magasin (Namur) : 403', http_response_code() === 403 && !isset($r['profil']));
+http_response_code(200);
+$_GET = ['shop' => '5'];
+$r = ep_profils_equipe();
+verifie('la liste d’un autre magasin : 403', http_response_code() === 403 && !isset($r['fiches']));
+http_response_code(200);
+$_GET = ['emp' => '999'];
+$r = ep_profil_equipe();
+verifie('une personne inconnue, session d’un magasin : 403', http_response_code() === 403);
+http_response_code(200);
+$src = (string) file_get_contents(__DIR__ . '/../src/profil_employe.php');
+verifie('la carte d’identité passe par la même garde', (bool) preg_match('/function ep_profil_carte\(\): void\s*\{[^}]*profilEquipeRefus\(profilShop\(\$emp\)\)/s', $src));
+$GLOBALS['ID'] = ['role' => 'siege', 'shops' => null];
 
 // Les routes sont branchées : l'app avant la session, le cockpit derrière.
 $index = (string) file_get_contents(__DIR__ . '/../../shared/public/api/index.php');

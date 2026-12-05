@@ -469,11 +469,30 @@ function wr_profil_carte(): array
    Les routes du cockpit (session) : la page franchisé
    ====================================================================== */
 
+/**
+ * Qui lit les fiches de l'équipe (05/12/2026, audit complet, part 2, B4) : le siège connecté, ou une session du magasin
+ * de la personne. Jamais une requête sans identité, même quand le cockpit est en accès ouvert : une fiche porte le numéro
+ * national, l'IBAN et la photo de la carte d'identité. Aucun écran ne lit ces routes sans session. Null : la requête
+ * passe ; sinon [code HTTP, réponse].
+ */
+function profilEquipeRefus(?string $shop): ?array
+{
+    $id = function_exists('accesIdentite') ? accesIdentite() : null;
+    if ($id === null) { return [401, ['error' => 'auth', 'message' => 'Ces fiches demandent une connexion du siège ou du magasin.']]; }
+    if (($id['role'] ?? '') === 'siege') { return null; }
+    $shops = array_map('strval', (array) ($id['shops'] ?? []));
+    if ($shop === null || $shop === '' || !in_array($shop, $shops, true)) {
+        return [403, ['error' => 'acces', 'message' => 'Cette personne n’est pas d’un magasin de votre session.']];
+    }
+    return null;
+}
+
 /** GET /ventes/equipe/profils?shop= — les fiches d'un magasin : qui, rempli à combien, ce qui manque, ce qui est corrigé. */
 function ep_profils_equipe(): array
 {
     $shop = trim((string) ($_GET['shop'] ?? ''));
     if ($shop === '') { http_response_code(400); return ['error' => 'magasin attendu']; }
+    if (($refus = profilEquipeRefus($shop)) !== null) { http_response_code($refus[0]); return $refus[1]; }
     profilTable();
     $lignes = [];
     foreach (Db::rows('SELECT id_employee, complet, manque, corrections, maj FROM panel_mot_profil WHERE shop = ?', [$shop]) as $r) { $lignes[(int) $r['id_employee']] = $r; }
@@ -499,6 +518,7 @@ function ep_profil_equipe(): array
 {
     $emp = (int) ($_GET['emp'] ?? 0);
     if ($emp <= 0) { http_response_code(400); return ['error' => 'emp attendu']; }
+    if (($refus = profilEquipeRefus(profilShop($emp))) !== null) { http_response_code($refus[0]); return $refus[1]; }
     $voir = ($_GET['voir'] ?? '') === '1';
     $p = profilLire($emp);
     if ($voir && function_exists('journalAdd')) { journalAdd('CEO', 'Profil', null, 'Données de paie affichées en clair : employé ' . $emp); }
@@ -511,6 +531,9 @@ function ep_profil_carte(): void
 {
     $emp = (int) ($_GET['emp'] ?? 0);
     $face = (string) ($_GET['face'] ?? '');
+    if ($emp > 0 && ($refus = profilEquipeRefus(profilShop($emp))) !== null) {
+        http_response_code($refus[0]); header('Content-Type: application/json'); echo json_encode($refus[1], JSON_UNESCAPED_UNICODE); exit;
+    }
     $c = $emp > 0 ? profilCarteLire($emp, $face) : null;
     if ($c === null) { http_response_code(404); header('Content-Type: application/json'); echo json_encode(['error' => 'photo absente']); exit; }
     if (function_exists('journalAdd')) { journalAdd('CEO', 'Profil', null, 'Carte d’identité ouverte (' . $face . ') : employé ' . $emp); }
