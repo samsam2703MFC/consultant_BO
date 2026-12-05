@@ -1004,7 +1004,7 @@ function ep_aia_modeles(): array
 function wr_aia_modele_enregistrer(): array
 {
     $b = body();
-    $sid = ctype_digit((string) ($b['shop'] ?? '')) ? (int) $b['shop'] : 0;
+    $sid = (is_int($b['shop'] ?? null) || is_string($b['shop'] ?? null)) && ctype_digit((string) $b['shop']) ? (int) $b['shop'] : 0;   // ni 4.0 ni true (05/12/2026, audit complet, part 9, B1)
     $vid = ctype_digit((string) ($b['visuel'] ?? '')) ? (int) $b['visuel'] : 0;
     if ($sid <= 0 || $vid <= 0) { http_response_code(422); return ['error' => 'magasin ou visuel manquant']; }
     aiaSchema();
@@ -1046,7 +1046,7 @@ function ep_aia_modele_ouvrir(int $id): array
 function wr_aia_modele_supprimer(int $id): array
 {
     $b = body();
-    $sid = ctype_digit((string) ($b['shop'] ?? '')) ? (int) $b['shop'] : 0;
+    $sid = (is_int($b['shop'] ?? null) || is_string($b['shop'] ?? null)) && ctype_digit((string) $b['shop']) ? (int) $b['shop'] : 0;   // ni 4.0 ni true (05/12/2026, audit complet, part 9, B1)
     aiaSchema();
     $n = $sid > 0 ? Db::exec('DELETE FROM panel_aia_modele WHERE id = ? AND shop_id = ?', [$id, $sid]) : 0;
     if ($n === 0) { http_response_code(404); return ['error' => 'modèle inconnu pour ce magasin']; }
@@ -1153,7 +1153,7 @@ function aiaPdfHtml(array $r, array $vis, array $sources, array $images, array $
 function wr_aia_pdf(): array
 {
     $b = body();
-    $sid = ctype_digit((string) ($b['shop'] ?? '')) ? (int) $b['shop'] : 0;
+    $sid = (is_int($b['shop'] ?? null) || is_string($b['shop'] ?? null)) && ctype_digit((string) $b['shop']) ? (int) $b['shop'] : 0;   // ni 4.0 ni true (05/12/2026, audit complet, part 9, B1)
     if ($sid <= 0) { http_response_code(422); return ['error' => 'magasin manquant']; }
     aiaSchema();
     $qid = ctype_digit((string) ($b['question'] ?? '')) ? (int) $b['question'] : 0;
