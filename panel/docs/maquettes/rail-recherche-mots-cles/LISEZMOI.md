@@ -3,7 +3,12 @@
 Sam, le 05/12/2026 : « je ne vois pas dans le dashboard les vignettes concernant les royalties et le système de caisse
 […] je ne vois pas non plus le Stripe Connect », puis « je ne voyais pas dans le search bar ».
 
-**Statut : maquette, en attente de validation. Rien n'est codé.**
+**Statut : codé le 05/12/2026** (Sam : « c'est bon push online », la proposition telle quelle). Le code :
+`panel/public/dashboard/dashboard.js` (`RQ_ONGLETS` et ses mots-clés, `rqIndex`, `rqTrouver`, `rqListe`, `rqOuvrir`),
+`dashboard.css` (`.rq-mot`). Captures du code : `code-<mot>.png`. `node capturer.cjs code` (banc servi, voir l'en-tête)
+tape dans la vraie case et vérifie : chaque mot de la planche, « frais », « stripe connect », « systeme de caisse » sans
+accent, « abonnement » et « per » inchangés, le gras du mot-clé, Entrée sur « royal » (Trésorerie › Redevances), « frais »
+depuis la Trésorerie, « stripe » (Boutique en ligne › Paiements), un clic sur « licence » (Réglages TF Buddy › Abonnement).
 
 ## Constaté
 Les trois écrans existent et sont en ligne (Trésorerie › Redevances, la roue › Abonnement, Boutique en ligne ›

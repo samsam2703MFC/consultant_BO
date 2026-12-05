@@ -4,7 +4,8 @@
  * (le code du dashboard n'est pas touché).
  *   TMPDIR=… BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8771 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   node panel/docs/maquettes/rail-recherche-mots-cles/capturer.cjs        (depuis la racine du dépôt)
- * Images : avant-<mot>.png, apres-<mot>.png, planche.png. */
+ * Images : avant-<mot>.png, apres-<mot>.png, planche.png.
+ * Le code : `node …/capturer.cjs code` tape dans la vraie case, vérifie chaque mot et chaque geste, et fait code-<mot>.png. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
 const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8771';
@@ -38,8 +39,40 @@ const taper = async (p, q) => { await p.fill('#db-rq', ''); await p.type('#db-rq
 const cadre = async p => { const y = await p.$eval('.db-rq', e => Math.max(0, Math.round(e.getBoundingClientRect().top) - 10)); return { x: 0, y, width: L, height: H }; };
 const lignes = p => p.$$eval('#db-rail .db-rq-res .sidebar__item', X => X.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
 
+/** Le code : la vraie case, tapée au clavier ; chaque mot et chaque geste vérifiés, puis code-<mot>.png. */
+async function code(b) {
+  const ok = (c, m) => { if (!c) { throw new Error('KO : ' + m); } console.log('  ok', m); };
+  const p = await page(b);
+  const attendu = {
+    redevances: ['Redevances Trésorerie'], royalties: ['Redevances royalties · Trésorerie'], frais: ['Frais Trésorerie'],
+    stripe: ['Paiements Stripe Connect · Boutique en ligne'], 'stripe connect': ['Paiements Stripe Connect · Boutique en ligne'],
+    licence: ['Abonnement licence · Réglages TF Buddy'], 'systeme de caisse': ['Abonnement système de caisse · Réglages TF Buddy'],
+    caisse: ['Caisse', 'En caisse Produits', 'Abonnement système de caisse · Réglages TF Buddy'],
+    abonnement: ['Abonnement Réglages TF Buddy'], per: ['Période Rapports', 'Périodes Produits', 'Pertes Produits'],
+  };
+  for (const [q, A] of Object.entries(attendu)) {
+    await taper(p, q);
+    const X = (await lignes(p)).slice(0, -1);
+    ok(JSON.stringify(X) === JSON.stringify(A), `« ${q} » : ${X.join(' | ') || 'rien'}`);
+    if (CAS.some(c => c[0] === q)) { await p.screenshot({ path: path.join(OUT, `code-${q}.png`), clip: await cadre(p) }); }
+  }
+  await taper(p, 'royal');
+  ok(await p.$eval('#db-rail .db-rq-res .rq-1 small b', x => x.innerText === 'royal'), 'la partie tapée du mot-clé est en gras');
+  ok(await p.$eval('#db-rq', i => document.activeElement === i && i.value === 'royal'), 'la case garde la main pendant la frappe');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(2500);
+  ok(/vue=tresorerie/.test(p.url()) && await p.evaluate(() => [...document.querySelectorAll('.tr-ong button.on')].some(x => x.innerText.trim() === 'Redevances')), 'Entrée sur « royal » ouvre Trésorerie › Redevances');
+  await taper(p, 'frais'); await p.keyboard.press('Enter'); await p.waitForTimeout(2000);
+  ok(await p.evaluate(() => [...document.querySelectorAll('.tr-ong button.on')].some(x => x.innerText.trim() === 'Frais')), 'déjà dans la Trésorerie, « frais » passe à l’onglet Frais');
+  await taper(p, 'stripe'); await p.keyboard.press('Enter'); await p.waitForTimeout(2500);
+  ok(/vue=boutique/.test(p.url()) && await p.evaluate(() => [...document.querySelectorAll('.page-tabs__tab.is-on')].some(x => x.innerText.trim() === 'Paiements')), '« stripe » ouvre Boutique en ligne › Paiements');
+  await taper(p, 'licence'); await p.locator('#db-rail .db-rq-res [data-rqi="0"]').click(); await p.waitForTimeout(2500);
+  ok(/vue=reglages/.test(p.url()) && await p.evaluate(() => [...document.querySelectorAll('.page-tabs__tab.is-on')].some(x => x.innerText.trim() === 'Abonnement')), 'un clic sur « licence » ouvre Réglages TF Buddy › Abonnement');
+  await p.context().close();
+}
+
 (async () => {
   const b = await pw.chromium.launch();
+  if (process.argv[2] === 'code') { await code(b); await b.close(); return; }
   const p = await page(b);
   // AVANT : la vraie case.
   for (const q of AVANT) {

@@ -379,6 +379,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`RQ_ONGLETS` : un onglet ajouté à un module s'y ajoute aussi), au début d'un mot, accents ignorés ; Entrée, ↑ ↓, Échap.
   La dernière ligne passe le texte à Rechercher en haut (`DashBarre.rechercher`). Rien n'est lu au serveur ; pas de rail,
   pas de case. Les gestes se vérifient au banc : `node docs/maquettes/rail-recherche/capturer.cjs code`.
+  **Les mots-clés** (05/12/2026, Sam : « je ne voyais pas dans le search bar » — royalties, système de caisse, Stripe
+  Connect ; maquette `docs/maquettes/rail-recherche-mots-cles` validée : « c'est bon push online ») : les onglets Frais et
+  Redevances de la Trésorerie sont dans la liste (ouverts par `S.trOnglet`), et un onglet peut porter des mots-clés
+  (quatrième élément de `RQ_ONGLETS` : « royalties », « Stripe Connect », « licence », « système de caisse ») ; une
+  ligne trouvée par un mot-clé passe après celles trouvées par leur libellé et l'écrit dessous, en gris, avec sa page
+  (`.rq-mot`). Gestes au banc : `node docs/maquettes/rail-recherche-mots-cles/capturer.cjs code`.
 - **Formations et suivi › Manuels à feuilleter** (`public/dashboard/formation.js` v3, 05/12/2026, Sam : « rajouter dans un
   onglet ou une icône qui donne les manuels à feuilleter » ; maquette `docs/maquettes/formation-manuels`, B validée) : deux
   onglets de page, « Formation » (l'accueil et le dossier, comme avant) et « Manuels à feuilleter » (`?fo=manuels`,
