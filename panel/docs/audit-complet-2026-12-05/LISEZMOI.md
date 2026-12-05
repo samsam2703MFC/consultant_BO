@@ -185,7 +185,10 @@ refusé (part 9).
 - Garder `margin_status` et `cost_unknown` sur chaque ligne des ventes par produit.
 - L'écart moyen du benchmark compte des relevés à une autre unité (au kilo contre la pièce).
 - Une valeur livrée dans la liste des commandes livrées ; `document_type` / `document_number` à confirmer.
-- Une commande du webshop payée en ligne porte-t-elle un `id_transaction` avant d'être remise ?
+- Une commande du webshop payée en ligne porte un `id_transaction` dès le paiement, avant d'être remise (lu le
+  05/12/2026, GET seulement, deux magasins, 53 commandes du webshop : 4 à venir ont déjà leur ticket ; 17 des 48 dont
+  l'heure est passée ne sont jamais marquées remises). La question n'est plus à poser ; la règle du cockpit s'adapte
+  (décision 04).
 - Une correction de vente accepte-t-elle une quantité décimale pour une pièce non divisible ? (décision de Sam du
   05/12/2026 : la règle de l'entier attend la réponse.)
 - Une langue sur la fiche du client, pour choisir celle de sa facture (FR / NL / EN).
