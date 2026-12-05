@@ -858,6 +858,11 @@ button.eqp-sv.rp{box-shadow:inset 0 0 0 1.5px var(--green)}
 .eqp-ab-q .input{padding:7px 10px;font-size:13px}
 .eqp-ab-per{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .eqp-ab-cb{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink);padding-bottom:8px}
+/* La rechute (05/12/2026, décision 05) : « Même maladie que du … au … ? » Oui · Non, deux .choice-pill, rien coché d'avance. */
+.eqp-ab-mm{flex:1 1 100%;display:flex;align-items:center;gap:8px;margin-top:2px;font-size:12.5px;color:var(--ink)}
+.eqp-ab-mm span{margin-right:4px}
+.eqp-ab-mm .choice-pill{padding:6px 14px}
+.eqp-ab-mm .choice-pill.is-on{padding:5px 13px}
 .eqp-ab-note{flex:1 1 100%;margin:4px 0 0;font-size:12.5px;color:var(--muted-2);line-height:1.45}
 .eqp-ab-note b{color:var(--ink);font-weight:400}
 .eqp-ab-fo .eqp-opt-g{margin:0 0 8px}
