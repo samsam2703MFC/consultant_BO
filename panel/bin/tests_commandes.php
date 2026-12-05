@@ -220,5 +220,15 @@ $bt = []; foreach ($PT['bureaux'] as $b) { $bt[$b['nom']] = $b; }
 verifie('TF, la semaine : les bureaux par bureau de TF Buddy (Fiduciaire 2, Aéro-Tech 0), l’arrêt sans bureau dehors', $bt['Fiduciaire']['total']['n'] === 2 && $bt['Aéro-Tech']['total']['n'] === 0 && !isset($bt['Zoning Nord']), json_encode(array_keys($bt), JSON_UNESCAPED_UNICODE));
 verifie('TF, la semaine : un bureau hors tournée prend son nom de TF Buddy', isset($bt['Horizon']) && $bt['Horizon']['client'] === 50 && $bt['Horizon']['total']['n'] === 1, json_encode(array_keys($bt), JSON_UNESCAPED_UNICODE));
 
+echo "Le code de la page (05/12/2026, audit complet, part 1)\n";
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/commandes.js');
+$css = (string) file_get_contents(__DIR__ . '/../public/dashboard/commandes.css');
+verifie('B1 : un double clic sur Enregistrer n’envoie qu’une affectation (garde, bouton désactivé)', (bool) preg_match("/act === 'aff-ok'\) \{\s*\/\/[^\n]*\n\s*if \(!st\.mo \|\| st\.mo\.busy\) \{ return; \}/", $js) && str_contains($js, "' disabled aria-busy=\"true\"'") && str_contains($js, "'Enregistrement…'"));
+verifie('A1 : les sites du client d’abord, une ligne grise si la tournée n’en dessert aucun', str_contains($js, '<optgroup label="Ses bureaux">') && str_contains($js, 'Cette tournée ne passe par aucun bureau de ce client.'));
+verifie('A2 : la recherche lit aussi les bureaux et les sites', str_contains($js, "c.id + ' ' + lieux(c)"));
+verifie('A3 : une colonne « Sans tournée » avec Placer', str_contains($js, '${colSans}${colRetrait}') && str_contains($js, '<span>Sans tournée</span>'));
+verifie('A8 : aujourd’hui à Bruxelles', str_contains($js, "toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' })"));
+verifie('D1 : l’état par la couleur du texte, sans étiquette teintée', !str_contains($js, 'tag-warn') && !str_contains($js, 'class="chip') && !preg_match('/\.pco-(st-\w+|warn) \{[^}]*background/', $css));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

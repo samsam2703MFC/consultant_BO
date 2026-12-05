@@ -452,6 +452,16 @@ function prpRetraitSaisi($v): ?string
 function prpMaintenant(): string { return (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i'); }
 
 /**
+ * Modifier : un retrait déplacé vers un moment passé est refusé, comme à la création ; un retrait inchangé passe, pour qu'une
+ * commande d'hier se corrige encore (05/12/2026, audit complet, part 1, B3). Les moments : « AAAA-MM-JJ HH:MM ».
+ */
+function prpRetraitPasse(string $neuf, ?string $avant, string $maintenant): bool
+{
+    $neuf = substr($neuf, 0, 16);
+    return $neuf !== $avant && $neuf < $maintenant;
+}
+
+/**
  * Les lignes saisies → les lignes envoyées à TF Buddy. Une ligne nouvelle vient du catalogue du jour (nom, TVA, prix par
  * défaut) ; une ligne qui existe garde son produit et sa portion. [lignes | null, erreur | null].
  */
@@ -504,6 +514,8 @@ function prpLignesSaisies($E, ?array $V, array $avant): array
 function prpSaisie($v, bool $piece): array
 {
     $t = str_replace(',', '.', trim(is_scalar($v) ? (string) $v : ''));
+    // Trop grand se dit pour lui-même : « un nombre entier de pièces » pour 12000 trompait (05/12/2026, audit complet, part 1, B4).
+    if (preg_match('/^\d+(\.\d+)?$/', $t) && (float) $t > 9999) { return [null, $piece ? '9 999 pièces au plus' : 'une quantité de 9 999 au plus']; }
     if (!preg_match($piece ? '/^\d{1,4}$/' : '/^\d{1,4}(\.\d{1,3})?$/', $t)) { return [null, $piece ? 'un nombre entier de pièces' : 'une quantité, trois décimales au plus']; }
     $q = (float) $t;
     return $q <= 0 ? [null, 'une quantité au-dessus de 0'] : [$q, null];
@@ -580,6 +592,7 @@ function wr_preparation(string $action): array
             } else {
                 $retrait = prpRetraitSaisi($b['retrait'] ?? '');
                 if ($retrait === null) { return $mal('le jour et l’heure du retrait'); }
+                if (prpRetraitPasse($retrait, prpRetrait($e['pick_up_datetime'] ?? null), prpMaintenant())) { return $mal('le retrait est déjà passé : choisissez un moment à venir'); }
                 $corps = ['pick_up_datetime' => $retrait, 'comment' => achTxt($b['commentaire'] ?? '', 500)];
                 if (array_key_exists('lignes', $b) && $b['lignes'] !== null) {
                     if ($e['_payee']) { http_response_code(409); return ['error' => 'Cette commande est payée : ses lignes ne changent plus (la date et le commentaire, oui).']; }

@@ -303,5 +303,15 @@ verifie('sans magasin : refus', isset(get('/dashboard/personnel/postes', ['shop'
 verifie('route inconnue : 404', isset(get('/dashboard/personnel/tout')['error']) && http_response_code() === 404);
 verifie('PUT : 404', isset(pstRoute('PUT', '/dashboard/personnel/creer')['error']) && http_response_code() === 404);
 
+echo "Le code de la page (05/12/2026, audit complet, part 1)\n";
+$css = (string) file_get_contents(__DIR__ . '/../public/dashboard/personnel.css');
+$djs = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+$dcss = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.css');
+verifie('B2 : au téléphone, l’échéance et le retard passent sous le nom', (bool) preg_match('/@media \(max-width:700px\)\{\.pst-rt tr\{display:flex;flex-wrap:wrap[^@]*\.pst-rt td\.num\{text-align:left;white-space:normal\}\}/', $css));
+verifie('D6 : un retard en --stop, un manque en --prize-ink', str_contains($css, '.pst-rt td.pst-ko{color:var(--stop)}') && str_contains($djs, 'color:var(--prize-ink)">Coût matière incomplet'));
+verifie('A8 : le moment « à venir » d’une checklist à l’heure de Bruxelles', str_contains($djs, 'const mNow = opMaintenant(), hNow = mNow == null ? null : opHM(mNow);'));
+verifie('A9 : un filtre « À venir »', str_contains($djs, "filtre('avenir', 'À venir ' + n.avenir, 'mu')"));
+verifie('D7 : les rangs du réseau sans étiquette pleine', !preg_match('/\.rg(\.(top|bas|mu))?\{[^}]*background/', $dcss));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

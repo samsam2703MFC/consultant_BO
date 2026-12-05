@@ -49,7 +49,8 @@
   const long = s => { const d = dt(s); const j = JOURS[d.getDay()]; return j[0].toUpperCase() + j.slice(1) + ' ' + d.getDate() + ' ' + MOIS[d.getMonth()] + ' ' + d.getFullYear(); };
   const court = s => { const d = dt(s); return JOURS[d.getDay()].slice(0, 3) + '. ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
   const duree = m => m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min';
-  const AUJ = () => ymd(new Date());
+  // Aujourd'hui à Bruxelles, pas à l'horloge du poste : une tablette mal réglée ne change pas le jour (05/12/2026, audit complet, part 1, A8).
+  const AUJ = () => { try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' }); } catch (e) { return ymd(new Date()); } };
   const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICO = {
     liste: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
@@ -126,19 +127,19 @@
   /** La Préparation existe ici (pas au téléphone) : l'état s'y change. */
   const prepaOuverte = () => !!window.DashPrepa && !(window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
   function livraison(c) {
-    if (c.sansTournee) { return `<span class="tag-warn">${c.mode === 'hors' ? 'Hors de ses tournées' : 'Livraison sans tournée'}</span> <button type="button" class="linklike pco-acc" data-act="cmd" data-id="${c.id}">Placer</button>`; }
+    if (c.sansTournee) { return `<span class="pco-warn">${c.mode === 'hors' ? 'Hors de ses tournées' : 'Livraison sans tournée'}</span> <button type="button" class="linklike pco-acc" data-act="cmd" data-id="${c.id}">Placer</button>`; }
     if (!c.tournee) { return `<span class="pco-canal">${SVG(ICO.magasin)}Retrait au magasin</span>`; }
     const t = tourneeDe(c.tournee);
     return `<span class="pco-tchip" title="${esc(t ? t.nom : '')}">${SVG(ICO.camion)}<span class="n">${esc(t ? t.nom : 'Tournée')}</span><span class="a">· arrêt ${c.arret}</span></span>`;
   }
   function etatTournee(t) {
     const now = maintenant();
-    if (t.etat === 'terminee') { return `<span class="chip pco-st-ok">Terminée</span>`; }
-    if (t.etat === 'route') { return `<span class="chip pco-st-prep">En route</span>`; }
-    if (t.etat === 'vide') { return `<span class="chip pco-st-neutre">Pas de commande</span>`; }
+    if (t.etat === 'terminee') { return `<span class="pco-st-ok">Terminée</span>`; }
+    if (t.etat === 'route') { return `<span class="pco-st-prep">En route</span>`; }
+    if (t.etat === 'vide') { return `<span class="pco-st-neutre">Pas de commande</span>`; }
     const dans = now ? mn(t.depart) - mn(now) : null;
     const lib = dans != null && dans >= 0 ? 'Départ dans ' + duree(dans) : 'Départ ' + t.depart;
-    return `<span class="chip ${t.etat === 'prep' ? 'pco-st-prep' : 'pco-st-neutre'}">${lib}</span>`;
+    return `<span class="${t.etat === 'prep' ? 'pco-st-prep' : 'pco-st-neutre'}">${lib}</span>`;
   }
   const PAS = { remise: 'fait', prete: 'pret', production: 'prep' };
   const rond = c => `<span class="pco-rond${PAS[c.statut] ? ' is-' + PAS[c.statut] : ''}">${c.arret}</span>`;
@@ -226,13 +227,18 @@
       <div class="pco-res-l2">${corriger(aCorrigerJour(), 'Rien à corriger ce jour.')}</div></div>`;
   }
 
+  /** Les bureaux et les sites d'une commande, pour la recherche : ceux de son arrêt, ceux de son client sur les tournées du jour,
+   *  ses bureaux possibles (05/12/2026, audit complet, part 1, A2). */
+  const lieux = c => (((st.D && st.D.candidats) || {})[c.id] || []).map(k => k.nom)
+    .concat(...((st.D && st.D.tournees) || []).map(t => (t.bureaux || []).filter(b => b.commande === c.id || (c.client.id && b.client === c.client.id)).map(b => b.nom + ' ' + (b.consigne || '')))).join(' ');
+
   /* ── La vue Liste (A) ───────────────────────────────────────────────────────────────────────────────────── */
   function vueListe() {
     const D = st.D;
     const q = st.q.trim().toLowerCase();
     const L = D.commandes.filter(c => (!st.canal || c.canal === st.canal)
       && (!st.mode || (st.mode === 'livrer' ? (c.tournee || c.sansTournee) : !(c.tournee || c.sansTournee)))
-      && (!q || (c.client.nom + ' ' + c.note + ' ' + c.id).toLowerCase().includes(q)));
+      && (!q || (c.client.nom + ' ' + c.note + ' ' + c.id + ' ' + lieux(c)).toLowerCase().includes(q)));
     const now = maintenant();
     let lignes = '', avant = true;
     for (const c of L) {
@@ -318,15 +324,23 @@
           ${!C.length && !vides.length ? '<div class="pco-aide">Aucun bureau sur cette tournée.</div>' : ''}</div>
         <div class="pco-colpied"><span>${C.length} arrêt${C.length > 1 ? 's' : ''} · ${fE(t.total.ca)}</span>${st.aller ? `<button type="button" class="linklike" data-act="t-modifier" data-id="${t.id}">Voir la tournée</button>` : ''}</div></div>`;
     };
-    const colRetrait = `<div class="card pco-col"><div class="pco-coltete"><div class="pco-colnom"><span>Retrait au magasin</span><span class="chip pco-st-neutre">${retraits.filter(c => c.statut !== 'remise').length} à venir</span></div>
+    const colRetrait = `<div class="card pco-col"><div class="pco-coltete"><div class="pco-colnom"><span>Retrait au magasin</span><span class="pco-st-neutre">${retraits.filter(c => c.statut !== 'remise').length} à venir</span></div>
       <div class="pco-colmeta">${SVG(ICO.magasin)}<span>${['comptoir', 'webshop', 'bureau'].map(k => CANAUX[k][0] + ' ' + retraits.filter(c => c.canal === k).length).join(' · ')}</span></div>${retraits.length ? progres(retraits) : ''}</div>
       <div class="pco-colcorps">${retraits.map(c => `<div class="pco-arret${c.statut === 'remise' ? ' is-passe' : ''}${st.vise === c.id ? ' is-vise' : ''}" data-act="cmd" data-id="${c.id}" role="button" tabindex="0">
         <div class="pco-a1">${canal(c.canal)}<span class="pco-ah">${heure(c)}</span></div><div class="pco-anom pco-anom-r">${esc(c.client.nom)}</div>
         ${c.note ? `<div class="pco-anote">${esc(c.note)}</div>` : ''}<div class="pco-a2 pco-a2-r"><span class="pco-compte">${esc(c.paiement.lib)}</span><span class="pco-am">${fE(c.montant)}</span></div>
         <div class="pco-a3 pco-a2-r">${statut(c)}</div></div>`).join('') || '<div class="pco-aide">Aucun retrait au magasin ce jour.</div>'}</div>
       <div class="pco-colpied"><span>${retraits.length} commande${retraits.length > 1 ? 's' : ''} · ${fE(somme(retraits))}</span></div></div>`;
+    // Les livraisons sans tournée ont leur colonne, avec le bouton Placer (05/12/2026, audit complet, part 1, A3).
+    const colSans = !sans.length ? '' : `<div class="card pco-col"><div class="pco-coltete"><div class="pco-colnom"><span>Sans tournée</span><span class="pco-warn">${sans.length} à placer</span></div>
+      <div class="pco-colmeta">${SVG(ICO.camion)}<span>Des livraisons qu’aucune tournée ne prend encore</span></div></div>
+      <div class="pco-colcorps">${sans.map(c => `<div class="pco-arret${c.statut === 'remise' ? ' is-passe' : ''}${st.vise === c.id ? ' is-vise' : ''}" data-act="cmd" data-id="${c.id}" role="button" tabindex="0">
+        <div class="pco-a1">${canal(c.canal)}<span class="pco-ah">${heure(c)}</span></div><div class="pco-anom pco-anom-r">${esc(c.client.nom)}</div>
+        ${c.note ? `<div class="pco-anote">${esc(c.note)}</div>` : ''}<div class="pco-a2 pco-a2-r"><span class="pco-compte">${esc(c.paiement.lib)}</span><span class="pco-am">${fE(c.montant)}</span></div>
+        <div class="pco-a3 pco-a2-r">${statut(c)}<button type="button" class="linklike pco-acc" data-act="cmd" data-id="${c.id}">Placer</button></div></div>`).join('')}</div>
+      <div class="pco-colpied"><span>${sans.length} commande${sans.length > 1 ? 's' : ''} · ${fE(somme(sans))}</span></div></div>`;
     const vide = !D.tournees.length && (!D.tfb || D.tfb.ok) ? `<div class="card pco-vide-t"><div class="pco-tnom">Aucune tournée ne roule le ${JOURS[dt(D.date).getDay()]}</div><p class="pco-aide">Les tournées sont celles de TF Buddy : leurs jours, leurs fermetures et leurs arrêts se règlent dans Livraison › Tournées.</p>${st.aller ? '<button type="button" class="btn btn--primary" data-act="gerer">Ouvrir les tournées</button>' : ''}</div>` : '';
-    return resumeJour() + frise + vide + `<div class="pco-colonnes">${D.tournees.map(colonne).join('')}${colRetrait}</div>`;
+    return resumeJour() + frise + vide + `<div class="pco-colonnes">${D.tournees.map(colonne).join('')}${colSans}${colRetrait}</div>`;
   }
 
   /* ── La semaine et le mois ───────────────────────────────────────────────────────────────────────────────── */
@@ -357,7 +371,7 @@
     const lignes = P.jours.map(j => `<tr class="pco-ligne${j.date === A ? ' is-auj' : ''}" data-act="aller-jour" data-d="${j.date}">
       <td>${court(j.date).replace(/^./, c => c.toUpperCase())}${j.date === A ? '<span class="sub">aujourd’hui</span>' : ''}</td>
       <td class="num">${nca(j.total)}</td>${['webshop', 'comptoir', 'bureau'].map(k => `<td class="num">${nca(j[k])}</td>`).join('')}
-      <td class="num">${nca(j.livrer)}${j.sansTournee ? `<span class="tag-warn">${j.sansTournee} à placer</span>` : ''}</td><td class="num">${nca(j.retirer)}</td><td>${barreCanaux(j)}</td></tr>`).join('');
+      <td class="num">${nca(j.livrer)}${j.sansTournee ? `<span class="pco-warn">${j.sansTournee} à placer</span>` : ''}</td><td class="num">${nca(j.retirer)}</td><td>${barreCanaux(j)}</td></tr>`).join('');
     // Pas de ligne « La semaine » : ses totaux sont ceux du résumé, juste au-dessus.
     return resumePeriode() + `<section class="card pco-tab"><div class="pco-scroll"><table class="pco-table pco-per-table"><thead><tr><th>Jour</th><th class="num">Commandes</th>
       ${['webshop', 'comptoir', 'bureau'].map(k => `<th class="num"><i class="pco-pt" style="background:${CANAUX[k][1]}"></i> ${CANAUX[k][0]}</th>`).join('')}<th class="num">Livraisons</th><th class="num">Au magasin</th><th>Canaux</th></tr></thead>
@@ -374,7 +388,7 @@
       const j = parD[d];
       if (!j) { return '<td class="pco-cal-hors"></td>'; }
       return `<td class="pco-cal-j${d === A ? ' is-auj' : ''}${j.total.n ? '' : ' is-vide'}" data-act="aller-jour" data-d="${d}">
-        <div class="pco-cal-t"><span>${dt(d).getDate()}</span>${j.sansTournee ? `<span class="tag-warn">${j.sansTournee}</span>` : ''}</div>
+        <div class="pco-cal-t"><span>${dt(d).getDate()}</span>${j.sansTournee ? `<span class="pco-warn">${j.sansTournee}</span>` : ''}</div>
         ${j.total.n ? `<div class="pco-cal-n">${j.total.n} commande${j.total.n > 1 ? 's' : ''}</div><div class="pco-cal-ca">${fE(j.total.ca)}</div>
         <span class="pco-mini" style="width:${Math.max(12, Math.round(100 * j.total.ca / max))}%">${['webshop', 'comptoir', 'bureau'].filter(k => j[k].ca > 0).map(k => `<i style="width:${(100 * j[k].ca / j.total.ca).toFixed(1)}%;background:${CANAUX[k][1]}"></i>`).join('')}</span>` : '<div class="pco-cal-n pco-tiret">—</div>'}</td>`;
     };
@@ -417,7 +431,7 @@
       }).join('');
       const tn = b.tournees.map(nomT).filter(Boolean);
       return `<tr${b.total.n ? '' : ' class="is-passe"'}><td>${esc(b.nom)}<span class="sub">${tn.length ? esc(tn.join(' · ')) : 'commande par le canal bureau, sur aucune tournée'}</span></td>${cases}
-        <td class="num">${nca(b.total, '0')}</td><td>${b.dernier ? court(b.dernier) : `<span class="tag-warn">Pas de commande ${S ? 'cette semaine' : 'ce mois'}</span>`}</td></tr>`;
+        <td class="num">${nca(b.total, '0')}</td><td>${b.dernier ? court(b.dernier) : `<span class="pco-warn">Pas de commande ${S ? 'cette semaine' : 'ce mois'}</span>`}</td></tr>`;
     }).join('');
     const tabB = P.bureaux.length ? `<section class="card pco-tab" style="margin-top:14px"><div class="pco-tete-tab"><h2 class="pco-h2">Les bureaux à livrer<small>${P.bureaux.filter(b => b.total.n).length} sur ${P.bureaux.length} ont commandé</small></h2>
       <div class="pco-bleg"><span><i class="is-oui">2</i>commandes</span><span><i class="is-non"></i>sa tournée roule, pas de commande</span><span><i class="is-hors"></i>pas de tournée</span></div></div>
@@ -441,6 +455,15 @@
     const T = st.D.tournees.find(t => String(t.id) === val), S = [];
     if (T) { (T.bureaux || []).forEach(b => { if (!b.site) { return; } let x = S.find(y => y.id === b.site); if (!x) { x = { id: b.site, nom: b.bureau ? b.consigne : b.nom, bureaux: [] }; S.push(x); } if (b.bureau) { x.bureaux.push(b.nom); } }); }
     const site = String(st.mo.site || '0');
+    // Les sites du client (ses arrêts dans les tournées du jour, ses bureaux possibles) en tête de liste, sous leur nom ; une ligne
+    // grise quand la tournée choisie n'en dessert aucun. Le numéro reste celui de l'arrêt (05/12/2026, audit complet, part 1, A1).
+    const aLui = new Set(((st.D.candidats || {})[c.id] || []).flatMap(k => k.sites || []));
+    st.D.tournees.forEach(t => (t.bureaux || []).forEach(b => { if (b.site && c.client.id && b.client === c.client.id) { aLui.add(b.site); } }));
+    S.forEach((x, i) => { x.n = i + 1; x.lui = aLui.has(x.id); });
+    const opt = x => `<option value="${x.id}"${site === String(x.id) ? ' selected' : ''}>${x.n}. ${esc(x.nom || 'site ' + x.id)}${x.bureaux.length ? ' · ' + esc(x.bureaux.join(', ')) : ''}</option>`;
+    const siens = S.filter(x => x.lui), autres = S.filter(x => !x.lui);
+    const optSites = siens.length && autres.length ? `<optgroup label="Ses bureaux">${siens.map(opt).join('')}</optgroup><optgroup label="Les autres arrêts">${autres.map(opt).join('')}</optgroup>` : S.map(opt).join('');
+    const hors = T && S.length && aLui.size && !siens.length ? '<p class="pco-aide pco-aff-hors">Cette tournée ne passe par aucun bureau de ce client.</p>' : '';
     // Chercher un site ou un bureau dans toutes les tournées du jour, et les bureaux possibles de la commande quand TF Buddy
     // en propose plusieurs (`office_candidates`) (04/12/2026, lot 4, audit A gênant 5) : un clic choisit la tournée et le site.
     const arrets = []; st.D.tournees.forEach(t => (t.bureaux || []).forEach(b => { if (b.site) { arrets.push({ t: t.id, tn: t.nom, s: b.site, nom: b.nom, lieu: b.consigne }); } }));
@@ -455,14 +478,14 @@
       ${st.D.tournees.map(t => `<option value="${t.id}"${val === String(t.id) ? ' selected' : ''}>${esc(t.nom)} · ${t.depart}</option>`).join('')}
       <option value="0"${val === '0' ? ' selected' : ''}>Aucune tournée</option></select></label>
       ${S.length ? `<label class="pco-champ"><span>Le site où la livrer</span><select id="pco-site"><option value="0"${site === '0' ? ' selected' : ''}>Le site de son bureau (TF Buddy le choisit)</option>
-      ${S.map((x, i) => `<option value="${x.id}"${site === String(x.id) ? ' selected' : ''}>${i + 1}. ${esc(x.nom || 'site ' + x.id)}${x.bureaux.length ? ' · ' + esc(x.bureaux.join(', ')) : ''}</option>`).join('')}</select></label>` : ''}`;
+      ${optSites}</select></label>${hors}` : ''}`;
     const corps = `${ligne('Client', esc(c.client.nom) + (c.client.pro ? ' <span class="pco-compte">· client pro</span>' : ''))}${ligne('Canal', canal(c.canal))}
       ${ligne('Montant', fE(c.montant) + ' <span class="pco-compte">· ' + esc(c.paiement.lib) + '</span>')}${ligne('État', statut(c) + (c.retard ? ' <span class="cai-ko">· l’heure du retrait est passée</span>' : ''))}${c.note ? ligne('Note', esc(c.note)) : ''}
-      ${ligne('Livraison', c.sansTournee ? `<span class="tag-warn">${c.mode === 'hors' ? 'Hors de ses tournées : à placer' : 'Livraison sans tournée : à placer'}</span>` : livraison(c))}
+      ${ligne('Livraison', c.sansTournee ? `<span class="pco-warn">${c.mode === 'hors' ? 'Hors de ses tournées : à placer' : 'Livraison sans tournée : à placer'}</span>` : livraison(c))}
       ${st.D.tournees.length ? choix : `<p class="pco-aide">Aucune tournée de TF Buddy ne roule ce jour${st.aller ? ' : elles se règlent dans Livraison › Tournées' : ''}.</p>`}
       ${prepaOuverte() ? `<p class="pco-aide">L’état se change dans la Préparation, avec l’état lu dans TF Buddy. <button type="button" class="linklike" data-act="vers-prepa" data-id="${c.id}">${['nouvelle', 'production', 'prete'].includes(c.statut) ? 'Changer l’état dans la Préparation' : 'Voir la commande dans la Préparation'}</button></p>` : ''}
       ${st.mo.err ? `<p class="error">${esc(st.mo.err)}</p>` : ''}`;
-    return fenetre(`Commande n° ${c.id} · ${c.heure}`, corps, `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button>${st.D.tournees.length ? `<button type="button" class="btn btn--primary${st.mo.busy ? ' is-busy' : ''}" data-act="aff-ok">Enregistrer</button>` : ''}`);
+    return fenetre(`Commande n° ${c.id} · ${c.heure}`, corps, `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button>${st.D.tournees.length ? `<button type="button" class="btn btn--primary${st.mo.busy ? ' is-busy' : ''}" data-act="aff-ok"${st.mo.busy ? ' disabled aria-busy="true"' : ''}>${st.mo.busy ? 'Enregistrement…' : 'Enregistrer'}</button>` : ''}`);
   }
   /* ── Le rendu et les gestes ─────────────────────────────────────────────────────────────────────────────── */
   function rendre() {
@@ -531,6 +554,8 @@
     else if (act === 'cmd') { st.mo = { type: 'cmd', id }; rendre(); }
     else if (act === 'aff-site' && st.mo) { const [t, s] = String(a.dataset.v).split('|'); st.mo.aff = t; st.mo.site = s; rendre(); }
     else if (act === 'aff-ok') {
+      // Un double clic n'envoie qu'une affectation : le second clic tombe sur le bouton occupé (05/12/2026, audit complet, part 1, B1).
+      if (!st.mo || st.mo.busy) { return; }
       const c = cmdDe(st.mo.id), v = st.el.querySelector('#pco-aff').value, si = st.el.querySelector('#pco-site');
       st.mo.busy = true; rendre();
       envoyer('POST', '/dashboard/commandes/affecter', { commande: c.id, date: st.D.date, tournee: +v || 0, site: +v && si ? +si.value || 0 : 0 })

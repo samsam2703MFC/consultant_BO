@@ -29,7 +29,8 @@
   const EMBED = q.get('embed') === '1';
   const PAGES = [['params', 'Paramètres'], ['plan', 'Plan de production'], ['cloture', 'Clôture'], ['fours', 'Fours']];
   const FUTUR = p => p === 'plan' || p === 'fours';   // les pages qui se préparent jusqu'à J+7
-  const AUJ = (() => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); })();
+  // Aujourd'hui à Bruxelles, pas à l'horloge du poste (05/12/2026, audit complet, part 1, A8).
+  const AUJ = (() => { const t = new Date(); try { const j = t.toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' }); if (/^\d{4}-\d{2}-\d{2}$/.test(j)) { return j; } } catch (e) { /* l'horloge du poste */ } return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); })();
   const dateOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
   const decale = (d, n) => { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
   const S = {

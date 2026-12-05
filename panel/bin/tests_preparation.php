@@ -88,6 +88,9 @@ echo "Les formes\n";
 verifie('saisie pièce : entière', prpSaisie('12', true) === [12.0, null] && prpSaisie('1.5', true)[0] === null);
 verifie('saisie au poids : décimale, virgule', prpSaisie('1,25', false) === [1.25, null]);
 verifie('saisie : 0 et vide refusés', prpSaisie('0', true)[0] === null && prpSaisie('', true)[0] === null);
+// Trop grand se dit pour lui-même (05/12/2026, audit complet, part 1, B4).
+verifie('saisie : trop grand, « 9 999 au plus »', prpSaisie('12000', true) === [null, '9 999 pièces au plus'] && prpSaisie('99999', false) === [null, 'une quantité de 9 999 au plus'] && prpSaisie('9999', true) === [9999.0, null] && prpSaisie('1.5', true)[1] === 'un nombre entier de pièces');
+verifie('retrait passé : refusé s’il change, gardé s’il ne change pas (B3)', prpRetraitPasse('2026-12-03 10:00:00', '2026-12-03 11:30', '2026-12-05 12:00') && !prpRetraitPasse('2026-12-03 11:30:00', '2026-12-03 11:30', '2026-12-05 12:00') && !prpRetraitPasse('2026-12-06 10:00:00', '2026-12-03 11:30', '2026-12-05 12:00'));
 verifie('retrait saisi : jour et heure', prpRetraitSaisi('2026-12-04 10:30') === '2026-12-04 10:30:00');
 verifie('retrait saisi : illisible refusé', prpRetraitSaisi('demain') === null && prpRetraitSaisi('2026-02-30 10:00') === null && prpRetraitSaisi('2026-12-04 25:00') === null);
 verifie('portion : en français', prpPortion('ONE_HALF') === '1/2' && prpPortion('one_quarter') === '1/4' && prpPortion('AUTRE') === 'AUTRE');
@@ -245,6 +248,11 @@ verifie('commande inconnue : 404', isset(lit('commande', ['id' => '77'])['error'
 verifie('modifier : PATCH, la ligne gardée et la nouvelle', ($r['ok'] ?? false) && $env[0][0] === 'PATCH /client-orders/106' && $env[0][1]['products'][0]['id'] === 1060 && $env[0][1]['products'][0]['quantity'] === 5.0 && count($env[0][1]['products']) === 2, json_encode([$r, $env]));
 [$r, $code, $env] = ecrit('modifier', ['id' => 106, 'retrait' => '2030-06-04 11:00']);
 verifie('modifier sans lignes : la date et le commentaire seulement', ($r['ok'] ?? false) && !isset($env[0][1]['products']) && $env[0][1]['pick_up_datetime'] === '2030-06-04 11:00:00');
+// Un retrait déplacé dans le passé est refusé, comme à la création ; inchangé, la commande d'hier se corrige encore (05/12/2026, audit complet, part 1, B3).
+[$r, $code, $env] = ecrit('modifier', ['id' => 106, 'retrait' => '2026-12-03 10:00']);
+verifie('modifier : retrait déplacé dans le passé, refusé, rien n’est envoyé', $code === 400 && $env === [] && str_contains((string) ($r['error'] ?? ''), 'déjà passé'), json_encode([$code, $r, $env], JSON_UNESCAPED_UNICODE));
+[$r, $code, $env] = ecrit('modifier', ['id' => 106, 'retrait' => '2026-12-03 11:30', 'commentaire' => 'corrigé']);
+verifie('modifier : retrait passé mais inchangé, envoyé', ($r['ok'] ?? false) && ($env[0][1]['pick_up_datetime'] ?? '') === '2026-12-03 11:30:00', json_encode([$code, $r, $env], JSON_UNESCAPED_UNICODE));
 [$r, $code, $env] = ecrit('modifier', ['id' => 104, 'retrait' => '2030-06-04 11:00', 'lignes' => [['id' => 1040, 'quantite' => '9']]]);
 verifie('payée : ses lignes ne changent pas', $code === 409 && $env === []);
 [$r, $code, $env] = ecrit('supprimer', ['id' => 104]);
@@ -318,6 +326,14 @@ $GLOBALS['jeton'] = 'j';
 [$r, $code] = ecrit('inconnue', []);
 verifie('action inconnue : 404', $code === 404);
 verifie('hors de la préparation : rien', prpRoute('GET', '/dashboard/commandes/jour') === null);
+
+echo "Le code de la page (05/12/2026, audit complet, part 1)\n";
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/preparation.js');
+verifie('A7 : une heure limite inchangée ne s’écrit pas', (bool) preg_match("/case 'coup-ok':.*?h === G\.heure && z === \(G\.fuseau \|\| 'Europe\/Brussels'\)\) \{ st\.coupure = null; rendre\(\); break; \}\s*ecrire\('reglages'/s", $js));
+verifie('A8 : le jour et l’heure de Bruxelles (aujourd’hui, l’heure du retrait proposée)', str_contains($js, "timeZone: 'Europe/Brussels'") && str_contains($js, 'const AUJ = () => BXL().j;') && str_contains($js, 'BXL(new Date(Date.now() + 60 * 60000))') && !str_contains($js, 'd.getHours()).padStart(2, \'0\') + \':\' + String(d.getMinutes()).padStart(2, \'0\'); };'));
+verifie('B5 : le total dit la commande en attente qu’il laisse de côté', str_contains($js, "(sans \${R.attente} \${pl(R.attente, 'commande', 'commandes')} en attente de paiement)") && substr_count($js, 'en attente de paiement') === 1);
+$css = (string) file_get_contents(__DIR__ . '/../public/dashboard/preparation.css') . file_get_contents(__DIR__ . '/../public/dashboard/production-tfb.css');
+verifie('D4 : ni 500 ni 600 dans la Préparation et la Production', !preg_match('/font-weight:\s*[56]00/', $css));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);
