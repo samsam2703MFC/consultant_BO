@@ -83,14 +83,50 @@ verifie('part du relevé = TVA ÷ TTC lus', proche((float) phPartReleve($b), 2.7
 verifie('un relevé d’avant (sans TVA) ne donne rien', phPartReleve(['ca' => 100.0]) === null);
 verifie('une part au-delà de 25 % est rejetée', phPartReleve(['tva' => 40.0, 'caT' => 100.0]) === null);
 
+echo "La TVA juste, ticket par ticket et sur la somme (05/12/2026, audit complet, part 3, B2)\n";
+// TF Buddy écrit TTC × taux : 6,00 € pour 100 € à 6 % ; la juste est 100 × 6 ÷ 106 = 5,66 €.
+verifie('un ticket à 6 % « TTC × taux » : refait', vpTvaTicket(100.0, 6.00) === 5.66 && vpTvaTicket(12.40, 0.74) === 0.70);
+verifie('à 12 % et à 21 % aussi', vpTvaTicket(50.0, 6.00) === 5.36 && vpTvaTicket(24.20, 5.08) === 4.20);
+verifie('un ticket déjà juste reste tel quel', vpTvaTicket(106.0, 6.00) === 6.00 && vpTvaTicket(12.10, 2.10) === 2.10 && vpTvaTicket(10.60, 0.60) === 0.60);
+// Deux taux sur un ticket : la répartition n'est pas connue, la TVA est ramenée sur la somme (à quelques centimes).
+$mix = vpTvaTicket(40.0, 0.06 * 30 + 0.21 * 10); $mixJ = 30 * 6 / 106 + 10 * 21 / 121;
+verifie('un ticket à deux taux (6 et 21 %), « TTC × taux » ligne à ligne : ramené sur la somme', abs($mix - $mixJ) < 0.15 && abs($mix - $mixJ) < abs(3.90 - $mixJ) / 3, $mix . ' / ' . round($mixJ, 2));
+verifie('sans TTC, sans TVA, une remise : rien de refait', vpTvaTicket(0.0, 0.0) === 0.0 && vpTvaTicket(-5.0, -0.30) === -0.30);
+// Une journée fictive : 40 tickets à 6 % « TTC × taux », 6 à 21 %, 4 déjà justes, 3 à deux taux.
+$jour = []; $juste = 0.0; $ttc = 0.0;
+for ($i = 0; $i < 40; $i++) { $g = round(3.20 + $i * 1.37, 2); $jour[] = ['total_gross_amount_after_discount' => $g, 'tax_amount_after_discount' => round($g * 0.06, 2)]; $juste += $g * 6 / 106; $ttc += $g; }
+for ($i = 0; $i < 6; $i++) { $g = round(2.50 + $i * 0.80, 2); $jour[] = ['total_gross_amount_after_discount' => $g, 'tax_amount_after_discount' => round($g * 0.21, 2)]; $juste += $g * 21 / 121; $ttc += $g; }
+for ($i = 0; $i < 4; $i++) { $g = round(30 + $i * 11.30, 2); $jour[] = ['total_gross_amount_after_discount' => $g, 'tax_amount_after_discount' => round($g * 6 / 106, 2)]; $juste += $g * 6 / 106; $ttc += $g; }
+foreach ([[12.40, 3.00], [25.90, 4.50], [8.20, 2.60]] as [$a6, $a21]) { $jour[] = ['total_gross_amount_after_discount' => $a6 + $a21, 'tax_amount_after_discount' => round($a6 * 0.06, 2) + round($a21 * 0.21, 2)]; $juste += $a6 * 6 / 106 + $a21 * 21 / 121; $ttc += $a6 + $a21; }
+$bJ = vpDuListe($jour);
+$brut = array_sum(array_column($jour, 'tax_amount_after_discount'));
+verifie('la journée : la TVA refaite tombe à 0,15 € de la juste', abs($bJ['tva'] - $juste) <= 0.15 && $bJ['tv'] === 2, json_encode([$bJ['tva'], round($juste, 2), round($brut, 2)]));
+verifie('celle de TF Buddy en était loin (> 3 €)', $brut - $juste > 3, (string) round($brut - $juste, 2));
+verifie('la part du relevé : TVA juste ÷ TTC', proche((float) phPartReleve($bJ), $juste / $ttc, 0.0001));
+// Les jours relevés par l'audit du 04/12/2026 (TTC ; TVA du Z ; TVA « TTC × taux » de TF Buddy) : un relevé gravé
+// avant (sans `tv`) est ramené sur sa somme : chaque jour à moins de 5 € du Z (il en était jusqu'à 16,03 €) et, sur les
+// neuf jours, 19 € d'écart au lieu de 75 €. Sans le détail des tickets c'est une approximation : un jour (2 486,65 €)
+// passe de 3,65 € au-dessus à 4,28 € en dessous ; les relevés refaits ticket par ticket (`tv` 2) n'en ont pas besoin.
+$sZ = 0.0; $sAvant = 0.0; $sApres = 0.0;
+foreach ([[4246.66, 240.38, 253.02], [4342.57, 248.79, 263.05], [5166.50, 292.44, 308.47], [2280.56, 131.50, 138.81], [2050.82, 116.43, 121.76],
+    [2938.16, 169.76, 176.70], [2756.75, 156.04, 160.76], [1793.60, 101.52, 105.45], [2486.65, 140.75, 144.40]] as [$c, $z, $tfb]) {
+    $p = phPartReleve(['tva' => $tfb, 'caT' => $c]);
+    verifie('relevé d’avant, ' . number_format($c, 2, ',', ' ') . ' € : TVA ' . number_format($p * $c, 2, ',', ' ') . ' € (Z ' . number_format($z, 2, ',', ' ') . ' €)',
+        $p !== null && abs($p * $c - $z) < 5);
+    $sZ += $z; $sAvant += $tfb; $sApres += $p * $c;
+}
+verifie('les neuf jours : ' . round(abs($sApres - $sZ)) . ' € d’écart au Z au lieu de ' . round(abs($sAvant - $sZ)) . ' €', abs($sApres - $sZ) < 20 && abs($sAvant - $sZ) > 70);
+verifie('un relevé refait (tv 2) n’est pas ramené deux fois', proche((float) phPartReleve(['tva' => 169.76, 'caT' => 2938.16, 'tv' => 2]), 169.76 / 2938.16, 0.000001));
+
 echo "La TVA de chaque jour : tickets, caisse, taux habituel, défaut\n";
 Db::exec('INSERT INTO con_verif_ca VALUES (4, ?, ?, ?)', ['2026-11-14', 1000.0, 60.0]);
 Db::exec('INSERT INTO con_verif_ca VALUES (4, ?, ?, ?)', ['2026-11-15', 2000.0, 100.0]);
-$T = phTvaJours(4, ['2026-11-14', '2026-11-15', '2026-11-16'], ['2026-11-16' => ['tva' => 150.0, 'caT' => 2650.0]]);
+$T = phTvaJours(4, ['2026-11-14', '2026-11-15', '2026-11-16'], ['2026-11-16' => ['tva' => 150.0, 'caT' => 2650.0, 'tv' => 2]]);
 verifie('le jour regardé : ses tickets', $T['2026-11-16']['src'] === 'tickets' && proche($T['2026-11-16']['part'], 150 / 2650, 0.0001));
-verifie('un jour clos : la caisse gravée', $T['2026-11-14']['src'] === 'caisse' && proche($T['2026-11-14']['part'], 0.06, 0.0001));
+// La caisse gravée porte la TVA de TF Buddy, TTC × taux (05/12/2026, part 3, B2) : 60 € sur 1 000 € reviennent à 60 ÷ 1 060.
+verifie('un jour clos : la caisse gravée, sa TVA ramenée (B2)', $T['2026-11-14']['src'] === 'caisse' && proche($T['2026-11-14']['part'], 60 / 1060, 0.0001));
 $T2 = phTvaJours(4, ['2026-11-16']);
-verifie('sans tickets : le taux habituel sur huit semaines', $T2['2026-11-16']['src'] === 'habituel' && proche($T2['2026-11-16']['part'], 160 / 3000, 0.0001), json_encode($T2));
+verifie('sans tickets : le taux habituel sur huit semaines', $T2['2026-11-16']['src'] === 'habituel' && proche($T2['2026-11-16']['part'], 160 / 3160, 0.0001), json_encode($T2));
 $T3 = phTvaJours(9, ['2026-11-16']);
 verifie('un magasin sans caisse gravée : 6 % par défaut', $T3['2026-11-16']['src'] === 'defaut' && proche($T3['2026-11-16']['part'], 6 / 106, 0.0001));
 verifie('la source se dit', phTvaSourceLib(['tickets']) === 'lue ticket par ticket' && str_contains(phTvaSourceLib(['tickets', 'habituel']), '1 jour sur 2'));
@@ -182,7 +218,7 @@ PanelApi::$catalogue = [['id' => 11, 'tax_value_percent' => 6], ['id' => 12, 'ta
 $H = phHtProduit(4);
 verifie('un produit à 6 % : TTC ÷ 1,06', proche($H(11, 10.60), 10.00));
 verifie('une portion « 12:moitié » prend le taux de son produit', proche($H('12:moitié', 12.10), 10.00));
-verifie('un produit sans taux : la part habituelle du magasin', proche($H(13, 100.0), 100 * (1 - 160 / 3000), 0.001));
+verifie('un produit sans taux : la part habituelle du magasin', proche($H(13, 100.0), 100 * (1 - 160 / 3160), 0.001));
 verifie('le taux du catalogue se garde', is_array(setting('phTvaP:4')) && (setting('phTvaP:4')['t'][11] ?? null) == 6);
 
 echo "Ajouter un frais : les mois, les montants, le corps\n";

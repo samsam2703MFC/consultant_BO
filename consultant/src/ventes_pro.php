@@ -28,6 +28,8 @@ const VP_JOURS = 30;        // la fenêtre des comptes : 30 jours glissants
 const VP_BUDGET_CRON = 40;  // listes relues par battement du cron pour compléter les jours d'avant
 const VP_TTL = 600;         // un jour en cours : dix minutes, comme le reste du dashboard
 const VP_TTL_TVA_OK = 21600; // une fiche pro avec TVA valide : relue toutes les six heures
+const VP_TAUX_TVA = [6.0, 12.0, 21.0];   // les taux belges d'un ticket (05/12/2026, audit complet, part 3, B2)
+const VP_TVA_V = 2;          // la règle de la TVA du relevé (`tv`) : 2 = la TVA refaite ticket par ticket (vpTvaTicket)
 const VP_TTL_TVA_KO = 3600;  // une fiche sans TVA valide : relue toutes les heures (une fiche complétée au panel compte dans l'heure)
 
 /** La clé de compte d'un ticket pro, jamais le nom : l'identifiant du client, sinon une empreinte du nom ; '' sans l'un ni l'autre. */
@@ -165,9 +167,31 @@ function vpNet(array $t): float
 }
 
 /**
+ * La TVA juste d'un ticket (05/12/2026, audit complet, part 3, B2) : TF Buddy écrit le plus souvent dans
+ * `tax_amount_after_discount` TTC × taux (6,00 € pour 100 € à 6 %) au lieu de TTC × taux ÷ (100 + taux) (5,66 €) : le P&L
+ * retirait une TVA trop haute (5,78 % du TTC au Z le 03/12, 6,07 % au P&L). Le ticket se compare aux six lectures
+ * possibles, juste ou « TTC × taux » pour 6, 12 et 21 % (au centime près, plus 0,1 % du TTC pour les arrondis ligne à
+ * ligne) : juste, il reste ; « TTC × taux », il est refait au taux trouvé. Un ticket à plusieurs taux (aucune lecture ne
+ * tombe) est refait sur sa somme, TVA × TTC ÷ (TTC + TVA), comme TF Buddy le fait ligne à ligne.
+ */
+function vpTvaTicket(float $g, float $x): float
+{
+    if ($g <= 0 || $x <= 0) { return $x; }
+    $tol = 0.006 + 0.001 * $g;
+    $mieux = null; $ecart = INF;
+    foreach (VP_TAUX_TVA as $t) {
+        foreach ([[$g * $t / (100 + $t), $x], [$g * $t / 100, round($g * $t / (100 + $t), 2)]] as [$lu, $juste]) {
+            if (abs($x - $lu) < $ecart) { $ecart = abs($x - $lu); $mieux = $juste; }
+        }
+    }
+    return $ecart <= $tol ? (float) $mieux : round($x * $g / ($g + $x), 2);
+}
+
+/**
  * Le pro d'une liste de tickets du panel : total du jour, tickets pro (heure, clé de compte, montant, facturé, différé),
  * par heure. La même liste porte la TVA de chaque ticket (`tax_amount_after_discount`) : `tva` et `caT` (le TTC des
- * tickets dont la TVA est lue) donnent le CA hors TVA du P&L (src/pnl_ht.php, 16/11/2026), sans appel de plus.
+ * tickets dont la TVA est lue) donnent le CA hors TVA du P&L (src/pnl_ht.php, 16/11/2026), sans appel de plus. La TVA
+ * est refaite ticket par ticket (vpTvaTicket, B2) ; `tv` le dit, pour que le P&L corrige les relevés gravés avant.
  */
 function vpDuListe(array $liste): array
 {
@@ -176,7 +200,7 @@ function vpDuListe(array $liste): array
         if (!is_array($x)) { continue; }
         $m = (float) ($x['total_gross_amount_after_discount'] ?? $x['total_value_after_discount'] ?? 0);
         $n++; $ca += $m;
-        if (isset($x['tax_amount_after_discount']) && is_numeric($x['tax_amount_after_discount'])) { $tva += (float) $x['tax_amount_after_discount']; $caT += $m; }
+        if (isset($x['tax_amount_after_discount']) && is_numeric($x['tax_amount_after_discount'])) { $tva += vpTvaTicket($m, (float) $x['tax_amount_after_discount']); $caT += $m; }
         if (empty($x['is_client_b2b'])) { continue; }
         $ts = (string) ($x['insert_timestamp'] ?? '');
         $hh = (string) (int) substr($ts, 11, 2);
@@ -186,7 +210,7 @@ function vpDuListe(array $liste): array
     }
     foreach ($h as $k => $v) { $h[$k] = [round($v[0], 2), $v[1]]; }
     usort($t, static fn ($a, $b) => strcmp($a[0], $b[0]));
-    return ['q' => time(), 'n' => $n, 'ca' => round($ca, 2), 'tva' => round($tva, 2), 'caT' => round($caT, 2), 't' => $t, 'h' => $h];
+    return ['q' => time(), 'n' => $n, 'ca' => round($ca, 2), 'tva' => round($tva, 2), 'caT' => round($caT, 2), 'tv' => VP_TVA_V, 't' => $t, 'h' => $h];
 }
 
 /** Le pro gravé d'un jour vaut-il encore ? Clos s'il a été lu un jour plus tard ; sinon dix minutes. */
