@@ -30,7 +30,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   est un vrai service (son coût s'ajoute) ou un extérieur connu du cockpit ; seule l'absence non payée retire le service du panel.
   Une maladie suit le salaire garanti (30 jours, puis la mutuelle ; employé·e ou ouvrier·ère : `panel_equipe_statut`, dans la fiche),
   compté depuis le début de l'incapacité : un certificat qui commence au plus le lendemain de la fin du précédent en est la suite
-  (`eqaDebutChaine`, 05/12/2026 ; la rechute après une reprise, dans les 14 jours, reste à décider). L'assistant de la semaine pose les
+  (`eqaDebutChaine`, 05/12/2026 ; la rechute après une reprise, dans les 14 jours : la question « même maladie ? », décidée, pas encore codée). L'assistant de la semaine pose les
   absences payées (le motif se choisit à l'étape 2) ; « Retirer de l'horaire de la semaine » ne retire que les services à venir
   (`eqpAVenir`, heure de Bruxelles) ;
   l'app employés montre l'absence à la place du service ; l'Opérationnel, les primes et le consultant (l'équipe de la
@@ -489,7 +489,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     dernier créneau tronqué, « Copier les détails pour le support » (Stripe), modèles d'e-mail en polonais, recherche dans
     les restrictions de retrait.
   - **Le téléphone, variante A** (04/12/2026, Sam : « fait comme tu recommandes » ; `docs/maquettes/telephone-pwa/`, section
-    « Code ») : au téléphone on lit, à l'ordinateur on écrit, sauf « Payer par carte ». Le rond « Plus » (☰, `mbPlus`,
+    « Code ») : au téléphone on lit, à l'ordinateur on écrit, sauf « Payer par carte » et « Déposer » au coffre (la photo d'un
+    document ; Sam, 05/12/2026 : exception gardée). Le rond « Plus » (☰, `mbPlus`,
     dashboard.js) ouvre Commandes, Tournées, Bureaux, Produits, Boutique en ligne, Redevances, Base de connaissance et
     Demande au bureau, avec un mot en couleur, sans badge (`railCompte`, `/dashboard/barre/alertes`). Produits (Tarifs, En
     caisse) et la Boutique sont en lecture (`lecture: true`) ; Redevances en trois colonnes avec le PDF et « Payer par
@@ -540,13 +541,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     - **Le CA est celui du rapport de caisse (Z)** : `correction_financials.gross.sales_before_corrections` du
       daily-summary (`resZ`, `resCaAuZ`, `shared/src/resultat.php`), au Jour, à la Semaine, au Mois, à l'Opérationnel et
       à `/resultat-mobile` ; `caSource` dit d'où vient le chiffre, un jour sans Z garde celui de margin-heatmap. L'Année,
-      la série des semaines et l'Analyse n'y sont pas encore (à décider). La TVA d'un ticket se recalcule
+      la série des semaines et l'Analyse n'y sont pas encore (décidé le 05/12/2026, voir « Les décisions »). La TVA d'un ticket se recalcule
       (`vpTvaTicket`, `phPartTfb` : TF Buddy écrit « TTC × taux ») ; la valorisation de l'Efficacité est hors TVA.
     - **Frais** : « Ajouter un frais » et « Annuler cet ajout » partent avec le compte du magasin seul (`tfaBonMagasin`
       puis `tfaEcrireMagasin`), sans `id_shop` dans le corps ; sans réponse : « incertain », rien n'est renvoyé.
     - **Un coût de recette incomplet** (`margin_status` COST_INCOMPLETE, `cost_unknown`) sort de la marge et du food
       cost (`apCondense` index 4, `apCoutsIncomplets`, `apTranches2(…, true)`), à l'Analyse et à la page Marketing.
-    - **Prix d'un produit** : un prix sous la moitié du prix en caisse est refusé (`PXP_PLANCHER`, à confirmer par Sam).
+    - **Prix d'un produit** : un prix sous la moitié du prix en caisse est refusé (`PXP_PLANCHER`, gardé par Sam le 05/12/2026).
     - **Compte du magasin** : un jeton qui ne dit pas son magasin est refusé comme celui d'un autre (`btqBonMagasin`,
       donc `tfaBonMagasin`) ; la connexion refuse en 409 le compte d'un autre magasin et ne garde pas sa session
       (`tfbmAutreMagasin`) ; le téléphone est complété en +32. Le Contrôle de la Caisse, « Passer en entreprise » (le
@@ -569,6 +570,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       perd plus (`rendreApres`, `majDependances` : l'état d'abord, le rendu après le geste) ;
       `POST /dashboard/social/ouvrir` (un GET : 405).
     - Tests ajoutés : `php panel/bin/tests_planning_sync.php`, `php shared/bin/tests_acces_magasin.php`.
+    - **Les décisions** (05/12/2026, Sam : « prends point par point et je dis oui ou non ») : la table est dans
+      `LISEZMOI.md` de l'audit ; chaque point accepté a son avant / après dans
+      `docs/maquettes/decisions-audit-complet/<NN>-<sujet>/` et n'est codé qu'après son accord.
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
   maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,
