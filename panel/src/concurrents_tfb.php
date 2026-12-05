@@ -32,7 +32,12 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *        les choix sont ceux du panel : les produits en vente du magasin (`/shops/{s}/products/available`) et leurs catégories
  *   GET  /dashboard/concurrents/prix?shop=&du=&au=       la comparaison des prix calculée par TF Buddy
  *        (`/benchmarks/analysis/my-products` et `…/my-products/competitors`) : par produit, mon prix, min / moyenne / max
- *        des concurrents, l'écart au moins cher, les promos, le détail par concurrent ; 30 jours par défaut, 366 au plus
+ *        des concurrents, les promos, le détail par concurrent ; 30 jours par défaut, 366 au plus.
+ *        L'ÉCART est recalculé ici (05/12/2026, décision 16 de l'audit complet) : TF Buddy rend `gap_vs_min_percent` =
+ *        (le moins cher − mon prix) ÷ mon prix, positif = le magasin est MOINS cher (lu en réel, les quatre magasins) ;
+ *        l'écran le lisait à l'envers. cnqEcart : (mon prix − l'autre) ÷ l'autre, positif = plus cher ; au-delà de
+ *        ±CNQ_ECART_DOUTEUX % l'écart est « à vérifier » (une autre unité : le pain au kilo), et la moyenne se dit
+ *        deux fois (tous les écarts, puis sans ceux à vérifier). `gap_*` et `avg_gap_percent` ne sont plus lus.
  *
  * Les lectures : le compte du magasin d'abord, puis le cockpit (tfaLire). Les écritures sont nouvelles : le compte TF Buddy
  * du magasin seul, et le bon (btqBonMagasin : TF Buddy ne compare pas le magasin au jeton sur ces routes) ; ce qu'on
@@ -512,7 +517,26 @@ function cnqReleveTerrain(int $shop, int $cid, ?array $nouveau, array $item, ?ca
 /** Un nombre de la comparaison des prix, arrondi ; null s'il n'y en a pas. */
 function cnqN($v, int $d = 2): ?float { return is_numeric($v) ? round((float) $v, $d) : null; }
 
-/** GET /dashboard/concurrents/prix?du=&au= — la comparaison des prix calculée par TF Buddy (04/12/2026, lot 4, confort 12). */
+/** Au-delà de ± ce pourcentage, un écart de prix est « à vérifier » (le relevé est sans doute dans une autre unité). */
+const CNQ_ECART_DOUTEUX = 50;
+
+/**
+ * L'écart de mon prix face à un autre, dans le sens de l'écran : positif = le magasin est PLUS cher.
+ * [en euros (mon prix − l'autre), en % ((mon prix − l'autre) ÷ l'autre, 1 décimale), à vérifier (au-delà de ±50 %)].
+ * Sans mon prix ou sans l'autre (absent, ou 0 € : un relevé sans prix) : pas d'écart, [null, null, false].
+ */
+function cnqEcart(?float $mien, ?float $autre): array
+{
+    if ($mien === null || $autre === null || $mien <= 0 || $autre <= 0) { return [null, null, false]; }
+    $pct = round(($mien - $autre) / $autre * 100, 1);
+    return [round($mien - $autre, 2), $pct, abs($pct) > CNQ_ECART_DOUTEUX];
+}
+
+/** La moyenne d'écarts en %, 1 décimale ; null s'il n'y en a aucun. */
+function cnqMoyenne(array $E): ?float { return $E ? round(array_sum($E) / count($E), 1) : null; }
+
+/** GET /dashboard/concurrents/prix?du=&au= — la comparaison des prix de TF Buddy (04/12/2026, lot 4, confort 12) ; l'écart
+ *  et ses moyennes sont recalculés ici, dans le bon sens (05/12/2026, décision 16 : cnqEcart). */
 function ep_concurrents_prix(int $shop): array
 {
     $auj = cnqAujourdhui();
@@ -534,25 +558,37 @@ function ep_concurrents_prix(int $shop): array
     foreach (achListe($D['breakdown'] ?? []) as $x) {
         $cid = (int) ($x['competitor_id'] ?? 0);
         if ($cid < 1 || ($miens !== null && !isset($miens[$cid]))) { continue; }
+        // Le prix de mon produit se pose plus bas (celui de la ligne du produit) : l'écart du détail s'y calcule.
         $det[(int) ($x['my_product_id'] ?? 0)][] = ['concurrent' => pclTexte($x['competitor_name'] ?? '') ?: 'Concurrent ' . $cid, 'prix' => cnqN($x['competitor_price_used'] ?? null),
-            'vuLe' => cnqDate($x['last_seen'] ?? null), 'ecart' => cnqN($x['gap_amount'] ?? null), 'ecartPct' => cnqN($x['gap_percent'] ?? null, 1)];
+            'vuLe' => cnqDate($x['last_seen'] ?? null), 'mien' => cnqN($x['my_price'] ?? null)];
     }
-    $P = [];
+    $P = []; $E = []; $S = [];
     foreach (achListe($A['products'] ?? []) as $x) {
         $id = (int) ($x['my_product_id'] ?? 0);
         if ($id < 1) { continue; }
         $c = $det[$id] ?? [];
         usort($c, static fn ($a, $b) => ($a['prix'] ?? INF) <=> ($b['prix'] ?? INF));
-        $P[] = ['id' => $id, 'nom' => pclTexte($x['my_product_name'] ?? '') ?: 'Produit ' . $id, 'monPrix' => cnqN($x['my_price'] ?? null),
-            'min' => cnqN($x['competitor_min_price'] ?? null), 'moy' => cnqN($x['competitor_avg_price'] ?? null), 'max' => cnqN($x['competitor_max_price'] ?? null),
+        $sansPrix = !empty($x['missing_my_price_source']);
+        $mien = cnqN($x['my_price'] ?? null); $min = cnqN($x['competitor_min_price'] ?? null);
+        // L'écart : recalculé (mon prix face au moins cher, positif = plus cher), jamais celui de TF Buddy (sens inverse).
+        [$ecart, $pct, $douteux] = cnqEcart($sansPrix ? null : $mien, $min);
+        foreach ($c as &$l) {
+            [$l['ecart'], $l['ecartPct'], $l['aVerifier']] = cnqEcart($sansPrix ? null : ($mien ?? $l['mien']), $l['prix']);
+            unset($l['mien']);
+        }
+        unset($l);
+        if ($pct !== null) { $E[] = $pct; if (!$douteux) { $S[] = $pct; } }
+        $P[] = ['id' => $id, 'nom' => pclTexte($x['my_product_name'] ?? '') ?: 'Produit ' . $id, 'monPrix' => $mien,
+            'min' => $min, 'moy' => cnqN($x['competitor_avg_price'] ?? null), 'max' => cnqN($x['competitor_max_price'] ?? null),
             'concurrents' => (int) ($x['competitors_count'] ?? 0), 'comparaisons' => (int) ($x['comparisons_count'] ?? 0), 'promos' => (int) ($x['promo_hits'] ?? 0),
-            'vuLe' => cnqDate($x['last_seen'] ?? null), 'ecart' => cnqN($x['gap_vs_min_amount'] ?? null), 'ecartPct' => cnqN($x['gap_vs_min_percent'] ?? null, 1),
-            'sansPrix' => !empty($x['missing_my_price_source']), 'detail' => $c];
+            'vuLe' => cnqDate($x['last_seen'] ?? null), 'ecart' => $ecart, 'ecartPct' => $pct, 'aVerifier' => $douteux,
+            'sansPrix' => $sansPrix, 'detail' => $c];
     }
     usort($P, static fn ($a, $b) => ($b['ecartPct'] ?? -INF) <=> ($a['ecartPct'] ?? -INF) ?: strcoll($a['nom'], $b['nom']));
+    // Les deux moyennes, sur les écarts recalculés des produits : tous, puis sans ceux à vérifier (null s'il n'en reste aucun).
     return ['ok' => true, 'du' => $du, 'au' => $au, 'kpi' => ['dernier' => cnqDate($K['last_observation_date'] ?? null), 'fraicheur' => is_numeric($K['freshness_days'] ?? null) ? (int) $K['freshness_days'] : null,
         'concurrents' => (int) ($K['covered_competitors'] ?? 0), 'produits' => (int) ($K['tracked_products'] ?? count($P)), 'comparaisons' => (int) ($K['comparisons_count'] ?? 0),
-        'ecartMoyen' => cnqN($K['avg_gap_percent'] ?? null, 1)], 'produits' => $P, 'detailLu' => $d !== null];
+        'ecartMoyen' => cnqMoyenne($E), 'aVerifier' => count($E) - count($S), 'ecartMoyenSur' => cnqMoyenne($S)], 'seuil' => CNQ_ECART_DOUTEUX, 'produits' => $P, 'detailLu' => $d !== null];
 }
 
 function cnqRoute(string $method, string $path): ?array

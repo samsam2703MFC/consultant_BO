@@ -11,7 +11,14 @@
  *   TMPDIR=<dossier> BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 \
  *     ALL_PROXY=http://127.0.0.1:9 php -S 127.0.0.1:8750 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   BANC=http://127.0.0.1:8750 node panel/docs/maquettes/decisions-audit-complet/16-prix-compares-ecart/capturer.cjs
- * (depuis la racine du dépôt). Images : avant.png, apres.png, planche.png. */
+ * (depuis la racine du dépôt). Images : avant.png, apres.png, planche.png.
+ *
+ * ETAPE=code (05/12/2026, la décision est codée) : le code du dépôt tel quel, sans rien réécrire. La « Tarte au riz » vient
+ * du TF Buddy simulé (GET /banc/concurrents-raz?tarte=1), qui rend l'écart dans son sens réel (positif = le magasin est
+ * moins cher) ; le cockpit le recalcule (ep_concurrents_prix). Images : code.png (le cadrage d'apres.png), code-detail.png
+ * (la tarte ouverte, deux concurrents : ?tarte=2). L'étape des maquettes (sans ETAPE) ne se rejoue plus : ses
+ * remplacements visaient concurrents.js d'avant le code.
+ *   ETAPE=code BANC=http://127.0.0.1:8730 node panel/docs/maquettes/decisions-audit-complet/16-prix-compares-ecart/capturer.cjs */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
 const OUT = __dirname, RACINE = path.resolve(__dirname, '../../../../..'), BASE = process.env.BANC || 'http://127.0.0.1:8750';
@@ -65,7 +72,7 @@ function proposer(js) {
 }
 const CSS_PROPOSE = '.cnq-moy .v{color:var(--ink)}';   // la valeur à l'encre, le reste en gris : aucune couleur neuve
 
-async function page(b, propose) {
+async function page(b, propose, code) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 940 }, deviceScaleFactor: 2, locale: 'fr-BE', timezoneId: 'Europe/Brussels' });
   await ctx.addInitScript(([j, t]) => { localStorage.setItem('tfb-magasin:3', JSON.stringify({ acces: j, renouvellement: null, expireAcces: t + 3600, expireSession: t + 43200 })); }, [JETON, T]);
   await ctx.route('**/*', r => { const u = r.request().url(); return /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(u) || /^(data|blob|file):/.test(u) ? r.fallback() : r.abort(); });
@@ -74,6 +81,7 @@ async function page(b, propose) {
   await ctx.route('**/api/cockpit/**', async r => {
     const pa = new URL(r.request().url()).pathname.replace(/^.*\/api\/cockpit/, '');
     if (pa === '/acces/moi') { return r.fulfill({ status: 200, json: { connecte: true, role: 'franchise', nom: 'Banc', shops: ['3'] } }); }
+    if (pa === '/dashboard/concurrents/prix' && code) { const rep = await r.fetch(); lu.R = await rep.json(); return r.fulfill({ response: rep }); }   // lu, pas réécrit
     if (pa === '/dashboard/concurrents/prix') { const rep = await r.fetch(); const R = avecTarte(await rep.json()); lu.R = R; return r.fulfill({ status: 200, json: R }); }
     return r.fallback();
   });
@@ -114,10 +122,38 @@ async function planche(b, r, sortie) {
   await ctx.close();
 }
 
-(async () => {
+/** ETAPE=code : le code du dépôt au banc, rien de réécrit. */
+async function etapeCode(b, HAUT) {
+  const erreurs = [], dire = R => R.produits.map(x => x.nom + ' ' + x.ecartPct + (x.aVerifier ? ' (à vérifier)' : '')).join(' · ');
+  await fetch(BASE + '/banc/concurrents-raz?tarte=1');
+  let p = await page(b, false, true);
+  await photo(p, 'code', HAUT);
+  let R = p.lu.R;
+  console.log('écarts (serveur) :', dire(R));
+  console.log('kpi :', JSON.stringify(R.kpi), '· seuil', R.seuil);
+  console.log('à l’écran :', await p.innerText('.cnq-tir .cnq-moy'));
+  console.log('« unité à vérifier » :', await p.locator('.cnq-tir .cnq-tab .sub', { hasText: 'unité à vérifier' }).count(), 'ligne(s) · en bordeaux :', await p.locator('.cnq-tir .cnq-tab td.cnq-ko').count());
+  for (const k of ['plus', 'moins', 'egal', 'tous']) { await p.click(`.cnq-tir [data-cnq-signe="${k}"]`); console.log('filtre', k, ':', (await p.locator('.cnq-tir .cnq-nom').allInnerTexts()).join(', ') || '(aucun)'); }
+  erreurs.push(...p.err); await p.context().close();
+
+  // Le détail d'un produit : la tarte, face à deux concurrents (la part à 3,00 €, la tarte entière à 16,50 €).
+  await fetch(BASE + '/banc/concurrents-raz?tarte=2');
+  p = await page(b, false, true);
+  await p.click('.cnq-tir .cnq-nom:has-text("Tarte au riz")');
+  await p.waitForSelector('.cnq-tir .cnq-obs'); await p.waitForTimeout(300);
+  await photo(p, 'code-detail', HAUT + 80);
+  R = p.lu.R;
+  console.log('le détail de la tarte :', JSON.stringify(R.produits.find(x => x.nom === 'Tarte au riz').detail));
+  erreurs.push(...p.err); await p.context().close();
   await fetch(BASE + '/banc/concurrents-raz');
+  console.log(erreurs.length ? 'erreurs de page : ' + erreurs.join(' | ') : 'aucune erreur de page');
+}
+
+(async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const erreurs = [], HAUT = 772;
+  if (process.env.ETAPE === 'code') { await etapeCode(b, HAUT); await b.close(); return; }
+  await fetch(BASE + '/banc/concurrents-raz');
 
   let p = await page(b, false);
   await photo(p, 'avant', HAUT);

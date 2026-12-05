@@ -1,5 +1,49 @@
 # 16 · Concurrence › Prix comparés : un écart invraisemblable
 
+**Codé le 05/12/2026 : l'écart recalculé au cockpit dans le bon sens, puis la décision** (Sam : « 16. ok »). Le serveur :
+`CNQ_ECART_DOUTEUX`, `cnqEcart`, `cnqMoyenne` (`panel/src/concurrents_tfb.php:521`, `:528`, `:536`) ; dans
+`ep_concurrents_prix` (`:540`), l'écart du produit (`:574`) et celui de chaque concurrent du détail (`:576`), `aVerifier`,
+et `kpi.ecartMoyen`, `kpi.aVerifier`, `kpi.ecartMoyenSur`, `seuil` (`:591`) ; `gap_*` et `avg_gap_percent` de TF Buddy ne
+sont plus lus. L'écran : `ecartCl`, `moyennes` (`panel/public/dashboard/concurrents.js:185`, `:187`), la cellule et la
+légende dans `rendPrix` (`:210`, `:216`) ; `.cnq-moy .v` (`concurrents.css:51`). Le banc rend l'écart dans le sens réel de
+TF Buddy (`bancCnqGap`, `panel/docs/maquettes/clients-panel/banc/concurrents_sim.php:19`) ; `GET
+/banc/concurrents-raz?tarte=1` y ajoute la « Tarte au riz ». Tests : `panel/bin/tests_concurrents.php` (122 ok, « L'écart
+recalculé au cockpit… », `:296`). Captures au banc, rien de réécrit (`ETAPE=code` de `capturer.cjs`) : `code.png` (le
+cadrage d'`apres.png`, les mêmes chiffres : + 83,8 % · + 9,9 % sans les 3 écarts à vérifier), `code-detail.png` (la
+tarte ouverte : + 480,0 % en gris face à la part, + 5,5 % face à la tarte entière).
+
+**Le sens, lu en réel le 05/12/2026** (la session principale, les quatre magasins, 173 produits, par le cockpit en
+ligne). TF Buddy rend `gap_vs_min_amount` = le moins cher − mon prix et `gap_vs_min_percent` = (le moins cher − mon
+prix) ÷ mon prix : **positif = le magasin est MOINS cher**, comme le dit son panel (2,90 € face à 4,10 € : +1,20 € et
++41,4 % ; 5,10 € face à 4,99 € : −0,11 € et −2,2 %). Le détail par concurrent (`gap_amount`, `gap_percent`) suit le même
+sens (les 493 lignes à prix, toutes). L'écran en ligne le lisait à l'envers : le bordeaux et les filtres « Plus cher / Moins cher »
+étaient inversés. `avg_gap_percent` n'est pas la moyenne simple des écarts des produits (−10,0 rendu pour −18,1 calculé
+au magasin 2) : sa formule n'est pas connue, il n'est plus lu.
+
+**Ce qui est codé.**
+
+- L'écart : (mon prix − le moins cher) ÷ le moins cher, 1 décimale, et en euros mon prix − le moins cher ; positif =
+  plus cher. 2,90 € face à 4,10 € : −29,3 % (moins cher) ; 5,10 € face à 4,99 € : +2,2 %. Le détail : (mon prix − son
+  prix) ÷ son prix. Le tri, le bordeaux (plus de 10 % au-dessus) et les filtres suivent ce chiffre.
+- Sans mon prix (`missing_my_price_source`, absent ou 0 €) ou sans le moins cher (absent, **ou 0 €**) : pas d'écart,
+  « — », hors des moyennes et rangé après les autres.
+- « À vérifier » : l'écart arrondi, celui qu'on lit, au-delà de ±50 % (50,0 % juste : non). Gris, « unité à vérifier »
+  sous le pourcentage ; au détail, gris sans texte.
+- Les moyennes : celle des écarts des produits, puis la même sans ceux à vérifier. « En moyenne face au moins cher :
+  + X % · + Y % sans les N écarts à vérifier. » (un seul : « sans l'écart à vérifier » ; aucun : une seule moyenne ;
+  tous : « — »). Sans « selon TF Buddy ».
+- La légende : « Prix calculés par TF Buddy sur les relevés… » (les prix, plus l'écart) « … ; en gris, plus de 50 %
+  d'écart. »
+
+**Sur la lecture réelle, la règle donne** (recalcul hors ligne sur les 173 produits lus) : 161 écarts, 37 à vérifier
+(jusqu'à +630,8 %) ; la moyenne par magasin passe de +47,9 / +178,2 / +60,0 / +142,7 % à +9,2 / +8,0 / +9,1 / +12,0 %
+sans eux. **12 produits ont un « moins cher » à 0,00 €** (magasins 2 et 3, un relevé sans prix) : ils n'ont pas d'écart.
+
+---
+
+*Ce qui suit est la note d'avant le code (la proposition et ses doutes) ; « selon TF Buddy » et la lecture de
+`gap_vs_min_percent` n'ont plus cours.*
+
 **Décision de Sam.** `| 16 | 5 | A5, écart invraisemblable des Prix comparés | oui : au-delà de ±50 %, « unité à vérifier », et deux moyennes |`
 
 **Aujourd'hui** (`avant.png`). Le tiroir « Les concurrents du magasin », onglet « Prix comparés », montre ce que TF Buddy
@@ -41,7 +85,8 @@ vérifier ; tous à vérifier → `ecartMoyenSur` nul ; aucun → les deux moyen
 
 **Incertain.**
 
-- **Le sens de l'écart de TF Buddy n'est pas vérifié.** L'écran et le banc supposent : écart = (mon prix − le moins cher)
+- **Tranché le 05/12/2026 (voir en tête) : l'API suit le panel, l'écran était à l'envers.** La note d'alors : le sens de
+  l'écart de TF Buddy n'est pas vérifié. L'écran et le banc supposent : écart = (mon prix − le moins cher)
   / le moins cher, positif = je suis plus cher. Le panel TF Buddy dit l'inverse (`/home/user/TFB-Panel`,
   `lang/page/fr/benchmark.json` : « L'écart est calculé comme (concurrent - mon prix). Une valeur négative signifie que
   vous êtes plus cher. » ; `my_products.twig` : « Top overpriced : most negative gap_vs_min_percent »). Si l'API suit le

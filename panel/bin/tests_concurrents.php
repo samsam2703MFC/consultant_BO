@@ -15,6 +15,8 @@ ob_start(); // http_response_code() des routes, sans en-têtes déjà partis
  * le relevé chez un de ses concurrents, le prix dans ce relevé) ; une écriture sans réponse est « incertaine », jamais rejouée.
  * Le lot 4 de la reprise (04/12/2026, confort 10 à 12) : la qualité et la note d'un prix, un nouveau relevé qui recopie
  * les prix du dernier, la comparaison des prix de TF Buddy (le détail limité aux concurrents du magasin).
+ * La décision 16 de l'audit complet (05/12/2026) : l'écart recalculé au cockpit dans le bon sens (positif = plus cher),
+ * « à vérifier » au-delà de ±50 %, les deux moyennes.
  */
 
 // --- doublures -----------------------------------------------------------------------
@@ -262,22 +264,27 @@ echo "La comparaison des prix de TF Buddy (lot 4, confort 12)\n";
 $du = (new DateTimeImmutable($auj))->modify('-29 days')->format('Y-m-d');
 $q = http_build_query(['date_from' => $du, 'date_to' => $auj]);
 // La forme de `benchmarks/analysis/my-products` et `…/competitors` (TFB-Panel views/benchmark/analyse/my_products.twig).
+// Les `gap_*` sont dans le sens RÉEL de TF Buddy (lu le 05/12/2026) : (concurrent − mon prix), en % de mon prix, positif =
+// le magasin est moins cher. Le cockpit ne les lit plus : il recalcule (mon prix − l'autre) ÷ l'autre, positif = plus cher.
 $GLOBALS['rep']['GET /shops/3/benchmarks/analysis/my-products?' . $q] = [200, ['success' => true, 'data' => ['kpi' => ['tracked_products' => 2, 'covered_competitors' => 2, 'comparisons_count' => 5,
-    'last_observation_date' => '2026-12-01', 'freshness_days' => 3, 'avg_gap_percent' => 4.25], 'products' => [
+    'last_observation_date' => '2026-12-01', 'freshness_days' => 3, 'avg_gap_percent' => -5.3], 'products' => [
     ['my_product_id' => 502, 'my_product_name' => 'Pain gris 800 g', 'my_price' => '3.10', 'comparisons_count' => 2, 'competitors_count' => 1, 'competitor_min_price' => '3.20', 'competitor_avg_price' => '3.20', 'competitor_max_price' => '3.20',
-        'promo_hits' => 0, 'last_seen' => '2026-12-01', 'gap_vs_min_amount' => '-0.10', 'gap_vs_min_percent' => '-3.1', 'missing_my_price_source' => 0],
+        'promo_hits' => 0, 'last_seen' => '2026-12-01', 'gap_vs_min_amount' => '0.10', 'gap_vs_min_percent' => '3.2', 'missing_my_price_source' => 0],
     ['my_product_id' => 501, 'my_product_name' => 'Croissant au beurre', 'my_price' => '1.30', 'comparisons_count' => 3, 'competitors_count' => 2, 'competitor_min_price' => '1.12', 'competitor_avg_price' => '1.21', 'competitor_max_price' => '1.30',
-        'promo_hits' => 1, 'last_seen' => '2026-12-01', 'gap_vs_min_amount' => '0.18', 'gap_vs_min_percent' => '16.1', 'missing_my_price_source' => 0]]]]];
+        'promo_hits' => 1, 'last_seen' => '2026-12-01', 'gap_vs_min_amount' => '-0.18', 'gap_vs_min_percent' => '-13.8', 'missing_my_price_source' => 0]]]]];
 $GLOBALS['rep']['GET /shops/3/benchmarks/analysis/my-products/competitors?' . $q] = [200, ['success' => true, 'data' => ['breakdown' => [
-    ['my_product_id' => 501, 'competitor_id' => 71, 'competitor_name' => 'Boulangerie du Centre', 'last_seen' => '2026-12-01', 'competitor_price_used' => '1.25', 'my_price' => '1.30', 'gap_amount' => '0.05', 'gap_percent' => '4.0'],
-    ['my_product_id' => 501, 'competitor_id' => 90, 'competitor_name' => 'AUTRE-MAGASIN', 'last_seen' => '2026-11-30', 'competitor_price_used' => '1.12', 'my_price' => '1.30', 'gap_amount' => '0.18', 'gap_percent' => '16.1'],
-    ['my_product_id' => 502, 'competitor_id' => 71, 'competitor_name' => 'Boulangerie du Centre', 'last_seen' => '2026-12-01', 'competitor_price_used' => '3.20', 'my_price' => '3.10', 'gap_amount' => '-0.10', 'gap_percent' => '-3.1']]]]];
+    ['my_product_id' => 501, 'competitor_id' => 71, 'competitor_name' => 'Boulangerie du Centre', 'last_seen' => '2026-12-01', 'competitor_price_used' => '1.25', 'my_price' => '1.30', 'gap_amount' => '-0.05', 'gap_percent' => '-3.8'],
+    ['my_product_id' => 501, 'competitor_id' => 90, 'competitor_name' => 'AUTRE-MAGASIN', 'last_seen' => '2026-11-30', 'competitor_price_used' => '1.12', 'my_price' => '1.30', 'gap_amount' => '-0.18', 'gap_percent' => '-13.8'],
+    ['my_product_id' => 502, 'competitor_id' => 71, 'competitor_name' => 'Boulangerie du Centre', 'last_seen' => '2026-12-01', 'competitor_price_used' => '3.20', 'my_price' => '3.10', 'gap_amount' => '0.10', 'gap_percent' => '3.2']]]]];
 $r = get('/dashboard/concurrents/prix');
 $j = json_encode($r, JSON_UNESCAPED_UNICODE);
 verifie('par défaut : les 30 derniers jours, les deux lectures', ($r['ok'] ?? false) && $r['du'] === $du && $r['au'] === $auj && $r['detailLu'] === true, $j);
-verifie('les produits, le plus cher face au moins cher d’abord', array_column($r['produits'], 'id') === [501, 502] && $r['produits'][0]['ecartPct'] === 16.1 && $r['produits'][0]['monPrix'] === 1.3 && $r['produits'][0]['promos'] === 1);
+verifie('les produits, le plus cher face au moins cher d’abord', array_column($r['produits'], 'id') === [501, 502] && $r['produits'][0]['ecartPct'] === 16.1 && $r['produits'][0]['ecart'] === 0.18
+    && $r['produits'][1]['ecartPct'] === -3.1 && $r['produits'][1]['ecart'] === -0.1 && $r['produits'][0]['monPrix'] === 1.3 && $r['produits'][0]['promos'] === 1, $j);
 verifie('le détail : les concurrents DU magasin seulement', array_column($r['produits'][0]['detail'], 'concurrent') === ['Boulangerie du Centre'] && !str_contains($j, 'AUTRE-MAGASIN'), $j);
-verifie('les chiffres de TF Buddy', $r['kpi'] === ['dernier' => '2026-12-01', 'fraicheur' => 3, 'concurrents' => 2, 'produits' => 2, 'comparaisons' => 5, 'ecartMoyen' => 4.3], json_encode($r['kpi']));
+verifie('le détail : l’écart face à ce concurrent, recalculé', $r['produits'][0]['detail'][0] === ['concurrent' => 'Boulangerie du Centre', 'prix' => 1.25, 'vuLe' => '2026-12-01', 'ecart' => 0.05, 'ecartPct' => 4.0, 'aVerifier' => false], json_encode($r['produits'][0]['detail']));
+verifie('les chiffres : ceux de TF Buddy, et la moyenne des écarts recalculés (pas avg_gap_percent)', $r['kpi'] === ['dernier' => '2026-12-01', 'fraicheur' => 3, 'concurrents' => 2, 'produits' => 2, 'comparaisons' => 5,
+    'ecartMoyen' => 6.5, 'aVerifier' => 0, 'ecartMoyenSur' => 6.5] && $r['seuil'] === 50, json_encode($r['kpi']));
 verifie('rien ne s’écrit', $ecrits() === []);
 $r = get('/dashboard/concurrents/prix', ['du' => $auj, 'au' => $demain]);
 verifie('une période dans le futur : 422, rien lu', http_response_code() === 422 && $GLOBALS['envois'] === []);
@@ -285,6 +292,68 @@ $r = get('/dashboard/concurrents/prix', ['du' => $vieux, 'au' => $auj]);
 verifie('plus de 366 jours : 422', http_response_code() === 422 && $GLOBALS['envois'] === []);
 $r = get('/dashboard/concurrents/prix', ['du' => $auj, 'au' => $du]);
 verifie('du après au : 422', http_response_code() === 422);
+
+echo "L’écart recalculé au cockpit, « unité à vérifier » et les deux moyennes (05/12/2026, audit complet, décision 16)\n";
+// TF Buddy rend l'écart à l'envers de l'écran : (le moins cher − mon prix) ÷ mon prix, positif = le magasin est MOINS cher
+// (lu en réel le 05/12/2026 : 2,90 € face à 4,10 € → +1,20 et +41,4 ; 5,10 € face à 4,99 € → −0,11 et −2,2).
+// Le cockpit recalcule : (mon prix − le moins cher) ÷ le moins cher, positif = plus cher.
+$tfb = static fn (float $mien, float $autre): array => [(string) round($autre - $mien, 2), (string) round(($autre - $mien) / $mien * 100, 1)];
+/** La comparaison simulée : des produits [id, nom, mon prix, le moins cher, sans prix ?] et un détail [produit, concurrent, son prix]. */
+$compare = static function (array $P, array $D = []) use ($q, $tfb): array {
+    $GLOBALS['rep']['GET /shops/3/benchmarks/analysis/my-products?' . $q] = [200, ['success' => true, 'data' => ['kpi' => ['tracked_products' => count($P), 'covered_competitors' => 1, 'comparisons_count' => count($P),
+        'last_observation_date' => '2026-12-01', 'freshness_days' => 3, 'avg_gap_percent' => -77.7], 'products' => array_map(static function ($x) use ($tfb) {
+            $g = $x[2] > 0 && $x[3] !== null ? $tfb((float) $x[2], (float) $x[3]) : [$x[3] === null ? null : (string) round($x[3] - (float) $x[2], 2), null];
+            return ['my_product_id' => $x[0], 'my_product_name' => $x[1], 'my_price' => $x[2], 'comparisons_count' => 1, 'competitors_count' => 1, 'competitor_min_price' => $x[3], 'competitor_avg_price' => $x[3],
+                'competitor_max_price' => $x[3], 'promo_hits' => 0, 'last_seen' => '2026-12-01', 'gap_vs_min_amount' => $g[0], 'gap_vs_min_percent' => $g[1], 'missing_my_price_source' => empty($x[4]) ? 0 : 1];
+        }, $P)]]];
+    $prix = array_column($P, 2, 0);
+    $GLOBALS['rep']['GET /shops/3/benchmarks/analysis/my-products/competitors?' . $q] = [200, ['success' => true, 'data' => ['breakdown' => array_map(static function ($x) use ($tfb, $prix) {
+        [$ga, $gp] = $tfb((float) $prix[$x[0]], (float) $x[2]);
+        return ['my_product_id' => $x[0], 'competitor_id' => $x[1], 'competitor_name' => $x[1] === 71 ? 'Boulangerie du Centre' : 'Pâtisserie Imaginaire', 'last_seen' => '2026-12-01',
+            'competitor_price_used' => (string) $x[2], 'my_price' => (string) $prix[$x[0]], 'gap_amount' => $ga, 'gap_percent' => $gp];
+    }, $D)]]];
+    return get('/dashboard/concurrents/prix');
+};
+$par = static fn (array $r): array => array_column($r['produits'], null, 'id');
+verifie('TF Buddy simulé : son sens (2,90 € face à 4,10 € → +1,20 et +41,4 ; 5,10 € face à 4,99 € → −0,11 et −2,2)', $tfb(2.90, 4.10) === ['1.2', '41.4'] && $tfb(5.10, 4.99) === ['-0.11', '-2.2']);
+// Le sens, chiffré : mon prix 2,90 €, le moins cher 4,10 € → −29,3 %, moins cher ; mon prix 5,10 €, le moins cher 4,99 € → +2,2 %.
+$r = $compare([[601, 'Cougnou sucre', 2.90, 4.10], [602, 'Cougnou nature 400 g', 5.10, 4.99], [603, 'Croissant', 1.30, 1.25]], [[601, 71, 4.10], [601, 73, 5.50], [602, 71, 4.99]]);
+$p = $par($r);
+verifie('2,90 € face à 4,10 € : −1,20 €, −29,3 %, le magasin est moins cher', $p[601]['ecart'] === -1.2 && $p[601]['ecartPct'] === -29.3 && $p[601]['aVerifier'] === false, json_encode($p[601]));
+verifie('5,10 € face à 4,99 € : +0,11 €, +2,2 %, le magasin est plus cher', $p[602]['ecart'] === 0.11 && $p[602]['ecartPct'] === 2.2 && $p[602]['aVerifier'] === false, json_encode($p[602]));
+verifie('le plus cher d’abord : +4,0 %, +2,2 %, puis −29,3 %', array_column($r['produits'], 'id') === [603, 602, 601]);
+verifie('le détail par concurrent : (mon prix − son prix) ÷ son prix', array_map(static fn ($d) => [$d['prix'], $d['ecart'], $d['ecartPct'], $d['aVerifier']], $p[601]['detail']) === [[4.1, -1.2, -29.3, false], [5.5, -2.6, -47.3, false]]
+    && $p[602]['detail'][0]['ecartPct'] === 2.2 && $p[602]['detail'][0]['ecart'] === 0.11, json_encode($p[601]['detail']));
+verifie('la moyenne : celle des écarts recalculés, pas celle de TF Buddy', $r['kpi']['ecartMoyen'] === -7.7 && $r['kpi']['aVerifier'] === 0 && $r['kpi']['ecartMoyenSur'] === -7.7, json_encode($r['kpi']));
+verifie('aucun écart à vérifier : les deux moyennes sont la même (l’écran n’en dit qu’une)', $r['kpi']['ecartMoyen'] === $r['kpi']['ecartMoyenSur'] && $r['kpi']['aVerifier'] === 0);
+// Au-delà de ±50 % : « à vérifier » (une autre unité), et la moyenne sans eux.
+$r = $compare([[611, 'Tarte au riz', 17.40, 3.00], [612, 'Pain gris 800 g', 3.10, 32.00], [613, 'Brioche', 1.50, 1.00], [614, 'Croissant', 1.30, 1.25]], [[611, 71, 3.00], [611, 73, 16.50]]);
+$p = $par($r);
+verifie('+480,0 % et −90,3 % : à vérifier', $p[611]['ecartPct'] === 480.0 && $p[611]['aVerifier'] === true && $p[612]['ecartPct'] === -90.3 && $p[612]['aVerifier'] === true, json_encode([$p[611], $p[612]]));
+verifie('50,0 % juste : pas à vérifier', $p[613]['ecartPct'] === 50.0 && $p[613]['aVerifier'] === false && $p[614]['aVerifier'] === false);
+verifie('kpi : 2 à vérifier, la moyenne de tous (110,9) et celle des autres (27,0)', $r['kpi']['aVerifier'] === 2 && $r['kpi']['ecartMoyen'] === 110.9 && $r['kpi']['ecartMoyenSur'] === 27.0, json_encode($r['kpi']));
+verifie('le détail suit la règle : +480,0 % à vérifier, +5,5 % non', array_map(static fn ($d) => [$d['ecartPct'], $d['aVerifier']], $p[611]['detail']) === [[480.0, true], [5.5, false]], json_encode($p[611]['detail']));
+$r = $compare([[611, 'Tarte au riz', 17.40, 3.00], [612, 'Pain gris 800 g', 3.10, 32.00], [615, 'Pain au chocolat', 1.45, 0.79]]);
+verifie('tous à vérifier : la seconde moyenne est nulle', $r['kpi']['aVerifier'] === 3 && $r['kpi']['ecartMoyen'] === 157.7 && $r['kpi']['ecartMoyenSur'] === null, json_encode($r['kpi']));
+// Sans mon prix ou sans le moins cher : pas d'écart, et rien dans les moyennes.
+$r = $compare([[621, 'Sans prix au magasin', 0, 2.00, true], [622, 'Sans prix lu', null, 2.00], [623, 'Sans moins cher', 2.00, null], [624, 'Relevé à 0 €', 5.70, 0], [625, 'Croissant', 1.30, 1.25]], [[624, 71, 0], [625, 71, 1.25]]);
+$p = $par($r);
+verifie('sans mon prix, sans le moins cher ou un relevé à 0 € : pas d’écart', array_map(static fn ($i) => [$p[$i]['ecart'], $p[$i]['ecartPct'], $p[$i]['aVerifier']], [621, 622, 623, 624]) === array_fill(0, 4, [null, null, false])
+    && $p[624]['detail'][0]['ecartPct'] === null && $p[621]['sansPrix'] === true, json_encode($r['produits']));
+verifie('ils ne comptent ni dans les moyennes ni dans les écarts à vérifier, et se rangent après', $r['kpi']['ecartMoyen'] === 4.0 && $r['kpi']['ecartMoyenSur'] === 4.0 && $r['kpi']['aVerifier'] === 0 && $r['produits'][0]['id'] === 625, json_encode($r['kpi']));
+$r = $compare([[623, 'Sans moins cher', 2.00, null]]);
+verifie('aucun écart : pas de moyenne', $r['kpi']['ecartMoyen'] === null && $r['kpi']['ecartMoyenSur'] === null && $r['kpi']['aVerifier'] === 0);
+verifie('cnqEcart : le calcul seul', cnqEcart(2.90, 4.10) === [-1.2, -29.3, false] && cnqEcart(5.10, 4.99) === [0.11, 2.2, false] && cnqEcart(1.45, 0.79) === [0.66, 83.5, true] && cnqEcart(null, 1.0) === [null, null, false] && cnqEcart(1.0, 0.0) === [null, null, false]);
+verifie('rien ne s’écrit', $ecrits() === []);
+$src = (string) file_get_contents(__DIR__ . '/../src/concurrents_tfb.php');
+verifie('concurrents_tfb.php ne lit plus les écarts de TF Buddy (gap_*, avg_gap_percent)', !preg_match('/\[\'(gap_|avg_gap)/', $src));
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/concurrents.js');
+verifie('concurrents.js : « unité à vérifier », gris sans bordeaux, les deux moyennes du serveur, plus de « selon TF Buddy »', str_contains($js, 'unité à vérifier') && str_contains($js, "x.ecartPct == null || x.aVerifier ? 'cnq-mu'")
+    && str_contains($js, 'K.ecartMoyenSur') && str_contains($js, 'En moyenne face au moins cher') && !str_contains($js, 'selon TF Buddy') && !str_contains($js, 'en moyenne ${signe(K.ecartMoyen)}'));
+verifie('concurrents.js ne calcule aucun écart (pas de seuil ni de moyenne refaits à l’écran)', !preg_match('/Math\.abs\(\w+\.ecartPct\)|reduce\(/', $js));
+// Le TF Buddy simulé du banc rend l'écart dans le sens réel (bancCnqGap).
+require_once __DIR__ . '/../docs/maquettes/clients-panel/banc/concurrents_sim.php';
+verifie('le banc : l’écart dans le sens réel de TF Buddy', bancCnqGap(2.90, 4.10) === [1.2, 41.4] && bancCnqGap(5.10, 4.99) === [-0.11, -2.2]);
 
 echo "« + Relevé terrain » avec le compte du magasin (05/12/2026, audit complet, part 5, B2)\n";
 // Le relevé terrain (consultant/src/benchmark.php, wr_benchmark_releve) écrivait avec le compte consultant du cockpit

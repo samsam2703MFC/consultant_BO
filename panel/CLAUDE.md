@@ -545,6 +545,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     acquises, manquantes et exigences (`/dashboard/equipe/personne/niveaux` ; TF Buddy n'ouvre `GET /employees/{id}` qu'au
     propriétaire : le compte du magasin d'abord). Vendre › Concurrence : Actifs · À mettre à jour · Inactifs, « Nouveau
     relevé » qui recopie le dernier, qualité et note d'un prix, « Prix comparés » (`/dashboard/concurrents/prix`).
+    **L'écart des Prix comparés est recalculé au cockpit** (05/12/2026, décision 16 ; `cnqEcart`) : (mon prix − le moins
+    cher) ÷ le moins cher, positif = plus cher ; TF Buddy rend l'inverse (`gap_*`, plus lus). Au-delà de ±50 % : gris,
+    « unité à vérifier », et deux moyennes (`kpi.ecartMoyen`, `kpi.ecartMoyenSur`).
     Rapports › **Réseau** (`/dashboard/rapports/reseau`, jamais le classement nominatif) et › **Efficacité**
     (`/dashboard/rapports/efficacite`, valeur estimée × 4,5) ; Jour et Mois mènent à Caisse › Corrections (`cJour`).
     **Le graphique d'une colonne d'Efficacité** (05/12/2026, Sam : « B, ok, a, oui » ;
