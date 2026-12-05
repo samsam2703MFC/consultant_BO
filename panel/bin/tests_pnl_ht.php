@@ -383,6 +383,50 @@ for ($i = 1; $i <= 30; $i++) { $x = resCaAuZ(['ca' => 2200.0 + $i * 7.3, 'mb' =>
 verifie('un mois de 30 jours : la somme des Z, ' . number_format($sZ, 2, ',', ' ') . ' €, au lieu de ' . number_format($sHm, 2, ',', ' ') . ' €', proche($sZ, 30 * 2194.15 + 7.3 * 465) && proche($sHm - $sZ, 30 * 5.85));
 PanelApi::$faux = null;
 
+echo "L'Année et la moisson au Z (décisions de l'audit complet, 07, variante B, 05/12/2026)\n";
+// Octobre 2026 (31 jours), magasin 7, chiffres FICTIFS : gravé jour par jour comme la moisson le fait.
+$grave = static function (int $id, string $j, array $v): void { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['dsJ:' . $id . ':' . $j, json_encode($v)]); };
+for ($i = 1; $i <= 31; $i++) { $grave(7, sprintf('2026-10-%02d', $i), ['lab' => 300.0, 'oh' => 100.0, 'ca' => 1100.0, 'z' => 1000.0 + $i, 'le' => '2026-11-03']); }
+verifie('resZMois : un mois gravé en entier = la somme de ses Z', resZMois(7, '2026-10') === round(31 * 1000 + 496, 2), (string) resZMois(7, '2026-10'));
+$grave(7, '2026-10-12', ['lab' => 300.0, 'oh' => 100.0, 'ca' => 1100.0, 'le' => '2026-10-14']);
+$grave(7, '2026-10-13', ['lab' => 300.0, 'oh' => 100.0, 'ca' => 1100.0, 'z' => null, 'le' => '2026-11-03']);
+verifie('resZMois : un jour sans Z (gravé avant, ou TF Buddy muet) compte son CA', resZMois(7, '2026-10') === round(31 * 1000 + 496 - 1012 - 1013 + 2 * 1100, 2), (string) resZMois(7, '2026-10'));
+Db::exec('DELETE FROM ceo_app_setting WHERE key = ?', ['dsJ:7:2026-10-20']);
+verifie('resZMois : un jour pas gravé → null (l’Année garde sales/kpis)', resZMois(7, '2026-10') === null && resZMois(7, '2026-13') === null && resZMois(8, '2026-10') === null);
+// La moisson : un jour gravé sans `z` se relit, un jour qui l'a (même null) ne se relit pas ; la somme du mois avec son `z`.
+$lusDs = [];
+PanelApi::$faux = static function (string $m, string $c, ?array $b) use (&$lusDs): array {
+    if (preg_match('~^/shops/(\d+)/statistics/daily-summary\?date=(\S+)$~', $c, $q)) {
+        $lusDs[] = $q[2];
+        return ['code' => 200, 'data' => ['employee_cost' => 300.0, 'shop_cost' => 100.0, 'income' => 1100.0, 'sales_before_corrections' => 1000.0 + (int) substr($q[2], 8)]];
+    }
+    return ['code' => 404, 'data' => null];
+};
+$bud = 0;
+$co = resCoutsPeriode(7, '2026-10-01', '2026-10-31', $bud, '2026-12-05');
+verifie('sans budget : le jour sans `z` compte tel quel (sansZ), le jour pas gravé manque, rien de lu', $lusDs === [] && $co['sansZ'] === 1 && $co['manque'] === 1 && $co['jours'] === 30, json_encode($co));
+verifie('…et la somme du mois ne se grave pas', setting('dsM:7:2026-10') === null);
+$bud = 5;
+$co = resCoutsPeriode(7, '2026-10-01', '2026-10-31', $bud, '2026-12-05');
+sort($lusDs);
+verifie('la moisson relit le jour gravé sans `z` et le jour pas gravé, pas celui au `z` null ni les autres', $lusDs === ['2026-10-12', '2026-10-20'] && $bud === 3, json_encode($lusDs));
+verifie('…les regrave avec leur Z', (setting('dsJ:7:2026-10-12')['z'] ?? null) == 1012 && (setting('dsJ:7:2026-10-20')['z'] ?? null) == 1020);
+verifie('…le mois : 31 jours, le CA au Z (le 13 sans Z : son CA), sa somme gravée avec `z`', $co['manque'] === 0 && $co['sansZ'] === 0 && $co['jours'] === 31
+    && proche($co['ca'], 31 * 1000 + 496 - 1013 + 1100) && proche((float) (setting('dsM:7:2026-10')['z'] ?? 0), $co['ca']), json_encode([$co, setting('dsM:7:2026-10')]));
+verifie('resZMois : le mois complet, au centime de la moisson', resZMois(7, '2026-10') === $co['ca']);
+$lusDs = []; $bud = 5;
+$co2 = resCoutsPeriode(7, '2026-10-01', '2026-10-31', $bud, '2026-12-05');
+verifie('la somme du mois avec `z` court-circuite : rien de relu', $lusDs === [] && $bud === 5 && $co2['ca'] === $co['ca'] && $co2['jours'] === 31);
+// Une somme gravée avant le Z (sans `z`) ne court-circuite plus : les jours se relisent (ici gravés : aucune lecture).
+Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['dsM:7:2026-10', json_encode(['lab' => 1.0, 'oh' => 1.0, 'jours' => 31, 'sansPlanning' => 0, 'le' => '2026-11-03'])]);
+$co3 = resCoutsPeriode(7, '2026-10-01', '2026-10-31', $bud, '2026-12-05');
+verifie('dsM sans `z` : la somme refaite des jours, et regravée avec son `z`', proche($co3['lab'], 31 * 300) && $co3['ca'] === $co['ca'] && array_key_exists('z', (array) setting('dsM:7:2026-10')), json_encode($co3));
+$src = (string) file_get_contents(__DIR__ . '/../../shared/src/resultat.php');
+verifie('la moisson remonte au 1er janvier de l’avant-dernière année, compte les jours sans Z', str_contains($src, "strtotime((date('Y') - 2) . '-01-01')") && str_contains($src, "\$r['manque'] + \$r['sansZ']"));
+$ep = (string) file_get_contents(__DIR__ . '/../../shared/src/endpoints.php');
+verifie('/stores/perf : le mois clos à resZMois, le mois en cours à resCoutsPeriode, `caZ` dans la cellule', str_contains($ep, 'resZMois($sid, $ym)') && str_contains($ep, "'caZ' => true") && str_contains($ep, '$coursCo[$sidP] ?? resCoutsPeriode('));
+PanelApi::$faux = null;
+
 echo "Le P&L du jour avant la fermeture (décision 01 de l'audit complet, variante B, 05/12/2026)\n";
 // L'exemple de la planche : magasin de démo, ouvert d'habitude de 7 h à 19 h, son planning du jeudi 19/11/2026.
 $hm = static fn (int $h, int $m): float => $h + $m / 60;

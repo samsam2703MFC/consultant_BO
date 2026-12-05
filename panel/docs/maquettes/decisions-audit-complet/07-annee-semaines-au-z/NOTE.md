@@ -1,5 +1,15 @@
 # 07 · Les chiffres › Année et la série des semaines : le CA du rapport de caisse (Z)
 
+**Codé le 05/12/2026 (variante B) : le mois clos de l'Année à la somme des jours gravés, `resZMois`
+(`shared/src/resultat.php:133`, appelé par `ep_perf`, `shared/src/endpoints.php:5571`) ; le mois en cours aux jours gravés
+et aux deux derniers lus (`resCoutsPeriode`, `endpoints.php:5608`, repris par l'étape 2quater) ; `caZ` dans la cellule ;
+la série au Z gravé de chaque jour (`shared/src/ventes_semaines.php:497`) et sa source comptée (`vsSourceTexte`, `:433`) ;
+la moisson regrave un jour sans `z`, ne court-circuite plus un `dsM` sans `z` et remonte à l'avant-dernière année
+(`resultat.php:224` et `:282`).** Tests : `panel/bin/tests_pnl_ht.php` (« L'Année et la moisson au Z »),
+`consultant/bin/tests_evolution_pro.php` (« La série au Z gravé »). Capture : `code.png` et `code-*.png`
+(`ETAPE=code node capturer.cjs` : les mêmes journées fictives, mois et série calculés par le code livré, `code.php`) ;
+seule différence avec l'après, la semaine en cours garde margin-heatmap pour ses deux derniers jours, et la source le dit.
+
 **Décision de Sam.** `| 07 | 3 | reste de B1 : Année, série des semaines | oui : l'Année au Z de chaque mois, la série des semaines aussi (la moisson de nuit regrave les jours sans Z) ; l'Analyse reste à part |`
 
 **Aujourd'hui** (`avant.png`). Le Jour, la Semaine, le Mois et l'Opérationnel prennent le Z de chaque jour

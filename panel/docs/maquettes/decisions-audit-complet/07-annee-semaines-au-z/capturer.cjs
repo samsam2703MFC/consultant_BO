@@ -13,7 +13,9 @@
  *   SITE=http://127.0.0.1:8760 node panel/docs/maquettes/decisions-audit-complet/07-annee-semaines-au-z/capturer.cjs
  * (depuis la racine du dépôt). Images : avant-*.png, apres-*.png (l'Année : le haut, les douze mois, le détail des mois,
  * le trafic au panier moyen ; la Semaine : les douze dernières semaines au panier moyen), avant.png et apres.png (les
- * morceaux empilés), planche.png. */
+ * morceaux empilés), planche.png.
+ * ETAPE=code (05/12/2026, variante B codée) : code-*.png et code.png, mêmes cadres ; chaque mois et chaque jour de la série
+ * tels que le code livré les calcule (code.php : vsLireMagasin, vsSourceTexte, resZMois, resCoutsPeriode). */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
 const OUT = __dirname, DEPOT = path.resolve(__dirname, '../../../../..'), SITE = process.env.SITE || 'http://127.0.0.1:8760';
@@ -27,12 +29,46 @@ function corrections(s) { const r = D.alea('z07' + s), a = r(), b = r(); return 
 /** L'après : chaque journée de l'API fictive prend le Z (le CA moins ses corrections) ; tickets et clients pro inchangés. */
 let AU_Z = false;
 const journee0 = D.journee;
+/* ETAPE=code : le code livré (05/12/2026), calculé par code.php sur ces mêmes journées avec les vraies fonctions du serveur
+ * (vsLireMagasin, vsSourceTexte, resZMois, resCoutsPeriode). CODE.serie : le CA de chaque jour dans la série (le Z gravé,
+ * margin-heatmap pour les deux derniers jours, que la moisson n'a pas encore gravés) ; CODE.mois : le CA de chaque mois. */
+let CODE = null, SERIE = false;
 D.journee = function (s, jusqua) {
   const J = journee0(s, jusqua);
   if (!AU_Z) { return J; }
-  const z = r2(J.ca * (1 - corrections(s)));
+  const z = CODE && SERIE ? ((CODE.serie[s] || {}).ca ?? J.ca) : r2(J.ca * (1 - corrections(s)));
   return Object.assign({}, J, { ca: z, caComptoir: r2(z - J.caPro) });
 };
+/** Le calcul du code (code.php) sur les journées fictives depuis juin 2024 ; ses mois vérifiés contre la somme des Z. */
+function calculCode() {
+  const OUV = '2024-06-14', jours = {};
+  for (let d = '2024-06-01'; d <= D.AUJ; d = D.plus(d, 1)) {
+    const J = journee0(d, d === D.AUJ ? D.MAINTENANT : null), ca = d < OUV ? 0 : J.ca;
+    jours[d] = { ca, tickets: d < OUV ? 0 : J.tickets, z: r2(ca * (1 - corrections(d))) };
+  }
+  const out = JSON.parse(require('child_process').execFileSync('php', [path.join(__dirname, 'code.php')], { input: JSON.stringify({ shop: +DEMO.shop, auj: D.AUJ, jours }) }).toString());
+  const ecarts = [];
+  Object.entries(out.mois).forEach(([ym, v]) => {
+    const s = Object.entries(jours).filter(([d]) => d.startsWith(ym)).reduce((a, [, x]) => a + x.z, 0);
+    if (v == null || Math.abs(v - s) > 0.01) { ecarts.push(ym + ' : ' + v + ' ≠ ' + r2(s)); }
+  });
+  if (ecarts.length) { throw new Error('les mois du code ne valent pas la somme des Z : ' + ecarts.join(', ')); }
+  out.jours = jours;
+  return out;
+}
+/** La source que le code écrit pour une réponse de /ventes/semaines : les jours du panel des mois que ses fenêtres touchent. */
+function sourceCode(R, vue) {
+  const mois = new Set(), an = d => (+d.slice(0, 4) - 1) + d.slice(4);
+  const fen = (a, b) => { for (let d = a; d <= b && d <= D.AUJ; d = D.plus(d, 1)) { mois.add(d.slice(0, 7)); } };
+  R.semaines.forEach(p => {
+    if (p.futur) { if (vue !== 'semaine') { fen(an(p.du), an(p.au)); } return; }
+    const fin = p.au < D.AUJ ? p.au : D.AUJ; fen(p.du, fin);
+    if (vue === 'semaine') { fen(D.plus(p.du, -364), D.plus(fin, -364)); } else { fen(an(p.du), an(p.au)); }
+  });
+  let z = 0, hm = 0;
+  Object.entries(CODE.serie).forEach(([d, x]) => { if (mois.has(d.slice(0, 7))) { if (x.z) { z++; } else { hm++; } } });
+  return require('child_process').execFileSync('php', [path.join(__dirname, 'code.php'), 'source', vue, String(z), String(hm)]).toString();
+}
 /** Le texte de `source` de /ventes/semaines : celui de vsSourceTexte aujourd'hui, puis celui proposé. */
 const SOURCE = {
   avant: n1 => 'panel (margin-heatmap, par jour) · N-1 = ' + n1 + ', arrêté au même jour servi',
@@ -50,8 +86,9 @@ async function vue(b, nom, apres) {
   await ctx.route('**/api/cockpit/ventes/semaines**', r => {
     const u = new URL(r.request().url()), annee = u.searchParams.get('vue') === 'annee';
     const f = path.join(VIDEOS, 'mocks', annee ? '08_annee.js' : '15_chiffres.js'); delete require.cache[require.resolve(f)];
-    const R = require(f)('GET', '/ventes/semaines', u.searchParams, null);
-    R.source = SOURCE[apres ? 'apres' : 'avant'](u.searchParams.get('vue') === 'annee' || u.searchParams.get('vue') === 'mois' ? 'même mois un an plus tôt' : 'même semaine décalée de 364 jours');
+    SERIE = true; let R; try { R = require(f)('GET', '/ventes/semaines', u.searchParams, null); } finally { SERIE = false; }
+    R.source = CODE ? sourceCode(R, u.searchParams.get('vue') || 'semaine')
+      : SOURCE[apres ? 'apres' : 'avant'](u.searchParams.get('vue') === 'annee' || u.searchParams.get('vue') === 'mois' ? 'même mois un an plus tôt' : 'même semaine décalée de 364 jours');
     return r.fulfill({ json: R });
   });
   // Le panier moyen, dans la série des semaines et dans le trafic de l'Année (le CA y entre ; le nombre de clients, non).
@@ -137,6 +174,17 @@ async function planche(b, r, sortie) {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const erreurs = [], fin = async x => { erreurs.push(...x.p.err); await x.p.context().close(); };
   const NOMS = ['annee-haut', 'annee-mois', 'annee-detail', 'annee-trafic', 'semaines'];
+  // ETAPE=code : code-*.png et code.png, les mêmes cadres que l'après, le calcul du code livré (code.php).
+  if (process.env.ETAPE === 'code') {
+    CODE = calculCode();
+    const C = await annee(b, 'code', true); await fin(C);
+    const Cs = await semaines(b, 'code', true); await fin(Cs);
+    await empiler(b, 'code', NOMS, 'code.png');
+    const nZ = Object.values(CODE.serie).filter(x => x.z).length;
+    console.log(JSON.stringify({ code: [C.lu, Cs.lu], novembre: CODE.mois[D.AUJ.slice(0, 7)], serie: nZ + ' jours au Z, ' + (Object.keys(CODE.serie).length - nZ) + ' à margin-heatmap' }));
+    console.log(erreurs.length ? 'erreurs de page : ' + [...new Set(erreurs)].join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
   const A = await annee(b, 'avant', false); await fin(A);
   const As = await semaines(b, 'avant', false); await fin(As);
   const B = await annee(b, 'apres', true); await fin(B);

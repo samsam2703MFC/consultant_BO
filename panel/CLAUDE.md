@@ -578,7 +578,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     - **Le CA est celui du rapport de caisse (Z)** : `correction_financials.gross.sales_before_corrections` du
       daily-summary (`resZ`, `resCaAuZ`, `shared/src/resultat.php`), au Jour, à la Semaine, au Mois, à l'Opérationnel et
       à `/resultat-mobile` ; `caSource` dit d'où vient le chiffre, un jour sans Z garde celui de margin-heatmap. L'Année,
-      la série des semaines et l'Analyse n'y sont pas encore (décidé le 05/12/2026, voir « Les décisions »). La TVA d'un ticket se recalcule
+      l'Analyse n'y est pas (décision 15). **L'Année et la série au Z** (décision 07, B, codée le 05/12/2026) : le mois clos
+      = la somme des `dsJ` (`resZMois`, sinon `sales/kpis`), la série au Z gravé de chaque jour (`vsLireMagasin`, sa
+      source comptée) ; la moisson regrave les jours sans `z`, deux années en arrière. La TVA d'un ticket se recalcule
       (`vpTvaTicket`, `phPartTfb` : TF Buddy écrit « TTC × taux ») ; la valorisation de l'Efficacité est hors TVA.
     - **Frais** : « Ajouter un frais » et « Annuler cet ajout » partent avec le compte du magasin seul (`tfaBonMagasin`
       puis `tfaEcrireMagasin`), sans `id_shop` dans le corps ; sans réponse : « incertain », rien n'est renvoyé.
