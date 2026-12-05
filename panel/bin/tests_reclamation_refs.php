@@ -52,9 +52,11 @@ final class PanelApi
     public static ?string $lastError = null;
     public static array $catalogues = [];
     public static array $paralleles = [];
+    public static array $plus = [];   // des réponses posées par un test (05/12/2026, audit complet, part 7)
     public static function configured(): bool { return true; }
     public static function get(string $path): mixed
     {
+        if (array_key_exists($path, self::$plus)) { return self::$plus[$path]; }
         return match ($path) {
             '/material-complaint-reasons' => [['code' => 'product_quality', 'name' => 'Problème de qualité du produit']],
             '/shops/2/materials' => [
@@ -183,6 +185,64 @@ $P = rcPieces([['uuid' => '0f8fad5b-d9cb-469f-a165-70867728950e', 'original_name
 verifie('§16 : les pièces jointes en liste blanche (l’uuid et le nom, jamais l’adresse)', $P === [['uuid' => '0f8fad5b-d9cb-469f-a165-70867728950e', 'nom' => 'bon.pdf']], json_encode($P));
 verifie('§18 : les pièces passées : celles que TF Buddy dit avoir prises', rcPiecesPassees(['code' => 201, 'data' => ['inserted_id' => ['success' => true, 'uploaded' => [['uuid' => 'a']], 'failed' => [['name' => 'b']]]]], 2) === 1);
 verifie('§18 : un 2xx muet : toutes ; un refus : aucune', rcPiecesPassees(['code' => 204, 'data' => null], 2) === 2 && rcPiecesPassees(['code' => 409, 'data' => []], 2) === 0);
+
+echo "Audit complet du 05/12/2026, part 7\n";
+/** La session (shared/src/acces.php en doublure) : null = personne (mode ouvert), sinon ['role', 'shops']. */
+function accesIdentite(): ?array { return $GLOBALS['ID'] ?? null; }
+$auj = date('Y-m-d') . ' 08:00:00';
+PanelApi::$plus['/consultant/shops/material-complaints'] = ['shops' => [
+    ['shop_id' => 2, 'complaints' => [['id' => 1, 'id_material' => 637, 'qty' => 2, 'status' => 'NEW', 'reported_at' => $auj]]],
+    ['shop_id' => 5, 'complaints' => [['id' => 2, 'id_material' => 637, 'qty' => 2, 'status' => 'NEW', 'reported_at' => $auj]]],
+    ['shop_id' => 6, 'complaints' => []]]];
+// B1 : la matière 637 coûte 1,20 € au magasin 2 (lu par get, la volée ne l'a pas rendu) et 1,50 € au magasin 5 (lu de front).
+PanelApi::$catalogues['/shops/5/materials'] = [['id' => 637, 'name' => 'Fond de pâte', 'base_unit_price_net' => 1.5]];
+PanelApi::$paralleles = [];
+$_GET = ['mois' => '3'];
+$R = ep_fournisseurs_reclamations();
+$m = array_column($R['lignes'] ?? [], 'montant', 'id');
+verifie('B1 : chaque réclamation au prix de son magasin (2 × 1,20 € au magasin 2, 2 × 1,50 € au magasin 5)', ($m[1] ?? null) === 2.4 && ($m[2] ?? null) === 3.0, json_encode($m));
+verifie('B1 : une lecture par magasin qui a des réclamations, de front (2 et 5 ; pas 6)', (PanelApi::$paralleles[0] ?? null) === [2 => '/shops/2/materials', 5 => '/shops/5/materials'], json_encode(PanelApi::$paralleles));
+PanelApi::$paralleles = [];
+$_GET = ['mois' => '3', 'shop' => '5'];
+$R = ep_fournisseurs_reclamations();
+verifie('B1 : un magasin : son prix, sa seule lecture', array_column($R['lignes'] ?? [], 'montant', 'id') === [2 => 3.0] && (PanelApi::$paralleles[0] ?? null) === [5 => '/shops/5/materials'], json_encode([$R['lignes'] ?? null, PanelApi::$paralleles]));
+unset(PanelApi::$catalogues['/shops/5/materials']);
+PanelApi::$plus['/shops/5/materials'] = null;
+$_GET = ['mois' => '3'];
+$m = array_column(ep_fournisseurs_reclamations()['lignes'] ?? [], 'montant', 'id');
+verifie('B1 : le prix du magasin illisible : pas de montant, jamais celui d’un autre magasin', array_key_exists(2, $m) && $m[2] === null && $m[1] === 2.4, json_encode($m));
+unset(PanelApi::$plus['/shops/5/materials']);
+// B3 : une session de magasin ne lit que ses réclamations et leurs références ; le siège et le mode ouvert, le réseau.
+$refus = static fn (int $s) => function_exists('rcRefusSession') ? rcRefusSession($s) : null;
+$GLOBALS['ID'] = ['role' => 'franchise', 'shops' => ['5']];
+verifie('B3 : la garde : sans magasin 400, un autre magasin 403, le sien rien', ($refus(0)[0] ?? 0) === 400 && ($refus(2)[0] ?? 0) === 403 && $refus(5) === null, json_encode([$refus(0), $refus(2), $refus(5)]));
+$_GET = ['mois' => '3'];
+$x = ep_fournisseurs_reclamations();
+verifie('B3 : session du magasin 5 sans `shop` : refusée, rien du réseau', ($x['error'] ?? '') === 'magasin attendu' && !isset($x['lignes']), json_encode($x));
+$_GET = ['mois' => '3', 'shop' => '2'];
+$x = ep_fournisseurs_reclamations();
+verifie('B3 : session du magasin 5 qui demande le magasin 2 : refusée', ($x['error'] ?? '') === 'acces' && !isset($x['lignes']), json_encode($x));
+$_GET = ['mois' => '3', 'shop' => '5'];
+$x = ep_fournisseurs_reclamations();
+verifie('B3 : son magasin : ses réclamations seulement', array_column($x['lignes'] ?? [], 'shopId') === ['5'], json_encode($x['lignes'] ?? $x));
+$_GET = [];
+$x = ep_reclamation_refs();
+verifie('B3 : les références sans `shop` : refusées', ($x['error'] ?? '') === 'magasin attendu' && !isset($x['livraisons']), json_encode($x));
+$_GET = ['shop' => '2'];
+$x = ep_reclamation_refs();
+verifie('B3 : les références d’un autre magasin : refusées', ($x['error'] ?? '') === 'acces' && !isset($x['livraisons']), json_encode($x));
+$_GET = ['mois' => '2'];
+$x = ep_fournisseurs_reclamations(true);
+verifie('B3 : l’appel interne (franchises.php, la synthèse) garde le réseau', count($x['lignes'] ?? []) === 2, json_encode($x));
+$GLOBALS['ID'] = ['role' => 'siege', 'shops' => null];
+$_GET = ['mois' => '3'];
+$x = ep_fournisseurs_reclamations();
+verifie('B3 : le siège lit le réseau sans `shop`', count($x['lignes'] ?? []) === 2, json_encode($x));
+unset($GLOBALS['ID']);
+$x = ep_fournisseurs_reclamations();
+verifie('B3 : personne d’identifié (mode ouvert) : comme avant', count($x['lignes'] ?? []) === 2, json_encode($x));
+$_GET = [];
+unset(PanelApi::$plus['/consultant/shops/material-complaints']);
 
 echo "\n" . ($ko ? "$ko échec(s), $ok réussi(s)\n" : "tout passe ($ok)\n");
 exit($ko ? 1 : 0);
