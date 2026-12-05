@@ -33,8 +33,10 @@ input, select, textarea, .input { font: inherit; padding: .6rem .7rem; border: 1
 .select { height: 36px; padding: 9px 30px 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; position: relative; color: var(--ink); }
 .select::after { content: '▾'; position: absolute; right: 10px; color: var(--muted); }
 .filter { padding: 6px 13px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--muted-2); }
-.filter.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* Le filtre choisi : le liseré de toute sélection, plus d'aplat (05/12/2026, décision 27 de l'audit complet). */
+.filter.is-on { background: rgba(141, 29, 44, 0.05); border-color: var(--accent); color: var(--accent); }
 .filter em { font-style: normal; opacity: .7; margin-left: 4px; }
+.filter.is-on em { opacity: .85; }   /* le nombre en bordeaux sur fond teinté : 6,0:1 (à .7 : 4,2:1) */
 .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--chip); }
 .seg span { padding: 6px 11px; border-radius: 7px; color: var(--muted-2); font-size: 12.5px; }
 .seg span.is-on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }

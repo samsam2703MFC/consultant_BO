@@ -1,5 +1,13 @@
 # 26 · L'encre crème des couvertures (#F5EFE4) : un jeton
 
+**Codé le 05/12/2026 : le jeton `--color-creme`** (`shared/public/assets/ds/global.css:105`), porté aux 7 endroits
+(`panel/public/dashboard/seformer.js:41`, `:46`, `:51` ; `panel/public/dashboard/formation.js:89`, `:90`, `:91`, `:94`) et
+inscrit au §3 de `docs/DESIGN_SYSTEM.md:157`. Tests : `panel/bin/tests_videos.php:146-154` ;
+`formation/bin/tests_manuels_magasin.php:144-154` lit maintenant la valeur d'un jeton dans `global.css` avant de comparer
+les couleurs du dashboard à celles du catalogue (il n'acceptait que de l'hexadécimal). Au banc :
+`ETAPE=code node capturer.cjs` prend `code-seformer.png` et `code-couvertures.png` sur le code servi tel quel ; les deux
+égalent `seformer-avant.png` et `couvertures-avant.png` à l'octet. Le portail Formation garde son code en dur.
+
 **Décision de Sam.** `| 26 | 9 | D10, encre crème des couvertures | oui : un jeton |`
 
 **Aujourd'hui** (`avant.png`, relevé par `capturer.cjs` dans le dépôt, `releve.json`). `#F5EFE4` n'a pas de jeton dans
