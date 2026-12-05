@@ -991,6 +991,18 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   (`e602a880`) : l'objectif reste le budget du cockpit. Hors champ : les modules repris de TF Buddy eux-mêmes.
   Article : parties 2, 16, 29. Captures non refaites (dashboard en ligne derrière la garde d'accès, https coupé ; code
   servi identique à la branche de déploiement) : `dash-entete` et `dash-frise` à refaire en plus des précédentes. NL à relire.
+- **05/12/2026 — ART-PIL-01 v1.16, SOP-PIL-01 v1.11 inchangée** (dashboard jusqu'à `dfb7ebe7` du 04/12, 68 commits du
+  dashboard depuis `e602a880`, la reprise du panel TF Buddy) : la case « Aller à une page… » du rail (`0d685983`) ;
+  l'Assistant IA en équipe d'agents, « Ton de l'assistant » retiré des Paramètres, le Coach Vente devient le Spécialiste
+  vente (`8a2acf5e`) ; les alertes (licence, redevances, notification urgente) devant Rechercher et la carte « Le résumé du
+  jour (TF Buddy) » sous le P&L court (`0609f945`, `fd5e51fa`) ; Frais : « Les lignes du mois » (modifier, supprimer,
+  copier du mois précédent), mois à venir, jour du mois (`ae98654d`) ; Concurrence : « Gérer les concurrents », « Nouveau
+  relevé », « Prix comparés », qualité et note d'un relevé (`c56ec5ef`, `7944ada5`) ; au téléphone, le rond « Plus »
+  (`e40eabd8`). Hors champ : les modules repris de TF Buddy, Mon équipe, le Formateur à côté des vidéos, les catalogues.
+  Article : parties 2, 30, 34, 36, 38 et nouvelle partie 11 « Le résumé du jour de TF Buddy » (38 parties, sans capture).
+  Captures non refaites (garde d'accès, https coupé ; fichiers servis identiques à la branche de déploiement) :
+  `dash-frais`, `dash-concurrence`, `dash-mobile`, `dash-promos` et la partie 11 s'ajoutent à la liste. NL à relire.
+  À décider : citer « Copier du mois précédent » dans la SOP 5.7 (geste nouveau) ; la partie 1 (« seuls… enregistrent »).
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
@@ -1656,6 +1668,21 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   (tickets de Halle du 03/12, clients floutés).
 - Thèmes 16 à 23 (le reste du transfert de TF Buddy) en « à rédiger » ; dix mises à jour signalées (`ETAT.json`).
 
+### Passe du 05/12/2026 (publication automatique, décision de Sam du 24/11/2026)
+
+- 0.0.76 « Le dashboard : la page Factures (à facturer, émises, paiements différés, documents, Peppol) » — publiée, v1.0
+  (thème 16 ; bouton Franchisé ; D7.2, FO-14 et FO-05 ; 16 parties, 5 photos, 5 questions). Captures :
+  `data/formation/nouveautes/captures_factures.js` (clients, TVA et identifiants Peppol floutés ; sans le compte TF Buddy
+  du magasin).
+- 0.0.77 « Le dashboard : Production (modèle de la semaine, plan, clôture, retours) » — publiée, v1.0 (thème 17 ; bouton
+  Franchisé ; D5.3, FO-05, FO-27 et FO-12 ; 16 parties, 5 photos, 5 questions). Captures :
+  `data/formation/nouveautes/captures_production.js` (Modèle de la semaine et Retours sans le compte du magasin).
+- 0.0.78 « Le dashboard : la page Rapports (jour, mois, période, marge, efficacité, objectifs, réseau) » — publiée, v1.0
+  (thème 18 ; bouton Franchisé ; D7.1, FO-05 et FO-41 ; 16 parties, 4 photos, 5 questions). Captures :
+  `data/formation/nouveautes/captures_rapports.js`.
+- Thèmes 19 à 23 toujours « à rédiger » ; thèmes 24 à 27 ajoutés (Offres et Spécialiste vente, Analyse, le Formateur de
+  Trooper, Réseaux sociaux) ; onze mises à jour signalées (`ETAT.json`).
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
@@ -1713,3 +1740,29 @@ validation ici.
 - `#/rfexamens/releve` : **la relecture mensuelle** (la routine) — la dernière relecture, à qui part le rapport,
   « Relire maintenant ». Elle tourne seule une fois par mois (`bin/examens_cron.sh`, cron 06:20) : une question validée
   dont la source a changé passe *à revoir*.
+
+## Le manuel « L'équipe IA » (05/12/2026)
+
+Sam : « faire un nouveau document dans les documents de formation dédié aux AI agents : une page générale pour expliquer
+le fonctionnement, une page par agent pour expliquer ce qu'il fait (analyse, action…) », puis : un 7e manuel du catalogue,
+« pour tout le monde » (le siège avec le magasin), français et néerlandais, et « un tableau avec ce que les assistants ont
+comme fonction principale et ce qu'ils doivent faire ».
+
+- **Où.** Catalogue des manuels, `#/m/equipe-ia` (couverture Abricot, texte Ruby, quatre portraits). 32 pages A5 au
+  05/12/2026 : « Comment fonctionne l'équipe » (2 pages), « Qui fait quoi » (3 pages), puis chaque agent — sa page pour le
+  magasin (ce qu'il mesure, ce qu'il propose, ce qu'il fait seul, à lui demander, ce qu'il ne fait pas), puis « Au siège »
+  (ce qu'il suit, ce qu'il doit faire, ses points de contrôle, son rapport au PDG).
+- **D'où viennent les textes.** D'aucun fichier du manuel : `GET /formation/equipe-ia` (`src/equipe_ia.php`) lit le réglage
+  des postes chez Troop (op `manuel`, `trooper/src/equipe_boutique.php`) et les règles du dashboard
+  (`panel/src/assistant_agents.php` : la rangée, l'« à faire », le bouton ; `offres_agent.php` : les relances du Spécialiste
+  vente ; `assistant_rapports.php` : les lignes du rapport propre au magasin de quatre agents, demandées sans source). Un point haut changé au back office de Troop est au manuel dans les dix minutes.
+- **Le néerlandais.** Une traduction par texte français : `data/formation/equipe-ia/nl.json` (le semis), puis la table
+  `for_equipe_ia_texte` (elle prime), écrite par `PUT /formation/equipe-ia/textes`. Ce que l'écran du dashboard montre en
+  français (les questions toutes prêtes d'un agent, un bouton) reste en français, entre guillemets ; le nom d'un agent est
+  traduit (Sam : « corrige le nom des agents en néerlandais »), et sa page rappelle le nom que l'écran montre.
+- **La mise en page.** Les blocs `{html, neuve}` du catalogue ; `neuve: 'suite'` (nouveau) : une page neuve seulement si
+  l'entrée en est encore à sa première page — « Au siège » ouvre sa page, sauf quand un bloc du magasin a déjà débordé.
+  Les classes `.ia-*` de `catalogue.css` ; `ds.css` donne 820 px au moins à toute table : annulé dans les pages.
+- **Le dépliant** (Sam : « oui ») passe à 9 pages et 7 manuels : page 9 « L'équipe IA », « Manuel n sur 7 », « Page n / 9 » ;
+  ses trois nombres (agents, questions mesurées, humeurs) sont lus dans `/formation/equipe-ia`.
+- Conception, captures et aperçu local : `docs/maquettes/manuel-agents-ia/`. Tests : `php formation/bin/tests_equipe_ia.php`.

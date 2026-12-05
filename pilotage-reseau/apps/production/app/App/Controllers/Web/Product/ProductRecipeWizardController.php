@@ -179,7 +179,8 @@ class ProductRecipeWizardController extends BaseController
         $prefill['materials'] = $prefill['id_recipe'] ? $lines($this->recipeService->getRecipeMaterials($prefill['id_recipe'])) : [];
         $prefill['semi_products'] = $prefill['id_recipe'] ? $lines($this->recipeService->getRecipeSFP($prefill['id_recipe'])) : [];
         // Test bez receptury : składniki z karty technologicznej (krok « Koszt i cena ») — kreator przelicza je na 1 karton.
-        $prefill['card'] = !$prefill['materials'] && !$prefill['semi_products'] ? $this->cardPrefill($testId) : null;
+        // [465] B2 : produit saisi sur la tablette (« Nowy produkt ») — son brouillon de recette passe avant la karta.
+        $prefill['card'] = !$prefill['materials'] && !$prefill['semi_products'] ? ($prefill['tablet']['card'] ?? null) ?? $this->cardPrefill($testId) : null;
         return $prefill;
     }
 

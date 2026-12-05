@@ -65,7 +65,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Master » (03/12/2026, `POST /masters/assistant`, une transaction) : le Master, sa zone avec les magasins qu'elle prend,
   leurs zones de chalandise et les magasins à ouvrir (`con_master_magasin`, clé `p{id}`, sur la carte et pour le CRM, sans
   chiffre), le récapitulatif. Le CRM lit `GET /masters/carte` (zones, magasins ouverts et à ouvrir, chalandises) avec le
-  jeton de service (`X-Service-Token`, `erpRouteIntegration`).
+  jeton de service (`X-Service-Token`, `erpRouteIntegration`), comme `GET /visibilite` (sans la clé `connecteur`).
 - **Checklist « Période de Fêtes »** (04/12/2026, Sam) : `bin/checklist_periode_fetes.php` crée au panel, par le moteur de
   l'assistant Tâches (`tkConstruire`) et le compte du cockpit, « 1.2.03 · Période de Fêtes » : dégustations de bûches et de
   galettes samedi et dimanche, photo des bons de commande sur le comptoir chaque jour, toutes à 11:00, obligatoires, photo
@@ -73,6 +73,28 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Sam, 04/12/2026 ; `--niveaux` les détache des tâches déjà créées, le champ « niveaux » de l'action en ajoute d'autres) ; contrôleurs de 2.2.02. Forme et jours repris de 1.3.02 et 1.1.02. Lancé par
   `.github/workflows/checklist-periode-fetes.yml` (essai, ECRIRE, PAUSE, NIVEAUX) ; pause automatique le 31/01 à 22:00 UTC. Tests :
   `php consultant/bin/tests_checklist_periode_fetes.php`.
+- **Adapter une sous-recette** (04/12/2026, Sam) : `bin/adapter_sous_recette.php` écrit dans TF Buddy, avec le compte admin du
+  cockpit, une sous-recette d'après un plan (`docs/recettes/*.json` : nom, rendement, matières, étapes, recettes de produit dont
+  les étapes suivent) : `PATCH /subrecipes/{id}` complet (le contrat remplace ce qu'on n'envoie pas), puis les étapes des recettes,
+  tout relu. Une matière se nomme par son numéro ou par des mots cherchés parmi les matières en grammes ; aucune ou plusieurs :
+  rien n'est écrit, l'essai liste les proches et le champ « choix » (clé:numéro) tranche. Une matière absente dont la ligne porte
+  un bloc « creer » (nom, matière modèle pour la catégorie et l'origine, TVA, allergènes) est créée (`POST /materials`) avec le
+  prix d'achat HT donné au lancement (champ « prix », clé:prix/quantité, masqué : **jamais de prix dans le dépôt, il est public**) ;
+  ce prix se pose aussi sur une matière trouvée sans prix de référence, jamais par-dessus un prix. Premier plan : la « Ganache
+  Noisette » n° 632 devient l'« Enrobage Rocher-Noisette ». Créer une sous-recette (04/12/2026, « Ganache Montée »,
+  `docs/recettes/ganache-montee.json`) : `sous_recette.creer.comme` (la sous-recette modèle : stockage, catégorie, marque) au
+  lieu d'un numéro ; cherchée par son nom dans `GET /subrecipes`, créée seulement absente (`POST /subrecipes`) ; une recette du
+  plan qui porte `quantite` la reçoit pour ce poids (`etapes: false` lui laisse ses étapes). Poser des allergènes (05/12/2026,
+  lait et soja sur le Callebaut 811) : une ligne nommée par son numéro qui porte `allergenes` les reçoit en plus de ceux
+  que la matière a déjà (`PATCH /materials/{id}`, liste entière ; lus et relus dans le coût de la sous-recette), jamais à la
+  place. Renommer une matière (05/12/2026, la crème n° 397) : `renommer` sur une ligne nommée par son numéro, qui la
+  reconnaît sous l'ancien nom (`nom`) comme sous le nouveau (`PATCH /materials/{id} {name}`, relu ; rien si une autre matière
+  porte ce nom). Remplacer un prix (les prix se vérifient sur bruyerre.be, Sam, 05/12/2026) : une ligne
+  marquée `remplacer_prix` donne à sa matière le prix donné, même par-dessus un prix (`PATCH
+  /admin/open-material-prices/{id}`, puis au besoin `PATCH /materials/{id}` et `POST /materials/{id}/manual-price`), relu sur la
+  fiche et dans le coût de chaque magasin. Lancé par `.github/workflows/adapter-sous-recette.yml` (essai, ECRIRE ; le champ
+  « recettes » ne garde que certaines recettes du plan). Tests :
+  `php consultant/bin/tests_adapter_sous_recette.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

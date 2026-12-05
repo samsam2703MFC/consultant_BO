@@ -97,6 +97,7 @@ function tr_outils(string $role): array {
         ['genre', 'titre', 'contenu']);
     if (tr_cockpit()) $lecture = array_merge($lecture, tr_outils_formation($role === 'troop'), [tr_outil_cockpit(), tr_outil_photos(), tr_outil_marketing_module(), tr_outil_landing()]);
     if (($o = tr_outil_erp_moi()) !== null) $lecture[] = $o;   // un consultant, un franchisé : ses magasins, par l'ERP
+    $lecture[] = tr_outil_recette();   // la recette d'un produit pour un nombre de pièces (src/recettes.php)
     $lecture[] = tr_o('fiche_poste', 'La fiche d\'un poste (mission, KPI, méthode, règles…) et ce qu\'il a appris. À lire quand tu réponds en ce poste sans l\'avoir dans le contexte.',
         ['poste' => ['type' => 'string', 'enum' => array_keys(TR_ROLES)]], ['poste']);
     if ($role === 'troop') {
@@ -265,6 +266,7 @@ Lectures (GET), les mêmes que le dashboard magasin et le back office du cockpit
   · Tous les magasins face à l'an passé : /ventes/reseau?vue=semaine|mois|annee
 - Exploitation du magasin : /exploitation… (commandes, tâches, temps morts, équipe), /caisse…, /stock…, /tresorerie…, /taches, /planning, /cadence…
 - Production et produits : /production…, /produits…, /products…, /rayons, /planogramme…, /fournisseurs…, /referentiels…
+- Offres des magasins (le Spécialiste vente du dashboard, Vendre › Offres) : /reseau/offres-suivi — par magasin, le mode, à valider, à appeler, relances prévues, suivies et converties sur 30 jours, l'humeur, et les offres qui attendent le magasin (n°, ce qui attend, depuis quand) ; en lecture
 - Pilotage consultant : /visites…, /suivi…, /plan…, /plans, /rapports…, /verification…, /helpdesk…, /reclamations, /dossiers…, /journal…, /projects…
 - Qualité : /autocontrole/controles (les autocontrôles faits en magasin, résultats), /autocontrole/grilles (les grilles par catégorie), /autocontrole/produits/<id> (réglages qualité d'un produit), /controles/qualite (le contrôle des tâches photo), /ia/controles/auto (le contrôle IA automatique)
 - Marketing : /marketing… (campagnes, hub, mesure, budget, KPI, agences, avis, newsletter, social, brand-guard), /fonds, /visibilite, /metadonnee…, /fidelite…, /promo…, /promotions…, /promos-magasin
@@ -479,6 +481,7 @@ function tr_outil_statut(string $nom, $in): array {
         'preparer_post_facebook' => ['idee', 'Je compose le post Facebook'],
         'preparer_affiche' => ['idee', 'Je compose l\'affiche'],
         'mediatheque_erp' => ['cherche', 'Je fouille la Médiathèque de l\'ERP'],
+        'recette_produit' => ['cherche', 'Je sors la recette : ' . ($d['produit'] ?? '')],
         'modele_visuel' => ['idee', 'Je pars d\'un modèle'],
         'modeles_post' => ['lit-code', 'Je regarde les modèles du réseau' . (isset($d['magasin']) ? ' et le catalogue de ' . $d['magasin'] : '')],
         'essayer_visuel' => ['idee', 'Je regarde ce que ça donne'],
@@ -693,6 +696,8 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 return tr_fb_modeles($txt('magasin'), $txt('recherche'));
             case 'essayer_visuel':
                 return tr_visuel_essayer(is_array($in) ? $in : (array) json_decode((string) json_encode($in), true));
+            case 'recette_produit':
+                return tr_recette_produit($in);
             case 'mediatheque_erp':
                 return tr_mediatheque_lire(is_array($in) ? $in : (array) json_decode((string) json_encode($in), true));
             case 'preparer_affiche':

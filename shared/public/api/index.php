@@ -172,6 +172,7 @@ require __DIR__ . '/../../../formation/src/formation_postes.php';
 require __DIR__ . '/../../../formation/src/formation_continue.php';
 require __DIR__ . '/../../../formation/src/examens.php';   // les examens théoriques des candidats franchisés (26/11/2026)
 require __DIR__ . '/../../../formation/src/mediatheque.php';   // la médiathèque : les vidéos filmées (26/11/2026)
+require __DIR__ . '/../../../formation/src/equipe_ia.php';   // le manuel « L'équipe IA » : les agents, lus chez Troop (05/12/2026)
 // La recherche de la formation (22/11/2026) : l'index de tout le catalogue pour la méga-barre de « Formations et suivi ».
 require __DIR__ . '/../../../formation/src/formation_recherche.php';
 require __DIR__ . '/../../../consultant/src/benchmark.php';
@@ -196,7 +197,9 @@ require __DIR__ . '/../../../panel/src/commandes_tournees.php';        // Comman
 require __DIR__ . '/../../../panel/src/tfb_magasin.php';               // Le compte TF Buddy du magasin : téléphone, PIN, SMS ; le jeton reste dans le navigateur (25/11/2026)
 require __DIR__ . '/../../../panel/src/clients_panel.php';
 require __DIR__ . '/../../../panel/src/livraison.php';                 // Livraison : tournées, sites, bureaux et clients des bureaux de TF Buddy, dans le rail (03/12/2026)
-require __DIR__ . '/../../../panel/src/achats.php';                    // Achats : matières, commandes fournisseurs, stock et inventaires, hors produit, lus et écrits dans TF Buddy (03/12/2026)
+require_once __DIR__ . '/../../../panel/src/achats.php';               // (déjà chargé par l'assistant du magasin, pour son stock théorique) Achats : matières, commandes fournisseurs, stock et inventaires, hors produit, lus et écrits dans TF Buddy (03/12/2026)
+require_once __DIR__ . '/../../../panel/src/appels_offres.php';       // Achats › les prix des matières libres et les appels d'offres aux fournisseurs, par e-mail depuis la boîte du magasin (04/12/2026)
+require_once __DIR__ . '/../../../panel/src/stock_theorique.php';      // Achats › le stock théorique : stock − ventes × recette, ce qui manquera, les commandes à réceptionner (04/12/2026)
 require __DIR__ . '/../../../panel/src/caisse.php';                    // Caisse : tickets, corrections, contrôle, lus et écrits dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/factures.php';                  // Factures : à facturer, différés, émises, Peppol, lus et écrits dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/produits_tfb.php';              // Produits : tarifs, en caisse, périodes, stock, pertes, lus et écrits dans TF Buddy (03/12/2026)
@@ -589,6 +592,11 @@ function route(string $method, string $path): mixed
         $f = mtRoute($method, $path);
         if ($f !== null) { return $f; }
     }
+    // --- Formation › Le manuel « L'équipe IA » (05/12/2026, src/equipe_ia.php) : lu par le catalogue des manuels.
+    if ($path === '/formation/equipe-ia' || str_starts_with($path, '/formation/equipe-ia/')) {
+        $f = eiaRoute($method, $path);
+        if ($f !== null) { return $f; }
+    }
     // --- Formation › Examens théoriques des candidats franchisés (26/11/2026, src/examens.php) ; /banque est lue par le Recrutement.
     if ($path === '/formation/examens' || str_starts_with($path, '/formation/examens/')) {
         $f = exRoute($method, $path);
@@ -725,6 +733,7 @@ function route(string $method, string $path): mixed
             preg_match('#^/rapports/run/(\d+)/pdf$#', $path, $m) === 1 => ep_rapport_run_pdf((int) $m[1]),
             $path === '/marketing/avis'                    => ep_reputation(),
             $path === '/visibilite'                        => ep_visibilite(),
+            $path === '/visibilite/cron'                   => ep_visibilite_cron(),
             $path === '/marketing/avis/recherche'          => ep_reputation_recherche(),
             $path === '/marketing'                     => ep_mkt(),
             // Le module Marketing (/marketing) : tous les canaux en une lecture.
@@ -853,6 +862,7 @@ function route(string $method, string $path): mixed
             $path === '/verification/recettes/sonde-prix' => ep_verification_sonde_prix(),
             $path === '/verification/recettes/sonde-chemin' => ep_verification_sonde_chemin(),
             $path === '/verification/recettes/fiche'  => ep_verification_fiche(),
+            $path === '/verification/recettes/source' => ep_verification_source(),   // la recette d'un produit, pour Troop (04/12/2026)
             $path === '/verification/recettes/edition' => ep_verification_edition(),
             $path === '/verification/recettes/candidats' => ep_verification_candidats(),
             $path === '/verification/recettes/registre' => ep_verification_registre(),
@@ -987,11 +997,17 @@ function route(string $method, string $path): mixed
             $path === '/fidelite/ticket'               => ep_fidelite_ticket(),
             $path === '/fidelite/client'               => ep_fidelite_client(),
             $path === '/assistant/magasin/questions'    => ep_assistant_questions(),
+            // L'équipe des agents du magasin (04/12/2026) : les douze postes de Troop, leur humeur pour le magasin, leurs « à faire ».
+            $path === '/assistant/magasin/equipe'       => ep_assistant_equipe(),
+            // Le rapport d'un agent pour le magasin, lu au clic (05/12/2026) : offres, promotions et fidélité, notes des contrôles, formations de produit.
+            $path === '/assistant/magasin/rapport'      => ep_assistant_rapport(),
             $path === '/assistant/coachs'               => ep_assistant_coachs(),
             $path === '/assistant/questions-posees'     => ep_assistant_questions_posees(),
             $path === '/marketing/newsletter/cron'               => ep_newsletter_cron(),
             $path === '/marketing/newsletter/contacts/lots'      => ep_newsletter_lots(),
             $path === '/prospection/offres'            => ep_prospection_offres(),
+            // Le suivi des offres par le Spécialiste vente, magasin par magasin, au siège (04/12/2026 ; lu par Troop)
+            $path === '/reseau/offres-suivi'           => oaReseau(),
             preg_match('#^/prospection/(\d{1,10})$#', $path, $m) === 1 => ep_prospection($m[1]),
             $path === '/visites/app'                   => ep_visites_app(),
             $path === '/visites/synthese'              => ep_visites_synthese(),

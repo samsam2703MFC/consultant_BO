@@ -85,7 +85,6 @@
 .fil-rond--pos { border: 1.5px solid var(--green); color: var(--green); background: #EAF2EC; }
 .fil-rond--att { border: 1.5px solid var(--prize); color: var(--prize-ink); background: var(--prize-soft); }
 .fil-ent__corps { min-width: 0; margin-bottom: 10px; padding: 11px 14px 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
-.fil-ent__corps--visite { border-left: 3px solid var(--accent); }
 .fil-ent__corps--sys { background: var(--table-head); }
 .fil-ent__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .fil-ent__type { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }

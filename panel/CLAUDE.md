@@ -125,6 +125,34 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (supprimer le stock) reste hors du dashboard. Au téléphone : Réclamations et Inventaire seulement. Banc :
   `docs/maquettes/clients-panel/banc/achats_sim.php` ; captures `docs/maquettes/achats/code-*.png`. Tests :
   `php panel/bin/tests_achats.php`.
+- **Achats › le stock théorique** (`src/stock_theorique.php`, 04/12/2026, Sam : « lance-toi, commence par le stock
+  théorique », `docs/maquettes/stock-theorique`) : le stock de TF Buddy ne baisse pas avec les ventes (dernier inventaire
+  + livraisons réceptionnées) ; théorique = stock − ventes depuis l'inventaire × recette − produits jetés × recette, et
+  reste à une date = théorique + commandes à venir − ventes prévues (moyenne des quatre derniers mêmes jours ouverts).
+  Tout est lu par l'API de TF Buddy (stock, inventaires, produits, `recipes/{id}/cost` en quantité brute, pertes,
+  commandes NEW/IN_TRANSIT) et par les tickets gardés (`svProduitsJour`) ; seules les recettes lues sont gardées un jour
+  (`stkRec:{magasin}`) ; rien n'est écrit. États d'une matière : `manque`, `negatif`, `aVerifier` (unité de la recette),
+  `nonCompte` (TF Buddy n'en tient aucun stock : pas de théorique, on le dit), `ok`. Une commande attendue aujourd'hui ou
+  avant et pas réceptionnée est **à réceptionner** : `GET /dashboard/achats/stock-theorique?shop=[&jusque=][&q=]`, l'outil
+  `stock_theorique` de l'assistant du magasin (ajouté à la FIN de `amOutils`, écrans `stock` et `cmdfour`), et l'à-faire
+  de l'acheteur (`stkAFaire`, en tête, que Troop réponde ou non). La route des pertes renvoie la fiche du magasin : on
+  n'en prend que les pièces. Pas d'écran propre pour l'instant. Tests : `php panel/bin/tests_stock_theorique.php`.
+- **Achats › l'acheteur, la suite** (04/12/2026, Sam : « fais toutes les fonctions ensuite push on line »,
+  `docs/maquettes/appels-offres`). Trois outils de plus dans `src/stock_theorique.php` et `src/appels_offres.php`, tous
+  ajoutés à la FIN de `amOutils` : `a_commander` (ce qu'il faut commander par fournisseur jusqu'à dimanche : stock
+  théorique + déjà commandé − ventes prévues **remises à l'échelle de ce qui reste à faire pour l'objectif de la semaine**,
+  `amBudget` ; facteur borné à `STK_OBJECTIF_MAX`, l'objectif illisible : on le dit et on reste aux ventes habituelles),
+  `ecarts_inventaire` (les deux derniers inventaires complets de la même source, par `invEcart` de
+  `consultant/src/inventaires.php`), `prix_matiere` (prix de la matière, tarifs des fournisseurs **libres** du magasin,
+  repère du catalogue public de bruyerre.be : prix d'article hors TVA, pas un prix négocié, matériel écarté, gardé un
+  jour dans `apoBru:*` ; `GET /dashboard/achats/prix?shop=&q=`) et `appel_offres` (lister, préparer un brouillon —
+  **le modèle n'envoie jamais**). **Appels d'offres** : onglet d'Achats › Matières (`?vue=matieres&ao=appels`, écran
+  `appels` de l'assistant), table **`panel_appel_offre`** (créée au premier appel, `apoTables`), matières **libres
+  seulement** (celles de la centrale sont écartées, et dites), un e-mail par fournisseur depuis la boîte du magasin
+  (`bmEnvoyer`), jamais deux fois au même, les réponses arrivent dans Boîte mail. `GET /dashboard/achats/appels-offres`,
+  `POST /dashboard/achats/appel-offres` (`action` : preparer, enregistrer, envoyer, clore, supprimer). Au banc :
+  `docs/maquettes/clients-panel/banc/appels_sim.php` (aucun e-mail ne part). Tests : `php panel/bin/tests_appels_offres.php`
+  et `php panel/bin/tests_stock_theorique.php`.
 - **Caisse** (`src/caisse.php`, `public/dashboard/caisse.js`, 03/12/2026, module 2 du transfert, maquette
   `docs/maquettes/caisse` validée : « ok fait tout ») : une entrée de Les chiffres, après Année, avec trois onglets repris
   du panel TF Buddy — **Tickets** (les tickets d'un jour, le détail, le reçu ou la facture PDF, la remarque, rattacher un
@@ -329,6 +357,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **La description du webshop** (04/12/2026, Marketing v1.30, `docs/maquettes/catalogue-descriptions` validée) : sous le
   nom de chaque produit, au bon comme au catalogue (pas dans la mise en page liste), `information_1` en français,
   `information_2` en néerlandais ; rien à changer au cockpit, il montre ce que le Marketing compose.
+  **Avec ou sans la description** (04/12/2026, Marketing v1.32, `docs/maquettes/bon-description-option` validée : « 1 oui 2
+  oui ») : la ligne « Description » sous le titre, un interrupteur (avec par défaut) gardé avec le bon (`descriptions`, que
+  `CM_CHAMPS_BON` laisse passer) ; le même au bon d'un catalogue (Mon catalogue › étape 5, `&desc=0` de la page d'impression,
+  un choix d'impression comme la langue, pas gardé ; le bouton « Bon de commande à mes prix » de la carte reste avec).
 - **QR codes** (`src/qr_magasin.php`, `public/dashboard/qrcodes.js` + `.css`, rail › Marketing, 03/12/2026, maquette
   `docs/maquettes/qr-codes-marketing` validée : « A, une langue, le siège ne prend pas ») : au bout du groupe Marketing, trois
   cartes — **Webshop** (`…/?shop={id}`), **Google Maps** (la fiche Google du magasin) et **Avis Google** (« Laisser un avis »
@@ -498,12 +530,79 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   évolution ; une recette sans coût est « coût manquant » et sort du food cost et de la marge ; « Tout replier ». « Exporter
   en PDF » : `GET /dashboard/analyse/document` (`daDocumentHtml`, A4 paysage, `doc_magasin.php`). Aucune lecture nouvelle
   de TF Buddy : `/dashboard/analyse/periode` (API, `apTranches2`). Tests : `php panel/bin/tests_analyse.php`.
+- **Assistant IA : l'équipe des agents** (`src/assistant_agents.php`, `public/dashboard/dashboard.js`, 04/12/2026, maquette
+  `docs/maquettes/assistant-agents` validée : « V1, 2 gris, 3 règles, 4 ok, code-le », puis « trop de texte sous les
+  agents, faire apparaître le texte au survol ») : les douze agents de Troop **remplacent** Mr. Pierre, le Coach, le Coach
+  Vente et le Professeur. Une rangée de vignettes (le portrait à l'humeur du jour et le nom, rien d'autre ; au survol, une
+  carte : l'humeur, ce qui la cause, ce que l'agent suit), le moins content d'abord ; l'humeur est celle du **magasin** quand
+  la mesure de Troop a une ligne pour lui, sinon celle du **réseau**, en gris et dite « réseau : ». Un clic ouvre le
+  panneau de l'agent : ses « à faire » pour le magasin, **par règles, sans modèle** (`agtAFaire` : les questions du poste à
+  l'humeur 4 ou 5 pour le magasin, trois au plus, la plus basse d'abord ; `AGT_ACTIONS` dit quoi faire et quelle page
+  ouvrir, et écarte ce que le magasin ne peut pas faire lui-même), puis la question qu'on lui pose et ses trois questions
+  toutes prêtes. Sans agent choisi, l'agent que la question regarde répond (`concerne` de Troop, sinon l'assistant de
+  direction), et la réponse dit qui. Le dashboard ne lit jamais `ai_tro_*` : il demande à Troop, de serveur à serveur
+  (`trooper/public/trooper/api/boutique.php`, ops `equipe` et `concerne`, jeton `erp_jeton_service`, adresse `tro_api_url`
+  d'erp_cles, sinon ce serveur ; chaque demande porte le client et la boutique). Troop muet : les douze agents restent,
+  sans humeur. Les moteurs d'avant répondent sous le nom de l'agent : le manuel pour le **Formateur**, les prix, les
+  bundles et les objectifs 2026 pour le **Spécialiste vente** (son métier se règle encore au cockpit, Assistant · agents),
+  la fiche du magasin pour les autres. « Ton de l'assistant » est retiré des Paramètres. La clé gardée avec une question
+  (`panel_aia_question.coach`, 20 caractères) est l'identifiant de l'agent, coupé (`agtCleGardee`). Route
+  `GET /assistant/magasin/equipe?shop=`. Banc : `docs/maquettes/assistant-agents/banc/banc.php` (un Troop local qui mesure
+  sur la production en lecture seule) ; captures `code-*.png`. **L'agent parle à UN magasin** (04/12/2026, Sam) : il ne dit
+  jamais « chaque magasin » ni « par magasin » — Troop relit tout texte avant de le rendre (`trooper/CLAUDE.md`, « L'équipe
+  d'une boutique »), `agtPersona` le dit au modèle (« votre magasin »), et les tests le vérifient sur les textes du module.
+  **Droit sur l'onglet** (04/12/2026, Sam : « le community manager qui demande les posts doit relier directement vers l'onglet
+  Créer un post ») : la page d'une règle peut nommer son onglet (`social:publier`, bouton « Créer un post ») ; le bouton
+  appelle `allerVers('social', {onglet})`, dit une fois à `reseaux.js` (`S.rxPage`, `racine(…, {page})`) : ensuite le
+  franchisé choisit ses onglets. Les onglets des Réseaux sociaux sont aussi dans la case « Aller à une page… »
+  (`RQ_ONGLETS`). Captures `creer-post-*.png` (`capturer-creer-post.cjs`).
+  **L'humeur sous les pieds** (05/12/2026, Sam : « un blur shadow en dessous de leurs petits pieds avec la couleur de
+  l'humeur, visible dès le premier coup ; au survol il grandit de 30 % et l'étiquette de détail devient visible », puis
+  « plus léger ») : le portrait est dans un `.ag-p` qui porte la classe de l'humeur (`agCoul`), son `::before` est une
+  ombre floue légère (opacité .45) à cette couleur — grise pour l'humeur du réseau, aucune pour un poste pas mesuré. Au
+  survol et au focus le `.ag-p` passe à `scale(1.3)` depuis les pieds (la rangée a 26 px au-dessus pour ça), son ombre
+  se renforce un peu (opacité .68 : « au survol la couleur devient légèrement moins légère ») et
+  l'étiquette `.ag-s` s'ouvre comme avant. Pas d'agrandissement dans la modale, ni sous 900 px, ni sans souris. Captures
+  `ombre-*.png` (`capturer-ombre.cjs`).
+  **Le rapport d'un agent** (05/12/2026, Sam, devant le tableau des douze fonctions : « Spécialiste vente : les offres,
+  rajouter ; Spécialiste marketing : informe sur les promotions en cours et fait un rapport (bundle, promotion, carte de
+  fidélité, récurrence des clients) ; Contrôle qualité : suit les notes des contrôles qualité ; Formateur : s'il y a des
+  produits en attente de validation de formation ») : `src/assistant_rapports.php`, `GET /assistant/magasin/rapport?shop=&agent=`
+  — ce que quatre agents (`AGT_RAPPORTS`, `rapport: true` dans l'équipe) savent en plus des jauges de Troop parce que le
+  dashboard le sait déjà : chacun relit sur le serveur la réponse de la page qui porte le sujet (`agrLire` : offres et
+  leur suivi sans la boîte, promotions, bundles, cartes, profils déjà lus, contrôles notés du mois, formations continues
+  du magasin), aucune table lue ici. Des lignes {libelle, valeur, detail, ton, vue, bouton} et des à-faire de la forme
+  d'`agtAFaire`, ajoutés à ceux de Troop. Lu AU CLIC (la fidélité demande des secondes ; le marketing est gardé 15 min,
+  `?frais=1`), seuls l'à-faire et le rapport se redessinent (`.ag-d-k` : la question en cours de frappe reste). Une
+  source muette : « pas lu », rien d'inventé. Les fonctions affichées ont suivi (« Offres, bureaux, livraison, panier »…).
+  **Le Spécialiste vente suit aussi les bureaux et la livraison** (05/12/2026, « rajoute dans le spécialiste des ventes
+  tout ce qui a trait au développement bureau, livraison… via les API TF Buddy ») : `agrVenteBureaux`, trois groupes à
+  l'écran (`groupe` sur la ligne → un intertitre `tr.g`) — Offres ; Bureaux et entreprises (demandes à valider, hors
+  zone, bureaux créés en 30 jours, formulaire d'inscription, bureaux livrés, entreprises actives) ; Commandes et
+  livraison (commandes du jour par canal, à livrer et sans tournée, tournées du jour, demain et les bureaux sans
+  commande, commandes de bureau de 7 jours face aux 7 d'avant). Tout vient des pages qui lisent TF Buddy par son API
+  (`ep_commandes_jour`, `ep_commandes_periode`, `ep_livraison`, `ep_clients_entreprises`), réduit à des COMPTES (aucun
+  nom ne sort) ; les demandes de bureau par `bdvLecture` (bureaux_dev.php), qui ne crée rien — `ep_bureaux_dev` ouvrirait
+  le formulaire d'un magasin qui n'en a pas. Les tournées et les bureaux ne s'ouvrent qu'au compte TF Buddy du magasin :
+  le rapport part avec son en-tête (`lireTfb`), et sans lui ces lignes disent « pas lu · connectez le compte TF Buddy du
+  magasin ». Les entreprises et les 7 jours (lents, lents à bouger) sont gardés 15 min (`agrRapport:b2b:<shop>`), le reste
+  se relit au clic. À faire : placer les commandes sans tournée (avant les offres), valider les demandes, relier un
+  bureau sans site, relancer les bureaux sans commande pour demain (avant 16 h). Les primes B2B et l'analyse B2B n'y sont
+  pas : elles se lisent dans les tickets en SQL, pas par l'API. Captures `rapport-specialiste-vente-bureaux-*.png`.
+  Pas encore : l'humeur et la phrase de l'agent n'en tiennent pas compte, et l'agent qui répond en conversation ne
+  reçoit pas son rapport. Tests `php panel/bin/tests_assistant_rapports.php` ; banc sur les réponses réelles et captures :
+  `rapports-banc.php`, `capturer-rapports.cjs`, `rapport-*.png`.
+  Tests : `php panel/bin/tests_assistant_agents.php`,
+  `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
+  montrent l'écran d'avant : à retourner.
 - **Vendre › Offres : le Spécialiste vente de Troop** (`src/offres_agent.php`, le bloc `ag*` de `public/dashboard/offres.js`,
   04/12/2026, Sam : « rajouter un agent trooper de commercial dans les offres du dashboard (envoie des SMS, des mails,
   réponses…) » ; maquette `docs/maquettes/offres-agent-commercial` validée : « 1 oui 2 oui 3 oui 4 oui, code-le ») : le poste
   MET-27 de Troop (nom fixe, portrait à l'humeur des faits) suit les offres en cours — l'envoi (e-mail avec le PDF depuis la
   boîte du magasin, et un SMS), la relance SMS à J+3, la relance e-mail à J+7, « à appeler » après deux relances, les
-  réponses des clients lues dans la réception et préparées par l'IA. Trois modes, **Éteint par défaut** ; seules les
+  réponses des clients lues dans la réception et préparées par l'IA. Trois modes, **« Prépare, vous validez » par défaut** depuis le 04/12/2026 (Sam : « allume le Spécialiste vente dans les
+  dashboards franchisés » ; `oaAllumerParDefaut` : un magasin qui n'a jamais choisi, sa boîte reliée, à l'horloge ou à
+  l'ouverture de ses offres ; « Éteint » choisi reste éteint ; maquette `docs/maquettes/offres-agent-allume`) ; seules les
   relances partent seules (« Relance seul », 9 h – 19 h, pas le dimanche, plus rien à 2 jours de l'événement) ; l'envoi de
   l'offre et chaque réponse attendent « Envoyer » ; « Envoyer et convertir en commande » ouvre la conversion habituelle, le
   jour et l'heure remplis, **jamais de conversion seule**. Remplace la règle « Relance d'une offre sans réponse » de la boîte.
@@ -512,4 +611,20 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `panel_offre_agent`, `panel_offre_suivi`. Le prompt de l'agent et de ses améliorations : `PROMPT.md` de la maquette. Banc
   (base de TEST, Dovecot et SMTP locaux, TF Buddy simulé) et captures `code-*.png` : section « Code » de son `LISEZMOI.md`.
   Tests : `php panel/bin/tests_offres_agent.php`.
+  **Lu par Troop** (04/12/2026, Sam : « ajoute le suivi des offres dans la fiche du poste Troop ») : `GET /reseau/offres-suivi`
+  (`oaReseau`, au siège seulement : `/reseau` n'est pas dans `ACCES_FRANCHISE`) rend, magasin par magasin, le même calcul
+  que la bande (`oaLire` sur les offres lues une fois) : le mode, les chiffres, l'humeur, et les offres qui attendent le
+  magasin (n°, ce qui attend, depuis quand) ; les totaux du réseau, dont celles qui attendent depuis plus d'un jour. Sans la
+  boîte, rien n'est envoyé ni planifié, et ni texte, ni e-mail, ni téléphone n'en sort. La fiche du poste de Troop
+  (`trooper/src/formation_postes.php`) la cite : ce qu'il sait faire, un point de contrôle, la section 5 de son rapport.
+  **Dans l'Assistant IA** (05/12/2026, Sam : « décide au mieux, mais la concurrence est un point important de la gestion
+  commerciale » ; `docs/maquettes/assistant-offres`, section « Code ») :
+  - Sa fonction devient « Panier, rayons, offres aux clients » (puis, le même jour, « Offres, bureaux, livraison, panier » :
+    son rapport suit aussi les bureaux et la livraison, voir « Le rapport d'un agent »). Il a quatre questions toutes prêtes sur une rangée :
+    « Où en sont mes offres ? » d'abord, puis celle de la concurrence, gardée.
+  - Ses « à faire » des offres (`oaAFaire`, par règles, à partir de `oaLire`) passent en tête, avant ceux de Troop.
+  - Son moteur a l'outil `offres_clients` (`oaOutil`, ajouté à la FIN de `amOutils`). Il est en lecture seule et
+    n'envoie, ne relance et ne convertit jamais rien. Il ne lit ni e-mail, ni téléphone, ni texte de message.
+  - **L'horloge démarre seule** : `bin/boite_cron.sh` pose le jeton `boiteJeton` s'il manque. Avant cela, l'horloge
+    s'arrêtait sans jeton, et le jeton ne naissait qu'avec un magasin (le 05/12/2026 : `allumes: 0`, `horloge: null`).
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).

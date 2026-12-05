@@ -1874,7 +1874,7 @@ button.at-skill-level:focus-visible { outline: 2px solid var(--at-primary); outl
 .tfb-media-grid { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; }
 .tfb-media-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .tfb-media-photo, .tfb-media-step { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
-.tfb-media-no { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--at-primary); color: #fff; font-size: 11px; margin-right: 6px; }
+.tfb-media-no { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--at-primary); color: #fff; font-size: 11px; margin-right: 6px; }
 .tfb-media-zone { position: relative; aspect-ratio: 4 / 3; border: 2px dashed var(--at-line-2); border-radius: var(--at-radius); display: grid; place-items: center; cursor: pointer; overflow: hidden; background: var(--at-bg-2); }
 .tfb-media-zone.is-photo { aspect-ratio: 1; }
 .tfb-media-zone.has-image { border-style: solid; border-color: var(--at-line); }
@@ -1884,6 +1884,15 @@ button.at-skill-level:focus-visible { outline: 2px solid var(--at-primary); outl
 .tfb-media-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--at-muted); font-size: 12px; text-align: center; padding: 8px; }
 .tfb-media-empty .bi { font-size: 22px; }
 .tfb-media-del { position: absolute; top: 6px; right: 6px; }
+/* [465] Fiche produit : étapes de l'instruction de la recette, en lecture (édition dans l'assistant « Instrukcja »). */
+.tfb-media-instr-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; margin-bottom: 2px; }
+.tfb-media-sp { flex: 1; }
+.tfb-media-state { font-size: 11.5px; font-weight: 600; border-radius: 6px; padding: 1px 8px; background: #f1ece6; color: #6b625b; }
+.tfb-media-state.is-approved { background: rgba(46, 125, 79, .12); color: var(--at-success, #2e7d4f); }
+.tfb-media-state.is-changed { background: rgba(183, 121, 31, .14); color: #8a5a12; }
+ol.tfb-media-ro { list-style: none; padding: 0; margin: 0; }
+.tfb-media-ro .tfb-media-zone { cursor: default; border-style: solid; border-width: 1px; }
+.tfb-media-ro .tfb-media-step strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
 @media (max-width: 991px) { .tfb-media-grid { grid-template-columns: 1fr; } .tfb-media-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Dostawy surowców (Produkcja) : tydzień dzień po dniu, zaległe, dostawcy. */
@@ -4324,3 +4333,45 @@ button.ct-cell.on { outline: 2px solid var(--ct-red); outline-offset: 1px; }
 .sl-table tfoot td { border-top: 2px solid var(--at-line-2); }
 .lc-table td { vertical-align: middle; }
 
+
+/* --- [465] « Popraw pisownię » (assets/js/spell-panel.js) : panneau latéral des corrections proposées par Claude ---
+   Panneau beige clair (#F4EFE8) à droite, comme la maquette 1 de l'assistant « Instrukcja » : une ligne par champ
+   corrigé, case à cocher, différence mot à mot (supprimé en rouge barré, ajouté en vert). Non modal : la page reste
+   visible et lisible à côté ; Échap ou « Zamknij » le ferme. */
+.at-spell { position: fixed; top: 16px; right: 16px; max-height: calc(100vh - 32px); z-index: 1065; width: min(420px, calc(100vw - 32px));
+  display: flex; flex-direction: column; padding: 16px 18px; border-radius: 16px; background: var(--color-bg-secondary, #F4EFE8);
+  border: 1px solid var(--color-border-tertiary, rgba(34, 34, 34, 0.10)); box-shadow: 0 24px 60px rgba(34, 34, 34, 0.22);
+  color: var(--color-text, #222); font-family: var(--font-ui, inherit); animation: atSpellIn .3s var(--ds-ease, ease-out); }
+.at-spell:focus { outline: none; }
+.at-spell:focus-visible { box-shadow: 0 0 0 3px rgba(141, 29, 44, 0.25), 0 24px 60px rgba(34, 34, 34, 0.22); }
+@keyframes atSpellIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.at-spell-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 15px; }
+.at-spell-head .bi-spellcheck { color: var(--color-primary, #8D1D2C); font-size: 17px; }
+.at-spell-count { margin-left: auto; color: var(--color-text-muted, #666); font-size: 12.5px; white-space: nowrap; }
+.at-spell-x { border: 0; background: var(--color-surface, #fff); width: 30px; height: 30px; border-radius: 8px; display: inline-grid;
+  place-items: center; color: var(--color-text-muted, #666); font-size: 12px; flex: none; transition: transform .25s, color .2s; }
+.at-spell-head .at-spell-count + .at-spell-x { margin-left: 4px; }
+.at-spell-x:hover { color: var(--color-primary, #8D1D2C); transform: rotate(90deg); }
+.at-spell-lead { margin: 0 0 8px; color: var(--color-text-muted, #666); font-size: 12.5px; line-height: 1.4; }
+.at-spell-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.at-spell-row { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--color-border-tertiary, rgba(34, 34, 34, 0.10));
+  font-size: 13.5px; line-height: 1.45; cursor: pointer; margin: 0; color: var(--color-text, #222); font-weight: 400; }
+.at-spell-row .form-check-input { flex: none; margin-top: 3px; cursor: pointer; }
+.at-spell-row small { display: block; color: #8a847b; font-size: 11.5px; margin-bottom: 1px; }
+.at-spell-body { min-width: 0; }
+.at-spell-diff { white-space: pre-wrap; overflow-wrap: anywhere; }
+.at-spell-diff del { color: #b3261e; text-decoration: line-through; background: #fbe9e7; border-radius: 3px; padding: 0 1px; }
+.at-spell-diff ins { color: #2e7d4f; text-decoration: none; background: #e6f4ea; font-weight: 600; border-radius: 3px; padding: 0 1px; }
+.at-spell-diff del + ins { margin-left: 3px; }
+.at-spell-row.is-off .at-spell-diff { opacity: .6; }
+.at-spell-state { display: flex; align-items: flex-start; gap: 8px; padding: 14px 12px; border-radius: 12px; background: var(--color-surface, #fff);
+  font-size: 13.5px; line-height: 1.4; }
+.at-spell-state > i { font-size: 16px; line-height: 1.2; }
+.at-spell-state.is-loading { align-items: center; color: var(--color-text-muted, #666); }
+.at-spell-state.is-empty > i { color: #2e7d4f; }
+.at-spell-state.is-error { color: #b3261e; background: #fbe9e7; }
+.at-spell-retry { margin-top: 8px; }
+.at-spell-note { margin: 8px 0 0; color: var(--color-text-muted, #666); font-size: 12px; }
+.at-spell-foot { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--color-border-tertiary, rgba(34, 34, 34, 0.10)); }
+.at-spell-foot .btn-light, .at-spell .at-spell-retry { background: var(--color-surface, #fff); }
+@media (max-width: 575.98px) { .at-spell { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 80vh; } }

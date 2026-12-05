@@ -334,7 +334,9 @@ input:disabled, select:disabled, textarea:disabled { color: var(--faint); cursor
 
 /* 7.10 Chiffres clés */
 .kpi-row { display: flex; flex-wrap: wrap; padding: 4px 0; }
-.kpi { flex: 1; min-width: 176px; padding: 13px 18px; border-left: 3px solid var(--line); }
+/* Jamais de bande sur le bord d'une vignette (04/12/2026, Sam) : un filet fin entre deux chiffres, pas de bande devant chacun. */
+.kpi { flex: 1; min-width: 176px; padding: 13px 18px; }
+.kpi + .kpi { border-left: 1px solid var(--line); }
 .kpi__value { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 .kpi__label { font-size: 10.5px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--faint); margin-top: 5px; }
@@ -469,7 +471,6 @@ button.sidebar__item.is-active { background: rgba(141, 29, 44, 0.08); }
 .levier-badge--solid { color: #fff; background: var(--levc); }
 .levier-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; background: var(--levc); display: inline-block; }
 .levier-badge .levier-dot { width: 8px; height: 8px; }
-.levier-item { border-left: 3px solid var(--levc); padding-left: 16px; }
 .levier-progress { height: 6px; border-radius: 6px; background: var(--chip); overflow: hidden; }
 .levier-progress__fill { height: 100%; border-radius: 6px; background: var(--levc); }
 

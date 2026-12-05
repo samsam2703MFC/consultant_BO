@@ -2009,7 +2009,7 @@
         <div class="tl-trk" data-trk="${x.t.id}" data-a0="${a}" data-b0="${b}">${fond.join('')}${graduations.join('')}<span class="ln"></span>${mod ? `<span class="kn fant" style="left:${pos(av)}"></span>` : ''}
           <span class="kn${mod ? ' mod' : ''}" style="left:${pos(Math.min(b, Math.max(a, ap)))}" tabindex="0" role="slider" aria-valuetext="${tlFmt(ap)}" aria-label="Heure de ${esc(x.t.nom)}" data-kn="${x.t.id}"><i>${tlFmt(ap)}</i></span></div></div>`;
     }).join('');
-    return `<div class="tl-d" style="border-left-color:${c}"><div class="tl-dt"><b>${esc(T.par === 'zone' ? posteAff(k) : k)} · ${tlFmt(s)} – ${tlFmt(s + TL_PAS)}</b><span class="mu">${L.length} tâche${L.length > 1 ? 's' : ''} · glissez le rond sur la journée (par ${TL_CRAN} min, ou ← → au clavier) ; en gris, la charge de la ligne</span><span class="sp"></span>
+    return `<div class="tl-d"><div class="tl-dt"><i class="tl-pt" style="background:${c}"></i><b>${esc(T.par === 'zone' ? posteAff(k) : k)} · ${tlFmt(s)} – ${tlFmt(s + TL_PAS)}</b><span class="mu">${L.length} tâche${L.length > 1 ? 's' : ''} · glissez le rond sur la journée (par ${TL_CRAN} min, ou ← → au clavier) ; en gris, la charge de la ligne</span><span class="sp"></span>
         <span class="mu">tout déplacer :</span><button class="tk-btn mini" data-a="tlTout" data-v="-30">− 30 min</button><button class="tk-btn mini" data-a="tlTout" data-v="30">+ 30 min</button><button class="tk-x" data-a="tlFermer" title="Fermer">×</button></div>
       <div class="tl-ls">${lignes || '<div class="mu">Plus aucune tâche ici.</div>'}</div>
       ${T.err ? `<div class="tk-err" style="margin:0 14px 10px">${esc(T.err)}</div>` : ''}

@@ -33,7 +33,8 @@ avec son portrait et ses cinq humeurs (`trooper/public/trooper/metiers/`). La ma
 | 2 relances sans réponse | vous demande d'appeler le client | — | — |
 
 Il ne fait jamais seul : un prix, une remise, un produit, une conversion. Il envoie de 9 h à 19 h, jamais le dimanche, et
-plus rien à 2 jours de l'événement. Il s'arrête dès que le client répond. Éteint par défaut, comme le pilote de la boîte mail.
+plus rien à 2 jours de l'événement. Il s'arrête dès que le client répond. Éteint par défaut, comme le pilote de la boîte mail
+(le 04/12/2026, il passe allumé par défaut en « Prépare, vous validez » : `../offres-agent-allume/`).
 
 ## Construction proposée (après validation)
 

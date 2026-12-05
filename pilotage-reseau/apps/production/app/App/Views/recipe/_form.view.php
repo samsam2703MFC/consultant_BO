@@ -211,7 +211,7 @@ $added = array_values(array_filter((array) ($old[$sub['key']] ?? []), fn($item) 
                         <?php $stepLines = array_values(array_filter(preg_split('/\R/', (string) ($steps_text ?? '')), fn($l) => trim($l) !== '')); ?>
                         <h5 class="mt-4">Instrukcja <small class="text-muted fw-normal"><?= count($stepLines) ?> <?= count($stepLines) === 1 ? 'krok' : 'kroków' ?></small></h5>
                         <?php if ($stepLines): ?><ol class="mb-2"><?php foreach ($stepLines as $line): ?><li><?= $e($line) ?></li><?php endforeach; ?></ol><?php else: ?><p class="text-muted mb-2">Brak kroków.</p><?php endif; ?>
-                        <a class="btn btn-sm btn-outline-secondary" href="<?= ROOT ?>/recipes/<?= (int) $recipe_id ?>/preparation-steps"><i class="bi bi-list-ol"></i> Edytuj instrukcję (kroki i zdjęcia)</a>
+                        <a class="btn btn-sm btn-outline-secondary" href="<?= ROOT ?>/recipe-instructions/<?= (int) $recipe_id ?>"><i class="bi bi-list-ol"></i> Edytuj instrukcję (etapy ze zdjęciami)</a>
                     <?php endif; ?>
                     </section>
 

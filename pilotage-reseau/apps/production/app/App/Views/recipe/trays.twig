@@ -1,0 +1,80 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Blachy sklepów{% endblock %}
+
+{# [465] B2 : blachy sklepów — la tablette (« Nowy produkt » → Pakowanie) calcule combien de pièces cuites tiennent sur une
+   blacha (deux orientations) et propose des opakowania qui tombent juste. Une blacha retirée est seulement désactivée. #}
+
+{% block page_heading %}
+<div class="page-heading">
+    <h3><i class="bi bi-grid-3x2"></i> Blachy sklepów</h3>
+    <p class="text-subtitle text-muted">Wymiary blach, na których sklepy pieką produkty — tablet liczy z nich sztuki na blachę (ekran « Pakowanie » nowego produktu).</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="section">
+    <div class="card">
+        <div class="card-body">
+            <table class="table st-trays mb-2">
+                <thead><tr><th>Nazwa</th><th class="text-end">Długość (mm)</th><th class="text-end">Szerokość (mm)</th><th>Aktywna</th><th></th></tr></thead>
+                <tbody id="stRows"></tbody>
+            </table>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary" id="stAdd"><i class="bi bi-plus-lg"></i> Dodaj blachę</button>
+                <button type="button" class="btn btn-primary" id="stSave">Zapisz</button>
+            </div>
+            <p class="st-hint mt-3 mb-0"><i class="bi bi-info-circle"></i> Najwyżej 20 blach, wymiary 100–2000 mm (dłuższy bok = długość). Blacha używana przez produkt nie znika : odznacz « Aktywna ».</p>
+        </div>
+    </div>
+</section>
+<script type="application/json" id="stBoot">{{ trays|json_encode|raw }}</script>
+{% endblock %}
+
+{% block scripts %}
+{% include 'page_components/ajax_helpers.twig' %}
+<style>
+.st-trays input[type=text],.st-trays input[type=number]{border:1px solid var(--at-line,#e6e0d8);border-radius:8px;padding:5px 8px;width:100%}
+.st-trays input[type=number]{text-align:right;max-width:120px;margin-left:auto;display:block}
+.st-trays td{vertical-align:middle}
+.st-trays .del{border:1px solid transparent;background:#fff;color:#9b1c1c;border-radius:6px;padding:2px 8px}.st-trays .del:hover{border-color:#f1d2cd;background:#fdf3f1}
+.st-hint{font-size:12.5px;color:#5c5852}
+</style>
+<script>
+(function () {
+    // Liste éditée en place ; « Zapisz » envoie toute la liste (une ligne retirée = désactivée côté serveur).
+    let rows = JSON.parse(document.getElementById('stBoot').textContent || '[]');
+    const body = document.getElementById('stRows');
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    function render() {
+        body.innerHTML = rows.map((r, i) => '<tr data-i="' + i + '">' +
+            '<td><input type="text" maxlength="60" data-f="name" value="' + esc(r.name) + '"></td>' +
+            '<td><input type="number" min="100" max="2000" step="1" data-f="width_mm" value="' + esc(r.width_mm) + '"></td>' +
+            '<td><input type="number" min="100" max="2000" step="1" data-f="depth_mm" value="' + esc(r.depth_mm) + '"></td>' +
+            '<td><input type="checkbox" class="form-check-input" data-f="active"' + (r.active ? ' checked' : '') + '></td>' +
+            '<td class="text-end">' + (r.id ? '' : '<button type="button" class="del" data-del="' + i + '" title="Usuń"><i class="bi bi-x-lg"></i></button>') + '</td></tr>').join('');
+    }
+    body.addEventListener('input', (e) => {
+        const tr = e.target.closest('tr[data-i]');
+        if (!tr) return;
+        const r = rows[+tr.dataset.i];
+        const f = e.target.dataset.f;
+        r[f] = f === 'active' ? e.target.checked : e.target.value;
+    });
+    body.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-del]');
+        if (!b) return;
+        rows.splice(+b.dataset.del, 1);
+        render();
+    });
+    document.getElementById('stAdd').addEventListener('click', () => { rows.push({id: null, name: '', width_mm: '', depth_mm: '', active: true}); render(); });
+    document.getElementById('stSave').addEventListener('click', () => {
+        at.send('/ajax/recipe-instructions/trays', 'PUT', {trays: rows}).then((res) => {
+            at.notify(res.ok, res.message || (res.ok ? 'Zapisano' : 'Błąd'));
+            if (res.ok && Array.isArray(res.data)) { rows = res.data; render(); }
+        });
+    });
+    render();
+})();
+</script>
+{% endblock %}

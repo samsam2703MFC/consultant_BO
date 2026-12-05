@@ -51,6 +51,7 @@ final class DevProductService
         private TransactionManager $tx,
         private AppNotificationService $notifications,
         private DevCardService $cards,
+        private NewProductService $newProducts,
     ) {
     }
 
@@ -61,7 +62,10 @@ final class DevProductService
         $rows = $this->repo->forGroup($this->groupId($context));
         $stages = $this->repo->lastStages(array_map(fn($r) => (int) $r['id'], $rows));
         $i = $context->translator->lang() === 'fr' ? 1 : 0;
-        return ['products' => array_map(fn($r) => $this->row($r) + ['stage' => $this->stage($stages[(int) $r['id']] ?? null), 'dev' => $this->devState($r, $i)], $rows)];
+        // [465] B2 : « Nowy produkt » (droit « recipe_instructions » du poste) — l'onglet s'affiche même sans produit du groupe.
+        $allowed = $this->newProducts->allowed($context);
+        return ['products' => array_map(fn($r) => $this->row($r) + ['stage' => $this->stage($stages[(int) $r['id']] ?? null), 'dev' => $this->devState($r, $i)], $rows),
+            'new_product' => ['allowed' => $allowed, 'drafts' => $allowed ? $this->newProducts->draftCount() : 0]];
     }
 
     /** Ekran główny tabletu (bez logowania osoby) : nowe produkty grupy i następny krok. */
@@ -258,6 +262,8 @@ final class DevProductService
             $recipe = $this->repo->finalProductRecipe($productId);
             if ($recipe !== null) $this->repo->setTestProductRecipe($id, $recipe);
         });
+        // [465] B2 : produit venu de la tablette — étapes, finition, références qualité vers la recette, photo principale = vignette.
+        $this->newProducts->onLaunch($id, $productId, $this->repo->finalProductRecipe($productId), $userId);
         return $this->sheet($id);
     }
 
@@ -285,7 +291,16 @@ final class DevProductService
         $raw = $this->repo->testProductRaw($id);
         return ['test_id' => $id, 'name' => (string) $p['name'], 'id_category' => isset($raw['id_category']) ? (int) $raw['id_category'] : null,
             'id_section' => $p['id_section'] !== null ? (int) $p['id_section'] : null, 'label_type' => (int) ($raw['label_type'] ?? 0),
-            'id_recipe' => $p['id_recipe'] !== null ? (int) $p['id_recipe'] : null, 'recipe_name' => $p['recipe_name']];
+            'id_recipe' => $p['id_recipe'] !== null ? (int) $p['id_recipe'] : null, 'recipe_name' => $p['recipe_name'],
+            // [465] B2 : saisi sur la tablette (« Nowy produkt ») — poids, sachet, carton, ingrédients du zarób ; null sinon.
+            'tablet' => $this->newProducts->launchPrefill($id)];
+    }
+
+    /** [465] B2 : photo saisie sur la tablette (« Nowy produkt ») pour la carte du bureau — seulement une photo de ce produit. */
+    public function newProductPhoto(int $id, int $photoId): ?array
+    {
+        $p = $this->newProducts->deskPhoto($id, $photoId);
+        return $p !== null ? ['mime' => $p['mime'], 'image' => $p['bytes']] : null;
     }
 
     public function trialPhoto(int $photoId): ?array
@@ -313,7 +328,9 @@ final class DevProductService
             // Receptura na karcie [201] : wybór z wyszukiwarką (przed wprowadzeniem) i opis wybranej (składniki, koszt, karton).
             'recipes' => $p['stage'] === 'launched' ? [] : $this->repo->recipeChoices(),
             'recipe_info' => $p['id_recipe'] !== null ? $this->repo->recipeInfo((int) $p['id_recipe']) : null,
-            'photos' => $this->repo->photos($id), 'stages' => $this->repo->stages($id)];
+            'photos' => $this->repo->photos($id), 'stages' => $this->repo->stages($id),
+            // [465] B2 : tout ce que la tablette a saisi (« Nowy produkt »), en lecture ; null sans brouillon.
+            'new_product' => $this->newProducts->forDesk($id)];
     }
 
     public function save(int $id, array $input, ?int $userId): array

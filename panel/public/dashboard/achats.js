@@ -58,7 +58,7 @@
   const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICO = { x: 'M18 6L6 18M6 6l12 12', plus: 'M12 5v14M5 12h14', cam: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' };
   const ONGLETS = {
-    matieres: [['matieres', 'Matières'], ['tarifs', 'Tarifs'], ['fournisseurs', 'Fournisseurs']],
+    matieres: [['matieres', 'Matières'], ['tarifs', 'Tarifs'], ['fournisseurs', 'Fournisseurs'], ['appels', 'Appels d’offres']],
     cmdfour: [['cours', 'En cours'], ['nouvelle', 'Nouvelle commande'], ['recues', 'Reçues'], ['demandes', 'Demandes d’achat']],
     stock: [['stock', 'Stock'], ['inventaire', 'Inventaire'], ['historique', 'Historique']],
     hors: [['hors', 'Hors produit']],
@@ -72,7 +72,7 @@
   const st = { shop: null, api: '../api/cockpit', el: null, page: 'matieres', onglet: 'matieres', aller: null, onCompte: null, onOnglet: null, tel: false,
     D: {}, err: {}, lit: {}, msg: null, busy: false, mo: null,
     q: '', four: '', ouv: {}, plus: {}, recettes: null, tarF: 0, tarVue: null, evo: null,
-    rec: null, detail: null, nv: null, stF: 'sous', inv: null, hist: null, hp: null, matF: 0, nR: 50, suivi: null, src: '', lot: 0, lotF: 0, iq: '' };
+    rec: null, detail: null, nv: null, stF: 'sous', inv: null, hist: null, hp: null, matF: 0, nR: 50, suivi: null, src: '', lot: 0, lotF: 0, iq: '', ao: null, aoMots: '' };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -98,6 +98,7 @@
     unites: f => lire('unites', '/dashboard/achats/unites', null, f),
     commande: (id, f) => lire('commande|' + id, '/dashboard/achats/commande', { id }, f),
     livree: (id, f) => lire('livree|' + id, '/dashboard/achats/livree', { id }, f),
+    appels: f => lire('appels', '/dashboard/achats/appels-offres', null, f),
     stock: f => lire('stock', '/dashboard/achats/stock', null, f),
     inventaires: f => lire('inventaires', '/dashboard/achats/inventaires', null, f),
     inventaire: (id, f) => lire('inventaire|' + id, '/dashboard/achats/inventaires', { id }, f),
@@ -120,6 +121,7 @@
       });
     }
     if (o === 'fournisseurs') { return R.fournisseurs(force); }
+    if (o === 'appels') { return R.appels(force); }
     if (o === 'cours') { return Promise.all([R.commandes(force), st.rec ? R.commande(st.rec.id, force) : null, st.suivi ? R.execution(st.suivi, force) : null]); }
     if (o === 'recues' || o === 'demandes') { return Promise.all([R.commandes(force), st.detail && o === 'recues' ? R.livree(st.detail, force) : null]); }
     if (o === 'nouvelle') { nvInit(); return R.matieres(force).then(() => { nvFournisseurParDefaut(); return R.besoin(force); }); }
@@ -298,6 +300,59 @@
     };
     return tete('') + resume(`Les fournisseurs du magasin, leurs jours de livraison et leurs conditions. Un fournisseur libre reçoit la commande par e-mail : il lui faut un contact (nom, téléphone, e-mail).${D.conditionsLues ? '' : ' <span class="ach-att">Les conditions ne se lisent qu’avec le compte du magasin.</span>'}`)
       + carte(`<table><thead><tr><th>Fournisseur</th><th>Source</th><th class="num">Matières</th><th>Livraison</th><th class="num">Minimum</th><th>Frais de port</th><th>Contacts</th><th></th></tr></thead><tbody>${D.fournisseurs.map(ligne).join('')}</tbody></table>`);
+  }
+
+  /* ── Appels d'offres (04/12/2026) : une demande de prix aux fournisseurs, pour les matières libres ──────────────
+   * Gardés au cockpit (panel/src/appels_offres.php). L'assistant ou ce champ prépare un brouillon ; rien ne part sans le
+   * bouton « Envoyer », depuis la boîte mail du magasin : les réponses y reviennent. */
+  const aoQte = l => l.quantite == null ? '' : String(l.quantite).replace('.', ',');
+  function aoOuvrir(a) {
+    st.ao = { id: a.id, statut: a.statut, objet: a.objet, message: a.message, repondreAvant: a.repondreAvant || '', lignes: a.lignes.map(l => Object.assign({}, l)),
+      destinataires: a.destinataires.map(d => Object.assign({}, d)), nom: '', email: '', sur: false, touche: false };
+  }
+  const aoCorps = () => ({ id: st.ao.id, objet: st.ao.objet, message: st.ao.message, repondreAvant: st.ao.repondreAvant,
+    lignes: st.ao.lignes.map(l => ({ id: l.id, quantite: l.quantite })), destinataires: st.ao.destinataires.map(d => ({ email: d.email, nom: d.nom, idFournisseur: d.idFournisseur || 0 })) });
+  /** Après une écriture : la liste relue, et le brouillon rouvert sur ce que le serveur a gardé. */
+  function aoApres(d) { delete st.D.appels; R.appels(true); if (d && d.appel) { aoOuvrir(d.appel); } }
+  function pageAppels() {
+    const [D, x] = pret('appels', 'des appels d’offres');
+    if (!D) { return tete('') + x; }
+    const boite = D.boite ? '' : ' <span class="ach-att">La boîte mail du magasin n’est pas reliée : rien ne peut partir tant qu’elle ne l’est pas (Boîte mail).</span>';
+    if (st.ao) {
+      const a = st.ao, brouillon = a.statut === 'brouillon', reste = a.destinataires.filter(d => !d.envoyeLe);
+      const lignes = a.lignes.map((l, i) => `<tr><td>${esc(l.nom)}</td>
+        <td class="num">${brouillon ? `<input class="ach-saisie" type="text" inputmode="decimal" data-champ="aoQ" data-id="${i}" value="${esc(aoQte(l))}" aria-label="Quantité par semaine"> ` : esc(aoQte(l) || '—') + ' '}<span class="ach-u">${esc(l.unite)}</span></td>
+        <td class="ach-act">${brouillon && a.lignes.length > 1 ? `<button type="button" class="linklike" data-act="ao-ligne-x" data-id="${i}">retirer</button>` : ''}</td></tr>`).join('');
+      const dest = a.destinataires.map((d, i) => `<tr><td>${esc(d.nom || '—')}</td><td>${esc(d.email)}</td>
+        <td class="${d.envoyeLe ? 'ach-ok' : d.erreur ? 'ach-ko' : 'ach-faible'}">${d.envoyeLe ? 'envoyé le ' + fDA(d.envoyeLe) : d.erreur ? esc(d.erreur) : 'pas encore envoyé'}</td>
+        <td class="ach-act">${!d.envoyeLe && a.statut !== 'clos' ? `<button type="button" class="linklike" data-act="ao-dest-x" data-id="${i}">retirer</button>` : ''}</td></tr>`).join('');
+      const ajout = a.statut === 'clos' ? '' : `<div class="ach-acts ach-ao-ajout"><input class="input" type="text" data-champ="aoNom" value="${esc(a.nom)}" placeholder="Fournisseur" aria-label="Nom du fournisseur">
+        <input class="input" type="email" data-champ="aoEmail" value="${esc(a.email)}" placeholder="adresse e-mail" aria-label="Adresse e-mail du fournisseur"><button type="button" class="btn btn--sm" data-act="ao-dest-plus">Ajouter</button></div>`;
+      const envoyer = a.statut === 'clos' ? '' : a.sur
+        ? `<button type="button" class="linklike" data-act="ao-non">annuler</button><button type="button" class="btn btn--primary${st.busy ? ' is-busy' : ''}" data-act="ao-envoyer"${st.busy ? ' disabled' : ''}>Confirmer l’envoi à ${reste.length} ${pl(reste.length, 'fournisseur', 'fournisseurs')}</button>`
+        : !reste.length && !brouillon ? ''
+          : `<button type="button" class="btn btn--primary" data-act="ao-sur"${reste.length && a.lignes.length && D.boite && !st.busy ? '' : ' disabled'}>${reste.length ? `Envoyer à ${reste.length} ${pl(reste.length, 'fournisseur', 'fournisseurs')}` : 'Envoyer'}</button>`;
+      return tete('') + `<button type="button" class="linklike ach-retour" data-act="ao-fermer">‹ Appels d’offres</button>`
+        + resume(`Appel d’offres n° ${a.id} · <b>${brouillon ? 'brouillon' : a.statut === 'clos' ? 'clos' : 'envoyé'}</b>. Chaque fournisseur reçoit son propre e-mail, depuis la boîte du magasin ; sa réponse arrive dans Boîte mail.${boite}`)
+        + carte(`<table><thead><tr><th>Matière</th><th class="num">Par semaine, environ</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`)
+        + carte(`<table><thead><tr><th>Fournisseur</th><th>Adresse</th><th>Envoi</th><th></th></tr></thead><tbody>${dest || '<tr><td colspan="4" class="ach-faible">Aucun destinataire : ajoutez l’adresse d’un fournisseur.</td></tr>'}</tbody></table>`) + ajout
+        + (brouillon ? `<div class="ach-ao-msg"><label class="ach-f"><span class="field-label">Objet</span><input class="input" type="text" data-champ="aoObjet" value="${esc(a.objet)}" maxlength="190"></label>
+            <label class="ach-f"><span class="field-label">Réponse attendue avant le</span><input class="input ach-ao-date" type="date" data-champ="aoAvant" value="${esc(a.repondreAvant)}"></label>
+            <label class="ach-f"><span class="field-label">Message</span><textarea class="input" rows="12" data-champ="aoMessage">${esc(a.message)}</textarea></label></div>`
+          : `<pre class="ach-ao-lu">${esc(a.message)}</pre>`)
+        + `<div class="ach-fin">${brouillon ? `<button type="button" class="linklike ach-ko" data-act="ao-supprimer">supprimer le brouillon</button>` : a.statut === 'envoye' ? `<button type="button" class="linklike" data-act="ao-clore">clore cet appel d’offres</button>` : ''}
+          <span class="ach-sp"></span>${brouillon ? `<button type="button" class="btn btn--ghost" data-act="ao-enregistrer"${st.busy ? ' disabled' : ''}>Enregistrer</button>` : ''}${envoyer}</div>`;
+    }
+    const etat = a => a.statut === 'brouillon' ? '<span class="ach-att">brouillon, à relire</span>' : a.statut === 'clos' ? '<span class="ach-faible">clos</span>'
+      : `<span class="ach-ok">envoyé le ${fDA(a.envoyeLe)} à ${a.envoyes}</span>`;
+    const ligne = a => `<tr data-act="ao-ouvrir" data-id="${a.id}" class="ach-clic"><td class="num">${a.id}</td><td>${esc(a.lignes.map(l => l.nom).join(', '))}</td><td class="num">${a.destinataires.length}</td>
+      <td>${etat(a)}</td><td>${a.repondreAvant ? fD(a.repondreAvant) : '—'}</td><td class="ach-act"><button type="button" class="linklike" data-act="ao-ouvrir" data-id="${a.id}">ouvrir</button></td></tr>`;
+    const nouveau = `<div class="ach-acts ach-ao-nouveau"><input class="input" type="text" id="ach-ao-mots" data-champ="aoMots" value="${esc(st.aoMots)}" placeholder="Matières, séparées par une virgule : salade, tomates" aria-label="Matières à mettre en concurrence">
+      <button type="button" class="btn btn--primary btn--sm${st.busy ? ' is-busy' : ''}" data-act="ao-preparer"${st.aoMots.trim() && !st.busy ? '' : ' disabled'}>Préparer un appel d’offres</button></div>`;
+    return tete('') + resume(`Une demande de prix envoyée par e-mail à vos fournisseurs, pour vos matières libres. Les matières de la centrale n’y entrent pas : leur prix est négocié par le réseau.${boite}`)
+      + nouveau
+      + (D.appels.length ? carte(`<table><thead><tr><th class="num">N°</th><th>Matières</th><th class="num">Destinataires</th><th>État</th><th>Réponse avant le</th><th></th></tr></thead><tbody>${D.appels.map(ligne).join('')}</tbody></table>`)
+        : '<p class="ach-vide">Aucun appel d’offres pour le moment.</p>');
   }
 
   /* ── Commandes fournisseurs ─────────────────────────────────────────────────────────────────────────────────── */
@@ -791,7 +846,7 @@
     const actif = document.activeElement, id = actif && st.el.contains(actif) && actif.id ? actif.id : null, pos = id && actif.selectionStart != null ? actif.selectionStart : null;
     const champ = actif && st.el.contains(actif) && actif.dataset && actif.dataset.champ ? [actif.dataset.champ, actif.dataset.id || ''] : null;
     const o = st.onglet;
-    const corps = st.page === 'hors' ? pageHors() : o === 'tarifs' ? pageTarifs() : o === 'fournisseurs' ? pageFournisseurs() : o === 'cours' ? pageCours() : o === 'nouvelle' ? pageNouvelle()
+    const corps = st.page === 'hors' ? pageHors() : o === 'tarifs' ? pageTarifs() : o === 'fournisseurs' ? pageFournisseurs() : o === 'appels' ? pageAppels() : o === 'cours' ? pageCours() : o === 'nouvelle' ? pageNouvelle()
       : o === 'recues' ? pageRecues() : o === 'demandes' ? pageDemandes() : o === 'stock' ? pageStock() : o === 'inventaire' ? pageInventaire() : o === 'historique' ? pageHistorique() : pageMatieres();
     const lecture = Object.keys(st.lit).length > 0;
     st.el.innerHTML = `<div class="ach${st.tel ? ' ach-tel' : ''}">${lecture ? '<div class="ach-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>${fenCourante()}`;
@@ -800,7 +855,7 @@
   }
   function allerOnglet(o) {
     if (!ONGLETS[st.page].some(x => x[0] === o)) { return; }
-    st.onglet = o; st.msg = null; st.mo = null; st.q = '';
+    st.onglet = o; st.msg = null; st.mo = null; st.q = ''; st.ao = null;
     if (st.onOnglet) { st.onOnglet(o); }
     rendre(); charger(false);
   }
@@ -819,6 +874,23 @@
       case 'relire': st.D = {}; st.err = {}; rendre(); charger(true); break;
       case 'tfb-connecter': C.connecter(() => { st.D = {}; st.err = {}; st.msg = null; rendre(); charger(true); }); break;
       case 'onglet': allerOnglet(v); break;
+      case 'ao-ouvrir': { const A = st.D.appels, a = A && A.ok ? A.appels.find(x => x.id === +id) : null; if (a) { aoOuvrir(a); st.msg = null; rendre(); window.scrollTo(0, 0); } break; }
+      case 'ao-fermer': st.ao = null; st.msg = null; rendre(); break;
+      case 'ao-preparer': ecrire('appel-offres', { action: 'preparer', mots: st.aoMots }, d => ({ texte: 'Brouillon prêt : relisez-le avant de l’envoyer.' + (d.ecartees && d.ecartees.length ? ' Écartées (centrale) : ' + d.ecartees.join(', ') + '.' : '') + (d.introuvables && d.introuvables.length ? ' Sans matière libre : ' + d.introuvables.join(', ') + '.' : ''), att: !!((d.ecartees || []).length || (d.introuvables || []).length) }), d => { st.aoMots = ''; aoApres(d); }); break;
+      case 'ao-ligne-x': st.ao.lignes.splice(+id, 1); st.ao.sur = false; rendre(); break;
+      case 'ao-dest-x': st.ao.destinataires.splice(+id, 1); st.ao.sur = false; rendre(); break;
+      case 'ao-dest-plus': { const e = st.ao.email.trim().toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { st.msg = { err: 'Adresse e-mail illisible.' }; }
+        else if (st.ao.destinataires.some(d => d.email === e)) { st.msg = { err: 'Cette adresse est déjà dans la liste.' }; }
+        else { st.ao.destinataires.push({ email: e, nom: st.ao.nom.trim(), idFournisseur: 0, envoyeLe: null, erreur: null }); st.ao.nom = ''; st.ao.email = ''; st.ao.sur = false; st.msg = null; }
+        rendre(); break; }
+      case 'ao-enregistrer': ecrire('appel-offres', Object.assign({ action: 'enregistrer' }, aoCorps()), 'Brouillon enregistré.', aoApres); break;
+      case 'ao-sur': st.ao.sur = true; rendre(); break;
+      case 'ao-non': st.ao.sur = false; rendre(); break;
+      case 'ao-envoyer': ecrire('appel-offres', Object.assign({ action: 'envoyer' }, st.ao.statut === 'brouillon' ? aoCorps() : { id: st.ao.id, destinataires: aoCorps().destinataires }),
+        d => ({ texte: d.partis + ' ' + pl(d.partis, 'e-mail parti', 'e-mails partis') + (d.echecs ? ', ' + d.echecs + ' en échec (voir la colonne Envoi)' : '') + '. Les réponses arriveront dans Boîte mail.', att: !!d.echecs }), aoApres); break;
+      case 'ao-clore': ecrire('appel-offres', { action: 'clore', id: st.ao.id }, 'Appel d’offres clos.', aoApres); break;
+      case 'ao-supprimer': ecrire('appel-offres', { action: 'supprimer', id: st.ao.id }, 'Brouillon supprimé.', () => { st.ao = null; delete st.D.appels; R.appels(true); }); break;
       case 'cat': { const k = st.onglet + '|' + v, ouv = a.classList.contains('ferme'); st.ouv[k] = ouv; rendre(); break; }
       case 'plus': { const k = st.onglet + '|' + v; st.plus[k] = (st.plus[k] || PAS) + PAS * 3; rendre(); break; }
       case 'recettes': st.recettes = st.recettes === +id ? null : +id; rendre(); break;
@@ -961,6 +1033,13 @@
     const val = t.value, m = st.mo, change = ev.type === 'change';
     switch (c) {
       case 'four': st.four = val; rendre(); break;
+      case 'aoMots': st.aoMots = val; { const b = st.el.querySelector('[data-act="ao-preparer"]'); if (b) { b.disabled = !val.trim() || st.busy; } } break;
+      case 'aoQ': if (st.ao) { const n = parseFloat(val.replace(',', '.')); st.ao.lignes[+t.dataset.id].quantite = isFinite(n) && n > 0 ? n : null; st.ao.sur = false; } break;
+      case 'aoNom': if (st.ao) { st.ao.nom = val; } break;
+      case 'aoEmail': if (st.ao) { st.ao.email = val; } break;
+      case 'aoObjet': if (st.ao) { st.ao.objet = val; } break;
+      case 'aoAvant': if (st.ao) { st.ao.repondreAvant = val; } break;
+      case 'aoMessage': if (st.ao) { st.ao.message = val; } break;
       case 'src': st.src = val; rendre(); break;
       case 'ctNom': case 'ctTel': case 'ctEmail': case 'ctLangue': case 'ctNote': if (m && m.edit) { m.edit[{ ctNom: 'nom', ctTel: 'tel', ctEmail: 'email', ctLangue: 'langue', ctNote: 'note' }[c]] = val; } break;
       case 'tarF': if (change) { st.tarF = +val; st.tarVue = null; st.evo = null; rendre(); R.tarifs(st.tarF); } break;
@@ -1001,6 +1080,7 @@
   }
   /** Le lecteur de codes-barres tape le code puis Entrée : chaque Entrée ajoute un colis. */
   function touche(ev) {
+    if (ev.key === 'Enter' && ev.target && ev.target.id === 'ach-ao-mots') { ev.preventDefault(); const b = st.el.querySelector('[data-act="ao-preparer"]'); if (b && !b.disabled) { b.click(); } return; }
     if (ev.key !== 'Enter' || !ev.target || ev.target.id !== 'ach-code') { return; }
     ev.preventDefault();
     const c = ev.target.value.trim();

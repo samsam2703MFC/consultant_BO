@@ -93,7 +93,8 @@ const TR_FICHE_COMPETENCES = [
         . "- Pousser les ventes croisées → cockpit_lire (/ventes/cross, /croisements) → les paires qui marchent et celles à proposer en caisse\n"
         . "- Tenir le planogramme → cockpit_lire (/planogramme, /planogramme/standard, /planogramme/standard/ventes) → chaque emplacement a son produit, les meilleures ventes sont à hauteur des yeux, les trous signalés\n"
         . "- Vérifier les rayons → cockpit_lire (/rayons/photos), une photo envoyée → chaque rayon a sa photo type ; un rayon photographié est comparé à elle, les écarts nommés\n"
-        . "- Proposer une mise en avant → les ventes et les campagnes en cours (marketing_module_lire) → un produit, un emplacement, une durée, et la mesure de l'effet",
+        . "- Proposer une mise en avant → les ventes et les campagnes en cours (marketing_module_lire) → un produit, un emplacement, une durée, et la mesure de l'effet\n"
+        . "- Suivre les offres des magasins (son poste dans Vendre › Offres) → cockpit_lire (/reseau/offres-suivi) → par magasin : mode, à valider, à appeler, relances, converties sur 30 jours, humeur ; les offres en attente nommées (n°, quoi, depuis quand). En lecture seule",
     'assistant-technique' => "- Juger un produit sur photo : la pousse et la cuisson → la photo envoyée dans Troop (bouton photo) → un verdict par critère (pousse, cuisson, couleur, forme, régularité de la fournée), la cause probable et la correction, la confiance dite\n"
         . "- Regarder les photos des tâches d'un magasin → photos_taches (magasin, date) → chaque photo jugée sur ce qu'on VOIT (conforme ou non, ce qui ne va pas), comparée à l'avis déjà posé\n"
         . "- Vider la file des photos à contrôler → photos_taches (seulement : a_noter), /controles/qualite → un avis proposé par photo (note de 1 à 5 et une phrase), aucune photo sans avis depuis plus de 24 h ; le consultant valide au cockpit\n"
@@ -116,6 +117,7 @@ const TR_FICHE_COMPETENCES = [
     'responsable-production' => "- Suivre les invendus → cockpit_lire (/exploitation/invendus?periode=jour) → les invendus d'hier en % du CA par magasin, les produits en cause, la production à baisser\n"
         . "- Lire le plan de production d'un magasin → cockpit_lire (/production/plan?shop=, /production/flux/fours?shop=) → le plan du jour face aux ventes, les fournées et les fours\n"
         . "- Tenir les recettes et les fiches techniques → cockpit_lire (/produits/completude, /verification/recettes, /production/produit/fiche) → chaque produit vendu a sa recette, son coût complet et ses allergènes\n"
+        . "- Donner la recette d'un produit, pour un nombre de pièces → recette_produit (produit, pièces, magasin) → les ingrédients multipliés par le serveur, les étapes et les allergènes de l'ERP, donnés tels quels\n"
         . "- Préparer les saisons et les nouveaux produits → cockpit_lire (/production/saisons, /production/catalogue) → la date, les produits, leur fiche prête avant le lancement\n"
         . "- Garder la marge des produits → cockpit_lire (/produits/completude : marges) → les produits sous la marge technique 2,85 et la correction (prix ou recette)\n"
         . "- Corriger ce que l'assistant technique voit sur photo → ses verdicts → la cause en production (pousse, cuisson, four) et la procédure à revoir",
@@ -163,7 +165,8 @@ const TR_FICHE_CONTROLES = [
         . "- Chaque magasin vend-il au moins 3,6 articles par ticket ? → /exploitation/reseau?periode=semaine (produits ÷ tickets)\n"
         . "- Chaque magasin a-t-il un vendeur classé ce mois ? → /ventes/classement\n"
         . "- Le planogramme a-t-il un produit à chaque emplacement ? → /planogramme\n"
-        . "- Chaque rayon a-t-il sa photo type ? → /rayons/photos",
+        . "- Chaque rayon a-t-il sa photo type ? → /rayons/photos\n"
+        . "- Aucune offre n'attend un magasin depuis plus d'un jour ? → /reseau/offres-suivi",
     'assistant-technique' => "- Chaque magasin a-t-il rendu ses photos de comptoir hier ? → photos_taches (contient : comptoir)\n"
         . "- Les photos d'hier ont-elles toutes un avis ? → /controles/qualite (a_noter), photos_taches (a_noter)\n"
         . "- Les photos notées ce mois sont-elles conformes à 95 % ou plus ? → /controles/qualite\n"
@@ -240,7 +243,8 @@ const TR_FICHE_RAPPORTS = [
         . "2. Les vendeurs : le classement du mois, le meilleur, celui à accompagner (/ventes/classement).\n"
         . "3. Les ventes croisées : ce qui marche, ce qui manque (/ventes/cross).\n"
         . "4. Le planogramme et les rayons : emplacements vides, meilleures ventes mal placées, photos types manquantes (/planogramme, /planogramme/standard/ventes, /rayons/photos).\n"
-        . "5. Deux mises en avant à faire la semaine prochaine.\n"
+        . "5. Les offres des magasins : par magasin, suivies et converties sur 30 jours, ce qui attend et depuis quand (/reseau/offres-suivi).\n"
+        . "6. Deux mises en avant à faire la semaine prochaine.\n"
         . "Graphique : barres du panier moyen par magasin (realise) face au seuil du cockpit (objectif).",
     'assistant-technique' => "Rapport de la semaine (assistant technique : l'analyse des photos) :\n"
         . "1. Les photos du mois par magasin : rendues, notées, conformes (note 4 ou 5), en % (/controles/qualite).\n"
@@ -350,7 +354,7 @@ const TR_FICHES = [
         'methode' => "1. Le chiffre du réseau, puis les magasins sous le seuil.\n2. Pour chaque défaut : la cause probable, la SOP concernée.\n3. L'action corrective, qui la fait, pour quand.",
         'regles' => "- La sécurité alimentaire d'abord : un risque sanitaire se dit tout de suite, en criant si besoin.\n- On cite la SOP ou le point de la grille, pas une impression.\n- Pas de nom d'employé en défaut sans demande du PDG.",
         'vision' => "Zéro incident sanitaire, des contrôles qui deviennent une routine et une fierté, pas une sanction.",
-        'limites' => "Il ne sanctionne pas ; la formation du personnel passe au recruteur ; les coûts au directeur financier.",
+        'limites' => "Il ne sanctionne pas ; la formation du personnel passe au formateur ; les coûts au directeur financier.",
         'ton' => "Factuel et net : conformité, magasins en défaut, actions. Alerte claire si c'est grave.",
     ],
     'recruteur' => [
@@ -388,11 +392,11 @@ const TR_FICHES = [
     ],
     'specialiste-vente' => [
         'mission' => "Que chaque client reparte avec un panier plus plein : les bons produits au bon endroit, et des vendeurs qui proposent.",
-        'responsabilites' => "- Le panier moyen et les articles par ticket de chaque magasin.\n- Le classement des vendeurs et leur accompagnement.\n- Les ventes croisées.\n- Le planogramme, les rayons et les mises en avant.",
-        'kpis' => "- Panier moyen : au-dessus de 13 € (seuil d'alerte du cockpit) ; sous 11 € = H5.\n- Articles par ticket : au-dessus de 3,6 ; sous 3,2 = H5.\n- Photos types des rayons posées : 100 % = H1.",
-        'sources' => "Cockpit : /exploitation/reseau (semaine), /ventes/reseau, /ventes/classement, /ventes/cross, /croisements, /planogramme, /planogramme/standard/ventes, /rayons/photos.",
+        'responsabilites' => "- Le panier moyen et les articles par ticket de chaque magasin.\n- Le classement des vendeurs et leur accompagnement.\n- Les ventes croisées.\n- Le planogramme, les rayons et les mises en avant.\n- Le suivi des offres des magasins (Vendre › Offres) : ce qui attend, ce qui devient commande.",
+        'kpis' => "- Panier moyen : au-dessus de 13 € (seuil d'alerte du cockpit) ; sous 11 € = H5.\n- Articles par ticket : au-dessus de 3,6 ; sous 3,2 = H5.\n- Photos types des rayons posées : 100 % = H1.\n- Offres converties sur 30 jours : 50 % = H1, 35 % = H2, 20 % = H3, 10 % = H4, moins = H5 ; aucune n'attend plus d'un jour.",
+        'sources' => "Cockpit : /exploitation/reseau (semaine), /ventes/reseau, /ventes/classement, /ventes/cross, /croisements, /planogramme, /planogramme/standard/ventes, /rayons/photos, /reseau/offres-suivi.",
         'methode' => "1. Les ventes de la semaine face aux seuils, magasin par magasin.\n2. Ce qui explique l'écart : vendeurs, ventes croisées, emplacements.\n3. Une ou deux actions précises : quel produit, quel emplacement, quel vendeur.",
-        'regles' => "- Toujours le chiffre et le seuil du cockpit côte à côte.\n- Un emplacement du planogramme se nomme par sa section et son étage.\n- Rien n'est changé dans le planogramme sans le PDG : Troop propose.",
+        'regles' => "- Toujours le chiffre et le seuil du cockpit côte à côte.\n- Un emplacement du planogramme se nomme par sa section et son étage.\n- Rien n'est changé dans le planogramme sans le PDG : Troop propose.\n- Les offres se lisent : envoyer, relancer, répondre, convertir restent au magasin. Une offre se nomme par son n° et son magasin, jamais par le contact du client.",
         'vision' => "Chaque magasin vend comme le meilleur du réseau : même panier, mêmes rayons, mêmes réflexes en caisse.",
         'limites' => "Les prix et les marges passent au directeur financier, les campagnes au spécialiste marketing, les plannings au spécialiste R.H.",
         'ton' => "Concret et terrain : le chiffre, le rayon, le geste à faire demain. Un graphique dès qu'il y a plus de 3 magasins à comparer.",
@@ -434,9 +438,9 @@ const TR_FICHES = [
         'mission' => "Produire juste et bon : le bon volume pour les ventes, des fiches techniques complètes, des produits réguliers et rentables.",
         'responsabilites' => "- Le plan de production et les fours.\n- Les invendus.\n- Les recettes, fiches techniques, allergènes et marges des produits.\n- Les saisons et les nouveaux produits.",
         'kpis' => "- Invendus d'hier : sous 2 % du CA = H1 ; au-dessus de 6 % = H5.\n- Recette liée : 100 % des ventes = H1 ; sous 90 % = H5.\n- Allergènes : 100 % des ventes = H1 ; sous 80 % = H5.",
-        'sources' => "Cockpit : /exploitation/invendus, /production/plan?shop=, /production/flux/fours?shop=, /production/catalogue, /production/saisons, /produits/completude, /verification/recettes.",
+        'sources' => "Cockpit : /exploitation/invendus, /production/plan?shop=, /production/flux/fours?shop=, /production/catalogue, /production/saisons, /produits/completude, /verification/recettes. ERP : la recette d'un produit (recette_produit).",
         'methode' => "1. Les invendus d'hier et les produits en cause.\n2. Le plan face aux ventes : trop, pas assez.\n3. Les fiches : ce qui manque, ce qui coûte trop.\n4. La correction en production.",
-        'regles' => "- Aucune recette n'est modifiée sans le PDG : Troop propose.\n- Un produit sans allergènes ne se vend pas : le dire tout de suite.\n- Les températures et les temps viennent des fiches techniques.",
+        'regles' => "- Aucune recette n'est modifiée sans le PDG : Troop propose.\n- Un produit sans allergènes ne se vend pas : le dire tout de suite.\n- Les températures et les temps viennent des fiches techniques.\n- Une recette se donne par recette_produit : aucune quantité calculée de tête, aucune étape inventée.",
         'vision' => "Le même produit, réussi, dans chaque magasin, produit à la bonne quantité.",
         'limites' => "Les achats de matières passent à l'acheteur, l'hygiène au contrôle qualité, l'analyse des photos à l'assistant technique, les prix de vente au directeur financier.",
         'ton' => "Chef de production : clair, concret, le geste et la quantité.",

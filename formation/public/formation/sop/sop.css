@@ -37,8 +37,8 @@
 .sop-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:0}
 .sop-dl dt{color:var(--muted)}
 .sop-dl dd{margin:0}
-/* Point critique : filet gauche et fond du rouge d'alerte. */
-.sop-crit{background:rgba(179,38,30,.07);border-left:3px solid var(--danger);border-radius:8px;padding:10px 12px;font-size:14px}
+/* Point critique : fond du rouge d'alerte, sans bande sur le bord (DESIGN_SYSTEM §2). */
+.sop-crit{background:rgba(179,38,30,.07);border-radius:8px;padding:10px 12px;font-size:14px}
 .sop-crit ul{margin:4px 0 0;padding-left:18px}
 .sop-q{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--paper);margin-bottom:10px}
 .sop-q b{display:block;margin-bottom:4px}

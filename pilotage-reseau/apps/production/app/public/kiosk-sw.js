@@ -3,9 +3,11 @@
  * także przy słabej sieci. Zawsze najpierw sieć (nowa wersja po wdrożeniu), pamięć tylko awaryjnie.
  * API nie jest buforowane : dane i zapisy zawsze idą do serwera (zapis rejestrowany raz dzięki client_uuid).
  */
-const CACHE = 'tfb-kiosk-v11';
+const CACHE = 'tfb-kiosk-v13';
 const BASE = new URL('./', self.location).pathname;
 const SHELL = ['kiosk', 'assets/css/kiosk.css', 'assets/css/hala.css', 'assets/js/workshop/hala.js', 'assets/js/workshop/fullscreen.js', 'assets/js/workshop/clock-questions.js', 'assets/js/workshop/label-ocr.js', 'assets/js/workshop/task-messages.js', 'assets/js/workshop/kiosk.js', 'resources/lang/ui/pl/kiosk.json', 'resources/lang/ui/fr/kiosk.json',
+    'assets/css/kiosk-instruction.css', 'assets/js/workshop/kiosk-instruction.js', 'resources/lang/ui/pl/instruction.json', 'resources/lang/ui/fr/instruction.json',
+    'assets/css/kiosk-newproduct.css', 'assets/js/workshop/kiosk-newproduct.js', 'resources/lang/ui/pl/newproduct.json', 'resources/lang/ui/fr/newproduct.json',
     'assets/kiosk/icon-192.png', 'assets/kiosk/icon-512.png', 'assets/kiosk/manifest.webmanifest'].map(p => BASE + p);
 
 self.addEventListener('install', (event) => {

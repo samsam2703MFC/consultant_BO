@@ -71,5 +71,9 @@ verifie('une adresse sous /marketing change de schéma et d’hôte', $j['data']
 verifie('un autre hôte ne bouge pas', $j['data'][1]['webUrl'] === $r2);
 verifie('un chemin qui commence seulement pareil ne bouge pas', $j['data'][2]['webUrl'] === 'https://185.180.206.46/marketingc/a.jpg');
 
+echo "Le bon de la boutique : avec ou sans la description (Marketing v1.32, 04/12/2026)\n";
+verifie('le PUT du bon et son aperçu laissent passer « descriptions »', in_array('descriptions', CM_CHAMPS_BON, true));
+verifie('rien d’autre n’est ajouté au bon', CM_CHAMPS_BON === ['title', 'langs', 'products', 'descriptions']);
+
 echo "\n" . ($ko === 0 ? "Tout passe ($ok)." : "$ko échec(s) sur " . ($ok + $ko) . '.') . "\n";
 exit($ko === 0 ? 0 : 1);

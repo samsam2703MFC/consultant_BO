@@ -1969,7 +1969,7 @@ function achRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/achats/')) { return null; }
     if ($method === 'GET' && $path === '/dashboard/achats/unites') { return ep_achats_unites(); }
-    if ($method === 'GET' && preg_match('#^/dashboard/achats/(matieres|fournisseurs|tarifs|commandes|commande|execution|livree|besoin|stock|inventaires|hors-produit|piece|lot)$#', $path, $m)) {
+    if ($method === 'GET' && preg_match('#^/dashboard/achats/(matieres|fournisseurs|tarifs|commandes|commande|execution|livree|besoin|stock|stock-theorique|prix|appels-offres|inventaires|hors-produit|piece|lot)$#', $path, $m)) {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
         return match ($m[1]) {
@@ -1977,8 +1977,15 @@ function achRoute(string $method, string $path): ?array
             'commandes' => ep_achats_commandes($shop), 'commande' => ep_achats_commande($shop), 'execution' => ep_achats_execution($shop), 'livree' => ep_achats_livree($shop),
             'besoin' => ep_achats_besoin($shop), 'stock' => ep_achats_stock($shop), 'inventaires' => ep_achats_inventaires($shop),
             'hors-produit' => ep_achats_hors_produit($shop), 'piece' => ep_achats_piece($shop), 'lot' => ep_achats_lot($shop),
+            // le stock théorique (panel/src/stock_theorique.php, chargé après ce module) ; sans lui, la route n'existe pas
+            'stock-theorique' => function_exists('ep_achats_stock_theorique') ? ep_achats_stock_theorique($shop) : null,
+            // les prix des matières libres et les appels d'offres (panel/src/appels_offres.php)
+            'prix' => function_exists('ep_achats_prix') ? ep_achats_prix($shop) : null,
+            'appels-offres' => function_exists('ep_achats_appels_offres') ? ep_achats_appels_offres($shop) : null,
         };
     }
+    // Un appel d'offres est gardé au cockpit et part de la boîte du magasin : il ne demande pas le compte TF Buddy du magasin.
+    if ($method === 'POST' && $path === '/dashboard/achats/appel-offres' && function_exists('wr_achats_appel_offres')) { return wr_achats_appel_offres(); }
     if ($method === 'POST' && preg_match('#^/dashboard/achats/(' . implode('|', array_map('preg_quote', array_keys(ACH_QUOI))) . ')$#', $path, $m)) {
         return wr_achats($m[1]);
     }

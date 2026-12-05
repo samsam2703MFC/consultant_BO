@@ -77,6 +77,11 @@ libellés (sauf faute ou anglais), mêmes comportements.
 - **Un bouton FAIT, une pastille CHOISIT** : les deux ne se ressemblent jamais. Le bordeaux plein = l'action
   principale ; une sélection = liseré bordeaux sur fond teinté.
 - **Petites tailles, beaucoup d'air** : l'essentiel du texte est entre 11 et 13 px ; les titres sont rares.
+- **Jamais de bande sur le bord d'une vignette** (04/12/2026, Sam : « retire les bandes de couleur sur les bords des
+  vignettes, ne jamais en mettre ») : ni à gauche, ni en haut, ni de couleur d'état, ni grise ; pas de cadre à un seul
+  coin droit (`border-radius: 0 8px 8px 0`). Une carte a son filet de `1px` tout autour, ou un fond teinté ; son état se
+  dit par la couleur du texte (ou un point de couleur de 8 px). Restent permis : le filet de `1px` entre deux colonnes ou
+  deux chiffres, les repères et légendes des graphiques, les filets d'un document imprimé.
 - **Rectangles aux coins arrondis, jamais de pilule** : une pastille, un badge, une étiquette, un bouton ou un
   onglet a des coins de 4 à 8 px, pas un bord entièrement rond (`border-radius: 999px`). Restent ronds les
   **cercles** — même largeur et même hauteur : point de couleur (8 px), numéro d'étape, médaille de classement,
@@ -479,7 +484,8 @@ Pas de bordure verticale entre colonnes, pas de rayure. Une ligne de total : fon
 
 ```css
 .kpi-row { display: flex; flex-wrap: wrap; padding: 4px 0; }
-.kpi { flex: 1; min-width: 176px; padding: 13px 18px; border-left: 3px solid var(--line); }
+.kpi { flex: 1; min-width: 176px; padding: 13px 18px; }
+.kpi + .kpi { border-left: 1px solid var(--line); }   /* un filet entre deux chiffres, jamais une bande */
 .kpi__value { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 .kpi__label { font-size: 10.5px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--faint); margin-top: 5px; }

@@ -264,6 +264,27 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   Claude, rien n'est créé (`tr_fb_preparer_modele`, `src/facebook.php`). Les règles du calendrier des franchisés (délai,
   quota, jours, heures, validation) ne s'appliquent pas à ce chemin : c'est le PDG qui confirme. Le savoir-faire du community
   manager (version 0) le dit. Test : `e2e_trooper.php` (faux module `tests/faux_social.php`).
+- **L'équipe d'une boutique** (04/12/2026, `src/equipe_boutique.php`, pour l'Assistant IA du dashboard des magasins) :
+  deux demandes de plus à l'entrée de serveur à serveur `public/trooper/api/boutique.php` (même jeton, client et boutique
+  dans chaque demande) — `equipe` : les postes actifs, chacun avec son humeur **pour la boutique** (la ligne de la boutique
+  dans la mesure du jour, reconnue par son numéro ou l'un de ses noms : `boutique.autres`) ou, sans ligne pour elle, celle
+  du réseau (`portee` : `boutique` ou `reseau`), sa phrase, son portrait, et ses questions, la plus basse d'abord (valeur
+  lue, normale, % de l'objectif, humeur, chemin lu) ; `concerne` : le poste qu'une question regarde (`tr_role_devine`).
+  Lecture seule de la mesure gardée : ni mesure, ni cockpit, ni Claude à cette lecture ; jamais le nom ni le chiffre d'une
+  autre boutique dans la réponse. **Dit à UN magasin** (04/12/2026, Sam : « il ne peut pas dire chaque magasin, il est agent
+  pour un magasin dans cette situation ») : aucun texte de la réponse (phrase, texte et question de chaque ligne, constat d'un
+  contrôle) ne dit « chaque magasin », « magasin par magasin » ni « par magasin », que le chiffre soit celui de la boutique ou
+  celui du réseau — `tr_eqb_libelle` (`TR_EQB_LIBELLES` : « Posts de la semaine », « Planning d'hier »),
+  `tr_eqb_indicateur_boutique` (l'objet ou l'attribut d'une question dont le sujet est « chaque magasin ») et le filet
+  `tr_eqb_une_boutique`, par lequel tout texte passe avant de partir (« le réseau » → « le magasin », « des franchisés » retiré
+  quand le chiffre est le sien). Les phrases du siège (`tr_humeur_phrase`) ne changent pas.
+  **`manuel`** (05/12/2026, `tr_eqb_manuel`, pour le manuel « L'équipe IA » de la Formation) : chaque poste actif tel
+  qu'il est réglé — la fiche à sa dernière version validée (mission, responsabilités, limites, points de contrôle, rapport),
+  ses questions (dites au siège et au magasin, point haut, point bas, poids, unité ; pour un contrôle oui ou non : son heure
+  et ce qui part), son échelle des humeurs, la pente et la garde de la jauge. Lecture seule, sans boutique, sans mesure ; rien
+  de technique n'en sort (`tr_eqb_sans_route` retire routes, outils et séries de graphique). Un texte de fiche changé
+  ici change le manuel à sa lecture suivante.
+  Tests : `php trooper/tests/equipe_boutique.php` (toutes les questions et tous les contrôles de départ y passent).
 - **Le community manager des boutiques** (04/12/2026, Sam : « un vrai agent Troop community manager avec ses humeurs dans
   l'assistant de création de post » ; A, « 100 € par boutique par mois, une jauge et un coefficient : montré 100 et en fait
   le coût est 50 », règles du modèle sans validation du réseau, la voix et l'écrit) : `src/boutiques.php` et l'entrée de
@@ -271,14 +292,29 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   même que Troop présente au module Social ; `X-Trooper: 1`). Le module Social l'appelle pour la boutique connectée à
   « Créer un post » : `etat` (humeur de la boutique par la jauge du community manager, magasin par magasin, reconnu par son
   nom ; portrait SVG ; phrase d'accueil sans Claude ; budget montré), `proposer` (genre proposer / message / autre : une
-  conversation par boutique et par séance, type `boutique`, rôle `boutique` avec le seul outil `proposer_posts` ; Troop
+  conversation par boutique et par séance, type `boutique`, rôle `boutique` avec deux outils de fin, `proposer_posts` et `rendre_audit` (l'audit Google, op `audit_google`) ; Troop
   propose, le module Social vérifie et programme par la route des franchisés), `voix` (il ne dit que SA dernière phrase,
   gardée dans `btq.phrase.<client>.<boutique>`), `ecoute` (dictée Scribe) ; 80 phrases dites ou dictées par boutique et
   par jour. Socle multi-clients : chaque demande porte `client` et `boutique`, gardés sur `ai_tro_conversations`
-  (colonnes `client`, `boutique`, schéma 9). Budget : `boutique.budget_mois` (montré, 100) ÷ `boutique.coef` (2) = coût réel
-  au plus ; un réglage `….<client>` passe devant ; la boutique ne voit que le montré, le back office (Budget) voit les deux.
-  Ces conversations ne comptent ni dans le plafond du PDG ni dans ceux des personnes. ElevenLabs n'est pas compté au
-  budget. Test : `php trooper/tests/boutiques.php`.
+  (colonnes `client`, `boutique`, schéma 9). Budget : `boutique.budget_mois` (montré, **500**) ÷ `boutique.coef` (**5**) =
+  coût réel au plus, 100 € (04/12/2026, Sam : « mettre le plafond à 500 euros par mois (en vrai à 100 euros par mois) ») ;
+  un réglage `….<client>` passe devant ; la boutique ne voit que le montré, le back office (Budget) voit les deux, et la
+  colonne « Dont pub ». Le budget couvre ses conversations, **la pub de ses posts et la rédaction de « Avec Trooper »**
+  (Sam : « qui reprend les posts + les tokens de Trooper ») : table `ai_tro_btq_depenses` (schéma 10 : `client`,
+  `boutique`, `ref` unique par client, `genre` pub | ia, `reel`, `statut` engage | rendu). Opérations de l'entrée de
+  serveur à serveur, pour le module Social : `audit_google {faits}` (05/12/2026 : l'audit Google de la boutique — le module Social
+  calcule les faits, Troop n'écrit que les phrases, par l'outil de fin `rendre_audit` : `phrase`, `fiche`, `classement`, `avis`
+  et, pour chaque idée de post, `actions [{theme, google}]` (texte Google, 750 caractères, sans lien ni @ ni #) ; compté au budget
+  du mois de la boutique comme `proposer`, 402 sans appel à Claude quand il est épuisé, 422 sans fiche, classement ni avis ;
+  `tr_btq_audit`), `pub_budgets {jours_max}` (les budgets que Trooper propose : 1 · Sans pub ;
+  2 · Coup de pouce, la moitié d'une semaine du reste du mois, 3 jours, 8 km ; 3 · Temps fort, la semaine entière,
+  7 jours, 15 km ; montrés arrondis à 5 € en dessous, 1 € réel par jour au moins, `jours_max` borné par la fin de la
+  promotion ; le réel accompagne chaque option pour le module Social, jamais pour l'écran), `pub_engager {ref, montre,
+  libelle}` (à la programmation du post ; au-delà de ce qui reste : 402 ; la même `ref` ne se compte pas deux fois),
+  `pub_liberer {ref}` (post retiré, refusé ou pas parti, pub refusée par Meta : le montant revient), `conso {ref, modele,
+  usage, libelle}` (les textes de « Avec Trooper », comptés au prix de Troop), `budget`. Le module Social crée la pub
+  lui-même (`api/social/src/pubposts.php` du dépôt marketing). Ces conversations ne comptent ni dans le plafond du PDG ni
+  dans ceux des personnes. ElevenLabs n'est pas compté au budget. Test : `php trooper/tests/boutiques.php`.
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de
@@ -374,6 +410,16 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     remplace par un rappel hors du tour en cours. Ses questions : photos conformes (note 4–5 parmi les notées) et photos
     en attente d'avis, sur `/controles/qualite` ; un compte (#) ne double plus un magasin nommé en court (reconnu par son
     numéro). Il propose les avis, le consultant les pose au cockpit ;
+  - LE SPÉCIALISTE VENTE SUIT LES OFFRES DES MAGASINS (04/12/2026, Sam : « ajoute le suivi des offres dans la fiche du poste
+    Troop ») : son poste du dashboard (Vendre › Offres, `panel/src/offres_agent.php`) se lit au siège par
+    `GET /reseau/offres-suivi` (`oaReseau` ; fermé aux magasins, ouvert au jeton Trooper comme toute lecture) : par magasin,
+    le mode, à valider, à appeler, relances, suivies et converties sur 30 jours, l'humeur, et les offres qui attendent le
+    magasin (n°, quoi, depuis quand), sans texte ni contact du client. Sa fiche (version 0) le cite : responsabilités, KPI
+    (conversion à 30 jours, les seuils de l'humeur du dashboard), sources, règle « en lecture seule », « Ce qu'il sait faire »,
+    un point de contrôle, la section 5 du rapport ; ses mots (`TR_ROLES_MOTS` : devis, offres des magasins / en cours / aux
+    clients / sans réponse, suivi des offres, relance d'offre, offres à envoyer / appeler / relancer) passent avant le
+    marketing (« offres » seul y reste : une promotion) ; `TR_COCKPIT_ROUTES` la décrit. Sa fiche avec rapport fait 5 800
+    caractères (coupe à 6 000). Une fiche déjà réécrite au back office garde sa version pour les champs réécrits ;
   - DOUZE POSTES (29/11/2026, Sam : « que manque-t-il comme postes pour un groupe de franchise de boulangerie ? » → « 1 - 2 -
     3 - 6 ») : `animateur-reseau` (MET-29, âgé, lunettes rondes, une canne : Sam), `acheteur` (MET-30), `responsable-production`
     (MET-31), `formateur` (MET-32), chacun complet (portrait, fiche, savoir-faire, rapport, contrôles, humeurs, blocs) et des
@@ -647,6 +693,32 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   après les outils de Troop). `tr_messages_paires_serveur` lit les paires sur toute la conversation et retire un bloc
   lancé par un code absent. Le faux serveur applique la même règle.
 
+- **La recette d'un produit, pour un nombre de pièces** (04/12/2026, Sam : « est-ce que l'assistant de production est capable de
+  donner les recettes liées aux produits, et la recette pour un nombre compté de pièces ? » → « oui, construis-le et
+  adapte-le ») : `src/recettes.php`, outil `recette_produit` (`produit` par son nom ou son numéro, `pieces`, `magasin`), dans
+  les outils de lecture de tous les rôles sauf la boutique et le Formateur ; fonction `recettes` (`TR_FONCTIONS`, « Recettes des
+  produits », hors des profils par défaut : le PDG l'ouvre au back office → Accès).
+  - **Ce qu'il fait** : trouve le produit dans le magasin nommé, sinon dans le premier magasin de la personne où il existe
+    (`tr_recette_chercher` : le même nom, au pluriel près, l'emporte seul ; sinon tous ceux qui portent chaque mot — plusieurs :
+    il les liste avec leurs numéros et ne lit aucune recette ; aucun : jamais un voisin à la place), lit sa recette, et
+    MULTIPLIE les quantités sur le serveur (`tr_recette_calculer` : pièces ÷ rendement ; rendement absent ou nul = 1 pièce,
+    comme au cockpit ; une sous-recette : sa quantité, puis ses matières en dessous, que l'ERP a déjà ramenées à la recette).
+    Il rend les étapes de préparation (peu de recettes en ont dans l'ERP : « aucune étape », jamais inventée), les allergènes
+    (ceux du produit, sinon ceux de la recette) et, au siège seulement, le coût matière (tu quand il est incomplet ou nul).
+    Grammes en kilos et millilitres en litres à partir de 1 000 ; les unités sont celles de l'ERP, sans autre conversion.
+  - **Par où** (`tr_recette_lire`) : trois lectures de l'ERP et rien d'autre — `/shops/{s}/products/available` (toutes les
+    pages), `/shops/{s}/recipes/{r}/cost`, `/recipes/{r}` ; jamais `/recipes/flatten` (il reconstruit les index) ni la liste
+    `/recipes`. Avec le jeton de l'ERP de la personne connectée (ses droits ; un franchisé ou un consultant : ses magasins du
+    back office seulement ; un refus de l'ERP, 401 ou 403, est dit tel quel). Au siège, sans jeton de l'ERP ou s'il est
+    refusé : le relais du cockpit `GET /verification/recettes/source?chemin=` (`consultant/src/verification.php`,
+    `VF_SOURCE_CHEMINS` : les trois mêmes lectures avec le compte du panel ; les magasins : `/stores`). Jamais le compte admin
+    d'`ErpApi`. Le calcul ne connaît que les formes de l'ERP : sur le socle multi-clients, seule la voie change.
+  - Le responsable production le sait (version 0 de sa fiche : une ligne de `TR_FICHE_COMPETENCES`, ses sources, une règle
+    « aucune quantité calculée de tête, aucune étape inventée ») ; une fiche déjà réécrite au back office garde sa version
+    pour les champs réécrits (la ligne s'y ajoute par « Ce qu'il sait faire »).
+  - Non vérifié depuis une session cloud : ce que l'ERP ouvre au jeton d'un franchisé ou d'un consultant sur ces trois routes.
+  - Test : `php trooper/tests/recettes.php` (46 vérifications ; faux ERP et faux cockpit), et le relais dans
+    `consultant/bin/tests_verification.php`.
 - **Le Formateur dans les manuels et les vidéos** (04/12/2026, Sam : « il faut que l'agent Trooper formation soit dans la vidéo
   et le Manuel opératoire, pour demander comment il peut aider » ; maquette validée, puis « ouvrir aux franchisés », « ici » ;
   puis la suite validée : « 1 oui, 2 A, 3 oui ») : `src/formateur.php`, `public/trooper/api/formateur.php` ; l'écran est

@@ -8,6 +8,7 @@
  */
 declare(strict_types=1);
 
+require __DIR__ . '/../../../shared/src/erp_cles.php';
 require __DIR__ . '/../../src/google_api.php';
 require __DIR__ . '/../../src/visibilite_google.php';
 
@@ -63,6 +64,14 @@ $eq('lien webshop', 'webshop', visibiliteLien('https://webshop.atelierby.be/?sho
 $eq('lien accueil', 'accueil', visibiliteLien('https://atelierby.be/nl/'));
 $eq('lien page', 'page', visibiliteLien('https://atelierby.be/boutiques/corbais/'));
 $eq('lien aucun', 'aucun', visibiliteLien(''));
+
+// --- le jeton de service : GET /visibilite, sans le connecteur
+$eq('jeton de service : GET /visibilite ouvert', true, erpRouteIntegration('GET', '/visibilite'));
+$eq('jeton de service : la relecture reste au siège', false, erpRouteIntegration('POST', '/visibilite/sync'));
+$eq('jeton de service : l’horloge n’est pas une lecture d’intégration', false, erpRouteIntegration('GET', '/visibilite/cron'));
+$v = visibiliteVuService(['connecteur' => ['configure' => true, 'empreinte' => 'AIzaSy…zlkQ'], 'lu_le' => '2026-12-01 08:00', 'magasins' => [['id' => 'hal']]]);
+$eq('jeton de service : ni connecteur ni empreinte de la clé', false, array_key_exists('connecteur', $v));
+$eq('jeton de service : le reste tel quel', [['id' => 'hal']], $v['magasins']);
 
 echo "Visibilité Google : $ok réussi(s), $ko échec(s)\n";
 exit($ko > 0 ? 1 : 0);

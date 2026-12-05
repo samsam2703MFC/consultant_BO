@@ -14,7 +14,9 @@ use App\Controllers\Api\Workshop\ExecutionController;
 use App\Controllers\Api\Workshop\GroupController;
 use App\Controllers\Api\Workshop\HalaController;
 use App\Controllers\Api\Workshop\ItemController;
+use App\Controllers\Api\Workshop\KioskInstructionController;
 use App\Controllers\Api\Workshop\ManagerController;
+use App\Controllers\Api\Workshop\NewProductController;
 use App\Controllers\Api\Workshop\OpenApiController;
 use App\Controllers\Api\Workshop\PackingController;
 use App\Controllers\Api\Workshop\ParamController;
@@ -312,6 +314,19 @@ final class WorkshopApiRoutes
             ['GET', '/kiosk/development/{id:\d+}', ExecutionController::class, 'developmentProduct', 'kiosk_employee'],
             ['POST', '/kiosk/development/{id:\d+}/trials', ExecutionController::class, 'developmentTrial', 'kiosk_employee'],
             ['POST', '/kiosk/development/{id:\d+}/recipe', ExecutionController::class, 'developmentRecipe', 'kiosk_employee'],
+            // [465] B2 « Nowy produkt » de A à Z (droit « recipe_instructions » du poste) : Receptura → Produkt → Kontrola → Pakowanie.
+            ['GET', '/kiosk/new-products', NewProductController::class, 'home', 'kiosk_employee'],
+            ['POST', '/kiosk/new-products', NewProductController::class, 'create', 'kiosk_employee'],
+            ['GET', '/kiosk/new-products/items', NewProductController::class, 'items', 'kiosk_employee'],
+            ['GET', '/kiosk/new-products/{id:\d+}', NewProductController::class, 'show', 'kiosk_employee'],
+            ['PUT', '/kiosk/new-products/{id:\d+}', NewProductController::class, 'save', 'kiosk_employee'],
+            ['POST', '/kiosk/new-products/{id:\d+}/steps', NewProductController::class, 'addStep', 'kiosk_employee'],
+            ['DELETE', '/kiosk/new-products/{id:\d+}/steps/{step:\d+}', NewProductController::class, 'removeStep', 'kiosk_employee'],
+            ['POST', '/kiosk/new-products/{id:\d+}/quality', NewProductController::class, 'addQuality', 'kiosk_employee'],
+            ['DELETE', '/kiosk/new-products/{id:\d+}/quality/{ref:\d+}', NewProductController::class, 'removeQuality', 'kiosk_employee'],
+            ['POST', '/kiosk/new-products/{id:\d+}/photo', NewProductController::class, 'photo', 'kiosk_employee'],
+            ['GET', '/kiosk/new-products/{id:\d+}/photos/{photo:\d+}', NewProductController::class, 'showPhoto', 'kiosk_employee'],
+            ['POST', '/kiosk/new-products/{id:\d+}/send', NewProductController::class, 'send', 'kiosk_employee'],
             ['GET', '/kiosk/quality', ExecutionController::class, 'quality', 'kiosk_employee'],
             ['POST', '/kiosk/quality/batches/{id:\d+}', ExecutionController::class, 'qualityCheck', 'kiosk_employee'],
             ['POST', '/kiosk/quality/reports', ExecutionController::class, 'qualityReport', 'kiosk_employee'],
@@ -400,6 +415,12 @@ final class WorkshopApiRoutes
             ['GET', '/kiosk/quality-round/trace/{id:\d+}/pdf', QualityRoundController::class, 'pdf', 'kiosk_employee'],
             ['POST', '/kiosk/quality-round/trace/{id:\d+}/hold', QualityRoundController::class, 'hold', 'kiosk_employee'],
             ['POST', '/kiosk/quality-round/holds/{id:\d+}/release', QualityRoundController::class, 'release', 'kiosk_employee'],
+            // [465] Instrukcje receptur (zakładka Receptury) : wersja zatwierdzona krok po kroku ; « Nagraj instrukcję » (etapy,
+            // wzorce Dobry / Niedobry do szkicu) tylko dla stanowisk z prawem « recipe_instructions » ; zdjęcia instrukcji.
+            ['GET', '/kiosk/recipe-instructions/{id:\d+}', KioskInstructionController::class, 'show', 'kiosk_employee'],
+            ['POST', '/kiosk/recipe-instructions/{id:\d+}/steps', KioskInstructionController::class, 'step', 'kiosk_employee'],
+            ['POST', '/kiosk/recipe-instructions/{id:\d+}/quality', KioskInstructionController::class, 'quality', 'kiosk_employee'],
+            ['GET', '/kiosk/recipe-instructions/photos/{id:\d+}', KioskInstructionController::class, 'photo', 'kiosk'],
             // [432] Obchód chłodni przed zakupami (tablet jakości) : miejsca, jedno miejsce, « Zapisz chłodnię », surowce miejsca.
             ['GET', '/kiosk/cold-visit', ColdVisitController::class, 'home', 'kiosk_employee'],
             ['GET', '/kiosk/cold-visit/materials', ColdVisitController::class, 'search', 'kiosk_employee'],

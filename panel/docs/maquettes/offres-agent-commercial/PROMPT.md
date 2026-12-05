@@ -67,7 +67,8 @@ Il suit les offres EN COURS du magasin, lues dans TF Buddy (l'ERP) par son API (
 | le client répond par e-mail | résume, dit s'il accepte, prépare la réponse ;         | e-mail, dans le fil  | non, le magasin valide   |
 |                             | s'il accepte, propose « Envoyer et convertir »         |                      |                          |
 | 2 relances sans réponse     | « à appeler » (≥ 3 j après la seconde, J+10)           | — (le magasin)       | —                        |
-Modes : Éteint (par défaut) · Prépare, vous validez · Relance seul. Changer de mode fait suivre les relances qui attendent.
+Modes : Éteint · Prépare, vous validez (par défaut depuis le 04/12/2026 : un magasin qui n'a jamais choisi, sa boîte reliée, y
+passe seul ; « Éteint » choisi reste éteint — oaAllumerParDefaut) · Relance seul. Changer de mode fait suivre les relances qui attendent.
 Allumé, il part de maintenant : une offre créée avant n'est pas renvoyée, mais relancée, comptée depuis sa création
 (30 jours au plus) ; la réception n'est lue qu'à partir du prochain e-mail (jamais l'arriéré).
 Garde-fous (codés) :
@@ -121,7 +122,9 @@ Il ne connaît ni stocks, ni horaires, ni délais : il écrit « [à compléter 
 - Une offre envoyée à la main (« Envoyer par e-mail ») reste « à envoyer » chez lui : le magasin l'écarte.
 - La date de conversion n'est pas connue de TF Buddy : « Converties · 30 j » compte les offres suivies (un envoi dans les
   30 jours) devenues commandes.
-- Troop (le siège) ne lit pas encore ce suivi : la fiche du poste n'a pas « suivre les offres des magasins ».
+- Troop (le siège) lit ce suivi en lecture seule (GET /reseau/offres-suivi, oaReseau, 04/12/2026) : par magasin, le mode,
+  les chiffres, l'humeur, les offres qui attendent le magasin et depuis quand ; il ne peut ni envoyer, ni relancer, ni
+  répondre, ni convertir. Une fiche du poste déjà réécrite au back office de Troop garde sa version pour ce champ.
 - Il remplace le message automatique « Relance d'une offre sans réponse » de la boîte : un magasin qui l'avait allumé
   doit allumer le Spécialiste vente.
 
@@ -135,9 +138,9 @@ avant un changement d'écran ; pas de données inventées en production.
 
 == TA MISSION ==
 Propose, puis code ce que Sam valide, parmi les améliorations ci-dessous (ou d'autres), dans cet ordre de valeur :
-1. Le suivi lisible par Troop : une route en lecture (jeton Trooper, shared/src/trooper_service.php) « où en sont les
-   offres des magasins ? » — offres suivies, à valider, à appeler, converties ; et la ligne dans la fiche du poste
-   (trooper/src/formation_postes.php).
+1. FAIT le 04/12/2026 — le suivi lisible par Troop : GET /reseau/offres-suivi (au siège, jeton Trooper) et la fiche du
+   poste (trooper/src/formation_postes.php : ce qu'il sait faire, un contrôle, la section 5 du rapport, ses mots-clés).
+   Suite possible : un résumé par semaine dans son rapport (évolution de la conversion, magasins éteints).
 2. Les réglages par magasin : heures d'envoi, jours, délais (3/7/10), canal de chaque relance, textes (ses modèles de la
    boîte), dans panel_offre_agent ; l'écran « Réglages » les écrit.
 3. La langue du client (FR / NL / EN) : textes, réponse et PDF dans sa langue (TF Buddy rend le PDF en fr, nl, en, it, pl).

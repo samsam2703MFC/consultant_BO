@@ -727,7 +727,7 @@
     }
 
     // --- 1. Produit : données de l'ERP (mêmes champs que l'ancien formulaire d'édition) ----------
-    // Zdjęcie produktu i 4 etapy produkcji ze zdjęciem (przeciągnij i upuść) → tablet, zakładka Receptury.
+    // Zdjęcie produktu (przeciągnij i upuść) i [465] etapy z instrukcji receptury (do odczytu) → tablet, zakładka Receptury.
     async function mediaBlock(box, productId) {
         const url = (slot) => `${api.root}/ajax/products/${productId}/media${slot === undefined ? '' : '/' + slot}`;
         const call = async (method, slot, body) => {
@@ -754,13 +754,26 @@
                 ${s.image ? `<img src="${esc(s.image)}" alt="">` : `<span class="tfb-media-empty"><i class="bi bi-cloud-arrow-up"></i>${esc(t('m.drop'))}</span>`}
                 ${s.image ? `<button type="button" class="btn btn-sm btn-light tfb-media-del" data-del="${s.slot}" aria-label="${esc(t('m.remove'))}"><i class="bi bi-trash"></i></button>` : ''}
                 <input type="file" accept="image/jpeg,image/png,image/webp" hidden data-file="${s.slot}"></div>`;
+        // [465] Etapy : instrukcja receptury produktu (do odczytu) — edycja w asystencie « Instrukcja receptury » (zdjęcia z tabletu,
+        // wzorce jakości, zatwierdzenie). Sloty 1–4 karty nie są już edytowane tutaj (szkic instrukcji kopiuje ich zdjęcia).
+        let instruction = null;
+        const steps = (ins) => {
+            if (!ins) return `<p class="text-muted small mb-0">${esc(t('m.instr_no_recipe'))}</p>`;
+            const edit = ins.can_open ? `<a class="btn btn-sm btn-outline-secondary" href="${api.root}${ins.url}"><i class="bi bi-list-ol"></i> ${esc(t('m.instr_edit'))}</a>` : '';
+            const badge = `<span class="tfb-media-state is-${esc(ins.state)}">${esc(ins.state_label)}</span>`;
+            const list = ins.steps.length ? `<ol class="tfb-media-steps tfb-media-ro">${ins.steps.map((s, i) => `<li class="tfb-media-step"><strong><span class="tfb-media-no">${i + 1}</span>${esc(s.title)}</strong>
+                    <div class="tfb-media-zone ${s.photo_id && ins.can_open ? 'has-image' : ''}">${s.photo_id && ins.can_open ? `<img src="${api.root}/recipe-instructions/photo/${s.photo_id}" alt="" loading="lazy">`
+                        : `<span class="tfb-media-empty"><i class="bi ${s.photo_id ? 'bi-image' : 'bi-camera'}"></i>${esc(t(s.photo_id ? 'm.instr_photo' : 'm.instr_no_photo'))}</span>`}</div></li>`).join('')}</ol>`
+                : `<p class="text-muted small">${esc(ins.exists ? t('m.instr_empty') : t('m.instr_none', {n: ins.text_steps}))}</p>`;
+            return `<div class="tfb-media-instr-head"><strong>${esc(t('m.instr_title'))}</strong>${badge}<span class="tfb-media-sp"></span>${edit}</div>
+                <p class="form-text mt-0">${esc(t('m.instr_help'))}</p>${list}`;
+        };
         const draw = (m) => {
+            if (m.instruction !== undefined) instruction = m.instruction;
             box.innerHTML = `<h5 class="mt-4 mb-1">${esc(t('m.title'))}</h5><p class="form-text mt-0">${esc(t('m.help'))}</p>
                 <div class="tfb-media-grid">
                     <div class="tfb-media-photo"><strong>${esc(t('m.photo'))}</strong>${zone(m.photo, true)}</div>
-                    <div class="tfb-media-steps">${m.steps.map(s => `<div class="tfb-media-step"><strong><span class="tfb-media-no">${s.slot}</span>${esc(t('m.step', {n: s.slot}))}</strong>${zone(s, false)}
-                        <textarea class="form-control form-control-sm" rows="2" maxlength="300" data-caption="${s.slot}" data-key="caption" placeholder="${esc(t('m.caption'))}">${esc(s.caption)}</textarea>
-                        <textarea class="form-control form-control-sm" rows="2" maxlength="300" data-caption="${s.slot}" data-key="caption_fr" placeholder="${esc(t('m.caption_fr'))}">${esc(s.caption_fr)}</textarea></div>`).join('')}</div>
+                    <div class="tfb-media-instr">${steps(instruction)}</div>
                 </div>`;
         };
         const upload = async (slot, file) => {

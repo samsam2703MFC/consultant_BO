@@ -106,7 +106,6 @@ button.rj-on .rj-ok { background: rgba(255,255,255,.92); color: var(--color-prim
    bout de ligne. Le ▸ devant le nom est un vrai bouton (il déplie le compte de
    résultat), la mini-courbe ouvre ses heures : sur eux, la ligne ne promet pas
    le dashboard. */
-.rj-ligne:hover > td:first-child { box-shadow: inset 3px 0 0 var(--color-primary); }
 .rj-ligne:hover .rj-nom { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
 .rj-go { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
   border-radius: 50%; padding-bottom: 2px; font-size:18px; line-height: 1; color: var(--color-border-secondary); }
@@ -330,7 +329,7 @@ button.rj-on .rj-ok { background: rgba(255,255,255,.92); color: var(--color-prim
 .cx-lv{background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px;cursor:pointer;min-height:230px}
 .cx-lv.on{border:2px solid var(--color-primary);background:rgba(141, 29, 44, 0.05)}
 .cx-lv .ic{font-size:26px;line-height:1}.cx-lv .t{font-family:var(--font-display);font-size:21px;line-height:1.1}.cx-lv .q{font-size:12.5px}
-.cx-lv .kpi{font-size:11px;color:var(--color-text-muted);border-left:3px solid var(--color-border-secondary);padding-left:8px}.cx-lv .kpi b{color:var(--color-text)}
+.cx-lv .kpi{font-size:11px;color:var(--color-text-muted)}.cx-lv .kpi b{color:var(--color-text)}
 .cx-lv .fit{display:flex;align-items:center;gap:6px;font-size:11px;margin-top:auto}
 .cx-lv .fit i{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--color-background-secondary)}.cx-lv .fit i.on{background:var(--green)}.cx-lv.on .fit i.on{background:var(--color-primary)}
 .cx-promo{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:12px;align-items:start}
@@ -356,7 +355,7 @@ button.rj-on .rj-ok { background: rgba(255,255,255,.92); color: var(--color-prim
 .cx-cat{display:grid;grid-template-columns:330px minmax(0,1fr);gap:12px;align-items:start}
 .cx-cat-grp{padding:8px 12px 3px;font:400 10px var(--font-ui);letter-spacing:.07em;text-transform:uppercase;color:var(--color-text-muted);background:var(--color-background-secondary)}
 .cx-cat-it{display:flex;align-items:center;gap:8px;padding:7px 12px;border-top:1px solid var(--color-border-tertiary);font-size:12.5px;cursor:pointer}
-.cx-cat-it:hover{background:var(--color-background-secondary)}.cx-cat-it.on{background:rgba(141, 29, 44, 0.05);border-left:3px solid var(--color-primary)}.cx-cat-it.off{opacity:.55}
+.cx-cat-it:hover{background:var(--color-background-secondary)}.cx-cat-it.on{background:rgba(141, 29, 44, 0.05);color:var(--color-primary)}.cx-cat-it.off{opacity:.55}
 @media (max-width:1100px){.cx-deux,.cx-promo,.cx-cat{grid-template-columns:1fr}.cx-leviers{grid-template-columns:repeat(2,1fr)}.cx-etapes{grid-template-columns:repeat(3,1fr)}.cx-sv{grid-template-columns:1fr 1fr}}
 /* Scoring du trimestre (écran scoring) : les étoiles, le classement, les règles, l'encodage du client mystère. */
 .sq-st{position:relative;display:inline-block;font-size:14px;line-height:1;letter-spacing:1px;color:#ddd4c6;white-space:nowrap;vertical-align:middle}
@@ -525,7 +524,8 @@ button.rj-on .rj-ok { background: rgba(255,255,255,.92); color: var(--color-prim
 .ps-bars{display:flex;align-items:flex-end;gap:2px;height:34px}.ps-bars i{flex:1;border-radius:2px 2px 0 0;min-width:3px}
 .ps-ins{display:flex;flex-direction:column;gap:9px}
 .ps-ins>div{background:var(--color-background-secondary);border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.45}
-.ps-ins .r{border-left:3px solid var(--stop)}.ps-ins .o{border-left:3px solid var(--prize)}.ps-ins .g{border-left:3px solid var(--green)}
+/* jamais de bande sur le bord d'une vignette (04/12/2026) : l'état se dit par la couleur du texte */
+.ps-ins .r{color:var(--stop)}.ps-ins .o{color:var(--prize-ink,#8a5200)}.ps-ins .g{color:var(--green)}
 .ps-imp .ps-carte{border:none;padding:0 0 10px}
 @media (max-width:1180px){.ps-plan{flex-direction:column}.ps-pick{width:100%;position:static;max-height:none}.ps-tuiles{grid-template-columns:repeat(2,minmax(0,1fr))}.ps-det{grid-template-columns:1fr}}
 .ps-mom{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -538,7 +538,7 @@ button.rj-on .rj-ok { background: rgba(255,255,255,.92); color: var(--color-prim
 /* --- Assortiment obligatoire : liste, saisons, liste de recherche --- */
 .ao{display:flex;flex-direction:column;gap:14px;font-family:var(--font-ui)}
 .ao-barre{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.ao-fins{background:var(--color-surface);border:1px solid rgba(141,29,44,.3);border-left:3px solid var(--color-primary);border-radius:10px;padding:10px 14px;font-size:12px}
+.ao-fins{background:var(--color-surface);border:1px solid rgba(141,29,44,.3);border-radius:10px;padding:10px 14px;font-size:12px}
 .ao-fins b{font-weight:400}.ao-fins div{margin-top:4px}
 .ao-tuiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 .ao-tuiles .v{font-size:22px}
@@ -647,7 +647,7 @@ table.pxv-t{border-collapse:collapse;width:100%;font-size:12px;min-width:900px}
 .pxv-li{display:block;width:100%;text-align:left;border:none;border-top:1px solid var(--color-border-tertiary);background:none;padding:8px 14px 6px;font-family:var(--font-ui);cursor:pointer;color:var(--color-text)}
 .pxv-li:hover{background:var(--color-background-secondary)}
 .pxv-li b{display:block;font-size:12px;font-weight:400}.pxv-li>span{display:block;font-size:10.5px;color:var(--color-text-muted)}
-.pxv-li.on{background:rgba(141, 29, 44, 0.05);box-shadow:inset 3px 0 0 var(--color-primary)}
+.pxv-li.on{background:rgba(141, 29, 44, 0.05)}.pxv-li.on b{color:var(--color-primary)}
 .pxv-li .pts{position:relative;height:10px;margin:6px 6px 2px;border-top:1px solid var(--color-border-tertiary)}
 .pxv-li .pts i{position:absolute;top:-5px;width:9px;height:9px;border-radius:50%;transform:translateX(-50%);}
 .pxv-leg{display:flex;gap:12px;font-size:11.5px;color:var(--color-text-muted);flex-wrap:wrap}
@@ -1143,8 +1143,8 @@ html[data-tablette] .shell[data-ecran="ficheFranchise"] .ff-etapes .cx-btn.prim{
 [data-screen="inventaires"] .in-leg{display:flex;gap:12px;flex-wrap:wrap;padding:8px 18px 12px;font-size:10.5px;color:var(--color-text-muted)}
 [data-screen="inventaires"] .in-pied{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
 @media (max-width:1000px){[data-screen="inventaires"] .in-pied{grid-template-columns:1fr}}
-[data-screen="inventaires"] .in-q{display:flex;gap:10px;font-size:12px;padding:5px 0 5px 10px;border-left:3px solid #6aa84f;margin-bottom:4px}
-[data-screen="inventaires"] .in-q.moy{border-left-color:#e0a33a}[data-screen="inventaires"] .in-q.ko{border-left-color:var(--stop)}
+[data-screen="inventaires"] .in-q{display:flex;gap:10px;font-size:12px;padding:5px 0;margin-bottom:4px}
+[data-screen="inventaires"] .in-q b{color:#3f7a52}[data-screen="inventaires"] .in-q.moy b{color:#8a5200}[data-screen="inventaires"] .in-q.ko b{color:var(--stop)}
 [data-screen="inventaires"] .in-q span{color:var(--color-text-muted)}
 [data-screen="inventaires"] .in-methode{font-size:11px;color:var(--color-text-muted);line-height:1.5;margin:12px 4px 4px}
 
@@ -1225,7 +1225,7 @@ html[data-tablette] .shell[data-ecran="ficheFranchise"] .ff-etapes .cx-btn.prim{
 @keyframes ffg-pt{0%,80%,100%{opacity:.25}40%{opacity:1}}
 .ffg-res{font-size:12.5px;line-height:1.5;margin:4px 0 8px}
 .ffg-o{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;padding:7px 9px;margin-bottom:6px;border-radius:8px;background:var(--table-head);cursor:pointer}.ffg-o small{display:block;font-size:11px;color:var(--color-text-muted)}
-.ffg-ex{font-size:11.5px;line-height:1.45;color:var(--muted-2);border-left:3px solid #F2C9A0;background:#FFF8F1;padding:6px 9px;border-radius:0 8px 8px 0;margin:6px 0 2px;font-style:italic}
+.ffg-ex{font-size:11.5px;line-height:1.45;color:var(--muted-2);background:#FFF8F1;padding:6px 9px;border-radius:8px;margin:6px 0 2px;font-style:italic}
 .ffg-ex span{display:block;font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#9a6a45}
 .ffg-ap{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--color-border-tertiary);cursor:pointer}.ffg-ap.deja{opacity:.6}
 .ffg-ap input[type=checkbox]{margin-top:3px;accent-color:var(--accent)}
@@ -1319,7 +1319,7 @@ html[data-tablette] .shell[data-ecran="ficheFranchise"] .ff-etapes .cx-btn.prim{
 tr.clan-cl{cursor:pointer}
 tr.clan-cl:hover td{background:var(--table-head)}
 tr.clan-sel td{background:#FBF4F0}
-tr.clan-sel td:first-child{box-shadow:inset 3px 0 0 var(--color-primary);color:var(--color-primary)}
+tr.clan-sel td:first-child{color:var(--color-primary)}
 /* --- Suivi des franchisés (24/10/2026) : tableau de bord, tablette, client mystère, page du franchisé, qui fait quoi --- */
 /* Le badge d'un onglet et l'intertitre d'une liste, repris de Gestion consultant (retiré le 18/10/2026). */
 [data-screen^="suivi-"] .gc-badge{display:inline-block;background:var(--chip);color:var(--color-primary);border-radius:8px;padding:0 6px;font-size:10.5px;font-weight:400;margin-left:4px}
@@ -1667,7 +1667,7 @@ a.cx-btn,a.mko-pied-btn{display:inline-flex;align-items:center;text-decoration:n
 .sv-og{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:12.5px;align-items:baseline;margin-top:6px}
 .sv-og .nom{padding-top:6px}.sv-og .nom + b{padding-top:6px;white-space:nowrap;font-weight:400}.sv-og b.ok{color:var(--green)}.sv-og b.att{color:#8a5200}.sv-og b.ko{color:var(--stop)}.sv-og b.mu{color:var(--color-text-muted)}
 .sv-og .com{grid-column:1/-1;color:var(--color-text-muted);line-height:1.4}.sv-og .com:empty{display:none}.sv-og .com small{display:block;font-size:11px}
-.sv-og-rap{margin-top:10px;padding:8px 10px;border-left:3px solid var(--color-primary);background:#FBF3F3;border-radius:4px;font-size:12px;line-height:1.45}.sv-og-rap b{font-family:Georgia,serif;font-style:italic;color:var(--color-primary)}
+.sv-og-rap{margin-top:10px;padding:8px 10px;background:#FBF3F3;border-radius:8px;font-size:12px;line-height:1.45}.sv-og-rap b{font-family:Georgia,serif;font-style:italic;color:var(--color-primary)}
 .sv-scm{display:grid;grid-template-columns:minmax(90px,auto) minmax(0,1fr) 32px 34px;gap:2px 10px;align-items:center;font-size:12px;margin-top:6px}.sv-scm .sv-scb{margin:0}.sv-scm b{text-align:right}.sv-scm em{font-style:normal;font-weight:400;font-size:11px;text-align:right}
 /* Résultat — le réseau sous le tableau des magasins (04/11/2026) : les pastilles des offres, comme sur l’écran Offres et canaux. */
 .rn-net .co-leg{display:flex;gap:12px;flex-wrap:wrap;padding:10px 0 0;font-size:10.5px;color:var(--color-text-muted);align-items:center}

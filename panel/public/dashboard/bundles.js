@@ -150,9 +150,9 @@
   function tete(titre, bulle) {
     const pas = PHASES.map((p, i) => { const n = i + 1, fait = n < st.phase, on = n === st.phase, ok = fait && st.phase < 5;
       return `<li class="${fait ? 'fait' : (on ? 'on' : '')}">${ok ? `<button type="button" data-bdphase="${n}">` : ''}<span>${fait ? '✓' : n}</span>${p}${ok ? '</button>' : ''}</li>`; }).join('');
-    return `<header class="bd-h"><img class="bd-av" src="avatars/vente.png" alt="Coach Vente"><div><span class="bd-k">Coach Vente · créer un bundle qui monte votre marge</span><h2>${esc(titre)}</h2><p>${esc(bulle)}</p></div><ol class="bd-pas">${pas}</ol></header>`;
+    return `<header class="bd-h"><img class="bd-av${st.portrait ? ' ag' : ''}" src="${esc(st.portrait || 'avatars/vente.png')}" alt="Spécialiste vente"><div><span class="bd-k">Spécialiste vente · créer un bundle qui monte votre marge</span><h2>${esc(titre)}</h2><p>${esc(bulle)}</p></div><ol class="bd-pas">${pas}</ol></header>`;
   }
-  const pied = (boutons, mu) => `<footer class="bd-act">${boutons}${st.coach ? '<button type="button" class="bd-lien" data-bd="coach">En discuter avec le Coach Vente ›</button>' : ''}<span class="esp"></span><span class="mu">${mu || ''}</span></footer>`;
+  const pied = (boutons, mu) => `<footer class="bd-act">${boutons}${st.coach ? '<button type="button" class="bd-lien" data-bd="coach">En discuter avec le Spécialiste vente ›</button>' : ''}<span class="esp"></span><span class="mu">${mu || ''}</span></footer>`;
   const tuile = (k, v, s, cl) => `<div class="bd-tuile${cl ? ' ' + cl : ''}"><div class="k">${esc(k)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
   const nomCourt = n => String(n || '').replace(/ \(à emporter\)/i, '');
   const maj = n => (n ? n.charAt(0).toUpperCase() + n.slice(1) : n);
@@ -268,14 +268,14 @@
     const L = (st.d && st.d.lances) || [];
     if (!L.length) { return ''; }
     const stt = { a_venir: ['att', 'à venir'], en_caisse: ['ok', 'en caisse'], terminee: ['', 'terminée'] };
-    return `<section class="db-card bd-suivi"><table><thead><tr><th>Lancés avec le Coach Vente</th><th>Statut</th><th>Période</th><th>Le client paie</th><th>Fiche</th><th></th></tr></thead><tbody>
+    return `<section class="db-card bd-suivi"><table><thead><tr><th>Lancés avec le Spécialiste vente</th><th>Statut</th><th>Période</th><th>Le client paie</th><th>Fiche</th><th></th></tr></thead><tbody>
       ${L.map(b => `<tr id="bd-l-${b.id}"><td><b>${esc(b.nom)}</b><span class="s">1 ${esc(b.xNom.toLowerCase())} + 1 ${esc(nomCourt(b.yNom).toLowerCase())}</span></td><td><span class="bd-st ${stt[b.statut][0]}">${stt[b.statut][1]}</span></td>
         <td>${esc(jmS(b.du))} → ${esc(jmS(b.au))}/${esc(String(b.au).slice(0, 4))}</td><td>${eur(b.prix)} au lieu de ${eur(b.separes)}</td>
         <td>${b.envoi ? (b.envoi.erreur ? '<span class="bd-ko">pas envoyée</span>' : 'envoyée à ' + b.envoi.a.length + ' personne' + (b.envoi.a.length > 1 ? 's' : '')) : '<span class="mu">—</span>'}</td>
         <td><button type="button" class="bd-lien" data-bdfiche="${b.id}">PDF</button></td></tr>`).join('')}</tbody></table></section>`;
   }
   function html() {
-    if (st.err && !st.d) { return `<div class="db-err">Les bundles du Coach Vente : ${esc(st.err)}</div>`; }
+    if (st.err && !st.d) { return `<div class="db-err">Les bundles du Spécialiste vente : ${esc(st.err)}</div>`; }
     if (!st.d) { return '<div class="db-card"><div class="db-sk" style="height:420px"></div></div>'; }
     const fl = st.flash ? `<div class="bd-flash ${st.flash.ok ? 'ok' : 'ko'}">${esc(st.flash.texte)}<button type="button" class="bd-x" data-bd="flash" aria-label="fermer">✕</button></div>` : '';
     if (st.phase > 1 && st.phase < 5 && !couple()) { st.phase = 1; }
@@ -350,6 +350,7 @@
       if (o.apiBase) { st.api = o.apiBase; }
       if (o.aller) { st.aller = o.aller; }
       if (o.coach) { st.coach = o.coach; }
+      if (o.portrait) { st.portrait = o.portrait; }
       if (!st.el || String(st.shop) !== String(shop)) {
         st.shop = String(shop); st.el = document.createElement('div'); st.el.className = 'bd-racine';
         Object.assign(st, { d: null, err: null, phase: 1, sel: 0, prix: null, nom: '', res: null, flash: null });
