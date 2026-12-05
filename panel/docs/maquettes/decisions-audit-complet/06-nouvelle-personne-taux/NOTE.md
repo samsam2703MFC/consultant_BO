@@ -1,5 +1,17 @@
 # 06 · Mon équipe › Nouvelle personne : le taux horaire, facultatif
 
+**Codé le 05/12/2026 : tel que proposé** (Sam : « 6 ok »). Le champ « Taux horaire (facultatif) » sous « Contrat »
+(`panel/public/dashboard/personnel.js:85`), contrôlé avant l'envoi, et l'état final de la fenêtre (`creer`, `:109` ;
+`clore`, `:56`). Au serveur, `wr_personnel_creer` (`panel/src/personnel_tfb.php:276`) : le taux contrôlé par la fonction
+commune avec la fiche, `tfaTauxHoraire` (`panel/src/tfb_appel.php:193`, appelée par `eqfCorpsPatch`), 400 avant toute
+lecture s'il est faux ; la création par `tfaEcrireMagasin` (sans réponse : 504, « issue incertaine, relisez l'équipe »,
+rien de rejoué) ; puis `PATCH /employees/{id}` {money_per_hour} (`:303`), le compte du magasin seul ; la réponse gagne
+`taux` (`ecrit`, `refuse`, `incertain`), jamais la valeur ; le journal : « taux horaire modifié ». L'identifiant lu dans
+`id`, `id_employee`, `inserted_id`, à la racine ou sous `data` (`pstIdCree`, `:255`). Tests : `panel/bin/tests_personnel.php`
+(29 cas de plus, 137 en tout). Au banc : `ETAPE=code` de `capturer.cjs` → `code.png`, `code-requetes.png` (les deux écritures reçues,
+dans l'ordre), `code-echec.png` (le taux refusé par le TF Buddy simulé, `GET /banc/personnel-refus-taux`). Reste
+incertain : l'identifiant que rend le vrai `POST /employees` (sans lui, « mettez-le dans sa fiche »).
+
 **Décision de Sam.** `| 06 | 2 | A1, taux horaire dans Nouvelle personne | oui : un champ facultatif, écrit juste après la
 création, compte du magasin |`
 

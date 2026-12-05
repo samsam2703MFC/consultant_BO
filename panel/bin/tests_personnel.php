@@ -35,7 +35,7 @@ function tfbmCharge(string $j): ?array { return $GLOBALS['charge']; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
-    $GLOBALS['envois'][] = ['magasin', $m, $p, $b];
+    $GLOBALS['envois'][] = ['magasin', $m, $p, $b, $GLOBALS['jeton']];   // le jeton : le même pour la création et le taux
     $r = $GLOBALS['rep'][$m . ' ' . $p] ?? [404, ['description' => 'NOT_FOUND_TEST']];
     return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null, 'compte' => 'magasin'];
 }
@@ -297,6 +297,70 @@ $r = post('/dashboard/personnel/acces', ['id' => 63, 'pin' => '4826', 'telephone
 verifie('un refus de TF Buddy dit en clair, sans le PIN', ($r['ok'] ?? true) === false && str_contains($r['error'] ?? '', 'autre personne') && !str_contains(json_encode($r), '4826'), json_encode($r));
 $GLOBALS['rep']['PATCH /employees/63'] = [200, ['success' => true]];
 
+echo "Nouvelle personne : le taux horaire, facultatif (05/12/2026, décision 06 de l'audit complet)\n";
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3]; $GLOBALS['jeton'] = 'j';
+$GLOBALS['rep'] = ['GET /operational-framework/workstations' => [200, $WS], 'POST /employees' => [201, ['success' => true, 'data' => ['id' => 72]]],
+    'PATCH /employees/72' => [200, ['success' => true]]];
+$ecrits = static fn () => array_values(array_filter($GLOBALS['envois'], static fn ($x) => $x[1] !== 'GET'));
+$GLOBALS['journal'] = [];
+$r = post('/dashboard/personnel/creer', $base);
+verifie('sans taux : une seule écriture (POST /employees), la réponse d’aujourd’hui', ($r['ok'] ?? false) && count($ecrits()) === 1 && $ecrits()[0][2] === '/employees'
+    && array_keys($r) === ['ok', 'id', 'nom', 'affiche', 'postes'] && empty($GLOBALS['journal']), json_encode($r));
+$r = post('/dashboard/personnel/creer', ['taux' => ''] + $base);
+verifie('un taux vide : comme sans taux', ($r['ok'] ?? false) && count($ecrits()) === 1 && !isset($r['taux']));
+$r = post('/dashboard/personnel/creer', ['taux' => 17.35] + $base);
+$w = $ecrits();
+verifie('avec taux : POST /employees puis PATCH /employees/72, dans cet ordre, le compte du magasin, le même jeton',
+    ($r['ok'] ?? false) && count($w) === 2 && $w[0][1] === 'POST' && $w[0][2] === '/employees' && $w[1][1] === 'PATCH' && $w[1][2] === '/employees/72'
+    && $w[0][0] === 'magasin' && $w[1][0] === 'magasin' && $w[0][4] === 'j' && $w[1][4] === 'j' && !array_filter($GLOBALS['envois'], static fn ($x) => $x[0] === 'cockpit'), json_encode($w));
+verifie('le PATCH porte money_per_hour seul ; la création, sans taux', $w[1][3] === ['money_per_hour' => 17.35] && !array_key_exists('money_per_hour', $w[0][3]) && !array_key_exists('taux', $w[0][3]), json_encode($w[1][3]));
+verifie('la réponse : l’état « ecrit », jamais la valeur', $r['taux'] === 'ecrit' && $r['id'] === 72 && !str_contains(json_encode($r), '17.35') && !str_contains(json_encode($r), '17,35'), json_encode($r));
+verifie('le journal : « taux horaire modifié », sans la valeur', count($GLOBALS['journal']) === 1 && str_contains($GLOBALS['journal'][0], 'taux horaire modifié')
+    && !str_contains(json_encode($GLOBALS['journal']), '17.35') && !str_contains(json_encode($GLOBALS['journal']), '17,35'), json_encode($GLOBALS['journal'], JSON_UNESCAPED_UNICODE));
+$r = post('/dashboard/personnel/creer', ['taux' => '0'] + $base);
+verifie('un taux à 0 : écrit (comme la fiche)', ($r['taux'] ?? null) === 'ecrit' && $ecrits()[1][3] === ['money_per_hour' => 0.0]);
+foreach (['abc', '15,80', -1, 100.01, ['x'], true] as $faux) {
+    $r = post('/dashboard/personnel/creer', ['taux' => $faux] + $base);
+    verifie('taux faux (' . json_encode($faux) . ') : 400, rien n’est lu ni écrit', ($r['ok'] ?? null) === false && http_response_code() === 400 && $GLOBALS['envois'] === [] && str_contains($r['error'] ?? '', 'taux horaire'), json_encode([$r, $GLOBALS['envois']]));
+}
+$GLOBALS['journal'] = [];
+$GLOBALS['rep']['PATCH /employees/72'] = [422, ['status' => 'error', 'description' => 'VALIDATION_ERROR', 'message' => 'money_per_hour 17.35 refused']];
+$r = post('/dashboard/personnel/creer', ['taux' => 17.35] + $base);
+verifie('PATCH refusé : créée (ok, 200), taux « refuse », un seul PATCH, rien de rejoué', ($r['ok'] ?? false) && $r['taux'] === 'refuse' && http_response_code() === 200
+    && count(array_filter($GLOBALS['envois'], static fn ($x) => $x[1] === 'PATCH')) === 1 && count(array_filter($GLOBALS['envois'], static fn ($x) => $x[1] === 'POST')) === 1, json_encode($r));
+verifie('PATCH refusé : ni la valeur ni le message de TF Buddy dans la réponse, rien au journal', !str_contains(json_encode($r), '17.35') && empty($GLOBALS['journal']));
+$GLOBALS['rep']['PATCH /employees/72'] = [403, ['description' => 'FORBIDDEN']];
+$r = post('/dashboard/personnel/creer', ['taux' => 17.35] + $base);
+verifie('PATCH refusé (403) : « refuse », le compte du cockpit jamais essayé', ($r['taux'] ?? null) === 'refuse' && !array_filter($GLOBALS['envois'], static fn ($x) => $x[0] === 'cockpit'), json_encode($GLOBALS['envois']));
+$GLOBALS['rep']['PATCH /employees/72'] = [0, null];
+$r = post('/dashboard/personnel/creer', ['taux' => 17.35] + $base);
+verifie('PATCH sans réponse : créée, taux « incertain », un seul PATCH, rien de rejoué', ($r['ok'] ?? false) && $r['taux'] === 'incertain' && http_response_code() === 200
+    && count(array_filter($GLOBALS['envois'], static fn ($x) => $x[1] === 'PATCH')) === 1 && !array_filter($GLOBALS['envois'], static fn ($x) => $x[0] === 'cockpit') && !str_contains(json_encode($r), '17.35'), json_encode($r));
+$GLOBALS['rep']['PATCH /employees/72'] = [200, ['success' => true]];
+foreach ([['inserted_id' => 72], ['success' => true, 'id_employee' => 72], ['data' => ['id' => 72]], ['id' => '72']] as $rendu) {
+    $GLOBALS['rep']['POST /employees'] = [201, $rendu];
+    $r = post('/dashboard/personnel/creer', ['taux' => 17.35] + $base);
+    verifie('l’identifiant créé lu dans ' . json_encode($rendu) . ' : le taux part', ($r['taux'] ?? null) === 'ecrit' && $r['id'] === 72 && end($GLOBALS['envois'])[2] === '/employees/72');
+}
+$GLOBALS['rep']['POST /employees'] = [201, ['success' => true]];
+$r = post('/dashboard/personnel/creer', ['taux' => 17.35] + $base);
+verifie('pas d’identifiant rendu : créée, taux « refuse » (à mettre dans sa fiche), aucun PATCH', ($r['ok'] ?? false) && $r['taux'] === 'refuse' && $r['id'] === null && !array_filter($GLOBALS['envois'], static fn ($x) => $x[1] === 'PATCH'));
+$GLOBALS['rep']['POST /employees'] = [201, ['success' => true, 'data' => ['id' => 72]]];
+$GLOBALS['charge'] = ['sub' => 58, 'id_shop' => 4];
+$r = post('/dashboard/personnel/creer', ['taux' => 17.35] + $base);
+verifie('le jeton d’un autre magasin : 403 avant toute écriture (ni création ni taux)', http_response_code() === 403 && !empty($r['refus']) && $GLOBALS['envois'] === []);
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
+$GLOBALS['rep']['POST /employees'] = [0, null];
+$r = post('/dashboard/personnel/creer', ['taux' => 17.35] + $base);
+verifie('la création sans réponse : « issue incertaine, relisez l’équipe » (504), un seul POST, ni PATCH ni compte du cockpit', http_response_code() === 504 && !empty($r['incertain'])
+    && str_contains($r['error'] ?? '', 'issue incertaine, relisez l’équipe') && !str_contains($r['error'] ?? '', 'HTTP 0')
+    && count($GLOBALS['envois']) === 2 && $GLOBALS['envois'][1][1] === 'POST' && !array_filter($GLOBALS['envois'], static fn ($x) => $x[0] === 'cockpit' || $x[1] === 'PATCH'), json_encode([$r, $GLOBALS['envois']], JSON_UNESCAPED_UNICODE));
+$r = post('/dashboard/personnel/creer', $base);
+verifie('la création sans réponse, sans taux : incertaine aussi', http_response_code() === 504 && !empty($r['incertain']));
+$GLOBALS['rep']['POST /employees'] = [201, ['success' => true, 'data' => ['id' => 72]]];
+verifie('la fiche contrôle le taux au même endroit (tfaTauxHoraire)', tfaTauxHoraire('15.8') === 15.8 && tfaTauxHoraire(0) === 0.0 && tfaTauxHoraire(100) === 100.0 && tfaTauxHoraire(100.01) === null && tfaTauxHoraire('x') === null
+    && str_contains((string) file_get_contents(__DIR__ . '/../src/equipe_fiche.php'), '$v = tfaTauxHoraire($v);'));
+
 echo "Le routeur\n";
 verifie('hors du module : rien', pstRoute('GET', '/dashboard/equipe/carte') === null && pstRoute('GET', '/dashboard/taches') === null);
 verifie('sans magasin : refus', isset(get('/dashboard/personnel/postes', ['shop' => '0'])['error']));
@@ -319,6 +383,15 @@ verifie('B11 : un refus du compte du magasin garde le texte du serveur (« un au
     substr_count($js, 'F.refus = e.message') === 3 && substr_count($js, '${esc(F.refus || ') === 3 && str_contains($js, 'F.refus = null; monter();'));
 verifie('A3 : le prénom prend le focus une fois, à l’ouverture', str_contains($js, "if (p && !p.value && !F.focusPrenom) { F.focusPrenom = true; p.focus(); }"));
 verifie('B17 : « le PIN d’Emma »', str_contains($js, 'const deNom = ') && str_contains($js, "'Le PIN ' + deNom(r.nom)") && !str_contains($js, "'Le PIN de ' + r.nom"));
+
+verifie('06 : le champ « Taux horaire (facultatif) » sous « Contrat », envoyé en nombre seulement s’il est rempli',
+    str_contains($js, '${sel(\'contrat\', \'Contrat\', L.contrats)}' . "\n          " . '${ch(\'taux\', \'Taux horaire (facultatif)\'') && str_contains($js, 'if (tx != null) { corps.taux = tx; }')
+    && str_contains($js, '\'Le taux horaire doit être un nombre (par exemple 15,80).\''));
+verifie('06 : refusé ou sans réponse, la fenêtre reste, figée, et le dit ; écrit, elle se ferme comme avant',
+    str_contains($js, 'r.taux === \'refuse\' ? \'Son taux horaire n’a pas pu être enregistré : mettez-le dans sa fiche.\' : \'Son taux horaire : issue incertaine, relisez sa fiche.\'')
+    && str_contains($js, 'const fige = !!(F.fait || F.incertain), dis = fige ? \' disabled\' : \'\';') && str_contains($js, 'if (!F || F.envoi || F.fait || F.incertain) { return; }'));
+verifie('06 : la création sans réponse : « issue incertaine, relisez l’équipe », plus « Rien n’est créé : … HTTP 0 »',
+    str_contains($js, 'F.msg = \'Issue incertaine : TF Buddy n’a pas répondu. Relisez l’équipe avant de recommencer.\'') && str_contains($js, '\'<button type="button" class="btn btn--ghost" data-pst-fermer="1">Fermer et relire</button>\''));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

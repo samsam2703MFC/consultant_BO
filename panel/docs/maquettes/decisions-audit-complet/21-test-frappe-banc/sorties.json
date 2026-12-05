@@ -1,0 +1,23 @@
+{
+ "php": {
+  "cmd": "php panel/bin/tests_achats.php",
+  "code": 0,
+  "garde": [
+   "ok  B4 : livré, colis et compté se mettent à jour sans redessiner la vue",
+   "ok  B5 : la TVA et le nom du fournisseur libre ne redessinent plus la vue à la première lettre"
+  ],
+  "resume": [
+   "215 ok, 0 KO"
+  ]
+ },
+ "aujourdhui": {
+  "cmd": "node panel/bin/frappe_banc.cjs http://127.0.0.1:8770",
+  "code": 0,
+  "sortie": "✓ Stock › Inventaire › Saisir : « compté », trois lignes à la suite (bureau) : 2, 3, 4\n✓ Stock › Inventaire : « compté », trois lignes à la suite (téléphone, 390 px) : 2, 3, 4\n✓ Commandes fournisseurs › Réception de la 501 : « livré », trois lignes : 1, 2, 3\n✓ Commandes fournisseurs › Nouvelle commande : « colis », trois lignes : 5, 1, 7\n✓ Livraison libre › + nouveau fournisseur : la TVA puis le nom, lettre à lettre : BE0999999999, Techni\nLes 5 gestes gardent ce qui est tapé."
+ },
+ "avantCorrectifs": {
+  "cmd": "ACHATS_JS=<achats.js d’avant les correctifs> node panel/bin/frappe_banc.cjs http://127.0.0.1:8770",
+  "code": 1,
+  "sortie": "✗ Stock › Inventaire › Saisir : « compté », trois lignes à la suite (bureau) : attendu 2, 3, 4 ; lu 2, —, 4\n✗ Stock › Inventaire : « compté », trois lignes à la suite (téléphone, 390 px) : attendu 2, 3, 4 ; lu 2, —, 4\n✓ Commandes fournisseurs › Réception de la 501 : « livré », trois lignes : 1, 2, 3\n✓ Commandes fournisseurs › Nouvelle commande : « colis », trois lignes : 5, 1, 7\n✗ Livraison libre › + nouveau fournisseur : la TVA puis le nom, lettre à lettre : attendu BE0999999999, Techni ; lu E0999999999B, echniT\n3 geste(s) sur 5 perdent une saisie."
+ }
+}

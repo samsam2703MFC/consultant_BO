@@ -74,6 +74,33 @@ verifie('un client pro : sa société', pcoClientNom(['company_name' => ' Fiduci
 verifie('un particulier : prénom et initiale', pcoClientNom(['name' => 'Isabelle', 'surname' => 'bernard']) === 'Isabelle B.');
 verifie('sans nom : « Client »', pcoClientNom([]) === 'Client');
 
+echo "Le webshop payé en ligne (05/12/2026, audit complet, 04, variante A)\n";
+// TF Buddy met un ticket dès le paiement en ligne : il ne dit pas la remise. Samedi 05/12, 11 h 07 ; retrait à 11:00.
+$now = '2026-12-05 11:07';
+$web = cmd(120505, '2026-12-05 11:00', ['is_webshop' => true, 'payment_status' => 'paid', 'id_transaction' => 7705]);
+$ew = cmdEtat($web, '2026-12-05 11:00', $now);
+verifie('webshop payé, l’heure passée, rien de marqué : « à préparer » en retard le jour même', $ew['etat'] === 'nouvelle' && $ew['aPreparer'] && $ew['retard'], json_encode($ew, JSON_UNESCAPED_UNICODE));
+verifie('webshop payé : « Payée en ligne », pas « Encaissée »', pcoPaiement($web)['lib'] === 'Payée en ligne');
+verifie('webshop payé, prête : prête le jour même', pcoStatut(['id_order_status' => 2, 'order_status' => 'completed'] + $web, '2026-12-05 11:00', $now) === 'prete');
+verifie('webshop payé, le lendemain (le jour fini, date de Bruxelles) : remise', pcoStatut($web, '2026-12-05 11:00', '2026-12-06 08:00') === 'remise'
+    && pcoStatut(['id_order_status' => 2, 'order_status' => 'completed'] + $web, '2026-12-05 11:00', '2026-12-06 00:00') === 'remise'
+    && pcoStatut($web, '2026-12-05 11:00', '2026-12-05 23:59') === 'nouvelle');
+verifie('webshop payé, picked_up : remise', pcoStatut(['order_status' => 'picked_up', 'id_order_status' => 3] + $web, '2026-12-05 11:00', $now) === 'remise');
+verifie('comptoir avec ticket, l’heure passée : remise et « Encaissée », comme avant', pcoStatut(cmd(1, '2026-12-05 11:00', ['id_transaction' => 55]), '2026-12-05 11:00', $now) === 'remise'
+    && pcoPaiement(cmd(1, '2026-12-05 11:00', ['id_transaction' => 55]))['code'] === 'caisse');
+verifie('webshop payé au retrait (pas en ligne), avec ticket : la règle d’avant', pcoStatut(cmd(1, '2026-12-05 11:00', ['is_webshop' => true, 'id_transaction' => 55]), '2026-12-05 11:00', $now) === 'remise');
+// La même commande par la route de la Préparation (`channel`, le paiement et le ticket dans le détail).
+$prepa = ['id' => 120505, 'pick_up_datetime' => '2026-12-05 11:00:00', 'id_order_status' => 1, 'channel' => 'webshop',
+    'order_details' => ['payment' => ['method' => 'stripe', 'status' => 'paid'], 'transaction' => ['id' => 7705]]];
+$ep = cmdEtat($prepa, '2026-12-05 11:00', $now);
+verifie('la Préparation : le même état que la Liste', $ep['etat'] === $ew['etat'] && $ep['texte'] === $ew['texte'] && $ep['retard'] === $ew['retard']);
+$jour = [$web, cmd(2, '2026-12-05 09:15', ['is_webshop' => true, 'payment_status' => 'paid', 'id_transaction' => 7701, 'order_status' => 'completed', 'id_order_status' => 2]),
+    cmd(3, '2026-12-05 10:30', ['id_transaction' => 56]), cmd(4, '2026-12-05 11:30'), cmd(5, '2026-12-05 12:00', ['order_status' => 'in_production', 'id_order_status' => 5])];
+$L = array_values(array_filter(array_map(static fn ($c) => pcoNormaliser($c, $now), $jour)));
+$P = array_map(static fn ($c) => cmdEtat(['channel' => !empty($c['is_webshop']) ? 'webshop' : 'internal', 'order_details' => ['payment' => ['status' => (string) $c['payment_status']], 'transaction' => ['id' => $c['id_transaction']]]]
+    + array_diff_key($c, ['is_webshop' => 1, 'payment_status' => 1, 'id_transaction' => 1]), substr($c['pick_up_datetime'], 0, 16), $now), $jour);
+verifie('« à préparer » : la Liste (et le rail, qui la lit) et la Préparation comptent pareil (3)', cmdEtatAPreparer($L) === 3 && cmdEtatAPreparer($P) === 3, cmdEtatAPreparer($L) . ' / ' . cmdEtatAPreparer($P));
+
 echo "Les tournées : les jours et le choix\n";
 verifie('du lundi au vendredi : roule le mardi 24/11', pcoTourneeRoule(['jours' => '12345'], '2026-11-24'));
 verifie('du lundi au vendredi : pas le samedi 28/11', !pcoTourneeRoule(['jours' => '12345'], '2026-11-28'));

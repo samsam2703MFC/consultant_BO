@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tfb_appel.php';   // tfaTauxHoraire : le taux horaire, contrôlé comme dans Nouvelle personne (05/12/2026)
+
 /**
  * Mon équipe › LA FICHE D'UNE PERSONNE (24/11/2026, Sam : « dans Mon équipe je n'ai pas accès à l'édition de chaque
  * membre du personnel, évaluation, coût… », maquette panel/docs/maquettes/equipe-gestion/fiche-personne/, variante A :
@@ -156,9 +158,10 @@ function eqfCorpsPatch(array $champs, array $actuel, array $avant): array
     foreach ($champs as $k => $v) {
         if (!isset($map[$k])) { return [[], 'champ inconnu : ' . $k]; }
         if ($k === 'taux') {
-            // 0 accepté, comme le panel (« Stawka » : un nombre ≥ 0) : un taux se remet à zéro (04/12/2026, audit E).
-            if (!is_numeric($v) || (float) $v < 0 || (float) $v > 100) { return [[], 'taux horaire : un nombre de 0 à 100 €/h']; }
-            $v = round((float) $v, 2);
+            // 0 accepté, comme le panel (« Stawka » : un nombre ≥ 0) : un taux se remet à zéro (04/12/2026, audit E). Le
+            // contrôle est commun avec Nouvelle personne (tfaTauxHoraire, 05/12/2026).
+            $v = tfaTauxHoraire($v);
+            if ($v === null) { return [[], 'taux horaire : un nombre de 0 à 100 €/h']; }
             if ($actuel['taux'] !== null && abs($actuel['taux'] - $v) < 0.005) { continue; }
         } elseif ($k === 'contrat') {
             if (!is_string($v) || !array_key_exists($v, EQF_CONTRATS)) { return [[], 'type de contrat inconnu']; }

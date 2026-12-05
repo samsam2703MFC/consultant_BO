@@ -183,6 +183,19 @@ function tfaOk(?array $r): bool
     return $r !== null && $r['code'] >= 200 && $r['code'] < 300 && !(array_key_exists('success', $c) && $c['success'] === false);
 }
 
+/* ── Une forme commune ──────────────────────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Le taux horaire d'une personne (`money_per_hour`), contrôlé : un nombre de 0 à 100 €/h, 2 décimales ; null s'il est
+ * faux. 0 accepté, comme le panel (« Stawka » : un nombre ≥ 0). La fiche (eqfCorpsPatch) et Nouvelle personne
+ * (wr_personnel_creer, 05/12/2026, décision 06 de l'audit complet) le lisent ici.
+ */
+function tfaTauxHoraire(mixed $v): ?float
+{
+    if (!is_numeric($v) || (float) $v < 0 || (float) $v > 100) { return null; }
+    return round((float) $v, 2);
+}
+
 /* ── L'échec, le journal ────────────────────────────────────────────────────────────────────────────────────────── */
 
 /** Le nom d'erreur que TF Buddy met dans sa réponse (`description`, `message` ou `code`), en majuscules ; '' sinon. */

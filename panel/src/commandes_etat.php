@@ -36,6 +36,9 @@ const CMD_ETATS = [
  * La règle (celle que la Liste avait mesurée à Halle) : une commande encaissée en caisse dont l'heure est passée est remise
  * (TF Buddy la laisse « nouvelle ») ; encaissée d'avance pour plus tard, elle garde son état. Un paiement en ligne pas
  * encore confirmé (webshop) : « paiement en attente », hors de « à préparer », tant que personne ne l'a commencée.
+ * Une commande du webshop payée en ligne (05/12/2026, audit complet, 04, variante A ; cmdEtatPayeeEnLigne) : TF Buddy lui
+ * donne un ticket dès le paiement, qui ne dit rien de la remise ; elle suit son état, et compte remise le jour du retrait
+ * fini (date de Bruxelles).
  */
 function cmdEtat(array $o, string $quand, string $now, bool $livree = false): array
 {
@@ -43,10 +46,12 @@ function cmdEtat(array $o, string $quand, string $now, bool $livree = false): ar
     $mot = strtolower(trim((string) ($o['order_status'] ?? '')));
     $id = (int) ($o['id_order_status'] ?? 0);
     $ticket = (int) ($d['transaction']['id'] ?? $o['id_transaction'] ?? 0) > 0;
+    $enLigne = cmdEtatPayeeEnLigne($o, $d);
     if (($o['non_collection_id_reason'] ?? null) !== null) { $cle = 'annulee'; }
     elseif (($o['issuing_timestamp'] ?? null) !== null || $mot === 'picked_up' || $mot === 'delivered' || $id === 3) { $cle = 'remise'; }
     elseif ($mot === 'unpicked' || $id === 4) { $cle = 'nonretiree'; }
-    elseif ($ticket && $quand !== '' && $quand <= $now) { $cle = 'remise'; }
+    elseif ($ticket && !$enLigne && $quand !== '' && $quand <= $now) { $cle = 'remise'; }
+    elseif ($enLigne && $quand !== '' && substr($quand, 0, 10) < substr($now, 0, 10)) { $cle = 'remise'; }
     elseif ($mot === 'completed' || $id === 2 || ($o['completion_timestamp'] ?? null) !== null) { $cle = 'prete'; }
     elseif ($mot === 'in_production' || $id === 5) { $cle = 'production'; }
     elseif ($id === 1 || $mot === 'new' || ($id === 0 && $mot === '')) { $cle = cmdEtatEnAttente($o, $d) ? 'attente' : 'nouvelle'; }
@@ -66,6 +71,16 @@ function cmdEtatEnAttente(array $o, array $d): bool
     $statut = strtolower(trim((string) ($d['payment']['status'] ?? $o['webshop_payment_status'] ?? $o['payment_status'] ?? '')));
     $methode = strtolower(trim((string) ($d['payment']['method'] ?? $o['webshop_payment_method'] ?? '')));
     return $statut === 'pending' && in_array($methode, ['', 'stripe', 'online'], true);
+}
+
+/** Une commande du webshop payée en ligne : `is_webshop` et `payment_status` (la Liste), ou `channel` et le paiement du
+ *  détail (la Préparation). Son ticket vient du paiement, pas de la remise. */
+function cmdEtatPayeeEnLigne(array $o, array $d = []): bool
+{
+    if ($d === [] && is_array($o['order_details'] ?? null)) { $d = $o['order_details']; }
+    $web = !empty($o['is_webshop']) || ($o['channel'] ?? '') === 'webshop';
+    $statut = strtolower(trim((string) ($d['payment']['status'] ?? $o['webshop_payment_status'] ?? $o['payment_status'] ?? '')));
+    return $web && $statut === 'paid';
 }
 
 /** L'instant du magasin (« AAAA-MM-JJ HH:MM », heure de Bruxelles) : le même « maintenant » pour la Liste et la Préparation. */

@@ -30,7 +30,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   est un vrai service (son coût s'ajoute) ou un extérieur connu du cockpit ; seule l'absence non payée retire le service du panel.
   Une maladie suit le salaire garanti (30 jours, puis la mutuelle ; employé·e ou ouvrier·ère : `panel_equipe_statut`, dans la fiche),
   compté depuis le début de l'incapacité : un certificat qui commence au plus le lendemain de la fin du précédent en est la suite
-  (`eqaDebutChaine`, 05/12/2026 ; la rechute après une reprise, dans les 14 jours : la question « même maladie ? », décidée, pas encore codée). L'assistant de la semaine pose les
+  (`eqaDebutChaine`, 05/12/2026) ; la rechute de 2 à 14 jours après : « Même maladie que du … au … ? » Oui / Non, réponse obligatoire
+  (422 sans elle), gardée dans `meme_maladie` ; « Oui » continue le compte (`eqaRang`, `eqaRechute`, décision 05 du 05/12/2026). L'assistant de la semaine pose les
   absences payées (le motif se choisit à l'étape 2) ; « Retirer de l'horaire de la semaine » ne retire que les services à venir
   (`eqpAVenir`, heure de Bruxelles) ;
   l'app employés montre l'absence à la place du service ; l'Opérationnel, les primes et le consultant (l'équipe de la
@@ -43,6 +44,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   gardées. **Les tournées sont celles de TF Buddy** (03/12/2026, Sam : « lire TF Buddy ») : lues le jour regardé avec leurs
   affectations (`livTourneesPourCommandes`, `src/livraison.php`) ; placer une commande l'affecte dans TF Buddy
   (`delivery-assignments`) ; « Gérer les tournées » mène à Livraison › Tournées. Plus de tournée au cockpit.
+  **Le webshop payé en ligne** (05/12/2026, audit complet, 04 A) : son ticket ne dit pas la remise ; « Payée en ligne »,
+  elle suit son état, et compte remise le jour du retrait fini (`cmdEtatPayeeEnLigne`, `src/commandes_etat.php`).
 - **Clients** (`src/clients_panel.php`, `public/dashboard/clients.js`, 25/11/2026) : le module « Klienci » du panel TF
   Buddy (Vendre › Clients : Particuliers, Entreprises B2B, Analyse B2B ; l'onglet Bureaux est passé dans Livraison ›
   Bureaux le 03/12/2026, même code : `DashClients.racine(…, {mode: 'bureaux'})`), lu et écrit dans TF Buddy par trois
@@ -268,7 +271,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   liste des désactivées avec « Réactiver » ; le rappel des tâches en retard de TF Buddy (`/shops/{s}/task-reminders`,
   contrôlé comme au panel) en tête de la page Tâches et en nombre au rail. Tout avec le compte TF Buddy du magasin, jamais
   celui du cockpit à sa place. Routes `/dashboard/personnel/{postes, desactives, creer, activer}`, `/dashboard/taches/retard`
-  (hors de `/dashboard/equipe/`, que `eqpRoute` prend tout entier). Tests : `php bin/tests_personnel.php`. **Une liste**
+  (hors de `/dashboard/equipe/`, que `eqpRoute` prend tout entier). Tests : `php bin/tests_personnel.php`. **Le taux
+  horaire, facultatif** (05/12/2026, décision 06 de l'audit complet) : écrit juste après la création (`PATCH /employees/{id}`,
+  le compte du magasin seul), la réponse n'en dit que l'état (`ecrit`, `refuse`, `incertain`) ; une création sans réponse
+  est « incertaine », jamais rejouée. **Une liste**
   (03/12/2026, audit des doublons, 7 ; `docs/maquettes/taches-une-liste`) : une tâche du rappel pas encore faite qui est
   dans une checklist du jour (même n° de tâche, sinon le même nom s'il est seul) est montrée sur sa ligne (« en retard de
   … », la source en gris ; « N en retard » sous la checklist) ; le bloc « En retard, hors des checklists du jour » ne garde

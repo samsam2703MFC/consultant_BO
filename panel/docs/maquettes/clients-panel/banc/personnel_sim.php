@@ -286,6 +286,8 @@ function bancPersonnel(string $m, string $chem, array $Q, $b, bool $magasin): ?a
         if ($e === null) { return [404, ['status' => 'error', 'description' => 'EMPLOYEE_NOT_FOUND']]; }
         if ($m === 'GET') { return [200, ['data' => $e]]; }
         if ($m === 'PATCH') {
+            // GET /banc/personnel-refus-taux (05/12/2026, décision 06) : TF Buddy refuse le taux horaire, rien n'est écrit.
+            if (!empty($E['refusTaux']) && is_array($b) && array_key_exists('money_per_hour', $b)) { return [422, ['status' => 'error', 'description' => 'VALIDATION_ERROR']]; }
             $sd = (int) (is_array($b) ? ($b['soft_delete'] ?? $e['soft_delete']) : $e['soft_delete']) ? 1 : 0;
             $E['emp'][$e['id']]['soft_delete'] = $sd; $E['emp'][$e['id']]['active'] = $sd ? 0 : 1;
             // Le PIN (4 chiffres, jamais noté) et le téléphone (04/12/2026) : comme TF Buddy, phone_e164 recalculé.

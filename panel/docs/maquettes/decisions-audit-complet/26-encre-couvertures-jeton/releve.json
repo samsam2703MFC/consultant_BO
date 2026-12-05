@@ -1,0 +1,122 @@
+{
+ "couleur": "#F5EFE4",
+ "jeton": "--color-creme",
+ "dashboard": [
+  {
+   "fichier": "seformer.js",
+   "ligne": 41,
+   "cle": "en",
+   "couverture": "Manuel opératoire",
+   "fond": false
+  },
+  {
+   "fichier": "seformer.js",
+   "ligne": 46,
+   "cle": "en",
+   "couverture": "SOP",
+   "fond": false
+  },
+  {
+   "fichier": "seformer.js",
+   "ligne": 51,
+   "cle": "en",
+   "couverture": "Checklists",
+   "fond": false
+  },
+  {
+   "fichier": "formation.js",
+   "ligne": 89,
+   "cle": "encre",
+   "couverture": "Manuel opératoire",
+   "fond": false
+  },
+  {
+   "fichier": "formation.js",
+   "ligne": 90,
+   "cle": "encre",
+   "couverture": "Standards (SOP)",
+   "fond": false
+  },
+  {
+   "fichier": "formation.js",
+   "ligne": 91,
+   "cle": "encre",
+   "couverture": "Checklists",
+   "fond": false
+  },
+  {
+   "fichier": "formation.js",
+   "ligne": 94,
+   "cle": "couleur",
+   "couverture": "Fiches techniques",
+   "fond": true
+  }
+ ],
+ "autres": [
+  [
+   "formation/public/formation/catalogue/catalogue.css",
+   5
+  ],
+  [
+   "formation/public/formation/catalogue/catalogue.js",
+   4
+  ],
+  [
+   "formation/public/formation/portail.js",
+   3
+  ],
+  [
+   "formation/src/formation_recherche.php",
+   3
+  ],
+  [
+   "panel/public/dashboard/catalogue.js",
+   1
+  ],
+  [
+   "panel/tools/videos/mocks/72_formation.js",
+   3
+  ],
+  [
+   "trooper/src/visuel.php",
+   2
+  ],
+  [
+   "trooper/tests/ds-catalogue.js",
+   2
+  ],
+  [
+   "trooper/tests/e2e_trooper.php",
+   3
+  ],
+  [
+   "trooper/visuel/modeles/annonce-4x5.svg",
+   1
+  ],
+  [
+   "trooper/visuel/modeles/annonce-a4.svg",
+   1
+  ],
+  [
+   "trooper/visuel/modeles/produit-4x5.svg",
+   1
+  ]
+ ],
+ "comparaison": {
+  "couvertures": {
+   "points": 0,
+   "total": 1483560,
+   "octets": true
+  },
+  "seformer": {
+   "points": 0,
+   "total": 1357200,
+   "octets": true
+  }
+ },
+ "reecrit": {
+  "global.css": "jeton ajouté",
+  "seformer.js": 3,
+  "formation.js": 4
+ }
+}
