@@ -22,8 +22,13 @@ async function ouvrir(b) {
   await a.screenshot({ path: ici('1-avant.png') })
   const p = await ouvrir(b)
   const g = await p.evaluate(async () => (await fetch('/marketing/social/api/v1/social/franchise/google?shop=4&nonTraites=1', { credentials: 'include' })).json())
+  const etat = await p.evaluate(async () => (await fetch('/marketing/social/api/v1/social/franchise/etat?shop=4', { credentials: 'include' })).json())
   const m = (g.reputation?.magasins || []).find((x) => x.id === '4') || {}
-  const avis = { note: m.note, n: m.avis, cible: g.reputation?.cible, sansReponse: (g.totaux?.rougeOuverts || 0) + (g.totaux?.orangeOuverts || 0) }
+  // Comme « Avis Google » : les rouges vont au réseau quand la règle le dit (par défaut) ; la boutique répond aux autres.
+  const rougesReseau = (etat.rules?.rouges ?? 'reseau') === 'reseau'
+  const rouges = g.totaux?.rougeOuverts || 0, oranges = g.totaux?.orangeOuverts || 0
+  const avis = { note: m.note, n: m.avis, cible: g.reputation?.cible, aRepondre: oranges + (rougesReseau ? 0 : rouges), reseau: rougesReseau ? rouges : 0 }
+  console.log('avis', JSON.stringify(avis), 'règle rouges', etat.rules?.rouges)
   await p.evaluate((avis) => {
     const v = (x) => String(x).replace('.', ',')
     // Le panneau : le bouton sous le champ, la phrase de Trooper dans la bulle.
@@ -55,9 +60,10 @@ async function ouvrir(b) {
         + L('« broodjes Halle » : 11<sup>e</sup>', '', 'ko', btn('Créer ce post'))
         + L('« broodjeszaak Halle » : pas dans les 20 premiers', '', 'ko', btn('Créer ce post'))
         + L('« driekoningentaart Halle » : 4<sup>e</sup>', '', 'ok', ''))}
-      ${bloc('Avis', avis.note < avis.cible ? 'Ta note est un peu sous la cible du réseau : un avis négatif attend encore ta réponse.' : 'Ta note tient la cible du réseau.',
+      ${bloc('Avis', avis.note < avis.cible ? 'Ta note est un peu sous la cible du réseau. Un avis négatif attend : le réseau s’en occupe. Pour remonter, demande des avis à tes habitués.' : 'Ta note tient la cible du réseau.',
         L(`${v(avis.note)} ★ sur ${avis.n} avis`, `cible du réseau : ${v(avis.cible)}`, avis.note < avis.cible ? 'ko' : 'ok', '')
-        + (avis.sansReponse ? L(`${avis.sansReponse} avis sans réponse`, 'négatif, en retard', 'ko', btn('Répondre')) : ''))}`
+        + (avis.aRepondre ? L(`${avis.aRepondre} avis à ta réponse`, '', 'ko', btn('Répondre')) : '')
+        + (avis.reseau ? L(`${avis.reseau} avis négatif${avis.reseau > 1 ? 's' : ''}`, 'Les avis négatifs, c’est le réseau qui y répond.', '', '<span class="muted" style="font-size:13px">le réseau y répond</span>') : ''))}`
   }, avis)
   await p.waitForTimeout(500)
   await p.screenshot({ path: ici('2-apres.png') })

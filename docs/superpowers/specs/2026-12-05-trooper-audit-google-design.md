@@ -25,7 +25,8 @@ Approche choisie par Sam : **A**. Trooper rédige l'audit dans son chat, et le s
 - Chaque constat qui demande un geste porte une seule action, que le franchisé peut faire tout de suite :
   - **Corriger sur Google** ouvre sa fiche ;
   - **Créer ce post** ouvre l'agent Trooper avec l'idée déjà remplie ;
-  - **Répondre** ouvre « Avis Google » sur les avis sans réponse.
+  - **Répondre** ouvre « Avis Google » sur les avis sans réponse, mais seulement ceux que la boutique peut traiter
+    elle-même.
 - Les chiffres, rangs et écarts viennent du serveur. Trooper n'écrit que ses phrases, comme pour ses propositions
   (`api/social/src/trooper.php` : « les faits viennent du serveur ; l'IA ne fait qu'écrire »).
 - Il n'y a qu'un seul relevé Google, celui de « Visibilité Google » du cockpit. L'audit et le cockpit disent donc la même chose.
@@ -84,10 +85,10 @@ Approche choisie par Sam : **A**. Trooper rédige l'audit dans son chat, et le s
 - Ajouter `GET /visibilite` à `erpRouteIntegration`. C'est une lecture, avec le jeton de service.
   - La route rend tous les magasins. Le module Social ne garde que la boutique de la session franchisé : la boutique
     vient de la session, jamais de la requête.
-  - Elle ne rend aucun lien « capacité » ni aucune clé, ce qui reste à vérifier sur `GoogleApi::statut()` (champ
-    `connecteur`). Si elle en rendait, ce champ serait retiré pour le jeton de service.
+  - Le champ `connecteur` (`GoogleApi::statut()`, avec `empreinte`, un morceau de la clé Google) est retiré de la
+    réponse donnée au jeton de service.
 - **Une horloge hebdomadaire de relecture**, le lundi matin, sur le modèle des autres horloges du cockpit
-  (`…/cron?jeton=`, posées par `shared/bin/deploy.sh` dans `/etc/cron.d`).
+  (`…/cron?jeton=`, posées par `shared/bin/deploy.sh` dans `/etc/cron.d`). Sa route est ajoutée à `accesHorloge`.
   - Elle relit les 4 magasins : environ 8 appels Places par magasin, soit 32 par semaine, environ 130 par mois.
     C'est l'estimation de la maquette Visibilité Google.
   - Sans elle, l'audit montrerait un relevé figé à la dernière relecture faite à la main.
@@ -107,7 +108,9 @@ Approche choisie par Sam : **A**. Trooper rédige l'audit dans son chat, et le s
 
 ### 3. Module Social (marketing, `api/social`)
 
-- **`GET /franchise/trooper/audit`** (`relire=1` : recalculé). La réponse est gardée 24 h par boutique dans un réglage
+- **`GET /franchise/assistant/audit`** (`relire=1` : recalculé). La route suit l'onglet « Trooper », où vit le bouton :
+  elle est sous `/franchise/assistant`, ouverte comme lui. Fermer le modèle « Avec Trooper » (`fp-trooper`, l'écran
+  « Ses propositions ») ne la ferme pas. La réponse est gardée 24 h par boutique dans un réglage
   du module (`trooper_audit_<boutique>`), sans nouvelle table.
   - `releve` : `{le, ancien}`. `ancien` est vrai au-delà de 14 jours.
   - `fiche` :
@@ -119,16 +122,23 @@ Approche choisie par Sam : **A**. Trooper rédige l'audit dans son chat, et le s
     - `rang` vaut 0 quand la boutique n'est pas dans les 20 premiers ;
     - `avant` est le rang du relevé précédent ;
     - `devant` donne les noms des 3 premiers, tels que Google les rend.
-  - `avis` : `{note, n, cible, sansReponse}`, avec le même calcul que « Avis Google ».
+  - `avis` : `{note, n, cible, aRepondre, reseau}`, comptés comme l'écran « Avis Google » : même période (un an),
+    mêmes règles.
+    - `aRepondre` : les avis ouverts que la boutique traite elle-même (`socComResponsable`).
+    - `reseau` : ceux que le réseau prend en charge. Par défaut, ce sont les avis rouges et ceux en retard. Ils sont
+      dits sans bouton : « le réseau y répond ».
+    - Si le réseau cache les avis Google aux boutiques (`voirAvisGoogle`), il n'y a pas de partie Avis.
   - `actions` :
-    - l'idée de post de chaque thème où la boutique n'est pas dans les 3 premiers, par exemple « Un post cougnou pour
-      monter sur « koekebrood Halle » » ;
-    - « Répondre » quand il reste des avis sans réponse ;
+    - l'idée de post de chaque thème où la boutique n'est pas dans les 3 premiers, et seulement si la boutique vend ses
+      produits en ce moment (son catalogue, ses gammes en vente). Pas d'idée galette en été, par exemple. La forme de
+      l'action est à décider par Sam, voir « Question ouverte » ;
+    - « Répondre » quand `aRepondre` > 0 ;
     - « Corriger sur Google » quand un écart est marqué `vous`.
   - `trooper` : ses phrases `{phrase, fiche, classement, avis}`, ou `null` quand Troop est injoignable ou que le budget
     est épuisé. Dans ce cas, des phrases simples écrites depuis les faits, avec la `raison`.
-- La lecture du cockpit se fait par `BoCockpit::requete` avec le jeton de service (`X-Service-Token`, clé commune
-  `erp_jeton_service` lue par `Keys::get`). C'est une lecture d'API, pas une lecture de table.
+- La lecture du cockpit se fait par `BoCockpit::requete`. Sans cookie du siège, elle envoie le jeton de service
+  (`X-Service-Token`, clé commune `erp_jeton_service` lue par `Keys::get`). C'est une lecture d'API, pas une lecture
+  de table.
 - La correspondance des numéros de boutique passe par `socGoogleShopIds()`, comme la réputation.
 - Registre (`docs/API_REGISTRY.md` §16) et OpenAPI avant le code. Recette (`api/social/bin/tests.php`) :
   - 200 ;
@@ -159,6 +169,24 @@ Approche choisie par Sam : **A**. Trooper rédige l'audit dans son chat, et le s
 - Seulement le community manager des franchisés, pour l'instant.
 - Les trois actions : corriger la fiche, publier des posts, répondre aux avis.
 - L'approche A.
+
+## Question ouverte (à Sam)
+
+**« Créer ce post » : quel post ?** Trooper ne prépare que des posts Facebook et Instagram, et le module ne publie
+rien sur Google. Or le classement mesuré est celui de Google Maps, qu'un post Facebook ou Instagram ne fait pas monter
+directement. Le vrai levier, d'après la maquette Visibilité Google, c'est ce qui est sur la fiche : ses produits et
+ses actualités.
+
+Les choix :
+- un post Facebook / Instagram, formulé sans promesse de classement ;
+- un texte court à coller dans « Ajouter une actualité » de la fiche Google, avec un bouton « Copier » ;
+- les deux.
+
+## Décisions prises en relisant le code (à vérifier par Sam)
+
+- La route suit l'onglet « Trooper » (`/franchise/assistant/audit`), pas le modèle « Avec Trooper ».
+- « Répondre » ne compte que les avis que la boutique peut traiter. Ceux du réseau sont dits sans bouton.
+- Une idée de post n'est proposée que si la boutique vend les produits du thème en ce moment.
 
 ## Laissé au constructeur
 

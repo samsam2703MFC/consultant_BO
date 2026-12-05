@@ -13,7 +13,7 @@
 ## Ce qui est réel, ce qui ne l'est pas
 
 - **Réels** : l'écran autour ; les recherches suivies pour Halle (en néerlandais, celles de Visibilité Google) ; les
-  chiffres des avis (4,4 sur 60 avis, cible du réseau 4,6, 1 avis négatif sans réponse), lus le 05/12/2026 par
-  `GET /franchise/google`.
+  chiffres des avis (4,4 sur 60 avis, cible du réseau 4,6, 1 avis négatif ouvert, que le réseau traite selon la règle « rouges »), lus le 05/12/2026 par
+  `GET /franchise/google` et `GET /franchise/etat`.
 - **Exemples** : les écarts de la fiche, les rangs et les phrases de Trooper. Le relevé Google du cockpit n'est pas
   lisible depuis la session qui a fait la maquette ; l'écran codé montrera le relevé réel, avec sa date.
