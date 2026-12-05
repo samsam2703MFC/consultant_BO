@@ -26,9 +26,24 @@ final class Db
     public static ?string $options = '{"assistant":true,"taches":true,"matrice":true,"recopie":true}';   // panel_equipe_options
     public static array $exec = [];
     public static array $absJour = [];        // panel_equipe_absence lue par l'Opérationnel (jour, payées)
+    // Les périodes de maladie gardées ([employe_id, periode_du, periode_au]) et les lignes d'absence de la semaine (eqaJours) ;
+    // `$panne` : la base qui ne répond pas (05/12/2026, audit complet, part 2, B1, A5 et B14).
+    public static array $maladies = [];
+    public static array $lignesAbs = [];
+    public static ?Throwable $panne = null;
     public static function rows(string $sql, array $a = []): array
     {
         if (str_contains($sql, 'FROM panel_equipe_absence WHERE jour = ? AND payee = 1')) { return self::$absJour; }
+        if (str_contains($sql, 'SELECT DISTINCT employe_id, periode_du, periode_au FROM panel_equipe_absence')) {
+            [$depuis, $jusque] = array_slice($a, -2); $emps = array_map('intval', array_slice($a, 1, -2));
+            return array_values(array_map(static fn ($m) => ['employe_id' => $m[0], 'periode_du' => $m[1], 'periode_au' => $m[2]],
+                array_filter(self::$maladies, static fn ($m) => in_array($m[0], $emps, true) && $m[2] >= $depuis && $m[1] <= $jusque)));
+        }
+        if (str_contains($sql, 'SELECT DISTINCT employe_id FROM panel_equipe_absence')) {
+            return array_values(array_map(static fn ($e) => ['employe_id' => $e], array_unique(array_map(static fn ($m) => $m[0],
+                array_filter(self::$maladies, static fn ($m) => $m[2] >= $a[1] && $m[1] < $a[2])))));
+        }
+        if (str_contains($sql, 'ORDER BY jour, de')) { return self::$lignesAbs; }
         return str_contains($sql, 'panel_equipe_roulement') ? self::$roul : [];
     }
     public static function row(string $sql, array $a = []): ?array
@@ -37,7 +52,7 @@ final class Db
         if (str_contains($sql, 'panel_equipe_options')) { return self::$options !== null ? ['options' => self::$options] : null; }
         return self::$rows[($a[0] ?? '') . ':' . ($a[1] ?? '') . '-' . ($a[2] ?? '')] ?? null;
     }
-    public static function exec(string $sql, array $a = []): void { self::$exec[] = [$sql, $a]; }
+    public static function exec(string $sql, array $a = []): void { if (self::$panne !== null) { throw self::$panne; } self::$exec[] = [$sql, $a]; }
 }
 $REGLAGES = [];
 function setting(string $k, mixed $d = null): mixed { global $REGLAGES; return $REGLAGES[$k] ?? $d; }
@@ -949,6 +964,183 @@ verifie('le consultant : les heures du CA par heure passent par la clause', subs
 $ep = (string) file_get_contents(__DIR__ . '/../../shared/src/endpoints.php');
 verifie('l’Opérationnel : une absence ne compte ni en poste ni dans le partage des ventes ni dans les heures, son coût reste',
     str_contains($ep, "if (empty(\$q9['absence']) && \$q9['hD']") && str_contains($ep, "!empty(\$p9['absence']) || \$p9['hD']") && str_contains($ep, "if (empty(\$p9['absence'])) { \$hPlan += \$p9['h']; }") && str_contains($ep, '$labPlan += $cout;'));
+
+echo "L'audit complet du 05/12/2026, part 2 : le salaire garanti d'une maladie prolongée (B1, A5)\n";
+// Cas fictif : un certificat du lundi 7 au dimanche 13 décembre, puis un second du 14 au 20 (la prolongation).
+verifie('B1 : la prolongation collée commence l’incapacité au 7, pas au 14', eqaDebutChaine([['2026-12-07', '2026-12-13']], '2026-12-14') === '2026-12-07');
+verifie('B1 : le 14 est alors son 8e jour (avant : son 1er)', eqaJourDe('2026-12-14', eqaDebutChaine([['2026-12-07', '2026-12-13']], '2026-12-14')) === 8 && eqaJourDe('2026-12-14', '2026-12-14') === 1);
+verifie('B1 : trois certificats collés : le premier jour du premier', eqaDebutChaine([['2026-11-20', '2026-11-30'], ['2026-12-07', '2026-12-13'], ['2026-12-01', '2026-12-06']], '2026-12-14') === '2026-11-20');
+verifie('B1 : un certificat qui chevauche le nouveau en est aussi le début', eqaDebutChaine([['2026-12-07', '2026-12-20']], '2026-12-14') === '2026-12-07');
+verifie('B1 : deux jours de reprise entre les deux (fini le 11) : une nouvelle incapacité (la rechute : à décider)', eqaDebutChaine([['2026-12-07', '2026-12-11']], '2026-12-14') === '2026-12-14');
+verifie('B1 : la même période reposée n’est pas sa propre suite', eqaDebutChaine([['2026-12-14', '2026-12-20']], '2026-12-14') === '2026-12-14');
+$debM = eqaDebutChaine([['2026-11-01', '2026-11-30']], '2026-12-01');
+verifie('B1 : une maladie du 1er au 30 novembre prolongée le 1er décembre : la mutuelle dès le 1er (31e jour), plus le magasin',
+    $debM === '2026-11-01' && eqaMutuelle('maladie', '2026-12-01', $debM) && !eqaMutuelle('maladie', '2026-12-01', '2026-12-01'));
+$PJs = ['2026-12-01' => [['id' => 81, 'employe' => 201, 'de' => '07:00', 'a' => '15:00']], '2026-12-14' => [['id' => 82, 'employe' => 201, 'de' => '07:00', 'a' => '15:00']]];
+$Pl = eqaPlan($PJs, 201, true, [], [], $EQ, 'maladie', $debM);
+verifie('B1 : le plan de la prolongation, depuis le début de l’incapacité : les deux jours à la mutuelle, leurs services quittent le panel',
+    $Pl['lignes'][0]['payee'] === false && $Pl['lignes'][1]['payee'] === false && $Pl['retirer'] === [81, 82], json_encode($Pl));
+Db::$maladies = [[201, '2026-12-07', '2026-12-13'], [201, '2026-12-14', '2026-12-20'], [203, '2026-12-01', '2026-12-10'], [208, '2026-11-20', '2026-11-30'], [208, '2026-12-01', '2026-12-16']];
+verifie('B1 : la base relue : le début de l’incapacité de la prolongation du 14', eqaDebutIncapacite(1, 201, '2026-12-14') === '2026-12-07' && eqaDebutIncapacite(1, 203, '2026-12-14') === '2026-12-14');
+$S = eqaSuites(1, '2026-12-14');
+verifie('A5 : les maladies en cours la veille du 14 (la fenêtre y lit la suite) ; une maladie finie le 10 n’en est pas',
+    $S === [201 => ['debut' => '2026-12-07', 'du' => '2026-12-07', 'au' => '2026-12-13'], 208 => ['debut' => '2026-11-20', 'du' => '2026-12-01', 'au' => '2026-12-16']], json_encode($S));
+$ligneAbs = static fn (int $id, string $jour, string $motif, string $du, string $au) => ['id' => $id, 'employe_id' => 201, 'jour' => $jour, 'service_id' => 90 + $id, 'de' => '07:00', 'a' => '15:00',
+    'motif' => $motif, 'payee' => 1, 'certificat' => 1, 'periode_du' => $du, 'periode_au' => $au, 'remplacant_id' => null, 'remplacant_service' => null, 'externe_nom' => null, 'externe_taux' => null];
+Db::$lignesAbs = [$ligneAbs(1, '2026-12-14', 'maladie', '2026-12-14', '2026-12-20'), $ligneAbs(2, '2026-12-15', 'cp', '2026-12-15', '2026-12-18')];
+$AJ = eqaJours(1, ['2026-12-14', '2026-12-15']);
+verifie('B1 : le planning rend le jour de la maladie depuis le début de l’incapacité (8e) ; un congé, depuis sa période',
+    $AJ['2026-12-14'][0]['jour'] === 8 && $AJ['2026-12-14'][0]['debut'] === '2026-12-07' && $AJ['2026-12-15'][0]['jour'] === 1, json_encode($AJ));
+Db::$lignesAbs = [];
+// La route : une maladie déjà en cours (fichier fictif), son certificat suivant posé demain.
+$jD = date('Y-m-d'); $MAG['jeton'] = 'j'; $MAG['rep'] = null; $MAG['appels'] = []; PanelApi::$code = 204; Db::$exec = [];
+Db::$maladies = [[201, date('Y-m-d', strtotime('-7 days')), $jD]];
+$CORPS = ['shop' => 1, 'employe' => 201, 'du' => $j1, 'au' => $j2, 'motif' => 'maladie', 'certificat' => true];
+$r = wr_equipe_absence();
+verifie('B1 : la prolongation posée : comptée depuis le début de l’incapacité (rendu), encore payée par le magasin',
+    ($r['ok'] ?? false) && $r['debut'] === date('Y-m-d', strtotime('-7 days')) && $r['mutuelle'] === 0 && $MAG['appels'] === [], json_encode($r));
+Db::$maladies = [[201, date('Y-m-d', strtotime('-29 days')), $jD]]; $MAG['appels'] = []; Db::$exec = [];
+$r = wr_equipe_absence();
+verifie('B1 : une maladie de 30 jours prolongée : demain est le 31e jour, la mutuelle ; ses services quittent le panel (avant : jour 1, payés)',
+    ($r['ok'] ?? false) && $r['mutuelle'] === 2 && array_column($MAG['appels'], 1) === ['/schedule/21', '/schedule/22'], json_encode([$r, $MAG['appels']]));
+Db::$maladies = []; $MAG['appels'] = []; Db::$exec = [];
+$srcEq = (string) file_get_contents(__DIR__ . '/../src/equipe.php');
+verifie('A5 : le planning rend les maladies en cours (`suites`)', str_contains($srcEq, "'suites' => (object) (function_exists('eqaSuites') ? eqaSuites(\$shop, \$jours[0]) : [])"));
+
+echo "L'audit complet, part 2 : retirer de l'horaire de la semaine garde le passé (B5)\n";
+verifie('B5 : un service d’hier, ou commencé ce matin : passé ; plus tard aujourd’hui ou demain : à venir',
+    !eqpAVenir('2026-12-04', '18:00', '2026-12-05 13:03') && !eqpAVenir('2026-12-05', '06:30', '2026-12-05 13:03')
+    && eqpAVenir('2026-12-05', '14:00', '2026-12-05 13:03') && eqpAVenir('2026-12-06', '06:30', '2026-12-05 13:03'));
+$bx = new DateTimeZone('Europe/Brussels');
+$hierB = (new DateTimeImmutable('yesterday', $bx))->format('Y-m-d'); $demainB = (new DateTimeImmutable('tomorrow', $bx))->format('Y-m-d');
+verifie('B5 : maintenant à l’heure de Bruxelles', eqpMaintenantBxl() === (new DateTimeImmutable('now', $bx))->format('Y-m-d H:i'));
+PanelApi::$reponses = [];
+for ($i = 0; $i < 7; $i++) { PanelApi::$reponses['/shops/1/schedule?date=' . date('Y-m-d', strtotime($hierB . ' +' . $i . ' days'))] = []; }
+PanelApi::$reponses['/shops/1/schedule?date=' . $hierB] = [['id_schedule' => 911, 'id_employee' => 10, 'work_date' => $hierB, 'start_hour' => '06:00:00', 'end_hour' => '14:00:00', 'id_shop' => 1]];
+PanelApi::$reponses['/shops/1/schedule?date=' . $demainB] = [['id_schedule' => 913, 'id_employee' => 10, 'work_date' => $demainB, 'start_hour' => '06:00:00', 'end_hour' => '14:00:00', 'id_shop' => 1]];
+$MAG['appels'] = []; $CORPS = ['shop' => 1, 'du' => $hierB, 'employe' => 10];
+$r = wr_equipe_semaine_retirer();
+verifie('B5 : seul le service à venir est supprimé ; celui d’hier reste (rendu : 1 passé)', ($r['retires'] ?? 0) === 1 && ($r['passes'] ?? -1) === 1 && array_column($MAG['appels'], 1) === ['/schedule/913'], json_encode([$r, $MAG['appels']]));
+PanelApi::$reponses['/shops/1/schedule?date=' . $demainB] = []; $MAG['appels'] = [];
+$r = wr_equipe_semaine_retirer();
+verifie('B5 : plus rien à venir : rien ne part', ($r['retires'] ?? -1) === 0 && ($r['passes'] ?? -1) === 1 && $MAG['appels'] === [], json_encode($r));
+
+echo "L'audit complet, part 2 : les bornes des dates (B15)\n";
+verifie('B15 : à un an au plus d’aujourd’hui', eqpDansLAn(date('Y-m-d')) && eqpDansLAn(date('Y-m-d', strtotime('-11 months'))) && !eqpDansLAn(date('Y-m-d', strtotime('+3 years'))) && !eqpDansLAn('0001-01-01'));
+$_GET = ['shop' => '1', 'du' => date('Y-m-d', strtotime('+3 years'))];
+verifie('B15 : le planning d’une date lointaine : 422, rien n’est lu', isset(ep_equipe_planning()['error']) && http_response_code() === 422);
+verifie('B15 : les tâches d’une date lointaine : 422', isset(ep_equipe_taches()['error']) && http_response_code() === 422);
+$_GET = ['shop' => '1']; $MAG['appels'] = []; Db::$exec = [];
+$CORPS = ['shop' => 1, 'du' => date('Y-m-d', strtotime('+200 days')), 'employe' => 10];
+verifie('B15 : retirer de l’horaire d’une semaine lointaine : 422, rien ne part', isset(wr_equipe_semaine_retirer()['error']) && http_response_code() === 422 && $MAG['appels'] === []);
+$CORPS = ['shop' => 1, 'du' => date('Y-m-d', strtotime('-60 days')), 'places' => []];
+verifie('B15 : les tâches d’une semaine d’il y a deux mois : 422, rien n’est écrit', isset(wr_equipe_taches()['error']) && http_response_code() === 422 && Db::$exec === []);
+
+echo "L'audit complet, part 2 : la matrice (B7, B10) et la base qui ne répond pas (B14)\n";
+$md = eqpMatriceDepart('2026-11-23'); $e = 'x';
+verifie('B10 : une matrice valide : pas de message', eqpMatriceValide($md, $e) !== null && $e === null);
+$casM = [
+    ['le matin finit à 05:00, avant son début (06:00)', static function (array $m): array { $m['creneaux']['M'] = ['de' => '06:00', 'a' => '05:00']; return $m; }],
+    ['l’après-midi finit à 14:00, à son début', static function (array $m): array { $m['creneaux']['P'] = ['de' => '14:00', 'a' => '14:00']; return $m; }],
+    ['le matin : des heures par pas de 5 minutes', static function (array $m): array { $m['creneaux']['M']['de'] = '06:03'; return $m; }],
+    ['la lettre C : deux semaines', static function (array $m): array { unset($m['lettres']['C']); return $m; }],
+    ['la lettre A, semaine 1 : sept jours', static function (array $m): array { $m['lettres']['A'][0] = ['M', 'M']; return $m; }],
+    ['la lettre B, semaine 2 : M, P ou R chaque jour', static function (array $m): array { $m['lettres']['B'][1][3] = 'X'; return $m; }],
+];
+foreach ($casM as [$msg, $f]) { $e = null; verifie('B10 : « ' . $msg . ' »', eqpMatriceValide($f($md), $e) === null && $e === $msg, (string) $e); }
+$CORPS = ['shop' => 1, 'matrice' => $casM[0][1]($md)]; Db::$exec = [];
+$r = wr_equipe_matrice();
+verifie('B10 : la route dit ce qui ne tient pas (422), rien n’est enregistré', ($r['error'] ?? '') === 'le matin finit à 05:00, avant son début (06:00)' && ($r['motif'] ?? '') === 'matrice_invalide' && http_response_code() === 422 && Db::$exec === [], json_encode($r));
+$_GET = ['shop' => '1'];
+$r = ep_equipe_matrice();
+verifie('B7 : la matrice de départ est rendue avec la matrice (la fenêtre la propose, rien n’est écrit)', ($r['matriceDepart'] ?? null) === eqpMatriceDepart() && array_key_exists('matrice', $r), json_encode(array_keys($r)));
+$CORPS = ['shop' => 1, 'matrice' => $md]; Db::$exec = [];
+$r = wr_equipe_matrice();
+verifie('B7 : la réponse d’« Enregistrer » la rend aussi', !empty($r['ok']) && ($r['matriceDepart'] ?? null) === eqpMatriceDepart());
+$jrn = (string) tempnam(sys_get_temp_dir(), 'eqp-journal'); $avantLog = ini_set('error_log', $jrn);
+Db::$panne = new RuntimeException('SQLSTATE[HY000] [2002] Connection refused (fictif)');
+$CORPS = ['shop' => 1, 'matrice' => $md];
+$r = wr_equipe_matrice();
+verifie('B14 : la base muette à l’enregistrement de la matrice : un message clair (503), aucun texte SQL', ($r['error'] ?? '') === 'la base du cockpit ne répond pas, réessayez dans un instant' && http_response_code() === 503 && !str_contains(json_encode($r), 'SQLSTATE'), json_encode($r));
+$CORPS = ['shop' => 1, 'employe' => 201, 'lettre' => 'A']; PanelApi::$reponses['/shops/1/employees'] = [['id' => 201, 'id_shop' => 1, 'name' => 'Camille', 'surname' => 'R']];
+$r = wr_equipe_roulement();
+verifie('B14 : de même pour la lettre d’une personne', ($r['error'] ?? '') === 'la base du cockpit ne répond pas, réessayez dans un instant' && !str_contains(json_encode($r), 'SQLSTATE'), json_encode($r));
+Db::$panne = null; ini_set('error_log', (string) $avantLog);
+verifie('B14 : le détail est au journal du serveur', substr_count((string) file_get_contents($jrn), 'SQLSTATE[HY000]') === 2);
+@unlink($jrn);
+$srcTout = $srcEq . file_get_contents(__DIR__ . '/../src/equipe_absences.php') . file_get_contents(__DIR__ . '/../src/equipe_fiche.php') . file_get_contents(__DIR__ . '/../src/planning_sync.php');
+preg_match_all('/^.*getMessage\(\).*$/m', $srcTout, $mm);
+verifie('B14 : un message d’exception ne va qu’au journal (error_log), jamais dans une réponse', $mm[0] !== [] && !array_filter($mm[0], static fn ($l) => !str_contains($l, 'error_log(')), json_encode($mm[0]));
+
+echo "L'audit complet, part 2 : la fiche (B8, A4)\n";
+$act = eqfFiche($employes[0]);
+verifie('B8 : un nom vide : refusé', eqfCorpsPatch(['nomFamille' => '  '], $act, [])[1] === 'le nom ne peut pas être vide');
+verifie('B8 : un nom affiché vide : refusé', eqfCorpsPatch(['affiche' => ''], $act, [])[1] === 'le nom affiché ne peut pas être vide');
+verifie('B8 : le prénom vide reste refusé ; un nom de 61 caractères aussi', eqfCorpsPatch(['prenom' => ' '], $act, [])[1] === 'le prénom ne peut pas être vide' && eqfCorpsPatch(['nomFamille' => str_repeat('a', 61)], $act, [])[1] !== null);
+$MAG['jeton'] = null; PanelApi::$reponses = ['/shops/1/employees?include=positions' => $employes];
+$N = ep_equipe_personne_niveaux(1, 10);
+verifie('A4 : sans le compte du magasin, les niveaux le disent (`sansMagasin`) : l’écran propose de le connecter', ($N['sansMagasin'] ?? null) === true && str_contains($N['error'] ?? '', 'sans le compte du magasin') && http_response_code() === 502, json_encode($N));
+$MAG['jeton'] = 'j';
+$N = ep_equipe_personne_niveaux(1, 10);
+verifie('A4 : avec le compte, un silence de TF Buddy reste un silence', ($N['sansMagasin'] ?? null) === false && !str_contains($N['error'] ?? '', 'sans le compte'), json_encode($N));
+$MAG['jeton'] = null;
+
+echo "L'audit complet, part 2 : l'écran (lecture du code de equipe.js et equipe.css)\n";
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/equipe.js');
+$css = (string) file_get_contents(__DIR__ . '/../public/dashboard/equipe.css');
+verifie('B6 : le levier du budget au coût moyen des heures payées (les heures à 0 €/h n’y entrent plus)',
+    str_contains($js, 'const heuresBudget = (P, ca, cAbs, cout, h, hP) => ca && hP > 0') && substr_count($js, 'heuresBudget(') >= 4 && str_contains($js, 'au coût moyen des heures payées'));
+// Les chiffres de l'écran rejoués avec le code de equipe.js (05/12/2026, audit complet, part 2, B1 et B6), cas fictifs.
+$okP = preg_match('/const ABS_GARANTI = \d+;\n\s*const absPart = [^\n]+;/', $js, $gp) === 1;
+$okB = preg_match('/const heuresBudget = [^\n]+;/', $js, $gb) === 1;
+$nodeE = trim((string) shell_exec('command -v node 2>/dev/null'));
+verifie('B1 et B6 : absPart, heuresBudget et node trouvés', $okP && $okB && $nodeE !== '');
+if ($okP && $okB && $nodeE !== '') {
+    $fj = tempnam(sys_get_temp_dir(), 'eqpjs') . '.cjs';
+    file_put_contents($fj, $gp[0] . "\n" . $gb[0] . "\n" . <<<'JS'
+// Une semaine d'absence d'un·e ouvrier·ère, 8 h par jour à 15 €/h, comptée depuis `debut`.
+const semaine = (debut, du) => { let s = 0; for (let i = 0; i < 7; i++) { s += absPart('ouvrier', 'maladie', (Date.parse(du) - Date.parse(debut)) / 864e5 + 1 + i) * 8 * 15; } return Math.round(s * 100) / 100; };
+const P = { budget: { cible: 17 } }, r1 = x => x == null ? null : Math.round(x * 10) / 10;
+console.log(JSON.stringify({
+  prolongation: semaine('2026-12-07', '2026-12-14'), recompte: semaine('2026-12-14', '2026-12-14'),
+  mutuelle: semaine('2026-11-01', '2026-12-01'),
+  // 10 000 € de CA, 120 h dont 40 h à 0 €/h, 1 200 € : le budget à 17 % (1 700 €).
+  budget: r1(heuresBudget(P, 10000, 0, 1200, 120, 80)), ancien: r1(17 / 100 * 10000 / (1200 / 120)),
+  // 1 500 € dont 300 € d'absences payées, 100 h travaillées dont 20 h à 0 €/h.
+  avecAbs: r1(heuresBudget(P, 10000, 300, 1500, 100, 80)), sansPayees: heuresBudget(P, 10000, 0, 0, 40, 0),
+}));
+JS);
+    $oj = json_decode((string) shell_exec(escapeshellarg($nodeE) . ' ' . escapeshellarg($fj) . ' 2>&1'), true);
+    @unlink($fj);
+    verifie('B1 : la prolongation du 14 au 20 d’une maladie du 7 (ouvrier·ère, 8 h à 15 €/h) : 721,39 € (85,88 %), plus 840 € (recomptée à 100 %)',
+        ($oj['prolongation'] ?? null) === 721.39 && ($oj['recompte'] ?? null) === 840, json_encode($oj));
+    verifie('B1 : prolongée au 31e jour (du 1er novembre au 1er décembre) : 0 €, la mutuelle', ($oj['mutuelle'] ?? null) === 0);
+    verifie('B6 : 40 h à 0 €/h n’abaissent plus le coût moyen : 153,3 h de budget au lieu de 170 h', ($oj['budget'] ?? null) === 153.3 && ($oj['ancien'] ?? null) === 170);
+    verifie('B6 : les absences payées sortent du coût des heures travaillées : 113,3 h ; sans heure payée, pas de levier', ($oj['avecAbs'] ?? null) === 113.3 && array_key_exists('sansPayees', (array) $oj) && $oj['sansPayees'] === null, json_encode($oj));
+}
+verifie('B2 : l’assistant compte les absents payés (leurs services gardent leur coût) et pose leur absence',
+    str_contains($js, 'function asPlanningAbs(A, P)') && substr_count($js, 'asPlanningAbs(') >= 4 && str_contains($js, "'/dashboard/equipe/absence'") && str_contains($js, 'const asPayes = '));
+preg_match('/on\(\'\[data-eqp-as-motif\]\', \'change\'[^\n]*\n[^\n]*/', $js, $hm);
+verifie('A6 : le motif d’un absent : choisi dans l’assistant, le pied se met à jour sans tout redessiner', ($hm[0] ?? '') !== '' && !str_contains($hm[0], 'rendre(') && str_contains($js, 'data-eqp-as-motif="${e.id}"'));
+verifie('B1 : la fenêtre d’absence compte le salaire garanti depuis le début de l’incapacité (`suites`)', substr_count($js, 'absDebut(A') >= 3 && str_contains($js, 'A.P.suites[A.emp]'));
+verifie('B3 : « Heures et coût » compte les absences payées (heures pondérées par la part du magasin)', str_contains($js, 'cout: hEq * (e.taux || 0)') && str_contains($js, 'w.hEq * p.taux') && str_contains($js, 'd’absence payée'));
+verifie('B5 : l’écran ne propose que les services à venir et dit ceux qui restent', str_contains($js, 'const svAVenir = ') && str_contains($js, 'r.passes'));
+preg_match('/function departMatrice\(\) \{(.*?)\n  \}/s', $js, $dm);
+verifie('B7 : « Revenir à la matrice de départ » ne fait que remplir la fenêtre (rien n’est envoyé)', ($dm[1] ?? '') !== '' && str_contains($dm[1], 'st.M.matriceDepart') && !preg_match('/envoyer|lire\(/', $dm[1]));
+verifie('B9 : « pas de CA prévu cette semaine » ou « la semaine n’est pas lue ici »', str_contains($js, 'pas de CA prévu cette semaine') && str_contains($js, 'la semaine n’est pas lue ici'));
+verifie('B12 : le statut gardé se dit dans la fiche', str_contains($js, 'Statut gardé au cockpit'));
+verifie('B13 et D6 : une absence saisie ne se ferme pas sans question ; Échap ferme la fenêtre du dessus', str_contains($js, 'const absSig = ') && str_contains($js, "e.key !== 'Escape'"));
+verifie('B17 et D3 : « d’Emma » ; plus de boîte native (window.confirm) : la question du design system', str_contains($js, 'const deNom = ') && substr_count($js, 'deNom(') >= 10
+    && !preg_match('/(?<![\w.])confirm\(|window\.confirm\(/', $js) && substr_count($js, 'confirmer(') >= 7);
+verifie('A2 : le filtre du secteur filtre aussi les lignes', str_contains($js, 'R.employes.filter(e => visible(e) && duSecteur(e))'));
+verifie('A4 : la fiche lit `sansMagasin` et propose de connecter le compte', str_contains($js, 'e.j.sansMagasin'));
+verifie('D4 : pas de badge (tag-warn) ; « à compléter », « (test) », « à remplacer » en couleur de texte', !str_contains($js, 'tag-warn') && str_contains($js, 'eqp-kpi-ko') && str_contains($js, '<span class="eqp-essai">(test)</span>')
+    && str_contains($css, '.eqp-kpi-ko{color:') && str_contains($css, '.eqp-sv .eqp-abs-ar{display:block;margin-top:4px;font-size:10.5px;color:var(--stop)}'));
+verifie('D5 : « Fiche complète », « Assistant de la semaine », « Lancer l’assistant » ne sont plus des boutons primaires',
+    str_contains($js, 'class="btn btn--sm" data-eqp-fiche="${e.id}">Fiche complète') && substr_count($js, 'class="btn btn--sm" data-eqp-assistant="1"') === 2);
+verifie('D1 et D2 : les paliers et la bulle sur fond teinté, plus d’aplat plein sous du blanc', str_contains($css, '.eqp-m-rouge{background:var(--stop-soft);color:var(--stop)}') && str_contains($css, '.eqp-fo-bul.rouge{background:var(--stop-soft);color:var(--stop)}') && !str_contains($css, 'background:var(--stop);color:#fff'));
+verifie('D7 : le poids 700 reste aux KPI (plus dans le tableau de l’assistant)', !preg_match('/\.eqp-as-t[^{]*\{[^}]*font-weight:700/', $css));
+verifie('B16 : le téléphone (480 px) : l’assistant et la fenêtre d’absence tiennent', str_contains($css, '@media (max-width:480px){') && str_contains($css, '.eqp-as-t{grid-column:1/-1;grid-template-columns:96px repeat(7,54px) 70px;overflow-x:auto}'));
 
 echo "\n" . $ok . ' ok, ' . $ko . " KO\n";
 exit($ko > 0 ? 1 : 0);
