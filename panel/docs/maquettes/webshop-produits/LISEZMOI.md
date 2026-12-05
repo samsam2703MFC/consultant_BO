@@ -1,18 +1,18 @@
 # Boutique en ligne › Produits — le grand tableau des produits du webshop
 
-**Statut : maquette, version 2, en attente de validation** (05/12/2026). Sam : « comment je supprime des produits du
+**Statut : maquette, version 3, en attente de validation** (05/12/2026). Sam : « comment je supprime des produits du
 webshop ? regarde via les API TF Buddy, avec les produits obligatoires et compagnie ; fais-moi un mock-up à intégrer
-dans le dashboard du franchisé », puis, devant la version 1 (catégories repliées, « retirés par vous ») : « est-ce
-qu'on peut faire un grand tableau pour plus de facilité ? ne garder que les possibilités offertes par les API de TF
-Buddy », et « vérifie le swagger test.tfbuddy.com/docs ». Rien n'est codé : l'onglet est dessiné par `capturer.cjs`
-dans la vraie page.
+dans le dashboard du franchisé ». Devant la version 1 (catégories repliées, « retirés par vous ») : « est-ce qu'on
+peut faire un grand tableau pour plus de facilité ? ne garder que les possibilités offertes par les API de TF Buddy »,
+et « vérifie le swagger test.tfbuddy.com/docs ». Devant la version 2 (des interrupteurs sur les réglages du réseau) :
+« tu ne peux pas donner accès au setup du réseau à un magasin ». Rien n'est codé : l'onglet est dessiné par
+`capturer.cjs` dans la vraie page.
 
 | Avant | Après |
 |---|---|
 | `avant-1-boutique-deux-onglets.png` : Réglages · Paiements | `apres-1-grand-tableau.png` : un troisième onglet, **Produits**, un seul tableau |
-| | `apres-2-retirer-du-webshop.png` : un clic sur « Webshop » demande confirmation et dit « les 4 magasins » |
-| | `apres-3-ne-plus-vendre-ici.png` : un clic sur « En vente ici » : caisse et webshop de ce magasin |
-| | `apres-4-pas-au-webshop.png` : le filtre « Pas au webshop », pour en ajouter |
+| | `apres-2-ne-plus-vendre-ici.png` : un clic sur « En vente ici » demande confirmation : caisse et webshop de ce magasin |
+| | `apres-3-pas-au-webshop.png` : le filtre « Pas au webshop » |
 
 `planche.png` : avant et après côte à côte.
 
@@ -44,7 +44,7 @@ des menus), `combined-product-settings` (prix L/XL/XXL), `offices/{o}/assortment
 `webshop-pickup-cutoffs` (l'heure limite de retrait d'un produit), `admin/webshop-configuration` (l'adresse du webshop).
 
 **Ce que l'API n'a pas** : retirer un produit du webshop d'un seul magasin en le gardant en caisse. Aucune des deux
-spécifications n'a de champ « webshop » sur le produit du magasin. La version 2 ne le dessine donc plus.
+spécifications n'a de champ « webshop » sur le produit du magasin. Il n'est donc plus dessiné depuis la version 2.
 
 ## Les produits obligatoires
 
@@ -54,34 +54,35 @@ au moins 1 pièce chaque jour. Le dashboard le lit déjà (Production › Modèl
 **production** ; rien dans l'API ne la relie au webshop, et rien n'empêche aujourd'hui de couper `webshop_active`
 sur un produit obligatoire.
 
-## Ce que la maquette propose (version 2)
+## Ce que la maquette propose (version 3)
 
 - Un onglet **Produits** dans Marketing › Boutique en ligne : **un seul tableau**, une ligne par produit en vente dans
   le magasin (488 à Gosselies), trié par catégorie, avec la recherche et quatre filtres.
-- Colonnes lues : produit, catégorie, prix TTC, gamme en cours, obligatoire.
-- Colonnes à interrupteur, celles de l'API et aucune autre, rangées par portée :
-  - **Les 4 magasins** : Webshop (`webshop_active`), Retrait (`click_and_collect`), Bureau (`office_delivery`) ;
-  - **Gosselies** : En vente ici (`sale_enabled`, caisse et webshop ensemble).
-- Chaque clic demande une confirmation sur la ligne, qui dit la portée (« les 4 magasins », ou « caisse et webshop de
-  ce magasin »). Pas de badge, pas de pastille.
-- « Obligatoire » est une information (`is_mandatory_assortment`) : l'API ne bloque rien, le tableau non plus.
+- **Réglé par le réseau, les 4 magasins — en lecture** : gamme en cours, obligatoire (`is_mandatory_assortment`),
+  Webshop (`webshop_active`), Retrait (`click_and_collect`), Bureau (`office_delivery`). « oui » ou un tiret, pas
+  d'interrupteur : un magasin n'écrit pas les réglages du réseau (Sam, 05/12/2026).
+- **Votre magasin — un interrupteur** : En vente ici (`sale_enabled`, `PATCH /shops/{s}/products/{id}`), le seul
+  réglage que l'API tient par magasin. Il coupe la caisse et le webshop ensemble ; la confirmation, sur la ligne, le dit.
+- Pour retirer un produit du seul webshop (les 4 magasins) : « demande au réseau », le lien du pied vers Se former et
+  aide › Assistance › Demandes au réseau, qui existe déjà.
+- Pas de badge, pas de pastille.
 
 ## Vrai et exemple dans les captures
 
-Vrais (lus dans TF Buddy le 05/12/2026) : les 488 produits, leurs catégories, prix, gammes, et l'état des trois
-interrupteurs du réseau. « En vente ici » est allumé partout parce que la liste lue ne rend que les produits en vente.
-**Exemple** : les quatre « oui » de la colonne Obligatoire (la vraie liste ne se lit qu'avec le compte TF Buddy du
-magasin, pas depuis une session cloud).
+Vrais (lus dans TF Buddy le 05/12/2026) : les 488 produits, leurs catégories, prix, gammes, et les trois colonnes
+Webshop, Retrait, Bureau. « En vente ici » est allumé partout parce que la liste lue ne rend que les produits en vente.
+**Exemple** : les « oui » de la colonne Obligatoire (la vraie liste ne se lit qu'avec le compte TF Buddy du magasin,
+pas depuis une session cloud).
 
 ## À décider avant de coder
 
-1. **Qui écrit les trois colonnes « Les 4 magasins »** depuis le dashboard d'un franchisé ? Un clic y change le webshop
-   des quatre magasins. Recommandé : le magasin les lit, le siège seul les écrit ; le magasin n'écrit que « En vente
-   ici ». La spécification ne demande qu'un jeton d'accès pour ces routes : ce que TF Buddy accepte du compte d'un
-   magasin en production n'a pas été essayé (aucune écriture pendant la maquette).
-2. **« En vente ici » au magasin** : le 03/12/2026 il avait été gardé au réseau (Produits › En caisse, lecture seule).
-   La maquette le rouvre au magasin ; à confirmer.
-3. **Un produit obligatoire** : le laisser couper (comme l'API), ou le refuser à l'écran ?
+1. **« En vente ici » au magasin** : le 03/12/2026 il avait été gardé au réseau (Produits › En caisse, en lecture :
+   « la vente s'ouvre magasin par magasin au réseau »). C'est le seul geste que la maquette laisse au magasin ; s'il
+   reste au réseau lui aussi, l'onglet est une lecture pure. Ce que TF Buddy accepte du compte d'un magasin sur cette
+   route en production n'a pas été essayé (aucune écriture pendant la maquette).
+2. **Un produit obligatoire** : le magasin peut-il cesser de le vendre ? L'API ne le refuse pas ; l'écran peut.
+3. **Le côté siège** : les trois réglages du réseau (webshop, retrait, bureau) s'écrivent aujourd'hui dans le panel
+   TF Buddy. Un écran au cockpit du siège est une autre maquette, si elle est voulue.
 4. **L'emplacement** : Boutique en ligne › Produits (maquette), ou un onglet « Webshop » de Vendre › Produits.
 
 ## Refaire les captures
