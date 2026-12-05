@@ -1,5 +1,21 @@
 # 11 · Factures : la note de crédit composée pour un prix ou une remise
 
+**Codé le 05/12/2026 : variante A** (`panel/src/factures.php:1018` `facDocOrigine`, `:1047` `facDocLignesEmises`,
+`:1250` `facDocTableAvoir`, `:1304` `facDocFacture`, `:1357` `facDocAvoir` ; `panel/src/doc_magasin.php:35` `deA` ; le
+banc : `panel/docs/maquettes/clients-panel/banc/factures_sim.php:263`).
+
+- Le prototype, sans la variante B ni le paramètre `variante`. De plus : une ligne émise sans produit, quantité, prix ou
+  taux lisibles rend `facDocOrigine` vide, donc la composition d'avant (une note de prix part en original).
+- Le garde-fou ne change pas : écarts ≠ montant de la note dans TF Buddy (2 cents), ligne qui monte, plusieurs notes,
+  mentions incomplètes, lignes émises absentes : l'original.
+- Tests : `tests_factures` 256 ok (15 de plus : prix, remise, quantité, les deux, remise de 10 % qui suit le prix,
+  clé refaite, `products` par ticket, ligne ajoutée, écarts faux, sans lignes émises, un prix manquant, NL, EN, la
+  facture composée) ; `tests_documents` 106 ok, `tests_caisse` 179 ok sans retouche.
+- Captures au banc (`ETAPE=code node capturer.cjs`) : `code.png` (NC-3-2026-0006, 16,28 €, cadrage d'`apres-A.png`),
+  `code-facture.png` (F-3-2026-0108 de nouveau composée).
+- Toujours incertain : la forme réelle de la lecture (lignes émises, clé, lignes de la note) n'a pas été vue ; aucune
+  lecture réelle faite ici. Les mentions sont à confirmer avec le comptable.
+
 **Décision de Sam.** `| 11 | 4 | A6, note de crédit composée pour un prix | oui (ne s'essaie qu'au banc) |`
 
 **Aujourd'hui.** Au banc, une note qui baisse un prix, une quantité et accorde une remise (NC-3-2026-0006, 16,28 €, sur

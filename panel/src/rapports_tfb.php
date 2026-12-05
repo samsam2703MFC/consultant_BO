@@ -776,7 +776,7 @@ function ep_rapports_document(): void
     if ($F === null) { $json(400, (string) $err); }
     [$chemin, $nom, $format] = $F;
     // Ventes et marge (05/12/2026) : composé depuis les ventes par produit ; `original=1`, ou TF Buddy sans ventes lisibles,
-    // sert son fichier tel quel, sous le nom du composé suffixé « _TF-Buddy » (A2 de l'audit complet).
+    // sert son fichier tel quel, sous le nom du composé, sans suffixe (A2 et décision 12 de l'audit complet).
     if ($type === 'marge-pdf' || $type === 'marge-csv') {
         [$du, $au] = rptPeriode($_GET['du'] ?? '', $_GET['au'] ?? '');
         $m = dmMagasin($shop);
@@ -786,7 +786,6 @@ function ep_rapports_document(): void
             if ($V !== null && $type === 'marge-csv') { rptMargeCsv($V, $nom); }
             if ($V !== null) { dmSortie(rptDocMarge($V, $m, $du, $au), $nom, dmPied($m, 'Ventes et marge', 'fr'), 'fr'); }
         }
-        $nom .= '_TF-Buddy';
     }
     // Le rapport du mois et les factures reportées : les pages « Document de transfert » de TF Buddy refaites au gabarit
     // (04/12/2026, Sam : « B, code-le et mets en ligne » ; rapport_transferts.php). Le reste part tel quel.

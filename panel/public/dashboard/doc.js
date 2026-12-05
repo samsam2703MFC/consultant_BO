@@ -68,7 +68,7 @@
     st.el.innerHTML = `<div class="doc-voile" data-doc="fermer"></div>
       <div class="doc-modale" role="dialog" aria-modal="true" aria-label="${esc(st.titre)}">
         <div class="doc-hd">
-          <div class="doc-t"><b>${esc(st.titre)}</b>${st.fichier ? `<span>${esc(st.fichier)}${st.vu === 'original' ? ' · original TF Buddy' : ''}</span>` : ''}</div>
+          <div class="doc-t"><b>${esc(st.titre)}</b>${st.fichier ? `<span>${esc(st.fichier)}${st.vu === 'original' ? ' · original TF Buddy' + (st.telQuel ? ', pages de transfert telles quelles' : '') : ''}</span>` : ''}</div>
           <div class="doc-act">
             ${st.original && !st.seulOriginal ? `<button type="button" class="btn btn--ghost btn--sm" data-doc="${st.vu === 'original' ? 'compose' : 'original'}"${st.busy ? ' disabled' : ''}>${st.vu === 'original' ? 'Notre version' : 'Original TF Buddy'}</button>` : ''}
             <button type="button" class="btn btn--ghost btn--sm" data-doc="imprimer"${st.url ? '' : ' disabled'}>Imprimer</button>
@@ -99,6 +99,7 @@
       // bascule vers le même fichier.
       st.seulOriginal = vu === 'compose' && /pdf/.test(b.type) && !/^(compose|refait)$/.test(r.headers.get('X-Document') || '');
       if (st.seulOriginal) { st.vu = 'original'; }
+      st.telQuel = (r.headers.get('X-Document') || '') === 'tel-quel';
     }).catch(e => { st.err = e.message; }).finally(() => { if (st.o === o) { st.busy = false; if (st.el) { rendre(); } } });   // fermée entre-temps : elle ne se rouvre pas
   }
   function clic(e) {
@@ -116,7 +117,7 @@
   }
 
   function ouvrir(o) {
-    st.o = o; st.titre = o.titre || 'Document'; st.original = !!o.original; st.fichier = ''; st.seulOriginal = false;
+    st.o = o; st.titre = o.titre || 'Document'; st.original = !!o.original; st.fichier = ''; st.seulOriginal = false; st.telQuel = false;
     const debut = o.original && o.debut === 'original' ? 'original' : 'compose';
     // Au téléphone, ou pour un CSV (les mouvements de stock, le planogramme) : le fichier, directement.
     if (telephone() || /[?&]type=(mouvements|planogramme)(&|$)/.test(o.url)) {

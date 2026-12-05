@@ -255,9 +255,12 @@ function bancFacListe(array $f): array
  * Une facture telle que `/invoices/{id}` la rend : ni `was_paid` ni `invoice_value` ; ses totaux, sa TVA par taux ; ses
  * notes avec leurs lignes seulement avec `with_corrections=1` ($notes).
  */
-function bancFacDetail(array $f, bool $notes = true): array
+function bancFacDetail(array $f, bool $notes = true, bool $lignes = false): array
 {
     $x = $f; unset($x['products'], $x['tickets'], $x['banc_envoi'], $x['was_paid'], $x['invoice_value'], $x['invoice_value_after_corrections']);
+    // Décision 11 (05/12/2026) : avec `include=products`, les lignes de la facture telle qu'elle a été émise
+    // (`grouped_products`). Une HYPOTHÈSE : la forme réelle de cette lecture n'a pas été vue.
+    if ($lignes) { $x['grouped_products'] = $f['products']; }
     if (!$notes) { unset($x['corrections']); return $x; }
     foreach ($x['corrections'] as &$c) { unset($c['quantities'], $c['lignes'], $c['banc_envoi']); }
     return $x;
@@ -424,7 +427,7 @@ function bancFactures(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
             }
             if (!empty($Q['with_corrections']) || !empty($Q['include'])) {
                 $ac = bancFacApres($f);
-                return [200, ['data' => ['invoice' => bancFacDetail($f), 'after_corrections' => ['grouped_products' => $ac, 'total_gross' => number_format(array_sum(array_column($ac, 'total_gross_value_after_discount')), 2, '.', '')],
+                return [200, ['data' => ['invoice' => bancFacDetail($f, true, str_contains((string) ($Q['include'] ?? ''), 'products')), 'after_corrections' => ['grouped_products' => $ac, 'total_gross' => number_format(array_sum(array_column($ac, 'total_gross_value_after_discount')), 2, '.', '')],
                     'corrections' => bancFacDetail($f)['corrections']]]];
             }
             return [200, ['data' => bancFacDetail($f, false)]];

@@ -11,6 +11,8 @@
  *   BANC_TMP=<dossier> node …/capturer.cjs apres
  *   git apply -R <prototype-11.diff>
  *   BANC_TMP=<dossier> node …/capturer.cjs planche
+ * Après le code (variante A, 05/12/2026) : `ETAPE=code node …/capturer.cjs` (ou `… code`), le prototype n'est plus à
+ * appliquer : code.png (la note composée, le cadrage d'apres-A.png), code-facture.png (la facture qui la porte).
  * Images : avant.png (l'original servi : au banc un PDF témoin), apres-A.png et apres-B.png (la note composée, deux jeux de
  * colonnes), garde-fou.png (ce qui est vérifié, avec les chiffres lus), planche.png. Les PDF restent dans BANC_TMP. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
@@ -114,6 +116,18 @@ async function apres() {
   await image(gf, L, 'garde-fou.png', 2);
 }
 
+async function code() {
+  const dir = path.join(TMP, 'code'); fs.mkdirSync(dir, { recursive: true });
+  const n = await note();
+  const A = await document_({ type: 'correction', id: n.id, facture: FACTURE }, 'note', dir);
+  const f = await document_({ type: 'facture', id: FACTURE }, 'facture', dir);
+  if (!A.compose) { throw new Error('la note n’est pas composée'); }
+  const polices = [...new Set(execFileSync('pdffonts', [path.join(dir, 'note.pdf')]).toString().split('\n').slice(2).map(l => l.split(/\s+/)[0]).filter(Boolean).map(x => x.replace(/^[A-Z]{6}\+/, '')))].sort();
+  console.log('✓ code :', n.numero, eur(n.montant), '€ |', A.fichier, 'composée |', polices.join(', '), '| la facture :', f.fichier, f.compose ? 'composée' : 'original');
+  await image(piece(A, 'Servi : la note composée', 'Les colonnes de la facture : la ligne se recompte quand elle le peut (quantité × prix), sinon « — ».'), L, 'code.png', 2);
+  await image(piece(f, f.compose ? 'Servi : la facture qui porte la note, composée' : 'Servi : l’original de la facture', 'Ses lignes telles qu’émises.'), L, 'code-facture.png', 2);
+}
+
 async function planche() {
   const E = m => JSON.parse(fs.readFileSync(path.join(TMP, m, 'etat.json'), 'utf8')), a = E('avant'), p = E('apres');
   const c = (t, s, f) => `<div class="c"><p class="t">${t}</p><p class="s">${s}</p><img src="${img(path.join(OUT, f))}"></div>`;
@@ -132,7 +146,8 @@ async function planche() {
 }
 
 (async () => {
-  const mode = process.argv[2];
+  const mode = process.env.ETAPE === 'code' ? 'code' : process.argv[2];
+  if (mode === 'code') { await code(); return; }
   if (mode === 'avant') { await avant(); } else if (mode === 'apres') { await apres(); } else if (mode === 'planche') { await planche(); }
   else { console.log('usage : capturer.cjs avant | apres | planche'); process.exitCode = 2; }
 })().catch(e => { console.error(e); process.exit(1); });
