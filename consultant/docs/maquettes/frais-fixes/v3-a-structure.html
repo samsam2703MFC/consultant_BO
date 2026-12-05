@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="ff.css">
+<script src="donnees2.js"></script><script src="coque2.js"></script><title>V3 A — Frais fixes · la structure donnée par la marque</title></head><body><script>
+const ligne = (nom, type, dans, tva, taux, vu) => `<tr><td><span class="champ l">${nom}</span></td><td class="g mu">${type}</td><td class="g">${segOui(dans)}</td><td class="g">${segTva(tva)}</td><td class="g">${segTaux(taux)}</td><td class="g mu">${vu}</td></tr>`;
+let corps = '';
+for (const g of GROUPES) {
+  corps += `<tr class="groupe"><td colspan="6">${g[1]}<span class="rp">repère, en % du CA hors TVA <span class="saisie">${String(g[2]).replace('.', ',')}</span></span></td></tr>`
+    + POSTES.filter((p) => p[0] === g[0]).map((p) => ligne(p[1], p[2], true, p[3], p[4], p[5])).join('');
+}
+corps += `<tr class="ajout"><td colspan="6">+ Ajouter un poste</td></tr>
+  <tr class="groupe"><td colspan="6">Pas retenus <span>· vus chez Halle ou Sombreffe ; le franchisé ne peut pas les saisir</span></td></tr>`
+  + LIBRES.map((l) => ligne(l[0], l[1], false, l[2], l[3], l[4])).join('');
+coque('Structure', `<div class="titre"><h1>Frais fixes · la structure</h1><span class="ss">ce que chaque franchisé remplit chaque mois · brouillon repris de Halle, complété avec Sombreffe</span></div>
+<div class="carte" style="max-width:1180px"><table class="t"><thead><tr><th>Poste</th><th class="g">Type TF Buddy</th><th class="g">Dans la structure</th><th class="g">TVA comprise ?</th><th class="g">Taux de TVA</th><th class="g">Vu chez</th></tr></thead><tbody>${corps}</tbody></table>
+<div class="pied">${POSTES.length} postes dans la structure, ${LIBRES.length} pas retenus. « Publier » donne ce formulaire à chaque magasin (Trésorerie › Frais) : il ne remplit que les postes retenus.</div></div>`,
+'<span class="b">Reprendre de Halle et Sombreffe</span><span class="b p">Publier aux magasins</span>');
+</script></body></html>

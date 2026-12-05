@@ -46,4 +46,24 @@ fera sur le serveur du cockpit, à partir de leurs lignes.
 d'un poste de la structure ; ce que deviennent ses lignes d'aujourd'hui à la publication ; ce que « hors structure » retire
 des P&L.
 
+## V3 (05/12/2026) : les réponses de Sam, dessinées
+
+Sam : « 1. dans le cockpit franchisé ils ne pourront remplir que les postes retenus par la marque ; 2. la TVA est seulement
+pour que les frais soient calculés HT par rapport au CA HT ; 3. aligne ; 4. ce qui est hors structure, je les effacerai à la
+main via le consultant dashboard ; 5. oui, pour le départ c'est bon ». **Rien n'est codé.**
+
+| Fichier | Ce que c'est |
+|---|---|
+| `v3-a-structure.png` | la structure : les postes retenus, et dessous les postes vus chez Halle ou Sombreffe « pas retenus » (le franchisé ne peut pas les saisir) |
+| `v3-b-franchise.png` | le franchisé ne remplit que les postes retenus : plus de « Mes autres frais », plus d'« Ajouter un frais ». La TVA n'est plus un choix : elle vient de la structure (« 21 % comprise », « sans TVA ») et ne sert qu'à donner le hors TVA et la part du CA hors TVA |
+| `v3-c-magasin.png` | le cockpit, un magasin : le montant se corrige dans la colonne Retenu ; dessous, les lignes de TF Buddy hors structure, à rattacher à un poste ou à effacer |
+| `v3-d-reseau.png` | le réseau : la ligne « Lignes hors structure, à effacer » par magasin |
+
+Dessiné sans que Sam l'ait dit, à confirmer : la correction du consultant remplace le montant dans TF Buddy (le franchisé la
+voit, son montant reste barré au cockpit) ; la TVA d'un poste se règle dans la structure seulement, la même pour tous les
+magasins ; « aligne » = à la publication, une ligne de TF Buddy qui porte le nom d'un poste s'y rattache seule, les autres
+restent « hors structure » jusqu'à ce que Sam les rattache ou les efface ; les écritures du cockpit dans TF Buddy (corriger,
+effacer) partent avec le compte du cockpit, alors que les Frais du dashboard n'écrivent qu'avec le compte du magasin
+(règle du 05/12/2026).
+
 Refaire les captures : `php -S 127.0.0.1:8099 -t .` à la racine du dépôt, puis `node consultant/docs/maquettes/frais-fixes/capturer.cjs`.

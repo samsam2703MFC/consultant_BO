@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="ff.css">
+<script src="donnees2.js"></script><script src="coque2.js"></script><title>V3 B — Dashboard du magasin · Frais : les postes retenus par la marque, rien d'autre</title></head><body><script>
+const H = HALLE;
+// Ce que le franchisé voit : le montant en place (corrigé par la marque s'il l'a été), son hors TVA
+const ligne = (p) => {
+  if (p.saisi == null) { return `<tr><td class="ko">${p.nom}</td><td><span class="saisie vide champ manque" style="text-align:right">montant</span></td><td class="g mu">${tvaTxt(p)}</td><td class="ko">à remplir</td></tr>`; }
+  const m = p.corr ? p.retenu : p.saisi, h = p.corr ? p.retenu : p.ht;
+  return `<tr><td>${p.nom}${p.corr ? `<small>corrigé par la marque le 03/12 · vous aviez saisi ${eur2(p.saisi)}</small>` : ''}</td><td><span class="saisie ${p.corr ? 'corr' : ''}">${n2(m)}</span></td><td class="g mu">${tvaTxt(p)}</td><td>${eur2(h)}</td></tr>`;
+};
+let corps = '', tot = 0, tva = 0;
+for (const g of GROUPES) {
+  const v = hGroupe(g[0]); tot += v;
+  corps += `<tr class="groupe"><td colspan="3">${g[1]} <span>· <span class="${haut(v, H.ca, g[2]) ? 'ko' : 'ok'}">${pct(100 * v / H.ca)}</span> du CA hors TVA · repère ${rep(g[2])}</span></td><td>${eur2(v)}</td></tr>` + H_POSTES.filter((p) => p.g === g[0]).map(ligne).join('');
+}
+H_POSTES.forEach((p) => { if (p.saisi != null) { tva += p.saisi - p.ht; } });
+const R = H_POSTES.filter((p) => p.saisi != null).length;
+corps += `<tr class="total"><td colspan="3">Total hors TVA<small>${R} postes remplis sur ${H_POSTES.length}</small></td><td>${eur2(tot)}</td></tr>`;
+coqueDash(`<div class="chiffres" style="max-width:1000px">
+ <div><div class="k">À remplir</div><div class="v" style="color:var(--danger)">${H.manque} postes</div><div class="s">Secrétariat social, Assurances</div></div>
+ <div><div class="k">Frais hors TVA</div><div class="v">${eur2(tot)}</div><div class="s">ce que le P&amp;L compte</div></div>
+ <div><div class="k">Part du CA hors TVA</div><div class="v ${haut(tot, H.ca, REPERE) ? 'ko' : 'ok'}" style="color:var(${haut(tot, H.ca, REPERE) ? '--danger' : '--green'})">${pct(100 * tot / H.ca)}</div><div class="s">repère ${rep(REPERE)} · CA ${eur(H.ca)}</div></div>
+ <div><div class="k">TVA retirée</div><div class="v">${eur2(tva)}</div><div class="s">des montants saisis TVA comprise</div></div>
+</div>
+<div class="carte" style="max-width:1000px;box-sizing:border-box"><h3>Les frais du magasin<small>les postes sont donnés par la marque · un montant par mois</small></h3>
+<table class="t fixe"><colgroup><col><col style="width:160px"><col style="width:170px"><col style="width:160px"></colgroup>
+<thead><tr><th>Poste</th><th>Montant du mois</th><th class="g">TVA</th><th>Hors TVA</th></tr></thead><tbody>${corps}</tbody></table>
+<div class="pied">« 21 % comprise » : saisir le montant de la facture, TVA comprise. « sans TVA » : le montant tel quel.</div></div>`,
+'<span class="b">Copier du mois précédent</span>');
+</script></body></html>

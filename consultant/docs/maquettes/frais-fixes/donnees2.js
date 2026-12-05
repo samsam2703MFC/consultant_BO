@@ -56,3 +56,8 @@ const hGroupe = (k) => H_POSTES.filter((p) => p.g === k && p.retenu != null).red
 HALLE.hors = H_LIBRES.reduce((s, l) => s + l.ht, 0);
 HALLE.manque = H_POSTES.filter((p) => p.saisi == null).length;
 const REPERE = GROUPES.reduce((s, g) => s + g[2], 0);
+/* v3 (décisions du 05/12/2026) : le franchisé ne remplit que les postes retenus ; ce qui est hors structure, ce sont des lignes
+   de TF Buddy que Sam efface à la main depuis le cockpit (montants tels que saisis, exemples). */
+MAG[0].horsLignes = [4, 4650]; MAG[1].horsLignes = [2, 1420]; MAG[3].horsLignes = [3, 3310];
+HALLE.horsLignes = [H_LIBRES.length, H_LIBRES.reduce((s, l) => s + l.saisi, 0)];
+const tvaTxt = (p) => (p.tva ? p.taux + ' % comprise' : 'sans TVA');
