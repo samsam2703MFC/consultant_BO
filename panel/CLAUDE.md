@@ -564,6 +564,34 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   se renforce un peu (opacité .68 : « au survol la couleur devient légèrement moins légère ») et
   l'étiquette `.ag-s` s'ouvre comme avant. Pas d'agrandissement dans la modale, ni sous 900 px, ni sans souris. Captures
   `ombre-*.png` (`capturer-ombre.cjs`).
+  **Le rapport d'un agent** (05/12/2026, Sam, devant le tableau des douze fonctions : « Spécialiste vente : les offres,
+  rajouter ; Spécialiste marketing : informe sur les promotions en cours et fait un rapport (bundle, promotion, carte de
+  fidélité, récurrence des clients) ; Contrôle qualité : suit les notes des contrôles qualité ; Formateur : s'il y a des
+  produits en attente de validation de formation ») : `src/assistant_rapports.php`, `GET /assistant/magasin/rapport?shop=&agent=`
+  — ce que quatre agents (`AGT_RAPPORTS`, `rapport: true` dans l'équipe) savent en plus des jauges de Troop parce que le
+  dashboard le sait déjà : chacun relit sur le serveur la réponse de la page qui porte le sujet (`agrLire` : offres et
+  leur suivi sans la boîte, promotions, bundles, cartes, profils déjà lus, contrôles notés du mois, formations continues
+  du magasin), aucune table lue ici. Des lignes {libelle, valeur, detail, ton, vue, bouton} et des à-faire de la forme
+  d'`agtAFaire`, ajoutés à ceux de Troop. Lu AU CLIC (la fidélité demande des secondes ; le marketing est gardé 15 min,
+  `?frais=1`), seuls l'à-faire et le rapport se redessinent (`.ag-d-k` : la question en cours de frappe reste). Une
+  source muette : « pas lu », rien d'inventé. Les fonctions affichées ont suivi (« Offres, bureaux, livraison, panier »…).
+  **Le Spécialiste vente suit aussi les bureaux et la livraison** (05/12/2026, « rajoute dans le spécialiste des ventes
+  tout ce qui a trait au développement bureau, livraison… via les API TF Buddy ») : `agrVenteBureaux`, trois groupes à
+  l'écran (`groupe` sur la ligne → un intertitre `tr.g`) — Offres ; Bureaux et entreprises (demandes à valider, hors
+  zone, bureaux créés en 30 jours, formulaire d'inscription, bureaux livrés, entreprises actives) ; Commandes et
+  livraison (commandes du jour par canal, à livrer et sans tournée, tournées du jour, demain et les bureaux sans
+  commande, commandes de bureau de 7 jours face aux 7 d'avant). Tout vient des pages qui lisent TF Buddy par son API
+  (`ep_commandes_jour`, `ep_commandes_periode`, `ep_livraison`, `ep_clients_entreprises`), réduit à des COMPTES (aucun
+  nom ne sort) ; les demandes de bureau par `bdvLecture` (bureaux_dev.php), qui ne crée rien — `ep_bureaux_dev` ouvrirait
+  le formulaire d'un magasin qui n'en a pas. Les tournées et les bureaux ne s'ouvrent qu'au compte TF Buddy du magasin :
+  le rapport part avec son en-tête (`lireTfb`), et sans lui ces lignes disent « pas lu · connectez le compte TF Buddy du
+  magasin ». Les entreprises et les 7 jours (lents, lents à bouger) sont gardés 15 min (`agrRapport:b2b:<shop>`), le reste
+  se relit au clic. À faire : placer les commandes sans tournée (avant les offres), valider les demandes, relier un
+  bureau sans site, relancer les bureaux sans commande pour demain (avant 16 h). Les primes B2B et l'analyse B2B n'y sont
+  pas : elles se lisent dans les tickets en SQL, pas par l'API. Captures `rapport-specialiste-vente-bureaux-*.png`.
+  Pas encore : l'humeur et la phrase de l'agent n'en tiennent pas compte, et l'agent qui répond en conversation ne
+  reçoit pas son rapport. Tests `php panel/bin/tests_assistant_rapports.php` ; banc sur les réponses réelles et captures :
+  `rapports-banc.php`, `capturer-rapports.cjs`, `rapport-*.png`.
   Tests : `php panel/bin/tests_assistant_agents.php`,
   `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
   montrent l'écran d'avant : à retourner.
@@ -589,4 +617,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   magasin (n°, ce qui attend, depuis quand) ; les totaux du réseau, dont celles qui attendent depuis plus d'un jour. Sans la
   boîte, rien n'est envoyé ni planifié, et ni texte, ni e-mail, ni téléphone n'en sort. La fiche du poste de Troop
   (`trooper/src/formation_postes.php`) la cite : ce qu'il sait faire, un point de contrôle, la section 5 de son rapport.
+  **Dans l'Assistant IA** (05/12/2026, Sam : « décide au mieux, mais la concurrence est un point important de la gestion
+  commerciale » ; `docs/maquettes/assistant-offres`, section « Code ») :
+  - Sa fonction devient « Panier, rayons, offres aux clients » (puis, le même jour, « Offres, bureaux, livraison, panier » :
+    son rapport suit aussi les bureaux et la livraison, voir « Le rapport d'un agent »). Il a quatre questions toutes prêtes sur une rangée :
+    « Où en sont mes offres ? » d'abord, puis celle de la concurrence, gardée.
+  - Ses « à faire » des offres (`oaAFaire`, par règles, à partir de `oaLire`) passent en tête, avant ceux de Troop.
+  - Son moteur a l'outil `offres_clients` (`oaOutil`, ajouté à la FIN de `amOutils`). Il est en lecture seule et
+    n'envoie, ne relance et ne convertit jamais rien. Il ne lit ni e-mail, ni téléphone, ni texte de message.
+  - **L'horloge démarre seule** : `bin/boite_cron.sh` pose le jeton `boiteJeton` s'il manque. Avant cela, l'horloge
+    s'arrêtait sans jeton, et le jeton ne naissait qu'avec un magasin (le 05/12/2026 : `allumes: 0`, `horloge: null`).
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).
