@@ -204,10 +204,12 @@ function foImporter(): int
 function ep_sop_sops(): array
 {
     // Une formation continue (type FC, 22/11/2026) n'entre au Manuel que validée : elle se rédige dans son écran.
-    $rows = Db::rows('SELECT * FROM for_sop WHERE type <> \'FC\' OR statut = \'publiee\' ORDER BY dossier, ordre, id');
-    $prog = foProgressionReseau();
+    // Un magasin (05/12/2026, le catalogue des manuels) : ni brouillon, ni progression du réseau, ni auteur.
+    $magasin = foPourMagasin();
+    $rows = Db::rows('SELECT * FROM for_sop WHERE ' . ($magasin ? 'statut <> \'brouillon\' AND ' : '') . '(type <> \'FC\' OR statut = \'publiee\') ORDER BY dossier, ordre, id');
+    $prog = $magasin ? [] : foProgressionReseau();
     $out = [];
-    foreach ($rows as $r) { $out[] = foSopLigne($r) + ['progression' => $prog[(string) $r['id']] ?? ['vu' => 0, 'quiz' => 0, 'lu' => 0, 'aRevoir' => 0]]; }
+    foreach ($rows as $r) { $out[] = ($magasin ? ['majPar' => null] : []) + foSopLigne($r) + ['progression' => $prog[(string) $r['id']] ?? ['vu' => 0, 'quiz' => 0, 'lu' => 0, 'aRevoir' => 0]]; }
     $aRelire = count(array_filter($out, static fn ($s) => in_array('a_relire', [$s['trad']['fr'], $s['trad']['nl']], true)));
     return [
         'dossiers' => foDossiers(),
@@ -228,6 +230,9 @@ function ep_sop_sop(string $id): array
 {
     $r = foSopRow($id);
     if ($r === null) { return foRefus(404, 'SOP inconnue'); }
+    // Un magasin ne lit que ce que sa liste lui rend : un brouillon, une formation continue pas publiée → inconnu.
+    $magasin = foPourMagasin();
+    if ($magasin && ((string) $r['statut'] === 'brouillon' || ((string) $r['type'] === 'FC' && (string) $r['statut'] !== 'publiee'))) { return foRefus(404, 'SOP inconnue'); }
     $c = foContenuVersion((string) $r['id'], (string) $r['version']);
     $vers = Db::rows('SELECT version, note, revalider, publie_le, publie_par FROM for_sop_version WHERE sop_id = ? ORDER BY publie_le DESC, version DESC', [$r['id']]);
     $out = foSopLigne($r) + [
@@ -236,6 +241,8 @@ function ep_sop_sop(string $id): array
             'publieLe' => foIso($v['publie_le']), 'publiePar' => $v['publie_par']], $vers),
         'source' => $r['source'] !== null ? json_decode((string) $r['source'], true) : null,
     ];
+    // Et pas l'histoire du document : ni versions, ni source, ni auteur.
+    if ($magasin) { $out = ['versions' => [], 'source' => null, 'majPar' => null] + $out; }
     $shop = foShopParam();
     if ($shop !== null) {
         $suivi = foSuiviMagasin($shop);
@@ -1695,6 +1702,18 @@ function foPartie(array $r): string
 {
     if (in_array($r['partie'] ?? null, FO_PARTIES, true)) { return (string) $r['partie']; }
     return ($r['moment'] ?? null) === 'ouverture' ? 'ouverture' : 'operationnel';
+}
+
+/**
+ * La requête vient-elle d'un magasin (05/12/2026) ? Vrai quand la session est exigée et que ce n'est pas celle du
+ * siège : les lectures du catalogue des manuels (ACCES_FRANCHISE_LECTURE, shared/src/acces.php) lui rendent le contenu
+ * publié, rien de l'atelier du siège. Le siège, un service (aucune session) et l'accès ouvert : la réponse entière.
+ */
+function foPourMagasin(): bool
+{
+    if (!function_exists('accesMode') || accesMode() === 'ouvert') { return false; }
+    $id = function_exists('accesIdentite') ? accesIdentite() : null;
+    return is_array($id) && ($id['role'] ?? '') !== 'siege';
 }
 
 function foSopRow(string $id): ?array
