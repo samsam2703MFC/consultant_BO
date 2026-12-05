@@ -7852,6 +7852,7 @@
     if (S.err[k]) { return h + `<div class="db-err">Frais : ${esc(S.err[k])} ${relire}</div></div>`; }
     if (!D) { return h + squelette(6) + '</div>'; }
     if (D.indispo) { return h + `<div class="db-alerte">${esc(D.motif || 'frais indisponibles')}</div></div>`; }
+    if (D.structure && window.DashFrais && window.DashFrais.structure) { return frStructure(D, nav, relire); }
     if (!D.lu) { return h + `<div class="db-alerte">Le panel n’a pas répondu pour les frais de ${esc(frMoisLib(S.frMois))}. ${relire}</div>${frRendAjout(D)}</div>`; }
     if (!(D.lignes || []).length) { return h + `<div class="db-alerte">Aucun frais saisi au panel pour ${esc(frMoisLib(S.frMois))}.</div>${frLignes(D)}${frRendAjout(D)}</div>`; }
     const TAUX = D.taux || [0, 6, 12, 21];
@@ -7895,6 +7896,22 @@
         <p style="margin:0">Un poste pas encore indiqué compte tel que saisi et reste marqué « à indiquer », ici et sous la ligne « Frais généraux » du P&amp;L. Recliquer le choix le remet à indiquer.</p>
       </div></div></div></div>`;
     return h;
+  }
+  /**
+   * L'onglet quand la marque a publié sa structure de frais (05/12/2026, maquette consultant/docs/maquettes/frais-fixes,
+   * v3-b ; frais.js, DashFrais.structure) : le magasin ne remplit que les postes de la marque, un montant par mois. Le
+   * résumé (§7.13) : les frais hors TVA que le P&L compte et leur part du CA hors TVA face au repère ; « À corriger », un
+   * bouton par poste à remplir, qui mène à son champ. Ni choix de TVA, ni ligne libre, ni « Ajouter un frais ».
+   */
+  function frStructure(D, nav, relire) {
+    const T = D.structure, mois = frMoisLib(S.frMois), pc = n => nf(n, Math.abs(n - Math.round(n)) < 0.05 ? 0 : 1) + ' %';
+    let h = `<div class="fx">${nav}<p class="fx-intro">Les postes de frais du magasin sont donnés par la marque. Indique pour chacun le montant du mois, celui de la facture. La TVA de chaque poste est réglée par la marque : elle sert à lire les frais hors TVA, face au CA hors TVA.</p>`;
+    if (!T.lu) { return h + `<div class="db-alerte">TF Buddy n’a pas répondu pour les frais de ${esc(mois)}. ${relire}</div></div>`; }
+    const AC = [];
+    (T.groupes || []).forEach(g => (g.postes || []).forEach(p => { if (p.montant == null) { AC.push({ sig: 'stop', txt: `${esc(p.nom)} : à remplir`, attr: `data-ac="frs-p-${esc(p.id)}" title="le champ du poste"` }); } }));
+    const part = T.pct == null ? (T.caHt == null ? 'le CA hors TVA du mois n’est pas lu' : '') : pc(T.pct) + ' du CA hors TVA' + (T.repere != null ? ' · repère ' + pc(T.repere) : '') + ' · CA ' + fE(T.caHt) + (T.clos ? '' : ' · mois en cours');
+    h += acBloc(AC, true, { v: fU(T.ht), q: `de frais hors TVA en ${mois} : ce que le P&L court compte`, s: part });
+    return h + window.DashFrais.structure(D, frCtx(D)) + '</div>';
   }
   function frBrancher() {
     // « À corriger » (26/11/2026) : l'onglet est dessiné par le module de trésorerie, après le branchement de la page.

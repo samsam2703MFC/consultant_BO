@@ -257,6 +257,8 @@ function phLignesPanel(mixed $r): array
         if ($m === null) { continue; }
         $type = $txt($x, ['cost_name', 'type_name', 'cost_type_name', 'type.name', 'cost_type.name', 'category_name', 'category.name', 'cost.name', 'category', 'cost_type', 'type']);
         $nom = $txt($x, ['description', 'name', 'label', 'title']);
+        // Structure de marque publiée (05/12/2026) : une ligne au type d'un poste porte ce poste (frais_structure.php).
+        if (function_exists('ffNomDeLigne')) { $nom = ffNomDeLigne($nom, isset($x['id_cost']) && is_numeric($x['id_cost']) ? (int) $x['id_cost'] : null, $type); }
         if ($nom === '') { $nom = $type !== '' ? $type : 'Frais ' . (string) ($x['id'] ?? (count($out) + 1)); }
         $cle = phCle($nom);
         if (isset($out[$cle])) { $out[$cle]['montant'] += $m; continue; }
@@ -303,8 +305,23 @@ function phFraisPanel(array $sids, string $ym, bool $relire = false): array
     return $out;
 }
 
-/** Les choix « TVA comprise » et taux de plusieurs magasins : [sid => [clé => ['tva' => ?bool, 'taux' => ?float, 'le', 'par']]]. */
+/**
+ * Les choix « TVA comprise » et taux de plusieurs magasins : [sid => [clé => ['tva' => ?bool, 'taux' => ?float, 'le', 'par']]].
+ * La TVA d'un poste de la structure de marque publiée (shared/src/frais_structure.php, 05/12/2026) est la même pour tous
+ * les magasins et passe devant le choix du magasin ; une ligne hors structure garde le sien.
+ */
 function phChoix(array $sids): array
+{
+    $out = phChoixMagasins($sids);
+    $ff = $sids !== [] && function_exists('ffChoixTva') ? ffChoixTva() : [];
+    foreach ($ff as $cle => $c) {
+        foreach ($sids as $sid) { $out[(int) $sid][(string) $cle] = ['tva' => $c['tva'], 'taux' => $c['taux'], 'le' => null, 'par' => 'la structure de marque']; }
+    }
+    return $out;
+}
+
+/** Les choix que chaque magasin a faits lui-même (`panel_frais_tva`), sans la structure de marque. */
+function phChoixMagasins(array $sids): array
 {
     $out = [];
     if ($sids === []) { return $out; }

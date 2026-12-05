@@ -7,11 +7,18 @@
  *   DashFrais.html(D, c)     la carte (.frl), '' si le serveur n'a pas rendu les lignes (D.detail)
  *   DashFrais.brancher(c)    ses gestes ; `c` : {shop, api, mois, moisLib, fU, fD, esc, relire(mois[]), rendre()}
  *   DashFrais.confirmer(o)   la fenêtre `.confirm` du design system (§7.11) : {titre, texte, bouton, danger} → Promise<bool> ;
- *                            elle remplace window.confirm ici et dans « Ajouter un frais » (05/12/2026, audit complet, part 3, D3) */
+ *                            elle remplace window.confirm ici et dans « Ajouter un frais » (05/12/2026, audit complet, part 3, D3)
+ *   DashFrais.structure(D, c) le formulaire de la structure de marque (05/12/2026, maquette consultant/docs/maquettes/
+ *                            frais-fixes, v3-b) : quand la marque a publié ses postes (D.structure), le magasin ne remplit
+ *                            qu'eux, un montant par poste et par mois (POST /exploitation/frais/poste, son compte TF Buddy
+ *                            seul). La TVA d'un poste est celle de la structure : elle se lit, elle ne se choisit pas. Ni
+ *                            ligne libre, ni « Ajouter un frais » ; « Copier du mois précédent » reste. */
 (function () {
   'use strict';
   const st = { shop: '', api: '' };
   const S = { mois: null, ed: null, env: null, msg: null };
+  // Le formulaire de la structure : ce qui est tapé et pas encore écrit (v), la file des montants à écrire, le champ tenu, le montant en vol.
+  const F = { v: {}, file: [], foc: null, vol: null };
   let cli = null;
   const client = () => { if (!cli) { cli = window.DashTfb.client(st, { expire: 'post' }); } return cli; };
   const connecte = shop => !!(window.DashTfb && window.DashTfb.etat(shop).connecte);
@@ -58,6 +65,76 @@
       <tbody>${rows}<tr class="tot"><td colspan="3">Total des lignes</td><td class="n">${c.fU(tot)}</td><td></td></tr></tbody></table></div></div>`;
   }
 
+  const nb = (n, d) => (+n).toLocaleString('fr-BE', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pc = n => nb(n, Math.abs(n - Math.round(n)) < 0.05 ? 0 : 1) + ' %';
+  const tvaLib = p => p.tva && p.taux > 0 ? pc(p.taux) + ' comprise' : 'sans TVA';
+  const postesDe = T => (T.groupes || []).reduce((t, g) => t.concat(g.postes || []), []);
+
+  /**
+   * Le formulaire de la structure (05/12/2026) : les postes de la marque par groupe, un champ par poste. Un groupe dit sa
+   * part du CA hors TVA face au repère (verte, rouge au-dessus ; grise tant que le mois n'est pas fini). Un poste sans
+   * montant est « à remplir », en rouge. Ce qui est tapé reste dans le champ d'un dessin à l'autre, le champ tenu aussi.
+   */
+  function structure(D, c) {
+    const T = D && D.structure;
+    if (!T || !T.lu) { return ''; }
+    if (S.mois !== c.mois) { S.mois = c.mois; S.ed = null; S.msg = null; F.v = {}; F.file = []; F.foc = null; }
+    const esc = c.esc, ok = connecte(c.shop), occ = !!S.env, n = T.nLignes || 0;
+    const part = g => g.pct == null ? '' : ` · <span class="${T.clos ? (g.haut ? 'ko' : 'ok') : 'mu'}">${pc(g.pct)}</span> du CA hors TVA`;
+    let h = `<div class="db-card frl frs"><div class="ct"><span class="db-lab">Les frais du magasin</span><span class="db-mini">les postes sont donnés par la marque · un montant par mois</span></div>`;
+    h += '<div class="frl-barre">' + (ok
+      ? `<button type="button" class="db-btn" data-frl="copier"${occ ? ' disabled' : ''}>${S.env === 'copier' ? 'Copie…' : 'Copier du mois précédent'}</button><span class="frl-aide">les montants de ${esc(c.moisLib(prec(c.mois)))}${n ? ', à la place de ceux de ' + esc(c.moisLib(c.mois)) : ''}</span>`
+      : `<span class="frl-aide">Saisir un montant se fait avec le compte TF Buddy du magasin.</span>${client().LIEN}`) + '</div>';
+    if (S.msg) { h += `<p class="frl-msg ${S.msg.cls}">${esc(S.msg.texte)}${S.msg.lien && !ok ? client().LIEN : ''}${S.msg.relire ? ' <button type="button" class="linklike" data-frl="relire">Relire le mois</button>' : ''}</p>`; }
+    const rows = (T.groupes || []).map(g => `<tr class="frs-g"><td colspan="3">${esc(g.nom)}<span>${part(g)}${g.repere != null ? ' · repère ' + pc(g.repere) : ''}</span></td><td class="n">${g.remplis ? c.fU(g.ht) : ''}</td></tr>`
+      + (g.postes || []).map(p => {
+        const vide = p.montant == null, tape = F.v[p.id], enc = S.env === 'p:' + p.id || F.file.some(x => x.id === p.id);
+        return `<tr id="frs-p-${esc(p.id)}"${enc ? ' class="enc"' : ''}><td${vide ? ' class="ko"' : ''}>${esc(p.nom)}</td>
+          <td class="n"><input class="pm-in frs-m${vide && tape == null ? ' vide' : ''}" data-frsm="${esc(p.id)}" inputmode="decimal" autocomplete="off" placeholder="montant" value="${esc(tape != null ? tape : (vide ? '' : nb(p.montant, 2)))}" aria-label="${esc(p.nom)}, montant de ${esc(c.moisLib(c.mois))}"${ok ? '' : ' disabled'}></td>
+          <td class="mu">${tvaLib(p)}</td><td class="n">${vide ? '<span class="ko">à remplir</span>' : c.fU(p.ht)}</td></tr>`;
+      }).join('')).join('');
+    return h + `<div class="table-scroll"><table class="fx-t frl-t frs-t"><thead><tr><th>Poste</th><th class="n">Montant du mois</th><th>TVA</th><th class="n">Hors TVA</th></tr></thead>
+      <tbody>${rows}<tr class="tot"><td colspan="3">Total hors TVA<span class="sub">${T.remplis} poste${T.remplis > 1 ? 's' : ''} rempli${T.remplis > 1 ? 's' : ''} sur ${T.postes}</span></td><td class="n">${c.fU(T.ht)}</td></tr></tbody></table></div>
+      <p class="frs-pied">« 21 % comprise » : saisir le montant de la facture, TVA comprise. « sans TVA » : le montant tel quel. Un champ vidé remet le poste à remplir.</p></div>`;
+  }
+
+  /** Le montant tapé d'un poste part dans la file : rien si c'est déjà celui de TF Buddy, un message s'il ne se lit pas. */
+  function poser(c, T, id) {
+    const p = postesDe(T).find(x => String(x.id) === String(id));
+    if (!p || F.v[id] == null || (F.vol && F.vol.id === p.id && F.vol.tape === F.v[id])) { return; }
+    const t = String(F.v[id]).trim(), m = t === '' ? 0 : montant(t);
+    if (isNaN(m) || m < 0) { S.msg = { cls: 'ko', texte: `« ${p.nom} » : le montant est un nombre, par exemple 1 250,00.` }; c.rendre(); return; }
+    const v = m > 0 ? Math.round(m * 100) / 100 : null;
+    if (v === (p.montant == null ? null : Math.round(p.montant * 100) / 100)) { delete F.v[id]; c.rendre(); return; }
+    F.file = F.file.filter(x => x.id !== p.id);
+    F.file.push({ id: p.id, nom: p.nom, mois: c.mois, montant: v, tape: F.v[id], avant: p.montant });
+    suite(c);
+  }
+
+  /** La file, un montant à la fois : vider un poste rempli se confirme ; sans réponse, l'issue est incertaine et rien n'est renvoyé. */
+  function suite(c) {
+    if (S.env || !F.file.length) { return; }
+    const x = F.file.shift();
+    const partir = () => {
+      S.env = 'p:' + x.id; F.vol = x; S.msg = null; c.rendre();
+      client().post('/exploitation/frais/poste', { mois: x.mois, poste: x.id, montant: x.montant })
+        .then(r => { if (F.v[x.id] === x.tape) { delete F.v[x.id]; } S.msg = { cls: 'ok', texte: r.texte || 'Enregistré dans TF Buddy.' }; c.relire(r.mois || [x.mois]); })
+        .catch(e => {
+          const j = e.corps || {};
+          S.msg = j.incertain ? { cls: 'incertain', texte: j.error || 'TF Buddy n’a pas répondu : issue incertaine, relisez.', relire: true }
+            : { cls: 'ko', texte: j.error || j.texte || e.message, lien: j.magasin === false, relire: !!j.relire };
+          if (j.incertain || j.relire) { F.file = []; }
+        })
+        .finally(() => { S.env = null; F.vol = null; c.rendre(); suite(c); });
+    };
+    if (x.montant === null && x.avant != null) {
+      confirmer({ titre: `Vider « ${x.nom} » pour ${c.moisLib(x.mois)} ?`, texte: `${c.fU(x.avant)} dans TF Buddy : le poste redevient à remplir.`, bouton: 'Vider', danger: true })
+        .then(oui => { if (oui) { partir(); } else { delete F.v[x.id]; c.rendre(); suite(c); } });
+      return;
+    }
+    partir();
+  }
+
   /** Un geste envoyé : le message de la réponse, ou celui du refus (incertain : relire, rien n'est renvoyé). */
   function envoyer(c, quoi, chemin, corps) {
     S.env = quoi; S.msg = null; c.rendre();
@@ -75,8 +152,30 @@
     const R = document.querySelector('.frl');
     if (!R) { return; }
     st.shop = c.shop; st.api = c.api;
-    const D = c.D || {}, L = D.detail || [];
+    const D = c.D || {}, L = D.detail || [], T = R.classList.contains('frs') ? D.structure : null;
     const ligne = id => L.find(l => String(l.id) === String(id));
+    if (T) {
+      R.querySelectorAll('[data-frsm]').forEach(el => {
+        el.addEventListener('input', () => { F.v[el.dataset.frsm] = el.value; });
+        // Le champ tenu : gardé tant qu'on ne l'a pas quitté soi-même (un champ ôté par un nouveau dessin n'est pas quitté).
+        el.addEventListener('focus', () => { F.foc = el.dataset.frsm; });
+        // Le montant part quand on quitte le champ, ou sur Entrée — pas sur « change » : le navigateur l'émet aussi quand
+        // un nouveau dessin ôte un champ en cours de frappe, et « 39 » partirait pour « 390 ». Après le geste : Tab a
+        // d'abord porté la main au champ suivant, que le dessin retrouve (F.foc).
+        el.addEventListener('blur', () => setTimeout(() => {
+          if (!el.isConnected || document.activeElement === el) { return; }
+          if (F.foc === el.dataset.frsm) { F.foc = null; }
+          poser(c, T, el.dataset.frsm);
+        }, 0));
+        el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); poser(c, T, el.dataset.frsm); } });
+      });
+      // Le champ tenu avant le dessin le reste (un montant écrit redessine l'onglet pendant qu'on tape le suivant).
+      const tenu = F.foc && R.querySelector('[data-frsm="' + F.foc + '"]');
+      if (tenu && !tenu.disabled && (document.activeElement === document.body || !document.activeElement)) {
+        // En cours de frappe : la suite s'écrit au bout ; sinon tout est pris, comme après Tab.
+        tenu.focus(); try { if (F.v[F.foc] != null) { tenu.setSelectionRange(tenu.value.length, tenu.value.length); } else { tenu.select(); } } catch (e) { /* champ sans sélection */ }
+      }
+    }
     R.querySelectorAll('[data-act="tfb-connecter"]').forEach(b => b.addEventListener('click', () => client().connecter(() => { S.msg = null; c.rendre(); })));
     R.querySelectorAll('[data-frlf]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => { if (S.ed) { S.ed[el.dataset.frlf] = el.value; } }));
     R.querySelectorAll('[data-frl]').forEach(b => b.addEventListener('click', () => {
@@ -102,7 +201,7 @@
         return;
       }
       if (a === 'copier') {
-        const n = L.length;
+        const n = T ? (T.nLignes || 0) : L.length;
         // Le singulier dit (B10) : « Le frais déjà saisi … sera remplacé ».
         confirmer({ titre: `Copier les frais de ${c.moisLib(prec(c.mois))} dans ${c.moisLib(c.mois)} ?`, bouton: 'Copier', danger: n > 0,
           texte: n > 1 ? `Les ${n} frais déjà saisis pour ${c.moisLib(c.mois)} seront remplacés.` : (n === 1 ? `Le frais déjà saisi pour ${c.moisLib(c.mois)} sera remplacé.` : '') })
@@ -133,5 +232,5 @@
     });
   }
 
-  window.DashFrais = { html, brancher, confirmer };
+  window.DashFrais = { html, brancher, confirmer, structure };
 })();

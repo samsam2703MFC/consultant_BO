@@ -3188,6 +3188,65 @@ réponse). Les appels au panel partent en file, six de front : dès qu'une répo
 requête suivante part (`PanelApi::getParallele`), au lieu de paquets qui attendaient chacun
 leur appel le plus lent.
 
+### `/frais-fixes*` et `POST /exploitation/frais/poste` — la structure de marque des frais (05/12/2026)
+
+La marque donne les postes de frais (groupes, postes, TVA de chaque poste, repère de chaque groupe en % du CA hors TVA) ;
+le magasin ne remplit qu'eux ; le siège vérifie, corrige, rattache ou efface. Les montants restent dans TF Buddy et là
+seulement. **Les postes sont des types de frais de TF Buddy** (Sam, 05/12/2026 : pas de liste en double) : un poste
+d'un mois, ce sont les lignes de `/shops/{s}/costs?period=` dont la description (à défaut le type) porte le nom du poste
+(`phCle`), un libellé qu'il cumule (`aussi`) ou un de ses anciens noms, et celles qui ont son type (`id_cost`) sans
+nommer un autre poste — le nom d'abord (`ffNomDeLigne`, la même règle au cockpit, au dashboard et dans le P&L).
+**Standardiser** (Sam, 05/12/2026) : un poste porte `aussi: [{nom, vu}]`, les libellés qui comptent dans ce poste dans
+tous les magasins (un libellé est à un seul poste et n'est le nom d'aucun ; 422 sinon). Structure : réglage `fraisStructure`
+`{brouillon, publie, publieLe, publiePar}` (`shared/src/frais_structure.php`). Trace des corrections et vérification :
+`con_frais_fixes_corr`, `con_frais_fixes_verif`. Module `consultant/src/frais_fixes.php`, siège seul.
+
+- `GET /frais-fixes[?mois=AAAA-MM]` (défaut : le dernier mois clos) →
+  `{mois, moisLib, clos, taux, types, structure: {edition, brouillon, publiee, publieLe, publiePar, tenus}, magasins:
+  [{id, nom, lu, caHt, vue, verif}], indispo?}`. `types` : les types de frais de TF Buddy (`GET /costs`) ; `tenus` :
+  `{idPoste: idType}`, le type que tient chaque poste publié. `vue` (`ffVue`) : `groupes[{id, nom, repere, ht, remplis,
+  pct, haut, postes[{id, nom, tva, taux, montant, ht, lignes, cumul, corrige?}]}]` (`cumul` : `[{nom, montant}]`, ce que
+  le poste additionne ce mois-ci par libellé du magasin, dès qu'une ligne ne porte pas son nom ; vide sinon), `postes`, `remplis`, `aRemplir`, `saisi`, `ht`, `tva`, `caHt`,
+  `pct`, `repere`, `haut`, `hors[{id, description, type, typeNom, date, montant}]`, `horsTotal`. `verif` :
+  `{le, par, aJour}` (`aJour` faux quand un montant a changé depuis). `aReecrire` (par magasin) : le nombre de lignes
+  du mois qui comptent dans un poste sans en porter exactement le nom et le type. Sans structure publiée, aucun frais
+  n'est lu.
+- `PUT /frais-fixes/structure {structure}` garde le brouillon ; `POST /frais-fixes/structure/publier {structure}` le
+  publie (au moins un poste retenu ; 422 sinon) et rend en plus `crees: [nom]`, `renommes: ["avant → après"]`. Publier
+  donne à chaque poste retenu son type de frais dans TF Buddy, avec le compte du cockpit, sur la liste relue
+  (`GET /costs`) : le type qui porte déjà son nom est repris ; sinon le type que le poste tenait est renommé
+  (`PATCH /costs/{id} {name}`) ; sinon il est créé (`POST /costs {name}`). Jamais deux types du même nom (après une
+  création sans réponse ou sans numéro, la liste est relue), aucun type supprimé, le `type` envoyé par l'écran ignoré.
+  TF Buddy refuse ou se tait : 502, ou 504 `{incertain: true}`, rien n'est publié ; ce qui est déjà créé est dit, mis au
+  journal et repris à la publication suivante. Un poste renommé garde ses anciens noms.
+- `POST /frais-fixes/structure/reprendre {structure, mois}` : le brouillon complété des postes vus chez Halle puis
+  Sombreffe sur le mois et les deux d'avant (`ajoutes`). Un libellé qui ressemble à un seul poste (`ffRessemble` : les
+  mots de l'un sont tous dans l'autre, sans accents ni pluriel, quelques synonymes) lui est proposé en `aussi`
+  (`cumules`) au lieu de faire un poste. Lecture seule : rien n'est gardé, rien n'est écrit dans TF Buddy.
+- `POST /frais-fixes/cumuler {libelle, poste[, shop]}` (« Toujours », depuis une ligne hors structure) : le libellé
+  s'ajoute au `aussi` du poste dans la structure publiée (et dans le brouillon s'il s'y prête). Le libellé d'un poste pas
+  retenu : ce poste disparaît. Déjà cumulé ailleurs : 409 ; nom d'un poste retenu : 422. Rien n'est écrit dans TF Buddy.
+- `POST /frais-fixes/reecrire {shop, mois}` : chaque ligne du mois qui compte dans un poste sans en porter exactement
+  le nom et le type les prend dans TF Buddy (`PATCH /shops/costs/{id}`, compte du cockpit) ; montant et date inchangés,
+  hors structure intact. Le mois est relu avant ; 60 lignes au plus par appel → `{reecrites, reste}`. Refus : 502 ;
+  sans réponse : 504 `{incertain: true}` ; les deux avec `reecrites` et l'arrêt à cette ligne. L'écran appelle la route
+  magasin par magasin et mois par mois (le mois en cours et les douze d'avant) et s'arrête au premier refus.
+- `POST /frais-fixes/corriger {shop, mois, poste, montant}`, `/rattacher {shop, mois, ligne, poste}`,
+  `/effacer {shop, mois, lignes}` : écrits dans TF Buddy **avec le compte du cockpit** (Sam, 05/12/2026 ; l'exception à
+  la règle des Frais du dashboard, qui n'écrivent qu'avec le compte du magasin). Le mois est relu avant ; effacer une ligne qui
+  n'est plus hors structure : 409 `{relire: true}`. Sans réponse de TF Buddy : issue incertaine, rien n'est renvoyé.
+- `POST /frais-fixes/verifier {shop, mois, verifie}` : la marque « vérifié » du mois, au cockpit seul.
+
+Côté magasin, quand une structure est publiée, `GET /exploitation/frais` rend en plus `structure` : `{lu: false}` si
+TF Buddy n'a pas rendu les lignes, sinon `{lu, clos, nLignes}` et la vue ci-dessus **sans** `hors`, `horsTotal`,
+`lignes` ni trace de correction (le magasin ne voit que ses postes). `POST /exploitation/frais/poste {shop, mois, poste,
+montant}` pose le montant d'un poste (vide ou 0 : le poste redevient à remplir) avec le compte TF Buddy du magasin seul
+(`X-TFB-Jeton`) : la ligne est créée au 1er du mois, au type et au nom du poste, ou modifiée ; plusieurs lignes d'un même
+poste sont réunies sur la plus ancienne. Les gestes libres (`/exploitation/frais/ajout`, `/annuler`, `/modifier`,
+`/supprimer`, `/tva`) répondent alors 409 `{structure: true, relire: true}` ; `/copier` reste ouvert. La TVA des postes
+de la structure remplace les choix du magasin dans le P&L court (`phChoix`). Tests :
+`php consultant/bin/tests_frais_fixes.php`.
+
 ### `GET /exploitation/canaux` — par où passent les commandes : comptoir, click & collect, livraison
 
     ?shop=4&date=2026-10-02            un magasin, la journée

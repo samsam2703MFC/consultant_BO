@@ -14,6 +14,13 @@ declare(strict_types=1);
  *   POST /exploitation/frais/modifier {shop, id, mois, type, date, montant, description}   une ligne corrigée (04/12/2026)
  *   POST /exploitation/frais/supprimer {shop, id, mois}     une ligne supprimée, quelle qu'en soit l'origine (04/12/2026)
  *   POST /exploitation/frais/copier {shop, mois, remplace}  « Copier du mois précédent », comme le panel (04/12/2026)
+ *   POST /exploitation/frais/poste {shop, mois, poste, montant}   le montant d'un poste de la structure de marque (05/12/2026)
+ *
+ * La structure de marque (05/12/2026, shared/src/frais_structure.php ; Sam : « ils ne pourront remplir que les postes
+ * retenus par la marque ») : dès que le siège l'a publiée, l'onglet rend `structure` (les postes par groupe, leur montant
+ * du mois, leur TVA, le hors TVA face au CA hors TVA) et le magasin ne saisit plus que le montant de chaque poste
+ * (/exploitation/frais/poste). Ajouter, modifier ou supprimer une ligne libre, et choisir la TVA d'un poste, sont alors
+ * refusés (409) ; « Copier du mois précédent » reste. Une correction du siège ne se signale pas ici : le montant seul.
  *
  * Tables : `panel_frais_tva` (ensureFraisTva, src/pnl_ht.php) ; `panel_frais_ajout` (ensureFraisAjout, ci-dessous), les
  * lignes que le dashboard a créées au panel, pour pouvoir les défaire. Toutes les écritures partent avec le compte TF Buddy
@@ -68,12 +75,87 @@ function ep_exploitation_frais(): array
         if ($oh !== null && $oh > 0) { $jour = ['date' => date('Y-m-d'), 'saisi' => round($oh, 2), 'ht' => round($oh * $F['part'], 2)]; }
     }
     return $base + ['lu' => $P['lu'], 'luLe' => $P['le'] ? date('c', (int) $P['le']) : null, 'jour' => $jour,
-        'types' => phTypesFrais(), 'ajouts' => phAjoutsRecents($shop), 'detail' => $detail] + $F;
+        'types' => phTypesFrais(), 'ajouts' => phAjoutsRecents($shop), 'detail' => $detail,
+        'structure' => phStructureMois($shop, $ym, $detail, $brut !== null ? count($liste) : 0)] + $F;
+}
+
+/**
+ * Le mois du magasin face à la structure de marque publiée (05/12/2026) : les postes par groupe, leur montant, leur hors
+ * TVA, la part du CA hors TVA face au repère ; `nLignes`, les lignes que TF Buddy porte pour le mois (ce que « Copier du
+ * mois précédent » remplace). Null tant que rien n'est publié ; `lu` faux quand TF Buddy n'a pas rendu les lignes. Les
+ * lignes hors structure ne sont pas rendues : le siège les rattache ou les efface.
+ */
+function phStructureMois(int $shop, string $ym, ?array $detail, int $nLignes): ?array
+{
+    $S = function_exists('ffPubliee') ? ffPubliee() : null;
+    if ($S === null) { return null; }
+    if ($detail === null) { return ['lu' => false]; }
+    $v = ffVue($S, $detail, ffCaHt([$shop], $ym)[$shop] ?? null);
+    unset($v['hors'], $v['horsTotal'], $v['lignes']);
+    return ['lu' => true, 'clos' => ffMoisClos($ym), 'nLignes' => $nLignes] + $v;
+}
+
+/** Le refus d'un geste libre sur les frais quand la marque a publié sa structure : le magasin remplit ses postes, rien d'autre. */
+function phRefusStructure(): ?array
+{
+    if (!function_exists('ffPubliee') || ffPubliee() === null) { return null; }
+    http_response_code(409);
+    return ['ok' => false, 'structure' => true, 'relire' => true, 'error' => 'Les postes de frais sont donnés par la marque : saisissez le montant de chaque poste.'];
+}
+
+/**
+ * POST /exploitation/frais/poste {shop, mois, poste, montant} — le montant d'un poste de la structure pour le mois, écrit
+ * dans TF Buddy avec le compte du magasin seul, et le bon. Le mois est relu avant : sans ligne pour le poste, elle est
+ * créée (au 1er du mois, au type et au nom du poste) ; sinon elle prend le montant (ffPoserMontant). Un montant vide ou
+ * nul remet le poste « à remplir ».
+ */
+function wr_exploitation_frais_poste(): array
+{
+    $b = body();
+    $shop = (int) ($b['shop'] ?? 0);
+    $mois = phMoisCorps($b['mois'] ?? null);
+    $pid = is_string($b['poste'] ?? null) ? $b['poste'] : '';
+    if ($shop <= 0 || $mois === null || $pid === '') { http_response_code(400); return ['ok' => false, 'error' => 'magasin, mois et poste attendus']; }
+    $S = function_exists('ffPubliee') ? ffPubliee() : null;
+    if ($S === null) { http_response_code(409); return ['ok' => false, 'relire' => true, 'error' => 'La marque n’a pas publié de structure de frais.']; }
+    $montant = $b['montant'] ?? null;
+    if ($montant === '') { $montant = null; }
+    if ($montant !== null && (!is_numeric($montant) || (float) $montant < 0 || (float) $montant > PH_MONTANT_MAX)) { http_response_code(422); return ['ok' => false, 'error' => 'Le montant : un nombre positif, ou vide.']; }
+    $montant = $montant === null || (float) $montant <= 0 ? null : round((float) $montant, 2);
+    $poste = null;
+    foreach ($S['postes'] as $p) { if (!empty($p['retenu']) && (string) $p['id'] === $pid) { $poste = $p; } }
+    if ($poste === null) { http_response_code(404); return ['ok' => false, 'relire' => true, 'error' => 'Ce poste n’est plus dans la structure de la marque : relisez.']; }
+    if (($refus = phRefusCompte($shop, 'la saisie des frais')) !== null) { return $refus; }
+    $liste = phRelireMois($shop, $mois);
+    if ($liste === null) { http_response_code(502); return ['ok' => false, 'error' => 'TF Buddy ne rend pas les frais de ' . phMoisLib($mois) . ' : rien n’est écrit. Relisez.']; }
+    $idx = ffIndex($S);
+    $lignes = array_values(array_filter(phDetailLignes($liste, $shop), static fn ($l) => (string) (($idx[phCle((string) $l['poste'])] ?? [])['id'] ?? '') === $pid));
+    $dernier = null; $sans = false;
+    $ecrire = static function (string $m, string $chemin, ?array $corps) use (&$dernier, &$sans): array {
+        $r = tfaMagasin($m, $chemin, $corps);
+        if ($r === null) { $sans = true; return ['code' => 401, 'corps' => null]; }
+        $dernier = $r;
+        return ['code' => (int) $r['code'], 'corps' => $r['corps'] ?? null];
+    };
+    $r = ffPoserMontant($ecrire, $shop, $mois, $poste, $lignes, $montant);
+    if (!$r['ok']) {
+        if ($sans) { return phRefusCompte($shop, 'la saisie des frais') ?? tfaErreur(403, 'Connectez le compte TF Buddy du magasin.'); }
+        phOublierFrais($shop, [$mois]);
+        if ($r['incertain']) { return phIncertain(); }
+        if ($dernier === null) { http_response_code(422); return ['ok' => false, 'error' => 'Ce poste ne peut pas être saisi : ' . (string) $r['erreur'] . '. Prévenez la marque.']; }
+        return phEchecTfb($dernier, 'la saisie du frais') + ['relire' => true];
+    }
+    if ($r['fait'] !== 'rien') {
+        phOublierFrais($shop, [$mois]);
+        tfaJournal('frais', $shop, '« ' . $poste['nom'] . ' » de ' . phMoisLib($mois) . ' : ' . ($montant === null ? 'vidé' : number_format($montant, 2, ',', ' ') . ' €'));
+    }
+    return ['ok' => true, 'mois' => [$mois], 'fait' => $r['fait'], 'texte' => $montant === null ? '« ' . $poste['nom'] . ' » est à remplir.' : '« ' . $poste['nom'] . ' » enregistré dans TF Buddy.'];
 }
 
 /** POST /exploitation/frais/tva {shop, poste, tva: true|false|null, taux} — le choix d'un poste, gardé d'un mois à l'autre. */
 function wr_exploitation_frais_tva(): array
 {
+    if (($refus = phRefusStructure()) !== null) { return $refus; }   // la TVA d'un poste est celle de la structure (05/12/2026)
     $b = body();
     $shop = (int) ($b['shop'] ?? 0);
     $lib = trim((string) ($b['poste'] ?? ''));
@@ -167,6 +249,19 @@ function ensureFraisAjout(): void
     $fait = true;
 }
 
+/** Les types de frais d'une réponse de `GET /costs` : [['id', 'nom']]. */
+function phTypesLus(mixed $r): array
+{
+    $t = [];
+    foreach (phListePanel($r) as $x) {
+        if (!is_array($x) || !isset($x['id']) || !is_scalar($x['id']) || (string) $x['id'] === '') { continue; }
+        $nom = '';
+        foreach (array_merge(PH_CLES_LIBELLE, ['type_name']) as $c) { if (is_string($x[$c] ?? null) && trim($x[$c]) !== '') { $nom = trim($x[$c]); break; } }
+        $t[] = ['id' => (string) $x['id'], 'nom' => $nom !== '' ? mb_substr($nom, 0, 120) : 'Type ' . $x['id']];
+    }
+    return $t;
+}
+
 /** Les types de frais du panel (/costs) : [['id' => '3', 'nom' => 'Loyer']], gardés un jour dans `phTypes`. */
 function phTypesFrais(bool $relire = false): array
 {
@@ -181,13 +276,7 @@ function phTypesFrais(bool $relire = false): array
         catch (Throwable $e) { /* relu la prochaine fois */ }
         return $vieux ?? [];
     }
-    $t = [];
-    foreach (phListePanel($r) as $x) {
-        if (!is_array($x) || !isset($x['id']) || !is_scalar($x['id']) || (string) $x['id'] === '') { continue; }
-        $nom = '';
-        foreach (array_merge(PH_CLES_LIBELLE, ['type_name']) as $c) { if (is_string($x[$c] ?? null) && trim($x[$c]) !== '') { $nom = trim($x[$c]); break; } }
-        $t[] = ['id' => (string) $x['id'], 'nom' => $nom !== '' ? mb_substr($nom, 0, 120) : 'Type ' . $x['id']];
-    }
+    $t = phTypesLus($r);
     try { Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['phTypes', json_encode(['q' => time(), 't' => $t], JSON_UNESCAPED_UNICODE)]); }
     catch (Throwable $e) { /* relu la prochaine fois */ }
     return $t;
@@ -362,6 +451,7 @@ function phOublierFrais(int $shop, array $mois): void
 /** POST /exploitation/frais/ajout — un frais ajouté au panel, pour un mois ou mois après mois (voir plus haut). */
 function wr_exploitation_frais_ajout(): array
 {
+    if (($refus = phRefusStructure()) !== null) { return $refus; }   // structure de marque publiée : les postes seuls (05/12/2026)
     $b = body();
     $shop = (int) ($b['shop'] ?? 0);
     $nom = trim((string) preg_replace('/\s+/u', ' ', is_string($b['nom'] ?? null) ? $b['nom'] : ''));
@@ -457,6 +547,7 @@ function wr_exploitation_frais_ajout(): array
 /** POST /exploitation/frais/annuler {shop, lot} — un ajout défait : chaque ligne créée au panel supprimée (DELETE /shops/costs/{id}). */
 function wr_exploitation_frais_annuler(): array
 {
+    if (($refus = phRefusStructure()) !== null) { return $refus; }   // structure de marque publiée : les postes seuls (05/12/2026)
     $b = body();
     $shop = (int) ($b['shop'] ?? 0);
     $lot = is_string($b['lot'] ?? null) ? $b['lot'] : '';
@@ -569,7 +660,8 @@ function phTxt(mixed $v, int $max = PH_DESC_MAX): string
 
 /**
  * Les lignes du mois pour l'écran, par liste blanche : [{id, type, typeNom, date, montant, description, poste, ajout}],
- * par date. `poste` : la règle de phLignesPanel (la description, sinon la catégorie) ; `ajout` : la ligne vient
+ * par date. `poste` : la règle de phLignesPanel (la description, sinon la catégorie ; le poste de la structure de marque
+ * quand la ligne en porte le type) ; `ajout` : la ligne vient
  * d'« Ajouter un frais » (encore annulable d'ici).
  */
 function phDetailLignes(array $liste, int $shop): array
@@ -587,8 +679,11 @@ function phDetailLignes(array $liste, int $shop): array
         $typeNom = phTxt($x['cost_name'] ?? '', 120);
         $desc = phTxt($x['description'] ?? '');
         $id = (int) $x['id'];
-        $out[] = ['id' => $id, 'type' => isset($x['id_cost']) && is_numeric($x['id_cost']) ? (int) $x['id_cost'] : null, 'typeNom' => $typeNom,
-            'date' => $date, 'montant' => round($m, 2), 'description' => $desc, 'poste' => $desc !== '' ? $desc : $typeNom,
+        $type = isset($x['id_cost']) && is_numeric($x['id_cost']) ? (int) $x['id_cost'] : null;
+        // Structure de marque publiée (05/12/2026) : une ligne au type d'un poste porte ce poste (frais_structure.php).
+        $nom = function_exists('ffNomDeLigne') ? ffNomDeLigne($desc, $type, $typeNom) : $desc;
+        $out[] = ['id' => $id, 'type' => $type, 'typeNom' => $typeNom,
+            'date' => $date, 'montant' => round($m, 2), 'description' => $desc, 'poste' => $nom !== '' ? $nom : $typeNom,
             'ajout' => isset($ajouts[(string) $id])];
     }
     usort($out, static fn ($a, $b) => [(string) $a['date'], $a['id']] <=> [(string) $b['date'], $b['id']]);
@@ -661,6 +756,7 @@ function phEchecTfb(array $w, string $quoi): array
 /** POST /exploitation/frais/modifier {shop, id, mois, type, date, montant, description} — une ligne corrigée dans TF Buddy. */
 function wr_exploitation_frais_modifier(): array
 {
+    if (($refus = phRefusStructure()) !== null) { return $refus; }   // structure de marque publiée : les postes seuls (05/12/2026)
     $b = body();
     $shop = (int) ($b['shop'] ?? 0);
     $id = is_numeric($b['id'] ?? null) ? (int) $b['id'] : 0;
@@ -716,6 +812,7 @@ function wr_exploitation_frais_modifier(): array
 /** POST /exploitation/frais/supprimer {shop, id, mois} — une ligne du mois supprimée dans TF Buddy, quelle qu'en soit l'origine. */
 function wr_exploitation_frais_supprimer(): array
 {
+    if (($refus = phRefusStructure()) !== null) { return $refus; }   // structure de marque publiée : les postes seuls (05/12/2026)
     $b = body();
     $shop = (int) ($b['shop'] ?? 0);
     $id = is_numeric($b['id'] ?? null) ? (int) $b['id'] : 0;
