@@ -153,10 +153,11 @@ input:disabled, select:disabled { background: transparent; color: var(--faint); 
   background: #fff; font: 13px 'Gotham', system-ui, sans-serif; }
 
 /* §7.6 — Choisir : filtres, pastilles de choix, sélecteur segmenté */
-/* Filtre (choix exclusif dans une barre) : rectangle, bordeaux plein quand actif */
+/* Filtre (choix exclusif dans une barre) : rectangle ; choisi, le liseré de toute sélection (§2) : bordure bordeaux
+   sur fond à peine teinté, plus d'aplat (05/12/2026, décision 27 de l'audit complet) */
 .filter { margin: 0; padding: 6px 13px; font-size: 12.5px; border: 1px solid var(--line);
   border-radius: 8px; background: #fff; color: var(--muted-2); }
-.filter.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.filter.is-on { background: rgba(141, 29, 44, 0.05); border-color: var(--accent); color: var(--accent); }
 
 /* Pastille de choix (option d'un formulaire) : liseré bordeaux 2 px et fond teinté quand choisie */
 .choice-pill { margin: 0; background: #fff; border: 1px solid rgba(34, 34, 34, 0.14); border-radius: 10px;

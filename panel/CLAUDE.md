@@ -302,6 +302,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   … », la source en gris ; « N en retard » sous la checklist) ; le bloc « En retard, hors des checklists du jour » ne garde
   que les autres, et disparaît s'il n'en reste pas : aucune tâche deux fois, le nombre du rail est celui de la page. Le
   jeton d'un autre magasin est refusé avant l'appel (`btqBonMagasin` : TF Buddy ne compare pas le magasin au jeton).
+  **Les filtres des checklists du jour** (décision 27, variante A, 05/12/2026 ; `.tj-f`, `dashboard.css`) : blancs, sans
+  fond d'état ; l'état par un point de 8 px ; le choisi en liseré bordeaux. Le markup ne change pas.
 - **Marketing › Boutique en ligne** (`src/boutique_tfb.php`, `public/dashboard/boutique.js` + `.css`, 03/12/2026, module 9
   du transfert, « fais tout » ; `docs/maquettes/boutique-tfb`) : les pages webshop du panel TF Buddy en deux onglets —
   Réglages (retrait, livraison, créneaux, fuseau, exceptions, restrictions de retrait, réductions par jour, boîte e-mail
@@ -470,6 +472,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   catalogue s'ajoute à `MANUELS` de `formation.js` (`php formation/bin/tests_manuels_magasin.php` le vérifie). Session
   exigée : un magasin lit le catalogue par `ACCES_FRANCHISE_LECTURE` (GET seulement, `shared/src/acces.php`). Gestes au
   banc : `node docs/maquettes/formation-manuels/capturer.cjs code`. La vidéo `22-01-accueil` est à retourner.
+  **Le crème des couvertures** (décision 26, 05/12/2026) : le jeton `--color-creme` de `global.css`, dans `MANUELS` et
+  dans `COLS` de `seformer.js` ; plus de `#F5EFE4` en dur au dashboard (le portail Formation garde le sien).
 - **Vidéos d'instruction** (23/11/2026) : le carré du rail, à côté d'Assistant IA (`public/dashboard/tutos.js`), le registre
   `public/dashboard/videos/videos.json`, le tournage `panel/tools/videos/` (données fictives). Une nouvelle fonction du
   dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. **L'icône du titre**
@@ -684,6 +688,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       et l'heure à Bruxelles (Commandes, Préparation, Production, Supports, la barre) ; une saisie suivie d'un clic ne se
       perd plus (`rendreApres`, `majDependances` : l'état d'abord, le rendu après le geste) ;
       `POST /dashboard/social/ouvrir` (un GET : 405).
+    - **Design system, le filtre choisi** (décision 27, 05/12/2026) : `.filter.is-on` en liseré (bordure bordeaux, fond
+      `rgba(141,29,44,.05)`, texte bordeaux) dans `global.css` et ses copies (`formation/…/ds.css`, `commercial.css`) ;
+      plus d'aplat, il reste à l'action principale. `.db-ong button.on`, `.rc-filtres button.on` et l'application Tâches
+      du cockpit sont encore en aplat : planche `27b-filtres-equivalents-lisere`, à montrer à Sam avant de coder.
     - Tests ajoutés : `php panel/bin/tests_planning_sync.php`, `php shared/bin/tests_acces_magasin.php`.
     - **Les décisions** (05/12/2026, Sam : « prends point par point et je dis oui ou non ») : la table est dans
       `LISEZMOI.md` de l'audit ; chaque point accepté a son avant / après dans

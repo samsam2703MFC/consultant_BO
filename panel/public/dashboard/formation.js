@@ -86,12 +86,12 @@
    * bande sur le bord d'une vignette (docs/DESIGN_SYSTEM.md §2). */
   const CATALOGUE = '../formation/catalogue/';
   const MANUELS = [
-    { cle: 'operatoire', couleur: '#8D1D2C', encre: '#F5EFE4', titre: 'Manuel opératoire', sous: 'Le pourquoi : les articles, partie par partie', illu: '../tablette/img/p/croissant.png' },
-    { cle: 'standards', couleur: '#222222', encre: '#F5EFE4', titre: 'Standards (SOP)', sous: 'Le comment : les gestes, étape par étape', illu: '../tablette/img/p/bread-1.png' },
-    { cle: 'checklists', couleur: '#78554B', encre: '#F5EFE4', titre: 'Checklists', sous: 'Le quand : ce qu’on contrôle, et à quel moment', illu: '../tablette/img/p/sweet-tart-small.png' },
+    { cle: 'operatoire', couleur: '#8D1D2C', encre: 'var(--color-creme)', titre: 'Manuel opératoire', sous: 'Le pourquoi : les articles, partie par partie', illu: '../tablette/img/p/croissant.png' },
+    { cle: 'standards', couleur: '#222222', encre: 'var(--color-creme)', titre: 'Standards (SOP)', sous: 'Le comment : les gestes, étape par étape', illu: '../tablette/img/p/bread-1.png' },
+    { cle: 'checklists', couleur: '#78554B', encre: 'var(--color-creme)', titre: 'Checklists', sous: 'Le quand : ce qu’on contrôle, et à quel moment', illu: '../tablette/img/p/sweet-tart-small.png' },
     { cle: 'reseau', couleur: '#F2C9A0', encre: '#222222', titre: 'Manuel du réseau', sous: 'Le classeur : les domaines et les postes', illu: '../assets/img/newsletter/cake.png' },
     { cle: 'preouverture', couleur: '#EAE4DC', encre: '#222222', titre: 'Pré-ouverture', sous: 'Le compte à rebours : de J-90 à l’ouverture', illu: '../tablette/img/p/rolls.png' },
-    { cle: 'fiches', couleur: '#F5EFE4', encre: '#8D1D2C', titre: 'Fiches techniques', sous: 'Les recettes : une fiche par produit', illu: '../tablette/img/p/sandwiches.png' },
+    { cle: 'fiches', couleur: 'var(--color-creme)', encre: '#8D1D2C', titre: 'Fiches techniques', sous: 'Les recettes : une fiche par produit', illu: '../tablette/img/p/sandwiches.png' },
     // L'équipe IA (05/12/2026) : pas d'illustration de la marque, quatre portraits d'agents comme sur sa couverture au
     // catalogue (robotsIa : un agent sur trois de la rangée, aux humeurs 2, 1, 2, 3), lus là où le dashboard lit ses agents.
     { cle: 'equipe-ia', couleur: '#F2C9A0', encre: '#8D1D2C', titre: 'L’équipe IA', sous: 'Qui fait quoi : ce que chaque agent mesure, propose et fait',

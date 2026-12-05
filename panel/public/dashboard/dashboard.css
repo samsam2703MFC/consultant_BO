@@ -2733,9 +2733,14 @@ body.pm-emb .pm-ok{flex-wrap:wrap}
 .tj-g-txt p{margin:0 0 6px;font-size:12px;line-height:1.5;color:var(--color-text-muted)}
 .tj-code{display:inline-block;font-size:11px;color:#fff;border-radius:6px;padding:3px 8px;font-variant-numeric:tabular-nums;letter-spacing:.03em;white-space:nowrap}
 .tj-filtres{margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap}
-.tj-f{border:1px solid transparent;border-radius:6px;padding:3px 10px;font:400 11px var(--font-ui);cursor:pointer;background:var(--color-background-secondary);color:var(--muted-2)}
-.tj-f.ko{background:var(--stop-soft);color:var(--stop)}.tj-f.wa{background:var(--prize-soft);color:var(--prize-ink)}.tj-f.ok{background:rgba(63,122,82,.12);color:var(--green)}
-.tj-f.on{border-color:currentColor;font-weight:400}
+/* Les filtres des checklists du jour (05/12/2026, décision 27 de l'audit complet, variante A) : blancs, bordés de --line,
+   sans fond d'état ; l'état par un point de 8 px (aucun pour « Toutes » et « À venir ») ; le choisi en liseré bordeaux,
+   comme .filter.is-on. Le markup ne change pas (dashboard.js, `filtre`). `.tj-f.mu` : sans lui, le `.mu` d'une feuille
+   chargée après (bundles.css) remet « Toutes » et « À venir » en --muted. */
+.tj-f,.tj-f.mu{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:3px 10px;font:400 11px var(--font-ui);cursor:pointer;background:#fff;color:var(--muted-2)}
+.tj-f.ko::before,.tj-f.wa::before,.tj-f.ok::before{content:'';width:8px;height:8px;border-radius:50%;flex:none}
+.tj-f.ko::before{background:var(--stop)}.tj-f.wa::before{background:var(--prize)}.tj-f.ok::before{background:var(--green)}
+.tj-f.on{background:rgba(141,29,44,.05);border-color:var(--accent);color:var(--accent)}
 .tj-cl{border-bottom:1px solid var(--color-border-tertiary)}
 .tj-cl:last-child{border-bottom:none}
 .tj-h{display:grid;grid-template-columns:76px minmax(0,1fr) minmax(200px,300px) 112px 64px;gap:14px;align-items:center;padding:10px 16px;cursor:pointer}

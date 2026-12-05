@@ -376,6 +376,19 @@ verifie('D6 : un retard en --stop, un manque en --prize-ink', str_contains($css,
 verifie('A8 : le moment « à venir » d’une checklist à l’heure de Bruxelles', str_contains($djs, 'const mNow = opMaintenant(), hNow = mNow == null ? null : opHM(mNow);'));
 verifie('A9 : un filtre « À venir »', str_contains($djs, "filtre('avenir', 'À venir ' + n.avenir, 'mu')"));
 verifie('D7 : les rangs du réseau sans étiquette pleine', !preg_match('/\.rg(\.(top|bas|mu))?\{[^}]*background/', $dcss));
+// Décision 27 de l'audit complet (05/12/2026), variante A : les filtres des checklists du jour sont blancs, l'état y est un
+// point de 8 px, le choisi prend le liseré bordeaux ; le markup (`filtre`, dashboard.js) ne change pas.
+preg_match_all('/(?<=[}\n])(\.tj-f(?:\.(?:ko|wa|ok|mu))?(?:,\.tj-f(?:\.(?:ko|wa|ok|mu))?)*)\{([^}]*)\}/', $dcss, $tjf);
+verifie('27 : les filtres des Tâches sans fond d’état : blancs, bordés de --line, le texte en --muted-2 (« Toutes » et « À venir » aussi)',
+    $tjf[1] === ['.tj-f,.tj-f.mu'] && str_contains($tjf[2][0], 'background:#fff') && str_contains($tjf[2][0], 'border:1px solid var(--line)') && str_contains($tjf[2][0], 'color:var(--muted-2)')
+    && !preg_match('/\.tj-f[^{]*\{[^}]*(--stop-soft|--prize-soft|rgba\(63,122,82)/', $dcss), json_encode($tjf[1]));
+verifie('27 : l’état par un point de 8 px (--stop, --prize, --green), aucun pour « Toutes » et « À venir »',
+    str_contains($dcss, ".tj-f.ko::before,.tj-f.wa::before,.tj-f.ok::before{content:'';width:8px;height:8px;border-radius:50%;flex:none}")
+    && str_contains($dcss, '.tj-f.ko::before{background:var(--stop)}.tj-f.wa::before{background:var(--prize)}.tj-f.ok::before{background:var(--green)}')
+    && !str_contains($dcss, '.tj-f.mu::before') && !str_contains($dcss, '.tj-f::before'));
+verifie('27 : le filtre choisi en liseré bordeaux sur fond à peine teinté, jamais en blanc sur aplat',
+    str_contains($dcss, '.tj-f.on{background:rgba(141,29,44,.05);border-color:var(--accent);color:var(--accent)}') && !preg_match('/\.tj-f\.on[^{]*\{[^}]*color:\s*#fff/', $dcss));
+verifie('27 : le markup des filtres ne change pas', str_contains($djs, 'const filtre = (v, lib, cls) => `<button type="button" class="tj-f ${cls}${S.tjF === v ? \' on\' : \'\'}" data-tjf="${v}">${lib}</button>`;'));
 
 echo "L'écran (lecture du code de personnel.js : 05/12/2026, audit complet, part 2)\n";
 $js = (string) file_get_contents(__DIR__ . '/../public/dashboard/personnel.js');
