@@ -40,10 +40,15 @@ declare(strict_types=1);
  * une autre. Une recette du plan qui porte « quantite » reçoit la sous-recette pour ce poids (ou voit son poids corrigé) ;
  * « etapes » : false lui laisse ses propres étapes.
  *
- * Remplacer un prix (04/12/2026, Sam : le Callebaut 811) : une ligne du plan nommée par son numéro et marquée
- * « remplacer_prix » prend le prix donné au lancement, même par-dessus un prix : la route centrale des matières OPEN
+ * Remplacer un prix (04/12/2026, Sam : le Callebaut 811) : une ligne du plan marquée « remplacer_prix » donne à sa
+ * matière (celle de son numéro, de ses mots ou du « choix ») le prix donné au lancement, même par-dessus un prix : la route centrale des matières OPEN
  * (PATCH /admin/open-material-prices/{id}), puis, si la relecture ne le montre pas, le prix de référence de la fiche
  * (PATCH /materials/{id}) et le prix des magasins qui s'en écartent (POST /materials/{id}/manual-price).
+ *
+ * Poser des allergènes (05/12/2026, Sam : lait et soja sur le Callebaut 811) : une ligne nommée par son numéro qui
+ * porte « allergenes » les reçoit EN PLUS de ceux que la matière a déjà (PATCH /materials/{id}, la liste entière : le
+ * contrat la remplace) ; ceux qu'elle a sont lus dans le coût de la sous-recette, où ils sont relus ensuite. Un
+ * allergène lu que GET /allergens ne connaît pas arrête l'écriture : aucun n'est jamais retiré.
  *
  * Sortie : 0 tout bon ; 1 une matière à choisir, un prix manquant, un refus ou une relecture différente ; 2 rien de lu
  * (compte, plan, champ illisible).
@@ -445,6 +450,48 @@ function asrPrixDansCout(mixed $cout, int $idMatiere): ?float
     return null;
 }
 
+/** Les allergènes (codes) qu'un coût lu donne à une matière ; null s'il ne porte pas la matière ou ne les dit pas. */
+function asrAllergenesDansCout(mixed $cout, int $idMatiere): ?array
+{
+    foreach ((array) (is_array($cout) ? ($cout['elements'] ?? []) : []) as $e) {
+        if (!is_array($e) || (int) ($e['material_id'] ?? $e['ingredient_id'] ?? 0) !== $idMatiere) { continue; }
+        if (!is_array($e['allergens'] ?? null)) { return null; }
+        $codes = [];
+        foreach ($e['allergens'] as $a) {
+            $c = is_array($a) ? ($a['code'] ?? $a['name'] ?? null) : $a;
+            if (!is_string($c) || trim($c) === '') { return null; }
+            $codes[] = trim($c);
+        }
+        return $codes;
+    }
+    return null;
+}
+
+/**
+ * Les allergènes à poser sur une matière : ceux qu'elle a (codes lus), plus ceux demandés (un code, ou plusieurs
+ * écritures du même). Rend {ids (la liste entière à envoyer), manquants (les demandés qu'elle n'a pas, en codes de
+ * TF Buddy), deja, erreur}. Fonction pure : un code inconnu, lu ou demandé, arrête tout — aucun n'est retiré.
+ */
+function asrAllergenesAPoser(array $demandes, array $codesLus, array $carte): array
+{
+    $rien = static fn (string $e) => ['ids' => [], 'manquants' => [], 'deja' => false, 'erreur' => $e];
+    $noms = array_flip($carte);   // un numéro → un code comparable (le dernier écrit : le code ou le nom)
+    $ids = [];
+    foreach ($codesLus as $c) {
+        $id = $carte[asrNorm((string) $c)] ?? null;
+        if ($id === null) { return $rien('l\'allergène « ' . $c . ' » que la matière porte n\'est pas dans la liste de TF Buddy : rien n\'est écrit, pour ne pas le retirer'); }
+        $ids[$id] = true;
+    }
+    $manquants = [];
+    foreach ($demandes as $codes) {
+        $id = null;
+        foreach ((array) $codes as $code) { $id ??= $carte[asrNorm((string) $code)] ?? null; }
+        if ($id === null) { return $rien('l\'allergène « ' . implode(' / ', (array) $codes) . ' » n\'existe pas dans TF Buddy (connus : ' . implode(', ', array_keys($carte)) . ')'); }
+        if (!isset($ids[$id])) { $manquants[$id] = (string) ($noms[$id] ?? $id); $ids[$id] = true; }
+    }
+    return ['ids' => array_keys($ids), 'manquants' => array_values($manquants), 'deja' => $manquants === [], 'erreur' => null];
+}
+
 /** Les corps des trois écritures d'un prix remplacé : la route centrale, la fiche, les magasins. Fonction pure. */
 function asrPrixRemplacement(array $prix, array $magasins): array
 {
@@ -474,7 +521,14 @@ function asrPlanErreur(mixed $plan): ?string
         $cles[$cle] = true;
         if (!is_numeric($m['quantite'] ?? null) || (float) $m['quantite'] <= 0) { return 'matière « ' . $cle . ' » sans quantité'; }
         if (!is_int($m['id'] ?? null) && empty($m['cherche'])) { return 'matière « ' . $cle . ' » sans numéro ni mots à chercher'; }
-        if (!empty($m['remplacer_prix']) && !is_int($m['id'] ?? null)) { return 'matière « ' . $cle . ' » : « remplacer_prix » demande une matière nommée par son numéro'; }
+        if (array_key_exists('remplacer_prix', $m) && !is_bool($m['remplacer_prix'])) { return 'matière « ' . $cle . ' » : « remplacer_prix » est vrai ou faux'; }
+        if (array_key_exists('allergenes', $m)) {
+            if (!is_int($m['id'] ?? null) || !is_array($m['allergenes']) || $m['allergenes'] === []) { return 'matière « ' . $cle . ' » : « allergenes » demande une matière nommée par son numéro et une liste'; }
+            foreach ($m['allergenes'] as $a) {
+                if ($a === [] || $a === '') { return 'matière « ' . $cle . ' » : allergène illisible'; }
+                foreach ((array) $a as $x) { if (!is_string($x) || trim($x) === '') { return 'matière « ' . $cle . ' » : allergène illisible'; } }
+            }
+        }
         if (array_key_exists('creer', $m)) {
             $c = $m['creer'];
             if (!is_array($c) || trim((string) ($c['nom'] ?? '')) === '' || mb_strlen((string) $c['nom']) > 255 || !is_int($c['comme'] ?? null)) { return 'matière « ' . $cle . ' » : « creer » demande un nom et une matière modèle (comme)'; }
@@ -657,6 +711,19 @@ foreach ($trouvees as $cle => $l) {
 $rapport['a_creer'] = $aCreer;
 $rapport['a_prix'] = $aPrix;
 $rapport['a_remplacer'] = $aRemplacer;
+// Les allergènes à ajouter à une matière trouvée : calculés après la sous-recette, dont le coût dit ceux qu'elle a.
+$aAllergenes = [];
+foreach ($trouvees as $cle => $l) { if (is_array($parCle[$cle]['allergenes'] ?? null)) { $aAllergenes[$cle] = ['id' => $l['id'], 'libelle' => $l['libelle'], 'demandes' => $parCle[$cle]['allergenes']]; } }
+/** Ce qu'il faut poser sur une matière, d'après le coût de la sous-recette dans le premier magasin qui la montre. */
+$allergenesDe = static function (array $x) use (&$idSous, &$allergenes, $magasins): array {
+    $allergenes ??= asrAllergenes(ErpApi::get('/allergens'));
+    if ($allergenes === []) { return ['ids' => [], 'manquants' => [], 'deja' => false, 'erreur' => 'la liste des allergènes de TF Buddy est illisible']; }
+    foreach (array_keys($magasins()) as $sid) {
+        $lus = asrAllergenesDansCout(ErpApi::get('/shops/' . $sid . '/recipes/' . $idSous . '/cost'), (int) $x['id']);
+        if ($lus !== null) { return asrAllergenesAPoser($x['demandes'], $lus, $allergenes) + ['lus' => $lus]; }
+    }
+    return ['ids' => [], 'manquants' => [], 'deja' => false, 'erreur' => 'aucun coût de la sous-recette ne dit les allergènes de la matière n° ' . $x['id']];
+};
 
 // 2. La sous-recette, telle qu'elle est — ou, pour une sous-recette à créer, celle qui porterait déjà son nom.
 $champsLus = array_flip(['id', 'name', 'id_unit', 'yield_quantity', 'id_storage', 'id_category', 'materials', 'subrecipes', 'preparation_types', 'preparation_steps']);
@@ -715,6 +782,15 @@ if ($s['erreur'] !== null) { $dire('Rien n\'est écrit : ' . $s['erreur']); $rap
 $total = array_sum(array_column($s['corps']['materials'], 'quantity'));
 $dire('Après : « ' . $s['corps']['name'] . ' », rendement ' . $s['corps']['yield_quantity'] . ' g (matières : ' . $total . ' g), '
     . count($s['corps']['materials']) . ' matières' . ($aCreer !== [] ? ' dont ' . count($aCreer) . ' à créer' : '') . ', ' . count($s['corps']['preparation_steps']) . ' étapes');
+
+foreach ($aAllergenes as $cle => $x) {
+    $noms = implode(', ', array_map(static fn ($a) => (string) ((array) $a)[0], $x['demandes']));
+    if ($idSous <= 0) { $dire('  ⚑ ' . $x['libelle'] . ' : allergènes demandés sur la matière n° ' . $x['id'] . ' (' . $noms . '), comparés à ceux qu\'elle a une fois la sous-recette créée'); continue; }
+    $a = $allergenesDe($x);
+    if ($a['erreur'] !== null) { $dire('  ! ' . $x['libelle'] . ' : allergènes non touchés — ' . $a['erreur']); $sortie = 1; continue; }
+    $dire('  ⚑ ' . $x['libelle'] . ' : la matière n° ' . $x['id'] . ' porte ' . ($a['lus'] !== [] ? implode(', ', $a['lus']) : 'aucun allergène') . ' ; '
+        . ($a['deja'] ? 'ceux demandés y sont déjà' : 'à ajouter : ' . implode(', ', $a['manquants'])));
+}
 
 // 3. Les recettes de produit dont les étapes décrivent la sous-recette.
 $recettes = [];
@@ -851,6 +927,23 @@ foreach ($aRemplacer as $cle => $x) {
     if ($refBonne && $reste === []) { $dire('✓ prix de la matière n° ' . $mid . ' remplacé et relu : référence et ' . count($shops) . ' magasins (' . $voies . ')'); continue; }
     $dire('? prix de la matière n° ' . $mid . ' : ' . ($refBonne ? 'référence au prix donné' : 'la référence ne montre pas le prix donné')
         . ($reste !== [] ? ', magasins encore à un autre prix : ' . implode(', ', $reste) : '') . ' (' . $voies . ')');
+    $sortie = 1;
+}
+// Les allergènes à ajouter : la liste entière part (ceux qu'elle a, plus ceux demandés), puis le coût est relu.
+foreach ($aAllergenes as $cle => $x) {
+    $mid = (int) $x['id'];
+    $a = $allergenesDe($x);
+    $rapport['allergenes'][$cle] = ['id' => $mid, 'avant' => $a['lus'] ?? null, 'envoi' => $a['ids']];
+    if ($a['erreur'] !== null) { $dire('! allergènes de la matière n° ' . $mid . ' non touchés : ' . $a['erreur']); $sortie = 1; continue; }
+    if ($a['deja']) { $dire('= allergènes de la matière n° ' . $mid . ' : déjà en place (' . implode(', ', $a['lus']) . ')'); continue; }
+    $w = ErpApi::ecrire('PATCH', '/materials/' . $mid, ['allergens' => $a['ids']]);
+    if ($w['erreur'] !== null) { $dire('! allergènes de la matière n° ' . $mid . ' refusés : ' . $w['erreur']); $rapport['allergenes'][$cle]['refus'] = $w['erreur']; $sortie = 1; continue; }
+    usleep(300_000);
+    $b = $allergenesDe($x);
+    $rapport['allergenes'][$cle]['apres'] = $b['lus'] ?? null;
+    $garde = $b['erreur'] === null && array_diff(array_map('asrNorm', $a['lus']), array_map('asrNorm', $b['lus'])) === [];
+    if ($b['erreur'] === null && $b['deja'] && $garde) { $dire('✓ allergènes de la matière n° ' . $mid . ' posés et relus : ' . implode(', ', $b['lus'])); continue; }
+    $dire('? allergènes de la matière n° ' . $mid . ' : écrits, mais la relecture montre ' . (($b['lus'] ?? []) !== [] ? implode(', ', $b['lus']) : 'aucun allergène'));
     $sortie = 1;
 }
 foreach ($recettes as $x) {
