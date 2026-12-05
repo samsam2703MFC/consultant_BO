@@ -345,6 +345,22 @@ verifie('réseau : l’arrondi de l’écran par unité', rptEcartNul(0.004, 'am
 $GLOBALS['rep']['GET /panel/shops/3/insights?year=2026&month=10'] = [422, ['success' => false, 'error' => 'INSUFFICIENT_DATA']];
 $r = lit('reseau', ['mois' => '2026-10']);
 verifie('réseau : 422 → pas assez de données, sans erreur', ($r['ok'] ?? false) && $r['insuffisant'] === true && $r['mesures'] === [] && http_response_code() === 200, json_encode($r));
+// Le graphique d'une colonne d'Efficacité (Sam, 05/12/2026, « B, ok, a, oui ») : la moyenne du réseau mois par mois.
+$r = lit('reseau/mois', ['du' => '2026-10', 'au' => '2026-11']);
+// (tfaParallele : le compte du magasin d'abord, puis le cockpit pour un mois resté sans réponse, ici le 422.)
+verifie('réseau par mois : un insights par mois, lus de front', array_slice($GLOBALS['lus'], 0, 2) === ['/panel/shops/3/insights?year=2026&month=10', '/panel/shops/3/insights?year=2026&month=11']
+    && array_unique($GLOBALS['lus']) === array_slice($GLOBALS['lus'], 0, 2), json_encode($GLOBALS['lus']));
+verifie('réseau par mois : la moyenne seule, le nombre de magasins ; 422 → un trou (null)', ($r['ok'] ?? false) && $r['mois']['2026-10'] === null
+    && $r['mois']['2026-11']['magasins'] === 8 && $r['mois']['2026-11']['moyennes']['revenue'] === 69233.85 && $r['mois']['2026-11']['moyennes']['avg_ticket'] === 12.85, json_encode($r));
+$j = json_encode($r, JSON_UNESCAPED_UNICODE);
+verifie('réseau par mois : ni la valeur du magasin, ni le meilleur, ni le classement, ni un nom', !str_contains($j, 'Fictif') && !str_contains($j, 'ranking') && !str_contains($j, '68043') && !str_contains($j, '81651') && !str_contains($j, 'your_'));
+$r = lit('reseau/mois', ['du' => '2025-11', 'au' => '2026-11']);
+verifie('réseau par mois : treize mois → 400, rien lu', http_response_code() === 400 && $GLOBALS['lus'] === []);
+$r = lit('reseau/mois', ['du' => '2026-11', 'au' => '2026-10']);
+verifie('réseau par mois : du après au → 400', http_response_code() === 400 && $GLOBALS['lus'] === []);
+$r = lit('reseau/mois', ['du' => '2026-11', 'au' => $moisProchain]);
+verifie('réseau par mois : un mois à venir → 400', http_response_code() === 400 && $GLOBALS['lus'] === []);
+verifie('réseau par mois : rien gardé au cockpit', $GLOBALS['ecrits'] === []);
 $r = lit('reseau', ['mois' => $moisProchain]);
 verifie('réseau : mois à venir → 400, rien lu', http_response_code() === 400 && $GLOBALS['lus'] === []);
 $GLOBALS['jeton'] = null;
@@ -618,6 +634,13 @@ verifie('rapports : « CA annuel hors TVA » dans la valorisation (B9)', str_con
 verifie('efficacité : le webshop en mots (« retraits », les livraisons s’il y en a), plus « 3 · 0 » (05/12/2026)', str_contains($rjs, "pl(r, 'retrait', 'retraits')") && !str_contains($rjs, '${x.webRetrait.n} · ${x.webLivraison.n}'));
 verifie('efficacité : l’an dernier sans ventes masqué et dit ; « rien déclaré » ; « 1 client » (05/12/2026)', str_contains($rjs, 'à comparer.') && str_contains($rjs, "faible('rien déclaré')")
     && str_contains($rjs, "pl(x.b2bClients, 'client', 'clients')") && str_contains($rjs, '${n1 ? \'<th class="num">L’an dernier</th>\' : \'\'}'));
+
+$rjs = (string) file_get_contents(__DIR__ . '/../public/dashboard/rapports.js');
+verifie('efficacité : un en-tête ouvre le graphique de sa colonne, dans une fenêtre (variante B)', str_contains($rjs, 'data-act="graphe" data-v="${k}"') && str_contains($rjs, 'rpt-g-voile') && !str_contains($rjs, 'G_PAGE'));
+verifie('efficacité : les 12 mois complets, sans le mois en cours', str_contains($rjs, 'return [moisDecale(m0, -12), moisDecale(m0, -1)]'));
+verifie('efficacité : la moyenne du réseau en une lecture, un trou plutôt qu’un zéro', str_contains($rjs, "'/dashboard/rapports/reseau/mois'") && str_contains($rjs, 'if (v == null) { fin(); }'));
+verifie('efficacité : sans moyenne de TF Buddy, la courbe du magasin seule, et c’est dit', str_contains($rjs, 'TF Buddy ne donne pas de moyenne du réseau pour'));
+verifie('efficacité : le webshop, le montant d’abord, puis « retraits · livraisons » (Sam, 05/12/2026)', str_contains($rjs, 'const webDe = (r, l, ca) => r || l ? `${eur0(ca)}<span class="sub">'));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);
