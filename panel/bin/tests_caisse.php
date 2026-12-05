@@ -35,14 +35,14 @@ final class PanelApi
     public static function binaire(string $p): array { return [404, '', 'text/plain']; }
 }
 /** Le compte du magasin (tfb_magasin.php) : des réponses toutes faites par « méthode chemin » ; les envois, dans l'ordre. */
-$GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['suite'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = []; $GLOBALS['cockpit'] = [];
+$GLOBALS['jeton'] = 'j'; $GLOBALS['rep'] = []; $GLOBALS['suite'] = []; $GLOBALS['envois'] = []; $GLOBALS['corpsTest'] = []; $GLOBALS['cockpit'] = []; $GLOBALS['lus'] = [];
 $GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
 function tfbmJeton(): ?string { return $GLOBALS['jeton']; }
 function tfbmCharge(string $j): ?array { return $GLOBALS['charge']; }
 function tfbmAppel(string $m, string $p, ?array $b = null, int $t = 25): ?array
 {
     if ($GLOBALS['jeton'] === null) { return null; }
-    if ($m !== 'GET') { $GLOBALS['envois'][] = [$m . ' ' . $p, $b]; }
+    if ($m !== 'GET') { $GLOBALS['envois'][] = [$m . ' ' . $p, $b]; } else { $GLOBALS['lus'][] = $p; }
     $r = !empty($GLOBALS['suite'][$m . ' ' . $p]) ? array_shift($GLOBALS['suite'][$m . ' ' . $p])
         : ($GLOBALS['rep'][$m . ' ' . $p] ?? ($m === 'GET' ? [404, ['description' => 'NOT_FOUND_TEST']] : [200, ['success' => true]]));
     return ['code' => $r[0], 'corps' => $r[1], 'erreur' => null, 'compte' => 'magasin'];
@@ -443,6 +443,129 @@ JS);
         str_contains($r['tard'], 'Les ventes de novembre 2026 corrigées plus tard : <b>1</b>') && str_contains($r['tard'], 'data-act="c-tout"'));
     verifie('une intention « un jour » : le filtre de date remis à vide (pas de selon)', $r['jourLecture'] !== [] && !isset($r['jourLecture'][0]['selon'])
         && str_contains($r['jour'], 'Les corrections faites le 03/11/2026') && !str_contains($r['jour'], 'corrigées plus tard'), json_encode($r['jourLecture']));
+}
+
+// --- L'audit complet du 05/12/2026, part 4 (Caisse et Factures) ------------------------------------------------------
+echo "Audit complet du 05/12/2026, part 4\n";
+$GLOBALS['jeton'] = 'j';
+// B5 : `/panel/sales-anomalies` ne porte pas le magasin, TF Buddy prend celui du jeton. Le jeton d'un autre magasin : refusé
+// avant toute lecture (le Contrôle), pas de nombre (le rail).
+$GLOBALS['charge'] = ['sub' => 58, 'id_shop' => 4];
+$_GET = ['shop' => 3, 'du' => '2026-12-01', 'au' => '2026-12-03']; $GLOBALS['lus'] = []; http_response_code(200);
+$r = caiRoute('GET', '/dashboard/caisse/controle');
+verifie('B5 : le Contrôle avec le jeton d’un autre magasin : 403, rien n’est lu', http_response_code() === 403 && str_contains((string) ($r['error'] ?? ''), 'autre magasin')
+    && $GLOBALS['lus'] === [], json_encode([http_response_code(), $r, $GLOBALS['lus']], JSON_UNESCAPED_UNICODE));
+$_GET = ['shop' => 3]; $GLOBALS['lus'] = []; http_response_code(200);
+$r = caiRoute('GET', '/dashboard/caisse/compte');
+verifie('B5 : le rail avec le jeton d’un autre magasin : 200, pas de nombre, rien n’est lu', $r === ['ok' => true, 'aVerifier' => null] && http_response_code() === 200 && $GLOBALS['lus'] === [],
+    json_encode([http_response_code(), $r, $GLOBALS['lus']], JSON_UNESCAPED_UNICODE));
+$GLOBALS['charge'] = ['sub' => 57, 'id_shop' => 3];
+$GLOBALS['rep']['GET /panel/sales-anomalies?date_from=2026-12-01&date_to=2026-12-03'] = [200, ['data' => [$alerte]]];
+$_GET = ['shop' => 3, 'du' => '2026-12-01', 'au' => '2026-12-03']; http_response_code(200);
+$r = caiRoute('GET', '/dashboard/caisse/controle');
+verifie('B5 : le jeton du magasin : le Contrôle est lu', !empty($r['ok']) && count($r['paires']) === 1 && ($r['joursSansDetail'] ?? null) === 0, json_encode($r, JSON_UNESCAPED_UNICODE));
+// Le document du Contrôle (ep_caisse_document sort par exit) : le même refus, avant l'original et avant le composé.
+$src = (string) file_get_contents(__DIR__ . '/../src/caisse.php');
+$docSrc = substr($src, (int) strpos($src, 'function ep_caisse_document'), 9000);
+$pBon = strpos($docSrc, "tfaBonMagasin(\$shop, 'le Contrôle')"); $pOrig = strpos($docSrc, "dmOriginal('/panel/sales-anomalies/report.pdf"); $pComp = strpos($docSrc, '$R = ep_caisse_controle($shop);');
+verifie('B5 : le document du Contrôle refuse le jeton d’un autre magasin avant l’original et le composé', $pBon !== false && $pOrig !== false && $pComp !== false && $pBon < $pOrig && $pBon < $pComp);
+
+// B13 : 16 jours portent des paires ; les tickets des 14 plus récents sont lus, les 2 autres comptés.
+$al = [];
+for ($i = 0; $i < 16; $i++) { $al[] = array_merge($alerte, ['id' => 100 + $i, 'business_date' => date('Y-m-d', strtotime('2026-11-15 +' . $i . ' days'))]); }
+$GLOBALS['rep']['GET /panel/sales-anomalies?date_from=2026-11-10&date_to=2026-12-03'] = [200, ['data' => $al]];
+$_GET = ['shop' => 3, 'du' => '2026-11-10', 'au' => '2026-12-03']; $GLOBALS['lus'] = []; http_response_code(200);
+$r = caiRoute('GET', '/dashboard/caisse/controle');
+$jl = array_values(array_unique(array_filter(array_map(static fn ($p) => preg_match('#^/shops/3/transactions\?date=(\d{4}-\d{2}-\d{2})$#', $p, $x) ? $x[1] : null, $GLOBALS['lus']))));
+sort($jl);
+verifie('B13 : 16 jours de paires : les tickets des 14 plus récents lus (17 → 30/11), 2 jours comptés sans détail',
+    ($r['joursSansDetail'] ?? null) === 2 && count($r['paires'] ?? []) === 16 && $jl === array_map(static fn ($i) => date('Y-m-d', strtotime('2026-11-17 +' . $i . ' days')), range(0, 13)),
+    json_encode([$r['joursSansDetail'] ?? null, $jl]));
+$mc = dmMagasinDe(['name' => 'Atelier By Exemple - Gosselies', 'billing_name' => 'SRL Boulangerie Exemple', 'street' => 'rue de l’Exemple', 'street_num' => '12', 'zip' => '6041', 'city' => 'Gosselies']);
+$dc = caiDocControle($r, $mc);
+$tdc = html_entity_decode(strip_tags($dc['html']), ENT_QUOTES, 'UTF-8');
+verifie('B13 : le rapport du Contrôle le dit (« 2 jours plus anciens restent sans ce détail »)', str_contains($tdc, '2 jours plus anciens restent sans ce détail'), $tdc);
+verifie('D2 : la période du Contrôle « du 10/11/2026 au 03/12/2026 », sans « → »', str_contains($tdc, 'du 10/11/2026 au 03/12/2026') && !str_contains($dc['html'], '→')
+    && str_contains($dc['pied'], 'Contrôle du 10/11/2026 au 03/12/2026'), $dc['pied']);
+$dc1 = caiDocControle(['du' => '2026-12-03', 'au' => '2026-12-03', 'joursSansDetail' => 1] + $r, $mc);
+verifie('B13 : un seul jour sans détail, au singulier ; D2 : un jour seul, « du 03/12/2026 »', str_contains(html_entity_decode(strip_tags($dc1['html']), ENT_QUOTES, 'UTF-8'), '1 jour plus ancien reste sans ce détail')
+    && str_contains($dc1['pied'], 'Contrôle du 03/12/2026') && !str_contains($dc1['pied'], ' au '), $dc1['pied']);
+
+// B12 : au-delà de 5 pages de 100 (ou une page illisible), la liste des corrections s'arrête et le dit.
+$pageCor = static function (int $p, int $tp): array {
+    return [200, ['data' => ['items' => [['id' => 500 + $p, 'correction_number' => 'COR-' . $p, 'status' => 'SETTLED', 'created_at' => '2026-11-0' . $p . ' 10:00:00', 'gross_delta' => -1]],
+        'pagination' => ['total_pages' => $tp]]]];
+};
+$cheminCor = static fn (int $p): string => 'GET /shops/3/sales-corrections?' . http_build_query(['created_from' => '2026-11-01', 'created_to' => '2026-11-30', 'per_page' => 100, 'page' => $p]);
+for ($p = 1; $p <= 6; $p++) { $GLOBALS['rep'][$cheminCor($p)] = $pageCor($p, 7); }
+$_GET = ['shop' => 3, 'mois' => '2026-11']; http_response_code(200);
+$r = caiRoute('GET', '/dashboard/caisse/corrections');
+verifie('B12 : 7 pages, 5 lues : `tronque`', ($r['tronque'] ?? null) === true && count($r['corrections']) === 5, json_encode([$r['tronque'] ?? null, count($r['corrections'] ?? [])]));
+for ($p = 1; $p <= 6; $p++) { $GLOBALS['rep'][$cheminCor($p)] = $pageCor($p, 2); }
+$r = caiRoute('GET', '/dashboard/caisse/corrections');
+verifie('B12 : 2 pages, toutes lues : pas `tronque`', ($r['tronque'] ?? null) === false && count($r['corrections']) === 2);
+$GLOBALS['rep'][$cheminCor(2)] = [500, null];
+for ($p = 3; $p <= 6; $p++) { $GLOBALS['rep'][$cheminCor($p)] = $pageCor($p, 7); }
+$GLOBALS['rep'][$cheminCor(1)] = $pageCor(1, 7);
+$r = caiRoute('GET', '/dashboard/caisse/corrections');
+verifie('B12 : la page 2 illisible : `tronque`, la page 1 gardée', ($r['tronque'] ?? null) === true && count($r['corrections']) === 1);
+for ($p = 1; $p <= 6; $p++) { unset($GLOBALS['rep'][$cheminCor($p)]); }
+
+// B6, A2 : le document d'un ticket facturé (ep_caisse_document sort par exit : lu dans le source).
+verifie('B6 : la facture d’un ticket de Caisse lit ses tickets (/invoices/{id}/transactions) et les passe au composé',
+    preg_match("#achLire\('/invoices/' \. \\\$fac \. '/transactions', 20\);\s*\\\$doc = facDocFacture\(\\\$f, dmMagasin\(\\\$shop\), 'fr', achListe\(\\\$dT\)\);#", $docSrc) === 1);
+verifie('A2 : les originaux de la Caisse (facture, correction, Contrôle) suffixés « _TF-Buddy »', substr_count($docSrc, "\$nom . '_TF-Buddy'") === 4);
+
+// L'écran (caisse.js) : B2 (la recherche d'un n°), B3 (le rendu après le geste), B7 (le titre « Facture »), B12, B13, A1, A3.
+$jsC = (string) file_get_contents(__DIR__ . '/../public/dashboard/caisse.js');
+verifie('B3 : cq et coff attendent la fin du geste (rendreApres)', preg_match("/case 'cq': if \(change[^\n]*rendreApres\(\); \} \} break;/", $jsC) === 1
+    && preg_match("/case 'coff': if \(change\)[^\n]*rendreApres\(\); \} break;/", $jsC) === 1 && str_contains($jsC, "st.el.addEventListener('pointerdown', () => { appui = true; }, true);"));
+verifie('B7 : l’aperçu d’un ticket facturé s’intitule « Facture »', preg_match("/case 'recu':[^\n]*pdf\(\{ type: 'recu', id \}, t && t\.facturee \? 'Facture' : null\)/", $jsC) === 1
+    && str_contains($jsC, "titre: titre ||"));
+verifie('B12, B13 : l’écran dit la liste incomplète et les jours sans détail', str_contains($jsC, 'D.tronque') && str_contains($jsC, 'Liste incomplète') && str_contains($jsC, 'D.joursSansDetail'));
+verifie('A1 : Échap ferme la fenêtre ouverte (pas pendant l’envoi, pas sous la visionneuse)', str_contains($jsC, "document.addEventListener('keydown', clavier)")
+    && preg_match("/function clavier\(ev\) \{\s*if \(ev\.key !== 'Escape'[^\n]*st\.mo\.busy[^\n]*getElementById\('db-doc'\)/", $jsC) === 1);
+verifie('A3 : sans le compte du magasin, le bouton de la fenêtre est désactivé', preg_match('/const pied = [^\n]*magasinConnecte\(\)/', $jsC) === 1);
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+if ($node !== '') {
+    $extrait = static function (string $src, string $debut, string $fin): string { $a = strpos($src, $debut); $b = $a === false ? false : strpos($src, $fin, $a); return $a === false || $b === false ? '' : substr($src, $a, $b - $a + strlen($fin)); };
+    $norm = $extrait($jsC, 'const norm = ', ";\n");
+    $trouve = $extrait($jsC, 'function trouveTicket(t) {', "\n  }\n");
+    $geste = $extrait($jsC, 'let appui = false', "setTimeout(rendreAttendu, 0); } };\n");
+    $h0 = tempnam(sys_get_temp_dir(), 'caip4'); $h = $h0 . '.cjs';
+    file_put_contents($h, <<<'JS'
+const vm = require('vm'), [norm, trouve, geste] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const T = [
+  { n: 12, cle: '3202612050000412', total: 4.1, client: null, remarque: '' },
+  { n: 3, cle: '3202612050000403', total: 12, client: null, remarque: '' },
+  { n: 7, cle: '3202612050479270', total: 9.4, client: null, remarque: '' },
+  { n: 5, cle: '3202612050000405', total: 6, client: { nom: 'Bureau 12' }, remarque: '' },
+];
+const ctx = { st: { q: '' }, out: {} };
+vm.runInNewContext(norm + '\n' + trouve + '\nthis.cherche = q => { st.q = q; return T.filter(trouveTicket).map(t => t.n); };', Object.assign(ctx, { T }));
+const o = { n12: ctx.cherche('n° 12'), nu12: ctx.cherche('N°12'), x12: ctx.cherche('12'), fin: ctx.cherche('479270'), cle: ctx.cherche('3202612050479270'), court: ctx.cherche('9270') };
+// B3 : un « change » pendant un clic (bouton enfoncé) ne redessine qu'au relâchement ; sans clic, au tour suivant.
+const g = { rendus: 0, setTimeout };
+vm.runInNewContext('function rendre() { rendus++; }\n' + geste + '\nthis.appuyer = () => { appui = true; }; this.rendreApres = rendreApres; this.relache = relache;', g);
+g.appuyer(); g.rendreApres();
+setTimeout(() => {
+  o.pendant = g.rendus; g.relache();
+  setTimeout(() => {
+    o.apres = g.rendus; g.rendreApres(); o.sync = g.rendus;
+    setTimeout(() => { o.libre = g.rendus; process.stdout.write(JSON.stringify(o)); }, 10);
+  }, 10);
+}, 10);
+JS);
+    $e = $h . '.json'; file_put_contents($e, json_encode([$norm, $trouve, $geste]));
+    $r = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($h) . ' < ' . escapeshellarg($e) . ' 2>&1'), true);
+    @unlink($h0); @unlink($h); @unlink($e);
+    verifie('le harnais part 4 a tourné (les extraits de caisse.js trouvés)', is_array($r) && $norm !== '' && $trouve !== '' && $geste !== '', is_array($r) ? '' : 'node n’a pas rendu de JSON');
+    $r = is_array($r) ? $r : [];
+    verifie('B2 : « n° 12 » et « N°12 » : le ticket n° 12 seul', ($r['n12'] ?? null) === [12] && ($r['nu12'] ?? null) === [12], json_encode($r));
+    verifie('B2 : « 12 » : le n°, le montant, le client ; pas la clé qui contient « 12 » (la date du jour)', ($r['x12'] ?? null) === [12, 3, 5], json_encode($r['x12'] ?? null));
+    verifie('B2 : la clé entière, ou sa fin à partir de 6 chiffres ; « 9270 » ne la trouve plus', ($r['fin'] ?? null) === [7] && ($r['cle'] ?? null) === [7] && ($r['court'] ?? null) === [], json_encode($r));
+    verifie('B3 : pendant le clic, rien n’est redessiné ; au relâchement, une fois ; sans clic, au tour suivant',
+        ($r['pendant'] ?? null) === 0 && ($r['apres'] ?? null) === 1 && ($r['sync'] ?? null) === 1 && ($r['libre'] ?? null) === 2, json_encode($r));
 }
 
 ob_end_flush();

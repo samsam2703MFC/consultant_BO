@@ -1438,7 +1438,7 @@ function achDocDemande(array $o, array $inventaire, array $m): ?array
     $statuts = ['PENDING' => 'en attente', 'REALISED' => 'commandée', 'REJECTED' => 'refusée', 'CANCELLED' => 'annulée'];
     $fin = $dm['debut'] !== '' && $dm['jours'] > 0 ? date('Y-m-d', strtotime($dm['debut'] . ' +' . ($dm['jours'] - 1) . ' days')) : '';
     $corps = dmRefs([['Demande', 'n° ' . $dm['id']], ['Faite le', dmDate(substr($dm['le'], 0, 10))], ['Par', $dm['par']],
-            ['Période', $dm['debut'] !== '' ? dmDate($dm['debut']) . ($fin !== '' ? ' → ' . dmDate($fin) : '') : ''], ['État', $statuts[$dm['statut']] ?? mb_strtolower($dm['statut'])]])
+            ['Période', $dm['debut'] !== '' ? ($fin !== '' ? 'du ' : '') . dmDate($dm['debut']) . ($fin !== '' ? ' au ' . dmDate($fin) : '') : ''], /* « au » : Gotham n'a pas « → » (05/12/2026, audit complet, part 4, D2) */ ['État', $statuts[$dm['statut']] ?? mb_strtolower($dm['statut'])]])
         . dmTuiles([['Matières', (string) array_sum(array_map('count', $P))], ['Ventes prévues', $dm['ventes'] > 0 ? (string) $dm['ventes'] : ''],
             ['Valeur estimée', $dm['valeur'] !== null ? dmEur($dm['valeur']) : '', null, 'HT']])
         . dmTable([['Matière', '', null], ['En stock', 'num', 24], ['À commander', 'num', 26], ['Unité', '', 18]], $R)

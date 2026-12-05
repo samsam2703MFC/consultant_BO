@@ -50,6 +50,8 @@
   const fDA = s => s ? fD(s) + '/' + String(s).slice(0, 4) : '—';
   const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const fM = m => /^\d{4}-\d{2}$/.test(m || '') ? MOIS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4) : (/^\d{4}$/.test(m || '') ? 'l’année ' + m : '—');
+  /** « de novembre 2026 », « d’octobre 2026 » (05/12/2026, audit complet, part 4 : l'élision, règle de Sam). */
+  const deM = m => { const t = fM(m); return (/^[aeiouéèêâ]/i.test(t) ? 'd’' : 'de ') + t; };
   const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const AUJ = () => ymd(new Date());
   /** Le mois d'avant (AAAA-MM) : celui dont le comptable attend le récapitulatif. */
@@ -125,7 +127,7 @@
       return Promise.all([R.impayees(c.id, force).then(D => { if (st.relancer && st.client === c && D && D.ok) { st.relancer = false; ouvrirRelance(c.id, c.nom, null, false); } }), st.ouvert ? R.facture(st.ouvert, force) : null]);
     }
     if (st.onglet === 'emises' && st.emVue === 'impayes' && !st.avoir) { return R.impClients(force); }
-    if (st.onglet === 'emises') { return st.avoir ? R.avoir(st.avoir.id, force) : Promise.all([R.emises(periode(), force), st.ouvert ? R.facture(st.ouvert, force) : null]); }
+    if (st.onglet === 'emises') { return st.avoir ? R.avoir(st.avoir.id, force) : Promise.all([R.emises(periode(), force), st.ouvert ? R.facture(st.ouvert, force) : null, st.ouvert ? R.peppol('', force) : null]); }
     if (st.onglet === 'documents') { return R.emises(st.dMois, force); }
     if (st.onglet === 'peppol') { return R.emises(st.pAnnee, force).then(D => (D && D.ok ? R.peppol(idsPeppol(D), force) : null)); }
     return Promise.resolve();
@@ -219,7 +221,9 @@
     const lignes = D.clients.map(c => `<tr class="fac-cl${String(c.id) === String(a.client) ? ' cai-ouv' : ''}" data-act="client" data-id="${c.id}"><td>${esc(c.nom)}<span class="sub">${esc([c.tva, c.ville].filter(Boolean).join(' · ') || 'sans TVA')}</span></td>
       <td class="num">${c.tickets == null ? '—' : c.tickets}</td><td class="num">${fE(c.montant)}</td><td>${c.depuis ? fD(c.depuis) : '—'}</td></tr>`).join('');
     const gauche = carte(`<table><thead><tr><th>Client</th><th class="num">Tickets</th><th class="num">Montant</th><th>Depuis</th></tr></thead><tbody>${lignes}</tbody></table>`);
-    return tete('') + res + `<div class="fac-2"><div>${gauche}</div><div class="cai-col">${panneauClient(type)}</div></div>`;
+    // A4 (05/12/2026, audit complet, part 4) : la liste s'arrête à 60 clients, et le dit.
+    const coupe = D.tronque ? `<p class="cai-aide cai-att">Les 60 premiers clients par ordre alphabétique seulement : les suivants n’apparaissent pas ici.</p>` : '';
+    return tete('') + res + coupe + `<div class="fac-2"><div>${gauche}</div><div class="cai-col">${panneauClient(type)}</div></div>`;
   }
   function panneauClient(type) {
     const diff = type === 'differe', a = st.att[type];
@@ -244,7 +248,7 @@
     const hors = pris.filter(t => t.jour && t.jour.slice(0, 7) !== date.slice(0, 7));
     const tete2 = `<div class="cai-barre fac-tete"><span class="cai-titre2">${esc(c.nom)}</span><span class="cai-aide">${esc([c.tva, c.ville].filter(Boolean).join(' · '))}${diff ? ` · délai du client : ${c.delai ? c.delai + ' jours' : 'non fixé (14 jours)'}${c.remisePerso ? ' · remise personnelle ' + nf(c.remisePerso, 1) + ' %' : ''}` : ''}${c.peppol ? ' · reçoit par Peppol' : ''}</span></div>`;
     const table = carte(`<table><thead><tr><th class="fac-c"><input type="checkbox" data-champ="tous"${tous ? ' checked' : ''} aria-label="Tout cocher"></th><th>Ticket</th><th class="num">Montant</th>${diff ? '<th>Bon de commande</th>' : ''}<th></th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
-    const conf = hors.length ? `<label class="cai-case cai-att fac-conf"><input type="checkbox" data-champ="conf"${a.conf ? ' checked' : ''}> ${hors.length} ${pl(hors.length, 'ticket n’est pas', 'tickets ne sont pas')} de ${esc(fM(date.slice(0, 7)))} : je ${pl(hors.length, 'le', 'les')} mets dans cette facture</label>` : '';
+    const conf = hors.length ? `<label class="cai-case cai-att fac-conf"><input type="checkbox" data-champ="conf"${a.conf ? ' checked' : ''}> ${hors.length} ${pl(hors.length, 'ticket n’est pas', 'tickets ne sont pas')} ${esc(deM(date.slice(0, 7)))} : je ${pl(hors.length, 'le', 'les')} mets dans cette facture</label>` : '';
     const pret2 = pris.length > 0 && (!hors.length || a.conf) && magasinConnecte();
     const form = `<section class="card cai-form fac-form">
       <div class="fac-champs"><label class="field cai-champ">Date de la facture <input type="date" class="cai-date" data-champ="date" value="${esc(date)}" max="${AUJ()}"></label>
@@ -345,15 +349,20 @@
       <td class="cai-act"><button type="button" class="linklike" data-act="fdet" data-id="${f.id}">${o ? 'fermer' : 'détail'}</button><button type="button" class="linklike" data-act="fpdf" data-id="${f.id}">PDF</button></td></tr>`;
     return l + (o ? `<tr class="cai-det"><td colspan="9">${detailFacture(f)}</td></tr>` : '');
   }
+  /** (05/12/2026, audit complet, part 4, A5) L'inscription Peppol du magasin, si elle est lue (onglet Peppol, ou le détail d'une facture) ; null sinon. */
+  const magasinPeppol = () => { const k = Object.keys(st.D).find(x => /^pp\|/.test(x) && st.D[x] && st.D[x].ok && st.D[x].magasinPeppol && st.D[x].magasinPeppol.lu); return k ? st.D[k].magasinPeppol : null; };
   function detailFacture(f) {
     const [D, vide] = pret('fa|' + f.id, 'le détail de la facture');
     if (!D) { return vide; }
     const g = D.facture, E = D.entreprise, fiche = { id: g.client.id, nom: g.client.nom };
+    const MP = g.b2b ? magasinPeppol() : null, pasInscrit = !!(MP && !MP.actif);   // A5
     // Remise ou en cours d'envoi par Peppol : le destinataire et la référence ne changent plus.
     const fige = g.peppol === 'envoyee' || g.peppol === 'encours';
-    const lignes = D.lignes.map(l => `<tr><td>${esc(l.nom)}</td><td class="num">${fE(l.pu)}</td><td class="num">${l.avant != null && Math.abs(l.avant - l.q) > 1e-9 ? `<span class="cai-faible">${fQ(l.avant)} →</span> ` : ''}${fQ(l.q)}</td><td class="num">${l.tva} %</td><td class="num">${fE(l.total)}</td></tr>`).join('');
+    // (05/12/2026, audit complet, part 4, B4) La remise de chaque ligne (prix × quantité − total) : la ligne retombe à l'œil.
+    const remise = l => Math.round((l.pu * l.q - l.total) * 100) / 100;
+    const lignes = D.lignes.map(l => `<tr><td>${esc(l.nom)}</td><td class="num">${fE(l.pu)}</td><td class="num">${l.avant != null && Math.abs(l.avant - l.q) > 1e-9 ? `<span class="cai-faible">${fQ(l.avant)} →</span> ` : ''}${fQ(l.q)}</td><td class="num">${remise(l) > 0.004 ? '− ' + fE(remise(l)) : '<span class="cai-faible">—</span>'}</td><td class="num">${l.tva} %</td><td class="num">${fE(l.total)}</td></tr>`).join('');
     const tk = D.tickets.length ? `<p class="cai-aide">${D.tickets.length} ${pl(D.tickets.length, 'ticket', 'tickets')} : ${D.tickets.map(t => `${fD(t.jour)} ${esc(t.h)} (${fE(t.total)})${t.remarque ? ` « ${esc(t.remarque)} »` : ''} <button type="button" class="linklike" data-act="tkrem" data-id="${t.id}" data-f="${g.id}">remarque</button>`).join(', ')}.</p>` : '';
-    const peppolNote = c => g.b2b && (c.peppol === 'non' || c.peppol === 'erreur') ? ` <button type="button" class="linklike" data-act="npeppol" data-id="${c.id}" data-f="${g.id}"${st.busy ? ' disabled' : ''}>${c.peppol === 'erreur' ? 'renvoyer' : 'envoyer'} par Peppol</button>`
+    const peppolNote = c => g.b2b && !pasInscrit && (c.peppol === 'non' || c.peppol === 'erreur') ? ` <button type="button" class="linklike" data-act="npeppol" data-id="${c.id}" data-f="${g.id}"${st.busy ? ' disabled' : ''}>${c.peppol === 'erreur' ? 'renvoyer' : 'envoyer'} par Peppol</button>`
       : g.b2b && c.peppol === 'envoyee' ? ` <button type="button" class="linklike cai-faible" data-act="prenvoi" data-id="${g.id}" data-c="${c.id}" data-n="${esc(c.numero)}"${st.busy ? ' disabled' : ''}>renvoyer par Peppol…</button>` : '';
     const notes = g.corrections.length ? `<table class="cai-mini fac-notes"><thead><tr><th>Note de crédit</th><th>Date</th><th class="num">Montant</th><th>Peppol</th><th></th></tr></thead><tbody>${g.corrections.map(c => `<tr><td>${esc(c.numero)}</td><td>${fD(c.date)}</td><td class="num cai-bleu">${fE(c.montant)}</td><td>${g.b2b ? etatPeppol(c.peppol, c.peppolErreur, c.peppolFiche ? fiche : null) : '—'}</td>
       <td class="num"><button type="button" class="linklike" data-act="npdf" data-id="${c.id}" data-f="${g.id}">PDF</button>${peppolNote(c)}</td></tr>`).join('')}</tbody></table>` : '';
@@ -365,16 +374,17 @@
     // un avertissement discret seulement (04/12/2026 : TF Buddy envoie quand même, il cherche l'entreprise par sa TVA).
     const pep = !g.b2b ? '' : g.peppol === 'encours' ? '<span class="cai-faible">Peppol : en cours d’envoi, l’état se relit dans un instant.</span>'
       : g.peppol !== 'envoyee' && E && E.manques && E.manques.length ? `<span class="cai-ko">Peppol : ${esc(E.texte)}.</span>${lienFiche}`
+      : pasInscrit && g.peppol !== 'envoyee' ? '<span class="cai-att">Peppol : le magasin n’est pas inscrit, rien ne peut partir avant son inscription.</span>'
       : g.peppolErreur ? `<span class="cai-ko">Peppol : ${esc(g.peppolErreur)}</span>${g.peppolFiche ? lienFiche : ''}`
       : g.peppol !== 'envoyee' && E && E.avertissement ? `<span class="cai-faible">${esc(E.avertissement)}.</span>` : '';
     const blocs = [`Destinataire : ${dest || '<span class="cai-ko">vide</span>'}${lien('dest', 'corriger')}`,
       `Référence : ${g.reference ? esc(g.reference) : '<span class="cai-faible">aucune</span>'}${lien('ref', g.reference ? 'changer' : 'ajouter')}`, pep].filter(Boolean).map(x => `<span class="cai-aide">${x}</span>`).join('');
     const infos = [g.ht != null ? 'HT ' + fE(g.ht) + ' · TVA ' + fE(g.tva) : '', g.emailLe ? 'envoyée par e-mail le ' + fD(g.emailLe) : ''].filter(Boolean).join(' · ');
     const btn = (act, lib, cls) => `<button type="button" class="btn btn--sm ${cls || ''}" data-act="${act}" data-id="${g.id}"${st.busy ? ' disabled' : ''}>${lib}</button>`;
-    return `<table class="cai-mini"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th class="num">Qté</th><th class="num">TVA</th><th class="num">Total</th></tr></thead><tbody>${lignes}</tbody></table>${notes}
+    return `<table class="cai-mini"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th class="num">Qté</th><th class="num">Remise</th><th class="num">TVA</th><th class="num">Total</th></tr></thead><tbody>${lignes}</tbody></table>${notes}
       <div class="fac-dest">${blocs}</div>
       <div class="cai-fin cai-sous"><span class="cai-aide">${infos}</span>${tk}</div>
-      <div class="cai-fin cai-sous"><span class="cai-btns">${!g.payee && !g.credite ? btn('relancer', 'Relancer le client', 'btn--ghost') : ''}${btn('femail', g.emailLe ? 'Renvoyer par e-mail' : 'Envoyer par e-mail', 'btn--ghost')}${g.b2b && (g.peppol === 'non' || g.peppol === 'erreur') && !(E && E.manques && E.manques.length) ? btn('fpeppol', g.peppol === 'erreur' ? 'Renvoyer par Peppol' : 'Envoyer par Peppol', 'btn--ghost') : ''}${g.b2b && g.peppol === 'envoyee' ? `<button type="button" class="btn btn--sm btn--ghost" data-act="prenvoi" data-id="${g.id}" data-n="${esc(g.numero)}"${st.busy ? ' disabled' : ''}>Renvoyer par Peppol…</button>` : ''}
+      <div class="cai-fin cai-sous"><span class="cai-btns">${!g.payee && !g.credite ? btn('relancer', 'Relancer le client', 'btn--ghost') : ''}${btn('femail', g.emailLe ? 'Renvoyer par e-mail' : 'Envoyer par e-mail', 'btn--ghost')}${g.b2b && (g.peppol === 'non' || g.peppol === 'erreur') && !(E && E.manques && E.manques.length) ? (pasInscrit ? btn('pinscrire', 'Inscrire le magasin', 'btn--ghost') : btn('fpeppol', g.peppol === 'erreur' ? 'Renvoyer par Peppol' : 'Envoyer par Peppol', 'btn--ghost')) : ''}${g.b2b && g.peppol === 'envoyee' ? `<button type="button" class="btn btn--sm btn--ghost" data-act="prenvoi" data-id="${g.id}" data-n="${esc(g.numero)}"${st.busy ? ' disabled' : ''}>Renvoyer par Peppol…</button>` : ''}
       ${btn('favoir', 'Note de crédit', 'btn--ghost')}${!g.payee ? btn('fpayer', 'Marquer payée', 'btn--primary') : ''}</span></div>${sansMagasin('payer, envoyer ou corriger une facture')}`;
   }
 
@@ -443,7 +453,7 @@
     docs.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
     const tot = D.resume;
     // Le récapitulatif n'a qu'une langue (le français, comme l'original) : le choix de la langue va aux documents dessous.
-    const barre = `<div class="cai-barre"><span class="cai-titre2">Récapitulatif de ${esc(fM(st.dMois))}</span><span class="cai-aide">${tot.n} ${pl(tot.n, 'facture', 'factures')} · ${fE(tot.total)} : le relevé que TF Buddy prépare pour le comptable.</span><span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="recap"${tot.n ? '' : ' disabled'}>Récapitulatif PDF</button></div>`;
+    const barre = `<div class="cai-barre"><span class="cai-titre2">Récapitulatif ${esc(deM(st.dMois))}</span><span class="cai-aide">${tot.n} ${pl(tot.n, 'facture', 'factures')} · ${fE(tot.total)} : le relevé que TF Buddy prépare pour le comptable.</span><span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="recap"${tot.n ? '' : ' disabled'}>Récapitulatif PDF</button></div>`;
     if (!docs.length) { return tete(outils) + barre + resume(`Aucun document en ${esc(fM(st.dMois))}.`); }
     const lignes = docs.map(d => `<tr><td>${d.t}</td><td>${esc(d.numero)}</td><td>${esc(d.client)}</td><td>${fD(d.date)}</td><td class="num${d.montant < 0 ? ' cai-bleu' : ''}">${fE(d.montant)}</td><td>${d.peppol ? etatPeppol(d.peppol) : '<span class="cai-faible">—</span>'}</td>
       <td class="cai-act"><button type="button" class="linklike" data-act="${d.type === 'facture' ? 'fpdf' : 'npdf'}" data-id="${d.id}" data-f="${d.f}">PDF</button></td></tr>`).join('');
@@ -458,7 +468,7 @@
   function docsPeppol(D) {
     const L = [];
     D.factures.filter(f => f.b2b).forEach(f => {
-      L.push({ id: f.id, f: f.id, cor: 0, t: 'facture', numero: f.numero, cl: f.client.id, client: f.client.nom, tva: f.client.tva, date: f.date, montant: f.montant, etat: f.peppol, err: f.peppolErreur, fiche: f.peppolFiche });
+      L.push({ id: f.id, f: f.id, cor: 0, t: 'facture', numero: f.numero, cl: f.client.id, client: f.client.nom, tva: f.client.tva, date: f.date, montant: f.avant, etat: f.peppol, err: f.peppolErreur, fiche: f.peppolFiche });   // B11 (05/12/2026, audit complet, part 4) : le montant de la pièce qui part
       f.corrections.forEach(c => L.push({ id: c.id, f: f.id, cor: c.id, t: 'note de crédit', numero: c.numero, cl: f.client.id, client: f.client.nom, tva: f.client.tva, date: c.date, montant: c.montant, etat: c.peppol, err: c.peppolErreur || null, fiche: c.peppolFiche }));
     });
     return L.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.id - a.id);
@@ -511,7 +521,9 @@
       <div class="cai-fen-tete"><h3>${esc(titre)}</h3><button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO_X)}</button></div>${corps}
       ${m && m.err ? `<div class="cai-msg cai-ko">${esc(m.err)}${m.corps && m.corps.refus ? ' <button type="button" class="linklike" data-act="tfb-connecter">se connecter</button>' : ''}${suites(m.corps && m.corps.fiche, m.corps)}</div>` : ''}<div class="confirm__actions">${actions}</div></div></div>`;
   }
-  const pied = (lib, act, ok) => `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn btn--primary${st.mo && st.mo.busy ? ' is-busy' : ''}" data-act="${act}"${ok && !(st.mo && st.mo.busy) ? '' : ' disabled'}>${lib}</button>`;
+  // (05/12/2026, audit complet, part 4, A3) Sans le compte du magasin, le bouton de la fenêtre est désactivé : chaque fenêtre
+  // écrit dans TF Buddy, et le dit (sansMagasin).
+  const pied = (lib, act, ok) => `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn btn--primary${st.mo && st.mo.busy ? ' is-busy' : ''}" data-act="${act}"${ok && magasinConnecte() && !(st.mo && st.mo.busy) ? '' : ' disabled'}>${lib}</button>`;
   function fenCourante() {
     const m = st.mo;
     if (!m) { return ''; }
@@ -573,6 +585,19 @@
     st.el.innerHTML = `<div class="cai fac">${lecture ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>${fenCourante()}`;
     const re = id ? st.el.querySelector('#' + id) : champ ? st.el.querySelector(`[data-champ="${champ[0]}"]${champ[1] ? `[data-id="${champ[1]}"],[data-champ="${champ[0]}"][data-k="${champ[1]}"]` : ''}`) : null;
     if (re) { re.focus(); if (pos != null && re.setSelectionRange) { try { re.setSelectionRange(pos, pos); } catch (e) { /* champ sans curseur */ } } }
+  }
+  /* (05/12/2026, audit complet, part 4, B3) Le « change » d'un nombre part quand le champ perd le focus : au milieu d'un clic
+   * (bouton de la souris enfoncé) ou d'une tabulation. Redessiner tout le module à ce moment remplaçait le champ ou le bouton
+   * visé : le clic et la frappe se perdaient. L'état est à jour tout de suite ; le rendu attend la fin du geste (bouton
+   * relâché, focus posé), et rendre() rend le focus au champ où il est arrivé. */
+  let appui = false, aRendre = false, ecoute = false;
+  function rendreApres() { aRendre = true; if (!appui) { setTimeout(rendreAttendu, 0); } }
+  function rendreAttendu() { if (aRendre && !appui) { aRendre = false; rendre(); } }
+  const relache = () => { if (appui) { appui = false; setTimeout(rendreAttendu, 0); } };
+  /** (05/12/2026, audit complet, part 4, A1) Échap ferme la fenêtre ouverte, comme la visionneuse ; pas pendant l'envoi. */
+  function clavier(ev) {
+    if (ev.key !== 'Escape' || ev.defaultPrevented || !st.mo || st.mo.busy || !st.el || !st.el.isConnected || document.getElementById('db-doc')) { return; }
+    ev.preventDefault(); st.mo = null; rendre();
   }
   function allerOnglet(o, garder) {
     if (!ONGLETS.some(x => x[0] === o)) { return; }
@@ -664,7 +689,9 @@
       case 'zip': telechargerZip(); break;
       case 'aller-emises': { const f = st.msg && st.msg.date; st.pType = 'mois'; st.mois = (f || AUJ()).slice(0, 7); st.filtre = 'tous'; st.ouvert = st.msg && st.msg.pdf; allerOnglet('emises', true); break; }
       // À facturer, Paiements différés.
-      case 'client': if (String(at.client) !== String(id)) { at.client = id; at.coches = null; at.conf = false; st.msg = null; rendre(); R.tickets(type, id); } break;
+      // (05/12/2026, audit complet, part 4, B1) Un client déjà ouvert : `lire` rend sa lecture gardée sans apresLecture ; ses
+      // tickets se recochent ici, et sa date, son délai et sa remise personnelle reviennent, comme au premier choix.
+      case 'client': if (String(at.client) !== String(id)) { at.client = id; at.coches = null; at.conf = false; st.msg = null; const k = 'tk|' + type + '|' + id; if (st.D[k]) { apresLecture(k, st.D[k]); } rendre(); R.tickets(type, id); } break;
       case 'etablir': {
         const D = st.D['tk|' + type + '|' + at.client]; if (!D || !D.ok) { break; }
         const tickets = D.tickets.filter(t => at.coches[t.id]).map(t => t.id);
@@ -683,7 +710,7 @@
       // Émises.
       case 'ptype': st.pType = v; st.ouvert = null; rendre(); R.emises(periode()); break;
       case 'filtre': st.filtre = v; rendre(); break;
-      case 'fdet': st.ouvert = st.ouvert === id ? null : id; rendre(); if (st.ouvert) { R.facture(id); } break;
+      case 'fdet': st.ouvert = st.ouvert === id ? null : id; rendre(); if (st.ouvert) { R.facture(id); R.peppol(''); } break;
       case 'fpdf': pdf({ type: 'facture', id }); break;
       case 'npdf': pdf({ type: 'correction', id, facture: a.dataset.f }); break;
       case 'fpayer': { const f = factureDe(id) || {}; st.mo = { type: 'payer', id, numero: f.numero || '', client: (f.client || {}).nom || '', montant: f.montant, date: AUJ(), min: f.date || '' }; rendre(); break; }
@@ -804,7 +831,9 @@
       } break;
       case 'date': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { at.date = val; at.conf = false; rendre(); } break;
       case 'conf': at.conf = t.checked; rendre(); break;
-      case 'delai': if (change) { const D = st.D['tk|' + type + '|' + at.client]; at.delai = Math.max(1, Math.min(delaiMax(D && D.client), Math.round(+val) || 14)); rendre(); } break;
+      // (05/12/2026, audit complet, part 4, B10) « 0 » donne 1 (le minimum du champ), pas 14 ; le repli (le délai du client,
+      // sinon 14) seulement pour un champ vide. B3 : le rendu attend la fin du geste (rendreApres).
+      case 'delai': if (change) { const D = st.D['tk|' + type + '|' + at.client], n = Math.round(+String(val).replace(',', '.')); at.delai = String(val).trim() === '' || !isFinite(n) ? ((D && D.client && +D.client.delai) || 14) : Math.max(1, Math.min(delaiMax(D && D.client), n)); rendreApres(); } break;
       case 'remise': at.remise = t.checked; rendre(); break;
       case 'mois': if (change && /^\d{4}-\d{2}$/.test(val)) { st.mois = val; st.ouvert = null; rendre(); R.emises(periode()); } break;
       case 'annee': if (change) { st.annee = val; st.ouvert = null; rendre(); R.emises(periode()); } break;
@@ -813,9 +842,9 @@
       case 'aq': case 'apu': case 'arem': if (change && val !== '') {
         const D = st.D['av|' + st.avoir.id], l = D && D.ok ? D.lignes.find(x => x.cle === t.dataset.k) : null, n = nb(val);
         if (l && n != null) { const L = st.avoir.lignes[l.cle] = st.avoir.lignes[l.cle] || {}; if (c === 'aq') { L.q = Math.min(l.q, n); } else if (c === 'apu') { L.pu = Math.round(n * 100) / 100; } else { L.remise = Math.round(n * 100) / 100; } }
-        rendre();
+        rendreApres();   // (05/12/2026, audit complet, part 4, B3)
       } break;
-      case 'xpu': case 'xq': if (change) { const x = st.avoir.ajouts[+t.dataset.k], n = nb(val); if (x && n != null && (c === 'xpu' || n > 0)) { x[c === 'xpu' ? 'pu' : 'q'] = c === 'xpu' ? Math.round(n * 100) / 100 : n; } rendre(); } break;
+      case 'xpu': case 'xq': if (change) { const x = st.avoir.ajouts[+t.dataset.k], n = nb(val); if (x && n != null && (c === 'xpu' || n > 0)) { x[c === 'xpu' ? 'pu' : 'q'] = c === 'xpu' ? Math.round(n * 100) / 100 : n; } rendreApres(); } break;
       case 'xprod': st.avoir.ajout.produit = val; rendre(); break;
       case 'moNom': { const avant = String(m.nom || '').trim() !== ''; m.nom = val; if (avant !== (val.trim() !== '')) { rendre(); } break; }
       case 'moA1': m.adresse1 = val; break;
@@ -849,6 +878,8 @@
           pType: 'mois', mois: a.slice(0, 7), annee: a.slice(0, 4), filtre: 'tous', q: '', ouvert: null, avoir: null, dMois: moisAvant(a), pAnnee: a.slice(0, 4), pFiltre: 'non', emVue: 'factures', cVue: 'apayer' });
         st.el = document.createElement('div'); st.el.className = 'fac-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie);
+        st.el.addEventListener('pointerdown', () => { appui = true; }, true);   // B3
+        if (!ecoute && typeof document.addEventListener === 'function') { ecoute = true; document.addEventListener('pointerup', relache, true); document.addEventListener('pointercancel', relache, true); document.addEventListener('keydown', clavier); }
       }
       const L = ONGLETS.map(x => x[0]);
       const onglet = o.intention && L.includes(o.intention.onglet) ? o.intention.onglet : L.includes(o.onglet) ? o.onglet : (L.includes(st.onglet) ? st.onglet : 'afacturer');

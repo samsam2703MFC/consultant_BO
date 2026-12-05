@@ -26,7 +26,7 @@
 .cai-ko { color: var(--stop); }
 .cai .sub.cai-att { color: var(--prize-ink); }
 .cai .sub .cai-ko { color: var(--stop); }
-.cai-bleu { color: #1f5f8b; }
+.cai-bleu { color: var(--ink); }   /* 05/12/2026 (audit complet, part 4, D5) : un jeton du §3 ; un montant corrigé n'a pas de couleur à lui */
 .cai-faible { color: var(--faint); }
 .cai td.cai-act { white-space: nowrap; text-align: right; }
 .cai td.cai-act .linklike { margin-left: 8px; }

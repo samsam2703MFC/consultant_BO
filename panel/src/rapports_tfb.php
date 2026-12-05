@@ -610,7 +610,8 @@ function rptSortieCsv(string $csv, string $nom): void
 function rptVal(?float $v, string $u): string
 {
     if ($v === null) { return '—'; }
-    return match ($u) { 'pct' => number_format($v, 1, ',', "\u{202F}") . ' %', 'amount' => number_format($v, abs($v) < 1000 ? 2 : 0, ',', "\u{202F}") . ' €', default => number_format($v, 0, ',', "\u{202F}") };
+    // U+00A0 : Gotham n'a pas l'espace fine U+202F, le PDF la prenait dans Inter (05/12/2026, audit complet, part 4, D2).
+    return match ($u) { 'pct' => number_format($v, 1, ',', "\u{00A0}") . ' %', 'amount' => number_format($v, abs($v) < 1000 ? 2 : 0, ',', "\u{00A0}") . ' €', default => number_format($v, 0, ',', "\u{00A0}") };
 }
 function rptTendance(?string $t, bool $bas): string { return ['better' => 'mieux', 'worse' => 'moins bien', 'flat' => 'stable'][$t] ?? ''; }
 

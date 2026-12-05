@@ -377,7 +377,7 @@ function ep_preparation_document(): void
 /** Une quantité lisible : entière pour une pièce, sinon trois décimales au plus. */
 function prpQ(float $q, bool $piece): string
 {
-    return $piece ? number_format(floor($q + 0.00001), 0, ',', "\u{202F}") : rtrim(rtrim(number_format($q, 3, ',', ''), '0'), ',');
+    return $piece ? number_format(floor($q + 0.00001), 0, ',', "\u{00A0}") : rtrim(rtrim(number_format($q, 3, ',', ''), '0'), ',');   // U+00A0 : Gotham n'a pas U+202F (05/12/2026, audit complet, part 4, D2)
 }
 
 /** La fiche de production du jour : les produits de toutes les commandes à préparer, ensemble. */
@@ -409,7 +409,7 @@ function prpDocFiches(array $C, array $m, string $date, bool $une): string
         $L = [];
         foreach ($c['lignes'] as $l) {
             $s = implode(' · ', array_filter([$l['portion'], $l['poids'] !== null ? $l['poids'] . ' g' : null, implode(' · ', $l['options']), $l['note'] !== null ? 'note : ' . $l['note'] : null]));
-            $L[] = [['t' => $l['nom'], 's' => $s], ['t' => prpQ($l['quantite'], $l['piece']), 'b' => true], ['t' => '☐']];
+            $L[] = [['t' => $l['nom'], 's' => $s], ['t' => prpQ($l['quantite'], $l['piece']), 'b' => true], ['t' => '', 'c' => 'case']];   // une case dessinée : Gotham n'a pas « ☐ » (05/12/2026, audit complet, part 4, D2)
         }
         $corps .= ($i > 0 ? '<div class="saut"></div>' : '')
             . dmRefs([['Commande', 'n° ' . $c['id'] . ($c['ref'] !== null ? ' · ' . $c['ref'] : '')], ['Client', $c['client']], ['Retrait', $c['retrait'] !== null ? dmDate(substr($c['retrait'], 0, 10)) . ' à ' . $c['heure'] : ''],
