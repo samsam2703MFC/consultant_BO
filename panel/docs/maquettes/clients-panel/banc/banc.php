@@ -127,6 +127,8 @@ if ($chemin === '/banc/clients-raz') { bancCliEtat(bancCliDepart()); @unlink(sys
 // Les documents des bureaux (affiche, cartes, brochure, réimpression ; 04/12/2026) : clients_sim.php.
 if (bancCliDocument($chemin)) { return true; }
 if ($chemin === '/banc/appels-raz') { @unlink(bancApoFichier()); @unlink(sys_get_temp_dir() . '/banc-apo-envois.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
+// Rapports › Efficacité au cas de Halle (rapports_sim.php, 05/12/2026) : ?on=1 le met, ?on=0 l'ôte.
+if ($chemin === '/banc/rapports-halle') { $f = sys_get_temp_dir() . '/banc-rapports-halle'; if (($_GET['on'] ?? '1') === '1') { touch($f); } else { @unlink($f); } header('Content-Type: text/plain'); echo 'ok'; return true; }
 if ($chemin === '/banc/achats-raz') { bancAchEtat(bancAchDepart()); @unlink(sys_get_temp_dir() . '/banc-achats-ecrit.json'); header('Content-Type: text/plain'); echo 'ok'; return true; }
 // Les fichiers : le banc, l'écran du dashboard, le design system.
 if (!str_contains($chemin, '/api/cockpit')) {
