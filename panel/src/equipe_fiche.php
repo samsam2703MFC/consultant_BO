@@ -172,7 +172,11 @@ function eqfCorpsPatch(array $champs, array $actuel, array $avant): array
         } else {
             if (!is_string($v)) { return [[], $k . ' : du texte attendu']; }
             $v = trim(preg_replace('/\s+/u', ' ', $v) ?? '');
-            if (($k === 'prenom' && $v === '') || mb_strlen($v) > 60) { return [[], $k === 'prenom' ? 'le prénom ne peut pas être vide' : $k . ' : 60 caractères au plus']; }
+            // Le nom et le nom affiché ne se vident pas non plus (05/12/2026, audit complet, part 2, B8) : la caisse, Kitchen
+            // et le planning imprimé n'auraient plus de nom.
+            $vide = ['prenom' => 'le prénom ne peut pas être vide', 'nomFamille' => 'le nom ne peut pas être vide', 'affiche' => 'le nom affiché ne peut pas être vide'];
+            if ($v === '' && isset($vide[$k])) { return [[], $vide[$k]]; }
+            if (mb_strlen($v) > 60) { return [[], $k . ' : 60 caractères au plus']; }
             if ($actuel[$k] === $v) { continue; }
         }
         if (array_key_exists($k, $avant) && $avant[$k] !== null && (string) $avant[$k] !== (string) $actuel[$k]
@@ -402,7 +406,11 @@ function eqfNiveauxLus(int $id): array
     $r = function_exists('tfaParallele') ? tfaParallele($ch, 25) : array_fill_keys(array_keys($ch), null);
     $manque = array_filter($ch, static fn ($k) => !is_array($r[$k] ?? null), ARRAY_FILTER_USE_KEY);
     if ($manque !== []) { foreach (eqpGetParallele($manque, 3) as $k => $v) { if (is_array($v)) { $r[$k] = $v; } } }
-    if (!is_array($r['pos'] ?? null) || !is_array($r['emp'] ?? null)) { return [null, null, null, eqpErreur(502, 'TF Buddy ne rend pas les postes et niveaux')]; }
+    if (!is_array($r['pos'] ?? null) || !is_array($r['emp'] ?? null)) {
+        // Sans le compte du magasin, l'écran propose de le connecter (`sansMagasin`) (05/12/2026, audit complet, part 2, A4).
+        $sans = !(function_exists('tfaAvecMagasin') && tfaAvecMagasin());
+        return [null, null, null, eqpErreur(502, 'TF Buddy ne rend pas les postes et niveaux' . ($sans ? ' sans le compte du magasin' : ''), ['sansMagasin' => $sans])];
+    }
     $d = $r['emp'];
     if (isset($d['data']) && is_array($d['data']) && !array_is_list($d['data'])) { $d = $d['data']; }
     return [array_values(array_filter(analyseListe($r['pos']), 'is_array')), array_values(array_filter(analyseListe($r['niv'] ?? null), 'is_array')), is_array($d) ? $d : [], null];
