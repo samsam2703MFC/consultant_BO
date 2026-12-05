@@ -479,5 +479,14 @@ $t = $texteDoc(pdtCorpsPeriode($P, [$quicheX, $flan], false));
 verifie('période : le prix entier d’une quiche, puis 1/2 et 1/4 (la portion inactive non)', str_contains($t, 'Quiche Lorraine 24,90 € · 1/2 13,90 € · 1/4 7,10 €') && !str_contains($t, '3,60'), $t);
 verifie('période : sans prix entier, les portions seules', str_contains($t, 'Flan Breton 1/8 3,20 €'), $t);
 
+echo "Audit complet du 05/12/2026, part 5 (B4, A3, D2)\n";
+$pj = (string) file_get_contents(__DIR__ . '/../public/dashboard/produits.js');
+verifie('B4 : Échap ferme la fiche ou la Liste des prix même quand le focus a quitté le module', str_contains($pj, "document.addEventListener('keydown', ev => {")
+    && str_contains($pj, "if (ev.key !== 'Escape' || !st.mo || !st.el || !st.el.isConnected || st.el.contains(ev.target) || document.querySelector('.doc-modale')) { return; }"));
+verifie('A3 : la perte bornée au stock lu, « Au plus N : le stock lu. », Enregistrer éteint', str_contains($pj, '> p.stock + 0.00005') && str_contains($pj, '&& !trop && d.raison') && str_contains($pj, 'Au plus ${fQ(Math.max(0, p.stock))} : le stock lu.'));
+$pc = (string) file_get_contents(__DIR__ . '/../public/dashboard/produits.css');
+verifie('D2 : la ligne de catégorie et le total de la fiche en 400, le total sur --total-line', (bool) preg_match('/\.pdt tr\.pdt-cat td \{[^}]*font-weight: 400/', $pc)
+    && (bool) preg_match('/\.pdt-fiche \.pdt-total td \{ font-weight: 400; background: var\(--total-line\); \}/', $pc));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

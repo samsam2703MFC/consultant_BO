@@ -31,6 +31,8 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  */
 
 const PXP_PRIX_MAX = 10000.0;
+/** Le plancher d'un prix écrit : la part du prix en caisse sous laquelle on n'écrit pas (05/12/2026, audit complet, part 5, A2). */
+const PXP_PLANCHER = 0.5;
 
 function ensurePrixModif(): void
 {
@@ -138,7 +140,14 @@ function pxpPlanTtc(array $c, float $demande): array
     $p['pieceTtc'] = round($ecrit / $part, 2);
     $p['pieceHt'] = $tva !== null ? round($ecrit / $part / (1 + $tva / 100), 2) : null;
     $p['change'] = $avant === null || abs($ecrit - $avant) >= 0.005;
-    if ($max !== null && $ecrit > $max + 0.005) {
+    if ($avant !== null && $ecrit < PXP_PLANCHER * $avant - 0.005) {
+        // Le plancher (05/12/2026, audit complet, part 5, B3 et A2) : moins de la moitié du prix en caisse, d'un coup, n'est
+        // pas écrit d'ici (0,05 € au lieu de 1,70 € passait après un simple aperçu). Garde-fou prudent : la baisse se fait
+        // en deux fois, ou dans TF Buddy.
+        $p['erreur'] = 'Moins de la moitié du prix en caisse : ' . pxpEur($ecrit) . ' TTC demandé, ' . pxpEur((float) $avant)
+            . ' TTC aujourd’hui. Une baisse aussi forte ne s’écrit pas d’ici : vérifiez le prix.';
+        $p['bloque'] = 'bas';
+    } elseif ($max !== null && $ecrit > $max + 0.005) {
         $p['erreur'] = 'Au-dessus du prix maximum du réseau : ' . pxpEur($ecrit) . ' TTC demandé, ' . pxpEur($max) . ' TTC au plus.';
         $p['bloque'] = 'max';   // la fiche propose alors d'en faire la demande au réseau (helpdesk)
     } elseif (!$p['change']) {

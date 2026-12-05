@@ -56,14 +56,20 @@ $cr = ['matin' => [[1, 0, '', 1300, 0], [2, 0, '', 1600, 0], [4, 0, '', 70, 0], 
 
 echo "La marge des produits et la marge de base\n";
 $P = bndProduits($ventes, $prod, $cr);
-verifie('un produit sans coût de recette ne compte pas', !isset($P[8]) && count($P) === 8);
+// Le cappuccino (coût 0,091 € pour 2,64 € HT, 3,4 %) sort depuis le 05/12/2026 (audit complet, part 5, B10) : les exclusions de l'Analyse.
+verifie('un produit sans coût de recette, ou au coût invraisemblable (cappuccino à 3,4 %), ne compte pas', !isset($P[8]) && !isset($P[5]) && count($P) === 7);
 verifie('les portions s’ajoutent au produit', abs($P[1]['q'] - 1587) < 0.01 && abs($P[1]['v'] - 3015.3) < 0.01);
 verifie('la marge d’un produit : (prix HT − coût) ÷ prix HT', $P[1]['m'] === 55.1 && $P[4]['m'] === 93.2 && $P[3]['m'] === 29.4, json_encode([$P[1]['m'], $P[4]['m'], $P[3]['m']]));
-verifie('les produits, par pièces vendues décroissantes', array_keys($P) === [9, 2, 1, 3, 6, 7, 4, 5]);
+verifie('les produits, par pièces vendues décroissantes', array_keys($P) === [9, 2, 1, 3, 6, 7, 4]);
 verifie('les parts de chaque créneau', abs($P[4]['parts']['matin'] - 70 / 80) < 1e-9 && abs(array_sum($P[3]['parts']) - 1) < 1e-9);
+// Les exclusions de l'Analyse (daMarge) dans la marge de base (05/12/2026, audit complet, part 5, B10) : coût nul, sous 5 %
+// du prix HT, ou au-dessus du prix HT. Fictifs : une sauce au coût 0, un plateau plus cher que son prix, un pain à 5 % pile.
+$exc = bndProduits([[21, 0, '', 10, 10.6], [22, 0, '', 10, 10.6], [23, 0, '', 10, 10.6], [24, 0, '', 10, 10.6], [25, 0, '', 10, 10.6]],
+    [21 => $fiche('Sauce', 'x', 1.06, 0.0), 22 => $fiche('Plateau', 'x', 1.06, 4.5), 23 => $fiche('Bombe', 'x', 1.06, 0.04), 24 => $fiche('Pain', 'x', 1.06, 0.05), 25 => $fiche('Tarte', 'x', 1.06, 1.0)]);
+verifie('B10 : coût nul, égal ou supérieur au prix HT, sous 5 % du prix HT : hors de la marge de base ; 5 % pile : gardé', array_keys($exc) === [24], json_encode(array_keys($exc)));
 $B = bndBase($P);
 $ht = 0; $mg = 0; foreach ($P as $p) { $ht += $p['v'] / 1.06; $mg += $p['v'] / 1.06 * $p['m'] / 100; }
-verifie('la marge de base : pondérée par les ventes hors TVA', abs($B['base'] - round(100 * $mg / $ht, 1)) < 0.001 && $B['produits'] === 8, json_encode($B));
+verifie('la marge de base : pondérée par les ventes hors TVA', abs($B['base'] - round(100 * $mg / $ht, 1)) < 0.001 && $B['produits'] === 7, json_encode($B));
 $q = array_sum(array_column($P, 'q'));
 $sous = array_sum(array_map(static fn ($p) => $p['m'] < $B['base'] ? $p['q'] : 0, $P)); $haut = array_sum(array_map(static fn ($p) => $p['m'] >= 78 ? $p['q'] : 0, $P));
 verifie('les pièces sous la marge de base, et à 78 % et plus', $B['sousPct'] === round(100 * $sous / $q, 1) && $B['hautPct'] === round(100 * $haut / $q, 1) && $B['base'] > 55.1, json_encode($B));
@@ -117,6 +123,13 @@ verifie('une adresse se masque', bndMasquer('lina.k@gmail.com') === 'l•••@
 echo "L'équipe\n";
 verifie('une personne : un nom et une adresse valide', amEquipeValider(['nom' => ' Lina K. ', 'adresse' => ' Lina.K@Gmail.com ']) === ['Lina K.', 'lina.k@gmail.com', null]);
 verifie('sans nom, ou avec une adresse fausse : refusé', amEquipeValider(['nom' => '', 'adresse' => 'a@b.be'])[2] !== null && amEquipeValider(['nom' => 'Tom', 'adresse' => 'tom@'])[2] !== null);
+
+echo "Promotions, l'écran (05/12/2026, audit complet, part 5, B9, D3, D4)\n";
+$dj = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+verifie('B9 : « 1 promotion reconnue », le pluriel suit le nombre affiché', str_contains($dj, 'nP = P.filter(p => p.id !== \'x\').length') && str_contains($dj, '${nP} promotion${nP > 1 ? \'s\' : \'\'} reconnue${nP > 1 ? \'s\' : \'\'}'));
+$bc = (string) file_get_contents(__DIR__ . '/../public/dashboard/bundles.css');
+verifie('D3 : les numéros des étapes, de l’envoi et du suivi en rectangles arrondis, plus en pastilles', !preg_match('/\.bd-pas li span\{[^}]*border-radius:50%/', $bc) && !preg_match('/\.bd-n\{[^}]*border-radius:50%/', $bc) && !preg_match('/\.bd-pt\{[^}]*border-radius:50%/', $bc));
+verifie('D4 : le bleu de la légende au jeton --chart-goal', str_contains($bc, '.bd-l i.b{background:var(--chart-goal)}') && !str_contains($bc, '#1B6FA8'));
 
 echo "\n" . ($ko === 0 ? "Tout est vert : $ok vérifications." : "$ko échec(s), $ok réussite(s).") . "\n";
 exit($ko === 0 ? 0 : 1);

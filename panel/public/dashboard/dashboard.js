@@ -4334,11 +4334,12 @@
     const D = S.aux[clePMC()], M = S.pmCanM, J = S.pmCanJ;
     if (!D || S.err[clePMC()]) { return ''; }
     const { tot, fv, part } = pmCanComptes(), P = D.promos || [], T = D.total || { compt: {}, cc: {}, liv: {} }, nT = tot(T);
-    const Rg = (S.aux[clePM()] || {}).regles || {}, min = Rg.coefMin || 2, Lg = pmLignes(), L = [];
+    const Rg = (S.aux[clePM()] || {}).regles || {}, min = Rg.coefMin || 2, Lg = pmLignes(), L = [], nP = P.filter(p => p.id !== 'x').length;
     P.forEach(p => { const l = pmCanLigne(p, Lg); if (!l || l.sorte !== 'xy') { return; } const c = pmCoefVal(l);
       if (c != null && c < min) { L.push({ sig: 'stop', txt: `${esc(p.nom)} : coef. ${fX(c)}, sous le repère ${fXm(min)}`, attr: `data-pmcoef="${esc(l.src + ':' + l.id)}" title="le coefficient de marge en détail"` }); } });
     return acBloc(L, !!pmProduits(), { v: M === 'r' ? fU(nT) : nf(nT, 0), q: M === 'r' ? `de remise accordée par les promotions en ${J} jours` : `utilisation${nT > 1 ? 's' : ''} de promotions en ${J} jours`,
-      s: nT ? `${part(T)} % sur le webshop · ${P.filter(p => p.id !== 'x').length} promotion${P.length > 1 ? 's' : ''} reconnue${P.length > 1 ? 's' : ''} dans les tickets · le détail par canal juste dessous` : 'aucune promotion reconnue dans les tickets' });
+      // Le pluriel suit le nombre affiché, les autres remises (id « x ») mises à part (05/12/2026, audit complet, part 5, B9).
+      s: nT ? `${part(T)} % sur le webshop · ${nP} promotion${nP > 1 ? 's' : ''} reconnue${nP > 1 ? 's' : ''} dans les tickets · le détail par canal juste dessous` : 'aucune promotion reconnue dans les tickets' });
   }
   function rendPmCanaux() {
     const k = clePMC(), D = S.aux[k], M = S.pmCanM, J = S.pmCanJ;
@@ -5833,8 +5834,10 @@
       if (corps.promo && !(nb(corps.promo) > 0 && nb(corps.promo) <= nb(corps.prix))) { S.bmMsg = 'Le prix promo : plus grand que 0 et pas plus que le prix.'; rendre(); return; }
       if (qv != null && !(Number.isInteger(qv) && qv >= 0 && qv <= 10)) { S.bmMsg = 'La qualité : un nombre entier de 0 à 10.'; rendre(); return; }
       S.bmEnvoi = true; rendre();
-      ecrire('/benchmarks/releve', corps).then(() => { S.bmForm = null; S.bmMsg = 'Relevé posé dans TFBuddy : ' + esc(corps.nom) + ' à ' + esc(String(corps.prix)) + ' €.'; lireAux(cleBM(), cheminBM() + '&rafraichir=1', true); })
-        .catch(e => { S.bmMsg = '<span class="ko">Relevé refusé : ' + esc(e.message) + '</span>'; })
+      // Avec le compte TF Buddy du magasin seul (05/12/2026, audit complet, part 5, B2) : plus le compte du cockpit ; sans réponse,
+      // l'issue est incertaine et rien n'est renvoyé.
+      ecrireTfb('/benchmarks/releve', corps).then(() => { S.bmForm = null; S.bmMsg = 'Relevé posé dans TFBuddy : ' + esc(corps.nom) + ' à ' + esc(String(corps.prix)) + ' €.'; lireAux(cleBM(), cheminBM() + '&rafraichir=1', true); })
+        .catch(e => { S.bmMsg = '<span class="ko">' + (e.corps && e.corps.incertain ? 'Relevé incertain : ' : 'Relevé refusé : ') + esc(e.message) + '</span>'; })
         .finally(() => { S.bmEnvoi = false; rendre(); });
     }));
   }
@@ -9806,7 +9809,9 @@
     box.querySelectorAll('[data-fong]').forEach(b => b.addEventListener('click', () => { S.fiche.onglet = +b.dataset.fong; S.fiche.tip = null; ficheRendre(); }));
     box.querySelectorAll('[data-fmois]').forEach(b => b.addEventListener('click', () => { S.fiche.mois = +b.dataset.fmois; ficheLire(); ficheRendre(); }));
     // Le prix de vente de l'onglet « Recette & marge » : tapé ou par pas de 5 centimes ; il recalcule la pièce.
-    const prixEnc = F.q > 0 && F.v != null ? F.v / F.q : null;
+    // Sans vente ce jour (fiche ouverte depuis Produits › Développement) : le prix HT du catalogue, comme ficheRecette ; jamais
+    // 0, que « + » et « − » menaient à 0,05 € (05/12/2026, audit complet, part 5, B3).
+    const prixEnc = F.q > 0 && F.v != null ? F.v / F.q : (F.p > 0 ? F.p : null);
     const simA = (v, saisie) => { S.fiche.simPrix = v > 0 && (prixEnc == null || Math.abs(v - prixEnc) >= 0.005) ? Math.round(v * 100) / 100 : null; if (saisie != null) { S.fiche.simSaisie = saisie; } else { delete S.fiche.simSaisie; } ficheRendre(); };
     const refocus = (sel, pos) => { const n = document.querySelector('#db-fiche ' + sel); if (n) { n.focus(); if (pos != null) { try { n.setSelectionRange(pos, pos); } catch (e) { /* champ sans sélection */ } } } };
     box.querySelectorAll('[data-fmat]').forEach(tr => {
@@ -9817,7 +9822,7 @@
     box.querySelectorAll('[data-fmatrelire]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); ficheLireMatiere(b.dataset.fmatrelire, true); ficheRendre(); }));
     box.querySelectorAll('[data-fsimx]').forEach(b => b.addEventListener('click', () => simA(null)));
     box.querySelectorAll('[data-fadapt]').forEach(b => b.addEventListener('click', () => ficheAdapterAgir(b.dataset.fadapt)));
-    box.querySelectorAll('[data-fsimpas]').forEach(b => b.addEventListener('click', () => { simA(Math.max(0.05, (S.fiche.simPrix != null ? S.fiche.simPrix : (prixEnc || 0)) + +b.dataset.fsimpas)); refocus(`[data-fsimpas="${b.dataset.fsimpas}"]`); }));
+    box.querySelectorAll('[data-fsimpas]').forEach(b => b.addEventListener('click', () => { const base = S.fiche.simPrix != null ? S.fiche.simPrix : prixEnc; if (base == null) { return; } simA(Math.max(0.05, base + +b.dataset.fsimpas)); refocus(`[data-fsimpas="${b.dataset.fsimpas}"]`); }));
     const inp = box.querySelector('[data-fsiminput]');
     if (inp) {
       const lire = () => parseFloat(String(inp.value).replace(/\s/g, '').replace(',', '.'));
@@ -9825,7 +9830,7 @@
       inp.addEventListener('blur', () => { if (ficheEnRendu || !inp.isConnected || !S.fiche) { return; } const v = lire(); simA(v > 0 ? v : (S.fiche.simPrix != null ? S.fiche.simPrix : prixEnc)); });
       inp.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
-        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = lire(); simA(Math.max(0.05, (v > 0 ? v : (prixEnc || 0)) + (e.key === 'ArrowUp' ? 0.05 : -0.05))); refocus('[data-fsiminput]'); const n = document.querySelector('#db-fiche [data-fsiminput]'); if (n) { n.select(); } }
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const v = lire(), base = v > 0 ? v : prixEnc; if (base == null) { return; } simA(Math.max(0.05, base + (e.key === 'ArrowUp' ? 0.05 : -0.05))); refocus('[data-fsiminput]'); const n = document.querySelector('#db-fiche [data-fsiminput]'); if (n) { n.select(); } }
       });
     }
     ficheEnRendu = false;

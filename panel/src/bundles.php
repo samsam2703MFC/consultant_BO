@@ -83,6 +83,9 @@ function bndProduits(array $ventes, array $prod, array $creneaux = []): array
         $pid = (int) $x[0];
         $f = $prod[$pid] ?? null;
         if ($f === null || !is_numeric($f['prixHt'] ?? null) || !is_numeric($f['cout'] ?? null) || !is_numeric($f['prixTtc'] ?? null) || (float) $f['prixHt'] <= 0 || (float) $f['prixTtc'] <= 0) { continue; }
+        // Les exclusions de l'Analyse (daMarge) : un coût nul, sous 5 % du prix HT ou au-dessus n'est pas cru, le produit
+        // sort de la marge de base (05/12/2026, audit complet, part 5, B10).
+        if ((float) $f['cout'] <= 0 || (float) $f['cout'] >= (float) $f['prixHt'] || (float) $f['cout'] < 0.05 * (float) $f['prixHt']) { continue; }
         $P[$pid] ??= ['id' => $pid, 'nom' => (string) $f['nom'], 'cat' => (string) ($f['categorie'] ?? ''), 'q' => 0.0, 'v' => 0.0,
             'ttc' => (float) $f['prixTtc'], 'ht' => (float) $f['prixHt'], 'cout' => (float) $f['cout'], 'creneaux' => []];
         $P[$pid]['q'] += (float) $x[3];

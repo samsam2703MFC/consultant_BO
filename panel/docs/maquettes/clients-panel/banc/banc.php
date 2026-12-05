@@ -488,6 +488,7 @@ require RACINE . '/panel/src/equipe.php';
 require RACINE . '/panel/src/equipe_fiche.php';
 require RACINE . '/panel/src/personnel_tfb.php';
 require RACINE . '/panel/src/concurrents_tfb.php';
+require RACINE . '/consultant/src/benchmark.php';   // « + Relevé terrain » (POST /benchmarks/releve) au banc, avec le compte du magasin (05/12/2026, audit complet, part 5, B2)
 require RACINE . '/panel/src/boutique_tfb.php';
 require RACINE . '/panel/src/campagnes_tfb.php';
 require RACINE . '/panel/src/assistance_tfb.php';
@@ -514,6 +515,7 @@ if ($path === '/dashboard/production/document') { ep_production_document(); }
 if ($path === '/dashboard/preparation/document') { ep_preparation_document(); }
 if ($path === '/dashboard/rapports/document') { ep_rapports_document(); }
 if ($path === '/helpdesk/magasin' && $_SERVER['REQUEST_METHOD'] === 'GET') { echo json_encode(ep_helpdesk_magasin(), JSON_UNESCAPED_UNICODE); return true; }   // le nombre de demandes ouvertes
+if ($path === '/benchmarks/releve' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(wr_benchmark_releve(), JSON_UNESCAPED_UNICODE); return true; }   // « + Relevé terrain » (05/12/2026, part 5, B2)
 if ($path === '/analyse/produits/prix' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(wr_analyse_produit_prix(), JSON_UNESCAPED_UNICODE); return true; }   // « Adapter mon prix de vente »
 if (str_starts_with($path, '/exploitation/frais')) {
     $fn = $_SERVER['REQUEST_METHOD'] === 'GET' ? 'ep_exploitation_frais' : 'wr_exploitation_frais_' . basename($path);

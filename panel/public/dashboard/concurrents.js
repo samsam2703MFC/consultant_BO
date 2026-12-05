@@ -24,6 +24,12 @@
   const eur = v => v == null ? '—' : nf(v, 2) + ' €';
   const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   const jour = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? (+m[3]) + ' ' + MOIS[+m[2] - 1] + ' ' + m[1] : '—'; };
+  /** Un nombre jusqu'à `d` décimales, sans zéros de fin : 0,5 ; 1,25 ; 800 (05/12/2026, audit complet, part 5, B6). */
+  const nfL = (v, d) => v == null ? '—' : Number(v).toLocaleString('fr-BE', { minimumFractionDigits: 0, maximumFractionDigits: d });
+  /** Un montant à remettre dans un champ : sans séparateur de milliers, que le serveur relit (05/12/2026, audit complet, part 5, B7). */
+  const champ2 = v => v == null ? '' : Number(v).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
+  /** « aujourd'hui », « hier », « il y a 3 jours » (05/12/2026, audit complet, part 5, B8). */
+  const depuis = n => n === 0 ? 'aujourd’hui' : n === 1 ? 'hier' : 'il y a ' + n + ' jours';
   const ilYa = d => { const t = Date.parse((d || '') + 'T12:00:00'); if (!t) { return null; } return Math.max(0, Math.round((Date.now() - t) / 864e5)); };
   const VIEUX = 90;   // un relevé de plus de 90 jours : à mettre à jour (gris)
   const jourIso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -57,7 +63,7 @@
     api.get('/dashboard/concurrents').then(r => { if (C === c) { c.L = r; } }).catch(e => { if (C === c) { c.err = e.message; } }).finally(monter);
   }
   /** Le formulaire d'un prix relevé : aussi ma catégorie, mon produit, l'unité et la taille (audit fonctionnel du 04/12/2026, 7, Différent 4). */
-  const formEl = x => ({ id: x.id, nom: x.nom, prix: nf(x.prix, 2), promo: x.promo != null ? nf(x.promo, 2) : '', qualite: x.qualite != null ? String(x.qualite) : '', notes: x.notes || '',
+  const formEl = x => ({ id: x.id, nom: x.nom, prix: champ2(x.prix), promo: x.promo != null ? champ2(x.promo) : '', qualite: x.qualite != null ? String(x.qualite) : '', notes: x.notes || '',
     categorie: x.categorie ? String(x.categorie) : '', produit: x.produit ? String(x.produit) : '', unite: x.unite || '', taille: x.taille != null ? String(x.taille).replace('.', ',') : '' });
   function lireReleve() {
     const c = C; c.obs = null; c.err = null;
@@ -162,7 +168,7 @@
           ${C.conf === 'element' ? `<div class="cnq-conf"><span class="cnq-ko">Supprimer ce prix du relevé ?</span><button type="button" class="btn btn--sm btn--danger" data-cnq="suppr-element-ok"${dis}>Supprimer</button><button type="button" class="btn btn--sm btn--ghost" data-cnq="conf-non">Non</button></div>` : ''}
           <div class="cnq-acts"><button type="button" class="btn btn--sm btn--primary${C.envoi ? ' is-busy' : ''}" data-cnq="enr-element"${dis}>${C.envoi ? 'Envoi…' : 'Corriger dans TF Buddy'}</button><button type="button" class="btn btn--sm btn--ghost" data-cnq="annuler-el">Annuler</button><span class="cnq-sp"></span>${C.conf ? '' : '<button type="button" class="linklike cnq-ko" data-cnq="suppr-element">Supprimer ce prix</button>'}</div></td></tr>`;
       }
-      const taille = i.taille ? nf(i.taille, 0) + ' ' + (i.unite === 'piece' ? 'pièce' : i.unite || '') : (i.unite === 'piece' ? 'à la pièce' : '—');
+      const taille = i.taille ? nfL(i.taille, 3) + ' ' + (i.unite === 'piece' ? 'pièce' : i.unite || '') : (i.unite === 'piece' ? 'à la pièce' : '—');
       const sous = [i.monProduit ? 'comparé à ' + esc(i.monProduit) : '', i.qualite != null ? 'qualité ' + i.qualite + '/10' : '', i.notes ? esc(i.notes) : ''].filter(Boolean).join(' · ');
       return `<tr><td>${esc(i.nom) || '—'}${sous ? `<span class="sub">${sous}</span>` : ''}</td><td class="num cnq-mu">${esc(taille)}</td><td class="num">${eur(i.prix)}${i.promo != null ? `<span class="sub">promo ${eur(i.promo)}</span>` : ''}</td><td class="num"><button type="button" class="linklike" data-cnq-el="${i.id}">Corriger</button></td></tr>`;
     };
@@ -183,7 +189,7 @@
     const P = C.P;
     if (!P) { return barre + (C.Perr ? `<p class="cnq-err">La comparaison ne se lit pas : ${esc(C.Perr)}. <button type="button" class="linklike" data-cnq="relire">Relire</button></p>` : '<p class="cnq-mu">Lecture de la comparaison dans TF Buddy…</p>'); }
     const K = P.kpi;
-    const res = `<p class="cnq-mu">${K.produits} produit${K.produits > 1 ? 's' : ''} comparé${K.produits > 1 ? 's' : ''} à ${K.concurrents} concurrent${K.concurrents > 1 ? 's' : ''}, ${K.comparaisons} prix relevé${K.comparaisons > 1 ? 's' : ''}${K.dernier ? ` · dernier relevé le ${jour(K.dernier)}${K.fraicheur != null ? ` (il y a ${K.fraicheur} jour${K.fraicheur > 1 ? 's' : ''})` : ''}` : ''}${K.ecartMoyen != null ? ` · en moyenne ${signe(K.ecartMoyen)} face au moins cher` : ''}.</p>`;
+    const res = `<p class="cnq-mu">${K.produits} produit${K.produits > 1 ? 's' : ''} comparé${K.produits > 1 ? 's' : ''} à ${K.concurrents} concurrent${K.concurrents > 1 ? 's' : ''}, ${K.comparaisons} prix relevé${K.comparaisons > 1 ? 's' : ''}${K.dernier ? ` · dernier relevé le ${jour(K.dernier)}${K.fraicheur != null ? ` (${depuis(K.fraicheur)})` : ''}` : ''}${K.ecartMoyen != null ? ` · en moyenne ${signe(K.ecartMoyen)} face au moins cher` : ''}.</p>`;
     const q = C.pq.trim().toLocaleLowerCase('fr');
     const vus = P.produits.filter(x => (!q || x.nom.toLocaleLowerCase('fr').includes(q)) && x.comparaisons >= C.pmin
       && (C.psigne === 'tous' || (C.psigne === 'plus' ? (x.ecart || 0) > 0.005 : C.psigne === 'moins' ? (x.ecart || 0) < -0.005 : x.ecart != null && Math.abs(x.ecart) <= 0.005)));

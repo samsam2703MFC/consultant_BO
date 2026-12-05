@@ -48,6 +48,11 @@ $e = adEvolution([5, 5, 5, 5, 5, 5, 5, 5, 5, 0, 0, 0, 0], [5, 5, 5, 5, 5, 5, 5, 
 $vrai($e['verdict'] === 'arrete' && $e['depuis'] === 'S42', 'arrêté, dernière vente S42');
 $e = adEvolution([1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0], [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0], $D['semaines']['tranches']);
 $vrai($e['verdict'] === 'peu', 'trop peu vendu pour juger');
+// Un coût de recette que TF Buddy dit incomplet (05/12/2026, audit complet, part 5, B1) : pas de marge, « à compléter ».
+$lu2 = $lu; $lu2[$sid . ':' . end($tranches)[0]][1610006][4] = 1;
+$p2 = []; foreach (adCalculer($tranches, $lu2, $sid, $catDe, $grpDe, $prix)['produits'] as $x) { $p2[$x['id']] = $x; }
+$vrai($p2[1610006]['marge'] === null && $p2[1610006]['margeMotif'] === 'coût de la recette à compléter' && $p2[1610006]['coutIncomplet'] === true && $p[1610006]['coutIncomplet'] === false,
+    'Croissant au coût incomplet dans TF Buddy : pas de marge, « coût de la recette à compléter »');
 echo "$ok vérifications réussies, $ko échec(s)\n";
 foreach (array_slice($D['groupes'], 0, 12) as $x) { printf("  %-22s %8.0f € → %8.0f € /sem  %6s %%  %s%s\n", $x['nom'], $x['evo']['avant'], $x['evo']['apres'], $x['evo']['pct'] ?? '—', $x['evo']['verdict'], $x['evo']['depuis'] ? ' ' . $x['evo']['depuis'] : ''); }
 exit($ko > 0 ? 1 : 0);
