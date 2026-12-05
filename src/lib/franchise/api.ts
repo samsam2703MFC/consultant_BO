@@ -267,6 +267,8 @@ export const traiterMessage = <T = unknown>(id: string, traite: boolean) =>
 export const lireAssistant = <T = unknown>() => franchiseApi<T>('GET', `/franchise/assistant?${sh()}`)
 /** Ses propositions : `{genre: proposer, jours, idee}`, `{genre: message, message, propositions}` ou `{genre: autre, jour, propositions}`. */
 export const demanderPropositions = <T = unknown>(corps: object) => franchiseApi<T>('POST', '/franchise/assistant/propositions', avecShop(corps))
+/** L'audit Google de la boutique (Fiche, Classement, Avis), gardé 24 h côté serveur ; `relire` le refait. */
+export const lireAudit = <T = unknown>(relire = false) => franchiseApi<T>('GET', `/franchise/assistant/audit?${sh()}${relire ? '&relire=1' : ''}`)
 /** Sa dernière phrase, dite (mp3 en base64). */
 export const voixAssistant = () => franchiseApi<{ audio: string }>('POST', '/franchise/assistant/voix', avecShop({}))
 /** La dictée : l'enregistrement (base64) → le texte. */

@@ -333,7 +333,7 @@ function socGoogleSynchroAuto(): ?array
 /**
  * Le cockpit du BO, pour la Réputation digitale : sa lecture (`GET /reputation`) quand cette base ne montre pas ses
  * tables, et son geste « Synchroniser » (Google Places) — le module le déclenche, le BO appelle Google avec SA clé et
- * écrit SES tables. La session du cockpit suit l'appel.
+ * écrit SES tables. La session du cockpit suit l'appel ; sans elle, le jeton de service des portails (entetes()).
  */
 final class BoCockpit
 {
@@ -348,6 +348,33 @@ final class BoCockpit
         return array_values(array_unique($l));
     }
 
+    /**
+     * Les en-têtes d'un appel : la session du cockpit (cookie du siège) quand elle est là ; sinon — un franchisé, l'horloge —
+     * le jeton de service des portails (`X-Service-Token`), qui n'ouvre que les routes que le cockpit lui permet (l'audit
+     * Google de la boutique lit ainsi `GET /visibilite`).
+     */
+    public static function entetes(): array
+    {
+        $h = ['Accept: application/json', 'Content-Type: application/json'];
+        $c = (string) ($_COOKIE[BO_AUTH_COOKIE] ?? '');
+        if ($c !== '') { $h[] = 'Cookie: ' . BO_AUTH_COOKIE . '=' . rawurlencode($c); }
+        elseif (($j = socJetonService()) !== '') { $h[] = 'X-Service-Token: ' . $j; }
+        return $h;
+    }
+
+    /**
+     * Les en-têtes pour une adresse : le jeton de service ne part que là où l'adresse prouve qu'il est à l'abri — HTTPS, ou HTTP
+     * vers la machine elle-même (127.0.0.1, localhost, ::1) ; adresse illisible ou sans hôte : pas de jeton.
+     */
+    public static function entetesPour(string $url): array
+    {
+        $p = parse_url($url) ?: [];
+        $schema = strtolower((string) ($p['scheme'] ?? ''));
+        $hote = strtolower(trim((string) ($p['host'] ?? ''), '[]'));
+        $abri = $hote !== '' && ($schema === 'https' || ($schema === 'http' && in_array($hote, ['127.0.0.1', 'localhost', '::1'], true)));
+        return array_values(array_filter(self::entetes(), static fn ($x) => $abri || !str_starts_with($x, 'X-Service-Token:')));
+    }
+
     /** GET ou POST JSON ; la première adresse qui répond. Rend [code HTTP, réponse décodée]. */
     public static function requete(string $method, string $path, array $body = []): array
     {
@@ -357,10 +384,7 @@ final class BoCockpit
             if (self::$transport) { [$code, $txt] = (self::$transport)($method, $url, $body); }
             else {
                 $ch = curl_init($url);
-                $h = ['Accept: application/json', 'Content-Type: application/json'];
-                $c = (string) ($_COOKIE[BO_AUTH_COOKIE] ?? '');
-                if ($c !== '') { $h[] = 'Cookie: ' . BO_AUTH_COOKIE . '=' . rawurlencode($c); }
-                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $method === 'POST' ? 90 : 20, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_HTTPHEADER => $h]
+                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $method === 'POST' ? 90 : 20, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_HTTPHEADER => self::entetesPour($url)]
                     + ($method === 'POST' ? [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body)] : []));
                 $r = curl_exec($ch);
                 $code = $r === false ? 0 : (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);

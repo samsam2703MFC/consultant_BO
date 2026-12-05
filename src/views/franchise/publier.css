@@ -211,3 +211,14 @@
 .fcm__trouve.is-on, .fcm__trouve:hover { border-color: var(--muted-2, #B9AE9C); }
 .fcm__heure { width: 120px; }
 @media (max-width: 720px) { .fcm__edition-corps { grid-template-columns: 1fr; } }
+
+/* L'audit Google de Trooper (05/12/2026) : la couleur du texte dit l'état, ni badge ni pastille. */
+.fag__ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.fag__boutons { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fag__phrase { margin: 0; font-size: 16px; line-height: 1.5; color: var(--ink); }
+.fag__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.fag__constat { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; line-height: 1.45; }
+.fag__constat em { font-style: italic; }
+.fag__mal { color: var(--danger); }
+.fag__bien { color: var(--green); }
+.fag__constat strong.fag__mal, .fag__constat strong.fag__bien { font-weight: 700; }

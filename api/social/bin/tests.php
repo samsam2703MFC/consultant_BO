@@ -2440,6 +2440,209 @@ $mF = $b['reputation']['magasins'][0] ?? [];
 check('franchisé : son lien court et son lien d’avis, ses avis gagnés ; ni les clics sur son lien, ni les réglages du réseau', str_ends_with((string) ($mF['lienCourt'] ?? ''), '/avis/4') && $mF['gagnes7'] === 5
     && !array_key_exists('scans7', $mF) && !array_key_exists('scans30', $mF) && !isset($b['reglages']), json_encode($mF));
 unset($_COOKIE[SF_COOKIE]);
+
+echo "  l'audit Google de Trooper (GET /franchise/assistant/audit)\n";
+// Halle (caisse 4, magasin « hal » du cockpit) : ses avis rouverts et classés à la main — g1 rouge (le réseau le garde,
+// règle « rouges »), g2 vert, g3 orange (à la boutique) ; le faux Claude d'avant a pu les classer autrement.
+sfSessionOuvrir(['4'], 'Gérant Halle', 'code');
+socSettingPut('trooper_audit_4', null, false);
+$regAg = sfRegles(); sfReglesPut(array_merge($regAg, ['rouges' => 'reseau', 'voirAvisGoogle' => true]));
+Db::exec("UPDATE mar_sa_commentaire SET traite_le = NULL WHERE canal = 'gg' AND shop_id = '4'");
+foreach (['g1' => 'rouge', 'g2' => 'vert', 'g3' => 'orange'] as $ext => $coul) { Db::exec('UPDATE mar_sa_commentaire SET couleur = ? WHERE id = ?', [$coul, $idG($ext)]); }
+$jetonAjoute = Db::row("SELECT 1 FROM erp_cles WHERE cle = 'erp_jeton_service'") === null;
+if ($jetonAjoute) { $pdo->exec("INSERT INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('erp_jeton_service', 'JETON-SERVICE-TEST', 1, 'commun', 'Interne', NOW())"); }
+$jetonAg = (string) Db::row("SELECT valeur FROM erp_cles WHERE cle = 'erp_jeton_service'")['valeur'];
+// TF Buddy : Halle vend du koekebrood depuis 5 jours ; la driekoningentaart n'arrive que dans 40 jours.
+$cacheCatAg = socSetting('tfb_cache_catalogue_4'); socSettingPut('tfb_cache_catalogue_4', null, false);
+$tfbAvantAg = Tfb::$transport;
+$jAg = static fn (int $n): string => date('Y-m-d', strtotime(sprintf('%+d days', $n)));
+Tfb::$transport = static function (string $m, string $url, array $h, ?string $body) use ($tfbAvantAg, $jAg): array {
+    [$c, $txt] = $tfbAvantAg($m, $url, $h, $body);
+    if ($c !== 200 || (string) parse_url($url, PHP_URL_PATH) !== '/api/v1/shops/4/products/available' || str_contains($url, 'alias_type=webshop')) { return [$c, $txt]; }
+    $per = static fn (int $id, int $du, int $au): array => [['id' => $id, 'name' => 'Fêtes', 'is_active' => 1, 'start_date' => $jAg($du), 'end_date' => $jAg($au)]];
+    return [200, json_encode(array_merge(json_decode($txt, true), [
+        ['id' => 41, 'name' => 'Koekebrood', 'is_active' => 1, 'category_name' => 'Fêtes', 'portion_price' => '9.50', 'availability_periods' => $per(61, -5, 20)],
+        ['id' => 42, 'name' => 'Driekoningentaart', 'is_active' => 1, 'category_name' => 'Fêtes', 'portion_price' => '18', 'availability_periods' => $per(62, 40, 60)]]))];
+};
+// Le cockpit : le relevé de Visibilité Google (GET /visibilite), tel que le jeton de service le lit — sauf le connecteur,
+// laissé ici pour prouver que la route ne le rend jamais.
+$luAg = $jAg(-2) . ' 06:40';
+$rangAg = static fn (string $theme, string $modele, string $requete, ?int $rang, array $top = [], ?string $erreur = null): array => ['theme' => $theme, 'modele' => $modele,
+    'requete' => $requete, 'rang' => $rang, 'total' => $rang === null ? 0 : 20, 'erreur' => $erreur,
+    'top' => array_map(static fn ($nom, $i) => ['nom' => $nom, 'placeId' => 'P-' . $i, 'rang' => $i + 1, 'nous' => $i + 1 === $rang], $top, array_keys($top))];
+$halAg = ['id' => 'hal', 'nom' => 'Atelier by - Halle', 'ville' => 'Halle', 'langue' => 'nl', 'placeId' => 'P-HAL', 'lu_le' => $luAg,
+    'fiche' => ['nom' => 'L’Atelier By Halle', 'url' => 'https://maps.google.com/?cid=99', 'photos' => 14], 'erreurFiche' => null, 'lien' => 'accueil', 'site' => null,
+    'ecarts' => [['gravite' => 1, 'quoi' => 'Horaires des fêtes absents', 'detail' => 'Le 24 et le 31.', 'ou' => 'google'],
+        ['gravite' => 3, 'quoi' => 'Horaires absents du site', 'detail' => 'Le site ne publie aucun horaire pour cette boutique.', 'ou' => 'site']],
+    'rangs' => [
+        $rangAg('boulangerie', 'boulangerie {ville}', 'bakkerij Halle', 3, ['Bakkerij Mertens', 'Bakkerij Vos', 'L’Atelier By Halle', 'Bakkerij Peeters']),
+        $rangAg('sandwiches', 'sandwich {ville}', 'broodjes Halle', 11, ['Broodjeszaak Lien', 'Sandwicherie Mia', 'Snack Ruben']),
+        $rangAg('sandwiches', 'sandwicherie {ville}', 'broodjeszaak Halle', null, [], 'HTTP 429 : quota Places'),
+        $rangAg('cougnous', 'cougnou {ville}', 'koekebrood Halle', 9, ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L’Atelier By Halle']),
+        $rangAg('galettes', 'galette des rois {ville}', 'driekoningentaart Halle', 0, ['Patisserie Vandamme', 'Bakkerij Mertens', 'Bakkerij Vos'])],
+    'precedent' => ['lu_le' => $jAg(-9) . ' 06:40', 'rangs' => ['boulangerie {ville}' => 4, 'cougnou {ville}' => 12]]];
+$wavAg = ['id' => 'wav', 'nom' => 'Wavre', 'ville' => 'Wavre', 'langue' => 'fr', 'placeId' => 'P-WAV', 'lu_le' => $luAg, 'fiche' => null, 'erreurFiche' => null,
+    'ecarts' => [['gravite' => 2, 'quoi' => 'Téléphone différent', 'detail' => 'Google 010, site 011.', 'ou' => 'google']], 'rangs' => [], 'precedent' => null];
+$visAg = static fn (array $magasins): array => [200, json_encode(['lu_le' => $luAg, 'connecteur' => ['configure' => true, 'empreinte' => 'AIzaSy…zlkQ'],
+    'site' => ['url' => 'https://www.atelierby.be', 'lu_le' => $luAg, 'erreur' => null, 'boutiques' => 4], 'rayon' => 5000, 'ecarts' => 3, 'magasins' => $magasins,
+    'themes' => [['cle' => 'boulangerie', 'nom' => 'Boulangerie', 'requetes' => []], ['cle' => 'sandwiches', 'nom' => 'Sandwiches garnis', 'requetes' => []],
+        ['cle' => 'cougnous', 'nom' => 'Cougnous', 'requetes' => []], ['cle' => 'galettes', 'nom' => 'Galettes des rois', 'requetes' => []]]])];
+$cockpitAvantAg = BoCockpit::$transport; $agCockpit = []; $agVis = $visAg([$halAg, $wavAg]);
+BoCockpit::$transport = static function (string $m, string $url, array $body) use (&$agCockpit, &$agVis): array {
+    $agCockpit[] = $m . ' ' . $url;
+    return str_ends_with($url, '/api/cockpit/visibilite') ? $agVis : [404, ''];
+};
+// Troop : chaque corps reçu est rangé ; il rend ses phrases et un texte pour Google par idée de post.
+$troopAvantAg = TroopCm::$transport; $cmAudit = [];
+$agRep = ['phrase' => 'Deux choses à corriger.', 'fiche' => 'Tes horaires des fêtes manquent.', 'classement' => 'À « koekebrood Halle », tu es 9e.',
+    'avis' => 'Ta note est sous la cible.', 'actions' => [['theme' => 'cougnous', 'google' => 'Koekebrood vers gebakken…']],
+    'humeur' => $cmHumeur, 'portrait' => '<svg xmlns="http://www.w3.org/2000/svg"></svg>', 'budget' => $cmBudget, 'conversation' => 7];
+$agTroop = [200, $agRep];
+TroopCm::$transport = static function (array $corps) use (&$cmAudit, &$agTroop): array { $cmAudit[] = $corps; return $agTroop; };
+
+[$c, $au] = $fr('GET', '/franchise/assistant/audit');
+$act = array_column(array_filter($au['actions'] ?? [], static fn ($a) => $a['genre'] === 'post'), null, 'theme');
+check('audit : 200, la fiche (écart Google à vous, écart du site au réseau), le lien de la fiche', $c === 200
+    && array_column($au['fiche']['ecarts'], 'qui', 'quoi') === ['Horaires des fêtes absents' => 'vous', 'Horaires absents du site' => 'reseau']
+    && $au['fiche']['lien'] === 'https://maps.google.com/?cid=1', json_encode($au, JSON_UNESCAPED_UNICODE));
+check('audit : le classement tel que relu, les plus faibles d’abord, sans la recherche illisible', array_column($au['classement'], 'requete')
+    === ['driekoningentaart Halle', 'broodjes Halle', 'koekebrood Halle', 'bakkerij Halle'] && $au['classement'][2]['avant'] === 12
+    && $au['classement'][2]['devant'] === ['A', 'B', 'C'] && $au['classement'][0]['rang'] === 0);
+check('audit : « devant », les concurrents classés avant la boutique (3e à « bakkerij Halle » : le 1er et le 2e, pas le 4e) ; absente des résultats, les 3 premiers',
+    ($au['classement'][3]['requete'] ?? '') === 'bakkerij Halle' && $au['classement'][3]['devant'] === ['Bakkerij Mertens', 'Bakkerij Vos']
+    && $au['classement'][0]['devant'] === ['Patisserie Vandamme', 'Bakkerij Mertens', 'Bakkerij Vos'], json_encode(array_column($au['classement'] ?? [], 'devant', 'requete'), JSON_UNESCAPED_UNICODE));
+check('audit : une idée de post seulement pour un thème hors du top 3 dont les produits sont en vente (cougnous ; ni galettes à venir, ni sandwiches)',
+    array_keys($act) === ['cougnous'] && $act['cougnous']['requete'] === 'koekebrood Halle' && $act['cougnous']['google'] === 'Koekebrood vers gebakken…'
+    && array_column($act['cougnous']['produits'], 'nom') === ['Koekebrood']);
+check('audit : les avis comptés comme « Avis Google » (le rouge au réseau, l’orange à la boutique) ; Corriger et Répondre',
+    $au['avis']['aRepondre'] === 1 && $au['avis']['reseau'] === 1 && $au['avis']['note'] === 4.4
+    && in_array('corriger', array_column($au['actions'], 'genre'), true) && in_array(['genre' => 'repondre', 'n' => 1], $au['actions'], true));
+check('audit : ni connecteur ni bout de clé Google ; les phrases de Trooper', !str_contains(json_encode($au), 'AIza') && $au['trooper']['classement'] === 'À « koekebrood Halle », tu es 9e.');
+check('audit : ce que Troop a reçu — les faits, ni la clé ni une autre boutique', ($cmAudit[0]['op'] ?? '') === 'audit_google' && $cmAudit[0]['boutique']['id'] === '4'
+    && $cmAudit[0]['faits']['classement'] === $au['classement'] && !str_contains(json_encode($cmAudit[0]), 'AIza'));
+check('audit : le relevé lu au cockpit (GET /visibilite), sa date ; Wavre ni montrée ni envoyée ; l’humeur et le budget de Trooper',
+    str_ends_with((string) ($agCockpit[0] ?? ''), '/api/cockpit/visibilite') && $au['releve'] === ['le' => $luAg, 'ancien' => false] && $au['raisonReleve'] === null
+    && !str_contains(json_encode([$au, $cmAudit[0]], JSON_UNESCAPED_UNICODE), 'Téléphone différent') && $au['humeur']['n'] === 4 && $au['budget']['budget'] == 100
+    && !array_key_exists('url', $au['avis']), json_encode([$agCockpit, $au['releve'] ?? null]));
+[$c2] = $fr('GET', '/franchise/assistant/audit');
+check('audit gardé 24 h : deux lectures, un seul appel à Troop ; relire=1 le refait', $c2 === 200 && count($cmAudit) === 1
+    && $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1'])[0] === 200 && count($cmAudit) === 2);
+[$c] = $fr('GET', '/franchise/assistant/audit', [], ['shop' => '2']);
+check('audit d’une boutique hors session : 403', $c === 403);
+
+// Troop glisse un chiffre qu'il n'a pas reçu, laisse une partie vide (le modèle n'a pas fini), et met un lien dans le texte pour Google.
+$agTroop = [200, array_merge($agRep, ['fiche' => 'Tu as 37 photos sur ta fiche.', 'avis' => '', 'actions' => [['theme' => 'cougnous', 'google' => 'Koekebrood bestellen op www.atelierby.be']]])];
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+$act = array_column(array_filter($au['actions'] ?? [], static fn ($a) => $a['genre'] === 'post'), null, 'theme');
+$simplesAg = sfAgSimples(end($cmAudit)['faits']);
+check('audit : un chiffre que Troop n’a pas reçu (37 photos), une partie vide → les phrases simples ; un texte Google avec un lien → aucun ; le reste de Trooper gardé', $c === 200
+    && $au['phrases']['fiche'] === $simplesAg['fiche'] && $au['phrases']['avis'] === $simplesAg['avis'] && !str_contains(json_encode($au), '37 photos') && $act['cougnous']['google'] === null
+    && $au['phrases']['classement'] === 'À « koekebrood Halle », tu es 9e.' && $au['trooper'] !== null, json_encode($au['phrases'] ?? null, JSON_UNESCAPED_UNICODE));
+// Le budget du mois de Trooper épuisé : l'audit sort sans ses mots, et n'est pas gardé.
+$agTroop = [402, ['erreur' => 'Le budget du mois du community manager est épuisé pour cette boutique.']];
+$nAg = count($cmAudit);
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+[$c2] = $fr('GET', '/franchise/assistant/audit');
+check('audit, budget de Trooper épuisé : 200, les phrases simples et la raison, aucun texte pour Google ; pas gardé (la lecture suivante rappelle Troop)', $c === 200
+    && $au['trooper'] === null && str_contains((string) $au['raison'], 'budget') && $au['phrases'] === sfAgSimples($cmAudit[$nAg]['faits'])
+    && !array_filter($au['actions'], static fn ($a) => ($a['google'] ?? null) !== null) && !isset($au['humeur']) && $c2 === 200 && count($cmAudit) === $nAg + 2,
+    json_encode([$au['raison'] ?? null, count($cmAudit), $nAg]));
+// Le cockpit injoignable : pas de relevé ; les avis restent.
+$agTroop = [200, $agRep]; $agVis = [0, ''];
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+check('audit, cockpit injoignable : pas de relevé (dit), ni fiche ni classement ; l’avis et « Répondre » restent', $c === 200 && $au['releve'] === null
+    && str_contains((string) $au['raisonReleve'], 'illisible') && $au['fiche'] === null && $au['classement'] === null && $au['avis']['aRepondre'] === 1
+    && $au['actions'] === [['genre' => 'repondre', 'n' => 1]], json_encode($au, JSON_UNESCAPED_UNICODE));
+check('… et Trooper ne parle pas d’une fiche qu’il n’a pas reçue : l’audit dit ce qui manque', $au['phrases']['fiche'] === $au['raisonReleve']
+    && $au['phrases']['avis'] === 'Ta note est sous la cible.', json_encode($au['phrases'], JSON_UNESCAPED_UNICODE));
+// Un relevé illisible n'est pas gardé 24 h : la lecture suivante rappelle Troop (le cockpit est encore injoignable ici).
+$nIll = count($cmAudit);
+[$c2] = $fr('GET', '/franchise/assistant/audit');
+check('audit, relevé illisible : pas gardé 24 h, la lecture suivante rappelle Troop', $c2 === 200 && count($cmAudit) === $nIll + 1);
+// Une fiche que Google n'a pas rendue (erreur de l'API, « Fiche illisible ») : l'affaire du réseau, jamais « Corriger », et l'erreur brute n'est ni montrée ni envoyée.
+$agVis = $visAg([array_merge($halAg, ['fiche' => null, 'erreurFiche' => 'HTTP 429 : projet cloud-9', 'ecarts' => [
+    ['gravite' => 1, 'quoi' => 'Fiche illisible', 'detail' => 'HTTP 429 : projet cloud-9', 'ou' => 'google']]]), $wavAg]);
+$nFi = count($cmAudit);
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+check('audit, fiche illisible (Google en erreur) : écart au réseau, détail neutre, pas de « Corriger » ; « HTTP 429 » ni dans la réponse ni chez Troop', $c === 200
+    && array_column($au['fiche']['ecarts'], 'qui', 'quoi') === ['Fiche illisible' => 'reseau']
+    && str_contains($au['fiche']['ecarts'][0]['detail'], 'le réseau relance la lecture')
+    && !in_array('corriger', array_column($au['actions'], 'genre'), true)
+    && !str_contains(json_encode([$au, $cmAudit[$nFi] ?? null], JSON_UNESCAPED_UNICODE), 'HTTP 429'), json_encode($au['fiche'] ?? null, JSON_UNESCAPED_UNICODE));
+$agVis = $visAg([$halAg, $wavAg]);
+// Halle absente du relevé ; puis un relevé de 20 jours.
+$agVis = $visAg([$wavAg]);
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+check('audit, Halle absente du relevé : pas de relevé, sa raison (le réseau la relit)', $c === 200 && $au['releve'] === null
+    && str_contains((string) $au['raisonReleve'], 'pas encore été relue') && $au['fiche'] === null && $au['classement'] === null, json_encode($au['raisonReleve'] ?? null));
+$agVis = $visAg([array_merge($halAg, ['lu_le' => $jAg(-20) . ' 06:40']), $wavAg]);
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+check('audit, relevé de 20 jours : ancien, sa date et pourquoi', $c === 200 && $au['releve'] === ['le' => $jAg(-20) . ' 06:40', 'ancien' => true] && count($au['classement']) === 4
+    && str_contains((string) $au['raisonReleve'], 'chaque lundi'), json_encode([$au['releve'] ?? null, $au['raisonReleve'] ?? null]));
+// Les avis Google cachés aux boutiques par le réseau.
+$agVis = $visAg([$halAg, $wavAg]);
+sfReglesPut(array_merge(sfRegles(), ['voirAvisGoogle' => false]));
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+sfReglesPut(array_merge(sfRegles(), ['voirAvisGoogle' => true]));
+check('audit, avis Google non partagés par le réseau : pas de partie Avis, pas de « Répondre » ; le lien de la fiche, celui du relevé', $c === 200 && $au['avis'] === null
+    && !in_array('repondre', array_column($au['actions'], 'genre'), true) && $au['fiche']['lien'] === 'https://maps.google.com/?cid=99', json_encode($au['actions'] ?? null));
+// Aucune recherche lue par Google (erreur, ou rang illisible) : un classement vide, et la phrase qui le dit (Troop n'a pas fini la sienne).
+$agVis = $visAg([array_merge($halAg, ['rangs' => [$rangAg('boulangerie', 'boulangerie {ville}', 'bakkerij Halle', null, [], 'HTTP 429 : quota Places'),
+    $rangAg('cougnous', 'cougnou {ville}', 'koekebrood Halle', null)]]), $wavAg]);
+$agTroop = [200, array_merge($agRep, ['classement' => ''])];
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+$agVis = $visAg([$halAg, $wavAg]); $agTroop = [200, $agRep];
+check('audit, aucune recherche lisible : classement vide (jamais « pas dans les 20 »), la phrase qui le dit, aucune idée de post', $c === 200 && $au['classement'] === []
+    && $au['phrases']['classement'] === sfAgSimples(end($cmAudit)['faits'])['classement'] && str_contains($au['phrases']['classement'], 'aucune de tes recherches')
+    && !in_array('post', array_column($au['actions'], 'genre'), true) && $au['releve'] !== null, json_encode([$au['classement'] ?? null, $au['phrases'] ?? null], JSON_UNESCAPED_UNICODE));
+// TF Buddy injoignable : le catalogue gardé 6 h a encore le koekebrood, mais sans ses périodes rien n'est « en vente » : aucune idée de post.
+$catGarde = array_column((array) (socSetting('tfb_cache_catalogue_4')['items'] ?? []), 'name');
+$tfbAuditAg = Tfb::$transport;
+Tfb::$transport = static fn (string $m, string $url, array $h, ?string $body): array => [0, ''];
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+Tfb::$transport = $tfbAuditAg;
+check('audit, TF Buddy injoignable : aucune idée de post (même avec le catalogue gardé), le reste de l’audit sort', in_array('Koekebrood', $catGarde, true) && $c === 200
+    && !in_array('post', array_column($au['actions'], 'genre'), true) && count($au['classement']) === 4
+    && array_column($au['actions'], 'genre') === ['corriger', 'repondre'], json_encode([$catGarde, $au['actions'] ?? null], JSON_UNESCAPED_UNICODE));
+// Seul l'avis rouge, gardé par le réseau, reste ouvert (l'orange est traité) : rien à répondre pour la boutique.
+Db::exec('UPDATE mar_sa_commentaire SET traite_le = NOW() WHERE id = ?', [$idG('g3')]);
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+Db::exec('UPDATE mar_sa_commentaire SET traite_le = NULL WHERE id = ?', [$idG('g3')]);
+check('audit, seul un avis gardé par le réseau reste ouvert : rien à répondre (0), 1 au réseau, pas de « Répondre »', $c === 200 && $au['avis']['aRepondre'] === 0
+    && $au['avis']['reseau'] === 1 && !in_array('repondre', array_column($au['actions'], 'genre'), true), json_encode([$au['avis'] ?? null, $au['actions'] ?? null]));
+// Le texte pour Google : un nombre que Troop n'a pas reçu, puis un texte trop long → pas de texte (pas de bouton « Copier pour Google »).
+$agTroop = [200, array_merge($agRep, ['actions' => [['theme' => 'cougnous', 'google' => 'Koekebrood : 77 stuks vers gebakken deze week.']]])];
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+$gChiffre = array_column(array_filter($au['actions'] ?? [], static fn ($a) => $a['genre'] === 'post'), 'google', 'theme');
+$agTroop = [200, array_merge($agRep, ['actions' => [['theme' => 'cougnous', 'google' => str_repeat('Koekebrood vers gebakken. ', 40)]]])];
+[$c2, $au2] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+$gLong = array_column(array_filter($au2['actions'] ?? [], static fn ($a) => $a['genre'] === 'post'), 'google', 'theme');
+$agTroop = [200, $agRep];
+check('audit, texte pour Google avec un nombre inconnu (77), ou de plus de 750 caractères : aucun texte ; les phrases de Trooper restent', $c === 200 && $c2 === 200
+    && array_key_exists('cougnous', $gChiffre) && $gChiffre['cougnous'] === null && array_key_exists('cougnous', $gLong) && $gLong['cougnous'] === null
+    && $au['trooper'] !== null && $au2['trooper'] !== null, json_encode([$gChiffre, $gLong]));
+// Vers le cockpit : la session du siège si elle est là, sinon le jeton de service.
+$cookieAvantAg = $_COOKIE[BO_AUTH_COOKIE] ?? null;
+unset($_COOKIE[BO_AUTH_COOKIE]); $hJeton = BoCockpit::entetes();
+$hLocal = BoCockpit::entetesPour('http://127.0.0.1/consulant_bo/api/cockpit/visibilite');
+$hTls = BoCockpit::entetesPour('https://exemple.be/consulant_bo/api/cockpit/visibilite');
+$hClair = BoCockpit::entetesPour('http://exemple.be/consulant_bo/api/cockpit/visibilite');
+$hIllisible = BoCockpit::entetesPour('http:///exemple.be/consulant_bo/api/cockpit/visibilite');
+$_COOKIE[BO_AUTH_COOKIE] = 'session-siege'; $hCookie = BoCockpit::entetes();
+if ($cookieAvantAg === null) { unset($_COOKIE[BO_AUTH_COOKIE]); } else { $_COOKIE[BO_AUTH_COOKIE] = $cookieAvantAg; }
+$aEntete = static fn (array $h, string $debut): bool => (bool) array_filter($h, static fn ($x) => str_starts_with($x, $debut));
+check('vers le cockpit : sans session du siège, le jeton de service (X-Service-Token) ; avec elle, son cookie et pas le jeton', in_array('X-Service-Token: ' . $jetonAg, $hJeton, true)
+    && !$aEntete($hJeton, 'Cookie:') && in_array('Cookie: ' . BO_AUTH_COOKIE . '=session-siege', $hCookie, true) && !$aEntete($hCookie, 'X-Service-Token:'), json_encode([$hJeton, $hCookie]));
+check('… le jeton de service jamais en HTTP clair hors de la machine : vers 127.0.0.1 ou en HTTPS oui, vers http://exemple.be non', in_array('X-Service-Token: ' . $jetonAg, $hLocal, true)
+    && in_array('X-Service-Token: ' . $jetonAg, $hTls, true) && !$aEntete($hClair, 'X-Service-Token:') && in_array('Accept: application/json', $hClair, true), json_encode([$hLocal, $hTls, $hClair]));
+check('… ni vers une adresse illisible (sans hôte) : rien ne prouve qu’elle est à l’abri', !$aEntete($hIllisible, 'X-Service-Token:')
+    && in_array('Accept: application/json', $hIllisible, true), json_encode($hIllisible));
+// Ranger.
+Tfb::$transport = $tfbAvantAg; BoCockpit::$transport = $cockpitAvantAg; TroopCm::$transport = $troopAvantAg;
+socSettingPut('trooper_audit_4', null, false); socSettingPut('tfb_cache_catalogue_4', $cacheCatAg, false);
+sfReglesPut($regAg);
+if ($jetonAjoute) { $pdo->exec("DELETE FROM erp_cles WHERE cle = 'erp_jeton_service'"); }
+unset($_COOKIE[SF_COOKIE]);
 Db::exec('DELETE FROM mar_sa_google_suivi'); Db::exec('DELETE FROM mar_sa_avis_scan');
 Db::exec("DELETE FROM mar_sa_commentaire WHERE canal = 'gg'");
 $pdo->exec("DELETE FROM ceo_shop WHERE id = '5'"); $pdo->exec('DROP TABLE ceo_shop_reputation'); $pdo->exec('DROP TABLE ceo_shop_review'); $pdo->exec("DELETE FROM ceo_app_setting WHERE `key` = 'reputationCible'");

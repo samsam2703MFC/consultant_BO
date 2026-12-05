@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { addDays, check, creerPost, dLabel, etatFranchise, langues, lundi, media } from '../../lib/franchise/store'
 import type { EtatFranchise, PostFranchise } from '../../lib/franchise/store'
-import { demanderPropositions, ecouteAssistant, lireAssistant, photoDetouree, photoLocale, voixAssistant } from '../../lib/franchise/api'
+import { demanderPropositions, ecouteAssistant, lireAssistant, lireAudit, photoDetouree, photoLocale, voixAssistant } from '../../lib/franchise/api'
+import { adresseEspace } from '../../franchise/routes'
+import AuditGoogle from './AuditGoogle'
+import type { AuditGoogleData } from './AuditGoogle'
 import EditionCm from './EditionCm'
 import VisuelPost from './VisuelPost'
 import type { VisuelHandle } from './VisuelPost'
@@ -141,9 +144,11 @@ export interface AssistantCMProps {
   jourVoulu?: string | null
   /** Venu d'un modèle ou d'une promotion : l'idée déjà écrite. */
   ideeVoulue?: string
+  /** « Répondre » de l'audit Google : l'écran des avis Google à traiter. Sans elle, on y va par l'adresse de l'espace. */
+  onAvisGoogle?: () => void
 }
 
-export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPas, onCalendrier, jourVoulu, ideeVoulue }: AssistantCMProps) {
+export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPas, onCalendrier, jourVoulu, ideeVoulue, onAvisGoogle }: AssistantCMProps) {
   const [cm, setCm] = useState<EtatCm | null>(null)
   const [lecture, setLecture] = useState(true)
   const [n, setN] = useState(3)
@@ -154,6 +159,9 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
   const [busy, setBusy] = useState<string | null>(null)
   const [erreur, setErreur] = useState('')
   const [dire, setDire] = useState('')
+  /** L'audit Google : sa dernière lecture, et s'il remplace les questions / propositions dans la colonne. */
+  const [audit, setAudit] = useState<AuditGoogleData | null>(null)
+  const [auditOuvert, setAuditOuvert] = useState(false)
   const [ecoute, setEcoute] = useState(false)
   const [parle, setParle] = useState(false)
   /** Le jour de la carte qu'on modifie (son éditeur s'ouvre dans la carte). */
@@ -254,6 +262,22 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
     void demander({ genre: 'message', message: m, propositions: cartes.map(versCm) }, 'message')
   }
 
+  // ----- L'audit Google -----
+  const ouvrirAudit = async (relire: boolean) => {
+    setBusy('audit')
+    setErreur('')
+    try {
+      const a = await lireAudit<AuditGoogleData>(relire)
+      setAudit(a)
+      setAuditOuvert(true)
+      setCm((x) => (x ? { ...x, phrase: a.phrases.phrase, humeur: a.humeur ?? x.humeur, portrait: a.portrait ?? x.portrait, budget: a.budget ?? x.budget } : x))
+    } catch (e) {
+      setErreur(message(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+
   // ----- Programmer, comme le pas-à-pas -----
   async function programmer() {
     setEdite(null)
@@ -348,7 +372,7 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
 
   // ----- Le panneau du community manager -----
   const h = humeur?.n ?? 3
-  const bulle = busy === 'proposer' || busy === 'message' ? 'Je regarde ta boutique et je prépare…' : busy?.startsWith('autre:') ? 'Une autre idée, je cherche…' : cm?.phrase || ''
+  const bulle = busy === 'audit' ? 'Je relis ta fiche Google…' : busy === 'proposer' || busy === 'message' ? 'Je regarde ta boutique et je prépare…' : busy?.startsWith('autre:') ? 'Une autre idée, je cherche…' : cm?.phrase || ''
   const panneau = (
     <aside className="card fcm__cm">
       {cm?.portrait ? <img className="fcm__portrait" src={cm.portrait} alt="" /> : null}
@@ -383,6 +407,11 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
             Envoyer
           </button>
         </div>
+      ) : null}
+      {!indispo ? (
+        <button type="button" className="btn btn--sm" disabled={!!busy} onClick={() => void ouvrirAudit(false)}>
+          Audit Google
+        </button>
       ) : null}
       <div className="fcm__pied">
         {cm?.voix && !indispo ? (
@@ -647,7 +676,24 @@ export default function AssistantCM({ etat, ws, poserPhoto, onModifier, onPasAPa
             </span>
           </section>
         ) : null}
-        {phase === 'questions' ? questions : propositions}
+        {auditOuvert && audit ? (
+          <AuditGoogle
+            audit={audit}
+            enCours={busy === 'audit'}
+            onRevenir={() => setAuditOuvert(false)}
+            onRelire={() => void ouvrirAudit(true)}
+            onCreerPost={(i) => {
+              setIdee(i)
+              setAuditOuvert(false)
+              setPhase('questions')
+            }}
+            onRepondre={() => (onAvisGoogle ? onAvisGoogle() : window.location.assign(adresseEspace('google', 'nonTraites=1')))}
+          />
+        ) : phase === 'questions' ? (
+          questions
+        ) : (
+          propositions
+        )}
       </div>
       {panneau}
     </div>
