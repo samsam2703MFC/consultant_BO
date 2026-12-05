@@ -216,6 +216,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Clôture valide aussi le rapprochement du jour de TF Buddy (`pfVersRetours` : ses comptages font foi, version lue, clé
   d'opération ; un produit à recompter, sans comptage ou qui laisserait un stock négatif : rien n'est validé, c'est dit,
   Retours). Une règle pour les obligatoires : 1 pièce (`PF_MIN_OBLIG`, 2 jusque-là).
+  **Sans `?shop`** (05/12/2026, décision 02 de l'audit complet) : `/production` prend le magasin ouvert dans le dashboard de
+  ce navigateur (`localStorage cockpit.shop`, écrit par le dashboard et par un choix dans `/production`), sinon la liste ;
+  une session de magasin attend `window.ACCES_PRET` (`garde.js`) et lit son magasin ; le rail (`?embed=1`) ne change pas.
 - **Commandes : Préparation, Nouvelle commande** (`src/preparation_tfb.php`, `public/dashboard/preparation.js` + `.css`,
   03/12/2026, module 6 du transfert, « fais tout » ; `docs/maquettes/preparation-tfb`) : la troisième vue de Commandes
   (Liste · Tournées · **Préparation**) et « Nouvelle commande » dans sa barre, repris du hub de préparation et de
@@ -486,6 +489,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     copie du mois précédent ; mois à venir, jour du mois. Le complément des modèles d'e-mail garde sa mise en forme (liste
     blanche `rglHtmlSur`). `btqBonMagasin` partout dans Boutique et Campagnes. Assistance : Word, Excel, texte, ZIP (type
     lu dans les octets) et l'onglet Base de connaissance (`?as=savoir`).
+  - **Frais, la structure de marque** (05/12/2026, Sam ; `shared/src/frais_structure.php`, cockpit : Vérification › Frais
+    fixes, `consultant/src/frais_fixes.php`) : quand la marque a publié ses postes, Trésorerie › Frais devient un
+    formulaire (`DashFrais.structure`, `frStructure`) : un montant par poste et par mois, la TVA du poste lue (jamais
+    choisie), la part du CA hors TVA de chaque groupe face au repère, « à remplir » en rouge et dans « À corriger ».
+    `POST /exploitation/frais/poste` écrit avec le compte TF Buddy du magasin seul ; ni ligne libre ni « Ajouter un
+    frais » (409 côté serveur), « Copier du mois précédent » reste ; aucune mention d'une correction de la marque. Le
+    montant part quand on quitte le champ ou sur Entrée, pas sur `change` (le navigateur l'émet aussi quand un nouveau
+    dessin ôte un champ en cours de frappe). Un poste est un type de frais de TF Buddy : une ligne à son type compte
+    dans le poste même sous un autre libellé (`ffNomDeLigne` dans `phDetailLignes` et `phLignesPanel` — l'onglet et le
+    P&L rangent pareil). Tests : `php consultant/bin/tests_frais_fixes.php`.
   **Lot 4, le confort** (Sam : « let's go » ; captures `lot4-avant-*` / `lot4-apres-*` dans les mêmes dossiers, section
   « Lot 4 » de chaque `LISEZMOI.md`, qui dit aussi ce qui est écarté et pourquoi) :
   - **Factures** : cases et « Télécharger les n (ZIP) » (`POST /dashboard/factures/zip`, `PanelApi::binairePost`,
@@ -615,6 +628,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     - **Les décisions** (05/12/2026, Sam : « prends point par point et je dis oui ou non ») : la table est dans
       `LISEZMOI.md` de l'audit ; chaque point accepté a son avant / après dans
       `docs/maquettes/decisions-audit-complet/<NN>-<sujet>/` et n'est codé qu'après son accord.
+      - **Opérationnel, 01 (B) et 03, codés le 05/12/2026** : avant la fermeture habituelle (aujourd'hui, Bruxelles), le
+        P&L du jour est `provisoire` — frais × part de la journée, personnel des heures faites au planning (`phPartJournee`,
+        `phLabourFait`, `shared/src/pnl_ht.php`) ; `net` est ce provisoire. Le CA et les clients du jour viennent du
+        rapport de caisse (`m.ca`) sur toute la page, les heures y sont raccordées (`opRaccordHeures`), « lu à » une fois.
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
   maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,

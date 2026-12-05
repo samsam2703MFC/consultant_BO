@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="ff.css">
+<script src="donnees.js"></script><script src="coque.js"></script><title>B — Frais fixes · un magasin</title></head><body><script>
+const H = MAG[2], S = HALLE.filter((l) => l[4] === 's'), X = HALLE.filter((l) => l[4] === 'h'), Q = HALLE.filter((l) => l[4] === null);
+const haut = (v, r) => Math.round(1000 * v / H.ca) / 10 > r;
+const som = (L, k) => L.reduce((s, l) => s + l[k], 0);
+const ligne = (l) => {
+  const corr = l[2] !== l[3];
+  return `<tr><td>${l[0]}${l[6] ? `<small>${l[6]}</small>` : ''}</td><td class="g mu">${l[1]}</td><td class="mu">${corr ? `<s>${eur(l[2])}</s>` : eur(l[2])}</td>
+  <td class="g"><span class="choix ${l[4] === null ? 'afaire' : ''}">${l[4] === 's' ? STRUCTURE[l[5]][0] : (l[4] === 'h' ? 'Hors structure' : 'À classer')}</span></td>
+  <td><span class="saisie ${corr ? 'corr' : ''}">${nf(l[3])}</span></td></tr>`;
+};
+// par poste obligatoire : ce qui est retenu, sa part du CA, le repère
+const parPoste = STRUCTURE.map((p, i) => { const v = som(S.filter((l) => l[5] === i), 3); return `<tr><td>${p[0]}</td>${v ? `<td>${eur(v)}</td><td class="${haut(v, p[1]) ? 'ko' : 'ok'}">${pct(100 * v / H.ca)}</td>` : '<td class="ko">non saisi</td><td class="ko">—</td>'}<td class="mu">${rep(p[1])}</td></tr>`; }).join('');
+const tS = som(S, 3), tX = som(X, 3), tQ = som(Q, 3), tP = som(HALLE, 2), repTot = STRUCTURE.reduce((s, l) => s + l[1], 0);
+coque('Halle', `<div class="titre"><h1>Frais fixes · Halle</h1><span class="ss">novembre 2026 · CA ${eur(H.ca)}</span></div>
+<div class="chiffres">
+ <div><div class="k">Structure de marque</div><div class="v">${eur(tS)}</div><div class="s ${haut(tS, repTot) ? 'ko' : ''}">${pct(100 * tS / H.ca)} du CA · repère ${rep(repTot)}</div></div>
+ <div><div class="k">Hors structure</div><div class="v">${eur(tX)}</div><div class="s">frais du franchisé, hors résultat type</div></div>
+ <div><div class="k">À classer</div><div class="v">${eur(tQ)}</div><div class="s ko">1 ligne</div></div>
+ <div><div class="k">Saisi au panel</div><div class="v">${eur(tP)}</div><div class="s">${HALLE.length} lignes · 1 corrigée · 1 poste non saisi</div></div>
+</div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 470px;gap:14px;align-items:start">
+<div class="carte"><h3>Les lignes du mois<small>saisies par le franchisé dans TF Buddy</small></h3>
+<table class="t"><thead><tr><th>Poste saisi</th><th class="g">Type au panel</th><th>Saisi</th><th class="g">Classement</th><th>Retenu</th></tr></thead><tbody>
+<tr class="groupe"><td colspan="4">Structure de marque <span>· obligatoire, entre dans le résultat type</span></td><td>${eur(tS)}</td></tr>${S.map(ligne).join('')}
+<tr><td class="ko">Assurances</td><td class="g ko">non saisi ce mois</td><td class="mu">—</td><td class="g"><span class="choix">Assurances</span></td><td><span class="saisie vide">montant</span></td></tr>
+<tr class="groupe"><td colspan="4">Hors structure <span>· frais du franchisé, hors résultat type</span></td><td>${eur(tX)}</td></tr>${X.map(ligne).join('')}
+<tr class="groupe"><td colspan="4">À classer</td><td>${eur(tQ)}</td></tr>${Q.map(ligne).join('')}
+</tbody></table>
+<div class="pied">Le classement d'un poste se garde d'un mois à l'autre. Un montant corrigé garde le montant saisi, barré.</div></div>
+<div class="carte"><h3>Par poste obligatoire</h3>
+<table class="t"><thead><tr><th>Poste</th><th>Retenu</th><th>% du CA</th><th>Repère</th></tr></thead><tbody>${parPoste}
+<tr class="total"><td>Structure de marque</td><td>${eur(tS)}</td><td class="${haut(tS, repTot) ? 'ko' : 'ok'}">${pct(100 * tS / H.ca)}</td><td class="mu">${rep(repTot)}</td></tr></tbody></table></div>
+</div>`, '<span class="b p">Marquer vérifié</span>');
+</script></body></html>

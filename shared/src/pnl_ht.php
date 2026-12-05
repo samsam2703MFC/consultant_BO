@@ -257,6 +257,8 @@ function phLignesPanel(mixed $r): array
         if ($m === null) { continue; }
         $type = $txt($x, ['cost_name', 'type_name', 'cost_type_name', 'type.name', 'cost_type.name', 'category_name', 'category.name', 'cost.name', 'category', 'cost_type', 'type']);
         $nom = $txt($x, ['description', 'name', 'label', 'title']);
+        // Structure de marque publiée (05/12/2026) : une ligne au type d'un poste porte ce poste (frais_structure.php).
+        if (function_exists('ffNomDeLigne')) { $nom = ffNomDeLigne($nom, isset($x['id_cost']) && is_numeric($x['id_cost']) ? (int) $x['id_cost'] : null, $type); }
         if ($nom === '') { $nom = $type !== '' ? $type : 'Frais ' . (string) ($x['id'] ?? (count($out) + 1)); }
         $cle = phCle($nom);
         if (isset($out[$cle])) { $out[$cle]['montant'] += $m; continue; }
@@ -303,8 +305,23 @@ function phFraisPanel(array $sids, string $ym, bool $relire = false): array
     return $out;
 }
 
-/** Les choix « TVA comprise » et taux de plusieurs magasins : [sid => [clé => ['tva' => ?bool, 'taux' => ?float, 'le', 'par']]]. */
+/**
+ * Les choix « TVA comprise » et taux de plusieurs magasins : [sid => [clé => ['tva' => ?bool, 'taux' => ?float, 'le', 'par']]].
+ * La TVA d'un poste de la structure de marque publiée (shared/src/frais_structure.php, 05/12/2026) est la même pour tous
+ * les magasins et passe devant le choix du magasin ; une ligne hors structure garde le sien.
+ */
 function phChoix(array $sids): array
+{
+    $out = phChoixMagasins($sids);
+    $ff = $sids !== [] && function_exists('ffChoixTva') ? ffChoixTva() : [];
+    foreach ($ff as $cle => $c) {
+        foreach ($sids as $sid) { $out[(int) $sid][(string) $cle] = ['tva' => $c['tva'], 'taux' => $c['taux'], 'le' => null, 'par' => 'la structure de marque']; }
+    }
+    return $out;
+}
+
+/** Les choix que chaque magasin a faits lui-même (`panel_frais_tva`), sans la structure de marque. */
+function phChoixMagasins(array $sids): array
 {
     $out = [];
     if ($sids === []) { return $out; }
@@ -410,4 +427,51 @@ function phNetJour(?float $mbTtc, float $ca, float $partTva, ?float $labour, ?fl
 {
     if ($mbTtc === null || $labour === null || $ohSaisi === null) { return null; }
     return $mbTtc - $ca * $partTva - $labour - $ohSaisi * ($partFrais ?? 1.0);
+}
+
+/* --- le P&L du jour avant la fermeture (décision 01 de l'audit complet, variante B, 05/12/2026) --------------------- */
+// Sam : « oui : « provisoire » jusqu'à la fermeture, frais au prorata des heures d'ouverture écoulées », puis « B » :
+// avant la fermeture habituelle, aujourd'hui seulement, les frais du jour × la part de la journée écoulée et le personnel
+// des heures déjà faites au planning (panel/docs/maquettes/decisions-audit-complet/01-pnl-jour-provisoire).
+
+/**
+ * La part de la journée d'ouverture écoulée, de 0 à 1 : (maintenant − ouverture) ÷ (fermeture − ouverture), en heures
+ * décimales à l'heure de Bruxelles ($maintenant : 11 h 07 = 11 + 7/60). Les heures sont les habituelles du profil horaire
+ * (`ouvertureHabituelle`, `fermetureHabituelle` de /exploitation/jour). Null sans heures habituelles : pas de prorata.
+ */
+function phPartJournee(float $maintenant, ?int $ouverture, ?int $fermeture): ?float
+{
+    if ($ouverture === null || $fermeture === null || $fermeture <= $ouverture) { return null; }
+    return max(0.0, min(1.0, ($maintenant - $ouverture) / ($fermeture - $ouverture)));
+}
+
+/**
+ * Le P&L du jour est-il provisoire ? Aujourd'hui seulement (à Bruxelles), tant que la journée n'est pas finie : avant la
+ * fermeture habituelle, ou jusqu'à minuit pour un magasin sans profil horaire (pas de prorata, mais la journée continue).
+ */
+function phProvisoire(bool $aujourdhui, ?float $part): bool
+{
+    return $aujourdhui && ($part === null || $part < 1.0);
+}
+
+/**
+ * Le personnel des heures déjà faites au planning, à l'heure dite ($maintenant, heures décimales à Bruxelles) : pour
+ * chaque service d'un salarié (ni franchisé, ni absence, comme `planningCout`), son coût × la part du service déjà faite.
+ * $planning : les lignes de `planning[]` (`debut`, `fin` « HH:MM », `cout`, `franchise`/`horsPnl`, `absence`). Null quand
+ * aucun service n'a de coût (pas de planning, taux inconnus) : le personnel du jour × la part de la journée sert alors.
+ */
+function phLabourFait(array $planning, float $maintenant): ?float
+{
+    $hm = static function (mixed $v): ?float {
+        return is_string($v) && preg_match('/^(\d{1,2}):(\d{2})/', $v, $m) ? (int) $m[1] + (int) $m[2] / 60 : null;
+    };
+    $fait = 0.0; $vus = 0;
+    foreach ($planning as $p) {
+        if (!is_array($p) || !empty($p['franchise']) || !empty($p['horsPnl']) || !empty($p['absence'])) { continue; }
+        $d = $hm($p['debut'] ?? null); $f = $hm($p['fin'] ?? null);
+        if ($d === null || $f === null || $f <= $d || !is_numeric($p['cout'] ?? null)) { continue; }
+        $vus++;
+        $fait += (float) $p['cout'] * max(0.0, min($f, $maintenant) - $d) / ($f - $d);
+    }
+    return $vus > 0 ? round($fait, 2) : null;
 }

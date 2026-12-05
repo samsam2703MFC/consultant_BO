@@ -2477,6 +2477,48 @@ function exJourCalcul(): array
         $ohSource = 'reparti';
         $oh = $ohJ;
         if ($dsOh !== null && $dsOh > 0) { $oh = $dsOh; $ohSource = 'mesure'; }
+        // Les heures où ce jour de semaine vend d'habitude (le profil horaire mémorisé, rebâti chaque semaine) : l'ouverture
+        // et la fermeture habituelles, à l'heure de Bruxelles (03/12/2026, Trooper : « il reste 5 h d'ouverture »). Une
+        // heure compte quand elle fait au moins 1 % de la journée : une vente tardive de temps en temps ne recule pas la
+        // fermeture. Lues ici, avant le P&L (décision 01) ; la projection de fin de journée les reprend plus bas.
+        $ph = null; $heuresOuvertes = null;
+        if ($estAuj) {
+            $ph = profilHeureLire((string) $id, (int) date('N', strtotime($date)));
+            $vieux = $ph['maj'] === null || strtotime((string) $ph['maj']) < strtotime('-7 days');
+            if (($ph['parts'] === [] || $vieux) && $GLOBALS['_profilHRefaits'] < 2) {
+                $GLOBALS['_profilHRefaits']++;
+                if (profilHeureBatir($id, $date) > 0) { $ph = profilHeureLire((string) $id, (int) date('N', strtotime($date))); }
+            }
+            $hv = array_keys(array_filter($ph['parts'], static fn ($p) => (float) $p >= 1));
+            if ($hv) { $heuresOuvertes = [(int) min($hv), (int) max($hv) + 1]; }
+        }
+        // AVANT LA FERMETURE (décision 01 de l'audit complet, variante B, 05/12/2026) : aujourd'hui seulement, à l'heure de
+        // Bruxelles, tant que la fermeture habituelle n'est pas passée, le résultat est « provisoire » : les frais du jour ×
+        // la part de la journée d'ouverture écoulée, le personnel des heures déjà faites au planning (les services des
+        // salariés, comme `planningCout`), sinon le personnel du jour × la même part. À la fermeture, et pour une date
+        // passée : la journée entière, comme avant. `labourJour` et `overheadJour` disent ce qui sera retiré à la fermeture.
+        $bxl = new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels'));
+        $provPart = null; $provisoire = false; $labourJour = $labour; $ohJourSaisi = $oh; $labourProv = null;
+        if (function_exists('phPartJournee') && $estAuj && $bxl->format('Y-m-d') === $date) {
+            $provPart = phPartJournee((int) $bxl->format('G') + (int) $bxl->format('i') / 60, $heuresOuvertes[0] ?? null, $heuresOuvertes[1] ?? null);
+            $provisoire = phProvisoire(true, $provPart);
+        }
+        if ($provisoire && $provPart !== null) {
+            // Les services du planning, chiffrés comme plus bas (le taux du panel × les heures), avant le Gantt.
+            $planCout = [];
+            foreach ($planParShop[(string) $id] ?? [] as $q8) {
+                $tx8 = $tauxDe[(string) $id][(int) $q8['idEmp']] ?? null;
+                $planCout[] = ['debut' => $q8['debut'], 'fin' => $q8['fin'], 'absence' => $q8['absence'] ?? null,
+                    'franchise' => (bool) ($tx8['franchise'] ?? false),
+                    'cout' => ($tx8 !== null && $tx8['taux'] !== null) ? round($q8['h'] * $tx8['taux'], 2) : null];
+            }
+            $fait = phLabourFait($planCout, (int) $bxl->format('G') + (int) $bxl->format('i') / 60);
+            if ($labour !== null) {
+                $labourProv = $fait !== null ? 'heures faites' : 'prorata';
+                $labour = $fait ?? $labour * $provPart;
+            }
+            if ($oh !== null) { $oh *= $provPart; }
+        }
         // Les invendus : le coût de production de ce qui a été jeté se retranche du résultat ;
         // rien de déclaré vaut zéro, un panel muet ne retranche rien et le dit.
         $inv = $invM[$id] ?? ['cout' => null, 'pieces' => null, 'declare' => null, 'source' => 'panel muet'];
@@ -2595,20 +2637,8 @@ function exJourCalcul(): array
         // magasin, pas à chaque affichage. Et au plus deux magasins rafraîchis
         // par requête — un écran ne doit pas payer le rattrapage de tous.
         $proj = null; $projPart = null; $projHeure = null; $projJours = 0; $projMotif = null;
-        $projReste = null; $projRythme = null; $heuresOuvertes = null;
-        if ($estAuj) {
-            $ph = profilHeureLire((string) $id, $wdJour);
-            $vieux = $ph['maj'] === null || strtotime((string) $ph['maj']) < strtotime('-7 days');
-            if (($ph['parts'] === [] || $vieux) && $GLOBALS['_profilHRefaits'] < 2) {
-                $GLOBALS['_profilHRefaits']++;
-                if (profilHeureBatir($id, $date) > 0) { $ph = profilHeureLire((string) $id, $wdJour); }
-            }
-            // Les heures où ce jour de semaine vend d'habitude (le même profil horaire) : l'ouverture et la fermeture
-            // habituelles, à l'heure de Bruxelles (03/12/2026, Trooper : « il reste 5 h d'ouverture »).
-            // Une heure compte quand elle fait au moins 1 % de la journée : une vente tardive de temps en temps ne recule pas
-            // la fermeture.
-            $hv = array_keys(array_filter($ph['parts'], static fn ($p) => (float) $p >= 1));
-            if ($hv) { $heuresOuvertes = [(int) min($hv), (int) max($hv) + 1]; }
+        $projReste = null; $projRythme = null;
+        if ($estAuj && $ph !== null) {
             $hj = $res['hj' . $id] ?? null;
             $heuresJour = is_array($hj) ? ($hj['hours'] ?? null) : null;
             $derniere = -1;
@@ -2835,6 +2865,13 @@ function exJourCalcul(): array
                 ? round($proj / $objJour, 4) : null,
             'objectifJourNom' => jourNomSemaine($date),
             'objectifAtteinte' => ($objJour !== null && $objJour > 0) ? round($ca / $objJour, 4) : null,
+            // Décision 01 (05/12/2026) : le résultat d'avant la fermeture, et ce qui sera retiré à la fermeture (hors TVA).
+            'provisoire' => $provisoire,
+            'provisoirePart' => $provisoire && $provPart !== null ? round($provPart * 100, 1) : null,
+            'labourJour' => $provisoire && $labourJour !== null ? round($labourJour, 2) : null,
+            'labourProvisoire' => $provisoire ? $labourProv : null,
+            'overheadJour' => $provisoire && $ohJourSaisi !== null
+                ? round($ohJourSaisi * ($avecHt ? (float) ($fraisParts[$id][substr($date, 0, 7)]['part'] ?? 1.0) : 1.0), 2) : null,
             'net' => $net !== null ? round($net, 2) : null,
             'netPct' => ($net !== null && $ca > 0) ? round($net / $ca * 100, 1) : null,
             'motifNet' => $net === null ? ($fc === null ? 'coût matière inconnu — le panel ne le chiffre pas et les tickets ne sont pas lus' : 'P&L mensuel sans réponse — main-d’œuvre ou frais généraux indisponibles') : null,

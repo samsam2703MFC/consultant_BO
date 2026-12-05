@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="ff.css">
+<script src="donnees2.js"></script><script src="coque2.js"></script><title>V2 D — Frais fixes · le réseau, hors TVA</title></head><body><script>
+const val = (g, i) => (i === 2 ? hGroupe(g[0]) : g[3 + (i > 2 ? i - 1 : i)]);
+const cell = (v, i, r) => v == null ? '<td class="ko">pas rempli</td>' : `<td>${eur(v)}<small class="${haut(v, MAG[i].ca, r) ? 'ko' : 'ok'}">${pct(100 * v / MAG[i].ca)}</small></td>`;
+const tot = MAG.map((m, i) => GROUPES.reduce((s, g) => s + (val(g, i) || 0), 0));
+const lignes = GROUPES.map((g) => `<tr><td>${g[1]}</td><td class="mu">${rep(g[2])}</td>${MAG.map((m, i) => cell(val(g, i), i, g[2])).join('')}</tr>`).join('')
+  + `<tr class="total"><td>Structure de marque</td><td class="mu">${rep(REPERE)}</td>${tot.map((t, i) => `<td>${eur(t)}<small class="${haut(t, MAG[i].ca, REPERE) ? 'ko' : 'ok'}">${pct(100 * t / MAG[i].ca)}</small></td>`).join('')}</tr>`
+  + `<tr class="sous"><td>Frais du franchisé, hors structure</td><td></td>${MAG.map((m) => `<td>${eur(m.hors)}</td>`).join('')}</tr>`
+  + `<tr class="sous"><td>Postes à remplir</td><td></td>${MAG.map((m) => `<td class="${m.manque ? 'ko' : ''}">${m.manque || '—'}</td>`).join('')}</tr>`
+  + `<tr class="sous"><td>Vérification</td><td></td>${MAG.map((m) => `<td class="${m.verif.startsWith('vérifié') ? 'ok' : (m.verif === 'en cours' ? '' : 'ko')}">${m.verif}</td>`).join('')}</tr>`;
+coque('Réseau', `<div class="titre"><h1>Frais fixes</h1><span class="ss">novembre 2026 · la structure de marque de chaque magasin, hors TVA</span></div>
+<div class="carte" style="max-width:1180px"><table class="t"><thead><tr><th>Structure de marque</th><th>Repère</th>${MAG.map((m) => `<th>${m.nom}<small>CA hors TVA ${eur(m.ca)}</small></th>`).join('')}</tr></thead><tbody>${lignes}</tbody></table>
+<div class="pied">Sous chaque montant : sa part du CA hors TVA du mois, verte jusqu'au repère, rouge au-dessus. Seule la structure de marque entre dans le résultat d'exploitation type.</div></div>`,
+'<span class="b sel">Novembre 2026</span>');
+</script></body></html>

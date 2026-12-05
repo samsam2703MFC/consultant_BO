@@ -26,3 +26,14 @@
 .fx-aj-cx { margin: 0; font-size: 12.5px; color: var(--muted); }
 .fx-aj-cx .linklike { margin-left: 4px; }
 .frl-fen-p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+/* Le formulaire de la structure de marque (05/12/2026, maquette consultant/docs/maquettes/frais-fixes, v3-b) : un champ par
+ * poste, le groupe en ligne de titre avec sa part du CA hors TVA (verte, rouge au-dessus du repère, grise en cours de mois). */
+.frs .ok { color: var(--green); }
+.frs .ko { color: var(--accent); }
+.frs-t td:first-child { white-space: normal; }
+.frs-t tr.frs-g td { background: var(--table-head); font-weight: 600; border-bottom: 1px solid var(--line); }
+.frs-t tr.frs-g td > span { font-weight: 400; color: var(--muted); }
+.frs-t .frs-m { width: 120px; min-height: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+.frs-t .frs-m.vide { border-color: var(--accent); }
+.frs-t .frs-m:disabled { background: var(--color-background-secondary); color: var(--muted); }
+.frs-pied { margin: 0; padding: 10px 16px 14px; font-size: 12px; line-height: 1.5; color: var(--muted); }

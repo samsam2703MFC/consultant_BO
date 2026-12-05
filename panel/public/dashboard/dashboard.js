@@ -399,6 +399,7 @@
   function urlMaj() {
     const u = new URL(location.href);
     u.searchParams.set('shop', S.shop); u.searchParams.set('vue', S.vue); u.searchParams.set('date', S.date);
+    if (!EMBED && !EMBED_PM) { try { localStorage.setItem('cockpit.shop', String(S.shop)); } catch (e) { /* le magasin ouvert, que /production reprend (décision 02, 05/12/2026) */ } }
     if (EMBED) { u.searchParams.set('onglet', S.ppOnglet); }
     if (S.vue === 'production' && !EMBED) { u.searchParams.set('pf', S.pfPage); } else { u.searchParams.delete('pf'); }
     if (ACH_VUES.includes(S.vue) && S.achOng) { u.searchParams.set('ao', S.achOng); } else { u.searchParams.delete('ao'); }
@@ -1328,7 +1329,7 @@
     const V = maVerdictDe(T, false), auj = S.date === AUJ;
     const c = m.net == null ? '' : MA.net(m.netPct);
     return `<div class="db-card ma-hero"><div class="top"><span class="kick">Le résultat du jour</span><span class="chip ${V.cls}">${V.titreN}</span></div>
-      <div class="big"><b class="${c}">${m.net == null ? '—' : fS(m.net)}</b><span>${m.net == null ? esc(m.motifNet || 'P&L incomplet') : fP(m.netPct) + ' des ventes'}</span></div>
+      <div class="big"><b class="${c}">${m.net == null ? '—' : fS(m.net)}</b><span>${m.net == null ? esc(m.motifNet || 'P&L incomplet') : fP(m.netPct) + ' des ventes' + (m.provisoire ? ' · provisoire' : '')}</span></div>
       <div class="sub">${V.n ? 'à surveiller : ' : ''}${V.em}${auj ? ' · la journée continue' : ''}</div>${cascade(m, d)}</div>`;
   }
   /**
@@ -3172,13 +3173,42 @@
     const lignesC = cmd && Array.isArray(cmd.lignes) ? cmd.lignes : [];
     const retard = lignesC.filter(l => String(l.quand || '') < nowStr && String(l.quand || '').slice(0, 10) < AUJ + 'z');
     const retardN = cmd ? (cmd.retard != null ? cmd.retard : retard.length) : 0;
-    // Les tickets du jour d'abord ; tant qu'ils se lisent, le chiffre du Résultat du jour.
-    const ca = ST && ST.totaux ? ST.totaux.ca : (m ? m.ca : null), tk = ST && ST.totaux ? ST.totaux.tickets : (m ? m.tickets : null);
+    // Un seul chiffre d'affaires (décision 03 de l'audit complet, 05/12/2026) : le CA et les clients du jour sont ceux du
+    // rapport de caisse (/exploitation/jour), pour toutes les cartes ; /ventes/stats ne sert qu'en repli, tant que
+    // /exploitation/jour n'a pas répondu, et pour ce que le rapport de caisse n'a pas (les heures, les catégories).
+    const caZ = m && m.ca != null;
+    const ca = caZ ? m.ca : (ST && ST.totaux ? ST.totaux.ca : null), tk = m && m.tickets != null ? m.tickets : (ST && ST.totaux ? ST.totaux.tickets : null);
+    // Les heures du jour : celles de /ventes/stats, sinon de margin-heatmap, raccordées au CA du rapport de caisse (la
+    // courbe finit sur le chiffre du jour). L'heure où le cockpit a lu TF Buddy (`cache.le`), dite une fois au résumé.
+    const hBrut = ST && Array.isArray(ST.heures) && ST.heures.length ? ST.heures : (m && Array.isArray(m.heures) ? m.heures : []);
+    const heures = caZ ? opRaccordHeures(hBrut, m.ca) : hBrut;
+    const lu = caZ && JD && JD.estAujourdhui && JD.cache && JD.cache.le ? opLuA(JD.cache.le) : null;
     const ncL = NC && Array.isArray(NC.nc) ? NC.nc : [];
     const sk = SK && !SK.indispo ? SK : null;
 
     const listeC = CA && Array.isArray(CA.liste) ? CA.liste : [];
-    return { now, fin, U, ST, JD, m, CM, SK, CA, INV, NC, PR, prods, vides, manques, trop, cuissons, prochaine, planning, absents, enPoste, releve, cmd, lignesC, retard, retardN, ca, tk, ncL, sk, listeC };
+    return { now, fin, U, ST, JD, m, CM, SK, CA, INV, NC, PR, prods, vides, manques, trop, cuissons, prochaine, planning, absents, enPoste, releve, cmd, lignesC, retard, retardN, ca, tk, heures, lu, ncL, sk, listeC };
+  }
+  /** Les heures du jour raccordées au CA du rapport de caisse (décision 03, 05/12/2026) : chaque heure × (CA du jour ÷ somme
+   *  des heures), au centime, la dernière heure vendue prend l'arrondi ; les clients par heure ne bougent pas (des entiers).
+   *  Sans heures, sans CA ou sans ventes aux heures : les heures telles quelles. */
+  function opRaccordHeures(H, ca) {
+    if (!Array.isArray(H) || !H.length || ca == null || !(+ca > 0)) { return Array.isArray(H) ? H : []; }
+    const somme = H.reduce((t, x) => t + (+x.ca || 0), 0);
+    if (!(somme > 0)) { return H; }
+    const k = +ca / somme, r2 = v => Math.round(v * 100) / 100;
+    let der = -1;
+    H.forEach((x, i) => { if ((+x.ca || 0) !== 0 && (der < 0 || +x.h >= +H[der].h)) { der = i; } });
+    const out = H.map(x => Object.assign({}, x, { ca: r2((+x.ca || 0) * k) }));
+    out[der].ca = r2(+ca - out.reduce((t, x, i) => i === der ? t : t + x.ca, 0));
+    return out;
+  }
+  /** « 11 h 07 » : l'heure de Bruxelles d'un horodatage ISO (`cache.le` d'une réponse du cockpit). */
+  function opLuA(iso) {
+    const t = new Date(iso);
+    if (isNaN(t)) { return null; }
+    try { return t.toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit', hour12: false }).replace(':', ' h '); }
+    catch (e) { return t.toTimeString().slice(0, 5).replace(':', ' h '); }
   }
   /* ── Le duel avec J−7 (maquette B du 08/10/2026) ──────────────────────────────
    * Chaque chiffre du jour se compare d'abord à J−7 à la même heure (le serveur arrête la
@@ -3564,7 +3594,7 @@
   function opDuelHeures(D) {
     const { now, fin, ST, m } = D;
     const B = opDuelBase(D), j7 = B.j7;
-    const hA = ST && Array.isArray(ST.heures) && ST.heures.length ? ST.heures : (m && Array.isArray(m.heures) ? m.heures : []);
+    const hA = D.heures || [];   // raccordées au CA du rapport de caisse (opDonnees, décision 03)
     const h7 = j7 && Array.isArray(j7.heures) ? j7.heures : [];
     if (!hA.length || !h7.length) { return ''; }
     // Les clients ne se dessinent que si les deux journées ont leurs tickets heure par heure.
@@ -4035,7 +4065,8 @@
     return chrResume({
       aria: 'Résumé du jour', v: fE(ca),
       et: A ? { sig: A.sig, mot: CHR_MOTS[enCours ? 'cours' : 'clos'][A.sig] } : null,
-      q: 'de chiffre d’affaires' + (auj ? (enCours ? ' aujourd’hui, en direct' : ' aujourd’hui') : ' le ' + fD(S.date)),
+      // L'heure de lecture du rapport de caisse, une fois, en gris (décision 03, 05/12/2026), à la place de « , en direct ».
+      q: 'de chiffre d’affaires' + (auj ? ' aujourd’hui' : ' le ' + fD(S.date)), qLu: auj && D.lu ? 'lu à ' + D.lu : '',
       q2: obj ? `${fP(100 * ca / obj)} de l’objectif de ${fE(obj)}` : 'pas d’objectif du jour',
       jauge: obj ? chrJauge(ca, obj, repere, A, enCours ? 'attendu à cette heure' : 'objectif', proj) : '',
       meta: obj ? `${enCours ? 'attendu à ' + opHM(D.now) + ' : ' + fE(attendu) : 'objectif ' + fE(obj)} · <span class="${ca >= repere ? 'ok' : 'ko'}">${fS(ca - repere)}</span>` : '',
@@ -7821,6 +7852,7 @@
     if (S.err[k]) { return h + `<div class="db-err">Frais : ${esc(S.err[k])} ${relire}</div></div>`; }
     if (!D) { return h + squelette(6) + '</div>'; }
     if (D.indispo) { return h + `<div class="db-alerte">${esc(D.motif || 'frais indisponibles')}</div></div>`; }
+    if (D.structure && window.DashFrais && window.DashFrais.structure) { return frStructure(D, nav, relire); }
     if (!D.lu) { return h + `<div class="db-alerte">Le panel n’a pas répondu pour les frais de ${esc(frMoisLib(S.frMois))}. ${relire}</div>${frRendAjout(D)}</div>`; }
     if (!(D.lignes || []).length) { return h + `<div class="db-alerte">Aucun frais saisi au panel pour ${esc(frMoisLib(S.frMois))}.</div>${frLignes(D)}${frRendAjout(D)}</div>`; }
     const TAUX = D.taux || [0, 6, 12, 21];
@@ -7864,6 +7896,22 @@
         <p style="margin:0">Un poste pas encore indiqué compte tel que saisi et reste marqué « à indiquer », ici et sous la ligne « Frais généraux » du P&amp;L. Recliquer le choix le remet à indiquer.</p>
       </div></div></div></div>`;
     return h;
+  }
+  /**
+   * L'onglet quand la marque a publié sa structure de frais (05/12/2026, maquette consultant/docs/maquettes/frais-fixes,
+   * v3-b ; frais.js, DashFrais.structure) : le magasin ne remplit que les postes de la marque, un montant par mois. Le
+   * résumé (§7.13) : les frais hors TVA que le P&L compte et leur part du CA hors TVA face au repère ; « À corriger », un
+   * bouton par poste à remplir, qui mène à son champ. Ni choix de TVA, ni ligne libre, ni « Ajouter un frais ».
+   */
+  function frStructure(D, nav, relire) {
+    const T = D.structure, mois = frMoisLib(S.frMois), pc = n => nf(n, Math.abs(n - Math.round(n)) < 0.05 ? 0 : 1) + ' %';
+    let h = `<div class="fx">${nav}<p class="fx-intro">Les postes de frais du magasin sont donnés par la marque. Indique pour chacun le montant du mois, celui de la facture. La TVA de chaque poste est réglée par la marque : elle sert à lire les frais hors TVA, face au CA hors TVA.</p>`;
+    if (!T.lu) { return h + `<div class="db-alerte">TF Buddy n’a pas répondu pour les frais de ${esc(mois)}. ${relire}</div></div>`; }
+    const AC = [];
+    (T.groupes || []).forEach(g => (g.postes || []).forEach(p => { if (p.montant == null) { AC.push({ sig: 'stop', txt: `${esc(p.nom)} : à remplir`, attr: `data-ac="frs-p-${esc(p.id)}" title="le champ du poste"` }); } }));
+    const part = T.pct == null ? (T.caHt == null ? 'le CA hors TVA du mois n’est pas lu' : '') : pc(T.pct) + ' du CA hors TVA' + (T.repere != null ? ' · repère ' + pc(T.repere) : '') + ' · CA ' + fE(T.caHt) + (T.clos ? '' : ' · mois en cours');
+    h += acBloc(AC, true, { v: fU(T.ht), q: `de frais hors TVA en ${mois} : ce que le P&L court compte`, s: part });
+    return h + window.DashFrais.structure(D, frCtx(D)) + '</div>';
   }
   function frBrancher() {
     // « À corriger » (26/11/2026) : l'onglet est dessiné par le module de trésorerie, après le branchement de la page.
@@ -9242,7 +9290,10 @@
   function tuile(k, v, s, cls) { return `<div class="db-tui ${cls || ''}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`; }
   /* Le P&L court hors TVA (16/11/2026, src/pnl_ht.php, maquette docs/maquettes/frais-tva) : le CA encaissé (TTC) en tête,
    * la TVA des tickets retirée, puis tout se rapporte au CA hors TVA ; les frais généraux sans leur TVA (onglet Frais).
-   * Une réponse d'avant (sans `caHt`) garde l'ancienne cascade. */
+   * Une réponse d'avant (sans `caHt`) garde l'ancienne cascade.
+   * Avant la fermeture (décision 01 de l'audit complet, variante B, 05/12/2026 ; `m.provisoire`, exJourCalcul) : « provisoire »
+   * en gris à côté du résultat, les frais au prorata de la journée écoulée, le personnel des heures faites au planning, et ce
+   * que chacun pèsera à la fermeture. */
   function cascade(m, d) {
     const se = (d && d.seuils) || {};
     const ca = m.ca != null ? m.ca : m.realise;
@@ -9262,16 +9313,22 @@
       ${ligne('− TVA des tickets', fP(m.tvaPart) + ' du TTC · ' + esc(m.tvaSource || ''), fE(-m.tva), '', gris, barreCa(m.tva), false, 'reversée à l’État')}
       ${ligne('= Chiffre d’affaires hors TVA', '', fE(m.caHt), '100 %', 'var(--color-text)', 100, true, '')}`
       : ligne('Chiffre d’affaires', clients, fE(ca), '100 %', 'var(--color-text)', 100, true, '');
-    const noteFrais = ht && m.overheadSaisi != null
-      ? `${fE(m.overheadSaisi)} saisis, ${fE(m.overheadTva || 0)} de TVA retirée${m.fraisAIndiquer ? ' · ' + m.fraisAIndiquer + ' poste' + (m.fraisAIndiquer > 1 ? 's' : '') + ' à indiquer' : ''} <span class="db-cl-lien" data-vue="frais" role="button" tabindex="0" title="${esc(m.fraisSource || '')}">Frais ▸</span>` : '';
+    // Avant la fermeture : ce que pèsent le personnel et les frais de la journée entière, à droite ; d'où vient le montant, dessous.
+    const prov = !!m.provisoire, partJ = prov && m.provisoirePart != null ? fP0(m.provisoirePart) + ' de la journée' : '';
+    const sousPers = [se.labour != null ? 'cible ' + fP(persPaliers(se).cible) : '', prov ? (m.labourProvisoire === 'heures faites' ? 'heures faites' : (m.labourProvisoire === 'prorata' ? partJ : '')) : ''].filter(Boolean).join(' · ');
+    const notePers = [prov && m.labourJour != null ? fE(m.labourJour) + ' à la fermeture' : '', fr].filter(Boolean).join(' · ');
+    const sousFrais = [se.overhead != null ? 'seuil ' + fP(se.overhead) : '', partJ].filter(Boolean).join(' · ');
+    const lienFrais = `<span class="db-cl-lien" data-vue="frais" role="button" tabindex="0" title="${esc(m.fraisSource || '')}">Frais ▸</span>`;
+    const noteFrais = prov && m.overheadJour != null ? `${fE(m.overheadJour)} à la fermeture ${ht ? lienFrais : ''}` : ht && m.overheadSaisi != null
+      ? `${fE(m.overheadSaisi)} saisis, ${fE(m.overheadTva || 0)} de TVA retirée${m.fraisAIndiquer ? ' · ' + m.fraisAIndiquer + ' poste' + (m.fraisAIndiquer > 1 ? 's' : '') + ' à indiquer' : ''} ${lienFrais}` : '';
     return `<div class="db-cascade">
       ${tete}
       ${ligne('− Coût matière', se.food != null ? 'seuil ' + fP(se.food) : '', m.coutMatiere == null ? '—' : fE(-m.coutMatiere), fP(m.coutMatierePct), feu(m.coutMatierePct, se.food), barre(m.coutMatierePct), false)}
       ${ligne('= Marge brute', '', fE(m.margeBrute), fP(mbPct), 'var(--color-text)', barre(mbPct), true)}
       ${m.invendus === undefined ? '' : ligne('− Invendus et poubelle', m.invendus == null ? 'panel muet — rien retranché' : (m.invendusDeclare ? (m.invendusPieces ? fN(m.invendusPieces) + ' pièce' + (m.invendusPieces > 1 ? 's' : '') : '') : 'rien déclaré au panel'), m.invendus == null ? '—' : fE(-m.invendus), m.invendus == null ? '' : fP(m.invendusPct), m.invendus ? (m.invendusPct > 5 ? 'var(--stop)' : 'var(--prize)') : 'var(--color-text-muted)', barre(m.invendusPct), false, 'les saisies ▸', ' data-invmodale="1" role="button" tabindex="0" title="Le détail des saisies : heure, opérateur, produit, quantité"')}
-      ${ligne('− Personnel', se.labour != null ? 'cible ' + fP(persPaliers(se).cible) : '', m.labour == null ? '—' : fE(-m.labour), fP(m.labourPct), persCoul(m.labourPct, se), barre(m.labourPct), false, fr)}
-      ${ligne(ht ? '− Frais généraux hors TVA' : '− Frais généraux', se.overhead != null ? 'seuil ' + fP(se.overhead) : '', m.overhead == null ? '—' : fE(-m.overhead), fP(m.overheadPct), feu(m.overheadPct, se.overhead), barre(m.overheadPct), false, noteFrais)}
-      ${ligne(ht ? '= Résultat hors TVA' : '= Résultat', m.net == null ? esc(m.motifNet || 'non calculable') : '', m.net == null ? '—' : fS(m.net), fP(m.netPct), feuRes(m.netPct), barre(m.netPct), true, m.net != null && m.motifNet ? esc(m.motifNet) : '')}
+      ${ligne('− Personnel', sousPers, m.labour == null ? '—' : fE(-m.labour), fP(m.labourPct), persCoul(m.labourPct, se), barre(m.labourPct), false, notePers)}
+      ${ligne(ht ? '− Frais généraux hors TVA' : '− Frais généraux', sousFrais, m.overhead == null ? '—' : fE(-m.overhead), fP(m.overheadPct), feu(m.overheadPct, se.overhead), barre(m.overheadPct), false, noteFrais)}
+      ${ligne((ht ? '= Résultat hors TVA' : '= Résultat') + (prov ? ' <span class="mu" style="font-weight:400">provisoire</span>' : ''), m.net == null ? esc(m.motifNet || 'non calculable') : '', m.net == null ? '—' : fS(m.net), fP(m.netPct), feuRes(m.netPct), barre(m.netPct), true, m.net != null && m.motifNet ? esc(m.motifNet) : '')}
     </div>`;
   }
 
@@ -10195,7 +10252,7 @@
       : (o.ok ? `<div class="chr-l2"><p class="ac-ok">${esc(o.ok)}</p></div>` : '');
     return `<section class="db-card chr" aria-label="${esc(o.aria)}"><div class="chr-l1">
         <div class="chr-v"><span class="chr-kv">${o.v}</span>${o.et ? `<span class="chr-et"><i class="ac-ic ac-${o.et.sig}" aria-hidden="true"></i>${esc(o.et.mot)}</span>` : ''}</div>
-        <div class="chr-q">${esc(o.q)}${o.q2 ? `<span>${o.q2}</span>` : ''}</div>
+        <div class="chr-q">${esc(o.q)}${o.qLu ? `<i class="chr-lu"> · ${esc(o.qLu)}</i>` : ''}${o.q2 ? `<span>${o.q2}</span>` : ''}</div>
         <div class="chr-g">${o.jauge || ''}${o.meta ? `<p class="chr-meta">${o.meta}</p>` : ''}</div>
         ${o.lev ? `<div class="chr-lev">${o.lev}</div>` : ''}</div>${l2}</section>`;
   }
@@ -10633,9 +10690,10 @@
       });
       // Le jour regardé prend le chiffre en direct de la page (/exploitation/jour, relu toutes les 2 min) :
       // la période du mois, gardée 5 min par le serveur, retarderait la case d'aujourd'hui.
-      // Le même chiffre que la page : les tickets lus (/ventes/stats), sinon /exploitation/jour.
+      // Le même chiffre que la page (décision 03, 05/12/2026) : le rapport de caisse (/exploitation/jour), sinon les tickets
+      // lus (/ventes/stats) tant qu'il n'a pas répondu.
       const vif = ops ? magasin(S.aux['jourM|' + S.date]) : null, STv = ops ? S.st[cleSt()] : null;
-      const caVif = STv && STv.totaux && STv.totaux.ca != null ? STv.totaux.ca : (vif ? vif.ca : null);
+      const caVif = vif && vif.ca != null ? vif.ca : (STv && STv.totaux && STv.totaux.ca != null ? STv.totaux.ca : null);
       if (caVif != null) { lus[S.date] = Object.assign({}, lus[S.date] || {}, { ca: caVif, objectif: vif && vif.objectifJour != null ? vif.objectifJour : (lus[S.date] || {}).objectif }); }
       const totS = J.reduce((t, d) => t + (lus[d] && lus[d].ca != null && d <= AUJ ? +lus[d].ca : 0), 0);
       tete = 'semaine du ' + fdC(J[0]) + ' au ' + fdC(J[6]) + (!ops && totS ? ' · ' + fE(totS) : '');
