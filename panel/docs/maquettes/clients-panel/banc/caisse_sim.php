@@ -219,7 +219,10 @@ function bancCaisse(string $m, string $chem, array $Q, $b, bool $magasin): ?arra
         if ($m === 'GET') {
             $tr = bancCaiTransaction($x[0], $x[1], $E);
             if (str_contains((string) ($Q['include'] ?? ''), 'products')) {
-                $tr['products'] = array_map(static fn ($l) => ['product_name' => $l[0], 'product_portion_label' => bancCaiPortion($l[0]), 'unit_gross_price' => $l[2], 'quantity' => $l[1], 'item_discount_value' => $l[3], 'total_gross_value_after_discount' => $l[4]], $x[0]['l']);
+                // Le taux de chaque ligne (6 %, comme le correction-state du banc) et la TVA telle que TF Buddy l'écrit, TTC × taux
+                // (B2, vu en réel) ; `id` est celui de la ligne au correction-state (05/12/2026, le reçu composé).
+                $tr['products'] = array_map(static fn ($l, $k) => ['id' => (int) $x[0]['id'] * 10 + $k, 'product_name' => $l[0], 'product_portion_label' => bancCaiPortion($l[0]), 'unit_gross_price' => $l[2], 'quantity' => $l[1],
+                    'item_tax_perc' => 6, 'item_discount_value' => $l[3], 'total_gross_value_after_discount' => $l[4], 'total_tax_value_after_discount' => round($l[4] * 6 / 100, 2)], $x[0]['l'], array_keys($x[0]['l']));
             }
             return [200, $tr];
         }

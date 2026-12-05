@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-05T14:34:10Z",
+ "genere": "2026-12-05T14:57:58Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -616,7 +616,7 @@
      "chemin": "/dashboard/caisse/document",
      "handler": "ep_caisse_document",
      "source": "panel/src/caisse.php:678",
-     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures."
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures ; celui d'un ticket non facturé est composé depuis le ti"
     },
     {
      "methodes": [
@@ -660,7 +660,7 @@
      ],
      "chemin": "/dashboard/rapports/document",
      "handler": "ep_rapports_document",
-     "source": "panel/src/rapports_tfb.php:562",
+     "source": "panel/src/rapports_tfb.php:566",
      "resume": "| mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés."
     },
     {
@@ -1479,7 +1479,7 @@
      "chemin": "/dashboard/caisse/document",
      "handler": "ep_caisse_document",
      "source": "panel/src/caisse.php:678",
-     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures."
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures ; celui d'un ticket non facturé est composé depuis le ti"
     }
    ]
   },
@@ -1501,7 +1501,7 @@
      "chemin": "/dashboard/caisse/document",
      "handler": "ep_caisse_document",
      "source": "panel/src/caisse.php:678",
-     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures."
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures ; celui d'un ticket non facturé est composé depuis le ti"
     }
    ]
   },
@@ -2873,7 +2873,7 @@
     "GET"
    ],
    "fichiers": [
-    "rapports.js:97"
+    "rapports.js:101"
    ],
    "magasin": true,
    "routes": [
@@ -2883,7 +2883,7 @@
      ],
      "chemin": "/dashboard/rapports/document",
      "handler": "ep_rapports_document",
-     "source": "panel/src/rapports_tfb.php:562",
+     "source": "panel/src/rapports_tfb.php:566",
      "resume": "| mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés."
     }
    ]

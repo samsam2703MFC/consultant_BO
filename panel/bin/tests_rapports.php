@@ -490,6 +490,37 @@ JS);
     verifie('Période : ni rj ni rm', ($r['periode'] ?? null) === ['rj' => null, 'rm' => null], json_encode($r['periode'] ?? null));
 }
 
+echo "\nVentes et marge composé (05/12/2026, Sam : « refaire l'ux et fix les datas »)\n";
+// Des lignes FICTIVES à la forme de product-category-groups (nombres en chaînes, coût à 17 décimales).
+$lg = static fn (string $g, string $c, int $id, string $nom, string $q, string $ht, string $cout, int $inc, string $st = 'COMPLETE') => ['group_name' => $g, 'category_name' => $c, 'product_id' => $id,
+    'product_name' => $nom, 'product_portion_label' => null, 'sold_qty' => $q, 'sales_value' => (string) round((float) $ht * 1.06, 2), 'sales_net' => $ht, 'total_cost' => $cout,
+    'cost_unknown' => $inc, 'margin_status' => $st, 'margin_percent' => $inc ? null : '67.40834298'];
+$LM = [$lg('Pains', 'Tradition', 1, 'Baguette', '10.000', '15.09', '3.80000000000000000', 0), $lg('Pains', 'Tradition', 2, 'Pain gris', '4.000', '12.83', '3.28000000000000000', 0),
+    $lg('Boissons chaudes', 'Cafés', 3, 'Espresso', '8.000', '16.60', '0.00000000000000000', 1, 'COST_INCOMPLETE'),
+    $lg('Pains', 'Spéciaux', 4, 'Fougasse', '2.000', '7.17', '1.28000000000000000', 1, 'COST_INCOMPLETE'), $lg('Épicerie', 'Emballages', 5, 'Sac', '3.000', '1.42', '0.00000000000000000', 0)];
+$V = rptMargeDe($LM); $R = $V['resume'];
+verifie('marge : CA de tout, coût et marge des seuls produits au coût connu', $R['ca'] === 53.11 && $R['caConnu'] === 27.92 && $R['cout'] === 7.08 && $R['marge'] === 20.84 && $R['pct'] === 74.6, json_encode($R));
+verifie('marge : coût inconnu = cost_unknown, COST_INCOMPLETE ou un coût de 0 ; sa part du CA', $R['nInconnu'] === 3 && $R['caInconnu'] === 25.19 && $R['partInconnu'] === 47.4, json_encode($R));
+verifie('marge : groupes, catégories et produits du plus gros CA au plus petit', array_column($V['groupes'], 'nom') === ['Pains', 'Boissons chaudes', 'Épicerie']
+    && array_column($V['groupes'][0]['categories'], 'nom') === ['Tradition', 'Spéciaux'] && $V['groupes'][0]['categories'][0]['produits'][0]['nom'] === 'Baguette');
+$cafe = $V['groupes'][1]['tot'];
+verifie('marge : un groupe tout au coût inconnu n’a ni coût, ni marge, ni %', $cafe['cout'] === null && $cafe['marge'] === null && $cafe['pct'] === null && $cafe['ca'] === 16.6);
+verifie('marge : une ligne, marge et % arrondis (2 et 1 décimales)', $V['groupes'][0]['categories'][0]['produits'][0]['marge'] === 11.29 && $V['groupes'][0]['categories'][0]['produits'][0]['pct'] === 74.8);
+verifie('marge : une réponse qui n’est pas une liste → null', rptMargeDe(['erreur' => 1]) === null && rptMargeDe(null) === null && rptMargeDe(['data' => $LM]) !== null);
+$doc = rptDocMarge($V, $fiche, '2026-12-01', '2026-12-05');
+verifie('marge, document : ni « 262145 », ni « financial_summary », ni « LEGACY », ni % à 8 décimales', !str_contains($doc, '262145') && !str_contains($doc, 'financial_summary') && !str_contains($doc, 'LEGACY') && !str_contains($doc, '67.408'));
+verifie('marge, document : le résumé, « coût inconnu », la période, les montants au format', str_contains($doc, 'Coût inconnu') && str_contains($doc, 'coût inconnu') && str_contains($doc, 'du 01/12/2026 au 05/12/2026')
+    && str_contains($doc, "20,84\u{00A0}€") && str_contains($doc, "74,6\u{00A0}%") && !str_contains($doc, 'MOTDEPASSE'));
+$GLOBALS['rep'] = ['GET /shops/3/statistics/sales/product-category-groups?date_from=2026-12-01&date_to=2026-12-05' => [200, $LM]];
+$E = lit('marge', ['du' => '2026-12-01', 'au' => '2026-12-05']);
+verifie('marge, écran : lu avec le compte du magasin, le résumé et les catégories sans les produits', ($E['ok'] ?? false) && $E['resume']['marge'] === 20.84 && $GLOBALS['lus'] === ['/shops/3/statistics/sales/product-category-groups?date_from=2026-12-01&date_to=2026-12-05']
+    && !isset($E['groupes'][0]['categories'][0]['produits']), json_encode($E));
+verifie('marge, écran : une période à l’envers refusée sans lecture', isset(lit('marge', ['du' => '2026-12-05', 'au' => '2026-12-01'])['error']) && $GLOBALS['lus'] === [] && http_response_code() === 400);
+$GLOBALS['rep'] = [];
+verifie('marge, écran : TF Buddy muet → 502, le dire', !(lit('marge', ['du' => '2026-12-01', 'au' => '2026-12-05'])['ok'] ?? true) && http_response_code() === 502);
+$rjs0 = (string) file_get_contents(__DIR__ . '/../public/dashboard/rapports.js');
+verifie('marge, écran : l’original de TF Buddy à côté du composé, la lecture de l’onglet', str_contains($rjs0, "original: type === 'marge-pdf'") && str_contains($rjs0, "'/dashboard/rapports/marge'") && str_contains($rjs0, "st.onglet === 'marge'"));
+
 echo "\nL'écran des rapports, « aujourd'hui » du dashboard, le téléphone (05/12/2026, audit complet, part 3 : B6, B7, D1, D4)\n";
 $rjs = (string) file_get_contents(__DIR__ . '/../public/dashboard/rapports.js');
 $mjs = (string) file_get_contents(__DIR__ . '/../public/resultat-mobile/mobile.js');
