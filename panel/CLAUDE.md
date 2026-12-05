@@ -356,6 +356,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   de TF Buddy) ; « Ouvrir … » mène à une page connue du dashboard, jamais au-dehors ; « Marquer lue » seulement une
   notification relue du magasin, pour l'employé du jeton ; les déjà lues par pages. Le compte TF Buddy du magasin seul,
   et le bon. Routes `/dashboard/barre/*`. Tests : `php bin/tests_barre.php`.
+  **Trois micro-icônes toujours visibles** (05/12/2026, Sam : « oui toujours visible (micro icône) », maquette
+  `docs/maquettes/barre-micro-icones` validée : « parfait ») : devant Rechercher, le **système de caisse** (la licence TF
+  Buddy, ouvre Réglages › Abonnement), les **redevances** (Trésorerie › Redevances) et les **paiements en ligne** (Stripe
+  Connect, Boutique en ligne › Paiements). La couleur du trait dit l'état, sans badge ni pastille : vert à jour, or bientôt
+  ou à compléter, bordeaux à traiter, gris pas lu ; le détail dans une bulle au survol et au focus (bordure, pas d'ombre).
+  `GET /dashboard/barre/alertes` rend en plus `etats` (`barEtatLicence`, `barEtatRedevances`, `barEtatStripe` : une
+  lecture de plus, `webshop-stripe/status`) ; `alertes` garde son contrat (le téléphone et un onglet pas rechargé le lisent).
+  Seul ce qui est à traiter (bordeaux) reste écrit en texte devant les icônes ; une échéance qui approche n'est plus que
+  l'icône en or. Ce qui n'est pas lu n'est jamais dit à jour ; sans le compte TF Buddy du magasin, trois icônes grises et
+  un clic le connecte. Jamais le code brut de Stripe. Gestes au banc : `node docs/maquettes/barre-micro-icones/capturer.cjs code`.
 - **Documents au design system** (`src/doc_magasin.php`, `public/dashboard/doc.js` + `doc.css`, 03/12/2026 ; Sam : « bien
   retravailler aussi les pdf et leur output (niveau design system) » ; `docs/maquettes/documents`) : les pièces des
   Achats (bon de commande, demande d'achat, inventaire, tarif fournisseur), de la Caisse (correction de vente, Contrôle),
