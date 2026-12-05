@@ -2508,6 +2508,9 @@ check('audit : 200, la fiche (écart Google à vous, écart du site au réseau),
 check('audit : le classement tel que relu, les plus faibles d’abord, sans la recherche illisible', array_column($au['classement'], 'requete')
     === ['driekoningentaart Halle', 'broodjes Halle', 'koekebrood Halle', 'bakkerij Halle'] && $au['classement'][2]['avant'] === 12
     && $au['classement'][2]['devant'] === ['A', 'B', 'C'] && $au['classement'][0]['rang'] === 0);
+check('audit : « devant », les concurrents classés avant la boutique (3e à « bakkerij Halle » : le 1er et le 2e, pas le 4e) ; absente des résultats, les 3 premiers',
+    ($au['classement'][3]['requete'] ?? '') === 'bakkerij Halle' && $au['classement'][3]['devant'] === ['Bakkerij Mertens', 'Bakkerij Vos']
+    && $au['classement'][0]['devant'] === ['Patisserie Vandamme', 'Bakkerij Mertens', 'Bakkerij Vos'], json_encode(array_column($au['classement'] ?? [], 'devant', 'requete'), JSON_UNESCAPED_UNICODE));
 check('audit : une idée de post seulement pour un thème hors du top 3 dont les produits sont en vente (cougnous ; ni galettes à venir, ni sandwiches)',
     array_keys($act) === ['cougnous'] && $act['cougnous']['requete'] === 'koekebrood Halle' && $act['cougnous']['google'] === 'Koekebrood vers gebakken…'
     && array_column($act['cougnous']['produits'], 'nom') === ['Koekebrood']);
@@ -2571,11 +2574,16 @@ check('audit, avis Google non partagés par le réseau : pas de partie Avis, pas
 // Vers le cockpit : la session du siège si elle est là, sinon le jeton de service.
 $cookieAvantAg = $_COOKIE[BO_AUTH_COOKIE] ?? null;
 unset($_COOKIE[BO_AUTH_COOKIE]); $hJeton = BoCockpit::entetes();
+$hLocal = BoCockpit::entetesPour('http://127.0.0.1/consulant_bo/api/cockpit/visibilite');
+$hTls = BoCockpit::entetesPour('https://exemple.be/consulant_bo/api/cockpit/visibilite');
+$hClair = BoCockpit::entetesPour('http://exemple.be/consulant_bo/api/cockpit/visibilite');
 $_COOKIE[BO_AUTH_COOKIE] = 'session-siege'; $hCookie = BoCockpit::entetes();
 if ($cookieAvantAg === null) { unset($_COOKIE[BO_AUTH_COOKIE]); } else { $_COOKIE[BO_AUTH_COOKIE] = $cookieAvantAg; }
 $aEntete = static fn (array $h, string $debut): bool => (bool) array_filter($h, static fn ($x) => str_starts_with($x, $debut));
 check('vers le cockpit : sans session du siège, le jeton de service (X-Service-Token) ; avec elle, son cookie et pas le jeton', in_array('X-Service-Token: ' . $jetonAg, $hJeton, true)
     && !$aEntete($hJeton, 'Cookie:') && in_array('Cookie: ' . BO_AUTH_COOKIE . '=session-siege', $hCookie, true) && !$aEntete($hCookie, 'X-Service-Token:'), json_encode([$hJeton, $hCookie]));
+check('… le jeton de service jamais en HTTP clair hors de la machine : vers 127.0.0.1 ou en HTTPS oui, vers http://exemple.be non', in_array('X-Service-Token: ' . $jetonAg, $hLocal, true)
+    && in_array('X-Service-Token: ' . $jetonAg, $hTls, true) && !$aEntete($hClair, 'X-Service-Token:') && in_array('Accept: application/json', $hClair, true), json_encode([$hLocal, $hTls, $hClair]));
 // Ranger.
 Tfb::$transport = $tfbAvantAg; BoCockpit::$transport = $cockpitAvantAg; TroopCm::$transport = $troopAvantAg;
 socSettingPut('trooper_audit_4', null, false); socSettingPut('tfb_cache_catalogue_4', $cacheCatAg, false);

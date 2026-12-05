@@ -362,6 +362,15 @@ final class BoCockpit
         return $h;
     }
 
+    /** Les en-têtes pour une adresse : le jeton de service ne part jamais en HTTP clair hors de la machine (127.0.0.1, localhost, ::1). */
+    public static function entetesPour(string $url): array
+    {
+        $schema = strtolower((string) (parse_url($url, PHP_URL_SCHEME) ?? 'http'));   // sans schéma, curl parle HTTP
+        $hote = strtolower(trim((string) (parse_url($url, PHP_URL_HOST) ?? ''), '[]'));
+        $clair = $schema === 'http' && !in_array($hote, ['127.0.0.1', 'localhost', '::1'], true);
+        return array_values(array_filter(self::entetes(), static fn ($x) => !($clair && str_starts_with($x, 'X-Service-Token:'))));
+    }
+
     /** GET ou POST JSON ; la première adresse qui répond. Rend [code HTTP, réponse décodée]. */
     public static function requete(string $method, string $path, array $body = []): array
     {
@@ -371,7 +380,7 @@ final class BoCockpit
             if (self::$transport) { [$code, $txt] = (self::$transport)($method, $url, $body); }
             else {
                 $ch = curl_init($url);
-                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $method === 'POST' ? 90 : 20, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_HTTPHEADER => self::entetes()]
+                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $method === 'POST' ? 90 : 20, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_HTTPHEADER => self::entetesPour($url)]
                     + ($method === 'POST' ? [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body)] : []));
                 $r = curl_exec($ch);
                 $code = $r === false ? 0 : (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);

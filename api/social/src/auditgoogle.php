@@ -125,7 +125,7 @@ function sfAgFiche(array $m, ?string $urlReputation): array
 
 /**
  * Le classement : les recherches que Google a lues (une erreur ou un rang illisible n'est jamais compté « pas dans les
- * 20 »), le nom du thème, le rang du relevé d'avant, les 3 premiers noms hors la boutique. Les plus faibles d'abord : pas
+ * 20 »), le nom du thème, le rang du relevé d'avant, les concurrents devant elle (3 au plus). Les plus faibles d'abord : pas
  * dans les résultats, puis du plus grand rang au plus petit, puis l'ordre des thèmes.
  */
 function sfAgClassement(array $m, array $themes): array
@@ -138,10 +138,12 @@ function sfAgClassement(array $m, array $themes): array
         if (!is_array($r) || !empty($r['erreur']) || !is_numeric($r['rang'] ?? null)) { continue; }
         $theme = (string) ($r['theme'] ?? '');
         $av = $avant[(string) ($r['modele'] ?? '')] ?? null;
-        $devant = [];
-        foreach ((array) ($r['top'] ?? []) as $p) {
-            if (is_array($p) && empty($p['nous']) && count($devant) < 3) { $devant[] = (string) ($p['nom'] ?? ''); }
-        }
+        // Devant la boutique : les concurrents classés avant elle (3 au plus, dans l'ordre) ; absente des résultats, les 3 premiers.
+        $rang = (int) $r['rang'];
+        $autres = array_values(array_filter((array) ($r['top'] ?? []), static fn ($p) => is_array($p) && empty($p['nous'])
+            && ($rang === 0 || (is_numeric($p['rang'] ?? null) && (int) $p['rang'] < $rang))));
+        if ($rang > 0) { usort($autres, static fn ($a, $b) => (int) $a['rang'] <=> (int) $b['rang']); }
+        $devant = array_map(static fn ($p) => (string) ($p['nom'] ?? ''), array_slice($autres, 0, 3));
         $out[] = ['cle' => [(int) $r['rang'] === 0 ? 0 : 1, -(int) $r['rang'], $ordre[$theme] ?? PHP_INT_MAX, $i],
             'ligne' => ['theme' => $theme, 'nom' => (string) ($noms[$theme] ?? $theme), 'requete' => (string) ($r['requete'] ?? ''), 'rang' => (int) $r['rang'],
                 'total' => (int) ($r['total'] ?? 0), 'avant' => is_numeric($av) ? (int) $av : null, 'devant' => $devant]];
