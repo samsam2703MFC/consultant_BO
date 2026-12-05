@@ -345,5 +345,43 @@ foreach ([['repeter' => 'toujours'], ['mois' => '2030-01'], ['montant' => -4], [
 verifie('les types de frais du panel, gardés un jour', phTypesFrais() === [['id' => '3', 'nom' => 'Frais de Bureau'], ['id' => '4', 'nom' => 'Frais de Vente'], ['id' => '8', 'nom' => "Autres charges d'exploitation"]] && is_array(setting('phTypes')), json_encode(phTypesFrais(), JSON_UNESCAPED_UNICODE));
 PanelApi::$faux = null;
 
+echo "Le CA d'un jour : celui du rapport de caisse, le Z (05/12/2026, audit complet, part 3, B1)\n";
+require __DIR__ . '/../../shared/src/resultat.php';
+verifie('le Z : les ventes avant corrections du daily-summary', resZ(['income' => 3137.30, 'sales_before_corrections' => 2938.16]) === 2938.16
+    && resZ(['correction_financials' => ['gross' => ['sales_before_corrections' => 1000.5]]]) === 1000.5 && resZ(['income' => 5.0]) === null && resZ(null) === null);
+// Le 03/12 de l'audit, en chiffres fictifs de la même forme : margin-heatmap compte 3 137,30 €, le Z 2 938,16 €.
+$hmJ = ['ca' => 3137.30, 'mb' => 1882.38, 'mbConnu' => true, 'tickets' => 147, 'ouvert' => true];
+$zJ = resCaAuZ($hmJ, 2938.16);
+verifie('un jour au Z : le CA du Z, le taux de marge de margin-heatmap, ses tickets', $zJ['ca'] === 2938.16 && proche($zJ['mb'], 2938.16 * 0.6) && $zJ['tickets'] === 147 && $zJ['caHm'] === 3137.30 && $zJ['caZ'] === true && $zJ['ouvert'] === true, json_encode($zJ));
+verifie('sans Z : margin-heatmap tel quel, et dit', resCaAuZ($hmJ, null) === $hmJ + ['caZ' => false]);
+verifie('un jour fermé sans vente au Z reste fermé', resCaAuZ(['ca' => 0.0, 'mb' => null, 'mbConnu' => false, 'tickets' => 0, 'ouvert' => false], 0.0)['ouvert'] === false);
+verifie('la source dite : Z, mêlée, ou margin-heatmap seul', resCaSource(30, 0) === 'rapport de caisse de TF Buddy (Z)'
+    && resCaSource(29, 1) === 'rapport de caisse de TF Buddy (Z) sur 29 jours, mesure du panel (margin-heatmap) sur 1 jour'
+    && resCaSource(0, 2) === 'mesure du panel (margin-heatmap) : rapport de caisse sans réponse');
+// resJoursPanel : le Z se lit avec le personnel et les frais, et se grave ; un jour gravé avant, sans Z, se relit une fois.
+$lusDs = [];
+PanelApi::$faux = static function (string $m, string $c, ?array $b) use (&$lusDs): array {
+    if (preg_match('~^/shops/(\d+)/statistics/daily-summary\?date=(\S+)$~', $c, $q)) {
+        $lusDs[] = $q[2];
+        return ['code' => 200, 'data' => ['employee_cost' => 300.0, 'shop_cost' => 120.0, 'income' => 1100.0, 'sales_before_corrections' => 1000.0 + (int) substr($q[2], 8)]];
+    }
+    return ['code' => 404, 'data' => null];
+};
+Db::exec('INSERT INTO ceo_app_setting VALUES (?,?)', ['dsJ:3:2026-11-02', json_encode(['lab' => 280.0, 'oh' => 110.0, 'ca' => 1090.0, 'le' => '2026-11-05'])]);
+$R = resJoursPanel([3], ['2026-11-01', '2026-11-02'], '2026-12-05');
+verifie('un jour lu : son Z ; un jour gravé avant le Z : pas relu par défaut', $lusDs === ['2026-11-01'] && $R[3]['2026-11-01']['z'] === 1001.0 && $R[3]['2026-11-02']['z'] === null && (float) $R[3]['2026-11-02']['lab'] === 280.0, json_encode([$lusDs, $R]));
+$lusDs = [];
+$R = resJoursPanel([3], ['2026-11-01', '2026-11-02'], '2026-12-05', true);
+verifie('avec le Z demandé : le jour gravé sans Z se relit, l’autre non', $lusDs === ['2026-11-02'] && $R[3]['2026-11-02']['z'] === 1002.0, json_encode($lusDs));
+$lusDs = [];
+resJoursPanel([3], ['2026-11-01', '2026-11-02'], '2026-12-05', true);
+verifie('… une fois : gravé avec son Z', $lusDs === [] && (setting('dsJ:3:2026-11-02')['z'] ?? null) === 1002);
+verifie('les Z gravés, en une requête, sans lecture au panel', resZGraves(3, ['2026-11-01', '2026-11-02', '2026-11-03']) === ['2026-11-01' => 1001.0, '2026-11-02' => 1002.0] && $lusDs === []);
+// Un mois : la somme des jours au Z est le total du rapport du mois (le PDF), là où margin-heatmap en comptait plus.
+$sZ = 0.0; $sHm = 0.0;
+for ($i = 1; $i <= 30; $i++) { $x = resCaAuZ(['ca' => 2200.0 + $i * 7.3, 'mb' => 1300.0, 'mbConnu' => true, 'tickets' => 150, 'ouvert' => true], 2194.15 + $i * 7.3); $sZ += $x['ca']; $sHm += $x['caHm']; }
+verifie('un mois de 30 jours : la somme des Z, ' . number_format($sZ, 2, ',', ' ') . ' €, au lieu de ' . number_format($sHm, 2, ',', ' ') . ' €', proche($sZ, 30 * 2194.15 + 7.3 * 465) && proche($sHm - $sZ, 30 * 5.85));
+PanelApi::$faux = null;
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);
