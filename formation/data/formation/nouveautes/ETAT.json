@@ -332,16 +332,22 @@
     },
     {
       "n": 17,
-      "theme": "Le dashboard : Production (Modèle de la semaine, Retours, l'application Production dans La journée)",
+      "theme": "Le dashboard : Production (modèle de la semaine, plan, clôture, retours)",
       "id": "art-dash-production",
       "sources": [
-        "4b9e833",
-        "dab352e",
-        "2b14d10",
-        "2026-12-03T16:18:20Z"
+        "4b9e8332",
+        "dab352ec",
+        "2b14d106",
+        "14222898",
+        "60dba92a",
+        "2026-12-03T16:18:20Z transfert TF Buddy",
+        "2026-12-04T05:27:30Z reprise du panel",
+        "2026-12-04T06:57:34Z lot 4"
       ],
-      "etat": "a_rediger",
-      "proposeLe": "2026-12-04"
+      "etat": "redige",
+      "proposeLe": "2026-12-04",
+      "fichier": "art-dash-production.json",
+      "redigeLe": "2026-12-05"
     },
     {
       "n": 18,

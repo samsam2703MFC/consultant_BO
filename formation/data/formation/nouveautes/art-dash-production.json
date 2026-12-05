@@ -1,0 +1,447 @@
+{
+ "aConfirmer": [
+  "Captures prises sans le compte TF Buddy du magasin (lecture seule, Halle) : Paramètres, Plan de production, Clôture et Fours se lisent ; « Modèle de la semaine » affiche « Les comptes du cockpit n’ont pas accès au modèle de la semaine dans TF Buddy. […] » et le bouton « Connecter le compte TF Buddy du magasin » ; « Retours » affiche un rapprochement vide (« aucune journée enregistrée dans Kitchen »), « TF Buddy ne donne pas les ventes du jour à reprendre. » et « TF Buddy ne donne pas le registre du jour. ». Le tableau du modèle, la saisie du rapprochement, un retour et le registre ne sont donc pas montrés : l’article les décrit d’après le code en ligne (panel/public/dashboard/production-tfb.js, panel/src/production_tfb.php).",
+  "Les photos du Plan, de la Clôture et des Fours montrent les chiffres de Halle du 05/12/2026 (visibles sur la photo, pas dans le texte). Aucun nom de personne : les opérateurs des Fours sont des postes (« Boulanger », « Pâtissier »), le champ « Signé » est vide.",
+  "Paramètres, Plan de production, Clôture et Fours (l’application /production, plus ancienne) ne sont que résumés ici, avec les phrases de leur écran : un article à part pour chacun ? Aucun document du Manuel ne les décrit aujourd’hui.",
+  "Retours : l’alerte lue à Halle cite « Kitchen » (« aucune journée enregistrée dans Kitchen », « la journée n’est pas clôturée dans Kitchen ») : le nom de l’application de cuisine de TF Buddy, à expliquer ou à traduire à l’écran ?",
+  "Retours : « Le rapprochement du jour n’est pas ouvert à ce magasin dans TF Buddy : il s’ouvre au réseau. » (statut « hors pilote ») — quels magasins sont ouverts aujourd’hui ? Même question pour le registre (« Le registre de production de TF Buddy n’est pas actif dans ce magasin »).",
+  "Téléphone : le code dit que la production se pilote sur ordinateur (pas d’écran au téléphone) ; les onglets « Modèle de la semaine » et « Retours » n’y paraissent pas. Non vérifié à l’écran d’un téléphone.",
+  "Durées de vie du filtre : l’écran dit « courte », « moyenne », « longue » (SSL, MSL, LSL dans TF Buddy) ; aucun seuil en jours n’est écrit dans le code.",
+  "Voisins : Produits › Pertes et Produits › Stock (0.0.43, non touché), Caisse (0.0.75) pour le remboursement d’un retour, 0.4.02 « Fin de poste de cuisson ». Un renvoi entre eux ?",
+  "Classement : sous-catégorie D5.3 (Opérations & Production › Production) ; formations FO-05 (Pilotage commercial), FO-27 (Gestion casse & invendus), FO-12 (Cuisson & gestion four) ; compétences C-PILOTAGE.Production, C-STOCK.Casse, C-PROD.Cuisson. Durée (« 20 min ») estimée.",
+  "NL : traduction de travail, à relire."
+ ],
+ "id": "art-dash-production",
+ "code": "",
+ "type": "Article",
+ "dossier": "05",
+ "version": "1.0",
+ "statut": "a_valider",
+ "langue_origine": "FR",
+ "poste": "production",
+ "moment": null,
+ "acces": "responsable",
+ "duree": "20 min de lecture, avec Production ouverte sur son magasin",
+ "titre": {
+  "fr": "Le dashboard : Production (modèle de la semaine, plan, clôture, retours)",
+  "nl": "Het dashboard: Production (weekmodel, plan, afsluiting, retouren)"
+ },
+ "objectif": {
+  "fr": "Régler les quantités à produire de chaque jour dans le Modèle de la semaine, suivre le Plan de production, clôturer la journée, valider le rapprochement du jour et reprendre un retour, depuis la page Production du dashboard.",
+  "nl": "De te produceren hoeveelheden van elke dag instellen in het « Modèle de la semaine », het « Plan de production » volgen, de dag afsluiten, de afstemming van de dag valideren en een retour terugnemen, vanop de pagina Production van het dashboard."
+ },
+ "pour": {
+  "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire après « Comprendre le dashboard magasin » (0.0.15), avec la page Production ouverte. Les pertes et le comptage du stock sont dans Produits (0.0.43).",
+  "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen na « Comprendre le dashboard magasin » (0.0.15), met de pagina Production open. De verliezen en de telling van de stock staan in Produits (0.0.43)."
+ },
+ "classement": {
+  "souscat": "D5.3",
+  "phases": [
+   "operationnel"
+  ],
+  "postes": [
+   "P7",
+   "P8",
+   "P9",
+   "P10",
+   "P11",
+   "P12"
+  ],
+  "competences": [
+   "C-PILOTAGE.Production",
+   "C-STOCK.Casse",
+   "C-PROD.Cuisson"
+  ],
+  "formations": [
+   "FO-05",
+   "FO-27",
+   "FO-12"
+  ],
+  "checklists": []
+ },
+ "sections": [
+  {
+   "titre": {
+    "fr": "Avant de commencer",
+    "nl": "Voor je begint"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Où se trouve la page",
+      "nl": "Waar de pagina staat"
+     },
+     "texte": {
+      "fr": "Au dashboard, dans le rail : « La journée » › « Production », après « Commandes » et avant « Tâches ».\nSix onglets, dans l’ordre de la journée : « Paramètres », « Modèle de la semaine », « Plan de production », « Clôture », « Retours », « Fours ».\n« Paramètres », « Plan de production », « Clôture » et « Fours » : l’application Production du magasin, ouverte dans la page.\n« Modèle de la semaine » et « Retours » : les écrans Production du panel TF Buddy, repris au dashboard (03/12/2026).\nLe modèle, le rapprochement et le registre se lisent et s’écrivent dans TF Buddy : rien n’est gardé au dashboard.\nPas de pastille : la couleur du texte dit l’état.\nLa production se pilote sur ordinateur : « Modèle de la semaine » et « Retours » ne paraissent pas au téléphone.",
+      "nl": "In het dashboard, in de zijbalk: « La journée » › « Production », na « Commandes » en voor « Tâches ».\nZes tabbladen, in de volgorde van de dag: « Paramètres », « Modèle de la semaine », « Plan de production », « Clôture », « Retours », « Fours ».\n« Paramètres », « Plan de production », « Clôture » en « Fours »: de applicatie Production van de winkel, geopend in de pagina.\n« Modèle de la semaine » en « Retours »: de schermen Production van het TF Buddy-panel, overgenomen in het dashboard (03/12/2026).\nHet model, de afstemming en het register worden in TF Buddy gelezen en geschreven: het dashboard bewaart niets.\nGeen bolletjes: de kleur van de tekst geeft de toestand aan.\nDe productie wordt op de computer gestuurd: « Modèle de la semaine » en « Retours » verschijnen niet op de telefoon."
+     },
+     "critique": false,
+     "photo": "art-dash-production-plan.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Le compte TF Buddy du magasin",
+      "nl": "De TF Buddy-account van de winkel"
+     },
+     "texte": {
+      "fr": "« Modèle de la semaine » et le rapprochement de « Retours » ne s’ouvrent qu’au compte TF Buddy du magasin (téléphone, PIN, code SMS), comme la Caisse et les Produits.\nSans lui, la page le dit : « Les comptes du cockpit n’ont pas accès au modèle de la semaine dans TF Buddy. » et le bouton « Connecter le compte TF Buddy du magasin ».\nChaque écriture (modèle, validation, retour, réception) porte le nom de la personne connectée.\nLe Plan de production le dit aussi : sans ce compte, il ne lit pas le Modèle de la semaine.\nUne écriture restée sans réponse de TF Buddy est incertaine : l’écran le dit, relit la page et ne renvoie rien. Relire avant de recommencer.",
+      "nl": "« Modèle de la semaine » en de afstemming van « Retours » openen alleen met de TF Buddy-account van de winkel (telefoon, pincode, sms-code), zoals Caisse en Produits.\nZonder die account zegt de pagina: « Les comptes du cockpit n’ont pas accès au modèle de la semaine dans TF Buddy. » met de knop « Connecter le compte TF Buddy du magasin ».\nElke wijziging (model, validatie, retour, ontvangst) staat op naam van de aangemelde persoon.\nHet Plan de production zegt het ook: zonder die account leest het het Modèle de la semaine niet.\nEen wijziging zonder antwoord van TF Buddy is onzeker: het scherm zegt het, leest de pagina opnieuw en stuurt niets opnieuw. Eerst opnieuw lezen, dan pas herbeginnen."
+     },
+     "critique": true,
+     "photo": "art-dash-production-modele.jpg",
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Modèle de la semaine",
+    "nl": "Modèle de la semaine"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Ce qu’est le modèle",
+      "nl": "Wat het model is"
+     },
+     "texte": {
+      "fr": "Pour chaque produit : la quantité à produire du lundi au dimanche, en pièces.\n« La quantité de chaque jour revient chaque semaine ; un jour d’événement a la sienne. »\nLe plan de production part de ce modèle.\nUn produit « obligatoire » : au moins 1 pièce chaque jour.\nEn tête : le nombre de produits au modèle, ceux « à compléter », les obligatoires, les événements de la semaine.",
+      "nl": "Voor elk product: de te produceren hoeveelheid van maandag tot zondag, in stuks.\n« La quantité de chaque jour revient chaque semaine ; un jour d’événement a la sienne. » (de hoeveelheid van elke dag komt elke week terug; een evenementdag heeft zijn eigen hoeveelheid).\nHet productieplan vertrekt van dit model.\nEen « obligatoire » product: minstens 1 stuk elke dag.\nBovenaan: het aantal producten in het model, de producten « à compléter », de verplichte, de evenementen van de week."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Lire le tableau",
+      "nl": "De tabel lezen"
+     },
+     "texte": {
+      "fr": "« ‹ » et « › » changent de semaine ; « cette semaine » y revient.\nColonnes : « Produit », puis « Lun » à « Dim » avec leur date, puis une colonne par événement de la semaine (son nom, sa date, sa date de référence « réf. »).\nLes produits sont rangés par catégorie ; sous le nom : « obligatoire », « saisonnier ».\n« vide » en ocre : une case à compléter. Un obligatoire sous 1 pièce s’affiche en bordeaux.\nColonne d’événement : en gras, une quantité d’exception ; en gris, le jour garde la quantité de son jour de la semaine.\nDernière ligne « Pièces » : le total de chaque jour, l’exception d’un événement comprise.",
+      "nl": "« ‹ » en « › » veranderen van week; « cette semaine » keert terug.\nKolommen: « Produit », dan « Lun » tot « Dim » met hun datum, dan één kolom per evenement van de week (naam, datum, referentiedatum « réf. »).\nDe producten staan per categorie; onder de naam: « obligatoire », « saisonnier ».\n« vide » in oker: een in te vullen vak. Een verplicht product onder 1 stuk staat in bordeaux.\nEvenementkolom: vet is een uitzonderingshoeveelheid; grijs betekent dat de dag de hoeveelheid van zijn weekdag houdt.\nLaatste rij « Pièces »: het totaal van elke dag, de uitzondering van een evenement inbegrepen."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Filtrer",
+      "nl": "Filteren"
+     },
+     "texte": {
+      "fr": "« Tous », « À compléter », « Obligatoires », « Optionnels », « Saisonniers », chacun avec son nombre.\nListes : « Tous les groupes », « Toutes les catégories », « Tous les secteurs », « Toutes les périodes » (ou « Sans période »).\n« durée de vie » : « courte », « moyenne », « longue ».\nLa recherche « Produit ou catégorie » ; « tout effacer » retire les filtres.",
+      "nl": "« Tous », « À compléter », « Obligatoires », « Optionnels », « Saisonniers », elk met zijn aantal.\nLijsten: « Tous les groupes », « Toutes les catégories », « Tous les secteurs », « Toutes les périodes » (of « Sans période »).\n« durée de vie »: « courte », « moyenne », « longue ».\nHet zoekveld « Produit ou catégorie »; « tout effacer » verwijdert de filters."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "4",
+     "titre": {
+      "fr": "Modifier un produit",
+      "nl": "Een product wijzigen"
+     },
+     "texte": {
+      "fr": "« modifier » ouvre la ligne : une case par jour, une case par événement.\nSous la ligne, « Six dernières semaines » : « Vendus en moyenne » (avec les jours vus / attendus) et « Proposition de TF Buddy ».\nC’est la moyenne des mêmes jours sur six semaines ; un jour d’événement se compare à sa date de référence.\n« Compléter les cases vides » remplit les cases vides avec la proposition.\nUne quantité : un nombre entier de pièces, 0 ou plus. Une case d’événement vide garde la quantité du jour.\n« Enregistrer » (ou Entrée) ; « Annuler » (ou Échap) referme sans rien changer.\nUne case laissée vide prend la proposition de TF Buddy à l’enregistrement.\nLe message : « Modèle de … enregistré dans TF Buddy ».\nSi quelqu’un a changé le produit entre-temps, TF Buddy refuse : relire et comparer.",
+      "nl": "« modifier » opent de rij: één vak per dag, één vak per evenement.\nOnder de rij, « Six dernières semaines »: « Vendus en moyenne » (met de geziene / verwachte dagen) en « Proposition de TF Buddy ».\nHet is het gemiddelde van dezelfde dagen over zes weken; een evenementdag wordt vergeleken met zijn referentiedatum.\n« Compléter les cases vides » vult de lege vakken met het voorstel.\nEen hoeveelheid: een geheel aantal stuks, 0 of meer. Een leeg evenementvak houdt de hoeveelheid van de dag.\n« Enregistrer » (of Enter); « Annuler » (of Esc) sluit zonder iets te wijzigen.\nEen leeg gelaten vak neemt bij het opslaan het voorstel van TF Buddy over.\nDe melding: « Modèle de … enregistré dans TF Buddy ».\nHeeft iemand het product intussen gewijzigd, dan weigert TF Buddy: opnieuw lezen en vergelijken."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "5",
+     "titre": {
+      "fr": "Les documents du modèle",
+      "nl": "De documenten van het model"
+     },
+     "texte": {
+      "fr": "« Liste de production… » ouvre la fenêtre « Documents du modèle ».\nCocher les jours (« Lun » à « Dim »).\n« Liste de production » de la semaine : choisir la durée de vie, puis « Tous les produits », « Obligatoires » ou « Optionnels » ; « Ouvrir la liste » (PDF).\n« Ventes passées, de TF Buddy » : une période « Du » … « Au », puis « Analyse de planification » (PDF) ou « Planogramme (CSV) », pour Excel.\nCes deux documents sont ceux de TF Buddy, tels quels.",
+      "nl": "« Liste de production… » opent het venster « Documents du modèle ».\nDe dagen aanvinken (« Lun » tot « Dim »).\n« Liste de production » van de week: de houdbaarheid kiezen, dan « Tous les produits », « Obligatoires » of « Optionnels »; « Ouvrir la liste » (pdf).\n« Ventes passées, de TF Buddy »: een periode « Du » … « Au », dan « Analyse de planification » (pdf) of « Planogramme (CSV) », voor Excel.\nDie twee documenten zijn die van TF Buddy, ongewijzigd."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Le plan, la clôture, les fours",
+    "nl": "Het plan, de afsluiting, de ovens"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Paramètres",
+      "nl": "Paramètres"
+     },
+     "texte": {
+      "fr": "« Les réglages de production du magasin. Ils valent pour chaque jour : le plan et la clôture les relisent. »\nTrois parties : « Les jours de la semaine » (le nombre de cuissons du jour, la production minimum de la 1re cuisson), « Les cuissons » (la période de vente de chacune et sa part de la journée, total 100 %), « Les catégories » (la part de chaque cuisson, le step de production, le stock minimum de recuisson, préparée la veille, se garde).",
+      "nl": "« Les réglages de production du magasin. Ils valent pour chaque jour : le plan et la clôture les relisent. » (de productie-instellingen van de winkel, geldig voor elke dag).\nDrie delen: « Les jours de la semaine » (het aantal bakbeurten van de dag, de minimumproductie van de 1e bakbeurt), « Les cuissons » (de verkoopperiode van elke bakbeurt en haar aandeel van de dag, totaal 100 %), « Les catégories » (het aandeel van elke bakbeurt, de productiestap, de minimumstock voor bijbakken, de dag voordien voorbereid, bewaarbaar)."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Plan de production",
+      "nl": "Plan de production"
+     },
+     "texte": {
+      "fr": "« Jour du plan » : hier, aujourd’hui, demain et les jours suivants.\nEn tête : les cuissons du jour (pièces, heure « au four », période de vente), « Préparer pour demain matin », « Report de la veille », « J−7 · trop ou trop peu ».\n« Le tableau de production » : par section, catégorie et produit ; « ★ » marque un produit obligatoire ce jour ; « Imprimer ».\nAvec le compte du magasin connecté, un produit du Modèle de la semaine est prévu à sa quantité du jour : « répartie heure par heure, sans sécurité ni ajustement J−7 ; elle se change dans l’onglet Modèle de la semaine ». Le produit porte « modèle » et sa quantité.\nSans ce compte : « Le Modèle de la semaine de TF Buddy ne se lit qu’avec le compte du magasin : connectez-le en haut du dashboard pour que le plan le suive. »",
+      "nl": "« Jour du plan »: gisteren, vandaag, morgen en de volgende dagen.\nBovenaan: de bakbeurten van de dag (stuks, uur « au four », verkoopperiode), « Préparer pour demain matin », « Report de la veille », « J−7 · trop ou trop peu ».\n« Le tableau de production »: per sectie, categorie en product; « ★ » duidt een die dag verplicht product aan; « Imprimer ».\nMet de account van de winkel aangemeld wordt een product van het Modèle de la semaine gepland op zijn hoeveelheid van de dag: « répartie heure par heure, sans sécurité ni ajustement J−7 ; elle se change dans l’onglet Modèle de la semaine ». Het product draagt « modèle » en zijn hoeveelheid.\nZonder die account: « Le Modèle de la semaine de TF Buddy ne se lit qu’avec le compte du magasin : connectez-le en haut du dashboard pour que le plan le suive. »"
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Clôture",
+      "nl": "Clôture"
+     },
+     "texte": {
+      "fr": "Pour chaque produit : « report d’hier + sorti − vendu − jeté déjà déclaré = ce qui reste, en théorie ».\nCompter la vitrine et noter le « Compté » : il remplace le calcul.\nDire ce qui se garde pour demain (stock de départ de la 1re cuisson du lendemain) et ce qui se jette (à encoder en caisse comme poubelle).\n« Tout garder », « Tout jeter », « Proposition » ; signer (« Signé », prénom) ; « Valider la clôture ».\nUne seule saisie : avec le compte TF Buddy du magasin, la clôture valide aussi le rapprochement du jour dans TF Buddy (l’onglet Retours) avec ces comptages, quand chaque produit y est compté, et clôture la journée de son registre de production (encadré « TF Buddy », en bas).",
+      "nl": "Voor elk product: « report d’hier + sorti − vendu − jeté déjà déclaré = ce qui reste, en théorie » (overdracht van gisteren + uit de oven − verkocht − al aangegeven weggegooid = wat er in theorie overblijft).\nDe vitrine tellen en « Compté » invullen: dat vervangt de berekening.\nAangeven wat bewaard wordt voor morgen (beginstock van de 1e bakbeurt van de volgende dag) en wat weggegooid wordt (aan de kassa in te geven als afval).\n« Tout garder », « Tout jeter », « Proposition »; ondertekenen (« Signé », voornaam); « Valider la clôture ».\nEén enkele ingave: met de TF Buddy-account van de winkel valideert de afsluiting ook de afstemming van de dag in TF Buddy (tabblad Retours) met deze tellingen, wanneer elk product er geteld is, en sluit ze de dag van het productieregister af (kader « TF Buddy », onderaan)."
+     },
+     "critique": true,
+     "photo": "art-dash-production-cloture.jpg",
+     "video": null
+    },
+    {
+     "numero": "4",
+     "titre": {
+      "fr": "Fours",
+      "nl": "Fours"
+     },
+     "texte": {
+      "fr": "« Les fours et l’équipe » du jour : chaque cuisson du plan devient des fournées, four par four.\n« Le Gantt des fours » et « Le Gantt des opérateurs » ; en tête : « Fournées », « Heures de travail », puis chaque opérateur.\nChanger un four, un opérateur ou une étape, puis « Rafraîchir » : les deux Gantt se recalculent sans rien enregistrer.\n« Enregistrer les fours et l’équipe » garde les réglages ; « Revenir aux réglages enregistrés » les reprend.",
+      "nl": "« Les fours et l’équipe » van de dag: elke bakbeurt van het plan wordt omgezet in ovenladingen, oven per oven.\n« Le Gantt des fours » en « Le Gantt des opérateurs »; bovenaan: « Fournées », « Heures de travail », dan elke operator.\nEen oven, een operator of een stap wijzigen, dan « Rafraîchir »: de twee Gantts worden herberekend zonder iets op te slaan.\n« Enregistrer les fours et l’équipe » bewaart de instellingen; « Revenir aux réglages enregistrés » haalt ze terug."
+     },
+     "critique": false,
+     "photo": "art-dash-production-fours.jpg",
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Retours : le rapprochement du jour",
+    "nl": "Retours: de afstemming van de dag"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Lire le rapprochement",
+      "nl": "De afstemming lezen"
+     },
+     "texte": {
+      "fr": "L’onglet s’ouvre sur aujourd’hui ; « ‹ », « › » ou la date changent de jour (jamais après aujourd’hui).\nEn tête : « Rapprochement du … » et son état : « à rapprocher », « validé » (avec la date et la personne), « à vérifier à nouveau », « hors pilote ».\nPuis le nombre de produits, d’écarts, de produits « sans donnée complète », « à recompter ».\nLe tableau : « Produit », « Ouverture », « Production », « Vendus » (avec « remb. » et « repris »), « Attendu », « Compté » (et l’heure du comptage en cuisine), « Écart », « Confirmé », « Stock après », « Recomptage, raison ».\n« Avec activité » (d’office) ou « Tout » ; « Tous », « Écarts », « Données manquantes », « À recompter ».\nLa recherche « Produit, code ou #numéro » ; « Relire » relit TF Buddy.\nLes alertes de TF Buddy s’affichent en ocre, par exemple « pas de comptage », « stock d’ouverture inconnu », « la journée n’est pas clôturée dans Kitchen ».",
+      "nl": "Het tabblad opent op vandaag; « ‹ », « › » of de datum veranderen van dag (nooit na vandaag).\nBovenaan: « Rapprochement du … » en zijn toestand: « à rapprocher », « validé » (met datum en persoon), « à vérifier à nouveau », « hors pilote ».\nDan het aantal producten, afwijkingen, producten « sans donnée complète », « à recompter ».\nDe tabel: « Produit », « Ouverture », « Production », « Vendus » (met « remb. » en « repris »), « Attendu », « Compté » (en het uur van de telling in de keuken), « Écart », « Confirmé », « Stock après », « Recomptage, raison ».\n« Avec activité » (standaard) of « Tout »; « Tous », « Écarts », « Données manquantes », « À recompter ».\nHet zoekveld « Produit, code ou #numéro »; « Relire » leest TF Buddy opnieuw.\nDe waarschuwingen van TF Buddy staan in oker, bijvoorbeeld « pas de comptage », « stock d’ouverture inconnu », « la journée n’est pas clôturée dans Kitchen »."
+     },
+     "critique": false,
+     "photo": "art-dash-production-retours.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Confirmer et valider",
+      "nl": "Bevestigen en valideren"
+     },
+     "texte": {
+      "fr": "« Confirmé » : la quantité confirmée de chaque produit (0 ou plus, au plus quatre décimales). D’office : le compté.\n« Le confirmé de chaque produit devient son stock du soir ; le stock d’après tient compte des ventes enregistrées après le comptage. »\nUn produit « à recompter maintenant » : le recompter, cocher « recompté maintenant » et écrire la raison (obligatoire).\nUn écart sans recomptage : la raison est facultative.\n« Valider le rapprochement… » ouvre « Avant de valider » : les produits dont le stock sera ajusté (« Stock enregistré », « Stock après », « Ajustement »).\n« Valider dans TF Buddy » valide tout le jour en une fois ; « Revenir à la saisie » revient au tableau.\nUn stock qui deviendrait négatif est refusé, le produit est nommé.\nSi une vente ou un comptage est arrivé depuis la lecture : « relisez puis validez ».\nUn jour déjà validé se valide de nouveau : « Valider à nouveau… ».",
+      "nl": "« Confirmé »: de bevestigde hoeveelheid van elk product (0 of meer, hoogstens vier decimalen). Standaard: het getelde.\n« Le confirmé de chaque produit devient son stock du soir ; le stock d’après tient compte des ventes enregistrées après le comptage. » (het bevestigde wordt de avondstock; de stock erna houdt rekening met de verkopen na de telling).\nEen product « à recompter maintenant »: opnieuw tellen, « recompté maintenant » aanvinken en de reden schrijven (verplicht).\nEen afwijking zonder hertelling: de reden is facultatief.\n« Valider le rapprochement… » opent « Avant de valider »: de producten waarvan de stock wordt aangepast (« Stock enregistré », « Stock après », « Ajustement »).\n« Valider dans TF Buddy » valideert de hele dag in één keer; « Revenir à la saisie » keert terug naar de tabel.\nEen stock die negatief zou worden, wordt geweigerd; het product wordt genoemd.\nIs er sinds het lezen een verkoop of telling bijgekomen: « relisez puis validez ».\nEen al gevalideerde dag kan opnieuw gevalideerd worden: « Valider à nouveau… »."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Quand la validation n’est pas proposée",
+      "nl": "Wanneer de validatie niet wordt aangeboden"
+     },
+     "texte": {
+      "fr": "« TF Buddy ne laisse pas valider ce jour (droit du compte, ou journée pas encore close). »\n« Le rapprochement du jour n’est pas ouvert à ce magasin dans TF Buddy : il s’ouvre au réseau. »\nSans le compte du magasin : « Pour valider le rapprochement ou reprendre un retour, connectez le compte TF Buddy du magasin » et « se connecter ».",
+      "nl": "« TF Buddy ne laisse pas valider ce jour (droit du compte, ou journée pas encore close). » (recht van de account, of dag nog niet afgesloten).\n« Le rapprochement du jour n’est pas ouvert à ce magasin dans TF Buddy : il s’ouvre au réseau. » (de afstemming is voor deze winkel niet geopend).\nZonder de account van de winkel: « Pour valider le rapprochement ou reprendre un retour, connectez le compte TF Buddy du magasin » en « se connecter »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Retours : reprendre une vente, tenir le registre",
+    "nl": "Retours: een verkoop terugnemen, het register bijhouden"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Ventes à reprendre",
+      "nl": "Ventes à reprendre"
+     },
+     "texte": {
+      "fr": "Un client rapporte un produit vendu ce jour : il revient en stock s’il est revendable, sinon il est jeté.\nLe remboursement se fait en caisse.\nLe tableau : « Heure », « Produit », « Vendu », « Déjà repris », « Reste ».\n« reprendre » ouvre la ligne : « Quantité » (au-dessus de 0, au plus le reste de la vente).\nChoisir « Revendable — remis en stock » ou « Jeté — pas remis en stock ».\nÉcrire pourquoi la vente revient (obligatoire), puis « Enregistrer le retour ».\nLe message dit la quantité, le produit et « remis en stock » ou « jeté ».\n« Ventes suivantes › » lit la suite quand le jour compte beaucoup de ventes.\nUn produit dont le stock n’a pas encore été compté ne se reprend pas : TF Buddy le refuse.",
+      "nl": "Een klant brengt een die dag verkocht product terug: het gaat terug in stock als het nog verkoopbaar is, anders wordt het weggegooid.\nDe terugbetaling gebeurt aan de kassa.\nDe tabel: « Heure », « Produit », « Vendu », « Déjà repris », « Reste ».\n« reprendre » opent de rij: « Quantité » (boven 0, hoogstens de rest van de verkoop).\nKiezen: « Revendable — remis en stock » of « Jeté — pas remis en stock ».\nSchrijven waarom de verkoop terugkomt (verplicht), dan « Enregistrer le retour ».\nDe melding geeft de hoeveelheid, het product en « remis en stock » of « jeté ».\n« Ventes suivantes › » leest verder wanneer de dag veel verkopen telt.\nEen product waarvan de stock nog niet geteld is, kan niet teruggenomen worden: TF Buddy weigert."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Registre de production du jour",
+      "nl": "Registre de production du jour"
+     },
+     "texte": {
+      "fr": "« Ce que la production a sorti du four, cuisson par cuisson ; les ventes, retours et pertes s’y inscrivent seuls. »\n« Une perte se déclare dans Produits › Pertes, la journée se clôture dans Clôture. »\nPremier tableau, les cuissons du plan du jour : « Cuisson », « Heures », « Prévu », « Reçu », « Reste ».\n« recevoir… » puis « Enregistrer la réception » : ce qui reste de la cuisson est reçu maintenant.\nUn produit « pas encore compté » bloque la réception : le compter d’abord (Produits › Stock).\nDeuxième tableau, les réceptions : « Reçue à », « Produit », « Quantité », « Cuisson ».\n« corriger… » : la quantité reçue et la raison (obligatoire). Si un comptage a eu lieu après la réception, dire « oui » ou « non » : comprenait-il déjà la correction ?\n« à affecter » en bordeaux : « affecter… » rattache la réception à une cuisson du jour.\nTroisième tableau, le journal : « Heure », « Produit », « Événement » (vente, remboursement, retour, réception, perte, comptage, clôture…), « Quantité », « État ».\nDes ventes pas encore appliquées au registre : « Relancer les ventes ».\nOn n’enregistre que pour aujourd’hui, et tant que la journée n’est pas clôturée dans TF Buddy.\nRegistre pas actif dans le magasin : « rien à enregistrer ici ».",
+      "nl": "« Ce que la production a sorti du four, cuisson par cuisson ; les ventes, retours et pertes s’y inscrivent seuls. » (wat de productie uit de oven haalde, bakbeurt per bakbeurt; verkopen, retouren en verliezen komen er vanzelf in).\n« Une perte se déclare dans Produits › Pertes, la journée se clôture dans Clôture. » (een verlies wordt aangegeven in Produits › Pertes, de dag wordt afgesloten in Clôture).\nEerste tabel, de bakbeurten van het plan van de dag: « Cuisson », « Heures », « Prévu », « Reçu », « Reste ».\n« recevoir… » dan « Enregistrer la réception »: wat van de bakbeurt overblijft, wordt nu ontvangen.\nEen product « pas encore compté » blokkeert de ontvangst: eerst tellen (Produits › Stock).\nTweede tabel, de ontvangsten: « Reçue à », « Produit », « Quantité », « Cuisson ».\n« corriger… »: de ontvangen hoeveelheid en de reden (verplicht). Was er na de ontvangst een telling, dan « oui » of « non » antwoorden: zat de correctie er al in?\n« à affecter » in bordeaux: « affecter… » koppelt de ontvangst aan een bakbeurt van de dag.\nDerde tabel, het logboek: « Heure », « Produit », « Événement » (verkoop, terugbetaling, retour, ontvangst, verlies, telling, afsluiting…), « Quantité », « État ».\nVerkopen die nog niet in het register verwerkt zijn: « Relancer les ventes ».\nEr wordt alleen voor vandaag geregistreerd, en zolang de dag niet afgesloten is in TF Buddy.\nRegister niet actief in de winkel: « rien à enregistrer ici »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  }
+ ],
+ "points_critiques": [
+  {
+   "fr": "Le Modèle de la semaine, la validation du rapprochement, un retour et le registre demandent le compte TF Buddy du magasin : chaque écriture est inscrite au nom de la personne connectée.",
+   "nl": "Het Modèle de la semaine, de validatie van de afstemming, een retour en het register vragen de TF Buddy-account van de winkel: elke wijziging wordt op naam van de aangemelde persoon ingeschreven."
+  },
+  {
+   "fr": "Un produit obligatoire garde au moins 1 pièce chaque jour, même un jour d’événement.",
+   "nl": "Een verplicht product houdt elke dag minstens 1 stuk, ook op een evenementdag."
+  },
+  {
+   "fr": "Le confirmé du rapprochement devient le stock du soir dans TF Buddy : lire « Avant de valider » avant « Valider dans TF Buddy ».",
+   "nl": "Het bevestigde van de afstemming wordt de avondstock in TF Buddy: « Avant de valider » lezen voor « Valider dans TF Buddy »."
+  },
+  {
+   "fr": "Une écriture sans réponse de TF Buddy est incertaine : relire la page avant de recommencer, rien n’est renvoyé.",
+   "nl": "Een wijziging zonder antwoord van TF Buddy is onzeker: de pagina opnieuw lezen voor je herbegint, er wordt niets opnieuw verstuurd."
+  },
+  {
+   "fr": "Une perte ne se déclare pas dans Production : Produits › Pertes. Le remboursement d’un retour se fait en caisse.",
+   "nl": "Een verlies wordt niet in Production aangegeven: Produits › Pertes. De terugbetaling van een retour gebeurt aan de kassa."
+  }
+ ],
+ "quiz": [
+  {
+   "question": {
+    "fr": "Dans le Modèle de la semaine, une case d’un jour est laissée vide à l’enregistrement : que se passe-t-il ?",
+    "nl": "In het Modèle de la semaine blijft een dagvak leeg bij het opslaan: wat gebeurt er?"
+   },
+   "choix": {
+    "fr": [
+     "Le produit n’est pas produit ce jour-là",
+     "L’enregistrement est toujours refusé",
+     "La case prend la proposition de TF Buddy"
+    ],
+    "nl": [
+     "Het product wordt die dag niet geproduceerd",
+     "Het opslaan wordt altijd geweigerd",
+     "Het vak neemt het voorstel van TF Buddy over"
+    ]
+   },
+   "bonne": 2
+  },
+  {
+   "question": {
+    "fr": "Quelle est la règle d’un produit « obligatoire » dans le modèle ?",
+    "nl": "Wat is de regel voor een « obligatoire » product in het model?"
+   },
+   "choix": {
+    "fr": [
+     "Au moins 1 pièce chaque jour",
+     "La même quantité tous les jours",
+     "Il ne peut pas avoir d’exception un jour d’événement"
+    ],
+    "nl": [
+     "Minstens 1 stuk elke dag",
+     "Elke dag dezelfde hoeveelheid",
+     "Het kan geen uitzondering hebben op een evenementdag"
+    ]
+   },
+   "bonne": 0
+  },
+  {
+   "question": {
+    "fr": "Un client rapporte un produit acheté le matin, encore revendable : où et comment le reprendre ?",
+    "nl": "Een klant brengt een ’s ochtends gekocht product terug, nog verkoopbaar: waar en hoe neem je het terug?"
+   },
+   "choix": {
+    "fr": [
+     "Produits › Pertes, en le déclarant jeté",
+     "Production › Retours › « reprendre », « Revendable — remis en stock », avec la raison",
+     "Production › Clôture, dans « Garder pour demain »"
+    ],
+    "nl": [
+     "Produits › Pertes, als weggegooid aangeven",
+     "Production › Retours › « reprendre », « Revendable — remis en stock », met de reden",
+     "Production › Clôture, in « Garder pour demain »"
+    ]
+   },
+   "bonne": 1
+  },
+  {
+   "question": {
+    "fr": "Dans le rapprochement, un produit est « à recompter maintenant » : que faut-il pour valider ?",
+    "nl": "In de afstemming staat een product « à recompter maintenant »: wat is nodig om te valideren?"
+   },
+   "choix": {
+    "fr": [
+     "Rien : la raison est facultative",
+     "Le recompter, cocher « recompté maintenant » et écrire la raison",
+     "Mettre 0 dans « Confirmé »"
+    ],
+    "nl": [
+     "Niets: de reden is facultatief",
+     "Opnieuw tellen, « recompté maintenant » aanvinken en de reden schrijven",
+     "0 invullen bij « Confirmé »"
+    ]
+   },
+   "bonne": 1
+  },
+  {
+   "question": {
+    "fr": "Où se déclare une perte de production ?",
+    "nl": "Waar wordt een productieverlies aangegeven?"
+   },
+   "choix": {
+    "fr": [
+     "Dans Production › Retours, au registre",
+     "Dans le Modèle de la semaine",
+     "Dans Produits › Pertes"
+    ],
+    "nl": [
+     "In Production › Retours, in het register",
+     "In het Modèle de la semaine",
+     "In Produits › Pertes"
+    ]
+   },
+   "bonne": 2
+  }
+ ]
+}
