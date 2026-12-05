@@ -18,6 +18,10 @@
  * de l'assistant écrivent dans le modèle à la frappe : un nouveau rendu ne reprend jamais une ancienne valeur de la page.
  * Les classes de mise en page sont celles de la Caisse (caisse.css, .cai-*), plus campagnes.css (.cpg-*). Sobre : pas de
  * badge, la couleur du texte dit l'état.
+ * Le conflit de version (05/12/2026, audit complet, décision 23 ; docs/maquettes/decisions-audit-complet/23-…) : au 409
+ * (et à une écriture restée sans réponse), les enregistrements attendent « Relire la version de TF Buddy » ; la campagne
+ * est relue (GET /dashboard/campagnes/fiche), la saisie gardée, et ce que TF Buddy a changé entre-temps s'écrit dans la
+ * couleur `.cpg-tfb` jusqu'au prochain enregistrement. La règle est `fusion` (un champ) et `fusionner` (l'assistant).
  *
  * `window.DashCampagnes.racine(shop, {apiBase, mode})` rend l'élément du mode, gardé d'un rendu à l'autre ;
  * `relire(mode)` le relit.
@@ -196,16 +200,120 @@
   /** L'assistant ouvert sur une fiche : le cadrage, le brief complet (les valeurs par défaut de la définition). */
   function ouvrirEd(st, D) {
     const c = D.campagne, def = D.definition;
+    const m = modeleDe(st, def, c), brief = m.brief;
+    const etape = Math.max(0, def.etapes.indexOf(brief.draft_step));
+    // `base` : la copie de ce qui est lu (puis de ce qui est écrit, puis de ce qui est relu), pour la règle du conflit de
+    // version ; `tfb` : les chemins en couleur ; `conflit` : le refus en attente de la relecture ; `relu` : sa phrase.
+    st.ed = { def, refs: D.references || {}, statuts: D.statuts, cibles: D.cibles, initial: c.statut,
+      h: Object.assign({ id: c.id, version: c.version }, m.h),
+      brief, etape: c.id ? etape : 0, occ: false, err: null, texte: null, analyse: null, inv: null, recherche: {}, quitter: false,
+      base: copie(m), tfb: {}, conflit: null, relu: null };
+    st.ed.ref = signature(st.ed);
+    st.vue = 'edition';
+  }
+  /** Le cadrage et le brief d'une campagne lue, comme l'assistant les tient (les valeurs par défaut de la définition). */
+  function modeleDe(st, def, c) {
     const brief = {};
     champsDe(def).forEach(f => { const v = (c.brief || {})[f.cle]; brief[f.cle] = v === undefined ? defaut(f) : JSON.parse(JSON.stringify(v)); });
     if ((c.brief || {}).draft_step) { brief.draft_step = c.brief.draft_step; }
     brief.shop_ids = [Number(st.shop)];
-    const etape = Math.max(0, def.etapes.indexOf(brief.draft_step));
-    st.ed = { def, refs: D.references || {}, statuts: D.statuts, cibles: D.cibles, initial: c.statut,
-      h: { id: c.id, version: c.version, name: c.nom, description: c.description, client_target: c.cible, status: c.statut, starts_on: c.debut || '', ends_on: c.fin || '' },
-      brief, etape: c.id ? etape : 0, occ: false, err: null, texte: null, analyse: null, inv: null, recherche: {}, quitter: false };
-    st.ed.ref = signature(st.ed);
-    st.vue = 'edition';
+    return { h: { name: c.nom, description: c.description, client_target: c.cible, status: c.statut, starts_on: c.debut || '', ends_on: c.fin || '' }, brief };
+  }
+  const copie = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+
+  /* ── Le conflit de version (05/12/2026, audit complet, décision 23) ─────────────────────────── */
+  /** Une valeur sous sa forme comparable : vide, null, absent, « non » et liste vide se valent ; un nombre et son texte
+   *  aussi ; une liste de choix ne dépend pas de son ordre ; les lignes d'un tableau gardent le leur, sans cases vides. */
+  function canon(v) {
+    if (v == null || v === '' || v === false) { return ''; }
+    if (Array.isArray(v)) {
+      if (!v.length) { return ''; }
+      const L = v.map(canon);
+      return L.every(x => typeof x !== 'object') ? L.map(String).sort() : L;
+    }
+    if (typeof v === 'object') { const o = {}; Object.keys(v).sort().forEach(k => { const x = canon(v[k]); if (x !== '') { o[k] = x; } }); return o; }
+    return v === true ? true : String(v);
+  }
+  const egal = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+  /** La règle, pour un champ (un tableau du brief — offre, objectifs, canaux… — compte pour un champ : ses lignes n'ont
+   *  pas d'identifiant, il se garde ou se reprend en entier). `base` : la valeur lue à l'ouverture ; `saisie` : celle de
+   *  l'écran ; `tfb` : celle relue. Rend la valeur gardée, `couleur` (TF Buddy a changé ce champ entre-temps) et
+   *  `dessous` (la valeur de TF Buddy, écrite en gris sous le champ quand la saisie gardée en diffère ; sinon null). */
+  function fusion(base, saisie, tfb) {
+    if (egal(tfb, base)) { return { valeur: saisie, couleur: false, dessous: null }; }     // TF Buddy n'a rien changé : l'écran reste
+    if (egal(saisie, base)) { return { valeur: tfb, couleur: true, dessous: null }; }       // pas touché : la valeur de TF Buddy
+    if (egal(saisie, tfb)) { return { valeur: saisie, couleur: false, dessous: null }; }    // la même des deux côtés
+    return { valeur: saisie, couleur: true, dessous: tfb == null ? '' : tfb };               // les deux : la saisie reste
+  }
+  /** Les chemins que la règle parcourt : le cadrage, puis chaque champ du brief. Le magasin (`shop_ids`) et l'étape du
+   *  brouillon n'en sont pas : l'assistant les écrit lui-même. */
+  const H_CHAMPS = ['name', 'description', 'client_target', 'status', 'starts_on', 'ends_on'];
+  const cheminsDe = def => H_CHAMPS.map(k => 'h.' + k).concat(champsDe(def).filter(f => f.cle !== 'shop_ids').map(f => 'b.' + f.cle));
+  /** La règle sur tout l'assistant. `base`, `saisie`, `tfb` : `{ h, brief }` ; `deja` : les chemins déjà en couleur (une
+   *  relecture d'avant). Rend `{ h, brief, tfb }` : ce que l'écran garde et, par chemin en couleur, `{ dessous }`. Un
+   *  champ que TF Buddy n'a pas changé depuis `base` garde sa valeur et sa couleur. Rien n'est modifié en place. */
+  function fusionner(chemins, base, saisie, tfb, deja) {
+    const lire = (m, ch) => ((ch[0] === 'h' ? m.h : m.brief) || {})[ch.slice(2)];
+    const out = { h: Object.assign({}, saisie.h), brief: Object.assign({}, saisie.brief), tfb: Object.assign({}, deja || {}) };
+    chemins.forEach(ch => {
+      const b = lire(base, ch), t = lire(tfb, ch);
+      if (egal(t, b)) { return; }
+      const f = fusion(b, lire(saisie, ch), t);
+      (ch[0] === 'h' ? out.h : out.brief)[ch.slice(2)] = copie(f.valeur);
+      if (f.couleur) { out.tfb[ch] = { dessous: copie(f.dessous) }; } else { delete out.tfb[ch]; }
+    });
+    return out;
+  }
+  /** Les étapes qui montrent un champ : le cadrage à la première, le statut à la dernière, l'offre à quatre. */
+  function etapesDe(def, ch) {
+    const k = ch.slice(2);
+    if (ch[0] === 'h') { return [k === 'status' ? 'review' : 'framing']; }
+    const f = (def.champs || {})[k];
+    if (!f || f.cache) { return []; }
+    return [f.etape].concat(k === 'offer_items' ? ['objectives', 'pricing', 'photos'] : []);
+  }
+  /** La classe d'un champ que TF Buddy a changé entre-temps (la couleur du texte), et la ligne grise dessous. */
+  const teinte = (st, ch) => (st.ed.tfb[ch] ? ' cpg-tfb' : '');
+  function sous(st, ch) {
+    const ed = st.ed, x = ed.tfb[ch], k = ch.slice(2);
+    if (!x || x.dessous == null) { return ''; }
+    const v = x.dessous;
+    let t;
+    if (ch[0] === 'h') {
+      t = k === 'client_target' ? ((ed.cibles || []).find(c => c.cle === v) || {}).nom || v : k === 'status' ? ((ed.statuts || []).find(s => s.cle === v) || {}).nom || v : /_on$/.test(k) && v ? dt(v) : v;
+    } else {
+      const f = ed.def.champs[k] || {};
+      if (f.type === 'rows') { const n = Array.isArray(v) ? v.length : 0; t = n ? n + ' ligne' + (n > 1 ? 's' : '') : 'aucune ligne'; }
+      else { t = dire(f, v, ed.refs); }
+    }
+    return `<span class="cai-aide">TF Buddy : ${esc(vide(t) || t === '—' ? 'vide' : t)}</span>`;
+  }
+  /** « Relire la version de TF Buddy » : une lecture de la campagne (le compte du magasin, comme la fiche), rien d'écrit ;
+   *  la règle `fusionner` dit ce que l'écran garde. L'enregistrement qui suit est un geste du magasin, jamais rejoué d'ici. */
+  function relireVersion(st) {
+    const ed = st.ed;
+    if (!ed || ed.occ || !ed.conflit || !ed.h.id) { return; }
+    ed.occ = 'relire'; ed.err = null; ed.texte = null; rendre(st);
+    get(st, '/dashboard/campagnes/fiche', { id: String(ed.h.id) }).then(D => {
+      if (st.ed !== ed) { return; }
+      const c = D && D.campagne;
+      if (!c || Number(c.id) !== Number(ed.h.id) || !(c.version > 0)) { ed.err = 'TF Buddy ne rend pas la campagne : la version n’est pas relue.'; return; }
+      if (!c.modifiable) { ed.err = 'Cette campagne est devenue celle du réseau : elle se lit, elle ne se modifie plus d’ici.'; return; }
+      // Les objectifs recalculés (`deriver`, joué avant chaque écriture) ne comptent pas pour une saisie : la base, l'écran
+      // et la version relue sont comparés une fois recalculés tous les trois.
+      const lu = modeleDe(st, ed.def, c), base = copie(ed.base);
+      deriver(base.brief); deriver(ed.brief); deriver(lu.brief);
+      const r = fusionner(cheminsDe(ed.def), base, { h: ed.h, brief: ed.brief }, lu, ed.tfb);
+      H_CHAMPS.forEach(k => { ed.h[k] = r.h[k]; });
+      ed.brief = r.brief; ed.tfb = r.tfb; ed.base = copie(lu);
+      ed.h.version = c.version; ed.initial = c.statut; ed.refs = D.references || ed.refs; ed.ref = signature(lu);
+      ed.conflit = null; ed.inv = null;
+      const n = Object.keys(ed.tfb).filter(ch => etapesDe(ed.def, ch).length).length;
+      ed.relu = 'Version ' + c.version + ' relue : ' + (n ? n + ' champ' + (n > 1 ? 's' : '') + ' changé' + (n > 1 ? 's' : '') + ' dans TF Buddy, en couleur.' : 'aucun champ changé dans TF Buddy.') + ' Votre saisie est gardée.';
+    }).catch(e => {
+      if (st.ed !== ed) { return; }
+      ed.err = !e.code || e.code >= 500 ? 'TF Buddy ne répond pas : la version n’est pas relue.' : e.message;
+    }).finally(() => { if (st.ed === ed) { ed.occ = false; } rendre(st); });
   }
   /** Ce qui s'enregistre de l'assistant (cadrage et brief, sans l'étape), pour savoir si la saisie diffère de la dernière
    *  écriture (05/12/2026, audit complet, part 8, B6 et A5). */
@@ -236,12 +344,12 @@
   /** Un champ de saisie. `chemin` : où la valeur s'écrit (h.…, b.…, r.cle.i.enfant). */
   function controle(st, f, v, chemin) {
     const ed = st.ed, id = 'cpg-' + chemin.replace(/\./g, '-');
-    const inv = ed.inv === chemin ? ' cpg-inv' : '';
+    const inv = (ed.inv === chemin ? ' cpg-inv' : '') + teinte(st, chemin), dessous = sous(st, chemin);
     const req = f.requis ? ' <em>obligatoire</em>' : '';
     const large = ['rows', 'multi', 'textarea'].includes(f.type) ? ' cpg-large' : '';
     const aide = f.aide ? `<span class="cai-aide">${esc(f.aide)}</span>` : '';
     if (f.type === 'boolean') {
-      return `<label class="cai-case cpg-bool${large}"><input type="checkbox" id="${id}" data-f="${chemin}" data-t="boolean"${v ? ' checked' : ''}> ${esc(f.libelle)}</label>`;
+      return `<label class="cai-case cpg-bool${large}${teinte(st, chemin)}"><input type="checkbox" id="${id}" data-f="${chemin}" data-t="boolean"${v ? ' checked' : ''}> ${esc(f.libelle)}</label>`;
     }
     let c;
     if (f.type === 'multi') {
@@ -255,7 +363,7 @@
       sel.forEach(x => { if (!opts.some(o => o.id === x)) { opts.push({ id: x, libelle: 'Sélection indisponible — retirer ou remplacer · ' + x, manque: true }); } });
       const vis = opts.filter(o => (!o.manque || sel.includes(o.id)) && o.libelle.toLowerCase().includes(q));
       const recherche = opts.length > 8 ? `<input type="search" class="field cai-q cpg-mq" data-recherche="${chemin}" value="${esc(ed.recherche[chemin] || '')}" placeholder="Rechercher" aria-label="Rechercher dans ${esc(f.libelle)}">` : '';
-      c = `${recherche}<div class="cpg-cases" id="${id}">${vis.map(o => `<label class="cai-case cpg-case${sel.includes(o.id) ? ' is-on' : ''}"><input type="checkbox" data-f="${chemin}" data-t="multi" data-ref="${esc(f.reference || '')}" value="${esc(o.id)}"${sel.includes(o.id) ? ' checked' : ''}> ${esc(o.libelle)}</label>`).join('') || '<span class="cai-faible">Aucun choix.</span>'}</div>`;
+      c = `${recherche}<div class="cpg-cases${teinte(st, chemin)}" id="${id}">${vis.map(o => `<label class="cai-case cpg-case${sel.includes(o.id) ? ' is-on' : ''}"><input type="checkbox" data-f="${chemin}" data-t="multi" data-ref="${esc(f.reference || '')}" value="${esc(o.id)}"${sel.includes(o.id) ? ' checked' : ''}> ${esc(o.libelle)}</label>`).join('') || '<span class="cai-faible">Aucun choix.</span>'}</div>`;
     } else if (['select', 'reference', 'choice'].includes(f.type)) {
       const opts = choixDe(f, ed.refs);
       const s = vide(v) ? '' : String(v);
@@ -269,10 +377,10 @@
         + (f.type === 'url' ? ' placeholder="https://…"' : '') + (f.type === 'color' ? ` placeholder="${esc((ed.def.couleurs || {})[f.cle] || '#8D1D2C')}"` : '');
       c = `<input type="${type}" class="cai-date cpg-in${NUM.includes(f.type) ? ' cpg-n' : ''}${inv}" id="${id}" data-f="${chemin}" data-t="${f.type}" value="${esc(v == null ? '' : v)}"${extra}>`;
       if (f.type === 'url') {
-        c += `<span class="cpg-photo"><label class="btn btn--sm cpg-fic">Importer une photo<input type="file" accept="image/jpeg,image/png,image/webp" data-image="${chemin}" hidden></label><span class="cai-aide">JPEG, PNG ou WebP, 5 Mo maximum ; les images importées sont publiques.</span></span>`;
+        c += `${dessous}<span class="cpg-photo"><label class="btn btn--sm cpg-fic">Importer une photo<input type="file" accept="image/jpeg,image/png,image/webp" data-image="${chemin}" hidden></label><span class="cai-aide">JPEG, PNG ou WebP, 5 Mo maximum ; les images importées sont publiques.</span></span>`;
       }
     }
-    return `<div class="btq-f cpg-champ${large}"><label class="cai-lab" for="${id}">${esc(f.libelle)}${req}</label>${c}${aide}</div>`;
+    return `<div class="btq-f cpg-champ${large}"><label class="cai-lab" for="${id}">${esc(f.libelle)}${req}</label>${c}${f.type === 'url' ? '' : dessous}${aide}</div>`;
   }
   /** Un tableau de lignes (offre, objectifs, canaux…) : les colonnes de l'étape, « Ajouter une ligne » à l'étape du champ. */
   function lignes(st, f, etape) {
@@ -283,7 +391,7 @@
       <div class="btq-grille cpg-grille">${cols.map(c => controle(st, c, r[c.cle] === undefined ? defaut(c) : r[c.cle], 'r.' + f.cle + '.' + i + '.' + c.cle)).join('')}</div></div>`).join('');
     const videT = L.length ? '' : `<p class="cai-faible">${f.cle === 'offer_items' && !propre ? 'Ajoutez des produits ou une ligne libre à l’étape Offre.' : 'Facultatif — aucune ligne.'}</p>`;
     const ajout = propre ? `<button type="button" class="btn btn--sm" data-act="ligne-ajout" data-cle="${f.cle}"${L.length >= (f.max || 200) ? ' disabled' : ''}>+ Ajouter une ligne</button>` : '';
-    return `<div class="cpg-rows cpg-large"><h4 class="cpg-h4">${esc(f.libelle)}</h4>${corps}${videT}${ajout}</div>`;
+    return `<div class="cpg-rows cpg-large"><h4 class="cpg-h4${teinte(st, 'b.' + f.cle)}">${esc(f.libelle)}</h4>${sous(st, 'b.' + f.cle)}${corps}${videT}${ajout}</div>`;
   }
   function analyse(st) {
     const ed = st.ed, a = ed.analyse;
@@ -317,15 +425,15 @@
   function etapeCorps(st, e) {
     const ed = st.ed, h = ed.h, parts = [];
     if (e === 'framing') {
-      parts.push(`<div class="btq-f cpg-champ cpg-large"><label class="cai-lab" for="cpg-h-name">Nom <em>obligatoire</em></label><input type="text" class="cai-date cpg-in${ed.inv === 'h.name' ? ' cpg-inv' : ''}" id="cpg-h-name" data-f="h.name" data-t="text" maxlength="200" value="${esc(h.name)}"></div>
-        <div class="btq-f cpg-champ cpg-large"><label class="cai-lab" for="cpg-h-description">Description</label><textarea class="field cpg-in cpg-ta" id="cpg-h-description" data-f="h.description" data-t="textarea" rows="3" maxlength="10000">${esc(h.description)}</textarea></div>
-        <div class="btq-f cpg-champ"><label class="cai-lab" for="cpg-h-client_target">Public</label><select class="cai-date cpg-in" id="cpg-h-client_target" data-f="h.client_target" data-t="select">${ed.cibles.map(c => `<option value="${c.cle}"${c.cle === h.client_target ? ' selected' : ''}>${esc(c.nom)}</option>`).join('')}</select></div>
+      parts.push(`<div class="btq-f cpg-champ cpg-large"><label class="cai-lab" for="cpg-h-name">Nom <em>obligatoire</em></label><input type="text" class="cai-date cpg-in${ed.inv === 'h.name' ? ' cpg-inv' : ''}${teinte(st, 'h.name')}" id="cpg-h-name" data-f="h.name" data-t="text" maxlength="200" value="${esc(h.name)}">${sous(st, 'h.name')}</div>
+        <div class="btq-f cpg-champ cpg-large"><label class="cai-lab" for="cpg-h-description">Description</label><textarea class="field cpg-in cpg-ta${teinte(st, 'h.description')}" id="cpg-h-description" data-f="h.description" data-t="textarea" rows="3" maxlength="10000">${esc(h.description)}</textarea>${sous(st, 'h.description')}</div>
+        <div class="btq-f cpg-champ"><label class="cai-lab" for="cpg-h-client_target">Public</label><select class="cai-date cpg-in${teinte(st, 'h.client_target')}" id="cpg-h-client_target" data-f="h.client_target" data-t="select">${ed.cibles.map(c => `<option value="${c.cle}"${c.cle === h.client_target ? ' selected' : ''}>${esc(c.nom)}</option>`).join('')}</select>${sous(st, 'h.client_target')}</div>
         <div class="btq-f cpg-champ"><span class="cai-lab">Périmètre</span><span class="cpg-val">Campagne locale</span></div>
-        <div class="btq-f cpg-champ"><label class="cai-lab" for="cpg-h-starts_on">Date de début</label><input type="date" class="cai-date cpg-in${ed.inv === 'h.starts_on' ? ' cpg-inv' : ''}" id="cpg-h-starts_on" data-f="h.starts_on" data-t="date" value="${esc(h.starts_on)}"></div>
-        <div class="btq-f cpg-champ"><label class="cai-lab" for="cpg-h-ends_on">Date de fin</label><input type="date" class="cai-date cpg-in${ed.inv === 'h.ends_on' ? ' cpg-inv' : ''}" id="cpg-h-ends_on" data-f="h.ends_on" data-t="date" value="${esc(h.ends_on)}" min="${esc(h.starts_on)}"></div>`);
+        <div class="btq-f cpg-champ"><label class="cai-lab" for="cpg-h-starts_on">Date de début</label><input type="date" class="cai-date cpg-in${ed.inv === 'h.starts_on' ? ' cpg-inv' : ''}${teinte(st, 'h.starts_on')}" id="cpg-h-starts_on" data-f="h.starts_on" data-t="date" value="${esc(h.starts_on)}">${sous(st, 'h.starts_on')}</div>
+        <div class="btq-f cpg-champ"><label class="cai-lab" for="cpg-h-ends_on">Date de fin</label><input type="date" class="cai-date cpg-in${ed.inv === 'h.ends_on' ? ' cpg-inv' : ''}${teinte(st, 'h.ends_on')}" id="cpg-h-ends_on" data-f="h.ends_on" data-t="date" value="${esc(h.ends_on)}" min="${esc(h.starts_on)}">${sous(st, 'h.ends_on')}</div>`);
     }
     if (e === 'review') {
-      parts.push(`<div class="btq-f cpg-champ"><label class="cai-lab" for="cpg-h-status">Statut</label><select class="cai-date cpg-in" id="cpg-h-status" data-f="h.status" data-t="select">${ed.statuts.map(s => `<option value="${s.cle}"${s.cle === h.status ? ' selected' : ''}>${esc(s.nom)}</option>`).join('')}</select>
+      parts.push(`<div class="btq-f cpg-champ"><label class="cai-lab" for="cpg-h-status">Statut</label><select class="cai-date cpg-in${teinte(st, 'h.status')}" id="cpg-h-status" data-f="h.status" data-t="select">${ed.statuts.map(s => `<option value="${s.cle}"${s.cle === h.status ? ' selected' : ''}>${esc(s.nom)}</option>`).join('')}</select>${sous(st, 'h.status')}
         <span class="cai-aide">Brouillon : rien n’est exigé. Un autre statut demande les dates et tous les champs obligatoires.</span></div>`);
       const cible = (ed.cibles.find(c => c.cle === h.client_target) || {}).nom || h.client_target;
       parts.push(`<div class="cpg-large"><dl class="cpg-faits"><div class="cpg-fait"><dt>Nom</dt><dd>${esc(h.name || '—')}</dd></div><div class="cpg-fait"><dt>Public</dt><dd>${esc(cible)}</dd></div>
@@ -347,11 +455,17 @@
   }
   function pageEdition(st) {
     const ed = st.ed, def = ed.def, e = def.etapes[ed.etape], dern = ed.etape === def.etapes.length - 1;
-    const nav = `<ol class="cpg-etapes" aria-label="Étapes de l’assistant">${def.etapes.map((x, i) => `<li><button type="button" class="${i === ed.etape ? 'is-on' : ''}" data-act="etape" data-i="${i}"${i === ed.etape ? ' aria-current="step"' : ''}${ed.occ ? ' disabled' : ''}><span>${i + 1}</span>${esc(def.etapesNoms[x] || x)}</button></li>`).join('')}</ol>`;
-    const m = ed.err ? `<p class="cai-aide cai-ko" role="alert">${esc(maj(ed.err))}</p>` : ed.texte ? `<p class="cai-aide cai-ok" role="status">${esc(maj(ed.texte))}</p>` : '<span></span>';
-    const pied = `<div class="btq-pied cpg-pied">${m}<span class="cai-btns">${ed.etape > 0 ? `<button type="button" class="btn btn--sm" data-act="prec"${ed.occ ? ' disabled' : ''}>Précédent</button>` : ''}
-      <button type="button" class="btn btn--sm" data-act="quitter"${ed.occ ? ' disabled' : ''}>Enregistrer et quitter</button>
-      ${dern ? `<button type="button" class="btn btn--primary btn--sm${ed.occ === 'final' ? ' is-busy' : ''}" data-act="final"${ed.occ ? ' disabled' : ''}>Enregistrer</button>` : `<button type="button" class="btn btn--primary btn--sm${ed.occ === 'suite' ? ' is-busy' : ''}" data-act="suite"${ed.occ ? ' disabled' : ''}>Étape suivante</button>`}</span></div>`;
+    // Le conflit de version (décision 23) : le nom d'une étape qui porte un champ changé dans TF Buddy prend sa couleur ;
+    // tant que la version n'est pas relue, les enregistrements attendent (une étape plus loin en est un).
+    const teintes = new Set(); Object.keys(ed.tfb).forEach(ch => etapesDe(def, ch).forEach(x => teintes.add(x)));
+    const attend = !!ed.conflit, bloque = ed.occ || attend ? ' disabled' : '', prim = attend ? '' : ' btn--primary';
+    const nav = `<ol class="cpg-etapes" aria-label="Étapes de l’assistant">${def.etapes.map((x, i) => `<li><button type="button" class="${(i === ed.etape ? 'is-on' : '') + (teintes.has(x) ? ' cpg-tfb' : '')}" data-act="etape" data-i="${i}"${i === ed.etape ? ' aria-current="step"' : ''}${ed.occ || (attend && i > ed.etape) ? ' disabled' : ''}><span>${i + 1}</span>${esc(def.etapesNoms[x] || x)}</button></li>`).join('')}</ol>`;
+    const m = ed.err || ed.conflit ? `<p class="cai-aide cai-ko" role="alert">${esc(maj(ed.err || ed.conflit))}</p>` : ed.texte ? `<p class="cai-aide cai-ok" role="status">${esc(maj(ed.texte))}</p>`
+      : ed.relu ? `<p class="cai-aide cai-att" role="status">${esc(ed.relu)}</p>` : '<span></span>';
+    const pied = `<div class="btq-pied cpg-pied">${m}<span class="cai-btns">${attend ? `<button type="button" class="btn btn--primary btn--sm${ed.occ === 'relire' ? ' is-busy' : ''}" data-act="relire-version"${ed.occ ? ' disabled' : ''}>Relire la version de TF Buddy</button>` : ''}
+      ${ed.etape > 0 ? `<button type="button" class="btn btn--sm" data-act="prec"${ed.occ ? ' disabled' : ''}>Précédent</button>` : ''}
+      <button type="button" class="btn btn--sm" data-act="quitter"${bloque}>Enregistrer et quitter</button>
+      ${dern ? `<button type="button" class="btn${prim} btn--sm${ed.occ === 'final' ? ' is-busy' : ''}" data-act="final"${bloque}>Enregistrer</button>` : `<button type="button" class="btn${prim} btn--sm${ed.occ === 'suite' ? ' is-busy' : ''}" data-act="suite"${bloque}>Étape suivante</button>`}</span></div>`;
     const titre = ed.h.id ? (ed.h.name || 'Campagne') : 'Nouvelle campagne locale';
     // Une campagne publiée change dans TF Buddy à chaque « Étape suivante » : on le dit (05/12/2026, audit complet, part 8, A6).
     const publiee = ed.h.id && ed.initial !== 'draft' ? ((ed.statuts || []).find(x => x.cle === ed.initial) || {}).nom : null;
@@ -443,7 +557,8 @@
   /** Enregistre : le statut lu pour une étape (le brouillon reste brouillon), le statut choisi pour la fin. */
   function persister(st, dest, final, sortir) {
     const ed = st.ed;
-    if (ed.occ) { return Promise.resolve(false); }
+    // Un conflit de version attend sa relecture : rien ne part avant (décision 23).
+    if (ed.occ || ed.conflit) { return Promise.resolve(false); }
     deriver(ed.brief);
     const statutE = final ? ed.h.status : ed.initial;
     ed.err = null; ed.texte = null;
@@ -456,10 +571,18 @@
       starts_on: h.starts_on || null, ends_on: h.ends_on || null, brief: ed.brief })
       .then(d => {
         h.id = d.id; h.version = d.version; ed.texte = d.texte; st.D = null; ed.ref = signature(ed); ed.quitter = false;
+        // Ce qui vient d'être écrit est la nouvelle base ; la couleur des champs changés dans TF Buddy s'efface.
+        ed.base = copie({ h: Object.assign({}, h, { status: statutE }), brief: ed.brief }); ed.tfb = {}; ed.relu = null;
         if (final || sortir) { st.ed = null; st.vue = 'fiche'; st.msg = { texte: d.texte }; chargerFiche(st, d.id); }
         return true;
       })
-      .catch(e => { ed.err = e.message; return false; })
+      .catch(e => {
+        ed.err = e.message;
+        // 409 : TF Buddy tient une autre version. Sans réponse (« issue incertaine, relisez ») : l'écriture a pu passer.
+        // Dans les deux cas rien n'est renvoyé d'ici : les enregistrements attendent « Relire la version de TF Buddy ».
+        if (h.id && (e.code === 409 || (e.corps && e.corps.incertain))) { ed.conflit = e.message; }
+        return false;
+      })
       .finally(() => { if (st.ed) { st.ed.occ = false; } rendre(st); });
   }
   function aller(st, i) {
@@ -541,6 +664,7 @@
       case 'etape': aller(st, +a.dataset.i); break;
       case 'prec': ed.etape = Math.max(0, ed.etape - 1); ed.err = null; ed.inv = null; rendre(st); break;
       case 'suite': if (valider(st, ed.etape, true)) { aller(st, ed.etape + 1); } else { rendre(st); } break;
+      case 'relire-version': relireVersion(st); break;
       case 'quitter': persister(st, ed.etape, false, true); break;
       case 'final': persister(st, ed.etape, true, true); break;
       case 'analyser': analyser(st); break;
@@ -617,6 +741,8 @@
   }
 
   window.DashCampagnes = {
+    /** La règle du conflit de version, pour un champ et pour l'assistant entier : sans état, lues par les tests. */
+    fusion, fusionner,
     racine(shop, o) {
       o = o || {};
       const mode = o.mode === 'supports' ? 'supports' : 'campagnes';
