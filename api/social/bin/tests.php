@@ -3108,6 +3108,27 @@ $fr('GET', '/franchise/trooper');
 $gardees = count($tfbTr) === $nTfb;
 $fr('GET', '/franchise/trooper', [], ['relire' => '1']);
 check('propositions gardées dans la journée ; « Relire » relit TF Buddy', $gardees && count($tfbTr) > $nTfb);
+// 05/12/2026, Sam : « code-le avec 3 promotions » (à Halle, 7 places sur 8 allaient aux promotions ; maquette
+// docs/maquettes/trooper-limite-promotions/). Les numéros et les fins sont ceux de Halle ce jour-là.
+$pT = static fn (string $id, string $type, int $score, ?string $au = null) => ['id' => $id, 'type' => $type, 'score' => $score, 'au' => $au];
+$choixT = socTrChoisir([$pT('pr-2', 'promotion', 92), $pT('pr-8', 'promotion', 92), $pT('pr-23', 'promotion', 92, $jT(317)), $pT('pr-24', 'promotion', 92, $jT(57)),
+    $pT('pr-85', 'promotion', 92, $jT(15)), $pT('pr-27', 'promotion', 99, $jT(1)), $pT('g-9', 'gamme', 95, $jT(5)), $pT('g-7', 'gamme', 72, $jT(58)),
+    $pT('g-10', 'gamme', 50, $jT(41)), $pT('g-8', 'gamme', 50, $jT(41)), $pT('ch-1', 'chiffre', 60, $jT(-5))]);
+check('propositions : 8, dont 3 promotions au plus (celles qui finissent le plus tôt), puis les gammes et la caisse ; par score, fin, numéro',
+    array_column($choixT, 'id') === ['pr-27', 'g-9', 'pr-85', 'pr-24', 'g-7', 'ch-1', 'g-8', 'g-10'], json_encode(array_column($choixT, 'id')));
+$seulesT = socTrChoisir(array_merge([$pT('g-1', 'gamme', 50)], array_map(static fn (int $i) => $pT('pr-' . $i, 'promotion', 92), range(1, 10))));
+$peuT = socTrChoisir([$pT('pr-1', 'promotion', 92), $pT('pr-2', 'promotion', 92), $pT('g-1', 'gamme', 50)]);
+check('propositions : sans assez d’autres idées, les promotions suivantes reprennent les places (jamais moins de 8 quand il y en a)',
+    count($seulesT) === 8 && end($seulesT)['id'] === 'g-1' && count(array_filter($seulesT, static fn ($x) => $x['type'] === 'promotion')) === 7
+    && array_column($peuT, 'id') === ['pr-1', 'pr-2', 'g-1'], json_encode([array_column($seulesT, 'id'), array_column($peuT, 'id')]));
+$cachePromosT = socSetting('tfb_cache_promos');
+$promoT = static fn (int $id, ?string $du, ?string $au) => ['id' => $id, 'type' => 'BUY_X_GET_Y', 'nom' => 'Promo ' . $id, 'libelle' => 'offre ' . $id, 'court' => '1+1',
+    'du' => $du, 'au' => $au, 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []];
+socSettingPut('tfb_cache_promos', ['le' => time(), 'items' => [$promoT(911, $jT(-2), $jT(3)), $promoT(912, null, null), $promoT(913, $jT(2), $jT(9)), $promoT(914, $jT(-1), $jT(11))]], false);
+[$prT] = socTrPromotionsBoutique('4', sfCatalogueBrut('4'), date('Y-m-d'), 'Halle');
+socSettingPut('tfb_cache_promos', $cachePromosT, false);
+check('promotion : celle qui finit dans 3 jours monte comme une gamme qui finit (97) ; dans 11 jours ou sans fin, 92 ; à venir, 74',
+    array_column($prT, 'score', 'id') === ['pr-911' => 97, 'pr-912' => 92, 'pr-913' => 74, 'pr-914' => 92], json_encode(array_column($prT, 'score', 'id')));
 
 // Les textes sans IA : écrits depuis les faits, dans les langues de la Page (nl d'abord), un par date d'une série.
 [$code, $tx] = $fr('POST', '/franchise/trooper/textes', ['id' => 'g-8', 'produits' => ['p1'], 'gabarit' => 'produit-4x5']);

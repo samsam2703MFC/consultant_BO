@@ -29,11 +29,17 @@ declare(strict_types=1);
  * valables chez elle (socPromotions), les opérations du réseau qui la concernent (socOperations), sa caisse du dernier
  * mois complet (statistics/sales de TF Buddy, sans les portions) et son calendrier (posts de la semaine, quota).
  * Les faits, les prix et les dates viennent du serveur ; l'IA (SocIa) ne fait qu'écrire. Sans IA, des textes simples.
+ *
+ * L'écran montre SOC_TR_PLACES propositions, dont SOC_TR_PROMOS_MAX promotions au plus : le 05/12/2026, à Halle, 7 des 8
+ * places allaient aux promotions et les gammes de saison n'en avaient plus (Sam, devant la maquette
+ * docs/maquettes/trooper-limite-promotions/ : « code-le avec 3 promotions »).
  */
 
-const SOC_TR_VERSION = 1;
+const SOC_TR_VERSION = 2;   // 2 : 3 promotions au plus (05/12/2026)
 const SOC_TR_GARDE = 21600;
 const SOC_TR_HORIZON = 14;
+const SOC_TR_PLACES = 8;
+const SOC_TR_PROMOS_MAX = 3;
 const SOC_TR_LIENS_GARDE = 7 * 86400;
 /** Les hôtes d'un lien partagé (Troop vérifie les mêmes avant d'appeler, trooper/src/facebook.php). */
 const SOC_TR_HOTES = ['instagram.com', 'www.instagram.com', 'facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch', 'fb.com'];
@@ -123,11 +129,34 @@ function socTrPropositions(string $shop, bool $forcer = false): array
     $r = sfRegles();
     $sources[] = ['nom' => 'Votre calendrier', 'lu' => true,
         'detail' => sfQuotaUtilise($shop, $auj) . ' post(s) sur ' . $r['quotaSemaine'] . ' cette semaine'];
-    usort($props, static fn ($a, $b) => ($b['score'] <=> $a['score']) ?: strcmp((string) $a['id'], (string) $b['id']));
-    $props = array_map(static function (array $p): array { unset($p['score']); return $p; }, array_slice($props, 0, 8));
+    $props = array_map(static function (array $p): array { unset($p['score']); return $p; }, socTrChoisir($props));
     $data = ['le' => date('Y-m-d H:i'), 'propositions' => $props, 'sources' => $sources, 'ia' => SocIa::configured()];
     socSettingPut($cle, ['v' => SOC_TR_VERSION, 'le' => time(), 'jour' => $auj, 'data' => $data], false);
     return $data;
+}
+
+/**
+ * Les propositions montrées : les `$places` meilleures, dont `$promos` promotions au plus. Une place qu'aucune autre idée ne
+ * prend revient aux promotions suivantes : l'écran n'en montre jamais moins. À score égal, celle qui finit le plus tôt
+ * d'abord (une promotion sans fin en dernier), puis le numéro.
+ */
+function socTrChoisir(array $props, int $places = SOC_TR_PLACES, int $promos = SOC_TR_PROMOS_MAX): array
+{
+    $ordre = static fn (array $a, array $b): int => ($b['score'] <=> $a['score'])
+        ?: ((($a['au'] ?? null) ?: '9999-12-31') <=> (($b['au'] ?? null) ?: '9999-12-31'))
+        ?: strnatcmp((string) $a['id'], (string) $b['id']);
+    usort($props, $ordre);
+    $garde = []; $enAttente = []; $n = 0;
+    foreach ($props as $p) {
+        if (($p['type'] ?? '') === 'promotion') {
+            if ($n >= $promos) { $enAttente[] = $p; continue; }
+            $n++;
+        }
+        $garde[] = $p;
+    }
+    $choix = array_slice(array_merge(array_slice($garde, 0, $places), $enAttente), 0, $places);
+    usort($choix, $ordre);
+    return $choix;
 }
 
 /** Un produit du catalogue de la boutique, tel que l'écran de Trooper le montre. */
@@ -237,12 +266,14 @@ function socTrPromotionsBoutique(string $shop, array $cat, string $auj, string $
         if (socPromoMuette($x)) { $muettes++; continue; }
         $enCours = $du === null || $du <= $auj;
         $quand = $enCours ? ($au !== null ? 'jusqu’au ' . sfDate($au) : 'en ce moment') : 'à partir du ' . sfDate($du);
+        // Une promotion qui finit dans 10 jours monte comme une gamme qui finit (socTrGammes) ; sinon 92, ou 74 à venir.
+        $fin = $enCours && $au !== null ? socTrJours($auj, $au) : null;
         $out[] = ['id' => 'pr-' . (int) $x['id'], 'type' => 'promotion', 'titre' => (string) $x['nom'], 'source' => 'Promotions de TF Buddy',
             'pourquoi' => 'Promotion du réseau valable chez vous ' . $quand . ' : ' . trim((string) $x['libelle']) . '.', 'du' => $du, 'au' => $au,
             'produits' => array_map('socTrProduit', array_slice(socTrTrier($ps), 0, 6)),
             'offre' => ['genre' => 'promotion', 'id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'libelle' => (string) $x['libelle'], 'court' => (string) ($x['court'] ?? ''),
                 'du' => $du, 'au' => $au, 'mention' => sfMention($x, $nomBoutique, 'fr'), 'mentionNl' => sfMention($x, $nomBoutique, 'nl')],
-            'gabarits' => ['produit-4x5', 'reseau', 'annonce-4x5'], 'postType' => 'Produit', 'score' => $enCours ? 92 : 74];
+            'gabarits' => ['produit-4x5', 'reseau', 'annonce-4x5'], 'postType' => 'Produit', 'score' => !$enCours ? 74 : ($fin !== null && $fin <= 10 ? 100 - $fin : 92)];
     }
     $n = count($out);
     $detail = ($n ? $n . ' valable' . ($n > 1 ? 's' : '') . ' chez vous' : 'aucune chez vous en ce moment')
