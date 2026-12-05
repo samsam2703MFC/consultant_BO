@@ -11,7 +11,9 @@
  *   TMPDIR=<dossier> BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8710 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   BANC=http://127.0.0.1:8710 node panel/docs/maquettes/decisions-audit-complet/03-operationnel-un-ca/capturer.cjs
  * Images : avant.png et apres.png (les mêmes morceaux de l'Opérationnel, empilés : le haut, le réseau, l'objectif
- * comptoir, heure par heure, le duel, le P&L), un fichier par morceau (avant-*.png, apres-*.png), planche.png. */
+ * comptoir, heure par heure, le duel, le P&L), un fichier par morceau (avant-*.png, apres-*.png), planche.png.
+ * ETAPE=code : le dashboard codé (05/12/2026), /ventes/stats avec son ticket de plus comme l'avant, rien d'ajouté dans la
+ * page : code.png et code-*.png, les mêmes morceaux. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), os = require('os');
 const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8710';
@@ -29,7 +31,7 @@ function videos(hm) {
   fs.writeFileSync(demo, neuf);
   return { installer: require(path.join(dos, 'mock.js')).installer, jour: require(path.join(dos, 'mocks/lib/jour.js')), enrichir: require(path.join(dos, 'mocks/10_ops_ventes.js')).enrichir };
 }
-async function page(b, avant) {
+async function page(b, avant, code) {
   const V = videos(HEURE);
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, locale: 'fr-BE', timezoneId: 'Europe/Brussels' });
   await ctx.clock.setFixedTime(new Date(`${JOUR}T${HEURE}:00+01:00`));
@@ -45,6 +47,14 @@ async function page(b, avant) {
       h.ca = r2(h.ca + ECART.ca); h.tickets += ECART.tickets; h.panier = r2(h.ca / h.tickets);
       lu.stats = { ca: st.totaux.ca, tickets: st.totaux.tickets };
       return r.fulfill({ json: st });
+    });
+  }
+  // ETAPE=code : /exploitation/jour porte l'heure où le cockpit a lu TF Buddy (`cache.le`, rcServi), comme en ligne.
+  if (code) {
+    await ctx.route(/\/api\/cockpit\/exploitation\/jour(\?|$)/, r => {
+      const d = V.jour.exploitationJour(new URL(r.request().url()).searchParams.get('date') || JOUR);
+      if (d.estAujourdhui) { d.cache = { le: `${JOUR}T${HEURE}:00+01:00`, age: 0, frais: true, relu: false }; }
+      return r.fulfill({ json: d });
     });
   }
   const m = V.jour.exploitationJour(JOUR).magasins.find(x => x.shopId === MAGASIN);
@@ -113,6 +123,16 @@ async function planche(b, r, sortie) {
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const erreurs = [];
+
+  // ETAPE=code (05/12/2026) : le dashboard codé, sans rien ajouter dans la page, avec le même écart que l'avant
+  // (/ventes/stats a un ticket de plus) : toutes les cartes doivent écrire le chiffre du rapport de caisse.
+  if (process.env.ETAPE === 'code') {
+    const q = await page(b, true, true);
+    const Mc = await photos(q, 'code'); await empiler(b, 'code', Mc, 'code.png');
+    console.log(JSON.stringify(q.lu)); erreurs.push(...q.err); await q.context().close();
+    console.log(erreurs.length ? 'erreurs de page : ' + erreurs.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
 
   // Avant : /ventes/stats a un ticket de plus que le rapport de caisse.
   let p = await page(b, true);

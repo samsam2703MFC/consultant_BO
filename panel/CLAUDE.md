@@ -579,6 +579,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     - **Les décisions** (05/12/2026, Sam : « prends point par point et je dis oui ou non ») : la table est dans
       `LISEZMOI.md` de l'audit ; chaque point accepté a son avant / après dans
       `docs/maquettes/decisions-audit-complet/<NN>-<sujet>/` et n'est codé qu'après son accord.
+      - **Opérationnel, 01 (B) et 03, codés le 05/12/2026** : avant la fermeture habituelle (aujourd'hui, Bruxelles), le
+        P&L du jour est `provisoire` — frais × part de la journée, personnel des heures faites au planning (`phPartJournee`,
+        `phLabourFait`, `shared/src/pnl_ht.php`) ; `net` est ce provisoire. Le CA et les clients du jour viennent du
+        rapport de caisse (`m.ca`) sur toute la page, les heures y sont raccordées (`opRaccordHeures`), « lu à » une fois.
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
   maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,

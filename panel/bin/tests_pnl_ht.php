@@ -383,5 +383,36 @@ for ($i = 1; $i <= 30; $i++) { $x = resCaAuZ(['ca' => 2200.0 + $i * 7.3, 'mb' =>
 verifie('un mois de 30 jours : la somme des Z, ' . number_format($sZ, 2, ',', ' ') . ' €, au lieu de ' . number_format($sHm, 2, ',', ' ') . ' €', proche($sZ, 30 * 2194.15 + 7.3 * 465) && proche($sHm - $sZ, 30 * 5.85));
 PanelApi::$faux = null;
 
+echo "Le P&L du jour avant la fermeture (décision 01 de l'audit complet, variante B, 05/12/2026)\n";
+// L'exemple de la planche : magasin de démo, ouvert d'habitude de 7 h à 19 h, son planning du jeudi 19/11/2026.
+$hm = static fn (int $h, int $m): float => $h + $m / 60;
+$p1107 = phPartJournee($hm(11, 7), 7, 19);
+verifie('11 h 07 entre 7 h et 19 h : 34,3 % de la journée', $p1107 !== null && proche(round($p1107 * 100, 1), 34.3), (string) $p1107);
+verifie('avant l’ouverture (6 h 30) : 0, toujours provisoire', phPartJournee($hm(6, 30), 7, 19) === 0.0 && phProvisoire(true, 0.0));
+verifie('à la fermeture (19 h) et après (19 h 05) : 1, plus « provisoire »', phPartJournee(19.0, 7, 19) === 1.0 && phPartJournee($hm(19, 5), 7, 19) === 1.0
+    && !phProvisoire(true, phPartJournee(19.0, 7, 19)) && !phProvisoire(true, phPartJournee($hm(19, 5), 7, 19)));
+verifie('une date passée : jamais « provisoire », quelle que soit l’heure', !phProvisoire(false, $p1107) && !phProvisoire(false, null) && !phProvisoire(false, 0.0));
+verifie('sans heures habituelles (magasin sans profil) : pas de prorata, « provisoire » jusqu’à minuit', phPartJournee(11.0, null, null) === null && phPartJournee(11.0, 7, null) === null
+    && phPartJournee(11.0, 19, 7) === null && phProvisoire(true, null));
+$plan = [['debut' => '05:30', 'fin' => '12:30', 'cout' => 119.7], ['debut' => '06:45', 'fin' => '14:15', 'cout' => 121.5],
+    ['debut' => '07:00', 'fin' => '15:00', 'cout' => 0, 'franchise' => true, 'horsPnl' => true], ['debut' => '09:00', 'fin' => '15:30', 'cout' => 102.7],
+    ['debut' => '13:30', 'fin' => '19:15', 'cout' => 88.55], ['debut' => '14:00', 'fin' => '19:15', 'cout' => 78.23]];
+verifie('le personnel des heures faites à 11 h 07 sur le planning de l’exemple : 200,23 €', phLabourFait($plan, $hm(11, 7)) === 200.23, (string) phLabourFait($plan, $hm(11, 7)));
+verifie('…la journée finie : les 510,68 € du planning (le franchisé hors P&L)', phLabourFait($plan, 23.0) === 510.68, (string) phLabourFait($plan, 23.0));
+verifie('une absence ne compte pas d’heures faites', phLabourFait(array_merge($plan, [['debut' => '06:00', 'fin' => '10:00', 'cout' => 60.0, 'absence' => 'maladie']]), $hm(11, 7)) === 200.23);
+verifie('sans planning, ou sans coût (taux inconnus) : null, le personnel du jour × la part sert', phLabourFait([], 11.0) === null
+    && phLabourFait([['debut' => '07:00', 'fin' => '15:00', 'cout' => null]], 11.0) === null);
+// Le P&L de l'exemple, avec le vrai phPnl : − 284 € la journée entière, + 191 € « provisoire » (variante B).
+$ex = static fn (float $lab, float $oh): array => phPnl(784.62, 0.0566, 248.65, 14.8, $lab, $oh, 250 / 280);
+$B = $ex((float) phLabourFait($plan, $hm(11, 7)), 280 * $p1107);
+verifie('l’exemple : le résultat de 11 h 07 passe de − 284 € à + 191 € (frais 86 €, personnel 200 €)', proche($ex(510.68, 280)['net'], -283.7, 1) && proche($B['net'], 191.0, 1)
+    && proche($B['overhead'], 85.76, 0.05) && proche($B['labour'], 200.23), json_encode([$ex(510.68, 280)['net'], $B['net'], $B['overhead']]));
+$src = (string) file_get_contents(__DIR__ . '/../../shared/src/endpoints.php');
+verifie('exJourCalcul : la part et les montants avant phPnl, et les champs de la ligne', preg_match('/phPartJournee\([\s\S]*?phLabourFait\([\s\S]*?phPnl\(\(float\) \$ca/', $src) === 1
+    && str_contains($src, "'provisoire' => \$provisoire") && str_contains($src, "'provisoirePart'") && str_contains($src, "'overheadJour'") && str_contains($src, "'labourJour'"));
+$dash = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+verifie('la cascade : « provisoire » en gris, « à la fermeture », « de la journée », « heures faites »', str_contains($dash, "prov ? ' <span class=\"mu\" style=\"font-weight:400\">provisoire</span>'")
+    && str_contains($dash, "' à la fermeture'") && str_contains($dash, "' de la journée'") && str_contains($dash, "'heures faites'"));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);
