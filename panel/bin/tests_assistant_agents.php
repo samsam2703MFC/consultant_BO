@@ -139,31 +139,45 @@ echo "Les « à faire », par règles\n";
 $f = $cq['aFaire'];
 verifie('trois au plus, la question la plus basse d’abord', count($f) === 3, json_encode($f, JSON_UNESCAPED_UNICODE));
 verifie('un contrôle qui dit non : ce qu’il y a à faire, le constat chiffré de Troop, la page qui agit',
-    $f[0] === ['faire' => 'Faire les tâches obligatoires', 'raison' => '13 tâches obligatoires d\'hier pas faites', 'vue' => 'taches', 'bouton' => 'Ouvrir les tâches'], json_encode($f[0], JSON_UNESCAPED_UNICODE));
+    $f[0] === ['faire' => 'Faire les tâches obligatoires', 'raison' => '13 tâches obligatoires d\'hier pas faites', 'vue' => 'taches::pas', 'bouton' => 'Voir les tâches à faire'], json_encode($f[0], JSON_UNESCAPED_UNICODE));
 verifie('ce que le magasin ne peut pas faire lui-même (les photos qui attendent l’avis du consultant) n’est pas proposé',
-    !array_filter($f, static fn ($x) => str_contains($x['raison'], 'à noter')) && $f[1]['faire'] === 'Rendre les photos de contrôle demandées' && $f[1]['bouton'] === 'Ouvrir les contrôles', json_encode($f, JSON_UNESCAPED_UNICODE));
-verifie('un chiffre : le constat et sa normale', $f[2] === ['faire' => 'Relancer les réclamations de plus de 7 jours', 'raison' => "Réclamations ouvertes depuis plus de 7 jours : 3 · la normale : 1\u{a0}réclamations", 'vue' => 'reclamation', 'bouton' => 'Ouvrir les réclamations'], json_encode($f[2], JSON_UNESCAPED_UNICODE));
+    !array_filter($f, static fn ($x) => str_contains($x['raison'], 'à noter')) && $f[1]['faire'] === 'Rendre les photos de contrôle demandées' && $f[1]['vue'] === 'ops::ko' && $f[1]['bouton'] === 'Voir les photos non rendues', json_encode($f, JSON_UNESCAPED_UNICODE));
+verifie('un chiffre : le constat et sa normale', $f[2] === ['faire' => 'Relancer les réclamations de plus de 7 jours', 'raison' => "Réclamations ouvertes depuis plus de 7 jours : 3 · la normale : 1\u{a0}réclamations", 'vue' => 'reclamation::att', 'bouton' => 'Voir les réclamations en attente'], json_encode($f[2], JSON_UNESCAPED_UNICODE));
 $ad = $agent($E, 'assistant-direction')['aFaire'];
-verifie('une question à la normale ou au-dessus n’est pas à faire (l’objectif à 120 %)', count($ad) === 1 && $ad[0]['faire'] === 'Faire toutes les tâches du jour' && $ad[0]['raison'] === "Tâches d'hier : 0 % · la normale : 90\u{a0}%" && $ad[0]['vue'] === 'taches', json_encode($ad, JSON_UNESCAPED_UNICODE));
+verifie('une question à la normale ou au-dessus n’est pas à faire (l’objectif à 120 %)', count($ad) === 1 && $ad[0]['faire'] === 'Faire toutes les tâches du jour' && $ad[0]['raison'] === "Tâches d'hier : 0 % · la normale : 90\u{a0}%" && $ad[0]['vue'] === 'taches::pas', json_encode($ad, JSON_UNESCAPED_UNICODE));
 $at = $agent($E, 'assistant-technique')['aFaire'];
-verifie('l’assistant technique : refaire les photos non conformes (pas « noter les photos »)', count($at) === 1 && $at[0]['faire'] === 'Refaire les photos notées non conformes' && $at[0]['vue'] === 'taches', json_encode($at, JSON_UNESCAPED_UNICODE));
+verifie('l’assistant technique : refaire les photos non conformes (pas « noter les photos »)', count($at) === 1 && $at[0]['faire'] === 'Refaire les photos notées non conformes' && $at[0]['vue'] === 'taches::retours', json_encode($at, JSON_UNESCAPED_UNICODE));
 $libre = agtAFaire([q('j:une-question-du-pdg', 'Vitrine pleine à 7 h : 40 %', 70.0, 5, ['unite' => '%', 'normale' => 90, 'chemin' => '/taches/vitrine'])]);
 verifie('une question ajoutée au back office de Troop, sans règle écrite : le constat, sa normale, la page d’après la route lue',
-    $libre === [['faire' => 'Vitrine pleine à 7 h : 40 %', 'raison' => "la normale : 90\u{a0}%", 'vue' => 'taches', 'bouton' => 'Ouvrir les tâches']], json_encode($libre, JSON_UNESCAPED_UNICODE));
+    $libre === [['faire' => 'Vitrine pleine à 7 h : 40 %', 'raison' => "la normale : 90\u{a0}%", 'vue' => 'taches::pas', 'bouton' => 'Voir les tâches à faire']], json_encode($libre, JSON_UNESCAPED_UNICODE));
 verifie('… et d’une route inconnue : sans bouton', agtAFaire([q('j:x', 'Sourires au comptoir : 2', 40.0, 5, ['chemin' => '/inconnu'])])[0]['vue'] === '');
 verifie('une question du réseau n’est jamais à faire pour le magasin', agtAFaire([q('j:sous-minimum', '179 références sous le stock minimum', 40.0, 5, ['portee' => 'reseau'])]) === []);
-verifie('chaque page nommée par une règle est une page du dashboard', (static function (): bool {
+verifie('chaque page nommée par une règle est une page du dashboard, et son onglet ou son filtre une destination connue', (static function (): bool {
     $js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
     $vues = array_merge(array_column(array_filter(AGT_ACTIONS), 1), array_column(array_filter(AGT_ACTIONS_OUINON), 1), array_column(AGT_ROUTES, 0));
-    $rx = (string) file_get_contents(__DIR__ . '/../public/dashboard/reseaux.js');
-    foreach (array_unique($vues) as $v) {
-        [$v, $onglet] = explode(':', $v, 2) + [1 => ''];
+    foreach (array_unique($vues) as $d) {
+        $v = explode(':', $d)[0];
         if (!preg_match("/\\['" . preg_quote($v, '/') . "', '/", $js)) { echo "      page inconnue : $v\n"; return false; }
-        // « social:publier » : l'onglet est une page de l'espace boutique que reseaux.js sait ouvrir
-        if ($onglet !== '' && ($v !== 'social' || !preg_match('/CLE_DE_PAGE = \{[^}]*\b' . preg_quote($onglet, '/') . ": '/", $rx))) { echo "      onglet inconnu : $v:$onglet\n"; return false; }
+        if (!agtDestinationConnue($d)) { echo "      onglet ou filtre inconnu : $d\n"; return false; }
     }
     return true;
 })());
+verifie('le dashboard sait ouvrir chaque destination : la page, puis son onglet ou son filtre (allerVers)', (static function (): bool {
+    $js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+    $rx = (string) file_get_contents(__DIR__ . '/../public/dashboard/reseaux.js');
+    foreach (AGT_DESTINATIONS as $v => $onglets) {
+        if (!str_contains($js, "vue === '$v'") && !preg_match("/ACH_VUES = \\[[^\\]]*'$v'/", $js)) { echo "      allerVers ne connaît pas : $v\n"; return false; }
+        foreach (array_keys($onglets) as $o) {
+            if ($v === 'social' && !preg_match('/CLE_DE_PAGE = \\{[^}]*\\b' . preg_quote((string) $o, '/') . ": '/", $rx) && !str_contains($rx, "'$o': '")) { echo "      onglet des Réseaux sociaux inconnu : $o\n"; return false; }
+        }
+    }
+    return str_contains($js, "const [vue, onglet, filtre] = String(dest).split(':')") && str_contains($js, 'S.tjAllerRet = true') && str_contains($js, "agVers('rc-hist')");
+})());
+verifie('une destination mal faite n’est pas connue', !agtDestinationConnue('taches::inconnu') && !agtDestinationConnue('social:nulle-part') && !agtDestinationConnue('') && agtDestinationConnue('formation::41') && !agtDestinationConnue('formation::x') && agtDestinationConnue('semaine'));
+$cmr = agtAFaire([q('j:en-retard', '4 réponses en retard', 40.0, 5, ['source' => 'social']), q('j:a-traiter', '9 commentaires et messages à traiter', 80.0, 4, ['source' => 'social']), q('j:note-google', 'Note Google : 4,1', 80.0, 4)]);
+verifie('Sam, 05/12/2026 : « répondre au message doit ouvrir l’onglet message » — les messages, les commentaires, les avis Google, chacun son onglet',
+    array_map(static fn ($x) => [$x['vue'], $x['bouton']], $cmr) === [['social:messages', 'Répondre aux messages'], ['social:commentaires', 'Répondre aux commentaires'], ['social:avis-google', 'Répondre aux avis']], json_encode($cmr, JSON_UNESCAPED_UNICODE));
+verifie('aucun bouton ne dit plus « Ouvrir les réseaux sociaux » pour une règle écrite', !array_filter(array_filter(AGT_ACTIONS), static fn ($r) => $r[2] === 'Ouvrir les réseaux sociaux'));
 $cm = agtAFaire([q('j:posts-quota', 'Posts de la semaine : 0 % du quota', 0.0, 5, ['unite' => '% du quota', 'normale' => 75, 'source' => 'social'])]);
 verifie('le community manager qui demande les posts envoie droit sur l’onglet « Créer un post » des Réseaux sociaux', $cm[0]['faire'] === 'Publier les posts de la semaine' && $cm[0]['vue'] === 'social:publier' && $cm[0]['bouton'] === 'Créer un post', json_encode($cm, JSON_UNESCAPED_UNICODE));
 verifie('… et le dashboard sait le faire : la page, puis son onglet, dit une fois au module des Réseaux sociaux', str_contains($js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js'), "split(':')")

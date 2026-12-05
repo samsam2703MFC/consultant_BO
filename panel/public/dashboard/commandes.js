@@ -17,7 +17,7 @@
  * tournée tenue ici.
  * Routes (panel/src/commandes_tournees.php) : GET /dashboard/commandes/jour, GET …/periode, POST …/affecter (→ TF Buddy).
  *
- * `window.DashCommandes.racine(shop, {apiBase, date, onCompte, aller})` rend l'élément du module, gardé d'un rendu à l'autre
+ * `window.DashCommandes.racine(shop, {apiBase, date, onCompte, aller, intention})` rend l'élément du module, gardé d'un rendu à l'autre
  * (`date` : le jour du dashboard, à la première ouverture ; `aller(vue, id)` : ouvrir une page du rail) ;
  * `relire()` relit la journée. `onCompte(n)` reçoit les commandes à préparer aujourd'hui (le compteur du rail) : celles
  * de la vue ouverte, Liste ou Préparation, comptées par la même règle.
@@ -598,6 +598,12 @@
         clearInterval(st.minuterie);
         st.minuterie = setInterval(() => { if (st.el && document.body.contains(st.el) && !document.hidden && !st.mo && st.periode === 'jour' && st.date === AUJ() && !st.lecture) { if (prepa()) { if (!window.DashPrepa.occupe()) { window.DashPrepa.relire(); } } else { charger(); } } }, 120000);
       } else { st.onCompte = o.onCompte || st.onCompte; st.aller = o.aller || st.aller; rendre(); }
+      // Depuis un agent de l'Assistant IA (05/12/2026) : la liste du jour, sous le filtre donné (« livrer »).
+      if (o.intention && ['livrer', 'retirer'].includes(o.intention.mode)) {
+        const auj = AUJ(), relire = st.date !== auj || st.periode !== 'jour';
+        Object.assign(st, { vue: 'liste', periode: 'jour', date: auj, mode: o.intention.mode, canal: '', q: '' });
+        if (relire) { charger(); } rendre();
+      }
       return st.el;
     },
     relire() { if (st.el) { if (prepa()) { window.DashPrepa.relire(); } else { charger(); } } },

@@ -76,57 +76,91 @@ const AGT_HUMEURS = [1 => 'très content', 2 => 'content', 3 => 'neutre', 4 => '
  * Ce qu'une question de Troop tenue sous la normale devient pour le magasin : [ce qu'il y a à faire, la page du dashboard,
  * son bouton]. `null` : le magasin n'y peut rien lui-même, elle ne lui est pas proposée. Par la clé de la question
  * (`j:<id>` : les questions d'origine de Troop) ; une question ajoutée au back office de Troop suit AGT_ROUTES.
+ *
+ * La page va droit à la fonction (05/12/2026, Sam : « répondre au message doit ouvrir l'onglet message… et ainsi de suite
+ * pour tous les agents ; le bouton doit aller directement vers la fonction désirée ») : `vue[:onglet[:filtre]]`, que
+ * l'écran passe à allerVers(vue, {onglet, filtre}) (dashboard.js, agAller). Le bouton dit où il va, en trois ou quatre
+ * mots. Les onglets et filtres connus sont dans AGT_DESTINATIONS (le test vérifie que l'écran les sait ouvrir).
  */
 const AGT_ACTIONS = [
     'j:objectif' => ['Rattraper l’objectif du jour', 'ops', 'Voir ma journée'],
-    'j:taches-hier' => ['Faire toutes les tâches du jour', 'taches', 'Ouvrir les tâches'],
+    'j:taches-hier' => ['Faire toutes les tâches du jour', 'taches::pas', 'Voir les tâches à faire'],
     'j:ca-n1' => ['Relancer le chiffre de la semaine', 'semaine', 'Voir ma semaine'],
-    'j:food-cost' => ['Ramener le food cost à la cible', 'mois', 'Voir mon mois'],
-    'j:labour' => ['Ajuster les heures au chiffre d’affaires', 'equipe', 'Ouvrir Mon équipe'],
-    'j:ca-heure' => ['Resserrer le planning des heures creuses', 'equipe', 'Ouvrir Mon équipe'],
-    'j:note-google' => ['Répondre aux avis Google, en demander de nouveaux', 'social', 'Ouvrir les réseaux sociaux'],
+    'j:food-cost' => ['Ramener le food cost à la cible', 'analyse:tous:mois', 'Voir le food cost par produit'],
+    'j:labour' => ['Ajuster les heures au chiffre d’affaires', 'equipe:planning', 'Ouvrir le planning'],
+    'j:ca-heure' => ['Resserrer le planning des heures creuses', 'equipe:planning', 'Ouvrir le planning'],
+    'j:note-google' => ['Répondre aux avis Google, en demander de nouveaux', 'social:avis-google', 'Répondre aux avis'],
     'j:campagnes' => null,
     'j:posts-quota' => ['Publier les posts de la semaine', 'social:publier', 'Créer un post'],   // droit sur l'onglet « Créer un post » (04/12/2026, Sam)
-    'j:a-traiter' => ['Répondre aux commentaires et aux messages', 'social', 'Ouvrir les réseaux sociaux'],
-    'j:en-retard' => ['Répondre aux messages en retard', 'social', 'Ouvrir les réseaux sociaux'],
-    'j:panier-semaine' => ['Proposer une vente additionnelle à chaque client', 'analyse', 'Voir mon analyse'],
-    'j:articles-ticket' => ['Pousser le menu et le deuxième article', 'analyse', 'Voir mon analyse'],
+    'j:a-traiter' => ['Répondre aux commentaires et aux messages', 'social:commentaires', 'Répondre aux commentaires'],
+    'j:en-retard' => ['Répondre aux messages en retard', 'social:messages', 'Répondre aux messages'],
+    'j:panier-semaine' => ['Proposer une vente additionnelle à chaque client', 'analyse', 'Voir mon panier moyen'],
+    'j:articles-ticket' => ['Pousser le menu et le deuxième article', 'analyse', 'Voir mon panier moyen'],
     'j:photos-rayons' => null,
-    'j:photos-conformes' => ['Refaire les photos notées non conformes', 'taches', 'Ouvrir les contrôles'],
+    'j:photos-conformes' => ['Refaire les photos notées non conformes', 'taches::retours', 'Voir les non-conformités'],
     'j:photos-a-noter' => null,
     'j:ca-objectif-semaine' => ['Rattraper l’objectif de la semaine', 'semaine', 'Voir ma semaine'],
     'j:signaux-alerte' => ['Traiter les points du plan d’action', 'actions', 'Ouvrir le plan d’action'],
     'j:helpdesk' => null,
     'j:commandes-attente' => null,
-    'j:sous-minimum' => ['Commander les références sous le minimum', 'stock', 'Ouvrir le stock'],
-    'j:invendus-hier' => ['Ajuster le plan de production aux ventes', 'production', 'Ouvrir la production'],
+    'j:sous-minimum' => ['Commander les références sous le minimum', 'stock:stock:sous', 'Voir le stock sous le minimum'],
+    'j:invendus-hier' => ['Ajuster le plan de production aux ventes', 'production:plan', 'Ouvrir le plan de production'],
     'j:recettes-liees' => null,
     'j:allergenes' => null,
     'j:competences-sans-formation' => null,
     'j:competences-sans-procedure' => null,
-    'j:reclamations-ouvertes' => ['Suivre les réclamations ouvertes', 'reclamation', 'Ouvrir les réclamations'],
-    'j:reclamations-7j' => ['Relancer les réclamations de plus de 7 jours', 'reclamation', 'Ouvrir les réclamations'],
+    'j:reclamations-ouvertes' => ['Suivre les réclamations ouvertes', 'reclamation::att', 'Voir les réclamations en attente'],
+    'j:reclamations-7j' => ['Relancer les réclamations de plus de 7 jours', 'reclamation::att', 'Voir les réclamations en attente'],
 ];
 
 /** Les contrôles oui / non de Troop (leur clé est un numéro) se reconnaissent à leur question. */
 const AGT_ACTIONS_OUINON = [
-    '/t[aâ]ches obligatoires/iu' => ['Faire les tâches obligatoires', 'taches', 'Ouvrir les tâches'],
+    '/t[aâ]ches obligatoires/iu' => ['Faire les tâches obligatoires', 'taches::pas', 'Voir les tâches à faire'],
     '/photos .*not[ée]es/iu' => null,
-    '/photos .*rendues/iu' => ['Rendre les photos de contrôle demandées', 'taches', 'Ouvrir les contrôles'],
-    '/planning/iu' => ['Poser le planning de la semaine', 'equipe', 'Ouvrir Mon équipe'],
+    '/photos .*rendues/iu' => ['Rendre les photos de contrôle demandées', 'ops::ko', 'Voir les photos non rendues'],
+    '/planning/iu' => ['Poser le planning de la semaine', 'equipe:planning', 'Ouvrir le planning'],
 ];
 
 /** La page du dashboard d'après la route que la question lit (une question ajoutée au back office de Troop). */
 const AGT_ROUTES = [
-    '/taches' => ['taches', 'Ouvrir les tâches'], '/controles' => ['taches', 'Ouvrir les contrôles'],
-    '/exploitation/invendus' => ['production', 'Ouvrir la production'], '/exploitation/jour' => ['ops', 'Voir ma journée'],
+    '/taches' => ['taches::pas', 'Voir les tâches à faire'], '/controles' => ['taches::retours', 'Voir les non-conformités'],
+    '/exploitation/invendus' => ['production:plan', 'Ouvrir le plan de production'], '/exploitation/jour' => ['ops', 'Voir ma journée'],
     '/exploitation/reseau' => ['semaine', 'Voir ma semaine'], '/exploitation' => ['semaine', 'Voir ma semaine'],
     '/leviers' => ['mois', 'Voir mon mois'], '/analyse' => ['mois', 'Voir mon mois'],
-    '/fournisseurs/reclamations' => ['reclamation', 'Ouvrir les réclamations'], '/centrale/stock' => ['stock', 'Ouvrir le stock'],
+    '/fournisseurs/reclamations' => ['reclamation::att', 'Voir les réclamations en attente'], '/centrale/stock' => ['stock:stock:sous', 'Voir le stock sous le minimum'],
     '/marketing' => ['marketing', 'Ouvrir Mon marketing'], '/fidelite' => ['fidelite', 'Voir mes clients'],
     '/formation' => ['formation', 'Ouvrir les formations'], '/visites' => ['actions', 'Ouvrir le plan d’action'],
     '/produits' => ['produits', 'Voir mes produits'], '/ventes' => ['analyse', 'Voir mon analyse'],
 ];
+
+/**
+ * Les onglets et filtres que l'écran sait ouvrir depuis un bouton d'agent (dashboard.js, allerVers) : vue → onglet → filtres
+ * ('' : aucun ; '#' : un numéro, la formation à ouvrir). Une destination absente d'ici est une erreur (le test le dit).
+ */
+const AGT_DESTINATIONS = [
+    'social' => ['publier' => [''], 'commentaires' => [''], 'messages' => [''], 'avis-google' => ['']],
+    'taches' => ['' => ['pas', 'retours']],
+    'ops' => ['' => ['ko', 'nc']],
+    'reclamation' => ['' => ['att']],
+    'equipe' => ['planning' => ['']],
+    'production' => ['plan' => [''], 'cloture' => ['']],
+    'stock' => ['stock' => ['sous']],
+    'cmdfour' => ['cours' => ['']],
+    'analyse' => ['tous' => ['mois', '']],
+    'commandes' => ['' => ['livrer']],
+    'fidelite' => ['c' => [''], 'p' => ['']],
+    'formation' => ['' => ['#']],
+];
+
+/** Une destination de bouton `vue[:onglet[:filtre]]` que l'écran sait ouvrir : la page seule, ou un onglet et un filtre d'AGT_DESTINATIONS. */
+function agtDestinationConnue(string $dest): bool
+{
+    [$vue, $onglet, $filtre] = explode(':', $dest, 3) + [1 => '', 2 => ''];
+    if ($vue === '' || str_contains($filtre, ':')) { return false; }
+    if ($onglet === '' && $filtre === '') { return true; }
+    $f = AGT_DESTINATIONS[$vue][$onglet] ?? null;
+    return $f !== null && (in_array($filtre, $f, true) || (in_array('#', $f, true) && ctype_digit($filtre) && $filtre !== ''));
+}
 
 /* ---------------------------------------------------------------------------
  * Troop, de serveur à serveur
@@ -195,7 +229,7 @@ function agtRegle(array $q): ?array
     }
     if (!empty($q['objectif'])) { return AGT_ACTIONS['j:objectif']; }
     $chemin = (string) ($q['chemin'] ?? '');
-    if (($q['source'] ?? '') === 'social') { return ['', 'social', 'Ouvrir les réseaux sociaux']; }
+    if (($q['source'] ?? '') === 'social') { return ['', 'social', 'Ouvrir les réseaux sociaux']; }   // une question du Social sans règle : la page
     foreach (AGT_ROUTES as $prefixe => [$vue, $bouton]) { if (str_starts_with($chemin, $prefixe)) { return ['', $vue, $bouton]; } }
     return ['', '', ''];
 }
