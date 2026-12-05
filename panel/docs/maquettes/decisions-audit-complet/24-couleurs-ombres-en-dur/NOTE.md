@@ -49,6 +49,36 @@ et 3 ; les lots 4 (Opérationnel, avec `--canal-web`) et 5 (le téléphone) ; le
 `.cqf-d`, `.cqf-c`, `.cqf-fl` qu'aucun script n'écrit, à retirer plutôt.
 `releve.json` reste l'état de l'étude (avant les lots).
 
+**Codé le 05/12/2026 : suite des lots 2 et 3, sur l'accord de Sam** (« ok, make it like that », devant `planche-lot2.png`
+et `planche-lot3.png`) : 25 des 37 valeurs à ΔE > 2 au jeton, 12 gardées, deux retirées avec leurs règles mortes.
+- **Lot 2** : 4 codées sur 10 — `#fdf6e3` ×2 (valeur du magasin ouverte, tuile « or ») → `--prize-soft` (4,6) ;
+  `#e8eef8` (priorité « info ») → `--chart-goal-soft` (3) ; `.lv-c.m` `rgba(192,24,43,.1)` → `rgba(163,32,20,.1)`, `--stop`
+  à 10 % (2,3). Gardées, dans `PERMISES` : l'orange `#E39A1F` ×2 (jauge du budget IA, ombre de l'agent « pas content ») ;
+  `#2a2622` ×2, le fond posé sous une photo et sous une vignette des Réclamations (les noirs de la photo) ; `#111` ×2, le
+  texte des boutons sur l'image de la caméra. Le compte de la consigne (« les trois autres ») ne tombe pas juste avec
+  « garder les noirs de la photo et ceux de l'appareil » : les quatre noirs sont l'un ou l'autre, ils sont tous gardés.
+- **Lot 3** : 21 codées — le rouge de la revue `#C0182B` ×8 → `--stop` (7,6), ×1 (le texte de `.rv-err`) → `--danger`
+  (4,8) ; son filet `rgba(192,24,43,.18)` → `rgba(163,32,20,.18)` (3,9) ; `#fbe9eb`, `#F8E3E5` ×2, `#FBE3E6` →
+  `--stop-soft` ; `#c9bfb2`, `#b9ad9f` → `--faint` ; `#d9d1c6` → `--line` ; la loupe `rgba(22,18,14,.94)` →
+  `rgba(28,26,23,.94)` (l'encre à 94 %, 2,8) ; `#0d0b09` → `--ink` ; `#e8eef8` → `--chart-goal-soft` ; `#f6faf7` →
+  `--table-head`. Gardées (classe d, `PERMISES`) : les cuissons `#f1e4d2`, `#fdebd8`, `#5c5247` ×2, le vert `#2D7A3E` ×7.
+  Le point rouge `.mb-ic.rv-ic.pt:after` (`#C0182B`) est du téléphone (lot 5) : pas touché.
+- **Retirées** : 14 règles sur 7 lignes, `.cqf-x` (et `:before`, `:first-child`, `:last-child`), `.cqf-d` (et ses
+  `.e-ok/.e-wa/.e-ko`), `.cqf-c`, `.cqf-fl` (et `.cqf-sl.deb .cqf-fl`, `.g`, `.d`, `:disabled`), avec les deux `#ddd3c6`.
+  Preuve : `git grep` sur tout le dépôt (JS, PHP, HTML, maquettes comprises, hors `*.sql`) — hors de `dashboard.css` et
+  des notes de cette décision, aucun texte n'écrit `cqf-x`, `cqf-d`, `cqf-c`, `cqf-fl`, ni un `cqf-` suivi d'une variable ;
+  les seuls `cqf-*` écrits sont `cqf-b`, `cqf-code`, `cqf-hh`, `cqf-s`, `cqf-sp` (le carrousel `.cqk-c`). La frise les
+  écrivait jusqu'au commit 0b267999f (08/11/2026, le carrousel des checklists). Le garde-fou vérifie qu'elles ne
+  reviennent pas. `.cqf`, `.cqf-r`, `.cqf-h`, `.cqf-sl`, `.cqf-p` sont du même bloc, pas demandées : laissées.
+- **Preuve** (`capturer-lots.cjs suite`, avant = 337c44549) : `comparaison-lot2b.json` — les 10 écrans du lot 2 identiques à
+  l'octet (aucune des 4 valeurs n'est à un écran du banc) ; `comparaison-lot3b.json` — 12 écrans sur 18 identiques à
+  l'octet (dont les quatre de Tâches, `semaine-nc`, `mois-nc` : les règles retirées ne touchaient rien) ; changent la loupe
+  (9 / 255 au plus, tout le voile), le plan de Production (les barres, 18 / 255), le suivi (« Recuire », 18 / 255), trois
+  écrans de la revue (les rouges, 29 / 255). Aucune erreur de page. `planche-lots2-3-suite-a.png` et `-b.png` (3 876 et
+  4 692 px) : les 14 zones agrandies, avant / après ; les valeurs qu'aucun écran du banc ne montre y sont posées à la main
+  sur un élément du banc (classe ou élément glissé, dit dans le titre). Non capturée : `.db-cql.mob` (le téléphone).
+- **Reste** : les lots 4 (Opérationnel, avec `--canal-web`) et 5 (le téléphone) ; les autres `.fi-voile`.
+
 **Décision de Sam du 05/12/2026 devant la planche : « ok vas-y, je te confie ».** Les quatre recommandations sont prises :
 le voile du design system (`--veil`) ; tous les b au jeton, montrés lot par lot ; un seul bleu des canaux
 (`--canal-web: #1B6FA8`) ; les ombres portées : `--shadow-float` pour deux, un filet pour l'en-tête du téléphone, les

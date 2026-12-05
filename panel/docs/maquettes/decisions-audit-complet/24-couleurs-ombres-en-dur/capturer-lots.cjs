@@ -8,10 +8,16 @@
  *           passe à --veil : l'après, le voile remis à son ancienne valeur, doit égaler l'avant. Production : l'écran
  *           intégré au cockpit (?embed=1), un plan fictif servi par la route /production/plan (planProduction, plus bas).
  *           La revue : l'état de la fausse API du tournage (mocks/11_barre_soir.js), posé avant d'ouvrir.
+ *   suite (05/12/2026, sur l'accord de Sam devant planche-lot2.png et planche-lot3.png) : les b à ΔE > 2 au jeton, quatre
+ *           règles mortes retirées (.cqf-x, .cqf-d, .cqf-c, .cqf-fl). Les écrans des lots 2 et 3, avant (AVANT = le commit
+ *           du lot 3) / après ; puis chaque valeur changée agrandie, avant à gauche, après à droite. Une valeur qu'aucun
+ *           écran du banc ne montre est montrée sur un élément du banc dont on pose la classe à la main (dit dans le titre).
+ *           Écrit comparaison-lot2b.json, comparaison-lot3b.json et planche-lots2-3-suite.png (coupée en -a / -b au-delà
+ *           de 7 000 px de haut).
  * Données : la fausse API du tournage (panel/tools/videos/mock.js, « Magasin démo », 19/11/2026), plus, pour l'Assistant,
  * une équipe d'agents fictive (six humeurs) et un budget bas. Rien ne sort de 127.0.0.1.
  *   $SCR/outils/demarrer.sh <arbre> <nom> <port banc> <port site>
- *   AVANT=<commit> SITE=http://127.0.0.1:8780 OUT=<dossier des captures> node …/capturer-lots.cjs 1|2|3
+ *   AVANT=<commit> SITE=http://127.0.0.1:8780 OUT=<dossier des captures> node …/capturer-lots.cjs 1|2|3|suite
  * Écrit comparaison-lot<N>.json à côté de lui (et planche-lot<N>.png pour les lots 2 et 3) ; les captures vont dans OUT. */
 'use strict';
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
@@ -20,7 +26,7 @@ const { RACINE } = require('./relever.cjs');
 const { regles, deltaE } = require('./css.cjs');
 const mock = require(path.join(RACINE, 'panel/tools/videos/mock.js'));
 const LOT = process.argv[2], SITE = process.env.SITE || 'http://127.0.0.1:8780', AVANT = process.env.AVANT, OUT = process.env.OUT;
-if (!/^[123]$/.test(LOT) || !AVANT || !OUT) { throw new Error('usage : AVANT=<commit> OUT=<dossier> node capturer-lots.cjs 1|2|3'); }
+if (!/^([123]|suite)$/.test(LOT) || !AVANT || !OUT) { throw new Error('usage : AVANT=<commit> OUT=<dossier> node capturer-lots.cjs 1|2|3|suite'); }
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(SITE)) { throw new Error('le site sur 127.0.0.1'); }
 fs.mkdirSync(OUT, { recursive: true });
 const DASH = 'panel/public/dashboard/dashboard.css', GLOBAL = 'shared/public/assets/ds/global.css';
@@ -173,18 +179,23 @@ async function comparer(b, f1, f2) {
   await ctx.close();
   return Object.assign(r, { octets_identiques: false });
 }
-/** Les sélecteurs dont une déclaration change entre l'avant et l'après (les règles sont dans le même ordre). */
+/** Les sélecteurs dont une déclaration change entre l'avant et l'après (les règles sont dans le même ordre ; une règle
+ *  retirée de l'après — la suite des lots 2 et 3 en retire — compte pour chacune de ses déclarations, `apres: null`). */
 function changees() {
   const A = regles(FEUILLES.avant.dash), Z = regles(FEUILLES.apres.dash);
-  if (A.length !== Z.length) { throw new Error('dashboard.css : pas le même nombre de règles'); }
-  const L = [];
-  A.forEach((r, i) => r.decls.forEach((d, j) => { const z = Z[i].decls[j]; if (!z || z.val !== d.val) { L.push({ ligne: z ? z.ligne : r.ligne, selecteur: r.sel, propriete: d.prop, avant: d.val, apres: z ? z.val : null }); } }));
+  const L = []; let j = 0;
+  A.forEach(r => {
+    if (!Z[j] || Z[j].sel !== r.sel) { r.decls.forEach(d => L.push({ ligne: r.ligne, selecteur: r.sel, propriete: d.prop, avant: d.val, apres: null, regle_retiree: true })); return; }
+    const z = Z[j++]; r.decls.forEach((d, k) => { const y = z.decls[k]; if (!y || y.val !== d.val) { L.push({ ligne: y ? y.ligne : z.ligne, selecteur: r.sel, propriete: d.prop, avant: d.val, apres: y ? y.val : null }); } });
+  });
+  if (j !== Z.length) { throw new Error('dashboard.css : l’après a des règles que l’avant n’a pas'); }
   return L;
 }
 const touches = (p, sels) => p.evaluate(L => L.map(s => { if (s === ':root') { return 1; } try { return document.querySelectorAll(s.replace(/::?[a-z-]+(\([^)]*\))?/gi, m => /^:(hover|focus|focus-visible|focus-within|active|:before|:after|:placeholder|:-webkit-scrollbar[\w-]*|before|after|placeholder)/i.test(m) ? '' : m)).length; } catch (e) { return -1; } }), sels);
 
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
+  if (LOT === 'suite') { await suite(b); await b.close(); return; }
   const C = changees(), sels = [...new Set(C.map(c => c.selecteur))], vus = {}, res = [], err = [];
   const SEUL = process.env.SEUL ? process.env.SEUL.split(',') : null;   // SEUL=taches,revue-bilan : ces écrans seulement (essai)
   for (const e of ECRANS[LOT].filter(x => !SEUL || SEUL.includes(x.nom))) {
@@ -404,4 +415,134 @@ async function planche3(b) {
     laisses_pour_sam: LAISSES3.map(l => ({ valeur: l.v, fois: l.fois || 1, propose: nomJ(l), deltaE: +l.dE.toFixed(1), ou: l.ou, note: l.note, capture: !!l.nom })),
     aussi_a_voir: { valeur: VERTS.v, fois: VERTS.fois, propose: nomJ(VERTS), deltaE: +VERTS.dE.toFixed(1), ou: VERTS.ou },
     presque_jetons_gardes_pour_le_role: ROLES.map(([v, j, d, ou, pq]) => ({ valeur: v, jeton: j, deltaE: d, ou, pourquoi: pq })) };
+}
+
+/* ---- La suite des lots 2 et 3 (05/12/2026, Sam : « ok, make it like that ») -------------------------------------- */
+/** Les sélecteurs du lot 2 parmi ceux qui changent (les autres sont du lot 3). */
+const SUITE_LOT2 = ['.db-bt.msg .pri i.info', '.db-valoc:hover,.db-valoc.ouv', '.db-tui.or', '.lv-c.m'];
+/** Poser une classe à la main sur un élément du banc (la valeur n'est montrée par aucun écran du banc) ou y glisser un élément. */
+const poser = (sel, ajout, retrait) => p => p.$eval(sel, (el, [a, r]) => { (r || []).forEach(c => el.classList.remove(c)); a.forEach(c => el.classList.add(c)); }, [ajout, retrait || []]);
+const glisser = (dans, html, ou) => p => p.$eval(dans, (el, [h, o]) => el.insertAdjacentHTML(o || 'beforeend', h), [html, ou]);
+/** Chaque valeur changée, agrandie : l'écran du lot, le geste qui la montre, la zone ; valeurs : [rôle, avant, jeton, valeur du jeton]. */
+const ZOOMS = [
+  { lot: 2, titre: 'La valeur du magasin ouverte (commun ; glissée à la main, le banc ne la lit pas)', ecran: 'semaine',
+    force: glisser('.db-tui', '<p style="margin:8px 0 0"><button type="button" class="db-valoc ouv"><span class="k">Valeur</span><span class="v">412 000 €</span><span class="dr">▴</span></button></p>'), zone: '.db-valoc', marge: 8,
+    valeurs: [['fond', '#fdf6e3', '--prize-soft', '#F6E7CE']] },
+  { lot: 2, titre: 'La tuile « or » (Semaine ; classe posée à la main sur une tuile du banc)', ecran: 'semaine', force: poser('.db-tui', ['or']), zone: '.db-tui.or', marge: 6,
+    valeurs: [['fond', '#fdf6e3', '--prize-soft', '#F6E7CE']] },
+  { lot: 2, titre: 'La priorité « info » d’un message (Opérationnel ; glissée à la main dans un message du banc)', ecran: 'operationnel',
+    force: glisser('.db-bt:not(.tit)', '<div class="db-bt msg z-msg"><div class="k">Un message · exemple fictif</div><div class="pri"><i class="info">info</i><i class="warn">à surveiller</i></div></div>', 'afterend'), zone: '.z-msg', marge: 8,
+    valeurs: [['fond', '#e8eef8', '--chart-goal-soft', '#DEEAF3']] },
+  { lot: 2, titre: 'Un levier « mauvais » (Semaine ; glissé à la main dans une carte du banc)', ecran: 'semaine',
+    force: glisser('.db-tui', '<p class="z-lv" style="margin:6px 0 0"><span class="lv-c m">−4 % · exemple</span> <span class="lv-c b">+2 %</span></p>'), zone: '.z-lv', marge: 8,
+    valeurs: [['fond, le même rouge à 10 %', 'rgba(192,24,43,.1)', 'rgba(163,32,20,.1)', 'rgba(163,32,20,.1)']] },
+  { lot: 3, titre: 'Revue du soir, le bilan : les tâches pas faites', ecran: 'revue-bilan', zone: '.rv-zc', marge: 6,
+    valeurs: [['texte, rond, bord (×8 dans la feuille)', '#C0182B', '--stop', '#A32014'], ['filet d’une tâche pas faite', 'rgba(192,24,43,.18)', 'rgba(163,32,20,.18)', 'rgba(163,32,20,.18)']] },
+  { lot: 3, titre: 'Revue du soir : un message d’erreur (glissé à la main)', ecran: 'revue-checklist', force: glisser('#rv .rv-pf', '<div class="rv-err">Pas enregistrée : exemple fictif</div>', 'beforebegin'), zone: '#rv .rv-err', marge: 8,
+    valeurs: [['fond', '#fbe9eb', '--stop-soft', '#F7E0DC'], ['texte', '#C0182B', '--danger', '#b3261e']] },
+  { lot: 3, titre: 'Revue du soir : les trois points d’attente (glissés à la main, sans animation)', ecran: 'revue-checklist', force: glisser('#rv .rv-pf', '<div class="rv-att"><i></i><i></i><i></i></div>', 'beforebegin'), zone: '#rv .rv-att', marge: 2,
+    valeurs: [['points', '#c9bfb2', '--faint', '#B8B2A8']] },
+  { lot: 3, titre: 'Production, le suivi : « Recuire »', ecran: 'production-suivi', zone: 'tr:has(.pp-tag.ko) td:last-child', marge: 8,
+    valeurs: [['fond (et celui d’un message d’échec, .pp-msg.ko)', '#F8E3E5', '--stop-soft', '#F7E0DC']] },
+  { lot: 3, titre: 'Production, le plan : la prévision heure par heure', ecran: 'production-plan', zone: '.pp-tab tr:not(.sec):not(.grp):not(.stc) .pp-spark', marge: 10,
+    valeurs: [['barres', '#d9d1c6', '--line', '#e6e0d8']] },
+  { lot: 3, titre: 'Tâches : la loupe d’une photo (le haut)', ecran: 'taches-loupe', zone: '.db-cql .hd', marge: 30, largeurMax: 640,
+    valeurs: [['fond', 'rgba(22,18,14,.94)', 'l’encre à 94 %', 'rgba(28,26,23,.94)']] },
+  { lot: 3, titre: 'Tâches et contrôles : le bandeau « tout est repris » (classe posée à la main)', ecran: 'semaine-nc', force: poser('.db-ncbar', ['fini']), zone: '.db-ncbar', marge: 6, largeurMax: 560,
+    valeurs: [['fond', '#f6faf7', '--table-head', '#FBF9F5']] },
+  { lot: 3, titre: 'Tâches et contrôles : la gravité « majeure » (classe et mot posés à la main sur la première ligne du tiroir)', ecran: 'semaine-nc',
+    force: async p => { await poser('.db-ncdl .db-ncg', ['g2'], ['g1', 'g3'])(p); await p.$eval('.db-ncdl .db-ncg', el => { el.innerHTML = 'majeure <small>4/5</small>'; }); }, zone: '.db-ncdl .db-ncg.g2', marge: 10,
+    valeurs: [['fond', '#FBE3E6', '--stop-soft', '#F7E0DC']] },
+  { lot: 3, titre: 'Tâches et contrôles : l’état « contrôlé » d’un écart (classe posée à la main)', ecran: 'semaine-nc',
+    force: poser('.db-ncdl .db-ncst', ['ctl'], ['ok', 'ko', 'rec']), zone: '.db-ncdl .db-ncst.ctl', marge: 10,
+    valeurs: [['fond', '#e8eef8', '--chart-goal-soft', '#DEEAF3']] },
+  { lot: 3, titre: 'Contrôles en photo (Opérationnel) : une photo facultative (classe posée à la main)', ecran: 'operationnel', force: poser('.db-cqc', ['fac'], ['obl']), zone: '.db-cqc.fac', marge: 8,
+    valeurs: [['pointillé', '#b9ad9f', '--faint', '#B8B2A8']] },
+];
+/** Changées, sans capture : aucun écran du banc ne les montre et les y poser déplacerait la page. */
+const SANS_CAPTURE = [{ lot: 3, ou: 'Tâches : la loupe au téléphone (.db-cql.mob ; le téléphone est au lot 5)', avant: '#0d0b09', jeton: '--ink', jv: '#1c1a17' }];
+/** Gardées, sur la décision de Sam (et pourquoi). */
+const GARDEES = [
+  ['#E39A1F ×2', 'la jauge du budget IA presque vide, l’ombre d’un agent « pas content »', 'Sam : garder (--lev-xp identifie le levier XP)'],
+  ['#2a2622 ×2', 'le fond posé sous une photo, sous une vignette (Réclamations)', 'Sam : garder les noirs de la photo'],
+  ['#111 ×2', 'le texte des boutons sur l’image de la caméra (Réclamations)', 'Sam : garder ceux de l’appareil photo'],
+  ['#f1e4d2, #fdebd8, #5c5247 ×2', 'les étiquettes et le bord des cuissons 1, 2 et 4 (Production)', 'couleurs d’identification, classe d'],
+  ['#2D7A3E ×7', 'le vert d’une tâche faite (Revue du soir)', 'sans jeton, classe d'],
+];
+async function zoomer(b, z, cote) {
+  const e = ECRANS[z.lot].find(x => x.nom === z.ecran);
+  const ecran = Object.assign({}, e, { gestes: async p => { if (e.gestes) { await e.gestes(p); } if (z.force) { await z.force(p); await p.waitForTimeout(300); } } });
+  const p = await ouvrir(b, cote, ecran);
+  await p.$eval(z.zone, el => el.scrollIntoView({ block: 'center' }));
+  const r = await p.evaluate(([s, m, lm]) => { const a = document.querySelector(s).getBoundingClientRect();
+    const x = Math.max(0, Math.round(a.left) - m), y = Math.max(0, Math.round(a.top) - m);
+    return { x, y, width: Math.min(lm, innerWidth - x, Math.round(a.width) + 2 * m), height: Math.min(innerHeight - y, Math.round(a.height) + 2 * m) }; }, [z.zone, z.marge || 6, z.largeurMax || 1e5]);
+  const f = `suite-${ZOOMS.indexOf(z)}-${cote}.png`;
+  await p.screenshot({ path: path.join(OUT, f), clip: r }); err2.push(...p.err.map(x => z.ecran + ' : ' + x)); await p.context().close();
+  return f;
+}
+const err2 = [];
+async function suite(b) {
+  const C = changees(), sels = [...new Set(C.map(c => c.selecteur))];
+  if (process.env.PLANCHE_SEULE) { await plancheSuite(b, C); return; }   // essai : la planche seule, rien d'autre d'écrit
+  for (const k of ['2', '3']) {
+    const vus = {}, res = [], err = [];
+    for (const e of ECRANS[k]) {
+      for (const cote of ['avant', 'apres']) {
+        const p = await ouvrir(b, cote, e); await capturer(p, `suite${k}-${e.nom}-${cote}.png`, e);
+        if (cote === 'apres') { (await touches(p, sels)).forEach((n, i) => { vus[sels[i]] = Math.max(vus[sels[i]] || 0, n); }); }
+        err.push(...p.err.map(x => e.nom + ' : ' + x)); await p.context().close();
+      }
+      const d = await comparer(b, `suite${k}-${e.nom}-avant.png`, `suite${k}-${e.nom}-apres.png`);
+      res.push(Object.assign({ ecran: e.nom, vue: e.vue }, d));
+      console.log(`lot ${k}b`, e.nom.padEnd(24), d.octets_identiques ? 'identiques à l’octet' : `${d.points} points diffèrent sur ${d.total} (écart d’un canal : ${d.ecart_max_canal} / 255 au plus ; zone ${JSON.stringify(d.zone)})`);
+    }
+    const duLot = c => (k === '2') === SUITE_LOT2.includes(c.selecteur);
+    const Ck = C.filter(duLot), sk = [...new Set(Ck.map(c => c.selecteur))];
+    const zk = ZOOMS.filter(z => String(z.lot) === k).map(z => ({ ou: z.titre, valeurs: z.valeurs.map(v => ({ role: v[0], avant: v[1], apres: /^--/.test(v[2]) ? 'var(' + v[2] + ')' : v[3], deltaE: +deltaE(surBlanc(v[1]), surBlanc(v[3])).toFixed(1) })) }));
+    const sortie = { lot: k + 'b', quoi: 'suite du lot ' + k + ' : les b à ΔE > 2 au jeton, sur l’accord de Sam du 05/12/2026' + (k === '3' ? ' ; les règles .cqf-x, .cqf-d, .cqf-c, .cqf-fl retirées (aucun script ne les écrit)' : ''),
+      avant: AVANT, site: 'site assemblé, fausse API du tournage (Magasin démo, ' + mock.DEMO.date + ')', captures: '1280 × 900, échelle 2',
+      declarations_changees: Ck.length, changements: Ck, ecrans: res, valeurs_agrandies: zk,
+      sans_capture: SANS_CAPTURE.filter(x => String(x.lot) === k), regles_touchees: sk.map(s => ({ selecteur: s, elements_a_l_ecran: vus[s] || 0 })), erreurs_de_page: err };
+    fs.writeFileSync(path.join(__dirname, `comparaison-lot${k}b.json`), JSON.stringify(sortie, null, 1) + '\n');
+    console.log(`comparaison-lot${k}b.json : ${Ck.length} déclarations ; ` + (err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page'));
+  }
+  await plancheSuite(b, C);
+}
+async function plancheSuite(b, C) {
+  const lignes = [];
+  for (const z of ZOOMS) { z.f = {}; for (const cote of ['avant', 'apres']) { z.f[cote] = await zoomer(b, z, cote); } }
+  const W = 560, pt = n => String(Math.round(n * 10) / 10).replace('.', ',');
+  const dim = f => { const t = fs.readFileSync(path.join(OUT, f)); return [t.readUInt32BE(16), t.readUInt32BE(20)]; };
+  const im = f => { const [w] = dim(f); return `<img src="${img(f)}" style="width:${Math.min(W, w)}px">`; };
+  const ligne = z => `<p class="t">${esc(z.titre)}</p><div class="r"><div class="c"><p class="s">Avant</p>${im(z.f.avant)}${z.valeurs.map(v => `<p class="v"><i style="background:${v[1]}"></i><code>${esc(v[1])}</code> ${esc(v[0])}</p>`).join('')}</div>
+    <div class="c"><p class="s">Après · au jeton</p>${im(z.f.apres)}${z.valeurs.map(v => `<p class="v"><i style="background:${v[3]}"></i><code>${esc(/^--/.test(v[2]) ? 'var(' + v[2] + ')' : v[3])}</code> ΔE ${pt(deltaE(surBlanc(v[1]), surBlanc(v[3])))}</p>`).join('')}</div></div>`;
+  const retirees = [...new Set(C.filter(c => c.regle_retiree).map(c => c.selecteur))];
+  const fin = `<h2>Changées sans capture</h2><table>${SANS_CAPTURE.map(x => `<tr><td><div class="a"><i style="background:${x.avant}"></i><i style="background:${x.jv}"></i></div></td><td><code>${x.avant}</code> → <code>var(${x.jeton})</code></td><td>ΔE ${pt(deltaE(hex(x.avant), hex(x.jv)))}</td><td>${esc(x.ou)}</td></tr>`).join('')}</table>
+    <h2>Gardées</h2><table>${GARDEES.map(g => `<tr><td><code>${esc(g[0])}</code></td><td>${esc(g[1])}</td><td class="n">${esc(g[2])}</td></tr>`).join('')}</table>
+    <h2>Retirées : ${retirees.length} règles mortes</h2><p class="q"><code>${retirees.map(esc).join('</code> · <code>')}</code> — aucun JS, PHP ni HTML du dépôt n’écrit <code>cqf-x</code>, <code>cqf-d</code>, <code>cqf-c</code>, <code>cqf-fl</code> (la frise des contrôles, remplacée par le carrousel le 08/11/2026). Les deux <code>#ddd3c6</code> partent avec elles.</p>`;
+  const page = (rows, titre, avecFin) => `<!doctype html><meta charset="utf-8"><style>
+    body{margin:0;padding:24px 26px 28px;background:#efebe6;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2b2b2b;width:${W * 2 + 22}px}
+    h1{font-size:22px;margin:0 0 4px} h2{font-size:18px;margin:26px 0 6px} .q{color:#555;margin:0 0 16px}
+    .r{display:flex;gap:22px;margin-bottom:20px;align-items:flex-start} .c{flex:0 0 auto;width:${W}px}
+    .t{font-weight:650;font-size:15px;margin:0 0 6px} .s{font-size:13px;color:#666;margin:0 0 4px} .v{margin:6px 0 0;font-size:14px} code{font:13px ui-monospace,Menlo,Consolas,monospace}
+    .c img{display:block;max-width:${W}px;border:1px solid #cfc8c0;border-radius:6px;background:#fff}
+    .v i{display:inline-block;width:40px;height:16px;vertical-align:-3px;margin-right:8px;border:1px solid #bbb}
+    table{border-collapse:collapse;width:100%;background:#fff;border-radius:6px} td{padding:8px 10px;vertical-align:middle;border-top:1px solid #e6e0d8;font-size:14px}
+    .a{width:150px;height:34px;display:flex} .a i{flex:1} .n{color:#777;font-size:13px}</style>
+    <h1>${esc(titre)}</h1>
+    <p class="q">Sur l’accord de Sam du 05/12/2026 (« ok, make it like that ») : les presque jetons à ΔE > 2 des lots 2 et 3 passent au jeton. Agrandis 2 fois, avant à gauche, après à droite. « À la main » : la valeur n’est à aucun écran du banc, la classe est posée sur un élément du banc pour la capture.</p>
+    ${rows.map(ligne).join('')}${avecFin ? fin : ''}`;
+  const rendre = async (html, f) => { const ctx = await b.newContext({ viewport: { width: W * 2 + 74, height: 400 }, deviceScaleFactor: 2 }); const p = await ctx.newPage();
+    await p.setContent(html); await p.waitForTimeout(300); const h = await p.evaluate(() => document.documentElement.scrollHeight);
+    if (f) { await p.screenshot({ path: path.join(__dirname, f), fullPage: true }); } await ctx.close(); return h * 2; };
+  const T = '24 · Suite des lots 2 et 3 : les presque jetons à ΔE > 2 au jeton';
+  for (const f of ['planche-lots2-3-suite.png', 'planche-lots2-3-suite-a.png', 'planche-lots2-3-suite-b.png']) { fs.rmSync(path.join(__dirname, f), { force: true }); }
+  if (await rendre(page(ZOOMS, T, true)) <= 7000) { await rendre(page(ZOOMS, T, true), 'planche-lots2-3-suite.png'); console.log('✓ planche-lots2-3-suite.png'); }
+  else {
+    let n = Math.ceil(ZOOMS.length / 2); while (n > 1 && await rendre(page(ZOOMS.slice(0, n), T + ' (a)', false)) > 7000) { n--; }
+    const ha = await rendre(page(ZOOMS.slice(0, n), T + ' (a)', false), 'planche-lots2-3-suite-a.png'), hb = await rendre(page(ZOOMS.slice(n), T + ' (b)', true), 'planche-lots2-3-suite-b.png');
+    console.log(`✓ planche-lots2-3-suite-a.png (${ha} px), -b.png (${hb} px)`); if (hb > 7000) { console.log('⚠ la partie b dépasse 7 000 px'); }
+  }
+  if (err2.length) { console.log('erreurs de page (planche) : ' + err2.join(' | ')); }
 }

@@ -32,14 +32,13 @@ function verifie(string $nom, bool $cond, string $detail = ''): void
 const PAGES_FAITES = [
     // Lot 1, 05/12/2026 : les pages sans presque jeton.
     'Produits', 'Concurrence', 'Fidélité', 'Promotions', 'Frais (Trésorerie)', 'Primes (Mon équipe)', 'Temps morts',
-    // Lot 2, 05/12/2026 : peu de presque jetons ; ceux à ΔE > 2 attendent Sam (planche-lot2.png).
+    // Lot 2, 05/12/2026 : peu de presque jetons ; ceux à ΔE > 2 tranchés par Sam le même jour (planche-lot2.png, suite codée).
     'Assistant IA', 'commun', 'Semaine, Mois, Année', 'Réclamations (Achats)',
-    // Lot 3, 05/12/2026 : Tâches et contrôles, Production, Revue du soir ; ceux à ΔE > 2 attendent Sam (planche-lot3.png).
+    // Lot 3, 05/12/2026 : Tâches et contrôles, Production, Revue du soir ; ceux à ΔE > 2 tranchés par Sam (planche-lot3.png).
     'Tâches et contrôles', 'Production', 'Revue du soir',
 ];
-/** La raison des presque jetons laissés pour Sam. */
-const CCD_SAM = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : montré à Sam sur planche-lot2.png, en attente de sa réponse';
-const CCD_SAM3 = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : montré à Sam sur planche-lot3.png, en attente de sa réponse';
+/** La raison des presque jetons gardés (ΔE > 2) : Sam, 05/12/2026, devant les planches des lots 2 et 3 (« ok, make it like that »). */
+const CCD_GARDE = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : gardé, Sam l’a décidé le 05/12/2026 devant';
 
 /** Les valeurs gardées exprès, par page : la valeur (hex en capitales, ou rgba(r, g, b, a)) → sa raison. */
 const PERMISES = [
@@ -57,14 +56,13 @@ const PERMISES = [
         'rgba(34, 34, 34, 0.28)' => 'un point de prime perdu ou en route : le même gris des filets, plus appuyé',
     ],
     'Assistant IA' => [
-        '#E39A1F' => 'la jauge du budget IA presque vide et l’ombre d’un agent « pas content » : ' . CCD_SAM . ' (--lev-xp, ΔE 3,5, un jeton d’identification)',
+        '#E39A1F' => 'la jauge du budget IA presque vide et l’ombre d’un agent « pas content » : ' . CCD_GARDE . ' planche-lot2.png (--lev-xp, ΔE 3,5, est le jeton d’identification du levier XP, pas l’attention)',
         '#2E9E55' => 'l’ombre sous les pieds d’un agent très content : la couleur de l’humeur, une identification sans jeton',
         '#86C596' => 'l’ombre d’un agent content : la couleur de l’humeur',
         '#D93A2B' => 'l’ombre d’un agent pas content du tout : la couleur de l’humeur',
         '#CFC9C0' => 'l’ombre d’un agent à l’humeur du réseau : le gris de l’humeur',
     ],
     'commun' => [
-        '#FDF6E3' => 'le fond de la valeur du magasin ouverte : ' . CCD_SAM . ' (--prize-soft, ΔE 4,6)',
         '#B8901F' => 'l’or du tracé de la valeur du magasin, sans jeton (ΔE 10 de --prize)',
         '#8A8178' => 'la loupe de la recherche du rail : un gris sans jeton (ΔE 5,7 du plus proche) ; le ramener au gris du système se verrait',
         '#2B2B2B' => 'le texte de la recherche du rail : un gris sans jeton (ΔE 5,8 de --ink)',
@@ -76,9 +74,6 @@ const PERMISES = [
         '#EDBA88' => 'l’abricot de l’entrée Assistant IA du rail, survolée ou ouverte',
     ],
     'Semaine, Mois, Année' => [
-        '#FDF6E3' => 'le fond d’une tuile « or » : ' . CCD_SAM . ' (--prize-soft, ΔE 4,6)',
-        '#E8EEF8' => 'le fond de la priorité « info » d’un message : ' . CCD_SAM . ' (--chart-goal-soft, ΔE 3, un jeton d’identification)',
-        'rgba(192, 24, 43, 0.1)' => 'le fond d’un levier « mauvais », presque --stop en transparence : ' . CCD_SAM . ' (ΔE 2,3 posé sur blanc)',
         '#F0F7F2' => 'le fond vert pâle d’une tuile atteinte, sans jeton (proche de --table-head par la clarté, d’une autre teinte)',
         '#E5B6BC' => 'le bout rose du dégradé de la jauge d’un message, sans jeton',
         '#BFDCC6' => 'le bout vert du dégradé de la jauge d’un message, sans jeton',
@@ -89,8 +84,8 @@ const PERMISES = [
         '#8D857C' => 'le gris d’un point d’évolution des leviers, sans jeton (ΔE 7 de --muted)',
     ],
     'Réclamations (Achats)' => [
-        '#2A2622' => 'le fond d’une photo, d’une vignette : ' . CCD_SAM . ' (--ink, ΔE 4,1)',
-        '#111111' => 'le texte des boutons sur l’image de la caméra : ' . CCD_SAM . ' (--ink, ΔE 3,5)',
+        '#2A2622' => 'le fond posé sous une photo, sous une vignette : ' . CCD_GARDE . ' planche-lot2.png (« garder les noirs posés sur la photo » ; --ink, ΔE 4,1)',
+        '#111111' => 'le texte des boutons sur l’image de la caméra : ' . CCD_GARDE . ' planche-lot2.png (« garder ceux de l’appareil photo » ; --ink, ΔE 3,5)',
         '#8A8580' => 'le fond d’une photo en attente, sans jeton',
         'rgba(0, 0, 0, 0.6)' => 'le noir posé sur une photo ou sur l’image de la caméra (bouton, ombre du texte) : hors du papier du système ; Sam : les textes sur photo gardent leur ombre',
         'rgba(0, 0, 0, 0.45)' => 'le bouton posé sur l’image de la caméra : hors du papier du système',
@@ -106,47 +101,34 @@ const PERMISES = [
         '#FBF3F4' => 'le fond rose pâle de la pastille « non faite », sans jeton (d’une autre teinte que --table-head)',
         '#EAD3D7' => 'le bord de la pastille « non faite » : presque --chart-prev (ΔE 0,6), mais ce jeton est réservé aux graphiques ; gardé',
         '#1F4E8C' => 'le bleu « contrôlé » d’un écart (puce, état, point) : un des bleus que la NOTE compte avec ceux des canaux ; il suit la décision du bleu (--canal-web) au lot Opérationnel',
-        '#F6FAF7' => 'le fond du bandeau « tout est repris » : ' . CCD_SAM3 . ' (--table-head, ΔE 2,8)',
-        '#FBE3E6' => 'le fond de la gravité « majeure » : ' . CCD_SAM3 . ' (--stop-soft, ΔE 3,3)',
         '#E8B4BB' => 'le liseré de la gravité « majeure » et d’un écart à reprendre, un rose sans jeton',
         '#E8C9A0' => 'le liseré de la gravité « mineure », sans jeton (ΔE 9 de --prize-soft)',
-        '#E8EEF8' => 'le fond de l’état « contrôlé » d’un écart : ' . CCD_SAM3 . ' (--chart-goal-soft, ΔE 3, un jeton d’identification)',
         'rgba(34, 34, 34, 0.03)' => 'le survol d’une ligne d’écart : le gris des filets du système (34, 34, 34, celui de --row-line) à 3 % ; --table-head, le survol du système, est à ΔE 2,1',
-        'rgba(22, 18, 14, 0.94)' => 'le fond de la loupe d’une photo : ' . CCD_SAM3 . ' (l’encre à 94 %, ΔE 2,5 à 2,8)',
-        '#0D0B09' => 'le fond de la loupe au téléphone : ' . CCD_SAM3 . ' (--ink, ΔE 4)',
         'rgba(0, 0, 0, 0.6)' => 'l’ombre du titre posé sur la photo, au téléphone : gardée (Sam : les textes sur photo gardent leur ombre)',
-        '#DDD3C6' => 'la ligne et le rond de la frise des contrôles : ' . CCD_SAM3 . ' (--line, ΔE 3,8) ; aucun script n’écrit .cqf-x ni .cqf-d, règles sans doute mortes',
-        '#B9AD9F' => 'le pointillé d’une photo facultative : ' . CCD_SAM3 . ' (--faint, ΔE 3,1)',
     ],
     'Production' => [
-        '#F8E3E5' => 'le fond d’un message d’échec et de « Recuire » : ' . CCD_SAM3 . ' (--stop-soft, ΔE 2,8)',
         '#7A4A12' => 'la cuisson 1 (bord de sa tuile, son étiquette, les barres de sa période) : l’identification d’une cuisson, sans jeton',
         '#F08A2C' => 'le bord de la tuile de la cuisson 2 : identification',
         '#1F5F8B' => 'la cuisson 3 (bord, texte de l’étiquette) : identification ; le bleu du canal Click & collect, sans en être un',
-        '#5C5247' => 'la cuisson 4 (bord, texte de l’étiquette) : identification ; presque --muted-2 (ΔE 4,1), montré sur planche-lot3.png, gardé (recommandé)',
+        '#5C5247' => 'la cuisson 4 (bord, texte de l’étiquette) : identification ; presque --muted-2 (ΔE 4,1) : ' . CCD_GARDE . ' planche-lot3.png',
         '#2D7A3E' => 'le bord de la tuile de la cuisson 5 : identification',
-        '#F1E4D2' => 'le fond de l’étiquette de la cuisson 1 : identification ; presque --prize-soft (ΔE 2,6), montré sur planche-lot3.png, gardé (recommandé)',
-        '#FDEBD8' => 'le fond de l’étiquette de la cuisson 2 : identification ; presque --prize-soft (ΔE 3,4), montré sur planche-lot3.png, gardé (recommandé)',
+        '#F1E4D2' => 'le fond de l’étiquette de la cuisson 1 : identification ; presque --prize-soft (ΔE 2,6) : ' . CCD_GARDE . ' planche-lot3.png',
+        '#FDEBD8' => 'le fond de l’étiquette de la cuisson 2 : identification ; presque --prize-soft (ΔE 3,4) : ' . CCD_GARDE . ' planche-lot3.png',
         '#B15D12' => 'le texte de l’étiquette de la cuisson 2 : identification',
         '#E2EEF7' => 'le fond de l’étiquette de la cuisson 3 : identification ; presque --chart-goal-soft (ΔE 0,9), un jeton réservé aux graphiques : gardé',
         '#E7E3DE' => 'le fond de l’étiquette de la cuisson 4 : identification ; presque --line (ΔE 1,6), le jeton des filets pour un fond : gardé',
-        '#D9D1C6' => 'les barres de la prévision heure par heure : ' . CCD_SAM3 . ' (--line, ΔE 3,7)',
         '#EEF6F0' => 'le fond vert pâle de l’alerte « rien à recuire », sans jeton',
         '#FDF3F4' => 'le fond rose pâle de l’heure en cours, sans jeton',
     ],
     'Revue du soir' => [
-        '#2D7A3E' => 'le vert d’une tâche faite (texte, rond, bord) : sans jeton, à ΔE 5,1 de --green ; montré à Sam sur planche-lot3.png (« aussi à voir »)',
+        '#2D7A3E' => 'le vert d’une tâche faite (texte, rond, bord) : sans jeton (classe d), à ΔE 5,1 de --green ; gardé, Sam l’a décidé le 05/12/2026 devant planche-lot3.png (« aussi à voir »)',
         'rgba(45, 122, 62, 0.12)' => 'le fond du même vert, à 12 % : il suit le vert',
         '#F2D268' => 'l’or du mot « en cours » sur le bouton sombre de la revue, sans jeton',
         '#2E2924' => 'le survol du bouton sombre de la revue, sans jeton (ΔE 5,3 de --ink)',
         'rgba(0, 0, 0, 0.35)' => 'l’ombre portée du cadre de téléphone de la revue : gardée (Sam)',
         '#B45309' => 'l’orange d’une réponse à surveiller, sans jeton (le même qu’à Semaine, Mois, Année)',
-        '#C0182B' => 'le rouge d’une tâche pas faite et d’une erreur : ' . CCD_SAM3 . ' (--stop, ΔE 7,6 ; --danger pour l’erreur, ΔE 4,8)',
-        'rgba(192, 24, 43, 0.18)' => 'le filet d’une tâche pas faite, le même rouge à 18 % : ' . CCD_SAM3 . ' (--stop à 18 %, ΔE 3,9)',
         '#FDF4F5' => 'le fond rose pâle d’une checklist pas finie, sans jeton (d’une autre teinte que --paper)',
-        '#FBE9EB' => 'le fond d’un message d’erreur : ' . CCD_SAM3 . ' (--stop-soft, ΔE 3,5)',
         '#7FB08A' => 'le rond « fait, pas coché », un vert pâle sans jeton',
-        '#C9BFB2' => 'les trois points d’attente : ' . CCD_SAM3 . ' (--faint, ΔE 4,1)',
     ],
 ];
 
@@ -407,6 +389,8 @@ verifie('aucune couleur en dur de trop dans une page faite', $I === [],
     implode("\n      ", array_map(static fn ($c) => "dashboard.css:{$c['ligne']}  {$c['selecteur']} { {$c['propriete']}: {$c['valeur']} }  [{$c['page']} : {$c['pourquoi']}]", array_slice($I, 0, 40))) . (count($I) > 40 ? "\n      … " . count($I) . ' en tout' : ''));
 verifie('chaque valeur permise est encore dans sa page (sinon : la retirer de PERMISES)', ccdPermisesSansObjet($css, PERMISES) === [], implode(' | ', ccdPermisesSansObjet($css, PERMISES)));
 verifie('chaque page de PERMISES est une page faite', array_diff(array_keys(PERMISES), PAGES_FAITES) === []);
+verifie('les règles mortes de la frise des contrôles (.cqf-x, .cqf-d, .cqf-c, .cqf-fl, qu’aucun script n’écrit) ne reviennent pas',
+    !preg_match('/\.cqf-(x|d|c|fl)(?![\w-])/', (string) preg_replace('~/\*.*?\*/~s', '', $css)));
 verifie('pas de color-mix() dans dashboard.css (une tablette d’avant 2023 perdrait la couleur)', !str_contains((string) preg_replace('~/\*.*?\*/~s', '', $css), 'color-mix('));
 
 echo "\n$ok ok, $ko KO\n";
