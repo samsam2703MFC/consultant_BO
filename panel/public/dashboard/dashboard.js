@@ -6074,7 +6074,7 @@
     if (!A.length) { return `<p class="ag-att">${IA.eqShop === S.shop && !IA.eqEnCours ? 'Votre équipe ne répond pas pour l’instant. Votre question, elle, sera lue.' : 'Lecture de votre équipe…'}</p>`; }
     return `<div class="ag-g v1" role="group" aria-label="Votre équipe">${A.map(a => {
       const dit = [a.humeur == null ? '' : (a.portee === 'reseau' ? 'réseau : ' : '') + a.humeurNom, agPhrase(a), a.fonction].filter(Boolean).join(' · ');
-      return `<button type="button" class="ag-c${IA.agent === a.id ? ' on' : ''}" data-iaagent="${esc(a.id)}" aria-pressed="${IA.agent === a.id}" aria-label="${esc(a.nom + ' : ' + dit)}"><img alt="" src="${esc(a.portrait)}" width="78" height="68"><b>${esc(a.nom)}</b><span class="ag-s" aria-hidden="true">${agHumeur(a)}${agPhrase(a) ? `<span class="d">${agTxt(agPhrase(a))}</span>` : ''}<span class="f">${esc(a.fonction)}</span></span></button>`; }).join('')}</div>`;
+      return `<button type="button" class="ag-c${IA.agent === a.id ? ' on' : ''}" data-iaagent="${esc(a.id)}" aria-pressed="${IA.agent === a.id}" aria-label="${esc(a.nom + ' : ' + dit)}"><span class="ag-p${a.humeur == null ? '' : ' ' + agCoul(a)}"><img alt="" src="${esc(a.portrait)}" width="78" height="68"></span><b>${esc(a.nom)}</b><span class="ag-s" aria-hidden="true">${agHumeur(a)}${agPhrase(a) ? `<span class="d">${agTxt(agPhrase(a))}</span>` : ''}<span class="f">${esc(a.fonction)}</span></span></button>`; }).join('')}</div>`;
   }
   /** Le clic : qui est l'agent, ce qu'il propose de faire dans ce magasin, et la question qu'on lui pose. */
   function iaAgentPanneau() {

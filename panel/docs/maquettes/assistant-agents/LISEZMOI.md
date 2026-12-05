@@ -111,3 +111,16 @@ banc). Les deux autres lignes du community manager gardent « Ouvrir les réseau
 
     node panel/docs/maquettes/assistant-agents/capturer-creer-post.cjs <dossier avec avant.json et apres.json>
 
+## L'humeur sous les pieds, le portrait qui grandit au survol (05/12/2026)
+
+| | Avant | Après |
+|---|---|---|
+| Au repos | ![avant](ombre-avant.png) | ![après](ombre-apres.png) |
+| Au survol | ![avant](ombre-avant-survol.png) | ![après](ombre-apres-survol.png) |
+
+Une ombre floue et légère sous chaque agent, à la couleur de son humeur (rouge, ambre, gris, verts ; grise pour
+l'humeur du réseau, aucune pour un poste pas mesuré) : on voit qui ne va pas sans rien survoler. Au survol, le portrait
+grandit de 30 % depuis les pieds (101 × 88 px contre 78 × 68) et l'étiquette de détail s'ouvre comme avant. Première
+version plus marquée (opacité .8), allégée à la demande (« plus léger »).
+
+    node panel/docs/maquettes/assistant-agents/capturer-ombre.cjs <dossier avec avant.json> avant|apres
