@@ -5,7 +5,66 @@ générale pour expliquer le fonctionnement, une page par agent pour expliquer c
 les mock-ups à valider pour les premiers documents ; une fois tout en ligne et validé, créer une routine pour mettre à
 jour tous les matins ».
 
-**État : maquettes à valider. Rien n'est codé, rien n'est en ligne, aucune routine n'est créée.**
+**État (05/12/2026) : maquettes validées, manuel codé sur la branche de travail. Pas encore en ligne ; la routine du
+matin n'est pas créée (elle vient après la validation de la version en ligne).**
+
+Réponses de Sam aux maquettes : « 1a, 2 pour tout le monde, 3 oui, 4 français et néerlandais », puis « fais un tableau
+avec ce que les assistants ont comme fonction principale et ce qu'ils doivent faire ».
+
+1. Un 7e manuel du catalogue des manuels, comme sur les maquettes.
+2. Pour tout le monde : chaque agent a sa page pour le magasin, puis « Au siège » (ce qu'il suit, ce qu'il doit faire,
+   ses points de contrôle, son rapport au PDG).
+3. La routine du matin publie seule un changement de fait (une question, un seuil, un « à faire ») ; elle ne demande Sam
+   que pour un agent nouveau ou une page à réécrire.
+4. Français et néerlandais.
+5. Le tableau « Qui fait quoi » : agent · sa fonction principale · ce qu'il doit faire.
+
+## Conception (ce qui a été codé)
+
+**Le manuel n'a pas de texte à lui : il se lit là où les agents sont réglés.** Deux autres voies ont été écartées : un
+fichier de contenu généré chaque matin (le manuel aurait un jour de retard sur un seuil changé, et chaque mise à jour
+serait une mise en ligne), et des pages écrites à la main (elles vieillissent sans que personne le voie).
+
+- **Troop** rend ses postes tels qu'ils sont réglés : op `manuel` de son entrée de serveur à serveur
+  (`trooper/src/equipe_boutique.php`, `tr_eqb_manuel`) — la fiche validée, les questions, leurs points, leurs poids,
+  l'échelle. Rien de technique n'en sort (routes, outils, séries de graphique retirés).
+- **La Formation** assemble : `GET /formation/equipe-ia` (`formation/src/equipe_ia.php`) = la réponse de Troop (gardée
+  10 minutes ; Troop muet : la dernière lue, et la page le dit) + les règles du dashboard (l'« à faire » d'une question, le
+  bouton, les relances des offres).
+- **Le catalogue** dessine : `catalogue.js` (`blocsEquipeIntro`, `blocsEquipeTableau`, `blocsAgent`), classes `.ia-*`.
+- **Le néerlandais** : une traduction par texte français (`formation/data/formation/equipe-ia/nl.json`, 337 textes, à
+  relire), puis la table `for_equipe_ia_texte`, que la routine écrit par `PUT /formation/equipe-ia/textes` sans mise en
+  ligne. Un texte neuf se lit en français tant qu'il n'est pas traduit ; la réponse le nomme (`aTraduire`).
+
+Les quatre points « à confirmer » des maquettes :
+
+1. Les valeurs sont celles du back office de Troop, lues à chaque ouverture.
+2. « Changer un prix, un planning ou une commande à votre place » : vérifié outil par outil dans `amOutils`
+   (`panel/src/assistant_magasin.php`) — aucun n'écrit ; `appel_offres` prépare un brouillon que le franchisé envoie.
+3. La capture de la rangée est remplacée par les douze portraits : aucun chiffre d'un magasin dans le manuel.
+4. Le néerlandais est là.
+
+## Les vraies pages
+
+`pages/` : cinq captures des pages codées (32 pages A5 en tout, FR et NL). Pour les refaire depuis le code :
+
+    php formation/docs/maquettes/manuel-agents-ia/apercu.php /tmp/equipe-ia
+    node formation/docs/maquettes/manuel-agents-ia/apercu.cjs /tmp/equipe-ia/site /tmp/equipe-ia/doc.json /tmp/equipe-ia/sortie fr
+
+`apercu.cjs` dit, page par page, la place qui reste (`!` : la page déborde). L'aperçu montre les valeurs d'origine du code,
+pas le réglage du serveur.
+
+## Reste ouvert
+
+- **Le dépliant** dit « Manuel n sur 6 » et a 8 pages : une page de plus casse le cahier (8 → 12). Non touché.
+- **La fiche du Contrôle qualité chez Troop** dit encore « la formation du personnel passe au recruteur » : c'est un texte
+  de Troop, le manuel le montre tel quel.
+- **Le néerlandais à relire** : « rijs, bakken » (pousse, cuisson), « punt van de controlelijst » (point de grille),
+  « producten in de kijker » (mises en avant), « langlopende opdrachten » (missions de fond), « overzicht » (bilan).
+
+---
+
+*Ce qui suit décrit les maquettes du matin, telles qu'elles ont été validées.*
 
 | Capture | Ce qu'elle montre |
 |---|---|
