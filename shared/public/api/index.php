@@ -992,6 +992,8 @@ function route(string $method, string $path): mixed
             $path === '/assistant/magasin/questions'    => ep_assistant_questions(),
             // L'équipe des agents du magasin (04/12/2026) : les douze postes de Troop, leur humeur pour le magasin, leurs « à faire ».
             $path === '/assistant/magasin/equipe'       => ep_assistant_equipe(),
+            // Le rapport d'un agent pour le magasin, lu au clic (05/12/2026) : offres, promotions et fidélité, notes des contrôles, formations de produit.
+            $path === '/assistant/magasin/rapport'      => ep_assistant_rapport(),
             $path === '/assistant/coachs'               => ep_assistant_coachs(),
             $path === '/assistant/questions-posees'     => ep_assistant_questions_posees(),
             $path === '/marketing/newsletter/cron'               => ep_newsletter_cron(),

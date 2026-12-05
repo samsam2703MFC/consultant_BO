@@ -125,3 +125,42 @@ version plus marquée (opacité .8), allégée à la demande (« plus léger »,
 survolé se renforce un peu (.68).
 
     node panel/docs/maquettes/assistant-agents/capturer-ombre.cjs <dossier avec avant.json> avant|apres
+
+## Le rapport de quatre agents (05/12/2026)
+
+« Spécialiste vente : les offres, rajouter. Spécialiste marketing : informe sur les promotions en cours et fait un
+rapport (bundle, promotion, carte de fidélité, récurrence des clients). Contrôle qualité : suit les notes des contrôles
+qualité. Formateur : s'il y a des produits en attente de validation de formation. »
+
+| Agent | Avant | Après |
+|---|---|---|
+| Spécialiste vente | ![avant](rapport-specialiste-vente-avant.png) | ![après](rapport-specialiste-vente-apres.png) |
+| Spécialiste marketing | ![avant](rapport-specialiste-marketing-avant.png) | ![après](rapport-specialiste-marketing-apres.png) |
+| Contrôle qualité | ![avant](rapport-controle-qualite-avant.png) | ![après](rapport-controle-qualite-apres.png) |
+| Formateur | ![avant](rapport-formateur-avant.png) | ![après](rapport-formateur-apres.png) |
+
+Au clic sur l'agent, sous ses « à faire », « Son rapport » : un petit tableau (le chiffre en rouge ou en vert quand il
+dit quelque chose), un bouton par page. Ce que le rapport demande au magasin s'ajoute aux « à faire » de Troop. Les
+chiffres des captures sont ceux de Corbais le 05/12/2026, calculés par le code sur les réponses lues en ligne
+(`rapports-banc.php`) : 6 offres en cours dont le jour est passé, 8 promotions en caisse, 101 inscrits à la carte,
+34 % des clients reconnus reviennent chaque mois, 4 contrôles notés (tous à 1), aucune formation continue diffusée.
+
+    php panel/docs/maquettes/assistant-agents/rapports-banc.php <dossier des réponses>
+    node panel/docs/maquettes/assistant-agents/capturer-rapports.cjs <dossier> avant|apres
+
+## Le Spécialiste vente : les bureaux et la livraison (05/12/2026)
+
+« Rajoute dans le spécialiste des ventes tout ce qui a trait au développement bureau, livraison… via les API TF Buddy. »
+
+| Avant (les offres seules) | Après |
+|---|---|
+| ![avant](rapport-specialiste-vente-bureaux-avant.png) | ![après](rapport-specialiste-vente-bureaux-apres.png) |
+
+Son rapport a trois groupes : Offres ; Bureaux et entreprises ; Commandes et livraison. Tout vient des pages qui lisent
+TF Buddy par son API, réduit à des comptes (aucun nom). Corbais le 05/12/2026 : 1 demande de bureau à valider (reçue le
+04/12), 1 hors zone, aucun bureau créé sur 2 demandes en 30 jours, le formulaire en ligne, 50 entreprises actives sur
+717 ; 29 commandes du jour (3 du webshop, aucune de bureau), aucune à livrer, 26 pour demain, aucune commande de bureau
+en 7 jours. « Bureaux livrés » et « Tournées du jour » disent « pas lu » : TF Buddy ne les ouvre qu'au compte du magasin,
+qui n'est pas connecté depuis l'outil de capture — connecté sur l'appareil du magasin, le rapport part avec lui.
+
+    node panel/docs/maquettes/assistant-agents/capturer-rapports.cjs <dossier> apres specialiste-vente bureaux-apres

@@ -38,7 +38,7 @@ const AGT_DEFAUT = 'assistant-direction';   // une question que personne ne reve
  * Le nom, le portrait et l'humeur viennent de Troop ; le nom écrit ici ne sert que si Troop est muet.
  */
 const AGT_AGENTS = [
-    'controle-qualite' => ['nom' => 'Contrôle qualité', 'code' => 'MET-23', 'fonction' => 'Tâches, autocontrôles, réclamations', 'moteur' => 'coach',
+    'controle-qualite' => ['nom' => 'Contrôle qualité', 'code' => 'MET-23', 'fonction' => 'Tâches, notes des contrôles, réclamations', 'moteur' => 'coach',
         'questions' => ['Où en sont mes contrôles ?', 'Quelles tâches n’ont pas été faites cette semaine ?', 'Mes réclamations aux fournisseurs avancent-elles ?']],
     'assistant-technique' => ['nom' => 'Assistant technique', 'code' => 'MET-28', 'fonction' => 'Vos photos : comptoirs, cuisson, étiquettes', 'moteur' => 'coach',
         'questions' => ['Mes photos de contrôle sont-elles conformes ?', 'Quelles photos dois-je refaire ?', 'Qu’a relevé le consultant sur mes photos ?']],
@@ -48,23 +48,26 @@ const AGT_AGENTS = [
         'questions' => ['Mes salaires collent-ils à mes ventes ?', 'Quel jour ai-je trop d’heures ?', 'Mon équipe est-elle bien placée aux heures de pointe ?']],
     // Les offres aux clients (05/12/2026, maquette docs/maquettes/assistant-offres ; Sam : « la concurrence est un point
     // important de la gestion commerciale ») : quatre questions, la concurrence gardée.
-    'specialiste-vente' => ['nom' => 'Spécialiste vente', 'code' => 'MET-27', 'fonction' => 'Panier, rayons, offres aux clients', 'moteur' => 'vente',
+    'specialiste-vente' => ['nom' => 'Spécialiste vente', 'code' => 'MET-27', 'fonction' => 'Offres, bureaux, livraison, panier', 'moteur' => 'vente',
         'questions' => ['Où en sont mes offres ?', 'Comment faire monter mon panier ?', 'Mes prix sont-ils bien placés face à la concurrence ?', 'Quel bundle créer cette semaine ?']],
     'responsable-production' => ['nom' => 'Responsable production', 'code' => 'MET-31', 'fonction' => 'Plan de production, invendus, recettes', 'moteur' => 'coach',
         'questions' => ['Combien d’invendus cette semaine ?', 'Quels produits dois-je produire en moins ?', 'Qu’est-ce que je vends le plus le matin ?']],
     'directeur-financier' => ['nom' => 'Directeur financier', 'code' => 'MET-25', 'fonction' => 'Ventes, marges, coûts', 'moteur' => 'coach',
         'questions' => ['Où en est mon mois face au budget ?', 'Mon food cost tient-il ?', 'Comment je me situe dans le réseau ?']],
-    'specialiste-marketing' => ['nom' => 'Spécialiste marketing', 'code' => 'MET-22', 'fonction' => 'Promotions, fidélité, catalogues', 'moteur' => 'coach',
+    'specialiste-marketing' => ['nom' => 'Spécialiste marketing', 'code' => 'MET-22', 'fonction' => 'Promotions, bundles, carte de fidélité', 'moteur' => 'coach',
         'questions' => ['Qui sont mes clients fidèles ?', 'Combien de clients sont reconnus en caisse ?', 'Quelle promotion a le mieux marché ?']],
     'community-manager' => ['nom' => 'Community manager', 'code' => 'MET-26', 'fonction' => 'Facebook, Instagram, avis Google', 'moteur' => 'coach',
         'questions' => ['Que publier cette semaine ?', 'Quels produits mettre en avant sur mes réseaux ?', 'Quel est mon meilleur jour pour publier ?']],
     'acheteur' => ['nom' => 'Acheteur', 'code' => 'MET-30', 'fonction' => 'Commandes, fournisseurs, stock', 'moteur' => 'coach',
         'questions' => ['Quelles matières vont me manquer cette semaine ?', 'Ai-je des livraisons à réceptionner ?', 'Mes pertes sont-elles trop hautes ?']],
-    'formateur' => ['nom' => 'Formateur', 'code' => 'MET-32', 'fonction' => 'Formation de l’équipe, procédures', 'moteur' => 'manuel',
+    'formateur' => ['nom' => 'Formateur', 'code' => 'MET-32', 'fonction' => 'Formations de produit, procédures', 'moteur' => 'manuel',
         'questions' => ['Comment ouvrir le magasin ?', 'Que faut-il vérifier à la fermeture ?', 'Quelles règles d’hygiène au comptoir ?']],
     'animateur-reseau' => ['nom' => 'Animateur réseau', 'code' => 'MET-29', 'fonction' => 'Visites, plan d’action, demandes au bureau', 'moteur' => 'coach',
         'questions' => ['Que puis-je améliorer ?', 'Quels points de ma dernière visite restent ouverts ?', 'Comment je me situe dans le réseau ?']],
 ];
+
+/** Les agents qui ont un rapport propre au magasin, lu au clic (src/assistant_rapports.php, 05/12/2026). */
+const AGT_RAPPORTS = ['specialiste-vente', 'specialiste-marketing', 'controle-qualite', 'formateur'];
 
 /** Les noms des cinq humeurs, si Troop ne les dit pas. */
 const AGT_HUMEURS = [1 => 'très content', 2 => 'content', 3 => 'neutre', 4 => 'pas content', 5 => 'pas content du tout'];
@@ -267,7 +270,7 @@ function agtEquipe(int $sid, ?callable $appel = null, ?callable $receptions = nu
         $portrait = preg_match('#^metiers/trooper_[A-Za-z0-9_-]+\.svg$#', (string) ($a['portrait'] ?? '')) ? (string) $a['portrait']
             : sprintf('metiers/trooper_M04-direction_%s_%s_H%d-%s.svg', $d['code'], $id, $hp, ['', 'tres-content', 'content', 'neutre', 'pas-content', 'pas-content-du-tout'][$hp]);
         $out[] = ['id' => $id, 'nom' => isset($a['nom']) ? agtNomCourt((string) $a['nom'], $d['nom']) : $d['nom'],
-            'fonction' => $d['fonction'], 'manuel' => $d['moteur'] === 'manuel',
+            'fonction' => $d['fonction'], 'manuel' => $d['moteur'] === 'manuel', 'rapport' => in_array($id, AGT_RAPPORTS, true),
             'portee' => $portee, 'humeur' => $h, 'humeurNom' => $h === null ? '' : (string) ($libelles[$h] ?? $libelles[(string) $h] ?? AGT_HUMEURS[$h]),
             'score' => is_numeric($a['score'] ?? null) ? (float) $a['score'] : null, 'mesureA' => is_string($a['le'] ?? null) ? $a['le'] : null,
             'phrase' => trim((string) ($a['phrase'] ?? '')), 'portrait' => AGT_PORTRAITS . $portrait,
@@ -305,7 +308,7 @@ function agtPublic(array $equipe): array
     return $equipe;
 }
 
-/** GET /assistant/magasin/equipe?shop= → {magasin, troop, agents: [{id, nom, fonction, portee, humeur, phrase, portrait, aFaire, questions}], luLe}. */
+/** GET /assistant/magasin/equipe?shop= → {magasin, troop, agents: [{id, nom, fonction, rapport, portee, humeur, phrase, portrait, aFaire, questions}], luLe}. */
 function ep_assistant_equipe(): array
 {
     $sid = ctype_digit((string) ($_GET['shop'] ?? '')) ? (int) $_GET['shop'] : 0;
