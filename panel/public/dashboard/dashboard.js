@@ -11245,7 +11245,8 @@
     const R = rcForm(), F = rcRefs(); if (!F) { return ''; }
     const q = rcNorm(R.q).trim();
     if (q.length < 2) { return ''; }
-    const M = (F.matieres || []).filter(m => rcNorm(m.nom).includes(q) || String(m.sku).startsWith(q)).slice(0, 7);
+    // Le SKU trouvé entier ou en partie, quelle que soit la casse (« S11-213 », « s11 », « 213 ») (05/12/2026, audit complet, part 7, B8).
+    const M = (F.matieres || []).filter(m => rcNorm(m.nom).includes(q) || rcNorm(m.sku).includes(q)).slice(0, 7);
     if (!M.length) { return `<div class="vide">Aucun produit ne contient « ${esc(R.q)} ».</div>`; }
     return M.map(m => `<button data-rcmat="${esc(m.id)}"><span>${esc(m.nom)}</span><small>${esc(rcFournNom(F, m.fournisseur))} · SKU ${esc(m.sku)}${m.unite ? ' · ' + esc(m.unite) : ''}</small></button>`).join('');
   }
@@ -11286,7 +11287,7 @@
   function rcValeur(F, R) {
     const m = F ? rcMatiere(F, R) : null, q = rcQte(R);
     if (!m || !q || m.prix == null) { return ''; }
-    return `${nf(q, q % 1 ? 2 : 0)} × ${fU(m.prix)} = <b>${fE(q * m.prix)}</b>`;
+    return `${nf(q, q % 1 ? 2 : 0)} × ${fU(m.prix)} = <b>${fU(q * m.prix)}</b>`;   // au centime, comme le prix (05/12/2026, audit complet, part 7, B16)
   }
   function rcBoutonEnvoi(F, R) {
     const manque = F ? rcManque(F, R) : 'Lecture des produits…';
@@ -11300,15 +11301,15 @@
     let h = '';
     const f = S.rcFait;
     if (f) {
-      h += `<div class="rc-fait"><span class="rond">✓</span><div><b>Envoyée à ${esc(f.fournisseur)}</b><small>${esc(f.nom)} · ${nf(f.qte, f.qte % 1 ? 2 : 0)}${f.unite ? ' ' + esc(f.unite) : ''} · ${f.photos ? rcPl(f.photos, 'photo') : 'sans photo'}${f.id ? ' · n° ' + f.id : ''}</small></div><button data-rcfaitx="1" aria-label="Fermer">✕</button></div>`;
+      h += `<div class="rc-fait"><span class="rond">${RC_ICO.ok}</span><div><b>Envoyée à ${esc(f.fournisseur)}</b><small>${esc(f.nom)} · ${nf(f.qte, f.qte % 1 ? 2 : 0)}${f.unite ? ' ' + esc(f.unite) : ''} · ${f.photos ? rcPl(f.photos, 'photo') : 'sans photo'}${f.id ? ' · n° ' + f.id : ''}</small></div><button data-rcfaitx="1" aria-label="Fermer">${RC_ICO.x}</button></div>`;
     }
     // 1. La photo : un seul bouton, l'appareil s'ouvre.
     const P = R.photos, plein = P.length + R.traite >= RC_MAX;
     h += '<div class="rc-champ"><label>La photo <em>obligatoire</em></label>';
     if (P.length || R.traite) {
-      h += `<div class="rc-photos">${P.map((p, i) => `<div class="ph"><img src="${p.url}" alt=""><button data-rcsuppr="${i}" aria-label="Retirer la photo">✕</button></div>`).join('')}`
+      h += `<div class="rc-photos">${P.map((p, i) => `<div class="ph"><img src="${p.url}" alt=""><button data-rcsuppr="${i}" aria-label="Retirer la photo">${RC_ICO.x}</button></div>`).join('')}`
         + (R.traite ? '<div class="ph att"><span>…</span></div>' : '')
-        + (plein ? '' : '<button class="plus" data-rcphoto="1" aria-label="Une autre photo"><b>＋</b>Une autre</button>') + '</div>';
+        + (plein ? '' : '<button class="plus" data-rcphoto="1" aria-label="Une autre photo"><b>' + RC_ICO.plus + '</b>Une autre</button>') + '</div>';
     } else {
       h += '<button class="rc-prise" data-rcphoto="1"><span>Prendre la photo</span></button>';
       const ko = rcLignes().filter(l => l.statut === 'REJECTED' && !l.pj && !(l.photos || []).length && !l.texte);
@@ -11324,7 +11325,7 @@
     // produit est choisi une fois, puis reconnu.
     const saisie = mode === 'saisie' || (sc && sc.etat === 'inconnu');
     if (!mSel) {
-      h += `<div class="rc-mode" role="tablist">${[['scan', RC_CODEBARRE + '<span>Scanner</span>'], ['saisie', '<b aria-hidden="true">⌨</b><span>Saisir</span>']]
+      h += `<div class="rc-mode" role="tablist">${[['scan', RC_CODEBARRE + '<span>Scanner</span>'], ['saisie', '<b aria-hidden="true">' + RC_ICO.clavier + '</b><span>Saisir</span>']]
         .map(o => `<button role="tab" aria-selected="${mode === o[0]}" data-rcmode="${o[0]}" class="${mode === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div>`;
       if (mode === 'scan') {
         h += `<button class="rc-scan" data-rcscan="1"${sc && sc.etat === 'lecture' ? ' disabled' : ''}>${RC_CODEBARRE}<span>${sc && sc.etat === 'lecture' ? 'Lecture du code-barres…' : 'Scanner l’étiquette'}</span></button>`;
@@ -11345,7 +11346,7 @@
       const m = mSel;
       if (m) {
         const L = rcLivraisons(F, m), liv = rcLivraison(F, R);
-        h += `<div class="rc-choix"><div><b>${esc(m.nom)}</b><small>${esc(rcFournNom(F, m.fournisseur))} · SKU ${esc(m.sku)}${m.unite ? ' · ' + esc(m.unite) : ''}</small></div><button data-rcmatx="1" aria-label="Changer de produit">✕</button></div>`;
+        h += `<div class="rc-choix"><div><b>${esc(m.nom)}</b><small>${esc(rcFournNom(F, m.fournisseur))} · SKU ${esc(m.sku)}${m.unite ? ' · ' + esc(m.unite) : ''}</small></div><button data-rcmatx="1" aria-label="Changer de produit">${RC_ICO.x}</button></div>`;
         const et = rcEtiquette(sc);
         if (sc && sc.code && (sc.etat === 'ok' || sc.etat === 'appris')) {
           h += `<div class="rc-scanmsg ok">${RC_CODEBARRE}<span>${sc.etat === 'appris' ? 'Code retenu : reconnu au prochain scan' : 'Reconnu par le code-barres'}${et ? ' · ' + esc(et) : ''}</span></div>`;
@@ -11364,7 +11365,7 @@
     h += '</div>';
     // 3. Combien.
     const mu = F ? rcMatiere(F, R) : null;
-    h += `<div class="rc-champ"><label for="rc-qte">Combien${mu && mu.unite ? ' · en ' + esc(mu.unite) : ''}</label><div class="rc-ql"><div class="rc-qte"><button data-rcpas="-1" aria-label="Un de moins">−</button><input id="rc-qte" data-rcqte="1" inputmode="decimal" autocomplete="off" value="${esc(R.qte)}"><button data-rcpas="1" aria-label="Un de plus">＋</button></div><span id="rc-valeur" class="rc-val">${rcValeur(F, R)}</span></div><div id="rc-max" class="rc-max">${F ? rcMaxTexte(F, R) : ''}</div></div>`;
+    h += `<div class="rc-champ"><label for="rc-qte">Combien${mu && mu.unite ? ' · en ' + esc(mu.unite) : ''}</label><div class="rc-ql"><div class="rc-qte"><button data-rcpas="-1" aria-label="Un de moins">${RC_ICO.moins}</button><input id="rc-qte" data-rcqte="1" inputmode="decimal" autocomplete="off" value="${esc(R.qte)}"><button data-rcpas="1" aria-label="Un de plus">${RC_ICO.plus}</button></div><span id="rc-valeur" class="rc-val">${rcValeur(F, R)}</span></div><div id="rc-max" class="rc-max">${F ? rcMaxTexte(F, R) : ''}</div></div>`;
     // 4. Le problème.
     const motifs = F && F.motifs && F.motifs.length ? F.motifs : Object.keys(RC_MOTIFS).map(k => ({ code: k, nom: RC_MOTIFS[k] }));
     h += `<div class="rc-champ"><label>Le problème</label><div class="rc-puces">${motifs.map(x => `<button data-rcmotif="${esc(x.code)}" class="${R.motif === x.code ? 'on' : ''}">${esc(RC_MOTIFS[x.code] || x.nom)}</button>`).join('')}</div></div>`;
@@ -11470,6 +11471,11 @@
    * SKU du fournisseur quand le code le porte, sinon par ce que le cockpit a
    * appris au premier scan (POST /fournisseurs/matiere-code). */
   const RC_CODEBARRE = '<svg viewBox="0 0 24 24" width="20" height="16" fill="currentColor" aria-hidden="true"><rect x="2" y="4" width="2" height="16"/><rect x="5.5" y="4" width="1" height="16"/><rect x="8" y="4" width="2" height="16"/><rect x="11.5" y="4" width="1" height="16"/><rect x="14" y="4" width="3" height="16"/><rect x="18.5" y="4" width="1" height="16"/><rect x="21" y="4" width="1.5" height="16"/></svg>';
+  // Les icônes linéaires des réclamations (DESIGN_SYSTEM §8.4) à la place des glyphes ✓ ✕ ＋ − et du clavier, qui passait en
+  // emoji rouge au téléphone (05/12/2026, audit complet, part 7, D3).
+  const RC_SVG = (d, t) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const RC_ICO = { ok: RC_SVG('M20 6L9 17l-5-5', 16), x: RC_SVG('M18 6L6 18M6 6l12 12', 14), plus: RC_SVG('M12 5v14M5 12h14', 18), moins: RC_SVG('M5 12h14', 18),
+    clavier: RC_SVG('M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10', 20) };
   const RC_ZX = '../assets/vendor/zxing/';
   const RC_FORMATS = ['EAN-13', 'EAN-8', 'UPC-A', 'UPC-E', 'Code128', 'Code39', 'ITF', 'DataBar', 'DataBarExpanded', 'DataMatrix', 'QRCode'];
   let rcZx = null, rcFichierScan = null;
@@ -11521,7 +11527,7 @@
     el.className = 'rc-direct';
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Scanner le code-barres');
     el.innerHTML = '<video playsinline muted autoplay></video><div class="vise"><i></i></div>'
-      + '<div class="hd"><span>Visez le code-barres de l’étiquette</span><button data-x aria-label="Fermer">✕</button></div>'
+      + '<div class="hd"><span>Visez le code-barres de l’étiquette</span><button data-x aria-label="Fermer">' + RC_ICO.x + '</button></div>'
       + '<div class="msg">Démarrage de la caméra…</div>'
       + '<div class="pied"><button data-torche hidden>Lampe</button><button data-photo disabled>Prendre en photo</button></div>';
     document.body.appendChild(el);

@@ -56,7 +56,8 @@
   const court = s => { if (!/^\d{4}-\d{2}-\d{2}/.test(String(s || ''))) { return '—'; } const d = new Date(s.slice(0, 10) + 'T12:00:00'); return JC[d.getDay()] + ' ' + fD(s); };
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-  const ICO = { x: 'M18 6L6 18M6 6l12 12', plus: 'M12 5v14M5 12h14', cam: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' };
+  // `ok` : la coche en icône, et plus en caractère (05/12/2026, audit complet, part 7, D3).
+  const ICO = { x: 'M18 6L6 18M6 6l12 12', plus: 'M12 5v14M5 12h14', ok: 'M20 6L9 17l-5-5', cam: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' };
   const ONGLETS = {
     matieres: [['matieres', 'Matières'], ['tarifs', 'Tarifs'], ['fournisseurs', 'Fournisseurs'], ['appels', 'Appels d’offres']],
     cmdfour: [['cours', 'En cours'], ['nouvelle', 'Nouvelle commande'], ['recues', 'Reçues'], ['demandes', 'Demandes d’achat']],
@@ -66,7 +67,8 @@
   const PAGES = Object.keys(ONGLETS);
   const JOURS_MAX = 90, VENTES = [50, 300];
   const PAS = 40;
-  const PREP = { ACCEPTED: 'Acceptée', CONFIRMED: 'Confirmée', IN_PREPARATION: 'En préparation', PREPARING: 'En préparation', PREPARED: 'Prête', SHIPPED: 'Expédiée', REJECTED: 'Refusée', PENDING: 'Pas encore vue' };
+  // NEW, FINALIZED, CANCELLED : en français aussi (05/12/2026, audit complet, part 7, B13).
+  const PREP = { NEW: 'Nouvelle', ACCEPTED: 'Acceptée', CONFIRMED: 'Confirmée', IN_PREPARATION: 'En préparation', PREPARING: 'En préparation', PREPARED: 'Prête', SHIPPED: 'Expédiée', FINALIZED: 'Finalisée', REJECTED: 'Refusée', CANCELLED: 'Annulée', PENDING: 'Pas encore vue' };
   const ZX = '../assets/vendor/zxing/';
 
   const st = { shop: null, api: '../api/cockpit', el: null, page: 'matieres', onglet: 'matieres', aller: null, onCompte: null, onOnglet: null, tel: false,
@@ -170,7 +172,7 @@
   // Une variation de prix en %, comptée au serveur au prix à l'unité (achVariation : un colis qui change de taille n'est
   // pas une baisse ; audit fonctionnel du 04/12/2026, 6) ; sous 0,05 %, inchangé.
   const varPct = v => { if (v == null) { return ''; } const z = Math.abs(v) < 0.05; return `<span class="${z ? 'ach-faible' : v > 0 ? 'ach-ko' : 'ach-ok'}">${z ? '' : v > 0 ? '+' : '−'} ${nf(z ? 0 : Math.abs(v), 1)} %</span>`; };
-  const ecartTxt = (e, zero) => e === 0 ? '<span class="ach-ok">✓</span>' : `<span class="${e < 0 ? (zero ? 'ach-ko' : 'ach-att') : 'ach-bleu'}">${e > 0 ? '+' : '−'} ${fQ(Math.abs(e))}</span>`;
+  const ecartTxt = (e, zero) => e === 0 ? `<span class="ach-ok ach-coche" role="img" aria-label="sans écart">${SVG(ICO.ok)}</span>` : `<span class="${e < 0 ? (zero ? 'ach-ko' : 'ach-att') : 'ach-bleu'}">${e > 0 ? '+' : '−'} ${fQ(Math.abs(e))}</span>`;
   const magasinConnecte = C.connecte;
   function message() {
     if (!st.msg) { return ''; }
@@ -211,16 +213,19 @@
 
   /* ── Matières ───────────────────────────────────────────────────────────────────────────────────────────────── */
   const etatTxt = { ok: 'ach-ok', sous: 'ach-att', zero: 'ach-ko', negatif: 'ach-ko', faux: 'ach-ko' };
+  // L'état du stock dit par un mot sous le chiffre, et plus par la seule couleur du chiffre (05/12/2026, audit complet, part 7, D1).
+  const ETAT_MOT = { sous: 'sous le minimum', zero: 'à zéro', negatif: 'négatif', faux: 'minimum à corriger' };
   function pageMatieres() {
     const [D, x] = pret('matieres', 'des matières');
     const selSrc = `<select class="input ach-sel" data-champ="src" aria-label="Source"><option value="">Toutes les sources</option>${[['centrale', 'Centrale'], ['libre', 'Libre']].map(([k, l]) => `<option value="${k}"${st.src === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-    const outils = recherche('Rechercher une matière, un n° ou un SKU') + selFour(D ? D.fournisseurs : [], 'four', st.four, 'Tous les fournisseurs') + selSrc;
+    // Un libellé qui tient dans le champ à 1440 (05/12/2026, audit complet, part 7, D8).
+    const outils = recherche('Matière, n° ou SKU') + selFour(D ? D.fournisseurs : [], 'four', st.four, 'Tous les fournisseurs') + selSrc;
     if (!D) { return tete(outils) + x; }
     const L = D.matieres.filter(m => (!st.four || String(m.idFournisseur) === st.four) && (!st.src || m.source === st.src) && trouve(m.nom, m.sku, m.fournisseur, String(m.id)));
     const ligne = m => {
       const r = m.recettes || [], ouvre = st.recettes === m.id, A = m.allergenes || [];
       return `<tr><td>${esc(m.nom)}<span class="sub">n° ${m.id}${m.sku ? ' · SKU ' + esc(m.sku) : ''}</span>${A.length ? `<span class="sub">allergènes : ${A.map(esc).join(', ')}</span>` : ''}</td><td>${esc(m.fournisseur || '—')}</td><td>${m.source}</td><td>${esc(m.unite)}</td>
-        <td class="num">${m.prix == null ? '—' : fE(m.prix, 4)}</td><td class="num ${m.etat ? etatTxt[m.etat] || '' : ''}">${m.stock == null ? '<span class="ach-faible">—</span>' : fQ(m.stock)}</td>
+        <td class="num">${m.prix == null ? '—' : fE(m.prix, 4)}</td><td class="num">${m.stock == null ? '<span class="ach-faible">—</span>' : fQ(m.stock) + (ETAT_MOT[m.etat] ? `<span class="sub ${etatTxt[m.etat]}">${ETAT_MOT[m.etat]}</span>` : '')}</td>
         <td>${r.length ? `<button type="button" class="linklike" data-act="recettes" data-id="${m.id}">${r.length} ${pl(r.length, 'recette', 'recettes')}</button>` : '<span class="ach-faible">aucune recette</span>'}</td></tr>`
         + (ouvre ? `<tr class="ach-det"><td colspan="7">${r.map(esc).join(' · ')}</td></tr>` : '');
     };
@@ -398,11 +403,12 @@
     const ko = !!(E.refusee || E.annulee || E.statut === 'REJECTED');
     const T = E.totaux || {}, tr = E.transport;
     const lignes = E.changements.length ? `<table class="ach-mini"><thead><tr><th>Article</th><th class="num">Final</th><th class="num">Écart</th><th>Raison</th></tr></thead><tbody>${E.changements.map(c => `<tr><td>${esc(c.nom)}${c.sku ? `<span class="sub">SKU ${esc(c.sku)}</span>` : ''}</td><td class="num">${fQ(c.final)}</td><td class="num">${c.ecart == null ? '—' : ecartTxt(c.ecart, c.final === 0)}</td><td>${esc(c.raison || '—')}</td></tr>`).join('')}</tbody></table>` : '';
-    const docs = E.documents.map(d => `<button type="button" class="linklike" data-act="pdf" data-type="fournisseur" data-id="${o.id}" data-doc="${d.id}">${esc(d.type || 'document')}${d.numero ? ' ' + esc(d.numero) : ''}</button>`)
+    const docs = E.documents.map(d => `<button type="button" class="linklike" data-act="pdf" data-type="fournisseur" data-id="${o.id}" data-doc="${d.id}">${esc(d.nom || 'Document')}${d.numero ? ' ' + esc(d.numero) : ''}</button>`)   // « Bon de livraison », pas DELIVERY_NOTE (B13)
       .concat(E.cmr ? [`<button type="button" class="linklike" data-act="pdf" data-type="fournisseur" data-id="${o.id}" data-doc="cmr">CMR</button>${E.cmr.manque.length ? ` <span class="ach-faible">(il manque : ${E.cmr.manque.map(esc).join(', ')})</span>` : ''}`] : []);
+    // L'écart des totaux avec le signe moins (U+2212) des écarts, plus le trait d'union (05/12/2026, audit complet, part 7, D9).
     return `<div class="ach-suivi"><p><span class="${ko ? 'ach-ko' : 'ach-ok'}">${esc(PREP[E.statut] || (E.statut ? E.statut.toLowerCase().replace(/_/g, ' ') : 'reçue'))}</span>${dates.length ? ' · ' + dates.join(' · ') : ''}${E.livraison ? ' · livraison prévue le ' + fDA(E.livraison) : ''}</p>
       ${E.motif ? `<p class="${ko ? 'ach-ko' : ''}">Motif : ${esc(E.motif)}</p>` : ''}${lignes}
-      ${T.commande != null && T.final != null ? `<p class="ach-aide">Commandé ${fE(T.commande)} HT · final ${fE(T.final)} HT${T.ecart ? ` · <span class="${T.ecart < 0 ? 'ach-att' : ''}">écart ${fE(T.ecart)}</span>` : ''}</p>` : ''}
+      ${T.commande != null && T.final != null ? `<p class="ach-aide">Commandé ${fE(T.commande)} HT · final ${fE(T.final)} HT${T.ecart ? ` · <span class="${T.ecart < 0 ? 'ach-att' : ''}">écart ${T.ecart < 0 ? '−' : '+'} ${fE(Math.abs(T.ecart))}</span>` : ''}</p>` : ''}
       ${tr ? `<p class="ach-aide">Transport : ${[tr.transporteur, tr.chauffeur, tr.plaque].filter(Boolean).map(esc).join(' · ') || '—'}${tr.enlevement ? ' · enlèvement le ' + fDA(tr.enlevement) : ''}${tr.livraison ? ' · livraison le ' + fDA(tr.livraison) : ''}${tr.consignes ? `<span class="sub">${esc(tr.consignes)}</span>` : ''}</p>` : ''}
       ${docs.length ? `<p class="ach-aide">Documents : ${docs.join(' · ')}</p>` : ''}</div>`;
   }
@@ -435,17 +441,19 @@
     const outils = (M.length ? `<select class="input ach-sel" data-champ="matF" aria-label="Matière"><option value="">Toutes les matières</option>${M.map(m => `<option value="${m.id}"${m.id === st.matF ? ' selected' : ''}>${esc(m.nom)}</option>`).join('')}</select>` : '') + recherche('Rechercher un fournisseur ou une commande');
     if (!D) { return tete(outils) + x; }
     const T = D.recues.filter(o => trouve(o.fournisseur, o.cle)), L = T.slice(0, st.nR);
+    // La liste de TF Buddy ne porte que la valeur estimée à la commande (`approximate_value_net`) : « estimée » tant que la
+    // livraison n'est pas lue, « reçue » une fois le détail ouvert (05/12/2026, audit complet, part 7, B2).
     const ligne = o => {
       const ouv = st.detail === o.id, Dt = st.D['livree|' + o.id];
       const ecarts = Dt && Dt.ok ? Dt.lignes.filter(l => l.ecart).length : null;
-      return `<tr${ouv ? ' class="ach-ouv"' : ''}><td>${esc(o.fournisseur)}<span class="sub">${esc(o.cle)}</span></td><td>${fDA(o.le)}</td><td>${fDA(o.livree)}</td><td class="num">${fE(Dt && Dt.ok ? Dt.valeur : o.valeur)}</td>
+      return `<tr${ouv ? ' class="ach-ouv"' : ''}><td>${esc(o.fournisseur)}<span class="sub">${esc(o.cle)}</span></td><td>${fDA(o.le)}</td><td>${fDA(o.livree)}</td><td class="num">${fE(Dt && Dt.ok ? Dt.valeur : o.valeur)}<span class="sub">${Dt && Dt.ok ? 'reçue' : 'estimée'}</span></td>
         <td>${ecarts == null ? '<span class="ach-faible">—</span>' : ecarts ? `<span class="ach-att">${ecarts} ${pl(ecarts, 'écart', 'écarts')}</span>` : '<span class="ach-ok">aucun</span>'}</td>
         <td class="ach-act"><button type="button" class="linklike" data-act="detail" data-id="${o.id}">${ouv ? 'replier' : 'détail'}</button><button type="button" class="linklike" data-act="pdf" data-type="commande" data-id="${o.id}">PDF</button></td></tr>`
         + (ouv ? `<tr class="ach-det"><td colspan="6">${detailRecue(o)}</td></tr>` : '');
     };
     const nomM = st.matF ? (M.find(m => m.id === st.matF) || {}).nom : '';
     return tete(outils) + resume(`${nf(T.length)} ${pl(T.length, 'commande réceptionnée', 'commandes réceptionnées')}${nomM ? ' avec ' + esc(nomM) : ''}, la plus récente en haut ; chaque ligne se réclame d’ici (Réclamations › Produits, la livraison et la matière déjà choisies).`)
-      + (L.length ? carte(`<table><thead><tr><th>Fournisseur</th><th>Commandée le</th><th>Livrée le</th><th class="num">Valeur reçue HT</th><th>Écarts</th><th></th></tr></thead><tbody>${L.map(ligne).join('')}${T.length > L.length ? `<tr><td colspan="6" class="ach-plus"><button type="button" class="linklike" data-act="recues-plus">${nf(Math.min(100, T.length - L.length))} de plus (${nf(T.length - L.length)} restantes)</button></td></tr>` : ''}</tbody></table>`) : attente(st.q || st.matF ? 'Aucune commande ne correspond.' : 'Aucune commande reçue.'));
+      + (L.length ? carte(`<table><thead><tr><th>Fournisseur</th><th>Commandée le</th><th>Livrée le</th><th class="num">Valeur HT</th><th>Écarts</th><th></th></tr></thead><tbody>${L.map(ligne).join('')}${T.length > L.length ? `<tr><td colspan="6" class="ach-plus"><button type="button" class="linklike" data-act="recues-plus">${nf(Math.min(100, T.length - L.length))} de plus (${nf(T.length - L.length)} restantes)</button></td></tr>` : ''}</tbody></table>`) : attente(st.q || st.matF ? 'Aucune commande ne correspond.' : 'Aucune commande reçue.'));
   }
   function detailRecue(o) {
     const [D, x] = pret('livree|' + o.id, 'de la livraison');
@@ -505,7 +513,8 @@
     const port = fraisPort(c, tot), total = tot + (port || 0), sousMin = c && c.minimum && tot > 0 && tot < c.minimum;
     const faux = D.faux ? ` <span class="ach-ko">${D.faux} ${pl(D.faux, 'référence a', 'références ont')} un minimum par jour de remplissage (500 et plus)</span> : ${pl(D.faux, 'écartée', 'écartées')} du calcul, à corriger dans <button type="button" class="linklike" data-act="aller-stock-faux">Stock</button>.` : '';
     return tete('') + barre + dem
-      + resume(`Ce que TF Buddy calcule pour ${n.jours} jours dès le ${fD(n.debut)}, à ${n.ventes} % des ventes : la consommation prévue, les commandes clients et le minimum, moins le stock, arrondi au colis. Les quantités se changent ligne par ligne.${faux}`)
+      // Un début passé se dit (A4) ; « 1 jour », au singulier, depuis que le champ se ramène à 1 (B10) (05/12/2026, audit complet, part 7).
+      + resume(`Ce que TF Buddy calcule pour ${n.jours} ${pl(n.jours, 'jour', 'jours')} dès le ${fD(n.debut)}, à ${n.ventes} % des ventes : la consommation prévue, les commandes clients et le minimum, moins le stock, arrondi au colis. Les quantités se changent ligne par ligne.${n.debut < AUJ() ? ' <span class="ach-att">Le début est passé : le calcul compte aussi des jours déjà écoulés.</span>' : ''}${faux}`)
       + (choisies.length || n.tout ? carte(`<table><thead><tr><th>Matière</th><th class="num">Stock</th><th class="num">Minimum</th><th class="num">Besoin ${n.jours} j</th><th class="num">Emballage</th><th class="num">Colis</th><th class="num">Prix colis HT</th><th class="num">Valeur HT</th></tr></thead><tbody>${corps}
           <tr class="ach-tot"><td colspan="7">Sous-total · ${choisies.length} ${pl(choisies.length, 'ligne', 'lignes')}</td><td class="num">${fE(tot)}</td></tr>${port != null ? `<tr class="ach-tot"><td colspan="7">Frais de port</td><td class="num">${port ? fE(port) : 'offerts'}</td></tr>` : ''}<tr class="ach-tot"><td colspan="7"><b>Total HT</b></td><td class="num"><b>${fE(total)}</b></td></tr></tbody></table>`)
         : attente('TF Buddy ne propose rien à commander chez ce fournisseur pour cette période.'))
@@ -569,8 +578,8 @@
     const nCat = L.filter(l => compte(l.id) != null).length, nTout = Object.keys(v.comptes).filter(k => v.comptes[k] !== '' && v.comptes[k] != null).length;
     const barre = `<div class="ach-barre"><div class="seg"><button type="button" class="${v.mode === 'saisir' ? 'is-on' : ''}" data-act="invMode" data-v="saisir">Saisir</button><button type="button" class="${v.mode === 'scanner' ? 'is-on' : ''}" data-act="invMode" data-v="scanner">Scanner</button></div>
       ${v.mode === 'saisir' ? `<input class="input ach-q" type="search" id="ach-iq" placeholder="Chercher une matière" value="${esc(st.iq)}" aria-label="Chercher une matière dans toutes les catégories">${q ? `<span class="ach-aide">${L.length} ${pl(L.length, 'matière trouvée', 'matières trouvées')} · ${nTout} sur ${nf(nL)} comptées en tout</span><span class="ach-sp"></span>` : `<label class="field">Catégorie <select class="input ach-sel" data-champ="invCat">${cats.map(c => `<option${c === v.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-      <span class="ach-aide">Catégorie ${i + 1} sur ${cats.length} · ${nCat} ${pl(nCat, 'comptée', 'comptées')} sur ${L.length} · ${nTout} sur ${nf(nL)} en tout</span><span class="ach-sp"></span>
-      <button type="button" class="btn btn--sm" data-act="invCat" data-v="-1"${i > 0 ? '' : ' disabled'}>‹ Précédente</button><button type="button" class="btn btn--sm" data-act="invCat" data-v="1"${i < cats.length - 1 ? '' : ' disabled'}>Suivante ›</button>`}`
+      <span class="ach-aide ach-souple">Catégorie ${i + 1} sur ${cats.length} · ${nCat} ${pl(nCat, 'comptée', 'comptées')} sur ${L.length} · ${nTout} sur ${nf(nL)} en tout</span>
+      <span class="ach-nav"><button type="button" class="btn btn--sm" data-act="invCat" data-v="-1"${i > 0 ? '' : ' disabled'}>‹ Précédente</button><button type="button" class="btn btn--sm" data-act="invCat" data-v="1"${i < cats.length - 1 ? '' : ' disabled'}>Suivante ›</button></span>`}`
         : `<span class="ach-aide">${v.codes.length} ${pl(v.codes.length, 'colis scanné', 'colis scannés')}${v.lus ? ' · ' + v.lus.length + ' ' + pl(v.lus.length, 'matière reconnue', 'matières reconnues') + ' sur ' + nf(nL) : ''}</span>`}</div>`;
     let corps;
     if (v.mode === 'saisir') {
@@ -651,7 +660,7 @@
     const h = st.hp || (st.hp = { f: '', cmd: '', motif: '', texte: '', photos: [], err: null, relance: 0 });
     const RC = st.D.rc, liste = RC && RC.lignes ? RC.lignes.filter(estHors) : null;
     const cmd = h.f ? D.commandes.filter(o => String(o.idFournisseur) === String(h.f)) : [];
-    const photos = `<div class="ach-photos">${h.photos.map((p, i) => `<span class="ach-ph"><img src="${p}" alt=""><button type="button" data-act="hpPhotoX" data-v="${i}" aria-label="Retirer la photo">${SVG(ICO.x)}</button></span>`).join('')}${h.photos.length < 2 ? `<label class="ach-ph-plus">＋ photo<input type="file" accept="image/*" capture="environment" data-champ="hpPhoto" hidden></label>` : ''}</div>`;
+    const photos = `<div class="ach-photos">${h.photos.map((p, i) => `<span class="ach-ph"><img src="${p}" alt=""><button type="button" data-act="hpPhotoX" data-v="${i}" aria-label="Retirer la photo">${SVG(ICO.x)}</button></span>`).join('')}${h.photos.length < 2 ? `<label class="ach-ph-plus">${SVG(ICO.plus)} photo<input type="file" accept="image/*" capture="environment" data-champ="hpPhoto" hidden></label>` : ''}</div>`;
     if (h.relance) {
       // Les photos ne sont pas passées : la réclamation reste ouverte dans TF Buddy, on les renvoie puis elle se finalise.
       const formR = `<section class="card ach-form"><h3 class="ach-h3">Réclamation n° ${h.relance} : les photos</h3>
@@ -672,8 +681,11 @@
   }
   function listeHors(liste, RC) {
     const statut = s => s === 'ACCEPTED' ? ['acceptée', 'ach-ok'] : s === 'REJECTED' ? ['refusée', 'ach-ko'] : s === 'NEW' || s === 'PENDING' || !s ? ['en attente', 'ach-att'] : [String(s).toLowerCase(), 'ach-faible'];
+    // Le libellé du motif quand TF Buddy ne rend que son code (« delivery_issue ») : celui de la liste des motifs
+    // (05/12/2026, audit complet, part 7, A6).
+    const H = st.D.hors, motifNom = r => { const c = r.motifCode || r.motif, x = H && H.motifs ? H.motifs.find(m => m.code === c) : null; return r.motif && r.motif !== c ? r.motif : x ? x.nom : r.motif || r.motifCode; };
     const carteRc = r => { const s = statut(r.statut); return `<article class="ach-rc"><div class="ach-rc-t"><span>${esc(r.fournisseur || '—')}${r.commande ? ' · ' + esc(r.commande) : ''}</span><span class="ach-faible">${fDA(r.le)} · n° ${esc(r.id)}</span></div>
-      <div class="ach-rc-m">${esc(r.motif || r.motifCode || 'Hors produit')} · <span class="${s[1]}">${s[0]}</span></div>
+      <div class="ach-rc-m">${esc(motifNom(r) || 'Hors produit')} · <span class="${s[1]}">${s[0]}</span></div>
       ${r.texte ? `<p class="ach-rc-x">${esc(String(r.texte).replace(/\s+/g, ' ').slice(0, 230))}${String(r.texte).length > 230 ? '…' : ''}</p>` : ''}${r.pieces && r.pieces.length ? `<p class="ach-faible">${r.pieces.length} ${pl(r.pieces.length, 'pièce jointe', 'pièces jointes')}</p>` : ''}${r.reponse ? `<p class="ach-rc-r">${esc(r.fournisseur || '')}${r.reponseLe ? ' · ' + fD(r.reponseLe) : ''} : ${esc(r.reponse)}</p>` : ''}</article>`; };
     const rcErr = st.err.rc || (RC && !RC.lignes ? (RC.motif || 'TF Buddy ne rend pas les réclamations.') : null);
     return `<section class="ach-liste"><div class="ach-lab">Hors produit · 12 derniers mois</div>${liste == null ? (rcErr ? `<p class="ach-res ach-ko">${esc(rcErr)}</p>` : '<p class="ach-res">Lecture…</p>') : liste.length ? liste.map(carteRc).join('') : '<p class="ach-res">Aucune réclamation hors produit.</p>'}</section>`;
@@ -695,7 +707,8 @@
     if (m.type === 'minimum') {
       const l = (st.D.stock.lignes || []).find(x => x.id === m.id) || {};
       return fen('Minimum par jour', `<p class="ach-aide">${esc(l.nom || '')} · en stock : ${fQ(l.stock)} ${esc(l.unite || '')}</p><label class="field">Minimum par jour <input type="number" min="0" step="any" data-champ="moMini" value="${esc(m.v)}" class="ach-court"> ${esc(l.unite || '')}</label>
-        <p class="ach-aide">0 : pas de minimum. « Nouvelle commande » le multiplie par la période.${l.etat === 'faux' ? ' <span class="ach-ko">' + fQ(l.mini) + ' par jour est un chiffre de remplissage : donnez le vrai minimum.</span>' : ''}</p>`, pied('Enregistrer', 'minimum-ok'));
+        <p class="ach-aide">0 : pas de minimum. « Nouvelle commande » le multiplie par la période.${l.etat === 'faux' ? ' <span class="ach-ko">' + fQ(l.mini) + ' par jour est un chiffre de remplissage : donnez le vrai minimum.</span>' : ''}</p>`,
+        pied('Enregistrer', 'minimum-ok').replace('data-act="minimum-ok"', `data-act="minimum-ok"${String(m.v).trim() === '' && !m.busy ? ' disabled' : ''}`));   // vide : pas d'enregistrement (B11, 05/12/2026)
     }
     if (m.type === 'email') {
       const F = st.D.fournisseurs, o = (st.D.commandes.enCours || []).find(x => x.id === m.id) || {};
@@ -766,6 +779,12 @@
   }
   /** À la frappe (colis, quantité, prix) : le bouton et le prix géré changent sans redessiner la fenêtre. Redessiner au
    * « change » remplaçait le champ qu'on venait de cliquer : le premier clic sur « Enregistrer » se perdait (confort 1). */
+  /** « Chercher » et « Ajouter le fournisseur » du nouveau fournisseur, activés en place, sans redessiner (05/12/2026, audit complet, part 7, B5). */
+  function nfBoutons(nf_) {
+    const c = st.el.querySelector('[data-act="nfChercher"]'), a = st.el.querySelector('[data-act="nfCreer"]');
+    if (c) { c.disabled = !(nf_.tva && !nf_.busy); }
+    if (a) { a.disabled = !(nf_.nom && nf_.tva && !nf_.busy && !nf_.incertain); }
+  }
   function libreEtat(m, i) {
     const b = st.el.querySelector('.ach-fen [data-act="libre-ok"]'); if (b) { b.disabled = !libreOk(m) || !!m.busy; }
     const g = st.el.querySelector(`.ach-fen [data-gere="${i}"] b`), l = m.lignes[i];
@@ -841,15 +860,55 @@
   }
 
   /* ── Le rendu ───────────────────────────────────────────────────────────────────────────────────────────────── */
-  function rendre() {
-    if (!st.el) { return; }
-    const actif = document.activeElement, id = actif && st.el.contains(actif) && actif.id ? actif.id : null, pos = id && actif.selectionStart != null ? actif.selectionStart : null;
-    const champ = actif && st.el.contains(actif) && actif.dataset && actif.dataset.champ ? [actif.dataset.champ, actif.dataset.id || ''] : null;
+  function vueHtml() {
     const o = st.onglet;
     const corps = st.page === 'hors' ? pageHors() : o === 'tarifs' ? pageTarifs() : o === 'fournisseurs' ? pageFournisseurs() : o === 'appels' ? pageAppels() : o === 'cours' ? pageCours() : o === 'nouvelle' ? pageNouvelle()
       : o === 'recues' ? pageRecues() : o === 'demandes' ? pageDemandes() : o === 'stock' ? pageStock() : o === 'inventaire' ? pageInventaire() : o === 'historique' ? pageHistorique() : pageMatieres();
     const lecture = Object.keys(st.lit).length > 0;
-    st.el.innerHTML = `<div class="ach${st.tel ? ' ach-tel' : ''}">${lecture ? '<div class="ach-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>${fenCourante()}`;
+    return `<div class="ach${st.tel ? ' ach-tel' : ''}">${lecture ? '<div class="ach-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>${fenCourante()}`;
+  }
+  /*
+   * Le rendu sans remplacer les champs (05/12/2026, audit complet, part 7, B4). Au « change » d'un champ (livré, colis,
+   * compté), redessiner toute la vue remplaçait le champ que l'on venait de cliquer : le clic tombait sur un nœud retiré, la
+   * saisie suivante se perdait. La vue est recalculée hors du document, puis seuls les textes, attributs, valeurs et nœuds
+   * qui changent sont repris ; un champ qui reste à sa place reste le même nœud, le focus et le clic qui suivent tiennent.
+   */
+  const cleNoeud = n => n.nodeType !== 1 ? '#' + n.nodeType : [n.nodeName, n.id, n.getAttribute('data-champ'), n.getAttribute('data-id'), n.getAttribute('data-act')].join('|');
+  function reprendre(a, b) {
+    if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) { a.nodeValue = b.nodeValue; } return; }
+    for (const x of Array.from(a.attributes)) { if (!b.hasAttribute(x.name)) { a.removeAttribute(x.name); } }
+    for (const x of Array.from(b.attributes)) { if (a.getAttribute(x.name) !== x.value) { a.setAttribute(x.name, x.value); } }
+    if (a.nodeName === 'INPUT' && a.type !== 'file') {
+      if (a.type === 'checkbox' || a.type === 'radio') { if (a.checked !== b.checked) { a.checked = b.checked; } } else if (a.value !== b.value) { a.value = b.value; }
+    }
+    if (a.nodeName === 'TEXTAREA') { if (a.value !== b.value) { a.value = b.value; } return; }
+    reprendreEnfants(a, b);
+    if (a.nodeName === 'SELECT' && a.value !== b.value) { a.value = b.value; }
+  }
+  function reprendreEnfants(a, b) {
+    const A = Array.from(a.childNodes), B = Array.from(b.childNodes);
+    let i = 0;
+    for (let j = 0; j < B.length; j++) {
+      const n = B[j], k = cleNoeud(n), v = A[i];
+      if (v && cleNoeud(v) === k) { reprendre(v, n); i++; }
+      else if (A[i + 1] && cleNoeud(A[i + 1]) === k) { v.remove(); reprendre(A[i + 1], n); i += 2; }   // un nœud en moins
+      else if (v && B[j + 1] && cleNoeud(B[j + 1]) === cleNoeud(v)) { a.insertBefore(n, v); }   // un nœud en plus
+      else if (v) { a.replaceChild(n, v); i++; }
+      else { a.appendChild(n); }
+    }
+    while (i < A.length) { A[i].remove(); i++; }
+  }
+  function rendreEnPlace() {
+    if (!st.el || !st.el.firstElementChild) { rendre(); return; }
+    const t = document.createElement('div');
+    t.innerHTML = vueHtml();
+    reprendreEnfants(st.el, t);
+  }
+  function rendre() {
+    if (!st.el) { return; }
+    const actif = document.activeElement, id = actif && st.el.contains(actif) && actif.id ? actif.id : null, pos = id && actif.selectionStart != null ? actif.selectionStart : null;
+    const champ = actif && st.el.contains(actif) && actif.dataset && actif.dataset.champ ? [actif.dataset.champ, actif.dataset.id || ''] : null;
+    st.el.innerHTML = vueHtml();
     const re = id ? st.el.querySelector('#' + id) : champ ? st.el.querySelector(`[data-champ="${champ[0]}"]${champ[1] ? `[data-id="${champ[1]}"]` : ''}`) : null;
     if (re) { re.focus(); if (pos != null && re.setSelectionRange) { try { re.setSelectionRange(pos, pos); } catch (e) { /* champ sans curseur */ } } }
   }
@@ -952,7 +1011,8 @@
       case 'detail': st.detail = st.detail === +id ? null : +id; rendre(); if (st.detail) { R.livree(st.detail); } break;
       case 'reclamer': if (st.aller) { st.aller('reclamation', { matiere: +id, livraison: +v }); } break;
       // Demandes d'achat.
-      case 'dem-commander': nvInit(); Object.assign(st.nv, { demande: +id, colis: {}, tout: false }); allerOnglet('nouvelle'); break;
+      // La période, le début et les ventes de la demande, et plus « 7 jours à 100 % » (05/12/2026, audit complet, part 7, B15).
+      case 'dem-commander': { nvInit(); const C = st.D.commandes, d = C && (C.demandes || []).find(x => x.id === +id) || {}; Object.assign(st.nv, { demande: +id, colis: {}, tout: false, jours: d.jours > 0 ? Math.min(JOURS_MAX, d.jours) : st.nv.jours, debut: /^\d{4}-\d{2}-\d{2}$/.test(d.debut || '') ? d.debut : st.nv.debut, ventes: d.ventes > 0 ? Math.min(VENTES[1], Math.max(VENTES[0], d.ventes)) : st.nv.ventes }); allerOnglet('nouvelle'); break; }
       case 'dem-cloturer': st.mo = { type: 'confirmer', titre: 'Clôturer la demande d’achat', texte: 'La demande passe « réalisée » dans TF Buddy et sort de la liste. Rien n’est commandé.', bouton: 'Clôturer', faire: () => ecrire('demande-cloturer', { id: +id }, 'Demande d’achat clôturée.', () => R.commandes(true)) }; rendre(); break;
       case 'cloturer-vieilles': { const n = st.D.commandes ? st.D.commandes.vieilles : 0; st.mo = { type: 'confirmer', titre: 'Clôturer les demandes de plus d’un mois', texte: `${n} ${pl(n, 'demande d’achat en attente depuis plus de 30 jours passe', 'demandes d’achat en attente depuis plus de 30 jours passent')} « réalisée${n > 1 ? 's' : ''} » dans TF Buddy. Rien n’est commandé.`, bouton: 'Clôturer ' + n, faire: () => ecrire('demandes-cloturer', {}, d => d.cloturees + ' ' + pl(d.cloturees, 'demande clôturée', 'demandes clôturées') + (d.restantes ? ', ' + d.restantes + ' refusée(s) par TF Buddy' : '') + '.', () => R.commandes(true)) }; rendre(); break; }
       // Nouvelle commande.
@@ -971,11 +1031,12 @@
       // Stock et inventaires.
       case 'stF': st.stF = v; rendre(); break;
       case 'minimum': { const l = st.D.stock.lignes.find(x => x.id === +id); st.mo = { type: 'minimum', id: +id, v: l && l.etat !== 'faux' ? l.mini : '' }; rendre(); break; }
-      case 'minimum-ok': ecrire('minimum', { matiere: m.id, minimum: +m.v }, 'Minimum enregistré.', () => R.stock(true)); break;
+      // Un champ vide n'enregistre plus 0 sans le dire : 0 seulement tapé (05/12/2026, audit complet, part 7, B11).
+      case 'minimum-ok': if (String(m.v).trim() === '') { m.err = 'Indiquez le minimum par jour (0 : pas de minimum).'; rendre(); break; } ecrire('minimum', { matiere: m.id, minimum: +m.v }, 'Minimum enregistré.', () => R.stock(true)); break;
       case 'invMode': st.inv.mode = v; invGarder(); rendre(); break;
       case 'invColis': { const k = st.D.stock && st.D.stock.colis && st.D.stock.colis[id]; if (!k) { break; } const c = st.inv.comptes[id]; st.inv.comptes[id] = Math.round(((c != null && c !== '' ? +c : 0) + k.taille) * 1000) / 1000; invGarder(); rendre(); break; }
       case 'invCat': { const c = invCats(st.D.stock), i = c.indexOf(st.inv.cat) + (+v); if (c[i]) { st.inv.cat = c[i]; invGarder(); rendre(); window.scrollTo(0, 0); } break; }
-      case 'invRaz': st.D.stock.lignes.filter(l => l.cat === st.inv.cat).forEach(l => { delete st.inv.comptes[l.id]; }); invGarder(); rendre(); break;
+      case 'invRaz': invLignes(st.D.stock).filter(l => l.cat === st.inv.cat).forEach(l => { delete st.inv.comptes[l.id]; }); invGarder(); rendre(); break;   // Hors stock aussi (05/12/2026, audit complet, part 7, B7)
       case 'invToutRaz': st.mo = { type: 'confirmer', titre: 'Tout effacer', texte: 'Les quantités comptées et les codes scannés sur cet appareil s’effacent. Rien n’est envoyé à TF Buddy.', bouton: 'Tout effacer', danger: true, faire: () => { Object.assign(st.inv, { comptes: {}, codes: [], lus: null, inconnus: [] }); invGarder(); st.mo = null; rendre(); } }; rendre(); break;
       case 'invResume': st.mo = { type: 'resume' }; rendre(); break;
       case 'invValider': {
@@ -1044,19 +1105,22 @@
       case 'ctNom': case 'ctTel': case 'ctEmail': case 'ctLangue': case 'ctNote': if (m && m.edit) { m.edit[{ ctNom: 'nom', ctTel: 'tel', ctEmail: 'email', ctLangue: 'langue', ctNote: 'note' }[c]] = val; } break;
       case 'tarF': if (change) { st.tarF = +val; st.tarVue = null; st.evo = null; rendre(); R.tarifs(st.tarF); } break;
       case 'quand': if (st.rec) { st.rec.quand = val; } break;
-      case 'livre': if (change && st.rec && val !== '') { st.rec.livres[t.dataset.id] = Math.max(0, Math.round(+val)); rendre(); } break;
-      case 'prix': if (change && st.rec && val !== '' && +val >= 0) { st.rec.prix[t.dataset.id] = Math.round(+val * 100) / 100; rendre(); } break;
+      // Livré, prix, colis, compté : la vue reprise en place, sans remplacer le champ cliqué ensuite (05/12/2026, audit complet, part 7, B4).
+      case 'livre': if (change && st.rec && val !== '') { st.rec.livres[t.dataset.id] = Math.max(0, Math.round(+val)); rendreEnPlace(); } break;
+      case 'prix': if (change && st.rec && val !== '' && +val >= 0) { st.rec.prix[t.dataset.id] = Math.round(+val * 100) / 100; rendreEnPlace(); } break;
       case 'matF': if (change) { st.matF = +val || 0; st.nR = 50; st.detail = null; rendre(); R.commandes(true); } break;
-      case 'colis': if (change && val !== '') { const D = st.D[cleBesoin()], l = D && D.lignes.find(x => x.id === +t.dataset.id); st.nv.colis[+t.dataset.id] = Math.min(l && l.plafond != null ? l.plafond : Infinity, Math.max(0, Math.round(+val))); rendre(); } break;
+      case 'colis': if (change && val !== '') { const D = st.D[cleBesoin()], l = D && D.lignes.find(x => x.id === +t.dataset.id); st.nv.colis[+t.dataset.id] = Math.min(l && l.plafond != null ? l.plafond : Infinity, Math.max(0, Math.round(+val))); rendreEnPlace(); } break;
       case 'nvF': if (change) { Object.assign(st.nv, { f: +val, colis: {}, date: '', tout: false }); rendre(); R.besoin(); } break;
       case 'nvDate': st.nv.date = val; rendre(); break;
-      case 'nvJours': if (change && +val >= 1) { Object.assign(st.nv, { jours: Math.min(JOURS_MAX, Math.round(+val)), colis: {} }); rendre(); R.besoin(); } break;
+      // Jours et ventes ramenés dans leurs bornes à chaque changement : 0 ou − 3 jours → 1, 0 % → 50 % ; vide : la valeur
+      // d'avant revient dans le champ (05/12/2026, audit complet, part 7, B10).
+      case 'nvJours': if (change) { const j = val.trim() === '' || !isFinite(+val) ? st.nv.jours : Math.min(JOURS_MAX, Math.max(1, Math.round(+val))); if (j === st.nv.jours) { t.value = j; } else { Object.assign(st.nv, { jours: j, colis: {} }); rendreEnPlace(); R.besoin(); } } break;
       case 'nvDebut': if (change && /^\d{4}-\d{2}-\d{2}$/.test(val)) { Object.assign(st.nv, { debut: val, colis: {} }); rendre(); R.besoin(); } break;
-      case 'nvVentes': if (change && +val > 0) { Object.assign(st.nv, { ventes: Math.min(VENTES[1], Math.max(VENTES[0], Math.round(+val / 5) * 5)), colis: {} }); rendre(); R.besoin(); } break;
+      case 'nvVentes': if (change) { const v = val.trim() === '' || !isFinite(+val) ? st.nv.ventes : Math.min(VENTES[1], Math.max(VENTES[0], Math.round(+val / 5) * 5)); if (v === st.nv.ventes) { t.value = v; } else { Object.assign(st.nv, { ventes: v, colis: {} }); rendreEnPlace(); R.besoin(); } } break;
       case 'invCat': st.inv.cat = val; invGarder(); rendre(); break;
-      case 'compte': { if (val === '') { delete st.inv.comptes[t.dataset.id]; } else if (+val >= 0) { st.inv.comptes[t.dataset.id] = +val; } invGarder(); if (change) { rendre(); } break; }
+      case 'compte': { if (val === '') { delete st.inv.comptes[t.dataset.id]; } else if (+val >= 0) { st.inv.comptes[t.dataset.id] = +val; } invGarder(); if (change) { rendreEnPlace(); } break; }
       case 'photoCode': if (t.files && t.files[0]) { codeDePhoto(t.files[0]); } break;
-      case 'moMini': m.v = val; break;
+      case 'moMini': { m.v = val; const b = st.el.querySelector('[data-act="minimum-ok"]'); if (b) { b.disabled = !String(val).trim() || !!m.busy; } break; }   // B11 (05/12/2026)
       case 'invStock': if (m) { m.stock = t.checked; rendre(); } break;
       case 'liF': m.lignes.forEach(l => { if (!l.fournisseur || l.fournisseur === m.f) { l.fournisseur = val; } }); m.f = val; rendre(); break;
       case 'liDate': m.lignes.forEach(l => { if (!l.date || l.date === m.date) { l.date = val; } }); m.date = val; if (change) { rendre(); } break;
@@ -1067,7 +1131,9 @@
       case 'liCom': m.lignes[+t.dataset.id].commentaire = val; break;
       case 'nfTva': case 'nfNom': case 'nfRue': case 'nfNumero': case 'nfCp': case 'nfVille': case 'nfEmail': case 'nfTel': case 'nfSite': case 'nfIban': case 'nfMoTemps': case 'nfMoTaux': case 'nfNote': {
         const k = { nfTva: 'tva', nfNom: 'nom', nfRue: 'rue', nfNumero: 'numero', nfCp: 'cp', nfVille: 'ville', nfEmail: 'email', nfTel: 'tel', nfSite: 'site', nfIban: 'iban', nfMoTemps: 'moTemps', nfMoTaux: 'moTaux', nfNote: 'note' }[c], avant = !!m.nf[k];
-        m.nf[k] = val; if (avant !== !!val && (k === 'tva' || k === 'nom')) { rendre(); } break;
+        // « Chercher » et « Ajouter le fournisseur » s'activent en place : redessiner à la première lettre du n° de TVA ou du nom
+        // envoyait le curseur au début du champ, la lettre partait à la fin (05/12/2026, audit complet, part 7, B5).
+        m.nf[k] = val; if (avant !== !!val && (k === 'tva' || k === 'nom')) { nfBoutons(m.nf); } break;
       }
       case 'liColis': m.lignes[+t.dataset.id].colis = val; libreEtat(m, +t.dataset.id); break;
       case 'liTaille': m.lignes[+t.dataset.id].taille = val; libreEtat(m, +t.dataset.id); break;
@@ -1078,6 +1144,11 @@
       case 'hpPhoto': if (t.files && t.files[0]) { photoReduite(t.files[0]).then(u => { st.hp.photos.push(u); rendre(); }).catch(e => { st.hp.err = e.message; rendre(); }); } break;
     }
   }
+  // Échap ferme la fenêtre ouverte, où que soit le focus, sauf pendant un envoi (comme commandes.js ; écouté une fois, sur le
+  // document) (05/12/2026, audit complet, part 7, A1).
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && st.mo && !st.mo.busy && st.el && document.body.contains(st.el)) { st.mo = null; rendre(); }
+  });
   /** Le lecteur de codes-barres tape le code puis Entrée : chaque Entrée ajoute un colis. */
   function touche(ev) {
     if (ev.key === 'Enter' && ev.target && ev.target.id === 'ach-ao-mots') { ev.preventDefault(); const b = st.el.querySelector('[data-act="ao-preparer"]'); if (b && !b.disabled) { b.click(); } return; }

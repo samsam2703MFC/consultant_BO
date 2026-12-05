@@ -699,6 +699,30 @@ $hd = achDocDemande(['id' => 366, 'created_at' => '2026-12-04 08:00:00', 'beginn
     'materials' => [['id_material' => 1, 'material_name' => 'Beurre', 'qty_to_order' => 3]]], [], ['nom' => 'Magasin test'])['html'] ?? '';
 verifie('B14 : la tuile « Ventes prévues » : 120 %', str_contains($txt($hd), 'Ventes prévues 120 %') || str_contains($txt($hd), "Ventes prévues 120\u{00A0}%"), $txt($hd));
 
+// Le code du dashboard (achats.js, dashboard.js), lu comme source.
+$js = (string) file_get_contents($racine . '/panel/public/dashboard/achats.js');
+$dj = (string) file_get_contents($racine . '/panel/public/dashboard/dashboard.js');
+$css = (string) file_get_contents($racine . '/panel/public/dashboard/achats.css');
+$dcss = (string) file_get_contents($racine . '/panel/public/dashboard/dashboard.css');
+verifie('B2 : Reçues ne titre plus « Valeur reçue HT » ; reçue ou estimée, c’est dit', !str_contains($js, 'Valeur reçue HT') && str_contains($js, "'reçue' : 'estimée'"));
+verifie('B4 : livré, colis et compté se mettent à jour sans redessiner la vue', preg_match('/case \'livre\':[^\n]*rendreEnPlace\(\)/', $js) === 1 && preg_match('/case \'colis\':[^\n]*rendreEnPlace\(\)/', $js) === 1
+    && preg_match('/case \'compte\':[^\n]*rendreEnPlace\(\)/', $js) === 1);
+verifie('B5 : la TVA et le nom du fournisseur libre ne redessinent plus la vue à la première lettre', preg_match('/k === \'tva\' \|\| k === \'nom\'\)\) \{ rendre\(\)/', $js) === 0 && str_contains($js, 'nfBoutons('));
+verifie('B7 : « Remettre à zéro » de l’inventaire prend les lignes affichées (invLignes)', preg_match('/st\.D\.stock\.lignes\.filter\(l => l\.cat === st\.inv\.cat\)/', $js) === 0);
+verifie('B10 : jours et ventes ramenés dans leurs bornes à chaque changement', !str_contains($js, "change && +val >= 1") && !str_contains($js, "change && +val > 0"));
+verifie('B11 : « Enregistrer » le minimum vide : refusé', str_contains($js, "case 'minimum-ok': if (String(m.v).trim() === '')"));
+verifie('B13 : les états du fournisseur en français (NEW, FINALIZED, CANCELLED)', preg_match('/const PREP = \{[^}]*FINALIZED: \'Finalisée\'[^}]*CANCELLED: \'Annulée\'/', $js) === 1 && preg_match('/const PREP = \{[^}]*NEW: \'Nouvelle\'/', $js) === 1);
+verifie('B15 : « Commander » depuis une demande reprend sa période, son début et ses ventes', preg_match('/case \'dem-commander\':[^\n]*jours:[^\n]*ventes:/', $js) === 1);
+verifie('A1 : Échap ferme la fenêtre', str_contains($js, "ev.key === 'Escape' && st.mo"));
+verifie('D2 : plus de bleu (#1f5f8b) pour « en trop »', !str_contains($css, '#1f5f8b'));
+verifie('D3 : plus de ✓ en texte dans Achats', !str_contains($js, '✓'));
+verifie('B8 : la recherche par SKU : contient, pas « commence par »', str_contains($dj, 'rcNorm(m.sku).includes(q)') && !str_contains($dj, 'String(m.sku).startsWith(q)'));
+verifie('B16 : la valeur de la ligne au centime', preg_match('/<b>\$\{fU\(q \* m\.prix\)\}<\/b>/', $dj) === 1);
+$i = strpos($dj, 'const rcNorm = '); $j = $i === false ? false : strpos($dj, 'Démarrage de la caméra', $i);
+$bloc = $i !== false && $j !== false ? (string) preg_replace('#^\s*//.*$#m', '', substr($dj, $i, $j - $i)) : '';
+verifie('D3 : les glyphes des réclamations (✓ ✕ ＋ ⌨) remplacés par des icônes', $bloc !== '' && preg_match('/[✓✕＋⌨]/u', $bloc) === 0);
+verifie('D4 à D7 : les réclamations aux couleurs du design system (plus de bleu ni de marron en dur)', !preg_match('/\.rc-[a-z-]+[^{]*\{[^}]*(#0b4a7a|#e3eef8|#7a4a12|#24502f|#eef4fa|#fbe6d4|#8a3d0b)/', $dcss));
+
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);
