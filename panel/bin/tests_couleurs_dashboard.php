@@ -32,7 +32,11 @@ function verifie(string $nom, bool $cond, string $detail = ''): void
 const PAGES_FAITES = [
     // Lot 1, 05/12/2026 : les pages sans presque jeton.
     'Produits', 'Concurrence', 'Fidélité', 'Promotions', 'Frais (Trésorerie)', 'Primes (Mon équipe)', 'Temps morts',
+    // Lot 2, 05/12/2026 : peu de presque jetons ; ceux à ΔE > 2 attendent Sam (planche-lot2.png).
+    'Assistant IA', 'commun', 'Semaine, Mois, Année', 'Réclamations (Achats)',
 ];
+/** La raison des presque jetons laissés pour Sam. */
+const CCD_SAM = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : montré à Sam sur planche-lot2.png, en attente de sa réponse';
 
 /** Les valeurs gardées exprès, par page : la valeur (hex en capitales, ou rgba(r, g, b, a)) → sa raison. */
 const PERMISES = [
@@ -48,6 +52,49 @@ const PERMISES = [
     'Primes (Mon équipe)' => [
         'rgba(34, 34, 34, 0.13)' => 'les points des primes : le gris des filets du système (34, 34, 34, celui de --row-line et --pill-line) à une autre opacité ; à --pill-line (0.14) le rendu changerait',
         'rgba(34, 34, 34, 0.28)' => 'un point de prime perdu ou en route : le même gris des filets, plus appuyé',
+    ],
+    'Assistant IA' => [
+        '#E39A1F' => 'la jauge du budget IA presque vide et l’ombre d’un agent « pas content » : ' . CCD_SAM . ' (--lev-xp, ΔE 3,5, un jeton d’identification)',
+        '#2E9E55' => 'l’ombre sous les pieds d’un agent très content : la couleur de l’humeur, une identification sans jeton',
+        '#86C596' => 'l’ombre d’un agent content : la couleur de l’humeur',
+        '#D93A2B' => 'l’ombre d’un agent pas content du tout : la couleur de l’humeur',
+        '#CFC9C0' => 'l’ombre d’un agent à l’humeur du réseau : le gris de l’humeur',
+    ],
+    'commun' => [
+        '#FDF6E3' => 'le fond de la valeur du magasin ouverte : ' . CCD_SAM . ' (--prize-soft, ΔE 4,6)',
+        '#B8901F' => 'l’or du tracé de la valeur du magasin, sans jeton (ΔE 10 de --prize)',
+        '#8A8178' => 'la loupe de la recherche du rail : un gris sans jeton (ΔE 5,7 du plus proche) ; le ramener au gris du système se verrait',
+        '#2B2B2B' => 'le texte de la recherche du rail : un gris sans jeton (ΔE 5,8 de --ink)',
+        '#C9A99C' => 'la bordure du champ de recherche au focus, sans jeton',
+        '#A29A90' => 'l’aide du champ de recherche du rail, un gris sans jeton (ΔE 7)',
+        '#9A9188' => 'le texte secondaire de la recherche du rail, un gris sans jeton (ΔE 9,9)',
+        '#6D655D' => 'le mot trouvé dans la recherche du rail, un gris sans jeton (ΔE 5,4)',
+        '#F2C9A0' => 'l’abricot de l’entrée Assistant IA du rail : une identification, sans jeton',
+        '#EDBA88' => 'l’abricot de l’entrée Assistant IA du rail, survolée ou ouverte',
+    ],
+    'Semaine, Mois, Année' => [
+        '#FDF6E3' => 'le fond d’une tuile « or » : ' . CCD_SAM . ' (--prize-soft, ΔE 4,6)',
+        '#E8EEF8' => 'le fond de la priorité « info » d’un message : ' . CCD_SAM . ' (--chart-goal-soft, ΔE 3, un jeton d’identification)',
+        'rgba(192, 24, 43, 0.1)' => 'le fond d’un levier « mauvais », presque --stop en transparence : ' . CCD_SAM . ' (ΔE 2,3 posé sur blanc)',
+        '#F0F7F2' => 'le fond vert pâle d’une tuile atteinte, sans jeton (proche de --table-head par la clarté, d’une autre teinte)',
+        '#E5B6BC' => 'le bout rose du dégradé de la jauge d’un message, sans jeton',
+        '#BFDCC6' => 'le bout vert du dégradé de la jauge d’un message, sans jeton',
+        '#1F4E8C' => 'le bleu de l’information (priorité « info », une annotation) : un des bleus que la NOTE compte avec ceux des canaux ; sans jeton, il suit la décision du bleu (--canal-web) au lot Opérationnel',
+        '#FBEFF0' => 'le fond rose pâle d’une baisse, sans jeton (d’une autre teinte que --stop-soft)',
+        '#E6C65A' => 'la bordure or d’une tuile « or », sans jeton',
+        '#B45309' => 'l’orange d’un levier à surveiller, sans jeton',
+        '#8D857C' => 'le gris d’un point d’évolution des leviers, sans jeton (ΔE 7 de --muted)',
+    ],
+    'Réclamations (Achats)' => [
+        '#2A2622' => 'le fond d’une photo, d’une vignette : ' . CCD_SAM . ' (--ink, ΔE 4,1)',
+        '#111111' => 'le texte des boutons sur l’image de la caméra : ' . CCD_SAM . ' (--ink, ΔE 3,5)',
+        '#8A8580' => 'le fond d’une photo en attente, sans jeton',
+        'rgba(0, 0, 0, 0.6)' => 'le noir posé sur une photo ou sur l’image de la caméra (bouton, ombre du texte) : hors du papier du système ; Sam : les textes sur photo gardent leur ombre',
+        'rgba(0, 0, 0, 0.45)' => 'le bouton posé sur l’image de la caméra : hors du papier du système',
+        'rgba(0, 0, 0, 0.7)' => 'l’ombre du message sur l’image de la caméra : gardée (Sam)',
+        '#FF3B4A' => 'le repère rouge du viseur de la caméra, sans jeton',
+        '#3ECF6A' => 'le viseur de la caméra quand l’étiquette est lue, sans jeton',
+        '#FFD54A' => 'le bouton allumé sur l’image de la caméra (la lampe), sans jeton',
     ],
 ];
 

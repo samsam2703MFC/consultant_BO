@@ -8,7 +8,20 @@ l'ombre du segmenté à `--shadow-seg` ; les jetons neufs dans `global.css` et `
 11 identiques à l'octet ; sous les deux fenêtres seul le voile change (voile remis à l'ancienne valeur : identiques à
 l'octet). Laissés exprès, notés dans le garde-fou `panel/bin/tests_couleurs_dashboard.php` (`PERMISES`) : les bleus et
 le chiffre des canaux de Promotions (avec `--canal-web`, au lot Opérationnel), `--fd-bingo`, deux gris des points des
-primes. `releve.json` reste l'état de l'étude (avant les lots).
+primes. **Lot 2** (Assistant IA, commun, Semaine / Mois / Année, Réclamations) : 63 valeurs, lignes 32 à 4221 — 27
+égales à un jeton (2 replis retirés), 26 teintes du §3 (dont `#6f1622` → `--accent-hover`, le voile de l'assistant →
+`--veil`), 5 b à ΔE ≤ 2 (bordure et ligne trouvée de la recherche du rail → `--line`, `--total-line` ; le gris d'un
+pas à venir et le milieu de la jauge d'un message → `--chip`, le rôle de piste, ΔE 1,2 ; l'ombre d'un agent neutre →
+`--faint`), le noir des jours du calendrier → l'encre (ΔE ≤ 0,7), deux ombres à `--shadow-seg`, l'étiquette d'un agent
+à `--shadow-float`. Preuve (`capturer-lots.cjs 2`, `comparaison-lot2.json`) : 10 écrans ; ne changent que la recherche
+du rail (5 / 255 au plus), l'ombre et l'étiquette des agents, le rythme de l'Année (3 à 6 / 255). **Pour Sam,
+`planche-lot2.png`** : 10 valeurs à ΔE > 2 laissées en dur (9 b et une transparence presque `--stop`) : `#E39A1F` ×2
+→ `--lev-xp` (3,5, un jeton d'identification), `#fdf6e3` ×2 → `--prize-soft` (4,6), `#e8eef8` → `--chart-goal-soft`
+(3), `#2a2622` ×2 → `--ink` (4,1), `#111` ×2 → `--ink` (3,5), `rgba(192,24,43,.1)` → `--stop` à 10 % (2,3). Les d de
+ces pages (humeurs, abricot du rail, gris de la recherche, couleurs de la caméra) et le noir posé sur une photo restent,
+notés dans `PERMISES`. **Reste** : la réponse de Sam sur la planche du lot 2 ; les lots 3 (Tâches et contrôles,
+Production, Revue du soir), 4 (Opérationnel, avec `--canal-web`) et 5 (le téléphone) ; les autres `.fi-voile`.
+`releve.json` reste l'état de l'étude (avant les lots).
 
 **Décision de Sam du 05/12/2026 devant la planche : « ok vas-y, je te confie ».** Les quatre recommandations sont prises :
 le voile du design system (`--veil`) ; tous les b au jeton, montrés lot par lot ; un seul bleu des canaux

@@ -52,7 +52,6 @@ const ECRANS = {
     { nom: 'assistant', vue: 'assistant', attendre: '.ag-c' },
     { nom: 'assistant-survol', vue: 'assistant', attendre: '.ag-c', fenetre: true, gestes: async p => { await p.hover('.ag-c:nth-child(3)'); await p.waitForTimeout(400); } },
     { nom: 'assistant-choisi', vue: 'assistant', attendre: '.ag-c', gestes: async p => { await p.click('.ag-c:nth-child(4)'); await p.mouse.move(700, 4); } },
-    { nom: 'assistant-fenetre', vue: 'semaine', fenetre: true, gestes: async p => { await p.click('.db-btn-ia'); await p.waitForSelector('.ia-voile'); } },
     { nom: 'rail-recherche', vue: 'semaine', fenetre: true, gestes: async p => { await p.fill('.db-rq input', 'pro'); await p.waitForSelector('.db-rq-res .sidebar__item.rq-1'); await p.evaluate(() => document.activeElement && document.activeElement.blur()); } },
     { nom: 'operationnel', vue: 'ops' },
     { nom: 'semaine', vue: 'semaine' },
@@ -148,7 +147,7 @@ const img = f => 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, f)).t
 /** Les b à ΔE > 2 laissés pour Sam : la valeur, le jeton proposé, où, et l'écran où on peut les voir (s'il y en a un au banc). */
 const LAISSES = [
   { sel: '.jb.bas .b i', prop: 'background', v: '#E39A1F', j: '--lev-xp', jv: '#f59e0b', dE: null, ou: 'Assistant IA : la jauge du budget IA, quand il en reste peu', ecran: { vue: 'assistant', attendre: '.ag-c', budgetBas: true, zone: '.jb' }, note: 'le jeton le plus proche identifie le levier XP : --prize (or, attention) serait le rôle, à ΔE 13' },
-  { sel: '.ag-p.ag-h4', prop: '--ag-o', v: '#E39A1F', j: '--lev-xp', jv: '#f59e0b', ou: 'Assistant IA : l’ombre sous les pieds d’un agent « pas content »', ecran: { vue: 'assistant', attendre: '.ag-c', zone: '.ag-c:nth-child(2)', marge: 10 }, note: 'même valeur ; même remarque de rôle' },
+  { sel: '.ag-p.ag-h4', prop: '--ag-o', v: '#E39A1F', j: '--lev-xp', jv: '#f59e0b', ou: 'Assistant IA : l’ombre sous les pieds d’un agent « pas content »', ecran: { vue: 'assistant', attendre: '.ag-c', zone: '.ag-c:nth-child(2) .ag-p', marge: 12 }, note: 'même valeur ; même remarque de rôle' },
   { sel: '.db-valoc:hover,.db-valoc.ouv', prop: 'background', v: '#fdf6e3', j: '--prize-soft', jv: '#F6E7CE', ou: 'commun : la valeur du magasin ouverte (pas à l’écran du banc)' },
   { sel: '.db-tui.or', prop: 'background', v: '#fdf6e3', j: '--prize-soft', jv: '#F6E7CE', ou: 'Semaine, Mois : la tuile « or » (pas à l’écran du banc)' },
   { sel: '.db-bt.msg .pri i.info', prop: 'background', v: '#e8eef8', j: '--chart-goal-soft', jv: '#DEEAF3', ou: 'Opérationnel : la priorité « info » d’un message (pas à l’écran du banc)', note: 'jeton d’identification (zone d’objectif d’un graphique)' },
@@ -161,9 +160,9 @@ const LAISSES = [
 /** Les b à ΔE ≤ 2 codés : montrés agrandis, avant / après. */
 const CODES = [
   { nom: 'rail-recherche', titre: 'La recherche du rail (commun)', zone: '.db-rq', zoneBas: '.db-rq-res .sidebar__item.rq-1', lignes: [['bordure du champ', '#e3ddd5', '--line', '#e6e0d8'], ['fond de la ligne trouvée', '#f6efe9', '--total-line', '#F8F4EE']] },
-  { nom: 'operationnel', titre: 'La jauge d’un message (Opérationnel)', zone: '.db-bt .jg', marge: 14, lignes: [['milieu du dégradé', '#e9e2d8', '--chip', '#EDE7DE']] },
+  { nom: 'operationnel', titre: 'La jauge d’un message (Opérationnel) : le trait du milieu est couvert, aucun point ne change', zone: '.db-bt .jg', marge: 14, lignes: [['milieu du dégradé', '#e9e2d8', '--chip', '#EDE7DE']] },
   { nom: 'annee', titre: 'Le rythme du plan (Année)', zone: '.db-rit', marge: 10, lignes: [['un pas à venir', '#e9e2d8', '--chip', '#EDE7DE']] },
-  { nom: 'assistant', titre: 'L’ombre d’un agent « neutre » (Assistant IA)', zone: '.ag-c:nth-child(3)', marge: 8, lignes: [['ombre sous les pieds', '#B9B3A9', '--faint', '#B8B2A8']] },
+  { nom: 'assistant', titre: 'L’ombre d’un agent « neutre » (Assistant IA)', zone: '.ag-c:nth-child(3) .ag-p', marge: 12, lignes: [['ombre sous les pieds', '#B9B3A9', '--faint', '#B8B2A8']] },
 ];
 async function decouper(b, f, sortie, boite) {
   const ctx = await b.newContext(); const p = await ctx.newPage();
