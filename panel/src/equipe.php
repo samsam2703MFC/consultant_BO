@@ -675,7 +675,10 @@ function eqpCaDuJour(int $shop, string $j, string $auj, ?float $caisse, ?float $
     if ($j < $auj) { return $caisse !== null ? [round($caisse, 2), 'reel'] : [null, null]; }
     if ($j > $auj) { return [null, null]; }
     $c = function_exists('setting') ? setting('exJour:' . $j, null) : null;
-    if (is_array($c) && is_array($c['r'] ?? null) && time() - (int) ($c['le'] ?? 0) <= 3600) {
+    // La date d'un Résultat relu identique est dans sa ligne `le:` (shared/src/cache_date.php).
+    $le = is_array($c) ? (int) ($c['le'] ?? 0) : 0;
+    if ($le > 0 && function_exists('cacheDate')) { $le = cacheDate('exJour:' . $j, $le); }
+    if (is_array($c) && is_array($c['r'] ?? null) && time() - $le <= 3600) {
         foreach ((array) ($c['r']['magasins'] ?? []) as $m) {
             if (is_array($m) && (int) ($m['shopId'] ?? 0) === $shop && is_numeric($m['projection'] ?? null) && (float) $m['projection'] > 0) {
                 return [round(max((float) $m['projection'], (float) ($caisse ?? 0)), 2), 'projection'];

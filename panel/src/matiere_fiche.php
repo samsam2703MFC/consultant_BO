@@ -20,6 +20,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../shared/src/cache_date.php';   // cacheDate(), cacheGarder() : un cache relu identique ne se réécrit pas
+
 const MF_HEURES = 24;            // le référentiel des fournisseurs et leurs correspondances (rarement changés ; « Relire » les relit)
 const MF_SEC_PRIX = 60;          // les prix (matières de chaque magasin, listes de prix) : relus à chaque ouverture passée la minute,
                                  // pour qu'une édition de prix au panel se voie tout de suite (demande du 08/10/2026)
@@ -48,17 +50,17 @@ function mfCache(string $cle, bool $frais, ?int $maxSec = null, ?int &$leLu = nu
     if ($frais) { return null; }
     try { $c = setting($cle); } catch (Throwable $e) { return null; }
     if (!is_array($c) || !isset($c['le'], $c['v']) || !is_array($c['v'])) { return null; }
-    if (time() - (int) $c['le'] >= ($maxSec ?? MF_HEURES * 3600)) { return null; }
-    $leLu = (int) $c['le'];
+    // La date qui vaut : celle de la valeur, ou celle de sa ligne `le:` quand une relecture a rendu la même valeur.
+    $le = cacheDate($cle, (int) $c['le']);
+    if (time() - $le >= ($maxSec ?? MF_HEURES * 3600)) { return null; }
+    $leLu = $le;
     return $c['v'];
 }
 
+/** Garde `$v` sous `$cle`. Relue identique (une liste de prix inchangée, 170 Ko), la valeur ne se réécrit pas : seule sa date part (05/12/2026). */
 function mfGarder(string $cle, array $v): void
 {
-    try {
-        $j = json_encode(['le' => time(), 'v' => $v], JSON_UNESCAPED_UNICODE);
-        if ($j !== false) { Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$cle, $j]); }
-    } catch (Throwable $e) { /* sans cache */ }
+    try { cacheGarder($cle, ['le' => time(), 'v' => $v]); } catch (Throwable $e) { /* sans cache */ }
 }
 
 /** Les magasins actifs du cockpit : id → nom. */
