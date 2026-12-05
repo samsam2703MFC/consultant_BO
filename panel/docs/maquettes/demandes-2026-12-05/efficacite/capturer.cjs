@@ -3,7 +3,7 @@
  * 2026 sans vente et ses frais fixes en résultat, puis ni matière, ni pertes, ni résultat dans le résumé mensuel).
  *   TMPDIR=<dossier> BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 \
  *     ALL_PROXY=http://127.0.0.1:9 php -S 127.0.0.1:9030 panel/docs/maquettes/clients-panel/banc/banc.php &
- *   (le banc doit porter le cas de Halle : le prototype `prototype.diff` l'ajoute à rapports_sim.php, produits_sim.php, banc.php)
+ *   (le banc doit porter le cas de Halle : le prototype `prototype-v2.diff` l'ajoute à rapports_sim.php, produits_sim.php, banc.php)
  *   ETAPE=avant node panel/docs/maquettes/demandes-2026-12-05/efficacite/capturer.cjs   le code d'aujourd'hui (serveur et écran)
  *   ETAPE=apres node …/capturer.cjs   le même banc, avec rapports_tfb.php et rapports.js du prototype appliqués
  *   La planche se refait à chaque étape avec les images présentes. Le script met le cas de Halle (GET /banc/rapports-halle?on=1).
@@ -71,7 +71,7 @@ async function planche(b, r, sortie) {
     largeur: 1166,
     lignes: [[
       { t: 'Aujourd’hui', s: 'le résumé mensuel de TF Buddy tel quel : matière, pertes et résultat à null ; 2025 sans vente ; janvier = frais fixes', f: 'avant.png' },
-      { t: 'Proposé', s: 'matière et pertes calculées mois par mois (ventes par produit, pertes déclarées), le résultat quand tout est connu ; « L’an dernier » masqué', f: 'apres.png' },
+      { t: 'Proposé (choix de Sam du 05/12)', s: 'matière et pertes calculées mois par mois (ventes par produit, pertes déclarées) ; le résultat reste celui de TF Buddy ; « L’an dernier » masqué', f: 'apres.png' },
     ]],
   }, 'planche.png');
   console.log(err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page');
