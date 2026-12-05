@@ -142,15 +142,23 @@ $cat = (string) file_get_contents(__DIR__ . '/../public/formation/catalogue/cata
 $dash = (string) file_get_contents(__DIR__ . '/../../panel/public/dashboard/formation.js');
 $bloc = static function (string $js, string $debut): string { $a = strpos($js, $debut); $b = strpos($js, "\n  ];", (int) $a); return $a === false || $b === false ? '' : substr($js, $a, $b - $a); };
 $lire = static function (string $bloc): array {
-    preg_match_all("/\\{ cle: '(\\w+)', couleur: '(#[0-9A-Fa-f]{6})', encre: '(#[0-9A-Fa-f]{6})'/", $bloc, $m, PREG_SET_ORDER);
+    preg_match_all("/\\{ cle: '([\\w-]+)', couleur: '(#[0-9A-Fa-f]{6})', encre: '(#[0-9A-Fa-f]{6})'/", $bloc, $m, PREG_SET_ORDER);
     return array_map(static fn ($x) => [$x[1], strtoupper($x[2]), strtoupper($x[3])], $m);
 };
 $duCat = $lire($bloc($cat, 'var MANUELS = [')); $duDash = $lire($bloc($dash, 'const MANUELS = ['));
-verifie('le catalogue a ses manuels', count($duCat) >= 6, (string) count($duCat));
+verifie('le catalogue a ses manuels', count($duCat) >= 7, (string) count($duCat));
 verifie('le dashboard en dessine autant, mêmes clés, mêmes couleurs, même ordre', $duDash === $duCat, json_encode([$duCat, $duDash]));
 foreach ($duCat as [$cle]) {
     preg_match("/cle: '$cle'[^\\n]*?titre: \\{ fr: '([^']+)'/s", $bloc($cat, 'var MANUELS = ['), $t) || preg_match("/cle: '$cle'.*?titre: \\{ fr: '([^']+)'/s", $bloc($cat, 'var MANUELS = ['), $t);
     verifie("« $cle » : le titre du catalogue", isset($t[1]) && str_contains($dash, "cle: '$cle'") && str_contains($bloc($dash, 'const MANUELS = ['), "titre: '" . $t[1] . "'"), $t[1] ?? '?');
+    if (preg_match("/cle: '$cle'[^\\n]*\\bequipe: true/", $bloc($cat, 'var MANUELS = [')) === 1) {
+        // Un manuel sans illustration de la marque (L'équipe IA) : quatre portraits d'agents, comme sa couverture au catalogue.
+        preg_match("/cle: '$cle'.*?robots: \\[([^\\]]*)\\]/s", $bloc($dash, 'const MANUELS = ['), $r);
+        preg_match_all("/'([\\w-]+)'/", $r[1] ?? '', $rob);
+        $manque = array_values(array_filter($rob[1], static fn (string $f): bool => !is_file(__DIR__ . '/../../trooper/public/trooper/metiers/trooper_M04-direction_' . $f . '.svg')));
+        verifie("« $cle » : quatre portraits d’agents, et les fichiers existent", count($rob[1]) === 4 && $manque === [] && str_contains($dash, "const ROBOTS = '/trooper/metiers/trooper_M04-direction_';"), json_encode($manque ?: $rob[1]));
+        continue;
+    }
     preg_match("/\\b$cle: '\\.\\.\\/\\.\\.\\/([^']+)'/", $cat, $i);
     verifie("« $cle » : l’illustration du catalogue, et le fichier existe", isset($i[1]) && str_contains($dash, "illu: '../" . $i[1] . "'")
         && (is_file(__DIR__ . '/../../panel/public/' . $i[1]) || is_file(__DIR__ . '/../../shared/public/' . $i[1]) || is_file(__DIR__ . '/../../consultant/public/' . $i[1]) || is_file(__DIR__ . '/../public/' . $i[1])), $i[1] ?? '?');

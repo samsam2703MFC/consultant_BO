@@ -17,7 +17,7 @@
  *
  * v3 (05/12/2026, Sam : « rajouter dans un onglet ou une icône qui donne les manuels à feuilleter » ; maquette
  * panel/docs/maquettes/formation-manuels/, B validée) : deux onglets de page — « Formation » (l'accueil et le dossier,
- * comme avant) et « MANUELS À FEUILLETER » : les six manuels du catalogue (formation/public/formation/catalogue/), leur
+ * comme avant) et « MANUELS À FEUILLETER » : les manuels du catalogue (formation/public/formation/catalogue/), leur
  * couverture ; « Feuilleter » ouvre le manuel page par page, « PDF » sa version à imprimer, dans un autre onglet du
  * navigateur. Rien n'est lu pour les dessiner. Une formation ouverte n'a pas d'onglets (elle a son retour).
  *
@@ -80,7 +80,7 @@
   const ICO_LIVRE = svg('M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z');
 
   /* --- les onglets de page et les manuels à feuilleter (v3, 05/12/2026) ---------------------------------------------
-   * Les six manuels sont ceux du catalogue : mêmes clés (#/m/<cle>), titres, couleurs de couverture et illustrations de
+   * Les manuels sont ceux du catalogue : mêmes clés (#/m/<cle>), titres, couleurs de couverture et illustrations de
    * la marque que MANUELS et ILLUS de formation/public/formation/catalogue/catalogue.js (panel/bin/tests_formation_manuels.php
    * le vérifie : un manuel ajouté au catalogue s'ajoute ici). Pas de tranche sombre au bord de la couverture : pas de
    * bande sur le bord d'une vignette (docs/DESIGN_SYSTEM.md §2). */
@@ -92,7 +92,12 @@
     { cle: 'reseau', couleur: '#F2C9A0', encre: '#222222', titre: 'Manuel du réseau', sous: 'Le classeur : les domaines et les postes', illu: '../assets/img/newsletter/cake.png' },
     { cle: 'preouverture', couleur: '#EAE4DC', encre: '#222222', titre: 'Pré-ouverture', sous: 'Le compte à rebours : de J-90 à l’ouverture', illu: '../tablette/img/p/rolls.png' },
     { cle: 'fiches', couleur: '#F5EFE4', encre: '#8D1D2C', titre: 'Fiches techniques', sous: 'Les recettes : une fiche par produit', illu: '../tablette/img/p/sandwiches.png' },
+    // L'équipe IA (05/12/2026) : pas d'illustration de la marque, quatre portraits d'agents comme sur sa couverture au
+    // catalogue (robotsIa : un agent sur trois de la rangée, aux humeurs 2, 1, 2, 3), lus là où le dashboard lit ses agents.
+    { cle: 'equipe-ia', couleur: '#F2C9A0', encre: '#8D1D2C', titre: 'L’équipe IA', sous: 'Qui fait quoi : ce que chaque agent mesure, propose et fait',
+      robots: ['MET-23_controle-qualite_H2-content', 'MET-24_recruteur_H1-tres-content', 'MET-25_directeur-financier_H2-content', 'MET-30_acheteur_H3-neutre'] },
   ];
+  const ROBOTS = '/trooper/metiers/trooper_M04-direction_';
   function onglets() {
     const o = (k, l) => `<button type="button" class="page-tabs__tab${st.onglet === k ? ' is-on' : ''}" data-fs-onglet="${k}"${st.onglet === k ? ' aria-current="page"' : ''}>${l}</button>`;
     return `<nav class="page-tabs fs-tabs" aria-label="Formations et suivi">${o('formation', 'Formation')}${o('manuels', ICO_LIVRE + 'Manuels à feuilleter')}</nav>`;
@@ -101,7 +106,8 @@
     return `<div class="fs-man">${MANUELS.map(m => {
       const lien = CATALOGUE + '#/m/' + m.cle;
       return `<div class="fs-man-m"><a class="fs-man-c" href="${lien}" target="_blank" rel="noopener" style="background:${m.couleur};color:${m.encre}" aria-label="Feuilleter : ${esc(m.titre)}">
-          <span class="n">Manuel</span><span class="ill" aria-hidden="true" style="-webkit-mask-image:url(${m.illu});mask-image:url(${m.illu})"></span>
+          <span class="n">Manuel</span>${m.robots ? `<span class="rob" aria-hidden="true">${m.robots.map(r => `<img src="${ROBOTS}${r}.svg" alt="">`).join('')}</span>`
+            : `<span class="ill" aria-hidden="true" style="-webkit-mask-image:url(${m.illu});mask-image:url(${m.illu})"></span>`}
           <span class="bas"><span class="t">${esc(m.titre)}</span><span class="s">${esc(m.sous)}</span></span></a>
         <div class="fs-man-a"><a class="db-btn p" href="${lien}" target="_blank" rel="noopener">Feuilleter</a><a class="db-btn" href="${lien}/imprimer" target="_blank" rel="noopener" title="Imprimer ou enregistrer en PDF">PDF</a></div></div>`;
     }).join('')}</div>`;

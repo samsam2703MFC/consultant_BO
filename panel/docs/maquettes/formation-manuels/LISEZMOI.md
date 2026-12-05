@@ -42,15 +42,19 @@ Ce qui est fait pour ce jour-là, et qui ne change rien tant que l'accès est ou
 ## Code
 
 - `panel/public/dashboard/formation.js` (v3) et `formation.css` : les deux onglets de page (`.page-tabs`, §7.7) et la
-  grille des six couvertures (`MANUELS` : mêmes clés, titres, couleurs et illustrations que le catalogue). « Feuilleter »
+  grille des couvertures (`MANUELS` : mêmes clés, titres, couleurs et illustrations que le catalogue). « Feuilleter »
   et la couverture ouvrent `../formation/catalogue/#/m/<cle>`, « PDF » `…/imprimer`, dans un autre onglet du navigateur.
   Une formation ouverte n'a pas d'onglets. Au téléphone : deux colonnes.
+- **Sept couvertures, pas six** : pendant ce travail, le catalogue a reçu « L'équipe IA » (05/12/2026). L'onglet la
+  dessine aussi, après les six de la maquette : quatre portraits d'agents à la place de l'illustration de la marque,
+  comme sa couverture au catalogue (`robots`, lus dans `/trooper/metiers/`, là où le dashboard lit ses agents). Sept
+  sur une rangée à l'ordinateur (quatre par rangée sous 1380 px de large).
 - `panel/public/dashboard/dashboard.js` : `?fo=manuels` (`S.fcOng`), et « Manuels à feuilleter » dans la case « Aller à une
   page… » (`RQ_ONGLETS`).
 - Tests : `php formation/bin/tests_manuels_magasin.php` (la garde, la vue du magasin, et le dashboard qui dessine les
   manuels du catalogue : un manuel ajouté au catalogue sans l'être au dashboard fait échouer le test).
 - Au navigateur, sur le vrai code (fausse API des vidéos) : `node panel/docs/maquettes/formation-manuels/capturer.cjs code`
-  — 30 vérifications, `code-formation.png`, `code-manuels.png`, `code-telephone.png`.
+  — 31 vérifications, `code-formation.png`, `code-manuels.png`, `code-telephone.png`.
 - Pas vérifié : le feuilletage avec une vraie session de magasin (pas de serveur joignable d'ici, et l'accès en ligne est
   ouvert). La vidéo d'instruction de l'accueil (`22-01-accueil`) montre la page sans onglets : à retourner.
 

@@ -3,7 +3,8 @@
  * (panel/tools/videos/mock.js, « Magasin démo », données FICTIVES) ; rien ne s'écrit. AVANT : la page telle qu'elle est.
  * APRÈS : la même page, la proposition posée dans le DOM par ce script (le code du dashboard n'est pas touché).
  *   A  une icône : un bouton « Manuels à feuilleter » dans la barre du haut, qui ouvre le catalogue des manuels ;
- *   B  un onglet : « Formation » · « Manuels à feuilleter » ; l'onglet montre les six couvertures.
+ *   B  un onglet : « Formation » · « Manuels à feuilleter » ; l'onglet montre les six couvertures (sept dans le code :
+ *      « L'équipe IA » est entrée au catalogue après la maquette).
  * Refaire (depuis la racine du dépôt) :
  *   php shared/bin/assembler_public.php /tmp/site-maquette && php -S 127.0.0.1:8099 -t /tmp/site-maquette &
  *   node panel/docs/maquettes/formation-manuels/capturer.cjs
@@ -96,6 +97,11 @@ async function planche(b) {
   await p.screenshot({ path: path.join(OUT, 'planche.png'), fullPage: true }); console.log('✓ planche.png'); await ctx.close();
 }
 
+/* Le septième manuel (« L'équipe IA », ajouté au catalogue le 05/12/2026, après la maquette) : pas d'illustration de la
+ * marque, quatre portraits d'agents. Les maquettes d'avant gardent leurs six couvertures ; le code en dessine sept. */
+const ROBOTS = ['MET-23_controle-qualite_H2-content', 'MET-24_recruteur_H1-tres-content', 'MET-25_directeur-financier_H2-content', 'MET-30_acheteur_H3-neutre'];
+const DU_CODE = [...MANUELS, ['equipe-ia', '#F2C9A0', '#8D1D2C', 'L’équipe IA', 'Qui fait quoi : ce que chaque agent mesure, propose et fait', null]];
+
 /** Le code : le vrai onglet, cliqué ; chaque geste vérifié. */
 async function code(b) {
   const ok = (c, m) => { if (!c) { throw new Error('KO : ' + m); } console.log('  ok', m); };
@@ -124,15 +130,18 @@ async function code(b) {
   ok(adresse(p).get('fo') === 'manuels', 'l’adresse garde ?fo=manuels');
   ok(!await p.$('.fs-acc-h') && !await p.$('.sf-in'), 'l’onglet ne montre que les manuels');
   const M = await p.$$eval('.fs-man-m', X => X.map(x => {
-    const c = x.querySelector('.fs-man-c'), r = c.getBoundingClientRect(), s = getComputedStyle(x.querySelector('.ill'));
-    return { titre: x.querySelector('.t').innerText, couv: c.href, cible: c.target, h: Math.round(r.height), l: Math.round(r.width), ill: s.maskImage || s.webkitMaskImage,
+    const c = x.querySelector('.fs-man-c'), r = c.getBoundingClientRect(), i = x.querySelector('.ill'), s = i ? getComputedStyle(i) : {};
+    return { titre: x.querySelector('.t').innerText, couv: c.href, cible: c.target, h: Math.round(r.height), l: Math.round(r.width), ill: s.maskImage || s.webkitMaskImage || '',
+      rob: [...x.querySelectorAll('.rob img')].map(g => { const q = g.getBoundingClientRect(); return [g.getAttribute('src'), g.complete && g.naturalWidth > 0, q.left >= r.left && q.right <= r.right && q.top >= r.top && q.bottom <= r.bottom]; }),
       liens: [...x.querySelectorAll('.fs-man-a a')].map(a => [a.innerText.trim(), a.href, a.target, a.rel]) };
   }));
-  ok(M.length === 6 && M.map(m => m.titre).join(' | ') === MANUELS.map(m => m[3]).join(' | '), 'six couvertures, dans l’ordre du catalogue : ' + M.map(m => m.titre).join(', '));
-  ok(M.every((m, i) => m.couv === BASE + '/formation/catalogue/#/m/' + MANUELS[i][0] && m.cible === '_blank'), 'chaque couverture mène au feuilletage de son manuel, dans un autre onglet');
+  ok(M.length === 7 && M.map(m => m.titre).join(' | ') === DU_CODE.map(m => m[3]).join(' | '), 'sept couvertures, dans l’ordre du catalogue : ' + M.map(m => m.titre).join(', '));
+  ok(M.every((m, i) => m.couv === BASE + '/formation/catalogue/#/m/' + DU_CODE[i][0] && m.cible === '_blank'), 'chaque couverture mène au feuilletage de son manuel, dans un autre onglet');
   ok(M.every(m => m.liens.length === 2 && m.liens[0][0] === 'Feuilleter' && m.liens[0][1] === m.couv && m.liens[1][0] === 'PDF' && m.liens[1][1] === m.couv + '/imprimer'
     && m.liens.every(l => l[2] === '_blank' && l[3] === 'noopener')), '« Feuilleter » et « PDF » sous chacune');
-  ok(new Set(M.map(m => m.h)).size === 1 && new Set(M.map(m => m.l)).size === 1, 'six couvertures de la même taille (' + M[0].l + ' × ' + M[0].h + ')');
+  ok(new Set(M.map(m => m.h)).size === 1 && new Set(M.map(m => m.l)).size === 1, 'sept couvertures de la même taille (' + M[0].l + ' × ' + M[0].h + ')');
+  ok(JSON.stringify(M[6].rob.map(r => r[0])) === JSON.stringify(ROBOTS.map(r => '/trooper/metiers/trooper_M04-direction_' + r + '.svg')) && M[6].rob.every(r => r[1] && r[2]) && !M[6].ill,
+    '« L’équipe IA » : quatre portraits d’agents, servis, dans la couverture');
   for (const [i, m] of MANUELS.entries()) { const r = await p.request.get(BASE + '/' + m[5]); ok(r.ok() && M[i].ill.includes(m[5]), 'l’illustration de « ' + m[3] + ' » est servie'); }
   ok((await p.request.get(BASE + '/formation/catalogue/')).ok(), 'le catalogue des manuels est servi à côté du dashboard');
   ok(await tient(p), 'rien ne déborde en largeur');
@@ -144,7 +153,7 @@ async function code(b) {
   sansErreur(err); await p.context().close();
 
   ({ p, err } = await ouvrir('&fo=manuels'));
-  ok((await onglets(p))[1][1] && (await p.$$('.fs-man-m')).length === 6, '?fo=manuels ouvre l’onglet (une page rechargée, un lien)');
+  ok((await onglets(p))[1][1] && (await p.$$('.fs-man-m')).length === 7, '?fo=manuels ouvre l’onglet (une page rechargée, un lien)');
   // La case « Aller à une page… » du rail trouve l'onglet, depuis une autre page.
   await p.click('#db-rail .sidebar__item[data-vue=ops]'); await p.waitForTimeout(800);
   ok(!adresse(p).has('fo'), 'une autre page : ?fo= quitte l’adresse');
@@ -157,7 +166,7 @@ async function code(b) {
 
   ({ p, err } = await ouvrir('&fo=manuels', { width: 390, height: 844 }));
   const T = await p.$$eval('.fs-man-c', X => X.map(x => Math.round(x.getBoundingClientRect().left)));
-  ok(T.length === 6 && new Set(T).size === 2, 'au téléphone : six couvertures sur deux colonnes');
+  ok(T.length === 7 && new Set(T).size === 2, 'au téléphone : sept couvertures sur deux colonnes');
   ok(await tient(p), 'au téléphone : rien ne déborde en largeur');
   ok(await p.$$eval('.fs-man-a .db-btn', X => X.every(x => x.getBoundingClientRect().height >= 40)), 'au téléphone : des boutons de 40 px au moins');
   sansErreur(err);

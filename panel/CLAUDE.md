@@ -378,7 +378,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
 - **Formations et suivi › Manuels à feuilleter** (`public/dashboard/formation.js` v3, 05/12/2026, Sam : « rajouter dans un
   onglet ou une icône qui donne les manuels à feuilleter » ; maquette `docs/maquettes/formation-manuels`, B validée) : deux
   onglets de page, « Formation » (l'accueil et le dossier, comme avant) et « Manuels à feuilleter » (`?fo=manuels`,
-  `S.fcOng`, dans `RQ_ONGLETS`) : les six couvertures du catalogue des manuels (`formation/public/formation/catalogue/`),
+  `S.fcOng`, dans `RQ_ONGLETS`) : les sept couvertures du catalogue des manuels (`formation/public/formation/catalogue/` ; « L'équipe IA » avec quatre portraits d'agents),
   « Feuilleter » et « PDF » dans un autre onglet du navigateur. Rien n'est lu pour les dessiner ; un manuel ajouté au
   catalogue s'ajoute à `MANUELS` de `formation.js` (`php formation/bin/tests_manuels_magasin.php` le vérifie). Session
   exigée : un magasin lit le catalogue par `ACCES_FRANCHISE_LECTURE` (GET seulement, `shared/src/acces.php`). Gestes au
