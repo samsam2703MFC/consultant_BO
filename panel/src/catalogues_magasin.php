@@ -86,6 +86,9 @@ const CM_CHAMPS_CONDITIONS = ['minDelay', 'depositPct', 'holidayDeadlines', 'pic
 /** Le bon de la boutique, hors de tout catalogue (Marketing v1.26, 29/11/2026) : son titre, ses langues, ses produits ;
  * avec ou sans la description du webshop sous chaque produit (`descriptions`, booléen, Marketing v1.32, 04/12/2026). */
 const CM_CHAMPS_BON = ['title', 'langs', 'products', 'descriptions'];
+/** L'attente des produits du bon (…/bon/produits) : le Marketing les lit dans TF Buddy en 22 à 25 s ; les autres appels
+ *  gardent 25 s (05/12/2026, audit complet, part 8, B4). */
+const CM_DELAI_PRODUITS_BON = 45;
 /** Gamme par gamme (Marketing v1.23, 27/11/2026) : `gammeBlocks`, `gammesOk`, `presentations` passent aussi (le
  * Marketing les valide ; le dashboard ne les envoie pas encore, il les garde en ne les envoyant pas). */
 const CM_CHAMPS_MODIFIER = ['title', 'format', 'pageCount', 'langs', 'products', 'pages', 'status', 'printQty', 'offers', 'showAvailability', 'gammeBlocks', 'gammesOk', 'presentations'];
@@ -135,10 +138,11 @@ function cmBoutique(): array
 /**
  * Un appel au Marketing : [code HTTP, corps décodé ou null, texte brut]. Code 0 : injoignable. Même serveur : si
  * l'adresse publique ne répond pas (NAT en épingle), un second essai résout le nom en local (comme erpLireRecrutement).
+ * `$delai` : l'attente de la réponse, en secondes (25 ; 45 pour les produits du bon, B4 du 05/12/2026).
  */
-function cmAppel(string $url, string $methode, ?array $corps, string $jeton): array
+function cmAppel(string $url, string $methode, ?array $corps, string $jeton, int $delai = 25): array
 {
-    $essai = static function (array $opts = []) use ($url, $methode, $corps, $jeton): array {
+    $essai = static function (array $opts = []) use ($url, $methode, $corps, $jeton, $delai): array {
         $ch = curl_init($url);
         $h = ['Accept: application/json', 'X-Service-Token: ' . $jeton];
         // Les dessins du document (en-tête, repli des vignettes) sont des adresses absolues que le Marketing compose avec
@@ -146,7 +150,7 @@ function cmAppel(string $url, string $methode, ?array $corps, string $jeton): ar
         // de la page du dashboard (MediaService::publicUrl lit X-Forwarded-Host).
         $hote = (string) ($_SERVER['HTTP_HOST'] ?? '');
         if (preg_match('/^[A-Za-z0-9.-]+(:\d+)?$/', $hote) === 1) { $h[] = 'X-Forwarded-Host: ' . $hote; }
-        $o = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_CUSTOMREQUEST => $methode,
+        $o = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $delai, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_CUSTOMREQUEST => $methode,
             CURLOPT_FOLLOWLOCATION => false];
         if ($corps !== null) {
             $h[] = 'Content-Type: application/json';
@@ -193,7 +197,7 @@ function cmRoute(string $method, string $path): ?array
     $suite = substr($path, strlen('/dashboard/catalogues'));
 
     // La route d'abord (une adresse inconnue reste un 404, réglages ou pas).
-    $cible = null; $corps = null; $requete = [];
+    $cible = null; $corps = null; $requete = []; $delai = 25;
     if ($suite === '/produits' && $method === 'GET') {
         $cible = '/catalogue-products';
     } elseif ($suite === '/medias' && $method === 'GET') {
@@ -212,6 +216,8 @@ function cmRoute(string $method, string $path): ?array
         // Les produits à cocher du bon : lus dans TF Buddy à l'instant (Marketing v1.28), pas la lecture gardée de Mon catalogue.
         $cible = '/catalogue-products';
         $requete = ['direct' => 1];
+        // Le Marketing met 22 à 25 s à les lire dans TF Buddy : 45 s d'attente au lieu de 25 (05/12/2026, audit complet, part 8, B4).
+        $delai = CM_DELAI_PRODUITS_BON;
     } elseif ($suite === '/bon' && in_array($method, ['GET', 'PUT'], true)) {
         $cible = '/order-form';
         if ($method === 'PUT') { $corps = cmCorps(CM_CHAMPS_BON); }
@@ -298,7 +304,7 @@ function cmRoute(string $method, string $path): ?array
     }
 
     $url = $base . '/v1/integration/marketing/shops/' . $shop . $cible . ($requete ? '?' . http_build_query($requete) : '');
-    [$code, $j, $brut] = cmAppel($url, $method, $corps, $jeton);
+    [$code, $j, $brut] = cmAppel($url, $method, $corps, $jeton, $delai);
     if ($code === 0) {
         error_log('catalogues magasin : Marketing injoignable (' . $method . ' ' . $cible . ')');
         return cmErreur(502, 'DEPENDENCY_UNAVAILABLE', 'Le Marketing ne répond pas. Réessayez dans un instant ; si cela dure, prévenez le siège.');

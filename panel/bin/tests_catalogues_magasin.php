@@ -10,6 +10,8 @@ declare(strict_types=1);
  */
 
 require __DIR__ . '/../src/catalogues_magasin.php';
+require __DIR__ . '/../src/dashboard_marketing.php';
+ob_start(); // header() et http_response_code() de dsRoute, sans en-têtes déjà partis
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -74,6 +76,40 @@ verifie('un chemin qui commence seulement pareil ne bouge pas', $j['data'][2]['w
 echo "Le bon de la boutique : avec ou sans la description (Marketing v1.32, 04/12/2026)\n";
 verifie('le PUT du bon et son aperçu laissent passer « descriptions »', in_array('descriptions', CM_CHAMPS_BON, true));
 verifie('rien d’autre n’est ajouté au bon', CM_CHAMPS_BON === ['title', 'langs', 'products', 'descriptions']);
+
+echo "Audit complet du 05/12/2026, part 8\n";
+// B4 : les produits du bon (22 à 25 s au Marketing) attendent 45 s ; les autres appels gardent 25 s.
+$src = (string) file_get_contents(__DIR__ . '/../src/catalogues_magasin.php');
+$pAppel = (new ReflectionFunction('cmAppel'))->getParameters();
+verifie('B4 : cmAppel prend un délai, 25 s par défaut', count($pAppel) === 5 && $pAppel[4]->getName() === 'delai' && $pAppel[4]->getDefaultValue() === 25);
+verifie('B4 : 45 s pour …/bon/produits, passées à cmAppel', CM_DELAI_PRODUITS_BON === 45 && str_contains($src, "\$requete = ['direct' => 1];\n        // Le Marketing met 22 à 25 s") && str_contains($src, '$delai = CM_DELAI_PRODUITS_BON;')
+    && str_contains($src, 'cmAppel($url, $method, $corps, $jeton, $delai)') && str_contains($src, 'CURLOPT_TIMEOUT => $delai'));
+// B3, B4, B17, B18, D2 (le navigateur) : lus dans le source du bon.
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/bon.js');
+verifie('B4 : le bon et ses conditions d’abord, les produits à part avec leur « Relire »', str_contains($js, 'function lireProduits(S)') && str_contains($js, "data-b=\"relireProd\"")
+    && !str_contains($js, "appel('GET', '/conditions' + qs(S)), appel('GET', '/bon/produits' + qs(S))])"));
+verifie('B4 : chaque lecture ratée dit ce qui manque', str_contains($js, 'Les conditions du bon (retrait, acompte, contact…) n’ont pas pu être lues') && str_contains($js, 'Les produits du webshop n’ont pas pu être lus'));
+verifie('B3 : le PDF repart d’un message vide ; l’échec se dit', str_contains($js, "S.msg = null;\n    const w = window.open('', '_blank');") && str_contains($js, 'Le bon ne s’est pas ouvert — ') && !str_contains($js, "&& !S.msg) {"));
+verifie('B17 : les frais, un montant entier (« 12abc » refusé)', str_contains($js, '/^\\d+([.,]\\d{1,2})?$/.test(ft)'));
+verifie('B18 : l’acompte de 0 à 100 % avant l’envoi ; « Bon enregistré, conditions refusées »', str_contains($js, "err.push('Acompte : de 0 à 100 %.')") && str_contains($js, 'Bon enregistré, conditions refusées — ') && str_contains($js, "depositPct: 'Acompte'"));
+verifie('D2 : plus de cm-btn, cm-seg, cm-sw, cm-lien dans le bon', !preg_match('/cm-(btn|seg|sw|lien)\b/', $js) && str_contains($js, 'class="switch bdcp-sw') && str_contains($js, '<div class="seg">'));
+$css = (string) file_get_contents(__DIR__ . '/../public/dashboard/bon.css');
+verifie('D2 : graisses 400, pas d’ombre sur l’aperçu', !str_contains($css, 'font-weight:600') && !str_contains($css, 'font:600') && !str_contains($css, '0 8px 24px'));
+// D5 : les questions de Mon catalogue dans la page ; D4 : les états en couleur de texte, sans fond.
+$jc = (string) file_get_contents(__DIR__ . '/../public/dashboard/catalogue.js');
+verifie('D5 : plus de window.confirm dans Mon catalogue ; Non / Oui dans la page', !str_contains($jc, 'window.confirm(') && str_contains($jc, 'function demander(S, texte, oui, faire)') && str_contains($jc, 'data-cm="confOui"'));
+$cc = (string) file_get_contents(__DIR__ . '/../public/dashboard/catalogue.css');
+verifie('D4 : les états du catalogue sans fond teinté', !preg_match('/\.cm-et(\.\w+)?\{[^}]*background/', $cc));
+$mc = (string) file_get_contents(__DIR__ . '/../public/dashboard/marketing.css');
+verifie('D4 : les états de Mon marketing sans fond teinté', !preg_match('/\.mm-(etat|statut|st|res)[^{]*\{[^}]*background/', $mc));
+// B15 : « seulement votre magasin », « 1 magasin ».
+$jm = (string) file_get_contents(__DIR__ . '/../public/dashboard/marketing.js');
+verifie('B15 : une campagne d’un seul magasin : « seulement votre magasin »', str_contains($jm, "nM === 1 ? 'seulement votre magasin'") && str_contains($jm, "(nM > 1 ? ' magasins' : ' magasin')"));
+// A2 : l'espace des réseaux sociaux s'ouvre par un POST ; un GET est refusé avant tout appel au Marketing.
+http_response_code(200);
+$r = dsRoute('GET', '/dashboard/social/ouvrir');
+verifie('A2 : GET /dashboard/social/ouvrir → 405, rien ne part', isset($r['error']) && http_response_code() === 405);
+verifie('A2 : le dashboard l’ouvre par un POST', str_contains((string) file_get_contents(__DIR__ . '/../public/dashboard/reseaux.js'), "'/dashboard/social/ouvrir?shop=' + encodeURIComponent(st.shop) + '&page=' + encodeURIComponent(d[2]), { method: 'POST'"));
 
 echo "\n" . ($ko === 0 ? "Tout passe ($ok)." : "$ko échec(s) sur " . ($ok + $ko) . '.') . "\n";
 exit($ko === 0 ? 0 : 1);
