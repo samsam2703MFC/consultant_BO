@@ -123,7 +123,7 @@
      */
     const fini = j => {
       ecrire(shop, j);
-      if (!lire(shop)) { st.err = 'la session n’a pas pu être gardée dans ce navigateur (détail : ' + JSON.stringify({ expireSession: j && j.expireSession, expireAcces: j && j.expireAcces, maintenant: maintenant(), acces: !!(j && j.acces) }) + ')'; return null; }
+      if (!lire(shop)) { st.err = 'La session n’a pas pu être gardée dans ce navigateur (détail : ' + JSON.stringify({ expireSession: j && j.expireSession, expireAcces: j && j.expireAcces, maintenant: maintenant(), acces: !!(j && j.acces) }) + ')'; return null; }
       st.info = 'Connecté. Vérification de l’accès au magasin…'; rendre();
       return window.DashTfb.controler(shop, api).then(d => {
         if (d && d.recu && d.tfbuddy && d.tfbuddy.code >= 200 && d.tfbuddy.code < 300) { fermerOk(); return; }
@@ -154,6 +154,9 @@
         if (e.attente && st.etape === 'tel') { const c = chLire(shop); if (c && memeTel(c)) { st.etape = 'sms'; st.challenge = c.challenge; st.envoi = c.envoi || c.t; st.err = null; st.info = 'Un code a déjà été envoyé par SMS : saisissez-le.'; } }
         // Un code épuisé ou expiré : on l'oublie, la prochaine tentative redemande une connexion.
         if (e.tfb === 'PANEL_CODE_INVALID' && e.code === 401) { chEcrire(shop, null); }
+        // Le compte d'un autre magasin (409) : la session n'est pas gardée, on revient au téléphone (05/12/2026, audit
+        // complet, part 9, A1).
+        if (e.code === 409) { chEcrire(shop, null); st.etape = 'tel'; st.challenge = null; st.info = null; }
       }).finally(() => { st.busy = false; rendre(); });
       rendre();
     };

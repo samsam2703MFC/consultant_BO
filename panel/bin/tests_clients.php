@@ -333,9 +333,9 @@ verifie('la fin de session portée par le jeton passe avant expires_at', tfbmJet
 verifie('une durée de session devient une date', $Jd['expireSession'] >= time() + 43190 && $Jd['expireSession'] <= time() + 43210);
 verifie('des millisecondes deviennent des secondes', tfbmJetons(['token' => $jwt, 'expires_at' => 1795596336000])['expireSession'] === 1795596336);
 verifie('une réponse sans jeton : rien', tfbmJetons(['status' => 401, 'error' => 'PANEL_SESSION_EXPIRED']) === null);
-verifie('le motif d’un refus, avec le code de TF Buddy', tfbmMotif(401, ['error' => 'PANEL_SESSION_EXPIRED']) === 'la session TF Buddy a expiré : reconnectez-vous (TF Buddy : PANEL_SESSION_EXPIRED)');
+verifie('le motif d’un refus, avec le code de TF Buddy', tfbmMotif(401, ['error' => 'PANEL_SESSION_EXPIRED']) === 'La session TF Buddy a expiré : reconnectez-vous (TF Buddy : PANEL_SESSION_EXPIRED).');   // majuscule et point (05/12/2026, audit complet, part 9, D12)
 verifie('les limites sont dites comme celles de TF Buddy', str_contains(tfbmMotif(429, ['error' => 'PANEL_AUTH_LIMIT']), 'limite de TF Buddy, pas du dashboard') && str_contains(tfbmMotif(429, null), '(TF Buddy : HTTP 429)'));
-verifie('un SMS déjà parti : saisir le code', str_starts_with(tfbmMotif(429, ['error' => 'PANEL_AUTH_RESEND_WAIT']), 'un code SMS vient d’être envoyé : saisissez-le'));
+verifie('un SMS déjà parti : saisir le code', str_starts_with(tfbmMotif(429, ['error' => 'PANEL_AUTH_RESEND_WAIT']), 'Un code SMS vient d’être envoyé : saisissez-le'));
 remettre();
 $_SERVER['HTTP_X_TFB_JETON'] = 'court';
 verifie('un en-tête qui n’a pas la forme d’un jeton est ignoré', tfbmJeton() === null);

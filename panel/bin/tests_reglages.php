@@ -321,7 +321,7 @@ verifie('vérifier : session illisible → sans session', envoyes('POST')[0][3] 
 echo "\nLe PIN (tfb_magasin.php, sans réseau)\n";
 // Les fonctions du PIN, prises telles quelles dans tfb_magasin.php ; tfbmPost en doublure.
 $src = (string) file_get_contents(__DIR__ . '/../src/tfb_magasin.php');
-foreach (['wr_tfb_pin', 'tfbmPinSimple', 'tfbmJetons', 'tfbmExpiration', 'tfbmCodeErreur', 'tfbmMotif'] as $fn) {
+foreach (['wr_tfb_pin', 'tfbmPinSimple', 'tfbmJetons', 'tfbmExpiration', 'tfbmCodeErreur', 'tfbmMotif', 'wr_tfb_connexion', 'wr_tfb_confirmer', 'tfbmAutreMagasin'] as $fn) {
     if (!preg_match('/^function ' . $fn . '\(.*?^\}$/ms', $src, $m)) { verifie("fonction $fn trouvée", false); continue; }
     eval($m[0]);
 }
@@ -346,8 +346,46 @@ $GLOBALS['pinRep'] = [401, ['error' => 'PANEL_SESSION_EXPIRED']];
 $x = $pin(['renouvellement' => 'r0', 'actuel' => '1357', 'nouveau' => '2580', 'confirmation' => '2580']);
 verifie('session expirée : 401 expiré', ($x['expire'] ?? false) && http_response_code() === 401);
 $GLOBALS['pinRep'] = [0, null];
-verifie('TF Buddy injoignable : 502', isset($pin(['renouvellement' => 'r0', 'actuel' => '1357', 'nouveau' => '2580', 'confirmation' => '2580'])['error']) && http_response_code() === 502);
+// Sans réponse, le PIN a pu changer (05/12/2026, audit complet, part 9, B4) : 504 « issue incertaine », la session reste.
+$x = $pin(['renouvellement' => 'r0', 'actuel' => '1357', 'nouveau' => '2580', 'confirmation' => '2580']);
+verifie('TF Buddy sans réponse : 504 incertain, « le PIN a peut-être changé », un seul envoi', ($x['incertain'] ?? false) && http_response_code() === 504 && !$x['expire']
+    && $x['error'] === 'TF Buddy n’a pas répondu : le PIN a peut-être changé. Essayez le nouveau à la prochaine connexion.' && count($GLOBALS['pinEnvois']) === 1, json_encode($x, JSON_UNESCAPED_UNICODE));
 verifie('le PIN n’est jamais journalisé', !preg_match('/1357|2580|4321/', json_encode($GLOBALS['journal'] ?? [])));
+
+echo "\nLa fenêtre de connexion (05/12/2026, audit complet, part 9, D12, A1, A2)\n";
+$cx = static function (string $fn, array $b) { $GLOBALS['corps'] = $b; $GLOBALS['pinEnvois'] = []; http_response_code(200); return $fn(); };
+verifie('D12 : les motifs de TF Buddy commencent par une majuscule et finissent par un point', tfbmMotif(401, ['error' => 'PANEL_INVALID_CREDENTIALS']) === 'Téléphone ou PIN incorrect, ou accès inactif (TF Buddy : PANEL_INVALID_CREDENTIALS).'
+    && tfbmMotif(0, null) === 'TF Buddy injoignable.' && tfbmMotif(500, ['error' => 'X']) === 'TF Buddy refuse (HTTP 500 : X).');
+$x = $cx('wr_tfb_connexion', ['shop' => '3', 'phone' => '', 'pin' => '']);
+verifie('D12 : champs vides, une phrase', $x['error'] === 'Le téléphone et le PIN sont attendus.' && http_response_code() === 422 && $GLOBALS['pinEnvois'] === []);
+$GLOBALS['pinRep'] = [202, ['challenge' => 'ch1']];
+$x = $cx('wr_tfb_connexion', ['shop' => '3', 'phone' => '0470 12 34 56', 'pin' => '4321']);
+verifie('A2 : un numéro belge sans indicatif part en +32', ($x['etape'] ?? '') === 'sms' && $GLOBALS['pinEnvois'][0][1]['phone'] === '+32470123456', json_encode($GLOBALS['pinEnvois']));
+$x = $cx('wr_tfb_connexion', ['shop' => '3', 'phone' => '0048 725 000 000', 'pin' => '4321']);
+verifie('A2 : 00… devient +…', $GLOBALS['pinEnvois'][0][1]['phone'] === '+48725000000');
+$x = $cx('wr_tfb_connexion', ['shop' => '3', 'phone' => '+0470123456', 'pin' => '4321']);
+verifie('A2 : un numéro illisible : 422 avec la phrase du format, rien envoyé', http_response_code() === 422 && str_starts_with($x['error'], 'Numéro de téléphone invalide : au format international') && $GLOBALS['pinEnvois'] === []);
+$GLOBALS['pinRep'] = [400, ['error' => 'PANEL_AUTH_INPUT']];
+$x = $cx('wr_tfb_connexion', ['shop' => '3', 'phone' => '+32470123456', 'pin' => '4321']);
+verifie('A2 : PANEL_AUTH_INPUT de TF Buddy rendu en 422', http_response_code() === 422 && str_starts_with($x['error'], 'Numéro de téléphone invalide'));
+$acc3 = 'e.' . rtrim(strtr(base64_encode(json_encode(['exp' => time() + 600, 'id_shop' => 3])), '+/', '-_'), '=') . '.s';
+$GLOBALS['pinRep'] = [200, ['token' => $acc3, 'refresh_token' => 'r9']];
+$GLOBALS['shopJeton'] = 3;
+$x = $cx('wr_tfb_confirmer', ['shop' => '3', 'challenge' => 'ch1', 'code' => '000000']);
+verifie('A1 : le compte de ce magasin : la session est rendue', ($x['ok'] ?? false) && $x['jetons']['renouvellement'] === 'r9' && count($GLOBALS['pinEnvois']) === 1);
+$GLOBALS['shopJeton'] = 4;
+$x = $cx('wr_tfb_confirmer', ['shop' => '3', 'challenge' => 'ch1', 'code' => '000000']);
+verifie('A1 : le compte d’un autre magasin : 409, aucune session rendue, fermée chez TF Buddy', http_response_code() === 409 && ($x['autreMagasin'] ?? false) && !isset($x['jetons'])
+    && str_contains($x['error'], 'autre magasin') && ($GLOBALS['pinEnvois'][1] ?? null) === ['/panel/auth/logout', ['refresh_token' => 'r9']], json_encode([$x, $GLOBALS['pinEnvois']], JSON_UNESCAPED_UNICODE));
+$GLOBALS['shopJeton'] = null;
+$x = $cx('wr_tfb_confirmer', ['shop' => '3', 'challenge' => 'ch1', 'code' => '000000']);
+verifie('A1 : un jeton qui ne dit pas son magasin : 409 aussi', http_response_code() === 409 && !isset($x['jetons']) && str_contains($x['error'], 'ne dit pas son magasin'));
+$GLOBALS['shopJeton'] = 4;
+$x = $cx('wr_tfb_connexion', ['shop' => '3', 'phone' => '+32470123456', 'pin' => '4321']);
+verifie('A1 : connexion directe (sans SMS) d’un autre magasin : 409 aussi', http_response_code() === 409 && !isset($x['jetons']));
+$GLOBALS['shopJeton'] = 3;
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/tfb-magasin.js');
+verifie('A1 : la fenêtre revient au téléphone sur un 409, sans garder la session', str_contains($js, "if (e.code === 409) { chEcrire(shop, null); st.etape = 'tel';"));
 
 echo "\n" . ($ko === 0 ? "Tout passe ($ok)." : "$ko échec(s), $ok réussite(s).") . "\n";
 exit($ko === 0 ? 0 : 1);
