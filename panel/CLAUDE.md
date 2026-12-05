@@ -394,7 +394,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   sans composé (allergènes, fiches, liste des prix IT, PL ou générale, rapports de TF Buddy) garde le sien. **La note de
   crédit d'un prix** (décision 11, variante A) : une ligne par écart de total, ce qui change en gris dessous
   (`facDocTableAvoir`), depuis les lignes émises (`facDocOrigine`) ; sans elles, ou si les écarts ne retombent pas sur
-  la note, l'original. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
+  la note, l'original. **Les émojis et « ⌀ »** des libellés de TF Buddy (décision 13, 05/12/2026 ; Gotham ne les a pas) :
+  à la composition seulement, les émojis sont retirés et « ⌀ » s'écrit « Ø » (`dmTexte`, par `dmE` et `dmCssTexte`) ;
+  l'écran et l'original gardent les libellés. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
   `docs/maquettes/documents-graisse`) : en ligne, tout sortait en Gotham-Black (la « Gotham » du moteur des PDF, dont le
   fichier Regular, prise par wkhtmltopdf pour le texte, et le gras fait par-dessus). Le gabarit a sa famille, `GothamDoc` :
   le texte en 200 (Light), les accents en 500 (Medium), jamais d'autre graisse. Test du PDF lui-même avec le wkhtmltopdf du

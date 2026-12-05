@@ -1,5 +1,29 @@
 # 13 · Documents composés : les émojis et « ⌀ » des libellés de TF Buddy
 
+**Codé le 05/12/2026 : les émojis retirés, « ⌀ » écrit « Ø »** (`panel/src/doc_magasin.php:73` `dmTexte`, `:72`
+`DM_EMOJIS` ; `:86` `dmE` et `:296` `dmCssTexte` l'appellent).
+
+**Décision de Sam du 05/12/2026 devant la planche : laisser seulement Ø.** Pas de « diam. » : « ⌀ » (U+2300) devient la
+lettre « Ø » (U+00D8, que Gotham a), à la même place, sans espace ajoutée, comme dans les libellés qui l'écrivent déjà :
+« 180⌀ » donne « 180Ø », « ⌀28 cm » donne « Ø28 cm », « Tarte (⌀ 28) » donne « Tarte (Ø 28) » ; un « Ø » déjà là ne change
+pas. Au banc, « ENTREMETS - 190Ø » et « Duo Framboise & Passion - 180Ø » s'écrivent maintenant de la même façon. Les émojis
+et pictogrammes : tels que proposés ci-dessous. `planche.png` et `apres.png` restent celles que Sam a vues (« 180 diam. ») ;
+`code.png` (`capturer.cjs code`, banc) est le code : mêmes cadres, « 180Ø », les trois PDF en `Gotham-Light` et
+`Gotham-Medium` seuls.
+
+- Les espaces : seules celles que le retrait d'un émoji laisse sont retirées (en début ou en fin de ligne, après « ( » ou
+  « [ », avant « ) », « ] » ou « , » ; entre deux mots il en reste une). Le prototype resserrait les espaces de tout le
+  texte dès qu'il portait un émoji ; le code ne touche qu'autour de l'émoji, et pas du tout pour « ⌀ ».
+- Tests : `panel/bin/tests_documents.php` (133 ok, 27 de plus : les cas ci-dessous, « Ø » pour « ⌀ », nulle part
+  « diam. », `dmE`, `dmCssTexte`, un document entier et son pied) ; `panel/bin/tests_documents_police.php` (11 ok, trois
+  de plus : une pièce dont le titre, une ligne et le pied portent un émoji et « ⌀ » ne sort qu'en `Gotham-Light` et
+  `Gotham-Medium`, « 180Ø » dans le texte du PDF) ; `tests_produits` 171 ok.
+- Des « Incertain » du bas : le premier est tranché (« Ø » partout) ; les trois autres restent.
+
+---
+
+*Ce qui suit est la note d'avant la décision (la proposition « diam. »), gardée telle quelle.*
+
 **Décision de Sam.** `| 13 | 4 | D2, émojis et « ⌀ » des libellés de TF Buddy | oui : retirés à la composition, « diam. » |`
 
 **Aujourd'hui.** Les libellés de TF Buddy sont écrits tels quels dans les documents composés : `dmE`

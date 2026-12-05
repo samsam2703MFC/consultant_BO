@@ -57,7 +57,33 @@ const DM_TEXTES = [
 // `deA` (décision 11, 05/12/2026) : ce qui change sur une ligne d'une note de crédit, « Qté : de 12 à 10 ».
 
 function dmT(string $lang): array { return DM_TEXTES[$lang] ?? DM_TEXTES['fr']; }
-function dmE($v): string { return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+/**
+ * Les caractères des libellés de TF Buddy que Gotham n'a pas (décision 13 de l'audit complet, 05/12/2026 ; Sam devant la
+ * planche : « laisser seulement Ø ») : le PDF les prenait dans une police de repli (Unifont, DejaVu Sans). À la
+ * composition seulement — l'écran du dashboard et l'original de TF Buddy gardent les libellés tels quels :
+ *   - « ⌀ » (U+2300) devient la lettre « Ø » (U+00D8, que Gotham a), à la même place, sans espace ajoutée : « 180⌀ »
+ *     donne « 180Ø », « ⌀28 cm » donne « Ø28 cm » ; un « Ø » déjà là ne change pas ;
+ *   - les émojis et pictogrammes sont retirés (DM_EMOJIS : U+2301–23FF, U+2600–27BF, U+2B00–2BFF, U+1F000–1FAFF), avec
+ *     ce qui les accompagne (sélecteurs de variante U+FE00–FE0F, liant U+200D, touche U+20E3, étiquettes U+E0020–E007F) ;
+ *   - les espaces que le retrait laisse sont retirées : en début ou en fin de ligne, après « ( » ou « [ », avant « ) »,
+ *     « ] » ou « , » ; entre deux mots, il en reste une.
+ * Un texte sans aucun de ces caractères sort tel quel, à l'octet près. Fonction pure.
+ */
+const DM_EMOJIS = '\\x{2301}-\\x{23FF}\\x{2600}-\\x{27BF}\\x{2B00}-\\x{2BFF}\\x{FE00}-\\x{FE0F}\\x{200D}\\x{20E3}\\x{1F000}-\\x{1FAFF}\\x{E0020}-\\x{E007F}';
+function dmTexte(string $s): string
+{
+    if ($s === '' || preg_match('/[\\x{2300}' . DM_EMOJIS . ']/u', $s) !== 1) { return $s; }
+    $s = str_replace("\u{2300}", "\u{00D8}", $s);
+    // Une suite d'émojis, les espaces entre eux comprises.
+    $e = '[' . DM_EMOJIS . ']+(?:[ \\t]*[' . DM_EMOJIS . ']+)*';
+    return (string) preg_replace([
+        '/(^|[(\\[])[ \\t]*' . $e . '[ \\t]*/mu',            // en début de ligne, après « ( » ou « [ »
+        '/[ \\t]*' . $e . '[ \\t]*(?=\\r?$|[)\\],])/mu',     // en fin de ligne, avant « ) », « ] » ou « , »
+        '/[ \\t]+' . $e . '[ \\t]*|' . $e . '[ \\t]+/u',     // entre deux mots : une espace
+        '/' . $e . '/u',                                    // collé des deux côtés
+    ], ['$1', '', ' ', ''], $s);
+}
+function dmE($v): string { return htmlspecialchars(dmTexte((string) $v), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 
 /** « 1 234,50 € » (§13.1). */
 function dmEur(?float $v, int $dec = 2): string { return docMontant($v === null ? null : round($v, $dec), $dec); }
@@ -267,7 +293,7 @@ function dmPolices(bool $parFichier = false): string
     }
     return $css;
 }
-function dmCssTexte(string $s): string { return str_replace(['\\', '"', "\n", "\r"], ['\\\\', '\\"', ' ', ' '], $s); }
+function dmCssTexte(string $s): string { return str_replace(['\\', '"', "\n", "\r"], ['\\\\', '\\"', ' ', ' '], dmTexte($s)); }
 
 /** La feuille du gabarit (version A), en valeurs résolues pour wkhtmltopdf. */
 function dmCss(): string
