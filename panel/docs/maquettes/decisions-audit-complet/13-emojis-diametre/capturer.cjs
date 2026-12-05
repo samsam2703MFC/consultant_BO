@@ -10,7 +10,10 @@
  *   BANC_TMP=<dossier> node …/capturer.cjs apres
  *   git apply -R <prototype-13.diff>
  *   BANC_TMP=<dossier> node …/capturer.cjs planche
- * Images : avant.png, apres.png (les mêmes cadres, les mêmes données), planche.png. Les PDF restent dans BANC_TMP. */
+ *   BANC=http://127.0.0.1:<port> BANC_TMP=<dossier> node …/capturer.cjs code     (le code du dépôt, codé le 05/12/2026 : les
+ *     cadres de l'« avant », à rendre d'abord ; « ⌀ » y est écrit « Ø », pas « diam. » — décision de Sam devant la planche)
+ * Images : avant.png, apres.png, code.png (les mêmes cadres, les mêmes données), planche.png (celle que Sam a vue : « diam. »).
+ * Les PDF restent dans BANC_TMP. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), os = require('os'), { execFileSync } = require('child_process');
 const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8740', TMP = path.join(process.env.BANC_TMP || os.tmpdir(), 'dec13');
@@ -37,7 +40,7 @@ async function rendre(mode) {
   const dir = path.join(TMP, mode); fs.mkdirSync(dir, { recursive: true });
   let polices = {};
   // Le serveur PHP du banc relit un fichier modifié au bout de 2 s (opcache) : après `git apply` (ou `-R`), on relit
-  // jusqu'à voir l'état attendu — « avant » : une police de repli ; « apres » : Gotham seul.
+  // jusqu'à voir l'état attendu — « avant » : une police de repli ; « apres » et « code » : Gotham seul.
   for (let essai = 0; essai < 8; essai++) {
     polices = {};
     for (const [nom, [mod, q]] of Object.entries(DOCS)) {
@@ -117,7 +120,7 @@ async function planche() {
 
 (async () => {
   const mode = process.argv[2];
-  if (mode === 'avant' || mode === 'apres') { await rendre(mode); }
+  if (mode === 'avant' || mode === 'apres' || mode === 'code') { await rendre(mode); }
   else if (mode === 'planche') { await planche(); }
-  else { console.log('usage : capturer.cjs avant | apres | planche'); process.exitCode = 2; }
+  else { console.log('usage : capturer.cjs avant | apres | code | planche'); process.exitCode = 2; }
 })().catch(e => { console.error(e); process.exit(1); });

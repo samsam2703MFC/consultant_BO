@@ -437,7 +437,11 @@ function bancRptMargeCatalogue(): array
     ];
 }
 
-/** Les lignes de `product-category-groups` d'une période, à la forme de TF Buddy (6 % de TVA). */
+/**
+ * Les lignes de `product-category-groups` d'une période, à la forme de TF Buddy : 6 % de TVA, 21 % pour les boissons
+ * froides. `sales_net` y est écrit comme TF Buddy le fait le plus souvent (lu en réel le 05/12/2026 : 115 lignes sur 137),
+ * « TTC × taux » — TTC × (1 − taux) au lieu de TTC ÷ (1 + taux) ; une ligne sur six environ est juste (décision 15, B).
+ */
 function bancRptMargeLignes(string $du, string $au): array
 {
     $j = max(1, (int) (new DateTimeImmutable($du))->diff(new DateTimeImmutable($au))->days + 1);
@@ -446,14 +450,15 @@ function bancRptMargeLignes(string $du, string $au): array
     foreach (bancRptMargeCatalogue() as [$g, $c, $id, $nom, $prix, $cu, $parJour, $statut]) {
         $q = round($parJour * $j * (0.85 + bancRptN($id . $du . $au, 0, 30) / 100));
         if ($q <= 0) { continue; }
-        $ttc = round($q * $prix, 2); $ht = round($ttc / 1.06, 2);
+        $tva = $g === 'Boissons froides' ? 0.21 : 0.06;
+        $ttc = round($q * $prix, 2); $ht = round($id % 6 === 1 ? $ttc / (1 + $tva) : $ttc * (1 - $tva), 2);
         $inconnu = $statut === 'COST_INCOMPLETE';
         $cout = $cu === null ? 0.0 : $q * $cu;
         $marge = $inconnu ? null : $ht - $cout;
         $L[] = ['group_name' => $g, 'category_name' => $c, 'product_id' => $id, 'product_name' => $nom, 'is_pdm' => 0, 'sector_id' => null, 'sector_name' => null,
             'preparation_lead_time_hours' => null, 'product_portion_id' => null, 'product_portion_type' => null, 'product_portion_label' => null,
             'sold_qty' => $s($q, 3), 'sold_portion_quantity' => $s(0, 3), 'full_product_equivalent' => $s($q, 9), 'total_earning' => $s($ttc, 2), 'sales_value' => $s($ttc, 2),
-            'total_cost' => $s($cout, 17), 'portion_cost' => $s(0, 17), 'total_cost_gross' => $s($cout * 1.06, 17), 'portion_cost_gross' => $s(0, 17), 'sales_net' => $s($ht, 2),
+            'total_cost' => $s($cout, 17), 'portion_cost' => $s(0, 17), 'total_cost_gross' => $s($cout * (1 + $tva), 17), 'portion_cost_gross' => $s(0, 17), 'sales_net' => $s($ht, 2),
             'cost_unknown' => $inconnu ? 1 : 0, 'uses_reference_price' => $statut === 'COMPLETE_REFERENCE' ? 1 : 0, 'legacy_line_count' => '0',
             'margin_value' => $marge === null ? null : $s($marge, 2), 'margin_percent' => $marge === null || $ht <= 0 ? null : $s($marge / $ht * 100, 8),
             'food_cost_percent' => $marge === null || $ht <= 0 ? null : $s($cout / $ht * 100, 8), 'margin_status' => $statut, 'uses_reference_prices' => $statut === 'COMPLETE_REFERENCE'];

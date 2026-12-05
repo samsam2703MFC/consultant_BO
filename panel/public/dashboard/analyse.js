@@ -196,9 +196,11 @@
 
   /* --- les données préparées ----------------------------------------------------------------------------------------- */
   /** La marge réalisée : CA HT − pièces × coût de la recette ; vendu en portions (prix moyen à plus de 15 % du prix de la
-   * pièce), CA HT × le taux de marge de la recette — la règle du serveur (daMarge). */
-  function margeDe(q, ca, ttc, ht, cout) {
-    const caHt = ttc && ht ? ca * ht / ttc : null;
+   * pièce), CA HT × le taux de marge de la recette — la règle du serveur (daMarge). Le CA HT : le TTC encaissé ÷ (1 + le
+   * taux de TVA du produit, `tva` en %), comme Rapports › Ventes et marge ; sans taux, TTC × prix HT ÷ prix TTC du
+   * catalogue (05/12/2026, décision 15, variante B). */
+  function margeDe(q, ca, ttc, ht, cout, tva) {
+    const caHt = tva != null && tva >= 0 ? ca / (1 + tva / 100) : (ttc && ht ? ca * ht / ttc : null);
     if (!q) { return { caHt, marge: 0, taux: false }; }
     if (cout == null || caHt == null) { return { caHt, marge: null, taux: false }; }
     const taux = !(Math.abs(ca / q / ttc - 1) <= 0.15);
@@ -225,7 +227,7 @@
     const parSem = D.jours >= 14, rythme = q => q / D.jours * (parSem ? 7 : 1), unite = parSem ? 'par semaine' : 'par jour';
     const avecDepuis = e => e && e.depuisI != null ? { ...e, depuis: libs[e.depuisI] } : e;
     const produits = D.produits.map(p => {
-      const q13 = somme(p.q), v13 = somme(p.v), cout = coutDe(p), M = margeDe(q13, v13, p.prix, p.prixHt, cout);
+      const q13 = somme(p.q), v13 = somme(p.v), cout = coutDe(p), M = margeDe(q13, v13, p.prix, p.prixHt, cout, p.tva);
       return { ...p, evo: avecDepuis(p.evo), q13, v13, cout, caHt: M.caHt, marge: M.marge, taux: M.taux, margePct: M.marge != null && M.caHt ? 100 * M.marge / M.caHt : null,
         qSem: rythme(q13) };
     }).filter(p => p.q13 > 0 || p.v13 > 0);

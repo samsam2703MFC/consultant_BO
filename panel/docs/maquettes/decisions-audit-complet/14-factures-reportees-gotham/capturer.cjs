@@ -9,7 +9,8 @@
  *   BANC_TMP=<dossier> node …/capturer.cjs apres
  *   git apply -R <prototype-14.diff>
  *   BANC_TMP=<dossier> node …/capturer.cjs planche
- * Images : avant.png, apres.png (les mêmes cadres, les mêmes données), planche.png. Les PDF restent dans BANC_TMP. */
+ *   BANC_TMP=<dossier> node …/capturer.cjs code      (le code du dépôt, codé le 05/12/2026 : mêmes cadres que l'après)
+ * Images : avant.png, apres.png, code.png (les mêmes cadres, les mêmes données), planche.png. Les PDF restent dans BANC_TMP. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), os = require('os'), { execFileSync } = require('child_process');
 const OUT = __dirname, RACINE = path.resolve(__dirname, '../../../../..'), BASE_TMP = process.env.BANC_TMP || os.tmpdir(), TMP = path.join(BASE_TMP, 'dec14');
@@ -45,7 +46,7 @@ async function rendre(mode) {
   const P = { seul: policesPage(path.join(dir, PDF.seul), 1), refaite: policesPage(path.join(dir, PDF.mois), 2), tfb: policesPage(path.join(dir, PDF.mois), 1) };
   fs.writeFileSync(path.join(dir, 'polices.json'), JSON.stringify(P));
   execFileSync('pdftoppm', ['-png', '-r', '110', '-f', '1', '-l', '1', '-singlefile', path.join(dir, PDF.mois), path.join(dir, 'page-tfb')]);
-  if (mode === 'apres' && fs.existsSync(path.join(TMP, 'avant', 'page-tfb.png'))) {
+  if ((mode === 'apres' || mode === 'code') && fs.existsSync(path.join(TMP, 'avant', 'page-tfb.png'))) {
     const meme = fs.readFileSync(path.join(TMP, 'avant', 'page-tfb.png')).equals(fs.readFileSync(path.join(dir, 'page-tfb.png')));
     console.log(meme ? '✓ la page de TF Buddy (1 / 2) : le même rendu qu’avant, son pied compris' : '✗ la page de TF Buddy a changé');
     if (!meme) { process.exitCode = 1; }
@@ -89,7 +90,7 @@ async function planche() {
 
 (async () => {
   const mode = process.argv[2];
-  if (mode === 'avant' || mode === 'apres') { await rendre(mode); }
+  if (mode === 'avant' || mode === 'apres' || mode === 'code') { await rendre(mode); }
   else if (mode === 'planche') { await planche(); }
-  else { console.log('usage : capturer.cjs avant | apres | planche'); process.exitCode = 2; }
+  else { console.log('usage : capturer.cjs avant | apres | code | planche'); process.exitCode = 2; }
 })().catch(e => { console.error(e); process.exit(1); });

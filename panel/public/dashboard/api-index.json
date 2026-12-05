@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-05T18:05:30Z",
+ "genere": "2026-12-05T18:07:30Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -57,7 +57,7 @@
      ],
      "chemin": "/analyse/categories/journee",
      "handler": "ep_analyse_categorie_journee",
-     "source": "consultant/src/analyse_produits.php:664",
+     "source": "consultant/src/analyse_produits.php:703",
      "resume": "La journée de vente d'une catégorie ou d'un groupe (10/10/2026) : de 6 h à 18 h, heure par heure, le chiffre d'affaires et les pièces du jour face à la moyenne des 6 derniers mêmes jours (un jour sans aucune vente au magasin, fermé, ne compte pas)."
     }
    ]
@@ -78,7 +78,7 @@
      ],
      "chemin": "/analyse/categories/magasin",
      "handler": "ep_analyse_categorie_magasin",
-     "source": "consultant/src/analyse_produits.php:462",
+     "source": "consultant/src/analyse_produits.php:498",
      "resume": "les ventes d'une catégorie (ou d'un groupe de catégories) pour le dashboard d'UN magasin (10/10/2026) : le chiffre d'affaires et les pièces semaine par semaine (12 semaines closes + l'en cours), face à la moyenne par magasin du réseau."
     }
    ]
@@ -99,7 +99,7 @@
      ],
      "chemin": "/analyse/developpement/magasin",
      "handler": "ep_analyse_developpement_magasin",
-     "source": "consultant/src/analyse_produits.php:526",
+     "source": "consultant/src/analyse_produits.php:562",
      "resume": "l'onglet Produits du dashboard magasin (11/11/2026, maquette I « les tuiles », docs/maquettes/onglet-produits-simple) : est-ce que le magasin, chaque catégorie, chaque produit se développe ? Une seule comparaison, en chiffre d'affaires : les 6 dernières semain"
     }
    ]
@@ -141,7 +141,7 @@
      ],
      "chemin": "/analyse/produits",
      "handler": "ep_analyse_produits",
-     "source": "consultant/src/analyse_produits.php:273",
+     "source": "consultant/src/analyse_produits.php:309",
      "resume": "la grille entière : chaque référence, sa série par magasin et la moyenne réseau, tranche par tranche."
     }
    ]
@@ -163,7 +163,7 @@
      ],
      "chemin": "/analyse/produits/magasin",
      "handler": "ep_analyse_produit_magasin",
-     "source": "consultant/src/analyse_produits.php:379",
+     "source": "consultant/src/analyse_produits.php:415",
      "resume": "la fiche d'un produit pour le dashboard d'UN magasin (demande du 06/10/2026, maquette B, « seulement le magasin actif ») : semaines : les ventes du magasin semaine par semaine (12 semaines closes + l'en cours), et des repères réseau anonymes — la moyenne par m"
     }
    ]
@@ -702,7 +702,7 @@
      ],
      "chemin": "/dashboard/rapports/document",
      "handler": "ep_rapports_document",
-     "source": "panel/src/rapports_tfb.php:760",
+     "source": "panel/src/rapports_tfb.php:792",
      "resume": "| mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés."
     },
     {
@@ -764,7 +764,7 @@
     "GET"
    ],
    "fichiers": [
-    "analyse.js:402"
+    "analyse.js:404"
    ],
    "magasin": true,
    "routes": [
@@ -774,7 +774,7 @@
      ],
      "chemin": "/dashboard/analyse…",
      "handler": "daRoute",
-     "source": "panel/src/dashboard_analyse.php:541",
+     "source": "panel/src/dashboard_analyse.php:564",
      "resume": "Le routeur du module : null si la route n'est pas la sienne."
     }
    ]
@@ -795,7 +795,7 @@
      ],
      "chemin": "/dashboard/analyse…",
      "handler": "daRoute",
-     "source": "panel/src/dashboard_analyse.php:541",
+     "source": "panel/src/dashboard_analyse.php:564",
      "resume": "Le routeur du module : null si la route n'est pas la sienne."
     }
    ]
@@ -817,7 +817,7 @@
      ],
      "chemin": "/dashboard/analyse…",
      "handler": "daRoute",
-     "source": "panel/src/dashboard_analyse.php:541",
+     "source": "panel/src/dashboard_analyse.php:564",
      "resume": "Le routeur du module : null si la route n'est pas la sienne."
     }
    ]
@@ -839,7 +839,7 @@
      ],
      "chemin": "/dashboard/analyse…",
      "handler": "daRoute",
-     "source": "panel/src/dashboard_analyse.php:541",
+     "source": "panel/src/dashboard_analyse.php:564",
      "resume": "Le routeur du module : null si la route n'est pas la sienne."
     }
    ]
@@ -861,7 +861,7 @@
      ],
      "chemin": "/dashboard/analyse…",
      "handler": "daRoute",
-     "source": "panel/src/dashboard_analyse.php:541",
+     "source": "panel/src/dashboard_analyse.php:564",
      "resume": "Le routeur du module : null si la route n'est pas la sienne."
     }
    ]
@@ -2925,7 +2925,7 @@
      ],
      "chemin": "/dashboard/rapports/document",
      "handler": "ep_rapports_document",
-     "source": "panel/src/rapports_tfb.php:760",
+     "source": "panel/src/rapports_tfb.php:792",
      "resume": "| mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés."
     }
    ]
@@ -4441,7 +4441,7 @@
      ],
      "chemin": "/products/scoring",
      "handler": "ep_products_revue",
-     "source": "consultant/src/analyse_produits.php:960",
+     "source": "consultant/src/analyse_produits.php:999",
      "resume": "les références scorées, chacune avec sa revue."
     },
     {
@@ -4450,7 +4450,7 @@
      ],
      "chemin": "/products/fournisseurs",
      "handler": "ep_products_fournisseurs",
-     "source": "consultant/src/analyse_produits.php:1131",
+     "source": "consultant/src/analyse_produits.php:1170",
      "resume": "construit (ou poursuit) la carte, dans un budget de temps, et la rend."
     },
     {
@@ -4459,7 +4459,7 @@
      ],
      "chemin": "/products/couverture",
      "handler": "ep_products_couverture",
-     "source": "consultant/src/analyse_produits.php:1223",
+     "source": "consultant/src/analyse_produits.php:1262",
      "resume": "jusqu'où va la caisse locale."
     },
     {
@@ -4486,7 +4486,7 @@
      ],
      "chemin": "/products/arbitrage.pdf",
      "handler": "wr_prod_arbitrage_pdf",
-     "source": "consultant/src/analyse_produits.php:1008",
+     "source": "consultant/src/analyse_produits.php:1047",
      "resume": "le PDF « garder / modifier / effacer »."
     },
     {
@@ -4495,7 +4495,7 @@
      ],
      "chemin": "/products/categorie.pdf",
      "handler": "wr_prod_categorie_pdf",
-     "source": "consultant/src/analyse_produits.php:1246",
+     "source": "consultant/src/analyse_produits.php:1285",
      "resume": "UNE catégorie, complète, en paysage : chaque référence avec tout ce que l'écran sait d'elle (fournisseur, volume et sa ventilation par magasin, prix, achat, marge, taux, perte, positions, score, revue, obligatoire, décision)."
     },
     {
@@ -4504,7 +4504,7 @@
      ],
      "chemin": "/products/pareto.pdf",
      "handler": "wr_prod_pareto_pdf",
-     "source": "consultant/src/analyse_produits.php:1690",
+     "source": "consultant/src/analyse_produits.php:1729",
      "resume": "periode, periodePrix, seuil, caTotal, totalRefs, courbe: [part cumulée %], magasins: [{id, nom}], lignes: [{nom, cat, ca, vol, prix, mn, score, decision, oblig, med, ecart, mag: {sid: {p, q, rel, auMed}}}]} — le 20/80."
     }
    ]

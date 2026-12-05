@@ -1,5 +1,13 @@
 # 14 · « Factures reportées » : le pied de page en Gotham
 
+**Codé le 05/12/2026 : le pied des pages refaites en Gotham Light, tel que proposé** (`panel/src/rapport_transferts.php:186`
+`rtrPiedHtml` : `dmPolices(true)` en tête, `font:200 8.5px/1.6 'GothamDoc',…`, la même cellule que `dmPiedHtml` ; les deux
+commentaires, `:139` et `:181`). Tests : `panel/bin/tests_rapport_transferts.php` (45 ok, deux de plus) et
+`panel/bin/tests_documents_police.php` (8 ok, cinq de plus : par le moteur du cockpit, la page refaite ne sort qu'en
+`Gotham-Light` et `Gotham-Medium`, seule comme dans un rapport de deux pages, où la page de TF Buddy garde sa police).
+`code.png` (`capturer.cjs code`) : le code du dépôt, mêmes cadres ; l'image est celle d'`apres.png`, à l'octet près, et la
+page de TF Buddy (1 / 2) a le même rendu qu'avant. Les deux incertitudes du bas restent.
+
 **Décision de Sam.** `| 14 | 4 | D2, pied des « Factures reportées » | Gotham partout |`
 
 **Aujourd'hui.** `rtrPiedHtml` (`panel/src/rapport_transferts.php`) écrit le pied des pages refaites en

@@ -183,6 +183,12 @@ verifie('le client échappé', str_contains(rtrHtml([['sens' => 'entrees', 'mois
     'taux' => [['taux' => 6.0, 'base' => 100, 'tva' => 6]]]], []), '&lt;b&gt;x&lt;/b&gt;'));
 $p = rtrPiedHtml('Atelier by Exemple', 5, 5);
 verifie('le pied : le texte de TF Buddy, la page comptée depuis 5, « / 5 »', str_contains($p, 'Atelier by Exemple') && str_contains($p, '(4+parseInt') && str_contains($p, '" / 5"'));
+// Décision 14 (05/12/2026) : le pied en Gotham Light, celui des autres documents composés (dmPiedHtml), plus en Helvetica.
+verifie('14 : le pied en Gotham Light (GothamDoc, graisse 200), les polices déclarées, plus d’Helvetica en tête',
+    str_contains($p, "td{font:200 8.5px/1.6 'GothamDoc',Helvetica,Arial,sans-serif") && str_contains($p, "@font-face{font-family:'GothamDoc'")
+    && str_contains($p, 'Gotham_Light.otf') && !str_contains($p, '400 8.5px/1.6 Helvetica'));
+$styleDe = static fn (string $h): string => preg_match('/td\{[^}]*\}/', $h, $m) ? $m[0] : '';
+verifie('14 : la même cellule que le pied des autres documents (dmPiedHtml)', $styleDe($p) !== '' && $styleDe($p) === $styleDe(dmPiedHtml('x', 'fr')), $styleDe($p));
 
 // --- Le PDF entier : des PDF fabriqués ici (Helvetica, texte posé ligne à ligne). -----------------------------------
 /** Un PDF minimal : $pages = liste de pages, chacune une liste de [x, y depuis le haut, texte]. */
