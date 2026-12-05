@@ -1,5 +1,25 @@
 # 01 · Le P&L court de la journée, avant la fermeture
 
+**Codé le 05/12/2026 : variante B** (Sam : « 01 ; B »). Le serveur : `phPartJournee`, `phProvisoire`, `phLabourFait`
+(`shared/src/pnl_ht.php:425`, `:435`, `:446`) ; dans `exJourCalcul`, le profil horaire lu avant le P&L, puis la part
+et les deux montants (`shared/src/endpoints.php:2495`), et les champs `provisoire`, `provisoirePart`, `labourJour`,
+`labourProvisoire` (« heures faites » ou « prorata »), `overheadJour` (`endpoints.php:2869`). L'écran : `cascade`
+(`panel/public/dashboard/dashboard.js:9284`) et « · provisoire » au résultat du téléphone (`maHerosExp`, `:1327`).
+Tests : `panel/bin/tests_pnl_ht.php` (134 ok). Capture : `code.png` (11 h 07, + 191 € « provisoire »),
+`code-fermeture.png` (19 h 05) — `ETAPE=code node capturer.cjs`, la ligne calculée par `calcul.php` (« code »).
+Tranché en codant :
+- **`labour.value` à 11 h n'a pas été lu en réel** : la variante B prend les heures déjà faites au planning (les services
+  des salariés, sans franchisé ni absence), à la place de `labour.value` (ou du personnel réparti) tant que la journée
+  est provisoire ; sans planning chiffré, le personnel du jour × la part. Si `labour.value` disait déjà les heures
+  faites, l'écran ne change pas ; s'il dit la journée planifiée, c'est lui qui revient à la fermeture (« 511 € à la
+  fermeture » est `labourJour`, ce chiffre-là).
+- Le champ `net` (et `labour`, `overhead`, la case du jour de `semaine[]`) **est** le provisoire : les autres lecteurs
+  de `/exploitation/jour` (`resultat-mobile`, Trooper, les visites) le reçoivent avec `provisoire: true`, sans le mot
+  à l'écran pour l'instant (hors de ce lot).
+- Un magasin sans profil horaire : pas de prorata, mais « provisoire » jusqu'à minuit (heure de Bruxelles).
+- L'heure est celle de Bruxelles (`DateTimeImmutable` en `Europe/Brussels`), quelle que soit l'heure du serveur ; la
+  réponse est gardée 3 minutes (`rcServi`), la part avance donc par pas de 3 minutes au plus.
+
 **Décision de Sam.** « oui : « provisoire » jusqu'à la fermeture, frais au prorata des heures d'ouverture écoulées »
 (part 1, A4).
 

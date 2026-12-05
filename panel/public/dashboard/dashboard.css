@@ -3822,6 +3822,7 @@ body.db-vue-social{overflow:hidden}
 .chr-et{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted-2);white-space:nowrap}
 .chr-q{font-size:13px;color:var(--ink);line-height:1.35}
 .chr-q>span{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+.chr-q .chr-lu{font-style:normal;color:var(--muted)}   /* l’heure de lecture du rapport de caisse (décision 03, 05/12/2026) */
 .chr-g .qb-barre{margin:4px 0 6px}
 .chr-meta{margin:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .chr-lev{display:flex;flex-direction:column;gap:3px;padding-left:18px;border-left:1px solid var(--line)}

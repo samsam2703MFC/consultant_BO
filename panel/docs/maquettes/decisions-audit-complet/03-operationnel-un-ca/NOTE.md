@@ -1,5 +1,16 @@
 # 03 · Un seul chiffre d'affaires du jour sur l'Opérationnel
 
+**Codé le 05/12/2026** (Sam : « ok c'est bon une source »). `opDonnees` prend le CA et les clients du rapport de caisse
+(`m.ca`, `m.tickets`), `/ventes/stats` en repli (`panel/public/dashboard/dashboard.js:3178`) ; les heures raccordées
+une fois (`opRaccordHeures`, `:3194`), lues par `opDuelHeures` (`:3596`) ; « lu à 11 h 07 » en gris dans le résumé du
+jour (`cache.le`, `opLuA` `:3206`, la phrase `:4068`, `.chr-lu` dans `dashboard.css`) ; la case du jour de la semaine
+(`:10663`). Tests : `panel/bin/tests_stats_ventes.php` (24 ok ; le raccord tiré de dashboard.js et joué par node).
+Capture : `code.png` (et `code-*.png`), `ETAPE=code node capturer.cjs` : `/ventes/stats` garde son ticket de plus
+(790 €, 60 clients) et toutes les cartes écrivent 785 € et 59 clients, le comptoir 710 €, la courbe finit à 710 €.
+Laissés tels quels : « en direct » du rail (Objectif du jour) et l'heure de la barre du haut (`S.luA`) ; les
+promotions (leur poids se calcule dans les tickets) ; le panier heure par heure divise le CA raccordé par les clients
+non raccordés.
+
 **Décision de Sam.** « oui : une lecture pour toutes les cartes, avec son heure » (part 1, A6).
 
 **Aujourd'hui.** L'Opérationnel lit le CA du jour dans deux réponses du cockpit, qui ne viennent pas de la même route de

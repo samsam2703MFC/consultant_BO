@@ -10,7 +10,8 @@
  *   TMPDIR=<dossier> BANC_ACCES=panel PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8710 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   BANC=http://127.0.0.1:8710 node panel/docs/maquettes/decisions-audit-complet/01-pnl-jour-provisoire/capturer.cjs
  * Images : avant.png (11 h 07, aujourd'hui), apres-A.png (les frais au prorata), apres-B.png (les frais au prorata et le
- * personnel des heures faites), apres-fermeture.png (19 h 05 : le même écran qu'aujourd'hui), planche.png. */
+ * personnel des heures faites), apres-fermeture.png (19 h 05 : le même écran qu'aujourd'hui), planche.png.
+ * ETAPE=code : le dashboard codé (variante B, 05/12/2026), rien d'ajouté dans la page : code.png, code-fermeture.png. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process');
 const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8710';
@@ -102,6 +103,17 @@ async function planche(b, r, sortie) {
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const erreurs = [], C = {};
+
+  // ETAPE=code (05/12/2026) : le dashboard codé, sans rien ajouter dans la page ; la ligne du magasin telle que la rend le
+  // serveur codé (calcul.php, « code »). code.png à 11 h 07, code-fermeture.png à 19 h 05.
+  if (process.env.ETAPE === 'code') {
+    let q = await page(b, '11:07', 'code');
+    await photo(q, 'code'); erreurs.push(...q.err); console.log(JSON.stringify(q.calcul().code)); await q.context().close();
+    q = await page(b, '19:05', 'code');
+    await photo(q, 'code-fermeture'); erreurs.push(...q.err); await q.context().close();
+    console.log(erreurs.length ? 'erreurs de page : ' + erreurs.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
 
   // Aujourd'hui, à 11 h 07 : le personnel et les frais de la journée entière.
   let p = await page(b, '11:07', 'avant');
