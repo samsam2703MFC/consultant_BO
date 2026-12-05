@@ -405,30 +405,48 @@
     if (!D) { return tete(outils) + vide; }
     const T = D.total, V = D.valorisation, nom = st.edu === st.eau ? fM(st.edu) : `${fM(st.edu)} → ${fM(st.eau)}`;
     if (!T.ca) { return tete(outils) + `<div class="cai-vide card">TF Buddy n’a pas de ventes pour ${esc(nom)}.</div>`; }
+    // L'an dernier sans aucune vente (Halle a ouvert en 2026) : la colonne est masquée, une ligne le dit (05/12/2026).
+    const an1 = D.n1Lu && D.n1Ventes === false, n1 = !an1;
+    const anN1 = [st.edu, st.eau].map(m => String(+m.slice(0, 4) - 1)).filter((a, i, l) => l.indexOf(a) === i).join(' et ');
     const res = resume(`${esc(nom.charAt(0).toUpperCase() + nom.slice(1))} : ${eur0(T.ca)} TTC${T.n1Pct != null ? ` (${dlt(T.n1Pct)} face à l’an dernier${T.n1Mois > 1 ? ', sur ' + T.n1Mois + ' mois' : ''})` : ''}, ${nf(T.tickets)} tickets, panier ${fE(T.panier)}`
-      + `${T.b2b ? `, B2B ${pc(T.b2b / T.ca * 100, 0)}` : ''}${T.pertes != null ? `, pertes ${pc(T.pertes)}` : ''}${T.marge != null ? `, marge nette <span class="${T.marge < 0 ? 'cai-ko' : ''}">${pc(T.marge)}</span>` : ''}.`);
+      + `${T.b2b ? `, B2B ${pc(T.b2b / T.ca * 100, 0)}` : ''}${T.matiere != null ? `, matière ${pc(T.matiere)}` : ''}${T.pertes != null ? `, pertes ${pc(T.pertes)}` : ''}${T.marge != null ? `, marge nette <span class="${T.marge < 0 ? 'cai-ko' : ''}">${pc(T.marge)}</span>` : ''}.`
+      + (an1 ? ` Pas de ventes en ${anN1} à comparer.` : ''));
     const valo = V.ok ? (V.valeur > 0
       ? `<p class="cai-aide rpt-valo">Valeur estimée du magasin : ${eur0(V.valeur)} (CA annuel hors TVA ${eur0(V.caAnnuel)} × marge nette ${pc(V.marge)} × ${nf(V.multiple, 1)}, sur ${V.mois} mois complets) ; à ${nf(V.margeCible, 0)} % de marge : ${eur0(V.cible)}. La méthode du panel TF Buddy, une estimation.</p>`
       : `<p class="cai-aide rpt-valo">Valeur estimée du magasin : <span class="cai-ko">marge nette de ${pc(V.marge)}</span> sur ${V.mois} mois complets ; à ${nf(V.margeCible, 0)} % de marge, ${eur0(V.cible)}.</p>`)
       : `<p class="cai-aide rpt-valo">La valeur estimée du magasin demande ${esc(V.raison)}${V.mois ? ` (${V.mois} sur cette période)` : ''}.</p>`;
+    const faible = t => `<span class="cai-faible">${t}</span>`;
+    // Le webshop dit ce qu'il compte : « 16 retraits », les livraisons seulement s'il y en a, puis le montant (05/12/2026).
+    const webDe = (r, l, ca) => r || l ? `${r ? `${nf(r)} ${pl(r, 'retrait', 'retraits')}` : `${nf(l)} ${pl(l, 'livraison', 'livraisons')}`}${r && l ? `<span class="sub">${nf(l)} ${pl(l, 'livraison', 'livraisons')}</span>` : ''}<span class="sub">${eur0(ca)}</span>` : faible('—');
+    // La matière que le cockpit calcule (TF Buddy n'a pas tout le coût des recettes) : la part du CA sans coût, dessous.
+    const matDe = x => x.matiere == null ? `<span class="cai-faible" title="Ni TF Buddy ni ses ventes par produit ne donnent le coût matière de ce mois.">—</span>`
+      : x.matiereSource === 'cockpit' ? `<span title="Coût des recettes ÷ CA hors TVA des produits au coût connu (${nf(x.matiereCouvert, 0)} % du CA hors TVA).">${pc(x.matiere)}</span>${x.matiereSans >= 0.5 ? `<span class="sub">${nf(x.matiereSans, 0)} % sans coût</span>` : ''}` : pc(x.matiere);
+    const perDe = x => x.pertesRien ? faible('rien déclaré') : x.pertes == null ? faible('—') : `${pc(x.pertes)}${x.pertesMontant != null ? `<span class="sub">${eur0(x.pertesMontant)}</span>` : ''}`;
+    // Le résultat est celui de TF Buddy, ou « — » (Sam, 05/12/2026 : pas de résultat estimé par le cockpit).
+    const netDe = x => x.net == null ? `<span class="cai-faible" title="TF Buddy ne donne pas le résultat de ce mois.">—</span>` : `<span class="${x.net < 0 ? 'cai-ko' : ''}">${eur0(x.net)}</span><span class="sub">${pc(x.marge)}</span>`;
     const lignes = D.mois.map(x => {
       const lib = `${esc(fM(x.mois))}${x.enCours ? '<span class="sub">en cours</span>' : ''}`;
-      if (x.vide) { return `<tr class="cai-faible"><td>${lib}</td><td colspan="10">pas de ventes${x.n1 != null ? ` · l’an dernier ${eur0(x.n1)}` : ''}</td></tr>`; }
-      const web = x.webRetrait.n || x.webLivraison.n ? `${x.webRetrait.n} · ${x.webLivraison.n}<span class="sub">${eur0(x.webRetrait.ca + x.webLivraison.ca)}</span>` : '<span class="cai-faible">—</span>';
-      const b2b = x.b2b ? `${eur0(x.b2b)}<span class="sub">${x.b2bClients} clients</span>` : '<span class="cai-faible">—</span>';
+      if (x.vide) { return `<tr class="cai-faible"><td>${lib}</td><td colspan="${n1 ? 10 : 9}">pas de ventes${x.n1 != null ? ` · l’an dernier ${eur0(x.n1)}` : ''}</td></tr>`; }
+      const b2b = x.b2b ? `${eur0(x.b2b)}<span class="sub">${x.b2bClients} ${pl(x.b2bClients, 'client', 'clients')}</span>` : faible('—');
       return `<tr><td>${lib}</td><td class="num">${nf(x.tickets)}<span class="sub">${x.ticketsJour != null ? nf(x.ticketsJour, 0) + ' / jour' : ''}</span></td>
         <td class="num"><b>${eur0(x.ca)}</b><span class="sub">${x.mmPct != null ? dlt(x.mmPct) : ''}</span></td>
-        <td class="num">${x.n1 != null ? eur0(x.n1) : '<span class="cai-faible">—</span>'}<span class="sub">${dlt(x.n1Pct)}</span></td>
-        <td class="num">${b2b}</td><td class="num">${web}</td>
+        ${n1 ? `<td class="num">${x.n1 != null ? eur0(x.n1) : faible('—')}<span class="sub">${dlt(x.n1Pct)}</span></td>` : ''}
+        <td class="num">${b2b}</td><td class="num">${webDe(x.webRetrait.n, x.webLivraison.n, x.webRetrait.ca + x.webLivraison.ca)}</td>
         <td class="num">${fE(x.panier)}<span class="sub">${x.produitsTicket != null ? nf(x.produitsTicket, 1) + ' art.' : ''}</span></td>
-        <td class="num"${x.matiere == null ? ' title="Une recette sans coût : TF Buddy ne calcule pas le coût matière de ce mois."' : ''}>${pc(x.matiere)}</td><td class="num">${pc(x.personnel)}</td><td class="num">${pc(x.pertes)}</td>
-        <td class="num">${x.net == null ? '<span class="cai-faible">—</span>' : `<span class="${x.net < 0 ? 'cai-ko' : ''}">${eur0(x.net)}</span><span class="sub">${pc(x.marge)}</span>`}</td></tr>`;
+        <td class="num">${matDe(x)}</td><td class="num">${pc(x.personnel)}</td><td class="num">${perDe(x)}</td><td class="num">${netDe(x)}</td></tr>`;
     }).join('');
-    const tot = D.mois.filter(x => !x.vide).length > 1 ? `<tr class="cai-tot"><td>Total</td><td class="num">${nf(T.tickets)}</td><td class="num">${eur0(T.ca)}</td><td class="num">${dlt(T.n1Pct)}</td><td class="num">${T.b2b ? eur0(T.b2b) : '—'}</td><td></td><td class="num">${fE(T.panier)}</td><td></td><td></td><td class="num">${pc(T.pertes)}</td>
+    const tot = D.mois.filter(x => !x.vide).length > 1 ? `<tr class="cai-tot"><td>Total</td><td class="num">${nf(T.tickets)}</td><td class="num">${eur0(T.ca)}</td>${n1 ? `<td class="num">${dlt(T.n1Pct)}</td>` : ''}<td class="num">${T.b2b ? eur0(T.b2b) : '—'}</td>
+      <td class="num">${T.webRetrait != null ? webDe(T.webRetrait, T.webLivraison, T.webCa) : ''}</td><td class="num">${fE(T.panier)}</td><td class="num">${T.matiere != null ? pc(T.matiere) : ''}</td><td class="num">${T.personnel != null ? pc(T.personnel) : ''}</td>
+      <td class="num">${pc(T.pertes)}${T.pertesMontant != null ? `<span class="sub">${eur0(T.pertesMontant)}</span>` : ''}</td>
       <td class="num">${T.net == null ? '—' : `<span class="${T.net < 0 ? 'cai-ko' : ''}">${eur0(T.net)}</span><span class="sub">${pc(T.marge)}</span>`}</td></tr>` : '';
-    const table = carte(`<table class="rpt-eff"><thead><tr><th>Mois</th><th class="num">Tickets</th><th class="num" title="Sous le CA : l’écart au mois d’avant">CA TTC</th><th class="num">L’an dernier</th><th class="num">B2B</th><th class="num" title="Commandes du webshop : retrait · livraison">Webshop</th>
+    const table = carte(`<table class="rpt-eff"><thead><tr><th>Mois</th><th class="num">Tickets</th><th class="num" title="Sous le CA : l’écart au mois d’avant">CA TTC</th>${n1 ? '<th class="num">L’an dernier</th>' : ''}<th class="num">B2B</th><th class="num" title="Commandes du webshop retirées au magasin et livrées">Webshop</th>
       <th class="num">Panier</th><th class="num">Matière</th><th class="num">Personnel</th><th class="num">Pertes</th><th class="num">Résultat</th></tr></thead><tbody>${lignes}${tot}</tbody></table>`);
-    const note = `<p class="cai-aide rpt-note">Le résumé mensuel de TF Buddy, mois par mois, et le même mois un an plus tôt ; sous le CA, l’écart au mois d’avant ; sous le panier, les articles par ticket. Matière, personnel et pertes en part du CA (la matière sur le CA hors TVA) ; le résultat et la marge nette sont ceux de TF Buddy. Webshop : commandes retirées · livrées. La position face aux objectifs est dans l’onglet Objectifs ; le budget du cockpit, dans Les chiffres › Année.</p>`;
+    // Ce que le cockpit calcule quand TF Buddy ne le donne pas : dit une fois, sous le tableau.
+    const calc = D.mois.some(x => x.matiereSource === 'cockpit' || x.pertesSource === 'cockpit');
+    const note = `<p class="cai-aide rpt-note">Le résumé mensuel de TF Buddy${n1 ? ', et le même mois un an plus tôt' : ''} ; sous le CA, l’écart au mois d’avant ; sous le panier, les articles par ticket. Matière en part du CA hors TVA, personnel et pertes en part du CA TTC.`
+      + (calc ? ' Quand TF Buddy ne les donne pas, le cockpit calcule la matière sur les produits au coût connu et les pertes au coût des recettes jetées.' : '')
+      + ' Le résultat et la marge nette sont ceux de TF Buddy.'
+      + ` La position face aux objectifs est dans l’onglet Objectifs.</p>`;
     return tete(outils) + res + valo + table + note;
   }
 

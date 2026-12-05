@@ -187,6 +187,8 @@ function bancProduits(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
     }
     if ($m === 'POST' && $chem === '/shops/3/recipes/recalculate') { return [200, ['success' => true, 'data' => ['recalculated' => count($parId)]]]; }
     if ($m === 'GET' && $chem === '/shops/3/products/waste') {
+        // Le cas de Halle des Rapports › Efficacité (rapports_sim.php, 05/12/2026) : des pertes par mois.
+        if (function_exists('bancRptPertes') && ($x = bancRptPertes($Q)) !== null) { return $x; }
         // TF Buddy y joint la fiche du magasin ; le banc met une fiche fictive pour vérifier que le cockpit ne la rend pas.
         return [200, ['shop' => ['id' => 3, 'email_password' => 'secret-du-banc', 'bank_iban' => 'BE00 0000 0000 0000'], 'products' => []] + $S['pertes']];
     }
