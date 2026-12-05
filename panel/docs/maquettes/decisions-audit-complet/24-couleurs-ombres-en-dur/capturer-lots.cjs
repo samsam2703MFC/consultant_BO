@@ -601,7 +601,7 @@ async function planche4(b, res) {
   // Couper en planches d'au plus 7 000 points de haut (échelle 2 : 3 500 px CSS), entre deux blocs.
   const ctx = await b.newContext({ viewport: { width: W * 2 + 74, height: 400 }, deviceScaleFactor: 2 }); const p = await ctx.newPage();
   await p.setContent(`<!doctype html><meta charset="utf-8">${style}${titre('a', 2)}${blocs.map(x => `<div class="blk">${x}</div>`).join('')}`); await p.waitForTimeout(300);
-  const h = await p.$$eval('.blk', L => L.map(x => x.getBoundingClientRect().height)), tete = await p.$eval('h1', x => x.getBoundingClientRect().bottom) + 4, limite = HAUT / 2 - tete - 40;
+  const h = await p.$$eval('.blk', L => L.map(x => x.getBoundingClientRect().height)), tete = await p.$eval('h1', x => x.getBoundingClientRect().bottom) + 4, limite = HAUT / 2 - tete - 200;
   const pages = []; let cur = [], tot = 0;
   h.forEach((v, i) => { if (v > limite) { throw new Error('un bloc de la planche dépasse 7 000 points : ' + i); }
     // un titre (h2) ne reste pas seul en bas d'une planche

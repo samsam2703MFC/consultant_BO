@@ -61,11 +61,11 @@ l'ombre du sélecteur des courbes → `--shadow-seg`. **Le bleu des canaux** (d�
 collect `#1F5F8B` → `--canal-web` (ΔE 6,1, il se voit) dans la carte des canaux, les piles, la barre des commandes, les
 Promotions (barres, étiquette) et les quatre bleus écrits dans `dashboard.js` (légende des piles, tuile du mois, barre des
 commandes, graphique des Promotions). Preuve (`capturer-lots.cjs 4`, `comparaison-lot4.json`, `dashboard.js` servi lui
-aussi depuis l'avant) : 18 écrans ; le duel (et ses courbes clients, panier, combinés) identique à l'octet (`.op-ds` couvre
+aussi depuis l'avant ; avant = a57cf6990, la suite des lots 2 et 3) : 18 écrans ; le duel (et ses courbes clients, panier, combinés) identique à l'octet (`.op-ds` couvre
 la plupart des anciennes règles au bureau) ; la vitrine, l'équipe, le stock ne changent que de 4 à 7 / 255 ; sous une
 feuille le voile (11 / 255) — le voile remis, l'équipe et les invendus sont identiques à l'octet, la fiche produit à
 2 / 255, la fiche de stock à 7 / 255, les commandes à 29 / 255 (le bleu) ; les canaux du Mois, de la Semaine, les
-Promotions, 29 à 30 / 255 (le bleu) ; le téléphone, 20 / 255 (le bleu de J−7). **Pour Sam, `planche-lot4a.png` à
+Promotions, 29 à 30 / 255 (le bleu) ; le téléphone, 7 / 255 (les pistes). **Pour Sam, `planche-lot4a.png` à
 `planche-lot4d.png`** (les écrans avant / après, les b codés agrandis, le bleu des canaux, puis les laissés) : 30 valeurs à
 ΔE > 2 laissées en dur, 52 endroits — `#FBECD8` ×5 → `--prize-soft` (2,3), `#F8E0E3` ×5 → `--stop-soft` (3,3), `#8C1020` ×4
 → `--chart-real` comme `.op-ds` (11 ; `--stop` 8,5 pour une part pro trop haute), `#222` ×4 → `--ink` (3,4), `#A61E1E` ×3 →

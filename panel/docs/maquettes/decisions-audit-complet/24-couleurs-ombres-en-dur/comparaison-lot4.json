@@ -1,9 +1,9 @@
 {
  "lot": 4,
- "avant": "d1ed94c04",
+ "avant": "a57cf6990",
  "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19)",
  "captures": "1280 × 900, échelle 2",
- "declarations_changees": 102,
+ "declarations_changees": 90,
  "ecrans": [
   {
    "ecran": "operationnel",
@@ -244,14 +244,14 @@
   {
    "ecran": "telephone",
    "vue": "ops",
-   "points": 42828,
+   "points": 28902,
    "total": 3974880,
-   "ecart_max_canal": 20,
+   "ecart_max_canal": 7,
    "zone": [
-    62,
+    246,
     354,
     721,
-    3219
+    1497
    ],
    "octets_identiques": false
   }
@@ -354,10 +354,6 @@
    "elements_a_l_ecran": 0
   },
   {
-   "selecteur": ".op-fl .pis b.cmd",
-   "elements_a_l_ecran": 0
-  },
-  {
    "selecteur": ".op-vd.ok",
    "elements_a_l_ecran": 1
   },
@@ -402,24 +398,12 @@
    "elements_a_l_ecran": 0
   },
   {
-   "selecteur": ".op-v3.L .jg i",
-   "elements_a_l_ecran": 0
-  },
-  {
    "selecteur": ".op-v3.on.S",
    "elements_a_l_ecran": 1
   },
   {
    "selecteur": ".op-v3.on.M",
    "elements_a_l_ecran": 0
-  },
-  {
-   "selecteur": ".op-v3.on.L",
-   "elements_a_l_ecran": 0
-  },
-  {
-   "selecteur": ".op-vie.L",
-   "elements_a_l_ecran": 1
   },
   {
    "selecteur": ".op-jg",
@@ -474,10 +458,6 @@
    "elements_a_l_ecran": 4
   },
   {
-   "selecteur": ".op-piste .seg.j7",
-   "elements_a_l_ecran": 2
-  },
-  {
    "selecteur": ".op-piste .val.dedans",
    "elements_a_l_ecran": 5
   },
@@ -488,14 +468,6 @@
   {
    "selecteur": ".op-duel.b2b .val.fin",
    "elements_a_l_ecran": 0
-  },
-  {
-   "selecteur": ".op-crb .l7",
-   "elements_a_l_ecran": 2
-  },
-  {
-   "selecteur": ".op-crb .p7",
-   "elements_a_l_ecran": 24
   },
   {
    "selecteur": ".op-crb .lap",
@@ -514,14 +486,6 @@
    "elements_a_l_ecran": 2
   },
   {
-   "selecteur": ".op-crb .t7",
-   "elements_a_l_ecran": 1
-  },
-  {
-   "selecteur": ".op-dleg i.l7",
-   "elements_a_l_ecran": 1
-  },
-  {
    "selecteur": ".op-dleg i.lap",
    "elements_a_l_ecran": 1
   },
@@ -530,20 +494,8 @@
    "elements_a_l_ecran": 18
   },
   {
-   "selecteur": ".op-crb .p7l",
-   "elements_a_l_ecran": 0
-  },
-  {
    "selecteur": ".op-dleg i.cl",
    "elements_a_l_ecran": 1
-  },
-  {
-   "selecteur": ".op-dm td.b",
-   "elements_a_l_ecran": 2
-  },
-  {
-   "selecteur": ".op-dl .b",
-   "elements_a_l_ecran": 3
   },
   {
    "selecteur": ".fi-rchip.ok",
@@ -661,17 +613,17 @@
    {
     "fichier": "planche-lot4b.png",
     "largeur": 2388,
-    "hauteur": 6740
+    "hauteur": 6634
    },
    {
     "fichier": "planche-lot4c.png",
     "largeur": 2388,
-    "hauteur": 6942
+    "hauteur": 5804
    },
    {
     "fichier": "planche-lot4d.png",
     "largeur": 2388,
-    "hauteur": 4976
+    "hauteur": 5382
    }
   ],
   "ecrans": [
@@ -708,8 +660,8 @@
    {
     "ecran": "telephone",
     "titre": "L’Opérationnel au téléphone",
-    "points": 42828,
-    "ecart_max_canal": 20
+    "points": 28902,
+    "ecart_max_canal": 7
    }
   ],
   "codes_agrandis": [
@@ -785,12 +737,6 @@
     "ou": "Au téléphone : le duel avec J−7",
     "valeurs": [
      {
-      "role": "la barre de J−7",
-      "avant": "#2F6EA5",
-      "apres": "var(--chart-goal)",
-      "deltaE": 1.9
-     },
-     {
       "role": "piste",
       "avant": "#efe9e0",
       "apres": "var(--chip)",
@@ -806,12 +752,6 @@
       "avant": "#eee6da",
       "apres": "var(--chip)",
       "deltaE": 1.38
-     },
-     {
-      "role": "jauge et trait de L (long life)",
-      "avant": "#2F6EA5",
-      "apres": "var(--chart-goal)",
-      "deltaE": 1.9
      }
     ]
    }
@@ -1104,10 +1044,11 @@
    {
     "valeur": "#2F5D8A",
     "fois": 3,
-    "propose": "var(--chart-goal)",
+    "propose": null,
     "deltaE": 7.3,
     "ou": "La fin de journée J−7 du duel au téléphone ; le texte « trop » d’un produit (couvert au bureau)",
-    "capture": true
+    "note": "J−7, comparaison, pas un objectif : --chart-goal n’a pas le rôle ; au bureau, .op-ds le met à --muted-2",
+    "capture": false
    },
    {
     "valeur": "#9FBBD6",
@@ -1130,9 +1071,10 @@
    {
     "valeur": "#1F3F5E",
     "fois": 1,
-    "propose": "var(--chart-goal)",
+    "propose": null,
     "deltaE": 17.5,
     "ou": "La fin de journée J−7 dans la barre du duel (couverte par .op-ds)",
+    "note": "J−7, pas un objectif",
     "capture": false
    }
   ],
@@ -1185,6 +1127,13 @@
     "deltaE": 1.5,
     "ou": "La piste d’une jauge de la frise des jours",
     "pourquoi": "le jeton des filets pour un fond"
+   },
+   {
+    "valeur": "#2F6EA5",
+    "jeton": "--chart-goal",
+    "deltaE": 1.9,
+    "ou": "Le bleu de J−7 (duel, courbes, tableau) et du long life ×12",
+    "pourquoi": "J−7, comparaison, pas un objectif"
    }
   ]
  }
