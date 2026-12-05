@@ -86,6 +86,28 @@ function bancRptMoisVentes(string $mo): array
 }
 
 /**
+ * Un mois de `monthly-summary` cohérent, comme le vrai TF Buddy (décisions de l'audit complet du 05/12/2026, 08) :
+ * `total_sales` est le CA après corrections, le Z (`sales_before_corrections`) ce CA moins l'effet net des corrections du
+ * mois (au prorata pour le mois en cours), la TVA « TTC × taux ». Avant, les deux CA étaient tirés chacun de son côté
+ * (novembre 2026 : 68 043 € et 77 481 €) et l'Efficacité ne recoupait pas Rapports › Mois. Montants FICTIFS.
+ */
+function bancRptMoisZ(string $mo): array
+{
+    $V = bancRptMoisVentes($mo); $C = bancRptResume($mo, 26.0);
+    $part = $mo === date('Y-m') ? max(1, (int) date('j')) / (int) date('t') : 1.0;
+    $apres = (float) $V['total_sales'];
+    $creees = round((float) $C['corrections_created'] * $part, 2); $annul = round((float) $C['corrections_cancelled_reversals'] * $part, 2);
+    $effet = round($creees + $annul, 2); $avant = round($apres - $effet, 2);
+    $tva = static fn (float $x): float => round($x * 0.06, 2);
+    $f = ['gross' => [], 'tax' => [], 'net' => []];
+    foreach (['sales_before_corrections' => $avant, 'corrections_created' => $creees, 'corrections_cancelled_reversals' => $annul, 'corrections_net_effect' => $effet, 'sales_after_corrections' => $apres] as $k => $v) {
+        $f['gross'][$k] = $v; $f['tax'][$k] = $tva($v); $f['net'][$k] = round($v - $tva($v), 2);
+    }
+    return array_merge($V, $C, ['total_tax' => $tva($apres), 'sales_before_corrections' => $avant, 'corrections_created' => $creees, 'corrections_cancelled_reversals' => $annul,
+        'corrections_net_effect' => $effet, 'sales_after_corrections' => $apres, 'correction_financials' => $f]);
+}
+
+/**
  * Le cas de Halle (05/12/2026, demande de Sam « fix all the missing datas » ; maquette demandes-2026-12-05/efficacite) :
  * GET /banc/rapports-halle?on=1 le met, ?on=0 l'ôte. Le magasin vend depuis la mi-février 2026 (2025 : douze mois à 0) ;
  * janvier : aucune vente, ses frais fixes en résultat (−20 000 €) ; ensuite TF Buddy ne rend ni la matière, ni les pertes,
@@ -208,7 +230,7 @@ function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         // Chaque mois de la période jusqu'à celui-ci (04/12/2026, lot 4 : la période et N-1 de l'efficacité des ventes).
         $mo = (string) ($Q['date_from'] ?? date('Y-m')); $fin = min((string) ($Q['date_to'] ?? $mo), date('Y-m'));
         $L = [];
-        for ($x = $mo, $i = 0; $x <= $fin && $i < 60; $x = (new DateTimeImmutable($x . '-01'))->modify('+1 month')->format('Y-m'), $i++) { $L[] = bancRptHalle() ? bancRptMoisHalle($x) : bancRptMoisVentes($x) + bancRptResume($x, 26.0); }
+        for ($x = $mo, $i = 0; $x <= $fin && $i < 60; $x = (new DateTimeImmutable($x . '-01'))->modify('+1 month')->format('Y-m'), $i++) { $L[] = bancRptHalle() ? bancRptMoisHalle($x) : bancRptMoisZ($x); }
         return [200, ['success' => true, 'data' => $L]];
     }
     if ($chem === '/panel/shops/3/insights') {
@@ -303,7 +325,7 @@ function bancRptBinaire(string $chem, bool $magasin): ?array
         $d = (string) ($_GET['date'] ?? date('Y-m-d'));
         return [200, bancRptCsv('DAILY SUMMARY', (float) bancRptResume($d, 1.0)['sales_before_corrections']), 'text/csv;charset=UTF-8'];
     }
-    if ($r === 'monthly/csv') { return [200, bancRptCsv('MONTHLY SUMMARY', (float) bancRptResume($mois, 26.0)['sales_before_corrections']), 'text/csv;charset=UTF-8']; }
+    if ($r === 'monthly/csv') { return [200, bancRptCsv('MONTHLY SUMMARY', (float) bancRptMoisZ($mois)['sales_before_corrections']), 'text/csv;charset=UTF-8']; }
     if (str_ends_with($r, 'csv')) {
         $csv = "Data;Produkt;Ilosc;Brutto\r\n2026-12-03;Croissant;42;79,80\r\n2026-12-03;Baguette Tradition;31;71,30\r\n";
         return [200, $csv, 'text/csv'];

@@ -440,6 +440,40 @@ $GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-03&date_
 $r = rptRoute('GET', '/dashboard/rapports/efficacite');
 verifie('efficacité : la période sous « month » (forme du banc) aussi', ($r['ok'] ?? false) && $r['mois'][0]['ca'] === 55000.0);
 
+echo "Le CA au rapport de caisse (Z), comme Les chiffres › Mois (décisions de l'audit complet, 08)\n";
+/** Un mois FICTIF avec ses corrections : `total_sales` après corrections, le Z dans `correction_financials`. */
+function mvZ(string $p, float $apres, ?float $z, float $net): array
+{
+    $m = mv($p, $apres, $net);
+    if ($z !== null) { $m['correction_financials'] = ['gross' => ['sales_before_corrections' => $z, 'sales_after_corrections' => $apres], 'tax' => [], 'net' => []]; }
+    return $m;
+}
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-09&date_to=2026-11'] = [200, ['success' => true, 'data' => [
+    mvZ('2026-09', 40000, 40300, 4000), mvZ('2026-10', 40000, null, 4200), mvZ('2026-11', 68043.10, 68342.50, 7000)]]];
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2025-09&date_to=2025-11'] = [200, ['success' => true, 'data' => [
+    mvZ('2025-09', 38000, 0.0, 3000), mvZ('2025-10', 39000, null, 3000), mvZ('2025-11', 60000, 61000, 6000)]]];
+$r = lit('efficacite', ['du' => '2026-09', 'au' => '2026-11']);
+$M = array_column($r['mois'] ?? [], null, 'mois');
+verifie('Z : le CA du mois est le Z ; sans le champ, le CA après corrections', ($r['ok'] ?? false) && $M['2026-11']['ca'] === 68342.5 && $M['2026-09']['ca'] === 40300.0 && $M['2026-10']['ca'] === 40000.0, json_encode(array_column($r['mois'] ?? [], 'ca')));
+verifie('Z : l’an dernier aussi au Z ; un Z à zéro → le CA après corrections', $M['2026-11']['n1'] === 61000.0 && $M['2026-09']['n1'] === 38000.0);
+verifie('Z : les écarts sur le Z (an dernier, mois d’avant)', $M['2026-11']['n1Pct'] === round((68342.5 - 61000) / 61000 * 100, 1) && $M['2026-11']['mmPct'] === round((68342.5 - 40000) / 40000 * 100, 1), json_encode([$M['2026-11']['n1Pct'], $M['2026-11']['mmPct']]));
+verifie('Z : le détail = Z − B2B', $M['2026-11']['detail'] === round(68342.5 - $M['2026-11']['b2b'], 2));
+$tva = round(round(68043.10 * 0.06, 2) * 68342.5 / (68043.10 + round(68043.10 * 0.06, 2)), 2);
+verifie('Z : la TVA de TF Buddy ramenée au vrai taux, puis au Z (prorata)', $M['2026-11']['tva'] === $tva && $M['2026-10']['tva'] === round(round(40000 * 0.06, 2) * 40000 / 42400, 2), json_encode([$M['2026-11']['tva'], $tva]));
+verifie('Z : le panier du mois = Z ÷ tickets (pas avg_ticket_value)', $M['2026-11']['panier'] === round(68342.5 / 5443, 2) && $M['2026-11']['tickets'] === 5443, json_encode([$M['2026-11']['panier'], $M['2026-11']['tickets']]));
+verifie('Z : les tickets et le résultat restent ceux de TF Buddy', $M['2026-11']['net'] === 7000.0 && $M['2026-10']['tickets'] === 3200);
+verifie('Z : le total sur le Z', $r['total']['ca'] === 148642.5 && $r['total']['panier'] === round(148642.5 / (3200 + 3200 + 5443), 2)
+    && $r['total']['n1Pct'] === round((148642.5 - (38000 + 39000 + 61000)) / (38000 + 39000 + 61000) * 100, 1), json_encode($r['total']));
+$V = $r['valorisation'];
+$htZ = 40300 - $M['2026-09']['tva'] + 40000 - $M['2026-10']['tva'] + 68342.5 - $tva;
+verifie('Z : la valorisation, CA annuel hors TVA sur le Z', $V['ok'] && abs($V['caAnnuel'] - $htZ / 3 * 12) < 0.05, json_encode($V));
+$GLOBALS['rep']['GET /shops/3/statistics/monthly-summary?date_from=2026-09&date_to=2026-11'] = [200, ['success' => true, 'data' => [
+    mvZ('2026-09', 40000, null, 4000), mvZ('2026-10', 40000, null, 4200), mvZ('2026-11', 68043.10, null, 7000)]]];
+$sansZ = lit('efficacite', ['du' => '2026-09', 'au' => '2026-11']);
+verifie('Z : la valeur estimée du magasin ne bouge pas (le CA s’y simplifie)', $sansZ['total']['ca'] === 148043.1 && $sansZ['valorisation']['valeur'] === $V['valeur'] && $sansZ['valorisation']['caAnnuel'] < $V['caAnnuel'],
+    json_encode([$sansZ['valorisation'], $V]));
+verifie('Z : sans le champ, le panier reste CA ÷ tickets', $sansZ['mois'][2]['panier'] === round(68043.10 / 5443, 2));
+
 echo "Les données manquantes de l’Efficacité (05/12/2026, Sam : « fix all the missing datas »)\n";
 /** Un mois de `monthly-summary` comme Halle en 2026 (vraies données lues le 05/12/2026, montants FICTIFS) : ni matière, ni pertes, ni résultat. */
 function mvHalle(string $p, float $ca, float $emp, float $frais): array

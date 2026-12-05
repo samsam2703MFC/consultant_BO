@@ -1,5 +1,10 @@
 # 08 · Rapports › Efficacité : le CA du rapport de caisse, comme ailleurs
 
+**Codé le 05/12/2026 : le CA de chaque mois au Z du monthly-summary, sans lui `total_sales` ; TVA au prorata, panier =
+CA ÷ tickets** (`panel/src/rapports_tfb.php:463-474`). Le banc rendu cohérent (`bancRptMoisZ`,
+`panel/docs/maquettes/clients-panel/banc/rapports_sim.php`). Tests : `panel/bin/tests_rapports.php`, section « Le CA au
+rapport de caisse (Z) » (12 ok). Capture du code au banc : `code.png` (`ETAPE=code node capturer.cjs`).
+
 **Décision de Sam.** `| 08 | 3 | Efficacité | oui : au CA du rapport de caisse, comme ailleurs |`
 
 **Aujourd'hui.** `rptMoisVentes` (`panel/src/rapports_tfb.php:411`) prend `total_sales` de chaque mois du

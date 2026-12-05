@@ -265,6 +265,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/rapports_sim.php` ; captures `docs/maquettes/rapports-tfb/code-*.png`. Tests :
   `php panel/bin/tests_rapports.php`.
+  **Efficacité au Z** (décision 08 de l'audit complet, 05/12/2026) : le CA de chaque mois est le Z du monthly-summary
+  (`rptMoisVentes`), sans lui `total_sales` ; panier = CA ÷ tickets, TVA de TF Buddy au prorata.
 - **Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard** (`src/personnel_tfb.php`,
   `public/dashboard/personnel.js` + `.css`, 03/12/2026, module 8 du transfert, « fais tout » ; `docs/maquettes/personnel-tfb`) :
   le bouton « Nouvelle personne » de Responsabilités (`POST /employees`, le PIN envoyé à TF Buddy et gardé nulle part),
@@ -608,7 +610,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     - **Le CA est celui du rapport de caisse (Z)** : `correction_financials.gross.sales_before_corrections` du
       daily-summary (`resZ`, `resCaAuZ`, `shared/src/resultat.php`), au Jour, à la Semaine, au Mois, à l'Opérationnel et
       à `/resultat-mobile` ; `caSource` dit d'où vient le chiffre, un jour sans Z garde celui de margin-heatmap. L'Année,
-      la série des semaines et l'Analyse n'y sont pas encore (décidé le 05/12/2026, voir « Les décisions »). La TVA d'un ticket se recalcule
+      l'Analyse n'y est pas (décision 15). **L'Année et la série au Z** (décision 07, B, codée le 05/12/2026) : le mois clos
+      = la somme des `dsJ` (`resZMois`, sinon `sales/kpis`), la série au Z gravé de chaque jour (`vsLireMagasin`, sa
+      source comptée) ; la moisson regrave les jours sans `z`, deux années en arrière. **Un jour sans Z se dit** (décision
+      09) : `joursSansZ` (`resJoursSansZ`, aujourd'hui exclu), une ligne grise sous le CA du Mois, de la Semaine et de
+      l'Opérationnel (`chrResume` q3 : « N jours sans rapport de caisse : chiffre provisoire »). La TVA d'un ticket se recalcule
       (`vpTvaTicket`, `phPartTfb` : TF Buddy écrit « TTC × taux ») ; la valorisation de l'Efficacité est hors TVA.
     - **Frais** : « Ajouter un frais » et « Annuler cet ajout » partent avec le compte du magasin seul (`tfaBonMagasin`
       puis `tfaEcrireMagasin`), sans `id_shop` dans le corps ; sans réponse : « incertain », rien n'est renvoyé.
