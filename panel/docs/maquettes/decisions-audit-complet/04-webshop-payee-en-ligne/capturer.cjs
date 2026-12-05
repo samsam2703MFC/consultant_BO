@@ -11,11 +11,18 @@
  *     node panel/docs/maquettes/decisions-audit-complet/04-webshop-payee-en-ligne/capturer.cjs
  * Images : avant.png, apres-A.png, apres-B.png (la Liste, le jour même : A et B identiques), prep-avant.png, prep-A.png
  * (la Préparation, le jour même), passe-avant.png, passe-A.png, passe-B.png (la Liste de la veille, le tableau seul), planche.png ;
- * comptes.json (ce que rend chaque banc : les trois commandes du webshop, « à préparer », le rail). */
+ * comptes.json (ce que rend chaque banc : les trois commandes du webshop, « à préparer », le rail).
+ * ETAPE=code (05/12/2026, variante A codée) : un seul banc, le code du dépôt, sans prototype ni heure figée (l'heure réelle
+ * du banc et du navigateur) ; code.png (la Liste du jour, le cadrage d'apres-A.png) et code-passe.png (la veille) :
+ *   PHP_CLI_SERVER_WORKERS=4 BANC_ACCES=panel php -S 127.0.0.1:8710 panel/docs/maquettes/clients-panel/banc/banc.php &
+ *   ETAPE=code BANC=http://127.0.0.1:8710 node …/capturer.cjs */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
 const OUT = __dirname, BANCS = { avant: process.env.BANC || 'http://127.0.0.1:8910', A: process.env.BANC_A || 'http://127.0.0.1:8911', B: process.env.BANC_B || 'http://127.0.0.1:8912' };
-const MAINTENANT = '2026-12-05T11:07:00+01:00', JOUR = '2026-12-05', VEILLE = '2026-12-04';
+const CODE = process.env.ETAPE === 'code';
+const MAINTENANT = CODE ? new Date().toISOString() : '2026-12-05T11:07:00+01:00';
+const JOUR = CODE ? new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' }) : '2026-12-05';
+const VEILLE = new Date(new Date(JOUR + 'T12:00:00Z').getTime() - 86400000).toISOString().slice(0, 10);
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const T = Math.floor(new Date(MAINTENANT).getTime() / 1000), JETON = 'eyJhbGciOiJub25lIn0.' + b64({ exp: T + 86400, sub: 57, id_shop: 3, shop: 3, id_owner: 57 }) + '.banc-magasin';
 
@@ -77,6 +84,19 @@ async function planche(b, r, sortie) {
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const erreurs = [], C = {}, L = {};
+  if (CODE) {
+    const base = BANCS.avant;
+    C.code = { jour: await compte(base, JOUR), veille: await compte(base, VEILLE) };
+    const p = await page(b, base, 'liste');
+    C.code.rail = await p.evaluate(() => { const e = document.querySelector('#db-rail [data-vue="commandes"]'); return e ? (e.innerText.match(/\d+/) || [''])[0] : ''; });
+    await photo(p, 'code', await cadre(p, 120506, true));
+    await p.click('.pco [data-act="pas"] >> nth=0'); await p.waitForSelector('tr[data-id="120406"]', { timeout: 30000 }); await p.waitForTimeout(1200);
+    await photo(p, 'code-passe', await cadre(p, 120406, false));
+    erreurs.push(...p.err); await p.context().close();
+    console.log(MAINTENANT, JSON.stringify(C));
+    console.log(erreurs.length ? 'erreurs de page : ' + erreurs.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
 
   for (const [v, base] of Object.entries(BANCS)) {
     C[v] = { jour: await compte(base, JOUR), veille: await compte(base, VEILLE) };

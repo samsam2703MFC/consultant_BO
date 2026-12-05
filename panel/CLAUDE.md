@@ -43,6 +43,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   gardées. **Les tournées sont celles de TF Buddy** (03/12/2026, Sam : « lire TF Buddy ») : lues le jour regardé avec leurs
   affectations (`livTourneesPourCommandes`, `src/livraison.php`) ; placer une commande l'affecte dans TF Buddy
   (`delivery-assignments`) ; « Gérer les tournées » mène à Livraison › Tournées. Plus de tournée au cockpit.
+  **Le webshop payé en ligne** (05/12/2026, audit complet, 04 A) : son ticket ne dit pas la remise ; « Payée en ligne »,
+  elle suit son état, et compte remise le jour du retrait fini (`cmdEtatPayeeEnLigne`, `src/commandes_etat.php`).
 - **Clients** (`src/clients_panel.php`, `public/dashboard/clients.js`, 25/11/2026) : le module « Klienci » du panel TF
   Buddy (Vendre › Clients : Particuliers, Entreprises B2B, Analyse B2B ; l'onglet Bureaux est passé dans Livraison ›
   Bureaux le 03/12/2026, même code : `DashClients.racine(…, {mode: 'bureaux'})`), lu et écrit dans TF Buddy par trois

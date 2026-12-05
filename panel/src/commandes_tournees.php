@@ -61,6 +61,8 @@ function pcoPaiement(array $c): array
 {
     $cl = is_array($c['client'] ?? null) ? $c['client'] : [];
     $ps = strtolower((string) ($c['payment_status'] ?? ''));
+    // Le webshop payé en ligne a un ticket dès le paiement : il se dit « Payée en ligne » (05/12/2026, audit complet, 04).
+    if (cmdEtatPayeeEnLigne($c)) { return ['code' => 'enligne', 'lib' => 'Payée en ligne']; }
     if ((int) ($c['id_transaction'] ?? 0) > 0) { return ['code' => 'caisse', 'lib' => 'Encaissée']; }
     if ($ps === 'paid') { return ['code' => 'enligne', 'lib' => 'Payée en ligne']; }
     if (!empty($cl['can_deferral'])) {

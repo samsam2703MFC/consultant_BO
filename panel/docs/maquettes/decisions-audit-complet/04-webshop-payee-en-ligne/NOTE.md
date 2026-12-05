@@ -1,5 +1,13 @@
 # 04 · Commandes : une commande du webshop payée en ligne, l'heure du retrait passée
 
+**Codé le 05/12/2026 : variante A** (Sam : « 4a »). `cmdEtatPayeeEnLigne` (panel/src/commandes_etat.php:78) ; dans
+`cmdEtat`, le ticket ne fait « remise » que hors de ce cas, et le jour du retrait fini elle compte « remise »
+(panel/src/commandes_etat.php:53-54) ; `pcoPaiement` dit « Payée en ligne » avant « Encaissée »
+(panel/src/commandes_tournees.php:65). Sans variable d'environnement ; l'heure figée du prototype est retirée (elle ne
+servait nulle part ailleurs). Tests : panel/bin/tests_commandes.php:77 (9 cas). Captures : `code.png` (la Liste du jour),
+`code-passe.png` (la veille), banc à l'heure réelle (samedi 05/12, 18 h 18), `ETAPE=code` dans `capturer.cjs` : 6 à
+préparer au lieu de 7 sur la planche, car à 18 h 18 la commande du comptoir de 15:30, encaissée, est passée « remise ».
+
 **Décision de Sam.** `| 04 | 1 | commande du webshop payée en ligne dite « remise » | oui : lire une vraie commande
 (lecture seule), puis adapter la règle |`
 
