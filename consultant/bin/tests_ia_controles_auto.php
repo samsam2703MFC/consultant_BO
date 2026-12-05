@@ -11,7 +11,8 @@ declare(strict_types=1);
  * Hors des heures, coupé ou sans clé : rien n'est lu. Seules les photos à contrôler sans proposition passent à
  * l'IA ; un échec se retente trois fois en tout, « aucune photo » jamais. Le SMS part quand la file est vide, avec
  * les comptes de tous les passages depuis le précédent ; un passage sans nouveauté n'envoie rien. La veille passe
- * au premier passage du jour, puis plus. Sans clé (503), le passage s'arrête et n'envoie rien.
+ * au premier passage du jour, puis plus. Une photo rendue entre deux passages passe au suivant, avec son SMS. Sans clé
+ * (503), le passage s'arrête et n'envoie rien.
  */
 ob_start();
 $ok = 0; $ko = 0;
@@ -142,6 +143,20 @@ $raz();
 $r = iacaPassage("$J 07:31");
 verifie('rien de nouveau : la veille n\'est plus lue, aucun appel, aucun SMS', $GLOBALS['LECTURES'] === [$J] && $GLOBALS['APPELS'] === [] && $GLOBALS['SMS'] === [] && $r['photos'] === 0, json_encode([$GLOBALS['LECTURES'], $r]));
 verifie('un passage sans nouveauté ne va pas au journal', $GLOBALS['JOURNAL'] === []);
+
+echo "Une photo rendue entre deux passages\n";
+// 05/12/2026 : les comptoirs de l'après-midi. La tâche est « non rendue » le matin ; sa photo arrive, le passage suivant la prend.
+$GLOBALS['PT'][$J]['shops'][0]['taches'][] = $tache(912, ['statut' => 'nonRendue', 'photo' => false]);
+$GLOBALS['IA']['912'] = 5;
+$raz();
+$r = iacaPassage("$J 07:40");
+verifie('pas encore rendue : rien ne passe à l\'IA, aucun SMS', $GLOBALS['APPELS'] === [] && $GLOBALS['SMS'] === [] && $r['photos'] === 0, json_encode($GLOBALS['APPELS']));
+$i912 = count($GLOBALS['PT'][$J]['shops'][0]['taches']) - 1;
+$GLOBALS['PT'][$J]['shops'][0]['taches'][$i912] = $tache(912);
+$raz();
+$r = iacaPassage("$J 07:50");
+verifie('la photo rendue depuis passe au passage suivant, elle seule', $GLOBALS['APPELS'] === ["$J|4|912"] && $r['photos'] === 1 && $r['reste'] === 0, json_encode($GLOBALS['APPELS']));
+verifie('et un nouveau SMS le dit (1 photo analysée)', count($GLOBALS['SMS']) === 1 && str_contains($GLOBALS['SMS'][0][1] ?? '', '1 photo analysée'), json_encode($GLOBALS['SMS']));
 
 echo "La file qui ne tient pas en un passage\n";
 $GLOBALS['PT'][$J]['shops'][1]['taches'][] = $tache(906);

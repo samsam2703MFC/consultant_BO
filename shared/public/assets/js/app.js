@@ -13137,6 +13137,25 @@ class App {
     c.lu = 0;
     this.ctrlPhotosLire(shopId, date);
   }
+  /* L'inverse (05/12/2026, Gosselies et Halle : les photos de l'après-midi à l'écran sous « non rendue », sans
+   * proposition de l'IA, dans un cockpit ouvert depuis le matin) : une photo lue pour une tâche que la liste dit non
+   * rendue ou sans photo. La liste des tâches n'était lue qu'à l'ouverture du cockpit, au changement de journée et
+   * après une note ; les photos, elles, se relisent toutes les quinze minutes. On relit la journée, une fois par
+   * ensemble de tâches en avance : la tâche passe « à contrôler » et, en mode assisté, reçoit la proposition que
+   * le contrôle IA automatique a gardée (POST /ia/proposer la rend sans la repayer). */
+  ctrlTachesRelire(shopId, date, enAvance){
+    const k = shopId + '|' + date;
+    this._cqAvance = this._cqAvance || {};
+    if (!enAvance || this.source !== 'api' || this._cqTachesEnCours || this._cqAvance[k] === enAvance) { return; }
+    this._cqAvance[k] = enAvance;
+    this._cqTachesEnCours = true;
+    readOne('/pwa/tasks?date=' + encodeURIComponent(date)).then(pt => {
+      this._cqTachesEnCours = false;
+      // La journée affichée a pu changer pendant la lecture : celle-là seule est remplacée.
+      if (pt && pt.date === (this.D.pwaTasks || {}).date) { this.D.pwaTasks = pt; }
+      this.setState({});
+    });
+  }
   /* --- Les photos types des rayons (src/rayons_photos.php) --------------------
    *
    * Pour chaque rayon que le panel fait photographier (« Photo du comptoir -
@@ -13267,6 +13286,9 @@ class App {
     if (P && !P.erreur && !P.demo) {
       this.ctrlPhotosRelire(s.shopId, pt.date, L.filter(t => !t.p && (t.e.c === 'ctl' || t.e.c === 'ok' || t.e.c === 'nc'))
         .map(t => String(t.taskId)).sort().join(','));
+    }
+    if (P && !P.erreur && !P.demo) {
+      this.ctrlTachesRelire(s.shopId, pt.date, L.filter(t => t.p && (t.e.c === 'ko' || t.e.c === 'mu')).map(t => String(t.taskId)).sort().join(','));
     }
     const relit = !!(this._cqEnCours || {})[s.shopId + '|' + pt.date];
     const choix = (S.ctrlPuce || {})[String(s.shopId)] || 'tout';
