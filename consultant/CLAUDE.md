@@ -28,6 +28,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   helpdesk). L'IA propose seulement : rien ne part au panel sans le consultant. Réglage dans la bande de l'assistant
   (Contrôle des tâches, mode assisté) ; routes `GET|PUT /ia/controles/auto`, `POST /ia/controles/auto/lancer`,
   `GET /ia/controles/cron?jeton=`. Tests : `php consultant/bin/tests_ia_controles_auto.php`.
+  Une photo rendue entre deux passages passe au suivant. L'écran, lui, ne lisait la liste des tâches qu'à l'ouverture
+  du cockpit : une photo lue pour une tâche encore dite « non rendue » lui fait relire la journée (05/12/2026,
+  `ctrlTachesRelire` dans `shared/public/assets/js/app.js`).
 - **Catégories et sections** (29/11/2026, `src/categories_sections.php`, écran `assets/js/categories-sections-*.js`, Produits ›
   Catégories et sections, siège seul) : la zone de production (`id_production_area`) de chaque catégorie de la marque,
   écrite dans TF Buddy (`PATCH /product-categories/{id}`) puis relue ; les catégories sans zone d'abord, par leurs ventes

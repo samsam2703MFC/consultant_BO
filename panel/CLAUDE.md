@@ -216,6 +216,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Clôture valide aussi le rapprochement du jour de TF Buddy (`pfVersRetours` : ses comptages font foi, version lue, clé
   d'opération ; un produit à recompter, sans comptage ou qui laisserait un stock négatif : rien n'est validé, c'est dit,
   Retours). Une règle pour les obligatoires : 1 pièce (`PF_MIN_OBLIG`, 2 jusque-là).
+  **Sans `?shop`** (05/12/2026, décision 02 de l'audit complet) : `/production` prend le magasin ouvert dans le dashboard de
+  ce navigateur (`localStorage cockpit.shop`, écrit par le dashboard et par un choix dans `/production`), sinon la liste ;
+  une session de magasin attend `window.ACCES_PRET` (`garde.js`) et lit son magasin ; le rail (`?embed=1`) ne change pas.
 - **Commandes : Préparation, Nouvelle commande** (`src/preparation_tfb.php`, `public/dashboard/preparation.js` + `.css`,
   03/12/2026, module 6 du transfert, « fais tout » ; `docs/maquettes/preparation-tfb`) : la troisième vue de Commandes
   (Liste · Tournées · **Préparation**) et « Nouvelle commande » dans sa barre, repris du hub de préparation et de
@@ -278,6 +281,26 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   dashboard). Les Demandes de livraison, troisième onglet jusqu'au doublon 2 (03/12/2026), sont dans Livraison › Bureaux. Les routes `/panel/shops/{s}/webshop-*`, avec le compte
   TF Buddy du magasin seul. Le mot de passe SMTP ne fait que passer (liste blanche à la lecture) ; l'adresse de Stripe
   n'est ouverte que chez Stripe. Routes `/dashboard/boutique/*`. Tests : `php bin/tests_boutique.php`.
+  **Produits** (`src/boutique_produits.php`, 05/12/2026, maquette `docs/maquettes/webshop-produits` version 4 validée :
+  « parfait, code it, push it online, mais avant fais tous les tests pour être sûr que si un magasin retire son produit
+  tous les magasins ne retirent pas leurs produits ») : un troisième onglet, un seul tableau catégorie › produits. Ce que
+  le réseau règle se LIT (gamme, obligatoire, webshop, retrait, bureau) ; le magasin n'a qu'un interrupteur, « En vente
+  ici » (`sale_enabled`, caisse et webshop ensemble), grisé pour un produit obligatoire. **Un magasin ne coupe que lui** :
+  une seule route (`PATCH /shops/{s}/products/{id}`, `bqpCheminVente`) et un seul corps (`{"sale_enabled": 0|1}`,
+  `bqpCorpsVente`), bâtis au serveur — rien du navigateur n'y entre, car la même route envoie le corps à TOUS les magasins
+  dès qu'il porte un `max_portion_price`, et `PATCH /products/{id}/sale-availability` coupe tout magasin pas nommé (jamais
+  appelée ici) ; le compte TF Buddy du magasin seul, et le bon ; l'état des quatre magasins lu avant
+  (`GET /products/{id}/sale-availability` ; illisible : rien ne part) et relu après ; un autre magasin qui aurait changé est
+  remis comme il était par le compte du cockpit, et c'est dit (502, « prévenez le réseau », journal « ALERTE »). Un produit
+  obligatoire ne se retire pas (409 ; la liste illisible : rien ne se retire). Le magasin ne rouvre que ce qu'il a coupé
+  d'ici (table `panel_vente_coupee`, la trace : la liste de TF Buddy ne rend que les produits en vente) ; ce que le
+  réseau a fermé reste au réseau (403). `GET /dashboard/boutique/produits`, `POST /dashboard/boutique/produits/vente`
+  (`id`, `vendre`, `confirme`). Pas au téléphone. Tests : `php bin/tests_boutique_produits.php` (un TF Buddy simulé qui
+  tient l'état des quatre magasins, le fautif compris) ; les gestes au banc : `node
+  docs/maquettes/webshop-produits/capturer-code.cjs`, captures `code-*.png` ; l'essai réel sur le serveur :
+  `tools/essai_vente_magasin.php` (`.github/workflows/essai-vente-magasin.yml`), fait le 05/12/2026 avec le compte du
+  réseau : Gosselies seul coupé, les trois autres inchangés, tout remis. Pas encore vu : la même écriture au compte d'un
+  magasin (refusée, rien ne change ; l'écran le dit).
 - **Mon marketing · Campagnes locales et Mon catalogue · Supports marketing** (`src/campagnes_tfb.php`,
   `public/dashboard/campagnes.js` + `.css`, 03/12/2026, module 10 du transfert, « fais tout » ; `docs/maquettes/campagnes-tfb`) :
   les campagnes de la franchise du panel TF Buddy en onglet de Mon marketing (`?mk=campagnes`) — liste, fiche (cadrage,
@@ -379,6 +402,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`RQ_ONGLETS` : un onglet ajouté à un module s'y ajoute aussi), au début d'un mot, accents ignorés ; Entrée, ↑ ↓, Échap.
   La dernière ligne passe le texte à Rechercher en haut (`DashBarre.rechercher`). Rien n'est lu au serveur ; pas de rail,
   pas de case. Les gestes se vérifient au banc : `node docs/maquettes/rail-recherche/capturer.cjs code`.
+  **Les mots-clés** (05/12/2026, Sam : « je ne voyais pas dans le search bar » — royalties, système de caisse, Stripe
+  Connect ; maquette `docs/maquettes/rail-recherche-mots-cles` validée : « c'est bon push online ») : les onglets Frais et
+  Redevances de la Trésorerie sont dans la liste (ouverts par `S.trOnglet`), et un onglet peut porter des mots-clés
+  (quatrième élément de `RQ_ONGLETS` : « royalties », « Stripe Connect », « licence », « système de caisse ») ; une
+  ligne trouvée par un mot-clé passe après celles trouvées par leur libellé et l'écrit dessous, en gris, avec sa page
+  (`.rq-mot`). Gestes au banc : `node docs/maquettes/rail-recherche-mots-cles/capturer.cjs code`.
 - **Formations et suivi › Manuels à feuilleter** (`public/dashboard/formation.js` v3, 05/12/2026, Sam : « rajouter dans un
   onglet ou une icône qui donne les manuels à feuilleter » ; maquette `docs/maquettes/formation-manuels`, B validée) : deux
   onglets de page, « Formation » (l'accueil et le dossier, comme avant) et « Manuels à feuilleter » (`?fo=manuels`,
@@ -494,6 +523,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     relevé » qui recopie le dernier, qualité et note d'un prix, « Prix comparés » (`/dashboard/concurrents/prix`).
     Rapports › **Réseau** (`/dashboard/rapports/reseau`, jamais le classement nominatif) et › **Efficacité**
     (`/dashboard/rapports/efficacite`, valeur estimée × 4,5) ; Jour et Mois mènent à Caisse › Corrections (`cJour`).
+    **Le graphique d'une colonne d'Efficacité** (05/12/2026, Sam : « B, ok, a, oui » ;
+    `docs/maquettes/demandes-2026-12-05/efficacite-graphique`) : un clic sur l'en-tête d'une colonne ouvre, dans une
+    fenêtre, la courbe des 12 derniers mois complets du magasin (bordeaux) et la moyenne du réseau (gris tireté) là où TF
+    Buddy la donne (`GET /dashboard/rapports/reseau/mois?du&au` : les `insights` des mois lus de front, `network_avg`
+    seul ; en ligne : CA, tickets, panier) ; ailleurs le magasin seul, et c'est dit. Un mois sans chiffre est un trou,
+    jamais un zéro ; rien n'est gardé. La case Webshop écrit le montant d'abord, « N retraits · N livraisons » dessous.
   - **Réglages, Boutique, Assistance** : filtres des demandes hors zone, réunions de groupe / individuelles, carte « Le
     magasin » dans Mon profil (`rglFicheMagasin` : liste blanche `dmMagasinDe`, sans banque), tous les fuseaux IANA, le
     dernier créneau tronqué, « Copier les détails pour le support » (Stripe), modèles d'e-mail en polonais, recherche dans
@@ -583,6 +618,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     - **Les décisions** (05/12/2026, Sam : « prends point par point et je dis oui ou non ») : la table est dans
       `LISEZMOI.md` de l'audit ; chaque point accepté a son avant / après dans
       `docs/maquettes/decisions-audit-complet/<NN>-<sujet>/` et n'est codé qu'après son accord.
+      - **Opérationnel, 01 (B) et 03, codés le 05/12/2026** : avant la fermeture habituelle (aujourd'hui, Bruxelles), le
+        P&L du jour est `provisoire` — frais × part de la journée, personnel des heures faites au planning (`phPartJournee`,
+        `phLabourFait`, `shared/src/pnl_ht.php`) ; `net` est ce provisoire. Le CA et les clients du jour viennent du
+        rapport de caisse (`m.ca`) sur toute la page, les heures y sont raccordées (`opRaccordHeures`), « lu à » une fois.
 - **Vendre › Analyse : le Jour, Tous les produits, l'export PDF** (04/12/2026, Sam : « historique par jour … avec détail
   vente produits », « une vue complète des produits par catégories, CA et marge, food cost … avec export en PDF » ;
   maquette `docs/maquettes/analyse-par-jour`, A, C et D codés, B non fait) : « Jour » en tête des périodes (`per=jour&a=`,

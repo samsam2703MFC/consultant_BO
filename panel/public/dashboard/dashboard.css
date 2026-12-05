@@ -3363,6 +3363,10 @@ body.db-rail-on #dash{max-width:none;margin:0 0 0 246px;padding:0 24px 40px}
 .db-rq-res .db-rq-tfb{color:#6d655d}
 .db-rq-res .db-rq-tfb .sidebar__item-label{white-space:normal;line-height:1.3}
 .db-rq-res .db-rq-tfb small{display:block;margin:0;padding:0;max-width:none}
+/* Une ligne trouvée par un mot-clé (05/12/2026) : deux étages, le mot-clé et la page dessous, rien n'est coupé. */
+.db-rq-res .rq-mot .sidebar__item-label{white-space:normal;line-height:1.3}
+.db-rq-res .rq-mot .sidebar__item-label small{display:block;margin:0;padding:0;max-width:none;white-space:normal;overflow:visible;line-height:1.35}
+.db-rq-res .rq-mot .sidebar__item-label small b{color:#6d655d}
 .db-rq-vide{margin:8px 10px 4px;color:#9a9188;font-size:12.5px}
 .db-rcarte{display:block;width:100%;box-sizing:border-box;padding:9px 11px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;text-align:left;color:var(--ink)}
 button.db-rcarte{cursor:pointer}button.db-rcarte:hover{background:var(--paper)}
@@ -3822,6 +3826,7 @@ body.db-vue-social{overflow:hidden}
 .chr-et{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted-2);white-space:nowrap}
 .chr-q{font-size:13px;color:var(--ink);line-height:1.35}
 .chr-q>span{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+.chr-q .chr-lu{font-style:normal;color:var(--muted)}   /* l’heure de lecture du rapport de caisse (décision 03, 05/12/2026) */
 .chr-g .qb-barre{margin:4px 0 6px}
 .chr-meta{margin:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .chr-lev{display:flex;flex-direction:column;gap:3px;padding-left:18px;border-left:1px solid var(--line)}

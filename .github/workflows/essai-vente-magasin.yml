@@ -1,0 +1,85 @@
+name: Essai — « En vente ici », un magasin ne coupe que lui (écriture)
+
+# Avant la mise en ligne de Boutique en ligne › Produits (05/12/2026, Sam : « fais tous les tests pour être sûr que si un
+# magasin retire son produit tous les magasins ne retirent pas leur produit »). Sur UN produit qui ne se vend pas ces
+# jours-ci et UN magasin : PATCH /shops/{s}/products/{p} {"sale_enabled":0}, relecture des quatre magasins, puis
+# {"sale_enabled":1} et relecture. Détail et garde-fous : en-tête de panel/tools/essai_vente_magasin.php.
+#
+# Ce workflow ÉCRIT dans TF Buddy en mode ECRIRE : il ne part que sur un changement de
+# `panel/tools/essai-vente-magasin.trigger` (pas sur une retouche du script), dont la première ligne dit
+# « mode magasin produit » (ex. `essai 3 6700159`, `ECRIRE 3 6700159`). Ne déploie rien.
+
+on:
+  push:
+    branches: [claude/vigilant-pascal-nuri7a]
+    paths: ['panel/tools/essai-vente-magasin.trigger']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "essai (rien n'est écrit) ou ECRIRE (coupe puis rouvre)"
+        type: choice
+        options: [essai, ECRIRE]
+        default: essai
+      magasin:
+        description: "Le magasin de l'essai"
+        default: "3"
+      produit:
+        description: "Le produit (un produit qui ne se vend pas ces jours-ci)"
+        default: "6700159"
+
+concurrency:
+  group: essai-vente-magasin
+  cancel-in-progress: false
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+  TARGET_DIR: "/var/www/consulant_bo"
+
+defaults:
+  run:
+    working-directory: panel
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Mode, magasin, produit et syntaxe
+        id: quoi
+        env:
+          MODE: ${{ github.event.inputs.mode }}
+          MAGASIN: ${{ github.event.inputs.magasin }}
+          PRODUIT: ${{ github.event.inputs.produit }}
+        run: |
+          php -l tools/essai_vente_magasin.php
+          if [ -z "${MODE}" ]; then read -r MODE MAGASIN PRODUIT _ < tools/essai-vente-magasin.trigger || true; fi
+          case "${MODE}" in essai|ECRIRE) ;; *) echo "::error::mode inconnu (essai ou ECRIRE)"; exit 1 ;; esac
+          printf '%s' "${MAGASIN}" | grep -Eq '^[1-9][0-9]{0,5}$' || { echo "::error::magasin illisible"; exit 1; }
+          printf '%s' "${PRODUIT}" | grep -Eq '^[1-9][0-9]{0,9}$' || { echo "::error::produit illisible"; exit 1; }
+          { echo "mode=${MODE}"; echo "magasin=${MAGASIN}"; echo "produit=${PRODUIT}"; } >> "$GITHUB_OUTPUT"
+          echo "Mode : ${MODE} · magasin ${MAGASIN} · produit ${PRODUIT}"
+
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      - name: Essai depuis le serveur du cockpit
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "php -- '${TARGET_DIR}' '${{ steps.quoi.outputs.mode }}' '${{ steps.quoi.outputs.magasin }}' '${{ steps.quoi.outputs.produit }}'" < tools/essai_vente_magasin.php

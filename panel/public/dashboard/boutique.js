@@ -1,26 +1,32 @@
 /* Dashboard magasin › Marketing › Boutique en ligne (03/12/2026, module 9 du transfert de TF Buddy ; Sam : « fais tout »).
- * Les pages webshop du panel TF Buddy, en deux onglets :
+ * Les pages webshop du panel TF Buddy, en deux onglets, et un troisième (Produits, 05/12/2026) :
  *   - RÉGLAGES : le retrait sur place et la livraison (jours, horaires, heure limite, délai, commandes par créneau, durée,
  *     créneaux, « Créer selon les horaires »), le fuseau horaire, les exceptions par date, les réductions par jour de
  *     retrait, les restrictions de retrait par produit, catégorie ou groupe, la boîte e-mail du magasin (SMTP, e-mail de
  *     test). Chaque bloc s'enregistre seul, comme au panel ;
  *   - PAIEMENTS : le compte Stripe du magasin (vendeur, environnement, statut, encaissement, virements), « Actualiser le
  *     statut », « Connecter Stripe » ou « Poursuivre la configuration » après la confirmation du vendeur ;
+ *   - PRODUITS (05/12/2026, maquette docs/maquettes/webshop-produits ; panel/src/boutique_produits.php) : un seul tableau,
+ *     catégorie › produits. Le réseau se lit (gamme, obligatoire, Webshop, Retrait, Bureau : « oui » ou un tiret, jamais un
+ *     interrupteur) ; le magasin n'a qu'un geste, « En vente ici », qui sort le produit de SA caisse et de SON webshop,
+ *     après une confirmation sur la ligne. Un produit obligatoire a son interrupteur grisé. La page n'envoie que le
+ *     produit et « vendre ou non » : la route et le corps de l'écriture sont bâtis au serveur, qui relit les autres
+ *     magasins avant et après. Pas au téléphone.
  * Les demandes de livraison (le troisième onglet jusqu'au 03/12/2026) sont dans Livraison › Bureaux, avec la copie du
  * cockpit : un seul endroit (audit des doublons, doublon 2 ; clients.js, blocHorsZone).
  * Tout se lit et s'écrit dans TF Buddy avec le compte du magasin (panel/src/boutique_tfb.php, GET /dashboard/boutique/
- * {reglages, paiements}, POST /dashboard/boutique/…). Le mot de passe SMTP n'est lu dans son champ qu'à l'envoi,
+ * {reglages, paiements, produits}, POST /dashboard/boutique/…). Le mot de passe SMTP n'est lu dans son champ qu'à l'envoi,
  * jamais gardé. Les classes de mise en page sont celles de la Caisse (caisse.css, .cai-*), plus boutique.css (.btq-*).
  * Sobre : pas de badge, la couleur du texte dit l'état.
  *
- * `window.DashBoutique.racine(shop, {apiBase, onglet, onOnglet, intention})` rend l'élément du module, gardé d'un rendu à
+ * `window.DashBoutique.racine(shop, {apiBase, onglet, onOnglet, intention, aller})` rend l'élément du module, gardé d'un rendu à
  * l'autre ; `relire()` relit l'onglet ouvert.
  */
 (function () {
   'use strict';
   const esc = window.DashTfb.esc;
   const maj = window.DashTfb.maj;
-  const ONGLETS = [['reglages', 'Réglages'], ['paiements', 'Paiements']];
+  const ONGLETS = [['reglages', 'Réglages'], ['paiements', 'Paiements'], ['produits', 'Produits']];
   const JOURS = [[1, 'lun'], [2, 'mar'], [3, 'mer'], [4, 'jeu'], [5, 'ven'], [6, 'sam'], [7, 'dim']];
   const JOURS_L = { 1: 'lundi', 2: 'mardi', 3: 'mercredi', 4: 'jeudi', 5: 'vendredi', 6: 'samedi', 7: 'dimanche' };
   const MODES = { collect: ['retrait', 'Retrait sur place', 'le retrait'], delivery: ['livraison', 'Livraison', 'la livraison'] };
@@ -32,7 +38,9 @@
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'reglages', onOnglet: null, lecture: false,
     D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, rsQ: '', confirme: false, relance: false, stripe: null, copie: null,
-    Bgarde: null, relireQ: false };
+    Bgarde: null, relireQ: false, aller: null,
+    // Produits : la recherche, le filtre, les catégories repliées, la ligne à confirmer, l'écriture en cours, son message.
+    P: { q: '', filtre: 'tous', replie: {}, conf: null, occ: null, msg: null } };
   // Le jour à Bruxelles, pas en UTC (05/12/2026, audit complet, part 8, B14).
   const aujBxl = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' });
 
@@ -41,7 +49,7 @@
   const C = window.DashTfb.client(st, { shopNombre: true, expire: 'post' });
   const { get, post } = C;
 
-  const CH = { reglages: '/dashboard/boutique/reglages', paiements: '/dashboard/boutique/paiements' };
+  const CH = { reglages: '/dashboard/boutique/reglages', paiements: '/dashboard/boutique/paiements', produits: '/dashboard/boutique/produits' };
   function lire(cle, force) {
     if (!force && (st.D[cle] || st.lit[cle])) { return Promise.resolve(st.D[cle]); }
     st.lit[cle] = true; delete st.err[cle];
@@ -273,6 +281,96 @@
       <p class="cai-aide">Le compte Stripe est celui de l’entreprise qui exploite le magasin ; Stripe vérifie ses informations et son compte bancaire.</p>`;
   }
 
+  /* ── Produits (05/12/2026) ──────────────────────────────────────────────────────────────────── */
+  const fE = n => n == null ? '<span class="cai-faible">par portion</span>' : n.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  const sansAccent = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const PR_FILTRES = { tous: () => true, webshop: p => p.ici && p.webshop, hors: p => p.ici && !p.webshop, obligatoires: p => p.obligatoire === true, coupes: p => !p.ici };
+  /** Les produits que montrent le filtre et la recherche. */
+  function prVus(D) {
+    const q = sansAccent(st.P.q.trim()), f = PR_FILTRES[st.P.filtre] || PR_FILTRES.tous;
+    return D.produits.filter(p => f(p) && (!q || sansAccent(p.nom + ' ' + p.cat).includes(q)));
+  }
+  /** L'interrupteur « En vente ici » d'une ligne : grisé pour un produit obligatoire, ou tant qu'on ne sait pas s'il l'est. */
+  function prInterrupteur(p, D) {
+    const piste = '<span class="switch__track" aria-hidden="true"></span>';
+    if (p.ici && (p.obligatoire === true || !D.obligatoiresLus)) {
+      const t = p.obligatoire === true ? 'Produit obligatoire : il reste en vente dans votre magasin' : 'TF Buddy ne rend pas la liste des produits obligatoires : relisez';
+      return `<span class="switch btq-pr-sw is-on is-fixe" role="switch" aria-checked="true" aria-disabled="true" title="${t}">${piste}</span>`;
+    }
+    const occ = st.P.occ === p.id;
+    return `<button type="button" class="switch btq-pr-sw${p.ici ? ' is-on' : ''}${occ ? ' is-busy' : ''}" role="switch" aria-checked="${p.ici}" aria-label="En vente ici : ${esc(p.nom)}" data-act="pr-vente" data-id="${p.id}"${st.P.occ ? ' disabled' : ''}>${piste}</button>`;
+  }
+  /** La confirmation, sur la ligne : ce que le geste fait, et à qui. */
+  function prConfirmation(p, D) {
+    const ou = D.nomMagasin ? 'à ' + esc(D.nomMagasin) : 'dans votre magasin';
+    const occ = st.P.occ === p.id;
+    const texte = p.ici ? `Ne plus vendre « ${esc(p.nom)} » ${ou} ? Il sort de la <b>caisse et du webshop</b> de votre magasin. Les autres magasins ne changent pas.`
+      : `Remettre « ${esc(p.nom)} » en vente ${ou} ? Il revient à la caisse de votre magasin, et au webshop si le réseau l’y a mis.`;
+    return `<tr class="pdt-apercu-l"><td colspan="8"><div class="pdt-apercu" role="alertdialog" aria-label="Confirmer"><span>${texte}</span>
+      <span class="cai-btns"><button type="button" class="btn btn--sm btn--primary${occ ? ' is-busy' : ''}" data-act="pr-oui" data-id="${p.id}"${occ ? ' disabled' : ''}>${p.ici ? 'Ne plus le vendre ' + ou : 'Le remettre en vente'}</button><button type="button" class="btn btn--sm btn--ghost" data-act="pr-non"${occ ? ' disabled' : ''}>Annuler</button></span></div></td></tr>`;
+  }
+  /** Le corps du tableau : une ligne par catégorie (ses comptes, colonne par colonne), ses produits dessous. */
+  function prCorps(D) {
+    const V = prVus(D);
+    if (!V.length) { return '<tr><td colspan="8" class="cai-faible btq-pr-rien">Aucun produit ne correspond.</td></tr>'; }
+    const oui = v => v == null ? '' : v ? 'oui' : '<span class="cai-faible">—</span>';
+    const sur = (n, t) => n === t ? String(n) : n === 0 ? '<span class="cai-faible">—</span>' : `${n} sur ${t}`;
+    const cats = [];
+    V.forEach(p => { let c = cats[cats.length - 1]; if (!c || c.id !== p.idCat || c.nom !== p.cat) { c = { id: p.idCat, nom: p.cat, P: [] }; cats.push(c); } c.P.push(p); });
+    // Une recherche ou une ligne à confirmer ouvre sa catégorie.
+    const cherche = st.P.q.trim() !== '';
+    return cats.map(c => {
+      const t = c.P.length, ici = c.P.filter(p => p.ici), nO = c.P.filter(p => p.obligatoire === true).length;
+      const cle = c.id + '|' + c.nom;
+      const replie = !!st.P.replie[cle] && !cherche && !c.P.some(p => p.id === st.P.conf);
+      const tete = `<tr class="pdt-cat" data-act="pr-cat" data-cat="${esc(cle)}" aria-expanded="${!replie}"><td colspan="2"><span class="btq-pr-ch" aria-hidden="true">${replie ? '▸' : '▾'}</span>${esc(c.nom)}<span class="cai-faible"> · ${t} ${t > 1 ? 'produits' : 'produit'}</span></td>
+        <td class="btq-pr-b"></td><td class="btq-pr-n">${nO || ''}</td><td class="btq-pr-s btq-pr-n">${sur(ici.filter(p => p.webshop).length, t)}</td><td class="btq-pr-s btq-pr-n">${sur(ici.filter(p => p.retrait).length, t)}</td>
+        <td class="btq-pr-s btq-pr-n">${sur(ici.filter(p => p.bureau).length, t)}</td><td class="btq-pr-s btq-pr-n btq-pr-b">${sur(ici.length, t)}</td></tr>`;
+      if (replie) { return tete; }
+      return tete + c.P.map(p => `<tr class="${p.ici && p.webshop ? '' : 'btq-pr-off'}"><td class="btq-pr-p">${esc(p.nom)}</td><td class="num">${fE(p.prix)}</td>
+        <td class="btq-pr-n btq-pr-b">${p.ici ? esc(p.gamme) + (p.fin ? ` · jusqu’au ${esc(p.fin)}` : '') : '<span class="cai-faible">retiré par vous' + (p.coupeLe ? ' le ' + esc(p.coupeLe.slice(8, 10) + '/' + p.coupeLe.slice(5, 7)) : '') + '</span>'}</td>
+        <td class="btq-pr-n">${p.obligatoire === true ? 'oui' : p.obligatoire == null && p.ici ? '<span class="cai-faible">?</span>' : ''}</td>
+        <td class="btq-pr-s">${oui(p.webshop)}</td><td class="btq-pr-s">${oui(p.retrait)}</td><td class="btq-pr-s">${oui(p.bureau)}</td><td class="btq-pr-s btq-pr-b">${prInterrupteur(p, D)}</td></tr>`
+        + (st.P.conf === p.id ? prConfirmation(p, D) : '')).join('');
+    }).join('');
+  }
+  function pageProduits() {
+    const [D, x] = pret('produits', 'les produits de la boutique en ligne');
+    if (!D) { return tete('') + x; }
+    // Plus rien de retiré : le filtre « Retirés par vous » n'a plus de bouton, le tableau revient à « Tous ».
+    if (st.P.filtre === 'coupes' && !D.resume.coupes) { st.P.filtre = 'tous'; }
+    const R = D.resume, f = st.P.filtre;
+    const ou = D.nomMagasin ? 'à ' + esc(D.nomMagasin) : 'dans votre magasin';
+    const tous = D.nMagasins ? 'les ' + D.nMagasins + ' magasins' : 'tous les magasins';
+    const seg = [['tous', 'Tous ' + D.produits.length], ['webshop', 'Au webshop ' + R.webshop], ['hors', 'Pas au webshop ' + R.hors], ['obligatoires', 'Obligatoires ' + R.obligatoires]]
+      .concat(R.coupes ? [['coupes', 'Retirés par vous ' + R.coupes]] : []);
+    const cles = [...new Set(D.produits.map(p => p.idCat + '|' + p.cat))];
+    const toutReplie = cles.length > 0 && cles.every(k => st.P.replie[k]);
+    const m = st.P.msg;
+    return tete(`<input class="input cai-q" type="search" data-champ="pq" placeholder="Produit ou catégorie" aria-label="Produit ou catégorie" value="${esc(st.P.q)}">`) + `<div class="pdt btq-pr">
+      <p class="cai-res"><b>${R.webshop} produit${R.webshop > 1 ? 's' : ''} au webshop</b> sur ${R.enVente} en vente ${ou}. Le réseau choisit ce qui est au webshop ; vous choisissez ce que votre magasin vend.</p>
+      ${m ? `<div class="cai-msg ${m.err ? 'cai-ko' : 'cai-ok'}" role="status">${esc(maj(m.err || m.texte))}</div>` : ''}
+      ${D.obligatoiresLus ? '' : '<div class="cai-msg cai-att">TF Buddy ne rend pas la liste des produits obligatoires : rien ne se retire tant qu’elle ne se lit pas. <button type="button" class="linklike" data-act="relire">Relire</button></div>'}
+      <div class="pdt-filtres"><div class="seg cai-seg" role="group" aria-label="Filtrer">${seg.map(([k, l]) => `<button type="button" class="${k === f ? 'is-on' : ''}" data-act="pr-filtre" data-v="${k}">${l}</button>`).join('')}</div>
+        <span class="cai-btns"><button type="button" class="btn btn--sm btn--ghost" data-act="pr-tout" data-v="${toutReplie ? 'deplier' : 'replier'}">${toutReplie ? 'Tout déplier' : 'Tout replier'}</button>${D.webshop ? `<a class="btn btn--sm btn--ghost" href="${esc(D.webshop)}" target="_blank" rel="noopener">Voir mon webshop</a>` : ''}</span></div>
+      <section class="card table-card cai-carte"><div class="table-scroll"><table class="pdt-t"><colgroup><col><col style="width:96px"><col style="width:176px"><col style="width:104px"><col style="width:84px"><col style="width:84px"><col style="width:84px"><col style="width:118px"></colgroup><thead>
+        <tr class="btq-pr-g"><th colspan="2"></th><th colspan="5" class="btq-pr-b">Réglé par le réseau <em>· ${tous}</em></th><th class="btq-pr-s btq-pr-b">Votre magasin</th></tr>
+        <tr><th>Catégorie › produit</th><th class="num">Prix TTC</th><th class="btq-pr-b">Gamme</th><th>Obligatoire</th><th class="btq-pr-s">Webshop</th><th class="btq-pr-s">Retrait</th><th class="btq-pr-s">Bureau</th><th class="btq-pr-s btq-pr-b">En vente ici</th></tr>
+        </thead><tbody id="btq-pr-corps">${prCorps(D)}</tbody></table></div></section>
+      <p class="cai-aide">Webshop, Retrait et Bureau (livraison au bureau) valent pour ${tous} : le réseau les règle, comme la gamme et l’obligation. « En vente ici » ne touche que votre magasin, caisse et webshop ensemble ; pour un produit obligatoire il est grisé. Pour retirer un produit du seul webshop : <button type="button" class="linklike" data-act="pr-demande">demande au réseau</button>.</p></div>`;
+  }
+  /** « En vente ici » : l'écriture. La page ne dit que le produit et « vendre ou non » ; le serveur bâtit le reste. */
+  function prEcrire(id) {
+    const D = st.D.produits, p = D && D.ok && D.produits.find(x => x.id === id);
+    if (!p || st.P.occ) { return; }
+    st.P.occ = id; st.P.msg = null; rendre();
+    post('/dashboard/boutique/produits/vente', { id: p.id, vendre: !p.ici, confirme: true })
+      .then(r => { st.P.msg = { texte: r.texte || 'Enregistré dans TF Buddy.' }; })
+      .catch(e => { st.P.msg = { err: e.message }; if (e.corps && e.corps.refus) { st.D.produits = e.corps; } })
+      // Le tableau est relu dans TF Buddy après chaque geste, réussi ou non.
+      .finally(() => { st.P.occ = null; st.P.conf = null; rendre(); if (!(st.D.produits && st.D.produits.refus)) { lire('produits', true); } });
+  }
+
   /* ── Au téléphone (04/12/2026, variante A de docs/maquettes/telephone-pwa) : `lecture` ─────────────────────────────
    * Les réglages et les paiements en une page de lecture : le retrait, la livraison, les exceptions à venir, l'état de
    * Stripe. Aucun formulaire : la boutique et Stripe se règlent à l'ordinateur (le serveur ne change pas). */
@@ -326,7 +424,7 @@
     try {
       const actif = document.activeElement;
       const champ = actif && st.el.contains(actif) && actif.dataset ? (actif.dataset.champ || actif.dataset.b || null) : null;
-      const corps = st.lecture ? pageLecture() : st.onglet === 'paiements' ? pagePaiements() : pageReglages();
+      const corps = st.lecture ? pageLecture() : st.onglet === 'paiements' ? pagePaiements() : st.onglet === 'produits' ? pageProduits() : pageReglages();
       const lecture = Object.keys(st.lit).length > 0;
       st.el.innerHTML = `<div class="cai btq">${lecture ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>`;
       const re = champ ? st.el.querySelector(`[data-champ="${champ}"], [data-b="${champ}"]`) : null;
@@ -368,7 +466,7 @@
     st.relireQ = true; rendre(true);
     return true;
   }
-  function toutRelire() { st.relireQ = false; st.D = {}; st.err = {}; st.B = null; st.bmsg = {}; rendre(); charger(true); }
+  function toutRelire() { st.relireQ = false; st.D = {}; st.err = {}; st.B = null; st.bmsg = {}; st.P.conf = null; st.P.msg = null; rendre(); charger(true); }
   function allerOnglet(o) {
     if (!ONGLETS.some(x => x[0] === o)) { return; }
     garder();
@@ -480,6 +578,14 @@
       case 'rs-suppr-oui': supprimerRestriction(+a.dataset.id); break;
       case 'mail-test': mailTest(); break;
       case 'stripe': stripe(v); break;
+      // Produits : le filtre, les catégories, « En vente ici » (la confirmation sur la ligne, puis l'écriture).
+      case 'pr-filtre': st.P.filtre = PR_FILTRES[v] ? v : 'tous'; st.P.conf = null; rendre(); break;
+      case 'pr-cat': { const k = a.dataset.cat; if (st.P.replie[k]) { delete st.P.replie[k]; } else { st.P.replie[k] = true; } rendre(); break; }
+      case 'pr-tout': { st.P.replie = {}; if (v === 'replier' && st.D.produits && st.D.produits.ok) { st.D.produits.produits.forEach(p => { st.P.replie[p.idCat + '|' + p.cat] = true; }); } st.P.conf = null; rendre(); break; }
+      case 'pr-vente': st.P.conf = +a.dataset.id; st.P.msg = null; rendre(); break;
+      case 'pr-non': st.P.conf = null; rendre(); break;
+      case 'pr-oui': prEcrire(+a.dataset.id); break;
+      case 'pr-demande': if (st.aller) { st.aller('assistance', { onglet: 'reseau' }); } break;
       case 'stripe-copier': {
         const t = st.D.paiements && st.D.paiements.support;
         if (!t) { break; }
@@ -497,6 +603,13 @@
       return;
     }
     if (t.dataset && t.dataset.champ === 'rsq') { if (ev.type === 'input') { rsFiltrer(t); } return; }
+    if (t.dataset && t.dataset.champ === 'pq') {
+      // La recherche des produits : seul le corps du tableau est redessiné, le champ garde son curseur.
+      st.P.q = t.value; st.P.conf = null;
+      const c = st.el.querySelector('#btq-pr-corps'), D = st.D.produits;
+      if (c && D && D.ok) { c.innerHTML = prCorps(D); }
+      return;
+    }
     if (t.dataset && t.dataset.rs) { if (ev.type === 'change' && t.dataset.rs === 'type') { garder(); st.rs.cible = ''; st.rsQ = ''; rendre(); } return; }
     const c = t.dataset && t.dataset.champ;
     if (!c) { return; }
@@ -509,11 +622,12 @@
   window.DashBoutique = {
     racine(shop, o) {
       o = o || {};
-      st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet;
+      st.api = o.apiBase || st.api; st.onOnglet = o.onOnglet || st.onOnglet; st.aller = o.aller || st.aller;
       if (!!o.lecture !== st.lecture) { st.lecture = !!o.lecture; st.msg = null; }
       const neuf = !st.el || st.shop !== String(shop);
       if (neuf) {
-        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, rsQ: '', confirme: false, relance: false, copie: null, Bgarde: null, relireQ: false });
+        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, B: null, bmsg: {}, occ: {}, rs: null, rsSuppr: null, rsQ: '', confirme: false, relance: false, copie: null, Bgarde: null, relireQ: false,
+          P: { q: '', filtre: 'tous', replie: {}, conf: null, occ: null, msg: null } });
         st.el = document.createElement('div'); st.el.className = 'btq-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('change', saisie); st.el.addEventListener('input', saisie);
       }

@@ -399,6 +399,7 @@
   function urlMaj() {
     const u = new URL(location.href);
     u.searchParams.set('shop', S.shop); u.searchParams.set('vue', S.vue); u.searchParams.set('date', S.date);
+    if (!EMBED && !EMBED_PM) { try { localStorage.setItem('cockpit.shop', String(S.shop)); } catch (e) { /* le magasin ouvert, que /production reprend (décision 02, 05/12/2026) */ } }
     if (EMBED) { u.searchParams.set('onglet', S.ppOnglet); }
     if (S.vue === 'production' && !EMBED) { u.searchParams.set('pf', S.pfPage); } else { u.searchParams.delete('pf'); }
     if (ACH_VUES.includes(S.vue) && S.achOng) { u.searchParams.set('ao', S.achOng); } else { u.searchParams.delete('ao'); }
@@ -1328,7 +1329,7 @@
     const V = maVerdictDe(T, false), auj = S.date === AUJ;
     const c = m.net == null ? '' : MA.net(m.netPct);
     return `<div class="db-card ma-hero"><div class="top"><span class="kick">Le résultat du jour</span><span class="chip ${V.cls}">${V.titreN}</span></div>
-      <div class="big"><b class="${c}">${m.net == null ? '—' : fS(m.net)}</b><span>${m.net == null ? esc(m.motifNet || 'P&L incomplet') : fP(m.netPct) + ' des ventes'}</span></div>
+      <div class="big"><b class="${c}">${m.net == null ? '—' : fS(m.net)}</b><span>${m.net == null ? esc(m.motifNet || 'P&L incomplet') : fP(m.netPct) + ' des ventes' + (m.provisoire ? ' · provisoire' : '')}</span></div>
       <div class="sub">${V.n ? 'à surveiller : ' : ''}${V.em}${auj ? ' · la journée continue' : ''}</div>${cascade(m, d)}</div>`;
   }
   /**
@@ -3172,13 +3173,42 @@
     const lignesC = cmd && Array.isArray(cmd.lignes) ? cmd.lignes : [];
     const retard = lignesC.filter(l => String(l.quand || '') < nowStr && String(l.quand || '').slice(0, 10) < AUJ + 'z');
     const retardN = cmd ? (cmd.retard != null ? cmd.retard : retard.length) : 0;
-    // Les tickets du jour d'abord ; tant qu'ils se lisent, le chiffre du Résultat du jour.
-    const ca = ST && ST.totaux ? ST.totaux.ca : (m ? m.ca : null), tk = ST && ST.totaux ? ST.totaux.tickets : (m ? m.tickets : null);
+    // Un seul chiffre d'affaires (décision 03 de l'audit complet, 05/12/2026) : le CA et les clients du jour sont ceux du
+    // rapport de caisse (/exploitation/jour), pour toutes les cartes ; /ventes/stats ne sert qu'en repli, tant que
+    // /exploitation/jour n'a pas répondu, et pour ce que le rapport de caisse n'a pas (les heures, les catégories).
+    const caZ = m && m.ca != null;
+    const ca = caZ ? m.ca : (ST && ST.totaux ? ST.totaux.ca : null), tk = m && m.tickets != null ? m.tickets : (ST && ST.totaux ? ST.totaux.tickets : null);
+    // Les heures du jour : celles de /ventes/stats, sinon de margin-heatmap, raccordées au CA du rapport de caisse (la
+    // courbe finit sur le chiffre du jour). L'heure où le cockpit a lu TF Buddy (`cache.le`), dite une fois au résumé.
+    const hBrut = ST && Array.isArray(ST.heures) && ST.heures.length ? ST.heures : (m && Array.isArray(m.heures) ? m.heures : []);
+    const heures = caZ ? opRaccordHeures(hBrut, m.ca) : hBrut;
+    const lu = caZ && JD && JD.estAujourdhui && JD.cache && JD.cache.le ? opLuA(JD.cache.le) : null;
     const ncL = NC && Array.isArray(NC.nc) ? NC.nc : [];
     const sk = SK && !SK.indispo ? SK : null;
 
     const listeC = CA && Array.isArray(CA.liste) ? CA.liste : [];
-    return { now, fin, U, ST, JD, m, CM, SK, CA, INV, NC, PR, prods, vides, manques, trop, cuissons, prochaine, planning, absents, enPoste, releve, cmd, lignesC, retard, retardN, ca, tk, ncL, sk, listeC };
+    return { now, fin, U, ST, JD, m, CM, SK, CA, INV, NC, PR, prods, vides, manques, trop, cuissons, prochaine, planning, absents, enPoste, releve, cmd, lignesC, retard, retardN, ca, tk, heures, lu, ncL, sk, listeC };
+  }
+  /** Les heures du jour raccordées au CA du rapport de caisse (décision 03, 05/12/2026) : chaque heure × (CA du jour ÷ somme
+   *  des heures), au centime, la dernière heure vendue prend l'arrondi ; les clients par heure ne bougent pas (des entiers).
+   *  Sans heures, sans CA ou sans ventes aux heures : les heures telles quelles. */
+  function opRaccordHeures(H, ca) {
+    if (!Array.isArray(H) || !H.length || ca == null || !(+ca > 0)) { return Array.isArray(H) ? H : []; }
+    const somme = H.reduce((t, x) => t + (+x.ca || 0), 0);
+    if (!(somme > 0)) { return H; }
+    const k = +ca / somme, r2 = v => Math.round(v * 100) / 100;
+    let der = -1;
+    H.forEach((x, i) => { if ((+x.ca || 0) !== 0 && (der < 0 || +x.h >= +H[der].h)) { der = i; } });
+    const out = H.map(x => Object.assign({}, x, { ca: r2((+x.ca || 0) * k) }));
+    out[der].ca = r2(+ca - out.reduce((t, x, i) => i === der ? t : t + x.ca, 0));
+    return out;
+  }
+  /** « 11 h 07 » : l'heure de Bruxelles d'un horodatage ISO (`cache.le` d'une réponse du cockpit). */
+  function opLuA(iso) {
+    const t = new Date(iso);
+    if (isNaN(t)) { return null; }
+    try { return t.toLocaleTimeString('fr-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit', hour12: false }).replace(':', ' h '); }
+    catch (e) { return t.toTimeString().slice(0, 5).replace(':', ' h '); }
   }
   /* ── Le duel avec J−7 (maquette B du 08/10/2026) ──────────────────────────────
    * Chaque chiffre du jour se compare d'abord à J−7 à la même heure (le serveur arrête la
@@ -3564,7 +3594,7 @@
   function opDuelHeures(D) {
     const { now, fin, ST, m } = D;
     const B = opDuelBase(D), j7 = B.j7;
-    const hA = ST && Array.isArray(ST.heures) && ST.heures.length ? ST.heures : (m && Array.isArray(m.heures) ? m.heures : []);
+    const hA = D.heures || [];   // raccordées au CA du rapport de caisse (opDonnees, décision 03)
     const h7 = j7 && Array.isArray(j7.heures) ? j7.heures : [];
     if (!hA.length || !h7.length) { return ''; }
     // Les clients ne se dessinent que si les deux journées ont leurs tickets heure par heure.
@@ -4035,7 +4065,8 @@
     return chrResume({
       aria: 'Résumé du jour', v: fE(ca),
       et: A ? { sig: A.sig, mot: CHR_MOTS[enCours ? 'cours' : 'clos'][A.sig] } : null,
-      q: 'de chiffre d’affaires' + (auj ? (enCours ? ' aujourd’hui, en direct' : ' aujourd’hui') : ' le ' + fD(S.date)),
+      // L'heure de lecture du rapport de caisse, une fois, en gris (décision 03, 05/12/2026), à la place de « , en direct ».
+      q: 'de chiffre d’affaires' + (auj ? ' aujourd’hui' : ' le ' + fD(S.date)), qLu: auj && D.lu ? 'lu à ' + D.lu : '',
       q2: obj ? `${fP(100 * ca / obj)} de l’objectif de ${fE(obj)}` : 'pas d’objectif du jour',
       jauge: obj ? chrJauge(ca, obj, repere, A, enCours ? 'attendu à cette heure' : 'objectif', proj) : '',
       meta: obj ? `${enCours ? 'attendu à ' + opHM(D.now) + ' : ' + fE(attendu) : 'objectif ' + fE(obj)} · <span class="${ca >= repere ? 'ok' : 'ko'}">${fS(ca - repere)}</span>` : '',
@@ -8362,7 +8393,7 @@
     const i = S.intention || (S.btqStripe ? {} : null); S.intention = null;
     if (S.btqStripe) { i.stripe = S.btqStripe; S.btqStripe = null; }
     // Au téléphone (04/12/2026, variante A) : les réglages et les paiements en une page de lecture (`lecture`, boutique.js).
-    const el = window.DashBoutique.racine(S.shop, { apiBase: API, onglet: S.btqOng, intention: i, lecture: estMobile(),
+    const el = window.DashBoutique.racine(S.shop, { apiBase: API, onglet: S.btqOng, intention: i, lecture: estMobile(), aller: allerVers,
       onOnglet: o => { if (S.vue === 'boutique' && S.btqOng !== o) { S.btqOng = o; urlMaj(); } } });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
     urlMaj();
@@ -8549,19 +8580,23 @@
   // Les onglets que allerVers sait ouvrir, libellés repris des modules (rapports.js, caisse.js, factures.js, produits.js,
   // achats.js, boutique.js, assistance.js, reglages.js, le catalogue) : [vue, onglet, libellé]. L'onglet qui porte le nom
   // de sa page (Matières, Stock) n'y est pas : la page suffit.
+  // Les mots-clés (05/12/2026, Sam : « je ne voyais pas dans le search bar » — royalties, système de caisse, Stripe
+  // Connect ; maquette panel/docs/maquettes/rail-recherche-mots-cles/) : un quatrième élément, les mots qu'on tape pour
+  // cet onglet et qui ne sont pas dans son libellé. Trouvée par un mot-clé, la ligne l'écrit dessous, en gris.
   const RQ_ONGLETS = [
     ['rapports', 'jour', 'Jour'], ['rapports', 'mois', 'Mois'], ['rapports', 'periode', 'Période'], ['rapports', 'marge', 'Ventes et marge'],
     ['rapports', 'efficacite', 'Efficacité'], ['rapports', 'objectifs', 'Objectifs'], ['rapports', 'reseau', 'Réseau'],
     ['caisse', 'tickets', 'Tickets'], ['caisse', 'corrections', 'Corrections'], ['caisse', 'controle', 'Contrôle'],
     ['factures', 'afacturer', 'À facturer'], ['factures', 'emises', 'Émises'], ['factures', 'differes', 'Paiements différés'],
     ['factures', 'documents', 'Documents'], ['factures', 'peppol', 'Peppol'],
+    ['tresorerie', 'frais', 'Frais'], ['tresorerie', 'redevances', 'Redevances', ['royalties']],
     ['produits', 'developpement', 'Développement'], ['produits', 'tarifs', 'Tarifs'], ['produits', 'caisse', 'En caisse'],
     ['produits', 'periodes', 'Périodes'], ['produits', 'stock', 'Stock'], ['produits', 'pertes', 'Pertes'],
     ['matieres', 'tarifs', 'Tarifs'], ['matieres', 'fournisseurs', 'Fournisseurs'], ['matieres', 'appels', 'Appels d’offres'],
     ['cmdfour', 'cours', 'En cours'], ['cmdfour', 'nouvelle', 'Nouvelle commande'], ['cmdfour', 'recues', 'Reçues'], ['cmdfour', 'demandes', 'Demandes d’achat'],
     ['stock', 'inventaire', 'Inventaire'], ['stock', 'historique', 'Historique'],
     ['reclamation', 'hors', 'Hors produit'],
-    ['boutique', 'reglages', 'Réglages'], ['boutique', 'paiements', 'Paiements'],
+    ['boutique', 'reglages', 'Réglages'], ['boutique', 'paiements', 'Paiements', ['Stripe Connect']], ['boutique', 'produits', 'Produits'],
     ['catalogue', 'supports', 'Supports marketing'],
     ['social', 'publier', 'Créer un post'], ['social', 'calendrier', 'Calendrier'], ['social', 'commentaires', 'Commentaires'], ['social', 'messages', 'Messages privés'],
     ['social', 'avis-google', 'Avis Google'], ['social', 'operations', 'Publicités et opérations'], ['social', 'instagram', 'Grille Instagram'],
@@ -8569,7 +8604,7 @@
     ['assistance', 'demandes', 'Mes demandes'], ['assistance', 'reseau', 'Demandes au réseau'], ['assistance', 'consultants', 'Consultants'],
     ['assistance', 'reunions', 'Réunions'], ['assistance', 'savoir', 'Base de connaissance'],
     ['reglages', 'appareils', 'Appareils'], ['reglages', 'etiquettes', 'Imprimante d’étiquettes'], ['reglages', 'vente', 'Paramètres de vente'],
-    ['reglages', 'modeles', 'Modèles de messages'], ['reglages', 'profil', 'Mon profil'], ['reglages', 'abonnement', 'Abonnement'],
+    ['reglages', 'modeles', 'Modèles de messages'], ['reglages', 'profil', 'Mon profil'], ['reglages', 'abonnement', 'Abonnement', ['licence', 'système de caisse']],
   ];
   const rqSvg = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${PAR_ICO[k]}</svg>`;
   /** Les pages (celles du rail, puis la Boîte mail, le coffre et les paramètres) et les onglets, faits une fois. */
@@ -8582,7 +8617,7 @@
     mettre('coffre', 'Mon coffre-fort', railIco(RAIL_ICO.coffre));
     mettre('mails', 'Mails et automatisations', railIco(RAIL_ICO.auto));
     mettre('reglages', 'Réglages TF Buddy', rqSvg('roue'));
-    RQ_ONGLETS.forEach(([v, o, l]) => { if (page[v]) { P.push({ vue: v, onglet: o, lib: l, page: page[v].lib, ico: page[v].ico }); } });
+    RQ_ONGLETS.forEach(([v, o, l, mots]) => { if (page[v]) { P.push({ vue: v, onglet: o, lib: l, page: page[v].lib, ico: page[v].ico, mots: mots || [] }); } });
     return (RQ.idx = P);
   }
   /** Où q commence un mot de t, accents et casse ignorés : [début, fin] en caractères de t, ou null. */
@@ -8599,13 +8634,18 @@
     }
     return null;
   }
-  /** Les lignes trouvées (huit au plus) : ce qui commence par q d'abord, les pages avant les onglets, dans l'ordre du rail. */
+  /** Les lignes trouvées (huit au plus) : ce qui commence par q d'abord, les pages avant les onglets, dans l'ordre du rail ;
+   *  puis celles qu'un mot-clé trouve (`mot`, `mm` : le mot-clé et la partie tapée), leur libellé n'ayant rien donné. */
   function rqTrouver(q) {
     const n = parNorm(q).trim().replace(/\s+/g, ' ');
     if (!n) { return []; }
     const L = railIaOuvert() ? [{ vue: 'assistant', lib: 'Assistant IA', ico: iaIcone(16, '') }].concat(rqIndex()) : rqIndex();
-    return L.map((r, k) => { const m = rqMot(r.lib, n); return m ? Object.assign({ m, rang: (m[0] ? 2 : 0) + (r.onglet ? 1 : 0), k }, r) : null; })
-      .filter(Boolean).sort((a, b) => a.rang - b.rang || a.k - b.k).slice(0, 8);
+    return L.map((r, k) => {
+      const m = rqMot(r.lib, n);
+      if (m) { return Object.assign({ m, rang: (m[0] ? 2 : 0) + (r.onglet ? 1 : 0), k }, r); }
+      for (const mot of r.mots || []) { const mm = rqMot(mot, n); if (mm) { return Object.assign({ mot, mm, rang: 4 + (mm[0] ? 1 : 0), k }, r); } }
+      return null;
+    }).filter(Boolean).sort((a, b) => a.rang - b.rang || a.k - b.k).slice(0, 8);
   }
   const rqTfb = () => !!(window.DashBarre && window.DashBarre.rechercher);
   function rqChamp() {
@@ -8615,7 +8655,11 @@
     const q = RQ.q.trim(), L = rqTrouver(q), tfb = rqTfb(), nb = L.length + (tfb ? 1 : 0);
     if (RQ.i >= nb) { RQ.i = 0; }
     const fort = (l, m) => { const c = [...l]; return esc(c.slice(0, m[0]).join('')) + '<b>' + esc(c.slice(m[0], m[1]).join('')) + '</b>' + esc(c.slice(m[1]).join('')); };
-    return `<div class="db-rq-res">${L.length ? L.map((r, k) => `<button type="button" class="sidebar__item${k === RQ.i ? ' rq-1' : ''}" data-rqi="${k}">${r.ico}<span class="sidebar__item-label">${fort(r.lib, r.m)}</span>${r.page ? `<small>${esc(r.page)}</small>` : ''}</button>`).join('')
+    // Trouvée par un mot-clé : le libellé, puis dessous en gris le mot-clé (la partie tapée en gras) et la page.
+    const ligne = (r, k) => r.mot
+      ? `<button type="button" class="sidebar__item rq-mot${k === RQ.i ? ' rq-1' : ''}" data-rqi="${k}">${r.ico}<span class="sidebar__item-label">${esc(r.lib)}<small>${fort(r.mot, r.mm)}${r.page ? ' \u00b7 ' + esc(r.page) : ''}</small></span></button>`
+      : `<button type="button" class="sidebar__item${k === RQ.i ? ' rq-1' : ''}" data-rqi="${k}">${r.ico}<span class="sidebar__item-label">${fort(r.lib, r.m)}</span>${r.page ? `<small>${esc(r.page)}</small>` : ''}</button>`;
+    return `<div class="db-rq-res">${L.length ? L.map(ligne).join('')
       : `<p class="db-rq-vide">Aucune page « ${esc(q)} ».</p>`}${tfb ? `<button type="button" class="sidebar__item db-rq-tfb${RQ.i === L.length ? ' rq-1' : ''}" data-rqtfb="1">${rqSvg('loupe')}<span class="sidebar__item-label">Chercher « ${esc(q)} » dans TF Buddy<small>clients, tickets, offres</small></span></button>` : ''}</div>`;
   }
   /** Redessine le corps du rail seul : la case n'est pas touchée pendant la frappe. */
@@ -8663,6 +8707,8 @@
     if (k < 0) { if (rqTfb()) { window.DashBarre.rechercher(q); } return; }
     if (!r) { return; }
     if (!r.onglet) { S.vue = r.vue; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); return; }
+    // Un onglet de la Trésorerie (Frais, Redevances) : dit à son module par S.trOnglet, comme « vue=frais ».
+    if (r.vue === 'tresorerie') { S.vue = 'tresorerie'; S.trOnglet = r.onglet; S.heure = null; S.jourH = null; S.anQ = null; urlMaj(); charger(false); return; }
     allerVers(r.vue, r.vue === 'reclamation' ? { hors: true } : { onglet: r.onglet });
   }
   /* --- Les paramètres (22/11/2026, Sam : « Mails et automatisations sont des paramètres : pour gagner de la place dans
@@ -9244,7 +9290,10 @@
   function tuile(k, v, s, cls) { return `<div class="db-tui ${cls || ''}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`; }
   /* Le P&L court hors TVA (16/11/2026, src/pnl_ht.php, maquette docs/maquettes/frais-tva) : le CA encaissé (TTC) en tête,
    * la TVA des tickets retirée, puis tout se rapporte au CA hors TVA ; les frais généraux sans leur TVA (onglet Frais).
-   * Une réponse d'avant (sans `caHt`) garde l'ancienne cascade. */
+   * Une réponse d'avant (sans `caHt`) garde l'ancienne cascade.
+   * Avant la fermeture (décision 01 de l'audit complet, variante B, 05/12/2026 ; `m.provisoire`, exJourCalcul) : « provisoire »
+   * en gris à côté du résultat, les frais au prorata de la journée écoulée, le personnel des heures faites au planning, et ce
+   * que chacun pèsera à la fermeture. */
   function cascade(m, d) {
     const se = (d && d.seuils) || {};
     const ca = m.ca != null ? m.ca : m.realise;
@@ -9264,16 +9313,22 @@
       ${ligne('− TVA des tickets', fP(m.tvaPart) + ' du TTC · ' + esc(m.tvaSource || ''), fE(-m.tva), '', gris, barreCa(m.tva), false, 'reversée à l’État')}
       ${ligne('= Chiffre d’affaires hors TVA', '', fE(m.caHt), '100 %', 'var(--color-text)', 100, true, '')}`
       : ligne('Chiffre d’affaires', clients, fE(ca), '100 %', 'var(--color-text)', 100, true, '');
-    const noteFrais = ht && m.overheadSaisi != null
-      ? `${fE(m.overheadSaisi)} saisis, ${fE(m.overheadTva || 0)} de TVA retirée${m.fraisAIndiquer ? ' · ' + m.fraisAIndiquer + ' poste' + (m.fraisAIndiquer > 1 ? 's' : '') + ' à indiquer' : ''} <span class="db-cl-lien" data-vue="frais" role="button" tabindex="0" title="${esc(m.fraisSource || '')}">Frais ▸</span>` : '';
+    // Avant la fermeture : ce que pèsent le personnel et les frais de la journée entière, à droite ; d'où vient le montant, dessous.
+    const prov = !!m.provisoire, partJ = prov && m.provisoirePart != null ? fP0(m.provisoirePart) + ' de la journée' : '';
+    const sousPers = [se.labour != null ? 'cible ' + fP(persPaliers(se).cible) : '', prov ? (m.labourProvisoire === 'heures faites' ? 'heures faites' : (m.labourProvisoire === 'prorata' ? partJ : '')) : ''].filter(Boolean).join(' · ');
+    const notePers = [prov && m.labourJour != null ? fE(m.labourJour) + ' à la fermeture' : '', fr].filter(Boolean).join(' · ');
+    const sousFrais = [se.overhead != null ? 'seuil ' + fP(se.overhead) : '', partJ].filter(Boolean).join(' · ');
+    const lienFrais = `<span class="db-cl-lien" data-vue="frais" role="button" tabindex="0" title="${esc(m.fraisSource || '')}">Frais ▸</span>`;
+    const noteFrais = prov && m.overheadJour != null ? `${fE(m.overheadJour)} à la fermeture ${ht ? lienFrais : ''}` : ht && m.overheadSaisi != null
+      ? `${fE(m.overheadSaisi)} saisis, ${fE(m.overheadTva || 0)} de TVA retirée${m.fraisAIndiquer ? ' · ' + m.fraisAIndiquer + ' poste' + (m.fraisAIndiquer > 1 ? 's' : '') + ' à indiquer' : ''} ${lienFrais}` : '';
     return `<div class="db-cascade">
       ${tete}
       ${ligne('− Coût matière', se.food != null ? 'seuil ' + fP(se.food) : '', m.coutMatiere == null ? '—' : fE(-m.coutMatiere), fP(m.coutMatierePct), feu(m.coutMatierePct, se.food), barre(m.coutMatierePct), false)}
       ${ligne('= Marge brute', '', fE(m.margeBrute), fP(mbPct), 'var(--color-text)', barre(mbPct), true)}
       ${m.invendus === undefined ? '' : ligne('− Invendus et poubelle', m.invendus == null ? 'panel muet — rien retranché' : (m.invendusDeclare ? (m.invendusPieces ? fN(m.invendusPieces) + ' pièce' + (m.invendusPieces > 1 ? 's' : '') : '') : 'rien déclaré au panel'), m.invendus == null ? '—' : fE(-m.invendus), m.invendus == null ? '' : fP(m.invendusPct), m.invendus ? (m.invendusPct > 5 ? 'var(--stop)' : 'var(--prize)') : 'var(--color-text-muted)', barre(m.invendusPct), false, 'les saisies ▸', ' data-invmodale="1" role="button" tabindex="0" title="Le détail des saisies : heure, opérateur, produit, quantité"')}
-      ${ligne('− Personnel', se.labour != null ? 'cible ' + fP(persPaliers(se).cible) : '', m.labour == null ? '—' : fE(-m.labour), fP(m.labourPct), persCoul(m.labourPct, se), barre(m.labourPct), false, fr)}
-      ${ligne(ht ? '− Frais généraux hors TVA' : '− Frais généraux', se.overhead != null ? 'seuil ' + fP(se.overhead) : '', m.overhead == null ? '—' : fE(-m.overhead), fP(m.overheadPct), feu(m.overheadPct, se.overhead), barre(m.overheadPct), false, noteFrais)}
-      ${ligne(ht ? '= Résultat hors TVA' : '= Résultat', m.net == null ? esc(m.motifNet || 'non calculable') : '', m.net == null ? '—' : fS(m.net), fP(m.netPct), feuRes(m.netPct), barre(m.netPct), true, m.net != null && m.motifNet ? esc(m.motifNet) : '')}
+      ${ligne('− Personnel', sousPers, m.labour == null ? '—' : fE(-m.labour), fP(m.labourPct), persCoul(m.labourPct, se), barre(m.labourPct), false, notePers)}
+      ${ligne(ht ? '− Frais généraux hors TVA' : '− Frais généraux', sousFrais, m.overhead == null ? '—' : fE(-m.overhead), fP(m.overheadPct), feu(m.overheadPct, se.overhead), barre(m.overheadPct), false, noteFrais)}
+      ${ligne((ht ? '= Résultat hors TVA' : '= Résultat') + (prov ? ' <span class="mu" style="font-weight:400">provisoire</span>' : ''), m.net == null ? esc(m.motifNet || 'non calculable') : '', m.net == null ? '—' : fS(m.net), fP(m.netPct), feuRes(m.netPct), barre(m.netPct), true, m.net != null && m.motifNet ? esc(m.motifNet) : '')}
     </div>`;
   }
 
@@ -10197,7 +10252,7 @@
       : (o.ok ? `<div class="chr-l2"><p class="ac-ok">${esc(o.ok)}</p></div>` : '');
     return `<section class="db-card chr" aria-label="${esc(o.aria)}"><div class="chr-l1">
         <div class="chr-v"><span class="chr-kv">${o.v}</span>${o.et ? `<span class="chr-et"><i class="ac-ic ac-${o.et.sig}" aria-hidden="true"></i>${esc(o.et.mot)}</span>` : ''}</div>
-        <div class="chr-q">${esc(o.q)}${o.q2 ? `<span>${o.q2}</span>` : ''}</div>
+        <div class="chr-q">${esc(o.q)}${o.qLu ? `<i class="chr-lu"> · ${esc(o.qLu)}</i>` : ''}${o.q2 ? `<span>${o.q2}</span>` : ''}</div>
         <div class="chr-g">${o.jauge || ''}${o.meta ? `<p class="chr-meta">${o.meta}</p>` : ''}</div>
         ${o.lev ? `<div class="chr-lev">${o.lev}</div>` : ''}</div>${l2}</section>`;
   }
@@ -10635,9 +10690,10 @@
       });
       // Le jour regardé prend le chiffre en direct de la page (/exploitation/jour, relu toutes les 2 min) :
       // la période du mois, gardée 5 min par le serveur, retarderait la case d'aujourd'hui.
-      // Le même chiffre que la page : les tickets lus (/ventes/stats), sinon /exploitation/jour.
+      // Le même chiffre que la page (décision 03, 05/12/2026) : le rapport de caisse (/exploitation/jour), sinon les tickets
+      // lus (/ventes/stats) tant qu'il n'a pas répondu.
       const vif = ops ? magasin(S.aux['jourM|' + S.date]) : null, STv = ops ? S.st[cleSt()] : null;
-      const caVif = STv && STv.totaux && STv.totaux.ca != null ? STv.totaux.ca : (vif ? vif.ca : null);
+      const caVif = vif && vif.ca != null ? vif.ca : (STv && STv.totaux && STv.totaux.ca != null ? STv.totaux.ca : null);
       if (caVif != null) { lus[S.date] = Object.assign({}, lus[S.date] || {}, { ca: caVif, objectif: vif && vif.objectifJour != null ? vif.objectifJour : (lus[S.date] || {}).objectif }); }
       const totS = J.reduce((t, d) => t + (lus[d] && lus[d].ca != null && d <= AUJ ? +lus[d].ca : 0), 0);
       tete = 'semaine du ' + fdC(J[0]) + ' au ' + fdC(J[6]) + (!ops && totS ? ' · ' + fE(totS) : '');

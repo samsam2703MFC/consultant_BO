@@ -212,6 +212,7 @@ require __DIR__ . '/../../../panel/src/rapports_tfb.php';              // Les ch
 require __DIR__ . '/../../../panel/src/personnel_tfb.php';             // Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches en retard, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/concurrents_tfb.php';           // Vendre › Concurrence › Gérer les concurrents : corriger, désactiver, supprimer, dans TF Buddy (04/12/2026)
 require __DIR__ . '/../../../panel/src/boutique_tfb.php';              // Marketing › Boutique en ligne : réglages, Stripe, demandes de livraison, dans TF Buddy (03/12/2026)
+require __DIR__ . '/../../../panel/src/boutique_produits.php';         // Boutique en ligne › Produits : le tableau du webshop, « En vente ici », un magasin ne coupe que lui (05/12/2026)
 require __DIR__ . '/../../../panel/src/campagnes_tfb.php';             // Mon marketing · Campagnes locales, Mon catalogue · Supports marketing, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/assistance_tfb.php';            // Se former et aide › Assistance : demandes, consultants, réunions, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/redevances_tfb.php';            // Trésorerie › Redevances : les factures de redevances du franchiseur, dans TF Buddy (03/12/2026)

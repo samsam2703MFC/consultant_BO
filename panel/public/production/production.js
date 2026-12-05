@@ -33,8 +33,19 @@
   const AUJ = (() => { const t = new Date(); try { const j = t.toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' }); if (/^\d{4}-\d{2}-\d{2}$/.test(j)) { return j; } } catch (e) { /* l'horloge du poste */ } return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); })();
   const dateOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
   const decale = (d, n) => { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + n); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+  // Le magasin (décision 02 de l'audit complet, 05/12/2026, choix de Sam : « le id shop du magasin ouvert » dans le
+  // dashboard) : ?shop= d'abord ; sinon le magasin ouvert dans le dashboard de ce navigateur (localStorage cockpit.shop,
+  // que le dashboard écrit à chaque ouverture et qu'un choix ici réécrit) ; sinon la liste des magasins, et rien n'est
+  // lu. Une session de magasin garde son magasin (départ, plus bas). Dans le rail (?embed=1), le magasin vient du
+  // dashboard : la mémoire n'y est ni lue ni écrite.
+  const CLE_SHOP = 'cockpit.shop';
+  const memoire = () => { if (EMBED) { return null; } try { const v = localStorage.getItem(CLE_SHOP); return /^\d+$/.test(v || '') ? v : null; } catch (e) { return null; } };
+  const retenir = id => { if (EMBED) { return; } try { if (id) { localStorage.setItem(CLE_SHOP, String(id)); } else { localStorage.removeItem(CLE_SHOP); } } catch (e) { /* navigation privée */ } };
   const S = {
-    shop: q.get('shop') || '4',
+    shop: q.get('shop') || memoire(),
+    deMemoire: !q.get('shop') && !!memoire(),   // un magasin retenu fermé depuis est oublié au retour de /stores
+    acces: null, pret: false,   // la session (garde.js) : aucune lecture avant elle
+    storesLus: false,
     // ?page= choisit l'onglet ; sans lui (ou l'ancien ?page=suivi), le plan.
     page: PAGES.some(p => p[0] === q.get('page')) ? q.get('page') : 'plan',
     date: dateOk(q.get('date')) ? q.get('date') : AUJ,   // ramené à aujourd'hui hors du plan, au départ
@@ -76,6 +87,7 @@
   const cle = () => S.page + '|' + S.shop + '|' + (S.page === 'params' ? '' : S.date);
   const chemin = () => '/production/flux/' + S.page + '?shop=' + encodeURIComponent(S.shop) + (S.page === 'params' ? '' : '&date=' + S.date);
   function charger(force) {
+    if (!S.shop || !S.pret) { rendre(); return; }   // sans magasin, la liste ; avant la session, rien n'est lu
     const k = cle();
     if (force) { delete S.cmd[S.shop + '|' + S.date]; }
     if (S.enCours[k] || (!force && S.data[k])) { rendre(); return; }
@@ -95,18 +107,32 @@
   }
   function urlMaj() {
     const u = new URLSearchParams(location.search);
-    u.set('shop', S.shop); u.set('page', S.page); u.set('date', S.date);
+    if (S.shop) { u.set('shop', S.shop); } else { u.delete('shop'); }
+    u.set('page', S.page); u.set('date', S.date);
     u.delete('vie');
     history.replaceState(null, '', location.pathname + '?' + u.toString());
   }
   function aller(page) { S.page = page; S.clot = null; S.msg = null; if (!FUTUR(page) && S.date > AUJ) { S.date = AUJ; } urlMaj(); charger(false); }
+  /** Un magasin choisi ici (la liste, le sélecteur) : la page le lit, et ce navigateur le retient. */
+  function choisirShop(id) {
+    if (!id) { return; }
+    S.shop = String(id); S.deMemoire = false; S.edit = null; S.editF = null; S.simF = null; S.clot = null; S.msg = null;
+    retenir(S.shop); urlMaj(); charger(false);
+  }
+  /** Les magasins du sélecteur et de la liste : ceux de la session pour un franchisé, le réseau pour le siège. */
+  function magasins() {
+    const a = S.acces;
+    if (!a || a.role !== 'franchise') { return S.stores; }
+    const siens = (a.shops || []).map(String);
+    return S.stores.filter(s => siens.includes(String(s.id)));
+  }
   function signe(v) { S.par = v; try { localStorage.setItem('pf.par', v); } catch (e) { /* navigation privée */ } }
 
   /* --- le cadre --------------------------------------------------------------- */
   function entete() {
     if (EMBED) { return ''; }
-    return `<div class="pf-hd"><img src="../assets/img/logo.png" alt=""><div><div class="pf-titre">Production <small>${esc((PAGES.find(p => p[0] === S.page) || PAGES[1])[1])}</small></div><div class="pf-sous">${esc(nomShop())} · ${esc(fDL(S.date))}${S.date === AUJ ? ' · aujourd’hui' : (S.date === decale(AUJ, 1) ? ' · demain' : '')}</div></div><span class="sp"></span>
-      <label class="pf-lab">Magasin <select id="pf-shop">${(S.stores.length ? S.stores : [{ id: S.shop, nom: 'Magasin ' + S.shop }]).map(s => `<option value="${esc(s.id)}"${String(s.id) === String(S.shop) ? ' selected' : ''}>${esc(s.nom)}</option>`).join('')}</select></label>
+    return `<div class="pf-hd"><img src="../assets/img/logo.png" alt=""><div><div class="pf-titre">Production <small>${esc((PAGES.find(p => p[0] === S.page) || PAGES[1])[1])}</small></div><div class="pf-sous">${S.shop ? esc(nomShop()) + ' · ' : ''}${esc(fDL(S.date))}${S.date === AUJ ? ' · aujourd’hui' : (S.date === decale(AUJ, 1) ? ' · demain' : '')}</div></div><span class="sp"></span>
+      <label class="pf-lab">Magasin <select id="pf-shop">${S.shop ? '' : '<option value="" selected>Choisir…</option>'}${(magasins().length ? magasins() : (S.shop ? [{ id: S.shop, nom: 'Magasin ' + S.shop }] : [])).map(s => `<option value="${esc(s.id)}"${String(s.id) === String(S.shop) ? ' selected' : ''}>${esc(s.nom)}</option>`).join('')}</select></label>
       </div>`;
   }
   /** Les cinq pages, dans l'ordre de la journée — hors du cockpit seulement. */
@@ -129,6 +155,11 @@
       return `<button data-jour="${d}" class="${d === S.date ? 'on' : ''}${n === 0 ? ' auj' : ''}"><b>${lib}</b><small>${n === 0 || n === 1 || n === -1 ? JOURS_L[t.getDay()].slice(0, 3) + '. ' : ''}${fD(d)}</small></button>`; }).join('')}</div>
       <span class="autre"><button class="pf-btn" data-pas="-1" title="jour précédent">‹</button><input type="date" id="pf-date" class="${dedans ? '' : 'on'}" value="${S.date}" max="${maxDate()}"><button class="pf-btn" data-pas="1" title="jour suivant"${S.date >= maxDate() ? ' disabled' : ''}>›</button></span></div>`;
   }
+  /** Sans magasin : la liste, sur le composant de la barre des jours ; le choix est retenu par ce navigateur. */
+  function barreMagasins() {
+    const L = magasins();
+    return `<div class="pf-jours"><span class="pf-k">Choisissez un magasin</span><div class="ch">${L.map(s => `<button data-choix="${esc(s.id)}"><b>${esc(s.nom)}</b></button>`).join('')}</div>${L.length ? '' : `<span class="mu">${S.storesLus ? 'Aucun magasin ouvert.' : 'Lecture des magasins…'}</span>`}<span class="autre mu">Ce poste retiendra votre choix.</span></div>`;
+  }
   /** Changer de jour : la page relit, l'adresse suit, et le cockpit qui l'intègre retient le jour. */
   function choisirJour(d) {
     if (!dateOk(d) || d > maxDate()) { return; }
@@ -142,6 +173,7 @@
   function message() { return S.msg ? `<div class="pf-msg ${S.msg.ok ? 'ok' : 'ko'}">${esc(S.msg.t)}</div>` : ''; }
 
   function rendre() {
+    if (!S.shop) { $.innerHTML = entete() + onglets() + message() + (S.pret ? barreMagasins() : attente(3)); brancher(); return; }
     const k = cle(), d = S.data[k];
     let h = entete() + onglets() + message() + barreJours();
     if (S.err[k]) { h += `<div class="pf-err">${esc(S.err[k])} <button class="pf-btn" data-relire="1">Relire</button></div>`; }
@@ -643,7 +675,8 @@
   function brancher() {
     const on = (sel, ev, f) => $.querySelectorAll(sel).forEach(el => el.addEventListener(ev, e => f(el, e)));
     on('[data-page]', 'click', b => aller(b.dataset.page));
-    on('#pf-shop', 'change', s => { S.shop = s.value; S.edit = null; S.editF = null; S.simF = null; S.clot = null; S.msg = null; urlMaj(); charger(false); });
+    on('#pf-shop', 'change', s => choisirShop(s.value));
+    on('[data-choix]', 'click', b => choisirShop(b.dataset.choix));
     on('#pf-date', 'change', i => choisirJour(i.value));
     on('[data-pas]', 'click', b => choisirJour(decale(S.date, +b.dataset.pas)));
     on('[data-jour]', 'click', b => choisirJour(b.dataset.jour));
@@ -744,7 +777,29 @@
   // La clôture ne va pas au-delà d'aujourd'hui ; le plan, sept jours.
   if (!FUTUR(S.page) && S.date > AUJ) { S.date = AUJ; }
   if (FUTUR(S.page) && S.date > decale(AUJ, 7)) { S.date = AUJ; }
-  lire('/stores?statut=tous').then(l => { S.stores = (Array.isArray(l) ? l : []).filter(s => !s.status || /ouvert/i.test(s.status)).map(s => ({ id: s.id, nom: s.nom || s.name })); rendre(); }).catch(() => {});
-  urlMaj();
-  charger(false);
+  /** Un magasin retenu qui n'est plus ouvert : oublié, la liste (le siège seulement, une fois la session connue). */
+  function oublierFerme() {
+    if (S.pret && S.deMemoire && S.stores.length && !S.stores.some(s => String(s.id) === String(S.shop))) { S.shop = null; S.deMemoire = false; retenir(null); urlMaj(); }
+  }
+  lire('/stores?statut=tous').then(l => {
+    S.stores = (Array.isArray(l) ? l : []).filter(s => !s.status || /ouvert/i.test(s.status)).map(s => ({ id: s.id, nom: s.nom || s.name }));
+    oublierFerme();
+    rendre();
+  }).catch(() => {}).finally(() => { S.storesLus = true; if (!S.shop) { rendre(); } });
+  // La session d'abord (garde.js, window.ACCES_PRET) : un franchisé lit son magasin, jamais la mémoire ni la liste, et
+  // aucune lecture ne part sur un magasin qui n'est pas le sien (plus de réponse 403). Sans garde.js : tout de suite.
+  const session = window.ACCES_PRET || Promise.resolve(window.ACCES || null);
+  session.then(a => {
+    S.acces = a || null;
+    if (a && a.role === 'franchise') {
+      const siens = (a.shops || []).map(String);
+      if (!siens.includes(String(S.shop))) { S.shop = siens[0] || null; }
+      S.deMemoire = false;
+    }
+    S.pret = true;
+    oublierFerme();
+    urlMaj();
+    charger(false);
+  });
+  rendre();   // l'adresse ne change qu'une fois la session connue : garde.js la lit
 })();
