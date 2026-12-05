@@ -10,10 +10,10 @@
 - La lecture : `products/available?include=portions,economics` (`pxpLigneLue` `:242`), les `include` de la lecture des
   Tarifs moins les périodes : la même lecture, pas une de plus (premier « incertain » ci-dessous : non vérifié sur le
   vrai TF Buddy, aucune lecture réelle n'a été faite pour ce point).
-- Écran : Tarifs (`apercuLigne`, `panel/public/dashboard/produits.js:183` ; la case `tperte` `:627` ; `enregistrerPrix`
-  `:503`) et la fiche (`ficheAdapter`, `panel/public/dashboard/dashboard.js:9724`, `:9748` ; `ficheAdapterAgir` `:9752`) :
+- Écran : Tarifs (`apercuLigne`, `panel/public/dashboard/produits.js:183` ; la case `tperte` `:648` ; `enregistrerPrix`
+  `:524`) et la fiche (`ficheAdapter`, `panel/public/dashboard/dashboard.js:9724`, `:9748` ; `ficheAdapterAgir` `:9752`) :
   la phrase du serveur en bordeaux, la case, « Confirmer ce prix » éteint sans elle, `aPerte: true` dans l'écriture. Un
-  prix retapé fait tomber l'aperçu et la case avec lui. CSS : `produits.css:23`, `dashboard.css:1789`.
+  prix retapé fait tomber l'aperçu et la case avec lui. CSS : `produits.css:28`, `dashboard.css:1789`.
 - Le « vu en passant » est corrigé (`ficheRendreApres`, `dashboard.js:9876` ; le `blur` du champ `:9996`) : l'état tout
   de suite, le rendu après le geste. Vérifié au banc : avec le script d'avant, le clic direct est perdu ; avec celui du
   dépôt, l'aperçu s'ouvre (et Tab pose le focus sur « + » au lieu de la croix).

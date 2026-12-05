@@ -300,6 +300,27 @@
   }
 
   /* ── Stock ──────────────────────────────────────────────────────────────────────────────────────────────────── */
+  /* Un comptage hors d'échelle (05/12/2026, audit complet, décision 18) : la case qui confirme le nombre le dit, avec
+   * l'écart. Le stock attendu est celui que l'écran a lu (« En stock »). Avec un stock attendu (> 0) : au-delà de dix fois,
+   * strictement (30 pour 3 ne change rien, 31 oui). Sans repère (jamais compté, 0 ou négatif) : dès 100 pièces. En
+   * dessous, le libellé d'avant (« c'est le nombre compté », compteDit rend ''). Une règle d'écran : le serveur ne change
+   * pas. Le nombre au format français, espaces insécables (`nf` remet des espaces ordinaires) ; le retour écrit tient le
+   * libellé sur deux lignes, la ligne du tableau garde sa hauteur. */
+  const COMPTE_FOIS = 10, COMPTE_SANS_REPERE = 100;
+  const nfi = n => Number(n).toLocaleString('fr-BE', { maximumFractionDigits: 4 }).replace(/\s/g, '\u00a0');
+  const compteDit = (s, val) => {
+    const v = String(val).trim(); if (!s || !QTE.test(v)) { return ''; }
+    const n = +v.replace(',', '.');
+    if (s.initialise === null || s.stock == null) { return n >= COMPTE_SANS_REPERE ? nfi(n) + ', pour un produit<br>jamais compté' : ''; }
+    if (+s.stock <= 0) { return n >= COMPTE_SANS_REPERE ? nfi(n) + ', pour un stock<br>attendu de\u00a0' + nfi(s.stock) : ''; }
+    return n > COMPTE_FOIS * s.stock ? nfi(n) + ', soit plus de dix fois<br>le stock attendu\u00a0(' + nfi(s.stock) + ')' : '';
+  };
+  /** La saisie du comptage : le libellé de la case suit le nombre ; s'il change, la case se décoche (elle confirme le nombre écrit). */
+  function saisieCompte(val) {
+    const e = st.s.edit, s = ((st.D.stock || {}).produits || []).find(x => x.id === e.id), avant = QTE.test(String(e.val).trim()), dit = compteDit(s, e.val);
+    e.val = val;
+    if (dit !== compteDit(s, val)) { e.conf = false; rendre(); } else if (avant !== QTE.test(val.trim())) { rendre(); }
+  }
   function pageStock() {
     const vue = seg('svue', [['stock', 'Stock'], ['mouvements', 'Mouvements']], st.s.vue);
     if (st.s.vue === 'mouvements') { return pageMouvements(vue); }
@@ -316,9 +337,9 @@
     const V = D.produits.filter(s => (st.s.filtre === 'nonsuivis' ? !s.suivi : s.suivi && (st.s.filtre === 'tous' || (st.s.filtre === 'jamais' ? s.initialise === null : s.initialise !== null && (s.dispo || 0) <= 0)))
       && (!q || (num !== null ? s.id === num : norm(s.nom).includes(q))));
     const lignes = V.map(s => {
-      const e = st.s.edit && st.s.edit.id === s.id ? st.s.edit : null;
+      const e = st.s.edit && st.s.edit.id === s.id ? st.s.edit : null, dit = e ? compteDit(s, e.val) : '';
       const compter = e ? `<span class="pdt-edit pdt-compte"><input class="input pdt-prix" id="pdt-compte" inputmode="decimal" value="${esc(e.val)}" aria-label="Nombre compté">
-          <label class="cai-case"><input type="checkbox" data-champ="sconf"${e.conf ? ' checked' : ''}> c’est le nombre compté</label>
+          <label class="cai-case${dit ? ' cai-att' : ''}"><input type="checkbox" data-champ="sconf"${e.conf ? ' checked' : ''}> ${dit ? `<span>${dit}</span>` : 'c’est le nombre compté'}</label>
           <button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="compte-ok"${e.conf && QTE.test(String(e.val).trim()) && !st.busy && magasinConnecte() ? '' : ' disabled'}>Enregistrer</button><button type="button" class="linklike" data-act="compte-annuler">annuler</button></span>`
         : s.piece && s.suivi ? `<button type="button" class="linklike" data-act="compter" data-id="${s.id}">compter</button>` : `<span class="cai-faible">${s.suivi ? 'au poids' : 'non suivi'}</span>`;
       const fait = st.s.fait === s.id;
@@ -612,7 +633,7 @@
     if (t.id === 'pdt-cq') { st.c.q = val; rendre(); return; }
     if (t.id === 'pdt-sq') { st.s.q = val; rendre(); return; }
     if (t.id === 'pdt-prix' && st.t.edit) { st.t.edit.val = val; if (st.t.edit.apercu) { delete st.t.edit.apercu; delete st.t.edit.aPerte; rendre(); } return; }
-    if (t.id === 'pdt-compte' && st.s.edit) { const avant = QTE.test(String(st.s.edit.val).trim()); st.s.edit.val = val; if (avant !== QTE.test(val.trim())) { rendre(); } return; }
+    if (t.id === 'pdt-compte' && st.s.edit) { saisieCompte(val); return; }
     if (!c) { return; }
     switch (c) {
       case 'tcat': st.t.cat = val; rendre(); break;

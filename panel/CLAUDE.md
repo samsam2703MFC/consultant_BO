@@ -203,7 +203,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   prix que TF Buddy porte déjà au-dessus du maximum est en bordeaux dans Tarifs, compté et filtrable. **Un prix sous le
   coût de la recette** (05/12/2026, décision 17 de l'audit complet) : l'aperçu dit « marge négative : −X € par pièce »
   (`pxpPerte`, la recette seule, coût complet seulement) et « Confirmer ce prix » attend la case « Je vends ce produit à
-  perte » ; sans `aPerte`, `pxpEcrire` répond 409.
+  perte » ; sans `aPerte`, `pxpEcrire` répond 409. **Un comptage hors d'échelle** (décision 18, Stock) : au-delà de dix
+  fois le stock lu (ou dès 100 pièces sans stock attendu), la case dit le nombre et l'écart en ocre (`compteDit`) et se
+  décoche si le libellé change ; règle d'écran, le serveur ne change pas.
 - **Production : Modèle de la semaine, Retours** (`src/production_tfb.php`, `public/dashboard/production-tfb.js`,
   03/12/2026, module 5 du transfert, « fais tout » ; `docs/maquettes/production-tfb`) : deux onglets de la page Production
   (Paramètres · **Modèle de la semaine** · Plan · Clôture · **Retours** · Fours, `?pf=`), repris du menu Production du
