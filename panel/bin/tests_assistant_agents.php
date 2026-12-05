@@ -126,7 +126,7 @@ verifie('le moins content d’abord : à humeur égale le score le plus bas, le 
     $ids === ['controle-qualite', 'assistant-direction', 'acheteur', 'assistant-technique', 'directeur-financier', 'formateur', 'community-manager', 'animateur-reseau', 'specialiste-marketing', 'recruteur', 'specialiste-vente', 'responsable-production'], json_encode($ids));
 $cq = $agent($E, 'controle-qualite');
 verifie('une vignette : le nom, ce qu’il suit, l’humeur du magasin et son nom (celui de Troop), la phrase, le portrait à cette humeur',
-    $cq['nom'] === 'Contrôle qualité' && $cq['fonction'] === 'Tâches, autocontrôles, réclamations' && $cq['portee'] === 'magasin' && $cq['humeur'] === 5 && $cq['humeurNom'] === 'furieux'
+    $cq['nom'] === 'Contrôle qualité' && $cq['fonction'] === 'Tâches, notes des contrôles, réclamations' && $cq['rapport'] === true && $cq['portee'] === 'magasin' && $cq['humeur'] === 5 && $cq['humeurNom'] === 'furieux'
     && $cq['phrase'] === '13 tâches obligatoires d\'hier pas faites.' && $cq['portrait'] === '/trooper/metiers/trooper_M04-direction_MET-23_controle-qualite_H5-pas-content-du-tout.svg' && $cq['mesureA'] === '19:20', json_encode($cq, JSON_UNESCAPED_UNICODE));
 verifie('les noms de Troop, sans leur parenthèse ni « et planogramme »', $agent($E, 'acheteur')['nom'] === 'Acheteur' && $agent($E, 'specialiste-vente')['nom'] === 'Spécialiste vente');
 $ach = $agent($E, 'acheteur');
@@ -169,6 +169,26 @@ verifie('le community manager qui demande les posts envoie droit sur l’onglet 
 verifie('… et le dashboard sait le faire : la page, puis son onglet, dit une fois au module des Réseaux sociaux', str_contains($js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js'), "split(':')")
     && str_contains($js, "if (vue === 'social') { S.rxPage = intention && intention.onglet") && str_contains($js, 'racine(S.shop, { apiBase: API, page })'));
 
+echo "Le Spécialiste vente et les offres (05/12/2026)\n";
+$offresAFaire = [['faire' => 'Valider les messages préparés', 'raison' => '2 offres : le message est écrit, il attend votre accord', 'vue' => 'offres', 'bouton' => 'Ouvrir les offres']];
+$EO = agtEquipe(2, $troop, null, static fn (int $s) => $s === 2 ? $offresAFaire : []);
+$sv = $agent($EO, 'specialiste-vente');
+verifie('ce qui attend le magasin dans Vendre › Offres, en tête de ses « à faire »', $sv['aFaire'][0] === $offresAFaire[0], json_encode($sv['aFaire'], JSON_UNESCAPED_UNICODE));
+verifie('… à lui seul', !array_filter($EO['agents'], static fn ($a) => $a['id'] !== 'specialiste-vente' && in_array($offresAFaire[0], $a['aFaire'], true)));
+verifie('sa fonction dit les offres, les bureaux et la livraison ; quatre questions, « Où en sont mes offres ? » d’abord, la concurrence gardée',
+    $sv['fonction'] === 'Offres, bureaux, livraison, panier' && count($sv['questions']) === 4 && $sv['questions'][0] === 'Où en sont mes offres ?'
+    && in_array('Mes prix sont-ils bien placés face à la concurrence ?', $sv['questions'], true), json_encode($sv['questions'], JSON_UNESCAPED_UNICODE));
+$TROOP['code'] = 0;
+verifie('Troop muet : les offres restent à faire', $agent(agtEquipe(2, $troop, null, static fn (int $s) => $offresAFaire), 'specialiste-vente')['aFaire'] === $offresAFaire);
+$TROOP['code'] = 200;
+verifie('une lecture des offres qui casse ne casse pas l’équipe', count(agtEquipe(2, $troop, null, static function (int $s): array { throw new RuntimeException('TF Buddy muet'); })['agents']) === 12);
+verifie('« offres » est une page du dashboard', (bool) preg_match("/\\['offres', '/", (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js')));
+$noms = array_column(amOutils(), 'name');
+verifie('l’outil offres_clients : le dernier des outils (le préfixe gardé ne bouge pas), au catalogue des mesures, et la consigne le nomme',
+    end($noms) === 'offres_clients' && count(array_unique($noms)) === count($noms) && str_contains(json_encode(AM_KPIS, JSON_UNESCAPED_UNICODE), 'offres_clients')
+    && str_contains(AM_SYSTEME, 'offres_clients'), json_encode(array_slice($noms, -3)));
+verifie('la conversation du Spécialiste vente : un groupe « Les offres »', in_array('Les offres', array_column(AIV_QUESTIONS['groupes'], 0), true));
+
 echo "Ce qui part au navigateur\n";
 $P = agtPublic($E);
 verifie('ni le ton de l’humeur ni les mesures internes', !array_filter($P['agents'], static fn ($a) => array_filter(array_keys($a), static fn ($k) => $k[0] === '_')) && !str_contains(json_encode($P), 'Alarmé'));
@@ -208,7 +228,7 @@ verifie('la clé gardée avec la question tient dans 20 caractères et reste pro
 
 echo "Le personnage\n";
 $p = agtPersona(agtChoisir('controle-qualite', 'x', 2, $troop));
-verifie('qui il est, ce qu’il suit, son humeur pour CE magasin et le ton qui va avec, poli', str_contains($p, 'Tu es Contrôle qualité') && str_contains($p, 'tâches, autocontrôles, réclamations')
+verifie('qui il est, ce qu’il suit, son humeur pour CE magasin et le ton qui va avec, poli', str_contains($p, 'Tu es Contrôle qualité') && str_contains($p, 'tâches, notes des contrôles, réclamations')
     && str_contains($p, 'pour ce magasin : furieux') && str_contains($p, 'Alarmé') && str_contains($p, 'jamais d\'insulte') && str_contains($p, 'Tu vouvoies'), $p);
 verifie('ce qu’il a mesuré, en % de l’objectif', str_contains($p, '- 13 tâches obligatoires d\'hier pas faites : 0 % de l\'objectif') && str_contains($p, 'aucun chiffre absent'), $p);
 $p = agtPersona(agtChoisir('acheteur', 'x', 2, $troop));

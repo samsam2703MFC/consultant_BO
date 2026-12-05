@@ -103,6 +103,13 @@
     return fetch(API + path, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(corps) })
       .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error((j && j.error) || ('HTTP ' + r.status))), () => Promise.reject(new Error('HTTP ' + r.status))));
   }
+  /** Une lecture qui passe par TF Buddy : avec le compte du magasin s'il est connecté sur cet appareil (en-tête X-TFB-Jeton
+   *  de tfb-magasin.js) — les tournées et les bureaux ne s'ouvrent qu'à lui (le rapport du Spécialiste vente, 05/12/2026). */
+  function lireTfb(path) {
+    const h = window.DashTfb ? window.DashTfb.entetes(S.shop, API).catch(() => ({})) : Promise.resolve({});
+    return h.then(t => fetch(API + path, { headers: Object.assign({ Accept: 'application/json' }, t || {}), credentials: 'same-origin' }))
+      .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(new Error((j && j.error) || ('HTTP ' + r.status))), () => Promise.reject(new Error('HTTP ' + r.status))));
+  }
   /** Une écriture dans TF Buddy avec le compte du magasin (en-tête X-TFB-Jeton de tfb-magasin.js) : le corps d'un refus
    *  reste sur l'erreur (e.corps), pour dire ce que le serveur dit (« Adapter mon prix de vente », 03/12/2026). */
   function ecrireTfb(path, corps) {
@@ -6032,7 +6039,7 @@
    * qu'on lui pose. Sans agent choisi, l'agent que la question regarde répond.
    * Lectures : GET /assistant/magasin/equipe?shop= ; les noms et portraits neutres avec /assistant/magasin/questions. */
   try { localStorage.removeItem('dbIaTon'); } catch (e) { /* stockage refusé */ }
-  const IA = { ouvert: false, mode: 'b', pm: 'b', fil: [], questions: null, saisie: '', agent: '', equipe: null, eqShop: null, eqLe: 0, eqEnCours: false, conv: '', reg: {}, vues: {}, modMsg: {}, modeles: null, pdf: {} };
+  const IA = { ouvert: false, mode: 'b', pm: 'b', fil: [], questions: null, saisie: '', agent: '', equipe: null, eqShop: null, eqLe: 0, eqEnCours: false, conv: '', reg: {}, vues: {}, modMsg: {}, modeles: null, pdf: {}, rapports: {} };
   const iaAgents = () => (IA.equipe && IA.eqShop === S.shop && IA.equipe.agents) || [];
   /** Un agent de l'équipe lue (son humeur, ses « à faire ») ; null tant qu'elle ne l'est pas. */
   const iaAgent = k => iaAgents().find(a => a.id === k) || null;
@@ -6077,18 +6084,53 @@
       return `<button type="button" class="ag-c${IA.agent === a.id ? ' on' : ''}" data-iaagent="${esc(a.id)}" aria-pressed="${IA.agent === a.id}" aria-label="${esc(a.nom + ' : ' + dit)}"><span class="ag-p${a.humeur == null ? '' : ' ' + agCoul(a)}"><img alt="" src="${esc(a.portrait)}" width="78" height="68"></span><b>${esc(a.nom)}</b><span class="ag-s" aria-hidden="true">${agHumeur(a)}${agPhrase(a) ? `<span class="d">${agTxt(agPhrase(a))}</span>` : ''}<span class="f">${esc(a.fonction)}</span></span></button>`; }).join('')}</div>`;
   }
   /** Le clic : qui est l'agent, ce qu'il propose de faire dans ce magasin, et la question qu'on lui pose. */
+  /* Le rapport propre au magasin d'un agent (05/12/2026, Sam : « Spécialiste vente : les offres, rajouter ; Spécialiste
+   * marketing : informe sur les promotions en cours et fait un rapport (bundle, promotion, carte de fidélité, récurrence
+   * des clients) ; Contrôle qualité : suit les notes des contrôles ; Formateur : s'il y a des produits en attente de
+   * validation de formation ») : lu au clic sur l'agent (GET /assistant/magasin/rapport, la fidélité demande quelques
+   * secondes), gardé cinq minutes. À l'arrivée, seuls l'à-faire et le rapport se redessinent : la question en cours de
+   * frappe reste. */
+  function iaRapport(a) {
+    if (!a || !a.rapport) { return null; }
+    const cle = S.shop + ':' + a.id, R = IA.rapports[cle];
+    if (!R || (R.etat !== 'attente' && Date.now() - R.le > 300000)) {
+      IA.rapports[cle] = { etat: 'attente', le: Date.now(), d: R ? R.d : null };
+      lireTfb('/assistant/magasin/rapport?shop=' + encodeURIComponent(S.shop) + '&agent=' + encodeURIComponent(a.id))
+        .then(d => { IA.rapports[cle] = { etat: 'ok', le: Date.now(), d }; }, () => { IA.rapports[cle] = { etat: 'ko', le: Date.now(), d: null }; })
+        .then(() => {
+          const k = document.querySelector('.ag-d-k'), b = iaAgent(IA.agent);
+          if (k && b && b.id === a.id && cle === S.shop + ':' + b.id) { k.innerHTML = iaAgentQuoi(b); agAllerLier(k); }
+        });
+    }
+    return IA.rapports[cle];
+  }
+  /** Un bouton « Ouvrir … › » de l'agent : « social:publier » ouvre la page, puis son onglet. */
+  function agAllerLier(racine) {
+    racine.querySelectorAll('[data-agaller]').forEach(e => e.addEventListener('click', () => { const [vue, onglet] = String(e.dataset.agaller).split(':'); if (IA.ouvert) { iaFermer(); } allerVers(vue, onglet ? { onglet } : null); }));
+  }
+  /** Ce que l'agent demande au magasin (les à-faire de Troop, puis ceux de son rapport), et son rapport. */
+  function iaAgentQuoi(a) {
+    const E = IA.equipe, R = iaRapport(a), D = R && R.d, ici = esc(E.magasin || 'votre magasin');
+    const F = (a.aFaire || []).concat((D && D.aFaire) || []).slice(0, 5);
+    const rien = a.humeur == null ? (E.troop ? 'Pas encore mesuré aujourd’hui : rien à proposer pour l’instant.' : 'Les humeurs ne sont pas lues pour l’instant : rien à proposer.')
+      : a.portee === 'reseau' ? (D ? `Rien à faire à ${ici} aujourd’hui : son humeur est celle du réseau.` : `Rien n’est mesuré pour ${ici} à ce poste : son humeur est celle du réseau.`)
+        : a.humeur >= 4 ? `Rien que ${ici} puisse faire seul : ${esc(agPhrase(a))}.` : `Rien à signaler à ${ici} aujourd’hui.`;
+    const bouton = (vue, nom) => vue ? `<button type="button" class="db-btn" data-agaller="${esc(vue)}">${esc(nom)} ›</button>` : '';
+    const quoi = F.length ? `<p class="ag-d-t">À faire à ${ici}, dans l’ordre</p><table>${F.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${agTxt(f.faire)}</td><td class="q">${agTxt(f.raison)}</td><td class="a">${bouton(f.vue, f.bouton)}</td></tr>`).join('')}</table>`
+      : R && R.etat === 'attente' && !D ? '' : `<p class="ag-d-t">À faire à ${ici}</p><p class="ag-d-r">${agTxt(rien)}</p>`;
+    if (!R) { return quoi; }
+    const L = (D && D.lignes) || [];
+    // un seul bouton par page : la première ligne qui y mène le porte ; un intertitre quand le groupe change
+    const rapport = L.length ? `<table class="ag-rap">${L.map((l, i) => `${l.groupe && (i === 0 || L[i - 1].groupe !== l.groupe) ? `<tr class="g"><td colspan="4">${agTxt(l.groupe)}</td></tr>` : ''}<tr><td>${agTxt(l.libelle)}</td><td class="v${l.ton ? ' ' + esc(l.ton) : ''}">${agTxt(l.valeur)}</td><td class="q">${agTxt(l.detail || '')}</td><td class="a">${L.findIndex(x => x.vue === l.vue) === i ? bouton(l.vue, l.bouton) : ''}</td></tr>`).join('')}</table>`
+      : `<p class="ag-d-r">${R.etat === 'attente' ? 'Je lis les chiffres du magasin…' : 'Le rapport ne se lit pas pour l’instant.'}</p>`;
+    return `${quoi}<p class="ag-d-t ag-d-t2">Son rapport${D && D.luLe ? ' · lu à ' + esc(String(D.luLe).replace(':', ' h ')) : ''}</p>${rapport}`;
+  }
   function iaAgentPanneau() {
     const a = iaAgent(IA.agent), E = IA.equipe;
     if (!a) { return ''; }
-    const F = a.aFaire || [], ici = esc(E.magasin || 'votre magasin');
-    const rien = a.humeur == null ? (E.troop ? 'Pas encore mesuré aujourd’hui : rien à proposer pour l’instant.' : 'Les humeurs ne sont pas lues pour l’instant : rien à proposer.')
-      : a.portee === 'reseau' ? `Rien n’est mesuré pour ${ici} à ce poste : son humeur est celle du réseau.`
-        : a.humeur >= 4 ? `Rien que ${ici} puisse faire seul : ${esc(agPhrase(a))}.` : `Rien à signaler à ${ici} aujourd’hui.`;
-    const quoi = F.length ? `<p class="ag-d-t">À faire à ${ici}, dans l’ordre</p><table>${F.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${agTxt(f.faire)}</td><td class="q">${agTxt(f.raison)}</td><td class="a">${f.vue ? `<button type="button" class="db-btn" data-agaller="${esc(f.vue)}">${esc(f.bouton)} ›</button>` : ''}</td></tr>`).join('')}</table>`
-      : `<p class="ag-d-t">À faire à ${ici}</p><p class="ag-d-r">${agTxt(rien)}</p>`;
     const dern = IA.fil[IA.fil.length - 1];
     return `<div class="ag-d"><div class="ag-d-q"><img alt="" src="${esc(a.portrait)}" width="176" height="154"><b>${esc(a.nom)}</b>${agHumeur(a)}${agPhrase(a) ? `<span class="d">${agTxt(agPhrase(a))}</span>` : ''}<span class="f">${esc(a.fonction)}</span></div>
-      <div>${quoi}${IA.questions && IA.questions.actif ? `${iaSaisie(true)}<div class="ia-tqs">${(a.questions || []).map(q => `<button class="ia-tq${dern && dern.q === q ? ' on' : ''}" data-iaq="${esc(q)}"><b>${agTxt(q)}</b></button>`).join('')}</div>` : ''}</div></div>`;
+      <div><div class="ag-d-k">${iaAgentQuoi(a)}</div>${IA.questions && IA.questions.actif ? `${iaSaisie(true)}<div class="ia-tqs">${(a.questions || []).map(q => `<button class="ia-tq${dern && dern.q === q ? ' on' : ''}" data-iaq="${esc(q)}"><b>${agTxt(q)}</b></button>`).join('')}</div>` : ''}</div></div>`;
   }
   const IA_ECRANS = { produits: 'Voir mes produits', taches: 'Ouvrir les contrôles', semaine: 'Voir ma semaine', mois: 'Voir mon mois', fidelite: 'Voir mes clients', ops: 'Voir ma journée', promos: 'Voir mes promotions', concurrence: 'Voir la concurrence', stock: 'Voir mon stock', cmdfour: 'Ouvrir mes commandes fournisseurs', appels: 'Ouvrir mes appels d’offres' };
   /* L'icône de l'assistant (12/11/2026, Sam : « mettre une icône assistant ») : une bulle de dialogue au trait, une
@@ -6509,8 +6551,7 @@
     // L'origine de la question part avec elle (gardée au cockpit, pour décider des agents spécialisés).
     b.querySelectorAll('[data-iaq]:not([data-iamode])').forEach(e => e.addEventListener('click', () => iaDemander(e.dataset.iaq, null, e.classList.contains('ia-tq') ? 'tuile' : 'liste')));
     b.querySelectorAll('[data-iaagent]').forEach(e => e.addEventListener('click', () => { IA.agent = IA.agent === e.dataset.iaagent ? '' : e.dataset.iaagent; iaRendre(); }));
-    // « social:publier » : la page, puis son onglet
-    b.querySelectorAll('[data-agaller]').forEach(e => e.addEventListener('click', () => { const [vue, onglet] = String(e.dataset.agaller).split(':'); if (IA.ouvert) { iaFermer(); } allerVers(vue, onglet ? { onglet } : null); }));
+    agAllerLier(b);
     b.querySelectorAll('[data-iaaller]').forEach(e => e.addEventListener('click', () => iaAller(e.dataset.iaaller)));
     b.querySelectorAll('[data-iavue]').forEach(e => e.addEventListener('click', () => { IA.vues[e.dataset.iavue] = e.dataset.v; iaRendre(); }));
     b.querySelectorAll('[data-iacsv]').forEach(e => e.addEventListener('click', () => { const v = IA.reg[e.dataset.iacsv]; if (v) { iaCsv(v); } }));

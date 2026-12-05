@@ -3178,7 +3178,13 @@ body.ia-ouvert{overflow:hidden}
 .ag-d td{padding:10px 14px;font-size:13px;border-bottom:1px solid rgba(34,34,34,.06);vertical-align:middle}
 .ag-d tr:last-child td{border-bottom:0}
 .ag-d td.n{width:26px;color:#7a736a;padding-right:0}.ag-d td.q{color:#7a736a;font-size:12px}.ag-d td.a{text-align:right;white-space:nowrap}
-.ag-d .ia-saisie{margin-top:16px}.ag-d .ia-tqs{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
+/* Le rapport d'un agent (05/12/2026) : un petit tableau, seule la couleur du chiffre parle. */
+.ag-d-t2{margin-top:16px}.ag-d td.v{white-space:nowrap;color:var(--color-text)}.ag-d td.v.ok{color:#3f7a52}.ag-d td.v.mal{color:#A32014}
+.ag-rap td:first-child{width:32%}
+.ag-rap tr.g td{padding:12px 14px 4px;border-bottom:0;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#7a736a}
+/* Les questions d'un agent sur une rangée, autant de colonnes que de questions (05/12/2026 : quatre pour le Spécialiste vente). */
+.ag-d .ia-saisie{margin-top:16px}.ag-d .ia-tqs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:10px}
+.ia-modale .ag-d .ia-tqs{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
 .ia-page .ag-d+.ia-b{border-top:1px solid var(--color-border-tertiary)}
 /* Dans la fenêtre (le téléphone, le Formateur depuis le dossier de formation) : la rangée défile de côté, tout défile en Bilan. */
 .ia-defile{flex:1;min-height:0;overflow:auto}
@@ -3191,7 +3197,7 @@ body.ia-ouvert{overflow:hidden}
   .ag-d-q{display:grid;grid-template-columns:78px 1fr;column-gap:12px;text-align:left;align-items:center}.ag-d-q img{width:78px;height:68px;grid-row:1 / span 4;margin:0}.ag-d-q .f{margin-top:2px}
   .ag-d tr{display:grid;grid-template-columns:26px 1fr;padding:6px 0;border-bottom:1px solid rgba(34,34,34,.06)}.ag-d tr:last-child{border-bottom:0}
   .ag-d td{border:0;padding:2px 12px}.ag-d td.n{width:auto;padding-right:0}.ag-d td.q,.ag-d td.a{grid-column:2;text-align:left}
-  .ag-d .ia-tqs{grid-template-columns:1fr}
+  .ag-d .ia-tqs,.ia-modale .ag-d .ia-tqs{grid-auto-flow:row;grid-template-columns:1fr}
 }
 .ia-qui{margin:0 0 4px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted-2)}
 
