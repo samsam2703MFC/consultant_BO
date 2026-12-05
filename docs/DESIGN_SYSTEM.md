@@ -154,6 +154,7 @@ Couleurs **réservées à l'identification**, jamais pour un texte courant ni un
 | Graphique : période précédente | `--chart-prev` | `#EBD3D8` |
 | Graphique : objectif | `--chart-goal` | `#1B6FA8` |
 | Graphique : zone d'objectif | `--chart-goal-soft` | `#DEEAF3` |
+| Couvertures des manuels : le crème (le texte sur une couverture de couleur, le fond de la couverture claire) | `--color-creme` | `#F5EFE4` |
 
 Règles de couleur :
 - Bordeaux ≠ rouge d'erreur ≠ rouge d'arrêt : trois rôles, trois couleurs, jamais échangées.

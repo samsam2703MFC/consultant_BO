@@ -141,9 +141,16 @@ echo "\nLe dashboard : les six manuels du catalogue, sous les mêmes clés\n";
 $cat = (string) file_get_contents(__DIR__ . '/../public/formation/catalogue/catalogue.js');
 $dash = (string) file_get_contents(__DIR__ . '/../../panel/public/dashboard/formation.js');
 $bloc = static function (string $js, string $debut): string { $a = strpos($js, $debut); $b = strpos($js, "\n  ];", (int) $a); return $a === false || $b === false ? '' : substr($js, $a, $b - $a); };
-$lire = static function (string $bloc): array {
-    preg_match_all("/\\{ cle: '([\\w-]+)', couleur: '(#[0-9A-Fa-f]{6})', encre: '(#[0-9A-Fa-f]{6})'/", $bloc, $m, PREG_SET_ORDER);
-    return array_map(static fn ($x) => [$x[1], strtoupper($x[2]), strtoupper($x[3])], $m);
+// Une couleur du dashboard peut être un jeton de global.css (décision 26 du 05/12/2026 : `var(--color-creme)`) : il est
+// lu dans la feuille, et c'est sa valeur qui se compare à celle du catalogue.
+$jetons = (string) file_get_contents(__DIR__ . '/../../shared/public/assets/ds/global.css');
+$valeur = static function (string $c) use ($jetons): string {
+    if (preg_match('/^var\((--[\w-]+)\)$/', $c, $j) === 1) { $c = preg_match('/\n\s*' . preg_quote($j[1], '/') . ':\s*(#[0-9A-Fa-f]{6})\s*;/', $jetons, $v) === 1 ? $v[1] : $c; }
+    return strtoupper($c);
+};
+$lire = static function (string $bloc) use ($valeur): array {
+    preg_match_all("/\\{ cle: '([\\w-]+)', couleur: '(#[0-9A-Fa-f]{6}|var\\(--[\\w-]+\\))', encre: '(#[0-9A-Fa-f]{6}|var\\(--[\\w-]+\\))'/", $bloc, $m, PREG_SET_ORDER);
+    return array_map(static fn ($x) => [$x[1], $valeur($x[2]), $valeur($x[3])], $m);
 };
 $duCat = $lire($bloc($cat, 'var MANUELS = [')); $duDash = $lire($bloc($dash, 'const MANUELS = ['));
 verifie('le catalogue a ses manuels', count($duCat) >= 7, (string) count($duCat));

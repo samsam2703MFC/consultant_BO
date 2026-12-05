@@ -102,6 +102,7 @@
   --color-collection-fill:    var(--prize-soft);
   --color-collection-icon:    var(--prize-ink);
   --color-popup:              #78554B;   /* Pop-Up — couleur d'identification de marque */
+  --color-creme:              #F5EFE4;   /* Crème — les couvertures : le texte sur couleur, le fond clair */
   --color-ink:                var(--ink);
   --color-success:            var(--green);
 

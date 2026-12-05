@@ -451,6 +451,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   catalogue s'ajoute à `MANUELS` de `formation.js` (`php formation/bin/tests_manuels_magasin.php` le vérifie). Session
   exigée : un magasin lit le catalogue par `ACCES_FRANCHISE_LECTURE` (GET seulement, `shared/src/acces.php`). Gestes au
   banc : `node docs/maquettes/formation-manuels/capturer.cjs code`. La vidéo `22-01-accueil` est à retourner.
+  **Le crème des couvertures** (décision 26, 05/12/2026) : le jeton `--color-creme` de `global.css`, dans `MANUELS` et
+  dans `COLS` de `seformer.js` ; plus de `#F5EFE4` en dur au dashboard (le portail Formation garde le sien).
 - **Vidéos d'instruction** (23/11/2026) : le carré du rail, à côté d'Assistant IA (`public/dashboard/tutos.js`), le registre
   `public/dashboard/videos/videos.json`, le tournage `panel/tools/videos/` (données fictives). Une nouvelle fonction du
   dashboard peut y annoncer sa vidéo (genre `nouveau`) ; un écran filmé qui change se retourne. **L'icône du titre**
