@@ -331,17 +331,29 @@
     },
     {
       "n": 18,
-      "theme": "Le dashboard : Rapports et objectifs (Jour, Mois, Période, Ventes et marge, Objectifs)",
+      "theme": "Le dashboard : la page Rapports (jour, mois, période, marge, efficacité, objectifs, réseau)",
       "id": "art-dash-rapports",
       "sources": [
-        "55d9c3c",
-        "34b5e73",
-        "e602a88",
-        "2026-12-03T16:18:20Z",
-        "2026-12-03T20:30:57Z"
+        "94250d2e",
+        "e12e8b82",
+        "e602a880",
+        "3b116613",
+        "7944ada5",
+        "63ad86fb",
+        "bbb78a73",
+        "60052868",
+        "2026-12-03T16:18:20Z transfert TF Buddy",
+        "2026-12-03T20:30:57Z",
+        "2026-12-04T06:57:34Z lot 4",
+        "2026-12-04T15:50:24Z bloquants de l audit",
+        "2026-12-04T16:23:06Z",
+        "2026-12-04T17:07:49Z",
+        "2026-12-04T18:50:16Z Document de transfert"
       ],
-      "etat": "a_rediger",
-      "proposeLe": "2026-12-04"
+      "etat": "redige",
+      "proposeLe": "2026-12-04",
+      "fichier": "art-dash-rapports.json",
+      "redigeLe": "2026-12-05"
     },
     {
       "n": 19,

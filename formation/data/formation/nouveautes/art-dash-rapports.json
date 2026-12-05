@@ -1,0 +1,454 @@
+{
+ "aConfirmer": [
+  "Titre du thème ajusté aux onglets en ligne : sept onglets (« Jour », « Mois », « Période », « Ventes et marge », « Efficacité », « Objectifs », « Réseau ») ; « Efficacité » et « Réseau » sont arrivés le 04/12/2026 (reprise du panel, lot 4).",
+  "Captures prises sans le compte TF Buddy du magasin (lecture seule), à Halle : Jour (la veille), Mois et Réseau (le mois d’avant), Efficacité (cette année). Les chiffres du magasin sont visibles sur les photos, pas dans le texte. Aucun nom de client ni d’employé à l’écran (aucune facture reportée ce mois-là).",
+  "Objectifs : pas de photo. Sans compte connecté, la page de Halle a répondu « TF Buddy n’a pas d’objectif pour novembre 2026. » et non l’invitation à connecter le compte ; le code et panel/CLAUDE.md disent que les objectifs demandent le compte du magasin. L’article décrit les deux messages. À vérifier avec un magasin qui a des objectifs.",
+  "Mois, sans compte connecté : « Corrections faites plus tard » affiche « Les comptes du cockpit n’ont pas accès aux corrections faites plus tard. » et « Connecter le compte TF Buddy du magasin » (visible sur la photo) ; le tableau de ces corrections n’est donc pas montré.",
+  "Efficacité : sur la photo, les raccourcis et les deux mois passent au-dessus des onglets (largeur de la capture) ; la colonne « Résultat » sort du cadre à droite. À Halle, la valeur estimée n’est pas calculée (« demande trois mois complets au moins, au résultat connu de TF Buddy ») : la formule citée vient du code (× 4,5 ; à 15 % de marge).",
+  "Les seuils des objectifs (atteint, moyen, faible) sont ceux que TF Buddy rend pour chaque mesure : aucun chiffre n’est cité. Les noms des dix mesures sont ceux du cockpit (RPT_MESURES).",
+  "Les PDF et CSV n’ont pas été ouverts pour l’article (lecture seule, pas de téléchargement) : leur contenu n’est pas décrit au-delà de ce que dit l’écran. Les pages « Document de transfert » du rapport du mois, refaites au gabarit le 04/12/2026, sont citées d’après panel/CLAUDE.md.",
+  "Deux lignes sont des conseils déduits, pas des libellés de l’écran : « un coût faux ou absent fausse la marge » (Ventes et marge) et « Un objectif qui paraît faux : une demande au consultant (Se former et aide › Assistance) » (Objectifs). À garder ?",
+  "Voisins : 0.0.75 Caisse (les corrections), Factures (thème 16, à venir), 0.0.42 l’onglet Année (le budget du cockpit), Vendre › Analyse (autre sujet, pas couvert ici). Un renvoi entre eux ?",
+  "Classement : sous-catégorie D7.1 (Pilotage de l’activité) ; formations FO-05 (Pilotage commercial) et FO-41 (Gestion financière avancée) ; compétences C-PILOTAGE.KPI et C-PILOTAGE.Finance. Durée (« 15 min ») estimée.",
+  "NL : traduction de travail, à relire."
+ ],
+ "id": "art-dash-rapports",
+ "code": "",
+ "type": "Article",
+ "dossier": "05",
+ "version": "1.0",
+ "statut": "a_valider",
+ "langue_origine": "FR",
+ "poste": "vente",
+ "moment": null,
+ "acces": "responsable",
+ "duree": "15 min de lecture, avec Rapports ouvert sur son magasin",
+ "titre": {
+  "fr": "Le dashboard : la page Rapports (jour, mois, période, marge, efficacité, objectifs, réseau)",
+  "nl": "Het dashboard: de pagina Rapports (dag, maand, periode, marge, efficiëntie, doelstellingen, netwerk)"
+ },
+ "objectif": {
+  "fr": "Sortir le rapport d’un jour, d’un mois ou d’une période, lire ce que les corrections ont changé aux ventes, suivre le magasin mois par mois, face à ses objectifs et face au réseau.",
+  "nl": "Het rapport van een dag, een maand of een periode opvragen, lezen wat de correcties aan de verkoop veranderd hebben, de winkel maand per maand volgen, tegenover zijn doelstellingen en tegenover het netwerk."
+ },
+ "pour": {
+  "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire après « Comprendre le dashboard magasin » (0.0.15) et la page Caisse (0.0.75), avec la page Rapports ouverte.",
+  "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen na « Comprendre le dashboard magasin » (0.0.15) en de pagina Caisse (0.0.75), met de pagina Rapports open."
+ },
+ "classement": {
+  "souscat": "D7.1",
+  "phases": [
+   "operationnel"
+  ],
+  "postes": [
+   "P7",
+   "P8",
+   "P9",
+   "P10",
+   "P11",
+   "P12"
+  ],
+  "competences": [
+   "C-PILOTAGE.KPI",
+   "C-PILOTAGE.Finance"
+  ],
+  "formations": [
+   "FO-05",
+   "FO-41"
+  ],
+  "checklists": []
+ },
+ "sections": [
+  {
+   "titre": {
+    "fr": "Avant de commencer",
+    "nl": "Voor je begint"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Où se trouve la page",
+      "nl": "Waar de pagina staat"
+     },
+     "texte": {
+      "fr": "Au dashboard, dans le rail : « Les chiffres » › « Rapports », après « Année » et avant « Caisse ».\nSept onglets : « Jour », « Mois », « Période », « Ventes et marge », « Efficacité », « Objectifs », « Réseau ».\nC’est le menu « Analyses et rapports » du panel TF Buddy, repris au dashboard (03/12/2026 ; « Efficacité » et « Réseau » le 04/12/2026).\nTout se lit dans TF Buddy : rien ne s’écrit depuis cette page, rien n’est gardé au dashboard.\nPas de pastille : la couleur du texte dit l’état (vert : atteint ; ocre : moyen ou faible ; bordeaux : manqué ; gris : sans objectif).\nPas de nombre au rail ; pas au téléphone.\nLa case « Aller à une page… » du rail ouvre aussi chaque onglet par son nom.",
+      "nl": "In het dashboard, in de rail: « Les chiffres » › « Rapports », na « Année » en voor « Caisse ».\nZeven tabs: « Jour », « Mois », « Période », « Ventes et marge », « Efficacité », « Objectifs », « Réseau ».\nHet is het menu « Analyses et rapports » van het TF Buddy-panel, overgenomen in het dashboard (03/12/2026; « Efficacité » en « Réseau » op 04/12/2026).\nAlles wordt in TF Buddy gelezen: vanaf deze pagina wordt niets geschreven, niets wordt in het dashboard bewaard.\nGeen badge: de kleur van de tekst zegt de toestand (groen: gehaald; oker: matig of zwak; bordeaux: gemist; grijs: zonder doelstelling).\nGeen aantal in de rail; niet op de telefoon.\nHet veld « Aller à une page… » van de rail opent ook elke tab op zijn naam."
+     },
+     "critique": false,
+     "photo": "art-dash-rapports-jour.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Le compte TF Buddy du magasin",
+      "nl": "De TF Buddy-account van de winkel"
+     },
+     "texte": {
+      "fr": "Les rapports de ventes s’ouvrent sans le compte TF Buddy du magasin.\nLes objectifs le demandent : « TF Buddy n’ouvre les objectifs du mois qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS) pour les lire ici. »\nAu Mois, sans ce compte : « Les comptes du cockpit n’ont pas accès aux corrections faites plus tard. » et le lien « Connecter le compte TF Buddy du magasin ».\nUne session expirée se dit : « La session TF Buddy du magasin a expiré : reconnectez-la pour lire … ».\n« ↻ Relire » relit l’onglet ouvert.",
+      "nl": "De verkooprapporten openen zonder de TF Buddy-account van de winkel.\nDe doelstellingen vragen die wel: « TF Buddy n’ouvre les objectifs du mois qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS) pour les lire ici. »\nBij Mois, zonder die account: « Les comptes du cockpit n’ont pas accès aux corrections faites plus tard. » en de link « Connecter le compte TF Buddy du magasin ».\nEen verlopen sessie wordt gemeld: « La session TF Buddy du magasin a expiré : reconnectez-la pour lire … ».\n« ↻ Relire » leest de open tab opnieuw."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Les fichiers : PDF et CSV",
+      "nl": "De bestanden: pdf en csv"
+     },
+     "texte": {
+      "fr": "Un PDF s’ouvre dans l’aperçu des documents du dashboard ; un CSV se télécharge, et le message dit « … téléchargé. ».\nLes fichiers sont ceux de TF Buddy, tels quels.\nUne exception : à la fin du rapport du mois, les pages « Document de transfert » sont refaites au gabarit du dashboard (une ligne par facture reportée).\nUn gros fichier prend du temps : le bouton montre qu’il travaille.\nLe jour ou le mois choisi reste dans l’adresse de la page : un favori rouvre le même jour ou le même mois.",
+      "nl": "Een pdf opent in de documentenvoorvertoning van het dashboard; een csv wordt gedownload, en de melding zegt « … téléchargé. ».\nDe bestanden zijn die van TF Buddy, ongewijzigd.\nEén uitzondering: op het einde van het maandrapport zijn de pagina’s « Document de transfert » opnieuw opgemaakt in het sjabloon van het dashboard (één lijn per overgedragen factuur).\nEen groot bestand vraagt tijd: de knop toont dat hij bezig is.\nDe gekozen dag of maand blijft in het adres van de pagina: een favoriet opent dezelfde dag of dezelfde maand opnieuw."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Jour et Mois",
+    "nl": "Jour en Mois"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Le rapport du jour",
+      "nl": "Het dagrapport"
+     },
+     "texte": {
+      "fr": "La page s’ouvre sur aujourd’hui ; « ‹ » et « › » ou la date changent de jour (jamais après aujourd’hui).\nLa phrase du haut : les ventes après corrections (brut, TVA comprise) et ce que les corrections ont changé, ou « Aucune correction. ».\nLes fichiers : « Rapport du jour (PDF) », « Ventes (CSV) », « Flux de caisse (CSV) », et « ancien format » pour l’ancien PDF.\n« Les rapports de TF Buddy, tels quels : le rapport du jour est celui de la caisse. »",
+      "nl": "De pagina opent op vandaag; « ‹ » en « › » of de datum veranderen van dag (nooit na vandaag).\nDe zin bovenaan: de verkoop na correcties (bruto, btw inbegrepen) en wat de correcties veranderd hebben, of « Aucune correction. ».\nDe bestanden: « Rapport du jour (PDF) », « Ventes (CSV) », « Flux de caisse (CSV) », en « ancien format » voor de oude pdf.\n« Les rapports de TF Buddy, tels quels : le rapport du jour est celui de la caisse. »"
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Le tableau des corrections",
+      "nl": "De tabel van de correcties"
+     },
+     "texte": {
+      "fr": "Cinq lignes : « Ventes avant corrections », « Corrections créées », « Corrections annulées », « Effet net des corrections », « Ventes après corrections ».\nUne correction créée réduit les ventes (bordeaux) ; une correction annulée les rend (vert).\nAu Jour, trois colonnes : « Brut », « TVA », « Net ». La TVA et le net sont ceux du rapport du jour.\nCeux du résumé de TF Buddy (TTC × taux) sont trop hauts : ils ne sont pas repris. Là où ils manquent, la colonne dit « — » et la ligne sous le tableau dit pourquoi.\nÀ droite, « Par mode de remboursement » : « Rendu en » (Espèces, Carte, Webshop), « Créées », « Annulées », « Effet net ».\n« Voir les corrections faites ce jour-là » mène à Caisse › Corrections (le lien n’apparaît que s’il y en a).",
+      "nl": "Vijf lijnen: « Ventes avant corrections », « Corrections créées », « Corrections annulées », « Effet net des corrections », « Ventes après corrections ».\nEen aangemaakte correctie verlaagt de verkoop (bordeaux); een geannuleerde correctie geeft ze terug (groen).\nBij Jour, drie kolommen: « Brut », « TVA », « Net ». De btw en het netto zijn die van het dagrapport.\nDie van de samenvatting van TF Buddy (incl. btw × tarief) zijn te hoog: ze worden niet overgenomen. Waar ze ontbreken, zegt de kolom « — » en de lijn onder de tabel zegt waarom.\nRechts, « Par mode de remboursement »: « Rendu en » (Espèces, Carte, Webshop), « Créées », « Annulées », « Effet net ».\n« Voir les corrections faites ce jour-là » leidt naar Caisse › Corrections (de link verschijnt alleen als er zijn)."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Le rapport du mois",
+      "nl": "Het maandrapport"
+     },
+     "texte": {
+      "fr": "Le mois se choisit en haut (jamais après le mois en cours).\nLes fichiers : « Rapport du mois (PDF) », « Ventes (CSV) », « Flux de caisse (CSV) », « ancien format ».\nLe même tableau des corrections, en « Brut » seul : « TVA et net : dans le rapport du mois (PDF). »\n« Voir les corrections faites ce mois-là » mène à Caisse › Corrections.",
+      "nl": "De maand wordt bovenaan gekozen (nooit na de lopende maand).\nDe bestanden: « Rapport du mois (PDF) », « Ventes (CSV) », « Flux de caisse (CSV) », « ancien format ».\nDezelfde tabel van de correcties, alleen in « Brut »: « TVA et net : dans le rapport du mois (PDF). »\n« Voir les corrections faites ce mois-là » leidt naar Caisse › Corrections."
+     },
+     "critique": false,
+     "photo": "art-dash-rapports-mois.jpg",
+     "video": null
+    },
+    {
+     "numero": "4",
+     "titre": {
+      "fr": "Corrections faites plus tard, factures reportées",
+      "nl": "Later gemaakte correcties, overgedragen facturen"
+     },
+     "texte": {
+      "fr": "« Corrections faites plus tard » : les ventes de ce mois corrigées après la fin du jour de la vente.\n« Elles changent les chiffres du mois après sa clôture. »\nLe tableau : « Correction », « Vente du », « Corrigée le », « Créée », « Annulée », « Effet net » ; 8 lignes, puis « Voir les … corrections ».\nLe numéro d’une correction l’ouvre dans Caisse › Corrections ; « Voir les ventes de ce mois corrigées plus tard » les ouvre toutes.\n« Factures reportées » : « une facture établie un autre mois que ses ventes compte dans le mois de la facture ».\nDeux cartes : « Sorties de ce mois » (ventes de ce mois facturées un autre mois) et « Entrées dans ce mois » (ventes d’un autre mois facturées ce mois-ci), chacune avec son « PDF ».\nUne facture sur deux mois de ventes a deux lignes, une par mois.",
+      "nl": "« Corrections faites plus tard »: de verkoop van deze maand die gecorrigeerd werd na het einde van de dag van de verkoop.\n« Elles changent les chiffres du mois après sa clôture. »\nDe tabel: « Correction », « Vente du », « Corrigée le », « Créée », « Annulée », « Effet net »; 8 lijnen, daarna « Voir les … corrections ».\nHet nummer van een correctie opent ze in Caisse › Corrections; « Voir les ventes de ce mois corrigées plus tard » opent ze allemaal.\n« Factures reportées »: « une facture établie un autre mois que ses ventes compte dans le mois de la facture ».\nTwee kaarten: « Sorties de ce mois » (verkoop van deze maand, gefactureerd in een andere maand) en « Entrées dans ce mois » (verkoop van een andere maand, deze maand gefactureerd), elk met zijn « PDF ».\nEen factuur over twee maanden verkoop heeft twee lijnen, één per maand."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Période, Ventes et marge",
+    "nl": "Période, Ventes et marge"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Choisir la période",
+      "nl": "De periode kiezen"
+     },
+     "texte": {
+      "fr": "« Du » et « au » : deux dates ; d’office, du 1er du mois à aujourd’hui.\nLes raccourcis : « Ce mois-ci », « Le mois d’avant », « Les 7 derniers jours », « Cette année ».\nLa page dit la période et son nombre de jours.\nLes refus : « Choisissez deux dates. », « La date de début vient après celle de fin. », « La période ne peut pas finir dans le futur. », « Une période d’au plus 366 jours. »\nTant que la période est refusée, aucun bouton de fichier ne s’affiche.",
+      "nl": "« Du » en « au »: twee datums; standaard van de 1e van de maand tot vandaag.\nDe snelkoppelingen: « Ce mois-ci », « Le mois d’avant », « Les 7 derniers jours », « Cette année ».\nDe pagina zegt de periode en haar aantal dagen.\nDe weigeringen: « Choisissez deux dates. », « La date de début vient après celle de fin. », « La période ne peut pas finir dans le futur. », « Une période d’au plus 366 jours. »\nZolang de periode geweigerd wordt, verschijnt er geen bestandsknop."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Période : le flux de caisse",
+      "nl": "Période: de kasstroom"
+     },
+     "texte": {
+      "fr": "« Le flux de caisse d’une période ».\nDeux fichiers : « Flux de caisse (CSV) » et « Répartition des flux (CSV) ».\nCe sont les deux fichiers de la page « Rapport personnalisé » de TF Buddy : le flux de caisse de la période, et le même réparti comme TF Buddy le découpe.\nLe rapport du jour et celui du mois restent dans leurs onglets.",
+      "nl": "« Le flux de caisse d’une période ».\nTwee bestanden: « Flux de caisse (CSV) » en « Répartition des flux (CSV) ».\nHet zijn de twee bestanden van de pagina « Rapport personnalisé » van TF Buddy: de kasstroom van de periode, en dezelfde verdeeld zoals TF Buddy hem opsplitst.\nHet dagrapport en het maandrapport blijven in hun tabs."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Ventes et marge",
+      "nl": "Ventes et marge"
+     },
+     "texte": {
+      "fr": "« Ventes et marge d’une période » : « Ventes et marge (PDF) » et « Ventes et marge (CSV) ».\nC’est le rapport « Marge dans la plage de dates » de TF Buddy : ce qui s’est vendu sur la période, et la marge que TF Buddy en calcule.\nLa marge se calcule avec les coûts des fiches produits (Vendre › Produits › Tarifs) : un coût faux ou absent fausse la marge.\n« Une longue période prend du temps à TF Buddy. »",
+      "nl": "« Ventes et marge d’une période »: « Ventes et marge (PDF) » en « Ventes et marge (CSV) ».\nHet is het rapport « Marge dans la plage de dates » van TF Buddy: wat in de periode verkocht werd, en de marge die TF Buddy daarop berekent.\nDe marge wordt berekend met de kosten van de productfiches (Vendre › Produits › Tarifs): een foute of ontbrekende kost vervalst de marge.\n« Une longue période prend du temps à TF Buddy. »"
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Efficacité",
+    "nl": "Efficacité"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Le magasin, mois par mois",
+      "nl": "De winkel, maand per maand"
+     },
+     "texte": {
+      "fr": "Deux mois, « Du » et « au » ; d’office, de janvier au mois en cours ; 24 mois au plus (« Une période d’au plus 24 mois. »).\nLes raccourcis : « Cette année », « Ce trimestre », « 12 mois » (deux raccourcis pour la même période n’en font qu’un).\nLa phrase du haut : le CA TTC de la période, l’écart face à l’an dernier, les tickets, le panier, la part du B2B, les pertes, la marge nette.\nLe tableau : « Mois », « Tickets » (et par jour), « CA TTC » (dessous, l’écart au mois d’avant), « L’an dernier », « B2B » (et ses clients), « Webshop » (commandes retirées · livrées), « Panier » (dessous, les articles par ticket), « Matière », « Personnel », « Pertes », « Résultat » (et la marge nette).\nMatière, personnel et pertes sont en part du CA (la matière sur le CA hors TVA) ; le résultat et la marge nette sont ceux de TF Buddy.\nLe mois en cours porte « en cours » ; un mois sans ventes dit « pas de ventes ».\n« Matière » vide : une recette sans coût, TF Buddy ne calcule pas le coût matière de ce mois.",
+      "nl": "Twee maanden, « Du » en « au »; standaard van januari tot de lopende maand; hoogstens 24 maanden (« Une période d’au plus 24 mois. »).\nDe snelkoppelingen: « Cette année », « Ce trimestre », « 12 mois » (twee snelkoppelingen voor dezelfde periode worden er één).\nDe zin bovenaan: de omzet incl. btw van de periode, het verschil met vorig jaar, de tickets, het winkelmandje, het aandeel B2B, de verliezen, de nettomarge.\nDe tabel: « Mois », « Tickets » (en per dag), « CA TTC » (eronder het verschil met de maand ervoor), « L’an dernier », « B2B » (en zijn klanten), « Webshop » (afgehaalde · geleverde bestellingen), « Panier » (eronder de artikelen per ticket), « Matière », « Personnel », « Pertes », « Résultat » (en de nettomarge).\nGrondstof, personeel en verliezen staan als aandeel van de omzet (de grondstof op de omzet excl. btw); het resultaat en de nettomarge zijn die van TF Buddy.\nDe lopende maand draagt « en cours »; een maand zonder verkoop zegt « pas de ventes ».\n« Matière » leeg: een recept zonder kost, TF Buddy berekent de grondstofkost van die maand niet."
+     },
+     "critique": false,
+     "photo": "art-dash-rapports-efficacite.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "La valeur estimée du magasin",
+      "nl": "De geschatte waarde van de winkel"
+     },
+     "texte": {
+      "fr": "Sous la phrase du haut : « Valeur estimée du magasin ».\nLa formule : CA annuel × marge nette × 4,5, sur les mois complets de la période.\nÀ côté : ce que vaudrait le magasin « à 15 % de marge ».\n« La méthode du panel TF Buddy, une estimation. »\nIl faut trois mois complets au moins, au résultat connu de TF Buddy ; sinon la page le dit.\nUne marge nette négative s’écrit en bordeaux, sans valeur.\nLa position face aux objectifs est dans l’onglet Objectifs ; le budget du cockpit, dans Les chiffres › Année.",
+      "nl": "Onder de zin bovenaan: « Valeur estimée du magasin ».\nDe formule: jaaromzet × nettomarge × 4,5, op de volledige maanden van de periode.\nErnaast: wat de winkel waard zou zijn « à 15 % de marge ».\n« La méthode du panel TF Buddy, une estimation. »\nEr zijn minstens drie volledige maanden nodig, met een resultaat dat TF Buddy kent; anders zegt de pagina het.\nEen negatieve nettomarge staat in bordeaux, zonder waarde.\nDe positie tegenover de doelstellingen staat in de tab Objectifs; het budget van de cockpit, in Les chiffres › Année."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Objectifs",
+    "nl": "Objectifs"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Lire les objectifs du mois",
+      "nl": "De doelstellingen van de maand lezen"
+     },
+     "texte": {
+      "fr": "Le mois en haut, puis « PDF » et « CSV ».\nLe résumé : combien d’objectifs sont atteints, moyens ou faibles, manqués, sans objectif, sans donnée.\nAu mois en cours : « le mois n’est pas fini : le réalisé est celui d’aujourd’hui ».\nDeux tableaux : « Ce qui dépend du magasin » (Clients pro, Panier moyen, Tickets) et « Ce que le réseau fixe » (Personnel, Matière, Frais du magasin, Chiffre d’affaires, Marge nette, Pertes, Articles par ticket).\nLes colonnes : « Mesure », « Réalisé », « Niveau », « Seuils : atteint · moyen · faible », « Mois d’avant », « Tendance », « Fixé par ».\nSous chaque mesure : « plus haut, c’est mieux » ou « plus bas, c’est mieux » (personnel, matière, frais, pertes).\nLe niveau : « atteint », « moyen », « faible », « manqué », « sans objectif », « pas de donnée ». La tendance : « mieux », « moins bien », « stable ».\nUn mois sans objectif : « TF Buddy n’a pas d’objectif pour … ».",
+      "nl": "De maand bovenaan, daarna « PDF » en « CSV ».\nDe samenvatting: hoeveel doelstellingen gehaald, matig of zwak, gemist, zonder doelstelling, zonder gegevens zijn.\nIn de lopende maand: « le mois n’est pas fini : le réalisé est celui d’aujourd’hui ».\nTwee tabellen: « Ce qui dépend du magasin » (Clients pro, Panier moyen, Tickets) en « Ce que le réseau fixe » (Personnel, Matière, Frais du magasin, Chiffre d’affaires, Marge nette, Pertes, Articles par ticket).\nDe kolommen: « Mesure », « Réalisé », « Niveau », « Seuils : atteint · moyen · faible », « Mois d’avant », « Tendance », « Fixé par ».\nOnder elke maatstaf: « plus haut, c’est mieux » of « plus bas, c’est mieux » (personeel, grondstof, kosten, verliezen).\nHet niveau: « atteint », « moyen », « faible », « manqué », « sans objectif », « pas de donnée ». De trend: « mieux », « moins bien », « stable ».\nEen maand zonder doelstelling: « TF Buddy n’a pas d’objectif pour … »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Qui fixe les objectifs",
+      "nl": "Wie de doelstellingen vastlegt"
+     },
+     "texte": {
+      "fr": "Les objectifs se fixent dans TF Buddy, par le consultant ou le réseau : la colonne « Fixé par » le dit (« le réseau », « le consultant », « par défaut »).\nLe magasin ne les change pas.\nL’« Objectif du jour » de l’Opérationnel est le budget du cockpit, pas la cible de chiffre d’affaires de TF Buddy.\nLe mois d’avant et la tendance sont ceux que TF Buddy calcule.\nUn objectif qui paraît faux : une demande au consultant (Se former et aide › Assistance).",
+      "nl": "De doelstellingen worden in TF Buddy vastgelegd, door de consultant of het netwerk: de kolom « Fixé par » zegt het (« le réseau », « le consultant », « par défaut »).\nDe winkel verandert ze niet.\nDe « Objectif du jour » van de Opérationnel is het budget van de cockpit, niet het omzetdoel van TF Buddy.\nDe maand ervoor en de trend zijn die welke TF Buddy berekent.\nEen doelstelling die fout lijkt: een vraag aan de consultant (Se former et aide › Assistance)."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Réseau",
+    "nl": "Réseau"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Le magasin face au réseau",
+      "nl": "De winkel tegenover het netwerk"
+     },
+     "texte": {
+      "fr": "Le mois se choisit en haut.\nLa phrase du haut : combien de magasins TF Buddy compare, et les mesures « moins bien que la moyenne », ou « Au moins aussi bien que la moyenne partout. ».\nLe tableau : « Mesure », « Mon magasin », « Moyenne du réseau », « Le meilleur », « Rang », « Écart à la moyenne ».\n« Le rang : 1, le meilleur. »\nUn écart défavorable est en bordeaux ; un écart que l’écran arrondit à zéro est en gris, sans signe.\nLes autres magasins ne sont pas nommés : seuls la moyenne et le meilleur chiffre sont montrés.\nAu mois en cours : « Le mois n’est pas fini : les chiffres sont ceux d’aujourd’hui, pour tous. »\nTrop peu de magasins : « TF Buddy compare à partir de trois magasins qui ont leurs chiffres. »",
+      "nl": "De maand wordt bovenaan gekozen.\nDe zin bovenaan: hoeveel winkels TF Buddy vergelijkt, en de maatstaven « moins bien que la moyenne », of « Au moins aussi bien que la moyenne partout. ».\nDe tabel: « Mesure », « Mon magasin », « Moyenne du réseau », « Le meilleur », « Rang », « Écart à la moyenne ».\n« Le rang : 1, le meilleur. »\nEen ongunstig verschil staat in bordeaux; een verschil dat het scherm tot nul afrondt staat in grijs, zonder teken.\nDe andere winkels worden niet genoemd: alleen het gemiddelde en het beste cijfer worden getoond.\nIn de lopende maand: « Le mois n’est pas fini : les chiffres sont ceux d’aujourd’hui, pour tous. »\nTe weinig winkels: « TF Buddy compare à partir de trois magasins qui ont leurs chiffres. »"
+     },
+     "critique": false,
+     "photo": "art-dash-rapports-reseau.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Ce qu’on en fait",
+      "nl": "Wat ermee gedaan wordt"
+     },
+     "texte": {
+      "fr": "Une mesure « moins bien que la moyenne » se suit mois par mois dans Efficacité.\nSa cible et son niveau sont dans Objectifs.\nLe détail des produits vendus est dans Vendre › Analyse.\nLes corrections derrière un chiffre du jour ou du mois sont dans Caisse › Corrections.",
+      "nl": "Een maatstaf « moins bien que la moyenne » wordt maand per maand gevolgd in Efficacité.\nZijn doel en zijn niveau staan in Objectifs.\nHet detail van de verkochte producten staat in Vendre › Analyse.\nDe correcties achter een cijfer van de dag of de maand staan in Caisse › Corrections."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  }
+ ],
+ "points_critiques": [
+  {
+   "fr": "Rien ne s’écrit depuis Rapports : tout est lu dans TF Buddy. Les objectifs se fixent dans TF Buddy, par le consultant ou le réseau ; le magasin ne les change pas.",
+   "nl": "Vanuit Rapports wordt niets geschreven: alles wordt in TF Buddy gelezen. De doelstellingen worden in TF Buddy vastgelegd, door de consultant of het netwerk; de winkel verandert ze niet."
+  },
+  {
+   "fr": "La TVA et le net se lisent dans le rapport du jour ou du mois (PDF) : ceux du résumé de TF Buddy (TTC × taux) sont trop hauts et ne sont pas repris.",
+   "nl": "De btw en het netto worden gelezen in het dag- of maandrapport (pdf): die van de samenvatting van TF Buddy (incl. btw × tarief) zijn te hoog en worden niet overgenomen."
+  },
+  {
+   "fr": "Les chiffres d’un mois clos peuvent encore changer : une correction faite plus tard ou une facture reportée déplace des ventes. Le Mois les montre.",
+   "nl": "De cijfers van een afgesloten maand kunnen nog veranderen: een later gemaakte correctie of een overgedragen factuur verplaatst verkoop. Mois toont ze."
+  },
+  {
+   "fr": "L’« Objectif du jour » de l’Opérationnel est le budget du cockpit, pas la cible de chiffre d’affaires de TF Buddy.",
+   "nl": "De « Objectif du jour » van de Opérationnel is het budget van de cockpit, niet het omzetdoel van TF Buddy."
+  },
+  {
+   "fr": "La valeur estimée du magasin (CA annuel × marge nette × 4,5) est une estimation, pas un prix.",
+   "nl": "De geschatte waarde van de winkel (jaaromzet × nettomarge × 4,5) is een schatting, geen prijs."
+  }
+ ],
+ "quiz": [
+  {
+   "question": {
+    "fr": "Où lire la TVA et le net des ventes d’un mois ?",
+    "nl": "Waar worden de btw en het netto van de verkoop van een maand gelezen?"
+   },
+   "choix": {
+    "fr": [
+     "Dans le tableau des corrections de l’onglet Mois",
+     "Dans l’onglet Objectifs",
+     "Dans le « Rapport du mois (PDF) »"
+    ],
+    "nl": [
+     "In de tabel van de correcties van de tab Mois",
+     "In de tab Objectifs",
+     "In het « Rapport du mois (PDF) »"
+    ]
+   },
+   "bonne": 2
+  },
+  {
+   "question": {
+    "fr": "Qui fixe les objectifs du mois affichés dans Rapports › Objectifs ?",
+    "nl": "Wie legt de maanddoelstellingen vast die in Rapports › Objectifs staan?"
+   },
+   "choix": {
+    "fr": [
+     "Le consultant ou le réseau, dans TF Buddy",
+     "Le franchisé, dans l’onglet Objectifs",
+     "Le responsable, dans l’Opérationnel"
+    ],
+    "nl": [
+     "De consultant of het netwerk, in TF Buddy",
+     "De franchisenemer, in de tab Objectifs",
+     "De verantwoordelijke, in de Opérationnel"
+    ]
+   },
+   "bonne": 0
+  },
+  {
+   "question": {
+    "fr": "Une facture est établie en décembre pour des ventes de novembre : dans quel mois compte-t-elle ?",
+    "nl": "Een factuur wordt in december opgemaakt voor verkoop van november: in welke maand telt ze?"
+   },
+   "choix": {
+    "fr": [
+     "En novembre, le mois des ventes",
+     "En décembre, le mois de la facture",
+     "Dans les deux mois, pour moitié"
+    ],
+    "nl": [
+     "In november, de maand van de verkoop",
+     "In december, de maand van de factuur",
+     "In beide maanden, voor de helft"
+    ]
+   },
+   "bonne": 1
+  },
+  {
+   "question": {
+    "fr": "Que montre l’onglet Réseau des autres magasins ?",
+    "nl": "Wat toont de tab Réseau van de andere winkels?"
+   },
+   "choix": {
+    "fr": [
+     "Le classement de tous les magasins, par nom",
+     "Le chiffre d’affaires de chaque magasin",
+     "La moyenne et le meilleur chiffre, sans nom, et le rang du magasin"
+    ],
+    "nl": [
+     "De rangschikking van alle winkels, op naam",
+     "De omzet van elke winkel",
+     "Het gemiddelde en het beste cijfer, zonder naam, en de rang van de winkel"
+    ]
+   },
+   "bonne": 2
+  },
+  {
+   "question": {
+    "fr": "Combien de mois complets faut-il au moins pour la « Valeur estimée du magasin » ?",
+    "nl": "Hoeveel volledige maanden zijn minstens nodig voor de « Valeur estimée du magasin »?"
+   },
+   "choix": {
+    "fr": [
+     "Un",
+     "Trois",
+     "Douze"
+    ],
+    "nl": [
+     "Eén",
+     "Drie",
+     "Twaalf"
+    ]
+   },
+   "bonne": 1
+  }
+ ]
+}
