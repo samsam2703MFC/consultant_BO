@@ -329,7 +329,8 @@ function astErreur(int $code, string $t): array { return tfaErreur($code, $t); }
 /** Une lecture avec le compte du magasin s'il est là (et le bon), sinon avec celui du cockpit : [réponse, compte]. */
 function astLireOuCockpit(int $shop, string $p): array
 {
-    if (tfaAvecMagasin() && (btqShopDuJeton() ?? $shop) === $shop) { return [tfbmAppel('GET', $p) ?? ['code' => 0, 'corps' => null], 'magasin']; }
+    // Un jeton qui ne dit pas son magasin ne lit rien non plus (05/12/2026, audit complet, part 9, B9).
+    if (tfaAvecMagasin() && btqShopDuJeton() === $shop) { return [tfbmAppel('GET', $p) ?? ['code' => 0, 'corps' => null], 'magasin']; }
     $s = PanelApi::sondeGet($p, 25);
     return [['code' => (int) ($s['code'] ?? 0), 'corps' => $s['corps'] ?? null], 'cockpit'];
 }

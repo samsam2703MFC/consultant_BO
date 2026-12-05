@@ -110,6 +110,12 @@ foreach (['appareils' => ['appareil' => 12], 'modeles' => ['type' => 'invoice', 
     $x = post('/dashboard/reglages/' . $o, $b);
     verifie("jeton d’un autre magasin : $o refusé, rien envoyé", ($x['refus'] ?? false) && str_contains($x['texte'], 'autre magasin') && $GLOBALS['envois'] === []);
 }
+// Un jeton qui ne dit pas son magasin est refusé avant tout envoi (05/12/2026, audit complet, part 9, B9).
+$GLOBALS['shopJeton'] = null;
+foreach (['appareils' => ['appareil' => 12], 'profil/langue' => ['langue' => 'fr']] as $o => $b) {
+    $x = post('/dashboard/reglages/' . $o, $b);
+    verifie("jeton sans magasin : $o refusé, rien envoyé", ($x['refus'] ?? false) && str_contains($x['texte'], 'ne dit pas son magasin') && http_response_code() === 403 && $GLOBALS['envois'] === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+}
 $GLOBALS['shopJeton'] = 3;
 verifie('route inconnue : 404', isset(get('/dashboard/reglages/pirate')['error']) && http_response_code() === 404);
 verifie('hors des réglages : pas pour ce module', rglRoute('GET', '/dashboard/redevances/liste') === null);

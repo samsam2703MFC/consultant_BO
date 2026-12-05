@@ -323,7 +323,7 @@ $r = wr_clients_bureaux();
 verifie('un chemin des bureaux hors liste : refusé avant TF Buddy', ($r['error'] ?? '') === 'écriture des bureaux non permise' && PanelApi::$vus === []);
 
 echo "Le compte TF Buddy du magasin\n";
-$jwt = 'eyJhbGciOiJIUzI1NiJ9.' . rtrim(strtr(base64_encode(json_encode(['exp' => 1795600000, 'sub' => 7])), '+/', '-_'), '=') . '.c2lnbmF0dXJl';
+$jwt = 'eyJhbGciOiJIUzI1NiJ9.' . rtrim(strtr(base64_encode(json_encode(['exp' => 1795600000, 'sub' => 7, 'id_shop' => 3])), '+/', '-_'), '=') . '.c2lnbmF0dXJl';   // un jeton de magasin dit son magasin (05/12/2026, audit complet, part 9, B9)
 verifie('l’échéance d’un JWT', tfbmExpiration($jwt) === 1795600000 && tfbmExpiration('pas-un-jwt') === null);
 $J = tfbmJetons(['status' => 200, 'token' => $jwt, 'refresh_token' => 'r1', 'expires_at' => 1795596336]);
 verifie('les jetons d’une connexion', $J['acces'] === $jwt && $J['renouvellement'] === 'r1' && $J['expireAcces'] === 1795600000 && $J['expireSession'] === 1795596336);

@@ -431,7 +431,11 @@ function btqBonMagasin(int $shop, string $quoi): ?array
 {
     if (!tfaAvecMagasin()) { return btqSansMagasin($quoi); }
     $s = btqShopDuJeton();
-    if ($s !== null && $s !== $shop) { return tfaRefusMagasin('Le compte TF Buddy connecté est celui d’un autre magasin : connectez celui de ce magasin.'); }
+    // Un jeton de magasin dit toujours son magasin (`id_shop` ; TFB-Panel services/AuthService.php:58 refuse une session
+    // dont le jeton ne porte pas le magasin) : un jeton muet est refusé, comme celui d'un autre magasin (05/12/2026, audit
+    // complet, part 9, B9).
+    if ($s === null) { return tfaRefusMagasin('Le compte TF Buddy connecté ne dit pas son magasin : reconnectez celui de ce magasin.'); }
+    if ($s !== $shop) { return tfaRefusMagasin('Le compte TF Buddy connecté est celui d’un autre magasin : connectez celui de ce magasin.'); }
     return null;
 }
 /** Le refus de TF Buddy, dit en clair. Le corps envoyé (avec un mot de passe) n'y figure jamais. */
