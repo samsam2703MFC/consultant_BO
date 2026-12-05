@@ -2571,12 +2571,48 @@ sfReglesPut(array_merge(sfRegles(), ['voirAvisGoogle' => false]));
 sfReglesPut(array_merge(sfRegles(), ['voirAvisGoogle' => true]));
 check('audit, avis Google non partagés par le réseau : pas de partie Avis, pas de « Répondre » ; le lien de la fiche, celui du relevé', $c === 200 && $au['avis'] === null
     && !in_array('repondre', array_column($au['actions'], 'genre'), true) && $au['fiche']['lien'] === 'https://maps.google.com/?cid=99', json_encode($au['actions'] ?? null));
+// Aucune recherche lue par Google (erreur, ou rang illisible) : un classement vide, et la phrase qui le dit (Troop n'a pas fini la sienne).
+$agVis = $visAg([array_merge($halAg, ['rangs' => [$rangAg('boulangerie', 'boulangerie {ville}', 'bakkerij Halle', null, [], 'HTTP 429 : quota Places'),
+    $rangAg('cougnous', 'cougnou {ville}', 'koekebrood Halle', null)]]), $wavAg]);
+$agTroop = [200, array_merge($agRep, ['classement' => ''])];
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+$agVis = $visAg([$halAg, $wavAg]); $agTroop = [200, $agRep];
+check('audit, aucune recherche lisible : classement vide (jamais « pas dans les 20 »), la phrase qui le dit, aucune idée de post', $c === 200 && $au['classement'] === []
+    && $au['phrases']['classement'] === sfAgSimples(end($cmAudit)['faits'])['classement'] && str_contains($au['phrases']['classement'], 'aucune de tes recherches')
+    && !in_array('post', array_column($au['actions'], 'genre'), true) && $au['releve'] !== null, json_encode([$au['classement'] ?? null, $au['phrases'] ?? null], JSON_UNESCAPED_UNICODE));
+// TF Buddy injoignable : le catalogue gardé 6 h a encore le koekebrood, mais sans ses périodes rien n'est « en vente » : aucune idée de post.
+$catGarde = array_column((array) (socSetting('tfb_cache_catalogue_4')['items'] ?? []), 'name');
+$tfbAuditAg = Tfb::$transport;
+Tfb::$transport = static fn (string $m, string $url, array $h, ?string $body): array => [0, ''];
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+Tfb::$transport = $tfbAuditAg;
+check('audit, TF Buddy injoignable : aucune idée de post (même avec le catalogue gardé), le reste de l’audit sort', in_array('Koekebrood', $catGarde, true) && $c === 200
+    && !in_array('post', array_column($au['actions'], 'genre'), true) && count($au['classement']) === 4
+    && array_column($au['actions'], 'genre') === ['corriger', 'repondre'], json_encode([$catGarde, $au['actions'] ?? null], JSON_UNESCAPED_UNICODE));
+// Seul l'avis rouge, gardé par le réseau, reste ouvert (l'orange est traité) : rien à répondre pour la boutique.
+Db::exec('UPDATE mar_sa_commentaire SET traite_le = NOW() WHERE id = ?', [$idG('g3')]);
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+Db::exec('UPDATE mar_sa_commentaire SET traite_le = NULL WHERE id = ?', [$idG('g3')]);
+check('audit, seul un avis gardé par le réseau reste ouvert : rien à répondre (0), 1 au réseau, pas de « Répondre »', $c === 200 && $au['avis']['aRepondre'] === 0
+    && $au['avis']['reseau'] === 1 && !in_array('repondre', array_column($au['actions'], 'genre'), true), json_encode([$au['avis'] ?? null, $au['actions'] ?? null]));
+// Le texte pour Google : un nombre que Troop n'a pas reçu, puis un texte trop long → pas de texte (pas de bouton « Copier pour Google »).
+$agTroop = [200, array_merge($agRep, ['actions' => [['theme' => 'cougnous', 'google' => 'Koekebrood : 77 stuks vers gebakken deze week.']]])];
+[$c, $au] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+$gChiffre = array_column(array_filter($au['actions'] ?? [], static fn ($a) => $a['genre'] === 'post'), 'google', 'theme');
+$agTroop = [200, array_merge($agRep, ['actions' => [['theme' => 'cougnous', 'google' => str_repeat('Koekebrood vers gebakken. ', 40)]]])];
+[$c2, $au2] = $fr('GET', '/franchise/assistant/audit', [], ['relire' => '1']);
+$gLong = array_column(array_filter($au2['actions'] ?? [], static fn ($a) => $a['genre'] === 'post'), 'google', 'theme');
+$agTroop = [200, $agRep];
+check('audit, texte pour Google avec un nombre inconnu (77), ou de plus de 750 caractères : aucun texte ; les phrases de Trooper restent', $c === 200 && $c2 === 200
+    && array_key_exists('cougnous', $gChiffre) && $gChiffre['cougnous'] === null && array_key_exists('cougnous', $gLong) && $gLong['cougnous'] === null
+    && $au['trooper'] !== null && $au2['trooper'] !== null, json_encode([$gChiffre, $gLong]));
 // Vers le cockpit : la session du siège si elle est là, sinon le jeton de service.
 $cookieAvantAg = $_COOKIE[BO_AUTH_COOKIE] ?? null;
 unset($_COOKIE[BO_AUTH_COOKIE]); $hJeton = BoCockpit::entetes();
 $hLocal = BoCockpit::entetesPour('http://127.0.0.1/consulant_bo/api/cockpit/visibilite');
 $hTls = BoCockpit::entetesPour('https://exemple.be/consulant_bo/api/cockpit/visibilite');
 $hClair = BoCockpit::entetesPour('http://exemple.be/consulant_bo/api/cockpit/visibilite');
+$hIllisible = BoCockpit::entetesPour('http:///exemple.be/consulant_bo/api/cockpit/visibilite');
 $_COOKIE[BO_AUTH_COOKIE] = 'session-siege'; $hCookie = BoCockpit::entetes();
 if ($cookieAvantAg === null) { unset($_COOKIE[BO_AUTH_COOKIE]); } else { $_COOKIE[BO_AUTH_COOKIE] = $cookieAvantAg; }
 $aEntete = static fn (array $h, string $debut): bool => (bool) array_filter($h, static fn ($x) => str_starts_with($x, $debut));
@@ -2584,6 +2620,8 @@ check('vers le cockpit : sans session du siège, le jeton de service (X-Service-
     && !$aEntete($hJeton, 'Cookie:') && in_array('Cookie: ' . BO_AUTH_COOKIE . '=session-siege', $hCookie, true) && !$aEntete($hCookie, 'X-Service-Token:'), json_encode([$hJeton, $hCookie]));
 check('… le jeton de service jamais en HTTP clair hors de la machine : vers 127.0.0.1 ou en HTTPS oui, vers http://exemple.be non', in_array('X-Service-Token: ' . $jetonAg, $hLocal, true)
     && in_array('X-Service-Token: ' . $jetonAg, $hTls, true) && !$aEntete($hClair, 'X-Service-Token:') && in_array('Accept: application/json', $hClair, true), json_encode([$hLocal, $hTls, $hClair]));
+check('… ni vers une adresse illisible (sans hôte) : rien ne prouve qu’elle est à l’abri', !$aEntete($hIllisible, 'X-Service-Token:')
+    && in_array('Accept: application/json', $hIllisible, true), json_encode($hIllisible));
 // Ranger.
 Tfb::$transport = $tfbAvantAg; BoCockpit::$transport = $cockpitAvantAg; TroopCm::$transport = $troopAvantAg;
 socSettingPut('trooper_audit_4', null, false); socSettingPut('tfb_cache_catalogue_4', $cacheCatAg, false);

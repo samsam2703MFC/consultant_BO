@@ -362,13 +362,17 @@ final class BoCockpit
         return $h;
     }
 
-    /** Les en-têtes pour une adresse : le jeton de service ne part jamais en HTTP clair hors de la machine (127.0.0.1, localhost, ::1). */
+    /**
+     * Les en-têtes pour une adresse : le jeton de service ne part que là où l'adresse prouve qu'il est à l'abri — HTTPS, ou HTTP
+     * vers la machine elle-même (127.0.0.1, localhost, ::1) ; adresse illisible ou sans hôte : pas de jeton.
+     */
     public static function entetesPour(string $url): array
     {
-        $schema = strtolower((string) (parse_url($url, PHP_URL_SCHEME) ?? 'http'));   // sans schéma, curl parle HTTP
-        $hote = strtolower(trim((string) (parse_url($url, PHP_URL_HOST) ?? ''), '[]'));
-        $clair = $schema === 'http' && !in_array($hote, ['127.0.0.1', 'localhost', '::1'], true);
-        return array_values(array_filter(self::entetes(), static fn ($x) => !($clair && str_starts_with($x, 'X-Service-Token:'))));
+        $p = parse_url($url) ?: [];
+        $schema = strtolower((string) ($p['scheme'] ?? ''));
+        $hote = strtolower(trim((string) ($p['host'] ?? ''), '[]'));
+        $abri = $hote !== '' && ($schema === 'https' || ($schema === 'http' && in_array($hote, ['127.0.0.1', 'localhost', '::1'], true)));
+        return array_values(array_filter(self::entetes(), static fn ($x) => $abri || !str_starts_with($x, 'X-Service-Token:')));
     }
 
     /** GET ou POST JSON ; la première adresse qui répond. Rend [code HTTP, réponse décodée]. */
