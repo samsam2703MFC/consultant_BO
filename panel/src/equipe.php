@@ -770,7 +770,10 @@ function eqpPlanningDonnees(int $shop, string $du, int $n): array
         'taches' => $opts['taches'] ? ['liste' => eqpTachesConfig(), 'fixes' => eqpTachesFixes(), 'places' => eqpTachesPlaces($shop, $jours[0], $jours[$n - 1])] : null,
         'nonLus' => $muets, 'ouvertures' => (object) eqpOuvertures($shop),
         // Les maladies en cours la veille (05/12/2026, audit complet, part 2, B1 et A5) : un certificat posé ici en est la suite.
-        'suites' => (object) (function_exists('eqaSuites') ? eqaSuites($shop, $jours[0]) : [])];
+        'suites' => (object) (function_exists('eqaSuites') ? eqaSuites($shop, $jours[0]) : []),
+        // Les rechutes possibles (05/12/2026, décision 05) : une maladie finie de 2 à 14 jours avant ; la fenêtre demande
+        // « Même maladie que du … au … ? » (employé → {du, au, deja}).
+        'rechutes' => (object) (function_exists('eqaRechutes') ? eqaRechutes($shop, $jours[0]) : [])];
     if ($n === 1) { $r['tempsMorts'] = eqpTempsMorts($shop, $jours[0]); }
     return $r;
 }

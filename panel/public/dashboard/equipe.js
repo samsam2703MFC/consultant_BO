@@ -1962,7 +1962,15 @@
    *  qui suit une autre, collée (`suites` du planning lu, calculées par le serveur comme à la pose), en est la suite ; le
    *  salaire garanti se compte depuis son début, pas depuis le premier jour du nouveau certificat. */
   const absSuite = (A, motif) => ((motif || A.motif) === 'maladie' && A.P && A.P.suites && A.P.suites[A.emp]) || null;
-  const absDebut = (A, motif) => { const s = absSuite(A, motif); return s ? s.debut : A.du; };
+  /** LA RECHUTE (05/12/2026, décision 05 de l'audit complet, Sam : « 5 a ») : une maladie d'une personne payée dont la
+   *  précédente a fini de 2 à 14 jours avant le « Du » (`rechutes` du planning lu, calculées par le serveur comme à la pose) :
+   *  la fenêtre demande « Même maladie que du … au … ? », sans réponse cochée d'avance (`A.meme` : null, true, false). */
+  const absRechute = (A, motif) => ((motif || A.motif) === 'maladie' && !absSuite(A, motif) && A.P && A.P.rechutes && A.P.rechutes[A.emp]) || null;
+  /** Le rang du « Du » dans l'incapacité (le premier jour vaut 1) : la suite collée, la rechute « Oui », sinon 1. */
+  const absRang = (A, motif) => { const s = absSuite(A, motif), r = absRechute(A, motif); return s ? (s.rang || jourDe(A.du, s.debut)) : r && A.meme === true ? r.deja + 1 : 1; };
+  /** Le jour d'incapacité d'une date de la fenêtre. */
+  const absJr = (A, date, motif) => absRang(A, motif) - 1 + jourDe(date, A.du);
+  const jjmm = d => d.slice(8, 10) + '/' + d.slice(5, 7);
   /** Des heures payées, au quart d'heure (12,75 h et pas « 13 h »). */
   const fHq = n => String(Math.round(n * 4) / 4).replace('.', ',') + ' h';
   const prenomDe = (eq, id) => ((eq.get(id) || {}).nom || 'Employé ' + id).split(' ')[0];
@@ -2024,13 +2032,13 @@
     let taux = ''; try { taux = localStorage.getItem('eqpTauxExterieur') || ''; } catch (e) { /* sans stockage */ }
     st.edit = null;
     st.ab = { emp: o.emp || null, du: o.du || AUJ, au: o.au || o.du || AUJ, motif: o.motif || 'maladie', certificat: !!o.certificat, existant: !!o.existant,
-      remps: {}, ext: { nom: 'Intérim', taux }, P: null, cle: '', err: null, occupe: false, retirerRp: true };
+      meme: typeof o.meme === 'boolean' ? o.meme : null, remps: {}, ext: { nom: 'Intérim', taux }, P: null, cle: '', err: null, occupe: false, retirerRp: true };
     st.ab.sig0 = absSig(st.ab);
     chargerAbsence(); rendre();
   }
   /** Fermer la fenêtre d'absence d'un clic à côté ou d'Échap : si quelque chose est saisi (motif, période, remplaçants),
    *  la question d'abord (05/12/2026, audit complet, part 2, B13 et D6). « Fermer » ferme sans question. */
-  const absSig = A => JSON.stringify([A.emp, A.du, A.au, A.motif, A.certificat, A.remps, A.ext.nom, A.ext.taux, A.retirerRp]);
+  const absSig = A => JSON.stringify([A.emp, A.du, A.au, A.motif, A.certificat, A.meme, A.remps, A.ext.nom, A.ext.taux, A.retirerRp]);
   function absFermer() {
     const A = st.ab; if (!A || A.occupe) { return; }
     if (absSig(A) === A.sig0) { st.ab = null; rendre(); return; }
@@ -2039,7 +2047,7 @@
   /** Une absence posée, par son numéro : la fenêtre sur sa période. */
   function ouvrirAbsenceId(id) {
     for (const P of [st.PS, st.PJ, st.PM]) {
-      for (const J of (P ? P.jours : [])) { const a = (J.absences || []).find(x => x.id === id); if (a) { ouvrirAbsence({ emp: a.employe, du: a.du, au: a.au, motif: a.motif, certificat: a.certificat, existant: true }); return; } }
+      for (const J of (P ? P.jours : [])) { const a = (J.absences || []).find(x => x.id === id); if (a) { ouvrirAbsence({ emp: a.employe, du: a.du, au: a.au, motif: a.motif, certificat: a.certificat, meme: a.memeMaladie, existant: true }); return; } }
     }
   }
   const absNbJours = A => Math.round((dt(A.au) - dt(A.du)) / 864e5) + 1;
@@ -2073,7 +2081,7 @@
     const absences = (J.absences || []).filter(x => x.employe !== A.emp || (!x.payee && !(J.services || []).some(s => s.id === x.service)));
     const choix = A.remps[J.date] || '';
     mes.filter(x => !x.sorti).forEach(x => {
-      const jr = jourDe(J.date, absDebut(A)), a0 = x.a, deja = absRpDeja(J, a0), n = { id: a0 ? a0.id : 'n' + x.s.id, employe: A.emp, service: x.s.id, de: hh(x.s.de), a: hh(x.s.a), motif: A.motif, payee: payee && absPart(null, A.motif, jr) > 0, jour: jr, du: A.du, au: A.au,
+      const jr = absJr(A, J.date), a0 = x.a, deja = absRpDeja(J, a0), n = { id: a0 ? a0.id : 'n' + x.s.id, employe: A.emp, service: x.s.id, de: hh(x.s.de), a: hh(x.s.a), motif: A.motif, payee: payee && absPart(null, A.motif, jr) > 0, jour: jr, du: A.du, au: A.au,
         remplacant: deja ? a0.remplacant : null, remplacantService: deja === 'equipe' ? a0.remplacantService : null, externe: deja === 'externe' ? a0.externe : null };
       if (!deja && choix === 'x') { n.externe = { nom: A.ext.nom || 'Intérim', taux: +String(A.ext.taux).replace(',', '.') || 0 }; }
       else if (!deja && choix.startsWith('e:')) { const id = +choix.slice(2); n.remplacant = id; n.remplacantService = 'r' + x.s.id; services.push({ id: 'r' + x.s.id, employe: id, de: hh(x.s.de), a: hh(x.s.a) }); }
@@ -2105,18 +2113,25 @@
       : `<b>${esc(contrat)} : payé·e aux heures prestées.</b> Une absence ne coûte rien : son service quitte le panel.`;
     const hTot = items.reduce((t, x) => t + (x.s.a - x.s.de) / 60, 0), cTot = hTot * ((e && e.taux) || 0), statut = e ? e.statut || null : null;
     // Ce qui reste au budget pour un motif : chaque service à la part du magasin de son jour (le salaire garanti).
-    const coutReste = k => items.reduce((t, x) => t + (x.s.a - x.s.de) / 60 * ((e && e.taux) || 0) * (absPayee(k, e) ? absPart(statut, k, jourDe(x.J.date, absDebut(A, k))) : 0), 0);
+    const coutReste = k => items.reduce((t, x) => t + (x.s.a - x.s.de) / 60 * ((e && e.taux) || 0) * (absPayee(k, e) ? absPart(statut, k, absJr(A, x.J.date, k)) : 0), 0);
     const cartes = Object.entries(ABS_MOTIFS).map(([k, m]) => { const p = absPayee(k, e), r = coutReste(k);
       return `<button type="button" class="eqp-fo-carte eqp-ab-m${k === A.motif ? ' on' : ''}" data-eqp-ab-motif="${k}"><span class="eqp-fo-radio"></span><span class="t">${esc(m.nom)}</span><span class="prix${p ? '' : ' moins'}">${items.length && cTot ? (p ? fE(r) : '−' + fE(cTot)) : ''}<small>${p ? (r < cTot - 0.5 ? 'reste, ' + fE(cTot - r) + ' mutuelle' : 'reste au budget') : 'sort du budget'}</small></span><span class="d"><span>${esc(m.dit)}</span></span></button>`; }).join('');
+    // La rechute (décision 05) : la question sous la période ; la phrase du salaire garanti suit la réponse.
+    const rch = e && payee ? absRechute(A) : null, leDu = esc(court(A.du).toLowerCase());
+    const phrase = absSuite(A) ? ` <b>Suite de la maladie commencée le ${esc(court(absSuite(A).debut).toLowerCase())}</b> : le ${leDu} est son ${absRang(A)}e jour, le salaire garanti continue.`
+      : rch && A.meme === true ? ` <b>Suite de la maladie du ${jjmm(rch.du)} au ${jjmm(rch.au)}</b> : le ${leDu} est son ${absRang(A)}e jour, le salaire garanti continue.`
+      : rch && A.meme === false ? ` <b>Autre maladie</b> : un nouveau salaire garanti commence le ${leDu}.` : '';
     const garanti = A.motif === 'maladie' && e && payee ? `<p class="eqp-ab-note eqp-ab-sg"><b>Salaire garanti</b> : ${statut === 'ouvrier' ? 'ouvrier·ère (sa fiche) : 100 % la première semaine, 85,88 % la deuxième, 25,88 % jusqu’au 30e jour'
-      : (statut === 'employe' ? 'employé·e (sa fiche)' : 'statut à préciser dans sa fiche, compté employé·e') + ' : 100 % les 30 premiers jours'} ; ensuite la mutuelle paie : le service quitte le panel.${absSuite(A) ? ` <b>Suite de la maladie commencée le ${esc(court(absSuite(A).debut).toLowerCase())}</b> : le ${esc(court(A.du).toLowerCase())} est son ${jourDe(A.du, absSuite(A).debut)}e jour, le salaire garanti continue.` : ''}</p>` : '';
+      : (statut === 'employe' ? 'employé·e (sa fiche)' : 'statut à préciser dans sa fiche, compté employé·e') + ' : 100 % les 30 premiers jours'} ; ensuite la mutuelle paie : le service quitte le panel.${phrase}</p>` : '';
+    const qMm = rch ? `Même maladie que du ${jjmm(rch.du)} au ${jjmm(rch.au)} ?` : '';
+    const pill = (v, t) => `<button type="button" class="choice-pill${A.meme === v ? ' is-on' : ''}" role="radio" aria-checked="${A.meme === v}" data-eqp-ab-mm="${v ? 'oui' : 'non'}">${t}</button>`;
     const periode = `<div class="eqp-ab-per"><label class="eqp-f">Du <input type="date" class="input" data-eqp-ab-du="1" value="${esc(A.du)}"></label><label class="eqp-f">au <input type="date" class="input" data-eqp-ab-au="1" value="${esc(A.au)}"></label>
-      ${A.motif === 'maladie' ? `<label class="eqp-ab-cb"><input type="checkbox" data-eqp-ab-cert="1"${A.certificat ? ' checked' : ''}> Certificat médical reçu</label>` : ''}</div>`;
+      ${A.motif === 'maladie' ? `<label class="eqp-ab-cb"><input type="checkbox" data-eqp-ab-cert="1"${A.certificat ? ' checked' : ''}> Certificat médical reçu</label>` : ''}</div>${rch ? `<div class="eqp-ab-mm" role="radiogroup" aria-label="${esc(qMm)}"><span>${esc(qMm)}</span>${pill(true, 'Oui')}${pill(false, 'Non')}</div>` : ''}`;
     // Jour par jour.
     let cRest = 0, hRest = 0, cRemp = 0, nRemp = 0, av = 0, ap = 0, caJ = 0; const trousAp = [], erreurs = [];
     const rows = P ? P.jours.filter(J => items.some(x => x.J === J)).map(J => {
       const mes = items.filter(x => x.J === J), C0 = calculJour(P, J, null), C1 = calculJour(P, absSimJour(J, A, payee, items), null);
-      const h = mes.reduce((t, x) => t + (x.s.a - x.s.de) / 60, 0), jr = jourDe(J.date, absDebut(A)), part = payee ? absPart(statut, A.motif, jr) : 0, c = h * ((e && e.taux) || 0), cR = c * part;
+      const h = mes.reduce((t, x) => t + (x.s.a - x.s.de) / 60, 0), jr = absJr(A, J.date), part = payee ? absPart(statut, A.motif, jr) : 0, c = h * ((e && e.taux) || 0), cR = c * part;
       if (part > 0) { cRest += cR; hRest += h; }
       const deja = mes.map(x => absRpDeja(J, x.a)).find(Boolean), a0 = mes.map(x => x.a).find(Boolean);
       const choix = A.remps[J.date] || '';
@@ -2139,6 +2154,7 @@
     const repos = P && e ? P.jours.filter(J => !items.some(x => x.J === J)).map(J => court(J.date).toLowerCase()) : [];
     if (!A.emp) { erreurs.push('Choisissez la personne.'); }
     else if (P && !items.length) { erreurs.push(`Aucun service ${deNom(pr)} sur cette période : rien à marquer. Une absence se pose sur ses services (faites d’abord son horaire).`); }
+    if (rch && A.meme === null) { erreurs.push('Répondez : même maladie ?'); }
     if (payee && items.some(x => x.sorti)) { erreurs.push('Une absence non payée est déjà posée sur ces jours : annulez-la d’abord, puis posez la nouvelle.'); }
     if (Object.values(A.remps).includes('x') && !(+String(A.ext.taux).replace(',', '.') > 0)) { erreurs.push('Le taux horaire de l’extérieur (la facture de l’agence, par heure).'); }
     const ext = Object.values(A.remps).includes('x') ? `<div class="eqp-ab-ext"><span>Extérieur</span><label class="eqp-f">Nom <input class="input" data-eqp-ab-xnom="1" value="${esc(A.ext.nom)}" maxlength="80"></label><label class="eqp-f">Taux <input class="input" type="number" min="0" step="0.01" data-eqp-ab-xtaux="1" value="${esc(A.ext.taux)}"> €/h</label><em>connu du cockpit seul : son coût s’ajoute ici, sa facture passe par les frais</em></div>` : '';
@@ -2169,11 +2185,12 @@
     if (remps.some(r => r.externe)) { try { localStorage.setItem('eqpTauxExterieur', String(A.ext.taux)); } catch (e) { /* sans stockage */ } }
     const base = A.P || planVue(), e = base ? equipeDe(base).get(A.emp) : null, pr = e ? e.nom.split(' ')[0] : 'La personne';
     A.occupe = true; A.errEnvoi = null; rendre();
-    envoyerMagasin('POST', '/dashboard/equipe/absence', { employe: A.emp, du: A.du, au: A.au, motif: A.motif, certificat: A.motif === 'maladie' && A.certificat, remplacements: remps })
+    const rch = e && absPayee(A.motif, e) ? absRechute(A) : null;
+    envoyerMagasin('POST', '/dashboard/equipe/absence', Object.assign({ employe: A.emp, du: A.du, au: A.au, motif: A.motif, certificat: A.motif === 'maladie' && A.certificat, remplacements: remps }, rch ? { memeMaladie: A.meme } : {}))
       .then(r => {
         st.ab = null;
         const ech = (r.echecs || []).length ? ' ' + r.echecs.length + ' écriture' + (r.echecs.length > 1 ? 's' : '') + ' refusée' + (r.echecs.length > 1 ? 's' : '') + ' par le panel' + (r.arret ? ' (' + r.arret + ')' : '') + '.' : '';
-        flash(ech ? 'ko' : 'ok', `${pr} ${ABS_MOTIFS[A.motif].court} ${periodeDe(A)} : ${r.absences} service${r.absences > 1 ? 's' : ''}${r.payee ? ', ses heures restent payées' + (r.mutuelle ? ' (dont ' + r.mutuelle + ' à la mutuelle, retiré' + (r.mutuelle > 1 ? 's' : '') + ' du panel)' : '') : ', retiré' + (r.absences > 1 ? 's' : '') + ' du panel'}${r.remplacements ? ', ' + r.remplacements + ' remplacement' + (r.remplacements > 1 ? 's' : '') : ''}${r.debut && r.debut < A.du ? ' (suite de la maladie commencée le ' + court(r.debut).toLowerCase() + ')' : ''}.${ech}`);
+        flash(ech ? 'ko' : 'ok', `${pr} ${ABS_MOTIFS[A.motif].court} ${periodeDe(A)} : ${r.absences} service${r.absences > 1 ? 's' : ''}${r.payee ? ', ses heures restent payées' + (r.mutuelle ? ' (dont ' + r.mutuelle + ' à la mutuelle, retiré' + (r.mutuelle > 1 ? 's' : '') + ' du panel)' : '') : ', retiré' + (r.absences > 1 ? 's' : '') + ' du panel'}${r.remplacements ? ', ' + r.remplacements + ' remplacement' + (r.remplacements > 1 ? 's' : '') : ''}${r.debut && r.debut < A.du ? ' (suite de la maladie commencée le ' + court(r.debut).toLowerCase() + ')' : r.rang > 1 ? ' (même maladie : le ' + court(A.du).toLowerCase() + ' est son ' + r.rang + 'e jour)' : ''}.${ech}`);
         relireTout();
       })
       .catch(err => { A.occupe = false; A.errEnvoi = echec(A, err, 'Rien n’est enregistré : '); rendre(); });
@@ -2207,9 +2224,10 @@
     on('[data-eqp-abs][role="button"]', 'keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrirAbsenceId(+e.currentTarget.dataset.eqpAbs); } });
     on('[data-eqp-absente]', 'click', () => { const ed = st.edit; if (!ed || !ed.employe) { return; } ouvrirAbsence({ emp: ed.employe, du: ed.date, au: ed.date, motif: 'maladie' }); });
     on('[data-eqp-abs-nouv]', 'click', () => { const P = planVue(); const d = P && P.jours.some(J => J.date === AUJ) ? AUJ : (P ? P.jours[0].date : AUJ); ouvrirAbsence({ emp: null, du: d, au: d, motif: 'cp' }); });
-    on('[data-eqp-ab-emp]', 'change', e => { st.ab.emp = +e.target.value || null; st.ab.remps = {}; rendre(); });
+    on('[data-eqp-ab-emp]', 'change', e => { st.ab.emp = +e.target.value || null; st.ab.remps = {}; st.ab.meme = null; rendre(); });
     on('[data-eqp-ab-motif]', 'click', e => { st.ab.motif = e.currentTarget.dataset.eqpAbMotif; rendre(); });
-    on('[data-eqp-ab-du]', 'change', e => { const A = st.ab; A.du = e.target.value; if (A.au < A.du) { A.au = A.du; } A.remps = {}; chargerAbsence(); rendre(); });
+    on('[data-eqp-ab-du]', 'change', e => { const A = st.ab; A.du = e.target.value; if (A.au < A.du) { A.au = A.du; } A.remps = {}; A.meme = null; chargerAbsence(); rendre(); });
+    on('[data-eqp-ab-mm]', 'click', e => { st.ab.meme = e.currentTarget.dataset.eqpAbMm === 'oui'; rendre(); });
     on('[data-eqp-ab-au]', 'change', e => { const A = st.ab; A.au = e.target.value; A.remps = {}; chargerAbsence(); rendre(); });
     on('[data-eqp-ab-cert]', 'change', e => { st.ab.certificat = e.target.checked; });
     on('[data-eqp-ab-rp]', 'change', e => { st.ab.remps[e.target.dataset.eqpAbRp] = e.target.value; rendre(); });

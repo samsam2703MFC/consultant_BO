@@ -28,7 +28,8 @@ declare(strict_types=1);
  *
  * LE SALAIRE GARANTI (27/11/2026, Sam : « oui ») : une maladie est payée par le magasin les 30 premiers jours, comptés
  * depuis le début de l'incapacité (un certificat collé au précédent en est la suite : 05/12/2026, audit complet, part 2,
- * B1) ; ensuite la mutuelle paie : du 31e jour, le service quitte le panel (son coût sort
+ * B1 ; une rechute répondue « Oui » aussi : décision 05, plus bas) ; ensuite la mutuelle paie : du 31e jour, le service
+ * quitte le panel (son coût sort
  * partout) et l'absence est notée « mutuelle ». Entre-temps, la part du magasin suit le STATUT de la personne, que le
  * panel ne connaît pas (table panel_equipe_statut, dans sa fiche) : employé·e, 100 % les 30 jours ; ouvrier·ère, 100 %
  * la première semaine, 85,88 % la deuxième, 25,88 % ensuite (la part du magasin, la mutuelle complète). Le panel garde
@@ -49,8 +50,15 @@ const EQA_TAUX_MAX = 200.0;    // le taux horaire d'un extérieur, au plus
 const EQA_SALAIRE_GARANTI = 30; // une maladie : les 30 premiers jours payés par le magasin, puis la mutuelle
 // La suite d'une maladie (05/12/2026, audit complet, part 2, B1) : un certificat qui commence au plus le lendemain de la
 // fin du précédent prolonge la même incapacité ; le salaire garanti se compte depuis son premier jour, pas depuis le
-// nouveau certificat. La rechute après quelques jours de reprise (14 jours au plus, loi du 3 juillet 1978) reste à décider.
+// nouveau certificat.
 const EQA_SUITE_JOURS = 1;
+// LA RECHUTE (05/12/2026, décision 05 de l'audit complet, Sam : « 5 a », la réponse obligatoire) : une maladie qui commence
+// de 2 à 14 jours après la fin de la précédente (loi du 3 juillet 1978) : la fenêtre demande « Même maladie que du … au … ? ».
+// « Oui » : les jours d'incapacité déjà comptés (la maladie d'avant, ses certificats collés, ses rechutes « Oui ») restent
+// comptés, le premier jour de la rechute est le suivant ; « Non » : un nouveau salaire garanti. Sans réponse : 422. La
+// réponse est gardée avec l'absence (meme_maladie : NULL pas demandé, 1 oui, 0 non) ; le rang se recalcule à chaque lecture.
+// Le compte (jours de calendrier, sans les jours de reprise) et la borne restent à confirmer par le secrétariat social.
+const EQA_RECHUTE_JOURS = 14;
 const EQA_SUITE_RECUL = 120;   // jours relus en arrière pour remonter une incapacité (au-delà, tout est à la mutuelle)
 const EQA_STATUTS = ['employe' => 'Employé·e', 'ouvrier' => 'Ouvrier·ère'];
 
@@ -71,6 +79,7 @@ function ensureEquipeAbsences(): void
         . 'certificat TINYINT(1) NOT NULL DEFAULT 0,'
         . 'periode_du DATE NOT NULL,'
         . 'periode_au DATE NOT NULL,'
+        . 'meme_maladie TINYINT(1) NULL,'            // une rechute : même maladie ? (NULL : pas demandé ; 1 : oui ; 0 : non)
         . 'remplacant_id INT UNSIGNED NULL,'         // le remplaçant de l'équipe…
         . 'remplacant_service INT UNSIGNED NULL,'    // … et son service au panel
         . 'externe_nom VARCHAR(80) NULL,'            // ou quelqu'un d'extérieur, connu du seul cockpit
@@ -80,6 +89,10 @@ function ensureEquipeAbsences(): void
         . 'UNIQUE KEY u_service (shop_id, service_id),'
         . 'KEY k_jour (shop_id, jour)'
         . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    // La réponse à « même maladie ? » (05/12/2026, décision 05) : la colonne ajoutée à une table d'avant.
+    if (Db::rows("SHOW COLUMNS FROM panel_equipe_absence LIKE 'meme_maladie'") === []) {
+        Db::exec('ALTER TABLE panel_equipe_absence ADD COLUMN meme_maladie TINYINT(1) NULL AFTER periode_au');
+    }
     Db::exec('CREATE TABLE IF NOT EXISTS panel_equipe_statut ('
         . 'shop_id VARCHAR(16) NOT NULL,'
         . 'employe_id INT UNSIGNED NOT NULL,'
@@ -131,7 +144,50 @@ function eqaDebutChaine(array $periodes, string $du): string
     return $debut;
 }
 
-/** Les périodes de maladie des personnes demandées qui finissent après $depuis et commencent avant $jusque : emp → [[du, au]…]. */
+/**
+ * LE RANG du premier jour d'une maladie qui commence le $du, pur (05/12/2026, décision 05) : les jours d'incapacité déjà
+ * comptés + 1. Collée (ou chevauchante) à une maladie d'avant : son rang à elle, plus les jours depuis son début ; sinon,
+ * une rechute répondue « Oui » ($meme) : les jours déjà comptés de la maladie d'avant (eqaRechute), plus 1 ; sinon 1.
+ * $periodes : [[du, au, meme]…], ses périodes de maladie (meme : null, true, false).
+ */
+function eqaRang(array $periodes, string $du, ?bool $meme = null, int $prof = 0): int
+{
+    if ($prof > 100) { return 1; }
+    $veille = date('Y-m-d', strtotime($du . ' -' . EQA_SUITE_JOURS . ' days'));
+    $col = null;
+    foreach ($periodes as $p) {
+        $d = (string) ($p[0] ?? ''); $a = (string) ($p[1] ?? '');
+        if ($d !== '' && $d < $du && $a >= $veille && ($col === null || $d < $col[0])) { $col = [$d, $p[2] ?? null]; }
+    }
+    if ($col !== null) { return eqaRang($periodes, $col[0], $col[1], $prof + 1) + eqaJourDe($du, $col[0]) - 1; }
+    if ($meme === true && ($r = eqaRechute($periodes, $du, $prof + 1)) !== null) { return $r['deja'] + 1; }
+    return 1;
+}
+
+/**
+ * La rechute possible d'une maladie qui commence le $du, pure (05/12/2026, décision 05) : la dernière maladie d'avant a
+ * fini de 2 à EQA_RECHUTE_JOURS jours avant (la veille : déjà une suite, sans question). → {du (le début de ses certificats
+ * collés), au, deja (ses jours d'incapacité comptés à sa fin)}, ou null : pas de question.
+ */
+function eqaRechute(array $periodes, string $du, int $prof = 0): ?array
+{
+    $veille = date('Y-m-d', strtotime($du . ' -' . EQA_SUITE_JOURS . ' days'));
+    $der = null;
+    foreach ($periodes as $p) {
+        $d = (string) ($p[0] ?? ''); $a = (string) ($p[1] ?? '');
+        if ($d === '' || $d >= $du) { continue; }
+        if ($a >= $veille) { return null; }   // collée : la suite, sans question
+        if ($der === null || $a > $der[1] || ($a === $der[1] && $d < $der[0])) { $der = [$d, $a, $p[2] ?? null]; }
+    }
+    if ($der === null) { return null; }
+    $trou = eqaJourDe($du, $der[1]) - 1;
+    if ($trou < 2 || $trou > EQA_RECHUTE_JOURS) { return null; }
+    $deja = eqaRang($periodes, $der[0], $der[2], $prof + 1) + eqaJourDe($der[1], $der[0]) - 1;
+    return ['du' => eqaDebutChaine($periodes, $der[0]), 'au' => $der[1], 'deja' => $deja];
+}
+
+/** Les périodes de maladie des personnes demandées qui finissent après $depuis et commencent avant $jusque :
+ *  emp → [[du, au, meme]…] (meme : la réponse à « même maladie ? », null si pas demandé). */
 function eqaPeriodesMaladie(int $shop, array $emps, string $depuis, string $jusque): array
 {
     $emps = array_values(array_unique(array_filter(array_map('intval', $emps), static fn ($x) => $x > 0)));
@@ -139,9 +195,10 @@ function eqaPeriodesMaladie(int $shop, array $emps, string $depuis, string $jusq
     $out = [];
     try {
         ensureEquipeAbsences();
-        foreach (Db::rows('SELECT DISTINCT employe_id, periode_du, periode_au FROM panel_equipe_absence WHERE shop_id = ? AND motif = \'maladie\' AND employe_id IN ('
+        foreach (Db::rows('SELECT DISTINCT employe_id, periode_du, periode_au, meme_maladie FROM panel_equipe_absence WHERE shop_id = ? AND motif = \'maladie\' AND employe_id IN ('
             . implode(',', array_fill(0, count($emps), '?')) . ') AND periode_au >= ? AND periode_du <= ?', array_merge([(string) $shop], $emps, [$depuis, $jusque])) as $r) {
-            $out[(int) $r['employe_id']][] = [(string) $r['periode_du'], (string) $r['periode_au']];
+            $mm = $r['meme_maladie'] ?? null;
+            $out[(int) $r['employe_id']][] = [(string) $r['periode_du'], (string) $r['periode_au'], $mm === null ? null : (bool) (int) $mm];
         }
     } catch (Throwable $e) { /* sans table : aucune */ }
     return $out;
@@ -170,15 +227,33 @@ function eqaSuites(int $shop, string $du): array
         $der = null;
         foreach ($P as $p) { if ($p[0] < $du && $p[1] >= $veille && ($der === null || $p[1] > $der[1])) { $der = $p; } }
         if ($der === null) { continue; }
-        $out[$emp] = ['debut' => eqaDebutChaine($P, $du), 'du' => $der[0], 'au' => $der[1]];
+        $out[$emp] = ['debut' => eqaDebutChaine($P, $du), 'du' => $der[0], 'au' => $der[1], 'rang' => eqaRang($P, $du)];
     }
     return $out;
 }
 
-/** Une maladie au-delà du salaire garanti : la mutuelle paie, plus le magasin. */
-function eqaMutuelle(string $motif, string $date, string $du): bool
+/**
+ * Les rechutes possibles d'une maladie qui commencerait le $du (05/12/2026, décision 05) : emp → {du, au, deja}
+ * (eqaRechute). La fenêtre d'une absence y lit sa question « Même maladie que du … au … ? ».
+ */
+function eqaRechutes(int $shop, string $du): array
 {
-    return $motif === 'maladie' && eqaJourDe($date, $du) > EQA_SALAIRE_GARANTI;
+    $depuis = date('Y-m-d', strtotime($du . ' -' . (EQA_RECHUTE_JOURS + 1) . ' days'));
+    try {
+        ensureEquipeAbsences();
+        $emps = array_map(static fn ($r) => (int) $r['employe_id'], Db::rows('SELECT DISTINCT employe_id FROM panel_equipe_absence WHERE shop_id = ? AND motif = \'maladie\' AND periode_au >= ? AND periode_du < ?', [(string) $shop, $depuis, $du]));
+    } catch (Throwable $e) { return []; }
+    $out = [];
+    foreach (eqaPeriodesMaladie($shop, $emps, date('Y-m-d', strtotime($du . ' -' . EQA_SUITE_RECUL . ' days')), $du) as $emp => $P) {
+        if (($r = eqaRechute($P, $du)) !== null) { $out[$emp] = $r; }
+    }
+    return $out;
+}
+
+/** Une maladie au-delà du salaire garanti : la mutuelle paie, plus le magasin. $rang : le rang du jour $du (décision 05). */
+function eqaMutuelle(string $motif, string $date, string $du, int $rang = 1): bool
+{
+    return $motif === 'maladie' && $rang - 1 + eqaJourDe($date, $du) > EQA_SALAIRE_GARANTI;
 }
 
 /** POST /dashboard/equipe/statut {shop, employe, statut} — le statut d'une personne du magasin (sa fiche). */
@@ -219,14 +294,18 @@ function eqaPayee(string $motif, ?string $contrat): bool
     return !empty(EQA_MOTIFS[$motif]['paye']) && !in_array((string) $contrat, EQA_SANS_CONTRAT, true);
 }
 
-/** Une ligne de la table, pour l'écran ; `debut` : le premier jour de l'incapacité (B1, 05/12/2026), sinon sa période. */
-function eqaLigne(array $r, ?string $debut = null): array
+/** Une ligne de la table, pour l'écran ; `debut` : le premier jour de ses certificats collés (B1, 05/12/2026), sinon sa
+ *  période ; `rang` : le rang du premier jour de sa période (décision 05 : les jours déjà comptés + 1), sinon celui de `debut`. */
+function eqaLigne(array $r, ?string $debut = null, ?int $rang = null): array
 {
     $debut ??= (string) $r['periode_du'];
+    $rang ??= eqaJourDe((string) $r['periode_du'], $debut);
+    $mm = $r['meme_maladie'] ?? null;
     return ['id' => (int) $r['id'], 'employe' => (int) $r['employe_id'], 'date' => (string) $r['jour'], 'service' => (int) $r['service_id'],
         'de' => (string) $r['de'], 'a' => (string) $r['a'], 'motif' => (string) $r['motif'], 'payee' => (bool) (int) $r['payee'],
         'certificat' => (bool) (int) $r['certificat'], 'du' => (string) $r['periode_du'], 'au' => (string) $r['periode_au'],
-        'jour' => eqaJourDe((string) $r['jour'], $debut), 'debut' => $debut,
+        'jour' => $rang - 1 + eqaJourDe((string) $r['jour'], (string) $r['periode_du']), 'debut' => $debut,
+        'memeMaladie' => $mm === null ? null : (bool) (int) $mm,
         'remplacant' => $r['remplacant_id'] !== null ? (int) $r['remplacant_id'] : null,
         'remplacantService' => $r['remplacant_service'] !== null ? (int) $r['remplacant_service'] : null,
         'externe' => $r['externe_nom'] !== null && $r['externe_nom'] !== '' ? ['nom' => (string) $r['externe_nom'], 'taux' => (float) $r['externe_taux']] : null];
@@ -240,12 +319,15 @@ function eqaJours(int $shop, array $jours): array
     try {
         ensureEquipeAbsences();
         $R = Db::rows('SELECT * FROM panel_equipe_absence WHERE shop_id = ? AND jour >= ? AND jour <= ? ORDER BY jour, de', [(string) $shop, min($jours), max($jours)]);
-        // Le jour d'une maladie se compte depuis le début de l'incapacité, certificats collés compris (05/12/2026, B1).
+        // Le jour d'une maladie se compte depuis le début de l'incapacité, certificats collés compris (05/12/2026, B1), et
+        // rechutes répondues « Oui » (décision 05) : son rang, recalculé à chaque lecture.
         $mal = array_map(static fn ($r) => (int) $r['employe_id'], array_filter($R, static fn ($r) => (string) $r['motif'] === 'maladie'));
         $P = eqaPeriodesMaladie($shop, $mal, date('Y-m-d', strtotime(min($jours) . ' -' . EQA_SUITE_RECUL . ' days')), max($jours));
         foreach ($R as $r) {
-            $debut = (string) $r['motif'] === 'maladie' ? eqaDebutChaine($P[(int) $r['employe_id']] ?? [], (string) $r['periode_du']) : null;
-            $l = eqaLigne($r, $debut);
+            $m = (string) $r['motif'] === 'maladie'; $Pe = $P[(int) $r['employe_id']] ?? []; $mm = $r['meme_maladie'] ?? null;
+            $debut = $m ? eqaDebutChaine($Pe, (string) $r['periode_du']) : null;
+            $rang = $m ? eqaRang($Pe, (string) $r['periode_du'], $mm === null ? null : (bool) (int) $mm) : null;
+            $l = eqaLigne($r, $debut, $rang);
             if (isset($out[$l['date']])) { $out[$l['date']][] = $l; }
         }
     } catch (Throwable $e) { /* sans table : aucune absence */ }
@@ -262,11 +344,11 @@ function eqaJours(int $shop, array $jours): array
  * Rend ['lignes' => [{date, service, de, a, id?}], 'retirer' => [id…], 'creer' => [{date, employe, de, a, pour}],
  *       'externes' => [{date, service, nom, taux}], 'erreurs' => [texte…]].
  */
-function eqaPlan(array $parJour, int $emp, bool $payee, array $existants, array $remps, array $equipe, string $motif = '', string $du = ''): array
+function eqaPlan(array $parJour, int $emp, bool $payee, array $existants, array $remps, array $equipe, string $motif = '', string $du = '', int $rang = 1): array
 {
     $P = ['lignes' => [], 'retirer' => [], 'creer' => [], 'externes' => [], 'erreurs' => []];
-    // Payée ce jour-là : une maladie au-delà du salaire garanti ne l'est plus (la mutuelle).
-    $payeeLe = static fn (string $date) => $payee && !($du !== '' && eqaMutuelle($motif, $date, $du));
+    // Payée ce jour-là : une maladie au-delà du salaire garanti ne l'est plus (la mutuelle) ; $rang : celui du jour $du.
+    $payeeLe = static fn (string $date) => $payee && !($du !== '' && eqaMutuelle($motif, $date, $du, $rang));
     $absJour = [];   // date → services absents de la personne ce jour-là
     foreach ($parJour as $date => $services) {
         foreach ($services as $s) {
@@ -340,9 +422,12 @@ function eqaCadre(array $b): array
             $remps[$d] = ['employe' => $r['employe']];
         } else { return [eqpErreur(422, 'un remplacement : {date, employe} ou {date, externe: {nom, taux}}'), null]; }
     }
+    // La réponse à « même maladie ? » (décision 05) : true, false, ou rien (pas de question).
+    $meme = $b['memeMaladie'] ?? null;
+    if ($meme !== null && !is_bool($meme)) { return [eqpErreur(422, 'memeMaladie : true ou false'), null]; }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { return [eqpErreur(503, 'compte du panel non configuré'), null]; }
     return [null, ['shop' => $shop, 'employe' => $emp, 'du' => $du, 'au' => $au, 'jours' => $jours, 'motif' => $motif,
-        'certificat' => !empty($b['certificat']), 'remps' => $remps]];
+        'certificat' => !empty($b['certificat']), 'remps' => $remps, 'meme' => $meme]];
 }
 
 /** POST /dashboard/equipe/absence — voir l'en-tête. */
@@ -375,9 +460,19 @@ function wr_equipe_absence(): array
         }
     } catch (Throwable $e) { return eqpErreur(500, 'les absences ne se lisent pas : rien n’est enregistré'); }
     $payee = eqaPayee($c['motif'], $contrats[$emp] ?? null);
-    // Le salaire garanti se compte depuis le début de l'incapacité : la suite d'une maladie collée (05/12/2026, B1).
-    $debut = $c['motif'] === 'maladie' ? eqaDebutIncapacite($shop, $emp, $c['du']) : $c['du'];
-    $P = eqaPlan($parJour, $emp, $payee, $existants, $c['remps'], $equipe, $c['motif'], $debut);
+    // Le salaire garanti se compte depuis le début de l'incapacité : la suite d'une maladie collée (05/12/2026, B1), ou la
+    // rechute répondue « Oui » (décision 05). Une rechute possible sans réponse : refusée, rien n'est écrit.
+    $debut = $c['du']; $rang = 1; $meme = null;
+    if ($c['motif'] === 'maladie') {
+        $Pm = eqaPeriodesMaladie($shop, [$emp], date('Y-m-d', strtotime($c['du'] . ' -' . EQA_SUITE_RECUL . ' days')), $c['du'])[$emp] ?? [];
+        $rechute = $payee ? eqaRechute($Pm, $c['du']) : null;
+        if ($rechute !== null && $c['meme'] === null) {
+            return eqpErreur(422, 'Répondez : même maladie que du ' . date('d/m', strtotime($rechute['du'])) . ' au ' . date('d/m', strtotime($rechute['au'])) . ' ?', ['rechute' => $rechute]);
+        }
+        $meme = $rechute !== null ? $c['meme'] : null;
+        $debut = eqaDebutChaine($Pm, $c['du']); $rang = eqaRang($Pm, $c['du'], $meme);
+    }
+    $P = eqaPlan($parJour, $emp, $payee, $existants, $c['remps'], $equipe, $c['motif'], $c['du'], $rang);
     if ($P['erreurs'] !== []) { return eqpErreur(422, $P['erreurs'][0], ['erreurs' => $P['erreurs']]); }
     // Un service retiré du panel ou un remplaçant ajouté : le compte TF Buddy du magasin seul, et le bon, contrôlé avant
     // toute écriture (04/12/2026, audit fonctionnel, 7, Différent 2). Une absence payée sans remplaçant n'écrit qu'au cockpit.
@@ -404,10 +499,10 @@ function wr_equipe_absence(): array
     $poses = 0;
     foreach ($P['lignes'] as $l) {
         if (!$l['payee'] && !isset($retires[$l['service']])) { continue; }
-        Db::exec('INSERT INTO panel_equipe_absence (shop_id, employe_id, jour, service_id, de, a, motif, payee, certificat, periode_du, periode_au, maj_le, maj_par)'
-            . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?) ON DUPLICATE KEY UPDATE de = VALUES(de), a = VALUES(a), motif = VALUES(motif), payee = VALUES(payee),'
-            . ' certificat = VALUES(certificat), periode_du = VALUES(periode_du), periode_au = VALUES(periode_au), maj_le = NOW(), maj_par = VALUES(maj_par)',
-            [(string) $shop, $emp, $l['date'], $l['service'], $l['de'], $l['a'], $c['motif'], $l['payee'] ? 1 : 0, $c['certificat'] ? 1 : 0, $c['du'], $c['au'], $qui]);
+        Db::exec('INSERT INTO panel_equipe_absence (shop_id, employe_id, jour, service_id, de, a, motif, payee, certificat, periode_du, periode_au, meme_maladie, maj_le, maj_par)'
+            . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?) ON DUPLICATE KEY UPDATE de = VALUES(de), a = VALUES(a), motif = VALUES(motif), payee = VALUES(payee),'
+            . ' certificat = VALUES(certificat), periode_du = VALUES(periode_du), periode_au = VALUES(periode_au), meme_maladie = VALUES(meme_maladie), maj_le = NOW(), maj_par = VALUES(maj_par)',
+            [(string) $shop, $emp, $l['date'], $l['service'], $l['de'], $l['a'], $c['motif'], $l['payee'] ? 1 : 0, $c['certificat'] ? 1 : 0, $c['du'], $c['au'], $meme === null ? null : ($meme ? 1 : 0), $qui]);
         $poses++;
     }
     // 3. Les remplaçants de l'équipe : un vrai service au panel, aux mêmes heures ; il est noté sur l'absence.
@@ -439,7 +534,7 @@ function wr_equipe_absence(): array
     } catch (Throwable $e) { /* le journal ne bloque pas */ }
     if ($poses === 0 && $remplaces === 0) { return $dernier !== null ? eqpEchec($dernier, 'l’absence') + ['echecs' => $echecs] : eqpErreur(502, 'le panel a tout refusé : rien n’est enregistré', ['echecs' => $echecs]); }
     $mutuelle = count(array_filter($P['lignes'], static fn ($l) => $payee && !$l['payee']));
-    return ['ok' => true, 'absences' => $poses, 'payee' => $payee, 'mutuelle' => $mutuelle, 'remplacements' => $remplaces, 'echecs' => $echecs, 'arret' => $arret, 'debut' => $debut]
+    return ['ok' => true, 'absences' => $poses, 'payee' => $payee, 'mutuelle' => $mutuelle, 'remplacements' => $remplaces, 'echecs' => $echecs, 'arret' => $arret, 'debut' => $debut, 'rang' => $rang]
         + (!empty($dernier['incertain']) ? ['incertain' => true] : []);
 }
 

@@ -21,7 +21,12 @@
  *      apres-non.png (« Non ») ; le code du dashboard n'est pas touché ;
  *   4. cas 2 (maladie du 07 au 20/12, rechute du 28/12 au 03/01) : cas2-avant.png, cas2-apres.png (« Oui ») ;
  *   5. calcul.png : les deux cas au centime, recalculés avec l'absPart d'equipe.js (aujourd'hui) et la règle proposée ;
- *   6. planche.png ; les images sont ensuite allégées (palette de 256 couleurs, python3 + Pillow s'ils sont là). */
+ *   6. planche.png ; les images sont ensuite allégées (palette de 256 couleurs, python3 + Pillow s'ils sont là).
+ *
+ * ETAPE=code (le code du 05/12/2026, plus de maquette) : le cas 1 sur le vrai écran, la question posée par le dashboard
+ * lui-même → code-sans-reponse.png (rien coché, « Poser l'absence » grisé), code.png (« Oui »), code-non.png (« Non ») ;
+ * puis un envoi sans réponse (422), la rechute posée « Oui » par le bouton, relue au planning (le 16 : 4e jour), et la
+ * base de TEST remise propre. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs');
 const OUT = __dirname, RACINE = path.resolve(__dirname, '../../../../..'), BASE = process.env.BANC || 'http://127.0.0.1:8720';
@@ -188,11 +193,42 @@ async function planche(b, r, sortie) {
   await p.screenshot({ path: path.join(OUT, sortie), fullPage: true }); console.log('✓', sortie); await ctx.close();
 }
 
+/** ETAPE=code : la décision codée, le cas 1, au banc. */
+async function etapeCode(b) {
+  const c = CAS[0];
+  await propre();
+  await api('POST', '/dashboard/equipe/absence', { shop: SHOP, employe: EMP, du: c.avant[0], au: c.avant[1], motif: 'maladie', certificat: true, remplacements: [] });
+  const p = await page(b, { oui: null });
+  await fenetre(p, c.du, c.au);
+  const bouton = () => p.evaluate(() => { const x = document.querySelector('.eqp-ab-fo [data-eqp-ab-ok]'); return { off: x.disabled, txt: x.innerText.trim() }; });
+  const sans = Object.assign(await lu(p), { question: await p.locator('.eqp-ab-fo .eqp-ab-mm').innerText(), bouton: await bouton(),
+    erreur: await p.evaluate(() => (document.querySelector('.eqp-ab-fo .eqp-fo-err') || {}).innerText || '') });
+  await photo(p, 'code-sans-reponse');
+  await p.click('.eqp-ab-fo [data-eqp-ab-mm="oui"]'); await p.waitForTimeout(200);
+  const oui = Object.assign(await lu(p), { bouton: await bouton() });
+  await photo(p, 'code');
+  await p.click('.eqp-ab-fo [data-eqp-ab-mm="non"]'); await p.waitForTimeout(200);
+  const non = await lu(p);
+  await photo(p, 'code-non');
+  // Le serveur : sans réponse, 422 ; puis « Oui » posé par le bouton de la fenêtre, relu au planning.
+  const r422 = await fetch(BASE + '/api/cockpit/dashboard/equipe/absence', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TFB-Jeton': JETON },
+    body: JSON.stringify({ shop: SHOP, employe: EMP, du: c.du, au: c.au, motif: 'maladie', certificat: true, remplacements: [] }) });
+  const j422 = await r422.json().catch(() => ({}));
+  await p.click('.eqp-ab-fo [data-eqp-ab-mm="oui"]'); await p.waitForTimeout(200);
+  await p.click('.eqp-ab-fo [data-eqp-ab-ok]');
+  await p.waitForFunction(() => !document.querySelector('.eqp-ab-fo'), null, { timeout: 60000 });
+  const P = await planning(c.du, 5), lignes = P.jours.flatMap(J => (J.absences || []).filter(a => a.employe === EMP).map(a => [a.date, a.jour, a.memeMaladie]));
+  console.log(JSON.stringify({ sans, oui, non, refus: [r422.status, j422.error], pose: lignes, erreursPage: p.err }, null, 1));
+  await p.context().close();
+  await propre();
+}
+
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   // La part du magasin d'un jour de maladie, TELLE QUE L'ÉCRAN LA CALCULE AUJOURD'HUI : absPart, lu dans equipe.js.
   const src = fs.readFileSync(path.join(RACINE, 'panel/public/dashboard/equipe.js'), 'utf8');
   const absPart = new Function(/const ABS_GARANTI = \d+;/.exec(src)[0] + /const absPart = .+;/.exec(src)[0] + 'return absPart;')();
+  if (process.env.ETAPE === 'code') { await etapeCode(b); alleger(['code.png', 'code-non.png', 'code-sans-reponse.png']); await b.close(); return; }
   const etat = { oui: null }, erreurs = [], R = [];
   for (const [i, c] of CAS.entries()) {
     await propre();

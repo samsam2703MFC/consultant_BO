@@ -30,7 +30,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   est un vrai service (son coût s'ajoute) ou un extérieur connu du cockpit ; seule l'absence non payée retire le service du panel.
   Une maladie suit le salaire garanti (30 jours, puis la mutuelle ; employé·e ou ouvrier·ère : `panel_equipe_statut`, dans la fiche),
   compté depuis le début de l'incapacité : un certificat qui commence au plus le lendemain de la fin du précédent en est la suite
-  (`eqaDebutChaine`, 05/12/2026 ; la rechute après une reprise, dans les 14 jours : la question « même maladie ? », décidée, pas encore codée). L'assistant de la semaine pose les
+  (`eqaDebutChaine`, 05/12/2026) ; la rechute de 2 à 14 jours après : « Même maladie que du … au … ? » Oui / Non, réponse obligatoire
+  (422 sans elle), gardée dans `meme_maladie` ; « Oui » continue le compte (`eqaRang`, `eqaRechute`, décision 05 du 05/12/2026). L'assistant de la semaine pose les
   absences payées (le motif se choisit à l'étape 2) ; « Retirer de l'horaire de la semaine » ne retire que les services à venir
   (`eqpAVenir`, heure de Bruxelles) ;
   l'app employés montre l'absence à la place du service ; l'Opérationnel, les primes et le consultant (l'équipe de la

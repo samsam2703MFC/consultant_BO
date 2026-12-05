@@ -1,5 +1,12 @@
 # 05 · Mon équipe › Absence ou congé : la rechute d'une maladie dans les 14 jours
 
+**Codé le 05/12/2026 : réponse obligatoire (Sam : « 5 a »).** Serveur : `EQA_RECHUTE_JOURS`, la colonne `meme_maladie`
+(`panel/src/equipe_absences.php:61`, `:94`), `eqaRang` et `eqaRechute` (`:153`, `:172`), `eqaRechutes` (`:239`), le 422
+sans réponse (`:470`) ; `rechutes` au planning (`panel/src/equipe.php:776`). Écran : `absRechute`, `absRang`, `absJr`
+(`panel/public/dashboard/equipe.js:1968`), la question (`:2129`), l'erreur (`:2157`), l'envoi (`:2189`) ; `.eqp-ab-mm`
+(`equipe.css`). Tests : `panel/bin/tests_equipe.php:1010`. Captures au banc (`ETAPE=code`) : `code-sans-reponse.png`,
+`code.png` (« Oui », 614 €), `code-non.png` (632 €). Le compte et la borne restent à confirmer par le secrétariat social.
+
 **Décision de Sam.** `| 05 | 2 | rechute d'une maladie dans les 14 jours | oui : demander « même maladie ? » ; le compte
 des jours reste à confirmer par le secrétariat social |`
 
