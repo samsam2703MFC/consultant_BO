@@ -88,11 +88,14 @@ function docMentions(): string
     return implode(' · ', $p);
 }
 
-/** « 1 234,50 € » — espace fine insécable des milliers (U+202F), virgule, € après (§13.1). */
+/**
+ * « 1 234,50 € » — espace insécable des milliers, virgule, € après (§13.1). 05/12/2026 (audit complet, part 4, D2) :
+ * U+00A0 au lieu de l'espace fine U+202F, que Gotham n'a pas (le PDF la prenait dans une police de secours, Inter).
+ */
 function docMontant(?float $v, int $dec = 2): string
 {
     if ($v === null) { return '—'; }
-    return str_replace(' ', "\u{202F}", number_format($v, $dec, ',', ' ')) . "\u{00A0}€";
+    return str_replace(' ', "\u{00A0}", number_format($v, $dec, ',', ' ')) . "\u{00A0}€";
 }
 
 /** « 06/11/2026 » (tableaux) ou « 6 novembre 2026 » (texte). */

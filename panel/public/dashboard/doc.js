@@ -17,7 +17,7 @@
 (function () {
   'use strict';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const st = { el: null, url: null, fichier: '', titre: '', o: null, original: false, busy: false, err: '' };
+  const st = { el: null, url: null, fichier: '', titre: '', o: null, original: false, busy: false, err: '', seulOriginal: false, retour: null };
 
   /** Le nom du fichier que le serveur annonce (Content-Disposition), sinon un nom sûr tiré du titre. */
   function nomDe(r, repli, type) {
@@ -40,10 +40,22 @@
     liberer();
     if (st.el) { st.el.remove(); st.el = null; }
     document.removeEventListener('keydown', clavier);
+    // (05/12/2026, audit complet, part 4, A8) Le focus revient au bouton qui a ouvert la pièce, s'il est encore là.
+    const r = st.retour; st.retour = null;
+    if (r && r.isConnected && typeof r.focus === 'function') { r.focus(); }
   }
-  function clavier(e) { if (e.key === 'Escape') { fermer(); } }
+  function clavier(e) {
+    if (e.key === 'Escape') { fermer(); return; }
+    // (05/12/2026, audit complet, part 4, A8) Tab reste dans la fenêtre : du dernier bouton au premier, et l'inverse.
+    if (e.key !== 'Tab' || !st.el) { return; }
+    const F = Array.prototype.slice.call(st.el.querySelectorAll('.doc-modale button:not([disabled]), .doc-modale iframe'));
+    if (!F.length) { return; }
+    const i = F.indexOf(document.activeElement);
+    if (e.shiftKey ? i <= 0 : (i < 0 || i === F.length - 1)) { e.preventDefault(); F[e.shiftKey ? F.length - 1 : 0].focus(); }
+  }
 
   function rendre() {
+    const avant = st.el && st.el.contains(document.activeElement) ? document.activeElement.getAttribute('data-doc') : null;
     if (!st.el) {
       st.el = document.createElement('div');
       st.el.id = 'db-doc';
@@ -58,14 +70,18 @@
         <div class="doc-hd">
           <div class="doc-t"><b>${esc(st.titre)}</b>${st.fichier ? `<span>${esc(st.fichier)}${st.vu === 'original' ? ' · original TF Buddy' : ''}</span>` : ''}</div>
           <div class="doc-act">
-            ${st.original ? `<button type="button" class="btn btn--ghost btn--sm" data-doc="${st.vu === 'original' ? 'compose' : 'original'}"${st.busy ? ' disabled' : ''}>${st.vu === 'original' ? 'Notre version' : 'Original TF Buddy'}</button>` : ''}
+            ${st.original && !st.seulOriginal ? `<button type="button" class="btn btn--ghost btn--sm" data-doc="${st.vu === 'original' ? 'compose' : 'original'}"${st.busy ? ' disabled' : ''}>${st.vu === 'original' ? 'Notre version' : 'Original TF Buddy'}</button>` : ''}
             <button type="button" class="btn btn--ghost btn--sm" data-doc="imprimer"${st.url ? '' : ' disabled'}>Imprimer</button>
             <button type="button" class="btn btn--primary btn--sm" data-doc="telecharger"${st.url ? '' : ' disabled'}>Télécharger</button>
-            <button type="button" class="doc-x" data-doc="fermer" aria-label="Fermer">×</button>
+            <button type="button" class="btn btn--sm btn--icon doc-x" data-doc="fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
           </div>
         </div>
         <div class="doc-bd">${corps}</div>
       </div>`;
+    // A8 : le focus dans la fenêtre (le bouton qui l'avait, sinon Fermer), à l'ouverture et après chaque rendu. `button` : le
+    // voile porte aussi data-doc="fermer", et il ne prend pas le focus.
+    const f = (avant && st.el.querySelector('button[data-doc="' + avant + '"]:not([disabled])')) || st.el.querySelector('.doc-x');
+    if (f && !st.el.contains(document.activeElement)) { f.focus(); }
   }
   const urlDe = (o, vu) => vu === 'original' ? o.url + (o.url.indexOf('?') >= 0 ? '&' : '?') + 'original=1' : o.url;
   function charger(vu) {
@@ -78,6 +94,11 @@
       if (/csv/.test(b.type)) { const u = URL.createObjectURL(b); telecharger(u, nomDe(r, st.titre, b.type)); setTimeout(() => URL.revokeObjectURL(u), 60000); fermer(); return; }
       st.fichier = nomDe(r, st.titre, b.type);
       st.url = URL.createObjectURL(b);
+      // (05/12/2026, audit complet, part 4, B8) Le serveur a servi l'original TF Buddy à la place du composé (langue non
+      // composée, pièce incomplète) : pas d'en-tête `X-Document: compose` (ni `refait`). Il est dit sous le titre, sans
+      // bascule vers le même fichier.
+      st.seulOriginal = vu === 'compose' && /pdf/.test(b.type) && !/^(compose|refait)$/.test(r.headers.get('X-Document') || '');
+      if (st.seulOriginal) { st.vu = 'original'; }
     }).catch(e => { st.err = e.message; }).finally(() => { if (st.o === o) { st.busy = false; if (st.el) { rendre(); } } });   // fermée entre-temps : elle ne se rouvre pas
   }
   function clic(e) {
@@ -95,7 +116,7 @@
   }
 
   function ouvrir(o) {
-    st.o = o; st.titre = o.titre || 'Document'; st.original = !!o.original; st.fichier = '';
+    st.o = o; st.titre = o.titre || 'Document'; st.original = !!o.original; st.fichier = ''; st.seulOriginal = false;
     const debut = o.original && o.debut === 'original' ? 'original' : 'compose';
     // Au téléphone, ou pour un CSV (les mouvements de stock, le planogramme) : le fichier, directement.
     if (telephone() || /[?&]type=(mouvements|planogramme)(&|$)/.test(o.url)) {
@@ -105,7 +126,9 @@
         setTimeout(() => URL.revokeObjectURL(u), 60000);
       }).catch(e => { if (o.err) { o.err(e.message); } });
     }
+    const retour = st.el ? st.retour : document.activeElement;   // A8
     fermer();
+    st.retour = retour;
     charger(debut);
     return Promise.resolve();
   }

@@ -218,8 +218,97 @@ $D = achDocDemande(['id' => 366, 'id_shop' => 3, 'created_at' => '2026-12-01 14:
     'requisition_period_days' => 7, 'status' => 'PENDING', 'estimated_value' => 387, 'materials' => [['id_material' => 211, 'qty_to_order' => 20], ['id_material' => 999, 'qty_to_order' => 2]]],
     [['id_material' => 211, 'material_name' => 'Beurre 82 %', 'category_name' => 'Produits laitiers', 'current_quantity' => 6, 'unit_name' => 'kg']], $m);
 $tD = $texte($D['html']);
-verifie('demande : période, matières par catégorie, stock', str_contains($tD, '02/12/2026 → 08/12/2026') && str_contains($tD, 'Produits laitiers') && str_contains($tD, 'Beurre 82 %') && str_contains($tD, 'en attente'));
+verifie('demande : période, matières par catégorie, stock', str_contains($tD, 'du 02/12/2026 au 08/12/2026') && str_contains($tD, 'Produits laitiers') && str_contains($tD, 'Beurre 82 %') && str_contains($tD, 'en attente'));
 verifie('matière inconnue du stock : nommée par son numéro', str_contains($tD, 'matière n° 999'));
+
+echo "Audit complet du 05/12/2026, part 4 : documents et visionneuse\n";
+// D1 : un état « à traiter » en encre Medium ; le Ruby au filet, au total dû et à l'encadré seulement.
+$css = dmCss();
+verifie('D1 : .c-ko en encre Medium, plus en Ruby', str_contains($css, '.c-ko{color:' . DOC_INK . ';font-weight:500}') && !str_contains($css, '.c-ko{color:' . DOC_RUBY));
+// D2 : des caractères de Gotham (le PDF prenait U+202F, « → », « ☐ » dans une police de secours).
+verifie('D2 : les montants et les quantités : espace insécable U+00A0, plus d’espace fine U+202F', docMontant(1234567.5) === "1\u{00A0}234\u{00A0}567,50\u{00A0}€"
+    && dmQ(1234.0) === "1\u{00A0}234" && !str_contains(dmEur(98765.4) . dmQ(12345.5), "\u{202F}"), json_encode([docMontant(1234567.5), dmQ(1234.0)]));
+verifie('D2 : la case à cocher dessinée en CSS (.c-case)', str_contains($css, ".c-case:before{content:'';display:inline-block;width:8px;height:8px;border:1px solid " . DOC_INK)
+    && str_contains(dmTable([['A', '', null]], [[['t' => '', 'c' => 'case']]]), 'class="c-case"'));
+$srcPrp = (string) file_get_contents(__DIR__ . '/../src/preparation_tfb.php');
+verifie('D2 : les fiches de préparation sans « ☐ » ni U+202F', !str_contains($srcPrp, "['t' => '☐']") && !str_contains($srcPrp, '"\u{202F}"') && str_contains($srcPrp, "['t' => '', 'c' => 'case']"));
+verifie('D2 : la Caisse, les Factures, les Achats : plus de « → » dans un document composé', !preg_match("/' → '/u", (string) file_get_contents(__DIR__ . '/../src/caisse.php'))
+    && !preg_match("/'Période', [^\n]*' → '/u", (string) file_get_contents(__DIR__ . '/../src/achats.php')));
+// D4, D5 : la visionneuse et la Caisse, aux jetons du design system.
+$dcss = (string) file_get_contents(__DIR__ . '/../public/dashboard/doc.css');
+verifie('D4 : le voile de .confirm, le titre en 400, l’erreur en --danger, le fond --paper', str_contains($dcss, 'background:rgba(24,18,20,.42)') && str_contains($dcss, '.doc-t b{display:block;font-weight:400;')
+    && str_contains($dcss, '.doc-ko{color:var(--danger)}') && !str_contains($dcss, '#f2efea') && !str_contains($dcss, 'font-weight:700'));
+$ccss = (string) file_get_contents(__DIR__ . '/../public/dashboard/caisse.css');
+verifie('D5 : le montant corrigé en encre, plus en bleu hors jeton', str_contains($ccss, '.cai-bleu { color: var(--ink); }') && !str_contains($ccss, '#1f5f8b'));
+// La visionneuse (doc.js), jouée par node avec un DOM simulé : B8 (l'original servi à la place du composé), A8 (le focus), D4 (le X).
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+verifie('node est là', $node !== '');
+if ($node !== '') {
+    $h0 = tempnam(sys_get_temp_dir(), 'docp4'); $h = $h0 . '.cjs';
+    file_put_contents($h, <<<'JS'
+const fs = require('fs'), vm = require('vm');
+const docL = {};
+function noeud(parent, nom, tag) { return { tag, nom, parent, isConnected: true, focus() { if (tag === 'button' || tag === 'iframe') { D.activeElement = this; } }, getAttribute(k) { return k === 'data-doc' ? nom : null; } }; }
+function modale() {
+  const m = { id: '', h: '', cache: {}, isConnected: false, listeners: {},
+    set innerHTML(v) { this.h = v; this.cache = {}; if (D.activeElement && D.activeElement.parent === this) { D.activeElement = D.body; } },
+    get innerHTML() { return this.h; },
+    elements() { const L = [], re = /<(button|div|iframe)\b([^>]*)>/g; let x; while ((x = re.exec(this.h))) { const a = x[2], dd = /data-doc="(\w+)"/.exec(a), cl = /class="([^"]*)"/.exec(a); L.push({ tag: x[1], doc: dd ? dd[1] : null, cls: cl ? cl[1] : '', dis: /\sdisabled/.test(a) }); } return L; },
+    n(e, i) { return this.cache[i] || (this.cache[i] = noeud(this, e.doc || e.cls, e.tag)); },
+    querySelector(sel) {
+      const E = this.elements(), q = /^(button)?\[data-doc="(\w+)"\](:not\(\[disabled\]\))?$/.exec(sel);
+      const i = q ? E.findIndex(e => e.doc === q[2] && (!q[1] || e.tag === q[1]) && (!q[3] || !e.dis)) : sel === '.doc-x' ? E.findIndex(e => /\bdoc-x\b/.test(e.cls)) : sel === '.doc-cadre' ? E.findIndex(e => /doc-cadre/.test(e.cls)) : -2;
+      if (i === -2) { throw new Error('sélecteur ' + sel); }
+      return i >= 0 ? this.n(E[i], i) : null;
+    },
+    querySelectorAll(sel) {
+      if (sel !== '.doc-modale button:not([disabled]), .doc-modale iframe') { throw new Error('sélecteur ' + sel); }
+      return this.elements().map((e, i) => [e, i]).filter(([e]) => (e.tag === 'button' && !e.dis) || e.tag === 'iframe').map(([e, i]) => this.n(e, i));
+    },
+    contains(x) { return !!x && x.parent === this; }, addEventListener(t, f) { this.listeners[t] = f; }, remove() { this.isConnected = false; } };
+  return m;
+}
+const ouvreur = { nom: 'ouvreur', isConnected: true, focus() { D.activeElement = this; }, getAttribute() { return null; } };
+const D = { body: { nom: 'body', appendChild(x) { x.isConnected = true; D.dernier = x; } }, activeElement: ouvreur, createElement: () => modale(),
+  addEventListener(t, f) { docL[t] = f; }, removeEventListener(t, f) { if (docL[t] === f) { delete docL[t]; } } };
+let xdoc = null;
+const fetch = () => Promise.resolve({ ok: true, headers: { get: k => k === 'X-Document' ? xdoc : k === 'Content-Disposition' ? 'inline; filename="Facture_F-1_TF-Buddy.pdf"' : null }, blob: () => Promise.resolve({ type: 'application/pdf' }) });
+const window = { matchMedia: () => ({ matches: false }), open() {} };
+// Les minuteries longues (la libération de l'URL après 60 s) ne retiennent pas node.
+const minuterie = (f, ms) => (ms > 1000 ? 0 : setTimeout(f, ms));
+vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), { window, document: D, fetch, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, setTimeout: minuterie, Promise, console });
+const attendre = () => new Promise(r => setTimeout(r, 20));
+const ouvrir = async x => { xdoc = x; window.DashDoc.ouvrir({ url: '/api/cockpit/dashboard/factures/document?type=facture&id=1', titre: 'Facture F-1', original: true }); await attendre(); return D.dernier.innerHTML; };
+(async () => {
+  const o = {};
+  o.sans = await ouvrir(null);
+  o.focusCharge = D.activeElement && D.activeElement.nom;
+  const F = D.dernier.querySelectorAll('.doc-modale button:not([disabled]), .doc-modale iframe');
+  o.ordre = F.map(f => f.nom);
+  let pd = 0; const touche = (key, shiftKey) => docL.keydown({ key, shiftKey, preventDefault() { pd++; } });
+  F[F.length - 1].focus(); touche('Tab', false); o.tabFin = D.activeElement.nom;
+  F[0].focus(); touche('Tab', true); o.tabDebut = D.activeElement.nom;
+  F[1].focus(); touche('Tab', false); o.tabMilieu = D.activeElement.nom; o.pd = pd;
+  touche('Escape', false); o.retour = D.activeElement.nom; o.ecoute = !!docL.keydown;
+  D.activeElement = ouvreur; o.compose = await ouvrir('compose'); touche('Escape', false);
+  D.activeElement = ouvreur; o.refait = await ouvrir('refait'); touche('Escape', false);
+  process.stdout.write(JSON.stringify(o));
+})().catch(e => process.stdout.write(JSON.stringify({ erreur: String(e && e.stack || e) })));
+JS);
+    $r = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($h) . ' ' . escapeshellarg(__DIR__ . '/../public/dashboard/doc.js') . ' 2>&1'), true);
+    @unlink($h0); @unlink($h);
+    verifie('le harnais de la visionneuse a tourné', is_array($r) && !isset($r['erreur']), is_array($r) ? (string) ($r['erreur'] ?? '') : 'node n’a pas rendu de JSON');
+    $r = is_array($r) ? $r + ['sans' => '', 'compose' => '', 'refait' => ''] : ['sans' => '', 'compose' => '', 'refait' => ''];
+    verifie('B8 : l’original servi à la place du composé (sans X-Document) : dit sous le titre, sans bascule', str_contains($r['sans'], 'Facture_F-1_TF-Buddy.pdf · original TF Buddy')
+        && !str_contains($r['sans'], 'data-doc="original"') && !str_contains($r['sans'], 'data-doc="compose"'), $r['sans']);
+    verifie('B8 : le composé (X-Document: compose) ou la page refaite : la bascule « Original TF Buddy »', str_contains($r['compose'], 'data-doc="original"') && str_contains($r['compose'], 'Original TF Buddy')
+        && !str_contains($r['compose'], '· original TF Buddy') && str_contains($r['refait'], 'data-doc="original"'));
+    verifie('D4 : le X est un bouton icône (SVG), plus un « × »', str_contains($r['compose'], 'class="btn btn--sm btn--icon doc-x" data-doc="fermer" aria-label="Fermer"><svg') && !str_contains($r['compose'], '>×<'));
+    verifie('A8 : le focus sur Fermer à l’ouverture, gardé après le chargement (pas sur le voile)', ($r['focusCharge'] ?? null) === 'fermer', json_encode($r['focusCharge'] ?? null));
+    verifie('A8 : Tab reste dans la fenêtre (du dernier au premier, Maj+Tab du premier au dernier), sinon libre', ($r['ordre'] ?? null) === ['imprimer', 'telecharger', 'fermer', 'doc-cadre']
+        && ($r['tabFin'] ?? null) === 'imprimer' && ($r['tabDebut'] ?? null) === 'doc-cadre' && ($r['tabMilieu'] ?? null) === 'telecharger' && ($r['pd'] ?? null) === 2, json_encode($r));
+    verifie('A8 : Échap ferme et rend le focus au bouton qui avait ouvert ; l’écoute du clavier s’arrête', ($r['retour'] ?? null) === 'ouvreur' && ($r['ecoute'] ?? null) === false, json_encode([$r['retour'] ?? null, $r['ecoute'] ?? null]));
+}
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";

@@ -572,18 +572,21 @@ function ep_caisse_corrections(int $shop): array
     // Un n° de ticket se cherche dans TF Buddy, tous mois confondus (04/12/2026, erreur 10 de l'audit A : l'écran ne
     // cherchait que dans le mois chargé).
     if ($tk !== '') { $f['ticket_key'] = $tk; unset($f['created_from'], $f['created_to'], $f['sale_from'], $f['sale_to']); }
-    $C = []; $r = null;
+    // (05/12/2026, audit complet, part 4, B12) Au-delà de 5 pages de 100, ou une page illisible, la liste s'arrête : `tronque`
+    // le dit à l'écran (le résumé ne compte que ce qui est lu).
+    $C = []; $r = null; $tronque = false;
     for ($page = 1; $page <= 5; $page++) {
         [$d, $r] = achLire('/shops/' . $shop . '/sales-corrections?' . http_build_query($f + ['page' => $page]), 30);
-        if ($d === null) { if ($page === 1) { return achIllisible($r, 'les corrections du magasin'); } break; }
+        if ($d === null) { if ($page === 1) { return achIllisible($r, 'les corrections du magasin'); } $tronque = true; break; }
         $o = achObjet($d) ?? [];
         foreach (achListe($o['items'] ?? $d) as $c) { $x = caiCorrection($c); if ($x['id'] > 0) { $C[] = $x; } }
         $tp = (int) ($o['pagination']['total_pages'] ?? 1);
         if ($page >= $tp) { break; }
+        if ($page === 5) { $tronque = true; }
     }
     usort($C, static fn ($a, $b) => strcmp($b['le'], $a['le']) ?: $b['id'] <=> $a['id']);
     return ['ok' => true, 'mois' => $mois ?? substr($du, 0, 7), 'du' => $du, 'au' => $au, 'selon' => $selon, 'rendu' => $f['refund_payment_type'] ?? null,
-        'ticket' => $tk !== '' ? $tk : null, 'corrections' => $C, 'resume' => caiResumeCorrections($C), 'magasin' => caiMagasin()];
+        'ticket' => $tk !== '' ? $tk : null, 'corrections' => $C, 'resume' => caiResumeCorrections($C), 'tronque' => $tronque, 'magasin' => caiMagasin()];
 }
 
 /** Une correction du magasin : [détail | null, réponse]. Son ticket d'origine dit à quel magasin elle appartient. */
@@ -628,12 +631,20 @@ function ep_caisse_controle(int $shop): array
     if (!caiMagasin()) {
         return ['ok' => false, 'refus' => true, 'magasin' => false, 'texte' => 'Le Contrôle ne répond qu’au compte TF Buddy du magasin : connectez-le (téléphone, PIN, code SMS).'];
     }
+    // (05/12/2026, audit complet, part 4, B5) `/panel/sales-anomalies` ne porte pas le magasin : TF Buddy prend celui du jeton.
+    // Le jeton d'un autre magasin aurait rendu ses paires sous le nom de celui-ci : il est refusé avant toute lecture.
+    if (($x = tfaBonMagasin($shop, 'le Contrôle')) !== null) { return $x; }
     [$A, $r] = caiControleLu($du, $au);
     if ($A === null) { return achIllisible($r, 'le Contrôle'); }
     // L'heure, le numéro du jour et le montant des deux tickets : la liste des tickets de chaque jour des paires.
+    // (05/12/2026, audit complet, part 4, B13) Sur 14 jours au plus, les plus récents ; les autres sont comptés
+    // (`joursSansDetail`) et l'écran le dit.
     $jours = array_values(array_unique(array_filter(array_column($A, 'jour'))));
+    rsort($jours);
+    $sansDetail = max(0, count($jours) - 14);
+    $jours = array_slice($jours, 0, 14);
     $T = [];
-    if ($jours !== [] && count($jours) <= 14) {
+    if ($jours !== []) {
         $P = achParallele(array_combine($jours, array_map(static fn ($j) => '/shops/' . $shop . '/transactions?date=' . $j, $jours)), 30);
         foreach ($P as $L) {
             foreach (caiRanger(array_values(array_filter(array_map('caiTicket', achListe($L)), static fn ($t) => $t['id'] > 0))) as $t) {
@@ -645,13 +656,15 @@ function ep_caisse_controle(int $shop): array
     unset($a);
     usort($A, static fn ($x, $y) => [$y['jour'], $x['t1']['h'] ?? '', $x['id']] <=> [$x['jour'], $y['t1']['h'] ?? '', $y['id']]);
     return ['ok' => true, 'du' => $du, 'au' => $au, 'paires' => $A, 'nouvelles' => count(array_filter($A, static fn ($a) => $a['statut'] === 'NEW')),
-        'paiementDifferent' => count(array_filter($A, static fn ($a) => $a['paiementDifferent'])), 'magasin' => true];
+        'paiementDifferent' => count(array_filter($A, static fn ($a) => $a['paiementDifferent'])), 'joursSansDetail' => $sansDetail, 'magasin' => true];
 }
 
 /** GET /dashboard/caisse/compte — les paires à vérifier des 30 derniers jours (le rail) ; rien sans le compte du magasin. */
 function ep_caisse_compte(int $shop): array
 {
     if (!caiMagasin()) { return ['ok' => true, 'aVerifier' => null]; }
+    // B5 (05/12/2026, audit complet, part 4) : le jeton d'un autre magasin ne compte pas ses paires ici.
+    if (tfaBonMagasin($shop, 'le Contrôle') !== null) { http_response_code(200); return ['ok' => true, 'aVerifier' => null]; }
     [$A] = caiControleLu(date('Y-m-d', strtotime('-29 days')), date('Y-m-d'), ['status' => 'NEW']);
     return ['ok' => true, 'aVerifier' => $A === null ? null : count(array_filter($A, static fn ($a) => $a['statut'] === 'NEW'))];
 }
@@ -682,16 +695,19 @@ function ep_caisse_document(): void
         if ($fac <= 0) { dmOriginal('/transactions/' . $id . '/receipt', dmFichier('Ticket', (string) ($o['ticket_key'] ?? '') ?: (string) $id)); }
         [$f] = function_exists('facFactureBrute') ? facFactureBrute($shop, $fac, '?include=products&with_corrections=1') : [null];
         $nom = dmFichier('Facture', is_array($f) ? pclTexte($f['invoice_number'] ?? '') ?: (string) $fac : (string) $fac);
-        if ($original || !is_array($f)) { dmOriginal('/invoices/' . $fac . '/document?lang=fr', $nom); }
-        $doc = facDocFacture($f, dmMagasin($shop), 'fr');
-        if ($doc === null) { dmOriginal('/invoices/' . $fac . '/document?lang=fr', $nom); }
+        // A2 (05/12/2026, audit complet, part 4) : l'original porte le nom du composé, suffixé « _TF-Buddy ».
+        if ($original || !is_array($f)) { dmOriginal('/invoices/' . $fac . '/document?lang=fr', $nom . '_TF-Buddy'); }
+        // B6 (05/12/2026, audit complet, part 4) : ses tickets (numéro, heure, paiement), comme la même pièce aux Factures.
+        [$dT] = achLire('/invoices/' . $fac . '/transactions', 20);
+        $doc = facDocFacture($f, dmMagasin($shop), 'fr', achListe($dT));
+        if ($doc === null) { dmOriginal('/invoices/' . $fac . '/document?lang=fr', $nom . '_TF-Buddy'); }
         dmSortie($doc['html'], $nom, $doc['pied'], 'fr');
     }
     if ($type === 'correction') {
         [$c, $r] = caiCorrectionLue($shop, $id);
         if ($c === null) { $json(!empty($r['refus']) ? 403 : 404, 'cette correction n’est pas celle du magasin'); }
         $nom = dmFichier('Correction', $c['numero'] ?: (string) $id);
-        if ($original) { dmOriginal('/sales-corrections/' . $id . '/document', $nom); }
+        if ($original) { dmOriginal('/sales-corrections/' . $id . '/document', $nom . '_TF-Buddy'); }   // A2
         $m = dmMagasin($shop);
         $doc = caiDocCorrection($c, $m);
         dmSortie($doc['html'], $nom, $doc['pied'], 'fr');
@@ -699,10 +715,12 @@ function ep_caisse_document(): void
     $p = caiPeriode($_GET['du'] ?? '', $_GET['au'] ?? '', date('Y-m-d'));
     if ($p === null) { $json(400, 'une période de ' . CAI_JOURS_MAX . ' jours au plus'); }
     if (!caiMagasin()) { $json(403, 'le rapport du Contrôle ne répond qu’au compte TF Buddy du magasin'); }
+    // B5 (05/12/2026, audit complet, part 4) : pas le rapport d'un autre magasin, ni l'original ni le composé.
+    if (tfaBonMagasin($shop, 'le Contrôle') !== null) { $json(403, 'Le compte TF Buddy connecté est celui d’un autre magasin : connectez celui de ce magasin.'); }
     $nom = dmFichier('Controle', $p[0], $p[1]);
     // Les filtres de l'écran : l'original les passe à TF Buddy comme le panel, le composé garde les mêmes paires que l'écran.
     $f = caiFiltresControle($_GET);
-    if ($original) { dmOriginal('/panel/sales-anomalies/report.pdf?' . http_build_query(['date_from' => $p[0], 'date_to' => $p[1]] + caiFiltresTfb($f)), $nom); }
+    if ($original) { dmOriginal('/panel/sales-anomalies/report.pdf?' . http_build_query(['date_from' => $p[0], 'date_to' => $p[1]] + caiFiltresTfb($f)), $nom . '_TF-Buddy'); }   // A2
     $_GET['du'] = $p[0]; $_GET['au'] = $p[1];
     $R = ep_caisse_controle($shop);
     if (empty($R['ok'])) { $json(502, 'TF Buddy ne rend pas le Contrôle de cette période.'); }
@@ -774,9 +792,11 @@ function caiDocControle(array $R, array $m): array
             ['Paiement différent', (string) $R['paiementDifferent'], $R['paiementDifferent'] > 0 ? 'ko' : null]])
         . dmTable([['Jour', '', 22], ['Premier ticket', '', 34], ['Second ticket', '', 34], ['Écart', 'num', 16], ['Ressemblance', '', null], ['Paiement', '', 20],
             ['Vendeur', '', 30], ['Score', 'num', 14], ['État', '', 24]], $L, ($R['filtre'] ?? '') !== '' ? 'Aucune paire de tickets semblables sur la période, avec ces filtres.' : 'Aucune paire de tickets semblables sur la période.')
-        . dmNote('Le Contrôle de TF Buddy rapproche les tickets d’un même jour qui se ressemblent (produits, quantités, minutes d’écart). Une paire n’est pas une faute : elle se vérifie.');
-    $per = dmDate($R['du']) . ($R['au'] !== $R['du'] ? ' → ' . dmDate($R['au']) : '');
-    $pied = dmPied($m, 'Contrôle du ' . $per, 'fr');
+        . dmNote('Le Contrôle de TF Buddy rapproche les tickets d’un même jour qui se ressemblent (produits, quantités, minutes d’écart). Une paire n’est pas une faute : elle se vérifie.'
+            . (($R['joursSansDetail'] ?? 0) > 0 ? ' Heure, numéro et montant des tickets lus sur les 14 jours les plus récents qui portent des paires : ' . $R['joursSansDetail'] . ' jour' . ($R['joursSansDetail'] > 1 ? 's plus anciens restent' : ' plus ancien reste') . ' sans ce détail.' : ''));
+    // D2 (05/12/2026, audit complet, part 4) : « au » plutôt que « → », que Gotham n'a pas (police de secours dans le PDF).
+    $per = 'du ' . dmDate($R['du']) . ($R['au'] !== $R['du'] ? ' au ' . dmDate($R['au']) : '');
+    $pied = dmPied($m, 'Contrôle ' . $per, 'fr');
     $filtre = (string) ($R['filtre'] ?? '');
     return ['html' => dmDoc(['lang' => 'fr', 'type' => 'Contrôle de la caisse', 'refs' => $per . ($filtre !== '' ? ' · ' . $filtre : '') . ' · ' . ($m['nom'] ?? ''), 'corps' => $corps, 'pied' => $pied,
         'titre' => 'Contrôle ' . $per, 'paysage' => true]), 'pied' => $pied];

@@ -192,7 +192,7 @@ verifie('un PDF n’est pas un CSV', rptCsvDe(200, '%PDF-1.4 ...', 'application/
 verifie('une page HTML ou une erreur : non', rptCsvDe(200, '<html>login</html>', 'text/html') === null && rptCsvDe(404, 'a;b', 'text/csv') === null && rptCsvDe(200, '', 'text/csv') === null);
 
 echo "Les valeurs, le CSV et le document des objectifs\n";
-$nb = "\u{202F}";
+$nb = "\u{00A0}";   // l'espace insécable des documents (05/12/2026, audit complet, part 4, D2)
 verifie('montant : 2 décimales sous 1000 €', rptVal(11.5, 'amount') === '11,50 €' && rptVal(61213.0, 'amount') === '61' . $nb . '213 €');
 verifie('pourcentage, nombre, rien', rptVal(17.7, 'pct') === '17,7 %' && rptVal(4694.0, 'count') === '4' . $nb . '694' && rptVal(null, 'pct') === '—');
 $M = [$m, $s, rptMesure(['metric' => 'avg_ticket', 'unit' => 'amount', 'realized' => 12.4, 'prev_realized' => 12.1, 'target' => ['t1' => 13, 't2' => 12, 't3' => 11], 'level' => 'medium', 'source' => 'consultant', 'trend' => 'flat'])];

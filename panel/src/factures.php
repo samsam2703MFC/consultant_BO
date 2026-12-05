@@ -599,6 +599,8 @@ function ep_factures_a_facturer(int $shop): array
     $type = facType();
     [$C, $r] = facClientsEnAttente($shop, $type);
     if ($C === null) { return achIllisible($r, $type === 'differe' ? 'les paiements différés' : 'les clients à facturer'); }
+    // A4 (05/12/2026, audit complet, part 4) : la liste s'arrête à 60 clients (par nom), et le dit (`tronque`).
+    $tronque = count($C) > 60;
     $C = array_slice($C, 0, 60);
     $ch = [];
     foreach ($C as $c) { $ch[$c['id']] = '/shops/' . $shop . '/clients/' . $c['id'] . '/transactions/' . ($type === 'differe' ? 'deferral' : 'invoice') . '-pending'; }
@@ -613,7 +615,7 @@ function ep_factures_a_facturer(int $shop): array
     }
     unset($c);
     $C = array_values(array_filter($C, static fn ($c) => $c['tickets'] !== 0));
-    return ['ok' => true, 'type' => $type, 'clients' => $C, 'resume' => ['clients' => count($C), 'tickets' => $n, 'montant' => round($total, 2)], 'magasin' => caiMagasin()];
+    return ['ok' => true, 'type' => $type, 'clients' => $C, 'resume' => ['clients' => count($C), 'tickets' => $n, 'montant' => round($total, 2)], 'tronque' => $tronque, 'magasin' => caiMagasin()];
 }
 
 /** GET /dashboard/factures/tickets?client=&type= — les tickets d'un client à facturer, la date proposée. */
@@ -908,7 +910,8 @@ function ep_factures_document(): void
     @set_time_limit(90);
     if ($type === 'recap') {
         [$mois] = caiMois($_GET['periode'] ?? '', date('Y-m-d'));
-        if ($original) { dmOriginal('/shops/' . $shop . '/invoices/summary?period=' . $mois, 'Factures_' . $mois); }
+        // A2 (05/12/2026, audit complet, part 4) : l'original porte le nom du composé, suffixé « _TF-Buddy ».
+        if ($original) { dmOriginal('/shops/' . $shop . '/invoices/summary?period=' . $mois, dmFichier('Factures', dmCourt(dmMagasin($shop)), $mois, 'TF-Buddy')); }
         [$F, $r] = facFacturesDe($shop, $mois);
         if ($F === null) { $json(!empty($r['refus']) ? 403 : 502, 'TF Buddy ne rend pas les factures de ce mois.'); }
         $m = dmMagasin($shop);
@@ -924,13 +927,13 @@ function ep_factures_document(): void
     $num = $type === 'facture' ? $f['numero'] : (string) (array_values(array_filter($f['corrections'], static fn ($c) => $c['id'] === $id))[0]['numero'] ?? $id);
     $chemin = ($type === 'facture' ? '/invoices/' : '/corrections/') . $id . '/document?lang=' . $lang;
     $nom = dmFichier($type === 'facture' ? 'Facture' : 'Note-de-credit', $num);
-    if ($original) { dmOriginal($chemin, $nom); }
+    if ($original) { dmOriginal($chemin, $nom . '_TF-Buddy'); }   // A2
     $m = dmMagasin($shop);
     // Les tickets de la facture (numéro, heure, moyen de paiement) ; illisibles, ceux que portent ses lignes.
     $T = [];
     if ($type === 'facture') { [$dT] = achLire('/invoices/' . $id . '/transactions', 20); $T = achListe($dT); }
     $doc = $type === 'facture' ? facDocFacture($o, $m, $lang, $T) : facDocAvoir($o, $id, $m, $lang);
-    if ($doc === null) { dmOriginal($chemin, $nom); }
+    if ($doc === null) { dmOriginal($chemin, $nom . '_TF-Buddy'); }   // A2
     dmSortie($doc['html'], $nom, $doc['pied'], $lang);
 }
 
@@ -1154,15 +1157,25 @@ function facDocComplet(array $m, array $o): bool
         && pclTexte($o['consignee_name'] ?? '') !== '' && pclTexte($o['invoice_number'] ?? $o['document_number'] ?? '') !== '';
 }
 
-/** Le tableau des lignes d'une pièce : désignation, qté, PU TTC, TVA, total TTC. */
+/**
+ * Le tableau des lignes d'une pièce : désignation, qté, PU HT, PU TTC, remise, TVA, total TTC. (05/12/2026, audit complet,
+ * part 4, B4) Le prix unitaire hors TVA et la remise de chaque ligne (AR n° 1 TVA, art. 5), comme l'original de TF Buddy :
+ * la remise est prix × quantité − total (celle du produit et la remise personnelle ensemble, que la facture ne sépare
+ * pas), sa part en % dessous ; chaque ligne retombe à l'œil.
+ */
 function facDocTable(array $L, string $lang, string $cleQ = 'q', string $cleT = 'total'): string
 {
     $T = dmT($lang);
     $R = [];
     foreach ($L as $l) {
-        $R[] = [['t' => $l['nom'], 's' => $l['portion'] ?? ''], dmQ($l[$cleQ]), dmEur($l['pu']), dmPct($l['tva'], abs($l['tva'] - round($l['tva'])) < 1e-9 ? 0 : 1), dmEur($l[$cleT])];
+        $brut = $l['pu'] * $l[$cleQ];
+        $rem = round($brut - $l[$cleT], 2);
+        $pc = $brut > 0 ? round($rem / $brut * 100, 1) : null;
+        $R[] = [['t' => $l['nom'], 's' => $l['portion'] ?? ''], dmQ($l[$cleQ]), dmEur($l['pu'] / (1 + $l['tva'] / 100)), dmEur($l['pu']),
+            $rem > 0.004 ? ['t' => dmEur($rem), 's' => $pc !== null ? dmPct($pc, abs($pc - round($pc)) < 1e-9 ? 0 : 1) : ''] : '—',
+            dmPct($l['tva'], abs($l['tva'] - round($l['tva'])) < 1e-9 ? 0 : 1), dmEur($l[$cleT])];
     }
-    return dmTable([[$T['designation'], '', null], [$T['qte'], 'num', 16], [$T['pu'], 'num', 24], [$T['tva'], 'num', 14], [$T['total'], 'num', 26]], $R, $T['aucun']);
+    return dmTable([[$T['designation'], '', null], [$T['qte'], 'num', 14], [$T['puHt'], 'num', 20], [$T['pu'], 'num', 20], [$T['remise'], 'num', 20], [$T['tva'], 'num', 13], [$T['total'], 'num', 24]], $R, $T['aucun']);
 }
 
 /**
@@ -1207,7 +1220,7 @@ function facDocFacture(array $o, array $m, string $lang, array $tickets = []): ?
     $tk = implode(', ', array_map(static fn ($x) => $x[0] . ($x[1] !== '' ? ' (' . $x[1] . ')' : ''), facDocTickets($o, $tickets)));
     $corps = dmParties(dmEmetteur($m, $lang), facDocClient($o, $lang))
         . dmRefs([[$T['facture'], $num], [$T['date'], $date], [$T['echeance'], $ech], [$T['reference'], $ref], [$T['po'], pclTexte($o['po_hash'] ?? '')]])
-        . ($tk !== '' ? dmNote($T['tickets'] . ' : ' . $tk . '.') : '')
+        . ($tk !== '' ? dmNote($T['tickets'] . $T['dp'] . $tk . '.') : '')   // D3 : la ponctuation de la langue
         . facDocTable($L, $lang)
         . dmTotaux(facDocTotaux($parTaux, $valeur, $payee ? $T['totalTtc'] : $T['aPayer'], $lang, $ht));
     // La communication : celle que TF Buddy donne, sinon rien (le numéro de facture s'y imprimait, « Communication » ;
@@ -1220,7 +1233,7 @@ function facDocFacture(array $o, array $m, string $lang, array $tickets = []): ?
     $C = array_filter((array) ($o['corrections'] ?? []), 'is_array');
     if ($C !== []) {
         $n = array_map(static fn ($c) => pclTexte($c['correction_number'] ?? $c['invoice_number'] ?? $c['document_number'] ?? ''), $C);
-        $corps .= dmNote($T['note'] . ' : ' . implode(', ', array_filter($n)) . '.');
+        $corps .= dmNote($T['note'] . $T['dp'] . implode(', ', array_filter($n)) . '.');
     }
     $pied = dmPied($m, $T['facture'] . ' ' . $num, $lang);
     return ['html' => dmDoc(['lang' => $lang, 'type' => $T['facture'], 'refs' => $num, 'corps' => $corps, 'pied' => $pied, 'titre' => $T['facture'] . ' ' . $num]), 'pied' => $pied];
@@ -1258,11 +1271,12 @@ function facDocAvoir(array $o, int $idc, array $m, string $lang): ?array
     if ($tfb !== null && abs(array_sum(array_map(static fn ($x) => $x[0] + $x[1], $tfb)) - $montant) > 0.02) { $tfb = null; }
     $parTaux = $tfb ?? facDocTvaParTaux($L, 'dt');
     $corps = dmParties(dmEmetteur($m, $lang), facDocClient($o, $lang))
-        . dmRefs([[$T['note'], $num], [$T['date'], dmDate($c['invoiced_date'] ?? null)], [$T['facture'], $numF], [$T['date'] . ' ' . mb_strtolower($T['facture']), dmDate($o['invoiced_date'] ?? null)]])
+        . dmRefs([[$T['note'], $num], [$T['date'], dmDate($c['invoiced_date'] ?? null)], [$T['facture'], $numF], [$T['dateFacture'], dmDate($o['invoiced_date'] ?? null)]])   // D3 : « Invoice date »
         . facDocTable($L, $lang, 'dq', 'dt')
         . dmTotaux(facDocTotaux($parTaux, $montant, $T['total'] . ' ' . $T['aDeduire'], $lang));
-    if ($motif !== '') { $corps .= dmEncadre($T['note'], [[$T['reference'], $motif]]); }
-    $corps .= dmNote($T['note'] . ' ' . $T['surFacture'] . ' ' . $numF . ' : ' . $T['aDeduire'] . ', ' . dmEur($montant) . '.');
+    // B9 (05/12/2026, audit complet, part 4) : le motif sous « Motif » ; « Référence » est le champ de l'acheteur sur la facture.
+    if ($motif !== '') { $corps .= dmEncadre($T['note'], [[$T['motif'], $motif]]); }
+    $corps .= dmNote($T['note'] . ' ' . $T['surFacture'] . ' ' . $numF . $T['dp'] . $T['aDeduire'] . ', ' . dmEur($montant) . '.');
     $pied = dmPied($m, $T['note'] . ' ' . $num, $lang);
     return ['html' => dmDoc(['lang' => $lang, 'type' => $T['note'], 'refs' => $num . ' · ' . $T['surFacture'] . ' ' . $numF, 'corps' => $corps, 'pied' => $pied,
         'titre' => $T['note'] . ' ' . $num]), 'pied' => $pied];
