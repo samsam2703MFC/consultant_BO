@@ -121,6 +121,7 @@ banc). Les deux autres lignes du community manager gardent « Ouvrir les réseau
 Une ombre floue et légère sous chaque agent, à la couleur de son humeur (rouge, ambre, gris, verts ; grise pour
 l'humeur du réseau, aucune pour un poste pas mesuré) : on voit qui ne va pas sans rien survoler. Au survol, le portrait
 grandit de 30 % depuis les pieds (101 × 88 px contre 78 × 68) et l'étiquette de détail s'ouvre comme avant. Première
-version plus marquée (opacité .8), allégée à la demande (« plus léger »).
+version plus marquée (opacité .8), allégée à la demande (« plus léger », .45) ; au survol, la couleur de l'agent
+survolé se renforce un peu (.68).
 
     node panel/docs/maquettes/assistant-agents/capturer-ombre.cjs <dossier avec avant.json> avant|apres

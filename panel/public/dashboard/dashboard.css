@@ -3159,12 +3159,12 @@ body.ia-ouvert{overflow:hidden}
    couleur de l'humeur, que ça se voie dès le premier coup ; au survol il grandit de 30 % et l'étiquette de détail devient
    visible ») : grise pour l'humeur du réseau, aucune pour un poste pas mesuré. Le mot de l'humeur reste dans l'étiquette. */
 .ag-p{position:relative;display:block;transform-origin:50% 100%;transition:transform .16s ease}
-.ag-p::before{content:"";position:absolute;left:50%;bottom:-3px;width:56%;height:10px;margin-left:-28%;border-radius:50%;background:var(--ag-o,transparent);filter:blur(5px);opacity:.45}
+.ag-p::before{content:"";position:absolute;left:50%;bottom:-3px;width:56%;height:10px;margin-left:-28%;border-radius:50%;background:var(--ag-o,transparent);filter:blur(5px);opacity:.45;transition:opacity .16s ease}
 .ag-p img{position:relative}
 .ag-p.ag-h1{--ag-o:#2E9E55}.ag-p.ag-h2{--ag-o:#86C596}.ag-p.ag-h3{--ag-o:#B9B3A9}.ag-p.ag-h4{--ag-o:#E39A1F}.ag-p.ag-h5{--ag-o:#D93A2B}.ag-p.ag-hr{--ag-o:#CFC9C0}
-@media (hover:hover){.ag-c:hover,.ag-c:focus-visible{z-index:5}.ag-c:hover .ag-p,.ag-c:focus-visible .ag-p{transform:scale(1.3)}}
+@media (hover:hover){.ag-c:hover,.ag-c:focus-visible{z-index:5}.ag-c:hover .ag-p,.ag-c:focus-visible .ag-p{transform:scale(1.3)}.ag-c:hover .ag-p::before,.ag-c:focus-visible .ag-p::before{opacity:.68}}
 .ia-modale .ag-c .ag-p{transform:none!important}
-@media (prefers-reduced-motion: reduce){.ag-p{transition:none}}
+@media (prefers-reduced-motion: reduce){.ag-p,.ag-p::before{transition:none}}
 .ag-g.v1{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;padding:26px 18px 14px;flex:none}
 .v1 .ag-c{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 2px 8px;min-width:0}
 .v1 .ag-c img{width:78px;height:68px;max-width:100%;object-fit:contain}.v1 .ag-c b{font-size:12px;line-height:1.3;height:31px;margin-top:4px;overflow:hidden}
