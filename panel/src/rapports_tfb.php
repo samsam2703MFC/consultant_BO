@@ -424,6 +424,37 @@ function ep_rapports_reseau(int $shop): array
     return ['ok' => true, 'mois' => $mois, 'insuffisant' => $M === [], 'magasins' => is_numeric($D['shop_count'] ?? null) ? (int) $D['shop_count'] : null, 'mesures' => $M];
 }
 
+/**
+ * GET /dashboard/rapports/reseau/mois?du=YYYY-MM&au=YYYY-MM : la moyenne du réseau, mois par mois (12 au plus), pour le
+ * graphique d'une colonne d'Efficacité (Sam, 05/12/2026 : « B, ok, a, oui »). Les `insights` de chaque mois sont lus de
+ * front ; il n'en sort que `network_avg` de chaque mesure et le nombre de magasins : ni la valeur des autres, ni le
+ * classement, ni un nom. Un mois que TF Buddy ne compare pas (422, moins de trois magasins) ou qui ne répond pas est
+ * null : un trou dans la courbe, jamais un zéro. Rien n'est gardé au cockpit. En ligne le 05/12/2026, TF Buddy ne donne
+ * la moyenne que du CA, des tickets, du panier et des articles par ticket.
+ */
+function ep_rapports_reseau_mois(int $shop): array
+{
+    $du = rptMois($_GET['du'] ?? ''); $au = rptMois($_GET['au'] ?? '');
+    if ($du === null || $au === null || $du > $au) { http_response_code(400); return ['error' => 'deux mois passés ou ce mois-ci, AAAA-MM, du ≤ au']; }
+    $C = [];
+    for ($m = $du; $m <= $au; $m = date('Y-m', strtotime($m . '-01 +1 month'))) {
+        if (count($C) >= 12) { http_response_code(400); return ['error' => 'douze mois au plus']; }
+        $C[$m] = '/panel/shops/' . $shop . '/insights?' . http_build_query(['year' => (int) substr($m, 0, 4), 'month' => (int) substr($m, 5, 2)]);
+    }
+    $R = achParallele($C, 30);
+    $out = [];
+    foreach ($C as $m => $_) {
+        $D = achObjet($R[$m] ?? null);
+        $moy = [];
+        foreach ((array) ($D['metrics'] ?? []) as $k => $x) {
+            $k = pclTexte((string) $k);
+            if ($k !== '' && is_array($x) && ($v = rptM($x['network_avg'] ?? null)) !== null) { $moy[$k] = $v; }
+        }
+        $out[$m] = $moy === [] ? null : ['magasins' => is_numeric($D['shop_count'] ?? null) ? (int) $D['shop_count'] : null, 'moyennes' => $moy];
+    }
+    return ['ok' => true, 'du' => $du, 'au' => $au, 'mois' => $out];
+}
+
 /** Un mois de `monthly-summary` : les chiffres de l'efficacité des ventes ; null sans période. */
 function rptMoisVentes(array $r): ?array
 {
@@ -948,11 +979,11 @@ function rptMargeCsv(array $V, string $nom): void
 function rptRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/rapports/')) { return null; }
-    if ($method === 'GET' && preg_match('#^/dashboard/rapports/(jour|mois|objectifs|reseau|efficacite|marge)$#', $path, $m)) {
+    if ($method === 'GET' && preg_match('#^/dashboard/rapports/(jour|mois|objectifs|reseau|reseau/mois|efficacite|marge)$#', $path, $m)) {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
         return match ($m[1]) { 'jour' => ep_rapports_jour($shop), 'mois' => ep_rapports_mois($shop), 'objectifs' => ep_rapports_objectifs($shop),
-            'reseau' => ep_rapports_reseau($shop), 'efficacite' => ep_rapports_efficacite($shop), 'marge' => ep_rapports_marge($shop) };
+            'reseau' => ep_rapports_reseau($shop), 'reseau/mois' => ep_rapports_reseau_mois($shop), 'efficacite' => ep_rapports_efficacite($shop), 'marge' => ep_rapports_marge($shop) };
     }
     http_response_code(404);
     return ['error' => 'route inconnue'];

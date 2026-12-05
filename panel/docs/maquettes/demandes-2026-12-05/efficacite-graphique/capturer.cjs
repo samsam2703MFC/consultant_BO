@@ -7,7 +7,8 @@
  *   ETAPE=apres node …/capturer.cjs   avec le prototype (`graphique.diff` : rapports.js, rapports.css) appliqué
  *   ETAPE=webshop-avant / ETAPE=webshop-apres node …/capturer.cjs   l'alignement de la colonne Webshop (Sam, 05/12/2026),
  *     sans puis avec `webshop.diff` (rapports.js, `webDe`) : l'en-tête et les deux premiers mois du tableau.
- *   La planche se refait à chaque étape avec les images présentes.
+ *   ETAPE=code node …/capturer.cjs   le code mis en ligne : code-ca.png, code-resultat.png, code-webshop.png.
+ *   La planche se refait à chaque étape avec les images présentes (sauf `code`).
  * Images : avant.png ; apres-A.png (variante A, sous le tableau : `&graphe=page`) ; apres-B.png (variante B, une fenêtre) ;
  * telephone-B.png, telephone-webshop.png (la variante B sur un écran de 390 px) ; webshop-avant.png, webshop-apres.png ;
  * planche.png.
@@ -87,6 +88,15 @@ async function planche(b, r, sortie) {
   await fetch(BASE + '/banc/rapports-halle?on=0');   // le magasin du banc, pas le cas de Halle
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   const err = [];
+  if (ETAPE === 'code') {
+    // Le code (Sam, 05/12/2026 : « B, ok, a, oui ») : la fenêtre sur CA TTC (la moyenne du réseau) et sur Résultat (le
+    // magasin seul, dit), la colonne Webshop alignée. Pas de planche à cette étape.
+    let p = await page(b); await ouvrir(p, 'ca'); await ecran(p, 'code-ca'); err.push(...p.err); await p.context().close();
+    p = await page(b); await ouvrir(p, 'net'); await ecran(p, 'code-resultat'); err.push(...p.err); await p.context().close();
+    p = await page(b); await lignes(p, 'code-webshop'); err.push(...p.err); await p.context().close();
+    console.log(err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
   if (/^webshop-/.test(ETAPE)) {
     const p = await page(b); await lignes(p, ETAPE); err.push(...p.err); await p.context().close();
   } else if (ETAPE === 'avant') {

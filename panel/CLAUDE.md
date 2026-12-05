@@ -484,6 +484,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     relevé » qui recopie le dernier, qualité et note d'un prix, « Prix comparés » (`/dashboard/concurrents/prix`).
     Rapports › **Réseau** (`/dashboard/rapports/reseau`, jamais le classement nominatif) et › **Efficacité**
     (`/dashboard/rapports/efficacite`, valeur estimée × 4,5) ; Jour et Mois mènent à Caisse › Corrections (`cJour`).
+    **Le graphique d'une colonne d'Efficacité** (05/12/2026, Sam : « B, ok, a, oui » ;
+    `docs/maquettes/demandes-2026-12-05/efficacite-graphique`) : un clic sur l'en-tête d'une colonne ouvre, dans une
+    fenêtre, la courbe des 12 derniers mois complets du magasin (bordeaux) et la moyenne du réseau (gris tireté) là où TF
+    Buddy la donne (`GET /dashboard/rapports/reseau/mois?du&au` : les `insights` des mois lus de front, `network_avg`
+    seul ; en ligne : CA, tickets, panier) ; ailleurs le magasin seul, et c'est dit. Un mois sans chiffre est un trou,
+    jamais un zéro ; rien n'est gardé. La case Webshop écrit le montant d'abord, « N retraits · N livraisons » dessous.
   - **Réglages, Boutique, Assistance** : filtres des demandes hors zone, réunions de groupe / individuelles, carte « Le
     magasin » dans Mon profil (`rglFicheMagasin` : liste blanche `dmMagasinDe`, sans banque), tous les fuseaux IANA, le
     dernier créneau tronqué, « Copier les détails pour le support » (Stripe), modèles d'e-mail en polonais, recherche dans

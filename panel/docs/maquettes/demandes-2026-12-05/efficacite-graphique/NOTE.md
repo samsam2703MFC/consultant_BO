@@ -182,3 +182,11 @@ Sam, 05/12/2026 : « faire en sorte d'aligner les montants et les ref (20 retrai
     de 1280 px avant de coder.
 - **Le diff** : `webshop.diff`, une fonction changée, hors commit. Il s'applique seul ou avec `graphique.diff`, dans
   n'importe quel ordre. `tests_rapports.php` reste à 173 ok (le test « le webshop en mots » passe toujours).
+
+## Décision et code (05/12/2026)
+
+Sam : « B, ok, a, oui » — la fenêtre (B) ; les 12 derniers mois complets ; sans moyenne de TF Buddy, le magasin seul et
+une phrase qui le dit (a) ; le webshop aligné. Codé : `GET /dashboard/rapports/reseau/mois` (`ep_rapports_reseau_mois`,
+une lecture pour les 12 mois au lieu de 12), B2B et Résultat tracés en euros (la valeur de la colonne, puisque le réseau
+n'a rien à mettre à côté). Captures du code au banc : `code-ca.png`, `code-resultat.png`, `code-webshop.png`
+(`ETAPE=code node capturer.cjs`). Tests : `php panel/bin/tests_rapports.php`.
