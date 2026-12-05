@@ -327,7 +327,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   est retiré, Mon marketing montre les campagnes du réseau et leur note puis, dessous, la liste de TF Buddy (« lues dans
   TF Buddy », en gris ; une campagne du réseau de même nom que l'application Marketing décrit déjà n'y est pas répétée :
   `DashMarketing.connue`) ; `?mk=campagnes` mène à cette liste ; le serveur écarte les campagnes d'une autre boutique et les
-  supports destinés à d'autres boutiques seulement (`cpgSupportDuMagasin`).
+  supports destinés à d'autres boutiques seulement (`cpgSupportDuMagasin`). **Conflit de version** (05/12/2026, décision
+  23 ; `docs/maquettes/decisions-audit-complet/23-boutique-conflit-version`) : au 409 (ou sans réponse), l'assistant attend
+  « Relire la version de TF Buddy » (un GET de la fiche), garde la saisie et écrit en `.cpg-tfb` (couleur du texte) ce que
+  TF Buddy a changé, jusqu'à l'enregistrement ; règle `fusion` / `fusionner`, un tableau du brief compte pour un champ.
 - **Se former et aide › Assistance** (`src/assistance_tfb.php`, `public/dashboard/assistance.js` + `.css`, 03/12/2026, module 11
   du transfert, « fais tout » ; `docs/maquettes/assistance-tfb`) : une entrée du groupe Se former et aide avec quatre onglets
   repris du panel TF Buddy — **Mes demandes** (aux consultants, `/cases` : liste filtrée, fiche avec la réponse, la réunion et

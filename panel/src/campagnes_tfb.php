@@ -559,7 +559,9 @@ function wr_campagnes_enregistrer(array $b, int $shop): array
     $w = btqMagasin('POST', cpgChemin($shop), $corps);
     if ($w === null) { return btqSansMagasin('les campagnes'); }
     if (!empty($w['incertain'])) { return btqEchec($w, 'la campagne'); }
-    if ((int) $w['code'] === 409) { return cpgErreur(409, 'La campagne a été modifiée entre-temps dans TF Buddy : vos saisies restent à l’écran ; relisez-la dans un autre onglet avant d’enregistrer à nouveau.'); }
+    // Le conflit de version (05/12/2026, audit complet, décision 23) : l'assistant propose « Relire la version de TF Buddy »
+    // (une lecture de la fiche), garde la saisie et renvoie, au geste du magasin, avec la version relue. Rien n'est rejoué ici.
+    if ((int) $w['code'] === 409) { return cpgErreur(409, 'Modifiée entre-temps dans TF Buddy : rien n’est enregistré, votre saisie reste à l’écran.'); }
     if (!btqOk($w)) { return btqEchec($w, 'la campagne'); }
     $d = cpgDonnees($w['corps']) ?? [];
     $nid = filter_var($d['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);

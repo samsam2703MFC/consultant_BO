@@ -81,3 +81,7 @@ button.cpg-nom:hover { color: var(--accent); }
    pas de place (B5 : il se redessine seul). */
 .cpg-quitter { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 .cpg-large[data-zone="apercu"]:empty { display: none; }
+/* Le conflit de version (05/12/2026, audit complet, décision 23) : ce que TF Buddy a changé entre-temps se dit par la
+   couleur du texte seule (le champ, les cases d'un choix, le titre d'un tableau, le nom de l'étape) ; ni fond ni badge.
+   Elle s'efface à l'enregistrement. */
+.cpg .cpg-tfb, .cpg .cpg-tfb .cai-case, .cpg-etapes button.cpg-tfb, .cpg-etapes button.cpg-tfb:hover { color: var(--prize-ink); }
