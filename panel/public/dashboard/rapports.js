@@ -409,7 +409,7 @@
     tickets: ['Tickets', x => x.tickets, 'transactions_count', v => nf(v)],
     ca: ['CA TTC', x => x.ca, 'revenue', v => nf(v, 0) + ' €'],
     b2b: ['B2B', x => x.b2b, null, v => nf(v, 0) + ' €'],
-    web: ['Webshop, commandes', x => x.webRetrait.n + x.webLivraison.n, null, v => nf(v)],
+    web: ['Webshop, commandes', x => x.webRetrait ? x.webRetrait.n + x.webLivraison.n : null, null, v => nf(v)],
     panier: ['Panier moyen', x => x.panier, 'avg_ticket', v => nf(v, 2) + ' €'],
     matiere: ['Matière', x => x.matiere, 'material_cost_pct', pcT],
     personnel: ['Personnel', x => x.personnel, 'employee_cost_pct', pcT],
@@ -503,7 +503,7 @@
       : `<p class="cai-aide rpt-valo">Valeur estimée du magasin : <span class="cai-ko">marge nette de ${pc(V.marge)}</span> sur ${V.mois} mois complets ; à ${nf(V.margeCible, 0)} % de marge, ${eur0(V.cible)}.</p>`)
       : `<p class="cai-aide rpt-valo">La valeur estimée du magasin demande ${esc(V.raison)}${V.mois ? ` (${V.mois} sur cette période)` : ''}.</p>`;
     const faible = t => `<span class="cai-faible">${t}</span>`;
-    // Le webshop : le montant en première ligne, comme ses voisines (B2B, CA, tickets), puis ce qu'il compte sur une ligne,
+    // Le webshop : ses commandes (`is_webshop` de TF Buddy, 05/12/2026), le montant en première ligne, comme ses voisines (B2B, CA, tickets), puis ce qu'il compte sur une ligne,
     // « 16 retraits · 2 livraisons », les livraisons seulement s'il y en a (Sam, 05/12/2026 : les montants alignés).
     const webDe = (r, l, ca) => r || l ? `${eur0(ca)}<span class="sub">${[r ? `${nf(r)} ${pl(r, 'retrait', 'retraits')}` : '', l ? `${nf(l)} ${pl(l, 'livraison', 'livraisons')}` : ''].filter(Boolean).join(' · ')}</span>` : faible('—');
     // La matière que le cockpit calcule (TF Buddy n'a pas tout le coût des recettes) : la part du CA sans coût, dessous.
@@ -519,7 +519,7 @@
       return `<tr><td>${lib}</td><td class="num">${nf(x.tickets)}<span class="sub">${x.ticketsJour != null ? nf(x.ticketsJour, 0) + ' / jour' : ''}</span></td>
         <td class="num"><b>${eur0(x.ca)}</b><span class="sub">${x.mmPct != null ? dlt(x.mmPct) : ''}</span></td>
         ${n1 ? `<td class="num">${x.n1 != null ? eur0(x.n1) : faible('—')}<span class="sub">${dlt(x.n1Pct)}</span></td>` : ''}
-        <td class="num">${b2b}</td><td class="num">${webDe(x.webRetrait.n, x.webLivraison.n, x.webRetrait.ca + x.webLivraison.ca)}</td>
+        <td class="num">${b2b}</td><td class="num">${x.webRetrait ? webDe(x.webRetrait.n, x.webLivraison.n, x.webRetrait.ca + x.webLivraison.ca) : `<span class="cai-faible" title="Les commandes du webshop de ce mois n’ont pas pu être lues dans TF Buddy.">pas lu</span>`}</td>
         <td class="num">${fE(x.panier)}<span class="sub">${x.produitsTicket != null ? nf(x.produitsTicket, 1) + ' art.' : ''}</span></td>
         <td class="num">${matDe(x)}</td><td class="num">${pc(x.personnel)}</td><td class="num">${perDe(x)}</td><td class="num">${netDe(x)}</td></tr>`;
     }).join('');
@@ -533,7 +533,7 @@
       ${gTh('panier', 'Panier')}${gTh('matiere', 'Matière')}${gTh('personnel', 'Personnel')}${gTh('pertes', 'Pertes')}${gTh('net', 'Résultat')}</tr></thead><tbody>${lignes}${tot}</tbody></table>`);
     // Ce que le cockpit calcule quand TF Buddy ne le donne pas : dit une fois, sous le tableau.
     const calc = D.mois.some(x => x.matiereSource === 'cockpit' || x.pertesSource === 'cockpit');
-    const note = `<p class="cai-aide rpt-note">Le résumé mensuel de TF Buddy${n1 ? ', et le même mois un an plus tôt' : ''} ; sous le CA, l’écart au mois d’avant ; sous le panier, les articles par ticket. Matière en part du CA hors TVA, personnel et pertes en part du CA TTC.`
+    const note = `<p class="cai-aide rpt-note">Le résumé mensuel de TF Buddy${n1 ? ', et le même mois un an plus tôt' : ''} ; sous le CA, l’écart au mois d’avant ; sous le panier, les articles par ticket. Matière en part du CA hors TVA, personnel et pertes en part du CA TTC. Le webshop : ses commandes dans TF Buddy, retirées ou livrées.`
       + (calc ? ' Quand TF Buddy ne les donne pas, le cockpit calcule la matière sur les produits au coût connu et les pertes au coût des recettes jetées.' : '')
       + ' Le résultat et la marge nette sont ceux de TF Buddy.'
       + ` La position face aux objectifs est dans l’onglet Objectifs.</p>`;

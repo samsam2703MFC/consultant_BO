@@ -8345,7 +8345,7 @@
     const i = S.intention || (S.btqStripe ? {} : null); S.intention = null;
     if (S.btqStripe) { i.stripe = S.btqStripe; S.btqStripe = null; }
     // Au téléphone (04/12/2026, variante A) : les réglages et les paiements en une page de lecture (`lecture`, boutique.js).
-    const el = window.DashBoutique.racine(S.shop, { apiBase: API, onglet: S.btqOng, intention: i, lecture: estMobile(),
+    const el = window.DashBoutique.racine(S.shop, { apiBase: API, onglet: S.btqOng, intention: i, lecture: estMobile(), aller: allerVers,
       onOnglet: o => { if (S.vue === 'boutique' && S.btqOng !== o) { S.btqOng = o; urlMaj(); } } });
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
     urlMaj();
@@ -8548,7 +8548,7 @@
     ['cmdfour', 'cours', 'En cours'], ['cmdfour', 'nouvelle', 'Nouvelle commande'], ['cmdfour', 'recues', 'Reçues'], ['cmdfour', 'demandes', 'Demandes d’achat'],
     ['stock', 'inventaire', 'Inventaire'], ['stock', 'historique', 'Historique'],
     ['reclamation', 'hors', 'Hors produit'],
-    ['boutique', 'reglages', 'Réglages'], ['boutique', 'paiements', 'Paiements', ['Stripe Connect']],
+    ['boutique', 'reglages', 'Réglages'], ['boutique', 'paiements', 'Paiements', ['Stripe Connect']], ['boutique', 'produits', 'Produits'],
     ['catalogue', 'supports', 'Supports marketing'],
     ['social', 'publier', 'Créer un post'], ['social', 'calendrier', 'Calendrier'], ['social', 'commentaires', 'Commentaires'], ['social', 'messages', 'Messages privés'],
     ['social', 'avis-google', 'Avis Google'], ['social', 'operations', 'Publicités et opérations'], ['social', 'instagram', 'Grille Instagram'],

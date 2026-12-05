@@ -190,3 +190,13 @@ une phrase qui le dit (a) ; le webshop aligné. Codé : `GET /dashboard/rapports
 une lecture pour les 12 mois au lieu de 12), B2B et Résultat tracés en euros (la valeur de la colonne, puisque le réseau
 n'a rien à mettre à côté). Captures du code au banc : `code-ca.png`, `code-resultat.png`, `code-webshop.png`
 (`ETAPE=code node capturer.cjs`). Tests : `php panel/bin/tests_rapports.php`.
+
+## Le webshop lu dans ses commandes (05/12/2026)
+
+Sam, devant Halle (des « retraits » de mars à août, rien depuis septembre, alors que le webshop n'est en route que depuis
+la fin de l'été) : « vérifie le webshop ». Le résumé mensuel de TF Buddy compte les tickets payés « webshop » (paiement de
+type 15, `revenue_dashboard.twig` du panel), pas les commandes : à Halle, des tickets du comptoir de mars à août, et
+aucune des vraies commandes depuis septembre (payées autrement). Sam : « oui ». La colonne lit maintenant
+`/shops/{s}/client-orders` mois par mois, de front : les commandes `is_webshop`, retrait ou livraison
+(`fulfilment_mode`), leur montant (`total_value`), sans les annulées ; un mois pas lu : « pas lu », et pas de total.
+Rien n'est gardé. Capture au banc : `code-webshop-commandes.png` (`ETAPE=commandes`, données fictives du banc).
