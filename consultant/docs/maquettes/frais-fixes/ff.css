@@ -54,3 +54,26 @@ table.t s{color:var(--muted)}
 .chiffres .s{font-size:11.5px;color:var(--muted)}
 .chiffres .s.ko{color:var(--danger)}
 table.t tr.sous td.ko{color:var(--danger)}table.t tr.sous td.ok{color:var(--green)}
+/* v2 : la structure donnée par la marque, le formulaire du franchisé, la TVA */
+.seg{display:inline-flex;background:#EFE9E1;border-radius:8px;padding:2px;vertical-align:middle}
+.seg i{font-style:normal;padding:4px 9px;border-radius:6px;color:var(--muted);font-size:11.5px}
+.seg i.on{background:#fff;color:var(--color-text);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg i.on.oui{color:var(--accent)}
+.champ{display:inline-block;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:#fff;text-align:left;white-space:nowrap}
+.champ.l{width:250px}
+.champ.vide{color:var(--muted)}
+.champ.manque{border-color:var(--danger)}
+table.t td.g,table.t th.g{text-align:left}
+table.t tr.groupe td .rp{float:right;font-weight:400;color:var(--muted)}
+table.t tr.groupe td .rp .saisie{min-width:44px;margin-left:6px;color:var(--color-text)}
+table.t tr.ajout td{color:var(--accent);border-bottom:none}
+.lien{color:var(--accent)}
+/* le dashboard du magasin (côté franchisé) */
+.rail.dash .pr{color:var(--accent)}
+.rail.dash .sec{font-weight:400;color:var(--muted)}
+.entete{display:flex;align-items:flex-end;gap:16px;margin-bottom:14px}
+.entete .sur{font:400 11px var(--font-ui);letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.entete h1{margin:2px 0 0;font:400 26px/1.1 var(--font-display)}
+.entete .sp{flex:1}
+table.t tr.groupe td span.ok,table.t tr.total td span.ok{color:var(--green)}table.t tr.groupe td span.ko,table.t tr.total td span.ko{color:var(--danger)}
+table.fixe{table-layout:fixed}

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css"><link rel="stylesheet" href="ff.css">
+<script src="donnees2.js"></script><script src="coque2.js"></script><title>V2 B — Dashboard du magasin · Frais : le formulaire de la marque</title></head><body><script>
+const ligne = (p) => p.saisi == null
+  ? `<tr><td class="ko">${p.nom}<small>${p.type}</small></td><td><span class="saisie vide champ manque" style="text-align:right">montant</span></td><td class="g">${segTva(p.tva)}</td><td class="g">${segTaux(p.taux)}</td><td class="ko">à remplir</td><td class="mu">—</td></tr>`
+  : `<tr><td>${p.nom}<small>${p.type}${p.corr ? ` · retenu par la marque : ${eur2(p.retenu)}` : ''}</small></td><td><span class="saisie">${n2(p.saisi)}</span></td><td class="g">${segTva(p.tva)}</td><td class="g">${segTaux(p.taux)}</td><td>${eur2(p.ht)}</td><td class="${p.saisi - p.ht > 0.004 ? '' : 'mu'}">${p.saisi - p.ht > 0.004 ? eur2(p.saisi - p.ht) : '—'}</td></tr>`;
+let corps = '';
+for (const g of GROUPES) { corps += `<tr class="groupe"><td colspan="6">${g[1]}</td></tr>` + H_POSTES.filter((p) => p.g === g[0]).map(ligne).join(''); }
+const R = H_POSTES.filter((p) => p.saisi != null), sS = R.reduce((s, p) => s + p.saisi, 0), sH = R.reduce((s, p) => s + p.ht, 0);
+corps += `<tr class="total"><td>Structure de la marque<small>${R.length} postes remplis sur ${H_POSTES.length}</small></td><td>${eur2(sS)}</td><td></td><td></td><td>${eur2(sH)}</td><td>${eur2(sS - sH)}</td></tr>`;
+const lS = H_LIBRES.reduce((s, l) => s + l.saisi, 0), lH = HALLE.hors;
+const libres = H_LIBRES.map((l) => `<tr><td>${l.nom}<small>${l.type}</small></td><td><span class="saisie">${n2(l.saisi)}</span></td><td class="g">${segTva(l.tva)}</td><td class="g">${segTaux(l.taux)}</td><td>${eur2(l.ht)}</td><td>${eur2(l.saisi - l.ht)}</td></tr>`).join('')
+  + `<tr class="ajout"><td colspan="6">+ Ajouter un frais</td></tr><tr class="total"><td>Mes autres frais</td><td>${eur2(lS)}</td><td></td><td></td><td>${eur2(lH)}</td><td>${eur2(lS - lH)}</td></tr>`;
+const th = '<colgroup><col><col style="width:150px"><col style="width:130px"><col style="width:230px"><col style="width:150px"><col style="width:130px"></colgroup><thead><tr><th>Poste</th><th>Montant du mois</th><th class="g">TVA comprise ?</th><th class="g">Taux de TVA</th><th>Hors TVA</th><th>TVA</th></tr></thead>';
+coqueDash(`<div class="chiffres">
+ <div><div class="k">À remplir</div><div class="v" style="color:var(--danger)">${HALLE.manque} postes</div><div class="s">Secrétariat social, Assurances</div></div>
+ <div><div class="k">Structure de la marque</div><div class="v">${eur2(sH)}</div><div class="s">hors TVA · ce que le P&amp;L compte</div></div>
+ <div><div class="k">Mes autres frais</div><div class="v">${eur2(lH)}</div><div class="s">hors TVA · hors résultat type</div></div>
+ <div><div class="k">TVA comprise dans les frais</div><div class="v">${eur2(sS - sH + lS - lH)}</div><div class="s">retirée des frais généraux</div></div>
+</div>
+<div class="carte" style="margin-bottom:14px"><h3>La structure de la marque<small>à remplir chaque mois · les postes sont donnés par la marque</small></h3><table class="t fixe">${th}<tbody>${corps}</tbody></table></div>
+<div class="carte"><h3>Mes autres frais<small>hors structure · ils n'entrent pas dans le résultat type</small></h3><table class="t fixe">${th}<tbody>${libres}</tbody></table></div>`,
+'<span class="b">Copier du mois précédent</span>');
+</script></body></html>

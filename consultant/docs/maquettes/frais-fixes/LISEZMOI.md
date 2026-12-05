@@ -20,4 +20,30 @@ sont ceux du modèle de charges d'origine du cockpit (`shared/src/installer.php`
 À décider : la liste des postes obligatoires et leurs repères ; où va une correction (cockpit seul, ou ligne du franchisé
 dans TF Buddy) ; ce que « hors structure » change dans le P&L ; la place dans le rail ; HT ou TTC.
 
+## V2 (05/12/2026) : la marque donne la structure, le franchisé la remplit, avec la TVA
+
+Sam : « rajouter le fait que la marque donne la structure et [les franchisés] doivent remplir (partir sur la base de Halle
+complétée avec Sombreffe) et je corrigerai dans le formulaire ; rajouter la gestion de la TVA comme dans le dashboard
+franchisé ». **Rien n'est codé, rien n'est décidé.**
+
+| Fichier | Ce que c'est |
+|---|---|
+| `v2-a-structure.png` | cockpit, onglet Structure : le formulaire de la marque. Chaque poste (nom modifiable, type TF Buddy), « dans la structure » oui ou non, TVA comprise et taux par défaut, le repère par groupe, et chez qui le poste a été vu (Halle, Sombreffe) ; « Publier aux magasins » |
+| `v2-b-franchise.png` | dashboard du magasin, Trésorerie › Frais : le formulaire publié. Un montant par poste et par mois, la TVA comme aujourd'hui (comprise ? taux, hors TVA, TVA), « à remplir » en rouge ; dessous, « Mes autres frais », hors structure |
+| `v2-c-magasin.png` | cockpit, onglet d'un magasin : ce que le franchisé a saisi, sa TVA, le hors TVA, et le montant retenu (corrigé : l'ancien barré) ; la part du CA hors TVA de chaque groupe face au repère |
+| `v2-d-reseau.png` | cockpit, onglet Réseau, hors TVA : un groupe par ligne, les magasins en colonnes, les postes à remplir, la vérification |
+
+L'« avant » du côté franchisé : l'écran Frais d'aujourd'hui, `panel/docs/maquettes/reprise-reglages/apres-1g-frais-decembre-copie.png`
+(des lignes libres, un libellé et un type choisis par le franchisé). Les écrans du cockpit n'existent pas.
+
+**Données** (`donnees2.js`) : le CA hors TVA de novembre 2026 de chaque magasin est réel (somme de `sales_net` de
+`/shops/{id}/statistics/sales/product-category-groups`, lue le 05/12/2026). **Les postes et les montants sont des exemples** :
+les vraies lignes de Halle et de Sombreffe ne se lisent pas depuis la session cloud (401) ; le brouillon de la structure se
+fera sur le serveur du cockpit, à partir de leurs lignes.
+
+À décider : la liste des postes et des groupes (Sam la corrige dans le formulaire) ; où va une correction du consultant
+(cockpit seul, comme dessiné, ou la ligne dans TF Buddy) et si le franchisé la voit ; si le franchisé peut changer la TVA
+d'un poste de la structure ; ce que deviennent ses lignes d'aujourd'hui à la publication ; ce que « hors structure » retire
+des P&L.
+
 Refaire les captures : `php -S 127.0.0.1:8099 -t .` à la racine du dépôt, puis `node consultant/docs/maquettes/frais-fixes/capturer.cjs`.
