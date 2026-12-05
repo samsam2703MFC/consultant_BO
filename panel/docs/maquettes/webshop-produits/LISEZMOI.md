@@ -1,19 +1,19 @@
 # Boutique en ligne › Produits — le grand tableau des produits du webshop
 
-**Statut : maquette, version 3, en attente de validation** (05/12/2026). Sam : « comment je supprime des produits du
+**Statut : maquette, version 4, en attente de validation** (05/12/2026). Sam : « comment je supprime des produits du
 webshop ? regarde via les API TF Buddy, avec les produits obligatoires et compagnie ; fais-moi un mock-up à intégrer
 dans le dashboard du franchisé ». Devant la version 1 (catégories repliées, « retirés par vous ») : « est-ce qu'on
 peut faire un grand tableau pour plus de facilité ? ne garder que les possibilités offertes par les API de TF Buddy »,
 et « vérifie le swagger test.tfbuddy.com/docs ». Devant la version 2 (des interrupteurs sur les réglages du réseau) :
 « tu ne peux pas donner accès au setup du réseau à un magasin », puis « si c'est obligatoire alors le toggle est
-grisé ». Rien n'est codé : l'onglet est dessiné par
-`capturer.cjs` dans la vraie page.
+grisé », puis « retravaille le tableau avec les catégories / produits » (version 4). Rien n'est codé : l'onglet est
+dessiné par `capturer.cjs` dans la vraie page.
 
 | Avant | Après |
 |---|---|
-| `avant-1-boutique-deux-onglets.png` : Réglages · Paiements | `apres-1-grand-tableau.png` : un troisième onglet, **Produits**, un seul tableau |
+| `avant-1-boutique-deux-onglets.png` : Réglages · Paiements | `apres-1-grand-tableau.png` : un troisième onglet, **Produits**, un seul tableau, catégorie › produits |
 | | `apres-2-ne-plus-vendre-ici.png` : un clic sur « En vente ici » demande confirmation : caisse et webshop de ce magasin |
-| | `apres-3-pas-au-webshop.png` : le filtre « Pas au webshop » |
+| | `apres-3-tout-replie.png` : « Tout replier », une ligne par catégorie et ses comptes |
 
 `planche.png` : avant et après côte à côte.
 
@@ -55,10 +55,13 @@ au moins 1 pièce chaque jour. Le dashboard le lit déjà (Production › Modèl
 **production** ; rien dans l'API ne la relie au webshop, et rien n'empêche aujourd'hui de couper `webshop_active`
 sur un produit obligatoire.
 
-## Ce que la maquette propose (version 3)
+## Ce que la maquette propose (version 4)
 
-- Un onglet **Produits** dans Marketing › Boutique en ligne : **un seul tableau**, une ligne par produit en vente dans
-  le magasin (488 à Gosselies), trié par catégorie, avec la recherche et quatre filtres.
+- Un onglet **Produits** dans Marketing › Boutique en ligne : **un seul tableau**, rangé **catégorie › produits**
+  (488 produits en vente à Gosselies), avec la recherche (produit ou catégorie) et quatre filtres.
+- **La ligne d'une catégorie** se replie d'un clic (« Tout replier » / « Tout déplier » pour toutes) et porte ses
+  comptes, colonne par colonne : « 5 » quand tous ses produits y sont, « 3 sur 4 » sinon, un tiret pour aucun. Elle n'a
+  pas d'interrupteur : la vente se règle produit par produit.
 - **Réglé par le réseau, les 4 magasins — en lecture** : gamme en cours, obligatoire (`is_mandatory_assortment`),
   Webshop (`webshop_active`), Retrait (`click_and_collect`), Bureau (`office_delivery`). « oui » ou un tiret, pas
   d'interrupteur : un magasin n'écrit pas les réglages du réseau (Sam, 05/12/2026).
