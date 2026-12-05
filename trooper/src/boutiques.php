@@ -226,8 +226,8 @@ function tr_btq_outils(): array {
              'idee' => $s('en quelques mots, pourquoi ce post ce jour-là (montré au gérant)'),
          ], 'required' => ['jour', 'heure', 'modele', 'idee']]]],
         ['phrase', 'propositions']),
-        tr_o('rendre_audit', "Rends l'audit Google de la boutique : tes phrases sur sa fiche, son classement et ses avis, et le texte Google de chaque idée de post. "
-        . "Tu écris seulement les phrases : les faits (chiffres, rangs, notes, dates) sont ceux de la demande. Termine TOUJOURS par cet outil.",
+        tr_o('rendre_audit', "À utiliser seulement quand on te demande un audit Google (jamais pour proposer des posts). Rends l'audit Google de la boutique : tes phrases sur sa fiche, son classement et ses avis, et le texte Google de chaque idée de post. "
+        . "Tu écris seulement les phrases : les faits (chiffres, rangs, notes, dates) sont ceux de la demande ; un rang ou un « avant » à 0 = pas dans les 20 premiers résultats. Termine TOUJOURS par cet outil.",
         ['phrase' => $s("Ce que tu dis au gérant : 1 à 2 phrases, tutoiement, sans markdown, sans émoji, sans liste, dans le ton de ton humeur. Elle est lue à voix haute."),
          'fiche' => $s("Sur sa fiche Google : 1 à 2 phrases, d'après les faits seulement"),
          'classement' => $s('Sur son classement dans les recherches : 1 à 2 phrases, d\'après les faits seulement'),
@@ -428,8 +428,15 @@ function tr_btq_proposer(array $in): array {
         'budget' => tr_btq_budget($client, $boutique), 'conversation' => (int) $conv['id']];
 }
 
+/** Vrai si tous les nombres de $texte figurent dans les faits (même algorithme que le module Social : sfAgChiffresConnus). */
+function tr_btq_chiffres_connus(string $texte, array $faits): bool {
+    $n = static fn (string $s): array => array_map(static fn ($x) => (string) (float) str_replace(',', '.', $x),
+        preg_match_all('/\d+(?:[.,]\d+)?/u', $s, $m) ? $m[0] : []);
+    return array_diff($n($texte), $n((string) json_encode($faits, JSON_UNESCAPED_UNICODE))) === [];
+}
+
 /**
- * L'audit Google d'une boutique (06/12/2026) : le module Social calcule les faits (fiche, classement, avis, idées de posts),
+ * L'audit Google d'une boutique (05/12/2026) : le module Social calcule les faits (fiche, classement, avis, idées de posts),
  * Troop n'écrit que les phrases, par rendre_audit, au budget du mois de la boutique. Rend ['phrase', 'fiche', 'classement',
  * 'avis', 'actions' [{theme, google}], 'humeur', 'portrait', 'budget', 'conversation']. Budget épuisé : TrRefusApi 402.
  */
@@ -458,6 +465,7 @@ function tr_btq_audit(array $in): array {
         "# Les faits de l'audit (JSON ; ce sont les seuls chiffres, rangs, notes et dates que tu peux citer)\n$json",
         "# Ta consigne\nRends l'audit par l'outil rendre_audit (jamais proposer_posts) : une phrase pour le gérant, puis 1 à 2 phrases sur la fiche, sur le classement et sur les avis, d'après les faits seulement. "
         . "Pour chaque action de genre « post », un texte d'actualité pour la fiche Google (champ google : dans la langue des faits, 750 caractères au plus, sans lien, ni @, ni #), avec le thème tel quel. "
+        . "Un rang ou un « avant » à 0 veut dire « pas dans les 20 premiers résultats » : ne dis jamais « 0e ». "
         . "Ce que le réseau corrige, dis-le comme tel.",
     ]));
     tr_q('UPDATE ai_tro_conversations SET maj = ? WHERE id = ?', [tr_maintenant(), (int) $conv['id']]);
@@ -470,12 +478,16 @@ function tr_btq_audit(array $in): array {
     $phrase = trim((string) ($sortie['phrase'] ?? '')) ?: trim(strip_tags(tr_decouper((string) $r['texte'])['parole'] ?? ''));
     if (($r['stop'] ?? '') === 'refusal') $phrase = 'Cet audit, je ne peux pas l\'écrire maintenant.';
     $phrase = $une($phrase, 600);
+    // Un chiffre qui n'est pas dans les faits : ni écrit ni dit (« Écouter » lit la phrase gardée), phrase neutre à la place.
+    if (!tr_btq_chiffres_connus($phrase, $faits)) $phrase = 'Ton audit Google est prêt.';
     tr_btq_phrase_garder($client, $boutique, $phrase, $hum['n']);
     $actions = [];
     foreach ((array) ($sortie['actions'] ?? []) as $a) {
         if (!is_array($a)) continue;
         $theme = $une($a['theme'] ?? '', 400);
-        $google = $une($a['google'] ?? '', 750);
+        // Plus de 750 caractères : on ne coupe pas (Social ne montrerait qu'un texte tronqué), l'action tombe.
+        $google = $une($a['google'] ?? '', 100000);
+        if (mb_strlen($google) > 750) continue;
         if ($theme !== '' && $google !== '') $actions[] = ['theme' => $theme, 'google' => $google];
     }
     return ['phrase' => $phrase, 'fiche' => $une($sortie['fiche'] ?? '', 400), 'classement' => $une($sortie['classement'] ?? '', 400), 'avis' => $une($sortie['avis'] ?? '', 400),

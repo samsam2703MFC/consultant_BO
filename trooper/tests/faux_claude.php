@@ -151,7 +151,11 @@ if (str_contains($sys, 'COMMUNITY MANAGER (MET-26)')) {
         $go = [];
         if (preg_match_all('/\{[^{}]*"genre":"post"[^{}]*"theme":"([^"]+)"|\{[^{}]*"theme":"([^"]+)"[^{}]*"genre":"post"/u', $der, $mt, PREG_SET_ORDER))
             foreach ($mt as $x) { $t = $x[1] !== '' ? $x[1] : $x[2]; $go[] = ['theme' => $t, 'google' => "Texte Google pour $t"]; }
-        $outil('rendre_audit', ['phrase' => "Humeur H$h : ton audit.", 'fiche' => 'Fiche : à corriger.', 'classement' => 'Classement : à monter.', 'avis' => 'Avis : à répondre.', 'actions' => $go]);
+        // Pas de chiffre dans la phrase (l'humeur en lettre) : seul le cas marqué en porte un hors faits.
+        // Cas de test : un chiffre hors faits dans la phrase, un texte Google trop long pour un thème.
+        $inconnu = str_contains($der, 'MARQUEUR_CHIFFRE_INCONNU') ? ' Tu as 37 photos.' : '';
+        if (str_contains($der, 'MARQUEUR_GOOGLE_LONG') && $go) $go[0]['google'] = str_repeat('x', 751);
+        $outil('rendre_audit', ['phrase' => "Humeur H" . ($h === '?' ? 'x' : chr(96 + (int) $h)) . " : ton audit.$inconnu", 'fiche' => 'Fiche : à corriger.', 'classement' => 'Classement : à monter.', 'avis' => 'Avis : à répondre.', 'actions' => $go]);
         $fin('tool_use'); exit;
     }
     if (str_contains($der, 'Une autre idée pour le')) {

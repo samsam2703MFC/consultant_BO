@@ -286,7 +286,7 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   même que Troop présente au module Social ; `X-Trooper: 1`). Le module Social l'appelle pour la boutique connectée à
   « Créer un post » : `etat` (humeur de la boutique par la jauge du community manager, magasin par magasin, reconnu par son
   nom ; portrait SVG ; phrase d'accueil sans Claude ; budget montré), `proposer` (genre proposer / message / autre : une
-  conversation par boutique et par séance, type `boutique`, rôle `boutique` avec le seul outil `proposer_posts` ; Troop
+  conversation par boutique et par séance, type `boutique`, rôle `boutique` avec deux outils de fin, `proposer_posts` et `rendre_audit` (l'audit Google, op `audit_google`) ; Troop
   propose, le module Social vérifie et programme par la route des franchisés), `voix` (il ne dit que SA dernière phrase,
   gardée dans `btq.phrase.<client>.<boutique>`), `ecoute` (dictée Scribe) ; 80 phrases dites ou dictées par boutique et
   par jour. Socle multi-clients : chaque demande porte `client` et `boutique`, gardés sur `ai_tro_conversations`

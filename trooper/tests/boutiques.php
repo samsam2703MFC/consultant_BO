@@ -150,6 +150,17 @@ ok('audit : la demande porte les faits et l’outil rendre_audit (dans la conver
 [$c, $v] = btq(['op' => 'voix', 'client' => 'atelier-by', 'boutique' => $corbais]);
 $el = array_map(fn($l) => json_decode($l, true), file("$tmp/el.jsonl", FILE_IGNORE_NEW_LINES));   // relu : la liste de la ligne 129 est figée
 ok('audit : sa phrase est celle qu’il dit ensuite', $c === 200 && str_contains((string) (end($el)['corps']['text'] ?? ''), 'ton audit'));
+$f2 = $faits; $f2['marqueur'] = 'MARQUEUR_CHIFFRE_INCONNU';
+[$c, $a] = btq(['op' => 'audit_google', 'client' => 'atelier-by', 'boutique' => $corbais, 'faits' => $f2]);
+ok('audit : un chiffre hors faits dans sa phrase → phrase neutre, rendue', $c === 200 && !str_contains((string) ($a['phrase'] ?? ''), '37') && ($a['phrase'] ?? '') === 'Ton audit Google est prêt.', json_encode($a, JSON_UNESCAPED_UNICODE));
+[$c, $v] = btq(['op' => 'voix', 'client' => 'atelier-by', 'boutique' => $corbais]);
+$el = array_map(fn($l) => json_decode($l, true), file("$tmp/el.jsonl", FILE_IGNORE_NEW_LINES));
+ok('audit : « Écouter » ne dit pas le chiffre refusé', $c === 200 && !str_contains((string) (end($el)['corps']['text'] ?? ''), '37') && str_contains((string) (end($el)['corps']['text'] ?? ''), 'audit Google est prêt'), json_encode(end($el)));
+$f3 = $faits; $f3['marqueur'] = 'MARQUEUR_GOOGLE_LONG';
+$f3['actions'][] = ['genre' => 'post', 'theme' => 'galettes', 'nom' => 'Galettes', 'requete' => 'galette Halle', 'produits' => []];
+[$c, $a] = btq(['op' => 'audit_google', 'client' => 'atelier-by', 'boutique' => $corbais, 'faits' => $f3]);
+$th = array_column($a['actions'] ?? [], 'theme');
+ok('audit : un texte Google de plus de 750 caractères → l\'action tombe (jamais coupée)', $c === 200 && !in_array('cougnous', $th, true) && in_array('galettes', $th, true), json_encode($th));
 [$c] = btq(['op' => 'audit_google', 'client' => 'atelier-by', 'boutique' => $corbais, 'faits' => ['langue' => 'fr']]);
 ok('audit sans fiche, classement ni avis : 422', $c === 422);
 
