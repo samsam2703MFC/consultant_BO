@@ -59,8 +59,14 @@
     if (b && a.slice(8) === '01' && b.slice(0, 7) === a.slice(0, 7) && +b.slice(8) === fin) { return maj(MOIS_L[+a.slice(5, 7) - 1]) + ' ' + a.slice(0, 4); }
     return date(a) + (b ? ' → ' + date(b) : '');
   }
+  // Aujourd'hui à Bruxelles (05/12/2026, audit complet, part 3, B6) : la date UTC décalait « dans N jours » d'un jour
+  // entre 0 h et 1 h (2 h en été).
+  function aujBxl() {
+    try { const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) { return t; } } catch (e) { /* sans Intl : l'heure du navigateur */ }
+    const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
   function jours(d) {
-    const j = Math.round((new Date(d + 'T12:00:00') - new Date(new Date().toISOString().slice(0, 10) + 'T12:00:00')) / 86400000);
+    const j = Math.round((new Date(d + 'T12:00:00') - new Date(aujBxl() + 'T12:00:00')) / 86400000);
     return j === 0 ? 'aujourd’hui' : j === 1 ? 'demain' : j > 1 ? 'dans ' + j + ' jours' : j === -1 ? 'depuis hier' : 'depuis ' + (-j) + ' jours';
   }
   const attente = t => C.attente(t);
@@ -77,11 +83,11 @@
     let t;
     if (E.etat === 'retard') {
       const n = E.enRetard.length;
-      t = `<span class="cai-ko"><b>${fE(E.retardMontant || E.du, E.devise)}</b> ${n > 1 ? 'de redevances en retard' : 'en retard'}${E.depuis ? ' depuis le ' + esc(date(E.depuis)) : ''}${n ? ` (${n} facture${n > 1 ? 's' : ''})` : ''}.</span>
+      t = `<span class="cai-ko">${fE(E.retardMontant || E.du, E.devise)} ${n > 1 ? 'de redevances en retard' : 'en retard'}${E.depuis ? ' depuis le ' + esc(date(E.depuis)) : ''}${n ? ` (${n} facture${n > 1 ? 's' : ''})` : ''}.</span>
         <span class="cai-faible">${E.bloque ? 'TF Buddy restreint le panel jusqu’au paiement.' : 'Sans paiement, TF Buddy peut restreindre le panel.'}</span>
         ${n ? `<button type="button" class="linklike" data-act="fiche" data-id="${E.enRetard[0]}">Voir la facture</button>` : ''}`;
     } else if (E.etat === 'bientot') {
-      t = `<span class="cai-att">Prochaine échéance : <b>${fE(E.prochaineMontant, E.devise)}</b>${E.prochaineLe ? ' le ' + esc(date(E.prochaineLe)) + ' (' + esc(jours(E.prochaineLe)) + ')' : ''}.</span>
+      t = `<span class="cai-att">Prochaine échéance : ${fE(E.prochaineMontant, E.devise)}${E.prochaineLe ? ' le ' + esc(date(E.prochaineLe)) + ' (' + esc(jours(E.prochaineLe)) + ')' : ''}.</span>
         ${E.prochaine ? `<button type="button" class="linklike" data-act="fiche" data-id="${E.prochaine}">Voir la facture</button>` : ''}`;
     } else {
       t = '<span class="cai-ok">Toutes les redevances sont payées.</span>';
@@ -109,6 +115,9 @@
     if (!D || !D.ok) { return refus(D, st.err); }
     if (st.mobile) { return listeMobile(D); }
     const f = st.f, L0 = D.factures;
+    // Un seul bouton primaire (05/12/2026, audit complet, part 3, D2) : la plus ancienne facture à payer, comme au
+    // téléphone ; les autres « Payer » en bouton ordinaire.
+    const P1 = L0.filter(x => x.payable).sort((a, b) => String(a.echeance || '').localeCompare(String(b.echeance || '')))[0];
     const L = L0.filter(x => (f.statut === 'tous' || x.statut === f.statut) && (!f.paiement || x.paiement === f.paiement));
     const outils = `<div class="cai-barre red-outils">${seg('Statut', 'filtre', f.statut, [['tous', 'Toutes', L0.length]].concat(D.statuts.map(s => [s.cle, s.nom, L0.filter(x => x.statut === s.cle).length])))}
       <select class="field cai-sel ast-filtre" data-f="paiement" aria-label="Statut du paiement"><option value="">Tous les paiements</option>${D.paiements.map(p => `<option value="${esc(p.cle)}"${f.paiement === p.cle ? ' selected' : ''}>${esc(p.nom)}</option>`).join('')}</select></div>`;
@@ -116,7 +125,7 @@
       <td class="ast-nw">${esc(date(x.emise))}</td><td class="ast-nw${x.statut === 'overdue' ? ' cai-ko' : ''}">${esc(date(x.echeance))}${x.payable && x.echeance ? `<div class="sub ${x.statut === 'overdue' ? 'cai-ko' : 'cai-faible'}">${esc(jours(x.echeance))}</div>` : ''}</td>
       <td class="num ast-nw">${fE(x.brut, x.devise)}<div class="sub cai-faible">${fE(x.net, x.devise)} HTVA</div></td>
       <td class="${C_STATUT[x.statut] || ''}">${esc(x.statutNom)}</td><td class="${x.statut === 'void' ? 'cai-faible' : C_PAIE[x.paiement] || ''}">${x.statut === 'void' ? '—' : esc(x.paiementNom)}</td>
-      <td class="red-acts"><button type="button" class="linklike" data-act="pdf" data-id="${x.id}">PDF</button>${x.payable ? ` <button type="button" class="btn btn--primary btn--sm${st.occ === 'payer' + x.id ? ' is-busy' : ''}" data-act="payer" data-id="${x.id}"${st.occ ? ' disabled' : ''}>Payer</button>` : ''}</td></tr>`).join('');
+      <td class="red-acts"><button type="button" class="linklike" data-act="pdf" data-id="${x.id}">PDF</button>${x.payable ? ` <button type="button" class="btn${P1 && P1.id === x.id ? ' btn--primary' : ''} btn--sm${st.occ === 'payer' + x.id ? ' is-busy' : ''}" data-act="payer" data-id="${x.id}"${st.occ ? ' disabled' : ''}>Payer</button>` : ''}</td></tr>`).join('');
     const corps = L0.length ? (L.length ? `<section class="card table-card cai-carte"><div class="table-scroll"><table><thead><tr><th>Période</th><th>Émise</th><th>Échéance</th><th class="num">Montant TTC</th><th>Statut</th><th>Paiement</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div></section>`
       : attente('Aucune facture ne correspond aux filtres.'))
       : attente('Aucune facture de redevances pour l’instant.');
@@ -148,7 +157,7 @@
     }
     return retour + `<div class="ast-fiche${st.mobile ? ' red-fm' : ''}">
       <div class="ast-pile">
-        <section class="card ast-carte"><h2 class="ast-h2">Redevances de ${esc(periode(x.debut, x.fin).replace(/^[A-Z]/, c => c.toLowerCase()))}</h2>
+        <section class="card ast-carte"><h2 class="ast-h2">${/* « d’octobre », « d’août » (05/12/2026, audit complet, part 3, B8) */ esc((p => 'Redevances ' + (/^[aeiouéèêâàô]/i.test(p) ? 'd’' : 'de ') + p)(periode(x.debut, x.fin).replace(/^[A-Z]/, c => c.toLowerCase())))}</h2>
           ${faits([['Facture', x.numero], ['Émise le', date(x.emise)], ['Échéance', `<span class="${x.statut === 'overdue' ? 'cai-ko' : ''}">${esc(date(x.echeance))}</span>`, 1], ['Statut', `<span class="${C_STATUT[x.statut] || ''}">${esc(x.statutNom)}</span>`, 1],
             ['Paiement', `<span class="${C_PAIE[x.paiement] || ''}">${esc(x.paiementNom)}</span>`, 1], ['Net', fE(x.net, x.devise)], ['TVA', fE(x.tva, x.devise)], ['Total TTC', `<b>${fE(x.brut, x.devise)}</b>`, 1]])}
           <button type="button" class="btn btn--sm" data-act="pdf" data-id="${x.id}">Ouvrir le PDF</button></section>

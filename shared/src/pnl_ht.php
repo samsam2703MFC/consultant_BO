@@ -45,11 +45,26 @@ function phPartValide(?float $p): ?float
     return $p !== null && is_finite($p) && $p >= 0 && $p <= PH_TVA_PART_MAX ? $p : null;
 }
 
-/** La part de TVA d'un relevé de tickets (vpDuListe : `tva`, `caT` = le TTC des tickets dont la TVA est lue), sinon null. */
+/**
+ * La part de TVA d'un relevé de tickets (vpDuListe : `tva`, `caT` = le TTC des tickets dont la TVA est lue), sinon null.
+ * Un relevé gravé avant le 05/12/2026 (sans `tv`) porte la TVA de TF Buddy, TTC × taux : elle est ramenée à TTC × taux ÷
+ * (100 + taux) sur la somme (phPartTfb ; audit complet, part 3, B2).
+ */
 function phPartReleve(mixed $b): ?float
 {
     if (!is_array($b) || !isset($b['tva'], $b['caT']) || !is_numeric($b['tva']) || !is_numeric($b['caT']) || (float) $b['caT'] <= 0) { return null; }
+    if ((int) ($b['tv'] ?? 0) < 2) { return phPartTfb((float) $b['tva'], (float) $b['caT']); }
     return phPartValide((float) $b['tva'] / (float) $b['caT']);
+}
+
+/**
+ * La part de TVA juste d'une somme de tickets dont TF Buddy a écrit la TVA « TTC × taux » (`tax_amount_after_discount`,
+ * aussi la caisse gravée, con_verif_ca.caisse_tva) : TVA juste = TVA × TTC ÷ (TTC + TVA), exacte à un seul taux, à
+ * quelques euros près sur un jour à plusieurs taux (05/12/2026, audit complet, part 3, B2). Null sans TTC.
+ */
+function phPartTfb(float $tva, float $ttc): ?float
+{
+    return $ttc > 0 && $ttc + $tva > 0 ? phPartValide($tva / ($ttc + $tva)) : null;
 }
 
 /** La part de TVA par défaut : 6 % du hors TVA, soit 6 ÷ 106 du TTC. */
@@ -69,7 +84,8 @@ function phTvaHabituelle(int $sid, string $jusqua): ?float
         $r = Db::row('SELECT SUM(caisse_ttc) AS ttc, SUM(caisse_tva) AS tva FROM con_verif_ca'
             . ' WHERE shop_id = ? AND jour > ? AND jour <= ? AND caisse_ttc > 0 AND caisse_tva IS NOT NULL',
             [$sid, date('Y-m-d', strtotime($jusqua . ' -' . PH_HABITUEL_JOURS . ' days')), $jusqua]);
-        if ($r !== null && (float) ($r['ttc'] ?? 0) > 0) { $p = phPartValide((float) $r['tva'] / (float) $r['ttc']); }
+        // La caisse gravée porte la TVA de TF Buddy, TTC × taux (B2) : ramenée à la juste.
+        if ($r !== null && (float) ($r['ttc'] ?? 0) > 0) { $p = phPartTfb((float) $r['tva'], (float) $r['ttc']); }
     } catch (Throwable $e) { /* sans base quotidienne : le taux par défaut */ }
     return $memo[$k] = $p;
 }
@@ -92,7 +108,7 @@ function phTvaJours(int $sid, array $jours, array $releves = []): array
             $ph = implode(',', array_fill(0, count($manque), '?'));
             foreach (Db::rows('SELECT jour, caisse_ttc, caisse_tva FROM con_verif_ca WHERE shop_id = ? AND jour IN (' . $ph . ')', array_merge([$sid], $manque)) as $r) {
                 $ttc = (float) ($r['caisse_ttc'] ?? 0);
-                $p = ($ttc > 0 && is_numeric($r['caisse_tva'] ?? null)) ? phPartValide((float) $r['caisse_tva'] / $ttc) : null;
+                $p = ($ttc > 0 && is_numeric($r['caisse_tva'] ?? null)) ? phPartTfb((float) $r['caisse_tva'], $ttc) : null;   // TTC × taux de TF Buddy, ramené (B2)
                 if ($p !== null) { $out[substr((string) $r['jour'], 0, 10)] = ['part' => $p, 'src' => 'caisse']; }
             }
         } catch (Throwable $e) { /* sans base quotidienne : le taux habituel */ }

@@ -5,7 +5,9 @@
  * précédent » — avec le compte TF Buddy du magasin seul (DashTfb.client : en-tête X-TFB-Jeton). Une écriture restée sans
  * réponse est dite incertaine : relire, jamais renvoyer à l'aveugle. Sobre : pas de badge, la couleur du texte dit l'état.
  *   DashFrais.html(D, c)     la carte (.frl), '' si le serveur n'a pas rendu les lignes (D.detail)
- *   DashFrais.brancher(c)    ses gestes ; `c` : {shop, api, mois, moisLib, fU, fD, esc, relire(mois[]), rendre()} */
+ *   DashFrais.brancher(c)    ses gestes ; `c` : {shop, api, mois, moisLib, fU, fD, esc, relire(mois[]), rendre()}
+ *   DashFrais.confirmer(o)   la fenêtre `.confirm` du design system (§7.11) : {titre, texte, bouton, danger} → Promise<bool> ;
+ *                            elle remplace window.confirm ici et dans « Ajouter un frais » (05/12/2026, audit complet, part 3, D3) */
 (function () {
   'use strict';
   const st = { shop: '', api: '' };
@@ -13,7 +15,18 @@
   let cli = null;
   const client = () => { if (!cli) { cli = window.DashTfb.client(st, { expire: 'post' }); } return cli; };
   const connecte = shop => !!(window.DashTfb && window.DashTfb.etat(shop).connecte);
-  const montant = v => parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.'));
+  /**
+   * Un montant tapé, à la belge (05/12/2026, audit complet, part 3, B3 : « 2.450,00 » devenait 2,45 €) : les espaces (dont
+   * l'insécable et la fine) et « € » ôtés ; avec une virgule, elle est la décimale et les points sont des milliers
+   * (« 1.234,56 », « 1234,56 ») ; sans virgule, « 1.234 » ou « 1.234.567 » sont des milliers, sinon le point est la
+   * décimale (« 1234.56 »). Illisible : NaN.
+   */
+  const montant = v => {
+    let t = String(v == null ? '' : v).replace(/[\s\u00a0\u2009\u202f€]/g, '').replace(/^\u2212/, '-');
+    if (t.indexOf(',') >= 0) { if (!/^-?\d{1,3}(\.\d{3})*,\d*$|^-?\d+,\d*$/.test(t)) { return NaN; } t = t.replace(/\./g, '').replace(',', '.'); }
+    else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) { t = t.replace(/\./g, ''); }
+    return /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? parseFloat(t) : NaN;
+  };
   const prec = ym => { const t = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 2, 1); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); };
 
   function html(D, c) {
@@ -23,7 +36,7 @@
     const max = (D.moisMax || '2099-12') + '-31';
     let h = `<div class="db-card frl"><div class="ct"><span class="db-lab">Les lignes du mois</span><span class="db-mini">lues dans TF Buddy, comme au panel · ${L.length} ligne${L.length > 1 ? 's' : ''}</span></div>`;
     h += '<div class="frl-barre">' + (ok
-      ? `<button type="button" class="db-btn" data-frl="copier"${occ ? ' disabled' : ''}>${S.env === 'copier' ? 'Copie…' : 'Copier du mois précédent'}</button><span class="frl-aide">les frais de ${esc(c.moisLib(prec(c.mois)))}${L.length ? ', à la place des ' + L.length + ' de ' + esc(c.moisLib(c.mois)) : ''}</span>`
+      ? `<button type="button" class="db-btn" data-frl="copier"${occ ? ' disabled' : ''}>${S.env === 'copier' ? 'Copie…' : 'Copier du mois précédent'}</button><span class="frl-aide">les frais de ${esc(c.moisLib(prec(c.mois)))}${L.length ? (L.length > 1 ? ', à la place des ' + L.length : ', à la place de celui') + ' de ' + esc(c.moisLib(c.mois)) : ''}</span>`
       : `<span class="frl-aide">Modifier, supprimer ou copier une ligne se fait avec le compte TF Buddy du magasin.</span>${client().LIEN}`) + '</div>';
     if (S.msg) { h += `<p class="frl-msg ${S.msg.cls}">${esc(S.msg.texte)}${S.msg.lien && !ok ? client().LIEN : ''}${S.msg.relire ? ' <button type="button" class="linklike" data-frl="relire">Relire le mois</button>' : ''}</p>`; }
     if (!L.length) { return h + `<p class="frl-vide">Aucun frais dans TF Buddy pour ${esc(c.moisLib(c.mois))}.</p></div>`; }
@@ -84,17 +97,41 @@
         return;
       }
       if (a === 'supprimer' && l) {
-        if (!window.confirm(`Supprimer ce frais dans TF Buddy ?\n${l.poste || l.typeNom} · ${c.fU(l.montant)}${l.date ? ' · ' + c.fD(l.date) : ''}`)) { return; }
-        envoyer(c, l.id, '/exploitation/frais/supprimer', { id: l.id, mois: c.mois });
+        confirmer({ titre: 'Supprimer ce frais dans TF Buddy ?', texte: `${l.poste || l.typeNom} · ${c.fU(l.montant)}${l.date ? ' · ' + c.fD(l.date) : ''}`, bouton: 'Supprimer', danger: true })
+          .then(oui => { if (oui && !S.env) { envoyer(c, l.id, '/exploitation/frais/supprimer', { id: l.id, mois: c.mois }); } });
         return;
       }
       if (a === 'copier') {
         const n = L.length;
-        if (!window.confirm(`Copier les frais de ${c.moisLib(prec(c.mois))} dans ${c.moisLib(c.mois)} ?${n ? `\nLes ${n} frais déjà saisis pour ${c.moisLib(c.mois)} seront remplacés.` : ''}`)) { return; }
-        envoyer(c, 'copier', '/exploitation/frais/copier', { mois: c.mois, remplace: n });
+        // Le singulier dit (B10) : « Le frais déjà saisi … sera remplacé ».
+        confirmer({ titre: `Copier les frais de ${c.moisLib(prec(c.mois))} dans ${c.moisLib(c.mois)} ?`, bouton: 'Copier', danger: n > 0,
+          texte: n > 1 ? `Les ${n} frais déjà saisis pour ${c.moisLib(c.mois)} seront remplacés.` : (n === 1 ? `Le frais déjà saisi pour ${c.moisLib(c.mois)} sera remplacé.` : '') })
+          .then(oui => { if (oui && !S.env) { envoyer(c, 'copier', '/exploitation/frais/copier', { mois: c.mois, remplace: n }); } });
       }
     }));
   }
 
-  window.DashFrais = { html, brancher };
+  /**
+   * La fenêtre de confirmation du design system (§7.11, `.confirm`) à la place de window.confirm (05/12/2026, audit complet,
+   * part 3, D3) : un titre, une ligne, « Revenir » et le bouton de l'action (bordeaux plein s'il détruit). Échap ou le fond
+   * referment sans rien faire. Rend une promesse : true si l'action est confirmée.
+   */
+  function confirmer(o) {
+    const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const vieux = document.querySelector('.frl-fen'); if (vieux) { vieux.remove(); }
+    const el = document.createElement('div');
+    el.className = 'confirm frl-fen';
+    el.innerHTML = `<div class="confirm__box card" role="dialog" aria-modal="true" aria-labelledby="frl-fen-t"><h3 id="frl-fen-t">${esc(o.titre)}</h3>${o.texte ? `<p class="frl-fen-p">${esc(o.texte)}</p>` : ''}
+      <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-frc="non">Revenir</button><button type="button" class="btn ${o.danger ? 'confirm__danger' : 'btn--primary'}" data-frc="oui">${esc(o.bouton || 'Confirmer')}</button></div></div>`;
+    document.body.appendChild(el);
+    return new Promise(fin => {
+      const fermer = oui => { document.removeEventListener('keydown', clavier); el.remove(); fin(oui); };
+      const clavier = e => { if (e.key === 'Escape') { fermer(false); } };
+      document.addEventListener('keydown', clavier);
+      el.addEventListener('click', e => { const b = e.target.closest('[data-frc]'); if (b) { fermer(b.dataset.frc === 'oui'); } else if (e.target === el) { fermer(false); } });
+      el.querySelector('[data-frc="oui"]').focus();
+    });
+  }
+
+  window.DashFrais = { html, brancher, confirmer };
 })();

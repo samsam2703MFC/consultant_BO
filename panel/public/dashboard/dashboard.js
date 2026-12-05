@@ -31,9 +31,15 @@
   // `docs/maquettes/decisions-audit/04-…`) ; lus seulement avec vue=rapports, donnés au module une fois (`rptDepart`).
   const RPT_J = q.get('vue') === 'rapports' && /^\d{4}-\d{2}-\d{2}$/.test(q.get('rj') || '') ? q.get('rj') : null;
   const RPT_M = q.get('vue') === 'rapports' && /^\d{4}-\d{2}$/.test(q.get('rm') || '') ? q.get('rm') : null;
+  // « Aujourd'hui » à Bruxelles (05/12/2026, audit complet, part 3, B6) : toISOString donnait la date UTC, la veille entre
+  // 0 h et 1 h (2 h en été). 'en-CA' écrit AAAA-MM-JJ, comme AUJ() de rapports.js.
+  const AUJ_BXL = (() => {
+    try { const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) { return t; } } catch (e) { /* sans Intl : l'heure du navigateur */ }
+    const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  })();
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
   const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : AUJ_BXL,
     heure: null, mode: 'moy', tOuvert: false, nOuvert: false, perOuvert: false, perCol: 'ca', cOuv: {}, cVue: (function () { try { const v = localStorage.getItem('db.cVue'); return ['treemap', 'promo', 'portion'].includes(v) ? v : 'liste'; } catch (e) { return 'liste'; } })(), jourH: null, pOuvert: false, stores: [], res: {}, st: {}, enCours: {}, err: {}, relances: {}, aux: {}, relus: {},
     ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false,
     livN: { sites: 0, bureaux: 0 },
@@ -68,7 +74,7 @@
     fdProfil: null, fdT: 90, fdOnglet: q.get('pub') ? 'c' : 'p', fdPer: 'mois', fdCQ: '', fdCF: 'tous', fdCarte: null, fdPub: q.get('pub') === 'e' ? 'e' : 'p', fdClient: /^\d+$/.test(q.get('client') || '') ? q.get('client') : null,
     tjF: 'tout', tjOuv: {}, tjRetTout: false, tjGuide: (function () { try { return localStorage.getItem('db.tjGuide') !== '0'; } catch (e) { return true; } })(),
     tmSeuil: (function () { try { const v = +localStorage.getItem('db.tmSeuil'); return [5, 10, 15].includes(v) ? v : 10; } catch (e) { return 10; } })() };
-  const AUJ = new Date().toISOString().slice(0, 10);
+  const AUJ = AUJ_BXL;
   const $ = document.getElementById('dash');
 
   /* --- formats ------------------------------------------------------------ */
@@ -7873,7 +7879,8 @@
    * seule si le panel reporte le frais de lui-même) et le dit mois par mois ; « Annuler » supprime au panel ce qu'il a
    * créé. La TVA du nouveau poste peut s'indiquer d'emblée. */
   function frForm() {
-    if (!S.frF) { S.frF = { nom: '', type: '', montant: '', base: 'mois', mois: S.frMois || AUJ.slice(0, 7), repeter: 'annee', tva: null, taux: null, jour: '1' }; }
+    // « Ce mois seulement » par défaut (05/12/2026, audit complet, part 3, A1 : « toute l'année » réécrivait les mois passés).
+    if (!S.frF) { S.frF = { nom: '', type: '', montant: '', base: 'mois', mois: S.frMois || AUJ.slice(0, 7), repeter: 'mois', tva: null, taux: null, jour: '1' }; }
     return S.frF;
   }
   /** Les mois d'un ajout, comme le serveur (phMoisCibles). */
@@ -7883,7 +7890,19 @@
     return o;
   }
   const frPlage = (du, au) => du === au ? frMoisLib(du) : (du.slice(0, 4) === au.slice(0, 4) ? MOIS[+du.slice(5, 7) - 1] : frMoisLib(du)) + ' → ' + frMoisLib(au);
-  const frMontant = F => parseFloat(String(F.montant).replace(/\s/g, '').replace(',', '.'));
+  /** Le montant tapé, à la belge (05/12/2026, audit complet, part 3, B3 : « 1.234,56 » devenait 1,23 €) : espaces (dont
+   *  l'insécable et la fine) et « € » ôtés ; une virgule est la décimale, les points des milliers ; sans virgule, « 1.234 »
+   *  vaut 1 234 et « 1234.56 » garde son point décimal. Illisible : NaN (le formulaire dit « le montant »). */
+  const frMontant = F => {
+    let t = String(F.montant == null ? '' : F.montant).replace(/[\s\u00a0\u2009\u202f€]/g, '');
+    if (t.indexOf(',') >= 0) { if (!/^\d{1,3}(\.\d{3})*,\d*$|^\d+,\d*$/.test(t)) { return NaN; } t = t.replace(/\./g, '').replace(',', '.'); }
+    else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(t)) { t = t.replace(/\./g, ''); }
+    return /^(\d+\.?\d*|\.\d+)$/.test(t) ? parseFloat(t) : NaN;
+  };
+  /** Le compte TF Buddy du magasin est-il connecté sur cet appareil ? L'ajout et l'annulation s'écrivent avec lui seul (B5). */
+  const frCx = () => !!(window.DashTfb && window.DashTfb.etat(S.shop).connecte);
+  /** La fenêtre .confirm du design system (frais.js), plus window.confirm (05/12/2026, audit complet, part 3, D3). */
+  const frConfirmer = o => window.DashFrais && window.DashFrais.confirmer ? window.DashFrais.confirmer(o) : Promise.resolve(window.confirm(o.titre + (o.texte ? '\n' + o.texte : '')));
   /** Le jour du mois choisi (04/12/2026, gênant 6 : la date du frais, comme au panel) ; 1 sinon. Borné à la fin du mois au serveur. */
   const frJour = F => { const j = parseInt(F.jour, 10); return j >= 1 && j <= 31 ? j : 1; };
   /** Ce qui manque au formulaire, sinon '' : le libellé, le montant, le type (quand le panel en propose). */
@@ -7928,22 +7947,23 @@
           <div class="pm-f"><label>Répéter</label>${segF('repeter', [['mois', 'ce mois seulement'], ['fin', 'jusqu’en décembre'], ['annee', 'toute l’année']])}</div>
           <div class="pm-f"><label>TVA comprise dans le montant ?</label><span>${segF('tva', [[true, 'Oui'], [false, 'Non']])}${F.tva !== null ? segF('taux', TAUX.map(t => [+t, nf(+t, 0) + ' %'])) : ''}</span></div>
         </div>
-        <div class="fx-aj-pied"><span class="fx-aj-ap" id="fx-aj-ap">${esc(frApercu(F, D))}</span><button type="button" class="db-btn fx-aj-ok" data-fraj="1"${S.frEnv || manque ? ' disabled' : ''}>${S.frEnv ? 'Envoi au panel…' : esc(frBouton(F))}</button></div>
+        <div class="fx-aj-pied"><span class="fx-aj-ap" id="fx-aj-ap">${esc(frApercu(F, D))}</span><button type="button" class="db-btn fx-aj-ok" data-fraj="1"${S.frEnv || manque || !frCx() ? ' disabled' : ''}>${S.frEnv ? 'Envoi au panel…' : esc(frBouton(F))}</button></div>
+        ${frCx() ? '' : '<p class="fx-aj-cx">Ajouter un frais se fait avec le compte TF Buddy du magasin. <button type="button" class="linklike" data-frcx="1">Connecter le compte du magasin</button></p>'}
       </div>`;
-    if (S.err.frAj) { h += `<div class="db-err fx-aj-msg">Ajout : ${esc(S.err.frAj)}</div>`; }
+    if (S.err.frAj) { h += `<div class="db-err fx-aj-msg">Ajout : ${esc(S.err.frAj)}${S.frAjCx && frCx() ? ' <button type="button" class="linklike" data-frcx="1">Connecter le compte du magasin</button>' : ''}</div>`; }
     const R = S.frR && S.frR.shop === S.shop ? S.frR : null;
     if (R) {
       const ok = (R.mois || []).filter(x => x.ok), ko = (R.mois || []).filter(x => !x.ok), cree = ok.filter(x => !x.parLePanel), absents = ok.filter(x => x.vu === false);
       h += `<div class="fx-aj-res${ko.length ? ' ko' : ''}"><b>${esc(R.poste)}</b> : ${R.reporteParLePanel
         ? `créé au panel pour ${esc(frMoisLib(cree[0].mois))} ; le panel le reporte de lui-même sur les mois suivants, rien d’autre n’a été créé.`
         : (cree.length ? `créé au panel pour ${cree.length} mois (${esc(frPlage(cree[0].mois, cree[cree.length - 1].mois))}).` : 'rien n’a été créé.')}
-        ${ko.length ? `<br>Refusé par le panel pour ${esc(frMoisLib(ko[0].mois))} : ${esc(ko[0].erreur || 'sans réponse')}. Les mois suivants n’ont pas été envoyés.` : ''}
+        ${ko.length ? (ko[0].incertain ? `<br>Pas de réponse du panel pour ${esc(frMoisLib(ko[0].mois))} : issue incertaine, relisez le mois avant de recommencer. Les mois suivants n’ont pas été envoyés.` : `<br>Refusé par le panel pour ${esc(frMoisLib(ko[0].mois))} : ${esc(ko[0].erreur || 'sans réponse')}. Les mois suivants n’ont pas été envoyés.`) : ''}
         ${absents.length ? `<br><span class="wa">Pas encore visible au panel : ${absents.map(x => esc(MOIS[+x.mois.slice(5, 7) - 1])).join(', ')}.</span>` : ''}
         ${R.lot && R.annulable ? `<button type="button" class="db-btn" data-fran="${esc(R.lot)}"${S.frAnn ? ' disabled' : ''}>${S.frAnn === R.lot ? 'Annulation…' : 'Annuler cet ajout'}</button>` : ''}</div>`;
     }
     const AR = S.frAnnR && S.frAnnR.shop === S.shop ? S.frAnnR : null;
     if (AR) {
-      h += `<div class="fx-aj-res${(AR.refus || []).length || (AR.sansId || []).length ? ' ko' : ''}">Ajout annulé : ${(AR.annules || []).length} mois supprimé${(AR.annules || []).length > 1 ? 's' : ''} au panel.${(AR.refus || []).length ? ' Refusé pour ' + esc(frMoisLib(AR.refus[0].mois)) + ' : ' + esc(AR.refus[0].erreur || '') + '.' : ''}${(AR.sansId || []).length ? ' ' + AR.sansId.length + ' mois introuvable' + (AR.sansId.length > 1 ? 's' : '') + ' au panel (déjà supprimé' + (AR.sansId.length > 1 ? 's' : '') + ' ?).' : ''}</div>`;
+      h += `<div class="fx-aj-res${(AR.refus || []).length || (AR.sansId || []).length ? ' ko' : ''}">Ajout annulé : ${(AR.annules || []).length} mois supprimé${(AR.annules || []).length > 1 ? 's' : ''} au panel.${(AR.refus || []).length ? (AR.refus[0].incertain ? ' Pas de réponse pour ' + esc(frMoisLib(AR.refus[0].mois)) + ' : issue incertaine, relisez le mois.' : ' Refusé pour ' + esc(frMoisLib(AR.refus[0].mois)) + ' : ' + esc(AR.refus[0].erreur || '') + '.') : ''}${(AR.sansId || []).length ? ' ' + AR.sansId.length + ' mois introuvable' + (AR.sansId.length > 1 ? 's' : '') + ' au panel (déjà supprimé' + (AR.sansId.length > 1 ? 's' : '') + ' ?).' : ''}</div>`;
     }
     const A = (D.ajouts || []).filter(a => !R || a.lot !== R.lot);
     if (A.length) {
@@ -7959,24 +7979,37 @@
     Object.keys(S.res).forEach(c => { delete S.res[c]; }); lireAux('jourM|' + S.date, '/exploitation/jour?date=' + S.date, true);
     lireAux(cleFR(), cheminFR(), true);
   }
+  /** Un refus de l'ajout ou de l'annulation : le message ; le compte du magasin à (re)connecter ; sans réponse, relire. */
+  function frErreur(e, M) {
+    const j = e.corps || {};
+    S.err.frAj = j.error || e.message; S.frAjCx = !!(j.refus || j.magasinExpire);
+    if (j.magasinExpire && window.DashTfb && window.DashTfb.oublier) { window.DashTfb.oublier(S.shop); }
+    if (j.incertain) { frRelire(M); }
+  }
   function frEnvoyer() {
     const F = frForm(), D = S.aux[cleFR()] || {};
     if (S.frEnv || frManque(F, D)) { return; }
     const M = frMoisAjout(F);
-    if (M.length > 1 && !window.confirm(`Créer « ${F.nom.trim()} » au panel pour ${M.length} mois (${frPlage(M[0], M[M.length - 1])}) ?`)) { return; }
-    S.frEnv = true; delete S.err.frAj; S.frR = null; S.frAnnR = null; rendre();
-    ecrire('/exploitation/frais/ajout', { shop: S.shop, nom: F.nom.trim(), type: F.type || null, montant: frMontant(F), base: F.base, mois: F.mois, jour: frJour(F), repeter: F.repeter, tva: F.tva, taux: F.tva === null ? null : F.taux })
-      .then(r => { S.frR = Object.assign({ shop: S.shop }, r); if (r.crees) { S.frF = null; frRelire(M); } })
-      .catch(e => { S.err.frAj = e.message; })
-      .finally(() => { S.frEnv = false; rendre(); });
+    (M.length > 1 ? frConfirmer({ titre: `Créer « ${F.nom.trim()} » au panel pour ${M.length} mois ?`, texte: `${frPlage(M[0], M[M.length - 1])}, une ligne par mois.`, bouton: frBouton(F) }) : Promise.resolve(true)).then(oui => {
+      if (!oui || S.frEnv) { return; }
+      S.frEnv = true; delete S.err.frAj; S.frAjCx = false; S.frR = null; S.frAnnR = null; rendre();
+      // Avec le compte TF Buddy du magasin (en-tête X-TFB-Jeton), lui seul (05/12/2026, audit complet, part 3, B5).
+      ecrireTfb('/exploitation/frais/ajout', { shop: S.shop, nom: F.nom.trim(), type: F.type || null, montant: frMontant(F), base: F.base, mois: F.mois, jour: frJour(F), repeter: F.repeter, tva: F.tva, taux: F.tva === null ? null : F.taux })
+        .then(r => { S.frR = Object.assign({ shop: S.shop }, r); if (r.crees) { S.frF = null; } if (r.crees || r.incertain) { frRelire(M); } })
+        .catch(e => { frErreur(e, M); })
+        .finally(() => { S.frEnv = false; rendre(); });
+    });
   }
   function frAnnuler(lot) {
-    if (S.frAnn || !window.confirm('Supprimer au panel les lignes créées par cet ajout ?')) { return; }
-    S.frAnn = lot; delete S.err.frAj; S.frAnnR = null; rendre();
-    ecrire('/exploitation/frais/annuler', { shop: S.shop, lot: lot })
-      .then(r => { if (S.frR && S.frR.lot === lot) { S.frR = null; } S.frAnnR = Object.assign({ shop: S.shop }, r); frRelire(r.annules); })
-      .catch(e => { S.err.frAj = e.message; })
-      .finally(() => { S.frAnn = null; rendre(); });
+    if (S.frAnn) { return; }
+    frConfirmer({ titre: 'Annuler cet ajout ?', texte: 'Les lignes qu’il a créées au panel y sont supprimées.', bouton: 'Supprimer au panel', danger: true }).then(oui => {
+      if (!oui || S.frAnn) { return; }
+      S.frAnn = lot; delete S.err.frAj; S.frAjCx = false; S.frAnnR = null; rendre();
+      ecrireTfb('/exploitation/frais/annuler', { shop: S.shop, lot: lot })
+        .then(r => { if (S.frR && S.frR.lot === lot) { S.frR = null; } S.frAnnR = Object.assign({ shop: S.shop }, r); frRelire(r.annules); })
+        .catch(e => { frErreur(e, []); })
+        .finally(() => { S.frAnn = null; rendre(); });
+    });
   }
   function frBrancherAjout() {
     if (!$.querySelector('.fx-aj')) { return; }
@@ -7985,7 +8018,7 @@
     const maj = () => {
       const D = S.aux[cleFR()] || {}, ap = document.getElementById('fx-aj-ap'), b = $.querySelector('[data-fraj]');
       if (ap) { ap.textContent = frApercu(F, D); }
-      if (b && !S.frEnv) { b.disabled = !!frManque(F, D); b.textContent = frBouton(F); }
+      if (b && !S.frEnv) { b.disabled = !!frManque(F, D) || !frCx(); b.textContent = frBouton(F); }
     };
     $.querySelectorAll('[data-frin]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
       const k = el.dataset.frin;
@@ -8003,6 +8036,7 @@
     }));
     $.querySelectorAll('[data-fraj]').forEach(b => b.addEventListener('click', frEnvoyer));
     $.querySelectorAll('[data-fran]').forEach(b => b.addEventListener('click', () => frAnnuler(b.dataset.fran)));
+    $.querySelectorAll('[data-frcx]').forEach(b => b.addEventListener('click', () => { if (window.DashTfb) { window.DashTfb.ouvrir(S.shop, API, () => { delete S.err.frAj; S.frAjCx = false; rendre(); }); } }));
   }
   /* --- Le rail (15/11/2026, maquette docs/maquettes/rail-franchise, « le vrai dashboard avec un rail à côté ») ------------
    * Au bureau (1 024 px et plus), hors cadre : l'en-tête et la rangée d'onglets cèdent la place à un rail à gauche (le §8
