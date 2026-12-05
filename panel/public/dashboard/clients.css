@@ -243,6 +243,10 @@
 .pcl-dev-tete .btn svg { width: 14px; height: 14px; }
 .pcl-dev-titre { font-size: 16px; margin-bottom: 3px; }
 .pcl-vert { font-weight: 400; color: var(--green); }
+/* L'état d'une fiche, d'un bureau, d'une demande : la couleur du texte, sans badge (05/12/2026, audit complet, part 6, D3). */
+.pcl-et-ok { color: var(--green); }
+.pcl-et-att { color: var(--prize-ink); }
+.pcl-et-off { color: var(--muted); }
 .pcl-bon { display: inline-block; padding: 3px 8px; border: 1px dashed var(--accent); border-radius: 6px; color: var(--accent); font-size: 12px; letter-spacing: 0.06em; }
 .pcl-dv-statut { display: grid; gap: 6px; padding-top: 4px; }
 .pcl-dv-statut label { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ink); }
@@ -305,6 +309,15 @@
   .pcl-res-l1 > .pcl-res-c { grid-column: 1 / -1; padding: 10px 0 0; border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 700px) { .pcl-res-l2 { flex-direction: column; gap: 6px; } }
+/* Au téléphone (05/12/2026, audit complet, part 6, D7, D8) : un point de « À corriger » passe à la ligne dans la carte ;
+   les segments des filtres (Commandes, statuts hors zone) gardent chaque choix sur une ligne et défilent au besoin. */
+@media (max-width: 700px) {
+  .pcl-res-l { width: 100%; }
+  .pcl-res-b { white-space: normal; max-width: 100%; justify-content: flex-start; text-align: left; }
+  .pcl-grp { max-width: 100%; min-width: 0; }
+  .pcl-grp .seg, .pcl-hz-filtres .seg { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .pcl-grp .seg button, .pcl-hz-filtres .seg button { flex: none; white-space: nowrap; }
+}
 
 /* La tête des tableaux collée en haut quand on descend (26/11/2026, §7.13). `sticky` ne tient pas sous une boîte qui défile
  * ou qui coupe : au-dessus de 1366 px la carte et sa boîte ne coupent plus ; en dessous, la tête défile avec le tableau. Un
@@ -451,7 +464,8 @@ button.pcl-fid:hover { text-decoration: underline; text-decoration-color: var(--
 .pcl-coul button.is-on { outline: 2px solid var(--ink); outline-offset: 2px; }
 .pcl-coul button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pcl-thor { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-.pcl-thor th { padding: 4px 6px 8px 0; font-size: 11px; font-weight: 500; color: var(--muted); text-align: left; white-space: nowrap; }
+/* Deux graisses seulement, 400 et 700 : 500 et 600 retombaient sur l'une ou l'autre (05/12/2026, audit complet, part 6, D4). */
+.pcl-thor th { padding: 4px 6px 8px 0; font-size: 11px; font-weight: 400; color: var(--muted); text-align: left; white-space: nowrap; }
 .pcl-thor th:nth-child(2) { padding-right: 14px; }
 .pcl-thor td { padding: 3px 6px 3px 0; }
 .pcl-thor td:first-child { padding-right: 8px; }
@@ -460,10 +474,10 @@ button.pcl-fid:hover { text-decoration: underline; text-decoration-color: var(--
 .pcl-thor input:disabled, .pcl-thor select:disabled { background: var(--table-head); color: var(--muted); }
 .pcl-t-ferm { display: grid; grid-template-columns: 150px 150px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 .pcl-t-arrets td { font-size: 12.5px; vertical-align: top; }
-.pcl-t-arrets b { font-weight: 500; }
+.pcl-t-arrets b { font-weight: 400; }   /* D4 */
 .pcl-t-arrets .pcl-aide { display: block; }
 .pcl-t-n { width: 22px; color: var(--muted); }
-.pcl-t-ap th { padding-bottom: 6px; font-size: 11px; font-weight: 500; color: var(--muted); text-align: left; }
+.pcl-t-ap th { padding-bottom: 6px; font-size: 11px; font-weight: 400; color: var(--muted); text-align: left; }
 .pcl-t-ap td { font-size: 15px; }
 @media (max-width: 720px) { .pcl-t-ferm { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .pcl-t-ferm input[type="text"] { grid-column: 1 / -2; } }
 /* Les impayés de la fiche d'une entreprise (03/12/2026, doublon 8) : le résumé échu / à échoir, Relancer, Ouvrir dans Factures. */
@@ -482,7 +496,7 @@ button.pcl-fid:hover { text-decoration: underline; text-decoration-color: var(--
 .pcl-lr-a { display: flex; gap: 10px; flex: none; }
 .pcl-lr-a .linklike, .pcl-sous h5 .linklike, .pcl-fen-barre .linklike { color: var(--accent); text-decoration: underline; font-size: 12px; }
 .pcl-sous { margin-top: 12px; }
-.pcl-sous h5 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.pcl-sous h5 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 4px; font-size: 12px; font-weight: 400; color: var(--ink); }   /* D4 : 400, plus 600 */
 .pcl-fen-barre { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 6px; font-size: 12.5px; }
 .pcl-fen-barre .pcl-champ { flex: 1 1 220px; margin: 0; }
 .pcl-prod, .pcl-cats { max-height: 340px; overflow: auto; border: 1px solid var(--row-line); border-radius: 8px; padding: 4px 10px; }

@@ -45,9 +45,10 @@ final class PanelApi
 final class ErpApi
 {
     public static array $vus = [];
+    public static array $rep = [];   // des réponses posées (les offres, 05/12/2026, audit complet, part 6) ; 404 sinon
     public static function disponible(): bool { return true; }
-    public static function sondeGet(string $p): array { self::$vus[] = 'GET ' . $p; return ['code' => 404, 'corps' => ['description' => 'ORDER_NOT_FOUND'], 'erreur' => null]; }
-    public static function ecrire(string $m, string $p, ?array $b = null): array { self::$vus[] = $m . ' ' . $p; return ['code' => 404, 'corps' => ['description' => 'ORDER_NOT_FOUND'], 'erreur' => null]; }
+    public static function sondeGet(string $p): array { self::$vus[] = 'GET ' . $p; $r = self::$rep['GET ' . $p] ?? [404, ['description' => 'ORDER_NOT_FOUND']]; return ['code' => $r[0], 'corps' => $r[1], 'erreur' => $r[0] >= 300 ? 'HTTP ' . $r[0] : null]; }
+    public static function ecrire(string $m, string $p, ?array $b = null): array { self::$vus[] = $m . ' ' . $p; $r = self::$rep[$m . ' ' . $p] ?? [404, ['description' => 'ORDER_NOT_FOUND']]; return ['code' => $r[0], 'corps' => $r[1], 'erreur' => $r[0] >= 300 ? 'HTTP ' . $r[0] : null]; }
 }
 $GLOBALS['corpsTest'] = [];
 function setting(string $k, mixed $d = null): mixed { return $d; }
@@ -72,7 +73,7 @@ function leve(callable $f): bool { try { $f(); return false; } catch (InvalidArg
 function jeton(int $shop): string { return 'eyJhbGciOiJIUzI1NiJ9.' . rtrim(strtr(base64_encode(json_encode(['exp' => time() + 3600, 'shop' => $shop, 'sub' => 7])), '+/', '-_'), '=') . '.c2lnbmF0dXJlLWJhbmM'; }
 function remettre(?int $shopJeton = 3): void
 {
-    PanelApi::$rep = []; PanelApi::$repMagasin = []; PanelApi::$vus = []; PanelApi::$corps = []; PanelApi::$delais = []; PanelApi::$jetonImpose = null; ErpApi::$vus = [];
+    PanelApi::$rep = []; PanelApi::$repMagasin = []; PanelApi::$vus = []; PanelApi::$corps = []; PanelApi::$delais = []; PanelApi::$jetonImpose = null; ErpApi::$vus = []; ErpApi::$rep = [];
     $GLOBALS['pclGarde'] = []; $GLOBALS['journal'] = []; $_GET = [];
     if ($shopJeton === null) { unset($_SERVER['HTTP_X_TFB_JETON']); } else { $_SERVER['HTTP_X_TFB_JETON'] = jeton($shopJeton); }
     http_response_code(200);
@@ -288,8 +289,8 @@ verifie('les remises : € par pièce (type 2) et % (type 1), le total de la lig
 $p0 = $c['products'][0] ?? []; $p1 = $c['products'][1] ?? [];
 verifie('35 × 5,50 € à 5 % : − 9,80 €, ligne 182,70 € (35 × 5,22 €, le PDF de l’offre n° 212)', $e === null && $p0['discount_amount'] === 9.8 && $p0['final_total_price'] === 182.7 && $p0['discount_value'] === 5.0 && $p0['id_discount_type'] === 1, json_encode($c['products'] ?? $e));
 verifie('266 × 1,70 € à 5 % : − 23,94 € (offre n° 31), ligne 428,26 €', $e === null && $p1['discount_amount'] === 23.94 && $p1['final_total_price'] === 428.26, json_encode($c['products'] ?? $e));
-[$c, $e] = ocCorps(3, ['lignes' => [['idProduit' => 12, 'nom' => 'A', 'qte' => 7, 'pu' => 2, 'remiseValeur' => 0.15, 'remiseType' => 2], ['idProduit' => 15, 'nom' => 'B', 'qte' => 3, 'pu' => 2, 'remiseValeur' => 150, 'remiseType' => 1], ['idProduit' => 16, 'nom' => 'C', 'qte' => 4, 'pu' => 5, 'remiseValeur' => null, 'remiseMontant' => 1.5]]], false);
-verifie('€ par pièce : 7 × 0,15 € = 1,05 € ; jamais plus que la ligne (150 % → 0) ; une remise sans valeur garde son montant', $e === null
+[$c, $e] = ocCorps(3, ['lignes' => [['idProduit' => 12, 'nom' => 'A', 'qte' => 7, 'pu' => 2, 'remiseValeur' => 0.15, 'remiseType' => 2], ['idProduit' => 15, 'nom' => 'B', 'qte' => 3, 'pu' => 2, 'remiseValeur' => 100, 'remiseType' => 1], ['idProduit' => 16, 'nom' => 'C', 'qte' => 4, 'pu' => 5, 'remiseValeur' => null, 'remiseMontant' => 1.5]]], false);
+verifie('€ par pièce : 7 × 0,15 € = 1,05 € ; jamais plus que la ligne (100 % → 0) ; une remise sans valeur garde son montant', $e === null
     && $c['products'][0]['discount_amount'] === 1.05 && $c['products'][0]['final_total_price'] === 12.95
     && $c['products'][1]['discount_amount'] === 6.0 && $c['products'][1]['final_total_price'] === 0.0
     && $c['products'][2]['discount_amount'] === 1.5 && $c['products'][2]['final_total_price'] === 18.5 && !isset($c['products'][2]['discount_value']), json_encode($c['products'] ?? $e));
@@ -356,6 +357,86 @@ verifie('relue : type 0 de TF Buddy = € par pièce (2), 1 = %, absent = rien',
 $l0 = $n['lignes'][0];
 [$c, $e] = ocCorps(3, ['lignes' => [$l0]], false);
 verifie('réenregistrée : 50 × 0,50 € = 25 € (avant : 0,5 % → 0,63 €)', $e === null && $c['products'][0]['discount_amount'] === 25.0 && $c['products'][0]['id_discount_type'] === 2, json_encode($c['products'] ?? $e));
+
+echo "Audit complet du 05/12/2026, part 6 : passer en entreprise, les offres\n";
+// B1 : le différé et la remise d'un particulier qui passe en entreprise, par la route du panel, avec le compte du magasin seul.
+$part = [200, ['client' => ['id' => 21, 'id_main_shop' => 3, 'is_b2b' => 0, 'name' => 'Isabelle', 'surname' => 'Bertrand', 'personal_discount_percent' => 0, 'can_deferral' => 0], 'profile' => null]];
+$conv = ['tax_number' => 'BE 0123.456.789', 'company_name' => 'Bertrand Traiteur SRL'];
+remettre();
+PanelApi::$rep['GET /shops/3/clients/21'] = $part;
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'entreprise', 'id' => 21, 'champs' => $conv + ['differe' => true, 'remise' => '120']];
+$r = wr_clients_client();
+verifie('B1 : une remise de 120 % est refusée (422), plus ramenée à 100 ; rien n’est envoyé', http_response_code() === 422 && str_contains($r['error'] ?? '', '0 à 100') && PanelApi::$corps === [] && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));
+remettre();
+PanelApi::$rep['GET /shops/3/clients/21'] = $part;
+PanelApi::$repMagasin['PATCH /clients/21'] = [200, ['success' => true]];
+PanelApi::$repMagasin['PATCH /panel/shops/3/b2b/clients/21'] = [200, ['success' => true]];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'entreprise', 'id' => 21, 'champs' => $conv + ['differe' => true, 'delai' => '30', 'remise' => '5']];
+$r = wr_clients_client();
+$c = PanelApi::$corps['magasin PATCH /clients/21'] ?? [];
+verifie('B1 : la fiche passe en entreprise, puis différé et remise par /panel/shops/3/b2b/clients/21, le compte du magasin ; ni délai ni conditions sur /clients/21', ($r['ok'] ?? false)
+    && $c['is_b2b'] === 1 && !array_key_exists('can_deferral', $c) && !array_key_exists('payment_terms', $c) && !array_key_exists('personal_discount_percent', $c)
+    && (PanelApi::$corps['magasin PATCH /panel/shops/3/b2b/clients/21'] ?? null) === ['can_deferral' => 1, 'personal_discount_percent' => 5.0] && ErpApi::$vus === [], json_encode([$r, PanelApi::$corps]));
+remettre(null);
+PanelApi::$rep['GET /shops/3/clients/21'] = $part;
+PanelApi::$rep['PATCH /clients/21'] = [200, ['success' => true]];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'entreprise', 'id' => 21, 'champs' => $conv + ['differe' => true, 'remise' => '0']];
+$r = wr_clients_client();
+verifie('B1 : le différé sans le compte du magasin, refusé avant toute écriture (le consultant n’essaie pas)', http_response_code() === 403 && PanelApi::$corps === [] && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));
+remettre(null);
+PanelApi::$rep['GET /shops/3/clients/21'] = $part;
+PanelApi::$rep['PATCH /clients/21'] = [200, ['success' => true]];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'entreprise', 'id' => 21, 'champs' => $conv + ['differe' => false, 'remise' => '0']];
+$r = wr_clients_client();
+verifie('B1 : sans condition changée, le passage seul part comme avant (un PATCH)', ($r['ok'] ?? false) && array_keys(PanelApi::$corps) === ['PATCH /clients/21'] && PanelApi::$corps['PATCH /clients/21']['is_b2b'] === 1, json_encode([$r, PanelApi::$corps]));
+remettre();
+PanelApi::$rep['GET /shops/3/clients/21'] = $part;
+PanelApi::$repMagasin['PATCH /clients/21'] = [200, ['success' => true]];
+PanelApi::$repMagasin['PATCH /panel/shops/3/b2b/clients/21'] = [0, null];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'entreprise', 'id' => 21, 'champs' => $conv + ['differe' => true]];
+$r = wr_clients_client();
+verifie('B1 : la route du panel sans réponse : 504 incertain, jamais rejouée, le passage dit fait', http_response_code() === 504 && !empty($r['incertain']) && str_contains($r['error'] ?? '', 'passée en entreprise')
+    && count(array_filter(PanelApi::$vus, fn ($v) => str_contains($v, 'PATCH /panel/'))) === 1 && ErpApi::$vus === [], json_encode([$r, PanelApi::$vus]));
+
+// B9 : une offre inconnue de TF Buddy.
+remettre();
+verifie('B9 : une offre que TF Buddy ne connaît pas : 404 « n’existe plus », plus 502', ocMienne(3, 999) === [null, 404, 'cette offre n’existe plus dans TF Buddy']);
+// B6, B7 : une offre de ce magasin, avec un client.
+$offre = [200, ['id' => 412, 'id_shop' => 3, 'name' => 'Séminaire fictif', 'id_client' => 801, 'client' => ['id' => 801, 'is_b2b' => 1, 'company_name' => 'Exemple SRL'], 'status' => 0, 'active' => 1,
+    'products' => [['id_product' => 12, 'product_name' => 'Sandwich', 'quantity' => 10, 'unit_price' => 4.5, 'id_discount_type' => 1, 'discount_value' => 0, 'discount_amount' => 0, 'final_total_price' => 45]]]];
+remettre();
+ErpApi::$rep['GET /offers/412?include=products,client'] = $offre;
+ErpApi::$rep['PATCH /offers/412'] = [200, ['success' => true]];
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'modifier', 'id' => 412, 'offre' => ['nom' => 'Séminaire fictif', 'clientId' => null]];
+$r = wr_offres_client();
+verifie('B6 : le client d’une offre ne se retire pas (422 dit), rien n’est envoyé', http_response_code() === 422 && str_contains($r['error'] ?? '', 'ne se retire pas') && !in_array('PATCH /offers/412', ErpApi::$vus, true), json_encode([$r, ErpApi::$vus]));
+remettre();
+ErpApi::$rep['GET /offers/412?include=products,client'] = $offre;
+$GLOBALS['corpsTest'] = ['shop' => 3, 'action' => 'convertir', 'id' => 412, 'retrait' => '2026-12-12T10:00', 'employe' => 57];
+$r = wr_offres_client();
+verifie('B7 : la liste des employés ne se lit pas : 503, la conversion ne part pas', http_response_code() === 503 && str_contains($r['error'] ?? '', 'employés') && !in_array('POST /offers/412/convert-to-order', ErpApi::$vus, true), json_encode([$r, ErpApi::$vus]));
+// B8 : une remise hors limites.
+$ligneR = static fn ($v, $t) => ['lignes' => [['idProduit' => 12, 'nom' => 'Sandwich', 'qte' => 3, 'pu' => 5, 'remiseValeur' => $v, 'remiseType' => $t]]];
+verifie('B8 : 150 %, une remise négative, 6 € sur une pièce de 5 € : refusés ; 100 % et 5 € passent', ocCorps(3, $ligneR(150, 1), false)[1] === 'la remise de « Sandwich » : de 0 à 100 %'
+    && ocCorps(3, $ligneR(-1, 1), false)[1] !== null && ocCorps(3, $ligneR(6, 2), false)[1] === 'la remise de « Sandwich » : de 0 € au prix d’une pièce'
+    && ocCorps(3, $ligneR(100, 1), false)[1] === null && ocCorps(3, $ligneR(5, 2), false)[1] === null);
+
+echo "Les écrans Clients, Bureaux, Offres, le questionnaire (lecture du code, 05/12/2026, audit complet, part 6)\n";
+$cj = (string) file_get_contents(__DIR__ . '/../public/dashboard/clients.js');
+$oj = (string) file_get_contents(__DIR__ . '/../public/dashboard/offres.js');
+$oc = (string) file_get_contents(__DIR__ . '/../public/dashboard/offres.css');
+$cc = (string) file_get_contents(__DIR__ . '/../public/dashboard/clients.css');
+$bj = (string) file_get_contents(__DIR__ . '/../public/bureau/bureau.js');
+$bc = (string) file_get_contents(__DIR__ . '/../public/bureau/bureau.css');
+verifie('B1 : « Passer en entreprise » n’a plus de délai de paiement', !str_contains($cj, "champ('delai', 'Délai de paiement (jours)'"));
+verifie('B2 : valider une demande lit les champs avant le rendu', (bool) preg_match('/const corpsV = \{ id: B\.devSel, nom: v2\(.#pcl-dv-nom.\)[^\n]*\n\s*B\.devF = corpsV; B\.devBusy = true; B\.devMsg = null; rendre\(\);\n\s*envoyer\(.\/dashboard\/bureaux-dev\/valider., corpsV\)/', $cj));
+verifie('B5 : la liste des entreprises dit le compte qui l’a lue', str_contains($cj, "consultant: 'consultant', admin: 'admin' }[d.compte]"));
+verifie('A1, A2 : valider et « Créer le bureau » demandent le compte du magasin connecté', str_contains($cj, 'const connecte = tfbEtat().connecte;') && str_contains($cj, 'const peut = tfbEtat().connecte, creer'));
+verifie('D3 : plus de chip ni de tag-warn dans Clients et Bureaux', !preg_match('/\bchip chip--|tag-warn|class="chip"/', $cj) && str_contains($cc, '.pcl-et-ok {'));
+verifie('D4 : ni 500 ni 600 dans clients.css', !preg_match('/font-weight:\s*[56]00/', $cc));
+verifie('D1 : l’état d’une offre sans fond teinté', !preg_match('/\.of-etat[^{]*\{[^}]*background/', $oc));
+verifie('B6, B8 : le client retiré et la remise hors limites sont refusés à l’écran', str_contains($oj, 'f.clientDepart && !f.client') && str_contains($oj, 'function remiseHors(l)'));
+verifie('A4, D6 : les choix du questionnaire disent leur état ; plus de pilule', substr_count($bj, 'aria-pressed="${') === 5 && !str_contains($bc, '.puces button { padding: 8px 12px; border-radius: 999px'));
 
 echo "\n" . ($ko === 0 ? "OK — $ok vérifications" : "ÉCHEC — $ko sur " . ($ok + $ko)) . "\n";
 exit($ko === 0 ? 0 : 1);

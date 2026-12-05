@@ -1279,11 +1279,32 @@ function wr_clients_client(): array
             // Dans le même PATCH (04/12/2026, audit B 18) : l'identifiant Peppol (contrôlé), le téléphone, l'e-mail, la note.
             $corps = ['is_b2b' => 1, 'name' => null, 'surname' => null, 'tax_number' => $tva, 'company_name' => $soc]
                 + array_filter(pclCoordonnees($ch, ['street', 'street_number', 'city', 'zip', 'email', 'phone', 'comment', 'peppol_identifier']), static fn ($v) => $v !== null);
-            if (isset($ch['differe'])) { $corps['can_deferral'] = !empty($ch['differe']) ? 1 : 0; }
-            if (isset($ch['delai']) && pclNombre($ch['delai']) !== null) { $corps['payment_terms'] = (int) $ch['delai']; }
-            if (isset($ch['remise']) && pclNombre($ch['remise']) !== null) { $corps['personal_discount_percent'] = max(0.0, min(100.0, (float) $ch['remise'])); }
-            $r = pclTf('PATCH', '/clients/' . $id, $corps);
-            if ($r['code'] < 200 || $r['code'] >= 300) { return pclEchec($r, 'le passage en entreprise'); }
+            // (05/12/2026, audit complet, part 6, B1) Le différé et la remise ne partent plus dans ce PATCH (il « rejette les
+            // champs commerciaux du magasin ») : comme « Modifier », par PATCH /panel/shops/{s}/b2b/clients/{id}, avec le
+            // compte du magasin seul, et seulement ce qui change. Une remise hors 0-100 est refusée (422), plus ramenée à 100.
+            // Le délai ne s'écrit plus d'ici (décision 07) : il se choisit à chaque facture différée.
+            $cond = pclConditions(array_intersect_key($ch, array_flip(['differe', 'remise'])), true);
+            $avant = ['can_deferral' => !empty($f['client']['can_deferral']) ? 1 : 0, 'personal_discount_percent' => round((float) ($f['client']['personal_discount_percent'] ?? 0), 2)];
+            $panel = array_filter($cond, static fn ($v, $k) => $v != ($avant[$k] ?? null), ARRAY_FILTER_USE_BOTH);
+            $quoiP = 'le paiement différé et la remise d’une entreprise';
+            if ($panel) {
+                if (($x = tfaBonMagasin($shop, $quoiP)) !== null) { return $x; }   // avant toute écriture
+                [$r, $refus] = pclEcrireMagasin($shop, 'PATCH', '/clients/' . $id, $corps, 'le passage en entreprise');
+                if ($refus !== null) { return $refus; }
+                [$ok, $r2] = tfaEcrireMagasin('PATCH', '/panel/shops/' . $shop . '/b2b/clients/' . $id, $panel);
+                if (!$ok) {
+                    $deja = ' La fiche est passée en entreprise : le différé et la remise restent à enregistrer (Modifier).';
+                    pclOublier($shop);
+                    if (!empty($r2['incertain'])) { http_response_code(504); return ['ok' => false, 'incertain' => true, 'error' => PCL_INCERTAIN . $deja]; }
+                    $e = tfaEchecMagasin($r2, $quoiP);
+                    if (isset($e['error'])) { $e['error'] .= $deja; }
+                    return $e;
+                }
+            } else {
+                $r = pclTf('PATCH', '/clients/' . $id, $corps);
+                if ($r['code'] === 0 && !empty($r['incertain'])) { http_response_code(504); return ['error' => PCL_INCERTAIN, 'incertain' => true]; }
+                if ($r['code'] < 200 || $r['code'] >= 300) { return pclEchec($r, 'le passage en entreprise'); }
+            }
         } elseif ($action === 'supprimer') {
             if ((int) ($f['client']['id_main_shop'] ?? 0) !== $shop) { http_response_code(409); return ['error' => 'ce client a été créé par un autre magasin : il ne s’efface pas d’ici']; }
             $r = pclTf('DELETE', '/clients/' . $id);

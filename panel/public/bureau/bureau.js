@@ -67,13 +67,15 @@
   };
   const sur = `<div class="sur">${CADENAS}<span>Aucun mot de passe ici : notre webshop vous envoie un e-mail pour choisir le vôtre. Vos données servent à livrer votre bureau, jamais revendues.</span></div>`;
 
+  // Les boutons de choix disent leur état aux lecteurs d'écran (aria-pressed), pas seulement par la classe « on »
+  // (05/12/2026, audit complet, part 6, A4).
   function corpsEtape() {
     const aide = t => `<p class="aide">${t}</p>`;
     if (etape === 0) {
       return `<h2>Vous</h2>${aide('Vous êtes le contact du bureau : le magasin vous appelle pour la première livraison.')}
         <div class="g">${champ('prenom', 'Prénom', { req: true, ac: 'given-name' })}${champ('nom', 'Nom', { req: true, ac: 'family-name' })}
         ${champ('fonction', 'Fonction', { ph: 'Office manager, assistante de direction…', ac: 'organization-title' })}${champ('tel', 'Téléphone', { req: true, type: 'tel', ac: 'tel', ph: '+32 470 12 34 56', aide: err.tel ? 'Un numéro d’au moins 8 chiffres.' : '' })}</div>
-        <div class="ch c6"><span>Langue</span></div><div class="seg">${[['fr', 'Français'], ['nl', 'Nederlands'], ['en', 'English']].map(([v, t]) => `<button type="button" data-langue="${v}" class="${f.langue === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+        <div class="ch c6"><span>Langue</span></div><div class="seg">${[['fr', 'Français'], ['nl', 'Nederlands'], ['en', 'English']].map(([v, t]) => `<button type="button" data-langue="${v}" class="${f.langue === v ? 'on' : ''}" aria-pressed="${f.langue === v}">${t}</button>`).join('')}</div>`;
     }
     if (etape === 1) {
       return `<h2>Votre compte webshop</h2>${aide('Avec lui, vous et vos collègues commandez au nom du bureau. Vous avez déjà un compte chez nous ? Donnez le même e-mail : nous vous relions.')}
@@ -93,7 +95,7 @@
         <div class="g">${champ('factRue', 'Rue', { req: true })}${champ('factNum', 'Numéro', { c: 'c1' })}${champ('factCp', 'Code postal', { req: true, c: 'c1', im: 'numeric' })}${champ('factBoite', 'Boîte', { c: 'c1' })}
           ${champ('factVille', 'Localité', { req: true })}${champ('bonCommande', 'Bon de commande', { ph: 'si votre comptabilité en demande un' })}</div>
         <h3>Qui paie les commandes ?</h3>
-        <div class="choix deux">${[['company', 'La société', 'Une facture au nom de ' + (f.societe || 'la société')], ['person', 'Chacun paie', 'Chaque collègue paie en ligne sa commande']].map(([v, t, s]) => `<button type="button" data-paiement="${v}" class="${f.paiement === v ? 'on' : ''}">${t}<small>${esc(s)}</small></button>`).join('')}</div>
+        <div class="choix deux">${[['company', 'La société', 'Une facture au nom de ' + (f.societe || 'la société')], ['person', 'Chacun paie', 'Chaque collègue paie en ligne sa commande']].map(([v, t, s]) => `<button type="button" data-paiement="${v}" class="${f.paiement === v ? 'on' : ''}" aria-pressed="${f.paiement === v}">${t}<small>${esc(s)}</small></button>`).join('')}</div>
         <h3>Votre logo <span>· facultatif</span></h3>
         <div class="logo-z">${f.logo ? `<img src="${esc(f.logo)}" alt="Logo">` : '<i></i>'}<span>${f.logo ? 'Votre logo' : 'Il s’affiche sur le webshop de vos collègues.'}<br><span style="color:var(--faint)">PNG, JPG ou WebP.</span></span>
           <label class="btn btn--sm">${f.logo ? 'Changer' : 'Ajouter'}<input type="file" accept="image/png,image/jpeg,image/webp" data-logo></label>${f.logo ? '<button type="button" class="btn btn--sm btn--ghost" data-act="sans-logo">Retirer</button>' : ''}</div>`;
@@ -105,14 +107,14 @@
           ${champ('batiment', 'Bâtiment', { c: 'c2' })}${champ('etage', 'Étage', { c: 'c2' })}${champ('personnes', 'Personnes sur place', { c: 'c2', type: 'number', im: 'numeric' })}
           ${champ('remarque', 'Consignes d’accès', { c: 'c6', zone: true, ph: 'Accueil, code du portail, parking…' })}</div>
         <h3>Les jours de livraison <em style="font-style:normal;color:var(--accent)">*</em></h3>
-        <div class="jours${err.jours ? ' err' : ''}">${JOURS.map(([n, t]) => `<button type="button" data-jour="${n}" class="${f.jours.includes(n) ? 'on' : ''}">${t}</button>`).join('')}</div>
+        <div class="jours${err.jours ? ' err' : ''}">${JOURS.map(([n, t]) => `<button type="button" data-jour="${n}" class="${f.jours.includes(n) ? 'on' : ''}" aria-pressed="${f.jours.includes(n)}">${t}</button>`).join('')}</div>
         <div class="g">${champ('de', 'Livré entre', { req: true, c: 'c3', type: 'time' })}${champ('a', 'et', { req: true, c: 'c3', type: 'time', aide: err.a && f.de && f.a ? 'Après l’heure de début.' : '' })}</div>
         <h3>À la livraison</h3>
-        <div class="choix">${[['qr', 'Scan du QR code', 'À l’accueil, en dix secondes'], ['signature', 'Signature', 'Sur le téléphone du livreur'], ['dropoff', 'Dépôt', 'Sans contact, photo à l’appui']].map(([v, t, s]) => `<button type="button" data-remise="${v}" class="${f.remise === v ? 'on' : ''}">${t}<small>${s}</small></button>`).join('')}</div>`;
+        <div class="choix">${[['qr', 'Scan du QR code', 'À l’accueil, en dix secondes'], ['signature', 'Signature', 'Sur le téléphone du livreur'], ['dropoff', 'Dépôt', 'Sans contact, photo à l’appui']].map(([v, t, s]) => `<button type="button" data-remise="${v}" class="${f.remise === v ? 'on' : ''}" aria-pressed="${f.remise === v}">${t}<small>${s}</small></button>`).join('')}</div>`;
     }
     if (etape === 4) {
       return `<h2>Votre équipe</h2>${aide('Facultatif, mais utile : vos services, et les collègues qui commanderont. Ils reçoivent leur invitation au webshop quand le magasin valide le bureau.')}
-        <h3>Les services</h3><div class="puces">${SERVICES.concat(f.services.filter(s => !SERVICES.includes(s))).map(s => `<button type="button" data-service="${esc(s)}" class="${f.services.includes(s) ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>
+        <h3>Les services</h3><div class="puces">${SERVICES.concat(f.services.filter(s => !SERVICES.includes(s))).map(s => `<button type="button" data-service="${esc(s)}" class="${f.services.includes(s) ? 'on' : ''}" aria-pressed="${f.services.includes(s)}">${esc(s)}</button>`).join('')}</div>
         <h3>Les collègues à inviter <span>· ${f.collegues.length} sur 30</span></h3>
         <div class="coll">${f.collegues.map((c, i) => `<div><span>${esc(c.nom || c.email)}</span><small>${esc(c.email)}</small><button type="button" data-retirer="${i}">Retirer</button></div>`).join('')}</div>
         <div class="g"><label class="ch c2"><span>Nom</span><input data-ajout="nom" value="${esc(ajout.nom)}" placeholder="Prénom Nom"></label><label class="ch c3"><span>E-mail</span><input data-ajout="email" type="email" value="${esc(ajout.email)}" placeholder="collegue@societe.be"></label>

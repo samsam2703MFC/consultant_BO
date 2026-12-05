@@ -131,8 +131,9 @@
     const arrets = new Set(); act.forEach(t => t.sites.forEach(s => arrets.add(s)));
     const affect = new Set(D.affectations.filter(a => a.tournee > 0).map(a => a.commande));
     const total = new Set(D.commandes.map(c => c.id).concat(Array.from(affect))).size, sans = D.commandes.filter(c => !affect.has(c.id)).length;
-    const cmd = !total ? 'aucune commande à livrer' : `<b>${nf(total)} ${pl(total, 'commande', 'commandes')}</b> à livrer, ` + (sans ? `<span class="ml-ko">${nf(sans)} sans tournée</span> <button type="button" class="linklike" data-act="aller-commandes">les placer : Commandes</button>` : pl(total, 'affectée', 'toutes affectées'));
-    const res = `<div class="ml-res"><b>${nf(act.length)} ${pl(act.length, 'tournée active', 'tournées actives')}</b> · ${nf(arrets.size)} ${pl(arrets.size, 'arrêt', 'arrêts')} · ${leJour()} : ${cmd}</div>`;
+    const cmd = !total ? 'aucune commande à livrer' : `${nf(total)} ${pl(total, 'commande', 'commandes')} à livrer, ` + (sans ? `<span class="ml-ko">${nf(sans)} sans tournée</span> <button type="button" class="linklike" data-act="aller-commandes">les placer : Commandes</button>` : pl(total, 'affectée', 'toutes affectées'));
+    // Les résumés en texte courant, sans <b> (05/12/2026, audit complet, part 6, D5) : le poids ne marque pas une valeur.
+    const res = `<div class="ml-res">${nf(act.length)} ${pl(act.length, 'tournée active', 'tournées actives')} · ${nf(arrets.size)} ${pl(arrets.size, 'arrêt', 'arrêts')} · ${leJour()} : ${cmd}</div>`;
     const ligne = t => {
       const hj = horaireDuJour(t), h0 = hj || t.horaires[0] || null;
       const creneau = !t.horaires.length ? (D.hub.ok && t.actif ? '<span class="ml-ko">horaires à donner</span>' : '<span class="ml-faible">—</span>')
@@ -401,7 +402,7 @@
   /* ── Sites de livraison ─────────────────────────────────────────────────────────────────────────────────────── */
   function pageSites() {
     const D = st.D, S = D.sites, K = sitesSansTournee().length;
-    const res = `<div class="ml-res"><b>${nf(S.length)} ${pl(S.length, 'site', 'sites')}</b>${K ? ` · <span class="ml-ko">${nf(K)} sans tournée active</span> : ${pl(K, 'ses bureaux ne sont pas livrés', 'leurs bureaux ne sont pas livrés')}` : S.length ? ' · chacun a sa tournée active' : ''}</div>`;
+    const res = `<div class="ml-res">${nf(S.length)} ${pl(S.length, 'site', 'sites')}${K ? ` · <span class="ml-ko">${nf(K)} sans tournée active</span> : ${pl(K, 'ses bureaux ne sont pas livrés', 'leurs bureaux ne sont pas livrés')}` : S.length ? ' · chacun a sa tournée active' : ''}</div>`;
     const opts = st.D.tournees.map(t => [t.id, t.nom + (t.actif ? '' : ' (inactive)')]);
     const ligne = s => {
       const L = tourneesDuSite(s.id), t = L.find(x => x.actif) || L[0] || null, ko = !t || !t.actif;
@@ -540,7 +541,7 @@
   function pageBureaux() {
     const D = st.D, B = D.bureaux;
     const sansSite = B.filter(b => !b.site).length, sansT = B.filter(b => b.site && !st.D.tournees.some(t => t.actif && t.sites.includes(b.site))).length;
-    const res = `<div class="ml-res"><b>${nf(B.length)} ${pl(B.length, 'bureau', 'bureaux')}</b>${sansSite ? ` · <span class="ml-ko">${nf(sansSite)} sans site</span>` : ''}${sansT ? ` · <span class="ml-ko">${nf(sansT)} dont le site n’a pas de tournée</span>` : ''}${B.length && !sansSite && !sansT ? ' · chacun a son site et sa tournée' : ''}</div>`;
+    const res = `<div class="ml-res">${nf(B.length)} ${pl(B.length, 'bureau', 'bureaux')}${sansSite ? ` · <span class="ml-ko">${nf(sansSite)} sans site</span>` : ''}${sansT ? ` · <span class="ml-ko">${nf(sansT)} dont le site n’a pas de tournée</span>` : ''}${B.length && !sansSite && !sansT ? ' · chacun a son site et sa tournée' : ''}</div>`;
     const opts = D.sites.map(s => [s.id, s.nom + (s.ville ? ' · ' + s.ville : '')]);
     const ligne = b => {
       const t = b.site ? tourneeDuSite(b.site) : null;
@@ -571,7 +572,7 @@
     if (!D.hub.ok) { return noteHub() + '<section class="card"><div class="lv-vide">Les personnes des bureaux se lisent dans le centre de livraison de TF Buddy : il ne répond pas pour ce magasin.</div></section>'; }
     const M = D.membres, L = membresVisibles(), nb = new Set(); M.forEach(x => x.bureaux.forEach(y => nb.add(y.bureau)));
     const sansLiv = M.filter(x => x.bureaux.length && !x.livre).length;
-    const res = `<div class="ml-res"><b>${nf(M.length)} ${pl(M.length, 'personne', 'personnes')}</b> dans ${nf(nb.size)} ${pl(nb.size, 'bureau', 'bureaux')}${sansLiv ? ' · ' + nf(sansLiv) + ' sans livraison au bureau' : ''}</div>`;
+    const res = `<div class="ml-res">${nf(M.length)} ${pl(M.length, 'personne', 'personnes')} dans ${nf(nb.size)} ${pl(nb.size, 'bureau', 'bureaux')}${sansLiv ? ' · ' + nf(sansLiv) + ' sans livraison au bureau' : ''}</div>`;
     const fbOpts = [['', 'Tous les bureaux']].concat(D.bureaux.map(b => [b.id, b.nom]));
     const base = membresVisibles(true);
     const fxOpts = [['', 'Toutes les personnes']].concat(FX.map(([k, l, f]) => [k, l + ' · ' + nf(base.filter(f).length)]));
@@ -671,7 +672,9 @@
   }
 
   /* ── Les fenêtres ───────────────────────────────────────────────────────────────────────────────────────────── */
-  const ouvrir = (type, f, plus) => { st.mo = Object.assign({ type, f: Object.assign({}, f || {}), err: null, busy: false }, plus || {}); st.geo = {}; st.cps = null; rendre(); };
+  // Le message de la page s'efface à l'ouverture d'une fenêtre (05/12/2026, audit complet, part 6, A6) : un succès d'avant
+  // ne reste pas affiché sous une fenêtre en erreur.
+  const ouvrir = (type, f, plus) => { st.mo = Object.assign({ type, f: Object.assign({}, f || {}), err: null, busy: false }, plus || {}); st.geo = {}; st.cps = null; st.msg = null; rendre(); };
   function fenetre(titre, corps, pied, large) {
     const m = st.mo;
     return `<div class="confirm lv-fen" data-act="fermer-fond"><div class="confirm__box card${large ? ' lv-fen-l' : ''}" role="dialog" aria-modal="true" aria-label="${esc(titre)}">
@@ -831,7 +834,9 @@
     const t = ev.target;
     if (t.closest('.pcl')) { return; }
     if (t.id === 'lv-date' && ev.type === 'change') { if (/^\d{4}-\d{2}-\d{2}$/.test(t.value)) { st.date = t.value; st.sel = null; charger(); } return; }
-    if (t.id === 'lv-q') { st.q = t.value; st.lim = PAS; rendre(); return; }
+    // Sur la frappe seulement (05/12/2026, audit complet, part 6, B3) : le « change » de la sortie du champ redessinait la
+    // vue et perdait le focus ; comme la recherche des demandes hors zone (clients.js).
+    if (t.id === 'lv-q') { if (ev.type === 'input') { st.q = t.value; st.lim = PAS; rendre(); } return; }
     if (t.id === 'lv-fb' && ev.type === 'change') { st.fb = t.value; st.fd = ''; st.lim = PAS; rendre(); return; }
     if ((t.id === 'lv-fd' || t.id === 'lv-ft' || t.id === 'lv-fx') && ev.type === 'change') { st[t.id.slice(3)] = t.value; st.lim = PAS; rendre(); return; }
     if ((t.id === 'lv-a-site' || t.id === 'lv-a-pos') && ev.type === 'change') { st.ajout[t.id === 'lv-a-site' ? 'site' : 'pos'] = t.value; rendre(); return; }
@@ -853,7 +858,9 @@
     m.f[k] = val;
     if ((m.type === 'site' || m.type === 'site-ass') && k === 'adresse' && ev.type === 'input') { geoChercher(val); }
     if (m.type === 'tournee' && k === 'postcodes' && ev.type === 'input') { cpsChercher(val); }
-    if (m.type === 'membre' && (k === 'tax_number' || k === 'b2b')) { if (k === 'tax_number') { m.vies = null; } const el = st.el.querySelector('#lv-vies'); if (el) { el.innerHTML = viesBloc(m); } }
+    // Le bloc VIES suit la frappe, pas la sortie du champ (05/12/2026, audit complet, part 6, B4) : le « change » du départ
+    // remplaçait « Vérifier la TVA » sous le pointeur, et le premier clic se perdait.
+    if (m.type === 'membre' && ((k === 'tax_number' && ev.type === 'input') || k === 'b2b')) { if (k === 'tax_number') { m.vies = null; } const el = st.el.querySelector('#lv-vies'); if (el) { el.innerHTML = viesBloc(m); } }
     if (m.type === 'site-ass' && k === 'tournee' && ev.type === 'change') { m.ok = null; m.err = null; rendre(); }
     if ((m.type === 'membre' && k === 'ajBureau') || (m.type === 'membre-ajout' && k === 'bureau')) { if (ev.type === 'change') { if (k === 'ajBureau') { m.f.ajDep = ''; } else { m.f.dep = ''; } rendre(); } }
     if ((m.type === 'membre-ajout' || m.type === 'site') && k === 'q' && ev.type === 'input') { rendre(); }
@@ -862,6 +869,8 @@
   // ils ont leur Échap ; ni l'assistant « Nouveau site » passé sa première étape : la croix le ferme).
   document.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape' || !st.el || !document.body.contains(st.el) || document.querySelector('.pcl .confirm, .pcl .pcl-tir-t')) { return; }
+    // L'aperçu d'un document (doc.js) a son Échap : il se ferme seul, le tiroir reste (05/12/2026, audit complet, part 6, B12).
+    if (document.getElementById('db-doc')) { return; }
     if (st.mo && st.mo.type === 'site-ass' && st.mo.etape > 0) { return; }
     if (st.mo) { if (!st.mo.busy) { st.mo = null; rendre(); } } else if (st.sel) { st.sel = null; rendre(); }
   }, true);
