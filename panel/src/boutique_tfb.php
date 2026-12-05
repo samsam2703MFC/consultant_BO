@@ -28,9 +28,9 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *      `/dashboard/bureaux-dev/hors-zone`), par btqDemandesDe et wr_boutique_demande d'ici.
  *   6. Rien au téléphone ; rien au rail (pas de nombre).
  *
- * Routes (relayées par shared/public/api/index.php) : GET /dashboard/boutique/{reglages, paiements},
+ * Routes (relayées par shared/public/api/index.php) : GET /dashboard/boutique/{reglages, paiements, produits},
  * POST /dashboard/boutique/{mode, fuseau, exceptions, remises, restriction, restriction/supprimer, mail, mail/test,
- * stripe}.
+ * stripe, produits/vente}. L'onglet Produits (05/12/2026) est dans panel/src/boutique_produits.php.
  */
 
 const BTQ_MODES = ['collect' => 'le retrait', 'delivery' => 'la livraison'];
@@ -662,6 +662,8 @@ function btqRoute(string $method, string $path): ?array
         return match ($path) {
             '/dashboard/boutique/reglages' => ep_boutique_reglages($shop),
             '/dashboard/boutique/paiements' => ep_boutique_paiements($shop),
+            // Produits (05/12/2026, panel/src/boutique_produits.php) : le tableau du webshop, « En vente ici ».
+            '/dashboard/boutique/produits' => ep_boutique_produits($shop),
             default => $inconnue(),
         };
     }
@@ -680,6 +682,7 @@ function btqRoute(string $method, string $path): ?array
             '/dashboard/boutique/mail' => wr_boutique_mail($b, $shop),
             '/dashboard/boutique/mail/test' => wr_boutique_mail_test($shop),
             '/dashboard/boutique/stripe' => wr_boutique_stripe($b, $shop),
+            '/dashboard/boutique/produits/vente' => wr_boutique_produit_vente($b, $shop),
             default => $inconnue(),
         };
     }

@@ -47,6 +47,30 @@ table.btq-fiche tr:first-child th, table.btq-fiche tr:first-child td { border-to
 .btq-stripe-go { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--row-line); }
 .btq-stripe-go .cai-case { align-items: flex-start; line-height: 1.4; }
 .btq-stripe-go .cai-case input { margin-top: 2px; flex: 0 0 auto; }
+/* Produits (05/12/2026, maquette docs/maquettes/webshop-produits) : un seul tableau, catégorie › produits. Les classes du
+ * tableau sont celles de Produits (produits.css, .pdt-*) ; ici, les colonnes fixes, le groupe « Réglé par le réseau », les
+ * « oui » centrés et l'interrupteur « En vente ici » (grisé pour un produit obligatoire). */
+.btq-pr .pdt-t { width: 100%; table-layout: fixed; }
+.btq-pr .pdt-t td { padding-top: 6px; padding-bottom: 6px; }
+.btq-pr .pdt-t td, .btq-pr .pdt-t th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 10px; padding-right: 10px; }
+.btq-pr .pdt-t td:first-child, .btq-pr .pdt-t th:first-child { padding-left: 16px; }
+.btq-pr .pdt-t tr.pdt-apercu-l td { white-space: normal; }
+.btq-pr .pdt-t thead tr.btq-pr-g th { padding-bottom: 0; border-bottom: 0; color: var(--ink); letter-spacing: .02em; text-transform: none; font-size: 12.5px; }
+.btq-pr .pdt-t thead tr.btq-pr-g th em { font-style: normal; color: var(--muted); }
+.btq-pr .pdt-t th.btq-pr-s, .btq-pr .pdt-t td.btq-pr-s { text-align: center; }
+.btq-pr .pdt-t th.btq-pr-b, .btq-pr .pdt-t td.btq-pr-b { border-left: 1px solid var(--line); }
+.btq-pr .pdt-t td.btq-pr-p { padding-left: 38px; }
+.btq-pr tr.pdt-cat td { cursor: pointer; }
+.btq-pr tr.pdt-cat .btq-pr-ch { display: inline-block; width: 22px; color: var(--muted); }
+.btq-pr td.btq-pr-n { color: var(--muted); font-size: 12.5px; }
+.btq-pr tr.btq-pr-off td:first-child { color: var(--muted); }
+.btq-pr td.btq-pr-rien { padding: 18px 16px; }
+.btq-pr .btq-pr-sw.switch { display: inline-flex; width: auto; padding: 0; border: 0; background: none; border-radius: 0; vertical-align: middle; cursor: pointer; }
+.btq-pr .btq-pr-sw.switch:disabled { cursor: progress; opacity: .6; }
+.btq-pr .btq-pr-sw.is-fixe { cursor: not-allowed; }
+.btq-pr .btq-pr-sw.is-fixe.is-on .switch__track { background: #CFC8BD; }
+.btq-pr .btq-pr-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 999px; }
+.btq-pr .cai-msg { margin: 8px 0; }
 @media (max-width: 1100px) {
   .btq-cols { grid-template-columns: 1fr; }
   .btq-rs-form { grid-template-columns: 1fr 1fr; }
