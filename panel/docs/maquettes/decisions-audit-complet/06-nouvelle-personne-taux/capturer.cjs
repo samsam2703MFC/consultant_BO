@@ -18,7 +18,11 @@
  *      PATCH /dashboard/equipe/personne). Ce que le TF Buddy simulé a reçu est relu dans son état → requetes.png, la
  *      valeur du taux remplacée par « … » dès la lecture ;
  *   4. planche.png ; les images sont ensuite allégées (palette de 256 couleurs, python3 + Pillow s'ils sont là) ; le TF
- *      Buddy simulé est remis à zéro. */
+ *      Buddy simulé est remis à zéro.
+ *
+ * ETAPE=code (05/12/2026, le code de la décision, Sam : « 6 ok ») : le vrai champ de la fenêtre, rempli → code.png ; la
+ * création pour de bon, et ce que le TF Buddy simulé a reçu (POST puis PATCH, dans cet ordre, la valeur remplacée par
+ * « … ») → code-requetes.png ; le taux refusé par le TF Buddy simulé (GET /banc/personnel-refus-taux) → code-echec.png. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path'), fs = require('fs'), os = require('os');
 const OUT = __dirname, BASE = process.env.BANC || 'http://127.0.0.1:8720';
@@ -121,8 +125,65 @@ async function planche(b, r, sortie) {
   await p.screenshot({ path: path.join(OUT, sortie), fullPage: true }); console.log('✓', sortie); await ctx.close();
 }
 
+/** Le code (ETAPE=code) : le champ réel, les deux écritures reçues, l'échec du taux. */
+async function code(b) {
+  const erreurs = [];
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const creer = async p => {
+    const [rep] = await Promise.all([p.waitForResponse(r => r.url().includes('/dashboard/personnel/creer') && r.request().method() === 'POST'), p.click('[data-pst-creer]')]);
+    const brut = await rep.text();
+    if (brut.includes('15.8') || brut.includes('15,8')) { throw new Error('la valeur du taux revient au navigateur'); }
+    return [rep, JSON.parse(brut)];
+  };
+  await fetch(BASE + '/banc/personnel-raz');
+  let p = await page(b);
+  await fenetre(p);
+  await p.fill('#pst-taux', QUI.taux);
+  await p.locator('.pst-mod h3').click();
+  await photo(p, 'code');
+  const [rep, cree] = await creer(p);
+  if (!rep.ok() || !cree.id || cree.taux !== 'ecrit') { throw new Error('la création au banc : HTTP ' + rep.status() + ' ' + JSON.stringify(cree).slice(0, 200)); }
+  await p.waitForSelector('.eqp-flash', { timeout: 30000 });
+  const dit = (await p.locator('.eqp-flash').innerText()).trim();
+  erreurs.push(...p.err); await p.context().close();
+  const ecrit = (JSON.parse(fs.readFileSync(ETAT, 'utf8')).ecrit || [])
+    .map(([m, chemin, corps]) => [m, chemin, corps && 'money_per_hour' in corps ? Object.assign({}, corps, { money_per_hour: '…' }) : corps]);
+  if (ecrit.length !== 2 || ecrit[0][0] !== 'POST' || ecrit[0][1] !== '/employees' || ecrit[1][0] !== 'PATCH' || ecrit[1][1] !== '/employees/' + cree.id
+    || Object.keys(ecrit[1][2] || {}).join() !== 'money_per_hour' || 'money_per_hour' in ecrit[0][2]) {
+    throw new Error('le TF Buddy simulé n’a pas reçu les deux écritures attendues : ' + JSON.stringify(ecrit).slice(0, 300));
+  }
+  console.log('la fenêtre dit :', dit, '· la réponse :', JSON.stringify(cree));
+  const corps = o => esc(JSON.stringify(o, null, 2).replace('"…"', '…'));
+  await texte(b, 'code-requetes', 'Le code au banc : les deux écritures reçues par le TF Buddy simulé, la fenêtre remplie avec un taux',
+    `<b>1. ${ecrit[0][0]} ${ecrit[0][1]}</b>   <span class="g">la création, le compte du magasin, sans taux</span>\n${corps(ecrit[0][2])}\n<span class="ok">→ créée : la personne n° ${cree.id}</span>\n\n`
+    + `<b>2. ${ecrit[1][0]} ${ecrit[1][1]}</b>   <span class="g">juste après, le même compte : le taux seul</span>\n${corps(ecrit[1][2])}\n<span class="ok">→ écrit</span>\n\n`
+    + `<span class="g">La réponse du cockpit à la fenêtre : ${esc(JSON.stringify(cree))}\n(l’état du taux, jamais sa valeur ; ici remplacée par « … »). La fenêtre dit : « ${esc(dit)} »</span>`, 860);
+
+  // L'échec : le TF Buddy simulé refuse le taux ; la personne est créée, la fenêtre reste et le dit.
+  await fetch(BASE + '/banc/personnel-raz');
+  await fetch(BASE + '/banc/personnel-refus-taux');
+  p = await page(b);
+  await fenetre(p);
+  await p.fill('#pst-taux', QUI.taux);
+  const [rep2, r2] = await creer(p);
+  if (!rep2.ok() || r2.taux !== 'refuse') { throw new Error('l’échec du taux au banc : ' + JSON.stringify(r2).slice(0, 200)); }
+  await p.waitForSelector('.pst-mod .pst-fait', { timeout: 30000 });
+  await photo(p, 'code-echec');
+  const e2 = (JSON.parse(fs.readFileSync(ETAT, 'utf8')).ecrit || []).map(e => e[0] + ' ' + e[1]);
+  if (e2.join() !== 'POST /employees') { throw new Error('l’échec : le TF Buddy simulé a reçu ' + e2.join(', ')); }
+  erreurs.push(...p.err); await p.context().close();
+  alleger(['code.png', 'code-requetes.png', 'code-echec.png']);
+  await fetch(BASE + '/banc/personnel-raz');
+  return erreurs;
+}
+
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
+  if (process.env.ETAPE === 'code') {
+    const e = await code(b);
+    console.log(e.length ? 'erreurs de page : ' + e.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
   const erreurs = [];
   await fetch(BASE + '/banc/personnel-raz');
 

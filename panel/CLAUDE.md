@@ -268,7 +268,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   liste des désactivées avec « Réactiver » ; le rappel des tâches en retard de TF Buddy (`/shops/{s}/task-reminders`,
   contrôlé comme au panel) en tête de la page Tâches et en nombre au rail. Tout avec le compte TF Buddy du magasin, jamais
   celui du cockpit à sa place. Routes `/dashboard/personnel/{postes, desactives, creer, activer}`, `/dashboard/taches/retard`
-  (hors de `/dashboard/equipe/`, que `eqpRoute` prend tout entier). Tests : `php bin/tests_personnel.php`. **Une liste**
+  (hors de `/dashboard/equipe/`, que `eqpRoute` prend tout entier). Tests : `php bin/tests_personnel.php`. **Le taux
+  horaire, facultatif** (05/12/2026, décision 06 de l'audit complet) : écrit juste après la création (`PATCH /employees/{id}`,
+  le compte du magasin seul), la réponse n'en dit que l'état (`ecrit`, `refuse`, `incertain`) ; une création sans réponse
+  est « incertaine », jamais rejouée. **Une liste**
   (03/12/2026, audit des doublons, 7 ; `docs/maquettes/taches-une-liste`) : une tâche du rappel pas encore faite qui est
   dans une checklist du jour (même n° de tâche, sinon le même nom s'il est seul) est montrée sur sa ligne (« en retard de
   … », la source en gris ; « N en retard » sous la checklist) ; le bloc « En retard, hors des checklists du jour » ne garde
