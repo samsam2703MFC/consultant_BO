@@ -5832,8 +5832,10 @@
       if (corps.promo && !(nb(corps.promo) > 0 && nb(corps.promo) <= nb(corps.prix))) { S.bmMsg = 'Le prix promo : plus grand que 0 et pas plus que le prix.'; rendre(); return; }
       if (qv != null && !(Number.isInteger(qv) && qv >= 0 && qv <= 10)) { S.bmMsg = 'La qualité : un nombre entier de 0 à 10.'; rendre(); return; }
       S.bmEnvoi = true; rendre();
-      ecrire('/benchmarks/releve', corps).then(() => { S.bmForm = null; S.bmMsg = 'Relevé posé dans TFBuddy : ' + esc(corps.nom) + ' à ' + esc(String(corps.prix)) + ' €.'; lireAux(cleBM(), cheminBM() + '&rafraichir=1', true); })
-        .catch(e => { S.bmMsg = '<span class="ko">Relevé refusé : ' + esc(e.message) + '</span>'; })
+      // Avec le compte TF Buddy du magasin seul (05/12/2026, audit complet, part 5, B2) : plus le compte du cockpit ; sans réponse,
+      // l'issue est incertaine et rien n'est renvoyé.
+      ecrireTfb('/benchmarks/releve', corps).then(() => { S.bmForm = null; S.bmMsg = 'Relevé posé dans TFBuddy : ' + esc(corps.nom) + ' à ' + esc(String(corps.prix)) + ' €.'; lireAux(cleBM(), cheminBM() + '&rafraichir=1', true); })
+        .catch(e => { S.bmMsg = '<span class="ko">' + (e.corps && e.corps.incertain ? 'Relevé incertain : ' : 'Relevé refusé : ') + esc(e.message) + '</span>'; })
         .finally(() => { S.bmEnvoi = false; rendre(); });
     }));
   }

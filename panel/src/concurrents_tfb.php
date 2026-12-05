@@ -69,7 +69,8 @@ function cnqNombre($v): float|false|null
 {
     if ($v === null || $v === '') { return null; }
     if (is_int($v) || is_float($v)) { return (float) $v; }
-    $s = str_replace([' ', ','], ['', '.'], pclTexte($v));
+    // Toute espace ôtée, aussi l'insécable et la fine que le navigateur met dans « 1 234,50 » (05/12/2026, audit complet, part 5, B7).
+    $s = str_replace(',', '.', (string) preg_replace('/[\s\x{00A0}\x{202F}]+/u', '', pclTexte($v)));
     return is_numeric($s) ? (float) $s : false;
 }
 
@@ -419,6 +420,93 @@ function wr_concurrents_releve(array $b, int $shop): array
     if ($arret === 'incertain') { http_response_code(504); return $res + ['incertain' => true, 'error' => 'TF Buddy n’a pas répondu pendant la copie : ' . $n . ' prix sur ' . count($items) . ' recopiés, peut-être un de plus. Relisez le relevé avant de le compléter.']; }
     if ($arret === 'refus') { http_response_code(502); return $res + ['error' => 'TF Buddy a refusé un prix pendant la copie : ' . $n . ' prix sur ' . count($items) . ' recopiés. Le relevé est créé : complétez-le ou supprimez-le.']; }
     return $res;
+}
+
+/**
+ * Une création dans TF Buddy, avec le compte du magasin seul (05/12/2026, audit complet, part 5, B2) : [réponse, null] si
+ * elle est passée, [null, la réponse d'erreur] sinon. Sans compte du magasin, rien ne part ; sans réponse, l'issue est
+ * « incertaine » (504) et rien n'est rejoué, ni avec un autre compte.
+ */
+function cnqPoster(string $chemin, array $corps, string $quoi, string $incertain): array
+{
+    $w = tfaMagasin('POST', $chemin, $corps, 30);
+    if ($w === null) { return [null, tfaRefusMagasin('Pour ' . $quoi . ', connectez le compte TF Buddy du magasin (téléphone, PIN, code SMS).')]; }
+    if ((int) $w['code'] === 0) { http_response_code(504); return [null, ['ok' => false, 'incertain' => true, 'error' => 'TF Buddy n’a pas répondu : ' . $incertain . ' Relisez avant de recommencer.']]; }
+    if (tfaOk($w)) { return [$w, null]; }
+    if (in_array((int) $w['code'], [401, 403], true)) {
+        return [null, tfaRefusMagasin('TF Buddy refuse ' . $quoi . ' à ce compte : connectez le compte TF Buddy du magasin.') + ['magasinExpire' => (int) $w['code'] === 401]];
+    }
+    return [null, achEchec($w, $quoi)];
+}
+
+/**
+ * L'écriture de « + Relevé terrain » (POST /benchmarks/releve, consultant/src/benchmark.php ; 05/12/2026, audit complet,
+ * part 5, B2) : elle partait avec le compte consultant du cockpit (BenchmarkApi), même sans compte du magasin. Elle part
+ * maintenant avec le compte TF Buddy du magasin seul, et le bon (cnqBon), comme le panel TF Buddy, qui crée concurrents,
+ * relevés et prix avec le compte connecté. Dans l'ordre : le concurrent, relu dans la liste DU magasin (`$cid`), ou repris
+ * par son nom, ou créé (`$nouveau`, le corps de `POST …/competitors`) ; le relevé du jour (Bruxelles), repris par son
+ * étiquette `[cockpit:terrain:AAAA-MM-JJ]`, ou créé ; puis le prix (`$item`, le corps de `POST …/items`). Le premier refus
+ * ou silence arrête tout et le dit ; rien n'est rejoué. `$cle` : la clé qui compare deux noms (benchmarkNomCle).
+ */
+function cnqReleveTerrain(int $shop, int $cid, ?array $nouveau, array $item, ?callable $cle = null): array
+{
+    if (($x = cnqBon($shop, 'un relevé terrain')) !== null) { return $x; }
+    [$L, $r] = cnqListe($shop);
+    if ($L === null) { return achEchec($r, 'les concurrents du magasin'); }
+    $cle ??= static fn (string $n): string => mb_strtolower(trim($n));
+    $parNom = static function (array $L, string $n) use ($cle): ?array {
+        foreach ($L as $x) { if ($cle(pclTexte($x['name'] ?? '')) === $cle($n)) { return $x; } }
+        return null;
+    };
+    $base = '/shops/' . $shop . '/benchmarks/competitors';
+    if ($cid > 0) {
+        $c = cnqDuMagasin($L, $cid);
+        if ($c === null) { return tfaErreur(404, 'Ce concurrent n’est pas (ou plus) celui de ce magasin.'); }
+    } else {
+        $nom = pclTexte($nouveau['name'] ?? '');
+        if ($nom === '') { return tfaErreur(400, 'Le concurrent est attendu.'); }
+        $c = $parNom($L, $nom);
+        if ($c === null) {
+            [$w, $err] = cnqPoster($base, (array) $nouveau, 'le nouveau concurrent', 'le concurrent est peut-être créé, sans le prix.');
+            if ($err !== null) { return $err; }
+            $id = cnqCree($w['corps'] ?? null);
+            if ($id > 0) { $c = ['id' => $id, 'name' => $nom, 'observations' => []]; }
+            else { [$L2] = cnqListe($shop); $c = $parNom((array) $L2, $nom); }
+            if ($c === null) { http_response_code(502); return ['ok' => false, 'error' => 'Le concurrent est créé, mais TF Buddy ne dit pas lequel : relisez la liste ; le prix n’est pas posé.']; }
+        }
+    }
+    $cid = (int) $c['id'];
+    $jour = cnqAujourdhui();
+    $tag = '[cockpit:terrain:' . $jour . ']';
+    $duJour = static function (?array $c) use ($tag): int {
+        $o = 0;
+        foreach (achListe($c['observations'] ?? []) as $x) { if ((int) ($x['id'] ?? 0) > 0 && str_contains(pclTexte($x['notes'] ?? ''), $tag)) { $o = (int) $x['id']; } }
+        return $o;
+    };
+    $oid = $duJour($c);
+    $avant = [];
+    if ($oid > 0) {
+        // Les prix déjà dans le relevé du jour : un prix posé sans identifiant rendu se reconnaît à ce qu'il n'y était pas.
+        [$o] = tfaLire('/shops/' . $shop . '/benchmarks/observations/' . $oid . '?include=items');
+        $avant = array_map(static fn ($i) => (int) ($i['id'] ?? 0), achListe((achObjet($o) ?? [])['items'] ?? []));
+    } else {
+        [$w, $err] = cnqPoster($base . '/' . $cid . '/observations', ['observed_at' => $jour, 'notes' => 'Relevé terrain (dashboard magasin) ' . $tag],
+            'le relevé du jour', 'le relevé du jour est peut-être créé, sans le prix.');
+        if ($err !== null) { return $err + ['concurrentId' => $cid]; }
+        $oid = cnqCree($w['corps'] ?? null);
+        if ($oid < 1) { [$L2] = cnqListe($shop); $oid = $duJour(cnqDuMagasin((array) $L2, $cid)); }
+        if ($oid < 1) { http_response_code(502); return ['ok' => false, 'concurrentId' => $cid, 'error' => 'Le relevé du jour est créé, mais TF Buddy ne dit pas lequel : relisez la liste ; le prix n’est pas posé.']; }
+    }
+    [$w, $err] = cnqPoster($base . '/' . $cid . '/observations/' . $oid . '/items', $item, 'le prix relevé', 'le prix est peut-être posé.');
+    if ($err !== null) { return $err + ['concurrentId' => $cid, 'observation' => $oid]; }
+    $iid = cnqCree($w['corps'] ?? null);
+    if ($iid < 1) {
+        [$o] = tfaLire('/shops/' . $shop . '/benchmarks/observations/' . $oid . '?include=items');
+        foreach (achListe((achObjet($o) ?? [])['items'] ?? []) as $i) { if ((int) ($i['id'] ?? 0) > 0 && !in_array((int) $i['id'], $avant, true)) { $iid = (int) $i['id']; } }
+    }
+    if ($iid < 1) { http_response_code(502); return ['ok' => false, 'concurrentId' => $cid, 'observation' => $oid, 'error' => 'TF Buddy a répondu sans enregistrer le prix : relisez le relevé du jour.']; }
+    tfaJournal('concurrence', $shop, 'relevé terrain : ' . pclTexte($item['name_raw'] ?? '') . ' à ' . number_format((float) ($item['price'] ?? 0), 2, ',', ' ') . ' € chez ' . pclTexte($c['name'] ?? ('le concurrent ' . $cid)));
+    return ['ok' => true, 'concurrentId' => $cid, 'observation' => $oid, 'element' => $iid];
 }
 
 /** Un nombre de la comparaison des prix, arrondi ; null s'il n'y en a pas. */
