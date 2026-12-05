@@ -36,7 +36,8 @@
 (function () {
   'use strict';
   const esc = window.DashTfb.esc;
-  const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/\s/g, ' ');
+  // Le moins typographique, « −11,10 € » (05/12/2026, audit complet, part 3, D4) : toLocaleString écrit un trait d'union.
+  const nf = (n, d) => (Number(n) || 0).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/\s/g, ' ').replace(/^-/, '−');
   const fE = n => n == null ? '—' : nf(n, 2) + ' €';
   const fD = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) : '—';
   const fDA = s => s ? fD(s) + '/' + String(s).slice(0, 4) : '—';
@@ -157,7 +158,7 @@
   const fichiers = (aide, btns) => `<div class="cai-barre rpt-fichiers"><span class="cai-aide">${aide}</span><span class="cai-btns">${btns}</span></div>`;
 
   /** Un montant signé : une correction réduit les ventes (bordeaux), une annulation les rend (vert). */
-  const sg = (v, cls) => v == null ? '<span class="cai-faible">—</span>' : (Math.abs(v) < 0.005 ? `<span class="cai-faible">${fE(0)}</span>` : `<span class="${cls || ''}">${v > 0 && cls ? '+ ' : ''}${fE(v)}</span>`);
+  const sg = (v, cls) => v == null ? '<span class="cai-faible">—</span>' : (Math.abs(v) < 0.005 ? `<span class="cai-faible">${fE(0)}</span>` : `<span class="${cls || ''}">${v > 0 && cls ? '+' : ''}${fE(v)}</span>`);
   /**
    * Le résumé des corrections : avant, créées, annulées, effet net, après ; brut, et la TVA et le net quand le rapport de
    * TF Buddy les donne (`tvaDe`, rapports_tfb.php › rptCorrections). Sinon le brut seul, et la ligne dessous dit pourquoi.
@@ -194,8 +195,8 @@
   function phrase(C, quand) {
     if (!C) { return resume(`TF Buddy n’a pas de résumé des ventes pour ${quand}.`); }
     const e = (C.effet || {}).brut || 0;
-    return resume(`${quand.charAt(0).toUpperCase() + quand.slice(1)} : <b>${fE((C.apres || {}).brut)}</b> de ventes après corrections (brut, TVA comprise). `
-      + (C.nCreees || C.nAnnulees ? `${C.nCreees} ${pl(C.nCreees, 'correction', 'corrections')}${C.nAnnulees ? `, ${C.nAnnulees} ${pl(C.nAnnulees, 'annulée', 'annulées')}` : ''} : <b>${e > 0 ? '+ ' : ''}${fE(e)}</b> sur les ventes de la caisse.` : 'Aucune correction.'));
+    return resume(`${quand.charAt(0).toUpperCase() + quand.slice(1)} : ${fE((C.apres || {}).brut)} de ventes après corrections (brut, TVA comprise). `
+      + (C.nCreees || C.nAnnulees ? `${C.nCreees} ${pl(C.nCreees, 'correction', 'corrections')}${C.nAnnulees ? `, ${C.nAnnulees} ${pl(C.nAnnulees, 'annulée', 'annulées')}` : ''} : ${e > 0 ? '+' : ''}${fE(e)} sur les ventes de la caisse.` : 'Aucune correction.'));
   }
 
   /* ── Jour ───────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -377,10 +378,10 @@
     if (!D) { return tete(outils) + vide; }
     const T = D.total, V = D.valorisation, nom = st.edu === st.eau ? fM(st.edu) : `${fM(st.edu)} → ${fM(st.eau)}`;
     if (!T.ca) { return tete(outils) + `<div class="cai-vide card">TF Buddy n’a pas de ventes pour ${esc(nom)}.</div>`; }
-    const res = resume(`${esc(nom.charAt(0).toUpperCase() + nom.slice(1))} : <b>${eur0(T.ca)}</b> TTC${T.n1Pct != null ? ` (${dlt(T.n1Pct)} face à l’an dernier${T.n1Mois > 1 ? ', sur ' + T.n1Mois + ' mois' : ''})` : ''}, ${nf(T.tickets)} tickets, panier ${fE(T.panier)}`
+    const res = resume(`${esc(nom.charAt(0).toUpperCase() + nom.slice(1))} : ${eur0(T.ca)} TTC${T.n1Pct != null ? ` (${dlt(T.n1Pct)} face à l’an dernier${T.n1Mois > 1 ? ', sur ' + T.n1Mois + ' mois' : ''})` : ''}, ${nf(T.tickets)} tickets, panier ${fE(T.panier)}`
       + `${T.b2b ? `, B2B ${pc(T.b2b / T.ca * 100, 0)}` : ''}${T.pertes != null ? `, pertes ${pc(T.pertes)}` : ''}${T.marge != null ? `, marge nette <span class="${T.marge < 0 ? 'cai-ko' : ''}">${pc(T.marge)}</span>` : ''}.`);
     const valo = V.ok ? (V.valeur > 0
-      ? `<p class="cai-aide rpt-valo">Valeur estimée du magasin : <b>${eur0(V.valeur)}</b> (CA annuel ${eur0(V.caAnnuel)} × marge nette ${pc(V.marge)} × ${nf(V.multiple, 1)}, sur ${V.mois} mois complets) ; à ${nf(V.margeCible, 0)} % de marge : ${eur0(V.cible)}. La méthode du panel TF Buddy, une estimation.</p>`
+      ? `<p class="cai-aide rpt-valo">Valeur estimée du magasin : ${eur0(V.valeur)} (CA annuel hors TVA ${eur0(V.caAnnuel)} × marge nette ${pc(V.marge)} × ${nf(V.multiple, 1)}, sur ${V.mois} mois complets) ; à ${nf(V.margeCible, 0)} % de marge : ${eur0(V.cible)}. La méthode du panel TF Buddy, une estimation.</p>`
       : `<p class="cai-aide rpt-valo">Valeur estimée du magasin : <span class="cai-ko">marge nette de ${pc(V.marge)}</span> sur ${V.mois} mois complets ; à ${nf(V.margeCible, 0)} % de marge, ${eur0(V.cible)}.</p>`)
       : `<p class="cai-aide rpt-valo">La valeur estimée du magasin demande ${esc(V.raison)}${V.mois ? ` (${V.mois} sur cette période)` : ''}.</p>`;
     const lignes = D.mois.map(x => {
@@ -417,7 +418,7 @@
       + (enCours ? ' Le mois n’est pas fini : les chiffres sont ceux d’aujourd’hui, pour tous.' : ''));
     // Un écart que l'écran arrondit à zéro (`ecartNul`, serveur) : sans signe, en gris, pas « moins bien » (audit, 13).
     const ec = x => x.ecart == null ? '<span class="cai-faible">—</span>'
-      : `<span class="${x.moinsBien ? 'cai-ko' : x.ecartNul ? 'cai-faible' : ''}">${x.ecartNul ? '' : x.ecart > 0 ? '+ ' : x.ecart < 0 ? '− ' : ''}${val(x.ecartNul ? 0 : Math.abs(x.ecart), x.unite === 'pct' ? 'pts' : x.unite, x.dec)}</span>${x.ecartPct != null && x.unite !== 'pct' ? `<span class="sub">${x.ecartPct > 0 ? '+' : x.ecartPct < 0 ? '−' : ''}${nf(Math.abs(x.ecartPct), 1)} %</span>` : ''}`;
+      : `<span class="${x.moinsBien ? 'cai-ko' : x.ecartNul ? 'cai-faible' : ''}">${x.ecartNul ? '' : x.ecart > 0 ? '+' : x.ecart < 0 ? '−' : ''}${val(x.ecartNul ? 0 : Math.abs(x.ecart), x.unite === 'pct' ? 'pts' : x.unite, x.dec)}</span>${x.ecartPct != null && x.unite !== 'pct' ? `<span class="sub">${x.ecartPct > 0 ? '+' : x.ecartPct < 0 ? '−' : ''}${nf(Math.abs(x.ecartPct), 1)} %</span>` : ''}`;
     const lignes = M.map(x => `<tr><td>${esc(x.nom)}<span class="sub">${x.bas ? 'plus bas, c’est mieux' : 'plus haut, c’est mieux'}</span></td>
       <td class="num rpt-real">${val(x.moi, x.unite, x.dec)}</td><td class="num">${val(x.moyenne, x.unite, x.dec)}</td><td class="num">${val(x.leader, x.unite, x.dec)}</td>
       <td class="num">${x.rang != null ? `${x.rang}<span class="cai-faible"> sur ${x.sur != null ? x.sur : '—'}</span>` : '<span class="cai-faible">—</span>'}</td><td class="num">${ec(x)}</td></tr>`).join('');
@@ -484,9 +485,17 @@
     const t = ev.target, c = t.dataset && t.dataset.champ;
     if (!c || ev.type !== 'change') { return; }
     const val = t.value;
-    if (c === 'date') { if (/^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { st.date = val; st.msg = null; rendre(); R.jour(val); } return; }
+    // Un jour ou un mois futur (ou illisible) : le champ revient à celui qu'on montre, et un message le dit, sans
+    // redessiner la page (05/12/2026, audit complet, part 3, B7).
+    const refuse = (montre, texte) => {
+      t.value = montre || '';
+      st.msg = { err: texte };
+      const h = message(), m = st.el.querySelector('.cai-msg');
+      if (m) { m.outerHTML = h; } else { const box = st.el.querySelector('.cai.rpt'); if (box) { box.insertAdjacentHTML('afterbegin', h); } }
+    };
+    if (c === 'date') { if (/^\d{4}-\d{2}-\d{2}$/.test(val) && val <= AUJ()) { st.date = val; st.msg = null; rendre(); R.jour(val); } else { refuse(st.date, val > AUJ() ? 'pas de rapport pour un jour futur : le jour montré reste le ' + fJ(st.date) + '.' : 'date illisible : le jour montré reste le ' + fJ(st.date) + '.'); } return; }
     if (c === 'edu' || c === 'eau') { if (/^\d{4}-\d{2}$/.test(val)) { st[c] = val; st.msg = null; rendre(); charger(false); } return; }
-    if (c === 'mois' || c === 'omois' || c === 'rmois') { if (/^\d{4}-\d{2}$/.test(val) && val <= AUJ().slice(0, 7)) { st[c] = val; st.msg = null; st.tard = false; rendre(); charger(false); } return; }
+    if (c === 'mois' || c === 'omois' || c === 'rmois') { if (/^\d{4}-\d{2}$/.test(val) && val <= AUJ().slice(0, 7)) { st[c] = val; st.msg = null; st.tard = false; rendre(); charger(false); } else { refuse(st[c], (val > AUJ().slice(0, 7) ? 'pas de rapport pour un mois futur' : 'mois illisible') + ' : le mois montré reste ' + fM(st[c]) + '.'); } return; }
     if (['du', 'au', 'mdu', 'mau'].includes(c)) { if (/^\d{4}-\d{2}-\d{2}$/.test(val)) { st[c] = val; st.msg = null; rendre(); } }
   }
 

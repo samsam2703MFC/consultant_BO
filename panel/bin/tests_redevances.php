@@ -163,5 +163,23 @@ verifie('« Redevances_<numéro> », comme les autres pièces', redFichierPdf(['
 verifie('un numéro à caractères spéciaux : un nom sûr', redFichierPdf(['id' => 9, 'invoice_number' => 'RB/2026 11"x']) === 'Redevances_RB-2026-11-x', redFichierPdf(['id' => 9, 'invoice_number' => 'RB/2026 11"x']));
 verifie('sans numéro : l’id', redFichierPdf(['id' => 112, 'invoice_number' => '']) === 'Redevances_112' && redFichierPdf(['id' => 7]) === 'Redevances_7');
 
+echo "\nL'écran des redevances (05/12/2026, audit complet, part 3 : B6, B8, D1, D2)\n";
+$rjs = (string) file_get_contents(__DIR__ . '/../public/dashboard/redevances.js');
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+$okT = preg_match('/<h2 class="ast-h2">\$\{\/\*[^*]*\*\/ esc\((\(p => [^\n]*?\))\((periode\([^\n]*?\))\)\)\}<\/h2>/', $rjs, $mT) === 1;
+$okJ = preg_match('/  function aujBxl\(\) \{[\s\S]*?\n  \}\n  function jours\(d\) \{[\s\S]*?\n  \}\n/', $rjs, $mJ) === 1;
+verifie('le titre de la fiche, « dans N jours » et node trouvés', $okT && $okJ && $node !== '');
+if ($okT && $okJ && $node !== '') {
+    $f = tempnam(sys_get_temp_dir(), 'red') . '.cjs';
+    file_put_contents($f, "const t = " . $mT[1] . ";\n" . $mJ[0] . "const RD = Date;\nconst a = (iso, d) => { global.Date = class extends RD { constructor(...x) { super(...(x.length ? x : [iso])); } }; const v = jours(d); global.Date = RD; return v; };\n"
+        . "console.log(JSON.stringify([t('octobre 2026'), t('août 2026'), t('avril 2026'), t('novembre 2026'), a('2026-11-30T23:30:00Z', '2026-12-12'), a('2026-12-05T10:00:00Z', '2026-12-05')]));\n");
+    $o = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($f) . ' 2>&1'), true);
+    @unlink($f);
+    verifie('« Redevances d’octobre », « d’août », « d’avril », « de novembre » (B8)', $o !== null && array_slice($o, 0, 4) === ['Redevances d’octobre 2026', 'Redevances d’août 2026', 'Redevances d’avril 2026', 'Redevances de novembre 2026'], json_encode($o, JSON_UNESCAPED_UNICODE));
+    verifie('le 1er décembre à 0 h 30 à Bruxelles, une échéance du 12 est « dans 11 jours » (B6)', $o !== null && $o[4] === 'dans 11 jours' && $o[5] === 'aujourd’hui', json_encode($o, JSON_UNESCAPED_UNICODE));
+}
+verifie('plus de gras dans le bandeau (D1)', !str_contains($rjs, '<span class="cai-ko"><b>') && !str_contains($rjs, 'Prochaine échéance : <b>'));
+verifie('un seul « Payer » primaire dans la liste : la plus ancienne due (D2)', str_contains($rjs, 'class="btn${P1 && P1.id === x.id ? \' btn--primary\' : \'\'} btn--sm') && !str_contains($rjs, 'class="btn btn--primary btn--sm'));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);

@@ -31,9 +31,15 @@
   // `docs/maquettes/decisions-audit/04-…`) ; lus seulement avec vue=rapports, donnés au module une fois (`rptDepart`).
   const RPT_J = q.get('vue') === 'rapports' && /^\d{4}-\d{2}-\d{2}$/.test(q.get('rj') || '') ? q.get('rj') : null;
   const RPT_M = q.get('vue') === 'rapports' && /^\d{4}-\d{2}$/.test(q.get('rm') || '') ? q.get('rm') : null;
+  // « Aujourd'hui » à Bruxelles (05/12/2026, audit complet, part 3, B6) : toISOString donnait la date UTC, la veille entre
+  // 0 h et 1 h (2 h en été). 'en-CA' écrit AAAA-MM-JJ, comme AUJ() de rapports.js.
+  const AUJ_BXL = (() => {
+    try { const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) { return t; } } catch (e) { /* sans Intl : l'heure du navigateur */ }
+    const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  })();
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
   const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : new Date().toISOString().slice(0, 10),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : AUJ_BXL,
     heure: null, mode: 'moy', tOuvert: false, nOuvert: false, perOuvert: false, perCol: 'ca', cOuv: {}, cVue: (function () { try { const v = localStorage.getItem('db.cVue'); return ['treemap', 'promo', 'portion'].includes(v) ? v : 'liste'; } catch (e) { return 'liste'; } })(), jourH: null, pOuvert: false, stores: [], res: {}, st: {}, enCours: {}, err: {}, relances: {}, aux: {}, relus: {},
     ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false,
     livN: { sites: 0, bureaux: 0 },
@@ -68,7 +74,7 @@
     fdProfil: null, fdT: 90, fdOnglet: q.get('pub') ? 'c' : 'p', fdPer: 'mois', fdCQ: '', fdCF: 'tous', fdCarte: null, fdPub: q.get('pub') === 'e' ? 'e' : 'p', fdClient: /^\d+$/.test(q.get('client') || '') ? q.get('client') : null,
     tjF: 'tout', tjOuv: {}, tjRetTout: false, tjGuide: (function () { try { return localStorage.getItem('db.tjGuide') !== '0'; } catch (e) { return true; } })(),
     tmSeuil: (function () { try { const v = +localStorage.getItem('db.tmSeuil'); return [5, 10, 15].includes(v) ? v : 10; } catch (e) { return 10; } })() };
-  const AUJ = new Date().toISOString().slice(0, 10);
+  const AUJ = AUJ_BXL;
   const $ = document.getElementById('dash');
 
   /* --- formats ------------------------------------------------------------ */
