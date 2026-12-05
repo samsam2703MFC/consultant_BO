@@ -7,6 +7,7 @@
  *   ETAPE=apres node …/capturer.cjs   avec le prototype (`graphique.diff` : rapports.js, rapports.css) appliqué
  *   ETAPE=webshop-avant / ETAPE=webshop-apres node …/capturer.cjs   l'alignement de la colonne Webshop (Sam, 05/12/2026),
  *     sans puis avec `webshop.diff` (rapports.js, `webDe`) : l'en-tête et les deux premiers mois du tableau.
+ *   ETAPE=commandes node …/capturer.cjs   le webshop lu dans ses commandes : code-webshop-commandes.png.
  *   ETAPE=code node …/capturer.cjs   le code mis en ligne : code-ca.png, code-resultat.png, code-webshop.png.
  *   La planche se refait à chaque étape avec les images présentes (sauf `code`).
  * Images : avant.png ; apres-A.png (variante A, sous le tableau : `&graphe=page`) ; apres-B.png (variante B, une fenêtre) ;
@@ -94,6 +95,12 @@ async function planche(b, r, sortie) {
     let p = await page(b); await ouvrir(p, 'ca'); await ecran(p, 'code-ca'); err.push(...p.err); await p.context().close();
     p = await page(b); await ouvrir(p, 'net'); await ecran(p, 'code-resultat'); err.push(...p.err); await p.context().close();
     p = await page(b); await lignes(p, 'code-webshop'); err.push(...p.err); await p.context().close();
+    console.log(err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page');
+    await b.close(); return;
+  }
+  if (ETAPE === 'commandes') {
+    // Le webshop lu dans ses commandes (Sam, 05/12/2026 : « oui ») : le tableau entier. Pas de planche.
+    const p = await page(b); await photo(p, 'code-webshop-commandes', '.rpt-module .rpt-note'); err.push(...p.err); await p.context().close();
     console.log(err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page');
     await b.close(); return;
   }
