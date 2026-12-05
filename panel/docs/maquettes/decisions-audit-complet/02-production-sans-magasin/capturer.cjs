@@ -74,7 +74,7 @@ async function planche(b, r, sortie) {
   const ctx = await b.newContext({ viewport: { width: 400, height: 300 }, deviceScaleFactor: 1 });
   const p = await ctx.newPage();
   await p.setContent(html); await p.waitForTimeout(300);
-  await p.setViewportSize({ width: Math.ceil(await p.evaluate(() => document.body.scrollWidth)), height: 300 });
+  await p.setViewportSize({ width: Math.ceil(await p.evaluate(() => document.body.scrollWidth)) + 32, height: 300 });
   await p.screenshot({ path: path.join(OUT, sortie), fullPage: true }); console.log('✓', sortie);
   await ctx.close();
 }
