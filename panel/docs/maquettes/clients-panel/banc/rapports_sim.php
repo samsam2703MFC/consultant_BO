@@ -310,10 +310,58 @@ function bancRptBinaire(string $chem, bool $magasin): ?array
     }
     // Ventes et marge (05/12/2026) : l'original reconstruit avec ses défauts, sur la période de la requête du dashboard.
     if ($r === 'marge' && ($pdf = bancRptMargeOriginal((string) ($_GET['du'] ?? date('Y-m-01')), (string) ($_GET['au'] ?? date('Y-m-d')))) !== null) { return [200, $pdf, 'application/pdf']; }
+    // Le rapport du mois et ses pages « Document de transfert » (décision 10 de l'audit complet, 05/12/2026) : octobre 2026
+    // les a et elles se relisent (refaites), novembre 2026 en a une ligne à un centime de trop (laissées telles quelles :
+    // `X-Document: tel-quel`) ; les autres mois n'en ont pas.
+    if ($r === 'monthly/new' && in_array($mois, ['2026-10', '2026-11'], true)) { return [200, bancRptMoisPdf($mois, $mois === '2026-11'), 'application/pdf']; }
     if (in_array($r, ['daily', 'daily/new', 'monthly', 'monthly/new', 'marge', 'monthly/invoice-period-transfers/document'], true)) {
         return [200, bancAchPdf('Banc TF Buddy : rapport ' . $r), 'application/pdf'];
     }
     return [404, '', 'text/plain'];
+}
+
+/** Un PDF minimal (Helvetica) : $pages = liste de pages, chacune une liste de [x, y depuis le haut, texte]. */
+function bancRptPdfPages(array $pages): string
+{
+    $o = [1 => '<< /Type /Catalog /Pages 2 0 R >>', 3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
+    $kids = []; $n = 4;
+    foreach ($pages as $lignes) {
+        $f = '';
+        foreach ($lignes as [$x, $y, $t]) { $f .= 'BT /F1 9 Tf ' . $x . ' ' . (842 - $y) . ' Td (' . str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], (string) mb_convert_encoding($t, 'Windows-1252', 'UTF-8')) . ") Tj ET\n"; }
+        $o[$n] = '<< /Length ' . strlen($f) . " >>\nstream\n" . $f . 'endstream';
+        $o[$n + 1] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ' . $n . ' 0 R >>';
+        $kids[] = ($n + 1) . ' 0 R'; $n += 2;
+    }
+    $o[2] = '<< /Type /Pages /Kids [' . implode(' ', $kids) . '] /Count ' . count($kids) . ' >>';
+    ksort($o);
+    $pdf = "%PDF-1.4\n"; $pos = [];
+    foreach ($o as $i => $c) { $pos[$i] = strlen($pdf); $pdf .= $i . " 0 obj\n" . $c . "\nendobj\n"; }
+    $x = strlen($pdf); $pdf .= "xref\n0 " . (count($o) + 1) . "\n0000000000 65535 f \n";
+    foreach ($pos as $p) { $pdf .= sprintf("%010d 00000 n \n", $p); }
+    return $pdf . 'trailer << /Size ' . (count($o) + 1) . " /Root 1 0 R >>\nstartxref\n" . $x . "\n%%EOF\n";
+}
+
+/**
+ * Le rapport du mois FICTIF avec ses pages « Document de transfert » (le modèle de
+ * docs/maquettes/decisions-audit-complet/10-pages-tfb-telles-quelles/pieces.php) : une page de caisse, puis trois
+ * factures reportées du mois d'avant. `$faux` : une ligne à un centime de trop, le garde-fou les laisse telles quelles.
+ */
+function bancRptMoisPdf(string $mois, bool $faux): string
+{
+    $noms = [1 => 'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+    $avant = date('Y-m', strtotime($mois . '-01 -1 month'));
+    $pied = 'Atelier by Exemple - Gosselies · Rue Fictive 1, 0000 Ville · TVA BE0000.000.000';
+    $caisse = [[420, 50, 'DOCUMENT DE CAISSE'], [400, 64, $noms[(int) substr($mois, 5)] . ' ' . substr($mois, 0, 4) . ' · édité le 05/12/2026'], [50, 120, 'Ventes du mois'], [50, 800, $pied], [500, 800, 'Page 1 / 2']];
+    $ligne = static fn (int $y, string $f, string $d, string $ht, string $ttc): array => [[55, $y, $f], [200, $y, $d], [270, $y, $avant], [330, $y, $mois], [390, $y, '6'], [440, $y, $ht], [500, $y, $ttc]];
+    $tr = array_merge([[50, 50, 'Document de transfert - entrees de facturation'], [50, 64, 'Mois: ' . $mois],
+        [50, 110, 'Total HT : 196.78 | TVA : 11.82 | Total TTC : 208.60'], [50, 124, 'Factures : 3 | Transactions : 3'],
+        [55, 150, 'Facture / Client'], [200, 150, 'Vente'], [270, 150, 'Mois source'], [330, 150, 'Mois cible'], [390, 150, 'TVA'], [440, 150, 'HT'], [500, 150, 'TTC']],
+        $ligne(170, '260501', $avant . '-07', $faux ? '92.46' : '92.45', '98.00'), $ligne(190, '260512', $avant . '-01', '7.17', '7.60'), [[55, 201, 'Bureau Fictif Bêta']],
+        $ligne(220, '260513', $avant . '-01', '97.16', '103.00'), [[55, 231, 'Société Fictive Alpha']],
+        [[55, 270, 'Taux de TVA'], [300, 270, 'Base HT'], [450, 270, 'Montant TVA'], [55, 290, '6'], [300, 290, '196.78'], [450, 290, '11.82'],
+         [50, 330, 'Note : ce document est informatif et ne modifie pas le document de caisse, les totaux de caisse ni les fichiers CSV.'],
+         [50, 800, $pied], [500, 800, 'Page 2 / 2']]);
+    return bancRptPdfPages([$caisse, $tr]);
 }
 
 /*

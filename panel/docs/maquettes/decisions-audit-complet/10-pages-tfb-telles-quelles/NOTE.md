@@ -1,5 +1,19 @@
 # 10 · Rapport du mois (PDF) : dire que les pages de transfert sont restées celles de TF Buddy
 
+**Codé le 05/12/2026 : variante B** (`panel/src/rapport_transferts.php:218` `rtrRefaire` : `string|false|null` ;
+`panel/src/doc_magasin.php:439` `X-Document: tel-quel` ; `panel/public/dashboard/doc.js:71`, `:102`, `:120` ; le banc :
+`panel/docs/maquettes/clients-panel/banc/rapports_sim.php:316`, `:349`).
+
+- `rtrRefaire` rend `false` quand il a trouvé des pages de transfert et les a laissées, `null` sans page ; `dmOriginal`
+  pose alors `X-Document: tel-quel` ; l'aperçu écrit « original TF Buddy, pages de transfert telles quelles ».
+- Le banc sert les trois cas selon le mois : octobre 2026 refait, novembre 2026 tel quel (un centime de trop), les
+  autres mois sans page de transfert (le modèle de `pieces.php`).
+- Tests : `tests_rapport_transferts` (43 ok : les deux attentes passées à `false`, l'en-tête dans `dmOriginal`),
+  `tests_documents` (le cas `tel-quel` de `doc.js` dans node, et « sans » qui ne le dit pas).
+- Captures au banc, rien de réécrit (`ETAPE=code node capturer.cjs`) : `code.png` (novembre, cadrage d'`apres-B.png`),
+  `code-sans.png`, `code-refait.png`, `code-entetes.png`.
+- Toujours incertain : au téléphone la mention n'est pas vue ; sans `pdftotext`, pas d'en-tête ; aucun vrai PDF vu.
+
 **Décision de Sam.** `| 10 | 3 | A5, « pages de TF Buddy telles quelles » | oui |`
 
 **Aujourd'hui.** Le cockpit refait au gabarit les pages « Document de transfert » du PDF du mois (`rtrRefaire`,

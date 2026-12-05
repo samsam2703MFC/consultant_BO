@@ -209,21 +209,25 @@ function rtrPages(string $fichier): ?int
 }
 
 /**
- * Le PDF de TF Buddy, ses pages « Document de transfert » refaites ; null si rien n'est à refaire ou si quoi que ce soit
- * manque (le PDF part alors tel quel). $rendu : le rendu HTML → PDF (rapPdfRendu ; un autre dans les tests).
+ * Le PDF de TF Buddy, ses pages « Document de transfert » refaites. null tant qu'aucune page de transfert n'est trouvée
+ * (pas un PDF, outil absent, mois sans report) ; false dès qu'une page est trouvée mais laissée telle quelle (lignes qui
+ * ne retombent pas sur les totaux, page de caisse mêlée, rendu ou assemblage raté) : dmOriginal pose alors
+ * `X-Document: tel-quel` (décision 10 de l'audit complet, 05/12/2026). Le PDF part tel quel dans les deux cas.
+ * $rendu : le rendu HTML → PDF (rapPdfRendu ; un autre dans les tests).
  */
-function rtrRefaire(string $pdf, ?callable $rendu = null): ?string
+function rtrRefaire(string $pdf, ?callable $rendu = null): string|false|null
 {
     $rendu ??= function_exists('rapPdfRendu') ? static fn (string $h, array $m): ?string => rapPdfRendu($h, $m) : null;
     if ($rendu === null || !str_starts_with($pdf, '%PDF')) { return null; }
     $dir = sys_get_temp_dir() . '/rtr-' . bin2hex(random_bytes(6));
     if (!@mkdir($dir, 0700)) { return null; }
+    $debut = null;
     try {
         file_put_contents($dir . '/tfb.pdf', $pdf);
         $n = rtrPages($dir . '/tfb.pdf');
         if ($n === null || $n < 1 || $n > 400) { return null; }
         // La première page « Document de transfert » : elle et les suivantes sont refaites (TF Buddy les met à la fin).
-        $textes = []; $debut = null;
+        $textes = [];
         for ($k = 1; $k <= $n; $k++) {
             $t = rtrOutil('pdftotext', ['-layout', '-f', $k, '-l', $k, $dir . '/tfb.pdf', '-']);
             if ($t === null) { return null; }
@@ -234,11 +238,11 @@ function rtrRefaire(string $pdf, ?callable $rendu = null): ?string
         $suite = '';
         for ($k = $debut; $k <= $n; $k++) {
             // L'en-tête des pages de caisse (en capitales : la note des transferts dit « document de caisse »).
-            if (str_contains($textes[$k], 'DOCUMENT DE CAISSE')) { return null; }
+            if (str_contains($textes[$k], 'DOCUMENT DE CAISSE')) { return false; }
             $suite .= $textes[$k] . "\n";
         }
         $T = rtrLire($suite);
-        if ($T === null) { return null; }
+        if ($T === null) { return false; }
         $mois = (string) $T['sections'][0]['mois'];
         // L'en-tête : celui que les pages de TF Buddy impriment (« Novembre 2026 · édité le 04/12/2026 »), sinon le mois.
         $refs = null;
@@ -252,22 +256,22 @@ function rtrRefaire(string $pdf, ?callable $rendu = null): ?string
         $neuf = null;
         for ($essai = 0; $essai < 2; $essai++) {
             $neuf = $rendu($html, ['piedHtml' => rtrPiedHtml($gauche, $debut, $total)]);
-            if (!is_string($neuf) || !str_starts_with($neuf, '%PDF')) { return null; }
+            if (!is_string($neuf) || !str_starts_with($neuf, '%PDF')) { return false; }
             file_put_contents($dir . '/neuf.pdf', $neuf);
             $m2 = rtrPages($dir . '/neuf.pdf');
-            if ($m2 === null || $m2 < 1) { return null; }
+            if ($m2 === null || $m2 < 1) { return false; }
             if ($debut - 1 + $m2 === $total) { break; }
             $total = $debut - 1 + $m2;
         }
         if ($debut === 1) { return $neuf; }
-        if (rtrOutil('pdfseparate', ['-f', 1, '-l', $debut - 1, $dir . '/tfb.pdf', $dir . '/p-%d.pdf']) === null) { return null; }
+        if (rtrOutil('pdfseparate', ['-f', 1, '-l', $debut - 1, $dir . '/tfb.pdf', $dir . '/p-%d.pdf']) === null) { return false; }
         $parts = [];
         for ($k = 1; $k < $debut; $k++) { $parts[] = $dir . '/p-' . $k . '.pdf'; }
-        if (rtrOutil('pdfunite', array_merge($parts, [$dir . '/neuf.pdf', $dir . '/fin.pdf'])) === null) { return null; }
+        if (rtrOutil('pdfunite', array_merge($parts, [$dir . '/neuf.pdf', $dir . '/fin.pdf'])) === null) { return false; }
         $fin = (string) @file_get_contents($dir . '/fin.pdf');
-        return str_starts_with($fin, '%PDF') && rtrPages($dir . '/fin.pdf') === $total ? $fin : null;
+        return str_starts_with($fin, '%PDF') && rtrPages($dir . '/fin.pdf') === $total ? $fin : false;
     } catch (Throwable $e) {
-        return null;
+        return $debut !== null ? false : null;
     } finally {
         foreach ((array) glob($dir . '/*') as $f) { @unlink((string) $f); }
         @rmdir($dir);

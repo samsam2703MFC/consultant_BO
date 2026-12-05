@@ -435,6 +435,8 @@ function dmOriginal(string $chemin, string $fichier, ?callable $refaire = null):
     if ($refaire !== null) {
         $neuf = $refaire($pdf);
         if (is_string($neuf) && str_starts_with($neuf, '%PDF')) { $pdf = $neuf; header('X-Document: refait'); }
+        // Des pages à refaire, laissées telles quelles (garde-fou, outil manquant) : l'aperçu le dit (doc.js).
+        elseif ($neuf === false) { header('X-Document: tel-quel'); }
     }
     header('Content-Type: application/pdf');
     header('Content-Length: ' . strlen($pdf));

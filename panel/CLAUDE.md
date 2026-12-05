@@ -254,7 +254,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   - Les chiffres : relus dans le texte du PDF.
   - Les lignes : une par facture, date de vente et taux.
   - Le garde-fou : si les lignes ne retombent pas au centime sur les totaux, ou si poppler-utils / le rendu manquent,
-    le PDF part tel quel.
+    le PDF part tel quel. Des pages trouvées mais laissées : `X-Document: tel-quel`, l'aperçu écrit « original TF Buddy,
+    pages de transfert telles quelles » (décision 10, 05/12/2026).
   - Tests : `php panel/bin/tests_rapport_transferts.php`.
   Rien ne s'écrit : le magasin ne change pas ses objectifs (consultant ou réseau). L'« Objectif du jour » reste le budget
   du cockpit. Les dates sont contrôlées au cockpit (TF Buddy ne le fait pas partout). Les objectifs demandent le compte

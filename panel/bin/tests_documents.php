@@ -326,17 +326,25 @@ const ouvrir = async x => { xdoc = x; window.DashDoc.ouvrir({ url: '/api/cockpit
   touche('Escape', false); o.retour = D.activeElement.nom; o.ecoute = !!docL.keydown;
   D.activeElement = ouvreur; o.compose = await ouvrir('compose'); touche('Escape', false);
   D.activeElement = ouvreur; o.refait = await ouvrir('refait'); touche('Escape', false);
+  D.activeElement = ouvreur; o.telQuel = await ouvrir('tel-quel'); touche('Escape', false);
+  D.activeElement = ouvreur; o.apres = await ouvrir(null); touche('Escape', false);
   process.stdout.write(JSON.stringify(o));
 })().catch(e => process.stdout.write(JSON.stringify({ erreur: String(e && e.stack || e) })));
 JS);
     $r = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($h) . ' ' . escapeshellarg(__DIR__ . '/../public/dashboard/doc.js') . ' 2>&1'), true);
     @unlink($h0); @unlink($h);
     verifie('le harnais de la visionneuse a tourné', is_array($r) && !isset($r['erreur']), is_array($r) ? (string) ($r['erreur'] ?? '') : 'node n’a pas rendu de JSON');
-    $r = is_array($r) ? $r + ['sans' => '', 'compose' => '', 'refait' => ''] : ['sans' => '', 'compose' => '', 'refait' => ''];
+    $r = is_array($r) ? $r + ['sans' => '', 'compose' => '', 'refait' => '', 'telQuel' => '', 'apres' => ''] : ['sans' => '', 'compose' => '', 'refait' => '', 'telQuel' => '', 'apres' => ''];
     verifie('B8 : l’original servi à la place du composé (sans X-Document) : dit sous le titre, sans bascule', str_contains($r['sans'], 'Facture_F-1.pdf · original TF Buddy')
         && !str_contains($r['sans'], 'data-doc="original"') && !str_contains($r['sans'], 'data-doc="compose"'), $r['sans']);
     verifie('B8 : le composé (X-Document: compose) ou la page refaite : la bascule « Original TF Buddy »', str_contains($r['compose'], 'data-doc="original"') && str_contains($r['compose'], 'Original TF Buddy')
         && !str_contains($r['compose'], '· original TF Buddy') && str_contains($r['refait'], 'data-doc="original"'));
+    // Décision 10 (05/12/2026, variante B) : des pages de transfert laissées telles quelles (X-Document: tel-quel).
+    verifie('10 : X-Document: tel-quel : « original TF Buddy, pages de transfert telles quelles » sous le titre, sans bascule',
+        str_contains($r['telQuel'], 'Facture_F-1.pdf · original TF Buddy, pages de transfert telles quelles</span>') && !str_contains($r['telQuel'], 'data-doc="original"')
+        && !str_contains($r['telQuel'], 'data-doc="compose"'), $r['telQuel']);
+    verifie('10 : sans X-Document (ni avant ni après un « tel-quel ») : « original TF Buddy » seul', !str_contains($r['sans'], 'pages de transfert')
+        && str_contains($r['apres'], 'Facture_F-1.pdf · original TF Buddy</span>'), $r['apres']);
     verifie('D4 : le X est un bouton icône (SVG), plus un « × »', str_contains($r['compose'], 'class="btn btn--sm btn--icon doc-x" data-doc="fermer" aria-label="Fermer"><svg') && !str_contains($r['compose'], '>×<'));
     verifie('A8 : le focus sur Fermer à l’ouverture, gardé après le chargement (pas sur le voile)', ($r['focusCharge'] ?? null) === 'fermer', json_encode($r['focusCharge'] ?? null));
     verifie('A8 : Tab reste dans la fenêtre (du dernier au premier, Maj+Tab du premier au dernier), sinon libre', ($r['ordre'] ?? null) === ['imprimer', 'telecharger', 'fermer', 'doc-cadre']
