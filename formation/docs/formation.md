@@ -1003,6 +1003,17 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   Captures non refaites (garde d'accès, https coupé ; fichiers servis identiques à la branche de déploiement) :
   `dash-frais`, `dash-concurrence`, `dash-mobile`, `dash-promos` et la partie 11 s'ajoutent à la liste. NL à relire.
   À décider : citer « Copier du mois précédent » dans la SOP 5.7 (geste nouveau) ; la partie 1 (« seuls… enregistrent »).
+- **06/12/2026 — ART-PIL-01 v1.17, SOP-PIL-01 v1.12** (dashboard jusqu'à `1780ddef` du 05/12, 94 commits du dashboard
+  depuis `dfb7ebe7`, l'audit complet du 05/12) : le résultat du jour « provisoire » avant la fermeture habituelle (frais au
+  prorata de la journée, personnel des heures faites) et le CA de l'Opérationnel lu au rapport de caisse, « lu à … »
+  (`9712627b`) ; « N jours sans rapport de caisse : chiffre provisoire » (`03c6eb01`) ; trois micro-icônes devant
+  Rechercher (caisse, redevances, Stripe ; `e573e247`) ; Trésorerie › Frais devient le formulaire de la structure de
+  marque quand elle est publiée (`e2302e56`) ; Tâches, filtre « À venir » (`a2cd6d58`) ; écart des Prix comparés
+  (`4fcfbb38`) ; « Relire » relit tout, « Recharger » après une mise en ligne (`ec2ad6f2`, `44ade615`). Hors champ : les
+  modules repris de TF Buddy, Mon équipe, Assistant IA, couleurs au jeton. Article : parties 1, 2, 4, 10, 19, 30, 34, une
+  question ; SOP 3.1, 5.7 (geste nouveau : remplir les postes de la marque ; encodé sans --revalider). Captures non
+  refaites (garde d'accès ; fichiers servis identiques à la branche de déploiement) : `dash-pl` et `dash-frais`
+  s'ajoutent à la liste. NL à relire.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)

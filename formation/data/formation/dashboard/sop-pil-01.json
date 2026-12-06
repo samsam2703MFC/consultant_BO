@@ -204,8 +204,8 @@
       "nl": "Het resultaat van de dag"
      },
      "texte": {
-      "fr": "Lire le P&L court, hors TVA : chiffre d’affaires hors TVA, marge brute, résultat.\nCoût matière au-dessus de son seuil (la cible food cost du réseau) ou personnel au-dessus de sa cible (la cible personnel ; or au-dessus, rouge au-dessus de 20 %) : noter la cause probable.",
-      "nl": "De korte W&V lezen, exclusief btw: omzet exclusief btw, brutomarge, resultaat.\nGrondstofkost boven zijn drempel (de food-cost-doelstelling van het netwerk) of personeelskost boven zijn doelstelling (de personeelsdoelstelling; goud erboven, rood boven 20 %): de waarschijnlijke oorzaak noteren."
+      "fr": "Lire le P&L court, hors TVA : chiffre d’affaires hors TVA, marge brute, résultat.\nCoût matière au-dessus de son seuil (la cible food cost du réseau) ou personnel au-dessus de sa cible (la cible personnel ; or au-dessus, rouge au-dessus de 20 %) : noter la cause probable.\n« provisoire » à côté du résultat : la fermeture habituelle n’est pas passée ; le résultat définitif se relit après.",
+      "nl": "De korte W&V lezen, exclusief btw: omzet exclusief btw, brutomarge, resultaat.\nGrondstofkost boven zijn drempel (de food-cost-doelstelling van het netwerk) of personeelskost boven zijn doelstelling (de personeelsdoelstelling; goud erboven, rood boven 20 %): de waarschijnlijke oorzaak noteren.\n« provisoire » (voorlopig) naast het resultaat: het gewone sluitingsuur is nog niet voorbij; het definitieve resultaat lees je daarna opnieuw."
      },
      "critique": false,
      "photo": "dash-pl.jpg",
@@ -458,8 +458,8 @@
       "nl": "De kosten van de maand en hun btw"
      },
      "texte": {
-      "fr": "Ouvrir Les chiffres › Trésorerie, onglet Frais, le mois clos.\nChaque poste de « À corriger » (« TVA à indiquer ») : son bouton mène à la ligne ; y indiquer « TVA comprise ? » Oui ou Non, et le taux.\nUn doute sur un poste : la facture du fournisseur dit si le montant contient la TVA.\nSans cela, le poste compte TVA comprise et le résultat du P&L est trop bas.",
-      "nl": "De cijfers › Thesaurie openen, tabblad Frais, de afgesloten maand.\nElke post van « À corriger » (« TVA à indiquer »): zijn knop leidt naar de lijn; er « TVA comprise ? » (btw inbegrepen?) Ja of Nee aanduiden, en het tarief.\nTwijfel over een post: de factuur van de leverancier zegt of het bedrag btw bevat.\nZonder dat telt de post met btw en is het resultaat van de W&V te laag."
+      "fr": "Ouvrir Les chiffres › Trésorerie, onglet Frais, le mois clos.\nChaque poste de « À corriger » (« TVA à indiquer ») : son bouton mène à la ligne ; y indiquer « TVA comprise ? » Oui ou Non, et le taux.\nUn doute sur un poste : la facture du fournisseur dit si le montant contient la TVA.\nSans cela, le poste compte TVA comprise et le résultat du P&L est trop bas.\nQuand la marque a publié ses postes, l’onglet est son formulaire : chaque poste « à remplir » de « À corriger » mène à son champ ; y écrire le montant du mois, celui de la facture, puis quitter le champ ou Entrée.",
+      "nl": "De cijfers › Thesaurie openen, tabblad Frais, de afgesloten maand.\nElke post van « À corriger » (« TVA à indiquer »): zijn knop leidt naar de lijn; er « TVA comprise ? » (btw inbegrepen?) Ja of Nee aanduiden, en het tarief.\nTwijfel over een post: de factuur van de leverancier zegt of het bedrag btw bevat.\nZonder dat telt de post met btw en is het resultaat van de W&V te laag.\nAls het merk zijn posten gepubliceerd heeft, is het tabblad zijn formulier: elke post « à remplir » (in te vullen) van « À corriger » leidt naar zijn veld; daar het bedrag van de maand invullen, dat van de factuur, en dan het veld verlaten of Enter."
      },
      "critique": false,
      "photo": "dash-frais.jpg",
