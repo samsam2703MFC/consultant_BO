@@ -18,10 +18,15 @@
  *           écran du banc ne montre est montrée sur un élément du banc dont on pose la classe à la main (dit dans le titre).
  *           Écrit comparaison-lot2b.json, comparaison-lot3b.json et planche-lots2-3-suite.png (coupée en -a / -b au-delà
  *           de 7 000 px de haut).
+ *   suite4 (09/12/2026, sur l'accord de Sam, « oui pour tout », devant planche-lot4c.png et planche-lot4d.png) : les b à
+ *           ΔE > 2 de l'Opérationnel au jeton, le bleu #1F5F8B des clients pro à --canal-pro (et la commande en cours, la
+ *           facture, la dégustation à --chart-goal), la règle morte .op-fl .pis b.vi retirée. Les écrans du lot 4, avant
+ *           (AVANT = le commit d'avant la suite) / après ; puis chaque valeur changée agrandie, comme la suite des lots 2
+ *           et 3. Écrit comparaison-lot4b.json et planche-lot4-suite.png (coupée en -a / -b au-delà de 7 000 px de haut).
  * Données : la fausse API du tournage (panel/tools/videos/mock.js, « Magasin démo », 19/11/2026), plus, pour l'Assistant,
  * une équipe d'agents fictive (six humeurs) et un budget bas. Rien ne sort de 127.0.0.1.
  *   $SCR/outils/demarrer.sh <arbre> <nom> <port banc> <port site>
- *   AVANT=<commit> SITE=http://127.0.0.1:8780 OUT=<dossier des captures> node …/capturer-lots.cjs 1|2|3|4|suite
+ *   AVANT=<commit> SITE=http://127.0.0.1:8780 OUT=<dossier des captures> node …/capturer-lots.cjs 1|2|3|4|suite|suite4
  * Écrit comparaison-lot<N>.json à côté de lui (et planche-lot<N>.png pour les lots 2 et 3 ; planche-lot4a.png, planche-lot4b.png…
  * pour le lot 4, coupée à 7 000 points de haut) ; les captures vont dans OUT. */
 'use strict';
@@ -31,7 +36,7 @@ const { RACINE } = require('./relever.cjs');
 const { regles, deltaE } = require('./css.cjs');
 const mock = require(path.join(RACINE, 'panel/tools/videos/mock.js'));
 const LOT = process.argv[2], SITE = process.env.SITE || 'http://127.0.0.1:8780', AVANT = process.env.AVANT, OUT = process.env.OUT;
-if (!/^([1234]|suite)$/.test(LOT) || !AVANT || !OUT) { throw new Error('usage : AVANT=<commit> OUT=<dossier> node capturer-lots.cjs 1|2|3|4|suite'); }
+if (!/^([1234]|suite|suite4)$/.test(LOT) || !AVANT || !OUT) { throw new Error('usage : AVANT=<commit> OUT=<dossier> node capturer-lots.cjs 1|2|3|4|suite|suite4'); }
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(SITE)) { throw new Error('le site sur 127.0.0.1'); }
 fs.mkdirSync(OUT, { recursive: true });
 const DASH = 'panel/public/dashboard/dashboard.css', GLOBAL = 'shared/public/assets/ds/global.css', DJS = 'panel/public/dashboard/dashboard.js';
@@ -226,6 +231,7 @@ const touches = (p, sels) => p.evaluate(L => L.map(s => { if (s === ':root') { r
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://', '--lang=fr-BE'], env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8' }) });
   if (LOT === 'suite') { await suite(b); await b.close(); return; }
+  if (LOT === 'suite4') { await suite4(b); await b.close(); return; }
   const C = changees(), sels = [...new Set(C.map(c => c.selecteur))], vus = {}, res = [], err = [];
   const SEUL = process.env.SEUL ? process.env.SEUL.split(',') : null;   // SEUL=taches,revue-bilan : ces écrans seulement (essai)
   for (const e of ECRANS[LOT].filter(x => !SEUL || SEUL.includes(x.nom))) {
@@ -680,14 +686,14 @@ const GARDEES = [
   ['#2D7A3E ×7', 'le vert d’une tâche faite (Revue du soir)', 'sans jeton, classe d'],
 ];
 async function zoomer(b, z, cote) {
-  const e = ECRANS[z.lot].find(x => x.nom === z.ecran);
+  const e = z.e || ECRANS[z.lot].find(x => x.nom === z.ecran);
   const ecran = Object.assign({}, e, { gestes: async p => { if (e.gestes) { await e.gestes(p); } if (z.force) { await z.force(p); await p.waitForTimeout(300); } } });
   const p = await ouvrir(b, cote, ecran);
   await p.$eval(z.zone, el => el.scrollIntoView({ block: 'center' }));
-  const r = await p.evaluate(([s, m, lm]) => { const a = document.querySelector(s).getBoundingClientRect();
+  const r = await p.evaluate(([s, m, lm, hm]) => { const a = document.querySelector(s).getBoundingClientRect();
     const x = Math.max(0, Math.round(a.left) - m), y = Math.max(0, Math.round(a.top) - m);
-    return { x, y, width: Math.min(lm, innerWidth - x, Math.round(a.width) + 2 * m), height: Math.min(innerHeight - y, Math.round(a.height) + 2 * m) }; }, [z.zone, z.marge || 6, z.largeurMax || 1e5]);
-  const f = `suite-${ZOOMS.indexOf(z)}-${cote}.png`;
+    return { x, y, width: Math.min(lm, innerWidth - x, Math.round(a.width) + 2 * m), height: Math.min(hm, innerHeight - y, Math.round(a.height) + 2 * m) }; }, [z.zone, z.marge || 6, z.largeurMax || 1e5, z.hauteurMax || 1e5]);
+  const f = z.id ? `${z.id}-${cote}.png` : `suite-${ZOOMS.indexOf(z)}-${cote}.png`;
   await p.screenshot({ path: path.join(OUT, f), clip: r }); err2.push(...p.err.map(x => z.ecran + ' : ' + x)); await p.context().close();
   return f;
 }
@@ -754,5 +760,162 @@ async function plancheSuite(b, C) {
     const ha = await rendre(page(ZOOMS.slice(0, n), T + ' (a)', false), 'planche-lots2-3-suite-a.png'), hb = await rendre(page(ZOOMS.slice(n), T + ' (b)', true), 'planche-lots2-3-suite-b.png');
     console.log(`✓ planche-lots2-3-suite-a.png (${ha} px), -b.png (${hb} px)`); if (hb > 7000) { console.log('⚠ la partie b dépasse 7 000 px'); }
   }
+  if (err2.length) { console.log('erreurs de page (planche) : ' + err2.join(' | ')); }
+}
+
+/* ---- La suite du lot 4 (09/12/2026, Sam : « oui pour tout ») ----------------------------------------------------- */
+async function suite4(b) {
+  const C = changees(), sels = [...new Set(C.map(c => c.selecteur))];
+  if (!process.env.PLANCHE_SEULE) {
+    const SEUL = process.env.SEUL ? process.env.SEUL.split(',') : null, vus = {}, res = [], err = [];
+    for (const e of ECRANS[4].filter(x => !SEUL || SEUL.includes(x.nom))) {
+      for (const cote of ['avant', 'apres']) {
+        const p = await ouvrir(b, cote, e); await capturer(p, `suite4-${e.nom}-${cote}.png`, e);
+        if (cote === 'apres') { (await touches(p, sels)).forEach((n, i) => { vus[sels[i]] = Math.max(vus[sels[i]] || 0, n); }); }
+        err.push(...p.err.map(x => e.nom + ' : ' + x)); await p.context().close();
+      }
+      const d = await comparer(b, `suite4-${e.nom}-avant.png`, `suite4-${e.nom}-apres.png`);
+      res.push(Object.assign({ ecran: e.nom, vue: e.vue }, d));
+      console.log('lot 4b', e.nom.padEnd(20), d.octets_identiques ? 'identiques à l’octet' : `${d.points} points diffèrent sur ${d.total} (écart d’un canal : ${d.ecart_max_canal} / 255 au plus ; zone ${JSON.stringify(d.zone)})`);
+    }
+    const touchees = sels.map(s => ({ selecteur: s, elements_a_l_ecran: vus[s] || 0 }));
+    if (SEUL || process.env.SONDE) { touchees.forEach(t => console.log(String(t.elements_a_l_ecran).padStart(4), t.selecteur)); console.log(err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page'); return; }
+    const sortie = { lot: '4b', quoi: 'suite du lot 4 : les b à ΔE > 2 de l’Opérationnel au jeton, le bleu des clients pro à --canal-pro (la commande en cours, la facture, la dégustation à --chart-goal), sur l’accord de Sam du 09/12/2026 (« oui pour tout ») ; la règle morte .op-fl .pis b.vi retirée',
+      avant: AVANT, site: 'site assemblé, fausse API du tournage (Magasin démo, ' + mock.DEMO.date + ')', captures: '1280 × 900, échelle 2 (téléphone : 390 × 844)',
+      declarations_changees: C.length, changements: C, ecrans: res, valeurs_agrandies: ZOOMS4.map(z => ({ ou: z.titre, valeurs: z.valeurs.map(v => ({ role: v[0], avant: v[1], apres: /^--/.test(v[2]) ? 'var(' + v[2] + ')' : v[3], deltaE: +deltaE(surBlanc(v[1]), surBlanc(v[3])).toFixed(1) })) })),
+      gardees: GARDEES4.map(g => ({ valeur: g[0], ou: g[1], pourquoi: g[2] })), regles_touchees: touchees, erreurs_de_page: err };
+    fs.writeFileSync(path.join(__dirname, 'comparaison-lot4b.json'), JSON.stringify(sortie, null, 1) + '\n');
+    console.log(`comparaison-lot4b.json : ${C.length} déclarations ; ` + (err.length ? 'erreurs de page : ' + err.join(' | ') : 'aucune erreur de page'));
+  }
+  await plancheSuite4(b, C);
+}
+/** Chaque valeur changée de la suite du lot 4, agrandie (comme ZOOMS) ; `z.id` nomme les captures. Les écrans sont ceux
+ *  du lot 4 (bureau 1 280 px, téléphone 390 px). « à la main » : l'élément n'est à aucun écran du banc, il y est glissé ou
+ *  sa classe y est posée. */
+const T4 = 'telephone', PSO = '--prize-soft', SSO = '--stop-soft';
+const ZOOMS4 = [
+  { titre: 'Au téléphone, la vitrine : « vide » et « va manquer »', ecran: T4, zone: '.op-v3s', marge: 4,
+    valeurs: [['fond d’une rupture (« 2 vides »)', '#F8E0E3', SSO, '#F7E0DC'], ['fond d’un produit qui va manquer', '#FBECD8', PSO, '#F6E7CE']] },
+  { titre: 'Au téléphone, la vitrine : l’onglet long life choisi (le geste : toucher L)', ecran: T4, force: async p => { await p.click('[data-opvie="L"]'); }, zone: '.op-v3s', marge: 4,
+    valeurs: [['fond de l’onglet L choisi', '#F3F7FB', '--table-head', '#FBF9F5']] },
+  { titre: 'Au téléphone, la short life heure par heure (bande glissée à la main sous la vitrine)', ecran: T4,
+    force: glisser('.op-v3s', '<div class="op-hb z-hb" style="padding:8px 12px"><span class="lb">Exemple fictif · le vendu de chaque heure</span><div class="c"><span class="vp">8<i>9 h</i></span><span class="vn">12<i>14 h</i></span><span class="vp att">5<i>15 h</i></span><span class="vn ko">0<i>16 h</i></span></div></div>', 'afterend'), zone: '.z-hb', marge: 4,
+    valeurs: [['liseré de l’heure en cours', '#222222', '--ink', '#1c1a17'], ['fond d’une heure sous la prévision', '#FBECD8', PSO, '#F6E7CE'], ['fond d’une heure vide', '#F8E0E3', SSO, '#F7E0DC']] },
+  { titre: 'La journée (bureau) : l’équipe hors poste (couverte par .op-ds), l’étiquette d’une ligne (« exemple », glissée à la main)', ecran: 'operationnel',
+    force: glisser('.op-fl .pis', '<span class="lbl" style="left:58%">exemple</span>'), zone: '.op-fl', marge: 6,
+    valeurs: [['une personne hors poste', '#BDB3A6', '--faint', '#B8B2A8'], ['l’étiquette d’une ligne', '#8A5A12', '--prize-ink', '#7A5207']] },
+  { titre: 'Au téléphone, le stock : le liseré d’un stock négatif', ecran: T4, zone: '.db-stbar.ko', marge: 6,
+    valeurs: [['liseré, le rouge à 35 %', 'rgba(192,24,43,.35)', 'rgba(163,32,20,.35)', 'rgba(163,32,20,.35)']] },
+  { titre: 'Au téléphone, le duel du B2B : les hachures de J−7 (classe b2b posée à la main sur le duel)', ecran: T4, force: poser('.op-duel', ['b2b']), zone: '.op-duel .op-piste.p7', marge: 8,
+    valeurs: [['le trait clair des hachures', '#E9DCC6', PSO, '#F6E7CE']] },
+  { titre: 'Une feuille en bas d’écran (sous 760 px : la fiche de stock, à 740 px de large) : la poignée', ecran: 'fiche-stock-740',
+    e: Object.assign({}, ECRANS[4].find(x => x.nom === 'fiche-stock'), { nom: 'fiche-stock-740', largeur: 740 }),
+    zone: '#db-stk .fi-modale', marge: 0, hauteurMax: 60,
+    valeurs: [['la poignée', '#D8D1C7', '--line', '#e6e0d8']] },
+  { titre: 'La vitrine (bureau) : le tableau heure par heure de la short life et sa légende (glissés à la main)', ecran: 'vitrine',
+    force: glisser('.vt-l', '<div class="z-tbh" style="padding:6px 0 10px"><table class="db-t op-tbh" style="width:auto"><thead><tr><th>Exemple fictif</th><th class="h">13 h</th><th class="h now">14 h</th><th class="h">15 h</th><th class="h">16 h</th></tr></thead><tbody><tr><td>Croissant</td><td class="h vp">8</td><td class="h vn">12</td><td class="h vp att">5</td><td class="h vn ko">0</td></tr></tbody></table><div class="op-hleg"><span><i class="now"></i>l’heure en cours</span><span><i class="att"></i>sous la prévision</span><span><i class="ko"></i>vide</span></div></div>', 'beforebegin'),
+    zone: '.z-tbh', marge: 4, largeurMax: 700,
+    valeurs: [['l’heure en cours (tête, case, légende)', '#222222', '--ink', '#1c1a17'], ['sous la prévision', '#FBECD8', PSO, '#F6E7CE'], ['vide', '#F8E0E3', SSO, '#F7E0DC']] },
+  { titre: 'La vitrine (bureau) : l’heure d’un produit sans état (états ko / att retirés à la main de la première ligne)', ecran: 'vitrine', force: poser('.vt-l', [], ['ko', 'att']), zone: '.vt-l', marge: 4, largeurMax: 700,
+    valeurs: [['fond de l’heure', '#F3F7F3', '--table-head', '#FBF9F5']] },
+  { titre: 'La fiche de stock : « sans recuisson » (le texte #9B1324 reste)', ecran: 'fiche-stock', zone: '#db-stk .sk-sc .a', marge: 10,
+    valeurs: [['fond', '#FBE3E6', SSO, '#F7E0DC']] },
+  { titre: 'La fiche de stock : une cuisson passée (classe gr posée à la main sur les étiquettes du graphique)', ecran: 'fiche-stock',
+    force: p => p.$$eval('#db-stk .sk-gr text.lb', L => L.forEach(e => e.classList.add('gr'))), zone: '#db-stk .sk-gr', marge: 4,
+    valeurs: [['texte', '#6F675E', '--muted', '#7a736a']] },
+  { titre: 'Les invendus : l’étiquette « casse » (le texte #9F1424 reste)', ecran: 'invendus', zone: '#db-invm .db-inv-tag.casse', marge: 10,
+    valeurs: [['fond', '#FBE3E5', SSO, '#F7E0DC']] },
+  { titre: 'Les invendus : l’étiquette « qualité »', ecran: 'invendus', zone: '#db-invm .db-inv-tag.qual', marge: 10,
+    valeurs: [['fond', '#FDF0D8', PSO, '#F6E7CE']] },
+  { titre: 'Les invendus : l’étiquette « dégustation »', ecran: 'invendus', zone: '#db-invm .db-inv-tag.degu', marge: 10,
+    valeurs: [['texte', '#1F5F8B', '--chart-goal', '#1B6FA8']] },
+  { titre: 'L’équipe du jour : les heures', ecran: 'equipe', zone: '.eq-c', marge: 8,
+    valeurs: [['bord d’une heure', '#EADFCE', '--line', '#e6e0d8']] },
+  { titre: 'L’équipe du jour : la ligne choisie', ecran: 'equipe', zone: '.eq-tab tr.on', marge: 4, largeurMax: 900,
+    valeurs: [['fond', '#FFF6E8', '--total-line', '#F8F4EE']] },
+  { titre: 'L’équipe du jour : l’étiquette « production » (glissée à la main au-dessus du tableau)', ecran: 'equipe',
+    force: async p => { await p.waitForTimeout(1200); await p.$eval('.eq-tab', el => el.insertAdjacentHTML('beforebegin', '<div class="eq-dt z-eqdt"><span class="k">Exemple</span><span class="pill pr">production</span><span class="pill ve">vente</span></div>')); }, zone: '.z-eqdt', marge: 6,
+    valeurs: [['fond', '#F2E6D6', PSO, '#F6E7CE']] },
+  { titre: 'Mois : la carte des canaux, quand il y a du pro (le bord)', ecran: 'mois-canaux', zone: '.db-split.on', marge: 4, largeurMax: 1100, hauteurMax: 300,
+    valeurs: [['bord de la carte', '#1F5F8B', '--canal-pro', '#7A5C2E']] },
+  { titre: 'Mois, un canal ouvert : une baisse', ecran: 'mois-canal-ouvert', zone: '.co-tuile:has(.co-delta.ko)', marge: 6,
+    valeurs: [['texte de la baisse', '#A61E1E', '--stop', '#A32014']] },
+  { titre: 'Mois, un canal ouvert : le cumul face au mois d’avant', ecran: 'mois-canal-ouvert', zone: '.co-graphe', marge: 4, largeurMax: 1100,
+    valeurs: [['texte et tracé d’une baisse', '#A61E1E', '--stop', '#A32014']] },
+  { titre: 'Les clients pro : la carte B2B (glissée à la main au Mois, données fictives)', ecran: 'mois-canaux',
+    force: glisser('.db-split', '<div class="db-card db-pro on z-pro" style="margin-bottom:12px"><div class="ct"><span class="db-lab">Clients pro — B2B · exemple fictif</span><span class="db-mini">aujourd’hui <b class="pro">412 €</b></span></div><div style="padding:10px 16px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="db-pro-part att">18 % du CA</span><span class="db-pro-part ko">31 % du CA</span><span class="db-pro-tag f">facture</span><span class="db-pro-tag d">devis</span></div><div style="padding:0 16px 14px;max-width:320px"><div class="db-pro-serie"><i style="height:40%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:90%"></i><i class="we" style="height:30%"></i><i style="height:65%"></i></div></div></div>', 'beforebegin'),
+    zone: '.z-pro', marge: 4, largeurMax: 1100,
+    valeurs: [['bord de la carte, chiffre, série', '#1F5F8B', '--canal-pro', '#7A5C2E'], ['fond d’une part à surveiller', '#FBECD8', PSO, '#F6E7CE'], ['fond d’une part trop haute', '#F8E0E3', SSO, '#F7E0DC'],
+      ['texte de l’étiquette « facture »', '#1F5F8B', '--chart-goal', '#1B6FA8'], ['fond de l’étiquette « devis »', '#FFF2E3', '--chip', '#EDE7DE']] },
+  { titre: 'Comptoir et clients pro (glissée à la main au Mois, données fictives)', ecran: 'mois-canaux',
+    force: glisser('.db-split', '<div class="db-card db-split on z-split" style="margin-bottom:12px"><div class="ct"><span class="db-lab">Comptoir et clients pro · exemple fictif</span></div><div class="db-split-bar"><i class="c" style="width:72%"></i><i class="p" style="width:28%"></i></div><div class="db-split-g"><div class="c"><div class="k">Comptoir</div><div class="v">1 040 €</div></div><div class="p"><div class="k">Clients pro</div><div class="v">412 €</div></div></div></div>', 'beforebegin'),
+    zone: '.z-split', marge: 4, largeurMax: 1100,
+    valeurs: [['bord de la carte, barre, bord et chiffre de la tuile pro', '#1F5F8B', '--canal-pro', '#7A5C2E']] },
+  { titre: 'Mois : la promotion du jour, un verdict « à revoir », un jour sous J−7, une commande en cours (glissés à la main)', ecran: 'mois-canaux',
+    force: glisser('.db-split', '<div class="db-card z-div" style="margin-bottom:12px;padding:12px 16px"><div class="db-promo-jour on"><b>Aujourd’hui, de 14 h à 17 h</b> — exemple fictif</div><p style="margin:10px 0 0;font-size:20px"><span class="co-verdict ko">À revoir</span> 1 480 € <small class="db-j7 ko">−12 %</small></p><p style="margin:8px 0 0"><span class="co-st enc">en cours</span> · <span class="co-st ok">retirée</span></p></div>', 'beforebegin'),
+    zone: '.z-div', marge: 4, largeurMax: 700,
+    valeurs: [['fond de la promotion du jour', '#FFF2E3', '--chip', '#EDE7DE'], ['fond du verdict « à revoir »', '#F8E3E5', SSO, '#F7E0DC'], ['fond d’un jour sous J−7', '#F8E3E5', SSO, '#F7E0DC'], ['texte d’une commande « en cours »', '#1F5F8B', '--chart-goal', '#1B6FA8']] },
+  { titre: 'La frise des postes, intensité 3 (glissée à la main : seules les maquettes du marketing l’écrivent)', ecran: 'mois-canaux',
+    force: glisser('.db-split', '<div class="db-card z-fz" style="margin-bottom:12px"><div class="db-fz"><div class="row"><div class="n">Exemple</div><div class="hs" style="grid-template-columns:repeat(4,1fr)"><i class="p1">1</i><i class="p2">2</i><i class="p3">3</i><i class="p3">3</i></div></div></div></div>', 'beforebegin'),
+    zone: '.z-fz', marge: 4, largeurMax: 700,
+    valeurs: [['intensité 3', '#A83B48', '--chart-real', '#B03048']] },
+];
+/** Gardées (Sam, 09/12/2026 : « oui pour tout » à la recommandation) ou hors de ses cas, et pourquoi. */
+const GARDEES4 = [
+  ['#F3E9C9', 'la piste de la barre dorée (objectif atteint)', 'l’or de l’objectif atteint, une identification'],
+  ['#E9EEF6', 'le fond de la réponse « pas besoin de recuire »', 'une identification (--chart-goal-soft est des graphiques)'],
+  ['#2F5D8A ×3, #9FBBD6, #C6D8E8, #1F3F5E', 'les bleus de J−7 (duel, texte « trop »)', 'J−7, une comparaison, pas un objectif (comme #2F6EA5)'],
+  ['#0F3B5C ×6', 'le canal livraison', 'au bleu du click & collect, les deux canaux ne se distingueraient plus'],
+  ['#8C1020 ×4', 'la projection du duel au téléphone, une part pro trop haute', 'le jeton proposé est trop loin (ΔE 11)'],
+  ['#2A78D6 ×3', 'les ventes cumulées de la fiche de stock, le focus d’une promotion', 'le jeton le plus proche est Facebook'],
+  ['#1F4E8C ×2', 'le chiffre « pas besoin de recuire », le prix d’une promotion', 'gardé comme à Semaine et Tâches'],
+  ['#B8742A ×2', 'le four et la production d’une heure (équipe)', 'hors des cas de la recommandation : gardé, à redire à Sam'],
+  ['#9B1324 ×2, #9F1424', 'le texte « sans recuisson », le nombre à manquer, l’étiquette « casse »', 'hors des cas de la recommandation (rouges foncés, pas #A61E1E) : gardés, à redire à Sam'],
+  ['#E9C4C9', 'les hachures de la projection du duel (avec #D9A3AB)', 'hors des cas : un rose de hachure, au jeton --chart-prev, pas un fond --stop-soft ; gardé, à redire à Sam'],
+];
+async function plancheSuite4(b, C) {
+  for (const [k, z] of ZOOMS4.entries()) { z.lot = 4; z.id = 'suite4-z' + k; z.f = {}; for (const cote of ['avant', 'apres']) { z.f[cote] = await zoomer(b, z, cote); } }
+  const W = 560, pt = n => String(Math.round(n * 10) / 10).replace('.', ',');
+  const dim = f => { const t = fs.readFileSync(path.join(OUT, f)); return [t.readUInt32BE(16), t.readUInt32BE(20)]; };
+  const im = f => { const [w] = dim(f); return `<img src="${img(f)}" style="width:${Math.min(W, w)}px">`; };
+  for (const z of ZOOMS4) { z.pareil = fs.readFileSync(path.join(OUT, z.f.avant)).equals(fs.readFileSync(path.join(OUT, z.f.apres))); }
+  const ligne = z => `<p class="t">${esc(z.titre)}${z.pareil ? ' <span class="n">— identique à l’octet ici</span>' : ''}</p><div class="r"><div class="c"><p class="s">Avant</p>${im(z.f.avant)}${z.valeurs.map(v => `<p class="v"><i style="background:${v[1]}"></i><code>${esc(v[1])}</code> ${esc(v[0])}</p>`).join('')}</div>
+    <div class="c"><p class="s">Après · au jeton</p>${im(z.f.apres)}${z.valeurs.map(v => `<p class="v"><i style="background:${v[3]}"></i><code>${esc(/^--/.test(v[2]) ? 'var(' + v[2] + ')' : v[3])}</code> ΔE ${pt(deltaE(surBlanc(v[1]), surBlanc(v[3])))}</p>`).join('')}</div></div>`;
+  const retirees = [...new Set(C.filter(c => c.regle_retiree).map(c => c.selecteur))];
+  const fin = `<h2>Gardées</h2><table>${GARDEES4.map(g => `<tr><td><code>${esc(g[0])}</code></td><td>${esc(g[1])}</td><td class="n">${esc(g[2])}</td></tr>`).join('')}</table>
+    <h2>Retirée : ${retirees.length} règle morte</h2><p class="q"><code>${retirees.map(esc).join('</code> · <code>')}</code> — la ligne Vitrine de la frise de la journée, retirée de <code>dashboard.js</code> le 19/11/2026 : <code>op-fl</code> n’est écrit que par <code>ligneF</code>, appelée une seule fois (la ligne Équipe, des <code>b.eq</code>) ; aucune maquette n’écrit <code>op-fl</code>. <code>#6B4A14</code> (et <code>#E8CBA0</code>) partent avec elle. <code>.db-fz .hs i.p3</code> n’est pas retirée : trois maquettes du marketing (<code>canaux-offres</code>) l’écrivent et chargent <code>dashboard.css</code>.</p>`;
+  const page = (rows, titre, avecFin) => `<!doctype html><meta charset="utf-8"><style>
+    body{margin:0;padding:24px 26px 28px;background:#efebe6;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#2b2b2b;width:${W * 2 + 22}px}
+    h1{font-size:22px;margin:0 0 4px} h2{font-size:18px;margin:26px 0 6px} .q{color:#555;margin:0 0 16px}
+    .r{display:flex;gap:22px;margin-bottom:20px;align-items:flex-start} .c{flex:0 0 auto;width:${W}px}
+    .t{font-weight:650;font-size:15px;margin:0 0 6px} .s{font-size:13px;color:#666;margin:0 0 4px} .v{margin:6px 0 0;font-size:14px} code{font:13px ui-monospace,Menlo,Consolas,monospace}
+    .c img{display:block;max-width:${W}px;border:1px solid #cfc8c0;border-radius:6px;background:#fff}
+    .v i{display:inline-block;width:40px;height:16px;vertical-align:-3px;margin-right:8px;border:1px solid #bbb}
+    table{border-collapse:collapse;width:100%;background:#fff;border-radius:6px} td{padding:8px 10px;vertical-align:middle;border-top:1px solid #e6e0d8;font-size:14px}
+    .n{color:#777;font-size:13px;font-weight:400}</style>
+    <h1>${esc(titre)}</h1>
+    <p class="q">Sur l’accord de Sam du 09/12/2026 (« oui pour tout ») : les presque jetons à ΔE > 2 de l’Opérationnel passent au jeton, le bleu des clients pro au brun du B2B. Agrandis 2 fois, avant à gauche, après à droite. « À la main » : la valeur n’est à aucun écran du banc, l’élément y est glissé ou sa classe posée pour la capture (données fictives).</p>
+    ${rows.map(ligne).join('')}${avecFin ? fin : ''}`;
+  const rendre = async (html, f) => { const ctx = await b.newContext({ viewport: { width: W * 2 + 74, height: 400 }, deviceScaleFactor: 2 }); const p = await ctx.newPage();
+    await p.setContent(html); await p.waitForTimeout(300); const h = await p.evaluate(() => document.documentElement.scrollHeight);
+    if (f) { await p.screenshot({ path: path.join(__dirname, f), fullPage: true }); } await ctx.close(); return h * 2; };
+  const T = '24 · Suite du lot 4 : l’Opérationnel, les presque jetons à ΔE > 2 au jeton';
+  fs.readdirSync(__dirname).filter(f => /^planche-lot4-suite(-[a-z])?\.png$/.test(f)).forEach(f => fs.unlinkSync(path.join(__dirname, f)));
+  // Au plus 7 000 points de haut : une planche, sinon coupée en -a, -b, -c… (la fin, gardées et retirée, sur la dernière).
+  if (await rendre(page(ZOOMS4, T, true)) <= 7000) { const h = await rendre(page(ZOOMS4, T, true), 'planche-lot4-suite.png'); console.log(`✓ planche-lot4-suite.png (${h} px)`); }
+  else {
+    const pages = []; let i = 0;
+    while (i < ZOOMS4.length) {
+      let n = ZOOMS4.length - i; const tient = async k => await rendre(page(ZOOMS4.slice(i, i + k), T, i + k === ZOOMS4.length)) <= 7000;
+      while (n > 1 && !(await tient(n))) { n--; }
+      pages.push([i, i + n]); i += n;
+    }
+    if (await rendre(page(ZOOMS4.slice(pages[pages.length - 1][0]), T, true)) > 7000) { pages.push([ZOOMS4.length, ZOOMS4.length]); }
+    for (const [k, [a, z]] of pages.entries()) {
+      const L = 'abcdefgh'[k], dern = k === pages.length - 1, f = `planche-lot4-suite-${L}.png`;
+      const h = await rendre(page(ZOOMS4.slice(a, z), T + ` (${L})`, dern), f); console.log(`✓ ${f} (${h} px)`); if (h > 7000) { throw new Error(f + ' dépasse 7 000 px'); }
+    }
+  }
+  ZOOMS4.forEach(z => console.log(z.pareil ? '  = ' : '  ≠ ', z.titre));
   if (err2.length) { console.log('erreurs de page (planche) : ' + err2.join(' | ')); }
 }
