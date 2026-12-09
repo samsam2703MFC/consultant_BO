@@ -20,3 +20,11 @@ son ticket, la page n'est pas ajoutée (la facture reste comme aujourd'hui).
 
     php panel/docs/maquettes/facture-detail-tickets/generer.php
     node panel/docs/maquettes/facture-detail-tickets/capturer.cjs
+
+## Code (09/12/2026, Sam : « ok code le et met en ligne »)
+
+`facDocDetailTickets` (`panel/src/factures.php`), appelée à la fin de `facDocFacture` ; les libellés FR/NL/EN dans
+`DM_TEXTES` (`detailTickets`, `ticket`, `ticketUn`, `ticketPl`). Pas de page si une ligne n'a pas son ticket, sa quantité
+ou son prix, ou si les lignes ne retombent pas sur la valeur de la facture à 2 cents près. La page 1 ne change pas.
+`code-1.png`, `code-2.png` : la pièce d'exemple composée par le code livré (`code-2.png` est identique à `apres-2.png`).
+Tests : `php panel/bin/tests_factures.php` (section « La page « Détail des tickets » »).

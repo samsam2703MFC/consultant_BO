@@ -50,7 +50,7 @@ $m = dmMagasinDe(['representative_name' => 'Atelier by Exemple - Corbais', 'bill
 
 $doc = facDocFacture($o, $m, 'fr', $tk);
 if ($doc === null) { fwrite(STDERR, "la pièce ne se compose pas\n"); exit(1); }
-file_put_contents(__DIR__ . '/avant.html', $doc['html']);
+file_put_contents(__DIR__ . '/avant.html', str_replace(strstr($doc['html'], '<div class="saut">') ?: '</body></html>', '</body></html>', $doc['html']));
 
 /** La page proposée : un tableau, un groupe par ticket (n°, date et heure ; son total à droite), ses articles dessous. */
 function maqDetailTickets(array $o, array $tickets, string $lang): string
@@ -75,5 +75,7 @@ function maqDetailTickets(array $o, array $tickets, string $lang): string
     return '<div class="saut"></div><h2>Détail des tickets</h2>'
         . dmTable([[$T['designation'], '', null], [$T['qte'], 'num', 14], [$T['pu'], 'num', 22], [$T['remise'], 'num', 22], [$T['total'], 'num', 26]], $R);
 }
-file_put_contents(__DIR__ . '/apres.html', str_replace('</body>', maqDetailTickets($o, $tk, 'fr') . '</body>', $doc['html']));
-echo "avant.html, apres.html\n";
+file_put_contents(__DIR__ . '/apres.html', str_replace('</body>', maqDetailTickets($o, $tk, 'fr') . '</body>', file_get_contents(__DIR__ . '/avant.html')));
+// Le code mis en ligne (09/12/2026) : la pièce telle que facDocFacture la compose désormais, page du détail comprise.
+file_put_contents(__DIR__ . '/code.html', $doc['html']);
+echo "avant.html, apres.html, code.html\n";

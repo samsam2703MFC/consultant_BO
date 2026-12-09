@@ -6,14 +6,14 @@ const path = require('path'), fs = require('fs'), { execFileSync } = require('ch
 (async () => {
   const b = await pw.chromium.launch();
   const p = await (await b.newContext()).newPage();
-  for (const n of ['avant', 'apres']) {
+  for (const n of ['avant', 'apres', 'code']) {
     await p.goto('file://' + path.join(OUT, n + '.html')); await p.evaluate(() => document.fonts.ready);
     const pdf = path.join(OUT, n + '.pdf');
     await p.pdf({ path: pdf, preferCSSPageSize: true, printBackground: true });
     execFileSync('pdftoppm', ['-png', '-r', '110', pdf, path.join(OUT, n)]);
     fs.unlinkSync(pdf);
   }
-  const pages = fs.readdirSync(OUT).filter(f => /^(avant|apres)-\d+\.png$/.test(f)).sort();
+  const pages = fs.readdirSync(OUT).filter(f => /^(avant|apres|code)-\d+\.png$/.test(f)).sort();
   console.log(pages.join(', '));
   const img = f => 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, f)).toString('base64');
   const col = (t, f) => `<div><div style="margin:0 0 10px">${t}</div><img src="${img(f)}" style="display:block;width:640px;border:1px solid #d9d4cc;background:#fff"></div>`;
