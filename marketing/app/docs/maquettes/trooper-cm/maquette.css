@@ -1,0 +1,72 @@
+/* Maquette « Créer un post avec Trooper community manager » (04/12/2026). Même look que l'espace boutique (../chiffres). */
+@import url('../chiffres/maquette.css');
+
+/* l'en-tête de la page */
+.haut{display:flex;align-items:flex-end;gap:12px}
+.etapes .etape{font-size:13px}
+
+/* Trooper qui parle */
+.tr{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:start}
+.tr .portrait{width:86px;height:75px;display:block}
+.dit{background:#fff;border:1px solid var(--line);border-radius:14px;border-top-left-radius:4px;padding:11px 14px;font-size:14px;line-height:1.5}
+.dit .nom{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:3px}
+.dit b{font-weight:700}
+
+/* les propositions de l'étape 1 */
+.props{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pc{display:grid;grid-template-columns:112px minmax(0,1fr);gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+.pc img{width:112px;aspect-ratio:4/5;object-fit:cover;border-radius:6px;display:block;border:1px solid #EFE9E0}
+.pc .corps-p{display:grid;gap:5px;align-content:start}
+.pc .type{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pc .titre{font-size:15px;line-height:1.3}
+.pc .pourquoi{font-size:12px;color:var(--muted-2);line-height:1.45}
+.pc .act{margin-top:4px;display:flex;gap:8px;align-items:center}
+.pc.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+
+/* les sources lues */
+.sources{display:grid;gap:0}
+.sources .l{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid #F0EBE4;font-size:13px}
+.sources .l:first-child{border-top:0}
+.sources .l>span:first-child{white-space:nowrap}.sources .l .gris{text-align:right}
+
+/* les gabarits */
+.vign4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.vg .src{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* les questions */
+.prods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.prod{display:grid;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff;font-size:12px;line-height:1.35}
+.prod img{width:100%;aspect-ratio:1;object-fit:contain;background:#F5EFE4;border-radius:6px;display:block}
+.prod.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.prod .gris{font-size:11px}
+.textes{display:grid;gap:8px}
+.texte{display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5;background:#fff}
+.texte i{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--faint);margin-top:2px;display:block}
+.texte.on{border-color:var(--accent)}
+.texte.on i{border:5px solid var(--accent)}
+.note{font-size:12px;color:var(--muted-2);line-height:1.45}
+.note b{font-weight:700;color:var(--ink)}
+
+/* le récapitulatif de l'étape 4 */
+.recap td:first-child{color:var(--muted);width:150px}
+.recap td{padding:9px 8px;white-space:nowrap}.recap td:nth-child(2){white-space:normal}
+.off{color:var(--faint)}
+.cta{display:flex;gap:10px;align-items:center;justify-content:flex-end}
+
+/* l'aperçu Facebook */
+.fb{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.fb .h{display:flex;align-items:center;gap:9px;padding:10px 12px;font-size:13px}
+.fb .h .av{width:34px;height:34px;border-radius:50%;background:#F5EFE4 url('../../../public/img/logo.png') center/80% no-repeat;border:1px solid var(--line)}
+.fb .h .gris{display:block;font-size:11px}
+.fb .t{padding:0 12px 10px;font-size:13px;line-height:1.5}
+.fb img{width:100%;display:block}
+.fb .lien-fb{background:#F0F2F5;padding:8px 12px;font-size:11.5px;color:#65676B}
+.fb .lien-fb b{display:block;color:#050505;font-size:13px;font-weight:400}
+
+/* la planche du parcours */
+.parcours{display:grid;grid-template-columns:repeat(2,700px);gap:22px 26px;padding:24px;width:1474px}
+.parcours .e{display:grid;gap:8px}
+.parcours .e img{width:700px;border:1px solid var(--line);border-radius:8px;display:block}
+.parcours .e .clic{font-size:14px}.parcours .e .clic b{font-weight:700;color:var(--accent)}
+.parcours h2{grid-column:1/-1;margin:0;font-size:22px;font-weight:400}
+.parcours .sous{grid-column:1/-1;margin-top:-14px}
