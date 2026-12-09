@@ -1,50 +1,74 @@
 /* Captures « après réel » de Types de visite : l'onglet « Types de visite » de #/franchises (reel-types.png) et l'étape 2
- * de « Créer une visite » (reel-etape2-visio.png). Photographiées sur l'application en ligne, en lecture seule : toute
- * requête autre que GET reçoit {"ok":true} sans partir ; nos suivi-vals.js, suivi-tpl.js (et app.css) sont servis à la
- * place des fichiers en ligne ; la réponse de /visites/cadre et du tableau reçoit `mode` et `rapportAuto` là où le
- * serveur en ligne ne les rend pas encore (un type « au choix », un type « visio »).
- * LECTURE SEULE, vérifiée le 09/12/2026 : seuls ces GET de l'API partent en ligne (liste blanche ci-dessous) ; leurs
- * gestionnaires (ep_visites_cadre, ep_suivi_tableau) n'écrivent que dans la base du cockpit (migration de schéma idempotente,
- * cache `rcServi`), rien en aval. Tout autre GET de l'API reçoit {} en local. Jamais GET /recipes/flatten.
- * Session : la garde du cockpit exige une connexion (https) : COCKPIT_COOKIE="nom=valeur; …" la donne.
- * Régénérer : COCKPIT_COOKIE='…' node consultant/docs/maquettes/types-visite/generer.js */
+ * de « Créer une visite » (reel-etape2-visio.png), avec les vrais fichiers de ce dépôt.
+ * HORS LIGNE POUR L'API : aucune requête /api/ ne part. Le HTML et les fichiers statiques du cockpit se lisent en http sur
+ * l'application en ligne ; nos suivi-vals.js, suivi-tpl.js et app.css sont servis à leur place, et la garde (garde.js : https,
+ * connexion du siège) est remplacée par une doublure locale. Toute requête /api/ reçoit une réponse locale : /visites/cadre
+ * est bâti par defauts.php avec les types et profils livrés par le code (un type « au choix », un « visio » ajoutés) ; le tableau
+ * (/suivi/tableau) et /acces/moi sont réduits à ce que l'écran lit, avec des magasins et des consultants de remplacement
+ * (« Magasin A »…) ; tout autre GET rend {} ; tout appel autre que GET rend {"ok":true}.
+ * Régénérer : node consultant/docs/maquettes/types-visite/generer.js   (php requis ; l'application en ligne ne sert que du statique) */
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
-const OUT = __dirname + '/', A = path.join(__dirname, '../../../public/assets/');
+const { execFileSync } = require('child_process');
+const OUT = __dirname + '/', R = path.join(__dirname, '../../../../');
 const BASE = process.env.COCKPIT_URL || 'http://185.180.206.46/consulant_bo/';
-const LISTE = [/\/api\/cockpit\/visites\/cadre(\?|$)/, /\/api\/cockpit\/suivi\/tableau(\?|$)/, /\/api\/cockpit\/acces\/moi(\?|$)/];
-const complete = (types) => (types || []).map((t, i) => Object.assign({ mode: 'sur_place', rapportAuto: false }, t, i === 1 ? { mode: 'au_choix' } : {}, t.code === 'msp' ? { mode: 'visio', annoncee: true, rapportAuto: true } : {}));
+const DEF = JSON.parse(execFileSync('php', [OUT + 'defauts.php']).toString());
+// Un type « au choix » (la régulière) et un « visio » (le bilan : annoncé d'office), comme sur la maquette.
+const TYPES = DEF.types.map(t => Object.assign({}, t, t.code === 'reguliere' ? { mode: 'au_choix' } : {}, t.code === 'bilan' ? { mode: 'visio', rapportAuto: true } : {}));
+const CADRE = { mois: '2026-12', types: TYPES, cadre: [], attendu: [], profils: DEF.profils, consultants: [], magasins: [], modulesStandard: DEF.modulesStandard };
+const COURTS = TYPES.map(t => ({ code: t.code, nom: t.nom, duree: t.duree, profil: t.profil, profilNom: t.profilNom, actif: t.actif, dynamique: t.dynamique, annoncee: t.annoncee, mode: t.mode, rapportAuto: t.rapportAuto, points: t.points, nbTaches: t.nbTaches }));
+const franchise = (id, court, feu, resp) => ({ id: String(id), court, feu, motifs: [], due: null, responsable: resp, responsableId: 'c1', langue: 'fr', langueNom: 'Français',
+  derniere: { id: id * 10, le: '2026-11-18', typeNom: 'Régulière', checklist: { ok: 20, total: 23 } }, rapport: null,
+  points: { n: id === 2 ? 2 : 0, p0: 0, attente: 0, retard: 0, escalade: 0 }, prochaine: null, cadre: { faites: 1, attendu: 1, planifiees: 0 }, scoring: null });
+const TABLEAU = { lu: '2026-12-09 10:00', aujourdhui: '2026-12-09', semaine: { du: '2026-12-07', au: '2026-12-13', decalage: 0 }, consultant: '',
+  consultants: [{ id: 'c1', nom: 'Consultant A', email: null }], types: COURTS, delais: { prepJours: 7, rapportHeures: 48, validationHeures: 48 },
+  cartes: { preparer: [], tablette: [], adapter: [], envoye: [] },
+  kpis: { visitesSemaine: 0, aPreparer: 0, surTablette: 0, aAdapter: 0, urgent: 0, urgentTxt: null, envoyesMois: 0, lusMois: 0, points: 0, p0: 0, retard: 0, corrections: 0 },
+  franchises: [franchise(1, 'Magasin A', 'vert', 'Consultant A'), franchise(2, 'Magasin B', 'orange', 'Consultant A'), franchise(3, 'Magasin C', 'vert', 'Consultant A')],
+  points: [], corrections: [], nonSignees: [] };
+const GARDE = 'window.ACCES = { role: "siege", nom: "Siège", magasins: [] }; window.ACCES_PRET = Promise.resolve(window.ACCES);';
+const json = (r, o) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
 (async () => {
   const b = await chromium.launch();
   const c = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
-  if (process.env.COCKPIT_COOKIE) {
-    const h = new URL(BASE).hostname;
-    await c.addCookies(process.env.COCKPIT_COOKIE.split(';').map(x => x.trim().split('=')).filter(x => x[0]).map(x => ({ name: x[0], value: x.slice(1).join('='), domain: h, path: '/' })));
-  }
+  const appels = [];
   await c.route('**/*', async r => {
-    const u = r.request().url();
-    if (r.request().method() !== 'GET') { return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); }
-    const m = /\/assets\/(js\/suivi-tpl\.js|js\/suivi-vals\.js|css\/app\.css)(\?|$)/.exec(u);
-    if (m) { return r.fulfill({ status: 200, contentType: m[1].endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(A + m[1]) }); }
+    const u = r.request().url(), m = r.request().method();
     if (/\/api\//.test(u)) {
-      if (!LISTE.some(x => x.test(u))) { return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); }
-      const rep = await r.fetch(); const d = await rep.json();
-      if (d.types) { d.types = complete(d.types); }
-      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) });
+      appels.push(m + ' ' + u.replace(/^.*\/api\//, '/api/'));
+      if (m !== 'GET') { return json(r, { ok: true }); }
+      if (/\/visites\/cadre(\?|$)/.test(u)) { return json(r, CADRE); }
+      if (/\/suivi\/tableau(\?|$)/.test(u)) { return json(r, TABLEAU); }
+      if (/\/auth\/status(\?|$)/.test(u)) { return json(r, { authed: true, setup: true }); }
+      if (/\/acces\/moi(\?|$)/.test(u)) { return json(r, { role: 'siege', nom: 'Siège', magasins: [] }); }
+      return json(r, {});
     }
+    if (/\/assets\/js\/garde\.js(\?|$)/.test(u)) { return r.fulfill({ status: 200, contentType: 'application/javascript', body: GARDE }); }
+    const x = /\/assets\/(js\/suivi-tpl\.js|js\/suivi-vals\.js|css\/app\.css)(\?|$)/.exec(u);
+    if (x) { return r.fulfill({ status: 200, contentType: x[1].endsWith('.css') ? 'text/css' : 'application/javascript', body: fs.readFileSync(R + (x[1].endsWith('.css') ? 'shared/public/assets/' : 'consultant/public/assets/') + x[1]) }); }
+    if (m !== 'GET') { return r.abort(); }
     return r.continue();
   });
   const p = await c.newPage();
   p.on('pageerror', e => console.log('pageerror:', e.message));
   await p.goto(BASE + '#/franchises', { waitUntil: 'load' });
-  // 1. L'onglet « Types de visite ».
-  await p.waitForFunction(() => [...document.querySelectorAll('button,a')].some(e => /^Types de visite$/i.test(e.textContent.trim())), null, { timeout: 120000 });
-  await p.evaluate(() => [...document.querySelectorAll('button,a')].find(e => /^Types de visite$/i.test(e.textContent.trim())).click());
-  await p.waitForSelector('.sva-ty', { timeout: 30000 }); await p.waitForTimeout(800);
+  const clic = (re) => p.evaluate(s => { const e = [...document.querySelectorAll('button,a')].find(x => new RegExp(s, 'i').test(x.textContent.replace(/\s+/g, ' ').trim())); if (!e) { throw new Error('introuvable : ' + s); } e.click(); }, re);
+  await p.waitForTimeout(3000);
+  await p.waitForFunction(() => [...document.querySelectorAll('button')].some(e => /Types de visite/i.test(e.textContent)), null, { timeout: 30000 });
+  // 1. L'onglet « Types de visite », un type choisi (le bilan, en visio).
+  await clic('^Types de visite$');
+  await p.waitForSelector('.sva-ty', { timeout: 30000 }); await p.waitForTimeout(600);
+  await p.evaluate(() => [...document.querySelectorAll('.sva-ty-tab tbody tr')].find(e => /Bilan trimestriel/.test(e.textContent)).click()); await p.waitForTimeout(600);
   await p.screenshot({ path: OUT + 'reel-types.png' });
-  // 2. Créer une visite, étape 2, une visio.
-  await p.evaluate(() => [...document.querySelectorAll('button,a')].find(e => /Cr[ée]er une visite/i.test(e.textContent)).click());
-  await p.waitForTimeout(800);
+  await p.setViewportSize({ width: 1440, height: 1750 });
+  // 2. Créer une visite : un magasin, puis l'étape 2 avec la régulière (au choix) en visio et un lien d'exemple.
+  await clic('Créer une visite'); await p.waitForTimeout(500);
+  await clic('Magasin A'); await p.waitForTimeout(600);
+  await clic('^Visio'); await p.waitForTimeout(400);
+  const lien = await p.$('input[placeholder*="http" i], input[type="url"]');
+  if (lien) { await lien.fill('https://meet.google.com/abc-defg-hij'); }
+  await p.waitForTimeout(400);
   await p.screenshot({ path: OUT + 'reel-etape2-visio.png' });
+  console.log('appels /api/ (tous servis en local) :', appels.length);
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1544,6 +1544,7 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-ty-tab tr.on td{background:rgba(141,29,44,.05)}.sva-ty-tab tr.on td:first-child{color:var(--color-primary)}
 .sva-ty-tab tr.mod td{background:#FBF8F4;font-size:12px}
 .sva-ty-tab td small{display:inline;margin:0 0 0 6px}
+.sva-ty-g,.sva-ty-d{min-width:0;overflow-x:auto}.sva-ty-tab{width:100%;min-width:0}
 .sva-ty-reg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .sva-ty-reg .f label{display:block;font:700 10.5px var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted);margin-bottom:5px}
 .sva-ty-btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}

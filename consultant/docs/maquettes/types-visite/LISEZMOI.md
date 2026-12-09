@@ -19,14 +19,23 @@ Régénérer la capture : `php -S 127.0.0.1:8099 -t .` à la racine du dépôt, 
 
 ## Après réel : les captures du lot 1 (09/12/2026)
 
-`generer.js` photographie l'application en ligne en lecture seule (`reel-types.png`, `reel-etape2-visio.png`), nos
-`suivi-vals.js`, `suivi-tpl.js` et `app.css` servis à la place des fichiers en ligne. **Les deux captures ne sont pas livrées** :
-le 09/12/2026 la session de capture a été refusée. La garde du cockpit (`garde.js`) renvoie toute page en https et exige
-une connexion du siège ; depuis l'environnement de développement l'adresse en https n'est pas joignable (le proxy ferme
-la connexion vers `185.180.206.46:443`) et aucun identifiant de connexion n'a été donné. Rien n'est parti en ligne : seul
-le HTML et des fichiers statiques ont été lus. Le script est prêt (`COCKPIT_COOKIE` donne la session) mais n'a pas été essayé.
+| Fichier | Ce qu'il montre |
+|---|---|
+| `reel-types.png` | l'onglet Types de visite, le Bilan trimestriel choisi (écran 1 de `apres.png`) |
+| `reel-etape2-visio.png` | Créer une visite, étape 2 : la régulière (« au choix ») en visio, le lien d'exemple, Annoncée imposée (écran 3) |
 
-Lecture seule, relue avant tout lancement. `ep_visites_cadre` et `ep_suivi_tableau` n'écrivent rien en aval : la migration
-de schéma du cockpit (idempotente) et le cache `rcServi` de sa propre base ; leurs lectures (`ep_stores`, `ep_exploitation_jour`,
-`ep_reputation`, `sqCalcul`) sont des lectures (relues en surface seulement, pas ligne à ligne : à revérifier avant le premier lancement). Le script ne laisse partir que ces deux GET et `acces/moi` ; tout autre GET de l'API
-reçoit `{}` en local, tout POST/PUT/DELETE `{"ok":true}`. `GET /recipes/flatten` n'est jamais appelé.
+`generer.js` les photographie **hors ligne pour l'API** : aucune requête `/api/` ne part (30 appels, tous servis en local). Le HTML et
+les fichiers statiques du cockpit se lisent en http sur l'application en ligne ; nos `suivi-vals.js`, `suivi-tpl.js` et `app.css` sont
+servis à leur place, et `garde.js` (https, connexion) est remplacé par une doublure. Les données sont bâties à partir de ce que le
+code livre : `defauts.php` sort `vcTypes()` et `vcProfils()` sans base (types, durées, contrôles, profils réels ; la régulière passe
+« au choix », le bilan « visio » avec rapport automatique, pour montrer les choix). Sont **de remplacement** : les magasins
+(« Magasin A », « B », « C »), le consultant (« Consultant A »), le tableau (aucune visite, quelques points), `/acces/moi` et
+`/auth/status`. Rien de réel : pas de nom, de prix ni de jeton. Tout autre GET rend `{}`, tout autre appel `{"ok":true}`.
+Régénérer : `node consultant/docs/maquettes/types-visite/generer.js` (php et Playwright requis).
+
+Écarts avec `apres.png`, à connaître : pas de colonnes « Tâche TF Buddy » ni « Score » dans les contrôles, pas de poignées, de
+« + Module » ni de « Ajouter un contrôle » (lot suivant) ; pas d'onglet Contrôles ; le mode de la liste des types passe à la ligne
+(« au choix », « sur place » sur deux lignes) ; l'étape 2 n'a ni champ « Rapport automatique » ni encart « Ce que reçoit le franchisé »
+(l'écran garde sa fiche de visite) ; le lien de visio et son étiquette sont serrés contre le choix du mode.
+Correction de style faite avec les captures (`shared/public/assets/css/app.css`) : la table des types héritait du `min-width:900px`
+de `.mko-tab` et débordait sur le détail ; `.sva-ty-tab{width:100%;min-width:0}` et `.sva-ty-g,.sva-ty-d{min-width:0;overflow-x:auto}`.
