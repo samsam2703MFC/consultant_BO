@@ -306,3 +306,11 @@
 /* Les campagnes locales de TF Buddy, sous celles du réseau (03/12/2026, audit des doublons, 9). */
 .mm-locales { margin: 24px 0 14px; }
 .mm-locales .mm-src { margin: -6px 0 10px; }
+/* La liste d'une saison : N à côté de N-1, l'écart sous N (09/12/2026, docs/maquettes/saison-n-et-n1). */
+.cal-defil { overflow-x: auto; }
+.cal-t td.cal-n1 { color: var(--muted-2); }
+.cal-t th.cal-nn { color: var(--ink); }
+.cal-ev { display: block; font-size: 11px; }
+.cal-ev.up { color: var(--green); }
+.cal-ev.dn { color: var(--accent); }
+.cal-ev.mu { color: var(--muted); }

@@ -31,6 +31,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Une photo rendue entre deux passages passe au suivant. L'écran, lui, ne lisait la liste des tâches qu'à l'ouverture
   du cockpit : une photo lue pour une tâche encore dite « non rendue » lui fait relire la journée (05/12/2026,
   `ctrlTachesRelire` dans `shared/public/assets/js/app.js`).
+- **Photos guides des tâches** (09/12/2026, Sam, `src/ia_guides.php`, table `con_cq_guide`) : dans Entraînement de l'IA,
+  carte de l'assistant, « Ce que la photo doit montrer » : pour chaque sujet (un rayon, ou `tache:<nom>`), des photos,
+  chacune avec ses textes, en nombre illimité (« + »). L'IA reçoit tous les textes et les 6 premières photos
+  (`IA_GUIDES_ENVOYES`) avec chaque photo à noter (`ep_ia_note`, `iaGuidesRegles`) ; le volet de notation les montre
+  (`guides` de `/pwa/tasks/detail`) ; pas les magasins. Les tâches du panel à photo pas encore évaluées entrent dans la
+  liste des sujets. Routes `GET|POST /ia/guides`, `PUT|DELETE /ia/guides/{id}`. Maquettes :
+  `docs/maquettes/photos-guides-taches/LISEZMOI.md`. Tests : `php consultant/bin/tests_ia_guides.php`.
 - **Catégories et sections** (29/11/2026, `src/categories_sections.php`, écran `assets/js/categories-sections-*.js`, Produits ›
   Catégories et sections, siège seul) : la zone de production (`id_production_area`) de chaque catégorie de la marque,
   écrite dans TF Buddy (`PATCH /product-categories/{id}`) puis relue ; les catégories sans zone d'abord, par leurs ventes

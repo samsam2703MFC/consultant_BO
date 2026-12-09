@@ -383,6 +383,21 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   noms des cinq bilans, crier ou non, curseurs du caractère), Danses (actif, à l'ouverture, au salut, seuil, durée,
   texte, danses permises — `tr_danse_cfg`, réglage `danse`), Activité (questions des consultants et franchisés). Lien
   depuis la roue du PDG.
+- **En direct** (09/12/2026, Sam : « rajouter dans le admin de Trooper le visuel de où en est le prompt, et aussi pour
+  chaque shop que son prompt est en live » ; maquette `docs/maquettes/en-direct/`, validée : « ok code-le et push online ») :
+  back office → Suivi → **En direct**, relu toutes les 3 s (`GET api/admin.php?direct=1`, `tr_direct_etat`, sans le reste
+  du back office), `src/direct.php`. Chaque prompt suivi a sa fiche, un réglage interne `direct.<clé>` (hors des réglages
+  publics) : `q.<n° de question>` (Troop : `tr_parler` ; le Formateur : `tr_formateur_parler`) et `b.<client>.<boutique>`
+  (« Créer un post » et l'audit Google, enveloppés par `tr_direct_btq` dans `api/boutique.php`). Étapes Reçu → Contexte →
+  Claude réfléchit → Outils → Réponse → Voix (boutique : Reçu → Contexte → Claude → Rendu) ; `tr_boucle` les avance par
+  `$ctx['direct']` (l'appel à Claude, son premier bloc, chaque outil et sa durée, jetons et coût de chaque réponse) ; la
+  voix (`api/voix.php`) passe la dernière question finie de la personne à « Voix ». Une fiche finie reste 2 min
+  (`TR_DIRECT_GARDE`), une fiche sans nouvelle depuis 30 min s'efface (`TR_DIRECT_PERDU`) ; une boutique garde sa dernière
+  demande. Les sous-agents et missions en cours viennent d'`ai_tro_missions` (progression, étape). Les boutiques : celles du
+  mois (`tr_btq_budgets_du_mois`) et celles qui parlent maintenant, en live d'abord ; ce qu'elles demandent (une question
+  plus récente à l'Assistant IA du dashboard se lit dans `ai_tro_btq_depenses`, réf. `assistant:` — elle ne passe pas par
+  Troop, son avancement n'est pas visible), la dernière phrase gardée, le budget MONTRÉ (le réel en infobulle). Une panne
+  du suivi ne casse jamais le prompt (erreurs journalisées). Test : `php trooper/tests/direct.php`.
 - **Les graphiques** (29/11/2026, Sam : « est-ce que Troop est capable de rendre des graphiques ? ») : outil `graphique`
   (barres, barres empilées, courbe, aire, camembert ; `tr_graphique_valider` : une valeur par étiquette, des nombres, 6
   séries et 60 étiquettes au plus, camembert à une série et 6 parts) ; rangé en action `graphique` (faite) avec la

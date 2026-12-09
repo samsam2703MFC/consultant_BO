@@ -1,0 +1,166 @@
+{
+ "lot": "2b",
+ "quoi": "suite du lot 2 : les b à ΔE > 2 au jeton, sur l’accord de Sam du 05/12/2026",
+ "avant": "337c44549",
+ "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19)",
+ "captures": "1280 × 900, échelle 2",
+ "declarations_changees": 4,
+ "changements": [
+  {
+   "ligne": 206,
+   "selecteur": ".db-bt.msg .pri i.info",
+   "propriete": "background",
+   "avant": "#e8eef8",
+   "apres": "var(--chart-goal-soft)"
+  },
+  {
+   "ligne": 511,
+   "selecteur": ".db-valoc:hover,.db-valoc.ouv",
+   "propriete": "background",
+   "avant": "#fdf6e3",
+   "apres": "var(--prize-soft)"
+  },
+  {
+   "ligne": 791,
+   "selecteur": ".db-tui.or",
+   "propriete": "background",
+   "avant": "#fdf6e3",
+   "apres": "var(--prize-soft)"
+  },
+  {
+   "ligne": 2357,
+   "selecteur": ".lv-c.m",
+   "propriete": "background",
+   "avant": "rgba(192,24,43,.1)",
+   "apres": "rgba(163,32,20,.1)"
+  }
+ ],
+ "ecrans": [
+  {
+   "ecran": "assistant",
+   "vue": "assistant",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "assistant-survol",
+   "vue": "assistant",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "assistant-choisi",
+   "vue": "assistant",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "rail-recherche",
+   "vue": "semaine",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "operationnel",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "semaine",
+   "vue": "semaine",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "mois",
+   "vue": "mois",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "annee",
+   "vue": "annee",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "reclamations",
+   "vue": "reclamation",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "reclamations-hors",
+   "vue": "reclamation",
+   "points": 0,
+   "octets_identiques": true
+  }
+ ],
+ "valeurs_agrandies": [
+  {
+   "ou": "La valeur du magasin ouverte (commun ; glissée à la main, le banc ne la lit pas)",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#fdf6e3",
+     "apres": "var(--prize-soft)",
+     "deltaE": 4.6
+    }
+   ]
+  },
+  {
+   "ou": "La tuile « or » (Semaine ; classe posée à la main sur une tuile du banc)",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#fdf6e3",
+     "apres": "var(--prize-soft)",
+     "deltaE": 4.6
+    }
+   ]
+  },
+  {
+   "ou": "La priorité « info » d’un message (Opérationnel ; glissée à la main dans un message du banc)",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#e8eef8",
+     "apres": "var(--chart-goal-soft)",
+     "deltaE": 3
+    }
+   ]
+  },
+  {
+   "ou": "Un levier « mauvais » (Semaine ; glissé à la main dans une carte du banc)",
+   "valeurs": [
+    {
+     "role": "fond, le même rouge à 10 %",
+     "avant": "rgba(192,24,43,.1)",
+     "apres": "rgba(163,32,20,.1)",
+     "deltaE": 2.3
+    }
+   ]
+  }
+ ],
+ "sans_capture": [],
+ "regles_touchees": [
+  {
+   "selecteur": ".db-bt.msg .pri i.info",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-valoc:hover,.db-valoc.ouv",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-tui.or",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".lv-c.m",
+   "elements_a_l_ecran": 0
+  }
+ ],
+ "erreurs_de_page": []
+}

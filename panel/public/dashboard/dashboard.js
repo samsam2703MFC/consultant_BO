@@ -1823,7 +1823,7 @@
     const Q = per ? J : (C.quatorze || {});
     const piles = `<div class="co-pile">${serie.map(s => { const d = new Date(s.j + 'T12:00:00').getDay(), we = d === 0 || d === 6; const h = v => (100 * (v || 0) / max).toFixed(1) + '%'; const t = (s.comptoir || 0) + s.cc + s.liv; return `<span class="${we ? 'we' : ''}${s.lu ? '' : ' na'}" title="${fD(s.j)} · ${s.lu ? fE(t) + ' dont webshop ' + fE(s.cc + s.liv) : (s.j > AUJ ? 'à venir' : 'caisse non lue') + (s.cc + s.liv ? ' · webshop ' + fE(s.cc + s.liv) : '')}"><i class="c" style="height:${h(s.comptoir)}"></i><i class="w" style="height:${h(s.cc)}"></i><i class="l" style="height:${h(s.liv)}"></i></span>`; }).join('')}</div>
       <div class="co-axe${serie.length > 20 ? ' dense' : ''}">${serie.map(s => { const d = new Date(s.j + 'T12:00:00'); const we = d.getDay() === 0 || d.getDay() === 6; return `<span class="${we ? 'we' : ''}">${mois ? d.getDate() : JOURS_CO[d.getDay()] + ' ' + d.getDate()}</span>`; }).join('')}</div>
-      <div class="db-leg" style="padding:8px 0 0"><span><i style="background:var(--faint)"></i>comptoir</span><span><i style="background:#1f5f8b"></i>click &amp; collect</span><span><i style="background:#0f3b5c"></i>livraison</span><span style="margin-left:auto">${per ? perLib() : '14 jours'} : <b>${fE(Q.webshop || 0)}</b> de webshop sur ${fE(Q.total || 0)}</span></div>`;
+      <div class="db-leg" style="padding:8px 0 0"><span><i style="background:var(--faint)"></i>comptoir</span><span><i style="background:var(--canal-web)"></i>click &amp; collect</span><span><i style="background:#0f3b5c"></i>livraison</span><span style="margin-left:auto">${per ? perLib() : '14 jours'} : <b>${fE(Q.webshop || 0)}</b> de webshop sur ${fE(Q.total || 0)}</span></div>`;
     const L = C.liste || [];
     let table, titre;
     if (!per) {
@@ -1890,7 +1890,7 @@
   function cleCanM() { return 'canM|' + S.shop + '|' + S.date.slice(0, 7); }
   function cheminCanM() { return '/exploitation/canaux-mois?shop=' + encodeURIComponent(S.shop) + '&mois=' + S.date.slice(0, 7) + '&n=6'; }
   function canMData() { const H = S.aux[cleCanM()]; return H && !H.error && Array.isArray(H.historique) ? H : null; }
-  const CANAUX_M = [['c', 'Comptoir', '#B8B2A8', 'c'], ['p', 'Clients pro — B2B', '#3f7a52', 'b'], ['w', 'Click &amp; collect', '#1f5f8b', 'w'], ['l', 'Livraison', '#0f3b5c', 'l']];
+  const CANAUX_M = [['c', 'Comptoir', '#B8B2A8', 'c'], ['p', 'Clients pro — B2B', '#3f7a52', 'b'], ['w', 'Click &amp; collect', '#1B6FA8', 'w'], ['l', 'Livraison', '#0f3b5c', 'l']];
   const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   const moisNom = ym => MOIS_FR[+ym.slice(5, 7) - 1];
   const moisCourt = ym => { const n = moisNom(ym); return n.length > 5 ? n.slice(0, 4) + '.' : n; };
@@ -3573,7 +3573,7 @@
     // Réglée en paiement différé (09/11/2026) : retirée, son ticket différé est dans la caisse du jour, la facture suit.
     differe: ['En paiement différé', '#a88d62', 'retirées, facturées au client plus tard', ['ok', 'différé']],
     avant: ['Encaissées un autre jour', '#a9bcab', 'payées à la commande', ['ok', 'payée avant']],
-    ligne: ['Webshop hors caisse', '#1f5f8b', 'payées en ligne : en plus des tickets', ['w', 'en ligne']],
+    ligne: ['Webshop hors caisse', '#1B6FA8', 'payées en ligne : en plus des tickets', ['w', 'en ligne']],
     attente: ['Pas retirées', '#d9a520', 'heure de retrait passée, pas encaissées', ['d', 'pas retirée']],
     avenir: ['À venir', '#c9c2b8', 'retrait plus tard', ['', 'à venir']],
     sans: ['Remises sans ticket', '#8c1020', 'remises au panel, aucun ticket caisse lié', ['ko', 'sans ticket']] };
@@ -4467,7 +4467,7 @@
       ${PJ.map((j, i) => { const X = 32 + i * bw, c = v(j.compt), w = v(j.web), hc = H - y(c), hw = H - y(w), dt = j.j.slice(8, 10) + '/' + j.j.slice(5, 7);
         const bord = X + bw / 2 + 16 > W, lab = PJ.length <= 7 || i % 7 === (PJ.length - 1) % 7 ? `<text x="${bord ? X + bw - 1 : X + bw / 2}" y="${H + 15}" text-anchor="${bord ? 'end' : 'middle'}" font-size="9.5" fill="#8a8178">${dt}</text>` : '';
         if (j.lu === false) { return `<rect x="${X + 1}" y="${H - 3}" width="${Math.max(2, bw - 4)}" height="3" fill="#e2dbd1"><title>${dt} : pas encore lu</title></rect>` + lab; }
-        return `<g><title>${dt} : comptoir ${fv(c)} · webshop ${fv(w)}</title><rect x="${X + 1}" y="${H - hc}" width="${Math.max(2, bw - 4)}" height="${hc}" fill="#B8B2A8" rx="1.5"/><rect x="${X + 1}" y="${H - hc - hw - (w ? 1 : 0)}" width="${Math.max(2, bw - 4)}" height="${hw}" fill="#1f5f8b" rx="1.5"/></g>` + lab; }).join('')}</svg>`;
+        return `<g><title>${dt} : comptoir ${fv(c)} · webshop ${fv(w)}</title><rect x="${X + 1}" y="${H - hc}" width="${Math.max(2, bw - 4)}" height="${hc}" fill="#B8B2A8" rx="1.5"/><rect x="${X + 1}" y="${H - hc - hw - (w ? 1 : 0)}" width="${Math.max(2, bw - 4)}" height="${hw}" fill="#1B6FA8" rx="1.5"/></g>` + lab; }).join('')}</svg>`;
     return h + `<div class="cn-deux"><div><div class="cn-r cn-th"><span class="db-lab">Promotion</span><span class="db-lab">Par canal</span><span class="db-lab n" title="prix payé HT ÷ coût matière, le cas le plus serré">Coef. du lot</span></div>${P.map(ligne).join('')}</div>
       <div><div class="db-lab">Jour par jour · toutes promotions</div><div class="db-mini">comptoir en bas, webshop au-dessus</div>${svg}</div></div>
       <div class="cn-pied db-mini">${notes}</div></div>`;

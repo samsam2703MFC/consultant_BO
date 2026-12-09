@@ -35,8 +35,8 @@ try {
     $op = (string) ($in['op'] ?? '');
     tr_json(match ($op) {
         'etat' => tr_btq_etat($in),
-        'proposer' => tr_btq_proposer($in),
-        'audit_google' => tr_btq_audit($in),
+        'proposer' => tr_direct_btq($in, 'proposer', static fn() => tr_btq_proposer($in)),          // suivie « En direct » (src/direct.php)
+        'audit_google' => tr_direct_btq($in, 'audit_google', static fn() => tr_btq_audit($in)),
         'voix' => tr_btq_voix($in),
         'ecoute' => tr_btq_ecoute($in),
         'equipe' => tr_eqb_equipe($in),

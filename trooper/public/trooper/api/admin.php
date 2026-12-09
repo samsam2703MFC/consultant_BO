@@ -3,7 +3,7 @@
 // fonctions… complet et super paramétrable, avec les humeurs, les danses ») : /trooper/admin/. Le PDG seulement, et
 // toujours avec une vraie connexion (l'ERP, compte du siège, ou le mot de passe du siège du cockpit) : il contient les
 // noms et les téléphones des personnes.
-// GET : tout. POST {op, …} : ouverture, pdg, profils, personne, budget, poste, humeurs, danse, parametre.
+// GET : tout ; GET ?direct=1 : « En direct » seulement (src/direct.php). POST {op, …} : ouverture, pdg, profils, personne, budget, poste, humeurs, danse, parametre.
 define('TR_PDG_SEUL', 1);
 define('TR_AUTH_REELLE', 1);
 require __DIR__ . '/_amorce.php';
@@ -123,6 +123,8 @@ tr_api(function () {
             }
         } catch (InvalidArgumentException $e) { tr_erreur($e->getMessage(), 422); }
     }
+    // « En direct » (09/12/2026) : relu toutes les 3 s par la section, sans le reste du back office.
+    if (!empty($in['direct'])) tr_json(tr_direct_etat());
     $parametres = array_column(tr_tous("SELECT cle, texte FROM ai_tro_regles WHERE type = 'parametre'"), 'texte', 'cle');
     tr_json([
         'moi' => tr_moi_public(),
