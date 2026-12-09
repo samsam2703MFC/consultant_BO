@@ -26,6 +26,14 @@ Quatre domaines, un dossier et un préfixe de tables chacun, dans le dépôt `co
   (suppressions sur confirmation) — et lit les mêmes données que le dashboard magasin et le back office (toute l'API du
   cockpit en lecture, sauf coffre-fort, accès, administration et routes qui lancent un travail), et lit le module Marketing
   (son API, jeton de service) et le site public Landing (`lp_api.php`). Même code que `projets/trooper/` du dépôt WSB. Détail : `trooper/README.md`.
+  **Dans le cockpit** (09/12/2026, Sam : « déplacer le trooper dans consultant BO ») : le groupe **Assistant IA**, en tête
+  du rail, le MONTRE sans déplacer son code — « Assistant de la marque » (`#/assistant-marque`, la page `/trooper/?cadre=cockpit` :
+  la frise des postes, la scène et la saisie à gauche, sa réponse ou le poste choisi à droite), « Agents des magasins »
+  (l'ancien « Assistant · agents », sorti d'Outils magasin) et « Paramètres » (`#/assistant-parametres?s=<section>` :
+  `/trooper/admin/?cadre=cockpit`, ses sections en onglets du cockpit, « Moteur et clés » = `/trooper/?cadre=cockpit#reglages`).
+  Les cadres et le cockpit ne se parlent que par `postMessage` ({troop: 'section' | 'hauteur' | 'aller'}), à l'origine de
+  la clé `tro_url` d'erp_cles (vide : `/trooper/` de ce serveur) ; jamais par le DOM ni par l'ancre du cadre. La connexion
+  reste celle de Troop (son cookie, dans le cadre). `/trooper/` garde son adresse.
 - **La page du Franchisé Master** (03/12/2026, demande de Sam) : `/masterzone/`, page du domaine Pilotage
   (`consultant/public/masterzone/`, module `consultant/src/masters.php`, tables `con_master*`), son API à côté d'elle
   (`/masterzone/api/cockpit/masterzone/public`, même routeur). Lecture seule, par le lien personnel que le siège donne

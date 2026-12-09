@@ -219,6 +219,8 @@ export function render(c, x){
       ${c.isCadreT ? tplCadreTaches(c, x) : ''}
       ${c.isAudits ? tplAudits(c, x) : ''}
       ${c.isAsc ? tplAssistantCoachs(c, x) : ''}
+      ${c.isAsm ? tplAssistantMarque(c, x) : ''}
+      ${c.isAsp ? tplAssistantParametres(c, x) : ''}
       ${c.isMD ? tplMetaDonnee(c, x) : ''}
       ${c.isPrimesApp ? tplPrimesApp(c, x) : ''}
       ${c.isApiModule ? tplApiModule(c, x) : ''}
@@ -8161,6 +8163,24 @@ function tplManque(c, x){
 function tplAudits(c, x){
   const { esc } = x;
   return `<div data-screen="audits"><iframe data-au src="${esc(c.au.src)}" title="Audit fournisseurs" scrolling="no" style="width:100%;height:${c.au.haut}px;min-height:calc(100vh - 110px);border:none;background:transparent;display:block"></iframe></div>`;
+}
+/** Assistant IA › Assistant de la marque (09/12/2026) : la page de Troop en mode cadre (?cadre=cockpit). Un seul nœud,
+ * toujours au même endroit : la fusion du rendu le garde, et la conversation ne se recharge pas. */
+function tplAssistantMarque(c, x){
+  const { esc } = x;
+  return `<div data-screen="assistantMarque"><iframe data-asm src="${esc(c.asm.src)}" title="Troop, l’assistant de la marque" allow="microphone; autoplay" style="width:100%;height:calc(100vh - 110px);border:1px solid var(--color-border-tertiary);border-radius:12px;background:var(--color-surface);display:block"></iframe></div>`;
+}
+/** Assistant IA › Paramètres (09/12/2026) : les sections du back office de Troop en onglets. Chaque cadre a sa boîte
+ * fixe : un cadre qui apparaît (« Moteur et clés », au premier clic) ne déplace pas l'autre, qui ne se recharge pas. */
+function tplAssistantParametres(c, x){
+  const { esc } = x;
+  const P = c.asp;
+  const cadre = (attr, src, titre, style) => src ? `<iframe ${attr} src="${esc(src)}" title="${titre}" style="width:100%;border:none;background:transparent;display:block;${style}"></iframe>` : '';
+  return `<div data-screen="assistantParametres">
+    <div class="fi" style="max-width:none;padding-bottom:0;gap:0;margin-bottom:16px;overflow-x:auto"><div class="fi-segc" role="tablist">${P.onglets.map(o => `<button role="tab" aria-selected="${o.on}" ${x.A(o.go)} class="${o.on ? 'on' : ''}" style="min-width:0;padding:6px 16px">${esc(o.nom)}</button>`).join('')}</div></div>
+    <div style="${P.voirMoteur ? 'display:none' : ''}">${cadre('data-asp-admin', P.admin, 'Troop, le back office', 'height:' + P.haut + 'px;min-height:480px')}</div>
+    <div style="${P.voirMoteur ? '' : 'display:none'}">${cadre('data-asp-moteur', P.moteur, 'Troop, le moteur et les clés', 'height:calc(100vh - 170px)')}</div>
+  </div>`;
 }
 function tplCadreTaches(c, x){
   const { esc } = x;

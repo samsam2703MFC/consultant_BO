@@ -16,7 +16,8 @@
   if (CADRE) document.documentElement.classList.add('cadre');
   const auParent = m => { if (CADRE && window.parent !== window) window.parent.postMessage(m, location.origin); };
   if (CADRE) {
-    new ResizeObserver(() => auParent({ troop: 'hauteur', h: document.documentElement.scrollHeight })).observe(document.body);
+    // la hauteur du contenu (le corps), pas celle du document : celle-ci ne descend jamais sous la hauteur du cadre
+    new ResizeObserver(() => auParent({ troop: 'hauteur', h: Math.ceil(document.body.getBoundingClientRect().height) })).observe(document.body);
     window.addEventListener('message', ev => {
       if (ev.origin !== location.origin || !ev.data || ev.data.troop !== 'aller' || typeof ev.data.section !== 'string') return;
       location.hash = ev.data.section;
