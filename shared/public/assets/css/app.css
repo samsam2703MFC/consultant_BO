@@ -1537,7 +1537,7 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-ptab td small{display:block;font-size:11px;color:var(--color-text-muted);margin-top:2px}.sva-ptab td small.ko{color:var(--stop);font-weight:400}
 .sva-ptab tr.clic{cursor:pointer}.sva-ptab tr.clic:hover td{background:#FBF7F2}
 .sva-og.ty{margin-left:4px}
-.sva-ty{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:22px;padding:18px 22px;grid-column:1/-1}
+.sva-ty{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:22px}
 @media (max-width:1180px){.sva-ty{grid-template-columns:1fr}}
 .sva-ty h3{font-size:14px;font-weight:700;margin:0 0 10px}.sva-ty h3 small{font-weight:400;color:var(--color-text-muted);margin-left:6px}
 .sva-ty h3.mu,.sva-ty-tab tr.off td{color:var(--color-text-muted)}
