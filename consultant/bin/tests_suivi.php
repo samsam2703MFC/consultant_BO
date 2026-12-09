@@ -435,5 +435,25 @@ verifie('la visite : présente à un autre service ce jour-là, elle compte pré
 verifie('la visite : les absentes en dernier, les autres par heure d’arrivée', array_column($EQV['personnes'], 'nom') === ['Lina V.', 'Max P.', 'Emma D.'], json_encode(array_column($EQV['personnes'], 'nom')));
 unset($GLOBALS['DB_ROWS']);
 
+// --- le lien de visio dans l'ordre du jour -------------------------------------------
+echo "Lien de visio\n";
+$vv = ['prevu_le' => '2026-12-16', 'debut_h' => '09:30', 'duree_min' => 120, 'type_code' => 'bilan', 'consultant_nom' => 'Sam V.', 'mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij'];
+$r = suRendre(suAvecVisio(suModeles()['annonce']['textes']['fr']), suVarsVisite($vv, 'fr', ['points' => []]) + ['magasin' => 'Halle', 'lien' => 'https://x.test/suivi/'], 'fr');
+verifie('l’ordre du jour en visio donne le lien', str_contains($r['texte'], 'La visite se fait en visioconférence : https://meet.google.com/abc-defg-hij') && str_contains($r['html'], 'href="https://meet.google.com/abc-defg-hij"'), $r['texte']);
+$r = suRendre(suModeles()['annonce']['textes']['fr'], suVarsVisite(['mode' => 'sur_place', 'visio_lien' => null] + $vv, 'fr', ['points' => []]) + ['magasin' => 'Halle', 'lien' => 'https://x.test/suivi/'], 'fr');
+verifie('sur place, rien sur la visio', !str_contains($r['texte'], 'visioconférence') && !str_contains($r['texte'], '{visio}'), $r['texte']);
+verifie('une visio sans lien ne dit rien', suVarsVisite(['visio_lien' => ''] + $vv, 'fr', ['points' => []])['visio'] === '');
+$m = suAvecVisio(['sujet' => 'x', 'corps' => "Bonjour,\n\nType : {type}.\n\nÀ bientôt"]);
+verifie('un modèle réglé sans {visio} le reçoit après le type', $m['corps'] === "Bonjour,\n\nType : {type}.\n\n{visio}\n\nÀ bientôt", $m['corps']);
+verifie('sans {type}, {visio} va à la fin', suAvecVisio(['sujet' => 'x', 'corps' => "A\n\nB"])['corps'] === "A\n\nB\n\n{visio}");
+verifie('un modèle qui a déjà {visio} ne change pas', suAvecVisio(['sujet' => 'x', 'corps' => "A {visio}"])['corps'] === 'A {visio}');
+verifie('les quatre langues du modèle livré ont {visio}', count(array_filter(['fr', 'nl', 'en', 'de'], fn ($l) => str_contains(suModelesDefaut()['annonce']['textes'][$l]['corps'], '{visio}'))) === 4);
+verifie('le modèle livré est déjà ce que suAvecVisio produit', array_reduce(['fr', 'nl', 'en', 'de'], fn ($c, $l) => $c && suAvecVisio(suModelesDefaut()['annonce']['textes'][$l]) === suModelesDefaut()['annonce']['textes'][$l], true));
+verifie('la variable {visio} est déclarée', in_array('visio', suModelesDefaut()['annonce']['vars'], true));
+foreach (['nl' => 'Het bezoek gebeurt via videoconferentie: ', 'en' => 'The visit takes place by video call: ', 'de' => 'Der Besuch findet per Videokonferenz statt: '] as $l => $ph) {
+    verifie("la phrase de visio en $l", suVarsVisite($vv, $l, ['points' => []])['visio'] === $ph . 'https://meet.google.com/abc-defg-hij');
+}
+verifie('le modèle servi à l’envoi contient {visio}', str_contains(suModele('annonce', 'nl')['corps'], '{visio}'));
+
 echo "\n$ok réussi(s), $ko en échec\n";
 exit($ko === 0 ? 0 : 1);

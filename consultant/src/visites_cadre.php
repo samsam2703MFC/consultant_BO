@@ -725,12 +725,13 @@ function vcIcsEvenement(array $v, string $methode = 'PUBLISH', ?string $invite =
 {
     $mags = viMagasins(); $mag = $mags[(string) $v['shop_id']] ?? null;
     $statut = $v['statut'] === 'annulee' || $methode === 'CANCEL' ? 'CANCELLED' : ($v['statut'] === 'confirmee' ? 'CONFIRMED' : 'TENTATIVE');
-    $desc = ($mag ? $mag['nom'] . ($mag['fr'] ? ' · ' . $mag['fr'] : '') . "\n" : '') . 'Consultant : ' . $v['consultant_nom'] . "\n" . 'Fiche : ' . vcFicheUrl($v);
+    $visio = ($v['mode'] ?? '') === 'visio' && trim((string) ($v['visio_lien'] ?? '')) !== '' ? trim((string) $v['visio_lien']) : null;
+    $desc = ($visio !== null ? 'Visio : ' . $visio . "\n" : '') . ($mag ? $mag['nom'] . ($mag['fr'] ? ' · ' . $mag['fr'] : '') . "\n" : '') . 'Consultant : ' . $v['consultant_nom'] . "\n" . 'Fiche : ' . vcFicheUrl($v);
     $l = ['BEGIN:VEVENT', 'UID:visite-' . (int) $v['id'] . '@cockpit.latelier', 'SEQUENCE:' . (int) ($v['ics_seq'] ?? 0), 'DTSTAMP:' . gmdate('Ymd\THis\Z'),
         'DTSTART;TZID=Europe/Brussels:' . vcIcsDate((string) $v['prevu_le'], (string) $v['debut_h']),
         'DTEND;TZID=Europe/Brussels:' . vcIcsFin((string) $v['prevu_le'], (string) $v['debut_h'], (int) $v['duree_min']),
         'SUMMARY:' . vcIcsTexte(vcTitre($v, $mag)),
-        'LOCATION:' . vcIcsTexte($mag ? trim($mag['nom'] . ($mag['ville'] ? ', ' . $mag['ville'] : '')) : (string) $v['shop_id']),
+        'LOCATION:' . vcIcsTexte($visio ?? ($mag ? trim($mag['nom'] . ($mag['ville'] ? ', ' . $mag['ville'] : '')) : (string) $v['shop_id'])),
         'DESCRIPTION:' . vcIcsTexte($desc), 'STATUS:' . $statut, 'URL:' . vcFicheUrl($v)];
     if ($methode !== 'PUBLISH') {
         $de = class_exists('Smtp') ? (string) (Smtp::config()['expediteur'] ?? '') : '';

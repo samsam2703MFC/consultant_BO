@@ -415,11 +415,11 @@ function suModelesDefaut(): array
     $sigFr = "L’équipe L’Atelier by"; $sigNl = "Het team van L’Atelier by"; $sigEn = "The L’Atelier by team"; $sigDe = "Ihr Team von L’Atelier by";
     return [
         'annonce' => ['nom' => 'Annonce de visite', 'quand' => 'à J−n, pour une visite annoncée (jamais pour une inopinée)',
-            'vars' => ['magasin', 'date', 'heure', 'duree', 'type', 'consultant', 'sujets', 'lien'], 'textes' => [
-            'fr' => ['sujet' => 'Visite du {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\n{consultant} passera à {magasin} le {date} à {heure} (environ {duree}).\nType de visite : {type}.\n\nCe que nous regarderons ensemble :\n\n{sujets}\n\nSi ce créneau ne vous convient pas, répondez à ce courriel.\n\nVos rapports de visite et vos points à travailler sont sur votre page : {lien}\n\nÀ bientôt,\n" . $sigFr],
-            'nl' => ['sujet' => 'Bezoek op {date} om {heure} — {magasin}', 'corps' => "Beste,\n\n{consultant} komt op {date} om {heure} langs in {magasin} (ongeveer {duree}).\nSoort bezoek: {type}.\n\nWat we samen bekijken:\n\n{sujets}\n\nKomt dit moment niet gelegen? Beantwoord dan deze e-mail.\n\nUw bezoekverslagen en werkpunten vindt u op uw pagina: {lien}\n\nTot binnenkort,\n" . $sigNl],
-            'en' => ['sujet' => 'Visit on {date} at {heure} — {magasin}', 'corps' => "Hello,\n\n{consultant} will visit {magasin} on {date} at {heure} (about {duree}).\nType of visit: {type}.\n\nWhat we will look at together:\n\n{sujets}\n\nIf this time does not suit you, please reply to this email.\n\nYour visit reports and the points to work on are on your page: {lien}\n\nSee you soon,\n" . $sigEn],
-            'de' => ['sujet' => 'Besuch am {date} um {heure} — {magasin}', 'corps' => "Guten Tag,\n\n{consultant} besucht {magasin} am {date} um {heure} (etwa {duree}).\nArt des Besuchs: {type}.\n\nWas wir gemeinsam ansehen:\n\n{sujets}\n\nFalls der Termin nicht passt, antworten Sie bitte auf diese E-Mail.\n\nIhre Besuchsberichte und Arbeitspunkte finden Sie auf Ihrer Seite: {lien}\n\nBis bald,\n" . $sigDe]]],
+            'vars' => ['magasin', 'date', 'heure', 'duree', 'type', 'consultant', 'visio', 'sujets', 'lien'], 'textes' => [
+            'fr' => ['sujet' => 'Visite du {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\n{consultant} passera à {magasin} le {date} à {heure} (environ {duree}).\nType de visite : {type}.\n\n{visio}\n\nCe que nous regarderons ensemble :\n\n{sujets}\n\nSi ce créneau ne vous convient pas, répondez à ce courriel.\n\nVos rapports de visite et vos points à travailler sont sur votre page : {lien}\n\nÀ bientôt,\n" . $sigFr],
+            'nl' => ['sujet' => 'Bezoek op {date} om {heure} — {magasin}', 'corps' => "Beste,\n\n{consultant} komt op {date} om {heure} langs in {magasin} (ongeveer {duree}).\nSoort bezoek: {type}.\n\n{visio}\n\nWat we samen bekijken:\n\n{sujets}\n\nKomt dit moment niet gelegen? Beantwoord dan deze e-mail.\n\nUw bezoekverslagen en werkpunten vindt u op uw pagina: {lien}\n\nTot binnenkort,\n" . $sigNl],
+            'en' => ['sujet' => 'Visit on {date} at {heure} — {magasin}', 'corps' => "Hello,\n\n{consultant} will visit {magasin} on {date} at {heure} (about {duree}).\nType of visit: {type}.\n\n{visio}\n\nWhat we will look at together:\n\n{sujets}\n\nIf this time does not suit you, please reply to this email.\n\nYour visit reports and the points to work on are on your page: {lien}\n\nSee you soon,\n" . $sigEn],
+            'de' => ['sujet' => 'Besuch am {date} um {heure} — {magasin}', 'corps' => "Guten Tag,\n\n{consultant} besucht {magasin} am {date} um {heure} (etwa {duree}).\nArt des Besuchs: {type}.\n\n{visio}\n\nWas wir gemeinsam ansehen:\n\n{sujets}\n\nFalls der Termin nicht passt, antworten Sie bitte auf diese E-Mail.\n\nIhre Besuchsberichte und Arbeitspunkte finden Sie auf Ihrer Seite: {lien}\n\nBis bald,\n" . $sigDe]]],
         'deplacee' => ['nom' => 'Visite déplacée', 'quand' => 'quand une visite annoncée change de date ou d’heure après l’annonce',
             'vars' => ['magasin', 'date_avant', 'date', 'heure', 'type', 'consultant', 'lien'], 'textes' => [
             'fr' => ['sujet' => 'Visite déplacée au {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\nLa visite prévue le {date_avant} est déplacée au {date} à {heure}, avec {consultant}.\nType de visite : {type}.\n\nSi ce nouveau créneau ne vous convient pas, répondez à ce courriel.\n\n" . $sigFr],
@@ -477,7 +477,24 @@ function suModele(string $code, string $l): array
     $m = suModeles()[$code] ?? null;
     if ($m === null) { return ['sujet' => '', 'corps' => '']; }
     $t = $m['textes'][$l] ?? $m['textes']['fr'];
-    return $code === 'rapport' ? suModeleAvecRappel($t) : $t;
+    return $code === 'rapport' ? suModeleAvecRappel($t) : ($code === 'annonce' ? suAvecVisio($t) : $t);
+}
+
+/**
+ * Le lien de la visio est dans CHAQUE ordre du jour (visites en visio, lot 1). Un texte réécrit dans Qui fait quoi
+ * avant n'a pas {visio} : il s'insère comme paragraphe juste après celui qui dit le type de visite (à la fin s'il n'y
+ * en a pas). {visio} est vide hors visio : son paragraphe disparaît au rendu. Pur : le banc le vérifie.
+ */
+function suAvecVisio(array $t): array
+{
+    $corps = (string) ($t['corps'] ?? '');
+    if (str_contains($corps, '{visio}')) { return $t; }
+    $p = preg_split('/\n\s*\n/u', trim(str_replace("\r", '', $corps))) ?: [];
+    $at = count($p);
+    foreach ($p as $i => $x) { if (str_contains($x, '{type}')) { $at = $i + 1; break; } }
+    array_splice($p, $at, 0, ['{visio}']);
+    $t['corps'] = implode("\n\n", $p);
+    return $t;
 }
 
 /**
@@ -513,6 +530,8 @@ function suRendre(array $modele, array $vars, string $l): array
             $v = $scal[$m[1]];
             if (!$html) { return $v; }
             if ($m[1] === 'lien' && $v !== '') { return '<a href="' . htmlspecialchars($v, ENT_QUOTES, 'UTF-8') . '" style="color:#8D1D2C">' . htmlspecialchars($v, ENT_QUOTES, 'UTF-8') . '</a>'; }
+            // {visio} : la phrase puis l'adresse de la visio, qui devient un lien comme {lien}.
+            if ($m[1] === 'visio' && preg_match('~^(.*?)(https?://\S+)$~su', $v, $x)) { return htmlspecialchars($x[1], ENT_QUOTES, 'UTF-8') . '<a href="' . htmlspecialchars($x[2], ENT_QUOTES, 'UTF-8') . '" style="color:#8D1D2C">' . htmlspecialchars($x[2], ENT_QUOTES, 'UTF-8') . '</a>'; }
             return htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
         }, $base);
     };
@@ -571,7 +590,7 @@ function suVarsExemple(string $l, ?string $shop = null): array
         'en' => 'A solid quarter; bread runs out at the end of the day.', 'de' => 'Ein starkes Quartal; am Ende des Tages fehlt Brot.'];
     return ['magasin' => $shop !== '' ? suCourt($shop) : 'Halle', 'date' => suDateLongue($j, $l), 'date_avant' => suDateLongue(date('Y-m-d', strtotime('+1 day')), $l),
         'heure' => '10:00', 'duree' => '120 min', 'type' => suTypeNom('bilan', $l), 'consultant' => 'Sam V.', 'sujets' => $suj[$l] ?? $suj['fr'],
-        'phrase' => $phr[$l] ?? $phr['fr'], 'points' => $pts[$l] ?? $pts['fr'], 'piece' => suL('piece_pdf', $l), 'lien' => $shop !== '' ? suLien($shop) : rtrim(rapBaseUrl(), '/') . '/suivi/']
+        'phrase' => $phr[$l] ?? $phr['fr'], 'points' => $pts[$l] ?? $pts['fr'], 'piece' => suL('piece_pdf', $l), 'visio' => suVisioPhrase(['mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij'], $l), 'lien' => $shop !== '' ? suLien($shop) : rtrim(rapBaseUrl(), '/') . '/suivi/']
         + suOutilsExemple($l);
 }
 
@@ -814,7 +833,18 @@ function suVarsVisite(array $v, string $l, ?array $prep = null): array
     $prep = $prep ?? suPrep($v);
     $sujets = array_values(array_map(static fn ($p) => (string) $p['libelle'], array_filter($prep['points'], static fn ($p) => $p['odj'])));
     return ['date' => suDateLongue((string) $v['prevu_le'], $l), 'heure' => (string) $v['debut_h'], 'duree' => (int) $v['duree_min'] . ' min',
-        'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => (string) $v['consultant_nom'], 'sujets' => $sujets];
+        'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => (string) $v['consultant_nom'], 'sujets' => $sujets,
+        'visio' => suVisioPhrase($v, $l)];
+}
+
+/** La phrase de visio suivie du lien, pour une visite en visio qui a son lien ; vide sinon (le paragraphe disparaît). */
+function suVisioPhrase(array $v, string $l): string
+{
+    $lien = trim((string) ($v['visio_lien'] ?? ''));
+    if (($v['mode'] ?? '') !== 'visio' || $lien === '') { return ''; }
+    $ph = ['fr' => 'La visite se fait en visioconférence : ', 'nl' => 'Het bezoek gebeurt via videoconferentie: ',
+        'en' => 'The visit takes place by video call: ', 'de' => 'Der Besuch findet per Videokonferenz statt: '];
+    return ($ph[$l] ?? $ph['fr']) . $lien;
 }
 
 /**
@@ -1872,6 +1902,7 @@ function ep_suivi_franchise(): array
         foreach (Db::rows('SELECT * FROM con_visite WHERE shop_id = ? AND statut IN (\'planifiee\', \'confirmee\') AND prevu_le >= ? ORDER BY prevu_le, debut_h LIMIT 6', [$shop, date('Y-m-d')]) as $v) {
             if (!suAnnoncee($v)) { continue; }
             $out['prochaine'] = ['le' => $v['prevu_le'], 'h' => $v['debut_h'], 'duree' => (int) $v['duree_min'], 'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => $v['consultant_nom'],
+                'visio' => ($v['mode'] ?? '') === 'visio' && trim((string) ($v['visio_lien'] ?? '')) !== '' ? trim((string) $v['visio_lien']) : null,
                 'sujets' => array_values(array_map(static fn ($p) => $p['libelle'], array_filter(suPrep($v)['points'], static fn ($p) => $p['odj'])))];
             break;
         }

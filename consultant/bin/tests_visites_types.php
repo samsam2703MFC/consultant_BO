@@ -62,6 +62,7 @@ function suApresChangement(array $avant, array $apres): ?array { $GLOBALS['ENVOI
 // Les magasins et les consultants viennent de l'ERP : ici, un magasin ouvert, aucun consultant.
 function ep_stores(): array { return [['id' => 's1', 'nom' => 'Atelier - Test', 'status' => 'Ouvert', 'zone' => 'Bruxelles']]; }
 function ep_consultants(): array { return []; }
+function rapBaseUrl(): string { return 'https://cockpit.test'; }
 
 require __DIR__ . '/../src/visites.php';
 require __DIR__ . '/../src/visites_questions.php';
@@ -171,6 +172,14 @@ verifie('viModeVisite : une inopinée au choix est sur place', viModeVisite(['mo
 verifie('viModeVisite : un type visio est visio', viModeVisite(['mode' => 'visio'], null, true) === 'visio');
 verifie('vcChecklistAGeler : null pour un type dynamique', vcChecklistAGeler(['dynamique' => 'plans', 'checklist' => [['id' => 'x']]]) === null);
 
+
+$ics = vcIcsEvenement(['id' => 7, 'shop_id' => '2', 'statut' => 'planifiee', 'prevu_le' => '2026-12-16', 'debut_h' => '09:30', 'duree_min' => 120, 'consultant_nom' => 'Sam V.', 'consultant_id' => 'sam', 'type_code' => 'bilan', 'mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij?a=1,2;3']);
+$plat = str_replace("\r\n ", '', $ics);
+verifie('l’invitation d’une visio a le lien pour lieu', str_contains($plat, 'LOCATION:https://meet.google.com/abc-defg-hij?a=1\\,2\\;3'), $plat);
+verifie('… et en tête de la description', str_contains($plat, 'DESCRIPTION:Visio : https://meet.google.com/abc-defg-hij?a=1\\,2\\;3\\n'));
+verifie('… l’URL reste la fiche de la visite', str_contains($plat, "\r\nURL:") && !str_contains($plat, "\r\nURL:https://meet"));
+$ics = vcIcsEvenement(['id' => 8, 'shop_id' => '2', 'statut' => 'planifiee', 'prevu_le' => '2026-12-16', 'debut_h' => '09:30', 'duree_min' => 120, 'consultant_nom' => 'Sam V.', 'consultant_id' => 'sam', 'type_code' => 'bilan', 'mode' => 'sur_place', 'visio_lien' => null]);
+verifie('sur place, pas de visio dans l’invitation', !str_contains($ics, 'Visio :') && !str_contains($ics, 'meet.google'));
 
 echo "\n$ok réussi(s), $ko en échec\n";
 exit($ko === 0 ? 0 : 1);
