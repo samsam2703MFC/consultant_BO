@@ -434,6 +434,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Lecture directe, sans cache** (03/12/2026, Sam : « lecture directe dans les API sans cache » ; Marketing v1.28) : les
   produits à cocher (`/bon/produits` → `catalogue-products?direct=1`), l'aperçu, le bon composé et son PDF lisent TF Buddy à
   chaque appel, sans la lecture gardée du Marketing ni repli (TF Buddy muet : le bon le dit) ; un aperçu à la fois.
+  **L'aperçu resté sans réponse** (09/12/2026, Sam : « ok code-le et mets en ligne », `docs/maquettes/bon-apercu-sans-reponse`) :
+  le relais attend l'aperçu 45 s comme les produits (`CM_DELAI_PRODUITS_BON`) ; l'aperçu n'est pas une écriture
+  (`cmEcrit`), sans réponse il dit « Le Marketing n'a pas répondu à temps. » (`cmSansReponse` ; une vraie écriture garde
+  « l'enregistrement a pu se faire ») ; sous l'aperçu, « Réessayer » le relance, et « tel qu'il est à l'écran » ne s'écrit
+  que sous un aperçu à jour.
   **La description du webshop** (04/12/2026, Marketing v1.30, `docs/maquettes/catalogue-descriptions` validée) : sous le
   nom de chaque produit, au bon comme au catalogue (pas dans la mise en page liste), `information_1` en français,
   `information_2` en néerlandais ; rien à changer au cockpit, il montre ce que le Marketing compose.

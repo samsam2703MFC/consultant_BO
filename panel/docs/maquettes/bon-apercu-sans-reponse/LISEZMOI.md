@@ -1,6 +1,7 @@
 # Bon de commande : l'aperçu resté sans réponse — maquette
 
-**Statut : à valider** (09/12/2026). Rien n'est codé : `bon.js` et le relais sont ceux d'aujourd'hui.
+**Statut : validée le 09/12/2026** (Sam : « ok code-le et mets en ligne »). Codé : `panel/src/catalogues_magasin.php`
+(`cmEcrit`, `cmSansReponse`, l'aperçu à `CM_DELAI_PRODUITS_BON`) et `panel/public/dashboard/bon.js` (« Réessayer »).
 
 Capture reçue de Sam le 09/12/2026 : sous l'aperçu du bon, un cadre blanc et « Aperçu pas à jour — Le Marketing n'a pas
 répondu : l'enregistrement a pu se faire. Relisez la page avant de recommencer. »
@@ -35,6 +36,18 @@ La vraie page (`panel/public/dashboard/bon.js`), des réponses simulées du cock
 mémoire par `capturer.cjs` (`source(true)`). Produits : noms et prix du webshop de Gosselies lus dans TF Buddy le
 09/12/2026 (`produits.json`). Le cadre de droite est la page d'impression du Marketing, blanche tant qu'elle n'a reçu
 aucun bon. Refaire : `node capturer.cjs`, puis `node planche.cjs .`.
+
+## Le code, contrôlé
+
+- `code-apres.png`, `code-apres-detail.png`, `code-apres-reessaye*.png` : la vraie page, `bon.js` du dépôt
+  (`node capturer.cjs code`) ; identique à la maquette.
+- `php panel/bin/tests_catalogues_magasin.php` : 13 vérifications ajoutées (l'aperçu n'est pas une écriture ; les
+  messages des trois cas ; 45 s ; un aperçu sans réponse ne part qu'une fois ; « Réessayer » et la ligne retenue).
+- `essai-relais.php` : la vraie route `cmRoute` face à un Marketing qui accepte la connexion et ne répond jamais.
+  Le 09/12/2026 : l'aperçu attend 45,0 s et dit « n'a pas répondu à temps », le PUT du bon 25,0 s et « l'enregistrement
+  a pu se faire », un seul envoi chacun.
+- Un onglet du dashboard ouvert avant la mise en ligne garde l'ancien `bon.js` : il lit le nouveau message, sans
+  « Réessayer », jusqu'au rechargement. Aucun appel ne change de forme.
 
 ## À part, côté Marketing
 

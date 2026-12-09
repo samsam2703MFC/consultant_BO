@@ -7,7 +7,8 @@
  *  - apres-reessaye.png : après le clic sur « Réessayer », l'aperçu arrivé.
  * Les produits : produits.json (noms et prix du webshop de Gosselies lus dans TF Buddy le 09/12/2026). Le cadre de
  * droite est la page d'impression du Marketing, remplacée ici par un cadre blanc (elle n'a rien reçu) ou par une mention.
- * Lancer : node panel/docs/maquettes/bon-apercu-sans-reponse/capturer.cjs */
+ * Lancer : node panel/docs/maquettes/bon-apercu-sans-reponse/capturer.cjs        (la maquette, sur le bon.js d'avant)
+ *         node panel/docs/maquettes/bon-apercu-sans-reponse/capturer.cjs code   (le code : bon.js tel qu'il est, code-*.png) */
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -19,9 +20,11 @@ const refus = (code, message) => ({ status: 502, contentType: 'application/json'
 const AVANT = refus('ISSUE_INCERTAINE', 'Le Marketing n’a pas répondu : l’enregistrement a pu se faire. Relisez la page avant de recommencer.');
 const APRES = refus('DEPENDENCY_UNAVAILABLE', 'Le Marketing n’a pas répondu à temps.');
 
-/** bon.js d'aujourd'hui, ou le même avec la proposition (bon-apres.patch, appliquée ici en mémoire). */
+/** bon.js d'avant (le commit d'avant le correctif), ou celui du dépôt ; `code` : celui du dépôt pour avant ET après. */
+const CODE = process.argv.includes('code');
 function source(apres) {
   let js = fs.readFileSync(DASH + 'bon.js', 'utf8');
+  if (CODE) { return js; }
   if (!apres) { return js; }
   const remplacer = (de, par) => { if (!js.includes(de)) { throw new Error('bon.js a changé : ' + de.slice(0, 60)); } js = js.replace(de, par); };
   remplacer("+ esc(S.apErr.message) + '</p>' : '')", "+ esc(S.apErr.message) + ' <button type=\"button\" class=\"linklike\" data-b=\"apRelire\">Réessayer</button></p>' : '')");
@@ -63,6 +66,7 @@ async function page(browser, apres) {
   return { p, arrive: () => { reponse = ok({ qr: { url: 'https://webshop.atelierby.be/?shop=3', host: 'webshop.atelierby.be' }, warnings: [] }); } };
 }
 const photo = async (p, nom) => {
+  if (CODE) { if (nom === 'avant') { return; } nom = 'code-' + nom; }
   await (await p.$('#m')).screenshot({ path: path.join(ICI, nom + '.png') });
   // Le détail : le pied de l'aperçu, là où le message s'écrit.
   const a = await (await p.$('.bdcp-ap')).boundingBox(), n = await (await p.$('[data-ap="notes"]')).boundingBox();
@@ -73,7 +77,7 @@ const photo = async (p, nom) => {
   const b = await chromium.launch();
   const av = await page(b, false);
   await photo(av.p, 'avant');
-  console.log('avant  :', (await av.p.$$eval('.bdcp-ap .note', xs => xs.map(x => x.textContent))).join(' | '));
+  if (!CODE) console.log('avant  :', (await av.p.$$eval('.bdcp-ap .note', xs => xs.map(x => x.textContent))).join(' | '));
   const ap = await page(b, true);
   await photo(ap.p, 'apres');
   console.log('après  :', (await ap.p.$$eval('.bdcp-ap .note', xs => xs.map(x => x.textContent))).join(' | '));
