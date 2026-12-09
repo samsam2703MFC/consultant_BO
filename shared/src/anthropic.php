@@ -126,6 +126,17 @@ final class Anthropic
             }
         }
 
+        // Les photos GUIDES du consultant (src/ia_guides.php, 09/12/2026) : après les autres références, même avec une
+        // fiche technique, six au plus.
+        $plafond = count($refs) + (defined('IA_GUIDES_ENVOYES') ? IA_GUIDES_ENVOYES : 6);
+        foreach ((array) ($regles['guides'] ?? []) as $l) {
+            if (count($refs) >= $plafond) { break; }
+            $chemin = (string) ($l['chemin'] ?? '');
+            if ($chemin === '' || !is_file($chemin) || filesize($chemin) > 5 * 1024 * 1024) { continue; }
+            $refs[] = [(string) file_get_contents($chemin), self::mimeImage((string) (function_exists('mime_content_type') ? mime_content_type($chemin) : '')),
+                trim((string) ($l['lib'] ?? '')) ?: 'Photo guide du consultant :'];
+        }
+
         $bareme = [];
         foreach ($niveaux as $n) {
             $bareme[] = '- ' . (int) $n['n'] . ' = ' . (string) $n['nom']
