@@ -6,6 +6,10 @@ declare(strict_types=1);
 // 'permises' : les valeurs gardées exprès (#RRGGBB, ou rgba(r, g, b, a)) => leur raison.
 return [
     'lot' => 'B',
-    'faite' => false,
+    'faite' => true,
     'permises' => [],
+    'retirees' => [
+        'mm-ok' => 'le message vert de l’ancien Mon marketing (.mm-ok), qu’aucun JS, PHP ou HTML n’écrit (git grep, hors *.sql, variables comprises) : retiré le 09/12/2026 (24b, lot B)',
+        'mm-c' => 'les choix de l’ancien formulaire « nouveau post » (.mm-c, .mm-c.on), qu’aucun JS, PHP ou HTML n’écrit (git grep, hors *.sql, variables comprises) : retirés le 09/12/2026 (24b, lot B)',
+    ],
 ];

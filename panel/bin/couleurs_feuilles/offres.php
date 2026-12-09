@@ -6,6 +6,6 @@ declare(strict_types=1);
 // 'permises' : les valeurs gardées exprès (#RRGGBB, ou rgba(r, g, b, a)) => leur raison.
 return [
     'lot' => 'B',
-    'faite' => false,
+    'faite' => true,
     'permises' => [],
 ];

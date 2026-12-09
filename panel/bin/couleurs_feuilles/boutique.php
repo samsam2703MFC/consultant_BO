@@ -6,6 +6,9 @@ declare(strict_types=1);
 // 'permises' : les valeurs gardées exprès (#RRGGBB, ou rgba(r, g, b, a)) => leur raison.
 return [
     'lot' => 'B',
-    'faite' => false,
-    'permises' => [],
+    'faite' => true,
+    'permises' => [
+        // Lot B, 09/12/2026 (24b-autres-feuilles/lotB.md).
+        '#CFC8BD' => 'la piste d’un interrupteur allumé mais fixé par le réseau (.btq-pr-sw.is-fixe.is-on) : un gris sans jeton (d ; --faint et --line à ΔE 5,8), qui dit « allumé, pas à vous » ; gardé',
+    ],
 ];

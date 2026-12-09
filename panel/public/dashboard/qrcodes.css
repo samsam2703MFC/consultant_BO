@@ -6,7 +6,7 @@
 .qrm-sous { justify-self: stretch; text-align: left; margin-top: -8px; font-size: 12px; color: var(--muted); }
 .qrm-qr { width: 200px; height: 200px; padding: 10px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .qrm-qr svg { width: 100%; height: 100%; display: block; }
-.qrm-qr.qrm-vide { background: var(--table-head, #faf7f2); border-style: dashed; }
+.qrm-qr.qrm-vide { background: var(--table-head); border-style: dashed; }
 .qrm-url { max-width: 100%; font-size: 11.5px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
 .qrm-url:hover { text-decoration: underline; }
 .qrm-acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }

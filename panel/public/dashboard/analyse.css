@@ -74,7 +74,7 @@
 .an-racine .an-t--g td { padding: 6px 8px; }
 .an-racine .an-t--g td:first-child { white-space: nowrap; }
 .an-racine .an-t--g td.n small { display: inline; margin-left: 6px; }
-.an-racine .an-t--g tr.moi td { background: rgba(141, 29, 44, 0.05); }
+.an-racine .an-t--g tr.moi td { background: var(--accent-soft); }
 .an-racine .an-t tr.tot td { border-top: 1px solid var(--line); background: var(--total-line); }
 .an-racine .an-t--kv td { padding: 7px 4px; font-size: 13px; }
 .an-racine .an-t--j td:first-child { width: 90px; }
@@ -128,7 +128,7 @@
 .an-racine .an-g2--q7 .an-t--g th { white-space: nowrap; }
 .an-racine .an-seg { display: inline-flex; gap: 2px; margin: 0 10px 8px 0; padding: 3px; border-radius: 9px; background: var(--chip); vertical-align: middle; }
 .an-racine .an-seg button { border: 0; background: none; padding: 4px 9px; border-radius: 7px; font: inherit; font-size: 12px; color: var(--muted-2); cursor: pointer; }
-.an-racine .an-seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.an-racine .an-seg button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow-seg); }
 
 @media (max-width: 1100px) {
   .an-racine .an-g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -1,0 +1,1660 @@
+{
+ "lot": "B",
+ "decision": "24b",
+ "avant": "a943075e5",
+ "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19) ; Rapports et Boutique au banc (magasin 3)",
+ "captures": "1280 × 900, échelle 2",
+ "feuilles": [
+  "catalogue.css",
+  "commandes.css",
+  "offres.css",
+  "clients.css",
+  "bundles.css",
+  "marketing.css",
+  "bon.css",
+  "qrcodes.css",
+  "boutique.css",
+  "analyse.css",
+  "rapports.css",
+  "catalogue.js (--i18)"
+ ],
+ "declarations_changees": 111,
+ "changements": [
+  {
+   "feuille": "catalogue.css",
+   "ligne": 34,
+   "selecteur": ".cm-msg.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 122,
+   "selecteur": ".cm-pg .mini i",
+   "propriete": "border",
+   "avant": "1px solid rgba(34,34,34,.12)",
+   "apres": "1px solid rgba(28,26,23,.12)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 143,
+   "selecteur": ".cm-feuille",
+   "propriete": "box-shadow",
+   "avant": "0 0 0 1px rgba(34,34,34,.08)",
+   "apres": "0 0 0 1px rgba(28,26,23,.08)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 183,
+   "selecteur": ".cat-photo__none",
+   "propriete": "border",
+   "avant": ".3mm dashed rgba(36,28,26,.25)",
+   "apres": ".3mm dashed rgba(28,26,23,.25)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 184,
+   "selecteur": ".cat-card",
+   "propriete": "border",
+   "avant": ".3mm solid rgba(36,28,26,.1)",
+   "apres": ".3mm solid rgba(28,26,23,.1)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 205,
+   "selecteur": ".cat-qr",
+   "propriete": "border",
+   "avant": ".3mm solid rgba(36,28,26,.12)",
+   "apres": ".3mm solid rgba(28,26,23,.12)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 208,
+   "selecteur": ".cat-back__shop",
+   "propriete": "border-top",
+   "avant": ".3mm solid rgba(36,28,26,.18)",
+   "apres": ".3mm solid rgba(28,26,23,.18)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 223,
+   "selecteur": ".cm-pl",
+   "propriete": "border-top",
+   "avant": "1px solid rgba(34,34,34,.06)",
+   "apres": "1px solid var(--row-line)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 243,
+   "selecteur": ".cat-brand__visual",
+   "propriete": "background",
+   "avant": "#F3EDE4",
+   "apres": "var(--chip)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 253,
+   "selecteur": ".cat-empty",
+   "propriete": "border",
+   "avant": ".3mm dashed rgba(36,28,26,.25)",
+   "apres": ".3mm dashed rgba(28,26,23,.25)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 253,
+   "selecteur": ".cat-empty",
+   "propriete": "color",
+   "avant": "rgba(36,28,26,.45)",
+   "apres": "rgba(28,26,23,.45)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 277,
+   "selecteur": ".cat-filler--drawing",
+   "propriete": "border",
+   "avant": "0.3mm solid rgba(36, 28, 26, 0.08)",
+   "apres": "0.3mm solid rgba(28, 26, 23, 0.08)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 286,
+   "selecteur": ".cat-pres__visual.is-none",
+   "propriete": "border",
+   "avant": "0.4mm solid rgba(36, 28, 26, 0.14)",
+   "apres": "0.4mm solid rgba(28, 26, 23, 0.14)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 318,
+   "selecteur": ".cat-pres.cat-t-C .cat-pres__visual",
+   "propriete": "background",
+   "avant": "#F3EDE4",
+   "apres": "var(--chip)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 357,
+   "selecteur": ".cm-pg .mini.presentation_liste u",
+   "propriete": "border",
+   "avant": "1px solid rgba(34,34,34,.12)",
+   "apres": "1px solid rgba(28,26,23,.12)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 419,
+   "selecteur": ".cat-offer__items",
+   "propriete": "color",
+   "avant": "rgba(36, 28, 26, 0.72)",
+   "apres": "rgba(28, 26, 23, 0.72)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 481,
+   "selecteur": ".cat-foot",
+   "propriete": "border-top",
+   "avant": "0.3mm solid rgba(36, 28, 26, 0.14)",
+   "apres": "0.3mm solid rgba(28, 26, 23, 0.14)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 559,
+   "selecteur": ".cat-back__shopB",
+   "propriete": "border-top",
+   "avant": "0.3mm solid rgba(36, 28, 26, 0.18)",
+   "apres": "0.3mm solid rgba(28, 26, 23, 0.18)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 569,
+   "selecteur": ".cm-st.verrou .no",
+   "propriete": "color",
+   "avant": "#7a736a",
+   "apres": "var(--muted)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 599,
+   "selecteur": ".cm-tag.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 605,
+   "selecteur": ".cm-vg .mk.question",
+   "propriete": "background",
+   "avant": "#7a736a",
+   "apres": "var(--muted)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 617,
+   "selecteur": ".il-imp i",
+   "propriete": "outline",
+   "avant": "1px dashed #B8B2A8",
+   "apres": "1px dashed var(--faint)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 699,
+   "selecteur": ".cat-allegend",
+   "propriete": "border-top",
+   "avant": ".3mm solid color-mix(in srgb,var(--i) 18%,transparent)",
+   "apres": ".3mm solid var(--i18)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 769,
+   "selecteur": ".mep .mini i",
+   "propriete": "border",
+   "avant": "1px solid rgba(34,34,34,.12)",
+   "apres": "1px solid rgba(28,26,23,.12)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 788,
+   "selecteur": ".mep-opt.on",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 793,
+   "selecteur": ".mep-seg button.on",
+   "propriete": "box-shadow",
+   "avant": "0 1px 2px rgba(0,0,0,.08)",
+   "apres": "var(--shadow-seg)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 847,
+   "selecteur": ".mep-tg i",
+   "propriete": "box-shadow",
+   "avant": "0 1px 2px rgba(0,0,0,.2)",
+   "apres": "0 1px 2px rgba(28,26,23,.2)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 857,
+   "selecteur": ".fb-nav",
+   "propriete": "box-shadow",
+   "avant": "0 1px 3px rgba(0,0,0,.08)",
+   "apres": "0 1px 3px rgba(28,26,23,.08)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 859,
+   "selecteur": ".fb-livre",
+   "propriete": "filter",
+   "avant": "drop-shadow(0 12px 22px rgba(36,28,26,.25))",
+   "apres": "drop-shadow(0 12px 22px rgba(28,26,23,.25))"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 865,
+   "selecteur": ".fb-pli",
+   "propriete": "background",
+   "avant": "linear-gradient(90deg,rgba(0,0,0,0) 0,rgba(0,0,0,.10) 46%,rgba(0,0,0,.18) 50%,rgba(0,0,0,.10) 54%,rgba(0,0,0,0) 100%)",
+   "apres": "linear-gradient(90deg,rgba(28,26,23,0) 0,rgba(28,26,23,.10) 46%,rgba(28,26,23,.18) 50%,rgba(28,26,23,.10) 54%,rgba(28,26,23,0) 100%)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 874,
+   "selecteur": ".fb-face:after",
+   "propriete": "background",
+   "avant": "linear-gradient(90deg,rgba(0,0,0,.12),rgba(0,0,0,0) 30%)",
+   "apres": "linear-gradient(90deg,rgba(28,26,23,.12),rgba(28,26,23,0) 30%)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 875,
+   "selecteur": ".fb-tourne.vers-d .fb-face.recto:after,.fb-tourne.vers-g .fb-face.verso:after",
+   "propriete": "background",
+   "avant": "linear-gradient(270deg,rgba(0,0,0,.12),rgba(0,0,0,0) 30%)",
+   "apres": "linear-gradient(270deg,rgba(28,26,23,.12),rgba(28,26,23,0) 30%)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 897,
+   "selecteur": ".cm-quoi .tg",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 898,
+   "selecteur": ".cm-quoi .tg.nv",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.08)",
+   "apres": "var(--accent-soft-2)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 953,
+   "selecteur": ".cat-pd__ph",
+   "propriete": "background",
+   "avant": "rgba(36, 28, 26, 0.06)",
+   "apres": "rgba(28, 26, 23, 0.06)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 954,
+   "selecteur": ".cat-pd__ph.is-empty",
+   "propriete": "border",
+   "avant": "0.3mm dashed rgba(36, 28, 26, 0.22)",
+   "apres": "0.3mm dashed rgba(28, 26, 23, 0.22)"
+  },
+  {
+   "feuille": "catalogue.css",
+   "ligne": 1097,
+   "selecteur": ".cat-brand--tA .cat-allegend__note",
+   "propriete": "border-top",
+   "avant": "0.3mm solid rgba(36, 28, 26, 0.14)",
+   "apres": "0.3mm solid rgba(28, 26, 23, 0.14)"
+  },
+  {
+   "feuille": "commandes.css",
+   "ligne": 9,
+   "selecteur": ".pco",
+   "propriete": "--pco-web",
+   "avant": "#1B6FA8",
+   "apres": "var(--canal-web)"
+  },
+  {
+   "feuille": "commandes.css",
+   "ligne": 9,
+   "selecteur": ".pco",
+   "propriete": "--pco-comp",
+   "avant": "#8D1D2C",
+   "apres": "var(--accent)"
+  },
+  {
+   "feuille": "commandes.css",
+   "ligne": 9,
+   "selecteur": ".pco",
+   "propriete": "--pco-bur",
+   "avant": "#3f7a52",
+   "apres": "var(--green)"
+  },
+  {
+   "feuille": "commandes.css",
+   "ligne": 26,
+   "selecteur": ".pco-bascule",
+   "propriete": "background",
+   "avant": "#FFF8F1",
+   "apres": "var(--total-line)"
+  },
+  {
+   "feuille": "commandes.css",
+   "ligne": 107,
+   "selecteur": ".pco-ligne.is-vise td",
+   "propriete": "background",
+   "avant": "rgba(141, 29, 44, 0.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "commandes.css",
+   "ligne": 141,
+   "selecteur": ".pco-fbloc.is-terminee, .pco-fbloc.is-vide",
+   "propriete": "background",
+   "avant": "rgba(63, 122, 82, 0.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "commandes.css",
+   "ligne": 231,
+   "selecteur": ".pco-per button.is-on",
+   "propriete": "box-shadow",
+   "avant": "0 1px 2px rgba(0, 0, 0, 0.08)",
+   "apres": "var(--shadow-seg)"
+  },
+  {
+   "feuille": "commandes.css",
+   "ligne": 245,
+   "selecteur": ".pco-nr",
+   "propriete": "background",
+   "avant": "repeating-linear-gradient(135deg, transparent 0 6px, rgba(34, 34, 34, 0.025) 6px 12px)",
+   "apres": "repeating-linear-gradient(135deg, transparent 0 6px, rgba(28, 26, 23, 0.025) 6px 12px)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 30,
+   "selecteur": ".of-t tr.on td",
+   "propriete": "background",
+   "avant": "rgba(141, 29, 44, 0.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 31,
+   "selecteur": ".of-t tr.on td",
+   "propriete": "background",
+   "avant": "rgba(141, 29, 44, 0.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 100,
+   "selecteur": ".doc-a4",
+   "propriete": "color",
+   "avant": "#1c1a17",
+   "apres": "var(--ink)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 102,
+   "selecteur": ".doc-a4 .doc__head",
+   "propriete": "border-bottom",
+   "avant": "2px solid #8D1D2C",
+   "apres": "2px solid var(--accent)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 104,
+   "selecteur": ".doc-a4 .doc__type",
+   "propriete": "color",
+   "avant": "#7a736a",
+   "apres": "var(--muted)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 105,
+   "selecteur": ".doc-a4 .doc__type b",
+   "propriete": "color",
+   "avant": "#1c1a17",
+   "apres": "var(--ink)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 106,
+   "selecteur": ".doc-a4 .doc__label",
+   "propriete": "color",
+   "avant": "#7a736a",
+   "apres": "var(--muted)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 109,
+   "selecteur": ".doc-a4 .doc__refs",
+   "propriete": "border-top",
+   "avant": "1px solid #e6e0d8",
+   "apres": "1px solid var(--line)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 109,
+   "selecteur": ".doc-a4 .doc__refs",
+   "propriete": "border-bottom",
+   "avant": "1px solid #e6e0d8",
+   "apres": "1px solid var(--line)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 113,
+   "selecteur": ".doc-a4 th",
+   "propriete": "border-bottom",
+   "avant": "1px solid #e6e0d8",
+   "apres": "1px solid var(--line)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 113,
+   "selecteur": ".doc-a4 th",
+   "propriete": "color",
+   "avant": "#7a736a",
+   "apres": "var(--muted)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 114,
+   "selecteur": ".doc-a4 td",
+   "propriete": "border-bottom",
+   "avant": "1px solid rgba(34, 34, 34, 0.06)",
+   "apres": "1px solid var(--row-line)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 116,
+   "selecteur": ".doc-a4 .sub",
+   "propriete": "color",
+   "avant": "#7a736a",
+   "apres": "var(--muted)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 120,
+   "selecteur": ".doc-a4 .doc__totals .is-due td",
+   "propriete": "border-top",
+   "avant": "1px solid #e6e0d8",
+   "apres": "1px solid var(--line)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 120,
+   "selecteur": ".doc-a4 .doc__totals .is-due td",
+   "propriete": "color",
+   "avant": "#8D1D2C",
+   "apres": "var(--accent)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 121,
+   "selecteur": ".doc-a4 .doc__box",
+   "propriete": "border",
+   "avant": "1px solid #e6e0d8",
+   "apres": "1px solid var(--line)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 123,
+   "selecteur": ".doc-a4 .doc__sign div",
+   "propriete": "border-bottom",
+   "avant": "1px solid #e6e0d8",
+   "apres": "1px solid var(--line)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 123,
+   "selecteur": ".doc-a4 .doc__sign div",
+   "propriete": "color",
+   "avant": "#7a736a",
+   "apres": "var(--muted)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 124,
+   "selecteur": ".doc-a4 .doc__foot",
+   "propriete": "border-top",
+   "avant": "1px solid #e6e0d8",
+   "apres": "1px solid var(--line)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 124,
+   "selecteur": ".doc-a4 .doc__foot",
+   "propriete": "color",
+   "avant": "#7a736a",
+   "apres": "var(--muted)"
+  },
+  {
+   "feuille": "offres.css",
+   "ligne": 125,
+   "selecteur": ".doc-a4 .doc__manque",
+   "propriete": "color",
+   "avant": "#7a736a",
+   "apres": "var(--muted)"
+  },
+  {
+   "feuille": "clients.css",
+   "ligne": 36,
+   "selecteur": ".pcl-ligne.is-sel td",
+   "propriete": "background",
+   "avant": "rgba(141, 29, 44, 0.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "clients.css",
+   "ligne": 117,
+   "selecteur": ".pcl-jours button.is-on, .pcl-chips button.is-on",
+   "propriete": "background",
+   "avant": "rgba(141, 29, 44, 0.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "clients.css",
+   "ligne": 424,
+   "selecteur": ".pcl-tk",
+   "propriete": "background",
+   "avant": "var(--paper, #faf7f2)",
+   "apres": "var(--paper)"
+  },
+  {
+   "feuille": "clients.css",
+   "ligne": 515,
+   "selecteur": ".pcl-tri:focus-visible",
+   "propriete": "outline",
+   "avant": "2px solid var(--focus, #8D1D2C)",
+   "apres": "2px solid var(--accent)"
+  },
+  {
+   "feuille": "bundles.css",
+   "ligne": 57,
+   "selecteur": ".bd-bilan",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "bundles.css",
+   "ligne": 81,
+   "selecteur": ".bd-gain",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "bundles.css",
+   "ligne": 84,
+   "selecteur": ".bd-seg button.on",
+   "propriete": "box-shadow",
+   "avant": "0 1px 2px rgba(0,0,0,.08)",
+   "apres": "var(--shadow-seg)"
+  },
+  {
+   "feuille": "bundles.css",
+   "ligne": 96,
+   "selecteur": ".bd-btn.go:hover",
+   "propriete": "background",
+   "avant": "#6f1622",
+   "apres": "var(--accent-hover)"
+  },
+  {
+   "feuille": "bundles.css",
+   "ligne": 102,
+   "selecteur": ".bd-flash.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "bundles.css",
+   "ligne": 121,
+   "selecteur": ".bd-st.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 94,
+   "selecteur": ".mm-ok",
+   "propriete": "margin-bottom",
+   "avant": "12px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 94,
+   "selecteur": ".mm-ok",
+   "propriete": "padding",
+   "avant": "8px 12px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 94,
+   "selecteur": ".mm-ok",
+   "propriete": "border",
+   "avant": "1px solid rgba(63, 122, 82, 0.35)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 94,
+   "selecteur": ".mm-ok",
+   "propriete": "border-radius",
+   "avant": "9px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 94,
+   "selecteur": ".mm-ok",
+   "propriete": "background",
+   "avant": "rgba(63, 122, 82, 0.08)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 94,
+   "selecteur": ".mm-ok",
+   "propriete": "color",
+   "avant": "var(--green)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 94,
+   "selecteur": ".mm-ok",
+   "propriete": "font-size",
+   "avant": "12px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 106,
+   "selecteur": ".mm-cj.auj",
+   "propriete": "background",
+   "avant": "rgba(141, 29, 44, 0.03)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 116,
+   "selecteur": ".mm-cp.valide, .mm-cp.publie",
+   "propriete": "background",
+   "avant": "rgba(63, 122, 82, 0.12)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 116,
+   "selecteur": ".mm-cp.valide, .mm-cp.publie",
+   "propriete": "border-color",
+   "avant": "transparent",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 138,
+   "selecteur": ".mm-c",
+   "propriete": "padding",
+   "avant": "6px 11px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 138,
+   "selecteur": ".mm-c",
+   "propriete": "border",
+   "avant": "1px solid rgba(34, 34, 34, 0.14)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 138,
+   "selecteur": ".mm-c",
+   "propriete": "border-radius",
+   "avant": "8px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 138,
+   "selecteur": ".mm-c",
+   "propriete": "background",
+   "avant": "#fff",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 138,
+   "selecteur": ".mm-c",
+   "propriete": "font",
+   "avant": "inherit",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 138,
+   "selecteur": ".mm-c",
+   "propriete": "font-size",
+   "avant": "12.5px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 138,
+   "selecteur": ".mm-c",
+   "propriete": "color",
+   "avant": "var(--muted-2)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 138,
+   "selecteur": ".mm-c",
+   "propriete": "cursor",
+   "avant": "pointer",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 139,
+   "selecteur": ".mm-c.on",
+   "propriete": "border-color",
+   "avant": "var(--accent)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 139,
+   "selecteur": ".mm-c.on",
+   "propriete": "background",
+   "avant": "rgba(141, 29, 44, 0.05)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 139,
+   "selecteur": ".mm-c.on",
+   "propriete": "color",
+   "avant": "var(--accent)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "marketing.css",
+   "ligne": 237,
+   "selecteur": ".cal-etat.on",
+   "propriete": "background",
+   "avant": "rgba(63, 122, 82, 0.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "bon.css",
+   "ligne": 8,
+   "selecteur": ".bdcp-card",
+   "propriete": "background",
+   "avant": "var(--color-surface,#fff)",
+   "apres": "var(--color-surface)"
+  },
+  {
+   "feuille": "bon.css",
+   "ligne": 13,
+   "selecteur": ".bdcp-in",
+   "propriete": "background",
+   "avant": "var(--color-surface,#fff)",
+   "apres": "var(--color-surface)"
+  },
+  {
+   "feuille": "bon.css",
+   "ligne": 21,
+   "selecteur": ".bdcp-defile thead th",
+   "propriete": "background",
+   "avant": "var(--color-surface,#fff)",
+   "apres": "var(--color-surface)"
+  },
+  {
+   "feuille": "bon.css",
+   "ligne": 31,
+   "selecteur": ".bdcp .cb",
+   "propriete": "border",
+   "avant": "1.5px solid var(--faint,#c9bfb2)",
+   "apres": "1.5px solid var(--faint)"
+  },
+  {
+   "feuille": "bon.css",
+   "ligne": 51,
+   "selecteur": ".bdcp-frame",
+   "propriete": "background",
+   "avant": "var(--chip,#EDE7DE)",
+   "apres": "var(--chip)"
+  },
+  {
+   "feuille": "qrcodes.css",
+   "ligne": 9,
+   "selecteur": ".qrm-qr.qrm-vide",
+   "propriete": "background",
+   "avant": "var(--table-head, #faf7f2)",
+   "apres": "var(--table-head)"
+  },
+  {
+   "feuille": "analyse.css",
+   "ligne": 77,
+   "selecteur": ".an-racine .an-t--g tr.moi td",
+   "propriete": "background",
+   "avant": "rgba(141, 29, 44, 0.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "analyse.css",
+   "ligne": 131,
+   "selecteur": ".an-racine .an-seg button.on",
+   "propriete": "box-shadow",
+   "avant": "0 1px 2px rgba(0, 0, 0, 0.08)",
+   "apres": "var(--shadow-seg)"
+  },
+  {
+   "feuille": "rapports.css",
+   "ligne": 56,
+   "selecteur": ".rpt-g-moi",
+   "propriete": "stroke",
+   "avant": "var(--chart-real, #B03048)",
+   "apres": "var(--chart-real)"
+  },
+  {
+   "feuille": "rapports.css",
+   "ligne": 57,
+   "selecteur": ".rpt-g-moi-p",
+   "propriete": "stroke",
+   "avant": "var(--chart-real, #B03048)",
+   "apres": "var(--chart-real)"
+  },
+  {
+   "feuille": "rapports.css",
+   "ligne": 61,
+   "selecteur": ".rpt-g-hit:hover",
+   "propriete": "fill",
+   "avant": "rgba(34, 34, 34, 0.04)",
+   "apres": "rgba(28, 26, 23, 0.04)"
+  },
+  {
+   "feuille": "rapports.css",
+   "ligne": 63,
+   "selecteur": ".rpt-g-leg i",
+   "propriete": "border-top",
+   "avant": "2px solid var(--chart-real, #B03048)",
+   "apres": "2px solid var(--chart-real)"
+  },
+  {
+   "feuille": "rapports.css",
+   "ligne": 67,
+   "selecteur": ".rpt-g-voile",
+   "propriete": "background",
+   "avant": "rgba(24, 18, 20, 0.42)",
+   "apres": "var(--veil)"
+  }
+ ],
+ "ecrans": [
+  {
+   "ecran": "catalogue-liste",
+   "vue": "catalogue",
+   "points": 4960,
+   "total": 5841920,
+   "ecart_max_canal": 1,
+   "zone": [
+    584,
+    1008,
+    1111,
+    1375
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-depart",
+   "vue": "catalogue",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "catalogue-produits",
+   "vue": "catalogue",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "catalogue-mise-en-page",
+   "vue": "catalogue",
+   "points": 8397,
+   "total": 9912320,
+   "ecart_max_canal": 4,
+   "zone": [
+    612,
+    926,
+    2319,
+    3747
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-zoom",
+   "vue": "catalogue",
+   "points": 16541,
+   "total": 4608000,
+   "ecart_max_canal": 2,
+   "zone": [
+    612,
+    176,
+    1739,
+    1606
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-validation",
+   "vue": "catalogue",
+   "points": 13895,
+   "total": 5012480,
+   "ecart_max_canal": 3,
+   "zone": [
+    1820,
+    594,
+    2483,
+    1077
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-export",
+   "vue": "catalogue",
+   "points": 178340,
+   "total": 11888640,
+   "ecart_max_canal": 4,
+   "zone": [
+    622,
+    1066,
+    2233,
+    3847
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-plein",
+   "vue": "catalogue",
+   "points": 278333,
+   "total": 4608000,
+   "ecart_max_canal": 3,
+   "zone": [
+    175,
+    200,
+    2387,
+    1749
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-page1",
+   "vue": "catalogue",
+   "points": 1214,
+   "total": 512400,
+   "ecart_max_canal": 1,
+   "zone": [
+    0,
+    0,
+    599,
+    853
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-page2",
+   "vue": "catalogue",
+   "points": 1212,
+   "total": 512400,
+   "ecart_max_canal": 1,
+   "zone": [
+    0,
+    0,
+    599,
+    853
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-page3",
+   "vue": "catalogue",
+   "points": 9360,
+   "total": 512400,
+   "ecart_max_canal": 6,
+   "zone": [
+    0,
+    0,
+    599,
+    853
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-page7",
+   "vue": "catalogue",
+   "points": 1661,
+   "total": 512400,
+   "ecart_max_canal": 1,
+   "zone": [
+    0,
+    0,
+    599,
+    853
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-page8",
+   "vue": "catalogue",
+   "points": 2809,
+   "total": 512400,
+   "ecart_max_canal": 1,
+   "zone": [
+    0,
+    0,
+    599,
+    853
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-page1-imprime",
+   "vue": "catalogue",
+   "points": 1214,
+   "total": 512400,
+   "ecart_max_canal": 1,
+   "zone": [
+    0,
+    0,
+    599,
+    853
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-page2-imprime",
+   "vue": "catalogue",
+   "points": 1212,
+   "total": 512400,
+   "ecart_max_canal": 1,
+   "zone": [
+    0,
+    0,
+    599,
+    853
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-page3-imprime",
+   "vue": "catalogue",
+   "points": 9360,
+   "total": 512400,
+   "ecart_max_canal": 6,
+   "zone": [
+    0,
+    0,
+    599,
+    853
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-page7-imprime",
+   "vue": "catalogue",
+   "points": 1661,
+   "total": 512400,
+   "ecart_max_canal": 1,
+   "zone": [
+    0,
+    0,
+    599,
+    853
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "catalogue-page8-imprime",
+   "vue": "catalogue",
+   "points": 2809,
+   "total": 512400,
+   "ecart_max_canal": 1,
+   "zone": [
+    0,
+    0,
+    599,
+    853
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "commandes-jour",
+   "vue": "commandes",
+   "points": 37891,
+   "total": 9779200,
+   "ecart_max_canal": 7,
+   "zone": [
+    542,
+    268,
+    1223,
+    339
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "commandes-bascule-survol",
+   "vue": "commandes",
+   "points": 24060,
+   "total": 53508,
+   "ecart_max_canal": 7,
+   "zone": [
+    2,
+    4,
+    683,
+    75
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "commandes-tournees",
+   "vue": "commandes",
+   "points": 33145,
+   "total": 14013440,
+   "ecart_max_canal": 7,
+   "zone": [
+    542,
+    268,
+    1223,
+    339
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "commandes-semaine",
+   "vue": "commandes",
+   "points": 56083,
+   "total": 7224320,
+   "ecart_max_canal": 7,
+   "zone": [
+    542,
+    268,
+    2231,
+    1419
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "offres",
+   "vue": "offres",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "clients",
+   "vue": "clients",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "clients-fiche",
+   "vue": "clients",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "bundles",
+   "vue": "promos",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "bundles-fiche",
+   "vue": "promos",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "marketing",
+   "vue": "marketing",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "bon",
+   "vue": "bon",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "qrcodes",
+   "vue": "qr",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "boutique",
+   "vue": "boutique",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "analyse",
+   "vue": "analyse",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "rapports",
+   "vue": "rapports",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "rapports-graphe",
+   "vue": "rapports",
+   "points": 0,
+   "octets_identiques": true
+  }
+ ],
+ "regles_touchees": [
+  {
+   "selecteur": ".cm-msg.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cm-pg .mini i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cm-feuille",
+   "elements_a_l_ecran": 9
+  },
+  {
+   "selecteur": ".cat-photo__none",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cat-card",
+   "elements_a_l_ecran": 14
+  },
+  {
+   "selecteur": ".cat-qr",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".cat-back__shop",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".cm-pl",
+   "elements_a_l_ecran": 17
+  },
+  {
+   "selecteur": ".cat-brand__visual",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cat-empty",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cat-filler--drawing",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cat-pres__visual.is-none",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cat-pres.cat-t-C .cat-pres__visual",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cm-pg .mini.presentation_liste u",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cat-offer__items",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".cat-foot",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".cat-back__shopB",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cm-st.verrou .no",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cm-tag.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".cm-vg .mk.question",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".il-imp i",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".cat-allegend",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".mep .mini i",
+   "elements_a_l_ecran": 25
+  },
+  {
+   "selecteur": ".mep-opt.on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".mep-seg button.on",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".mep-tg i",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".fb-nav",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".fb-livre",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".fb-pli",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".fb-face:after",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".fb-tourne.vers-d .fb-face.recto:after,.fb-tourne.vers-g .fb-face.verso:after",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cm-quoi .tg",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".cm-quoi .tg.nv",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".cat-pd__ph",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cat-pd__ph.is-empty",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cat-brand--tA .cat-allegend__note",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".pco",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".pco-bascule",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".pco-ligne.is-vise td",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pco-fbloc.is-terminee, .pco-fbloc.is-vide",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".pco-per button.is-on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".pco-nr",
+   "elements_a_l_ecran": 7
+  },
+  {
+   "selecteur": ".of-t tr.on td",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".doc-a4",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".doc-a4 .doc__head",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".doc-a4 .doc__type",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".doc-a4 .doc__type b",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".doc-a4 .doc__label",
+   "elements_a_l_ecran": 8
+  },
+  {
+   "selecteur": ".doc-a4 .doc__refs",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".doc-a4 th",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".doc-a4 td",
+   "elements_a_l_ecran": 26
+  },
+  {
+   "selecteur": ".doc-a4 .sub",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".doc-a4 .doc__totals .is-due td",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".doc-a4 .doc__box",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".doc-a4 .doc__sign div",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".doc-a4 .doc__foot",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".doc-a4 .doc__manque",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pcl-ligne.is-sel td",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".pcl-jours button.is-on, .pcl-chips button.is-on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pcl-tk",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pcl-tri:focus-visible",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".bd-bilan",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".bd-gain",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".bd-seg button.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".bd-btn.go:hover",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".bd-flash.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".bd-st.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".mm-ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".mm-cj.auj",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".mm-cp.valide, .mm-cp.publie",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".mm-c",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".mm-c.on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cal-etat.on",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".bdcp-card",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".bdcp-in",
+   "elements_a_l_ecran": 12
+  },
+  {
+   "selecteur": ".bdcp-defile thead th",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".bdcp .cb",
+   "elements_a_l_ecran": 9
+  },
+  {
+   "selecteur": ".bdcp-frame",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".qrm-qr.qrm-vide",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".an-racine .an-t--g tr.moi td",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".an-racine .an-seg button.on",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".rpt-g-moi",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".rpt-g-moi-p",
+   "elements_a_l_ecran": 12
+  },
+  {
+   "selecteur": ".rpt-g-hit:hover",
+   "elements_a_l_ecran": 12
+  },
+  {
+   "selecteur": ".rpt-g-leg i",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".rpt-g-voile",
+   "elements_a_l_ecran": 1
+  }
+ ],
+ "erreurs_de_page": [],
+ "planche": [
+  {
+   "fichier": "planche-lotB-a.png",
+   "hauteur": 6141
+  },
+  {
+   "fichier": "planche-lotB-b.png",
+   "hauteur": 6827
+  },
+  {
+   "fichier": "planche-lotB-c.png",
+   "hauteur": 3199
+  }
+ ]
+}
