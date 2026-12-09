@@ -626,3 +626,4 @@
 2026-12-09T19:14:21Z Trooper › back office : « En direct » — où en est chaque prompt (étapes, outil en cours, durée, jetons, coût, sous-agents) et chaque boutique en live ou au repos, relu toutes les 3 s (Sam, 09/12/2026)
 2026-12-09T19:16:46Z Dashboard magasin › Mon marketing › la liste d'une saison : l'écart avec N-1 en % seulement, le montant au survol (Sam, 09/12/2026)
 2026-12-09T19:23:04Z Pilotage › Entraînement de l'IA : photos guides des tâches — pour chaque tâche, des photos avec leurs textes (illimité, bouton +) qui disent ce que la photo doit montrer ; l'IA les reçoit avec chaque photo à noter, le volet de notation les montre, pas les magasins (Sam, 09/12/2026)
+2026-12-09T19:29:33Z Dashboard magasin › Mon équipe : deux lignes dans la fenêtre d'un service (horaire coupé) — une ligne tirée dans un espace libre s'ajoute, trois au plus par jour, la couleur juge le total du jour ; chaque ligne est un service au panel, rien au serveur (Sam, 09/12/2026)
