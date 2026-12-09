@@ -56,9 +56,9 @@ page et son vrai back office, sur une base SQLite vide. Les chiffres du réseau 
 
 ## Décidé (Sam, 09/12/2026 : « 2. à faire, 3 oui, 4 montrer, oui, oui »)
 
-- 1 (A ou B) : pas encore répondu ; la conception suit B, la recommandation.
+- 1 : **B**, l'agent à gauche, le résultat à droite.
 - 2 : « À faire » ouvert à l'arrivée sur un agent.
-- 3 : la voix de Troop pour les magasins, comptée dans le budget IA de 500 €.
+- 3 : la voix de Troop pour les magasins, comptée dans le budget IA de 500 € (aux prix d'ElevenLabs, le community manager aussi).
 - 4 : **a)** le cockpit montre Troop, son code reste dans `trooper/`.
 - 5 : `/trooper/` reste (le téléphone du PDG).
 - 6 : « Assistant · agents » passe dans le groupe Assistant IA, sous le nom « Agents des magasins ».

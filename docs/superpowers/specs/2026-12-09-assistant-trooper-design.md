@@ -21,7 +21,7 @@ dans le panel du consultant ».
 
 | # | Question | Réponse |
 |---|---|---|
-| 1 | Dashboard : l'agent à droite (A) ou à gauche (B) ? | **Pas encore répondu.** Ce document suit **B**, ma recommandation : l'agent à gauche, le résultat à droite. Si Sam choisit A, seul l'ordre des deux boîtes change. |
+| 1 | Dashboard : l'agent à droite (A) ou à gauche (B) ? | **B** : l'agent à gauche, le résultat à droite (réponse après la relecture). |
 | 2 | À l'arrivée sur un agent, quel onglet du résultat ? | **« À faire »** |
 | 3 | La voix de Troop (ElevenLabs) pour les magasins ? | **Oui.** Elle est payée à la réponse et comptée dans le budget IA de 500 € du magasin. |
 | 4 | Cockpit : montrer Troop ou déplacer son code ? | **Montrer.** Le code de Troop reste dans `trooper/`, et le socle multi-clients du 04/12/2026 ne change pas. |
@@ -107,7 +107,7 @@ dans le panel du consultant ».
     - un refus de ces deux ops au budget épuisé.
   - Au budget épuisé, le micro et la voix sont fermés ; la réponse reste écrite. *Mon choix* : la dictée se paie, elle
     s'arrête avec le reste.
-  - Les prix et l'extension au community manager : voir « Réponses attendues ».
+  - Les prix et le community manager : voir « Réponses de Sam après la relecture ».
 - **Les tables** : rien de nouveau au dashboard (`panel_aia_*` existe). Si Troop doit garder quelque chose pour la voix
   des boutiques, c'est chez lui, en `ai_tro_*`, avec une migration de `trooper/`.
 - **Le design** : `docs/DESIGN_SYSTEM.md`. Pas de badge ni de pastille ; des rectangles arrondis ; l'état par la couleur
@@ -122,7 +122,7 @@ dans le panel du consultant ».
 - **A, l'agent à droite.** C'est la phrase de Sam (« dans une box à droite »). Mais on pose la question à droite et on
   lit la réponse à gauche, à rebours du sens de lecture.
 - **B, l'agent à gauche.** On parle à gauche et on lit à droite, sur la plus grande part de l'écran. L'agent reste aussi
-  sous le début de la frise. **Recommandé, en attente de Sam.**
+  sous le début de la frise. **Choisi.**
 
 ### Cockpit : montrer ou déplacer
 
@@ -231,11 +231,12 @@ Ses choix, à dire dans le plan :
   du rail).
 - Les vidéos d'instruction de l'Assistant IA (21-*, 22-06, 24-01, 12-01) montrent l'écran d'avant : à retourner.
 
-## Réponses attendues de Sam
+## Réponses de Sam après la relecture (09/12/2026 : « 1 oui 2 B »)
 
-1. **A ou B** (point 1 de la maquette) : ce document suit B.
-2. **Le prix de la voix.**
-   - *Ma proposition* : les prix d'ElevenLabs de la facture (par 1 000 caractères dits, par minute écoutée), réglés
-     dans Troop › Budget et multipliés par le coefficient du client, comme Claude.
-   - Le community manager (Réseaux sociaux › Créer un post) parle déjà avec la même voix, aujourd'hui hors budget.
-     Il passe au budget lui aussi, pour une seule règle.
+1. **Le prix de la voix : oui.**
+   - Les prix d'ElevenLabs de la facture (par 1 000 caractères dits, par minute écoutée) se règlent dans Troop ›
+     Budget.
+   - Ils sont multipliés par le coefficient du client, comme Claude.
+   - Le community manager (Réseaux sociaux › Créer un post) passe au budget lui aussi : une seule règle pour la voix
+     d'une boutique.
+2. **B** : au dashboard, l'agent est à gauche (1/3) et le résultat à droite (2/3).
