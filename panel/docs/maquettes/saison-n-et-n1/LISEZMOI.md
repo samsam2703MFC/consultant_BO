@@ -18,3 +18,12 @@ commencée : « — » en N. Le repli d'aujourd'hui (sans vente N-1, les chiffre
 Code prévu : `panel/public/dashboard/marketing.js` (`chargerVentes`, `listeSaison`) et `marketing.css` ; la route
 `/dashboard/marketing/ventes-periode` ne change pas (deux ou trois lectures au lieu d'une).
 Captures : `node panel/docs/maquettes/saison-n-et-n1/capturer.cjs`.
+
+## Code (09/12/2026, Sam : « 1 non, 2 oui code-le et mets en ligne »)
+
+Les marges restent celles de N-1 seulement (réponse 1 : non). `chargerVentes` lit N-1 (toute la saison), N (jusqu'à
+aujourd'hui) et, pour une saison en cours, N-1 jusqu'au même jour (`plusJours`, `ecartJours`) ; `listeSaison` place
+chaque colonne N après sa colonne N-1 et l'écart dessous (`.cal-ev`), le tableau défile en largeur sur un petit écran
+(`.cal-defil`). La route ne change pas : un onglet ouvert avant la mise en ligne garde l'ancien tableau jusqu'au
+rechargement, sans erreur. Captures sur la fausse API du tournage (données fictives, horloge au 19/11/2026) :
+`code-1-en-cours.png` (Automnale, en cours : l'écart aux mêmes jours), `code-2-pas-commencee.png` (Saint-Nicolas, « — »).
