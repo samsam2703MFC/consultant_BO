@@ -8,7 +8,7 @@ const msgDe = (esc, m) => m ? `<div class="gc-msg ${m.ko ? 'ko' : ''}">${esc(m.t
 const attente = (esc, t) => `<div class="mko-carte" style="padding:20px 22px;font-size:13px;color:var(--color-text-muted)">${esc(t)}</div>`;
 const panne = (esc, t) => `<div class="mko-carte" style="padding:20px 22px;font-size:13px;color:var(--accent)">${esc(t)}</div>`;
 const bascule = (x, on, fn, lib) => `<button ${x.A(fn)} class="sv-bas${on ? ' on' : ''}" role="switch" aria-checked="${on ? 'true' : 'false'}"><i></i>${lib || ''}</button>`;
-const duo = (x, esc, a, b) => `<span class="sv-duo"><button ${x.A(a.fn)} class="${a.on ? 'on' : ''}">${esc(a.nom)}</button><button ${x.A(b.fn)} class="${b.on ? 'on ko' : ''}">${esc(b.nom)}</button></span>`;
+const duo = (x, esc, a, b) => `<span class="sv-duo"><button ${x.A(a.fn)} class="${a.on ? 'on' : ''}">${esc(a.nom)}</button><button ${x.A(b.fn)} class="${b.on ? 'on ko' : ''}"${b.off ? ` disabled title="${esc(b.off)}"` : ''}>${esc(b.nom)}</button></span>`;
 const carte = (titre, mini, corps, plus) => `<div class="mko-carte"${plus || ''}><div class="mko-ct"><span class="mko-lab">${titre}</span>${mini ? `<span class="mko-mini">${mini}</span>` : ''}</div><div class="mko-corps">${corps}</div></div>`;
 
 /* --- 1. Visites : l'assistant (26/10/2026, maquette C, docs/maquettes/franchises-wizard) --------------------
@@ -92,6 +92,14 @@ function tplPointsDecides(P, x){
       <td><b>${esc(l.echeance)}</b><small class="${l.delaiKo ? 'ko' : ''}">${esc(l.delai)}</small></td><td><span class="gc-pill ${esc(l.statutCls)}">${esc(l.statut)}</span></td></tr>`).join('')}</tbody></table></div>`).join('');
 }
 
+/* Le mode de la visite : le duo si le type est au choix, sinon une ligne ; en visio, le lien. */
+function modeHtml(M, x, esc){
+  if (!M) { return ''; }
+  const choix = M.fixe ? `<p class="sva-lead">${M.fixe === 'visio' ? 'En visio' : 'Sur place'}</p>` : `<div class="sva-duo">${duo(x, esc, { nom: 'Sur place', on: M.on === 'sur_place', fn: M.choisirSurPlace }, { nom: 'Visio', on: M.on === 'visio', fn: M.choisirVisio })}</div>`;
+  const lien = M.on === 'visio' ? `<div class="gc-form"><div class="f"><label>Lien de la visio</label><input type="url" class="mko-inp" placeholder="https://" value="${esc(M.lien)}" ${x.C(M.setLien)}></div></div><small>${esc(M.sous)}</small>` : '';
+  return `<div class="sva-sect"><h3>Le mode</h3></div>${choix}${lien}`;
+}
+
 /* L'étape ouverte. */
 function pasHtml(P, x){
   const { esc } = x;
@@ -103,7 +111,8 @@ function pasHtml(P, x){
   }
   if (P.cle === 'visite') {
     return tete + `<div class="sva-sect"><h3>Le type de visite</h3></div><div class="sva-liste">${P.types.map(t => `<button ${x.A(t.choisir)} class="sva-ln${t.on ? ' on' : ''}"><span class="sva-rad${t.on ? ' on' : ''}"></span><span><b>${esc(t.nom)}</b><small>${esc(t.sous)}</small></span><span class="r">${esc(t.defaut)}</span></button>`).join('')}</div>
-      <div class="sva-sect"><h3>Le franchisé</h3></div><div class="sva-duo">${duo(x, esc, { nom: 'Annoncée', on: P.annoncee, fn: P.annoncer }, { nom: 'Inopinée', on: !P.annoncee, fn: P.inopiner })}<small>${esc(P.annonceeSous)}</small></div>
+      ${modeHtml(P.mode, x, esc)}
+      <div class="sva-sect"><h3>Le franchisé</h3></div><div class="sva-duo">${duo(x, esc, { nom: 'Annoncée', on: P.annoncee, fn: P.annoncer }, { nom: 'Inopinée', on: !P.annoncee, fn: P.inopiner, off: P.inopineeOff })}<small>${esc(P.annonceeSous)}</small></div>
       <div class="sva-sect"><h3>Quand, et qui y va</h3></div><div class="gc-form sva-f4">
         <div class="f"><label>Date</label><input type="date" class="mko-inp" value="${esc(P.date)}" ${x.C(P.setDate)}></div>
         <div class="f"><label>Heure</label><input type="time" class="mko-inp" value="${esc(P.heure)}" ${x.C(P.setHeure)}></div>
