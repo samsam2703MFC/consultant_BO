@@ -726,8 +726,14 @@ function ep_ia_analyses(): array
     foreach ((function_exists('rvListe') ? rvListe() : []) as $rv) {
         $sujets[] = ['cle' => (string) $rv['cle'], 'nom' => (string) $rv['nom'], 'type' => 'rayon', 'n' => $parRayon[(string) $rv['cle']] ?? 0];
     }
+    // Les tâches du panel qui exigent une photo, même pas encore évaluées (09/12/2026) : chacune peut recevoir ses photos
+    // guides (src/ia_guides.php) avant sa première photo ; une photo de comptoir passe par son rayon.
+    foreach (iaTachesConnues() as $t) {
+        $nom = trim((string) ($t['nom'] ?? ''));
+        if ($nom !== '' && !empty($t['photo']) && !isset($parTache[$nom]) && (!function_exists('rvRayonDeTache') || rvRayonDeTache($nom) === null)) { $parTache[$nom] = 0; }
+    }
     ksort($parTache);
-    foreach ($parTache as $t => $n) { $sujets[] = ['cle' => 'tache:' . $t, 'nom' => $t, 'type' => 'tache', 'n' => $n]; }
+    foreach ($parTache as $t => $n) { $sujets[] = ['cle' => 'tache:' . $t, 'nom' => (string) $t, 'type' => 'tache', 'n' => $n]; }
     return ['sujets' => $sujets, 'analyses' => (object) $analyses, 'min' => IA_ANALYSE_MIN_PHOTOS];
 }
 

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../../shared/public/assets/css/app.css">
+<title>Photos guides des tâches — maquette</title>
+<style>
+  body{margin:0;padding:22px 26px;background:var(--color-background,#faf7f2);font-family:var(--font-ui);color:var(--color-text)}
+  .etq{font:400 11px var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted);margin:0 0 10px}
+  .carte{background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:12px}
+  /* --- le bloc proposé : « Ce que la photo doit montrer » (préfixe ia-gd) --- */
+  .ia-gd{margin-top:12px;border:1px solid var(--color-border-tertiary);border-radius:10px;padding:12px 14px}
+  .ia-gd .lb{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--color-text-muted)}
+  .ia-gd .lb span{text-transform:none;letter-spacing:0;font-size:11.5px;margin-left:8px}
+  .ia-gd .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:10px;align-items:start}
+  .ia-gd .g{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .ia-gd .ph{position:relative;display:block;aspect-ratio:4/3;border-radius:9px;overflow:hidden;background:repeating-linear-gradient(135deg,#f5f0e9 0 8px,#eee8df 8px 16px);border:1px solid var(--color-border-tertiary)}
+  .ia-gd .ph i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 11px var(--font-ui);font-style:normal;color:var(--color-text-muted)}
+  .ia-gd .x{flex:none;width:24px;height:24px;border:1px solid var(--color-border-tertiary);border-radius:7px;background:var(--color-surface);color:var(--color-text-muted);font-size:10px;cursor:pointer}
+  .ia-gd .ph .x{position:absolute;top:6px;right:6px}
+  .ia-gd .tx{display:flex;gap:6px;align-items:flex-start}
+  .ia-gd .tx .champ{flex:1;min-width:0;border:1px solid var(--color-border-secondary);border-radius:8px;padding:6px 9px;font:400 12px var(--font-ui);line-height:1.45;background:var(--color-surface)}
+  .ia-gd .tx .champ.vide{color:var(--color-text-muted)}
+  .ia-gd .plus{align-self:flex-start;width:28px;height:28px;border:1px solid var(--color-border-secondary);border-radius:8px;background:transparent;color:var(--color-primary);font:400 16px var(--font-ui);line-height:1;cursor:pointer}
+  .ia-gd .g.nouveau .ph{border:1px dashed var(--faint,#c9c0b3);background:transparent;cursor:pointer}
+  .ia-gd .g.nouveau .ph i{font-size:30px;color:var(--color-primary)}
+  .ia-gd .pied{font-size:11px;color:var(--color-text-muted);margin-top:10px}
+  .zoom{outline:2px solid var(--color-primary);outline-offset:3px}
+</style></head><body>
+<script>
+const vue = new URLSearchParams(location.search).get('vue') || 'apres';
+const va = ['Bons de commande imprimés visibles et lisibles quand ils sont présents (P1, P4)', 'Informations client et produits lisibles sur les bons (P4)', 'Surface propre et rangée sans objet étranger à la vente (P4)'];
+const vaPas = [['Photo prise en retard par rapport à l’heure standard (11:00)', 'souvent', 'Halle, Gosselies'], ['Objets étrangers à la vente mélangés aux bons de commande (carte bancaire, bougies, stylo, téléphone, surligneur)', 'parfois', 'Halle, Gosselies'], ['Bons de commande en désordre, entassés ou se chevauchant', 'rare', 'Halle'], ['Document montré non conforme : feuilles manuscrites au lieu de bons imprimés', 'rare', 'Gosselies']];
+const consigne = 'Les bons de commande imprimés doivent être posés bien visibles et lisibles sur le comptoir, rangés séparément sans se chevaucher. Aucun objet étranger à la vente (carte bancaire, bougies, stylo, téléphone) ne doit être mélangé avec les bons. Un bon manuscrit en complément est toléré s’il reste lisible. La photo doit montrer le bon document attendu (imprimé, pas manuscrit) et être prise à l’heure standard de la checklist (11:00).';
+const guide = (photo, textes) => `<div class="g"><span class="ph"><i>${photo}</i><button class="x" title="Retirer">✕</button></span>
+  ${textes.map(t => `<div class="tx"><span class="champ">${t}</span><button class="x" title="Retirer ce texte">✕</button></div>`).join('')}
+  <button class="plus" title="Ajouter un texte">+</button></div>`;
+const bloc = `
+  <div class="ia-gd zoom">
+    <div class="lb">Ce que la photo doit montrer <span>l’IA le reçoit avec chaque photo de cette tâche · vous le voyez dans le volet de notation</span></div>
+    <div class="gr">
+      ${guide('photo déposée', ['Les bons imprimés du jour, posés à plat, côte à côte, sans se chevaucher.', 'Nom du client et produits lisibles sur chaque bon.'])}
+      ${guide('photo déposée', ['À ne pas faire : feuilles manuscrites, objets posés sur les bons (carte bancaire, stylo, téléphone).'])}
+      <div class="g nouveau"><span class="ph"><i>+</i></span></div>
+    </div>
+    <div class="pied">chaque texte s’enregistre en quittant le champ</div>
+  </div>`;
+document.write(`
+<p class="etq">${vue === 'avant' ? 'Avant — aujourd’hui' : 'Après — proposé'} · Tâches &amp; contrôles › Entraînement de l’IA</p>
+<div class="ia-ent" style="max-width:980px"><div class="carte ia-ana">
+  <div class="h">✦ Assistant d’entraînement <span>ce qui est bon, ce qui ne l’est pas, sur les photos reçues</span></div>
+  <div class="ctl">
+    <select><option>Photo des bons de commande imprimés sur le comptoir — 4 photos évaluées</option></select>
+    <select><option>30 jours</option></select>
+    <button class="ia-btn">Relancer l’analyse</button>
+  </div>
+  ${vue === 'apres' ? bloc : ''}
+  <div class="meta">Analyse du 06/12 17:18 · 4 photos sur 30 jours (4 notées par le consultant)</div>
+  <div class="g2">
+    <div class="b ok"><div class="lb">✓ Ce qui va</div><ul>${va.map(v => `<li>${v}</li>`).join('')}</ul></div>
+    <div class="b nc"><div class="lb">✗ Ce qui ne va pas</div><ul>${vaPas.map(v => `<li>${v[0]} <span class="fq ${v[1]}">${v[1]}</span><small>${v[2]}</small></li>`).join('')}</ul></div>
+  </div>
+  <div class="b cons"><div class="lb">Consigne proposée</div><div class="txt">${consigne}</div>
+    ${vue === 'avant' ? '<div class="v">Une tâche hors rayon n’a pas de consigne : à reprendre dans sa checklist.</div>'
+      : '<button class="ia-sec zoom">Reprendre comme texte de la tâche</button>'}</div>
+</div></div>`);
+</script></body></html>

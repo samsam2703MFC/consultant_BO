@@ -1,0 +1,95 @@
+{
+ "products": [
+  {
+   "id": 4100015,
+   "name": "Sapin de Noel en pain d'épice",
+   "categoryId": 32000,
+   "priceCents": 950
+  },
+  {
+   "id": 4100020,
+   "name": "Spéculoos Saint-Nicolas - 100g.",
+   "categoryId": 32000,
+   "priceCents": 600
+  },
+  {
+   "id": 6700092,
+   "name": "Bouteille Coca-Cola 50cl",
+   "categoryId": 34000,
+   "priceCents": null
+  },
+  {
+   "id": 6700093,
+   "name": "Bouteille Coca-Cola Zero 50cl",
+   "categoryId": 34000,
+   "priceCents": null
+  },
+  {
+   "id": 6700095,
+   "name": "Bouteille Fanta 50cl",
+   "categoryId": 34000,
+   "priceCents": null
+  },
+  {
+   "id": 6700094,
+   "name": "Bouteille Sprite 50cl",
+   "categoryId": 34000,
+   "priceCents": null
+  },
+  {
+   "id": 3400028,
+   "name": "Cécémel",
+   "categoryId": 34000,
+   "priceCents": 300
+  },
+  {
+   "id": 3400001,
+   "name": "Coca-Cola",
+   "categoryId": 34000,
+   "priceCents": 250
+  },
+  {
+   "id": 4100011,
+   "name": "Bûche Cheesecake & Fruits des Bois - Passion - 4/6 personnes",
+   "categoryId": 41000,
+   "priceCents": 1990
+  },
+  {
+   "id": 4100007,
+   "name": "Bûche Chocolat - 4/6 personnes",
+   "categoryId": 41000,
+   "priceCents": 1990
+  },
+  {
+   "id": 6700147,
+   "name": "Bûche Praliné & Noisettes – 4/6 personnes",
+   "categoryId": 41000,
+   "priceCents": 1990
+  },
+  {
+   "id": 6700167,
+   "name": "BananaBread & Chocolat",
+   "categoryId": 15611,
+   "priceCents": 0
+  }
+ ],
+ "categories": [
+  {
+   "id": 32000,
+   "name": "Biscuiterie"
+  },
+  {
+   "id": 34000,
+   "name": "Boissons froides"
+  },
+  {
+   "id": 41000,
+   "name": "Bûches"
+  },
+  {
+   "id": 15611,
+   "name": "Cake"
+  }
+ ],
+ "offers": []
+}

@@ -1,0 +1,2191 @@
+openapi: 3.1.0
+info:
+  title: Marketing — catalogues produits
+  version: 1.32.0
+  description: |
+    Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
+    de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
+    marque et sont verrouillées : la couverture (page 1), la page 2, l'avant-dernière et la dernière
+    (« commandez en ligne », QR et boutique). Les pages intérieures — 4, 8 ou 12, en nombre fixé par
+    le format, de 4 à 12 — sont remplies par catégorie du webshop, dans l'une de trois mises en page
+    (`vedette` = 1 + 4, `grille` = 2 × 3, `liste` avec prix).
+
+    v1.1 (novembre 2026, demande du client : « 8, 12 ou 16 pages, dont les pages 1-2 et la dernière et
+    l'avant-dernière sont du template du catalogue fait par le franchiseur ») : `pageCount` en
+    écriture, `pages` = exactement `pageCount − 4` pages intérieures, pages `brand` au document,
+    `page2` et `penultimate` dans la charte, erreur `CATALOGUE_PAGES_NOT_EMPTY`.
+
+    v1.2 (14 novembre 2026, demandes du client : « une page de présentation, seule ou avec liste de
+    produits ; chaque gamme a son illustration ; 2-3 possibilités à chaque fois » puis « s'il y a de
+    la place, une photo de la médiathèque ou une illustration ») : mises en page `presentation` et
+    `presentation_liste` (rattachées à une `gamme`, texte `text` / `textNl` de 400 caractères au
+    plus), `template` A · B · C sur toute page intérieure (absent = A), `gamme` sur une page de
+    produits (seulement les produits de la gamme), place libre `filler` (`photo` + `fillerMediaId`,
+    ou `illustration`) ; répartition automatique d'un catalogue de plusieurs gammes : chaque gamme
+    commence par sa page de présentation ; pages `presentation` au document, `template`, `gamme`,
+    `drawing`, `room`, `fillable`, `filler` sur les pages de produits ; route
+    `…/shops/{shopId}/catalogue-media` (images que la boutique peut prendre) ; `pageCount` = tout nombre
+    pair de 8 à 16 (« rajouter une page, c'est toujours par 2 » : + 2 = deux pages intérieures vides en
+    fin, − 2 = même règle qu'avant, `CATALOGUE_PAGES_NOT_EMPTY`). Rien n'est rompu : une page
+    `{layout, category}` et un catalogue de 8, 12 ou 16 pages restent valables et se lisent comme avant.
+
+    v1.4 (14 novembre 2026, demande du client : « quand je rajoute une catégorie, la catégorie est sur une
+    page avec son illustration (2 ou 3 possibilités de montrer le titre et l'illustration) et 3-4
+    possibilités de montrer les produits ») : une catégorie = sa page — la répartition automatique donne
+    sa page à chaque catégorie (sans la place, même en listes, la dernière page devient « Notre
+    sélection » en liste) ; un `PUT` qui change `products` SANS `pages` donne sa page à une catégorie
+    ajoutée (ou qui ne tient plus dans les siennes) : une page vide reprise (placée après les siennes),
+    sinon `pageCount` + 2 (16 au plus), sinon rien ne bouge et le document le dit
+    (`CATEGORY_NO_PAGE`, « plus de place : 16 pages ») ; une catégorie retirée laisse sa page vide.
+    `header` d'une page de produits (`titre` défaut · `bandeau` · `grande` ; autre valeur : 422), mise en
+    page `mosaique` (grandes vignettes 2 × 2, 4 produits) ; au document, `header` et l'illustration
+    (`drawing` / `drawingUrl`) = le dessin de la famille de la catégorie, sinon de la gamme de la page ou
+    du catalogue, sinon null ; `headers` dans `catalogue-products` de la boutique. Puis (« la disponibilité
+    en dessous de page en footer, par catégorie ») : `availabilityFooter` sur les pages de produits et de
+    présentation avec liste — une ligne qui résume la disponibilité de la page ; `availability` reste sur
+    chaque produit, mais ne s'imprime plus sous le prix. Puis (« insert picture from médiathèque ») :
+    `offers[].mediaId` (image de la médiathèque de la vignette, validée comme la place libre ; 422 sinon),
+    `imageUrl` de la vignette au document, alerte `OFFER_MEDIA_MISSING`. Puis (« commencer avec le nom de la gamme et son
+    illustration, ensuite catégorie produit (possibilité ou pas en lettres manuscrites), ensuite les
+    produits ») : l'en-tête d'une page de produits = la gamme de la page (sinon celle du catalogue que
+    portent le plus de ses produits) et son illustration (`gammeTitle`, `drawing`, `gammeImageUrl`), puis la
+    catégorie (`title`) en sous-titre ; sans gamme, la catégorie seule et le dessin de sa famille ; `script`
+    (booléen, page) met la catégorie en lettres manuscrites ; `familyDrawingUrl`.
+
+    v1.3 (14 novembre 2026, demandes du client : « rajouter les bundles et promotions (via API) et les
+    appliquer dans une vignette dans la catégorie », puis « rajouter aussi les données de disponibilité ») :
+    `offers` (choix `{type, id, on}` des promotions de TFBuddy — bundle, buyXGetY, quantity,
+    scheduledDiscount ; type ou identifiant inconnu : 422) et `showAvailability` (vrai par défaut) en
+    écriture et en lecture ; `offers` / `offersError` et `availability` des produits dans
+    `catalogue-products` ; au document, une page de produits porte des `DocProduct` ET des `DocOffer`
+    (`kind: offer`, une case de la page de sa catégorie) ; un produit porte `oldPriceCents` et `promo`
+    (remise programmée) et `availability` (« du 1/12 au 6/12 · sur commande 48 h ») ; alerte
+    `PROMOTIONS_UNREADABLE` quand TFBuddy ne rend pas ses promotions (rien n'est alors inventé). Une
+    offre absente de `offers` est cochée d'office si elle touche un produit coché. Lues : les quatre
+    routes `/api/v1/admin/promotions/{bundles|buy-x-get-y|quantity|scheduled-product-discount}`
+    (`status=ACTIVE`, liste puis fiche) et `/api/v1/shops/{id}/scheduled-product-discounts/active`
+    pour la version d'une boutique ; gardées 15 minutes avant la v1.28, lues en direct depuis.
+
+    v1.7 (17 novembre 2026, client : « ajouter le poids, ajouter les allergènes — obligatoire », avec leur
+    explication sur l'avant-dernière page) : un `DocProduct` (et un produit de `catalogue-products`) porte
+    `weightGrams` (single_weight de l'ERP, sinon le poids du nom) et `allergens` (codes de l'annexe II du règlement
+    UE 1169/2011, lus dans `grouped_allergens` de `/api/v1/shops/{id}/products/available`, sans les traces) ; la page
+    `brand` de l'avant-dernière porte `allergens`, ceux des produits du catalogue, dont elle imprime la légende ;
+    alerte `PRODUCT_NO_WEIGHT` pour les produits sans poids. Le rendu (`CataloguePages.tsx`) imprime le poids et les
+    pictogrammes sous le nom de chaque produit (vignette et liste).
+
+    v1.8 (17 novembre 2026, client : « une possibilité de produit pleine page, 1 seul produit et sa promotion par
+    exemple ») : `layout: pleine` (un produit) et `PageRow.product`, le produit que la page montre seul (seulement avec
+    `pleine`, sinon 422 `pages[i].product`). Ce produit est réservé à sa page, et sa promotion avec lui (la première
+    vignette `DocOffer` qui le contient) : au document, la page porte le produit puis cette offre, les autres pages ne
+    les prennent pas. Sans `product`, la pleine page prend le premier produit de sa catégorie. Un produit choisi absent
+    de la version : alerte `PAGE_PRODUCT_MISSING` (le premier de la catégorie est montré, sinon la page reste vide).
+
+    v1.9 (17 novembre 2026, client : « éditer en fonction du design system la typo — Gotham, Vank, Deva — et la couleur
+    — abricot, rubis… ») : une couverture de la charte porte `titleFont`, `titleColor`, `subtitleFont`, `subtitleColor`
+    (police : vank · gotham · playwrite ; couleur par son nom : rubis · abricot · or · creme · encre · blanc ; null :
+    celles du gabarit ; autre valeur : 422 `covers[i].…`). Au document, la page `cover` les porte (la couleur en
+    #RRGGBB).
+    Même jour (client : « rajouter mail, téléphone 2, QR code de l'adresse directe du webshop, un logo différent par
+    magasin ») : la dernière page imprime l'e-mail de la boutique (fiche publique de l'ERP, `DocShop.email`) et ce que
+    l'ERP ne porte pas, saisi par boutique (`PUT …/catalogue-shops/{id}` `{phone2, webshopUrl, logoMediaId}`, table
+    `mar_catalogue_shop_contact`) : `DocShop.phone2` ; le QR mène au webshop direct de la boutique quand il est saisi
+    (sinon celui du réseau, `?shop=`) ; son logo remplace celui de la charte dans ses catalogues (`charter.logoUrl`).
+
+    v1.10 (21 novembre 2026, client : « si je crée un catalogue, je dois pouvoir le modifier ; je ne dois pas modifier
+    tout, mais chaque catalogue créé par la marque ») : un catalogue de la marque peut avoir SES pages de la marque
+    (`GET / PUT …/catalogues/{id}/brand-pages`) — couverture, page 2, avant-dernière, dernière page — rangées dans ses
+    réglages (`settings.brandPages`, sans migration). Une page absente ou null suit la charte publiée ; le document du
+    catalogue prend les siennes tout de suite, sans publication, et les autres catalogues ne bougent pas. La copie
+    adaptée par une boutique les garde ; un catalogue de boutique n'en a pas à lui (`422`, champ `owner`).
+    `Catalogue.brandPagesOwn` : les pages qu'il a à lui.
+
+    v1.11 (21 novembre 2026, client : « je dois pouvoir effacer le Atelier by Halle qui est sur la première page ») :
+    une couverture (charte ou page propre d'un catalogue) porte `showShop` (booléen, vrai par défaut) ; faux, la
+    version d'une boutique n'imprime plus son nom sous le titre (`eyebrow` null au document). Non booléen : 422
+    (`covers[i].showShop`, `cover.showShop`).
+
+    v1.12 (21 novembre 2026, client : « toutes les données du catalogue doivent être éditables — visibles ou pas — + la
+    typo et les couleurs ») : chaque page de la marque (charte ou page propre d'un catalogue) porte `look`
+    `{élément: {show, font, color}}` — couverture : logo, kicker, title, subtitle (afficher/masquer), kicker (+ police,
+    couleur), shop (police, couleur) ; page 2 : logo, title, text ; avant-dernière : logo, title, text, legend ; dernière
+    page : logo, title, text, qr, shop (bloc des coordonnées, + police, couleur), address, hours, phone, email. Police :
+    vank · gotham · playwrite ; couleur par son nom ; absent : tout affiché, polices et couleurs du gabarit. La
+    couverture porte aussi `kickerFr` / `kickerNl` (le texte au-dessus du titre, vide : « La gamme »). Au document, chaque
+    page porte `look` (couleur en #RRGGBB) ; un kicker, une légende des allergènes, un QR ou une ligne des coordonnées
+    masqués n'y partent pas. Élément inconnu, `show` non booléen, police ou couleur hors de la marque : 422 nommé
+    (ex. `cover.look.logo.show`).
+
+    v1.13 (21 novembre 2026, catalogue « Fêtes de fin d'année » : « 24/12 : [horaire] · 25/12 : [horaire]… ») : chaque
+    boutique a ses horaires des fêtes (`PUT …/catalogue-shops/{id}` `{holidayHoursFr, holidayHoursNl}`, 600 caractères,
+    plusieurs lignes ; migration 054) ; au document, `DocShop.holidayHours` (dans la langue de la version ; NL vide : le
+    français), sous les horaires, masquable par l'élément `holidays` de la dernière page. Le texte de la dernière page
+    passe à 600 caractères et garde ses retours à la ligne.
+
+    v1.14 (21 novembre 2026, client : « un stopper spécifique pour chaque magasin — photo du magasin, logo du magasin,
+    QR (lien spécifique par magasin), heures d'ouverture et de fermeture, QR avec l'adresse (Maps) — à mettre dans les
+    catalogues ») : la dernière page prend un gabarit C « Le magasin ». Par boutique (`PUT …/catalogue-shops/{id}`,
+    migration 055) : `photoMediaId` (la photo du magasin, une image de la médiathèque du réseau ou de la boutique),
+    `mapsUrl` (son lien Google Maps, http/https ; vide : fait de son nom et de son adresse dans l'ERP),
+    `openingHoursFr` / `openingHoursNl` (ses horaires, plusieurs lignes ; vides : ceux de l'ERP). La boutique lue
+    (`…/catalogue-charter/checks`) rend `photoUrl`, `mapsUrl` (celui qui s'imprime) et `mapsUrlOwn` (le saisi). Au
+    document : `DocShop.photoUrl`, `DocShop.mapsUrl`, `DocShop.hours` = les horaires saisis s'il y en a ; éléments
+    `photo` et `maps` de la dernière page (masqués : null).
+
+    v1.15 (21 novembre 2026, refonte des pages de la marque — maquettes Claude Design : « le logo de la boutique porte
+    déjà son nom ») : la dernière page a un élément `name` (afficher/masquer, vrai par défaut) : le nom de la boutique
+    (« L'Atelier By — … ») ; masqué, il ne s'imprime plus, les coordonnées restent. Les `look` déjà enregistrés le
+    reçoivent affiché. La vérification « texte trop long » (`…/catalogue-charter/checks`, code `fit`) compte 850 pour
+    l'avant-dernière en gabarit A (la légende des allergènes y est un cartouche ; la page 2 garde 1000). Le reste de la
+    refonte est la mise en page des gabarits (couverture B, pages 2 et avant-dernière A, dernière page C).
+
+    v1.16 (21 novembre 2026, client : « je dois pouvoir régler les couleurs de typo sur tous les champs ») : prennent une
+    police et une couleur, en plus d'afficher/masquer, les éléments de la dernière page `qr` (libellé et adresse du
+    webshop), `maps`, `name`, `address`, `hours`, `holidays`, `phone`, `email`, et `legend` à l'avant-dernière ; le `logo`
+    de chaque page prend une couleur (le logo détouré en est rempli), pas de police. La photo du magasin reste
+    afficher/masquer. Une police donnée à un élément qui n'en prend pas est ignorée (null), comme avant.
+
+    v1.17 (21 novembre 2026, client : « faire la même chose avec le catalogue bureau » — maquettes Claude Design
+    export-bureaux ; et « les accents sont abricot » : filets abricot, petits textes à l'accent) :
+    - la dernière page (charte ou page propre) porte `qrTarget` (`webshop`, défaut, ou `business` : la page de commande
+      entreprise de la boutique) et `qrLabelFr` / `qrLabelNl` (40 caractères ; vides : « Commander en ligne » /
+      « Commande entreprise », NL « Bestel online » / « Bestellen voor bedrijven ») ; au document, `qrTarget` et
+      `qrLabel` (le saisi, null sinon). En `business`, `qrUrl` est le lien de la boutique ; sans lien (ou en version
+      générale) le QR mène au webshop et le document avertit (`BUSINESS_URL_MISSING`) ;
+    - par boutique (`PUT …/catalogue-shops/{id}`, migration 056) : `businessUrl` (http/https, 300) et
+      `deliveryHoursFr` / `deliveryHoursNl` (la livraison au bureau, 600, plusieurs lignes ; NL vide : le français) ;
+      au document `DocShop.deliveryHours`, élément `delivery` de la dernière page (police, couleur ; masqué : vide) ;
+    - la charte a une cinquième couleur `colors.rule` (les filets et les tirets des listes, #RRGGBB, abricot #F2C9A0 par
+      défaut ; absente d'un PUT : le défaut) ;
+    - le dessin `bureau` (« Office Delivery ») rejoint les dessins de couverture (`illustration`), reconnu aussi dans
+      un nom de gamme qui contient « bureau » ou « entreprise ».
+
+    v1.18 (21 novembre 2026, fusion des imprimés, étape 2 — client : « fusionner leaflet, brochure et catalogue ») : un
+    leaflet A5 recto-verso et un dépliant A4 trois volets sont des catalogues d'un autre support :
+    - `support` à la création (`catalogue` défaut, `leaflet`, `depliant` ; autre valeur : 422 `support`) ; le format est
+      fixe (leaflet A5, dépliant A4 ; un autre : 422 `format`, à la création comme en `PUT`) ; la marque seule (un
+      catalogue de boutique : 422 `support`). Lu sur chaque catalogue (`support`, `catalogue` pour les anciens) ;
+    - `brochureTemplate` : le modèle d'impression, l'un de ceux des brochures (`papier` défaut, `fetes`, `epure`, `ruby`,
+      `abricot`, `noir`, `duo`, `carte` ; autre : 422) ; `brochureTexts` : les textes récrits par langue
+      (`{ fr: { title: "…" }, nl: { … } }`, clés `eyebrow`, `title`, `phrase`, `cta`, `ctaSub`, `innerTitle`, `innerSub`,
+      `flapTitle`, `flapText`, `conditions`, 400 caractères ; une langue envoyée remplace la sienne ; vide = rien
+      d'imprimé ; clé absente = le texte du document). Les deux en `PUT` d'un leaflet ou d'un dépliant seulement (un
+      catalogue : 422 « champ inconnu ») ; null sur un catalogue ;
+    - le document d'un leaflet ou d'un dépliant : couverture, page 2, UNE page de produits (tous les produits cochés, dans
+      l'ordre des catégories ; ses `pages` de catalogue ne servent pas), avant-dernière, dernière ; pas de
+      `CATEGORY_NO_PAGE` ; `PRODUCTS_OVERFLOW` et `PAGES_EMPTY` dits pour le support. L'écran l'imprime au format de la
+      brochure (6 produits au plus sur un leaflet, 9 sur un dépliant) ;
+    - le dashboard franchisé (`…/brand-catalogues`) ne reçoit que des catalogues : un leaflet ou un dépliant n'y va pas
+      (404 sur le sien).
+
+    v1.24 (28 novembre 2026, client : « une full page illustration avec haut et bas, gauche, droite, en utilisant
+    l'illustration ou des pictures de la médiathèque ») — `Presentation` gagne, APRÈS ses clés d'avant (ordre fixe) :
+    - `position` (`haut` · `bas` · `gauche` · `droite` · `pleine` ; défaut `haut`) : la place des images par rapport au
+      texte, combinée avec `layout` (1 · 2 · 3 cases) ; `pleine` : les images couvrent la page, le texte par-dessus, sous
+      le voile `background.veil` ; `layout: pleine` d'avant garde son rendu (une photo pleine page, texte sur un bandeau) ;
+    - `textPlace` (`haut` · `centre` · `bas` ; défaut `bas`) : où se place le texte sur une image pleine page ;
+    - `ink` (`gamme` · `encre` ; défaut `gamme`) : la couleur du trait de l'illustration de la gamme ;
+    - chaque photo : `source` (`media` · `illustration` ; défaut `media`, après `zoom`) — `illustration` = le dessin de
+      saison de la gamme (`mediaId` null ; cadré par `x`, `y`, `zoom` ; jamais d'alerte de résolution) ;
+    - `background.kind` gagne `illustration` (le dessin de saison pleine page, sous le voile).
+
+    v1.25 (28 novembre 2026, client, gamme par gamme : « rajouter la possibilité de 1 image - 2 images », « produits en
+    grandes images », « une photo d'ambiance si nécessaire ») — `Layout` gagne `une_image` (un produit en grand par page)
+    et `deux_images` (deux produits en grand par page, l'un sous l'autre). Les produits de la catégorie suivent, une ou
+    deux par page, comme pour les autres mises en page (capacité 1 et 2 dans `layouts`). La place libre (`filler`,
+    `fillerMediaId`) d'une page `deux_images` qui n'a qu'un produit prend la seconde moitié : la photo d'ambiance ; une
+    page `une_image` sans produit, toute la page. Aucun autre champ ne change.
+
+    v1.26 (29 novembre 2026, Sam : « pour le bon de commande, une entrée dans le rail : le franchisé choisit lui-même une
+    ou deux langues, quels produits (du webshop), et toutes les données variables (heure de retrait…) ; avec le logo de la
+    boutique, code QR vers son webshop obligatoire ») :
+    - `OrderConditions` gagne, avant `updatedAt` : `pickupSlots` (`[{date, from, to}]`, 10 au plus, triés ; heures
+      HH:MM), `contact` (`{phone, email}` pour commander) et `webshopUrl` (le QR du bon ; vide : celui de la charte).
+      Imprimés quand ils sont réglés : « Retrait : jeu 24/12 de 7:00 à 16:00 · … », « Pour commander : … » ; les jours
+      de retrait sont à cocher par le client (`conditions.slots` du bon).
+    - Le bon de la boutique, hors de tout catalogue : `GET` / `PUT …/shops/{shopId}/order-form` (`{title, langs,
+      products}` : les produits de SON webshop, 300 au plus ; un produit qu'elle ne vend pas : 422 `products[i]`),
+      `GET …/order-form/document?lang=` (le bon composé, comme celui d'un catalogue : ses prix, ses promotions, son logo,
+      son QR ; sans numéros de pages) et `POST …/order-form/print-links {lang}` (lien signé 48 h ; la page publique le
+      relit dans TF Buddy).
+    - Un bon sans QR le dit : avertissement `ORDER_FORM_NO_QR` (le QR vers le webshop est obligatoire) ; un bon de la
+      boutique sans produit : `ORDER_FORM_NO_PRODUCT`.
+    v1.32 (04/12/2026, Sam : « dans la génération du bon de commande (ils ont l'option toggle) avec ou sans
+    informations » ; maquette consultant_BO `panel/docs/maquettes/bon-description-option`, validée) : le bon de commande
+    avec ou sans la description sous le nom des produits. Par défaut : avec (le bon tel qu'il était).
+    - Le bon de la boutique garde le choix : `descriptions` (booléen) dans `ShopOrderForm`, dans le corps de
+      `PUT …/order-form` (absent : true) et de `POST …/order-form/previews` ; false : le bon composé (document, aperçu,
+      page d'impression) a `categories[].items[].description` à null. Migration 060 (`mar_shop_order_form.descriptions`).
+    - Le bon d'un catalogue : un choix d'impression, pas gardé (comme la langue) — l'interrupteur du menu « Bon de
+      commande » et `&desc=0` de la page d'impression (`?t=…&bon=…`), qui retirent la description côté écran.
+    v1.31 (04/12/2026, client : « dans le Marketing, affiche les ingrédients en attendant » ; maquettes D1-D6) : la
+    description sous les photos des produits — elle remplace la forme de la v1.30 (une seule lecture, une seule forme).
+    - Lue au webshop (`include=webshop`, `lang_code` fr et nl) : la fiche produit écrite par le Cockpit —
+      `information_1` = la description FR, `information_2` = la description NL — quand elle est remplie, sinon
+      `webshop.ingredients` de la langue ; jamais le français dans la version NL ; une seule fonction choisit
+      (`ProductDescription::pick`). Courte et longue sont le même texte : la courte est coupée au nombre de lignes de
+      la mise en page, la longue s'imprime en entier. Nettoyée : préfixe « Ingrédients: » / « Ingrediënten: »
+      retiré, espaces doubles et point final en double (« g.. ») ramenés à un ; un texte qui ne redit que le nom et le
+      poids (comparé sans accents ni casse) est vide ; coupée au mot à 1000 caractères.
+    - `catalogue-products` : `products[].description` `{fr: {short, long}, nl: {short, long}}` (null : rien) ; les
+      chaînes `description` / `descriptionNl` de la v1.30 n'existent plus (aucun écran ne les lisait).
+    - Document : `products[].description` (DocProduct) dans la langue de la version — la longue dans les grandes cases
+      (vedette, 1 ou 2 images, pleine page, grandes vignettes), la courte ailleurs ; null : rien à imprimer (jamais de
+      français dans une version néerlandaise). Chaque page de produits (et présentation avec liste) porte `desc`, le
+      réglage résolu.
+    - `pages[].desc` (PageRow) : `{on, lines, linesBig, size, color, font}`, en listes fermées (422 hors liste, champ
+      nommé) ; un champ absent = la valeur de la mise en page (activée ; 2 lignes en grille, 1 en liste, 5 sous la
+      vedette et 2 sous les petites, 5 en grandes vignettes et tout le texte quand elles ne sont que 2, tout le texte
+      sous un produit en grand ; gris chaud, Gotham Light). Un catalogue d'avant (sans `desc`) les imprime d'office.
+      Clés rangées dans un ordre fixe.
+    - Document : `products[].descriptionLong` = la longue de la langue, même quand la page l'éteint ; le bon de commande
+      l'imprime sous le nom (`categories[].items[].description`, règle de la v1.30 gardée).
+    - Alerte `PRODUCT_NO_DESCRIPTION` (v1.30) gardée, calculée sur la longue de la langue : elle nomme
+      `information_1` / les ingrédients (FR) ou `information_2` / les ingrédients néerlandais (NL).
+    v1.30 (04/12/2026, Sam : « réadapter le fichier catalogue avec les nouvelles infos, et les bons de commande, sur les
+    champs information_1 et information_2 ») : la description commerciale des fiches du webshop.
+    - Lue dans TF Buddy avec le reste du produit (`…/products/available`, ligne française : ces champs n'ont pas d'alias
+      de traduction) : `information_1` = le texte français, `information_2` = le néerlandais ; sur la ligne ou sous
+      `webshop`. En texte simple (balises retirées, entités décodées, blancs resserrés) ; vide : null.
+    - `catalogue-products` (marque et boutique) : `description` et `descriptionNl` par produit.
+    - Au document : `description` de chaque produit dans la langue de la version (NL : `information_2` seul, jamais le
+      français à sa place) ; imprimée sous le nom dans les vignettes (grille, mosaïque, grandes vignettes, 2 images) et en
+      pleine page, en quelques lignes selon la place ; pas dans la liste (douze lignes par page). Nouvelle alerte
+      `PRODUCT_NO_DESCRIPTION` quand une partie seulement des produits cochés en a une (le catalogue s'imprimerait inégal).
+    - Au bon de commande : `categories[].items[].description` (même règle de langue), imprimée en petit sous le nom ; la
+      ligne grandit d'autant, la répartition sur les feuilles en tient compte.
+    v1.29 (02/12/2026, client : « dans les catalogues, je ne veux pas de cache, seulement du direct API » ; « le catalogue
+    doit s'adapter au nombre de pages des catégories cochées, par paire, car c'est comme ça que ça s'imprime ») :
+    - **En direct** : les produits, gammes, boutiques, promotions et remises programmées sont relus dans l'ERP à chaque
+      requête (plus de lecture gardée 15 à 30 minutes dans `mar_catalogue_cache`, qui n'est plus ni lue ni écrite) ; une
+      même lecture n'est pas refaite dans une requête ; les lectures indépendantes partent ensemble. ERP en échec :
+      l'erreur est rendue (`shops[].error`, `offersError`, nouveau `gammesError` ; alertes `WEBSHOP_UNREADABLE`,
+      `PROMOTIONS_UNREADABLE`, nouvelle `GAMMES_UNREADABLE` au document) avec des listes vides, jamais une ancienne copie ;
+      `readAt` = l'heure de la lecture, null en échec. `relire=1` de `catalogue-products` reste accepté, sans effet.
+    - **Nombre de pages calculé** (catalogue seulement, pas leaflet ni dépliant ; un catalogue imprimé ne bouge pas) :
+      4 pages de la marque + les pages qui portent des produits (selon leur mise en page) + les présentations de gamme +
+      les pages libres de parité d'une présentation, arrondi au nombre PAIR supérieur, 8 au moins, 16 au plus. À chaque
+      `PUT` qui change `products`, `pages`, `shopIds` ou `gammeBlocks` : une catégorie qui manque de place prend sa page,
+      une page qui ne porte plus rien (catégorie décochée, page libre de remplissage) part ; une seule page libre peut
+      rester (parité, 8 pages au moins), celle qui a sa photo d'abord. Au-delà de 16 : 422 `CATALOGUE_PAGES_OVERFLOW`
+      (les catégories ou blocs sans place, un détail chacun) et rien n'est écrit — sauf un catalogue qui débordait déjà
+      (créé d'une grande gamme : il est créé à 16 pages, « Notre sélection » prend le reste) qu'on fait redescendre.
+      `pageCountFixed` (booléen, création et `PUT`, rendu au catalogue) : `true` = « Fixer le nombre de pages », la règle
+      d'avant (`pageCount` choisi, `CATALOGUE_PAGES_NOT_EMPTY`…) ; `false` (défaut) = calculé, un `pageCount` envoyé seul
+      est vérifié puis ignoré (le dashboard d'avant n'est pas cassé, il suit le calcul) ; `false` envoyé recompte aussitôt.
+
+    v1.27 (29/11/2026, Sam : « la visualisation doit être quasi instantanée ») : `POST …/order-form/previews?lang=`
+    `{title, langs, products, conditions?}` compose le bon tel qu'il est à l'écran, sans rien enregistrer, sur les
+    lectures de TF Buddy (en direct depuis la v1.28 ; gardées en cache avant) (mêmes refus qu'à l'enregistrement ; `conditions.…` pour les conditions). La
+    page d'impression accepte `&ecoute=1` dans un cadre : elle ne relit rien et affiche le bon que la page qui la contient
+    lui envoie (`postMessage` `{type: 'bdc-forms', forms}`, même origine) ; sans réponse en 4 s, elle lit par le lien.
+    v1.28 (03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache ») : tout le bon de commande lit
+    TF Buddy à chaque appel — `…/order-form/document`, `…/order-form/previews`, l'enregistrement `PUT …/order-form` (sa
+    vérification des produits), le bon d'un catalogue (`…/catalogues/{id}/order-form`, `…/brand-catalogues/{id}/order-form`,
+    `/api/v1/marketing/catalogues/{id}/order-form`) et celui d'un lien d'impression. La lecture gardée
+    (`mar_catalogue_cache`) ne sert plus ni de réponse ni de repli, pas plus que le catalogue du Marketing repris de l'ERP :
+    TF Buddy muet, le bon le dit (`WEBSHOP_UNREADABLE`, `PROMOTIONS_UNREADABLE`) sans les prix d'avant. Les produits à
+    cocher du bon : `GET …/shops/{shopId}/catalogue-products?direct=1` (sans `direct`, la lecture gardée 30 min, comme avant).
+    Une valeur hors liste : 422 nommé (`presentations.<g>.position`, `….photos[i].source`…). Au document, `design` gagne
+    `position`, `textPlace`, `ink` (#RRGGBB), `drawing` / `drawingUrl` (le dessin de la gamme), `photos[i].kind`
+    (`photo` · `illustration`, l'adresse du dessin dans `url`) et `background.kind` ; avertissement
+    `PRESENTATION_NO_DRAWING` quand la gamme n'a pas de dessin. Un design d'avant (sans ces champs) s'imprime comme avant.
+
+    v1.23 (27 novembre 2026, la construction « gamme par gamme », maquettes M1 · M2 · M3 validées) :
+    - un catalogue peut se ranger en BLOCS : `gammeBlocks` (liste ordonnée de 1 à 8 gammes du webshop ; null = les pages
+      libres d'avant, le défaut — un catalogue existant ne change pas). Le catalogue s'imprime alors : pages 1-2 de la
+      marque · les produits HORS GAMME (ceux d'aucune gamme des blocs, sans présentation) · pour chaque gamme, sa page
+      de présentation sur une page de GAUCHE (paire) puis les pages de ses catégories, la première en face (impaire) ;
+      une page libre (`{layout: grille, category: null}`, photo ou illustration) s'intercale quand le compte ne tombe pas
+      juste · des pages libres jusqu'aux deux dernières pages. Le total reste pair, 8 à 16 ; le catalogue grandit par 2
+      quand il le faut ; au-delà, 422 `CATALOGUE_PAGES_OVERFLOW` (un détail par bloc). Un `pageCount` envoyé trop petit :
+      le même 422 ;
+    - en mode blocs, une page porte (gamme, catégorie) et ne prend QUE les produits de cette catégorie qui sont dans
+      cette gamme (un produit de deux gammes du catalogue paraît dans chacune) ; une page sans gamme, les produits hors
+      gamme ; « Notre sélection » (page libre) ce qui n'a de place nulle part, en dernier ; une présentation avec liste,
+      les produits de sa gamme restés sans page de sa gamme ;
+    - `PUT` : `gammeBlocks` (ajouter, retirer, réordonner : les pages se refont en gardant les mises en page de chaque
+      (gamme, catégorie) ; une gamme qui arrive part du modèle de sa présentation) ; `pages` (rangées par blocs, l'ordre
+      des catégories d'un bloc gardé) ; `pages: []` (« Répartir automatiquement » dans l'ordre des blocs) ; `gammesOk`
+      (les gammes validées dans l'assistant, parmi les blocs) ; `presentations` (`{ "<gamme>": Presentation | null }` :
+      la présentation propre au catalogue, null = retirée) ;
+    - `GET …/catalogue-gammes` : les gammes du webshop, leur COULEUR (réglée une fois pour toutes, sinon celle de la
+      palette des gammes, `colorSet` faux) et le MODÈLE de leur présentation (null : pas de modèle) ; `PUT
+      …/catalogue-gammes/{id}` `{color?, presentation?}` (couleur de `GammeColor`, null = celle par défaut ; modèle
+      avec des images du réseau seulement ; null = retiré). Marque seule ; 404 gamme inconnue ; 422 nommé ;
+    - au document, une page `presentation` porte `design` (null : la présentation d'avant, gabarits A · B · C) : photos
+      (adresse, cadrage `x`/`y` en %, `zoom` en %), titre, accroche, texte (le texte dans la langue — le néerlandais vide :
+      le français, dit `NL_TEXT_MISSING` —, police, taille en points, graisse, couleur #RRGGBB, alignement), fond
+      (couleur, photo et voile), `gammeColor` ; `title` et `text` de la page suivent le design. Avertissement
+      `PRESENTATION_PHOTO_MISSING`. Champs ajoutés : un client qui les ignore imprime l'ancienne présentation.
+
+    v1.21 (26 novembre 2026, client : « je ne vois pas toutes les catégories » — les galettes des rois) :
+    `catalogue-products` (marque et boutique) rend aussi `offWebshopCategories` [{name, nameNl, products}], dans cet
+    ordre de clés : les familles du catalogue du Marketing (repris de l'ERP) dont AUCUN produit n'est sur le webshop des
+    boutiques lues (comparées produit par produit, par identifiant ERP ; une famille qui porte le nom d'une catégorie lue
+    au webshop n'y figure pas ; B2B exclu). L'écran les nomme, grisées, sans pouvoir les ajouter. Champ ajouté : rien ne
+    change pour un client qui l'ignore.
+
+    v1.20 (25 novembre 2026, le bon de commande — client : « A – E1 – conditions par magasin – contenu exact de ce qu'il
+    y a dans le catalogue », puis « cadre vide à remplir, délai boutique sous chaque catégorie ») :
+    - `GET …/catalogues/{id}/order-form?lang=&shopId=` (marque) · `GET …/shops/{shopId}/catalogues/{id}/order-form?lang=`
+      et `…/brand-catalogues/{id}/order-form?lang=` (boutique) · `GET /api/v1/public/marketing/catalogue-prints/{token}/order-form?lang=`
+      (page publique ; `lang` : l'autre langue du même catalogue) : le bon de commande d'une version, composé À PARTIR
+      de son document — catégories = pages produits au même titre (« gamme — catégorie », `pages`), produits une fois
+      chacun à leur prix (remise programmée et sa période), offres (contenu, période « du … au … »), pied de chaque
+      catégorie (disponibilité du catalogue, délai le plus long du catalogue et de la boutique), cadre des conditions
+      de la boutique (`configured: false` : vide, à remplir), libellés fixes FR / NL ;
+    - `GET|PUT …/shops/{shopId}/order-conditions` (boutique) : ses conditions, une fois pour tous ses bons
+      (`minDelay {value, unit: hours|days}`, `depositPct`, `holidayDeadlines [{for, until}]`, `pickup`,
+      `delivery {enabled, radiusKm, feeCents}`, `note {fr, nl}`) ; `GET …/catalogue-order-conditions` (marque, lecture
+      seule, paginée).
+
+    v1.19 (21 novembre 2026, fusion des imprimés, étape 3 — reprise des brochures du générateur d'avant) :
+    - `GET …/catalogue-brochures` : les brochures enregistrées des campagnes (`mar_campaign_brochure`), paginées, les plus
+      récentes d'abord — campagne, format, support qu'elles deviennent, modèle, produits cochés, date, et `catalogueId`
+      (le leaflet ou le dépliant qu'on en a repris ; null : pas encore). Marque seule (403) ;
+    - à la création, `fromBrochure: {campaignId, format}` reprend une brochure : `support` doit suivre son format
+      (`leaflet-a5` → `leaflet`, `depliant-a4` → `depliant`), la source est sa campagne (`{kind: campagne, ref}`) et la
+      campagne doit avoir des réglages pour ce format ; sinon 422 `fromBrochure`. Rejouée, la création rend le catalogue
+      déjà repris (200, rien de nouveau). Lu sur chaque catalogue (`fromBrochure`, null sinon) ;
+    - `brochureTexts` accepté à la création d'un leaflet ou d'un dépliant (un catalogue : 422 `brochureTexts`).
+    Les routes des brochures (`…/campaigns/{id}/brochures`) ne changent pas : l'ancien générateur reste lisible.
+
+    v1.5 (15 novembre 2026, client : « les deux, garde les 3 gabarits, code-le » — assistant des pages de la
+    marque, maquettes A1-A4 ; assistant du franchisé, maquettes B1-B4) :
+    - la charte a un BROUILLON (`GET|PUT …/catalogue-charter`, que l'assistant enregistre tout seul) et des
+      VERSIONS PUBLIÉES (`…/catalogue-charter/publications` : POST publie le brouillon — ou `fromVersion`, revenir à
+      une version —, GET l'historique). Les catalogues lisent la dernière version publiée ; « Marquer imprimé »
+      (état `imprime`, ou `…/prints` d'une boutique) FIGE la version de ce catalogue (`charterVersion`). Un PUT de
+      la charte ne change donc plus les catalogues : il faut publier. La charte d'avant est la version 1
+      (migration 050). `…/catalogue-charter/checks` : « Avant de publier », les boutiques (ce que la dernière page
+      imprime pour chacune, ce qui manque), les catalogues concernés.
+    - gabarits : couverture `template` A (pleine couleur) · B (illustration) · C (photo), `visual`
+      `illustration | media | none` (null : comme avant), `illustration` (dessin de saison) ; page 2 et
+      avant-dernière `template` A (texte seul) · B (image en haut) · C (image en bas) ; dernière page `template`
+      A (QR et boutique) · B (boutique en avant). Au document : `template`, `kicker`, `drawing` sur la couverture,
+      `template` sur `brand` et `back`, `charter.version`.
+    - boutique : `…/catalogues/{id}/checks` (points de vérification calculés, `seen`), `…/checks/{code}` (PUT
+      `{seen}`), `…/prints` (POST `{quantity}`), `…/public-links` (GET le lien permanent, POST un nouveau — l'ancien
+      est révoqué) ; les mêmes sous `…/brand-catalogues/{id}/…` pour un catalogue de la marque préparé pour la
+      boutique (`GET …/brand-catalogues`, `…/{id}`, `…/{id}/document`, PUT `…/{id}/reception` `{status: pris}`,
+      POST `…/{id}/adaptations`, POST `…/{id}/print-links`) ; page publique `…/public/marketing/catalogue-links/{token}`
+      (le catalogue en ligne, dernière version, sans session).
+
+    Premier contrat OpenAPI du module (docs/API_REGISTRY.md, §3, écart 16) : il ne couvre que ces
+    routes, écrites au standard (enveloppe `{success, data, meta}`, camelCase, montants en centimes,
+    dates ISO 8601 UTC, pagination, codes d'erreur du catalogue §7.2).
+
+    Trois familles :
+    - `/api/v1/marketing/…` : l'écran « Catalogues » de la marque (session de l'ERP, rôle réseau) ;
+    - `/api/v1/integration/marketing/shops/{shopId}/…` : le dashboard magasin du cockpit (portail
+      Pilotage réseau), jeton de service `erp_jeton_service` (en-tête `X-Service-Token`) ; la boutique
+      est celle du chemin, toutes les contraintes sont appliquées par le serveur ;
+    - `/api/v1/public/marketing/catalogue-prints/{token}` : le document d'un lien d'impression signé ;
+      `/api/v1/public/marketing/catalogue-links/{token}` : le catalogue en ligne (lien permanent, révocable).
+servers:
+  - url: /marketing
+    description: Le module, servi sous /marketing (l'adresse vient de la configuration du client).
+tags:
+  - name: Catalogues (marque)
+  - name: Catalogues (boutique, entre portails)
+  - name: Impression
+  - name: Bon de commande
+
+paths:
+  /api/v1/marketing/catalogues:
+    get:
+      tags: [Catalogues (marque)]
+      summary: Liste des catalogues (marque et franchisés)
+      security: [{ session: [] }]
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/perPage'
+        - $ref: '#/components/parameters/sort'
+        - { name: 'filter[owner][eq]', in: query, schema: { type: string, enum: [marque, boutique] } }
+        - { name: 'filter[status][eq]', in: query, schema: { $ref: '#/components/schemas/Status' } }
+        - { name: 'filter[shop][eq]', in: query, schema: { type: integer }, description: Identifiant de boutique du module. }
+      responses:
+        '200': { $ref: '#/components/responses/CatalogueList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Catalogues (marque)]
+      summary: Crée un catalogue de la marque
+      description: |
+        `source.kind` : `gamme` (les produits du webshop de la ou des gammes `ref` sont cochés),
+        `campagne` (les produits ERP de l'offre de la campagne `ref`, ses boutiques comme versions)
+        ou `choix` (`products`). v1.29 : le nombre de pages se CALCULE (voir la description générale) ; `pageCount`
+        (8, 10, 12, 14 ou 16) n'est pris qu'avec `pageCountFixed: true`. Sans `pages` (ou `pages: []`), les pages
+        intérieures sont réparties automatiquement par catégorie ; une liste plus longue que le format (12 pages
+        intérieures au calcul, `pageCount − 4` au nombre fixé) est refusée (422 `VALIDATION_FAILED`, champ `pages`).
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogueCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/Catalogue', description: 'v1.19 — `fromBrochure` d''une brochure déjà reprise : le catalogue qui en est fait (rien de nouveau).' }
+        '201': { $ref: '#/components/responses/Catalogue' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogue-brochures:
+    get:
+      tags: [Catalogues (marque)]
+      summary: Les brochures enregistrées des campagnes (générateur d'avant), et le leaflet ou le dépliant repris de chacune
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/perPage' }]
+      responses:
+        '200':
+          description: Paginé, les plus récentes d'abord.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { type: array, items: { $ref: '#/components/schemas/CatalogueBrochure' } }
+                  meta: { type: object }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogues/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (marque)]
+      summary: Un catalogue
+      security: [{ session: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Catalogue' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Catalogues (marque)]
+      summary: Modifie un catalogue
+      description: |
+        Les champs présents remplacent les actuels. `pages` vide = répartition automatique sur
+        exactement `pageCount − 4` pages ; plus courte = complétée de pages vides ; plus longue = 422.
+
+        v1.29 : au nombre de pages calculé (`pageCountFixed` faux, le défaut), le nombre suit les catégories cochées,
+        à la hausse comme à la baisse ; au-delà de 16, 422 `CATALOGUE_PAGES_OVERFLOW`. Ce qui suit vaut au nombre fixé.
+
+        Changer `pageCount` sans envoyer `pages` : en augmentant, des pages vides s'ajoutent à la fin ;
+        en réduisant, seules des pages de la fin SANS produit sont retirées. Si une page à retirer porte
+        des produits : `422 CATALOGUE_PAGES_NOT_EMPTY` (une ligne `details` par page, `pages[i]`) et rien
+        n'est écrit — renvoyer `pageCount` avec `pages` (la liste voulue, ou `[]` pour répartir).
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogueUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/Catalogue' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Catalogues (marque)]
+      summary: Supprime un catalogue
+      security: [{ session: [] }]
+      responses:
+        '204': { description: Supprimé. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogues/{id}/document:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (marque), Impression]
+      summary: Une version mise en pages (générale ou d'une boutique)
+      security: [{ session: [] }]
+      parameters:
+        - { name: shopId, in: query, schema: { type: integer }, description: 'Boutique de la version (mar_shop.id) ; absente : version générale.' }
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/Document' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogues/{id}/brand-pages:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (marque)]
+      summary: v1.10 — Les 4 pages de la marque du catalogue (celles de la charte qu'il lit, et les siennes)
+      description: |
+        `common` : les pages de la charte PUBLIÉE que le catalogue lit (la version figée s'il est imprimé ; sa
+        couverture par la règle du document : la première de ses gammes qui en a une, sinon la générique, titrée du nom
+        de la gamme). `own` : les siennes, ou null page par page quand il suit la charte. `gamme` : la gamme de sa
+        couverture.
+      security: [{ session: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/BrandPages' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Catalogues (marque)]
+      summary: v1.10 — Les pages de la marque propres à ce catalogue de la marque
+      description: |
+        Remplace les pages propres du catalogue : chaque clé porte la page entière, ou null (ou absente) pour suivre
+        la charte publiée ; `{}` le remet entièrement sur la charte. Validé comme la charte (mêmes champs, mêmes
+        gabarits, `422` au champ nommé, ex. `cover.titleFr`). Pas de publication : le document du catalogue les prend
+        tout de suite ; les autres catalogues ne bougent pas. Un catalogue de boutique : `422` (champ `owner`).
+        Idempotent. Réponse : comme le GET.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrandPagesWrite' }
+      responses:
+        '200': { $ref: '#/components/responses/BrandPages' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogue-products:
+    get:
+      tags: [Catalogues (marque)]
+      summary: Le catalogue du webshop, avec le prix de chaque boutique
+      security: [{ session: [] }]
+      parameters:
+        - { name: shopIds, in: query, schema: { type: string, example: '3,4' }, description: 'Boutiques (mar_shop.id) ; vide : toutes celles qui ont une caisse.' }
+        - { name: relire, in: query, schema: { type: string, enum: ['1'] }, description: 'v1.29 — Accepté sans effet : tout est lu en direct dans l''ERP (avant : relisait au lieu de la lecture gardée 30 min). Une autre valeur : 422.' }
+      responses:
+        '200': { $ref: '#/components/responses/WebshopProducts' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogue-charter:
+    get:
+      tags: [Catalogues (marque)]
+      summary: La Charte des catalogues
+      security: [{ session: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Charter' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Catalogues (marque)]
+      summary: Remplace la Charte des catalogues
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CharterWrite' }
+      responses:
+        '200': { $ref: '#/components/responses/Charter' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogue-charter/checks:
+    get:
+      tags: [Catalogues (marque)]
+      summary: « Avant de publier » — points vérifiés, boutiques, catalogues concernés
+      security: [{ session: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogue-shops/{id}:
+    put:
+      tags: [Catalogues (marque)]
+      summary: v1.9 — Ce qu'une boutique imprime en plus à la dernière page (second téléphone, webshop direct, logo)
+      description: |
+        L'ERP ne porte ni second téléphone, ni adresse directe du webshop de la boutique, ni logo à elle : ils se
+        saisissent ici, par boutique (`mar_shop.id`). Un champ absent garde sa valeur ; « » (ou `null` pour le logo)
+        l'efface. Réponse : la boutique telle que `…/catalogue-charter/checks` la rend (`shops[]`).
+      security: [{ session: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                phone2: { type: string, maxLength: 40, pattern: '^[0-9+().\/ -]*$' }
+                webshopUrl: { type: string, maxLength: 300, description: 'http:// ou https:// ; « » : le webshop du réseau.' }
+                logoMediaId: { type: [integer, 'null'], description: 'Une image de la médiathèque, du réseau ou de cette boutique, pas archivée ; null : le logo de la charte.' }
+                holidayHoursFr: { type: string, maxLength: 600, description: 'v1.13 — Les horaires des fêtes de la boutique, plusieurs lignes ; « » : rien.' }
+                holidayHoursNl: { type: string, maxLength: 600, description: 'v1.13 — « » : le français est imprimé.' }
+                photoMediaId: { type: [integer, 'null'], description: 'v1.14 — La photo du magasin (gabarit C) : une image de la médiathèque, du réseau ou de cette boutique ; null : aucune.' }
+                mapsUrl: { type: string, maxLength: 500, description: 'v1.14 — Lien Google Maps (http/https) ; « » : fait du nom et de l’adresse de l’ERP.' }
+                openingHoursFr: { type: string, maxLength: 600, description: 'v1.14 — Horaires d’ouverture, plusieurs lignes ; « » : ceux de l’ERP.' }
+                openingHoursNl: { type: string, maxLength: 600, description: 'v1.14 — « » : le français.' }
+                businessUrl: { type: string, maxLength: 300, description: 'v1.17 — Lien de commande entreprise (http/https), le QR du catalogue « Bureaux » ; « » : le webshop.' }
+                deliveryHoursFr: { type: string, maxLength: 600, description: 'v1.17 — La livraison au bureau, plusieurs lignes ; « » : rien.' }
+                deliveryHoursNl: { type: string, maxLength: 600, description: 'v1.17 — « » : le français.' }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogue-gammes:
+    get:
+      tags: [Catalogues (marque)]
+      summary: v1.23 — Les gammes du webshop pour les catalogues — couleur et modèle de la présentation
+      description: |
+        Toutes les gammes actives du webshop en une page (une dizaine) ; la pagination est rendue pour la forme. `color` :
+        la couleur réglée (`colorSet` vrai) ou celle que la palette des gammes lui donne d'office (sa saison, sinon tirée
+        de son identifiant). `presentation` : le modèle de sa page de présentation, que reprend la présentation d'un
+        catalogue où la gamme arrive ; null : pas de modèle.
+      security: [{ session: [] }]
+      responses:
+        '200':
+          description: Les gammes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - properties: { data: { type: array, items: { $ref: '#/components/schemas/CatalogueGamme' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogue-gammes/{id}:
+    put:
+      tags: [Catalogues (marque)]
+      summary: v1.23 — La couleur d'une gamme et le modèle de sa page de présentation
+      description: |
+        Un champ absent garde sa valeur. `color` : une couleur de la palette des gammes (`GammeColor`), null = celle par
+        défaut. `presentation` : le modèle (images de la médiathèque du RÉSEAU, pas archivées), null = retiré. Réponse : la
+        gamme telle que `GET …/catalogue-gammes` la rend. Les catalogues déjà faits gardent leur présentation à eux.
+      security: [{ session: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                color: { oneOf: [{ $ref: '#/components/schemas/GammeColor' }, { type: 'null' }] }
+                presentation: { oneOf: [{ $ref: '#/components/schemas/Presentation' }, { type: 'null' }] }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogue-charter/publications:
+    get:
+      tags: [Catalogues (marque)]
+      summary: Les versions publiées de la charte, la plus récente d'abord
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/perPage' }]
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Catalogues (marque)]
+      summary: « Publier pour tous les catalogues » (le brouillon, ou `fromVersion`)
+      security: [{ session: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                fromVersion: { type: integer, minimum: 1 }
+                note: { type: string, maxLength: 200 }
+      responses:
+        '201': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogue-products:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    get:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Ce que la boutique vend au webshop, à SES prix
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: direct, in: query, schema: { type: string, enum: ['1'] }, description: 'v1.28 : lu dans TF Buddy à l’instant, sans la lecture gardée ni repli (les produits à cocher du bon de commande). Absent : également en direct depuis la v1.29 (plus aucune lecture gardée). Une autre valeur ou un autre paramètre : 422.' }
+      responses:
+        '200': { $ref: '#/components/responses/ShopProducts' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogue-media:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    get:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Les images de la médiathèque que la boutique peut mettre dans la place libre d'une page
+      description: |
+        Celles du réseau (sans boutique) et les siennes ; ni archivées, ni vidéos ; les plus récentes
+        d'abord. Le même périmètre est vérifié à l'écriture de `fillerMediaId` (422 sinon).
+      security: [{ serviceToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - { name: perPage, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 24 } }
+        - { name: 'filter[name][like]', in: query, schema: { type: string, maxLength: 80 }, description: Mots du nom, de la catégorie ou du produit. }
+      responses:
+        '200':
+          description: Les images, paginées.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: integer, description: 'À envoyer en `fillerMediaId`.' }
+                            name: { type: string }
+                            url: { type: string, description: Adresse absolue (version web). }
+                            thumbnailUrl: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Importer une photo dans la médiathèque de la boutique
+      description: |
+        15/11/2026 (« dans le catalogue, je dois pouvoir changer ou importer de la médiathèque une photo ou une
+        illustration pour les bundles ou les promotions »). L'image entre dans la médiathèque, rangée à la boutique
+        du chemin (source `cockpit`) : elle la retrouve dans la liste ci-dessus, pour la place libre d'une page
+        (`fillerMediaId`) ou la vignette d'une promotion (`offers[].mediaId`). Une image seulement (PNG, JPEG, GIF,
+        WebP, AVIF), 5 Mo au plus. Le même fichier déjà déposé n'est pas recopié : il est rendu (200).
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [contentBase64]
+              properties:
+                name: { type: string, maxLength: 120, description: 'Le nom de la photo (défaut : « Photo de la boutique »).' }
+                contentBase64: { type: string, description: 'Le fichier, en base64 (un préfixe data:… est accepté).' }
+      responses:
+        '201':
+          description: Photo importée.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          id: { type: integer }
+                          name: { type: string }
+                          url: { type: string }
+                          thumbnailUrl: { type: [string, 'null'] }
+                          duplicate: { type: boolean }
+        '200': { description: 'Le même fichier était déjà dans la médiathèque de la boutique (ou du réseau) : il est rendu, sans copie.' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogues:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    get:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Les catalogues de la boutique (les siens seulement)
+      security: [{ serviceToken: [] }]
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/perPage'
+        - $ref: '#/components/parameters/sort'
+        - { name: 'filter[status][eq]', in: query, schema: { $ref: '#/components/schemas/Status' } }
+      responses:
+        '200': { $ref: '#/components/responses/CatalogueList' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Crée un catalogue de la boutique
+      description: |
+        Contraintes du serveur : `source.kind` ∈ `gamme | choix` ; produits vendus par la boutique
+        seulement (`422 CATALOGUE_PRODUCT_NOT_SOLD` sinon, produit par produit) ; aucun prix, aucune
+        couverture, aucune autre boutique dans le corps (champ inconnu → 422) ; trois mises en page.
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShopCatalogueCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/Catalogue' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Un catalogue de la boutique (404 pour celui d'une autre boutique ou de la marque)
+      security: [{ serviceToken: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Catalogue' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Modifie un catalogue de la boutique (mêmes contraintes)
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShopCatalogueUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/Catalogue' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Supprime un catalogue de la boutique
+      security: [{ serviceToken: [] }]
+      responses:
+        '204': { description: Supprimé. }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/document:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (boutique, entre portails), Impression]
+      summary: Le catalogue mis en pages (sa version, à ses prix)
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/Document' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/print-links:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Catalogues (boutique, entre portails), Impression]
+      summary: Un lien signé (48 h) vers la page d'impression du Marketing
+      description: |
+        La page (`{MAR_PUBLIC_BASE_URL}/catalogue/?t=…`) compose les pages avec les polices de la marque
+        et ouvre la fenêtre d'impression du navigateur : « Enregistrer au format PDF » donne le fichier
+        (même moteur que les brochures).
+      security: [{ serviceToken: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: { lang: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '201':
+          description: Lien créé.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [url, token, expiresAt]
+                        properties:
+                          url: { type: string, example: 'https://bo.example/marketing/catalogue/?t=Mz…' }
+                          token: { type: string }
+                          expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/checks:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Les points à voir avant d'imprimer (calculés à partir du document), vus ou non
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/checks/{code}:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }, { name: code, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9-]{1,60}$' } }]
+    put:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Un point vu (idempotent)
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [seen], properties: { seen: { type: boolean } } }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/prints:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: « Marquer imprimé · N ex. » — quantité, date, version de la charte figée
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [quantity], properties: { quantity: { type: integer, minimum: 1, maximum: 1000000 } } }
+      responses:
+        '201': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/public-links:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Le lien permanent du catalogue en ligne (liste d'un élément, ou vide)
+      security: [{ serviceToken: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Un nouveau lien permanent (`{token, url, createdAt}`) ; le précédent est révoqué
+      security: [{ serviceToken: [] }]
+      responses:
+        '201': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/brand-catalogues:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    get:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Les catalogues de la marque préparés pour la boutique (prêts ou imprimés), les nouveaux d'abord
+      description: Chaque catalogue porte `reception` {status nouveau | pris | adapte, adaptedId, receivedAt} et `print`.
+      security: [{ serviceToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/perPage' }]
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/brand-catalogues/{id}:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Un catalogue de la marque reçu (404 s'il ne vise pas la boutique, ou brouillon)
+      security: [{ serviceToken: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/brand-catalogues/{id}/document:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: La version de la boutique (ses produits, ses prix, son QR ; la charte figée à SON impression)
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/Document' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/brand-catalogues/{id}/reception:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    put:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: « Le prendre tel quel » (`pris`) ou le remettre en proposition (`nouveau`) — idempotent ; 409 s'il est adapté
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [status], properties: { status: { type: string, enum: [pris, nouveau] } } }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/brand-catalogues/{id}/adaptations:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: « L'adapter à ma boutique » — une copie à elle (201), la même ensuite (200) ; `meta.removedProducts`
+      security: [{ serviceToken: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '201': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/brand-catalogues/{id}/print-links:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Catalogues (boutique, entre portails), Impression]
+      summary: Un lien d'impression signé (48 h) de la version de la boutique
+      security: [{ serviceToken: [] }]
+      responses:
+        '201': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/brand-catalogues/{id}/checks:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Les points à voir avant d'imprimer (calculés à partir du document), vus ou non
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/brand-catalogues/{id}/checks/{code}:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }, { name: code, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9-]{1,60}$' } }]
+    put:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Un point vu (idempotent)
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [seen], properties: { seen: { type: boolean } } }
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/brand-catalogues/{id}/prints:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: « Marquer imprimé · N ex. » — quantité, date, version de la charte figée
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [quantity], properties: { quantity: { type: integer, minimum: 1, maximum: 1000000 } } }
+      responses:
+        '201': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/brand-catalogues/{id}/public-links:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Le lien permanent du catalogue en ligne (liste d'un élément, ou vide)
+      security: [{ serviceToken: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: Un nouveau lien permanent (`{token, url, createdAt}`) ; le précédent est révoqué
+      security: [{ serviceToken: [] }]
+      responses:
+        '201': { $ref: '#/components/responses/Generic' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /api/v1/public/marketing/catalogue-prints/{token}:
+    get:
+      tags: [Impression]
+      summary: Le document d'un lien d'impression valable
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Document' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /api/v1/public/marketing/catalogue-links/{token}:
+    get:
+      tags: [Impression]
+      summary: Le catalogue en ligne d'un lien permanent (QR, affiche) — dernière version, lecture seule
+      description: Page `{MAR_PUBLIC_BASE_URL}/catalogue/?l=…`. Lien révoqué, inconnu ou falsifié — 404.
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/Document' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogues/{id}/order-form:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (marque), Bon de commande]
+      summary: Le bon de commande d'une version (contenu exact du document ; conditions de la boutique en lecture)
+      security: [{ session: [] }]
+      parameters:
+        - { name: shopId, in: query, schema: { type: integer }, description: 'Boutique de la version (mar_shop.id) ; absente : version générale (cadre des conditions vide).' }
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/OrderForm' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/marketing/catalogue-order-conditions:
+    get:
+      tags: [Catalogues (marque), Bon de commande]
+      summary: Les conditions du bon de commande réglées par les boutiques (lecture seule)
+      security: [{ session: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+      responses:
+        '200':
+          description: Une page de conditions, par boutique.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/EnvelopeOk'
+                  - { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/OrderConditions' } } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/order-conditions:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    get:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: Ses conditions du bon de commande (configured false si rien n'est réglé)
+      security: [{ serviceToken: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/OrderConditions' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: Enregistrer ses conditions (une fois pour tous ses bons ; idempotent)
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderConditionsWrite' }
+      responses:
+        '200': { $ref: '#/components/responses/OrderConditions' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/order-form:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    get:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: Le bon de la boutique, hors de tout catalogue (v1.26) — titre, langues, produits de son webshop
+      security: [{ serviceToken: [] }]
+      responses:
+        '200': { description: 'data = ShopOrderForm (configured false : rien de réglé)', content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderForm' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: Enregistrer le bon de la boutique (idempotent ; un produit hors de son webshop 422 products[i])
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, maxLength: 120, description: 'Une ligne ; vide : « Bon de commande ».' }
+                langs: { type: array, minItems: 1, items: { type: string, enum: [fr, nl] } }
+                products: { type: array, maxItems: 300, items: { type: integer }, description: 'Produits de son webshop, dans l’ordre ; doublons ignorés.' }
+                descriptions: { type: boolean, default: true, description: 'v1.32 — la description du webshop sous le nom de chaque produit ; false : sans.' }
+      responses:
+        '200': { description: 'data = ShopOrderForm', content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderForm' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/order-form/document:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    get:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: Le bon de la boutique composé — lu dans TF Buddy à l'instant, sans cache (v1.28)
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/OrderForm' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/order-form/previews:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    post:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: L'aperçu du bon pas encore enregistré (v1.27) — lu dans TF Buddy à chaque appel, sans cache (v1.28), rien n'est écrit
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, maxLength: 120 }
+                langs: { type: array, minItems: 1, items: { type: string, enum: [fr, nl] } }
+                products: { type: array, maxItems: 300, items: { type: integer } }
+                descriptions: { type: boolean, default: true, description: 'v1.32 — false : le bon sans la description.' }
+                conditions: { $ref: '#/components/schemas/OrderConditionsWrite' }
+      responses:
+        '200': { $ref: '#/components/responses/OrderForm' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/order-form/print-links:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    post:
+      tags: [Catalogues (boutique, entre portails), Bon de commande, Impression]
+      summary: Le lien signé (48 h) de la page d'impression du bon de la boutique (`catalogue/?t=…&bon=fr,nl`)
+      security: [{ serviceToken: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { lang: { type: string, enum: [fr, nl], default: fr } } }
+      responses:
+        '201': { description: 'data = {url, token, expiresAt}' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/order-form:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: Le bon de commande de son catalogue
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/OrderForm' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/brand-catalogues/{id}/order-form:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: Le bon de commande de sa version d'un catalogue de la marque reçu
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/OrderForm' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/public/marketing/catalogue-prints/{token}/order-form:
+    get:
+      tags: [Impression, Bon de commande]
+      summary: Le bon de commande d'un lien d'impression valable (page `catalogue/?t=…&bon=fr,nl`)
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl] }, description: 'Absente : la langue du lien.' }
+      responses:
+        '200': { $ref: '#/components/responses/OrderForm' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: mar_session
+      description: Session ouverte par les identifiants de l'ERP (réseau seul).
+    serviceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+      description: Jeton de service entre portails (`erp_jeton_service` d'erp_cles).
+
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: integer } }
+    shopId: { name: shopId, in: path, required: true, schema: { type: integer }, description: Identifiant de caisse ERP de la boutique. }
+    page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    perPage: { name: perPage, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+    sort: { name: sort, in: query, schema: { type: string, enum: [updatedAt, -updatedAt, createdAt, -createdAt, title, -title], default: -updatedAt } }
+
+  responses:
+    OrderForm:
+      description: Le bon de commande d'une version.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - { type: object, properties: { data: { $ref: '#/components/schemas/OrderForm' } } }
+    OrderConditions:
+      description: Les conditions du bon de commande d'une boutique.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - { type: object, properties: { data: { $ref: '#/components/schemas/OrderConditions' } } }
+    Unauthenticated:
+      description: Sans identité (forme commune du routeur du module, §3.2 du registre).
+      content:
+        application/json:
+          schema: { type: object, properties: { status: { type: string }, description: { type: string } } }
+    Error:
+      description: Erreur au format du standard.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EnvelopeError' }
+    Catalogue:
+      description: Un catalogue.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - { type: object, properties: { data: { $ref: '#/components/schemas/Catalogue' } } }
+    CatalogueList:
+      description: Une page de catalogues.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Catalogue' } } } }
+    Document:
+      description: Une version mise en pages.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - { type: object, properties: { data: { $ref: '#/components/schemas/Document' } } }
+    WebshopProducts:
+      description: Le webshop des boutiques.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - { type: object, properties: { data: { $ref: '#/components/schemas/WebshopProducts' } } }
+    ShopProducts:
+      description: Le webshop d'une boutique, à ses prix.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      products:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: integer }
+                            name: { type: string }
+                            nameNl: { type: string }
+                            imageUrl: { type: [string, 'null'] }
+                            categoryId: { type: [integer, 'null'] }
+                            gammes: { type: array, items: { type: integer } }
+                            priceCents: { type: [integer, 'null'], description: Prix du webshop de la boutique (à défaut son prix au comptoir). }
+                            shopPriceCents: { type: [integer, 'null'], description: Prix au comptoir (pour signaler un écart). }
+                            availability: { $ref: '#/components/schemas/Availability' }
+                            description: { type: [string, 'null'], description: "v1.30 — Description française du webshop (information_1) ; null : vide." }
+                            descriptionNl: { type: [string, 'null'], description: "v1.30 — Description néerlandaise du webshop (information_2) ; null : vide." }
+                      offers: { type: array, items: { $ref: '#/components/schemas/Offer' } }
+                      offersError: { type: [string, 'null'] }
+                      gammesError: { type: [string, 'null'], description: v1.28 }
+                      categories: { type: array, items: { $ref: '#/components/schemas/Category' } }
+                      offWebshopCategories: { type: array, description: v1.21 — voir WebshopProducts., items: { type: object, properties: { name: { type: string }, nameNl: { type: string }, products: { type: integer } } } }
+                      gammes: { type: array, items: { $ref: '#/components/schemas/Gamme' } }
+                      shops: { type: array, items: { $ref: '#/components/schemas/ShopRead' } }
+                      layouts: { type: array, items: { $ref: '#/components/schemas/Layout' } }
+                      templates: { type: array, items: { $ref: '#/components/schemas/Template' } }
+                      headers: { type: array, items: { $ref: '#/components/schemas/Header' } }
+                      fillers: { type: array, items: { type: string, enum: [photo, illustration] } }
+                      pageCounts: { type: array, items: { $ref: '#/components/schemas/PageCount' } }
+    BrandPages:
+      description: v1.10 — Les 4 pages de la marque d'un catalogue.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - { type: object, properties: { data: { $ref: '#/components/schemas/BrandPages' } } }
+    Charter:
+      description: La Charte des catalogues.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/EnvelopeOk'
+              - { type: object, properties: { data: { $ref: '#/components/schemas/Charter' } } }
+
+  schemas:
+    OrderConditionsWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        minDelay: { oneOf: [{ type: object, required: [value, unit], properties: { value: { type: integer, minimum: 1, description: '720 h ou 60 jours au plus' }, unit: { type: string, enum: [hours, days] } } }, { type: 'null' }] }
+        depositPct: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        holidayDeadlines: { type: array, maxItems: 10, items: { type: object, required: [for, until], properties: { for: { type: string, format: date }, until: { type: string, format: date, description: 'Au plus tard le jour de la fête.' } } } }
+        pickup: { type: boolean, default: true }
+        delivery: { type: object, properties: { enabled: { type: boolean }, radiusKm: { type: [integer, 'null'], minimum: 1, maximum: 200 }, feeCents: { type: [integer, 'null'], minimum: 0 } } }
+        note: { type: object, properties: { fr: { type: string, maxLength: 160 }, nl: { type: string, maxLength: 160 } }, description: 'Une ligne ; NL vide : le français.' }
+        pickupSlots: { type: array, maxItems: 10, description: 'v1.26 — les jours de retrait, triés ; à cocher sur le bon.', items: { type: object, required: [date, from, to], properties: { date: { type: string, format: date }, from: { type: string, pattern: '^\d{1,2}:\d{2}$' }, to: { type: string, pattern: '^\d{1,2}:\d{2}$', description: 'Après from.' } } } }
+        contact: { type: object, description: 'v1.26 — pour commander ; imprimé dans les conditions.', properties: { phone: { type: string, maxLength: 40 }, email: { type: string, format: email, maxLength: 160 } } }
+        webshopUrl: { type: string, maxLength: 300, description: 'v1.26 — http(s) ; le QR du bon y mène (vide : le webshop de la charte).' }
+    ShopOrderForm:
+      type: object
+      description: 'v1.26 — le bon de la boutique, hors de tout catalogue. Clés dans cet ordre.'
+      properties:
+        shopId: { type: integer }
+        configured: { type: boolean }
+        title: { type: string }
+        langs: { type: array, items: { type: string, enum: [fr, nl] } }
+        products: { type: array, items: { type: integer } }
+        descriptions: { type: boolean, description: 'v1.32 — avec (true, par défaut) ou sans la description sous le nom des produits.' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    OrderConditions:
+      allOf:
+        - $ref: '#/components/schemas/OrderConditionsWrite'
+        - type: object
+          properties:
+            shopId: { type: integer }
+            configured: { type: boolean, description: 'false : rien de réglé (le bon imprime le cadre vide).' }
+            updatedAt: { type: [string, 'null'], format: date-time }
+    OrderForm:
+      type: object
+      description: 'Clés toujours dans cet ordre. Libellés fixes FR / NL dans `labels`.'
+      properties:
+        catalogue: { type: object, properties: { id: { type: integer }, title: { type: string }, format: { type: string } } }
+        version: { type: object, properties: { lang: { type: string, enum: [fr, nl] }, shop: { type: [object, 'null'], description: '{id, name, address, phone, hours, holidayHours} ; null : version générale' } } }
+        charter: { type: object, properties: { logoUrl: { type: [string, 'null'] }, colors: { type: object } } }
+        qr: { type: [object, 'null'], properties: { url: { type: string }, host: { type: [string, 'null'] }, label: { type: string }, sub: { type: string } } }
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              pages: { type: array, items: { type: integer } }
+              items: { type: array, items: { type: object, properties: { id: { type: integer }, name: { type: string }, format: { type: [string, 'null'] }, priceCents: { type: [integer, 'null'] }, oldPriceCents: { type: [integer, 'null'] }, promo: { type: [object, 'null'] }, currency: { type: string }, description: { type: [string, 'null'], description: 'v1.30 — description du webshop dans la langue du bon (information_1 FR, information_2 NL) ; null : rien sous le nom.' } } } }
+              footer: { type: [string, 'null'] }
+              delay: { type: [object, 'null'], properties: { hours: { type: integer }, text: { type: string }, source: { type: string, enum: [catalogue, boutique] } } }
+        offers: { type: array, items: { type: object, properties: { id: { type: string }, type: { type: string }, name: { type: string }, badge: { type: string }, deal: { type: [string, 'null'] }, contents: { type: string }, period: { type: [string, 'null'] }, priceCents: { type: [integer, 'null'] }, oldPriceCents: { type: [integer, 'null'] }, currency: { type: string }, pages: { type: array, items: { type: integer } } } } }
+        counts: { type: object, properties: { products: { type: integer }, offers: { type: integer }, catalogueLeadHours: { type: [integer, 'null'], description: 'Le plus long délai du catalogue, en heures.' } } }
+        pages: { type: array, items: { type: integer } }
+        conditions: { type: object, properties: { configured: { type: boolean }, title: { type: string }, by: { type: [string, 'null'] }, lines: { type: array, items: { type: string } }, depositPct: { type: [integer, 'null'] }, pickup: { type: boolean }, delivery: { type: boolean }, updatedAt: { type: [string, 'null'] }, slots: { type: array, description: 'v1.26 — jours de retrait à cocher : {date, from, to, label, hours}', items: { type: object } } } }
+        labels: { type: object, additionalProperties: { type: string } }
+        warnings: { type: array, items: { type: object } }
+    EnvelopeOk:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data: {}
+        meta:
+          type: object
+          properties:
+            requestId: { type: string }
+            pagination:
+              type: object
+              properties: { page: { type: integer }, perPage: { type: integer }, total: { type: integer }, totalPages: { type: integer } }
+    EnvelopeError:
+      type: object
+      required: [success, error, meta]
+      properties:
+        success: { type: boolean, const: false }
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION_FAILED, AUTH_TOKEN_MISSING, AUTH_TOKEN_INVALID, PERM_ROLE_REQUIRED, RESOURCE_NOT_FOUND, DEPENDENCY_UNAVAILABLE, CATALOGUE_PRODUCT_NOT_SOLD, CATALOGUE_PAGES_NOT_EMPTY]
+            message: { type: string }
+            details: { type: array, items: { type: object, properties: { field: { type: string }, message: { type: string } } } }
+        meta: { type: object, properties: { requestId: { type: string } } }
+    Status: { type: string, enum: [brouillon, pret, imprime] }
+    PageCount: { type: integer, enum: [8, 10, 12, 14, 16], description: 'Pages du catalogue, toujours un nombre pair de 8 à 16 (« rajouter une page, c''est toujours par 2 »), dont 4 de la marque (1, 2, avant-dernière, dernière). Autre valeur : 422.' }
+    Layout: { type: string, enum: [vedette, grille, liste, mosaique, une_image, deux_images, pleine, presentation, presentation_liste], description: 'vedette : 1 + 4 produits ; grille : 2 × 3 ; liste : 12 avec prix ; mosaique : grandes vignettes 2 × 2 (4 produits) ; une_image : un produit en grand par page (v1.25) ; deux_images : deux produits en grand par page, la moitié libre à la photo d''ambiance (v1.25) ; pleine : un seul produit sur la page, et sa promotion (v1.8) ; presentation : la page d''une gamme (illustration, nom, texte), sans produit ; presentation_liste : la même avec les 8 premiers produits de la gamme et leurs prix.' }
+    Header: { type: string, enum: [titre, bandeau, grande], description: 'En-tête d''une page de produits et illustration de sa catégorie : titre (titre et petit pictogramme, le défaut) · bandeau (bandeau de la couleur principale, illustration en blanc) · grande (grande illustration en haut de page, puis le titre). Indépendant du gabarit.' }
+    Template: { type: string, enum: [A, B, C], description: 'Variante de gabarit. Pages de produits : A classique (fond papier, titre centré), B bandeau (bandeau de la couleur principale), C épuré (fond blanc, titre à gauche). Présentations : A illustration, B pleine couleur, C photo pleine.' }
+    DocFiller:
+      type: [object, 'null']
+      description: La place libre d'une page de produits, remplie (null sinon, ou quand la page est pleine).
+      properties:
+        kind: { type: string, enum: [photo, illustration] }
+        imageUrl: { type: [string, 'null'], description: Photo de la médiathèque (ou de la gamme quand elle n'a pas de dessin). }
+        drawing: { type: [string, 'null'], description: 'Dessin livré avec le module, chemin relatif (img/print/noel.png, img/croissant.png).' }
+        drawingUrl: { type: [string, 'null'], description: Le même, en adresse absolue. }
+    ProductRow:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: { type: integer, description: Identifiant du produit dans TFBuddy (webshop). }
+        'on': { type: boolean, default: true }
+    DocPresText: { type: object, properties: { text: { type: string }, font: { type: string }, size: { type: integer }, weight: { type: string }, color: { type: string }, align: { type: string } } }
+    PageRow:
+      type: object
+      additionalProperties: false
+      required: [layout]
+      properties:
+        layout: { $ref: '#/components/schemas/Layout' }
+        category: { type: [integer, 'null'], description: 'Catégorie du webshop ; null : « Notre sélection » (les suivants, toutes catégories). Ignorée (rangée null) pour une présentation.' }
+        product: { type: [integer, 'null'], minimum: 1, description: 'v1.8 — Seulement avec `layout: pleine` : le produit du webshop que la page montre seul, réservé à elle avec sa promotion ; absent = le premier de sa catégorie. Ailleurs : 422.' }
+        template: { $ref: '#/components/schemas/Template' }
+        gamme: { type: [integer, 'null'], description: 'Gamme du webshop (active) : obligatoire pour une présentation ; sur une page de produits, seulement les produits de cette gamme.' }
+        text: { type: string, maxLength: 400, description: 'Texte d''une présentation (ignoré ailleurs) ; vide = rien.' }
+        textNl: { type: string, maxLength: 400, description: 'Le même en néerlandais ; vide = le français, dit (NL_TEXT_MISSING).' }
+        filler: { type: [string, 'null'], enum: [photo, illustration, null], description: 'Place libre d''une page de produits pas pleine (ignorée sur une présentation).' }
+        fillerMediaId: { type: [integer, 'null'], description: 'Avec `filler: photo` : une image de la médiathèque, pas archivée ; pour une boutique, du réseau ou d''elle-même.' }
+        header: { $ref: '#/components/schemas/Header' }
+        script: { type: boolean, default: false, description: 'La catégorie en lettres manuscrites (police de la marque) ; autre valeur que booléen : 422. Rangé seulement quand vrai.' }
+        desc: { $ref: '#/components/schemas/DescSettings' }
+    DescSettings:
+      type: object
+      additionalProperties: false
+      description: "v1.30 — La description sous les photos d'une page de produits (ou d'une présentation avec liste ; ailleurs : 422). Chaque champ absent ou null = la valeur de la mise en page ; hors liste : 422 `pages[i].desc.<champ>`. Seuls les champs qui diffèrent sont rangés (dans cet ordre)."
+      properties:
+        on: { type: [boolean, 'null'], description: 'false : rien sous les photos de la page.' }
+        lines: { type: [integer, 'null'], enum: [0, 1, 2, 3, 5, null], description: 'Lignes au plus sous les vignettes (0 = tout le texte).' }
+        linesBig: { type: [integer, 'null'], enum: [0, 1, 2, 3, 5, null], description: 'Lignes au plus sous les grandes cases (vedette, 1 ou 2 images, pleine page).' }
+        size: { type: [number, 'null'], enum: [2.5, 2.7, 2.9, 3.2, 3.6, null], description: 'Taille du texte, en mm (échelle A5).' }
+        color: { type: [string, 'null'], enum: [gris, encre, rubis, or, vert, null] }
+        font: { type: [string, 'null'], enum: [light, book, null], description: 'Gotham Light ou Gotham Book.' }
+    DocDesc:
+      type: object
+      description: "v1.30 — Le réglage de la description tel qu'il s'imprime (celui de la page, sinon de sa mise en page)."
+      properties:
+        on: { type: boolean }
+        lines: { type: integer }
+        linesBig: { type: integer }
+        size: { type: number }
+        sizeBig: { type: number, description: 'La taille sous les grandes cases (même écart que la mise en page).' }
+        color: { type: string, enum: [gris, encre, rubis, or, vert] }
+        colorHex: { type: string }
+        font: { type: string, enum: [light, book] }
+    CatalogueCreate:
+      type: object
+      additionalProperties: false
+      required: [title, source]
+      properties:
+        title: { type: string, maxLength: 160 }
+        support: { $ref: '#/components/schemas/Support' }
+        brochureTemplate: { $ref: '#/components/schemas/BrochureTemplate' }
+        brochureTexts: { allOf: [{ $ref: '#/components/schemas/BrochureTexts' }], description: 'v1.19 — leaflet ou dépliant seulement.' }
+        fromBrochure: { $ref: '#/components/schemas/FromBrochure' }
+        source:
+          type: object
+          additionalProperties: false
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [gamme, campagne, choix] }
+            ref:
+              description: Campagne (Marketing) ; gamme(s) TFBuddy — un identifiant, ou une liste de 1 à 8 gammes dont les produits se cumulent.
+              oneOf: [{ type: integer }, { type: array, minItems: 1, maxItems: 8, items: { type: integer } }]
+        format: { type: string, enum: [A5, A4], default: A5, description: 'v1.18 — fixe pour un leaflet (A5) et un dépliant (A4) : un autre, 422 `format`.' }
+        pageCount: { allOf: [{ $ref: '#/components/schemas/PageCount' }], default: 8, description: 'v1.28 — Pris seulement avec `pageCountFixed: true` ; sinon vérifié puis calculé.' }
+        pageCountFixed: { type: boolean, default: false, description: 'v1.28 — « Fixer le nombre de pages » ; faux : calculé d''après les catégories cochées.' }
+        langs: { type: array, items: { type: string, enum: [fr, nl] }, default: [fr] }
+        shopIds: { type: array, items: { type: integer }, description: 'Une version par boutique (mar_shop.id).' }
+        products: { type: array, maxItems: 400, items: { $ref: '#/components/schemas/ProductRow' } }
+        pages: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/PageRow' }, description: 'Pages intérieures, pageCount − 4 au plus.' }
+        offers: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/OfferRow' } }
+        showAvailability: { type: boolean, description: 'La disponibilité (période, délai de commande) en pied de page (`availabilityFooter`) ; vrai par défaut.' }
+    CatalogueUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        title: { type: string, maxLength: 160 }
+        format: { type: string, enum: [A5, A4] }
+        pageCount: { allOf: [{ $ref: '#/components/schemas/PageCount' }], description: 'v1.28 — Pris seulement au nombre fixé (`pageCountFixed`).' }
+        pageCountFixed: { type: boolean, description: 'v1.28 — true : fixe le nombre à `pageCount` (sinon l''actuel) ; false : le rend au calcul et recompte aussitôt.' }
+        langs: { type: array, items: { type: string, enum: [fr, nl] } }
+        shopIds: { type: array, items: { type: integer } }
+        products: { type: array, items: { $ref: '#/components/schemas/ProductRow' } }
+        pages: { type: array, items: { $ref: '#/components/schemas/PageRow' } }
+        status: { $ref: '#/components/schemas/Status' }
+        printQty: { type: [integer, 'null'], minimum: 1 }
+        offers: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/OfferRow' } }
+        showAvailability: { type: boolean, description: 'La disponibilité (période, délai de commande) en pied de page (`availabilityFooter`) ; vrai par défaut.' }
+        brochureTemplate: { allOf: [{ $ref: '#/components/schemas/BrochureTemplate' }], description: 'v1.18 — leaflet ou dépliant seulement (un catalogue : 422 « champ inconnu »).' }
+        brochureTexts: { allOf: [{ $ref: '#/components/schemas/BrochureTexts' }], description: 'v1.18 — leaflet ou dépliant seulement ; une langue envoyée remplace la sienne, l''autre reste.' }
+        gammeBlocks: { type: [array, 'null'], maxItems: 8, uniqueItems: true, items: { type: integer }, description: 'v1.23 — Les blocs, gammes du webshop dans l''ordre du catalogue ; null : retour aux pages libres (les pages restent). Trop de pages : 422 CATALOGUE_PAGES_OVERFLOW.' }
+        gammesOk: { type: array, items: { type: integer }, description: 'v1.23 — Les gammes validées dans l''assistant, parmi `gammeBlocks` (sinon 422).' }
+        presentations: { type: object, additionalProperties: { oneOf: [{ $ref: '#/components/schemas/Presentation' }, { type: 'null' }] }, description: 'v1.23 — Par identifiant de gamme : la présentation propre au catalogue (images que le catalogue peut prendre) ; null = retirée ; une clé absente reste.' }
+    GammeColor: { type: string, enum: ['#8D1D2C', '#78554B', '#B0792A', '#3F7A52', '#222222', '#7A736A', '#F2C9A0', '#EAE4DC'], description: 'v1.23 — La palette des gammes (sapin, brique, or, rubis, ardoise, Pop-Up, prune, olive, gris).' }
+    PresentationText:
+      type: object
+      additionalProperties: false
+      description: 'v1.23 — Un texte d''une présentation ; un champ absent prend son défaut. Titre et accroche : 80 caractères ; texte : 400.'
+      properties:
+        fr: { type: string }
+        nl: { type: string, description: 'Vide : le français, dit (NL_TEXT_MISSING).' }
+        font: { type: string, enum: [vank, gotham, playwrite] }
+        size: { type: integer, description: 'Points. Titre : 24, 28, 32, 36, 40, 48, 56 ; accroche : 10 à 20 (par 2) ; texte : 8 à 12.' }
+        weight: { type: string, enum: [light, regular, medium, bold] }
+        color: { type: string, enum: [gamme, rubis, or, encre, creme, blanc], description: 'gamme : la couleur de la gamme.' }
+        align: { type: string, enum: [left, center, right] }
+    Presentation:
+      type: object
+      additionalProperties: false
+      description: |
+        v1.23 — Une page de présentation de gamme (modèle ou celle d'un catalogue), relue dans cet ordre de clés. Défauts :
+        une grande photo ; titre Vank 40 pt à la couleur de la gamme ; accroche manuscrite 12 pt ; texte Gotham 9 pt ; fond
+        papier. En lecture, chaque photo et le fond portent aussi `image {url, width, height}` (null : image retirée, ou
+        l'illustration de la gamme). v1.24 : `position`, `textPlace`, `ink` après `background`.
+      properties:
+        layout: { type: string, enum: [une, deux, mosaique, pleine], description: '1 grande · 2 images · 3 en mosaïque ; pleine : la pleine page d''avant (une photo, texte sur un bandeau), gardée pour les designs anciens — v1.24 : préférer `position: pleine`.' }
+        photos:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              mediaId: { type: [integer, 'null'], description: 'Exigée avec source media ; null avec source illustration.' }
+              x: { type: integer, minimum: 0, maximum: 100, default: 50, description: 'Position horizontale du cadrage, en %.' }
+              y: { type: integer, minimum: 0, maximum: 100, default: 50 }
+              zoom: { type: integer, minimum: 100, maximum: 300, default: 100, description: 'Agrandissement, en %.' }
+              source: { type: string, enum: [media, illustration], default: media, description: 'v1.24 — une image de la médiathèque, ou l''illustration (dessin de saison) de la gamme.' }
+        title: { $ref: '#/components/schemas/PresentationText' }
+        kicker: { $ref: '#/components/schemas/PresentationText' }
+        text: { $ref: '#/components/schemas/PresentationText' }
+        background:
+          type: object
+          additionalProperties: false
+          properties:
+            kind: { type: string, enum: [color, photo, illustration], description: 'v1.24 — illustration : le dessin de saison de la gamme pleine page.' }
+            color: { type: string, enum: [papier, gamme-pale, gamme, creme, abricot, blanc] }
+            mediaId: { type: [integer, 'null'], description: 'Exigée avec kind photo.' }
+            veil: { type: integer, minimum: 0, maximum: 80, default: 40, description: 'Le voile sur la photo (ou l''illustration), et sur les images en position pleine, en %.' }
+        position: { type: string, enum: [haut, bas, gauche, droite, pleine], default: haut, description: 'v1.24 — La place des images par rapport au texte ; pleine : les images couvrent la page, le texte par-dessus sous le voile.' }
+        textPlace: { type: string, enum: [haut, centre, bas], default: bas, description: 'v1.24 — Où se place le texte sur une image pleine page.' }
+        ink: { type: string, enum: [gamme, encre], default: gamme, description: 'v1.24 — La couleur du trait de l''illustration de la gamme.' }
+    CatalogueGamme:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string, description: 'Le nom au webshop.' }
+        title: { type: string, description: 'Le nom court (sans emoji ni « Gamme »).' }
+        color: { $ref: '#/components/schemas/GammeColor' }
+        colorSet: { type: boolean }
+        presentation: { oneOf: [{ $ref: '#/components/schemas/Presentation' }, { type: 'null' }] }
+    FromBrochure:
+      type: object
+      additionalProperties: false
+      required: [campaignId, format]
+      description: 'v1.19 — La brochure du générateur d''avant qu''un leaflet ou un dépliant reprend.'
+      properties:
+        campaignId: { type: integer, minimum: 1 }
+        format: { type: string, enum: [leaflet-a5, depliant-a4] }
+    CatalogueBrochure:
+      type: object
+      properties:
+        campaignId: { type: integer }
+        campaignName: { type: string }
+        format: { type: string, enum: [leaflet-a5, depliant-a4] }
+        support: { type: [string, 'null'], enum: [leaflet, depliant, null] }
+        template: { type: [string, 'null'] }
+        productCount: { type: integer, description: Produits cochés dans la brochure. }
+        updatedAt: { type: string, format: date-time }
+        catalogueId: { type: [integer, 'null'], description: 'Le leaflet ou le dépliant repris ; null : pas encore.' }
+    Support: { type: string, enum: [catalogue, leaflet, depliant], default: catalogue, description: 'v1.18 — L''imprimé : un catalogue (8 à 16 pages), un leaflet A5 recto-verso, un dépliant A4 trois volets. Fixé à la création.' }
+    BrochureTemplate: { type: string, enum: [papier, fetes, epure, ruby, abricot, noir, duo, carte], default: papier, description: 'v1.18 — Le modèle d''impression d''un leaflet ou d''un dépliant (ceux des brochures).' }
+    BrochureTexts:
+      type: object
+      additionalProperties: false
+      description: 'v1.18 — Les textes récrits d''un leaflet ou d''un dépliant, par langue. Vide : rien n''est imprimé ; absent : le texte du document (couverture, dernière page, disponibilité), sinon celui du modèle.'
+      properties:
+        fr: { $ref: '#/components/schemas/BrochureTextSet' }
+        nl: { $ref: '#/components/schemas/BrochureTextSet' }
+    BrochureTextSet:
+      type: object
+      additionalProperties: false
+      properties:
+        eyebrow: { type: string, maxLength: 400 }
+        title: { type: string, maxLength: 400 }
+        phrase: { type: string, maxLength: 400 }
+        cta: { type: string, maxLength: 400 }
+        ctaSub: { type: string, maxLength: 400 }
+        innerTitle: { type: string, maxLength: 400 }
+        innerSub: { type: string, maxLength: 400 }
+        flapTitle: { type: string, maxLength: 400 }
+        flapText: { type: string, maxLength: 400 }
+        conditions: { type: string, maxLength: 400 }
+    ShopCatalogueCreate:
+      type: object
+      additionalProperties: false
+      required: [title, source]
+      properties:
+        title: { type: string, maxLength: 160 }
+        source:
+          type: object
+          additionalProperties: false
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [gamme, choix] }
+            ref:
+              description: Gamme(s) — un identifiant, ou une liste de 1 à 8 gammes.
+              oneOf: [{ type: integer }, { type: array, minItems: 1, maxItems: 8, items: { type: integer } }]
+        format: { type: string, enum: [A5, A4] }
+        pageCount: { $ref: '#/components/schemas/PageCount' }
+        langs: { type: array, items: { type: string, enum: [fr, nl] } }
+        products: { type: array, items: { $ref: '#/components/schemas/ProductRow' } }
+        pages: { type: array, items: { $ref: '#/components/schemas/PageRow' } }
+        offers: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/OfferRow' } }
+        showAvailability: { type: boolean, description: 'La disponibilité (période, délai de commande) en pied de page (`availabilityFooter`) ; vrai par défaut.' }
+    ShopCatalogueUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        title: { type: string, maxLength: 160 }
+        format: { type: string, enum: [A5, A4] }
+        pageCount: { $ref: '#/components/schemas/PageCount' }
+        langs: { type: array, items: { type: string, enum: [fr, nl] } }
+        products: { type: array, items: { $ref: '#/components/schemas/ProductRow' } }
+        pages: { type: array, items: { $ref: '#/components/schemas/PageRow' } }
+        status: { $ref: '#/components/schemas/Status' }
+        printQty: { type: [integer, 'null'] }
+        offers: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/OfferRow' } }
+        showAvailability: { type: boolean, description: 'La disponibilité (période, délai de commande) en pied de page (`availabilityFooter`) ; vrai par défaut.' }
+    Catalogue:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        owner: { type: string, enum: [marque, boutique] }
+        shop: { type: [object, 'null'], properties: { id: { type: integer }, erpShopId: { type: [integer, 'null'] }, name: { type: string } } }
+        source: { type: object, properties: { kind: { type: string }, ref: { type: [string, 'null'], description: Première gamme (compatibilité) }, refs: { type: array, items: { type: string }, description: Toutes les gammes du catalogue }, label: { type: [string, 'null'] } } }
+        format: { type: string, enum: [A5, A4] }
+        support: { $ref: '#/components/schemas/Support' }
+        brochureTemplate: { type: [string, 'null'], description: 'v1.18 — Le modèle d''un leaflet ou d''un dépliant ; null pour un catalogue.' }
+        brochureTexts: { oneOf: [{ $ref: '#/components/schemas/BrochureTexts' }, { type: 'null' }], description: 'v1.18 — null pour un catalogue.' }
+        fromBrochure: { oneOf: [{ $ref: '#/components/schemas/FromBrochure' }, { type: 'null' }], description: 'v1.19 — la brochure reprise ; null sinon.' }
+        status: { $ref: '#/components/schemas/Status' }
+        printQty: { type: [integer, 'null'] }
+        langs: { type: array, items: { type: string } }
+        shopIds: { type: array, items: { type: integer } }
+        products: { type: array, items: { $ref: '#/components/schemas/ProductRow' } }
+        pages: { type: array, items: { $ref: '#/components/schemas/PageRow' }, description: 'Les pageCount − 4 pages intérieures (un catalogue d’avant les formats est complété de pages vides).' }
+        productCount: { type: integer }
+        offers: { type: array, items: { $ref: '#/components/schemas/OfferRow' }, description: 'Choix explicites ; une offre absente est cochée si elle touche un produit coché.' }
+        showAvailability: { type: boolean }
+        pageCount: { $ref: '#/components/schemas/PageCount' }
+        innerPageCount: { type: integer, enum: [4, 6, 8, 10, 12], description: 'pageCount − 4.' }
+        pageCountFixed: { type: boolean, description: 'v1.28 — false : `pageCount` calculé d''après les catégories cochées ; true : fixé à la main.' }
+        brandPagesOwn: { type: array, items: { type: string, enum: [cover, page2, penultimate, back] }, description: 'v1.10 — Les pages de la marque que ce catalogue a à lui ; les autres suivent la charte publiée.' }
+        gammeBlocks: { type: [array, 'null'], items: { type: integer }, description: 'v1.23 — Les blocs dans leur ordre ; null : pages libres.' }
+        gammesOk: { type: array, items: { type: integer }, description: 'v1.23 — Les gammes validées dans l''assistant.' }
+        presentations: { type: object, additionalProperties: { $ref: '#/components/schemas/Presentation' }, description: 'v1.23 — Par identifiant de gamme, la présentation propre au catalogue.' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Category: { type: object, properties: { id: { type: integer }, name: { type: string }, nameNl: { type: string } } }
+    Gamme: { type: object, properties: { id: { type: integer }, name: { type: string }, image: { type: [string, 'null'] }, from: { type: [string, 'null'] }, to: { type: [string, 'null'] } } }
+    ShopRead: { type: object, properties: { id: { type: integer }, erpShopId: { type: [integer, 'null'] }, name: { type: string }, products: { type: integer }, error: { type: [string, 'null'] }, readAt: { type: [string, 'null'] } } }
+    WebshopProducts:
+      type: object
+      properties:
+        products:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              nameNl: { type: string }
+              imageUrl: { type: [string, 'null'] }
+              categoryId: { type: [integer, 'null'] }
+              gammes: { type: array, items: { type: integer } }
+              prices: { type: array, items: { type: object, properties: { shopId: { type: integer }, webPriceCents: { type: [integer, 'null'] }, shopPriceCents: { type: [integer, 'null'] } } } }
+              priceCents: { type: [integer, 'null'], description: Prix du webshop le plus répandu parmi les boutiques. }
+              priceDiffers: { type: array, items: { type: integer }, description: Boutiques qui ont un autre prix. }
+              description:
+                type: object
+                description: 'v1.31 — La description sous la photo, courte et longue, en FR et en NL (null : rien à imprimer).'
+                properties:
+                  fr: { type: object, properties: { short: { type: [string, 'null'] }, long: { type: [string, 'null'] } } }
+                  nl: { type: object, properties: { short: { type: [string, 'null'] }, long: { type: [string, 'null'] } } }
+              availability: { $ref: '#/components/schemas/Availability' }
+        categories: { type: array, items: { $ref: '#/components/schemas/Category' } }
+        offWebshopCategories:
+          type: array
+          description: 'v1.21 — familles du catalogue du Marketing dont aucun produit n''est sur le webshop de ces boutiques (montrées, pas ajoutables : ni prix ni photo).'
+          items: { type: object, additionalProperties: false, required: [name, nameNl, products], properties: { name: { type: string }, nameNl: { type: string }, products: { type: integer, minimum: 1 } } }
+        gammes: { type: array, items: { $ref: '#/components/schemas/Gamme' } }
+        shops: { type: array, items: { $ref: '#/components/schemas/ShopRead' } }
+        offers: { type: array, items: { $ref: '#/components/schemas/Offer' }, description: 'Promotions actives de TFBuddy qui valent pour le réseau ou l''une des boutiques, pas finies, et touchent un produit ou une catégorie lus.' }
+        offersError: { type: [string, 'null'], description: 'TFBuddy illisible pour les promotions (ou une famille) : la raison.' }
+        gammesError: { type: [string, 'null'], description: 'v1.28 — TFBuddy illisible pour les gammes : la raison (gammes reprises du catalogue du Marketing, dit).' }
+    OfferRow:
+      type: object
+      additionalProperties: false
+      required: [type, id, on]
+      properties:
+        type: { type: string, enum: [bundle, buyXGetY, quantity, scheduledDiscount] }
+        id: { type: integer, minimum: 1, description: Identifiant de la promotion dans TFBuddy (inconnu pour ce catalogue = 422). }
+        on: { type: boolean }
+        mediaId: { type: [integer, 'null'], description: 'Une image de la médiathèque (pas archivée ; pour une boutique, du réseau ou d''elle-même ; sinon 422 `offers[i].mediaId`) à la place des photos des produits dans la vignette ; null : les photos. Toujours rendu, dans l''ordre type, id, on, mediaId.' }
+    Availability:
+      type: object
+      description: Ce que TFBuddy dit de la disponibilité d'un produit ; rien d'inventé.
+      properties:
+        periods: { type: array, items: { type: object, properties: { id: { type: integer }, from: { type: [string, 'null'], description: JJ/MM }, to: { type: [string, 'null'] } } } }
+        leadHours: { type: [integer, 'null'], description: 'Délai de préparation (preparation_lead_time_hours de l''ERP) ; 0 = null.' }
+    Offer:
+      type: object
+      properties:
+        kind: { const: offer }
+        id: { type: string, description: '« bundle-12 ».' }
+        type: { type: string, enum: [bundle, buyXGetY, quantity, scheduledDiscount] }
+        erpId: { type: integer }
+        name: { type: string }
+        badge: { type: string, description: '« Bundle », « 2+1 », « 3 pour 2 », « −20 % ».' }
+        deal: { type: [string, 'null'], description: '« le 3e offert ».' }
+        period: { type: [string, 'null'], description: '« du 1/12 au 6/12 · le week-end · 8h–12h ».' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        shopScope: { type: string, enum: [all, selected] }
+        categoryId: { type: [integer, 'null'], description: Catégorie de la page où la vignette se range (celle de son premier produit). }
+        productIds: { type: array, items: { type: integer } }
+        categoryIds: { type: array, items: { type: integer } }
+        priceCents: { type: [integer, 'null'], description: "Prix de l'offre quand on le connaît (bundle : bundle_price ; X achetés = Y sur un produit : prix des X)." }
+        oldPriceCents: { type: [integer, 'null'], description: 'Somme des produits du bundle, ou prix des X + Y ; null sinon.' }
+        currency: { const: EUR }
+        products: { type: array, maxItems: 4, items: { type: object, properties: { id: { type: integer }, name: { type: string }, imageUrl: { type: [string, 'null'] }, quantity: { type: [number, 'null'] } } } }
+        moreProducts: { type: integer }
+    DocProduct:
+      type: object
+      properties:
+        kind: { const: product }
+        id: { type: integer }
+        name: { type: string }
+        imageUrl: { type: [string, 'null'] }
+        priceCents: { type: [integer, 'null'], description: Prix imprimé (après une remise programmée cochée). }
+        oldPriceCents: { type: [integer, 'null'], description: Prix barré (avant la remise programmée). }
+        promo: { type: [object, 'null'], properties: { label: { type: string }, period: { type: [string, 'null'] } } }
+        availability: { type: [string, 'null'], description: '« du 1/12 au 6/12 · sur commande 48 h » (NL : « van 1/12 tot 6/12 · op bestelling 48 u ») ; null : rien de connu, ou showAvailability éteint.' }
+        currency: { type: string, const: EUR }
+        weightGrams: { type: [integer, 'null'], description: "v1.7 — Poids d'une pièce (single_weight de l'ERP, sinon celui du nom « 400 g ») ; null : pas saisi (alerte PRODUCT_NO_WEIGHT)." }
+        allergens: { type: array, items: { $ref: '#/components/schemas/Allergen' }, description: "v1.7 — Les allergènes de la recette (grouped_allergens de l'ERP), dans l'ordre de l'annexe II du règlement UE 1169/2011 ; les traces ne sont pas reprises." }
+        description: { type: [string, 'null'], description: "v1.31 — La description sous la photo, dans la langue de la version (information_1 en FR, information_2 en NL, sinon les ingrédients du webshop de la langue, nettoyés) : la longue dans une grande case, la courte ailleurs ; null : rien à imprimer, ou éteinte sur la page." }
+        descriptionLong: { type: [string, 'null'], description: "v1.31 — La description longue de la langue de la version, même quand la page l'éteint : celle du bon de commande ; null : aucune." }
+    Allergen:
+      type: string
+      enum: [gluten, crustaces, oeufs, poisson, arachides, soja, lait, fruits_coque, celeri, moutarde, sesame, sulfites, lupin, mollusques]
+    DocOffer:
+      description: La vignette d'une promotion, une case d'une page de produits.
+      allOf:
+        - { $ref: '#/components/schemas/Offer' }
+        - { type: object, properties: { imageUrl: { type: [string, 'null'], description: 'L''image choisie dans la médiathèque (`mediaId`) ; null : les photos des produits (sans photo : le dessin de la famille). Disparue : alerte OFFER_MEDIA_MISSING.' } } }
+    Document:
+      type: object
+      properties:
+        catalogue: { type: object, properties: { id: { type: integer }, title: { type: string }, format: { type: string }, owner: { type: string }, pageCount: { $ref: '#/components/schemas/PageCount' } } }
+        version:
+          type: object
+          properties:
+            lang: { type: string, enum: [fr, nl] }
+            shop: { $ref: '#/components/schemas/DocShop' }
+        charter:
+          type: object
+          properties:
+            logoUrl: { type: [string, 'null'], description: 'null : le logo de la marque fourni avec la page.' }
+            colors: { $ref: '#/components/schemas/Colors' }
+        pages:
+          type: array
+          items:
+            oneOf:
+              - type: object
+                description: Couverture (charte, verrouillée).
+                properties: { kind: { const: cover }, locked: { const: true }, title: { type: string }, subtitle: { type: string }, eyebrow: { type: [string, 'null'] }, imageUrl: { type: [string, 'null'] }, titleFont: { $ref: '#/components/schemas/CoverFont' }, titleColor: { type: [string, 'null'], description: 'v1.9 — #RRGGBB ; null : celle du gabarit.' }, subtitleFont: { $ref: '#/components/schemas/CoverFont' }, subtitleColor: { type: [string, 'null'] } }
+              - type: object
+                description: Page 2 (`slot` page2) ou avant-dernière page (`slot` penultimate) — charte, verrouillées.
+                properties: { kind: { const: brand }, locked: { const: true }, slot: { type: string, enum: [page2, penultimate] }, title: { type: string }, text: { type: string, description: Paragraphes séparés par une ligne vide ; lignes par un saut de ligne. }, imageUrl: { type: [string, 'null'] }, allergens: { type: array, items: { $ref: '#/components/schemas/Allergen' }, description: "v1.7 — avant-dernière page : les allergènes des produits du catalogue, dont elle imprime la légende." } }
+              - type: object
+                description: Page intérieure (une page sans produit a `products` vide).
+                properties:
+                  kind: { const: products }
+                  locked: { const: false }
+                  layout: { $ref: '#/components/schemas/Layout' }
+                  template: { $ref: '#/components/schemas/Template' }
+                  header: { $ref: '#/components/schemas/Header' }
+                  script: { type: boolean, description: 'La catégorie (sous-titre) en lettres manuscrites.' }
+                  gammeTitle: { type: [string, 'null'], description: 'La gamme de la page (sinon celle du catalogue que portent le plus de ses produits) : son nom, en tête de page ; null sans gamme (la catégorie seule).' }
+                  gammeImageUrl: { type: [string, 'null'], description: 'La photo de cette gamme (charte, sinon webshop), quand elle n''a pas de dessin.' }
+                  familyDrawingUrl: { type: [string, 'null'], description: 'Le dessin de la famille du titre (vignettes sans photo).' }
+                  category: { type: [integer, 'null'] }
+                  gamme: { type: [integer, 'null'] }
+                  title: { type: string, description: 'La catégorie, sinon le nom de la gamme, sinon « Notre sélection ».' }
+                  drawing: { type: [string, 'null'], description: "Illustration de l'en-tête : le dessin de la famille de la catégorie (img/…), sinon celui de la gamme de la page ou du catalogue (img/print/…), sinon null." }
+                  drawingUrl: { type: [string, 'null'] }
+                  room: { type: integer, description: Places libres (capacité − produits). }
+                  fillable: { type: boolean, description: 'Une rangée entière au moins est libre : la place libre peut être remplie.' }
+                  filler: { $ref: '#/components/schemas/DocFiller' }
+                  products: { type: array, items: { oneOf: [{ $ref: '#/components/schemas/DocProduct' }, { $ref: '#/components/schemas/DocOffer' }] }, description: 'Produits et vignettes de promotions (une vignette compte dans la capacité du gabarit).' }
+                  desc: { $ref: '#/components/schemas/DocDesc' }
+                  availabilityFooter: { type: [string, 'null'], description: 'La disponibilité des produits de la page en une ligne de pied de page (« Disponible du 1/12 au 31/12 · sur commande 48 h », puis les produits qui diffèrent, ou « certains produits : voir en boutique ») ; null sans donnée ou `showAvailability` faux. Les vignettes de promotions gardent leur période.' }
+              - type: object
+                description: Page de présentation d'une gamme (illustration — photo de sa couverture dans la charte, sinon du webshop, sinon son dessin de saison, sinon un cadre sobre —, nom, texte, et au choix ses premiers produits).
+                properties:
+                  kind: { const: presentation }
+                  locked: { const: false }
+                  layout: { type: string, enum: [presentation, presentation_liste] }
+                  template: { $ref: '#/components/schemas/Template' }
+                  gamme: { type: integer }
+                  title: { type: string }
+                  text: { type: string }
+                  imageUrl: { type: [string, 'null'] }
+                  drawing: { type: [string, 'null'] }
+                  drawingUrl: { type: [string, 'null'] }
+                  design:
+                    type: [object, 'null']
+                    description: 'v1.23 — La présentation gamme par gamme telle qu''elle s''imprime ; null : celle d''avant (gabarit).'
+                    properties:
+                      layout: { type: string, enum: [une, deux, mosaique, pleine] }
+                      photos: { type: array, items: { type: object, properties: { url: { type: [string, 'null'] }, x: { type: integer }, y: { type: integer }, zoom: { type: integer }, kind: { type: string, enum: [photo, illustration], description: 'v1.24 — illustration : le dessin de la gamme (url), un trait peint à `ink`.' } } } }
+                      title: { $ref: '#/components/schemas/DocPresText' }
+                      kicker: { $ref: '#/components/schemas/DocPresText' }
+                      text: { $ref: '#/components/schemas/DocPresText' }
+                      background: { type: object, properties: { color: { type: string }, imageUrl: { type: [string, 'null'] }, veil: { type: integer }, kind: { type: string, enum: [color, photo, illustration], description: 'v1.24' } } }
+                      gammeColor: { type: string }
+                      position: { type: string, enum: [haut, bas, gauche, droite, pleine], description: 'v1.24 — ignorée quand layout vaut pleine (la pleine page d''avant).' }
+                      textPlace: { type: string, enum: [haut, centre, bas], description: 'v1.24' }
+                      ink: { type: string, description: 'v1.24 — #RRGGBB, le trait de l''illustration.' }
+                      drawing: { type: [string, 'null'], description: 'v1.24 — le dessin de la gamme (img/print/…).' }
+                      drawingUrl: { type: [string, 'null'], description: 'v1.24 — son adresse absolue.' }
+                  products: { type: array, items: { $ref: '#/components/schemas/DocProduct' } }
+                  desc: { oneOf: [{ $ref: '#/components/schemas/DocDesc' }, { type: 'null' }], description: 'v1.30 — Avec sa liste : la description sous le nom ; null sans liste.' }
+                  availabilityFooter: { type: [string, 'null'], description: 'La disponibilité des produits de la page en une ligne de pied de page (« Disponible du 1/12 au 31/12 · sur commande 48 h », puis les produits qui diffèrent, ou « certains produits : voir en boutique ») ; null sans donnée ou `showAvailability` faux. Les vignettes de promotions gardent leur période.' }
+              - type: object
+                description: Dernière page (charte, verrouillée).
+                properties: { kind: { const: back }, locked: { const: true }, title: { type: string }, text: { type: string }, qrUrl: { type: [string, 'null'] }, host: { type: [string, 'null'] }, qrTarget: { type: string, enum: [webshop, business], description: 'v1.17' }, qrLabel: { type: [string, 'null'], description: 'v1.17 — le libellé saisi ; null : celui du gabarit.' }, shop: { $ref: '#/components/schemas/DocShop' } }
+        warnings:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string, enum: [WEBSHOP_UNREADABLE, PRICE_DIFFERS, PRODUCT_NO_PRICE, PRODUCT_NOT_SOLD, PRODUCTS_OVERFLOW, PAGES_EMPTY, PAGES_OVER_FORMAT, NL_TEXT_MISSING, SHOP_ADDRESS_MISSING, WEBSHOP_URL_UNKNOWN, GAMME_UNKNOWN, GAMME_NO_ILLUSTRATION, FILLER_MEDIA_MISSING, FILLER_NO_ILLUSTRATION, PROMOTIONS_UNREADABLE, GAMMES_UNREADABLE] }
+              message: { type: string }
+    DocShop:
+      type: [object, 'null']
+      properties: { id: { type: integer }, erpShopId: { type: [integer, 'null'] }, name: { type: string }, address: { type: string }, hours: { type: string }, phone: { type: string }, email: { type: string, description: 'v1.9 — fiche publique de l''ERP ; vide : rien.' }, phone2: { type: string, description: 'v1.9 — saisi dans la charte ; vide : rien.' }, holidayHours: { type: string, description: 'v1.13 — les horaires des fêtes saisis pour la boutique, dans la langue de la version ; vide : rien.' }, photoUrl: { type: [string, 'null'], description: 'v1.14 — la photo du magasin (gabarit C).' }, mapsUrl: { type: [string, 'null'], description: 'v1.14 — le lien Google Maps (second QR du gabarit C).' }, deliveryHours: { type: string, description: 'v1.17 — la livraison au bureau, dans la langue de la version ; vide : rien.' } }
+    Colors:
+      type: object
+      properties: { primary: { type: string }, secondary: { type: string }, accent: { type: string }, ink: { type: string }, rule: { type: string, description: 'v1.17 — les filets et les tirets des listes ; défaut #F2C9A0 (abricot).' } }
+    Cover:
+      type: object
+      additionalProperties: false
+      required: [titleFr]
+      properties:
+        gamme: { type: [integer, 'null'], description: 'Gamme du webshop ; null : couverture générique.' }
+        titleFr: { type: string, maxLength: 240 }
+        titleNl: { type: string, maxLength: 240 }
+        subtitleFr: { type: string, maxLength: 240 }
+        subtitleNl: { type: string, maxLength: 240 }
+        mediaId: { type: [integer, 'null'], description: Visuel de la médiathèque. }
+        titleFont: { $ref: '#/components/schemas/CoverFont' }
+        titleColor: { $ref: '#/components/schemas/CoverColor' }
+        subtitleFont: { $ref: '#/components/schemas/CoverFont' }
+        subtitleColor: { $ref: '#/components/schemas/CoverColor' }
+        showShop: { type: boolean, default: true, description: 'v1.11 — Le nom de la boutique sous le titre, dans la version d’une boutique.' }
+        kickerFr: { type: string, maxLength: 240, description: 'v1.12 — Le texte au-dessus du titre ; vide : « La gamme » (couverture d’une gamme).' }
+        kickerNl: { type: string, maxLength: 240 }
+        look: { $ref: '#/components/schemas/Look' }
+    Look:
+      type: object
+      description: 'v1.12 — Chaque élément de la page : {show, font, color}. Éléments permis selon la page (voir la description de l’API).'
+      additionalProperties:
+        type: object
+        additionalProperties: false
+        properties:
+          show: { type: boolean, default: true }
+          font: { $ref: '#/components/schemas/CoverFont' }
+          color: { $ref: '#/components/schemas/CoverColor' }
+    CoverFont: { type: [string, 'null'], enum: [vank, gotham, playwrite, null], description: 'v1.9 — Police de la marque (Vank titres, Gotham texte, Playwrite DEVA manuscrite) ; null : celle du gabarit.' }
+    CoverColor: { type: [string, 'null'], enum: [rubis, abricot, or, creme, encre, blanc, null], description: 'v1.9 — Couleur de la marque par son nom (rubis #8D1D2C, abricot #F2C9A0, or #B0792A, creme #F5EFE4, encre #241C1A, blanc #FFFFFF) ; null : celle du gabarit.' }
+    CharterWrite:
+      type: object
+      additionalProperties: false
+      properties:
+        logoMediaId: { type: [integer, 'null'] }
+        colors: { $ref: '#/components/schemas/Colors' }
+        covers: { type: array, items: { $ref: '#/components/schemas/Cover' } }
+        back:
+          type: object
+          additionalProperties: false
+          properties: { titleFr: { type: string }, titleNl: { type: string }, textFr: { type: string }, textNl: { type: string } }
+        page2: { $ref: '#/components/schemas/BrandPage' }
+        penultimate: { $ref: '#/components/schemas/BrandPage' }
+    OwnCover:
+      description: 'v1.10 — Une couverture propre à un catalogue : comme `Cover`, sans `gamme`.'
+      type: object
+      additionalProperties: false
+      required: [titleFr]
+      properties:
+        titleFr: { type: string, maxLength: 240 }
+        titleNl: { type: string, maxLength: 240 }
+        subtitleFr: { type: string, maxLength: 240 }
+        subtitleNl: { type: string, maxLength: 240 }
+        mediaId: { type: [integer, 'null'] }
+        template: { type: string, enum: [A, B, C] }
+        visual: { type: [string, 'null'], enum: [illustration, media, none, null] }
+        illustration: { type: [string, 'null'] }
+        titleFont: { $ref: '#/components/schemas/CoverFont' }
+        titleColor: { $ref: '#/components/schemas/CoverColor' }
+        subtitleFont: { $ref: '#/components/schemas/CoverFont' }
+        subtitleColor: { $ref: '#/components/schemas/CoverColor' }
+        showShop: { type: boolean, default: true, description: 'v1.11 — Le nom de la boutique sous le titre, dans la version d’une boutique.' }
+        kickerFr: { type: string, maxLength: 240 }
+        kickerNl: { type: string, maxLength: 240 }
+        look: { $ref: '#/components/schemas/Look' }
+    OwnBack:
+      type: object
+      additionalProperties: false
+      properties: { titleFr: { type: string }, titleNl: { type: string }, textFr: { type: string, maxLength: 600 }, textNl: { type: string, maxLength: 600 }, template: { type: string, enum: [A, B, C], description: 'A QR et boutique · B boutique en avant · C le magasin (v1.14).' }, qrTarget: { type: string, enum: [webshop, business], default: webshop, description: 'v1.17 — le webshop, ou la page de commande entreprise de la boutique.' }, qrLabelFr: { type: string, maxLength: 40, description: 'v1.17 — « » : celui du gabarit.' }, qrLabelNl: { type: string, maxLength: 40, description: 'v1.17 — « » : le français, sinon celui du gabarit.' }, look: { $ref: '#/components/schemas/Look' } }
+    BrandPagesWrite:
+      description: 'v1.10 — Chaque page : entière, ou null (absente) pour suivre la charte publiée.'
+      type: object
+      additionalProperties: false
+      properties:
+        cover: { oneOf: [{ $ref: '#/components/schemas/OwnCover' }, { type: 'null' }] }
+        page2: { oneOf: [{ $ref: '#/components/schemas/BrandPage' }, { type: 'null' }] }
+        penultimate: { oneOf: [{ $ref: '#/components/schemas/BrandPage' }, { type: 'null' }] }
+        back: { oneOf: [{ $ref: '#/components/schemas/OwnBack' }, { type: 'null' }] }
+    BrandPages:
+      type: object
+      properties:
+        common:
+          type: object
+          description: Les pages de la charte publiée que le catalogue lit (images résolues en `imageUrl`).
+          properties:
+            cover: { $ref: '#/components/schemas/OwnCover' }
+            page2: { $ref: '#/components/schemas/BrandPage' }
+            penultimate: { $ref: '#/components/schemas/BrandPage' }
+            back: { $ref: '#/components/schemas/OwnBack' }
+        own:
+          type: object
+          description: Les siennes ; null page par page quand il suit la charte.
+          properties:
+            cover: { oneOf: [{ $ref: '#/components/schemas/OwnCover' }, { type: 'null' }] }
+            page2: { oneOf: [{ $ref: '#/components/schemas/BrandPage' }, { type: 'null' }] }
+            penultimate: { oneOf: [{ $ref: '#/components/schemas/BrandPage' }, { type: 'null' }] }
+            back: { oneOf: [{ $ref: '#/components/schemas/OwnBack' }, { type: 'null' }] }
+        gamme: { type: [integer, 'null'], description: La gamme de sa couverture. }
+        logoUrl: { type: [string, 'null'] }
+        colors: { $ref: '#/components/schemas/Colors' }
+        charterVersion: { type: [integer, 'null'], description: La version publiée de la charte lue. }
+    BrandPage:
+      type: object
+      additionalProperties: false
+      description: 'Page 2 ou avant-dernière page de tous les catalogues. Absente du PUT : celle enregistrée reste. Titre ou texte français obligatoire.'
+      properties:
+        titleFr: { type: string, maxLength: 240 }
+        titleNl: { type: string, maxLength: 240 }
+        textFr: { type: string, maxLength: 1200, description: Paragraphes séparés par une ligne vide. }
+        textNl: { type: string, maxLength: 1200 }
+        mediaId: { type: [integer, 'null'], description: Image de la médiathèque. }
+        look: { $ref: '#/components/schemas/Look' }
+    Charter:
+      allOf:
+        - $ref: '#/components/schemas/CharterWrite'
+        - type: object
+          properties:
+            logoUrl: { type: [string, 'null'] }
+            page2: { type: object, properties: { imageUrl: { type: [string, 'null'] } } }
+            penultimate: { type: object, properties: { imageUrl: { type: [string, 'null'] } } }
+            updatedAt: { type: [string, 'null'], format: date-time }

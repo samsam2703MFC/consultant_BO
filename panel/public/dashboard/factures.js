@@ -275,7 +275,7 @@
   const jourDe = q => { const m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/.exec(q); return m ? [m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0'), m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : null] : null; };
   const leJour = (d, j) => !!d && fD(d) === j[0] && (!j[1] || String(d).slice(0, 4) === j[1]);
   const trouve = f => { const q = norm(st.q); if (!q) { return true; } const j = jourDe(q); if (j) { return leJour(f.date, j) || leJour(f.echeance, j); }
-    return norm(f.numero).includes(q) || norm(f.client.nom).includes(q) || (/^\d+([.,]\d+)?$/.test(q) && Math.abs(f.montant - +q.replace(',', '.')) < 0.005); };
+    return norm(f.numero).includes(q) || (f.corrections || []).some(c => norm(c.numero).includes(q)) || norm(f.client.nom).includes(q) || (/^\d+([.,]\d+)?$/.test(q) && Math.abs(f.montant - +q.replace(',', '.')) < 0.005); };
   const annees = () => { const a = +AUJ().slice(0, 4), L = []; for (let y = a; y >= 2024; y--) { L.push(String(y)); } return L; };
   function choixPeriode() {
     return seg('ptype', [['mois', 'Mois'], ['annee', 'Année']], st.pType) + (st.pType === 'annee'
@@ -341,13 +341,21 @@
     const lignes = V.map(f => ligneFacture(f)).join('') || `<tr><td colspan="9" class="cai-plus">Aucune facture ne correspond.</td></tr>`;
     return tete(outils) + res + filtres + carte(`<table><thead><tr>${zipTete(V)}<th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th class="num">Montant TTC</th><th>Paiement</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + pied;
   }
+  /** Une facture de la liste ; ses notes de crédit et son solde dessous, reliés par un liseré vertical (07/12/2026, Sam :
+   *  « un liseré vertical de quelle facture est liée à quelle note de crédit et ce que ça donne » ; maquette
+   *  `docs/maquettes/factures-notes-liees`, A validée) : la facture garde son montant d'origine, chaque note dit ce
+   *  qu'elle retire (son PDF, son Peppol), le solde porte le montant dû et l'état du paiement. */
   function ligneFacture(f) {
-    const o = st.ouvert === f.id;
+    const o = st.ouvert === f.id, N = f.corrections || [], lie = N.length > 0, ouv = o ? ' cai-ouv' : '';
     const l = `<tr class="${o ? 'cai-ouv' : ''}"><td class="fac-c"><input type="checkbox" data-champ="zcoche" data-id="${f.id}"${zipCoche(f.id) ? ' checked' : ''} aria-label="Facture ${esc(f.numero)}"></td><td>${esc(f.numero)}${f.differee ? '<span class="sub">paiement différé</span>' : ''}</td><td>${esc(f.client.nom)}${f.client.tva ? `<span class="sub">${esc(f.client.tva)}</span>` : ''}</td>
-      <td>${fD(f.date)}</td><td class="${f.retard ? 'cai-ko' : ''}">${fD(f.echeance)}</td><td class="num">${fE(f.montant)}${Math.abs(f.montant - f.avant) > 0.004 ? `<span class="sub cai-bleu">avant note : ${fE(f.avant)}</span>` : ''}</td>
-      <td>${etatPaiement(f)}</td><td>${f.b2b ? etatPeppol(f.peppol, null) : '<span class="cai-faible">—</span>'}</td>
+      <td>${fD(f.date)}</td><td class="${f.retard ? 'cai-ko' : ''}">${fD(f.echeance)}</td><td class="num">${lie ? fE(f.avant) : fE(f.montant) + (Math.abs(f.montant - f.avant) > 0.004 ? `<span class="sub cai-bleu">avant note : ${fE(f.avant)}</span>` : '')}</td>
+      <td>${lie ? '' : etatPaiement(f)}</td><td>${f.b2b ? etatPeppol(f.peppol, null) : '<span class="cai-faible">—</span>'}</td>
       <td class="cai-act"><button type="button" class="linklike" data-act="fdet" data-id="${f.id}">${o ? 'fermer' : 'détail'}</button><button type="button" class="linklike" data-act="fpdf" data-id="${f.id}">PDF</button></td></tr>`;
-    return l + (o ? `<tr class="cai-det"><td colspan="9">${detailFacture(f)}</td></tr>` : '');
+    const notes = N.map(c => `<tr class="fac-lie${ouv}"><td class="fac-c"></td><td>${esc(c.numero)}<span class="sub">note de crédit</span></td><td></td><td>${fD(c.date)}</td><td></td>
+      <td class="num">− ${fE(Math.abs(c.montant))}</td><td></td><td>${f.b2b ? etatPeppol(c.peppol, null) : '<span class="cai-faible">—</span>'}</td>
+      <td class="cai-act"><button type="button" class="linklike" data-act="npdf" data-id="${c.id}" data-f="${f.id}">PDF</button></td></tr>`).join('');
+    const solde = lie ? `<tr class="fac-lie fac-lie-fin${ouv}"><td class="fac-c"></td><td class="fac-solde">Solde</td><td></td><td></td><td></td><td class="num fac-solde">${fE(f.montant)}</td><td>${etatPaiement(f)}</td><td></td><td></td></tr>` : '';
+    return l + notes + solde + (o ? `<tr class="cai-det"><td colspan="9">${detailFacture(f)}</td></tr>` : '');
   }
   /** (05/12/2026, audit complet, part 4, A5) L'inscription Peppol du magasin, si elle est lue (onglet Peppol, ou le détail d'une facture) ; null sinon. */
   const magasinPeppol = () => { const k = Object.keys(st.D).find(x => /^pp\|/.test(x) && st.D[x] && st.D[x].ok && st.D[x].magasinPeppol && st.D[x].magasinPeppol.lu); return k ? st.D[k].magasinPeppol : null; };
