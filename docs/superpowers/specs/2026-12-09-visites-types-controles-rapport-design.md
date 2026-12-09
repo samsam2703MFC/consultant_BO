@@ -64,7 +64,7 @@ la même définition pour le magasin, qui le fait chaque jour, et pour le consul
 - Pas de nouveau type de réponse chez TF Buddy : le jour où il existera, on lira le sien à la place du nôtre (§5.2).
 
 **Anti-objectifs (échec même si « ça marche »)**
-- Un rapport écrit par l'IA qui part au franchisé sans que le consultant l'ait relu.
+- Un rapport écrit par l'IA qui part au franchisé sans qu'une personne du bureau l'ait relu.
 - Une personne enregistrée sans le savoir, ou un enregistrement qui reste sur le serveur après usage.
 - Un contrôle dont le libellé ou la photo diffèrent entre le magasin (TF Buddy) et la visite (cockpit).
 - Un écran chargé : pas de badges ni de pastilles, des rectangles aux coins arrondis, pas de bande de couleur au bord des
@@ -96,7 +96,9 @@ la même définition pour le magasin, qui le fait chaque jour, et pour le consul
 Le type reste dans le réglage `visitesTypes` (aucune table nouvelle pour lui), lu par `vcTypes` et écrit par
 `PUT /visites/cadre`. Champs ajoutés à chaque type :
 
-- `mode` : `sur_place` | `visio` | `au_choix`. Par défaut `sur_place` pour les 8 types existants.
+- `mode` : `sur_place` | `visio` | `au_choix`. Par défaut `sur_place` pour les 8 types existants. Une visio est toujours
+  annoncée (c'est l'ordre du jour qui porte le lien) : l'écran refuse « visio » avec « inopinée », et une visite inopinée
+  d'un type « au choix » se fait sur place.
 - `rapportAuto` : booléen, faux par défaut.
 - `checklist` : la liste des modules, comme aujourd'hui. Un point peut désormais **renvoyer à un contrôle** de la
   bibliothèque (`controle: "<ref>"`) au lieu de porter sa définition (§5.2). Les points actuels, écrits en entier,
@@ -134,7 +136,9 @@ Une ligne par contrôle :
 
 Règles :
 - **Contrôle `tfb`** : le nom, la description, l'image de référence et `requires_photo` viennent de la tâche, relus depuis
-  TF Buddy (`GET /tasks` par `PanelApi`, compte consultant du cockpit, gardés en cache un jour). Le cockpit ne garde que ce
+  TF Buddy (`GET /tasks` par `PanelApi`, compte consultant du cockpit, gardés en cache un jour). Le néerlandais vient des
+  traductions de TF Buddy (`GET /tasks/name-aliases` et `/tasks/description-aliases`, `lang_code` nl) ; sans traduction,
+  le nom de base. Le cockpit ne garde que ce
   que TF Buddy n'a pas : réponse, choix, score, poids. Si la tâche demande une photo, le contrôle ne peut pas descendre
   sous « obligatoire ». Si la tâche disparaît ou est désactivée chez TF Buddy, le contrôle s'affiche « tâche introuvable »
   et ne peut plus être ajouté à un type ; ceux déjà gelés dans une visite restent tels quels.
@@ -165,23 +169,37 @@ transcription est gardée avec la visite (table `con_visite_transcription` : vis
 langue, durée, coût, modèle, `cree_le`).
 
 **Transcription** : un passage du cron des visites (`consultant/bin/visites_cron.sh`) envoie l'audio complet à ElevenLabs
-Scribe (`/v1/speech-to-text`, `model_id` Scribe v2, `diarize`, langue française, mots clés : nom du magasin, du
+Scribe (`/v1/speech-to-text`, `model_id` Scribe v2, `diarize`, langue détectée par Scribe : une visite à Halle peut se
+tenir en néerlandais ou mêler les deux langues, mots clés : nom du magasin, du
 franchisé, du consultant, des produits cités dans la checklist). L'appel à ElevenLabs passe dans un module partagé
-`shared/src/elevenlabs.php`, tiré de `trooper/src/voix.php` (clé lue par `erpCle('elevenlabs_api_key')`) ; Trooper
-l'utilise ensuite à son tour.
+`shared/src/elevenlabs.php`, écrit d'après `trooper/src/voix.php` (clé lue par `erpCle('elevenlabs_api_key')`).
+`trooper/` n'est pas touché : Troop devient un socle séparé (décision du 04/12/2026) et ne doit pas être lié davantage
+au cockpit.
 
 **Brouillon** : l'IA (`shared/src/anthropic.php`) reçoit la transcription, le bilan de la checklist
-(`suChecklistBilan`), le dossier de la visite et les plans ouverts. Elle rend du JSON :
+(`suChecklistBilan`), le dossier de la visite et les plans ouverts. Elle rédige dans la langue du rapport du magasin
+(`suLangue`). Elle rend du JSON :
 - les champs de `suRapportContenu` : phrase, positif, exécution, clients, causes, diagnostic, reco ;
 - des plans d'action proposés (statut `propose`, comme ceux de la tablette) ;
 - pour chaque champ, les passages de la transcription qui le justifient.
 
 Un champ déjà rempli par le consultant n'est jamais écrasé : la proposition s'affiche à côté.
 
+**La tablette, quand la visite est enregistrée** : l'étape « Vu sur place et recommandation » (`cle: 'constat'`,
+`visites.js`, bloquante par défaut) devient facultative, avec la mention « le brouillon viendra de l'enregistrement ». Le
+consultant peut toujours y écrire ; ce qu'il écrit l'emporte sur la proposition. Sans accord ni enregistrement, rien ne
+change.
+
 **Étape 5 « Le rapport »** : la transcription est à droite, les champs proposés à gauche, marqués « proposé » jusqu'à ce
 que le consultant les valide ou les corrige. Tant qu'un champ proposé n'est pas validé, le rapport **ne part pas**, ni
 par le bouton ni par l'envoi automatique : la règle « envoyé tel quel après 48 h » (`rapportTard`) ne fait plus que
-relancer le consultant quand le rapport contient un brouillon non relu.
+relancer le consultant quand le rapport contient un brouillon non relu. Valide qui fait l'étape 5 au bureau ; son nom et
+l'heure sont gardés par champ.
+
+**Attendre la transcription** : quand un enregistrement a été accepté, l'envoi attend aussi le brouillon (bouton grisé,
+« transcription en cours », et pas d'envoi automatique). Si le brouillon n'existe pas 24 h après la dernière tranche
+reçue, ou si ElevenLabs ou l'IA échouent deux fois, l'envoi se débloque avec la mention « pas de brouillon : à rédiger à
+la main », et l'échec est journalisé.
 
 ### 5.4 L'écran « Types de visite »
 
