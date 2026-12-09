@@ -998,7 +998,8 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     };
     if ($troop) { [$texte, $texteNl] = $trTexte($trTextes[0]); }
     $statut = $r['validation'] === 'toujours' || ($r['validation'] === 'modele' && !empty($tpl['validation'])) ? 'À valider' : 'Programmé';
-    $auteur = (($session['via'] ?? '') === 'apercu' ? 'Franchiseur (aperçu) · ' : 'Franchisé · ') . $s['name'];
+    // « assistant » : le lot proposé par le community manager du dashboard magasin, programmé par le franchisé (src/agentboutique.php).
+    $auteur = match ((string) ($session['via'] ?? '')) { 'apercu' => 'Franchiseur (aperçu) · ', 'assistant' => 'Franchisé (Assistant IA) · ', default => 'Franchisé · ' } . $s['name'];
     $post = ['id' => 'f' . date('ymdHis') . bin2hex(random_bytes(2)), 'origin' => 'franchise', 'author' => $auteur, 'template' => (string) $tpl['id'],
         'type' => $troop ? $typeTr : (string) ($tpl['type'] ?? 'Produit'),
         'title' => $troop ? ($titreTr !== '' ? $titreTr : 'Trooper') : mb_substr(sfRemplir((string) ($tpl['title'] ?? $tpl['name']), $vars), 0, 120),

@@ -6247,14 +6247,21 @@
   }
   /** Un bouton de l'agent : `vue[:onglet[:filtre]]` (src/assistant_agents.php) — « social:messages » ouvre la page, puis son
    * onglet ; « reclamation::att », la page et son filtre (05/12/2026). */
-  function agAller(dest) {
+  function agAller(dest, idee) {
     const [vue, onglet, filtre] = String(dest).split(':');
+    // « fn:posts » : une fonction de l'agent, faite sur place — la fenêtre reste ouverte (09/12/2026).
+    if (vue === 'fn') { if (onglet === 'posts') { iaPostsOuvrir(idee || null); } return; }
     if (IA.ouvert) { iaFermer(); }
     allerVers(vue, onglet || filtre ? { onglet: onglet || null, filtre: filtre || null } : null);
   }
   function agAllerLier(racine) {
-    racine.querySelectorAll('[data-agaller]').forEach(e => e.addEventListener('click', () => agAller(e.dataset.agaller)));
+    racine.querySelectorAll('[data-agaller]').forEach(e => e.addEventListener('click', () => agAller(e.dataset.agaller, e.dataset.agidee)));
   }
+  /** Le bouton d'un agent : une page du dashboard, ou sa fonction faite sur place (« fn:… », le bouton principal ; au
+   * téléphone on lit, elle se fait à l'ordinateur). */
+  const agBouton = (dest, nom, idee) => (!dest ? '' : /^fn:/.test(dest)
+    ? (estMobile() ? '<span class="ag-ordi">à l’ordinateur</span>' : `<button type="button" class="db-btn prim" data-agaller="${esc(dest)}"${idee ? ` data-agidee="${esc(idee)}"` : ''}>${esc(nom)} ›</button>`)
+    : `<button type="button" class="db-btn" data-agaller="${esc(dest)}">${esc(nom)} ›</button>`);
   /** Ce que l'agent demande au magasin (les à-faire de Troop, puis ceux de son rapport), et son rapport. */
   /** Les à-faire de l'agent : ceux de Troop, puis ceux de son rapport ; cinq au plus. */
   function iaAFaire(a) { const R = iaRapport(a), D = R && R.d; return (a.aFaire || []).concat((D && D.aFaire) || []).slice(0, 5); }
@@ -6269,8 +6276,8 @@
   function iaAgentQuoi(a, part) {
     const E = IA.equipe, R = iaRapport(a), D = R && R.d, ici = esc(E.magasin || 'votre magasin');
     const F = iaAFaire(a), rien = iaRien(a, D);
-    const bouton = (vue, nom) => vue ? `<button type="button" class="db-btn" data-agaller="${esc(vue)}">${esc(nom)} ›</button>` : '';
-    const quoi = F.length ? `<p class="ag-d-t">À faire à ${ici}, dans l’ordre</p><table>${F.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${agTxt(f.faire)}</td><td class="q">${agTxt(f.raison)}</td><td class="a">${bouton(f.vue, f.bouton)}</td></tr>`).join('')}</table>`
+    const bouton = (vue, nom) => agBouton(vue, nom);
+    const quoi = F.length ? `<p class="ag-d-t">À faire à ${ici}, dans l’ordre</p><table>${F.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${agTxt(f.faire)}</td><td class="q">${agTxt(f.raison)}</td><td class="a">${bouton(f.fn ? 'fn:' + f.fn : f.vue, f.bouton)}</td></tr>`).join('')}</table>`
       : R && R.etat === 'attente' && !D ? '' : `<p class="ag-d-t">À faire à ${ici}</p><p class="ag-d-r">${agTxt(rien)}</p>`;
     if (part === 'faire') { return quoi || `<p class="ag-d-r">Je lis les chiffres du magasin…</p>`; }
     if (!R) { return part === 'rapport' ? '' : quoi; }
@@ -6286,7 +6293,7 @@
     if (!a) { return ''; }
     const dern = IA.fil[IA.fil.length - 1];
     return `<div class="ag-d"><div class="ag-d-q"><img alt="" src="${esc(a.portrait)}" width="176" height="154"><b>${esc(a.nom)}</b>${agHumeur(a)}${agPhrase(a) ? `<span class="d">${agTxt(agPhrase(a))}</span>` : ''}<span class="f">${esc(a.fonction)}</span></div>
-      <div><div class="ag-d-k">${iaAgentQuoi(a)}</div>${IA.questions && IA.questions.actif ? `${iaSaisie(true)}<div class="ia-tqs">${(a.questions || []).map(q => `<button class="ia-tq${dern && dern.q === q ? ' on' : ''}" data-iaq="${esc(q)}"><b>${agTxt(q)}</b></button>`).join('')}</div>` : ''}</div></div>`;
+      <div><div class="ag-d-k">${iaAgentQuoi(a)}</div>${a.id === IAP_CM ? `<div class="ia-prep-c">${iaPrep()}</div>` : ''}${IA.questions && IA.questions.actif ? `${iaSaisie(true)}<div class="ia-tqs">${(a.questions || []).map(q => `<button class="ia-tq${dern && dern.q === q ? ' on' : ''}" data-iaq="${esc(q)}"><b>${agTxt(q)}</b></button>`).join('')}</div>` : ''}</div></div>`;
   }
   const IA_ECRANS = { produits: 'Voir mes produits', taches: 'Ouvrir les contrôles', semaine: 'Voir ma semaine', mois: 'Voir mon mois', fidelite: 'Voir mes clients', ops: 'Voir ma journée', promos: 'Voir mes promotions', concurrence: 'Voir la concurrence', stock: 'Voir mon stock', cmdfour: 'Ouvrir mes commandes fournisseurs', appels: 'Ouvrir mes appels d’offres' };
   /* L'icône de l'assistant (12/11/2026, Sam : « mettre une icône assistant ») : une bulle de dialogue au trait, une
@@ -6318,20 +6325,21 @@
     q = String(q || '').trim();
     if (!q || IA.fil.some(t => t.attente) || iaFerme()) { return; }
     if (mode) { if (IA.ouvert) { IA.mode = mode; } else { IA.pm = mode; } }
-    const fil = IA.fil.filter(t => t.r && !t.modele).map(t => ({ q: t.q, r: t.r }));
+    const fil = IA.fil.filter(t => t.r && !t.modele && !t.local).map(t => ({ q: t.q, r: t.r }));
     const t = { q, attente: true, ton: iaTonCle() };
     IA.fil.push(t); IA.saisie = ''; IA.onglet = 'rep';
     iaRendre();
     ecrire('/assistant/magasin', { shop: S.shop, question: q, fil, ton: t.ton, origine: origine || 'libre', conversation: iaConv() })
-      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } iaBudgetRecu(d.budget); })
+      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } t.passe = d.passe || null; t.postsDem = d.posts || null; iaBudgetRecu(d.budget); })
       .catch(e => {
         // Une question tombée en erreur garde son numéro (elle peut partir au bureau) ; le budget épuisé ferme la question.
         const c = e.corps || {};
         t.err = e.message; t.qid = c.question || null; t.sansBudget = e.statut === 402;
         if (c.agent && c.agent.id) { t.agent = c.agent; t.ton = c.agent.id; }
+        t.passe = c.passe || null;
         iaBudgetRecu(c.budget);
       })
-      .finally(() => { t.attente = false; iaRendre(); });
+      .finally(() => { t.attente = false; if (t.postsDem) { iaPostsRecu(t); } iaRendre(); });
   }
   /* Une question sans réponse part au bureau, si le franchisé le veut (05/12/2026, Sam : « s'il n'y a pas de réponse à la
    * question, demander s'il faut la transmettre au helpdesk ; si oui, utiliser l'API en place » ; maquette
@@ -6360,6 +6368,254 @@
         t.hd = !c || c.incertain ? { etat: 'incertain', msg: (c && c.error) || 'Pas de réponse du serveur : issue incertaine. Regardez dans Assistance › Mes demandes avant de recommencer.' } : { etat: 'erreur', msg: e.message };
       })
       .then(iaRendre);
+  }
+  /* Le community manager prépare des posts, sur place (09/12/2026, Sam : « l'agent doit être capable de créer des posts
+   * en nombre et de les poster », « bloqué sur le shop en question et les directives de la marque » ; maquette
+   * docs/maquettes/assistant-cm-posts validée : « oui c'est bon »). « Préparer mes posts » (`fn:posts`) ouvre, dans son
+   * panneau, le calendrier des trois semaines du magasin : les jours que le réseau ouvre, le quota de chaque semaine,
+   * une idée facultative. L'agent propose un post par jour — le texte et le visuel sont ceux des modèles de la marque,
+   * composés par le Marketing, jamais un texte libre — et le franchisé les programme d'un clic, tous ensemble : l'agent
+   * ne programme jamais seul. Tout passe par les règles de « Créer un post » (quota, heures, remise, validation du
+   * réseau), que le magasin lit sans les régler.
+   * Lectures et écritures : GET /assistant/magasin/posts?shop=, POST /assistant/magasin/posts/propositions,
+   * POST /assistant/magasin/posts/programmer (src/assistant_posts.php, qui relaie le Marketing de serveur à serveur).
+   * Sans réponse à la programmation : issue incertaine, rien n'est renvoyé. Au téléphone on lit : cela se fait à l'ordinateur. */
+  const IAP = { ouvert: false, shop: null, etat: '', d: null, err: '', jours: [], idee: '', msg: '' };
+  const IAP_CM = 'community-manager';
+  const IAP_N = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf'];
+  const IAP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase'];
+  const iapD = j => new Date(j + 'T00:00:00Z');
+  const iapLundi = j => { const d = iapD(j); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+  const iapJour = j => { const d = iapD(j); return JOURS_C[d.getUTCDay()] + ' ' + d.getUTCDate(); };
+  const iapQuand = (j, h) => { const d = iapD(j); return JOURS_C[d.getUTCDay()] + ' ' + String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + (h ? ' · ' + h : ''); };
+  const iapS = n => (n > 1 ? 's' : '');
+  const iapPosts = n => (n > 1 ? n + ' posts' : '1 post');
+  const iapChamps = (p, avecIdee) => { const o = {}; IAP_CHAMPS.concat(avecIdee ? ['idee'] : []).forEach(k => { if (p[k] != null) { o[k] = p[k]; } }); return o; };
+  const iapOccupe = () => IA.fil.some(t => t.attente || (t.posts && ['attente', 'envoi'].includes(t.posts.etat)));
+  /** Les jours que l'agent coche d'abord : espacés de trois jours, les jours sans post avant les autres, dans le quota de
+   * chaque semaine (la règle d'agpJours, au serveur). */
+  function iapDefaut(cal, n) {
+    const places = cal.places || {}, O = (cal.jours || []).filter(j => j.ouvert), pris = [], sem = {};
+    [[3, true], [3, false], [1, false]].forEach(([ecart, libres]) => O.forEach(j => {
+      const l = iapLundi(j.jour);
+      if (pris.length >= n || pris.includes(j.jour) || (libres && j.prevus > 0) || (sem[l] || 0) >= (places[l] || 0) || pris.some(p => Math.abs(iapD(j.jour) - iapD(p)) / 864e5 < ecart)) { return; }
+      pris.push(j.jour); sem[l] = (sem[l] || 0) + 1;
+    }));
+    return pris.sort();
+  }
+  function iaPostsLire() {
+    const shop = S.shop;
+    IAP.shop = shop; IAP.etat = 'lecture'; IAP.err = ''; IAP.msg = '';
+    lire('/assistant/magasin/posts?shop=' + encodeURIComponent(shop)).then(d => {
+      if (IAP.shop !== shop) { return; }
+      if (!d || !d.lu || !d.calendrier) { IAP.etat = 'ko'; IAP.err = (d && d.erreur) || 'Le calendrier du magasin ne se lit pas pour l’instant.'; return; }
+      IAP.d = d; IAP.etat = 'pret';
+      // les jours gardés d'un premier choix restent s'ils sont encore ouverts et dans le quota ; sinon l'agent en coche trois
+      const C = d.calendrier, ouverts = new Set((C.jours || []).filter(j => j.ouvert).map(j => j.jour)), sem = {};
+      IAP.jours = IAP.jours.filter(j => { const l = iapLundi(j); if (!ouverts.has(j) || (sem[l] || 0) >= ((C.places || {})[l] || 0)) { return false; } sem[l] = (sem[l] || 0) + 1; return true; }).slice(0, d.postsMax);
+      if (!IAP.jours.length) { IAP.jours = iapDefaut(C, Math.min(3, d.postsMax)); }
+    }, e => { if (IAP.shop === shop) { IAP.etat = 'ko'; IAP.err = e.message; } }).then(iaPrepRendre);
+  }
+  /** « Préparer mes posts » : le panneau du community manager, en Bilan, le calendrier relu. */
+  function iaPostsOuvrir(idee, jours) {
+    if (estMobile()) { return; }
+    if (IAP.shop !== S.shop) { IAP.jours = []; IAP.idee = ''; IAP.d = null; }
+    IAP.ouvert = true;
+    if (idee != null) { IAP.idee = String(idee).slice(0, 200); }
+    if (jours) { IAP.jours = jours.slice(); }
+    IA.agent = IAP_CM;
+    // sur la page, le préparateur est sous les à-faire du community manager (l'onglet « À faire » de son travail)
+    if (iaSurPage()) { IA.pm = 'b'; IA.onglet = 'af'; } else { IA.mode = 'b'; IA.ouvert = true; }
+    iaPostsLire(); iaRendre();
+    const p = document.querySelector('.ia-prep');
+    if (p && p.scrollIntoView) { p.scrollIntoView({ block: 'nearest' }); }
+  }
+  function iaPrep() {
+    if (!IAP.ouvert || IAP.shop !== S.shop) { return ''; }
+    const fermer = '<button type="button" class="db-btn" data-iapx="1">Fermer</button>';
+    if (IAP.etat === 'ko') { return `<div class="ia-prep un"><p class="ko">${esc(IAP.err)}</p><span class="bb">${fermer}<button type="button" class="db-btn" data-iaprelire="1">Relire</button></span></div>`; }
+    if (IAP.etat !== 'pret' || !IAP.d) { return `<div class="ia-prep un"><p class="m">Je lis le calendrier du magasin…</p></div>`; }
+    const d = IAP.d, C = d.calendrier, J = C.jours || [], sel = IAP.jours, n = sel.length, cases = [];
+    // La grille part du lundi : les jours passés de la première semaine sont fermés.
+    for (let i = J.length ? (iapD(J[0].jour).getUTCDay() + 6) % 7 : 0; i > 0; i--) { const x = iapD(J[0].jour); x.setUTCDate(x.getUTCDate() - i); cases.push(`<button type="button" class="x" disabled>${x.getUTCDate()}</button>`); }
+    J.forEach(j => {
+      const on = sel.includes(j.jour), num = iapD(j.jour).getUTCDate(), dit = iapJour(j.jour);
+      cases.push(j.ouvert ? `<button type="button" class="${on ? 'on' : (j.prevus > 0 ? 'p' : '')}" data-iapjour="${esc(j.jour)}" aria-pressed="${on}" aria-label="${esc(dit + (j.prevus > 0 ? ', ' + iapPosts(j.prevus) + ' déjà prévu' + iapS(j.prevus) : ''))}"${j.prevus > 0 ? ` title="${esc(iapPosts(j.prevus) + ' déjà prévu' + iapS(j.prevus))}"` : ''}>${num}</button>`
+        : `<button type="button" class="x" disabled aria-label="${esc(dit + ', ' + (j.raison || 'fermé'))}" title="${esc(j.raison || 'fermé')}">${num}</button>`);
+    });
+    const deja = sel.map(j => J.find(x => x.jour === j)).filter(x => x && x.prevus > 0).map(x => `${iapJour(x.jour)} : ${x.prevus > 1 ? x.prevus + ' posts déjà prévus' : 'un post déjà prévu'}`);
+    const sous = IAP.msg ? `<span class="att">${esc(IAP.msg)}</span>` : agTxt([n ? `${n} jour${iapS(n)} choisi${iapS(n)}` : 'Choisissez un jour ou plus'].concat(deja).join(' · '));
+    const B = iaFerme() ? iaBudget() : null, sem = d.semaine, occupe = iapOccupe() || !!B;
+    return `<div class="ia-prep"><div><h5>Quels jours ? <span class="m">trois semaines au plus</span></h5>
+        <div class="ia-cal">${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(j => `<span>${j}</span>`).join('')}${cases.join('')}</div>
+        <p class="m s">${sous}</p></div>
+      <div><h5>Une idée ? <span class="m">facultatif</span></h5><input type="text" maxlength="200" data-iapidee="1" value="${esc(IAP.idee)}" placeholder="Par exemple : les fêtes qui arrivent">
+        <p class="m i">${B ? esc(iaFermeTexte(B)) + '.' : `Je pars des modèles de la marque et du catalogue de ${esc(nomShop())}. Rien ne part sans votre accord.`}</p>
+        <div class="b"><span class="m">${sem && sem.quota ? `Cette semaine : ${iapPosts(sem.programmes || 0)} sur ${sem.quota}` : ''}</span><span class="bb">${fermer}<button type="button" class="db-btn prim" data-iapgo="1"${n && !occupe ? '' : ' disabled'}>Proposer ${n ? iapPosts(n) : 'des posts'}</button></span></div></div></div>`;
+  }
+  /** Seul le préparateur se redessine : la question en cours de frappe reste. */
+  function iaPrepRendre() {
+    document.querySelectorAll('.ia-prep-c').forEach(c => { c.innerHTML = iaPrep(); iaPostsLier(c); });
+  }
+  function iaPrepJour(j) {
+    const d = IAP.d, k = IAP.jours.indexOf(j);
+    if (!d) { return; }
+    IAP.msg = '';
+    if (k >= 0) { IAP.jours.splice(k, 1); }
+    else {
+      const l = iapLundi(j), place = (d.calendrier.places || {})[l] || 0;
+      if (IAP.jours.length >= d.postsMax) { IAP.msg = d.postsMax + ' posts au plus à la fois.'; }
+      else if (IAP.jours.filter(x => iapLundi(x) === l).length >= place) { IAP.msg = `La semaine du ${iapQuand(l)} n’a plus que ${place > 1 ? place + ' places' : 'une place'} : c’est le quota du réseau.`; }
+      else { IAP.jours.push(j); IAP.jours.sort(); }
+    }
+    iaPrepRendre();
+  }
+  /** Ce que l'agent dit d'un lot de posts : son titre et sa phrase, selon l'état (un tour posé par l'écran, pas par le modèle). */
+  function iaPostsReponse(t) {
+    const P = t.posts, n = (['attente', 'ko'].includes(P.etat) ? P.jours.length : P.props.length) || P.jours.length;
+    // « C'est fait » ne se dit que de ce qui est parti : rien de programmé, tout à valider ou des refus se disent autrement
+    const R = P.res || [], bons = R.filter(r => r.ok), prog = bons.filter(r => r.statut !== 'À valider');
+    const fait = !bons.length ? 'Aucun post n’est programmé : la raison est écrite sous chacun.'
+      : !prog.length ? 'Vos posts sont envoyés au réseau : ils partiront une fois validés.'
+        : bons.length < R.length ? 'C’est fait pour ceux qui passent : chacun part à son heure. La raison du refus est écrite sous les autres.'
+          : 'C’est fait : chaque post part à son heure. Vous pouvez encore le déplacer ou le retirer dans le calendrier.';
+    const resume = P.etat === 'attente' ? 'Je prépare vos posts : un par jour choisi, au texte et au visuel des modèles de la marque.'
+      : P.etat === 'ko' ? 'Je n’ai pas pu préparer vos posts.'
+        : P.etat === 'fait' ? fait
+          : P.etat === 'incertain' ? 'Je ne sais pas si vos posts sont programmés : regardez le calendrier.'
+            : P.phrase || `Voilà ${n > 1 ? n + ' posts, un par jour choisi' : 'un post'}. Dites-moi ce que vous changez, ou programmez-le${iapS(n)}.`;
+    return { titre: `${IAP_N[n - 1] || n} post${iapS(n)} pour ${nomShop()}`, resume, chiffres: [], points: [], priorites: [], conclusion: '', suites: [], visuels: [], sources: [], sansReponse: false };
+  }
+  const iaPostsMaj = t => { if (t.local) { t.r = iaPostsReponse(t); } };
+  /** L'agent propose : un tour du fil (posé ici, ou celui d'une réponse du modèle qui demande des posts). */
+  function iaPostsProposer(jours, idee, t0) {
+    if (!jours || !jours.length || iapOccupe() || iaFerme()) { return; }
+    const n = jours.length, t = t0 || { q: `Prépare-moi ${n > 1 ? n + ' posts' : 'un post'}${idee ? ' : ' + idee : ''}`, ton: IAP_CM, local: true };
+    // le lot reste celui du magasin pour lequel il est proposé, même si le magasin regardé change ensuite
+    const P = t.posts = { etat: 'attente', shop: S.shop, jours: jours.slice(), idee: idee || '', props: [], phrase: '', semaines: [], note: (t.posts && t.posts.note) || '' };
+    if (!t0) { IA.fil.push(t); }
+    IAP.ouvert = false; IA.onglet = 'rep';   // les propositions sont « Sa réponse »
+    iaPostsMaj(t); iaRendre();
+    ecrire('/assistant/magasin/posts/propositions', { shop: P.shop, genre: 'proposer', jours: P.jours, idee: P.idee })
+      .then(d => {
+        P.props = (d.propositions || []).slice().sort((a, b) => String(a.jour).localeCompare(String(b.jour))); P.phrase = d.phrase || ''; P.semaines = d.semaines || [];
+        P.etat = P.props.length ? 'propose' : 'ko'; P.err = P.props.length ? '' : 'Aucune proposition n’est revenue : réessayez.';
+      })
+      .catch(e => { P.etat = 'ko'; P.err = e.message; P.sansBudget = e.statut === 402; })
+      .then(() => { iaPostsMaj(t); iaBudgetLire(true); iaRendre(); });
+  }
+  /** La réponse du modèle demande des posts (`posts` de POST /assistant/magasin) : l'agent les propose aussitôt, aux jours que le serveur a choisis. */
+  function iaPostsRecu(t) {
+    const p = t.postsDem; t.postsDem = null;
+    if (!p) { return; }
+    if (estMobile()) { t.posts = { etat: 'rien', msg: 'Je prépare les posts à l’ordinateur : ouvrez-y l’Assistant IA.', jours: [], idee: '', props: [] }; return; }
+    if (!(p.jours || []).length) { t.posts = { etat: 'rien', msg: p.raison || 'Aucun jour n’est ouvert pour un post dans les trois semaines qui viennent.', jours: [], idee: p.idee || '', props: [] }; return; }
+    // budget épuisé par cette question même, ou un autre lot en cours : l'agent le dit, il ne reste pas muet
+    if (iaFerme()) { t.posts = { etat: 'rien', msg: 'Le budget IA du mois est épuisé : je ne peux pas préparer ces posts pour l’instant.', jours: [], idee: p.idee || '', props: [] }; return; }
+    if (iapOccupe()) { t.posts = { etat: 'rien', msg: 'Un autre lot de posts est en cours : terminez-le, puis redemandez-moi ceux-ci.', jours: [], idee: p.idee || '', props: [] }; return; }
+    t.posts = { note: p.raison || '' };
+    iaPostsProposer(p.jours, p.idee || '', t);
+  }
+  /** « Une autre idée » : la proposition de ce jour est refaite, les autres restent. */
+  function iaPostsAutre(i, jour) {
+    const t = IA.fil[+i], P = t && t.posts;
+    if (!P || P.etat !== 'propose' || P.autre || iaFerme()) { return; }
+    P.autre = jour; P.msg = ''; iaRendre();
+    ecrire('/assistant/magasin/posts/propositions', { shop: P.shop, genre: 'autre', jour, propositions: P.props.map(p => iapChamps(p, true)) })
+      .then(d => {
+        const neuf = (d.propositions || []).find(p => p.jour === jour), k = P.props.findIndex(p => p.jour === jour);
+        if (neuf && k >= 0) { P.props[k] = neuf; } else { P.msg = 'Pas d’autre idée pour ce jour : la proposition reste.'; }
+      })
+      .catch(e => { P.msg = e.message; })
+      .then(() => { P.autre = null; iaBudgetLire(true); iaRendre(); });
+  }
+  function iaPostsRetirer(i, jour) {
+    const t = IA.fil[+i], P = t && t.posts;
+    if (!P || P.etat !== 'propose' || P.autre) { return; }
+    P.props = P.props.filter(p => p.jour !== jour); P.msg = '';
+    iaPostsMaj(t); iaRendre();
+  }
+  /** « Programmer les N posts » : le clic du franchisé, pour tout le lot ; seuls les champs de la proposition partent. */
+  function iaPostsProgrammer(i) {
+    const t = IA.fil[+i], P = t && t.posts, bons = P ? P.props.filter(p => !(p.erreurs || []).length) : [];
+    if (!P || P.etat !== 'propose' || P.autre || !bons.length) { return; }
+    P.etat = 'envoi'; P.msg = ''; iaRendre();
+    ecrire('/assistant/magasin/posts/programmer', { shop: P.shop, propositions: bons.map(p => iapChamps(p, false)) })
+      .then(d => { P.res = d.resultats || []; P.semaines = d.semaines || P.semaines; P.etat = 'fait'; IAP.d = null; })
+      .catch(e => {
+        const c = e.corps;
+        // Sans réponse lisible, ou une issue que le serveur dit incertaine : des posts ont pu partir, on ne renvoie rien.
+        if (!c || c.incertain) { P.etat = 'incertain'; P.msg = (c && c.error) || 'Pas de réponse du serveur : issue incertaine. Regardez le calendrier des Réseaux sociaux avant de recommencer.'; }
+        else { P.etat = 'propose'; P.msg = e.message; }
+      })
+      .then(() => { iaPostsMaj(t); iaRendre(); });
+  }
+  /** Les semaines touchées, dites : « 2 posts sur 3 cette semaine, 3 sur 3 la suivante » (`plus` : ce que le lot y ajouterait). */
+  function iapSemainesDit(L, plus, court) {
+    const S2 = (L || []).slice().sort((a, b) => String(a.lundi).localeCompare(String(b.lundi)));
+    return S2.map((s, i) => {
+      const u = s.utilises + ((plus && plus[s.lundi]) || 0), ou = i === 0 ? 'cette semaine' : (iapD(s.lundi) - iapD(S2[0].lundi) === 7 * 864e5 ? 'la suivante' : 'la semaine du ' + iapQuand(s.lundi).replace(/^\S+ /, ''));
+      return court ? `${ou} : ${u} sur ${s.quota}` : `${i === 0 ? iapPosts(u) : u} sur ${s.quota} ${ou}`;
+    }).join(', ');
+  }
+  const iapCanaux = c => [c && c.fb ? 'Facebook' : '', c && c.ig ? 'Instagram' : ''].filter(Boolean).join(' et ');
+  /** Les posts d'un tour : l'attente, les cartes, le pied (programmer, ou ce qui est programmé). */
+  function iaPostsBloc(t, i) {
+    const P = t && t.posts;
+    if (!P || !P.etat) { return ''; }
+    const note = P.note ? `<p class="ia-posts-n">${agTxt(P.note)}</p>` : '';
+    if (P.etat === 'rien') { return `<p class="ia-posts-n">${agTxt(P.msg)}</p>`; }
+    if (P.etat === 'attente') { return `${note}<p class="ia-att ia-posts-a"><span class="ia-av">${iaVisage(t, 64, true)}</span>${esc(iaNomTon(t) || 'Le community manager')} prépare ${P.jours.length > 1 ? 'vos ' + P.jours.length + ' posts' : 'votre post'} : le texte et le visuel de chaque modèle…</p>`; }
+    if (P.etat === 'ko') { return `${note}<div class="ia-pied-posts"><span class="ko">${esc(P.err)}</span><span class="b">${P.sansBudget ? '' : `<button type="button" class="db-btn" data-iappre="${i}">Réessayer</button>`}</span></div>`; }
+    const fait = P.etat === 'fait', fige = fait || P.etat === 'incertain', envoi = P.etat === 'envoi', R = P.res || [];
+    const cartes = P.props.map(p => {
+      const r = R.find(x => x.jour === p.jour), E = p.erreurs || [], canaux = iapCanaux(p.canaux), refait = P.autre === p.jour;
+      const etat = !fait ? '' : !r ? (E.length ? '' : '<span class="m">Pas programmé</span>')
+        : !r.ok ? `<span class="ko">${esc(r.erreur || 'Ce post n’a pas été programmé.')}</span>`
+          : r.deja ? '<span class="ok">Déjà programmé</span>'
+            : r.statut === 'À valider' ? '<span class="att">Envoyé au réseau, à valider</span>' : '<span class="ok">Programmé</span>';
+      return `<article class="ia-post${refait ? ' refait' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}<div><b>${esc(iapQuand(p.jour, (r && r.heure) || p.heure))}</b><span class="m">${agTxt('Modèle « ' + (p.modeleNom || p.modele || '') + ' »' + (canaux ? ' · ' + canaux : ''))}</span>
+        <p class="t">${esc(p.texte || p.titre || '')}</p>${E.map(e => `<p class="ko">${esc(e)}</p>`).join('')}${etat}${fige || envoi ? '' : `${p.idee ? `<p class="m i">${esc(p.idee)}</p>` : ''}<span class="l"><button type="button" data-iapautre="${i}" data-j="${esc(p.jour)}"${P.autre ? ' disabled' : ''}>${refait ? 'Je cherche…' : 'Une autre idée'}</button><button type="button" data-iapretirer="${i}" data-j="${esc(p.jour)}"${P.autre ? ' disabled' : ''}>Retirer</button></span>`}</div></article>`;
+    }).join('');
+    const bons = P.props.filter(p => !(p.erreurs || []).length), n = bons.length, plus = {};
+    bons.forEach(p => { const l = iapLundi(p.jour); plus[l] = (plus[l] || 0) + 1; });
+    const changer = `<button type="button" class="db-btn" data-iapchanger="${i}"${envoi ? ' disabled' : ''}>Changer les jours</button>`, voir = `<button type="button" class="db-btn" data-agaller="social:calendrier">Voir le calendrier ›</button>`;
+    let pied;
+    if (fait) {
+      const ok = R.filter(r => r.ok && !r.deja && r.statut !== 'À valider').length, val = R.filter(r => r.ok && !r.deja && r.statut === 'À valider').length, deja = R.filter(r => r.ok && r.deja).length, ko = R.filter(r => !r.ok).length;
+      const dit = [ok ? `${iapPosts(ok)} programmé${iapS(ok)}` : '', val ? `${iapPosts(val)} envoyé${iapS(val)} au réseau, à valider` : '', deja ? `${iapPosts(deja)} déjà programmé${iapS(deja)}` : ''].filter(Boolean).join(', ') || 'Aucun post programmé';
+      pied = `<span><span class="${ok || val || deja ? 'ok' : 'ko'}">${agTxt(dit + (P.semaines.length ? ' · ' + iapSemainesDit(P.semaines, null, true) : ''))}</span>${ko ? `<span class="ko"> · ${iapPosts(ko)} refusé${iapS(ko)}</span>` : ''}</span><span class="b">${voir}</span>`;
+    } else if (P.etat === 'incertain') { pied = `<span class="att">${esc(P.msg)}</span><span class="b">${voir}</span>`; }
+    else if (!P.props.length) { pied = `<span>Vous avez retiré tous les posts.</span><span class="b">${changer}</span>`; }
+    else {
+      pied = `<span>${P.msg ? `<span class="ko">${esc(P.msg)}</span> ` : ''}${n ? agTxt(`Textes et visuels : les modèles de la marque. Après programmation : ${iapSemainesDit(P.semaines, plus, false)}.`) : 'Aucun de ces posts ne peut partir tel quel : changez les jours.'}</span>
+        <span class="b">${changer}<button type="button" class="db-btn prim" data-iapprog="${i}"${n && !envoi && !P.autre ? '' : ' disabled'}>${envoi ? 'Programmation…' : `Programmer ${n > 1 ? 'les ' + n + ' posts' : 'le post'}`}</button></span>`;
+    }
+    return `${note}${P.props.length ? `<div class="ia-posts">${cartes}</div>` : ''}<div class="ia-pied-posts">${pied}</div>`;
+  }
+  /** Qui a passé la question (09/12/2026, « les agents doivent rester dans leur spécialisation, sinon transfert vers un
+   * autre agent ») : le premier agent, sa phrase, son poste ; l'agent qui répond est nommé en bordeaux. */
+  function iaPasse(t) {
+    const p = t && t.passe, de = p && p.de, vers = t && t.agent && t.agent.nom;
+    if (!de) { return ''; }
+    let phrase = agTxt(p.phrase || '');
+    if (vers && phrase.includes(esc(vers))) { phrase = phrase.replace(esc(vers), `<b>${esc(vers)}</b>`); }
+    return `<p class="ia-passe">${de.portrait ? `<img alt="" src="${esc(de.portrait)}" width="46" height="40">` : ''}<span>${phrase}<span class="m">${esc([de.nom, de.fonction].filter(Boolean).join(' · '))}</span></span></p>`;
+  }
+  function iaPostsLier(b) {
+    b.querySelectorAll('[data-iapjour]').forEach(e => e.addEventListener('click', () => iaPrepJour(e.dataset.iapjour)));
+    b.querySelectorAll('[data-iapidee]').forEach(e => {
+      e.addEventListener('input', () => { IAP.idee = e.value; });
+      e.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); iaPostsProposer(IAP.jours, IAP.idee.trim()); } });
+    });
+    b.querySelectorAll('[data-iapgo]').forEach(e => e.addEventListener('click', () => iaPostsProposer(IAP.jours, IAP.idee.trim())));
+    b.querySelectorAll('[data-iapx]').forEach(e => e.addEventListener('click', () => { IAP.ouvert = false; iaPrepRendre(); }));
+    b.querySelectorAll('[data-iaprelire]').forEach(e => e.addEventListener('click', () => { iaPostsLire(); iaPrepRendre(); }));
+    b.querySelectorAll('[data-iappre]').forEach(e => e.addEventListener('click', () => { const t = IA.fil[+e.dataset.iappre]; if (t && t.posts) { iaPostsProposer(t.posts.jours, t.posts.idee, t); } }));
+    b.querySelectorAll('[data-iapautre]').forEach(e => e.addEventListener('click', () => iaPostsAutre(e.dataset.iapautre, e.dataset.j)));
+    b.querySelectorAll('[data-iapretirer]').forEach(e => e.addEventListener('click', () => iaPostsRetirer(e.dataset.iapretirer, e.dataset.j)));
+    b.querySelectorAll('[data-iapprog]').forEach(e => e.addEventListener('click', () => iaPostsProgrammer(e.dataset.iapprog)));
+    b.querySelectorAll('[data-iapchanger]').forEach(e => e.addEventListener('click', () => { const t = IA.fil[+e.dataset.iapchanger]; if (t && t.posts) { iaPostsOuvrir(t.posts.idee, t.posts.jours); } }));
   }
   /* La réponse en PDF (17/11/2026, Sam : « output pdf ») : le serveur compose la page A4 (gabarit du cockpit) depuis la
    * réponse gardée ; l'écran lui envoie ses graphiques en PNG, dessinés à 900 px, pour qu'ils sortent tels qu'à l'écran. */
@@ -6395,7 +6651,7 @@
   function iaChiffres(r) { return (r.chiffres || []).length ? `<div class="ia-k">${r.chiffres.slice(0, 4).map(c => `<div><b>${esc(c.valeur)}</b><span>${esc(c.libelle)}</span></div>`).join('')}</div>` : ''; }
   function iaPrios(r, compact) {
     return (r.priorites || []).map((p, i) => `<article class="ia-prio${compact ? ' c' : ''}"><span class="n">${i + 1}</span><div><h4>${esc(p.titre)}</h4><p>${esc(p.constat)}</p>${p.gain ? `<p class="g">${esc(p.gain)}</p>` : ''}</div>
-      ${IA_ECRANS[p.ecran] ? `<button class="db-btn" data-iaaller="${esc(p.ecran)}">${esc(IA_ECRANS[p.ecran])} ›</button>` : '<span></span>'}</article>`).join('');
+      ${p.action && p.action.dest ? (agBouton(p.action.dest, p.action.bouton, p.titre) || '<span></span>') : IA_ECRANS[p.ecran] ? `<button class="db-btn" data-iaaller="${esc(p.ecran)}">${esc(IA_ECRANS[p.ecran])} ›</button>` : '<span></span>'}</article>`).join('');
   }
   function iaPoints(r) { return (r.points || []).length ? `<ul class="ia-pts">${r.points.map(p => `<li><b>${esc(p.titre)}</b> ${esc(p.texte)}</li>`).join('')}</ul>` : ''; }
   /** La phrase de finition (12/11/2026, Sam : « une phrase d'introduction, des puces, une phrase de finition »). */
@@ -6632,12 +6888,12 @@
     const dern = IA.fil[IA.fil.length - 1], k = IA.fil.length - 1;
     if (!dern) { return ''; }
     if (dern.attente) { return `<div class="ia-rep"><p class="ia-att"><span class="ia-av">${iaVisage(dern, 64, true)}</span>${esc(iaNomTon(dern) || 'L’agent concerné')} ${iaLit(dern)} « ${esc(dern.q)} »</p></div>`; }
-    if (dern.err) { return `<div class="ia-rep"><p class="db-err">${esc(dern.err)}</p>${iaBureau(dern, k)}</div>`; }
+    if (dern.err) { return `<div class="ia-rep">${iaPasse(dern)}<p class="db-err">${esc(dern.err)}</p>${iaBureau(dern, k)}</div>`; }
     const r = dern.r, qui = dern.modele ? 'Mes modèles' : (iaNomTon(dern) ? iaNomTon(dern) + (dern.agent && dern.agent.devine ? ' vous répond' : '') : '');
-    return `<section class="ia-rep"><div class="ia-rep-h"><h3>${esc(r.titre || dern.q)}</h3><span>${[qui, dern.luLe ? 'chiffres lus à ' + esc(dern.luLe.slice(11, 16)) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
+    return `<section class="ia-rep">${iaPasse(dern)}<div class="ia-rep-h"><h3>${esc(r.titre || dern.q)}</h3><span>${[qui, dern.luLe ? 'chiffres lus à ' + esc(dern.luLe.slice(11, 16)) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
       <p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + k)}${iaPrios(r, false)}${iaSources(r)}${iaFin(r)}
-      ${iaSuites(r)}${iaBureau(dern, k)}
-      <div class="ia-pied"><span>Rédigé par l’agent à partir des chiffres du magasin et du manuel. Vérifiez avant d’agir.</span><span class="ia-pied-bt">${iaBoutonPdf(k, 'db-btn')}${conv ? '<button class="db-btn" data-iamode="a">Continuer en conversation ›</button>' : ''}</span></div></section>`;
+      ${iaPostsBloc(dern, k)}${iaSuites(r)}${iaBureau(dern, k)}
+      <div class="ia-pied"><span>${dern.local ? 'Rien ne part sans votre accord ; chaque post suit les règles du réseau.' : 'Rédigé par l’agent à partir des chiffres du magasin et du manuel. Vérifiez avant d’agir.'}</span><span class="ia-pied-bt">${iaBoutonPdf(k, 'db-btn')}${conv ? '<button class="db-btn" data-iamode="a">Continuer en conversation ›</button>' : ''}</span></div></section>`;
   }
   /* --- L'agent à gauche, son travail à droite (09/12/2026, Sam : « 1/3 le agent troop, 2/3 résultat de ses travaux »,
    * puis « B » ; maquette panel/docs/maquettes/assistant-trooper, apres-2 et apres-2b) -------------------------------------
@@ -6765,10 +7021,14 @@
     const O = [['rep', 'Sa réponse']].concat(a ? [['af', 'À faire · ' + iaAFaire(a).length]] : []).concat(a && a.rapport ? [['rap', 'Son rapport']] : []);
     const on = O.some(o => o[0] === IA.onglet) ? IA.onglet : 'rep';
     const nav = `<nav class="tq-o" role="tablist">${O.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === on}" class="${k === on ? 'on' : ''}" data-iaong="${k}">${l}</button>`).join('')}</nav>`;
-    const corps = on === 'af' ? `<div class="ag-d-k" data-part="faire">${iaAgentQuoi(a, 'faire')}</div>`
+    // le préparateur des posts (09/12/2026) : sous les à-faire du community manager, hors de `.ag-d-k` que le rapport redessine
+    const prep = a && a.id === IAP_CM ? `<div class="ia-prep-c">${iaPrep()}</div>` : '';
+    const corps = on === 'af' ? `<div class="ag-d-k" data-part="faire">${iaAgentQuoi(a, 'faire')}</div>${prep}`
       : on === 'rap' ? `<div class="ag-d-k" data-part="rapport">${iaAgentQuoi(a, 'rapport')}</div>`
         : iaReponse(false) || `<p class="ag-d-r">Sa réponse s’affiche ici : posez votre question à gauche, ou choisissez une question toute prête.</p>`;
-    return `<section class="tq-r">${nav}<div class="tq-rc">${corps}</div></section>`;
+    // sans community manager dans l'équipe lue, le préparateur ouvert reste visible, seul
+    const seul = !a && IAP.ouvert ? `<div class="ia-prep-c seul">${iaPrep()}</div>` : '';
+    return `<section class="tq-r">${nav}<div class="tq-rc">${seul}${corps}</div></section>`;
   }
   /** La page : l'agent (1/3) à gauche, son travail (2/3) à droite, Mes modèles dessous. */
   function iaTroop(a) {
@@ -6781,9 +7041,9 @@
     const fil = IA.fil.map((t, i) => {
       let h = `<div class="ia-bulle moi">${esc(t.q)}</div>`;
       if (t.attente) { return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 64, true)}</span><div class="ia-bulle ia"><p class="ia-att">${esc(iaNomTon(t) || 'L’agent concerné')} ${iaLit(t)}</p></div></div>`; }
-      if (t.err) { return h + `<div class="ia-bulle ia"><p class="db-err">${esc(t.err)}</p>${iaBureau(t, i)}</div>`; }
+      if (t.err) { return h + `<div class="ia-bulle ia">${iaPasse(t)}<p class="db-err">${esc(t.err)}</p>${iaBureau(t, i)}</div>`; }
       const r = t.r;
-      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 72)}</span><div class="ia-bulle ia">${iaNomTon(t) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}${iaBureau(t, i)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
+      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 72)}</span><div class="ia-bulle ia">${iaPasse(t)}${iaNomTon(t) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}${iaPostsBloc(t, i)}${iaBureau(t, i)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
     }).join('') || `<p class="ia-vide">Choisissez une question à gauche, ou posez la vôtre en bas.</p>`;
     return `<div class="ia-corps">${gauche}<section class="ia-conv"><div class="ia-fil">${fil}</div>${iaSaisie(false)}<p class="ia-pied2">Les réponses sont rédigées par l’agent à partir des chiffres du magasin et du manuel opératoire. Vérifiez avant d’agir.</p></section></div>`;
   }
@@ -6820,7 +7080,7 @@
   function iaCorps(m) {
     if (m === 'a') { return iaConversation(); }
     const b = iaBilan();
-    return iaAgentPanneau() + (b ? `<div class="ia-b">${b}</div>` : '');
+    return iaAgentPanneau() + (IAP.ouvert && !iaAgent(IA.agent) ? `<div class="ia-prep-c seul">${iaPrep()}</div>` : '') + (b ? `<div class="ia-b">${b}</div>` : '');
   }
   /** Les graphiques se dessinent à la largeur réelle de leur cadre : les textes gardent leur taille (17/11/2026). */
   function iaDessiner(b) { b.querySelectorAll('[data-iagraphe]').forEach(el => { const v = IA.reg[el.dataset.iagraphe]; if (v) { el.innerHTML = iaDessin(v, Math.max(260, Math.floor(el.clientWidth))); } }); }
@@ -6888,6 +7148,7 @@
     b.querySelectorAll('[data-iamic]').forEach(e => e.addEventListener('click', iaMicro));
     b.querySelectorAll('[data-iaecoute]').forEach(e => e.addEventListener('click', () => iaJouer(e.dataset.iaecoute)));
     agAllerLier(b);
+    iaPostsLier(b);
     b.querySelectorAll('[data-iaaller]').forEach(e => e.addEventListener('click', () => iaAller(e.dataset.iaaller)));
     b.querySelectorAll('[data-iavue]').forEach(e => e.addEventListener('click', () => { IA.vues[e.dataset.iavue] = e.dataset.v; iaRendre(); }));
     b.querySelectorAll('[data-iacsv]').forEach(e => e.addEventListener('click', () => { const v = IA.reg[e.dataset.iacsv]; if (v) { iaCsv(v); } }));

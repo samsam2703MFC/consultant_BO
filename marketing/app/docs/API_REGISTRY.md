@@ -1382,3 +1382,40 @@ Troop (`conso`) ; budget épuisé : textes simples jusqu'au 1er. Recette : secti
 meta}`, erreurs sans code machine, `camelCase` et `snake_case` mêlés comme dans `/franchise/*` ; l'autorisation est la
 session de l'espace (cookie signé) ou le jeton de service, pas un JWT. Recette : section « Trooper » de
 `api/social/bin/tests.php` (31 contrôles).
+
+## 17. Le community manager du dashboard magasin : des posts en nombre, programmés sur place (9 décembre 2026)
+
+Module Social (`api/social/src/agentboutique.php`), sous `{social}/api/v1/social`. OpenAPI :
+`docs/openapi/social-agent-boutique.yaml`. Dans l'Assistant IA du dashboard magasin (dépôt `consultant_BO`,
+`panel/src/assistant_posts.php`), le community manager propose un post par jour choisi et, au clic du franchisé, les
+programme tous (Sam, 09/12/2026 : « l'agent doit être capable de créer des posts en nombre, de les poster », « bloqué
+sur le shop en question et les directives de la marque »). Le cockpit ne lit ni n'écrit `mar_` : il appelle ces trois
+routes, de serveur à serveur, avec le jeton de service (`X-Service-Token` = `erp_jeton_service`) ; sans lui : 401.
+
+| Route | Rôle |
+|---|---|
+| `GET /integration/franchise/calendrier?shop=` | le calendrier des trois semaines de la boutique (`calendrier` de « Créer un post » : jours ouverts ou la raison, posts prévus, places par semaine), `postsMax` (9), `semaine` `{quota, programmes}`, `regles` (les règles de l'espace, lues : quota, heures, délai, horizon, jours, bornes de remise et de promotion, validation) et `modeles` (ceux que le réseau ouvre, sans `fp-trooper` ni les modèles à photo déposée). Rien n'est écrit |
+| `POST /integration/franchise/propositions` | `{shop, genre: proposer, jours, idee?}` ou `{shop, genre: autre, propositions, jour}` → `{propositions, phrase, semaines}` : celles du community manager de Troop (`sfCmProposer`), relues (`sfCmNormaliser`), chacune avec `canaux` `{fb, ig}`, le `texte` du modèle rempli et `image`, l'aperçu dessiné par le serveur (JPEG `data:` de 540 px ; `null` si elle porte une erreur). Rien n'est créé. Budget IA de la boutique épuisé chez Troop : 402 |
+| `POST /integration/franchise/posts` | `{shop, propositions}` (1 à 9, un jour chacune) → `{resultats: [{jour, ok, deja, id, statut, heure, titre, erreur}], programmes, semaines}`. Chaque proposition est relue, le texte est celui du modèle, le visuel est dessiné par le serveur, et le post part par `sfPostCreer` : toutes les règles de l'espace (délai, heures, jours, quota de la semaine, validation). Auteur au journal : « Franchisé (Assistant IA) · {boutique} » |
+
+Ce que ces routes tiennent, et que la recette vérifie :
+
+- **Une boutique, la sienne.** `shop` doit être une boutique du réseau (404 sinon) ; l'espace franchisé fermé par le
+  franchiseur : 403. Les posts créés sont d'origine `franchise`, pour cette boutique seule, sur ses canaux : une autre
+  boutique glissée dans une proposition est ignorée.
+- **Rien n'est pris de l'appelant** hors des champs d'une proposition (`jour`, `heure`, `modele`, `produit`, `remise`,
+  `offre`, `prixPromo`, `du`, `au`, `phrase`) : ni texte, ni visuel, ni statut. Une remise hors bornes est ramenée
+  dedans ; le modèle à texte libre `fp-trooper` n'est pas ouvert à l'agent.
+- **Un refus par post.** Le lot n'est refusé en entier (422) que s'il est mal fait (vide, plus de 9, jour illisible,
+  deux posts le même jour). Sinon un post refusé par une règle (quota atteint, jour trop proche, produit hors
+  catalogue) est dit pour lui seul, les autres partent.
+- **Idempotence par clé naturelle.** Un post de franchisé de la boutique, au même jour, du même modèle et du même
+  produit n'est pas créé deux fois (l'heure n'entre pas dans la clé : la relecture peut la décaler entre deux envois) : rejoué (double clic, relance du cockpit après un silence), l'appel rend
+  `deja: true` et le même `id`, `programmes: 0`.
+
+Écarts au standard : chemin sans segment `{app}` devant le domaine (routes du module Social), pas d'enveloppe
+`{success, data, meta}`, erreurs `{error}` sans code machine ; la boutique est dans la requête et non dans un jeton (le
+jeton de service n'a pas de tenant : le cockpit a vérifié la session du magasin avant d'appeler) ; les aperçus sont
+rendus en `data:` (un aperçu n'est pas gardé), pas en URL R2 ; pas de pagination (9 propositions au plus, 22 jours).
+Recette : section « Le community manager du dashboard magasin (cockpit) » de `api/social/bin/tests.php` (19 contrôles :
+401, 404, 405, 403, 402, 422, isolation, idempotence, refus par post, journal ; Troop simulé).

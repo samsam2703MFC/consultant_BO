@@ -844,6 +844,43 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   et dans « Aller à une page… » sont retirés ; `?as=savoir` ouvre Mes demandes. `GET /dashboard/assistance/savoir`
   répond une liste vide (`retire: true`) sans lire TF Buddy, pour un onglet du navigateur pas rechargé : **à retirer à
   la livraison suivante**. Rien n'est effacé dans TF Buddy.
+  **Chaque agent à son poste, et le community manager prépare des posts** (09/12/2026, Sam : « l'agent doit être capable
+  de créer des posts en nombre et de les poster », « bloqué sur le shop en question et les directives de la marque »,
+  « les agents doivent rester dans leur spécialisation, sinon transfert vers un autre agent », « un magasin ne peut
+  influer sur les règles des agents », « les actions n'engagent que des actions ou fonctions spécifiques des agents » ;
+  maquette `docs/maquettes/assistant-cm-posts` validée : « oui c'est bon ») :
+  - **Les fonctions d'un agent** : `AGT_FONCTIONS` (quel agent a quels écrans) et `AGT_ECRANS` (le bouton et la page de
+    chacun) dans `src/assistant_agents.php`. Le serveur ne laisse sous une réponse que les boutons du poste qui répond
+    (`amReponseDe` : l'écran d'un autre poste devient « aucun », chaque priorité gardée reçoit `action {bouton, dest}`) ;
+    « Voir mes produits » n'est plus à personne. Un écran ajouté : à la FIN d'`AM_ECRANS`, puis dans les deux tables.
+  - **Le transfert** : l'agent dit `autrePoste` (champ ajouté à la FIN d'`amSchema`) quand la question n'est pas de son
+    métier ; le serveur pose alors la question UNE fois au collègue (`amRepondre`, `agtCollegue` : jamais deux
+    transferts ; un collègue absent de l'équipe du magasin : la question est dite sans réponse, l'écran propose le bureau), la garde sous le nom de celui qui répond et rend `passe {de, phrase}` : l'écran écrit en tête de la
+    réponse qui a passé la question (`.ia-passe`). Une question passée coûte deux appels au modèle (le premier compté
+    à la référence `assistant:<n°>-passe`).
+  - **Les règles sont celles de la marque** : `agtCadre` (dans `agtPersona`) dit au modèle ses fonctions, les autres
+    postes, et qu'un magasin ne change pas ses règles (« Ça, je ne le fais pas… ») ; les gardes sont au serveur, pas dans
+    le prompt : boutons filtrés, posts composés par le Marketing, règles lues (`agpReglesTexte`), jamais réglées d'ici.
+  - **Les posts, sur place** (`src/assistant_posts.php`, le bloc `IAP` / `iaPosts*` de `dashboard.js`) : « Préparer mes
+    posts » (`fn:posts`, une destination qui n'ouvre pas de page : `agAller`) ouvre sous les à-faire du community manager
+    (l'onglet « À faire » de son travail, sur la page ; les propositions sont « Sa réponse ») le calendrier des trois semaines (jours fermés par le réseau, quota de chaque semaine, 9 posts au plus) et une idée
+    facultative ; l'agent propose un post par jour, au texte et au visuel des modèles de la marque (aucun texte libre,
+    rien du navigateur n'entre dans un post : seuls `AGP_CHAMPS` repartent) ; « Une autre idée », « Retirer », puis
+    **« Programmer les N posts » : le clic du franchisé, pour tout le lot — l'agent ne programme jamais seul**. Le modèle
+    peut demander un lot (`posts {nombre, idee}` de sa réponse, community manager seulement) : le serveur choisit les
+    jours (`agpJours`), l'écran propose, rien ne part sans le clic. Tout passe par le Marketing, de serveur à serveur
+    (`mar_api_url`, `erp_jeton_service` ; `/integration/franchise/{calendrier, propositions, posts}`, `marketing/app/api/social/src/agentboutique.php`,
+    l'application Marketing) et par les règles de « Créer un post » (quota, heures, remise, validation du
+    réseau : « À valider » se dit « Envoyé au réseau, à valider »). Sans réponse à la programmation : 504 « issue
+    incertaine », rien n'est renvoyé ; une erreur du Marketing pendant la programmation aussi (un post déjà programmé est
+    reconnu au même jour, même modèle, même produit : `deja`). Un à-faire qui lance la fonction garde une page dans `vue`
+    (« Créer un post », pour un onglet pas rechargé) et la nomme dans `fn` (`agtFnDe`) : jamais de `vue` en « fn: ». Au téléphone on lit : « à
+    l'ordinateur ». Routes `GET /assistant/magasin/posts?shop=`, `POST /assistant/magasin/posts/propositions`,
+    `POST /assistant/magasin/posts/programmer`. Le Marketing doit porter ses trois routes, sinon l'écran dit « mise à
+    jour à déployer ».
+  - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
+    (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
+    <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
   Tests : `php panel/bin/tests_assistant_agents.php`,
   `php trooper/tests/equipe_boutique.php`. Les vidéos d'instruction de l'Assistant IA (scénarios 21-*, 22-06, 24-01, 12-01)
   montrent l'écran d'avant : à retourner.
