@@ -1020,6 +1020,7 @@ function route(string $method, string $path): mixed
             $path === '/prospection/offres'            => ep_prospection_offres(),
             // Le suivi des offres par le Spécialiste vente, magasin par magasin, au siège (04/12/2026 ; lu par Troop)
             $path === '/reseau/offres-suivi'           => oaReseau(),
+            $path === '/reseau/rappels-paiement'       => rpReseau(),
             preg_match('#^/prospection/(\d{1,10})$#', $path, $m) === 1 => ep_prospection($m[1]),
             $path === '/visites/app'                   => ep_visites_app(),
             $path === '/visites/synthese'              => ep_visites_synthese(),

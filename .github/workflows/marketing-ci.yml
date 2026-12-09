@@ -397,7 +397,10 @@ jobs:
               echo "::error title=Aucune authentification exploitable::La clé n'exécute pas de commande et SSH_PASSWORD n'est pas défini. Ajoutez SSH_PASSWORD, ou installez une clé de déploiement sans commande forcée dans authorized_keys."
               exit 1
             fi
-            echo "SSH_OPTS=-p $SSH_PORT $HOST_OPTS" >> "$GITHUB_ENV"
+            # BatchMode=no EN TÊTE : les commandes ajoutent « -o BatchMode=yes », qui interdit à ssh de demander un
+          # mot de passe, et sshpass n'aurait plus rien à remplir (« Permission denied » même avec le bon). ssh garde
+          # la première valeur reçue pour une option : celle-ci l'emporte, en mode mot de passe seulement.
+          echo "SSH_OPTS=-p $SSH_PORT -o BatchMode=no $HOST_OPTS" >> "$GITHUB_ENV"
             echo "SSH_CMD=sshpass -e ssh" >> "$GITHUB_ENV"
             echo "Authentification par mot de passe."
           fi

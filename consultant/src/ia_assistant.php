@@ -510,8 +510,13 @@ function ep_ia_entrainement(): array
  */
 const IA_PARFAITES_PAGE = 24;
 
+/** Le panel injoignable : la liste /tasks n'est redemandée qu'au bout de ce délai (secondes). */
+const IA_TACHES_REESSAI = 600;
+
 /** Les tâches du panel par id : [nom, photo] — la liste /tasks (plusieurs pages), gardée une heure ; complétée par les
- *  noms que con_cq_ia a gardés (une tâche retirée du panel garde ainsi le sien). */
+ *  noms que con_cq_ia a gardés (une tâche retirée du panel garde ainsi le sien). Le panel injoignable : la dernière
+ *  liste connue reste, et l'échec est gardé IA_TACHES_REESSAI secondes (10/12/2026 : chaque ouverture de l'entraînement
+ *  le redemandait). */
 function iaTachesConnues(): array
 {
     $m = function_exists('setting') ? setting('iaTachesConnues', null) : null;
@@ -524,14 +529,19 @@ function iaTachesConnues(): array
             foreach ($brutes as $t) { if (!is_array($t)) { continue; } $n = tkNormTache($t); if ($n['id'] > 0) { $v[$n['id']] = ['nom' => $n['nom'], 'photo' => $n['photo']]; } }
         }
     }
+    if (!$lu && is_array($m) && is_array($m['v'] ?? null)) {
+        foreach ($m['v'] as $id => $t) { if ((int) $id > 0 && is_array($t)) { $v[(int) $id] = $t; } }
+    }
     try {
         foreach (Db::rows('SELECT DISTINCT task_id, tache FROM con_cq_ia WHERE tache IS NOT NULL') as $r) {
             $id = (int) $r['task_id'];
             if ($id > 0 && !isset($v[$id])) { $v[$id] = ['nom' => (string) $r['tache'], 'photo' => true]; }
         }
     } catch (Throwable $e) { /* sans la table : les noms du panel */ }
-    if ($lu) {
-        try { Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['iaTachesConnues', json_encode(['le' => time(), 'v' => $v], JSON_UNESCAPED_UNICODE)]); }
+    if ($lu || function_exists('tkLireListe')) {
+        // Lue : gardée une heure. Injoignable : « le » posé pour qu'elle ne soit redemandée qu'après IA_TACHES_REESSAI.
+        $le = $lu ? time() : time() - 3600 + IA_TACHES_REESSAI;
+        try { Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['iaTachesConnues', json_encode(['le' => $le, 'v' => $v], JSON_UNESCAPED_UNICODE)]); }
         catch (Throwable $e) { /* relu la prochaine fois */ }
     }
     return $v;

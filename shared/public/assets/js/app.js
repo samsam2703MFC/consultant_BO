@@ -14787,28 +14787,62 @@ class App {
   iaGdLire(forcer){
     if (!forcer && (this._iaGd !== undefined || this._iaGdLu)) { return this._iaGd || null; }
     this._iaGdLu = true;
-    readOne('/ia/guides').then(r => { this._iaGdLu = false; this._iaGd = r || { guides: {}, indispo: true }; this.setState({}); });
+    // Une lecture en échec n'est pas « aucun guide » : elle est signalée, et « Relire » la refait (forcer).
+    if (forcer) { this._iaGd = undefined; this.setState({}); }
+    readOne('/ia/guides').then(r => { this._iaGdLu = false; this._iaGd = r && r.guides ? r : { guides: {}, indispo: true }; this.setState({}); });
     return this._iaGd || null;
   }
+  /** Les guides sont lus (et lisibles) : avant, rien ne se décide sur leur contenu. */
+  iaGdConnus(){ const G = this.iaGdLire(); return !!G && !G.indispo; }
   iaGdDe(sujet){ const G = this.iaGdLire(); return ((G && G.guides) || {})[sujet] || []; }
+  iaGdParId(id){ for (const l of Object.values((this._iaGd && this._iaGd.guides) || {})) { const g = l.find(x => x.id === id); if (g) { return g; } } return null; }
   iaGdATexte(sujet, texte){ const t = String(texte || '').trim(); return !!t && this.iaGdDe(sujet).some(g => (g.textes || []).some(x => x.trim() === t)); }
-  /** Une écriture sur les guides : la réponse les rend tous. */
+  /**
+   * Une écriture sur les guides : la réponse les rend tous. Les écritures passent une à une, dans l'ordre des gestes,
+   * et un corps donné en fonction se calcule au moment de partir, sur la liste que la précédente a rendue (null : rien
+   * à envoyer). Rien n'est désactivé pendant ce temps : un clic juste après avoir quitté un texte n'est plus avalé.
+   */
   iaGdEcrire(methode, chemin, corps, message){
+    this._iaGdEnCours = (this._iaGdEnCours || 0) + 1;
     this.setState({ iaGdBusy: true });
-    return this.api(methode, chemin, corps).then(r => {
-      this.setState({ iaGdBusy: false });
+    const suite = (this._iaGdFile || Promise.resolve()).then(() => {
+      const c = typeof corps === 'function' ? corps() : corps;
+      return c === null ? null : this.api(methode, chemin, c);
+    }).then(r => {
       if (!r || r.ok === false) { return null; }
       if (r.guides) { this._iaGd = r; }
       if (message) { this.notify(message); }
-      this.setState({});
+      return r;
+    }, () => null).then(r => {
+      this._iaGdEnCours--;
+      this.setState({ iaGdBusy: this._iaGdEnCours > 0 });
       return r;
     });
+    this._iaGdFile = suite;
+    return suite;
   }
   iaGdCreer(sujet, champs, message){
     return this.iaGdEcrire('POST', '/ia/guides', Object.assign({ sujet }, champs), message || 'Guide ajouté — l’IA le reçoit avec chaque photo de cette tâche');
   }
-  iaGdTextes(g, textes, message){
-    return this.iaGdEcrire('PUT', '/ia/guides/' + g.id, { textes }, message);
+  /** Les textes d'un guide : f reçoit ceux qu'il a au moment de partir, et rend la nouvelle liste. */
+  iaGdTextes(id, f, message){
+    return this.iaGdEcrire('PUT', '/ia/guides/' + id, () => { const g = this.iaGdParId(id); return g ? { textes: f((g.textes || []).slice()) } : null; }, message);
+  }
+  /** Le texte t (vu à la place i) remplacé par v, ou retiré si v est vide — retrouvé par sa valeur si la liste a bougé. */
+  iaGdRemplacer(id, i, t, v, message){
+    return this.iaGdTextes(id, l => {
+      const k = l[i] === t ? i : l.indexOf(t);
+      if (k < 0) { if (v) { l.push(v); } return l; }
+      if (v) { l[k] = v; } else { l.splice(k, 1); }
+      return l;
+    }, message);
+  }
+  /** « Reprendre comme texte de la tâche » : un seul guide, même cliqué deux fois de suite. */
+  iaGdReprendre(sujet, texte){
+    if (this._iaGdReprise === sujet || this.iaGdATexte(sujet, texte)) { return; }
+    this._iaGdReprise = sujet; this.setState({ iaGdReprise: sujet });
+    this.iaGdCreer(sujet, { textes: [texte] }, 'Consigne reprise comme texte de la tâche')
+      .then(() => { this._iaGdReprise = null; this.setState({ iaGdReprise: null }); });
   }
   /** Un fichier choisi : une nouvelle photo guide (g absent), ou celle d'un guide qui n'en avait pas. */
   iaGdFichier(sujet, g){
@@ -14835,6 +14869,7 @@ class App {
     const G = this.iaGdLire();
     if (!sujet) { return null; }
     if (!G) { return { chargement: true }; }
+    if (G.indispo) { return { indispo: true, relire: () => this.iaGdLire(true) }; }
     const vide = S.iaGdVide || {};
     const fermer = id => this.setState(s => { const v = Object.assign({}, s.iaGdVide); delete v[id]; return { iaGdVide: v }; });
     return { busy: !!S.iaGdBusy, nouveau: this.iaGdFichier(sujet, null),
@@ -14843,10 +14878,9 @@ class App {
           set: e => {
             const v = String(e.target.value || '').trim();
             if (v === t) { return; }
-            const l = g.textes.slice(); if (v) { l[i] = v; } else { l.splice(i, 1); }
-            this.iaGdTextes(g, l, v ? 'Texte enregistré' : 'Texte retiré');
+            this.iaGdRemplacer(g.id, i, t, v, v ? 'Texte enregistré' : 'Texte retiré');
           },
-          retirer: () => this.iaGdTextes(g, g.textes.filter((x, j) => j !== i), 'Texte retiré') }));
+          retirer: () => this.iaGdRemplacer(g.id, i, t, '', 'Texte retiré') }));
         if (vide[g.id] !== undefined) {
           // Le brouillon garde ce qui est tapé (dans l'état de l'écran) et ne se ferme qu'une fois le texte enregistré :
           // un enregistrement refusé ne fait rien perdre.
@@ -14855,7 +14889,7 @@ class App {
               const v = String(e.target.value || '').trim();
               this.setState(s => ({ iaGdVide: Object.assign({}, s.iaGdVide, { [g.id]: v }) }));
               if (!v) { return; }
-              this.iaGdTextes(g, g.textes.concat([v]), 'Texte enregistré').then(r => { if (r) { fermer(g.id); } });
+              this.iaGdTextes(g.id, l => l.concat([v]), 'Texte enregistré').then(r => { if (r) { fermer(g.id); } });
             },
             retirer: () => fermer(g.id) });
         }
@@ -14902,9 +14936,11 @@ class App {
         } : null,
         dejaReprise: !!(rv && rv.consigne && rv.consigne.trim() === String(an.consigne_proposee || '').trim()),
         // Une tâche hors rayon : la consigne proposée devient un guide de textes seuls (src/ia_guides.php, 09/12/2026).
-        reprendreTache: !rv && String(cle).startsWith('tache:') && an.consigne_proposee && !this.iaGdATexte(cle, an.consigne_proposee)
-          ? () => this.iaGdCreer(cle, { textes: [an.consigne_proposee] }, 'Consigne reprise comme texte de la tâche') : null,
-        dejaTache: !rv && !!this.iaGdATexte(cle, an.consigne_proposee),
+        // Proposé seulement une fois les guides lus : avant, « déjà un texte de la tâche » ne se sait pas.
+        reprendreTache: !rv && String(cle).startsWith('tache:') && an.consigne_proposee && this.iaGdConnus() && S.iaGdReprise !== cle && !this.iaGdATexte(cle, an.consigne_proposee)
+          ? () => this.iaGdReprendre(cle, an.consigne_proposee) : null,
+        repriseEnCours: !rv && S.iaGdReprise === cle,
+        dejaTache: !rv && this.iaGdConnus() && !!this.iaGdATexte(cle, an.consigne_proposee),
         conseils: an.conseils_magasins || [],
         exemples: (an.exemples_suggeres || []).map(x => {
           const P = this.ctrlPhotosLire(x.shopId, x.date);
