@@ -1,5 +1,9 @@
 # Prompt agent de code — Design system « L'Atelier By » : pages incorporées et documents
 
+> **09/12/2026** — l'application Marketing est entrée dans `consultant_BO` (`marketing/app/`), qui a sa copie de ce
+> document (`docs/DESIGN_SYSTEM.md`, à la racine). Les deux ont divergé des deux côtés : à fusionner à la main ; d'ici
+> là, celle-ci vaut pour l'application, celle de la racine pour le cockpit.
+
 > **À donner tel quel à un agent de code**, ouvert dans le dépôt du module dont les pages sont incorporées
 > (Social, régie des écrans, cockpit, espace franchisé…). Joindre les deux captures, rangées à côté de ce
 > document : `docs/design-system/rail-reference.png` (le rail), `docs/design-system/page-reference.png`

@@ -1,5 +1,9 @@
 # Les quatre portails — registre de la réorganisation
 
+> **09/12/2026** — l'application Marketing est entrée dans `consultant_BO` (`marketing/app/`). Le registre qui fait
+> référence est `docs/PORTAILS.md`, à la racine du dépôt ; ce fichier est celui du dépôt `marketing` tel qu'il était ce
+> jour-là, gardé pour l'avancement détaillé du Marketing (Social, signage). Les deux ont divergé : à fusionner à la main.
+
 Décision du 06/11/2026 : il ne reste que **quatre portails et quatre dépôts**, chacun avec **son préfixe de
 tables**, tous dans la base de l'ERP, chacun exportable seul vers l'ERP à la fin du bac à sable.
 

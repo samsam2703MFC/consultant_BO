@@ -1,7 +1,26 @@
-# Module marketing — L'Atelier By
+# CLAUDE.md — marketing/app/ (l'application Marketing · L'Atelier By)
 
 Back-office marketing du réseau de franchise. PHP 8.3 + MySQL 8 côté API,
 Vite 7 + React 19 + TypeScript strict côté écran. Interface en français.
+
+**Où l'on est** (09/12/2026) : cette application avait son dépôt (`samsam2703MFC/marketing`) ; elle vit maintenant
+dans `consultant_BO`, sous `marketing/app/`, avec son historique. Lire d'abord le `CLAUDE.md` de la racine et celui
+de `marketing/` (le marketing du cockpit, à côté). Les chemins de ce fichier (`api/`, `db/`, `src/`, `signage/`…)
+partent de `marketing/app/` ; les documents communs (`docs/API_STANDARD.md`, `docs/PORTAILS.md`, le registre) sont
+ceux de la racine du dépôt.
+
+- **Deux exécutions, un domaine** : `marketing/src` et `marketing/public` sont servis par le cockpit (PHP sans
+  framework, `shared/`) ; `marketing/app/` est construite (Vite) et livrée à part, vers `/var/www/html/marketing`
+  (`/var/www/social` pour l'API Social, `/var/www/signage` pour la régie). Elles ne se chargent jamais ensemble et ne
+  partagent aucun fichier PHP : le cockpit parle à l'application par son API (`mar_api_url`), jamais par ses tables.
+- **CI et livraison** : `.github/workflows/marketing-*.yml` (détail : `ci/README.md`). Les tests tournent sur une
+  pull request qui touche `marketing/app/`. La mise en ligne suit la règle du dépôt (`shared/CLAUDE.md`) : PR fusionnée
+  dans la branche par défaut avec une ligne ajoutée à `marketing/app/deploy.trigger` (à `signage/deploy.trigger` pour
+  la régie), puis avance rapide de la branche de déploiement. Le cockpit n'emporte pas ce dossier sur son serveur.
+- **Clés** : `erp_cles`, par l'accesseur de chaque exécution et lui seul — `api/src/Support/Keys.php` (API),
+  `api/social/src/cles.php` (API Social) ; aucune autre requête SQL sur `erp_cles`
+  (`php shared/bin/tests_cles_acces.php`, bloquant dans la CI du Marketing). Les lignes `mar.{module}.{nom}` y restent chiffrées (clé
+  maîtresse hors base) ; les clés `commun` sont en clair, comme pour le cockpit.
 
 - Le module vit **dans la base de l'ERP** et n'y crée que des tables préfixées
   `mar_`. Il **lit** les tables de l'ERP, il ne les crée, ne les modifie et ne
@@ -23,21 +42,22 @@ Vite 7 + React 19 + TypeScript strict côté écran. Interface en français.
   plus) : ses écrans sont des vues React (`src/views/social/`, routes `social-*`), l'espace boutique des
   franchisés est une seconde application (`franchise/index.html`, `src/views/franchise/`, servie sous
   `/marketing/franchise/`), son API PHP vit dans `api/social/` (recette `api/social/bin/tests.php`, jobs
-  « Recette API Social » et « Déploiement API Social » de `ci.yml`, servie sous `/marketing/social/api/v1/social`).
+  « Recette API Social » et « Déploiement API Social » de `marketing-ci.yml`, servie sous `/marketing/social/api/v1/social`).
   Les anciennes adresses (`/social`, `/social_franchisee`, `SA ….dc.html`) restent servies en renvois : Meta,
   les QR codes et l'ERP les appellent encore.
-  La réorganisation en quatre portails et le registre des tables : `docs/PORTAILS.md`.
+  La réorganisation en domaines et le registre des tables : `docs/PORTAILS.md` de la racine (la copie
+  `marketing/app/docs/PORTAILS.md` est l'état du dépôt marketing au 09/12/2026, gardée pour son avancement détaillé).
 - **Le signage (régie d'affichage) est dans le Marketing** (20/11/2026, il avait son dépôt `signage`) : `signage/`
   (Node.js ≥ 22.5, base SQLite, lire `signage/README.md`), tables **`mar_sig_`** (`sig_` avant : renommées au
   démarrage par `signage/server/prefixe.js`, retour possible par `signage/deploy/prefixe.mjs`), livraison
-  `.github/workflows/deploy-signage.yml` (sur `signage/**` seulement ; `/var/www/signage`, service `signage`,
+  `.github/workflows/marketing-signage.yml` (déclencheur `signage/deploy.trigger` ; `/var/www/signage`, service `signage`,
   adresses `/signage`, `/film` et celles des écrans inchangées). Tests : `cd signage && npm ci && npm test`.
 - La suite `api/tests/smoke.php` doit passer deux fois de suite sur la même
   base : un test qui laisse une trace n'est vrai qu'une fois.
 
 ## Règles API (normatives)
 
-Toute API de ce repo suit `docs/API_STANDARD.md`. Avant d'écrire ou de modifier une route,
+Toute API de ce repo suit `docs/API_STANDARD.md` (racine du dépôt). Avant d'écrire ou de modifier une route,
 lis ce document et applique la checklist §19. Rappels non négociables :
 
 1. Chemin : `{API_BASE_URL}/api/v1/{app}/{domaine}/{ressource}` — app ∈ consultant | franchise |

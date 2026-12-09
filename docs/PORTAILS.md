@@ -32,7 +32,35 @@ Quatre domaines, un dossier et un préfixe de tables chacun, dans le dépôt `co
   au Master (`?m=&jeton=`, HMAC du secret `mastersJeton` et du sel du Master, renouvelable), sans mot de passe, comme
   `audit/` : il n'y voit que son cheptel. Le siège la règle dans le cockpit (Franchisés Master › Zones & cheptels,
   Rémunération).
-- **L'application Marketing reste dans son dépôt** (décision du 21/11/2026) : le module Marketing autonome — campagnes,
+- **L'application Marketing est versée dans ce dépôt** (décision de Sam du 09/12/2026, qui remplace celle du
+  21/11/2026 ci-dessous) : le dépôt `marketing` (samsam2703MFC/marketing) entre sous **`marketing/app/`**, tel quel et
+  avec son historique (fusion en sous-arbre de `main`, PR 130 du dépôt marketing). Ce qui a été réorganisé à l'entrée :
+  - **dossiers** : `marketing/src`, `marketing/public`, `marketing/bin` restent le marketing du cockpit (PHP sans
+    framework, servi par `shared/`) ; `marketing/app/` est l'application construite (Vite, React, API PHP 8.3, API
+    Social, régie Node). Deux exécutions qui ne se chargent jamais ensemble : la frontière reste l'API (`mar_api_url`,
+    jetons de service), aucune lecture de tables ni de fichiers de l'une par l'autre ;
+  - **clés** : `erp_cles`, par un accesseur et lui seul dans chaque exécution — `shared/src/erp_cles.php` (cockpit),
+    `marketing/app/api/src/Support/Keys.php` (API), `marketing/app/api/social/src/cles.php` (API Social, créé à
+    l'entrée : ses requêtes étaient dans cinq fichiers). `php shared/bin/tests_cles_acces.php` le vérifie pour tout le
+    dépôt. Aucune valeur n'a bougé : les lignes `mar.{module}.{nom}` restent chiffrées, les clés `commun` en clair ;
+  - **tables** : `mar_` (et `mar_sig_` pour la régie), comme avant ; les migrations du module restent les siennes
+    (`marketing/app/db/migrations/`, rejouées par sa CI sur MySQL 8, préfixe contrôlé) ;
+  - **CI et livraison** : ses workflows sont à la racine, préfixés `marketing-` ; les tests tournent sur une pull
+    request qui touche `marketing/app/` ; la livraison suit la règle du dépôt (branche de déploiement, déclencheurs
+    `marketing/app/deploy.trigger` et `marketing/app/signage/deploy.trigger`), vers les mêmes dossiers du serveur
+    (`/var/www/html/marketing`, `/var/www/social`, `/var/www/signage`). Le cockpit n'emporte pas `marketing/app/` ;
+  - **documents** : un seul `docs/API_STANDARD.md` (les deux copies étaient identiques). Restent en double, parce
+    qu'ils ont divergé des deux côtés et se fusionnent à la main : `docs/DESIGN_SYSTEM.md` et
+    `marketing/app/docs/DESIGN_SYSTEM.md`, ce registre et `marketing/app/docs/PORTAILS.md` (l'avancement détaillé du
+    dépôt marketing au 09/12/2026). Ceux de la racine font référence.
+
+  **Écarts connus du module à son entrée, non corrigés** : la régie garde ses clés hors d'`erp_cles`
+  (`/etc/signage/signage.env`, écrit par sa livraison depuis les secrets GitHub : comptes de la régie, compte TF Buddy,
+  clé Anthropic, clés S3) — elle est en SQLite et ne lit pas la base de l'ERP pour ses réglages ; le module a son
+  propre compte TF Buddy et ses propres adresses (`mar_variable`) à côté des clés communes `tfbuddy_*` ; sa livraison
+  reste un second workflow (le « un seul déploiement » ne vaut que pour le cockpit) ; ses routes ne sont pas au format
+  du standard (`marketing/app/docs/API_REGISTRY.md`). La bascule de la livraison : « À faire hors du code », plus bas.
+- **Historique — l'application Marketing dans son dépôt** (décision du 21/11/2026, remplacée le 09/12/2026) : le module Marketing autonome — campagnes,
   catalogues imprimés, Social, signage, ses migrations `0xx` (dont la 045 des tables reprises du cockpit) et son API
   (`mar_api_url` d'`erp_cles`) — vit dans le dépôt `marketing` (samsam2703MFC/marketing), qui ne sera pas versé ici :
   l'étape « 0b » du plan du 06/11 est abandonnée pour lui. Le dossier `marketing/` d'ici est le marketing du cockpit
@@ -167,7 +195,7 @@ Chaque étape est mise en ligne séparément, après accord.
 | 2c. Tables `mar_` du cockpit | **définitions** reprises par la migration `045_tables_reprises_du_cockpit.sql` (23 tables, sans clé étrangère vers `ceo_shop`). **Reste** : le code du cockpit qui les lit et les écrit (voir l'écart ci-dessous) |
 | 2d. Signage | à faire |
 | 0. Dépôt unique : le cockpit dans `pilotage-reseau/` | en cours |
-| 0b. `marketing/`, `recrutement-developpement/`, `formations/` versés dans le dépôt | remplacée : `formation/` fait le 19/11/2026 ; le Recrutement n'est plus un domaine (19/11) ; le dépôt `marketing` reste séparé (21/11/2026) |
+| 0b. `marketing/`, `recrutement-developpement/`, `formations/` versés dans le dépôt | `formation/` fait le 19/11/2026 ; le Recrutement n'est plus un domaine (19/11) ; le dépôt `marketing` versé dans `marketing/app/` le 09/12/2026 (il restait séparé depuis le 21/11) — code, CI et règles faits, bascule de la livraison à faire (voir « À faire hors du code ») |
 | 0c. Table commune des clés : `erp_cles` (remplace `master_variable_keys`) | fait le 7 nov. 2026 — Recrutement, Marketing (Social compris) et Pilotage y lisent et écrivent leurs clés ; plus aucune lecture croisée de tables (Scouting du Recrutement dans `crm_scouting_*`, réglages dans `crm_settings`, boutiques par l'API du Cockpit) |
 | 3 à 7 | à faire |
 
@@ -187,7 +215,30 @@ cockpit ne crée plus ces tables : c'est la migration 045 du Marketing qui les d
 
 - Copier dans les secrets de `consultant_BO` ceux des dépôts versés (noms donnés à chaque étape, jamais les
   valeurs), puis archiver `social`, `signage`, `atelier-espace-candidat`, `scouting`, `pwa_consultant` une fois
-  versés. Le dépôt `marketing` n'est pas archivé : il reste le dépôt de l'application Marketing (21/11/2026).
+  versés.
+- **La bascule du Marketing** (dépôt `marketing` versé le 09/12/2026 dans `marketing/app/`), dans cet ordre :
+  1. *Secrets et variables.* Recopier dans `consultant_BO` ceux qui sont posés dans le dépôt `marketing` (Settings →
+     Secrets and variables → Actions ; les valeurs ne se lisent pas, elles se ressaisissent). Secrets :
+     `MAR_DB_NAME`, `MAR_DB_USER`, `MAR_DB_PASSWORD`, `MAR_DB_HOST`, `MAR_DB_PORT` (s'ils y sont : sinon le `.env` du
+     serveur reste tel quel), `MAR_WEBSHOP_API_TOKEN`, `SSH_KNOWN_HOSTS` ; pour la régie `SIG_ADMIN_PASSWORD`,
+     `SIG_AGENCY_PASSWORD`, `TFBUDDY_PHONE`, `TFBUDDY_PASSWORD`, `ANTHROPIC_API_KEY`, `OVH_S3_ENDPOINT`,
+     `OVH_S3_BUCKET`, `OVH_S3_ACCESS_KEY`, `OVH_S3_SECRET_KEY`, `OVH_S3_REGION`. Variables : `DEPLOY_DIR`,
+     `DEPLOY_DIR_FRANCHISE`, `CONFIG_DIR`, `SSH_PORT`, `COCKPIT_PATH`, `MAR_BRAND_NAME`, `MAR_DEV_AUTH`,
+     `MAR_ERP_AUTH_BASE`, `MAR_ERP_SHOPS_TABLE`, `MAR_ERP_PRODUCTS_TABLE`, `MAR_ERP_CUSTOMERS_TABLE`,
+     `MAR_ERP_ROYALTY_INVOICE_TABLE`, `MAR_ERP_ROYALTY_LINE_TABLE`, `MAR_WEBSHOP_API_BASE`. L'accès SSH n'est pas à
+     recopier s'il est celui du cockpit (`185.180.206.46`, `root`, `DEPLOY_SSH_PASSWORD`) : les workflows s'y replient.
+     Un secret absent ne retire rien du serveur ; seule `MAR_DEV_AUTH` compte par son absence (sans `1`, l'identité
+     de développement est retirée du `.env` à la livraison) ; sans `SIG_ADMIN_PASSWORD`, les tests en ligne de la
+     régie se réduisent aux contrôles publics.
+  2. *Geler le dépôt `marketing`* : plus de fusion dans son `main` (sa CI y livrerait encore, depuis un code qui ne
+     suit plus). La branche `claude/wizardly-mccarthy-1ab9p4` de ce dépôt-là retire sa livraison et renvoie ici ;
+     la fusionner, puis archiver le dépôt. Un travail en cours là-bas se reporte ici : `git subtree pull
+     --prefix=marketing/app <dépôt marketing> <branche>` tant que `marketing/app/` n'a pas divergé, sinon à la main.
+  3. *Première livraison d'ici* : une PR qui crée `marketing/app/deploy.trigger` (une ligne : date, objet), fusionnée
+     dans la branche par défaut, puis l'avance rapide de la branche de déploiement. De même
+     `marketing/app/signage/deploy.trigger` pour la régie, quand on voudra la relivrer.
+  4. *Trooper* lit encore le dépôt `marketing` sur GitHub (`trooper/src/depots.php`) : une fois le dépôt gelé, il y
+     lirait un code figé — à repointer sur `marketing/app/` de ce dépôt.
 
 ## Registre des tables
 

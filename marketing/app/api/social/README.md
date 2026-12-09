@@ -7,7 +7,7 @@ et `src/views/franchise/` (espace boutique, `/marketing/franchise/`). Jusqu'au 0
 
 - **API** : `/marketing/social/api/v1/social/{domaine}/{ressource}` (aussi `/social/api/v1/social/…`, que Meta appelle)
 - **Dossier serveur** : `/var/www/social` (les visuels déposés, `public/uploads`, y restent)
-- **Installation** : `bin/deploy.sh`, lancé par le job « Déploiement API Social » de `ci.yml` (Apache, cron, tables)
+- **Installation** : `bin/deploy.sh`, lancé par le job « Déploiement API Social » de `.github/workflows/marketing-ci.yml` (Apache, cron, tables)
 - **Recette** : `php bin/tests.php` (MySQL, Graph Meta simulé), job « Recette API Social »
 - **Anciennes adresses** : `public/.htaccess` renvoie chaque ancien écran (`SA ….dc.html`) à son écran du
   Marketing, `espace/.htaccess` chaque page de `/social_franchisee` à l'espace boutique.
@@ -848,9 +848,9 @@ campagne dans le Marketing) présélectionne l'« Opération liée » d'un nouve
 
 ## Installation / déploiement
 
-Automatique : modifier `deploy.trigger` et pousser (workflow
-`.github/workflows/deploy.yml` : recette sur MySQL puis déploiement SSH). Secret
-GitHub requis dans ce dépôt : `DEPLOY_SSH_PASSWORD` (le même que le BO).
+Automatique : avec l'application Marketing (workflow `.github/workflows/marketing-ci.yml` : recette sur MySQL puis
+déploiement SSH, quand `marketing/app/deploy.trigger` change sur la branche de déploiement). Secret GitHub :
+`DEPLOY_SSH_PASSWORD` (le même que le BO), à défaut de ceux du Marketing.
 
 À la main, sur le serveur : `sudo bin/deploy.sh` — copie vers `/var/www/social`,
 alias Apache `/social`, `config/config.php` (chemin du BO, aucun secret),

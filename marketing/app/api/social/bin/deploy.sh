@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Déploiement de l'API Social du Marketing (api/social du dépôt marketing) sur le serveur.
+# Déploiement de l'API Social du Marketing (marketing/app/api/social de consultant_BO) sur le serveur.
 # À exécuter EN ROOT SUR LE SERVEUR, depuis une copie de api/social :
 #
 #   sudo bin/deploy.sh

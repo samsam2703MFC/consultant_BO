@@ -13,8 +13,9 @@ Un dépôt, quatre domaines, chacun dans son dossier et avec son préfixe de tab
 | [`shared/`](shared/) | Partagé : accès, clés (`erp_cles`), base, routeur de l'API, déploiement | noms conservés |
 | [`pilotage-reseau/`](pilotage-reseau/) | Hors périmètre : copie de l'ERP, module RH / Dimona | — |
 
-L'application Marketing (campagnes, catalogues imprimés, Social, signage) est dans le dépôt `marketing`, séparé de
-celui-ci (décision du 21/11/2026) ; `marketing/` d'ici est le marketing du cockpit.
+L'application Marketing (campagnes, catalogues imprimés, Social, signage) est dans [`marketing/app/`](marketing/app/)
+depuis le 09/12/2026 (elle avait son dépôt, `marketing`, versé ici avec son historique) : construite et livrée à part,
+vers `/marketing/` ; `marketing/src` et `marketing/public` sont le marketing du cockpit.
 
 Toutes les clés : une table commune, `erp_cles`, lue par `shared/src/erp_cles.php`. En ligne (serveur de test) :
 http://185.180.206.46/consulant_bo/ — mêmes adresses qu'avant la réorganisation.
