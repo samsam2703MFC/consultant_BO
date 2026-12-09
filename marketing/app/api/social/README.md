@@ -58,6 +58,15 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   ignore un lead d'un formulaire qui n'est pas le sien (une candidature du
   CRM peut voisiner avec les nôtres dans le même envoi). Le cron continue de
   relire nos formulaires (`socLeadsSync`).
+- **Le community manager du dashboard magasin** (`src/agentboutique.php`, 09/12/2026, Sam : « l'agent doit être capable
+  de créer des posts en nombre, de les poster », « bloqué sur le shop en question et les directives de la marque ») :
+  dans l'Assistant IA du dashboard (cockpit, `panel/src/assistant_posts.php`), l'agent propose un post par jour choisi
+  et, au clic du franchisé, les programme. Trois routes au jeton de service (`X-Service-Token`) :
+  `GET /integration/franchise/calendrier?shop=`, `POST /integration/franchise/propositions`,
+  `POST /integration/franchise/posts`. Les propositions sont celles du community manager de Troop, relues ; le texte
+  est celui du modèle, le visuel est dessiné par le serveur (jamais reçu), le post part par `sfPostCreer` (toutes les
+  règles de l'espace) ; un post refusé l'est pour lui seul, un lot rejoué ne crée rien en double. Contrat :
+  `docs/openapi/social-agent-boutique.yaml`, `docs/API_REGISTRY.md` §17.
 - **Posts Facebook de Troop** (l'assistant vocal du PDG, `trooper/` du cockpit ; 29/11/2026, Sam : « tu dois pouvoir me
   créer des posts Facebook, me montrer ce que ça donne, et quand je te demande de les poster, tu me les postes ») :
   `src/troop.php`, au jeton de service `erp_jeton_service` (en-tête `X-Service-Token`), ou au jeton du socle Trooper

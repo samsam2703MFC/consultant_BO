@@ -3176,6 +3176,44 @@ body.ia-ouvert{overflow:hidden}
 .ia-rep > .db-err + .ia-hd,.ia-bulle > .db-err + .ia-hd{border-top:0;padding-top:0;margin-top:0}
 .ia-bulle .ia-hd{flex-wrap:wrap}
 @media (max-width:900px){.jb{display:none}.ia-hd{flex-direction:column;align-items:flex-start}}
+/* Le community manager prépare des posts sur place (09/12/2026, maquette docs/maquettes/assistant-cm-posts validée) :
+   le préparateur dans son panneau (les jours, une idée), les propositions dans la réponse (une carte par post : le
+   visuel du modèle, le jour et l'heure, le texte), le pied (programmer le lot, ou ce qui est programmé). Sobre : pas
+   de badge, l'état par la couleur du texte. */
+.ia-prep-c:empty{display:none}.ia-prep-c.seul{padding:0 22px}
+.ia-prep{margin-top:14px;background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:8px;padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:6px 28px;align-items:start}
+.ia-prep.un{grid-template-columns:1fr auto;align-items:center}.ia-prep.un p{margin:0;font-size:13px}
+.ia-prep h5{margin:0 0 8px;font-size:13px;font-weight:400}.ia-prep .m{font-size:12px;color:var(--muted)}
+.ia-prep p.s{margin:8px 0 0;max-width:332px}.ia-prep p.i{margin:10px 0 0}.ia-prep .att{color:var(--prize-ink)}.ia-prep .ko{color:var(--stop)}
+.ia-cal{display:grid;grid-template-columns:repeat(7,44px);gap:4px}
+.ia-cal span{font-size:11px;color:var(--muted);text-align:center}
+.ia-cal button{height:34px;border:1px solid var(--color-border-tertiary);border-radius:6px;background:var(--color-surface);font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer;padding:0}
+.ia-cal button.x{color:var(--muted);border-style:dashed;cursor:default;opacity:.6}.ia-cal button.p{color:var(--muted)}
+.ia-cal button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.ia-cal button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ia-prep input{width:100%;box-sizing:border-box;height:36px;border:1px solid var(--color-border-tertiary);border-radius:8px;padding:0 12px;font:inherit;font-size:13px;background:var(--color-surface);color:var(--ink)}
+.ia-prep .b{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}.ia-prep .bb{display:flex;gap:8px;flex:none}
+.ia-posts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:14px}
+.ia-bulle .ia-posts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ia-post{border:1px solid var(--color-border-tertiary);border-radius:8px;overflow:hidden;background:var(--color-surface);display:flex;flex-direction:column}
+.ia-post.refait{opacity:.55}
+.ia-post img,.ia-post .v{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-bottom:1px solid var(--color-border-tertiary)}
+.ia-post .v{display:flex;align-items:center;justify-content:center;background:var(--color-background-secondary);color:var(--muted);font-size:12px}
+.ia-post div{padding:10px 12px 12px;font-size:12.5px;line-height:1.45}
+.ia-post b{display:block;font-weight:400;font-size:14px;margin-bottom:2px}
+.ia-post p{margin:0 0 8px}.ia-post .m{color:var(--muted);font-size:12px}.ia-post .t{margin:8px 0}
+.ia-post .ok{color:var(--green)}.ia-post .att{color:var(--prize-ink)}.ia-post .ko{color:var(--stop)}
+.ia-post .l{display:flex;gap:14px}.ia-post .l button{border:0;background:none;padding:0;font:inherit;font-size:12px;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.ia-post .l button:disabled{color:var(--muted);cursor:default}
+.ia-pied-posts{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:14px;padding-top:12px;border-top:1px solid var(--color-border-tertiary);font-size:12px;color:var(--muted)}
+.ia-pied-posts .b{display:flex;gap:8px;flex:none}.ia-pied-posts .ok{color:var(--green);font-size:13px}.ia-pied-posts .att{color:var(--prize-ink);font-size:13px}.ia-pied-posts .ko{color:var(--stop)}
+.ia-posts-n{margin:12px 0 0;font-size:13px;color:var(--prize-ink)}.ia-posts-a{margin-top:14px}
+/* Qui a passé la question : le premier agent, sa phrase ; l'agent qui répond en bordeaux. */
+.ia-passe{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding-bottom:12px;border-bottom:1px solid var(--color-border-tertiary);font-size:13px}
+.ia-passe img{width:46px;height:40px;flex:none}.ia-passe b{font-weight:400;color:var(--accent)}.ia-passe .m{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.ag-ordi{font-size:12px;color:var(--muted)}
+@media (max-width:1100px){.ia-posts{grid-template-columns:repeat(2,minmax(0,1fr))}.ia-prep{grid-template-columns:1fr}}
+@media (max-width:900px){.ia-pied-posts{flex-direction:column;align-items:flex-start}}
 .ag-att{margin:0;padding:10px 22px 12px;font-size:12.5px;color:var(--color-text-muted)}
 .ag-c{font:inherit;cursor:pointer;background:var(--color-surface);border:1px solid transparent;border-radius:10px;color:var(--color-text)}
 .ag-c:hover{border-color:var(--color-border-secondary)}

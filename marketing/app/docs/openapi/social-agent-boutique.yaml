@@ -1,0 +1,243 @@
+openapi: 3.1.0
+info:
+  title: Social — le community manager du dashboard magasin (intégration)
+  version: 1.0.0
+  description: |
+    Le community manager de l'Assistant IA du dashboard magasin (dépôt `consultant_BO`, `panel/src/assistant_posts.php`)
+    prépare des posts en nombre et les programme **sur place**, au clic du franchisé (9 décembre 2026). Le cockpit ne lit
+    ni n'écrit les tables du Marketing : il passe par ces trois routes, de serveur à serveur, avec le jeton de service.
+
+    Tout ce qui tient l'agent dans les directives de la marque est ici, pas au cockpit :
+    - la boutique est celle de la demande (`shop`), une boutique du réseau, l'espace franchisé ouvert ;
+    - les propositions sont celles du community manager de Troop, relues (`sfCmNormaliser`) : modèles ouverts par le
+      réseau seulement, le modèle à texte libre `fp-trooper` et les modèles à photo déposée écartés, remise ramenée dans
+      les bornes, produits du catalogue de la boutique ;
+    - à la programmation, chaque proposition est relue une seconde fois, le texte est celui du modèle, le visuel est
+      dessiné par le serveur (jamais reçu), et le post part par la route des franchisés (`sfPostCreer`) : délai, heures,
+      jours, quota de la semaine, validation. Un post refusé l'est pour lui seul.
+
+    Idempotence : par clé naturelle. Un post de franchisé de la même boutique, le même jour, du même modèle et du même
+    produit, n'est pas créé deux fois : la relance rend `deja: true` et son `id` (l'heure n'entre pas dans la clé : la
+    relecture peut la décaler entre deux envois).
+
+    Écarts au standard (`docs/API_REGISTRY.md` §17) : chemin sans segment `{app}` devant le domaine (routes du module
+    Social, `…/api/v1/social/integration/…`), pas d'enveloppe `{success, data, meta}`, erreurs `{error}` sans code machine,
+    boutique dans la requête (le jeton de service n'a pas de tenant : c'est le cockpit qui a vérifié la session du
+    magasin), aperçus rendus en `data:` et non en URL R2.
+servers:
+  - url: /marketing/social/api/v1/social
+security:
+  - serviceToken: []
+
+paths:
+  /integration/franchise/calendrier:
+    get:
+      summary: Le calendrier des trois semaines d'une boutique, ses places et les règles du réseau
+      parameters:
+        - { name: shop, in: query, required: true, schema: { type: string }, description: Le numéro de la boutique. }
+      responses:
+        '200':
+          description: Le calendrier, lu ; rien n'est écrit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [calendrier, postsMax, semaine, regles, modeles]
+                properties:
+                  calendrier:
+                    type: object
+                    description: Celui de « Créer un post » (`sfCmCalendrier`).
+                    properties:
+                      jours:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            jour: { type: string, format: date }
+                            ouvert: { type: boolean }
+                            raison: { type: [string, 'null'] }
+                            prevus: { type: integer }
+                      places:
+                        type: object
+                        description: Les places qui restent, par lundi de semaine.
+                        additionalProperties: { type: integer }
+                  postsMax: { type: integer, description: Posts par demande, au plus (9). }
+                  semaine:
+                    type: object
+                    properties:
+                      quota: { type: integer }
+                      programmes: { type: integer }
+                  regles: { $ref: '#/components/schemas/Regles' }
+                  modeles:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        nom: { type: string }
+                        type: { type: string }
+                        promo:
+                          type: [object, 'null']
+                          properties:
+                            kind: { type: string }
+                            min: { type: integer }
+                            max: { type: integer }
+        '401': { $ref: '#/components/responses/Erreur' }
+        '403': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '405': { $ref: '#/components/responses/Erreur' }
+
+  /integration/franchise/propositions:
+    post:
+      summary: Les propositions du community manager pour des jours choisis, relues, avec leur aperçu
+      description: |
+        `genre: proposer` demande un post par jour de `jours` (9 au plus) ; `genre: autre` refait le post du jour `jour`
+        parmi `propositions`. Rien n'est créé. La demande à Troop compte au budget IA de la boutique (402 s'il est épuisé).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop, genre]
+              properties:
+                shop: { type: string }
+                genre: { type: string, enum: [proposer, autre] }
+                jours: { type: array, maxItems: 9, items: { type: string, format: date } }
+                idee: { type: string, maxLength: 500 }
+                propositions: { type: array, items: { $ref: '#/components/schemas/PropositionEnvoyee' } }
+                jour: { type: string, format: date }
+      responses:
+        '200':
+          description: Les propositions relues.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [propositions, semaines]
+                properties:
+                  propositions: { type: array, items: { $ref: '#/components/schemas/Proposition' } }
+                  phrase: { type: string }
+                  semaines: { type: array, items: { $ref: '#/components/schemas/Semaine' } }
+        '401': { $ref: '#/components/responses/Erreur' }
+        '402': { $ref: '#/components/responses/Erreur' }
+        '403': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '422': { $ref: '#/components/responses/Erreur' }
+        '502': { $ref: '#/components/responses/Erreur' }
+
+  /integration/franchise/posts:
+    post:
+      summary: Programmer un lot de posts pour la boutique, par les règles des franchisés
+      description: |
+        Le lot est refusé en entier (422) s'il est vide, s'il dépasse 9 posts, si un jour est illisible ou si deux posts
+        tombent le même jour. Sinon chaque post est relu et programmé à part : `resultats` dit, jour par jour, ce qui est
+        parti (`ok`), ce qui l'était déjà (`deja`) et ce qui est refusé (`erreur`). Tout champ hors de
+        `PropositionEnvoyee` est ignoré (ni texte, ni visuel, ni boutique, ni statut ne viennent de l'appelant).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop, propositions]
+              properties:
+                shop: { type: string }
+                propositions: { type: array, minItems: 1, maxItems: 9, items: { $ref: '#/components/schemas/PropositionEnvoyee' } }
+      responses:
+        '200':
+          description: Le résultat, post par post.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resultats, programmes, semaines]
+                properties:
+                  resultats:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        jour: { type: string, format: date }
+                        ok: { type: boolean }
+                        deja: { type: boolean }
+                        id: { type: [string, 'null'] }
+                        statut: { type: [string, 'null'], description: '« Programmé », ou « À valider » si le réseau valide les posts.' }
+                        heure: { type: [string, 'null'] }
+                        titre: { type: [string, 'null'] }
+                        erreur: { type: [string, 'null'] }
+                  programmes: { type: integer, description: Posts créés par cet appel. }
+                  semaines: { type: array, items: { $ref: '#/components/schemas/Semaine' } }
+        '401': { $ref: '#/components/responses/Erreur' }
+        '403': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '422': { $ref: '#/components/responses/Erreur' }
+
+components:
+  securitySchemes:
+    serviceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+      description: Le jeton de service commun (`erp_jeton_service` d'`erp_cles`).
+  responses:
+    Erreur:
+      description: Refus.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+  schemas:
+    Regles:
+      type: object
+      description: Les règles de l'espace franchisé, réglées par le réseau (lecture seule).
+      properties:
+        quotaSemaine: { type: integer }
+        heureMin: { type: string }
+        heureMax: { type: string }
+        delaiMinHeures: { type: integer }
+        horizonJours: { type: integer }
+        jours: { type: array, items: { type: integer, minimum: 0, maximum: 6 } }
+        remiseMax: { type: integer }
+        promoDureeMax: { type: integer }
+        validation: { type: string }
+    Semaine:
+      type: object
+      properties:
+        lundi: { type: string, format: date }
+        utilises: { type: integer }
+        quota: { type: integer }
+    PropositionEnvoyee:
+      type: object
+      required: [jour, modele]
+      properties:
+        jour: { type: string, format: date }
+        heure: { type: string }
+        modele: { type: string }
+        produit: { type: string }
+        remise: { type: number }
+        offre: { type: string }
+        prixPromo: { type: number }
+        du: { type: string, format: date }
+        au: { type: string, format: date }
+        phrase: { type: string }
+    Proposition:
+      allOf:
+        - $ref: '#/components/schemas/PropositionEnvoyee'
+        - type: object
+          properties:
+            modeleNom: { type: string }
+            idee: { type: string }
+            titre: { type: string }
+            texte: { type: string, description: Le texte du modèle, rempli. }
+            erreurs: { type: array, items: { type: string } }
+            canaux:
+              type: object
+              properties:
+                fb: { type: boolean }
+                ig: { type: boolean }
+            image:
+              type: [string, 'null']
+              description: L'aperçu dessiné par le serveur (JPEG `data:` de 540 px de large ; le visuel fixe d'un modèle est lu sur le serveur et rendu en `data:` lui aussi, ou son adresse https) ; `null` si la proposition porte une erreur.
