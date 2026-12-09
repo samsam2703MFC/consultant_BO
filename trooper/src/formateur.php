@@ -270,19 +270,23 @@ function tr_formateur_parler(string $texte, array $page, ?callable $emettre = nu
     $conv = tr_formateur_conversation($nouvelle);
     $qid = tr_inserer('ai_tro_questions', $q + ['conversation_id' => (int) $conv['id'], 'statut' => 'en_cours', 'humeur' => 'reflechit']);
     if ($emettre) $emettre('question', ['id' => $qid]);
+    $dir = tr_direct_debut('q.' . $qid, ['genre' => 'q', 'titre' => mb_substr($texte, 0, 300), 'qui' => (string) $moi['nom'], 'profil' => (string) $moi['profil'], 'role' => 'formateur', 'formateur' => true]);
     tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $texte]]);
-    tr_message_ajouter((int) $conv['id'], 'system', tr_formateur_contexte($page));
+    tr_direct_maj($dir, ['etape_nom' => 'Contexte', 'maintenant' => 'Prépare le contexte (la page ouverte, la fiche du poste)']);
     try {
+        tr_message_ajouter((int) $conv['id'], 'system', tr_formateur_contexte($page));
         $r = tr_boucle($conv, ['role' => 'formateur', 'question_id' => $qid, 'effort' => tr_formateur_effort($texte),
-            'refus' => static fn() => tr_formateur_refus()], $emettre, 12);
+            'refus' => static fn() => tr_formateur_refus(), 'direct' => $dir], $emettre, 12);
     } catch (Throwable $e) {
         tr_maj('ai_tro_questions', $qid, ['statut' => 'erreur', 'humeur' => 'erreur', 'parole' => tr_erreur_lisible(tr_sans_secret($e->getMessage())), 'maj' => tr_maintenant()]);
+        tr_direct_fin($dir, tr_erreur_lisible(tr_sans_secret($e->getMessage())), true);
         throw $e;
     }
     $d = tr_decouper($r['texte']);
     if (($r['stop'] ?? '') === 'refusal' && $d['parole'] === '') $d['parole'] = 'Ça, je ne peux pas le traiter. Reformule autrement.';
     tr_maj('ai_tro_questions', $qid, ['parole' => $d['parole'], 'detail' => $d['detail'], 'humeur' => $d['humeur'], 'choix' => json_encode($d['choix'], JSON_UNESCAPED_UNICODE),
         'modele' => $r['modele'], 'statut' => 'repondu', 'maj' => tr_maintenant()]);
+    tr_direct_fin($dir, (string) $d['parole']);
     return ['question' => tr_question($qid), 'parole' => $d['parole'], 'detail' => $d['detail'], 'choix' => $d['choix']];
 }
 
