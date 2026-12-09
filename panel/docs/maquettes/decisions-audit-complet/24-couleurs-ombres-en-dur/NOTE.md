@@ -117,6 +117,44 @@ et `planche-lot3.png`) : 25 des 37 valeurs à ΔE > 2 au jeton, 12 gardées, deu
   sur un élément du banc (classe ou élément glissé, dit dans le titre). Non capturée : `.db-cql.mob` (le téléphone).
 - **Reste** : le lot 4 est codé plus haut (avec `--canal-web` et tous les `.fi-voile`) ; reste le lot 5 (le téléphone).
 
+**Codé le 09/12/2026 : suite du lot 4, sur l'accord de Sam (« oui pour tout »)** à la recommandation faite devant
+`planche-lot4c.png` et `planche-lot4d.png` : sur les 30 valeurs laissées, 21 au jeton (36 endroits), une retirée avec sa
+règle morte, 8 gardées ; des 7 bleus à part, `#1F5F8B` ×10 au jeton, les autres gardés.
+- **Au jeton proposé** : les crèmes → `--prize-soft` (`#FBECD8` ×5, `#FDF0D8`, `#F2E6D6`, les hachures `#E9DCC6`), les roses →
+  `--stop-soft` (`#F8E0E3` ×5, `#F8E3E5` ×2, `#FBE3E5`, `#FBE3E6`), les gris → `--chip` (`#FFF2E3` ×2), `--table-head`
+  (`#F3F7F3`, `#F3F7FB`), `--total-line` (`#FFF6E8`) ; les traits → `--line` (`#EADFCE`, la poignée `#D8D1C7`) ; les textes
+  discrets → `--muted` (`#6F675E`), `--faint` (`#BDB3A6`), `--prize-ink` (`#8A5A12`) ; `#222` ×4 → `--ink` ; le liseré d'un
+  stock négatif `rgba(192,24,43,.35)` → `rgba(163,32,20,.35)` ; `#A61E1E` ×3 → `--stop` ; l'intensité 3 de la frise des postes
+  `#A83B48` → `--chart-real` (pas retirée : `marketing/docs/maquettes/canaux-offres/a.html`, `b.html` et
+  `contexte-dashboard.html` écrivent `db-fz` / `hs` / `p3` et chargent `dashboard.css`).
+- **Le bleu `#1F5F8B` ×10** : les clients pro → `--canal-pro` ×7 (le bord de la carte B2B, la part et le chiffre du pro, la
+  série des jours, la barre, le bord et le chiffre de la tuile pro, le bord de la carte des canaux) ; la commande « en
+  cours », l'étiquette « facture », l'invendu « dégustation » → `--chart-goal` ×3. Le pro au téléphone (`.mb-r .v.pro`) et la
+  cuisson 3 de Production gardent `#1F5F8B` (le téléphone est au lot 5 ; la cuisson, une identification).
+- **Retirée** : `.op-fl .pis b.vi` (la ligne Vitrine de la frise de la journée), avec `#6B4A14` et `#E8CBA0`. Preuve :
+  `git grep` sur tout le dépôt (hors `*.sql`) — `op-fl` n'est écrit que par `ligneF` (`panel/public/dashboard/dashboard.js`),
+  appelée une seule fois, pour la ligne Équipe (des `b.eq`) ; aucune maquette n'écrit `op-fl`. Le garde-fou vérifie qu'elle
+  ne revient pas. Les autres règles de cette frise que rien n'écrit plus (`b.fo`, `b.cmd`, `.lbl`) ne sont pas demandées :
+  laissées (`.lbl` au jeton).
+- **Gardées**, dans `PERMISES` avec leur raison : l'or de l'objectif atteint `#F3E9C9`, le bleu clair « pas besoin de
+  recuire » `#E9EEF6`, les bleus de J−7 (`#2F5D8A` ×3, `#9FBBD6`, `#C6D8E8`, `#1F3F5E`, et `#2F6EA5`), la livraison
+  `#0F3B5C`, `#8C1020` ×4 (le jeton proposé est trop loin), `#2A78D6` ×3 (le plus proche est Facebook), `#1F4E8C` (comme à
+  Semaine et Tâches). **Hors des cas de l'accord, gardées et à redire à Sam** : `#B8742A` ×2 (le four et la production d'une
+  heure), `#9B1324` ×2 et `#9F1424` (les rouges foncés de « sans recuisson », du nombre à manquer, de l'étiquette
+  « casse » : leurs fonds sont passés à `--stop-soft`), `#E9C4C9` (un trait des hachures de la projection, avec `#D9A3AB`
+  gardé : `--chart-prev`, pas un fond `--stop-soft`).
+- **Preuve** (`capturer-lots.cjs suite4`, avant = 9eacdad91) : `comparaison-lot4b.json`, 48 déclarations, les 17 écrans du lot 4 ;
+  10 identiques à l'octet (l'Opérationnel et ses trois courbes, la vitrine, la fiche produit, le B2B, les commandes, le stock,
+  les Promotions : `.op-ds` couvre au bureau la plupart des règles) ; changent la fiche de stock (« sans recuisson »,
+  10 / 255), l'équipe (le bord des heures, la ligne choisie, 10 / 255), les invendus (les étiquettes, 29 / 255), le téléphone
+  (« vide », « va manquer », le liseré du stock, 10 / 255), et le bord de la carte des canaux du Mois et de la Semaine
+  (bleu → brun du B2B, 93 / 255 : il se voit, c'est voulu). Aucune erreur de page. `planche-lot4-suite-a.png` et `-b.png`
+  (6 782 et 6 834 px) : 24 zones agrandies avant / après ; les valeurs qu'aucun écran du banc ne montre (la carte B2B, la
+  tuile pro, la short life heure par heure, la promotion du jour, le verdict, J−7, la commande en cours, la frise des postes,
+  l'étiquette « production », la poignée d'une feuille à 740 px de large…) y sont glissées ou leur classe posée à la main
+  (dit dans le titre ; données fictives). `#BDB3A6` ne change rien à l'écran : `.op-ds` le met déjà à `--faint`.
+- **Reste** : la réponse de Sam sur les quatre gardées hors des cas ; le lot 5 (le téléphone).
+
 **Décision de Sam du 05/12/2026 devant la planche : « ok vas-y, je te confie ».** Les quatre recommandations sont prises :
 le voile du design system (`--veil`) ; tous les b au jeton, montrés lot par lot ; un seul bleu des canaux
 (`--canal-web: #1B6FA8`) ; les ombres portées : `--shadow-float` pour deux, un filet pour l'en-tête du téléphone, les
