@@ -83,17 +83,31 @@ dans le panel du consultant ».
 - **Le socle WSB** (04/12/2026) : Trooper est un socle multi-clients et L'Atelier By en est le client n°1. Le cockpit
   l'**encadre**. Tout ce qui est propre à l'encadrement doit être une option de Troop qui ne sait rien du cockpit, par
   exemple un mode « cadre » de sa page. Ce ne doit pas être du code de Troop recopié.
-- **L'identité au cockpit** : une page de Troop chargée dans le cockpit, sous `/trooper/` (même origine), est ouverte
-  par le cookie de siège `cockpit_s`, que `tr_siege_valide()` accepte déjà. Les pages `TR_AUTH_REELLE` (le back
-  office) aussi. Aucune connexion de plus.
+- **L'identité au cockpit** (corrigé après la relecture ; *mon choix*) :
+  - En ligne, le cockpit est ouvert (`acces = "ouvert"`, `shared/bin/deploy.sh`) : personne ne s'y connecte, donc
+    personne n'a de `cockpit_s`.
+  - Ouvrir le back office de Troop sans connexion le livrerait, avec ses clés, à quiconque atteint le cockpit.
+  - Donc **la connexion de Troop reste**, dans le cadre : ses identifiants de l'ERP, sa session `troop_s`.
+  - Une fois connecté, on n'y revient pas avant l'expiration de la session de Troop.
+  - Si le cockpit repasse en `console`, `cockpit_s` ouvre Troop sans connexion de plus, comme aujourd'hui.
+  - « Le siège seulement » est donc tenu par Troop (onglet Accès), pas par le rail.
 - **Le dashboard parle à Troop de serveur à serveur** :
   - par `trooper/public/trooper/api/boutique.php` ;
   - avec le jeton `erp_jeton_service` (en-tête `X-Service-Token`) ;
   - à l'adresse `tro_api_url` d'`erp_cles`, sinon ce serveur ;
   - chaque demande porte le client et la boutique.
-- **Le budget** : chaque question, chaque écoute et chaque voix comptent par l'op `conso`. Au budget épuisé :
-  - la question et le micro sont fermés (402 `BUDGET_IA_EPUISE`, comme aujourd'hui) ;
-  - la voix ne part plus ; la réponse reste écrite.
+- **Le budget** : chaque question, chaque écoute et chaque voix comptent dans le budget de la boutique.
+  - Aujourd'hui, seule la question compte : elle reçoit le 402 `BUDGET_IA_EPUISE` du dashboard.
+  - ElevenLabs est volontairement hors du budget (`TR_BTQ_VOIX_JOUR`, `trooper/src/boutiques.php`) : seule une limite
+    de 80 phrases par jour s'applique.
+  - `tr_btq_conso` ne sait chiffrer que Claude (`tr_cout_conso`).
+  - Il faut donc chez Troop :
+    - un prix de la voix (par caractère) et un de l'écoute (par minute) ;
+    - un débit de la conso à chaque `voix` et `ecoute` ;
+    - un refus de ces deux ops au budget épuisé.
+  - Au budget épuisé, le micro et la voix sont fermés ; la réponse reste écrite. *Mon choix* : la dictée se paie, elle
+    s'arrête avec le reste.
+  - Les prix et l'extension au community manager : voir « Réponses attendues ».
 - **Les tables** : rien de nouveau au dashboard (`panel_aia_*` existe). Si Troop doit garder quelque chose pour la voix
   des boutiques, c'est chez lui, en `ai_tro_*`, avec une migration de `trooper/`.
 - **Le design** : `docs/DESIGN_SYSTEM.md`. Pas de badge ni de pastille ; des rectangles arrondis ; l'état par la couleur
@@ -114,7 +128,7 @@ dans le panel du consultant ».
 
 - **Montrer (choisi).** Le cockpit charge les pages de Troop dans un cadre, sous son rail et ses onglets.
   - Troop garde son code, son adresse et ses tests.
-  - Le passage au socle WSB ne casse rien.
+  - Le passage au socle WSB ne change que l'adresse du cadre (voir « Même origine maintenant »).
   - Le prix : deux options d'affichage à ajouter à Troop (voir plus bas), et une page de cockpit par entrée.
 - **Déplacer (écarté).** On refait les pages de Troop dans l'application du consultant. C'est plus intégré, mais cela
   double le code et se défait au passage sur le socle.
@@ -136,6 +150,18 @@ dans le panel du consultant ».
   - Les onglets Trooper · Questions · Mémoire restent ceux de Troop.
 - « Moteur et clés » charge les Réglages de la page de Troop (`#reglages`, ouverts par l'adresse :
   `reglagesParAdresse`).
+- **La frise de l'Assistant de la marque** (*mon choix*) : choisir un poste montre à droite **sa fiche** (son humeur,
+  ce qui la cause, son rapport du matin), lue comme le back office la lit déjà. Ce que Troop répond ne change pas : on
+  lui parle comme à `/trooper/`. Trooper · Questions · Mémoire restent à gauche, une seule fois ; la colonne de droite a
+  « Sa réponse » (le `#sous-bulle` de la dernière réponse) et « Le poste choisi ».
+- **Même origine maintenant, origine propre plus tard** (*mon choix*) : le cadre est servi sous `/trooper/` du même
+  serveur.
+  - Le socle WSB aura son domaine. Pour que ce jour-là seul le réglage change, sans réécriture :
+    - le cockpit et Troop ne se parlent que par `postMessage`, avec une liste d'origines permises lue des deux côtés
+      (`tro_url` d'`erp_cles` côté cockpit) ;
+    - jamais par le `hash` du cadre écrit depuis le cockpit, ni par le DOM du cadre.
+  - La connexion reste celle de Troop (ci-dessus) : elle ne dépend pas de l'origine.
+  - Le cookie de siège, lui, ne vaudra plus après le déménagement. C'est accepté.
 
 ## Le dashboard en détail
 
@@ -164,8 +190,11 @@ dans le panel du consultant ».
     - choisit la voix et le ton (crie à l'humeur 5, comme `tr_btq_voix`) ;
     - compte par la limite du jour (`TR_BTQ_VOIX_JOUR` ou sa sœur) ;
     - rend le mp3 et ses temps, pour que la bulle suive les mots comme à `/trooper/`.
-- **La partie parlée et le détail** : Troop sépare ce qui se dit de ce qui se montre par `[[ecran]]`. Les réponses du
-  dashboard sont en JSON (`amSchema`) : la partie courte va dans la bulle et la voix, le reste dans « Sa réponse ».
+- **La partie parlée et le détail** (*mon choix*) : les réponses du dashboard sont en JSON (`amSchema`), pas en
+  `[[ecran]]`. Leur champ `resume` (une phrase, 25 mots au plus, « comme on le dirait ») va dans la bulle et dans la
+  voix ; le reste va dans « Sa réponse ». Le schéma ne change pas.
+- **Le micro et HTTPS** : le site est servi en https (`https://185.180.206.46/…`), le micro de `/trooper/` y marche
+  déjà. Le commentaire « servi en http » de `dashboard.js` (le scan de l'étiquette) est daté.
 - **Le budget** : la jauge reste dans l'en-tête et le détail au survol gagne « voix » et « écoute ». Épuisé : la saisie
   et le micro sont fermés, « Écouter » disparaît. Les « à faire », les rapports et Mes modèles restent.
 - **« Transmettre au bureau »** (sans réponse) reste sous la réponse, dans l'onglet « Sa réponse ».
@@ -201,3 +230,12 @@ Ses choix, à dire dans le plan :
 - `panel/CLAUDE.md` (Assistant IA), `trooper/CLAUDE.md` (le mode cadre, l'op de voix) et `docs/PORTAILS.md` (le groupe
   du rail).
 - Les vidéos d'instruction de l'Assistant IA (21-*, 22-06, 24-01, 12-01) montrent l'écran d'avant : à retourner.
+
+## Réponses attendues de Sam
+
+1. **A ou B** (point 1 de la maquette) : ce document suit B.
+2. **Le prix de la voix.**
+   - *Ma proposition* : les prix d'ElevenLabs de la facture (par 1 000 caractères dits, par minute écoutée), réglés
+     dans Troop › Budget et multipliés par le coefficient du client, comme Claude.
+   - Le community manager (Réseaux sociaux › Créer un post) parle déjà avec la même voix, aujourd'hui hors budget.
+     Il passe au budget lui aussi, pour une seule règle.
