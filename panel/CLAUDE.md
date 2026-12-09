@@ -850,8 +850,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     **« Programmer les N posts » : le clic du franchisé, pour tout le lot — l'agent ne programme jamais seul**. Le modèle
     peut demander un lot (`posts {nombre, idee}` de sa réponse, community manager seulement) : le serveur choisit les
     jours (`agpJours`), l'écran propose, rien ne part sans le clic. Tout passe par le Marketing, de serveur à serveur
-    (`mar_api_url`, `erp_jeton_service` ; `/integration/franchise/{calendrier, propositions, posts}`, dépôt marketing,
-    `api/social/src/agentboutique.php`) et par les règles de « Créer un post » (quota, heures, remise, validation du
+    (`mar_api_url`, `erp_jeton_service` ; `/integration/franchise/{calendrier, propositions, posts}`, `marketing/app/api/social/src/agentboutique.php`,
+    l'application Marketing) et par les règles de « Créer un post » (quota, heures, remise, validation du
     réseau : « À valider » se dit « Envoyé au réseau, à valider »). Sans réponse à la programmation : 504 « issue
     incertaine », rien n'est renvoyé (un post déjà programmé est reconnu, `deja`). Au téléphone on lit : « à
     l'ordinateur ». Routes `GET /assistant/magasin/posts?shop=`, `POST /assistant/magasin/posts/propositions`,

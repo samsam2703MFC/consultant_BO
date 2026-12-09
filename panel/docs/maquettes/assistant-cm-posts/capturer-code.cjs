@@ -6,7 +6,7 @@
  * routes de l'assistant sont jouées ICI, à la forme exacte du serveur (src/assistant_posts.php, src/assistant_magasin.php) :
  * rien ne part au Marketing ni chez Meta. Les visuels sont des rendus de la maquette du Marketing, pas des posts réels.
  * Le relais du serveur et le Marketing ont leurs propres tests (panel/bin/tests_assistant_posts.php, la recette de
- * l'API Social du dépôt marketing).
+ * l'API Social, marketing/app/api/social/bin/tests.php).
  *
  *   php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> &
  *   php panel/docs/maquettes/demandes-2026-12-05/assistant-boutons/fabriquer.php <banc> avant
@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const { DEMO, nouveauContexte } = require('../../../tools/videos/mock');
 const OUT = __dirname, DOS = process.argv[2], SITE = 'http://127.0.0.1:' + (process.env.FILM_PORT || 8099);
-const RENDUS = process.argv[3] || path.join(__dirname, '../../../../../marketing/docs/maquettes/trooper-cm/rendus');
+const RENDUS = process.argv[3] || path.join(__dirname, '../../../../marketing/app/docs/maquettes/trooper-cm/rendus');
 const METIERS = path.join(__dirname, '../../../../trooper/public/trooper/metiers');
 if (!DOS || !fs.existsSync(path.join(DOS, 'equipe.json'))) { console.error('usage : node capturer-code.cjs <dossier du banc> [rendus]'); process.exit(2); }
 

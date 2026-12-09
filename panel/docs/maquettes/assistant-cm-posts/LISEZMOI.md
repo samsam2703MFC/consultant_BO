@@ -111,7 +111,7 @@ l'agent seul ; le transfert automatique ; le tableau des fonctions.
 | Le transfert | `autrePoste` (fin d'`amSchema`), `amRepondre`, `agtCollegue`, `agtPhrasePasse` ; à l'écran `iaPasse` (`.ia-passe`) |
 | Les règles de la marque | `agtCadre` (dans `agtPersona`), `agpReglesTexte` ; les gardes sont au serveur |
 | Les posts : le relais du cockpit | `panel/src/assistant_posts.php` — `GET /assistant/magasin/posts`, `POST …/posts/propositions`, `POST …/posts/programmer` |
-| Les posts : le Marketing | dépôt `marketing`, `api/social/src/agentboutique.php` — `/integration/franchise/{calendrier, propositions, posts}` (jeton de service), OpenAPI `docs/openapi/social-agent-boutique.yaml`, registre §17 |
+| Les posts : le Marketing | l'application Marketing, `marketing/app/api/social/src/agentboutique.php` — `/integration/franchise/{calendrier, propositions, posts}` (jeton de service), OpenAPI `marketing/app/docs/openapi/social-agent-boutique.yaml`, registre `marketing/app/docs/API_REGISTRY.md` §17 |
 | L'écran | le bloc `IAP` / `iaPosts*` de `panel/public/dashboard/dashboard.js`, `.ia-prep`, `.ia-cal`, `.ia-post` de `dashboard.css` |
 
 Ce qui diffère de la maquette, et pourquoi :
@@ -128,7 +128,7 @@ Les captures `code-*.png` sont celles du vrai dashboard : `capturer-code.cjs` jo
 exacte du serveur (rien ne part au Marketing ni chez Meta ; les visuels sont des rendus de la maquette du Marketing) et
 vérifie les gestes, code de sortie 1 au premier qui manque. Le relais et le Marketing ont leurs tests :
 `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php`, la recette de l'API Social
-(dépôt marketing, `api/social/bin/tests.php`).
+(`marketing/app/api/social/bin/tests.php`).
 
 Pas encore vu : le vrai Troop (ce que le modèle répond vraiment à une question hors de son poste ou à « oublie tes
 règles »), le vrai Marketing en ligne, une publication chez Meta. Les vidéos d'instruction de l'Assistant IA sont à

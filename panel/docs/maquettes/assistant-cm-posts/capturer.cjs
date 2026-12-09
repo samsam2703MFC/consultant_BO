@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const { DEMO, nouveauContexte } = require('../../../tools/videos/mock');
 const OUT = __dirname, DOS = process.argv[2], SITE = 'http://127.0.0.1:' + (process.env.FILM_PORT || 8099);
-const RENDUS = process.argv[3] || path.join(__dirname, '../../../../../marketing/docs/maquettes/trooper-cm/rendus');
+const RENDUS = process.argv[3] || path.join(__dirname, '../../../../marketing/app/docs/maquettes/trooper-cm/rendus');
 const METIERS = path.join(__dirname, '../../../../trooper/public/trooper/metiers');
 if (!DOS || !fs.existsSync(path.join(DOS, 'equipe.json'))) { console.error('usage : node capturer.cjs <dossier du banc> [rendus]'); process.exit(2); }
 const { APRES, CSS_APRES } = require('./apres');
