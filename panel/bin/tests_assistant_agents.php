@@ -198,9 +198,25 @@ $TROOP['code'] = 200;
 verifie('une lecture des offres qui casse ne casse pas l’équipe', count(agtEquipe(2, $troop, null, static function (int $s): array { throw new RuntimeException('TF Buddy muet'); })['agents']) === 12);
 verifie('« offres » est une page du dashboard', (bool) preg_match("/\\['offres', '/", (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js')));
 $noms = array_column(amOutils(), 'name');
-verifie('l’outil offres_clients : le dernier des outils (le préfixe gardé ne bouge pas), au catalogue des mesures, et la consigne le nomme',
-    end($noms) === 'offres_clients' && count(array_unique($noms)) === count($noms) && str_contains(json_encode(AM_KPIS, JSON_UNESCAPED_UNICODE), 'offres_clients')
+verifie('l’outil offres_clients : à la fin des outils (le préfixe gardé ne bouge pas), au catalogue des mesures, et la consigne le nomme',
+    $noms[count($noms) - 2] === 'offres_clients' && count(array_unique($noms)) === count($noms) && str_contains(json_encode(AM_KPIS, JSON_UNESCAPED_UNICODE), 'offres_clients')
     && str_contains(AM_SYSTEME, 'offres_clients'), json_encode(array_slice($noms, -3)));
+echo "Le Directeur financier et les impayés (09/12/2026)\n";
+$impAFaire = [['faire' => 'Valider les rappels de paiement', 'raison' => '2 entreprises : le rappel est écrit, il attend votre accord', 'vue' => 'factures:emises:impayes', 'bouton' => 'Ouvrir les impayés']];
+$EF = agtEquipe(2, $troop, null, static fn (int $s) => [], static fn (int $s) => $s === 2 ? $impAFaire : []);
+$df = $agent($EF, 'directeur-financier');
+verifie('les rappels qui attendent le magasin dans Factures, en tête de ses « à faire »', $df['aFaire'][0] === $impAFaire[0], json_encode($df['aFaire'], JSON_UNESCAPED_UNICODE));
+verifie('… à lui seul', !array_filter($EF['agents'], static fn ($a) => $a['id'] !== 'directeur-financier' && in_array($impAFaire[0], $a['aFaire'], true)));
+verifie('sa fonction dit les impayés ; « Où en sont mes impayés ? » d’abord ; il a un rapport',
+    $df['fonction'] === 'Ventes, marges, coûts, impayés' && $df['questions'][0] === 'Où en sont mes impayés ?' && count($df['questions']) <= 4 && $df['rapport'] === true, json_encode($df, JSON_UNESCAPED_UNICODE));
+$TROOP['code'] = 0;
+verifie('Troop muet : les rappels restent à faire', $agent(agtEquipe(2, $troop, null, static fn (int $s) => [], static fn (int $s) => $impAFaire), 'directeur-financier')['aFaire'] === $impAFaire);
+$TROOP['code'] = 200;
+verifie('une lecture des impayés qui casse ne casse pas l’équipe', count(agtEquipe(2, $troop, null, null, static function (int $s): array { throw new RuntimeException('TF Buddy muet'); })['agents']) === 12);
+verifie('« factures:emises:impayes » est une destination connue, et factures.js l’ouvre', agtDestinationConnue('factures:emises:impayes')
+    && str_contains((string) file_get_contents(__DIR__ . '/../public/dashboard/factures.js'), "o.intention.filtre === 'impayes'"));
+verifie('l’outil impayes_clients : le dernier des outils, au catalogue des mesures, et la consigne le nomme',
+    end($noms) === 'impayes_clients' && str_contains(json_encode(AM_KPIS, JSON_UNESCAPED_UNICODE), 'impayes_clients') && str_contains(AM_SYSTEME, 'impayes_clients'), json_encode(array_slice($noms, -3)));
 verifie('la conversation du Spécialiste vente : un groupe « Les offres »', in_array('Les offres', array_column(AIV_QUESTIONS['groupes'], 0), true));
 
 echo "Ce qui part au navigateur\n";

@@ -110,6 +110,7 @@ tr_api(function () {
                     break;
                 }
                 case 'danse': tr_danse_ecrire(array_intersect_key($in, TR_DANSE_DEFAUT)); break;
+                case 'rappels_delais': tr_rappels_delais_ecrire($in); break;   // les rappels de paiement des magasins (Directeur financier)
                 case 'parametre': {
                     $cle = (string) ($in['cle'] ?? '');
                     if (!in_array($cle, ['humour', 'franchise', 'concision', 'autonomie'], true)) throw new InvalidArgumentException('réglage inconnu');
@@ -150,6 +151,7 @@ tr_api(function () {
         // la bibliothèque complète : les lectures du cockpit (son routeur) et du Social
         'api_bibliotheque' => ['cockpit' => tr_api_bibliotheque(), 'social' => TR_SOCIAL_BIBLIOTHEQUE],
         'danse' => tr_danse_cfg(),
+        'rappels_delais' => tr_rappels_delais() + ['defaut' => tr_rappels_delais() === TR_RAPPELS_DEFAUT],
         'danses' => TR_DANSES,
         'parametres' => array_intersect_key($parametres, array_flip(['humour', 'franchise', 'concision', 'autonomie'])),
         'magasins' => tr_cockpit() ? tr_bo_magasins() : [],

@@ -860,6 +860,29 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     n'envoie, ne relance et ne convertit jamais rien. Il ne lit ni e-mail, ni téléphone, ni texte de message.
   - **L'horloge démarre seule** : `bin/boite_cron.sh` pose le jeton `boiteJeton` s'il manque. Avant cela, l'horloge
     s'arrêtait sans jeton, et le jeton ne naissait qu'avec un magasin (le 05/12/2026 : `allumes: 0`, `horloge: null`).
+- **Factures › Impayés des entreprises : le Directeur financier de Troop** (`src/rappels_agent.php`, le bloc `rp` de
+  `public/dashboard/factures.js` + `factures.css`, 09/12/2026, Sam : « l'agent financier doit pouvoir en fonction des
+  paramètres : rappel automatique 7 jours = rappel doux, 14 jours rappel, ensuite mail + SMS tous les 7 jours ; il s'occupe
+  de tout ça et te fait un rapport » ; maquette `docs/maquettes/rappels-paiement-financier` validée : « 1 oui 2 oui 3 oui,
+  code-le » ; plan `docs/superpowers/plans/2026-12-09-rappels-paiement-directeur-financier.md`) : le poste MET-25 rappelle
+  les factures échues des entreprises du magasin (lues dans TF Buddy, `rpEntreprises`, jamais gardées) — rappel doux à
+  J+7, rappel à J+14 (e-mail), puis rappel ferme e-mail + SMS tous les 7 jours, **un message par entreprise** (toutes ses
+  factures échues), « à appeler » après 3 rappels sans paiement (les rappels continuent), il s'arrête quand la facture est
+  payée ou créditée et le compte (« payé après rappel »). Trois modes, **« Prépare, vous validez » par défaut**
+  (`rpAllumerParDefaut`, la boîte reliée ; « Éteint » choisi le reste) ; en « Relance seul », 9 h – 19 h, pas le dimanche.
+  Jamais seul : une remise, un échéancier, une note de crédit. Suspendre un client ou une facture (paiement annoncé,
+  litige). **Les trois délais sont ceux du réseau**, réglés au back office de Troop (page du Directeur financier, op
+  `rappels_delais`) et lus de serveur à serveur (`rpDelais`, op `rappels` de `boutique.php`, gardés 15 min ; Troop muet :
+  7 · 14 · 7, et la bande le dit) : le magasin les lit, il ne les règle pas. Derrière le verrou de la boîte (routes
+  `/dashboard/boite/rappels-suivi…`, horloge `bmCron` → `rpHorloge`). Tables `panel_rappel_agent`, `panel_rappel_suivi`,
+  `panel_rappel_pause`. Au siège : `GET /reseau/rappels-paiement` (`rpReseau`, lu par Troop ; ni e-mail, ni téléphone, ni
+  texte). **Dans l'Assistant IA** : sa fonction « Ventes, marges, coûts, impayés », « Où en sont mes impayés ? » d'abord,
+  ses à-faire en tête (`rpAFaire`, vers `factures:emises:impayes`), son rapport (`agrFinancier`, `src/assistant_rapports.php` :
+  échu, mode et délais, à valider, à appeler, envoyés 7 j, payés après rappel 30 j) et l'outil `impayes_clients` (`rpOutil`,
+  à la FIN d'`amOutils`, lecture seule). Banc en **boîte réelle** (base de TEST, Dovecot et SMTP locaux, TF Buddy simulé,
+  SMS au journal : `clients-panel/banc/boite_banc.php`, `semer_rappels.php`) et captures `code-*.png` : section « Code »
+  du `LISEZMOI.md` de la maquette. Tests : `php panel/bin/tests_rappels_agent.php` (base de test),
+  `php trooper/tests/rappels_paiement.php`.
 - **« ↻ Relire » relit tout** (05/12/2026, Sam : « dans le refresh du dashboard faire un reload de tout le dashboard, de
   toutes les sections de l'opérationnel », « parfait qu'il relise les photos aussi » ; `docs/maquettes/relire-tout`) : le
   bouton passe par `relireTout` (`public/dashboard/dashboard.js`). Une fois par minute au plus, les lectures de la page
