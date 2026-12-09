@@ -422,7 +422,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   sans composé (allergènes, fiches, liste des prix IT, PL ou générale, rapports de TF Buddy) garde le sien. **La note de
   crédit d'un prix** (décision 11, variante A) : une ligne par écart de total, ce qui change en gris dessous
   (`facDocTableAvoir`), depuis les lignes émises (`facDocOrigine`) ; sans elles, ou si les écarts ne retombent pas sur
-  la note, l'original. **Les émojis et « ⌀ »** des libellés de TF Buddy (décision 13, 05/12/2026 ; Gotham ne les a pas) :
+  la note, l'original. **Le détail des tickets** (09/12/2026, maquette `docs/maquettes/facture-detail-tickets` validée) : la
+  facture composée a une page 2, un groupe par ticket et ses articles (`facDocDetailTickets`, les lignes `include=products`) ;
+  pas de page si une ligne n'a pas son ticket ou si elles ne retombent pas sur la facture. **Les émojis et « ⌀ »** des libellés de TF Buddy (décision 13, 05/12/2026 ; Gotham ne les a pas) :
   à la composition seulement, les émojis sont retirés et « ⌀ » s'écrit « Ø » (`dmTexte`, par `dmE` et `dmCssTexte`) ;
   l'écran et l'original gardent les libellés. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
   `docs/maquettes/documents-graisse`) : en ligne, tout sortait en Gotham-Black (la « Gotham » du moteur des PDF, dont le
