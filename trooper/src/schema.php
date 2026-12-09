@@ -158,6 +158,15 @@ function tr_schema_a_jour(PDO $pdo): void {
             $pdo->prepare("DELETE FROM ai_tro_reglages WHERE cle IN ('boutique.budget_mois', 'boutique.coef')")->execute();
         }
     }
+    // Les dépôts versés dans consultant_BO le 09/12/2026 (marketing, signage ; social l'était dans marketing) : leur ligne
+    // passe inactive tout de suite, sans attendre une synchronisation, pour que Troop ne lise plus le code gelé
+    // (TR_DEPOTS_VERSES, src/depots.php ; la synchronisation suivante retire aussi l'index des classes et la copie).
+    if ((int) ($v ?? 0) > 0 && (int) $v < 11) {
+        require_once __DIR__ . '/depots.php';
+        $q = $pdo->prepare('UPDATE ai_tro_depots SET actif = 0, description = ? WHERE LOWER(nom_complet) = LOWER(?)');
+        $c = $pdo->prepare('DELETE FROM ai_tro_classes WHERE LOWER(depot) = LOWER(?)');
+        foreach (array_keys(TR_DEPOTS_VERSES) as $ancien) { $q->execute([tr_depot_verse_texte($ancien), $ancien]); $c->execute([$ancien]); }
+    }
     require_once __DIR__ . '/caractere.php';
     tr_caractere_graine($pdo);
     $now = date('Y-m-d H:i:s');

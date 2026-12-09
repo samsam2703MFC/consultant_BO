@@ -721,5 +721,53 @@ ok('les sous-agents ont tourné dans leurs processus et la mission est finie', $
 [$c, , $j] = $http('GET', 'questions.php');
 ok('questions.php : la liste et les missions', $c === 200 && count($j['questions']) >= 8 && $j['missions'][0]['enfants']);
 
+echo "Les dépôts versés dans consultant_BO (09/12/2026 : marketing, signage ; social par marketing)\n";
+foreach (['samsam2703MFC/consultant_BO', 'samsam2703MFC/marketing', 'samsam2703MFC/signage'] as $nd) {
+    [$cpt, $crt] = explode('/', $nd);
+    tr_inserer('ai_tro_depots', ['nom_complet' => $nd, 'compte' => $cpt, 'nom' => $crt, 'branche' => 'main', 'pousse' => tr_maintenant(), 'maj' => tr_maintenant()]);
+}
+$z = "$tmp/cbo.zip"; $za = new ZipArchive(); $za->open($z, ZipArchive::CREATE);
+$za->addFromString('cbo-abc9999/marketing/app/api/src/Campagne.php', "<?php\nfinal class Campagne {}\n// cle_versee\n");
+$za->addFromString('cbo-abc9999/shared/src/erp_cles.php', "<?php\n// cle_versee hors du dossier\n");
+$za->close();
+tr_instantane_depuis_zip(tr_depot('samsam2703MFC/consultant_BO'), $z);
+$z = "$tmp/mkt.zip"; $za = new ZipArchive(); $za->open($z, ZipArchive::CREATE);
+$za->addFromString('mkt-def8888/api/src/Gele.php', "<?php\nfinal class Gele {}\n// cle_versee dans le code gelé\n");
+$za->close();
+tr_instantane_depuis_zip(tr_un('SELECT * FROM ai_tro_depots WHERE nom_complet = ?', ['samsam2703MFC/marketing']), $z);
+// Une installation d'avant (schéma 10) : la montée de version passe les dépôts versés inactifs, sans synchronisation.
+tr_q("UPDATE ai_tro_reglages SET val = '10' WHERE cle = 'schema.version'");
+tr_schema_a_jour(tr_pdo());
+$lm = tr_un('SELECT * FROM ai_tro_depots WHERE nom_complet = ?', ['samsam2703MFC/marketing']);
+ok('montée au schéma 11 : marketing inactif, la description dit où lire, ses classes retirées', !(int) $lm['actif'] && str_contains((string) $lm['description'], 'dossier marketing/app')
+    && !(int) tr_val("SELECT COUNT(*) FROM ai_tro_classes WHERE depot = 'samsam2703MFC/marketing'") && (int) tr_val("SELECT val FROM ai_tro_reglages WHERE cle = 'schema.version'") === TR_SCHEMA_VERSION, json_encode($lm));
+ok('signage inactif lui aussi', !(int) tr_val("SELECT actif FROM ai_tro_depots WHERE nom_complet = 'samsam2703MFC/signage'"));
+$dm = tr_depot('marketing');
+ok('« marketing » mène à consultant_BO, dossier marketing/app', $dm['nom_complet'] === 'samsam2703MFC/consultant_BO' && $dm['dossier'] === 'marketing/app' && $dm['verse_de'] === 'marketing');
+ok('« samsam2703MFC/social » aussi (fondu dans le Marketing le 06/11/2026)', tr_depot('samsam2703MFC/social')['dossier'] === 'marketing/app');
+ok('« signage » mène au dossier signage', tr_depot('SIGNAGE')['dossier'] === 'signage');
+ok('lire_fichier : un chemin du dépôt gelé se lit dans marketing/app', str_contains(tr_lire_fichier($dm, 'api/src/Campagne.php'), "samsam2703MFC/consultant_BO/marketing/app/api/src/Campagne.php")
+    && str_contains(tr_lire_fichier($dm, 'marketing/app/api/src/Campagne.php'), "2\tfinal class Campagne"));
+$rc = tr_chercher_code('cle_versee', ['marketing']);
+ok('chercher_code sur marketing : son dossier seulement', $rc && !array_filter($rc, fn($l) => !str_contains($l, 'samsam2703MFC/consultant_BO/marketing/app/')), implode(' | ', $rc));
+$rc = tr_chercher_code('cle_versee');
+ok('chercher_code sur tous les dépôts : jamais le code gelé', $rc && !array_filter($rc, fn($l) => str_contains($l, 'samsam2703MFC/marketing/')), implode(' | ', $rc));
+[$t] = tr_outil_executer('lister_depots', (object) [], []);
+ok('lister_depots : marketing n\'y est plus, consultant_BO oui', !str_contains($t, 'samsam2703MFC/marketing ') && str_contains($t, 'samsam2703MFC/consultant_BO'), $t);
+[$t] = tr_outil_executer('lister_fichiers', (object) ['depot' => 'marketing'], []);
+ok('lister_fichiers sur marketing : marketing/app seulement', str_contains($t, 'marketing/app/api/src/Campagne.php') && !str_contains($t, 'shared/src'), $t);
+[$t] = tr_outil_executer('chercher_classes', (object) ['requete' => 'e', 'depot' => 'marketing'], []);
+ok('chercher_classes sur marketing : la classe de marketing/app, pas celle du code gelé', str_contains($t, 'marketing/app/api/src/Campagne.php') && !str_contains($t, 'Gele'), $t);
+[$t, $e] = tr_outil_executer('enregistrer_audit', (object) ['depot' => 'marketing', 'resume' => 'x', 'audit' => 'x'], []);
+ok('enregistrer_audit sur un dépôt versé : refusé (l\'audit de consultant_BO reste le sien)', $e && str_contains($t, 'versé'), $t);
+$avant = (int) tr_val('SELECT MAX(id) FROM ai_tro_actions');
+[$t] = tr_outil_executer('proposer_pull_request', (object) ['depot' => 'marketing', 'titre' => 'Corriger', 'description' => 'x', 'fichiers' => [(object) ['chemin' => 'api/src/Campagne.php', 'contenu' => 'a']]], ['question_id' => null]);
+$pa = json_decode((string) tr_val('SELECT params FROM ai_tro_actions WHERE id > ? ORDER BY id DESC', [$avant]), true);
+ok('pull request sur marketing : vers consultant_BO, fichier dans marketing/app', ($pa['depot'] ?? '') === 'samsam2703MFC/consultant_BO' && ($pa['fichiers'][0]['chemin'] ?? '') === 'marketing/app/api/src/Campagne.php', json_encode($pa));
+tr_q('DELETE FROM ai_tro_actions WHERE id > ?', [$avant]);
+ok('tr_depot_chemin : déjà dans le dossier, inchangé ; autre dépôt, inchangé', tr_depot_chemin($dm, 'marketing/app/x') === 'marketing/app/x' && tr_depot_chemin(tr_depot('acme/boutique'), 'src/x') === 'src/x');
+tr_depots_verses_retirer();
+ok('la synchronisation retire aussi la copie locale du code gelé', !is_dir(tr_depot_dossier($lm)));
+
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

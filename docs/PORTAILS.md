@@ -225,7 +225,8 @@ cockpit ne crée plus ces tables : c'est la migration 045 du Marketing qui les d
 - Copier dans les secrets de `consultant_BO` ceux des dépôts versés (noms donnés à chaque étape, jamais les
   valeurs), puis archiver `social`, `signage`, `atelier-espace-candidat`, `scouting`, `pwa_consultant` une fois
   versés.
-- **La bascule du Marketing** (dépôt `marketing` versé le 09/12/2026 dans `marketing/app/`), dans cet ordre :
+- **La bascule du Marketing** (dépôt `marketing` versé le 09/12/2026 dans `marketing/app/`), dans cet ordre — faite le
+  09/12/2026 pour les étapes 2 à 4 (gel : marketing#133 ; première livraison d'ici : consultant_BO#580 et #582) :
   1. *Secrets et variables.* Recopier dans `consultant_BO` ceux qui sont posés dans le dépôt `marketing` (Settings →
      Secrets and variables → Actions ; les valeurs ne se lisent pas, elles se ressaisissent). Secrets :
      `MAR_DB_NAME`, `MAR_DB_USER`, `MAR_DB_PASSWORD`, `MAR_DB_HOST`, `MAR_DB_PORT` (s'ils y sont : sinon le `.env` du
@@ -243,8 +244,8 @@ cockpit ne crée plus ces tables : c'est la migration 045 du Marketing qui les d
      --prefix=marketing/app <dépôt marketing> <branche>` tant que `marketing/app/` n'a pas divergé, sinon à la main.
   3. *Première livraison d'ici* : une PR qui crée `marketing/app/deploy.trigger` (une ligne : date, objet), fusionnée
      dans la branche par défaut, puis l'avance rapide de la branche de déploiement.
-  4. *Trooper* lit encore le dépôt `marketing` sur GitHub (`trooper/src/depots.php`) : une fois le dépôt gelé, il y
-     lirait un code figé — à repointer sur `marketing/app/` de ce dépôt.
+  4. *Trooper* : repointé le 09/12/2026 (`TR_DEPOTS_VERSES`, `trooper/src/depots.php`) — `marketing` et `social` mènent à
+     `marketing/app/` de ce dépôt, `signage` à `signage/` ; l'ancien dépôt n'est plus ni copié, ni fouillé, ni audité.
 - Signage (09/12/2026) : sa livraison marche avec le seul `DEPLOY_SSH_PASSWORD` du cockpit, et un secret absent garde
   la valeur du serveur (`/etc/signage/signage.env`). À recopier du dépôt `marketing` vers celui-ci pour que les tests
   live d'après livraison soient complets : `SIG_ADMIN_PASSWORD` ; et, pour pouvoir changer ces valeurs depuis GitHub :

@@ -28,7 +28,7 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   page, API, tests, polices, et les vérifications de fin de livraison (`bin/deploy_verifier.sh`, lu par
   `shared/bin/deploy.sh`). Restent dehors, parce qu'ils appartiennent à d'autres : l'alias Apache `/trooper/` et le
   paquet `librsvg2-bin` (`shared/bin/deploy.sh`, qui configure tout le serveur), et le point d'entrée de Troop dans le
-  module Social (`api/social/src/troop.php`, dépôt marketing).
+  module Social (`marketing/app/api/social/src/troop.php`, l'application Marketing).
 - **Lu dans le cockpit, jamais écrit** : `ceo_app_setting` (authSecret, authPasswordHash, réglage `anthropic`) et la
   clé `anthropic_api_key` / `anthropic_workspace_id` par `erpCle()` — le seul accès à `erp_cles` (avec, depuis, les jetons
   GitHub, SMSAPI, la clé admin Anthropic et le jeton de service `erp_jeton_service`, tous par `erpCle()`).
@@ -49,11 +49,18 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   avec le jeton de service `X-Marketing-Service` du fichier `service-token` que lit déjà `marketingAppel` — jamais
   renvoyé à Claude ; `/session`, `print`, `generate`, `export` fermés) et `landing_lire` (GET
   `TROOPER_LANDING_URL`, défaut `http://127.0.0.1/landing`, `lp_api.php?r=…`, routes publiques de contenu). Leur code :
-  les dépôts `marketing` et `landing`, lus par GitHub comme les autres (jetons).
+  `marketing/app/` de ce dépôt (depuis le 09/12/2026) et le dépôt `landing`, lus par GitHub comme les autres (jetons).
 - **Tous les dépôts de l'entreprise** (28/11/2026, Sam : « relie aussi les autres repos à Troop ») : `TR_DEPOTS_CONNUS`
   (`src/depots.php`) liste les 28 dépôts (samsam2703MFC et ThaiZu). Les publics se lisent SANS jeton (API GitHub
   anonyme, 60 requêtes/heure) ; les 6 privés attendent un jeton. À la première ouverture de Troop sans aucun dépôt
   connu, une synchronisation part seule (une fois ; `TROOPER_SANS_SYNCHRO_AUTO` pour l'empêcher).
+  **Les dépôts versés** (09/12/2026, Sam : « repointe Trooper vers consultant_BO ») : `TR_DEPOTS_VERSES` — `marketing` →
+  `consultant_BO`, dossier `marketing/app` ; `signage` → dossier `signage` ; `social` (fondu dans le Marketing le 06/11) →
+  `marketing/app`. Leur nom mène au dossier du dépôt d'accueil (`tr_depot` : `dossier`, `verse_de`) : lire, lister,
+  chercher, classes, historique et pull request s'y limitent et y rapportent les chemins (`tr_depot_chemin`) ; un audit
+  n'y est pas enregistré (celui de consultant_BO reste le sien). Leur ligne d'`ai_tro_depots` est inactive (schéma 11, puis
+  chaque synchronisation : `tr_depots_verses_retirer` retire aussi l'index des classes et la copie locale) : jamais le code
+  gelé à la place du vrai. Test : `e2e_trooper.php`.
 - **La voix ElevenLabs** (28/11/2026, Sam : « meilleurs modèles vocaux », choix ElevenLabs) : `src/voix.php`,
   `public/trooper/api/voix.php` (text-to-speech « with-timestamps », mp3, réglage de voix par volume). Clé : la roue
   de Troop, sinon `erp_cles` sous `elevenlabs_api_key`, sinon `ELEVENLABS_API_KEY` ; jamais envoyée au téléphone. La

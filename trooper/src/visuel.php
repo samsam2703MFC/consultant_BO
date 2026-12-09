@@ -4,7 +4,7 @@
 //  faire avec le design system comme dans Claude », puis « attention : n'utiliser que les typos et le reste du design
 //  system — voir le Marketing et la médiathèque »).
 //
-//  Le design system des visuels vient de SA source, le catalogue du module Social (ds-catalogue.js du dépôt marketing,
+//  Le design system des visuels vient de SA source, le catalogue du module Social (ds-catalogue.js de marketing/app/ dans consultant_BO,
 //  servi à /marketing/social/) : palette, polices, étiquettes, logos, illustrations. Troop compose le visuel en SVG ;
 //  le serveur le VÉRIFIE (polices, couleurs et images du design system seulement, rien d'actif) puis le rend en PNG
 //  (rsvg-convert, polices de la marque livrées dans trooper/visuel/polices). Images admises : les logos et les
