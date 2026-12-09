@@ -25,6 +25,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (364 jours plus tôt) × le coefficient des 8 dernières semaines (« N-1 +6 % »), d'où la fourchette de budget (cible → palier rouge) ; l'étape 1 le montre en
   tableau, sans badge (variante A) ; les grosses commandes N-1 (250 € et plus) pour info ; les propositions coupent d'abord dans les temps morts. Sans N-1, le budget du mois.
   **Les horaires coupés** (option `coupes`, 29/11/2026, « libre pour les franchisés ») : chaque magasin l'allume et règle ses seuils ; l'assistant peut couper un service en deux sur un creux habituel.
+  **Deux lignes dans la fenêtre d'un service** (09/12/2026, Sam : « je peux mettre 2 lignes dans l'éditeur, il compte alors comme 2 blocs » ; maquette
+  `docs/maquettes/editeur-deux-lignes` validée : « 1 oui 2 oui ») : sans option, la fenêtre porte tous les services de la personne ce jour-là en lignes ; tirer dans un
+  espace libre en ajoute une (trois au plus, un quart d'heure entre deux), « retirer » sous chacune. Avec deux lignes ou plus la couleur juge le total du jour. Rien au
+  serveur : chaque ligne est un service, écrit par la route d'un service, dans l'ordre d'`edOps` ; un refus au milieu relit et dit ce qui est enregistré. Gestes au
+  banc : `node docs/maquettes/editeur-deux-lignes/capturer-code.cjs`.
   **Les absences** (`src/equipe_absences.php`, 27/11/2026, module principal) : sous contrat de travail, une absence payée (maladie, congé payé,
   circonstance) **garde son service au panel** (son coût reste partout, Résultat compris) et sort de la présence ; le remplaçant aux mêmes heures
   est un vrai service (son coût s'ajoute) ou un extérieur connu du cockpit ; seule l'absence non payée retire le service du panel.
