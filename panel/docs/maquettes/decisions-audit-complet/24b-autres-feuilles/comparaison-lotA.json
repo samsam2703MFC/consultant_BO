@@ -1,0 +1,1288 @@
+{
+ "lot": "A",
+ "decision": "24b",
+ "avant": "7d9b3ab68",
+ "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19) ; banc (TF Buddy simulé, magasin 3) pour les écrans marqués banc",
+ "captures": "1280 × 900, échelle 2",
+ "feuilles": [
+  "equipe.css",
+  "boite.css",
+  "coffre.css",
+  "parametres.css",
+  "tresorerie.css",
+  "automatisations.css",
+  "reglages.css",
+  "redevances.css",
+  "achats.css",
+  "production-tfb.css",
+  "concurrents.css",
+  "livraison.css",
+  "preparation.css"
+ ],
+ "declarations_changees": 71,
+ "changements": [
+  {
+   "feuille": "equipe.css",
+   "ligne": 22,
+   "selecteur": ".eqp-flash.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 40,
+   "selecteur": ".eqp-ligne.is-sel td",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 62,
+   "selecteur": ".eqp-alerte",
+   "propriete": "margin-top",
+   "avant": "14px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 62,
+   "selecteur": ".eqp-alerte",
+   "propriete": "padding",
+   "avant": "14px 18px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 62,
+   "selecteur": ".eqp-alerte",
+   "propriete": "border",
+   "avant": "1px solid rgba(176,121,42,.32)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 62,
+   "selecteur": ".eqp-alerte",
+   "propriete": "border-radius",
+   "avant": "12px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 62,
+   "selecteur": ".eqp-alerte",
+   "propriete": "background",
+   "avant": "var(--prize-soft)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 62,
+   "selecteur": ".eqp-alerte",
+   "propriete": "color",
+   "avant": "var(--prize-ink)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 67,
+   "selecteur": ".eqp-voile",
+   "propriete": "background",
+   "avant": "rgba(24,18,20,.42)",
+   "apres": "var(--veil)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 75,
+   "selecteur": ".eqp-opt.on",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 77,
+   "selecteur": ".eqp-apres",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 139,
+   "selecteur": ".eqp-g.f",
+   "propriete": "border-left-color",
+   "avant": "rgba(34,34,34,.1)",
+   "apres": "rgba(28,26,23,.1)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 153,
+   "selecteur": ".eqp-bar",
+   "propriete": "border",
+   "avant": "1px solid rgba(34,34,34,.08)",
+   "apres": "1px solid rgba(28,26,23,.08)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 181,
+   "selecteur": ".eqp-leg i.o",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 259,
+   "selecteur": ".eqp-mx.P",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.08)",
+   "apres": "var(--accent-soft-2)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 299,
+   "selecteur": ".eqp-mini",
+   "propriete": "background",
+   "avant": "rgba(34,34,34,.06)",
+   "apres": "rgba(28,26,23,.06)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 318,
+   "selecteur": ".eqp-moi .we",
+   "propriete": "background",
+   "avant": "rgba(34,34,34,.035)",
+   "apres": "rgba(28,26,23,.035)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 319,
+   "selecteur": ".eqp-moi td.auj,.eqp-moi th.auj",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 379,
+   "selecteur": ".eqp-fo-ouv",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 380,
+   "selecteur": ".eqp-fo-trace .h",
+   "propriete": "border-left",
+   "avant": "1px solid rgba(34,34,34,.09)",
+   "apres": "1px solid rgba(28,26,23,.09)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 381,
+   "selecteur": ".eqp-fo-trace .hh",
+   "propriete": "border-left",
+   "avant": "1px dashed rgba(34,34,34,.08)",
+   "apres": "1px dashed rgba(28,26,23,.08)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 401,
+   "selecteur": ".eqp-fo-fant",
+   "propriete": "background",
+   "avant": "rgba(92,85,75,.08)",
+   "apres": "rgba(92,88,82,.08)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 408,
+   "selecteur": ".eqp-fo-p",
+   "propriete": "background",
+   "avant": "rgba(34,34,34,.035)",
+   "apres": "rgba(28,26,23,.035)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 409,
+   "selecteur": ".eqp-fo-b",
+   "propriete": "border",
+   "avant": "1px solid rgba(34,34,34,.1)",
+   "apres": "1px solid rgba(28,26,23,.1)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 448,
+   "selecteur": ".eqp-fo-pc.on",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 500,
+   "selecteur": ".eqp-as-sem span",
+   "propriete": "background",
+   "avant": "rgba(34,34,34,.04)",
+   "apres": "rgba(28,26,23,.04)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 531,
+   "selecteur": ".eqp-as-jl .barre",
+   "propriete": "background",
+   "avant": "rgba(34,34,34,.05)",
+   "apres": "rgba(28,26,23,.05)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 615,
+   "selecteur": ".eqp-tc-bd",
+   "propriete": "background",
+   "avant": "rgba(34,34,34,.04)",
+   "apres": "rgba(28,26,23,.04)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 695,
+   "selecteur": ".eqp-fp-gr line.gr",
+   "propriete": "stroke",
+   "avant": "rgba(34,34,34,.07)",
+   "apres": "rgba(28,26,23,.07)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 826,
+   "selecteur": ".eqp-ext-l .eqp-av",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 857,
+   "selecteur": ".eqp-ab-j.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "equipe.css",
+   "ligne": 929,
+   "selecteur": ".eqp-fp-nvt td",
+   "propriete": "border-top",
+   "avant": "1px solid var(--line, #ece7df)",
+   "apres": "1px solid var(--line)"
+  },
+  {
+   "feuille": "boite.css",
+   "ligne": 83,
+   "selecteur": ".bx-it.on",
+   "propriete": "background",
+   "avant": "linear-gradient(var(--accent), var(--accent)) left / 3px 100% no-repeat, rgba(141, 29, 44, 0.05)",
+   "apres": "linear-gradient(var(--accent), var(--accent)) left / 3px 100% no-repeat, var(--accent-soft)"
+  },
+  {
+   "feuille": "boite.css",
+   "ligne": 147,
+   "selecteur": ".bx-pjp-i.on",
+   "propriete": "background",
+   "avant": "rgba(141, 29, 44, 0.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "boite.css",
+   "ligne": 186,
+   "selecteur": ".bx-bascule i::after",
+   "propriete": "box-shadow",
+   "avant": "0 1px 2px rgba(0, 0, 0, 0.2)",
+   "apres": "0 1px 2px rgba(28, 26, 23, 0.25)"
+  },
+  {
+   "feuille": "boite.css",
+   "ligne": 259,
+   "selecteur": ".bx-mode:hover",
+   "propriete": "background",
+   "avant": "rgba(141, 29, 44, 0.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "boite.css",
+   "ligne": 269,
+   "selecteur": ".bx-tag.vert",
+   "propriete": "background",
+   "avant": "rgba(63, 122, 82, 0.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "boite.css",
+   "ligne": 354,
+   "selecteur": ".bx-micro:hover:not(:disabled)",
+   "propriete": "background",
+   "avant": "#6f1622",
+   "apres": "var(--accent-hover)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 8,
+   "selecteur": ".cf2-flash.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 23,
+   "selecteur": ".db-btn.cf2-b.abr.on",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 81,
+   "selecteur": ".cf2-d.on",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.08)",
+   "apres": "var(--accent-soft-2)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 102,
+   "selecteur": ".cf2-l.sel",
+   "propriete": "background",
+   "avant": "linear-gradient(var(--accent),var(--accent)) left / 3px 100% no-repeat,rgba(141,29,44,.08)",
+   "apres": "linear-gradient(var(--accent),var(--accent)) left / 3px 100% no-repeat,var(--accent-soft-2)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 104,
+   "selecteur": ".cf2-ty::after",
+   "propriete": "background",
+   "avant": "linear-gradient(225deg,#fff 50%,rgba(0,0,0,.14) 50%)",
+   "apres": "linear-gradient(225deg,#fff 50%,rgba(28,26,23,.14) 50%)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 114,
+   "selecteur": ".cf2-nv",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.08)",
+   "apres": "var(--accent-soft-2)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 116,
+   "selecteur": ".cf2-st.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 123,
+   "selecteur": ".cf2-p.p-ok .ck",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 146,
+   "selecteur": ".cf2-vi .o.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 171,
+   "selecteur": ".cf2-ombre",
+   "propriete": "background",
+   "avant": "rgba(24,18,20,.42)",
+   "apres": "var(--veil)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 199,
+   "selecteur": ".cf2-drop.sur",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 261,
+   "selecteur": ".db-rail-coffre .sidebar__item.is-active",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.08)",
+   "apres": "var(--accent-soft-2)"
+  },
+  {
+   "feuille": "coffre.css",
+   "ligne": 266,
+   "selecteur": ".db-coffre-bas .n",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.08)",
+   "apres": "var(--accent-soft-2)"
+  },
+  {
+   "feuille": "parametres.css",
+   "ligne": 13,
+   "selecteur": ".db-roue:hover",
+   "propriete": "color",
+   "avant": "var(--ink,#1c1a17)",
+   "apres": "var(--ink)"
+  },
+  {
+   "feuille": "parametres.css",
+   "ligne": 14,
+   "selecteur": ".db-roue.on",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.08)",
+   "apres": "var(--accent-soft-2)"
+  },
+  {
+   "feuille": "parametres.css",
+   "ligne": 34,
+   "selecteur": ".par-it.cl:hover,.par-it.cl:focus-visible",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.08)",
+   "apres": "var(--accent-soft-2)"
+  },
+  {
+   "feuille": "parametres.css",
+   "ligne": 43,
+   "selecteur": ".par-et.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "parametres.css",
+   "ligne": 69,
+   "selecteur": ".par-flash.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "parametres.css",
+   "ligne": 77,
+   "selecteur": ".par-bt.prim:hover",
+   "propriete": "background",
+   "avant": "#6f1622",
+   "apres": "var(--accent-hover)"
+  },
+  {
+   "feuille": "parametres.css",
+   "ligne": 77,
+   "selecteur": ".par-bt.prim:hover",
+   "propriete": "border-color",
+   "avant": "#6f1622",
+   "apres": "var(--accent-hover)"
+  },
+  {
+   "feuille": "automatisations.css",
+   "ligne": 8,
+   "selecteur": ".au-flash.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "automatisations.css",
+   "ligne": 61,
+   "selecteur": ".au-seg button.on",
+   "propriete": "box-shadow",
+   "avant": "0 1px 2px rgba(0,0,0,.08)",
+   "apres": "var(--shadow-seg)"
+  },
+  {
+   "feuille": "reglages.css",
+   "ligne": 38,
+   "selecteur": ".rgl-var",
+   "propriete": "color",
+   "avant": "var(--muted-2, #5c5852)",
+   "apres": "var(--muted-2)"
+  },
+  {
+   "feuille": "reglages.css",
+   "ligne": 50,
+   "selecteur": ".rgl-mef",
+   "propriete": "background",
+   "avant": "var(--color-background-secondary, #faf7f3)",
+   "apres": "var(--color-background-secondary)"
+  },
+  {
+   "feuille": "achats.css",
+   "ligne": 169,
+   "selecteur": ".ach-ao-lu",
+   "propriete": "border",
+   "avant": "1px solid var(--line, #e6e2da)",
+   "apres": "1px solid var(--line)"
+  },
+  {
+   "feuille": "production-tfb.css",
+   "ligne": 15,
+   "selecteur": ".ptf-q.ptf-vide",
+   "propriete": "border-color",
+   "avant": "var(--warn, #b7791f)",
+   "apres": "var(--prize)"
+  },
+  {
+   "feuille": "concurrents.css",
+   "ligne": 3,
+   "selecteur": ".cnq-fond",
+   "propriete": "background",
+   "avant": "rgba(0,0,0,.18)",
+   "apres": "var(--veil)"
+  },
+  {
+   "feuille": "livraison.css",
+   "ligne": 48,
+   "selecteur": ".lv-page .ml-fond",
+   "propriete": "background",
+   "avant": "rgba(33, 27, 22, 0.28)",
+   "apres": "var(--veil)"
+  },
+  {
+   "feuille": "livraison.css",
+   "ligne": 49,
+   "selecteur": ".lv-page .ml-tir",
+   "propriete": "box-shadow",
+   "avant": "-12px 0 40px rgba(0, 0, 0, 0.12)",
+   "apres": "-12px 0 40px rgba(28, 26, 23, 0.12)"
+  },
+  {
+   "feuille": "preparation.css",
+   "ligne": 25,
+   "selecteur": ".prp-suppr",
+   "propriete": "color",
+   "avant": "var(--ko, #8D1D2C)",
+   "apres": "var(--accent)"
+  },
+  {
+   "feuille": "preparation.css",
+   "ligne": 26,
+   "selecteur": ".prp-btn-ko",
+   "propriete": "background",
+   "avant": "var(--ko, #8D1D2C)",
+   "apres": "var(--accent)"
+  },
+  {
+   "feuille": "preparation.css",
+   "ligne": 33,
+   "selecteur": ".prp-res button:hover, .prp-res button:focus-visible",
+   "propriete": "background",
+   "avant": "var(--table-head, #f6f3ee)",
+   "apres": "var(--table-head)"
+  },
+  {
+   "feuille": "preparation.css",
+   "ligne": 64,
+   "selecteur": ".prp-mauvais",
+   "propriete": "border-color",
+   "avant": "var(--ko, #8D1D2C)",
+   "apres": "var(--accent)"
+  }
+ ],
+ "ecrans": [
+  {
+   "ecran": "equipe-resp",
+   "vue": "equipe",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "equipe-postes",
+   "vue": "equipe",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "equipe-options",
+   "vue": "equipe",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "equipe-semaine",
+   "vue": "equipe",
+   "banc": false,
+   "points": 100984,
+   "total": 7808000,
+   "ecart_max_canal": 1,
+   "zone": [
+    966,
+    1214,
+    2445,
+    2719
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "equipe-jour",
+   "vue": "equipe",
+   "banc": false,
+   "points": 19202,
+   "total": 8453120,
+   "ecart_max_canal": 1,
+   "zone": [
+    1126,
+    838,
+    2373,
+    3005
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "equipe-mois",
+   "vue": "equipe",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "equipe-service",
+   "vue": "equipe",
+   "banc": false,
+   "points": 17286,
+   "total": 4608000,
+   "ecart_max_canal": 1,
+   "zone": [
+    654,
+    124,
+    2445,
+    1061
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "equipe-assistant-qui",
+   "vue": "equipe",
+   "banc": false,
+   "points": 300,
+   "total": 4608000,
+   "ecart_max_canal": 1,
+   "zone": [
+    2440,
+    1214,
+    2445,
+    1317
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "equipe-assistant-chiffre",
+   "vue": "equipe",
+   "banc": false,
+   "points": 52340,
+   "total": 4608000,
+   "ecart_max_canal": 1,
+   "zone": [
+    1948,
+    422,
+    2445,
+    1317
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "equipe-assistant-creux",
+   "vue": "equipe",
+   "banc": false,
+   "points": 300,
+   "total": 4608000,
+   "ecart_max_canal": 1,
+   "zone": [
+    2440,
+    1214,
+    2445,
+    1317
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "equipe-matrice",
+   "vue": "equipe",
+   "banc": false,
+   "points": 17338,
+   "total": 4608000,
+   "ecart_max_canal": 1,
+   "zone": [
+    982,
+    1214,
+    2445,
+    1739
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "equipe-fiche-ventes",
+   "vue": "equipe",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "equipe-absence",
+   "vue": "equipe",
+   "banc": false,
+   "points": 5523,
+   "total": 4608000,
+   "ecart_max_canal": 1,
+   "zone": [
+    1416,
+    1214,
+    2445,
+    1739
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "equipe-absence-posee",
+   "vue": "equipe",
+   "banc": false,
+   "points": 71846,
+   "total": 4608000,
+   "ecart_max_canal": 1,
+   "zone": [
+    966,
+    1668,
+    2463,
+    1769
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "boite-email",
+   "vue": "boite",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "boite-auto",
+   "vue": "boite",
+   "banc": false,
+   "points": 1515,
+   "total": 4608000,
+   "ecart_max_canal": 5,
+   "zone": [
+    569,
+    755,
+    642,
+    1271
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "boite-briefing",
+   "vue": "boite",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "boite-joindre",
+   "vue": "boite",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "mails-auto",
+   "vue": "boite",
+   "banc": false,
+   "points": 491,
+   "total": 4608000,
+   "ecart_max_canal": 3,
+   "zone": [
+    605,
+    9,
+    646,
+    50
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "coffre-accueil",
+   "vue": "coffre",
+   "banc": false,
+   "points": 2406,
+   "total": 7383040,
+   "ecart_max_canal": 4,
+   "zone": [
+    1126,
+    1202,
+    1145,
+    2621
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "coffre-dates",
+   "vue": "coffre",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "coffre-legal",
+   "vue": "coffre",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "coffre-document",
+   "vue": "coffre",
+   "banc": false,
+   "points": 1189,
+   "total": 4608000,
+   "ecart_max_canal": 4,
+   "zone": [
+    1126,
+    36,
+    1788,
+    1709
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "coffre-depot",
+   "vue": "coffre",
+   "banc": false,
+   "points": 590,
+   "total": 4608000,
+   "ecart_max_canal": 2,
+   "zone": [
+    1126,
+    1446,
+    1145,
+    1709
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "parametres",
+   "vue": "boite",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "parametres-rappel",
+   "vue": "boite",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "roue-survol",
+   "vue": "ops",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "tresorerie",
+   "vue": "tresorerie",
+   "banc": false,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "redevances",
+   "vue": "redevances",
+   "banc": true,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "reglages-modeles",
+   "vue": "reglages",
+   "banc": true,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "livraison-tournee",
+   "vue": "tournees",
+   "banc": true,
+   "points": 2304000,
+   "total": 4608000,
+   "ecart_max_canal": 36,
+   "zone": [
+    0,
+    0,
+    1279,
+    1799
+   ],
+   "octets_identiques": false,
+   "voile_remis": {
+    "regle": ".lv-page .ml-fond { background: rgba(33, 27, 22, 0.28); }",
+    "points": 75600,
+    "total": 4608000,
+    "ecart_max_canal": 2,
+    "zone": [
+     1237,
+     0,
+     1279,
+     1799
+    ],
+    "octets_identiques": false
+   }
+  },
+  {
+   "ecran": "concurrents",
+   "vue": "concurrence",
+   "banc": true,
+   "points": 2160000,
+   "total": 4608000,
+   "ecart_max_canal": 53,
+   "zone": [
+    0,
+    0,
+    1199,
+    1799
+   ],
+   "octets_identiques": false,
+   "voile_remis": {
+    "regle": ".cnq-fond{background:rgba(0,0,0,.18)}",
+    "points": 0,
+    "octets_identiques": true
+   }
+  },
+  {
+   "ecran": "preparation-supprimer",
+   "vue": "commandes",
+   "banc": true,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "preparation-nouvelle",
+   "vue": "commandes",
+   "banc": true,
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "production-modele",
+   "vue": "production",
+   "banc": true,
+   "points": 701,
+   "total": 4608000,
+   "ecart_max_canal": 11,
+   "zone": [
+    2200,
+    870,
+    2311,
+    929
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "achats-appels",
+   "vue": "matieres",
+   "banc": true,
+   "points": 0,
+   "octets_identiques": true
+  }
+ ],
+ "regles_touchees": [
+  {
+   "selecteur": ".eqp-flash.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".eqp-ligne.is-sel td",
+   "elements_a_l_ecran": 6
+  },
+  {
+   "selecteur": ".eqp-alerte",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".eqp-voile",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".eqp-opt.on",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".eqp-apres",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".eqp-g.f",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".eqp-bar",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".eqp-leg i.o",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".eqp-mx.P",
+   "elements_a_l_ecran": 20
+  },
+  {
+   "selecteur": ".eqp-mini",
+   "elements_a_l_ecran": 57
+  },
+  {
+   "selecteur": ".eqp-moi .we",
+   "elements_a_l_ecran": 144
+  },
+  {
+   "selecteur": ".eqp-moi td.auj,.eqp-moi th.auj",
+   "elements_a_l_ecran": 16
+  },
+  {
+   "selecteur": ".eqp-fo-ouv",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".eqp-fo-trace .h",
+   "elements_a_l_ecran": 15
+  },
+  {
+   "selecteur": ".eqp-fo-trace .hh",
+   "elements_a_l_ecran": 16
+  },
+  {
+   "selecteur": ".eqp-fo-fant",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".eqp-fo-p",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".eqp-fo-b",
+   "elements_a_l_ecran": 6
+  },
+  {
+   "selecteur": ".eqp-fo-pc.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".eqp-as-sem span",
+   "elements_a_l_ecran": 70
+  },
+  {
+   "selecteur": ".eqp-as-jl .barre",
+   "elements_a_l_ecran": 7
+  },
+  {
+   "selecteur": ".eqp-tc-bd",
+   "elements_a_l_ecran": 7
+  },
+  {
+   "selecteur": ".eqp-fp-gr line.gr",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".eqp-ext-l .eqp-av",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".eqp-ab-j.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".eqp-fp-nvt td",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".bx-it.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".bx-pjp-i.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".bx-bascule i::after",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".bx-mode:hover",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".bx-tag.vert",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".bx-micro:hover:not(:disabled)",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".cf2-flash.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-btn.cf2-b.abr.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".cf2-d.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".cf2-l.sel",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".cf2-ty::after",
+   "elements_a_l_ecran": 13
+  },
+  {
+   "selecteur": ".cf2-nv",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".cf2-st.ok",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".cf2-p.p-ok .ck",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".cf2-vi .o.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cf2-ombre",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".cf2-drop.sur",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-rail-coffre .sidebar__item.is-active",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-coffre-bas .n",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-roue:hover",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-roue.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".par-it.cl:hover,.par-it.cl:focus-visible",
+   "elements_a_l_ecran": 15
+  },
+  {
+   "selecteur": ".par-et.ok",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".par-flash.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".par-bt.prim:hover",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".au-flash.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".au-seg button.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".rgl-var",
+   "elements_a_l_ecran": 20
+  },
+  {
+   "selecteur": ".rgl-mef",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".ach-ao-lu",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".ptf-q.ptf-vide",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".cnq-fond",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".lv-page .ml-fond",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".lv-page .ml-tir",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".prp-suppr",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".prp-btn-ko",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".prp-res button:hover, .prp-res button:focus-visible",
+   "elements_a_l_ecran": 7
+  },
+  {
+   "selecteur": ".prp-mauvais",
+   "elements_a_l_ecran": 1
+  }
+ ],
+ "erreurs_de_page": [],
+ "planche": [
+  {
+   "fichier": "planche-lotA-a.png",
+   "hauteur": 6971
+  },
+  {
+   "fichier": "planche-lotA-b.png",
+   "hauteur": 6367
+  },
+  {
+   "fichier": "planche-lotA-c.png",
+   "hauteur": 6802
+  },
+  {
+   "fichier": "planche-lotA-d.png",
+   "hauteur": 5136
+  }
+ ]
+}

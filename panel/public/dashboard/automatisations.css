@@ -5,7 +5,7 @@
 .au-racine{display:block}
 .au-intro{margin:0 0 12px;font-size:13px;color:var(--muted-2)}
 .au-flash{margin:0 0 12px;padding:9px 12px;border-radius:9px;font-size:12.5px}
-.au-flash.ok{background:rgba(63,122,82,.12);color:var(--green)}.au-flash.ko{background:rgba(179,38,30,.07);color:var(--danger)}
+.au-flash.ok{background:var(--green-soft);color:var(--green)}.au-flash.ko{background:rgba(179,38,30,.07);color:var(--danger)}
 .au-ok{color:var(--green)}.au-ko{color:var(--stop)}
 
 /* Le résumé : ligne 1, les rappels prévus demain (24 px, 700 : le seul gras) et l'état du rappel en mots, ce qu'ils couvrent,
@@ -58,7 +58,7 @@
 .au-f input.bx-in{width:100%}
 .au-seg{display:inline-flex;padding:3px;border-radius:9px;background:var(--chip);gap:2px;justify-self:start}
 .au-seg button{border:0;background:none;padding:6px 14px;border-radius:7px;font:inherit;font-size:12.5px;color:var(--muted-2);cursor:pointer}
-.au-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.au-seg button.on{background:#fff;color:var(--ink);box-shadow:var(--shadow-seg)}
 .au-vars{display:flex;flex-wrap:wrap;gap:4px}
 .au-var{font:400 11px var(--font-ui);padding:2px 6px;border-radius:4px;background:var(--chip);color:var(--muted-2);cursor:help}
 .au-off{opacity:.45}

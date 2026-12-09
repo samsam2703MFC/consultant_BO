@@ -22,15 +22,15 @@
 .prp-info { display: grid; gap: 8px; font-size: 13px; align-content: start; }
 .prp-info > div { display: grid; gap: 2px; }
 .prp-gestes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
-.prp-suppr { color: var(--ko, #8D1D2C); }
-.prp-btn-ko { background: var(--ko, #8D1D2C); color: #fff; border-color: transparent; }
+.prp-suppr { color: var(--accent); }
+.prp-btn-ko { background: var(--accent); color: #fff; border-color: transparent; }
 .prp-geste { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .prp-geste .input { min-width: 220px; height: 32px; }
 .prp-cherche { position: relative; display: grid; gap: 6px; }
 .prp-res { display: grid; border: 1px solid var(--line); border-radius: 10px; background: #fff; max-height: 300px; overflow: auto; }
 .prp-res button { display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 13px; cursor: pointer; }
 .prp-res button:last-child { border-bottom: 0; }
-.prp-res button:hover, .prp-res button:focus-visible { background: var(--table-head, #f6f3ee); }
+.prp-res button:hover, .prp-res button:focus-visible { background: var(--table-head); }
 .prp-res b { font-weight: 400; }
 .prp-res > span { padding: 7px 10px; font-size: 13px; }
 .prp-geste .prp-cherche { flex: 1 1 320px; }
@@ -61,7 +61,7 @@
 .prp-lt td, .prp-lt th { padding: 6px 8px; }
 .prp-n { width: 78px; text-align: right; height: 30px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
 .prp-p { width: 88px; text-align: right; height: 30px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
-.prp-mauvais { border-color: var(--ko, #8D1D2C); }
+.prp-mauvais { border-color: var(--accent); }
 @media (max-width: 1100px) { .prp-2, .prp-det { grid-template-columns: 1fr; } }
 /* Au téléphone, Commandes garde ses deux vues : la préparation est un écran du magasin, sur un grand écran. */
 @media (max-width: 700px) { .pco-bascule [data-v="preparation"], .pco-barre [data-act="nouvelle"] { display: none; } }
