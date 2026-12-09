@@ -1,0 +1,571 @@
+{
+ "lot": 5,
+ "avant": "9eacdad91",
+ "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19)",
+ "captures": "iPhone 13 de Playwright (390 × 664, échelle 3, tactile)",
+ "entete": {
+  "avant": "box-shadow: 0 8px 10px -12px rgba(34,30,26,.35)",
+  "apres": "box-shadow: 0 1px 0 var(--line)"
+ },
+ "declarations_changees": 13,
+ "changees": [
+  {
+   "ligne": 550,
+   "selecteur": ".mb-hd",
+   "propriete": "box-shadow",
+   "avant": "0 8px 10px -12px rgba(34,30,26,.35)",
+   "apres": "0 1px 0 var(--line)"
+  },
+  {
+   "ligne": 579,
+   "selecteur": ".mb-ic-plus.on",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.05)",
+   "apres": "var(--accent-soft)"
+  },
+  {
+   "ligne": 581,
+   "selecteur": ".mbp-voile",
+   "propriete": "background",
+   "avant": "rgba(24,18,20,.42)",
+   "apres": "var(--veil)"
+  },
+  {
+   "ligne": 667,
+   "selecteur": ".mb-mur",
+   "propriete": "border-top",
+   "avant": "1px solid rgba(34,34,34,.14)",
+   "apres": "1px solid var(--pill-line)"
+  },
+  {
+   "ligne": 668,
+   "selecteur": ".mb-r",
+   "propriete": "border-bottom",
+   "avant": "1px solid rgba(34,34,34,.14)",
+   "apres": "1px solid var(--pill-line)"
+  },
+  {
+   "ligne": 670,
+   "selecteur": ".mb-r>div+div",
+   "propriete": "border-left",
+   "avant": "1px solid rgba(34,34,34,.14)",
+   "apres": "1px solid var(--pill-line)"
+  },
+  {
+   "ligne": 702,
+   "selecteur": ".mb-cl .jg .l",
+   "propriete": "background",
+   "avant": "linear-gradient(90deg,#e5b6bc,#e9e2d8 50%,#bfdcc6)",
+   "apres": "linear-gradient(90deg,#e5b6bc,var(--chip) 50%,#bfdcc6)"
+  },
+  {
+   "ligne": 1021,
+   "selecteur": ".mb-cq",
+   "propriete": "border-bottom",
+   "avant": "1px solid rgba(34,34,34,.14)",
+   "apres": "1px solid var(--pill-line)"
+  },
+  {
+   "ligne": 1295,
+   "selecteur": ".ma-t.o",
+   "propriete": "background",
+   "avant": "#fdf9f2",
+   "apres": "var(--paper)"
+  },
+  {
+   "ligne": 2091,
+   "selecteur": ".ma-hero .chip.ok",
+   "propriete": "background",
+   "avant": "#e9f2ec",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "ligne": 2094,
+   "selecteur": ".ma-hero .big b.o,.ma-hero .big b.wa",
+   "propriete": "color",
+   "avant": "#B0792A",
+   "apres": "var(--prize)"
+  },
+  {
+   "ligne": 2105,
+   "selecteur": ".ma-wk i.en",
+   "propriete": "background",
+   "avant": "repeating-linear-gradient(135deg,#B03048 0 3px,#e8b9c2 3px 6px)",
+   "apres": "repeating-linear-gradient(135deg,var(--chart-real) 0 3px,#e8b9c2 3px 6px)"
+  },
+  {
+   "ligne": 2835,
+   "selecteur": ".mb-ic.rv-ic.pt:after",
+   "propriete": "background",
+   "avant": "#C0182B",
+   "apres": "var(--stop)"
+  }
+ ],
+ "ecrans": [
+  {
+   "ecran": "tel-operationnel",
+   "vue": "ops",
+   "capture": "la page entière",
+   "points": 27726,
+   "total": 8943480,
+   "ecart_max_canal": 26,
+   "zone": [
+    0,
+    30,
+    1169,
+    338
+   ],
+   "octets_identiques": false,
+   "sans_le_filet": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  },
+  {
+   "ecran": "tel-exploitation",
+   "vue": "jour&mo=exp",
+   "capture": "la page entière",
+   "points": 27726,
+   "total": 6535620,
+   "ecart_max_canal": 26,
+   "zone": [
+    0,
+    30,
+    1169,
+    338
+   ],
+   "octets_identiques": false,
+   "sans_le_filet": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  },
+  {
+   "ecran": "tel-controle",
+   "vue": "jour&mo=ctrl",
+   "capture": "la page entière",
+   "points": 27726,
+   "total": 2895750,
+   "ecart_max_canal": 26,
+   "zone": [
+    0,
+    30,
+    1169,
+    338
+   ],
+   "octets_identiques": false,
+   "sans_le_filet": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  },
+  {
+   "ecran": "tel-taches",
+   "vue": "taches",
+   "capture": "la page entière",
+   "points": 27726,
+   "total": 7571070,
+   "ecart_max_canal": 26,
+   "zone": [
+    0,
+    30,
+    1169,
+    338
+   ],
+   "octets_identiques": false,
+   "sans_le_filet": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  },
+  {
+   "ecran": "tel-semaine",
+   "vue": "semaine",
+   "capture": "la page entière",
+   "points": 293782,
+   "total": 4152330,
+   "ecart_max_canal": 26,
+   "zone": [
+    0,
+    30,
+    1169,
+    2564
+   ],
+   "octets_identiques": false,
+   "sans_le_filet": {
+    "points": 266056,
+    "total": 4152330,
+    "ecart_max_canal": 3,
+    "zone": [
+     45,
+     375,
+     1124,
+     2564
+    ],
+    "octets_identiques": false
+   }
+  },
+  {
+   "ecran": "tel-semaine-reseau",
+   "vue": "semaine",
+   "capture": "la page entière",
+   "points": 297487,
+   "total": 4696380,
+   "ecart_max_canal": 26,
+   "zone": [
+    0,
+    30,
+    1169,
+    2849
+   ],
+   "octets_identiques": false,
+   "sans_le_filet": {
+    "points": 269761,
+    "total": 4696380,
+    "ecart_max_canal": 6,
+    "zone": [
+     45,
+     375,
+     1124,
+     2849
+    ],
+    "octets_identiques": false
+   }
+  },
+  {
+   "ecran": "tel-primes",
+   "vue": "primes",
+   "capture": "la page entière",
+   "points": 27726,
+   "total": 4738500,
+   "ecart_max_canal": 26,
+   "zone": [
+    0,
+    30,
+    1169,
+    338
+   ],
+   "octets_identiques": false,
+   "sans_le_filet": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  },
+  {
+   "ecran": "tel-plus",
+   "vue": "ops",
+   "capture": "l’écran visible",
+   "points": 451,
+   "total": 2330640,
+   "ecart_max_canal": 7,
+   "zone": [
+    741,
+    30,
+    1127,
+    143
+   ],
+   "octets_identiques": false,
+   "sans_le_filet": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  },
+  {
+   "ecran": "tel-revue",
+   "vue": "ops",
+   "capture": "l’écran visible",
+   "points": 28111,
+   "total": 2330640,
+   "ecart_max_canal": 39,
+   "zone": [
+    0,
+    21,
+    1169,
+    338
+   ],
+   "octets_identiques": false,
+   "sans_le_filet": {
+    "points": 484,
+    "total": 2330640,
+    "ecart_max_canal": 29,
+    "zone": [
+     816,
+     81,
+     839,
+     104
+    ],
+    "octets_identiques": false
+   }
+  },
+  {
+   "ecran": "tel-entete",
+   "vue": "ops",
+   "capture": "l’écran visible",
+   "points": 27727,
+   "total": 2330640,
+   "ecart_max_canal": 26,
+   "zone": [
+    0,
+    30,
+    1169,
+    338
+   ],
+   "octets_identiques": false,
+   "sans_le_filet": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  }
+ ],
+ "regles_touchees": [
+  {
+   "selecteur": ".mb-hd",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".mb-ic-plus.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".mbp-voile",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".mb-mur",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".mb-r",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".mb-r>div+div",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".mb-cl .jg .l",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".mb-cq",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".ma-t.o",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".ma-hero .chip.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".ma-hero .big b.o,.ma-hero .big b.wa",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".ma-wk i.en",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".mb-ic.rv-ic.pt:after",
+   "elements_a_l_ecran": 1
+  }
+ ],
+ "erreurs_de_page": [],
+ "planche": {
+  "planches": [
+   {
+    "fichier": "planche-lot5a.png",
+    "largeur": 2392,
+    "hauteur": 6834
+   },
+   {
+    "fichier": "planche-lot5b.png",
+    "largeur": 2392,
+    "hauteur": 6864
+   }
+  ],
+  "codes_agrandis": [
+   {
+    "ou": "Semaine : le verdict du héros (« en avance »)",
+    "valeurs": [
+     {
+      "role": "fond du verdict atteint",
+      "avant": "#e9f2ec",
+      "apres": "var(--green-soft)",
+      "deltaE": 1.15
+     }
+    ]
+   },
+   {
+    "ou": "Semaine : une tuile à surveiller (Matière)",
+    "valeurs": [
+     {
+      "role": "fond de la tuile",
+      "avant": "#fdf9f2",
+      "apres": "var(--paper)",
+      "deltaE": 1.03
+     }
+    ]
+   },
+   {
+    "ou": "Semaine : la jauge du rang dans le réseau",
+    "valeurs": [
+     {
+      "role": "milieu du dégradé (la piste)",
+      "avant": "#e9e2d8",
+      "apres": "var(--chip)",
+      "deltaE": 1.2
+     }
+    ]
+   },
+   {
+    "ou": "La revue du soir en cours : le point sur son rond (décidé : le rouge de la revue → --stop)",
+    "valeurs": [
+     {
+      "role": "le point",
+      "avant": "#C0182B",
+      "apres": "var(--stop)",
+      "deltaE": 7.64
+     }
+    ]
+   }
+  ],
+  "laisses_pour_sam": [
+   {
+    "valeur": "#F5E3E5",
+    "fois": 1,
+    "propose": "var(--accent-soft-2)",
+    "deltaE": 4.1,
+    "ou": "L’onglet ouvert de la barre du bas (tous les écrans)",
+    "recommande": "au jeton --accent-soft-2 : l’onglet ouvert est une sélection, le rôle du fond de l’entrée active du rail ; le rose devient un bordeaux très pâle",
+    "capture": true
+   },
+   {
+    "valeur": "#F0DCB8",
+    "fois": 1,
+    "propose": "var(--prize-soft)",
+    "deltaE": 4.2,
+    "ou": "Le bord d’une tuile à surveiller (Semaine : Matière, Poubelle)",
+    "recommande": "au jeton --prize-soft : le fond d’avertissement du système, celui du verdict « à surveiller » ; le bord s’éclaircit un peu",
+    "capture": true
+   },
+   {
+    "valeur": "#DDD5CA",
+    "fois": 2,
+    "propose": "var(--chip)",
+    "deltaE": 4.1,
+    "ou": "La journée : la barre d’une personne qui a fini (Opérationnel) ; la légende (règle sans doute morte)",
+    "recommande": "au jeton --chip, la piste neutre du système, avec le texte à --muted (ligne suivante) : la barre s’éclaircit, le nom reste lisible",
+    "capture": true
+   },
+   {
+    "valeur": "#6F675E",
+    "fois": 1,
+    "propose": "var(--muted)",
+    "deltaE": 4.6,
+    "ou": "La journée : le nom d’une personne qui a fini (dans la capture précédente)",
+    "recommande": "au jeton --muted, comme la même valeur au bureau (lot 4, fiche de stock)",
+    "capture": false
+   },
+   {
+    "valeur": "#F0C9CF",
+    "fois": 1,
+    "propose": "var(--chart-prev)",
+    "deltaE": 4.9,
+    "ou": "Le bord d’une tuile à reprendre (pas à l’écran du banc : la classe .r posée à la main sur la tuile Matière, Semaine)",
+    "recommande": "gardé : --chart-prev est réservé aux graphiques et --stop-soft est loin (ΔE 8,2) ; il va avec son fond #FDF5F6, un rose sans jeton, gardé lui aussi",
+    "capture": true
+   },
+   {
+    "valeur": "#D9D3C9",
+    "fois": 1,
+    "propose": "var(--line)",
+    "deltaE": 3.2,
+    "ou": "Semaine : la barre d’un jour sans verdict (pas à l’écran du banc : la classe du lundi retirée à la main)",
+    "recommande": "gardé : un gris de graphique ; --line est le jeton des filets, pas d’un fond (même choix que #E6DED3 au lot 4)",
+    "capture": true
+   },
+   {
+    "valeur": "#D9CFC3",
+    "fois": 1,
+    "propose": "var(--line)",
+    "deltaE": 4.4,
+    "ou": "Les petites barres d’une tuile (heure par heure, jours de la semaine ; pas à l’écran du banc : le héros les a remplacées)",
+    "recommande": "gardé, comme la ligne précédente (un gris de graphique) ; la règle est peut-être morte",
+    "capture": false
+   }
+  ],
+  "presque_jetons_gardes_pour_le_role": [
+   {
+    "valeur": "rgba(34,34,34,.07)",
+    "jeton": "--row-line",
+    "deltaE": 0.4,
+    "ou": "Contrôle / Semaine : une case vide du damier (le gris des filets à 7 %)",
+    "pourquoi": "le jeton d’un filet entre deux lignes, pour un fond"
+   }
+  ],
+  "gardees": [
+   {
+    "valeur": "#D98A0B",
+    "fois": 5,
+    "ou": "l’orange du feu « à surveiller » (points, barres, damier, semaine, légende)",
+    "pourquoi": "--prize, l’or, est à ΔE 9,6 ; --lev-xp (6,6) est le levier XP"
+   },
+   {
+    "valeur": "rgba(34,34,34,.18)",
+    "fois": 1,
+    "ou": "le point neutre (« rien ou en cours ») des tuiles, des onglets, de la légende",
+    "pourquoi": "le gris des filets du système à 18 %"
+   },
+   {
+    "valeur": "#1F5F8B",
+    "fois": 1,
+    "ou": "le CA pro en bleu, au téléphone",
+    "pourquoi": "le pro en bleu du bureau, montré à Sam au lot 4 (→ --canal-pro) : à faire avec lui"
+   },
+   {
+    "valeur": "#E5B6BC",
+    "fois": 1,
+    "ou": "le bout rose de la jauge du rang",
+    "pourquoi": "le même qu’à Semaine, Mois"
+   },
+   {
+    "valeur": "#BFDCC6",
+    "fois": 1,
+    "ou": "le bout vert de la jauge du rang",
+    "pourquoi": "le même qu’à Semaine, Mois"
+   },
+   {
+    "valeur": "#FDF5F6",
+    "fois": 1,
+    "ou": "le fond d’une tuile à reprendre",
+    "pourquoi": "un rose pâle, d’une autre teinte que --table-head"
+   },
+   {
+    "valeur": "#E8B9C2",
+    "fois": 1,
+    "ou": "les hachures roses du jour en cours (Semaine)",
+    "pourquoi": "avec --chart-real ; --chart-prev est à ΔE 8,5"
+   },
+   {
+    "valeur": "#CFC7BB",
+    "fois": 1,
+    "ou": "le pointillé d’un jour à venir (Semaine)",
+    "pourquoi": "--faint est à ΔE 5,7"
+   },
+   {
+    "valeur": "#3B3631",
+    "fois": 5,
+    "ou": "la journée : une personne qui arrive, les cuissons",
+    "pourquoi": "un gris sans jeton (ΔE 9,2 de --ink), le même qu’à l’Opérationnel"
+   },
+   {
+    "valeur": "#5F6F86",
+    "fois": 2,
+    "ou": "la journée : une personne au planning d’un autre jour",
+    "pourquoi": "un bleu-gris sans jeton"
+   }
+  ]
+ }
+}

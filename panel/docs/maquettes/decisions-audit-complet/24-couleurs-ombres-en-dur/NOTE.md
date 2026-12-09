@@ -117,6 +117,40 @@ et `planche-lot3.png`) : 25 des 37 valeurs à ΔE > 2 au jeton, 12 gardées, deu
   sur un élément du banc (classe ou élément glissé, dit dans le titre). Non capturée : `.db-cql.mob` (le téléphone).
 - **Reste** : le lot 4 est codé plus haut (avec `--canal-web` et tous les `.fi-voile`) ; reste le lot 5 (le téléphone).
 
+**Codé le 09/12/2026 : lot 5** (le téléphone : cadre, mur, journée ; Sam, 05/12/2026, « ok vas-y, je te confie », et
+09/12/2026, « oui pour tout ») : 13 des 41 valeurs de la page, 13 lignes de `dashboard.css` de 550 à 2835 — 2 égales à un
+jeton (l'or d'un chiffre à surveiller du héros → `--prize` ; le rouge des hachures du jour en cours → `--chart-real`, un
+graphique du réalisé), 6 teintes du §3 (le rond « Plus » ouvert → `--accent-soft`, le voile du feuillet `.mbp-voile` →
+`--veil`, les quatre filets du mur et de la bande des contrôles `rgba(34,34,34,.14)` → `--pill-line`), 3 b à ΔE ≤ 2 (le
+milieu de la jauge du rang `#e9e2d8` → `--chip`, 1,2, la piste, comme au lot 2 ; le fond d'une tuile à surveiller
+`#fdf9f2` → `--paper`, 1 ; le fond du verdict atteint `#e9f2ec` → `--green-soft`, 1,1 posé sur blanc), le point rouge de
+la revue en cours `.mb-ic.rv-ic.pt` `#C0182B` → `--stop` (décidé avec la revue). **L'en-tête** `.mb-hd` : l'ombre portée
+`0 8px 10px -12px rgba(34,30,26,.35)` devient le filet de tête collée `0 1px 0 var(--line)` (§7.13). Preuve
+(`capturer-lot5.cjs`, `comparaison-lot5.json` ; avant = 9eacdad91 ; « iPhone 13 » de Playwright, son échelle à lui) :
+10 écrans (les six onglets, le feuillet « Plus », le rang du réseau ouvert, la revue en cours, l'en-tête sur une page
+défilée) ; tous changent en haut (le filet : 27 726 points, 26 / 255 au plus) ; l'ombre remise, l'après égale l'avant à
+l'octet pour Opérationnel, Exploitation, Contrôle, Tâches, Primes, le feuillet (le voile n'a pas bougé) et l'en-tête ;
+restent la Semaine (les tuiles à surveiller et le verdict, 3 / 255), le rang ouvert (la jauge, 6 / 255), le point de la
+revue (29 / 255). 11 des 13 règles changées sont à un écran du banc (pas `.mb-r>div+div` ni `.ma-hero .big b.o` : même
+valeur, rendu inchangé par construction). Aucune erreur de page. Un essai a donné 2 points à 1 / 255 sur le point d'un onglet (Opérationnel, ombre
+remise), pas le suivant : le lissage d'un rond. **Pour Sam, `planche-lot5a.png` et `planche-lot5b.png`** (l'en-tête, les
+écrans avant / après, les b codés agrandis, puis les laissés avec « aujourd'hui / proposé » et la recommandation) : 7 valeurs
+à ΔE > 2 laissées en dur, 8 endroits — `#F5E3E5`, le fond de l'onglet ouvert, sur tous les écrans (→ `--accent-soft-2`,
+4,1, la sélection, recommandé ; `--stop-soft`, 3,1, est l'arrêt) ; `#F0DCB8`, le bord d'une tuile à surveiller (→
+`--prize-soft`, 4,2, recommandé) ; `#DDD5CA` ×2, la barre d'une personne qui a fini (→ `--chip`, 4,1, recommandé, avec son
+texte `#6F675E` → `--muted`, 4,6, comme au bureau) ; gardés, recommandé : `#F0C9CF`, le bord d'une tuile à reprendre
+(`--chart-prev`, 4,9, réservé aux graphiques), `#D9D3C9` et `#D9CFC3`, deux gris de barres de graphique (`--line`, 3,2 et
+4,4, le jeton des filets). Un b à ΔE ≤ 2 n'est pas codé, le jeton n'ayant pas le rôle : la case vide du damier
+`rgba(34,34,34,.07)` (≈ `--row-line`, 0,4, un filet pour un fond). Les d (l'orange du feu `#D98A0B` ×5, le point neutre
+`rgba(34,34,34,.18)`, les bouts de la jauge du rang, le rose d'une tuile à reprendre, les hachures et le pointillé de la
+semaine, les gris et le bleu-gris de la journée) sont notés dans `PERMISES` ; le CA pro en bleu `#1F5F8B` (`.mb-r .v.pro`)
+aussi : il suit le pro en bleu du bureau, montré à Sam au lot 4. Le téléphone est dans le garde-fou, avec l'en-tête au
+filet. Pas touchées : les règles de l'Opérationnel qui ne servent qu'au téléphone (`.op-piste .val.proj`, la poignée
+`#D8D1C7`…), comptées à l'Opérationnel (lot 4). **Reste** : la réponse de Sam sur la planche du lot 5 ; le CA pro du téléphone (`#1F5F8B`), à passer avec le pro du
+bureau quand celui-ci passe à `--canal-pro` (suite du lot 4) ; les règles
+qu'aucun script n'écrit (la frise des postes `.db-fz .hs`, la légende de la journée `.jm-leg`, `.jm-r`, peut-être
+`.ma-bars`), à retirer plutôt ; les 37 autres feuilles du dashboard (346 couleurs, hors de cette décision).
+
 **Décision de Sam du 05/12/2026 devant la planche : « ok vas-y, je te confie ».** Les quatre recommandations sont prises :
 le voile du design system (`--veil`) ; tous les b au jeton, montrés lot par lot ; un seul bleu des canaux
 (`--canal-web: #1B6FA8`) ; les ombres portées : `--shadow-float` pour deux, un filet pour l'en-tête du téléphone, les
