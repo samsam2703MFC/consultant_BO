@@ -37,7 +37,7 @@ const VC_QUAND = ['avant', 'pendant', 'apres'];
 const VC_PAR = ['mois', 'trimestre'];
 const VC_STATUTS_TACHE = ['a_faire', 'en_cours', 'fait', 'annule'];
 const VC_SOURCES = ['type', 'visite', 'plan', 'panel', 'recurrente', 'helpdesk', 'perso'];
-const VC_SCHEMA = 1;
+const VC_SCHEMA = 2;
 /** Le mode d'un type de visite (09/12/2026) : sur place, en visio, ou au choix du consultant. */
 const VC_MODES = ['sur_place', 'visio', 'au_choix'];
 
@@ -51,6 +51,12 @@ function vcModeNormalise(mixed $m): string
 function vcTypeErreur(array $t): ?string
 {
     return ($t['mode'] ?? null) === 'visio' && ($t['annoncee'] ?? true) === false ? 'Une visio est toujours annoncée' : null;
+}
+
+/** La checklist qu'une visite garde en copie à sa création : celle de son type, null pour un type dynamique (suivi, revisite : elle se bâtit à l'écran). */
+function vcChecklistAGeler(array $type): ?array
+{
+    return !empty($type['dynamique']) ? null : (is_array($type['checklist'] ?? null) ? $type['checklist'] : null);
 }
 
 /* --- schéma ------------------------------------------------------------------ */
@@ -68,6 +74,10 @@ function ensureVisitesCadre(): void
         foreach (['type_code VARCHAR(20) NOT NULL DEFAULT \'reguliere\'', 'ics_seq SMALLINT NOT NULL DEFAULT 0'] as $col) {
             try { Db::exec('ALTER TABLE con_visite ADD COLUMN ' . $col); } catch (Throwable $e) { /* déjà là */ }
         }
+    }
+    // Schéma 2 (09/12/2026) : le mode de la visite, son lien de visio, sa checklist gelée à la création.
+    foreach (['mode VARCHAR(10) NOT NULL DEFAULT \'sur_place\'', 'visio_lien VARCHAR(500) NULL', 'checklist MEDIUMTEXT NULL'] as $col) {
+        try { Db::exec('ALTER TABLE con_visite ADD COLUMN ' . $col); } catch (Throwable $e) { /* déjà là */ }
     }
     Db::exec('CREATE TABLE IF NOT EXISTS con_consultant_tache (
         id INT AUTO_INCREMENT PRIMARY KEY,

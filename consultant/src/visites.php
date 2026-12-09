@@ -487,6 +487,9 @@ function viVisiteLigne(array $v): array
         'diagnostic' => $v['diagnostic'] ?? null, 'reco' => $v['reco'] ?? null,
         'type' => (string) (($v['type_code'] ?? '') ?: 'reguliere'), 'ics_seq' => (int) ($v['ics_seq'] ?? 0),
         'maj_le' => $v['maj_le'],
+        // Sur place ou en visio, le lien de la visio, la checklist gardée en copie à la création (visites_cadre.php, vcChecklistAGeler).
+        'mode' => (string) (($v['mode'] ?? '') ?: 'sur_place'), 'visioLien' => ($v['visio_lien'] ?? '') !== '' ? ($v['visio_lien'] ?? null) : null,
+        'checklist' => !empty($v['checklist']) ? (json_decode((string) $v['checklist'], true) ?: null) : null,
         // Le score figé à la fin de la visite (viScoreFiger) : la tablette le compare à celui de la visite en cours, avant de signer.
         'score' => !empty($v['score']) ? (json_decode((string) $v['score'], true) ?: null) : null,
         // Le suivi des franchisés : annoncée ou inopinée, la préparation envoyée sur la tablette, le rapport.
@@ -966,6 +969,27 @@ function viVisiteParId(string $id): ?array
     return $v;
 }
 
+/** Le lien d'une visio : null si vide, l'adresse nettoyée si c'est une adresse http(s) de 500 caractères au plus, sinon refus. */
+function viVisioLien(mixed $u): ?string
+{
+    $u = trim((string) $u);
+    if ($u === '') { return null; }
+    if (mb_strlen($u) > 500 || !preg_match('#^https?://[^\s/$.?\#][^\s]*$#i', $u) || filter_var($u, FILTER_VALIDATE_URL) === false) { throw new InvalidArgumentException('Lien de visio invalide'); }
+    return $u;
+}
+
+/**
+ * Le mode d'une visite : celui du type s'il est sur place ou en visio ; au choix, ce que le consultant demande (sur place
+ * par défaut). Une visio est toujours annoncée : le lien part dans l'invitation.
+ */
+function viModeVisite(array $type, mixed $demande, bool $annoncee): string
+{
+    $mode = function_exists('vcModeNormalise') ? vcModeNormalise($type['mode'] ?? null) : 'sur_place';
+    if ($mode === 'au_choix') { $mode = $demande === 'visio' ? 'visio' : 'sur_place'; }
+    if ($mode === 'visio' && !$annoncee) { throw new InvalidArgumentException('Une visio est toujours annoncée'); }
+    return $mode;
+}
+
 /** POST /visites — planifier (rejouable : même client_id, même visite). */
 function wr_visites_post(): array
 {
@@ -981,6 +1005,11 @@ function wr_visites_post(): array
     $type = function_exists('vcTypeCode') ? vcTypeCode($b['type'] ?? $b['type_code'] ?? 'reguliere') : 'reguliere';
     $typeDef = function_exists('vcType') ? vcType($type) : null;
     $duree = isset($b['duree_min']) && (int) $b['duree_min'] > 0 ? (int) $b['duree_min'] : (int) ($typeDef['duree'] ?? 90);
+    // Le mode (sur place, visio) et son lien : refus avant toute écriture.
+    $annoncee = array_key_exists('annoncee', $b) && $b['annoncee'] !== null && $b['annoncee'] !== '' ? (bool) $b['annoncee'] : (bool) ($typeDef['annoncee'] ?? true);
+    try { $mode = viModeVisite($typeDef ?? [], $b['mode'] ?? null, $annoncee); $lien = $mode === 'visio' ? viVisioLien($b['visio_lien'] ?? null) : null; }
+    catch (InvalidArgumentException $e) { http_response_code(422); return ['error' => $e->getMessage()]; }
+    $gele = $typeDef !== null && function_exists('vcChecklistAGeler') ? vcChecklistAGeler($typeDef) : null;
     $cid = mb_substr(trim((string) ($b['client_id'] ?? '')), 0, 40) ?: null;
     $cons = mb_substr(trim((string) ($b['consultant'] ?? '')), 0, 32);
     $consNom = mb_substr(trim((string) ($b['consultant_nom'] ?? '')), 0, 120) ?: viConsultantNom($cons);
@@ -988,8 +1017,9 @@ function wr_visites_post(): array
     if ($cid !== null && ($ex = Db::row('SELECT id FROM con_visite WHERE client_id = ?', [$cid])) !== null) {
         return ['ok' => true, 'visite' => viVisiteLigne(Db::row('SELECT * FROM con_visite WHERE id = ?', [(int) $ex['id']])), 'deja' => true];
     }
-    Db::exec('INSERT INTO con_visite (client_id, shop_id, consultant_id, consultant_nom, prevu_le, debut_h, duree_min, motif, type_code, statut, cree_le, maj_le) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-        [$cid, $shop, $cons, $consNom, $date, viHeure($b['debut_h'] ?? null) ?? '09:00', max(15, min(480, $duree)), $motif, $type, 'planifiee', $now, $now]);
+    Db::exec('INSERT INTO con_visite (client_id, shop_id, consultant_id, consultant_nom, prevu_le, debut_h, duree_min, motif, type_code, mode, visio_lien, checklist, statut, cree_le, maj_le) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [$cid, $shop, $cons, $consNom, $date, viHeure($b['debut_h'] ?? null) ?? '09:00', max(15, min(480, $duree)), $motif, $type, $mode, $lien,
+            $gele !== null ? json_encode($gele, JSON_UNESCAPED_UNICODE) : null, 'planifiee', $now, $now]);
     $id = (int) Db::pdo()->lastInsertId();
     // Annoncée ou inopinée : celle du type, sauf choix contraire à la planification.
     if (array_key_exists('annoncee', $b) && $b['annoncee'] !== null && $b['annoncee'] !== '') {
@@ -1028,7 +1058,28 @@ function wr_visites_put(string $id): array
     if (array_key_exists('diagnostic', $b)) { $set[] = 'diagnostic = ?'; $args[] = mb_substr((string) $b['diagnostic'], 0, 4000) ?: null; }
     if (array_key_exists('reco', $b)) { $set[] = 'reco = ?'; $args[] = mb_substr((string) $b['reco'], 0, 4000) ?: null; }
     if (isset($b['consultant'])) { $set[] = 'consultant_id = ?'; $args[] = mb_substr((string) $b['consultant'], 0, 32); $set[] = 'consultant_nom = ?'; $args[] = viConsultantNom((string) $b['consultant']); }
-    if (isset($b['type']) && function_exists('vcTypeCode')) { if (function_exists('ensureVisitesCadre')) { ensureVisitesCadre(); } $set[] = 'type_code = ?'; $args[] = vcTypeCode($b['type']); }
+    $avantVisite = in_array($v['statut'], ['planifiee', 'confirmee'], true);
+    $typeChange = false; $typeDef = null; $typeCode = (string) (($v['type_code'] ?? '') ?: 'reguliere');
+    if (isset($b['type']) && function_exists('vcTypeCode')) {
+        if (function_exists('ensureVisitesCadre')) { ensureVisitesCadre(); }
+        $typeCode = vcTypeCode($b['type']); $set[] = 'type_code = ?'; $args[] = $typeCode;
+        $typeChange = $typeCode !== (string) (($v['type_code'] ?? '') ?: 'reguliere');
+        // Avant la visite, un autre type regèle la checklist ; une visite commencée garde la sienne.
+        if ($typeChange && $avantVisite && function_exists('vcType') && ($td = vcType($typeCode)) !== null) {
+            $g = vcChecklistAGeler($td); $set[] = 'checklist = ?'; $args[] = $g !== null ? json_encode($g, JSON_UNESCAPED_UNICODE) : null;
+        }
+    }
+    // Le mode et le lien : refus avant toute écriture (une visio est toujours annoncée, le lien est une adresse http(s)).
+    if (function_exists('vcType') && (array_key_exists('mode', $b) || array_key_exists('visio_lien', $b) || array_key_exists('annoncee', $b) || ($typeChange && $avantVisite))) {
+        $td = vcType($typeCode) ?? [];
+        $annoncee = array_key_exists('annoncee', $b) ? ($b['annoncee'] === null || $b['annoncee'] === '' ? (bool) ($td['annoncee'] ?? true) : (bool) $b['annoncee'])
+            : (($v['annoncee'] ?? null) !== null && $v['annoncee'] !== '' ? (bool) (int) $v['annoncee'] : (bool) ($td['annoncee'] ?? true));
+        try {
+            $mode = viModeVisite($td, array_key_exists('mode', $b) ? $b['mode'] : ($v['mode'] ?? null), $annoncee);
+            $lien = $mode === 'visio' ? viVisioLien(array_key_exists('visio_lien', $b) ? $b['visio_lien'] : ($v['visio_lien'] ?? null)) : null;
+        } catch (InvalidArgumentException $e) { http_response_code(422); return ['error' => $e->getMessage()]; }
+        $set[] = 'mode = ?'; $args[] = $mode; $set[] = 'visio_lien = ?'; $args[] = $lien;
+    }
     if (array_key_exists('annoncee', $b)) { $set[] = 'annoncee = ?'; $args[] = $b['annoncee'] === null || $b['annoncee'] === '' ? null : ((bool) $b['annoncee'] ? 1 : 0); }
     if (array_key_exists('budgetCa', $b)) { $bc = viBudgetCa($b['budgetCa'], viQui($b)); $set[] = 'budget_ca = ?'; $args[] = $bc !== null ? json_encode($bc, JSON_UNESCAPED_UNICODE) : null; }
     if (array_key_exists('personnel', $b)) { $pe = viPersonnel($b['personnel'], viQui($b)); $set[] = 'personnel = ?'; $args[] = $pe !== null ? json_encode($pe, JSON_UNESCAPED_UNICODE) : null; }
@@ -1214,9 +1265,13 @@ function wr_visites_remise(): array
     return ['ok' => true, 'efface' => $compte + ['fichiers' => $fichiers], 'reste' => viRemiseCompte()];
 }
 
-/** La checklist d'une visite : celle de son type, la standard pour la régulière (vcTypes). */
+/** La checklist d'une visite : sa copie gelée, sinon celle de son type, la standard pour la régulière (vcTypes). */
 function viChecklistVisite(array $v): array
 {
+    // La copie gardée à la création d'abord : modifier le type ensuite ne change pas une visite déjà planifiée.
+    $copie = $v['checklist'] ?? null;
+    if (is_string($copie) && $copie !== '') { $copie = json_decode($copie, true); }
+    if (is_array($copie) && $copie !== []) { return $copie; }
     $code = (string) (($v['type_code'] ?? '') ?: 'reguliere');
     foreach (function_exists('vcTypes') ? vcTypes() : [] as $t) { if (($t['code'] ?? '') === $code) { return (array) ($t['checklist'] ?? []); } }
     return viChecklist();

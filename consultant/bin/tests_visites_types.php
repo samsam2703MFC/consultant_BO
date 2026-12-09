@@ -59,8 +59,8 @@ function journalAdd(string $actor, string $kind, ?string $project, string $messa
 // Rien ne doit partir : le suivi n'est pas chargé ; vcApresChangement et vcInviter (visites_cadre.php) ne sont pas appelés par l'écriture des types.
 $ENVOIS = 0;
 function suApresChangement(array $avant, array $apres): ?array { $GLOBALS['ENVOIS']++; return null; }
-// Les magasins et les consultants viennent de l'ERP : ici, personne.
-function ep_stores(): array { return []; }
+// Les magasins et les consultants viennent de l'ERP : ici, un magasin ouvert, aucun consultant.
+function ep_stores(): array { return [['id' => 's1', 'nom' => 'Atelier - Test', 'status' => 'Ouvert', 'zone' => 'Bruxelles']]; }
 function ep_consultants(): array { return []; }
 
 require __DIR__ . '/../src/visites.php';
@@ -118,6 +118,59 @@ verifie('la régulière modifiée avec un type omis : refus, rien d’écrit', h
     && $reglesAvant === [setting('visitesChecklist'), setting('visitesTypes'), setting('visitesProfils'), setting('visitesConsultantProfil')]);
 
 verifie('personne n’est prévenu', $ENVOIS === 0);
+
+echo "La visite porte son mode, son lien de visio et sa checklist gelée\n";
+/** Aides du banc : POST /visites avec un corps minimal, PUT /visites/{id}, la ligne lue en base, le réglage de la checklist régulière. */
+function postVisite(array $b): array { http_response_code(200); $GLOBALS['corps'] = $b + ['shop' => 's1', 'prevu_le' => '2026-12-20']; return wr_visites_post(); }
+function putVisite(int $id, array $b): array { http_response_code(200); $GLOBALS['corps'] = $b; return wr_visites_put((string) $id); }
+function ligne(int $id): array { return viVisiteLigne(Db::row('SELECT * FROM con_visite WHERE id = ?', [$id])); }
+function reglerChecklistReguliere(bool $ajouterUnPoint): array
+{
+    $cl = vcType('reguliere')['checklist'];
+    if ($ajouterUnPoint) { $cl[0]['points'][] = ['id' => 'neuf', 'ref' => 'neuf', 'libelle' => 'Point neuf', 'nom' => 'Point neuf']; }
+    return envoie(tousLesTypes(['reguliere' => ['checklist' => $cl]]));
+}
+$r = postVisite(['type' => 'reguliere']);
+verifie('une visite créée est sur place, sans lien', $r['visite']['mode'] === 'sur_place' && $r['visite']['visioLien'] === null);
+verifie('sa checklist est gelée', count($r['visite']['checklist']) === count(vcType('reguliere')['checklist']));
+$r = postVisite(['type' => 'bilan', 'mode' => 'visio', 'visio_lien' => ' https://meet.google.com/abc-defg-hij ']);
+verifie('au choix : la visio demandée est gardée, le lien nettoyé', $r['visite']['mode'] === 'visio' && $r['visite']['visioLien'] === 'https://meet.google.com/abc-defg-hij');
+$r = postVisite(['type' => 'bilan', 'mode' => 'visio', 'annoncee' => false]);
+verifie('une visio inopinée est refusée', http_response_code() === 422 && ($r['error'] ?? '') === 'Une visio est toujours annoncée');
+foreach (['javascript:alert(1)', 'meet.google.com/abc', 'https://x.test/' . str_repeat('a', 600)] as $mauvais) {
+    $r = postVisite(['type' => 'bilan', 'mode' => 'visio', 'visio_lien' => $mauvais]);
+    verifie('lien refusé : ' . substr($mauvais, 0, 20), http_response_code() === 422 && ($r['error'] ?? '') === 'Lien de visio invalide');
+}
+$r = postVisite(['type' => 'bilan', 'mode' => 'sur_place', 'visio_lien' => 'https://meet.google.com/abc']);
+verifie('hors visio, le lien n’est pas gardé', $r['visite']['mode'] === 'sur_place' && $r['visite']['visioLien'] === null);
+$r = postVisite(['type' => 'reguliere', 'mode' => 'visio']);
+verifie('un type sur place ignore la visio demandée', $r['visite']['mode'] === 'sur_place');
+$r = postVisite(['type' => 'suivi']);
+verifie('un type dynamique ne gèle rien', $r['visite']['checklist'] === null);
+$cree = postVisite(['type' => 'reguliere'])['visite'];
+$id = $cree['id'];
+reglerChecklistReguliere(ajouterUnPoint: true);
+verifie('le type a bien changé', vcNbPoints(vcType('reguliere')['checklist']) === vcNbPoints($cree['checklist']) + 1);
+verifie('modifier le type ne change pas une visite déjà créée', viChecklistVisite(Db::row('SELECT * FROM con_visite WHERE id = ?', [$id])) == $cree['checklist']);
+putVisite($id, ['type' => 'production']);
+verifie('changer le type avant la visite regèle la checklist', ligne($id)['checklist'] == vcType('production')['checklist']);
+putVisite($id, ['statut' => 'en_cours']); putVisite($id, ['type' => 'hygiene']);
+verifie('une visite commencée garde sa checklist', ligne($id)['checklist'] == vcType('production')['checklist']);
+$v = postVisite(['type' => 'bilan', 'mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc'])['visite'];
+$r = putVisite($v['id'], ['annoncee' => false]);
+verifie('passer une visio en inopinée est refusé', http_response_code() === 422 && ($r['error'] ?? '') === 'Une visio est toujours annoncée' && ligne($v['id'])['mode'] === 'visio');
+$r = putVisite($v['id'], ['visio_lien' => 'ftp://x']);
+verifie('un lien invalide est refusé à la modification', http_response_code() === 422 && ($r['error'] ?? '') === 'Lien de visio invalide');
+putVisite($v['id'], ['mode' => 'sur_place']);
+verifie('repasser sur place efface le lien', ligne($v['id'])['mode'] === 'sur_place' && ligne($v['id'])['visioLien'] === null);
+$avantSuivi = postVisite(['type' => 'reguliere'])['visite']['id'];
+putVisite($avantSuivi, ['type' => 'suivi']);
+verifie('un type dynamique regèle à vide (avant la visite)', ligne($avantSuivi)['checklist'] === null);
+verifie('viVisioLien : vide = null', viVisioLien('  ') === null && viVisioLien(null) === null);
+verifie('viModeVisite : une inopinée au choix est sur place', viModeVisite(['mode' => 'au_choix'], 'sur_place', false) === 'sur_place' && viModeVisite(['mode' => 'au_choix'], null, false) === 'sur_place');
+verifie('viModeVisite : un type visio est visio', viModeVisite(['mode' => 'visio'], null, true) === 'visio');
+verifie('vcChecklistAGeler : null pour un type dynamique', vcChecklistAGeler(['dynamique' => 'plans', 'checklist' => [['id' => 'x']]]) === null);
+
 
 echo "\n$ok réussi(s), $ko en échec\n";
 exit($ko === 0 ? 0 : 1);

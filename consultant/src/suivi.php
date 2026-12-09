@@ -907,13 +907,9 @@ function suChecklistBilan(array $v): array
 {
     $seuil = (int) viSeuils()['planoOrange'];
     $pts = array_map('viPointLigne', Db::rows('SELECT * FROM con_visite_point WHERE visite_id = ?', [(int) $v['id']]));
-    // Les questions de la visite (son type, sinon la liste standard) : la réponse d'un choix se lit par son libellé.
+    // Les questions de la visite (sa copie gelée, sinon son type, sinon la liste standard) : la réponse d'un choix se lit par son libellé.
     $defs = [];
-    $code = (string) (($v['type_code'] ?? '') ?: 'reguliere');
-    foreach (function_exists('vcTypes') ? vcTypes() : [] as $t) {
-        if (($t['code'] ?? '') !== $code) { continue; }
-        foreach ((array) ($t['checklist'] ?? []) as $m) { foreach ((array) ($m['points'] ?? []) as $pt) { if (isset($pt['ref'])) { $defs[$pt['ref']] = $pt; } } }
-    }
+    foreach (viChecklistVisite($v) as $m) { foreach ((array) ($m['points'] ?? []) as $pt) { if (isset($pt['ref'])) { $defs[$pt['ref']] = $pt; } } }
     // Les photos du jour ont leur question, quel que soit le type (src/visites_questions.php, viPhotosNormalise).
     if (function_exists('viPhotos')) { foreach (viPhotos()['points'] as $pt) { $defs[$pt['ref']] = $pt; } }
     // La charte de communication aussi : un support par question, Oui / Non avec sa photo.
