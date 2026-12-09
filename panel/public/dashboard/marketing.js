@@ -153,13 +153,13 @@
     const nf1 = v => v == null ? '—' : new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 1 }).format(v).replace(/[  ]/g, ' ');
     const sk = '<span class="db-sk cal-sk"></span>';
     const cell = (v, k) => !D ? `<td class="n cal-n1">${V && V.err ? '—' : sk}</td>` : `<td class="n cal-n1">${k(v)}</td>`;
-    // L'écart sous le chiffre N : en montant et en %, vert s'il monte, bordeaux s'il baisse ; rien l'an dernier : « nouveau ».
+    // L'écart sous le chiffre N : en % seulement (09/12/2026, Sam : « laisse seulement les % pas les montants » ; le montant au survol), vert s'il monte, bordeaux s'il baisse ; rien l'an dernier : « nouveau ».
     const pc = v => v < 10 ? nf1(Math.round(v * 10) / 10) : String(Math.round(v));
     const ecart = (n, r, fmt) => {
       if (!R || n == null || r == null) { return ''; }
       if (!r) { return n ? '<span class="cal-ev mu">nouveau</span>' : ''; }
       const d = n - r, sg = d >= 0 ? '+' : '−';
-      return `<span class="cal-ev ${d >= 0 ? 'up' : 'dn'}">${sg}${fmt(Math.abs(d))} · ${sg}${pc(Math.abs(100 * d / r))} %</span>`;
+      return `<span class="cal-ev ${d >= 0 ? 'up' : 'dn'}" title="${sg}${fmt(Math.abs(d))}">${sg}${pc(Math.abs(100 * d / r))} %</span>`;
     };
     const cellN = (w, x, cle, fmt) => {
       if (!V || V.pasCommencee) { return '<td class="n">—</td>'; }

@@ -23,7 +23,7 @@ Captures : `node panel/docs/maquettes/saison-n-et-n1/capturer.cjs`.
 
 Les marges restent celles de N-1 seulement (réponse 1 : non). `chargerVentes` lit N-1 (toute la saison), N (jusqu'à
 aujourd'hui) et, pour une saison en cours, N-1 jusqu'au même jour (`plusJours`, `ecartJours`) ; `listeSaison` place
-chaque colonne N après sa colonne N-1 et l'écart dessous (`.cal-ev`), le tableau défile en largeur sur un petit écran
+chaque colonne N après sa colonne N-1 et l'écart dessous (`.cal-ev`), en % seulement depuis le même jour (Sam : « laisse seulement les % pas les montants » ; le montant au survol), le tableau défile en largeur sur un petit écran
 (`.cal-defil`). La route ne change pas : un onglet ouvert avant la mise en ligne garde l'ancien tableau jusqu'au
 rechargement, sans erreur. Captures sur la fausse API du tournage (données fictives, horloge au 19/11/2026) :
 `code-1-en-cours.png` (Automnale, en cours : l'écart aux mêmes jours), `code-2-pas-commencee.png` (Saint-Nicolas, « — »).
