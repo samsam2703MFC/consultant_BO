@@ -12,8 +12,10 @@ declare(strict_types=1);
  * siennes ; un type dupliqué reprend celles de sa source ; un type omis de l'envoi est refusé.
  */
 
-// Sans effet ici si la sortie était déjà partie (ce que ob_start évite) :
-ob_start(); // Tout est retenu jusqu'à la fin : le code HTTP d'un refus (422) peut ainsi se poser et se relire en ligne de commande.
+// En ligne de commande, http_response_code() ne pose le code que si aucune sortie n'est encore partie : on retient donc
+// toute la sortie du banc (elle sort à la fin) pour pouvoir relire le 422 d'un refus.
+ob_start();
+// Le seul avertissement avalé est celui de http_response_code() ; tout autre avertissement reste visible.
 set_error_handler(static fn (int $n, string $m): bool => str_contains($m, 'http_response_code'), E_WARNING);
 
 $ok = 0; $ko = 0;
@@ -100,6 +102,21 @@ verifie('un type dupliqué reprend la checklist de sa source', vcType('flash_tes
 $r = envoie(array_values(array_filter(tousLesTypes([]), static fn ($t) => $t['code'] !== 'flash_test')));
 verifie('un type omis est refusé', http_response_code() === 422 && str_contains($r['error'] ?? '', 'flash_test'));
 verifie('rien n’est écrit après l’omission', vcType('flash_test') !== null);
+
+echo "Un refus n'écrit rien\n";
+$reglesAvant = [setting('visitesChecklist'), setting('visitesTypes'), setting('visitesProfils'), setting('visitesConsultantProfil')];
+$clModifiee = [['id' => 'produit', 'nom' => 'Produit modifié', 'points' => [['id' => 'x1', 'nom' => 'Point neuf']]]];
+$GLOBALS['corps'] = ['profils' => [['code' => 'nouveau', 'nom' => 'Nouveau']], 'consultantProfil' => ['c1' => 'nouveau'],
+    'types' => tousLesTypes(['reguliere' => ['checklist' => $clModifiee], 'msp' => ['mode' => 'visio', 'annoncee' => false]])];
+http_response_code(200); $r = wr_visites_cadre_put();
+verifie('la régulière modifiée avec une visio inopinée : refus', http_response_code() === 422 && isset($r['error']));
+verifie('ni la checklist, ni les types, ni les profils ne bougent', $reglesAvant === [setting('visitesChecklist'), setting('visitesTypes'), setting('visitesProfils'), setting('visitesConsultantProfil')]);
+$GLOBALS['corps'] = ['profils' => [['code' => 'nouveau', 'nom' => 'Nouveau']],
+    'types' => array_values(array_filter(tousLesTypes(['reguliere' => ['checklist' => $clModifiee]]), static fn ($t) => $t['code'] !== 'flash_test'))];
+http_response_code(200); $r = wr_visites_cadre_put();
+verifie('la régulière modifiée avec un type omis : refus, rien d’écrit', http_response_code() === 422
+    && $reglesAvant === [setting('visitesChecklist'), setting('visitesTypes'), setting('visitesProfils'), setting('visitesConsultantProfil')]);
+
 verifie('personne n’est prévenu', $ENVOIS === 0);
 
 echo "\n$ok réussi(s), $ko en échec\n";

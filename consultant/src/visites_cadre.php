@@ -412,6 +412,8 @@ function wr_visites_cadre_put(): array
 {
     ensureVisitesCadre();
     $b = body();
+    // Rien n'est écrit avant que tout soit validé : un refus (422) laisse les réglages comme ils étaient.
+    $profils = null; $consultantProfil = null; $standard = null; $types = null;
     if (isset($b['profils']) && is_array($b['profils'])) {
         $p = [];
         foreach ($b['profils'] as $x) {
@@ -421,16 +423,16 @@ function wr_visites_cadre_put(): array
             if ($code === '' || $nom === '') { continue; }
             $p[] = ['code' => mb_substr($code, 0, 20), 'nom' => $nom];
         }
-        viSettingSet('visitesProfils', $p ?: vcProfilsDefaut());
+        $profils = $p ?: vcProfilsDefaut();
     }
     if (isset($b['consultantProfil']) && is_array($b['consultantProfil'])) {
-        $codes = array_map(fn ($x) => $x['code'], vcProfils());
+        $codes = array_map(fn ($x) => $x['code'], $profils ?? vcProfils());
         $m = [];
         foreach ($b['consultantProfil'] as $id => $code) { if (in_array((string) $code, $codes, true)) { $m[mb_substr((string) $id, 0, 32)] = (string) $code; } }
-        viSettingSet('visitesConsultantProfil', $m);
+        $consultantProfil = $m;
     }
     if (isset($b['types']) && is_array($b['types'])) {
-        $codes = array_map(fn ($x) => $x['code'], vcProfils());
+        $codes = array_map(fn ($x) => $x['code'], $profils ?? vcProfils());
         $types = [];
         // Ce qui est déjà réglé, tel quel : un type envoyé sans checklist ou sans tâches garde les siennes.
         $regle = []; $existants = [];
@@ -462,7 +464,7 @@ function wr_visites_cadre_put(): array
             }
             if ($code === 'reguliere') {
                 // La régulière écrit la liste standard : un seul réglage, lu par l'application et par le cadre.
-                if (array_key_exists('checklist', $t) && $cl !== []) { viSettingSet('visitesChecklist', $cl); }
+                if (array_key_exists('checklist', $t) && $cl !== []) { $standard = $cl; }
                 $x['checklist'] = null;
             } elseif ($cl !== null) {
                 $x['checklist'] = $cl;
@@ -471,11 +473,15 @@ function wr_visites_cadre_put(): array
         }
         // Un type réglé et absent de l'envoi disparaîtrait en silence : on refuse, sans rien écrire.
         $envoyes = array_column($types, 'code');
-        foreach (array_keys($regle) as $c) {
+        foreach (array_map('strval', array_keys($regle)) as $c) {
             if (!in_array($c, $envoyes, true)) { http_response_code(422); return ['error' => 'Type absent de l’envoi : ' . $c]; }
         }
-        viSettingSet('visitesTypes', $types);
     }
+    // Tout est valide : on écrit.
+    if ($profils !== null) { viSettingSet('visitesProfils', $profils); }
+    if ($consultantProfil !== null) { viSettingSet('visitesConsultantProfil', $consultantProfil); }
+    if ($standard !== null) { viSettingSet('visitesChecklist', $standard); }
+    if ($types !== null) { viSettingSet('visitesTypes', $types); }
     if (isset($b['cadre']) && is_array($b['cadre'])) {
         $mags = viMagasins(); $codes = array_map(fn ($t) => $t['code'], vcTypes()); $cons = viConsultants();
         $lignes = [];
