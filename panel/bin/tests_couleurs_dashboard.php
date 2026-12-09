@@ -36,14 +36,21 @@ const PAGES_FAITES = [
     'Assistant IA', 'commun', 'Semaine, Mois, Année', 'Réclamations (Achats)',
     // Lot 3, 05/12/2026 : Tâches et contrôles, Production, Revue du soir ; ceux à ΔE > 2 tranchés par Sam (planche-lot3.png).
     'Tâches et contrôles', 'Production', 'Revue du soir',
-    // Lot 4, 05/12/2026 : l'Opérationnel, avec le bleu unique des canaux ; ceux à ΔE > 2 attendent Sam (planche-lot4a.png…).
+    // Lot 4, 05/12/2026 : l'Opérationnel, avec le bleu unique des canaux ; ceux à ΔE > 2 tranchés par Sam le 09/12/2026
+    // (« oui pour tout », planche-lot4c.png et planche-lot4d.png ; suite codée, planche-lot4-suite.png).
     'Opérationnel',
+    // Lot 5, 09/12/2026 : le téléphone (cadre, mur, journée) ; l'en-tête passe au filet ; ceux à ΔE > 2 attendent Sam (planche-lot5.png).
+    'Téléphone (cadre, mur, journée)',
 ];
 /** La raison des presque jetons gardés (ΔE > 2) : Sam, 05/12/2026, devant les planches des lots 2 et 3 (« ok, make it like that »). */
 const CCD_GARDE = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : gardé, Sam l’a décidé le 05/12/2026 devant';
-const CCD_SAM4 = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : montré à Sam sur planche-lot4 (a, b…), en attente de sa réponse';
+const CCD_SAM4 = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : gardé, Sam l’a décidé le 09/12/2026 (« oui pour tout ») devant planche-lot4c.png / planche-lot4d.png';
+/** Les presque jetons du lot 4 que la recommandation acceptée le 09/12/2026 ne range dans aucun de ses cas : gardés, à redire à Sam. */
+const CCD_HORS4 = 'presque un jeton à ΔE > 2 (planche-lot4c.png / planche-lot4d.png) : gardé, Sam l’a décidé le 09/12/2026 (« oui pour tout ») devant planche-lot4-suite et planche-lot5';
+/** Lot 5 (le téléphone, 09/12/2026) : les presque jetons à ΔE > 2, montrés à Sam. */
+const CCD_SAM5 = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : gardé, Sam l’a décidé le 09/12/2026 (« oui pour tout ») devant planche-lot5b.png';
 /** Les bleus que la NOTE comptait avec ceux des canaux, mais qui ne disent pas le webshop : laissés au lot 4, montrés à Sam. */
-const CCD_BLEU = 'un bleu sans jeton qui ne dit pas le webshop : le bleu unique des canaux (--canal-web) ne le couvre pas ; montré à Sam sur planche-lot4 (a, b…)';
+const CCD_BLEU = 'un bleu sans jeton qui ne dit pas le webshop : le bleu unique des canaux (--canal-web) ne le couvre pas ; gardé, Sam l’a décidé le 09/12/2026 (« oui pour tout ») devant planche-lot4d.png';
 
 /** Les valeurs gardées exprès, par page : la valeur (hex en capitales, ou rgba(r, g, b, a)) → sa raison. */
 const PERMISES = [
@@ -135,90 +142,67 @@ const PERMISES = [
         '#FFF3C4' => 'le bandeau du record, début du dégradé : identification',
         '#FFE27A' => 'le bandeau du record, milieu : identification',
         '#F5CF57' => 'le bandeau du record, fin : identification',
-        '#F3E9C9' => 'la piste de la barre dorée : ' . CCD_SAM4 . ' (--prize-soft, ΔE 3,8 ; dans l’or de l’objectif atteint, garder est recommandé)',
+        '#F3E9C9' => 'la piste de la barre dorée : ' . CCD_SAM4 . ' (--prize-soft, ΔE 3,8 ; l’or de l’objectif atteint, une identification)',
         // Les gris et les teintes sans jeton.
         'rgba(34, 34, 34, 0.05)' => 'le survol d’une heure de la journée (règle sans doute morte) : le gris des filets du système (34, 34, 34) à 5 %',
         '#E5B6BC' => 'le rose d’un jour sous l’objectif, d’une perte, de la première intensité de la frise des postes (morte) : une identification sans jeton (le même qu’à Semaine, Mois)',
         '#E5C9A0' => 'la barre du coût matière du P&L, un sable sans jeton',
         '#5A1A24' => 'l’intensité 1 de la frise des postes (règle sans doute morte), sans jeton',
         '#C9707A' => 'l’intensité 2 de la frise des postes (règle sans doute morte), sans jeton',
-        '#A83B48' => 'l’intensité 3 de la frise des postes (règle sans doute morte) : ' . CCD_SAM4 . ' (--chart-real, ΔE 2,4)',
         '#CFE3D2' => 'le liseré vert d’une case faite de la frise (règle sans doute morte), sans jeton',
         '#E8C1C6' => 'le liseré rose d’une case pas faite de la frise (règle sans doute morte), sans jeton',
         '#FBEFF0' => 'le fond rose pâle d’un stock à zéro, sans jeton (d’une autre teinte que --stop-soft)',
         '#F4F9F5' => 'le fond vert pâle d’un stock en ordre, sans jeton (d’une autre teinte que --table-head)',
         'rgba(178, 106, 0, 0.35)' => 'le liseré orange d’un stock à surveiller, sans jeton',
-        'rgba(192, 24, 43, 0.35)' => 'le liseré rouge d’un stock négatif : ' . CCD_SAM4 . ' (--stop à 35 %, ΔE 5,2 posé sur blanc)',
         '#A49B8F' => 'le « i » de la comparaison sur 12 semaines, un gris sans jeton (ΔE 6,8)',
-        '#FFF2E3' => 'le fond de la promotion du jour, de l’étiquette « devis » d’un client pro : ' . CCD_SAM4 . ' (--chip, ΔE 4,2)',
-        '#FBECD8' => 'le fond d’une part à surveiller, d’un produit qui va manquer, d’une heure sous la prévision : ' . CCD_SAM4 . ' (--prize-soft, ΔE 2,3)',
         '#8A4E05' => 'le texte d’une part pro à surveiller, un brun sans jeton (ΔE 6,3 de --prize-ink)',
-        '#F8E0E3' => 'le fond d’une rupture, d’une heure vide : ' . CCD_SAM4 . ' (--stop-soft, ΔE 3,3 ; --chart-prev, plus proche, est réservé aux graphiques)',
-        '#8C1020' => 'le texte d’une part pro trop haute, de la projection du duel : ' . CCD_SAM4 . ' (--stop pour le dépassement, ΔE 8,5 ; --chart-real pour la projection, comme le fait déjà .op-ds)',
-        '#A61E1E' => 'le texte et le tracé d’une baisse d’un canal : ' . CCD_SAM4 . ' (--stop, ΔE 2,8 ; son fond est passé à --stop à 10 %)',
+        '#8C1020' => 'le texte d’une part pro trop haute, de la projection du duel (au téléphone ; au bureau, .op-ds le met à --chart-real) : ' . CCD_SAM4 . ' (le rouge foncé : --chart-real à ΔE 11, --stop à 8,5, trop loin)',
         '#8A837B' => 'les textes du cumul d’un canal, un gris sans jeton (ΔE 6,3)',
         '#7A4A12' => 'l’étiquette « bundle » : identification sans jeton (le brun de la cuisson 1)',
         '#F08A2C' => 'l’étiquette « promotion » : identification sans jeton (l’orange de la cuisson 2)',
-        '#F8E3E5' => 'le fond d’un verdict « à revoir », d’un jour sous J−7 : ' . CCD_SAM4 . ' (--stop-soft, ΔE 2,8)',
-        '#FBE3E5' => 'le fond d’un invendu « casse » : ' . CCD_SAM4 . ' (--stop-soft, ΔE 2,9)',
-        '#9F1424' => 'le texte d’un invendu « casse » : ' . CCD_SAM4 . ' (--stop, ΔE 6,2 ; --accent, plus proche, n’est pas une perte)',
-        '#FDF0D8' => 'le fond d’un invendu « qualité » : ' . CCD_SAM4 . ' (--prize-soft, ΔE 2,02)',
+        '#9F1424' => 'le texte d’un invendu « casse » : ' . CCD_HORS4 . ' (--stop, ΔE 6,2 ; son fond est passé à --stop-soft)',
         '#9A5A00' => 'le texte d’un invendu « qualité », un brun sans jeton (ΔE 8,2 de --prize-ink)',
         '#E3F1E5' => 'le fond d’un invendu « repris », un vert pâle sans jeton',
         '#8A7F72' => 'l’équipe dans la frise de la journée (recouverte par .op-ds : --muted-2), un gris sans jeton',
-        '#BDB3A6' => 'l’équipe hors poste dans la frise (recouverte par .op-ds : --faint) : ' . CCD_SAM4 . ' (--faint, ΔE 2,04)',
         '#D9822B' => 'le four dans la frise de la journée (ligne retirée le 19/11/2026), identification',
-        '#E8CBA0' => 'la vitrine dans la frise de la journée (ligne retirée), identification',
-        '#6B4A14' => 'le texte de la vitrine dans la frise (ligne retirée) : ' . CCD_SAM4 . ' (--prize-ink, ΔE 4,6)',
-        '#FFF6E8' => 'la ligne choisie de l’équipe du jour : ' . CCD_SAM4 . ' (--total-line, ΔE 3,6)',
         '#C9781E' => 'l’heure de pointe d’une personne de l’équipe, un orange sans jeton',
-        '#F2E6D6' => 'l’étiquette « production » de l’équipe : ' . CCD_SAM4 . ' (--prize-soft, ΔE 3,2)',
         '#9A5F1F' => 'le texte de l’étiquette « production », identification',
         '#ECE8F3' => 'l’étiquette « vente » de l’équipe, un violet pâle d’identification',
         '#5F4F86' => 'le texte de l’étiquette « vente », identification',
-        '#EADFCE' => 'le bord d’une heure de l’équipe : ' . CCD_SAM4 . ' (--line, ΔE 3,8)',
         '#7C6A9E' => 'la barre des ventes d’une heure de l’équipe, un violet d’identification',
-        '#B8742A' => 'le four et la production d’une heure de l’équipe : ' . CCD_SAM4 . ' (--prize, ΔE 4,1)',
-        '#8A5A12' => 'l’étiquette d’une ligne de la frise : ' . CCD_SAM4 . ' (--prize-ink, ΔE 4,3)',
+        '#B8742A' => 'le four et la production d’une heure de l’équipe : ' . CCD_HORS4 . ' (--prize, ΔE 4,1)',
         '#9A5A06' => 'le texte d’un produit qui va manquer, d’une heure sous la prévision, un brun sans jeton (ΔE 8,3 de --prize-ink)',
-        '#2F5D8A' => 'le texte « trop » d’un produit, la fin de journée J−7 du duel (recouverts au bureau par .op-ds, visibles au téléphone) : ' . CCD_BLEU . ' ; J−7, comparaison, pas un objectif : --chart-goal (ΔE 7,3) n’a pas le rôle',
-        '#9B1324' => 'le nombre de produits à manquer (recouvert par .op-ds : --stop), « sans recuisson » de la fiche de stock : ' . CCD_SAM4 . ' (--stop, ΔE 6,9)',
-        '#F3F7F3' => 'le fond de l’heure d’un produit de la vitrine : ' . CCD_SAM4 . ' (--table-head, ΔE 3)',
-        '#F3F7FB' => 'le fond de l’onglet long life choisi (recouvert par .op-ds) : ' . CCD_SAM4 . ' (--table-head, ΔE 4,5)',
-        '#222222' => 'le liseré de l’heure en cours (short life, au téléphone) : ' . CCD_SAM4 . ' (--ink, ΔE 3,4)',
+        '#2F5D8A' => 'le texte « trop » d’un produit, la fin de journée J−7 du duel (recouverts au bureau par .op-ds, visibles au téléphone) : ' . CCD_BLEU . ' ; J−7, comparaison, pas un objectif : --chart-goal (ΔE 7,3) n’a pas le rôle (le bleu de J−7, comme #2F6EA5)',
+        '#9B1324' => 'le nombre de produits à manquer (recouvert par .op-ds : --stop), « sans recuisson » de la fiche de stock : ' . CCD_HORS4 . ' (--stop, ΔE 6,9 ; son fond est passé à --stop-soft)',
         '#6B655D' => 'le texte d’une heure vendue (short life), un gris sans jeton (ΔE 5)',
         '#E9F2EA' => 'le fond d’une heure prévue (short life) : identification du prévu, un vert pâle sans jeton',
         '#245F31' => 'le texte d’une heure prévue (short life) : identification du prévu',
         '#DCEBDF' => 'le fond prévu d’un total, d’une catégorie (short life) : identification du prévu',
         '#B45309' => 'l’orange d’une heure vendue sous la prévision, sans jeton (le même qu’à Semaine, Mois, Année)',
         '#3D3A36' => 'le texte d’une heure vendue (short life), un gris sans jeton (ΔE 10 de --ink)',
-        '#2A78D6' => 'le focus d’une ligne de promotion, les ventes cumulées de la fiche de stock : ' . CCD_SAM4 . ' (le jeton le plus proche, --mc-fb, est Facebook : le focus irait à --accent, la vente cumulée au bleu unique --chart-goal, ΔE 7,2)',
+        '#2A78D6' => 'le focus d’une ligne de promotion, les ventes cumulées de la fiche de stock : ' . CCD_SAM4 . ' (le bleu vif : le jeton le plus proche, --mc-fb, est Facebook ; --chart-goal est à ΔE 7,2)',
         'rgba(42, 120, 214, 0.07)' => 'le point choisi du graphique de la fiche produit : le même bleu à 7 %, il suit #2A78D6',
         'rgba(235, 104, 52, 0.14)' => 'la zone orange de la légende de la fiche produit, sans jeton',
         '#D9A3AB' => 'les hachures de la projection du duel (recouvertes par .op-ds), un rose sans jeton',
-        '#E9C4C9' => 'les hachures de la projection du duel (recouvertes par .op-ds) : ' . CCD_SAM4 . ' (--chart-prev, ΔE 5)',
+        '#E9C4C9' => 'les hachures de la projection du duel (recouvertes par .op-ds) : ' . CCD_HORS4 . ' (--chart-prev, ΔE 5 ; un rose, mais pas un fond : l’autre trait des hachures, #D9A3AB, reste)',
         '#9FBBD6' => 'les hachures de la journée J−7 du duel (au téléphone) : ' . CCD_BLEU,
         '#C6D8E8' => 'les hachures de la journée J−7 du duel (au téléphone) : ' . CCD_BLEU,
         '#1F3F5E' => 'la fin de journée J−7 dans la barre du duel (recouverte par .op-ds) : ' . CCD_BLEU . ' ; J−7, comparaison, pas un objectif',
         '#A88D62' => 'le J−7 du B2B, le brun du canal pro éclairci : identification, sans jeton',
         '#D8C3A0' => 'les hachures de la journée J−7 du B2B : identification',
-        '#E9DCC6' => 'les hachures de la journée J−7 du B2B (recouvertes par .op-ds) : ' . CCD_SAM4 . ' (--prize-soft, ΔE 2,7)',
         '#B39A70' => 'le J−7 du B2B heure par heure (trait, point, légende) : le brun clair du canal pro, identification',
         '#A1978A' => 'le nombre de clients d’une heure (recouvert par .op-ds : --muted), un gris sans jeton',
         '#B98A90' => 'le panier d’une heure qui pèse peu (recouvert par .op-ds : --muted), un rose sans jeton',
         '#E6DED3' => 'la piste d’une jauge de la frise des jours : presque --line (ΔE 1,5), le jeton des filets pour un fond ; --chip est à ΔE 2,2 : gardé',
-        '#E9EEF6' => 'le fond de la réponse « pas besoin de recuire » : ' . CCD_SAM4 . ' (--chart-goal-soft, ΔE 3,1, un jeton d’identification)',
-        '#1F4E8C' => 'le chiffre de la réponse « pas besoin de recuire », le prix d’une promotion : ' . CCD_BLEU . ' (--chart-goal, ΔE 12,3)',
+        '#E9EEF6' => 'le fond de la réponse « pas besoin de recuire » : ' . CCD_SAM4 . ' (--chart-goal-soft, ΔE 3,1 : un jeton d’identification des graphiques)',
+        '#1F4E8C' => 'le chiffre de la réponse « pas besoin de recuire », le prix d’une promotion : ' . CCD_BLEU . ' (--chart-goal, ΔE 12,3 ; le même qu’à Semaine et Tâches)',
         '#4B5A4E' => 'la phrase de la réponse de la fiche de stock, un gris vert sans jeton',
         '#8B8378' => 'les axes, la prévision et les légendes de la fiche de stock, un gris sans jeton (ΔE 6,3 de --muted)',
         '#CFC6BA' => 'la moyenne des derniers mêmes jours (fiche de stock), un gris sans jeton (ΔE 5,6 de --faint)',
         '#C2541F' => 'les cuissons de la fiche de stock, un orange sans jeton',
-        '#6F675E' => 'une cuisson passée de la fiche de stock : ' . CCD_SAM4 . ' (--muted, ΔE 4,6)',
         '#EB6834' => 'la recuisson proposée de la fiche de stock, un orange sans jeton',
         '#F0E9DF' => 'le filet entre les cuissons de la fiche de stock : presque --chip (ΔE 0,7), un jeton de surface pour un filet ; --line est à ΔE 2,2 : gardé',
-        '#FBE3E6' => 'le fond « sans recuisson » de la fiche de stock : ' . CCD_SAM4 . ' (--stop-soft, ΔE 3,3)',
         '#3B3631' => 'le nom d’un produit d’une promotion dépliée, un gris sans jeton (ΔE 9,2 de --ink)',
-        '#D8D1C7' => 'la poignée d’une feuille au téléphone : ' . CCD_SAM4 . ' (--line, ΔE 3,6)',
         'rgba(0, 0, 0, 0.6)' => 'la croix posée sur une photo : hors du papier du système (comme aux Réclamations)',
         // Les pâles des bleus : presque --chart-goal-soft, un jeton réservé aux graphiques (le précédent du lot 3).
         '#E7F0F7' => 'le fond de l’étiquette « facture » d’un client pro : presque --chart-goal-soft (ΔE 1,9), réservé aux graphiques : gardé',
@@ -229,8 +213,7 @@ const PERMISES = [
         // Le bleu de J−7 : presque --chart-goal, mais J−7 est une comparaison, pas un objectif (règle de la session : non codé).
         '#2F6EA5' => 'le bleu de J−7 (barre, courbe, points et légende du duel, chiffres du tableau), du long life (onglet L, jauge) et des commandes de la frise : presque --chart-goal (ΔE 1,9), mais J−7, comparaison, pas un objectif : gardé',
         // Les bleus qui ne disent pas le webshop.
-        '#1F5F8B' => 'les clients pro en bleu (carte B2B, part du pro, la carte des canaux quand il y a du pro), l’état « en cours » d’une commande, l’étiquette « facture », un invendu « dégustation » : ' . CCD_BLEU . ' (le pro : --canal-pro, le brun du B2B ; les autres : --chart-goal, ΔE 6,1)',
-        '#0F3B5C' => 'le canal Livraison (barre, tuile, piles, étiquette) : gardé (au bleu du click & collect, les deux ne se distingueraient plus) ; ' . CCD_BLEU,
+        '#0F3B5C' => 'le canal Livraison (barre, tuile, piles, étiquette) : au bleu du click & collect, les deux ne se distingueraient plus ; ' . CCD_BLEU,
     ],
     'Revue du soir' => [
         '#2D7A3E' => 'le vert d’une tâche faite (texte, rond, bord) : sans jeton (classe d), à ΔE 5,1 de --green ; gardé, Sam l’a décidé le 05/12/2026 devant planche-lot3.png (« aussi à voir »)',
@@ -241,6 +224,23 @@ const PERMISES = [
         '#B45309' => 'l’orange d’une réponse à surveiller, sans jeton (le même qu’à Semaine, Mois, Année)',
         '#FDF4F5' => 'le fond rose pâle d’une checklist pas finie, sans jeton (d’une autre teinte que --paper)',
         '#7FB08A' => 'le rond « fait, pas coché », un vert pâle sans jeton',
+    ],
+    'Téléphone (cadre, mur, journée)' => [
+        // Lot 5, 09/12/2026. Les couleurs d'identification du téléphone, sans jeton : gardées.
+        '#D98A0B' => 'l’orange du feu « à surveiller » des trois onglets (points, petites barres, damier, semaine, légende), sans jeton : --prize, l’or, est à ΔE 9,6 ; --lev-xp (6,6) identifie le levier XP',
+        'rgba(34, 34, 34, 0.18)' => 'le point neutre (« rien ou en cours ») des tuiles, des onglets, de la légende : le gris des filets du système (34, 34, 34) à 18 %',
+        'rgba(34, 34, 34, 0.07)' => 'une case vide du damier : le gris des filets à 7 % ; presque --row-line (ΔE 0,4), mais c’est le jeton d’un filet, ici un fond : gardé',
+        '#E5B6BC' => 'le bout rose de la jauge du rang dans le réseau, sans jeton (le même qu’à Semaine, Mois)',
+        '#BFDCC6' => 'le bout vert de la jauge du rang dans le réseau, sans jeton (le même qu’à Semaine, Mois)',
+        '#FDF5F6' => 'le fond rose pâle d’une tuile à reprendre, sans jeton (d’une autre teinte que --table-head)',
+        '#E8B9C2' => 'les hachures roses du jour en cours (Semaine), avec --chart-real : sans jeton (--chart-prev est à ΔE 8,5)',
+        '#CFC7BB' => 'le pointillé d’un jour à venir (Semaine), un gris sans jeton (ΔE 5,7 de --faint)',
+        '#3B3631' => 'la journée : une personne qui arrive (texte, liseré), les cuissons ; un gris sans jeton (ΔE 9,2 de --ink), le même qu’à l’Opérationnel',
+        '#5F6F86' => 'la journée : une personne au planning d’un autre jour, un bleu-gris sans jeton',
+        // Les presque jetons à ΔE > 2 gardés par Sam le 09/12/2026 (« oui pour tout », planche-lot5b.png) ; les quatre autres au jeton.
+        '#F0C9CF' => 'le bord d’une tuile à reprendre : ' . CCD_SAM5 . ' (--chart-prev, ΔE 4,9, est réservé aux graphiques)',
+        '#D9D3C9' => 'la barre d’un jour sans verdict (Semaine) : ' . CCD_SAM5 . ' (--line, ΔE 3,2, est le jeton des filets)',
+        '#D9CFC3' => 'les petites barres d’une tuile : ' . CCD_SAM5 . ' (--line, ΔE 4,4 ; règle peut-être morte)',
     ],
 ];
 
@@ -503,6 +503,11 @@ verifie('chaque valeur permise est encore dans sa page (sinon : la retirer de PE
 verifie('chaque page de PERMISES est une page faite', array_diff(array_keys(PERMISES), PAGES_FAITES) === []);
 verifie('les règles mortes de la frise des contrôles (.cqf-x, .cqf-d, .cqf-c, .cqf-fl, qu’aucun script n’écrit) ne reviennent pas',
     !preg_match('/\.cqf-(x|d|c|fl)(?![\w-])/', (string) preg_replace('~/\*.*?\*/~s', '', $css)));
+verifie('la règle morte de la ligne Vitrine de la frise (.op-fl .pis b.vi, retirée de dashboard.js le 19/11/2026) ne revient pas',
+    !preg_match('/\.op-fl\s+\.pis\s+b\.vi(?![\w-])/', (string) preg_replace('~/\*.*?\*/~s', '', $css)));
+$mbHd = array_values(array_filter(ccdRegles($css), static fn ($r) => $r['sel'] === '.mb-hd'));
+$mbOmbre = $mbHd ? (array_values(array_filter($mbHd[0]['decls'], static fn ($d) => $d['prop'] === 'box-shadow'))[0]['val'] ?? null) : null;
+verifie('l’en-tête du téléphone (.mb-hd) : un filet, pas d’ombre portée (lot 5, décidé par Sam)', $mbOmbre === '0 1px 0 var(--line)', 'trouvé : ' . ($mbOmbre ?? 'rien'));
 verifie('pas de color-mix() dans dashboard.css (une tablette d’avant 2023 perdrait la couleur)', !str_contains((string) preg_replace('~/\*.*?\*/~s', '', $css), 'color-mix('));
 
 echo "\n$ok ok, $ko KO\n";

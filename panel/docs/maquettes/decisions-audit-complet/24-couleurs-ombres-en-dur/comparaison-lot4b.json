@@ -1,0 +1,1091 @@
+{
+ "lot": "4b",
+ "quoi": "suite du lot 4 : les b à ΔE > 2 de l’Opérationnel au jeton, le bleu des clients pro à --canal-pro (la commande en cours, la facture, la dégustation à --chart-goal), sur l’accord de Sam du 09/12/2026 (« oui pour tout ») ; la règle morte .op-fl .pis b.vi retirée",
+ "avant": "9eacdad91",
+ "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19)",
+ "captures": "1280 × 900, échelle 2 (téléphone : 390 × 844)",
+ "declarations_changees": 48,
+ "changements": [
+  {
+   "ligne": 310,
+   "selecteur": ".db-fz .hs i.p3",
+   "propriete": "background",
+   "avant": "#a83b48",
+   "apres": "var(--chart-real)"
+  },
+  {
+   "ligne": 617,
+   "selecteur": ".db-stbar.ko",
+   "propriete": "border-color",
+   "avant": "rgba(192,24,43,.35)",
+   "apres": "rgba(163,32,20,.35)"
+  },
+  {
+   "ligne": 867,
+   "selecteur": ".db-promo-jour.on",
+   "propriete": "background",
+   "avant": "#fff2e3",
+   "apres": "var(--chip)"
+  },
+  {
+   "ligne": 878,
+   "selecteur": ".db-pro.on",
+   "propriete": "border-color",
+   "avant": "#1f5f8b",
+   "apres": "var(--canal-pro)"
+  },
+  {
+   "ligne": 883,
+   "selecteur": ".db-pro-part.att",
+   "propriete": "background",
+   "avant": "#fbecd8",
+   "apres": "var(--prize-soft)"
+  },
+  {
+   "ligne": 883,
+   "selecteur": ".db-pro-part.ko",
+   "propriete": "background",
+   "avant": "#f8e0e3",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 884,
+   "selecteur": ".db-split-bar i.p",
+   "propriete": "background",
+   "avant": "#1f5f8b",
+   "apres": "var(--canal-pro)"
+  },
+  {
+   "ligne": 887,
+   "selecteur": ".db-split-g>div.p",
+   "propriete": "border-color",
+   "avant": "#1f5f8b",
+   "apres": "var(--canal-pro)"
+  },
+  {
+   "ligne": 890,
+   "selecteur": ".db-split-g .p .v",
+   "propriete": "color",
+   "avant": "#1f5f8b",
+   "apres": "var(--canal-pro)"
+  },
+  {
+   "ligne": 894,
+   "selecteur": ".db-pro .pro,.db-pro .v.pro",
+   "propriete": "color",
+   "avant": "#1f5f8b",
+   "apres": "var(--canal-pro)"
+  },
+  {
+   "ligne": 908,
+   "selecteur": ".db-pro-tag.f",
+   "propriete": "color",
+   "avant": "#1f5f8b",
+   "apres": "var(--chart-goal)"
+  },
+  {
+   "ligne": 908,
+   "selecteur": ".db-pro-tag.d",
+   "propriete": "background",
+   "avant": "#fff2e3",
+   "apres": "var(--chip)"
+  },
+  {
+   "ligne": 910,
+   "selecteur": ".db-pro-serie i",
+   "propriete": "background",
+   "avant": "#1f5f8b",
+   "apres": "var(--canal-pro)"
+  },
+  {
+   "ligne": 916,
+   "selecteur": ".db-split.on",
+   "propriete": "border-color",
+   "avant": "#1f5f8b",
+   "apres": "var(--canal-pro)"
+  },
+  {
+   "ligne": 935,
+   "selecteur": ".co-delta.ko",
+   "propriete": "color",
+   "avant": "#A61E1E",
+   "apres": "var(--stop)"
+  },
+  {
+   "ligne": 941,
+   "selecteur": ".co-graphe .pied b.ko,.co-cumul .ko",
+   "propriete": "color",
+   "avant": "#A61E1E",
+   "apres": "var(--stop)"
+  },
+  {
+   "ligne": 941,
+   "selecteur": ".co-graphe .pied b.ko,.co-cumul .ko",
+   "propriete": "fill",
+   "avant": "#A61E1E",
+   "apres": "var(--stop)"
+  },
+  {
+   "ligne": 962,
+   "selecteur": ".co-st.enc",
+   "propriete": "color",
+   "avant": "#1f5f8b",
+   "apres": "var(--chart-goal)"
+  },
+  {
+   "ligne": 975,
+   "selecteur": ".co-verdict.ko",
+   "propriete": "background",
+   "avant": "#F8E3E5",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 1177,
+   "selecteur": ".db-j7.ko",
+   "propriete": "background",
+   "avant": "#F8E3E5",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 1188,
+   "selecteur": ".db-inv-tag.casse",
+   "propriete": "background",
+   "avant": "#fbe3e5",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 1189,
+   "selecteur": ".db-inv-tag.degu",
+   "propriete": "color",
+   "avant": "#1f5f8b",
+   "apres": "var(--chart-goal)"
+  },
+  {
+   "ligne": 1190,
+   "selecteur": ".db-inv-tag.qual",
+   "propriete": "background",
+   "avant": "#fdf0d8",
+   "apres": "var(--prize-soft)"
+  },
+  {
+   "ligne": 1356,
+   "selecteur": ".op-fl .pis b.eq.hors",
+   "propriete": "background",
+   "avant": "#bdb3a6",
+   "apres": "var(--faint)"
+  },
+  {
+   "ligne": 1358,
+   "selecteur": ".op-fl .pis b.vi",
+   "propriete": "background",
+   "avant": "#E8CBA0",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 1358,
+   "selecteur": ".op-fl .pis b.vi",
+   "propriete": "color",
+   "avant": "#6b4a14",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 1363,
+   "selecteur": ".eq-tab tr.on td",
+   "propriete": "background",
+   "avant": "#fff6e8",
+   "apres": "var(--total-line)"
+  },
+  {
+   "ligne": 1367,
+   "selecteur": ".eq-dt .pill.pr",
+   "propriete": "background",
+   "avant": "#f2e6d6",
+   "apres": "var(--prize-soft)"
+  },
+  {
+   "ligne": 1369,
+   "selecteur": ".eq-c",
+   "propriete": "border",
+   "avant": "1px solid #eadfce",
+   "apres": "1px solid var(--line)"
+  },
+  {
+   "ligne": 1377,
+   "selecteur": ".op-fl .pis .lbl",
+   "propriete": "color",
+   "avant": "#8a5a12",
+   "apres": "var(--prize-ink)"
+  },
+  {
+   "ligne": 1390,
+   "selecteur": ".op-vd.rupture",
+   "propriete": "background",
+   "avant": "#f8e0e3",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 1390,
+   "selecteur": ".op-vd.manque",
+   "propriete": "background",
+   "avant": "#fbecd8",
+   "apres": "var(--prize-soft)"
+  },
+  {
+   "ligne": 1444,
+   "selecteur": ".vt-l .tl",
+   "propriete": "background",
+   "avant": "#f3f7f3",
+   "apres": "var(--table-head)"
+  },
+  {
+   "ligne": 1469,
+   "selecteur": ".op-v3.on.L",
+   "propriete": "background",
+   "avant": "#f3f7fb",
+   "apres": "var(--table-head)"
+  },
+  {
+   "ligne": 1495,
+   "selecteur": ".op-tbh th.h.now",
+   "propriete": "box-shadow",
+   "avant": "inset 0 -2px 0 #222",
+   "apres": "inset 0 -2px 0 var(--ink)"
+  },
+  {
+   "ligne": 1498,
+   "selecteur": ".op-tbh td.h.vn",
+   "propriete": "box-shadow",
+   "avant": "inset 0 0 0 2px #222",
+   "apres": "inset 0 0 0 2px var(--ink)"
+  },
+  {
+   "ligne": 1499,
+   "selecteur": ".op-tbh td.h.vp.att,.op-tbh td.h.vn.att",
+   "propriete": "background",
+   "avant": "#fbecd8",
+   "apres": "var(--prize-soft)"
+  },
+  {
+   "ligne": 1500,
+   "selecteur": ".op-tbh td.h.vp.ko,.op-tbh td.h.vn.ko",
+   "propriete": "background",
+   "avant": "#f8e0e3",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 1506,
+   "selecteur": ".op-hleg i.now",
+   "propriete": "box-shadow",
+   "avant": "inset 0 0 0 2px #222",
+   "apres": "inset 0 0 0 2px var(--ink)"
+  },
+  {
+   "ligne": 1506,
+   "selecteur": ".op-hleg i.att",
+   "propriete": "background",
+   "avant": "#fbecd8",
+   "apres": "var(--prize-soft)"
+  },
+  {
+   "ligne": 1506,
+   "selecteur": ".op-hleg i.ko",
+   "propriete": "background",
+   "avant": "#f8e0e3",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 1514,
+   "selecteur": ".op-hb .c span.vn",
+   "propriete": "box-shadow",
+   "avant": "inset 0 0 0 1.5px #222",
+   "apres": "inset 0 0 0 1.5px var(--ink)"
+  },
+  {
+   "ligne": 1515,
+   "selecteur": ".op-hb .c span.vp.att,.op-hb .c span.vn.att",
+   "propriete": "background",
+   "avant": "#fbecd8",
+   "apres": "var(--prize-soft)"
+  },
+  {
+   "ligne": 1515,
+   "selecteur": ".op-hb .c span.vp.ko,.op-hb .c span.vn.ko",
+   "propriete": "background",
+   "avant": "#f8e0e3",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 1639,
+   "selecteur": ".op-duel.b2b .seg.j7j",
+   "propriete": "background",
+   "avant": "repeating-linear-gradient(135deg,#d8c3a0 0 6px,#e9dcc6 6px 12px)",
+   "apres": "repeating-linear-gradient(135deg,#d8c3a0 0 6px,var(--prize-soft) 6px 12px)"
+  },
+  {
+   "ligne": 2014,
+   "selecteur": ".sk-gr .lb.gr",
+   "propriete": "fill",
+   "avant": "#6f675e",
+   "apres": "var(--muted)"
+  },
+  {
+   "ligne": 2022,
+   "selecteur": ".sk-sc .a",
+   "propriete": "background",
+   "avant": "#fbe3e6",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 3754,
+   "selecteur": "#db-fiche .fi-modale::before,#db-invm .fi-modale::before,#db-stk .fi-modale::before,#db-pmc .fi-modale::before,#db-pd .fi-modale::before",
+   "propriete": "background",
+   "avant": "#d8d1c7",
+   "apres": "var(--line)"
+  }
+ ],
+ "ecrans": [
+  {
+   "ecran": "operationnel",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "duel-combines",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "duel-clients",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "duel-panier",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "vitrine",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "fiche-stock",
+   "vue": "ops",
+   "points": 44851,
+   "total": 4608000,
+   "ecart_max_canal": 10,
+   "zone": [
+    1536,
+    806,
+    1867,
+    951
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "fiche-produit",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "equipe",
+   "vue": "ops",
+   "points": 20557,
+   "total": 23470080,
+   "ecart_max_canal": 10,
+   "zone": [
+    562,
+    6704,
+    2509,
+    7087
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "b2b",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "commandes",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "invendus",
+   "vue": "ops",
+   "points": 6471,
+   "total": 4608000,
+   "ecart_max_canal": 29,
+   "zone": [
+    1376,
+    396,
+    1517,
+    923
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "stock",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "mois-canaux",
+   "vue": "mois",
+   "points": 14649,
+   "total": 14996480,
+   "ecart_max_canal": 93,
+   "zone": [
+    540,
+    3772,
+    2511,
+    5035
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "mois-canal-ouvert",
+   "vue": "mois",
+   "points": 17389,
+   "total": 14888960,
+   "ecart_max_canal": 93,
+   "zone": [
+    540,
+    3772,
+    2511,
+    5503
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "semaine-canaux",
+   "vue": "semaine",
+   "points": 14054,
+   "total": 15764480,
+   "ecart_max_canal": 93,
+   "zone": [
+    540,
+    3798,
+    2511,
+    5333
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "promotions",
+   "vue": "promos",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "telephone",
+   "vue": "ops",
+   "points": 28761,
+   "total": 3974880,
+   "ecart_max_canal": 10,
+   "zone": [
+    28,
+    3296,
+    751,
+    4581
+   ],
+   "octets_identiques": false
+  }
+ ],
+ "valeurs_agrandies": [
+  {
+   "ou": "Au téléphone, la vitrine : « vide » et « va manquer »",
+   "valeurs": [
+    {
+     "role": "fond d’une rupture (« 2 vides »)",
+     "avant": "#F8E0E3",
+     "apres": "var(--stop-soft)",
+     "deltaE": 3.3
+    },
+    {
+     "role": "fond d’un produit qui va manquer",
+     "avant": "#FBECD8",
+     "apres": "var(--prize-soft)",
+     "deltaE": 2.3
+    }
+   ]
+  },
+  {
+   "ou": "Au téléphone, la vitrine : l’onglet long life choisi (le geste : toucher L)",
+   "valeurs": [
+    {
+     "role": "fond de l’onglet L choisi",
+     "avant": "#F3F7FB",
+     "apres": "var(--table-head)",
+     "deltaE": 4.5
+    }
+   ]
+  },
+  {
+   "ou": "Au téléphone, la short life heure par heure (bande glissée à la main sous la vitrine)",
+   "valeurs": [
+    {
+     "role": "liseré de l’heure en cours",
+     "avant": "#222222",
+     "apres": "var(--ink)",
+     "deltaE": 3.4
+    },
+    {
+     "role": "fond d’une heure sous la prévision",
+     "avant": "#FBECD8",
+     "apres": "var(--prize-soft)",
+     "deltaE": 2.3
+    },
+    {
+     "role": "fond d’une heure vide",
+     "avant": "#F8E0E3",
+     "apres": "var(--stop-soft)",
+     "deltaE": 3.3
+    }
+   ]
+  },
+  {
+   "ou": "La journée (bureau) : l’équipe hors poste (couverte par .op-ds), l’étiquette d’une ligne (« exemple », glissée à la main)",
+   "valeurs": [
+    {
+     "role": "une personne hors poste",
+     "avant": "#BDB3A6",
+     "apres": "var(--faint)",
+     "deltaE": 2
+    },
+    {
+     "role": "l’étiquette d’une ligne",
+     "avant": "#8A5A12",
+     "apres": "var(--prize-ink)",
+     "deltaE": 4.3
+    }
+   ]
+  },
+  {
+   "ou": "Au téléphone, le stock : le liseré d’un stock négatif",
+   "valeurs": [
+    {
+     "role": "liseré, le rouge à 35 %",
+     "avant": "rgba(192,24,43,.35)",
+     "apres": "rgba(163,32,20,.35)",
+     "deltaE": 5.2
+    }
+   ]
+  },
+  {
+   "ou": "Au téléphone, le duel du B2B : les hachures de J−7 (classe b2b posée à la main sur le duel)",
+   "valeurs": [
+    {
+     "role": "le trait clair des hachures",
+     "avant": "#E9DCC6",
+     "apres": "var(--prize-soft)",
+     "deltaE": 2.7
+    }
+   ]
+  },
+  {
+   "ou": "Une feuille en bas d’écran (sous 760 px : la fiche de stock, à 740 px de large) : la poignée",
+   "valeurs": [
+    {
+     "role": "la poignée",
+     "avant": "#D8D1C7",
+     "apres": "var(--line)",
+     "deltaE": 3.6
+    }
+   ]
+  },
+  {
+   "ou": "La vitrine (bureau) : le tableau heure par heure de la short life et sa légende (glissés à la main)",
+   "valeurs": [
+    {
+     "role": "l’heure en cours (tête, case, légende)",
+     "avant": "#222222",
+     "apres": "var(--ink)",
+     "deltaE": 3.4
+    },
+    {
+     "role": "sous la prévision",
+     "avant": "#FBECD8",
+     "apres": "var(--prize-soft)",
+     "deltaE": 2.3
+    },
+    {
+     "role": "vide",
+     "avant": "#F8E0E3",
+     "apres": "var(--stop-soft)",
+     "deltaE": 3.3
+    }
+   ]
+  },
+  {
+   "ou": "La vitrine (bureau) : l’heure d’un produit sans état (états ko / att retirés à la main de la première ligne)",
+   "valeurs": [
+    {
+     "role": "fond de l’heure",
+     "avant": "#F3F7F3",
+     "apres": "var(--table-head)",
+     "deltaE": 3
+    }
+   ]
+  },
+  {
+   "ou": "La fiche de stock : « sans recuisson » (le texte #9B1324 reste)",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#FBE3E6",
+     "apres": "var(--stop-soft)",
+     "deltaE": 3.3
+    }
+   ]
+  },
+  {
+   "ou": "La fiche de stock : une cuisson passée (classe gr posée à la main sur les étiquettes du graphique)",
+   "valeurs": [
+    {
+     "role": "texte",
+     "avant": "#6F675E",
+     "apres": "var(--muted)",
+     "deltaE": 4.6
+    }
+   ]
+  },
+  {
+   "ou": "Les invendus : l’étiquette « casse » (le texte #9F1424 reste)",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#FBE3E5",
+     "apres": "var(--stop-soft)",
+     "deltaE": 2.9
+    }
+   ]
+  },
+  {
+   "ou": "Les invendus : l’étiquette « qualité »",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#FDF0D8",
+     "apres": "var(--prize-soft)",
+     "deltaE": 2
+    }
+   ]
+  },
+  {
+   "ou": "Les invendus : l’étiquette « dégustation »",
+   "valeurs": [
+    {
+     "role": "texte",
+     "avant": "#1F5F8B",
+     "apres": "var(--chart-goal)",
+     "deltaE": 6.1
+    }
+   ]
+  },
+  {
+   "ou": "L’équipe du jour : les heures",
+   "valeurs": [
+    {
+     "role": "bord d’une heure",
+     "avant": "#EADFCE",
+     "apres": "var(--line)",
+     "deltaE": 3.8
+    }
+   ]
+  },
+  {
+   "ou": "L’équipe du jour : la ligne choisie",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#FFF6E8",
+     "apres": "var(--total-line)",
+     "deltaE": 3.6
+    }
+   ]
+  },
+  {
+   "ou": "L’équipe du jour : l’étiquette « production » (glissée à la main au-dessus du tableau)",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#F2E6D6",
+     "apres": "var(--prize-soft)",
+     "deltaE": 3.2
+    }
+   ]
+  },
+  {
+   "ou": "Mois : la carte des canaux, quand il y a du pro (le bord)",
+   "valeurs": [
+    {
+     "role": "bord de la carte",
+     "avant": "#1F5F8B",
+     "apres": "var(--canal-pro)",
+     "deltaE": 37.2
+    }
+   ]
+  },
+  {
+   "ou": "Mois, un canal ouvert : une baisse",
+   "valeurs": [
+    {
+     "role": "texte de la baisse",
+     "avant": "#A61E1E",
+     "apres": "var(--stop)",
+     "deltaE": 2.8
+    }
+   ]
+  },
+  {
+   "ou": "Mois, un canal ouvert : le cumul face au mois d’avant",
+   "valeurs": [
+    {
+     "role": "texte et tracé d’une baisse",
+     "avant": "#A61E1E",
+     "apres": "var(--stop)",
+     "deltaE": 2.8
+    }
+   ]
+  },
+  {
+   "ou": "Les clients pro : la carte B2B (glissée à la main au Mois, données fictives)",
+   "valeurs": [
+    {
+     "role": "bord de la carte, chiffre, série",
+     "avant": "#1F5F8B",
+     "apres": "var(--canal-pro)",
+     "deltaE": 37.2
+    },
+    {
+     "role": "fond d’une part à surveiller",
+     "avant": "#FBECD8",
+     "apres": "var(--prize-soft)",
+     "deltaE": 2.3
+    },
+    {
+     "role": "fond d’une part trop haute",
+     "avant": "#F8E0E3",
+     "apres": "var(--stop-soft)",
+     "deltaE": 3.3
+    },
+    {
+     "role": "texte de l’étiquette « facture »",
+     "avant": "#1F5F8B",
+     "apres": "var(--chart-goal)",
+     "deltaE": 6.1
+    },
+    {
+     "role": "fond de l’étiquette « devis »",
+     "avant": "#FFF2E3",
+     "apres": "var(--chip)",
+     "deltaE": 4.2
+    }
+   ]
+  },
+  {
+   "ou": "Comptoir et clients pro (glissée à la main au Mois, données fictives)",
+   "valeurs": [
+    {
+     "role": "bord de la carte, barre, bord et chiffre de la tuile pro",
+     "avant": "#1F5F8B",
+     "apres": "var(--canal-pro)",
+     "deltaE": 37.2
+    }
+   ]
+  },
+  {
+   "ou": "Mois : la promotion du jour, un verdict « à revoir », un jour sous J−7, une commande en cours (glissés à la main)",
+   "valeurs": [
+    {
+     "role": "fond de la promotion du jour",
+     "avant": "#FFF2E3",
+     "apres": "var(--chip)",
+     "deltaE": 4.2
+    },
+    {
+     "role": "fond du verdict « à revoir »",
+     "avant": "#F8E3E5",
+     "apres": "var(--stop-soft)",
+     "deltaE": 2.8
+    },
+    {
+     "role": "fond d’un jour sous J−7",
+     "avant": "#F8E3E5",
+     "apres": "var(--stop-soft)",
+     "deltaE": 2.8
+    },
+    {
+     "role": "texte d’une commande « en cours »",
+     "avant": "#1F5F8B",
+     "apres": "var(--chart-goal)",
+     "deltaE": 6.1
+    }
+   ]
+  },
+  {
+   "ou": "La frise des postes, intensité 3 (glissée à la main : seules les maquettes du marketing l’écrivent)",
+   "valeurs": [
+    {
+     "role": "intensité 3",
+     "avant": "#A83B48",
+     "apres": "var(--chart-real)",
+     "deltaE": 2.4
+    }
+   ]
+  }
+ ],
+ "gardees": [
+  {
+   "valeur": "#F3E9C9",
+   "ou": "la piste de la barre dorée (objectif atteint)",
+   "pourquoi": "l’or de l’objectif atteint, une identification"
+  },
+  {
+   "valeur": "#E9EEF6",
+   "ou": "le fond de la réponse « pas besoin de recuire »",
+   "pourquoi": "une identification (--chart-goal-soft est des graphiques)"
+  },
+  {
+   "valeur": "#2F5D8A ×3, #9FBBD6, #C6D8E8, #1F3F5E",
+   "ou": "les bleus de J−7 (duel, texte « trop »)",
+   "pourquoi": "J−7, une comparaison, pas un objectif (comme #2F6EA5)"
+  },
+  {
+   "valeur": "#0F3B5C ×6",
+   "ou": "le canal livraison",
+   "pourquoi": "au bleu du click & collect, les deux canaux ne se distingueraient plus"
+  },
+  {
+   "valeur": "#8C1020 ×4",
+   "ou": "la projection du duel au téléphone, une part pro trop haute",
+   "pourquoi": "le jeton proposé est trop loin (ΔE 11)"
+  },
+  {
+   "valeur": "#2A78D6 ×3",
+   "ou": "les ventes cumulées de la fiche de stock, le focus d’une promotion",
+   "pourquoi": "le jeton le plus proche est Facebook"
+  },
+  {
+   "valeur": "#1F4E8C ×2",
+   "ou": "le chiffre « pas besoin de recuire », le prix d’une promotion",
+   "pourquoi": "gardé comme à Semaine et Tâches"
+  },
+  {
+   "valeur": "#B8742A ×2",
+   "ou": "le four et la production d’une heure (équipe)",
+   "pourquoi": "hors des cas de la recommandation : gardé, à redire à Sam"
+  },
+  {
+   "valeur": "#9B1324 ×2, #9F1424",
+   "ou": "le texte « sans recuisson », le nombre à manquer, l’étiquette « casse »",
+   "pourquoi": "hors des cas de la recommandation (rouges foncés, pas #A61E1E) : gardés, à redire à Sam"
+  },
+  {
+   "valeur": "#E9C4C9",
+   "ou": "les hachures de la projection du duel (avec #D9A3AB)",
+   "pourquoi": "hors des cas : un rose de hachure, au jeton --chart-prev, pas un fond --stop-soft ; gardé, à redire à Sam"
+  }
+ ],
+ "regles_touchees": [
+  {
+   "selecteur": ".db-fz .hs i.p3",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-stbar.ko",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-promo-jour.on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-pro.on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-pro-part.att",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-pro-part.ko",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-split-bar i.p",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-split-g>div.p",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-split-g .p .v",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-pro .pro,.db-pro .v.pro",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-pro-tag.f",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-pro-tag.d",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-pro-serie i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-split.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".co-delta.ko",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".co-graphe .pied b.ko,.co-cumul .ko",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".co-st.enc",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".co-verdict.ko",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-j7.ko",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-inv-tag.casse",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-inv-tag.degu",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-inv-tag.qual",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".op-fl .pis b.eq.hors",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".op-fl .pis b.vi",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".eq-tab tr.on td",
+   "elements_a_l_ecran": 9
+  },
+  {
+   "selecteur": ".eq-dt .pill.pr",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".eq-c",
+   "elements_a_l_ecran": 9
+  },
+  {
+   "selecteur": ".op-fl .pis .lbl",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-vd.rupture",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".op-vd.manque",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".vt-l .tl",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".op-v3.on.L",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-tbh th.h.now",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-tbh td.h.vn",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-tbh td.h.vp.att,.op-tbh td.h.vn.att",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-tbh td.h.vp.ko,.op-tbh td.h.vn.ko",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-hleg i.now",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-hleg i.att",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-hleg i.ko",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-hb .c span.vn",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-hb .c span.vp.att,.op-hb .c span.vn.att",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-hb .c span.vp.ko,.op-hb .c span.vn.ko",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-duel.b2b .seg.j7j",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".sk-gr .lb.gr",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".sk-sc .a",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": "#db-fiche .fi-modale::before,#db-invm .fi-modale::before,#db-stk .fi-modale::before,#db-pmc .fi-modale::before,#db-pd .fi-modale::before",
+   "elements_a_l_ecran": 1
+  }
+ ],
+ "erreurs_de_page": []
+}
