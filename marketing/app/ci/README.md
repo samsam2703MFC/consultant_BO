@@ -6,7 +6,6 @@ Depuis le 09/12/2026, l'application vit dans `consultant_BO`, sous `marketing/ap
 | Fichier (`.github/workflows/`) | Avant, dans le dépôt marketing | Rôle |
 |---|---|---|
 | `marketing-ci.yml` | `ci.yml` | tests, puis livraison de l'application et de l'API Social |
-| `marketing-signage.yml` | `deploy-signage.yml` | livraison de la régie d'affichage |
 | `marketing-captures.yml` | `captures.yml` | captures de l'application en ligne (branche `captures-marketing`) |
 | `marketing-diag-descriptions.yml` | `diag-descriptions.yml` | diagnostic en lecture seule |
 | `marketing-sonde-erp.yml` | `sonde-erp.yml` | sonde ERP en lecture seule |
@@ -28,8 +27,8 @@ Suit la règle de mise en ligne du dépôt (`shared/CLAUDE.md`) : le travail ent
 pull request fusionnée, **avec une ligne ajoutée à `marketing/app/deploy.trigger`** (date, objet), puis la branche de
 déploiement (`claude/deploiement-application-serveur-lmz1bm`) avance en avance rapide jusqu'à ce commit. C'est le
 changement de `marketing/app/deploy.trigger` sur cette branche qui lance la livraison (ou un `Run workflow` manuel
-lancé sur elle), après le job `test`. La régie a son déclencheur à elle : `marketing/app/signage/deploy.trigger`.
-Un saut de la branche de déploiement qui ne touche aucun des deux ne livre rien du Marketing.
+lancé sur elle), après le job `test`. Un saut de la branche de déploiement qui ne touche pas ce fichier ne livre rien
+du Marketing. La régie d'affichage n'est pas ici : `signage/` à la racine, livrée par `deploy-signage.yml`.
 
 Ordre voulu : API et migrations d'abord, front en dernier. Si une migration échoue, les utilisateurs restent sur la version précédente au lieu de tomber sur une interface dont le schéma manque.
 

@@ -155,7 +155,7 @@ const TR_REGLAGES_INTERNES = ['ecoute.mots_auto', 'ecoute.mots_auto_compte', 'cr
 function tr_reglages_publics(): array {
     $out = TR_REGLAGES_DEFAUT;
     foreach (tr_tous('SELECT cle, val, secret FROM ai_tro_reglages') as $r) {
-        if (in_array($r['cle'], TR_REGLAGES_INTERNES, true) || str_starts_with((string) $r['cle'], 'btq.')) continue;   // btq. : les boutiques (src/boutiques.php)
+        if (in_array($r['cle'], TR_REGLAGES_INTERNES, true) || str_starts_with((string) $r['cle'], 'btq.') || str_starts_with((string) $r['cle'], 'direct.')) continue;   // btq. : les boutiques (src/boutiques.php) ; direct. : « En direct » (src/direct.php)
         $out[$r['cle']] = (int) $r['secret'] ? ($r['val'] !== '' ? '••••' . substr((string) $r['val'], -4) : '') : (string) $r['val'];
     }
     return $out;

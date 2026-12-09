@@ -1,9 +1,8 @@
 # Régie d'affichage — L'Atelier By (module signage du Marketing)
 
-> Depuis le 20/11/2026 ce code vit avec l'application Marketing, dossier `signage/` (il avait son dépôt
-> `signage`), et avec elle dans `consultant_BO` depuis le 09/12/2026 (`marketing/app/signage/`) ; il est livré par
-> `.github/workflows/marketing-signage.yml`, quand `marketing/app/signage/deploy.trigger` change sur la branche de
-> déploiement. Tables : `mar_sig_`
+> Depuis le 09/12/2026 ce code vit dans le dépôt **consultant_BO**, dossier `signage/` (il a eu son dépôt
+> `signage`, puis le dossier `signage/` du dépôt `marketing` du 20/11 au 09/12/2026) ; il est livré par
+> `.github/workflows/deploy-signage.yml` de ce dépôt, depuis la branche de déploiement. Tables : `mar_sig_`
 > (`sig_` avant ; `server/prefixe.js`, `deploy/prefixe.mjs`).
 
 Back office de pilotage du signage (implémentation de la maquette **Back Office.dc.html**),
@@ -48,8 +47,7 @@ d'exemple ci-dessus) et le compte `agence` garde son mot de passe de démo `agen
 
 ## Déploiement sur http://185.180.206.46/signage/
 
-**Automatique** : une ligne ajoutée à `deploy.trigger` (ce dossier), arrivée sur la branche de déploiement, lance
-`.github/workflows/marketing-signage.yml` —
+**Automatique** : chaque push sur la branche lance `.github/workflows/deploy.yml` —
 transfert du code, provisionnement (Node ≥ 22, mots de passe, compte système `signage` et
 son accès MariaDB, service systemd, proxy Apache, **https**), puis tests live. Secrets GitHub (Settings → Secrets and variables → Actions) :
 `SERVER_HOST`, `SERVER_USER` (root), `SERVER_SSH_KEY`, `SIG_ADMIN_PASSWORD`,

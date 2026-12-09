@@ -11,12 +11,12 @@ ceux de la racine du dépôt.
 
 - **Deux exécutions, un domaine** : `marketing/src` et `marketing/public` sont servis par le cockpit (PHP sans
   framework, `shared/`) ; `marketing/app/` est construite (Vite) et livrée à part, vers `/var/www/html/marketing`
-  (`/var/www/social` pour l'API Social, `/var/www/signage` pour la régie). Elles ne se chargent jamais ensemble et ne
+  (`/var/www/social` pour l'API Social). Elles ne se chargent jamais ensemble et ne
   partagent aucun fichier PHP : le cockpit parle à l'application par son API (`mar_api_url`), jamais par ses tables.
 - **CI et livraison** : `.github/workflows/marketing-*.yml` (détail : `ci/README.md`). Les tests tournent sur une
   pull request qui touche `marketing/app/`. La mise en ligne suit la règle du dépôt (`shared/CLAUDE.md`) : PR fusionnée
-  dans la branche par défaut avec une ligne ajoutée à `marketing/app/deploy.trigger` (à `signage/deploy.trigger` pour
-  la régie), puis avance rapide de la branche de déploiement. Le cockpit n'emporte pas ce dossier sur son serveur.
+  dans la branche par défaut avec une ligne ajoutée à `marketing/app/deploy.trigger`, puis avance rapide de la branche
+  de déploiement. Le cockpit n'emporte pas ce dossier sur son serveur.
 - **Clés** : `erp_cles`, par l'accesseur de chaque exécution et lui seul — `api/src/Support/Keys.php` (API),
   `api/social/src/cles.php` (API Social) ; aucune autre requête SQL sur `erp_cles`
   (`php shared/bin/tests_cles_acces.php`, bloquant dans la CI du Marketing). Les lignes `mar.{module}.{nom}` y restent chiffrées (clé
@@ -47,11 +47,10 @@ ceux de la racine du dépôt.
   les QR codes et l'ERP les appellent encore.
   La réorganisation en domaines et le registre des tables : `docs/PORTAILS.md` de la racine (la copie
   `marketing/app/docs/PORTAILS.md` est l'état du dépôt marketing au 09/12/2026, gardée pour son avancement détaillé).
-- **Le signage (régie d'affichage) est dans le Marketing** (20/11/2026, il avait son dépôt `signage`) : `signage/`
-  (Node.js ≥ 22.5, base SQLite, lire `signage/README.md`), tables **`mar_sig_`** (`sig_` avant : renommées au
-  démarrage par `signage/server/prefixe.js`, retour possible par `signage/deploy/prefixe.mjs`), livraison
-  `.github/workflows/marketing-signage.yml` (déclencheur `signage/deploy.trigger` ; `/var/www/signage`, service `signage`,
-  adresses `/signage`, `/film` et celles des écrans inchangées). Tests : `cd signage && npm ci && npm test`.
+- **Le signage (régie d'affichage) n'est pas ici** : entré dans le Marketing le 20/11/2026, il en est sorti le
+  09/12/2026 pour le dossier `signage/` à la racine de `consultant_BO` (lire `signage/CLAUDE.md` ; livraison
+  `.github/workflows/deploy-signage.yml`). L'application l'affiche toujours dans un cadre (« Marketing en magasin »,
+  `VITE_SIGNAGE_BASE`) et la régie lui demande qui est connecté : les deux se parlent par HTTP, pas par le dépôt.
 - La suite `api/tests/smoke.php` doit passer deux fois de suite sur la même
   base : un test qui laisse une trace n'est vrai qu'une fois.
 

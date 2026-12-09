@@ -6,12 +6,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (Brand Guard), publication sur les réseaux, newsletter clients, avis et réputation (Google), MétaDonnée (leads Meta),
   fidélité, promotions des jours creux, visibilité Google. La prospection B2B locale est passée dans le portail
   Commercial le 19/11/2026 (`commercial/`, page `/commercial/prospection/`, table `sm_prospect`).
-- **À côté, dans `app/`** : l'application Marketing elle-même (campagnes du module, catalogues imprimés, Social,
-  signage), entrée dans ce dépôt le 09/12/2026 (elle avait le sien, `marketing` ; décision de Sam, qui remplace celle
+- **À côté, dans `app/`** : l'application Marketing elle-même (campagnes du module, catalogues imprimés, Social),
+  entrée dans ce dépôt le 09/12/2026 (elle avait le sien, `marketing` ; décision de Sam, qui remplace celle
   du 21/11/2026, `docs/PORTAILS.md`). Ses règles : `app/CLAUDE.md`. Être dans le même dépôt ne change pas la
   frontière : le cockpit (`src/`, `public/`, `bin/`) lui parle par son API d'intégration (`mar_api_url`), comme
   `panel/src/catalogues_magasin.php` ; il ne lit pas ses tables et ne charge aucun de ses fichiers, et elle ne charge
-  rien de `shared/`. Elle est livrée à part (`.github/workflows/marketing-ci.yml`), pas avec le cockpit.
+  rien de `shared/`. Elle est livrée à part (`.github/workflows/marketing-ci.yml`), pas avec le cockpit. Le signage
+  (régie d'affichage) n'est ni ici ni dans `app/` : depuis le 09/12/2026 il a son dossier, `signage/`, à la racine.
 - **Tables** : `mar_*` uniquement. Les tables du module Marketing autonome (`mar_campaign`, `mar_lever`, `mar_shop`…)
   appartiennent à l'application (`app/db/migrations/`, dont la 045) : n'en changer ni le nom ni la structure depuis
   le cockpit ; une migration du module se fait dans `app/db/migrations/`.

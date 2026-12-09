@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Saison : N et N-1</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/marketing.css">
+<style>
+body { margin: 0; padding: 18px; background: #f6f3ee; width: 1560px; }
+h2 { font: 400 13px 'Gotham', system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 4px 0 8px; }
+.cal-drop-h img { width: 56px; height: 56px; background: #f1ece4; border-radius: 8px; }
+/* proposé */
+.cal-t td.n1 { color: var(--muted-2); }
+.cal-t .ev { display: block; font-size: 11px; }
+.cal-t .ev.up { color: var(--green); } .cal-t .ev.dn { color: var(--accent); } .cal-t .ev.mu { color: var(--muted); }
+.cal-t th.n1 { color: var(--muted); } .cal-t th.nn { color: var(--ink); }
+</style></head><body>
+<div id="avant"><h2>Avant — aujourd'hui en ligne</h2><div class="cal-drop" id="t-avant"></div></div>
+<div id="apres" style="margin-top:22px"><h2>Après — proposé</h2><div class="cal-drop" id="t-apres"></div></div>
+<script>
+const eur = v => v == null ? '—' : new Intl.NumberFormat('fr-BE',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v).replace(/[  ]/g,' ') + ' €';
+const nf = v => new Intl.NumberFormat('fr-BE',{maximumFractionDigits:1}).format(v).replace(/[  ]/g,' ');
+// Corbais (2), TF Buddy product-category-groups, lu le 09/12/2026. CA HT = TTC ÷ 1,06.
+const L = [
+ { cat:'Chocolaterie', nom:'Saint Nicolas - Lait', prix:8.9, q1:190, ca1:760.00, q:67, ca:596.30, marge:'228,53 €<small>au taux de la recette</small>', pct:'31,9 %' },
+ { cat:'Chocolaterie', nom:'Saint Nicolas - Noir', prix:8.9, q1:173, ca1:346.00, q:41, ca:364.90, marge:'<span class="cal-motif">coût de la recette à compléter</span>', pct:'—' },
+ { cat:'Chocolaterie', nom:'Saint Nicolas - Blanc', prix:8.9, q1:0, ca1:0, q:9, ca:80.10, marge:'0,00 €', pct:'—' },
+ { cat:'Biscuiterie', nom:'Spéculoos Saint-Nicolas - 100g.', prix:4.0, q1:0, ca1:0, q:14, ca:70.00, marge:'0,00 €', pct:'—' },
+];
+const ht = v => Math.round(v / 1.06 * 100) / 100;
+const tete = (q) => `<div class="cal-drop-h"><img alt=""><div><b>Saint-Nicolas</b><small>15 nov. → 6 déc. · 4 produits au panel · ${q}</small></div><button type="button" class="cal-x">×</button></div>`;
+const prod = l => `<td class="cat">${l.cat}</td><td>${l.nom}<small>${eur(l.prix)} TTC aujourd’hui</small></td>`;
+// Avant : l'écran d'aujourd'hui (ordre : CA N-1).
+const av = [L[0], L[1], L[3], L[2]];
+document.getElementById('t-avant').innerHTML = tete('les chiffres : l’an dernier, du 15 nov. 2025 au 6 déc. 2025') + `
+<table class="cal-t"><thead><tr><th>Catégorie</th><th>Produit</th><th class="n">Qté vendue N-1</th><th class="n">CA TTC N-1</th><th class="n">CA HT N-1</th><th class="n">Marge réalisée</th><th class="n">Marge %</th></tr></thead><tbody>
+${av.map(l => `<tr>${prod(l)}<td class="n">${nf(l.q1)}</td><td class="n">${eur(l.ca1)}</td><td class="n">${eur(ht(l.ca1))}</td><td class="n">${l.marge}</td><td class="n">${l.pct}</td></tr>`).join('')}</tbody>
+<tfoot><tr><td colspan="2">La gamme, l’an dernier sur la saison <small>1 produit sans marge calculable (recette ou prix à vérifier) : hors total de la marge</small></td><td class="n">363</td><td class="n">1 106,00 €</td><td class="n">1 043,40 €</td><td class="n">228,53 €</td><td class="n">21,9 %</td></tr></tfoot></table>
+<p class="cal-src">Ventes du magasin au panel ; marge réalisée = CA HT encaissé − quantité × coût de la recette du jour (un produit vendu aussi en portions ou en variantes : le CA HT × le taux de marge de sa recette).</p>`;
+// Après : chaque colonne N-1 suivie de sa colonne N, l'écart dessous.
+const ev = (n, n1, f) => n1 === 0 ? (n ? '<span class="ev mu">nouveau</span>' : '') :
+  `<span class="ev ${n - n1 >= 0 ? 'up' : 'dn'}">${n - n1 >= 0 ? '+' : '−'}${f(Math.abs(n - n1))} · ${n - n1 >= 0 ? '+' : '−'}${pc(Math.abs(100 * (n - n1) / n1))} %</span>`;
+const pc = v => v < 10 ? nf(Math.round(v * 10) / 10) : String(Math.round(v));
+const ap = [L[0], L[1], L[2], L[3]];
+const T = ap.reduce((t, l) => ({ q1: t.q1 + l.q1, q: t.q + l.q, ca1: t.ca1 + l.ca1, ca: t.ca + l.ca, h1: t.h1 + ht(l.ca1), h: t.h + ht(l.ca) }), { q1:0,q:0,ca1:0,ca:0,h1:0,h:0 });
+document.getElementById('t-apres').innerHTML = tete('cette saison, du 15 nov. au 6 déc. 2026, face à l’an dernier, du 15 nov. au 6 déc. 2025') + `
+<table class="cal-t"><thead><tr><th>Catégorie</th><th>Produit</th>
+<th class="n n1">Qté N-1</th><th class="n nn">Qté N</th><th class="n n1">CA TTC N-1</th><th class="n nn">CA TTC N</th><th class="n n1">CA HT N-1</th><th class="n nn">CA HT N</th><th class="n">Marge réalisée N-1</th><th class="n">Marge % N-1</th></tr></thead><tbody>
+${ap.map(l => `<tr>${prod(l)}<td class="n n1">${nf(l.q1)}</td><td class="n">${nf(l.q)}${ev(l.q, l.q1, nf)}</td>
+<td class="n n1">${eur(l.ca1)}</td><td class="n">${eur(l.ca)}${ev(l.ca, l.ca1, eur)}</td>
+<td class="n n1">${eur(ht(l.ca1))}</td><td class="n">${eur(ht(l.ca))}${ev(ht(l.ca), ht(l.ca1), eur)}</td>
+<td class="n">${l.marge}</td><td class="n">${l.pct}</td></tr>`).join('')}</tbody>
+<tfoot><tr><td colspan="2">La gamme sur la saison <small>1 produit sans marge calculable (recette ou prix à vérifier) : hors total de la marge</small></td>
+<td class="n n1">${nf(T.q1)}</td><td class="n">${nf(T.q)}${ev(T.q, T.q1, nf)}</td><td class="n n1">${eur(T.ca1)}</td><td class="n">${eur(T.ca)}${ev(T.ca, T.ca1, eur)}</td>
+<td class="n n1">${eur(T.h1)}</td><td class="n">${eur(T.h)}${ev(T.h, T.h1, eur)}</td><td class="n">228,53 €</td><td class="n">21,9 %</td></tr></tfoot></table>
+<p class="cal-src">Ventes du magasin au panel ; N : cette saison, N-1 : la même saison l’an dernier ; sous chaque chiffre N, l’écart avec N-1. Marge réalisée = CA HT encaissé − quantité × coût de la recette du jour.</p>`;
+</script></body></html>

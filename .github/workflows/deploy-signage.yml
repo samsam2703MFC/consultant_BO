@@ -1,23 +1,22 @@
-# Déploiement automatique du CMS signage (marketing/app/signage/) sur le serveur, puis tests live.
+# Déploiement automatique du CMS signage (signage/) sur le serveur, puis tests live.
 #
-# Le signage est entré dans le dépôt marketing le 20/11/2026 (il avait son propre dépôt, samsam2703MFC/signage), et
-# avec lui dans ce dépôt le 09/12/2026 (marketing/app/signage/, ce fichier s'appelait deploy-signage.yml) : cible,
-# service et adresses publiques inchangés. Il suit la règle de livraison du dépôt (shared/CLAUDE.md) : il part de la
-# branche de déploiement, quand marketing/app/signage/deploy.trigger y change (une ligne ajoutée), ou par
-# « Run workflow » lancé sur cette branche.
-# Accès SSH : les secrets SERVER_* du signage s'ils sont posés ici, sinon ceux du Marketing (SSH_* / DEPLOY_*),
-# par clé ou par mot de passe, sinon le serveur et le compte du cockpit (DEPLOY_SSH_PASSWORD). Le compte doit être
-# root (vérifié avant toute copie).
-# Un secret SIG_* / TFBUDDY_* / ANTHROPIC_* / OVH_S3_* absent ici ne retire plus rien : la valeur déjà sur le
+# Le signage est entré dans ce dépôt le 09/12/2026. Il a eu son propre dépôt (samsam2703MFC/signage, jusqu'au
+# 20/11/2026), puis le dossier signage/ du dépôt marketing : ce workflow en vient, cible, service et adresses
+# publiques inchangés. Il ne se déclenche que pour signage/**, et seulement sur la branche de déploiement — comme le
+# cockpit, la régie part en ligne par l'avance rapide de cette branche (CLAUDE.md, « Déploiement »).
+# Accès SSH : celui du cockpit (root@185.180.206.46, secret DEPLOY_SSH_PASSWORD) ; les secrets SERVER_* du signage,
+# s'ils sont posés ici, passent devant (clé, sinon mot de passe). Le compte doit être root (vérifié avant toute copie).
+# Un secret SIG_* / TFBUDDY_* / ANTHROPIC_* / OVH_S3_* absent ici ne retire rien : la valeur déjà sur le
 # serveur (/etc/signage/signage.env) est gardée.
 #
-# Secrets requis (Settings → Secrets and variables → Actions) :
-#   SERVER_HOST          → 185.180.206.46
-#   SERVER_USER          → root (le provisionnement installe le service, écrit
-#                          /etc/signage, crée le compte système « signage » et
-#                          son accès MariaDB)
+# Secrets (Settings → Secrets and variables → Actions) — DEPLOY_SSH_PASSWORD suffit, les autres sont facultatifs :
+#   SERVER_HOST          → 185.180.206.46 (valeur par défaut)
+#   SERVER_USER          → root (valeur par défaut ; le provisionnement installe le
+#                          service, écrit /etc/signage, crée le compte système
+#                          « signage » et son accès MariaDB)
 #   SERVER_SSH_KEY       → clé privée SSH (ed25519) dédiée au déploiement
-#   SIG_ADMIN_PASSWORD   → mot de passe du compte admin du back office
+#   SIG_ADMIN_PASSWORD   → mot de passe du compte admin du back office ; sans lui
+#                          ici, les tests live se limitent aux contrôles publics
 #   SIG_AGENCY_PASSWORD  → mot de passe du compte agence ; sans lui, l'espace
 #                          agence est FERMÉ (le défaut « agence » est refusé)
 #   TFBUDDY_PHONE        → (facultatif) compte TFBuddy de la régie : numéro…
@@ -44,7 +43,7 @@ name: Déploiement signage
 on:
   push:
     branches: [claude/deploiement-application-serveur-lmz1bm]
-    paths: ['marketing/app/signage/deploy.trigger']
+    paths: ['signage/**', '.github/workflows/deploy-signage.yml']
   workflow_dispatch:
     inputs:
       mutate:
@@ -65,8 +64,9 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: marketing/app/signage
+        working-directory: signage
     env:
+      # Sans secret SERVER_* : l'hôte et le compte du cockpit (.github/workflows/deploy.yml).
       SRV_HOST: ${{ secrets.SERVER_HOST || secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
       SRV_USER: ${{ secrets.SERVER_USER || secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
       SRV_KEY: ${{ secrets.SERVER_SSH_KEY || secrets.SSH_KEY || secrets.DEPLOY_SSH_KEY }}
@@ -78,7 +78,7 @@ jobs:
         run: |
           mkdir -p ~/.ssh
           if [ -z "$SRV_HOST" ] || [ -z "$SRV_USER" ]; then
-            echo "::error::Hôte ou utilisateur SSH absent (secrets SERVER_HOST/SERVER_USER, ou SSH_HOST/SSH_USER du Marketing)."
+            echo "::error::Hôte ou utilisateur SSH absent (secrets SERVER_HOST / SERVER_USER)."
             exit 1
           fi
           ssh-keyscan -H "$SRV_HOST" >> ~/.ssh/known_hosts 2>/dev/null
@@ -98,7 +98,7 @@ jobs:
             fi
           fi
           if [ -z "$SSH" ]; then
-            [ -n "$SSHPASS" ] || { echo "::error::ni clé SSH utilisable ni mot de passe (secrets SERVER_SSH_KEY, ou SSH_KEY / SSH_PASSWORD du Marketing)"; exit 1; }
+            [ -n "$SSHPASS" ] || { echo "::error::ni clé SSH utilisable ni mot de passe (secret DEPLOY_SSH_PASSWORD du cockpit, ou SERVER_SSH_KEY)"; exit 1; }
             sudo apt-get install -y -qq sshpass >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq sshpass; }
             SSH="sshpass -e ssh -o PubkeyAuthentication=no"; echo "Authentification par mot de passe."
           fi
@@ -244,7 +244,7 @@ jobs:
             S3_ON=1
           fi
           # Un secret absent ici ne retire rien : la valeur déjà sur le serveur est gardée (le signage est livré par
-          # le dépôt marketing depuis le 20/11/2026 ; ses secrets n'y sont pas forcément tous recopiés).
+          # ce dépôt depuis le 09/12/2026 ; ses secrets n'y sont pas forcément tous recopiés).
           GARDE=""
           if [ -f /etc/signage/signage.env ]; then
             for k in SIG_ADMIN_PASSWORD SIG_AGENCY_PASSWORD TFBUDDY_PHONE TFBUDDY_PASSWORD ANTHROPIC_API_KEY SIG_S3_ENDPOINT SIG_S3_BUCKET SIG_S3_ACCESS_KEY SIG_S3_SECRET_KEY SIG_S3_REGION; do
@@ -717,7 +717,7 @@ jobs:
           if [ -z "$SIG_ADMIN_PASSWORD" ]; then
             # Secret pas (encore) recopié dans ce dépôt : le compte admin garde son mot de passe du serveur,
             # que ce runner ne connaît pas. Contrôles publics seulement, dits.
-            echo "::warning::secret SIG_ADMIN_PASSWORD absent du dépôt : tests live réduits aux contrôles publics"
+            echo "::warning::secret SIG_ADMIN_PASSWORD absent de ce dépôt : tests live réduits aux contrôles publics"
             curl -fsS "$PUBLIC_URL/api/v1/health" | tee /tmp/sante.json; echo
             grep -q '"tablePrefix":"mar_sig_"' /tmp/sante.json || { echo "::error::la régie n'annonce pas le préfixe mar_sig_"; exit 1; }
             curl -fsS -o /dev/null -w 'film : HTTP %{http_code}\n' "$PUBLIC_URL/film"
@@ -733,7 +733,8 @@ jobs:
       - name: Ouverture depuis le Marketing — la route de session du module répond-elle ? (lecture seule)
         continue-on-error: true
         env:
-          MK_DIR: ${{ vars.DEPLOY_DIR || vars.DEPLOY_PATH || '/var/www/html/marketing' }}
+          # Le dossier du module Marketing sur le serveur (livré par le dépôt marketing, variable DEPLOY_DIR là-bas).
+          MK_DIR: /var/www/html/marketing
         run: |
           MK_PATH=$(printf '%s' "$MK_DIR" | sed 's|^/var/www/html||; s|/$||')
           [ -n "$MK_PATH" ] || MK_PATH=/marketing

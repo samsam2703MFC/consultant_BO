@@ -17,7 +17,7 @@ on:
     branches: [claude/deploiement-application-serveur-lmz1bm]
     paths: ['marketing/app/deploy.trigger']
   pull_request:
-    paths: ['marketing/app/**', '!marketing/app/signage/**', '.github/workflows/marketing-ci.yml']
+    paths: ['marketing/app/**', '.github/workflows/marketing-ci.yml']
   # Permet de relancer après avoir renseigné les secrets, sans commit vide.
   workflow_dispatch:
     inputs:

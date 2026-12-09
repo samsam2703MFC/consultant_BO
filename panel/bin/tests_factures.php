@@ -697,6 +697,48 @@ $GLOBALS['rep']['GET /shops/3/clients/invoice-pending'] = [200, ['data' => array
 $af = facRoute('GET', '/dashboard/factures/a-facturer');
 verifie('A4 : 3 clients : pas `tronque`', ($af['tronque'] ?? null) === false && count($af['clients']) === 3);
 unset($GLOBALS['rep']['GET /shops/3/clients/invoice-pending']);
+echo "La page « Détail des tickets » (09/12/2026)\n";
+// Deux tickets : 04/11 08:12 (Club 2 × 6,20 ; Pistolet 10 × 1,00 − 0,50) = 21,90 € ; 05/11 12:31 (Club 2 × 6,20 ; Pistolet 7 × 1,00) = 19,40 €.
+$ligneDt = static fn (int $t, string $le, int $idp, string $nom, float $q, float $pu, float $rem) => ['id_transaction' => $t, 'sell_date' => $le, 'id_product' => $idp,
+    'product_name' => $nom, 'quantity' => $q, 'unit_gross_price' => $pu, 'item_tax_perc' => 6, 'item_discount_value' => $rem, 'total_gross_value_after_discount' => round($q * $pu - $rem, 2)];
+$dt = ['invoice_value' => 41.3, 'total_gross' => 41.3,
+    'grouped_products' => [['id_product' => 1, 'product_name' => 'Club', 'unit_gross_price' => 6.2, 'item_tax_perc' => 6, 'quantity' => 4, 'total_gross_value_after_discount' => 24.8],
+        ['id_product' => 2, 'product_name' => 'Pistolet', 'unit_gross_price' => 1.0, 'item_tax_perc' => 6, 'quantity' => 17, 'total_gross_value_after_discount' => 16.5]],
+    'products' => [$ligneDt(930021, '2026-11-05 12:31:00', 1, 'Club', 2, 6.2, 0), $ligneDt(930021, '2026-11-05 12:31:00', 2, 'Pistolet', 7, 1.0, 0),
+        $ligneDt(930020, '2026-11-04 08:12:00', 1, 'Club', 2, 6.2, 0), $ligneDt(930020, '2026-11-04 08:12:00', 2, 'Pistolet', 10, 1.0, 0.5)]] + $caisse;
+$tkDt = [['id' => 930020, 'ticket_key' => '3202611040930020', 'insert_timestamp' => '2026-11-04 08:12:00', 'id_payment_type' => 2],
+    ['id' => 930021, 'ticket_key' => '3202611050930021', 'insert_timestamp' => '2026-11-05 12:31:00', 'id_payment_type' => 2]];
+/** Les lignes de la page du détail (après le saut de page) : « cellule | cellule | … », la ligne de groupe comprise. */
+$detailDe = static function (?array $P): array {
+    $h = $P === null ? '' : (string) strstr($P['html'], '<div class="saut"></div>');
+    if ($h === '' || !preg_match_all('#<tr[^>]*>(.*?)</tr>#su', $h, $x)) { return []; }
+    return array_values(array_filter(array_map(static fn ($tr) => preg_match_all('#<td[^>]*>(.*?)</td>#su', $tr, $y)
+        ? implode(' | ', array_map(static fn ($c) => trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace('<span', ' <span', $c)), ENT_QUOTES, 'UTF-8'))), $y[1])) : '', $x[1])));
+};
+$PDt = facDocFacture($dt, $mag, 'fr', $tkDt); $LDt = $detailDe($PDt);
+verifie('détail : une page de plus (saut), « Détail des tickets »', $PDt !== null && str_contains($PDt['html'], '<div class="saut"></div><h2>Détail des tickets</h2>'), $PDt['html'] ?? '');
+verifie('détail : la page 1 ne change pas (même début que sans le détail)', $PDt !== null
+    && strstr($PDt['html'], '<div class="saut">', true) === str_replace('</body></html>', '', (string) facDocFacture(['products' => []] + $dt, $mag, 'fr', $tkDt)['html']));
+verifie('détail : un groupe par ticket, dans l’ordre des ventes, n° et heure de /transactions, son total', $LDt === [
+    'Ticket 3202611040930020 · 04/11/2026 08:12 | 21,90 €', 'Club | 2 | 6,20 € | — | 12,40 €', 'Pistolet | 10 | 1,00 € | 0,50 € | 9,50 €',
+    'Ticket 3202611050930021 · 05/11/2026 12:31 | 19,40 €', 'Club | 2 | 6,20 € | — | 12,40 €', 'Pistolet | 7 | 1,00 € | — | 7,00 €',
+    '2 tickets |  |  |  | 41,30 €'], json_encode($LDt, JSON_UNESCAPED_UNICODE));
+$LDt2 = $detailDe(facDocFacture($dt, $mag, 'fr'));
+verifie('détail : tickets illisibles, le n° et l’heure des lignes', ($LDt2[0] ?? '') === 'Ticket 930020 · 04/11/2026 08:12 | 21,90 €' && ($LDt2[3] ?? '') === 'Ticket 930021 · 05/11/2026 12:31 | 19,40 €', json_encode($LDt2, JSON_UNESCAPED_UNICODE));
+$LDtN = $detailDe($PN2 = facDocFacture($dt, $mag, 'nl', $tkDt));
+verifie('détail : en néerlandais, « Detail van de kassatickets », « Kassaticket », « 2 kassatickets »', $PN2 !== null && str_contains($PN2['html'], 'Detail van de kassatickets')
+    && str_starts_with($LDtN[0] ?? '', 'Kassaticket 3202611040930020') && str_starts_with(end($LDtN) ?: '', '2 kassatickets'), json_encode($LDtN, JSON_UNESCAPED_UNICODE));
+$dt1 = $dt; unset($dt1['products'][1]['id_transaction']);
+$P1 = facDocFacture($dt1, $mag, 'fr', $tkDt);
+verifie('détail : une ligne sans son ticket : pas de page, la facture reste composée', $P1 !== null && !str_contains($P1['html'], 'class="saut"') && !str_contains($P1['html'], 'Détail des tickets'));
+$dt2 = $dt; $dt2['products'][0]['total_gross_value_after_discount'] = 10.0;
+$P2 = facDocFacture($dt2, $mag, 'fr', $tkDt);
+verifie('détail : des lignes qui ne retombent pas sur la facture : pas de page', $P2 !== null && !str_contains($P2['html'], 'Détail des tickets'));
+$dt3 = $dt; $dt3['products'] = [$ligneDt(930020, '2026-11-04 08:12:00', 1, 'Club', 4, 6.2, 0), $ligneDt(930020, '2026-11-04 08:12:00', 2, 'Pistolet', 17, 1.0, 0.5)];
+$l3 = $detailDe(facDocFacture($dt3, $mag, 'fr', $tkDt));
+verifie('détail : un seul ticket, « 1 ticket »', count($l3) === 4 && $l3[3] === '1 ticket |  |  |  | 41,30 €', json_encode($l3, JSON_UNESCAPED_UNICODE));
+verifie('détail : des lignes sans quantité (la forme des tests d’avant) : pas de page', $PE !== null && !str_contains($PE['html'], 'Détail des tickets'));
+
 echo "Décision 11 de l'audit complet (05/12/2026, variante A) : la note de crédit d'un prix ou d'une remise\n";
 // La lecture supposée (le banc ; la forme réelle n'a pas été vue) : la facture émise (`grouped_products`) à côté de ses
 // lignes d'après corrections. Club : le prix baisse (6,20 → 5,70 €, clé refaite par le panel) ; Pistolet : la quantité
@@ -766,6 +808,12 @@ verifie('A3 : sans le compte du magasin, le bouton de la fenêtre est désactiv�
 verifie('A4 : l’écran dit les 60 premiers clients', str_contains($jsF, 'D.tronque ?') && str_contains($jsF, 'Les 60 premiers clients'));
 verifie('A5 : le magasin pas inscrit : « Inscrire le magasin » au lieu d’envoyer ; son inscription lue avec le détail', str_contains($jsF, "pasInscrit ? btn('pinscrire', 'Inscrire le magasin', 'btn--ghost')")
     && preg_match("/case 'fdet':[^\n]*R\.facture\(id\); R\.peppol\(''\);/", $jsF) === 1 && str_contains($jsF, 'Peppol : le magasin n’est pas inscrit'));
+verifie('notes liées (07/12/2026) : sous la facture, chaque note (n°, date, ce qu’elle retire, Peppol, PDF) puis le solde et l’état du paiement, reliés par le liseré',
+    preg_match('/function ligneFacture\(f\) \{[\s\S]{0,2600}?class="fac-lie\$\{ouv\}"[\s\S]{0,600}?data-act="npdf" data-id="\$\{c\.id\}" data-f="\$\{f\.id\}"[\s\S]{0,400}?fac-lie fac-lie-fin[\s\S]{0,300}?\$\{fE\(f\.montant\)\}<\/td><td>\$\{etatPaiement\(f\)\}/', $jsF) === 1
+    && str_contains($jsF, '<td class="num">${lie ? fE(f.avant) : fE(f.montant)') && str_contains($jsF, '<td>${lie ? \'\' : etatPaiement(f)}</td>')
+    && str_contains($jsF, '(f.corrections || []).some(c => norm(c.numero).includes(q))'));
+$cssF = (string) file_get_contents(__DIR__ . '/../public/dashboard/factures.css');
+verifie('notes liées : le liseré est gris (var(--muted)), sans couleur d’état ni graisse hors du design system', str_contains($cssF, '.fac tr.fac-lie > td:nth-child(2)::before') && substr_count($cssF, 'background: var(--muted); }') >= 2 && !str_contains($cssF, 'font-weight: 500'));
 verifie('l’élision : « d’octobre », « de novembre »', str_contains($jsF, "const deM = m => { const t = fM(m); return (/^[aeiouéèêâ]/i.test(t) ? 'd’' : 'de ') + t; };"));
 $node = trim((string) shell_exec('command -v node 2>/dev/null'));
 if ($node !== '') {
