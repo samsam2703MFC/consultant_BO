@@ -87,6 +87,7 @@ require __DIR__ . '/../../../panel/src/temps_morts.php';
 require __DIR__ . '/../../../consultant/src/plano_std.php';
 require __DIR__ . '/../../../consultant/src/rayons_photos.php';
 require __DIR__ . '/../../../consultant/src/ia_assistant.php';          // L'assistant de notation : propositions gardées, leçons (15/11/2026)
+require __DIR__ . '/../../../consultant/src/ia_guides.php';            // Les photos guides des tâches, avec leurs textes (09/12/2026)
 require __DIR__ . '/../../../consultant/src/ia_controles_auto.php';      // Le contrôle IA automatique : toutes les 30 min, SMS à Sam (28/11/2026)
 require __DIR__ . '/../../../consultant/src/assortiment.php';
 require __DIR__ . '/../../../consultant/src/structure_gamme.php';
@@ -982,6 +983,7 @@ function route(string $method, string $path): mixed
             $path === '/ia/entrainement'               => ep_ia_entrainement(),
             $path === '/ia/parfaites'                  => ep_ia_parfaites(),
             $path === '/ia/analyses'                   => ep_ia_analyses(),
+            $path === '/ia/guides'                     => ep_ia_guides(),             // les photos guides des tâches (09/12/2026)
             $path === '/ia/controles/auto'             => ep_ia_controles_auto(),
             $path === '/ia/controles/cron'             => ep_ia_controles_cron(),     // l'horloge du contrôle IA (28/11/2026)
             $path === '/pwa/compte'                    => PanelApi::statut(),
@@ -1019,6 +1021,7 @@ function route(string $method, string $path): mixed
             $path === '/prospection/offres'            => ep_prospection_offres(),
             // Le suivi des offres par le Spécialiste vente, magasin par magasin, au siège (04/12/2026 ; lu par Troop)
             $path === '/reseau/offres-suivi'           => oaReseau(),
+            $path === '/reseau/rappels-paiement'       => rpReseau(),
             preg_match('#^/prospection/(\d{1,10})$#', $path, $m) === 1 => ep_prospection($m[1]),
             $path === '/visites/app'                   => ep_visites_app(),
             $path === '/visites/synthese'              => ep_visites_synthese(),
@@ -1327,6 +1330,9 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/ia/modeles') { return wr_ia_modeles(); }
     if ($method === 'PUT'  && $path === '/ia/consigne-generale') { return wr_ia_consigne_generale(); }
     if ($method === 'POST' && $path === '/ia/analyser') { return wr_ia_analyser(); }
+    if ($method === 'POST' && $path === '/ia/guides') { return wr_ia_guide_creer(); }
+    if ($method === 'PUT'  && preg_match('#^/ia/guides/(\d+)$#', $path, $m)) { return wr_ia_guide_modifier((int) $m[1]); }
+    if ($method === 'DELETE' && preg_match('#^/ia/guides/(\d+)$#', $path, $m)) { return wr_ia_guide_retirer((int) $m[1]); }
     if ($method === 'PUT'  && $path === '/ia/controles/auto') { return wr_ia_controles_auto(); }
     if ($method === 'POST' && $path === '/ia/controles/auto/lancer') { return wr_ia_controles_auto_lancer(); }
     if ($method === 'POST' && $path === '/budget/charges/crm') { return wr_budget_crm(); }

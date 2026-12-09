@@ -413,11 +413,12 @@ function tr_btq_proposer(array $in): array {
         'autre' => '# Une autre idée pour le ' . tr_btq_jour((string) $d['jour']) . ' (' . $d['jour'] . ') : propose un post différent de celui-ci (autre modèle ou autre produit). Tes propositions actuelles :'
             . "\n" . tr_btq_propositions_texte((array) ($d['propositions'] ?? [])) . "\nRends SEULEMENT la nouvelle proposition de ce jour-là, avec une phrase courte.",
     };
+    tr_direct_maj($GLOBALS['TR_DIRECT'] ?? null, ['etape_nom' => 'Contexte', 'maintenant' => 'Prépare le contexte (humeur, semaine, déjà prévu)']);
     tr_btq_dire((int) $conv['id'], implode("\n\n", $t));
     tr_q('UPDATE ai_tro_conversations SET maj = ? WHERE id = ?', [tr_maintenant(), (int) $conv['id']]);
 
     $plafond = static fn(): bool => tr_btq_budget($client, $boutique)['epuise'];
-    $r = tr_boucle($conv, ['role' => 'boutique', 'fin_outil' => 'proposer_posts', 'plafond' => $plafond, 'effort' => 'medium'], null, 4);
+    $r = tr_boucle($conv, ['role' => 'boutique', 'fin_outil' => 'proposer_posts', 'plafond' => $plafond, 'effort' => 'medium', 'direct' => $GLOBALS['TR_DIRECT'] ?? null], null, 4);
     if (($r['stop'] ?? '') === 'budget' && !isset($r['sortie'])) throw new TrRefusApi('Le budget du mois du community manager est épuisé pour cette boutique. Il revient le 1er ; le pas-à-pas reste ouvert.', 402, 'budget');
     $sortie = is_array($r['sortie'] ?? null) ? $r['sortie'] : [];
     $phrase = trim((string) ($sortie['phrase'] ?? '')) ?: trim(strip_tags(tr_decouper((string) $r['texte'])['parole'] ?? ''));
@@ -459,6 +460,7 @@ function tr_btq_audit(array $in): array {
         'plus' => [], 'moins' => [], 'budget' => null, 'actif' => 1, 'derniere' => null]);
     $conv = tr_btq_conversation($client, $boutique, $nom, false);
     unset($conv['_neuve']);
+    tr_direct_maj($GLOBALS['TR_DIRECT'] ?? null, ['etape_nom' => 'Contexte', 'maintenant' => 'Lit la fiche, le classement et les avis']);
     $json = mb_substr((string) json_encode($faits, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), 0, 12000);
     tr_btq_dire((int) $conv['id'], implode("\n\n", [
         '# Audit Google demandé',
@@ -472,7 +474,7 @@ function tr_btq_audit(array $in): array {
     tr_q('UPDATE ai_tro_conversations SET maj = ? WHERE id = ?', [tr_maintenant(), (int) $conv['id']]);
 
     $plafond = static fn(): bool => tr_btq_budget($client, $boutique)['epuise'];
-    $r = tr_boucle($conv, ['role' => 'boutique', 'fin_outil' => 'rendre_audit', 'plafond' => $plafond, 'effort' => 'medium'], null, 4);
+    $r = tr_boucle($conv, ['role' => 'boutique', 'fin_outil' => 'rendre_audit', 'plafond' => $plafond, 'effort' => 'medium', 'direct' => $GLOBALS['TR_DIRECT'] ?? null], null, 4);
     if (($r['stop'] ?? '') === 'budget' && !isset($r['sortie'])) throw new TrRefusApi('Le budget du mois du community manager est épuisé pour cette boutique. Il revient le 1er ; le pas-à-pas reste ouvert.', 402, 'budget');
     $sortie = is_array($r['sortie'] ?? null) ? $r['sortie'] : [];
     $une = static fn($v, int $n): string => mb_substr(trim((string) preg_replace('/\s+/u', ' ', is_scalar($v) ? (string) $v : '')), 0, $n);

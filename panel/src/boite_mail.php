@@ -44,12 +44,15 @@ declare(strict_types=1);
  *   POST /dashboard/boite/equipe {shop, action, nom, adresse, id}   l'équipe qui reçoit les fiches des promotions (17/11/2026)
  *   GET|POST /dashboard/boite/offres-suivi, GET …/offres-suivi/fil   le Spécialiste vente de Troop dans Vendre › Offres
  *        (src/offres_agent.php, 04/12/2026 : l'envoi des offres, les relances par SMS et e-mail, les réponses préparées)
+ *   GET|POST /dashboard/boite/rappels-suivi, GET …/rappels-suivi/fil  le Directeur financier de Troop dans Factures
+ *        (src/rappels_agent.php, 09/12/2026 : les rappels des factures échues des entreprises, e-mail et SMS)
  */
 
 require_once __DIR__ . '/boite_protocole.php';
 require_once __DIR__ . '/automatisations.php';
 require_once __DIR__ . '/boite_ia.php';         // les modes IA : briefing, pilote automatique, radar (21/11/2026)   // Paramètres › Mails et automatisations (16/11/2026) : ses routes sont celles de la boîte
 require_once __DIR__ . '/offres_agent.php';     // le Spécialiste vente de Troop dans Vendre › Offres : envoi, relances, réponses (04/12/2026)
+require_once __DIR__ . '/rappels_agent.php';    // le Directeur financier de Troop dans Factures : les rappels des factures échues (09/12/2026)
 
 const BM_PREFIXE = '/dashboard/boite';
 const BM_IMAP_OVH = 'ssl0.ovh.net:993:ssl';
@@ -218,6 +221,7 @@ function bmRoute(string $method, string $path): ?array
         if ($method === 'POST' && $sous === '/automatisations/essai') { return amEssai($shop, $c, $b); }
         if ($method === 'POST' && $sous === '/equipe') { return amEquipeEcrire($shop, $c, $b); }
         if (str_starts_with($sous, '/offres-suivi') && ($r = oaRoute($method, $sous, $shop, $c, $b)) !== null) { return $r; }
+        if (str_starts_with($sous, '/rappels-suivi') && ($r = rpRoute($method, $sous, $shop, $c, $b)) !== null) { return $r; }
     } catch (BmRefus $e) {
         return bmErreur(401, 'Le serveur de la boîte refuse les accès gardés : le mot de passe a peut-être changé. Reliez la boîte à nouveau.', ['etat' => 'refusee']);
     } catch (RuntimeException $e) {
@@ -847,6 +851,8 @@ function bmCron(): array
     try { $rapport['automatisations'] = amCron(); } catch (Throwable $e) { $rapport['automatisations'] = 'erreur : ' . $e->getMessage(); }
     // Le Spécialiste vente dans Vendre › Offres (src/offres_agent.php) : chaque magasin qui l'a allumé.
     try { $rapport['offres-suivi'] = oaCron(); } catch (Throwable $e) { $rapport['offres-suivi'] = 'erreur : ' . $e->getMessage(); }
+    // Le Directeur financier dans Factures (src/rappels_agent.php) : les rappels des factures échues des entreprises.
+    try { $rapport['rappels-suivi'] = rpHorloge(); } catch (Throwable $e) { $rapport['rappels-suivi'] = 'erreur : ' . $e->getMessage(); }
     Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['boiteHorloge', json_encode(['le' => date('c'), 'rapport' => $rapport], JSON_UNESCAPED_UNICODE)]);
     return ['ok' => true, 'rapport' => $rapport];
 }

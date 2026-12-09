@@ -13655,6 +13655,8 @@ class App {
         // d'abord). Une photo de comptoir peut devenir une photo d'exemple, ou la photo du planogramme.
         exemples: (d.exemples || []).slice(0, 3).map(ex => ({ photo: ex.photo, shop: this.iaNomMagasin(ex.shopId), date: ex.date ? this.fD(ex.date) : '' })),
         nExemples: (d.exemples || []).length,
+        // Les photos guides de la tâche (src/ia_guides.php) : ce que la photo doit montrer, posé dans l'entraînement de l'IA.
+        guides: (d.guides || []).map(g => ({ photo: g.photo || null, textes: g.textes || [] })),
         estExemple: (d.exemples || []).some(ex => String(ex.taskId) === String(dt.taskId) && ex.date === dt.date && String(ex.shopId) === String(dt.shopId)),
         shopNom: this.iaNomMagasin(dt.shopId),
         prendreExemple: d.rayon && d.photo ? () => this.iaPrendreModele(dt.shopId, dt.taskId, dt.date, 'exemple') : null,
@@ -14881,6 +14883,123 @@ class App {
     if (!window.confirm('Rétablir la consigne générale par défaut ? Vos points seront remplacés.')) { return; }
     this.iaCgEnregistrer({ retablir: true }, 'Consigne par défaut rétablie');
   }
+  /* --- Les photos guides des tâches (GET|POST /ia/guides, PUT|DELETE /ia/guides/{id}, 09/12/2026) ------------------
+   * Pour chaque sujet (un rayon, ou « tache:<nom> ») : des photos, chacune avec ses textes, en nombre illimité ; l'IA les
+   * reçoit avec chaque photo à noter, le volet de notation les montre. Un texte s'enregistre en quittant le champ ; un
+   * champ ouvert par « + » n'existe qu'à l'écran tant qu'il est vide. */
+  iaGdLire(forcer){
+    if (!forcer && (this._iaGd !== undefined || this._iaGdLu)) { return this._iaGd || null; }
+    this._iaGdLu = true;
+    // Une lecture en échec n'est pas « aucun guide » : elle est signalée, et « Relire » la refait (forcer).
+    if (forcer) { this._iaGd = undefined; this.setState({}); }
+    readOne('/ia/guides').then(r => { this._iaGdLu = false; this._iaGd = r && r.guides ? r : { guides: {}, indispo: true }; this.setState({}); });
+    return this._iaGd || null;
+  }
+  /** Les guides sont lus (et lisibles) : avant, rien ne se décide sur leur contenu. */
+  iaGdConnus(){ const G = this.iaGdLire(); return !!G && !G.indispo; }
+  iaGdDe(sujet){ const G = this.iaGdLire(); return ((G && G.guides) || {})[sujet] || []; }
+  iaGdParId(id){ for (const l of Object.values((this._iaGd && this._iaGd.guides) || {})) { const g = l.find(x => x.id === id); if (g) { return g; } } return null; }
+  iaGdATexte(sujet, texte){ const t = String(texte || '').trim(); return !!t && this.iaGdDe(sujet).some(g => (g.textes || []).some(x => x.trim() === t)); }
+  /**
+   * Une écriture sur les guides : la réponse les rend tous. Les écritures passent une à une, dans l'ordre des gestes,
+   * et un corps donné en fonction se calcule au moment de partir, sur la liste que la précédente a rendue (null : rien
+   * à envoyer). Rien n'est désactivé pendant ce temps : un clic juste après avoir quitté un texte n'est plus avalé.
+   */
+  iaGdEcrire(methode, chemin, corps, message){
+    this._iaGdEnCours = (this._iaGdEnCours || 0) + 1;
+    this.setState({ iaGdBusy: true });
+    const suite = (this._iaGdFile || Promise.resolve()).then(() => {
+      const c = typeof corps === 'function' ? corps() : corps;
+      return c === null ? null : this.api(methode, chemin, c);
+    }).then(r => {
+      if (!r || r.ok === false) { return null; }
+      if (r.guides) { this._iaGd = r; }
+      if (message) { this.notify(message); }
+      return r;
+    }, () => null).then(r => {
+      this._iaGdEnCours--;
+      this.setState({ iaGdBusy: this._iaGdEnCours > 0 });
+      return r;
+    });
+    this._iaGdFile = suite;
+    return suite;
+  }
+  iaGdCreer(sujet, champs, message){
+    return this.iaGdEcrire('POST', '/ia/guides', Object.assign({ sujet }, champs), message || 'Guide ajouté — l’IA le reçoit avec chaque photo de cette tâche');
+  }
+  /** Les textes d'un guide : f reçoit ceux qu'il a au moment de partir, et rend la nouvelle liste. */
+  iaGdTextes(id, f, message){
+    return this.iaGdEcrire('PUT', '/ia/guides/' + id, () => { const g = this.iaGdParId(id); return g ? { textes: f((g.textes || []).slice()) } : null; }, message);
+  }
+  /** Le texte t (vu à la place i) remplacé par v, ou retiré si v est vide — retrouvé par sa valeur si la liste a bougé. */
+  iaGdRemplacer(id, i, t, v, message){
+    return this.iaGdTextes(id, l => {
+      const k = l[i] === t ? i : l.indexOf(t);
+      if (k < 0) { if (v) { l.push(v); } return l; }
+      if (v) { l[k] = v; } else { l.splice(k, 1); }
+      return l;
+    }, message);
+  }
+  /** « Reprendre comme texte de la tâche » : un seul guide, même cliqué deux fois de suite. */
+  iaGdReprendre(sujet, texte){
+    if (this._iaGdReprise === sujet || this.iaGdATexte(sujet, texte)) { return; }
+    this._iaGdReprise = sujet; this.setState({ iaGdReprise: sujet });
+    this.iaGdCreer(sujet, { textes: [texte] }, 'Consigne reprise comme texte de la tâche')
+      .then(() => { this._iaGdReprise = null; this.setState({ iaGdReprise: null }); });
+  }
+  /** Un fichier choisi : une nouvelle photo guide (g absent), ou celle d'un guide qui n'en avait pas. */
+  iaGdFichier(sujet, g){
+    return e => {
+      const f = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!f) { return; }
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { this.notify('Photo en JPEG, PNG ou WebP'); return; }
+      this.rvReduire(f).then(data => g ? this.iaGdEcrire('PUT', '/ia/guides/' + g.id, { data }, 'Photo du guide posée')
+        : this.iaGdCreer(sujet, { data }).then(r => { if (r && r.id) { this.iaGdOuvrir(r.id); } }))
+        .catch(() => this.notify('Image illisible — essayez un autre fichier'));
+    };
+  }
+  iaGdRetirer(g){
+    if (!window.confirm('Retirer ce guide' + (g.photo ? ', sa photo' : '') + ' et ses textes ?')) { return; }
+    this.iaGdEcrire('DELETE', '/ia/guides/' + g.id, undefined, 'Guide retiré');
+  }
+  /** « + » sous un guide : un champ vide de plus, à l'écran seulement, et le curseur dedans. */
+  iaGdOuvrir(id){
+    this.setState(s => ({ iaGdVide: Object.assign({}, s.iaGdVide, { [id]: typeof (s.iaGdVide || {})[id] === 'string' ? s.iaGdVide[id] : '' }) }));
+    setTimeout(() => { const l = document.querySelectorAll('.ia-gd [data-gd="' + id + '"] textarea'); if (l.length) { l[l.length - 1].focus(); } }, 60);
+  }
+  valsIaGuides(sujet){
+    const S = this.state;
+    const G = this.iaGdLire();
+    if (!sujet) { return null; }
+    if (!G) { return { chargement: true }; }
+    if (G.indispo) { return { indispo: true, relire: () => this.iaGdLire(true) }; }
+    const vide = S.iaGdVide || {};
+    const fermer = id => this.setState(s => { const v = Object.assign({}, s.iaGdVide); delete v[id]; return { iaGdVide: v }; });
+    return { busy: !!S.iaGdBusy, nouveau: this.iaGdFichier(sujet, null),
+      guides: this.iaGdDe(sujet).map(g => {
+        const textes = (g.textes || []).map((t, i) => ({ texte: t,
+          set: e => {
+            const v = String(e.target.value || '').trim();
+            if (v === t) { return; }
+            this.iaGdRemplacer(g.id, i, t, v, v ? 'Texte enregistré' : 'Texte retiré');
+          },
+          retirer: () => this.iaGdRemplacer(g.id, i, t, '', 'Texte retiré') }));
+        if (vide[g.id] !== undefined) {
+          // Le brouillon garde ce qui est tapé (dans l'état de l'écran) et ne se ferme qu'une fois le texte enregistré :
+          // un enregistrement refusé ne fait rien perdre.
+          textes.push({ texte: typeof vide[g.id] === 'string' ? vide[g.id] : '', brouillon: true,
+            set: e => {
+              const v = String(e.target.value || '').trim();
+              this.setState(s => ({ iaGdVide: Object.assign({}, s.iaGdVide, { [g.id]: v }) }));
+              if (!v) { return; }
+              this.iaGdTextes(g.id, l => l.concat([v]), 'Texte enregistré').then(r => { if (r) { fermer(g.id); } });
+            },
+            retirer: () => fermer(g.id) });
+        }
+        return { id: g.id, photo: g.photo, textes, fichier: g.photo ? null : this.iaGdFichier(sujet, g),
+          ajouterTexte: () => this.iaGdOuvrir(g.id), retirer: () => this.iaGdRetirer(g) };
+      }) };
+  }
   /** Le panneau de l'assistant d'entraînement, sur la page Entraînement de l'IA. */
   valsIaAnalyse(E){
     const S = this.state;
@@ -14905,6 +15024,7 @@ class App {
       manque: (su.n || 0) < (A.min || 3) ? 'Il faut ' + (A.min || 3) + ' photos évaluées au moins sur ce sujet : passez des photos en mode assisté.' : '',
       erreur: S.iaAnaErreur || '',
       lancer: () => this.iaAnalyser(cle, jours),
+      gd: this.valsIaGuides(cle),
       lib: an ? 'Relancer l’analyse' : 'Analyser les photos',
       an: !an ? null : {
         meta: 'Analyse du ' + this.fD(String(an.le || '').slice(0, 10)) + ' ' + String(an.le || '').slice(11, 16) + ' · ' + an.nb + ' photo' + (an.nb > 1 ? 's' : '') + ' sur ' + an.jours + ' jours (' + an.notees + ' notée' + (an.notees > 1 ? 's' : '') + ' par le consultant)',
@@ -14918,6 +15038,12 @@ class App {
           this.rvEcrire(rv.nom, { consigne: an.consigne_proposee }, 'Consigne reprise — ' + rv.nom).then(() => this.iaEntLire(true));
         } : null,
         dejaReprise: !!(rv && rv.consigne && rv.consigne.trim() === String(an.consigne_proposee || '').trim()),
+        // Une tâche hors rayon : la consigne proposée devient un guide de textes seuls (src/ia_guides.php, 09/12/2026).
+        // Proposé seulement une fois les guides lus : avant, « déjà un texte de la tâche » ne se sait pas.
+        reprendreTache: !rv && String(cle).startsWith('tache:') && an.consigne_proposee && this.iaGdConnus() && S.iaGdReprise !== cle && !this.iaGdATexte(cle, an.consigne_proposee)
+          ? () => this.iaGdReprendre(cle, an.consigne_proposee) : null,
+        repriseEnCours: !rv && S.iaGdReprise === cle,
+        dejaTache: !rv && this.iaGdConnus() && !!this.iaGdATexte(cle, an.consigne_proposee),
         conseils: an.conseils_magasins || [],
         exemples: (an.exemples_suggeres || []).map(x => {
           const P = this.ctrlPhotosLire(x.shopId, x.date);

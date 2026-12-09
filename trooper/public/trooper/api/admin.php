@@ -3,7 +3,7 @@
 // fonctions… complet et super paramétrable, avec les humeurs, les danses ») : /trooper/admin/. Le PDG seulement, et
 // toujours avec une vraie connexion (l'ERP, compte du siège, ou le mot de passe du siège du cockpit) : il contient les
 // noms et les téléphones des personnes.
-// GET : tout. POST {op, …} : ouverture, pdg, profils, personne, budget, poste, humeurs, danse, parametre.
+// GET : tout ; GET ?direct=1 : « En direct » seulement (src/direct.php). POST {op, …} : ouverture, pdg, profils, personne, budget, poste, humeurs, danse, parametre.
 define('TR_PDG_SEUL', 1);
 define('TR_AUTH_REELLE', 1);
 require __DIR__ . '/_amorce.php';
@@ -113,6 +113,7 @@ tr_api(function () {
                     break;
                 }
                 case 'danse': tr_danse_ecrire(array_intersect_key($in, TR_DANSE_DEFAUT)); break;
+                case 'rappels_delais': tr_rappels_delais_ecrire($in); break;   // les rappels de paiement des magasins (Directeur financier)
                 case 'parametre': {
                     $cle = (string) ($in['cle'] ?? '');
                     if (!in_array($cle, ['humour', 'franchise', 'concision', 'autonomie'], true)) throw new InvalidArgumentException('réglage inconnu');
@@ -125,6 +126,8 @@ tr_api(function () {
             }
         } catch (InvalidArgumentException $e) { tr_erreur($e->getMessage(), 422); }
     }
+    // « En direct » (09/12/2026) : relu toutes les 3 s par la section, sans le reste du back office.
+    if (!empty($in['direct'])) tr_json(tr_direct_etat());
     $parametres = array_column(tr_tous("SELECT cle, texte FROM ai_tro_regles WHERE type = 'parametre'"), 'texte', 'cle');
     tr_json([
         'moi' => tr_moi_public(),
@@ -151,6 +154,7 @@ tr_api(function () {
         // la bibliothèque complète : les lectures du cockpit (son routeur) et du Social
         'api_bibliotheque' => ['cockpit' => tr_api_bibliotheque(), 'social' => TR_SOCIAL_BIBLIOTHEQUE],
         'danse' => tr_danse_cfg(),
+        'rappels_delais' => tr_rappels_delais() + ['defaut' => tr_rappels_delais() === TR_RAPPELS_DEFAUT],
         'danses' => TR_DANSES,
         'parametres' => array_intersect_key($parametres, array_flip(['humour', 'franchise', 'concision', 'autonomie'])),
         'magasins' => tr_cockpit() ? tr_bo_magasins() : [],

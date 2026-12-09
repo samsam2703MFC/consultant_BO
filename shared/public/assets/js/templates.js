@@ -2592,6 +2592,37 @@ function tplIaConsigneGenerale(g, x, card){
     </div>`;
 }
 
+/* Les photos guides d'un sujet (src/ia_guides.php, 09/12/2026) : une colonne par guide — sa photo (ou une case pour
+   en poser une), ses textes, « + » pour un texte de plus — puis la case « + » qui dépose une nouvelle photo. */
+function tplIaGuides(g, x){
+  const { esc } = x;
+  if (!g) { return ''; }
+  if (g.chargement) { return '<div class="ia-gd"><div class="lb">Ce que la photo doit montrer</div><div class="v">Lecture…</div></div>'; }
+  if (g.indispo) {
+    return `<div class="ia-gd"><div class="lb">Ce que la photo doit montrer</div>
+      <div class="v">Guides illisibles pour le moment. <button type="button" class="ia-sec relire" ${x.A(g.relire)}>Relire</button></div></div>`;
+  }
+  // Rien n'est désactivé pendant un enregistrement : les écritures passent une à une (app.js, iaGdEcrire).
+  const fichier = fn => `<input type="file" accept="image/jpeg,image/png,image/webp" ${x.C(fn)} hidden>`;
+  return `
+      <div class="ia-gd">
+        <div class="lb">Ce que la photo doit montrer <span>l’IA le reçoit avec chaque photo de cette tâche · vous le voyez dans le volet de notation</span></div>
+        <div class="gr">${g.guides.map(gd => `
+          <div class="g" data-gd="${esc(gd.id)}">
+            ${gd.photo ? `<span class="ph"><a href="${esc(gd.photo)}" target="_blank" rel="noopener" title="Ouvrir en grand"><img src="${esc(gd.photo)}" alt="Photo guide" loading="lazy"></a>
+              <button type="button" class="x" title="Retirer ce guide" aria-label="Retirer ce guide" ${x.A(gd.retirer)}>✕</button></span>`
+            : `<span class="ph vide"><label>${g.busy ? 'envoi…' : 'sans photo — <b>ajouter une photo</b>'}${fichier(gd.fichier)}</label>
+              <button type="button" class="x" title="Retirer ce guide" aria-label="Retirer ce guide" ${x.A(gd.retirer)}>✕</button></span>`}
+            ${gd.textes.map((t, i) => `<div class="tx"><textarea rows="2" maxlength="1000" placeholder="Ce que la photo doit montrer…" aria-label="Texte ${i + 1} du guide" ${x.C(t.set)}>${esc(t.texte)}</textarea>
+              <button type="button" class="x" title="Retirer ce texte" aria-label="Retirer le texte ${i + 1}" ${x.A(t.retirer)}>✕</button></div>`).join('')}
+            <button type="button" class="plus" title="Ajouter un texte" aria-label="Ajouter un texte" ${x.A(gd.ajouterTexte)}>+</button>
+          </div>`).join('')}
+          <div class="g nouveau"><label class="ph" title="Ajouter une photo"><i>${g.busy ? 'envoi…' : '+'}</i>${fichier(g.nouveau)}</label></div>
+        </div>
+        <div class="pied">${g.busy ? 'enregistrement…' : 'chaque texte s’enregistre en quittant le champ'}</div>
+      </div>`;
+}
+
 /* L'assistant d'entraînement : un rayon (ou une tâche), une période, et ce
    que disent les photos reçues — ce qui va, ce qui ne va pas, les désaccords,
    la consigne proposée, les conseils aux magasins, les exemples suggérés. */
@@ -2608,6 +2639,7 @@ function tplIaAnalyse(a, x, card){
         <button type="button" ${x.A(a.peut && !a.busy && !a.autreBusy ? a.lancer : null)} class="ia-btn" ${a.peut && !a.busy && !a.autreBusy ? '' : 'disabled'}>${a.busy ? 'Analyse en cours…' : esc(a.lib)}</button>
         <span class="cout">un appel à l’IA, sur le texte des évaluations (sans renvoyer les photos)</span>
       </div>
+      ${tplIaGuides(a.gd, x)}
       ${a.manque ? `<div class="v">${esc(a.manque)}</div>` : ''}
       ${a.erreur ? `<div class="err">${esc(a.erreur)}</div>` : ''}
       ${an ? `
@@ -2619,7 +2651,8 @@ function tplIaAnalyse(a, x, card){
       </div>
       ${an.desaccords.length ? `<div class="b"><div class="lb">Où l’IA et vous ne notez pas pareil — à lui apprendre</div><ul>${an.desaccords.map(d => `<li><b>${esc(d.sujet)}</b> — ${esc(d.a_retenir)}</li>`).join('')}</ul></div>` : ''}
       ${an.consigne ? `<div class="b cons"><div class="lb">Consigne proposée</div><div class="txt">${esc(an.consigne)}</div>
-        ${an.dejaReprise ? '<div class="v">C’est la consigne actuelle du rayon.</div>' : an.reprendre ? `<button type="button" ${x.A(an.reprendre)} class="ia-sec">Reprendre comme consigne du rayon</button>` : '<div class="v">Une tâche hors rayon n’a pas de consigne : à reprendre dans sa checklist.</div>'}</div>` : ''}
+        ${an.dejaReprise ? '<div class="v">C’est la consigne actuelle du rayon.</div>' : an.reprendre ? `<button type="button" ${x.A(an.reprendre)} class="ia-sec">Reprendre comme consigne du rayon</button>`
+          : an.dejaTache ? '<div class="v">C’est déjà un texte de la tâche.</div>' : an.repriseEnCours ? '<div class="v">Reprise…</div>' : an.reprendreTache ? `<button type="button" ${x.A(an.reprendreTache)} class="ia-sec">Reprendre comme texte de la tâche</button>` : ''}</div>` : ''}
       ${an.conseils.length ? `<div class="b"><div class="lb">À dire aux magasins</div><ul>${an.conseils.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
       ${an.exemples.length ? `<div class="b"><div class="lb">Photos à prendre en exemple</div><div class="exs">${an.exemples.map(ex => `
         <div class="ex">${ex.photo ? `<span class="ph"><img src="${esc(ex.photo)}" alt="" loading="lazy"></span>` : `<span class="ph vide">${ex.attente ? 'lecture…' : 'photo expirée'}</span>`}
@@ -5923,6 +5956,9 @@ function tplCtrlDetail(c, x){
               : '<div class="v">Aucune encore : une photo parfaite peut en devenir une (★ sous la photo).</div>'}</div>` : ''}
         </div>
       </div>
+      ${d.guides && d.guides.length ? `<div class="ia-vgd"><div class="lb">Ce que la photo doit montrer</div>${d.guides.map(g => `<div class="r">
+        ${g.photo ? `<a href="${esc(g.photo)}" target="_blank" rel="noopener" title="Ouvrir en grand"><img src="${esc(g.photo)}" alt="Photo guide" loading="lazy"></a>` : ''}
+        ${g.textes.length ? `<ul>${g.textes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>` : ''}
       ${d.rayon && d.rayon.consigne ? `<div style="font-size:12px;margin-top:8px;line-height:1.5"><span style="font-weight:400">Attendu :</span> ${esc(d.rayon.consigne)}</div>` : ''}
       <div style="font-size:11px;color:var(--color-text-muted);margin-top:6px">${d.rayon
         ? 'Une photo de comptoir se juge contre la photo du planogramme de son rayon, puis ses photos d\u2019exemple — elles se gèrent dans « Entraînement de l\u2019IA ». La photo du planogramme s\u2019affiche aussi dans le contrôle guidé des visites.'

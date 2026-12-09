@@ -29,10 +29,61 @@ const TR_DEPOTS_CONNUS = [
     ['ThaiZu/TFB-WebShop', 0], ['ThaiZu/TFB-Kitchen', 0], ['ThaiZu/ProductionApp', 1], ['ThaiZu/TFB-Employee', 1], ['ThaiZu/TFB-Supplier', 0], ['ThaiZu/TFB-Owner', 0],
 ];
 
+/** Les dépôts VERSÉS dans un autre (09/12/2026, Sam : « repointe Trooper vers consultant_BO ») : leur code vit dans un
+ *  dossier du dépôt d'accueil, avec son historique, et l'ancien dépôt est gelé (plus rien n'y est fusionné). Troop ne
+ *  copie, ne fouille ni n'audite plus l'ancien : son nom mène au dossier du dépôt d'accueil (`tr_depot`), ses chemins y
+ *  sont rapportés (`tr_depot_chemin`), et sa ligne d'ai_tro_depots passe inactive (`tr_depots_verses_retirer`).
+ *  `social` avait été fondu dans le Marketing le 06/11/2026 (son API : `api/social/`, ses écrans : `src/views/social/`). */
+const TR_DEPOTS_VERSES = [
+    'samsam2703MFC/marketing' => ['samsam2703MFC/consultant_BO', 'marketing/app', '09/12/2026'],
+    'samsam2703MFC/signage'   => ['samsam2703MFC/consultant_BO', 'signage', '09/12/2026'],
+    'samsam2703MFC/social'    => ['samsam2703MFC/consultant_BO', 'marketing/app', '06/11/2026'],
+];
+
+/** [dépôt d'accueil, dossier, date] pour un dépôt versé, nommé en entier ou par son nom court ; null sinon. */
+function tr_depot_verse(string $nom): ?array {
+    $nom = strtolower(trim($nom));
+    foreach (TR_DEPOTS_VERSES as $ancien => $ou) {
+        if ($nom === strtolower($ancien) || $nom === strtolower(explode('/', $ancien, 2)[1])) return $ou;
+    }
+    return null;
+}
+
+/** La phrase qui remplace la description d'un dépôt versé (liste, page Dépôts, synchronisation). */
+function tr_depot_verse_texte(string $ancien): string {
+    [$cible, $dossier, $date] = TR_DEPOTS_VERSES[$ancien];
+    return "Versé dans $cible (dossier $dossier/) le $date, avec son historique : ce dépôt-ci est gelé. Lire $cible, dossier $dossier.";
+}
+
+/** Les dépôts versés sortent de la liste, de la recherche et des audits : ligne inactive, index des classes et copie
+ *  locale retirés (un code figé qui répondrait à la place du vrai). Rend le nombre de lignes passées inactives. */
+function tr_depots_verses_retirer(): int {
+    $n = 0;
+    foreach (array_keys(TR_DEPOTS_VERSES) as $ancien) {
+        $d = tr_un('SELECT * FROM ai_tro_depots WHERE LOWER(nom_complet) = LOWER(?)', [$ancien]);
+        if (!$d) continue;
+        if ((int) $d['actif']) $n++;
+        tr_maj('ai_tro_depots', (int) $d['id'], ['actif' => 0, 'description' => tr_depot_verse_texte($ancien), 'instantane' => null, 'fichiers' => 0, 'octets' => 0]);
+        tr_q('DELETE FROM ai_tro_classes WHERE depot = ?', [$d['nom_complet']]);
+        tr_rm(tr_depot_dossier($d));
+    }
+    return $n;
+}
+
+/** Un chemin donné pour un dépôt versé, rapporté au dossier du dépôt d'accueil (« api/src/X.php » → « marketing/app/api/src/X.php ») ;
+ *  inchangé pour un autre dépôt, ou s'il commence déjà par le dossier. */
+function tr_depot_chemin(array $d, string $chemin): string {
+    $dossier = (string) ($d['dossier'] ?? '');
+    $chemin = trim(str_replace('\\', '/', $chemin), '/ ');
+    if ($dossier === '' || $chemin === $dossier || str_starts_with($chemin, $dossier . '/')) return $chemin;
+    return $chemin === '' ? $dossier : $dossier . '/' . $chemin;
+}
+
 /** Les dépôts connus que les jetons n'ont pas déjà listés : publics lus sans jeton, privés notés « jeton manquant ». */
 function tr_depots_connus(array $vus): int {
     $n = 0;
     foreach (TR_DEPOTS_CONNUS as [$nom, $prive]) {
+        if (isset(TR_DEPOTS_VERSES[$nom])) continue;
         if (isset($vus[$nom]) || tr_val('SELECT id FROM ai_tro_depots WHERE LOWER(nom_complet) = LOWER(?) AND jeton >= 0', [$nom])) continue;
         [$compte, $court] = explode('/', $nom, 2);
         $l = ['compte' => $compte, 'nom' => $court, 'prive' => $prive, 'jeton' => -1, 'maj' => tr_maintenant()];
@@ -102,11 +153,19 @@ function tr_depots_rafraichir(): int {
             if (count($l) < 100) break;
         }
     }
-    return count($vus) + tr_depots_connus($vus);
+    $n = count($vus) + tr_depots_connus($vus);
+    tr_depots_verses_retirer();   // un jeton liste encore l'ancien dépôt (gelé, pas supprimé) : il repasse inactif
+    return $n;
 }
 
+/** Le dépôt d'après son nom complet ou court. Un dépôt versé mène au dépôt d'accueil, avec `dossier` (le sous-dossier
+ *  où vit son code) et `verse_de` (le nom demandé) : les outils s'y limitent. */
 function tr_depot(string $nom): array {
     $nom = trim($nom);
+    if ($v = tr_depot_verse($nom)) {
+        $d = tr_depot($v[0]);
+        return $d + ['dossier' => $v[1], 'verse_de' => $nom];
+    }
     $d = tr_un('SELECT * FROM ai_tro_depots WHERE nom_complet = ?', [$nom])
       ?? tr_un('SELECT * FROM ai_tro_depots WHERE LOWER(nom) = LOWER(?) ORDER BY pousse DESC', [$nom])
       ?? tr_un('SELECT * FROM ai_tro_depots WHERE LOWER(nom_complet) = LOWER(?)', [$nom]);
@@ -201,7 +260,7 @@ function tr_chemin_sur(string $c): string {
 }
 
 function tr_lire_fichier(array $d, string $chemin, int $de = 1, int $a = 0): string {
-    $chemin = tr_chemin_sur($chemin);
+    $chemin = tr_chemin_sur(tr_depot_chemin($d, $chemin));
     $f = tr_depot_dossier($d) . '/' . $chemin;
     if (is_file($f)) $txt = (string) file_get_contents($f);
     else {
@@ -227,7 +286,9 @@ function tr_chercher_code(string $motif, array $depots = [], string $filtre = ''
     $out = []; $vus = 0;
     foreach ($liste as $d) {
         $base = tr_depot_dossier($d);
+        $dossier = (string) ($d['dossier'] ?? '');   // dépôt versé : son dossier seulement
         foreach (tr_fichiers($d) as $rel) {
+            if ($dossier !== '' && !str_starts_with($rel, $dossier . '/')) continue;
             if ($filtre !== '' && !fnmatch($filtre, $rel) && !fnmatch($filtre, basename($rel))) continue;
             $txt = @file_get_contents("$base/$rel");
             if ($txt === false || !preg_match($re, $txt)) continue;
@@ -363,7 +424,7 @@ function tr_pull_request(array $d, string $titre, string $description, array $fi
     [$c] = tr_gh('POST', '/repos/' . $d['nom_complet'] . '/git/refs', ['ref' => 'refs/heads/' . $branche, 'sha' => $ref['object']['sha']], $j);
     if ($c !== 201) throw new RuntimeException("création de la branche refusée (HTTP $c) — le jeton peut-il écrire ?");
     foreach ($fichiers as $f) {
-        $chemin = tr_chemin_sur((string) $f['chemin']);
+        $chemin = tr_chemin_sur(tr_depot_chemin($d, (string) $f['chemin']));   // dépôt versé : dans son dossier
         $url = '/repos/' . $d['nom_complet'] . '/contents/' . implode('/', array_map('rawurlencode', explode('/', $chemin)));
         [$c0, $ex] = tr_gh('GET', $url . '?ref=' . rawurlencode($branche), null, $j);
         $corps = ['message' => "Troop : $titre", 'content' => base64_encode((string) $f['contenu']), 'branch' => $branche];

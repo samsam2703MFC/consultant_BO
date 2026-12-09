@@ -831,6 +831,32 @@ svg.pxv-nuage .lab .mu{font-weight:400;fill:var(--color-text-muted)}
 @media (max-width:1100px){.ia-ana .g2{grid-template-columns:1fr}}
 /* Les photos d'exemple, dans le volet, sous le planogramme. */
 .ia-vex{margin-top:9px}
+/* Les photos guides des tâches (09/12/2026) : le bloc de l'assistant d'entraînement, puis le volet de notation. */
+.ia-gd{margin-top:12px;border:1px solid var(--color-border-tertiary);border-radius:10px;padding:12px 14px}
+.ia-gd .lb{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--color-text-muted)}
+.ia-gd .lb span{text-transform:none;letter-spacing:0;font-size:11.5px;margin-left:8px}
+.ia-gd .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:10px;align-items:start}
+.ia-gd .g{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ia-gd .ph{position:relative;display:block;aspect-ratio:4/3;border-radius:9px;overflow:hidden;border:1px solid var(--color-border-tertiary);background:var(--color-background-secondary)}
+.ia-gd .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ia-gd .ph.vide{background:repeating-linear-gradient(135deg,#f5f0e9 0 8px,#eee8df 8px 16px)}
+.ia-gd .ph.vide label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;font-size:11px;color:var(--color-text-muted);cursor:pointer}
+.ia-gd .ph.vide label b{font-weight:500;color:var(--color-primary)}
+.ia-gd .ph i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 30px var(--font-ui);font-style:normal;color:var(--color-primary)}
+.ia-gd .x{flex:none;width:24px;height:24px;border:1px solid var(--color-border-tertiary);border-radius:7px;background:var(--color-surface);color:var(--color-text-muted);font-size:10px;cursor:pointer}
+.ia-gd .x:hover{color:var(--accent);border-color:var(--accent)}
+.ia-gd .ph .x{position:absolute;top:6px;right:6px}
+.ia-gd .tx{display:flex;gap:6px;align-items:flex-start}
+.ia-gd .tx textarea{flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--color-border-secondary);border-radius:8px;padding:6px 9px;font:400 12px var(--font-ui);line-height:1.45;background:var(--color-surface);color:var(--color-text);resize:vertical;field-sizing:content;min-height:34px}
+.ia-gd .tx textarea:focus{outline:2px solid var(--color-primary);outline-offset:-1px}
+.ia-gd .plus{align-self:flex-start;width:28px;height:28px;border:1px solid var(--color-border-secondary);border-radius:8px;background:transparent;color:var(--color-primary);font:400 16px var(--font-ui);line-height:1;cursor:pointer}
+.ia-gd .g.nouveau .ph{border:1px dashed var(--faint,#c9c0b3);background:transparent;cursor:pointer}
+.ia-gd .pied,.ia-gd .v{font-size:11px;color:var(--color-text-muted);margin-top:10px}
+.ia-vgd{margin-top:14px}
+.ia-vgd .lb{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--color-text-muted);margin-bottom:6px}
+.ia-vgd .r{display:flex;gap:10px;align-items:flex-start;margin-top:8px}
+.ia-vgd .r img{width:96px;aspect-ratio:4/3;object-fit:cover;border-radius:7px;border:1px solid var(--color-border-tertiary);display:block}
+.ia-vgd .r ul{margin:0;padding-left:16px;font-size:12px;line-height:1.5}
 .ia-vex .lb{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--color-text-muted);margin-bottom:5px}
 .ia-vex .g{display:flex;gap:6px}
 .ia-vex .g a{display:flex;flex-direction:column;gap:2px;width:31%;text-decoration:none;color:var(--color-text-muted);font-size:10px}
