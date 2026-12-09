@@ -155,6 +155,20 @@ Toutes se règlent dans la roue → Clé API (ou Dépôts et API pour GitHub), e
   boutique est de 500 € par mois (100 € réels : coefficient 5) ; il couvre ses conversations, la pub de ses posts et les
   textes de « Avec Trooper ». Pour la pub, Troop propose trois budgets : Sans pub, Coup de pouce (3 jours, 8 km), Temps
   fort (7 jours, 15 km). Le back office (Budget) voit le montré et le réel, et la colonne « Dont pub ».
+- **L'audit Google de la boutique** (05/12/2026) : le bouton « Audit Google » du community manager, dans « Créer un post »,
+  montre la fiche Google, le classement sur les recherches suivies et les avis. Le module Social calcule les faits (le
+  relevé de Visibilité Google du cockpit, relu chaque lundi à 6 h 40) ; Troop n'en écrit que les phrases et, pour chaque
+  idée de post, un texte à coller sur la fiche Google (750 caractères au plus, sans lien, ni @, ni #). Chaque nombre de sa
+  phrase est vérifié contre les faits avant d'être gardé pour « Écouter » ; sinon, une phrase sans chiffre. L'audit est
+  compté au budget du mois de la boutique ; épuisé, il sort sans les mots de Troop.
+- **Le même budget pour l'Assistant IA du dashboard** (05/12/2026) : chaque question posée aux agents dans l'Assistant IA
+  du magasin est comptée au budget de la boutique (le même que « Créer un post », 500 € montrés par mois). Le dashboard
+  montre la jauge (« reste … € sur 500 € », le détail : questions, posts écrits, publicité) ; budget épuisé, la question
+  est fermée jusqu'au 1ᵉʳ du mois suivant, les agents et leurs « à faire » restent. Le magasin lit son budget, il ne le
+  règle pas.
+- **Le manuel « L'équipe IA »** (05/12/2026) : le septième manuel du catalogue de la Formation (français et néerlandais)
+  est assemblé à partir de chaque poste actif tel qu'il est réglé ici (fiche validée, questions, échelle des humeurs).
+  Un texte de fiche changé au back office change le manuel à sa lecture suivante. Rien de technique n'en sort.
 
 ## La voix et la dictée
 

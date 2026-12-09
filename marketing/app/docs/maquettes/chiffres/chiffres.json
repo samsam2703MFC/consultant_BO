@@ -1,0 +1,1227 @@
+{
+ "source": "API TF Buddy, lecture seule le 04/12/2026 : GET /shops/4/statistics/sales/kpis et /statistics/sales/product-category-groups (date_from=2026-02-16, date_to=2026-12-03), noms NL et photos : /shops/4/products/available?lang_code=nl ; par mois et par jour de novembre : les mêmes routes, une période par appel (04/12/2026)",
+ "boutique": {
+  "id": 4,
+  "nom": "Halle",
+  "langue": "nl"
+ },
+ "du": "2026-02-20",
+ "au": "2026-12-03",
+ "kpis": {
+  "tickets": 40036,
+  "produits": 183625,
+  "parTicket": 4.59
+ },
+ "produits": [
+  {
+   "id": 1300001,
+   "fr": "Pistolet à l'Ancienne",
+   "nl": "Ouderwets Pistolet",
+   "groupe": "Boulangerie",
+   "categorie": "Petite Boulangerie",
+   "pieces": 20510,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1300001/d74d627740ffabb6b8b47a9083bc1ab2.webp"
+  },
+  {
+   "id": 1610006,
+   "fr": "Croissant",
+   "nl": "Croissant",
+   "groupe": "Viennoiserie",
+   "categorie": "Viennoiserie Ind.",
+   "pieces": 16513,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1610006/5d0612168d974dc0bc4ae76910ccada0.webp"
+  },
+  {
+   "id": 1300012,
+   "fr": "Sandwich",
+   "nl": "Sandwich",
+   "groupe": "Boulangerie",
+   "categorie": "Petite Boulangerie",
+   "pieces": 16275,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1300012/b252d290d4b491c6dbf9421f73ee7721.webp"
+  },
+  {
+   "id": 1610004,
+   "fr": "Pain au Chocolat",
+   "nl": "Chocoladekoek",
+   "groupe": "Viennoiserie",
+   "categorie": "Viennoiserie Ind.",
+   "pieces": 16055,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1610004/42d5bb9a1b9a89c1d49a0248c8552042.webp"
+  },
+  {
+   "id": 1610009,
+   "fr": "Pain au Chocolat Nappé",
+   "nl": "Overgoten Chocoladekoek",
+   "groupe": "Viennoiserie",
+   "categorie": "Viennoiserie Ind.",
+   "pieces": 8569,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1610009/ede89c28939acc5a40157747b9567ab7.webp"
+  },
+  {
+   "id": 6700170,
+   "fr": "Couque au Beurre",
+   "nl": "Boterkoek",
+   "groupe": "Viennoiserie",
+   "categorie": "Viennoiserie Ind.",
+   "pieces": 7908,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/6700170/99b972b2c5c1ddafdbbadb3ce4efda98.webp"
+  },
+  {
+   "id": 1300003,
+   "fr": "Baguette Tradition",
+   "nl": "Traditioneel Stokbrood 500 g.",
+   "groupe": "Boulangerie",
+   "categorie": "Petite Boulangerie",
+   "pieces": 7357,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1300003/5e7b63aa6e4f4a6b451d58d53e7516e1.webp"
+  },
+  {
+   "id": 1200003,
+   "fr": "Pain Doré",
+   "nl": "Goud Brood",
+   "groupe": "Boulangerie",
+   "categorie": "Pain",
+   "pieces": 6465,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1200003/ae3381a321912921fcb9445b01c62c16.webp"
+  },
+  {
+   "id": 1610002,
+   "fr": "Suisse",
+   "nl": "Suisse",
+   "groupe": "Viennoiserie",
+   "categorie": "Viennoiserie Ind.",
+   "pieces": 6332,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1610002/1f0c376b81107b501a9a36ac38b03df8.webp"
+  },
+  {
+   "id": 1200001,
+   "fr": "Pain Demi-Gris",
+   "nl": "Halfgrijs Brood",
+   "groupe": "Boulangerie",
+   "categorie": "Pain",
+   "pieces": 5699,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1200001/530425c1b97a8329ef2196dd6f9c3629.webp"
+  },
+  {
+   "id": 1610005,
+   "fr": "Huit",
+   "nl": "Acht",
+   "groupe": "Viennoiserie",
+   "categorie": "Viennoiserie Ind.",
+   "pieces": 5457,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1610005/aa61c8d6a2f89157273f7d9c78e8a03d.webp"
+  },
+  {
+   "id": 1200002,
+   "fr": "Pain 10 Céréales",
+   "nl": "Brood 10 Granen",
+   "groupe": "Boulangerie",
+   "categorie": "Pain",
+   "pieces": 5337,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1200002/0a9ca5c2b683a1b19dd085fd3672cc20.webp"
+  },
+  {
+   "id": 1610008,
+   "fr": "Baulus",
+   "nl": "Bolus",
+   "groupe": "Viennoiserie",
+   "categorie": "Viennoiserie Ind.",
+   "pieces": 3602,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1610008/9ec251f8d73ed489a571a68fae582b3c.webp"
+  },
+  {
+   "id": 1620003,
+   "fr": "Mini - Chocolat",
+   "nl": "Mini - Chocoladekoek",
+   "groupe": "Viennoiserie",
+   "categorie": "Viennoiserie réduction",
+   "pieces": 3587,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1620003/8d454081d6da3a82d07ac18271810c9a.webp"
+  },
+  {
+   "id": 1610003,
+   "fr": "Tortillon",
+   "nl": "Strikje",
+   "groupe": "Viennoiserie",
+   "categorie": "Viennoiserie Ind.",
+   "pieces": 3433,
+   "photo": null
+  },
+  {
+   "id": 1620005,
+   "fr": "Mini croissant",
+   "nl": "Mini croissant",
+   "groupe": "Viennoiserie",
+   "categorie": "Viennoiserie réduction",
+   "pieces": 3020,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1620005/46301269e23b56ffcfa277ebe271f556.webp"
+  },
+  {
+   "id": 1540001,
+   "fr": "éclair chocolat",
+   "nl": "Chocolade Éclair",
+   "groupe": "Pâtisserie",
+   "categorie": "Pâtisserie individuelle",
+   "pieces": 2240,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1540001/1a90821b005d64d102b368f8cd410330.webp"
+  },
+  {
+   "id": 1150036,
+   "fr": "1/4",
+   "nl": "1/4",
+   "groupe": "Tartes",
+   "categorie": "Tartes",
+   "pieces": 1973,
+   "photo": null
+  },
+  {
+   "id": 1530010,
+   "fr": "Choux Nappe",
+   "nl": "Choux Nappe",
+   "groupe": "Pâtisserie",
+   "categorie": "Entremets - Individuel",
+   "pieces": 1323,
+   "photo": null
+  },
+  {
+   "id": 1150034,
+   "fr": "1/2",
+   "nl": "1/2",
+   "groupe": "Tartes",
+   "categorie": "Tartes",
+   "pieces": 1146,
+   "photo": null
+  },
+  {
+   "id": 3210004,
+   "fr": "Cookie chocolat au lait",
+   "nl": "Cookie melkchocolade",
+   "groupe": "Biscuiterie",
+   "categorie": "Cookies",
+   "pieces": 1092,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3210004/0c51e708c5724d0956ff56673528fe42.webp"
+  },
+  {
+   "id": 3210001,
+   "fr": "Cookie chocolat blanc",
+   "nl": "Cookie witte chocolade",
+   "groupe": "Biscuiterie",
+   "categorie": "Cookies",
+   "pieces": 945,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3210001/f9970f16f908a7fb4df8dd9445308980.webp"
+  },
+  {
+   "id": 6700227,
+   "fr": "1/4 - Quiches",
+   "nl": "1/4 - Quiches",
+   "groupe": "Quiches",
+   "categorie": "Quiches",
+   "pieces": 940,
+   "photo": null
+  },
+  {
+   "id": 3210003,
+   "fr": "Cookie double chocolat",
+   "nl": "Cookie dubbele chocolade",
+   "groupe": "Biscuiterie",
+   "categorie": "Cookies",
+   "pieces": 753,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3210003/670e91e667aaf3de75daa88d30aae39c.webp"
+  },
+  {
+   "id": 3210002,
+   "fr": "Cookie chocolat noir",
+   "nl": "Cookie pure chocolade",
+   "groupe": "Biscuiterie",
+   "categorie": "Cookies",
+   "pieces": 742,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3210002/0a6291b13dd6a3e5ab00c793dbf2ae2f.webp"
+  },
+  {
+   "id": 5100007,
+   "fr": "2 Cookies",
+   "nl": "2 Cookies",
+   "groupe": "Bundle & Promotion",
+   "categorie": "Anti-Gaspi",
+   "pieces": 704,
+   "photo": null
+  },
+  {
+   "id": 1530006,
+   "fr": "Merveilleux",
+   "nl": "Merveilleux",
+   "groupe": "Pâtisserie",
+   "categorie": "Entremets - Individuel",
+   "pieces": 698,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1530006/1709ac2978925b4b7a59625abe4e3e7c.webp"
+  },
+  {
+   "id": 3400007,
+   "fr": "Café ",
+   "nl": "Café ",
+   "groupe": "Boissons",
+   "categorie": "Boissons chaudes",
+   "pieces": 676,
+   "photo": null
+  },
+  {
+   "id": 2300001,
+   "fr": " Poulet César",
+   "nl": "Caesar Kip",
+   "groupe": "Traiteur",
+   "categorie": "Sandwiches garnis",
+   "pieces": 598,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/2300001/c4951bcc53d91ae3ebd98efe92c63306.webp"
+  },
+  {
+   "id": 1200005,
+   "fr": "Pain fermier seigle & levain",
+   "nl": "Boerenbrood rogge & desem",
+   "groupe": "Boulangerie",
+   "categorie": "Pain",
+   "pieces": 590,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1200005/746e1c242c8c07afdd8a08744291ecad.webp"
+  },
+  {
+   "id": 6700226,
+   "fr": "1/2 - Quiches",
+   "nl": "1/2 - Quiches",
+   "groupe": "Quiches",
+   "categorie": "Quiches",
+   "pieces": 568,
+   "photo": null
+  },
+  {
+   "id": 2300016,
+   "fr": "Club",
+   "nl": "SMOS",
+   "groupe": "Traiteur",
+   "categorie": "Sandwiches garnis",
+   "pieces": 565,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/2300016/02e220711e8e266e12fd6b8dfb39b8c3.webp"
+  },
+  {
+   "id": 1200006,
+   "fr": "Pavé Seigle & Froment",
+   "nl": "Pavé Rogge & Spelt",
+   "groupe": "Boulangerie",
+   "categorie": "Pain",
+   "pieces": 558,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1200006/5ee115280251780f5f815ddae9a006eb.webp"
+  },
+  {
+   "id": 3210006,
+   "fr": "Cookie Avoine Raisins et Noisette",
+   "nl": "Haver Rozijnen en Hazelnoot Cookie ",
+   "groupe": "Biscuiterie",
+   "categorie": "Cookies",
+   "pieces": 531,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3210006/6b060f5bce83805c64658475127e2fc8.webp"
+  },
+  {
+   "id": 6700127,
+   "fr": "Cookie Noix & Caramel",
+   "nl": "Noten & Karamel Cookie",
+   "groupe": "Biscuiterie",
+   "categorie": "Cookies",
+   "pieces": 516,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/6700127/76aca4d835f105ac3f39b24624700db9.webp"
+  },
+  {
+   "id": 1150038,
+   "fr": "1/4 - Chocolat\t",
+   "nl": "1/4 - Chocolat\t",
+   "groupe": "Tartes",
+   "categorie": "Tartes",
+   "pieces": 512,
+   "photo": null
+  },
+  {
+   "id": 2300010,
+   "fr": "Thon",
+   "nl": "Tonijn",
+   "groupe": "Traiteur",
+   "categorie": "Sandwiches garnis",
+   "pieces": 488,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/2300010/02df9c8b4c819bab4053b1b96376b170.webp"
+  },
+  {
+   "id": 3400028,
+   "fr": "Cécémel",
+   "nl": "Cécémel",
+   "groupe": "Boissons",
+   "categorie": "Boissons froides",
+   "pieces": 457,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3400028/b97d5e2b4dda4576fd53e6bb0dd5f8fd.webp"
+  },
+  {
+   "id": 2300003,
+   "fr": "Italien",
+   "nl": "Italiaans",
+   "groupe": "Traiteur",
+   "categorie": "Sandwiches garnis",
+   "pieces": 451,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/2300003/9ae48bbfe6bdd0dff5db84ba507b80e9.webp"
+  },
+  {
+   "id": 1110103,
+   "fr": "Fromage & Spéculoos - 120⌀",
+   "nl": "Kaas & Speculoos - 120⌀",
+   "groupe": "Tartes",
+   "categorie": "Tartissières - 12Ø",
+   "pieces": 450,
+   "photo": null
+  },
+  {
+   "id": 1110203,
+   "fr": "Fromage & Spéculoos",
+   "nl": "Kaas & Speculoos",
+   "groupe": "Tartes",
+   "categorie": "Tartissières - 19Ø",
+   "pieces": 449,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1110203/468fbe1a49cda094e46c0a908484b7c0.webp"
+  },
+  {
+   "id": 1510004,
+   "fr": "Entremet 120Ø -  Duo Chocolat",
+   "nl": "Entremet 12⌀ - Duo Chocolade",
+   "groupe": "Tartes",
+   "categorie": "Entremets - 4/6 personnes",
+   "pieces": 446,
+   "photo": null
+  },
+  {
+   "id": 1210006,
+   "fr": "Pain aux olives",
+   "nl": "Olijvenbrood",
+   "groupe": "Boulangerie",
+   "categorie": "Pain Tradition",
+   "pieces": 415,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1210006/f4342e748a747d09669ab8ae12fc6051.webp"
+  },
+  {
+   "id": 3400001,
+   "fr": "Coca-Cola",
+   "nl": "Coca-Cola",
+   "groupe": "Boissons",
+   "categorie": "Boissons froides",
+   "pieces": 380,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3400001/622b679f68058acd682a03ff42145a60.webp"
+  },
+  {
+   "id": 1150037,
+   "fr": "1/2 - Chocolat",
+   "nl": "1/2 - Chocolat",
+   "groupe": "Tartes",
+   "categorie": "Tartes",
+   "pieces": 373,
+   "photo": null
+  },
+  {
+   "id": 1150004,
+   "fr": "Brownies",
+   "nl": "Brownies",
+   "groupe": "Tartes",
+   "categorie": "Tartes",
+   "pieces": 349,
+   "photo": null
+  },
+  {
+   "id": 3400004,
+   "fr": "Eau Plate",
+   "nl": "Plat Water",
+   "groupe": "Boissons",
+   "categorie": "Boissons froides",
+   "pieces": 336,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3400004/cb9120e504914d4a7141dfe8600d9ad9.webp"
+  },
+  {
+   "id": 4100001,
+   "fr": "Cougnou - Sucre",
+   "nl": "Cougnou - Suiker",
+   "groupe": "Fêtes & Occasions",
+   "categorie": "Cougnou",
+   "pieces": 336,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/4100001/c2c377578fe3e3a3413ef54d3de7dba9.webp"
+  },
+  {
+   "id": 1510003,
+   "fr": "Entremet 120Ø -  Duo Framboise & Passion",
+   "nl": "Entremet 12⌀ - Duo Framboos & Passievrucht",
+   "groupe": "Tartes",
+   "categorie": "Entremets - 4/6 personnes",
+   "pieces": 334,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1510003/84f1148e94cb92f2215cfa1ac8b61f13.webp"
+  },
+  {
+   "id": 2300012,
+   "fr": "Saumons & CreamCheese",
+   "nl": "Zalm & Roomkaas",
+   "groupe": "Traiteur",
+   "categorie": "Sandwiches garnis",
+   "pieces": 297,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/2300012/457411305c9f9d8eae4fecd8dc09bed7.webp"
+  },
+  {
+   "id": 3400002,
+   "fr": "Coca-Cola Zero",
+   "nl": "Coca-Cola Zero",
+   "groupe": "Boissons",
+   "categorie": "Boissons froides",
+   "pieces": 295,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3400002/74ce3141ab0d93bc008f471569fe7eea.webp"
+  },
+  {
+   "id": 1210011,
+   "fr": "Pain Tradition - Noix et Raisins",
+   "nl": "TraditionBrood - Noten en Rozijnen",
+   "groupe": "Boulangerie",
+   "categorie": "Pain Tradition",
+   "pieces": 290,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1210011/c9d9a85603de21838e9b0e89623293c8.webp"
+  },
+  {
+   "id": 6700230,
+   "fr": "Brownies",
+   "nl": "Brownies",
+   "groupe": "Tartes",
+   "categorie": "Tartes – Ø 28 cm",
+   "pieces": 285,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/6700230/fc52f5fb3a82743bc80c721b798cd953.webp"
+  },
+  {
+   "id": 3400029,
+   "fr": "Red Bull ",
+   "nl": "RedBull",
+   "groupe": "Boissons",
+   "categorie": "Boissons froides",
+   "pieces": 269,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3400029/91e2777f610e6b8377e72bb8ed78aa13.webp"
+  },
+  {
+   "id": 4100003,
+   "fr": "Cougnou - Sucre & Chocolat",
+   "nl": "Cougnou - Suiker & Chocolade",
+   "groupe": "Fêtes & Occasions",
+   "categorie": "Cougnou",
+   "pieces": 264,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/4100003/1500c7f23cd2e971f89ce5c97081e0ff.webp"
+  },
+  {
+   "id": 2300005,
+   "fr": "Poulet Curry",
+   "nl": "Curry Kip",
+   "groupe": "Traiteur",
+   "categorie": "Sandwiches garnis",
+   "pieces": 254,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/2300005/0d71cc565826ac62793f46228632dc98.webp"
+  },
+  {
+   "id": 4100002,
+   "fr": "Cougnou - Sucre & Raisin",
+   "nl": "Cougnou - Suiker & Rozijn",
+   "groupe": "Fêtes & Occasions",
+   "categorie": "Cougnou",
+   "pieces": 246,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/4100002/9088fe9f41a2944332de2169d97eb0a0.webp"
+  },
+  {
+   "id": 3400009,
+   "fr": "Cappuccino (à emporter)",
+   "nl": "Cappuccino (à emporter)",
+   "groupe": "Boissons",
+   "categorie": "Boissons chaudes",
+   "pieces": 231,
+   "photo": null
+  },
+  {
+   "id": 3400026,
+   "fr": "Jus de pomme",
+   "nl": "Jus de pomme",
+   "groupe": "Boissons",
+   "categorie": "Boissons froides",
+   "pieces": 215,
+   "photo": null
+  },
+  {
+   "id": 1410005,
+   "fr": "Quiche Grecque",
+   "nl": "Griekse Quiche",
+   "groupe": "Quiches",
+   "categorie": "Quiches",
+   "pieces": 211,
+   "photo": null
+  },
+  {
+   "id": 1410003,
+   "fr": "Quiche Lorraine",
+   "nl": "Quiche - Lorraine",
+   "groupe": "Quiches",
+   "categorie": "Quiches",
+   "pieces": 210,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1410003/78a301998584c90fb07e0a18ce3b4f4c.webp"
+  },
+  {
+   "id": 1410006,
+   "fr": "Quiche saumon & épinards",
+   "nl": "Quiche - Zalm & Spinazie",
+   "groupe": "Quiches",
+   "categorie": "Quiches",
+   "pieces": 207,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1410006/439d335a4f2c0056664acfb44c817f6d.webp"
+  },
+  {
+   "id": 1520002,
+   "fr": "Duo Chocolat - 180⌀",
+   "nl": "Duo Chocolade - 18⌀",
+   "groupe": "Pâtisserie",
+   "categorie": "Entremets - 190Ø",
+   "pieces": 183,
+   "photo": null
+  },
+  {
+   "id": 1561104,
+   "fr": "Cake Nature - 300 g.",
+   "nl": "Natuur Cake - 300 g.",
+   "groupe": "Pâtisserie",
+   "categorie": "Cake",
+   "pieces": 176,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1561104/7e7fa4dcf034a220fdcc75591e8097ec.webp"
+  },
+  {
+   "id": 3400003,
+   "fr": "Eau Pétillante",
+   "nl": "Bruiswater",
+   "groupe": "Boissons",
+   "categorie": "Boissons froides",
+   "pieces": 175,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3400003/31ea2edbb29118bc97f37b6318c940d2.webp"
+  },
+  {
+   "id": 1561106,
+   "fr": "Cake Marbré - 300 g.",
+   "nl": "Marmer Cake - 300 g.",
+   "groupe": "Pâtisserie",
+   "categorie": "Cake",
+   "pieces": 170,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1561106/3799ef76688a19477d02c365b2a6b13c.webp"
+  },
+  {
+   "id": 1530001,
+   "fr": "Javanais Ind.",
+   "nl": "Javanais Ind.",
+   "groupe": "Pâtisserie",
+   "categorie": "Entremets - Individuel",
+   "pieces": 152,
+   "photo": null
+  },
+  {
+   "id": 1410016,
+   "fr": "Quiche Poulet & Gorgonzola",
+   "nl": "Quiche - Kip & Gorgonzola",
+   "groupe": "Quiches",
+   "categorie": "Quiches",
+   "pieces": 144,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1410016/20a3a76b64c3bcc18566fdf0083f94fd.webp"
+  },
+  {
+   "id": 1410011,
+   "fr": "Quiche lardons, chèvre & tomates",
+   "nl": "Quiche - Spekjes, Geitenkaas & Tomaten",
+   "groupe": "Quiches",
+   "categorie": "Quiches",
+   "pieces": 143,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1410011/dad8c55ae6349d7550e9dceee61e3966.webp"
+  },
+  {
+   "id": 1561102,
+   "fr": "Cake Pomme & Pralin - 300 g.",
+   "nl": "Appel & Praliné Cake - 300 g.",
+   "groupe": "Pâtisserie",
+   "categorie": "Cake",
+   "pieces": 141,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1561102/1e7ea51321a55a29b4b8c36ab9c57fcf.webp"
+  },
+  {
+   "id": 1520001,
+   "fr": "Duo Framboise & Passion - 180⌀",
+   "nl": "Duo Framboos & Passievrucht - 18⌀",
+   "groupe": "Pâtisserie",
+   "categorie": "Entremets - 190Ø",
+   "pieces": 141,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1520001/cf273b06c8b0b8509284603cc145f5dc.webp"
+  },
+  {
+   "id": 2300011,
+   "fr": "Tomates & Mozzarella",
+   "nl": "Tomaten & Mozzarella",
+   "groupe": "Traiteur",
+   "categorie": "Sandwiches garnis",
+   "pieces": 141,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/2300011/f96a3b3d5daa3aebace02933d6dae3be.webp"
+  },
+  {
+   "id": 1410015,
+   "fr": "Quiche aux champignons",
+   "nl": "Quiche - Champignons",
+   "groupe": "Quiches",
+   "categorie": "Quiches",
+   "pieces": 133,
+   "photo": null
+  },
+  {
+   "id": 1561110,
+   "fr": "Cake Chocolat - 300 g.",
+   "nl": "Chocolade Cake - 300 g.",
+   "groupe": "Pâtisserie",
+   "categorie": "Cake",
+   "pieces": 132,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1561110/e4f810865bced7b752d5deb2174930e4.webp"
+  },
+  {
+   "id": 1410007,
+   "fr": "Quiche roquette, chèvre & miel",
+   "nl": "Quiche - Rucola, Geitenkaas & Honing",
+   "groupe": "Quiches",
+   "categorie": "Quiches",
+   "pieces": 132,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1410007/ed9b42956e9d5c97028fb450b3f954ca.webp"
+  },
+  {
+   "id": 3400012,
+   "fr": "Fanta",
+   "nl": "Fanta",
+   "groupe": "Boissons",
+   "categorie": "Boissons froides",
+   "pieces": 127,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3400012/187cd697af100296301b79c47c23f657.webp"
+  },
+  {
+   "id": 1410004,
+   "fr": "Quiche Jambon & Chicons",
+   "nl": "Quiche - Ham & Witloof",
+   "groupe": "Quiches",
+   "categorie": "Quiches",
+   "pieces": 120,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/1410004/665bf00e18e2893853c299342af96787.webp"
+  },
+  {
+   "id": 2300004,
+   "fr": "Américain Maison",
+   "nl": "Américain Maison",
+   "groupe": "Traiteur",
+   "categorie": "Sandwiches garnis",
+   "pieces": 108,
+   "photo": null
+  },
+  {
+   "id": 6700023,
+   "fr": "Chicon, Jambon & Gorgonzola",
+   "nl": "Chicon, Jambon & Gorgonzola",
+   "groupe": "Traiteur",
+   "categorie": "Sandwiches garnis",
+   "pieces": 79,
+   "photo": null
+  },
+  {
+   "id": 3220003,
+   "fr": "Financier aux Amandes",
+   "nl": "AmandelFinancier",
+   "groupe": "Biscuiterie",
+   "categorie": "Financier",
+   "pieces": 76,
+   "photo": null
+  },
+  {
+   "id": 2300006,
+   "fr": "Salade de Viande Maison",
+   "nl": "Huisgemaakte Vleessalade",
+   "groupe": "Traiteur",
+   "categorie": "Sandwiches garnis",
+   "pieces": 74,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/2300006/06672f822f73742bd22c20ea6ee6987e.webp"
+  },
+  {
+   "id": 4100016,
+   "fr": "Cougnou - Sucre & Canelle\t\t\t\t",
+   "nl": "Cougnou - Suiker & Kaneel",
+   "groupe": "Fêtes & Occasions",
+   "categorie": "Cougnou",
+   "pieces": 63,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/4100016/9b8948aba86463ea4730059f052bfee8.webp"
+  },
+  {
+   "id": 6700264,
+   "fr": "Melocake – Boîte de 6",
+   "nl": "Melocake – Doos van 6",
+   "groupe": "Épicerie",
+   "categorie": "Chocolaterie",
+   "pieces": 43,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/6700264/141518cbf28d9fa589af33a235d48abd.webp"
+  },
+  {
+   "id": 3200001,
+   "fr": "Damier - 100 g.",
+   "nl": "Damier - 100 g.",
+   "groupe": "Biscuiterie",
+   "categorie": "Biscuiterie",
+   "pieces": 34,
+   "photo": null
+  },
+  {
+   "id": 3220002,
+   "fr": "Financier au Chocolat",
+   "nl": "ChocoladeFinancier",
+   "groupe": "Biscuiterie",
+   "categorie": "Financier",
+   "pieces": 30,
+   "photo": null
+  },
+  {
+   "id": 3220004,
+   "fr": "Tendresse au Chocolat",
+   "nl": "Tendresse - Chocolade ",
+   "groupe": "Biscuiterie",
+   "categorie": "Financier",
+   "pieces": 30,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/3220004/47c87f825cf1947caffc9abaf257a94c.webp"
+  },
+  {
+   "id": 6700135,
+   "fr": "Granola - Noisette & Chocolat",
+   "nl": "Granola - Hazelnoot & Chocolade",
+   "groupe": "Épicerie",
+   "categorie": "Épicerie",
+   "pieces": 30,
+   "photo": null
+  },
+  {
+   "id": 6700137,
+   "fr": "Granola - Banane & Chocolat",
+   "nl": "Granola - Banaan & Chocolade",
+   "groupe": "Épicerie",
+   "categorie": "Épicerie",
+   "pieces": 29,
+   "photo": null
+  },
+  {
+   "id": 6700134,
+   "fr": "Granola - Noisette & Miel",
+   "nl": "Granola - Hazelnoot & Honing",
+   "groupe": "Épicerie",
+   "categorie": "Épicerie",
+   "pieces": 26,
+   "photo": null
+  },
+  {
+   "id": 6700138,
+   "fr": "Granola - Citron & Bleuet",
+   "nl": "Granola - Citroen & Bosbessen",
+   "groupe": "Épicerie",
+   "categorie": "Épicerie",
+   "pieces": 21,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/6700138/321e77067b91c60e7d40fade67a63e45.webp"
+  },
+  {
+   "id": 6700136,
+   "fr": "Granola - Pommes & Canelle",
+   "nl": "Granola - Appel & Kaneel",
+   "groupe": "Épicerie",
+   "categorie": "Épicerie",
+   "pieces": 19,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/6700136/e186175fb87bf54f6ffa638816fb9a83.webp"
+  },
+  {
+   "id": 6700139,
+   "fr": "Cougnou Nature - 400 g.",
+   "nl": "Natuur Cougnou - 400 g.",
+   "groupe": "Fêtes & Occasions",
+   "categorie": "Cougnou",
+   "pieces": 18,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/6700139/cf52b9dbf15441ac67a7f0f5414ff91f.webp"
+  },
+  {
+   "id": 6700215,
+   "fr": "Crème Glacée Vanille 600 ml",
+   "nl": "Crème Glacée Vanille 600 ml",
+   "groupe": "Épicerie",
+   "categorie": "Glace by Rawette",
+   "pieces": 16,
+   "photo": null
+  },
+  {
+   "id": 6700260,
+   "fr": "Crème Glacée Café 200ml",
+   "nl": "Crème Glacée Café 200ml",
+   "groupe": "Épicerie",
+   "categorie": "Glace by Rawette",
+   "pieces": 15,
+   "photo": null
+  },
+  {
+   "id": 6700218,
+   "fr": "Crème Glacée Stratiatella - 600 ml",
+   "nl": "Crème Glacée Stratiatella - 600 ml",
+   "groupe": "Épicerie",
+   "categorie": "Glace by Rawette",
+   "pieces": 15,
+   "photo": null
+  },
+  {
+   "id": 4100017,
+   "fr": "Saint Nicolas - Lait",
+   "nl": "Sinterklaas - Chocolade",
+   "groupe": "Épicerie",
+   "categorie": "Chocolaterie",
+   "pieces": 11,
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/4100017/8a21454b7c6923e6e34d1214776435bf.webp"
+  },
+  {
+   "id": 6700168,
+   "fr": "2 belegde sandwiches + 1 koffie",
+   "nl": "2 belegde sandwiches + 1 koffie",
+   "groupe": "Bundle & Promotion",
+   "categorie": "Anti-Gaspi",
+   "pieces": 6,
+   "photo": null
+  },
+  {
+   "id": 6700224,
+   "fr": "30 Minis ",
+   "nl": "30 Minis ",
+   "groupe": "Bundle & Promotion",
+   "categorie": "Anti-Gaspi",
+   "pieces": 2,
+   "photo": null
+  },
+  {
+   "id": 5100006,
+   "fr": "Café + 2 mini viennoiseries",
+   "nl": "Café + 2 mini viennoiseries",
+   "groupe": "Bundle & Promotion",
+   "categorie": "Anti-Gaspi",
+   "pieces": 1,
+   "photo": null
+  }
+ ],
+ "groupes": [
+  {
+   "nom": "Viennoiserie",
+   "pieces": 85650
+  },
+  {
+   "nom": "Boulangerie",
+   "pieces": 65012
+  },
+  {
+   "nom": "Tartes",
+   "pieces": 10059
+  },
+  {
+   "nom": "Pâtisserie",
+   "pieces": 5671
+  },
+  {
+   "nom": "Biscuiterie",
+   "pieces": 4834
+  },
+  {
+   "nom": "Boissons",
+   "pieces": 4031
+  },
+  {
+   "nom": "Traiteur",
+   "pieces": 3665
+  },
+  {
+   "nom": "Quiches",
+   "pieces": 3132
+  },
+  {
+   "nom": "Fêtes & Occasions",
+   "pieces": 927
+  },
+  {
+   "nom": "Bundle & Promotion",
+   "pieces": 713
+  },
+  {
+   "nom": "Épicerie",
+   "pieces": 270
+  }
+ ],
+ "totalPieces": 183964,
+ "novembre": [
+  {
+   "date": "2026-11-01",
+   "tickets": 204,
+   "croissant": 111,
+   "chocoladekoek": 67
+  },
+  {
+   "date": "2026-11-02",
+   "tickets": 143,
+   "croissant": 33,
+   "chocoladekoek": 37
+  },
+  {
+   "date": "2026-11-03",
+   "tickets": 117,
+   "croissant": 18,
+   "chocoladekoek": 35
+  },
+  {
+   "date": "2026-11-04",
+   "tickets": 133,
+   "croissant": 43,
+   "chocoladekoek": 35
+  },
+  {
+   "date": "2026-11-05",
+   "tickets": 113,
+   "croissant": 33,
+   "chocoladekoek": 51
+  },
+  {
+   "date": "2026-11-06",
+   "tickets": 155,
+   "croissant": 66,
+   "chocoladekoek": 58
+  },
+  {
+   "date": "2026-11-07",
+   "tickets": 220,
+   "croissant": 100,
+   "chocoladekoek": 90
+  },
+  {
+   "date": "2026-11-08",
+   "tickets": 205,
+   "croissant": 122,
+   "chocoladekoek": 97
+  },
+  {
+   "date": "2026-11-09",
+   "tickets": 132,
+   "croissant": 32,
+   "chocoladekoek": 39
+  },
+  {
+   "date": "2026-11-10",
+   "tickets": 155,
+   "croissant": 57,
+   "chocoladekoek": 58
+  },
+  {
+   "date": "2026-11-11",
+   "tickets": 226,
+   "croissant": 99,
+   "chocoladekoek": 66
+  },
+  {
+   "date": "2026-11-12",
+   "tickets": 129,
+   "croissant": 40,
+   "chocoladekoek": 51
+  },
+  {
+   "date": "2026-11-13",
+   "tickets": 131,
+   "croissant": 53,
+   "chocoladekoek": 44
+  },
+  {
+   "date": "2026-11-14",
+   "tickets": 185,
+   "croissant": 78,
+   "chocoladekoek": 75
+  },
+  {
+   "date": "2026-11-15",
+   "tickets": 187,
+   "croissant": 69,
+   "chocoladekoek": 58
+  },
+  {
+   "date": "2026-11-16",
+   "tickets": 106,
+   "croissant": 25,
+   "chocoladekoek": 27
+  },
+  {
+   "date": "2026-11-17",
+   "tickets": 113,
+   "croissant": 35,
+   "chocoladekoek": 34
+  },
+  {
+   "date": "2026-11-18",
+   "tickets": 167,
+   "croissant": 99,
+   "chocoladekoek": 81
+  },
+  {
+   "date": "2026-11-19",
+   "tickets": 127,
+   "croissant": 53,
+   "chocoladekoek": 28
+  },
+  {
+   "date": "2026-11-20",
+   "tickets": 148,
+   "croissant": 53,
+   "chocoladekoek": 51
+  },
+  {
+   "date": "2026-11-21",
+   "tickets": 187,
+   "croissant": 80,
+   "chocoladekoek": 59
+  },
+  {
+   "date": "2026-11-22",
+   "tickets": 212,
+   "croissant": 131,
+   "chocoladekoek": 62
+  },
+  {
+   "date": "2026-11-23",
+   "tickets": 145,
+   "croissant": 48,
+   "chocoladekoek": 23
+  },
+  {
+   "date": "2026-11-24",
+   "tickets": 145,
+   "croissant": 32,
+   "chocoladekoek": 33
+  },
+  {
+   "date": "2026-11-25",
+   "tickets": 150,
+   "croissant": 35,
+   "chocoladekoek": 35
+  },
+  {
+   "date": "2026-11-26",
+   "tickets": 121,
+   "croissant": 53,
+   "chocoladekoek": 50
+  },
+  {
+   "date": "2026-11-27",
+   "tickets": 138,
+   "croissant": 35,
+   "chocoladekoek": 50
+  },
+  {
+   "date": "2026-11-28",
+   "tickets": 221,
+   "croissant": 99,
+   "chocoladekoek": 82
+  },
+  {
+   "date": "2026-11-29",
+   "tickets": 187,
+   "croissant": 61,
+   "chocoladekoek": 81
+  },
+  {
+   "date": "2026-11-30",
+   "tickets": 1,
+   "croissant": 0,
+   "chocoladekoek": 0
+  }
+ ],
+ "mois": [
+  {
+   "mois": "2026-02",
+   "complet": false,
+   "tickets": 612,
+   "croissant": 141,
+   "chocoladekoek": 158,
+   "pistolet": 186
+  },
+  {
+   "mois": "2026-03",
+   "complet": true,
+   "tickets": 4341,
+   "croissant": 1531,
+   "chocoladekoek": 1696,
+   "pistolet": 2603
+  },
+  {
+   "mois": "2026-04",
+   "complet": true,
+   "tickets": 4486,
+   "croissant": 1907,
+   "chocoladekoek": 2085,
+   "pistolet": 2835
+  },
+  {
+   "mois": "2026-05",
+   "complet": true,
+   "tickets": 4756,
+   "croissant": 2217,
+   "chocoladekoek": 2038,
+   "pistolet": 2969
+  },
+  {
+   "mois": "2026-06",
+   "complet": true,
+   "tickets": 3811,
+   "croissant": 1585,
+   "chocoladekoek": 1644,
+   "pistolet": 1736
+  },
+  {
+   "mois": "2026-07",
+   "complet": true,
+   "tickets": 3776,
+   "croissant": 1713,
+   "chocoladekoek": 1811,
+   "pistolet": 2084
+  },
+  {
+   "mois": "2026-08",
+   "complet": true,
+   "tickets": 4323,
+   "croissant": 1643,
+   "chocoladekoek": 1680,
+   "pistolet": 2067
+  },
+  {
+   "mois": "2026-09",
+   "complet": true,
+   "tickets": 4156,
+   "croissant": 1639,
+   "chocoladekoek": 1495,
+   "pistolet": 1741
+  },
+  {
+   "mois": "2026-10",
+   "complet": true,
+   "tickets": 4712,
+   "croissant": 1829,
+   "chocoladekoek": 1641,
+   "pistolet": 1811
+  },
+  {
+   "mois": "2026-11",
+   "complet": true,
+   "tickets": 4603,
+   "croissant": 1793,
+   "chocoladekoek": 1557,
+   "pistolet": 1995
+  },
+  {
+   "mois": "2026-12",
+   "complet": false,
+   "tickets": 460,
+   "croissant": 515,
+   "chocoladekoek": 250,
+   "pistolet": 483
+  }
+ ]
+}

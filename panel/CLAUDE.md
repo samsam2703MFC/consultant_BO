@@ -25,6 +25,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (364 jours plus tôt) × le coefficient des 8 dernières semaines (« N-1 +6 % »), d'où la fourchette de budget (cible → palier rouge) ; l'étape 1 le montre en
   tableau, sans badge (variante A) ; les grosses commandes N-1 (250 € et plus) pour info ; les propositions coupent d'abord dans les temps morts. Sans N-1, le budget du mois.
   **Les horaires coupés** (option `coupes`, 29/11/2026, « libre pour les franchisés ») : chaque magasin l'allume et règle ses seuils ; l'assistant peut couper un service en deux sur un creux habituel.
+  **Deux lignes dans la fenêtre d'un service** (09/12/2026, Sam : « je peux mettre 2 lignes dans l'éditeur, il compte alors comme 2 blocs » ; maquette
+  `docs/maquettes/editeur-deux-lignes` validée : « 1 oui 2 oui ») : sans option, la fenêtre porte tous les services de la personne ce jour-là en lignes ; tirer dans un
+  espace libre en ajoute une (trois au plus, un quart d'heure entre deux), « retirer » sous chacune. Avec deux lignes ou plus la couleur juge le total du jour. Rien au
+  serveur : chaque ligne est un service, écrit par la route d'un service, dans l'ordre d'`edOps` ; un refus au milieu relit et dit ce qui est enregistré. Gestes au
+  banc : `node docs/maquettes/editeur-deux-lignes/capturer-code.cjs`.
   **Les absences** (`src/equipe_absences.php`, 27/11/2026, module principal) : sous contrat de travail, une absence payée (maladie, congé payé,
   circonstance) **garde son service au panel** (son coût reste partout, Résultat compris) et sort de la présence ; le remplaçant aux mêmes heures
   est un vrai service (son coût s'ajoute) ou un extérieur connu du cockpit ; seule l'absence non payée retire le service du panel.
@@ -193,7 +198,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `php panel/bin/tests_factures.php`. **Les impayés d'un client** (03/12/2026, audit des doublons, 8 ;
   `docs/maquettes/impayes-une-lecture`) : une seule lecture (`GET /dashboard/factures/impayees`, son `resume` : échu et à
   échoir à part), pour la relance, pour Émises ouvert sur un client depuis sa fiche (`intention.client`, « ‹ Toutes les
-  factures », la relance avec l'échu coché si `relancer`) et pour la fiche Client.
+  factures », la relance avec l'échu coché si `relancer`) et pour la fiche Client. **Les notes de crédit reliées à leur facture** (07/12/2026, Sam : « un liseré vertical de quelle facture est liée à quelle note de crédit et ce que ça donne » ;
+  maquette `docs/maquettes/factures-notes-liees`, A validée le 09/12/2026) : dans Émises (et les factures d'un client), une facture qui a des notes garde son montant
+  d'origine ; dessous, une ligne par note (n°, date, ce qu'elle retire, Peppol, PDF) puis « Solde » (le montant dû, l'état du paiement), reliées par un
+  liseré gris (`.fac-lie`, `ligneFacture`) ; la recherche trouve une facture par le n° de sa note. Rien au serveur : la liste portait déjà `corrections`.
 - **Produits** (`src/produits_tfb.php`, `public/dashboard/produits.js`, 03/12/2026, module 4 du transfert, « fais tout » ;
   `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits` ; au téléphone, Tarifs et En caisse en lecture depuis le 04/12/2026)
   et reçoit cinq onglets repris du menu Produits du panel TF Buddy (`?pr=`) — **Tarifs** (le prix de chaque produit et
@@ -419,7 +427,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   sans composé (allergènes, fiches, liste des prix IT, PL ou générale, rapports de TF Buddy) garde le sien. **La note de
   crédit d'un prix** (décision 11, variante A) : une ligne par écart de total, ce qui change en gris dessous
   (`facDocTableAvoir`), depuis les lignes émises (`facDocOrigine`) ; sans elles, ou si les écarts ne retombent pas sur
-  la note, l'original. **Les émojis et « ⌀ »** des libellés de TF Buddy (décision 13, 05/12/2026 ; Gotham ne les a pas) :
+  la note, l'original. **Le détail des tickets** (09/12/2026, maquette `docs/maquettes/facture-detail-tickets` validée) : la
+  facture composée a une page 2, un groupe par ticket et ses articles (`facDocDetailTickets`, les lignes `include=products`) ;
+  pas de page si une ligne n'a pas son ticket ou si elles ne retombent pas sur la facture. **Les émojis et « ⌀ »** des libellés de TF Buddy (décision 13, 05/12/2026 ; Gotham ne les a pas) :
   à la composition seulement, les émojis sont retirés et « ⌀ » s'écrit « Ø » (`dmTexte`, par `dmE` et `dmCssTexte`) ;
   l'écran et l'original gardent les libellés. **La graisse** (04/12/2026, Sam : « A, code le et met en ligne » ;
   `docs/maquettes/documents-graisse`) : en ligne, tout sortait en Gotham-Black (la « Gotham » du moteur des PDF, dont le
@@ -434,6 +444,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Lecture directe, sans cache** (03/12/2026, Sam : « lecture directe dans les API sans cache » ; Marketing v1.28) : les
   produits à cocher (`/bon/produits` → `catalogue-products?direct=1`), l'aperçu, le bon composé et son PDF lisent TF Buddy à
   chaque appel, sans la lecture gardée du Marketing ni repli (TF Buddy muet : le bon le dit) ; un aperçu à la fois.
+  **L'aperçu resté sans réponse** (09/12/2026, Sam : « ok code-le et mets en ligne », `docs/maquettes/bon-apercu-sans-reponse`) :
+  le relais attend l'aperçu 45 s comme les produits (`CM_DELAI_PRODUITS_BON`) ; l'aperçu n'est pas une écriture
+  (`cmEcrit`), sans réponse il dit « Le Marketing n'a pas répondu à temps. » (`cmSansReponse` ; une vraie écriture garde
+  « l'enregistrement a pu se faire ») ; sous l'aperçu, « Réessayer » le relance, et « tel qu'il est à l'écran » ne s'écrit
+  que sous un aperçu à jour.
   **La description du webshop** (04/12/2026, Marketing v1.30, `docs/maquettes/catalogue-descriptions` validée) : sous le
   nom de chaque produit, au bon comme au catalogue (pas dans la mise en page liste), `information_1` en français,
   `information_2` en néerlandais ; rien à changer au cockpit, il montre ce que le Marketing compose.

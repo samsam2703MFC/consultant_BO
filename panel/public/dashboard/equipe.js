@@ -160,7 +160,12 @@
     const A = absJour(J);
     let L = (J.services || []).filter(s => !A.parSv.has(s.id)).map(s => ({ id: s.id, employe: s.employe, de: mn(s.de), a: mn(s.a), remplace: A.remp.get(s.id) || null }));
     A.ext.forEach(a => { const s = (J.services || []).find(x => x.id === a.service); L.push({ id: 'x' + a.id, employe: -a.id, de: mn(s ? s.de : a.de), a: mn(s ? s.a : a.a), ext: a, remplace: a }); });
-    if (edit && edit.date === J.date) {
+    if (edit && edit.date === J.date && edit.lignes) {
+      // La fenêtre d'un service (09/12/2026) : les lignes de la personne (modifiées, retirées, ajoutées).
+      const par = new Map(edit.lignes.filter(l => l.id).map(l => [l.id, l])), ret = new Set(edit.retires || []);
+      L = L.filter(s => !ret.has(s.id)).map(s => par.has(s.id) ? Object.assign({}, s, { de: par.get(s.id).de, a: par.get(s.id).a, edite: true }) : s);
+      if (edit.employe) { edit.lignes.filter(l => !l.id).forEach(l => L.push({ id: 0, employe: edit.employe, de: l.de, a: l.a, edite: true })); }
+    } else if (edit && edit.date === J.date) {
       if (edit.id) { L = L.map(s => s.id === edit.id ? Object.assign({}, s, { de: edit.de, a: edit.a, edite: true }) : s).filter(s => !(edit.suppr && s.id === edit.id)); }
       else if (!edit.suppr && edit.employe) { L.push({ id: 0, employe: edit.employe, de: edit.de, a: edit.a, edite: true }); }
     }
@@ -623,13 +628,19 @@
   }
   function enregistrerService(suppr, suivant) {
     const ed = st.edit; if (!ed || ed.occupe) { return; }
-    if (suppr) { ecrireShift('DELETE', { id: ed.id, date: ed.date }, 'Service retiré du planning.', false); return; }
+    const [, J] = ctxEdition(ed), sv = J ? servicesDe(J, null) : [];
+    if (suppr) {
+      const ids = ed.lignes.filter(l => l.id).map(l => l.id).concat(ed.retires);
+      ecrireShifts(ids.map(id => ({ m: 'DELETE', corps: { id, date: ed.date }, lib: 'le retrait' })), ids.length > 1 ? 'Services retirés du planning.' : 'Service retiré du planning.', null); return;
+    }
     const suite = suivant ? { mode: 'modal', employe: suivant, date: ed.date, suivre: true } : null;
-    if (suivant && ed.id) { const [, J] = ctxEdition(ed), o = J && (J.services || []).find(x => x.id === ed.id); if (o && mn(o.de) === ed.de && mn(o.a) === ed.a) { ouvrirPersonne(suivant, ed.date); return; } }
     if (!ed.employe) { ed.err = 'Choisissez la personne.'; rendre(); return; }
-    if (ed.a <= ed.de) { ed.err = 'La fin doit venir après le début.'; rendre(); return; }
-    const corps = { date: ed.date, de: hh(ed.de), a: hh(ed.a) };
-    ecrireShift(ed.id ? 'PATCH' : 'POST', ed.id ? Object.assign({ id: ed.id }, corps) : Object.assign({ employe: ed.employe }, corps), 'Planning enregistré au panel.', false, suite);
+    if (ed.lignes.some(l => l.a <= l.de)) { ed.err = 'La fin doit venir après le début.'; rendre(); return; }
+    if (lignesChev(ed.lignes)) { ed.err = 'Deux lignes se recoupent : adaptez les heures.'; rendre(); return; }
+    const ops = edOps(ed.lignes, ed.retires, sv.filter(s => s.employe === ed.employe)).map(o => ({ m: o.m, lib: hh(o.de != null ? o.de : 0) + '–' + hh(o.a != null ? o.a : 0),
+      corps: o.m === 'DELETE' ? { id: o.id, date: ed.date } : Object.assign(o.m === 'PATCH' ? { id: o.id } : { employe: ed.employe }, { date: ed.date, de: hh(o.de), a: hh(o.a) }) }));
+    if (!ops.length) { if (suivant) { ouvrirPersonne(suivant, ed.date); } return; }
+    ecrireShifts(ops, 'Planning enregistré au panel.', suite);
   }
 
   /* — Vue Semaine — */
@@ -768,15 +779,68 @@
     const c = M.creneaux[code === 'R' ? 'M' : code];
     return [mn(c.de), mn(c.a)];
   }
+  /* ── Plusieurs lignes dans la fenêtre : l'horaire coupé (09/12/2026, Sam : « je peux mettre 2 lignes dans l'éditeur, il
+   * compte alors comme 2 blocs (horaire coupé) » ; maquette panel/docs/maquettes/editeur-deux-lignes, « ok valide, 1 oui 2
+   * oui »). La fenêtre porte toutes les lignes de la personne ce jour-là : ses services au planning et les blocs ajoutés,
+   * chacun un service au panel. Tirer dans un espace libre ajoute une ligne (MAX_LIGNES au plus) ; « retirer » en enlève
+   * une. Avec deux lignes ou plus, la couleur juge le total du jour. ───────────────────────────────────────────────── */
+  const MAX_LIGNES = 3;
+  /** L'état de la fenêtre. `lignes` : [{ id, de, a, prop }] triées (id 0 : un bloc à créer ; prop : le créneau proposé à
+   *  l'ouverture, que la première ligne tirée remplace tant qu'on n'y a pas touché) ; `act` : la ligne des gestes à une
+   *  ligne (un créneau, « Sur ce shift », noter) ; `retires` : les services retirés, supprimés à l'enregistrement.
+   *  ed.id, ed.de et ed.a sont ceux de la ligne active. */
+  function edition(o, lignes, act) {
+    const ed = Object.assign({ err: null, occupe: false, ajout: null }, o, { lignes, act: Math.max(0, act || 0), retires: [] });
+    ['id', 'de', 'a'].forEach(k => Object.defineProperty(ed, k, { enumerable: true, get() { return (ed.lignes[ed.act] || {})[k]; }, set(v) { if (ed.lignes[ed.act]) { ed.lignes[ed.act][k] = v; } } }));
+    return ed;
+  }
+  /** Les services d'une personne un jour, en lignes (sans ceux d'une absence, qui ne se tirent pas). */
+  const lignesDe = (J, emp) => servicesDe(J, null).filter(s => s.employe === emp && typeof s.id === 'number').map(s => ({ id: s.id, de: s.de, a: s.a })).sort((x, y) => x.de - y.de);
+  const lignesTri = L => L.slice().sort((x, y) => x.de - y.de || x.a - y.a);
+  /** La première ligne qui en recoupe une autre : [celle d'avant, elle], ou null. */
+  const lignesChev = L => { const T = L.slice().sort((x, y) => x.de - y.de || x.a - y.a); for (let i = 1; i < T.length; i++) { if (T[i].de < T[i - 1].a) { return [T[i - 1], T[i]]; } } return null; };
+  /** L'espace d'une ligne entre ses voisines (ou d'un point `q` entre les lignes), dans [H0, H1] : un quart d'heure reste
+   *  entre deux lignes (deux lignes qui se touchent ont leurs bords l'un sur l'autre, et ne font pas une coupure) ; une
+   *  ligne déjà plus près de sa voisine au planning garde sa place. */
+  const lignesBornes = (L, l, q, H0, H1) => { const A = L.filter(x => x !== l), d = l ? l.de : q, f = l ? l.a : q, lo = Math.max(H0, ...A.filter(x => x.a <= d).map(x => x.a + 15)), hi = Math.min(H1, ...A.filter(x => x.de >= f).map(x => x.de - 15)); return l ? [Math.min(lo, l.de), Math.max(hi, l.a)] : [lo, hi]; };
+  const lignesH = L => L.reduce((x, l) => x + l.a - l.de, 0) / 60;
+  const lignesTxt = L => lignesTri(L).map(l => hh(l.de) + '–' + hh(l.a)).join(' + ');
+  /** Ce qui change par rapport au planning lu (`sv` : les services du jour). `prop` : compter aussi le créneau proposé. */
+  const edChange = (ed, sv, prop) => ed.retires.length > 0 || ed.lignes.some(l => { if (l.prop && !prop) { return false; } const o = l.id ? sv.find(s => s.id === l.id) : null; return !o || o.de !== l.de || o.a !== l.a; });
+  /**
+   * Les écritures d'un enregistrement, dans un ordre que le panel accepte (il refuse un service qui en recoupe un autre de
+   * la personne) : les retraits, puis les services déplacés — chacun quand sa place est libre, celui qui s'éloigne avant
+   * celui qui prend sa place —, puis les blocs ajoutés. `sv` : les services de la personne au planning lu.
+   */
+  const edOps = (lignes, retires, sv) => { const ops = retires.map(id => { const o = sv.find(s => s.id === id) || {}; return { m: 'DELETE', id, de: o.de, a: o.a }; }), pos = new Map(sv.filter(s => !retires.includes(s.id)).map(s => [s.id, [s.de, s.a]])); let att = lignes.filter(l => { const o = l.id ? pos.get(l.id) : null; return l.id && (!o || o[0] !== l.de || o[1] !== l.a); }); while (att.length) { let k = att.findIndex(l => ![...pos].some(([id, [d, f]]) => id !== l.id && l.de < f && l.a > d)); if (k < 0) { k = 0; } const l = att.splice(k, 1)[0]; ops.push({ m: 'PATCH', id: l.id, de: l.de, a: l.a }); pos.set(l.id, [l.de, l.a]); } lignes.filter(l => !l.id).sort((x, y) => x.de - y.de).forEach(l => ops.push({ m: 'POST', de: l.de, a: l.a })); return ops; };
   function ouvrirEdition(o) {
     const [P, J] = ctxEdition(o); if (!P) { return; }
+    let emp = o.employe || null, err = null;
+    const s = o.id ? (J.services || []).find(x => x.id === o.id) : null;
+    if (o.id) { if (!s) { return; } emp = s.employe; }
+    const L = emp ? lignesDe(J, emp) : [];
+    let act = o.id ? L.findIndex(l => l.id === o.id) : -1;
     if (o.id) {
-      const s = (J.services || []).find(x => x.id === o.id); if (!s) { return; }
-      st.edit = { mode: o.mode, id: s.id, employe: s.employe, date: J.date, de: mn(s.de), a: mn(s.a), err: null, occupe: false, ajout: null };
+      if (act < 0) { L.push({ id: s.id, de: mn(s.de), a: mn(s.a) }); act = L.length - 1; }
+      if (o.de != null) { L[act].de = o.de; L[act].a = o.a; }
     } else {
-      const [de, a] = o.de != null ? [o.de, o.a] : defautCreneau(o.employe, o.date);
-      st.edit = { mode: o.mode, id: 0, employe: o.employe || null, choisir: !o.employe, date: J.date, de, a, err: null, occupe: false, ajout: null };
+      // Un nouveau bloc : les heures données (une ligne tracée au jour), sinon le créneau proposé s'il est libre.
+      const [de, a] = o.de != null ? [o.de, o.a] : defautCreneau(emp, o.date);
+      if (L.length >= MAX_LIGNES) { act = 0; if (o.de != null) { err = MAX_LIGNES_DIT; } }
+      else if (o.de != null || !L.some(l => de < l.a && a > l.de)) { const l = { id: 0, de, a }; if (o.de == null) { l.prop = true; } L.push(l); L.sort((x, y) => x.de - y.de); act = L.indexOf(l); }
+      else { act = 0; }
     }
+    st.edit = edition({ mode: o.mode, employe: emp, choisir: !o.id && !o.employe, date: J.date, err }, L, act);
+    rendre();
+  }
+  const MAX_LIGNES_DIT = 'Trois lignes au plus par jour : retirez-en une pour en tirer une autre.';
+  /** La personne ou le jour changés dans « Ajouter un service » : ses services de ce jour redeviennent les lignes. */
+  function edRecharger(ed, ch) {
+    Object.assign(ed, ch);
+    const [, J] = ctxEdition(ed), neufs = ed.lignes.filter(l => !l.id && (ed.toucheHeures || !ed.employe)), L = ed.employe && J ? lignesDe(J, ed.employe) : [];
+    if (!ed.toucheHeures && ed.employe) { const [de, a] = defautCreneau(ed.employe, ed.date); if (L.length < MAX_LIGNES && !L.some(l => de < l.a && a > l.de)) { neufs.push({ id: 0, de, a, prop: true }); } }
+    ed.lignes = lignesTri(L.concat(neufs)); ed.retires = []; ed.act = Math.max(0, ed.lignes.findIndex(l => !l.id));
+    if (!ed.lignes.length) { const [de, a] = defautCreneau(ed.employe, ed.date); ed.lignes = [{ id: 0, de, a, prop: true }]; ed.act = 0; }
     rendre();
   }
   /** Rouvre la fenêtre du service gardé dans st.ouvrir, une fois le planning relu (ou la personne suivante). */
@@ -785,6 +849,7 @@
     const [P] = ctxEdition(o); if (!P) { return; }
     st.ouvrir = null;
     if (o.suivre) { ouvrirPersonne(o.employe, o.date); } else { ouvrirEdition(o); }
+    if (o.err && st.edit) { st.edit.err = o.err; rendre(); }
   }
   /** Une personne, ce jour : son premier service s'il y en a un, sinon un nouveau au créneau de sa lettre. */
   function ouvrirPersonne(emp, date) {
@@ -796,8 +861,7 @@
   function allerPersonne(emp) {
     const ed = st.edit; if (!ed || ed.occupe || !emp || emp === ed.employe) { return; }
     const [P, J] = ctxEdition(ed); if (!P) { return; }
-    const orig = ed.id ? (J.services || []).find(x => x.id === ed.id) : null;
-    const modifie = orig ? (mn(orig.de) !== ed.de || mn(orig.a) !== ed.a) : !!ed.toucheHeures;
+    const modifie = edChange(ed, servicesDe(J, null), false);
     if (modifie) { confirmer('Passer à une autre personne ?', 'Les heures en cours ne sont pas enregistrées.', 'Passer quand même').then(ok => { if (ok && st.edit === ed) { ouvrirPersonne(emp, ed.date); } }); return; }
     ouvrirPersonne(emp, ed.date);
   }
@@ -810,11 +874,16 @@
   /** 'court' sous la durée minimale, 'long' au-dessus de la maximale (P.durees, réglage equipeDureesService), sinon ''. */
   const horsDuree = (P, de, a) => { const d = (a - de) / 60, D = DUREES(P); return d < D.min ? 'court' : d > D.max ? 'long' : ''; };
   const motifDuree = (P, h) => h === 'court' ? 'moins de ' + fH(DUREES(P).min) : h === 'long' ? 'plus de ' + fH(DUREES(P).max) : '';
+  /** La durée jugée dans la fenêtre : une ligne seule, la sienne ; un horaire coupé (deux lignes ou plus), le total du jour
+   *  — une partie seule n'est pas « trop courte » (09/12/2026, Sam : « 1 oui »). `min`, `max` : P.durees. */
+  const horsLignes = (L, min, max) => { const d = L.reduce((x, l) => x + l.a - l.de, 0) / 60; return !L.length ? '' : d < min ? 'court' : d > max ? 'long' : ''; };
+  const horsEd = (P, L) => horsLignes(L, DUREES(P).min, DUREES(P).max);
+  const motifEd = (P, h, L) => motifDuree(P, h) + (h && L.length > 1 ? ' au total' : '');
   const signeE = x => (Math.round(x) >= 0 ? '+' : '−') + fE(Math.abs(x));
   /** L'échelle de la fenêtre : de 4 h à 20 h, élargie à l'ouverture et aux services du jour. */
   function echelleEd(C, ed) {
     let a = 4 * 60, b = 20 * 60;
-    [...C.sv, ed].forEach(s => { a = Math.min(a, Math.floor(s.de / 60) * 60); b = Math.max(b, Math.ceil(s.a / 60) * 60); });
+    [...C.sv, ...(ed.lignes || [ed])].forEach(s => { a = Math.min(a, Math.floor(s.de / 60) * 60); b = Math.max(b, Math.ceil(s.a / 60) * 60); });
     if (C.ouv) { a = Math.min(a, Math.floor(C.ouv[0] / 60) * 60); b = Math.max(b, Math.ceil(C.ouv[1] / 60) * 60); }
     return [Math.max(0, a), Math.min(24 * 60, b)];
   }
@@ -872,37 +941,35 @@
   function editeur(P, J, ed) {
     const eq = equipeDe(P), e = ed.employe ? (eq.get(ed.employe) || { nom: 'Employé ' + ed.employe, postes: [] }) : null;
     const C0 = calculJour(P, J, null), C = calculJour(P, J, ed), jourNom = JOURS[dt(ed.date).getDay()];
-    const orig = ed.id ? C0.sv.find(s => s.id === ed.id) : null, change = !orig || orig.de !== ed.de || orig.a !== ed.a;
-    const prenom = e ? esc(e.nom.split(' ')[0]) : '', hors = horsDuree(P, ed.de, ed.a);
-    const chev = ed.employe ? C0.sv.find(x => x.employe === ed.employe && x.id !== ed.id && x.de < ed.a && x.a > ed.de) : null;
+    const Ls = ed.lignes, coupe = Ls.length > 1, origDe = l => l.id ? C0.sv.find(s => s.id === l.id) : null;
+    // Ses services au planning que la fenêtre porte (les lignes et les retirés), et ce qui change.
+    const origs = lignesTri(Ls.filter(l => l.id).map(l => l.id).concat(ed.retires).map(id => C0.sv.find(s => s.id === id)).filter(Boolean));
+    const orig = origDe(Ls[ed.act] || {}), change = edChange(ed, C0.sv, true);
+    const prenom = e ? esc(e.nom.split(' ')[0]) : '', hors = horsEd(P, Ls);
+    const chev = lignesChev(Ls);
     // Les créneaux : ceux de la matrice A B C D, puis « Sur mesure » (la ligne tirée), chacun avec son effet.
     const M = st.M && st.M.matrice;
     const opts = M ? ['M', 'P'].map(k => ({ k, nom: CRENEAU[k], de: mn(M.creneaux[k].de), a: mn(M.creneaux[k].a) })) : [];
-    const choisi = opts.find(o => o.de === ed.de && o.a === ed.a);
+    const choisi = coupe ? null : opts.find(o => o.de === ed.de && o.a === ed.a);
+    // Un créneau s'applique à la ligne active ; les autres lignes restent.
+    const avec = o => ({ date: ed.date, employe: ed.employe, retires: ed.retires, lignes: Ls.map((l, i) => i === ed.act ? Object.assign({}, l, { de: o.de, a: o.a }) : l) });
     const carte = (o, sur) => {
-      const Ck = sur ? C : calculJour(P, J, Object.assign({}, ed, { de: o.de, a: o.a })), on = sur ? !choisi : choisi === o, hk = horsDuree(P, o.de, o.a);
+      const Lk = sur ? Ls : avec(o).lignes, Ck = sur ? C : calculJour(P, J, avec(o)), on = sur ? !choisi : choisi === o, hk = horsEd(P, Lk);
       const cp = e ? effetComptoir(C0, Ck) : null, dC = Ck.cout - C0.cout;
-      const lignes = [hk ? `<span class="ko">${esc(motifDuree(P, hk))}</span>` : '', cp ? `<span class="${cp.ok ? 'bon' : ''}">${cp.ok ? '✓ ' : ''}${esc(cp.txt)}</span>` : '',
+      const lignes = [hk ? `<span class="ko">${esc(motifEd(P, hk, Lk))}</span>` : '', cp ? `<span class="${cp.ok ? 'bon' : ''}">${cp.ok ? '✓ ' : ''}${esc(cp.txt)}</span>` : '',
         e && Ck.objectif ? `<span>${jourNom} ${marq(P, Ck.pct)}${sur ? ' · la ligne ci-dessous' : ''}</span>` : (sur ? '<span>la ligne ci-dessous</span>' : '')].filter(Boolean).join('');
-      const t = `<span class="eqp-fo-radio"></span><span class="t">${sur ? 'Sur mesure' : esc(o.nom)}<span>${hh(o.de)}–${hh(o.a)} · <i${hk ? ' class="r"' : ''}>${fH((o.a - o.de) / 60)}</i></span></span><span class="prix">${e ? signeE(dC) : ''}</span><span class="d">${lignes}</span>`;
+      const t = `<span class="eqp-fo-radio"></span><span class="t">${sur ? 'Sur mesure' + (coupe ? ' · horaire coupé' : '') : esc(o.nom)}<span>${sur ? lignesTxt(Ls) : hh(o.de) + '–' + hh(o.a)} · <i${hk ? ' class="r"' : ''}>${fH(sur ? lignesH(Ls) : (o.a - o.de) / 60)}</i></span></span><span class="prix">${e ? signeE(dC) : ''}</span><span class="d">${lignes}</span>`;
       return sur ? `<div class="eqp-fo-carte${on ? ' on' : ''}${on && hk ? ' rouge' : ''}">${t}</div>`
         : `<button type="button" class="eqp-fo-carte${on ? ' on' : ''}${on && hk ? ' rouge' : ''}" data-eqp-cren="${o.k}">${t}</button>`;
     };
-    const cartes = `<div class="eqp-fo-cartes${opts.length ? '' : ' seule'}">${opts.map(o => carte(o, false)).join('')}${carte({ de: ed.de, a: ed.a }, true)}</div>`;
+    const cartes = `<div class="eqp-fo-cartes${opts.length ? '' : ' seule'}">${opts.map(o => carte(o, false)).join('')}${carte(null, true)}</div>`;
     // La ligne à tirer, et qui est là ce jour, à la même échelle.
     const [H0, H1] = echelleEd(C0, ed), X = m => ((Math.min(H1, Math.max(H0, m)) - H0) / (H1 - H0) * 100).toFixed(2) + '%', W = (a, b) => ((Math.min(H1, b) - Math.max(H0, a)) / (H1 - H0) * 100).toFixed(2) + '%';
     const ouv = C.ouv ? `<span class="eqp-fo-ouv" style="left:${X(C.ouv[0])};width:${W(C.ouv[0], C.ouv[1])}"></span>` : '';
     let grille = ''; for (let t = H0 + 60; t < H1; t += 60) { grille += `<span class="h" style="left:${X(t)}"></span>`; } for (let t = H0 + 30; t < H1; t += 60) { grille += `<span class="hh" style="left:${X(t)}"></span>`; }
     let axe = ''; for (let t = H0; t <= H1; t += 60) { axe += `<i style="left:${X(t)}">${t / 60} h</i>`; }
-    const r = hors ? ' rouge' : '', dur = fH((ed.a - ed.de) / 60) + (hors ? ' · ' + motifDuree(P, hors) : '');
-    const autres = C0.sv.filter(s => s.employe === ed.employe && s.id !== ed.id).map(s => `<span class="eqp-fo-b autre" style="left:${X(s.de)};width:${W(s.de, s.a)}" title="Son autre service">${hh(s.de)}–${hh(s.a)}</span>`).join('');
-    const fant = orig && change ? `<span class="eqp-fo-fant" style="left:${X(orig.de)};width:${W(orig.de, orig.a)}" title="Avant : ${hh(orig.de)}–${hh(orig.a)}"></span>` : '';
-    const trace = `<div class="eqp-fo-trace" data-eqp-trace="1" data-h0="${H0}" data-h1="${H1}">${ouv}${grille}${fant}${autres}
-      <span class="eqp-fo-trait${r}" style="left:${X(ed.de)};width:${W(ed.de, ed.a)}"></span>
-      <span class="eqp-fo-poi${r}" style="left:${X(ed.de)}" role="slider" tabindex="0" aria-label="Début" aria-valuetext="${hh(ed.de)}" data-eqp-poignee="de"></span>
-      <span class="eqp-fo-poi${r}" style="left:${X(ed.a)}" role="slider" tabindex="0" aria-label="Fin" aria-valuetext="${hh(ed.a)}" data-eqp-poignee="a"></span>
-      <span class="eqp-fo-bul de${r}" style="left:${X(ed.de)}">${hh(ed.de)}</span><span class="eqp-fo-bul a${r}" style="left:${X(ed.a)}">${hh(ed.a)}</span>
-      <span class="eqp-fo-dur${r}" style="left:${X((ed.de + ed.a) / 2)}">${esc(dur)}</span></div>`;
+    const fant = origs.filter(o => { const l = Ls.find(x => x.id === o.id); return !l || l.de !== o.de || l.a !== o.a; }).map(o => `<span class="eqp-fo-fant" style="left:${X(o.de)};width:${W(o.de, o.a)}" title="Avant : ${hh(o.de)}–${hh(o.a)}"></span>`).join('');
+    const trace = `<div class="eqp-fo-trace${coupe ? ' pl' : ''}" data-eqp-trace="1" data-h0="${H0}" data-h1="${H1}">${ouv}${grille}${fant}<span data-eqp-lg="1">${traceLignes(P, Ls, H0, H1)}</span></div>`;
     const D = DUREES(P);
     const autresL = C0.sv.filter(s => s.employe !== ed.employe).sort((x, y) => x.de - y.de || x.a - y.a);
     const dansSec = id => { if (!st.edSection) { return false; } const g = groupes(P, eq).find(([n]) => n === st.edSection); return !!g && g[1].some(x => x.id === id); };
@@ -914,19 +981,19 @@
     const ligneSec = lS ? `<div class="eqp-fo-l cpt"><span>${esc(lS.nom)}</span><div class="eqp-fo-p">${ouv}${lS.vide ? `<span class="eqp-fo-b trou" style="left:0;width:100%" title="Personne de ce secteur ce jour"></span>` : lS.cv.map(([a, b]) => `<span class="eqp-fo-b cv" style="left:${X(a)};width:${W(a, b)}"></span>`).join('')}</div></div>` : '';
     const plan = `<div class="eqp-fo-plan"><div class="eqp-fo-axe">${axe}</div>
       <div class="eqp-fo-tl"><span class="nom">${e ? prenom : 'La personne'}<small>tirez sa ligne</small></span>${trace}</div>
-      <p class="eqp-fo-regle" title="Au clavier : les flèches sur un bord (Maj : à l’heure)">Tirez du début à la fin, au quart d’heure ; tirez un bord pour ajuster. <b>Verte de ${fH(D.min)} à ${fH(D.max)}</b> · <b class="r">rouge sous ${fH(D.min)} ou au-dessus de ${fH(D.max)}</b></p>
+      <p class="eqp-fo-regle" title="Au clavier : les flèches sur un bord (Maj : à l’heure)">Tirez du début à la fin, au quart d’heure ; tirez un bord pour ajuster. <span title="Chaque ligne est un service au planning, ${MAX_LIGNES} au plus par jour ; avec plusieurs lignes, la couleur juge le total du jour.">Une autre ligne dans un espace libre : horaire coupé.</span> <b>Verte de ${fH(D.min)} à ${fH(D.max)}</b> · <b class="r">rouge sous ${fH(D.min)} ou au-dessus de ${fH(D.max)}</b></p>
       ${lignesQui || '<p class="eqp-note" style="margin:4px 0 0">Personne d’autre au planning ce jour.</p>'}${ligneCpt}${ligneSec}</div>`;
     // L'effet : le comptoir et les secteurs, le budget du jour, celui de la semaine, ses heures.
     const cp = e && change ? effetComptoir(C0, C) : null;
     const secteurs = change ? C.lin.filter(l => !l.comptoir).map(l => { const l0 = C0.lin.find(x => x.nom === l.nom); return l0 && l0.vide && !l.vide ? `<em class="bon">${esc(l.nom)} : quelqu’un ce jour</em>` : l0 && !l0.vide && l.vide ? `<em class="ko">${esc(l.nom)} : plus personne ce jour</em>` : ''; }).join('') : '';
-    const S = e ? semaineEd(ed) : null, dC = C.cout - C0.cout;
+    const S = e ? semaineEd(ed) : null, dC = C.cout - C0.cout, dH = lignesH(Ls) - lignesH(origs);
     const effs = e ? `<div class="eqp-fo-effs">
       <div class="${cp ? (cp.ok ? 'ok' : 'ko') : ''}"><span>Comptoir</span><b>${cp ? (cp.ok ? '<i class="eqp-fo-ok">✓</i>' : '') + esc(cp.txt) : (c1 && c1.trous.length ? 'vide de ' + c1.trous.map(([a, b]) => hc(a) + ' à ' + hc(b)).join(', ') : 'rien ne change')}</b>${secteurs}</div>
       <div><span>Budget du ${jourNom}</span>${C.objectif ? `<b>${marq(P, C0.pct)} → ${marq(P, C.pct)}</b><em>${signeE(dC)} · cible ${String(P.budget.cible).replace('.', ',')} %</em>` : '<b>—</b><em>pas de CA ce jour</em>'}</div>
-      <div><span>Budget de la semaine</span>${S && S.ca ? `<b>${marq(P, S.pct0)} → ${marq(P, S.pct1)}</b><em>${(ed.a - ed.de - (orig ? orig.a - orig.de : 0)) >= 0 ? '+' : '−'}${fH(Math.abs(ed.a - ed.de - (orig ? orig.a - orig.de : 0)) / 60)} au planning</em>` : `<b>—</b><em>${S ? 'pas de CA prévu cette semaine' : 'la semaine n’est pas lue ici'}</em>`}</div>
+      <div><span>Budget de la semaine</span>${S && S.ca ? `<b>${marq(P, S.pct0)} → ${marq(P, S.pct1)}</b><em>${dH >= 0 ? '+' : '−'}${fH(Math.abs(dH))} au planning</em>` : `<b>—</b><em>${S ? 'pas de CA prévu cette semaine' : 'la semaine n’est pas lue ici'}</em>`}</div>
       <div><span>${prenom} cette semaine</span>${S ? `<b class="eqp-num">${fH(S.h0)} → ${fH(S.h1)}</b><em>${S.jours.size} jour${S.jours.size > 1 ? 's' : ''}${S.repos.length ? ', repos ' + esc(S.repos.join(', ')) : ', aucun repos'}</em>` : '<b>—</b>'}</div></div>` : '';
     // Ceux du même shift (un service ouvert) : les ouvrir, les retirer, ajouter quelqu'un sur ces heures.
-    const meme = C0.sv.filter(s => s.id !== ed.id && s.de < ed.a && s.a > ed.de).sort((x, y) => x.de - y.de);
+    const meme = C0.sv.filter(s => s.id !== ed.id && s.employe !== ed.employe && s.de < ed.a && s.a > ed.de).sort((x, y) => x.de - y.de);
     const libres = (P.employes || []).filter(x => x.actif !== false && x.id !== ed.employe && !C0.sv.some(s => s.employe === x.id && s.de < ed.a && s.a > ed.de) && !C0.abs.some(a => a.employe === x.id));
     let ajoutEffet = '';
     if (ed.ajout) { const Ca = calculJour(P, J, { id: 0, employe: ed.ajout, date: J.date, de: ed.de, a: ed.a }); ajoutEffet = `<span class="mu">+${fH((ed.a - ed.de) / 60)} · +${fE(Ca.cout - C0.cout)}${Ca.objectif ? ' · budget du jour ' + marq(P, Ca.pct) : ''}</span>`; }
@@ -946,11 +1013,11 @@
       <div class="eqp-fo-pers"><button type="button" class="btn btn--icon" data-eqp-fo-aller="${avant ? avant.id : ''}"${avant ? '' : ' disabled'} aria-label="Personne précédente">‹</button>
         <div class="eqp-fo-pl">${file.map(x => { const L = auPl(x.id); return `<button type="button" class="eqp-fo-pc${x.id === ed.employe ? ' on' : ''}${L.length ? ' a' : ''}" data-eqp-fo-aller="${x.id}"><b>${esc(x.nom.split(' ')[0])}</b><small>${L.length ? L.map(y => hc(y.de) + '–' + hc(y.a)).join(', ') : 'repos'}</small></button>`; }).join('')}</div>
         <button type="button" class="btn btn--icon" data-eqp-fo-aller="${suivant ? suivant.id : ''}"${suivant ? '' : ' disabled'} aria-label="Personne suivante">›</button><span class="eqp-fo-pos">${iF + 1}/${file.length}</span></div></div>` : '';
-    const res = `${e ? '<b>' + prenom + '</b> · ' : ''}${esc(court(ed.date))} · ${hh(ed.de)}–${hh(ed.a)} · ${fH((ed.a - ed.de) / 60)}${e ? ' · ' + signeE(dC) : ''}${hors ? `<span class="tag-r">${esc(motifDuree(P, hors))}</span>` : ''}`;
-    return `<div class="eqp-fo-tete">${e ? `<span class="eqp-av">${esc(ini(e.nom))}</span>` : ''}<div><b>${e ? esc(e.nom) + lettreChip(e) : 'Ajouter un service'}</b><span class="sub">${e ? esc((e.postes || []).map(x => x.nom).join(', ') || 'aucun poste') + ' · ' : ''}${esc(long(ed.date).replace(/ \d{4}$/, ''))}${ed.id ? (orig ? ' · ' + hh(orig.de) + '–' + hh(orig.a) + ' au planning' : '') : ' · nouveau service'}</span></div>${e && ed.id ? `<button type="button" class="btn btn--sm eqp-fo-hor" data-eqp-absente="1" title="Malade, en congé, absente : ses heures restent payées (contrat de travail) ; un remplaçant aux mêmes heures">Absente ou en congé</button>` : ''}${e && servicesSemaine(ed.employe, ed.date, true) ? `<button type="button" class="btn btn--sm btn--ghost eqp-fo-hor" data-eqp-retirer-semaine="${ed.employe}"${ed.occupe ? ' disabled' : ''} title="Une erreur de planning, ou quelqu’un qui ne vient plus : ses services à venir de la semaine sont supprimés du panel ; les passés restent. Malade ou en congé : « Absente ou en congé », ses heures payées restent au planning.">Retirer de l’horaire de la semaine</button>` : ''}${e && ed.id && orig && servicePasse(ed.date, orig.a) ? `<button type="button" class="btn btn--sm btn--ghost eqp-fo-hor" data-eqp-noter-sv="${ed.id}" data-emp="${ed.employe}" data-date="${esc(ed.date)}" data-de="${hh(orig.de)}" data-a="${hh(orig.a)}" title="Sa note de 1 à 5, avec un mot, dans sa fiche">Noter ce service</button>` : ''}<button type="button" class="eqp-fo-x" data-eqp-annuler="1" aria-label="Fermer">×</button></div>
+    const res = `${e ? '<b>' + prenom + '</b> · ' : ''}${esc(court(ed.date))} · ${lignesTxt(Ls)} · ${fH(lignesH(Ls))}${e ? ' · ' + signeE(dC) : ''}${hors ? `<span class="tag-r">${esc(motifEd(P, hors, Ls))}</span>` : ''}`;
+    return `<div class="eqp-fo-tete">${e ? `<span class="eqp-av">${esc(ini(e.nom))}</span>` : ''}<div><b>${e ? esc(e.nom) + lettreChip(e) : 'Ajouter un service'}</b><span class="sub">${e ? esc((e.postes || []).map(x => x.nom).join(', ') || 'aucun poste') + ' · ' : ''}${esc(long(ed.date).replace(/ \d{4}$/, ''))}${origs.length ? ' · ' + lignesTxt(origs) + ' au planning' : ed.id ? '' : ' · nouveau service'}</span></div>${e && (ed.id || origs.length) ? `<button type="button" class="btn btn--sm eqp-fo-hor" data-eqp-absente="1" title="Malade, en congé, absente : ses heures restent payées (contrat de travail) ; un remplaçant aux mêmes heures">Absente ou en congé</button>` : ''}${e && servicesSemaine(ed.employe, ed.date, true) ? `<button type="button" class="btn btn--sm btn--ghost eqp-fo-hor" data-eqp-retirer-semaine="${ed.employe}"${ed.occupe ? ' disabled' : ''} title="Une erreur de planning, ou quelqu’un qui ne vient plus : ses services à venir de la semaine sont supprimés du panel ; les passés restent. Malade ou en congé : « Absente ou en congé », ses heures payées restent au planning.">Retirer de l’horaire de la semaine</button>` : ''}${e && ed.id && orig && servicePasse(ed.date, orig.a) ? `<button type="button" class="btn btn--sm btn--ghost eqp-fo-hor" data-eqp-noter-sv="${ed.id}" data-emp="${ed.employe}" data-date="${esc(ed.date)}" data-de="${hh(orig.de)}" data-a="${hh(orig.a)}" title="Sa note de 1 à 5, avec un mot, dans sa fiche">Noter ce service</button>` : ''}<button type="button" class="eqp-fo-x" data-eqp-annuler="1" aria-label="Fermer">×</button></div>
       ${nav}${choisir}${cartes}${plan}${effs}
-      ${chev ? `<p class="eqp-fo-err" role="alert">Chevauche son service de ${hh(chev.de)} à ${hh(chev.a)} : adaptez les heures.</p>` : ''}${ed.err ? `<p class="eqp-fo-err" role="alert">${esc(ed.err)}${lienConnecter(ed)}</p>` : ''}
-      <div class="eqp-fo-pied"><span class="eqp-fo-res">${res}</span>${ed.id ? `<button type="button" class="btn btn--danger" data-eqp-suppr="1"${ed.occupe ? ' disabled' : ''}>Retirer ${prenom} du shift</button>` : ''}<button type="button" class="btn btn--ghost" data-eqp-annuler="1"${ed.occupe ? ' disabled' : ''}>${ed.id && !change ? 'Fermer' : 'Annuler'}</button><button type="button" class="btn btn--primary${ed.occupe ? ' is-busy' : ''}" data-eqp-ok="1"${ed.occupe || !change || !ed.employe || chev ? ' disabled' : ''}>${ed.occupe ? 'Enregistrement…' : ed.id ? 'Enregistrer' : 'Ajouter le service'}</button>${suivant ? `<button type="button" class="btn btn--primary" data-eqp-ok-suivant="${suivant.id}"${ed.occupe || !ed.employe || chev ? ' disabled' : ''}>${change ? (ed.id ? 'Enregistrer' : 'Ajouter') + ' et suivant' : 'Suivant'} : ${esc(suivant.nom.split(' ')[0])} ›</button>` : ''}</div>
+      ${chev ? `<p class="eqp-fo-err" role="alert">${hh(chev[1].de)}–${hh(chev[1].a)} chevauche son service de ${hh(chev[0].de)} à ${hh(chev[0].a)} : adaptez les heures.</p>` : ''}${ed.err ? `<p class="eqp-fo-err" role="alert">${esc(ed.err)}${lienConnecter(ed)}</p>` : ''}
+      <div class="eqp-fo-pied"><span class="eqp-fo-res">${res}</span>${ed.id && !coupe ? `<button type="button" class="btn btn--danger" data-eqp-suppr="1"${ed.occupe ? ' disabled' : ''}>Retirer ${prenom} du shift</button>` : ''}<button type="button" class="btn btn--ghost" data-eqp-annuler="1"${ed.occupe ? ' disabled' : ''}>${!change ? 'Fermer' : 'Annuler'}</button><button type="button" class="btn btn--primary${ed.occupe ? ' is-busy' : ''}" data-eqp-ok="1"${ed.occupe || !change || !ed.employe || chev ? ' disabled' : ''}>${ed.occupe ? 'Enregistrement…' : origs.length || ed.id ? 'Enregistrer' : coupe ? 'Ajouter les ' + Ls.length + ' blocs' : 'Ajouter le service'}</button>${suivant ? `<button type="button" class="btn btn--primary" data-eqp-ok-suivant="${suivant.id}"${ed.occupe || !ed.employe || chev ? ' disabled' : ''}>${change ? (origs.length || ed.id ? 'Enregistrer' : 'Ajouter') + ' et suivant' : 'Suivant'} : ${esc(suivant.nom.split(' ')[0])} ›</button>` : ''}</div>
       ${shift}`;
   }
   /** La fenêtre, au jour, à la semaine et au mois. */
@@ -959,40 +1026,61 @@
     const [P, J] = ctxEdition(ed); if (!P) { return ''; }
     return `<div class="eqp-voile" data-eqp-fermer="1"><div class="eqp-fo card" role="dialog" aria-modal="true" aria-label="Le service" data-eqp-garde="1">${editeur(P, J, ed)}</div></div>`;
   }
-  /** Tirer la ligne dans la fenêtre : une nouvelle ligne sur la piste, un bord pour l'ajuster, la ligne pour la déplacer ;
-   *  au quart d'heure. Pendant le geste, seule la piste bouge ; au lâcher, la fenêtre se recalcule (l'effet). */
+  /** Les lignes de la piste : le trait, ses deux bords, ses heures, sa durée ; entre deux lignes, la coupure ; avec deux
+   *  lignes ou plus, « retirer » sous chacune. Rendu à l'ouverture, et pendant un geste (seule la piste bouge). */
+  function traceLignes(P, lignes, H0, H1) {
+    const L = lignesTri(lignes), X = m => ((Math.min(H1, Math.max(H0, m)) - H0) / (H1 - H0) * 100).toFixed(2) + '%', W = (a, b) => ((Math.min(H1, b) - Math.max(H0, a)) / (H1 - H0) * 100).toFixed(2) + '%';
+    const h = horsEd(P, L), r = h ? ' rouge' : '', n = L.length;
+    return L.map((l, k) => {
+      const i = lignes.indexOf(l), p = k ? L[k - 1] : null, s = L[k + 1] || null, trou = p ? l.de - p.a : 0, qui = n > 1 ? ' du bloc ' + (k + 1) : '';
+      const coup = trou > 0 ? `<span class="eqp-fo-coup" style="left:${X(p.a)};width:${W(p.a, l.de)}" title="Coupure de ${fH(trou / 60)}"></span>${trou >= 120 ? `<span class="eqp-fo-coup-t" style="left:${X((p.a + l.de) / 2)}">coupure ${fH(trou / 60)}</span>` : ''}` : '';
+      return `${coup}<span class="eqp-fo-trait${r}" data-l="${i}" style="left:${X(l.de)};width:${W(l.de, l.a)}"></span>
+      <span class="eqp-fo-poi${r}" style="left:${X(l.de)}" role="slider" tabindex="0" aria-label="Début${qui}" aria-valuetext="${hh(l.de)}" data-eqp-poignee="de" data-l="${i}"></span>
+      <span class="eqp-fo-poi${r}" style="left:${X(l.a)}" role="slider" tabindex="0" aria-label="Fin${qui}" aria-valuetext="${hh(l.a)}" data-eqp-poignee="a" data-l="${i}"></span>
+      <span class="eqp-fo-bul de${r}${p && trou < 60 ? ' dr' : ''}" style="left:${X(l.de)}">${hh(l.de)}</span><span class="eqp-fo-bul a${r}${s && s.de - l.a < 60 ? ' ga' : ''}" style="left:${X(l.a)}">${hh(l.a)}</span>
+      ${n > 1 && l.a - l.de < 105 ? '' : `<span class="eqp-fo-dur${r}" style="left:${X((l.de + l.a) / 2)}">${esc(fH((l.a - l.de) / 60) + (h && n === 1 ? ' · ' + motifDuree(P, h) : ''))}</span>`}${n > 1 ? `<button type="button" class="eqp-fo-ret" style="left:${X((l.de + l.a) / 2)}" data-eqp-ligne-retirer="${i}" aria-label="Retirer le bloc ${hh(l.de)}–${hh(l.a)}">retirer</button>` : ''}`;
+    }).join('');
+  }
+  /** Tirer dans la fenêtre : un bord pour ajuster une ligne, la ligne (ou sa colonne) pour la déplacer, un espace libre
+   *  pour en ajouter une — elle remplace le créneau proposé tant qu'on n'y a pas touché. Une ligne reste entre ses
+   *  voisines. Au quart d'heure. Pendant le geste, seule la piste bouge ; au lâcher, la fenêtre se recalcule (l'effet). */
   function traceDebut(ev) {
-    const ed = st.edit; if (ev.button !== 0 || !ed) { return; }
+    const ed = st.edit; if (ev.button !== 0 || !ed || ed.occupe || ev.target.closest('[data-eqp-ligne-retirer]')) { return; }
     const [P] = ctxEdition(ed); if (!P) { return; }
-    const tr = ev.currentTarget, H0 = +tr.dataset.h0, H1 = +tr.dataset.h1, r = tr.getBoundingClientRect();
+    const tr = ev.currentTarget, H0 = +tr.dataset.h0, H1 = +tr.dataset.h1, r = tr.getBoundingClientRect(), lg = tr.querySelector('[data-eqp-lg]');
     const aMin = x => H0 + (x - r.left) / r.width * (H1 - H0), q15 = m => Math.max(H0, Math.min(H1, Math.round(m / 15) * 15));
-    const poi = ev.target.closest('[data-eqp-poignee]'), surTrait = ev.target.closest('.eqp-fo-trait');
-    const g = poi ? { mode: poi.dataset.eqpPoignee } : surTrait ? { mode: 'deplacer', de0: ed.de, a0: ed.a, x0: aMin(ev.clientX) } : { mode: 'nouveau', x0: q15(aMin(ev.clientX)) };
+    const poi = ev.target.closest('[data-eqp-poignee]'), surTrait = ev.target.closest('.eqp-fo-trait'), x0 = aMin(ev.clientX);
+    let L = ed.lignes.map(l => Object.assign({}, l)), i = poi ? +poi.dataset.l : surTrait ? +surTrait.dataset.l : -1;
+    // Dans la colonne d'une ligne qu'on a déjà tirée (au-dessus ou en dessous du trait) : c'est elle qu'on déplace.
+    if (i < 0) { i = L.findIndex(l => !l.prop && l.de < x0 && x0 < l.a); }
+    let g, l, lo, hi;
+    if (i >= 0) {
+      l = L[i]; [lo, hi] = lignesBornes(L, l, null, H0, H1);
+      g = { mode: poi ? poi.dataset.eqpPoignee : 'deplacer', de0: l.de, a0: l.a };
+    } else {
+      L = L.filter(x => !x.prop);
+      if (L.length >= MAX_LIGNES) { ed.err = MAX_LIGNES_DIT; rendre(); return; }
+      [lo, hi] = lignesBornes(L, null, q15(x0), H0, H1);
+      if (hi - lo < 15) { return; }
+      const q = Math.max(lo, Math.min(hi, q15(x0))); l = { id: 0, de: q, a: q }; L.push(l); g = { mode: 'nouveau', q };
+    }
     ev.preventDefault();
     if (tr.setPointerCapture) { try { tr.setPointerCapture(ev.pointerId); } catch (x) { /* rien */ } }
-    let de = ed.de, a = ed.a, bouge0 = false;
-    const X = m => ((m - H0) / (H1 - H0) * 100).toFixed(2) + '%';
-    const maj = () => {
-      const h = horsDuree(P, de, a), cl = (n, base) => { if (n) { n.className = base + (h ? ' rouge' : ''); } };
-      const t = tr.querySelector('.eqp-fo-trait'), pd = tr.querySelector('[data-eqp-poignee="de"]'), pa = tr.querySelector('[data-eqp-poignee="a"]');
-      const bd = tr.querySelector('.eqp-fo-bul.de'), ba = tr.querySelector('.eqp-fo-bul.a'), du = tr.querySelector('.eqp-fo-dur');
-      if (t) { t.style.left = X(de); t.style.width = ((a - de) / (H1 - H0) * 100).toFixed(2) + '%'; cl(t, 'eqp-fo-trait'); }
-      if (pd) { pd.style.left = X(de); cl(pd, 'eqp-fo-poi'); } if (pa) { pa.style.left = X(a); cl(pa, 'eqp-fo-poi'); }
-      if (bd) { bd.style.left = X(de); bd.textContent = hh(de); cl(bd, 'eqp-fo-bul de'); } if (ba) { ba.style.left = X(a); ba.textContent = hh(a); cl(ba, 'eqp-fo-bul a'); }
-      if (du) { du.style.left = X((de + a) / 2); du.textContent = fH((a - de) / 60) + (h ? ' · ' + motifDuree(P, h) : ''); cl(du, 'eqp-fo-dur'); }
-    };
+    let bouge0 = false;
+    const borne = m => Math.max(lo, Math.min(hi, q15(m)));
     const bouge = e2 => {
       const m = aMin(e2.clientX); bouge0 = true;
-      if (g.mode === 'de') { de = Math.min(a - 15, q15(m)); }
-      else if (g.mode === 'a') { a = Math.max(de + 15, q15(m)); }
-      else if (g.mode === 'deplacer') { const d = Math.round((m - g.x0) / 15) * 15; de = g.de0 + d; a = g.a0 + d; if (de < H0) { a += H0 - de; de = H0; } if (a > H1) { de -= a - H1; a = H1; } }
-      else { const x = q15(m); de = Math.min(g.x0, x); a = Math.max(g.x0, x); if (a === de) { a = Math.min(H1, de + 15); } }
-      maj();
+      if (g.mode === 'de') { l.de = Math.max(lo, Math.min(l.a - 15, q15(m))); }
+      else if (g.mode === 'a') { l.a = Math.min(hi, Math.max(l.de + 15, q15(m))); }
+      else if (g.mode === 'deplacer') { const w = g.a0 - g.de0; l.de = Math.max(lo, Math.min(hi - w, g.de0 + Math.round((m - x0) / 15) * 15)); l.a = l.de + w; }
+      else { const x = borne(m); l.de = Math.min(g.q, x); l.a = Math.max(g.q, x); }
+      if (lg && l.a > l.de) { lg.innerHTML = traceLignes(P, L, H0, H1); }
     };
     const fin = () => {
       document.removeEventListener('pointermove', bouge); document.removeEventListener('pointerup', fin);
-      if (!bouge0 || a - de < 15) { rendre(); return; }   // un simple clic ne change rien
-      ed.de = de; ed.a = a; ed.toucheHeures = true; rendre();
+      // Un simple clic ne change rien ; sur une ligne, il la choisit (« Sur ce shift » parle d'elle).
+      if (!bouge0 || l.a - l.de < 15) { if (i >= 0) { ed.act = i; } rendre(); return; }
+      delete l.prop; ed.lignes = lignesTri(L); ed.act = ed.lignes.indexOf(l); ed.toucheHeures = true; ed.err = null; rendre();
     };
     document.addEventListener('pointermove', bouge); document.addEventListener('pointerup', fin);
   }
@@ -1002,7 +1090,22 @@
     if (st.vue === 'jour') { st.PJ = null; lirePlanning('jour'); }
     if (st.vue === 'mois') { st.PM = null; lirePlanning('mois'); } else { st.PM = null; }
     st.PS = null; lirePlanning('semaine');
-    flash('ok', msg);
+    if (msg) { flash('ok', msg); }
+  }
+  /** Les écritures d'une fenêtre à plusieurs lignes, l'une après l'autre (la route d'un service, inchangée). Un refus :
+   *  la suite ne part pas ; si une écriture est déjà passée, le planning est relu et la fenêtre rouverte, avec ce qui est
+   *  enregistré et ce qui ne l'est pas. Une issue incertaine n'est jamais renvoyée. */
+  function ecrireShifts(ops, msg, suite) {
+    const ed = st.edit; if (!ed || ed.occupe || !ops.length) { return; }
+    ed.occupe = true; ed.err = null; rendre();
+    let fait = 0;
+    const suivante = () => fait < ops.length ? envoyerMagasin(ops[fait].m, '/dashboard/equipe/service', ops[fait].corps).then(() => { fait++; return suivante(); }) : null;
+    Promise.resolve().then(suivante).then(() => apresEcriture(msg, suite || null))
+      .catch(e => {
+        if (!fait) { ed.occupe = false; ed.err = echec(ed, e, 'Rien n’est enregistré : '); rendre(); return; }
+        const o = ops[fait], txt = echec(ed, e, `${fait} écriture${fait > 1 ? 's' : ''} sur ${ops.length} enregistrée${fait > 1 ? 's' : ''} ; pas ${o.m === 'DELETE' ? 'le retrait de ' : ''}${o.lib} : `);
+        apresEcriture(null, { mode: 'modal', employe: ed.employe, date: ed.date, suivre: true, err: txt });
+      });
   }
   function ecrireShift(methode, corps, msg, rester, suite) {
     const ed = st.edit; if (!ed || ed.occupe) { return; }
@@ -2313,9 +2416,12 @@
       const d = P.jours.some(J => J.date === AUJ) ? AUJ : P.jours[0].date;
       ouvrirEdition({ mode: st.vue === 'jour' ? 'modal' : 'modal', id: 0, employe: null, date: d });
     });
-    on('[data-eqp-ed-emp]', 'change', e => { const ed = st.edit; ed.employe = +e.target.value || null; if (ed.employe && !ed.toucheHeures) { [ed.de, ed.a] = defautCreneau(ed.employe, ed.date); } rendre(); });
-    on('[data-eqp-ed-date]', 'change', e => { st.edit.date = e.target.value; rendre(); });
-    on('[data-eqp-cren]', 'click', e => { const M = st.M.matrice, c = M.creneaux[e.currentTarget.dataset.eqpCren]; st.edit.de = mn(c.de); st.edit.a = mn(c.a); st.edit.toucheHeures = true; rendre(); });
+    on('[data-eqp-ed-emp]', 'change', e => edRecharger(st.edit, { employe: +e.target.value || null }));
+    on('[data-eqp-ed-date]', 'change', e => edRecharger(st.edit, { date: e.target.value }));
+    on('[data-eqp-cren]', 'click', e => { const ed = st.edit, M = st.M.matrice, c = M.creneaux[e.currentTarget.dataset.eqpCren], l = ed.lignes[ed.act]; if (!l) { return; } l.de = mn(c.de); l.a = mn(c.a); delete l.prop; ed.lignes = lignesTri(ed.lignes); ed.act = ed.lignes.indexOf(l); ed.toucheHeures = true; rendre(); });
+    // « retirer » sous une ligne (deux lignes ou plus) : un service au planning est supprimé à l'enregistrement.
+    on('[data-eqp-ligne-retirer]', 'click', e => { const ed = st.edit, l = ed && ed.lignes[+e.currentTarget.dataset.eqpLigneRetirer]; if (!l || ed.occupe || ed.lignes.length < 2) { return; }
+      const cur = ed.lignes[ed.act]; if (l.id) { ed.retires.push(l.id); } ed.lignes = ed.lignes.filter(x => x !== l); ed.act = Math.max(0, ed.lignes.indexOf(cur)); ed.toucheHeures = true; ed.err = null; rendre(); });
     on('[data-eqp-ouvrir-svc]', 'click', e => { const ed = st.edit; ouvrirEdition({ mode: ed.mode, id: +e.currentTarget.dataset.eqpOuvrirSvc, date: ed.date }); });
     on('[data-eqp-retirer]', 'click', e => { const b = e.currentTarget, ed = st.edit; confirmer('Retirer ' + b.dataset.nom + ' de ce shift ?', 'Son service de ce jour est supprimé du planning.', 'Retirer du shift', true).then(ok => { if (ok && st.edit === ed && ed) { ecrireShift('DELETE', { id: +b.dataset.eqpRetirer, date: ed.date }, b.dataset.nom.split(' ')[0] + ' est retiré(e) du shift.', true); } }); });
     on('[data-eqp-ajout-sel]', 'change', e => { st.edit.ajout = +e.target.value || null; rendre(); });
@@ -2351,14 +2457,14 @@
       const L = g ? g[1].filter(x => x.actif !== false) : [];
       if (g && L.length && !L.some(x => x.id === ed.employe)) { allerPersonne(L[0].id); } else { rendre(); }
     });
-    on('[data-eqp-suppr]', 'click', () => { const ed = st.edit; confirmer('Retirer cette personne du shift ?', 'Son service de ce jour est supprimé du planning.', 'Retirer du shift', true).then(ok => { if (ok && st.edit === ed) { enregistrerService(true); } }); });
+    on('[data-eqp-suppr]', 'click', () => { const ed = st.edit; confirmer('Retirer cette personne du shift ?', ed.retires.length ? 'Ses services de ce jour sont supprimés du planning.' : 'Son service de ce jour est supprimé du planning.', 'Retirer du shift', true).then(ok => { if (ok && st.edit === ed) { enregistrerService(true); } }); });
     on('[data-eqp-trace]', 'pointerdown', traceDebut);
     on('[data-eqp-poignee]', 'keydown', e => {
-      const k = e.key, ed = st.edit, b = e.currentTarget.dataset.eqpPoignee, pas = e.shiftKey ? 60 : 15;
-      if (!ed || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)) { return; }
-      e.preventDefault(); const s2 = k === 'ArrowLeft' || k === 'ArrowDown' ? -pas : pas;
-      if (b === 'de') { ed.de = Math.max(0, Math.min(ed.a - 15, ed.de + s2)); } else { ed.a = Math.min(24 * 60, Math.max(ed.de + 15, ed.a + s2)); }
-      ed.toucheHeures = true; rendre(); const n = st.el.querySelector(`[data-eqp-poignee="${b}"]`); if (n) { n.focus(); }
+      const k = e.key, ed = st.edit, b = e.currentTarget.dataset.eqpPoignee, i = +e.currentTarget.dataset.l, l = ed && ed.lignes[i], pas = e.shiftKey ? 60 : 15;
+      if (!l || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)) { return; }
+      e.preventDefault(); const s2 = k === 'ArrowLeft' || k === 'ArrowDown' ? -pas : pas, [lo, hi] = lignesBornes(ed.lignes, l, null, 0, 24 * 60);
+      if (b === 'de') { l.de = Math.max(lo, Math.min(l.a - 15, l.de + s2)); } else { l.a = Math.min(hi, Math.max(l.de + 15, l.a + s2)); }
+      delete l.prop; ed.act = i; ed.toucheHeures = true; rendre(); const n = st.el.querySelector(`[data-eqp-poignee="${b}"][data-l="${i}"]`); if (n) { n.focus(); }
     });
     on('[data-eqp-garde]', 'pointerdown', e => e.stopPropagation());
     on('[data-eqp-tl]', 'pointerdown', glisserDebut);
@@ -2412,8 +2518,7 @@
       // Un simple clic sur une ligne vide propose le créneau de sa lettre s'il contient l'heure cliquée, sinon quatre
       // heures ; un clic sur une barre l'ouvre telle quelle.
       if (g.mode === 'nouveau' && a - de < 30) { const c = defautCreneau(g.employe, J.date); if (c[0] <= g.x0 && g.x0 < c[1]) { [de, a] = c; } else { de = q15(g.x0); a = Math.min(H1, de + 240); } }
-      st.edit = { mode: 'modal', id: g.id, employe: g.employe, date: J.date, de, a, err: null, occupe: false, ajout: null };
-      rendre();
+      ouvrirEdition({ mode: 'modal', id: g.id, employe: g.employe, date: J.date, de, a });
     };
     document.addEventListener('pointermove', bouge); document.addEventListener('pointerup', fin);
   }

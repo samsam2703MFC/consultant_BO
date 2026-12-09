@@ -4801,6 +4801,8 @@ function ep_pwa_task_detail(): array
         'rayon' => null,
         // Les photos d'EXEMPLE du rayon, jugées parfaites par le consultant (src/ia_assistant.php), ce magasin d'abord.
         'exemples' => [],
+        // Les photos GUIDES de la tâche, avec leurs textes (src/ia_guides.php) : ce que la photo doit montrer.
+        'guides' => [],
         // Repères posés sur la photo. Lus AVANT l'API : ils sont locaux, ils
         // doivent revenir même si le panel ne répond pas.
         'reperes' => annotationLire($shopId, $taskId, $date),
@@ -4868,6 +4870,9 @@ function ep_pwa_task_detail(): array
                 'shopId' => (string) $ex['shop_id'], 'memeMagasin' => (int) $ex['shop_id'] === $shopId, 'par' => $ex['par']];
         }
     }
+    // Les photos guides du sujet de la tâche (src/ia_guides.php, 09/12/2026) : ce que la photo doit montrer, posé par le
+    // consultant ; le volet du siège les montre (pas le dashboard des magasins, qui lit la même route).
+    if ($out['tache'] !== null && function_exists('iaGuidesDetail')) { $out['guides'] = iaGuidesDetail((string) $out['tache']); }
     $out['api']['erreur'] = PanelApi::$lastError;
     return $out;
 }
@@ -8163,6 +8168,13 @@ function ep_ia_note(): array
         }
     }
     $out['references'] = count($regles['refs']);
+    // Les photos guides du sujet (src/ia_guides.php, 09/12/2026) : leurs textes après la consigne, leurs photos après les
+    // autres références, même quand le produit a une fiche technique.
+    $guides = function_exists('iaGuidesRegles') && function_exists('iaTypeTache') && !empty($d['tache'])
+        ? iaGuidesRegles((string) iaTypeTache((string) $d['tache'])['cle']) : ['textes' => '', 'refs' => []];
+    if ($guides['textes'] !== '') { $regles['criteres'] = trim($regles['criteres'] . "\n" . $guides['textes']); }
+    $regles['guides'] = $guides['refs'];
+    $out['references'] += count($guides['refs']);
     // Les corrections du consultant sur ce rayon (src/ia_assistant.php) : l'IA s'aligne sur ses décisions.
     $regles['exemples'] = function_exists('iaLeconsPour') ? iaLeconsPour($rv['cle'] ?? null, (string) ($d['tache'] ?? '')) : [];
     $out['tache'] = $d['tache'] ?? null;

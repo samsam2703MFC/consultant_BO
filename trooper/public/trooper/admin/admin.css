@@ -365,3 +365,45 @@ td.cellule-on { background: rgba(141,29,44,.10); font-weight: 600; }
 .savoir-tab th small { display: block; font-weight: 400; color: var(--gris, #6b6b6b); }
 .savoir-tab tr.debut td { border-top: 2px solid var(--trait, #ddd); }
 .savoir-tab td { vertical-align: top; }
+
+/* « En direct » (09/12/2026) : les prompts en cours, où ils en sont, et les boutiques en live. Pas de pastille : l'état se dit
+   par la couleur du texte, un point de 8 px, des rectangles aux coins arrondis. */
+@keyframes ed-bat { 50% { opacity: .25; } }
+.ed-tete { display: flex; align-items: baseline; gap: 12px; }
+.ed-tete .maj { margin-left: auto; font-size: 12px; color: var(--doux); }
+.ed-tete .maj i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; animation: ed-bat 1.6s infinite; }
+.ed-n { font-weight: 500; }
+.ed-q { display: grid; grid-template-columns: 44px 1fr 170px; gap: 14px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--trait); }
+.ed-q:last-of-type { border-bottom: 0; }
+.ed-q.fini { opacity: .6; }
+.ed-q img { width: 44px; height: 42px; object-fit: cover; object-position: center 25%; border-radius: 10px; background: #faf7f2; }
+.ed-q .t { font-weight: 600; }
+.ed-q .t small { font-weight: 500; color: var(--doux); margin-left: 6px; }
+.ed-q .chrono { text-align: right; font: 600 20px/1 'Gotham', sans-serif; }
+.ed-q .chrono small { display: block; font: 500 11.5px/1.6 'Gotham', sans-serif; color: var(--doux); }
+.ed-etapes { display: flex; gap: 4px; margin: 8px 0 6px; }
+.ed-etapes span { flex: 1; border: 1px solid var(--trait); border-radius: 6px; padding: 4px 6px; font-size: 11.5px; color: #b8b2a8; text-align: center; background: #fff; white-space: nowrap; }
+.ed-etapes span.fait { color: var(--texte); background: #faf7f2; }
+.ed-etapes span.ici { color: var(--rubis); border-color: var(--rubis); font-weight: 600; }
+.ed-etapes span.ici::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--rubis); margin-right: 5px; animation: ed-bat 1.2s infinite; }
+.ed-maintenant { font-size: 13px; }
+.ed-maintenant.ok { color: var(--ok); } .ed-maintenant.ko, .ed-btq .ko, .ed-fil .ko { color: var(--alerte); }
+.ed-maintenant small { color: var(--doux); }
+.ed-maintenant code, .ed-fil code { font-size: 12px; color: var(--doux); }
+.ed-fil { font-size: 12px; color: var(--doux); margin-top: 3px; }
+.ed-mission { display: grid; grid-template-columns: 1fr 220px 60px; gap: 12px; align-items: center; padding: 6px 0 4px 58px; font-size: 13px; }
+.ed-mission small { color: var(--doux); }
+.ed-mission .barre-p { height: 6px; border-radius: 3px; background: #efe9e1; overflow: hidden; }
+.ed-mission .barre-p div { height: 100%; background: var(--rubis); }
+.ed-mission .pc { text-align: right; color: var(--doux); }
+.ed-btq th { white-space: nowrap; }
+.ed-btq td.nw { white-space: nowrap; }
+.ed-btq td.d, .ed-btq th.d { text-align: right; white-space: nowrap; }
+.ed-btq .pt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d4cdc3; margin-right: 8px; vertical-align: 1px; }
+.ed-btq .pt.live { background: var(--ok); animation: ed-bat 1.2s infinite; }
+.ed-btq td.live-t { color: var(--ok); font-weight: 600; }
+.ed-btq td.repos-t { color: var(--doux); }
+.ed-mini { display: flex; gap: 3px; margin-bottom: 2px; }
+.ed-mini span { width: 14px; height: 6px; border-radius: 2px; background: #e9e3da; }
+.ed-mini span.fait { background: #8a837a; } .ed-mini span.ici { background: var(--rubis); }
+@media (max-width: 760px) { .ed-q { grid-template-columns: 36px 1fr; } .ed-q .chrono { grid-column: 2; text-align: left; } .ed-etapes { flex-wrap: wrap; } .ed-mission { padding-left: 0; grid-template-columns: 1fr 80px 44px; } }

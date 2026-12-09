@@ -1,0 +1,109 @@
+# Diagnostic des descriptions des produits — LECTURE SEULE.
+#
+# Question du client : « les champs information_1 et information_2 des produits sont-ils remplis
+# dans TFBuddy ? » Le swagger décrit les champs, il ne dit pas s'ils sont remplis : il faut lire
+# les vraies données. Ce workflow envoie `api/bin/diag-descriptions.php` (de la branche choisie)
+# par SSH sur l'entrée standard et l'exécute depuis le dossier déployé : il charge l'API comme elle
+# tourne en production (configuration du déploiement, erp_cles, compte TFBuddy) et fait la même
+# lecture que le catalogue du webshop, en FR et en NL, plus les alias NL des produits. Il n'écrit
+# rien (ni base, ni cache, ni ERP). Le résultat part dans le résumé du job et en annotation.
+name: Marketing — diagnostic des descriptions produits
+
+on:
+  workflow_dispatch:
+    inputs:
+      boutique:
+        description: "Identifiant de caisse ERP d'une seule boutique (vide = toutes)"
+        required: false
+        default: ''
+      exemples:
+        description: 'Exemples par champ (1 à 10)'
+        required: false
+        default: '5'
+
+# L'application Marketing vit dans marketing/app/ (09/12/2026) : chaque commande en part.
+defaults:
+  run:
+    working-directory: marketing/app
+
+jobs:
+  diag:
+    name: Lire les descriptions dans TFBuddy
+    runs-on: ubuntu-latest
+
+    env:
+      # À défaut des secrets du Marketing : le serveur et le compte du cockpit (dépôt commun depuis le 09/12/2026).
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PASSWORD: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+      SSH_KEY: ${{ secrets.SSH_KEY || secrets.DEPLOY_SSH_KEY }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || vars.DEPLOY_PATH || '/var/www/html/marketing' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Préparer l'accès SSH
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          install -m 700 -d ~/.ssh
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          HOST_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+
+          if [ -n "$SSH_KEY" ]; then
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+            chmod 600 ~/.ssh/id_deploy
+            if ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy $HOST_OPTS -o BatchMode=yes \
+                 -o ConnectTimeout=15 "$SSH_USER@$SSH_HOST" 'echo OK' 2>/dev/null | grep -q OK; then
+              echo "SSH_OPTS=-p $SSH_PORT -i $HOME/.ssh/id_deploy $HOST_OPTS" >> "$GITHUB_ENV"
+              echo "SSH_CMD=ssh" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          fi
+
+          if [ -z "$SSH_PASSWORD" ]; then
+            echo "::error title=Diagnostic impossible::Ni clé exploitable ni SSH_PASSWORD."
+            exit 1
+          fi
+          echo "SSH_OPTS=-p $SSH_PORT $HOST_OPTS" >> "$GITHUB_ENV"
+          echo "SSH_CMD=sshpass -e ssh" >> "$GITHUB_ENV"
+
+      - name: Lire les descriptions (lecture seule)
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+          BOUTIQUE: ${{ inputs.boutique }}
+          EXEMPLES: ${{ inputs.exemples }}
+        run: |
+          # Entrées réduites à des chiffres : elles traversent deux shells.
+          ARGS=''
+          b=$(printf '%s' "$BOUTIQUE" | tr -cd '0-9')
+          e=$(printf '%s' "$EXEMPLES" | tr -cd '0-9')
+          [ -n "$b" ] && ARGS="$ARGS --shop=$b"
+          [ -n "$e" ] && ARGS="$ARGS --exemples=$e"
+
+          # Le script lit la configuration écrite par le déploiement (api/.env-path → .env, erp_cles) :
+          # aucun identifiant ne passe par ce fichier ni par les journaux. Il n'en affiche aucun.
+          set +e
+          rapport=$($SSH_CMD $SSH_OPTS -o BatchMode=yes -o ConnectTimeout=20 "$SSH_USER@$SSH_HOST" "
+            cd '$DEPLOY_DIR' 2>/dev/null || { echo 'ÉCHEC : $DEPLOY_DIR inaccessible'; exit 90; }
+            [ -f api/src/autoload.php ] || { echo 'ÉCHEC : api/src/autoload.php absent du déploiement'; exit 91; }
+            P=''; for c in php php8.3 php8.2 php8.1 php8.0; do command -v \$c >/dev/null 2>&1 || continue; \$c -m 2>/dev/null | grep -qi pdo_mysql && { P=\$c; break; }; done
+            [ -n \"\$P\" ] || { echo 'ÉCHEC : aucun PHP avec pdo_mysql'; exit 92; }
+            MAR_API_DIR='$DEPLOY_DIR/api' timeout 600 \$P -- $ARGS
+          " < api/bin/diag-descriptions.php 2>&1)
+          rc=$?
+          set -e
+
+          printf '%s\n' "$rapport"
+          {
+            echo "## Descriptions des produits (code $rc)"
+            echo '```'
+            printf '%s\n' "$rapport"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # En annotation aussi : la seule sortie lisible par l'API depuis l'environnement de développement.
+          resume=$(printf '%s' "$rapport" | head -c 8000 | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+          echo "::notice title=Descriptions produits::$resume"
+          [ $rc -eq 0 ] || exit $rc

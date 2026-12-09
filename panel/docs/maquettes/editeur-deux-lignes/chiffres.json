@@ -1,0 +1,46 @@
+{
+ "avant": {
+  "effs": [
+   {
+    "b": "rien ne change",
+    "em": ""
+   },
+   {
+    "b": "<span class=\"eqp-m eqp-m-rouge\" title=\"au-dessus de 20 %\">20,9&nbsp;%</span> → <span class=\"eqp-m eqp-m-noir\" title=\"au-dessus de 22 %\">23,6&nbsp;%</span>",
+    "em": "+60 € · cible 17 %"
+   },
+   {
+    "b": "<span class=\"eqp-m eqp-m-orange\" title=\"au-dessus de la cible (17 %)\">17,3&nbsp;%</span> → <span class=\"eqp-m eqp-m-orange\" title=\"au-dessus de la cible (17 %)\">17,7&nbsp;%</span>",
+    "em": "+4 h au planning"
+   },
+   {
+    "b": "27&nbsp;h → 31&nbsp;h",
+    "em": "5 jours, repos lundi, mercredi"
+   }
+  ],
+  "prix": "+60 €",
+  "jour": "<span>vendredi <span class=\"eqp-m eqp-m-noir\" title=\"au-dessus de 22 %\">23,6&nbsp;%</span> · la ligne ci-dessous</span>"
+ },
+ "arrivee": {
+  "effs": [
+   {
+    "b": "rien ne change",
+    "em": ""
+   },
+   {
+    "b": "<span class=\"eqp-m eqp-m-noir\" title=\"au-dessus de 22 %\">23,6&nbsp;%</span> → <span class=\"eqp-m eqp-m-noir\" title=\"au-dessus de 22 %\">26,0&nbsp;%</span>",
+    "em": "+52 € · cible 17 %"
+   },
+   {
+    "b": "<span class=\"eqp-m eqp-m-orange\" title=\"au-dessus de la cible (17 %)\">17,7&nbsp;%</span> → <span class=\"eqp-m eqp-m-orange\" title=\"au-dessus de la cible (17 %)\">18,1&nbsp;%</span>",
+    "em": "+3,5 h au planning"
+   },
+   {
+    "b": "31&nbsp;h → 34,5&nbsp;h",
+    "em": "5 jours, repos lundi, mercredi"
+   }
+  ],
+  "prix": "+52 €",
+  "jour": "<span class=\"ko\">moins de 4&nbsp;h</span><span>vendredi <span class=\"eqp-m eqp-m-noir\" title=\"au-dessus de 22 %\">26,0&nbsp;%</span> · la ligne ci-dessous</span>"
+ }
+}

@@ -87,7 +87,8 @@ const CM_CHAMPS_CONDITIONS = ['minDelay', 'depositPct', 'holidayDeadlines', 'pic
  * avec ou sans la description du webshop sous chaque produit (`descriptions`, booléen, Marketing v1.32, 04/12/2026). */
 const CM_CHAMPS_BON = ['title', 'langs', 'products', 'descriptions'];
 /** L'attente des produits du bon (…/bon/produits) : le Marketing les lit dans TF Buddy en 22 à 25 s ; les autres appels
- *  gardent 25 s (05/12/2026, audit complet, part 8, B4). */
+ *  gardent 25 s (05/12/2026, audit complet, part 8, B4). L'aperçu du bon (…/bon/apercu) fait la même lecture directe :
+ *  il attend autant (09/12/2026 : à 25 s il tombait au bord du délai). */
 const CM_DELAI_PRODUITS_BON = 45;
 /** Gamme par gamme (Marketing v1.23, 27/11/2026) : `gammeBlocks`, `gammesOk`, `presentations` passent aussi (le
  * Marketing les valide ; le dashboard ne les envoie pas encore, il les garde en ne les envoyant pas). */
@@ -138,7 +139,7 @@ function cmBoutique(): array
 /**
  * Un appel au Marketing : [code HTTP, corps décodé ou null, texte brut]. Code 0 : injoignable. Même serveur : si
  * l'adresse publique ne répond pas (NAT en épingle), un second essai résout le nom en local (comme erpLireRecrutement).
- * `$delai` : l'attente de la réponse, en secondes (25 ; 45 pour les produits du bon, B4 du 05/12/2026).
+ * `$delai` : l'attente de la réponse, en secondes (25 ; 45 pour les produits du bon, B4 du 05/12/2026, et son aperçu).
  * Le second essai ne part que si le premier n'a rien envoyé (pas de connexion), ou pour une lecture : une écriture
  * envoyée et restée sans réponse n'est jamais renvoyée. 4e valeur : la requête est-elle partie (05/12/2026, audit
  * complet, part 8).
@@ -195,6 +196,34 @@ function cmCorps(array $champs): array
     return array_intersect_key($b, array_flip($champs));
 }
 
+/**
+ * L'appel enregistre-t-il quelque chose au Marketing ? Tout sauf un GET — et sauf l'aperçu du bon
+ * (`POST …/order-form/previews`), composé sans rien garder.
+ */
+function cmEcrit(string $method, string $cible): bool
+{
+    return $method !== 'GET' && $cible !== '/order-form/previews';
+}
+
+/**
+ * Le Marketing n'a rien répondu (code 0) : [code d'erreur, message]. Une écriture PARTIE a pu se faire (« issue
+ * incertaine », jamais renvoyée). L'aperçu du bon, parti et resté sans réponse, n'a rien enregistré : « n'a pas répondu à
+ * temps », l'écran propose « Réessayer » (09/12/2026, Sam, maquette `docs/maquettes/bon-apercu-sans-reponse` : il lisait
+ * « l'enregistrement a pu se faire » sous un aperçu). Le reste (une lecture, ou rien n'est parti) : « ne répond pas ».
+ *
+ * @return array{0:string, 1:string}
+ */
+function cmSansReponse(string $method, string $cible, bool $parti): array
+{
+    if ($parti && cmEcrit($method, $cible)) {
+        return ['ISSUE_INCERTAINE', 'Le Marketing n’a pas répondu : l’enregistrement a pu se faire. Relisez la page avant de recommencer.'];
+    }
+    if ($parti && $method !== 'GET') {
+        return ['DEPENDENCY_UNAVAILABLE', 'Le Marketing n’a pas répondu à temps.'];
+    }
+    return ['DEPENDENCY_UNAVAILABLE', 'Le Marketing ne répond pas. Réessayez dans un instant ; si cela dure, prévenez le siège.'];
+}
+
 /** Les routes /dashboard/catalogues* : la réponse (tableau), ou null si la route n'est pas la sienne. */
 function cmRoute(string $method, string $path): ?array
 {
@@ -232,6 +261,7 @@ function cmRoute(string $method, string $path): ?array
     } elseif ($suite === '/bon/apercu' && $method === 'POST') {
         // L'aperçu du brouillon (Marketing v1.27) : composé sans rien enregistrer, lu dans TF Buddy à chaque appel (v1.28).
         $cible = '/order-form/previews';
+        $delai = CM_DELAI_PRODUITS_BON;
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
         $corps = cmCorps(array_merge(CM_CHAMPS_BON, ['conditions']));
         if (isset($corps['conditions']) && is_array($corps['conditions'])) {
@@ -310,14 +340,13 @@ function cmRoute(string $method, string $path): ?array
 
     $url = $base . '/v1/integration/marketing/shops/' . $shop . $cible . ($requete ? '?' . http_build_query($requete) : '');
     [$code, $j, $brut, $parti] = cmAppel($url, $method, $corps, $jeton, $delai);
-    if ($code === 0 && $method !== 'GET' && $parti) {
-        // Une écriture partie et restée sans réponse : elle a pu être faite. Jamais renvoyée, et l'écran le dit.
-        error_log('catalogues magasin : écriture sans réponse du Marketing (' . $method . ' ' . $cible . ')');
-        return cmErreur(502, 'ISSUE_INCERTAINE', 'Le Marketing n’a pas répondu : l’enregistrement a pu se faire. Relisez la page avant de recommencer.');
-    }
     if ($code === 0) {
-        error_log('catalogues magasin : Marketing injoignable (' . $method . ' ' . $cible . ')');
-        return cmErreur(502, 'DEPENDENCY_UNAVAILABLE', 'Le Marketing ne répond pas. Réessayez dans un instant ; si cela dure, prévenez le siège.');
+        // Une écriture partie et restée sans réponse a pu être faite : jamais renvoyée, et l'écran le dit. L'aperçu du
+        // bon n'enregistre rien : resté sans réponse, il le dit comme une lecture (cmSansReponse).
+        [$quoi, $msg] = cmSansReponse($method, $cible, $parti);
+        error_log('catalogues magasin : ' . ($quoi === 'ISSUE_INCERTAINE' ? 'écriture sans réponse du Marketing' : ($parti ? 'Marketing sans réponse dans le délai' : 'Marketing injoignable'))
+            . ' (' . $method . ' ' . $cible . ')');
+        return cmErreur(502, $quoi, $msg);
     }
     if ($code === 204) { http_response_code(200); return ['success' => true, 'data' => null, 'meta' => []]; }
     if (!is_array($j) || !array_key_exists('success', $j)) {
