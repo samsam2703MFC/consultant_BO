@@ -217,6 +217,7 @@ require __DIR__ . '/../../../panel/src/boutique_produits.php';         // Boutiq
 require __DIR__ . '/../../../panel/src/campagnes_tfb.php';             // Mon marketing · Campagnes locales, Mon catalogue · Supports marketing, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/assistance_tfb.php';            // Se former et aide › Assistance : demandes, consultants, réunions, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/assistant_bureau.php';          // L'Assistant IA : une question sans réponse part au bureau (05/12/2026)
+require __DIR__ . '/../../../panel/src/assistant_voix.php';            // L'Assistant IA : la voix de l'agent et l'écoute, relayées à Troop (09/12/2026)
 require __DIR__ . '/../../../panel/src/redevances_tfb.php';            // Trésorerie › Redevances : les factures de redevances du franchiseur, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/reglages_tfb.php';              // La roue › Réglages TF Buddy : appareils, étiquettes, vente, modèles, profil, abonnement (03/12/2026)
 require __DIR__ . '/../../../panel/src/barre_tfb.php';                 // La barre du haut : Rechercher et Notifications, dans TF Buddy (03/12/2026, module 14 du transfert)
@@ -1020,6 +1021,7 @@ function route(string $method, string $path): mixed
             $path === '/prospection/offres'            => ep_prospection_offres(),
             // Le suivi des offres par le Spécialiste vente, magasin par magasin, au siège (04/12/2026 ; lu par Troop)
             $path === '/reseau/offres-suivi'           => oaReseau(),
+            $path === '/reseau/rappels-paiement'       => rpReseau(),
             preg_match('#^/prospection/(\d{1,10})$#', $path, $m) === 1 => ep_prospection($m[1]),
             $path === '/visites/app'                   => ep_visites_app(),
             $path === '/visites/synthese'              => ep_visites_synthese(),
@@ -1341,6 +1343,8 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/fidelite/profils') { return wr_fidelite_profils_post(); }
     if ($method === 'POST' && $path === '/assistant/magasin') { return wr_assistant_magasin(); }
     if ($method === 'POST' && $path === '/assistant/magasin/transmettre') { return wr_assistant_transmettre(); }
+    if ($method === 'POST' && $path === '/assistant/magasin/voix') { return wr_assistant_voix(); }
+    if ($method === 'POST' && $path === '/assistant/magasin/ecoute') { return wr_assistant_ecoute(); }
     if ($method === 'POST' && $path === '/assistant/coachs') { return wr_assistant_coachs(); }
     if ($method === 'POST' && $path === '/marketing/newsletter/campagnes') { return wr_newsletter_campagne_post(); }
     if ($method === 'DELETE' && preg_match('#^/marketing/newsletter/campagnes/(\d+)$#', $path, $m)) { return wr_newsletter_campagne_delete((int) $m[1]); }

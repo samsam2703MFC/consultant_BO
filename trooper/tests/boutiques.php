@@ -134,6 +134,39 @@ $wav = 'RIFF' . str_repeat("\0", 3000);
 [$c, $t] = btq(['op' => 'ecoute', 'client' => 'atelier-by', 'boutique' => $corbais, 'audio' => base64_encode($wav), 'type' => 'audio/webm']);
 ok('la dictée du gérant (Scribe)', $c === 200 && ($t['texte'] ?? '') !== '', json_encode($t, JSON_UNESCAPED_UNICODE));
 
+echo "La voix et l'écoute comptées au budget (09/12/2026)\n";
+// Un client à part : son budget peut s'épuiser sans toucher aux tests qui suivent.
+$cv = 'test-voix'; $bv = ['id' => '7', 'nom' => 'Wavre', 'ville' => 'Wavre'];
+$reelV = fn() => tr_btq_depense($cv, '7', date('Y-m-01 00:00:00'));
+$phrase = str_repeat('Ta vitrine est belle. ', 5);   // 110 caractères
+tr_btq_phrase_garder($cv, '7', $phrase, 3);
+$avant = $reelV();
+[$c, $v] = btq(['op' => 'voix', 'client' => $cv, 'boutique' => $bv]);
+ok('la voix d’une boutique compte : caractères ÷ 1 000 × 0,30 € réels', $c === 200 && abs($reelV() - $avant - round(mb_strlen(trim($phrase)) / 1000 * 0.30, 4)) < 0.0002,
+    json_encode([$c, $reelV() - $avant]));
+$avant = $reelV();
+[$c, $t] = btq(['op' => 'ecoute', 'client' => $cv, 'boutique' => $bv, 'audio' => base64_encode($wav), 'type' => 'audio/webm']);
+ok('l’écoute compte : 6 s de Scribe = 0,1 min × 0,01 € réels', $c === 200 && abs($reelV() - $avant - 0.001) < 0.0002, json_encode([$c, $reelV() - $avant, $t]));
+$nEl = count(file("$tmp/el.jsonl"));
+[$c, $v] = btq(['op' => 'voix_agent', 'client' => $cv, 'boutique' => $bv, 'texte' => 'Votre panier baisse.', 'humeur' => 5]);
+$el = array_map(fn($l) => json_decode($l, true), file("$tmp/el.jsonl", FILE_IGNORE_NEW_LINES));
+ok('voix_agent dit le texte du dashboard, et crie à l’humeur 5', $c === 200 && ($v['audio'] ?? '') !== '' && (end($el)['corps']['text'] ?? '') === 'Votre panier baisse.'
+    && (end($el)['corps']['voice_settings'] ?? null) == (TR_EL_MODES['crie'] + ['use_speaker_boost' => true]) && isset($v['budget']['depense']), json_encode([$c, end($el)]));
+[$c] = btq(['op' => 'voix_agent', 'client' => $cv, 'boutique' => $bv, 'texte' => '  ']);
+ok('voix_agent sans texte : 422', $c === 422);
+[$c, $b] = btq(['op' => 'budget', 'client' => $cv, 'boutique' => $bv, 'detail' => true]);
+$d = $b['budget']['detail'] ?? [];
+ok('le détail dit la voix à part, montrée (× 5), et la somme reste la dépense', ($d['voix'] ?? 0) > 0
+    && abs(($d['questions'] ?? 0) + ($d['textes'] ?? 0) + ($d['pub'] ?? 0) + ($d['voix'] ?? 0) - ($b['budget']['depense'] ?? -1)) < 0.03, json_encode($b));
+tr_reglage_ecrire("boutique.budget_mois.$cv", '0.01');
+$nEl = count(file("$tmp/el.jsonl")); $nStt = count(file("$tmp/el.jsonl.stt"));
+[$c1, $r1] = btq(['op' => 'voix', 'client' => $cv, 'boutique' => $bv]);
+[$c2] = btq(['op' => 'voix_agent', 'client' => $cv, 'boutique' => $bv, 'texte' => 'Encore ?']);
+[$c3] = btq(['op' => 'ecoute', 'client' => $cv, 'boutique' => $bv, 'audio' => base64_encode($wav), 'type' => 'audio/webm']);
+ok('budget épuisé : voix, voix_agent et écoute refusées (402 budget), sans appel à ElevenLabs', $c1 === 402 && $c2 === 402 && $c3 === 402 && ($r1['type'] ?? '') === 'budget'
+    && count(file("$tmp/el.jsonl")) === $nEl && count(file("$tmp/el.jsonl.stt")) === $nStt, json_encode([$c1, $c2, $c3, $r1]));
+ok('les prix se règlent par client, en euros réels', tr_btq_prix($cv) === ['voix' => 0.30, 'ecoute' => 0.01]);
+
 echo "L'audit Google (audit_google, rendre_audit)\n";
 $faits = ['langue' => 'nl', 'releve' => ['le' => '2026-12-01 08:00', 'ancien' => false],
     'fiche' => ['ecarts' => [['gravite' => 3, 'quoi' => 'Horaires des fêtes absents', 'detail' => 'Le 24 et le 31.', 'qui' => 'vous']]],

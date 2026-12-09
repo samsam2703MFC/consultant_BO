@@ -3,7 +3,7 @@
 //  Trooper — les posts Facebook (29/11/2026, Sam : « tu dois pouvoir me créer des posts Facebook, me montrer ce que ça
 //  donne, et quand je te demande de les poster, tu me les postes »).
 //
-//  Par le module Social du Marketing (dépôt marketing, api/social/src/troop.php), au jeton de service d'erp_cles
+//  Par le module Social du Marketing (consultant_BO, marketing/app/api/social/src/troop.php), au jeton de service d'erp_cles
 //  (`erp_jeton_service`, en-tête X-Service-Token) — jamais par Meta en direct : les posts vivent dans le calendrier
 //  Social comme les autres. Troop prépare un BROUILLON (rien ne part) et le montre à l'écran comme Facebook le
 //  montrera ; il ne part que si le PDG touche « Publier » ou le demande en toutes lettres (« poste-le »).

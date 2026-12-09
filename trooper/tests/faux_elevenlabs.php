@@ -19,7 +19,7 @@ if ($uri === '/v1/speech-to-text') {
     $f = $_FILES['file'] ?? null;
     file_put_contents((getenv('FAUX_EL_JOURNAL') ?: sys_get_temp_dir() . '/faux_el.jsonl') . '.stt', json_encode(['post' => $_POST, 'nom' => $f['name'] ?? '', 'type' => $f['type'] ?? '', 'taille' => $f['size'] ?? 0]) . "\n", FILE_APPEND);
     if (!$f || ($f['size'] ?? 0) < 1000) { http_response_code(422); echo json_encode(['detail' => ['message' => 'fichier absent']]); exit; }
-    echo json_encode(['language_code' => 'fra', 'text' => 'Donne-moi les chiffres de Halle.']);
+    echo json_encode(['language_code' => 'fra', 'text' => 'Donne-moi les chiffres de Halle.', 'words' => [['text' => 'Donne-moi', 'start' => 0.2, 'end' => 1.1], ['text' => 'Halle.', 'start' => 5.4, 'end' => 6.0]]]);
     exit;
 }
 http_response_code(404); echo '{}';

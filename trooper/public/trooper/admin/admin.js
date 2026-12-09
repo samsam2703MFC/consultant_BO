@@ -9,6 +9,30 @@
   const euros = v => (v === null || v === undefined || v === '') ? '—' : new Intl.NumberFormat('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+v) + ' €';
   const quand = d => d ? new Date(String(d).replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'jamais';
   const PACKS = [['D01-tres-tot', 'Très tôt'], ['D02-tot', 'Tôt'], ['D03-midi', 'Midi'], ['D04-apres-midi', 'Après-midi'], ['D05-soir', 'Soir'], ['D06-nuit', 'Nuit']];
+  // Le mode cadre (09/12/2026) : le back office dans le cockpit (Assistant IA › Paramètres), `?cadre=cockpit`. Ni en-tête
+  // ni rail (les onglets du cockpit les remplacent) ; le cockpit apprend la section ouverte et la hauteur de la page, et
+  // peut demander une section. Les messages ne vont et ne viennent que de notre propre origine (même serveur).
+  const CADRE = new URLSearchParams(location.search).get('cadre') === 'cockpit';
+  if (CADRE) document.documentElement.classList.add('cadre');
+  const auParent = m => { if (CADRE && window.parent !== window) window.parent.postMessage(m, location.origin); };
+  if (CADRE) {
+    // la hauteur du contenu (le corps), pas celle du document : celle-ci ne descend jamais sous la hauteur du cadre
+    new ResizeObserver(() => auParent({ troop: 'hauteur', h: Math.ceil(document.body.getBoundingClientRect().height) })).observe(document.body);
+    window.addEventListener('message', ev => {
+      if (ev.origin !== location.origin || ev.source !== window.parent || !ev.data) return;
+      // une section demandée par un onglet du cockpit : sans entrée d'historique (le cockpit a la sienne)
+      if (ev.data.troop === 'aller' && typeof ev.data.section === 'string' && /^[\w:/-]{1,60}$/.test(ev.data.section)) {
+        location.replace('#' + ev.data.section);
+        return;
+      }
+      // la partie du cadre visible à l'écran : les tiroirs et le message s'y placent (le cadre fait toute sa hauteur)
+      if (ev.data.troop === 'vue' && Number.isFinite(ev.data.haut) && Number.isFinite(ev.data.h)) {
+        const r = document.documentElement.style;
+        r.setProperty('--vue-haut', Math.max(0, Math.round(ev.data.haut)) + 'px');
+        r.setProperty('--vue-h', Math.max(200, Math.round(ev.data.h)) + 'px');
+      }
+    });
+  }
   let S = null, [section, onglet = 'resume'] = decodeURIComponent((location.hash || '#acces').slice(1)).split('/');
 
   function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
@@ -100,9 +124,12 @@
         <div class="carte"><div class="ligne">
           <label class="champ">Montré par boutique (€/mois, 0 = fermé)<input type="number" min="0" step="1" id="b-btq" value="${esc(b.boutique_mois)}"></label>
           <label class="champ">Coefficient (montré ÷ réel)<input type="number" min="1" step="0.1" id="b-coef" value="${esc(b.boutique_coef)}"></label>
+          <label class="champ">Voix ElevenLabs (€ réels par 1 000 caractères)<input type="number" min="0" step="0.0001" id="b-prix-voix" value="${esc(b.boutique_prix_voix)}"></label>
+          <label class="champ">Écoute Scribe (€ réels par minute)<input type="number" min="0" step="0.0001" id="b-prix-ecoute" value="${esc(b.boutique_prix_ecoute)}"></label>
           <button class="btn fonce" id="b-ok2">Enregistrer</button></div>
-          ${(b.boutiques || []).length ? `<table class="grille" style="margin-top:12px"><thead><tr><th>Boutique</th><th>Montré</th><th>Coût réel</th><th title="Engagé pour la pub des posts, compris dans le coût réel">Dont pub</th></tr></thead><tbody>${b.boutiques.map((x) =>
-            `<tr><td>${esc(x.nom || x.boutique)} <small class="aide">${esc(x.client)}</small></td><td${x.epuise ? ' style="color:#a33"' : ''}>${euros(x.depense)} <small>sur ${euros(x.budget)}</small></td><td>${euros(x.reel_depense)} <small>sur ${euros(x.reel_budget)}</small></td><td>${euros(x.reel_pub || 0)}</td></tr>`).join('')}</tbody></table>`
+          <p class="aide" style="margin:10px 0 0">La voix et l'écoute (le community manager, les agents de l'Assistant IA du dashboard) sont payées au budget de la boutique, aux prix de la facture d'ElevenLabs, multipliés par le coefficient comme le reste. Budget épuisé : la voix et le micro se taisent, l'écrit reste.</p>
+          ${(b.boutiques || []).length ? `<table class="grille" style="margin-top:12px"><thead><tr><th>Boutique</th><th>Montré</th><th>Coût réel</th><th title="Engagé pour la pub des posts, compris dans le coût réel">Dont pub</th><th title="La voix et l'écoute d'ElevenLabs, comprises dans le coût réel">Dont voix</th></tr></thead><tbody>${b.boutiques.map((x) =>
+            `<tr><td>${esc(x.nom || x.boutique)} <small class="aide">${esc(x.client)}</small></td><td${x.epuise ? ' style="color:#a33"' : ''}>${euros(x.depense)} <small>sur ${euros(x.budget)}</small></td><td>${euros(x.reel_depense)} <small>sur ${euros(x.reel_budget)}</small></td><td>${euros(x.reel_pub || 0)}</td><td>${euros(x.reel_voix || 0)}</td></tr>`).join('')}</tbody></table>`
             : '<p class="aide" style="margin:10px 0 0">Aucune boutique ce mois-ci.</p>'}</div>`;
     },
     postes() {
@@ -765,6 +792,16 @@
   // chaque fonction du poste »). Adresse : #poste:<id>/<onglet>.
   // l'ordre (29/11/2026, Sam : « les humeurs dépendent d'un scoring, ce scoring vient d'un tableau (questions, contrôles et rapport) ») :
   // les questions → le scoring → les humeurs ; puis la fiche, la formation, le rapport
+  // les rappels de paiement des magasins (09/12/2026, Sam : « rappel doux à 7 jours, rappel à 14, puis e-mail + SMS tous les
+  // 7 jours » ; « le siège, pour tout le réseau ») : le Directeur financier les fait depuis le dashboard de chaque magasin ;
+  // ses trois délais se règlent ici, les magasins les lisent sans les régler.
+  M.rappels = () => {
+    const d = S.rappels_delais || { doux: 7, rappel: 14, puis: 7 }, ch = (k, t) => `<label class="champ">${t}<input type="number" min="1" max="60" step="1" data-rp="${k}" value="${d[k]}" style="width:90px"> <small style="display:inline">jours</small></label>`;
+    return `<div class="carte" data-rappels><div class="ligne"><h2 style="margin:0">Rappels de paiement des magasins</h2><span class="esp"></span><small class="aide" style="margin:0">${d.defaut ? 'délais d\'origine' : 'réglés au siège'}</small></div>
+      <p class="aide" style="margin:2px 0 8px">Les factures échues des entreprises de chaque magasin, comptées depuis l'échéance. Le même calendrier pour tout le réseau : les magasins le lisent dans leurs impayés, ils ne le changent pas. Un message par entreprise ; « à appeler » après trois rappels.</p>
+      <div class="ligne">${ch('doux', 'Rappel doux à J+')}${ch('rappel', 'Rappel à J+')}${ch('puis', 'Puis e-mail + SMS tous les')}
+        <span class="esp"></span>${d.defaut ? '' : '<button class="btn petit" data-rp-origine>7 · 14 · 7</button>'}<button class="btn fonce" data-rp-ok>Enregistrer</button></div></div>`;
+  };
   const ONGLETS = [['resume', 'Résumé'], ['savoir', 'Ce qu\'il sait faire'], ['questions', '1. Questions et contrôles'], ['scoring', '2. Scoring'], ['humeurs', '3. Ses 5 humeurs'], ['fiche', 'Fiche'], ['formation', 'Formation'], ['rapport', 'Rapport'], ['historique', 'Historique']];
   const ONGLET = {
     resume(p, f, r, cs) {
@@ -776,7 +813,7 @@
         <div class="page-deux"><div class="carte poste role" data-poste="${p.id}"><h2>Son rôle</h2><div class="champs">${M.champs(p)}
           <div class="ligne"><span class="aide" style="margin:0">Vide = le texte d'origine. Les mots-clés font deviner le poste dès la question.</span><span class="esp"></span><button class="btn fonce" data-poste-ok="${p.id}">Enregistrer</button></div></div></div>
           <div class="carte"><h2>Ses 5 humeurs</h2><div class="cinq grand">${[1, 2, 3, 4, 5].map(n => `<button class="humeur-mini" data-onglet="humeurs" title="${esc(f.fiche['humeur_' + n] || '')}"><img src="${M.humeur(p, n)}" alt=""><small>H${n} · ${esc(S.humeurs.bilans[n])}</small></button>`).join('')}</div>
-            <h2 style="margin-top:16px">Ses derniers rapports</h2>${M.derniers(p, 3)}</div></div>`;
+            <h2 style="margin-top:16px">Ses derniers rapports</h2>${M.derniers(p, 3)}</div></div>${p.id === 'directeur-financier' ? M.rappels() : ''}`;
     },
     savoir(p) {
       return `<div class="carte"><h2>Ce qu'il sait faire</h2><p class="aide" style="margin:2px 0 8px">Une ligne par savoir-faire : ce qu'il sait faire, avec quoi (ses outils dans Troop, les routes du cockpit et du Social, les règles), et à quoi on voit que c'est bien fait. C'est une partie de sa fiche (versions dans l'Historique).</p>${M.savoir(p)}</div>`;
@@ -967,7 +1004,7 @@
     if (section === 'budget') {
       $('#b-ok').onclick = () => enregistrer({ op: 'budget', pdg: $('#b-pdg').value, audit: $('#b-audit').value, reseau: $('#b-reseau').value });
       $('#b-fo-ok').onclick = () => enregistrer({ op: 'budget', formateur_personne: $('#b-fo-personne').value, formateur_tablette: $('#b-fo-tablette').value, formateur_reseau: $('#b-fo-reseau').value });
-      $('#b-ok2').onclick = () => enregistrer({ op: 'budget', boutique_mois: $('#b-btq').value, boutique_coef: $('#b-coef').value });
+      $('#b-ok2').onclick = () => enregistrer({ op: 'budget', boutique_mois: $('#b-btq').value, boutique_coef: $('#b-coef').value, boutique_prix_voix: $('#b-prix-voix').value, boutique_prix_ecoute: $('#b-prix-ecoute').value });
     }
     if (section === 'postes') $('#f-auto').onchange = e => enregistrer({ op: 'formation_auto', auto: e.target.checked }, e.target.checked ? 'Les leçons de tes corrections s\'appliquent tout de suite.' : 'Les leçons attendent ta validation.');
     if (section === 'postes' || pid) c.querySelectorAll('[data-poste-ok]').forEach(b => { b.onclick = () => {
@@ -1034,6 +1071,8 @@
     const o = e.target.closest('[data-onglet]'); if (o && posteId()) { onglet = o.dataset.onglet; adresse(); rendre(); return; }
     const id = posteId(), b = e.target.closest('button'); if (!id || !b) return;
     const pp = S.postes.find(x => x.id === id), c0 = x => x.closest('[data-echelle]');
+    if ('rpOk' in b.dataset) { const z = b.closest('[data-rappels]'), v = k => z.querySelector(`[data-rp="${k}"]`).value; enregistrer({ op: 'rappels_delais', doux: v('doux'), rappel: v('rappel'), puis: v('puis') }, 'Délais des rappels enregistrés.'); return; }
+    if ('rpOrigine' in b.dataset) { enregistrer({ op: 'rappels_delais', defaut: true }, 'Délais d\'origine : 7 · 14 · 7.'); return; }
     if ('qNew' in b.dataset) { J.tiroir(pp, ''); return; }
     if (b.dataset.qEdit) { J.tiroir(pp, b.dataset.qEdit); return; }
     if (b.dataset.qTest) { testerQuestion(pp, b.dataset.qTest, b); return; }
@@ -1071,6 +1110,7 @@
     const html = posteId() ? pagePoste(posteId()) : (SECTIONS[section] || SECTIONS.acces)();
     document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
     $('#corps').innerHTML = html;
+    auParent({ troop: 'section', section: section + (posteId() ? '/' + onglet : '') });   // à chaque page : aller() change d'adresse sans hashchange
     $('#qui').innerHTML = S.moi ? `${esc(S.moi.nom)} · ${esc(S.moi.profil_nom)}${S.moi.session ? ' <button class="btn petit" id="sortir">Se déconnecter</button>' : ''}` : '';
     suivreDirect();
     const s = $('#sortir'); if (s) s.onclick = async () => { await fetch('../api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: '{"op":"deconnexion"}' }); location.reload(); };

@@ -43,10 +43,13 @@ tr_api(function () {
                     // Le Formateur des manuels (src/formateur.php) et le community manager des boutiques (src/boutiques.php) ont les leurs.
                     foreach (['pdg' => 'budget.jour', 'audit' => 'budget.audit', 'reseau' => 'budget.reseau',
                         'formateur_personne' => 'formateur.budget_personne', 'formateur_tablette' => 'formateur.budget_tablette',
-                        'formateur_reseau' => 'formateur.budget_reseau', 'boutique_mois' => 'boutique.budget_mois', 'boutique_coef' => 'boutique.coef'] as $k => $cle) {
+                        'formateur_reseau' => 'formateur.budget_reseau', 'boutique_mois' => 'boutique.budget_mois', 'boutique_coef' => 'boutique.coef',
+                        'boutique_prix_voix' => 'boutique.prix_voix', 'boutique_prix_ecoute' => 'boutique.prix_ecoute'] as $k => $cle) {
                         if (!array_key_exists($k, $in)) continue;
                         $v = str_replace(',', '.', trim((string) $in[$k]));
-                        if (!preg_match('/^\d{1,4}(\.\d{1,2})?$/', $v)) throw new InvalidArgumentException("$k : un montant en euros");
+                        // les prix d'ElevenLabs (09/12/2026) : des centimes de centime, quatre décimales
+                        $prix = str_starts_with($k, 'boutique_prix_');
+                        if (!preg_match($prix ? '/^\d{1,2}(\.\d{1,4})?$/' : '/^\d{1,4}(\.\d{1,2})?$/', $v)) throw new InvalidArgumentException("$k : un montant en euros");
                         if ($k === 'boutique_coef' && (float) $v < 1) throw new InvalidArgumentException('coefficient : 1 ou plus (le montant montré divisé par lui donne le coût réel au plus)');
                         tr_reglage_ecrire($cle, $v);
                     }
@@ -110,6 +113,7 @@ tr_api(function () {
                     break;
                 }
                 case 'danse': tr_danse_ecrire(array_intersect_key($in, TR_DANSE_DEFAUT)); break;
+                case 'rappels_delais': tr_rappels_delais_ecrire($in); break;   // les rappels de paiement des magasins (Directeur financier)
                 case 'parametre': {
                     $cle = (string) ($in['cle'] ?? '');
                     if (!in_array($cle, ['humour', 'franchise', 'concision', 'autonomie'], true)) throw new InvalidArgumentException('réglage inconnu');
@@ -150,6 +154,7 @@ tr_api(function () {
         // la bibliothèque complète : les lectures du cockpit (son routeur) et du Social
         'api_bibliotheque' => ['cockpit' => tr_api_bibliotheque(), 'social' => TR_SOCIAL_BIBLIOTHEQUE],
         'danse' => tr_danse_cfg(),
+        'rappels_delais' => tr_rappels_delais() + ['defaut' => tr_rappels_delais() === TR_RAPPELS_DEFAUT],
         'danses' => TR_DANSES,
         'parametres' => array_intersect_key($parametres, array_flip(['humour', 'franchise', 'concision', 'autonomie'])),
         'magasins' => tr_cockpit() ? tr_bo_magasins() : [],

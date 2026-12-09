@@ -219,6 +219,8 @@ export function render(c, x){
       ${c.isCadreT ? tplCadreTaches(c, x) : ''}
       ${c.isAudits ? tplAudits(c, x) : ''}
       ${c.isAsc ? tplAssistantCoachs(c, x) : ''}
+      ${c.isAsm ? tplAssistantMarque(c, x) : ''}
+      ${c.isAsp ? tplAssistantParametres(c, x) : ''}
       ${c.isMD ? tplMetaDonnee(c, x) : ''}
       ${c.isPrimesApp ? tplPrimesApp(c, x) : ''}
       ${c.isApiModule ? tplApiModule(c, x) : ''}
@@ -2596,20 +2598,24 @@ function tplIaGuides(g, x){
   const { esc } = x;
   if (!g) { return ''; }
   if (g.chargement) { return '<div class="ia-gd"><div class="lb">Ce que la photo doit montrer</div><div class="v">Lecture…</div></div>'; }
-  const dis = g.busy ? 'disabled' : '';
-  const fichier = fn => `<input type="file" accept="image/jpeg,image/png,image/webp" ${x.C(fn)} hidden ${dis}>`;
+  if (g.indispo) {
+    return `<div class="ia-gd"><div class="lb">Ce que la photo doit montrer</div>
+      <div class="v">Guides illisibles pour le moment. <button type="button" class="ia-sec relire" ${x.A(g.relire)}>Relire</button></div></div>`;
+  }
+  // Rien n'est désactivé pendant un enregistrement : les écritures passent une à une (app.js, iaGdEcrire).
+  const fichier = fn => `<input type="file" accept="image/jpeg,image/png,image/webp" ${x.C(fn)} hidden>`;
   return `
       <div class="ia-gd">
         <div class="lb">Ce que la photo doit montrer <span>l’IA le reçoit avec chaque photo de cette tâche · vous le voyez dans le volet de notation</span></div>
         <div class="gr">${g.guides.map(gd => `
           <div class="g" data-gd="${esc(gd.id)}">
             ${gd.photo ? `<span class="ph"><a href="${esc(gd.photo)}" target="_blank" rel="noopener" title="Ouvrir en grand"><img src="${esc(gd.photo)}" alt="Photo guide" loading="lazy"></a>
-              <button type="button" class="x" title="Retirer ce guide" aria-label="Retirer ce guide" ${x.A(gd.retirer)} ${dis}>✕</button></span>`
+              <button type="button" class="x" title="Retirer ce guide" aria-label="Retirer ce guide" ${x.A(gd.retirer)}>✕</button></span>`
             : `<span class="ph vide"><label>${g.busy ? 'envoi…' : 'sans photo — <b>ajouter une photo</b>'}${fichier(gd.fichier)}</label>
-              <button type="button" class="x" title="Retirer ce guide" aria-label="Retirer ce guide" ${x.A(gd.retirer)} ${dis}>✕</button></span>`}
-            ${gd.textes.map((t, i) => `<div class="tx"><textarea rows="2" maxlength="1000" placeholder="Ce que la photo doit montrer…" aria-label="Texte ${i + 1} du guide" ${x.C(t.set)} ${dis}>${esc(t.texte)}</textarea>
-              <button type="button" class="x" title="Retirer ce texte" aria-label="Retirer le texte ${i + 1}" ${x.A(t.retirer)} ${dis}>✕</button></div>`).join('')}
-            <button type="button" class="plus" title="Ajouter un texte" aria-label="Ajouter un texte" ${x.A(gd.ajouterTexte)} ${dis}>+</button>
+              <button type="button" class="x" title="Retirer ce guide" aria-label="Retirer ce guide" ${x.A(gd.retirer)}>✕</button></span>`}
+            ${gd.textes.map((t, i) => `<div class="tx"><textarea rows="2" maxlength="1000" placeholder="Ce que la photo doit montrer…" aria-label="Texte ${i + 1} du guide" ${x.C(t.set)}>${esc(t.texte)}</textarea>
+              <button type="button" class="x" title="Retirer ce texte" aria-label="Retirer le texte ${i + 1}" ${x.A(t.retirer)}>✕</button></div>`).join('')}
+            <button type="button" class="plus" title="Ajouter un texte" aria-label="Ajouter un texte" ${x.A(gd.ajouterTexte)}>+</button>
           </div>`).join('')}
           <div class="g nouveau"><label class="ph" title="Ajouter une photo"><i>${g.busy ? 'envoi…' : '+'}</i>${fichier(g.nouveau)}</label></div>
         </div>
@@ -2646,7 +2652,7 @@ function tplIaAnalyse(a, x, card){
       ${an.desaccords.length ? `<div class="b"><div class="lb">Où l’IA et vous ne notez pas pareil — à lui apprendre</div><ul>${an.desaccords.map(d => `<li><b>${esc(d.sujet)}</b> — ${esc(d.a_retenir)}</li>`).join('')}</ul></div>` : ''}
       ${an.consigne ? `<div class="b cons"><div class="lb">Consigne proposée</div><div class="txt">${esc(an.consigne)}</div>
         ${an.dejaReprise ? '<div class="v">C’est la consigne actuelle du rayon.</div>' : an.reprendre ? `<button type="button" ${x.A(an.reprendre)} class="ia-sec">Reprendre comme consigne du rayon</button>`
-          : an.dejaTache ? '<div class="v">C’est déjà un texte de la tâche.</div>' : an.reprendreTache ? `<button type="button" ${x.A(an.reprendreTache)} class="ia-sec">Reprendre comme texte de la tâche</button>` : ''}</div>` : ''}
+          : an.dejaTache ? '<div class="v">C’est déjà un texte de la tâche.</div>' : an.repriseEnCours ? '<div class="v">Reprise…</div>' : an.reprendreTache ? `<button type="button" ${x.A(an.reprendreTache)} class="ia-sec">Reprendre comme texte de la tâche</button>` : ''}</div>` : ''}
       ${an.conseils.length ? `<div class="b"><div class="lb">À dire aux magasins</div><ul>${an.conseils.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
       ${an.exemples.length ? `<div class="b"><div class="lb">Photos à prendre en exemple</div><div class="exs">${an.exemples.map(ex => `
         <div class="ex">${ex.photo ? `<span class="ph"><img src="${esc(ex.photo)}" alt="" loading="lazy"></span>` : `<span class="ph vide">${ex.attente ? 'lecture…' : 'photo expirée'}</span>`}
@@ -8193,6 +8199,24 @@ function tplManque(c, x){
 function tplAudits(c, x){
   const { esc } = x;
   return `<div data-screen="audits"><iframe data-au src="${esc(c.au.src)}" title="Audit fournisseurs" scrolling="no" style="width:100%;height:${c.au.haut}px;min-height:calc(100vh - 110px);border:none;background:transparent;display:block"></iframe></div>`;
+}
+/** Assistant IA › Assistant de la marque (09/12/2026) : la page de Troop en mode cadre (?cadre=cockpit). Un seul nœud,
+ * toujours au même endroit : la fusion du rendu le garde, et la conversation ne se recharge pas. */
+function tplAssistantMarque(c, x){
+  const { esc } = x;
+  return `<div data-screen="assistantMarque"><iframe data-asm src="${esc(c.asm.src)}" title="Troop, l’assistant de la marque" allow="microphone; autoplay" style="width:100%;height:calc(100vh - 110px);border:1px solid var(--color-border-tertiary);border-radius:12px;background:var(--color-surface);display:block"></iframe></div>`;
+}
+/** Assistant IA › Paramètres (09/12/2026) : les sections du back office de Troop en onglets. Chaque cadre a sa boîte
+ * fixe : un cadre qui apparaît (« Moteur et clés », au premier clic) ne déplace pas l'autre, qui ne se recharge pas. */
+function tplAssistantParametres(c, x){
+  const { esc } = x;
+  const P = c.asp;
+  const cadre = (attr, src, titre, style) => src ? `<iframe ${attr} src="${esc(src)}" title="${titre}" style="width:100%;border:none;background:transparent;display:block;${style}"></iframe>` : '';
+  return `<div data-screen="assistantParametres">
+    <div class="fi" style="max-width:none;padding-bottom:0;gap:0;margin-bottom:16px;overflow-x:auto"><div class="fi-segc" role="tablist">${P.onglets.map(o => `<button role="tab" aria-selected="${o.on}" ${x.A(o.go)} class="${o.on ? 'on' : ''}" style="min-width:0;padding:6px 16px">${esc(o.nom)}</button>`).join('')}</div></div>
+    <div style="${P.voirMoteur ? 'display:none' : ''}">${cadre('data-asp-admin', P.admin, 'Troop, le back office', 'height:' + P.haut + 'px;min-height:480px')}</div>
+    <div style="${P.voirMoteur ? '' : 'display:none'}">${cadre('data-asp-moteur', P.moteur, 'Troop, le moteur et les clés', 'height:calc(100vh - 170px)')}</div>
+  </div>`;
 }
 function tplCadreTaches(c, x){
   const { esc } = x;

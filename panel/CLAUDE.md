@@ -741,7 +741,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`trooper/public/trooper/api/boutique.php`, ops `equipe` et `concerne`, jeton `erp_jeton_service`, adresse `tro_api_url`
   d'erp_cles, sinon ce serveur ; chaque demande porte le client et la boutique). Troop muet : les douze agents restent,
   sans humeur. Les moteurs d'avant répondent sous le nom de l'agent : le manuel pour le **Formateur**, les prix, les
-  bundles et les objectifs 2026 pour le **Spécialiste vente** (son métier se règle encore au cockpit, Assistant · agents),
+  bundles et les objectifs 2026 pour le **Spécialiste vente** (son métier se règle encore au cockpit, Assistant IA › Agents des magasins),
   la fiche du magasin pour les autres. « Ton de l'assistant » est retiré des Paramètres. La clé gardée avec une question
   (`panel_aia_question.coach`, 20 caractères) est l'identifiant de l'agent, coupé (`agtCleGardee`). Route
   `GET /assistant/magasin/equipe?shop=`. Banc : `docs/maquettes/assistant-agents/banc/banc.php` (un Troop local qui mesure
@@ -820,6 +820,25 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   ensuite : « regardez dans Assistance › Mes demandes »). Après : la référence en vert, « Voir mes demandes › ».
   Tests : `php panel/bin/tests_assistant_bureau.php` ; gestes au banc (la vraie route, le vrai helpdesk simulé) :
   `node docs/maquettes/assistant-sans-reponse-helpdesk/capturer-code.cjs <banc>`.
+  **Deux boîtes : l'agent à gauche, son travail à droite** (09/12/2026, Sam : « intégrer le trooper dans l'agent AI du
+  dashboard … 1/3 l'agent, 2/3 le résultat de ses travaux » ; maquette `docs/maquettes/assistant-trooper`, B validée :
+  « 1 oui 2 B », « ok valide, code-le ») : sous la frise, `iaTroop` dessine la grille `.ag-d.tq` (1fr 2fr, empilée sous
+  1180 px). À gauche (`iaTqAgent`), l'agent : son portrait et sa phrase (sans agent : « Votre équipe »), le fil de la
+  conversation (`iaTqFil`), ses questions toutes prêtes, la saisie avec le micro. À droite (`iaTqResultat`), trois
+  onglets : « Sa réponse » (le Bilan, `iaReponse`), « À faire · N » (ouvert à l'arrivée sur un agent, Sam : « 2. à
+  faire ») et « Son rapport » (le rapport de `AGT_RAPPORTS`) ; seuls l'à-faire, le rapport et leur compte se redessinent
+  (`.ag-d-k[data-part]`). Mes modèles reste dessous. **La voix et le micro** (Sam : « 3 oui », la voix ElevenLabs de
+  Troop, comptée) : `src/assistant_voix.php` relaie à Troop — `POST /assistant/magasin/voix {shop, question}` (la partie
+  parlée de la réponse GARDÉE, relue au serveur, `agvTexte` : le résumé sans `[[…]]`, 400 caractères, op `voix_agent`),
+  `POST /assistant/magasin/ecoute {shop, audio, type}` (base64 contrôlé, 4 Mo au plus, op `ecoute` : le texte va dans la
+  saisie, jamais envoyé seul). « Écouter » sous une réponse, une seconde pression l'arrête ; le micro enregistre 60 s au
+  plus. Payées au budget du mois de la boutique chez Troop (`trooper/CLAUDE.md`), au prix d'ElevenLabs × le coefficient ;
+  la jauge les compte (« Voix et écoute »). Budget épuisé (402) : ni « Écouter » ni micro, et la phrase de fermeture
+  au-dessus de la saisie. Troop muet : 503, l'écrit reste. Tests : `php panel/bin/tests_assistant_voix.php` ; gestes au
+  banc : `node docs/maquettes/assistant-trooper/capturer-code.cjs <banc>`, captures `code-1..3-*.png`. Le micro attend
+  l'autorisation sans second micro, quitter la page (ou changer de magasin) coupe micro et voix sans rien envoyer
+  (`iaCouper`), « Écouter » ouvre le son dans le clic (iPad) ; ces gestes et ceux du cockpit (tiroirs dans la partie
+  visible, Moteur rouvert, Précédent) : `node panel/bin/gestes_assistant_trooper.cjs <banc> 'troop_s=…'`, à la main.
   **Assistance sans la Base de connaissance** (05/12/2026, Sam : « retirer cette page, n'a plus lieu d'être », « rien ne
   la remplace » ; `docs/maquettes/assistance-sans-base-connaissance`) : l'onglet, son écran, son entrée au rond « Plus »
   et dans « Aller à une page… » sont retirés ; `?as=savoir` ouvre Mes demandes. `GET /dashboard/assistance/savoir`
@@ -860,6 +879,29 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     n'envoie, ne relance et ne convertit jamais rien. Il ne lit ni e-mail, ni téléphone, ni texte de message.
   - **L'horloge démarre seule** : `bin/boite_cron.sh` pose le jeton `boiteJeton` s'il manque. Avant cela, l'horloge
     s'arrêtait sans jeton, et le jeton ne naissait qu'avec un magasin (le 05/12/2026 : `allumes: 0`, `horloge: null`).
+- **Factures › Impayés des entreprises : le Directeur financier de Troop** (`src/rappels_agent.php`, le bloc `rp` de
+  `public/dashboard/factures.js` + `factures.css`, 09/12/2026, Sam : « l'agent financier doit pouvoir en fonction des
+  paramètres : rappel automatique 7 jours = rappel doux, 14 jours rappel, ensuite mail + SMS tous les 7 jours ; il s'occupe
+  de tout ça et te fait un rapport » ; maquette `docs/maquettes/rappels-paiement-financier` validée : « 1 oui 2 oui 3 oui,
+  code-le » ; plan `docs/superpowers/plans/2026-12-09-rappels-paiement-directeur-financier.md`) : le poste MET-25 rappelle
+  les factures échues des entreprises du magasin (lues dans TF Buddy, `rpEntreprises`, jamais gardées) — rappel doux à
+  J+7, rappel à J+14 (e-mail), puis rappel ferme e-mail + SMS tous les 7 jours, **un message par entreprise** (toutes ses
+  factures échues), « à appeler » après 3 rappels sans paiement (les rappels continuent), il s'arrête quand la facture est
+  payée ou créditée et le compte (« payé après rappel »). Trois modes, **« Prépare, vous validez » par défaut**
+  (`rpAllumerParDefaut`, la boîte reliée ; « Éteint » choisi le reste) ; en « Relance seul », 9 h – 19 h, pas le dimanche.
+  Jamais seul : une remise, un échéancier, une note de crédit. Suspendre un client ou une facture (paiement annoncé,
+  litige). **Les trois délais sont ceux du réseau**, réglés au back office de Troop (page du Directeur financier, op
+  `rappels_delais`) et lus de serveur à serveur (`rpDelais`, op `rappels` de `boutique.php`, gardés 15 min ; Troop muet :
+  7 · 14 · 7, et la bande le dit) : le magasin les lit, il ne les règle pas. Derrière le verrou de la boîte (routes
+  `/dashboard/boite/rappels-suivi…`, horloge `bmCron` → `rpHorloge`). Tables `panel_rappel_agent`, `panel_rappel_suivi`,
+  `panel_rappel_pause`. Au siège : `GET /reseau/rappels-paiement` (`rpReseau`, lu par Troop ; ni e-mail, ni téléphone, ni
+  texte). **Dans l'Assistant IA** : sa fonction « Ventes, marges, coûts, impayés », « Où en sont mes impayés ? » d'abord,
+  ses à-faire en tête (`rpAFaire`, vers `factures:emises:impayes`), son rapport (`agrFinancier`, `src/assistant_rapports.php` :
+  échu, mode et délais, à valider, à appeler, envoyés 7 j, payés après rappel 30 j) et l'outil `impayes_clients` (`rpOutil`,
+  à la FIN d'`amOutils`, lecture seule). Banc en **boîte réelle** (base de TEST, Dovecot et SMTP locaux, TF Buddy simulé,
+  SMS au journal : `clients-panel/banc/boite_banc.php`, `semer_rappels.php`) et captures `code-*.png` : section « Code »
+  du `LISEZMOI.md` de la maquette. Tests : `php panel/bin/tests_rappels_agent.php` (base de test),
+  `php trooper/tests/rappels_paiement.php`.
 - **« ↻ Relire » relit tout** (05/12/2026, Sam : « dans le refresh du dashboard faire un reload de tout le dashboard, de
   toutes les sections de l'opérationnel », « parfait qu'il relise les photos aussi » ; `docs/maquettes/relire-tout`) : le
   bouton passe par `relireTout` (`public/dashboard/dashboard.js`). Une fois par minute au plus, les lectures de la page

@@ -4,7 +4,7 @@ declare(strict_types=1);
 ob_start(); // http_response_code() de la route, sans en-têtes déjà partis
 
 /**
- * Tests du rapport propre au magasin de quatre agents de l'Assistant IA (src/assistant_rapports.php, 05/12/2026) — sans
+ * Tests du rapport propre au magasin de cinq agents de l'Assistant IA (src/assistant_rapports.php, 05/12/2026) — sans
  * base, sans réseau.
  *
  *   php bin/tests_assistant_rapports.php
@@ -163,6 +163,30 @@ $r = agrFormation([]);
 verifie('aucune formation diffusée : zéro, rien à faire', $r['lignes'][0]['valeur'] === '0' && $r['lignes'][1]['valeur'] === '0' && count($r['lignes']) === 2 && $r['aFaire'] === []);
 verifie('les formations illisibles : « pas lu »', agrFormation(null)['lignes'][0]['valeur'] === 'pas lu');
 
+// --- Directeur financier : les impayés et leurs rappels (09/12/2026) ------------------------------------------
+$modes = [0 => 'Éteint', 1 => 'Prépare, vous validez', 2 => 'Relance seul'];
+$ch = ['aValider' => 2, 'prevus' => 1, 'aAppeler' => 1, 'envoyes7' => 3, 'echues' => ['n' => 4, 'montant' => 332.8, 'entreprises' => 3],
+    'payes30' => ['n' => 1, 'montant' => 76.8], 'sansRappel' => 0, 'suspendues' => 1];
+$lu = ['mode' => 1, 'modes' => $modes, 'connu' => true, 'delais' => ['doux' => 7, 'rappel' => 14, 'puis' => 7, 'source' => 'reseau'], 'chiffres' => $ch];
+$r = agrFinancier($lu);
+verifie('l’échu en rouge, au centime, avec ses factures et ses entreprises', $val($r, 'Factures échues')['valeur'] === "332,80\u{a0}€" && $val($r, 'Factures échues')['ton'] === 'mal'
+    && $val($r, 'Factures échues')['detail'] === "4\u{a0}factures · 3\u{a0}entreprises", $j($r['lignes'][0]));
+verifie('le mode et les délais du réseau', $val($r, 'Rappels de paiement')['valeur'] === 'prépare, vous validez' && $val($r, 'Rappels de paiement')['detail'] === 'doux à 7 jours, rappel à 14, puis tous les 7 jours', $j($r['lignes']));
+verifie('à valider, à appeler, envoyés, payés après un rappel, suspendus', $val($r, 'À valider')['valeur'] === '2' && $val($r, 'À valider')['ton'] === 'mal' && $val($r, 'À appeler')['valeur'] === '1'
+    && $val($r, 'Rappels envoyés · 7 jours')['valeur'] === '3' && $val($r, 'Payées après un rappel · 30 jours')['valeur'] === '1' && $val($r, 'Payées après un rappel · 30 jours')['ton'] === 'ok'
+    && str_contains($val($r, 'Payées après un rappel · 30 jours')['detail'], '76,80') && $val($r, 'Rappels suspendus')['valeur'] === '1', $j($r['lignes']));
+verifie('allumé : ses à-faire sont ceux de la rangée (rpAFaire), le rapport ne les répète pas', $r['aFaire'] === []);
+verifie('chaque ligne ouvre les impayés des entreprises', !array_filter($r['lignes'], static fn ($l) => $l['vue'] !== 'factures:emises:impayes'));
+verifie('aucun nom d’entreprise, aucun contact', !preg_match('/@|\+32|Cabinet/u', $j($r)));
+$r = agrFinancier(['mode' => 0, 'connu' => false, 'modes' => $modes, 'delais' => ['doux' => 7, 'rappel' => 14, 'puis' => 7, 'source' => 'defaut'], 'chiffres' => ['payes30' => ['n' => 0, 'montant' => 0]] + $ch]);
+verifie('jamais allumé avec de l’échu : « jamais allumés » en rouge, délais d’origine, relancer est au magasin',
+    $val($r, 'Rappels de paiement')['valeur'] === 'jamais allumés' && $val($r, 'Rappels de paiement')['ton'] === 'mal' && str_contains($val($r, 'Rappels de paiement')['detail'], 'délais d’origine')
+    && $val($r, 'À valider') === null && $val($r, 'Payées après un rappel · 30 jours') === null && array_column($r['aFaire'], 'faire') === ['Relancer les factures échues'], $j($r));
+$r = agrFinancier(['chiffres' => ['echues' => ['n' => 0, 'montant' => 0, 'entreprises' => 0], 'payes30' => null] + $ch] + $lu);
+verifie('rien d’échu : « aucune » en vert ; des factures illisibles : pas de « payées après rappel »', $val($r, 'Factures échues')['valeur'] === 'aucune' && $val($r, 'Factures échues')['ton'] === 'ok'
+    && $val($r, 'Payées après un rappel · 30 jours') === null, $j($r['lignes']));
+verifie('les impayés illisibles : « pas lu », rien à faire', agrFinancier(null)['lignes'][0]['valeur'] === 'pas lu' && agrFinancier(null)['aFaire'] === []);
+
 // --- les pages, la route --------------------------------------------------------------------------------------
 $js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
 verifie('chaque page ouverte par une ligne ou un à-faire est une page du dashboard', (static function () use ($js, $offres, $promos, $bundles, $cartes, $profils, $q, $D, $now, $dev, $jour, $liv, $ent, $sem): bool {
@@ -177,8 +201,8 @@ verifie('chaque page ouverte par une ligne ou un à-faire est une page du dashbo
     }
     return true;
 })());
-verifie('les quatre agents qui ont un rapport sont des agents de l’équipe', AGT_RAPPORTS === ['specialiste-vente', 'specialiste-marketing', 'controle-qualite', 'formateur'] && !array_diff(AGT_RAPPORTS, array_keys(AGT_AGENTS)));
-verifie('le dashboard le lit au clic et ne redessine que l’à-faire et le rapport', str_contains($js, "'/assistant/magasin/rapport?shop='") && str_contains($js, 'k.innerHTML = iaAgentQuoi(b)') && str_contains($js, 'class="ag-d-k"'));
+verifie('les cinq agents qui ont un rapport sont des agents de l’équipe', AGT_RAPPORTS === ['specialiste-vente', 'specialiste-marketing', 'controle-qualite', 'formateur', 'directeur-financier'] && !array_diff(AGT_RAPPORTS, array_keys(AGT_AGENTS)));
+verifie('le dashboard le lit au clic et ne redessine que l’à-faire et le rapport', str_contains($js, "'/assistant/magasin/rapport?shop='") && str_contains($js, 'k.innerHTML = iaAgentQuoi(b, k.dataset.part') && str_contains($js, 'class="ag-d-k"'));
 verifie('… avec le compte TF Buddy du magasin (les tournées et les bureaux ne s’ouvrent qu’à lui), un intertitre par groupe', str_contains($js, "lireTfb('/assistant/magasin/rapport?shop='") && str_contains($js, "window.DashTfb.entetes(S.shop, API)") && str_contains($js, '<tr class="g"><td colspan="4">'));
 
 $_GET = ['shop' => '2', 'agent' => 'acheteur'];
@@ -191,6 +215,8 @@ verifie('… ses trois groupes, chaque source muette dite « pas lu »', array_v
     && count(array_filter($r['lignes'], static fn ($l) => $l['valeur'] === 'pas lu')) === count($r['lignes']) && $r['aFaire'] === [], $j($r));
 $_GET = ['shop' => '2', 'agent' => 'formateur'];
 verifie('… le formateur sans le module Formation : « pas lu »', ep_assistant_rapport()['lignes'][0]['valeur'] === 'pas lu');
+$_GET = ['shop' => '2', 'agent' => 'directeur-financier'];
+verifie('… le directeur financier sans les rappels chargés : « pas lu »', ep_assistant_rapport()['lignes'][0]['valeur'] === 'pas lu');
 $_GET = ['shop' => '2', 'agent' => 'inconnu'];
 $r = ep_assistant_rapport();
 verifie('… un agent inconnu : 422', http_response_code() === 422 && isset($r['error']));
