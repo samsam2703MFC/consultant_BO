@@ -1,0 +1,5 @@
+/* Maquette : la deuxième ligne de la personne, et la coupure entre les deux. */
+.eq2-coup{position:absolute;top:33px;height:0;border-top:2px dotted var(--ink-3,#9a8f84);opacity:.7}
+.eq2-coup-t{position:absolute;top:8px;transform:translateX(-50%);font-size:11px;color:var(--ink-2,#6b6259);white-space:nowrap}
+.eqp-fo-trace{height:74px}
+.eq2-x{position:absolute;top:48px;transform:translateX(-50%);font-size:11px;color:var(--ink-2,#6b6259);background:none;border:0;padding:2px 4px;cursor:pointer;text-decoration:underline;white-space:nowrap}

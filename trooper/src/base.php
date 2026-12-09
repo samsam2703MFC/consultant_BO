@@ -11,7 +11,7 @@
 declare(strict_types=1);
 defined('TROOPER') || define('TROOPER', 1);
 
-const TR_SCHEMA_VERSION = 10;   // 10 : les dépenses des boutiques hors conversation (pubs des posts, rédaction du module Social)   // 9 : le community manager des boutiques (client, boutique des conversations)   // 8 : les contrôles automatiques   // 7 : les rapports des postes   // 6 : la fiche et la formation des postes   // 5 : les personnes, l'accès et les sessions (29/11/2026)
+const TR_SCHEMA_VERSION = 11;   // 11 : les dépôts versés dans consultant_BO (marketing, signage, social) inactifs   // 10 : les dépenses des boutiques hors conversation (pubs des posts, rédaction du module Social)   // 9 : le community manager des boutiques (client, boutique des conversations)   // 8 : les contrôles automatiques   // 7 : les rapports des postes   // 6 : la fiche et la formation des postes   // 5 : les personnes, l'accès et les sessions (29/11/2026)
 
 /**
  * Deux maisons pour le même code :
@@ -155,7 +155,7 @@ const TR_REGLAGES_INTERNES = ['ecoute.mots_auto', 'ecoute.mots_auto_compte', 'cr
 function tr_reglages_publics(): array {
     $out = TR_REGLAGES_DEFAUT;
     foreach (tr_tous('SELECT cle, val, secret FROM ai_tro_reglages') as $r) {
-        if (in_array($r['cle'], TR_REGLAGES_INTERNES, true) || str_starts_with((string) $r['cle'], 'btq.')) continue;   // btq. : les boutiques (src/boutiques.php)
+        if (in_array($r['cle'], TR_REGLAGES_INTERNES, true) || str_starts_with((string) $r['cle'], 'btq.') || str_starts_with((string) $r['cle'], 'direct.')) continue;   // btq. : les boutiques (src/boutiques.php) ; direct. : « En direct » (src/direct.php)
         $out[$r['cle']] = (int) $r['secret'] ? ($r['val'] !== '' ? '••••' . substr((string) $r['val'], -4) : '') : (string) $r['val'];
     }
     return $out;

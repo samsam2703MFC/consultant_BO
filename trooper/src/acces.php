@@ -238,6 +238,8 @@ function tr_acces_etat(): array {
             'depense_pdg' => tr_budget_jour()['depense'], 'depense_reseau' => round(tr_depense_reseau(), 2),
             'formateur' => tr_formateur_budget_etat(),   // le Formateur des manuels, à part (src/formateur.php)
             // le community manager des boutiques (src/boutiques.php) : le budget montré par boutique et par mois, son coefficient
-            'boutique_mois' => (string) tr_reglage('boutique.budget_mois'), 'boutique_coef' => (string) tr_reglage('boutique.coef'), 'boutiques' => tr_btq_budgets_du_mois()],
+            'boutique_mois' => (string) tr_reglage('boutique.budget_mois'), 'boutique_coef' => (string) tr_reglage('boutique.coef'), 'boutiques' => tr_btq_budgets_du_mois(),
+            // la voix et l'écoute des boutiques, payées au budget (09/12/2026) : € réels par 1 000 caractères et par minute
+            'boutique_prix_voix' => (string) tr_reglage('boutique.prix_voix', TR_BTQ_PRIX_VOIX), 'boutique_prix_ecoute' => (string) tr_reglage('boutique.prix_ecoute', TR_BTQ_PRIX_ECOUTE)],
     ];
 }

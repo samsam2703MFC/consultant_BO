@@ -8,7 +8,9 @@
 //   POST {op: audit_google, client, boutique, faits {langue, releve, fiche, classement, avis, actions}} → {phrase, fiche, classement, avis,
 //         actions [{theme, google}], humeur, portrait, budget, conversation} : les phrases de l'audit Google, au budget du mois
 //   POST {op: voix, client, boutique}            → sa dernière phrase en mp3 (base64) et son minutage
-//   POST {op: ecoute, client, boutique, audio, type} → {texte}
+//   POST {op: ecoute, client, boutique, audio, type} → {texte, budget}
+//   POST {op: voix_agent, client, boutique, texte, humeur} → la phrase d'un agent du dashboard (gardée par lui), en mp3
+// La voix et l'écoute sont payées au budget de la boutique (09/12/2026) ; budget épuisé : 402, type budget.
 // Le budget du mois de la boutique (500 € montrés, 100 € réels : ses conversations, la pub de ses posts, « Avec Trooper ») :
 //   POST {op: budget, client, boutique}                       → {budget}
 //   POST {op: pub_budgets, client, boutique, jours_max}       → {options [{n, nom, montre, reel, jours, rayon}], conseil, budget}
@@ -21,6 +23,8 @@
 // Le manuel « L'équipe IA » de la Formation (05/12/2026), lu par le module Formation du cockpit :
 //   POST {op: manuel, client}                     → {postes: [{id, nom, code, suit, mission, responsabilites, limites, controles,
 //                                                    rapport, questions, echelle}], humeurs, garde} : les postes tels que réglés
+// Les rappels de paiement des magasins (09/12/2026, src/rappels_paiement.php), lus par le dashboard (Directeur financier) :
+//   POST {op: rappels, client}                    → {delais {doux, rappel, puis}, defaut, regle} : réglés au back office
 define('TR_SANS_GARDE', true);
 require __DIR__ . '/_amorce.php';
 header('Cache-Control: no-store');
@@ -33,10 +37,11 @@ try {
     $op = (string) ($in['op'] ?? '');
     tr_json(match ($op) {
         'etat' => tr_btq_etat($in),
-        'proposer' => tr_btq_proposer($in),
-        'audit_google' => tr_btq_audit($in),
+        'proposer' => tr_direct_btq($in, 'proposer', static fn() => tr_btq_proposer($in)),          // suivie « En direct » (src/direct.php)
+        'audit_google' => tr_direct_btq($in, 'audit_google', static fn() => tr_btq_audit($in)),
         'voix' => tr_btq_voix($in),
         'ecoute' => tr_btq_ecoute($in),
+        'voix_agent' => tr_btq_voix_agent($in),
         'equipe' => tr_eqb_equipe($in),
         'concerne' => tr_eqb_concerne($in),
         'manuel' => tr_eqb_manuel($in),
@@ -45,7 +50,8 @@ try {
         'pub_engager' => tr_btq_pub_engager($in),
         'pub_liberer' => tr_btq_pub_liberer($in),
         'conso' => tr_btq_conso($in),
-        default => throw new InvalidArgumentException('op : etat, proposer, audit_google, voix, ecoute, equipe, concerne, manuel, budget, pub_budgets, pub_engager, pub_liberer ou conso'),
+        'rappels' => tr_btq_rappels($in),
+        default => throw new InvalidArgumentException('op : etat, proposer, audit_google, voix, voix_agent, ecoute, equipe, concerne, manuel, budget, pub_budgets, pub_engager, pub_liberer, conso ou rappels'),
     });
 } catch (InvalidArgumentException $e) {
     tr_erreur($e->getMessage(), 422);

@@ -9,6 +9,9 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const S = { etat: null, humeur: 'salut', mode: 'parle', parle: false, ecoute: null, vue: 'troop', missions: [], finies: null,
               occupe: false, dernierGeste: Date.now(), cligne: false, vis: null, visMode: 'parle', minuteurQ: null, memGenre: '' };
+  // Le mode cadre (09/12/2026) : la page dans le cockpit (Assistant IA › Assistant de la marque), `?cadre=cockpit`.
+  const CADRE = new URLSearchParams(location.search).get('cadre') === 'cockpit';
+  if (CADRE) document.documentElement.classList.add('cadre');
 
   /* ---------------------------------------------------------------- API */
   async function api(chemin, corps) {
@@ -165,6 +168,7 @@
   // centre (en grand), ses voisins sur les côtés, les plus loin derrière, de plus en plus petits et pâles.
   const COULEURS_H = ['', '#1E8E3E', '#5FAF74', '#A0968A', '#E3962F', '#C0392B'];
   function pointsAgents() {
+    if (CADRE) cadreFrise();
     const z = $('#anneau'); if (!z) return;
     const ag = S.agents || [], n = ag.length + 1;
     z.hidden = n < 2;
@@ -196,13 +200,14 @@
     const n = (S.agents || []).length; if (!n) return;
     i = ((i % (n + 1)) + n + 1) % (n + 1);
     S.agentI = i;
-    if (!i) { direAgent(null); poste(null); $('#bulle').textContent = S.accueilTexte || 'Hello ! Comment puis-je t\'aider ?'; dessiner(); pointsAgents(); return; }
+    if (!i) { direAgent(null); poste(null); $('#bulle').textContent = S.accueilTexte || 'Hello ! Comment puis-je t\'aider ?'; dessiner(); pointsAgents(); if (CADRE) cadreOnglet('rep'); return; }
     const a = S.agents[i - 1];
     poste(a.id, a.humeur || 2);
     // son humeur ET pourquoi (03/12/2026, Sam : « il me donne son humeur et une phrase qui explique son humeur et pourquoi ») :
     // la phrase vient du serveur (tr_humeur_phrase), il la dit s'il reste montré un instant
     $('#bulle').innerHTML = `<span class="agent-carte"><b>${esc(a.nom)}</b>${vignette(a)}${a.phrase ? `<span class="phrase">${esc(a.phrase)}</span>` : ''}${a.humeur ? `<span class="quand">son humeur du jour · mesurée à ${esc(a.le)}</span>` : ''}</span>`;
     pointsAgents();
+    if (CADRE) cadrePoste(a);
     direAgent(a);
   }
   function direAgent(a) {
@@ -328,7 +333,7 @@
     S.occupe = true; S.dernierGeste = Date.now();
     if (auRepos()) { $('#bulle').textContent = ''; repos(false); }   // la salutation du repos ne passe pas dans le fil
     else archiver();
-    S.qCourante = texte; S.agentI = 0; S.pose = null; pointsAgents();
+    S.qCourante = texte; S.agentI = 0; S.pose = null; pointsAgents(); if (CADRE) cadreOnglet('rep');
     $('#dit-pdg').hidden = false; $('#dit-pdg').textContent = (photo ? '📷 ' : '') + texte;
     $('#bulle').textContent = ''; $('#puces').innerHTML = ''; $('#sous-bulle').innerHTML = '';
     poste(null);
@@ -690,6 +695,11 @@
   function reglagesParAdresse() { if (location.hash === '#reglages') { reglages(); ouvrir('feuille-reglages'); } }
   window.addEventListener('hashchange', reglagesParAdresse);
   setTimeout(reglagesParAdresse, 0);
+  // Dans le cockpit (Assistant IA › Paramètres › Moteur et clés) : l'onglet rouvre les Réglages, même fermés à la même adresse.
+  if (CADRE) window.addEventListener('message', ev => {
+    if (ev.origin !== location.origin || ev.source !== window.parent || !ev.data || ev.data.troop !== 'aller' || ev.data.section !== 'reglages') return;
+    if (location.hash === '#reglages') reglagesParAdresse(); else location.replace('#reglages');
+  });
   // La roue d'un consultant ou d'un franchisé : qui il est, ses magasins, ce qu'il peut demander, se déconnecter.
   function reglagesPersonne(e) {
     const m = e.moi;
@@ -1015,9 +1025,61 @@
   }
   function defiler() { requestAnimationFrame(() => { const e = document.scrollingElement || document.documentElement; e.scrollTop = e.scrollHeight; }); }
 
+  /* ---------------------------------------------------------------- Le mode cadre du cockpit */
+  // `?cadre=cockpit` (09/12/2026, Sam : « intégrer le trooper dans l'agent AI du dashboard », la marque dans le cockpit) :
+  // sur 900 px et plus, la scène et la saisie à gauche (1/3), à droite (2/3) ce que Troop a fait — sa réponse (#sous-bulle,
+  // #puces, déplacés ici) ou le poste choisi dans la frise du haut. Le cockpit parent reçoit la hauteur ; les messages ne
+  // partent que vers notre propre origine (le cockpit est servi par le même serveur).
+  function cadreParent(m) { if (window.parent !== window) window.parent.postMessage(m, location.origin); }
+  function cadreMonter() {
+    if (!CADRE) return;
+    new ResizeObserver(() => cadreParent({ troop: 'hauteur', h: document.documentElement.scrollHeight })).observe(document.body);
+    if (!matchMedia('(min-width: 900px)').matches) return;
+    const fr = document.createElement('nav'); fr.id = 'frise'; fr.className = 'frise'; fr.setAttribute('aria-label', 'Les postes');
+    document.body.prepend(fr);
+    const d = document.createElement('aside'); d.id = 'cadre-droite'; d.className = 'cadre-droite';
+    d.innerHTML = '<nav class="cd-o" role="tablist" aria-label="Ce que Troop a fait"><button role="tab" data-cd="rep" aria-selected="true">Sa réponse</button>'
+      + '<button role="tab" data-cd="poste" aria-selected="false">Le poste choisi</button></nav>'
+      + '<div class="cd-k" data-cdk="rep"></div><div class="cd-k" data-cdk="poste" hidden><p class="vide">Choisis un poste dans la frise.</p></div>';
+    $('.app').after(d);
+    $('[data-cdk="rep"]', d).append($('#sous-bulle'), $('#puces'));
+    d.addEventListener('click', e => { const b = e.target.closest('[data-cd]'); if (b) cadreOnglet(b.dataset.cd);
+      const q = e.target.closest('[data-cdq]'); if (q) api('questions.php').then(j => { const x = j.questions.find(y => y.id === +q.dataset.cdq); if (x) pageQuestion(x); }).catch(() => {}); });
+    fr.addEventListener('click', e => { const b = e.target.closest('[data-fr]'); if (b) montrerAgent(+b.dataset.fr); });
+    cadreFrise();
+  }
+  function cadreOnglet(o) {
+    const d = $('#cadre-droite'); if (!d) return;
+    $$('[data-cd]', d).forEach(b => b.setAttribute('aria-selected', String(b.dataset.cd === o)));
+    $$('[data-cdk]', d).forEach(k => { k.hidden = k.dataset.cdk !== o; });
+  }
+  // la frise : Troop puis les agents d'accueil.php, portrait et nom ; l'humeur du jour par la couleur du nom
+  function cadreFrise() {
+    const fr = $('#frise'); if (!fr) return;
+    const i = S.agentI || 0;
+    fr.innerHTML = [null, ...(S.agents || [])].map((a, k) => `<button data-fr="${k}" class="${k === i ? 'on' : ''}" title="${a ? esc(a.nom) + (a.humeur ? ' · ' + esc(a.humeur_nom) : '') : 'Troop'}">`
+      + (a ? `<img src="${esc(a.portrait)}" alt="">` : R() ? R().svg('content', { size: 40 }) : '')
+      + `<b${a && a.humeur ? ` style="color:${COULEURS_H[a.humeur]}"` : ''}>${a ? esc(a.nom) : 'Troop'}</b></button>`).join('');
+  }
+  // l'onglet « Le poste choisi » : son portrait, son humeur, sa phrase, l'heure de la mesure, ses trois derniers rapports
+  async function cadrePoste(a) {
+    const k = $('[data-cdk="poste"]'); if (!k) return;
+    cadreOnglet('poste');
+    const tete = `<div class="cd-p"><img src="${esc(a.portrait)}" alt=""><div class="agent-carte cd-v"><h2>${esc(a.nom)}</h2>${vignette(a)}`
+      + `${a.phrase ? `<p class="phrase">${esc(a.phrase)}</p>` : ''}${a.humeur ? `<small>son humeur du jour · mesurée à ${esc(a.le)}</small>` : ''}</div></div>`;
+    k.innerHTML = tete + '<h3 class="sec">Ses derniers rapports</h3><p class="vide">Lecture…</p>';
+    let rap = null;
+    try { rap = ((await api('questions.php')).questions || []).filter(q => q.genre === 'rapport' && q.role === a.id).slice(0, 3); } catch (x) {}
+    if (S.agents[(S.agentI || 0) - 1] !== a) return;   // un autre poste a été choisi entre-temps
+    k.innerHTML = tete + '<h3 class="sec">Ses derniers rapports</h3>' + (rap === null ? '<p class="vide">Les rapports n\'ont pas pu être lus.</p>'
+      : rap.length ? '<div class="carte lst">' + rap.map(q => `<button class="ligne" data-cdq="${q.id}"><span class="t"><b>${esc(q.texte)}</b><small>${esc((q.parole || '').slice(0, 220))}</small></span><small>${quand(q.cree)}</small></button>`).join('') + '</div>'
+      : '<p class="vide">Pas encore de rapport de ce poste.</p>');
+  }
+
   /* ---------------------------------------------------------------- Départ */
   async function demarrer() {
     if (!R()) return setTimeout(demarrer, 50);
+    if (CADRE && !$('#cadre-droite') && !$('#frise')) cadreMonter();
     const h = new Date().getHours();
     humeur(h >= 22 || h < 6 ? 'mode-nuit' : 'salut');
     await chargerEtat();

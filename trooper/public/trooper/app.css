@@ -338,3 +338,40 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
 .md th { font-weight: 500; color: #7a736a; background: #FBF9F5; font-size: 11.5px; }
 .md td.num, .md th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .md td.ok { color: #3f7a52; } .md td.ko { color: #A32014; font-weight: 500; } .md td.nsp { color: #7A5207; }
+
+/* Le mode cadre du cockpit (09/12/2026, `?cadre=cockpit`) : la page dans Assistant IA › Assistant de la marque. Sur 900 px
+   et plus, la frise des postes en haut ; à gauche (1/3) la scène, les onglets et la saisie ; à droite (2/3) ce que Troop a
+   fait : sa réponse (#sous-bulle et #puces, déplacés au démarrage) ou le poste choisi. En dessous, la page reste celle du
+   téléphone. L'humeur d'un poste se lit à la couleur de son nom, sans pastille. */
+@media (min-width: 900px) {
+  html.cadre body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); grid-template-rows: auto minmax(0, 1fr); height: 100vh; overflow: hidden; }
+  html.cadre .frise { grid-column: 1 / -1; display: flex; gap: 4px; overflow-x: auto; padding: 8px 14px; border-bottom: 1px solid var(--color-border-tertiary); background: var(--color-surface); scrollbar-width: thin; }
+  html.cadre .frise button { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 84px; padding: 4px 2px 6px; border: 0; border-radius: 12px; background: none; cursor: pointer; color: var(--color-text-muted); }
+  html.cadre .frise button:hover { background: var(--color-background-secondary); }
+  html.cadre .frise button.on { background: var(--color-background-secondary); box-shadow: inset 0 0 0 1.5px var(--color-primary); }
+  html.cadre .frise img, html.cadre .frise svg { width: 40px; height: 40px; object-fit: contain; }
+  html.cadre .frise b { font-weight: 600; font-size: 11px; line-height: 1.2; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  html.cadre .app { grid-column: 1; grid-row: 2; max-width: none; width: 100%; min-height: 0; overflow-y: auto; padding-bottom: 0; }
+  html.cadre .bas { right: 66.667%; }
+  html.cadre .cadre-droite { grid-column: 2; grid-row: 2; min-height: 0; overflow-y: auto; padding: 16px 28px 40px; border-left: 1px solid var(--color-border-tertiary); background: var(--color-surface); }
+  html.cadre .cd-o { display: flex; gap: 22px; border-bottom: 1px solid var(--color-border-tertiary); margin-bottom: 14px; }
+  html.cadre .cd-o button { border: 0; background: none; padding: 8px 0 10px; font: 500 14px var(--font-ui); color: var(--color-text-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  html.cadre .cd-o button[aria-selected="true"] { color: var(--color-primary); border-bottom-color: var(--color-primary); }
+  html.cadre .cd-k[data-cdk="rep"]:not(:has(#sous-bulle > *)):not(:has(#puces > *))::before { content: 'Pose une question à Troop : sa réponse s\'affiche ici.'; color: var(--color-text-muted); font-size: 14px; }
+  html.cadre #sous-bulle .carte { box-shadow: none; background: var(--color-background-secondary); margin: 0 0 10px; }
+  html.cadre #puces { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; margin-top: 8px; }
+  html.cadre .cd-p { display: flex; gap: 18px; align-items: flex-start; margin-bottom: 18px; }
+  html.cadre .cd-p > img { width: 120px; height: auto; flex: none; }
+  html.cadre .cd-v { align-items: flex-start; gap: 4px; }
+  html.cadre .cd-v .jour { box-shadow: none; border: 1px solid var(--color-border-tertiary); }
+  html.cadre .cd-p h2 { font: 400 26px/1.2 var(--font-display); margin: 0 0 6px; color: var(--color-text); }
+  html.cadre .cd-p .phrase { margin: 8px 0 4px; font-size: 15px; }
+  html.cadre .cd-p small { color: var(--color-text-muted); }
+  html.cadre .cadre-droite .sec { font-size: 13px; font-weight: 600; color: var(--color-text-muted); margin: 0 0 8px; }
+  html.cadre .cadre-droite .ligne { width: 100%; text-align: left; }
+  html.cadre .cadre-droite .vide { text-align: left; padding: 4px 0; margin: 0; color: var(--color-text-muted); }
+  html.cadre .cd-v .phrase { max-width: 560px; text-align: left; }
+  /* les feuilles (une question, les réglages) au-dessus de la colonne de droite ; fermées, sans ombre qui dépasse */
+  html.cadre .feuille { left: 33.333%; max-width: 760px; }
+  html.cadre .feuille:not(.on) { box-shadow: none; }
+}

@@ -49,6 +49,7 @@ require_once __DIR__ . '/assistant_rapports.php';   // le rapport propre au maga
 require_once __DIR__ . '/stock_theorique.php';
 require_once __DIR__ . '/appels_offres.php';
 require_once __DIR__ . '/offres_agent.php';   // les offres aux clients et leur suivi : outil offres_clients (05/12/2026)
+require_once __DIR__ . '/rappels_agent.php';  // les impayés des entreprises et leurs rappels : outil impayes_clients (09/12/2026)
 
 const AM_MODELE = 'claude-opus-5-5';
 const AM_ECRANS = ['produits', 'taches', 'semaine', 'mois', 'fidelite', 'ops', 'promos', 'concurrence', 'stock', 'cmdfour', 'appels', 'aucun'];
@@ -193,6 +194,8 @@ const AM_KPIS = [
          'source' => 'dashboard · Achats › Matières › Appels d’offres', 'outil' => ['appel_offres']],
         ['kpi' => 'Offres aux clients', 'detail' => 'les offres en cours, devenues commandes ou archivées, leur suivi par le Spécialiste vente, ce qui attend le magasin, la conversion sur 30 jours',
          'source' => 'dashboard · Vendre › Offres', 'outil' => ['offres_clients']],
+        ['kpi' => 'Impayés des entreprises', 'detail' => 'les factures échues et à échoir des entreprises clientes, leurs rappels de paiement par le Directeur financier, ce qui attend le magasin, les factures payées après un rappel',
+         'source' => 'dashboard · Factures › Impayés des entreprises', 'outil' => ['impayes_clients']],
         ['kpi' => 'Prix à monter, avec leur lot', 'detail' => 'le levier du food cost : les produits sous la médiane des boulangeries proches', 'source' => 'cockpit · Benchmark', 'outil' => ['prix_a_monter'], 'objectif' => 'foodCost'],
         ['kpi' => 'Manuel opératoire', 'detail' => 'le sommaire, la recherche, la lecture d’un document', 'source' => 'Formation · manuel', 'outil' => ['manuel_sommaire', 'manuel_chercher', 'manuel_lire'], 'prof' => 'le sommaire'],
         // Le dossier de formation du magasin (22/11/2026) : ses formations continues, dans SA version (formation/src/formation_continue.php).
@@ -234,6 +237,7 @@ Tu connais le magasin par la fiche de faits jointe (JSON, lue dans l'ERP au mome
 - Les prix d'achat se lisent avec l'outil prix_matiere : « va me chercher le meilleur prix pour la salade ». Dis d'abord si la matière est libre ou de la centrale : une matière de la centrale ne se met pas en concurrence, son prix est négocié par le réseau. Pour une matière libre, compare à l'unité (au kilo, au litre, à la pièce) le prix payé, les tarifs des fournisseurs du magasin et le repère Bruyerre, que tu présentes toujours comme un prix public de catalogue, hors TVA et hors remise, pas comme une offre. Tu ne connais pas les prix des autres fournisseurs des environs : propose de les demander par un appel d'offres.
 - Les appels d'offres se gèrent avec l'outil appel_offres, pour les matières libres seulement. Tu peux en préparer un quand le franchisé le demande (« fais un appel d'offres pour la salade et les tomates ») : c'est un brouillon, tu n'envoies JAMAIS rien toi-même. Dis ce que le brouillon contient, à qui il partira, et que le franchisé le relit et l'envoie à l'écran appels ; les réponses arrivent dans la boîte mail du magasin, tu ne les lis pas.
 - Les offres aux clients (devis) se lisent avec l'outil offres_clients : « où en sont mes offres ? », « qui dois-je relancer ? ». Dis d'abord ce qui attend le franchisé (un message préparé à valider, un client à appeler) et renvoie-le à Vendre › Offres pour le faire : tu n'envoies, ne relances et ne convertis rien toi-même. Puis les offres en cours avec leur événement et leur montant, et combien sont devenues des commandes. Ne confonds pas avec les appels d'offres aux fournisseurs (appel_offres).
+- Les factures impayées des entreprises se lisent avec l'outil impayes_clients : « où en sont mes impayés ? », « qui dois-je appeler ? ». Dis d'abord ce qui attend le franchisé (un rappel écrit à valider, une entreprise à appeler) et renvoie-le à Factures › Impayés des entreprises pour le faire : tu n'envoies, ne relances et ne suspends rien toi-même, et tu ne proposes jamais seul une remise, un échéancier ou une note de crédit. Puis l'échu, les entreprises qui pèsent le plus, et ce que les rappels ont rapporté.
 - Le levier du food cost est le prix. L'outil prix_a_monter donne nos produits vendus sous la médiane des boulangeries concurrentes du magasin : le prix proposé (la médiane, arrondie) et le lot qui garde le prix actuel à la pièce pour qui prend plus. Présente toujours la hausse ET son lot ensemble, comme on le dirait au comptoir : « le croissant passe à 1,30 €, et les 4 restent à 4,40 € » — le client fidèle garde son prix en prenant plus, le panier monte. Le gain de l'outil est une borne haute (tout le volume au nouveau prix) : dis « jusqu'à ». Le prix se change au panel (écran produits) ; le lot se pose dans Promotions (écran promos).
 TXT;
 
@@ -581,12 +585,13 @@ const AM_SECONDES = 100;     // au-delà, le tour suivant est le dernier
  *  les hausses de prix avec leur lot (coOutils : prix_a_monter, 18/11/2026), et le dossier de formation du magasin
  *  (aiaOutilsFormation : dossier_formation, formation_lire, 22/11/2026), et le stock théorique des matières (stkOutils :
  *  stock_theorique, a_commander, ecarts_inventaire, 04/12/2026) et les prix et appels d'offres (apoOutils : prix_matiere,
- *  appel_offres), et les offres aux clients (oaOutils : offres_clients, 05/12/2026) — ajoutés à la fin : l'ordre fait
+ *  appel_offres), et les offres aux clients (oaOutils : offres_clients, 05/12/2026), et les impayés des entreprises
+ *  (rpOutils : impayes_clients, 09/12/2026) — ajoutés à la fin : l'ordre fait
  *  partie du préfixe gardé.
  *  Ordre et texte fixes : ils font partie du préfixe mis en cache. */
 function amOutils(): array
 {
-    return array_merge(amOutilsVentes(), aiaOutilsManuel(), aivOutils(), coOutils(), aiaOutilsFormation(), stkOutils(), apoOutils(), oaOutils());
+    return array_merge(amOutilsVentes(), aiaOutilsManuel(), aivOutils(), coOutils(), aiaOutilsFormation(), stkOutils(), apoOutils(), oaOutils(), rpOutils());
 }
 
 function amOutilsVentes(): array
@@ -840,7 +845,7 @@ function amOutil(string $nom, array $in, int $demandeur, array $faits = []): arr
             'ventes_par_heure' => amOutilHeures($demandeur, $in),
             'produits_vendus' => amOutilProduits($demandeur, $in),
             'prix_a_monter' => coOutilPrix($demandeur, $in, $faits),
-            default => stkOutilDe($nom, $in, $demandeur) ?? apoOutil($nom, $in, $demandeur) ?? oaOutil($nom, $in, $demandeur) ?? aiaOutil($nom, $in) ?? aiaOutilFormation($nom, $in, $demandeur) ?? aivOutil($nom, $in, $demandeur) ?? ['erreur' => 'outil inconnu : ' . $nom],
+            default => stkOutilDe($nom, $in, $demandeur) ?? apoOutil($nom, $in, $demandeur) ?? oaOutil($nom, $in, $demandeur) ?? rpOutil($nom, $in, $demandeur) ?? aiaOutil($nom, $in) ?? aiaOutilFormation($nom, $in, $demandeur) ?? aivOutil($nom, $in, $demandeur) ?? ['erreur' => 'outil inconnu : ' . $nom],
         };
     } catch (Throwable $e) {
         error_log('assistant, outil ' . $nom . ' : ' . $e->getMessage());

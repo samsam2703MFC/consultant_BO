@@ -1,0 +1,24 @@
+# CLAUDE.md — signage/ (régie d'affichage des écrans des magasins · tables `mar_sig_`)
+
+Lire aussi le `CLAUDE.md` de la racine. Le détail du fonctionnement est dans `README.md` de ce dossier.
+
+- **Ce dossier** (ajouté le 09/12/2026, demande de Sam : « transfère repo signage dans le repo consultant_BO sous le
+  dossier signage ») : la régie d'affichage, « Marketing en magasin ». Elle a eu son dépôt (`signage`, arrêté le
+  20/11/2026), puis le dossier `signage/` du dépôt `marketing` ; l'historique des deux est repris ici.
+- **Ce n'est pas du PHP** : Node.js ≥ 22.5 (`node:http`, `node:sqlite`), front Preact + HTM embarqué, aucun build.
+  `signage` n'est pas dans `DEPOT_DOMAINES` et son `public/` n'entre pas dans le site assemblé
+  (`shared/bin/assembler_public.php`) : c'est le service Node qui le sert.
+- **Tables** : `mar_sig_*`, dans la base SQLite de la régie (`data/signage.db` sur le serveur) et sa copie MariaDB
+  (`server/mirror.js`). Le préfixe reste celui du Marketing : on ne le renomme pas en changeant de dépôt
+  (`server/prefixe.js` le pose au démarrage, `deploy/prefixe.mjs` sait revenir en arrière).
+- **En ligne** : service systemd `signage`, `/var/www/signage`, derrière Apache à `/signage/` (et `/film`, les
+  adresses des écrans). Secrets du serveur dans `/etc/signage/signage.env` ; un secret absent du dépôt garde la valeur
+  du serveur.
+- **Livraison** : `.github/workflows/deploy-signage.yml`, sur la branche de déploiement, dès que `signage/**` change —
+  donc par l'avance rapide habituelle, sans ligne dans `shared/deploy.trigger`. Les fichiers déposés
+  (`public/media`, `public/surprise`, `public/anim`) et `data/` ne sont jamais touchés par la copie.
+- **Avec le module Marketing** (dépôt `marketing`) : par HTTP seulement. Le module affiche la régie dans un cadre
+  (`VITE_SIGNAGE_BASE`, `/signage/` par défaut) ; la régie lui demande qui est connecté par sa route de session
+  (`server/marketing-sso.js`). Aucun fichier de l'un n'est lu par l'autre.
+- **Tests** : `npm ci && npm test` (101 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
+  serveur après livraison.

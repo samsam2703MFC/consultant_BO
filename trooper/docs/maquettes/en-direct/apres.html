@@ -1,0 +1,91 @@
+<!-- Maquette (09/12/2026, Sam : « rajouter dans le admin de Trooper le visuel de où en est le prompt, et aussi pour chaque
+     shop que son prompt est en live ») — la section « En direct » du back office (rail › Suivi). Ce fragment est posé dans
+     #corps de la vraie page par code.cjs ; données de démonstration. -->
+<style>
+  .ed-tete { display: flex; align-items: baseline; gap: 12px; }
+  .ed-tete .maj { margin-left: auto; font-size: 12px; color: var(--doux); }
+  .ed-tete .maj i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 0; animation: ed-bat 1.6s infinite; }
+  @keyframes ed-bat { 50% { opacity: .25; } }
+  .ed-q { display: grid; grid-template-columns: 44px 1fr 150px; gap: 14px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--trait); }
+  .ed-q:last-child { border-bottom: 0; }
+  .ed-q img { width: 44px; height: 42px; object-fit: cover; object-position: center 25%; border-radius: 10px; background: #faf7f2; }
+  .ed-q .t { font-weight: 600; }
+  .ed-q .t small { font-weight: 500; color: var(--doux); margin-left: 6px; }
+  .ed-q .chrono { text-align: right; font: 600 20px/1 'Gotham'; }
+  .ed-q .chrono small { display: block; font: 500 11.5px/1.6 'Gotham'; color: var(--doux); }
+  .ed-etapes { display: flex; gap: 4px; margin: 8px 0 6px; }
+  .ed-etapes span { flex: 1; border: 1px solid var(--trait); border-radius: 6px; padding: 4px 6px; font-size: 11.5px; color: #b8b2a8; text-align: center; background: #fff; }
+  .ed-etapes span.fait { color: var(--texte); background: #faf7f2; }
+  .ed-etapes span.ici { color: var(--rubis); border-color: var(--rubis); font-weight: 600; }
+  .ed-etapes span.ici::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--rubis); margin-right: 5px; animation: ed-bat 1.2s infinite; }
+  .ed-maintenant { font-size: 13px; }
+  .ed-maintenant code { font-size: 12px; color: var(--doux); }
+  .ed-fil { font-size: 12px; color: var(--doux); margin-top: 3px; }
+  .ed-mission { display: grid; grid-template-columns: 1fr 220px 60px; gap: 12px; align-items: center; padding: 6px 0 0 58px; font-size: 13px; }
+  .ed-mission .barre-p { height: 6px; border-radius: 3px; background: #efe9e1; overflow: hidden; }
+  .ed-mission .barre-p div { height: 100%; background: var(--rubis); }
+  .ed-mission .pc { text-align: right; color: var(--doux); }
+  .grille td .pt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d4cdc3; margin-right: 8px; vertical-align: 1px; }
+  .grille td .pt.live { background: var(--ok); animation: ed-bat 1.2s infinite; }
+  .grille td.live-t { color: var(--ok); font-weight: 600; }
+  .grille td.repos-t { color: var(--doux); }
+  .grille .ed-mini { display: flex; gap: 3px; }
+  .grille .ed-mini span { width: 14px; height: 6px; border-radius: 2px; background: #e9e3da; }
+  .grille .ed-mini span.fait { background: #8a837a; } .grille .ed-mini span.ici { background: var(--rubis); }
+  .grille td.d, .grille th.d, .grille td.nw, .grille th { white-space: nowrap; }
+  .grille td.d, .grille th.d { text-align: right; }
+</style>
+
+<div class="ed-tete"><h1>En direct</h1><span class="maj"><i></i>relu toutes les 3 s · 14:32:08</span></div>
+<p class="aide">Ce que Troop fait maintenant : chaque prompt en cours, où il en est, et chaque boutique.</p>
+
+<div class="carte">
+  <h2>Les prompts en cours <span class="aide" style="font-weight:500">· 2</span></h2>
+
+  <div class="ed-q">
+    <img src="../metiers/trooper_M04-direction_MET-25_directeur-financier_H3-neutre.svg" alt="">
+    <div>
+      <div class="t">« Compare le CA de la semaine de chaque magasin avec l'an passé » <small>Toi · Directeur financier</small></div>
+      <div class="ed-etapes"><span class="fait">Reçu</span><span class="fait">Contexte</span><span class="fait">Claude réfléchit</span><span class="ici">Outils · 3</span><span>Réponse</span><span>Voix</span></div>
+      <div class="ed-maintenant">Lit le cockpit <code>/exploitation/reseau?periode=semaine</code></div>
+      <div class="ed-fil">Avant : <code>fiche_poste</code> 0,4 s · <code>cockpit_lire /ventes/semaines</code> 2,1 s · tour 2 sur 12</div>
+    </div>
+    <div class="chrono">0:38<small>Fable 5.2 · 41 200 jetons</small><small>0,32 € jusqu'ici</small></div>
+  </div>
+  <div class="ed-mission"><span>Sous-agent : graphique du CA, 12 magasins</span><span class="barre-p"><div style="width:60%"></div></span><span class="pc">60 %</span></div>
+
+  <div class="ed-q">
+    <img src="../metiers/trooper_M04-direction_MET-23_controle-qualite_H4-pas-content.svg" alt="">
+    <div>
+      <div class="t">« Les photos d'hier de Waterloo sont-elles notées ? » <small>Julie Consultant · Contrôle qualité</small></div>
+      <div class="ed-etapes"><span class="fait">Reçu</span><span class="fait">Contexte</span><span class="ici">Claude réfléchit</span><span>Outils</span><span>Réponse</span><span>Voix</span></div>
+      <div class="ed-maintenant">Claude écrit sa réponse</div>
+      <div class="ed-fil">Avant : <code>photos_taches Waterloo 08/12</code> 3,4 s · tour 2 sur 12</div>
+    </div>
+    <div class="chrono">0:12<small>Fable 5.2 · 18 900 jetons</small><small>0,09 € jusqu'ici</small></div>
+  </div>
+</div>
+
+<div class="carte defile">
+  <h2>Les boutiques <span class="aide" style="font-weight:500">· 2 en live sur 5 ce mois-ci</span></h2>
+  <table class="grille">
+    <thead><tr><th>Boutique</th><th>État</th><th>Ce qu'elle demande</th><th>Où en est le prompt</th><th class="d">Depuis</th><th>Dernière phrase de Troop</th><th class="d">Budget du mois</th></tr></thead>
+    <tbody>
+      <tr><td class="nw"><span class="pt live"></span><b>Halle</b></td><td class="live-t nw">en live</td><td>Créer un post · 3 posts (ven., sam., dim.)</td>
+        <td><div class="ed-mini"><span class="fait"></span><span class="fait"></span><span class="ici"></span><span></span></div><small>Claude écrit les propositions</small></td>
+        <td class="d">0:14</td><td><small>—</small></td><td class="d">142 € / 500 €</td></tr>
+      <tr><td class="nw"><span class="pt live"></span><b>Waterloo</b></td><td class="live-t nw">en live</td><td>Audit Google de la boutique</td>
+        <td><div class="ed-mini"><span class="fait"></span><span class="ici"></span><span></span><span></span></div><small>Lit la fiche et les 38 avis</small></td>
+        <td class="d">0:06</td><td><small>« Ta note tient à 4,6 ; trois avis attendent une réponse. »</small></td><td class="d">88 € / 500 €</td></tr>
+      <tr><td class="nw"><span class="pt"></span><b>Corbais</b></td><td class="repos-t nw">au repos</td><td>Créer un post · une autre idée pour sam.</td>
+        <td><small>Fini · 2 propositions rendues</small></td>
+        <td class="d">il y a 4 min</td><td><small>« Samedi, la galette au frangipane : c'est la semaine. »</small></td><td class="d">61 € / 500 €</td></tr>
+      <tr><td class="nw"><span class="pt"></span><b>Gosselies</b></td><td class="repos-t nw">au repos</td><td>Question à l'Assistant IA du dashboard</td>
+        <td><small>Fini</small></td>
+        <td class="d">09:12</td><td><small>« Tes ventes du matin tiennent l'objectif. »</small></td><td class="d">23 € / 500 €</td></tr>
+      <tr><td class="nw"><span class="pt"></span><b>Namur</b></td><td class="repos-t nw">au repos</td><td><small>rien aujourd'hui</small></td>
+        <td></td><td class="d">lun. 07/12</td><td><small>—</small></td><td class="d">9 € / 500 €</td></tr>
+    </tbody>
+  </table>
+  <p class="aide" style="margin:10px 0 0">En live : une demande que Troop traite maintenant. Le budget est le montré (le réel est dans Budget).</p>
+</div>

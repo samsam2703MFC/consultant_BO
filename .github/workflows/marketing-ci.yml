@@ -1,0 +1,1090 @@
+# L'application Marketing (marketing/app/) : ses tests, puis sa livraison.
+#
+# Elle est entrée dans ce dépôt le 09/12/2026 (elle avait le sien, samsam2703MFC/marketing, où ce fichier s'appelait
+# ci.yml). Ce qui a changé avec le dépôt, et rien d'autre :
+#   - chaque commande part de marketing/app/ (defaults.run.working-directory) ;
+#   - les tests tournent sur une pull request qui touche marketing/app/ ;
+#   - la livraison suit la règle du dépôt (shared/CLAUDE.md) : elle part de la branche de déploiement, quand
+#     marketing/app/deploy.trigger y change (une ligne ajoutée, comme shared/deploy.trigger pour le cockpit), ou par
+#     « Run workflow » lancé sur cette branche ;
+#   - l'accès SSH : les secrets du Marketing (SSH_* / DEPLOY_*) s'ils sont recopiés ici, sinon ceux du cockpit
+#     (même serveur : DEPLOY_SSH_PASSWORD, compte root).
+# Cible, adresses publiques, base et fichiers du serveur : inchangés (/var/www/html/marketing, /var/www/private/marketing).
+name: Marketing — CI et livraison
+
+on:
+  push:
+    branches: [claude/deploiement-application-serveur-lmz1bm]
+    paths: ['marketing/app/deploy.trigger']
+  pull_request:
+    paths: ['marketing/app/**', '.github/workflows/marketing-ci.yml']
+  # Permet de relancer après avoir renseigné les secrets, sans commit vide.
+  workflow_dispatch:
+    inputs:
+      baseline:
+        # Une base dont les tables mar_* existent déjà mais dont le registre est
+        # vide (créée hors de ce runner) fait échouer la première migration sur
+        # « table already exists ». Cocher une fois, après avoir vérifié que le
+        # schéma est bien à jour : les fichiers sont inscrits, rien n'est exécuté.
+        description: 'Inscrire les migrations au registre sans les exécuter (--baseline)'
+        type: boolean
+        default: false
+
+# Une livraison à la fois ; les tests d'une pull request ne retiennent pas la file.
+concurrency:
+  group: marketing-ci-${{ github.event_name == 'pull_request' && github.ref || 'livraison' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Le service MySQL 8 fait ici ce que l'environnement de développement ne
+  # permettait pas : rejouer le schéma sur le moteur réellement visé, et non sur
+  # un MariaDB de substitution.
+  test:
+    name: Schéma, API, front
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: marketing/app
+
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: marketing_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql
+
+      - name: Installer Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: marketing/app/package-lock.json
+
+      - name: Appliquer les migrations et les seeds
+        env:
+          MAR_DB_HOST: 127.0.0.1
+          MAR_DB_PORT: '3306'
+          MAR_DB_NAME: marketing_test
+          MAR_DB_USER: root
+          MAR_DB_PASSWORD: root
+        run: php db/migrate.php
+
+      - name: Vérifier l'idempotence du runner
+        env:
+          MAR_DB_HOST: 127.0.0.1
+          MAR_DB_PORT: '3306'
+          MAR_DB_NAME: marketing_test
+          MAR_DB_USER: root
+          MAR_DB_PASSWORD: root
+        # Un second passage ne doit rien casser : c'est exactement ce que fera
+        # chaque déploiement suivant sur une base déjà migrée.
+        run: php db/migrate.php
+
+      - name: Vérifier le préfixe mar_
+        run: |
+          # Une table sans préfixe est une régression : la convention est absolue. Seule
+          # exception : les tables communes de l'ERP (erp_, la table des clés erp_cles).
+          stray=$(mysql -h 127.0.0.1 -uroot -proot -N -e \
+            "SELECT COUNT(*) FROM information_schema.tables
+             WHERE table_schema='marketing_test' AND table_name NOT LIKE 'mar\\_%' AND table_name NOT LIKE 'erp\\_%';")
+          echo "Objets hors préfixe : $stray"
+          test "$stray" -eq 0
+
+      - name: Vérifier la numérotation des migrations
+        run: |
+          # Deux migrations ont porté le même numéro deux fois — 020 puis 023 —
+          # écrites en parallèle sans que l'une sache de l'autre. Le runner les
+          # suit par leur nom de fichier, donc rien n'échoue : elles s'appliquent
+          # toutes les deux, dans l'ordre alphabétique. C'est précisément ce qui
+          # rend la collision indétectable, et qui la fera revenir.
+          #
+          # Renuméroter après coup n'est pas une option : un fichier renommé est
+          # inconnu du registre, donc rejoué, et son ADD COLUMN échoue sur une
+          # colonne déjà là — le déploiement s'arrête au milieu. Les deux
+          # doublons existants restent donc en place, nommés ici pour qu'on
+          # sache qu'ils sont connus et non oubliés. Tout nouveau doublon est
+          # refusé à l'entrée, quand il ne coûte encore qu'un renommage.
+          connus="020 023"
+
+          doublons=$(ls db/migrations/*.sql \
+            | sed 's#.*/##; s/^\([0-9]\{3\}\).*/\1/' \
+            | sort | uniq -d)
+
+          nouveaux=""
+          for numero in $doublons; do
+            case " $connus " in
+              *" $numero "*) ;;
+              *) nouveaux="$nouveaux $numero" ;;
+            esac
+          done
+
+          if [ -n "$nouveaux" ]; then
+            echo "::error::Numéro de migration en double :$nouveaux"
+            echo "Prenez le premier numéro libre : un fichier déjà appliqué ne se renomme pas,"
+            echo "le registre le suit par son nom et le rejouerait au déploiement suivant."
+            ls db/migrations/*.sql | sed 's#.*/##'
+            exit 1
+          fi
+
+          echo "Numérotation des migrations : aucun doublon nouveau (connus :$connus)"
+
+      # `migrate.php` rejoue les fichiers `_vues` à chaque passage. Une vue
+      # redéfinie ailleurs se fait donc écraser au passage suivant : ce qui
+      # marche au premier déploiement casse au second, sans qu'aucune migration
+      # n'ait échoué. Une seule définition par vue, dans un fichier `_vues`.
+      - name: Vérifier que les vues vivent dans les fichiers de vues
+        run: |
+          coupables=$(grep -ln 'CREATE OR REPLACE VIEW\|CREATE VIEW' db/migrations/*.sql \
+            | grep -v '_vues' || true)
+
+          if [ -n "$coupables" ]; then
+            echo "::error title=Vue hors fichier de vues::$coupables"
+            echo 'Une vue redéfinie hors d'"'"'un fichier `_vues` est restaurée au'
+            echo 'passage suivant de migrate.php, qui rejoue ces fichiers-là.'
+            exit 1
+          fi
+
+          echo 'Chaque vue vit dans un fichier de vues.'
+
+      - name: Lint PHP
+        run: find api -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      # La règle des clés du dépôt (09/12/2026) : erp_cles n'est lue et écrite que par les accesseurs —
+      # api/src/Support/Keys.php ici, api/social/src/cles.php pour l'API Social, shared/src/erp_cles.php pour le
+      # cockpit. Une requête ailleurs échoue ici, avant d'arriver en ligne.
+      - name: Clés — erp_cles par les accesseurs seulement
+        run: php ../../shared/bin/tests_cles_acces.php
+
+      - name: Tests de l'API
+        env:
+          MAR_DB_HOST: 127.0.0.1
+          MAR_DB_PORT: '3306'
+          MAR_DB_NAME: marketing_test
+          MAR_DB_USER: root
+          MAR_DB_PASSWORD: root
+        run: |
+          set -o pipefail
+          # La sortie va aussi dans le résumé du run : le téléchargement des
+          # logs passe par un hôte que tout le monde n'atteint pas, et un échec
+          # qu'on ne peut pas lire oblige à deviner ce qui a cassé.
+          php api/tests/smoke.php 2>&1 | tee /tmp/tests.txt || echec=1
+
+          {
+            echo '### Tests de l'"'"'API'
+            echo
+            echo '```'
+            grep -E '✗|Fatal error|Uncaught|réussis' /tmp/tests.txt | head -40 || tail -20 /tmp/tests.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Une annotation en plus du résumé : elle est servie par l'API des
+          # check-runs, là où le résumé ne l'est pas. C'est ce qui rend un échec
+          # lisible sans télécharger les logs.
+          if [ -n "${echec:-}" ]; then
+            details=$(grep -E '✗|Fatal error|Uncaught|réussis' /tmp/tests.txt | head -20 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Tests de l'API::${details}"
+          fi
+
+          exit "${echec:-0}"
+
+      - name: Installer les dépendances front
+        run: npm ci
+
+      # Une seule application : le module sert au pilotage de la marque. La
+      # version franchisée (/marketingc) est retirée — les boutiques n'ont pas
+      # de compte sur ce module (31/10/2026).
+      - name: Typecheck et build — Réseau
+        env:
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || vars.DEPLOY_PATH || '/var/www/html/marketing' }}
+          # Le cockpit du BO (KPI d'une période, documents joints d'une campagne), sur le même serveur.
+          COCKPIT_PATH: ${{ vars.COCKPIT_PATH || '/consulant_bo' }}
+        run: |
+          URL_PATH=$(printf '%s' "$DEPLOY_DIR" | sed 's|^/var/www/html||; s|/$||')
+          VITE_ROLE=BRAND_ADMIN VITE_BASE="$URL_PATH/" VITE_API_BASE="$URL_PATH" VITE_COCKPIT_BASE="$COCKPIT_PATH" \
+            VITE_RESEAU_BASE="$URL_PATH/" npm run build
+          rm -rf dist-reseau && mv dist dist-reseau
+          echo "Réseau : base=$URL_PATH/"
+
+      - name: Archiver les builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: |
+            marketing/app/dist-reseau/
+          # Sans cela, `.htaccess` est écarté : la v4 exclut les fichiers cachés
+          # par défaut. Or c'est lui qui porte la réécriture vers le contrôleur
+          # frontal — sans lui, toute l'API répond 404 alors que les fichiers
+          # sont bien en place.
+          include-hidden-files: true
+          retention-days: 7
+
+  deploy:
+    name: Déploiement
+    needs: test
+    if: github.ref == 'refs/heads/claude/deploiement-application-serveur-lmz1bm' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: marketing/app
+
+    # Conventions reprises de back_office_ws_franchisor, qui se déploie déjà sur
+    # ce serveur : mêmes noms de secrets, même méthode. Un dépôt de plus ne doit
+    # pas inventer sa propre façon de faire.
+    # Les deux conventions de nommage sont acceptées : celle de
+    # back_office_ws_franchisor (SSH_*) et celle que ce dépôt utilisait avant
+    # d'être aligné (DEPLOY_*). Le déploiement ne doit pas échouer sur un nom.
+    env:
+      # Dans ce dépôt (09/12/2026) : à défaut des secrets du Marketing, le serveur et le compte du cockpit
+      # (.github/workflows/deploy.yml : 185.180.206.46, root, secret DEPLOY_SSH_PASSWORD).
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PASSWORD: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+      SSH_KEY: ${{ secrets.SSH_KEY || secrets.DEPLOY_SSH_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS || secrets.DEPLOY_KNOWN_HOSTS }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      CONFIG_DIR: ${{ vars.CONFIG_DIR || '/var/www/private/marketing' }}
+      MAR_DB_NAME: ${{ secrets.MAR_DB_NAME }}
+      MAR_WEBSHOP_API_TOKEN: ${{ secrets.MAR_WEBSHOP_API_TOKEN }}
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || vars.DEPLOY_PATH || '/var/www/html/marketing' }}
+      DEPLOY_DIR_FRANCHISE: ${{ vars.DEPLOY_DIR_FRANCHISE || '/var/www/html/marketingc' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Récupérer les builds
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          # Un seul dossier archivé : l'artefact en garde le CONTENU, à plat, sans
+          # le dossier lui-même (avec deux dossiers, il gardait leurs noms). On le
+          # redépose donc explicitement dans `dist-reseau`, où les étapes suivantes
+          # le cherchent.
+          path: marketing/app/dist-reseau
+
+      - name: Vérifier les builds récupérés
+        run: |
+          for d in dist-reseau; do
+            [ -f "$d/index.html" ] || { echo "::error title=Build manquant::$d/index.html absent"; exit 1; }
+            # Le .htaccess porte la réécriture vers l'API : absent, tout répond
+            # 404 alors que les fichiers sont bien déployés.
+            [ -f "$d/.htaccess" ] || { echo "::error title=Réécriture manquante::$d/.htaccess absent — les fichiers cachés ont été écartés de l'artefact"; exit 1; }
+            echo "  $d : $(find "$d" -type f | wc -l) fichiers, .htaccess présent"
+          done
+
+      # Non configuré = on saute, en restant vert. Un dépôt pas encore branché
+      # ne doit pas afficher un échec permanent qui finit par être ignoré —
+      # c'est la règle déjà appliquée dans notify-landing.yml.
+      - name: Vérifier la configuration
+        id: check
+        run: |
+          # Inventaire lisible dans le résumé du run : uniquement des noms et
+          # des présences, jamais une valeur.
+          {
+            echo "### Configuration du déploiement"
+            echo
+            echo "| Élément | État |"
+            echo "|---|---|"
+            printf '| `SSH_HOST` (ou `DEPLOY_HOST`) | %s |\n'         "$([ -n "$SSH_HOST" ] && echo 'présent' || echo '**absent**')"
+            printf '| `SSH_USER` (ou `DEPLOY_USER`) | %s |\n'         "$([ -n "$SSH_USER" ] && echo 'présent' || echo '**absent**')"
+            printf '| `SSH_PASSWORD` / `SSH_KEY` | %s |\n'            "$([ -n "$SSH_PASSWORD" ] || [ -n "$SSH_KEY" ] && echo 'présent' || echo '**absent**')"
+            printf '| `SSH_KNOWN_HOSTS` | %s |\n'                      "$([ -n "$SSH_KNOWN_HOSTS" ] && echo 'présent — empreinte vérifiée' || echo 'absent — vérification désactivée')"
+            printf '| `DEPLOY_DIR` | `%s` |\n'                        "$DEPLOY_DIR"
+            printf '| `CONFIG_DIR` | `%s` |\n'                        "$CONFIG_DIR"
+            printf '| `MAR_DB_NAME` | %s |\n'                         "$([ -n "$MAR_DB_NAME" ] && echo 'présent — le .env sera écrit' || echo 'absent — .env laissé en place')"
+            printf '| `MAR_WEBSHOP_API_TOKEN` | %s |\n'               "$([ -n "$MAR_WEBSHOP_API_TOKEN" ] && echo 'présent — bons de campagne actifs' || echo 'absent — la sous-étape « Bons » le dira')"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ]; then
+            {
+              echo "### Déploiement non configuré"
+              echo
+              echo "Secrets attendus dans **Settings → Secrets and variables → Actions** :"
+              echo "- \`SSH_HOST\` — ex. 185.180.206.46  *(ou \`DEPLOY_HOST\`)*"
+              echo "- \`SSH_USER\`  *(ou \`DEPLOY_USER\`)*"
+              echo "- \`SSH_PASSWORD\` *(ou \`DEPLOY_PASSWORD\`, ou \`SSH_KEY\`/\`DEPLOY_SSH_KEY\`)*"
+              echo
+              echo "Variables facultatives : \`SSH_PORT\` (défaut 22), \`DEPLOY_DIR\`"
+              echo "(défaut \`/var/www/html/marketing\`)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "Déploiement sauté : SSH_HOST ou SSH_USER absent."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$SSH_PASSWORD" ] && [ -z "$SSH_KEY" ]; then
+            echo "SSH_HOST est défini mais ni SSH_PASSWORD ni SSH_KEY : impossible de s'authentifier."
+            exit 1
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # La clé prime sur le mot de passe quand les deux existent : le commentaire
+      # de deploy.yml dans back_office_ws_franchisor recommande lui-même la clé.
+      - name: Préparer l'accès SSH
+        if: steps.check.outputs.configured == 'true'
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          install -m 700 -d ~/.ssh
+
+          # L'empreinte de l'hôte, quand elle est fournie, évite d'accepter
+          # aveuglément n'importe quel serveur répondant à cette adresse.
+          HOST_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+
+          if [ -n "$SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+            chmod 600 ~/.ssh/known_hosts
+
+            # Une empreinte fournie ne suffit pas : encore faut-il qu'elle couvre
+            # cet hôte. Sinon ssh refuse la connexion pour une clé manquante, ce
+            # qui ressemble à un refus d'authentification et envoie chercher le
+            # problème au mauvais endroit.
+            if ssh-keygen -F "$SSH_HOST" -f ~/.ssh/known_hosts > /dev/null 2>&1; then
+              HOST_OPTS="-o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+              echo "Empreinte d'hôte trouvée : vérification activée."
+            else
+              # On avertit fort plutôt que de bloquer le déploiement sur un secret
+              # incomplet : sans entrée utilisable, on n'est pas plus protégé en
+              # échouant qu'en continuant.
+              echo "::warning title=Empreinte d'hôte inutilisable::SSH_KNOWN_HOSTS ne contient aucune entrée pour cet hôte — vérification désactivée. Régénérez-la avec : ssh-keyscan -t rsa,ecdsa,ed25519 <hôte>"
+              echo "Empreinte fournie mais sans entrée pour cet hôte : vérification désactivée."
+            fi
+          else
+            echo "Pas d'empreinte d'hôte : vérification désactivée (ajoutez SSH_KNOWN_HOSTS)."
+          fi
+
+          # sshpass est installé d'office : la clé peut se révéler inutilisable et
+          # le mot de passe devenir le seul recours.
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+
+          CHOSEN=""
+          if [ -n "$SSH_KEY" ]; then
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+            chmod 600 ~/.ssh/id_deploy
+            KEY_OPTS="-p $SSH_PORT -i $HOME/.ssh/id_deploy $HOST_OPTS"
+
+            # Une clé peut authentifier sans rien permettre : c'est le cas d'une
+            # clé à commande forcée (`command=` dans authorized_keys), qui ignore
+            # la commande demandée et sort en silence. On l'écarte en vérifiant
+            # qu'un simple echo revient.
+            if probe=$(ssh $KEY_OPTS -o BatchMode=yes -o ConnectTimeout=15 \
+                         "$SSH_USER@$SSH_HOST" 'echo SSH_PROBE_OK' 2>&1) \
+               && [ "${probe#*SSH_PROBE_OK}" != "$probe" ]; then
+              CHOSEN=key
+              echo "SSH_OPTS=$KEY_OPTS" >> "$GITHUB_ENV"
+              echo "SSH_CMD=ssh" >> "$GITHUB_ENV"
+              echo "Authentification par clé : opérationnelle."
+            else
+              echo "::warning title=Clé SSH inutilisable::La clé authentifie mais n'exécute aucune commande — typiquement une clé à commande forcée. Repli sur SSH_PASSWORD."
+              echo "Clé refusée pour l'exécution de commandes."
+            fi
+          fi
+
+          if [ -z "$CHOSEN" ]; then
+            if [ -z "$SSH_PASSWORD" ]; then
+              echo "::error title=Aucune authentification exploitable::La clé n'exécute pas de commande et SSH_PASSWORD n'est pas défini. Ajoutez SSH_PASSWORD, ou installez une clé de déploiement sans commande forcée dans authorized_keys."
+              exit 1
+            fi
+            # BatchMode=no EN TÊTE : les commandes ajoutent « -o BatchMode=yes », qui interdit à ssh de demander un
+          # mot de passe, et sshpass n'aurait plus rien à remplir (« Permission denied » même avec le bon). ssh garde
+          # la première valeur reçue pour une option : celle-ci l'emporte, en mode mot de passe seulement.
+          echo "SSH_OPTS=-p $SSH_PORT -o BatchMode=no $HOST_OPTS" >> "$GITHUB_ENV"
+            echo "SSH_CMD=sshpass -e ssh" >> "$GITHUB_ENV"
+            echo "Authentification par mot de passe."
+          fi
+
+      - name: Préparer le répertoire distant
+        if: steps.check.outputs.configured == 'true'
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          # Chaque contrôle laisse une trace : la version précédente enchaînait
+          # mkdir et la détection de rsync avec &&, et un échec sortait
+          # silencieusement — impossible de savoir lequel des deux avait cédé.
+          # `which` en secours de `command -v`, que tous les shells n'ont pas.
+          out=$($SSH_CMD $SSH_OPTS -o BatchMode=yes -o ConnectTimeout=15 "$SSH_USER@$SSH_HOST" "
+            echo \"USER=\$(id -un 2>/dev/null)\"
+            if mkdir -p '$DEPLOY_DIR' '$DEPLOY_DIR/api' '$DEPLOY_DIR/db' 2>&1; then
+              echo MKDIR_OK
+            else
+              echo MKDIR_FAIL
+            fi
+            if [ -w '$DEPLOY_DIR' ]; then echo WRITABLE; else echo NOT_WRITABLE; fi
+
+            # Dossier des visuels envoyés depuis l'assistant. Créé ici, et non
+            # à la première image : c'est le compte du déploiement qui peut
+            # créer un dossier à la racine, tandis que le serveur web doit
+            # pouvoir y écrire ensuite. rsync publiant sans --delete, les
+            # visuels déjà en place y survivent aux mises à jour.
+            if mkdir -p '$DEPLOY_DIR/uploads' 2>&1; then
+              chgrp www-data '$DEPLOY_DIR/uploads' 2>/dev/null && chmod 2775 '$DEPLOY_DIR/uploads' 2>/dev/null || chmod 0777 '$DEPLOY_DIR/uploads' 2>/dev/null
+              echo \"UPLOADS=\$(ls -ld '$DEPLOY_DIR/uploads' 2>/dev/null | awk '{print \\\$1, \\\$3, \\\$4}')\"
+            else
+              echo UPLOADS_FAIL
+            fi
+
+            r=\$(command -v rsync 2>/dev/null || which rsync 2>/dev/null || echo '')
+            if [ -n \"\$r\" ]; then echo \"RSYNC=\$r\"; else echo RSYNC_MISSING; fi
+            p=\$(command -v php 2>/dev/null || which php 2>/dev/null || echo '')
+            if [ -n \"\$p\" ]; then echo \"PHP=\$p\"; else echo PHP_MISSING; fi
+          " 2>&1) || true
+
+          printf '%s\n' "$out"
+          {
+            echo "### Diagnostic serveur"
+            echo '```'
+            printf '%s\n' "$out"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          fail=0
+          case "$out" in
+            *MKDIR_FAIL*|*NOT_WRITABLE*)
+              echo "::error title=Droits insuffisants::L'utilisateur SSH ne peut pas écrire dans $DEPLOY_DIR. Sur le serveur : chown -R <utilisateur>:www-data $DEPLOY_DIR"
+              fail=1 ;;
+          esac
+          case "$out" in
+            *RSYNC_MISSING*)
+              echo "::error title=rsync absent::rsync introuvable pour l'utilisateur SSH. Sur le serveur : apt-get install -y rsync"
+              fail=1 ;;
+          esac
+          case "$out" in
+            *PHP_MISSING*)
+              echo "::error title=php absent::php introuvable pour l'utilisateur SSH — les migrations ne pourront pas s'exécuter."
+              fail=1 ;;
+          esac
+          case "$out" in
+            *MKDIR_OK*) ;;
+            *)
+              echo "::error title=Commande distante muette::Aucun marqueur reçu. Sortie brute : $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-350)"
+              fail=1 ;;
+          esac
+
+          exit $fail
+
+      # rsync SANS --delete : le répertoire vit sous une racine web partagée avec
+      # d'autres modules, et un DEPLOY_DIR mal réglé effacerait leurs fichiers.
+      - name: Publier l'API et les migrations
+        if: steps.check.outputs.configured == 'true'
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          RSYNC="rsync -rltDz --omit-dir-times"
+          if [ -n "$SSH_KEY" ]; then PRE=""; else PRE="sshpass -e"; fi
+          # Filet : l'étape précédente crée ces répertoires, mais un rsync vers
+          # une destination absente échoue sur un code 11 laconique — mieux vaut
+          # s'en assurer ici que de rediagnostiquer une erreur d'E/S.
+          $SSH_CMD $SSH_OPTS "$SSH_USER@$SSH_HOST" \
+            "mkdir -p '$DEPLOY_DIR/api' '$DEPLOY_DIR/db'"
+          $PRE $RSYNC --exclude 'tests' --exclude '/social' -e "ssh $SSH_OPTS" api/ "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/api/"
+          $PRE $RSYNC -e "ssh $SSH_OPTS" db/ "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/db/"
+
+          # Le pointeur indique à l'API où trouver sa configuration. Il vivait
+          # dans l'étape d'écriture du .env, conditionnée aux secrets de base :
+          # sans eux l'étape est sautée, et le pointeur n'était jamais posé — une
+          # installation par ailleurs correcte ne trouvait alors aucune
+          # configuration. Il appartient au déploiement, pas aux identifiants.
+          printf '%s\n' "$CONFIG_DIR/.env" > .env-path
+          $PRE rsync -a --chmod=644 -e "ssh $SSH_OPTS" .env-path "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/api/.env-path"
+          $SSH_CMD $SSH_OPTS "$SSH_USER@$SSH_HOST" \
+            "chmod 644 '$DEPLOY_DIR/api/.env-path'"
+          rm -f .env-path
+
+      # Optionnel : si les secrets de base sont renseignés, le .env est (ré)écrit
+      # à chaque déploiement, **au-dessus** de la racine du déploiement — celle-ci
+      # est servie par le serveur web, un .env posé dedans serait téléchargeable.
+      - name: Écrire la configuration base sur le serveur
+        if: steps.check.outputs.configured == 'true' && env.MAR_DB_NAME != ''
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+          MAR_DB_HOST: ${{ secrets.MAR_DB_HOST }}
+          MAR_DB_PORT: ${{ secrets.MAR_DB_PORT }}
+          MAR_DB_NAME: ${{ secrets.MAR_DB_NAME }}
+          MAR_DB_USER: ${{ secrets.MAR_DB_USER }}
+          MAR_DB_PASSWORD: ${{ secrets.MAR_DB_PASSWORD }}
+          # Tables de l'ERP que le module lit. Des variables, pas des secrets :
+          # un nom de table ne se cache pas, et il doit rester relisible pour
+          # comprendre une reprise qui ne trouve rien. Vides, elles ne touchent
+          # à rien — le serveur garde ce qui y est déjà réglé à la main.
+          MAR_ERP_SHOPS_TABLE: ${{ vars.MAR_ERP_SHOPS_TABLE }}
+          MAR_ERP_ROYALTY_INVOICE_TABLE: ${{ vars.MAR_ERP_ROYALTY_INVOICE_TABLE }}
+          MAR_ERP_ROYALTY_LINE_TABLE: ${{ vars.MAR_ERP_ROYALTY_LINE_TABLE }}
+          MAR_ERP_PRODUCTS_TABLE: ${{ vars.MAR_ERP_PRODUCTS_TABLE }}
+          MAR_ERP_CUSTOMERS_TABLE: ${{ vars.MAR_ERP_CUSTOMERS_TABLE }}
+          # API du webshop, pour les bons de campagne. L'adresse est une
+          # variable (le webshop vit sur ce même serveur) ; le jeton, un secret :
+          # c'est l'admin_token de la config.php du webshop.
+          MAR_WEBSHOP_API_BASE: ${{ vars.MAR_WEBSHOP_API_BASE || 'http://185.180.206.46/webshop/api' }}
+          MAR_WEBSHOP_API_TOKEN: ${{ secrets.MAR_WEBSHOP_API_TOKEN }}
+        run: |
+          umask 077
+          # Valeurs entre guillemets et échappées : sans cela, un mot de passe
+          # bordé d'espaces ou déjà entouré de guillemets serait tronqué à la
+          # relecture, et l'authentification échouerait sans indice.
+          esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/\"/\\\"/g'; }
+          {
+            printf 'MAR_DB_HOST="%s"\n'     "$(esc "${MAR_DB_HOST:-127.0.0.1}")"
+            printf 'MAR_DB_PORT="%s"\n'     "$(esc "${MAR_DB_PORT:-3306}")"
+            printf 'MAR_DB_NAME="%s"\n'     "$(esc "$MAR_DB_NAME")"
+            printf 'MAR_DB_USER="%s"\n'     "$(esc "$MAR_DB_USER")"
+            printf 'MAR_DB_PASSWORD="%s"\n' "$(esc "$MAR_DB_PASSWORD")"
+
+            # Chaque table n'est écrite que si elle est déclarée : une variable
+            # vide effacerait un réglage posé sur le serveur, et la reprise
+            # repartirait en silence sur la table par défaut.
+            for cle in MAR_ERP_SHOPS_TABLE MAR_ERP_ROYALTY_INVOICE_TABLE \
+                       MAR_ERP_ROYALTY_LINE_TABLE MAR_ERP_PRODUCTS_TABLE \
+                       MAR_ERP_CUSTOMERS_TABLE MAR_WEBSHOP_API_BASE MAR_WEBSHOP_API_TOKEN; do
+              valeur="${!cle:-}"
+              # Un `if`, pas un `&&` : le pas de la boucle sort en échec quand la
+              # dernière variable est vide, et l'étape entière tomberait avec lui.
+              if [ -n "$valeur" ]; then
+                printf '%s="%s"\n' "$cle" "$(esc "$valeur")"
+              fi
+            done
+          } > .env.deploy
+
+          # Les clés que ce déploiement possède : elles sont retirées du .env du
+          # serveur avant d'y être réécrites. Celles qu'il ne possède pas — parce
+          # que la variable est vide — n'apparaissent pas ici, et survivent donc
+          # intactes.
+          POSSEDEES=$(sed 's/=.*//' .env.deploy | paste -sd'|')
+          if [ -n "$SSH_KEY" ]; then PRE=""; else PRE="sshpass -e"; fi
+          $SSH_CMD $SSH_OPTS "$SSH_USER@$SSH_HOST" "mkdir -p '$CONFIG_DIR' && chmod 750 '$CONFIG_DIR'"
+          # 640 et groupe www-data, pas 600 : le fichier est écrit par le compte
+          # de déploiement mais lu par PHP sous www-data. En 600 appartenant à
+          # root, l'API ne peut pas l'ouvrir — elle perd les identifiants de base
+          # sans qu'aucune étape n'échoue, puisque rien ne les lit avant le
+          # premier appel qui touche la base.
+          # Fusion, pas écrasement : le déploiement ne possède que les clés qu'il
+          # vient d'écrire — les MAR_DB_*, et les tables ERP effectivement
+          # déclarées. Une réécriture intégrale effaçait à chaque mise en ligne
+          # les réglages posés à la main sur le serveur, sans le dire.
+          $PRE rsync -a --chmod=640 -e "ssh $SSH_OPTS" .env.deploy "$SSH_USER@$SSH_HOST:$CONFIG_DIR/.env.db"
+          $SSH_CMD $SSH_OPTS "$SSH_USER@$SSH_HOST" "
+            cd '$CONFIG_DIR'
+            touch .env
+            # On conserve toute ligne qui n'appartient pas au déploiement, puis
+            # on ajoute les siennes — elles arrivent en dernier, donc priment.
+            grep -vE '^($POSSEDEES)=' .env > .env.merged 2>/dev/null || true
+            cat .env.db >> .env.merged
+            mv .env.merged .env
+            rm -f .env.db
+            chgrp www-data .env 2>/dev/null || true
+            chmod 640 .env
+            chmod 750 '$CONFIG_DIR'
+            chgrp www-data '$CONFIG_DIR' 2>/dev/null || true
+          "
+          rm -f .env.deploy
+
+      # La connexion au module, indépendante des secrets de base : le .env du
+      # serveur peut être tenu à la main, et l'étape précédente est alors sautée.
+      # Ce qui manque est ajouté, rien n'est réécrit :
+      #   MAR_ERP_AUTH_BASE  l'ERP où se vérifient les identifiants (comptes réseau, réalm admin) ;
+      #   MAR_SESSION_SECRET signe les cookies de session ;
+      #   MAR_SERVICE_TOKEN  présenté par le module Social et le cockpit, qui appellent
+      #                      cette API de serveur à serveur — recopié dans service-token.
+      # Les deux secrets sont tirés sur le serveur : ils ne passent ni par GitHub ni
+      # par les journaux (l'étape n'affiche que des états).
+      - name: Connexion et accès de service
+        if: steps.check.outputs.configured == 'true'
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+          MAR_ERP_AUTH_BASE: ${{ vars.MAR_ERP_AUTH_BASE || 'https://atelierby.tfbuddy.com' }}
+          # L'identité de développement fait entrer tout visiteur en BRAND_ADMIN : elle
+          # est retirée du .env à chaque déploiement. Recours en cas de besoin : la
+          # variable GitHub MAR_DEV_AUTH=1, puis relancer le déploiement.
+          DEV_AUTH: ${{ vars.MAR_DEV_AUTH == '1' && '1' || '0' }}
+        run: |
+          set +e
+          out=$($SSH_CMD $SSH_OPTS -o BatchMode=yes "$SSH_USER@$SSH_HOST" "
+            cd '$CONFIG_DIR' 2>/dev/null || { echo 'CD_FAIL'; exit 90; }
+            touch .env 2>/dev/null && [ -w .env ] || { echo 'ENV_RO'; exit 91; }
+            if [ '$DEV_AUTH' = '1' ]; then
+              grep -q '^MAR_DEV_AUTH=1' .env || echo 'MAR_DEV_AUTH=1' >> .env
+              grep -q '^MAR_DEV_USER_ID=' .env || echo 'MAR_DEV_USER_ID=1' >> .env
+              echo DEV_ON
+            else
+              # Réécrit sur place (pas de fichier temporaire) : propriétaire et droits restent ceux du .env.
+              reste=\$(grep -v '^MAR_DEV_' .env)
+              printf '%s\n' \"\$reste\" > .env
+              grep -q '^MAR_DEV_AUTH=' .env && { echo 'DEV_STILL'; exit 94; }
+              echo DEV_OFF
+            fi
+            grep -q '^MAR_ERP_AUTH_BASE=' .env || echo 'MAR_ERP_AUTH_BASE=\"$MAR_ERP_AUTH_BASE\"' >> .env
+            grep -q '^MAR_SESSION_SECRET=' .env || echo \"MAR_SESSION_SECRET=\$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')\" >> .env
+            grep -q '^MAR_SERVICE_TOKEN=' .env || echo \"MAR_SERVICE_TOKEN=\$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')\" >> .env
+            grep '^MAR_SERVICE_TOKEN=' .env | tail -n 1 | cut -d= -f2- | tr -d '\"' > service-token || { echo 'TOKEN_FAIL'; exit 92; }
+            chgrp www-data service-token 2>/dev/null
+            chmod 640 service-token
+            [ -s service-token ] || { echo 'TOKEN_EMPTY'; exit 93; }
+            # La clé maîtresse de mar_keys : tirée une fois, jamais réécrite (la changer rendrait
+            # illisibles toutes les clés enregistrées). Hors de la base, à côté du .env.
+            if [ ! -s master.key ]; then
+              head -c 32 /dev/urandom | base64 > master.key || { echo 'MASTER_FAIL'; exit 95; }
+              echo MASTER_NEW
+            fi
+            chgrp www-data master.key 2>/dev/null
+            chmod 640 master.key
+            echo OK
+          " 2>&1)
+          rc=$?
+          set -e
+          case "$out" in
+            *DEV_ON*) echo "::warning title=Identité de développement maintenue::vars.MAR_DEV_AUTH=1 — tout visiteur entre en BRAND_ADMIN." ;;
+            *DEV_OFF*) echo "Identité de développement : retirée du .env." ;;
+          esac
+          case "$out" in
+            *MASTER_NEW*) echo "Clé maîtresse de mar_keys créée ($CONFIG_DIR/master.key) : à sauvegarder avec le .env — sans elle, les clés en base sont illisibles." ;;
+            *MASTER_FAIL*) echo "::warning title=Clé maîtresse absente::$CONFIG_DIR/master.key n'a pas pu être créé : les secrets restent lus dans le .env." ;;
+          esac
+          case "$out" in
+            *OK*) echo "Connexion : MAR_ERP_AUTH_BASE, MAR_SESSION_SECRET et MAR_SERVICE_TOKEN présents ; service-token à jour." ;;
+            *ENV_RO*) echo "::warning title=Connexion non configurée::$CONFIG_DIR/.env n'est pas modifiable par le compte de déploiement : ajoutez MAR_ERP_AUTH_BASE, MAR_SESSION_SECRET et MAR_SERVICE_TOKEN à la main (voir docs/DEPLOIEMENT-SERVEUR.md)." ;;
+            *) echo "::warning title=Connexion non configurée::étape interrompue (code $rc) : $(printf '%s' "$out" | grep -v '^MAR_' | tail -n 3 | tr '\n' ' ')" ;;
+          esac
+
+      - name: Appliquer les migrations
+        if: steps.check.outputs.configured == 'true'
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+          BASELINE: ${{ github.event_name == 'workflow_dispatch' && inputs.baseline && '--baseline' || '' }}
+        run: |
+          # Sortie capturée : sans cela l'étape ne laissait qu'un code de retour,
+          # et un 255 de ssh ne dit rien de ce que la migration a rencontré.
+          set +e
+          out=$($SSH_CMD $SSH_OPTS -o BatchMode=yes "$SSH_USER@$SSH_HOST" "
+            cd '$DEPLOY_DIR' 2>/dev/null || { echo 'CD_FAIL'; exit 90; }
+            command -v php >/dev/null 2>&1 || { echo 'PHP_MISSING'; exit 91; }
+            # Résumé compact : une annotation est courte, et « installez
+            # php-mysql » ne suffit pas quand plusieurs versions de PHP
+            # cohabitent et que le paquet a été posé sur la mauvaise.
+            # Plusieurs versions de PHP peuvent cohabiter et le pilote MySQL n'être
+            # posé que sur l'une d'elles. On retient la première qui sait réellement
+            # se connecter, au lieu de supposer que `php` est la bonne.
+            P=''; for c in php php8.3 php8.2 php8.1 php8.0; do command -v \$c >/dev/null 2>&1 || continue; \$c -m 2>/dev/null | grep -qi pdo_mysql && { P=\$c; break; }; done
+            a=\$(ls /usr/bin/php* 2>/dev/null | tr '\\n' ','); echo \"DIAG php=\$(php -r 'echo PHP_VERSION;' 2>/dev/null) retenu=\${P:-aucun} autres=\$a\"
+            [ -n "\$P" ] || { echo 'PDO_MYSQL_MISSING'; exit 93; }
+            [ -f db/migrate.php ] || { echo 'MIGRATE_ABSENT'; exit 92; }
+            \$P db/migrate.php $BASELINE 2>&1 || exit \$?
+            # Les réglages et les secrets du .env versés en base (mar_variable, mar_keys),
+            # sans rien écraser : une valeur posée depuis l'écran l'emporte.
+            [ -f db/variables.php ] && { \$P db/variables.php import 2>&1 || echo 'VARIABLES_IMPORT_FAIL'; }
+          " 2>&1)
+          rc=$?
+          set -e
+
+          printf '%s\n' "$out"
+          {
+            echo "### Migrations (code $rc)"
+            echo '```'
+            printf '%s\n' "$out"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ $rc -ne 0 ]; then
+            case "$out" in
+              *PHP_MISSING*)        hint="php introuvable pour l'utilisateur SSH : apt-get install -y php-cli php-mysql" ;;
+              *PDO_MYSQL_MISSING*)  hint="aucun interpréteur PHP n'a pdo_mysql. Installez-le pour la version voulue, ex. apt-get install -y php8.3-mysql" ;;
+              *MIGRATE_ABSENT*)     hint="db/migrate.php n'est pas arrivé sur le serveur" ;;
+              *CD_FAIL*)            hint="$DEPLOY_DIR inaccessible" ;;
+              *Access\ denied*)     hint="MySQL refuse les identifiants du .env" ;;
+              *)                    hint="voir la sortie ci-dessus" ;;
+            esac
+            diag=$(printf '%s\n' "$out" | grep '^DIAG' | head -1)
+            rest=$(printf '%s\n' "$out" | grep -v '^DIAG' | grep -viE 'permanently added' | tr '\n' ' ' | cut -c1-250)
+            echo "::error title=Migrations en échec::$hint | $diag | $rest"
+            exit 1
+          fi
+
+      # Le front en dernier : si une migration échoue, les utilisateurs restent
+      # sur la version précédente plutôt que sur une interface sans son schéma.
+      # La reprise ERP suit les migrations : elle a besoin des tables `mar_`
+      # à jour, et les écrans qui l'utilisent — choix du périmètre d'une
+      # campagne, vivier B2B — sont vides tant qu'elle n'a pas tourné.
+      #
+      # Lecture seule côté ERP : le script n'écrit que dans les tables du
+      # module. Il est rejouable, donc l'enchaîner à chaque déploiement ne
+      # coûte que le temps de lecture.
+      - name: Reprendre les données ERP
+        if: steps.check.outputs.configured == 'true'
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+          # Nom de l'enseigne, utilisé seulement si l'ERP ne porte ni table de
+          # marques ni colonne d'enseigne lisible. Une marque est un fait
+          # commercial : elle se déclare, elle ne se devine pas.
+          MAR_BRAND_NAME: ${{ vars.MAR_BRAND_NAME }}
+        run: |
+          # Encodé plutôt que cité : le nom traverse le shell du runner puis
+          # celui du serveur, et l'apostrophe de « L'Atelier By » ferme la
+          # chaîne au deuxième. Empiler les échappements aurait tenu jusqu'au
+          # premier nom un peu différent.
+          BRAND_OPT=''
+          if [ -n "$MAR_BRAND_NAME" ]; then
+            BRAND_OPT="--brand-b64=$(printf '%s' "$MAR_BRAND_NAME" | base64 -w0)"
+          fi
+
+          set +e
+          out=$($SSH_CMD $SSH_OPTS -o BatchMode=yes "$SSH_USER@$SSH_HOST" "
+            cd '$DEPLOY_DIR' 2>/dev/null || { echo 'CD_FAIL'; exit 90; }
+            P=''; for c in php php8.3 php8.2 php8.1 php8.0; do command -v \$c >/dev/null 2>&1 || continue; \$c -m 2>/dev/null | grep -qi pdo_mysql && { P=\$c; break; }; done
+            [ -n \"\$P\" ] || { echo 'PDO_MYSQL_MISSING'; exit 93; }
+            [ -f db/sync-erp.php ] || { echo 'SYNC_ABSENT'; exit 92; }
+            \$P db/sync-erp.php $BRAND_OPT 2>&1
+          " 2>&1)
+          rc=$?
+          set -e
+
+          printf '%s\n' "$out"
+          {
+            echo "### Reprise ERP (code $rc)"
+            echo '```'
+            printf '%s\n' "$out"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Le résumé part aussi en annotation : c'est la seule sortie lisible
+          # sans ouvrir le journal complet du job. Les lignes d'erreur y sont
+          # incluses — la première version ne gardait que les lignes de compte
+          # rendu, et laissait donc de côté celle qui expliquait l'échec.
+          summary=$(printf '%s\n' "$out" \
+            | grep -vE 'Permanently added|Warning: Permanently' \
+            | grep -E '.' \
+            | tr '\n' '|' | sed 's/|/ | /g' | cut -c1-900)
+
+          if [ $rc -ne 0 ]; then
+            case "$out" in
+              *SYNC_ABSENT*)       hint="db/sync-erp.php n'est pas arrivé sur le serveur" ;;
+              *Table*introuvable*) hint="table ERP absente ou sans droit de lecture — voir MAR_ERP_SHOPS_TABLE / MAR_ERP_CUSTOMERS_TABLE" ;;
+              *Colonnes*)          hint="colonnes attendues absentes — la sortie nomme celles trouvées" ;;
+              *Aucune\ marque*)     hint="aucune enseigne : définissez la variable de dépôt MAR_BRAND_NAME, ou MAR_ERP_BRANDS_TABLE si l'ERP en porte une table" ;;
+              *)                   hint="voir la sortie ci-dessus" ;;
+            esac
+            echo "::error title=Reprise ERP en échec::$hint — $summary"
+            # Une reprise ratée ne doit pas faire échouer un déploiement par
+            # ailleurs valide : le front et l'API sont déjà en place, et le
+            # bouton de l'écran CRM permet de la relancer.
+            echo "::warning title=Reprise non effectuée::Les boutiques et le vivier B2B restent dans leur état précédent."
+          else
+            # GitHub ne retient que dix annotations « notice » par étape, et
+            # abandonne les suivantes sans le dire. Les plus utiles passent donc
+            # d'abord, et le compte est tenu pour signaler ce qui a été perdu :
+            # la fois précédente, ce sont exactement les lignes ajoutées pour
+            # répondre à une question qui ont disparu.
+            budget=10
+            dropped=0
+            notice() {
+              if [ "$budget" -le 0 ]; then dropped=$((dropped + 1)); return; fi
+              budget=$((budget - 1))
+              echo "::notice title=$1::$(printf '%s' "$2" | cut -c1-900)"
+            }
+
+            # La vérification d'abord : dans le résumé complet elle arrive en
+            # dernier, c'est-à-dire au-delà de la longueur qu'une annotation
+            # conserve.
+            verif=$(printf '%s\n' "$out" \
+              | grep -E '^(Boutiques dans le module|Comptes B2B repris|Secteurs proposés)' \
+              | tr '\n' ' | ')
+            [ -n "$verif" ] && notice 'Vérification' "$verif"
+
+            # L'échec du seul rattachement aux secteurs ne fait pas échouer la
+            # reprise : il mérite malgré tout d'être vu, sans quoi l'assistant
+            # se retrouve sans secteur et rien ne l'explique.
+            # La ligne « correspondance » est indentée sous « Liaisons ». Sans
+            # elle, l'annotation affirme quelles colonnes ont été retenues sans
+            # dire ce qu'elles valent — c'est-à-dire sans ce qui distingue un
+            # rattachement juste d'un rattachement seulement plausible.
+            secteurs=$(printf '%s\n' "$out" \
+              | grep -E '^(Liaisons|Secteurs) |^ +correspondance' \
+              | sed 's/^ *//' \
+              | tr '\n' ' | ')
+            [ -n "$secteurs" ] && notice 'Secteurs' "$secteurs"
+
+            case "$out" in
+              *"ÉCHEC du rattachement"*)
+                echo "::warning title=Secteurs non rattachés::$(printf '%s\n' "$out" | grep 'ÉCHEC du rattachement' | cut -c1-900)"
+                ;;
+            esac
+
+            # Le catalogue, les gammes ou leurs liens peuvent échouer seuls (table
+            # ERP non accordée au compte du module, par exemple) : la reprise du
+            # reste a eu lieu, mais ce qui manque doit se voir.
+            partiel=$(printf '%s\n' "$out" | grep -E '^[a-z_]+ +ÉCHEC : ' | tr '\n' ' | ' | cut -c1-900)
+            [ -n "$partiel" ] && echo "::warning title=Reprise partielle::$partiel"
+
+            # Le catalogue produit a rejoint la reprise : sans sa propre
+            # annotation, ses trois lignes ne vivent que dans le résumé
+            # complet, au-delà des neuf cents caractères qu'une annotation
+            # conserve. C'est pourtant lui qui décide si l'étape « Offre »
+            # a quelque chose à proposer.
+            catalogue=$(printf '%s\n' "$out" \
+              | grep -E '^(products|seasons|season_links) ' \
+              | tr '\n' ' | ')
+            [ -n "$catalogue" ] && notice 'Catalogue' "$catalogue"
+
+            # Sonde tarifaire : elle ne sert qu'à désigner les sources du food
+            # cost, de la TVA et du CA. Sa place dans le budget est temporaire,
+            # le temps de brancher l'étape « Pricing ».
+            # Une annotation par notion : jointes, les trois dépassaient les neuf
+            # cents caractères et la liste des tables de recette — la seule
+            # qu'on ne connaissait pas — se coupait au milieu d'un nom.
+            printf '%s\n' "$out" | grep -E '^PRICING ' > /tmp/mar-pricing.txt || true
+            while read -r ligne; do
+              [ -n "$ligne" ] && notice 'Sonde tarifaire' "$ligne"
+            done < /tmp/mar-pricing.txt
+
+            notice 'Reprise ERP' "$summary"
+
+            # Une annotation par table, ses deux lignes réunies. Une par ligne
+            # en faisait huit à elles seules, et le budget se refermait avant la
+            # dernière table — celle qu'on venait justement de brancher. Ce qui
+            # compte tient en tête de ligne ; la liste complète des colonnes,
+            # plus longue que ce qu'une annotation retient, est dans le résumé.
+            tables=$(printf '%s\n' "$out" | awk '
+              /^[a-zA-Z0-9_]+\.[a-zA-Z0-9_]+$/ {
+                if (t != "") print t "|" acc
+                t = $0; acc = ""; next
+              }
+              /notions non reconnues|colonnes présentes/ && t {
+                gsub(/^ +/, "", $0)
+                acc = (acc == "" ? $0 : acc " — " $0)
+              }
+              END { if (t != "") print t "|" acc }
+            ')
+
+            # Une annotation par table seulement là où quelque chose n'a pas
+            # été reconnu : c'est le seul cas actionnable. Les tables résolues
+            # en entier tiennent sur une ligne — huit annotations pour dire
+            # « tout va bien » épuisaient le budget et faisaient tomber celles
+            # qui avaient quelque chose à dire.
+            #
+            # Sans redirection depuis un fichier, le `while` tournerait dans un
+            # sous-shell et le budget décrémenté n'y survivrait pas.
+            printf '%s\n' "$tables" > /tmp/mar-tables.txt
+            resolues=''
+            while IFS='|' read -r table line; do
+              [ -n "$table" ] || continue
+              case "$line" in
+                *'non reconnues : aucune'*) resolues="$resolues $table" ;;
+                *)                          notice "Colonnes $table" "$line" ;;
+              esac
+            done < /tmp/mar-tables.txt
+            [ -n "$resolues" ] && notice 'Tables lues sans réserve' "$resolues"
+
+            if [ "$dropped" -gt 0 ]; then
+              echo "::warning title=Annotations tronquées::$dropped annotation(s) non émise(s) — GitHub en garde dix par étape. Le compte rendu complet est dans le résumé du job."
+            fi
+          fi
+
+      - name: Publier le front
+        if: steps.check.outputs.configured == 'true'
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          if [ -n "$SSH_KEY" ]; then PRE=""; else PRE="sshpass -e"; fi
+          $PRE rsync -rltDz --omit-dir-times -e "ssh $SSH_OPTS" dist-reseau/ "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/"
+
+      # La version franchisée (/marketingc) est retirée : le module sert au
+      # pilotage de la marque. Son répertoire est DÉPLACÉ hors de la racine web,
+      # dans le dossier de configuration (retraits/marketingc-<date>), pas
+      # effacé : un visuel déposé par ce chemin s'y retrouve. Garde-fous : le
+      # chemin doit vivre sous /var/www/html, s'appeler marketingc, différer de
+      # DEPLOY_DIR et porter l'API du module. Absent, rien n'est fait.
+      - name: Retirer la version franchisée
+        if: steps.check.outputs.configured == 'true'
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          case "$DEPLOY_DIR_FRANCHISE" in
+            /var/www/html/*/marketingc|/var/www/html/marketingc) ;;
+            *) echo "::warning title=Version franchisée::DEPLOY_DIR_FRANCHISE=$DEPLOY_DIR_FRANCHISE ne ressemble pas à /var/www/html/…/marketingc : rien n'est déplacé."; exit 0 ;;
+          esac
+          [ "$DEPLOY_DIR_FRANCHISE" != "$DEPLOY_DIR" ] || { echo "::warning title=Version franchisée::même répertoire que DEPLOY_DIR : rien n'est déplacé."; exit 0; }
+          set +e
+          out=$($SSH_CMD $SSH_OPTS -o BatchMode=yes "$SSH_USER@$SSH_HOST" "
+            [ -d '$DEPLOY_DIR_FRANCHISE' ] || { echo ABSENT; exit 0; }
+            [ -f '$DEPLOY_DIR_FRANCHISE/api/routes.php' ] || { echo NOT_OURS; exit 0; }
+            mkdir -p '$CONFIG_DIR/retraits' && chmod 750 '$CONFIG_DIR/retraits' || { echo MKDIR_FAIL; exit 1; }
+            dest='$CONFIG_DIR/retraits/marketingc-'\$(date +%Y%m%d-%H%M%S)
+            mv '$DEPLOY_DIR_FRANCHISE' \"\$dest\" && echo \"MOVED \$dest\" || echo MV_FAIL
+          " 2>&1 | grep -v 'Permanently added')
+          set -e
+          echo "$out"
+          case "$out" in
+            *MOVED*)    echo "Version franchisée retirée : $(printf '%s' "$out" | grep MOVED | cut -d' ' -f2)" ;;
+            *ABSENT*)   echo "Version franchisée : déjà retirée." ;;
+            *NOT_OURS*) echo "::warning title=Version franchisée::$DEPLOY_DIR_FRANCHISE ne porte pas l'API du module : rien n'est déplacé." ;;
+            *)          echo "::warning title=Version franchisée::retrait impossible — $out" ;;
+          esac
+
+      - name: Vérifier la page servie
+        if: steps.check.outputs.configured == 'true'
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          # Une étape qui se contente d'afficher des codes passe au vert quoi
+          # qu'il arrive : elle donne l'illusion d'un contrôle. Chaque code est
+          # donc comparé à ce qu'on attend.
+          URL_PATH=$(printf '%s' "$DEPLOY_DIR" | sed 's|^/var/www/html||; s|/$||')
+          out=$($SSH_CMD $SSH_OPTS -o BatchMode=yes "$SSH_USER@$SSH_HOST" "
+            B=http://localhost$URL_PATH
+            for p in '/' '/api/v1/marketing/session' '/api/v1/marketing/references' '/.env' '/db/migrate.php'; do
+              printf '%s %s\n' \"\$p\" \"\$(curl -s -o /dev/null -w '%{http_code}' \"\$B\$p\")\"
+            done
+          " 2>&1 | grep -v 'Permanently added')
+
+          printf '%s\n' "$out"
+          { echo "### Contrôles HTTP"; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+          code() { printf '%s\n' "$out" | awk -v p="$1" '$1==p {print $2}'; }
+          fail=0
+          check() {
+            got=$(code "$1")
+            case " $2 " in
+              *" $got "*) echo "  ok   $1 → $got" ;;
+              *) echo "  NON  $1 → $got (attendu : $2)"
+                 echo "::error title=Contrôle HTTP::$1 répond $got, attendu $2 — $3"
+                 fail=1 ;;
+            esac
+          }
+          # 401 sur une route protégée est le bon résultat : l'API est joignable
+          # et refuse l'accès. Un 404 dirait que la réécriture ne s'applique pas.
+          check '/'                              '200'     "le front n'est pas servi"
+          check '/api/v1/marketing/session'      '200'     "la réécriture vers api/public/index.php ne s'applique pas"
+
+          # /session expose config_found : sans ce contrôle, un fichier de
+          # configuration jamais lu passe inaperçu jusqu'au premier écran qui
+          # interroge la base, et se manifeste alors en 500 sans lien apparent.
+          cfg=$($SSH_CMD $SSH_OPTS -o BatchMode=yes "$SSH_USER@$SSH_HOST" \
+            "curl -s http://localhost$URL_PATH/api/v1/marketing/session" 2>/dev/null | grep -o '\"config_found\":[a-z]*' || true)
+          echo "  $cfg"
+          case "$cfg" in
+            *false*)
+              echo "::error title=Configuration illisible::L'API ne trouve aucun fichier de configuration. Vérifiez que api/.env-path et le .env sont lisibles par www-data."
+              fail=1 ;;
+          esac
+          check '/api/v1/marketing/references'   '200 401' "l'API ne répond pas correctement"
+          check '/.env'                          '403 404' "le fichier de configuration est exposé"
+          check '/db/migrate.php'                '403 404' "les migrations sont exposées"
+
+          # La version franchisée est retirée : son adresse ne doit plus servir l'application.
+          URL_F=$(printf '%s' "$DEPLOY_DIR_FRANCHISE" | sed 's|^/var/www/html||; s|/$||')
+          gotf=$($SSH_CMD $SSH_OPTS -o BatchMode=yes "$SSH_USER@$SSH_HOST" \
+            "curl -s -o /dev/null -w '%{http_code}' http://localhost$URL_F/api/v1/marketing/session" 2>/dev/null)
+          if [ "$gotf" = "200" ]; then
+            echo "::warning title=Version franchisée::$URL_F/ répond encore 200 : elle n'a pas été retirée."
+          else
+            echo "  ok   $URL_F/ retirée → $gotf"
+          fi
+          exit $fail
+
+  # L'API Social du Marketing (api/social) : ses tests sur MySQL avec un Graph Meta simulé, puis
+  # son installation sur le serveur (dossier, Apache, cron) par son script, en root. Elle gardait
+  # un workflow à elle tant que Social était un module à part (dépôt `social`, puis `social/`).
+  social-test:
+    name: Recette API Social
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: marketing/app/api/social
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: social_test
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntaxe PHP
+        run: |
+          fail=0
+          for f in $(find src public bin config -name '*.php'); do php -l "$f" >/dev/null || { echo "::error file=marketing/app/api/social/$f::syntaxe PHP"; fail=1; }; done
+          bash -n bin/deploy.sh || fail=1
+          exit $fail
+      # Le visuel des modèles de « Créer un post », dessiné par le serveur (src/visuel.php) : rsvg-convert le rend en image.
+      - name: Rendu des visuels (rsvg-convert)
+        run: command -v rsvg-convert || (sudo apt-get update -qq && sudo apt-get install -y -qq librsvg2-bin)
+      - name: Recette (MySQL, Graph Meta simulé)
+        env:
+          SOCIAL_TEST_DSN: "mysql:host=127.0.0.1;port=3306;dbname=social_test;charset=utf8mb4"
+          SOCIAL_TEST_USER: root
+          SOCIAL_TEST_PASS: root
+        run: php bin/tests.php
+
+  social-deploy:
+    name: Déploiement API Social
+    # Après le Marketing : l'espace boutique (/marketing/franchise) est servi par son application.
+    needs: [deploy, social-test]
+    concurrency:
+      group: deploy-social
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: marketing/app/api/social
+    if: github.ref == 'refs/heads/claude/deploiement-application-serveur-lmz1bm' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_KEY: ${{ secrets.SSH_KEY || secrets.DEPLOY_SSH_KEY }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      SRC_DIR: /opt/social_src
+      APP_BASE: http://185.180.206.46/marketing/social
+    steps:
+      - uses: actions/checkout@v4
+      - name: Préparer l'accès SSH
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ]; then
+            echo "::error title=Déploiement non configuré::SSH_HOST / SSH_USER absents (les mêmes secrets que le déploiement Marketing)."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          OPTS="-p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30 -o ServerAliveInterval=15"
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          if [ -n "$SSH_KEY" ]; then
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy; chmod 600 ~/.ssh/id_deploy
+            if ssh $OPTS -i ~/.ssh/id_deploy -o BatchMode=yes "$SSH_USER@$SSH_HOST" 'echo SSH_PROBE_OK' 2>/dev/null | grep -q SSH_PROBE_OK; then
+              echo "SSH_RUN=ssh $OPTS -i $HOME/.ssh/id_deploy" >> "$GITHUB_ENV"; echo "Authentification par clé."; exit 0
+            fi
+            echo "::warning::clé SSH inutilisable, repli sur le mot de passe"
+          fi
+          [ -n "$SSHPASS" ] || { echo "::error::ni clé utilisable ni mot de passe SSH"; exit 1; }
+          echo "SSH_RUN=sshpass -e ssh $OPTS" >> "$GITHUB_ENV"; echo "Authentification par mot de passe."
+      - name: Transférer et déployer
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          SUDO=""; [ "$SSH_USER" = "root" ] || SUDO="sudo"
+          tar -czf - --exclude='.git' . | $SSH_RUN "$SSH_USER@$SSH_HOST" \
+            "$SUDO rm -rf ${SRC_DIR} && $SUDO mkdir -p ${SRC_DIR} && $SUDO tar -xzf - -C ${SRC_DIR}"
+          $SSH_RUN "$SSH_USER@$SSH_HOST" "cd ${SRC_DIR} && $SUDO bash bin/deploy.sh"
+      - name: Recette publique
+        run: |
+          fail=0
+          st=$(curl -fsS "${APP_BASE}/api/v1/social/status" || echo '{}'); echo "$st"
+          echo "$st" | grep -q '"db":true' || { echo "::error::${APP_BASE}/api/v1/social/status : base injoignable"; fail=1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' "${APP_BASE}/api/v1/social/state")
+          [ "$code" = "200" ] || [ "$code" = "401" ] || { echo "::error::/state répond HTTP $code"; fail=1; }
+          curl -fsS "${APP_BASE}/api/v1/social/status" | grep -q 'TOK\|EAA' && { echo "::error::une clé fuit dans /status"; fail=1; }
+          loc=$(curl -s -o /dev/null -w '%{redirect_url}' "${APP_BASE}/SA%20Calendrier.dc.html")
+          case "$loc" in *"/marketing/?ecran=social-cal"*) ;; *) echo "::error::l'ancien calendrier ne renvoie pas au Marketing ($loc)"; fail=1 ;; esac
+          [ "$fail" = "0" ] && echo "API Social en ligne : ${APP_BASE}/api/v1/social/status"
+          exit $fail

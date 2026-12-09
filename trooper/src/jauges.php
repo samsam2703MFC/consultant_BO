@@ -177,7 +177,7 @@ const TR_JAUGES_DEFAUT = [
             'groupe' => 'magasin', 'filtre' => 'ouverte=1&age>7', 'champ' => '#', 'agregat' => 'somme', 'type' => 'compte', 'haut' => 0.0, 'bas' => 2.0, 'poids' => 2, 'unite' => 'réclamations'],
     ],
 ];
-/** Les routes du module Social qu'une question peut lire (le routeur du Social est dans le dépôt marketing). */
+/** Les routes du module Social qu'une question peut lire (le routeur du Social est dans marketing/app/api/social/ de consultant_BO). */
 const TR_SOCIAL_BIBLIOTHEQUE = ['/state' => 'posts, publicités, campagnes, réglages', '/shops' => 'les boutiques', '/meta/calendriers' => 'les publications des Pages (?du=&au=)',
     '/commentaires' => 'les commentaires', '/messages' => 'les messages', '/google' => 'les avis Google', '/bilan' => 'le bilan (?periode=semaine|mois)', '/operations' => 'les opérations',
     '/suivi/abonnes' => 'les abonnés', '/instagram/abonnes' => 'les abonnés Instagram', '/pub/meilleurs' => 'les meilleures publicités', '/meta/campagnes' => 'les campagnes Meta'];

@@ -1234,5 +1234,64 @@ verifie('D1 et D2 : les paliers et la bulle sur fond teinté, plus d’aplat ple
 verifie('D7 : le poids 700 reste aux KPI (plus dans le tableau de l’assistant)', !preg_match('/\.eqp-as-t[^{]*\{[^}]*font-weight:700/', $css));
 verifie('B16 : le téléphone (480 px) : l’assistant et la fenêtre d’absence tiennent', str_contains($css, '@media (max-width:480px){') && str_contains($css, '.eqp-as-t{grid-column:1/-1;grid-template-columns:96px repeat(7,54px) 70px;overflow-x:auto}'));
 
+echo "Plusieurs lignes dans la fenêtre d'un service : l'horaire coupé (09/12/2026, les règles d'equipe.js rejouées)\n";
+// La durée jugée au total du jour, l'espace d'une ligne entre ses voisines, et l'ordre des écritures (cas fictifs).
+$okL = preg_match('/const horsLignes = [^\n]+;/', $js, $l1) === 1 && preg_match('/const lignesChev = [^\n]+;/', $js, $l2) === 1
+    && preg_match('/const lignesBornes = [^\n]+;/', $js, $l3) === 1 && preg_match('/const edOps = [^\n]+;/', $js, $l4) === 1
+    && preg_match('/const MAX_LIGNES = (\d+);/', $js, $l5) === 1;
+verifie('horsLignes, lignesChev, lignesBornes, edOps, MAX_LIGNES et node trouvés', $okL && $nodeE !== '');
+if ($okL && $nodeE !== '') {
+    $fj = tempnam(sys_get_temp_dir(), 'eqpjs') . '.cjs';
+    file_put_contents($fj, implode("\n", [$l1[0], $l2[0], $l3[0], $l4[0]]) . "\n" . <<<'JS'
+const h = (x, m) => x * 60 + (m || 0), L = (...a) => a.map(([de, f, id]) => ({ id: id || 0, de, a: f }));
+// Le panel refuse un service qui en recoupe un autre de la personne : on rejoue les écritures comme lui.
+const rejoue = (sv, ops) => { const P = new Map(sv.map(s => [s.id, [s.de, s.a]])); let n = 900;
+  for (const o of ops) { if (o.m === 'DELETE') { P.delete(o.id); continue; }
+    if ([...P].some(([id, [d, f]]) => id !== o.id && o.de < f && o.a > d)) { return 'refus ' + o.m + ' ' + o.de; }
+    P.set(o.m === 'POST' ? ++n : o.id, [o.de, o.a]); }
+  return [...P.values()].sort((x, y) => x[0] - y[0]).map(x => x.join('-')).join(' ') };
+const sv = [{ id: 1, de: h(7), a: h(11) }, { id: 2, de: h(15), a: h(18, 30) }];
+const cas = {
+  // 4 h à 8 h : une ligne seule est jugée seule ; deux lignes, sur le total.
+  seule3h: horsLignes(L([h(7), h(10)]), 4, 8), coupe75: horsLignes(L([h(7), h(11)], [h(15), h(18, 30)]), 4, 8),
+  coupe3h: horsLignes(L([h(7), h(9)], [h(15), h(16)]), 4, 8), coupe9h: horsLignes(L([h(7), h(12)], [h(14), h(18)]), 4, 8), rien: horsLignes([], 4, 8),
+  chev: !!lignesChev(L([h(7), h(11)], [h(10), h(12)])), touche: !!lignesChev(L([h(7), h(11)], [h(11), h(12)])),
+  // Un quart d'heure reste entre deux lignes ; un point entre deux lignes : l'espace libre.
+  bornes: (() => { const X = L([h(7), h(11)], [h(15), h(18)]); return [lignesBornes(X, X[0], null, h(4), h(20)), lignesBornes(X, X[1], null, h(4), h(20)), lignesBornes(X, null, h(13), h(4), h(20)), lignesBornes(X, null, h(5), h(4), h(20))]; })(),
+  // Une ligne déjà collée à sa voisine au planning garde sa place.
+  collee: (() => { const X = L([h(7), h(11)], [h(11), h(15)]); return lignesBornes(X, X[0], null, h(4), h(20)); })(),
+  // La seconde s'éloigne, la première s'allonge sur son ancienne place : la seconde d'abord.
+  ordre1: (o => [o.map(x => x.m + x.id).join(' '), rejoue(sv, o)])(edOps(L([h(7), h(15, 30), 1], [h(16), h(19, 30), 2]), [], sv)),
+  // Les deux glissent vers le matin : la première d'abord.
+  ordre2: (o => [o.map(x => x.m + x.id).join(' '), rejoue(sv, o)])(edOps(L([h(5), h(9), 1], [h(9, 15), h(12), 2]), [], sv)),
+  // Un service retiré, un bloc ajouté à sa place, l'autre inchangé : le retrait, puis l'ajout ; rien pour l'inchangé.
+  retire: (o => [o.map(x => x.m + (x.id || '')).join(' '), rejoue(sv, o)])(edOps(L([h(7), h(11), 1], [h(14), h(17)]), [2], sv)),
+  // Deux blocs neufs : dans l'ordre des heures.
+  neufs: edOps(L([h(15), h(18)], [h(7), h(11)]), [], []).map(x => x.m + ' ' + x.de).join(' '),
+  inchange: edOps(L([h(7), h(11), 1], [h(15), h(18, 30), 2]), [], sv).length,
+};
+console.log(JSON.stringify(cas));
+JS);
+    $oj = json_decode((string) shell_exec(escapeshellarg($nodeE) . ' ' . escapeshellarg($fj) . ' 2>&1'), true);
+    @unlink($fj);
+    verifie('une ligne seule de 3 h est « courte » ; 4 h + 3,5 h : le total (7,5 h) est dans la fourchette, la partie de 3,5 h n’est pas « trop courte »',
+        ($oj['seule3h'] ?? null) === 'court' && ($oj['coupe75'] ?? null) === '', json_encode($oj));
+    verifie('deux lignes : 3 h au total « court », 9 h au total « long » ; sans ligne, rien', ($oj['coupe3h'] ?? null) === 'court' && ($oj['coupe9h'] ?? null) === 'long' && ($oj['rien'] ?? null) === '');
+    verifie('deux lignes qui se recoupent sont vues ; deux lignes qui se touchent ne se recoupent pas', ($oj['chev'] ?? null) === true && ($oj['touche'] ?? null) === false);
+    verifie('une ligne reste entre ses voisines, un quart d’heure avant ; un point entre deux lignes : l’espace libre',
+        ($oj['bornes'] ?? null) === [[240, 885], [675, 1200], [675, 885], [240, 405]], json_encode($oj['bornes'] ?? null));
+    verifie('une ligne collée à sa voisine au planning garde sa place', ($oj['collee'] ?? null) === [240, 660], json_encode($oj['collee'] ?? null));
+    verifie('l’ordre des écritures : celui qui s’éloigne avant celui qui prend sa place (le panel accepte tout)',
+        ($oj['ordre1'] ?? null) === ['PATCH2 PATCH1', '420-930 960-1170'] && ($oj['ordre2'] ?? null) === ['PATCH1 PATCH2', '300-540 555-720'], json_encode([$oj['ordre1'] ?? null, $oj['ordre2'] ?? null]));
+    verifie('un retrait, puis l’ajout ; rien pour le service inchangé ; deux blocs neufs dans l’ordre des heures',
+        ($oj['retire'] ?? null) === ['DELETE2 POST', '420-660 840-1020'] && ($oj['neufs'] ?? null) === 'POST 420 POST 900' && ($oj['inchange'] ?? null) === 0, json_encode($oj));
+}
+verifie('trois lignes au plus par jour', ($l5[1] ?? '') === '3' && str_contains($js, 'if (L.length >= MAX_LIGNES) { ed.err = MAX_LIGNES_DIT; rendre(); return; }'));
+verifie('la fenêtre porte toutes les lignes de la personne ; le calcul du jour les compte (servicesDe)', str_contains($js, 'edit.date === J.date && edit.lignes') && str_contains($js, 'const lignesDe = (J, emp) =>') && str_contains($js, 'function traceLignes(P, lignes, H0, H1)'));
+verifie('la couleur de la fenêtre juge le total du jour (horsEd) ; l’assistant garde sa règle', substr_count($js, 'horsEd(P, ') >= 3 && str_contains($js, 'return h && !(p.coupe && h === \'court\')'));
+verifie('la route d’un service ne change pas : les écritures partent l’une après l’autre, un refus arrête la suite et se dit', str_contains($js, 'function ecrireShifts(ops, msg, suite)')
+    && str_contains($js, "envoyerMagasin(ops[fait].m, '/dashboard/equipe/service', ops[fait].corps)") && str_contains($js, 'enregistrée${fait > 1 ? \'s\' : \'\'} ; pas '));
+verifie('« retirer » sous chaque ligne, la coupure entre deux : du texte, pas de badge', str_contains($js, 'data-eqp-ligne-retirer="${i}"') && str_contains($css, '.eqp-fo-ret{') && str_contains($css, '.eqp-fo-coup{') && str_contains($css, '.eqp-fo-trace.pl{height:74px}'));
+
 echo "\n" . $ok . ' ok, ' . $ko . " KO\n";
 exit($ko > 0 ? 1 : 0);

@@ -410,6 +410,8 @@ class App {
       tablette: 'tablette',
       // Les coachs de l'assistant du dashboard magasin (12/11/2026).
       assistantCoachs: 'assistant',
+      // Le groupe Assistant IA (09/12/2026) : Troop dans le cockpit, sa page et son back office (« ?s=budget »).
+      assistantMarque: 'assistant-marque', assistantParametres: 'assistant-parametres',
       // Les primes de l'app worker (16/10/2026) : la page admin, et celle d'un magasin avec « ?shop=4 ».
       primesApp: 'primes',
       // L'API du module (24/10/2026) : « #/api », et une source avec « ?source=panel ».
@@ -545,6 +547,7 @@ class App {
     if (id === 'apiModule' && this.state.apiSrc) { return base + '?source=' + encodeURIComponent(this.state.apiSrc); }
     if (id === 'filFranchise' && this.state.flMag) { return base + '?shop=' + encodeURIComponent(this.state.flMag); }
     if (id === 'cadreTaches' && this.state.ctChecklist) { return base + '?checklist=' + encodeURIComponent(this.state.ctChecklist); }
+    if (id === 'assistantParametres' && this.state.aspSection && this.state.aspSection !== 'acces') { return base + '?s=' + encodeURIComponent(this.state.aspSection); }
     // L'édition des promotions porte son magasin (26/10/2026) : #/promotions/edition?shop=4.
     if (id === 'promoEdition' && this.state.peShop) { return base + '?shop=' + encodeURIComponent(this.state.peShop); }
     return base;
@@ -573,6 +576,11 @@ class App {
       const a = new URLSearchParams(String(location.hash || '').split('?')[1] || ''), cl = (a.get('checklist') || '').trim(), sop = (a.get('sop') || '').trim();
       return Object.assign(/^\d{1,10}$/.test(cl) ? { ctChecklist: cl } : {}, /^[\w-]{1,32}$/.test(sop) ? { ctSop: sop } : {});
     }
+    if (id === 'assistantParametres') {
+      // « ?s=budget » : l'onglet ouvert ; « poste:<id>/<onglet> » quand le back office a ouvert un poste.
+      const sec = (new URLSearchParams(String(location.hash || '').split('?')[1] || '').get('s') || '').trim();
+      return { aspSection: /^[\w:/-]{1,60}$/.test(sec) ? sec : 'acces' };
+    }
     if (id !== 'primesApp') { return {}; }
     const shop = App.shopDeAdresse();
     return shop ? { prSection: 'franchise', prShop: shop } : { prSection: 'marque' };
@@ -589,7 +597,7 @@ class App {
     // L'ancre suit l'écran — et l'historique avec elle : le bouton « retour »
     // du navigateur ramène à l'écran précédent, ce qu'on attend d'une adresse.
     // Les primes suivent aussi leur page (admin ou franchisé) et leur magasin.
-    if (this.state.screen !== avant || this.state.screen === 'primesApp' || this.state.screen === 'apiModule' || this.state.screen === 'promoEdition' || this.state.screen === 'filFranchise') {
+    if (this.state.screen !== avant || this.state.screen === 'primesApp' || this.state.screen === 'apiModule' || this.state.screen === 'promoEdition' || this.state.screen === 'filFranchise' || this.state.screen === 'assistantParametres') {
       const cible = this.adresseDe(this.state.screen);
       if (avantAdr !== cible && location.hash !== cible) { this._hashInterne = cible; location.hash = cible; }
     }
@@ -1204,7 +1212,10 @@ class App {
       promoEdition: ['Édition', 'Le formulaire du dashboard magasin, avec le magasin à choisir — ou tous les magasins : une promotion « X achetés + Y » s’écrit au panel, réservée au magasin ou pour tout le réseau, sans validation.'],
       apiModule: ['API du module', 'Primes et application employé : ce que chaque page lit et écrit, d’où viennent les données, et ce que chaque route répond à l’instant.'],
       primesApp: ['Primes de l’app worker', 'Ce que gagnent les vendeuses dans l’app : les primes de la marque et des sponsors, visibles de chaque franchisé, et les primes que chaque franchisé pose pour son magasin. Les promotions du panel, et les moyennes par magasin pour régler les seuils.'],
-      assistantCoachs: ['Assistant · agents', 'Les questions que les franchisés posent aux agents de leur dashboard (les douze agents de Troop, réglés à son back office), et le métier du Spécialiste vente : son ton, ses objectifs 2026, ce qu’il vérifie.'],
+      // Sans phrase d'introduction : Troop a sa propre page, toute la hauteur lui revient (09/12/2026).
+      assistantMarque: ['Assistant de la marque', ''],
+      assistantParametres: ['Paramètres de l’assistant IA', ''],
+      assistantCoachs: ['Agents des magasins', 'Les questions que les franchisés posent aux agents de leur dashboard (les douze agents de Troop, réglés à son back office), et le métier du Spécialiste vente : son ton, ses objectifs 2026, ce qu’il vérifie.'],
       // Sans phrase d'introduction : l'écran est un outil, toute la hauteur lui revient (07/11/2026).
       cadreTaches: ['Cadre des tâches', ''],
       audits: ['Audit fournisseurs', ''],
@@ -1459,6 +1470,12 @@ class App {
     const entree = (k, label, autres) => { const ids = [...new Set((GROUPES[k][2] || []).map(o => o[0]))];
       return [ids[0], label, ids.reduce((a, id) => a + compteur(id), 0), ids.slice(1).concat(autres || [])]; };
     const navDef = [
+      // L'assistant IA (09/12/2026, Sam : « déplacer le trooper dans consultant BO, assistant AI paramètres (tout l'admin) et
+      // assistant AI de la marque ») : en tête du rail. Troop y est montré dans un cadre ; son code reste dans trooper/.
+      ['Assistant IA', [
+        ['assistantMarque', 'Assistant de la marque', 0],
+        ['assistantCoachs', 'Agents des magasins', 0],
+        ['assistantParametres', 'Paramètres', 0]]],
       // Le matin : où en est-on, ce que les franchisés demandent, ce qu'il reste à contrôler.
       ['Pilotage', [
         ['resultatJour', 'Résultat', 0],
@@ -1507,7 +1524,6 @@ class App {
       // Les outils du magasin tenus ici en attendant l'ERP : la tablette des vendeuses, l'assistant, l'app employé.
       ['Outils magasin', [
         ['tablette', 'Tablette vendeuses', 0],
-        ['assistantCoachs', 'Assistant · agents', 0],
         // La page de la marque ; celle d'un magasin s'ouvre de son onglet.
         ['primesApp', 'Primes', 0, [], { prSection: 'marque', prShop: '' }]]],
       ['Administration', [
@@ -1568,11 +1584,11 @@ class App {
     common.erpUrl = (this.meta && this.meta.erpUrl) || '';
     common.embed = typeof document !== 'undefined' && document.documentElement.classList.contains('is-embedded');
 
-    ['isFCC', 'isMstZ', 'isMstR', 'isMstV', 'isMstRo', 'isCatSect', 'isCompl', 'isFrF', 'isBudget', 'isEncodage', 'isMagasins', 'isObjectifs', 'isMarge', 'isReporting', 'isJournal', 'isParams', 'isSuivi', 'isControle', 'isScoring', 'isCat', 'isAsso', 'isPlano', 'isAnalyse', 'isDiag', 'isFonds', 'isMktTypes', 'isReput', 'isRJour', 'isBudgetParam', 'isMktObj', 'isUsageC', 'isManque', 'isVentes', 'isCrois', 'isSuiviM', 'isKpiT', 'isAnaprod', 'isPxv', 'isTablette', 'isAsc', 'isBrandGuard', 'isInvendus', 'isInventaires', 'isVerifR', 'isVerifFlux', 'isVerifFuites', 'isVerifEvol', 'isVerifMat', 'isVerifMouv', 'isGC', 'isFF', 'isCQM', 'isPrimesApp', 'isApiModule', 'isSvTableau', 'isSvTablette', 'isSvMsp', 'isSvFranchise', 'isSvAdmin', 'isMD', 'isCadreT', 'isAudits', 'isVisib', 'isStruct', 'isParamProd', 'isBench', 'isIaEnt', 'isFil'].forEach(k => common[k] = false);
+    ['isFCC', 'isMstZ', 'isMstR', 'isMstV', 'isMstRo', 'isCatSect', 'isCompl', 'isFrF', 'isBudget', 'isEncodage', 'isMagasins', 'isObjectifs', 'isMarge', 'isReporting', 'isJournal', 'isParams', 'isSuivi', 'isControle', 'isScoring', 'isCat', 'isAsso', 'isPlano', 'isAnalyse', 'isDiag', 'isFonds', 'isMktTypes', 'isReput', 'isRJour', 'isBudgetParam', 'isMktObj', 'isUsageC', 'isManque', 'isVentes', 'isCrois', 'isSuiviM', 'isKpiT', 'isAnaprod', 'isPxv', 'isTablette', 'isAsc', 'isAsm', 'isAsp', 'isBrandGuard', 'isInvendus', 'isInventaires', 'isVerifR', 'isVerifFlux', 'isVerifFuites', 'isVerifEvol', 'isVerifMat', 'isVerifMouv', 'isGC', 'isFF', 'isCQM', 'isPrimesApp', 'isApiModule', 'isSvTableau', 'isSvTablette', 'isSvMsp', 'isSvFranchise', 'isSvAdmin', 'isMD', 'isCadreT', 'isAudits', 'isVisib', 'isStruct', 'isParamProd', 'isBench', 'isIaEnt', 'isFil'].forEach(k => common[k] = false);
     const key = { brandGuard: 'isBrandGuard', invendus: 'isInvendus', inventaires: 'isInventaires', verifRecettes: 'isVerifR', verifFlux: 'isVerifFlux', verifFuites: 'isVerifFuites', verifEvol: 'isVerifEvol', verifMatieres: 'isVerifMat', verifMouv: 'isVerifMouv', ficheFranchise: 'isFF', formationsContinues: 'isFCC', controlesQualite: 'isCQM', suiviTableau: 'isSvTableau', suiviTablette: 'isSvTablette', suiviMsp: 'isSvMsp', suiviFranchise: 'isSvFranchise', suiviAdmin: 'isSvAdmin', suiviSources: 'isSvSources', filFranchise: 'isFil', budget: 'isBudget', encodage: 'isEncodage', budgetparam: 'isBudgetParam', suivi: 'isSuivi', controle: 'isControle', reporting: 'isReporting', journal: 'isJournal', parametres: 'isParams', scoring: 'isScoring', catalogue: 'isCat',
       assortiment: 'isAsso', structure: 'isStruct', paramProduits: 'isParamProd', catSections: 'isCatSect', masterZones: 'isMstZ', masterRemu: 'isMstR', masterVue: 'isMstV', masterRole: 'isMstRo', completude: 'isCompl', fraisFixes: 'isFrF', demandesFranchises: 'isHelpdesk', benchmark: 'isBench', planogramme: 'isPlano', fonds: 'isFonds',
       mktTypes: 'isMktTypes', mktObjectifs: 'isMktObj', reputation: 'isReput', resultatJour: 'isRJour',
-      analyse: 'isAnalyse', anaprod: 'isAnaprod', prixvolume: 'isPxv', diagnostic: 'isDiag', usageConsole: 'isUsageC', manque: 'isManque', ventes: 'isVentes', croisements: 'isCrois', suiviMensuel: 'isSuiviM', iaEntrainement: 'isIaEnt', kpiTable: 'isKpiT', tablette: 'isTablette', assistantCoachs: 'isAsc', primesApp: 'isPrimesApp', apiModule: 'isApiModule', promoTableau: 'isPromoTab', promoEdition: 'isPromoEd',
+      analyse: 'isAnalyse', anaprod: 'isAnaprod', prixvolume: 'isPxv', diagnostic: 'isDiag', usageConsole: 'isUsageC', manque: 'isManque', ventes: 'isVentes', croisements: 'isCrois', suiviMensuel: 'isSuiviM', iaEntrainement: 'isIaEnt', kpiTable: 'isKpiT', tablette: 'isTablette', assistantCoachs: 'isAsc', assistantMarque: 'isAsm', assistantParametres: 'isAsp', primesApp: 'isPrimesApp', apiModule: 'isApiModule', promoTableau: 'isPromoTab', promoEdition: 'isPromoEd',
       mdFormulaires: 'isMD', mdMapping: 'isMD', mdLeads: 'isMD', mdSms: 'isMD', cadreTaches: 'isCadreT', audits: 'isAudits', visibilite: 'isVisib' }[S.screen];
     // Les dix écrans de la centrale partagent un même gabarit : un seul drapeau
     // et une seule fonction de valeurs, l'écran courant étant porté par S.screen.
@@ -1987,6 +2003,8 @@ class App {
     if (common.isTablette) { this.tbCharge(false); this.tbSonde(false); this.valsTablette(common); }
     if (common.isCadreT) { this.valsCadreTaches(common); } else { this._ctSrc = null; }
     if (common.isAudits) { this.valsAudits(common); }
+    if (common.isAsm) { this.valsAssistantMarque(common); }
+    if (common.isAsp) { this.valsAssistantParametres(common); } else { this._aspSrc = null; this._aspMoteur = false; this._aspVu = null; }
     if (common.isMktObj) this.valsMktObj(common);
     if (common.isManque) { this.manqueCharge(); this.valsManque(common); }
     if (common.isVentes) { this.ventesCharge(); this.crossCharge(); this.valsVentes(common); this.valsCross(common); }
@@ -9137,6 +9155,91 @@ class App {
     common.au = { src: 'audits/?embed=1', haut: this._auHaut || 900 };
     common.large = true;
   }
+  /**
+   * L'assistant IA (09/12/2026) : Troop montré dans le cockpit, son code restant dans trooper/. Son adresse : la clé
+   * `tro_url` d'erp_cles (meta.troUrl), sinon /trooper/ de ce serveur. Ses pages et le cockpit ne se parlent que par
+   * postMessage, et seulement avec l'origine de cette adresse : le jour où Troop a son domaine, seul le réglage change.
+   */
+  troAdresse(chemin){
+    let base = (this.meta && this.meta.troUrl) || '/trooper/';
+    if (!/\/$/.test(base)) { base += '/'; }
+    try { const u = new URL(base + chemin, location.href); return { src: u.href, origine: u.origin }; }
+    catch (e) { return { src: '/trooper/' + chemin, origine: location.origin }; }
+  }
+  /** Assistant de la marque : la page de Troop en mode cadre, toute la hauteur de l'écran sous la barre. */
+  valsAssistantMarque(common){
+    common.asm = { src: this.troAdresse('?cadre=cockpit').src };
+    common.large = true;
+  }
+  /**
+   * Paramètres : le back office de Troop en mode cadre, ses sections en onglets du cockpit. Le back office se charge
+   * UNE fois (sur la section d'arrivée) ; un onglet lui envoie ensuite {troop: 'aller'} et il dit sa section en retour
+   * ({troop: 'section'}), que l'onglet et l'adresse suivent. « Moteur et clés » est un second cadre, les Réglages de
+   * la page de Troop, chargé au premier clic et gardé. La hauteur du back office suit son contenu ({troop: 'hauteur'}).
+   */
+  valsAssistantParametres(common){
+    const S = this.state;
+    const ONGLETS = [['acces', 'Accès'], ['personnes', 'Personnes'], ['budget', 'Budget'], ['postes', 'Postes'], ['rapports', 'Rapports'],
+      ['humeurs', 'Humeurs'], ['danses', 'Danses'], ['activite', 'Activité'], ['reglages', 'Moteur et clés']];
+    const sec = String(S.aspSection || 'acces');
+    const onglet = sec.indexOf('poste:') === 0 ? 'postes' : (ONGLETS.some(o => o[0] === sec) ? sec : 'acces');
+    const admin = this.troAdresse('admin/?cadre=cockpit');
+    const cadreAdmin = () => document.querySelector('iframe[data-asp-admin]');
+    const dire = (cadre, m) => { if (cadre && cadre.contentWindow) { try { cadre.contentWindow.postMessage(m, admin.origine); } catch (e) { /* cadre pas prêt */ } } };
+    if (onglet === 'reglages') { this._aspMoteur = true; }
+    else if (!this._aspSrc) { this._aspSrc = admin.src + '#' + encodeURIComponent(sec).replace(/%3A/g, ':').replace(/%2F/g, '/'); this._aspVu = sec; }
+    else if (this._aspVu !== sec && cadreAdmin()) {
+      // l'adresse du cockpit a changé sans le cadre (un onglet, Précédent, un lien) : le cadre suit
+      this._aspVu = sec; dire(cadreAdmin(), { troop: 'aller', section: sec });
+    }
+    // La partie du cadre que l'écran montre (le cadre a toute la hauteur de sa page) : ses tiroirs s'y placent.
+    const vue = () => {
+      const cadre = cadreAdmin();
+      if (!cadre || this.state.screen !== 'assistantParametres' || !cadre.offsetHeight) { return; }
+      const rc = cadre.getBoundingClientRect(), sc = document.getElementById('main-scroll');
+      const rs = sc ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+      const haut = Math.max(0, Math.max(0, rs.top) - rc.top), bas = Math.min(rc.height, Math.min(innerHeight, rs.bottom) - rc.top);
+      if (bas - haut < 1) { return; }
+      dire(cadre, { troop: 'vue', haut, h: bas - haut });
+    };
+    setTimeout(vue, 0);
+    if (!this._aspEcoute) {
+      this._aspEcoute = true;
+      let attente = 0;
+      const plusTard = () => { if (!attente) { attente = requestAnimationFrame(() => { attente = 0; vue(); }); } };
+      window.addEventListener('scroll', plusTard, true);
+      window.addEventListener('resize', plusTard);
+      window.addEventListener('message', ev => {
+        if (this.state.screen !== 'assistantParametres' || ev.origin !== this.troAdresse('').origine || !ev.data) { return; }
+        const cadre = document.querySelector('iframe[data-asp-admin]');
+        if (!cadre || ev.source !== cadre.contentWindow) { return; }
+        if (ev.data.troop === 'hauteur' && typeof ev.data.h === 'number') {
+          this._aspHaut = Math.max(480, Math.min(30000, Math.round(ev.data.h)));
+          cadre.style.height = this._aspHaut + 'px';
+          plusTard();
+          return;
+        }
+        if (ev.data.troop !== 'section' || typeof ev.data.section !== 'string' || !/^[\w:/-]{1,60}$/.test(ev.data.section)) { return; }
+        this._aspVu = ev.data.section;
+        if (this.state.aspSection === 'reglages' || this.state.aspSection === ev.data.section) { return; }
+        this.state.aspSection = ev.data.section;
+        try { history.replaceState(null, '', this.adresseDe('assistantParametres')); } catch (e) { /* l'ancre reste l'ancienne */ }
+        this.render();
+      });
+    }
+    // Un onglet : l'adresse change, et le rendu envoie la section au cadre (plus haut). « Moteur et clés » rouvre
+    // aussi les Réglages de la page de Troop, s'ils ont été fermés.
+    const aller = id => () => {
+      if (id === 'reglages') { dire(document.querySelector('iframe[data-asp-moteur]'), { troop: 'aller', section: 'reglages' }); }
+      this.setState({ aspSection: id });
+    };
+    common.asp = {
+      onglets: ONGLETS.map(o => ({ nom: o[1], on: o[0] === onglet, go: aller(o[0]) })),
+      admin: this._aspSrc || '', moteur: this._aspMoteur ? this.troAdresse('?cadre=cockpit#reglages').src : '',
+      voirMoteur: onglet === 'reglages', haut: this._aspHaut || 900
+    };
+    common.large = true;
+  }
   valsTablette(common){
     const S = this.state;
     const ms = this.open();
@@ -13552,6 +13655,8 @@ class App {
         // d'abord). Une photo de comptoir peut devenir une photo d'exemple, ou la photo du planogramme.
         exemples: (d.exemples || []).slice(0, 3).map(ex => ({ photo: ex.photo, shop: this.iaNomMagasin(ex.shopId), date: ex.date ? this.fD(ex.date) : '' })),
         nExemples: (d.exemples || []).length,
+        // Les photos guides de la tâche (src/ia_guides.php) : ce que la photo doit montrer, posé dans l'entraînement de l'IA.
+        guides: (d.guides || []).map(g => ({ photo: g.photo || null, textes: g.textes || [] })),
         estExemple: (d.exemples || []).some(ex => String(ex.taskId) === String(dt.taskId) && ex.date === dt.date && String(ex.shopId) === String(dt.shopId)),
         shopNom: this.iaNomMagasin(dt.shopId),
         prendreExemple: d.rayon && d.photo ? () => this.iaPrendreModele(dt.shopId, dt.taskId, dt.date, 'exemple') : null,
@@ -14778,6 +14883,123 @@ class App {
     if (!window.confirm('Rétablir la consigne générale par défaut ? Vos points seront remplacés.')) { return; }
     this.iaCgEnregistrer({ retablir: true }, 'Consigne par défaut rétablie');
   }
+  /* --- Les photos guides des tâches (GET|POST /ia/guides, PUT|DELETE /ia/guides/{id}, 09/12/2026) ------------------
+   * Pour chaque sujet (un rayon, ou « tache:<nom> ») : des photos, chacune avec ses textes, en nombre illimité ; l'IA les
+   * reçoit avec chaque photo à noter, le volet de notation les montre. Un texte s'enregistre en quittant le champ ; un
+   * champ ouvert par « + » n'existe qu'à l'écran tant qu'il est vide. */
+  iaGdLire(forcer){
+    if (!forcer && (this._iaGd !== undefined || this._iaGdLu)) { return this._iaGd || null; }
+    this._iaGdLu = true;
+    // Une lecture en échec n'est pas « aucun guide » : elle est signalée, et « Relire » la refait (forcer).
+    if (forcer) { this._iaGd = undefined; this.setState({}); }
+    readOne('/ia/guides').then(r => { this._iaGdLu = false; this._iaGd = r && r.guides ? r : { guides: {}, indispo: true }; this.setState({}); });
+    return this._iaGd || null;
+  }
+  /** Les guides sont lus (et lisibles) : avant, rien ne se décide sur leur contenu. */
+  iaGdConnus(){ const G = this.iaGdLire(); return !!G && !G.indispo; }
+  iaGdDe(sujet){ const G = this.iaGdLire(); return ((G && G.guides) || {})[sujet] || []; }
+  iaGdParId(id){ for (const l of Object.values((this._iaGd && this._iaGd.guides) || {})) { const g = l.find(x => x.id === id); if (g) { return g; } } return null; }
+  iaGdATexte(sujet, texte){ const t = String(texte || '').trim(); return !!t && this.iaGdDe(sujet).some(g => (g.textes || []).some(x => x.trim() === t)); }
+  /**
+   * Une écriture sur les guides : la réponse les rend tous. Les écritures passent une à une, dans l'ordre des gestes,
+   * et un corps donné en fonction se calcule au moment de partir, sur la liste que la précédente a rendue (null : rien
+   * à envoyer). Rien n'est désactivé pendant ce temps : un clic juste après avoir quitté un texte n'est plus avalé.
+   */
+  iaGdEcrire(methode, chemin, corps, message){
+    this._iaGdEnCours = (this._iaGdEnCours || 0) + 1;
+    this.setState({ iaGdBusy: true });
+    const suite = (this._iaGdFile || Promise.resolve()).then(() => {
+      const c = typeof corps === 'function' ? corps() : corps;
+      return c === null ? null : this.api(methode, chemin, c);
+    }).then(r => {
+      if (!r || r.ok === false) { return null; }
+      if (r.guides) { this._iaGd = r; }
+      if (message) { this.notify(message); }
+      return r;
+    }, () => null).then(r => {
+      this._iaGdEnCours--;
+      this.setState({ iaGdBusy: this._iaGdEnCours > 0 });
+      return r;
+    });
+    this._iaGdFile = suite;
+    return suite;
+  }
+  iaGdCreer(sujet, champs, message){
+    return this.iaGdEcrire('POST', '/ia/guides', Object.assign({ sujet }, champs), message || 'Guide ajouté — l’IA le reçoit avec chaque photo de cette tâche');
+  }
+  /** Les textes d'un guide : f reçoit ceux qu'il a au moment de partir, et rend la nouvelle liste. */
+  iaGdTextes(id, f, message){
+    return this.iaGdEcrire('PUT', '/ia/guides/' + id, () => { const g = this.iaGdParId(id); return g ? { textes: f((g.textes || []).slice()) } : null; }, message);
+  }
+  /** Le texte t (vu à la place i) remplacé par v, ou retiré si v est vide — retrouvé par sa valeur si la liste a bougé. */
+  iaGdRemplacer(id, i, t, v, message){
+    return this.iaGdTextes(id, l => {
+      const k = l[i] === t ? i : l.indexOf(t);
+      if (k < 0) { if (v) { l.push(v); } return l; }
+      if (v) { l[k] = v; } else { l.splice(k, 1); }
+      return l;
+    }, message);
+  }
+  /** « Reprendre comme texte de la tâche » : un seul guide, même cliqué deux fois de suite. */
+  iaGdReprendre(sujet, texte){
+    if (this._iaGdReprise === sujet || this.iaGdATexte(sujet, texte)) { return; }
+    this._iaGdReprise = sujet; this.setState({ iaGdReprise: sujet });
+    this.iaGdCreer(sujet, { textes: [texte] }, 'Consigne reprise comme texte de la tâche')
+      .then(() => { this._iaGdReprise = null; this.setState({ iaGdReprise: null }); });
+  }
+  /** Un fichier choisi : une nouvelle photo guide (g absent), ou celle d'un guide qui n'en avait pas. */
+  iaGdFichier(sujet, g){
+    return e => {
+      const f = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!f) { return; }
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { this.notify('Photo en JPEG, PNG ou WebP'); return; }
+      this.rvReduire(f).then(data => g ? this.iaGdEcrire('PUT', '/ia/guides/' + g.id, { data }, 'Photo du guide posée')
+        : this.iaGdCreer(sujet, { data }).then(r => { if (r && r.id) { this.iaGdOuvrir(r.id); } }))
+        .catch(() => this.notify('Image illisible — essayez un autre fichier'));
+    };
+  }
+  iaGdRetirer(g){
+    if (!window.confirm('Retirer ce guide' + (g.photo ? ', sa photo' : '') + ' et ses textes ?')) { return; }
+    this.iaGdEcrire('DELETE', '/ia/guides/' + g.id, undefined, 'Guide retiré');
+  }
+  /** « + » sous un guide : un champ vide de plus, à l'écran seulement, et le curseur dedans. */
+  iaGdOuvrir(id){
+    this.setState(s => ({ iaGdVide: Object.assign({}, s.iaGdVide, { [id]: typeof (s.iaGdVide || {})[id] === 'string' ? s.iaGdVide[id] : '' }) }));
+    setTimeout(() => { const l = document.querySelectorAll('.ia-gd [data-gd="' + id + '"] textarea'); if (l.length) { l[l.length - 1].focus(); } }, 60);
+  }
+  valsIaGuides(sujet){
+    const S = this.state;
+    const G = this.iaGdLire();
+    if (!sujet) { return null; }
+    if (!G) { return { chargement: true }; }
+    if (G.indispo) { return { indispo: true, relire: () => this.iaGdLire(true) }; }
+    const vide = S.iaGdVide || {};
+    const fermer = id => this.setState(s => { const v = Object.assign({}, s.iaGdVide); delete v[id]; return { iaGdVide: v }; });
+    return { busy: !!S.iaGdBusy, nouveau: this.iaGdFichier(sujet, null),
+      guides: this.iaGdDe(sujet).map(g => {
+        const textes = (g.textes || []).map((t, i) => ({ texte: t,
+          set: e => {
+            const v = String(e.target.value || '').trim();
+            if (v === t) { return; }
+            this.iaGdRemplacer(g.id, i, t, v, v ? 'Texte enregistré' : 'Texte retiré');
+          },
+          retirer: () => this.iaGdRemplacer(g.id, i, t, '', 'Texte retiré') }));
+        if (vide[g.id] !== undefined) {
+          // Le brouillon garde ce qui est tapé (dans l'état de l'écran) et ne se ferme qu'une fois le texte enregistré :
+          // un enregistrement refusé ne fait rien perdre.
+          textes.push({ texte: typeof vide[g.id] === 'string' ? vide[g.id] : '', brouillon: true,
+            set: e => {
+              const v = String(e.target.value || '').trim();
+              this.setState(s => ({ iaGdVide: Object.assign({}, s.iaGdVide, { [g.id]: v }) }));
+              if (!v) { return; }
+              this.iaGdTextes(g.id, l => l.concat([v]), 'Texte enregistré').then(r => { if (r) { fermer(g.id); } });
+            },
+            retirer: () => fermer(g.id) });
+        }
+        return { id: g.id, photo: g.photo, textes, fichier: g.photo ? null : this.iaGdFichier(sujet, g),
+          ajouterTexte: () => this.iaGdOuvrir(g.id), retirer: () => this.iaGdRetirer(g) };
+      }) };
+  }
   /** Le panneau de l'assistant d'entraînement, sur la page Entraînement de l'IA. */
   valsIaAnalyse(E){
     const S = this.state;
@@ -14802,6 +15024,7 @@ class App {
       manque: (su.n || 0) < (A.min || 3) ? 'Il faut ' + (A.min || 3) + ' photos évaluées au moins sur ce sujet : passez des photos en mode assisté.' : '',
       erreur: S.iaAnaErreur || '',
       lancer: () => this.iaAnalyser(cle, jours),
+      gd: this.valsIaGuides(cle),
       lib: an ? 'Relancer l’analyse' : 'Analyser les photos',
       an: !an ? null : {
         meta: 'Analyse du ' + this.fD(String(an.le || '').slice(0, 10)) + ' ' + String(an.le || '').slice(11, 16) + ' · ' + an.nb + ' photo' + (an.nb > 1 ? 's' : '') + ' sur ' + an.jours + ' jours (' + an.notees + ' notée' + (an.notees > 1 ? 's' : '') + ' par le consultant)',
@@ -14815,6 +15038,12 @@ class App {
           this.rvEcrire(rv.nom, { consigne: an.consigne_proposee }, 'Consigne reprise — ' + rv.nom).then(() => this.iaEntLire(true));
         } : null,
         dejaReprise: !!(rv && rv.consigne && rv.consigne.trim() === String(an.consigne_proposee || '').trim()),
+        // Une tâche hors rayon : la consigne proposée devient un guide de textes seuls (src/ia_guides.php, 09/12/2026).
+        // Proposé seulement une fois les guides lus : avant, « déjà un texte de la tâche » ne se sait pas.
+        reprendreTache: !rv && String(cle).startsWith('tache:') && an.consigne_proposee && this.iaGdConnus() && S.iaGdReprise !== cle && !this.iaGdATexte(cle, an.consigne_proposee)
+          ? () => this.iaGdReprendre(cle, an.consigne_proposee) : null,
+        repriseEnCours: !rv && S.iaGdReprise === cle,
+        dejaTache: !rv && this.iaGdConnus() && !!this.iaGdATexte(cle, an.consigne_proposee),
         conseils: an.conseils_magasins || [],
         exemples: (an.exemples_suggeres || []).map(x => {
           const P = this.ctrlPhotosLire(x.shopId, x.date);

@@ -1,0 +1,955 @@
+{
+ "lot": "3b",
+ "quoi": "suite du lot 3 : les b à ΔE > 2 au jeton, sur l’accord de Sam du 05/12/2026 ; les règles .cqf-x, .cqf-d, .cqf-c, .cqf-fl retirées (aucun script ne les écrit)",
+ "avant": "337c44549",
+ "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19)",
+ "captures": "1280 × 900, échelle 2",
+ "declarations_changees": 67,
+ "changements": [
+  {
+   "ligne": 402,
+   "selecteur": ".db-ncbar.fini",
+   "propriete": "background",
+   "avant": "#f6faf7",
+   "apres": "var(--table-head)"
+  },
+  {
+   "ligne": 413,
+   "selecteur": ".db-ncg.g2",
+   "propriete": "background",
+   "avant": "#FBE3E6",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 420,
+   "selecteur": ".db-ncst.ctl",
+   "propriete": "background",
+   "avant": "#e8eef8",
+   "apres": "var(--chart-goal-soft)"
+  },
+  {
+   "ligne": 991,
+   "selecteur": ".db-cql",
+   "propriete": "background",
+   "avant": "rgba(22,18,14,.94)",
+   "apres": "rgba(28,26,23,.94)"
+  },
+  {
+   "ligne": 1029,
+   "selecteur": ".db-cql.mob",
+   "propriete": "background",
+   "avant": "#0d0b09",
+   "apres": "var(--ink)"
+  },
+  {
+   "ligne": 1214,
+   "selecteur": ".pp-msg.ko",
+   "propriete": "background",
+   "avant": "#F8E3E5",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 1247,
+   "selecteur": ".pp-tag.ko",
+   "propriete": "background",
+   "avant": "#F8E3E5",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 1249,
+   "selecteur": ".pp-spark i",
+   "propriete": "background",
+   "avant": "#d9d1c6",
+   "apres": "var(--line)"
+  },
+  {
+   "ligne": 2860,
+   "selecteur": ".rv-bul b.ko",
+   "propriete": "color",
+   "avant": "#C0182B",
+   "apres": "var(--stop)"
+  },
+  {
+   "ligne": 2863,
+   "selecteur": ".rv-pf .h",
+   "propriete": "color",
+   "avant": "#C0182B",
+   "apres": "var(--stop)"
+  },
+  {
+   "ligne": 2866,
+   "selecteur": ".rv-clt li",
+   "propriete": "border-top",
+   "avant": "1px dashed rgba(192,24,43,.18)",
+   "apres": "1px dashed rgba(163,32,20,.18)"
+  },
+  {
+   "ligne": 2871,
+   "selecteur": ".rv-mini b",
+   "propriete": "color",
+   "avant": "#C0182B",
+   "apres": "var(--stop)"
+  },
+  {
+   "ligne": 2880,
+   "selecteur": ".rv-err",
+   "propriete": "background",
+   "avant": "#fbe9eb",
+   "apres": "var(--stop-soft)"
+  },
+  {
+   "ligne": 2880,
+   "selecteur": ".rv-err",
+   "propriete": "color",
+   "avant": "#C0182B",
+   "apres": "var(--danger)"
+  },
+  {
+   "ligne": 2884,
+   "selecteur": ".rv-sc4 .e-ko b",
+   "propriete": "color",
+   "avant": "#C0182B",
+   "apres": "var(--stop)"
+  },
+  {
+   "ligne": 2890,
+   "selecteur": ".rv-cl.e-ko .rv-ct small",
+   "propriete": "color",
+   "avant": "#C0182B",
+   "apres": "var(--stop)"
+  },
+  {
+   "ligne": 2891,
+   "selecteur": ".rv-rd.e-ko",
+   "propriete": "background",
+   "avant": "#C0182B",
+   "apres": "var(--stop)"
+  },
+  {
+   "ligne": 2894,
+   "selecteur": ".rv-t.e-ko",
+   "propriete": "border-color",
+   "avant": "#C0182B",
+   "apres": "var(--stop)"
+  },
+  {
+   "ligne": 2895,
+   "selecteur": ".rv-t.e-ko small",
+   "propriete": "color",
+   "avant": "#C0182B",
+   "apres": "var(--stop)"
+  },
+  {
+   "ligne": 2899,
+   "selecteur": ".rv-att i",
+   "propriete": "background",
+   "avant": "#c9bfb2",
+   "apres": "var(--faint)"
+  },
+  {
+   "ligne": 2906,
+   "selecteur": ".cqf-x",
+   "propriete": "position",
+   "avant": "relative",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2906,
+   "selecteur": ".cqf-x:before",
+   "propriete": "content",
+   "avant": "''",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2906,
+   "selecteur": ".cqf-x:before",
+   "propriete": "position",
+   "avant": "absolute",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2906,
+   "selecteur": ".cqf-x:before",
+   "propriete": "left",
+   "avant": "11px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2906,
+   "selecteur": ".cqf-x:before",
+   "propriete": "top",
+   "avant": "0",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2906,
+   "selecteur": ".cqf-x:before",
+   "propriete": "bottom",
+   "avant": "0",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2906,
+   "selecteur": ".cqf-x:before",
+   "propriete": "width",
+   "avant": "2px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2906,
+   "selecteur": ".cqf-x:before",
+   "propriete": "background",
+   "avant": "#ddd3c6",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2907,
+   "selecteur": ".cqf-r:first-child .cqf-x:before",
+   "propriete": "top",
+   "avant": "16px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2907,
+   "selecteur": ".cqf-r:last-child .cqf-x:before",
+   "propriete": "bottom",
+   "avant": "calc(100% - 16px)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2908,
+   "selecteur": ".cqf-d",
+   "propriete": "position",
+   "avant": "absolute",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2908,
+   "selecteur": ".cqf-d",
+   "propriete": "left",
+   "avant": "4px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2908,
+   "selecteur": ".cqf-d",
+   "propriete": "top",
+   "avant": "11px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2908,
+   "selecteur": ".cqf-d",
+   "propriete": "width",
+   "avant": "16px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2908,
+   "selecteur": ".cqf-d",
+   "propriete": "height",
+   "avant": "16px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2908,
+   "selecteur": ".cqf-d",
+   "propriete": "border-radius",
+   "avant": "50%",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2908,
+   "selecteur": ".cqf-d",
+   "propriete": "border",
+   "avant": "3px solid #fff",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2908,
+   "selecteur": ".cqf-d",
+   "propriete": "box-shadow",
+   "avant": "0 0 0 1.5px #ddd3c6",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2909,
+   "selecteur": ".cqf-d.e-ok",
+   "propriete": "background",
+   "avant": "var(--green)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2909,
+   "selecteur": ".cqf-d.e-wa",
+   "propriete": "background",
+   "avant": "var(--prize)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2909,
+   "selecteur": ".cqf-d.e-ko",
+   "propriete": "background",
+   "avant": "var(--stop)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2910,
+   "selecteur": ".cqf-c",
+   "propriete": "border",
+   "avant": "1px solid var(--color-border-tertiary)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2910,
+   "selecteur": ".cqf-c",
+   "propriete": "border-radius",
+   "avant": "12px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2910,
+   "selecteur": ".cqf-c",
+   "propriete": "overflow",
+   "avant": "hidden",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2910,
+   "selecteur": ".cqf-c",
+   "propriete": "margin-bottom",
+   "avant": "12px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2910,
+   "selecteur": ".cqf-c",
+   "propriete": "background",
+   "avant": "var(--paper)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "display",
+   "avant": "none",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "position",
+   "avant": "absolute",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "top",
+   "avant": "50%",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "transform",
+   "avant": "translateY(-60%)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "z-index",
+   "avant": "2",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "width",
+   "avant": "34px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "height",
+   "avant": "34px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "border-radius",
+   "avant": "50%",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "border",
+   "avant": "1px solid var(--color-border-secondary)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "background",
+   "avant": "rgba(255,255,255,.95)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "box-shadow",
+   "avant": "var(--shadow-float)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "font-size",
+   "avant": "20px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "line-height",
+   "avant": "1",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "cursor",
+   "avant": "pointer",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2917,
+   "selecteur": ".cqf-fl",
+   "propriete": "color",
+   "avant": "var(--color-text)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2918,
+   "selecteur": ".cqf-sl.deb .cqf-fl",
+   "propriete": "display",
+   "avant": "block",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2918,
+   "selecteur": ".cqf-fl.g",
+   "propriete": "left",
+   "avant": "4px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2918,
+   "selecteur": ".cqf-fl.d",
+   "propriete": "right",
+   "avant": "4px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2918,
+   "selecteur": ".cqf-fl:disabled",
+   "propriete": "opacity",
+   "avant": "0",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2918,
+   "selecteur": ".cqf-fl:disabled",
+   "propriete": "pointer-events",
+   "avant": "none",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "ligne": 2932,
+   "selecteur": ".db-cqc.fac .db-cqph",
+   "propriete": "outline",
+   "avant": "2px dashed #b9ad9f",
+   "apres": "2px dashed var(--faint)"
+  }
+ ],
+ "ecrans": [
+  {
+   "ecran": "taches",
+   "vue": "taches",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "taches-checklists",
+   "vue": "taches",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "taches-filtre",
+   "vue": "taches",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "taches-mardi",
+   "vue": "taches",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "taches-loupe",
+   "vue": "taches",
+   "points": 2692101,
+   "total": 4608000,
+   "ecart_max_canal": 9,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "operationnel",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "semaine-taches",
+   "vue": "semaine",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "semaine-taches-detail",
+   "vue": "semaine",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "semaine-nc",
+   "vue": "semaine",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "mois-nc",
+   "vue": "mois",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "production-plan",
+   "vue": "production",
+   "points": 8936,
+   "total": 8576000,
+   "ecart_max_canal": 18,
+   "zone": [
+    392,
+    1472,
+    611,
+    2223
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "production-suivi",
+   "vue": "production",
+   "points": 3416,
+   "total": 4797440,
+   "ecart_max_canal": 18,
+   "zone": [
+    558,
+    1064,
+    2243,
+    1545
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "production-params",
+   "vue": "production",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "revue-bouton",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "revue-qui",
+   "vue": "ops",
+   "points": 7765,
+   "total": 4608000,
+   "ecart_max_canal": 29,
+   "zone": [
+    1104,
+    317,
+    1642,
+    695
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "revue-checklist",
+   "vue": "ops",
+   "points": 3545,
+   "total": 4608000,
+   "ecart_max_canal": 29,
+   "zone": [
+    924,
+    397,
+    1182,
+    614
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "revue-point",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "revue-bilan",
+   "vue": "ops",
+   "points": 13853,
+   "total": 4608000,
+   "ecart_max_canal": 29,
+   "zone": [
+    912,
+    469,
+    1647,
+    1586
+   ],
+   "octets_identiques": false
+  }
+ ],
+ "valeurs_agrandies": [
+  {
+   "ou": "Revue du soir, le bilan : les tâches pas faites",
+   "valeurs": [
+    {
+     "role": "texte, rond, bord (×8 dans la feuille)",
+     "avant": "#C0182B",
+     "apres": "var(--stop)",
+     "deltaE": 7.6
+    },
+    {
+     "role": "filet d’une tâche pas faite",
+     "avant": "rgba(192,24,43,.18)",
+     "apres": "rgba(163,32,20,.18)",
+     "deltaE": 3.9
+    }
+   ]
+  },
+  {
+   "ou": "Revue du soir : un message d’erreur (glissé à la main)",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#fbe9eb",
+     "apres": "var(--stop-soft)",
+     "deltaE": 3.5
+    },
+    {
+     "role": "texte",
+     "avant": "#C0182B",
+     "apres": "var(--danger)",
+     "deltaE": 4.8
+    }
+   ]
+  },
+  {
+   "ou": "Revue du soir : les trois points d’attente (glissés à la main, sans animation)",
+   "valeurs": [
+    {
+     "role": "points",
+     "avant": "#c9bfb2",
+     "apres": "var(--faint)",
+     "deltaE": 4.1
+    }
+   ]
+  },
+  {
+   "ou": "Production, le suivi : « Recuire »",
+   "valeurs": [
+    {
+     "role": "fond (et celui d’un message d’échec, .pp-msg.ko)",
+     "avant": "#F8E3E5",
+     "apres": "var(--stop-soft)",
+     "deltaE": 2.8
+    }
+   ]
+  },
+  {
+   "ou": "Production, le plan : la prévision heure par heure",
+   "valeurs": [
+    {
+     "role": "barres",
+     "avant": "#d9d1c6",
+     "apres": "var(--line)",
+     "deltaE": 3.7
+    }
+   ]
+  },
+  {
+   "ou": "Tâches : la loupe d’une photo (le haut)",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "rgba(22,18,14,.94)",
+     "apres": "rgba(28,26,23,.94)",
+     "deltaE": 2.8
+    }
+   ]
+  },
+  {
+   "ou": "Tâches et contrôles : le bandeau « tout est repris » (classe posée à la main)",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#f6faf7",
+     "apres": "var(--table-head)",
+     "deltaE": 2.8
+    }
+   ]
+  },
+  {
+   "ou": "Tâches et contrôles : la gravité « majeure » (classe et mot posés à la main sur la première ligne du tiroir)",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#FBE3E6",
+     "apres": "var(--stop-soft)",
+     "deltaE": 3.3
+    }
+   ]
+  },
+  {
+   "ou": "Tâches et contrôles : l’état « contrôlé » d’un écart (classe posée à la main)",
+   "valeurs": [
+    {
+     "role": "fond",
+     "avant": "#e8eef8",
+     "apres": "var(--chart-goal-soft)",
+     "deltaE": 3
+    }
+   ]
+  },
+  {
+   "ou": "Contrôles en photo (Opérationnel) : une photo facultative (classe posée à la main)",
+   "valeurs": [
+    {
+     "role": "pointillé",
+     "avant": "#b9ad9f",
+     "apres": "var(--faint)",
+     "deltaE": 3.1
+    }
+   ]
+  }
+ ],
+ "sans_capture": [
+  {
+   "lot": 3,
+   "ou": "Tâches : la loupe au téléphone (.db-cql.mob ; le téléphone est au lot 5)",
+   "avant": "#0d0b09",
+   "jeton": "--ink",
+   "jv": "#1c1a17"
+  }
+ ],
+ "regles_touchees": [
+  {
+   "selecteur": ".db-ncbar.fini",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-ncg.g2",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-ncst.ctl",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-cql",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-cql.mob",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pp-msg.ko",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".pp-tag.ko",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".pp-spark i",
+   "elements_a_l_ecran": 90
+  },
+  {
+   "selecteur": ".rv-bul b.ko",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".rv-pf .h",
+   "elements_a_l_ecran": 7
+  },
+  {
+   "selecteur": ".rv-clt li",
+   "elements_a_l_ecran": 7
+  },
+  {
+   "selecteur": ".rv-mini b",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".rv-err",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".rv-sc4 .e-ko b",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".rv-cl.e-ko .rv-ct small",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".rv-rd.e-ko",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".rv-t.e-ko",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".rv-t.e-ko small",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".rv-att i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-x",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-x:before",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-r:first-child .cqf-x:before",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-r:last-child .cqf-x:before",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-d",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-d.e-ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-d.e-wa",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-d.e-ko",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-c",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-fl",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-sl.deb .cqf-fl",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-fl.g",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-fl.d",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cqf-fl:disabled",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-cqc.fac .db-cqph",
+   "elements_a_l_ecran": 0
+  }
+ ],
+ "erreurs_de_page": []
+}

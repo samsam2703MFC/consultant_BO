@@ -86,7 +86,7 @@ verifie('B4 : 45 s pour …/bon/produits, passées à cmAppel', CM_DELAI_PRODUIT
     && str_contains($src, 'cmAppel($url, $method, $corps, $jeton, $delai)') && str_contains($src, 'CURLOPT_TIMEOUT => $delai'));
 // Une écriture partie et restée sans réponse n'est jamais renvoyée (le second essai : une lecture, ou rien n'est parti).
 verifie('écriture sans réponse : pas de second essai', str_contains($src, "if (\$code === 0 && (\$methode === 'GET' || !\$parti)) {")
-    && str_contains($src, "if (\$code === 0 && \$method !== 'GET' && \$parti) {") && str_contains($src, "'ISSUE_INCERTAINE'"));
+    && cmSansReponse('PUT', '/order-form', true)[0] === 'ISSUE_INCERTAINE' && str_contains($src, 'cmSansReponse($method, $cible, $parti)'));
 $r = cmAppel('http://127.0.0.1:9/rien', 'PUT', ['a' => 1], 'jeton-de-test', 2);
 verifie('écriture vers un port fermé : code 0, rien n’est parti', count($r) === 4 && $r[0] === 0 && $r[3] === false);
 // B3, B4, B17, B18, D2 (le navigateur) : lus dans le source du bon.
@@ -115,6 +115,38 @@ http_response_code(200);
 $r = dsRoute('GET', '/dashboard/social/ouvrir');
 verifie('A2 : GET /dashboard/social/ouvrir → 405, rien ne part', isset($r['error']) && http_response_code() === 405);
 verifie('A2 : le dashboard l’ouvre par un POST', str_contains((string) file_get_contents(__DIR__ . '/../public/dashboard/reseaux.js'), "'/dashboard/social/ouvrir?shop=' + encodeURIComponent(st.shop) + '&page=' + encodeURIComponent(d[2]), { method: 'POST'"));
+
+echo "L'aperçu du bon resté sans réponse (09/12/2026, maquette bon-apercu-sans-reponse)\n";
+// L'aperçu part en POST mais n'enregistre rien : sans réponse, ce n'est pas une écriture incertaine.
+verifie('l’aperçu n’est pas une écriture', cmEcrit('POST', '/order-form/previews') === false);
+verifie('le PUT du bon, un POST de catalogue, un DELETE : des écritures', cmEcrit('PUT', '/order-form') && cmEcrit('POST', '/catalogues') && cmEcrit('DELETE', '/catalogues/4'));
+verifie('un GET n’est pas une écriture', cmEcrit('GET', '/order-form') === false);
+verifie('aperçu parti, sans réponse : « n’a pas répondu à temps », pas d’enregistrement évoqué',
+    cmSansReponse('POST', '/order-form/previews', true) === ['DEPENDENCY_UNAVAILABLE', 'Le Marketing n’a pas répondu à temps.']);
+[$c, $m] = cmSansReponse('PUT', '/order-form', true);
+verifie('écriture partie, sans réponse : issue incertaine, message inchangé', $c === 'ISSUE_INCERTAINE'
+    && $m === 'Le Marketing n’a pas répondu : l’enregistrement a pu se faire. Relisez la page avant de recommencer.');
+verifie('un POST de catalogue parti, sans réponse : issue incertaine', cmSansReponse('POST', '/catalogues', true)[0] === 'ISSUE_INCERTAINE');
+$muet = ['DEPENDENCY_UNAVAILABLE', 'Le Marketing ne répond pas. Réessayez dans un instant ; si cela dure, prévenez le siège.'];
+verifie('rien n’est parti (écriture, aperçu) ou une lecture : « ne répond pas »', cmSansReponse('PUT', '/order-form', false) === $muet
+    && cmSansReponse('POST', '/order-form/previews', false) === $muet && cmSansReponse('GET', '/catalogue-products', true) === $muet);
+$src = (string) file_get_contents(__DIR__ . '/../src/catalogues_magasin.php');
+verifie('l’aperçu attend 45 s, comme les produits à cocher (la même lecture directe de TF Buddy)',
+    preg_match("#\\\$cible = '/order-form/previews';\\s+\\\$delai = CM_DELAI_PRODUITS_BON;#", $src) === 1);
+verifie('cmRoute passe par cmSansReponse', str_contains($src, 'cmSansReponse($method, $cible, $parti)'));
+// Un Marketing qui accepte la connexion et ne répond jamais : code 0, la requête est partie, et un seul essai.
+$muette = stream_socket_server('tcp://127.0.0.1:0');
+$port = (int) substr((string) strrchr((string) stream_socket_get_name($muette, false), ':'), 1);
+$r = cmAppel('http://127.0.0.1:' . $port . '/v1/x/order-form/previews', 'POST', ['title' => 'Noël'], 'jeton-de-test', 1);
+verifie('aperçu sans réponse dans le délai : code 0, parti', $r[0] === 0 && $r[3] === true);
+$n = 0;
+while (($cx = @stream_socket_accept($muette, 0)) !== false) { $n++; fclose($cx); }
+verifie('… et un seul envoi (pas de second essai)', $n === 1, (string) $n);
+fclose($muette);
+// L'écran : « Réessayer » relance l'aperçu ; « tel qu'il est à l'écran » ne s'écrit pas sous un aperçu en échec.
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/bon.js');
+verifie('l’écran : « Réessayer » sous l’aperçu en échec', str_contains($js, 'data-b="apRelire">Réessayer</button>') && str_contains($js, "if (a === 'apRelire') { apercu(S); return; }"));
+verifie('l’écran : pas de « tel qu’il est à l’écran » sous un aperçu pas à jour', str_contains($js, "(S.modifie && !S.apErr ? '<p class=\"note\">Aperçu du bon tel"));
 
 echo "\n" . ($ko === 0 ? "Tout passe ($ok)." : "$ko échec(s) sur " . ($ok + $ko) . '.') . "\n";
 exit($ko === 0 ? 0 : 1);
