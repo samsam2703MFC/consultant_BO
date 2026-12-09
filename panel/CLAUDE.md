@@ -836,7 +836,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     « Voir mes produits » n'est plus à personne. Un écran ajouté : à la FIN d'`AM_ECRANS`, puis dans les deux tables.
   - **Le transfert** : l'agent dit `autrePoste` (champ ajouté à la FIN d'`amSchema`) quand la question n'est pas de son
     métier ; le serveur pose alors la question UNE fois au collègue (`amRepondre`, `agtCollegue` : jamais deux
-    transferts), la garde sous le nom de celui qui répond et rend `passe {de, phrase}` : l'écran écrit en tête de la
+    transferts ; un collègue absent de l'équipe du magasin : la question est dite sans réponse, l'écran propose le bureau), la garde sous le nom de celui qui répond et rend `passe {de, phrase}` : l'écran écrit en tête de la
     réponse qui a passé la question (`.ia-passe`). Une question passée coûte deux appels au modèle (le premier compté
     à la référence `assistant:<n°>-passe`).
   - **Les règles sont celles de la marque** : `agtCadre` (dans `agtPersona`) dit au modèle ses fonctions, les autres
@@ -853,7 +853,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     (`mar_api_url`, `erp_jeton_service` ; `/integration/franchise/{calendrier, propositions, posts}`, `marketing/app/api/social/src/agentboutique.php`,
     l'application Marketing) et par les règles de « Créer un post » (quota, heures, remise, validation du
     réseau : « À valider » se dit « Envoyé au réseau, à valider »). Sans réponse à la programmation : 504 « issue
-    incertaine », rien n'est renvoyé (un post déjà programmé est reconnu, `deja`). Au téléphone on lit : « à
+    incertaine », rien n'est renvoyé ; une erreur du Marketing pendant la programmation aussi (un post déjà programmé est
+    reconnu au même jour, même modèle, même produit : `deja`). Un à-faire qui lance la fonction garde une page dans `vue`
+    (« Créer un post », pour un onglet pas rechargé) et la nomme dans `fn` (`agtFnDe`) : jamais de `vue` en « fn: ». Au téléphone on lit : « à
     l'ordinateur ». Routes `GET /assistant/magasin/posts?shop=`, `POST /assistant/magasin/posts/propositions`,
     `POST /assistant/magasin/posts/programmer`. Le Marketing doit porter ses trois routes, sinon l'écran dit « mise à
     jour à déployer ».

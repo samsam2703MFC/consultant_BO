@@ -6264,7 +6264,7 @@
       : a.portee === 'reseau' ? (D ? `Rien à faire à ${ici} aujourd’hui : son humeur est celle du réseau.` : `Rien n’est mesuré pour ${ici} à ce poste : son humeur est celle du réseau.`)
         : a.humeur >= 4 ? `Rien que ${ici} puisse faire seul : ${esc(agPhrase(a))}.` : `Rien à signaler à ${ici} aujourd’hui.`;
     const bouton = (vue, nom) => agBouton(vue, nom);
-    const quoi = F.length ? `<p class="ag-d-t">À faire à ${ici}, dans l’ordre</p><table>${F.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${agTxt(f.faire)}</td><td class="q">${agTxt(f.raison)}</td><td class="a">${bouton(f.vue, f.bouton)}</td></tr>`).join('')}</table>`
+    const quoi = F.length ? `<p class="ag-d-t">À faire à ${ici}, dans l’ordre</p><table>${F.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${agTxt(f.faire)}</td><td class="q">${agTxt(f.raison)}</td><td class="a">${bouton(f.fn ? 'fn:' + f.fn : f.vue, f.bouton)}</td></tr>`).join('')}</table>`
       : R && R.etat === 'attente' && !D ? '' : `<p class="ag-d-t">À faire à ${ici}</p><p class="ag-d-r">${agTxt(rien)}</p>`;
     if (!R) { return quoi; }
     const L = (D && D.lignes) || [];
@@ -6457,9 +6457,15 @@
   /** Ce que l'agent dit d'un lot de posts : son titre et sa phrase, selon l'état (un tour posé par l'écran, pas par le modèle). */
   function iaPostsReponse(t) {
     const P = t.posts, n = (['attente', 'ko'].includes(P.etat) ? P.jours.length : P.props.length) || P.jours.length;
+    // « C'est fait » ne se dit que de ce qui est parti : rien de programmé, tout à valider ou des refus se disent autrement
+    const R = P.res || [], bons = R.filter(r => r.ok), prog = bons.filter(r => r.statut !== 'À valider');
+    const fait = !bons.length ? 'Aucun post n’est programmé : la raison est écrite sous chacun.'
+      : !prog.length ? 'Vos posts sont envoyés au réseau : ils partiront une fois validés.'
+        : bons.length < R.length ? 'C’est fait pour ceux qui passent : chacun part à son heure. La raison du refus est écrite sous les autres.'
+          : 'C’est fait : chaque post part à son heure. Vous pouvez encore le déplacer ou le retirer dans le calendrier.';
     const resume = P.etat === 'attente' ? 'Je prépare vos posts : un par jour choisi, au texte et au visuel des modèles de la marque.'
       : P.etat === 'ko' ? 'Je n’ai pas pu préparer vos posts.'
-        : P.etat === 'fait' ? 'C’est fait : chaque post part à son heure. Vous pouvez encore le déplacer ou le retirer dans le calendrier.'
+        : P.etat === 'fait' ? fait
           : P.etat === 'incertain' ? 'Je ne sais pas si vos posts sont programmés : regardez le calendrier.'
             : P.phrase || `Voilà ${n > 1 ? n + ' posts, un par jour choisi' : 'un post'}. Dites-moi ce que vous changez, ou programmez-le${iapS(n)}.`;
     return { titre: `${IAP_N[n - 1] || n} post${iapS(n)} pour ${nomShop()}`, resume, chiffres: [], points: [], priorites: [], conclusion: '', suites: [], visuels: [], sources: [], sansReponse: false };
@@ -6488,6 +6494,9 @@
     if (!p) { return; }
     if (estMobile()) { t.posts = { etat: 'rien', msg: 'Je prépare les posts à l’ordinateur : ouvrez-y l’Assistant IA.', jours: [], idee: '', props: [] }; return; }
     if (!(p.jours || []).length) { t.posts = { etat: 'rien', msg: p.raison || 'Aucun jour n’est ouvert pour un post dans les trois semaines qui viennent.', jours: [], idee: p.idee || '', props: [] }; return; }
+    // budget épuisé par cette question même, ou un autre lot en cours : l'agent le dit, il ne reste pas muet
+    if (iaFerme()) { t.posts = { etat: 'rien', msg: 'Le budget IA du mois est épuisé : je ne peux pas préparer ces posts pour l’instant.', jours: [], idee: p.idee || '', props: [] }; return; }
+    if (iapOccupe()) { t.posts = { etat: 'rien', msg: 'Un autre lot de posts est en cours : terminez-le, puis redemandez-moi ceux-ci.', jours: [], idee: p.idee || '', props: [] }; return; }
     t.posts = { note: p.raison || '' };
     iaPostsProposer(p.jours, p.idee || '', t);
   }

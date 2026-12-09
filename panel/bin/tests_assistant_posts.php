@@ -186,7 +186,13 @@ $REPONSE = static fn () => [403, ['error' => 'L’espace franchisé est fermé p
 [$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
 $REPONSE = static fn () => [200, ['ok' => true], '', true];
 [$c2, $r2] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
-verifie('l’espace fermé : 403 dit tel quel ; une réponse sans résultats : une erreur, jamais « programmé »', $code === 403 && str_contains($r['error'], 'fermé') && $c2 === 502 && !isset($r2['resultats']), json_encode([$r, $c2, $r2]));
+verifie('l’espace fermé : 403 dit tel quel ; une réponse sans résultats : « incertain », jamais « programmé » ni « réessayez »', $code === 403 && str_contains($r['error'], 'fermé') && $c2 === 504 && !empty($r2['incertain']) && !isset($r2['resultats']) && !str_contains($r2['error'], 'réessayez'), json_encode([$r, $c2, $r2]));
+// Une erreur du Marketing au milieu du lot (un délai, une faute après k posts créés) : des posts ont pu partir, l'écran ne doit pas offrir de recommencer.
+$REPONSE = static fn () => [500, null, '', true];
+[$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
+$REPONSE = static fn () => [500, null, '', true];
+[$c3, $r3] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => ['2026-12-15']]);
+verifie('une erreur 500 du Marketing à la programmation : 504 « incertain » ; aux propositions (rien n’est écrit) : 502, on peut réessayer', $code === 504 && !empty($r['incertain']) && $c3 === 502 && empty($r3['incertain']), json_encode([$code, $r, $c3, $r3]));
 $REPONSE = static function () { throw new RuntimeException('curl a planté'); };
 [$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
 verifie('une exception pendant l’envoi d’un lot : « incertain », sans la trace', $code === 504 && !str_contains($r['error'], 'curl'), json_encode($r));

@@ -181,7 +181,10 @@ verifie('Sam, 05/12/2026 : « répondre au message doit ouvrir l’onglet messag
 verifie('aucun bouton ne dit plus « Ouvrir les réseaux sociaux » pour une règle écrite', !array_filter(array_filter(AGT_ACTIONS), static fn ($r) => $r[2] === 'Ouvrir les réseaux sociaux'));
 $cm = agtAFaire([q('j:posts-quota', 'Posts de la semaine : 0 % du quota', 0.0, 5, ['unite' => '% du quota', 'normale' => 75, 'source' => 'social'])]);
 // 09/12/2026, Sam : « l'agent doit être capable de créer des posts en nombre, de les poster » — plus l'onglet « Créer un post » (04/12) : sa fonction, sur place.
-verifie('le community manager qui demande les posts ouvre SA fonction, sur place (« Préparer mes posts »), plus l’onglet « Créer un post »', $cm[0]['faire'] === 'Publier les posts de la semaine' && $cm[0]['vue'] === 'fn:posts' && $cm[0]['bouton'] === 'Préparer mes posts', json_encode($cm, JSON_UNESCAPED_UNICODE));
+verifie('le community manager qui demande les posts ouvre SA fonction, sur place (« Préparer mes posts »), plus l’onglet « Créer un post »', $cm[0]['faire'] === 'Publier les posts de la semaine' && $cm[0]['fn'] === 'posts' && $cm[0]['bouton'] === 'Préparer mes posts', json_encode($cm, JSON_UNESCAPED_UNICODE));
+// Un onglet pas rechargé relit l'équipe toutes les dix minutes avec l'ancien script, qui ne connaît pas « fn: » : `vue` reste une page qu'il sait ouvrir.
+verifie('… et `vue` reste « Créer un post » pour un onglet du navigateur pas rechargé (aucune `vue` en « fn: » dans un à-faire)', $cm[0]['vue'] === 'social:publier' && agtFnDe('fn:posts') === ['vue' => 'social:publier', 'fn' => 'posts'] && agtFnDe('taches::pas') === [] && agtFnDe('fn:autre') === []
+    && !isset(agtAFaire([q('t:taches-obligatoires', '13 tâches obligatoires d\'hier pas faites', 13.0, 5, ['source' => 'taches'])])[0]['fn']), json_encode($cm, JSON_UNESCAPED_UNICODE));
 verifie('… et le dashboard sait le faire : la page, puis son onglet, dit une fois au module des Réseaux sociaux', str_contains($js = (string) file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js'), "split(':')")
     && str_contains($js, "if (vue === 'social') { S.rxPage = intention && intention.onglet") && str_contains($js, 'racine(S.shop, { apiBase: API, page })'));
 
@@ -420,12 +423,13 @@ verifie('le bouton de la réponse est celui du poste qui répond (« Ouvrir le p
 foreach ([['community-manager', 'lui-même'], ['aucun', '« aucun »'], ['directeur', 'un poste inconnu'], ['', 'vide']] as [$vers, $nom]) {
     $appels = []; $suite = [['titre' => 'T', 'resume' => 'R', 'autrePoste' => $vers]];
     $X = amRepondre(agtChoisir('community-manager', 'x', 2, $troop), 'x', [], 2, $faitsDe, $modele, $muet);
-    verifie("« autrePoste » = $nom : pas de passage", count($appels) === 1 && $X['passe'] === null && $X['agent']['id'] === 'community-manager');
+    verifie("« autrePoste » = $nom : pas de passage", count($appels) === 1 && $X['passe'] === null && $X['agent']['id'] === 'community-manager'
+        && ($X['r']['reponse']['sansReponse'] ?? false) === ($vers === 'directeur'));
 }
 $TROOP['sans'] = ['recruteur'];
 $appels = []; $suite = [['titre' => 'T', 'resume' => 'R', 'autrePoste' => 'recruteur']];
 $X = amRepondre(agtChoisir('community-manager', 'x', 2, $troop), 'x', [], 2, $faitsDe, $modele, $muet);
-verifie('vers un poste éteint au back office de Troop : pas de passage', count($appels) === 1 && $X['passe'] === null);
+verifie('vers un poste éteint au back office de Troop : pas de passage, et la question est dite sans réponse (l’écran propose le bureau)', count($appels) === 1 && $X['passe'] === null && $X['r']['reponse']['sansReponse'] === true);
 $TROOP['sans'] = [];
 $appels = []; $moteurs = []; $suite = [['titre' => 'T', 'resume' => str_repeat('Très long. ', 40), 'autrePoste' => 'formateur'], ['titre' => 'Ouvrir le magasin', 'autrePoste' => 'aucun']];
 $X = amRepondre(agtChoisir('community-manager', 'Comment ouvrir le magasin ?', 2, $troop), 'Comment ouvrir le magasin ?', [], 2, $faitsDe, $modele, $muet);
@@ -469,10 +473,11 @@ verifie('il cite les règles des posts lues au Marketing pour CE magasin (quota,
 $TROOP['sans'] = [];
 $Eq = agtEquipe(2, $troop);
 $cmE = $agent($Eq, 'community-manager');
-verifie('son panneau propose toujours sa fonction : « Préparer mes posts », même quand rien n’est sous la normale', count($cmE['aFaire']) === 1 && $cmE['aFaire'][0]['vue'] === 'fn:posts' && $cmE['aFaire'][0]['bouton'] === 'Préparer mes posts', json_encode($cmE['aFaire'], JSON_UNESCAPED_UNICODE));
+verifie('son panneau propose toujours sa fonction : « Préparer mes posts », même quand rien n’est sous la normale', count($cmE['aFaire']) === 1 && $cmE['aFaire'][0]['fn'] === 'posts' && $cmE['aFaire'][0]['vue'] === 'social:publier' && $cmE['aFaire'][0]['bouton'] === 'Préparer mes posts', json_encode($cmE['aFaire'], JSON_UNESCAPED_UNICODE));
 verifie('… une seule fois quand la règle du quota la porte déjà, et jamais chez un autre agent', agtAvecPosts('community-manager', $cm) === $cm && agtAvecPosts('acheteur', []) === []
-    && count(agtAvecPosts('community-manager', [['vue' => 'social:messages'], ['vue' => 'social:commentaires'], ['vue' => 'social:avis-google']])) === AGT_A_FAIRE_MAX);
-verifie('le dashboard sait lancer la fonction sur place, et montrer qui a passé la question', str_contains($js, "vue === 'fn'") && str_contains($js, 'ia-passe') && str_contains($js, '/assistant/magasin/posts/programmer'));
+    && array_column(agtAvecPosts('community-manager', [['vue' => 'social:messages'], ['vue' => 'social:commentaires'], ['vue' => 'social:avis-google']]), 'vue') === ['social:messages', 'social:commentaires', 'social:avis-google', 'social:publier']);
+verifie('aucune `vue` de l’équipe rendue ne commence par « fn: »', !array_filter($Eq['agents'], static fn ($a) => array_filter($a['aFaire'], static fn ($f) => str_starts_with((string) ($f['vue'] ?? ''), 'fn:'))));
+verifie('le dashboard sait lancer la fonction sur place, et montrer qui a passé la question', str_contains($js, "vue === 'fn'") && str_contains($js, "f.fn ? 'fn:' + f.fn : f.vue") && str_contains($js, 'ia-passe') && str_contains($js, '/assistant/magasin/posts/programmer'));
 
 echo "\n" . ($ko === 0 ? "Tout est vert : $ok vérifications." : "$ko échec(s), $ok réussite(s).") . "\n";
 exit($ko === 0 ? 0 : 1);

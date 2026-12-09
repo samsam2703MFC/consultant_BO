@@ -125,9 +125,17 @@ function sfAbVisuel(string $shop, array $tpl, array $n): string
     return socVisModele($v, $photo['img'] ?? null);
 }
 
-/** L'aperçu d'un visuel `data:` : réduit (le cockpit en montre jusqu'à neuf d'un coup) ; tel quel sans GD. */
+/**
+ * L'aperçu d'un visuel `data:` : réduit (le cockpit en montre jusqu'à neuf d'un coup) ; tel quel sans GD. Le visuel fixe
+ * d'un modèle est rangé en chemin du module (`uploads/…`, `img/…`), qu'un autre serveur ne sait pas ouvrir : il est lu
+ * ici et rendu en `data:` lui aussi ; une adresse https passe telle quelle.
+ */
 function sfAbApercu(string $visuel): string
 {
+    if ($visuel !== '' && !str_starts_with($visuel, 'data:') && !preg_match('#^https?://#', $visuel)
+        && preg_match('/\.(jpe?g|png|webp)$/i', $visuel, $x) && ($b64 = socImageBytes($visuel)) !== null) {
+        $visuel = 'data:image/' . (in_array(strtolower($x[1]), ['jpg', 'jpeg'], true) ? 'jpeg' : strtolower($x[1])) . ';base64,' . $b64;
+    }
     if (!preg_match('#^data:image/(jpeg|png|webp);base64,#', $visuel, $m) || !function_exists('imagecreatefromstring')) { return $visuel; }
     $gd = @imagecreatefromstring((string) base64_decode(substr($visuel, strlen($m[0])), true));
     if ($gd === false) { return $visuel; }
@@ -163,13 +171,17 @@ function sfAbProposer(string $shop, array $b): array
     return $out + ['semaines' => sfAbSemaines($shop, array_merge([sfLundi(date('Y-m-d'))], array_map(static fn ($p) => sfLundi((string) $p['jour']), $out['propositions'])))];
 }
 
-/** Un post de la boutique déjà programmé pour cette proposition (même jour, même heure, même modèle, même produit) : un lot rejoué. */
+/**
+ * Un post de la boutique déjà programmé pour cette proposition (même jour, même modèle, même produit) : un lot rejoué.
+ * L'heure n'entre pas dans la clé : la relecture peut la décaler entre deux envois (un post entré dans le délai
+ * minimal), et le même post, le même jour, serait alors créé deux fois.
+ */
 function sfAbDeja(string $shop, array $n): ?array
 {
     foreach (socItems('posts') as $p) {
         if (($p['origin'] ?? '') !== 'franchise' || !empty($p['refus']) || ($p['status'] ?? '') === 'Brouillon') { continue; }
         if (!in_array($shop, array_map('strval', (array) ($p['shops'] ?? [])), true)) { continue; }
-        if ((string) ($p['date'] ?? '') === $n['jour'] && (string) ($p['time'] ?? '') === $n['heure'] && (string) ($p['template'] ?? '') === $n['modele']
+        if ((string) ($p['date'] ?? '') === $n['jour'] && (string) ($p['template'] ?? '') === $n['modele']
             && (string) ($p['product'] ?? '') === (string) ($n['produit'] ?? '')) { return $p; }
     }
     return null;

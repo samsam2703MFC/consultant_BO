@@ -1317,6 +1317,16 @@ check('rien n’est pris de l’écran : le texte est celui du modèle, le visue
 [$code, $abR2] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => array_map($abChamps, $abPr)]);
 check('rejoué (double clic, relance) : aucun post de plus, chacun dit « déjà programmé » avec son id', $code === 200 && $abR2['programmes'] === 0 && array_column($abR2['resultats'], 'deja') === [true, true, true]
     && array_column($abR2['resultats'], 'id') === array_column($abR['resultats'], 'id') && count($abPosts()) === 3, json_encode($abR2['resultats'] ?? $abR2));
+// La relecture peut décaler l'heure entre deux envois (un post entré dans le délai minimal) : le même post, le même jour, n'est pas créé deux fois.
+$abTard = array_map($abChamps, $abPr);
+$abTard[0]['heure'] = ((string) $abTard[0]['heure']) === '17:30' ? '16:30' : '17:30';
+[$code, $abR2b] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => $abTard]);
+check('rejoué à une autre heure : toujours « déjà programmé », aucun post de plus', $code === 200 && $abR2b['programmes'] === 0 && array_column($abR2b['resultats'], 'deja') === [true, true, true]
+    && array_column($abR2b['resultats'], 'id') === array_column($abR['resultats'], 'id') && count($abPosts()) === 3, json_encode($abR2b['resultats'] ?? $abR2b));
+// Le visuel fixe d'un modèle est rangé en chemin du module : son aperçu sort en `data:`, que le cockpit sait montrer.
+$abFixe = (string) $abNes[0]['img'];
+check('l’aperçu d’un visuel fixe (chemin `uploads/…`) est lu ici et rendu en `data:` ; une adresse https et un chemin inconnu passent tels quels', preg_match('#^data:image/jpeg;base64,[A-Za-z0-9+/=]+$#', sfAbApercu($abFixe)) === 1
+    && sfAbApercu('https://exemple.test/v.jpg') === 'https://exemple.test/v.jpg' && sfAbApercu('uploads/000000/absent.jpg') === 'uploads/000000/absent.jpg' && sfAbApercu('../../etc/passwd.png') === '../../etc/passwd.png', substr(sfAbApercu($abFixe), 0, 40));
 // Un refus par post : la semaine de $abA n'a plus qu'une place ; deux posts de plus y sont demandés, avec un autre dans une semaine libre.
 $abLibres = []; $abAutre = '';
 foreach ($abParSem as $l => $js) {

@@ -16,8 +16,9 @@ info:
       dessiné par le serveur (jamais reçu), et le post part par la route des franchisés (`sfPostCreer`) : délai, heures,
       jours, quota de la semaine, validation. Un post refusé l'est pour lui seul.
 
-    Idempotence : par clé naturelle. Un post de franchisé de la même boutique, le même jour, à la même heure, du même
-    modèle et du même produit, n'est pas créé deux fois : la relance rend `deja: true` et son `id`.
+    Idempotence : par clé naturelle. Un post de franchisé de la même boutique, le même jour, du même modèle et du même
+    produit, n'est pas créé deux fois : la relance rend `deja: true` et son `id` (l'heure n'entre pas dans la clé : la
+    relecture peut la décaler entre deux envois).
 
     Écarts au standard (`docs/API_REGISTRY.md` §17) : chemin sans segment `{app}` devant le domaine (routes du module
     Social, `…/api/v1/social/integration/…`), pas d'enveloppe `{success, data, meta}`, erreurs `{error}` sans code machine,
@@ -239,4 +240,4 @@ components:
                 ig: { type: boolean }
             image:
               type: [string, 'null']
-              description: L'aperçu dessiné par le serveur (JPEG `data:` de 540 px de large, ou l'URL du visuel fixe du modèle) ; `null` si la proposition porte une erreur.
+              description: L'aperçu dessiné par le serveur (JPEG `data:` de 540 px de large ; le visuel fixe d'un modèle est lu sur le serveur et rendu en `data:` lui aussi, ou son adresse https) ; `null` si la proposition porte une erreur.

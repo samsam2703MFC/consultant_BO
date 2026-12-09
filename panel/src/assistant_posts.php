@@ -59,6 +59,8 @@ function agpRefus(int $code, ?array $j, bool $parti, bool $ecriture): array
     if ($code === 404 && $j === null) { return [502, ['error' => 'Le Marketing ne sait pas encore préparer des posts pour l’Assistant IA (mise à jour à déployer).']]; }
     if ($code === 402) { return [402, ['error' => $dit !== '' ? $dit : 'Le budget IA du mois est épuisé.', 'code' => 'BUDGET_IA_EPUISE']]; }
     if ($code >= 400 && $code < 500) { return [$code, ['error' => $dit !== '' ? $dit : 'Le Marketing a refusé la demande.']]; }
+    // une erreur du Marketing (ou une réponse illisible) pendant une écriture : des posts du lot ont pu être créés avant elle
+    if ($ecriture) { return [504, ['error' => 'Le Marketing a répondu par une erreur : issue incertaine. Regardez le calendrier des Réseaux sociaux avant de recommencer.', 'incertain' => true]]; }
     return [502, ['error' => 'Le Marketing a répondu par une erreur : réessayez dans un instant.']];
 }
 

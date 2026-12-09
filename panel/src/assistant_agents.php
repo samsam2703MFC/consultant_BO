@@ -157,8 +157,12 @@ const AGT_DESTINATIONS = [
     'factures' => ['emises' => ['impayes']],
 ];
 
-/** Les fonctions qu'un agent lance sur place, dans l'Assistant IA (`fn:<nom>`, dashboard.js agAller) : pas une page. */
-const AGT_FN = ['posts'];
+/**
+ * Les fonctions qu'un agent lance sur place, dans l'Assistant IA (`fn:<nom>`, dashboard.js agAller) : pas une page. Chacune
+ * dit la page qu'un onglet du navigateur pas rechargé ouvre à sa place : son `agAller` ne connaît pas `fn:`, et il relit
+ * l'équipe toutes les dix minutes — un à-faire garde donc cette page dans `vue` et nomme la fonction dans `fn`.
+ */
+const AGT_FN = ['posts' => 'social:publier'];
 
 /**
  * Les écrans et fonctions qu'une réponse peut proposer (le champ `ecran` d'une priorité, AM_ECRANS) : clé → [le bouton, la
@@ -233,7 +237,7 @@ function agtActionDe(string $agentId, string $ecran): ?array
 function agtDestinationConnue(string $dest): bool
 {
     [$vue, $onglet, $filtre] = explode(':', $dest, 3) + [1 => '', 2 => ''];
-    if ($vue === 'fn') { return $filtre === '' && in_array($onglet, AGT_FN, true); }   // une fonction de l'agent, sur place
+    if ($vue === 'fn') { return $filtre === '' && isset(AGT_FN[$onglet]); }   // une fonction de l'agent, sur place
     if ($vue === '' || str_contains($filtre, ':')) { return false; }
     if ($onglet === '' && $filtre === '') { return true; }
     $f = AGT_DESTINATIONS[$vue][$onglet] ?? null;
@@ -332,8 +336,8 @@ function agtAFaire(array $questions): array
             $normale = 'la normale : ' . agtNombre((float) $q['normale']) . ($u === '' ? '' : "\u{a0}" . $u);
         }
         // sans règle écrite pour cette question : le constat lui-même est ce qu'il y a à redresser
-        $out[] = ['faire' => $faire !== '' ? $faire : $constat, 'raison' => trim(($faire !== '' ? $constat : '') . ($normale !== '' ? ($faire !== '' ? ' · ' : '') . $normale : '')),
-            'vue' => $vue, 'bouton' => $bouton];
+        $out[] = array_merge(['faire' => $faire !== '' ? $faire : $constat, 'raison' => trim(($faire !== '' ? $constat : '') . ($normale !== '' ? ($faire !== '' ? ' · ' : '') . $normale : '')),
+            'vue' => $vue, 'bouton' => $bouton], agtFnDe($vue));
         if (count($out) >= AGT_A_FAIRE_MAX) { break; }
     }
     return $out;
@@ -405,14 +409,24 @@ function agtEquipe(int $sid, ?callable $appel = null, ?callable $receptions = nu
 }
 
 /**
+ * La destination d'un à-faire qui lance une fonction sur place (`fn:posts`) : `vue` reste une page que tout onglet sait
+ * ouvrir (AGT_FN), `fn` nomme la fonction — l'écran d'aujourd'hui la préfère. Une page : rien à changer.
+ */
+function agtFnDe(string $vue): array
+{
+    $fn = str_starts_with($vue, 'fn:') ? substr($vue, 3) : '';
+    return isset(AGT_FN[$fn]) ? ['vue' => AGT_FN[$fn], 'fn' => $fn] : [];
+}
+
+/**
  * Le community manager propose toujours sa fonction (09/12/2026) : « Préparer mes posts », même quand rien n'est sous la
- * normale — à la fin de ses à-faire, sauf si la règle du quota de posts la porte déjà.
+ * normale — à la fin de ses à-faire (aucun n'est retiré pour lui faire place), sauf si la règle du quota de posts la
+ * porte déjà.
  */
 function agtAvecPosts(string $id, array $aFaire): array
 {
-    if ($id !== 'community-manager' || in_array('fn:posts', array_column($aFaire, 'vue'), true)) { return $aFaire; }
-    $aFaire = array_slice($aFaire, 0, AGT_A_FAIRE_MAX - 1);
-    $aFaire[] = ['faire' => 'Préparer les posts des prochains jours', 'raison' => 'Je vous les propose, aux modèles de la marque ; vous les programmez d’un clic.', 'vue' => 'fn:posts', 'bouton' => 'Préparer mes posts'];
+    if ($id !== 'community-manager' || in_array('posts', array_column($aFaire, 'fn'), true)) { return $aFaire; }
+    $aFaire[] = array_merge(['faire' => 'Préparer les posts des prochains jours', 'raison' => 'Je vous les propose, aux modèles de la marque ; vous les programmez d’un clic.', 'vue' => 'fn:posts', 'bouton' => 'Préparer mes posts'], agtFnDe('fn:posts'));
     return $aFaire;
 }
 

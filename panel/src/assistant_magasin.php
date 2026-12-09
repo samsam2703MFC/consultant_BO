@@ -1201,7 +1201,11 @@ function amRepondre(array $agent, string $q, array $fil, int $sid, callable $fai
     $faits = $faitsDe($ton);
     $r = amDemander($faits, $q, $fil, $ton, $sid, $appel, $agent);
     $passe = null; $premier = null;
-    $vers = is_array($r['reponse'] ?? null) ? agtCollegue($agent, (string) ($r['reponse']['autrePoste'] ?? 'aucun')) : null;
+    $dit = is_array($r['reponse'] ?? null) ? (string) ($r['reponse']['autrePoste'] ?? 'aucun') : 'aucun';
+    $vers = is_array($r['reponse'] ?? null) ? agtCollegue($agent, $dit) : null;
+    // il nomme un collègue qui n'est pas dans l'équipe du magasin (poste éteint chez Troop) : personne ne répondra à sa
+    // place, la question est donc sans réponse et l'écran propose de la transmettre au bureau
+    if ($vers === null && !in_array($dit, ['', 'aucun', (string) ($agent['id'] ?? '')], true)) { $r['reponse']['sansReponse'] = true; }
     if ($vers !== null) {
         $premier = $r;
         $passe = ['de' => ['id' => $agent['id'], 'nom' => $agent['nom'], 'portrait' => $agent['portrait'], 'fonction' => $agent['fonction']], 'phrase' => agtPhrasePasse($r['reponse'], $vers)];

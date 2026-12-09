@@ -1409,8 +1409,8 @@ Ce que ces routes tiennent, et que la recette vérifie :
 - **Un refus par post.** Le lot n'est refusé en entier (422) que s'il est mal fait (vide, plus de 9, jour illisible,
   deux posts le même jour). Sinon un post refusé par une règle (quota atteint, jour trop proche, produit hors
   catalogue) est dit pour lui seul, les autres partent.
-- **Idempotence par clé naturelle.** Un post de franchisé de la boutique, au même jour, à la même heure, du même modèle
-  et du même produit n'est pas créé deux fois : rejoué (double clic, relance du cockpit après un silence), l'appel rend
+- **Idempotence par clé naturelle.** Un post de franchisé de la boutique, au même jour, du même modèle et du même
+  produit n'est pas créé deux fois (l'heure n'entre pas dans la clé : la relecture peut la décaler entre deux envois) : rejoué (double clic, relance du cockpit après un silence), l'appel rend
   `deja: true` et le même `id`, `programmes: 0`.
 
 Écarts au standard : chemin sans segment `{app}` devant le domaine (routes du module Social), pas d'enveloppe
