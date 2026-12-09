@@ -1202,6 +1202,55 @@ function facDocTickets(array $o, array $T = []): array
     }, $V));
 }
 
+/**
+ * La page « Détail des tickets » d'une facture (09/12/2026, Sam : « je ne vois pas la page avec le détail des tickets » ;
+ * maquette `docs/maquettes/facture-detail-tickets` validée : « ok code le et met en ligne ») : sur une nouvelle page, un
+ * groupe par ticket (n°, date et heure ; son total à droite), ses articles dessous (désignation, portion, quantité, PU TTC,
+ * remise, total), puis le nombre de tickets et le total. Les lignes sont celles que TF Buddy rend avec la facture
+ * (`include=products` : une ligne par article et par ticket, `id_transaction`) ; le n° et l'heure, ceux de
+ * `/invoices/{id}/transactions` ($T), sinon ceux des lignes. '' (pas de page) si une ligne n'a pas son ticket, sa
+ * quantité ou son prix, ou si les lignes ne retombent pas sur la valeur de la facture (2 cents) : la facture reste alors
+ * sur sa page. Fonction pure.
+ */
+function facDocDetailTickets(array $o, array $T, string $lang, float $valeur): string
+{
+    $L = array_values(array_filter((array) ($o['products'] ?? []), 'is_array'));
+    if ($L === []) { return ''; }
+    $parId = [];
+    foreach (array_filter($T, 'is_array') as $t) { if ((int) ($t['id'] ?? 0) > 0) { $parId[(int) $t['id']] = $t; } }
+    $G = [];
+    foreach ($L as $p) {
+        $id = (int) ($p['id_transaction'] ?? 0);
+        if ($id <= 0 || !is_numeric($p['quantity'] ?? null) || !is_numeric($p['unit_gross_price'] ?? null)) { return ''; }
+        $q = (float) $p['quantity']; $pu = round((float) $p['unit_gross_price'], 2);
+        $tot = is_numeric($p['total_gross_value_after_discount'] ?? null) ? round((float) $p['total_gross_value_after_discount'], 2)
+            : round($pu * $q - (float) ($p['item_discount_value'] ?? 0), 2);
+        $rem = is_numeric($p['item_discount_value'] ?? null) ? round((float) $p['item_discount_value'], 2) : round($pu * $q - $tot, 2);
+        if (!isset($G[$id])) {
+            $t = $parId[$id] ?? [];
+            $n = pclTexte($t['ticket_key'] ?? '') ?: (pclTexte($p['ticket_key'] ?? '') ?: (string) $id);
+            $G[$id] = ['n' => $n, 'le' => pclTexte($t['insert_timestamp'] ?? $t['insert_time'] ?? ''), 'lignes' => [], 'total' => 0.0];
+        }
+        $le = pclTexte($p['sell_date'] ?? '');
+        if (!isset($parId[$id]) && $le !== '' && ($G[$id]['le'] === '' || $le < $G[$id]['le'])) { $G[$id]['le'] = $le; }
+        $G[$id]['lignes'][] = [['t' => pclTexte($p['product_name'] ?? ''), 's' => pclTexte($p['product_portion_label'] ?? '')], dmQ($q), dmEur($pu), $rem > 0.004 ? dmEur($rem) : '—', dmEur($tot)];
+        $G[$id]['total'] += $tot;
+    }
+    if (abs(array_sum(array_column($G, 'total')) - $valeur) > 0.02) { return ''; }
+    uasort($G, static fn ($a, $b) => [$a['le'], $a['n']] <=> [$b['le'], $b['n']]);
+    $D = dmT($lang); $R = [];
+    foreach ($G as $g) {
+        $ts = $g['le'] !== '' ? strtotime($g['le']) : false;
+        $quand = $ts === false ? '' : date(strlen($g['le']) > 10 ? 'd/m/Y H:i' : 'd/m/Y', $ts);
+        $R[] = ['groupe' => $D['ticket'] . ' ' . $g['n'] . ($quand !== '' ? ' · ' . $quand : ''), 'droite' => [['t' => dmEur($g['total']), 'b' => true]]];
+        array_push($R, ...$g['lignes']);
+    }
+    $nb = count($G);
+    $R[] = ['total' => [$nb . ' ' . ($nb > 1 ? $D['ticketPl'] : $D['ticketUn']), '', '', '', dmEur($valeur)]];
+    return '<div class="saut"></div>' . dmTitre($D['detailTickets'])
+        . dmTable([[$D['designation'], '', null], [$D['qte'], 'num', 14], [$D['pu'], 'num', 22], [$D['remise'], 'num', 22], [$D['total'], 'num', 26]], $R);
+}
+
 /** Le type de paiement des tickets (`id_payment_type`), dans la langue de la pièce ; vide s'il n'est pas connu. Fonction pure. */
 function facDocPaiement(array $T, string $lang): string
 {
@@ -1334,6 +1383,8 @@ function facDocFacture(array $o, array $m, string $lang, array $tickets = []): ?
         $n = array_map(static fn ($c) => pclTexte($c['correction_number'] ?? $c['invoice_number'] ?? $c['document_number'] ?? ''), $C);
         $corps .= dmNote($T['note'] . $T['dp'] . implode(', ', array_filter($n)) . '.');
     }
+    // La page « Détail des tickets » (09/12/2026), si les lignes de chaque ticket se lisent et retombent sur la facture.
+    $corps .= facDocDetailTickets($o, $tickets, $lang, $valeur);
     $pied = dmPied($m, $T['facture'] . ' ' . $num, $lang);
     return ['html' => dmDoc(['lang' => $lang, 'type' => $T['facture'], 'refs' => $num, 'corps' => $corps, 'pied' => $pied, 'titre' => $T['facture'] . ' ' . $num]), 'pied' => $pied];
 }

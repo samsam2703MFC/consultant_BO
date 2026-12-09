@@ -12,12 +12,17 @@ Le portail Commercial (`commercial/`, `sm_`, servi à `/commercial/`) s'y est aj
 | Dashboard / day panel franchisé | `panel/` | `panel_` |
 | Commercial (portail du commercial B2B, ajouté le 19/11/2026) | `commercial/` | `sm_` |
 | Trooper, l'assistant vocal du PDG (ajouté le 28/11/2026) | `trooper/` | `ai_tro_` (`troop_` jusqu'au 29/11/2026, migration 007) |
+| Signage, la régie d'affichage des écrans des magasins (ajouté le 09/12/2026) | `signage/` | `mar_sig_` (base SQLite de la régie, pas la base de l'ERP) |
 | Partagé | `shared/` | noms conservés (`ceo_shop`, `ceo_app_setting`, `ceo_journal_entry`, `erp_cles`…) |
 | Hors périmètre | `pilotage-reseau/` | copie de l'ERP (`pilotage-reseau/apps/production`, base `erp`), module RH (`hr_dimona_*`) |
 
-- **L'application Marketing** (campagnes, catalogues imprimés, Social, signage) vit dans le dépôt `marketing`
+- **L'application Marketing** (campagnes, catalogues imprimés, Social) vit dans le dépôt `marketing`
   (samsam2703MFC/marketing), qui reste séparé (décision du 21/11/2026) : `marketing/` d'ici n'est que le marketing du
   cockpit, il parle au module par son API (`mar_api_url`). Détail : `docs/PORTAILS.md`.
+- **Le signage** (régie d'affichage, « Marketing en magasin ») est sorti du dépôt `marketing` le 09/12/2026 : il vit
+  dans `signage/` (Node.js ≥ 22.5, base SQLite, tables `mar_sig_` inchangées), avec son historique. Ce n'est pas du
+  PHP et il n'entre pas dans le site assemblé : service `signage` du serveur, `/var/www/signage`, adresses `/signage`
+  et `/film`. Lire `signage/CLAUDE.md`.
 - **Tables** : une table, un domaine, `{préfixe}_{entité}` en snake_case. Ce qui sert à plusieurs domaines va dans
   `shared/` (code) et garde son nom (tables). Renommer une table : une migration `shared/db/migrations/NNN_*.php`
   (`up` / `down`, un `RENAME TABLE`, jamais de `DROP`), le registre `shared/src/reorg_tables.php`, et
@@ -33,8 +38,10 @@ Le portail Commercial (`commercial/`, `sm_`, servi à `/commercial/`) s'y est aj
   Mise en ligne **toujours depuis la branche par défaut** : PR fusionnée dans `claude/new-session-deedox` (avec sa
   ligne dans `shared/deploy.trigger`), puis avance rapide de `claude/deploiement-application-serveur-lmz1bm` jusqu'à
   ce commit ; jamais de commit ni de fusion directe sur la branche de déploiement (détail : `shared/CLAUDE.md`).
+  Seule exception au « un seul » : la régie a sa livraison, `.github/workflows/deploy-signage.yml`, qui part de la
+  même branche de déploiement dès que `signage/**` y change (pas de ligne dans `shared/deploy.trigger`).
 - **Tests** : `php shared/bin/tests_noms_globaux.php` et `php shared/bin/test_chargement.php` (bloquants en CI), puis
-  `*/bin/tests_*.php` et `php pilotage-reseau/tests/hr/run.php`.
+  `*/bin/tests_*.php` et `php pilotage-reseau/tests/hr/run.php`. La régie : `cd signage && npm ci && npm test`.
 - **Écarts connus, non corrigés** (REORG_PLAN.md §8) : lectures SQL directes des tables de l'ERP et d'autres
   applications, URL écrites en dur, routes hors format `/api/v1/{app}/{domaine}/{ressource}`.
 - Registre et règles des portails : `docs/PORTAILS.md`. Design system : `docs/DESIGN_SYSTEM.md`. Standard d'API :
