@@ -117,6 +117,15 @@ et `planche-lot3.png`) : 25 des 37 valeurs à ΔE > 2 au jeton, 12 gardées, deu
   sur un élément du banc (classe ou élément glissé, dit dans le titre). Non capturée : `.db-cql.mob` (le téléphone).
 - **Reste** : le lot 4 est codé plus haut (avec `--canal-web` et tous les `.fi-voile`) ; reste le lot 5 (le téléphone).
 
+**Codé le 09/12/2026 : la fin des lots 4 et 5, sur l'accord de Sam (« oui pour tout »)** devant `planche-lot4-suite-a.png` /
+`-b.png` et `planche-lot5a.png` / `-b.png`, ses recommandations prises telles quelles. Téléphone, au jeton : le fond de l'onglet
+ouvert `#F5E3E5` → `--accent-soft-2`, le bord d'une tuile à surveiller `#F0DCB8` → `--prize-soft`, la barre d'une personne qui a
+fini `#DDD5CA` ×2 (journée et légende) → `--chip`, son nom `#6F675E` → `--muted` ; le rendu est celui de la colonne « Proposé » de
+`planche-lot5b.png` (le jeton servi à la page). Gardés, dans `PERMISES` : `#F0C9CF`, `#D9D3C9`, `#D9CFC3`. Opérationnel : les
+quatre hors des cas de l'accord (`#B8742A`, `#9B1324`, `#9F1424`, `#E9C4C9`) sont gardés, décidé par Sam. La décision 24 est
+close pour `dashboard.css` ; restent les règles qu'aucun script n'écrit (`.db-fz .hs`, `.jm-leg`, `.jm-r`, peut-être
+`.ma-bars`) et les autres feuilles du dashboard, hors de cette décision.
+
 **Le CA pro du téléphone** (`.mb-r .v.pro`, `#1F5F8B`) passe à `--canal-pro` à la fusion des deux branches (09/12/2026), comme
 le pro au bureau : la même décision de Sam (« oui pour tout »).
 

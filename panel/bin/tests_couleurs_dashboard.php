@@ -46,9 +46,9 @@ const PAGES_FAITES = [
 const CCD_GARDE = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : gardé, Sam l’a décidé le 05/12/2026 devant';
 const CCD_SAM4 = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : gardé, Sam l’a décidé le 09/12/2026 (« oui pour tout ») devant planche-lot4c.png / planche-lot4d.png';
 /** Les presque jetons du lot 4 que la recommandation acceptée le 09/12/2026 ne range dans aucun de ses cas : gardés, à redire à Sam. */
-const CCD_HORS4 = 'presque un jeton à ΔE > 2 (planche-lot4c.png / planche-lot4d.png) que la recommandation acceptée par Sam le 09/12/2026 ne range dans aucun de ses cas : gardé, signalé dans la NOTE';
+const CCD_HORS4 = 'presque un jeton à ΔE > 2 (planche-lot4c.png / planche-lot4d.png) : gardé, Sam l’a décidé le 09/12/2026 (« oui pour tout ») devant planche-lot4-suite et planche-lot5';
 /** Lot 5 (le téléphone, 09/12/2026) : les presque jetons à ΔE > 2, montrés à Sam. */
-const CCD_SAM5 = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : montré à Sam sur planche-lot5a.png / planche-lot5b.png, en attente de sa réponse';
+const CCD_SAM5 = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : gardé, Sam l’a décidé le 09/12/2026 (« oui pour tout ») devant planche-lot5b.png';
 /** Les bleus que la NOTE comptait avec ceux des canaux, mais qui ne disent pas le webshop : laissés au lot 4, montrés à Sam. */
 const CCD_BLEU = 'un bleu sans jeton qui ne dit pas le webshop : le bleu unique des canaux (--canal-web) ne le couvre pas ; gardé, Sam l’a décidé le 09/12/2026 (« oui pour tout ») devant planche-lot4d.png';
 
@@ -237,14 +237,10 @@ const PERMISES = [
         '#CFC7BB' => 'le pointillé d’un jour à venir (Semaine), un gris sans jeton (ΔE 5,7 de --faint)',
         '#3B3631' => 'la journée : une personne qui arrive (texte, liseré), les cuissons ; un gris sans jeton (ΔE 9,2 de --ink), le même qu’à l’Opérationnel',
         '#5F6F86' => 'la journée : une personne au planning d’un autre jour, un bleu-gris sans jeton',
-        // Les presque jetons à ΔE > 2 : montrés à Sam sur planche-lot5a.png / planche-lot5b.png, avec la recommandation.
-        '#F5E3E5' => 'le fond de l’onglet ouvert de la barre du bas : ' . CCD_SAM5 . ' (--stop-soft, ΔE 3,1, est l’arrêt ; recommandé : --accent-soft-2, la sélection, ΔE 4,1)',
-        '#F0DCB8' => 'le bord d’une tuile à surveiller : ' . CCD_SAM5 . ' (recommandé : --prize-soft, ΔE 4,2)',
-        '#DDD5CA' => 'la barre d’une personne qui a fini (la journée, sa légende) : ' . CCD_SAM5 . ' (recommandé : --chip, ΔE 4,1 ; --line, 2,8, est le jeton des filets)',
-        '#6F675E' => 'le nom d’une personne qui a fini (la journée) : ' . CCD_SAM5 . ' (recommandé : --muted, ΔE 4,6, comme au bureau)',
-        '#F0C9CF' => 'le bord d’une tuile à reprendre : ' . CCD_SAM5 . ' (--chart-prev, ΔE 4,9, est réservé aux graphiques : gardé, recommandé)',
-        '#D9D3C9' => 'la barre d’un jour sans verdict (Semaine) : ' . CCD_SAM5 . ' (--line, ΔE 3,2, est le jeton des filets : gardé, recommandé)',
-        '#D9CFC3' => 'les petites barres d’une tuile : ' . CCD_SAM5 . ' (--line, ΔE 4,4 : gardé, recommandé ; règle peut-être morte)',
+        // Les presque jetons à ΔE > 2 gardés par Sam le 09/12/2026 (« oui pour tout », planche-lot5b.png) ; les quatre autres au jeton.
+        '#F0C9CF' => 'le bord d’une tuile à reprendre : ' . CCD_SAM5 . ' (--chart-prev, ΔE 4,9, est réservé aux graphiques)',
+        '#D9D3C9' => 'la barre d’un jour sans verdict (Semaine) : ' . CCD_SAM5 . ' (--line, ΔE 3,2, est le jeton des filets)',
+        '#D9CFC3' => 'les petites barres d’une tuile : ' . CCD_SAM5 . ' (--line, ΔE 4,4 ; règle peut-être morte)',
     ],
 ];
 
