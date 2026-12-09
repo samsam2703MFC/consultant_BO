@@ -766,6 +766,12 @@ verifie('A3 : sans le compte du magasin, le bouton de la fenêtre est désactiv�
 verifie('A4 : l’écran dit les 60 premiers clients', str_contains($jsF, 'D.tronque ?') && str_contains($jsF, 'Les 60 premiers clients'));
 verifie('A5 : le magasin pas inscrit : « Inscrire le magasin » au lieu d’envoyer ; son inscription lue avec le détail', str_contains($jsF, "pasInscrit ? btn('pinscrire', 'Inscrire le magasin', 'btn--ghost')")
     && preg_match("/case 'fdet':[^\n]*R\.facture\(id\); R\.peppol\(''\);/", $jsF) === 1 && str_contains($jsF, 'Peppol : le magasin n’est pas inscrit'));
+verifie('notes liées (07/12/2026) : sous la facture, chaque note (n°, date, ce qu’elle retire, Peppol, PDF) puis le solde et l’état du paiement, reliés par le liseré',
+    preg_match('/function ligneFacture\(f\) \{[\s\S]{0,2600}?class="fac-lie\$\{ouv\}"[\s\S]{0,600}?data-act="npdf" data-id="\$\{c\.id\}" data-f="\$\{f\.id\}"[\s\S]{0,400}?fac-lie fac-lie-fin[\s\S]{0,300}?\$\{fE\(f\.montant\)\}<\/td><td>\$\{etatPaiement\(f\)\}/', $jsF) === 1
+    && str_contains($jsF, '<td class="num">${lie ? fE(f.avant) : fE(f.montant)') && str_contains($jsF, '<td>${lie ? \'\' : etatPaiement(f)}</td>')
+    && str_contains($jsF, '(f.corrections || []).some(c => norm(c.numero).includes(q))'));
+$cssF = (string) file_get_contents(__DIR__ . '/../public/dashboard/factures.css');
+verifie('notes liées : le liseré est gris (var(--muted)), sans couleur d’état ni graisse hors du design system', str_contains($cssF, '.fac tr.fac-lie > td:nth-child(2)::before') && substr_count($cssF, 'background: var(--muted); }') >= 2 && !str_contains($cssF, 'font-weight: 500'));
 verifie('l’élision : « d’octobre », « de novembre »', str_contains($jsF, "const deM = m => { const t = fM(m); return (/^[aeiouéèêâ]/i.test(t) ? 'd’' : 'de ') + t; };"));
 $node = trim((string) shell_exec('command -v node 2>/dev/null'));
 if ($node !== '') {

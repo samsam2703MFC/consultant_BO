@@ -3,6 +3,7 @@
  *   node capturer.cjs avant <port>      — l'écran d'aujourd'hui (avant.png)
  *   node capturer.cjs A <port>          — MAQUETTE A : les notes et le solde en lignes sous la facture (apres-A.png)
  *   node capturer.cjs B <port>          — MAQUETTE B : le calcul empilé dans la case du montant (apres-B.png)
+ *   node capturer.cjs code <port>       — le code (A validée le 07/12/2026), sans rien redessiner (code-*.png)
  * A et B sont des maquettes : le script redessine les lignes dans la page du banc, le code du dashboard ne change pas.
  * Aucune requête hors du banc local. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
@@ -53,7 +54,7 @@ const CSS = `
   await clic('[data-act="onglet"][data-v="emises"]'); await clic('[data-act="ptype"][data-v="annee"]');
   await p.waitForTimeout(500);
 
-  if (MODE !== 'avant') {
+  if (MODE !== 'avant' && MODE !== 'code') {
     await p.addStyleTag({ content: CSS });
     await p.evaluate(([D, mode]) => {
       const fE = n => new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR' }).format(n);
@@ -81,8 +82,20 @@ const CSS = `
     while (tr) { const av = tr.previousElementSibling; tr.remove(); tr = av; }
   });
   await p.waitForTimeout(300);
-  const nom = MODE === 'avant' ? 'avant' : 'apres-' + MODE;
+  const nom = MODE === 'avant' ? 'avant' : MODE === 'code' ? 'code-1-liste' : 'apres-' + MODE;
   await p.locator('.fac-module table').first().screenshot({ path: path.join(__dirname, nom + '.png') });
+  if (MODE === 'code') {
+    // 2. Le détail de la facture créditée en partie : il s'ouvre sous le solde. 3. La recherche par le n° de la note.
+    await clic('[data-act="fdet"][data-id="6002"]');
+    await p.locator('.fac-module table').first().screenshot({ path: path.join(__dirname, 'code-2-detail.png') });
+    await clic('[data-act="fdet"][data-id="6002"]');
+    await p.fill('#fac-q', 'NC-3-2026-0004'); await p.waitForTimeout(400);
+    await p.locator('.fac-module table').first().screenshot({ path: path.join(__dirname, 'code-3-recherche-note.png') });
+    // 4. Le PDF de la note, depuis sa ligne : la route des notes de crédit est appelée.
+    const [rep] = await Promise.all([p.waitForResponse(r => /\/dashboard\/factures\/document\?/.test(r.url()), { timeout: 60000 }), p.click('.fac-module tr.fac-lie [data-act="npdf"]')]);
+    const q = new URL(rep.url()).searchParams;
+    console.log('PDF de la note :', q.get('type'), q.get('id'), rep.status());
+  }
   console.log('✓', nom, err.length ? 'ERREURS : ' + err.join(' | ') : 'sans erreur JS');
   await b.close();
 })();

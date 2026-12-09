@@ -47,3 +47,13 @@ table.cai-mini.fac-notes { margin-top: 10px; }
 .fac .sub.cai-ko { color: var(--stop); }
 /* Le lot 4 (04/12/2026) : la recherche prend aussi une date ; la case de chaque facture pour le ZIP (.fac-c, plus haut). */
 .fac .cai-q { width: 220px; }
+/* Une facture et ses notes de crédit (07/12/2026, maquette `docs/maquettes/factures-notes-liees`, A) : les notes et le
+ * solde sous la facture, sans filet entre eux ; un liseré gris de 2 px les relie et finit en coude sur le solde. Un trait
+ * à l'intérieur du tableau, pas une bande sur le bord d'une vignette (DESIGN_SYSTEM §2) ; il ne dit aucun état. */
+.fac tr.fac-lie > td { border-top: 0; padding-top: 5px; padding-bottom: 5px; font-size: 12.5px; }
+.fac tr.fac-lie > td:nth-child(2) { position: relative; padding-left: 34px; }
+.fac tr.fac-lie > td:nth-child(2)::before { content: ''; position: absolute; left: 18px; top: 0; bottom: 0; width: 2px; background: var(--muted); }
+.fac tr.fac-lie.fac-lie-fin > td:nth-child(2)::before { bottom: 50%; }
+.fac tr.fac-lie.fac-lie-fin > td:nth-child(2)::after { content: ''; position: absolute; left: 18px; top: 50%; margin-top: -2px; width: 11px; height: 2px; background: var(--muted); }
+.fac tr.fac-lie.fac-lie-fin > td { padding-bottom: 10px; }
+.fac .fac-solde { color: var(--ink); }   /* §4.1 : deux graisses seulement ; le solde se lit à sa place, au bout du liseré */
