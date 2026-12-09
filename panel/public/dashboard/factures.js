@@ -39,6 +39,12 @@
  * Buddy la cherche par son numéro de TVA) ; un avertissement discret le dit, dans le détail et l'onglet Peppol (une ligne,
  * le détail au survol). Bloquent seulement un identifiant mal écrit, l'adresse, et ni identifiant ni TVA. Le montant d'une
  * note de crédit est ce qu'elle retire, en négatif (le serveur le calcule).
+ *
+ * Le Directeur financier de Troop (09/12/2026, docs/maquettes/rappels-paiement-financier) : dans Émises › Impayés des
+ * entreprises, sa bande (humeur, à valider, rappels prévus, à appeler, payé après rappel sur 30 jours, le mode, Réglages)
+ * et une colonne Suivi ; dans les factures à payer d'une entreprise, ce qui l'attend (Envoyer · Modifier · Écarter,
+ * Appelé), Suspendre et Lever, et son fil. Les rappels partent de la boîte du magasin (et par SMS), derrière son verrou ;
+ * les délais (7 · 14 · 7) sont ceux du réseau. Le serveur : panel/src/rappels_agent.php.
  */
 (function () {
   'use strict';
@@ -124,9 +130,11 @@
     if (st.onglet === 'emises' && st.client && !st.avoir) {
       const c = st.client;
       if (st.cVue === 'toutes') { return Promise.all([R.clientTout(c.id, force), st.ouvert ? R.facture(st.ouvert, force) : null]); }
+      if (force) { st.rp.fil = {}; st.rp.filLu = {}; }
+      if (!st.rp.d || force) { rpCharger(); }
       return Promise.all([R.impayees(c.id, force).then(D => { if (st.relancer && st.client === c && D && D.ok) { st.relancer = false; ouvrirRelance(c.id, c.nom, null, false); } }), st.ouvert ? R.facture(st.ouvert, force) : null]);
     }
-    if (st.onglet === 'emises' && st.emVue === 'impayes' && !st.avoir) { return R.impClients(force); }
+    if (st.onglet === 'emises' && st.emVue === 'impayes' && !st.avoir) { if (!st.rp.d || force) { rpCharger(); } return R.impClients(force); }
     if (st.onglet === 'emises') { return st.avoir ? R.avoir(st.avoir.id, force) : Promise.all([R.emises(periode(), force), st.ouvert ? R.facture(st.ouvert, force) : null, st.ouvert ? R.peppol('', force) : null]); }
     if (st.onglet === 'documents') { return R.emises(st.dMois, force); }
     if (st.onglet === 'peppol') { return R.emises(st.pAnnee, force).then(D => (D && D.ok ? R.peppol(idsPeppol(D), force) : null)); }
@@ -302,24 +310,25 @@
     if (!S.n) { return tete('') + `<div class="fac-client">${barre}${resume('Aucune facture à payer pour ce client.')}</div>`; }
     const res = resume(`<b>${S.n} ${pl(S.n, 'facture', 'factures')} à payer</b> · ${fE(S.montant)} : ${echuTexte(S)}.`);
     const outils = `<div class="fac-filtres"><button type="button" class="btn btn--sm" data-act="relancer-client"${st.busy ? ' disabled' : ''}>Relancer le client…</button><span class="cai-sp"></span>${zipBouton()}${langues()}</div>`;
-    return tete('') + `<div class="fac-client">${barre}${res}${outils}${tableau(D.factures)}</div>`;
+    return tete('') + `<div class="fac-client">${barre}${res}${outils}${rpDetail(c)}${tableau(D.factures)}</div>`;
   }
   /** Les entreprises qui ont des factures à payer (comme « Relances » du panel), l'échu d'abord. */
   function pageImpayes() {
     const barre = `<div class="cai-barre"><button type="button" class="linklike cai-retour" data-act="impayes-retour">‹ Toutes les factures</button><span class="cai-titre2">Impayés des entreprises</span><span class="cai-aide">toutes les factures à payer, l’échu d’abord</span></div>`;
     const [D, vide] = pret('ic', 'les entreprises aux factures impayées');
     if (!D) { return tete('') + barre + vide; }
-    if (!D.clients.length) { return tete('') + barre + resume('Aucune entreprise n’a de facture à payer.'); }
+    if (!D.clients.length) { return tete('') + barre + resume('Aucune entreprise n’a de facture à payer.') + rpBande(); }
+    const sv = rpVoitSuivi();
     const T = D.total;
     const res = resume(`<b>${T.entreprises} ${pl(T.entreprises, 'entreprise', 'entreprises')}</b> · ${T.n} ${pl(T.n, 'facture', 'factures')} à payer · ${fE(T.montant)}${T.echu > 0 ? ` · <span class="cai-ko">échu : ${fE(T.echu)}</span>` : ' · rien d’échu'}.`);
     const lignes = D.clients.map(c => {
       const S = c.resume;
       return `<tr><td>${esc(c.nom)}${c.tva ? `<span class="sub">${esc(c.tva)}</span>` : ''}</td>
         ${S ? `<td class="num">${S.n}</td><td class="num">${fE(S.montant)}</td><td class="num${S.echu.n ? ' cai-ko' : ''}">${S.echu.n ? fE(S.echu.montant) : '—'}</td><td class="num">${S.aEchoir.n ? fE(S.aEchoir.montant) : '—'}</td>`
-          : '<td colspan="4" class="cai-faible">TF Buddy ne rend pas ses factures</td>'}
+          : '<td colspan="4" class="cai-faible">TF Buddy ne rend pas ses factures</td>'}${sv ? rpSuiviCase(c.id) : ''}
         <td class="cai-act"><button type="button" class="linklike" data-act="ic-voir" data-id="${c.id}" data-nom="${esc(c.nom)}">voir</button>${S ? `<button type="button" class="linklike" data-act="ic-relancer" data-id="${c.id}" data-nom="${esc(c.nom)}"${st.busy ? ' disabled' : ''}>relancer…</button>` : ''}</td></tr>`;
     }).join('');
-    return tete('') + barre + res + carte(`<table><thead><tr><th>Entreprise</th><th class="num">Factures</th><th class="num">À payer</th><th class="num">Échu</th><th class="num">À échoir</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
+    return tete('') + barre + res + rpBande() + carte(`<table><thead><tr><th>Entreprise</th><th class="num">Factures</th><th class="num">À payer</th><th class="num">Échu</th><th class="num">À échoir</th>${sv ? '<th>Suivi</th>' : ''}<th></th></tr></thead><tbody>${lignes}</tbody></table>`);
   }
   function pageEmises() {
     if (st.avoir) { return pageAvoir(); }
@@ -535,6 +544,8 @@
   function fenCourante() {
     const m = st.mo;
     if (!m) { return ''; }
+    if (m.type === 'rpreg') { return rpFenReglages(); }
+    if (m.type === 'rpsusp') { return rpFenSuspendre(); }
     if (m.type === 'payer') {
       return fen(`Facture ${m.numero} payée`, `<p class="cai-aide">${esc(m.client)} · ${fE(m.montant)}. La date du paiement reçu (virement, espèces au comptoir…).</p>
         <label class="field cai-champ">Payée le <input type="date" class="cai-date" data-champ="moDate" value="${esc(m.date)}" max="${AUJ()}" min="${esc(m.min || '')}"></label>${sansMagasin('marquer une facture payée')}`, pied('Marquer payée', 'payer-ok', !!m.date));
@@ -581,6 +592,209 @@
       return fen('Inscrire le magasin sur Peppol', `<p class="cai-aide">TF Buddy inscrit le magasin chez son point d’accès Peppol, sous son numéro d’entreprise (comme « Générer les identifiants Peppol » du panel). Ensuite, les factures aux entreprises peuvent partir.</p>${sansMagasin('inscrire le magasin')}`, pied('Inscrire le magasin', 'pinscrire-ok', true));
     }
     return '';
+  }
+
+  /* ── Le Directeur financier de Troop : les rappels de paiement (09/12/2026) ────────────────────────────────────
+   * Sam : « rappel automatique 7 jours = rappel doux, 14 jours rappel, ensuite mail + SMS tous les 7 jours » ; maquette
+   * docs/maquettes/rappels-paiement-financier validée (« ok valide, 1 oui 2 oui 3 oui, code-le »). Le poste MET-25 suit
+   * les factures échues des entreprises du magasin, derrière le verrou de la boîte mail (les rappels partent de la boîte
+   * du magasin, les SMS au nom du magasin ; rien n'est écrit dans TF Buddy) :
+   *   le poste, son humeur, le mode, les délais du réseau, les chiffres, le suivi   GET  …/dashboard/boite/rappels-suivi
+   *   le fil d'une entreprise, ses suspensions, ce qui l'attend                      GET  …/dashboard/boite/rappels-suivi/fil?client=
+   *   le mode ; envoyer, écarter, « appelé », suspendre, lever                       POST …/dashboard/boite/rappels-suivi
+   * Les délais se règlent au siège (back office de Troop) : le magasin les lit, sans interrupteur. Sobre : la couleur du
+   * texte dit à qui est le geste (bordeaux à vous, gris prévu ou rien à faire) ; pas de badge. Les classes de la bande et
+   * du fil sont celles du Spécialiste vente (offres.css, .of-ag-*). */
+  const RP = '/dashboard/boite/rappels-suivi', RP_FIL = '/dashboard/boite/rappels-suivi/fil';
+  st.rp = { d: null, err: null, seq: 0, fil: {}, filLu: {}, edit: null, occupe: false, msg: null };
+  const RP_HUMEUR = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];
+  const RP_MODES_TXT = ['Il ne prépare rien et n’envoie rien. Ce qui attend encore reste à valider ici.',
+    'Il écrit chaque rappel à son jour : rien ne part sans votre « Envoyer ».',
+    'Les rappels partent seuls, aux heures dites. Il vous demande d’appeler le client après trois rappels sans paiement.'];
+  const RP_TON = { ac: 'of-ag-ac', gr: 'of-ag-gr', ok: 'of-ag-ok' };
+  function rpRepondre(r) {
+    return r.json().catch(() => ({})).then(j => {
+      if (r.ok) { return j; }
+      const e = new Error((j && j.error) || ('HTTP ' + r.status)); e.status = r.status; e.etat = (j && j.etat) || null; e.corps = j || {};
+      return Promise.reject(e);
+    });
+  }
+  // Le compte TF Buddy du magasin part avec la lecture : les factures des entreprises se lisent d'abord avec lui.
+  const rpLireApi = (p, prm) => C.entetes().then(h => fetch(st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString(),
+    { headers: Object.assign({ Accept: 'application/json' }, h), credentials: 'same-origin' })).then(rpRepondre);
+  const rpPoster = corps => C.entetes().then(h => fetch(st.api + RP, { method: 'POST', credentials: 'same-origin',
+    headers: Object.assign({ Accept: 'application/json', 'Content-Type': 'application/json' }, h), body: JSON.stringify(Object.assign({ shop: st.shop }, corps)) })).then(rpRepondre);
+  /** La boîte fermée sur cet appareil (401) ou pas reliée (409) : le poste ne se lit plus, la bande le dit. */
+  function rpPorte(e) {
+    if (e.status !== 401 && e.status !== 409) { return false; }
+    const A = st.rp; A.d = null; A.err = { status: e.status, etat: e.etat, texte: e.message }; A.edit = null;
+    return true;
+  }
+  function rpCharger() {
+    const A = st.rp, n = ++A.seq;
+    rpLireApi(RP).then(d => { if (n === A.seq) { A.d = d; A.err = null; } })
+      .catch(e => { if (n === A.seq && !rpPorte(e)) { A.d = null; A.err = { status: e.status || 0, texte: e.message }; } })
+      .finally(() => { if (n === A.seq) { rendre(); } });
+  }
+  function rpChargerFil(id, force) {
+    const A = st.rp;
+    if (!A.d || (A.filLu[id] && !force)) { return; }
+    A.filLu[id] = true;
+    rpLireApi(RP_FIL, { client: id }).then(d => { A.fil[id] = d; })
+      .catch(e => { if (!rpPorte(e)) { A.fil[id] = { erreur: e.message }; } })
+      .finally(() => rendre());
+  }
+  /** Un geste (envoyer, écarter, appelé, suspendre, lever) : le fil revient avec la réponse, la bande se relit. */
+  function rpGeste(client, corps, texteOk) {
+    const A = st.rp;
+    A.occupe = true; A.msg = null; rendre();
+    return rpPoster(corps).then(r => {
+      if (r.fil) { A.fil[client] = r.fil; }
+      A.edit = null; A.msg = { ok: true, texte: texteOk }; st.mo = null;
+    }).catch(e => {
+      if (rpPorte(e)) { st.mo = null; return; }
+      if (e.corps && e.corps.fil) { A.fil[client] = e.corps.fil; }
+      if (st.mo) { st.mo.err = e.message; } else { A.msg = { ok: false, texte: e.message }; }
+    }).finally(() => { A.occupe = false; rendre(); if (A.d) { rpCharger(); } });
+  }
+  function rpMode(m) {
+    const A = st.rp;
+    if (!A.d || m === A.d.mode) { st.mo = null; return rendre(); }
+    A.occupe = true; A.msg = null; rendre();
+    rpPoster({ mode: m }).then(r => { A.d = r; A.fil = {}; A.filLu = {}; A.edit = null; st.mo = null; })
+      .catch(e => { if (!rpPorte(e)) { A.msg = { ok: false, texte: e.message, bande: true }; } })
+      .finally(() => { A.occupe = false; rendre(); if (st.client) { rpChargerFil(st.client.id); } });
+  }
+  const rpIso = iso => /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso || '');
+  const rpQuand = iso => { const m = rpIso(iso); return m ? m[3] + '/' + m[2] + ' ' + m[4] + ':' + m[5] : ''; };
+  const rpJour = iso => { const m = rpIso(iso); return m ? ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'][new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + ' ' + m[3] + '/' + m[2] : ''; };
+  const rpCite = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+  const rpLignes = (t, min) => Math.min(18, Math.max(min, String(t || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 70)), 0) + 1));
+  const rpHeure = h => { const m = /^(\d{2}):(\d{2})/.exec(h || ''); return m ? (+m[1]) + ' h' + (m[2] !== '00' ? ' ' + m[2] : '') : h; };
+  const rpPortrait = (d, cls) => d.portrait ? `<img class="${cls}" src="${esc(d.portrait)}" alt="Le Directeur financier, ${RP_HUMEUR[d.humeur] || 'neutre'}" title="Son humeur suit les factures échues, les rappels qui attendent et ce qu’ils rapportent">` : `<span class="${cls}"></span>`;
+  const rpRegle = d => { const x = d.delais || {}; return `rappel doux à ${x.doux} jours, rappel à ${x.rappel} jours, puis e-mail + SMS tous les ${x.puis} jours · ${x.source === 'reseau' ? 'réglé par le réseau' : 'délais d’origine (le réseau ne répond pas)'}`; };
+
+  /** La bande du poste, sous le résumé des impayés : le portrait à son humeur, la règle du réseau, les chiffres, le mode. */
+  function rpBande() {
+    const A = st.rp;
+    if (!A.d && !A.err) { return ''; }
+    if (!A.d) {
+      const e = A.err, porte = e.etat === 'non_reliee' ? 'relier' : (e.status === 401 ? 'ouvrir' : null);
+      return `<section class="of-ag of-ag--porte" aria-label="Directeur financier"><div class="of-ag-n"><span class="of-eyebrow">Troop · Directeur financier</span>${porte === 'relier'
+        ? 'Il rappelle les factures échues depuis la boîte mail du magasin : elle n’est pas encore reliée.'
+        : porte === 'ouvrir' ? 'Il travaille dans la boîte mail du magasin : ouvrez-la sur cet appareil pour voir ses rappels et ce qui vous attend.'
+          : 'Son suivi ne se lit pas : ' + esc(e.texte)}</div>${porte && st.aller ? `<button type="button" class="db-btn" data-act="rp-boite">${porte === 'relier' ? 'Relier la boîte' : 'Ouvrir la boîte'}</button>` : ''}</section>`;
+    }
+    const d = A.d, c = d.chiffres || {}, on = d.mode > 0, p = c.payes30;
+    const modes = Object.entries(d.modes || {}).map(([k, l]) => `<option value="${k}"${+k === d.mode ? ' selected' : ''}>${esc(l)}</option>`).join('');
+    const sous = on ? rpRegle(d) + (d.sms ? '' : ' · pas de SMS : aucun fournisseur au cockpit') : 'éteint : il ne prépare rien et n’envoie rien';
+    const h = d.horloge ? new Date(d.horloge) : null, arretee = on && (!h || isNaN(h) || Date.now() - h.getTime() > 30 * 60000);
+    const chif = on || c.aValider || c.aAppeler ? `<table class="of-ag-chif"><thead><tr><th>À valider</th><th>Rappels prévus</th><th>À appeler</th><th>Payé après rappel · 30 j</th></tr></thead>
+        <tbody><tr><td${c.aValider ? ' class="of-ag-ac"' : ''}>${c.aValider || 0}</td><td>${c.prevus || 0}</td><td${c.aAppeler ? ' class="of-ag-ac"' : ''}>${c.aAppeler || 0}</td>
+        <td title="Les factures rappelées ces 30 jours, puis payées ou créditées">${p ? `${p.n}${p.n ? ` <small>· ${fE(p.montant)}</small>` : ''}` : '<small>pas lu</small>'}</td></tr></tbody></table>`
+      : `<p class="of-ag-off">Choisissez « ${esc((d.modes || {})[1] || 'Prépare, vous validez')} » : il écrit chaque rappel à son jour ; rien ne part sans vous.</p>`;
+    return `<section class="of-ag" aria-label="Directeur financier">${rpPortrait(d, 'of-ag-p')}
+      <div class="of-ag-n"><span class="of-eyebrow">Troop · ${esc(d.poste || 'Directeur financier')}</span>Il rappelle les factures échues<small>${esc(sous)}</small></div>
+      ${chif}
+      <div class="of-ag-mode"><select data-champ="rpMode" aria-label="Mode du Directeur financier"${A.occupe ? ' disabled' : ''}>${modes}</select><button type="button" class="of-lien" data-act="rp-reg">Réglages</button></div>
+      ${!d.entreprisesLues ? '<p class="of-ag-alerte">Les factures des entreprises ne se lisent pas dans TF Buddy : il ne prépare rien tant qu’elles ne se lisent pas.</p>' : ''}
+      ${arretee ? `<p class="of-ag-alerte">L’horloge de la boîte ne tourne pas${h && !isNaN(h) ? ' depuis le ' + rpQuand(d.horloge) : ''} : les rappels ne partent pas seuls. Ce que vous validez part quand même.</p>` : ''}
+      ${A.msg && A.msg.bande ? `<p class="of-ag-alerte">${esc(A.msg.texte)}</p>` : ''}</section>`;
+  }
+  const rpVoitSuivi = () => !!(st.rp.d && (st.rp.d.mode > 0 || Object.keys(st.rp.d.suivi || {}).length));
+  function rpSuiviCase(id) {
+    const s = st.rp.d && st.rp.d.suivi ? st.rp.d.suivi[id] : null;
+    return `<td class="c-sv">${s ? `<span class="${RP_TON[s.ton] || ''}">${esc(s.texte)}</span>${s.sous ? `<small class="fac-sv">${esc(s.sous)}</small>` : ''}` : '<span class="of-ag-gr">—</span>'}</td>`;
+  }
+
+  /** Une ligne du fil : ce qui est parti, prévu, annulé, en échec ; l'appel demandé. */
+  function rpLigneFil(p) {
+    const canal = p.etape === 'appeler' ? 'appel' : (p.canal === 'sms' ? 'SMS' : 'e-mail');
+    const fac = p.factures && p.factures.length ? ' · ' + p.factures.map(f => esc(f.numero || f.id)).join(', ') : '';
+    let quand = p.fait || p.cree, txt, ton = '';
+    if (p.etape === 'appeler') {
+      txt = p.etat === 'fait' ? 'appelé' : p.etat === 'a_valider' ? (p.completer ? 'à appeler : ni e-mail ni téléphone dans sa fiche' : 'à appeler : trois rappels sans paiement') : 'appel ' + (p.raison ? 'annulé : ' + esc(p.raison) : 'annulé');
+      ton = p.etat === 'a_valider' ? 'ac' : p.etat === 'fait' ? '' : 'gr';
+    } else if (p.etat === 'envoye') { txt = esc(p.nom) + ' envoyé' + (p.a ? ' à ' + esc(p.a) : '') + fac; }
+    else if (p.etat === 'prevu') { quand = p.prevu; txt = esc(p.nom) + ' prévu ' + rpJour(p.prevu) + ' : il part seul'; ton = 'gr'; }
+    else if (p.etat === 'a_valider') { txt = esc(p.nom) + ' à valider' + fac; ton = 'ac'; }
+    else if (p.etat === 'echec') { txt = esc(p.nom) + ' pas parti : ' + esc(p.raison || 'erreur'); ton = 'ac'; }
+    else if (p.etat === 'envoi') { txt = esc(p.nom) + ' en cours d’envoi'; ton = 'gr'; }
+    else { txt = esc(p.nom) + ' annulé' + (p.raison ? ' : ' + esc(p.raison) : ''); ton = 'gr'; }
+    return `<tr><td>${rpQuand(quand)}</td><td>${canal}</td><td${ton ? ` class="${RP_TON[ton]}"` : ''}>${txt}</td></tr>`;
+  }
+  /** Ce qui attend le magasin pour une entreprise : un bloc par rappel (ses messages, Envoyer · Modifier · Écarter), l'appel. */
+  function rpBlocs(F) {
+    const att = (F.attend || []), rappels = att.filter(p => p.etape !== 'appeler'), appels = att.filter(p => p.etape === 'appeler');
+    const A = st.rp, dis = A.occupe ? ' disabled' : '', out = [];
+    if (rappels.length) {
+      const ids = rappels.map(p => p.id).join(','), ed = A.edit && A.edit.ids === ids ? A.edit : null;
+      const msgs = rappels.map(p => {
+        const t = ed ? (ed.textes[p.id] || { objet: p.objet, texte: p.texte }) : { objet: p.objet, texte: p.texte };
+        const a = `<span class="of-ag-a">${p.canal === 'sms' ? 'SMS' : 'E-mail'} à ${esc(p.a || '—')}</span>`;
+        if (ed) {
+          return `<div class="of-ag-ed">${a}${p.canal === 'sms' ? '' : `<input class="of-in" id="fac-rp-o-${p.id}" data-champ="rpObj" data-id="${p.id}" value="${esc(t.objet || '')}" aria-label="Objet" maxlength="250">`}
+            <textarea class="of-in" id="fac-rp-t-${p.id}" data-champ="rpTxt" data-id="${p.id}" rows="${rpLignes(t.texte, p.canal === 'sms' ? 3 : 6)}" aria-label="Message"${p.canal === 'sms' ? ' maxlength="306"' : ''}>${esc(t.texte || '')}</textarea></div>`;
+        }
+        return `<div class="of-ag-msg">${a}${p.objet && p.canal !== 'sms' ? `<span class="of-ag-obj">${esc(p.objet)}</span>` : ''}<pre>${esc(p.texte || '')}</pre></div>`;
+      }).join('');
+      const p0 = rappels[0], echec = rappels.find(p => p.etat === 'echec');
+      out.push(`<div class="of-ag-rep"><h3>${esc(p0.nom.charAt(0).toUpperCase() + p0.nom.slice(1))} à valider${p0.total ? ' · ' + fE(p0.total) + ' échu' : ''}</h3>${msgs}
+        ${echec ? `<p class="of-ag-garde">Pas parti : ${esc(echec.raison || 'erreur')}.</p>` : ''}
+        <div class="of-actions"><button type="button" class="db-btn prim" data-act="rp-envoyer" data-ids="${ids}"${dis}>Envoyer</button>
+          ${ed ? `<button type="button" class="of-lien" data-act="rp-edit-annuler"${dis}>Annuler les changements</button>` : `<button type="button" class="of-lien" data-act="rp-modifier" data-ids="${ids}"${dis}>Modifier</button>`}
+          <button type="button" class="of-lien" data-act="rp-ecarter" data-ids="${ids}"${dis} title="Ce rappel ne part pas ; le suivant viendra à son jour. Pour tout arrêter : Suspendre.">Écarter</button></div>
+        <p>Si le client a déjà payé, il le dira ; rien ne part sans « Envoyer ». Jamais de remise ni d’échéancier.</p></div>`);
+    }
+    appels.forEach(p => {
+      out.push(`<div class="of-ag-rep"><h3>À appeler</h3><p class="of-ag-txt">${p.completer ? 'Ni e-mail ni téléphone dans la fiche de l’entreprise : aucun rappel ne peut partir. Complétez sa fiche, ou appelez-la.'
+        : 'Trois rappels sont partis sans paiement : un appel débloque souvent. Les rappels continuent à leur jour.'}</p>
+        <div class="of-actions"><button type="button" class="db-btn prim" data-act="rp-appele" data-ids="${p.id}"${dis}>Appelé</button>${p.completer ? `<button type="button" class="of-lien" data-act="fiche" data-id="${F.client}">compléter la fiche</button>` : ''}</div></div>`);
+    });
+    return out.join('');
+  }
+  /** Le suivi d'une entreprise, dans ses factures à payer : ce qui l'attend, ses suspensions, son fil. */
+  function rpDetail(c) {
+    const A = st.rp;
+    if (!A.d) { return ''; }
+    const F = A.fil[c.id];
+    if (!F) { rpChargerFil(c.id); return `<section class="of-ag-suivi fac-rp"><div class="of-ag-tete">${rpPortrait(A.d, 'of-ag-pp')}<span class="of-eyebrow">Rappels du ${esc(A.d.poste || 'Directeur financier')}</span></div><p class="cai-aide">Lecture de son suivi…</p></section>`; }
+    if (F.erreur) { return `<section class="of-ag-suivi fac-rp"><p class="cai-ko">Son suivi ne se lit pas : ${esc(F.erreur)}</p></section>`; }
+    const s = (A.d.suivi || {})[c.id], dis = A.occupe ? ' disabled' : '';
+    const pauses = (F.pauses || []).map(p => `<li>${p.facture ? 'facture ' + esc(String(p.facture)) : 'toute l’entreprise'} suspendue : ${esc(p.nom)}${p.jusquau ? ' jusqu’au ' + fDA(p.jusquau) : ''} <button type="button" class="of-lien" data-act="rp-lever" data-f="${p.facture || 0}"${dis}>Lever</button></li>`).join('');
+    const fil = (F.fil || []).filter(p => p.etat !== 'a_valider' || p.etape === 'appeler').map(rpLigneFil).join('');
+    const msg = A.msg && !A.msg.bande ? `<p class="${A.msg.ok ? 'of-ag-ok' : 'cai-ko'} fac-rp-msg">${esc(A.msg.texte)}</p>` : '';
+    return `<section class="of-ag-suivi fac-rp"><div class="of-ag-tete">${rpPortrait(A.d, 'of-ag-pp')}<span class="of-eyebrow">Rappels du ${esc(A.d.poste || 'Directeur financier')}</span>
+        ${s ? `<span class="${RP_TON[s.ton] || ''} fac-rp-etat">${esc(s.texte)}</span>${s.sous ? `<small class="fac-sv">${esc(s.sous)}</small>` : ''}` : ''}<span class="cai-sp"></span>
+        <button type="button" class="of-lien" data-act="rp-suspendre"${dis}>Suspendre…</button></div>
+      ${msg}${pauses ? `<ul class="fac-rp-pauses">${pauses}</ul>` : ''}${rpBlocs(F)}
+      ${fil ? `<table class="of-ag-fil"><tbody>${fil}</tbody></table>` : (F.attend || []).length ? '' : `<p class="cai-aide">Aucun rappel encore${A.d.mode ? '' : ' : il est éteint'}.</p>`}</section>`;
+  }
+  /** La fenêtre Réglages : le mode (au magasin), les moments et leurs délais (au réseau : lus). */
+  function rpFenReglages() {
+    const d = st.rp.d, m = st.mo;
+    if (!d) { return ''; }
+    const modes = Object.entries(d.modes || {}).map(([k, l]) => `<label><input type="radio" name="fac-rp-mode" data-champ="rpModeFen" value="${k}"${+k === m.mode ? ' checked' : ''}> ${esc(l)}</label>`).join('');
+    const lignes = (d.moments || []).map(x => `<tr><td>${esc(x.quand)}</td><td>${esc(x.quoi)}</td><td>${esc(x.par)}</td><td class="${x.seul ? 'of-ag-ok' : 'of-ag-gr'}">${x.seul ? 'oui*' : '—'}</td></tr>`).join('');
+    const r = d.regles || {}, hh = r.heures || ['09:00', '19:00'], x = d.delais || {};
+    return `<div class="confirm cai-fen of-ag-fen" data-act="fermer-fond"><div class="confirm__box card" role="dialog" aria-modal="true" aria-label="Réglages du Directeur financier">
+      <div class="of-ag-tete">${rpPortrait(d, 'of-ag-pr')}<div><span class="of-eyebrow">Troop · ${esc(d.poste || 'Directeur financier')}</span><h3>Ce qu’il fait de vos factures échues</h3></div><span class="cai-sp"></span><button type="button" class="btn btn--sm btn--icon" data-act="fermer" aria-label="Fermer">${SVG(ICO_X)}</button></div>
+      <div class="of-ag-modes" role="radiogroup" aria-label="Mode">${modes}</div>
+      <p class="of-ag-mdesc">${esc(RP_MODES_TXT[m.mode] || '')}</p>
+      <table class="of-ag-regt"><thead><tr><th>Quand</th><th>Ce qu’il fait</th><th>Par</th><th>Seul ?</th></tr></thead><tbody>${lignes}</tbody></table>
+      <p class="of-ag-pied">* en mode « ${esc((d.modes || {})[2] || 'Relance seul')} ». Les délais (${x.doux} · ${x.rappel} · ${x.puis} jours, comptés depuis l’échéance) sont réglés par le réseau, pour tous les magasins. Jamais seul : ${esc(r.jamaisSeul || 'une remise, un échéancier, une note de crédit')}. Envois de ${rpHeure(hh[0])} à ${rpHeure(hh[1])}, pas le dimanche. Vous pouvez suspendre une entreprise ou une facture (« paiement annoncé », « litige »). Les e-mails partent de la boîte du magasin, les SMS au nom du magasin ; les rappels n’apparaissent pas dans TF Buddy.</p>
+      ${m.err ? `<div class="cai-msg cai-ko">${esc(m.err)}</div>` : ''}
+      <div class="confirm__actions"><button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn btn--primary${st.rp.occupe ? ' is-busy' : ''}" data-act="rp-reg-ok"${st.rp.occupe ? ' disabled' : ''}>Enregistrer</button></div></div></div>`;
+  }
+  /** Suspendre : l'entreprise ou une facture, paiement annoncé (jusqu'au jour dit) ou litige (jusqu'à la levée). */
+  function rpFenSuspendre() {
+    const m = st.mo, D = st.client ? st.D['imp|' + st.client.id] : null, F = D && D.ok ? D.factures : [];
+    const auj = AUJ(), max = ymd(new Date(Date.now() + 60 * 86400000));
+    return fen(`Suspendre les rappels · ${m.nom}`, `<p class="cai-aide">Les rappels qui attendent s’arrêtent. Levée, la suspension remet les rappels à leur jour.</p>
+      ${seg('rp-raison', [['paiement', 'Paiement annoncé'], ['litige', 'Litige']], m.raison)}
+      <div class="fac-fen-champs"><label class="field cai-champ fac-champ">Quoi <select class="input" data-champ="rpFac"><option value="0">Toute l’entreprise</option>${F.map(f => `<option value="${f.id}"${String(m.facture) === String(f.id) ? ' selected' : ''}>Facture ${esc(f.numero)} · ${fE(f.montant)}</option>`).join('')}</select></label>
+      ${m.raison === 'paiement' ? `<label class="field cai-champ fac-champ">Jusqu’au <input type="date" class="cai-date" data-champ="rpJusq" value="${esc(m.jusquau)}" min="${auj}" max="${max}"></label>` : '<p class="cai-aide">Jusqu’à ce que vous leviez la suspension.</p>'}</div>`,
+      `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn btn--primary${st.rp.occupe ? ' is-busy' : ''}" data-act="rp-susp-ok"${st.rp.occupe ? ' disabled' : ''}>Suspendre</button>`);
   }
 
   /* ── Le rendu ───────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -806,13 +1020,40 @@
       // Les entreprises aux impayés, les factures d'un client.
       case 'impayes': st.emVue = 'impayes'; st.ouvert = null; st.msg = null; rendre(); R.impClients(); break;
       case 'impayes-retour': st.emVue = 'factures'; st.msg = null; rendre(); charger(false); break;
-      case 'ic-voir': st.client = { id, nom: a.dataset.nom || 'client n° ' + id }; st.cVue = 'apayer'; st.ouvert = null; st.msg = null; rendre(); charger(false); break;
+      case 'ic-voir': st.rp.msg = null; st.rp.edit = null; st.client = { id, nom: a.dataset.nom || 'client n° ' + id }; st.cVue = 'apayer'; st.ouvert = null; st.msg = null; rendre(); charger(false); break;
       case 'ic-relancer': ouvrirRelance(id, a.dataset.nom || 'client n° ' + id, null, false); break;
       case 'cvue': st.cVue = v; st.ouvert = null; rendre(); charger(false); break;
       case 'relancer': { const f = factureDe(id) || {}; const cl = (f.client || {}).id; if (cl) { ouvrirRelance(cl, f.client.nom, id, f.retard); } break; }
       case 'relancer-client': if (st.client) { ouvrirRelance(st.client.id, st.client.nom, null, false); } break;
-      case 'client-retour': st.client = null; st.cVue = 'apayer'; st.ouvert = null; st.msg = null; rendre(); charger(false); break;
+      case 'client-retour': st.rp.msg = null; st.rp.edit = null; st.client = null; st.cVue = 'apayer'; st.ouvert = null; st.msg = null; rendre(); charger(false); break;
       case 'ton': m.ton = v; rendre(); break;
+      // Le Directeur financier (09/12/2026) : Réglages, envoyer, modifier, écarter, appelé, suspendre, lever.
+      case 'rp-boite': if (st.aller) { st.aller('boite'); } break;
+      case 'rp-reg': if (st.rp.d) { st.mo = { type: 'rpreg', mode: st.rp.d.mode }; rendre(); } break;
+      case 'rp-reg-ok': if (m && m.type === 'rpreg') { rpMode(+m.mode); } break;
+      case 'rp-modifier': {
+        const F = st.client ? st.rp.fil[st.client.id] : null, ids = a.dataset.ids || '', T = {};
+        ((F && F.attend) || []).forEach(p => { if (ids.split(',').includes(String(p.id))) { T[p.id] = { objet: p.objet || '', texte: p.texte || '' }; } });
+        st.rp.edit = { ids, textes: T }; st.rp.msg = null; rendre();
+        const prem = st.el.querySelector('[data-champ="rpTxt"]'); if (prem) { prem.focus(); }
+        break;
+      }
+      case 'rp-edit-annuler': st.rp.edit = null; rendre(); break;
+      case 'rp-envoyer': {
+        if (!st.client) { break; }
+        const ids = (a.dataset.ids || '').split(',').map(Number).filter(Boolean), ed = st.rp.edit && st.rp.edit.ids === a.dataset.ids ? st.rp.edit : null;
+        rpGeste(st.client.id, Object.assign({ action: 'envoyer', ids }, ed ? { textes: ed.textes } : {}), ids.length > 1 ? 'Rappel envoyé par e-mail et par SMS.' : 'Rappel envoyé.');
+        break;
+      }
+      case 'rp-ecarter': if (st.client) { rpGeste(st.client.id, { action: 'ecarter', ids: (a.dataset.ids || '').split(',').map(Number) }, 'Rappel écarté : le suivant viendra à son jour.'); } break;
+      case 'rp-appele': if (st.client) { rpGeste(st.client.id, { action: 'appele', ids: [id || +(a.dataset.ids || 0)] }, 'Noté : le client a été appelé.'); } break;
+      case 'rp-suspendre': if (st.client) { st.mo = { type: 'rpsusp', nom: st.client.nom, raison: 'paiement', facture: 0, jusquau: ymd(new Date(Date.now() + 7 * 86400000)) }; rendre(); } break;
+      case 'rp-raison': if (m && m.type === 'rpsusp') { m.raison = v; rendre(); } break;
+      case 'rp-susp-ok': if (m && m.type === 'rpsusp' && st.client) {
+        rpGeste(st.client.id, Object.assign({ action: 'suspendre', client: st.client.id, raison: m.raison, facture: +m.facture || 0 }, m.raison === 'paiement' ? { jusquau: m.jusquau } : {}),
+          (+m.facture ? 'Facture' : 'Entreprise') + ' suspendue : ' + (m.raison === 'paiement' ? 'paiement annoncé, jusqu’au ' + fDA(m.jusquau) : 'litige') + '.');
+      } break;
+      case 'rp-lever': if (st.client) { rpGeste(st.client.id, { action: 'lever', client: st.client.id, facture: +(a.dataset.f || 0) }, 'Suspension levée : les rappels reprennent à leur jour.'); } break;
       case 'relance-ok': ecrire('relance', { client: m.client, ton: m.ton, factures: Object.keys(m.choix).filter(k => m.choix[k]).map(Number) }, d => `Relance ${d.ton} envoyée à ${m.nom} (${d.n} ${pl(d.n, 'facture', 'factures')}).`); break;
       // Documents, Peppol.
       case 'recap': pdf({ type: 'recap', periode: st.dMois }); break;
@@ -871,6 +1112,11 @@
       case 'moDate': if (/^\d{4}-\d{2}-\d{2}$/.test(val)) { m.date = val; } break;
       case 'moF': m.choix[t.dataset.id] = t.checked; rendre(); break;
       case 'moRecu': m.recu = t.checked; rendre(); break;
+      case 'rpMode': if (change) { rpMode(+val); } break;
+      case 'rpModeFen': if (change && m && m.type === 'rpreg') { m.mode = +val; rendre(); } break;
+      case 'rpObj': case 'rpTxt': { const E = st.rp.edit, k = t.dataset.id; if (E && E.textes[k]) { E.textes[k][c === 'rpObj' ? 'objet' : 'texte'] = val; } break; }
+      case 'rpFac': if (change && m && m.type === 'rpsusp') { m.facture = +val; } break;
+      case 'rpJusq': if (m && m.type === 'rpsusp' && /^\d{4}-\d{2}-\d{2}$/.test(val)) { m.jusquau = val; } break;
     }
   }
 
@@ -883,7 +1129,8 @@
         const a = AUJ();
         Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, mo: null,
           att: { facture: { client: null, coches: null, date: null, conf: false }, differe: { client: null, coches: null, date: null, conf: false, delai: null, remise: true } },
-          pType: 'mois', mois: a.slice(0, 7), annee: a.slice(0, 4), filtre: 'tous', q: '', ouvert: null, avoir: null, dMois: moisAvant(a), pAnnee: a.slice(0, 4), pFiltre: 'non', emVue: 'factures', cVue: 'apayer' });
+          pType: 'mois', mois: a.slice(0, 7), annee: a.slice(0, 4), filtre: 'tous', q: '', ouvert: null, avoir: null, dMois: moisAvant(a), pAnnee: a.slice(0, 4), pFiltre: 'non', emVue: 'factures', cVue: 'apayer',
+          rp: { d: null, err: null, seq: st.rp.seq + 1, fil: {}, filLu: {}, edit: null, occupe: false, msg: null } });
         st.el = document.createElement('div'); st.el.className = 'fac-module';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie);
         st.el.addEventListener('pointerdown', () => { appui = true; }, true);   // B3
@@ -898,6 +1145,10 @@
       if (ic && +ic.id > 0 && onglet === 'emises') {
         st.client = { id: +ic.id, nom: String(ic.nom || 'client n° ' + ic.id) }; st.relancer = !!o.intention.relancer; st.cVue = 'apayer';
         st.avoir = null; st.ouvert = null; st.msg = null; st.mo = null;
+      }
+      // Depuis le Directeur financier de l'Assistant IA (« factures:emises:impayes », 09/12/2026) : les impayés des entreprises.
+      if (o.intention && o.intention.filtre === 'impayes' && onglet === 'emises' && !(ic && +ic.id > 0)) {
+        st.emVue = 'impayes'; st.client = null; st.avoir = null; st.ouvert = null; st.msg = null; st.mo = null;
       }
       if (st.onOnglet) { st.onOnglet(onglet); }
       rendre(); charger(false);

@@ -52,8 +52,8 @@ const AGT_AGENTS = [
         'questions' => ['Où en sont mes offres ?', 'Comment faire monter mon panier ?', 'Mes prix sont-ils bien placés face à la concurrence ?', 'Quel bundle créer cette semaine ?']],
     'responsable-production' => ['nom' => 'Responsable production', 'code' => 'MET-31', 'fonction' => 'Plan de production, invendus, recettes', 'moteur' => 'coach',
         'questions' => ['Combien d’invendus cette semaine ?', 'Quels produits dois-je produire en moins ?', 'Qu’est-ce que je vends le plus le matin ?']],
-    'directeur-financier' => ['nom' => 'Directeur financier', 'code' => 'MET-25', 'fonction' => 'Ventes, marges, coûts', 'moteur' => 'coach',
-        'questions' => ['Où en est mon mois face au budget ?', 'Mon food cost tient-il ?', 'Comment je me situe dans le réseau ?']],
+    'directeur-financier' => ['nom' => 'Directeur financier', 'code' => 'MET-25', 'fonction' => 'Ventes, marges, coûts, impayés', 'moteur' => 'coach',
+        'questions' => ['Où en sont mes impayés ?', 'Où en est mon mois face au budget ?', 'Mon food cost tient-il ?', 'Comment je me situe dans le réseau ?']],
     'specialiste-marketing' => ['nom' => 'Spécialiste marketing', 'code' => 'MET-22', 'fonction' => 'Promotions, bundles, carte de fidélité', 'moteur' => 'coach',
         'questions' => ['Qui sont mes clients fidèles ?', 'Combien de clients sont reconnus en caisse ?', 'Quelle promotion a le mieux marché ?']],
     'community-manager' => ['nom' => 'Community manager', 'code' => 'MET-26', 'fonction' => 'Facebook, Instagram, avis Google', 'moteur' => 'coach',
@@ -67,7 +67,7 @@ const AGT_AGENTS = [
 ];
 
 /** Les agents qui ont un rapport propre au magasin, lu au clic (src/assistant_rapports.php, 05/12/2026). */
-const AGT_RAPPORTS = ['specialiste-vente', 'specialiste-marketing', 'controle-qualite', 'formateur'];
+const AGT_RAPPORTS = ['specialiste-vente', 'specialiste-marketing', 'controle-qualite', 'formateur', 'directeur-financier'];
 
 /** Les noms des cinq humeurs, si Troop ne les dit pas. */
 const AGT_HUMEURS = [1 => 'très content', 2 => 'content', 3 => 'neutre', 4 => 'pas content', 5 => 'pas content du tout'];
@@ -154,6 +154,7 @@ const AGT_DESTINATIONS = [
     'formation' => ['' => ['#'], 'manuels' => ['']],
     'matieres' => ['appels' => ['']],
     'assistance' => ['demandes' => ['']],
+    'factures' => ['emises' => ['impayes']],
 ];
 
 /** Les fonctions qu'un agent lance sur place, dans l'Assistant IA (`fn:<nom>`, dashboard.js agAller) : pas une page. */
@@ -347,8 +348,9 @@ function agtAFaire(array $questions): array
  * `troop` : false quand Troop n'a pas répondu — les douze agents restent, sans humeur.
  * $receptions : l'à-faire local de l'acheteur (stkAFaire ; une doublure dans les tests).
  * $offres : l'à-faire local du Spécialiste vente (oaAFaire, src/offres_agent.php ; une doublure dans les tests).
+ * $impayes : l'à-faire local du Directeur financier (rpAFaire, src/rappels_agent.php ; une doublure dans les tests).
  */
-function agtEquipe(int $sid, ?callable $appel = null, ?callable $receptions = null, ?callable $offres = null): array
+function agtEquipe(int $sid, ?callable $appel = null, ?callable $receptions = null, ?callable $offres = null, ?callable $impayes = null): array
 {
     $appel ??= 'agtTroopAppel';
     // Les commandes fournisseurs arrivées et pas réceptionnées (stkAFaire, 04/12/2026) : l'acheteur le rappelle en tête de
@@ -361,6 +363,11 @@ function agtEquipe(int $sid, ?callable $appel = null, ?callable $receptions = nu
     $offres ??= function_exists('oaAFaire') ? 'oaAFaire' : null;
     try { $aSuivre = $offres !== null ? array_values(array_filter((array) $offres($sid), 'is_array')) : []; }
     catch (Throwable $e) { $aSuivre = []; }
+    // Les rappels de paiement qui attendent le magasin dans Factures (rpAFaire, 09/12/2026) : le Directeur financier les
+    // rappelle en tête, que Troop réponde ou non — un rappel écrit à valider, une entreprise à appeler.
+    $impayes ??= function_exists('rpAFaire') ? 'rpAFaire' : null;
+    try { $aRelancer = $impayes !== null ? array_values(array_filter((array) $impayes($sid), 'is_array')) : []; }
+    catch (Throwable $e) { $aRelancer = []; }
     $b = agtBoutique($sid);
     try { [$code, $j] = $appel(['op' => 'equipe', 'client' => AGT_CLIENT, 'boutique' => ['id' => $b['id'], 'nom' => $b['nom'], 'autres' => $b['autres']]]); }
     catch (Throwable $e) { [$code, $j] = [0, null]; }
@@ -386,6 +393,7 @@ function agtEquipe(int $sid, ?callable $appel = null, ?callable $receptions = nu
             'score' => is_numeric($a['score'] ?? null) ? (float) $a['score'] : null, 'mesureA' => is_string($a['le'] ?? null) ? $a['le'] : null,
             'phrase' => trim((string) ($a['phrase'] ?? '')), 'portrait' => AGT_PORTRAITS . $portrait,
             'aFaire' => agtAvecPosts($id, array_slice(array_merge($id === 'acheteur' ? $aRecevoir : [], $id === 'specialiste-vente' ? $aSuivre : [],
+                $id === 'directeur-financier' ? $aRelancer : [],
                 $portee === 'magasin' ? agtAFaire($questions) : []), 0, AGT_A_FAIRE_MAX)),
             'questions' => $d['questions'], '_ton' => (string) ($a['ton'] ?? ''), '_mesures' => $questions, '_rang' => $rang];
     }

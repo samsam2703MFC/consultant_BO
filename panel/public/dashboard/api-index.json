@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-09T19:55:52Z",
+ "genere": "2026-12-09T19:58:39Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -226,7 +226,7 @@
      ],
      "chemin": "/assistant/magasin",
      "handler": "wr_assistant_magasin",
-     "source": "panel/src/assistant_magasin.php:1138",
+     "source": "panel/src/assistant_magasin.php:1143",
      "resume": "shop, question, ton, fil:[{q, r}], origine, conversation} → {reponse:{titre, resume, chiffres, points, priorites, conclusion, suites, visuels, sources}, question, luLe, modele, ton, agent:{id, nom, portrait, humeur, devine}}. `ton` : l'agent de l'équipe choisi"
     }
    ]
@@ -247,7 +247,7 @@
      ],
      "chemin": "/assistant/magasin/budget",
      "handler": "ep_assistant_budget",
-     "source": "panel/src/assistant_agents.php:506",
+     "source": "panel/src/assistant_agents.php:514",
      "resume": "→ {lu, …le budget, detail} ; {lu: false} quand Troop ne répond pas."
     }
    ]
@@ -373,7 +373,7 @@
      ],
      "chemin": "/assistant/magasin/equipe",
      "handler": "ep_assistant_equipe",
-     "source": "panel/src/assistant_agents.php:435",
+     "source": "panel/src/assistant_agents.php:443",
      "resume": "→ {magasin, troop, agents: [{id, nom, fonction, rapport, portee, humeur, phrase, portrait, aFaire, questions}], luLe}."
     }
    ]
@@ -459,7 +459,7 @@
      ],
      "chemin": "/assistant/magasin/questions",
      "handler": "ep_assistant_questions",
-     "source": "panel/src/assistant_magasin.php:1124",
+     "source": "panel/src/assistant_magasin.php:1129",
      "resume": "Les questions toutes prêtes, et si l'assistant est branché (sans clé, le dashboard ne montre pas le bouton)."
     }
    ]
@@ -480,7 +480,7 @@
      ],
      "chemin": "/assistant/magasin/rapport",
      "handler": "ep_assistant_rapport",
-     "source": "panel/src/assistant_rapports.php:529",
+     "source": "panel/src/assistant_rapports.php:593",
      "resume": ""
     }
    ]
@@ -1336,6 +1336,48 @@
    ]
   },
   {
+   "chemin": "/dashboard/boite/rappels-suivi",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:608"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boite…",
+     "handler": "route",
+     "source": "?",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boite/rappels-suivi/fil",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:608"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boite…",
+     "handler": "route",
+     "source": "?",
+     "resume": ""
+    }
+   ]
+  },
+  {
    "chemin": "/dashboard/boite/relier",
    "methodes": [
     "POST"
@@ -1951,7 +1993,7 @@
    "fichiers": [
     "clients.js:1802",
     "clients.js:1813",
-    "factures.js:767",
+    "factures.js:981",
     "livraison.js:635"
    ],
    "magasin": true,
@@ -2659,7 +2701,7 @@
     "POST"
    ],
    "fichiers": [
-    "factures.js:75"
+    "factures.js:81"
    ],
    "magasin": true,
    "routes": [
@@ -2680,7 +2722,7 @@
     "GET"
    ],
    "fichiers": [
-    "factures.js:157"
+    "factures.js:165"
    ],
    "magasin": true,
    "routes": [

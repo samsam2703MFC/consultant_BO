@@ -43,6 +43,10 @@ declare(strict_types=1);
  *   /exploitation/frais*, panel/src/frais.php) : frais_sim.php, données FICTIVES ; GET /banc/frais-raz les remet à zéro.
  *   Les appels d'offres (04/12/2026, Achats › Matières › Appels d'offres ; achRoute) : appels_sim.php, la table sans base,
  *   la boîte du magasin FICTIVE, aucun e-mail ne part ; GET /banc/appels-raz les remet à zéro.
+ *   La vraie boîte du magasin (09/12/2026, le Directeur financier de Troop dans Factures, src/rappels_agent.php) : avec
+ *   BANC_IMAP, BANC_SMTP (sur 127.0.0.1), BANC_USER, BANC_PASS et une base de TEST, boite_banc.php remplace la boîte
+ *   FICTIVE d'appels_sim.php par src/boite_mail.php (bmRoute) ; GET /api/cockpit/banc/rappels-horloge fait un passage de
+ *   l'horloge pour le magasin 3, …/banc/rappels-semer joue l'histoire des rappels (rappels-paiement-financier/semer_rappels.php). Rien ne sort de la machine (le SMTP local garde les e-mails ; les SMS : banc-rappels-sms.json).
  *     PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8098 panel/docs/maquettes/clients-panel/banc/banc.php   (depuis la racine du dépôt)
  *   puis http://127.0.0.1:8098/banc/ */
 define('RACINE', dirname(__DIR__, 5));
@@ -239,7 +243,8 @@ function pbGenerer(int $n = 8, string $p = ''): string { $c = ''; for ($i = 0; $
 // Une route que le banc ne connaît pas répond 404 (05/12/2026, audit complet, part 6, A7) : elle répondait 200 {id: 5}, et une
 // écriture « réussissait » au banc sans preuve. Le banc connaît l'API des offres (offres_sim.php) et les codes de bon.
 final class ErpApi { public static function disponible(): bool { return true; } public static function ecrire(string $m, string $p, ?array $b = null): array { $x = bancOffErp($m, $p, $b) ?? ($m === 'POST' && preg_match('#^/admin/voucher-campaigns/(\d+)/codes$#', $p, $mm) ? [201, ['id' => (int) $mm[1]]] : [404, ['description' => 'banc : route inconnue (' . $m . ' ' . $p . ')']]); return ['code' => $x[0], 'corps' => $x[1], 'erreur' => $x[0] >= 300 ? 'HTTP ' . $x[0] : null]; } public static function sondeGet(string $p): array { $x = bancOffErp('GET', $p, null); return $x !== null ? ['code' => $x[0], 'corps' => $x[1], 'erreur' => $x[0] >= 300 ? 'HTTP ' . $x[0] : null] : ['code' => 404, 'corps' => null, 'erreur' => 'banc']; } public static function brut(string $p): array { return ['code' => 200, 'corps' => bancCliPdf('Offre ' . $p), 'erreur' => null]; } public static ?string $lastError = null; public static function getParallele(array $c, int $n = 4): array { return array_map(static fn () => null, $c); } }
-function setting(string $k, mixed $d = null): mixed { return $d; }
+// Avec la vraie boîte (BANC_IMAP, boite_banc.php), les réglages sont ceux de la base de TEST (le secret des sessions de la boîte).
+function setting(string $k, mixed $d = null): mixed { if (getenv('BANC_IMAP') && getenv('COCKPIT_DB_NAME')) { $r = Db::row('SELECT value FROM ceo_app_setting WHERE `key` = ?', [$k]); return $r ? json_decode((string) $r['value'], true) : $d; } return $d; }
 // L'équipe du magasin, comme offres_sim.php la donne (05/12/2026, audit complet, part 6, B7 : sans elle, la conversion attend).
 if (!function_exists('invOperateurs')) { function invOperateurs(int $sid): array { return $sid === 3 ? ['57' => 'Sandra M.', '58' => 'Julie D.'] : []; } }
 function body(): array { static $b = null; if ($b === null) { $b = json_decode(file_get_contents('php://input') ?: '[]', true) ?: []; } return $b; }
@@ -558,6 +563,14 @@ require RACINE . '/panel/src/offres_client.php';   // Vendre › Offres au banc 
 if (!function_exists('nombreOuNull')) { function nombreOuNull(array $d, array $cles): ?float { foreach ($cles as $c) { if (isset($d[$c]) && is_numeric($d[$c])) { return (float) $d[$c]; } } return null; } }
 require RACINE . '/shared/src/pnl_ht.php';
 require RACINE . '/panel/src/frais.php';
+// La vraie boîte du magasin et le Directeur financier dans Factures (09/12/2026) : seulement avec BANC_IMAP (boite_banc.php).
+if (getenv('BANC_IMAP') && str_ends_with($chemin, '/banc/rappels-rapport')) {
+    // Le Directeur financier dans l'Assistant IA (09/12/2026) : son rapport et ses à-faire pour le magasin 3, sans la boîte.
+    require __DIR__ . '/boite_banc.php'; require_once RACINE . '/panel/src/assistant_rapports.php';
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['rapport' => agrRapport('directeur-financier', 3, true), 'aFaire' => rpAFaire(3)], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); return true;
+}
+if (getenv('BANC_IMAP')) { require __DIR__ . '/boite_banc.php'; if (str_ends_with($chemin, '/banc/rappels-horloge') || str_ends_with($chemin, '/banc/rappels-semer')) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(str_ends_with($chemin, 'semer') ? bancRappelsSemer() : bancRappelsHorloge(), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); return true; } }
 header('Content-Type: application/json; charset=utf-8');
 $path = preg_replace('#^.*/api/cockpit#', '', $chemin);
 parse_str($u['query'] ?? '', $_GET);
@@ -586,7 +599,7 @@ if ($path === '/fournisseurs/reclamation' && $_SERVER['REQUEST_METHOD'] === 'POS
 if (preg_match('#^/bureau-questionnaire/m/(\d{1,6})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublicMagasin($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
 if (preg_match('#^/bureau-questionnaire/([a-f0-9]{32})(/tva)?$#', $path, $mq)) { echo json_encode(bdvPublic($_SERVER['REQUEST_METHOD'], $mq[1], isset($mq[2]) ? 'tva' : ''), JSON_UNESCAPED_UNICODE); return true; }
 if ($path === '/assistant/magasin/transmettre' && $_SERVER['REQUEST_METHOD'] === 'POST') { echo json_encode(wr_assistant_transmettre(), JSON_UNESCAPED_UNICODE); return true; }
-try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path) ?? livRoute($_SERVER['REQUEST_METHOD'], $path) ?? achRoute($_SERVER['REQUEST_METHOD'], $path) ?? caiRoute($_SERVER['REQUEST_METHOD'], $path) ?? facRoute($_SERVER['REQUEST_METHOD'], $path) ?? pdtRoute($_SERVER['REQUEST_METHOD'], $path) ?? ptfRoute($_SERVER['REQUEST_METHOD'], $path) ?? prpRoute($_SERVER['REQUEST_METHOD'], $path) ?? pcoRoute($_SERVER['REQUEST_METHOD'], $path) ?? rptRoute($_SERVER['REQUEST_METHOD'], $path) ?? pstRoute($_SERVER['REQUEST_METHOD'], $path) ?? cnqRoute($_SERVER['REQUEST_METHOD'], $path) ?? btqRoute($_SERVER['REQUEST_METHOD'], $path) ?? cpgRoute($_SERVER['REQUEST_METHOD'], $path) ?? astRoute($_SERVER['REQUEST_METHOD'], $path) ?? redRoute($_SERVER['REQUEST_METHOD'], $path) ?? rglRoute($_SERVER['REQUEST_METHOD'], $path) ?? barRoute($_SERVER['REQUEST_METHOD'], $path) ?? eqpRoute($_SERVER['REQUEST_METHOD'], $path); }
+try { $r = pclRoute($_SERVER['REQUEST_METHOD'], $path) ?? tfbmRoute($_SERVER['REQUEST_METHOD'], $path) ?? bdvRoute($_SERVER['REQUEST_METHOD'], $path) ?? livRoute($_SERVER['REQUEST_METHOD'], $path) ?? achRoute($_SERVER['REQUEST_METHOD'], $path) ?? caiRoute($_SERVER['REQUEST_METHOD'], $path) ?? facRoute($_SERVER['REQUEST_METHOD'], $path) ?? pdtRoute($_SERVER['REQUEST_METHOD'], $path) ?? ptfRoute($_SERVER['REQUEST_METHOD'], $path) ?? prpRoute($_SERVER['REQUEST_METHOD'], $path) ?? pcoRoute($_SERVER['REQUEST_METHOD'], $path) ?? rptRoute($_SERVER['REQUEST_METHOD'], $path) ?? pstRoute($_SERVER['REQUEST_METHOD'], $path) ?? cnqRoute($_SERVER['REQUEST_METHOD'], $path) ?? btqRoute($_SERVER['REQUEST_METHOD'], $path) ?? cpgRoute($_SERVER['REQUEST_METHOD'], $path) ?? astRoute($_SERVER['REQUEST_METHOD'], $path) ?? redRoute($_SERVER['REQUEST_METHOD'], $path) ?? rglRoute($_SERVER['REQUEST_METHOD'], $path) ?? barRoute($_SERVER['REQUEST_METHOD'], $path) ?? eqpRoute($_SERVER['REQUEST_METHOD'], $path) ?? (function_exists('bmRoute') ? bmRoute($_SERVER['REQUEST_METHOD'], $path) : null); }
 catch (Throwable $e) { http_response_code(500); $r = ['error' => get_class($e) . ' : ' . $e->getMessage() . ' @' . $e->getLine()]; }
 echo json_encode($r ?? ['error' => 'route inconnue'], JSON_UNESCAPED_UNICODE);
 return true;

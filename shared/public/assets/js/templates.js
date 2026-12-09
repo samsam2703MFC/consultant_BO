@@ -2596,20 +2596,24 @@ function tplIaGuides(g, x){
   const { esc } = x;
   if (!g) { return ''; }
   if (g.chargement) { return '<div class="ia-gd"><div class="lb">Ce que la photo doit montrer</div><div class="v">Lecture…</div></div>'; }
-  const dis = g.busy ? 'disabled' : '';
-  const fichier = fn => `<input type="file" accept="image/jpeg,image/png,image/webp" ${x.C(fn)} hidden ${dis}>`;
+  if (g.indispo) {
+    return `<div class="ia-gd"><div class="lb">Ce que la photo doit montrer</div>
+      <div class="v">Guides illisibles pour le moment. <button type="button" class="ia-sec relire" ${x.A(g.relire)}>Relire</button></div></div>`;
+  }
+  // Rien n'est désactivé pendant un enregistrement : les écritures passent une à une (app.js, iaGdEcrire).
+  const fichier = fn => `<input type="file" accept="image/jpeg,image/png,image/webp" ${x.C(fn)} hidden>`;
   return `
       <div class="ia-gd">
         <div class="lb">Ce que la photo doit montrer <span>l’IA le reçoit avec chaque photo de cette tâche · vous le voyez dans le volet de notation</span></div>
         <div class="gr">${g.guides.map(gd => `
           <div class="g" data-gd="${esc(gd.id)}">
             ${gd.photo ? `<span class="ph"><a href="${esc(gd.photo)}" target="_blank" rel="noopener" title="Ouvrir en grand"><img src="${esc(gd.photo)}" alt="Photo guide" loading="lazy"></a>
-              <button type="button" class="x" title="Retirer ce guide" aria-label="Retirer ce guide" ${x.A(gd.retirer)} ${dis}>✕</button></span>`
+              <button type="button" class="x" title="Retirer ce guide" aria-label="Retirer ce guide" ${x.A(gd.retirer)}>✕</button></span>`
             : `<span class="ph vide"><label>${g.busy ? 'envoi…' : 'sans photo — <b>ajouter une photo</b>'}${fichier(gd.fichier)}</label>
-              <button type="button" class="x" title="Retirer ce guide" aria-label="Retirer ce guide" ${x.A(gd.retirer)} ${dis}>✕</button></span>`}
-            ${gd.textes.map((t, i) => `<div class="tx"><textarea rows="2" maxlength="1000" placeholder="Ce que la photo doit montrer…" aria-label="Texte ${i + 1} du guide" ${x.C(t.set)} ${dis}>${esc(t.texte)}</textarea>
-              <button type="button" class="x" title="Retirer ce texte" aria-label="Retirer le texte ${i + 1}" ${x.A(t.retirer)} ${dis}>✕</button></div>`).join('')}
-            <button type="button" class="plus" title="Ajouter un texte" aria-label="Ajouter un texte" ${x.A(gd.ajouterTexte)} ${dis}>+</button>
+              <button type="button" class="x" title="Retirer ce guide" aria-label="Retirer ce guide" ${x.A(gd.retirer)}>✕</button></span>`}
+            ${gd.textes.map((t, i) => `<div class="tx"><textarea rows="2" maxlength="1000" placeholder="Ce que la photo doit montrer…" aria-label="Texte ${i + 1} du guide" ${x.C(t.set)}>${esc(t.texte)}</textarea>
+              <button type="button" class="x" title="Retirer ce texte" aria-label="Retirer le texte ${i + 1}" ${x.A(t.retirer)}>✕</button></div>`).join('')}
+            <button type="button" class="plus" title="Ajouter un texte" aria-label="Ajouter un texte" ${x.A(gd.ajouterTexte)}>+</button>
           </div>`).join('')}
           <div class="g nouveau"><label class="ph" title="Ajouter une photo"><i>${g.busy ? 'envoi…' : '+'}</i>${fichier(g.nouveau)}</label></div>
         </div>
@@ -2646,7 +2650,7 @@ function tplIaAnalyse(a, x, card){
       ${an.desaccords.length ? `<div class="b"><div class="lb">Où l’IA et vous ne notez pas pareil — à lui apprendre</div><ul>${an.desaccords.map(d => `<li><b>${esc(d.sujet)}</b> — ${esc(d.a_retenir)}</li>`).join('')}</ul></div>` : ''}
       ${an.consigne ? `<div class="b cons"><div class="lb">Consigne proposée</div><div class="txt">${esc(an.consigne)}</div>
         ${an.dejaReprise ? '<div class="v">C’est la consigne actuelle du rayon.</div>' : an.reprendre ? `<button type="button" ${x.A(an.reprendre)} class="ia-sec">Reprendre comme consigne du rayon</button>`
-          : an.dejaTache ? '<div class="v">C’est déjà un texte de la tâche.</div>' : an.reprendreTache ? `<button type="button" ${x.A(an.reprendreTache)} class="ia-sec">Reprendre comme texte de la tâche</button>` : ''}</div>` : ''}
+          : an.dejaTache ? '<div class="v">C’est déjà un texte de la tâche.</div>' : an.repriseEnCours ? '<div class="v">Reprise…</div>' : an.reprendreTache ? `<button type="button" ${x.A(an.reprendreTache)} class="ia-sec">Reprendre comme texte de la tâche</button>` : ''}</div>` : ''}
       ${an.conseils.length ? `<div class="b"><div class="lb">À dire aux magasins</div><ul>${an.conseils.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
       ${an.exemples.length ? `<div class="b"><div class="lb">Photos à prendre en exemple</div><div class="exs">${an.exemples.map(ex => `
         <div class="ex">${ex.photo ? `<span class="ph"><img src="${esc(ex.photo)}" alt="" loading="lazy"></span>` : `<span class="ph vide">${ex.attente ? 'lecture…' : 'photo expirée'}</span>`}
