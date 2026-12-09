@@ -1,12 +1,13 @@
-name: Captures du déployé
+name: Marketing — captures du déployé
 
 # Pourquoi ce workflow existe : l'environnement de développement n'a pas de
 # route réseau vers le serveur, alors que le runner GitHub en a une — c'est lui
 # qui déploie. Il photographie donc l'application en ligne et pousse les images
-# sur la branche `captures`, où un simple `git fetch` les met à portée de qui
-# ne peut pas ouvrir le site.
+# sur la branche `captures-marketing`, où un simple `git fetch` les met à portée
+# de qui ne peut pas ouvrir le site. (Dans le dépôt marketing, avant le
+# 09/12/2026, la branche s'appelait `captures`.)
 #
-# Les captures ne vont pas sur `main` : ce sont des observations, pas du code.
+# Les captures ne vont pas sur la branche par défaut : ce sont des observations, pas du code.
 # Une branche à part garde l'historique du dépôt lisible, et son poids
 # n'encombre aucun clone qui ne la demande pas.
 
@@ -20,9 +21,9 @@ on:
   # Après un déploiement réussi : la capture montre alors ce qui vient d'être
   # publié, sans avoir à y penser.
   workflow_run:
-    workflows: ['CI']
+    workflows: ['Marketing — CI et livraison']
     types: [completed]
-    branches: [main]
+    branches: [claude/deploiement-application-serveur-lmz1bm]
 
 jobs:
   capture:
@@ -62,25 +63,25 @@ jobs:
           # Le script est copié à côté de node_modules : un import ESM résout
           # ses dépendances depuis le dossier du fichier, pas depuis le dossier
           # courant, et `NODE_PATH` ne s'applique qu'à `require`.
-          cp .github/scripts/capture-deploiement.mjs /tmp/playwright/
+          cp marketing/app/ci/capture-deploiement.mjs /tmp/playwright/
           node /tmp/playwright/capture-deploiement.mjs "$CIBLE" /tmp/captures
           ls -la /tmp/captures
 
-      - name: Publier sur la branche `captures`
+      - name: Publier sur la branche `captures-marketing`
         run: |
           set -euo pipefail
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
-          # La branche n'a aucun ancêtre commun avec `main` : elle ne porte que
+          # La branche n'a aucun ancêtre commun avec la branche par défaut : elle ne porte que
           # des images, et un historique orphelin évite de traîner tout le code
           # derrière chaque capture.
-          if git ls-remote --exit-code --heads origin captures > /dev/null 2>&1; then
-            git fetch origin captures:captures
-            git worktree add /tmp/branche captures
+          if git ls-remote --exit-code --heads origin captures-marketing > /dev/null 2>&1; then
+            git fetch origin captures-marketing:captures-marketing
+            git worktree add /tmp/branche captures-marketing
           else
             git worktree add --detach /tmp/branche
-            git -C /tmp/branche checkout --orphan captures
+            git -C /tmp/branche checkout --orphan captures-marketing
             git -C /tmp/branche rm -rf . > /dev/null 2>&1 || true
           fi
 
@@ -89,7 +90,7 @@ jobs:
           rm -f /tmp/branche/*.png /tmp/branche/journal.txt
           cp /tmp/captures/* /tmp/branche/
 
-          cp "$GITHUB_WORKSPACE/.github/captures-README.md" /tmp/branche/README.md
+          cp "$GITHUB_WORKSPACE/marketing/app/ci/captures-README.md" /tmp/branche/README.md
 
           cd /tmp/branche
           git add -A
@@ -100,4 +101,4 @@ jobs:
           fi
 
           git commit -m "Captures de ${GITHUB_SHA:0:7} — $(date -u '+%Y-%m-%d %H:%M UTC')"
-          git push origin captures
+          git push origin captures-marketing

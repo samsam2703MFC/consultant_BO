@@ -7,7 +7,7 @@
 # tourne en production (configuration du déploiement, erp_cles, compte TFBuddy) et fait la même
 # lecture que le catalogue du webshop, en FR et en NL, plus les alias NL des produits. Il n'écrit
 # rien (ni base, ni cache, ni ERP). Le résultat part dans le résumé du job et en annotation.
-name: Diagnostic des descriptions produits
+name: Marketing — diagnostic des descriptions produits
 
 on:
   workflow_dispatch:
@@ -21,15 +21,21 @@ on:
         required: false
         default: '5'
 
+# L'application Marketing vit dans marketing/app/ (09/12/2026) : chaque commande en part.
+defaults:
+  run:
+    working-directory: marketing/app
+
 jobs:
   diag:
     name: Lire les descriptions dans TFBuddy
     runs-on: ubuntu-latest
 
     env:
-      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST }}
-      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER }}
-      SSH_PASSWORD: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD }}
+      # À défaut des secrets du Marketing : le serveur et le compte du cockpit (dépôt commun depuis le 09/12/2026).
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PASSWORD: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
       SSH_KEY: ${{ secrets.SSH_KEY || secrets.DEPLOY_SSH_KEY }}
       SSH_PORT: ${{ vars.SSH_PORT || '22' }}
       DEPLOY_DIR: ${{ vars.DEPLOY_DIR || vars.DEPLOY_PATH || '/var/www/html/marketing' }}
@@ -39,7 +45,7 @@ jobs:
 
       - name: Préparer l'accès SSH
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
         run: |
           install -m 700 -d ~/.ssh
           sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
@@ -65,7 +71,7 @@ jobs:
 
       - name: Lire les descriptions (lecture seule)
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
           BOUTIQUE: ${{ inputs.boutique }}
           EXEMPLES: ${{ inputs.exemples }}
         run: |

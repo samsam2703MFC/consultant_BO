@@ -10,7 +10,7 @@
 #     méthode HTTP autre que GET. L'ERP n'est pas à nous.
 #   — le résultat part en annotation. Les journaux de job ne sont pas lisibles
 #     depuis l'environnement de développement, les annotations le sont.
-name: Sonde ERP
+name: Marketing — sonde ERP
 
 on:
   workflow_dispatch:
@@ -24,15 +24,21 @@ on:
         required: false
         default: '/api/v1/recipes/{id}'
 
+# L'application Marketing vit dans marketing/app/ (09/12/2026) : chaque commande en part.
+defaults:
+  run:
+    working-directory: marketing/app
+
 jobs:
   sonde:
     name: Interroger l'ERP
     runs-on: ubuntu-latest
 
     env:
-      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST }}
-      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER }}
-      SSH_PASSWORD: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD }}
+      # À défaut des secrets du Marketing : le serveur et le compte du cockpit (dépôt commun depuis le 09/12/2026).
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PASSWORD: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
       SSH_KEY: ${{ secrets.SSH_KEY || secrets.DEPLOY_SSH_KEY }}
       SSH_PORT: ${{ vars.SSH_PORT || '22' }}
       CONFIG_DIR: ${{ vars.CONFIG_DIR || '/var/www/private/marketing' }}
@@ -40,7 +46,7 @@ jobs:
     steps:
       - name: Préparer l'accès SSH
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
         run: |
           install -m 700 -d ~/.ssh
           sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
@@ -66,7 +72,7 @@ jobs:
 
       - name: Chercher le produit et interroger la route
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
           RECHERCHE: ${{ inputs.recherche }}
           ROUTE: ${{ inputs.route }}
         run: |

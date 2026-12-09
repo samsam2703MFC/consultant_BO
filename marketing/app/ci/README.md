@@ -1,8 +1,21 @@
-# CI et déploiement
+# CI et déploiement de l'application Marketing
+
+Depuis le 09/12/2026, l'application vit dans `consultant_BO`, sous `marketing/app/` (elle avait son dépôt,
+`samsam2703MFC/marketing`). Ses workflows sont à la racine du dépôt, préfixés `marketing-` :
+
+| Fichier (`.github/workflows/`) | Avant, dans le dépôt marketing | Rôle |
+|---|---|---|
+| `marketing-ci.yml` | `ci.yml` | tests, puis livraison de l'application et de l'API Social |
+| `marketing-signage.yml` | `deploy-signage.yml` | livraison de la régie d'affichage |
+| `marketing-captures.yml` | `captures.yml` | captures de l'application en ligne (branche `captures-marketing`) |
+| `marketing-diag-descriptions.yml` | `diag-descriptions.yml` | diagnostic en lecture seule |
+| `marketing-sonde-erp.yml` | `sonde-erp.yml` | sonde ERP en lecture seule |
+
+Chaque commande part de `marketing/app/`. La cible, les adresses publiques et les fichiers du serveur n'ont pas changé.
 
 ## Job `test`
 
-Tourne sur chaque push et chaque pull request, sans aucun secret :
+Tourne sur chaque pull request qui touche `marketing/app/` (hors `signage/`), sans aucun secret :
 
 1. rejoue migrations et seeds sur un **MySQL 8** de service — c'est la validation sur le moteur cible, l'environnement de développement n'ayant permis qu'un MariaDB 10.11 ;
 2. relance le runner une seconde fois pour vérifier qu'un redéploiement sur base déjà migrée ne casse rien ;
@@ -11,13 +24,21 @@ Tourne sur chaque push et chaque pull request, sans aucun secret :
 
 ## Job `deploy`
 
-Ne part que sur un push vers `main` (ou un `Run workflow` manuel), après le job `test`.
+Suit la règle de mise en ligne du dépôt (`shared/CLAUDE.md`) : le travail entre dans la branche par défaut par une
+pull request fusionnée, **avec une ligne ajoutée à `marketing/app/deploy.trigger`** (date, objet), puis la branche de
+déploiement (`claude/deploiement-application-serveur-lmz1bm`) avance en avance rapide jusqu'à ce commit. C'est le
+changement de `marketing/app/deploy.trigger` sur cette branche qui lance la livraison (ou un `Run workflow` manuel
+lancé sur elle), après le job `test`. La régie a son déclencheur à elle : `marketing/app/signage/deploy.trigger`.
+Un saut de la branche de déploiement qui ne touche aucun des deux ne livre rien du Marketing.
 
 Ordre voulu : API et migrations d'abord, front en dernier. Si une migration échoue, les utilisateurs restent sur la version précédente au lieu de tomber sur une interface dont le schéma manque.
 
 ### Secrets à configurer
 
-Dans **Settings → Secrets and variables → Actions**. Ce sont les **mêmes noms que `back_office_ws_franchisor`**, qui se déploie déjà sur ce serveur : un dépôt de plus ne doit pas inventer sa propre convention.
+Dans **Settings → Secrets and variables → Actions** de `consultant_BO`. Ce sont les **mêmes noms que `back_office_ws_franchisor`**, qui se déploie déjà sur ce serveur : un dépôt de plus ne doit pas inventer sa propre convention.
+
+À défaut de ces secrets, la livraison prend le serveur et le compte du cockpit (`185.180.206.46`, `root`, secret
+`DEPLOY_SSH_PASSWORD` déjà présent dans `consultant_BO`) : les recopier n'est nécessaire que s'ils diffèrent.
 
 | Secret | Rôle |
 |---|---|
@@ -28,7 +49,10 @@ Dans **Settings → Secrets and variables → Actions**. Ce sont les **mêmes no
 
 `SSH_KEY` et `SSH_PASSWORD` sont exclusifs : si les deux existent, la clé est utilisée. Le commentaire de `deploy.yml` dans `back_office_ws_franchisor` recommande lui-même la clé plutôt que le mot de passe root — c'est le chemin d'amélioration, sans rien casser en attendant.
 
-**Sans `SSH_HOST` ni `SSH_USER`, le déploiement est sauté et le run reste vert.** Un dépôt pas encore branché ne doit pas afficher un échec permanent, qui finit par être ignoré. Le résumé du run indique alors ce qui manque.
+Les secrets et variables du dépôt marketing ne suivent pas le code : ceux qui y étaient posés (liste des noms dans
+`docs/PORTAILS.md`, « À faire hors du code ») sont à recopier ici. Un secret absent ne retire rien du serveur — la
+valeur déjà en place y est gardée — à une exception près : sans la variable `MAR_DEV_AUTH=1`, l'identité de
+développement est retirée du `.env` à chaque livraison (c'est voulu).
 
 ### Variables (pas des secrets)
 

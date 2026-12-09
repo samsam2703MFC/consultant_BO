@@ -1,9 +1,13 @@
-# Déploiement automatique du CMS signage (marketing/signage/) sur le serveur, puis tests live.
+# Déploiement automatique du CMS signage (marketing/app/signage/) sur le serveur, puis tests live.
 #
-# Le signage est entré dans le dépôt marketing le 20/11/2026 (il avait son propre dépôt, samsam2703MFC/signage) :
-# ce workflow ne se déclenche que pour signage/** ; cible, service et adresses publiques inchangés.
+# Le signage est entré dans le dépôt marketing le 20/11/2026 (il avait son propre dépôt, samsam2703MFC/signage), et
+# avec lui dans ce dépôt le 09/12/2026 (marketing/app/signage/, ce fichier s'appelait deploy-signage.yml) : cible,
+# service et adresses publiques inchangés. Il suit la règle de livraison du dépôt (shared/CLAUDE.md) : il part de la
+# branche de déploiement, quand marketing/app/signage/deploy.trigger y change (une ligne ajoutée), ou par
+# « Run workflow » lancé sur cette branche.
 # Accès SSH : les secrets SERVER_* du signage s'ils sont posés ici, sinon ceux du Marketing (SSH_* / DEPLOY_*),
-# par clé ou par mot de passe. Le compte doit être root (vérifié avant toute copie).
+# par clé ou par mot de passe, sinon le serveur et le compte du cockpit (DEPLOY_SSH_PASSWORD). Le compte doit être
+# root (vérifié avant toute copie).
 # Un secret SIG_* / TFBUDDY_* / ANTHROPIC_* / OVH_S3_* absent ici ne retire plus rien : la valeur déjà sur le
 # serveur (/etc/signage/signage.env) est gardée.
 #
@@ -39,8 +43,8 @@ name: Déploiement signage
 
 on:
   push:
-    branches: [main]
-    paths: ['signage/**', '.github/workflows/deploy-signage.yml']
+    branches: [claude/deploiement-application-serveur-lmz1bm]
+    paths: ['marketing/app/signage/deploy.trigger']
   workflow_dispatch:
     inputs:
       mutate:
@@ -61,10 +65,10 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: signage
+        working-directory: marketing/app/signage
     env:
-      SRV_HOST: ${{ secrets.SERVER_HOST || secrets.SSH_HOST || secrets.DEPLOY_HOST }}
-      SRV_USER: ${{ secrets.SERVER_USER || secrets.SSH_USER || secrets.DEPLOY_USER }}
+      SRV_HOST: ${{ secrets.SERVER_HOST || secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SRV_USER: ${{ secrets.SERVER_USER || secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
       SRV_KEY: ${{ secrets.SERVER_SSH_KEY || secrets.SSH_KEY || secrets.DEPLOY_SSH_KEY }}
       SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
     steps:
@@ -711,9 +715,9 @@ jobs:
           SIG_ADMIN_PASSWORD: ${{ secrets.SIG_ADMIN_PASSWORD }}
         run: |
           if [ -z "$SIG_ADMIN_PASSWORD" ]; then
-            # Secret pas (encore) recopié dans le dépôt marketing : le compte admin garde son mot de passe du serveur,
+            # Secret pas (encore) recopié dans ce dépôt : le compte admin garde son mot de passe du serveur,
             # que ce runner ne connaît pas. Contrôles publics seulement, dits.
-            echo "::warning::secret SIG_ADMIN_PASSWORD absent du dépôt marketing : tests live réduits aux contrôles publics"
+            echo "::warning::secret SIG_ADMIN_PASSWORD absent du dépôt : tests live réduits aux contrôles publics"
             curl -fsS "$PUBLIC_URL/api/v1/health" | tee /tmp/sante.json; echo
             grep -q '"tablePrefix":"mar_sig_"' /tmp/sante.json || { echo "::error::la régie n'annonce pas le préfixe mar_sig_"; exit 1; }
             curl -fsS -o /dev/null -w 'film : HTTP %{http_code}\n' "$PUBLIC_URL/film"

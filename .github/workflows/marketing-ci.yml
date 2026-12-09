@@ -1,9 +1,23 @@
-name: CI
+# L'application Marketing (marketing/app/) : ses tests, puis sa livraison.
+#
+# Elle est entrée dans ce dépôt le 09/12/2026 (elle avait le sien, samsam2703MFC/marketing, où ce fichier s'appelait
+# ci.yml). Ce qui a changé avec le dépôt, et rien d'autre :
+#   - chaque commande part de marketing/app/ (defaults.run.working-directory) ;
+#   - les tests tournent sur une pull request qui touche marketing/app/ ;
+#   - la livraison suit la règle du dépôt (shared/CLAUDE.md) : elle part de la branche de déploiement, quand
+#     marketing/app/deploy.trigger y change (une ligne ajoutée, comme shared/deploy.trigger pour le cockpit), ou par
+#     « Run workflow » lancé sur cette branche ;
+#   - l'accès SSH : les secrets du Marketing (SSH_* / DEPLOY_*) s'ils sont recopiés ici, sinon ceux du cockpit
+#     (même serveur : DEPLOY_SSH_PASSWORD, compte root).
+# Cible, adresses publiques, base et fichiers du serveur : inchangés (/var/www/html/marketing, /var/www/private/marketing).
+name: Marketing — CI et livraison
 
 on:
   push:
-    branches: [main]
+    branches: [claude/deploiement-application-serveur-lmz1bm]
+    paths: ['marketing/app/deploy.trigger']
   pull_request:
+    paths: ['marketing/app/**', '!marketing/app/signage/**', '.github/workflows/marketing-ci.yml']
   # Permet de relancer après avoir renseigné les secrets, sans commit vide.
   workflow_dispatch:
     inputs:
@@ -16,6 +30,11 @@ on:
         type: boolean
         default: false
 
+# Une livraison à la fois ; les tests d'une pull request ne retiennent pas la file.
+concurrency:
+  group: marketing-ci-${{ github.event_name == 'pull_request' && github.ref || 'livraison' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Le service MySQL 8 fait ici ce que l'environnement de développement ne
   # permettait pas : rejouer le schéma sur le moteur réellement visé, et non sur
@@ -23,6 +42,9 @@ jobs:
   test:
     name: Schéma, API, front
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: marketing/app
 
     services:
       mysql:
@@ -51,6 +73,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+          cache-dependency-path: marketing/app/package-lock.json
 
       - name: Appliquer les migrations et les seeds
         env:
@@ -141,6 +164,12 @@ jobs:
       - name: Lint PHP
         run: find api -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
 
+      # La règle des clés du dépôt (09/12/2026) : erp_cles n'est lue et écrite que par les accesseurs —
+      # api/src/Support/Keys.php ici, api/social/src/cles.php pour l'API Social, shared/src/erp_cles.php pour le
+      # cockpit. Une requête ailleurs échoue ici, avant d'arriver en ligne.
+      - name: Clés — erp_cles par les accesseurs seulement
+        run: php ../../shared/bin/tests_cles_acces.php
+
       - name: Tests de l'API
         env:
           MAR_DB_HOST: 127.0.0.1
@@ -196,7 +225,7 @@ jobs:
         with:
           name: dist
           path: |
-            dist-reseau/
+            marketing/app/dist-reseau/
           # Sans cela, `.htaccess` est écarté : la v4 exclut les fichiers cachés
           # par défaut. Or c'est lui qui porte la réécriture vers le contrôleur
           # frontal — sans lui, toute l'API répond 404 alors que les fichiers
@@ -207,8 +236,11 @@ jobs:
   deploy:
     name: Déploiement
     needs: test
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/claude/deploiement-application-serveur-lmz1bm' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: marketing/app
 
     # Conventions reprises de back_office_ws_franchisor, qui se déploie déjà sur
     # ce serveur : mêmes noms de secrets, même méthode. Un dépôt de plus ne doit
@@ -217,9 +249,11 @@ jobs:
     # back_office_ws_franchisor (SSH_*) et celle que ce dépôt utilisait avant
     # d'être aligné (DEPLOY_*). Le déploiement ne doit pas échouer sur un nom.
     env:
-      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST }}
-      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER }}
-      SSH_PASSWORD: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD }}
+      # Dans ce dépôt (09/12/2026) : à défaut des secrets du Marketing, le serveur et le compte du cockpit
+      # (.github/workflows/deploy.yml : 185.180.206.46, root, secret DEPLOY_SSH_PASSWORD).
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PASSWORD: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
       SSH_KEY: ${{ secrets.SSH_KEY || secrets.DEPLOY_SSH_KEY }}
       SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS || secrets.DEPLOY_KNOWN_HOSTS }}
       SSH_PORT: ${{ vars.SSH_PORT || '22' }}
@@ -240,7 +274,7 @@ jobs:
           # le dossier lui-même (avec deux dossiers, il gardait leurs noms). On le
           # redépose donc explicitement dans `dist-reseau`, où les étapes suivantes
           # le cherchent.
-          path: dist-reseau
+          path: marketing/app/dist-reseau
 
       - name: Vérifier les builds récupérés
         run: |
@@ -301,7 +335,7 @@ jobs:
       - name: Préparer l'accès SSH
         if: steps.check.outputs.configured == 'true'
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
         run: |
           install -m 700 -d ~/.ssh
 
@@ -371,7 +405,7 @@ jobs:
       - name: Préparer le répertoire distant
         if: steps.check.outputs.configured == 'true'
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
         run: |
           # Chaque contrôle laisse une trace : la version précédente enchaînait
           # mkdir et la détection de rsync avec &&, et un échec sortait
@@ -442,7 +476,7 @@ jobs:
       - name: Publier l'API et les migrations
         if: steps.check.outputs.configured == 'true'
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
         run: |
           RSYNC="rsync -rltDz --omit-dir-times"
           if [ -n "$SSH_KEY" ]; then PRE=""; else PRE="sshpass -e"; fi
@@ -471,7 +505,7 @@ jobs:
       - name: Écrire la configuration base sur le serveur
         if: steps.check.outputs.configured == 'true' && env.MAR_DB_NAME != ''
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
           MAR_DB_HOST: ${{ secrets.MAR_DB_HOST }}
           MAR_DB_PORT: ${{ secrets.MAR_DB_PORT }}
           MAR_DB_NAME: ${{ secrets.MAR_DB_NAME }}
@@ -564,7 +598,7 @@ jobs:
       - name: Connexion et accès de service
         if: steps.check.outputs.configured == 'true'
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
           MAR_ERP_AUTH_BASE: ${{ vars.MAR_ERP_AUTH_BASE || 'https://atelierby.tfbuddy.com' }}
           # L'identité de développement fait entrer tout visiteur en BRAND_ADMIN : elle
           # est retirée du .env à chaque déploiement. Recours en cas de besoin : la
@@ -622,7 +656,7 @@ jobs:
       - name: Appliquer les migrations
         if: steps.check.outputs.configured == 'true'
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
           BASELINE: ${{ github.event_name == 'workflow_dispatch' && inputs.baseline && '--baseline' || '' }}
         run: |
           # Sortie capturée : sans cela l'étape ne laissait qu'un code de retour,
@@ -684,7 +718,7 @@ jobs:
       - name: Reprendre les données ERP
         if: steps.check.outputs.configured == 'true'
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
           # Nom de l'enseigne, utilisé seulement si l'ERP ne porte ni table de
           # marques ni colonne d'enseigne lisible. Une marque est un fait
           # commercial : elle se déclare, elle ne se devine pas.
@@ -854,7 +888,7 @@ jobs:
       - name: Publier le front
         if: steps.check.outputs.configured == 'true'
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
         run: |
           if [ -n "$SSH_KEY" ]; then PRE=""; else PRE="sshpass -e"; fi
           $PRE rsync -rltDz --omit-dir-times -e "ssh $SSH_OPTS" dist-reseau/ "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/"
@@ -868,7 +902,7 @@ jobs:
       - name: Retirer la version franchisée
         if: steps.check.outputs.configured == 'true'
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
         run: |
           case "$DEPLOY_DIR_FRANCHISE" in
             /var/www/html/*/marketingc|/var/www/html/marketingc) ;;
@@ -895,7 +929,7 @@ jobs:
       - name: Vérifier la page servie
         if: steps.check.outputs.configured == 'true'
         env:
-          SSHPASS: ${{ secrets.SSH_PASSWORD }}
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
         run: |
           # Une étape qui se contente d'afficher des codes passe au vert quoi
           # qu'il arrive : elle donne l'illusion d'un contrôle. Chaque code est
@@ -961,7 +995,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: api/social
+        working-directory: marketing/app/api/social
     timeout-minutes: 10
     services:
       mysql:
@@ -976,7 +1010,7 @@ jobs:
       - name: Syntaxe PHP
         run: |
           fail=0
-          for f in $(find src public bin config -name '*.php'); do php -l "$f" >/dev/null || { echo "::error file=api/social/$f::syntaxe PHP"; fail=1; }; done
+          for f in $(find src public bin config -name '*.php'); do php -l "$f" >/dev/null || { echo "::error file=marketing/app/api/social/$f::syntaxe PHP"; fail=1; }; done
           bash -n bin/deploy.sh || fail=1
           exit $fail
       # Le visuel des modèles de « Créer un post », dessiné par le serveur (src/visuel.php) : rsvg-convert le rend en image.
@@ -998,13 +1032,13 @@ jobs:
       cancel-in-progress: false
     defaults:
       run:
-        working-directory: api/social
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        working-directory: marketing/app/api/social
+    if: github.ref == 'refs/heads/claude/deploiement-application-serveur-lmz1bm' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST }}
-      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER }}
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
       SSH_KEY: ${{ secrets.SSH_KEY || secrets.DEPLOY_SSH_KEY }}
       SSH_PORT: ${{ vars.SSH_PORT || '22' }}
       SRC_DIR: /opt/social_src

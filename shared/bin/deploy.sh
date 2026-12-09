@@ -190,12 +190,14 @@ if [[ -f "$TARGET_DIR/config/config.php" && ! -L "$TARGET_DIR/config/config.php"
   log "config.php repris de l'ancienne disposition vers shared/config/config.php."
 fi
 # /public (le site assemblé et ses fichiers déposés) et /var (dossier privé local) ne viennent pas du dépôt : exclus,
-# donc jamais effacés par --delete. La copie de l'ERP (pilotage-reseau/apps/production) a sa propre livraison.
+# donc jamais effacés par --delete. La copie de l'ERP (pilotage-reseau/apps/production) a sa propre livraison, et
+# l'application Marketing aussi (marketing/app, entrée dans le dépôt le 09/12/2026 : .github/workflows/marketing-ci.yml).
 rsync -a --delete \
   --exclude '.git' --exclude 'shared/config/config.php' --exclude '/config/config.php' \
   --exclude 'node_modules' --exclude '.deployenv' \
   --exclude '/public' --exclude '/var' \
   --exclude 'pilotage-reseau/apps/production' \
+  --exclude '/marketing/app' \
   "$REPO_SRC/" "$TARGET_DIR/"
 mkdir -p "$TARGET_DIR/config"
 ln -sfn ../shared/config/config.php "$TARGET_DIR/config/config.php"
