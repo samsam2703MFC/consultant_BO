@@ -172,3 +172,21 @@ function wr_ia_guide_retirer(int $id): array
     iaGuideJournal($g['sujet'], 'Guide retiré');
     return ep_ia_guides() + ['ok' => true];
 }
+
+/**
+ * Ce que l'IA reçoit des guides d'un sujet (ep_ia_note) : `textes`, tous les textes de tous les guides, sous un titre
+ * ('' s'il n'y en a pas) ; `refs`, les IA_GUIDES_ENVOYES premiers guides qui ont une photo, chacune annoncée avec ses
+ * textes (la forme des références locales d'Anthropic::noterPhoto).
+ */
+function iaGuidesRegles(string $sujet): array
+{
+    $tous = []; $refs = []; $n = 0;
+    foreach (iaGuidesPour($sujet) as $g) {
+        foreach ($g['textes'] as $t) { $tous[] = $t; }
+        if ($g['photo'] === null || count($refs) >= IA_GUIDES_ENVOYES) { continue; }
+        $n++;
+        $refs[] = ['chemin' => __DIR__ . '/../../public/' . $g['photo'],
+            'lib' => 'Photo GUIDE ' . $n . ' du consultant' . ($g['textes'] !== [] ? ' — elle montre : ' . implode(' ; ', $g['textes']) : ' (ce que la photo doit montrer)') . ' :'];
+    }
+    return ['textes' => $tous !== [] ? "Ce que la photo doit montrer (consultant) :\n- " . implode("\n- ", $tous) : '', 'refs' => $refs];
+}

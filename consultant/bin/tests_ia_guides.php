@@ -115,6 +115,29 @@ $s = 'tache:Photo d’« accueil » été';
 $creer(['sujet' => $s, 'textes' => ['x']]);
 verifie('un nom avec accents et guillemets se relit', count(iaGuidesPour($s)) === 1 && isset(((array) ep_ia_guides()['guides'])[$s]));
 
+echo "Ce que reçoit l'IA\n";
+verifie('sans guide : rien', iaGuidesRegles('tache:Rien') === ['textes' => '', 'refs' => []]);
+for ($i = 1; $i <= 8; $i++) { $creer(['sujet' => 'tache:Huit', 'data' => IMG, 'textes' => ['vu ' . $i, 'et ' . $i]]); }
+$creer(['sujet' => 'tache:Huit', 'textes' => ['sans photo']]);
+$R = iaGuidesRegles('tache:Huit');
+verifie('six photos au plus', count($R['refs']) === 6, (string) count($R['refs']));
+verifie('chaque photo annoncée avec ses textes', str_contains($R['refs'][0]['lib'], 'GUIDE 1') && str_contains($R['refs'][0]['lib'], 'vu 1 ; et 1')
+    && str_ends_with($R['refs'][0]['chemin'], (string) iaGuidesPour('tache:Huit')[0]['photo']), json_encode($R['refs'][0], JSON_UNESCAPED_UNICODE));
+verifie('tous les textes, dans l’ordre, celui du guide sans photo compris', str_starts_with($R['textes'], 'Ce que la photo doit montrer (consultant) :')
+    && str_contains($R['textes'], "- vu 1\n- et 1\n- vu 2") && str_contains($R['textes'], '- vu 8') && str_ends_with($R['textes'], '- sans photo'), $R['textes']);
+$creer(['sujet' => 'tache:Textes', 'textes' => ['seul']]);
+verifie('un guide sans photo : ses textes, aucune image', iaGuidesRegles('tache:Textes')['refs'] === [] && str_contains(iaGuidesRegles('tache:Textes')['textes'], '- seul'));
+
+echo "Sujets\n";
+verifie('le comptoir de l’après-midi a la clé de son rayon',
+    iaTypeTache('Photo du comptoir après-midi - Pâtisseries')['cle'] === iaTypeTache('Photo du comptoir - Pâtisseries')['cle']);
+$GLOBALS['REGLAGES']['iaTachesConnues'] = ['le' => time(), 'v' => [12 => ['nom' => 'Photo des bons', 'photo' => true],
+    13 => ['nom' => 'Nettoyage', 'photo' => false], 14 => ['nom' => 'Photo du comptoir - Tartes', 'photo' => true]]];
+$cles = array_column(ep_ia_analyses()['sujets'], 'n', 'cle');
+verifie('une tâche à photo pas encore évaluée : proposée, 0 photo', array_key_exists('tache:Photo des bons', $cles) && $cles['tache:Photo des bons'] === 0, json_encode($cles, JSON_UNESCAPED_UNICODE));
+verifie('une tâche sans photo : absente', !array_key_exists('tache:Nettoyage', $cles));
+verifie('une photo de comptoir : par son rayon seul', !array_key_exists('tache:Photo du comptoir - Tartes', $cles) && array_key_exists('tartes', $cles));
+
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";
 exit($ko > 0 ? 1 : 0);
