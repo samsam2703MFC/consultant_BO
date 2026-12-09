@@ -1,0 +1,110 @@
+{
+ "source": "API TF Buddy, GET en lecture seule le 04/12/2026 : /shops/4/products/available?lang_code=fr|nl&webshop_active=1&alias_type=webshop&include=webshop,portions,availability_periods,webshop_availability et /product-availability-periods",
+ "boutique": {
+  "id": 4,
+  "nom": "Halle",
+  "langue": "nl",
+  "webshop": "webshop.atelierby.be/?shop=4"
+ },
+ "periodes": {
+  "8": {
+   "nom": "Noël & Nouvel An",
+   "du": "18/10",
+   "au": "15/01"
+  },
+  "9": {
+   "nom": "Saint-Nicolas",
+   "du": "18/10",
+   "au": "10/12"
+  },
+  "10": {
+   "nom": "Épiphanie",
+   "du": "01/11",
+   "au": "15/01"
+  }
+ },
+ "produits": [
+  {
+   "id": 4100007,
+   "fr": "Bûche Chocolat - 4/6 personnes",
+   "nl": "Kerststronk Chocolade - 4/6 personen",
+   "prix": 19.9,
+   "categorie": "Bûches",
+   "periodes": [
+    8
+   ],
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/4100007/fd0cb3b31a2b4b9de2ac0224d1cadbb8.webp"
+  },
+  {
+   "id": 4100011,
+   "fr": "Bûche Cheesecake & Fruits des Bois - Passion - 4/6 personnes",
+   "nl": "Kerststronk Cheesecake & Frambozen - 4/6 personen",
+   "prix": 19.9,
+   "categorie": "Bûches",
+   "periodes": [
+    8
+   ],
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/4100011/3553aabb43f567e7e2aa1817e26cf85a.webp"
+  },
+  {
+   "id": 6700147,
+   "fr": "Bûche Praliné & Noisettes – 4/6 personnes",
+   "nl": "Kerststronk praliné & hazelnoot – 4/6 personen",
+   "prix": null,
+   "categorie": "Bûches",
+   "periodes": [
+    8
+   ],
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/6700147/39f74ccd43d268621780784903684b9c.webp"
+  },
+  {
+   "id": 4100013,
+   "fr": "Galette Frangipane",
+   "nl": "Frangipane Galette",
+   "prix": 20.5,
+   "categorie": "Galettes",
+   "periodes": [
+    10
+   ],
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/4100013/a0640e742609c06256f937d629f11559.webp"
+  },
+  {
+   "id": 4100017,
+   "fr": "Saint Nicolas - Lait",
+   "nl": "Sinterklaas - Chocolade",
+   "prix": 7.9,
+   "categorie": "Chocolaterie",
+   "periodes": [
+    9
+   ],
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/4100017/8a21454b7c6923e6e34d1214776435bf.webp"
+  },
+  {
+   "id": 6700077,
+   "fr": "Saint Nicolas - Blanc",
+   "nl": "Sinterklaas - Marsepein (8 stuks)",
+   "prix": 7.9,
+   "categorie": "Chocolaterie",
+   "periodes": [
+    9
+   ],
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/6700077/0c67e82a55a21261eb72f980cdd13768.webp"
+  },
+  {
+   "id": 4100019,
+   "fr": "Saint Nicolas - Noir",
+   "nl": "Sinterklaas - Marsepein",
+   "prix": 7.9,
+   "categorie": "Chocolaterie",
+   "periodes": [
+    9
+   ],
+   "photo": "https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/4100019/22e15e7d857681307d4b067dbe25bd05.webp"
+  }
+ ],
+ "taches": {
+  "source": "checklist du panel « 1.2.03 · Période de Fêtes » (#65), créée le 04/12/2026 à la demande de Sam",
+  "degustations": "bûches et galettes, samedi et dimanche à 11:00",
+  "fin": "31/01/2027"
+ }
+}

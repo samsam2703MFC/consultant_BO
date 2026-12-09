@@ -1,0 +1,80 @@
+/* Maquette « Le community manager de Troop dans Créer un post » (04/12/2026). Look de l'espace boutique (publier.css). */
+@font-face{font-family:'Gotham';src:url('../../../public/fonts/Gotham_Book.otf');font-weight:400}
+@font-face{font-family:'Gotham';src:url('../../../public/fonts/Gotham_Medium.otf');font-weight:700}
+@font-face{font-family:'Vank';src:url('../../../public/fonts/GC_Vank.ttf')}
+:root{--ink:#1c1a17;--muted:#6e675e;--muted-2:#5c5852;--faint:#9a938a;--line:#e6e0d8;--paper:#faf7f2;--chip:#EDE7DE;--accent:#8D1D2C;--green:#3f7a52;--or:#B0792A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:400 13px 'Gotham',system-ui,sans-serif;color:var(--ink)}
+b,strong{font-weight:700}
+.app{width:1440px;padding:18px 24px 28px;display:grid;gap:14px}
+.k{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+h1{margin:2px 0 0;font-size:21px;font-weight:700}
+.top{display:flex;align-items:flex-end;gap:10px}.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;font-size:12.5px;color:var(--ink);white-space:nowrap}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.lien{border:0;background:none;color:var(--muted-2);padding:7px 4px;text-decoration:underline;text-underline-offset:3px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px}
+.quota{padding:12px 16px;display:grid;gap:10px}
+.quota .l1{display:flex;gap:14px;align-items:center}.quota .n{font-size:22px;font-weight:700}
+.quota .s{font-size:11.5px;color:var(--muted)}
+.quota .l2{border-top:1px solid #F0EBE4;padding-top:10px;display:flex;gap:10px;align-items:center;font-size:12px}
+.pt{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:11.5px}.pt i{width:6px;height:6px;border-radius:50%;background:var(--or)}
+.onglets{display:flex;gap:22px;padding:2px 6px;border-bottom:1px solid var(--line)}
+.onglets span{padding:8px 0 10px;font-size:12.5px;color:var(--muted-2)}.onglets span.on{color:var(--accent);font-weight:700;border-bottom:2px solid var(--accent)}
+.seg{display:inline-flex;background:var(--chip);border-radius:9px;padding:3px;gap:2px}
+.seg b{font-weight:400;font-size:12.5px;padding:7px 14px;border-radius:7px;color:var(--muted-2)}.seg b.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.etapes{display:flex;align-items:center;padding:10px 14px}
+.etape{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);white-space:nowrap}
+.rond{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;background:#fff;color:var(--muted);border:1.5px solid rgba(34,34,34,.25)}
+.etape.cur{color:var(--accent);font-weight:700}.etape.cur .rond{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:400}
+.trait{flex:1;height:2px;border-radius:2px;margin:0 10px;background:rgba(34,34,34,.15)}
+.corps{display:flex;gap:16px;align-items:flex-start}
+.gauche{flex:1;display:grid;gap:12px;min-width:0}
+.droite{width:420px;flex:0 0 420px;display:grid;gap:10px}
+.bloc{padding:14px 16px;display:grid;gap:10px}
+.etiq{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.puces{display:flex;gap:6px;flex-wrap:wrap}
+.puce{font-size:12.5px;padding:6px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.puce.on{border-color:var(--accent);background:rgba(141,29,44,.07);color:var(--accent)}
+.puce.off{opacity:.45}
+.desc{font-size:13px;color:var(--muted-2);line-height:1.5}
+.note{font-size:11.5px;color:var(--muted);line-height:1.5}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.champ{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:#fff;color:var(--faint);font-size:13px}
+/* L'aperçu Facebook de l'écran d'aujourd'hui */
+.fb{padding:0;overflow:hidden}
+.fb .tete{display:flex;gap:10px;align-items:center;padding:12px 14px}.fb .av{width:30px;height:30px;border-radius:50%;background:var(--accent)}
+.fb .nom{font-size:12px;font-weight:700}.fb .qd{font-size:10.5px;color:var(--muted)}
+.fb .tx{padding:0 14px 10px;font-size:12px}
+.fb .vis{aspect-ratio:1;background:#F5EFE4;display:grid;align-content:start;justify-items:center;padding-top:24px;gap:6px}
+.fb .vis .lg{font-size:13px;letter-spacing:.3em;color:#555}.fb .vis .ey{font-size:10px;letter-spacing:.14em;color:var(--accent)}.fb .vis .ti{font:28px 'Vank';color:var(--ink)}
+.fb .pied{display:flex;justify-content:space-around;padding:9px;font-size:11.5px;color:var(--muted-2);border-top:1px solid var(--line)}
+/* Le community manager */
+.cm{padding:16px;display:grid;gap:12px;justify-items:center;text-align:center}
+.cm .portrait{width:190px;height:190px}
+.cm .qui{font-size:13px;font-weight:700}.cm .hum{font-size:12px;margin-top:-6px}
+.hum.h4{color:#A0522D}.hum.h3{color:var(--muted-2)}.hum.h2{color:var(--green)}
+.bulle{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.5;text-align:left;width:100%}
+.bulle:before{content:'';position:absolute;top:-7px;left:50%;width:12px;height:12px;background:var(--paper);border-left:1px solid var(--line);border-top:1px solid var(--line);transform:translateX(-50%) rotate(45deg)}
+.dire{display:flex;gap:6px;width:100%}.dire .champ{flex:1;text-align:left}
+.pourquoi{font-size:11px;color:var(--muted);text-align:left;width:100%;line-height:1.5}
+/* Le calendrier des trois semaines */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal .j{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:center;padding-bottom:2px}
+.cal .d{border:1px solid var(--line);border-radius:8px;background:#fff;height:58px;padding:6px 8px;display:grid;align-content:space-between;font-size:13px}
+.cal .d small{font-size:10.5px;color:var(--muted)}
+.cal .d.off{background:transparent;border-style:dashed;color:var(--faint)}
+.cal .d.auj{border-color:var(--ink)}
+.cal .d.on{border-color:var(--accent);background:rgba(141,29,44,.07);color:var(--accent)}
+.cal .d.on small{color:var(--accent)}
+.cal .sem{grid-column:1/-1;font-size:11px;color:var(--muted);margin-top:4px}
+/* Les propositions */
+.props{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.prop{padding:12px;display:grid;gap:9px;align-content:start}
+.prop .qd{display:flex;justify-content:space-between;align-items:baseline}.prop .qd b{font-size:14px}.prop .qd span{font-size:11.5px;color:var(--muted)}
+.prop img{width:100%;border-radius:8px;display:block}
+.prop .tx{font-size:12.5px;line-height:1.5;color:var(--ink)}
+.prop .act{display:flex;gap:6px;flex-wrap:wrap}
+.prop .act .btn{padding:6px 10px;font-size:12px}
+.prop .mod{font-size:11.5px;color:var(--muted-2)}
+.legende{font-size:12px;color:var(--muted);text-align:center;padding:4px}
