@@ -47,7 +47,75 @@ cadre de la revue, l'ombre du titre sur photo) sont notés dans `PERMISES` avec 
 téléphone ne sont pas capturés (le téléphone est au lot 5). **Reste** : les réponses de Sam sur les planches des lots 2
 et 3 ; les lots 4 (Opérationnel, avec `--canal-web`) et 5 (le téléphone) ; les autres `.fi-voile` ; les règles `.cqf-x`,
 `.cqf-d`, `.cqf-c`, `.cqf-fl` qu'aucun script n'écrit, à retirer plutôt.
+
+**Codé le 05/12/2026 : lot 4** (l'Opérationnel, avec le bleu unique des canaux) : 87 valeurs de `dashboard.css` dans les
+293 de l'Opérationnel, plus 3 aux Promotions et 4 dans `dashboard.js` — 17 égales à un jeton (`#7A5C2E` ×8 → `--canal-pro`,
+le rouge d'une heure choisie de l'équipe → `--accent`, les trois couleurs du ruban des canaux `.op-rb` → `--prize`,
+`--accent`, `--canal-web`, 5 replis retirés), 23 teintes du §3 (9 `--accent-soft`, 13 `--green-soft`, 1 `--pill-line`),
+35 b à ΔE ≤ 2 (les fonds clairs `#fdf8f0`, `#f6f1ea`, `#faf6f0`, `#f4f1ec`… → `--total-line`, `#faf7f3` → `--paper` ; le
+noir `#1d1d1b` ×10 → `--ink`, 1,7 ; les pistes `#ebe5dc`, `#eee6da`, `#efe9e0`, `#efe8dc` → `--chip`, 0,4 à 1,4 ; les
+filets `#eee6db`, `#ece6de`, `#e6ded3` → `--line` ; le fond d'une
+baisse d'un canal → `--stop` à 10 %, 0,5 posé sur blanc), 2 noirs en transparence → l'encre, les quatre voiles des feuilles
+(fiche produit, invendus, fiche de stock, B2B / commandes / équipe) → `--veil` : tous les `.fi-voile` de la feuille y sont,
+l'ombre du sélecteur des courbes → `--shadow-seg`. **Le bleu des canaux** (décidé par Sam) : le webshop et le click &
+collect `#1F5F8B` → `--canal-web` (ΔE 6,1, il se voit) dans la carte des canaux, les piles, la barre des commandes, les
+Promotions (barres, étiquette) et les quatre bleus écrits dans `dashboard.js` (légende des piles, tuile du mois, barre des
+commandes, graphique des Promotions). Preuve (`capturer-lots.cjs 4`, `comparaison-lot4.json`, `dashboard.js` servi lui
+aussi depuis l'avant ; avant = a57cf6990, la suite des lots 2 et 3) : 18 écrans ; le duel (et ses courbes clients, panier, combinés) identique à l'octet (`.op-ds` couvre
+la plupart des anciennes règles au bureau) ; la vitrine, l'équipe, le stock ne changent que de 4 à 7 / 255 ; sous une
+feuille le voile (11 / 255) — le voile remis, l'équipe et les invendus sont identiques à l'octet, la fiche produit à
+2 / 255, la fiche de stock à 7 / 255, les commandes à 29 / 255 (le bleu) ; les canaux du Mois, de la Semaine, les
+Promotions, 29 à 30 / 255 (le bleu) ; le téléphone, 7 / 255 (les pistes). **Pour Sam, `planche-lot4a.png` à
+`planche-lot4d.png`** (les écrans avant / après, les b codés agrandis, le bleu des canaux, puis les laissés) : 30 valeurs à
+ΔE > 2 laissées en dur, 52 endroits — `#FBECD8` ×5 → `--prize-soft` (2,3), `#F8E0E3` ×5 → `--stop-soft` (3,3), `#8C1020` ×4
+→ `--chart-real` comme `.op-ds` (11 ; `--stop` 8,5 pour une part pro trop haute), `#222` ×4 → `--ink` (3,4), `#A61E1E` ×3 →
+`--stop` (2,8), `#2A78D6` ×3 → `--chart-goal` (7,2 ; le plus proche, `--mc-fb`, est Facebook), `#9B1324` ×2 et `#9F1424`
+→ `--stop` (6,9 et 6,2), `#F8E3E5` ×2, `#FBE3E5`, `#FBE3E6` → `--stop-soft` (2,8 à 3,3), `#FFF2E3` ×2 → `--chip` (4,2),
+`#B8742A` ×2 → `--prize` (4,1), `#EADFCE` → `--line` (3,8), `#E9C4C9` → `--chart-prev` (5), et 16 autres d'un endroit
+chacun (plusieurs couverts au bureau par `.op-ds` ou dans des règles sans doute mortes) ; 9 se voient au banc et ont leur
+« aujourd'hui / proposé ». À part, 7 bleus qui ne disent pas le webshop (23 endroits) : `#1F5F8B` ×10 (le pro en bleu → le
+brun `--canal-pro` ; une commande en cours, la facture, la dégustation → `--chart-goal`, 6,1), la livraison `#0F3B5C` ×5
+(gardée : au bleu du click & collect, les deux canaux ne se distingueraient plus), `#2F5D8A` ×3 (la fin de J−7 au
+téléphone, sans jeton : J−7 n'est pas un objectif), `#1F4E8C` ×2 (12,3), `#1F3F5E`, les hachures `#9FBBD6` / `#C6D8E8` (sans jeton proche).
+Huit b à ΔE ≤ 2 ne sont pas codés, le jeton n'ayant pas le rôle : le bleu de J−7 et du long life `#2F6EA5` ×12
+(≈ `--chart-goal`, 1,9 ; J−7, comparaison, pas un objectif — d'abord codé, remis le 05/12/2026), les pâles des étiquettes de canal et d'invendu (`#E7F0F7`,
+`#E6EEF5`, `#DDE7EF`, `#E2EEF7`, `#E2ECF5` ≈ `--chart-goal-soft`, réservé aux graphiques), `#F0E9DF` (≈ `--chip`, pour un
+filet), `#E6DED3` (≈ `--line`, pour un fond). Les d (l'or de l'objectif atteint et du record, les roses, verts et oranges
+d'état sans jeton, les violets et bruns de l'équipe, les bruns du B2B, les gris sans jeton) sont notés dans `PERMISES`
+avec leur raison ; l'Opérationnel est dans le garde-fou. **Reste** (remplace celui du lot 3 ; les lots 2 et 3
+ont leur suite plus bas) : la réponse de Sam sur la planche du lot 4 ; le lot 5 (le téléphone) ; les règles qu'aucun script
+n'écrit (la frise des postes `.db-fz .hs`, la frise `.op-fl` retirée le 19/11/2026), à retirer plutôt.
 `releve.json` reste l'état de l'étude (avant les lots).
+
+**Codé le 05/12/2026 : suite des lots 2 et 3, sur l'accord de Sam** (« ok, make it like that », devant `planche-lot2.png`
+et `planche-lot3.png`) : 25 des 37 valeurs à ΔE > 2 au jeton, 12 gardées, deux retirées avec leurs règles mortes.
+- **Lot 2** : 4 codées sur 10 — `#fdf6e3` ×2 (valeur du magasin ouverte, tuile « or ») → `--prize-soft` (4,6) ;
+  `#e8eef8` (priorité « info ») → `--chart-goal-soft` (3) ; `.lv-c.m` `rgba(192,24,43,.1)` → `rgba(163,32,20,.1)`, `--stop`
+  à 10 % (2,3). Gardées, dans `PERMISES` : l'orange `#E39A1F` ×2 (jauge du budget IA, ombre de l'agent « pas content ») ;
+  `#2a2622` ×2, le fond posé sous une photo et sous une vignette des Réclamations (les noirs de la photo) ; `#111` ×2, le
+  texte des boutons sur l'image de la caméra. Le compte de la consigne (« les trois autres ») ne tombe pas juste avec
+  « garder les noirs de la photo et ceux de l'appareil » : les quatre noirs sont l'un ou l'autre, ils sont tous gardés.
+- **Lot 3** : 21 codées — le rouge de la revue `#C0182B` ×8 → `--stop` (7,6), ×1 (le texte de `.rv-err`) → `--danger`
+  (4,8) ; son filet `rgba(192,24,43,.18)` → `rgba(163,32,20,.18)` (3,9) ; `#fbe9eb`, `#F8E3E5` ×2, `#FBE3E6` →
+  `--stop-soft` ; `#c9bfb2`, `#b9ad9f` → `--faint` ; `#d9d1c6` → `--line` ; la loupe `rgba(22,18,14,.94)` →
+  `rgba(28,26,23,.94)` (l'encre à 94 %, 2,8) ; `#0d0b09` → `--ink` ; `#e8eef8` → `--chart-goal-soft` ; `#f6faf7` →
+  `--table-head`. Gardées (classe d, `PERMISES`) : les cuissons `#f1e4d2`, `#fdebd8`, `#5c5247` ×2, le vert `#2D7A3E` ×7.
+  Le point rouge `.mb-ic.rv-ic.pt:after` (`#C0182B`) est du téléphone (lot 5) : pas touché.
+- **Retirées** : 14 règles sur 7 lignes, `.cqf-x` (et `:before`, `:first-child`, `:last-child`), `.cqf-d` (et ses
+  `.e-ok/.e-wa/.e-ko`), `.cqf-c`, `.cqf-fl` (et `.cqf-sl.deb .cqf-fl`, `.g`, `.d`, `:disabled`), avec les deux `#ddd3c6`.
+  Preuve : `git grep` sur tout le dépôt (JS, PHP, HTML, maquettes comprises, hors `*.sql`) — hors de `dashboard.css` et
+  des notes de cette décision, aucun texte n'écrit `cqf-x`, `cqf-d`, `cqf-c`, `cqf-fl`, ni un `cqf-` suivi d'une variable ;
+  les seuls `cqf-*` écrits sont `cqf-b`, `cqf-code`, `cqf-hh`, `cqf-s`, `cqf-sp` (le carrousel `.cqk-c`). La frise les
+  écrivait jusqu'au commit 0b267999f (08/11/2026, le carrousel des checklists). Le garde-fou vérifie qu'elles ne
+  reviennent pas. `.cqf`, `.cqf-r`, `.cqf-h`, `.cqf-sl`, `.cqf-p` sont du même bloc, pas demandées : laissées.
+- **Preuve** (`capturer-lots.cjs suite`, avant = 337c44549) : `comparaison-lot2b.json` — les 10 écrans du lot 2 identiques à
+  l'octet (aucune des 4 valeurs n'est à un écran du banc) ; `comparaison-lot3b.json` — 12 écrans sur 18 identiques à
+  l'octet (dont les quatre de Tâches, `semaine-nc`, `mois-nc` : les règles retirées ne touchaient rien) ; changent la loupe
+  (9 / 255 au plus, tout le voile), le plan de Production (les barres, 18 / 255), le suivi (« Recuire », 18 / 255), trois
+  écrans de la revue (les rouges, 29 / 255). Aucune erreur de page. `planche-lots2-3-suite-a.png` et `-b.png` (3 876 et
+  4 692 px) : les 14 zones agrandies, avant / après ; les valeurs qu'aucun écran du banc ne montre y sont posées à la main
+  sur un élément du banc (classe ou élément glissé, dit dans le titre). Non capturée : `.db-cql.mob` (le téléphone).
+- **Reste** : le lot 4 est codé plus haut (avec `--canal-web` et tous les `.fi-voile`) ; reste le lot 5 (le téléphone).
 
 **Décision de Sam du 05/12/2026 devant la planche : « ok vas-y, je te confie ».** Les quatre recommandations sont prises :
 le voile du design system (`--veil`) ; tous les b au jeton, montrés lot par lot ; un seul bleu des canaux

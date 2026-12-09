@@ -154,7 +154,9 @@ jobs:
         env:
           SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
         run: |
-          tar -czf - --exclude='.git' --exclude='node_modules' --exclude='.deployenv' . \
+          # marketing/app (l'application Marketing, entrée dans le dépôt le 09/12/2026) a sa propre livraison
+          # (.github/workflows/marketing-ci.yml, vers /var/www/html/marketing) : elle ne part pas avec le cockpit.
+          tar -czf - --exclude='.git' --exclude='node_modules' --exclude='.deployenv' --exclude='./marketing/app' . \
             | sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
                 "rm -rf ${SRC_DIR} && mkdir -p ${SRC_DIR} && tar -xzf - -C ${SRC_DIR}"
 

@@ -172,6 +172,24 @@
             <details class="zone"><summary class="aide">Son rapport : ce qu'il contient${M.modifie(p.id, 'rapport') ? ' <span class="etiq vert">modifié</span>' : ''}</summary>${M.modele(p)}</details>
             ${M.derniers(p, 3)}</div></div></div>`; }).join('')}</div>`;
     },
+    // « En direct » (09/12/2026, Sam : « le visuel de où en est le prompt, et pour chaque shop que son prompt est en live ») :
+    // relu toutes les 3 s (GET ?direct=1, src/direct.php), seule la page est redessinée.
+    direct() {
+      if (!D) { chargerDirect(); return '<h1>En direct</h1><p class="vide">Chargement…</p>'; }
+      const n = D.prompts.filter(p => !p.fini).length, live = D.boutiques.filter(b => b.live).length;
+      const lies = new Set(D.prompts.map(p => p.question_id));
+      const autres = D.missions.filter(m => !m.parent_id && !lies.has(m.question_id));
+      return `<div class="ed-tete"><h1>En direct</h1><span class="maj"><i></i>relu toutes les 3 s · ${esc(String(D.le).slice(11))}</span></div>
+        <p class="aide">Ce que Troop fait maintenant : chaque prompt en cours, où il en est, et chaque boutique.</p>
+        <div class="carte"><h2>Les prompts en cours <span class="aide ed-n">· ${n}</span></h2>
+          ${D.prompts.length || autres.length ? D.prompts.map(ED.prompt).join('') + autres.map(ED.mission).join('')
+            : '<p class="vide">Aucun prompt en cours. Troop attend une question.</p>'}</div>
+        <div class="carte defile"><h2>Les boutiques <span class="aide ed-n">· ${live} en live sur ${D.boutiques.length} ce mois-ci</span></h2>
+          ${D.boutiques.length ? `<table class="grille ed-btq"><thead><tr><th>Boutique</th><th>État</th><th>Ce qu'elle demande</th><th>Où en est le prompt</th><th class="d">Depuis</th>
+            <th>Dernière phrase de Troop</th><th class="d">Budget du mois</th></tr></thead><tbody>${D.boutiques.map(ED.boutique).join('')}</tbody></table>
+            <p class="aide" style="margin:10px 0 0">En live : une demande que Troop traite maintenant. Le budget est le montré (le réel est dans Budget).</p>`
+            : '<p class="vide">Aucune boutique n\'a parlé à Troop ce mois-ci.</p>'}</div>`;
+    },
     activite() {
       const a = S.activite || [];
       return `<h1>Activité</h1><p class="aide">Les dernières questions des consultants et des franchisés.</p>
@@ -181,6 +199,61 @@
     },
   };
 
+
+  // --- « En direct » : les morceaux et la relecture
+  let D = null, edMinuterie = null;
+  const duree = s => { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const nombre = v => new Intl.NumberFormat('fr-BE').format(+v || 0);
+  const depuis = d => {
+    if (!d) return '';
+    const t = new Date(String(d).replace(' ', 'T')), min = Math.round((Date.now() - t) / 60000);
+    if (t.toDateString() === new Date().toDateString()) return min < 60 ? (min < 1 ? 'à l\'instant' : `il y a ${min} min`) : t.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
+    return t.toLocaleDateString('fr-BE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  };
+  const ED = {
+    fait: (p, i) => i < p.etape || (p.etapes[i] === 'Outils' && p.outils > 0 && i !== p.etape),
+    etapes: p => `<div class="ed-etapes">${p.etapes.map((e, i) => `<span class="${i === p.etape && !p.fini ? 'ici' : ED.fait(p, i) || (p.fini && i === p.etape && !p.erreur) ? 'fait' : ''}">${esc(e)}${e === 'Outils' && p.outils ? ' · ' + p.outils : ''}</span>`).join('')}</div>`,
+    fil: p => p.fil.length ? `<div class="ed-fil">Avant : ${p.fil.map(f => `<code>${esc(f.o)}</code>${f.err ? ' <b class="ko">erreur</b>' : ''} ${String(f.s).replace('.', ',')} s`).join(' · ')}${p.tour ? ` · tour ${p.tour} sur ${p.max}` : ''}</div>`
+      : p.tour ? `<div class="ed-fil">Tour ${p.tour} sur ${p.max}</div>` : '',
+    qui: p => (p.profil === 'pdg' ? 'Toi' : esc(p.qui)) + (p.formateur ? ' · Formateur des manuels' : p.role_nom ? ' · ' + esc(p.role_nom) : ''),
+    mission: m => `<div class="ed-mission"><span>${m.parent_id ? 'Sous-agent' : m.genre === 'rapport' ? 'Rapport' : 'Mission'} : ${esc(m.titre)}${m.etape ? ` <small>· ${esc(m.etape)}</small>` : ''}${m.statut === 'en_attente' ? ' <small>· en attente</small>' : ''}</span>
+      <span class="barre-p"><div style="width:${Math.max(0, Math.min(100, m.progression))}%"></div></span><span class="pc">${m.progression} %</span></div>`,
+    prompt: p => `<div class="ed-q ${p.fini ? 'fini' : ''}">
+        <img src="../${esc(p.portrait || 'troop-192.png')}" alt="">
+        <div><div class="t">« ${esc(p.titre)} » <small>${ED.qui(p)}</small></div>
+          ${ED.etapes(p)}
+          <div class="ed-maintenant ${p.erreur ? 'ko' : p.fini ? 'ok' : ''}">${esc(p.maintenant)}${p.detail ? ` <code>${esc(p.detail)}</code>` : ''}${p.fini && !p.erreur && p.resultat ? ` <small>« ${esc(p.resultat)} »</small>` : ''}</div>
+          ${ED.fil(p)}</div>
+        <div class="chrono">${duree(p.secondes)}${p.modele ? `<small>${esc(p.modele)} · ${nombre(p.jetons)} jetons</small>` : ''}<small>${euros(p.cout)}${p.fini ? '' : ' jusqu\'ici'}</small></div></div>
+      ${D.missions.filter(m => m.question_id === p.question_id).map(ED.mission).join('')}`,
+    boutique: b => {
+      const p = b.prompt, enCours = b.live;
+      const ou = enCours ? `<div class="ed-mini">${p.etapes.map((e, i) => `<span class="${i === p.etape ? 'ici' : i < p.etape ? 'fait' : ''}" title="${esc(e)}"></span>`).join('')}</div><small>${esc(p.maintenant)}</small>`
+        : p && !p.passe && p.fini ? `<small>${p.erreur ? '<span class="ko">' + esc(p.maintenant) + '</span>' : 'Fini' + (/\((\d+ propositions? rendues?)\)$/.test(p.resultat) ? ' · ' + esc(p.resultat.match(/\((\d+ propositions? rendues?)\)$/)[1]) : '')}</small>`
+        : b.dernier ? '<small>Fini</small>' : '';
+      const bud = b.budget ? `${nombre(Math.round(b.budget.depense))} € / ${nombre(Math.round(b.budget.budget))} €` : '';
+      return `<tr><td class="nw"><span class="pt ${enCours ? 'live' : ''}"></span><b>${esc(b.nom || b.boutique)}</b></td>
+        <td class="nw ${enCours ? 'live-t' : 'repos-t'}">${enCours ? 'en live' : 'au repos'}</td>
+        <td>${b.dernier ? esc(b.quoi) : '<small>rien ce mois-ci</small>'}</td><td>${ou}</td>
+        <td class="d">${enCours ? duree(p.secondes) : esc(depuis(b.dernier))}</td>
+        <td><small>${b.phrase ? '« ' + esc(b.phrase) + ' »' : '—'}</small></td>
+        <td class="d" title="${b.budget && b.budget.reel !== null ? 'réel : ' + euros(b.budget.reel) + ' sur ' + euros(b.budget.reel_budget) : ''}">${bud}</td></tr>`;
+    },
+  };
+  async function chargerDirect() {
+    try {
+      const r = await fetch('../api/admin.php?direct=1', { headers: { Accept: 'application/json' } });
+      if (r.status === 401) { connexion(); return; }
+      if (!r.ok) return;
+      D = await r.json();
+      if (section === 'direct' && !posteId()) $('#corps').innerHTML = SECTIONS.direct();
+    } catch (e) { /* le réseau reviendra : la relecture suivante */ }
+  }
+  function suivreDirect() {
+    clearInterval(edMinuterie); edMinuterie = null;
+    if (section !== 'direct' || posteId()) return;
+    edMinuterie = setInterval(() => { if (document.visibilityState === 'visible') chargerDirect(); }, 3000);
+  }
 
   // --- les morceaux d'un poste, partagés par sa page et les vues d'ensemble (Postes, Rapports)
   const JOURS = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
@@ -999,6 +1072,7 @@
     document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
     $('#corps').innerHTML = html;
     $('#qui').innerHTML = S.moi ? `${esc(S.moi.nom)} · ${esc(S.moi.profil_nom)}${S.moi.session ? ' <button class="btn petit" id="sortir">Se déconnecter</button>' : ''}` : '';
+    suivreDirect();
     const s = $('#sortir'); if (s) s.onclick = async () => { await fetch('../api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: '{"op":"deconnexion"}' }); location.reload(); };
     brancher();
   }
