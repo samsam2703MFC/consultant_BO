@@ -1,0 +1,50 @@
+{
+ "version": "2026-12-09",
+ "objet": "Fromages & Salaisons : plateaux fromages, raclettes, plateau apéritif et fondue — information_1 (FR) et information_2 (NL)",
+ "decision": "Sam, 09/12/2026 : dire que le client a, par personne, ½ pain tradition ou ½ baguette au choix en magasin ; information_1 = FR, information_2 = NL (décision du 04/12/2026)",
+ "produits": [
+  {
+   "id": 2200001,
+   "nom": "Plateau de fromage",
+   "information_1": "Plateau de fromages à partager. Avec ½ pain tradition ou ½ baguette par personne, au choix en magasin.",
+   "information_2": "Kaasplateau om te delen. Met ½ traditiebrood of ½ stokbrood per persoon, naar keuze in de winkel."
+  },
+  {
+   "id": 2200004,
+   "nom": "Plateau de fromage & salaisons",
+   "information_1": "Plateau de fromages et de salaisons à partager. Avec ½ pain tradition ou ½ baguette par personne, au choix en magasin.",
+   "information_2": "Plateau met kaas en charcuterie om te delen. Met ½ traditiebrood of ½ stokbrood per persoon, naar keuze in de winkel."
+  },
+  {
+   "id": 2200002,
+   "nom": "Plateau apéritif",
+   "information_1": "Plateau apéritif de fromages (comté, gruyère, tomme de montagne, mimolette, vieux gouda) et de salaisons italiennes. Avec ½ pain tradition ou ½ baguette par personne, au choix en magasin.",
+   "information_2": "Aperitiefplateau met kaas (comté, gruyère, bergtomme, mimolette, oude gouda) en Italiaanse charcuterie. Met ½ traditiebrood of ½ stokbrood per persoon, naar keuze in de winkel."
+  },
+  {
+   "id": 2200003,
+   "nom": "Plateau Raclette - Classique",
+   "information_1": "Plateau raclette classique, prêt pour votre soirée raclette. Avec ½ pain tradition ou ½ baguette par personne, au choix en magasin.",
+   "information_2": "Klassieke raclette-plateau, klaar voor uw raclette-avond. Met ½ traditiebrood of ½ stokbrood per persoon, naar keuze in de winkel."
+  },
+  {
+   "id": 2200005,
+   "nom": "Plateau Raclette - Mixte",
+   "information_1": "Plateau raclette mixte, prêt pour votre soirée raclette. Avec ½ pain tradition ou ½ baguette par personne, au choix en magasin.",
+   "information_2": "Gemengde raclette-plateau, klaar voor uw raclette-avond. Met ½ traditiebrood of ½ stokbrood per persoon, naar keuze in de winkel."
+  },
+  {
+   "id": 2200007,
+   "nom": "Raclette à la personne",
+   "information_1": "Fromage à raclette français, servi à la personne. Avec ½ pain tradition ou ½ baguette par personne, au choix en magasin.",
+   "information_2": "Franse raclettekaas, per persoon. Met ½ traditiebrood of ½ stokbrood per persoon, naar keuze in de winkel."
+  },
+  {
+   "id": 6700070,
+   "nom": "Fondue / à la personne",
+   "information_1": "Fondue au fromage, servie à la personne. Avec ½ pain tradition ou ½ baguette par personne, au choix en magasin.",
+   "information_2": "Kaasfondue, per persoon. Met ½ traditiebrood of ½ stokbrood per persoon, naar keuze in de winkel."
+  }
+ ],
+ "non_envoyes": []
+}

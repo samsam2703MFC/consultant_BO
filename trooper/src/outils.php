@@ -332,7 +332,7 @@ function tr_chemin_cockpit(string $chemin): string {
     return $chemin;
 }
 
-/** Le module Marketing (dépôt marketing, servi à /marketing/) et le site public Landing (dépôt landing, servi à
+/** Le module Marketing (consultant_BO, dossier marketing/app/ depuis le 09/12/2026 ; servi à /marketing/) et le site public Landing (dépôt landing, servi à
  *  /landing/), en LECTURE (28/11/2026, Sam : « relie aussi landing et marketing à Troop »). Le module : son API,
  *  avec le jeton de service que le cockpit présente déjà (X-Marketing-Service, fichier service-token lisible par
  *  www-data), comme marketingAppel ; GET seulement. Landing : son API publique de contenu (lp_api.php?r=…). */
@@ -607,6 +607,7 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 $f = tr_fichiers($d);
                 if (!$f) return ["{$d['nom_complet']} n'a pas encore de copie locale : lance synchroniser.", true];
                 $dos = trim($txt('dossier'), '/');
+                if (!empty($d['dossier'])) $dos = tr_depot_chemin($d, $dos);   // dépôt versé : son dossier du dépôt d'accueil
                 if ($dos !== '') $f = array_values(array_filter($f, fn($x) => str_starts_with($x, $dos . '/')));
                 if ($txt('motif') !== '') $f = array_values(array_filter($f, fn($x) => fnmatch($txt('motif'), basename($x)) || fnmatch($txt('motif'), $x)));
                 return [count($f) . " fichiers\n" . tr_couper(implode("\n", array_slice($f, 0, 800)), TR_SORTIE_MAX), false];
@@ -619,13 +620,18 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
             }
             case 'chercher_classes': {
                 $p = ['%' . mb_strtolower($txt('requete')) . '%']; $w = 'LOWER(nom) LIKE ?';
-                if ($txt('depot') !== '') { $w .= ' AND depot = ?'; $p[] = tr_depot($txt('depot'))['nom_complet']; }
+                if ($txt('depot') !== '') {
+                    $d = tr_depot($txt('depot'));
+                    $w .= ' AND depot = ?'; $p[] = $d['nom_complet'];
+                    if (!empty($d['dossier'])) { $w .= ' AND fichier LIKE ?'; $p[] = $d['dossier'] . '/%'; }   // dépôt versé
+                }
                 $r = tr_tous("SELECT depot, fichier, ligne, nom, genre, signature, resume FROM ai_tro_classes WHERE $w ORDER BY LENGTH(nom), nom LIMIT 60", $p);
                 return [$r ? implode("\n", array_map(fn($c) => "{$c['depot']}/{$c['fichier']}:{$c['ligne']} {$c['genre']} {$c['nom']} — " . ($c['resume'] ?: $c['signature']), $r)) : 'Aucune classe de ce nom dans l\'index.', false];
             }
             case 'historique_depot': {
                 $d = tr_depot($txt('depot'));
-                [$c, $l] = tr_gh('GET', '/repos/' . $d['nom_complet'] . '/commits?per_page=' . min(50, max(1, $ent('nombre', 15))), null, (int) $d['jeton']);
+                [$c, $l] = tr_gh('GET', '/repos/' . $d['nom_complet'] . '/commits?per_page=' . min(50, max(1, $ent('nombre', 15)))
+                    . (!empty($d['dossier']) ? '&path=' . rawurlencode((string) $d['dossier']) : ''), null, (int) $d['jeton']);   // dépôt versé : l'historique de son dossier
                 if ($c !== 200 || !is_array($l)) return ["GitHub : HTTP $c", true];
                 return [implode("\n", array_map(fn($x) => substr((string) $x['sha'], 0, 7) . ' ' . substr((string) ($x['commit']['author']['date'] ?? ''), 0, 10) . ' ' . ($x['commit']['author']['name'] ?? '') . ' — ' . strtok((string) $x['commit']['message'], "\n"), $l)), false];
             }
@@ -671,7 +677,7 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 $d = tr_depot($txt('depot'));
                 $f = array_values(array_filter((array) ($in['fichiers'] ?? []), fn($x) => is_array($x) && isset($x['chemin'], $x['contenu'])));
                 if (!$f) return ['aucun fichier', true];
-                foreach ($f as $x) tr_chemin_sur((string) $x['chemin']);
+                foreach ($f as $k => $x) $f[$k]['chemin'] = tr_chemin_sur(tr_depot_chemin($d, (string) $x['chemin']));   // dépôt versé : dans son dossier
                 $id = tr_inserer('ai_tro_actions', ['question_id' => $ctx['question_id'] ?? null, 'mission_id' => $ctx['mission_id'] ?? null, 'genre' => 'pull_request',
                     'titre' => mb_substr($txt('titre'), 0, 255), 'params' => json_encode(['depot' => $d['nom_complet'], 'titre' => $txt('titre'), 'description' => $txt('description'), 'fichiers' => $f], JSON_UNESCAPED_UNICODE),
                     'statut' => 'attente', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
@@ -781,6 +787,7 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
             }
             case 'enregistrer_audit': {
                 $d = tr_depot($txt('depot'));
+                if (!empty($d['dossier'])) return ["{$d['verse_de']} est versé dans {$d['nom_complet']} (dossier {$d['dossier']}/) : il n'a plus d'audit à lui. Audite {$d['nom_complet']}.", true];
                 tr_maj('ai_tro_depots', (int) $d['id'], ['resume' => mb_substr($txt('resume'), 0, 2000), 'audit' => $txt('audit'), 'audit_maj' => tr_maintenant()]);
                 foreach ((array) ($in['api'] ?? []) as $a) {
                     if (!is_array($a) || empty($a['nom'])) continue;
