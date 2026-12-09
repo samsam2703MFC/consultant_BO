@@ -178,7 +178,7 @@ verifie('chaque page ouverte par une ligne ou un à-faire est une page du dashbo
     return true;
 })());
 verifie('les quatre agents qui ont un rapport sont des agents de l’équipe', AGT_RAPPORTS === ['specialiste-vente', 'specialiste-marketing', 'controle-qualite', 'formateur'] && !array_diff(AGT_RAPPORTS, array_keys(AGT_AGENTS)));
-verifie('le dashboard le lit au clic et ne redessine que l’à-faire et le rapport', str_contains($js, "'/assistant/magasin/rapport?shop='") && str_contains($js, 'k.innerHTML = iaAgentQuoi(b)') && str_contains($js, 'class="ag-d-k"'));
+verifie('le dashboard le lit au clic et ne redessine que l’à-faire et le rapport', str_contains($js, "'/assistant/magasin/rapport?shop='") && str_contains($js, 'k.innerHTML = iaAgentQuoi(b, k.dataset.part') && str_contains($js, 'class="ag-d-k"'));
 verifie('… avec le compte TF Buddy du magasin (les tournées et les bureaux ne s’ouvrent qu’à lui), un intertitre par groupe', str_contains($js, "lireTfb('/assistant/magasin/rapport?shop='") && str_contains($js, "window.DashTfb.entetes(S.shop, API)") && str_contains($js, '<tr class="g"><td colspan="4">'));
 
 $_GET = ['shop' => '2', 'agent' => 'acheteur'];

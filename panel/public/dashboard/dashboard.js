@@ -6139,7 +6139,7 @@
    * qu'on lui pose. Sans agent choisi, l'agent que la question regarde répond.
    * Lectures : GET /assistant/magasin/equipe?shop= ; les noms et portraits neutres avec /assistant/magasin/questions. */
   try { localStorage.removeItem('dbIaTon'); } catch (e) { /* stockage refusé */ }
-  const IA = { ouvert: false, mode: 'b', pm: 'b', fil: [], questions: null, saisie: '', agent: '', equipe: null, eqShop: null, eqLe: 0, eqEnCours: false, conv: '', reg: {}, vues: {}, modMsg: {}, modeles: null, pdf: {}, rapports: {}, budget: null, bgShop: null, bgLe: 0, bgEnCours: false };
+  const IA = { ouvert: false, mode: 'b', pm: 'b', fil: [], questions: null, saisie: '', agent: '', equipe: null, eqShop: null, eqLe: 0, eqEnCours: false, conv: '', reg: {}, vues: {}, modMsg: {}, modeles: null, pdf: {}, rapports: {}, budget: null, bgShop: null, bgLe: 0, bgEnCours: false, onglet: 'af', micro: null, micErr: '', joue: null };
   const iaAgents = () => (IA.equipe && IA.eqShop === S.shop && IA.equipe.agents) || [];
   /** Un agent de l'équipe lue (son humeur, ses « à faire ») ; null tant qu'elle ne l'est pas. */
   const iaAgent = k => iaAgents().find(a => a.id === k) || null;
@@ -6196,7 +6196,7 @@
     const part = B.budget > 0 ? B.reste / B.budget : 0, etat = B.epuise ? ' vide' : (part <= 0.2 ? ' bas' : '');
     const t = B.epuise ? `<b>Budget IA de ${esc(B.moisNom)} épuisé</b>`
       : `Budget IA <span class="b"><i style="width:${Math.max(0, Math.min(100, Math.round(part * 100)))}%"></i></span> <b>reste ${nf(Math.max(0, Math.floor(B.reste)), 0)}\u00a0€</b> sur ${iaEuros(B.budget)}`;
-    const D = B.detail, lignes = D ? [['Questions aux agents', D.questions], ['Posts écrits avec Trooper', D.textes], ['Publicité des posts', D.pub]].map(([l, v]) => `<tr><td>${l}</td><td>${iaEuros(v)}</td></tr>`).join('') : '';
+    const D = B.detail, lignes = D ? [['Questions aux agents', D.questions], ['Posts écrits avec Trooper', D.textes], ['Publicité des posts', D.pub], ['Voix et écoute', D.voix || 0]].map(([l, v]) => `<tr><td>${l}</td><td>${iaEuros(v)}</td></tr>`).join('') : '';
     const bulle = `<span class="bulle" role="tooltip">Le budget IA de votre magasin pour ${esc(B.moisNom)}. Il repart à ${iaEuros(B.budget)} le ${esc(B.revient)}.
       <table>${lignes}<tr class="m"><td>Utilisé en ${esc(B.moisNom)}</td><td>${iaEuros(B.depense)}</td></tr></table></span>`;
     return `<span class="jb${etat}" tabindex="0" aria-label="${esc(B.epuise ? iaFermeTexte(B) : 'Budget IA : reste ' + Math.max(0, Math.floor(B.reste)) + ' euros sur ' + Math.round(B.budget))}">${t}${bulle}</span>`;
@@ -6233,8 +6233,14 @@
       lireTfb('/assistant/magasin/rapport?shop=' + encodeURIComponent(S.shop) + '&agent=' + encodeURIComponent(a.id))
         .then(d => { IA.rapports[cle] = { etat: 'ok', le: Date.now(), d }; }, () => { IA.rapports[cle] = { etat: 'ko', le: Date.now(), d: null }; })
         .then(() => {
-          const k = document.querySelector('.ag-d-k'), b = iaAgent(IA.agent);
-          if (k && b && b.id === a.id && cle === S.shop + ':' + b.id) { k.innerHTML = iaAgentQuoi(b); agAllerLier(k); }
+          // Seuls l'à-faire, le rapport, le nombre de l'onglet et le constat d'ouverture se redessinent : la question en
+          // cours de frappe reste (09/12/2026 : l'onglet ouvert dit sa part, `data-part`).
+          const b = iaAgent(IA.agent);
+          if (!b || b.id !== a.id || cle !== S.shop + ':' + b.id) { return; }
+          const k = document.querySelector('.ag-d-k');
+          if (k) { k.innerHTML = iaAgentQuoi(b, k.dataset.part || undefined); agAllerLier(k); }
+          const o = document.querySelector('[data-iaong="af"]'); if (o) { o.textContent = 'À faire · ' + iaAFaire(b).length; }
+          const v = document.querySelector('.tq-ouv'); if (v) { v.innerHTML = iaOuverture(b); }
         });
     }
     return IA.rapports[cle];
@@ -6250,21 +6256,30 @@
     racine.querySelectorAll('[data-agaller]').forEach(e => e.addEventListener('click', () => agAller(e.dataset.agaller)));
   }
   /** Ce que l'agent demande au magasin (les à-faire de Troop, puis ceux de son rapport), et son rapport. */
-  function iaAgentQuoi(a) {
-    const E = IA.equipe, R = iaRapport(a), D = R && R.d, ici = esc(E.magasin || 'votre magasin');
-    const F = (a.aFaire || []).concat((D && D.aFaire) || []).slice(0, 5);
-    const rien = a.humeur == null ? (E.troop ? 'Pas encore mesuré aujourd’hui : rien à proposer pour l’instant.' : 'Les humeurs ne sont pas lues pour l’instant : rien à proposer.')
+  /** Les à-faire de l'agent : ceux de Troop, puis ceux de son rapport ; cinq au plus. */
+  function iaAFaire(a) { const R = iaRapport(a), D = R && R.d; return (a.aFaire || []).concat((D && D.aFaire) || []).slice(0, 5); }
+  /** Ce que l'agent dit quand il n'a rien à proposer (en HTML). */
+  function iaRien(a, D) {
+    const E = IA.equipe || {}, ici = esc(E.magasin || 'votre magasin');
+    return a.humeur == null ? (E.troop ? 'Pas encore mesuré aujourd’hui : rien à proposer pour l’instant.' : 'Les humeurs ne sont pas lues pour l’instant : rien à proposer.')
       : a.portee === 'reseau' ? (D ? `Rien à faire à ${ici} aujourd’hui : son humeur est celle du réseau.` : `Rien n’est mesuré pour ${ici} à ce poste : son humeur est celle du réseau.`)
         : a.humeur >= 4 ? `Rien que ${ici} puisse faire seul : ${esc(agPhrase(a))}.` : `Rien à signaler à ${ici} aujourd’hui.`;
+  }
+  /** Ce que l'agent demande au magasin et son rapport ; `part` : 'faire', 'rapport', ou les deux (la fenêtre, le téléphone). */
+  function iaAgentQuoi(a, part) {
+    const E = IA.equipe, R = iaRapport(a), D = R && R.d, ici = esc(E.magasin || 'votre magasin');
+    const F = iaAFaire(a), rien = iaRien(a, D);
     const bouton = (vue, nom) => vue ? `<button type="button" class="db-btn" data-agaller="${esc(vue)}">${esc(nom)} ›</button>` : '';
     const quoi = F.length ? `<p class="ag-d-t">À faire à ${ici}, dans l’ordre</p><table>${F.map((f, i) => `<tr><td class="n">${i + 1}</td><td>${agTxt(f.faire)}</td><td class="q">${agTxt(f.raison)}</td><td class="a">${bouton(f.vue, f.bouton)}</td></tr>`).join('')}</table>`
       : R && R.etat === 'attente' && !D ? '' : `<p class="ag-d-t">À faire à ${ici}</p><p class="ag-d-r">${agTxt(rien)}</p>`;
-    if (!R) { return quoi; }
+    if (part === 'faire') { return quoi || `<p class="ag-d-r">Je lis les chiffres du magasin…</p>`; }
+    if (!R) { return part === 'rapport' ? '' : quoi; }
     const L = (D && D.lignes) || [];
     // un seul bouton par page : la première ligne qui y mène le porte ; un intertitre quand le groupe change
     const rapport = L.length ? `<table class="ag-rap">${L.map((l, i) => `${l.groupe && (i === 0 || L[i - 1].groupe !== l.groupe) ? `<tr class="g"><td colspan="4">${agTxt(l.groupe)}</td></tr>` : ''}<tr><td>${agTxt(l.libelle)}</td><td class="v${l.ton ? ' ' + esc(l.ton) : ''}">${agTxt(l.valeur)}</td><td class="q">${agTxt(l.detail || '')}</td><td class="a">${L.findIndex(x => x.vue === l.vue) === i ? bouton(l.vue, l.bouton) : ''}</td></tr>`).join('')}</table>`
       : `<p class="ag-d-r">${R.etat === 'attente' ? 'Je lis les chiffres du magasin…' : 'Le rapport ne se lit pas pour l’instant.'}</p>`;
-    return `${quoi}<p class="ag-d-t ag-d-t2">Son rapport${D && D.luLe ? ' · lu à ' + esc(String(D.luLe).replace(':', ' h ')) : ''}</p>${rapport}`;
+    const titre = `<p class="ag-d-t${part === 'rapport' ? '' : ' ag-d-t2'}">Son rapport${D && D.luLe ? ' · lu à ' + esc(String(D.luLe).replace(':', ' h ')) : ''}</p>`;
+    return part === 'rapport' ? titre + rapport : `${quoi}${titre}${rapport}`;
   }
   function iaAgentPanneau() {
     const a = iaAgent(IA.agent), E = IA.equipe;
@@ -6305,7 +6320,7 @@
     if (mode) { if (IA.ouvert) { IA.mode = mode; } else { IA.pm = mode; } }
     const fil = IA.fil.filter(t => t.r && !t.modele).map(t => ({ q: t.q, r: t.r }));
     const t = { q, attente: true, ton: iaTonCle() };
-    IA.fil.push(t); IA.saisie = '';
+    IA.fil.push(t); IA.saisie = ''; IA.onglet = 'rep';
     iaRendre();
     ecrire('/assistant/magasin', { shop: S.shop, question: q, fil, ton: t.ton, origine: origine || 'libre', conversation: iaConv() })
       .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } iaBudgetRecu(d.budget); })
@@ -6610,14 +6625,134 @@
     let h = choisi ? '' : iaSaisie(true) + `<div class="ia-tqs">${(Q.tuiles || []).map(([t, s]) => `<button class="ia-tq${dern && dern.q === t ? ' on' : ''}" data-iaq="${esc(t)}"><b>${agTxt(t)}</b><span>${esc(s)}</span></button>`).join('')}</div>`;
     h += iaMesModeles();
     if (!dern) { return h + (choisi ? '' : `<p class="ia-vide">Choisissez un agent, une question, ou posez la vôtre. L’agent lit les chiffres de votre magasin au moment de la question ; le Formateur lit le manuel opératoire.</p>`); }
-    if (dern.attente) { return h + `<div class="ia-rep"><p class="ia-att"><span class="ia-av">${iaVisage(dern, 64, true)}</span>${esc(iaNomTon(dern) || 'L’agent concerné')} ${iaLit(dern)} « ${esc(dern.q)} »</p></div>`; }
-    if (dern.err) { return h + `<div class="ia-rep"><p class="db-err">${esc(dern.err)}</p>${iaBureau(dern, k)}</div>`; }
+    return h + iaReponse(true);
+  }
+  /** La dernière réponse, en grand ; `conv` : avec « Continuer en conversation » (la fenêtre). '' sans question. */
+  function iaReponse(conv) {
+    const dern = IA.fil[IA.fil.length - 1], k = IA.fil.length - 1;
+    if (!dern) { return ''; }
+    if (dern.attente) { return `<div class="ia-rep"><p class="ia-att"><span class="ia-av">${iaVisage(dern, 64, true)}</span>${esc(iaNomTon(dern) || 'L’agent concerné')} ${iaLit(dern)} « ${esc(dern.q)} »</p></div>`; }
+    if (dern.err) { return `<div class="ia-rep"><p class="db-err">${esc(dern.err)}</p>${iaBureau(dern, k)}</div>`; }
     const r = dern.r, qui = dern.modele ? 'Mes modèles' : (iaNomTon(dern) ? iaNomTon(dern) + (dern.agent && dern.agent.devine ? ' vous répond' : '') : '');
-    h += `<section class="ia-rep"><div class="ia-rep-h"><h3>${esc(r.titre || dern.q)}</h3><span>${[qui, dern.luLe ? 'chiffres lus à ' + esc(dern.luLe.slice(11, 16)) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
+    return `<section class="ia-rep"><div class="ia-rep-h"><h3>${esc(r.titre || dern.q)}</h3><span>${[qui, dern.luLe ? 'chiffres lus à ' + esc(dern.luLe.slice(11, 16)) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
       <p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + k)}${iaPrios(r, false)}${iaSources(r)}${iaFin(r)}
       ${iaSuites(r)}${iaBureau(dern, k)}
-      <div class="ia-pied"><span>Rédigé par l’agent à partir des chiffres du magasin et du manuel. Vérifiez avant d’agir.</span><span class="ia-pied-bt">${iaBoutonPdf(k, 'db-btn')}<button class="db-btn" data-iamode="a">Continuer en conversation ›</button></span></div></section>`;
+      <div class="ia-pied"><span>Rédigé par l’agent à partir des chiffres du magasin et du manuel. Vérifiez avant d’agir.</span><span class="ia-pied-bt">${iaBoutonPdf(k, 'db-btn')}${conv ? '<button class="db-btn" data-iamode="a">Continuer en conversation ›</button>' : ''}</span></div></section>`;
+  }
+  /* --- L'agent à gauche, son travail à droite (09/12/2026, Sam : « 1/3 le agent troop, 2/3 résultat de ses travaux »,
+   * puis « B » ; maquette panel/docs/maquettes/assistant-trooper, apres-2 et apres-2b) -------------------------------------
+   * La page seule (la fenêtre et le téléphone ne changent pas). À gauche, la boîte de l'agent choisi dans la frise : son
+   * portrait à l'humeur, la conversation (son constat d'ouverture, chaque question et son résumé, « Écouter » sa voix),
+   * ses questions toutes prêtes, la saisie et le micro. À droite, son travail en onglets : Sa réponse · À faire · Son
+   * rapport. Au clic sur un agent, « À faire » est ouvert ; à l'envoi d'une question, « Sa réponse ».
+   * La voix et l'écoute passent par le dashboard, qui les relaie à Troop (POST /assistant/magasin/voix et /ecoute) et
+   * qui les compte au budget IA du magasin : épuisé, ou Troop muet, ni micro ni « Écouter ». */
+  const IA_SVG_MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
+  const IA_SVG_ENV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const IA_SVG_HP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+  /** La voix est ouverte : le budget lu chez Troop, pas épuisé. */
+  const iaVoixOuverte = () => !!iaBudget() && !iaFerme();
+  const iaMicroPossible = () => iaVoixOuverte() && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  /** Le constat d'ouverture de l'agent : son premier à-faire, sinon la raison de son humeur, sinon « rien à signaler ». */
+  function iaOuverture(a) {
+    const F = iaAFaire(a), R = iaRapport(a);
+    return F.length ? agTxt(F[0].faire) : agPhrase(a) ? agTxt(agPhrase(a)) + '.' : iaRien(a, R && R.d);
+  }
+  function iaEcouter(t, i) {
+    if (!t.qid || t.modele || !iaVoixOuverte()) { return t.voixErr ? `<span class="tq-err">${esc(t.voixErr)}</span>` : ''; }
+    const J = IA.joue && IA.joue.i === i ? IA.joue : null;
+    return `<button type="button" class="tq-ec${J ? ' on' : ''}" data-iaecoute="${i}"${J && J.etat === 'prep' ? ' disabled' : ''}>${IA_SVG_HP}${J ? (J.etat === 'prep' ? 'Préparation…' : 'Arrêter') : 'Écouter'}</button>${t.voixErr ? `<span class="tq-err">${esc(t.voixErr)}</span>` : ''}`;
+  }
+  /** « Écouter » : la voix de l'agent dit le résumé gardé ; un second clic coupe. */
+  function iaJouer(i) {
+    const t = IA.fil[+i];
+    if (!t || !t.qid) { return; }
+    const J = IA.joue;
+    if (J) { if (J.audio) { J.audio.pause(); } IA.joue = null; if (J.i === +i) { iaRendre(); return; } }
+    const moi = { i: +i, etat: 'prep', audio: null };
+    IA.joue = moi; t.voixErr = ''; iaRendre();
+    ecrire('/assistant/magasin/voix', { shop: S.shop, question: t.qid })
+      .then(d => {
+        iaBudgetRecu(d.budget);
+        if (IA.joue !== moi) { return; }
+        const au = new Audio('data:audio/mpeg;base64,' + d.audio);
+        moi.audio = au; moi.etat = 'joue';
+        au.onended = au.onerror = () => { if (IA.joue === moi) { IA.joue = null; iaRendre(); } };
+        return au.play().then(() => iaRendre());
+      })
+      .catch(e => { if (IA.joue === moi) { IA.joue = null; } t.voixErr = e.message; if (e.corps) { iaBudgetRecu(e.corps.budget); } iaRendre(); });
+  }
+  /** Le micro : un clic écoute, un second arrête (une minute au plus) ; le texte va dans la case, rien ne part seul. */
+  let iaRec = null;
+  function iaMicro() {
+    if (IA.micro === 'envoi') { return; }
+    if (IA.micro === 'ecoute') { if (iaRec && iaRec.state === 'recording') { iaRec.stop(); } return; }
+    IA.micErr = '';
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(flux => {
+      const r = new MediaRecorder(flux), morceaux = [];
+      r.ondataavailable = ev => { if (ev.data && ev.data.size) { morceaux.push(ev.data); } };
+      r.onstop = () => {
+        flux.getTracks().forEach(x => x.stop());
+        if (iaRec === r) { iaRec = null; }
+        const blob = new Blob(morceaux, { type: r.mimeType || 'audio/webm' });
+        if (!blob.size) { IA.micro = null; iaRendre(); return; }
+        IA.micro = 'envoi'; iaRendre();
+        const rd = new FileReader();
+        rd.onload = () => {
+          ecrire('/assistant/magasin/ecoute', { shop: S.shop, audio: String(rd.result).replace(/^data:[^,]*,/, ''), type: blob.type })
+            .then(d => { IA.saisie = ((IA.saisie ? IA.saisie + ' ' : '') + (d.texte || '')).trim().slice(0, 500); iaBudgetRecu(d.budget); })
+            .catch(e => { IA.micErr = e.message; if (e.corps) { iaBudgetRecu(e.corps.budget); } })
+            .finally(() => { IA.micro = null; iaRendre(); const i = document.querySelector('.tq-s input'); if (i) { i.focus(); } });
+        };
+        rd.onerror = () => { IA.micro = null; IA.micErr = 'L’enregistrement est illisible : réessayez.'; iaRendre(); };
+        rd.readAsDataURL(blob);
+      };
+      iaRec = r; r.start(); IA.micro = 'ecoute'; iaRendre();
+      setTimeout(() => { if (iaRec === r && r.state === 'recording') { r.stop(); } }, 60000);
+    }).catch(e => { IA.micro = null; IA.micErr = 'Micro indisponible : ' + ((e && e.message) || 'refusé'); iaRendre(); });
+  }
+  /** La conversation de la boîte de l'agent : son constat, puis chaque question et le résumé de sa réponse. */
+  function iaTqFil(a) {
+    let h = a ? `<p class="tq-b lui tq-ouv">${iaOuverture(a)}</p>` : `<p class="tq-b lui">Choisissez un agent dans la frise, ou posez votre question : l’agent concerné vous répond.</p>`;
+    IA.fil.forEach((t, i) => {
+      h += `<p class="tq-b toi">${esc(t.q)}</p>`;
+      if (t.attente) { h += `<p class="tq-b lui tq-att">${esc(iaNomTon(t) || 'L’agent concerné')} ${iaLit(t)}</p>`; return; }
+      if (t.err) { h += `<p class="tq-b lui"><span class="tq-err">${esc(t.err)}</span></p>`; return; }
+      if (!t.r) { return; }
+      const qui = t.modele ? 'Mes modèles' : iaNomTon(t), id = (t.agent && t.agent.id) || t.ton, autre = qui && (t.modele || !a || id !== a.id);
+      h += `<div class="tq-b lui">${autre ? `<b class="tq-qui">${esc(qui)}</b>` : ''}${esc(t.r.resume)}${t.luLe ? `<i>répondu à ${esc(agHeure(t.luLe.slice(11, 16)))}</i>` : ''}${iaEcouter(t, i)}</div>`;
+    });
     return h;
+  }
+  function iaTqSaisie(a) {
+    const B = iaFerme() ? iaBudget() : null, occupe = IA.fil.some(t => t.attente) || !!B || IA.micro === 'envoi';
+    const ph = B ? iaFermeTexte(B) : IA.micro === 'ecoute' ? 'Je vous écoute… un clic sur le micro pour finir' : IA.micro === 'envoi' ? 'J’écris ce que vous avez dit…'
+      : a ? 'Écrivez à ' + a.nom + '…' : 'Posez votre question : l’agent concerné vous répond';
+    const mic = iaMicroPossible() || IA.micro ? `<button type="button" class="tq-mic${IA.micro ? ' on' : ''}" data-iamic="1" aria-pressed="${IA.micro === 'ecoute'}" aria-label="${IA.micro === 'ecoute' ? 'Arrêter et écrire' : 'Parler'}"${IA.micro === 'envoi' ? ' disabled' : ''}>${IA_SVG_MIC}</button>` : '';
+    return `<form class="tq-s" data-iaform="1"><input type="text" maxlength="500" placeholder="${esc(ph)}" value="${esc(IA.saisie)}"${occupe ? ' disabled' : ''}>${mic}<button type="submit" class="tq-env" aria-label="Envoyer"${occupe ? ' disabled' : ''}>${IA_SVG_ENV}</button></form>${IA.micErr ? `<p class="tq-err tq-micerr">${esc(IA.micErr)}</p>` : ''}`;
+  }
+  function iaTqAgent(a) {
+    const tete = a ? `<header class="tq-a-h"><img alt="" src="${esc(a.portrait)}" width="76" height="66"><div><b>${esc(a.nom)}</b>${agHumeur(a)}<small>${esc(a.fonction)}</small></div></header>`
+      : `<header class="tq-a-h"><span class="tq-ic">${iaIcone(34, IA.fil.some(t => t.attente) ? 'lit' : '')}</span><div><b>Votre équipe</b><small>L’agent que votre question regarde vous répond, et dit qui il est.</small></div></header>`;
+    const deja = new Set(IA.fil.map(t => t.q));
+    const sug = iaFerme() ? [] : a ? (a.questions || []).filter(q => !deja.has(q)).map(q => `<button type="button" class="tq-q" data-iaq="${esc(q)}">${agTxt(q)}</button>`)
+      : (iaQ().tuiles || []).map(([t, s]) => `<button type="button" class="tq-q" data-iaq="${esc(t)}" title="${esc(s)}">${agTxt(t)}</button>`);
+    const B = iaFerme() ? iaBudget() : null;   // la case est trop étroite pour la phrase : elle est dite au-dessus
+    return `<section class="tq-a" aria-label="${esc(a ? a.nom : 'Votre équipe')}">${tete}<div class="tq-fil">${iaTqFil(a)}</div>${sug.length ? `<div class="tq-sug">${sug.join('')}</div>` : ''}${B ? `<p class="tq-err tq-micerr">${esc(iaFermeTexte(B))}.</p>` : ''}${iaTqSaisie(a)}</section>`;
+  }
+  function iaTqResultat(a) {
+    const O = [['rep', 'Sa réponse']].concat(a ? [['af', 'À faire · ' + iaAFaire(a).length]] : []).concat(a && a.rapport ? [['rap', 'Son rapport']] : []);
+    const on = O.some(o => o[0] === IA.onglet) ? IA.onglet : 'rep';
+    const nav = `<nav class="tq-o" role="tablist">${O.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === on}" class="${k === on ? 'on' : ''}" data-iaong="${k}">${l}</button>`).join('')}</nav>`;
+    const corps = on === 'af' ? `<div class="ag-d-k" data-part="faire">${iaAgentQuoi(a, 'faire')}</div>`
+      : on === 'rap' ? `<div class="ag-d-k" data-part="rapport">${iaAgentQuoi(a, 'rapport')}</div>`
+        : iaReponse(false) || `<p class="ag-d-r">Sa réponse s’affiche ici : posez votre question à gauche, ou choisissez une question toute prête.</p>`;
+    return `<section class="tq-r">${nav}<div class="tq-rc">${corps}</div></section>`;
+  }
+  /** La page : l'agent (1/3) à gauche, son travail (2/3) à droite, Mes modèles dessous. */
+  function iaTroop(a) {
+    const M = iaMesModeles();
+    return `<div class="ag-d tq">${iaTqAgent(a)}${iaTqResultat(a)}</div>${M ? `<div class="tq-mods">${M}</div>` : ''}`;
   }
   function iaConversation() {
     const Q = iaQ();
@@ -6695,17 +6830,17 @@
     if (p && iaSurPage()) { iaPageRendre(p); }
   }
   function iaPageRendre(p) {
-    const m = IA.pm === 'a' ? 'a' : 'b';
     if (!IA.questions) { p.className = 'ia-page'; p.innerHTML = IA.qErr ? `<div class="db-err">L’assistant ne répond pas : ${esc(IA.qErr)}</div>` : '<div class="db-attente">Lecture de l’assistant…</div>'; return; }
     if (!IA.questions.actif) { p.className = 'ia-page'; p.innerHTML = '<div class="db-card"><p class="ia-vide">L’assistant n’est pas encore ouvert pour ce magasin. La demande au bureau reste dans sa vignette, en haut de la page.</p></div>'; return; }
-    const filEl = p.querySelector('.ia-fil'), basAvant = filEl ? filEl.scrollHeight - filEl.scrollTop - filEl.clientHeight < 40 : true;
+    // La page (09/12/2026, B) : plus de « Bilan · Conversation », l'agent à gauche et son travail à droite.
+    const filEl = p.querySelector('.tq-fil'), basAvant = filEl ? filEl.scrollHeight - filEl.scrollTop - filEl.clientHeight < 40 : true;
     const enCours = IA.fil.some(t => t.attente);
-    p.className = 'ia-page ' + (m === 'a' ? 'ma' : 'mb') + (iaFerme() ? ' ia-ferme' : '');
+    p.className = 'ia-page tq-page' + (iaFerme() ? ' ia-ferme' : '');
     iaEquipeLire(); iaBudgetLire();
-    p.innerHTML = `${iaEquipeTete(`<span class="ia-modes">${[['b', 'Bilan'], ['a', 'Conversation']].map(([k, l]) => `<button class="${m === k ? 'on' : ''}" data-iamode="${k}">${l}</button>`).join('')}</span>`)}${iaEquipe()}${iaCorps(m)}`;
+    p.innerHTML = `${iaEquipeTete('')}${iaEquipe()}${iaTroop(iaAgent(IA.agent))}`;
     iaPageHauteur(p);
     iaDessiner(p);
-    const f = p.querySelector('.ia-fil');
+    const f = p.querySelector('.tq-fil');
     if (f && basAvant) { f.scrollTop = f.scrollHeight; }
     iaLier(p, true);
     // Le rail suit : l'icône du bouton pulse pendant que l'assistant lit.
@@ -6725,8 +6860,12 @@
       IA.mode = m; iaRendre();
     }));
     // L'origine de la question part avec elle (gardée au cockpit, pour décider des agents spécialisés).
-    b.querySelectorAll('[data-iaq]:not([data-iamode])').forEach(e => e.addEventListener('click', () => iaDemander(e.dataset.iaq, null, e.classList.contains('ia-tq') ? 'tuile' : 'liste')));
-    b.querySelectorAll('[data-iaagent]').forEach(e => e.addEventListener('click', () => { IA.agent = IA.agent === e.dataset.iaagent ? '' : e.dataset.iaagent; iaRendre(); }));
+    b.querySelectorAll('[data-iaq]:not([data-iamode])').forEach(e => e.addEventListener('click', () => iaDemander(e.dataset.iaq, null, e.classList.contains('ia-tq') || e.classList.contains('tq-q') ? 'tuile' : 'liste')));
+    // Un agent choisi : « À faire » s'ouvre (09/12/2026, Sam : « 2. à faire »).
+    b.querySelectorAll('[data-iaagent]').forEach(e => e.addEventListener('click', () => { IA.agent = IA.agent === e.dataset.iaagent ? '' : e.dataset.iaagent; IA.onglet = IA.agent ? 'af' : 'rep'; iaRendre(); }));
+    b.querySelectorAll('[data-iaong]').forEach(e => e.addEventListener('click', () => { IA.onglet = e.dataset.iaong; iaRendre(); }));
+    b.querySelectorAll('[data-iamic]').forEach(e => e.addEventListener('click', iaMicro));
+    b.querySelectorAll('[data-iaecoute]').forEach(e => e.addEventListener('click', () => iaJouer(e.dataset.iaecoute)));
     agAllerLier(b);
     b.querySelectorAll('[data-iaaller]').forEach(e => e.addEventListener('click', () => iaAller(e.dataset.iaaller)));
     b.querySelectorAll('[data-iavue]').forEach(e => e.addEventListener('click', () => { IA.vues[e.dataset.iavue] = e.dataset.v; iaRendre(); }));
