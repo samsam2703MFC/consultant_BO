@@ -716,7 +716,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       `panel/bin/couleurs_commun.php`, aussi chargée par celui de `dashboard.css`) ; les données d'une feuille dans `panel/bin/couleurs_feuilles/<feuille>.php`
       (`lot`, `faite`, `permises`) : un lot n'écrit que les siennes. Lot C codé (22 valeurs au jeton, rendu inchangé sauf le bord des couvertures des manuels, 2 / 255) ;
       laissé pour Sam : le bord d'une couverture au survol (ΔE 2,6). Les règles mortes `.jm-leg`, `.jm-r`, `.jm-c`, `.jm-cl` retirées de `dashboard.css` ; `.ma-bars`
-      et `.db-fz .hs` gardées (écrites par `dashboard.js`, par des maquettes). Lots A et B à faire.
+      et `.db-fz .hs` gardées (écrites par `dashboard.js`, par des maquettes). Lot A codé (65 valeurs ; les voiles de Concurrents et de la tournée à `--veil` ;
+      `.eqp-alerte` retirée ; compte rendu `lotA.md`), lot B codé (90 valeurs ; le `color-mix` du catalogue remplacé par `var(--i18)`, posé par `catalogue.js` ;
+      cinq règles mortes de `marketing.css` retirées ; `lotB.md`). Laissés pour Sam : 8 b à ΔE > 2 (`planche-lotA-d.png`, `planche-lotB-c.png`, `planche-lotC-b.png`).
     - Tests ajoutés : `php panel/bin/tests_planning_sync.php`, `php shared/bin/tests_acces_magasin.php`.
     - **Les décisions** (05/12/2026, Sam : « prends point par point et je dis oui ou non ») : la table est dans
       `LISEZMOI.md` de l'audit ; chaque point accepté a son avant / après dans

@@ -6,6 +6,11 @@
 ΔE ≤ 2 (dont le jeton a le rôle) se codent ; les d d'identification restent, notés avec leur raison ; un b à ΔE > 2 ne se
 code pas, il va sur la planche avec le jeton proposé ; pas de `color-mix` ; une preuve avant / après au banc.
 
+**Codé le 09/12/2026 : les lots A, B et C.** Lot C ci-dessous ; lot A (13 feuilles, 65 valeurs) dans `lotA.md`, lot B (11
+feuilles, 90 valeurs, le `color-mix` du catalogue remplacé) dans `lotB.md`. Les 37 feuilles sont faites au garde-fou. **Pour
+Sam** : 8 valeurs à ΔE > 2 laissées en dur, avec la recommandation de chacune — `planche-lotC-b.png` (1), `planche-lotB-c.png`
+(5), `planche-lotA-d.png` (2).
+
 ## Le relevé (l'état de l'étude, avant les lots)
 
 `releve.json`, écrit par `AVANT=7d9b3ab68 node relever.cjs` (lit les feuilles au commit d'avant les lots ; `--verifier` dit
