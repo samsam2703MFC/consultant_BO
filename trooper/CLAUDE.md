@@ -444,6 +444,17 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     clients / sans réponse, suivi des offres, relance d'offre, offres à envoyer / appeler / relancer) passent avant le
     marketing (« offres » seul y reste : une promotion) ; `TR_COCKPIT_ROUTES` la décrit. Sa fiche avec rapport fait 5 800
     caractères (coupe à 6 000). Une fiche déjà réécrite au back office garde sa version pour les champs réécrits ;
+  - LE DIRECTEUR FINANCIER RAPPELLE LES IMPAYÉS DES MAGASINS (09/12/2026, Sam : « rappel automatique 7 jours = rappel doux,
+    14 jours rappel, ensuite mail + SMS tous les 7 jours », « le siège, pour tout le réseau ») : son poste du dashboard
+    (Factures › Émises › Impayés, `panel/src/rappels_agent.php`) envoie les rappels depuis la boîte du magasin ; ICI, ses
+    trois délais (`src/rappels_paiement.php` : réglage `rappels.delais`, 7 · 14 · 7 par défaut, des entiers de 1 à 60, le
+    rappel après le doux), réglés sur la page du poste au back office (carte `M.rappels` d'`admin.js`, op `rappels_delais`
+    d'`api/admin.php`) et lus par le dashboard de serveur à serveur (op `rappels` d'`api/boutique.php`). Le suivi se lit au
+    siège par `GET /reseau/rappels-paiement` (par magasin : mode, échu, à valider, à appeler, envoyés 7 jours, payés après
+    rappel 30 jours, sans contact ni texte). Sa fiche (version 0) le cite : responsabilités, sources, une règle, « Ce qu'il
+    sait faire », un point de contrôle (aucune facture échue de plus de 7 jours sans rappel), la section 5 du rapport ; ses
+    mots (`TR_ROLES_MOTS` : impayés, rappels / relances de paiement, créances). Une fiche déjà réécrite au back office garde
+    sa version. Test : `php trooper/tests/rappels_paiement.php`.
   - DOUZE POSTES (29/11/2026, Sam : « que manque-t-il comme postes pour un groupe de franchise de boulangerie ? » → « 1 - 2 -
     3 - 6 ») : `animateur-reseau` (MET-29, âgé, lunettes rondes, une canne : Sam), `acheteur` (MET-30), `responsable-production`
     (MET-31), `formateur` (MET-32), chacun complet (portrait, fiche, savoir-faire, rapport, contrôles, humeurs, blocs) et des
