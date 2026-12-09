@@ -405,6 +405,6 @@ curl -s "http://localhost/marketing/api/v1/marketing/erp-promotions?perPage=5" \
 ### Marketing en magasin
 
 Le menu Campagnes ouvre la **régie d'affichage** des écrans des magasins (dépôt
-signage), servie à `/signage/` sur le même serveur, dans un cadre — l'espace
+`consultant_BO`, dossier `signage/`, depuis le 09/12/2026), servie à `/signage/` sur le même serveur, dans un cadre — l'espace
 magasin (`/signage/magasin`) dans la version franchisé. Une autre adresse se
 fixe au build par `VITE_SIGNAGE_BASE`.

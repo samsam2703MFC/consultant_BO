@@ -27,11 +27,13 @@ Vite 7 + React 19 + TypeScript strict côté écran. Interface en français.
   Les anciennes adresses (`/social`, `/social_franchisee`, `SA ….dc.html`) restent servies en renvois : Meta,
   les QR codes et l'ERP les appellent encore.
   La réorganisation en quatre portails et le registre des tables : `docs/PORTAILS.md`.
-- **Le signage (régie d'affichage) est dans le Marketing** (20/11/2026, il avait son dépôt `signage`) : `signage/`
-  (Node.js ≥ 22.5, base SQLite, lire `signage/README.md`), tables **`mar_sig_`** (`sig_` avant : renommées au
-  démarrage par `signage/server/prefixe.js`, retour possible par `signage/deploy/prefixe.mjs`), livraison
-  `.github/workflows/deploy-signage.yml` (sur `signage/**` seulement ; `/var/www/signage`, service `signage`,
-  adresses `/signage`, `/film` et celles des écrans inchangées). Tests : `cd signage && npm ci && npm test`.
+- **Le signage (régie d'affichage) n'est plus dans ce dépôt** (09/12/2026) : il vit dans le dépôt `consultant_BO`
+  (samsam2703MFC/consultant_BO), dossier `signage/`, avec son historique, et c'est de là qu'il est livré
+  (`.github/workflows/deploy-signage.yml` là-bas ; celui d'ici est retiré pour qu'un ancien code ne soit jamais
+  relivré). Il avait été ici du 20/11 au 09/12/2026. Toute modification de la régie se fait là-bas. Ses tables
+  gardent le préfixe **`mar_sig_`**. Ce dépôt ne lui parle que par HTTP : « Marketing en magasin » l'affiche dans un
+  cadre (`VITE_SIGNAGE_BASE`, `/signage/` par défaut), et la régie lit la route de session du module
+  (`/api/v1/marketing/session`) pour s'ouvrir sans second mot de passe — ne pas changer cette route sans la régie.
 - La suite `api/tests/smoke.php` doit passer deux fois de suite sur la même
   base : un test qui laisse une trace n'est vrai qu'une fois.
 
