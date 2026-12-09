@@ -193,7 +193,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `php panel/bin/tests_factures.php`. **Les impayés d'un client** (03/12/2026, audit des doublons, 8 ;
   `docs/maquettes/impayes-une-lecture`) : une seule lecture (`GET /dashboard/factures/impayees`, son `resume` : échu et à
   échoir à part), pour la relance, pour Émises ouvert sur un client depuis sa fiche (`intention.client`, « ‹ Toutes les
-  factures », la relance avec l'échu coché si `relancer`) et pour la fiche Client.
+  factures », la relance avec l'échu coché si `relancer`) et pour la fiche Client. **Les notes de crédit reliées à leur facture** (07/12/2026, Sam : « un liseré vertical de quelle facture est liée à quelle note de crédit et ce que ça donne » ;
+  maquette `docs/maquettes/factures-notes-liees`, A validée le 09/12/2026) : dans Émises (et les factures d'un client), une facture qui a des notes garde son montant
+  d'origine ; dessous, une ligne par note (n°, date, ce qu'elle retire, Peppol, PDF) puis « Solde » (le montant dû, l'état du paiement), reliées par un
+  liseré gris (`.fac-lie`, `ligneFacture`) ; la recherche trouve une facture par le n° de sa note. Rien au serveur : la liste portait déjà `corrections`.
 - **Produits** (`src/produits_tfb.php`, `public/dashboard/produits.js`, 03/12/2026, module 4 du transfert, « fais tout » ;
   `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits` ; au téléphone, Tarifs et En caisse en lecture depuis le 04/12/2026)
   et reçoit cinq onglets repris du menu Produits du panel TF Buddy (`?pr=`) — **Tarifs** (le prix de chaque produit et

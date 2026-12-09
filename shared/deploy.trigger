@@ -621,4 +621,5 @@
 2026-12-06T04:18:18Z SOP du dashboard magasin : article v1.17, SOP v1.12 (P&L provisoire avant la fermeture, CA du rapport de caisse, micro-icônes de la barre, Frais de la structure de marque, filtre À venir, écart des Prix comparés)
 2026-12-09T19:08:48Z Dashboard magasin › Mon marketing › la liste d'une saison : les ventes de cette saison (N) à côté de N-1 (Qté, CA TTC, CA HT) et l'écart dessous, en montant et en % ; une saison en cours se compare aux mêmes jours de l'an dernier (Sam, 09/12/2026)
 2026-12-09T19:11:12Z Dashboard magasin › Factures : la facture composée a une page « Détail des tickets » (chaque ticket, ses articles, son total) (Sam, 09/12/2026)
+2026-12-09T19:09:39Z Dashboard magasin › Factures › Émises : chaque note de crédit et le solde sous leur facture, reliés par un liseré vertical ; la recherche trouve une facture par le n° de sa note (Sam, 07/12/2026)
 2026-12-09T19:12:20Z Dashboard magasin › Bon de commande : l’aperçu resté sans réponse attend 45 s, dit « Le Marketing n’a pas répondu à temps » (plus « l’enregistrement a pu se faire ») et propose « Réessayer » (Sam, 09/12/2026)
