@@ -239,5 +239,8 @@ function tr_el_transcrire(string $audio, string $mime, int $budget = TR_ECOUTE_B
         $msg = is_array($j) ? (string) (is_array($j['detail'] ?? null) ? ($j['detail']['message'] ?? '') : ($j['detail'] ?? $j['message'] ?? '')) : '';
         throw new TrRefusApi('Scribe : HTTP ' . $code . ($msg !== '' ? ' — ' . tr_sans_secret($msg) : ''), $code ?: 502, 'ecoute');
     }
-    return ['texte' => trim((string) $j['text'])];
+    // La durée écoutée (payée à la minute, src/boutiques.php) : la fin du dernier mot de Scribe, sinon ≈ 32 kbit/s.
+    $mots = is_array($j['words'] ?? null) ? $j['words'] : [];
+    $fin = $mots ? (float) (end($mots)['end'] ?? 0) : 0.0;
+    return ['texte' => trim((string) $j['text']), 'secondes' => round($fin > 0 ? $fin : strlen($audio) / 4000, 2)];
 }

@@ -32,7 +32,7 @@ const TR_BTQ_ROLE = 'community-manager';
 const TR_BTQ_POSTS_MAX = 9;          // 3 par semaine, sur trois semaines
 const TR_BTQ_JOURS_MAX = 21;         // trois semaines au plus
 const TR_BTQ_MARGE = 0.40;           // un appel en cours peut encore coûter ≈ 0,40 $ (comme le plafond du PDG)
-const TR_BTQ_VOIX_JOUR = 80;         // phrases dites ou dictées par boutique et par jour (ElevenLabs n'est pas compté au budget)
+const TR_BTQ_VOIX_JOUR = 80;         // phrases dites ou dictées par boutique et par jour (en plus du budget, depuis le 09/12/2026)
 const TR_BTQ_AUDIO_MAX = 4 * 1024 * 1024;
 const TR_BTQ_JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 
@@ -96,7 +96,8 @@ function tr_btq_budget(string $client, string $boutique, bool $complet = false):
         'pct' => $r['affiche'] > 0 ? (int) min(100, round($montre / $r['affiche'] * 100)) : 100, 'epuise' => $epuise];
     if ($complet) $out += ['reel_budget' => $r['reel'], 'reel_depense' => round($reel, 2), 'coef' => $r['coef'],
         'reel_pub' => round(tr_btq_depenses_declarees($client, $boutique, date('Y-m-01 00:00:00'), 'pub'), 2),
-        'reel_ia' => round(tr_btq_depenses_declarees($client, $boutique, date('Y-m-01 00:00:00'), 'ia'), 2)];
+        'reel_ia' => round(tr_btq_depenses_declarees($client, $boutique, date('Y-m-01 00:00:00'), 'ia'), 2),
+        'reel_voix' => round(tr_btq_depenses_declarees($client, $boutique, date('Y-m-01 00:00:00'), 'voix'), 2)];
     return $out;
 }
 
@@ -499,6 +500,45 @@ function tr_btq_audit(array $in): array {
 //  La voix : il dit SA dernière phrase (jamais un texte envoyé) ; la dictée du gérant.
 // ---------------------------------------------------------------------------
 
+/*
+ * La voix et l'écoute au budget (09/12/2026, Sam : « 1 oui » — les prix d'ElevenLabs de la facture, réglés au back office,
+ * × le coefficient du client, et le community manager aussi). Avant : ElevenLabs n'était pas compté au budget, seulement
+ * borné à TR_BTQ_VOIX_JOUR par jour. Les prix sont en euros RÉELS : `boutique.prix_voix` par 1 000 caractères dits,
+ * `boutique.prix_ecoute` par minute écoutée ; un réglage `….<client>` passe devant. Une voix ou une écoute payée est une
+ * dépense déclarée (ai_tro_btq_depenses, genre `voix`), comptée dans tr_btq_depense comme la pub et « Avec Trooper ».
+ * Budget épuisé : 402 (type budget), sans appel à ElevenLabs.
+ */
+const TR_BTQ_PRIX_VOIX = '0.30';     // € réels par 1 000 caractères (ElevenLabs, à régler sur la facture)
+const TR_BTQ_PRIX_ECOUTE = '0.01';   // € réels par minute (Scribe)
+
+/** Les prix de la voix et de l'écoute d'un client, en euros réels. */
+function tr_btq_prix(string $client): array {
+    $lire = static fn(string $cle, string $def) => max(0.0, (float) str_replace(',', '.', (string) (tr_reglage("$cle.$client", '') ?: tr_reglage($cle, $def))));
+    return ['voix' => round($lire('boutique.prix_voix', TR_BTQ_PRIX_VOIX), 4), 'ecoute' => round($lire('boutique.prix_ecoute', TR_BTQ_PRIX_ECOUTE), 4)];
+}
+
+/** Refuse (402) quand le budget du mois de la boutique est épuisé. */
+function tr_btq_ouvert_ou_refus(string $client, string $boutique): void {
+    if (tr_btq_budget($client, $boutique)['epuise']) throw new TrRefusApi('Le budget IA du mois de ta boutique est épuisé : la voix reste à l\'écrit jusqu\'au 1er.', 402, 'budget');
+}
+
+/** Une voix ou une écoute payée : une dépense déclarée, genre `voix`, sa propre référence. */
+function tr_btq_payer(string $client, string $boutique, string $nom, string $libelle, float $reel): void {
+    if ($reel <= 0) return;
+    $now = tr_maintenant();
+    tr_q("INSERT INTO ai_tro_btq_depenses (client, boutique, nom, ref, genre, libelle, reel, statut, cree, maj) VALUES (?,?,?,?,?,?,?,'engage',?,?)",
+        [$client, $boutique, mb_substr($nom, 0, 120), 'voix:' . bin2hex(random_bytes(8)), 'voix', mb_substr($libelle, 0, 200), round($reel, 4), $now, $now]);
+}
+
+/** Dit un texte avec la voix de Troop, payé au budget de la boutique : refus avant tout appel si le budget est épuisé. */
+function tr_btq_dire_paye(string $client, string $boutique, string $nom, string $texte, string $mode, string $libelle): array {
+    tr_btq_ouvert_ou_refus($client, $boutique);
+    tr_btq_voix_compter($client, $boutique);
+    $r = tr_el_dire($texte, $mode);
+    tr_btq_payer($client, $boutique, $nom, $libelle, mb_strlen(trim(mb_substr($texte, 0, 2500))) / 1000 * tr_btq_prix($client)['voix']);
+    return $r + ['budget' => tr_btq_budget($client, $boutique)];
+}
+
 /** Compte une utilisation de la voix pour la boutique aujourd'hui ; refuse au-delà de TR_BTQ_VOIX_JOUR. */
 function tr_btq_voix_compter(string $client, string $boutique): void {
     $cle = "btq.voix.$client.$boutique";
@@ -514,8 +554,18 @@ function tr_btq_voix(array $in): array {
     $boutique = tr_btq_boutique((string) ($in['boutique']['id'] ?? $in['boutique'] ?? ''));
     $p = json_decode((string) tr_reglage("btq.phrase.$client.$boutique", ''), true);
     if (!is_array($p) || trim((string) ($p['texte'] ?? '')) === '') throw new InvalidArgumentException('rien à dire');
-    tr_btq_voix_compter($client, $boutique);
-    return tr_el_dire((string) $p['texte'], (int) ($p['h'] ?? 3) >= 5 ? 'crie' : 'parle');
+    return tr_btq_dire_paye($client, $boutique, (string) ($in['boutique']['nom'] ?? ''), (string) $p['texte'], (int) ($p['h'] ?? 3) >= 5 ? 'crie' : 'parle', 'Voix du community manager');
+}
+
+/**
+ * La voix d'un agent du dashboard du magasin (l'Assistant IA, 09/12/2026) : le serveur du dashboard envoie la partie
+ * parlée d'une réponse qu'il a GARDÉE (jamais un texte du navigateur), et l'humeur de l'agent. 400 caractères au plus.
+ */
+function tr_btq_voix_agent(array $in): array {
+    [$client, $boutique, $nom] = tr_btq_qui($in);
+    $texte = trim(mb_substr((string) ($in['texte'] ?? ''), 0, 400));
+    if ($texte === '') throw new InvalidArgumentException('texte : la phrase à dire');
+    return tr_btq_dire_paye($client, $boutique, $nom, $texte, (int) ($in['humeur'] ?? 3) >= 5 ? 'crie' : 'parle', 'Voix d’un agent (Assistant IA)');
 }
 
 /** La dictée du gérant (ElevenLabs Scribe) : {audio: base64, type: audio/…} → {texte}. */
@@ -525,8 +575,11 @@ function tr_btq_ecoute(array $in): array {
     $audio = base64_decode((string) ($in['audio'] ?? ''), true);
     if ($audio === false || $audio === '') throw new InvalidArgumentException('audio illisible');
     if (strlen($audio) > TR_BTQ_AUDIO_MAX) throw new InvalidArgumentException('enregistrement trop long');
+    tr_btq_ouvert_ou_refus($client, $boutique);
     tr_btq_voix_compter($client, $boutique);
-    return tr_el_transcrire($audio, (string) ($in['type'] ?? 'audio/webm'));
+    $r = tr_el_transcrire($audio, (string) ($in['type'] ?? 'audio/webm'));
+    tr_btq_payer($client, $boutique, (string) ($in['boutique']['nom'] ?? ''), 'Écoute (dictée)', (float) ($r['secondes'] ?? 0) / 60 * tr_btq_prix($client)['ecoute']);
+    return ['texte' => (string) $r['texte'], 'budget' => tr_btq_budget($client, $boutique)];
 }
 
 /* --- la pub des posts et la rédaction de « Avec Trooper » (04/12/2026) -------------------------------------------- */
@@ -644,6 +697,7 @@ function tr_btq_budget_detail(string $client, string $boutique): array {
     $pub = tr_btq_depenses_declarees($client, $boutique, $depuis, 'pub');
     $questions = round((float) tr_val("SELECT COALESCE(SUM(reel), 0) FROM ai_tro_btq_depenses WHERE client = ? AND boutique = ? AND statut = 'engage' AND genre = 'ia' AND cree >= ? AND ref LIKE ?",
         [$client, $boutique, $depuis, TR_BTQ_REF_QUESTION . '%']), 4);
-    $textes = max(0.0, tr_btq_depense($client, $boutique, $depuis) - $pub - $questions);   // conversations + rédaction déclarée
-    return ['questions' => round($questions * $coef, 2), 'textes' => round($textes * $coef, 2), 'pub' => round($pub * $coef, 2)];
+    $voix = tr_btq_depenses_declarees($client, $boutique, $depuis, 'voix');
+    $textes = max(0.0, tr_btq_depense($client, $boutique, $depuis) - $pub - $questions - $voix);   // conversations + rédaction déclarée
+    return ['questions' => round($questions * $coef, 2), 'textes' => round($textes * $coef, 2), 'pub' => round($pub * $coef, 2), 'voix' => round($voix * $coef, 2)];
 }
