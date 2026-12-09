@@ -43,7 +43,8 @@ function bancApoEcrit(string $s, array $a): int
     bancApoEtat($E);
     return 1;
 }
-/** La boîte mail du magasin, FICTIVE. */
+/** La boîte mail du magasin, FICTIVE (sans BANC_IMAP : avec elle, la vraie boîte du banc, boite_banc.php). */
+if (!getenv('BANC_IMAP')) {
 function bmCompte(string $shop): ?array
 {
     return getenv('BANC_SANS_BOITE') ? null : ['adresse' => 'gosselies@atelierby.example', 'nom' => 'L’Atelier By Gosselies', 'motDePasse' => '', 'utilisateur' => '', 'imap' => [], 'smtp' => []];
@@ -56,4 +57,5 @@ function bmEnvoyer(string $shop, array $c, array $a, array $cc, string $objet, s
     $J[] = ['de' => $c['adresse'], 'a' => $a, 'objet' => $objet, 'texte' => $texte];
     file_put_contents($f, json_encode($J, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
     return ['<banc-' . count($J) . '@atelierby.example>', null];
+}
 }

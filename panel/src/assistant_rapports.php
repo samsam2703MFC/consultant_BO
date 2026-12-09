@@ -9,7 +9,7 @@ declare(strict_types=1);
  *     récurrence des clients). Contrôle qualité : suit les notes des contrôles qualité. Formateur : s'il y a des produits
  *     en attente de validation de formation. »
  *
- * Les humeurs et les « à faire » d'assistant_agents.php viennent de Troop (ses jauges). Ici, ce que quatre agents savent
+ * Les humeurs et les « à faire » d'assistant_agents.php viennent de Troop (ses jauges). Ici, ce que cinq agents savent
  * en plus PARCE QUE LE DASHBOARD LE SAIT DÉJÀ : chacun lit, sur le serveur, la même réponse que la page qui porte le sujet
  * (aucune table lue ici, aucun chiffre calculé deux fois) :
  *
@@ -25,6 +25,9 @@ declare(strict_types=1);
  *                          (marketing/src/fidelite_profils.php, ce qui est déjà lu : rien ne se relit à TF Buddy ici)
  *   Contrôle qualité       les notes des contrôles photo du mois (consultant/src/controles_qualite.php)
  *   Formateur              les formations continues diffusées au magasin (formation/src/formation_continue.php)
+ *   Directeur financier    (09/12/2026, « l'agent financier doit pouvoir s'occuper des rappels de paiement et te faire un
+ *                          rapport ») les impayés des entreprises et leurs rappels (src/rappels_agent.php, rpLire sans la
+ *                          boîte : rien ne se planifie, rien ne part ; des comptes et des montants, aucun nom)
  *
  * Un rapport : des lignes {libelle, valeur, detail, ton: '' | ok | mal, vue, bouton} — un petit tableau où seule la couleur
  * du chiffre parle — et des « à faire » de la forme d'agtAFaire {faire, raison, vue, bouton}, que l'écran ajoute à ceux de
@@ -146,6 +149,12 @@ function agrVente(?array $offres, ?array $suivi, int $now): array
 function agrGroupe(string $groupe, array $lignes): array
 {
     return array_map(static fn ($l) => $l + ['groupe' => $groupe], $lignes);
+}
+
+/** « 332,80 € » : un montant de factures, au centime. */
+function agrMontant(float $v): string
+{
+    return number_format($v, 2, ',', "\u{a0}") . "\u{a0}€";
 }
 
 /** « 1 926 € » ; vide à zéro. */
@@ -444,6 +453,52 @@ function agrFormation(?array $dossiers): array
 }
 
 /* ---------------------------------------------------------------------------
+ * Directeur financier : les impayés des entreprises et leurs rappels
+ * ------------------------------------------------------------------------- */
+/**
+ * $lu : rpLire du magasin sans la boîte (mode, delais, chiffres) et `connu` (le poste déjà choisi une fois), ou null si
+ * les factures ne se lisent pas. Les à-faire du poste allumé (valider, appeler) sont ceux de rpAFaire dans la rangée : le
+ * rapport en donne les comptes. Éteint ou jamais allumé avec de l'échu : relancer est au magasin.
+ */
+function agrFinancier(?array $lu): array
+{
+    $vue = ['factures:emises:impayes', 'Ouvrir les impayés'];
+    if ($lu === null || !is_array($lu['chiffres'] ?? null)) {
+        return ['lignes' => [agrLigne('Impayés des entreprises', 'pas lu', 'les factures ne se lisent pas pour l’instant dans TF Buddy', '', ...$vue)], 'aFaire' => []];
+    }
+    $ch = $lu['chiffres'];
+    $mode = (int) ($lu['mode'] ?? 0);
+    $d = (array) ($lu['delais'] ?? []);
+    $ech = (array) ($ch['echues'] ?? []);
+    $n = (int) ($ech['n'] ?? 0); $ne = (int) ($ech['entreprises'] ?? 0); $m = (float) ($ech['montant'] ?? 0);
+    $L = [];
+    $L[] = $n > 0
+        ? agrLigne('Factures échues', agrMontant($m), agrCompte($n, 'facture') . ' · ' . agrCompte($ne, 'entreprise'), 'mal', ...$vue)
+        : agrLigne('Factures échues', 'aucune', 'les entreprises sont à jour', 'ok', ...$vue);
+    $L[] = agrLigne('Rappels de paiement', !empty($lu['connu']) ? mb_strtolower((string) (((array) ($lu['modes'] ?? []))[$mode] ?? '')) : 'jamais allumés',
+        isset($d['doux'], $d['rappel'], $d['puis']) ? 'doux à ' . (int) $d['doux'] . ' jours, rappel à ' . (int) $d['rappel'] . ', puis tous les ' . (int) $d['puis'] . ' jours'
+            . (($d['source'] ?? '') === 'reseau' ? '' : ' (délais d’origine)') : '', $mode === 0 && $n > 0 ? 'mal' : '', ...$vue);
+    if ($mode > 0) {
+        $av = (int) ($ch['aValider'] ?? 0); $ap = (int) ($ch['aAppeler'] ?? 0);
+        $L[] = agrLigne('À valider', (string) $av, $av > 0 ? 'rappels écrits, ils attendent votre accord' : '', $av > 0 ? 'mal' : '', ...$vue);
+        $L[] = agrLigne('À appeler', (string) $ap, $ap > 0 ? 'rappels sans paiement, ou pas de contact dans la fiche' : '', $ap > 0 ? 'mal' : '', ...$vue);
+        $L[] = agrLigne('Rappels envoyés · 7 jours', (string) (int) ($ch['envoyes7'] ?? 0), '', '', ...$vue);
+    }
+    $p = $ch['payes30'] ?? null;
+    if (is_array($p) && (!empty($lu['connu']) || (int) ($p['n'] ?? 0) > 0)) {
+        $pn = (int) ($p['n'] ?? 0);
+        $L[] = agrLigne('Payées après un rappel · 30 jours', (string) $pn, $pn > 0 ? agrMontant((float) ($p['montant'] ?? 0)) : '', $pn > 0 ? 'ok' : '', ...$vue);
+    }
+    if ((int) ($ch['suspendues'] ?? 0) > 0) { $L[] = agrLigne('Rappels suspendus', (string) (int) $ch['suspendues'], 'paiement annoncé ou litige', '', ...$vue); }
+    $F = [];
+    if ($mode === 0 && $n > 0) {
+        $F[] = ['faire' => 'Relancer les factures échues', 'raison' => agrCompte($ne, 'entreprise') . ', ' . agrMontant($m) . ' échus : le Directeur financier ne relance pas (éteint)',
+            'vue' => $vue[0], 'bouton' => $vue[1]];
+    }
+    return ['lignes' => $L, 'aFaire' => $F];
+}
+
+/* ---------------------------------------------------------------------------
  * La lecture et la route
  * ------------------------------------------------------------------------- */
 /** Ce qui est gardé sous une clé depuis moins d'AGR_GARDE secondes (ceo_app_setting) ; null sinon, ou si on le veut frais. */
@@ -521,6 +576,15 @@ function agrRapport(string $agent, int $shop, bool $frais = false): array
                 catch (Throwable $e) { error_log('rapport d’agent, formations : ' . $e->getMessage()); }
             }
             return agrFormation($d);
+        case 'directeur-financier':
+            if (!function_exists('rpLire')) { return agrFinancier(null); }
+            try {
+                rpTables();
+                $E = rpEntreprises($shop, false);
+                // Sans la boîte : rpLire ne planifie rien et rien ne part.
+                $lu = $E === null ? null : rpLire((string) $shop, null, null, $E) + ['connu' => rpReglage((string) $shop)['connu']];
+            } catch (Throwable $e) { error_log('rapport d’agent, impayés : ' . $e->getMessage()); $lu = null; }
+            return agrFinancier($lu);
     }
     return ['lignes' => [], 'aFaire' => []];
 }

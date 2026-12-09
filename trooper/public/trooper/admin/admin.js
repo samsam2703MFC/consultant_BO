@@ -692,6 +692,16 @@
   // chaque fonction du poste »). Adresse : #poste:<id>/<onglet>.
   // l'ordre (29/11/2026, Sam : « les humeurs dépendent d'un scoring, ce scoring vient d'un tableau (questions, contrôles et rapport) ») :
   // les questions → le scoring → les humeurs ; puis la fiche, la formation, le rapport
+  // les rappels de paiement des magasins (09/12/2026, Sam : « rappel doux à 7 jours, rappel à 14, puis e-mail + SMS tous les
+  // 7 jours » ; « le siège, pour tout le réseau ») : le Directeur financier les fait depuis le dashboard de chaque magasin ;
+  // ses trois délais se règlent ici, les magasins les lisent sans les régler.
+  M.rappels = () => {
+    const d = S.rappels_delais || { doux: 7, rappel: 14, puis: 7 }, ch = (k, t) => `<label class="champ">${t}<input type="number" min="1" max="60" step="1" data-rp="${k}" value="${d[k]}" style="width:90px"> <small style="display:inline">jours</small></label>`;
+    return `<div class="carte" data-rappels><div class="ligne"><h2 style="margin:0">Rappels de paiement des magasins</h2><span class="esp"></span><small class="aide" style="margin:0">${d.defaut ? 'délais d\'origine' : 'réglés au siège'}</small></div>
+      <p class="aide" style="margin:2px 0 8px">Les factures échues des entreprises de chaque magasin, comptées depuis l'échéance. Le même calendrier pour tout le réseau : les magasins le lisent dans leurs impayés, ils ne le changent pas. Un message par entreprise ; « à appeler » après trois rappels.</p>
+      <div class="ligne">${ch('doux', 'Rappel doux à J+')}${ch('rappel', 'Rappel à J+')}${ch('puis', 'Puis e-mail + SMS tous les')}
+        <span class="esp"></span>${d.defaut ? '' : '<button class="btn petit" data-rp-origine>7 · 14 · 7</button>'}<button class="btn fonce" data-rp-ok>Enregistrer</button></div></div>`;
+  };
   const ONGLETS = [['resume', 'Résumé'], ['savoir', 'Ce qu\'il sait faire'], ['questions', '1. Questions et contrôles'], ['scoring', '2. Scoring'], ['humeurs', '3. Ses 5 humeurs'], ['fiche', 'Fiche'], ['formation', 'Formation'], ['rapport', 'Rapport'], ['historique', 'Historique']];
   const ONGLET = {
     resume(p, f, r, cs) {
@@ -703,7 +713,7 @@
         <div class="page-deux"><div class="carte poste role" data-poste="${p.id}"><h2>Son rôle</h2><div class="champs">${M.champs(p)}
           <div class="ligne"><span class="aide" style="margin:0">Vide = le texte d'origine. Les mots-clés font deviner le poste dès la question.</span><span class="esp"></span><button class="btn fonce" data-poste-ok="${p.id}">Enregistrer</button></div></div></div>
           <div class="carte"><h2>Ses 5 humeurs</h2><div class="cinq grand">${[1, 2, 3, 4, 5].map(n => `<button class="humeur-mini" data-onglet="humeurs" title="${esc(f.fiche['humeur_' + n] || '')}"><img src="${M.humeur(p, n)}" alt=""><small>H${n} · ${esc(S.humeurs.bilans[n])}</small></button>`).join('')}</div>
-            <h2 style="margin-top:16px">Ses derniers rapports</h2>${M.derniers(p, 3)}</div></div>`;
+            <h2 style="margin-top:16px">Ses derniers rapports</h2>${M.derniers(p, 3)}</div></div>${p.id === 'directeur-financier' ? M.rappels() : ''}`;
     },
     savoir(p) {
       return `<div class="carte"><h2>Ce qu'il sait faire</h2><p class="aide" style="margin:2px 0 8px">Une ligne par savoir-faire : ce qu'il sait faire, avec quoi (ses outils dans Troop, les routes du cockpit et du Social, les règles), et à quoi on voit que c'est bien fait. C'est une partie de sa fiche (versions dans l'Historique).</p>${M.savoir(p)}</div>`;
@@ -961,6 +971,8 @@
     const o = e.target.closest('[data-onglet]'); if (o && posteId()) { onglet = o.dataset.onglet; adresse(); rendre(); return; }
     const id = posteId(), b = e.target.closest('button'); if (!id || !b) return;
     const pp = S.postes.find(x => x.id === id), c0 = x => x.closest('[data-echelle]');
+    if ('rpOk' in b.dataset) { const z = b.closest('[data-rappels]'), v = k => z.querySelector(`[data-rp="${k}"]`).value; enregistrer({ op: 'rappels_delais', doux: v('doux'), rappel: v('rappel'), puis: v('puis') }, 'Délais des rappels enregistrés.'); return; }
+    if ('rpOrigine' in b.dataset) { enregistrer({ op: 'rappels_delais', defaut: true }, 'Délais d\'origine : 7 · 14 · 7.'); return; }
     if ('qNew' in b.dataset) { J.tiroir(pp, ''); return; }
     if (b.dataset.qEdit) { J.tiroir(pp, b.dataset.qEdit); return; }
     if (b.dataset.qTest) { testerQuestion(pp, b.dataset.qTest, b); return; }
