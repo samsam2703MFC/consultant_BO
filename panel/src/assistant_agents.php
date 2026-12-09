@@ -374,7 +374,7 @@ function agtBudgetDe(mixed $b): ?array
         'pct' => $budget > 0 ? (int) min(100, round($depense / $budget * 100)) : 100, 'epuise' => $epuise, 'revient' => '1ᵉʳ ' . (AGT_MOIS[$suivant] ?? '')];
     if (is_array($b['detail'] ?? null)) {
         $d = $b['detail'];
-        $out['detail'] = ['questions' => round((float) ($d['questions'] ?? 0), 2), 'textes' => round((float) ($d['textes'] ?? 0), 2), 'pub' => round((float) ($d['pub'] ?? 0), 2)];
+        $out['detail'] = ['questions' => round((float) ($d['questions'] ?? 0), 2), 'textes' => round((float) ($d['textes'] ?? 0), 2), 'pub' => round((float) ($d['pub'] ?? 0), 2), 'voix' => round((float) ($d['voix'] ?? 0), 2)];
     }
     return $out;
 }
