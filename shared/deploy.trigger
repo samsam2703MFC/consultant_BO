@@ -627,3 +627,4 @@
 2026-12-09T19:16:46Z Dashboard magasin › Mon marketing › la liste d'une saison : l'écart avec N-1 en % seulement, le montant au survol (Sam, 09/12/2026)
 2026-12-09T19:23:04Z Pilotage › Entraînement de l'IA : photos guides des tâches — pour chaque tâche, des photos avec leurs textes (illimité, bouton +) qui disent ce que la photo doit montrer ; l'IA les reçoit avec chaque photo à noter, le volet de notation les montre, pas les magasins (Sam, 09/12/2026)
 2026-12-09T19:29:33Z Dashboard magasin › Mon équipe : deux lignes dans la fenêtre d'un service (horaire coupé) — une ligne tirée dans un espace libre s'ajoute, trois au plus par jour, la couleur juge le total du jour ; chaque ligne est un service au panel, rien au serveur (Sam, 09/12/2026)
+2026-12-09T19:42:07Z Dashboard magasin › décision 24 : lot 4 (Opérationnel, un seul bleu des canaux) et suite des lots 2 et 3 (Sam, 09/12/2026)

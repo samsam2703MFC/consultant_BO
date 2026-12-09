@@ -1,0 +1,1140 @@
+{
+ "lot": 4,
+ "avant": "a57cf6990",
+ "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19)",
+ "captures": "1280 × 900, échelle 2",
+ "declarations_changees": 90,
+ "ecrans": [
+  {
+   "ecran": "operationnel",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "duel-combines",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "duel-clients",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "duel-panier",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "vitrine",
+   "vue": "ops",
+   "points": 6445,
+   "total": 22379520,
+   "ecart_max_canal": 4,
+   "zone": [
+    1578,
+    6724,
+    1837,
+    7147
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "fiche-stock",
+   "vue": "ops",
+   "points": 2905886,
+   "total": 4608000,
+   "ecart_max_canal": 11,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false,
+   "sans_le_voile": {
+    "points": 134348,
+    "total": 4608000,
+    "ecart_max_canal": 7,
+    "zone": [
+     403,
+     320,
+     2124,
+     1515
+    ],
+    "octets_identiques": false
+   }
+  },
+  {
+   "ecran": "fiche-produit",
+   "vue": "ops",
+   "points": 2687784,
+   "total": 4608000,
+   "ecart_max_canal": 11,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false,
+   "sans_le_voile": {
+    "points": 6406,
+    "total": 4608000,
+    "ecart_max_canal": 2,
+    "zone": [
+     1578,
+     1092,
+     1837,
+     1515
+    ],
+    "octets_identiques": false
+   }
+  },
+  {
+   "ecran": "equipe",
+   "vue": "ops",
+   "points": 514601,
+   "total": 23470080,
+   "ecart_max_canal": 7,
+   "zone": [
+    542,
+    6528,
+    2509,
+    7115
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "b2b",
+   "vue": "ops",
+   "points": 3154183,
+   "total": 4608000,
+   "ecart_max_canal": 11,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false,
+   "sans_le_voile": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  },
+  {
+   "ecran": "commandes",
+   "vue": "ops",
+   "points": 2202962,
+   "total": 4608000,
+   "ecart_max_canal": 29,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false,
+   "sans_le_voile": {
+    "points": 2060,
+    "total": 4608000,
+    "ecart_max_canal": 29,
+    "zone": [
+     630,
+     384,
+     1335,
+     665
+    ],
+    "octets_identiques": false
+   }
+  },
+  {
+   "ecran": "invendus",
+   "vue": "ops",
+   "points": 2799148,
+   "total": 4608000,
+   "ecart_max_canal": 11,
+   "zone": [
+    0,
+    0,
+    2559,
+    1799
+   ],
+   "octets_identiques": false,
+   "sans_le_voile": {
+    "points": 0,
+    "octets_identiques": true
+   }
+  },
+  {
+   "ecran": "stock",
+   "vue": "ops",
+   "points": 250609,
+   "total": 22251520,
+   "ecart_max_canal": 4,
+   "zone": [
+    570,
+    7912,
+    2481,
+    8391
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "mois-canaux",
+   "vue": "mois",
+   "points": 22634,
+   "total": 14996480,
+   "ecart_max_canal": 30,
+   "zone": [
+    574,
+    3948,
+    2403,
+    4647
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "mois-canal-ouvert",
+   "vue": "mois",
+   "points": 49648,
+   "total": 14888960,
+   "ecart_max_canal": 30,
+   "zone": [
+    574,
+    3948,
+    2477,
+    5117
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "semaine-canaux",
+   "vue": "semaine",
+   "points": 18603,
+   "total": 15764480,
+   "ecart_max_canal": 29,
+   "zone": [
+    574,
+    3944,
+    2411,
+    4561
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "promotions",
+   "vue": "promos",
+   "points": 9758,
+   "total": 8238080,
+   "ecart_max_canal": 29,
+   "zone": [
+    732,
+    752,
+    2471,
+    1195
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "telephone",
+   "vue": "ops",
+   "points": 28902,
+   "total": 3974880,
+   "ecart_max_canal": 7,
+   "zone": [
+    246,
+    354,
+    721,
+    1497
+   ],
+   "octets_identiques": false
+  }
+ ],
+ "regles_touchees": [
+  {
+   "selecteur": ".db-casc>div:last-child",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-fz .hs i.c.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-stbar.ko",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-stt .tr.neg",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-stbar.wa",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-cmdt .tr.neg",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": "em.bdl",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-per .c.clair em",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-pro-part.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-split-bar i.w",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-split-g>div.w",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-split-g .w .v",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".co-tuile:hover",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".co-delta.ok",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".co-delta.ko",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".co-pile i.w",
+   "elements_a_l_ecran": 30
+  },
+  {
+   "selecteur": ".co-mode.w",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".co-verdict.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-j7.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-fl .pis",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".eq-tab tbody tr[data-eqsel]:hover td",
+   "elements_a_l_ecran": 54
+  },
+  {
+   "selecteur": ".eq-tab tr.eq-dep td",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".eq-c.vide",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".eq-c.cur",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-vd.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".db-stt .grp",
+   "elements_a_l_ecran": 7
+  },
+  {
+   "selecteur": ".db-stt .grp.ko",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".vt-ht:focus-visible",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".vt-q:focus-visible",
+   "elements_a_l_ecran": 9
+  },
+  {
+   "selecteur": ".vt-l",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".vt-l .n b",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".vt-bd i.vd",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".vt-bd i.now",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".vt-jl",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".op-v3 .jg",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-v3.on.S",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".op-v3.on.M",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-jg",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-tbh td.h.vr",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-hleg i.r",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-hb .c span.vr",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-arbre tr.nv1:hover>td,.op-arbre tr.nv2:hover>td",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-al.clic:hover",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": "#db-fiche .fi-voile",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".fi-x",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".fi-seg",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".fi-seg button",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".fi-tab tr.moi td",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-duel .dh .chip.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-piste .pb",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".op-piste .val.dedans",
+   "elements_a_l_ecran": 5
+  },
+  {
+   "selecteur": ".op-duel.b2b .seg.fait",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".op-duel.b2b .val.fin",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-crb .lap",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".op-crb .pap",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".op-crb .cibp",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".op-crb .objp",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".op-dleg i.lap",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".op-crb .cl",
+   "elements_a_l_ecran": 18
+  },
+  {
+   "selecteur": ".op-dleg i.cl",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".fi-rchip.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".fi-rjn.ok>span",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".fi-rverdict.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".fi-radapt.fait.ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": "#db-invm .fi-voile",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": "#db-stk .fi-voile",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".sk-rep.go",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".sk-rep .eq b",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".sk-lg i.l",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".sk-gr .gl",
+   "elements_a_l_ecran": 7
+  },
+  {
+   "selecteur": ".sk-gr .fu",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".sk-gr polyline.vi",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".sk-gr circle.vi",
+   "elements_a_l_ecran": 9
+  },
+  {
+   "selecteur": ".sk-sc .b",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".op-piste .objm",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".db-al.u3",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".cn-bar i.w,.cn-leg i.w",
+   "elements_a_l_ecran": 4
+  },
+  {
+   "selecteur": ".pm-bdg.w",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".op-rb",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": "#db-b2b .fi-voile,#db-cmdm .fi-voile,#db-eqm .fi-voile",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".im-photos .ph",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".im-actf .im-photos label.plus",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".fr-ops .fr-c",
+   "elements_a_l_ecran": 7
+  },
+  {
+   "selecteur": ".db-frise.sept.fr-ops .fr-c.on",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".op-ds .op-crbtog button.on",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".op-ds .op-v3.on.S,.op-ds .op-v3.on.M,.op-ds .op-v3.on.L",
+   "elements_a_l_ecran": 0
+  }
+ ],
+ "erreurs_de_page": [],
+ "planche": {
+  "planches": [
+   {
+    "fichier": "planche-lot4a.png",
+    "largeur": 2388,
+    "hauteur": 6590
+   },
+   {
+    "fichier": "planche-lot4b.png",
+    "largeur": 2388,
+    "hauteur": 6634
+   },
+   {
+    "fichier": "planche-lot4c.png",
+    "largeur": 2388,
+    "hauteur": 5804
+   },
+   {
+    "fichier": "planche-lot4d.png",
+    "largeur": 2388,
+    "hauteur": 5382
+   }
+  ],
+  "ecrans": [
+   {
+    "ecran": "vitrine",
+    "titre": "La vitrine, S, M et L ouverts",
+    "points": 6445,
+    "ecart_max_canal": 4
+   },
+   {
+    "ecran": "equipe",
+    "titre": "L’équipe du jour, une personne choisie",
+    "points": 514601,
+    "ecart_max_canal": 7
+   },
+   {
+    "ecran": "stock",
+    "titre": "Le stock déplié",
+    "points": 250609,
+    "ecart_max_canal": 4
+   },
+   {
+    "ecran": "fiche-stock",
+    "titre": "La fiche de stock d’un produit (et le voile)",
+    "points": 2905886,
+    "ecart_max_canal": 11
+   },
+   {
+    "ecran": "commandes",
+    "titre": "Les commandes du jour (le bleu du webshop, et le voile)",
+    "points": 2202962,
+    "ecart_max_canal": 29
+   },
+   {
+    "ecran": "telephone",
+    "titre": "L’Opérationnel au téléphone",
+    "points": 28902,
+    "ecart_max_canal": 7
+   }
+  ],
+  "codes_agrandis": [
+   {
+    "ou": "La vitrine : une ligne de produit",
+    "valeurs": [
+     {
+      "role": "filet de la ligne",
+      "avant": "#eee6db",
+      "apres": "var(--line)",
+      "deltaE": 1.93
+     },
+     {
+      "role": "heure vendue de la frise",
+      "avant": "#ebe5dc",
+      "apres": "var(--chip)",
+      "deltaE": 0.43
+     },
+     {
+      "role": "nom du produit",
+      "avant": "#1d1d1b",
+      "apres": "var(--ink)",
+      "deltaE": 1.71
+     }
+    ]
+   },
+   {
+    "ou": "Le stock : l’en-tête d’un groupe",
+    "valeurs": [
+     {
+      "role": "fond du groupe",
+      "avant": "#f6f1ea",
+      "apres": "var(--total-line)",
+      "deltaE": 0.82
+     }
+    ]
+   },
+   {
+    "ou": "L’équipe : une heure sans personne",
+    "valeurs": [
+     {
+      "role": "fond de la case vide",
+      "avant": "#f8f2e9",
+      "apres": "var(--total-line)",
+      "deltaE": 1.48
+     }
+    ]
+   },
+   {
+    "ou": "La fiche de stock : le graphique",
+    "valeurs": [
+     {
+      "role": "grille",
+      "avant": "#ece6de",
+      "apres": "var(--line)",
+      "deltaE": 1.32
+     },
+     {
+      "role": "fond des heures à venir",
+      "avant": "#f7f3ed",
+      "apres": "var(--total-line)",
+      "deltaE": 0.21
+     },
+     {
+      "role": "vente du jour (trait, point, légende)",
+      "avant": "#1d1d1b",
+      "apres": "var(--ink)",
+      "deltaE": 1.71
+     }
+    ]
+   },
+   {
+    "ou": "Au téléphone : le duel avec J−7",
+    "valeurs": [
+     {
+      "role": "piste",
+      "avant": "#efe9e0",
+      "apres": "var(--chip)",
+      "deltaE": 0.43
+     }
+    ]
+   },
+   {
+    "ou": "Au téléphone : les onglets S, M, L de la vitrine",
+    "valeurs": [
+     {
+      "role": "piste de la jauge",
+      "avant": "#eee6da",
+      "apres": "var(--chip)",
+      "deltaE": 1.38
+     }
+    ]
+   }
+  ],
+  "bleu_des_canaux": {
+   "avant": "#1F5F8B",
+   "apres": "var(--canal-web)",
+   "deltaE": 6.1,
+   "ecrans": [
+    "mois-canaux",
+    "mois-canal-ouvert",
+    "semaine-canaux",
+    "promotions",
+    "commandes"
+   ]
+  },
+  "laisses_pour_sam": [
+   {
+    "valeur": "#FBECD8",
+    "fois": 5,
+    "propose": "var(--prize-soft)",
+    "deltaE": 2.3,
+    "ou": "Le fond d’une part pro à surveiller, d’un produit qui va manquer (vitrine), d’une heure sous la prévision (short life)",
+    "note": "au banc : l’étiquette « manque » au téléphone (dans la capture de la ligne suivante)",
+    "capture": false
+   },
+   {
+    "valeur": "#F8E0E3",
+    "fois": 5,
+    "propose": "var(--stop-soft)",
+    "deltaE": 3.3,
+    "ou": "Le fond d’une rupture, d’une part pro trop haute, d’une heure vide",
+    "note": "--chart-prev, plus proche (ΔE 3), est réservé aux graphiques",
+    "capture": true
+   },
+   {
+    "valeur": "#8C1020",
+    "fois": 4,
+    "propose": "var(--chart-real)",
+    "deltaE": 11,
+    "ou": "Le texte de la projection du duel (au téléphone), d’une part pro trop haute",
+    "note": "la projection : --chart-real, comme le duel au bureau (.op-ds) ; la part pro trop haute : --stop (ΔE 8,5)",
+    "capture": true
+   },
+   {
+    "valeur": "#E9C4C9",
+    "fois": 1,
+    "propose": "var(--chart-prev)",
+    "deltaE": 5,
+    "ou": "Les hachures de la projection du duel (au téléphone ; au bureau, .op-ds les couvre)",
+    "note": "dans la capture de la ligne précédente",
+    "capture": false
+   },
+   {
+    "valeur": "#A61E1E",
+    "fois": 3,
+    "propose": "var(--stop)",
+    "deltaE": 2.8,
+    "ou": "Le texte et le tracé d’une baisse d’un canal (Mois, canal ouvert)",
+    "note": "son fond est passé à --stop à 10 % (ΔE 0,5 posé sur blanc)",
+    "capture": true
+   },
+   {
+    "valeur": "#2A78D6",
+    "fois": 3,
+    "propose": "var(--chart-goal)",
+    "deltaE": 7.2,
+    "ou": "Les ventes cumulées de la fiche de stock (trait, légende) ; le focus d’une ligne de promotion",
+    "note": "le plus proche, --mc-fb (ΔE 3), est le bleu de Facebook ; le focus irait à --accent ; le point choisi (le même bleu à 7 %) suivrait",
+    "capture": true
+   },
+   {
+    "valeur": "#9B1324",
+    "fois": 2,
+    "propose": "var(--stop)",
+    "deltaE": 6.9,
+    "ou": "« Sans recuisson » de la fiche de stock (texte) ; le nombre de produits à manquer (couvert au bureau)",
+    "capture": true
+   },
+   {
+    "valeur": "#FBE3E6",
+    "fois": 1,
+    "propose": "var(--stop-soft)",
+    "deltaE": 3.3,
+    "ou": "« Sans recuisson » de la fiche de stock (fond)",
+    "note": "dans la capture de la ligne précédente",
+    "capture": false
+   },
+   {
+    "valeur": "#9F1424",
+    "fois": 1,
+    "propose": "var(--stop)",
+    "deltaE": 6.2,
+    "ou": "Les invendus : le texte de l’étiquette « casse »",
+    "note": "--accent, plus proche (ΔE 4,8), n’est pas une perte",
+    "capture": true
+   },
+   {
+    "valeur": "#FBE3E5",
+    "fois": 1,
+    "propose": "var(--stop-soft)",
+    "deltaE": 2.9,
+    "ou": "Les invendus : le fond de l’étiquette « casse »",
+    "note": "dans la capture de la ligne précédente",
+    "capture": false
+   },
+   {
+    "valeur": "#FDF0D8",
+    "fois": 1,
+    "propose": "var(--prize-soft)",
+    "deltaE": 2,
+    "ou": "Les invendus : le fond de l’étiquette « qualité »",
+    "note": "dans la même capture",
+    "capture": false
+   },
+   {
+    "valeur": "#EADFCE",
+    "fois": 1,
+    "propose": "var(--line)",
+    "deltaE": 3.8,
+    "ou": "L’équipe du jour : le bord d’une heure",
+    "capture": true
+   },
+   {
+    "valeur": "#F8E3E5",
+    "fois": 2,
+    "propose": "var(--stop-soft)",
+    "deltaE": 2.8,
+    "ou": "Le fond d’un verdict « à revoir » (promotions du mois), d’un jour sous J−7 (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#FFF2E3",
+    "fois": 2,
+    "propose": "var(--chip)",
+    "deltaE": 4.2,
+    "ou": "Le fond de la promotion du jour, de l’étiquette « devis » d’un client pro (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#B8742A",
+    "fois": 2,
+    "propose": "var(--prize)",
+    "deltaE": 4.1,
+    "ou": "L’équipe : le four et la production d’une heure (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#222222",
+    "fois": 4,
+    "propose": "var(--ink)",
+    "deltaE": 3.4,
+    "ou": "Short life : le liseré de l’heure en cours (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#F3E9C9",
+    "fois": 1,
+    "propose": "var(--prize-soft)",
+    "deltaE": 3.8,
+    "ou": "Objectif du jour atteint : la piste de la barre dorée (pas à l’écran du banc)",
+    "note": "dans l’or de l’objectif atteint : garder est recommandé",
+    "capture": false
+   },
+   {
+    "valeur": "rgba(192,24,43,.35)",
+    "fois": 1,
+    "propose": "rgba(163, 32, 20, 0.35)",
+    "deltaE": 5.2,
+    "ou": "Le stock : le liseré d’un stock négatif (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#F2E6D6",
+    "fois": 1,
+    "propose": "var(--prize-soft)",
+    "deltaE": 3.2,
+    "ou": "L’équipe : l’étiquette « production » (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#E9EEF6",
+    "fois": 1,
+    "propose": "var(--chart-goal-soft)",
+    "deltaE": 3.1,
+    "ou": "La fiche de stock : la réponse « pas besoin de recuire » (pas à l’écran du banc)",
+    "note": "jeton d’identification",
+    "capture": false
+   },
+   {
+    "valeur": "#6F675E",
+    "fois": 1,
+    "propose": "var(--muted)",
+    "deltaE": 4.6,
+    "ou": "La fiche de stock : une cuisson passée (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#D8D1C7",
+    "fois": 1,
+    "propose": "var(--line)",
+    "deltaE": 3.6,
+    "ou": "Au téléphone : la poignée d’une feuille (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#F3F7F3",
+    "fois": 1,
+    "propose": "var(--table-head)",
+    "deltaE": 3,
+    "ou": "La vitrine : le fond de l’heure d’un produit (couvert par l’état de l’heure)",
+    "capture": false
+   },
+   {
+    "valeur": "#FFF6E8",
+    "fois": 1,
+    "propose": "var(--total-line)",
+    "deltaE": 3.6,
+    "ou": "L’équipe : la ligne choisie (couverte au bureau par .op-ds)",
+    "capture": false
+   },
+   {
+    "valeur": "#F3F7FB",
+    "fois": 1,
+    "propose": "var(--table-head)",
+    "deltaE": 4.5,
+    "ou": "La vitrine : l’onglet long life choisi (couvert par .op-ds)",
+    "capture": false
+   },
+   {
+    "valeur": "#E9DCC6",
+    "fois": 1,
+    "propose": "var(--prize-soft)",
+    "deltaE": 2.7,
+    "ou": "Le duel du B2B : les hachures de J−7 (couvertes par .op-ds)",
+    "capture": false
+   },
+   {
+    "valeur": "#BDB3A6",
+    "fois": 1,
+    "propose": "var(--faint)",
+    "deltaE": 2,
+    "ou": "La frise de la journée : l’équipe hors poste (couverte par .op-ds)",
+    "capture": false
+   },
+   {
+    "valeur": "#8A5A12",
+    "fois": 1,
+    "propose": "var(--prize-ink)",
+    "deltaE": 4.3,
+    "ou": "La frise de la journée : l’étiquette d’une ligne (pas à l’écran du banc)",
+    "capture": false
+   },
+   {
+    "valeur": "#6B4A14",
+    "fois": 1,
+    "propose": "var(--prize-ink)",
+    "deltaE": 4.6,
+    "ou": "La frise de la journée : le texte de la vitrine (ligne retirée le 19/11/2026)",
+    "capture": false
+   },
+   {
+    "valeur": "#A83B48",
+    "fois": 1,
+    "propose": "var(--chart-real)",
+    "deltaE": 2.4,
+    "ou": "La frise des postes : l’intensité 3 (règle sans doute morte)",
+    "capture": false
+   }
+  ],
+  "bleus_laisses": [
+   {
+    "valeur": "#1F5F8B",
+    "fois": 10,
+    "propose": "var(--chart-goal)",
+    "deltaE": 6.1,
+    "ou": "Les clients pro en bleu (carte B2B, part du pro, le bord de la carte des canaux), une commande « en cours », l’étiquette « facture », un invendu « dégustation »",
+    "note": "le pro irait au brun du B2B (--canal-pro) ; les autres au bleu --chart-goal",
+    "capture": true
+   },
+   {
+    "valeur": "#0F3B5C",
+    "fois": 5,
+    "propose": null,
+    "deltaE": 18.2,
+    "ou": "Le canal livraison (barre, tuile, piles, étiquette) : à voir dans les cartes des canaux plus haut",
+    "note": "gardé : au bleu du click & collect, les deux canaux ne se distingueraient plus",
+    "capture": false
+   },
+   {
+    "valeur": "#2F5D8A",
+    "fois": 3,
+    "propose": null,
+    "deltaE": 7.3,
+    "ou": "La fin de journée J−7 du duel au téléphone ; le texte « trop » d’un produit (couvert au bureau)",
+    "note": "J−7, comparaison, pas un objectif : --chart-goal n’a pas le rôle ; au bureau, .op-ds le met à --muted-2",
+    "capture": false
+   },
+   {
+    "valeur": "#9FBBD6",
+    "fois": 1,
+    "propose": null,
+    "deltaE": 13.7,
+    "ou": "Les hachures de J−7 du duel au téléphone (avec #C6D8E8), dans la capture précédente",
+    "note": "aucun jeton proche ; au bureau, .op-ds les met à --chip et blanc : le même choix au téléphone ?",
+    "capture": false
+   },
+   {
+    "valeur": "#1F4E8C",
+    "fois": 2,
+    "propose": "var(--chart-goal)",
+    "deltaE": 12.3,
+    "ou": "La réponse « pas besoin de recuire » ; le prix d’une promotion (pas à l’écran du banc)",
+    "note": "le même qu’à Semaine et Tâches",
+    "capture": false
+   },
+   {
+    "valeur": "#1F3F5E",
+    "fois": 1,
+    "propose": null,
+    "deltaE": 17.5,
+    "ou": "La fin de journée J−7 dans la barre du duel (couverte par .op-ds)",
+    "note": "J−7, pas un objectif",
+    "capture": false
+   }
+  ],
+  "presque_jetons_gardes_pour_le_role": [
+   {
+    "valeur": "#E7F0F7",
+    "jeton": "--chart-goal-soft",
+    "deltaE": 1.9,
+    "ou": "L’étiquette « facture » d’un client pro",
+    "pourquoi": "jeton réservé aux graphiques"
+   },
+   {
+    "valeur": "#E6EEF5",
+    "jeton": "--chart-goal-soft",
+    "deltaE": 1.9,
+    "ou": "L’étiquette « click & collect »",
+    "pourquoi": "jeton réservé aux graphiques"
+   },
+   {
+    "valeur": "#DDE7EF",
+    "jeton": "--chart-goal-soft",
+    "deltaE": 1,
+    "ou": "L’étiquette « livraison »",
+    "pourquoi": "jeton réservé aux graphiques"
+   },
+   {
+    "valeur": "#E2EEF7",
+    "jeton": "--chart-goal-soft",
+    "deltaE": 0.9,
+    "ou": "Un invendu « dégustation »",
+    "pourquoi": "jeton réservé aux graphiques"
+   },
+   {
+    "valeur": "#E2ECF5",
+    "jeton": "--chart-goal-soft",
+    "deltaE": 1,
+    "ou": "Un produit « trop » (couvert au bureau)",
+    "pourquoi": "jeton réservé aux graphiques"
+   },
+   {
+    "valeur": "#F0E9DF",
+    "jeton": "--chip",
+    "deltaE": 0.7,
+    "ou": "Le filet entre les cuissons de la fiche de stock",
+    "pourquoi": "un jeton de surface pour un filet"
+   },
+   {
+    "valeur": "#E6DED3",
+    "jeton": "--line",
+    "deltaE": 1.5,
+    "ou": "La piste d’une jauge de la frise des jours",
+    "pourquoi": "le jeton des filets pour un fond"
+   },
+   {
+    "valeur": "#2F6EA5",
+    "jeton": "--chart-goal",
+    "deltaE": 1.9,
+    "ou": "Le bleu de J−7 (duel, courbes, tableau) et du long life ×12",
+    "pourquoi": "J−7, comparaison, pas un objectif"
+   }
+  ]
+ }
+}
