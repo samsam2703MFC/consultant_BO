@@ -49,8 +49,10 @@ ceux de la racine du dépôt.
   `marketing/app/docs/PORTAILS.md` est l'état du dépôt marketing au 09/12/2026, gardée pour son avancement détaillé).
 - **Le signage (régie d'affichage) n'est pas ici** : entré dans le Marketing le 20/11/2026, il en est sorti le
   09/12/2026 pour le dossier `signage/` à la racine de `consultant_BO` (lire `signage/CLAUDE.md` ; livraison
-  `.github/workflows/deploy-signage.yml`). L'application l'affiche toujours dans un cadre (« Marketing en magasin »,
-  `VITE_SIGNAGE_BASE`) et la régie lui demande qui est connecté : les deux se parlent par HTTP, pas par le dépôt.
+  `.github/workflows/deploy-signage.yml`). Toute modification de la régie se fait là-bas ; ses tables gardent le
+  préfixe **`mar_sig_`**. L'application ne lui parle que par HTTP : « Marketing en magasin » l'affiche dans un cadre
+  (`VITE_SIGNAGE_BASE`, `/signage/` par défaut), et la régie lit la route de session du module
+  (`/api/v1/marketing/session`) pour s'ouvrir sans second mot de passe — ne pas changer cette route sans la régie.
 - La suite `api/tests/smoke.php` doit passer deux fois de suite sur la même
   base : un test qui laisse une trace n'est vrai qu'une fois.
 

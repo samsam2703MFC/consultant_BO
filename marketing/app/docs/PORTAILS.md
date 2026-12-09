@@ -74,7 +74,9 @@ Chaque étape est mise en ligne séparément, après accord.
    signage versé (`mar_sig_`, SQLite → MySQL). **Fait le 20/11/2026** pour le code et les noms : `signage/`
    (historique gardé), livraison `.github/workflows/deploy-signage.yml`, tables `sig_` → `mar_sig_` renommées dans
    la base SQLite de la régie (au démarrage, `signage/server/prefixe.js`) et dans sa copie MariaDB ; la régie
-   reste en SQLite (le passage à MySQL est un autre chantier).
+   reste en SQLite (le passage à MySQL est un autre chantier). **Le 09/12/2026** la régie quitte ce dépôt pour
+   `consultant_BO`, dossier `signage/` (historique gardé, mêmes tables `mar_sig_`, même service, mêmes adresses) :
+   elle est livrée de là-bas, et `signage/` comme `.github/workflows/deploy-signage.yml` sont retirés d'ici.
 3. **Formations** : module extrait du cockpit, `crm_mo_` / `crm_fmt_` repris du CRM.
 4. **Pilotage** : `ceo_` / `con_` / `pla_` / `mot_` / `mac_` → `pil_` (vues de bascule), PWA consultant
    versée.
@@ -92,7 +94,7 @@ Chaque étape est mise en ligne séparément, après accord.
 | 2c. Tables `mar_` du cockpit | **définitions** reprises par la migration `045_tables_reprises_du_cockpit.sql` (23 tables, sans clé étrangère vers `ceo_shop`). **Reste** : le code du cockpit qui les lit et les écrit (voir l'écart ci-dessous) |
 | 2e. Social n'existe plus seul : `/marketing/social/` ouvert seul renvoie au même écran dans le rail du Marketing (`?ecran=social-…`) | fait |
 | 2f. Écrans de Social réécrits dans le Marketing, puis `social/` effacé (renvois gardés pour Meta, QR codes, ERP) | fait (06/11/2026) — 15 écrans du réseau (`src/views/social/`, routes `social-*`), l'espace boutique des franchisés (`/marketing/franchise/`, `src/views/franchise/`), l'API dans `api/social/` (déployée par `ci.yml`) ; le dossier `social/`, `social.yml` et le cadre (`SocialView`) n'existent plus |
-| 2d. Signage | à faire |
+| 2d. Signage | fait le 20/11/2026 (ici, `signage/`, tables `mar_sig_`) ; parti dans `consultant_BO/signage/` le 09/12/2026 |
 | 3 à 7 | à faire |
 
 ### Écart ouvert : le cockpit écrit encore dans les tables du Marketing
