@@ -45,13 +45,18 @@ require_once __DIR__ . '/coach_objectifs.php';
 // Les douze agents de Troop, qui remplacent les coachs et le Professeur au dashboard (04/12/2026).
 require_once __DIR__ . '/assistant_agents.php';
 require_once __DIR__ . '/assistant_rapports.php';   // le rapport propre au magasin de quatre agents, lu au clic (05/12/2026)
+require_once __DIR__ . '/assistant_posts.php';      // le community manager prépare et programme des posts, par le Marketing (09/12/2026)
 // Le stock théorique des matières et les commandes à réceptionner, pour l'acheteur (04/12/2026).
 require_once __DIR__ . '/stock_theorique.php';
 require_once __DIR__ . '/appels_offres.php';
 require_once __DIR__ . '/offres_agent.php';   // les offres aux clients et leur suivi : outil offres_clients (05/12/2026)
 
 const AM_MODELE = 'claude-opus-5-5';
-const AM_ECRANS = ['produits', 'taches', 'semaine', 'mois', 'fidelite', 'ops', 'promos', 'concurrence', 'stock', 'cmdfour', 'appels', 'aucun'];
+// Les écrans et fonctions d'une priorité : les clés d'AGT_ECRANS (src/assistant_agents.php) et « aucun ». Les douze premiers sont ceux
+// d'avant le 09/12/2026, dans leur ordre ; les suivants s'ajoutent à la fin. Chaque agent n'en propose que les siens (AGT_FONCTIONS).
+const AM_ECRANS = ['produits', 'taches', 'semaine', 'mois', 'fidelite', 'ops', 'promos', 'concurrence', 'stock', 'cmdfour', 'appels', 'aucun', 'posts', 'messages',
+    'commentaires', 'avis', 'calendrier', 'offres', 'commandes', 'tournees', 'bureaux', 'panier', 'marketing', 'foodcost', 'planning', 'plan', 'cloture',
+    'reclamations', 'photos', 'photosko', 'tachesjour', 'formations', 'manuels', 'actions', 'bureau'];
 const AM_QUESTIONS = [
     'tuiles' => [
         ['Comment s’est passée ma semaine ?', 'ventes, équipe, contrôles, clients'],
@@ -224,7 +229,7 @@ Tu connais le magasin par la fiche de faits jointe (JSON, lue dans l'ERP au mome
 - La fiche porte aussi les résultats des contrôles qualité en photo (`controlesPhotos`) : chaque photo de contrôle notée par le consultant au barème du réseau, conforme à partir du seuil indiqué. Tous les personnages les reprennent, quels que soient leurs accents : dans un bilan (la semaine, la journée, quoi améliorer, ce qui marche), dis toujours où en sont les photos de contrôle. Une non-conformité des sept derniers jours se cite avec ce que le consultant a relevé, dit avec tes mots, et avec le document du manuel qui dit comment la corriger ; une non-conformité majeure ou critique devient une priorité, écran taches. Sans non-conformité, une phrase suffit (les photos notées sont conformes, l'exemplaire se salue). Une photo rendue et pas encore notée n'est ni bonne ni mauvaise : ne la juge pas, tu ne la vois pas. Une photo non rendue est un contrôle pas fait.
 - Tu cites le manuel opératoire, comme le Professeur (Sam, 18/11/2026 : « les coachs aussi doivent citer le manuel opératoire ») : chaque priorité ou conseil qui demande un geste à l'équipe (un contrôle ou une photo à reprendre, la vitrine, le comptoir, l'hygiène, l'ouverture, la fermeture, une recette, une pratique de vente) s'appuie sur le document du manuel qui le décrit. Pour une photo non conforme, la fiche donne le document probable du contrôle (`documentProbableDuManuel`) : lis-le (manuel_lire) avant d'en tirer le geste et, s'il ne parle pas de ce contrôle, cherche le bon (manuel_chercher) ; pour le reste, cherche-le, en parallèle des autres outils. Nomme le document dans la phrase (son titre ou son code) et mets son id dans `sources`. Un document « brouillon » ou « à valider » se signale en trois mots. Un conseil que le manuel ne couvre pas reste un conseil de coach : ne lui invente pas de document. Les chiffres du magasin ne viennent jamais du manuel.
 - Quand c'est utile, propose deux priorités, trois au plus, de la plus rentable à la plus simple ; chacune : un titre d'action, un constat d'une phrase parlée avec un chiffre arrondi, le gain s'il se calcule simplement (« environ 1 000 € par semaine », sinon vide), et l'écran du dashboard où agir.
-- Les écrans possibles : produits (ventes par produit), taches (contrôles et checklists), semaine, mois, fidelite (profils et clients), ops (la journée : commandes, pertes, stock), promos (promotions et bundles), concurrence (les prix relevés chez les concurrents), stock (le stock des matières et les inventaires), cmdfour (les commandes fournisseurs : commander, réceptionner une livraison), appels (les appels d'offres aux fournisseurs : relire un brouillon, l'envoyer), aucun.
+- Les écrans possibles (champ « ecran » d'une priorité) : produits (les ventes par produit), taches (les tâches, les contrôles et les checklists), semaine (les chiffres de la semaine), mois (les chiffres du mois), fidelite (la fidélité : profils et clients), ops (la journée : commandes, pertes, stock), promos (les promotions et les bundles), concurrence (les prix relevés chez les concurrents), stock (le stock des matières et les inventaires), cmdfour (les commandes fournisseurs : commander, réceptionner une livraison), appels (les appels d’offres aux fournisseurs : relire un brouillon, l’envoyer), posts (préparer un ou plusieurs posts avec le franchisé, ici même, aux modèles de la marque), messages (les messages privés de Facebook et d’Instagram), commentaires (les commentaires sous les posts), avis (les avis Google du magasin), calendrier (le calendrier des posts programmés), offres (les offres de prix aux clients et leur suivi), commandes (les commandes du jour et leurs tournées), tournees (les tournées de livraison), bureaux (les bureaux livrés et les demandes de bureau), panier (l’analyse des ventes : panier moyen, familles, produits), marketing (le marketing du magasin : campagnes du réseau et les siennes), foodcost (le food cost et la marge, produit par produit), planning (le planning de l’équipe), plan (le plan de production du jour), cloture (la clôture de production : les invendus du jour), reclamations (les réclamations aux fournisseurs), photos (les photos de contrôle notées non conformes, à refaire), photosko (les photos de contrôle demandées et pas rendues), tachesjour (les tâches du jour pas encore faites), formations (les formations de l’équipe et leur suivi), manuels (les manuels à feuilleter), actions (le plan d’action du magasin), bureau (les demandes du magasin au bureau), aucun. Quand ton personnage nomme tes fonctions, tu ne proposes que celles-là : l'écran d'un autre poste vaut « aucun ».
 - Les questions de suite sont courtes (moins de 60 caractères), posées par le franchisé, et la fiche ou les outils doivent permettre d'y répondre.
 - Le food cost et les frais de personnel du mois sont dans la fiche (`mesures`, le mois en cours et le mois dernier, avec leur source) ; quand l'un vaut null, n'en parle pas et dis en une phrase ce qui manque. La marge d'un produit se lit avec prix_concurrence, prix_a_monter ou forces_faiblesses (coût de recette du magasin, sinon du réseau) ; sans coût, n'en parle pas. Ne parle pas du résultat du magasin.
 - Quand un bloc « objectifs » suit la fiche, ce sont TES objectifs 2026 pour ce magasin : la cible, la mesure, l'écart et ce qu'il vaut (`ceQueVautLEcart`). Un objectif qui n'y est pas, tu ne le suis pas. Un objectif tenu se dit en une phrase ; un objectif manqué se dit avec son écart arrondi et son levier.
@@ -243,7 +248,7 @@ function amSchema(): array
     $txt = ['type' => 'string'];
     return [
         'type' => 'object', 'additionalProperties' => false,
-        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources', 'sansReponse'],
+        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources', 'sansReponse', 'autrePoste', 'posts'],
         'properties' => [
             'titre' => $txt,
             'resume' => $txt,
@@ -262,6 +267,13 @@ function amSchema(): array
             // L'agent n'a pas pu répondre (05/12/2026) : l'écran propose alors de transmettre la question au bureau
             // (src/assistant_bureau.php). Il ne le devine pas dans le texte.
             'sansReponse' => ['type' => 'boolean'],
+            // Les agents restent à leur poste (09/12/2026, src/assistant_agents.php, agtCadre) : une question qui est le
+            // métier d'un autre poste lui est passée (son identifiant ; « aucun » sinon), et c'est lui qui répond.
+            'autrePoste' => ['type' => 'string', 'enum' => array_merge(['aucun'], array_keys(AGT_AGENTS))],
+            // Le community manager prépare des posts (09/12/2026, src/assistant_posts.php) : combien, sur quelle idée. Il ne
+            // les écrit pas ici : le Marketing les propose, aux modèles de la marque. « 0 » pour toute autre question.
+            'posts' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['nombre', 'idee'],
+                'properties' => ['nombre' => ['type' => 'string', 'enum' => ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']], 'idee' => $txt]],
         ],
     ];
 }
@@ -1010,7 +1022,8 @@ function amDemander(array $faits, string $question, array $fil, string $ton, int
         $systeme = [['type' => 'text', 'text' => AIA_SYSTEME_PROF], ['type' => 'text', 'text' => AIA_CONSIGNES, 'cache_control' => ['type' => 'ephemeral']]];
         if ($forces !== []) { $systeme[] = ['type' => 'text', 'text' => amOutilsForcesTexte($forces)]; }
         // Le Formateur de l'équipe (04/12/2026) : le même agent du manuel, sous son nom.
-        if ($agent !== null) { $systeme[] = ['type' => 'text', 'text' => "Dans l'équipe du magasin, tu t'appelles {$agent['nom']} (le Professeur d'avant) : présente-toi sous ce nom si on te le demande."]; }
+        // Son cadre (09/12/2026) : ses fonctions, les autres postes à qui passer une question, ce qu'un magasin ne change pas.
+        if ($agent !== null) { $systeme[] = ['type' => 'text', 'text' => "Dans l'équipe du magasin, tu t'appelles {$agent['nom']} (le Professeur d'avant) : présente-toi sous ce nom si on te le demande.\n\n" . agtCadre($agent)]; }
     } else {
         ['modele' => $modele, 'effort' => $effort] = amModele();
         $tours = AM_TOURS; $secondes = AM_SECONDES;
@@ -1037,6 +1050,8 @@ function amDemander(array $faits, string $question, array $fil, string $ton, int
         $rep = $t['r'];
         if (isset($rep['visuels'])) { $rep['visuels'] = aiaVisuelsPourFil($rep['visuels']); }
         if (isset($rep['sources']) && is_array($rep['sources'])) { $rep['sources'] = array_values(array_filter(array_map(static fn ($x) => is_array($x) ? ($x['id'] ?? null) : $x, $rep['sources']), 'is_string')); }
+        // Le bouton que le serveur a posé sur une priorité (`action`, 09/12/2026) n'est pas du modèle : il ne lui revient pas.
+        if (isset($rep['priorites']) && is_array($rep['priorites'])) { $rep['priorites'] = array_map(static fn ($x) => is_array($x) ? array_diff_key($x, ['action' => 1]) : $x, $rep['priorites']); }
         $messages[count($messages) - 1]['content'][] = ['type' => 'text', 'text' => 'Question : ' . mb_substr((string) $t['q'], 0, 400)];
         $messages[] = ['role' => 'assistant', 'content' => [['type' => 'text', 'text' => json_encode($rep, JSON_UNESCAPED_UNICODE)]]];
         $messages[] = ['role' => 'user', 'content' => []];
@@ -1133,33 +1148,116 @@ function wr_assistant_magasin(): array
     $budget = agtBudget($sid);
     if ($budget !== null && $budget['epuise']) { http_response_code(402); return ['error' => agtBudgetEpuise($budget), 'code' => 'BUDGET_IA_EPUISE', 'budget' => $budget]; }
     $agent = agtChoisir(is_string($b['ton'] ?? null) ? $b['ton'] : '', $q, $sid);
-    $ton = agtMoteur($agent);
     // Le Formateur (le manuel) ne lit pas l'ERP : il démarre tout de suite, sur le sommaire du manuel et les photos de contrôle.
-    $faits = $ton === 'professeur' ? ['aujourdhui' => date('Y-m-d') . ' (' . amJour(date('Y-m-d')) . ')', 'luLe' => null, 'sommaire' => aiaManuelSommaireTexte(),
+    $faitsDe = static fn (string $ton): array => $ton === 'professeur' ? ['aujourdhui' => date('Y-m-d') . ' (' . amJour(date('Y-m-d')) . ')', 'luLe' => null, 'sommaire' => aiaManuelSommaireTexte(),
         'controlesPhotos' => amControlesPhotosProfesseur($sid)] : amFaits($sid);
     $fil = is_array($b['fil'] ?? null) ? $b['fil'] : [];
     $orig = in_array($b['origine'] ?? '', AM_ORIGINES, true) ? (string) $b['origine'] : 'libre';
+    $t0 = microtime(true);
+    // L'agent répond, ou passe la question au poste dont c'est le métier, qui répond (amRepondre). La question est gardée
+    // sous l'agent qui répond ; ce qu'a coûté le premier compte aussi (référence « -passe »).
+    ['r' => $r, 'agent' => $agent, 'faits' => $faits, 'passe' => $passe, 'premier' => $premier] = amRepondre($agent, $q, $fil, $sid, $faitsDe);
     $garde = agtCleGardee($agent['id']);
     $conv = aiaConversation($sid, $garde, (string) ($b['conversation'] ?? ''), $q);
-    $t0 = microtime(true);
-    $r = amDemander($faits, $q, $fil, $ton, $sid, null, $agent);
     $ms = (int) round((microtime(true) - $t0) * 1000);
     $demandes = $r['reponse']['visuels'] ?? [];
     $qid = aiaGarderQuestion($conv, $sid, $garde, $orig, $q, count($fil), $r, $ms, is_array($demandes) ? min(AIA_VISUELS_MAX, count($demandes)) : 0);
     // Ce que la question a coûté part au budget de la boutique chez Troop, une fois par question (sa référence).
+    if ($premier !== null) { $budget = agtConso($sid, $qid, (string) ($premier['modele'] ?? ''), is_array($premier['usage'] ?? null) ? $premier['usage'] : [], 'Assistant IA · ' . $passe['de']['nom'] . ' (question passée)', null, '-passe') ?? $budget; }
     $budget = agtConso($sid, $qid, (string) ($r['modele'] ?? ''), is_array($r['usage'] ?? null) ? $r['usage'] : [], 'Assistant IA · ' . $agent['nom']) ?? $budget;
     $de = ['id' => $agent['id'], 'nom' => $agent['nom'], 'portrait' => $agent['portrait'], 'humeur' => $agent['humeur'], 'devine' => $agent['devine']];
     // Une erreur garde sa question (son numéro) : l'écran propose de la transmettre au bureau (src/assistant_bureau.php).
-    if (isset($r['erreur'])) { http_response_code(502); return ['error' => $r['erreur'], 'question' => $qid, 'agent' => $de, 'budget' => $budget]; }
-    $reponse = $r['reponse'];
+    if (isset($r['erreur'])) { http_response_code(502); return ['error' => $r['erreur'], 'question' => $qid, 'agent' => $de, 'budget' => $budget] + ($passe !== null ? ['passe' => $passe] : []); }
+    $posts = amPostsDemandes($r['reponse'], $agent, $sid);
+    $reponse = amReponseDe($r['reponse'], $agent);
     $reponse['sansReponse'] = !empty($reponse['sansReponse']);
     $reponse['visuels'] = aiaVisuels($demandes, $sid, $qid);
     $reponse['sources'] = aiaSources($reponse['sources'] ?? []);
     $avec = !empty($r['outils']) ? ' · outils : ' . implode(', ', array_unique($r['outils'])) : '';
-    $qui = $agent['nom'];
+    $qui = ($passe !== null ? $passe['de']['nom'] . ' → ' : '') . $agent['nom'];
     if (function_exists('journalAdd')) { journalAdd('Dashboard', 'Assistant', null, 'Magasin ' . $sid . ' (' . $qui . ') : « ' . mb_substr($q, 0, 120) . ' »' . $avec); }
+    // `passe`, `posts` : des champs en plus (09/12/2026) ; un onglet du navigateur pas rechargé les ignore.
     return ['reponse' => $reponse, 'question' => $qid, 'luLe' => $faits['luLe'] ?? null, 'modele' => $r['modele'], 'ton' => $agent['id'],
-        'agent' => $de, 'budget' => $budget];
+        'agent' => $de, 'budget' => $budget] + ($passe !== null ? ['passe' => $passe] : []) + ($posts !== null ? ['posts' => $posts] : []);
+}
+
+/**
+ * La réponse d'un agent à une question, ou celle du collègue à qui il la passe (09/12/2026, Sam : « les agents doivent
+ * rester dans leur spécialisation, sinon transfert vers un autre agent ») : hors de son poste, l'agent nomme le poste
+ * (`autrePoste`), qui répond à sa place, une fois — pas de second passage. Rend la réponse du modèle (`r`), l'agent qui
+ * répond, sa fiche de faits, `passe` ({de, phrase} : qui a passé la question et sa phrase) et `premier` (la réponse du
+ * premier agent, pour compter ce qu'elle a coûté). $faitsDe(moteur) : la fiche d'un moteur ; $appel, $http : des
+ * doublures dans les tests.
+ */
+function amRepondre(array $agent, string $q, array $fil, int $sid, callable $faitsDe, ?callable $appel = null, ?callable $http = null): array
+{
+    $agent = amAvecReglesPosts($agent, $sid, $http);
+    $ton = agtMoteur($agent);
+    $faits = $faitsDe($ton);
+    $r = amDemander($faits, $q, $fil, $ton, $sid, $appel, $agent);
+    $passe = null; $premier = null;
+    $vers = is_array($r['reponse'] ?? null) ? agtCollegue($agent, (string) ($r['reponse']['autrePoste'] ?? 'aucun')) : null;
+    if ($vers !== null) {
+        $premier = $r;
+        $passe = ['de' => ['id' => $agent['id'], 'nom' => $agent['nom'], 'portrait' => $agent['portrait'], 'fonction' => $agent['fonction']], 'phrase' => agtPhrasePasse($r['reponse'], $vers)];
+        $agent = amAvecReglesPosts($vers, $sid, $http);
+        $ton2 = agtMoteur($agent);
+        if (($ton2 === 'professeur') !== ($ton === 'professeur')) { $faits = $faitsDe($ton2); }
+        $r = amDemander($faits, $q, $fil, $ton2, $sid, $appel, $agent);
+    }
+    return ['r' => $r, 'agent' => $agent, 'faits' => $faits, 'passe' => $passe, 'premier' => $premier];
+}
+
+/**
+ * Le community manager connaît les règles des posts du réseau (09/12/2026) : lues au Marketing pour CE magasin, à chaque
+ * question, pour qu'il les cite sans les inventer (`_reglesPosts`, agtCadre). Les autres agents : rien n'est lu.
+ */
+function amAvecReglesPosts(array $agent, int $sid, ?callable $http = null): array
+{
+    if (($agent['id'] ?? '') !== 'community-manager') { return $agent; }
+    try { $agent['_reglesPosts'] = (string) (agpReglesTexte($sid, $http) ?? ''); } catch (Throwable $e) { $agent['_reglesPosts'] = ''; }
+    return $agent;
+}
+
+/**
+ * Ce que l'écran reçoit de la réponse d'un agent (09/12/2026, Sam : « les actions n'engagent que des actions ou fonctions
+ * spécifiques des agents ») : une priorité ne garde son écran que s'il est une fonction de CET agent (sinon « aucun »), et
+ * porte alors son bouton (`action` : {bouton, dest}). `autrePoste` et `posts` sont des consignes au serveur : ils ne
+ * sortent pas.
+ */
+function amReponseDe(array $reponse, array $agent): array
+{
+    $P = [];
+    foreach (is_array($reponse['priorites'] ?? null) ? $reponse['priorites'] : [] as $p) {
+        if (!is_array($p)) { continue; }
+        $a = agtActionDe((string) ($agent['id'] ?? ''), (string) ($p['ecran'] ?? 'aucun'));
+        $p['ecran'] = $a !== null ? (string) $p['ecran'] : 'aucun';
+        unset($p['action']);
+        if ($a !== null) { $p['action'] = $a; }
+        $P[] = $p;
+    }
+    $reponse['priorites'] = $P;
+    unset($reponse['autrePoste'], $reponse['posts']);
+    return $reponse;
+}
+
+/**
+ * « Prépare-moi 3 posts » (09/12/2026) : le community manager seul, et seulement s'il le demande (`posts.nombre`). Le
+ * serveur lit le calendrier du magasin au Marketing et choisit les jours dans les places de chaque semaine (agpJours) ;
+ * l'écran demande alors les propositions lui-même, et rien ne part sans le clic du franchisé. null : rien à préparer.
+ * `jours` vide : pas de place ou calendrier muet, dit par `raison`.
+ */
+function amPostsDemandes(array $reponse, array $agent, int $sid, ?callable $http = null): ?array
+{
+    if (($agent['id'] ?? '') !== 'community-manager') { return null; }
+    $n = (int) (is_array($reponse['posts'] ?? null) ? ($reponse['posts']['nombre'] ?? 0) : 0);
+    if ($n < 1) { return null; }
+    $idee = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($reponse['posts']['idee'] ?? ''))), 0, 200);
+    $c = agpCalendrier($sid, $http);
+    if (!$c['lu']) { return ['jours' => [], 'idee' => $idee, 'demandes' => $n, 'raison' => $c['erreur']]; }
+    $jours = agpJours($c['calendrier'], min($n, $c['postsMax']));
+    return ['jours' => $jours, 'idee' => $idee, 'demandes' => $n,
+        'raison' => $jours === [] ? 'Plus de place dans les trois semaines qui viennent : le quota de posts du réseau est atteint.' : (count($jours) < $n ? 'Il ne reste que ' . count($jours) . ' place(s) dans les trois semaines qui viennent.' : null)];
 }
 
 /** GET /assistant/coachs → les coachs réglés, leurs valeurs de départ, les axes et les niveaux ; le catalogue des KPI lus

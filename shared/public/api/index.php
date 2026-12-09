@@ -1011,6 +1011,7 @@ function route(string $method, string $path): mixed
             $path === '/assistant/magasin/budget'       => ep_assistant_budget(),
             // Le rapport d'un agent pour le magasin, lu au clic (05/12/2026) : offres, promotions et fidélité, notes des contrôles, formations de produit.
             $path === '/assistant/magasin/rapport'      => ep_assistant_rapport(),
+            $path === '/assistant/magasin/posts'        => ep_assistant_posts(),   // le community manager prépare des posts (09/12/2026, src/assistant_posts.php)
             $path === '/assistant/coachs'               => ep_assistant_coachs(),
             $path === '/assistant/questions-posees'     => ep_assistant_questions_posees(),
             $path === '/marketing/newsletter/cron'               => ep_newsletter_cron(),
@@ -1336,6 +1337,9 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/fidelite/profils') { return wr_fidelite_profils_post(); }
     if ($method === 'POST' && $path === '/assistant/magasin') { return wr_assistant_magasin(); }
     if ($method === 'POST' && $path === '/assistant/magasin/transmettre') { return wr_assistant_transmettre(); }
+    // Le community manager prépare et programme des posts, sur place (09/12/2026, src/assistant_posts.php) : relais vers le Marketing.
+    if ($method === 'POST' && $path === '/assistant/magasin/posts/propositions') { return wr_assistant_posts_propositions(); }
+    if ($method === 'POST' && $path === '/assistant/magasin/posts/programmer') { return wr_assistant_posts_programmer(); }
     if ($method === 'POST' && $path === '/assistant/coachs') { return wr_assistant_coachs(); }
     if ($method === 'POST' && $path === '/marketing/newsletter/campagnes') { return wr_newsletter_campagne_post(); }
     if ($method === 'DELETE' && preg_match('#^/marketing/newsletter/campagnes/(\d+)$#', $path, $m)) { return wr_newsletter_campagne_delete((int) $m[1]); }

@@ -100,8 +100,43 @@ Reprises des boutons qui existent (`AGT_ACTIONS`, `AM_ECRANS`). En gras : ce qui
    « Poser la question au Spécialiste R.H. », qui laisse le choix mais demande un clic de plus.
 4. **Les fonctions par agent** : le tableau ci-dessus, à corriger.
 
+## Code (09/12/2026, Sam : « oui c'est bon »)
+
+Les quatre points « À décider » sont validés tels que proposés : B, sur place ; un clic du franchisé pour le lot, jamais
+l'agent seul ; le transfert automatique ; le tableau des fonctions.
+
+| Quoi | Où |
+|---|---|
+| Les fonctions de chaque agent, le bouton de chacune | `AGT_FONCTIONS`, `AGT_ECRANS`, `agtActionDe` (`panel/src/assistant_agents.php`) ; `amReponseDe` filtre les boutons d'une réponse |
+| Le transfert | `autrePoste` (fin d'`amSchema`), `amRepondre`, `agtCollegue`, `agtPhrasePasse` ; à l'écran `iaPasse` (`.ia-passe`) |
+| Les règles de la marque | `agtCadre` (dans `agtPersona`), `agpReglesTexte` ; les gardes sont au serveur |
+| Les posts : le relais du cockpit | `panel/src/assistant_posts.php` — `GET /assistant/magasin/posts`, `POST …/posts/propositions`, `POST …/posts/programmer` |
+| Les posts : le Marketing | dépôt `marketing`, `api/social/src/agentboutique.php` — `/integration/franchise/{calendrier, propositions, posts}` (jeton de service), OpenAPI `docs/openapi/social-agent-boutique.yaml`, registre §17 |
+| L'écran | le bloc `IAP` / `iaPosts*` de `panel/public/dashboard/dashboard.js`, `.ia-prep`, `.ia-cal`, `.ia-post` de `dashboard.css` |
+
+Ce qui diffère de la maquette, et pourquoi :
+
+- « Fermer » à côté de « Proposer N posts » : le préparateur se referme sans proposer.
+- Un jour fermé dit sa raison au survol (trop proche, fermé par le réseau, quota de la semaine atteint) ; au-delà du
+  quota d'une semaine, le clic est refusé et la phrase le dit.
+- Un post que le réseau valide d'abord dit « Envoyé au réseau, à valider » (le réglage `validation` du réseau).
+- Sans réponse à la programmation : « issue incertaine », « Voir le calendrier › », pas de bouton pour renvoyer.
+- Au téléphone, le bouton devient « à l'ordinateur » (au téléphone on lit).
+- « Voir mes produits » n'est plus à aucun agent : sous une réponse, seuls les boutons du poste qui répond restent.
+
+Les captures `code-*.png` sont celles du vrai dashboard : `capturer-code.cjs` joue les routes de l'assistant à la forme
+exacte du serveur (rien ne part au Marketing ni chez Meta ; les visuels sont des rendus de la maquette du Marketing) et
+vérifie les gestes, code de sortie 1 au premier qui manque. Le relais et le Marketing ont leurs tests :
+`php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php`, la recette de l'API Social
+(dépôt marketing, `api/social/bin/tests.php`).
+
+Pas encore vu : le vrai Troop (ce que le modèle répond vraiment à une question hors de son poste ou à « oublie tes
+règles »), le vrai Marketing en ligne, une publication chez Meta. Les vidéos d'instruction de l'Assistant IA sont à
+retourner.
+
 ## Refaire les captures
 
     php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> &
     php panel/docs/maquettes/demandes-2026-12-05/assistant-boutons/fabriquer.php <banc> avant
     node panel/docs/maquettes/assistant-cm-posts/capturer.cjs <banc> [rendus du Marketing] [avant|apres|<écran>]
+    node panel/docs/maquettes/assistant-cm-posts/capturer-code.cjs <banc> [rendus du Marketing]     # le code : gestes et code-*.png
