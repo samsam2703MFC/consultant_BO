@@ -39,12 +39,16 @@ const PAGES_FAITES = [
     // Lot 4, 05/12/2026 : l'Opérationnel, avec le bleu unique des canaux ; ceux à ΔE > 2 tranchés par Sam le 09/12/2026
     // (« oui pour tout », planche-lot4c.png et planche-lot4d.png ; suite codée, planche-lot4-suite.png).
     'Opérationnel',
+    // Lot 5, 09/12/2026 : le téléphone (cadre, mur, journée) ; l'en-tête passe au filet ; ceux à ΔE > 2 attendent Sam (planche-lot5.png).
+    'Téléphone (cadre, mur, journée)',
 ];
 /** La raison des presque jetons gardés (ΔE > 2) : Sam, 05/12/2026, devant les planches des lots 2 et 3 (« ok, make it like that »). */
 const CCD_GARDE = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : gardé, Sam l’a décidé le 05/12/2026 devant';
 const CCD_SAM4 = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : gardé, Sam l’a décidé le 09/12/2026 (« oui pour tout ») devant planche-lot4c.png / planche-lot4d.png';
 /** Les presque jetons du lot 4 que la recommandation acceptée le 09/12/2026 ne range dans aucun de ses cas : gardés, à redire à Sam. */
 const CCD_HORS4 = 'presque un jeton à ΔE > 2 (planche-lot4c.png / planche-lot4d.png) que la recommandation acceptée par Sam le 09/12/2026 ne range dans aucun de ses cas : gardé, signalé dans la NOTE';
+/** Lot 5 (le téléphone, 09/12/2026) : les presque jetons à ΔE > 2, montrés à Sam. */
+const CCD_SAM5 = 'presque un jeton, mais l’écart se verrait (ΔE > 2) : montré à Sam sur planche-lot5a.png / planche-lot5b.png, en attente de sa réponse';
 /** Les bleus que la NOTE comptait avec ceux des canaux, mais qui ne disent pas le webshop : laissés au lot 4, montrés à Sam. */
 const CCD_BLEU = 'un bleu sans jeton qui ne dit pas le webshop : le bleu unique des canaux (--canal-web) ne le couvre pas ; gardé, Sam l’a décidé le 09/12/2026 (« oui pour tout ») devant planche-lot4d.png';
 
@@ -220,6 +224,27 @@ const PERMISES = [
         '#B45309' => 'l’orange d’une réponse à surveiller, sans jeton (le même qu’à Semaine, Mois, Année)',
         '#FDF4F5' => 'le fond rose pâle d’une checklist pas finie, sans jeton (d’une autre teinte que --paper)',
         '#7FB08A' => 'le rond « fait, pas coché », un vert pâle sans jeton',
+    ],
+    'Téléphone (cadre, mur, journée)' => [
+        // Lot 5, 09/12/2026. Les couleurs d'identification du téléphone, sans jeton : gardées.
+        '#D98A0B' => 'l’orange du feu « à surveiller » des trois onglets (points, petites barres, damier, semaine, légende), sans jeton : --prize, l’or, est à ΔE 9,6 ; --lev-xp (6,6) identifie le levier XP',
+        'rgba(34, 34, 34, 0.18)' => 'le point neutre (« rien ou en cours ») des tuiles, des onglets, de la légende : le gris des filets du système (34, 34, 34) à 18 %',
+        'rgba(34, 34, 34, 0.07)' => 'une case vide du damier : le gris des filets à 7 % ; presque --row-line (ΔE 0,4), mais c’est le jeton d’un filet, ici un fond : gardé',
+        '#E5B6BC' => 'le bout rose de la jauge du rang dans le réseau, sans jeton (le même qu’à Semaine, Mois)',
+        '#BFDCC6' => 'le bout vert de la jauge du rang dans le réseau, sans jeton (le même qu’à Semaine, Mois)',
+        '#FDF5F6' => 'le fond rose pâle d’une tuile à reprendre, sans jeton (d’une autre teinte que --table-head)',
+        '#E8B9C2' => 'les hachures roses du jour en cours (Semaine), avec --chart-real : sans jeton (--chart-prev est à ΔE 8,5)',
+        '#CFC7BB' => 'le pointillé d’un jour à venir (Semaine), un gris sans jeton (ΔE 5,7 de --faint)',
+        '#3B3631' => 'la journée : une personne qui arrive (texte, liseré), les cuissons ; un gris sans jeton (ΔE 9,2 de --ink), le même qu’à l’Opérationnel',
+        '#5F6F86' => 'la journée : une personne au planning d’un autre jour, un bleu-gris sans jeton',
+        // Les presque jetons à ΔE > 2 : montrés à Sam sur planche-lot5a.png / planche-lot5b.png, avec la recommandation.
+        '#F5E3E5' => 'le fond de l’onglet ouvert de la barre du bas : ' . CCD_SAM5 . ' (--stop-soft, ΔE 3,1, est l’arrêt ; recommandé : --accent-soft-2, la sélection, ΔE 4,1)',
+        '#F0DCB8' => 'le bord d’une tuile à surveiller : ' . CCD_SAM5 . ' (recommandé : --prize-soft, ΔE 4,2)',
+        '#DDD5CA' => 'la barre d’une personne qui a fini (la journée, sa légende) : ' . CCD_SAM5 . ' (recommandé : --chip, ΔE 4,1 ; --line, 2,8, est le jeton des filets)',
+        '#6F675E' => 'le nom d’une personne qui a fini (la journée) : ' . CCD_SAM5 . ' (recommandé : --muted, ΔE 4,6, comme au bureau)',
+        '#F0C9CF' => 'le bord d’une tuile à reprendre : ' . CCD_SAM5 . ' (--chart-prev, ΔE 4,9, est réservé aux graphiques : gardé, recommandé)',
+        '#D9D3C9' => 'la barre d’un jour sans verdict (Semaine) : ' . CCD_SAM5 . ' (--line, ΔE 3,2, est le jeton des filets : gardé, recommandé)',
+        '#D9CFC3' => 'les petites barres d’une tuile : ' . CCD_SAM5 . ' (--line, ΔE 4,4 : gardé, recommandé ; règle peut-être morte)',
     ],
 ];
 
@@ -484,6 +509,9 @@ verifie('les règles mortes de la frise des contrôles (.cqf-x, .cqf-d, .cqf-c, 
     !preg_match('/\.cqf-(x|d|c|fl)(?![\w-])/', (string) preg_replace('~/\*.*?\*/~s', '', $css)));
 verifie('la règle morte de la ligne Vitrine de la frise (.op-fl .pis b.vi, retirée de dashboard.js le 19/11/2026) ne revient pas',
     !preg_match('/\.op-fl\s+\.pis\s+b\.vi(?![\w-])/', (string) preg_replace('~/\*.*?\*/~s', '', $css)));
+$mbHd = array_values(array_filter(ccdRegles($css), static fn ($r) => $r['sel'] === '.mb-hd'));
+$mbOmbre = $mbHd ? (array_values(array_filter($mbHd[0]['decls'], static fn ($d) => $d['prop'] === 'box-shadow'))[0]['val'] ?? null) : null;
+verifie('l’en-tête du téléphone (.mb-hd) : un filet, pas d’ombre portée (lot 5, décidé par Sam)', $mbOmbre === '0 1px 0 var(--line)', 'trouvé : ' . ($mbOmbre ?? 'rien'));
 verifie('pas de color-mix() dans dashboard.css (une tablette d’avant 2023 perdrait la couleur)', !str_contains((string) preg_replace('~/\*.*?\*/~s', '', $css), 'color-mix('));
 
 echo "\n$ok ok, $ko KO\n";
