@@ -109,7 +109,9 @@
    * (…/bon/apercu → …/order-form/previews), puis envoyé au cadre (`postMessage`, même origine).
    * Lecture directe (03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache » ; Marketing v1.28) :
    * chaque aperçu, comme les produits à cocher (…/bon/produits) et le PDF, lit TF Buddy à l'instant. Un aperçu à la fois :
-   * un geste pendant qu'il compose en relance un seul, quand il a fini (pas une lecture complète de TF Buddy par geste). */
+   * un geste pendant qu'il compose en relance un seul, quand il a fini (pas une lecture complète de TF Buddy par geste).
+   * Resté sans réponse (09/12/2026, maquette docs/maquettes/bon-apercu-sans-reponse) : « Aperçu pas à jour — … Réessayer »
+   * relance le même aperçu, sans geste ; « tel qu'il est à l'écran » ne s'écrit que sous un aperçu à jour. */
   function lien(S) {
     if (S.lien) { return; }
     S.lienErr = null;
@@ -270,6 +272,7 @@
     if (!b || b.disabled || !S.el.contains(b)) { return; }
     const a = b.dataset.b, v = b.dataset.v, f = S.f;
     if (a === 'relire') { S.prod = null; S.form = null; S.f = null; rendre(S); charger(S); return; }
+    if (a === 'apRelire') { apercu(S); return; }
     if (a === 'relireProd') { lireProduits(S); rendreTableau(S); return; }
     if (!f) { return; }
     if (a === 'prod') { const id = +v, i = f.products.indexOf(id); if (i >= 0) { f.products.splice(i, 1); } else { f.products.push(id); } S.modifie = true; }
@@ -415,8 +418,8 @@
     const w = S.doc ? (S.doc.warnings || []) : [];
     notes.innerHTML = (S.doc && S.doc.qr ? '<p class="note">QR : ' + esc(S.doc.qr.host || S.doc.qr.url) + ' · logo de la boutique (charte)</p>' : '')
       + w.map(x => '<p class="note warn">' + esc(x.message) + '</p>').join('')
-      + (S.apErr ? '<p class="note warn">Aperçu pas à jour — ' + esc(S.apErr.message) + '</p>' : '')
-      + (S.modifie ? '<p class="note">Aperçu du bon tel qu’il est à l’écran ; « Enregistrer » le garde.</p>' : '');
+      + (S.apErr ? '<p class="note warn">Aperçu pas à jour — ' + esc(S.apErr.message) + ' <button type="button" class="linklike" data-b="apRelire">Réessayer</button></p>' : '')
+      + (S.modifie && !S.apErr ? '<p class="note">Aperçu du bon tel qu’il est à l’écran ; « Enregistrer » le garde.</p>' : '');
   }
 
   window.DbBon = {

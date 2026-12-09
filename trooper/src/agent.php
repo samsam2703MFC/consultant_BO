@@ -328,8 +328,13 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
         }
         $corps = tr_corps($conv, $role, $msgs, $ctx['effort'] ?? null);
         $dernierBattement = time();
+        $dir = $ctx['direct'] ?? null; $ecrit = false;   // « En direct » au back office (src/direct.php)
+        tr_direct_maj($dir, ['etape_nom' => $role === 'boutique' ? 'Claude' : 'Claude réfléchit', 'maintenant' => 'Claude réfléchit', 'detail' => '', 'tour' => $i + 1, 'max' => $max]);
         try {
-            $msg = tr_claude_flux($corps, function (string $t, stdClass $e) use ($emit, &$res, $ctx, &$dernierBattement) {
+            $msg = tr_claude_flux($corps, function (string $t, stdClass $e) use ($emit, &$res, $ctx, &$dernierBattement, $dir, &$ecrit) {
+                if ($dir && !$ecrit && $t === 'content_block_start' && in_array($e->content_block->type ?? '', ['text', 'tool_use'], true)) {
+                    $ecrit = true; tr_direct_maj($dir, ['maintenant' => ($e->content_block->type ?? '') === 'text' ? 'Claude écrit sa réponse' : 'Claude choisit ses outils']);
+                }
                 if ($t === 'message_start') { $res['modele'] = (string) ($e->message->model ?? ''); $emit('modele', ['modele' => $res['modele']]); }
                 elseif ($t === 'content_block_delta' && ($e->delta->type ?? '') === 'text_delta') $emit('texte', ['t' => $e->delta->text]);
                 elseif ($t === 'content_block_delta' && ($e->delta->type ?? '') === 'thinking_delta' && trim((string) $e->delta->thinking) !== '') $emit('reflexion', ['t' => $e->delta->thinking]);
@@ -363,6 +368,7 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
         $u = $msg->usage ?? new stdClass();
         $jetons = (int) ($u->input_tokens ?? 0) + (int) ($u->cache_read_input_tokens ?? 0) + (int) ($u->cache_creation_input_tokens ?? 0) + (int) ($u->output_tokens ?? 0);
         tr_q('UPDATE ai_tro_conversations SET jetons = ?, maj = ? WHERE id = ?', [$jetons, tr_maintenant(), (int) $conv['id']]);
+        tr_direct_conso($dir, (string) ($msg->model ?? ''), $msg->usage ?? null);
         $res['texte'] .= tr_texte($content);
         $res['modele'] = (string) ($msg->model ?? $res['modele']);
         $res['stop'] = (string) ($msg->stop_reason ?? '');
@@ -386,6 +392,7 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
         [$h, $s] = tr_outil_statut($nom, $b->input ?? null);
         $emit('statut', ['humeur' => $h, 'texte' => $s]);
         if (isset($ctx['etape'])) ($ctx['etape'])($s);
+        $t0 = tr_direct_outil_debut($ctx['direct'] ?? null, $nom, $b->input ?? null, $s);
         tr_signe_de_vie();
         if (!empty($b->_json_invalide) || !isset($b->input) || !is_object($b->input)) {
             $resultats[] = ['type' => 'tool_result', 'tool_use_id' => $b->id, 'content' => 'INVALID_JSON : entrée incomplète, recommence cet appel.', 'is_error' => true];
@@ -415,6 +422,7 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
         }
         $r = ['type' => 'tool_result', 'tool_use_id' => $b->id, 'content' => $txt === '' || $txt === [] ? '(vide)' : $txt];   // un tableau : des blocs (texte, images)
         if ($err) $r['is_error'] = true;
+        tr_direct_outil_fin($ctx['direct'] ?? null, $nom, $b->input ?? null, $t0, (bool) $err);
         $resultats[] = $r;
     }
     tr_message_ajouter((int) $conv['id'], 'user', $resultats);
@@ -467,6 +475,8 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
     if ($emettre) $emettre('question', ['id' => $qid]);
     // le poste, tout de suite ; une photo sans autre indice : l'assistant technique (s'il est actif)
     $rd = tr_role_devine($texte) ?? ($ph && isset(tr_roles()['assistant-technique']) ? 'assistant-technique' : null);
+    $moi = tr_moi();
+    $dir = tr_direct_debut('q.' . $qid, ['genre' => 'q', 'titre' => mb_substr(($ph ? '📷 ' : '') . $texte, 0, 300), 'qui' => (string) $moi['nom'], 'profil' => (string) $moi['profil'], 'role' => (string) ($rd ?? '')]);
     if ($emettre && $rd !== null) $emettre('role', ['role' => $rd, 'bilan' => 3]);
     // Le PDG salue et l'objectif du jour est dépassé : Troop danse (« si on dépasse les 100 %, un Trooper dansant »).
     // Seuil, durée, danses et texte : le back office (tr_danse_cfg).
@@ -476,13 +486,15 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
     tr_message_ajouter((int) $conv['id'], 'user', $ph ? [['type' => 'image', 'tr_photo' => $ph[0], 'media_type' => $ph[1]], ['type' => 'text', 'text' => $texte . "\n\n" . TR_PHOTO_CONSIGNE]]
         : [['type' => 'text', 'text' => $texte]]);
     if ($ph) tr_maj('ai_tro_questions', $qid, ['texte' => mb_substr('📷 ' . $texte, 0, 4000)]);
-    tr_message_ajouter((int) $conv['id'], 'system', tr_contexte($conv, $texte));
+    tr_direct_maj($dir, ['etape_nom' => 'Contexte', 'maintenant' => 'Prépare le contexte (fiche du poste, chiffres du jour)']);
     try {
+        tr_message_ajouter((int) $conv['id'], 'system', tr_contexte($conv, $texte));
         $effort = tr_budget_niveau() >= 1 ? 'low' : tr_effort_pour($texte);   // budget dépassé : réponses rapides
         if ($emettre) $emettre('effort', ['effort' => $effort]);
-        $r = tr_boucle($conv, ['role' => 'troop', 'question_id' => $qid, 'effort' => $effort], $emettre);
+        $r = tr_boucle($conv, ['role' => 'troop', 'question_id' => $qid, 'effort' => $effort, 'direct' => $dir], $emettre);
     } catch (Throwable $e) {
         $msg = tr_erreur_lisible(tr_sans_secret($e->getMessage()));
+        tr_direct_fin($dir, $msg, true);
         tr_maj('ai_tro_questions', $qid, ['statut' => 'erreur', 'humeur' => 'erreur', 'parole' => $msg, 'maj' => tr_maintenant()]);
         throw $e;
     }
@@ -496,6 +508,8 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
     $attente = (int) tr_val("SELECT COUNT(*) FROM ai_tro_actions WHERE question_id = ? AND statut = 'attente'", [$qid]);
     $genre = (int) tr_val('SELECT COUNT(*) FROM ai_tro_memoire WHERE question_id = ?', [$qid]) ? (string) tr_val('SELECT genre FROM ai_tro_memoire WHERE question_id = ? ORDER BY id LIMIT 1', [$qid]) : 'question';
     $mfin = $mission && in_array((string) tr_val('SELECT statut FROM ai_tro_missions WHERE id = ?', [(int) $mission]), TR_TERMINES, true);
+    if (!empty($d['role'])) tr_direct_maj($dir, ['role' => (string) $d['role']]);
+    tr_direct_fin($dir, $mission ? 'mission lancée : ' . $d['parole'] : (string) $d['parole']);
     if ($mfin) {   // la mission a déjà fini (et rempli la question) pendant ce tour
         tr_maj('ai_tro_questions', $qid, ['sources' => json_encode($r['sources'], JSON_UNESCAPED_UNICODE), 'modele' => $r['modele'], 'mission_id' => (int) $mission, 'maj' => tr_maintenant()]);
         return ['question' => tr_question((int) $qid)] + $d;

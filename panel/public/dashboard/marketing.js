@@ -100,9 +100,14 @@
     if (!/^\d{2}-\d{2}$/.test(s.debut || '') || !/^\d{2}-\d{2}$/.test(s.fin || '')) { return null; }
     return s.debut <= s.fin ? [an + '-' + s.debut, an + '-' + s.fin] : [an + '-' + s.debut, (an + 1) + '-' + s.fin];
   }
+  /** Une date AAAA-MM-JJ décalée de n jours (midi : pas de piège à l'heure d'été). */
+  const plusJours = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const ecartJours = (du, au) => Math.round((new Date(au + 'T12:00:00') - new Date(du + 'T12:00:00')) / 864e5);
   /**
-   * Les chiffres d'une saison : l'an dernier sur la même période. Sans aucune vente l'an dernier (un magasin qui n'était
-   * pas ouvert, une gamme absente), ceux de cette année si la saison a commencé — et la liste le dit.
+   * Les chiffres d'une saison (09/12/2026, « rajouter la vente de cette année (cette saison) et la différence avec N-1 » ;
+   * maquette docs/maquettes/saison-n-et-n1) : N-1, toute la saison de l'an dernier ; N, cette saison jusqu'à aujourd'hui
+   * (pas commencée : rien) ; l'écart se lit face à N-1 — une saison en cours, face aux mêmes jours de l'an dernier (une
+   * lecture de plus, `c`), sinon elle paraîtrait toujours en baisse.
    */
   function chargerVentes(s) {
     const f = fenetreN1(s, st.an); if (!f || !(s.produits || []).length) { return; }
@@ -110,44 +115,77 @@
     if (st.ventes[cle]) { return; }
     const V = st.ventes[cle] = { du: f[0], au: f[1] };
     const lireP = (du, au) => lire('/dashboard/marketing/ventes-periode?shop=' + encodeURIComponent(st.shop) + '&du=' + du + '&au=' + au + '&pids=' + s.produits.map(pidDe).join(','));
-    lireP(f[0], f[1]).then(d => {
-      V.d = d;
-      const g = fenetreN(s, st.an), a = auj();
-      if (d.total && !d.total.q && g && g[0] <= a) {
-        return lireP(g[0], g[1] < a ? g[1] : a).then(d2 => { if (d2.total && d2.total.q) { V.n1Vide = true; V.repli = { du: g[0], au: g[1] < a ? g[1] : a }; V.d = d2; } else { V.vide = true; } });
+    const fin = () => { V.vide = !!(V.d && V.d.total && !V.d.total.q && (!V.n || (V.n.total && !V.n.total.q))); rendre(); };
+    const att = [lireP(f[0], f[1]).then(d => { V.d = d; }).catch(e => { V.err = e.message; })];
+    const g = fenetreN(s, st.an), a = auj();
+    if (g && g[0] <= a) {
+      const au = g[1] < a ? g[1] : a;
+      V.nDu = g[0]; V.nAu = au; V.enCours = g[1] >= a;
+      att.push(lireP(g[0], au).then(d => { V.n = d; }).catch(e => { V.nErr = e.message; }));
+      if (V.enCours) {
+        V.cAu = plusJours(f[0], ecartJours(g[0], au));
+        if (V.cAu > f[1]) { V.cAu = f[1]; }
+        att.push(lireP(f[0], V.cAu).then(d => { V.c = d; }).catch(e => { V.cErr = e.message; }));
       }
-      if (d.total && !d.total.q) { V.vide = true; }
-    }).catch(e => { V.err = e.message; }).finally(rendre);
+    } else { V.pasCommencee = true; }
+    Promise.all(att).finally(fin);
   }
   const eur2 = v => v == null || isNaN(v) ? '—' : new Intl.NumberFormat('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v).replace(/[  ]/g, ' ') + ' €';
   const dLongue = iso => /^\d{4}-\d{2}-\d{2}/.test(iso || '') ? (+iso.slice(8, 10)) + ' ' + MOIS_C[+iso.slice(5, 7) - 1] + ' ' + iso.slice(0, 4) : '—';
-  /** La liste d'une saison, sur toute la largeur : catégorie, produit, et ce qu'il a fait l'an dernier sur la saison. */
+  /** La liste d'une saison, sur toute la largeur : catégorie, produit, ce qu'il a fait l'an dernier et cette saison, et l'écart. */
   function listeSaison(s, img) {
     const n = (s.produits || []).length, f = fenetreN1(s, st.an), V = f ? st.ventes[s.id + ':' + f[0]] : null;
-    const quand = V && V.repli ? `cette année, du ${dLongue(V.repli.du)} au ${dLongue(V.repli.au)}` : f ? `l’an dernier, du ${dLongue(f[0])} au ${dLongue(f[1])}` : '';
+    const aMois = iso => (+iso.slice(8, 10)) + ' ' + MOIS_C[+iso.slice(5, 7) - 1];
+    const quand = !f ? '' : !V || V.pasCommencee ? `l’an dernier, du ${dLongue(f[0])} au ${dLongue(f[1])}${V ? ' ; cette saison n’a pas encore commencé' : ''}`
+      : V.enCours ? `cette saison jusqu’au ${aMois(V.nAu)}, l’écart face aux mêmes jours de l’an dernier ; N-1 : toute la saison, du ${aMois(f[0])} au ${dLongue(f[1])}`
+      : `cette saison, du ${aMois(V.nDu)} au ${dLongue(V.nAu)}, face à l’an dernier, du ${aMois(f[0])} au ${dLongue(f[1])}`;
     const tete = `<div class="cal-drop-h"><img src="${esc(img)}" alt=""><div><b>${esc(s.nom)}</b><small>${jourMois(s.debut)} → ${jourMois(s.fin)} · ${n} produit${n > 1 ? 's' : ''} au panel${quand ? ' · les chiffres : ' + quand : ''}</small></div>
       <button type="button" class="cal-x" data-calsaison="${s.id}" aria-label="Fermer">×</button></div>${s.alerte ? `<p class="cal-alerte">À vérifier : ${esc(s.alerte)}</p>` : ''}`;
     if (!n) { return `<div class="cal-drop">${tete}<p class="mc-mu">Pas de produit rattaché à cette gamme au panel.</p></div>`; }
-    const D = V && V.d, P = D ? D.produits : {};
+    const D = V && V.d, P = D ? D.produits : {}, N = V && V.n, PN = N ? N.produits : {};
+    // La référence de l'écart : les mêmes jours de l'an dernier pour une saison en cours, toute la saison sinon.
+    const R = V && V.enCours ? V.c : D, PR = R ? R.produits : {};
     const lignes = (s.produits || []).map(r => {
-      const c = (st.catalogue && st.catalogue[String(r)]) || {}, v = P[String(pidDe(r))] || null;
-      return { cat: c.categorie || '—', nom: c.nom || 'référence ' + r, prix: c.prix, v };
-    }).sort((a, b) => ((b.v && b.v.ca) || 0) - ((a.v && a.v.ca) || 0) || a.cat.localeCompare(b.cat, 'fr') || a.nom.localeCompare(b.nom, 'fr'));
+      const c = (st.catalogue && st.catalogue[String(r)]) || {}, k = String(pidDe(r));
+      return { cat: c.categorie || '—', nom: c.nom || 'référence ' + r, prix: c.prix, v: P[k] || null, w: PN[k] || null, x: PR[k] || null };
+    }).sort((a, b) => ((b.v && b.v.ca) || 0) - ((a.v && a.v.ca) || 0) || ((b.w && b.w.ca) || 0) - ((a.w && a.w.ca) || 0)
+      || a.cat.localeCompare(b.cat, 'fr') || a.nom.localeCompare(b.nom, 'fr'));
     const nf1 = v => v == null ? '—' : new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 1 }).format(v).replace(/[  ]/g, ' ');
-    const cell = (v, k) => !D ? `<td class="n">${V && V.err ? '—' : '<span class="db-sk cal-sk"></span>'}</td>` : `<td class="n">${k(v)}</td>`;
+    const sk = '<span class="db-sk cal-sk"></span>';
+    const cell = (v, k) => !D ? `<td class="n cal-n1">${V && V.err ? '—' : sk}</td>` : `<td class="n cal-n1">${k(v)}</td>`;
+    // L'écart sous le chiffre N : en % seulement (09/12/2026, Sam : « laisse seulement les % pas les montants » ; le montant au survol), vert s'il monte, bordeaux s'il baisse ; rien l'an dernier : « nouveau ».
+    const pc = v => v < 10 ? nf1(Math.round(v * 10) / 10) : String(Math.round(v));
+    const ecart = (n, r, fmt) => {
+      if (!R || n == null || r == null) { return ''; }
+      if (!r) { return n ? '<span class="cal-ev mu">nouveau</span>' : ''; }
+      const d = n - r, sg = d >= 0 ? '+' : '−';
+      return `<span class="cal-ev ${d >= 0 ? 'up' : 'dn'}" title="${sg}${fmt(Math.abs(d))}">${sg}${pc(Math.abs(100 * d / r))} %</span>`;
+    };
+    const cellN = (w, x, cle, fmt) => {
+      if (!V || V.pasCommencee) { return '<td class="n">—</td>'; }
+      if (V.nErr) { return '<td class="n">—</td>'; }
+      if (!N) { return `<td class="n">${sk}</td>`; }
+      const n = w ? w[cle] : 0, r = x ? x[cle] : (R ? 0 : null);
+      return `<td class="n">${n == null ? '—' : fmt(n)}${ecart(n, r, fmt)}</td>`;
+    };
     const corps = lignes.map(l => `<tr><td class="cat">${esc(l.cat)}</td><td>${esc(l.nom)}${l.prix != null ? `<small>${eur2(l.prix)} TTC aujourd’hui</small>` : ''}</td>
-      ${cell(l.v, v => v ? nf1(v.q) : '0')}${cell(l.v, v => v ? eur2(v.ca) : eur2(0))}${cell(l.v, v => v && v.caHt != null ? eur2(v.caHt) : '—')}
+      ${cell(l.v, v => v ? nf1(v.q) : '0')}${cellN(l.w, l.x, 'q', nf1)}
+      ${cell(l.v, v => v ? eur2(v.ca) : eur2(0))}${cellN(l.w, l.x, 'ca', eur2)}
+      ${cell(l.v, v => v && v.caHt != null ? eur2(v.caHt) : v ? '—' : eur2(0))}${cellN(l.w, l.x, 'caHt', eur2)}
       ${cell(l.v, v => !v ? eur2(0) : v.marge != null ? eur2(v.marge) + (v.methode === 'taux' ? '<small title="Vendu aussi en portions ou en variantes : le taux de marge de la recette, appliqué au CA HT">au taux de la recette</small>' : '') : `<span class="cal-motif" title="${esc(v.motif || '')}">${esc(v.motif || '—')}</span>`)}${cell(l.v, v => v && v.margePct != null ? nf1(v.margePct) + ' %' : '—')}</tr>`).join('');
-    const T = D && D.total;
+    const T = D && D.total, TN = N && N.total, TR = R && R.total;
+    const totN = cle => !V || V.pasCommencee || V.nErr ? '<td class="n">—</td>' : !TN ? `<td class="n">${sk}</td>`
+      : `<td class="n">${cle === 'q' ? nf1(TN[cle]) : eur2(TN[cle])}${TR ? ecart(TN[cle], TR[cle], cle === 'q' ? nf1 : eur2) : ''}</td>`;
+    const erreurs = [V && V.err ? `les ventes de l’an dernier ne se lisent pas : ${esc(V.err)}` : '', V && V.nErr ? `les ventes de cette saison ne se lisent pas : ${esc(V.nErr)}` : '',
+      V && V.cErr ? `les ventes de l’an dernier aux mêmes jours ne se lisent pas (pas d’écart) : ${esc(V.cErr)}` : ''].filter(Boolean);
     return `<div class="cal-drop">${tete}
-      ${V && V.err ? `<p class="cal-alerte">Les ventes de l’an dernier ne se lisent pas : ${esc(V.err)}.</p>` : ''}
-      ${V && V.n1Vide ? `<p class="cal-note">Aucune vente du magasin sur cette saison l’an dernier (le magasin n’était pas encore ouvert, ou la gamme n’y était pas) : voici les chiffres de cette année, du ${dLongue(V.repli.du)} au ${dLongue(V.repli.au)}.</p>` : ''}
-      ${V && V.vide ? `<p class="cal-note">Aucune vente du magasin sur cette saison l’an dernier${fenetreN(s, st.an) && fenetreN(s, st.an)[0] <= auj() ? ', ni cette année' : ' — et elle n’a pas encore commencé cette année'} : le magasin n’était peut-être pas encore ouvert, ou la gamme n’y était pas.</p>` : ''}
-      <table class="cal-t"><thead><tr><th>Catégorie</th><th>Produit</th><th class="n">Qté vendue ${V && V.repli ? 'N' : 'N-1'}</th><th class="n">CA TTC ${V && V.repli ? 'N' : 'N-1'}</th><th class="n">CA HT ${V && V.repli ? 'N' : 'N-1'}</th><th class="n">Marge réalisée</th><th class="n">Marge %</th></tr></thead>
+      ${erreurs.map(e => `<p class="cal-alerte">${e.charAt(0).toUpperCase() + e.slice(1)}.</p>`).join('')}
+      ${V && V.vide ? `<p class="cal-note">Aucune vente du magasin sur cette saison l’an dernier${V.pasCommencee ? ' — et elle n’a pas encore commencé cette année' : ', ni cette année'} : le magasin n’était peut-être pas encore ouvert, ou la gamme n’y était pas.</p>` : ''}
+      <div class="cal-defil"><table class="cal-t"><thead><tr><th>Catégorie</th><th>Produit</th><th class="n cal-n1">Qté N-1</th><th class="n cal-nn">Qté N</th><th class="n cal-n1">CA TTC N-1</th><th class="n cal-nn">CA TTC N</th><th class="n cal-n1">CA HT N-1</th><th class="n cal-nn">CA HT N</th><th class="n">Marge réalisée N-1</th><th class="n">Marge % N-1</th></tr></thead>
         <tbody>${corps}</tbody>
-        ${T ? `<tfoot><tr><td colspan="2">La gamme, ${V && V.repli ? 'cette année' : 'l’an dernier'} sur la saison${T.sansMarge ? ` <small>${T.sansMarge} produit${T.sansMarge > 1 ? 's' : ''} sans marge calculable (recette ou prix à vérifier) : hors total de la marge</small>` : ''}</td>
-          <td class="n">${nf1(T.q)}</td><td class="n">${eur2(T.ca)}</td><td class="n">${eur2(T.caHt)}</td><td class="n">${eur2(T.marge)}</td><td class="n">${T.margePct != null ? nf1(T.margePct) + ' %' : '—'}</td></tr></tfoot>` : ''}</table>
-      <p class="cal-src">Ventes du magasin au panel ; marge réalisée = CA HT encaissé − quantité × coût de la recette du jour (un produit vendu aussi en portions ou en variantes : le CA HT × le taux de marge de sa recette).</p></div>`;
+        ${T ? `<tfoot><tr><td colspan="2">La gamme sur la saison${T.sansMarge ? ` <small>${T.sansMarge} produit${T.sansMarge > 1 ? 's' : ''} sans marge calculable l’an dernier (recette ou prix à vérifier) : hors total de la marge</small>` : ''}</td>
+          <td class="n cal-n1">${nf1(T.q)}</td>${totN('q')}<td class="n cal-n1">${eur2(T.ca)}</td>${totN('ca')}<td class="n cal-n1">${eur2(T.caHt)}</td>${totN('caHt')}<td class="n">${eur2(T.marge)}</td><td class="n">${T.margePct != null ? nf1(T.margePct) + ' %' : '—'}</td></tr></tfoot>` : ''}</table></div>
+      <p class="cal-src">Ventes du magasin au panel ; N : cette saison, N-1 : la même saison l’an dernier ; sous chaque chiffre N, l’écart avec N-1${V && V.enCours ? ' aux mêmes jours' : ''}. Marge réalisée = CA HT encaissé − quantité × coût de la recette du jour (un produit vendu aussi en portions ou en variantes : le CA HT × le taux de marge de sa recette).</p></div>`;
   }
   const jourMois = mmjj => /^\d{2}-\d{2}$/.test(mmjj || '') ? (+mmjj.slice(3)) + ' ' + MOIS_C[+mmjj.slice(0, 2) - 1] : '—';
   const isoCourt = iso => /^\d{4}-\d{2}-\d{2}/.test(iso || '') ? jourMois(iso.slice(5, 10)) : '—';
