@@ -100,3 +100,29 @@ d'aujourd'hui. Si Troop entre dans le cockpit, elles deviendront des rectangles 
 
 `<banc>/config.php` est une base SQLite vide pour Troop (voir `trooper/tests/e2e_trooper.php`). La session locale est une
 personne « PDG (banc) » posée dans cette base, pour ouvrir le back office. Rien n'est lu ni écrit en ligne.
+
+## Code (09/12/2026, « ok valide, code-le »)
+
+Codé selon la variante B et les décisions ci-dessus ; captures prises au banc, sur le vrai code (rien en ligne).
+
+| Capture | Ce qu'elle montre |
+|---|---|
+| `code-1-arrivee.png` | Dashboard › Assistant IA : un agent choisi dans la frise, l'agent à gauche (1/3), « À faire » ouvert à droite (2/3). |
+| `code-2-reponse.png` | Après une question : le fil à gauche, « Sa réponse » à droite, « Écouter » sous la réponse. |
+| `code-3-budget-epuise.png` | Budget du mois épuisé : ni micro ni « Écouter », la question fermée, la phrase au-dessus de la saisie. |
+| `code-4-cockpit-marque.png` | Cockpit › Assistant IA › Assistant de la marque : la page de Troop en cadre, un poste choisi dans la frise. |
+| `code-5-cockpit-parametres.png` | Cockpit › Assistant IA › Paramètres : le back office de Troop, ses sections en onglets (Budget). |
+
+- Dashboard : `panel/public/dashboard/dashboard.js` (`iaTroop`, `iaTqAgent`, `iaTqResultat`, `iaJouer`, `iaMicro`) et
+  `dashboard.css` (`.ag-d.tq`, `.tq-*`, jetons seulement) ; le relais de la voix `panel/src/assistant_voix.php`.
+- Troop : la voix et l'écoute des boutiques comptées, l'op `voix_agent` (`trooper/src/boutiques.php`) ; le mode cadre de
+  la page et du back office (`?cadre=cockpit`).
+- Cockpit : le groupe Assistant IA (`shared/public/assets/js/app.js`, `templates.js`), `tro_url` d'erp_cles.
+
+Refaire les captures du code (mêmes serveurs que plus haut) :
+
+    node panel/docs/maquettes/assistant-trooper/capturer-code.cjs <banc>
+    node panel/docs/maquettes/assistant-trooper/capturer-code-cockpit.cjs 'troop_s=<session locale>'
+
+Au banc, Troop (8098) est servi au navigateur sous l'adresse du cockpit (8099/trooper/…) : en ligne, les deux sont sur
+le même serveur, et les cadres ne parlent au cockpit que par `postMessage`, de la même origine.
