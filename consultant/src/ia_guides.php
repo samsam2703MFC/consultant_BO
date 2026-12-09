@@ -26,7 +26,8 @@ function ensureIaGuides(): void
     $fait = true;
     Db::exec('CREATE TABLE IF NOT EXISTS con_cq_guide ('
         . 'id INT AUTO_INCREMENT PRIMARY KEY,'
-        . 'sujet VARCHAR(200) NOT NULL,'            // clé du rayon, ou « tache:<nom> »
+        // Clé du rayon, ou « tache:<nom> », comparée octet par octet : « commande » et « commandé » sont deux tâches.
+        . 'sujet VARCHAR(200) COLLATE utf8mb4_bin NOT NULL,'
         . 'photo VARCHAR(255) NULL,'                // chemin sous public/ ; NULL : un guide de textes seuls
         . 'textes MEDIUMTEXT NOT NULL,'             // JSON : une liste de textes
         . 'ordre INT NOT NULL,'
@@ -51,6 +52,17 @@ function iaGuidesPour(string $sujet): array
         ensureIaGuides();
         return array_map('iaGuideLigne', Db::rows('SELECT * FROM con_cq_guide WHERE sujet = ? ORDER BY ordre, id', [$sujet]));
     } catch (PDOException $e) { return []; }
+}
+
+/**
+ * Les guides d'une tâche pour son détail (ep_pwa_task_detail) : au siège seulement — le dashboard des magasins lit la
+ * même route, et les magasins ne voient pas les guides (Sam, 09/12/2026 : « sans les magasins pour l'instant »).
+ */
+function iaGuidesDetail(string $tache): array
+{
+    $id = function_exists('accesIdentite') ? accesIdentite() : null;
+    if (!is_array($id) || ($id['role'] ?? '') !== 'siege' || trim($tache) === '' || !function_exists('iaTypeTache')) { return []; }
+    return array_map(static fn (array $g) => ['photo' => $g['photo'], 'textes' => $g['textes']], iaGuidesPour((string) iaTypeTache($tache)['cle']));
 }
 
 /** Les textes saisis, nettoyés (espaces aux bords, vides écartés) ; null si l'un dépasse IA_GUIDE_TEXTE_MAX. */

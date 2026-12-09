@@ -26,9 +26,10 @@ final class Db {
   static function fx(string $q): string {
     $q = str_replace('INT AUTO_INCREMENT PRIMARY KEY', 'INTEGER PRIMARY KEY AUTOINCREMENT', $q);
     $q = (string) preg_replace('/,\s*(UNIQUE )?KEY \w+ \([^)]*\)/', '', $q);
+    $q = str_replace(' COLLATE utf8mb4_bin', '', $q);   // la collation binaire de MySQL : SQLite compare déjà octet par octet
     return (string) preg_replace('/\)\s*ENGINE=.*$/s', ')', $q);
   }
-  static function exec(string $q, array $a = []): int { $s = self::pdo()->prepare(self::fx($q)); $s->execute($a); return $s->rowCount(); }
+  static function exec(string $q, array $a = []): int { $GLOBALS['SQL'][] = $q; $s = self::pdo()->prepare(self::fx($q)); $s->execute($a); return $s->rowCount(); }
   static function rows(string $q, array $a = []): array { $s = self::pdo()->prepare($q); $s->execute($a); return $s->fetchAll(PDO::FETCH_ASSOC); }
   static function row(string $q, array $a = []): ?array { $r = self::rows($q, $a); return $r[0] ?? null; }
 }
@@ -43,6 +44,8 @@ function psImage(string $data, string $rel): array
     return str_starts_with($data, 'data:image/') ? ['chemin' => $rel . '.jpg'] : ['code' => 415, 'error' => 'format non accepté'];
 }
 function psAuteur(): string { return 'Sam'; }
+/** La doublure de l'identité (src/acces.php) : le siège, sauf quand le test pose un magasin. */
+function accesIdentite(): ?array { return array_key_exists('IDENTITE', $GLOBALS) ? $GLOBALS['IDENTITE'] : ['role' => 'siege']; }
 $GLOBALS['EFFACES'] = [];
 $GLOBALS['IA_GUIDE_EFFACER'] = static function (string $chemin): void { $GLOBALS['EFFACES'][] = $chemin; };
 require __DIR__ . '/../src/rayons_photos.php';
@@ -137,6 +140,18 @@ $cles = array_column(ep_ia_analyses()['sujets'], 'n', 'cle');
 verifie('une tâche à photo pas encore évaluée : proposée, 0 photo', array_key_exists('tache:Photo des bons', $cles) && $cles['tache:Photo des bons'] === 0, json_encode($cles, JSON_UNESCAPED_UNICODE));
 verifie('une tâche sans photo : absente', !array_key_exists('tache:Nettoyage', $cles));
 verifie('une photo de comptoir : par son rayon seul', !array_key_exists('tache:Photo du comptoir - Tartes', $cles) && array_key_exists('tartes', $cles));
+
+echo "Revue finale\n";
+$creation = implode("\n", array_filter($GLOBALS['SQL'], fn ($q) => str_contains($q, 'CREATE TABLE IF NOT EXISTS con_cq_guide')));
+verifie('le sujet comparé octet par octet (ni la casse ni les accents ne fusionnent deux tâches)', str_contains($creation, 'sujet VARCHAR(200) COLLATE utf8mb4_bin NOT NULL'), $creation);
+$creer(['sujet' => 'tache:Détail', 'data' => IMG, 'textes' => ['un', 'deux']]);
+$GLOBALS['IDENTITE'] = ['role' => 'franchise', 'shops' => ['4']];
+verifie('une session de magasin ne reçoit pas les guides', iaGuidesDetail('Détail') === []);
+$GLOBALS['IDENTITE'] = null;
+verifie('sans identité : rien', iaGuidesDetail('Détail') === []);
+unset($GLOBALS['IDENTITE']);
+$d = iaGuidesDetail('Détail');
+verifie('le siège les reçoit : photo et textes', count($d) === 1 && $d[0]['textes'] === ['un', 'deux'] && str_starts_with((string) $d[0]['photo'], 'uploads/rayons/guides/') && array_keys($d[0]) === ['photo', 'textes'], json_encode($d, JSON_UNESCAPED_UNICODE));
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";

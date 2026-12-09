@@ -14827,7 +14827,7 @@ class App {
   }
   /** « + » sous un guide : un champ vide de plus, à l'écran seulement, et le curseur dedans. */
   iaGdOuvrir(id){
-    this.setState(s => ({ iaGdVide: Object.assign({}, s.iaGdVide, { [id]: true }) }));
+    this.setState(s => ({ iaGdVide: Object.assign({}, s.iaGdVide, { [id]: typeof (s.iaGdVide || {})[id] === 'string' ? s.iaGdVide[id] : '' }) }));
     setTimeout(() => { const l = document.querySelectorAll('.ia-gd [data-gd="' + id + '"] textarea'); if (l.length) { l[l.length - 1].focus(); } }, 60);
   }
   valsIaGuides(sujet){
@@ -14847,9 +14847,16 @@ class App {
             this.iaGdTextes(g, l, v ? 'Texte enregistré' : 'Texte retiré');
           },
           retirer: () => this.iaGdTextes(g, g.textes.filter((x, j) => j !== i), 'Texte retiré') }));
-        if (vide[g.id]) {
-          textes.push({ texte: '', brouillon: true,
-            set: e => { const v = String(e.target.value || '').trim(); if (!v) { return; } fermer(g.id); this.iaGdTextes(g, g.textes.concat([v]), 'Texte enregistré'); },
+        if (vide[g.id] !== undefined) {
+          // Le brouillon garde ce qui est tapé (dans l'état de l'écran) et ne se ferme qu'une fois le texte enregistré :
+          // un enregistrement refusé ne fait rien perdre.
+          textes.push({ texte: typeof vide[g.id] === 'string' ? vide[g.id] : '', brouillon: true,
+            set: e => {
+              const v = String(e.target.value || '').trim();
+              this.setState(s => ({ iaGdVide: Object.assign({}, s.iaGdVide, { [g.id]: v }) }));
+              if (!v) { return; }
+              this.iaGdTextes(g, g.textes.concat([v]), 'Texte enregistré').then(r => { if (r) { fermer(g.id); } });
+            },
             retirer: () => fermer(g.id) });
         }
         return { id: g.id, photo: g.photo, textes, fichier: g.photo ? null : this.iaGdFichier(sujet, g),

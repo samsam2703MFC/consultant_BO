@@ -4871,10 +4871,8 @@ function ep_pwa_task_detail(): array
         }
     }
     // Les photos guides du sujet de la tâche (src/ia_guides.php, 09/12/2026) : ce que la photo doit montrer, posé par le
-    // consultant ; le volet les montre, l'IA les reçoit (ep_ia_note).
-    if ($out['tache'] !== null && function_exists('iaGuidesPour') && function_exists('iaTypeTache')) {
-        foreach (iaGuidesPour((string) iaTypeTache($out['tache'])['cle']) as $g) { $out['guides'][] = ['photo' => $g['photo'], 'textes' => $g['textes']]; }
-    }
+    // consultant ; le volet du siège les montre (pas le dashboard des magasins, qui lit la même route).
+    if ($out['tache'] !== null && function_exists('iaGuidesDetail')) { $out['guides'] = iaGuidesDetail((string) $out['tache']); }
     $out['api']['erreur'] = PanelApi::$lastError;
     return $out;
 }
