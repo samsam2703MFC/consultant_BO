@@ -50,7 +50,7 @@ function vcModeNormalise(mixed $m): string
 /** Ce qui rend un type inécrivable, sinon null : une visio est toujours annoncée (le lien est dans l'invitation). */
 function vcTypeErreur(array $t): ?string
 {
-    return ($t['mode'] ?? null) === 'visio' && ($t['annoncee'] ?? true) === false ? 'Une visio est toujours annoncée' : null;
+    return ($t['mode'] ?? null) === 'visio' && ($t['annoncee'] ?? true) === false ? 'Une visio est toujours annoncée : ' . (trim((string) ($t['nom'] ?? '')) !== '' ? (string) $t['nom'] : (string) ($t['code'] ?? '')) : null;
 }
 
 /** La checklist qu'une visite garde en copie à sa création : celle de son type, null pour un type dynamique (suivi, revisite : elle se bâtit à l'écran). */
@@ -634,13 +634,15 @@ function vcApresChangement(array $avant, array $apres): array
     $out = ['taches' => false, 'invitation' => null, 'note' => null];
     $bouge = $avant['prevu_le'] !== $apres['prevu_le'] || $avant['debut_h'] !== $apres['debut_h'] || (int) $avant['duree_min'] !== (int) $apres['duree_min']
         || ($avant['type_code'] ?? '') !== ($apres['type_code'] ?? '') || (string) $avant['consultant_id'] !== (string) $apres['consultant_id'];
+    // Le mode et le lien de la visio sont dans l'invitation du consultant (LOCATION) : les changer la met à jour, sans courriel au franchisé.
+    $bougeVisio = ($avant['mode'] ?? 'sur_place') !== ($apres['mode'] ?? 'sur_place') || (string) ($avant['visio_lien'] ?? '') !== (string) ($apres['visio_lien'] ?? '');
     $annulee = $apres['statut'] === 'annulee' && $avant['statut'] !== 'annulee';
     if ($annulee) {
         vcTachesAnnuler((int) $apres['id']);
         Db::exec('UPDATE con_visite SET ics_seq = ics_seq + 1 WHERE id = ?', [(int) $apres['id']]);
         $apres['ics_seq'] = (int) ($apres['ics_seq'] ?? 0) + 1;
         $out['taches'] = true; $out['invitation'] = vcInviter($apres, 'CANCEL');
-    } elseif ($bouge && in_array($apres['statut'], ['planifiee', 'confirmee'], true)) {
+    } elseif (($bouge || $bougeVisio) && in_array($apres['statut'], ['planifiee', 'confirmee'], true)) {
         if ((string) $avant['consultant_id'] !== (string) $apres['consultant_id'] || ($avant['type_code'] ?? '') !== ($apres['type_code'] ?? '')) {
             vcTachesAnnuler((int) $apres['id']);
             Db::exec('DELETE FROM con_consultant_tache WHERE visite_id = ? AND source = \'type\' AND statut = \'annule\'', [(int) $apres['id']]);

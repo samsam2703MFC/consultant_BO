@@ -202,7 +202,9 @@ function typesVals(app, sv){
       nouveau: !stocke(cur.code),
       setNom: e => majType(cur.code, { nom: e.target.value }),
       setMode: m => () => majType(cur.code, m === 'visio' ? { mode: m, annoncee: true } : { mode: m }),
-      setDuree: e => majType(cur.code, { duree: e.target.value === '' ? '' : Number(e.target.value) }),
+      // Une durée vidée ou hors de 15 à 480 min ne part jamais : le champ reprend la dernière valeur valable.
+      dureeAide: '15 à 480 min',
+      setDuree: e => { const n = e.target.value === '' ? NaN : Number(e.target.value); if (!Number.isInteger(n) || n < 15 || n > 480) { e.target.value = cur.duree; return; } majType(cur.code, { duree: n }); },
       annoncer: () => majType(cur.code, { annoncee: true }), inopiner: () => majType(cur.code, { annoncee: false }), inopineeOff: cur.mode === 'visio' ? 'Une visio est toujours annoncée' : '',
       auto: () => majType(cur.code, { rapportAuto: true }), manuel: () => majType(cur.code, { rapportAuto: false }) } : null,
     controles, dynamique: !cur || !cur.dynamique ? '' : cur.dynamique === 'plans' ? 'Ce type n’a pas de liste fixe : il contrôle les plans ouverts du magasin.' : 'Ce type n’a pas de liste fixe : il reprend les non-conformes de la dernière visite.',
@@ -404,8 +406,8 @@ function nouvelleVals(app, sv, d, h){
       } };
   }
   // La fiche : ce qu'on sait déjà.
-  sv.fiche = { titre: f ? f.court + (t && ouverte === 'visite' ? ' · ' + t.nom : '') : 'Nouvelle visite', sous: f && ouverte === 'visite' ? fmtDJ(date) + ' · ' + heure + ' – ' + finH(heure, duree) + (cons ? ' · ' + h.consNom(cons) : '') : 'choisissez le magasin',
-    puces: f && ouverte === 'visite' ? [annoncee ? 'annoncée' : 'inopinée'].concat(mode.on === 'visio' ? ['en visio'] : [], [duree + ' min' + (t && t.points ? ' · ' + t.points + ' points' : ''), { t: 'à créer', neuf: true }]) : [],
+  sv.fiche = { titre: f ? f.court + (t && ouverte === 'visite' ? ' · ' + t.nom : '') : 'Nouvelle visite', sous: f && ouverte === 'visite' ? fmtDJ(date) + ' · ' + heure + ' – ' + finH(heure, duree) + (cons ? ' · ' + h.consNom(cons) : '') + (mode.on === 'visio' ? ' · en visio' : '') : 'choisissez le magasin',
+    puces: f && ouverte === 'visite' ? [annoncee ? 'annoncée' : 'inopinée'].concat([duree + ' min' + (t && t.points ? ' · ' + t.points + ' points' : ''), { t: 'à créer', neuf: true }]) : [],
     dest: f ? [
       { ic: 'tab', qui: (cons ? h.consNom(cons) : 'Le consultant') + ', sur sa tablette', quoi: 'le dossier du magasin et vos demandes, en tête de sa checklist', quand: 'à l’envoi · étape 4' },
       annoncee ? { ic: 'mail', qui: 'Le franchisé de ' + f.court + ', courriel et sa page', quoi: 'l’ordre du jour' + (mode.on === 'visio' ? ', avec le lien de la visio,' : '') + ' en ' + String(f.langueNom || 'français').toLowerCase() + ' : le jour, l’heure, le consultant, les sujets', quand: d.delais.prepJours + ' j avant' }
@@ -480,7 +482,7 @@ function visiteVals(app, sv, d, id, h){
     const annonceeG = modeG.on === 'visio' ? true : !!G.annoncee;
     sv.pas = { cle: 'visite', question: 'Quelle visite, quand, et qui y va ?', lead: 'Changer le jour prévient l’agenda du consultant ; changer le type recharge sa checklist.',
       types: P.types.filter(x => x.actif !== false).map(x => ({ nom: x.nom, sous: typeSous(x), defaut: x.annoncee === false ? 'inopinée d’office' : 'annoncée d’office', on: tG && x.code === tG.code, choisir: () => maj({ type: x.code, annoncee: x.annoncee !== false || x.mode === 'visio', mode: x.mode === 'au_choix' ? G.mode : (x.mode || 'sur_place') }) })),
-      mode: modeG,
+      mode: Object.assign(modeG, { odjParti: modeG.on === 'visio' && !!P.odj.envoyeLe ? 'L’ordre du jour est déjà parti : le lien sera sur la page du franchisé.' : '' }),
       annoncee: annonceeG, annoncer: () => maj({ annoncee: true }), inopiner: () => maj({ annoncee: false, mode: 'sur_place' }), inopineeOff: modeG.on === 'visio' ? 'Une visio est toujours annoncée' : '',
       annonceeSous: annonceeG ? 'il reçoit l’ordre du jour et voit la visite sur sa page' : 'il n’est pas prévenu : la visite n’apparaît pas sur sa page',
       date: G.date, setDate: e => maj({ date: e.target.value }), heure: G.heure, setHeure: e => maj({ heure: e.target.value }), duree: G.duree, setDuree: e => maj({ duree: e.target.value }),
@@ -934,7 +936,7 @@ export function valsSvAdmin(app, common){
     tel: r.tel || '', setTel: e => majMag(m.id, { tel: e.target.value.trim() }),
     telAide: !r.tel && m.telephone && m.telephone.tel ? 'sinon ' + m.telephone.tel + ' (' + m.telephone.source + ')' : (!r.tel ? 'aucun GSM : pas de SMS' : ''), telKo: !r.tel && !(m.telephone && m.telephone.tel),
     langues: [{ v: '', nom: 'auto · ' + d.langues[m.langueDefaut] }].concat(Object.keys(d.langues).map(k => ({ v: k, nom: d.langues[k] }))).map(o => Object.assign(o, { on: o.v === (r.langue || '') })), setLangue: e => majMag(m.id, { langue: e.target.value }) }; });
-  sv.types = d.types.filter(t => t.actif !== false).map(t => ({ nom: t.nom, annoncee: !!F.types[t.code], annoncer: () => maj({ types: Object.assign({}, F.types, { [t.code]: true }) }), inopiner: () => maj({ types: Object.assign({}, F.types, { [t.code]: false }) }) }));
+  sv.types = d.types.filter(t => t.actif !== false).map(t => ({ nom: t.nom, inopineeOff: t.mode === 'visio' ? 'Une visio est toujours annoncée' : '', annoncee: !!F.types[t.code], annoncer: () => maj({ types: Object.assign({}, F.types, { [t.code]: true }) }), inopiner: () => maj({ types: Object.assign({}, F.types, { [t.code]: false }) }) }));
   sv.droits = Object.keys(DROITS).map(k => DROITS[k]);
   sv.personnes = d.personnes.map(p => ({ nom: p.nom, sous: p.profilNom + (p.email ? '' : ' · sans adresse'), admin: p.genre === 'admin',
     droits: Object.keys(DROITS).map(k => ({ on: peut(p.id, k), basculer: () => maj({ droits: Object.assign({}, F.droits, { [p.id]: Object.assign({}, F.droits[p.id] || p.droits, { [k]: !peut(p.id, k) }) }) }) })),

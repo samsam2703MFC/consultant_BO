@@ -16,6 +16,10 @@ declare(strict_types=1);
  * minimales les remplacent le temps du test.
  */
 
+// La sortie est retenue jusqu'à la fin : http_response_code() ne pose le code (le 422 d'un refus) que si rien n'est parti.
+ob_start();
+set_error_handler(static fn (int $n, string $m): bool => str_contains($m, 'http_response_code'), E_WARNING);
+
 // --- doublures : pas de base, pas de réglage, pas de journal ---------------------
 final class Db
 {
@@ -28,7 +32,12 @@ final class Db
 $REGLAGES = ['visitesJeton' => 'jeton-de-test'];
 function setting(string $k, mixed $d = null): mixed { global $REGLAGES; return $REGLAGES[$k] ?? $d; }
 function journalAdd(string $actor, string $kind, ?string $project, string $message): void {}
-function body(): array { return []; }
+function body(): array { return $GLOBALS['CORPS'] ?? []; }
+// Les écritures de réglages que fait wr_suivi_regles : comptées, jamais faites.
+$ECRITS = [];
+function viSettingSet(string $k, mixed $v): void { $GLOBALS['ECRITS'][] = $k; }
+function viConsultants(): array { return []; }
+function ensureVisites(): void {}
 function viMagasins(): array
 {
     return ['2' => ['id' => '2', 'court' => 'Corbais', 'nom' => "L'Atelier by - Corbais", 'ville' => 'Corbais'],
@@ -38,7 +47,7 @@ function viMagasins(): array
         '11' => ['id' => '11', 'court' => 'Halleux', 'nom' => "L'Atelier by - Halleux", 'ville' => 'Halleux']];
 }
 // Les types de visite viennent du cadre (visites_cadre.php) : suTypesParCode les lit par vcTypes().
-function vcTypes(): array { return [['code' => 'reguliere', 'nom' => 'Régulière'], ['code' => 'flash', 'nom' => 'Contrôle flash']]; }
+function vcTypes(): array { return [['code' => 'reguliere', 'nom' => 'Régulière', 'mode' => 'sur_place'], ['code' => 'flash', 'nom' => 'Contrôle flash', 'mode' => 'sur_place'], ['code' => 'msp', 'nom' => 'Visio du suivi', 'mode' => 'visio']]; }
 
 require __DIR__ . '/../src/suivi.php';
 
@@ -454,6 +463,17 @@ foreach (['nl' => 'Het bezoek gebeurt via videoconferentie: ', 'en' => 'The visi
     verifie("la phrase de visio en $l", suVarsVisite($vv, $l, ['points' => []])['visio'] === $ph . 'https://meet.google.com/abc-defg-hij');
 }
 verifie('le modèle servi à l’envoi contient {visio}', str_contains(suModele('annonce', 'nl')['corps'], '{visio}'));
+
+// --- Qui fait quoi : une visio reste annoncée ----------------------------------------
+echo "\nQui fait quoi et la visio\n";
+ensureSuivi();
+$ECRITS = []; $CORPS = ['types' => ['msp' => false, 'flash' => false]]; http_response_code(200);
+$r = wr_suivi_regles();
+verifie('rendre une visio inopinée est refusé', http_response_code() === 422 && ($r['error'] ?? '') === 'Une visio est toujours annoncée', json_encode($r));
+verifie('rien n’est écrit après le refus (même pas l’autre type)', $ECRITS === [], implode(',', $ECRITS));
+$ECRITS = []; $CORPS = ['types' => ['msp' => true, 'flash' => false]]; http_response_code(200);
+try { $r = wr_suivi_regles(); } catch (Throwable $e) { $r = ['exception' => $e->getMessage()]; }
+verifie('annoncer une visio n’est pas refusé', http_response_code() === 200 && !isset($r['error']) && in_array('suiviRegles', $ECRITS, true), json_encode($r));
 
 echo "\n$ok réussi(s), $ko en échec\n";
 exit($ko === 0 ? 0 : 1);

@@ -90,7 +90,7 @@ envoie(tousLesTypes(['bilan' => ['mode' => 'au_choix', 'rapportAuto' => true]]))
 verifie('le mode et le rapport automatique sont gardés', vcType('bilan')['mode'] === 'au_choix' && vcType('bilan')['rapportAuto'] === true);
 verifie('un mode inconnu devient sur place', vcModeNormalise('teams') === 'sur_place');
 $r = envoie(tousLesTypes(['msp' => ['mode' => 'visio', 'annoncee' => false]]));
-verifie('une visio inopinée est refusée', http_response_code() === 422 && ($r['error'] ?? '') === 'Une visio est toujours annoncée');
+verifie('une visio inopinée est refusée', http_response_code() === 422 && ($r['error'] ?? '') === 'Une visio est toujours annoncée : ' . vcType('msp')['nom']);
 verifie('rien n’est écrit après un refus', vcType('msp')['mode'] === 'sur_place');
 
 echo "L'écriture qui ne perd rien\n";
@@ -160,9 +160,17 @@ verifie('une visite commencée garde sa checklist', ligne($id)['checklist'] == v
 $v = postVisite(['type' => 'bilan', 'mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc'])['visite'];
 $r = putVisite($v['id'], ['annoncee' => false]);
 verifie('passer une visio en inopinée est refusé', http_response_code() === 422 && ($r['error'] ?? '') === 'Une visio est toujours annoncée' && ligne($v['id'])['mode'] === 'visio');
+$seq = static fn (int $i): int => (int) Db::row('SELECT ics_seq FROM con_visite WHERE id = ?', [$i])['ics_seq'];
+$s0 = $seq((int) $v['id']); $e0 = $GLOBALS['ENVOIS'];
+putVisite($v['id'], ['visio_lien' => 'https://meet.google.com/xyz']);
+verifie('changer le lien met l’invitation à jour, sans courriel au franchisé', $seq((int) $v['id']) === $s0 + 1 && $GLOBALS['ENVOIS'] === $e0);
+putVisite($v['id'], ['visio_lien' => 'https://meet.google.com/xyz']);
+verifie('un lien inchangé ne la remet pas à jour', $seq((int) $v['id']) === $s0 + 1);
 $r = putVisite($v['id'], ['visio_lien' => 'ftp://x']);
 verifie('un lien invalide est refusé à la modification', http_response_code() === 422 && ($r['error'] ?? '') === 'Lien de visio invalide');
+$s1 = $seq((int) $v['id']);
 putVisite($v['id'], ['mode' => 'sur_place']);
+verifie('changer le mode met l’invitation à jour', $seq((int) $v['id']) === $s1 + 1);
 verifie('repasser sur place efface le lien', ligne($v['id'])['mode'] === 'sur_place' && ligne($v['id'])['visioLien'] === null);
 $avantSuivi = postVisite(['type' => 'reguliere'])['visite']['id'];
 putVisite($avantSuivi, ['type' => 'suivi']);

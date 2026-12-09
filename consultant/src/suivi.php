@@ -2073,6 +2073,12 @@ function wr_suivi_regles(): array
     $b = body(); $cur = suRegles(); $mags = viMagasins();
     $ids = array_merge(array_map(static fn ($c) => $c['id'], viConsultants()));
     $s = setting('suiviRegles', []); $s = is_array($s) ? $s : [];
+    // Une visio est toujours annoncée (le lien est dans l'invitation) : refusé avant la première écriture.
+    if (isset($b['types']) && is_array($b['types']) && function_exists('vcTypes')) {
+        foreach (vcTypes() as $t) {
+            if (($t['mode'] ?? null) === 'visio' && array_key_exists((string) $t['code'], $b['types']) && !(bool) $b['types'][$t['code']]) { http_response_code(422); return ['error' => 'Une visio est toujours annoncée']; }
+        }
+    }
     if (isset($b['admins']) && is_array($b['admins'])) {
         $ad = [];
         foreach ($b['admins'] as $a) {
