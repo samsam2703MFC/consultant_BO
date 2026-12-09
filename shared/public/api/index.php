@@ -982,6 +982,7 @@ function route(string $method, string $path): mixed
             $path === '/ia/entrainement'               => ep_ia_entrainement(),
             $path === '/ia/parfaites'                  => ep_ia_parfaites(),
             $path === '/ia/analyses'                   => ep_ia_analyses(),
+            $path === '/ia/guides'                     => ep_ia_guides(),             // les photos guides des tâches (09/12/2026)
             $path === '/ia/controles/auto'             => ep_ia_controles_auto(),
             $path === '/ia/controles/cron'             => ep_ia_controles_cron(),     // l'horloge du contrôle IA (28/11/2026)
             $path === '/pwa/compte'                    => PanelApi::statut(),
