@@ -49,6 +49,15 @@ function viMagasins(): array
 // Les types de visite viennent du cadre (visites_cadre.php) : suTypesParCode les lit par vcTypes().
 function vcTypes(): array { return [['code' => 'reguliere', 'nom' => 'Régulière', 'mode' => 'sur_place'], ['code' => 'flash', 'nom' => 'Contrôle flash', 'mode' => 'sur_place'], ['code' => 'msp', 'nom' => 'Visio du suivi', 'mode' => 'visio']]; }
 
+// L'envoi : coupé, sauf quand un test l'ouvre ($SMTP_ON) ; il garde alors ce qui serait parti, rien ne part.
+$SMTP_ON = false; $PARTIS = [];
+final class Smtp
+{
+    public static ?string $lastError = null;
+    public static function configured(): bool { return $GLOBALS['SMTP_ON']; }
+    public static function envoyer(string $a, string $sujet, string $html, array $pieces = [], string $texte = '', array $cc = []): bool { $GLOBALS['PARTIS'][] = ['a' => $a, 'sujet' => $sujet, 'html' => $html]; return true; }
+}
+
 require __DIR__ . '/../src/suivi.php';
 
 $ok = 0; $ko = 0;
@@ -474,6 +483,27 @@ verifie('rien n’est écrit après le refus (même pas l’autre type)', $ECRIT
 $ECRITS = []; $CORPS = ['types' => ['msp' => true, 'flash' => false]]; http_response_code(200);
 try { $r = wr_suivi_regles(); } catch (Throwable $e) { $r = ['exception' => $e->getMessage()]; }
 verifie('annoncer une visio n’est pas refusé', http_response_code() === 200 && !isset($r['error']) && in_array('suiviRegles', $ECRITS, true), json_encode($r));
+
+// Un mode ou un lien de visio changé après l'ordre du jour : l'ordre du jour repart, à jour (Sam, 09/12/2026).
+$SMTP_ON = true; $PARTIS = [];
+$REGLAGES['suiviRegles'] = ['magasins' => ['2' => ['email' => 'franchise@example.test', 'langue' => 'fr']]];
+$avant = ['id' => 7, 'shop_id' => '2', 'statut' => 'planifiee', 'prevu_le' => '2026-12-16', 'debut_h' => '09:30', 'duree_min' => 120, 'type_code' => 'reguliere', 'consultant_nom' => 'Consultant A', 'annoncee' => 1, 'odj_envoye_le' => '2026-12-09 08:00:00', 'mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij'];
+$apres = ['visio_lien' => 'https://meet.google.com/xyz-xyzx-xyz'] + $avant;
+$r = suApresChangement($avant, $apres);
+verifie('un lien changé après l’ordre du jour le fait repartir avec le nouveau lien', ($r['envoye'] ?? false) === true && count($PARTIS) === 1 && str_contains($PARTIS[0]['html'], 'https://meet.google.com/xyz-xyzx-xyz') && !str_contains($PARTIS[0]['html'], 'abc-defg-hij'), json_encode($r));
+$PARTIS = [];
+$r = suApresChangement($avant, ['mode' => 'sur_place', 'visio_lien' => null] + $avant);
+verifie('repasser sur place après l’ordre du jour le fait repartir, sans lien', count($PARTIS) === 1 && !str_contains($PARTIS[0]['html'], 'visioconférence'), json_encode($r));
+$PARTIS = [];
+$r = suApresChangement(['odj_envoye_le' => null] + $avant, ['odj_envoye_le' => null] + $apres);
+verifie('avant l’ordre du jour, rien ne part (il partira à J−n avec le lien)', $r === null && $PARTIS === []);
+$PARTIS = [];
+$r = suApresChangement($avant, $avant);
+verifie('sans changement, rien ne part', $r === null && $PARTIS === []);
+$PARTIS = [];
+$r = suApresChangement($avant, ['visio_lien' => 'https://meet.google.com/xyz-xyzx-xyz', 'prevu_le' => '2026-12-17'] + $avant);
+verifie('lien et date changés ensemble : un seul courriel, l’ordre du jour à jour', count($PARTIS) === 1 && str_contains($PARTIS[0]['html'], 'xyz-xyzx-xyz'), json_encode($r));
+$SMTP_ON = false; unset($REGLAGES['suiviRegles']);
 
 echo "\n$ok réussi(s), $ko en échec\n";
 exit($ko === 0 ? 0 : 1);

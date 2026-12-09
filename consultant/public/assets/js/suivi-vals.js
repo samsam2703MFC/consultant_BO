@@ -482,7 +482,7 @@ function visiteVals(app, sv, d, id, h){
     const annonceeG = modeG.on === 'visio' ? true : !!G.annoncee;
     sv.pas = { cle: 'visite', question: 'Quelle visite, quand, et qui y va ?', lead: 'Changer le jour prévient l’agenda du consultant ; changer le type recharge sa checklist.',
       types: P.types.filter(x => x.actif !== false).map(x => ({ nom: x.nom, sous: typeSous(x), defaut: x.annoncee === false ? 'inopinée d’office' : 'annoncée d’office', on: tG && x.code === tG.code, choisir: () => maj({ type: x.code, annoncee: x.annoncee !== false || x.mode === 'visio', mode: x.mode === 'au_choix' ? G.mode : (x.mode || 'sur_place') }) })),
-      mode: Object.assign(modeG, { odjParti: modeG.on === 'visio' && !!P.odj.envoyeLe ? 'L’ordre du jour est déjà parti : le lien sera sur la page du franchisé.' : '' }),
+      mode: Object.assign(modeG, { odjParti: modeG.on === 'visio' && !!P.odj.envoyeLe ? 'L’ordre du jour est déjà parti : s’il change, il repart au franchisé avec le nouveau lien.' : '' }),
       annoncee: annonceeG, annoncer: () => maj({ annoncee: true }), inopiner: () => maj({ annoncee: false, mode: 'sur_place' }), inopineeOff: modeG.on === 'visio' ? 'Une visio est toujours annoncée' : '',
       annonceeSous: annonceeG ? 'il reçoit l’ordre du jour et voit la visite sur sa page' : 'il n’est pas prévenu : la visite n’apparaît pas sur sa page',
       date: G.date, setDate: e => maj({ date: e.target.value }), heure: G.heure, setHeure: e => maj({ heure: e.target.value }), duree: G.duree, setDuree: e => maj({ duree: e.target.value }),

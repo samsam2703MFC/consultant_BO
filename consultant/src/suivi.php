@@ -1450,12 +1450,16 @@ function suApresTerminee(array $v): void
     }
 }
 
-/** Après un changement de visite : le franchisé prévenu d'une visite annoncée déplacée ou annulée, s'il a reçu l'ordre du jour. */
+/** Après un changement de visite : le franchisé prévenu d'une visite annoncée déplacée ou annulée, s'il a reçu l'ordre du jour.
+ *  Un mode ou un lien de visio changé après l'ordre du jour le fait repartir, à jour (Sam, 09/12/2026) : il porte la date,
+ *  l'heure et le lien, un seul courriel suffit même si la visite a aussi bougé. */
 function suApresChangement(array $avant, array $apres): ?array
 {
     if (empty($avant['odj_envoye_le']) || !suAnnoncee($apres)) { return null; }
     $shop = (string) $apres['shop_id']; $l = suLangue($shop);
     if ($apres['statut'] === 'annulee' && $avant['statut'] !== 'annulee') { return suEnvoyerFranchise($shop, 'annulee', suVarsVisite($avant, $l)); }
+    $visioBouge = ($avant['mode'] ?? 'sur_place') !== ($apres['mode'] ?? 'sur_place') || (string) ($avant['visio_lien'] ?? '') !== (string) ($apres['visio_lien'] ?? '');
+    if ($visioBouge && in_array($apres['statut'], ['planifiee', 'confirmee'], true)) { return suOdjEnvoyer($apres); }
     if (in_array($apres['statut'], ['planifiee', 'confirmee'], true) && ($avant['prevu_le'] !== $apres['prevu_le'] || $avant['debut_h'] !== $apres['debut_h'])) {
         return suEnvoyerFranchise($shop, 'deplacee', suVarsVisite($apres, $l) + ['date_avant' => suDateLongue((string) $avant['prevu_le'], $l)]);
     }

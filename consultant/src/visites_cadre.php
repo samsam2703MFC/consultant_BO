@@ -634,7 +634,7 @@ function vcApresChangement(array $avant, array $apres): array
     $out = ['taches' => false, 'invitation' => null, 'note' => null];
     $bouge = $avant['prevu_le'] !== $apres['prevu_le'] || $avant['debut_h'] !== $apres['debut_h'] || (int) $avant['duree_min'] !== (int) $apres['duree_min']
         || ($avant['type_code'] ?? '') !== ($apres['type_code'] ?? '') || (string) $avant['consultant_id'] !== (string) $apres['consultant_id'];
-    // Le mode et le lien de la visio sont dans l'invitation du consultant (LOCATION) : les changer la met à jour, sans courriel au franchisé.
+    // Le mode et le lien de la visio sont dans l'invitation du consultant (LOCATION) : les changer la met à jour ; après l'ordre du jour, il repart aussi au franchisé (suApresChangement).
     $bougeVisio = ($avant['mode'] ?? 'sur_place') !== ($apres['mode'] ?? 'sur_place') || (string) ($avant['visio_lien'] ?? '') !== (string) ($apres['visio_lien'] ?? '');
     $annulee = $apres['statut'] === 'annulee' && $avant['statut'] !== 'annulee';
     if ($annulee) {
@@ -656,8 +656,9 @@ function vcApresChangement(array $avant, array $apres): array
         Db::exec('UPDATE con_consultant_tache SET statut = \'fait\', fait_le = ?, maj_le = ? WHERE visite_id = ? AND quand = \'pendant\' AND statut IN (\'a_faire\', \'en_cours\')', [date('Y-m-d H:i:s'), date('Y-m-d H:i:s'), (int) $apres['id']]);
         $out['note'] = vcNotePanel($apres);
     }
-    // Une visite annoncée déplacée ou annulée après l'ordre du jour : le franchisé est prévenu, dans sa langue.
-    if (($bouge || $annulee) && function_exists('suApresChangement')) { $out['franchise'] = suApresChangement($avant, $apres); }
+    // Une visite annoncée déplacée, annulée, ou dont le mode ou le lien de visio change après l'ordre du jour : le franchisé
+    // est prévenu, dans sa langue.
+    if (($bouge || $bougeVisio || $annulee) && function_exists('suApresChangement')) { $out['franchise'] = suApresChangement($avant, $apres); }
     return $out;
 }
 

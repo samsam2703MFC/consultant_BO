@@ -123,7 +123,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   le lot 3) ; `PUT /visites/cadre` accepte `copieDe`, garde la checklist et les tâches d'un type envoyé sans elles, refuse en 422
   « Une visio est toujours annoncée : <type> » et « Type absent de l’envoi » sans rien écrire (Qui fait quoi, `PUT /suivi/regles`, le refuse aussi) ; changer le mode ou le lien d'une visite met l'invitation du consultant à jour. `con_visite` : `mode`, `visio_lien`,
   `checklist` gelée à la création (`VC_SCHEMA` 2). Le lien de visio part dans le courriel (`{visio}`), l'ICS et la page du
-  franchisé. Écrans : étape 2 de « Créer une visite » (mode, lien ; Inopinée grisée en visio) et onglet « Types de visite » de
+  franchisé ; un mode ou un lien changé après l'ordre du jour le fait repartir, à jour (Sam, 09/12/2026). Écrans : étape 2 de « Créer une visite » (mode, lien ; Inopinée grisée en visio) et onglet « Types de visite » de
   `#/franchises` (`suivi-vals.js`, `suivi-tpl.js`). Maquettes : `docs/maquettes/types-visite/`. Banc :
   `php consultant/bin/tests_visites_types.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par

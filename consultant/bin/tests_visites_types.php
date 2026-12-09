@@ -163,7 +163,7 @@ verifie('passer une visio en inopinée est refusé', http_response_code() === 42
 $seq = static fn (int $i): int => (int) Db::row('SELECT ics_seq FROM con_visite WHERE id = ?', [$i])['ics_seq'];
 $s0 = $seq((int) $v['id']); $e0 = $GLOBALS['ENVOIS'];
 putVisite($v['id'], ['visio_lien' => 'https://meet.google.com/xyz']);
-verifie('changer le lien met l’invitation à jour, sans courriel au franchisé', $seq((int) $v['id']) === $s0 + 1 && $GLOBALS['ENVOIS'] === $e0);
+verifie('changer le lien met l’invitation à jour et passe au franchisé', $seq((int) $v['id']) === $s0 + 1 && $GLOBALS['ENVOIS'] === $e0 + 1);
 putVisite($v['id'], ['visio_lien' => 'https://meet.google.com/xyz']);
 verifie('un lien inchangé ne la remet pas à jour', $seq((int) $v['id']) === $s0 + 1);
 $r = putVisite($v['id'], ['visio_lien' => 'ftp://x']);
