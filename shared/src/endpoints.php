@@ -116,6 +116,9 @@ function ep_meta(): array
         // L'espace boutique du Marketing (/marketing/franchise/) : l'entrée « Calendrier des posts ↗ » du rail du
         // dashboard franchisé (15/11/2026). config.php ('espaceBoutiqueUrl', écrit par bin/deploy.sh), sinon
         // COCKPIT_ESPACE_BOUTIQUE_URL, sinon le réglage espaceBoutiqueUrl ; absente = pas d'entrée.
+        // L'adresse de Troop (09/12/2026) : les écrans Assistant IA du cockpit le montrent dans un cadre et ne parlent
+        // qu'à son origine. La clé `tro_url` d'erp_cles ; vide = /trooper/ de ce serveur.
+        'troUrl'           => erpCle('tro_url'),
         'espaceBoutiqueUrl' => (string) (Db::config()['espaceBoutiqueUrl'] ?? '') ?: ((string) (getenv('COCKPIT_ESPACE_BOUTIQUE_URL') ?: '') ?: (string) setting('espaceBoutiqueUrl', '')),
         // L'utilisateur, et — quand le compte API en est un — l'identifiant
         // consultant qui lui correspond : c'est lui qui dit « mes tâches ».
