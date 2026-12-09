@@ -38,6 +38,20 @@ const VC_PAR = ['mois', 'trimestre'];
 const VC_STATUTS_TACHE = ['a_faire', 'en_cours', 'fait', 'annule'];
 const VC_SOURCES = ['type', 'visite', 'plan', 'panel', 'recurrente', 'helpdesk', 'perso'];
 const VC_SCHEMA = 1;
+/** Le mode d'un type de visite (09/12/2026) : sur place, en visio, ou au choix du consultant. */
+const VC_MODES = ['sur_place', 'visio', 'au_choix'];
+
+/** Une valeur de VC_MODES, sinon « sur place ». */
+function vcModeNormalise(mixed $m): string
+{
+    return is_string($m) && in_array($m, VC_MODES, true) ? $m : 'sur_place';
+}
+
+/** Ce qui rend un type inécrivable, sinon null : une visio est toujours annoncée (le lien est dans l'invitation). */
+function vcTypeErreur(array $t): ?string
+{
+    return ($t['mode'] ?? null) === 'visio' && ($t['annoncee'] ?? true) === false ? 'Une visio est toujours annoncée' : null;
+}
 
 /* --- schéma ------------------------------------------------------------------ */
 
@@ -218,7 +232,7 @@ function vcTypes(): array
         if (!is_array($t) || !preg_match('/^[a-z0-9_]{1,20}$/', (string) ($t['code'] ?? ''))) { continue; }
         $code = (string) $t['code'];
         $base = $defaut[$code] ?? ['code' => $code, 'nom' => $code, 'duree' => 90, 'profil' => '', 'actif' => true, 'dynamique' => null, 'checklist' => [], 'taches' => []];
-        $out[] = array_merge($base, array_intersect_key($t, array_flip(['nom', 'duree', 'profil', 'checklist', 'taches', 'actif', 'dynamique', 'annoncee'])));
+        $out[] = array_merge($base, array_intersect_key($t, array_flip(['nom', 'duree', 'profil', 'checklist', 'taches', 'actif', 'dynamique', 'annoncee', 'mode', 'rapportAuto'])));
         $vus[$code] = true;
     }
     foreach ($defaut as $code => $t) { if (!isset($vus[$code])) { $out[] = $t; } }
@@ -231,6 +245,8 @@ function vcTypes(): array
         $t['actif'] = !isset($t['actif']) || (bool) $t['actif'];
         // Annoncée : le franchisé reçoit l'ordre du jour, et sait si elle bouge ; inopinée : personne n'est prévenu.
         $t['annoncee'] = !array_key_exists('annoncee', $t) || (bool) $t['annoncee'];
+        $t['mode'] = vcModeNormalise($t['mode'] ?? null);
+        $t['rapportAuto'] = !empty($t['rapportAuto']);
         $t['taches'] = array_values(is_array($t['taches']) ? $t['taches'] : []);
         $t['points'] = vcNbPoints($t['checklist']);
         $t['nbTaches'] = count($t['taches']);
@@ -256,7 +272,7 @@ function vcTypeCode(mixed $code): string
 function vcTypesCourts(): array
 {
     return array_map(fn ($t) => ['code' => $t['code'], 'nom' => $t['nom'], 'duree' => $t['duree'], 'profil' => $t['profil'], 'profilNom' => $t['profilNom'],
-        'actif' => $t['actif'], 'dynamique' => $t['dynamique'], 'annoncee' => $t['annoncee'], 'points' => $t['points'], 'nbTaches' => $t['nbTaches']], vcTypes());
+        'actif' => $t['actif'], 'dynamique' => $t['dynamique'], 'annoncee' => $t['annoncee'], 'mode' => $t['mode'], 'rapportAuto' => $t['rapportAuto'], 'points' => $t['points'], 'nbTaches' => $t['nbTaches']], vcTypes());
 }
 
 /** Une checklist telle qu'on l'écrit : modules et points nettoyés. Les modules de la liste standard sont ceux du module Visites. */
@@ -416,6 +432,11 @@ function wr_visites_cadre_put(): array
     if (isset($b['types']) && is_array($b['types'])) {
         $codes = array_map(fn ($x) => $x['code'], vcProfils());
         $types = [];
+        // Ce qui est déjà réglé, tel quel : un type envoyé sans checklist ou sans tâches garde les siennes.
+        $regle = []; $existants = [];
+        $brut = setting('visitesTypes', null);
+        foreach (is_array($brut) ? $brut : [] as $r) { if (is_array($r) && isset($r['code'])) { $regle[(string) $r['code']] = $r; } }
+        foreach (vcTypes() as $e) { $existants[$e['code']] = $e; }
         foreach ($b['types'] as $t) {
             if (!is_array($t)) { continue; }
             $code = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($t['code'] ?? '')));
@@ -424,16 +445,34 @@ function wr_visites_cadre_put(): array
                 'duree' => max(15, min(480, (int) ($t['duree'] ?? 90))), 'profil' => in_array((string) ($t['profil'] ?? ''), $codes, true) ? (string) $t['profil'] : '',
                 'actif' => !isset($t['actif']) || (bool) $t['actif'], 'dynamique' => in_array($t['dynamique'] ?? null, ['plans', 'ko'], true) ? $t['dynamique'] : null,
                 'annoncee' => !array_key_exists('annoncee', $t) || (bool) $t['annoncee'],
-                'taches' => vcTachesNormalise($t['taches'] ?? [])];
+                'mode' => vcModeNormalise($t['mode'] ?? null), 'rapportAuto' => !empty($t['rapportAuto'])];
+            if (($erreur = vcTypeErreur($x)) !== null) { http_response_code(422); return ['error' => $erreur]; }
+            // Un type nouveau peut en copier un autre (le dupliqué de l'écran) : sa checklist et ses tâches.
+            $source = !isset($existants[$code]) && isset($t['copieDe']) ? ($existants[(string) $t['copieDe']] ?? null) : null;
+            $stocke = $regle[$code] ?? [];
+            if (array_key_exists('taches', $t)) { $x['taches'] = vcTachesNormalise($t['taches']); }
+            elseif ($source !== null) { $x['taches'] = $source['taches']; }
+            elseif (array_key_exists('taches', $stocke)) { $x['taches'] = $stocke['taches']; }
             $cl = vcChecklistNormalise($t['checklist'] ?? [], $code === 'reguliere');
+            if (!array_key_exists('checklist', $t)) {
+                // La régulière n'écrit rien : la liste standard (`visitesChecklist`) reste telle quelle.
+                if ($source !== null) { $cl = $source['checklist']; }
+                elseif (array_key_exists('checklist', $stocke)) { $cl = $stocke['checklist']; }
+                else { $cl = null; }
+            }
             if ($code === 'reguliere') {
                 // La régulière écrit la liste standard : un seul réglage, lu par l'application et par le cadre.
-                if ($cl !== []) { viSettingSet('visitesChecklist', $cl); }
+                if (array_key_exists('checklist', $t) && $cl !== []) { viSettingSet('visitesChecklist', $cl); }
                 $x['checklist'] = null;
-            } else {
+            } elseif ($cl !== null) {
                 $x['checklist'] = $cl;
             }
             $types[] = $x;
+        }
+        // Un type réglé et absent de l'envoi disparaîtrait en silence : on refuse, sans rien écrire.
+        $envoyes = array_column($types, 'code');
+        foreach (array_keys($regle) as $c) {
+            if (!in_array($c, $envoyes, true)) { http_response_code(422); return ['error' => 'Type absent de l’envoi : ' . $c]; }
         }
         viSettingSet('visitesTypes', $types);
     }

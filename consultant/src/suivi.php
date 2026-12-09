@@ -2033,7 +2033,7 @@ function ep_suivi_regles(): array
     return ['regles' => $regles, 'magasins' => $magasins, 'personnes' => suPersonnes($regles), 'consultants' => viConsultants(), 'droits' => SU_DROITS,
         'langues' => SU_LANGUES, 'modeles' => suModeles(), 'smtp' => class_exists('Smtp') && Smtp::configured(),
         'smsFournisseur' => function_exists('smsFournisseur') ? smsFournisseur() : null,
-        'types' => array_values(array_map(static fn ($t) => ['code' => $t['code'], 'nom' => $t['nom'], 'annoncee' => !array_key_exists('annoncee', $t) || (bool) $t['annoncee'], 'actif' => $t['actif']], $types)),
+        'types' => array_values(array_map(static fn ($t) => ['code' => $t['code'], 'nom' => $t['nom'], 'annoncee' => !array_key_exists('annoncee', $t) || (bool) $t['annoncee'], 'mode' => vcModeNormalise($t['mode'] ?? null), 'actif' => $t['actif']], $types)),
         'kpis' => ['magasins' => count($magasins), 'couverts' => $couverts, 'cadre' => ['faites' => $faites, 'attendu' => $att, 'planifiees' => $pla],
             'envoiMoyenH' => $hs ? round(array_sum($hs) / count($hs), 1) : null, 'envois' => count($hs), 'horsDelai' => $horsDelai,
             'validationMoyenneH' => $hv ? round(array_sum($hv) / count($hv), 1) : null, 'validations' => count($hv)]];
