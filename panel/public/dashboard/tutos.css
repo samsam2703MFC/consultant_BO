@@ -17,7 +17,7 @@
   background: var(--table-head); color: var(--muted-2); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
 .tu-carre:hover { border-color: var(--muted-2); color: var(--ink); }
 .tu-carre.nv { background: var(--accent); border-color: var(--accent); color: #fff; }
-.tu-carre.nv:hover { background: #6f1622; border-color: #6f1622; }
+.tu-carre.nv:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .tu-carre:focus-visible, .tu-item:focus-visible, .tu-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tu-carre svg { width: 16px; height: 16px; }
 
@@ -45,7 +45,7 @@
 
 /* Le lecteur. */
 .tu-voile { position: fixed; inset: 0; z-index: 2100; display: flex; align-items: center; justify-content: center; padding: 24px;
-  background: rgba(24, 18, 20, .42); font-family: 'Gotham', system-ui, sans-serif; color: var(--ink); }
+  background: var(--veil); font-family: 'Gotham', system-ui, sans-serif; color: var(--ink); }
 .tu-fen { width: min(1040px, 100%); max-height: calc(100vh - 48px); overflow: auto; background: #fff; border: 1px solid var(--line);
   border-radius: 12px; padding: 18px 20px 20px; }
 .tu-f-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 12px; margin-bottom: 14px;
@@ -119,7 +119,7 @@ body.trf-ouvert .tu-scene { grid-template-columns: minmax(0, 1fr) 456px; min-hei
 .db-tu-vid:empty { display: none; }
 .tu-titre { position: relative; width: 30px; height: 21px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
   background: var(--accent); color: #fff; border: 0; border-radius: 6px; cursor: pointer; transition: background .15s; }
-.tu-titre:hover { background: #6f1622; }
+.tu-titre:hover { background: var(--accent-hover); }
 .tu-titre:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tu-titre svg { width: 12px; height: 12px; }
 .tu-titre::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 60; padding: 5px 8px; border-radius: 5px;

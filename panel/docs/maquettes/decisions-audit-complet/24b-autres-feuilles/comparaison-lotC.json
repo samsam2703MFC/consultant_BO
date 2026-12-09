@@ -1,0 +1,1178 @@
+{
+ "lot": "C",
+ "decision": "24b",
+ "avant": "7d9b3ab68",
+ "site": "site assemblé, fausse API du tournage (Magasin démo, 2026-11-19)",
+ "captures": "1280 × 900, échelle 2 (le téléphone : iPhone 13 de Playwright)",
+ "feuilles": [
+  "formation.css",
+  "seformer.css",
+  "tutos.css",
+  "barre.css",
+  "doc.css",
+  "api-index.css",
+  "dashboard.css"
+ ],
+ "declarations_changees": 98,
+ "changements": [
+  {
+   "feuille": "formation.css",
+   "ligne": 8,
+   "selecteur": ".fs-flash.ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "formation.css",
+   "ligne": 25,
+   "selecteur": ".fs-tag.ntech",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "formation.css",
+   "ligne": 30,
+   "selecteur": ".fs-st.val",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "formation.css",
+   "ligne": 36,
+   "selecteur": ".fs-nv",
+   "propriete": "background",
+   "avant": "rgba(141,29,44,.08)",
+   "apres": "var(--accent-soft-2)"
+  },
+  {
+   "feuille": "formation.css",
+   "ligne": 118,
+   "selecteur": ".fs-ok",
+   "propriete": "background",
+   "avant": "rgba(63,122,82,.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "formation.css",
+   "ligne": 129,
+   "selecteur": ".db-btn.fs-photo:hover",
+   "propriete": "background",
+   "avant": "#6f1622",
+   "apres": "var(--accent-hover)"
+  },
+  {
+   "feuille": "formation.css",
+   "ligne": 129,
+   "selecteur": ".db-btn.fs-photo:hover",
+   "propriete": "border-color",
+   "avant": "#6f1622",
+   "apres": "var(--accent-hover)"
+  },
+  {
+   "feuille": "formation.css",
+   "ligne": 174,
+   "selecteur": ".fs-man-c",
+   "propriete": "border",
+   "avant": "1px solid rgba(0,0,0,.07)",
+   "apres": "1px solid rgba(28, 26, 23, 0.07)"
+  },
+  {
+   "feuille": "seformer.css",
+   "ligne": 45,
+   "selecteur": ".sf-l.sel",
+   "propriete": "background",
+   "avant": "linear-gradient(var(--accent),var(--accent)) left / 3px 100% no-repeat,rgba(141,29,44,.08)",
+   "apres": "linear-gradient(var(--accent),var(--accent)) left / 3px 100% no-repeat,var(--accent-soft-2)"
+  },
+  {
+   "feuille": "seformer.css",
+   "ligne": 95,
+   "selecteur": ".sf-ombre",
+   "propriete": "background",
+   "avant": "rgba(24,18,20,.42)",
+   "apres": "var(--veil)"
+  },
+  {
+   "feuille": "tutos.css",
+   "ligne": 20,
+   "selecteur": ".tu-carre.nv:hover",
+   "propriete": "background",
+   "avant": "#6f1622",
+   "apres": "var(--accent-hover)"
+  },
+  {
+   "feuille": "tutos.css",
+   "ligne": 20,
+   "selecteur": ".tu-carre.nv:hover",
+   "propriete": "border-color",
+   "avant": "#6f1622",
+   "apres": "var(--accent-hover)"
+  },
+  {
+   "feuille": "tutos.css",
+   "ligne": 48,
+   "selecteur": ".tu-voile",
+   "propriete": "background",
+   "avant": "rgba(24, 18, 20, .42)",
+   "apres": "var(--veil)"
+  },
+  {
+   "feuille": "tutos.css",
+   "ligne": 122,
+   "selecteur": ".tu-titre:hover",
+   "propriete": "background",
+   "avant": "#6f1622",
+   "apres": "var(--accent-hover)"
+  },
+  {
+   "feuille": "barre.css",
+   "ligne": 13,
+   "selecteur": ".bar-b svg",
+   "propriete": "color",
+   "avant": "var(--muted-2, #5c5852)",
+   "apres": "var(--muted-2)"
+  },
+  {
+   "feuille": "barre.css",
+   "ligne": 14,
+   "selecteur": ".bar-b:hover, .bar-b.on",
+   "propriete": "background",
+   "avant": "var(--paper, #f7f3ed)",
+   "apres": "var(--paper)"
+  },
+  {
+   "feuille": "barre.css",
+   "ligne": 29,
+   "selecteur": ".bar-e:hover, .bar-e:focus-visible",
+   "propriete": "background",
+   "avant": "var(--paper, #f7f3ed)",
+   "apres": "var(--paper)"
+  },
+  {
+   "feuille": "barre.css",
+   "ligne": 37,
+   "selecteur": ".bar-e-b small",
+   "propriete": "color",
+   "avant": "var(--faint, #9a948c)",
+   "apres": "var(--faint)"
+  },
+  {
+   "feuille": "barre.css",
+   "ligne": 48,
+   "selecteur": ".bar-faible",
+   "propriete": "color",
+   "avant": "var(--faint, #9a948c)",
+   "apres": "var(--faint)"
+  },
+  {
+   "feuille": "barre.css",
+   "ligne": 57,
+   "selecteur": ".bar-res:hover, .bar-res.on",
+   "propriete": "background",
+   "avant": "var(--paper, #f7f3ed)",
+   "apres": "var(--paper)"
+  },
+  {
+   "feuille": "doc.css",
+   "ligne": 5,
+   "selecteur": "#db-doc .doc-voile",
+   "propriete": "background",
+   "avant": "rgba(24,18,20,.42)",
+   "apres": "var(--veil)"
+  },
+  {
+   "feuille": "api-index.css",
+   "ligne": 29,
+   "selecteur": ".api-s.ok",
+   "propriete": "background",
+   "avant": "rgba(63, 122, 82, 0.12)",
+   "apres": "var(--green-soft)"
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2153,
+   "selecteur": ".jm-c",
+   "propriete": "position",
+   "avant": "relative",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2153,
+   "selecteur": ".jm-c",
+   "propriete": "height",
+   "avant": "40px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2153,
+   "selecteur": ".jm-c",
+   "propriete": "margin",
+   "avant": "4px 14px 0 0",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2154,
+   "selecteur": ".jm-c span",
+   "propriete": "position",
+   "avant": "absolute",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2154,
+   "selecteur": ".jm-c span",
+   "propriete": "top",
+   "avant": "0",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2154,
+   "selecteur": ".jm-c span",
+   "propriete": "transform",
+   "avant": "translateX(-6px)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2154,
+   "selecteur": ".jm-c span",
+   "propriete": "display",
+   "avant": "flex",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2154,
+   "selecteur": ".jm-c span",
+   "propriete": "align-items",
+   "avant": "center",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2154,
+   "selecteur": ".jm-c span",
+   "propriete": "gap",
+   "avant": "4px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2154,
+   "selecteur": ".jm-c span",
+   "propriete": "font",
+   "avant": "400 10px var(--font-ui)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2154,
+   "selecteur": ".jm-c span",
+   "propriete": "white-space",
+   "avant": "nowrap",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2154,
+   "selecteur": ".jm-c span",
+   "propriete": "color",
+   "avant": "#3b3631",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2155,
+   "selecteur": ".jm-c span.bas",
+   "propriete": "top",
+   "avant": "20px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2156,
+   "selecteur": ".jm-c span i",
+   "propriete": "width",
+   "avant": "10px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2156,
+   "selecteur": ".jm-c span i",
+   "propriete": "height",
+   "avant": "10px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2156,
+   "selecteur": ".jm-c span i",
+   "propriete": "border-radius",
+   "avant": "3px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2156,
+   "selecteur": ".jm-c span i",
+   "propriete": "flex",
+   "avant": "none",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2157,
+   "selecteur": ".jm-c span.ok i",
+   "propriete": "background",
+   "avant": "var(--green)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2157,
+   "selecteur": ".jm-c span.kv i",
+   "propriete": "background",
+   "avant": "var(--prize)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2157,
+   "selecteur": ".jm-c span.av i",
+   "propriete": "background",
+   "avant": "#fff",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2157,
+   "selecteur": ".jm-c span.av i",
+   "propriete": "box-shadow",
+   "avant": "inset 0 0 0 1.5px var(--prize)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2158,
+   "selecteur": ".jm-leg",
+   "propriete": "display",
+   "avant": "flex",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2158,
+   "selecteur": ".jm-leg",
+   "propriete": "flex-wrap",
+   "avant": "wrap",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2158,
+   "selecteur": ".jm-leg",
+   "propriete": "gap",
+   "avant": "4px 12px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2158,
+   "selecteur": ".jm-leg",
+   "propriete": "margin-top",
+   "avant": "4px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2158,
+   "selecteur": ".jm-leg",
+   "propriete": "font",
+   "avant": "400 10px var(--font-ui)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2158,
+   "selecteur": ".jm-leg",
+   "propriete": "color",
+   "avant": "var(--color-text-muted)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2159,
+   "selecteur": ".jm-leg i",
+   "propriete": "display",
+   "avant": "inline-block",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2159,
+   "selecteur": ".jm-leg i",
+   "propriete": "width",
+   "avant": "10px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2159,
+   "selecteur": ".jm-leg i",
+   "propriete": "height",
+   "avant": "8px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2159,
+   "selecteur": ".jm-leg i",
+   "propriete": "border-radius",
+   "avant": "2px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2159,
+   "selecteur": ".jm-leg i",
+   "propriete": "margin-right",
+   "avant": "4px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2159,
+   "selecteur": ".jm-leg i",
+   "propriete": "vertical-align",
+   "avant": "0",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2160,
+   "selecteur": ".jm-leg i.ici",
+   "propriete": "background",
+   "avant": "var(--green)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2160,
+   "selecteur": ".jm-leg i.fini",
+   "propriete": "background",
+   "avant": "var(--chip)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2160,
+   "selecteur": ".jm-leg i.av",
+   "propriete": "background",
+   "avant": "#fff",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2160,
+   "selecteur": ".jm-leg i.av",
+   "propriete": "box-shadow",
+   "avant": "inset 0 0 0 1.5px #3b3631",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2160,
+   "selecteur": ".jm-leg i.four",
+   "propriete": "background",
+   "avant": "var(--prize)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2160,
+   "selecteur": ".jm-leg i.four",
+   "propriete": "width",
+   "avant": "8px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2160,
+   "selecteur": ".jm-leg i.four",
+   "propriete": "border-radius",
+   "avant": "2px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2161,
+   "selecteur": ".jm-c span.dr",
+   "propriete": "transform",
+   "avant": "translateX(calc(-100% + 6px))",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2161,
+   "selecteur": ".jm-c span.dr",
+   "propriete": "flex-direction",
+   "avant": "row-reverse",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2161,
+   "selecteur": ".jm-leg i.jr",
+   "propriete": "background",
+   "avant": "#5f6f86",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2162,
+   "selecteur": ".jm-r",
+   "propriete": "position",
+   "avant": "relative",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2162,
+   "selecteur": ".jm-r",
+   "propriete": "height",
+   "avant": "12px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2162,
+   "selecteur": ".jm-r",
+   "propriete": "margin",
+   "avant": "2px 14px 0 0",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2162,
+   "selecteur": ".jm-r span",
+   "propriete": "position",
+   "avant": "absolute",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2162,
+   "selecteur": ".jm-r span",
+   "propriete": "top",
+   "avant": "1px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2162,
+   "selecteur": ".jm-r span",
+   "propriete": "width",
+   "avant": "10px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2162,
+   "selecteur": ".jm-r span",
+   "propriete": "height",
+   "avant": "10px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2162,
+   "selecteur": ".jm-r span",
+   "propriete": "margin-left",
+   "avant": "-5px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2162,
+   "selecteur": ".jm-r span",
+   "propriete": "border-radius",
+   "avant": "3px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2163,
+   "selecteur": ".jm-r span.ok,.jm-cl span.ok i",
+   "propriete": "background",
+   "avant": "var(--green)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2163,
+   "selecteur": ".jm-r span.kv,.jm-cl span.kv i",
+   "propriete": "background",
+   "avant": "var(--prize)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2163,
+   "selecteur": ".jm-r span.av,.jm-cl span.av i",
+   "propriete": "background",
+   "avant": "#fff",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2163,
+   "selecteur": ".jm-r span.av,.jm-cl span.av i",
+   "propriete": "box-shadow",
+   "avant": "inset 0 0 0 1.5px var(--prize)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl",
+   "propriete": "display",
+   "avant": "flex",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl",
+   "propriete": "flex-wrap",
+   "avant": "wrap",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl",
+   "propriete": "gap",
+   "avant": "4px 12px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl",
+   "propriete": "margin-top",
+   "avant": "6px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl span",
+   "propriete": "display",
+   "avant": "flex",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl span",
+   "propriete": "align-items",
+   "avant": "center",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl span",
+   "propriete": "gap",
+   "avant": "5px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl span",
+   "propriete": "font",
+   "avant": "400 10.5px var(--font-ui)",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl span",
+   "propriete": "color",
+   "avant": "#3b3631",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl span",
+   "propriete": "white-space",
+   "avant": "nowrap",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl span b",
+   "propriete": "font-weight",
+   "avant": "400",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl span i",
+   "propriete": "width",
+   "avant": "10px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl span i",
+   "propriete": "height",
+   "avant": "10px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl span i",
+   "propriete": "border-radius",
+   "avant": "3px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2164,
+   "selecteur": ".jm-cl span i",
+   "propriete": "flex",
+   "avant": "none",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2166,
+   "selecteur": ".jm-cl",
+   "propriete": "gap",
+   "avant": "3px 10px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2166,
+   "selecteur": ".jm-cl",
+   "propriete": "margin-top",
+   "avant": "4px",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2166,
+   "selecteur": ".jm-cl span em",
+   "propriete": "font-style",
+   "avant": "normal",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2166,
+   "selecteur": ".jm-cl span em",
+   "propriete": "font-weight",
+   "avant": "400",
+   "apres": null,
+   "regle_retiree": true
+  },
+  {
+   "feuille": "dashboard.css",
+   "ligne": 2166,
+   "selecteur": ".jm-cl span em",
+   "propriete": "color",
+   "avant": "var(--prize-ink)",
+   "apres": null,
+   "regle_retiree": true
+  }
+ ],
+ "ecrans": [
+  {
+   "ecran": "formation-accueil",
+   "vue": "formation",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "seformer-recherche",
+   "vue": "formation",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "seformer-lecteur",
+   "vue": "formation",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "formation-dossier",
+   "vue": "formation",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "formation-une",
+   "vue": "formation",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "formation-ajout",
+   "vue": "formation",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "formation-photo-survol",
+   "vue": "formation",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "formation-manuels",
+   "vue": "formation",
+   "points": 26850,
+   "total": 4608000,
+   "ecart_max_canal": 2,
+   "zone": [
+    540,
+    280,
+    2511,
+    1397
+   ],
+   "octets_identiques": false
+  },
+  {
+   "ecran": "tutos-carre-survol",
+   "vue": "formation",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "tutos-lecteur",
+   "vue": "formation",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "tutos-titre-survol",
+   "vue": "formation",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "barre-survol",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "barre-recherche",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "api",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "doc",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  },
+  {
+   "ecran": "telephone-journee",
+   "vue": "ops",
+   "points": 0,
+   "octets_identiques": true
+  }
+ ],
+ "regles_touchees": [
+  {
+   "selecteur": ".fs-flash.ok",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".fs-tag.ntech",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".fs-st.val",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".fs-nv",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".fs-ok",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".db-btn.fs-photo:hover",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".fs-man-c",
+   "elements_a_l_ecran": 7
+  },
+  {
+   "selecteur": ".sf-l.sel",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".sf-ombre",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".tu-carre.nv:hover",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".tu-voile",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".tu-titre:hover",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".bar-b svg",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".bar-b:hover, .bar-b.on",
+   "elements_a_l_ecran": 2
+  },
+  {
+   "selecteur": ".bar-e:hover, .bar-e:focus-visible",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".bar-e-b small",
+   "elements_a_l_ecran": 3
+  },
+  {
+   "selecteur": ".bar-faible",
+   "elements_a_l_ecran": 10
+  },
+  {
+   "selecteur": ".bar-res:hover, .bar-res.on",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": "#db-doc .doc-voile",
+   "elements_a_l_ecran": 1
+  },
+  {
+   "selecteur": ".api-s.ok",
+   "elements_a_l_ecran": 25
+  },
+  {
+   "selecteur": ".jm-c",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-c span",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-c span.bas",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-c span i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-c span.ok i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-c span.kv i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-c span.av i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-leg",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-leg i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-leg i.ici",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-leg i.fini",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-leg i.av",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-leg i.four",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-c span.dr",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-leg i.jr",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-r",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-r span",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-r span.ok,.jm-cl span.ok i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-r span.kv,.jm-cl span.kv i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-r span.av,.jm-cl span.av i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-cl",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-cl span",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-cl span b",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-cl span i",
+   "elements_a_l_ecran": 0
+  },
+  {
+   "selecteur": ".jm-cl span em",
+   "elements_a_l_ecran": 0
+  }
+ ],
+ "erreurs_de_page": [],
+ "planche": [
+  {
+   "fichier": "planche-lotC-a.png",
+   "hauteur": 6463
+  },
+  {
+   "fichier": "planche-lotC-b.png",
+   "hauteur": 6567
+  }
+ ]
+}

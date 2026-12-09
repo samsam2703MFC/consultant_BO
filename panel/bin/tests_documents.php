@@ -270,7 +270,8 @@ verifie('D2 : la Caisse, les Factures, les Achats : plus de « → » dans un do
     && !preg_match("/'Période', [^\n]*' → '/u", (string) file_get_contents(__DIR__ . '/../src/achats.php')));
 // D4, D5 : la visionneuse et la Caisse, aux jetons du design system.
 $dcss = (string) file_get_contents(__DIR__ . '/../public/dashboard/doc.css');
-verifie('D4 : le voile de .confirm, le titre en 400, l’erreur en --danger, le fond --paper', str_contains($dcss, 'background:rgba(24,18,20,.42)') && str_contains($dcss, '.doc-t b{display:block;font-weight:400;')
+// Le voile de .confirm, rgba(24, 18, 20, 0.42), a son jeton --veil depuis la décision 24 (écrit au jeton en 24b, 09/12/2026).
+verifie('D4 : le voile de .confirm (--veil), le titre en 400, l’erreur en --danger, le fond --paper', str_contains($dcss, 'background:var(--veil)') && str_contains($dcss, '.doc-t b{display:block;font-weight:400;')
     && str_contains($dcss, '.doc-ko{color:var(--danger)}') && !str_contains($dcss, '#f2efea') && !str_contains($dcss, 'font-weight:700'));
 $ccss = (string) file_get_contents(__DIR__ . '/../public/dashboard/caisse.css');
 verifie('D5 : le montant corrigé en encre, plus en bleu hors jeton', str_contains($ccss, '.cai-bleu { color: var(--ink); }') && !str_contains($ccss, '#1f5f8b'));
