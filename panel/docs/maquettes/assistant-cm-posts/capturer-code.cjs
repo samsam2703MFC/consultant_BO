@@ -90,7 +90,7 @@ const images = p => p.waitForFunction(() => [...document.querySelectorAll('#db-i
 const photo = async (p, nom, h) => { await images(p); await p.evaluate(() => document.fonts.ready); await p.mouse.move(5, 880); await p.waitForTimeout(300);
   await p.screenshot({ path: path.join(OUT, nom + '.png'), clip: { x: 0, y: 0, width: 1440, height: h || 900 } }); console.log('✓', nom, p.err.length ? p.err : ''); };
 const voir = (p, sel, fin) => p.evaluate(([s, fin]) => { const e = document.querySelector(s); if (e) { e.scrollIntoView({ block: fin ? 'end' : 'start' }); window.scrollBy(0, fin ? 24 : -70); } }, [sel, !!fin]);
-const poser = async (p, q) => { const champ = p.locator('#db-ia-page input[placeholder^="Posez votre question"]').first(); await champ.fill(q); await champ.press('Enter'); await p.waitForSelector('#db-ia-page .ia-rep .ia-res', { timeout: 30000 }); };
+const poser = async (p, q) => { const champ = p.locator('#db-ia-page form[data-iaform] input[type="text"]').first(); await champ.fill(q); await champ.press('Enter'); await p.waitForSelector('#db-ia-page .ia-rep .ia-res', { timeout: 30000 }); };
 /** Le texte d'un élément, les espaces insécables de la typographie (« : », « » ») ramenées à des espaces. */
 const texte = (p, sel) => p.locator(sel).first().innerText().then(t => t.replace(/\u00a0/g, ' ')).catch(() => '');
 

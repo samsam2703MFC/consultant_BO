@@ -166,6 +166,11 @@ ok('… et le back office lui est fermé (403)', $c === 403, "HTTP $c");
 [$c, $j] = http('pdg', 'admin.php');
 ok('le PDG ouvre le back office : fonctions, profils, personnes, postes, humeurs, danses', $c === 200 && count($j['acces']['fonctions']) === count(TR_FONCTIONS)
     && count($j['acces']['personnes']) === 4 && count($j['postes']) === 12 && count($j['danses']) === 10 && isset($j['humeurs']['bilans'][5]), is_array($j) ? implode(',', array_keys($j)) : (string) $j);
+ok('le budget dit les prix de la voix et de l’écoute (défauts)', ($j['acces']['budget']['boutique_prix_voix'] ?? '') === '0.30' && ($j['acces']['budget']['boutique_prix_ecoute'] ?? '') === '0.01');
+[$c] = http('pdg', 'admin.php', ['op' => 'budget', 'boutique_prix_voix' => '0,2250', 'boutique_prix_ecoute' => '0.0067']);
+ok('les prix de la voix se règlent à quatre décimales', $c === 200 && tr_reglage('boutique.prix_voix') === '0.2250' && tr_btq_prix('x')['ecoute'] === 0.0067);
+[$c] = http('pdg', 'admin.php', ['op' => 'budget', 'boutique_prix_voix' => '-1']);
+ok('un prix négatif : refusé', $c === 422 && tr_reglage('boutique.prix_voix') === '0.2250');
 [$c, $j] = http('pdg', 'admin.php', ['op' => 'pdg', 'telephones' => '+32470000004']);
 ok('il ne peut pas s\'enlever lui-même de la liste des PDG', $c === 422 && str_contains((string) $j['erreur'], 'ton propre téléphone'));
 [$c, $j] = http('pdg', 'admin.php', ['op' => 'personne', 'id' => (int) $pers['id'], 'nom' => 'Sophie (Halle)', 'telephone' => '+32470000003', 'profil' => 'franchise',

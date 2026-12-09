@@ -741,7 +741,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`trooper/public/trooper/api/boutique.php`, ops `equipe` et `concerne`, jeton `erp_jeton_service`, adresse `tro_api_url`
   d'erp_cles, sinon ce serveur ; chaque demande porte le client et la boutique). Troop muet : les douze agents restent,
   sans humeur. Les moteurs d'avant répondent sous le nom de l'agent : le manuel pour le **Formateur**, les prix, les
-  bundles et les objectifs 2026 pour le **Spécialiste vente** (son métier se règle encore au cockpit, Assistant · agents),
+  bundles et les objectifs 2026 pour le **Spécialiste vente** (son métier se règle encore au cockpit, Assistant IA › Agents des magasins),
   la fiche du magasin pour les autres. « Ton de l'assistant » est retiré des Paramètres. La clé gardée avec une question
   (`panel_aia_question.coach`, 20 caractères) est l'identifiant de l'agent, coupé (`agtCleGardee`). Route
   `GET /assistant/magasin/equipe?shop=`. Banc : `docs/maquettes/assistant-agents/banc/banc.php` (un Troop local qui mesure
@@ -820,6 +820,25 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   ensuite : « regardez dans Assistance › Mes demandes »). Après : la référence en vert, « Voir mes demandes › ».
   Tests : `php panel/bin/tests_assistant_bureau.php` ; gestes au banc (la vraie route, le vrai helpdesk simulé) :
   `node docs/maquettes/assistant-sans-reponse-helpdesk/capturer-code.cjs <banc>`.
+  **Deux boîtes : l'agent à gauche, son travail à droite** (09/12/2026, Sam : « intégrer le trooper dans l'agent AI du
+  dashboard … 1/3 l'agent, 2/3 le résultat de ses travaux » ; maquette `docs/maquettes/assistant-trooper`, B validée :
+  « 1 oui 2 B », « ok valide, code-le ») : sous la frise, `iaTroop` dessine la grille `.ag-d.tq` (1fr 2fr, empilée sous
+  1180 px). À gauche (`iaTqAgent`), l'agent : son portrait et sa phrase (sans agent : « Votre équipe »), le fil de la
+  conversation (`iaTqFil`), ses questions toutes prêtes, la saisie avec le micro. À droite (`iaTqResultat`), trois
+  onglets : « Sa réponse » (le Bilan, `iaReponse`), « À faire · N » (ouvert à l'arrivée sur un agent, Sam : « 2. à
+  faire ») et « Son rapport » (le rapport de `AGT_RAPPORTS`) ; seuls l'à-faire, le rapport et leur compte se redessinent
+  (`.ag-d-k[data-part]`). Mes modèles reste dessous. **La voix et le micro** (Sam : « 3 oui », la voix ElevenLabs de
+  Troop, comptée) : `src/assistant_voix.php` relaie à Troop — `POST /assistant/magasin/voix {shop, question}` (la partie
+  parlée de la réponse GARDÉE, relue au serveur, `agvTexte` : le résumé sans `[[…]]`, 400 caractères, op `voix_agent`),
+  `POST /assistant/magasin/ecoute {shop, audio, type}` (base64 contrôlé, 4 Mo au plus, op `ecoute` : le texte va dans la
+  saisie, jamais envoyé seul). « Écouter » sous une réponse, une seconde pression l'arrête ; le micro enregistre 60 s au
+  plus. Payées au budget du mois de la boutique chez Troop (`trooper/CLAUDE.md`), au prix d'ElevenLabs × le coefficient ;
+  la jauge les compte (« Voix et écoute »). Budget épuisé (402) : ni « Écouter » ni micro, et la phrase de fermeture
+  au-dessus de la saisie. Troop muet : 503, l'écrit reste. Tests : `php panel/bin/tests_assistant_voix.php` ; gestes au
+  banc : `node docs/maquettes/assistant-trooper/capturer-code.cjs <banc>`, captures `code-1..3-*.png`. Le micro attend
+  l'autorisation sans second micro, quitter la page (ou changer de magasin) coupe micro et voix sans rien envoyer
+  (`iaCouper`), « Écouter » ouvre le son dans le clic (iPad) ; ces gestes et ceux du cockpit (tiroirs dans la partie
+  visible, Moteur rouvert, Précédent) : `node panel/bin/gestes_assistant_trooper.cjs <banc> 'troop_s=…'`, à la main.
   **Assistance sans la Base de connaissance** (05/12/2026, Sam : « retirer cette page, n'a plus lieu d'être », « rien ne
   la remplace » ; `docs/maquettes/assistance-sans-base-connaissance`) : l'onglet, son écran, son entrée au rond « Plus »
   et dans « Aller à une page… » sont retirés ; `?as=savoir` ouvre Mes demandes. `GET /dashboard/assistance/savoir`
@@ -843,8 +862,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     postes, et qu'un magasin ne change pas ses règles (« Ça, je ne le fais pas… ») ; les gardes sont au serveur, pas dans
     le prompt : boutons filtrés, posts composés par le Marketing, règles lues (`agpReglesTexte`), jamais réglées d'ici.
   - **Les posts, sur place** (`src/assistant_posts.php`, le bloc `IAP` / `iaPosts*` de `dashboard.js`) : « Préparer mes
-    posts » (`fn:posts`, une destination qui n'ouvre pas de page : `agAller`) ouvre dans le panneau du community manager
-    le calendrier des trois semaines (jours fermés par le réseau, quota de chaque semaine, 9 posts au plus) et une idée
+    posts » (`fn:posts`, une destination qui n'ouvre pas de page : `agAller`) ouvre sous les à-faire du community manager
+    (l'onglet « À faire » de son travail, sur la page ; les propositions sont « Sa réponse ») le calendrier des trois semaines (jours fermés par le réseau, quota de chaque semaine, 9 posts au plus) et une idée
     facultative ; l'agent propose un post par jour, au texte et au visuel des modèles de la marque (aucun texte libre,
     rien du navigateur n'entre dans un post : seuls `AGP_CHAMPS` repartent) ; « Une autre idée », « Retirer », puis
     **« Programmer les N posts » : le clic du franchisé, pour tout le lot — l'agent ne programme jamais seul**. Le modèle

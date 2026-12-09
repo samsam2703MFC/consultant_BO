@@ -9,6 +9,30 @@
   const euros = v => (v === null || v === undefined || v === '') ? '—' : new Intl.NumberFormat('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+v) + ' €';
   const quand = d => d ? new Date(String(d).replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'jamais';
   const PACKS = [['D01-tres-tot', 'Très tôt'], ['D02-tot', 'Tôt'], ['D03-midi', 'Midi'], ['D04-apres-midi', 'Après-midi'], ['D05-soir', 'Soir'], ['D06-nuit', 'Nuit']];
+  // Le mode cadre (09/12/2026) : le back office dans le cockpit (Assistant IA › Paramètres), `?cadre=cockpit`. Ni en-tête
+  // ni rail (les onglets du cockpit les remplacent) ; le cockpit apprend la section ouverte et la hauteur de la page, et
+  // peut demander une section. Les messages ne vont et ne viennent que de notre propre origine (même serveur).
+  const CADRE = new URLSearchParams(location.search).get('cadre') === 'cockpit';
+  if (CADRE) document.documentElement.classList.add('cadre');
+  const auParent = m => { if (CADRE && window.parent !== window) window.parent.postMessage(m, location.origin); };
+  if (CADRE) {
+    // la hauteur du contenu (le corps), pas celle du document : celle-ci ne descend jamais sous la hauteur du cadre
+    new ResizeObserver(() => auParent({ troop: 'hauteur', h: Math.ceil(document.body.getBoundingClientRect().height) })).observe(document.body);
+    window.addEventListener('message', ev => {
+      if (ev.origin !== location.origin || ev.source !== window.parent || !ev.data) return;
+      // une section demandée par un onglet du cockpit : sans entrée d'historique (le cockpit a la sienne)
+      if (ev.data.troop === 'aller' && typeof ev.data.section === 'string' && /^[\w:/-]{1,60}$/.test(ev.data.section)) {
+        location.replace('#' + ev.data.section);
+        return;
+      }
+      // la partie du cadre visible à l'écran : les tiroirs et le message s'y placent (le cadre fait toute sa hauteur)
+      if (ev.data.troop === 'vue' && Number.isFinite(ev.data.haut) && Number.isFinite(ev.data.h)) {
+        const r = document.documentElement.style;
+        r.setProperty('--vue-haut', Math.max(0, Math.round(ev.data.haut)) + 'px');
+        r.setProperty('--vue-h', Math.max(200, Math.round(ev.data.h)) + 'px');
+      }
+    });
+  }
   let S = null, [section, onglet = 'resume'] = decodeURIComponent((location.hash || '#acces').slice(1)).split('/');
 
   function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
@@ -100,9 +124,12 @@
         <div class="carte"><div class="ligne">
           <label class="champ">Montré par boutique (€/mois, 0 = fermé)<input type="number" min="0" step="1" id="b-btq" value="${esc(b.boutique_mois)}"></label>
           <label class="champ">Coefficient (montré ÷ réel)<input type="number" min="1" step="0.1" id="b-coef" value="${esc(b.boutique_coef)}"></label>
+          <label class="champ">Voix ElevenLabs (€ réels par 1 000 caractères)<input type="number" min="0" step="0.0001" id="b-prix-voix" value="${esc(b.boutique_prix_voix)}"></label>
+          <label class="champ">Écoute Scribe (€ réels par minute)<input type="number" min="0" step="0.0001" id="b-prix-ecoute" value="${esc(b.boutique_prix_ecoute)}"></label>
           <button class="btn fonce" id="b-ok2">Enregistrer</button></div>
-          ${(b.boutiques || []).length ? `<table class="grille" style="margin-top:12px"><thead><tr><th>Boutique</th><th>Montré</th><th>Coût réel</th><th title="Engagé pour la pub des posts, compris dans le coût réel">Dont pub</th></tr></thead><tbody>${b.boutiques.map((x) =>
-            `<tr><td>${esc(x.nom || x.boutique)} <small class="aide">${esc(x.client)}</small></td><td${x.epuise ? ' style="color:#a33"' : ''}>${euros(x.depense)} <small>sur ${euros(x.budget)}</small></td><td>${euros(x.reel_depense)} <small>sur ${euros(x.reel_budget)}</small></td><td>${euros(x.reel_pub || 0)}</td></tr>`).join('')}</tbody></table>`
+          <p class="aide" style="margin:10px 0 0">La voix et l'écoute (le community manager, les agents de l'Assistant IA du dashboard) sont payées au budget de la boutique, aux prix de la facture d'ElevenLabs, multipliés par le coefficient comme le reste. Budget épuisé : la voix et le micro se taisent, l'écrit reste.</p>
+          ${(b.boutiques || []).length ? `<table class="grille" style="margin-top:12px"><thead><tr><th>Boutique</th><th>Montré</th><th>Coût réel</th><th title="Engagé pour la pub des posts, compris dans le coût réel">Dont pub</th><th title="La voix et l'écoute d'ElevenLabs, comprises dans le coût réel">Dont voix</th></tr></thead><tbody>${b.boutiques.map((x) =>
+            `<tr><td>${esc(x.nom || x.boutique)} <small class="aide">${esc(x.client)}</small></td><td${x.epuise ? ' style="color:#a33"' : ''}>${euros(x.depense)} <small>sur ${euros(x.budget)}</small></td><td>${euros(x.reel_depense)} <small>sur ${euros(x.reel_budget)}</small></td><td>${euros(x.reel_pub || 0)}</td><td>${euros(x.reel_voix || 0)}</td></tr>`).join('')}</tbody></table>`
             : '<p class="aide" style="margin:10px 0 0">Aucune boutique ce mois-ci.</p>'}</div>`;
     },
     postes() {
@@ -977,7 +1004,7 @@
     if (section === 'budget') {
       $('#b-ok').onclick = () => enregistrer({ op: 'budget', pdg: $('#b-pdg').value, audit: $('#b-audit').value, reseau: $('#b-reseau').value });
       $('#b-fo-ok').onclick = () => enregistrer({ op: 'budget', formateur_personne: $('#b-fo-personne').value, formateur_tablette: $('#b-fo-tablette').value, formateur_reseau: $('#b-fo-reseau').value });
-      $('#b-ok2').onclick = () => enregistrer({ op: 'budget', boutique_mois: $('#b-btq').value, boutique_coef: $('#b-coef').value });
+      $('#b-ok2').onclick = () => enregistrer({ op: 'budget', boutique_mois: $('#b-btq').value, boutique_coef: $('#b-coef').value, boutique_prix_voix: $('#b-prix-voix').value, boutique_prix_ecoute: $('#b-prix-ecoute').value });
     }
     if (section === 'postes') $('#f-auto').onchange = e => enregistrer({ op: 'formation_auto', auto: e.target.checked }, e.target.checked ? 'Les leçons de tes corrections s\'appliquent tout de suite.' : 'Les leçons attendent ta validation.');
     if (section === 'postes' || pid) c.querySelectorAll('[data-poste-ok]').forEach(b => { b.onclick = () => {
@@ -1083,6 +1110,7 @@
     const html = posteId() ? pagePoste(posteId()) : (SECTIONS[section] || SECTIONS.acces)();
     document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
     $('#corps').innerHTML = html;
+    auParent({ troop: 'section', section: section + (posteId() ? '/' + onglet : '') });   // à chaque page : aller() change d'adresse sans hashchange
     $('#qui').innerHTML = S.moi ? `${esc(S.moi.nom)} · ${esc(S.moi.profil_nom)}${S.moi.session ? ' <button class="btn petit" id="sortir">Se déconnecter</button>' : ''}` : '';
     suivreDirect();
     const s = $('#sortir'); if (s) s.onclick = async () => { await fetch('../api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: '{"op":"deconnexion"}' }); location.reload(); };

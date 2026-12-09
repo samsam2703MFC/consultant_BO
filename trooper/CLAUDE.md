@@ -158,7 +158,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     recherches web ; comptées 1 € = 1 $ par prudence, `TR_DOLLARS_PAR_EURO`) : à 70 % → effort rapide, pas de mission
     ni d'audit, pas de nouvelle salutation ; au plafond moins une marge (0,50 € pour 3 €) → plus AUCUN appel à Claude
     jusqu'à minuit, vérifié avant chaque appel (`tr_boucle` : tours longs et sous-agents compris). Sortie plafonnée à
-    16 000 jetons par appel. Les voix et la dictée ElevenLabs (abonnement à part) n'y sont pas comptées ;
+    16 000 jetons par appel. Les voix et la dictée ElevenLabs (abonnement à part) n'y sont pas comptées (celles des
+    boutiques, si : leur budget du mois, voir « Le community manager des boutiques ») ;
   - autonomie des sous-agents posée à 50 (ajout « force ») : il demande avant de lancer une mission ;
   - `worker.php diag` (journal du déploiement) commence par les dépenses des 7 derniers jours par jour, modèle et genre
     de conversation (`tr_depenses_resume`).
@@ -323,7 +324,16 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   l'Assistant IA du dashboard**, réf. `assistant:<n°>`, `TR_BTQ_REF_QUESTION`), `budget` (avec `detail: true` : ce qui est
   dépensé, en montré, par usage — `questions`, `textes`, `pub` ; `tr_btq_budget_detail`, pour la jauge du dashboard). Le module Social crée la pub
   lui-même (`api/social/src/pubposts.php` du dépôt marketing). Ces conversations ne comptent ni dans le plafond du PDG ni
-  dans ceux des personnes. ElevenLabs n'est pas compté au budget. Test : `php trooper/tests/boutiques.php`.
+  dans ceux des personnes. Test : `php trooper/tests/boutiques.php`.
+  **La voix et l'écoute comptées** (09/12/2026, Sam : « la voix ElevenLabs de Troop pour les magasins, comptée au prix
+  d'ElevenLabs », le community manager compris) : chaque `voix`, `voix_agent` et `ecoute` d'une boutique est une dépense
+  déclarée (`ai_tro_btq_depenses`, genre `voix`), au prix réel de `boutique.prix_voix` (€ par 1 000 caractères dits,
+  `TR_BTQ_PRIX_VOIX` 0,30) et `boutique.prix_ecoute` (€ par minute écoutée, `TR_BTQ_PRIX_ECOUTE` 0,01), réglés dans le
+  back office › Budget (un réglage `….<client>` passe devant), puis × le coefficient comme le reste ; `budget` avec
+  `detail` rend aussi `voix`. Budget épuisé : 402 `{erreur, type}` sans appeler ElevenLabs (la voix et le micro se
+  taisent, l'écrit reste) ; une autre erreur, 502. **`voix_agent`** `{client, boutique: {id, nom}, texte, humeur}`
+  (`tr_btq_voix_agent`) : la voix d'un agent de l'Assistant IA du dashboard ; le serveur du dashboard n'envoie que la
+  partie parlée d'une réponse qu'il a GARDÉE (jamais un texte du navigateur), 400 caractères au plus.
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de
@@ -390,6 +400,19 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   noms des cinq bilans, crier ou non, curseurs du caractère), Danses (actif, à l'ouverture, au salut, seuil, durée,
   texte, danses permises — `tr_danse_cfg`, réglage `danse`), Activité (questions des consultants et franchisés). Lien
   depuis la roue du PDG.
+  **Le mode cadre** (09/12/2026, Sam : « déplacer le trooper dans consultant BO ») : `?cadre=cockpit` pose la classe
+  `cadre` sur `<html>` de la page et du back office, que le cockpit montre (Assistant IA › Assistant de la marque et
+  › Paramètres ; `docs/PORTAILS.md`). Le back office y perd sa barre et son rail, la bande des postes passe dans le flux.
+  La page, sur 900 px et plus : la frise des postes en haut (`#frise`, l'humeur à la couleur du nom), la scène, les
+  onglets et la saisie à gauche (1/3), à droite (2/3) « Sa réponse » (`#sous-bulle` et `#puces`, déplacés dans
+  `#cadre-droite` au démarrage) et « Le poste choisi » (portrait, humeur, phrase, heure de la mesure, ses trois derniers
+  rapports lus dans `questions.php`). Vers le parent, toujours à `location.origin` : `{troop: 'section'}` (le back office,
+  à chaque page) et `{troop: 'hauteur'}` (les deux) ; reçu, de la même origine et de la fenêtre parente seulement :
+  `{troop: 'aller', section}` (le back office y va sans entrée d'historique, `location.replace` ; la page n'accepte que
+  `reglages`, qui rouvre les Réglages même fermés à la même adresse) et `{troop: 'vue', haut, h}` (le back office : la
+  partie du cadre que l'écran montre, en `--vue-haut` / `--vue-h` ; ses tiroirs et son message s'y placent).
+  Sans `cadre`, rien ne change. Le jour où Troop a son domaine, la liste des origines permises se lira des deux côtés
+  (spec `docs/superpowers/specs/2026-12-09-assistant-trooper-design.md`).
 - **En direct** (09/12/2026, Sam : « rajouter dans le admin de Trooper le visuel de où en est le prompt, et aussi pour
   chaque shop que son prompt est en live » ; maquette `docs/maquettes/en-direct/`, validée : « ok code-le et push online ») :
   back office → Suivi → **En direct**, relu toutes les 3 s (`GET api/admin.php?direct=1`, `tr_direct_etat`, sans le reste

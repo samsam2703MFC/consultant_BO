@@ -366,6 +366,18 @@ td.cellule-on { background: rgba(141,29,44,.10); font-weight: 600; }
 .savoir-tab tr.debut td { border-top: 2px solid var(--trait, #ddd); }
 .savoir-tab td { vertical-align: top; }
 
+/* Le mode cadre du cockpit (09/12/2026, `?cadre=cockpit`, classe `cadre` sur <html> — à ne pas confondre avec le <div
+   class="cadre"> de la page) : ni en-tête ni rail, les onglets du cockpit les remplacent ; la bande des postes en haut,
+   dans le flux (le cockpit donne au cadre la hauteur de la page, rien ne défile dedans). */
+html.cadre .barre, html.cadre .menu.rail { display: none; }
+html.cadre .bande-postes { position: static; left: auto; right: auto; top: auto; }
+html.cadre .corps, html.cadre .bande-postes ~ .corps { margin: 0; padding: 14px 4px 24px; }
+/* Dans le cadre, la page fait toute sa hauteur : un tiroir et le message se placent dans la partie que l'écran montre
+   (--vue-haut, --vue-h : envoyées par le cockpit au défilement). */
+html.cadre .tiroir { top: var(--vue-haut, 0px); height: var(--vue-h, 100vh); bottom: auto; }
+html.cadre .tiroir.assistant > div { max-height: calc(var(--vue-h, 100vh) * .94); }
+html.cadre .toast { top: calc(var(--vue-haut, 0px) + var(--vue-h, 100vh) - 64px); bottom: auto; }
+
 /* « En direct » (09/12/2026) : les prompts en cours, où ils en sont, et les boutiques en live. Pas de pastille : l'état se dit
    par la couleur du texte, un point de 8 px, des rectangles aux coins arrondis. */
 @keyframes ed-bat { 50% { opacity: .25; } }

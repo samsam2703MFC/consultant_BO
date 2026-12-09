@@ -322,7 +322,7 @@ $troopB = static function (array $c, int $d = 5) use (&$vus): array {
 $B = agtBudget(2, $troopB, true);
 verifie('le budget lu chez Troop : montré, le reste, le mois, le retour le 1ᵉʳ', $B !== null && $B['budget'] === 500.0 && $B['depense'] === 88.0 && $B['reste'] === 412.0 && $B['pct'] === 18
     && $B['epuise'] === false && $B['moisNom'] === 'décembre' && $B['revient'] === '1ᵉʳ janvier', json_encode($B, JSON_UNESCAPED_UNICODE));
-verifie('le détail par usage, demandé seulement par la jauge', $B['detail'] === ['questions' => 31.0, 'textes' => 12.0, 'pub' => 45.0] && $vus[0]['detail'] === true
+verifie('le détail par usage, demandé seulement par la jauge', $B['detail'] === ['questions' => 31.0, 'textes' => 12.0, 'pub' => 45.0, 'voix' => 0.0] && $vus[0]['detail'] === true
     && !isset(agtBudget(2, $troopB)['detail']) && !isset($vus[1]['detail']));
 verifie('la demande porte le client et la boutique, jamais un autre magasin', $vus[0]['client'] === 'atelier-by' && $vus[0]['boutique']['id'] === '2');
 verifie('ni coût réel ni coefficient ne sortent', agtBudgetDe(['mois' => '2026-12', 'budget' => 500, 'depense' => 10, 'coef' => 5, 'reel_depense' => 2, 'reel_budget' => 100]) === ['mois' => '2026-12', 'moisNom' => 'décembre',
