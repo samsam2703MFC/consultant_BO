@@ -2004,7 +2004,7 @@ class App {
     if (common.isCadreT) { this.valsCadreTaches(common); } else { this._ctSrc = null; }
     if (common.isAudits) { this.valsAudits(common); }
     if (common.isAsm) { this.valsAssistantMarque(common); }
-    if (common.isAsp) { this.valsAssistantParametres(common); } else { this._aspSrc = null; this._aspMoteur = false; }
+    if (common.isAsp) { this.valsAssistantParametres(common); } else { this._aspSrc = null; this._aspMoteur = false; this._aspVu = null; }
     if (common.isMktObj) this.valsMktObj(common);
     if (common.isManque) { this.manqueCharge(); this.valsManque(common); }
     if (common.isVentes) { this.ventesCharge(); this.crossCharge(); this.valsVentes(common); this.valsCross(common); }
@@ -9184,10 +9184,31 @@ class App {
     const sec = String(S.aspSection || 'acces');
     const onglet = sec.indexOf('poste:') === 0 ? 'postes' : (ONGLETS.some(o => o[0] === sec) ? sec : 'acces');
     const admin = this.troAdresse('admin/?cadre=cockpit');
+    const cadreAdmin = () => document.querySelector('iframe[data-asp-admin]');
+    const dire = (cadre, m) => { if (cadre && cadre.contentWindow) { try { cadre.contentWindow.postMessage(m, admin.origine); } catch (e) { /* cadre pas prêt */ } } };
     if (onglet === 'reglages') { this._aspMoteur = true; }
-    else if (!this._aspSrc) { this._aspSrc = admin.src + '#' + encodeURIComponent(sec).replace(/%3A/g, ':').replace(/%2F/g, '/'); }
+    else if (!this._aspSrc) { this._aspSrc = admin.src + '#' + encodeURIComponent(sec).replace(/%3A/g, ':').replace(/%2F/g, '/'); this._aspVu = sec; }
+    else if (this._aspVu !== sec && cadreAdmin()) {
+      // l'adresse du cockpit a changé sans le cadre (un onglet, Précédent, un lien) : le cadre suit
+      this._aspVu = sec; dire(cadreAdmin(), { troop: 'aller', section: sec });
+    }
+    // La partie du cadre que l'écran montre (le cadre a toute la hauteur de sa page) : ses tiroirs s'y placent.
+    const vue = () => {
+      const cadre = cadreAdmin();
+      if (!cadre || this.state.screen !== 'assistantParametres' || !cadre.offsetHeight) { return; }
+      const rc = cadre.getBoundingClientRect(), sc = document.getElementById('main-scroll');
+      const rs = sc ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+      const haut = Math.max(0, Math.max(0, rs.top) - rc.top), bas = Math.min(rc.height, Math.min(innerHeight, rs.bottom) - rc.top);
+      if (bas - haut < 1) { return; }
+      dire(cadre, { troop: 'vue', haut, h: bas - haut });
+    };
+    setTimeout(vue, 0);
     if (!this._aspEcoute) {
       this._aspEcoute = true;
+      let attente = 0;
+      const plusTard = () => { if (!attente) { attente = requestAnimationFrame(() => { attente = 0; vue(); }); } };
+      window.addEventListener('scroll', plusTard, true);
+      window.addEventListener('resize', plusTard);
       window.addEventListener('message', ev => {
         if (this.state.screen !== 'assistantParametres' || ev.origin !== this.troAdresse('').origine || !ev.data) { return; }
         const cadre = document.querySelector('iframe[data-asp-admin]');
@@ -9195,20 +9216,21 @@ class App {
         if (ev.data.troop === 'hauteur' && typeof ev.data.h === 'number') {
           this._aspHaut = Math.max(480, Math.min(30000, Math.round(ev.data.h)));
           cadre.style.height = this._aspHaut + 'px';
+          plusTard();
           return;
         }
         if (ev.data.troop !== 'section' || typeof ev.data.section !== 'string' || !/^[\w:/-]{1,60}$/.test(ev.data.section)) { return; }
+        this._aspVu = ev.data.section;
         if (this.state.aspSection === 'reglages' || this.state.aspSection === ev.data.section) { return; }
         this.state.aspSection = ev.data.section;
         try { history.replaceState(null, '', this.adresseDe('assistantParametres')); } catch (e) { /* l'ancre reste l'ancienne */ }
         this.render();
       });
     }
+    // Un onglet : l'adresse change, et le rendu envoie la section au cadre (plus haut). « Moteur et clés » rouvre
+    // aussi les Réglages de la page de Troop, s'ils ont été fermés.
     const aller = id => () => {
-      if (id !== 'reglages') {
-        const cadre = document.querySelector('iframe[data-asp-admin]');
-        if (cadre && cadre.contentWindow) { try { cadre.contentWindow.postMessage({ troop: 'aller', section: id }, admin.origine); } catch (e) { /* cadre pas prêt */ } }
-      }
+      if (id === 'reglages') { dire(document.querySelector('iframe[data-asp-moteur]'), { troop: 'aller', section: 'reglages' }); }
       this.setState({ aspSection: id });
     };
     common.asp = {

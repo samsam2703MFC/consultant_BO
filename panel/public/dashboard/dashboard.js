@@ -6663,53 +6663,74 @@
     const J = IA.joue && IA.joue.i === i ? IA.joue : null;
     return `<button type="button" class="tq-ec${J ? ' on' : ''}" data-iaecoute="${i}"${J && J.etat === 'prep' ? ' disabled' : ''}>${IA_SVG_HP}${J ? (J.etat === 'prep' ? 'Préparation…' : 'Arrêter') : 'Écouter'}</button>${t.voixErr ? `<span class="tq-err">${esc(t.voixErr)}</span>` : ''}`;
   }
-  /** « Écouter » : la voix de l'agent dit le résumé gardé ; un second clic coupe. */
+  /** Un dixième de seconde de silence : joué DANS le clic, il ouvre le son (Safari, iPad), la voix suit sur le même lecteur. */
+  const IA_SILENCE = 'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+  /** « Écouter » : la voix de l'agent dit le résumé gardé ; un second clic coupe. Le lecteur naît et joue dans le clic :
+   *  sur iPad, un son lancé à la réponse du serveur, hors du geste, resterait muet (la voix serait payée pour rien). */
   function iaJouer(i) {
     const t = IA.fil[+i];
     if (!t || !t.qid) { return; }
     const J = IA.joue;
     if (J) { if (J.audio) { J.audio.pause(); } IA.joue = null; if (J.i === +i) { iaRendre(); return; } }
-    const moi = { i: +i, etat: 'prep', audio: null };
+    const au = new Audio(IA_SILENCE);
+    try { const p = au.play(); if (p && p.catch) { p.catch(() => {}); } } catch (e) { /* le son reste fermé : la voix le dira */ }
+    const moi = { i: +i, etat: 'prep', audio: au, shop: S.shop };
     IA.joue = moi; t.voixErr = ''; iaRendre();
-    ecrire('/assistant/magasin/voix', { shop: S.shop, question: t.qid })
+    ecrire('/assistant/magasin/voix', { shop: moi.shop, question: t.qid })
       .then(d => {
         iaBudgetRecu(d.budget);
         if (IA.joue !== moi) { return; }
-        const au = new Audio('data:audio/mpeg;base64,' + d.audio);
-        moi.audio = au; moi.etat = 'joue';
+        moi.etat = 'joue';
         au.onended = au.onerror = () => { if (IA.joue === moi) { IA.joue = null; iaRendre(); } };
+        au.src = 'data:audio/mpeg;base64,' + d.audio;
         return au.play().then(() => iaRendre());
       })
       .catch(e => { if (IA.joue === moi) { IA.joue = null; } t.voixErr = e.message; if (e.corps) { iaBudgetRecu(e.corps.budget); } iaRendre(); });
   }
-  /** Le micro : un clic écoute, un second arrête (une minute au plus) ; le texte va dans la case, rien ne part seul. */
-  let iaRec = null;
+  /** Le micro : un clic écoute, un second arrête (une minute au plus) ; le texte va dans la case, rien ne part seul.
+   *  `iaRec` tient l'enregistrement en cours (l'enregistreur, le flux, le magasin) ; `iaMicTour` change quand on coupe :
+   *  une autorisation, un enregistrement ou une écoute d'un tour passé ne fait plus rien. */
+  let iaRec = null, iaMicTour = 0;
   function iaMicro() {
-    if (IA.micro === 'envoi') { return; }
-    if (IA.micro === 'ecoute') { if (iaRec && iaRec.state === 'recording') { iaRec.stop(); } return; }
-    IA.micErr = '';
+    if (IA.micro === 'envoi' || IA.micro === 'attente') { return; }
+    if (IA.micro === 'ecoute') { if (iaRec && iaRec.r.state === 'recording') { iaRec.r.stop(); } return; }
+    IA.micErr = ''; IA.micro = 'attente'; iaRendre();
+    const tour = ++iaMicTour, shop = S.shop;
     navigator.mediaDevices.getUserMedia({ audio: true }).then(flux => {
-      const r = new MediaRecorder(flux), morceaux = [];
+      if (tour !== iaMicTour) { flux.getTracks().forEach(x => x.stop()); return; }
+      const r = new MediaRecorder(flux), morceaux = [], rec = { r, flux, shop };
       r.ondataavailable = ev => { if (ev.data && ev.data.size) { morceaux.push(ev.data); } };
       r.onstop = () => {
         flux.getTracks().forEach(x => x.stop());
-        if (iaRec === r) { iaRec = null; }
+        if (iaRec === rec) { iaRec = null; }
+        if (tour !== iaMicTour) { return; }
         const blob = new Blob(morceaux, { type: r.mimeType || 'audio/webm' });
         if (!blob.size) { IA.micro = null; iaRendre(); return; }
         IA.micro = 'envoi'; iaRendre();
         const rd = new FileReader();
         rd.onload = () => {
-          ecrire('/assistant/magasin/ecoute', { shop: S.shop, audio: String(rd.result).replace(/^data:[^,]*,/, ''), type: blob.type })
-            .then(d => { IA.saisie = ((IA.saisie ? IA.saisie + ' ' : '') + (d.texte || '')).trim().slice(0, 500); iaBudgetRecu(d.budget); })
-            .catch(e => { IA.micErr = e.message; if (e.corps) { iaBudgetRecu(e.corps.budget); } })
-            .finally(() => { IA.micro = null; iaRendre(); const i = document.querySelector('.tq-s input'); if (i) { i.focus(); } });
+          if (tour !== iaMicTour) { return; }
+          ecrire('/assistant/magasin/ecoute', { shop, audio: String(rd.result).replace(/^data:[^,]*,/, ''), type: blob.type })
+            .then(d => { iaBudgetRecu(d.budget); if (tour === iaMicTour && shop === S.shop) { IA.saisie = ((IA.saisie ? IA.saisie + ' ' : '') + (d.texte || '')).trim().slice(0, 500); } })
+            .catch(e => { if (tour === iaMicTour) { IA.micErr = e.message; } if (e.corps) { iaBudgetRecu(e.corps.budget); } })
+            .finally(() => { if (tour !== iaMicTour) { return; } IA.micro = null; iaRendre(); const i = document.querySelector('.tq-s input'); if (i) { i.focus(); } });
         };
-        rd.onerror = () => { IA.micro = null; IA.micErr = 'L’enregistrement est illisible : réessayez.'; iaRendre(); };
+        rd.onerror = () => { if (tour !== iaMicTour) { return; } IA.micro = null; IA.micErr = 'L’enregistrement est illisible : réessayez.'; iaRendre(); };
         rd.readAsDataURL(blob);
       };
-      iaRec = r; r.start(); IA.micro = 'ecoute'; iaRendre();
-      setTimeout(() => { if (iaRec === r && r.state === 'recording') { r.stop(); } }, 60000);
-    }).catch(e => { IA.micro = null; IA.micErr = 'Micro indisponible : ' + ((e && e.message) || 'refusé'); iaRendre(); });
+      iaRec = rec; r.start(); IA.micro = 'ecoute'; iaRendre();
+      setTimeout(() => { if (iaRec === rec && r.state === 'recording') { r.stop(); } }, 60000);
+    }).catch(e => { if (tour !== iaMicTour) { return; } IA.micro = null; IA.micErr = 'Micro indisponible : ' + ((e && e.message) || 'refusé'); iaRendre(); });
+  }
+  /** Quitter la page ou changer de magasin : le micro se ferme sans rien envoyer, la voix se tait. */
+  function iaCouper() {
+    if (IA.micro || iaRec) {
+      iaMicTour++;
+      const rec = iaRec; iaRec = null;
+      if (rec) { if (rec.r.state === 'recording') { rec.r.stop(); } rec.flux.getTracks().forEach(x => x.stop()); }
+      IA.micro = null;
+    }
+    if (IA.joue) { if (IA.joue.audio) { IA.joue.audio.pause(); } IA.joue = null; }
   }
   /** La conversation de la boîte de l'agent : son constat, puis chaque question et le résumé de sa réponse. */
   function iaTqFil(a) {
@@ -6728,7 +6749,7 @@
     const B = iaFerme() ? iaBudget() : null, occupe = IA.fil.some(t => t.attente) || !!B || IA.micro === 'envoi';
     const ph = B ? iaFermeTexte(B) : IA.micro === 'ecoute' ? 'Je vous écoute… un clic sur le micro pour finir' : IA.micro === 'envoi' ? 'J’écris ce que vous avez dit…'
       : a ? 'Écrivez à ' + a.nom + '…' : 'Posez votre question : l’agent concerné vous répond';
-    const mic = iaMicroPossible() || IA.micro ? `<button type="button" class="tq-mic${IA.micro ? ' on' : ''}" data-iamic="1" aria-pressed="${IA.micro === 'ecoute'}" aria-label="${IA.micro === 'ecoute' ? 'Arrêter et écrire' : 'Parler'}"${IA.micro === 'envoi' ? ' disabled' : ''}>${IA_SVG_MIC}</button>` : '';
+    const mic = iaMicroPossible() || IA.micro ? `<button type="button" class="tq-mic${IA.micro ? ' on' : ''}" data-iamic="1" aria-pressed="${IA.micro === 'ecoute'}" aria-label="${IA.micro === 'ecoute' ? 'Arrêter et écrire' : 'Parler'}"${IA.micro === 'envoi' || IA.micro === 'attente' ? ' disabled' : ''}>${IA_SVG_MIC}</button>` : '';
     return `<form class="tq-s" data-iaform="1"><input type="text" maxlength="500" placeholder="${esc(ph)}" value="${esc(IA.saisie)}"${occupe ? ' disabled' : ''}>${mic}<button type="submit" class="tq-env" aria-label="Envoyer"${occupe ? ' disabled' : ''}>${IA_SVG_ENV}</button></form>${IA.micErr ? `<p class="tq-err tq-micerr">${esc(IA.micErr)}</p>` : ''}`;
   }
   function iaTqAgent(a) {
@@ -9345,6 +9366,8 @@
   }
   function rendre() {
     const surRail = avecRail();
+    // L'Assistant IA quitté, ou un autre magasin : son micro et sa voix s'arrêtent.
+    if (S.vue !== 'assistant' || (IA.joue && IA.joue.shop !== S.shop) || (iaRec && iaRec.shop !== S.shop)) { iaCouper(); }
     if (S.mbPlus && !estMobile()) { S.mbPlus = false; mbPlusRendre(); }
     // Le cadre des réseaux sociaux se cache hors de son onglet (il garde son état, le post en cours compris).
     if (S.vue !== 'social' || estMobile()) { reseauxMaj(false); }

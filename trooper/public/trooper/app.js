@@ -695,6 +695,11 @@
   function reglagesParAdresse() { if (location.hash === '#reglages') { reglages(); ouvrir('feuille-reglages'); } }
   window.addEventListener('hashchange', reglagesParAdresse);
   setTimeout(reglagesParAdresse, 0);
+  // Dans le cockpit (Assistant IA › Paramètres › Moteur et clés) : l'onglet rouvre les Réglages, même fermés à la même adresse.
+  if (CADRE) window.addEventListener('message', ev => {
+    if (ev.origin !== location.origin || ev.source !== window.parent || !ev.data || ev.data.troop !== 'aller' || ev.data.section !== 'reglages') return;
+    if (location.hash === '#reglages') reglagesParAdresse(); else location.replace('#reglages');
+  });
   // La roue d'un consultant ou d'un franchisé : qui il est, ses magasins, ce qu'il peut demander, se déconnecter.
   function reglagesPersonne(e) {
     const m = e.moi;

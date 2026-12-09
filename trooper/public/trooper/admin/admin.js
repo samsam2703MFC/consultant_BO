@@ -19,8 +19,18 @@
     // la hauteur du contenu (le corps), pas celle du document : celle-ci ne descend jamais sous la hauteur du cadre
     new ResizeObserver(() => auParent({ troop: 'hauteur', h: Math.ceil(document.body.getBoundingClientRect().height) })).observe(document.body);
     window.addEventListener('message', ev => {
-      if (ev.origin !== location.origin || !ev.data || ev.data.troop !== 'aller' || typeof ev.data.section !== 'string') return;
-      location.hash = ev.data.section;
+      if (ev.origin !== location.origin || ev.source !== window.parent || !ev.data) return;
+      // une section demandée par un onglet du cockpit : sans entrée d'historique (le cockpit a la sienne)
+      if (ev.data.troop === 'aller' && typeof ev.data.section === 'string' && /^[\w:/-]{1,60}$/.test(ev.data.section)) {
+        location.replace('#' + ev.data.section);
+        return;
+      }
+      // la partie du cadre visible à l'écran : les tiroirs et le message s'y placent (le cadre fait toute sa hauteur)
+      if (ev.data.troop === 'vue' && Number.isFinite(ev.data.haut) && Number.isFinite(ev.data.h)) {
+        const r = document.documentElement.style;
+        r.setProperty('--vue-haut', Math.max(0, Math.round(ev.data.haut)) + 'px');
+        r.setProperty('--vue-h', Math.max(200, Math.round(ev.data.h)) + 'px');
+      }
     });
   }
   let S = null, [section, onglet = 'resume'] = decodeURIComponent((location.hash || '#acces').slice(1)).split('/');

@@ -820,7 +820,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   plus. Payées au budget du mois de la boutique chez Troop (`trooper/CLAUDE.md`), au prix d'ElevenLabs × le coefficient ;
   la jauge les compte (« Voix et écoute »). Budget épuisé (402) : ni « Écouter » ni micro, et la phrase de fermeture
   au-dessus de la saisie. Troop muet : 503, l'écrit reste. Tests : `php panel/bin/tests_assistant_voix.php` ; gestes au
-  banc : `node docs/maquettes/assistant-trooper/capturer-code.cjs <banc>`, captures `code-1..3-*.png`.
+  banc : `node docs/maquettes/assistant-trooper/capturer-code.cjs <banc>`, captures `code-1..3-*.png`. Le micro attend
+  l'autorisation sans second micro, quitter la page (ou changer de magasin) coupe micro et voix sans rien envoyer
+  (`iaCouper`), « Écouter » ouvre le son dans le clic (iPad) ; ces gestes et ceux du cockpit (tiroirs dans la partie
+  visible, Moteur rouvert, Précédent) : `node panel/bin/gestes_assistant_trooper.cjs <banc> 'troop_s=…'`, à la main.
   **Assistance sans la Base de connaissance** (05/12/2026, Sam : « retirer cette page, n'a plus lieu d'être », « rien ne
   la remplace » ; `docs/maquettes/assistance-sans-base-connaissance`) : l'onglet, son écran, son entrée au rond « Plus »
   et dans « Aller à une page… » sont retirés ; `?as=savoir` ouvre Mes demandes. `GET /dashboard/assistance/savoir`

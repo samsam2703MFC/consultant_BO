@@ -400,7 +400,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   onglets et la saisie à gauche (1/3), à droite (2/3) « Sa réponse » (`#sous-bulle` et `#puces`, déplacés dans
   `#cadre-droite` au démarrage) et « Le poste choisi » (portrait, humeur, phrase, heure de la mesure, ses trois derniers
   rapports lus dans `questions.php`). Vers le parent, toujours à `location.origin` : `{troop: 'section'}` (le back office,
-  à chaque page) et `{troop: 'hauteur'}` (les deux) ; reçu : `{troop: 'aller', section}`, de la même origine seulement.
+  à chaque page) et `{troop: 'hauteur'}` (les deux) ; reçu, de la même origine et de la fenêtre parente seulement :
+  `{troop: 'aller', section}` (le back office y va sans entrée d'historique, `location.replace` ; la page n'accepte que
+  `reglages`, qui rouvre les Réglages même fermés à la même adresse) et `{troop: 'vue', haut, h}` (le back office : la
+  partie du cadre que l'écran montre, en `--vue-haut` / `--vue-h` ; ses tiroirs et son message s'y placent).
   Sans `cadre`, rien ne change. Le jour où Troop a son domaine, la liste des origines permises se lira des deux côtés
   (spec `docs/superpowers/specs/2026-12-09-assistant-trooper-design.md`).
 - **Les graphiques** (29/11/2026, Sam : « est-ce que Troop est capable de rendre des graphiques ? ») : outil `graphique`
