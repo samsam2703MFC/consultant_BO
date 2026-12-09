@@ -629,3 +629,4 @@
 2026-12-09T19:29:33Z Dashboard magasin › Mon équipe : deux lignes dans la fenêtre d'un service (horaire coupé) — une ligne tirée dans un espace libre s'ajoute, trois au plus par jour, la couleur juge le total du jour ; chaque ligne est un service au panel, rien au serveur (Sam, 09/12/2026)
 2026-12-09T19:42:07Z Dashboard magasin › décision 24 : lot 4 (Opérationnel, un seul bleu des canaux) et suite des lots 2 et 3 (Sam, 09/12/2026)
 2026-12-09T19:53:47Z Pilotage › Photos guides des tâches : les six petits défauts corrigés (fichier manquant, textes mal formés, nom trop long, photo remplacée, lecture en échec, clic avalé, doublon de « Reprendre », lectures en double) (Sam, 09/12/2026)
+2026-12-09T19:58:57Z Trooper : les dépôts marketing, social et signage mènent à consultant_BO (marketing/app/, signage/) ; le code gelé n est plus lu (Sam, 09/12/2026)
