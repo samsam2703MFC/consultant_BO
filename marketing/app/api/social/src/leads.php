@@ -211,8 +211,7 @@ function socWebhook(string $corps, ?string $signature): array
 function socIntegrationFormulaires(): array
 {
     $h = (string) ($_SERVER['HTTP_X_SERVICE_TOKEN'] ?? '');
-    $r = Db::hasTable('erp_cles') ? Db::row("SELECT valeur FROM erp_cles WHERE cle = 'erp_jeton_service'") : null;
-    $v = $r !== null ? (string) $r['valeur'] : '';
+    $v = socCleLire('erp_jeton_service');
     if ($h === '' || $v === '' || !hash_equals($v, $h)) { throw new HttpError(401, 'jeton de service'); }
     $ids = array_values(array_unique(array_filter(array_map(static fn ($x) => (string) $x['form_id'],
         Db::rows("SELECT form_id FROM mar_sa_meta_objet WHERE kind = 'leadform' AND form_id IS NOT NULL AND form_id <> ''")))));

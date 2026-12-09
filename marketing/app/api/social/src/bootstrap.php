@@ -244,19 +244,9 @@ final class SocCles
     }
 }
 
-/** Écrit une clé chiffrée du module dans erp_cles (`mar.social.{nom}`). */
-function socCleEcrire(string $nom, string $chiffre, ?string $indice): void
-{
-    Db::exec("INSERT INTO erp_cles (cle, valeur, secret, indice, portail, integration, maj_le, maj_par) VALUES (?, ?, 1, ?, 'mar', 'Social', ?, 'Social')
-              ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), indice = VALUES(indice), maj_le = VALUES(maj_le)", ['mar.social.' . $nom, $chiffre, $indice, date('Y-m-d H:i:s')]);
-}
-
-/** Retire une clé du module (erp_cles et, tant qu'elle existe, l'ancienne mar_keys). */
-function socCleRetirer(string $nom): void
-{
-    if (Db::hasTable('erp_cles')) { Db::exec('DELETE FROM erp_cles WHERE cle = ?', ['mar.social.' . $nom]); }
-    if (Db::hasTable('mar_keys')) { Db::exec("DELETE FROM mar_keys WHERE module = 'social' AND name = ?", [$nom]); }
-}
+// Les lectures et les écritures d'erp_cles elles-mêmes (socCleEcrire, socCleRetirer, socCleLire, socClesChiffrees…)
+// sont dans cles.php, le seul fichier de l'API Social qui écrit une requête sur cette table.
+require_once __DIR__ . '/cles.php';
 
 /** Les réglages du module, lus une fois par requête (et relus après chaque écriture). */
 function socParamsLus(bool $oublier = false): array
@@ -271,9 +261,7 @@ function socParamsLus(bool $oublier = false): array
     if (Db::hasTable('mar_keys')) {
         foreach (Db::rows("SELECT name, ciphertext FROM mar_keys WHERE module = 'social'") as $r) { $cache['keys'][(string) $r['name']] = (string) $r['ciphertext']; }
     }
-    if (Db::hasTable('erp_cles')) {
-        foreach (Db::rows("SELECT cle, valeur FROM erp_cles WHERE portail = 'mar' AND cle LIKE 'mar.social.%'") as $r) { $cache['keys'][substr((string) $r['cle'], 11)] = (string) $r['valeur']; }
-    }
+    foreach (socClesChiffrees() as $nom => $chiffre) { $cache['keys'][$nom] = $chiffre; }
     if (Db::hasTable('mar_sa_parametre')) {
         foreach (Db::rows('SELECT cle, valeur, secret FROM mar_sa_parametre') as $r) { $cache['ancien'][(string) $r['cle']] = ['valeur' => (string) $r['valeur'], 'secret' => (int) $r['secret'] === 1]; }
     }
@@ -312,7 +300,7 @@ function socSettingPut(string $key, mixed $value, ?bool $secret = null): void
 {
     $secret ??= socSettingSecret($key);
     $json = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $nouvelles = Db::hasTable('mar_variable') && Db::hasTable('erp_cles')
+    $nouvelles = Db::hasTable('mar_variable') && socClesTable()
         // Une valeur trop grande pour la colonne (un cache) reste dans l'ancienne table.
         && ($secret || !function_exists('socVariableMax') || strlen((string) $json) <= socVariableMax());
     $chiffre = $secret && $nouvelles ? SocCles::chiffrer($json, $key) : null;
@@ -414,9 +402,8 @@ function authOk(): bool
 function socJetonServiceValide(): bool
 {
     $h = (string) ($_SERVER['HTTP_X_SERVICE_TOKEN'] ?? '');
-    if ($h === '' || !Db::hasTable('erp_cles')) { return false; }
-    $r = Db::row("SELECT valeur FROM erp_cles WHERE cle = 'erp_jeton_service'");
-    $v = $r !== null ? (string) $r['valeur'] : '';
+    if ($h === '') { return false; }
+    $v = socCleLire('erp_jeton_service');
     return $v !== '' && hash_equals($v, $h);
 }
 
@@ -426,8 +413,7 @@ function socJetonServiceValide(): bool
  */
 function socJetonService(): string
 {
-    $r = Db::hasTable('erp_cles') ? Db::row("SELECT valeur FROM erp_cles WHERE cle = 'erp_jeton_service'") : null;
-    return $r !== null ? trim((string) $r['valeur']) : '';
+    return trim(socCleLire('erp_jeton_service'));
 }
 
 /**
@@ -438,9 +424,8 @@ function socJetonService(): string
 function socJetonTrooperValide(): bool
 {
     $h = (string) ($_SERVER['HTTP_X_TROOPER_JETON'] ?? '');
-    if ($h === '' || !Db::hasTable('erp_cles')) { return false; }
-    $r = Db::row("SELECT valeur FROM erp_cles WHERE cle = 'trooper_jeton_service'");
-    $v = $r !== null ? (string) $r['valeur'] : '';
+    if ($h === '') { return false; }
+    $v = socCleLire('trooper_jeton_service');
     return strlen($v) >= 32 && hash_equals($v, $h);
 }
 
@@ -454,8 +439,8 @@ function socSecretSessionMarketing(): ?string
     if ($s !== null) { return $s; }
     $v = '';
     try {
-        $r = Db::hasTable('erp_cles') ? Db::row("SELECT valeur FROM erp_cles WHERE cle = 'mar.marketing.MAR_SESSION_SECRET'") : null;
-        if ($r !== null) { $v = (string) (SocCles::dechiffrer((string) $r['valeur'], 'MAR_SESSION_SECRET', 'marketing') ?? ''); }
+        $chiffre = socCleLire('mar.marketing.MAR_SESSION_SECRET');
+        if ($chiffre !== '') { $v = (string) (SocCles::dechiffrer($chiffre, 'MAR_SESSION_SECRET', 'marketing') ?? ''); }
     } catch (Throwable $e) { $v = ''; }
     if ($v === '') {
         $env = dirname(SocCles::fichier()) . '/.env';

@@ -102,7 +102,7 @@ function socMigrerPrefixe(): array
 function socMigrerParametres(): array
 {
     $faits = ['variables' => 0, 'cles' => 0, 'gardees' => 0];
-    if (!Db::hasTable('mar_sa_parametre') || !Db::hasTable('mar_variable') || !Db::hasTable('erp_cles')) { return $faits; }
+    if (!Db::hasTable('mar_sa_parametre') || !Db::hasTable('mar_variable') || !socClesTable()) { return $faits; }
     $max = socVariableMax();
     $vars = array_flip(array_column(Db::rows("SELECT name FROM mar_variable WHERE module = 'social'"), 'name'));
     $keys = array_flip(array_keys(socParamsLus()['keys']));
@@ -150,16 +150,9 @@ function socInstall(): void
         . ' updated_by BIGINT UNSIGNED NULL, PRIMARY KEY (module, name)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     // Les secrets : erp_cles, la table des clés commune à l'ERP (même définition dans les quatre portails ;
     // migration 046 du Marketing). Les lignes « social » de l'ancienne mar_keys y sont versées une fois.
-    Db::exec("CREATE TABLE IF NOT EXISTS erp_cles (cle VARCHAR(80) NOT NULL PRIMARY KEY, valeur MEDIUMTEXT NULL,"
-        . " secret TINYINT(1) NOT NULL DEFAULT 1, indice VARCHAR(12) NULL, portail VARCHAR(20) NOT NULL DEFAULT 'commun',"
-        . ' integration VARCHAR(60) NULL, maj_le DATETIME NOT NULL, maj_par VARCHAR(160) NULL, INDEX idx_erp_cles_portail (portail))'
-        . ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    Db::hasTable('mar_variable', true); Db::hasTable('erp_cles', true); Db::hasTable('mar_keys', true);
-    if (Db::hasTable('mar_keys') && Db::row("SELECT 1 FROM erp_cles WHERE cle LIKE 'mar.social.%' LIMIT 1") === null) {
-        Db::exec("INSERT IGNORE INTO erp_cles (cle, valeur, secret, indice, portail, integration, maj_le, maj_par)
-                  SELECT CONCAT('mar.social.', name), ciphertext, 1, hint, 'mar', 'Social', updated_at, 'Social' FROM mar_keys WHERE module = 'social'");
-        socParamsLus(true);
-    }
+    socClesSchema();
+    Db::hasTable('mar_variable', true); socClesTable(true); Db::hasTable('mar_keys', true);
+    if (socClesReprendreAnciennes()) { socParamsLus(true); }
     $t = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
     $maj = 'maj_le DATETIME NOT NULL';
 

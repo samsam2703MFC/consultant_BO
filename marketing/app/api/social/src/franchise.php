@@ -291,8 +291,7 @@ function sfPageIntegree(string $p): string { return in_array($p, SF_PAGES_INTEGR
 function sfJetonServiceExige(): void
 {
     $h = (string) ($_SERVER['HTTP_X_SERVICE_TOKEN'] ?? '');
-    $r = Db::hasTable('erp_cles') ? Db::row("SELECT valeur FROM erp_cles WHERE cle = 'erp_jeton_service'") : null;
-    $v = $r !== null ? (string) $r['valeur'] : '';
+    $v = socCleLire('erp_jeton_service');
     if ($h === '' || $v === '' || !hash_equals($v, $h)) { throw new HttpError(401, 'jeton de service'); }
 }
 

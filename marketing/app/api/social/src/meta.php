@@ -221,9 +221,7 @@ function socMetaConnexion(?string $cle): string
     if ($cle === null) { $cache = null; return ''; }
     if ($cache === null) {
         $cache = [];
-        try {
-            foreach (Db::rows("SELECT cle, valeur FROM erp_cles WHERE portail = 'commun' AND cle LIKE 'meta\\_%'") as $r) { $cache[(string) $r['cle']] = trim((string) $r['valeur']); }
-        } catch (Throwable $e) { /* table absente */ }
+        try { $cache = socClesCommunes('meta_'); } catch (Throwable $e) { /* table absente */ }
     }
     return $cache[$cle] ?? '';
 }
@@ -261,11 +259,7 @@ function socMetaPartager(string $par): array
     if ($avant['appId'] === $app && $avant['appSecret'] === $secret && $avant['systemToken'] === $tok) { return ['ok' => true, 'fait' => 'deja', 'avant' => null]; }
     $maintenant = date('Y-m-d H:i:s');
     $ecrire = static function (string $cle, string $valeur, bool $sec) use ($maintenant, $par): void {
-        if ($valeur === '') { Db::exec('DELETE FROM erp_cles WHERE cle = ?', [$cle]); return; }
-        Db::exec("INSERT INTO erp_cles (cle, valeur, secret, indice, portail, integration, maj_le, maj_par) VALUES (?, ?, ?, ?, 'commun', 'Meta', ?, ?)
-                  ON DUPLICATE KEY UPDATE maj_le = IF(valeur <=> VALUES(valeur), maj_le, VALUES(maj_le)), valeur = VALUES(valeur),
-                      secret = VALUES(secret), indice = VALUES(indice), portail = 'commun', maj_par = VALUES(maj_par)",
-            [$cle, $valeur, $sec ? 1 : 0, $sec ? (strlen($valeur) >= 8 ? '…' . substr($valeur, -4) : '…') : null, $maintenant, $par]);
+        socCleCommuneEcrire($cle, $valeur, $sec, 'Meta', $par, $maintenant);
     };
     // Une AUTRE application était la connexion commune : gardée pour pouvoir y revenir (jamais écrasée par une
     // seconde publication de la nôtre).
@@ -315,10 +309,8 @@ function socMetaRelaisInscrire(): ?string
     if (!preg_match('#^https?://#i', $base)) { return null; }
     $url = $base . '/api/v1/social/webhook';
     try {
-        $r = Db::row("SELECT valeur FROM erp_cles WHERE cle = 'meta_relais_social'");
-        if ($r !== null && (string) $r['valeur'] === $url) { return $url; }
-        Db::exec("INSERT INTO erp_cles (cle, valeur, secret, indice, portail, integration, maj_le, maj_par) VALUES ('meta_relais_social', ?, 0, NULL, 'commun', 'Meta', ?, 'Social')
-                  ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), maj_le = VALUES(maj_le), maj_par = VALUES(maj_par)", [$url, date('Y-m-d H:i:s')]);
+        if (socCleLire('meta_relais_social') === $url) { return $url; }
+        socCleCommuneEcrire('meta_relais_social', $url, false, 'Meta', 'Social');
         socMetaConnexion(null);
         return $url;
     } catch (Throwable $e) { return null; }
