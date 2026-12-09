@@ -5,7 +5,7 @@ require __DIR__ . '/_amorce.php';
 tr_api(function () {
     $in = tr_entree();
     try {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') tr_json(tr_el_dire((string) ($in['texte'] ?? ''), (string) ($in['mode'] ?? 'parle')));
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') { $v = tr_el_dire((string) ($in['texte'] ?? ''), (string) ($in['mode'] ?? 'parle')); tr_direct_voix(); tr_json($v); }
         if (($in['op'] ?? '') === 'voix') tr_json(['voix' => tr_el_voix()]);
         [$cle, $src] = tr_cle_elevenlabs();
         tr_json(['cle' => $cle !== '', 'source' => $src, 'voix' => (string) tr_reglage('voix.elevenlabs_voix', ''),
