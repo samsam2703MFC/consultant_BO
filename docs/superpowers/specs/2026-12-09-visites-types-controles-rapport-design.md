@@ -13,7 +13,8 @@ Sam veut trois choses :
    (§4).
 3. **Que chaque visite suive un format préétabli**, et que ses points de contrôle viennent du **système de tâches**, avec
    ou sans photo, avec ou sans réponse, et avec ou sans type de réponse. Choix retenu : **la tâche reste dans TF Buddy, le
-   cockpit y ajoute la réponse** (option C, §4).
+   cockpit y ajoute la réponse** (option C, §4), et **le formulaire de chaque type de visite est une checklist TF Buddy**,
+   créée et tenue à jour par le cockpit avec les routes de tâches et de checklists du swagger (choix de Sam, 09/12/2026).
 
 Le but : le consultant ne recopie plus la visite après coup, et un même contrôle (par exemple « vitrine pleine à 16 h ») a
 la même définition pour le magasin, qui le fait chaque jour, et pour le consultant, qui le vérifie en visite.
@@ -50,16 +51,17 @@ la même définition pour le magasin, qui le fait chaque jour, et pour le consul
 **Objectifs**
 - Un écran « Types de visite » où l'on crée, modifie, duplique et désactive un type : nom, mode, durée, annoncée ou
   inopinée, profil, rapport automatique oui/non, liste ordonnée de contrôles rangés en modules, tâches du consultant.
-- Une **bibliothèque de contrôles**. Un contrôle vient d'une tâche TF Buddy ou est propre au cockpit. Il porte la photo
-  (aucune, facultative, obligatoire), la réponse (sans réponse, ou avec un type de réponse) et le score.
+- **Le formulaire de chaque type dans TF Buddy** : une checklist par type, ses contrôles en sont les tâches. Le cockpit
+  y ajoute, par tâche, la réponse (sans réponse, ou avec un type de réponse), la photo facultative et le score.
 - L'enregistrement de la visite, sur place (tablette) ou en visio (navigateur du bureau), après l'accord du franchisé. Il
   est transcrit par ElevenLabs, puis l'IA en tire un **brouillon** de rapport que le consultant relit à l'étape 5.
 
 **Non-objectifs (pas dans ce projet)**
 - Otter et l'API de Google Meet : pas d'intégration. Un fichier audio exporté de n'importe quel outil peut être déposé
   (§5.3), et cela suffit.
-- Aucune écriture dans TF Buddy : ni tâche créée ou modifiée, ni réunion créée, ni `mark-as-done` ou `task-reviews` depuis
-  une visite.
+- Dans TF Buddy, le cockpit n'écrit que les checklists de visite et leurs tâches (§5.2) : ni réunion créée, ni
+  `mark-as-done` ou `task-reviews` depuis une visite, ni modification d'une tâche que le magasin fait déjà, hors de son
+  ajout à une checklist de visite.
 - Pas de vidéo, pas de transcription en direct.
 - Pas de nouveau type de réponse chez TF Buddy : le jour où il existera, on lira le sien à la place du nôtre (§5.2).
 
@@ -67,6 +69,8 @@ la même définition pour le magasin, qui le fait chaque jour, et pour le consul
 - Un rapport écrit par l'IA qui part au franchisé sans qu'une personne du bureau l'ait relu.
 - Une personne enregistrée sans le savoir, ou un enregistrement qui reste sur le serveur après usage.
 - Un contrôle dont le libellé ou la photo diffèrent entre le magasin (TF Buddy) et la visite (cockpit).
+- Une tâche de visite qui apparaît dans les tâches du jour des employés du magasin.
+- Une tâche TF Buddy dont un réglage est effacé par le cockpit (`PATCH /tasks/{id}` remet à zéro ce qu'on n'envoie pas).
 - Un écran chargé : pas de badges ni de pastilles, des rectangles aux coins arrondis, pas de bande de couleur au bord des
   cartes (`docs/DESIGN_SYSTEM.md` §2).
 - Une visite déjà planifiée ou faite qui change de contenu parce qu'on a modifié son type après coup.
@@ -89,6 +93,13 @@ la même définition pour le magasin, qui le fait chaque jour, et pour le consul
 | B. TF Buddy d'abord | une seule source | attendre que TF Buddy ajoute le type de réponse |
 | **C. Les deux liés** (retenu par Sam) | la tâche reste dans TF Buddy ; le cockpit ajoute la réponse ; on commence tout de suite | une lecture de TF Buddy à garder à jour |
 
+**Où vit le formulaire d'un type** (question de Sam : « est-ce que tu crées le formulaire via les API task et checklist ? »)
+
+| Approche | Pour | Contre |
+|---|---|---|
+| 1. Lecture seule : la liste du type reste dans le cockpit | rien n'est écrit dans TF Buddy | deux listes ; les contrôles propres au cockpit n'existent pas dans TF Buddy |
+| **2. Une checklist TF Buddy par type** (retenu par Sam) | tout le format dans TF Buddy, en une seule liste ; « tout est API TF Buddy » | le cockpit écrit dans TF Buddy : il faut tenir les tâches hors des tâches du jour et ne rien effacer |
+
 ## 5. La conception
 
 ### 5.1 Type de visite
@@ -100,12 +111,13 @@ Le type reste dans le réglage `visitesTypes` (aucune table nouvelle pour lui), 
   annoncée (c'est l'ordre du jour qui porte le lien) : l'écran refuse « visio » avec « inopinée », et une visite inopinée
   d'un type « au choix » se fait sur place.
 - `rapportAuto` : booléen, faux par défaut.
-- `checklist` : la liste des modules, comme aujourd'hui. Un point peut désormais **renvoyer à un contrôle** de la
-  bibliothèque (`controle: "<ref>"`) au lieu de porter sa définition (§5.2). Les points actuels, écrits en entier,
-  restent valides.
+- `tfbChecklistId` : le numéro de la checklist TF Buddy qui porte le formulaire du type (§5.2). Les types dynamiques
+  (Suivi plan d'action, Revisite) n'en ont pas : leurs points restent calculés comme aujourd'hui.
+- `checklist` (les points écrits en entier, d'aujourd'hui) n'est plus lu pour un type qui a sa checklist TF Buddy ; il
+  reste lu pour les autres, tant que leur passage dans TF Buddy n'est pas fait (§7).
 
-**Gel à la planification** : quand une visite est créée, la checklist résolue (points de la bibliothèque compris) est
-copiée dans la visite (nouvelle colonne `con_visite.checklist` JSON). La tablette et le rapport lisent cette copie, pas le
+**Gel à la planification** : quand une visite est créée, la checklist résolue (tâches TF Buddy lues et réglages du
+cockpit compris) est copiée dans la visite (nouvelle colonne `con_visite.checklist` JSON). La tablette et le rapport lisent cette copie, pas le
 type. Modifier un type ne touche donc que les visites créées ensuite. Les visites existantes, qui n'ont pas de copie,
 continuent de lire le type comme aujourd'hui (`suChecklistBilan`).
 
@@ -118,41 +130,64 @@ pas nécessaire : la checklist se remplit au bureau, sur le même écran que la 
 franchisé les dépose sur sa page (`consultant/public/suivi/`), par le même circuit que ses photos de correction, et elles
 arrivent dans la checklist de la visite.
 
-### 5.2 Bibliothèque de contrôles (table `con_controle`)
+### 5.2 Le formulaire d'un type : une checklist TF Buddy
 
-Une ligne par contrôle :
+**Dans TF Buddy** (écrit par le cockpit, avec son compte, comme la checklist « Période de Fêtes » par `tkConstruire`) :
+- une checklist par type de visite, nommée « Visite · <nom du type> » (`POST /operational-framework/checklists`,
+  `PATCH …/{id}` qui demande le nom complet) ;
+- ses tâches dans l'ordre du formulaire (`POST …/checklists/{id}/tasks`, `…/tasks/reorder`, retrait par
+  `DELETE …/tasks/{taskId}`) ;
+- **une tâche que le magasin fait déjà** (par exemple « Vitrine pleine à 16 h ») est seulement ajoutée à la checklist :
+  ni son nom, ni sa photo, ni sa fréquence ne changent ;
+- **une tâche propre à la visite** (par exemple « Pain blanc — tête, croûte, cuisson ») est créée par le cockpit
+  (`POST /tasks`), **sans fréquence** et rattachée à **aucun niveau de poste** : elle n'entre pas dans les tâches du jour
+  des employés. Elle est rangée dans une section « Visites » de la structure TF Buddy, une sous-catégorie par module
+  (Produit, Hygiène, Visuel…). Son néerlandais s'écrit dans ses traductions (`PATCH /tasks/{id}/name-aliases`,
+  `lang_code` nl). La modifier passe par `PATCH /tasks/{id}` avec **tous** ses champs, relus juste avant, puis relus après.
+- Les modules d'un type sont les sous-catégories de ses tâches, dans l'ordre où elles apparaissent.
+
+**Dans le cockpit** (table `con_controle`, une ligne par tâche TF Buddy utilisée dans une visite) : ce que TF Buddy n'a pas.
 
 | Colonne | Sens |
 |---|---|
-| `ref` (unique) | identifiant stable, renvoyé par les points des types |
-| `source` | `tfb` (une tâche TF Buddy) ou `cockpit` |
-| `tfb_task_id` | numéro de la tâche TF Buddy si `source = tfb` |
-| `libelle`, `libelle_nl`, `aide`, `aide_nl` | pour `cockpit` seulement ; pour `tfb`, lus de la tâche |
-| `photo` | `aucune` / `facultative` / `obligatoire` |
+| `tfb_task_id` (unique) | la tâche |
+| `photo` | `facultative` ou `obligatoire` (`requires_photo` de la tâche) ou `aucune` |
 | `reponse` | `aucune` ou un type de `VI_TYPES_REPONSE` (etat, ouinon, note, pct, nombre, choix, multi, texte) |
 | `choix`, `min`, `max`, `unite` | selon le type de réponse, comme `viPointNormalise` |
 | `score`, `poids` | comme aujourd'hui ; pas de score sans réponse |
-| `actif`, `cree_le`, `modifie_le`, `par` | |
+| `modifie_le`, `par` | |
 
 Règles :
-- **Contrôle `tfb`** : le nom, la description, l'image de référence et `requires_photo` viennent de la tâche, relus depuis
-  TF Buddy (`GET /tasks` par `PanelApi`, compte consultant du cockpit, gardés en cache un jour). Le néerlandais vient des
-  traductions de TF Buddy (`GET /tasks/name-aliases` et `/tasks/description-aliases`, `lang_code` nl) ; sans traduction,
-  le nom de base. Le cockpit ne garde que ce
-  que TF Buddy n'a pas : réponse, choix, score, poids. Si la tâche demande une photo, le contrôle ne peut pas descendre
-  sous « obligatoire ». Si la tâche disparaît ou est désactivée chez TF Buddy, le contrôle s'affiche « tâche introuvable »
-  et ne peut plus être ajouté à un type ; ceux déjà gelés dans une visite restent tels quels.
-- **« Sans réponse »** : le point attend seulement la photo (ou seulement d'être vu, s'il n'a pas de photo). Il ne compte
-  pas dans le score.
-- `viPointNormalise` résout un point `{controle: ref}` en point complet ; le reste du code (tablette, score, rapport) ne
-  voit pas la différence.
+- Nom, description, image de référence, photo obligatoire et néerlandais se lisent dans TF Buddy (`GET /tasks`,
+  `/tasks/name-aliases`, `/tasks/description-aliases`, par `PanelApi`, gardés en cache un jour, relus à l'enregistrement
+  d'un type). Si la tâche demande une photo, le cockpit ne descend pas sous « obligatoire ».
+- **« Sans réponse »** : le point attend seulement la photo (ou d'être vu, s'il n'a pas de photo). Il ne compte pas dans
+  le score.
+- Une tâche disparue ou désactivée chez TF Buddy s'affiche « tâche introuvable » dans le type ; les visites déjà créées
+  gardent leur copie gelée.
+- Si TF Buddy refuse une écriture, rien n'est enregistré côté cockpit et l'écran dit ce qui a été refusé ; une écriture
+  à moitié faite (tâche créée, ajout à la checklist refusé) est relue et reprise au prochain enregistrement, jamais
+  doublée (une tâche se retrouve par son numéro gardé dans `con_controle`).
+- `viPointNormalise` reçoit un point déjà résolu (tâche + réglages du cockpit) ; la tablette, le score et le rapport ne
+  voient pas la différence.
+
+**À vérifier avant toute écriture en production**, sur l'environnement de test de TF Buddy (`test.tfbuddy.com`) : qu'une
+checklist sans niveau de poste et des tâches sans fréquence n'apparaissent dans aucune liste des employés ni du magasin.
+Si on n'a pas de compte de test, le demander à Sam avant le lot 2.
+
+**Le passage des 8 types existants** : un script (`consultant/bin/visites_types_tfb.php`, lancé par une action GitHub en
+essai puis en écriture, comme `checklist_periode_fetes`) crée les checklists et les tâches propres aux visites à partir
+des points d'aujourd'hui (`viChecklistDefaut`, `vcTypesDefaut`, réglages `visitesChecklist` et `visitesTypes`), puis
+remplit `con_controle` avec leurs réglages (photo, réponse, score). L'essai liste ce qui serait créé ; Sam le valide.
 
 ### 5.3 Enregistrement, transcription, brouillon
 
 **Accord** : avant tout enregistrement, l'écran demande l'accord du franchisé (case et nom de qui accepte, horodatés dans
 `con_visite.enreg_accord_le`, `enreg_accord_par`). En visio, l'ordre du jour annonce l'enregistrement et la case se coche
 au début de l'appel. Sans accord, pas d'enregistrement, et le rapport se fait comme aujourd'hui. Le texte de l'accord dit
-que les membres de l'équipe présents sont enregistrés aussi.
+que les membres de l'équipe présents sont enregistrés aussi, et que le son est transcrit par ElevenLabs, qui le garde selon
+ses conditions habituelles (offre standard, choix de Sam du 09/12/2026 : pas de mode « zéro rétention », réservé à
+l'offre Enterprise).
 
 **Sur place** : la tablette enregistre le micro (`MediaRecorder`, audio Opus), par tranches d'une minute gardées dans
 IndexedDB, puis envoyées dès qu'il y a du réseau (`POST /visites/{id}/audio`, une tranche numérotée, idempotente). Une
@@ -205,14 +240,17 @@ la main », et l'échec est journalisé.
 
 Un onglet « Types de visite » à côté de « Créer une visite », « Points décidés » et « Non signées ». À gauche, la liste
 des types dans un petit tableau (nom, mode, durée, contrôles, actif). À droite, le type choisi : ses réglages en haut,
-puis ses modules et contrôles dans l'ordre, avec, sur chaque ligne, la photo, la réponse et la source (TF Buddy ou
-cockpit), écrites en texte. On les glisse pour les réordonner. « Ajouter un contrôle » cherche dans la bibliothèque et
-dans les tâches TF Buddy pas encore reliées. Un second onglet, « Contrôles », liste la bibliothèque. Siège seulement.
+puis ses modules et contrôles dans l'ordre, avec, sur chaque ligne, la tâche (« aussi au magasin » ou « visite
+seulement »), la photo, la réponse et le score, écrits en texte. On les glisse pour les réordonner. « Ajouter un
+contrôle » cherche dans les tâches TF Buddy, ou crée une tâche de visite. « Enregistrer le type » écrit la checklist dans
+TF Buddy puis la relit. Un second onglet, « Contrôles », liste toutes les tâches utilisées en visite et leurs réglages.
+Siège seulement.
 La maquette avant / après est dans `consultant/docs/maquettes/types-visite/` ; elle est validée avant tout code.
 
 ## 6. Contraintes
 
-- Toute donnée de TF Buddy se lit par son API, jamais en SQL. Ici, lecture seule de `/tasks`.
+- Toute donnée de TF Buddy se lit et s'écrit par son API, jamais en SQL. Écritures permises : les checklists « Visite · … »,
+  leurs tâches propres aux visites, leurs traductions, et l'ajout de tâches existantes à ces checklists.
 - Les clés restent dans `erp_cles` (`elevenlabs_api_key`, `anthropic_api_key`). Aucune variable d'environnement nouvelle.
 - Les tables : `con_controle`, `con_visite_transcription`, plus des colonnes de `con_visite`. Elles sont créées par les
   `ensure…()` du module, comme `con_visite`, et ajoutées au registre `consultant/src/con_tables.php`.
@@ -224,9 +262,11 @@ La maquette avant / après est dans `consultant/docs/maquettes/types-visite/` ; 
 
 ## 7. Découpage en lots
 
-1. **Types de visite** : l'écran, le mode, le lien de visio, le gel de la checklist à la planification.
-2. **Contrôles** : `con_controle`, la lecture des tâches TF Buddy, la résolution des points, l'onglet « Contrôles », les
-   photos à envoyer avant une visio.
+1. **Types de visite** : l'écran (réglages du type), le mode, le lien de visio, le gel de la checklist à la
+   planification ; les contrôles restent ceux d'aujourd'hui.
+2. **Formulaires dans TF Buddy** : la vérification sur l'environnement de test, `con_controle`, l'écriture et la lecture
+   des checklists et des tâches, l'édition des contrôles dans l'écran, l'onglet « Contrôles », le script de passage des 8
+   types, les photos à envoyer avant une visio.
 3. **Rapport automatique** : l'accord, l'enregistrement (tablette puis bureau), le dépôt d'un fichier, la transcription,
    le brouillon, l'étape 5 côte à côte, la garde-fou de l'envoi.
 
