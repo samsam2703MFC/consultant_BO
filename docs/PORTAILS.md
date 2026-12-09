@@ -32,8 +32,16 @@ Quatre domaines, un dossier et un préfixe de tables chacun, dans le dépôt `co
   au Master (`?m=&jeton=`, HMAC du secret `mastersJeton` et du sel du Master, renouvelable), sans mot de passe, comme
   `audit/` : il n'y voit que son cheptel. Le siège la règle dans le cockpit (Franchisés Master › Zones & cheptels,
   Rémunération).
+- **Le signage est dans ce dépôt** (09/12/2026, demande de Sam : « transfère repo signage dans le repo consultant_BO
+  sous le dossier signage ») : la régie d'affichage quitte le dépôt `marketing` (où elle était entrée le 20/11/2026)
+  pour le dossier `signage/` d'ici, avec son historique. Rien ne change pour elle : Node.js, base SQLite, tables
+  `mar_sig_`, service `signage`, `/var/www/signage`, adresses `/signage` et `/film`. Sa livraison est
+  `.github/workflows/deploy-signage.yml` d'ici, sur la branche de déploiement ; celle du dépôt `marketing` est retirée
+  dans le même mouvement, pour qu'un ancien code ne soit jamais relivré. Le module Marketing l'affiche toujours dans
+  un cadre (« Marketing en magasin », `VITE_SIGNAGE_BASE`), et la régie lui demande toujours qui est connecté
+  (`server/marketing-sso.js`) : les deux se parlent par HTTP, pas par le dépôt.
 - **L'application Marketing reste dans son dépôt** (décision du 21/11/2026) : le module Marketing autonome — campagnes,
-  catalogues imprimés, Social, signage, ses migrations `0xx` (dont la 045 des tables reprises du cockpit) et son API
+  catalogues imprimés, Social, ses migrations `0xx` (dont la 045 des tables reprises du cockpit) et son API
   (`mar_api_url` d'`erp_cles`) — vit dans le dépôt `marketing` (samsam2703MFC/marketing), qui ne sera pas versé ici :
   l'étape « 0b » du plan du 06/11 est abandonnée pour lui. Le dossier `marketing/` d'ici est le marketing du cockpit
   (newsletter, avis, Brand Guard, MétaDonnée, fidélité, promotions, visibilité Google) ; il parle au module par son API
@@ -149,7 +157,8 @@ Chaque étape est mise en ligne séparément, après accord.
    tables `mar_` du cockpit reprises par Marketing (un seul propriétaire) ; design system sur Social ;
    signage versé (`mar_sig_`, SQLite → MySQL). **Fait le 20/11/2026** pour le code et les noms : dépôt `marketing`,
    dossier `signage/`, tables `sig_` → `mar_sig_` (base SQLite de la régie et sa copie MariaDB) ; la régie reste en
-   SQLite (le passage à MySQL est un autre chantier).
+   SQLite (le passage à MySQL est un autre chantier). **Depuis le 09/12/2026** ce dossier `signage/` est dans
+   `consultant_BO` (mêmes tables, même service, mêmes adresses).
 3. **Formations** : module extrait du cockpit, `crm_mo_` / `crm_fmt_` repris du CRM.
 4. **Pilotage** : `ceo_` / `con_` / `pla_` / `mot_` / `mac_` → `pil_` (vues de bascule), PWA consultant
    versée.
@@ -165,7 +174,7 @@ Chaque étape est mise en ligne séparément, après accord.
 | 2a. Social versé dans `marketing/social/` | fait — déploiement `.github/workflows/social.yml`, adresses inchangées |
 | 2b. Design system sur Social | fait — `social/public/_ds/marketing.css` + styles en ligne |
 | 2c. Tables `mar_` du cockpit | **définitions** reprises par la migration `045_tables_reprises_du_cockpit.sql` (23 tables, sans clé étrangère vers `ceo_shop`). **Reste** : le code du cockpit qui les lit et les écrit (voir l'écart ci-dessous) |
-| 2d. Signage | à faire |
+| 2d. Signage | fait — dans `marketing/signage/` le 20/11/2026 (tables `mar_sig_`), puis dans `signage/` de ce dépôt le 09/12/2026 ; déploiement `.github/workflows/deploy-signage.yml`, adresses inchangées |
 | 0. Dépôt unique : le cockpit dans `pilotage-reseau/` | en cours |
 | 0b. `marketing/`, `recrutement-developpement/`, `formations/` versés dans le dépôt | remplacée : `formation/` fait le 19/11/2026 ; le Recrutement n'est plus un domaine (19/11) ; le dépôt `marketing` reste séparé (21/11/2026) |
 | 0c. Table commune des clés : `erp_cles` (remplace `master_variable_keys`) | fait le 7 nov. 2026 — Recrutement, Marketing (Social compris) et Pilotage y lisent et écrivent leurs clés ; plus aucune lecture croisée de tables (Scouting du Recrutement dans `crm_scouting_*`, réglages dans `crm_settings`, boutiques par l'API du Cockpit) |
@@ -188,6 +197,11 @@ cockpit ne crée plus ces tables : c'est la migration 045 du Marketing qui les d
 - Copier dans les secrets de `consultant_BO` ceux des dépôts versés (noms donnés à chaque étape, jamais les
   valeurs), puis archiver `social`, `signage`, `atelier-espace-candidat`, `scouting`, `pwa_consultant` une fois
   versés. Le dépôt `marketing` n'est pas archivé : il reste le dépôt de l'application Marketing (21/11/2026).
+- Signage (09/12/2026) : sa livraison marche avec le seul `DEPLOY_SSH_PASSWORD` du cockpit, et un secret absent garde
+  la valeur du serveur (`/etc/signage/signage.env`). À recopier du dépôt `marketing` vers celui-ci pour que les tests
+  live d'après livraison soient complets : `SIG_ADMIN_PASSWORD` ; et, pour pouvoir changer ces valeurs depuis GitHub :
+  `SIG_AGENCY_PASSWORD`, `TFBUDDY_PHONE`, `TFBUDDY_PASSWORD`, `ANTHROPIC_API_KEY`, `OVH_S3_ENDPOINT`, `OVH_S3_BUCKET`,
+  `OVH_S3_ACCESS_KEY`, `OVH_S3_SECRET_KEY`, `OVH_S3_REGION`.
 
 ## Registre des tables
 

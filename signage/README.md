@@ -1,7 +1,8 @@
 # Régie d'affichage — L'Atelier By (module signage du Marketing)
 
-> Depuis le 20/11/2026 ce code vit dans le dépôt **marketing**, dossier `signage/` (il avait son dépôt
-> `signage`) ; il est livré par `.github/workflows/deploy-signage.yml` du dépôt marketing. Tables : `mar_sig_`
+> Depuis le 09/12/2026 ce code vit dans le dépôt **consultant_BO**, dossier `signage/` (il a eu son dépôt
+> `signage`, puis le dossier `signage/` du dépôt `marketing` du 20/11 au 09/12/2026) ; il est livré par
+> `.github/workflows/deploy-signage.yml` de ce dépôt, depuis la branche de déploiement. Tables : `mar_sig_`
 > (`sig_` avant ; `server/prefixe.js`, `deploy/prefixe.mjs`).
 
 Back office de pilotage du signage (implémentation de la maquette **Back Office.dc.html**),
