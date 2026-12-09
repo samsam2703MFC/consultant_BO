@@ -365,3 +365,10 @@ td.cellule-on { background: rgba(141,29,44,.10); font-weight: 600; }
 .savoir-tab th small { display: block; font-weight: 400; color: var(--gris, #6b6b6b); }
 .savoir-tab tr.debut td { border-top: 2px solid var(--trait, #ddd); }
 .savoir-tab td { vertical-align: top; }
+
+/* Le mode cadre du cockpit (09/12/2026, `?cadre=cockpit`, classe `cadre` sur <html> — à ne pas confondre avec le <div
+   class="cadre"> de la page) : ni en-tête ni rail, les onglets du cockpit les remplacent ; la bande des postes en haut,
+   dans le flux (le cockpit donne au cadre la hauteur de la page, rien ne défile dedans). */
+html.cadre .barre, html.cadre .menu.rail { display: none; }
+html.cadre .bande-postes { position: static; left: auto; right: auto; top: auto; }
+html.cadre .corps, html.cadre .bande-postes ~ .corps { margin: 0; padding: 14px 4px 24px; }

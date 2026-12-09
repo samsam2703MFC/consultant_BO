@@ -9,6 +9,19 @@
   const euros = v => (v === null || v === undefined || v === '') ? '—' : new Intl.NumberFormat('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+v) + ' €';
   const quand = d => d ? new Date(String(d).replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'jamais';
   const PACKS = [['D01-tres-tot', 'Très tôt'], ['D02-tot', 'Tôt'], ['D03-midi', 'Midi'], ['D04-apres-midi', 'Après-midi'], ['D05-soir', 'Soir'], ['D06-nuit', 'Nuit']];
+  // Le mode cadre (09/12/2026) : le back office dans le cockpit (Assistant IA › Paramètres), `?cadre=cockpit`. Ni en-tête
+  // ni rail (les onglets du cockpit les remplacent) ; le cockpit apprend la section ouverte et la hauteur de la page, et
+  // peut demander une section. Les messages ne vont et ne viennent que de notre propre origine (même serveur).
+  const CADRE = new URLSearchParams(location.search).get('cadre') === 'cockpit';
+  if (CADRE) document.documentElement.classList.add('cadre');
+  const auParent = m => { if (CADRE && window.parent !== window) window.parent.postMessage(m, location.origin); };
+  if (CADRE) {
+    new ResizeObserver(() => auParent({ troop: 'hauteur', h: document.documentElement.scrollHeight })).observe(document.body);
+    window.addEventListener('message', ev => {
+      if (ev.origin !== location.origin || !ev.data || ev.data.troop !== 'aller' || typeof ev.data.section !== 'string') return;
+      location.hash = ev.data.section;
+    });
+  }
   let S = null, [section, onglet = 'resume'] = decodeURIComponent((location.hash || '#acces').slice(1)).split('/');
 
   function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
@@ -1001,6 +1014,7 @@
     const html = posteId() ? pagePoste(posteId()) : (SECTIONS[section] || SECTIONS.acces)();
     document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
     $('#corps').innerHTML = html;
+    auParent({ troop: 'section', section: section + (posteId() ? '/' + onglet : '') });   // à chaque page : aller() change d'adresse sans hashchange
     $('#qui').innerHTML = S.moi ? `${esc(S.moi.nom)} · ${esc(S.moi.profil_nom)}${S.moi.session ? ' <button class="btn petit" id="sortir">Se déconnecter</button>' : ''}` : '';
     const s = $('#sortir'); if (s) s.onclick = async () => { await fetch('../api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: '{"op":"deconnexion"}' }); location.reload(); };
     brancher();
