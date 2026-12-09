@@ -10,8 +10,8 @@
 .db-rail-bas .sidebar__item{flex:1;width:auto;min-width:0}
 .db-roue{flex:0 0 40px;width:40px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--table-head);color:var(--muted-2);cursor:pointer}
 .db-roue svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.db-roue:hover{color:var(--ink,#1c1a17)}
-.db-roue.on{background:rgba(141,29,44,.08);border-color:rgba(141,29,44,.25);color:var(--accent)}
+.db-roue:hover{color:var(--ink)}
+.db-roue.on{background:var(--accent-soft-2);border-color:rgba(141,29,44,.25);color:var(--accent)}
 .db-roue:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* La fenêtre */
@@ -31,7 +31,7 @@
 .par-g{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:12px 8px 5px}
 .par-it{display:flex;align-items:center;gap:11px;padding:8px;border-radius:10px}
 .par-it.cl{cursor:pointer}
-.par-it.cl:hover,.par-it.cl:focus-visible{background:rgba(141,29,44,.08);outline:0}
+.par-it.cl:hover,.par-it.cl:focus-visible{background:var(--accent-soft-2);outline:0}
 .par-it .t{flex:1;min-width:0}
 .par-it .t b{display:block;font-weight:400;font-size:13px;color:var(--ink)}
 .par-it .t small{display:block;font-size:11.5px;color:var(--muted);margin-top:1px;line-height:1.35}
@@ -40,7 +40,7 @@
 .par-ic svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .par-et{flex:0 0 auto;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:4px;font-size:11px;white-space:nowrap;background:var(--chip);color:var(--muted-2)}
 .par-et.a{background:var(--prize-soft);color:var(--prize-ink)}
-.par-et.ok{background:rgba(63,122,82,.12);color:var(--green)}
+.par-et.ok{background:var(--green-soft);color:var(--green)}
 .par-et.off{background:var(--chip);color:var(--muted-2)}
 .par-chev{flex:0 0 auto;color:var(--muted);font-size:15px;line-height:1}
 .par-vide,.par-attente{padding:14px 10px;font-size:12px;color:var(--muted)}
@@ -66,7 +66,7 @@
 .par-seg button.on{background:var(--accent);color:#fff}
 .par-seg button:disabled{cursor:default;opacity:.55}
 .par-flash{margin-top:10px;padding:8px 10px;border-radius:8px;font-size:12px}
-.par-flash.ok{background:rgba(63,122,82,.12);color:var(--green)}.par-flash.ko{background:rgba(179,38,30,.07);color:var(--danger)}
+.par-flash.ok{background:var(--green-soft);color:var(--green)}.par-flash.ko{background:rgba(179,38,30,.07);color:var(--danger)}
 .par-bts{display:flex;gap:8px;margin-top:12px}
 /* Les SMS des formulaires bureaux (28/11/2026) : le numéro saisi sur sa ligne, la note du jour. */
 .par-num{flex:0 0 auto;width:170px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:#fff;font:inherit;font-size:12.5px;color:var(--ink)}
@@ -74,4 +74,4 @@
 .par-note{margin:8px 0 0;font-size:12px;line-height:1.45;color:var(--muted)}
 .par-bt{flex:1;height:36px;border-radius:8px;border:1px solid var(--line);background:#fff;font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer}
 .par-bt.prim{background:var(--accent);border-color:var(--accent);color:#fff}
-.par-bt.prim:hover{background:#6f1622;border-color:#6f1622}
+.par-bt.prim:hover{background:var(--accent-hover);border-color:var(--accent-hover)}

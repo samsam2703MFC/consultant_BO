@@ -6,6 +6,10 @@ declare(strict_types=1);
 // 'permises' : les valeurs gardées exprès (#RRGGBB, ou rgba(r, g, b, a)) => leur raison.
 return [
     'lot' => 'A',
-    'faite' => false,
+    'faite' => true,
     'permises' => [],
+    'retirees' => [
+        // Lot A, 09/12/2026 (24b-autres-feuilles/lotA.md) : la preuve par git grep y est.
+        'eqp-alerte' => 'l’encadré or de « Responsabilités » (filet --prize à 32 %) : aucun JS, PHP ni HTML du dépôt ne l’écrit, ni en entier ni par une variable',
+    ],
 ];
