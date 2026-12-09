@@ -105,7 +105,7 @@ export function valsSvTableau(app, common){
   d.cartes.preparer.forEach(c => attente.push({ id: c.id, court: c.court, quoi: c.prepRetard ? 'dossier en retard' : 'dossier à finir', echeance: 'visite ' + fmtDJ(c.le) + ' ' + c.h, urgent: !!c.prepRetard, pt: c.prepRetard ? 'ko' : '', pas: 'dossier' }));
   d.cartes.tablette.filter(c => c.nonFaite || c.statut === 'en_cours').forEach(c => attente.push({ id: c.id, court: c.court, quoi: c.statut === 'en_cours' ? 'en visite' : 'pas encore faite', echeance: fmtDJ(c.le), urgent: !!c.nonFaite, pt: c.nonFaite ? 'ko' : 'ok', pas: 'tablette' }));
   const vus = {}; const tabs = attente.filter(a => { const k = String(a.id); if (vus[k]) { return false; } vus[k] = true; return true; });
-  const sel = S.svSel && (S.svSel.kind === 'nouvelle' || S.svSel.kind === 'points' || S.svSel.kind === 'nonSignees' || tabs.some(t => String(t.id) === String(S.svSel.id)) || S.svSel.garde) ? S.svSel : { kind: 'nouvelle' };
+  const sel = S.svSel && (S.svSel.kind === 'nouvelle' || S.svSel.kind === 'points' || S.svSel.kind === 'nonSignees' || S.svSel.kind === 'types' || tabs.some(t => String(t.id) === String(S.svSel.id)) || S.svSel.garde) ? S.svSel : { kind: 'nouvelle' };
   const N = S.svNouv || {};
   // Une visite ouverte reste ouverte, même quand elle change d'étape et quitte la liste de ce qui attend.
   const ouvrir = (s, pas) => app.setState({ svSel: s.kind === 'visite' ? Object.assign({ garde: true }, s) : s, svPas: pas || null, svPrepF: null, svRapF: null, svVisF: null, svRep: null });
@@ -133,12 +133,86 @@ export function valsSvTableau(app, common){
   // L'onglet des visites non signées (19/11/2026) : de quoi effacer une visite sans la chercher.
   const ns = d.nonSignees || [];
   sv.ongletNonSignees = { n: ns.length, passees: ns.filter(v => v.groupe === 'passee').length, on: sel.kind === 'nonSignees', ouvrir: () => ouvrir({ kind: 'nonSignees' }) };
-  sv.relire = () => { charge(app, 'svT', path, true); if (S.svPrep && S.svPrep.path) { charge(app, 'svPrep', S.svPrep.path, true); } if (S.svRap && S.svRap.path) { charge(app, 'svRap', S.svRap.path, true); } };
+  // L'onglet des types de visite (09/12/2026) : le mode, la durée, l'annonce, le rapport automatique et le profil de chaque type.
+  sv.ongletTypes = { on: sel.kind === 'types', ouvrir: () => ouvrir({ kind: 'types' }) };
+  sv.relire = () => { charge(app, 'svT', path, true); if (sel.kind === 'types') { charge(app, 'svCadre', CADRE, true); } if (S.svPrep && S.svPrep.path) { charge(app, 'svPrep', S.svPrep.path, true); } if (S.svRap && S.svRap.path) { charge(app, 'svRap', S.svRap.path, true); } };
   sv.lu = d.lu ? 'relu à ' + d.lu.slice(11, 16) : '';
   if (sel.kind === 'points') { pointsDecidesVals(app, sv, d, vid => ouvrir({ kind: 'visite', id: vid }, 'corrections')); }
   else if (sel.kind === 'nonSignees') { nonSigneesVals(app, sv, d, vid => ouvrir({ kind: 'visite', id: vid })); }
+  else if (sel.kind === 'types') { typesVals(app, sv); }
   else if (sel.kind === 'nouvelle') { nouvelleVals(app, sv, d, { shopDe, types, consNom }); }
   else { visiteVals(app, sv, d, sel.id, { shopDe, types, consNom, corrPar }); }
+}
+
+/* L'onglet « Types de visite » (09/12/2026, maquette docs/maquettes/types-visite, écran 1) : à gauche les types, à droite les réglages du type
+ * choisi — nom, mode, durée, annonce, rapport automatique, profil, actif — puis ses contrôles, en lecture (ils se modifieront au lot suivant).
+ * GET /visites/cadre ; PUT /visites/cadre { types } avec TOUS les types, sans `checklist` ni `taches` (le serveur garde les siennes ;
+ * un type nouveau avec `copieDe` prend celles de sa source). Une copie éditable vit dans `svTypesF` ; un refus (422) s'affiche tel quel
+ * et garde les modifications. */
+const CADRE = '/visites/cadre';
+const REPONSE_LIB = { etat: 'OK / écart / N/A', ouinon: 'oui / non', note: 'note 1-5', pct: 'pourcentage', texte: 'texte' };
+const reponseLib = p => {
+  const t = p.type || (p.pct ? 'pct' : 'etat');
+  if (t === 'nombre') { const m = p.min != null && p.max != null ? nf(p.min, 0) + ' à ' + nf(p.max, 0) : p.min != null ? 'min ' + nf(p.min, 0) : p.max != null ? 'max ' + nf(p.max, 0) : ''; return ['nombre', p.unite || '', m].filter(Boolean).join(' · '); }
+  if (t === 'choix' || t === 'multi') { return (t === 'multi' ? 'plusieurs choix' : 'choix') + ' · ' + pl((p.choix || []).length, 'réponse'); }
+  return REPONSE_LIB[t] || t;
+};
+const MODE_LIB = { sur_place: 'sur place', visio: 'visio', au_choix: 'au choix' };
+const typeBrut = t => ({ code: t.code, nom: t.nom, duree: t.duree, profil: t.profil || '', actif: t.actif !== false, dynamique: t.dynamique || null, annoncee: t.annoncee !== false, mode: t.mode || 'sur_place', rapportAuto: !!t.rapportAuto });
+function typesVals(app, sv){
+  const S = app.state;
+  charge(app, 'svCadre', CADRE, false);
+  const d = lu(app, 'svCadre', CADRE);
+  sv.titre = 'Types de visite';
+  sv.chapo = 'Chaque type porte son mode, sa durée et ses contrôles. Le changer ne touche que les visites créées ensuite.';
+  if (!d) { sv.types = { chargement: 'Lecture des types de visite…' }; return; }
+  if (d.error || !d.types) { sv.types = { indispo: 'Les types de visite ne se lisent pas : ' + (d.error || 'réponse vide') }; return; }
+  const F = S.svTypesF || { choisi: d.types.length ? d.types[0].code : '', types: d.types.map(typeBrut) };
+  const maj = patch => app.setState({ svTypesF: Object.assign({}, F, patch) });
+  const majType = (code, patch) => maj({ types: F.types.map(t => t.code === code ? Object.assign({}, t, patch) : t) });
+  const stocke = code => d.types.find(t => t.code === code) || null;
+  // Les contrôles d'un type : les siens, ou ceux de sa source quand c'est une copie encore non enregistrée.
+  const sourceDe = t => stocke(t.code) || (t.copieDe ? stocke(t.copieDe) : null);
+  const nbDe = t => { const s0 = sourceDe(t); return s0 ? s0.points : 0; };
+  const cur = F.types.find(t => t.code === F.choisi) || F.types[0] || null;
+  const busy = !!S.svTypesBusy;
+  const nouveauCode = () => { let c = 't' + Date.now().toString(36); while (F.types.some(t => t.code === c)) { c += 'x'; } return c.slice(0, 20); };
+  const liste = F.types.map(t => ({ code: t.code, nom: t.nom, mode: MODE_LIB[t.mode] || t.mode, duree: t.duree,
+    controles: t.dynamique === 'plans' ? 'plans ouverts' : t.dynamique === 'ko' ? 'non-conformes' : String(nbDe(t)), dynamique: !!t.dynamique,
+    actif: t.actif, on: !!cur && t.code === cur.code, choisir: () => maj({ choisi: t.code }) }));
+  const src = cur ? sourceDe(cur) : null;
+  const controles = [];
+  (src && Array.isArray(src.checklist) ? src.checklist : []).forEach(m => (m.points || []).forEach(p => controles.push({ module: m.nom || m.id, libelle: p.libelle, photo: !!p.photo, reponse: reponseLib(p) })));
+  const profils = [{ v: '', nom: 'Tous les profils', on: !cur || !cur.profil }].concat((d.profils || []).map(p => ({ v: p.code, nom: p.nom, on: !!cur && cur.profil === p.code })));
+  const enregistrer = () => {
+    if (busy) { return; }
+    app.setState({ svTypesBusy: true, svTypesErr: null });
+    // Tous les types, sans `checklist` ni `taches` ; `copieDe` seulement pour un type nouveau.
+    const corps = F.types.map(t => { const o = Object.assign({}, t); if (stocke(t.code)) { delete o.copieDe; } return o; });
+    app.api('PUT', CADRE, { types: corps }).then(r => {
+      if (!r || r.error) { app.setState({ svTypesBusy: false, svTypesErr: (r && r.error) || 'Le type ne s’enregistre pas : le serveur ne répond pas.' }); return; }
+      app.setState({ svTypesBusy: false, svTypesErr: null, svTypesF: null });
+      message(app, 'Type enregistré');
+      charge(app, 'svCadre', CADRE, true); relireTableau(app);
+    });
+  };
+  sv.types = {
+    liste, busy, erreur: S.svTypesErr || null, profils, setProfil: e => cur && majType(cur.code, { profil: e.target.value }),
+    edite: cur ? { code: cur.code, nom: cur.nom, mode: cur.mode, duree: cur.duree, annoncee: cur.annoncee, rapportAuto: cur.rapportAuto, actif: cur.actif, dynamique: cur.dynamique,
+      nouveau: !stocke(cur.code),
+      setNom: e => majType(cur.code, { nom: e.target.value }),
+      setMode: m => () => majType(cur.code, m === 'visio' ? { mode: m, annoncee: true } : { mode: m }),
+      setDuree: e => majType(cur.code, { duree: e.target.value === '' ? '' : Number(e.target.value) }),
+      annoncer: () => majType(cur.code, { annoncee: true }), inopiner: () => majType(cur.code, { annoncee: false }), inopineeOff: cur.mode === 'visio' ? 'Une visio est toujours annoncée' : '',
+      auto: () => majType(cur.code, { rapportAuto: true }), manuel: () => majType(cur.code, { rapportAuto: false }) } : null,
+    controles, dynamique: !cur || !cur.dynamique ? '' : cur.dynamique === 'plans' ? 'Ce type n’a pas de liste fixe : il contrôle les plans ouverts du magasin.' : 'Ce type n’a pas de liste fixe : il reprend les non-conformes de la dernière visite.',
+    nouveau: () => { const c = nouveauCode(); maj({ choisi: c, types: F.types.concat([{ code: c, nom: 'Nouveau type', duree: 90, profil: '', actif: true, dynamique: null, annoncee: true, mode: 'sur_place', rapportAuto: false }]) }); },
+    dupliquer: () => { if (!cur) { return; } const c = nouveauCode(); const s0 = sourceDe(cur);
+      maj({ choisi: c, types: F.types.concat([Object.assign({}, cur, { code: c, nom: cur.nom + ' (copie)', copieDe: s0 ? s0.code : undefined })]) }); },
+    dupliqueNom: cur ? cur.nom : '',
+    desactiver: () => cur && majType(cur.code, { actif: !cur.actif }),
+    enregistrer
+  };
 }
 
 /* Les points décidés (26/10/2026, demande de Sam) : tout point envoyé au franchisé avec le rapport et pas encore
