@@ -1035,6 +1035,8 @@ function route(string $method, string $path): mixed
             // la recherche lit le cache des tâches TF Buddy, sans réseau.
             $path === '/visites/controles'             => ep_visites_controles(),
             $path === '/visites/taches-tfb'            => ep_visites_taches_tfb(),
+            $path === '/visites/checklists-tfb'        => ep_visites_checklists_tfb(),
+            preg_match('#^/visites/checklists-tfb/(\d{1,10})/taches$#', $path, $m) === 1 => ep_visites_checklist_tfb_taches((int) $m[1]),
             $path === '/visites/remise-a-zero'         => ep_visites_remise(),
             $path === '/consultants/gestion'           => ep_consultants_gestion(),
             $path === '/franchises'                    => ep_franchises(),

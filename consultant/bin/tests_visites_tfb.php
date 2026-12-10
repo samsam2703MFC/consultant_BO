@@ -917,6 +917,75 @@ $x = ep_visites_taches_tfb();
 verifie('taches-tfb : au plus 20', count($x['taches'] ?? []) === 20 && PanelApi::$lus === [], (string) count($x['taches'] ?? []));
 $_GET = [];
 
+echo "checklists TF Buddy en lecture\n";
+formRemettre();
+$lcl = '/operational-framework/checklists?include=tasks';
+PanelApi::$reponses[$lcl] = [
+    ['id' => 31, 'name' => '1.2.03 · Période de Fêtes', 'execution_time' => '08:00:00', 'tasks' => [['id' => 7001], ['id' => 7002], ['id' => 7003]]],
+    ['id' => 212, 'name' => 'Visite · Régulière', 'tasks' => [['id' => 7001]]],
+    ['id' => 40, 'name' => '1.1.02 · Ouverture'],
+];
+PanelApi::$reponses['/operational-framework/checklists'] = PanelApi::$reponses[$lcl];
+cacheRelu();
+$_GET = ['q' => 'fetes'];
+$x = ep_visites_checklists_tfb();
+verifie('checklists-tfb : cherche sans accents ni casse, exclut « Visite · », trie par nom', count($x['checklists'] ?? []) === 1
+    && $x['checklists'][0]['checklist'] === 31 && $x['checklists'][0]['nom'] === '1.2.03 · Période de Fêtes' && $x['checklists'][0]['taches'] === 3
+    && $x['checklists'][0]['quand'] === '08:00:00' && $x['q'] === 'fetes', json_encode($x, JSON_UNESCAPED_UNICODE));
+$_GET = [];
+$x = ep_visites_checklists_tfb();
+verifie('checklists-tfb : sans q, par nom, « quand » vide et 0 tâche quand la liste n’en dit rien', array_column($x['checklists'] ?? [], 'checklist') === [40, 31]
+    && $x['checklists'][0]['quand'] === '' && $x['checklists'][0]['taches'] === 0, json_encode($x, JSON_UNESCAPED_UNICODE));
+PanelApi::$refuse = ['GET /operational-framework/checklists.*' => 401];
+$x = ep_visites_checklists_tfb();
+verifie('checklists-tfb : refus de TF Buddy → 424 et le message', ($x['statut'] ?? 0) === 424 && ($x['error'] ?? '') === 'TF Buddy ne rend pas ses checklists.', json_encode($x, JSON_UNESCAPED_UNICODE));
+PanelApi::$refuse = [];
+
+// Les tâches d'une checklist : l'ordre de TF Buddy, la photo proposée.
+formRemettre();
+PanelApi::$reponses['/tasks'] = [
+    ['id' => 7001, 'name' => 'Vitrine propre', 'is_active' => 1, 'requires_photo' => 1, 'frequency' => 'DAILY'],
+    ['id' => 7002, 'name' => 'Sol propre', 'is_active' => 1, 'requires_photo' => 0],
+    ['id' => 7003, 'name' => 'Plan de travail', 'is_active' => 1, 'requires_photo' => 0],
+];
+controle(7003, ['visite_seule' => 1, 'photo' => 'facultative', 'reponse' => 'ouinon']);
+PanelApi::$reponses['/operational-framework/checklists'] = [['id' => 31, 'name' => '1.2.03 · Période de Fêtes']];
+PanelApi::$reponses['/operational-framework/checklists/31/tasks'] = [['task_id' => 7003], ['task_id' => 7001], ['task_id' => 7002]];
+viSettingSet('visitesTypes', [['code' => 'regular', 'nom' => 'Régulière', 'formulaire' => [['tache' => 7002, 'module' => 'hygiene', 'nom' => 'Sol']]]]);
+cacheRelu();
+$_GET = ['type' => 'regular'];
+$x = ep_visites_checklist_tfb_taches(31);
+$t = array_column($x['taches'] ?? [], null, 'tache');
+verifie('checklists-tfb/{id}/taches : ordre de la checklist, magasin, photo proposée', array_column($x['taches'] ?? [], 'tache') === [7003, 7001, 7002]
+    && $x['nom'] === '1.2.03 · Période de Fêtes' && $x['checklist'] === 31
+    && $t[7001]['photo'] === 'obligatoire' && $t[7001]['magasin'] === true && $t[7001]['reponse'] === 'etat' && $t[7001]['frequence'] === 'DAILY'
+    && $t[7002]['photo'] === 'aucune' && $t[7003]['photo'] === 'facultative' && $t[7003]['reponse'] === 'ouinon' && $t[7003]['magasin'] === false
+    && $t[7001]['introuvable'] === false, json_encode($x, JSON_UNESCAPED_UNICODE));
+verifie('checklists-tfb/{id}/taches : dejaDans du type', $t[7002]['dejaDans'] === 'hygiene' && $t[7001]['dejaDans'] === null && $x['type'] === 'regular', json_encode($x, JSON_UNESCAPED_UNICODE));
+// Une tâche hors du cache : le cache est relu une fois, puis elle reste introuvable.
+PanelApi::$reponses['/operational-framework/checklists/31/tasks'] = [['task_id' => 7001], ['task_id' => 9998, 'name' => 'Fantôme A'], ['task_id' => 9999, 'name' => 'Fantôme B']];
+PanelApi::$lus = [];
+$x = ep_visites_checklist_tfb_taches(31);
+$gets = count(array_filter(PanelApi::$lus, static fn (array $e): bool => $e[1] === '/tasks'));
+$t = array_column($x['taches'] ?? [], null, 'tache');
+verifie('checklists-tfb/{id}/taches : tâche absente du cache relue une fois, puis introuvable', $gets === 1 && $t[9998]['introuvable'] === true && $t[9999]['introuvable'] === true
+    && $t[9998]['nom'] === 'Fantôme A' && $t[7001]['introuvable'] === false, json_encode([$gets, $x], JSON_UNESCAPED_UNICODE));
+$x = ep_visites_checklist_tfb_taches(77);
+verifie('checklists-tfb/{id}/taches : checklist inconnue → 404', ($x['statut'] ?? 0) === 404 && isset($x['error']), json_encode($x));
+PanelApi::$refuse = ['GET /operational-framework/checklists/31/tasks' => 500];
+$x = ep_visites_checklist_tfb_taches(31);
+verifie('checklists-tfb/{id}/taches : refus de TF Buddy → 424 et le message', ($x['statut'] ?? 0) === 424 && ($x['error'] ?? '') === 'TF Buddy ne rend pas les tâches de cette checklist.', json_encode($x, JSON_UNESCAPED_UNICODE));
+PanelApi::$refuse = [];
+// Porte fermée : les deux routes répondent, et rien n'est écrit.
+porteFermer();
+PanelApi::$ecrits = [];
+$_GET = [];
+$a = ep_visites_checklists_tfb();
+$b = ep_visites_checklist_tfb_taches(31);
+verifie('checklists-tfb : aucune écriture', ecrits() === [] && isset($a['checklists']) && isset($b['taches']), json_encode([$a, $b, ecrits()], JSON_UNESCAPED_UNICODE));
+porteOuvrir();
+$_GET = [];
+
 echo "créer un contrôle\n";
 formRemettre();
 cacheRelu();

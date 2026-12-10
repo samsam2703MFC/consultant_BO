@@ -979,6 +979,69 @@ function ep_visites_taches_tfb(): array
     return ['taches' => $out, 'q' => (string) ($_GET['q'] ?? ''), 'type' => $type !== null ? $code : null];
 }
 
+/**
+ * GET /visites/checklists-tfb?q= (siège ; lecture seule, ouverte porte fermée) : les checklists de TF Buddy dont le nom contient
+ * `q` (sans accents ni casse), hors celles « Visite · … » (les formulaires des types), par nom, 20 au plus. Chacune :
+ * {checklist, nom, taches (celles que la liste porte, 0 sinon), quand (l'heure `execution_time` telle que TF Buddy la rend,
+ * '' sinon : rien de calculé)}. Lecture refusée : 424.
+ */
+function ep_visites_checklists_tfb(): array
+{
+    $q = vtNorme(mb_substr((string) ($_GET['q'] ?? ''), 0, 120));
+    $liste = vtLireListe('/operational-framework/checklists?include=tasks');
+    if ($liste === null) { return vtRefus(VT_REFUS_TFB, 'TF Buddy ne rend pas ses checklists.'); }
+    $trouvees = [];
+    foreach ($liste as $c) {
+        $id = (int) ($c['id'] ?? $c['checklist_id'] ?? 0);
+        $nom = trim((string) ($c['name'] ?? ''));
+        if ($id <= 0 || $nom === '' || str_starts_with($nom, VT_CHECKLIST_PREFIXE)) { continue; }
+        if ($q !== '' && !str_contains(vtNorme($nom), $q)) { continue; }
+        $trouvees[] = ['checklist' => $id, 'nom' => $nom, 'taches' => is_array($c['tasks'] ?? null) ? count($c['tasks']) : 0, 'quand' => trim((string) ($c['execution_time'] ?? ''))];
+    }
+    usort($trouvees, static fn (array $a, array $b): int => [vtNorme($a['nom']), $a['checklist']] <=> [vtNorme($b['nom']), $b['checklist']]);
+    return ['checklists' => array_slice($trouvees, 0, VT_RECHERCHE_MAX), 'q' => (string) ($_GET['q'] ?? '')];
+}
+
+/**
+ * GET /visites/checklists-tfb/{id}/taches?type= (siège ; lecture seule) : les tâches d'une checklist de TF Buddy dans son ordre,
+ * chacune comme ep_visites_taches_tfb (tache, nom, nomNl, actif, photoRequise, sousCategorie, frequence, magasin, dejaDans) et
+ * `photo` / `reponse` : ceux de con_controle si la tâche y est ; sinon `obligatoire` si TF Buddy demande la photo, `aucune`
+ * sinon, et `etat`. Une tâche absente du cache relit le cache une fois, puis reste `introuvable` (avec le nom de la checklist).
+ * 424 si TF Buddy refuse ; 404 si la checklist n'est pas dans sa liste.
+ */
+function ep_visites_checklist_tfb_taches(int $id): array
+{
+    ensureVisitesTfb();
+    $liste = vtLireListe('/operational-framework/checklists');
+    if ($liste === null) { return vtRefus(VT_REFUS_TFB, 'TF Buddy ne rend pas les tâches de cette checklist.'); }
+    $cl = null;
+    foreach ($liste as $c) { if ((int) ($c['id'] ?? $c['checklist_id'] ?? 0) === $id) { $cl = $c; break; } }
+    if ($cl === null) { return vtRefus(404, 'Checklist n° ' . $id . ' inconnue de TF Buddy.'); }
+    $noms = [];
+    $ids = vtChecklistTaches($id, $noms);
+    if ($ids === null) { return vtRefus(VT_REFUS_TFB, 'TF Buddy ne rend pas les tâches de cette checklist.'); }
+    $cache = vtTachesCache();
+    foreach ($ids as $t) {
+        if (!isset($cache[$t])) { $cache = vtTaches(true); break; }
+    }
+    $code = (string) ($_GET['type'] ?? '');
+    $type = $code !== '' ? vcType($code) : null;
+    $dans = $type !== null ? array_column(vtFormulaireNormalise($type['formulaire'] ?? []), 'module', 'tache') : [];
+    $lignes = vtControles($ids);
+    $out = [];
+    foreach ($ids as $t) {
+        $c = $lignes[$t] ?? null;
+        $tf = $cache[$t] ?? null;
+        $photoRequise = $tf !== null && !empty($tf['photoRequise']);
+        $out[] = ['tache' => $t, 'nom' => $tf !== null ? (string) $tf['nom'] : (string) ($noms[$t] ?? ''), 'nomNl' => $tf['nomNl'] ?? null, 'actif' => $tf !== null && !empty($tf['actif']),
+            'photoRequise' => $photoRequise, 'sousCategorie' => (string) ($tf['sousCategorie'] ?? ''), 'frequence' => $tf['frequence'] ?? null,
+            'magasin' => $c === null || !$c['visiteSeule'], 'dejaDans' => $dans[$t] ?? null,
+            'photo' => $c !== null ? $c['photo'] : ($photoRequise ? 'obligatoire' : 'aucune'), 'reponse' => $c !== null ? $c['reponse'] : 'etat',
+            'introuvable' => $tf === null];
+    }
+    return ['checklist' => $id, 'nom' => trim((string) ($cl['name'] ?? '')), 'taches' => $out, 'type' => $type !== null ? $code : null];
+}
+
 /** Le cache des tâches relu dès qu'une écriture à TF Buddy a réussi (refus final compris) : l'écran ne lit pas un état d'avant. */
 function vtRelireSiEcrit(array $ops): void
 {
