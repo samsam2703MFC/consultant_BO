@@ -1011,9 +1011,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $pub = socPpChoix($shop, $b, $session, $troop, count($dates), $fb, $format, $date, (($api['au'] ?? null) ?: $au) ?: null, $dark);
 
     $vars = ['produit' => $prod['name'] ?? '', 'prix' => $prod['price'] ?? '', 'remise' => $kind === 'remise' ? $promo['value'] : '',
-        'offre' => $kind === 'offre' ? $promo['value'] : '', 'prix_promo' => $kind === 'prix' ? $promo['value'] : '', 'du' => $du ? sfDate($du) : '', 'au' => $au ? sfDate($au) : '', 'libre' => $libre,
-        // La ville dans le titre aussi (« Événement à {ville} », « La sélection de {ville} ») : socFill ne passe que sur le texte.
-        'ville' => (string) $s['name']];
+        'offre' => $kind === 'offre' ? $promo['value'] : '', 'prix_promo' => $kind === 'prix' ? $promo['value'] : '', 'du' => $du ? sfDate($du) : '', 'au' => $au ? sfDate($au) : '', 'libre' => $libre];
     $varsNl = array_replace($vars, ['produit' => $prod['nameNl'] ?? ($prod['name'] ?? '')]);
     // L'offre de TFBuddy : son libellé dans le texte, puis sa mention (dates, boutiques), avant le lien.
     $texte = sfRemplir((string) ($tpl['text'] ?? ''), $vars); $texteNl = sfRemplir((string) ($tpl['textNl'] ?? ''), $varsNl);
@@ -1033,7 +1031,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $auteur = match ((string) ($session['via'] ?? '')) { 'apercu' => 'Franchiseur (aperçu) · ', 'assistant' => 'Franchisé (Assistant IA) · ', default => 'Franchisé · ' } . $s['name'];
     $post = ['id' => 'f' . date('ymdHis') . bin2hex(random_bytes(2)), 'origin' => 'franchise', 'author' => $auteur, 'template' => (string) $tpl['id'],
         'type' => $troop ? $typeTr : (string) ($tpl['type'] ?? 'Produit'),
-        'title' => $troop ? ($titreTr !== '' ? $titreTr : 'Trooper') : mb_substr(sfRemplir((string) ($tpl['title'] ?? $tpl['name']), $vars), 0, 120),
+        'title' => $troop ? ($titreTr !== '' ? $titreTr : 'Trooper') : mb_substr(sfRemplir((string) ($tpl['title'] ?? $tpl['name']), $vars + ['ville' => (string) $s['name']]), 0, 120),
         'shops' => [$shop], 'ch' => [$shop => ['fb' => $fb, 'ig' => $ig]], 'fb' => $fb, 'ig' => $ig, 'status' => $statut, 'date' => $date, 'time' => $time,
         'text' => $texte, 'textNl' => $texteNl, 'langs' => $s['langs'],
         'img' => $trCarrousel[0] ?? $visuel,

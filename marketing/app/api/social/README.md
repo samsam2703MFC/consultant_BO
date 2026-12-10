@@ -75,6 +75,13 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   IA : modèle × fond, « Plus de variations » par `exclure`), `POST …/apercus` (un post redessiné), `GET …/pub-options` (le
   dark post au budget de Troop). Quatre fonds (`SOC_VA_FONDS` : Crème, Ruby, Abricot, Noir) ; une illustration du
   catalogue prend la couleur claire d'un fond foncé. `POST …/posts` reçoit `fond`, `fb`, `ig`, `type` (`dark`) et `pub`.
+  **Les six mises en page** (10/12/2026, Sam : « Coder les six », maquette consultant_BO `panel/docs/maquettes/posts-gabarits`) :
+  `SOC_VA_MISES` (Vitrine, Plein cadre, Le prix, Deux tons, La gamme, L'arche ; un autre nom est la Vitrine), dessinées par
+  `socVaSvgMise` ; une proposition porte `mise`, la clé d'un post prêt devient `modele|produit|fond|mise`, `…/prets` prend
+  `mises` (cochées ; toutes par défaut). **« La gamme »** est un modèle du réseau, `fp-gamme` (`sfModeleGamme`, semé une
+  fois, `gamme: true`, texte du réseau) : deux ou trois produits du catalogue ensemble dans une gamme en cours ou une
+  campagne (`sfAbGammeSource`, refusé sinon), seulement par les posts prêts du dashboard — ni Troop, ni le kit, ni
+  l'espace boutique (`sfPostCreer` le refuse hors de `via: assistant`), ni les propositions de l'agent.
   **Le visuel des posts de l'agent, au dessin de Trooper** (`src/visuel_affiche.php`, 10/12/2026, Sam : « Coder A en
   4:5 », maquette consultant_BO `panel/docs/maquettes/posts-visuels-trooper`) : 1080 × 1350, la famille des modèles
   produit-4x5 et annonce-4x5 de Troop, dessinée par des règles (gratuit, le même rendu pour les mêmes données) — cadre

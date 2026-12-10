@@ -36,7 +36,7 @@ foreach (['creme', 'ruby', 'abricot', 'noir'] as $f) {
         [['name' => 'Bûche fruits des bois', 'price' => '19,90'], $ph('buche-fdb')],
         [['name' => 'Galette frangipane', 'price' => '20,50'], $ph('galette')],
     ]];
-    $i = socVaPost($halle, $tpls['fp-produit'], null, [], 'fr', null, $f, 'gamme', $g);
+    $i = socVaPost($halle, sfModeleGamme(), null, [], 'fr', null, $f, 'gamme', $g);
     file_put_contents("$out/gamme-$f.jpg", base64_decode(substr($i, strpos($i, ',') + 1)));
 }
 printf("%d visuels en %.1f s\n", count(glob("$out/*.jpg")), microtime(true) - $t0);
