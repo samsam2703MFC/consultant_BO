@@ -38,7 +38,9 @@ final class ReferenceRepository
             'formats'         => $this->formats(),
             'positions'       => $this->positions(),
             'channels'        => $this->channels(),
-            // Les segments du CRM qu'une campagne peut viser (étape « Cible »).
+            // Les segments du CRM ne sont plus proposés à l'étape « Cible » (10/12/2026) : elle lit les types de clients de
+            // la fidélité au Cockpit (GET /api/v1/marketing/client-types, ClientTypeService). La clé reste pour les écrans
+            // d'avant : les anciens segments sont éteints (migration 061), la liste est donc vide.
             'crmSegments'     => $this->fetch(
                 'SELECT id, code, label, color_hex, sort_order FROM mar_crm_segment WHERE is_active = 1 ORDER BY sort_order, label'
             ),

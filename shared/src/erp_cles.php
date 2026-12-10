@@ -94,7 +94,7 @@ function erpRouteIntegration(string $method, string $path): bool
     if ($method === 'POST') { return $path === '/integration/social/publications-retirees'; }
     if ($method !== 'GET') { return false; }
     return in_array($path, ['/stores', '/stores/perf', '/exploitation/pro', '/marketing/avis', '/formation/ref',
-        '/formation/v25', '/formation/referentiel', '/formation/procedure', '/fidelite/programme', '/formation/examens/banque',
+        '/formation/v25', '/formation/referentiel', '/formation/procedure', '/fidelite/programme', '/fidelite/types-clients', '/formation/examens/banque',
         '/formation/examens/releve-auto', '/masters/carte', '/visibilite'], true);
 }
 

@@ -1420,6 +1420,20 @@ rendus en `data:` (un aperçu n'est pas gardé), pas en URL R2 ; pas de paginati
 Recette : section « Le community manager du dashboard magasin (cockpit) » de `api/social/bin/tests.php` (19 contrôles :
 401, 404, 405, 403, 402, 422, isolation, idempotence, refus par post, journal ; Troop simulé).
 
+## Types de clients de la fidélité — cible d'une campagne (10/12/2026)
+
+Sam : « régulariser les types de client avec la fidélité ». L'étape « Cible » ne propose plus les segments du CRM
+(`mar_crm_segment`, jamais calculés, éteints par la migration 061) mais les types de clients du programme de fidélité,
+tenus au Cockpit (Fidélité › Profils clients + « À risque » et « Endormis »).
+
+| Route | Ce qu'elle fait |
+|---|---|
+| `GET /api/v1/marketing/client-types[?fresh=1]` | les types : `{types:[{key, label, color_hex, family: profil\|recence, condition, clients}], source: cockpit\|copie\|aucune, read_at, error, clients, window_days, memory_days}` — lus au Cockpit (`GET {pil_api_url}/fidelite/types-clients`, en-tête `X-Service-Token` = `erp_jeton_service`, `Support/CockpitClient.php`), copie gardée 30 minutes dans `mar_variable` (`CLIENT_TYPES_COPY`) ; Cockpit muet = la copie, datée, avec `error` |
+| `POST /campaigns`, `PUT /campaigns/{id}/draft` | champ `client_types` (liste de clés) à la place de `segment_ids` ; écrit dans `mar_campaign_client_type` avec le nom et la couleur du moment |
+| `GET /campaigns/{id}/draft` | `client_types` : `[{key, label, color_hex}]` à la place de `segment_ids` |
+
+Écarts au standard : ceux du module (préfixe sans `{app}`, enveloppe `data`, `snake_case`) ; la liste n'est pas paginée
+(une dizaine de types au plus).
 ## Posts publiés hors module sur les Pages des boutiques (10/12/2026)
 
 Demande de Sam (08/12/2026), maquettes `/maquettes/posts-hors-module`, six points validés le 10/12. Module

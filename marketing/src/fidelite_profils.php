@@ -463,6 +463,61 @@ function ep_fidelite_profils_clients(): array
         'clients' => $m['parClient'] === [] ? new stdClass() : $m['parClient']];
 }
 
+/* ---------------------------------------------------------------------------
+ * Les types de clients des campagnes (10/12/2026)
+ * ------------------------------------------------------------------------- */
+/** La clé stable d'un profil pour les autres portails : son nom sans accent, en minuscules (« Fidèle » → « fidele »). */
+function fpCle(string $nom): string
+{
+    $a = strtr(mb_strtolower(trim($nom)), ['à' => 'a', 'â' => 'a', 'ä' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'î' => 'i', 'ï' => 'i',
+        'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ç' => 'c', 'œ' => 'oe', 'æ' => 'ae', '’' => '-', "'" => '-']);
+    $a = trim((string) preg_replace('/[^a-z0-9]+/', '-', $a), '-');
+    return $a !== '' ? substr($a, 0, 40) : 'profil';
+}
+
+/**
+ * GET /fidelite/types-clients — les types de clients que le Marketing propose à la cible d'une campagne (étape « Cible »).
+ * 10/12/2026, Sam : « régulariser les types de client avec la fidélité » ; choix « Profils clients + dernier passage ».
+ * Une seule liste : les profils actifs de Fidélité › Profils clients (du plus fidèle au profil de base), puis deux groupes
+ * du dernier passage, avec les règles des segments RF (FID_SEGMENTS) : « À risque » (au moins 2 passages par mois sur la
+ * mémoire, plus vu depuis 21 à 45 jours) et « Endormis » (plus vu depuis plus de 45 jours). Les nombres = clients
+ * reconnus en caisse sur la mémoire (90 jours), tous magasins ouverts, sur les journées DÉJÀ lues (aucun appel au panel
+ * ici) ; un client vu dans deux magasins compte une fois par type. Lue par les autres portails avec le jeton de service.
+ */
+function ep_fidelite_types_clients(): array
+{
+    $R = fpReglages();
+    $profils = fpProfils(true);
+    $par = []; $ar = []; $endormis = []; $tous = []; $au = date('Y-m-d');
+    foreach (fidMagasins() as $m) {
+        $x = fpMagasin((int) $m['id'], false, false, true);
+        $au = $x['au'];
+        foreach ($x['parClient'] ?? [] as $cid => $c) {
+            $tous[$cid] = true;
+            $par[$c['profil']][$cid] = true;
+            $depuis = (int) $c['depuis'];
+            if ($depuis > 45) { $endormis[$cid] = true; }
+            elseif ($depuis >= 21 && $c['passages'] * 30 / $R['memoire'] >= 2) { $ar[$cid] = true; }
+        }
+    }
+    $types = [];
+    foreach ($profils as $p) {
+        $types[] = ['cle' => fpCle($p['nom']), 'nom' => $p['nom'], 'couleur' => $p['couleur'], 'famille' => 'profil',
+            'condition' => $p['condition'], 'clients' => count($par[$p['id']] ?? [])];
+    }
+    $types[] = ['cle' => 'a-risque', 'nom' => 'À risque', 'couleur' => '#A32014', 'famille' => 'recence',
+        'condition' => 'au moins 2 passages par mois, plus vu depuis 21 à 45 jours', 'clients' => count($ar)];
+    $types[] = ['cle' => 'endormis', 'nom' => 'Endormis', 'couleur' => '#5c5852', 'famille' => 'recence',
+        'condition' => 'plus vu depuis plus de 45 jours (sur les ' . $R['memoire'] . ' derniers jours)', 'clients' => count($endormis)];
+    // Deux profils au même nom donneraient la même clé : le second prend son numéro.
+    $vues = [];
+    foreach ($types as &$t) { if (isset($vues[$t['cle']])) { $t['cle'] .= '-' . (count($vues) + 1); } $vues[$t['cle']] = true; }
+    unset($t);
+    $maj = array_filter(array_column($profils, 'majLe'));
+    return ['types' => $types, 'fenetre' => $R['fenetre'], 'memoire' => $R['memoire'], 'au' => $au, 'clients' => count($tous),
+        'profilsMajLe' => $maj ? max($maj) : null];
+}
+
 /** Les lignes d'un ticket lu au panel : produit, portion, quantité, prix unitaire et total après remise (null : inconnu). */
 function fpTicketLignes(mixed $corps): array
 {
