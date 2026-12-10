@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — médiathèque commune
-  version: 1.1.0
+  version: 1.2.0
   description: |
     La médiathèque commune du marketing : une seule réserve de photos et de vidéos pour les posts et
     les publicités (module Social), les visuels de campagne, les brochures, les catalogues, les bâches,
@@ -24,6 +24,14 @@ info:
     - `media-tag-proposals` : les étiquettes proposées (produit d'après le nom du webshop, moment d'après le
       rayon, saison, détourée), chacune avec d'après quoi elle est faite. Rien ne s'applique sans ✓ ; un ✕
       la garde refusée, elle ne revient pas ; `counts.proposals` dans `media-library`.
+
+    v1.2 (10 décembre 2026, demande de Sam : « fais un export de la médiathèque vers celle de TF Buddy et ensuite
+    n'utilise que celle-ci » — étape 1, l'export ; les écrans ne changent pas encore) :
+    - la fiche porte `stableUrls` (`original`, `web`, `thumbnail`) : le lien stable du fichier ;
+    - `GET /api/v1/public/marketing/media-files/{hash}` (public, `hash` = empreinte SHA-256) répond `302` vers
+      un lien signé de TF Buddy une fois le fichier versé dans sa médiathèque (ces liens ne valent que
+      15 minutes, d'où ce lien-ci), vers le fichier du serveur sinon, ou si TF Buddy ne répond pas ;
+    - le versement lui-même est un script (`api/bin/export-mediatheque-tfbuddy.php`), pas une route.
 
     Moments : ceux de la régie d'affichage (`signage` : matin, midi, aprem) — `apres-midi` ici. Aucun moment =
     toute la journée.
@@ -274,6 +282,29 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /api/v1/public/marketing/media-files/{hash}:
+    servers: [{ url: / }]
+    get:
+      summary: Le lien stable d'un fichier (302 vers TF Buddy ou vers le fichier du serveur)
+      security: []
+      parameters:
+        - name: hash
+          in: path
+          required: true
+          description: Empreinte SHA-256 du fichier (64 caractères hexadécimaux), celle de `stableUrls`.
+          schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+        - name: variant
+          in: query
+          required: false
+          schema: { type: string, enum: [original, web, thumbnail], default: original }
+      responses:
+        '302':
+          description: |
+            `Location` : un lien signé de TF Buddy (15 minutes) si le fichier a été versé dans sa médiathèque,
+            sinon le fichier du serveur. `Cache-Control: private, max-age=60`.
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     session:
@@ -376,6 +407,13 @@ components:
         url: { type: string, format: uri }
         thumbnailUrl: { type: [string, 'null'], format: uri }
         webUrl: { type: string, format: uri }
+        stableUrls:
+          type: object
+          description: Les liens stables du fichier (v1.2) — ils ne changent pas quand le fichier passe chez TF Buddy.
+          properties:
+            original: { type: string, format: uri }
+            web: { type: string, format: uri }
+            thumbnail: { type: string, format: uri }
         path: { type: string }
         mimeType: { type: string }
         bytes: { type: integer }

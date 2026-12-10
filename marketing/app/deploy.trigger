@@ -6,3 +6,4 @@
 2026-12-10T07:31:41Z Social : vérification des posts par le community manager de la marque — missions à chaque post, passe du lundi, tâche verif du cron (Sam, 10/12/2026)
 2026-12-10T17:24:53Z Social : POST /integration/franchise/affiches — le post d'une affiche de Troop par « Avec Trooper » (clé affiche:<n°>, jamais deux posts), le calendrier rend affiches (Sam, 10/12/2026)
 2026-12-10T18:11:16Z Social : les visuels des posts de l'Assistant IA au dessin de Trooper, en 4:5 (photo du webshop détourée, pastille, bandeau, façade du magasin pour un événement ; réglage landing_url) (Sam, 10/12/2026)
+2026-12-10T18:50:51Z Médiathèque : versement dans celle de TF Buddy, étape 1 — migration 062 (mar_media_tfb, mar_media_tfb_link), script api/bin/export-mediatheque-tfbuddy.php, lien stable GET /public/marketing/media-files/{hash}, stableUrls (Sam, 10/12/2026)

@@ -719,6 +719,32 @@ Couches : contrôleur `MediaController` (HTTP, validation des paramètres,
 enveloppe) → service `MediaService` (dédoublonnage, classements, sérialisation)
 → dépôt `MediaRepository` (seul SQL) ; fichiers par `MediaStore`.
 
+**Versement dans la médiathèque de TF Buddy (10/12/2026, OpenAPI `docs/openapi/media.yaml` v1.2).**
+Demande de Sam : « fais un export de la médiathèque de consultant vers celle-ci [celle de TF Buddy] et ensuite
+n'utilise que celle-ci ». Étape 1 (celle-ci) : l'export et un lien stable ; aucun écran ne change. Étape 2 (à venir,
+maquettes d'abord) : les écrans, la régie et Trooper lisent TF Buddy.
+
+- Script `api/bin/export-mediatheque-tfbuddy.php` (`--essai` par défaut, `--ecrire`, `--limite`, `--id`), lancé par
+  le workflow « Marketing — verser la médiathèque dans TF Buddy » (`.github/workflows/marketing-export-mediatheque.yml`).
+  Il envoie chaque fichier non retiré à `POST /api/v1/admin/media-library` de TF Buddy (multipart, compte du module,
+  portée réseau requise ; contrat écrit dans la spécification de test `test.tfbuddy.com/docs/openapi.json` seulement)
+  et garde la réponse dans `mar_media_tfb` (migration 062) : relancé, il ne renvoie que ce qui n'est pas passé.
+  Correspondance et limites : `api/src/Service/MediaTfbService.php` (catégorie et saison par leur libellé, moments et
+  usages par leurs codes, boutique et produit par leur identifiant de l'ERP, un seul produit par média chez TF Buddy,
+  étiquettes libres créées si elles manquent, 40 Mio au plus par fichier).
+- `GET /api/v1/public/marketing/media-files/{hash}?variant=original|web|thumbnail` : public, `hash` = empreinte
+  SHA-256. `302` vers un lien signé de TF Buddy (15 min, gardé 14 dans `mar_media_tfb_link`) une fois le fichier versé,
+  vers le fichier du serveur sinon ou si TF Buddy ne répond pas. La fiche porte `stableUrls`. Contrôleur
+  `MediaFileController` → service `MediaTfbService` → dépôt `MediaTfbRepository` ; envoi multipart par `ErpClient::upload`.
+- Écarts : la route est publique comme les fichiers qu'elle remplace (servis sans session sous `/uploads/media/`) ;
+  l'empreinte n'est pas devinable. Un `302` n'a pas d'enveloppe. Le vocabulaire des saisons, moments et usages de
+  TF Buddy n'est pas écrit dans son contrat : l'essai montre celui qu'il porte déjà, à comparer avant d'écrire.
+
+Tests (`api/tests/smoke.php`, même section) : `stableUrls`, 302 vers le fichier du serveur (original, web, vignette)
+sans identité, 404 (empreinte inconnue ou mal formée), 422 (variante), correspondance des champs, envoi multipart et
+étiquettes (transport aux formes du contrat de TF Buddy), le fichier versé ne repart pas, lien signé relu de la mémoire,
+repli sur le fichier du serveur quand TF Buddy ne répond pas.
+
 ## 10. Variables et clés du module (novembre 2026)
 
 Le module doit pouvoir être déplacé dans un autre projet : tout ce qui lui
