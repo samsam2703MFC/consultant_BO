@@ -18,7 +18,7 @@ on:
         required: true
         default: "essai"
       plan:
-        description: "Le plan à envoyer : un dossier de consultant/docs/ (fiches-noel, fiches-fromages, fiches-plats, fiches-salades, fiches-sandwiches, fiches-quiches)"
+        description: "Le plan à envoyer : un dossier de consultant/docs/ (fiches-noel, fiches-fromages, fiches-plats, fiches-salades, fiches-sandwiches, fiches-quiches, fiches-soupes)"
         required: true
         type: choice
         default: "fiches-noel"
@@ -29,6 +29,7 @@ on:
           - fiches-salades
           - fiches-sandwiches
           - fiches-quiches
+          - fiches-soupes
       remplacer:
         description: "Taper REMPLACER pour écraser un texte déjà rempli et différent ; sinon il est sauté"
         required: false
@@ -71,7 +72,7 @@ jobs:
           REMPLACER: ${{ github.event.inputs.remplacer }}
         run: |
           if [ "${CONFIRMER}" = "ECRIRE" ]; then MODE="--appliquer"; NOM="envoi"; else MODE=""; NOM="essai"; fi
-          case "${PLAN}" in fiches-noel|fiches-fromages|fiches-plats|fiches-salades|fiches-sandwiches|fiches-quiches) ;; *) echo "plan inconnu : ${PLAN}"; exit 2 ;; esac
+          case "${PLAN}" in fiches-noel|fiches-fromages|fiches-plats|fiches-salades|fiches-sandwiches|fiches-quiches|fiches-soupes) ;; *) echo "plan inconnu : ${PLAN}"; exit 2 ;; esac
           NOM="${NOM}_${PLAN}"
           if [ "${REMPLACER}" = "REMPLACER" ]; then MODE="${MODE} --remplacer"; NOM="${NOM}_remplacer"; fi
           echo "mode : ${NOM}"
