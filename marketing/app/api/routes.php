@@ -200,6 +200,9 @@ return static function (Router $router): void {
     $router->get($shopBase . '/order-form/document',               [$shopCatalogues, 'shopOrderFormDocument'], true);
     $router->post($shopBase . '/order-form/print-links',           [$shopCatalogues, 'shopOrderFormPrintLink'], true);
     $router->post($shopBase . '/order-form/previews',              [$shopCatalogues, 'shopOrderFormPreview'], true);
+    // La carte de visite de la boutique (10/12/2026) : ses coordonnées, son logo (qu'elle choisit), les couleurs publiées.
+    $router->get($shopBase . '/business-card',                     [$shopCatalogues, 'businessCard'], true);
+    $router->put($shopBase . '/business-card',                     [$shopCatalogues, 'saveBusinessCard'], true);
     // L'assistant du franchisé : Vérifier · Imprimer · Diffuser (son catalogue, ou celui de la marque reçu).
     foreach (['catalogues', 'brand-catalogues'] as $kind) {
         $router->get($shopBase . '/' . $kind . '/{id}/checks',          [$shopCatalogues, 'checks'], true);

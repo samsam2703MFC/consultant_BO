@@ -299,9 +299,10 @@ function vttMain(array $args, callable $dire): int
         }
         $nomCl = '« ' . VT_CHECKLIST_PREFIXE . $t['nom'] . ' »';
         if (!$r['ok']) {
-            // L'erreur (des noms et des numéros de TF Buddy) va au rapport ; à l'écran, le code de la réponse seulement.
+            // Le détail (opérations) va au rapport ; à l'écran, le code de la réponse et la raison (noms de tâches, numéros : rien de secret).
             $refus = array_values(array_filter($r['operations'], static fn (array $o): bool => empty($o['ok'])));
             $dire('Checklist ' . $nomCl . ' : refusée (' . ($refus !== [] ? 'TF Buddy, HTTP ' . $refus[0]['code'] : 'cockpit, ' . $r['statut']) . ') — détail au rapport.');
+            if (is_string($r['erreur'] ?? null) && $r['erreur'] !== '') { $dire('  raison : ' . $r['erreur']); }
             $dire('ARRÊT. Tâches de visite créées : ' . $creees . ' (inscrites dans con_controle) ; relancer reprend sans rien doubler.');
             return $finir($ecrit ? 1 : 2);
         }

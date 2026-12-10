@@ -471,6 +471,21 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **La fiche d'un seul magasin** (05/12/2026, décision 22 de l'audit complet) : la route ne calcule plus la réputation du réseau
   (21 → 4 requêtes, plus d'écriture, réponse identique à l'octet) ; la « Note Google » du rail lit
   `GET /dashboard/marketing/note-google?shop=` (`{note, avis, cible}`, même module) à la place de `/marketing/avis`, restée au Marketing.
+- **Cartes de visite** (`public/dashboard/cartes.js` + `.css`, rail › Marketing, après QR codes, 10/12/2026, maquette
+  `docs/maquettes/cartes-de-visite` validée : « Oui code A ») : la carte des Imprimés du Marketing (85 × 55 mm) pour le
+  magasin ouvert — recto (son logo, en blanc sur la couleur ou sur le papier, son nom au choix), verso (coordonnées, QR du
+  webshop ou de Google Maps, FR/NL) ; « Planche A4 · 10 cartes » et « PDF pour l'imprimeur » (fond perdu, traits de
+  coupe ; une carte dont le texte dépasse n'y entre pas) par la fenêtre d'impression du navigateur. Les coordonnées se
+  lisent, « la signaler au siège » ouvre une demande d'Assistance ; le magasin n'écrit que **son logo** et ses choix de carte (la médiathèque du
+  réseau et du magasin, ou un import), le même champ que ses catalogues. Relais `GET|PUT /dashboard/catalogues/carte-visite`
+  (`src/catalogues_magasin.php`) → Marketing v1.33 `…/business-card` ; un Marketing plus ancien : « mise à jour à
+  déployer ». Sans logo, rien ne s'imprime. Pas au téléphone. Tests : `php panel/bin/tests_cartes_visite.php`.
+  **Maquette 2** (10/12/2026, Sam : « Coder la maquette 2 ») : la couleur (Principale, Accent, Encre de la charte
+  publiée), la police du nom (Vank, Gotham, manuscrite), une illustration de la médiathèque recolorée en masque (au recto
+  ou au verso), un interrupteur sur chaque ligne sauf le nom et l'adresse ; **gardés pour le magasin** au Marketing (v1.34,
+  `options` de `…/business-card`, migration 063), envoyés une demi-seconde après le dernier clic ; le recto, le QR et la
+  langue restent des choix d'impression. Un Marketing d'avant la v1.34 : « mise à jour à déployer », rien n'est envoyé.
+  Gestes au banc : `node docs/maquettes/cartes-de-visite/capturer-code2.cjs`, captures `code2-*.png`.
 - **Recherche des pages** (rail, 04/12/2026, maquette `docs/maquettes/rail-recherche` validée : « ok code le et met en
   ligne ») : la case « Aller à une page… » au-dessus de Boîte mail (`rqChamp`, `rqTrouver`, `rqOuvrir` dans
   `public/dashboard/dashboard.js`). Pages du rail, Boîte mail, coffre, paramètres et les onglets que `allerVers` sait ouvrir

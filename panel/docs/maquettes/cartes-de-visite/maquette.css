@@ -1,0 +1,44 @@
+/* Maquette « Cartes de visite » dans le dashboard franchisé (10/12/2026) : posée sur le vrai dashboard par capturer.cjs. */
+.tu-annonce { display: none !important; }
+.mq-neuf { outline: 2px dashed #E8A05C; outline-offset: 4px; }
+.cv { display: grid; gap: 14px; }
+.cv-bloc { display: grid; grid-template-columns: auto minmax(260px, 1fr); gap: 28px; padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: #fff; align-items: start; }
+.cv-faces { display: flex; gap: 22px; flex-wrap: wrap; }
+.cv-face { display: grid; gap: 6px; }
+.cv-face > span { font-size: 11.5px; color: var(--muted); }
+.cv-carte { width: 85mm; height: 55mm; zoom: 1.45; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 6px 18px rgba(0,0,0,.08); border-radius: 0.6mm; overflow: hidden; }
+.cv-opts { display: grid; gap: 14px; font-size: 13px; }
+.cv-opt { display: grid; gap: 6px; }
+.cv-opt > b { font-weight: 400; font-size: 12px; color: var(--muted); }
+.cv-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: max-content; }
+.cv-seg button { border: 0; border-right: 1px solid var(--line); background: #fff; padding: 6px 12px; font: inherit; font-size: 12.5px; color: var(--ink); cursor: pointer; }
+.cv-seg button:last-child { border-right: 0; }
+.cv-seg button.on { background: rgba(141, 29, 44, 0.08); color: var(--accent); }
+.cv-coche { display: flex; align-items: center; gap: 8px; }
+.cv-coche i { width: 14px; height: 14px; border: 1px solid var(--accent); border-radius: 3px; background: var(--accent); display: inline-block; position: relative; }
+.cv-coche i::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.cv-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.cv-pied { font-size: 11.5px; color: var(--muted); }
+.cv-pied a { color: var(--accent); }
+
+/* ---------- la carte : la feuille des cartes du Marketing (business-card-pages.css), reprise ---------- */
+.bc { position: relative; width: 85mm; height: 55mm; overflow: hidden; background: var(--s); color: var(--i); font-family: 'CvGotham', system-ui, sans-serif; line-height: 1.3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.bc * { box-sizing: border-box; }
+.bc p { margin: 0; }
+.bc--couleur { background: var(--p); color: var(--s); }
+.bc-recto { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3mm; padding: 5mm; }
+.bc-logo { width: 62mm; height: 19mm; object-fit: contain; display: block; }
+.bc--couleur .bc-logo { filter: brightness(0) invert(1); }
+.bc-rule { width: 9mm; height: 0.35mm; background: var(--ab); }
+.bc-shop { font-size: 2.5mm; letter-spacing: 0.24em; text-transform: uppercase; text-align: center; }
+.bc--papier .bc-shop { color: var(--p); }
+.bc-verso { position: absolute; inset: 0; display: flex; gap: 3.5mm; padding: 4.5mm 4.5mm 4.5mm 5mm; }
+.bc-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.8mm; overflow: hidden; }
+.bc-who { padding-top: 0.6mm; font-family: 'CvVank', 'CvGotham', serif; font-size: 3.9mm; line-height: 1.08; letter-spacing: 0.02em; text-transform: uppercase; color: var(--p); }
+.bc-vrule { width: 8mm; height: 0.35mm; margin: 1mm 0 1.2mm; background: var(--ab); }
+.bc-line { font-size: 2.45mm; line-height: 1.32; }
+.bc-line--web { margin-top: auto; padding-top: 0.6mm; color: var(--p); }
+.bc-qrbox { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1.2mm; width: 20mm; }
+.bc-qr { width: 20mm; height: 20mm; background: #fff; }
+.bc-qr svg { width: 100%; height: 100%; display: block; }
+.bc-qrlabel { font-size: 1.95mm; line-height: 1.2; letter-spacing: 0.06em; text-align: center; text-transform: uppercase; color: var(--p); }
