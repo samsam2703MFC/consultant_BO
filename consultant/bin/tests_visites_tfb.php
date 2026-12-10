@@ -680,5 +680,156 @@ PanelApi::$refuse = [];
 $x = @wr_visites_type_formulaire_put('hygiene');
 verifie('route : le type relu dans la réponse', ($x['ok'] ?? false) === true && count($x['type']['formulaire'] ?? []) === 3, json_encode(array_keys($x)));
 
+echo "Les routes des contrôles (Task 4)\n";
+/** Le cache des tâches lu de /tasks tel que le banc le règle, sans compter cette lecture. */
+function cacheRelu(): void { vtTaches(true); PanelApi::$lus = []; PanelApi::$ecrits = []; }
+function ligneBrute(int $id): ?array { return Db::row('SELECT * FROM con_controle WHERE tfb_task_id = ?', [$id]); }
+$vue900 = ['id' => 900, 'subcategory_id' => 102, 'name' => 'Vitrine pleine à 16 h', 'base_description' => 'La vitrine', 'priority' => 3, 'frequency' => null,
+    'day_of_week' => null, 'execution_time' => null, 'is_mandatory' => 0, 'requires_photo' => 0, 'product_id' => null, 'is_active' => 1];
+
+formRemettre();
+controle(900, ['ref' => 'vitrine16', 'module' => 'produit', 'visite_seule' => 1, 'reponse' => 'ouinon', 'nom' => 'Vitrine pleine à 16 h', 'nom_nl' => 'Vitrine vol om 16 u']);
+viSettingSet('visitesTypes', [['code' => 'hygiene', 'nom' => 'Hygiène', 'formulaire' => [['tache' => 4813, 'module' => 'hygiene', 'nom' => 'Sol'], ['tache' => 900, 'module' => 'produit', 'nom' => 'Vitrine']]],
+    ['code' => 'reguliere', 'nom' => 'Régulière', 'formulaire' => [['tache' => 900, 'module' => 'produit', 'nom' => 'Vitrine']]]]);
+cacheRelu();
+$x = ep_visites_controles();
+$par = array_column($x['controles'] ?? [], null, 'tache');
+$t4813 = $par[4813] ?? []; $t900 = $par[900] ?? [];
+$types900 = $t900['types'] ?? []; sort($types900);
+verifie('controles : liste avec types et introuvable', count($par) === 2 && is_string($x['lu'] ?? null)
+    && ($t4813['magasin'] ?? null) === true && $t4813['photoRequise'] === true && $t4813['photo'] === 'obligatoire' && $t4813['reponse'] === 'aucune'
+    && $t4813['types'] === ['Hygiène'] && $t4813['introuvable'] === false && $t4813['ref'] === 't4813' && $t4813['nom'] === 'Sol zone production propre'
+    && $t4813['module'] === 'hygiene' && $t4813['score'] === false
+    && ($t900['magasin'] ?? null) === false && $t900['introuvable'] === true && $types900 === ['Hygiène', 'Régulière'] && $t900['ref'] === 'vitrine16'
+    && $t900['nom'] === 'Vitrine pleine à 16 h' && $t900['nomNl'] === 'Vitrine vol om 16 u' && $t900['reponse'] === 'ouinon' && $t900['module'] === 'produit'
+    && PanelApi::$ecrits === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+
+$GLOBALS['corps'] = ['photo' => 'facultative', 'reponse' => 'etat'];
+$x = @wr_visites_controle_put(4813);
+verifie('controles : photo sous la tâche refusée', ($x['statut'] ?? 0) === 422 && ($x['error'] ?? '') === 'La tâche TF Buddy demande la photo'
+    && ligneBrute(4813) === null && PanelApi::$ecrits === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'etat', 'nom' => 'Sol propre partout'];
+$x = @wr_visites_controle_put(4813);
+verifie('controles : tâche du magasin, nom refusé', ($x['statut'] ?? 0) === 422 && ($x['error'] ?? '') === 'Tâche du magasin : nom et photo se changent dans TF Buddy.'
+    && ligneBrute(4813) === null && PanelApi::$ecrits === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'etat', 'nomNl' => 'Vloer'];
+$x = @wr_visites_controle_put(4813);
+verifie('controles : tâche du magasin, néerlandais refusé', ($x['statut'] ?? 0) === 422 && ligneBrute(4813) === null && PanelApi::$ecrits === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+// Le même nom renvoyé tel quel (champ grisé de l'écran) n'est pas un changement.
+PanelApi::$reponses['/tasks'][0]['subcategory'] = ['name' => 'Hygiène'];
+viSettingSet('visitesTypes', [['code' => 'reguliere', 'nom' => 'Régulière', 'formulaire' => [['tache' => 900, 'module' => 'produit', 'nom' => 'Vitrine']]]]);
+cacheRelu();
+$GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'nombre', 'min' => 4, 'max' => 0, 'unite' => '°C', 'poids' => 2, 'choix' => [['fr' => 'X']], 'nom' => 'Sol zone production propre'];
+$x = @wr_visites_controle_put(4813);
+$l = ligneBrute(4813);
+verifie('controles : tâche du magasin sans ligne, le PUT la crée (module de la sous-catégorie)', ($x['ok'] ?? false) === true && $l !== null && $l['ref'] === 't4813'
+    && $l['module'] === 'hygiene' && (int) $l['visite_seule'] === 0 && $l['photo'] === 'obligatoire' && $l['reponse'] === 'nombre' && (float) $l['min'] === 0.0
+    && (float) $l['max'] === 4.0 && $l['unite'] === '°C' && (int) $l['poids'] === 2 && (int) $l['score'] === 1 && $l['choix'] === null && PanelApi::$ecrits === []
+    && ($x['controle']['magasin'] ?? null) === true && $x['controle']['reponse'] === 'nombre', json_encode([$x, $l], JSON_UNESCAPED_UNICODE));
+tachesMagasin([4840]);
+cacheRelu();
+$GLOBALS['corps'] = ['photo' => 'facultative', 'reponse' => 'ouinon', 'module' => 'msp'];
+$x = @wr_visites_controle_put(4840);
+verifie('controles : tâche du magasin sans photo requise, photo facultative et module demandé', ($x['ok'] ?? false) === true && ligneBrute(4840)['module'] === 'msp'
+    && ligneBrute(4840)['photo'] === 'facultative' && PanelApi::$ecrits === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'ouinon'];
+$x = @wr_visites_controle_put(4840);
+verifie('controles : tâche du magasin, photo obligatoire refusée', ($x['statut'] ?? 0) === 422 && ($x['error'] ?? '') === 'Tâche du magasin : nom et photo se changent dans TF Buddy.'
+    && ligneBrute(4840)['photo'] === 'facultative' && PanelApi::$ecrits === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+$x = @wr_visites_controle_put(777777);
+verifie('controles : tâche inconnue → 404', ($x['statut'] ?? 0) === 404 && ligneBrute(777777) === null, json_encode($x, JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'pas-un-type'];
+$x = @wr_visites_controle_put(4840);
+verifie('controles : réponse illisible → 422', ($x['statut'] ?? 0) === 422 && ligneBrute(4840)['reponse'] === 'ouinon', json_encode($x, JSON_UNESCAPED_UNICODE));
+
+formRemettre();
+PanelApi::$etat['/tasks'] = [900 => $vue900];
+controle(900, ['ref' => 'vitrine16', 'module' => 'produit', 'visite_seule' => 1, 'reponse' => 'etat', 'score' => 1, 'poids' => 3, 'nom' => 'Vitrine pleine à 16 h']);
+cacheRelu();
+$GLOBALS['corps'] = ['photo' => 'aucune', 'reponse' => 'aucune', 'score' => true, 'poids' => 3];
+$x = @wr_visites_controle_put(900);
+$l = ligneBrute(900);
+verifie('controles : sans réponse efface score et poids', ($x['ok'] ?? false) === true && $l['reponse'] === 'aucune' && (int) $l['score'] === 0 && (int) $l['poids'] === 1
+    && ($x['controle']['score'] ?? null) === false && PanelApi::$ecrits === [], json_encode([$x, $l], JSON_UNESCAPED_UNICODE));
+
+$avant = ligneBrute(900);
+PanelApi::$refuse['PATCH /tasks/900'] = 500;
+$GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'ouinon', 'poids' => 2, 'nom' => 'Vitrine pleine à 16 h 30'];
+$x = @wr_visites_controle_put(900);
+verifie('controles : refus TF Buddy, rien d\'écrit en base', ($x['statut'] ?? 0) === 502 && is_array($x['operations'] ?? null) && $x['operations'] !== []
+    && ligneBrute(900) === $avant, json_encode($x, JSON_UNESCAPED_UNICODE));
+PanelApi::$refuse = ['PATCH /tasks/900/name-aliases' => 500];
+$GLOBALS['corps'] = ['photo' => 'aucune', 'reponse' => 'ouinon', 'nomNl' => 'Vitrine vol om 16.30 u'];
+$x = @wr_visites_controle_put(900);
+verifie('controles : refus du néerlandais, rien d\'écrit en base', ($x['statut'] ?? 0) === 502 && ligneBrute(900) === $avant, json_encode($x, JSON_UNESCAPED_UNICODE));
+PanelApi::$refuse = []; PanelApi::$ecrits = [];
+$GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'choix', 'choix' => [['fr' => 'Pleine'], ['fr' => 'Pleine'], ['fr' => '']], 'poids' => 2,
+    'nom' => 'Vitrine pleine à 16 h 30', 'nomNl' => 'Vitrine vol om 16.30 u'];
+$x = @wr_visites_controle_put(900);
+$l = ligneBrute(900);
+$patch = array_values(array_filter(ecrits('PATCH'), static fn (array $e): bool => $e[1] === '/tasks/900'))[0][2] ?? [];
+verifie('controles : tâche de visite, nom, néerlandais et photo écrits dans TF Buddy puis en base', ($x['ok'] ?? false) === true
+    && ecritsEn() === ['PATCH /tasks/900/name-aliases', 'PATCH /tasks/900'] && ($patch['name'] ?? '') === 'Vitrine pleine à 16 h 30' && ($patch['requires_photo'] ?? null) === 1
+    && ecrits('PATCH')[0][2] === ['lang_code' => 'nl', 'alias' => 'Vitrine vol om 16.30 u']
+    && $l['nom'] === 'Vitrine pleine à 16 h 30' && $l['nom_nl'] === 'Vitrine vol om 16.30 u' && $l['photo'] === 'obligatoire' && $l['reponse'] === 'choix'
+    && count(json_decode((string) $l['choix'], true)) === 2 && (int) $l['poids'] === 2 && $l['ref'] === 'vitrine16'
+    && ($x['controle']['nom'] ?? '') === 'Vitrine pleine à 16 h 30' && $x['controle']['photoRequise'] === true, json_encode([$x, $l, ecritsEn()], JSON_UNESCAPED_UNICODE));
+PanelApi::$ecrits = [];
+$GLOBALS['corps'] = ['photo' => 'facultative', 'reponse' => 'choix', 'choix' => [['fr' => 'Pleine'], ['fr' => 'Vide']], 'poids' => 2];
+$x = @wr_visites_controle_put(900);
+$patch = ecrits('PATCH')[0][2] ?? [];
+verifie('controles : tâche de visite, photo obligatoire → facultative retire la photo requise', ($x['ok'] ?? false) === true && ecritsEn() === ['PATCH /tasks/900']
+    && ($patch['requires_photo'] ?? null) === 0 && ligneBrute(900)['photo'] === 'facultative', json_encode([$x, ecritsEn()], JSON_UNESCAPED_UNICODE));
+
+echo "recherche des tâches\n";
+formRemettre();
+PanelApi::$reponses['/tasks'] = [['id' => 5001, 'name' => 'Étiquettes allergènes', 'is_active' => 1, 'frequency' => 'DAILY'],
+    ['id' => 5002, 'name' => 'ETIQUETTE prix', 'is_active' => 0], ['id' => 5003, 'name' => 'Sol propre', 'is_active' => 1]];
+controle(5001, ['visite_seule' => 1, 'module' => 'produit', 'nom' => 'Étiquettes allergènes']);
+viSettingSet('visitesTypes', [['code' => 'hygiene', 'nom' => 'Hygiène', 'formulaire' => [['tache' => 5001, 'module' => 'produit', 'nom' => 'Étiquettes']]]]);
+tachesMagasin(range(6001, 6025));
+cacheRelu();
+$_GET = ['q' => 'etiquet', 'type' => 'hygiene'];
+$x = ep_visites_taches_tfb();
+$ids = array_column($x['taches'] ?? [], 'tache');
+verifie('taches-tfb : recherche sans accents', $ids === [5001, 5002] && $x['taches'][0]['dejaDans'] === 'produit' && $x['taches'][1]['dejaDans'] === null
+    && $x['taches'][0]['magasin'] === false && $x['taches'][1]['magasin'] === true && $x['taches'][0]['frequence'] === 'DAILY'
+    && PanelApi::$lus === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+$_GET = ['q' => 'ALLERGÈNES'];
+$x = ep_visites_taches_tfb();
+verifie('taches-tfb : casse et accents dans la demande', array_column($x['taches'] ?? [], 'tache') === [5001] && $x['taches'][0]['dejaDans'] === null, json_encode($x, JSON_UNESCAPED_UNICODE));
+$_GET = ['q' => 'tache'];
+$x = ep_visites_taches_tfb();
+verifie('taches-tfb : au plus 20', count($x['taches'] ?? []) === 20 && PanelApi::$lus === [], (string) count($x['taches'] ?? []));
+$_GET = [];
+
+echo "créer un contrôle\n";
+formRemettre();
+cacheRelu();
+$GLOBALS['corps'] = ['nom' => 'Poubelles fermées', 'nomNl' => 'Vuilnisbakken dicht', 'module' => 'hygiene', 'photo' => 'obligatoire', 'reponse' => 'ouinon', 'poids' => 2];
+$x = @wr_visites_controle_post();
+$id = (int) ($x['controle']['tache'] ?? 0);
+$l = $id > 0 ? ligneBrute($id) : null;
+$post = array_values(array_filter(ecrits('POST'), static fn (array $e): bool => $e[1] === '/tasks'))[0][2] ?? [];
+// 100 section, 101 catégorie, 102 sous-catégorie, 103 la tâche.
+verifie('controles : POST crée la tâche de visite, son néerlandais et sa ligne', ($x['ok'] ?? false) === true && $id === 103 && ecritsEn() === [
+    'POST ' . $st . '/sections', 'POST ' . $st . '/sections/100/categories', 'POST ' . $st . '/categories/101/subcategories', 'POST /tasks', 'PATCH /tasks/103/name-aliases']
+    && ($post['subcategory_id'] ?? 0) === 102 && $post['requires_photo'] === 1 && $post['frequency'] === null && $post['priority'] === 3 && $post['is_mandatory'] === 0
+    && $l !== null && (int) $l['visite_seule'] === 1 && $l['ref'] === 't103' && $l['nom_nl'] === 'Vuilnisbakken dicht' && $l['reponse'] === 'ouinon' && (int) $l['poids'] === 2
+    && $x['controle']['magasin'] === false && $x['controle']['types'] === [] && setting('visitesTypes') === null, json_encode([$x, ecritsEn()], JSON_UNESCAPED_UNICODE));
+PanelApi::$ecrits = [];
+$x = @wr_visites_controle_post();
+verifie('controles : POST d\'un contrôle qui existe déjà → 409, rien d\'écrit', ($x['statut'] ?? 0) === 409 && PanelApi::$ecrits === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['nom' => '', 'module' => 'hygiene'];
+$x = @wr_visites_controle_post();
+verifie('controles : POST sans nom → 422', ($x['statut'] ?? 0) === 422 && PanelApi::$ecrits === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+PanelApi::$refuse['POST /tasks'] = 500;
+$GLOBALS['corps'] = ['nom' => 'Évier propre', 'module' => 'hygiene', 'photo' => 'aucune', 'reponse' => 'etat'];
+$n = count(Db::rows('SELECT * FROM con_controle'));
+$x = @wr_visites_controle_post();
+verifie('controles : POST refusé par TF Buddy → 502, rien en base', ($x['statut'] ?? 0) === 502 && $x['operations'] !== [] && count(Db::rows('SELECT * FROM con_controle')) === $n,
+    json_encode($x, JSON_UNESCAPED_UNICODE));
+PanelApi::$refuse = [];
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);

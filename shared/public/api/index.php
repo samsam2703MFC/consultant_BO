@@ -1031,6 +1031,10 @@ function route(string $method, string $path): mixed
             $path === '/visites/conformite'            => ep_visites_conformite(),
             $path === '/visites/campagnes'             => ep_visites_campagnes(),
             $path === '/visites/cadre'                 => ep_visites_cadre(),
+            // Les contrôles des formulaires de visite (10/12/2026, lot 2, consultant/src/visites_tfb.php) : siège seul ;
+            // la recherche lit le cache des tâches TF Buddy, sans réseau.
+            $path === '/visites/controles'             => ep_visites_controles(),
+            $path === '/visites/taches-tfb'            => ep_visites_taches_tfb(),
             $path === '/visites/remise-a-zero'         => ep_visites_remise(),
             $path === '/consultants/gestion'           => ep_consultants_gestion(),
             $path === '/franchises'                    => ep_franchises(),
@@ -1381,6 +1385,10 @@ function route(string $method, string $path): mixed
     // Le formulaire d'un type écrit dans TF Buddy (10/12/2026, lot 2 des visites, consultant/src/visites_tfb.php) : siège seul,
     // comme /visites/cadre (hors ACCES_FRANCHISE) ; 404 code inconnu, 422 type dynamique, 502 avec les opérations.
     if ($method === 'PUT' && preg_match('#^/visites/types/([a-z0-9_]{1,20})/formulaire$#', $path, $m)) { return wr_visites_type_formulaire_put($m[1]); }
+    // Un contrôle, un par un (10/12/2026, lot 2) : siège seul ; une tâche du magasin ne change que ce que le cockpit garde,
+    // une tâche de visite écrit son nom, son néerlandais et sa photo dans TF Buddy avant la base (502 avec les opérations).
+    if ($method === 'PUT' && preg_match('#^/visites/controles/(\d{1,10})$#', $path, $m)) { return wr_visites_controle_put((int) $m[1]); }
+    if ($method === 'POST' && $path === '/visites/controles') { return wr_visites_controle_post(); }
     if ($method === 'POST' && $path === '/consultants/taches') { return wr_consultants_tache(); }
     if ($method === 'POST' && $path === '/franchises/meteo') { return wr_franchises_meteo(); }
     if ($method === 'POST' && $path === '/consultants/checklists') { return wr_consultants_checklists(); }
