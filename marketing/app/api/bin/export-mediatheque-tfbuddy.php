@@ -13,8 +13,8 @@ declare(strict_types=1);
  *   --essai  (par défaut) : RIEN n'est écrit, ni dans TF Buddy ni en base. Seule écriture réseau : la
  *            connexion du compte du module (`POST …/auth/login`), comme pour toute lecture. Il lit ce
  *            que TF Buddy porte déjà (sa liste admin : la portée réseau du compte est vérifiée là) et les
- *            références de son studio (`GET …/studio/references`, lecture), et dit fichier par fichier ce
- *            qui partirait, et ce qui ne passera pas.
+ *            références de son studio (`GET …/studio/references`, lecture, aussi en écriture : ses codes),
+ *            et dit fichier par fichier ce qui partirait, et ce qui ne passera pas.
  *   --ecrire : crée les étiquettes libres qui manquent chez TF Buddy, envoie chaque fichier pas encore
  *            versé (`POST /api/v1/admin/media-library`), et garde la réponse (`mar_media_tfb`). Relancé,
  *            il ne renvoie que ce qui n'est pas passé.
@@ -102,8 +102,15 @@ foreach ($distant['vocabulary'] as $champ => $valeurs) {
     $out(sprintf('  valeurs déjà portées (1re page) — %s : %s', $champ, $liste($valeurs)));
 }
 
-// --- Les références du studio de TF Buddy (essai seulement) : les codes qu'il attend, s'il les y donne ---
-if (!$ecrire) {
+// --- Les références du studio de TF Buddy : les codes qu'il attend (résumées à l'essai) ---------------
+$references = [];
+try {
+    $references = $service->studioReferences();
+} catch (Throwable $e) {
+    $out('Références du studio de TF Buddy illisibles (sans effet sur le versement) : ' . mb_substr($e->getMessage(), 0, 200));
+}
+$connu = MediaTfbService::knownVocabulary($distant['vocabulary'], $references);
+if (!$ecrire && $references !== []) {
     $apercu = static function (string $chemin, mixed $valeur, int $profondeur) use (&$apercu, $out): void {
         if (!is_array($valeur)) {
             $out(sprintf('  %s : %s', $chemin, mb_substr(is_scalar($valeur) || $valeur === null ? var_export($valeur, true) : gettype($valeur), 0, 120)));
@@ -131,13 +138,8 @@ if (!$ecrire) {
             $apercu($chemin . '.' . $cle, $sous, $profondeur + 1);
         }
     };
-    try {
-        $references = $service->studioReferences();
-        $out('Références du studio de TF Buddy (GET …/studio/references) :');
-        $references === [] ? $out('  (vides)') : $apercu('references', $references, 1);
-    } catch (Throwable $e) {
-        $out('Références du studio de TF Buddy illisibles (sans effet sur l\'essai) : ' . mb_substr($e->getMessage(), 0, 200));
-    }
+    $out('Références du studio de TF Buddy (GET …/studio/references) :');
+    $apercu('references', $references, 1);
 }
 
 // --- Ce qui partirait -----------------------------------------------------------------------------
@@ -149,7 +151,7 @@ $plans = [];
 $vocab = ['category' => [], 'subcategory' => [], 'season' => [], 'moments' => [], 'usages' => [], 'source' => []];
 $etiquettes = [];
 foreach ($lignes as $row) {
-    $plan = $service->plan($row, $distant['vocabulary']);
+    $plan = $service->plan($row, $connu);
     $plans[(int) $row['id']] = [$row, $plan];
     foreach (['category', 'subcategory', 'season', 'source'] as $champ) {
         if (isset($plan['profile'][$champ])) {

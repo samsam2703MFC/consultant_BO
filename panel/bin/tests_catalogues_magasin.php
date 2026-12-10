@@ -156,5 +156,17 @@ $js = (string) file_get_contents(__DIR__ . '/../public/dashboard/bon.js');
 verifie('l’écran : « Réessayer » sous l’aperçu en échec', str_contains($js, 'data-b="apRelire">Réessayer</button>') && str_contains($js, "if (a === 'apRelire') { apercu(S); return; }"));
 verifie('l’écran : pas de « tel qu’il est à l’écran » sous un aperçu pas à jour', str_contains($js, "(S.modifie && !S.apErr ? '<p class=\"note\">Aperçu du bon tel"));
 
+echo "\nUne réponse du Marketing sans enveloppe : ce qui est arrivé se lit (10/12/2026, « Réponse illisible du Marketing (HTTP 200) »)\n";
+$m = cmReponseIllisible(200, '/catalogue-products', '');
+verifie('200 vide : « sans contenu », le siège prévenu', str_contains($m, 'sans contenu (HTTP 200)') && str_contains($m, 'siège'), $m);
+$m = cmReponseIllisible(200, '/catalogue-products', "<br />\n<b>Warning</b>:  Undefined array key \"x\" in <b>/var/www/a.php</b>\n{\"success\":true}");
+verifie('200 précédé d’un avertissement : son début, sans balises', str_contains($m, '« Warning: Undefined array key "x" in /var/www/a.php {"success":true} »'), $m);
+$m = cmReponseIllisible(200, '/catalogue-products', 'refus jeton-secret-123 ' . str_repeat('x', 300), 'jeton-secret-123');
+verifie('le jeton de service retiré, l’extrait coupé à 140', !str_contains($m, 'jeton-secret-123') && str_contains($m, '[jeton]') && str_contains($m, '…'), $m);
+verifie('un octet qui n’est pas de l’UTF-8 ne casse pas le message', json_encode(cmReponseIllisible(200, '/x', "caf\xe9 cass\xe9")) !== false);
+verifie('404 : l’adresse du Marketing', str_contains(cmReponseIllisible(404, '/catalogue-products', ''), 'mar_api_url'));
+verifie('404 de la carte de visite : la mise à jour à déployer', str_contains(cmReponseIllisible(404, '/business-card', ''), 'v1.33'));
+verifie('aucun tiret cadratin dans les messages', !str_contains(cmReponseIllisible(200, '/x', '') . cmReponseIllisible(200, '/x', 'a'), "\u{2014}"));
+
 echo "\n" . ($ko === 0 ? "Tout passe ($ok)." : "$ko échec(s) sur " . ($ok + $ko) . '.') . "\n";
 exit($ko === 0 ? 0 : 1);

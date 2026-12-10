@@ -161,6 +161,24 @@ $pdo->exec("INSERT INTO mar_kit (id, brand_id, campaign_type_id, name, descripti
     VALUES (30, 1, 7, 'Portes ouvertes', 'Kit clé-en-main portes ouvertes', 1200, 1)");
 $pdo->exec("INSERT INTO mar_kit_activation (kit_id, shop_id, campaign_id) VALUES (30, 1, 10), (30, 2, 11)");
 
+// --- La réponse écrite en JSON ------------------------------------------
+// 10/12/2026, « Réponse illisible du Marketing (HTTP 200) » dans Mon catalogue : un corps que json_encode ne sait pas
+// écrire partait VIDE avec son 200, et un avertissement de PHP affiché passait devant le JSON.
+echo "\nLa réponse écrite en JSON\n";
+$jsonCasse = json_decode(\Marketing\Support\Response::json(['success' => true, 'data' => ['name' => "Pain caf\xe9"]]), true);
+check('un texte qui n\'est pas de l\'UTF-8 : remplacé, la réponse reste lisible',
+    ($jsonCasse['success'] ?? null) === true && ($jsonCasse['data']['name'] ?? '') === "Pain caf\u{FFFD}");
+$jsonInf = json_decode(\Marketing\Support\Response::json(['success' => true, 'data' => ['prix' => INF]]), true);
+check('un nombre infini : une erreur du standard qui dit pourquoi, jamais un corps vide',
+    ($jsonInf['success'] ?? null) === false && ($jsonInf['error']['code'] ?? '') === 'INTERNAL_ERROR'
+    && str_contains((string) ($jsonInf['error']['message'] ?? ''), 'pas pu être écrite en JSON'), json_encode($jsonInf));
+$jsonNan = json_decode(\Marketing\Support\Response::json(['total' => NAN]), true);
+check('… dans l\'ancienne forme pour une route d\'avant le standard',
+    ($jsonNan['status'] ?? '') === 'error' && str_contains((string) ($jsonNan['description'] ?? ''), 'JSON'), json_encode($jsonNan));
+$frontal = (string) file_get_contents(__DIR__ . '/../public/index.php');
+check('le contrôleur frontal ouvre le tampon avant tout (un avertissement affiché ne précède plus le JSON)',
+    strpos($frontal, 'ob_start();') !== false && strpos($frontal, 'ob_start();') < strpos($frontal, 'Identity::resolve('));
+
 // --- Fermeture par défaut -------------------------------------------------
 echo "\nAuthentification\n";
 AuthContext::clear();
@@ -4087,29 +4105,33 @@ if (function_exists('imagecreatetruecolor')) {
     sort($usages);
     $libres = $plan['freeTags'] ?? [];
     sort($libres);
-    check('versement : ce qui part pour une photo — titre, libellé de catégorie, moments et usages en codes de TF Buddy, boutique et produit de l\'ERP, étiquettes libres (dont l\'usage sans code), fichiers',
+    check('versement : ce qui part pour une photo — titre, libellé de catégorie, moments et usages en codes de TF Buddy, boutique et produit de l\'ERP, étiquettes libres, fichiers',
         count($attente) === 1 && ($plan['title'] ?? '') === 'Croissant' && ($plan['category'] ?? '') === 'Pâtisseries'
-            && ($profil['category'] ?? '') === 'Pâtisseries' && ($profil['moments'] ?? null) === ['morning'] && $usages === ['screens']
+            && ($profil['category'] ?? '') === 'Pâtisseries' && ($profil['moments'] ?? null) === ['morning'] && $usages === ['catalogue', 'screens']
             && !isset($profil['season']) && ($profil['valid_until'] ?? '') === '2099-12-31' && ($profil['source'] ?? '') === 'upload' && ($profil['cutout'] ?? -1) === 0
             && ($profil['product_id'] ?? null) === $produitAttendu
             && ($erpBoutique === null || $erpBoutique === false ? !isset($profil['shop_id']) : ($profil['shop_id'] ?? null) === (int) $erpBoutique)
-            && $libres === ['Catalogue', 'fait-maison', 'vitrine'] && array_key_exists('blocking', $plan) && $plan['blocking'] === null
-            && count(array_filter($plan['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'usage « Catalogue »'))) === 1
+            && $libres === ['fait-maison', 'vitrine'] && array_key_exists('blocking', $plan) && $plan['blocking'] === null
             && ($plan['files']['file']['bytes'] ?? 0) === strlen($photo) && isset($plan['files']['thumbnail'])
             && str_contains((string) ($plan['description'] ?? ''), 'n° ' . (int) $idPhoto),
         json_encode([$plan['title'] ?? null, $profil, $libres, $plan['notes'] ?? null, $plan['blocking'] ?? null]));
     // Les saisons : les quatre de TF Buddy par leur code, une fête en étiquette ; une valeur qu'il ne porte pas encore est dite.
     $enSaison = static fn (string $code, string $label, array $remote = []): array => $attente !== []
         ? $tfb->plan(['season_code' => $code, 'season_label' => $label] + $attente[0], $remote) : [];
-    $automne = $enSaison('automne', 'Automne', ['season' => ['spring'], 'moments' => ['morning'], 'usages' => ['screens'], 'source' => ['upload']]);
-    $noel = $enSaison('noel', 'Noël & Nouvel An');
-    check('versement : saison en code de TF Buddy (automne → autumn), signalée s\'il ne la porte pas encore ; une fête part en étiquette',
+    $porte = ['season' => ['spring'], 'moments' => ['morning'], 'usages' => ['screens'], 'source' => ['upload']];
+    $automne = $enSaison('automne', 'Automne', $porte);
+    $noel = $enSaison('noel', 'Noël & Nouvel An', MediaTfbService::knownVocabulary($porte,
+        ['seasons' => ['spring', 'summer', 'autumn', 'winter', 'christmas', 'easter'], 'usages' => ['screens', 'catalogue'], 'products' => [['id' => 1]]]));
+    $nicolas = $enSaison('saint-nicolas', 'Saint-Nicolas');
+    check('versement : saison en code de TF Buddy (automne → autumn, Noël → christmas), signalée s\'il ne la porte ni ne la propose ; une fête sans code part en étiquette',
         ($automne['profile']['season'] ?? '') === 'autumn'
             && count(array_filter($automne['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'season « autumn »'))) === 1
-            && count(array_filter($automne['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'pas encore porté'))) === 1
-            && !isset($noel['profile']['season']) && in_array('Noël & Nouvel An', $noel['freeTags'] ?? [], true)
-            && count(array_filter($noel['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'saison « Noël & Nouvel An »'))) === 1,
-        json_encode([$automne['profile'] ?? null, $automne['notes'] ?? null, $noel['freeTags'] ?? null, $noel['notes'] ?? null], JSON_UNESCAPED_UNICODE));
+            && count(array_filter($automne['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'pas encore porté'))) === 2
+            && ($noel['profile']['season'] ?? '') === 'christmas' && !in_array('Noël & Nouvel An', $noel['freeTags'] ?? [], true)
+            && count(array_filter($noel['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'pas encore porté'))) === 0
+            && !isset($nicolas['profile']['season']) && in_array('Saint-Nicolas', $nicolas['freeTags'] ?? [], true)
+            && count(array_filter($nicolas['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'saison « Saint-Nicolas »'))) === 1,
+        json_encode([$automne['profile'] ?? null, $automne['notes'] ?? null, $noel['profile'] ?? null, $noel['notes'] ?? null, $nicolas['notes'] ?? null], JSON_UNESCAPED_UNICODE));
 
     // L'envoi, par un transport qui rend ce que le contrat de TF Buddy annonce ({data: {id, duplicate}}, {data: {url}}).
     $envois = [];
@@ -4137,11 +4159,11 @@ if (function_exists('imagecreatetruecolor')) {
     });
     $envoi = array_values(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/api/v1/admin/media-library')))[0] ?? ['payload' => '', 'headers' => []];
     $type = implode("\n", $envoi['headers']);
-    check('versement : deux étiquettes créées (la troisième existait), un envoi multipart avec titre, étiquettes, profil JSON et fichiers',
-        ($resultat['ids'] ?? []) !== [] && count(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/tags'))) === 2
+    check('versement : une seule étiquette créée (l\'autre existait), un envoi multipart avec titre, étiquettes, profil JSON et fichiers',
+        ($resultat['ids'] ?? []) !== [] && count(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/tags'))) === 1
             && str_contains($type, 'Content-Type: multipart/form-data; boundary=')
             && str_contains($envoi['payload'], 'name="title"' . "\r\n\r\n" . 'Croissant' . "\r\n")
-            && str_contains($envoi['payload'], 'name="tag_ids[0]"') && str_contains($envoi['payload'], 'name="tag_ids[2]"')
+            && str_contains($envoi['payload'], 'name="tag_ids[0]"') && str_contains($envoi['payload'], 'name="tag_ids[1]"')
             && str_contains($envoi['payload'], '"moments":["morning"]') && str_contains($envoi['payload'], '"source":"upload"') && str_contains($envoi['payload'], 'name="file"; filename="')
             && str_contains($envoi['payload'], $photo) && str_contains($envoi['payload'], 'name="thumbnail"; filename="'),
         json_encode([$resultat['ids'] ?? null, count($envois)]));
