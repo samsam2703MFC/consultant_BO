@@ -144,12 +144,13 @@ export function checklistVals(app, code, F, h){
   return out;
 }
 
-/* --- L'assistant d'un type (apres-assistant-1..3.png) ------------------------------------------------------------------------------
+/* --- L'assistant d'un type (apres-assistant-1..4.png) ------------------------------------------------------------------------------
  * Il prend la place du type ouvert. État `svAssistant` = {etape: 0..3, code, existant, type: {code, nom, mode, duree, annoncee,
  * rapportAuto, profil, actif}, sources: {rien, type: code|null (case « D'un type » décochée : null), checklists: [id…]|null (case
  * décochée : null)}, lignes: [{k, tache, module, nom, nouvelle, de, garde, manuel?, vu?}], modules, noms: {code: nom}, crees: [code]
  * (« + Module »), reglages: {tache: réglage touché à l'étape 3}, cl: {id: {nom, taches, quand}} (les checklists cochées), q, ouvert: k|null,
- * err, busy}. Les tâches d'une checklist cochée se lisent sous `svAsClT`[id]. Rien n'est envoyé ici : l'écriture est l'étape 4.
+ * err, busy, stocke (le cadre l'a enregistré), fait (l'empreinte du formulaire écrit), envoyes: {tache: réglage envoyé}}. Les tâches d'une
+ * checklist cochée se lisent sous `svAsClT`[id]. Rien n'est envoyé avant « Écrire dans TF Buddy » (étape 4, assistantEcrire).
  * h (en plus des aides ci-dessus) = { num, scoreLib, reglageDe, editeurVals, formOrdonne, formDeplacer, formDeposer, MODE_LIB, ctrlPar,
  *   nomsModules, profils, recherche(code, F, {nomMod, ajouter(t, module), creer(q, module)}) }. */
 const AS_ETAPES = ['Le type', 'Partir de', 'Les contrôles', 'Vérifier et écrire'];
@@ -349,6 +350,135 @@ export function assistantVals(app, d, h){
     out.suivant = { refus, fn: () => refus ? refuser(refus) : majA(a => Object.assign({}, a, { etape: 3, ouvert: null })) };
     return out;
   }
-  // Étape 4 « Vérifier et écrire » : le résumé et l'écriture viennent ensuite (rien n'est envoyé ici).
+  // Étape 4 « Vérifier et écrire » (apres-assistant-4.png) : le résumé, ce qui part dans TF Buddy, puis le seul bouton qui écrit.
+  out.corps = assistantResume(A, d, h, nomMod);
+  out.ecrire = { busy: !!A.busy, fn: () => assistantEcrire(app, d, h) };
   return out;
+}
+
+/* --- Étape 4 : vérifier et écrire --------------------------------------------------------------------------------------------- */
+
+// Une ligne de l'assistant, telle que l'étape 3 la montre : ce que la liste des contrôles en sait, sinon ce qu'en dit sa source.
+const ctrlDe = (l, h) => l.tache ? (h.ctrlPar[l.tache] || l.vu || null) : null;
+const duMagasin = (l, h) => { const c = ctrlDe(l, h); return !l.nouvelle && !!(c && c.magasin); };
+// Le réglage d'une tâche existante avant l'étape 3 (la photo d'une tâche du magasin qui la demande ne descend pas sous « obligatoire »).
+function reglageAvant(l, h){
+  const c = ctrlDe(l, h), v = c ? h.reglageDe(c) : h.reglageDe({ nom: l.nom });
+  return duMagasin(l, h) && c.photoRequise && v.photo !== 'obligatoire' ? Object.assign({}, v, { photo: 'obligatoire' }) : v;
+}
+// Ce que l'assistant écrit : le type (les champs du cadre) et le formulaire (les lignes gardées, dans l'ordre, comme formCorps) ;
+// l'empreinte dit si ce formulaire-là est déjà écrit (une relance n'envoie alors que les réglages restés en attente).
+function ecritureDe(A, h){
+  const T = A.type;
+  const type = { code: A.code, nom: T.nom.trim(), duree: T.duree, profil: T.profil || '', actif: T.actif !== false, dynamique: null, annoncee: T.annoncee !== false,
+    mode: T.mode, rapportAuto: !!T.rapportAuto };
+  const form = h.formCorps({ modules: A.modules, noms: A.noms, lignes: A.lignes.filter(l => l.garde !== false) });
+  return { type, form, empreinte: JSON.stringify([type, form]) };
+}
+const formEcrit = (A, h) => !!(A.fait && A.fait === ecritureDe(A, h).empreinte);
+/* Les réglages changés à l'étape 3 et pas encore envoyés : une tâche gardée, existante, dont un réglage du cockpit diffère de celui
+ * d'avant. Part le réglage entier du cockpit (photo, réponse, choix, bornes, unité, score, poids), jamais le nom ni le néerlandais. */
+function reglagesEnAttente(A, h){
+  const out = [], vus = {};
+  A.lignes.filter(l => l.garde !== false && !l.nouvelle && l.tache && A.reglages[l.tache]).forEach(l => {
+    if (vus[l.tache]) { return; } vus[l.tache] = true;
+    const apres = A.reglages[l.tache];
+    if (!Object.keys(h.reglageEcart(reglageAvant(l, h), apres, true)).length) { return; }
+    const corps = h.reglageCorps(apres);
+    if ((A.envoyes || {})[l.tache] === JSON.stringify(corps)) { return; }
+    out.push({ tache: l.tache, nom: apres.nom || l.nom || 'Tâche n° ' + l.tache, corps });
+  });
+  return out;
+}
+
+// Le résumé : {resume: [[libellé, valeur]…], part: [ce qui part dans TF Buddy, dans l'ordre]}.
+function assistantResume(A, d, h, nomMod){
+  const T = A.type, gardees = A.lignes.filter(l => l.garde !== false);
+  const stoc = (d.types || []).find(t => t.code === A.code) || null;
+  const existe = !!(stoc && stoc.tfbChecklistId);
+  const nomCl = 'Visite · ' + T.nom.trim();
+  const mods = A.modules.filter(m => gardees.some(l => l.module === m));
+  // « Vient de » en clair : le nom d'une checklist cochée pour son numéro ; une tâche ajoutée à l'étape 3 vient d'« Ajouter un contrôle ».
+  const nomsCl = {}; Object.keys(A.cl || {}).forEach(id => { const n = A.cl[id].nom || ''; nomsCl[numeroDe(n)] = n; });
+  const sourcesDe = ls => { const vus = []; ls.forEach(l => { const s = l.de === 'ajouté' ? 'Ajouter un contrôle' : nomsCl[l.de] || l.de || ''; if (s && !vus.includes(s)) { vus.push(s); } });
+    return vus.map(s => '« ' + s + ' »').join(', '); };
+  const compte = (ls, fin) => ls.length ? ls.length + (sourcesDe(ls) ? ', de ' + sourcesDe(ls) : '') + ' — ' + fin : '0';
+  const visite = gardees.filter(l => l.tache && !duMagasin(l, h)), magasin = gardees.filter(l => l.tache && duMagasin(l, h)), crees = gardees.filter(l => l.nouvelle);
+  const resume = [
+    ['Type', [T.nom.trim(), h.MODE_LIB[T.mode] || T.mode, T.duree + ' min', T.annoncee ? 'annoncée' : 'inopinée', 'rapport automatique : ' + (T.rapportAuto ? 'oui' : 'non')].join(' · ')],
+    ['Checklist TF Buddy', '« ' + nomCl + ' » — ' + (existe ? 'existante' : 'nouvelle')],
+    ['Contrôles', gardees.length + ', dans ' + h.pl(mods.length, 'module') + ' : ' + mods.map(m => nomMod(m) + ' ' + gardees.filter(l => l.module === m).length).join(', ')],
+    ['Tâches de visite reprises', compte(visite, 'aucune recréée')],
+    ['Tâches du magasin', compte(magasin, 'jamais modifiées')],
+    ['Tâches créées', crees.length ? crees.length + ' : ' + crees.map(l => '« ' + String(l.nouvelle.nom || '').trim() + ' »').join(', ') : '0']];
+  const regl = reglagesEnAttente(A, h);
+  const lReg = regl.length ? ['Enregistrer les réglages de ' + h.pl(regl.length, 'contrôle') + ' changés à l’étape 3.'] : [];
+  // Le formulaire déjà écrit (un réglage refusé ensuite) : il ne reste que les réglages.
+  if (formEcrit(A, h)) { return { resume, part: lReg }; }
+  const part = [];
+  if (crees.length) { part.push('Créer ' + (crees.length > 1 ? 'les ' + crees.length + ' tâches de visite nouvelles' : 'la tâche de visite nouvelle') + ', sans fréquence ni heure.'); }
+  if (existe) {
+    part.push('Reprendre la checklist « Visite · ' + stoc.nom + ' »' + (stoc.nom !== T.nom.trim() ? ', renommée « ' + nomCl + ' »' : '') + '.');
+    const avant = (stoc.formulaire || []).map(l => l.tache), voulu = gardees.filter(l => l.tache).map(l => l.tache);
+    const ajout = voulu.filter(t => !avant.includes(t)).length + crees.length, retrait = avant.filter(t => !voulu.includes(t)).length;
+    if (ajout) { part.push('Y ajouter ' + h.pl(ajout, 'tâche') + '.'); }
+    if (retrait) { part.push('En retirer ' + h.pl(retrait, 'tâche') + '.'); }
+  } else {
+    part.push('Créer la checklist « ' + nomCl + ' », sans poste ni heure.');
+    part.push(gardees.length > 1 ? 'Y ajouter les ' + gardees.length + ' tâches.' : 'Y ajouter la tâche.');
+  }
+  part.push('Les ranger dans l’ordre des contrôles.', 'Relire la checklist : le type n’est enregistré que si l’ordre relu est le bon.');
+  return { resume, part: part.concat(lReg) };
+}
+
+/* « Écrire dans TF Buddy » : PUT /visites/cadre (tous les types, sans checklist, tâches ni formulaire ; `copieDe` tant que le type
+ * n'est pas enregistré et qu'il part d'un type), puis PUT /visites/types/{code}/formulaire (les lignes gardées), puis un
+ * PUT /visites/controles/{tache} par réglage changé à l'étape 3. Le même code à chaque essai : le cadre d'un type déjà enregistré
+ * ne crée rien. Un refus garde tout l'assistant, à l'étape 4, avec son message (refusDe : 409 de la porte tel quel, 424 et ses
+ * opérations) ; le cadre écrit, la liste est relue (le type y est, sans formulaire). Le formulaire écrit, une relance n'envoie que
+ * les réglages restés en attente. Écrit : l'assistant se ferme, le type est choisi, le cadre et les contrôles sont relus.
+ * h (en plus) = { formCorps, reglageCorps, reglageEcart, refusDe, message(txt), relire(), typesCadre() (les types de l'écran, sans
+ * `copieDe` pour un type enregistré), stocke(code) }. */
+export function assistantEcrire(app, d, h){
+  const A0 = app.state.svAssistant;
+  if (!A0 || A0.busy || A0.etape !== 3) { return Promise.resolve(); }
+  const A = h.formOrdonne(A0), code = A.code;
+  const pose = patch => { const cur = app.state.svAssistant; if (cur && cur.code === code) { app.setState({ svAssistant: Object.assign({}, cur, patch) }); } };
+  const refus = err => { pose({ busy: false, err }); return false; };
+  const W = ecritureDe(A, h);
+  const stocke = A.existant || !!A.stocke || h.stocke(code);
+  const nouveau = Object.assign({}, W.type, !stocke && A.sources.type ? { copieDe: A.sources.type } : {});
+  const types = h.typesCadre().filter(t => t.code !== code).concat([nouveau]);
+  const enregistres = types.map(t => { const o = Object.assign({}, t); delete o.copieDe; return o; });
+  pose({ busy: true, err: null });
+  const formulaire = formEcrit(A, h) ? Promise.resolve(true) : app.api('PUT', '/visites/cadre', { types }).then(r => {
+    if (!r || r.ok === false || r.error) { return refus(h.refusDe(r, 'Le type ne s’enregistre pas : le serveur ne répond pas.')); }
+    // Le type existe : la liste le montre (choisi, plus de brouillon) ; une relance ne le recrée pas.
+    pose({ stocke: true });
+    app.setState({ svTypesF: { choisi: code, types: enregistres } });
+    h.relire();
+    return app.api('PUT', '/visites/types/' + encodeURIComponent(code) + '/formulaire', { controles: W.form }).then(r2 => {
+      if (!r2 || r2.ok === false) { h.relire(); return refus(h.refusDe(r2, 'Le formulaire ne s’écrit pas dans TF Buddy : le serveur ne répond pas.')); }
+      pose({ fait: W.empreinte });
+      return true;
+    });
+  });
+  return formulaire.then(ok => {
+    if (!ok) { return false; }
+    // Les réglages, un par un ; le premier refusé arrête, dit sa tâche, et garde les suivants pour la relance.
+    return reglagesEnAttente(h.formOrdonne(app.state.svAssistant || A), h).reduce((pr, x) => pr.then(ok2 => !ok2 ? false
+      : app.api('PUT', '/visites/controles/' + encodeURIComponent(x.tache), x.corps).then(r => {
+        if (!r || r.ok === false) { const e = h.refusDe(r, 'Le contrôle ne s’enregistre pas : le serveur ne répond pas.'); return refus(Object.assign({}, e, { txt: x.nom + ' : ' + e.txt })); }
+        const cur = app.state.svAssistant || {};
+        pose({ envoyes: Object.assign({}, cur.envoyes || {}, { [x.tache]: JSON.stringify(x.corps) }) });
+        return true;
+      })), Promise.resolve(true)).then(ok3 => {
+      h.relire();
+      if (!ok3) { return false; }
+      const formF = Object.assign({}, app.state.svFormF || {}); delete formF[code];
+      app.setState({ svAssistant: null, svTyMod: null, svFormF: formF, svFormErr: null, svTypesErr: null, svTypesF: { choisi: code, types: enregistres } });
+      h.message(A.existant ? 'Type enregistré, formulaire écrit dans TF Buddy' : 'Type créé, formulaire écrit dans TF Buddy');
+      return true;
+    });
+  }).then(() => undefined);
 }

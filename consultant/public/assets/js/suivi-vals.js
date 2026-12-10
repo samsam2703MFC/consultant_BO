@@ -354,7 +354,8 @@ function typesVals(app, sv){
   const liste = F.types.map(t => ({ code: t.code, nom: t.nom, mode: MODE_LIB[t.mode] || t.mode, duree: t.duree,
     controles: t.dynamique === 'plans' ? 'plans ouverts' : t.dynamique === 'ko' ? 'non-conformes' : String(nbDe(t)), dynamique: !!t.dynamique,
     actif: t.actif, on: t.code === choisi, choisir: () => { app.setState({ svAssistant: null, svTyMod: null }); maj({ choisi: t.code }); } }));
-  if (As && !As.existant) {
+  // Un type nouveau que le cadre a déjà enregistré (« Écrire » refusé ensuite) est dans la liste : plus de brouillon.
+  if (As && !As.existant && !F.types.some(t => t.code === As.code)) {
     liste.push({ code: As.code, nom: As.type.nom.trim() || 'Nouveau type', mode: MODE_LIB[As.type.mode] || As.type.mode, duree: As.type.duree, controles: 'brouillon',
       dynamique: false, actif: true, on: true, brouillon: true, choisir: null });
   }
@@ -417,7 +418,12 @@ function typesVals(app, sv){
     nouveau: () => ouvrirAssistant(null),
     assistant: As ? assistantVals(app, d, { lire: lireRefus, moduleCode, norme, reponseLib, pl, num, scoreLib, reglageDe, editeurVals, formOrdonne, formDeplacer,
       formDeposer, MODE_LIB, ctrlPar: ctrlParDe(lu(app, 'svCtrl', CTRL)), nomsModules: modulesNoms(d, lu(app, 'svCtrl', CTRL)), profils: d.profils || [],
-      recherche: (code, Fo, o) => tachesRecherche(app, code, Fo, Object.assign({ ctrlPar: ctrlParDe(lu(app, 'svCtrl', CTRL)) }, o)) }) : null,
+      recherche: (code, Fo, o) => tachesRecherche(app, code, Fo, Object.assign({ ctrlPar: ctrlParDe(lu(app, 'svCtrl', CTRL)) }, o)),
+      // L'écriture (étape 4) : les mêmes routes et le même corps du cadre qu'« Enregistrer le type ».
+      formCorps, reglageCorps, reglageEcart, refusDe, message: t => message(app, t),
+      relire: () => { charge(app, 'svCadre', CADRE, true); charge(app, 'svCtrl', CTRL, true); relireTableau(app); },
+      typesCadre: () => ((app.state.svTypesF || {}).types || d.types.map(typeBrut)).map(t => { const o = Object.assign({}, t); if (stocke(t.code)) { delete o.copieDe; } return o; }),
+      stocke: code => !!stocke(code) }) : null,
     // Dupliquer pendant l'assistant le quitte (comme choisir un type) : la copie devient le type ouvert, sans brouillon à côté.
     dupliquer: () => { if (!cur) { return; } const c = nouveauCode(); const s0 = sourceDe(cur);
       app.setState({ svAssistant: null, svTyMod: null });

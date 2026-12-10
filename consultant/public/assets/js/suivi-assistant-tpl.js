@@ -25,7 +25,7 @@ export function tplChecklist(C, x){
     ${C.etat ? `<div class="${C.ko ? 'ko' : 'mko-mu'} sva-l2-et sva-cl-et">${esc(C.etat)}</div>` : ''}${res}${volet}</div>`;
 }
 
-/* L'assistant d'un type (apres-assistant-1..3.png), à la place du type ouvert : l'en-tête, les 4 étapes, l'étape en cours, le refus de
+/* L'assistant d'un type (apres-assistant-1..4.png), à la place du type ouvert : l'en-tête, les 4 étapes, l'étape en cours, le refus de
  * « Suivant », les boutons. Les morceaux de l'écran des types arrivent par x.sv (suivi-tpl.js) : reglages, stepper, ed, refus,
  * recherche, module. Pas de badge : une ligne décochée s'écrit en gris, un refus en rouge. */
 export function tplAssistant(A, x){
@@ -66,9 +66,15 @@ export function tplAssistant(A, x){
       <div class="sva-l2-aj"><b>Ajouter un contrôle</b>${sv.recherche(C.recherche, 'Chercher une tâche TF Buddy, ou taper le nom d’un contrôle à créer…')}</div>`;
     pied = C.pied;
   }
-  const S = A.suivant;
+  else if (A.etape === 3) {
+    // Le résumé, puis ce qui part dans TF Buddy, dans l'ordre (apres-assistant-4.png).
+    corps = `<table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-as-res"><tbody>${C.resume.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
+      <p class="sva-as-part-h">Ce qui part dans TF Buddy</p><ol class="sva-as-part">${C.part.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`;
+  }
+  const S = A.suivant, W = A.ecrire, occupe = !!(W && W.busy);
   const btns = (S ? `<button ${x.A(S.fn)} class="cx-btn prim">Suivant</button>` : '')
-    + (A.precedent ? `<button ${x.A(A.precedent)} class="mko-pied-btn">Précédent</button>` : '')
+    + (W ? `<button ${x.A(W.fn)} class="cx-btn prim"${occupe ? ' disabled' : ''}>${occupe ? 'Écriture dans TF Buddy…' : 'Écrire dans TF Buddy'}</button>` : '')
+    + (A.precedent ? `<button ${x.A(A.precedent)} class="mko-pied-btn"${occupe ? ' disabled' : ''}>Précédent</button>` : '')
     + (A.etape === 2 ? sv.module(A.module, A.ajouterModule) : A.etape < 2 ? `<button ${x.A(A.annuler)} class="mko-pied-btn">Annuler</button>` : '');
   return `<div class="sva-ty-d sva-as"><h3 class="sva-as-h"><span>${esc(A.titre)}</span><small>assistant · rien n’est écrit dans TF Buddy avant la dernière étape</small></h3>
     ${sv.stepper(A.etapes)}${corps}${pied ? `<p class="sva-ty-pied sva-as-pied">${esc(pied)}</p>` : ''}

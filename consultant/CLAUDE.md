@@ -150,7 +150,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Passage des 8 types : `consultant/bin/visites_types_tfb.php` (`visites-types-tfb.yml`, `essai` | `ECRIRE`), après la porte ;
   les 5 conflits relevés (références materiel, tenues, prix, obligatoires d'Ouverture ; module msp) sont tranchés par Sam
   (10/12/2026, `VTT_RESOLUTIONS`) : Ouverture a ses références `*_ouverture`, « Client mystère » son module `mystere` (néerlandais
-  « Mysterieklant ») ; `ECRIRE` refuse toujours (sortie 2) tant qu'un autre conflit reste. Maquettes et captures réelles : `docs/maquettes/types-visite/lot2/`.
+  « Mysterieklant ») ; `ECRIRE` refuse toujours (sortie 2) tant qu'un autre conflit reste. Maquettes et captures réelles : `docs/maquettes/types-visite/lot2/`. L'assistant des types (10/12/2026, Sam ; conception `docs/superpowers/specs/2026-12-10-visites-assistant-types-design.md`) : « + Nouveau type » et « Assistant du type » construisent un type en 4 étapes (le type, partir de rien, d'un type ou de checklists TF Buddy lues par `GET /visites/checklists-tfb` et `GET /visites/checklists-tfb/{id}/taches`, les contrôles, vérifier et écrire par `PUT /visites/cadre` puis `PUT /visites/types/{code}/formulaire` et les réglages changés), et « Une checklist TF Buddy » en reprend une dans le type ouvert ; écrans `assets/js/suivi-assistant.js` et `suivi-assistant-tpl.js`, captures et vérifications `docs/maquettes/types-visite/assistant/reel.js`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

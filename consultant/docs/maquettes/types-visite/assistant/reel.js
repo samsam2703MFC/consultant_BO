@@ -1,5 +1,5 @@
 /* Assistant des types de visite : captures RÉELLES des écrans codés et VÉRIFICATIONS du geste, à comparer aux maquettes validées
- * (generer.js : apres-type.png, apres-checklist.png, apres-assistant-1..3.png). Une vérification ratée arrête le script (code 1).
+ * (generer.js : apres-type.png, apres-checklist.png, apres-assistant-1..4.png). Une vérification ratée arrête le script (code 1).
  * TOUT EST LOCAL, comme ../lot2/reel.js dont l'environnement est repris : aucune requête ne quitte la machine. Le cockpit est ouvert à
  * une adresse fictive (http://cockpit.local/consulant_bo/) dont chaque fichier est lu dans ce dépôt, comme le site assemblé
  * (shared/bin/assembler_public.php : le premier dossier public des domaines qui a le fichier) ; la garde (garde.js) est doublée ;
@@ -8,7 +8,12 @@
  *   GET /visites/checklists-tfb?q=            — {checklists: [{checklist, nom, taches, quand}], q} ; 424 {error} quand TF Buddy refuse ;
  *   GET /visites/checklists-tfb/{id}/taches   — {checklist, nom, taches: [{tache, nom, nomNl, actif, photoRequise, sousCategorie,
  *                                                frequence, magasin, dejaDans, photo, reponse, introuvable}], type} ; 424, 404 ;
- *   toute écriture rend {ok: true} — et le geste n'en fait aucune (vérifié).
+ *   PUT /visites/cadre                        — les types envoyés remplacent ceux de la simulation (un type nouveau `copieDe` y prend
+ *                                                la checklist de sa source) ; 422 « Type absent de l’envoi » ; rend la lecture ;
+ *   PUT /visites/types/{code}/formulaire      — {ok, checklist, operations, relu, type}, le formulaire gardé ; ou le refus réglé
+ *                                                (409 de la porte, 424 avec `operations`) ;
+ *   PUT /visites/controles/{tache}            — {ok, controle, operations} ; ou le refus réglé pour cette tâche.
+ *   Chaque écriture est notée avec son corps (ECRITS) et vérifiée ; jusqu'à l'étape 4, le geste n'en fait aucune (vérifié).
  * Sont des EXEMPLES : les numéros TF Buddy (checklists 501 et 502, tâches 3919…, 4806…), la checklist « 1.4.01 · Fermeture du
  * magasin » et ses tâches (une en pause, une introuvable), l'heure « quand », les magasins et le consultant. Réelle : la checklist
  * « 1.2.03 · Période de Fêtes » et ses trois tâches (consultant/bin/checklist_periode_fetes.php).
@@ -17,7 +22,10 @@
  * TF Buddy qui refuse (424) la liste, puis les tâches. Puis l'assistant : « + Nouveau type » → « Hygiène renforcée », sur place,
  * 60 min, inopinée → « D'un type » Hygiène et qualité + la checklist « fêtes » (et « fermeture », qui partage une tâche avec le type,
  * cochée puis décochée ; « labo » refusée puis relue) → étape 3 (une ligne décochée, une tâche du magasin ouverte) → étape 4, affichée
- * seulement ; « Annuler » ; « Assistant du type » sur Hygiène et qualité, et son absence sur un type dynamique. Aucune écriture.
+ * seulement ; « Annuler » ; « Assistant du type » sur Hygiène et qualité, et son absence sur un type dynamique. Aucune écriture jusque-là.
+ * Puis la page relue, l'étape 4 « Vérifier et écrire » (Task 4) : le résumé de la maquette ; deux réglages changés à l'étape 3 ;
+ * « Écrire dans TF Buddy » refusé par la porte (409), puis par TF Buddy (424 et ses opérations) — le même code, un seul type ; un
+ * réglage refusé après le formulaire, puis relancé seul ; enfin « Assistant du type » sur un type existant (sans `copieDe`).
  * Lancer : node consultant/docs/maquettes/types-visite/assistant/reel.js   (php et Playwright requis) */
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -86,6 +94,48 @@ const tachesCl = (c, u) => { const code = u.searchParams.get('type') || '', t = 
     if (m.introuvable) { return { tache: id, nom: m.nom, nomNl: null, actif: false, photoRequise: false, sousCategorie: '', frequence: null, magasin: true, dejaDans: null, photo: 'aucune', reponse: 'etat', introuvable: true }; }
     return { tache: id, nom: m.nom, nomNl: null, actif: m.actif, photoRequise: true, sousCategorie: c.sc, frequence: c.freq, magasin: true, dejaDans: dans[id] || null, photo: 'obligatoire', reponse: 'etat', introuvable: false }; }) }; };
 
+// Les écritures simulées (Task 4), notées avec leur corps. REFUS_E règle la réponse : un refus du formulaire, d'un contrôle, un délai.
+const ECRITS = [];
+const REFUS_E = { formulaire: null, controles: {}, delai: 0 };
+const CHAMPS_TYPE = ['nom', 'duree', 'profil', 'actif', 'annoncee', 'mode', 'rapportAuto'];
+const nomTache = id => (TACHE[id] || {}).nom || (MAG[id] || {}).nom || '';
+async function ecrire(r, m, u){
+  const chemin = u.pathname.replace(/^.*\/api\/cockpit/, '');
+  if (m === 'POST' && chemin === '/ecrans/vue') { return json(r, { ok: true }); }
+  let corps = null; try { corps = JSON.parse(r.request().postData() || 'null'); } catch (e) { corps = null; }
+  ECRITS.push({ m, chemin, corps });
+  if (REFUS_E.delai) { await new Promise(res => setTimeout(res, REFUS_E.delai)); }
+  if (m === 'PUT' && chemin === '/visites/cadre') {
+    const envoyes = (corps && corps.types) || [];
+    const absent = TYPES.find(t => !envoyes.some(x => x.code === t.code));
+    if (absent) { return json(r, { error: 'Type absent de l’envoi : ' + absent.code }, 422); }
+    envoyes.forEach(x => { const t = TYPES.find(y => y.code === x.code);
+      if (t) { CHAMPS_TYPE.forEach(k => { if (k in x) { t[k] = x[k]; } }); return; }
+      const src = x.copieDe ? TYPES.find(y => y.code === x.copieDe) : null;
+      const n = { code: x.code, dynamique: null, formulaire: [], tfbChecklistId: null, checklist: src ? src.checklist : [], points: src ? src.points : 0, taches: [], nbTaches: 0 };
+      CHAMPS_TYPE.forEach(k => { if (k in x) { n[k] = x[k]; } });
+      TYPES.push(n); });
+    return json(r, CADRE);
+  }
+  const f = chemin.match(/^\/visites\/types\/([a-z0-9_]+)\/formulaire$/);
+  if (m === 'PUT' && f) {
+    if (REFUS_E.formulaire) { return json(r, REFUS_E.formulaire.corps, REFUS_E.formulaire.statut); }
+    const t = TYPES.find(x => x.code === f[1]);
+    if (!t) { return json(r, { error: 'Type de visite inconnu : ' + f[1] }, 404); }
+    t.formulaire = corps.controles.map(l => ({ tache: l.tache, module: l.module, nom: nomTache(l.tache) }));
+    t.points = t.formulaire.length;
+    if (!t.tfbChecklistId) { t.tfbChecklistId = cl++; }
+    return json(r, { ok: true, checklist: t.tfbChecklistId, operations: [], relu: t.formulaire.map(l => l.tache), type: t });
+  }
+  const c = chemin.match(/^\/visites\/controles\/(\d+)$/);
+  if (m === 'PUT' && c) {
+    const refus = REFUS_E.controles[c[1]];
+    if (refus) { return json(r, refus.corps, refus.statut); }
+    return json(r, { ok: true, controle: Object.assign({ tache: Number(c[1]), nom: nomTache(Number(c[1])) }, corps), operations: [] });
+  }
+  return json(r, { ok: true });
+}
+
 const COURTS = TYPES.map(t => ({ code: t.code, nom: t.nom, duree: t.duree, profil: t.profil, profilNom: t.profilNom, actif: t.actif, dynamique: t.dynamique, annoncee: t.annoncee, mode: t.mode, rapportAuto: t.rapportAuto, points: t.points, nbTaches: t.nbTaches }));
 const franchise = (id, court) => ({ id: String(id), court, feu: 'vert', motifs: [], due: null, responsable: 'Consultant A', responsableId: 'c1', langue: 'fr', langueNom: 'Français',
   derniere: { id: id * 10, le: '2026-11-18', typeNom: 'Régulière', checklist: { ok: 20, total: 23 } }, rapport: null,
@@ -96,6 +146,19 @@ const TABLEAU = { lu: '2026-12-10 10:00', aujourdhui: '2026-12-10', semaine: { d
   kpis: { visitesSemaine: 0, aPreparer: 0, surTablette: 0, aAdapter: 0, urgent: 0, urgentTxt: null, envoyesMois: 0, lusMois: 0, points: 0, p0: 0, retard: 0, corrections: 0 },
   franchises: [franchise(1, 'Magasin A'), franchise(2, 'Magasin B'), franchise(3, 'Magasin C')], points: [], corrections: [], nonSignees: [] };
 const GARDE = 'window.ACCES = { role: "siege", nom: "Siège", magasins: [] }; window.ACCES_PRET = Promise.resolve(window.ACCES);';
+const MOIS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
+const CHARGEMENT = {
+  '/meta': { reseau: { nom: '', sousTitre: '' }, utilisateur: { initiales: '', nom: '', role: '' }, aujourdhui: null, dateLabel: '', periodeLabel: '', exercice: 2026,
+    moisLabels: MOIS, seuils: { food: 40, labour: 17, overhead: 13.5, royalties: 3, financieres: 2.2, caEtp: 13000 }, contribOuverture: 0, notes: {}, familles: [], reportTypes: [] },
+  '/referentiels/leviers': [], '/referentiels/kpis': [], '/referentiels/roles': { source: null, roles: [] }, '/referentiels/email-templates': [],
+  '/referentiels/project-templates': [], '/stores': [], '/stores/perf': [], '/stores/budgets': [], '/stores/etp': [], '/targets': [], '/consultants': [],
+  '/fournisseurs': [], '/projects': [], '/projects/crm': [], '/people': [], '/journal': [], '/products/scoring': [],
+  '/pwa/reports': { base: '', magasins: [], partages: [] },
+  '/pwa/tasks': { date: '', dates: [], shops: [], consultants: [], totals: { taches: 0, valides: 0, refuses: 0, aValider: 0, noteMoy: null }, indispo: true },
+  '/pwa/compte': { base: '', phone: '', motDePasseDefini: false, configure: false },
+  '/erp/compte': { base: '', phone: '', motDePasseDefini: false, configure: false, jetonValide: false },
+  '/production/catalogue': [], '/production/groupes': { groupes: [] }, '/production/categories': { categories: [] }, '/production/periodes': { periodes: [] }
+};
 const json = (r, o, status) => r.fulfill({ status: status || 200, contentType: 'application/json', body: JSON.stringify(o) });
 const TYPES_MIME = { '.html': 'text/html', '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -113,7 +176,7 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
     if (u.host !== 'cockpit.local') { return r.abort(); }
     if (/\/api\//.test(u.pathname)) {
       appels.push(m + ' ' + u.pathname.replace(/^.*\/api\/cockpit/, '') + u.search);
-      if (m !== 'GET') { return json(r, { ok: true }); }
+      if (m !== 'GET') { return ecrire(r, m, u); }
       if (/\/visites\/cadre$/.test(u.pathname)) { return json(r, CADRE); }
       if (/\/visites\/controles$/.test(u.pathname)) { return json(r, CONTROLES); }
       if (/\/visites\/taches-tfb$/.test(u.pathname)) { return json(r, chercher(u)); }
@@ -125,6 +188,10 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
       if (/\/suivi\/tableau$/.test(u.pathname)) { return json(r, TABLEAU); }
       if (/\/auth\/status$/.test(u.pathname)) { return json(r, { authed: true, setup: true }); }
       if (/\/acces\/moi$/.test(u.pathname)) { return json(r, { role: 'siege', nom: 'Siège', magasins: [] }); }
+      // Le chargement du cockpit (shared/public/assets/js/api.js, ENDPOINTS) : la structure vide d'emptyPayload(), sans aucune donnée.
+      // Le cockpit est ainsi en mode API (sinon write() ne fait rien, et aucune écriture ne partirait ni ne serait vérifiable).
+      const vide = CHARGEMENT[u.pathname.replace(/^.*\/api\/cockpit/, '')];
+      if (vide !== undefined) { return json(r, vide); }
       return json(r, {});
     }
     if (/\/assets\/js\/garde\.js$/.test(u.pathname)) { return r.fulfill({ status: 200, contentType: 'application/javascript', body: GARDE }); }
@@ -165,7 +232,8 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
     return { texte: v.textContent.replace(/\s+/g, ' '), etat: (v.querySelector('.sva-cl-et') || {}).textContent || '', res, taches, aide: (v.querySelector('.sva-ty-aide') || {}).textContent || '',
       bouton: bt ? { txt: bt.textContent.trim(), off: bt.disabled } : null };
   });
-  const ecritures = () => appels.filter(a => !/^GET /.test(a));
+  // La mesure des écrans vus (POST /ecrans/vue, app.js) n'est pas une écriture du geste.
+  const ecritures = () => appels.filter(a => !/^GET /.test(a) && !/^POST \/ecrans\/vue/.test(a));
 
   await p.goto(BASE + '#/franchises', { waitUntil: 'load' });
   await p.waitForFunction(() => [...document.querySelectorAll('button')].some(e => /^\s*Types de visite\s*$/.test(e.textContent)), null, { timeout: 30000 });
@@ -529,7 +597,181 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await attendre(() => !document.querySelector('.sva-as'));
   await p.waitForSelector('.sva-l2-tab', { timeout: 10000 });
   verif(!(await p.$('.sva-l2-tab .sva-l2-ed')), 'ouvrir l\'assistant ferme le contrôle ouvert du type');
-  verif(ecritures().length === 0, 'tout le geste : aucune requête autre que GET', ecritures());
+  verif(ecritures().length === 0, 'tout le geste jusqu\'ici : aucune requête autre que GET', ecritures());
+
+  // ——— Étape 4 « Vérifier et écrire » (Task 4). La page relue (rien de l'écran d'avant), le chemin de la maquette : « Hygiène
+  // renforcée », sur place, 60 min, inopinée ; d'Hygiène et qualité et de « 1.2.03 · Période de Fêtes » ; « Allergènes » décochée.
+  const GATE = 'Écritures dans TF Buddy fermées : l\'essai sur l\'environnement de test n\'a pas encore conclu.';
+  const memeTexte = (a, b2) => String(a || '').replace(/’/g, '\'') === String(b2 || '').replace(/’/g, '\'');
+  const resume = () => p.evaluate(() => {
+    const a = document.querySelector('.sva-as'); if (!a) { return null; }
+    const txt = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
+    const bt = [...a.querySelectorAll(':scope > .sva-ty-btns button')].find(x => /^Écri/.test(txt(x)));
+    return { lignes: [...a.querySelectorAll('.sva-as-res tr')].map(tr => [...tr.querySelectorAll('td')].map(txt)), titre: txt(a.querySelector('.sva-as-part-h')),
+      part: [...a.querySelectorAll('.sva-as-part li')].map(txt), ops: [...a.querySelectorAll('.sva-as-err .sva-l2-ops li')].map(txt),
+      bouton: bt ? { txt: txt(bt), off: bt.disabled } : null };
+  });
+  const ecritsDepuis = n => ECRITS.slice(n).map(e => e.m + ' ' + e.chemin);
+  const TYPES0 = TYPES.length;
+  await p.reload({ waitUntil: 'load' });
+  await p.waitForFunction(() => [...document.querySelectorAll('button')].some(e => /^\s*Types de visite\s*$/.test(e.textContent)), null, { timeout: 30000 });
+  await clic('^Types de visite$');
+  await p.waitForSelector('.sva-l2-tab', { timeout: 30000 });
+  // Hygiène et qualité choisie d'abord, comme dans la maquette (« Dupliquer « Hygiène et qualité » » sous la liste).
+  await p.evaluate(() => [...document.querySelectorAll('.sva-ty-liste tbody tr')].find(e => /^Hygiène et qualité$/.test(e.querySelector('td').textContent.trim())).click());
+  await attendre(() => /^Hygiène et qualitéAssistant du type$/.test(document.querySelector('.sva-ty-d h3').textContent.trim()));
+  await clic('^\\+ Nouveau type$');
+  await p.waitForSelector('.sva-as', { timeout: 10000 });
+  await p.fill('#sva-as-nom', 'Hygiène renforcée');
+  await p.fill('.sva-as .sva-ty-reg input[type=number]', '60'); await p.dispatchEvent('.sva-as .sva-ty-reg input[type=number]', 'change');
+  await bouton('^Inopinée$');
+  await bouton('^Suivant$');
+  await attendre(() => /Partir de/.test((document.querySelector('.sva-as .sva-se.cur') || {}).textContent || ''));
+  await source('un type de visite');
+  await attendre(() => !!document.querySelector('.sva-as-src select'));
+  await p.selectOption('.sva-as-src select', 'hygiene');
+  await piedEst('^12 contrôles proposés');
+  await source('De checklists');
+  await p.waitForSelector('#sva-as-clq', { timeout: 10000 });
+  await p.fill('#sva-as-clq', 'fêtes');
+  await attendre(() => /Période de Fêtes/.test((document.querySelector('.sva-as-cls') || {}).textContent || ''));
+  await cocheCl('Période de Fêtes');
+  await piedEst('^15 contrôles proposés');
+  await bouton('^Suivant$');
+  await p.waitForSelector('.sva-as-tab', { timeout: 10000 });
+  await caseDe('Allergènes affichés et à jour');
+  await attendre(() => [...document.querySelectorAll('.sva-as-tab tr.clic.off')].length === 1);
+  await bouton('^Suivant$');
+  await attendre(() => /Vérifier et écrire/.test((document.querySelector('.sva-as .sva-se.cur') || {}).textContent || ''));
+  let Z = await resume();
+  const RESUME = [['Type', 'Hygiène renforcée · sur place · 60 min · inopinée · rapport automatique : non'],
+    ['Checklist TF Buddy', '« Visite · Hygiène renforcée » — nouvelle'],
+    ['Contrôles', '14, dans 4 modules : Hygiène 5, Qualité 3, Nettoyage 3, Période de Fêtes 3'],
+    ['Tâches de visite reprises', '11, de « Hygiène et qualité » — aucune recréée'],
+    ['Tâches du magasin', '3, de « 1.2.03 · Période de Fêtes » — jamais modifiées'],
+    ['Tâches créées', '0']];
+  verif(JSON.stringify(Z.lignes) === JSON.stringify(RESUME), 'étape 4 : le résumé de la maquette — type, checklist nouvelle, 14 contrôles dans 4 modules, 11 tâches de visite, 3 du magasin, 0 créée', Z.lignes);
+  const PART = ['Créer la checklist « Visite · Hygiène renforcée », sans poste ni heure.', 'Y ajouter les 14 tâches.', 'Les ranger dans l\'ordre des contrôles.',
+    'Relire la checklist : le type n\'est enregistré que si l\'ordre relu est le bon.'];
+  verif(Z.titre === 'Ce qui part dans TF Buddy' && Z.part.length === PART.length && Z.part.every((t, i) => memeTexte(t, PART[i])), '« Ce qui part dans TF Buddy » : les 4 opérations de la maquette', Z.part);
+  A = await assistant();
+  verif(A.boutons.join(' | ') === 'Écrire dans TF Buddy | Précédent' && Z.bouton && !Z.bouton.off, 'étape 4 : « Écrire dans TF Buddy », « Précédent »', A.boutons);
+  verif(ECRITS.length === 0, 'étape 4 affichée : rien n\'est écrit', ecritsDepuis(0));
+  await vue('reel-assistant-4.png');
+
+  // Deux réglages changés à l'étape 3 : la photo d'une tâche de visite, le score d'une tâche du magasin.
+  await bouton('^Précédent$'); await p.waitForSelector('.sva-as-tab', { timeout: 10000 });
+  await ligneDe('Sol zone production propre');
+  await p.waitForSelector('.sva-as .sva-l2-ed', { timeout: 10000 });
+  await bouton('^Obligatoire$');
+  await attendre(() => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => /Sol zone/.test(tr.textContent)).querySelectorAll('td')[5].textContent.trim() === 'obligatoire');
+  await bouton('^Fermer$'); await attendre(() => !document.querySelector('.sva-as .sva-l2-ed'));
+  await ligneDe('Dégustation de bûches');
+  await p.waitForSelector('.sva-as .sva-l2-ed', { timeout: 10000 });
+  await p.evaluate(() => { const s2 = [...document.querySelectorAll('.sva-as .sva-l2-ed select')].find(x => [...x.options].some(o => o.textContent.trim() === '×2'));
+    s2.value = '2'; s2.dispatchEvent(new Event('change', { bubbles: true })); });
+  await attendre(() => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => /bûches/.test(tr.textContent)).querySelectorAll('td')[7].textContent.trim() === '×2');
+  await bouton('^Fermer$'); await attendre(() => !document.querySelector('.sva-as .sva-l2-ed'));
+  await bouton('^Suivant$');
+  await attendre(() => /Vérifier et écrire/.test((document.querySelector('.sva-as .sva-se.cur') || {}).textContent || ''));
+  Z = await resume();
+  verif(Z.part.length === 5 && /2 contrôles/.test(Z.part[4]), '« Ce qui part » : les réglages de 2 contrôles en plus', Z.part);
+  verif(ECRITS.length === 0, 'réglages changés : rien n\'est écrit avant « Écrire dans TF Buddy »', ecritsDepuis(0));
+
+  // La porte fermée (409) au formulaire : le message tel quel, l'assistant reste à l'étape 4 avec tout son état ; le type existe.
+  const SOL = DEJA.tache, BUCHES = 3919;
+  const attendus = HYG.formulaire.filter(l => TACHE[l.tache].ref !== 'allergenes').map(l => l.tache).concat([3919, 3921, 3920]);
+  REFUS_E.formulaire = { statut: 409, corps: { error: GATE, statut: 409 } };
+  await bouton('^Écrire dans TF Buddy$');
+  await attendre(() => /fermées/.test((document.querySelector('.sva-as-err') || {}).textContent || ''));
+  await attendre(() => !!document.querySelector('.sva-as > .sva-ty-btns button:not([disabled])'));
+  A = await assistant(); Z = await resume();
+  verif(memeTexte(A.err, GATE), '409 : le message de la porte, tel quel', A.err);
+  verif(A.etapes[3].etat === 'cur' && JSON.stringify(Z.lignes) === JSON.stringify(RESUME) && Z.part.length === 5, '409 : l\'assistant reste à l\'étape 4, avec son état', { etapes: A.etapes, lignes: Z.lignes });
+  let E1 = ecritsDepuis(0);
+  const cadre1 = ECRITS[0] && ECRITS[0].corps, nouveau = cadre1 && cadre1.types.find(t => t.nom === 'Hygiène renforcée');
+  const CODE = nouveau ? nouveau.code : '';
+  verif(E1.join(' | ') === 'PUT /visites/cadre | PUT /visites/types/' + CODE + '/formulaire', '« Écrire » : PUT /visites/cadre, puis PUT /visites/types/<code>/formulaire', E1);
+  verif(cadre1.types.length === TYPES0 + 1 && nouveau.copieDe === 'hygiene' && nouveau.mode === 'sur_place' && nouveau.duree === 60 && nouveau.annoncee === false && nouveau.rapportAuto === false
+    && cadre1.types.filter(t => t.copieDe).length === 1 && cadre1.types.every(t => !('checklist' in t) && !('taches' in t) && !('formulaire' in t)),
+    'PUT /visites/cadre : tous les types, le nouveau avec copieDe « hygiene », sans checklist, tâches ni formulaire', cadre1.types.map(t => [t.code, t.nom, t.copieDe]));
+  const form1 = ECRITS[1].corps.controles;
+  verif(JSON.stringify(form1.map(l => l.tache)) === JSON.stringify(attendus) && form1.every(l => l.nouvelle === null)
+    && form1.slice(11).every(l => l.moduleNom === 'Période de Fêtes') && form1.slice(0, 11).every(l => !('moduleNom' in l)),
+    'le formulaire : les 14 lignes gardées seules, dans l\'ordre ; le module nouveau avec son nom', form1);
+  await attendre(() => [...document.querySelectorAll('.sva-ty-liste tbody tr')].some(tr => !tr.classList.contains('brouillon') && /Hygiène renforcée/.test(tr.textContent)));
+  L = await listeTypes();
+  verif(L.length === TYPES0 + 1 && !L.some(l => l.brouillon) && L.filter(l => /Hygiène renforcée/.test(l.td[0])).length === 1 && L.find(l => l.on).td[0] === 'Hygiène renforcée',
+    '409 : le type est dans la liste (relue), une fois, choisi ; plus de brouillon', L.map(l => [l.td[0], l.on, l.brouillon]));
+
+  // TF Buddy refuse (424, avec les opérations) : le message et les opérations refusées ; relancer garde le même code, sans copieDe.
+  REFUS_E.formulaire = { statut: 424, corps: { error: 'TF Buddy n’a pas l’ordre demandé : le formulaire du type n’est pas changé', statut: 424,
+    operations: [{ quoi: 'Ajouter « Dégustation de bûches »', ok: true, code: 201 }, { quoi: 'Ordre de la checklist', ok: false, code: 500, erreur: 'HTTP 500' }], checklist: 299, relu: [] } };
+  let e0 = ECRITS.length;
+  await bouton('^Écrire dans TF Buddy$');
+  await attendre(() => /ordre demandé/.test((document.querySelector('.sva-as-err') || {}).textContent || ''));
+  await attendre(() => !!document.querySelector('.sva-as > .sva-ty-btns button:not([disabled])'));
+  A = await assistant(); Z = await resume();
+  verif(/^TF Buddy n.a pas l.ordre demandé : le formulaire du type n.est pas changé/.test(A.err) && JSON.stringify(Z.ops) === JSON.stringify(['Ordre de la checklist : HTTP 500']),
+    '424 : le message et la liste des opérations refusées', { err: A.err, ops: Z.ops });
+  verif(A.etapes[3].etat === 'cur' && JSON.stringify(Z.lignes) === JSON.stringify(RESUME), '424 : l\'assistant reste à l\'étape 4, avec son état');
+  E1 = ecritsDepuis(e0);
+  const cadre2 = ECRITS[e0].corps;
+  verif(E1.join(' | ') === 'PUT /visites/cadre | PUT /visites/types/' + CODE + '/formulaire' && cadre2.types.length === TYPES0 + 1
+    && cadre2.types.filter(t => t.nom === 'Hygiène renforcée').map(t => t.code).join() === CODE && !cadre2.types.some(t => t.copieDe),
+    'relancer : PUT /visites/cadre avec le même code, sans copieDe — pas de second type', cadre2.types.map(t => [t.code, t.nom, t.copieDe]));
+  verif(TYPES.length === TYPES0 + 1 && TYPES.filter(t => t.nom === 'Hygiène renforcée').length === 1, 'un seul type « Hygiène renforcée » enregistré', TYPES.map(t => t.nom));
+
+  // Le formulaire écrit, un réglage refusé : la tâche refusée est dite, l'assistant reste ; relancer n'envoie que ce qui reste.
+  REFUS_E.formulaire = null;
+  REFUS_E.controles[BUCHES] = { statut: 422, corps: { error: 'Module attendu : la tâche n° 3919 n’est dans aucun formulaire et sa sous-catégorie n’en donne pas', statut: 422 } };
+  e0 = ECRITS.length;
+  await bouton('^Écrire dans TF Buddy$');
+  await attendre(() => /Module attendu/.test((document.querySelector('.sva-as-err') || {}).textContent || ''));
+  await attendre(() => !!document.querySelector('.sva-as > .sva-ty-btns button:not([disabled])'));
+  A = await assistant();
+  E1 = ecritsDepuis(e0);
+  verif(E1.join(' | ') === ['PUT /visites/cadre', 'PUT /visites/types/' + CODE + '/formulaire', 'PUT /visites/controles/' + SOL, 'PUT /visites/controles/' + BUCHES].join(' | '),
+    'puis un PUT /visites/controles/{tache} par tâche dont les réglages ont changé, après le formulaire', E1);
+  const regSol = ECRITS[e0 + 2].corps, regBu = ECRITS[e0 + 3].corps;
+  verif(regSol.photo === 'obligatoire' && regBu.score === true && regBu.poids === 2 && regBu.photo === 'obligatoire'
+    && [regSol, regBu].every(o => !('nom' in o) && !('nomNl' in o) && !('module' in o)), 'les réglages du cockpit seuls (ni nom, ni néerlandais)', [regSol, regBu]);
+  verif(/^Dégustation de bûches : Module attendu/.test(A.err) && A.etapes[3].etat === 'cur', 'un réglage refusé : la tâche refusée et le message, l\'assistant reste à l\'étape 4', A.err);
+  delete REFUS_E.controles[BUCHES];
+  REFUS_E.delai = 400;
+  e0 = ECRITS.length;
+  await bouton('^Écrire dans TF Buddy$');
+  Z = await resume();
+  verif(Z.bouton && Z.bouton.off, 'pendant l\'envoi : le bouton est désactivé', Z.bouton);
+  await attendre(() => !document.querySelector('.sva-as'));
+  REFUS_E.delai = 0;
+  E1 = ecritsDepuis(e0);
+  verif(E1.join(' | ') === 'PUT /visites/controles/' + BUCHES, 'relancer : seul le réglage resté en attente repart', E1);
+  await attendre(m2 => ((document.querySelector('.gc-msg') || {}).textContent || '').trim().replace(/’/g, '\'') === m2, 'Type créé, formulaire écrit dans TF Buddy');
+  await attendre(() => /^Hygiène renforcée/.test(document.querySelector('.sva-ty-d h3').textContent.trim()) && document.querySelectorAll('.sva-l2-tab tr.clic').length === 14);
+  L = await listeTypes();
+  verif(L.find(l => l.on).td[0] === 'Hygiène renforcée' && L.length === TYPES0 + 1, 'écrit : l\'assistant se ferme, le type est choisi, « Type créé, formulaire écrit dans TF Buddy », ses 14 contrôles', L.filter(l => l.on));
+
+  // « Assistant du type » sur un type existant : pas de copieDe, le même code, la checklist « Visite · <nom> » dite existante.
+  await p.evaluate(() => [...document.querySelectorAll('.sva-ty-liste tbody tr')].find(e => /^Hygiène et qualité$/.test(e.querySelector('td').textContent.trim())).click());
+  await attendre(() => /^Hygiène et qualitéAssistant du type$/.test(document.querySelector('.sva-ty-d h3').textContent.trim()));
+  await clic('^Assistant du type$');
+  await p.waitForSelector('.sva-as', { timeout: 10000 });
+  await bouton('^Suivant$'); await p.waitForSelector('.sva-as-tab', { timeout: 10000 });
+  await bouton('^Suivant$');
+  await attendre(() => /Vérifier et écrire/.test((document.querySelector('.sva-as .sva-se.cur') || {}).textContent || ''));
+  Z = await resume();
+  verif(JSON.stringify(Z.lignes[1]) === JSON.stringify(['Checklist TF Buddy', '« Visite · Hygiène et qualité » — existante']) && !/^Créer/.test(Z.part[0]),
+    'type existant : « Visite · Hygiène et qualité » existante, rien à créer', { l: Z.lignes, part: Z.part });
+  e0 = ECRITS.length;
+  await bouton('^Écrire dans TF Buddy$');
+  await attendre(() => !document.querySelector('.sva-as'));
+  E1 = ecritsDepuis(e0);
+  const cadre3 = ECRITS[e0].corps;
+  verif(E1.join(' | ') === 'PUT /visites/cadre | PUT /visites/types/hygiene/formulaire' && cadre3.types.length === TYPES0 + 1 && !cadre3.types.some(t => t.copieDe)
+    && cadre3.types.some(t => t.code === 'hygiene' && t.nom === 'Hygiène et qualité'), 'type existant : PUT /visites/cadre sans copieDe, le même code ; son formulaire', E1);
+  await attendre(m2 => ((document.querySelector('.gc-msg') || {}).textContent || '').trim().replace(/’/g, '\'') === m2, 'Type enregistré, formulaire écrit dans TF Buddy');
+  verif(true, 'type existant : « Type enregistré, formulaire écrit dans TF Buddy »');
   verif(erreurs.length === 0, 'aucune erreur de page', erreurs);
 
   console.log('appels /api/ (tous servis en local) :', appels.length);

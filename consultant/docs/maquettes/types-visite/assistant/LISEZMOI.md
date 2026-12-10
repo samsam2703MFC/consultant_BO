@@ -3,7 +3,7 @@
 Demande de Sam : « Est-ce que chaque type de visite a un assistant pour rajouter les checklists et tâches ? » — « Les deux, fais les
 maquettes » : reprendre une checklist TF Buddy existante dans un type, et un assistant pas à pas pour construire un type.
 
-Rien n'est codé : c'est ce qu'on valide. Les maquettes sont dessinées sur le vrai écran (lot 2, Types de visite), ouvert hors ligne
+Validé par Sam, puis codé (10/12/2026) : les captures réelles sont en bas. Les maquettes sont dessinées sur le vrai écran (lot 2, Types de visite), ouvert hors ligne
 avec l'API simulée de `../lot2/reel.js`. Régénérer : `node consultant/docs/maquettes/types-visite/assistant/generer.js`.
 
 | Fichier | Ce qu'il montre |
@@ -28,3 +28,21 @@ Choix proposés :
 Sont des EXEMPLES : le type « Hygiène renforcée », les numéros TF Buddy. Réelle : la checklist « 1.2.03 · Période de Fêtes » et ses
 trois tâches (`consultant/bin/checklist_periode_fetes.php`). La liste des checklists du magasin se lirait par
 `GET /operational-framework/checklists` et leurs tâches par `GET /operational-framework/checklists/{id}/tasks` (contrat de TF Buddy).
+
+## Captures réelles
+
+Le cockpit codé, ouvert hors ligne avec l'API simulée (aucune requête ne quitte la machine), à comparer aux maquettes. Les mêmes
+gestes sont vérifiés (une vérification ratée arrête le script, code 1), écritures comprises : leur ordre et leurs corps, la porte
+fermée (409), un refus de TF Buddy (424), un réglage refusé puis relancé seul.
+Régénérer : `node consultant/docs/maquettes/types-visite/assistant/reel.js` (php et Playwright requis).
+
+| Fichier | Ce qu'il montre | Maquette |
+|---|---|---|
+| `reel-type.png` | Le type ouvert, « Assistant du type » dans son en-tête, « Ajouter : Une tâche · Une checklist TF Buddy ». | `apres-type.png` |
+| `reel-checklist.png` | « Une checklist TF Buddy » : « fêtes » cherchée, ses trois tâches cochées, le module nouveau proposé. | `apres-checklist.png` |
+| `reel-assistant-1.png` | Étape 1 « Le type » : « Hygiène renforcée », sur place, 60 min, inopinée ; le brouillon dans la liste. | `apres-assistant-1.png` |
+| `reel-assistant-2.png` | Étape 2 « Partir de » : Hygiène et qualité et la checklist « 1.2.03 · Période de Fêtes », 15 contrôles proposés. | `apres-assistant-2.png` |
+| `reel-assistant-3.png` | Étape 3 « Les contrôles » : par module, « Allergènes » décochée, 14 gardés sur 15. | `apres-assistant-3.png` |
+| `reel-assistant-4.png` | Étape 4 « Vérifier et écrire » : le résumé, ce qui part dans TF Buddy, « Écrire dans TF Buddy ». | `apres-assistant-4.png` |
+
+Écarts voulus : les apostrophes typographiques (’) de l'écran ; à l'étape 2, l'heure « quand » telle que TF Buddy la rend (« 11:00 »).
