@@ -94,7 +94,8 @@ jobs:
       # compte = consultant (Sam, 10/12/2026) : le compte consultant du cockpit (PanelApi::config(), celui qui sert à TF Buddy)
       # se connecte à l'environnement de test. Sur le serveur, ses téléphone et mot de passe sont recopiés dans erp_cles
       # (pil_tfbuddy_test_phone, …_password) avec la base https://test.tfbuddy.com/api/v1, par erpCleEcrire ; rien ne
-      # passe par le runner ni par le journal.
+      # passe par le runner ni par le journal. Le compte admin du cockpit (ErpApi::config()) y est recopié aussi
+      # (…_admin_phone, …_admin_password) : l'essai ne s'en sert que pour lire la liste des employés du magasin.
       - name: Compte de test = compte consultant du cockpit
         if: ${{ github.event.inputs.compte == 'consultant' }}
         env:
@@ -120,6 +121,20 @@ jobs:
           echo (erpCle('pil_tfbuddy_test_phone') !== '' && erpCle('pil_tfbuddy_test_password') !== '')
               ? "Compte consultant recopié pour l'environnement de test (test.tfbuddy.com).\n"
               : "Compte de test : écriture dans erp_cles non relue.\n";
+          // Le compte admin du cockpit (Paramètres › ERP), pour la seule lecture de GET /shops/{id}/employees, refusée au
+          // consultant (Sam, 10/12/2026) : …_admin_phone, …_admin_password.
+          require $racine . '/shared/src/erp_api.php';
+          $a = ErpApi::config();
+          if (trim((string) ($a['phone'] ?? '')) === '' || (string) ($a['password'] ?? '') === '') {
+              echo "Compte admin du cockpit introuvable : la liste des employés restera celle des évalués.\n";
+              exit(0);
+          }
+          erpCleEcrire('pil_tfbuddy_test_admin_phone', trim((string) $a['phone']), true, 'TF Buddy (environnement de test)', 'pil');
+          erpCleEcrire('pil_tfbuddy_test_admin_password', (string) $a['password'], true, 'TF Buddy (environnement de test)', 'pil');
+          erpCle('');
+          echo (erpCle('pil_tfbuddy_test_admin_phone') !== '' && erpCle('pil_tfbuddy_test_admin_password') !== '')
+              ? "Compte admin recopié pour la liste des employés (lecture seule).\n"
+              : "Compte admin : écriture dans erp_cles non relue.\n";
           PHP
           sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" "cd '${TARGET_DIR}' && php" < "$f"
           rm -f "$f"
