@@ -423,6 +423,12 @@ function socRunQueue(?string $postId = null, int $max = 60): array
             if (!Meta::configured()) { throw new MetaError('token Meta absent : à saisir dans Paramètres → API Meta → Clés d’accès Meta', 190); }
             // Les offres du post encore exactes (prix, promotion) dans TFBuddy, sinon la publication s'arrête.
             if ((string) $r['shop_id'] !== 'marque' && ($ecarts = socVerifierOffres($post, (string) $r['shop_id']))) { throw new SocBlocage(implode(' ; ', $ecarts)); }
+            // Réglage « Bloquer » de la vérification des posts (src/verifcm.php ; d'office « Conseiller » : jamais retenu) :
+            // le post reste en file, il part dès qu'il est corrigé ou gardé tel quel.
+            if (($retenu = socVerifRetenu($post)) !== null) {
+                Db::exec("UPDATE mar_sa_publication SET statut = 'attente', essais = GREATEST(essais - 1, 0), erreur = ?, maj_le = ? WHERE id = ?", [mb_substr('Publication ' . $retenu, 0, 500), $now, $r['id']]);
+                continue;
+            }
             $msg = socMessage($post, $shop, (string) $r['canal']);
             $mid = match ((string) $r['canal']) {
                 'ig' => socPublishIg($post, $shop, $msg), 'fb_story' => socPublishFbStory($post, $shop), 'ig_story' => socPublishIgStory($post, $shop),

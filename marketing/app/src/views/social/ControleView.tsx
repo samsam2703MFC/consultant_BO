@@ -7,6 +7,7 @@ import { addDays, dLabel, dShort, iso } from '../../lib/social/format'
 import { avatarSocial, lireCalendriers } from '../../lib/social/api-controle'
 import Aide from '../../components/Aide'
 import Erreur from '../../components/Erreur'
+import { RapportSemaine, ReglagesVerification } from './VerificationCm'
 
 /**
  * Contrôle des posts — l'écran « Contrôle » du module Social (SA Controle.dc.html), réécrit dans le Marketing
@@ -149,7 +150,38 @@ function peindre(ctx: CanvasRenderingContext2D, W: number, H: number, marques: M
   }
 }
 
+type VueControle = 'posts' | 'auto' | 'rapport'
+const VUES_CONTROLE: [VueControle, string][] = [
+  ['posts', 'Posts à contrôler'],
+  ['auto', 'Vérification automatique'],
+  ['rapport', 'Rapport de la semaine'],
+]
+
+/**
+ * Les trois onglets de Contrôle des posts (10/12/2026) : le contrôle à la main des posts publiés par les boutiques, puis la
+ * vérification par le community manager de la marque (ses réglages, son rapport de la semaine — VerificationCm.tsx).
+ * `?onglet=auto|rapport` ouvre l'onglet (lien du rapport envoyé par e-mail).
+ */
 export default function ControleView() {
+  const [vue, setVue] = useState<VueControle>(() => {
+    const o = new URLSearchParams(window.location.search).get('onglet')
+    return o === 'auto' || o === 'rapport' ? o : 'posts'
+  })
+  return (
+    <div className="social-native">
+      <div className="vcm-onglets" role="tablist">
+        {VUES_CONTROLE.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={vue === k} className={`vcm-onglet${vue === k ? ' is-on' : ''}`} onClick={() => setVue(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {vue === 'posts' ? <ControlePosts /> : vue === 'auto' ? <ReglagesVerification /> : <RapportSemaine />}
+    </div>
+  )
+}
+
+function ControlePosts() {
   const { chargement, erreur, serveur, etat } = useSocial()
   const today = serveur?.today ?? iso(new Date())
   const pret = chargement === 'pret' && !!etat

@@ -4874,6 +4874,140 @@ SocIa::$transport = $iaAvant; SocPubHttp::$transport = null;
 socSettingPut('anthropic_api_key', $cleAvant, true); socSettingPut('ia_modele', null, false);
 check('publics proposés : le CRM est indisponible tant que le consentement RGPD n’est pas confirmé', (bool) array_filter($fr('GET', '/pub/publics')[1]['publics'], static fn ($x) => $x['id'] === 'crm' && !empty($x['indisponible'])));
 
+echo "Vérification des posts par le community manager de la marque (10/12/2026)\n";
+// Sam, 08/12/2026 : « le community manager Trooper doit vérifier les posts, à chaque post émis et une fois par semaine » ;
+// maquettes validées le 10/12/2026 : posts de Trooper et du siège, pas des franchisés ; il conseille, il ne bloque pas.
+unset($_SERVER['HTTP_X_TROOPER_JETON']);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+$rg = socVerifReglages();
+check('vérification : réglages par défaut — à chaque post, passe le lundi à 08:00, posts de Trooper et du siège, conseiller, 8 contrôles',
+    $rg['emission'] && $rg['hebdo'] && $rg['jour'] === 1 && $rg['heure'] === '08:00' && $rg['portee'] === ['trooper' => true, 'siege' => true, 'franchise' => false]
+    && $rg['mode'] === 'conseiller' && count(array_filter($rg['controles'])) === 8, json_encode($rg));
+[$code] = $fr('PUT', '/verifications/reglages', ['heure' => '25:00']);
+check('vérification : une heure illisible est refusée (422)', $code === 422);
+[$code, $b] = $fr('PUT', '/verifications/reglages', ['portee' => ['franchise' => true], 'adresses' => 'siege@atelierby.be, pdg@atelierby.be', 'rapport' => true]);
+check('vérification : les posts des franchisés restent hors de portée ; adresses du siège gardées', $code === 200 && $b['reglages']['portee']['franchise'] === false
+    && $b['reglages']['adresses'] === ['siege@atelierby.be', 'pdg@atelierby.be'] && str_starts_with((string) $b['prochainePasse'], date('Y-m-d', strtotime('next monday'))) === (date('w') !== '1' || date('H:i') >= '08:00'), json_encode($b));
+socStateSave(['shops' => [['id' => '4', 'langs' => ['nl']]]]);
+$iaAvantV = SocIa::$transport; $cleAvantV = socSetting('anthropic_api_key');
+socSettingPut('anthropic_api_key', '', true);
+// À chaque post émis : une mission en attente, rien de plus dans la requête.
+$jV = date('Y-m-d', strtotime('+3 days'));
+[$code, $b] = $fr('POST', '/integration/posts', ['texte' => "Proeverij in onze winkel in Halle! Elke zaterdag kunt u onze brioche komen proeven, met -20% op alle brioches. Info: https://concurrent.example/promo @boulangerie", 'pages' => ['4']]);
+$vid = (string) ($b['post']['id'] ?? '');
+$att = Db::rows('SELECT etat, declencheur, source FROM mar_sa_verification WHERE post_id = ?', [$vid]);
+check('vérification : un post émis par Trooper ouvre une mission en attente (source trooper), le brouillon est créé quand même', $code === 201 && count($att) === 1
+    && $att[0]['etat'] === 'attente' && $att[0]['declencheur'] === 'emission' && $att[0]['source'] === 'trooper', json_encode($att));
+$fr('POST', '/integration/posts/' . $vid . '/programmer', ['date' => $jV, 'heure' => '09:00']);
+check('vérification : le même post programmé sans changer son contenu (date mise à part) ne double pas la mission en attente',
+    (int) Db::row("SELECT COUNT(*) n FROM mar_sa_verification WHERE post_id = ? AND etat = 'attente'", [$vid])['n'] === 1);
+$t = socVerifTraiter(200);
+[$code, $b] = $fr('GET', '/verifications/posts/' . $vid);
+$cv = array_column($b['verification']['controles'] ?? [], null, 'cle');
+check('vérification : la mission est faite par le cron — 8 contrôles, à corriger', $t['faites'] >= 1 && $code === 200 && count($cv) === 8
+    && $b['verification']['verdict'] === 'a_corriger' && $b['post']['aJour'] === true, json_encode($b));
+check('vérification : « -20% » sans offre du réseau rattachée → prix à corriger (majeure)', ($cv['prix']['ok'] ?? null) === false && $cv['prix']['gravite'] === 'majeure'
+    && str_contains($cv['prix']['detail'], 'Campagnes › Offres'), json_encode($cv['prix'] ?? null));
+check('vérification : lien et mention externes → à corriger, le webshop seul est permis', ($cv['liens']['ok'] ?? null) === false
+    && str_contains($cv['liens']['detail'], 'concurrent.example') && str_contains($cv['liens']['detail'], '@boulangerie'), json_encode($cv['liens'] ?? null));
+check('vérification : Page de Halle en néerlandais, texte néerlandais → langue conforme', ($cv['langue']['ok'] ?? null) === true, json_encode($cv['langue'] ?? null));
+check('vérification : sans l’IA, logo, typographies et orthographe ne sont jamais dits conformes (non vérifiés)', array_key_exists('ton', $cv) && $cv['ton']['ok'] === null
+    && ($cv['logo']['ok'] ?? 1) === true && str_contains($b['verification']['resume'], 'points à corriger'), json_encode([$cv['ton'] ?? null, $b['verification']['resume']], JSON_UNESCAPED_UNICODE));
+check('vérification : sans l’IA, la correction proposée retire le lien et la mention externes, le reste mot pour mot', is_array($b['verification']['correction'])
+    && !str_contains($b['verification']['correction']['texte'], 'concurrent.example') && str_contains($b['verification']['correction']['texte'], '-20% op alle brioches')
+    && $b['verification']['correction']['avant']['texte'] === socItem('posts', $vid)['text'], json_encode($b['verification']['correction'] ?? null));
+check('vérification : conseiller — le post garde sa date et son statut, rien n’est retenu à la publication', socItem('posts', $vid)['status'] === 'Programmé'
+    && socItem('posts', $vid)['date'] === $jV && socVerifRetenu(socItem('posts', $vid)) === null);
+// Mode « Bloquer » : un écart majeur retient la publication.
+$rgAvantV = socSetting('verification_cm');
+socSettingPut('verification_cm', array_replace(socVerifReglages(), ['mode' => 'bloquer']), false);
+check('vérification : en mode « Bloquer », un écart majeur retient le post', str_contains((string) socVerifRetenu(socItem('posts', $vid)), 'majeure'));
+socSettingPut('verification_cm', $rgAvantV, false);
+// Appliquer la correction : le texte remplacé, le post repart en vérification.
+[$code, $b] = $fr('POST', '/verifications/posts/' . $vid . '/suite', ['suite' => 'appliquer']);
+$cv2 = array_column($b['verification']['controles'] ?? [], null, 'cle');
+check('vérification : « Appliquer la correction » remplace le texte et revérifie — liens conformes, la remise reste à corriger', $code === 200
+    && !str_contains(socItem('posts', $vid)['text'], 'concurrent') && ($cv2['liens']['ok'] ?? null) === true && ($cv2['prix']['ok'] ?? null) === false
+    && $b['verification']['declencheur'] === 'manuel' && count($b['missions']) >= 2 && !$b['enCours'], json_encode($b));
+[$code, $b] = $fr('POST', '/verifications/posts/' . $vid . '/suite', ['suite' => 'appliquer']);
+check('vérification : rien à appliquer de plus (409)', $code === 409);
+[$code, $b] = $fr('POST', '/verifications/posts/' . $vid . '/suite', ['suite' => 'garder']);
+check('vérification : « Garder tel quel » est noté (qui, quand)', $code === 200 && $b['verification']['suite'] === 'gardee' && $b['verification']['suitePar'] !== null);
+socSettingPut('verification_cm', array_replace(socVerifReglages(), ['mode' => 'bloquer']), false);
+check('vérification : gardé tel quel, le post n’est plus retenu même en mode « Bloquer »', socVerifRetenu(socItem('posts', $vid)) === null);
+socSettingPut('verification_cm', $rgAvantV, false);
+// Langue : un texte français sur la Page néerlandaise de Halle.
+[$code, $b] = $fr('POST', '/integration/posts', ['texte' => 'Découvrez notre nouvelle brioche, cuite chaque matin dans la boutique pour vous et votre famille.', 'pages' => ['4']]);
+$vid2 = (string) ($b['post']['id'] ?? '');
+[$code, $b] = $fr('POST', '/verifications/posts/' . $vid2);
+$cv3 = array_column($b['verification']['controles'] ?? [], null, 'cle');
+check('vérification : un texte français sur la Page de Halle (néerlandais) → langue à corriger (majeure)', ($cv3['langue']['ok'] ?? null) === false
+    && $cv3['langue']['gravite'] === 'majeure' && str_contains($cv3['langue']['detail'], 'néerlandais'), json_encode($cv3['langue'] ?? null));
+// Dates : une date annoncée après la fin de la promotion.
+$pP = socItem('posts', $vid2);
+$pP['promo'] = ['kind' => 'remise', 'value' => 10, 'label' => '-10 %', 'from' => date('Y-m-d'), 'to' => date('Y-m-d', strtotime('+5 days'))];
+$pP['textNl'] = 'Tot ' . date('j', strtotime('+20 days')) . ' ' . ['', 'januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'][(int) date('n', strtotime('+20 days'))] . ', tot dan!';
+socItemPut('posts', $pP);
+$l = socVerifMaintenant(socItem('posts', $vid2), 'manuel');
+$cv4 = array_column($l['controles'], null, 'cle');
+check('vérification : « Tot … » après la fin de la promotion → dates à corriger', ($cv4['dates']['ok'] ?? null) === false && str_contains($cv4['dates']['detail'], 'promotion finit'), json_encode($cv4['dates'] ?? null));
+check('vérification : Halle publie le texte néerlandais quand il existe → la langue redevient conforme', ($cv4['langue']['ok'] ?? null) === true, json_encode($cv4['langue'] ?? null));
+// Les posts des franchisés et les reposts ne sont pas relus.
+check('vérification : portée — Trooper, siège ; ni franchisé, ni repost, ni dark post', socVerifSource(['id' => 'troop-x']) === 'trooper' && socVerifSource(['id' => 'p1']) === 'siege'
+    && !socVerifEnPortee(['id' => 'f1', 'origin' => 'franchise']) && socVerifSource(['id' => 'r1', 'origin' => 'repost']) === null && socVerifSource(['id' => 'd1', 'dark' => true]) === null);
+$avantF = (int) Db::row('SELECT COUNT(*) n FROM mar_sa_verification')['n'];
+socVerifSignaler(null, ['id' => 'fV1', 'origin' => 'franchise', 'status' => 'Programmé', 'text' => 'x', 'shops' => ['4']]);
+check('vérification : un post de franchisé émis n’ouvre aucune mission', (int) Db::row('SELECT COUNT(*) n FROM mar_sa_verification')['n'] === $avantF);
+// Un post du siège (éditeur, POST /state) : une mission aussi.
+$pS = ['id' => 'pverif1', 'type' => 'Libre', 'title' => 'Nos fêtes en boutique', 'status' => 'Programmé', 'date' => $jV, 'time' => '12:00', 'text' => 'Nos fêtes en boutique : venez vous régaler !',
+    'textNl' => '', 'shops' => ['5'], 'marque' => false, 'ch' => ['5' => ['fb' => true, 'ig' => false]], 'fb' => true, 'ig' => false, 'media' => []];
+socStateSave(['changes' => ['posts' => ['upsert' => [$pS]]]]);
+check('vérification : un post du siège enregistré dans l’éditeur ouvre une mission (source siège)', (string) (Db::row('SELECT source FROM mar_sa_verification WHERE post_id = ?', ['pverif1'])['source'] ?? '') === 'siege');
+// L'IA : elle juge l'orthographe et propose la correction ; elle ne renverse pas un fait du serveur.
+socSettingPut('anthropic_api_key', 'sk-test-verif', true); socSettingPut('ia_modele', 'claude-opus-9', false);
+$iaCorps = null;
+SocIa::$transport = static function (string $m, string $url, array $h, ?string $body) use (&$iaCorps): array {
+    $iaCorps = json_decode((string) $body, true);
+    return [200, json_encode(['stop_reason' => 'end_turn', 'model' => 'claude-opus-9', 'content' => [['type' => 'text', 'text' => json_encode([
+        'logo' => ['ok' => true, 'gravite' => 'aucune', 'detail' => 'ok'], 'typo' => ['ok' => true, 'gravite' => 'aucune', 'detail' => 'ok'],
+        'photo' => ['ok' => true, 'gravite' => 'aucune', 'detail' => 'ok'], 'ton' => ['ok' => false, 'gravite' => 'mineure', 'detail' => 'Une faute : « régalé ».'],
+        'corrige' => true, 'texte' => 'Nos fêtes en boutique : venez vous régaler !!', 'texteNl' => 'IA invente un texte', 'raisons' => ['Orthographe.']])]]])];
+};
+[$code, $b] = $fr('POST', '/verifications/posts/pverif1');
+$cv5 = array_column($b['verification']['controles'] ?? [], null, 'cle');
+check('vérification : avec l’IA, l’orthographe est jugée et la correction proposée ; un texte vide reste vide', ($cv5['ton']['ok'] ?? null) === false
+    && $b['verification']['ia'] === 'claude-opus-9' && ($b['verification']['correction']['texteNl'] ?? 'x') === '' && ($b['verification']['correction']['texte'] ?? '') === 'Nos fêtes en boutique : venez vous régaler !!', json_encode($b['verification']));
+check('vérification : les faits du serveur partent avec la demande à l’IA', str_contains((string) json_encode($iaCorps, JSON_UNESCAPED_UNICODE), "Contrôles du serveur"));
+SocIa::$transport = static fn () => [200, json_encode(['stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => json_encode([
+    'logo' => ['ok' => true, 'gravite' => 'aucune', 'detail' => ''], 'typo' => ['ok' => true, 'gravite' => 'aucune', 'detail' => ''], 'photo' => ['ok' => true, 'gravite' => 'aucune', 'detail' => ''],
+    'ton' => ['ok' => true, 'gravite' => 'aucune', 'detail' => ''], 'corrige' => true, 'texte' => 'Nos fêtes à {ville} !', 'texteNl' => '', 'raisons' => []])]]])];
+$l = socVerifMaintenant(socItem('posts', 'pverif1'), 'manuel');
+check('vérification : une correction de l’IA qui ajoute une variable est écartée', $l['correction'] === null, json_encode($l['correction']));
+// La passe de la semaine et son rapport.
+SocIa::$transport = $iaAvantV; socSettingPut('anthropic_api_key', $cleAvantV ?? '', true); socSettingPut('ia_modele', null, false);
+$mails = [];
+SocVerifMail::$transport = static function (string $a, string $sujet, string $html) use (&$mails): bool { $mails[] = [$a, $sujet, $html]; return true; };
+socSettingPut('verification_cm_passe', null, false);
+$lundi8 = strtotime('monday this week 08:00');
+check('vérification : avant l’heure de la passe, rien', socVerifPasseSiDue($lundi8 - 60) === null || date('w') === '1');
+$passe = socVerifPasseSiDue($lundi8 + 120);
+check('vérification : la passe du lundi relit les posts programmés des 14 jours (Trooper et siège) et envoie le rapport au siège', is_array($passe) && $passe['posts'] >= 2
+    && count($mails) === 2 && $mails[0][0] === 'siege@atelierby.be' && str_contains($mails[0][1], 'Vérification des posts') && str_contains($mails[0][2], 'Nos fêtes en boutique'), json_encode([$passe, count($mails)]));
+check('vérification : la passe ne se refait pas la même semaine', socVerifPasseSiDue($lundi8 + 600) === null);
+check('vérification : une passe manquée de plus de 6 heures n’est pas rattrapée', (static function () use ($lundi8) { socSettingPut('verification_cm_passe', null, false); $r = socVerifPasseSiDue($lundi8 + 7 * 3600); return $r === null; })());
+SocVerifMail::$transport = null;
+[$code, $b] = $fr('GET', '/verifications/semaine', [], ['du' => date('Y-m-d')]);
+$ls = array_column($b['lignes'] ?? [], null, 'postId');
+check('vérification : rapport de la semaine — tuiles, une ligne par post relu (sa dernière vérification), source et motifs', $code === 200 && $b['tuiles']['relus'] === count($b['lignes'])
+    && isset($ls[$vid], $ls['pverif1']) && $ls[$vid]['source'] === 'trooper' && $ls['pverif1']['source'] === 'siege' && $b['du'] === date('Y-m-d', strtotime('monday this week')), json_encode($b));
+[$code, $b] = $fr('GET', '/verifications', [], ['depuis' => date('Y-m-d', strtotime('-1 day'))]);
+check('vérification : Trooper lit ses missions (GET /verifications), chacune nommée « Mission Trooper »', $code === 200 && count($b['missions']) >= 5
+    && str_starts_with($b['missions'][0]['mission'], 'Mission Trooper') && !isset($b['missions'][0]['correction']));
+[$code] = $fr('GET', '/verifications/posts/inconnu-xyz');
+[$code2] = $fr('POST', '/verifications/posts/inconnu-xyz');
+check('vérification : un post inconnu — la vue répond vide, revérifier 404', $code === 200 && $code2 === 404);
+socStateSave(['shops' => [['id' => '4', 'langs' => ['fr']]]]);
+
 echo "Authentification partagée avec le cockpit\n";
 Db::exec("INSERT INTO ceo_app_setting VALUES ('authSecret', ?), ('authPasswordHash', ?)", [json_encode('S3CR3T'), json_encode(password_hash('x', PASSWORD_DEFAULT))]);
 $exp = (string) (time() + 3600);

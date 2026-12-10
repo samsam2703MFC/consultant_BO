@@ -1,0 +1,139 @@
+openapi: 3.1.0
+info:
+  title: Social — la vérification des posts par le community manager de la marque
+  version: 1.0.0
+  description: |
+    Le community manager de la marque (Trooper, poste MET-26) relit les posts de Trooper et du siège : à chaque post émis,
+    et une passe chaque semaine (lundi 08:00 d'office) sur les posts programmés des 14 jours (10 décembre 2026,
+    `api/social/src/verifcm.php`). Chaque vérification est une mission (`mar_sa_verification`). Il CONSEILLE d'office :
+    il signale et propose une correction, il ne publie rien ; le mode « bloquer » retient à la file un post à écart
+    majeur ou bloquant, ni corrigé ni gardé tel quel.
+
+    Huit contrôles : logo, typo, prix, dates, langue, photo, ton, liens. Chacun rend `ok` = true (conforme), false (à
+    corriger, avec sa `gravite`) ou null (non vérifié : l'IA seule saurait juger, et sa clé manque).
+
+    Écarts au standard (`docs/API_REGISTRY.md`) : chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`,
+    erreurs `{error}` sans code machine, `GET /verifications` borné à 100 lignes, `…/suite` nomme un geste.
+servers:
+  - url: /marketing/social/api/v1/social
+security:
+  - sessionMarketing: []
+  - trooperJeton: []
+
+paths:
+  /verifications:
+    get:
+      summary: Les missions récentes du community manager (Trooper les lit)
+      parameters:
+        - { name: depuis, in: query, schema: { type: string, format: date }, description: 'Défaut : il y a 14 jours.' }
+      responses:
+        '200':
+          description: 100 missions au plus, les plus récentes d'abord.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  depuis: { type: string, format: date }
+                  qui: { type: string }
+                  missions: { type: array, items: { $ref: '#/components/schemas/Mission' } }
+        '401': { description: Pas de session, ou jeton de Trooper faux. }
+  /verifications/reglages:
+    get:
+      summary: Les réglages (Contrôle des posts › Vérification automatique)
+      responses:
+        '200': { description: Réglages et état, content: { application/json: { schema: { $ref: '#/components/schemas/EtatReglages' } } } }
+    put:
+      summary: Enregistrer les réglages (session du Marketing seulement)
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/Reglages' } } }
+      responses:
+        '200': { description: Réglages gardés, content: { application/json: { schema: { $ref: '#/components/schemas/EtatReglages' } } } }
+        '422': { description: 'Heure, jour, mode ou adresse illisible ; aucun contrôle allumé.' }
+  /verifications/semaine:
+    get:
+      summary: Le rapport d'une semaine (lundi → dimanche)
+      parameters:
+        - { name: du, in: query, schema: { type: string, format: date }, description: 'Un jour de la semaine voulue (défaut : aujourd’hui).' }
+      responses:
+        '200': { description: 'Message, tuiles (relus, conformes, aCorriger, corriges), une ligne par post relu.' }
+  /verifications/posts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: La vérification d'un post, ses missions
+      responses:
+        '200': { description: 'La dernière vérification faite (ou null), les 10 dernières missions, aJour, enCours.' }
+    post:
+      summary: Revérifier maintenant
+      responses:
+        '200': { description: La vue du post, avec la nouvelle mission. }
+        '404': { description: Post inconnu. }
+        '422': { description: 'Post non relisible (repost, publication lue chez Meta, dark post).' }
+  /verifications/posts/{id}/suite:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Appliquer la correction proposée, ou garder le post tel quel
+      requestBody:
+        content: { application/json: { schema: { type: object, required: [suite], properties: { suite: { type: string, enum: [appliquer, garder] } } } } }
+      responses:
+        '200': { description: La vue du post (après appliquer, une nouvelle mission est faite). }
+        '404': { description: Post inconnu. }
+        '409': { description: 'Pas de vérification, aucune correction, texte changé depuis, ou post déjà publié.' }
+        '422': { description: Suite inconnue. }
+
+components:
+  securitySchemes:
+    sessionMarketing: { type: apiKey, in: cookie, name: mar_session, description: Session du Marketing (identifiants de l'ERP). }
+    trooperJeton: { type: apiKey, in: header, name: X-Trooper-Jeton, description: 'Le jeton de Trooper (erp_cles « trooper_jeton_service »), en lecture seulement.' }
+  schemas:
+    Controle:
+      type: object
+      properties:
+        cle: { type: string, enum: [logo, typo, prix, dates, langue, photo, ton, liens] }
+        libelle: { type: string }
+        ok: { type: [boolean, 'null'] }
+        gravite: { type: [string, 'null'], enum: [mineure, majeure, bloquante, null] }
+        detail: { type: string }
+    Mission:
+      type: object
+      properties:
+        id: { type: integer }
+        mission: { type: string, description: '« Mission Trooper · vérification du post … »' }
+        postId: { type: string }
+        titre: { type: string }
+        declencheur: { type: string, enum: [emission, hebdo, manuel] }
+        source: { type: string, enum: [trooper, siege] }
+        etat: { type: string, enum: [attente, encours, faite, erreur] }
+        verdict: { type: [string, 'null'], enum: [conforme, a_corriger, null] }
+        gravite: { type: [string, 'null'] }
+        points: { type: integer }
+        controles: { type: array, items: { $ref: '#/components/schemas/Controle' } }
+        resume: { type: string }
+        ia: { type: [string, 'null'], description: Le modèle qui a relu, null sans IA. }
+        suite: { type: [string, 'null'], enum: [appliquee, gardee, null] }
+        demandeLe: { type: string }
+        faiteLe: { type: [string, 'null'] }
+    Reglages:
+      type: object
+      properties:
+        emission: { type: boolean }
+        hebdo: { type: boolean }
+        jour: { type: integer, minimum: 0, maximum: 6 }
+        heure: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        portee: { type: object, properties: { trooper: { type: boolean }, siege: { type: boolean }, franchise: { type: boolean, const: false } } }
+        mode: { type: string, enum: [conseiller, bloquer] }
+        controles: { type: object, additionalProperties: { type: boolean } }
+        rapport: { type: boolean }
+        adresses: { type: array, items: { type: string, format: email }, maxItems: 20 }
+    EtatReglages:
+      type: object
+      properties:
+        reglages: { $ref: '#/components/schemas/Reglages' }
+        controles: { type: object, additionalProperties: { type: string } }
+        prochainePasse: { type: [string, 'null'] }
+        dernierePasse: { type: [object, 'null'] }
+        ia: { type: boolean }
+        mail: { type: boolean }
+        qui: { type: string }

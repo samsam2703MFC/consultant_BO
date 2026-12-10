@@ -52,6 +52,7 @@ require_once __DIR__ . '/mediatheque.php';
 require_once __DIR__ . '/pubassistant.php';
 require_once __DIR__ . '/trooper.php';
 require_once __DIR__ . '/pubposts.php';
+require_once __DIR__ . '/verifcm.php';
 
 date_default_timezone_set('Europe/Brussels');
 
@@ -106,6 +107,8 @@ function socRoute(string $method, string $path): array
     }
 
     if (($r = sfAdminRoute($method, $path)) !== null) { return $r; }
+    // La vérification des posts par le community manager de la marque (10/12/2026, src/verifcm.php).
+    if (($r = socVerifRoute($method, $path)) !== null) { return $r; }
     if ($method === 'GET' && $path === '/state') { return [200, socStateGet()]; }
     if ($method === 'POST' && $path === '/state') { return [200, socStateSave(body())]; }
     if ($method === 'GET' && $path === '/shops') { return [200, ['shops' => socShops()]]; }

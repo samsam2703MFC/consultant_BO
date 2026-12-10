@@ -3,3 +3,4 @@
 2026-12-09T19:56:30Z Social : les routes du community manager du dashboard magasin (/integration/franchise/calendrier, propositions, posts) (Sam, 09/12/2026)
 2026-12-10T05:12Z cible des campagnes : types de clients de la fidélité (migration 061)
 2026-12-10T07:31:25Z Social : contrôle des publications hors module sur les Pages des boutiques (guet toutes les heures, retrait automatique ÉTEINT d'office, fil et e-mail de Trooper au Cockpit) (Sam, 10/12/2026)
+2026-12-10T07:31:41Z Social : vérification des posts par le community manager de la marque — missions à chaque post, passe du lundi, tâche verif du cron (Sam, 10/12/2026)
