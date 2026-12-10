@@ -11,9 +11,9 @@ $echecs = 0;
 $verifier = static function (bool $ok, string $m) use (&$echecs): void {
     if (!$ok) { $echecs++; fwrite(STDERR, 'ÉCHEC : ' . $m . "\n"); }
 };
-// Les plans : la gamme Noël (04/12/2026) et les fromages & raclettes (09/12/2026). Le dossier est aussi le choix
+// Les plans : la gamme Noël (04/12/2026), les fromages & raclettes (09/12/2026) et les plats préparés (10/12/2026). Le dossier est aussi le choix
 // « plan » du workflow envoi-fiches-produits.yml.
-$attendus = ['fiches-noel' => 21, 'fiches-fromages' => 7];
+$attendus = ['fiches-noel' => 21, 'fiches-fromages' => 7, 'fiches-plats' => 32];
 $total = 0;
 foreach ($attendus as $dossier => $nombre) {
     $plan = json_decode((string) file_get_contents(dirname(__DIR__) . '/docs/' . $dossier . '/plan_fiches.json'), true);
@@ -37,7 +37,10 @@ foreach ($attendus as $dossier => $nombre) {
     $verifier(count($ids) + count($plan['non_envoyes'] ?? []) === $nombre, $dossier . ' complet (' . $nombre . ' produits)');
     $total += count($ids);
 }
-$verifier(str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/envoi-fiches-produits.yml'), '- fiches-fromages'),
-    'le workflow propose le plan fiches-fromages');
+$workflow = (string) file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/envoi-fiches-produits.yml');
+foreach (array_keys($attendus) as $dossier) {
+    $verifier(str_contains($workflow, '- ' . $dossier) && (str_contains($workflow, $dossier . '|') || str_contains($workflow, '|' . $dossier . ')')),
+        'le workflow propose et accepte le plan ' . $dossier);
+}
 echo $echecs === 0 ? 'tests_fiches_produits : OK (' . $total . " produits)\n" : 'tests_fiches_produits : ' . $echecs . " échec(s)\n";
 exit($echecs === 0 ? 0 : 1);
