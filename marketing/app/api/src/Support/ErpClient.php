@@ -302,6 +302,65 @@ final class ErpClient
     }
 
     /**
+     * Un envoi de fichiers (multipart/form-data), en POST : la médiathèque de l'ERP
+     * (`POST /api/v1/admin/media-library`) ne reçoit un fichier que sous cette forme.
+     *
+     * Le corps est composé ici, en texte, et passe par le même transport que les autres
+     * appels (cURL ou flux, ou celui d'un test) : un champ répété s'écrit `tag_ids[0]`,
+     * `tag_ids[1]`… comme le contrat de l'ERP le demande. Comme `write()`, le statut et
+     * le corps sont rendus tels quels ; seuls l'absence de droit (401, 403 après une
+     * nouvelle connexion) lève une erreur. Un corps qui n'est pas du JSON (une page
+     * d'erreur d'un serveur frontal, sur un 413) est rendu sous `error`, raccourci.
+     *
+     * @param  list<array{0:string, 1:string}>                                 $fields champ → valeur, dans l'ordre
+     * @param  array<string, array{content:string, mime:string, filename:string}> $files  champ → fichier
+     * @return array{status:int, body:array<mixed>}
+     */
+    public function upload(string $path, array $fields, array $files, int $timeout = 180): array
+    {
+        $boundary = '----mar' . bin2hex(random_bytes(12));
+        $clean    = static fn (string $v): string => str_replace(["\r", "\n", '"'], ['', '', "'"], $v);
+        $body     = '';
+        foreach ($fields as [$name, $value]) {
+            $body .= '--' . $boundary . "\r\n"
+                . 'Content-Disposition: form-data; name="' . $clean($name) . '"' . "\r\n\r\n"
+                . $value . "\r\n";
+        }
+        foreach ($files as $name => $file) {
+            $body .= '--' . $boundary . "\r\n"
+                . 'Content-Disposition: form-data; name="' . $clean($name) . '"; filename="' . $clean($file['filename']) . '"' . "\r\n"
+                . 'Content-Type: ' . $clean($file['mime']) . "\r\n\r\n"
+                . $file['content'] . "\r\n";
+        }
+        $body .= '--' . $boundary . "--\r\n";
+
+        $url  = $this->url($path, []);
+        $type = 'multipart/form-data; boundary=' . $boundary;
+        $send = fn (): array => $this->transmit($url, $this->headers($body, $type), 'POST', $body, $timeout);
+
+        [$status, $raw] = $send();
+        if ($status === 401 && self::usesLogin()) {
+            self::$sessionToken = null;
+            [$status, $raw] = $send();
+        }
+        if ($status === 401 || $status === 403) {
+            $raison = json_decode($raw, true);
+            $raison = is_array($raison) ? ($raison['description'] ?? $raison['message'] ?? $raison['error'] ?? null) : null;
+            throw new RuntimeException(sprintf(
+                'L\'ERP refuse l\'envoi (HTTP %d) : le compte de service n\'a pas ce droit%s.',
+                $status,
+                is_string($raison) && $raison !== '' ? ' — ' . mb_substr($raison, 0, 160) : ''
+            ));
+        }
+        $decoded = $raw === '' ? [] : json_decode($raw, true);
+        if (!is_array($decoded)) {
+            $decoded = ['error' => mb_substr(trim((string) preg_replace('/\s+/u', ' ', strip_tags($raw))), 0, 300)];
+        }
+
+        return ['status' => $status, 'body' => $decoded];
+    }
+
+    /**
      * Connexion d'une personne à l'ERP, pour ouvrir sa session dans ce module :
      * le réalm `admin`, celui des comptes du réseau. Le jeton rendu n'est pas
      * gardé. Le statut est rendu tel quel — c'est l'appelant qui sait ce qu'un
@@ -395,7 +454,7 @@ final class ErpClient
     }
 
     /** @return list<string> Les en-têtes d'un appel (jeton compris). */
-    private function headers(?string $payload): array
+    private function headers(?string $payload, ?string $contentType = null): array
     {
         $token = $this->token();
 
@@ -410,7 +469,7 @@ final class ErpClient
             $headers[] = 'Authorization: Bearer ' . $token;
         }
         if ($payload !== null) {
-            $headers[] = 'Content-Type: application/json';
+            $headers[] = 'Content-Type: ' . ($contentType ?? 'application/json');
         }
 
         return $headers;
@@ -468,9 +527,9 @@ final class ErpClient
      * @param  list<string> $headers
      * @return array{0:int, 1:string}
      */
-    private function transmit(string $url, array $headers, string $method = 'GET', ?string $payload = null): array
+    private function transmit(string $url, array $headers, string $method = 'GET', ?string $payload = null, ?int $timeout = null): array
     {
-        $timeout = max(1, (int) (Config::get('MAR_ERP_API_TIMEOUT', '5') ?? '5'));
+        $timeout ??= max(1, (int) (Config::get('MAR_ERP_API_TIMEOUT', '5') ?? '5'));
 
         if ($this->transport !== null) {
             return ($this->transport)($url, $headers, $timeout, $method, $payload);
