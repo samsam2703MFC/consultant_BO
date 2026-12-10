@@ -840,7 +840,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   faire ») et « Son rapport » (le rapport de `AGT_RAPPORTS`) ; seuls l'à-faire, le rapport et leur compte se redessinent
   (`.ag-d-k[data-part]`). Mes modèles reste dessous. **La voix et le micro** (Sam : « 3 oui », la voix ElevenLabs de
   Troop, comptée) : `src/assistant_voix.php` relaie à Troop — `POST /assistant/magasin/voix {shop, question}` (la partie
-  parlée de la réponse GARDÉE, relue au serveur, `agvTexte` : le résumé sans `[[…]]`, 400 caractères, op `voix_agent`),
+  parlée de la réponse GARDÉE, relue au serveur, `agvTexte` : le résumé sans `[[…]]`, 400 caractères, op `voix_agent`, avec
+  l'humeur du jour de l'agent qui a répondu, `agvHumeur` : 10/12/2026, Sam : « Humeur » — op `equipe` de Troop, celle du magasin sinon
+  du réseau, retrouvée par la clé gardée ; Troop muet ou agent absent : 3 ; Troop crie en H5),
   `POST /assistant/magasin/ecoute {shop, audio, type}` (base64 contrôlé, 4 Mo au plus, op `ecoute` : le texte va dans la
   saisie, jamais envoyé seul). « Écouter » sous une réponse, une seconde pression l'arrête ; le micro enregistre 60 s au
   plus. Payées au budget du mois de la boutique chez Troop (`trooper/CLAUDE.md`), au prix d'ElevenLabs × le coefficient ;

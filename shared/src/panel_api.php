@@ -27,6 +27,29 @@ final class PanelApi
 
     private static ?array $cfg = null;
     private static ?string $token = null;
+    /** Vrai après utiliser() : ni lecture ni écriture du jeton en cache (celui de production), ni jeton imposé. */
+    private static bool $sansCache = false;
+
+    /**
+     * Un compte de REMPLACEMENT pour la durée du processus (essai sur l'environnement de test de TF Buddy, 10/12/2026).
+     * `$cfg` = ['base', 'phone', 'password'], tous trois obligatoires. La configuration, le jeton en mémoire et le jeton
+     * imposé d'un administrateur sont écartés ; `panelApiToken` (le jeton de production, en cache dans ceo_app_setting)
+     * n'est plus ni lu, ni écrit, ni effacé : une connexion de test ne peut ni s'en servir ni l'écraser.
+     */
+    public static function utiliser(array $cfg): void
+    {
+        $base = rtrim(trim((string) ($cfg['base'] ?? '')), '/');
+        $phone = trim((string) ($cfg['phone'] ?? ''));
+        $pass = (string) ($cfg['password'] ?? '');
+        if ($base === '' || $phone === '' || $pass === '') {
+            throw new InvalidArgumentException('PanelApi::utiliser : base, phone et password sont obligatoires');
+        }
+        self::$sansCache = true;
+        self::$token = null;
+        self::$jetonImpose = null;
+        self::$lastError = null;
+        self::$cfg = ['base' => $base, 'photoBase' => '', 'phone' => $phone, 'password' => $pass];
+    }
 
     public static function config(): array
     {
@@ -75,7 +98,9 @@ final class PanelApi
     /** Vide le jeton en cache (après changement d'identifiants). */
     public static function oublierJeton(): void
     {
-        self::$token = null; self::$cfg = null;
+        self::$token = null;
+        if (self::$sansCache) { return; }   // compte de remplacement : sa configuration reste, la base partagée n'est pas touchée
+        self::$cfg = null;
         try { Db::exec('DELETE FROM ceo_app_setting WHERE `key` = ?', ['panelApiToken']); } catch (Throwable $e) { /* rien */ }
     }
 
@@ -439,13 +464,14 @@ final class PanelApi
     /** Jeton en cache, sinon connexion. `$force` ignore le cache (retry sur 401). */
     private static function token(bool $force = false): ?string
     {
+        if (self::$sansCache) { self::$jetonImpose = null; }
         if (self::$jetonImpose !== null) {
             if ($force) { self::$lastError = 'session du panel expirée — reconnectez-vous'; return null; }
             return self::$jetonImpose;
         }
         if (!$force) {
             if (self::$token !== null) { return self::$token; }
-            $cached = setting('panelApiToken');
+            $cached = self::$sansCache ? null : setting('panelApiToken');
             if (is_array($cached) && !empty($cached['token']) && ($cached['exp'] ?? 0) > time()) {
                 return self::$token = (string) $cached['token'];
             }
@@ -467,6 +493,7 @@ final class PanelApi
             return null;
         }
         // Cache court (30 min) : le JWT expire, on ne s'y accroche pas.
+        if (self::$sansCache) { return self::$token = $tok; }
         Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
             ['panelApiToken', json_encode(['token' => $tok, 'exp' => time() + 1800])]);
         return self::$token = $tok;

@@ -41,9 +41,9 @@ function verifie(string $nom, bool $cond, string $detail = ''): void
     if ($cond) { $ok++; echo "  ok  $nom\n"; }
     else { $ko++; echo "  KO  $nom" . ($detail !== '' ? " — $detail" : '') . "\n"; }
 }
-function question(int $id, int $shop, ?array $rep): void
+function question(int $id, int $shop, ?array $rep, string $coach = 'directeur-financier'): void
 {
-    Db::$q[$id] = ['id' => $id, 'shop_id' => $shop, 'coach' => 'directeur-financier', 'question' => 'Où en est mon CA ?', 'reponse' => $rep !== null ? json_encode($rep, JSON_UNESCAPED_UNICODE) : null];
+    Db::$q[$id] = ['id' => $id, 'shop_id' => $shop, 'coach' => $coach, 'question' => 'Où en est mon CA ?', 'reponse' => $rep !== null ? json_encode($rep, JSON_UNESCAPED_UNICODE) : null];
 }
 const BUDGET = ['mois' => '2026-12', 'budget' => 500, 'depense' => 120, 'epuise' => false];
 /** Un faux Troop : [code, json] pour chaque op ; il garde les demandes reçues. */
@@ -52,8 +52,17 @@ function troop(int $code, ?array $json, array &$recu): callable
     return static function (array $corps, int $delai = 5) use ($code, $json, &$recu): array {
         $recu[] = $corps;
         if ($corps['op'] === 'budget') { return [200, ['budget' => ['epuise' => true, 'depense' => 500] + BUDGET]]; }
+        if ($corps['op'] === 'equipe') { global $EQUIPE; return $EQUIPE; }
         return [$code, $json];
     };
+}
+/** L'équipe que rend le faux Troop (op equipe) : [code, json]. */
+$EQUIPE = [200, ['agents' => [['id' => 'directeur-financier', 'humeur' => 3, 'portee' => 'boutique']]]];
+/** La demande voix_agent parmi celles que Troop a reçues. */
+function voixAgent(array $recu): array
+{
+    foreach ($recu as $c) { if (($c['op'] ?? '') === 'voix_agent') { return $c; } }
+    return [];
 }
 /** Une demande à la route : [code HTTP, réponse, demandes reçues par Troop]. */
 function appeler(string $route, array $corps, int $code, ?array $json): array
@@ -71,11 +80,32 @@ question(43, 2, ['conclusion' => 'Rien.']);
 
 echo "La voix de l'agent\n";
 [$c, $r, $recu] = appeler('voix', ['shop' => 2, 'question' => 41, 'texte' => 'Dis un texte inventé'], 200, ['audio' => 'QUJD', 'alignement' => ['chars' => ['L']], 'budget' => BUDGET]);
-$v = $recu[0] ?? [];
+$v = voixAgent($recu);
 verifie('elle part par l’op voix_agent, pour le magasin 2', $c === 200 && ($v['op'] ?? '') === 'voix_agent' && ($v['boutique']['id'] ?? '') === '2' && ($v['client'] ?? '') === AGT_CLIENT, json_encode($v));
 verifie('elle dit le résumé gardé, sans le marqueur, pas le texte du navigateur', ($v['texte'] ?? '') === "Le CA de la semaine est à 98 % de l'objectif.", (string) ($v['texte'] ?? ''));
-verifie('l’humeur vaut 3', ($v['humeur'] ?? null) === 3);
+verifie('l’humeur est celle de l’agent qui a répondu (3)', ($v['humeur'] ?? null) === 3);
 verifie('elle rend l’audio, l’alignement et le budget montré', ($r['audio'] ?? '') === 'QUJD' && ($r['alignement']['chars'] ?? null) === ['L'] && ($r['budget']['reste'] ?? null) === 380.0, json_encode($r));
+
+echo "La voix suit l'humeur de l'agent\n";
+$EQUIPE = [200, ['agents' => [['id' => 'assistant-direction', 'humeur' => 1, 'portee' => 'boutique'], ['id' => 'directeur-financier', 'humeur' => 5, 'portee' => 'boutique']]]];
+[$c, $r, $recu] = appeler('voix', ['shop' => 2, 'question' => 41], 200, ['audio' => 'QUJD', 'budget' => BUDGET]);
+$e = array_values(array_filter($recu, static fn ($x) => ($x['op'] ?? '') === 'equipe'))[0] ?? [];
+verifie('l’équipe est lue pour le magasin 2', ($e['boutique']['id'] ?? '') === '2' && ($e['client'] ?? '') === AGT_CLIENT, json_encode($e));
+verifie('le directeur financier en H5 : la voix part avec l’humeur 5', $c === 200 && (voixAgent($recu)['humeur'] ?? null) === 5, json_encode(voixAgent($recu)));
+$EQUIPE = [200, ['agents' => [['id' => 'directeur-financier', 'humeur' => 4, 'portee' => 'reseau']]]];
+[$c, $r, $recu] = appeler('voix', ['shop' => 2, 'question' => 41], 200, ['audio' => 'QUJD']);
+verifie('l’humeur du réseau, quand le magasin n’a pas la sienne : 4', (voixAgent($recu)['humeur'] ?? null) === 4);
+question(44, 2, ['resume' => 'La production tient.'], 'responsable-producti');
+$EQUIPE = [200, ['agents' => [['id' => 'responsable-production', 'humeur' => 2, 'portee' => 'boutique']]]];
+[$c, $r, $recu] = appeler('voix', ['shop' => 2, 'question' => 44], 200, ['audio' => 'QUJD']);
+verifie('une clé gardée coupée à 20 caractères retrouve son agent : 2', (voixAgent($recu)['humeur'] ?? null) === 2, json_encode(voixAgent($recu)));
+$EQUIPE = [0, null];
+[$c, $r, $recu] = appeler('voix', ['shop' => 2, 'question' => 41], 200, ['audio' => 'QUJD']);
+verifie('l’équipe muette : la voix part quand même, neutre (3)', $c === 200 && (voixAgent($recu)['humeur'] ?? null) === 3);
+$EQUIPE = [200, ['agents' => [['id' => 'directeur-financier', 'humeur' => 9]]]];
+[$c, $r, $recu] = appeler('voix', ['shop' => 2, 'question' => 41], 200, ['audio' => 'QUJD']);
+verifie('une humeur hors de 1 à 5 : neutre (3)', (voixAgent($recu)['humeur'] ?? null) === 3);
+$EQUIPE = [200, ['agents' => [['id' => 'directeur-financier', 'humeur' => 3, 'portee' => 'boutique']]]];
 
 [$c, $r, $recu] = appeler('voix', ['shop' => 2, 'question' => 42], 200, ['audio' => 'X']);
 verifie('une question d’un autre magasin : 404, aucun appel', $c === 404 && $recu === [], $c . ' ' . json_encode($recu));

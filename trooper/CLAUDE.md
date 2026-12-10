@@ -333,7 +333,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `detail` rend aussi `voix`. Budget épuisé : 402 `{erreur, type}` sans appeler ElevenLabs (la voix et le micro se
   taisent, l'écrit reste) ; une autre erreur, 502. **`voix_agent`** `{client, boutique: {id, nom}, texte, humeur}`
   (`tr_btq_voix_agent`) : la voix d'un agent de l'Assistant IA du dashboard ; le serveur du dashboard n'envoie que la
-  partie parlée d'une réponse qu'il a GARDÉE (jamais un texte du navigateur), 400 caractères au plus.
+  partie parlée d'une réponse qu'il a GARDÉE (jamais un texte du navigateur), 400 caractères au plus. `humeur` est celle du jour de l'agent qui a
+  répondu (10/12/2026, Sam : « Humeur ») : 5 → `crie`, 1 à 4 → `parle`, la même règle que le community manager.
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de
