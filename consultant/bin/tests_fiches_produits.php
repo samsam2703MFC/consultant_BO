@@ -13,7 +13,7 @@ $verifier = static function (bool $ok, string $m) use (&$echecs): void {
 };
 // Les plans : la gamme Noël (04/12/2026), les fromages & raclettes (09/12/2026) les plats préparés et les salades (10/12/2026). Le dossier est aussi le choix
 // « plan » du workflow envoi-fiches-produits.yml.
-$attendus = ['fiches-noel' => 21, 'fiches-fromages' => 7, 'fiches-plats' => 32, 'fiches-salades' => 23, 'fiches-sandwiches' => 44];
+$attendus = ['fiches-noel' => 21, 'fiches-fromages' => 7, 'fiches-plats' => 32, 'fiches-salades' => 23, 'fiches-sandwiches' => 44, 'fiches-quiches' => 13];
 $total = 0;
 foreach ($attendus as $dossier => $nombre) {
     $plan = json_decode((string) file_get_contents(dirname(__DIR__) . '/docs/' . $dossier . '/plan_fiches.json'), true);

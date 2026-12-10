@@ -1,0 +1,84 @@
+{
+ "version": "2026-12-10",
+ "objet": "Quiches (catégorie « Quiches », 13 produits) : information_1 (FR) et information_2 (NL), avec les ingrédients de la recette",
+ "decision": "Sam, 10/12/2026 : « fais pareil pour les quiches » ; information_1 = FR, information_2 = NL (04/12/2026) ; une phrase de description, une phrase d'ingrédients ; les quiches sont livrées par la cuisine centrale SLFood et cuites en boutique : ingrédients tirés de leur recette dans l'ERP (19 cm, ou 26 cm quand l'ERP n'a que celle-là), sans emballage ni eau",
+ "produits": [
+  {
+   "id": 1410005,
+   "nom": "Quiche Grecque",
+   "information_1": "Quiche grecque aux épinards, tomates, fromage de type feta et olives noires, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, épinards, tomates, fromage de type feta, olives noires, ail, thym, aneth, sel, poivre.",
+   "information_2": "Griekse quiche met spinazie, tomaten, kaas van het fetatype en zwarte olijven, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, spinazie, tomaten, kaas van het fetatype, zwarte olijven, look, tijm, dille, zout, peper."
+  },
+  {
+   "id": 1410004,
+   "nom": "Quiche Jambon & Chicons",
+   "information_1": "Quiche au jambon et aux chicons, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, chicons, jambon, aneth, sel, poivre.",
+   "information_2": "Quiche met ham en witloof, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, witloof, ham, dille, zout, peper."
+  },
+  {
+   "id": 1410003,
+   "nom": "Quiche Lorraine",
+   "information_1": "Quiche lorraine au jambon, fromage et poireaux, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, jambon, fromage, poireaux, aneth, sel, poivre.",
+   "information_2": "Quiche lorraine met ham, kaas en prei, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, ham, kaas, prei, dille, zout, peper."
+  },
+  {
+   "id": 1410012,
+   "nom": "Quiche Montagnarde",
+   "information_1": "Quiche montagnarde aux pommes de terre, lard et fromage fumé, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, pommes de terre, lard, fromage fumé, concentré de champignons, aneth, sel, poivre.",
+   "information_2": "Quiche montagnarde met aardappelen, spek en gerookte kaas, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, aardappelen, spek, gerookte kaas, champignonconcentraat, dille, zout, peper."
+  },
+  {
+   "id": 1410016,
+   "nom": "Quiche Poulet & Gorgonzola",
+   "information_1": "Quiche au poulet et gorgonzola, avec épinards et brocoli, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, filet de poulet, épinards, gorgonzola, brocoli, aneth, sel, poivre.",
+   "information_2": "Quiche met kip en gorgonzola, met spinazie en broccoli, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, kipfilet, spinazie, gorgonzola, broccoli, dille, zout, peper."
+  },
+  {
+   "id": 1410015,
+   "nom": "Quiche aux champignons",
+   "information_1": "Quiche aux champignons de Paris et oignons, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, champignons de Paris, oignons, aneth, sel, poivre.",
+   "information_2": "Quiche met champignons en uien, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, champignons, uien, dille, zout, peper."
+  },
+  {
+   "id": 1410013,
+   "nom": "Quiche boeufs & curry de légumes",
+   "information_1": "Quiche au bœuf et aux légumes au curry, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, bœuf, poivrons, courgettes, tomates, poires en conserve, oignons, curry, aneth, sel, poivre.",
+   "information_2": "Quiche met rundvlees en groenten in curry, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, rundvlees, paprika, courgette, tomaten, peren uit blik, uien, kerrie, dille, zout, peper."
+  },
+  {
+   "id": 1410010,
+   "nom": "Quiche feta, aubergines & citron",
+   "information_1": "Quiche aux aubergines, courgettes, fromage de type feta et zeste de citron, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, aubergines, courgettes, fromage de type feta, zeste de citron, aneth, sel, poivre.",
+   "information_2": "Quiche met aubergine, courgette, kaas van het fetatype en citroenrasp, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, aubergine, courgette, kaas van het fetatype, citroenrasp, dille, zout, peper."
+  },
+  {
+   "id": 1410008,
+   "nom": "Quiche légumes du soleil – ⌀ 19 cm",
+   "information_1": "Quiche aux légumes, façon tian, de 19 cm, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, carottes, aubergines, courgettes, aneth, sel, poivre.",
+   "information_2": "Groentequiche op zijn tian, van 19 cm, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, wortelen, aubergine, courgette, dille, zout, peper."
+  },
+  {
+   "id": 1410007,
+   "nom": "Quiche roquette, chèvre & miel",
+   "information_1": "Quiche au fromage de chèvre, roquette et miel, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, fromage de chèvre, roquette, miel, aneth, sel, poivre.",
+   "information_2": "Quiche met geitenkaas, rucola en honing, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, geitenkaas, rucola, honing, dille, zout, peper."
+  }
+ ],
+ "non_envoyes": [
+  {
+   "id": 1410006,
+   "nom": "Quiche saumon & épinards",
+   "raison": "La quiche vient de la centrale ; sa recette dans l'ERP (Quiche Saumon & Epinard, n° 752, seule taille connue 26 cm) a du saumon et du brocoli, pas d'épinards : le nom ou la recette est à corriger."
+  },
+  {
+   "id": 1410001,
+   "nom": "Quiche au Fromage Fumé, Tomate & Basilic",
+   "raison": "Pas de recette dans TF Buddy ; celle de l'ERP (n° 367) a des tomates cerises et du fromage fumé, mais pas de basilic : le nom ou la recette est à corriger."
+  },
+  {
+   "id": 1410011,
+   "nom": "Quiche lardons, chèvre & tomates",
+   "raison": "La quiche vient de la centrale (SLFood) et l'ERP n'a pas sa recette."
+  }
+ ]
+}
