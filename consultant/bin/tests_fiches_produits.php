@@ -42,5 +42,7 @@ foreach (array_keys($attendus) as $dossier) {
     $verifier(str_contains($workflow, '- ' . $dossier) && (str_contains($workflow, $dossier . '|') || str_contains($workflow, '|' . $dossier . ')')),
         'le workflow propose et accepte le plan ' . $dossier);
 }
+$verifier(str_contains($workflow, '"${REMPLACER}" = "REMPLACER"') && str_contains($workflow, '--remplacer'),
+    'le workflow ne passe --remplacer que si l\'on tape REMPLACER');
 echo $echecs === 0 ? 'tests_fiches_produits : OK (' . $total . " produits)\n" : 'tests_fiches_produits : ' . $echecs . " échec(s)\n";
 exit($echecs === 0 ? 0 : 1);
