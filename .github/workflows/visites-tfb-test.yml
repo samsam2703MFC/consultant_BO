@@ -52,6 +52,40 @@ jobs:
           }
           sshpass -V | head -1
 
+      # Le compte de test peut venir des secrets du dépôt (Sam, 10/12/2026) : PIL_TFBUDDY_TEST_BASE, …_PHONE, …_PASSWORD
+      # (ou TFBUDDY_TEST_BASE, …). Quand les trois sont là, ils sont recopiés dans erp_cles (pil_tfbuddy_test_base,
+      # …_phone, …_password, portail pil) par erpCleEcrire, seul accès à la table : les valeurs partent dans le script PHP
+      # envoyé sur l'entrée de ssh, jamais sur une ligne de commande ni dans le journal. Sinon, rien n'est écrit et l'essai
+      # lit les clés déjà présentes.
+      - name: Recopier le compte de test des secrets du dépôt dans erp_cles
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          T_BASE: ${{ secrets.PIL_TFBUDDY_TEST_BASE || secrets.TFBUDDY_TEST_BASE }}
+          T_PHONE: ${{ secrets.PIL_TFBUDDY_TEST_PHONE || secrets.TFBUDDY_TEST_PHONE }}
+          T_PASS: ${{ secrets.PIL_TFBUDDY_TEST_PASSWORD || secrets.TFBUDDY_TEST_PASSWORD }}
+        run: |
+          if [ -z "${T_BASE}" ] || [ -z "${T_PHONE}" ] || [ -z "${T_PASS}" ]; then
+            echo "Secrets du compte de test absents ou incomplets : l'essai lit les clés déjà dans erp_cles."
+            exit 0
+          fi
+          umask 077
+          f="$(mktemp)"
+          v="$(jq -cn --arg base "${T_BASE}" --arg phone "${T_PHONE}" --arg password "${T_PASS}" '{base:$base,phone:$phone,password:$password}' | base64 -w0)"
+          {
+            echo '<?php'
+            echo '$racine = getcwd();'
+            echo "require \$racine . '/shared/src/Db.php';"
+            echo "require_once \$racine . '/shared/src/erp_cles.php';"
+            echo "\$v = json_decode(base64_decode('${v}'), true);"
+            echo "erpCleEcrire('pil_tfbuddy_test_base', trim(\$v['base']), false, 'TF Buddy (environnement de test)', 'pil');"
+            echo "erpCleEcrire('pil_tfbuddy_test_phone', trim(\$v['phone']), true, 'TF Buddy (environnement de test)', 'pil');"
+            echo "erpCleEcrire('pil_tfbuddy_test_password', \$v['password'], true, 'TF Buddy (environnement de test)', 'pil');"
+            echo "erpCle('');"
+            echo "echo (erpCle('pil_tfbuddy_test_base') !== '' && erpCle('pil_tfbuddy_test_phone') !== '' && erpCle('pil_tfbuddy_test_password') !== '') ? \"Compte de test recopié dans erp_cles.\\n\" : \"Compte de test : écriture dans erp_cles non relue.\\n\";"
+          } > "$f"
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" "cd '${TARGET_DIR}' && php" < "$f"
+          rm -f "$f"
+
       # Sortie 3 : visible pour les employés (le lot s'arrête) ; sortie 2 : rien de conclu.
       - name: Essai sur l'environnement de test, depuis le serveur du cockpit
         env:
