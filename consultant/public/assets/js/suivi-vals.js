@@ -344,6 +344,9 @@ function typesVals(app, sv){
   const cur = F.types.find(t => t.code === F.choisi) || F.types[0] || null;
   const busy = !!S.svTypesBusy;
   const nouveauCode = () => { let c = 't' + Date.now().toString(36); while (F.types.some(t => t.code === c)) { c += 'x'; } return c.slice(0, 20); };
+  // Ouvrir l'assistant ferme d'abord le contrôle ouvert du type, comme le formulaire le fait (ses réglages partent, PUT /visites/controles) ;
+  // refusé, le contrôle reste ouvert avec le refus et l'assistant ne s'ouvre pas.
+  const ouvrirAssistant = code => ctrlFermer(app).then(ok => { if (ok) { assistantOuvrir(app, d, code, { nouveauCode }); } });
   // L'assistant (10/12/2026, maquettes types-visite/assistant) : il prend la place du type ouvert. Sur un type nouveau, la liste montre
   // un brouillon grisé ; rien n'est enregistré, « Annuler » ou choisir un autre type le fait disparaître.
   const As = S.svAssistant || null;
@@ -398,7 +401,7 @@ function typesVals(app, sv){
     edite: cur ? { code: cur.code, nom: cur.nom, mode: cur.mode, duree: cur.duree, annoncee: cur.annoncee, rapportAuto: cur.rapportAuto, actif: cur.actif, dynamique: cur.dynamique,
       nouveau: !stocke(cur.code),
       // « Assistant du type » : un type enregistré, à liste fixe (un type dynamique n'a pas d'assistant).
-      assistant: stoc && !cur.dynamique && !stoc.dynamique ? () => assistantOuvrir(app, d, cur.code) : null,
+      assistant: stoc && !cur.dynamique && !stoc.dynamique ? () => ouvrirAssistant(cur.code) : null,
       setNom: e => majType(cur.code, { nom: e.target.value }),
       setMode: m => () => majType(cur.code, m === 'visio' ? { mode: m, annoncee: true } : { mode: m }),
       // Une durée vidée ou hors de 15 à 480 min ne part jamais : le champ reprend la dernière valeur valable.
@@ -411,11 +414,13 @@ function typesVals(app, sv){
     // Un type à liste fixe pas encore écrit dans TF Buddy : ses points d'aujourd'hui, en lecture.
     lecture: cur && !cur.dynamique && !editable ? 'Pas encore dans TF Buddy : le passage des types l’y écrira.' : '',
     // « + Nouveau type » ouvre l'assistant, à l'étape 1.
-    nouveau: () => assistantOuvrir(app, d, null),
+    nouveau: () => ouvrirAssistant(null),
     assistant: As ? assistantVals(app, d, { lire: lireRefus, moduleCode, norme, reponseLib, pl, num, scoreLib, reglageDe, editeurVals, formOrdonne, formDeplacer,
       formDeposer, MODE_LIB, ctrlPar: ctrlParDe(lu(app, 'svCtrl', CTRL)), nomsModules: modulesNoms(d, lu(app, 'svCtrl', CTRL)), profils: d.profils || [],
       recherche: (code, Fo, o) => tachesRecherche(app, code, Fo, Object.assign({ ctrlPar: ctrlParDe(lu(app, 'svCtrl', CTRL)) }, o)) }) : null,
+    // Dupliquer pendant l'assistant le quitte (comme choisir un type) : la copie devient le type ouvert, sans brouillon à côté.
     dupliquer: () => { if (!cur) { return; } const c = nouveauCode(); const s0 = sourceDe(cur);
+      app.setState({ svAssistant: null, svTyMod: null });
       maj({ choisi: c, types: F.types.concat([Object.assign({}, cur, { code: c, nom: cur.nom + ' (copie)', copieDe: s0 ? s0.code : undefined })]) }); },
     dupliqueNom: cur ? cur.nom : '',
     desactiver: () => cur && majType(cur.code, { actif: !cur.actif }),

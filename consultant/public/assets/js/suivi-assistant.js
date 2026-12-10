@@ -53,6 +53,8 @@ const luDe = (app, cle, path, sous) => { const b0 = app.state[cle], b = sous == 
 /* La recherche des checklists TF Buddy, à part pour servir aussi à l'assistant (plusieurs checklists cochées, Task 3).
  * `checklistsChercher` se branche sur la saisie (lecture 300 ms après la dernière touche, 2 caractères au moins) ;
  * `checklistsTrouvees` rend {etat, ko, checklists: [{checklist, nom, taches, quand}]} pour le texte tapé. */
+// Un seul emplacement pour la liste lue : ses deux lecteurs (« Une checklist TF Buddy » du type ouvert, l'étape 2 de l'assistant) ne
+// doivent jamais se rendre ensemble — deux textes différents s'y relaieraient sans fin (d'où `!As` devant formulaireVals, suivi-vals.js).
 const CL_CLE = 'svTfbCls';
 const cheminListe = q => '/visites/checklists-tfb?q=' + encodeURIComponent(q);
 export function checklistsChercher(app, h, v){
@@ -170,17 +172,13 @@ export function assistantFusion(anciennes, fraiches){
   return gardees.concat((fraiches || []).filter(l => !deja[l.k]));
 }
 
-/* `null` : un type nouveau (un code jamais pris), étape 1 ; un code : ce type, étape 2, ses contrôles dedans (son formulaire, rien
- * s'il n'en a pas : les points du lot 1 ne sont pas des tâches). */
-export function assistantOuvrir(app, d, code){
+/* `null` : un type nouveau (le code de h.nouveauCode(), celui de « Dupliquer »), étape 1 ; un code : ce type, étape 2, ses contrôles
+ * dedans (son formulaire, rien s'il n'en a pas : les points du lot 1 ne sont pas des tâches). h = {nouveauCode}. */
+export function assistantOuvrir(app, d, code, h){
   const types = d && Array.isArray(d.types) ? d.types : [];
   const t = code ? types.find(x => x.code === code) : null;
   if (code && (!t || t.dynamique)) { return; }
-  let c = t ? t.code : null;
-  if (!c) {
-    const pris = types.map(x => x.code).concat(((app.state.svTypesF || {}).types || []).map(x => x.code));
-    c = 't' + Date.now().toString(36); while (pris.includes(c)) { c += 'x'; } c = c.slice(0, 20);
-  }
+  const c = t ? t.code : h.nouveauCode();
   const lignes = t ? fusionnerSources([{ de: t.nom, lignes: lignesDuType(t) }]) : [];
   const modules = []; lignes.forEach(l => { if (!modules.includes(l.module)) { modules.push(l.module); } });
   app.setState({ svAssistant: { etape: t ? 1 : 0, code: c, existant: !!t, type: typeDe(t || { code: c, nom: '', duree: 90 }),

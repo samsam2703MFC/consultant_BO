@@ -385,8 +385,9 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   A = await assistant();
   verif(A.sources[2].cls.length === 2 && A.sources[2].cls[0].coche && /Période de Fêtes/.test(A.sources[2].cls[0].td[0]), 'la checklist cochée reste listée quand la recherche change', A.sources[2].cls);
   await cocheCl('Fermeture');
-  await piedEst('^16 contrôles proposés');
-  verif(true, 'deux checklists : 12 + 3 + 1 = 16 — la tâche du type et de la checklist une fois, la tâche listée deux fois une fois, la pause et l\'introuvable écartées');
+  await piedEst('^16 contrôles proposés').catch(() => {});
+  A = await assistant();
+  verif(/^16 contrôles proposés à l.étape suivante\.$/.test(A.pied), 'deux checklists : 12 + 3 + 1 = 16 — la tâche du type et de la checklist une fois, la tâche listée deux fois une fois, la pause et l\'introuvable écartées', A.pied);
   await cocheCl('Fermeture'); await piedEst('^15 contrôles');
   // TF Buddy refuse les tâches d'une checklist : le message, « Suivant » refusé ; décochée puis recochée, elle est relue.
   REFUS.taches = true;
@@ -400,8 +401,9 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   verif(/TF Buddy ne rend pas les tâches de cette checklist/.test(A.err) && A.etapes[1].etat === 'cur', 'tâches refusées (424) : « Suivant » refusé avec le message', A.err);
   REFUS.taches = false;
   await cocheCl('Labo propre'); await cocheCl('Labo propre');
-  await piedEst('^17 contrôles');
-  verif(true, 'décochée puis recochée : relue (15 + 2 = 17)');
+  await piedEst('^17 contrôles').catch(() => {});
+  A = await assistant();
+  verif(/^17 contrôles proposés/.test(A.pied), 'décochée puis recochée : relue (15 + 2 = 17)', A.pied);
   await cocheCl('Labo propre'); await piedEst('^15 contrôles');
   await p.fill('#sva-as-clq', 'fêtes');
   await attendre(() => (document.querySelectorAll('.sva-as-cls tr') || []).length === 1);
@@ -500,6 +502,33 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await attendre(() => /Suivi plan/.test(document.querySelector('.sva-ty-d h3').textContent));
   const dyn = await p.evaluate(() => [...document.querySelectorAll('.sva-ty-d button')].some(b2 => /Assistant du type/.test(b2.textContent)));
   verif(!dyn, 'un type dynamique : pas de bouton « Assistant du type »');
+
+  // « Dupliquer » pendant l'assistant : l'assistant se ferme, une seule copie, la choisie ; rien d'autre (ni brouillon, ni écriture).
+  await p.evaluate(() => [...document.querySelectorAll('.sva-ty-liste tr')].find(e => /Hygiène et/.test(e.textContent)).click());
+  await attendre(() => /Hygiène et qualité/.test(document.querySelector('.sva-ty-d h3').textContent));
+  await clic('^\\+ Nouveau type$');
+  await p.waitForSelector('.sva-as', { timeout: 10000 });
+  await p.fill('#sva-as-nom', 'Hygiène renforcée');
+  await clic('^Dupliquer « Hygiène et qualité »$');
+  await attendre(() => !document.querySelector('.sva-as')).catch(() => {});
+  verif(!(await p.$('.sva-as')), 'Dupliquer pendant l\'assistant : l\'assistant se ferme');
+  L = await listeTypes();
+  const copies = L.filter(l => / \(copie\)$/.test(l.td[0]));
+  verif(L.length === TYPES.length + 1 && copies.length === 1 && copies[0].td[0] === 'Hygiène et qualité (copie)' && copies[0].on && L.filter(l => l.on).length === 1
+    && !L.some(l => l.brouillon || /Hygiène renforcée/.test(l.td[0])), 'Dupliquer : une seule copie, choisie, pas de brouillon', L.map(l => [l.td[0], l.on]));
+  verif(/Hygiène et qualité \(copie\)/.test(await p.$eval('.sva-ty-d h3', e => e.textContent)), 'la copie est le type ouvert');
+
+  // Un contrôle ouvert dans le type se ferme quand l'assistant s'ouvre (rien de changé : rien n'est envoyé).
+  await p.evaluate(() => [...document.querySelectorAll('.sva-ty-liste tbody tr')].find(e => /^Hygiène et qualité$/.test(e.querySelector('td').textContent.trim())).click());
+  await attendre(() => /^Hygiène et qualitéAssistant du type$/.test(document.querySelector('.sva-ty-d h3').textContent.trim()));
+  await p.evaluate(() => [...document.querySelectorAll('.sva-l2-tab tr.clic')][0].click());
+  await p.waitForSelector('.sva-l2-tab .sva-l2-ed', { timeout: 10000 });
+  await clic('^Assistant du type$');
+  await p.waitForSelector('.sva-as', { timeout: 10000 });
+  await bouton('^Annuler$');
+  await attendre(() => !document.querySelector('.sva-as'));
+  await p.waitForSelector('.sva-l2-tab', { timeout: 10000 });
+  verif(!(await p.$('.sva-l2-tab .sva-l2-ed')), 'ouvrir l\'assistant ferme le contrôle ouvert du type');
   verif(ecritures().length === 0, 'tout le geste : aucune requête autre que GET', ecritures());
   verif(erreurs.length === 0, 'aucune erreur de page', erreurs);
 
