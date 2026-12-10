@@ -986,5 +986,110 @@ verifie('module avec accents : puis la première création prend le nom corrigé
 Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]);
 Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]);
 
+echo "Le passage des types dans TF Buddy (Task 8, bin/visites_types_tfb.php)\n";
+define('VTT_TEST', true);
+require __DIR__ . '/visites_types_tfb.php';
+/** Repartir des types livrés : aucun réglage des visites, con_controle vide, un panel vide. */
+function passageRemettre(): void
+{
+    formRemettre();
+    foreach (['visitesChecklist', VT_MODULES_REGLAGE] as $k) { Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [$k]); }
+}
+/** Lance le script comme en ligne de commande ; rend [code de sortie, lignes écrites à l'écran]. */
+function passageLancer(array $args): array
+{
+    $lignes = [];
+    $code = vttMain($args, static function (string $m) use (&$lignes): void { $lignes[] = $m; });
+    return [$code, $lignes];
+}
+/** Les références des points de chaque type non dynamique : [code => [ref…]] dans l'ordre. */
+function passageRefs(): array
+{
+    $out = [];
+    foreach (vcTypes() as $t) {
+        if (!empty($t['dynamique'])) { continue; }
+        $out[$t['code']] = array_merge(...array_map(static fn (array $m): array => array_column($m['points'], 'ref'), $t['checklist']));
+    }
+    return $out;
+}
+$postsTaches = static fn (): int => count(array_filter(PanelApi::$ecrits, static fn (array $e): bool => $e[0] === 'POST' && $e[1] === '/tasks'));
+
+passageRemettre();
+$plan = vttPlan(vcTypes());
+$parType = array_column($plan['types'], 'taches', 'code');
+verifie('passage : 77 tâches pour les 6 types livrés', count($plan['types']) === 6 && count($plan['aCreer']) === 77 && $plan['existantes'] === []
+    && $plan['magasin'] === [] && $parType === ['reguliere' => 23, 'production' => 14, 'hygiene' => 12, 'msp' => 8, 'bilan' => 10, 'ouverture' => 19]
+    && $plan['dynamiques'] === ['Suivi plan d’action', 'Revisite'] && $plan['erreurs'] === [], json_encode([count($plan['aCreer']), $parType, $plan['dynamiques'], $plan['erreurs']], JSON_UNESCAPED_UNICODE));
+$c0 = $plan['types'][0]['controles'][1];   // Régulière › Produit › viennoiserie : photo, néerlandais livré
+verifie('passage : un point devient une tâche de visite nouvelle (libellé, néerlandais, module, photo, réponse, score)',
+    $c0['tache'] === null && $c0['module'] === 'produit' && $c0['moduleNom'] === 'Produit' && $c0['nouvelle']['ref'] === 'viennoiserie'
+    && $c0['nouvelle']['nom'] === 'Croissants — feuilletage, température' && is_string($c0['nouvelle']['nomNl']) && $c0['nouvelle']['nomNl'] !== ''
+    && $c0['nouvelle']['photo'] === 'facultative' && $c0['nouvelle']['reponse'] === 'etat' && $c0['nouvelle']['score'] === true && $c0['nouvelle']['poids'] === 1
+    && $plan['types'][0]['controles'][2]['nouvelle']['photo'] === 'aucune'
+    && $plan['types'][0]['controles'][15]['nouvelle']['reponse'] === 'pct', json_encode($c0, JSON_UNESCAPED_UNICODE));
+verifie('passage : une même référence aux libellés différents est signalée', array_keys($plan['conflits']) === ['materiel', 'tenues', 'prix', 'obligatoires'],
+    json_encode($plan['conflits'], JSON_UNESCAPED_UNICODE));
+
+passageRemettre();
+viSettingSet('visitesChecklist', [['id' => 'produit', 'nom' => 'Produit', 'points' => [
+    ['ref' => 'frigo_bis', 'libelle' => 'Frigo ≤ 4 °C', 'type' => 'nombre', 'min' => 0, 'max' => 4, 'unite' => '°C', 'poids' => 3, 'photo' => true],
+    ['ref' => 'etat_vitrine', 'libelle' => 'Vitrine', 'type' => 'choix', 'choix' => [['fr' => 'Pleine'], ['fr' => 'Vide', 'ko' => true]], 'score' => false]]]]);
+$plan = vttPlan(vcTypes());
+$n0 = $plan['types'][0]['controles'][0]['nouvelle']; $n1 = $plan['types'][0]['controles'][1]['nouvelle'];
+verifie('passage : la régulière suit le réglage visitesChecklist (bornes, unité, poids, choix, score)', $plan['types'][0]['taches'] === 2
+    && $n0['reponse'] === 'nombre' && $n0['min'] === 0.0 && $n0['max'] === 4.0 && $n0['unite'] === '°C' && $n0['poids'] === 3
+    && $n1['reponse'] === 'choix' && array_column($n1['choix'], 'fr') === ['Pleine', 'Vide'] && $n1['score'] === false, json_encode([$n0, $n1], JSON_UNESCAPED_UNICODE));
+
+passageRemettre();
+$avant = passageRefs();
+[$code, $lignes] = passageLancer(['--appliquer']);
+$apres = passageRefs();
+$refsBase = array_column(Db::rows('SELECT ref FROM con_controle ORDER BY ref'), 'ref');
+$attendues = array_values(array_unique(array_merge(...array_values($avant)))); sort($attendues);
+verifie('passage : les références d\'avant sont gardées', $code === 0 && $apres === $avant && $refsBase === $attendues
+    && count(Db::rows('SELECT * FROM con_controle WHERE visite_seule = 1')) === 77, json_encode([$code, array_slice($lignes, -4)], JSON_UNESCAPED_UNICODE));
+$fReg = array_column(vcType('reguliere')['formulaire'], 'tache', 'module');
+$tenues = static fn (string $type): array => array_values(array_filter(vcType($type)['formulaire'], static fn (array $l): bool => $l['tache'] === (int) Db::row('SELECT tfb_task_id FROM con_controle WHERE ref = ?', ['tenues'])['tfb_task_id']));
+verifie('passage : un ref partagé crée une seule tâche', $postsTaches() === 77
+    && count(array_filter(PanelApi::$ecrits, static fn (array $e): bool => $e[0] === 'POST' && $e[1] === '/operational-framework/checklists')) === 6
+    && count($tenues('reguliere')) === 1 && count($tenues('hygiene')) === 1 && count($tenues('ouverture')) === 1
+    && $tenues('ouverture')[0]['module'] === 'equipe' && $tenues('hygiene')[0]['module'] === 'hygiene'
+    && !array_filter(PanelApi::$ecrits, static fn (array $e): bool => str_contains($e[1], 'position-levels') || str_contains($e[1], '/levels/')),
+    json_encode([$postsTaches(), $tenues('ouverture')], JSON_UNESCAPED_UNICODE));
+verifie('passage : les 6 types ont leur checklist et leur formulaire, les dynamiques rien', array_map(static fn (array $t): int => count($t['formulaire']),
+    array_values(array_filter(vcTypes(), static fn (array $t): bool => empty($t['dynamique'])))) === [23, 14, 12, 8, 10, 19]
+    && vcType('suivi')['formulaire'] === [] && vcType('suivi')['tfbChecklistId'] === null);
+
+passageRemettre();
+// Un refus en route : la checklist de la régulière refusée, ses 23 tâches créées et inscrites.
+PanelApi::$refuse['POST /operational-framework/checklists'] = 500;
+[$code1, $lignes1] = passageLancer(['--appliquer']);
+$creees1 = $postsTaches();
+PanelApi::$refuse = [];
+[$code2, $lignes2] = passageLancer(['--appliquer']);
+$n = count(PanelApi::$ecrits);
+[$code3, $lignes3] = passageLancer(['--appliquer']);
+verifie('passage : relance, rien en double', $code1 === 1 && $creees1 === 23 && $code2 === 0 && $postsTaches() === 77
+    && count(Db::rows('SELECT * FROM con_controle')) === 77 && count(array_filter(PanelApi::$ecrits, static fn (array $e): bool => $e[0] === 'POST' && $e[1] === '/operational-framework/checklists')) === 7
+    && count(vcType('ouverture')['formulaire']) === 19 && $code3 === 0 && count(PanelApi::$ecrits) === $n,
+    json_encode([$code1, $creees1, $code2, $postsTaches(), $code3, $lignes1, array_slice(PanelApi::$ecrits, $n)], JSON_UNESCAPED_UNICODE));
+verifie('passage : la relance ne repart pas des points d’un type déjà passé', vttPlan(vcTypes())['types'] === [] && count(vttPlan(vcTypes())['passes']) === 6);
+
+passageRemettre();
+$reglesAvant = setting('visitesTypes', null);
+[$code, $lignes] = passageLancer([]);
+verifie('passage : essai n\'écrit rien', PanelApi::$ecrits === [] && $code === 0 && Db::rows('SELECT * FROM con_controle') === []
+    && setting('visitesTypes', null) === $reglesAvant, json_encode([$code, PanelApi::$ecrits], JSON_UNESCAPED_UNICODE));
+$texte = implode("\n", $lignes);
+verifie('passage : l’essai a la forme de apres-essai.png', $lignes[0] === 'Essai — rien n\'est écrit dans TF Buddy ni dans le cockpit.'
+    && in_array('Section « Visites » : à créer', $lignes, true)
+    && str_contains($texte, 'Sous-catégories (une par module) : 16 à créer — Produit, Hygiène, Visuel, Planogramme, Assortiment, Mystery shopper, Mise en place,')
+    && in_array('Checklist « Visite · Régulière » : à créer · 23 tâches', $lignes, true)
+    && in_array('Checklist « Visite · Ouverture / lancement » : à créer · 19 tâches', $lignes, true)
+    && in_array('Suivi plan d’action, Revisite : pas de checklist (contrôles calculés)', $lignes, true)
+    && in_array('Tâches de visite à créer : 77 (sans fréquence, sans niveau de poste)', $lignes, true)
+    && in_array('Tâches du magasin reprises : 0', $lignes, true) && in_array('Réglages du cockpit (con_controle) : 77 lignes', $lignes, true),
+    $texte);
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);
