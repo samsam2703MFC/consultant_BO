@@ -1908,7 +1908,7 @@
     const c = (doc.charter && doc.charter.colors) || {};
     // Gamme par gamme (Marketing v1.23) : le fond choisi de la présentation, jusqu'au fond perdu ; sa gamme pour les filets.
     const pd = p.kind === 'presentation' && p.design && typeof p.design === 'object' ? p.design : null;
-    const st = 'width:' + (f.w + BLEED * 2) + 'mm;height:' + (f.h + BLEED * 2) + 'mm;--u:' + (f.w / 148) + ';--b:' + BLEED + 'mm;--p:' + css(c.primary, '#8D1D2C') + ';--s:' + css(c.secondary, '#F6EFE5') + ';--a:' + css(c.accent, '#B0792A') + ';--i:' + css(c.ink, '#241C1A')
+    const st = 'width:' + (f.w + BLEED * 2) + 'mm;height:' + (f.h + BLEED * 2) + 'mm;--u:' + (f.w / 148) + ';--b:' + BLEED + 'mm;--p:' + css(c.primary, '#8D1D2C') + ';--s:' + css(c.secondary, '#F6EFE5') + ';--a:' + css(c.accent, '#B0792A') + ';--i:' + css(c.ink, '#241C1A') + encreTransparences(css(c.ink, '#241C1A'))
       // Les filets et les tirets des listes (couleur « Filets » de la charte, abricot par défaut, Marketing 21/11/2026).
       + ';--ab:' + css(c.rule, '#F2C9A0')
       + (pd ? ';background:' + css((pd.background || {}).color, '#F6EFE5') + ';--g:' + css(pd.gammeColor, '#8D1D2C') : '');
@@ -1926,6 +1926,17 @@
     return '<div class="cat-face cat-face--' + esc(p.kind) + tpl + '" style="' + st + '" lang="' + esc(doc.version.lang) + '">' + filtre + '<div class="cat-trim">' + corps + '</div></div>';
   }
   const css = (v, d) => /^#[0-9a-f]{3,8}$/i.test(String(v || '')) ? v : d;
+  /** L'encre de la page en transparence, des rgba() calculés ici (décision 24b, 09/12/2026 : pas de color-mix, une
+   * tablette d'avant 2023 perdrait la couleur) : `--i18` (le filet de la légende des allergènes, .cat-allegend, à la place
+   * de color-mix(in srgb, var(--i) 18%, transparent)), `--i55` (le prix barré, .cat-old) et `--i72` (la disponibilité et
+   * le pied de page, .cat-avail, .cat-foot), rendus à la charte sur l'accord de Sam (10/12/2026, « yes »). La teinte de
+   * l'encre, son opacité × 0,18, 0,55, 0,72. Une encre qui n'est pas une couleur (5 ou 7 chiffres) ne pose rien. */
+  const encreTransparences = h => {
+    const x = h.slice(1), d = x.length <= 4 ? x.split('').map(c => c + c).join('') : x;
+    if (d.length !== 6 && d.length !== 8) { return ''; }
+    const n = [0, 2, 4].map(i => parseInt(d.slice(i, i + 2), 16)), a = d.length === 8 ? parseInt(d.slice(6), 16) / 255 : 1;
+    return [18, 55, 72].map(o => ';--i' + o + ':rgba(' + n.join(',') + ',' + +(o / 100 * a).toFixed(4) + ')').join('');
+  };
   const logo = doc => doc.charter && doc.charter.logoUrl ? doc.charter.logoUrl : '../assets/img/logo.png';
   /** Le logo sur le papier (couverture B) : celui de la charte, sinon le logo officiel en couleur. */
   const logoSombre = doc => doc.charter && doc.charter.logoUrl ? doc.charter.logoUrl : '../assets/img/logo.png';

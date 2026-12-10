@@ -305,7 +305,7 @@ function autresFeuilles(JT) {
   });
 }
 
-module.exports = { relever, resume, lireJetons, classer, pageDe, ombre, interdites, DERIVEES, PERMISES, RACINE, FEUILLE, JETONS_CSS, cleValeur };
+module.exports = { relever, resume, lireJetons, classer, pageDe, ombre, interdites, DERIVEES, PERMISES, RACINE, FEUILLE, JETONS_CSS, cleValeur, genre, role, SEUIL_B };
 if (require.main === module && process.argv.includes('--faites')) {
   const pages = (process.argv[process.argv.indexOf('--faites') + 1] || '').split(',').map(x => x.trim()).filter(Boolean), L = interdites(relever(), pages);
   L.forEach(c => console.log(`${FEUILLE}:${c.ligne}  ${c.selecteur} { ${c.propriete}: ${c.valeur} }  [${c.page}, classe ${c.classe}${c.propose ? ' → ' + c.propose : ''}]`));
