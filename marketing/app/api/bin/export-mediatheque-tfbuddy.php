@@ -101,6 +101,12 @@ $out(sprintf('TF Buddy : %d médias · %d étiquettes · catégories : %s', $dis
 foreach ($distant['vocabulary'] as $champ => $valeurs) {
     $out(sprintf('  valeurs déjà portées (1re page) — %s : %s', $champ, $liste($valeurs)));
 }
+foreach ($distant['samples'] as $i => $m) {
+    $out(sprintf('  média accepté n° %d : %s, %s, %s, nom d\'origine .%s, rendus : %s, %s',
+        $i + 1, $m['mime'], $m['width'] !== null ? $m['width'] . '×' . $m['height'] . ' px' : 'dimensions ?',
+        $m['bytes'] !== null ? ImageStore::humanBytes($m['bytes']) : 'poids ?', $m['original'] !== '' ? $m['original'] : '?',
+        $liste($m['variants']), $m['category'] ? 'avec catégorie' : 'sans catégorie'));
+}
 
 // --- Les références du studio de TF Buddy : les codes qu'il attend (résumées à l'essai) ---------------
 $references = [];
@@ -182,6 +188,9 @@ foreach ($lignes as $row) {
         isset($p['usages']) ? ' · usages ' . implode('/', $p['usages']) : '',
         implode(', ', array_keys($plan['files']))
     ));
+    foreach ($plan['files'] as $champ => $fichier) {
+        $out(sprintf('    %s : %s', $champ, MediaTfbService::describeFile($fichier)));
+    }
     foreach ($plan['notes'] as $note) {
         $out('    note : ' . $note);
     }
