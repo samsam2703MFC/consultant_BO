@@ -652,3 +652,4 @@
 2026-12-10T13:59:03Z Fiches produits du webshop : textes FR / NL de 16 plats préparés, avec les intitulés de leurs ingrédients tirés des recettes TF Buddy ; plan fiches-plats dans le workflow d'envoi (Sam, 10/12/2026)
 2026-12-10T17:26:55Z Fiches produits du webshop : textes FR / NL de 15 salades, avec les intitulés de leurs ingrédients tirés des recettes TF Buddy ; plan fiches-salades dans le workflow d'envoi (Sam, 10/12/2026)
 2026-12-10T17:29:51Z Visites › lot 2, porte : l'essai dit la forme de la réponse de TF Buddy quand une création ne rend pas d'identifiant (code, noms des champs, inserted_id, status, message ; la réponse entière au rapport privé) ; rien n'est écrit en production
+2026-12-10T17:24:53Z Assistant IA : « En faire un post » — l'affiche du community manager déclinée en post 4:5 par Troop, trois textes, programmée par « Avec Trooper » au clic du franchisé (Sam, 10/12/2026)

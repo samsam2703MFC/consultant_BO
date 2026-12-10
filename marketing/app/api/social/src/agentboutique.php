@@ -13,6 +13,7 @@ declare(strict_types=1);
  *   GET  /integration/franchise/calendrier?shop=   les trois semaines, les places de chaque semaine, les règles du réseau
  *   POST /integration/franchise/propositions       un post par jour, proposé par Troop, relu, et dessiné ICI
  *   POST /integration/franchise/posts              le lot programmé, post par post, par la route des franchisés
+ *   POST /integration/franchise/affiches           une affiche de Troop déclinée en post 4:5, programmée par « Avec Trooper »
  *
  * Plus strict que l'espace boutique :
  *  - le texte est celui du modèle (jamais « Avec Trooper », ni un modèle à photo déposée : `sfCmModeles`) ;
@@ -28,7 +29,7 @@ const SF_AB_APERCU = 540;   // la largeur de l'aperçu rendu au cockpit (le post
 
 function sfAbRoute(string $method, string $path): ?array
 {
-    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts)$#', $path, $m)) { return null; }
+    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts|affiches)$#', $path, $m)) { return null; }
     socInstall();
     sfJetonServiceExige();
     $lecture = $m[1] === 'calendrier';
@@ -39,6 +40,7 @@ function sfAbRoute(string $method, string $path): ?array
         'calendrier' => sfAbCalendrier($shop),
         'propositions' => sfAbProposer($shop, $b),
         'posts' => sfAbProgrammer($shop, $b),
+        'affiches' => sfAbAffiche($shop, $b),
     }];
 }
 
@@ -73,6 +75,8 @@ function sfAbCalendrier(string $shop): array
             'promoDureeMax' => (int) $r['promoDureeMax'], 'validation' => (string) $r['validation']],
         'modeles' => array_map(static fn ($m) => ['id' => (string) $m['id'], 'nom' => (string) ($m['name'] ?? ''), 'type' => (string) ($m['type'] ?? ''),
             'promo' => ['kind' => (string) ($m['promo']['kind'] ?? 'aucune'), 'min' => (int) ($m['promo']['min'] ?? 5), 'max' => min((int) ($m['promo']['max'] ?? 30), (int) $r['remiseMax'])]], sfCmModeles()),
+        // « En faire un post » sous une affiche de Troop (10/12/2026) : ouvert tant que le réseau ouvre « Avec Trooper ».
+        'affiches' => sfAbAffichesEtat($shop),
     ];
 }
 
@@ -233,4 +237,72 @@ function sfAbProgrammer(string $shop, array $b): array
     }
     return ['resultats' => $res, 'programmes' => $faits,
         'semaines' => sfAbSemaines($shop, array_merge([sfLundi(date('Y-m-d'))], array_map('sfLundi', $jours)))];
+}
+
+
+/* --- « En faire un post » : une affiche de Troop, déclinée au format des réseaux (10/12/2026) ------------------------
+ *
+ * Sam, devant la maquette consultant_BO panel/docs/maquettes/cm-visuels-reseaux (question 3) : « Oui code comme dessiné ».
+ * Sous une affiche composée par Troop dans l'Assistant IA du dashboard, le franchisé en fait un post : Troop décline
+ * l'affiche en 1080 × 1350 (vérifiée au design system chez Troop) et écrit trois textes ; le franchisé en choisit un et
+ * un jour ; le cockpit remet ici le visuel (pris chez Troop, de serveur à serveur : jamais du navigateur) et le texte.
+ * Le post part par le modèle « Avec Trooper » (`fp-trooper`) et `sfPostCreer` : quota, délai, horizon, jours, heures,
+ * validation du réseau, pas de lien libre. Le réseau ferme « Avec Trooper » : la route répond 403 et l'écran n'offre plus
+ * le bouton (`affiches.ouvert` du calendrier). Rejouée (même affiche), elle ne crée rien de plus.
+ */
+
+const SF_AB_AFFICHE_DIM = [1080, 1350];
+
+/** Ce que l'écran doit savoir pour offrir « En faire un post » : ouvert ou non, les langues de la Page, les canaux. */
+function sfAbAffichesEtat(string $shop): array
+{
+    $tpl = socTrModele();
+    $c = $tpl ? sfAbCanaux($tpl) : ['fb' => false, 'ig' => false];
+    $langs = array_values(array_intersect((array) (socShop($shop)['langs'] ?? ['fr']), ['fr', 'nl'])) ?: ['fr'];
+    return ['ouvert' => $tpl !== null && ($c['fb'] || $c['ig']), 'langues' => $langs, 'canaux' => $c, 'heure' => '11:00'];
+}
+
+/** Un post de la boutique déjà programmé pour cette affiche (sa clé, gardée dans `trooper.proposition`). */
+function sfAbAfficheDeja(string $shop, string $cle): ?array
+{
+    foreach (socItems('posts') as $p) {
+        if (($p['origin'] ?? '') !== 'franchise' || !empty($p['refus']) || ($p['status'] ?? '') === 'Brouillon') { continue; }
+        if (!in_array($shop, array_map('strval', (array) ($p['shops'] ?? [])), true)) { continue; }
+        if ((string) ($p['trooper']['proposition'] ?? '') === $cle) { return $p; }
+    }
+    return null;
+}
+
+/**
+ * Programme le post d'une affiche : {shop, cle « affiche:<n° chez Troop> », jour, visuel (data: PNG ou JPEG, 1080 × 1350),
+ * texte {fr, nl}, titre}. Rend {ok, deja, id, statut, jour, heure, titre, canaux, semaine}.
+ */
+function sfAbAffiche(string $shop, array $b): array
+{
+    $etat = sfAbAffichesEtat($shop);
+    if (!$etat['ouvert']) { throw new HttpError(403, '« Avec Trooper » est fermé par le réseau : une affiche ne part pas en post.'); }
+    $cle = (string) ($b['cle'] ?? '');
+    if (!preg_match('/^affiche:\d{1,12}$/', $cle)) { throw new HttpError(422, 'cle : affiche:<n°>.'); }
+    $jour = (string) ($b['jour'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $jour) || date('Y-m-d', (int) strtotime($jour)) !== $jour) { throw new HttpError(422, 'Jour invalide (AAAA-MM-JJ).'); }
+    $semaine = static fn (): array => sfAbSemaines($shop, [sfLundi($jour)])[0];
+    if (($deja = sfAbAfficheDeja($shop, $cle)) !== null) {
+        return ['ok' => true, 'deja' => true, 'id' => (string) $deja['id'], 'statut' => (string) ($deja['status'] ?? ''), 'jour' => (string) ($deja['date'] ?? ''),
+            'heure' => (string) ($deja['time'] ?? ''), 'titre' => (string) ($deja['title'] ?? ''), 'canaux' => ['fb' => !empty($deja['fb']), 'ig' => !empty($deja['ig'])],
+            'semaine' => sfAbSemaines($shop, [sfLundi((string) ($deja['date'] ?? $jour))])[0]];
+    }
+    $v = (string) ($b['visuel'] ?? '');
+    $octets = preg_match('#^data:image/(png|jpeg);base64,#', $v, $m) && strlen($v) <= 6_000_000 ? base64_decode(substr($v, strlen($m[0])), true) : false;
+    $dim = $octets !== false && $octets !== '' ? @getimagesizefromstring($octets) : false;
+    if (!$dim || [(int) $dim[0], (int) $dim[1]] !== SF_AB_AFFICHE_DIM || !in_array($dim[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG], true)) {
+        throw new HttpError(422, 'Le visuel doit être une image PNG ou JPEG de 1080 × 1350.');
+    }
+    $t = is_array($b['texte'] ?? null) ? $b['texte'] : [];
+    $p = sfPostCreer($shop, [
+        'template' => 'fp-trooper', 'fb' => $etat['canaux']['fb'], 'ig' => $etat['canaux']['ig'], 'date' => $jour, 'time' => sfCmHeure($jour, ''),
+        'visual' => $v, 'texte' => (string) ($t['fr'] ?? ''), 'texteNl' => (string) ($t['nl'] ?? ''), 'titre' => (string) ($b['titre'] ?? ''),
+        'postType' => 'Produit', 'link' => 'webshop', 'trooper' => ['proposition' => $cle, 'type' => 'affiche', 'gabarit' => 'affiche-4x5'],
+    ], ['via' => 'assistant']);
+    return ['ok' => true, 'deja' => false, 'id' => (string) $p['id'], 'statut' => (string) $p['status'], 'jour' => $jour, 'heure' => (string) $p['time'],
+        'titre' => (string) $p['title'], 'canaux' => $etat['canaux'], 'semaine' => $semaine()];
 }

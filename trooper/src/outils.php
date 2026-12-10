@@ -68,6 +68,7 @@ function tr_o(string $nom, string $desc, array $props, array $requis = []): arra
 function tr_outils(string $role): array {
     if ($role === 'boutique') return tr_btq_outils();   // le community manager des boutiques : son seul outil (src/boutiques.php)
     if ($role === 'btq_affiche') return tr_btqa_outils();   // ses affiches (src/affiches_boutique.php)
+    if ($role === TR_BTQA_POST_ROLE) return tr_btqa_post_outils();   // le post d'une affiche (src/affiches_boutique.php)
     $s = fn($d) => ['type' => 'string', 'description' => $d];
     // Le Formateur du catalogue des manuels (src/formateur.php) : lire la Formation et chercher une vidéo, rien d'autre.
     if ($role === 'formateur') return [

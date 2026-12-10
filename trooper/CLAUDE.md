@@ -349,6 +349,14 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   qui l'a demandé (404 sinon). Au budget du mois de la boutique (`TR_BTQ_TYPES`, détail `affiches`), 402 sans appel à
   Claude quand il est épuisé ; hors du plafond du PDG. Rien n'est imprimé ni publié. Test : `php trooper/tests/boutiques.php`
   (faux Claude : branche « le faiseur d'AFFICHES »).
+  **Le post d'une affiche** (10/12/2026, Sam : « Oui code comme dessiné ») : op `affiche_post {client, boutique, id,
+  langues}` — Troop décline l'affiche de la boutique en post 4:5 (1080 × 1350, `TR_BTQA_POST_DIM`) et écrit trois textes
+  (`tr_btqa_textes` : exactement trois, chaque langue demandée, 700 caractères, ni lien, ni @, ni #). Conversation à part,
+  close dès sa création (les retouches de l'affiche ne la reprennent pas), du même type `btq_affiche` (budget
+  « Affiches ») ; rôle `btq_post`, outils `TR_BTQA_POST_OUTILS` (`rendre_post {visuel, titre, phrase, textes}` au lieu de
+  `rendre_affiche`), trois essais. La même affiche et les mêmes langues : la composition gardée, sans repayer (`deja`).
+  Action `affiche_post` ; le PNG par `affiche_fichier` avec `f=post`. Le post n'est jamais programmé par Troop : le
+  dashboard le remet au Marketing au clic du franchisé (`panel/CLAUDE.md`). Faux Claude : « le faiseur de POSTS D'AFFICHE ».
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de

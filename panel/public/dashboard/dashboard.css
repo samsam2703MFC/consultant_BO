@@ -3174,6 +3174,31 @@ body.ia-ouvert{overflow:hidden}
 .ia-aff-b{display:flex;flex-wrap:wrap;gap:8px}.ia-aff-b a.db-btn{text-decoration:none}.ia-aff-b .ia-lien{padding:0;font-size:13px}
 .ia-aff > .ia-aff-m:only-child{grid-column:1/-1}
 @media (max-width:700px){.ia-aff{grid-template-columns:1fr}.ia-aff-v{max-width:260px}}
+/* « En faire un post » (10/12/2026, maquette cm-visuels-reseaux, question 3) : le bloc « Le post » sous l'affiche */
+.ia-aff-b2{align-items:center}.ia-aff-b2 .ia-lien{margin-left:6px}
+.ia-afp{margin-top:16px;padding-top:14px;border-top:1px solid var(--color-border-tertiary)}
+.ia-afp h4{margin:0 0 12px;font-size:15px;font-weight:400;color:var(--ink)}.ia-afp h4 span{font-size:12px;color:var(--muted);margin-left:8px}
+.ia-afp-g{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:start}.ia-afp-d{min-width:0}
+.ia-afp-v{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--color-creme)}.ia-afp-v img{display:block;width:100%;height:auto}
+.ia-afp-v.att{aspect-ratio:4/5;animation:ia-aff-p 1.6s ease-in-out infinite}
+.ia-afp-d h5{margin:0 0 8px;font-size:13px;font-weight:400}.ia-afp-d h5 .m{font-size:12px;color:var(--muted);margin-left:6px}
+.ia-afp-tx{display:grid;gap:6px;margin-bottom:14px}
+.ia-afp-tx label{position:relative;display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:start;border:1px solid var(--color-border-tertiary);border-radius:8px;padding:7px 12px;font-size:12.5px;line-height:1.45;color:var(--ink);cursor:pointer}
+.ia-afp-tx label.on{border-color:var(--accent);background:var(--accent-soft)}
+.ia-afp-tx input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.ia-afp-tx label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.ia-afp-tx label:has(input:disabled){cursor:default}
+.ia-afp-tx i{width:12px;height:12px;margin-top:3px;border:1px solid var(--muted);border-radius:3px;display:block}.ia-afp-tx label.on i{border-color:var(--accent);background:var(--accent)}
+.ia-afp-tx .m{color:var(--muted)}
+.ia-afp-r .m{font-size:12px;color:var(--muted);margin:8px 0 0}
+.ia-afp-r .ia-cal{grid-template-columns:repeat(7,36px)}.ia-afp-r .ia-cal button{height:30px}
+.ia-afp-r .ia-cal button:disabled:not(.x){cursor:default}
+.ia-afp-b{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;padding-top:12px;border-top:1px solid var(--color-border-tertiary)}
+.ia-afp-b .m{font-size:12px;color:var(--muted);max-width:520px}.ia-afp-b .bb{display:flex;gap:8px;flex:none}
+.ia-afp-ok{font-size:13px;color:var(--green)}.ia-afp-ok.av{color:var(--prize-ink)}.ia-afp-ok + .m{display:block;margin-top:2px}
+.ia-afp-lien{border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.ia-afp-att{font-size:13px;color:var(--prize-ink)}
+@media (max-width:900px){.ia-afp-g{grid-template-columns:1fr}.ia-afp-v{max-width:240px}}
 .ia-rep > .db-err + .ia-hd,.ia-bulle > .db-err + .ia-hd{border-top:0;padding-top:0;margin-top:0}
 .ia-bulle .ia-hd{flex-wrap:wrap}
 @media (max-width:900px){.jb{display:none}.ia-hd{flex-direction:column;align-items:flex-start}}

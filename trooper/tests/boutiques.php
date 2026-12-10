@@ -337,10 +337,66 @@ foreach (tr_tous("SELECT m.modele, m.conso FROM ai_tro_messages m JOIN ai_tro_co
         WHERE m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?", [$auj]) as $r) $btqSeul += tr_cout_conso((string) $r['modele'], (array) json_decode((string) $r['conso'], true));
 ok('et pas dans le plafond du PDG', tr_btq_depense_conversations('atelier-by', '2', $auj, 'btq_affiche') > 0
     && abs(tr_depense_troop($auj) - tr_depense_troop($auj, false, true) - $btqSeul) < 1e-6, json_encode([tr_depense_troop($auj), tr_depense_troop($auj, false, true), $btqSeul]));
+echo "« En faire un post » : l'affiche déclinée en 4:5 (10/12/2026)\n";
+$depAvant = (float) (btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $corbais, 'detail' => true])[1]['budget']['detail']['affiches'] ?? 0);
+$avant = count($claude());
+[$c, $po] = btq(['op' => 'affiche_post', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $af['id'] ?? 0, 'langues' => ['fr']]);
+$der = array_slice($claude(), $avant);
+ok('le post de l\'affiche : composé, trois textes en français', $c === 200 && ($po['id'] ?? 0) > 0 && ($po['affiche'] ?? 0) === ($af['id'] ?? -1) && ($po['deja'] ?? true) === false
+    && count($po['textes'] ?? []) === 3 && ($po['textes'][0] ?? []) === ['fr' => 'Nos bûches sont là 🎄'] && ($po['apercu'] ?? []) === ['l' => 540, 'h' => 675], json_encode($po, JSON_UNESCAPED_UNICODE));
+$outilsVus = array_column($der[0]['body']['tools'] ?? [], 'name');
+ok('ses cinq outils (rendre_post, pas rendre_affiche)', $outilsVus === TR_BTQA_POST_OUTILS, json_encode($outilsVus));
+$refus = '';
+foreach ($der as $a) foreach ($a['body']['messages'] as $m) if ($m['role'] === 'user') foreach ((array) $m['content'] as $b) if (($b['type'] ?? '') === 'tool_result' && str_contains(json_encode($b['content'], JSON_UNESCAPED_UNICODE), 'ne t\'est pas ouvert')) $refus = 'oui';
+ok('un outil hors de son rôle : refusé par le serveur', $refus === 'oui');
+$sys0 = (string) ($der[0]['body']['system'][0]['text'] ?? '');
+$msg0 = json_encode($der[0]['body']['messages'][0] ?? [], JSON_UNESCAPED_UNICODE);
+ok('le prompt : 4:5, l\'affiche recopiée, les langues', str_contains($sys0, '0 0 1080 1350') && str_contains($sys0, 'Berlo - Corbais') && str_contains($msg0, 'BÛCHES')
+    && str_contains($msg0, 'Langues de la Page : fr'));
+$cv = tr_un('SELECT type, close, boutique FROM ai_tro_conversations WHERE id = ?', [(int) ($po['conversation'] ?? 0)]);
+ok('sa conversation : btq_affiche, fermée dès sa naissance (une retouche ne la reprend pas)', ($cv['type'] ?? '') === 'btq_affiche' && (int) ($cv['close'] ?? 0) === 1 && ($cv['boutique'] ?? '') === '2');
+[$c, $fpp] = btq(['op' => 'affiche_fichier', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $po['id'] ?? 0, 'f' => 'post']);
+$i = @getimagesizefromstring(base64_decode((string) ($fpp['octets'] ?? '')));
+ok('son PNG : 1080 × 1350', $c === 200 && $i && $i[0] === 1080 && $i[1] === 1350 && ($fpp['type'] ?? '') === 'image/png', json_encode([$c, $i]));
+[$c] = btq(['op' => 'affiche_fichier', 'client' => 'atelier-by', 'boutique' => ['id' => '7', 'nom' => 'Wavre'], 'id' => $po['id'] ?? 0, 'f' => 'post']);
+[$c2] = btq(['op' => 'affiche_fichier', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $af['id'] ?? 0, 'f' => 'post']);
+ok('le post d\'une autre boutique, ou une affiche prise pour un post : 404', $c === 404 && $c2 === 404);
+$avant = count($claude());
+[$c, $po2] = btq(['op' => 'affiche_post', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $af['id'] ?? 0, 'langues' => ['fr']]);
+ok('redemandé : le même post, sans appel à Claude', $c === 200 && ($po2['id'] ?? 0) === ($po['id'] ?? -1) && ($po2['deja'] ?? false) === true && count($claude()) === $avant);
+[$c] = btq(['op' => 'affiche_post', 'client' => 'atelier-by', 'boutique' => ['id' => '7', 'nom' => 'Wavre'], 'id' => $af['id'] ?? 0]);
+[$c2] = btq(['op' => 'affiche_post', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $idPdg]);
+ok('l\'affiche d\'une autre boutique, ou celle du PDG : 404', $c === 404 && $c2 === 404);
+[$c, $pn] = btq(['op' => 'affiche_post', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $af2['id'] ?? 0, 'langues' => ['fr', 'nl']]);
+ok('une Page bilingue : le néerlandais et le français dans chaque texte', $c === 200 && ($pn['langues'] ?? []) === ['nl', 'fr']
+    && ($pn['textes'][0]['nl'] ?? '') === 'Onze kerststammen zijn er 🎄' && ($pn['textes'][2]['fr'] ?? '') !== '', json_encode($pn, JSON_UNESCAPED_UNICODE));
+tr_q('UPDATE ai_tro_actions SET titre = ? WHERE id = ?', ['MARQUEUR_LIEN', (int) ($af3['id'] ?? 0)]);
+$p3 = (array) json_decode((string) tr_val('SELECT params FROM ai_tro_actions WHERE id = ?', [(int) ($af3['id'] ?? 0)]), true);
+$p3['titre'] = 'Bûches MARQUEUR_LIEN';
+tr_q('UPDATE ai_tro_actions SET params = ? WHERE id = ?', [json_encode($p3, JSON_UNESCAPED_UNICODE), (int) ($af3['id'] ?? 0)]);
+$avant = count($claude());
+[$c, $pl] = btq(['op' => 'affiche_post', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $af3['id'] ?? 0]);
+$der = array_slice($claude(), $avant);
+ok('un texte avec un lien revient à Troop avec la raison, puis passe', $c === 200 && !str_contains(json_encode($pl['textes'] ?? [], JSON_UNESCAPED_UNICODE), 'http')
+    && str_contains(json_encode(end($der)['body']['messages'] ?? [], JSON_UNESCAPED_UNICODE), 'ni lien'), json_encode($pl, JSON_UNESCAPED_UNICODE));
+[, $bd] = btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $corbais, 'detail' => true]);
+ok('les posts d\'affiche comptent au budget, sous « affiches »', ($bd['budget']['detail']['affiches'] ?? 0) > $depAvant, json_encode([$depAvant, $bd['budget']['detail'] ?? null]));
+ok('les textes contrôlés comme au Marketing', (function () {
+    foreach ([[[['fr' => 'a'], ['fr' => 'b']], 'trois'], [[['fr' => 'a'], ['fr' => '@moi'], ['fr' => 'c']], 'ni lien'], [[['fr' => 'a'], ['fr' => '#noel'], ['fr' => 'c']], 'ni lien'],
+              [[['fr' => 'a'], ['fr' => str_repeat('x', 701)], ['fr' => 'c']], '700'], [[['fr' => 'a'], ['fr' => 'b'], ['fr' => 'c']], 'néerlandais', ['fr', 'nl']]] as $cas) {
+        try { tr_btqa_textes($cas[0], $cas[2] ?? ['fr']); return false; } catch (InvalidArgumentException $e) { if (!str_contains($e->getMessage(), $cas[1])) return false; }
+    }
+    return tr_btqa_textes([['fr' => 'a', 'nl' => 'x'], ['fr' => 'b'], ['fr' => 'c']], ['fr']) === [['fr' => 'a'], ['fr' => 'b'], ['fr' => 'c']];
+})());
+
 tr_reglage_ecrire('boutique.budget_mois.atelier-by', '0.01');
 $avant = count($claude());
 [$c, $j] = btq(['op' => 'affiche', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'encore une', 'format' => 'a4']);
 ok('budget épuisé : 402, sans appel à Claude', $c === 402 && ($j['type'] ?? '') === 'budget' && count($claude()) === $avant, json_encode($j, JSON_UNESCAPED_UNICODE));
+[$c, $j] = btq(['op' => 'affiche_post', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $af['id'] ?? 0, 'langues' => ['nl']]);
+[$c2, $j2] = btq(['op' => 'affiche_post', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $af['id'] ?? 0, 'langues' => ['fr']]);
+ok('budget épuisé : un nouveau post d\'affiche 402 ; celui déjà fait revient', $c === 402 && ($j['type'] ?? '') === 'budget' && $c2 === 200 && ($j2['deja'] ?? false) === true
+    && count($claude()) === $avant, json_encode([$j, $c2]));
 tr_reglage_ecrire('boutique.budget_mois.atelier-by', '');
 
 // Dans le cockpit (sans TROOPER_CONFIG), l'entrée de serveur à serveur lit le jeton avant tout accès à la base : la

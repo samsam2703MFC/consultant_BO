@@ -78,8 +78,8 @@ fictifs : c'est la place et la forme d'une affiche, pas une affiche rendue par T
 
 ## Code (10/12/2026, Sam : « Oui code-le »)
 
-Questions 1 et 2 : oui, comme dessiné. **Question 3 (« En faire un post ») reste ouverte : pas codée**, le lien n'est pas
-à l'écran ; les posts d'un magasin restent aux modèles de « Créer un post ».
+Questions 1 et 2 : oui, comme dessiné. La question 3 (« En faire un post ») a sa maquette plus bas, puis son code
+(section « Question 3 : le code »).
 
 - **Troop** (`trooper/src/affiches_boutique.php`, ops `affiche` et `affiche_fichier` de `api/boutique.php`) : une
   conversation `btq_affiche` par boutique et par séance (les retouches s'y suivent), cinq outils seulement
@@ -115,3 +115,91 @@ composition, la jauge, l'espace posé exactement sur l'onglet, caché hors de lu
 
 Pas encore vu en ligne : Troop qui compose pour une boutique avec le vrai Claude, le vrai espace boutique du Marketing
 dans l'onglet.
+
+## Question 3 : « En faire un post » — maquette (10/12/2026, Sam : « Maquette du bouton post »)
+
+Codé depuis (section suivante). L'avant est l'écran en ligne depuis ce jour, joué au banc ; l'après est dessiné dans la vraie page par
+`capturer-post.cjs` (HTML et CSS injectés). Le visuel 4:5 est un vrai rendu du moteur de Troop fait au banc
+(`rendre_post.php`, la structure du modèle `annonce-4x5`) ; textes, jours, quota et date sont fictifs.
+
+| Avant | Après |
+|---|---|
+| `avant-4-affiche-sans-post.png` : l'affiche, ses PDF, « Une autre version » ; aucun chemin vers un post | `apres-3-bouton-post.png` : « En faire un post » à côté de « Une autre version » |
+| | `apres-4-post-composition.png` : Troop décline l'affiche au format des réseaux et écrit trois textes |
+| | `apres-5-post-a-programmer.png` : le post 4:5, trois textes au choix, le jour (le calendrier des posts), « Programmer ce post » |
+| | `apres-6-post-programme.png` : « Programmé lundi 14 décembre à 11:00 · Facebook et Instagram », « Voir dans Réseaux sociaux › » |
+
+### Ce que propose la maquette
+
+1. **Pas l'affiche telle quelle** : une affiche A est en 1 : √2, un post en 4:5 (Instagram coupe au-delà). Troop **décline**
+   la même affiche au format des réseaux (1080 × 1350, modèle `annonce-4x5`, vérifiée au design system comme l'affiche) et
+   écrit **trois textes** au ton de la marque (français ; néerlandais d'abord pour un magasin flamand). Une composition de
+   plus, comptée au budget IA du mois (« Affiches » de la jauge).
+2. **Le franchisé choisit, il n'écrit pas** : un des trois textes, un jour dans le calendrier des posts déjà à l'écran
+   (trois semaines, jours fermés par le réseau, délai de 24 h, quota de la semaine). Rien ne vient du navigateur que le
+   choix (n° du texte, jour), comme pour les posts de l'agent.
+3. **« Programmer ce post » est son clic** : l'agent ne programme jamais seul. Le post part chez le Marketing par
+   « Avec Trooper » (`fp-trooper`) : l'heure, les réseaux, le quota et la validation sont ceux des règles du réseau
+   (aujourd'hui sans validation, règle du 04/12/2026). **Le réseau ferme « Avec Trooper » : le bouton disparaît.**
+   Sans réponse du Marketing : « issue incertaine », rien n'est renvoyé ; le même post (même affiche, même jour) n'est
+   jamais créé deux fois.
+4. **Après** : la ligne verte et « Voir dans Réseaux sociaux › », qui ouvre l'onglet du community manager sur son calendrier.
+   Au téléphone : « à l'ordinateur », comme l'affiche.
+
+### À dire avant de coder
+
+- **Trois dossiers touchés** : `trooper/` (une op de déclinaison 4:5 et des textes), `panel/` (le relais, l'écran) et
+  **l'application Marketing** (`marketing/app/`) : une route d'intégration qui accepte un visuel de Troop pour le modèle
+  `fp-trooper` — aujourd'hui les posts de l'agent n'y prennent que les modèles et leur visuel dessiné par le serveur. Le
+  Marketing a sa propre livraison (`marketing-ci.yml`) : deux mises en ligne.
+- Le visuel ne passe jamais par le navigateur : le cockpit le prend chez Troop (le numéro gardé avec la question) et le
+  remet au Marketing, de serveur à serveur ; le Marketing contrôle les octets (PNG, 1080 × 1350).
+
+### Questions
+
+1. **Le visuel** : Troop décline l'affiche en 4:5 (dessiné, une composition de plus au budget), ou l'affiche A posée
+   telle quelle sur un fond crème (sans coût, le texte plus petit) ?
+2. **Le texte** : trois textes de Troop au choix, sans saisie (dessiné), ou le franchisé peut retoucher le texte choisi ?
+3. **Le chemin** : par « Avec Trooper » et ses règles (dessiné : le réseau peut le fermer), ou un modèle à part
+   « Affiche du magasin » que le réseau ouvre et ferme séparément ?
+
+    php panel/docs/maquettes/cm-visuels-reseaux/rendre_affiche.php <buche.jpg> <dossier>
+    php panel/docs/maquettes/cm-visuels-reseaux/rendre_post.php <buche.jpg> <dossier>
+    node panel/docs/maquettes/cm-visuels-reseaux/capturer-post.cjs <banc> <dossier>
+
+## Question 3 : le code (10/12/2026, Sam : « Oui code comme dessiné »)
+
+Les trois questions : comme dessiné (Troop décline en 4:5 ; trois textes sans saisie ; par « Avec Trooper »).
+
+- **Troop** (`trooper/src/affiches_boutique.php`, op `affiche_post {client, boutique, id, langues}` de `api/boutique.php`) :
+  une conversation à part (`btq_affiche`, close : les retouches de l'affiche ne la reprennent pas), rôle `btq_post`, cinq
+  outils (`design_system_visuels`, `modele_visuel`, `essayer_visuel`, `landing_lire`, `rendre_post`). Le serveur vérifie
+  le dessin (1080 × 1350) et les trois textes (chaque langue demandée, 700 caractères, ni lien, ni @, ni #) ; refusé, la
+  raison repart, trois essais. La même affiche et les mêmes langues : rendu sans repayer (`deja`). Budget « Affiches ».
+  Le PNG : `affiche_fichier` avec `f=post`.
+- **Le Marketing** (`marketing/app/api/social/src/agentboutique.php`) : `POST /integration/franchise/affiches {shop, cle,
+  jour, visuel, texte, titre}` — le modèle `fp-trooper` et ses règles (jour ouvert, quota, heure `sfCmHeure`, réseaux,
+  validation) ; le visuel contrôlé dans ses octets (PNG ou JPEG, 1080 × 1350) ; la clé `affiche:<n°>` gardée dans la
+  proposition : un second appel rend le post existant (`deja`). « Avec Trooper » fermé : 403. Le calendrier rend
+  `affiches {ouvert, langues, canaux, heure}`. Recette `api/social/bin/tests.php`, OpenAPI `social-agent-boutique.yaml`.
+- **Le dashboard** (`panel/src/assistant_affiche.php`) : `POST /assistant/magasin/affiche/post` (la composition, gardée
+  dans `affiche_post`) et `POST /assistant/magasin/affiche/programmer {shop, question, texte, jour}` (le PNG pris chez
+  Troop, le texte gardé, rien du navigateur ; gardé dans `post_prog` ; 504 « issue incertaine » sans réponse, réservé
+  6 min, jamais renvoyé). L'écran : `iaAfp*` de `dashboard.js`, `.ia-afp*` de `dashboard.css`.
+
+| Capture | |
+|---|---|
+| `code-5-bouton-post.png` | « En faire un post » à côté de « Une autre version » |
+| `code-6-post-composition.png` | Troop décline l'affiche et écrit trois textes |
+| `code-7-post-a-programmer.png` | le post, trois textes au choix, le jour, « Programmer ce post » |
+| `code-8-post-programme.png` | « Programmé lundi 14 décembre à 11:00 · Facebook et Instagram », le quota, « Voir dans Réseaux sociaux › » |
+| `code-9-issue-incertaine.png` | le Marketing n'a pas répondu : issue incertaine, rien n'est renvoyé |
+
+Gestes vérifiés au banc (`capturer-post-code.cjs`) : une seule composition, par la question ; l'envoi ne porte que
+`{shop, question, texte, jour}` (ni visuel ni texte du navigateur) ; la ligne verte et le quota ; l'issue incertaine ;
+« Avec Trooper » fermé : pas de bouton.
+
+    php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> &
+    node panel/docs/maquettes/cm-visuels-reseaux/capturer-post-code.cjs <banc> <dossier>
+
+Pas encore vu en ligne : Troop qui décline avec le vrai Claude, la route du Marketing sur le vrai serveur, Meta.
