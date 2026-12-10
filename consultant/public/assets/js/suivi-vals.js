@@ -157,7 +157,8 @@ export function valsSvTableau(app, common){
  * seulement » ou « aussi au magasin », lu par GET /visites/controles). L'ordre et les modules se changent à la poignée
  * (glisser-déposer) ou aux flèches ↑ ↓ ; « Ajouter un contrôle » cherche une tâche (GET /visites/taches-tfb) ou crée une tâche de
  * visite ; « + Module ». La liste, par type, vit dans `svFormF` et part entière en un appel, PUT /visites/types/{code}/formulaire,
- * à « Enregistrer le type » (après PUT /visites/cadre). Un refus (502) écrit en clair les opérations refusées et garde la liste.
+ * à « Enregistrer le type » (après PUT /visites/cadre). Un refus (424 ; 409 tant que la porte du lot n'a pas conclu) écrit en
+ * clair son message et les opérations refusées, et garde la liste.
  * Les réglages d'un contrôle (nom, néerlandais, photo, réponse, score) partent à sa fermeture, PUT /visites/controles/{tache},
  * puis la liste des contrôles est relue. Un type sans formulaire montre ses points d'aujourd'hui, en lecture ; un type
  * dynamique, son texte du lot 1. */

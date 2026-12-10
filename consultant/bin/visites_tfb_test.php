@@ -22,6 +22,11 @@ declare(strict_types=1);
  * La sortie standard ne porte qu'un résumé (le dépôt est public, ses journaux d'actions aussi) : jamais un identifiant,
  * un jeton ni un numéro de téléphone ; le détail des appels (sans les identifiants) va à --rapport.
  *
+ * La porte : sur une sortie 0, et sur elle seule, le script pose dans le cockpit (il tourne sur son serveur, avec sa base) le
+ * réglage `visitesTfbOuvert` = {le, base (le nom d'hôte de test seul), resume}, par settingEcrire ; tant qu'il manque, le
+ * cockpit n'écrit rien chez TF Buddy (consultant/src/visites_tfb.php, vtEcrituresOuvertes). Une autre issue ne le pose ni ne
+ * l'efface. Une base injoignable se dit sur une ligne, et la sortie reste celle de l'essai.
+ *
  * Sortie : 0 invisible pour les employés (la visite peut y ranger ses tâches ; jamais sur la seule liste des employés évalués,
  * le repli quand GET /shops/{id}/employees est refusé) ; 3 visible pour les employés (arrêt du
  * lot) ; 2 rien de conclu (clés absentes, base de production, magasin ou employés introuvables — la raison en clair, p. ex.
@@ -285,6 +290,47 @@ function vtEssaiTest(array $cfg, ?int $shop): array
     return $r;
 }
 
+/** Le code de sortie d'un essai : 0 invisible pour les employés (conclu), 3 visible (arrêt du lot), 2 rien de conclu. */
+function vtSortie(array $r): int
+{
+    return empty($r['ok']) ? 2 : (!empty($r['visibleEmployes']) ? 3 : 0);
+}
+
+/** Le nom du réglage qui ouvre les écritures du cockpit dans TF Buddy (consultant/src/visites_tfb.php, VT_OUVERT_REGLAGE). */
+const VT_PORTE_REGLAGE = 'visitesTfbOuvert';
+
+/**
+ * Ce que la porte pose dans le réglage VT_PORTE_REGLAGE, ou null : seule une sortie 0 (essai conclu, invisible pour les
+ * employés) ouvre. {le : date et heure, base : le nom d'hôte de l'environnement de test seul, resume : un texte court, sans
+ * identifiant}.
+ */
+function vtPorteOuverture(int $sortie, string $base, array $r, ?string $le = null): ?array
+{
+    if ($sortie !== 0 || vtSortie($r) !== 0) { return null; }
+    $hote = strtolower((string) parse_url($base, PHP_URL_HOST));
+    if ($hote === '') { return null; }
+    return ['le' => $le ?? date('Y-m-d H:i:s'), 'base' => $hote,
+        'resume' => 'Essai conclu : invisible pour les employés ; visible du consultant : ' . (!empty($r['visibleConsultant']) ? 'oui' : 'non')
+            . ' ; tout supprimé : ' . (!empty($r['nettoye']) ? 'oui' : 'non') . '.'];
+}
+
+/**
+ * Pose le réglage par $ecrire (en ligne : settingEcrire, l'écrivain des réglages du cockpit) quand l'essai a conclu
+ * « invisible » ; toute autre issue n'écrit rien (un réglage déjà posé reste tel quel). Rend la ligne à dire, ou null.
+ * Une base du cockpit injoignable se dit sur une ligne ; le code de sortie de l'essai n'en change pas.
+ */
+function vtPorteEnregistrer(int $sortie, string $base, array $r, callable $ecrire): ?string
+{
+    $v = vtPorteOuverture($sortie, $base, $r);
+    if ($v === null) { return null; }
+    try {
+        $ecrire(VT_PORTE_REGLAGE, $v);
+    } catch (Throwable $e) {
+        return 'Base du cockpit injoignable : les écritures dans TF Buddy restent fermées (' . VT_PORTE_REGLAGE . ' non posé).';
+    }
+    return 'Écritures dans TF Buddy ouvertes (' . VT_PORTE_REGLAGE . ', ' . $v['le'] . ').';
+}
+
 if (defined('VT_TEST')) { return; }
 
 /* ───────────── exécution ───────────── */
@@ -341,4 +387,8 @@ if ($r['employesSource'] !== null && str_starts_with($r['employesSource'], 'eval
 $dire('conclu : ' . ($r['ok'] ? 'oui' : 'non') . ' · visible des employés : ' . ($r['visibleEmployes'] ? 'OUI' : 'non')
     . ' · visible du consultant : ' . ($r['visibleConsultant'] ? 'oui' : 'non') . ' · tout supprimé : ' . ($r['nettoye'] ? 'oui' : 'NON'));
 if (!$r['nettoye']) { $dire('Attention : des éléments d\'essai restent dans l\'environnement de test (détail dans le rapport).'); }
-$finir(!$r['ok'] ? 2 : ($r['visibleEmployes'] ? 3 : 0));
+$sortie = vtSortie($r);
+// La porte : « invisible » (sortie 0) ouvre les écritures du cockpit dans TF Buddy ; toute autre issue n'écrit rien.
+$ligne = vtPorteEnregistrer($sortie, $compte['base'], $r, static function (string $cle, array $valeur): void { settingEcrire($cle, $valeur); });
+if ($ligne !== null) { $dire($ligne); }
+$finir($sortie);

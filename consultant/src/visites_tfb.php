@@ -16,6 +16,9 @@ declare(strict_types=1);
  * Il écrit (Task 3, vtEcrireFormulaire, route PUT /visites/types/{code}/formulaire, siège seul) : la structure « Visites »,
  * les tâches propres aux visites et leur néerlandais, la checklist « Visite · <type> » et ses lignes. Une tâche que le magasin
  * fait déjà n'est jamais modifiée ; un PATCH de tâche part avec tous ses champs relus (vtPatchTache).
+ *
+ * Rien ne s'écrit chez TF Buddy tant que la porte (consultant/bin/visites_tfb_test.php) n'a pas conclu « invisible pour les
+ * employés » : vtEcrituresOuvertes(), vérifiée à l'entrée de chaque route qui écrit (409 VT_FERME) et dans vtEcrire.
  */
 
 /** La photo d'un contrôle : aucune, facultative, obligatoire (une tâche qui demande la photo ne descend pas sous obligatoire). */
@@ -28,6 +31,17 @@ const VT_PHOTOS = ['aucune', 'facultative', 'obligatoire'];
 const VT_REFUS_TFB = 424;
 /** Le réglage des noms des modules créés à l'écran (« + Module ») : [code => nom tel que tapé, accents compris]. */
 const VT_MODULES_REGLAGE = 'visitesTfbModules';
+/**
+ * Le réglage qui ouvre les écritures dans TF Buddy (revue finale du lot 2, 10/12/2026) : {le, base, resume}, posé par la seule
+ * porte (consultant/bin/visites_tfb_test.php) quand l'essai sur l'environnement de test conclut « invisible pour les employés »
+ * (sa sortie 0). Tant qu'il manque, rien ne s'écrit chez TF Buddy : les routes qui écrivent rendent 409 VT_FERME, sans rien
+ * écrire non plus dans le cockpit ; les lectures restent ouvertes.
+ */
+const VT_OUVERT_REGLAGE = 'visitesTfbOuvert';
+/** Le refus d'une écriture dans TF Buddy tant que la porte n'a pas conclu. */
+const VT_FERME = 'Écritures dans TF Buddy fermées : l\'essai sur l\'environnement de test n\'a pas encore conclu.';
+/** Le code HTTP de ce refus. */
+const VT_FERME_STATUT = 409;
 
 /* --- schéma ------------------------------------------------------------------ */
 
@@ -57,6 +71,27 @@ function ensureVisitesTfb(): void
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
 }
 
+/* --- la porte : écritures dans TF Buddy ouvertes ou fermées -------------------- */
+
+/**
+ * Les écritures dans TF Buddy sont-elles ouvertes ? Le réglage VT_OUVERT_REGLAGE tel que la porte l'a posé ({le, base,
+ * resume}), ou null : fermées. Une valeur sans date lisible vaut fermé. Relu à chaque appel (aucun cache) : une écriture
+ * ne part jamais sur un état d'avant.
+ */
+function vtEcrituresOuvertes(): ?array
+{
+    $o = setting(VT_OUVERT_REGLAGE, null);
+    if (!is_array($o) || !is_string($o['le'] ?? null) || strtotime($o['le']) === false) { return null; }
+    return ['le' => $o['le'], 'base' => (string) ($o['base'] ?? ''), 'resume' => (string) ($o['resume'] ?? '')];
+}
+
+/** Le refus d'une route qui écrirait dans TF Buddy tant que la porte n'a pas conclu : 409 VT_FERME, rien d'écrit. */
+function vtFermeRefus(): array
+{
+    http_response_code(VT_FERME_STATUT);
+    return ['error' => VT_FERME, 'statut' => VT_FERME_STATUT, 'operations' => []];
+}
+
 /* --- les tâches de TF Buddy (la seule lecture réseau) ------------------------- */
 
 /** Une liste du panel, toutes ses pages (30 au plus, comme tkLireListe) ; null si la première est refusée. */
@@ -81,13 +116,14 @@ function vtLireListe(string $path): ?array
 /**
  * Le néerlandais des noms de tâches : [taskId => nom]. Forme des alias du panel (vue sur les gammes saisonnières,
  * shared/src/endpoints.php) : fk_id, lang_code, base_value, alias_value, effective_value. Seule une traduction saisie
- * compte (`effective_value` retombe sur le français). Refusé : rien.
+ * compte (`effective_value` retombe sur le français). Refusé : null (vtTaches garde alors les noms du cache).
  */
-function vtAliasesNl(): array
+function vtAliasesNl(): ?array
 {
     $l = vtLireListe('/tasks/name-aliases');
+    if ($l === null) { return null; }
     $out = [];
-    foreach ($l ?? [] as $a) {
+    foreach ($l as $a) {
         $id = 0;
         foreach (['fk_id', 'task_id', 'id_task', 'id'] as $k) { if (isset($a[$k]) && is_numeric($a[$k])) { $id = (int) $a[$k]; break; } }
         $lang = '';
@@ -115,21 +151,28 @@ function vtTacheNorm(array $t, ?string $nl): array
         'sousCategorie' => trim((string) $sous), 'frequence' => is_scalar($freq) && trim((string) $freq) !== '' ? trim((string) $freq) : null];
 }
 
-/** Le cache des tâches, sans réseau : [taskId => tâche], vide s'il n'a jamais été lu. */
-function vtTachesCache(): array
+/**
+ * Le cache des tâches, sans réseau : [taskId => tâche], vide s'il n'a jamais été lu. Gardé pour la requête (un écran le lit
+ * une fois par point) ; vtTaches() l'oublie dès qu'il réécrit le cache, $oublier aussi (rend alors []).
+ */
+function vtTachesCache(bool $oublier = false): array
 {
+    static $memo = null;
+    if ($oublier) { $memo = null; return []; }
+    if ($memo !== null) { return $memo; }
     $c = setting('visitesTfbTaches', null);
     $out = [];
     foreach (is_array($c) && is_array($c['taches'] ?? null) ? $c['taches'] : [] as $t) {
         if (is_array($t) && (int) ($t['id'] ?? 0) > 0) { $out[(int) $t['id']] = $t; }
     }
-    return $out;
+    return $memo = $out;
 }
 
 /**
  * Les tâches de TF Buddy : [taskId => ['id','nom','nomNl','photoRequise','actif','sousCategorie','frequence']], lues par
  * GET /tasks et GET /tasks/name-aliases, gardées un jour dans `visitesTfbTaches` ; $relire force la lecture. Une lecture
- * refusée rend le cache tel quel.
+ * refusée rend le cache tel quel ; une liste vide quand le cache ne l'était pas aussi (TF Buddy n'a pas perdu toutes ses
+ * tâches : une réponse vide est un incident) ; les alias refusés gardent les noms néerlandais du cache.
  */
 function vtTaches(bool $relire = false): array
 {
@@ -138,13 +181,16 @@ function vtTaches(bool $relire = false): array
     if (!$relire && $lu !== false && $lu > time() - 86400) { return vtTachesCache(); }
     $liste = vtLireListe('/tasks');
     if ($liste === null) { return vtTachesCache(); }
+    $avant = vtTachesCache();
+    if ($liste === [] && $avant !== []) { return $avant; }
     $nl = vtAliasesNl();
     $taches = [];
     foreach ($liste as $t) {
         $id = (int) ($t['id'] ?? $t['task_id'] ?? 0);
-        if ($id > 0) { $taches[$id] = vtTacheNorm($t, $nl[$id] ?? null); }
+        if ($id > 0) { $taches[$id] = vtTacheNorm($t, $nl === null ? ($avant[$id]['nomNl'] ?? null) : ($nl[$id] ?? null)); }
     }
     viSettingSet('visitesTfbTaches', ['lu' => date('Y-m-d H:i:s'), 'taches' => $taches]);
+    vtTachesCache(true);
     return $taches;
 }
 
@@ -326,6 +372,12 @@ const VT_CHAMPS_TACHE = ['subcategory_id', 'name', 'description', 'priority', 'f
 /** Une écriture au panel, rangée dans $ops : quoi, méthode, chemin, corps, code, ok, erreur (la réponse en plus, pour l'appelant). */
 function vtEcrire(string $quoi, string $methode, string $chemin, ?array $corps, array &$ops): array
 {
+    // La porte, au point par où passe chaque écriture : fermée, rien ne part chez TF Buddy (les routes refusent avant, en 409).
+    if (vtEcrituresOuvertes() === null) {
+        $op = ['quoi' => $quoi, 'methode' => $methode, 'chemin' => $chemin, 'corps' => $corps, 'code' => VT_FERME_STATUT, 'ok' => false, 'erreur' => VT_FERME];
+        $ops[] = $op;
+        return $op + ['reponse' => null];
+    }
     $r = PanelApi::requete($methode, $chemin, $corps);
     $code = (int) $r['code'];
     $ok = $code >= 200 && $code < 300;
@@ -441,6 +493,7 @@ function vtTacheLue(int $id, ?string &$erreur = null): ?array
  */
 function vtPatchTache(int $id, array $changes): array
 {
+    if (vtEcrituresOuvertes() === null) { return ['ok' => false, 'operations' => [], 'erreur' => VT_FERME, 'statut' => VT_FERME_STATUT]; }
     $c = vtControle($id);
     if ($c === null || !$c['visiteSeule']) {
         return ['ok' => false, 'operations' => [], 'erreur' => 'Tâche n° ' . $id . ' : une tâche que le magasin fait n’est jamais modifiée'];
@@ -601,15 +654,18 @@ function vtChecklistTaches(int $cl, array &$noms = []): ?array
  * ni niveau, inscrites dans con_controle aussitôt ; le néerlandais par name-aliases) ; la checklist « Visite · <type> »
  * (créée et son numéro écrit dans le type aussitôt, ou renommée avec son corps complet relu) ; les lignes en moins et en
  * trop, puis l'ordre entier ; la relecture. Le type ne reçoit `formulaire` que si l'ordre relu est celui demandé.
- * Rend ['ok','checklist','operations','erreur','relu','statut'] (statut : le code HTTP de la route).
+ * Porte fermée (vtEcrituresOuvertes) : statut 409 VT_FERME avant toute lecture ou écriture. Rend ['ok','checklist','operations',
+ * 'erreur','relu','statut'] (statut : le code HTTP de la route).
  */
 function vtEcrireFormulaire(string $code, array $controles): array
 {
-    ensureVisitesTfb();
     $ops = [];
     $fin = static function (bool $ok, int $statut, ?string $erreur, ?int $cl = null, array $relu = []) use (&$ops): array {
         return ['ok' => $ok, 'checklist' => $cl, 'operations' => $ops, 'erreur' => $erreur, 'relu' => $relu, 'statut' => $statut];
     };
+    // La porte d'abord : fermée, ni lecture de TF Buddy, ni écriture où que ce soit.
+    if (vtEcrituresOuvertes() === null) { return $fin(false, VT_FERME_STATUT, VT_FERME); }
+    ensureVisitesTfb();
     $type = vcType($code);
     if ($type === null) { return $fin(false, 404, 'Type de visite inconnu : ' . $code); }
     if (!empty($type['dynamique'])) { return $fin(false, 422, 'Un type dynamique n’a pas de formulaire : ' . $type['nom']); }
@@ -727,7 +783,12 @@ function vtEcrireFormulaire(string $code, array $controles): array
     $noms = [];
     $relu = vtChecklistTaches($cl, $noms);
     if ($relu === null) { return $fin(false, VT_REFUS_TFB, 'Checklist non relue après l’écriture', $cl); }
-    if ($relu !== $voulu) { return $fin(false, VT_REFUS_TFB, 'TF Buddy n’a pas l’ordre demandé : le formulaire du type n’est pas changé', $cl, $relu); }
+    if ($relu !== $voulu) {
+        // Une tâche mise en pause depuis la dernière lecture du cache peut manquer à la relecture : le cache est relu une fois,
+        // pour que le prochain essai la voie et la nomme (étape 1) au lieu d'échouer encore ici.
+        vtTaches(true);
+        return $fin(false, VT_REFUS_TFB, 'TF Buddy n’a pas l’ordre demandé : le formulaire du type n’est pas changé', $cl, $relu);
+    }
     $taches = vtTaches(true);
     // Le nom lu dans TF Buddy ; à défaut (tâche absente de GET /tasks), celui qu'on avait gardé.
     $garde = array_column($type['formulaire'], 'nom', 'tache');
@@ -750,9 +811,10 @@ function vtEcrireFormulaire(string $code, array $controles): array
     return $fin(true, 200, null, $cl, $relu);
 }
 
-/** PUT /visites/types/{code}/formulaire {controles: […]} (siège) : vtEcrireFormulaire ; 404, 422, 424 avec les opérations. */
+/** PUT /visites/types/{code}/formulaire {controles: […]} (siège) : vtEcrireFormulaire ; 409 porte fermée, 404, 422, 424 avec les opérations. */
 function wr_visites_type_formulaire_put(string $code): array
 {
+    if (vtEcrituresOuvertes() === null) { return vtFermeRefus(); }
     $b = body();
     if (!is_array($b['controles'] ?? null)) { http_response_code(422); return ['error' => 'controles attendu (liste)', 'statut' => 422]; }
     $r = vtEcrireFormulaire($code, $b['controles']);
@@ -932,7 +994,8 @@ function vtRefus(int $statut, string $erreur, ?array $ops = null): array
  * la tâche demande la photo → 422 VT_PHOTO_REFUS ; sans ligne, elle en reçoit une (ref t<id>, module demandé, sinon celui d'un
  * formulaire, sinon celui de sa sous-catégorie). Tâche de visite : le néerlandais (name-aliases), puis le nom et la photo
  * requise (vtPatchTache, corps complet relu) partent dans TF Buddy AVANT la base ; un refus → 424 avec les opérations, rien
- * d'écrit dans con_controle. Rend {ok, controle, operations}.
+ * d'écrit dans con_controle. Porte fermée (vtEcrituresOuvertes) : un changement qui partirait chez TF Buddy → 409 VT_FERME, rien
+ * d'écrit ; un changement des seuls réglages du cockpit passe. Rend {ok, controle, operations}.
  */
 function wr_visites_controle_put(int $id): array
 {
@@ -972,16 +1035,19 @@ function wr_visites_controle_put(int $id): array
     // TF Buddy d'abord (tâche de visite seulement) : le néerlandais, puis le nom et la photo requise en un PATCH complet.
     $ops = [];
     if (!$magasin) {
-        if ($nlChange) {
-            $e = vtNlEcrire($id, $nom ?? $nomActuel, $nl, $ops);
-            if ($e !== null) { return vtRefus(VT_REFUS_TFB, $e, $ops); }
-        }
         $changes = [];
         if ($nomChange) { $changes['nom'] = $nom; }
         // La photo requise suit la photo du cockpit : changée si elle diffère de ce que TF Buddy a (le cache) ou de ce que la ligne
         // gardait (un cache en retard) ; vtPatchTache relit la tâche en direct, et une tâche absente de TF Buddy → 424, rien d'écrit.
         $requiseGardee = $c['photo'] === 'obligatoire';
         if ($requiseVoulue !== $requiseGardee || ($t !== null && $requiseVoulue !== $photoRequise)) { $changes['photoRequise'] = $requiseVoulue; }
+        // La porte : ce qui partirait chez TF Buddy est refusé en 409 tant qu'elle est fermée, et rien ne s'écrit dans le cockpit ;
+        // un changement des seuls réglages du cockpit passe.
+        if (($nlChange || $changes !== []) && vtEcrituresOuvertes() === null) { return vtFermeRefus(); }
+        if ($nlChange) {
+            $e = vtNlEcrire($id, $nom ?? $nomActuel, $nl, $ops);
+            if ($e !== null) { return vtRefus(VT_REFUS_TFB, $e, $ops); }
+        }
         if ($changes !== []) {
             $p = vtPatchTache($id, $changes);
             $ops = array_merge($ops, $p['operations']);
@@ -1012,10 +1078,12 @@ function wr_visites_controle_put(int $id): array
  * POST /visites/controles {nom, nomNl, module, moduleNom?, photo, reponse, choix, min, max, unite, score, poids, ref?, description?} (siège) :
  * crée la tâche de visite (la structure « Visites › Visites › <module> », POST /tasks, le néerlandais) et sa ligne
  * con_controle, inscrite dès la création ; ne l'ajoute à aucun type. 201 {ok, controle, operations} ; 422 demande illisible ;
- * 409 une tâche de visite de même référence, ou de même module et même nom, existe déjà ; 424 avec les opérations.
+ * 409 une tâche de visite de même référence, ou de même module et même nom, existe déjà, ou porte fermée (VT_FERME, rien
+ * d'écrit) ; 424 avec les opérations.
  */
 function wr_visites_controle_post(): array
 {
+    if (vtEcrituresOuvertes() === null) { return vtFermeRefus(); }
     ensureVisitesTfb();
     $b = body();
     $d = vtControleDemande(['module' => $b['module'] ?? '', 'moduleNom' => $b['moduleNom'] ?? null, 'tache' => null, 'nouvelle' => $b]);

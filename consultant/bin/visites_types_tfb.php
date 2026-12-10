@@ -23,7 +23,8 @@ declare(strict_types=1);
  *   php consultant/bin/visites_types_tfb.php --appliquer   écrit, type par type ; s'arrête au premier refus
  *   options : --racine=/var/www/…   --rapport=chemin.json (le détail : le plan, les appels et réponses du panel)
  *
- * Prudence : rien n'est écrit sans --appliquer. Lancé par .github/workflows/visites-types-tfb.yml (essai, ECRIRE), par
+ * Prudence : rien n'est écrit sans --appliquer, ni avec tant que la porte n'a pas conclu (réglage `visitesTfbOuvert` absent :
+ * sortie 2, VT_FERME ; l'essai dit sur une ligne si les écritures sont ouvertes). Lancé par .github/workflows/visites-types-tfb.yml (essai, ECRIRE), par
  * Sam seulement, après la porte du lot (visites_tfb_test.php sur l'environnement de test de TF Buddy).
  * La sortie standard ne porte qu'un résumé, des comptes et des noms de types et de modules (le dépôt est public, ses
  * journaux d'actions aussi) ; le détail va au rapport.
@@ -206,7 +207,10 @@ function vttEssaiLignes(array $plan): ?array
 {
     $s = vttStructureLue($plan['modules']);
     if ($s['erreur'] !== null) { return null; }
-    $l = ['Essai — rien n\'est écrit dans TF Buddy ni dans le cockpit.', ''];
+    $porte = vtEcrituresOuvertes();
+    $l = ['Essai — rien n\'est écrit dans TF Buddy ni dans le cockpit.',
+        $porte !== null ? 'Écritures dans TF Buddy : ouvertes (la porte a conclu le ' . $porte['le'] . ').'
+            : 'Écritures dans TF Buddy : fermées (la porte n\'a pas conclu « invisible ») ; ECRIRE refusera.', ''];
     $l[] = 'Section « ' . VT_SECTION_NOM . ' » : ' . ($s['section'] ? 'existe' : 'à créer');
     $neufs = array_diff_key($plan['modules'], $s['trouves']);
     $l[] = 'Sous-catégories (une par module) : ' . count($neufs) . ' à créer' . ($neufs !== [] ? ' — ' . implode(', ', $neufs) : '')
@@ -254,6 +258,8 @@ function vttMain(array $args, callable $dire): int
         return $code;
     };
     if (!PanelApi::configured()) { $dire('Compte TF Buddy du cockpit non configuré : rien n\'est lu ni écrit.'); return $finir(2); }
+    // La porte : tant que l'essai sur l'environnement de test n'a pas conclu « invisible », rien ne s'écrit (vtEcrituresOuvertes).
+    if ($appliquer && vtEcrituresOuvertes() === null) { $dire(VT_FERME); return $finir(2); }
 
     $plan = vttPlan(vcTypes());
     $rapport['plan'] = $plan;

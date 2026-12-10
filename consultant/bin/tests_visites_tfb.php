@@ -174,6 +174,12 @@ require __DIR__ . '/../src/visites_cadre.php';
 Db::exec('CREATE TABLE ceo_app_setting (k TEXT PRIMARY KEY, value TEXT)');
 ensureVisites();
 ensureVisitesTfb();
+// La porte (revue finale du lot 2) : les tests qui écrivent dans TF Buddy la trouvent ouverte, comme après un essai conclu
+// « invisible » ; ceux de la porte fermée la retirent puis la remettent (porteOuvrir).
+const PORTE_OUVERTE = ['le' => '2026-12-10 10:00:00', 'base' => 'test.tfbuddy.invalide', 'resume' => 'Essai conclu : invisible pour les employés (banc).'];
+function porteOuvrir(): void { viSettingSet('visitesTfbOuvert', PORTE_OUVERTE); }
+function porteFermer(): void { Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', ['visitesTfbOuvert']); }
+porteOuvrir();
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -359,7 +365,7 @@ function controle(int $tache, array $x): void
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$tache, $l['ref'], $l['module'], $l['photo'], $l['reponse'], $l['choix'], $l['min'], $l['max'], $l['unite'],
         $l['score'], $l['poids'], $l['visite_seule'], $l['nom'], $l['nom_nl'], '2026-12-10 09:00:00', 'banc']);
 }
-function oublierCache(): void { Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', ['visitesTfbTaches']); }
+function oublierCache(): void { Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', ['visitesTfbTaches']); vtTachesCache(true); }
 
 PanelApi::remettre(); oublierCache();
 PanelApi::$reponses['/tasks'] = ['data' => [
@@ -378,6 +384,22 @@ verifie('vtTaches : gardé un jour, rien n’est relu', count(vtTaches()) === 3 
 PanelApi::$refuse['GET /tasks'] = 503;
 verifie('vtTaches : une lecture refusée rend le cache tel quel', count(vtTaches(true)) === 3 && (setting('visitesTfbTaches')['taches'][4812]['nom'] ?? '') === 'Frigo vitrine ≤ 4 °C');
 PanelApi::remettre();
+// Revue finale du lot 2 (C2) : une liste vide quand le cache ne l'est pas est un incident, pas « plus aucune tâche » ; des alias
+// refusés gardent le néerlandais du cache. Et le cache gardé pour la requête (C1) suit chaque relecture.
+$brutCache = Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', ['visitesTfbTaches'])['value'];
+PanelApi::$reponses['/tasks'] = [];
+verifie('vtTaches : une liste vide garde le cache d’avant', count(vtTaches(true)) === 3 && count(vtTachesCache()) === 3
+    && Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', ['visitesTfbTaches'])['value'] === $brutCache);
+PanelApi::remettre();
+PanelApi::$reponses['/tasks'] = [['id' => 4812, 'name' => 'Frigo vitrine ≤ 3 °C', 'requires_photo' => 0, 'is_active' => 1], ['id' => 4815, 'name' => 'Caisse', 'is_active' => 1]];
+PanelApi::$refuse['GET /tasks/name-aliases'] = 503;
+$t2 = vtTaches(true);
+verifie('vtTaches : des alias refusés gardent le néerlandais du cache', ($t2[4812]['nomNl'] ?? null) === 'Koelvitrine ≤ 4 °C' && array_key_exists('nomNl', $t2[4815] ?? []) && $t2[4815]['nomNl'] === null
+    && ($t2[4812]['nom'] ?? '') === 'Frigo vitrine ≤ 3 °C', json_encode($t2, JSON_UNESCAPED_UNICODE));
+verifie('vtTachesCache : gardé pour la requête, oublié dès que vtTaches réécrit le cache', count(vtTachesCache()) === 2 && (vtTachesCache()[4812]['nom'] ?? '') === 'Frigo vitrine ≤ 3 °C');
+PanelApi::remettre();
+Db::exec('UPDATE ceo_app_setting SET value = ? WHERE k = ?', [$brutCache, 'visitesTfbTaches']);
+vtTachesCache(true);
 
 controle(4812, ['ref' => 'frigo', 'photo' => 'facultative', 'reponse' => 'nombre', 'unite' => '°C', 'min' => 0, 'max' => 4, 'poids' => 1, 'nom' => 'Frigo (ancien nom)']);
 $p = vtPoint(['tache' => 4812, 'module' => 'hygiene', 'nom' => 'Frigo (ancien nom)']);
@@ -637,6 +659,10 @@ PanelApi::$ordreIgnore = true;
 $r = vtEcrireFormulaire('hygiene', [['tache' => 202, 'module' => 'hygiene', 'nouvelle' => null], ['tache' => 201, 'module' => 'hygiene', 'nouvelle' => null]]);
 verifie('formulaire : ordre relu différent → ok false, type inchangé', $r['ok'] === false && $r['relu'] === [201, 202] && is_string($r['erreur'])
     && Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', ['visitesTypes'])['value'] === $brutAvant, json_encode([$r['erreur'], $r['relu']], JSON_UNESCAPED_UNICODE));
+$iOrdre = max(array_keys(array_filter(PanelApi::$lus, static fn (array $e): bool => $e[0] === 'POST' && str_ends_with($e[1], '/reorder'))));
+verifie('formulaire : ordre relu différent → le cache des tâches relu une fois, toujours 424', $r['statut'] === 424
+    && count(array_filter(array_slice(PanelApi::$lus, $iOrdre + 1), static fn (array $e): bool => $e[0] === 'GET' && $e[1] === '/tasks')) === 1,
+    json_encode(array_slice(PanelApi::$lus, $iOrdre + 1), JSON_UNESCAPED_UNICODE));
 
 echo "vtPatchTache\n";
 formRemettre();
@@ -1145,6 +1171,121 @@ verifie('passage : l’essai a la forme de apres-essai.png', PanelApi::$ecrits =
     && in_array('Tâches du magasin reprises : 0', $lignes, true) && in_array('Réglages du cockpit (con_controle) : 81 lignes', $lignes, true)
     && !str_contains($texte, 'Conflits') && end($lignes) === 'Pour écrire : relancer l\'action avec action = ECRIRE.',
     $texte);
+
+echo "La porte : rien dans TF Buddy avant que l'essai conclue « invisible » (revue finale du lot 2)\n";
+/** Les lignes de con_controle, toutes, pour voir qu'un refus n'en écrit aucune. */
+$lignesCtrl = static fn (): array => Db::rows('SELECT * FROM con_controle ORDER BY tfb_task_id');
+formRemettre();
+porteFermer();
+verifie('porte : fermée sans le réglage', vtEcrituresOuvertes() === null);
+viSettingSet('visitesTfbOuvert', ['base' => 'test.tfbuddy.invalide']);
+verifie('porte : fermée quand le réglage n’a pas de date lisible', vtEcrituresOuvertes() === null);
+porteFermer();
+
+$r = vtEcrireFormulaire('hygiene', $controles);
+verifie('porte fermée : vtEcrireFormulaire → 409, ni appel au panel ni ligne', $r['ok'] === false && $r['statut'] === 409 && $r['erreur'] === VT_FERME
+    && $r['operations'] === [] && PanelApi::$lus === [] && $lignesCtrl() === [] && setting('visitesTypes') === null, json_encode($r, JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['controles' => $controles];
+$x = @wr_visites_type_formulaire_put('hygiene');
+verifie('porte fermée : PUT /visites/types/{code}/formulaire → 409, rien d’écrit', ($x['statut'] ?? 0) === 409 && ($x['error'] ?? '') === VT_FERME
+    && PanelApi::$lus === [] && $lignesCtrl() === [] && setting('visitesTypes') === null, json_encode($x, JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['nom' => 'Poubelles fermées', 'nomNl' => 'Vuilnisbakken dicht', 'module' => 'hygiene', 'photo' => 'obligatoire', 'reponse' => 'ouinon'];
+$x = @wr_visites_controle_post();
+verifie('porte fermée : POST /visites/controles → 409, rien d’écrit', ($x['statut'] ?? 0) === 409 && ($x['error'] ?? '') === VT_FERME
+    && PanelApi::$lus === [] && $lignesCtrl() === [] && Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]) === null, json_encode($x, JSON_UNESCAPED_UNICODE));
+
+// Une tâche de visite (900) et une tâche du magasin (4813), lues dans le cache : les lectures restent ouvertes.
+controle(900, ['ref' => 'vitrine16', 'module' => 'produit', 'visite_seule' => 1, 'reponse' => 'ouinon', 'nom' => 'Vitrine pleine à 16 h', 'nom_nl' => 'Vitrine vol om 16 u']);
+PanelApi::$reponses['/tasks'][] = $vue900;
+cacheRelu();
+$avant900 = ligneBrute(900);
+foreach ([['nom' => 'Vitrine pleine à 17 h'], ['nomNl' => 'Vitrine vol om 17 u'], ['photo' => 'obligatoire']] as $champ) {
+    $GLOBALS['corps'] = $champ;
+    $x = @wr_visites_controle_put(900);
+    verifie('porte fermée : PUT /visites/controles/{tache} qui écrirait dans TF Buddy (' . array_key_first($champ) . ') → 409, rien d’écrit',
+        ($x['statut'] ?? 0) === 409 && ($x['error'] ?? '') === VT_FERME && PanelApi::$ecrits === [] && ligneBrute(900) == $avant900, json_encode($x, JSON_UNESCAPED_UNICODE));
+}
+$GLOBALS['corps'] = ['reponse' => 'etat', 'poids' => 2];
+$x = @wr_visites_controle_put(900);
+verifie('porte fermée : un réglage du cockpit seul d’une tâche de visite passe', ($x['ok'] ?? false) === true && PanelApi::$ecrits === []
+    && ligneBrute(900)['reponse'] === 'etat' && (int) ligneBrute(900)['poids'] === 2, json_encode($x, JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'ouinon', 'module' => 'hygiene'];
+$x = @wr_visites_controle_put(4813);
+verifie('porte fermée : les réglages d’une tâche du magasin passent', ($x['ok'] ?? false) === true && PanelApi::$ecrits === [] && ligneBrute(4813)['reponse'] === 'ouinon',
+    json_encode($x, JSON_UNESCAPED_UNICODE));
+$n = count(PanelApi::$lus);
+$p = vtPatchTache(900, ['nom' => 'Y']);
+verifie('porte fermée : vtPatchTache refuse sans appel au panel', $p['ok'] === false && $p['erreur'] === VT_FERME && count(PanelApi::$lus) === $n, json_encode($p, JSON_UNESCAPED_UNICODE));
+$ops = [];
+$w = vtEcrire('Essai', 'POST', '/tasks', ['name' => 'x'], $ops);
+$e = vtNlEcrire(900, 'Vitrine', 'Etalage', $ops);
+$id = vtTacheCreer('hygiene', ['nom' => 'Évier', 'ref' => null, 'photo' => 'aucune', 'reponse' => 'etat', 'choix' => [], 'min' => null, 'max' => null, 'unite' => null,
+    'score' => true, 'poids' => 1, 'description' => ''], 12, $ops);
+$opsS = []; $eS = null;
+$subs = vtStructure(['hygiene'], true, $opsS, $eS);
+verifie('porte fermée : vtEcrire, vtNlEcrire, vtTacheCreer et vtStructure(…, true) n’écrivent rien', $w['ok'] === false && $w['code'] === 409 && $e === VT_FERME
+    && $id === VT_FERME && $subs === [] && PanelApi::$ecrits === [] && count($lignesCtrl()) === 2, json_encode([$w, $e, $id, $opsS], JSON_UNESCAPED_UNICODE));
+$x = ep_visites_controles();
+verifie('porte fermée : les lectures restent ouvertes', count($x['controles']) === 2 && in_array(['GET', '/operational-framework/structure/sections', null], PanelApi::$lus, true));
+
+echo "porte ouverte : les mêmes écritures partent\n";
+porteOuvrir();
+formRemettre();
+$GLOBALS['corps'] = ['nom' => 'Poubelles fermées', 'module' => 'hygiene', 'photo' => 'aucune', 'reponse' => 'ouinon'];
+$x = @wr_visites_controle_post();
+verifie('porte ouverte : POST /visites/controles crée la tâche (201)', ($x['ok'] ?? false) === true && in_array('POST /tasks', ecritsEn(), true) && count($lignesCtrl()) === 1,
+    json_encode($x, JSON_UNESCAPED_UNICODE));
+formRemettre();
+$r = vtEcrireFormulaire('hygiene', $controles);
+verifie('porte ouverte : vtEcrireFormulaire écrit', $r['ok'] === true && $r['statut'] === 200, json_encode($r['erreur'], JSON_UNESCAPED_UNICODE));
+
+echo "le passage et la porte\n";
+passageSansConflit();
+porteFermer();
+[$code, $lignes] = passageLancer(['--appliquer']);
+verifie('passage : --appliquer refusé porte fermée (sortie 2, le message), rien d’écrit', $code === 2 && $lignes === [VT_FERME] && PanelApi::$lus === [] && $lignesCtrl() === [],
+    json_encode($lignes, JSON_UNESCAPED_UNICODE));
+[$code, $lignes] = passageLancer([]);
+verifie('passage : l’essai dit sur une ligne que les écritures sont fermées', $code === 0 && PanelApi::$ecrits === []
+    && count(array_filter($lignes, static fn (string $l): bool => str_starts_with($l, 'Écritures dans TF Buddy : fermées'))) === 1, implode("\n", $lignes));
+porteOuvrir();
+[$code, $lignes] = passageLancer([]);
+verifie('passage : l’essai dit sur une ligne que les écritures sont ouvertes', $code === 0
+    && in_array('Écritures dans TF Buddy : ouvertes (la porte a conclu le ' . PORTE_OUVERTE['le'] . ').', $lignes, true), implode("\n", $lignes));
+
+echo "la porte pose le réglage sur la sortie 0 seulement\n";
+$invisible = ['ok' => true, 'visibleEmployes' => false, 'visibleConsultant' => true, 'nettoye' => true, 'magasin' => 7, 'etapes' => []];
+$visible = ['visibleEmployes' => true] + $invisible;
+$rienConclu = ['ok' => false] + $invisible;
+$baseTest = 'https://test.tfbuddy.invalide/api/v1';
+verifie('porte : le code de sortie de l’essai', vtSortie($invisible) === 0 && vtSortie($visible) === 3 && vtSortie($rienConclu) === 2);
+$o = vtPorteOuverture(0, $baseTest, $invisible);
+verifie('porte : sortie 0 → {le, base (hôte seul), resume}', is_array($o) && $o['base'] === 'test.tfbuddy.invalide' && strtotime($o['le']) !== false
+    && str_contains($o['resume'], 'invisible') && !str_contains($o['resume'], '7') && !str_contains(json_encode($o), '/api/v1'), json_encode($o, JSON_UNESCAPED_UNICODE));
+verifie('porte : sorties 2 et 3 → rien', vtPorteOuverture(3, $baseTest, $visible) === null && vtPorteOuverture(2, $baseTest, $rienConclu) === null
+    && vtPorteOuverture(0, $baseTest, $visible) === null);
+$poses = [];
+$double = static function (string $k, array $v) use (&$poses): void { $poses[] = [$k, $v]; };
+$l3 = vtPorteEnregistrer(3, $baseTest, $visible, $double);
+$l2 = vtPorteEnregistrer(2, $baseTest, $rienConclu, $double);
+verifie('porte : visible ou rien de conclu → le réglage n’est ni posé ni effacé', $poses === [] && $l3 === null && $l2 === null);
+$l0 = vtPorteEnregistrer(0, $baseTest, $invisible, $double);
+verifie('porte : invisible → visitesTfbOuvert posé une fois, une ligne sans l’adresse', count($poses) === 1 && $poses[0][0] === 'visitesTfbOuvert'
+    && $poses[0][1]['base'] === 'test.tfbuddy.invalide' && is_string($l0) && str_contains($l0, 'ouvertes') && !str_contains($l0, 'tfbuddy.invalide'), json_encode([$poses, $l0], JSON_UNESCAPED_UNICODE));
+$lPanne = vtPorteEnregistrer(0, $baseTest, $invisible, static function (): void { throw new PDOException('connexion refusée'); });
+verifie('porte : base du cockpit injoignable → une ligne, pas d’exception', is_string($lPanne) && str_contains($lPanne, 'injoignable') && !str_contains($lPanne, 'connexion refusée'));
+// De bout en bout, avec l'écrivain des réglages du banc : un réglage déjà posé n'est pas effacé par un essai qui ne conclut pas.
+porteFermer();
+$ecrire = static function (string $k, array $v): void { viSettingSet($k, $v); };
+vtPorteEnregistrer(0, $baseTest, $invisible, $ecrire);
+$posee = vtEcrituresOuvertes();
+vtPorteEnregistrer(2, $baseTest, $rienConclu, $ecrire);
+vtPorteEnregistrer(3, $baseTest, $visible, $ecrire);
+verifie('porte : posée par l’essai conclu, gardée après un essai qui ne conclut pas', $posee !== null && $posee['base'] === 'test.tfbuddy.invalide' && vtEcrituresOuvertes() == $posee);
+porteOuvrir();
+
+echo "les photos de la visio\n";
+verifie('VI_GENRES_PHOTO accepte avant_visio', in_array('avant_visio', VI_GENRES_PHOTO, true));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);

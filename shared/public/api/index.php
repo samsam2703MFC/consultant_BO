@@ -1383,10 +1383,12 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/visites') { return wr_visites_post(); }
     if ($method === 'PUT' && $path === '/visites/cadre') { return wr_visites_cadre_put(); }
     // Le formulaire d'un type écrit dans TF Buddy (10/12/2026, lot 2 des visites, consultant/src/visites_tfb.php) : siège seul,
-    // comme /visites/cadre (hors ACCES_FRANCHISE) ; 404 code inconnu, 422 type dynamique, 502 avec les opérations.
+    // comme /visites/cadre (hors ACCES_FRANCHISE) ; 409 tant que la porte du lot n'a pas conclu, 404 code inconnu, 422 type
+    // dynamique, 424 avec les opérations.
     if ($method === 'PUT' && preg_match('#^/visites/types/([a-z0-9_]{1,20})/formulaire$#', $path, $m)) { return wr_visites_type_formulaire_put($m[1]); }
     // Un contrôle, un par un (10/12/2026, lot 2) : siège seul ; une tâche du magasin ne change que ce que le cockpit garde,
-    // une tâche de visite écrit son nom, son néerlandais et sa photo dans TF Buddy avant la base (502 avec les opérations).
+    // une tâche de visite écrit son nom, son néerlandais et sa photo dans TF Buddy avant la base (424 avec les opérations ; 409
+    // tant que la porte du lot n'a pas conclu, pour ce qui partirait chez TF Buddy et pour POST).
     if ($method === 'PUT' && preg_match('#^/visites/controles/(\d{1,10})$#', $path, $m)) { return wr_visites_controle_put((int) $m[1]); }
     if ($method === 'POST' && $path === '/visites/controles') { return wr_visites_controle_post(); }
     if ($method === 'POST' && $path === '/consultants/taches') { return wr_consultants_tache(); }

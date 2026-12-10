@@ -8,8 +8,9 @@ name: Essai des visites sur l'environnement de TEST de TF Buddy
 # (/var/lib/consulant_bo/prive/checklists/) ; le journal ci-dessous n'a qu'un résumé.
 #
 # À la main seulement (Actions › ce workflow › Run workflow). Sortie du script : 0 invisible pour les employés ;
-# 3 visible pour les employés (arrêt du lot) ; 2 rien de conclu. Les deux entrées sont contrôlées avant d'entrer dans la
-# commande : un nombre pour « shop », lettres, chiffres et _ pour « cles ».
+# 3 visible pour les employés (arrêt du lot) ; 2 rien de conclu. Sur la sortie 0 seulement, le script pose dans le cockpit le
+# réglage `visitesTfbOuvert` (date, hôte de test, résumé) : sans lui, le cockpit n'écrit rien chez TF Buddy (409).
+# Les deux entrées sont contrôlées avant d'entrer dans la commande : un nombre pour « shop », lettres, chiffres et _ pour « cles ».
 
 on:
   workflow_dispatch:
