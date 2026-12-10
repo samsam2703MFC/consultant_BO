@@ -23,6 +23,11 @@ on:
         description: "Préfixe des clés erp_cles du compte de test (facultatif : pil_tfbuddy_test_)"
         required: false
         default: ""
+      compte:
+        description: "consultant = se connecter à test.tfbuddy.com avec le compte consultant du cockpit (Sam, 10/12/2026)"
+        type: choice
+        options: ["cles", "consultant"]
+        default: "cles"
 
 concurrency:
   group: visites-tfb-test
@@ -83,6 +88,39 @@ jobs:
             echo "erpCle('');"
             echo "echo (erpCle('pil_tfbuddy_test_base') !== '' && erpCle('pil_tfbuddy_test_phone') !== '' && erpCle('pil_tfbuddy_test_password') !== '') ? \"Compte de test recopié dans erp_cles.\\n\" : \"Compte de test : écriture dans erp_cles non relue.\\n\";"
           } > "$f"
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" "cd '${TARGET_DIR}' && php" < "$f"
+          rm -f "$f"
+
+      # compte = consultant (Sam, 10/12/2026) : le compte consultant du cockpit (PanelApi::config(), celui qui sert à TF Buddy)
+      # se connecte à l'environnement de test. Sur le serveur, ses téléphone et mot de passe sont recopiés dans erp_cles
+      # (pil_tfbuddy_test_phone, …_password) avec la base https://test.tfbuddy.com/api/v1, par erpCleEcrire ; rien ne
+      # passe par le runner ni par le journal.
+      - name: Compte de test = compte consultant du cockpit
+        if: ${{ github.event.inputs.compte == 'consultant' }}
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          f="$(mktemp)"
+          cat > "$f" <<'PHP'
+          <?php
+          $racine = getcwd();
+          require $racine . '/shared/src/Db.php';
+          require_once $racine . '/shared/src/erp_cles.php';
+          require $racine . '/shared/src/endpoints.php';
+          require $racine . '/shared/src/panel_api.php';
+          $c = PanelApi::config();
+          if (trim((string) ($c['phone'] ?? '')) === '' || (string) ($c['password'] ?? '') === '') {
+              echo "Compte consultant du cockpit introuvable : rien n'est recopié.\n";
+              exit(0);
+          }
+          erpCleEcrire('pil_tfbuddy_test_base', 'https://test.tfbuddy.com/api/v1', false, 'TF Buddy (environnement de test)', 'pil');
+          erpCleEcrire('pil_tfbuddy_test_phone', trim((string) $c['phone']), true, 'TF Buddy (environnement de test)', 'pil');
+          erpCleEcrire('pil_tfbuddy_test_password', (string) $c['password'], true, 'TF Buddy (environnement de test)', 'pil');
+          erpCle('');
+          echo (erpCle('pil_tfbuddy_test_phone') !== '' && erpCle('pil_tfbuddy_test_password') !== '')
+              ? "Compte consultant recopié pour l'environnement de test (test.tfbuddy.com).\n"
+              : "Compte de test : écriture dans erp_cles non relue.\n";
+          PHP
           sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" "cd '${TARGET_DIR}' && php" < "$f"
           rm -f "$f"
 
