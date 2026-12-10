@@ -51,6 +51,8 @@ export type Route =
   /** Le repost automatique : les posts de la Page de la marque repris par les Pages des boutiques. */
   | 'social-repost'
   | 'social-ctrl'
+  /** Les posts publiés hors du module sur les Pages des boutiques : retirés après un délai de grâce, fil et e-mail de Trooper. */
+  | 'social-hors'
   | 'social-google'
   | 'social-ads'
   | 'social-camp'
@@ -126,6 +128,7 @@ const ICONS: Record<string, string> = {
   'social-post': 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
   'social-repost': 'M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3',
   'social-ctrl': 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+  'social-hors': 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5',
   'social-ads': 'M4 4h16v12H4zM2 20h20M9 8l4 2-4 2z',
   'social-camp': 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
   'social-roi': 'M3 17l6-6 4 4 8-8M15 7h6v6',
@@ -159,7 +162,7 @@ const ICONS: Record<string, string> = {
  * Écrans du module Social & Ads, réécrits dans le Marketing (docs/PORTAILS.md, étape 2f) : plus aucun ne passe
  * par un cadre. Une adresse `?ecran=social-…` (et les anciennes adresses de Social, qui y renvoient) les ouvre.
  */
-export const SOCIAL_NATIVES: ReadonlySet<Route> = new Set<Route>(['social-bilan', 'social-suivi', 'social-roi', 'social-ctrl', 'social-repost', 'social-google',
+export const SOCIAL_NATIVES: ReadonlySet<Route> = new Set<Route>(['social-bilan', 'social-suivi', 'social-roi', 'social-ctrl', 'social-hors', 'social-repost', 'social-google',
   'social-cal', 'social-ads', 'social-leads', 'social-grid', 'social-fr', 'social-camp', 'social-post',
   'social-set-conn', 'social-set-google', 'social-set-cles', 'social-set-ids', 'social-set-pf', 'social-set-version',
   'social-set-dsa', 'social-set-tpl', 'social-set-grp', 'social-set-rights', 'social-set-log', 'social-set-tfb', 'social-set-ia'])
@@ -232,6 +235,7 @@ const NETWORK: NavGroup[] = [
       item('social-bilan', 'Bilan des boutiques'),
       item('social-google', 'Avis & fiches Google'),
       item('social-ctrl', 'Contrôle des posts'),
+      item('social-hors', 'Contrôle des publications'),
       item('social-fr', 'Espace franchisé'),
       item('crm', 'Fidélité & CRM'),
     ],

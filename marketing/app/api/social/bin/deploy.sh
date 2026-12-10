@@ -106,6 +106,7 @@ SHELL=/bin/bash
 40 6 * * *  www-data php ${TARGET_DIR}/bin/cron.php conn  >> /var/log/social-cron.log 2>&1
 37 * * * *  www-data php ${TARGET_DIR}/bin/cron.php ids   >> /var/log/social-cron.log 2>&1
 20 5 * * *  www-data php ${TARGET_DIR}/bin/cron.php audit >> /var/log/social-cron.log 2>&1
+12 * * * *  www-data php ${TARGET_DIR}/bin/cron.php hors  >> /var/log/social-cron.log 2>&1
 * * * * *   www-data php ${TARGET_DIR}/bin/cron.php verif >> /var/log/social-cron.log 2>&1
 CRON
 chmod 644 /etc/cron.d/social

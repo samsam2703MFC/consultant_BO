@@ -28,6 +28,7 @@ require_once __DIR__ . '/agentboutique.php';
 require_once __DIR__ . '/auditgoogle.php';
 require_once __DIR__ . '/metacampagnes.php';
 require_once __DIR__ . '/calendriers.php';
+require_once __DIR__ . '/horsmodule.php';
 require_once __DIR__ . '/suivi.php';
 require_once __DIR__ . '/vues.php';
 require_once __DIR__ . '/operations.php';
@@ -235,6 +236,8 @@ function socRoute(string $method, string $path): array
     if ($method === 'GET' && $path === '/pub/meilleurs') { return [200, socBoostMeilleurs(!empty($_GET['forcer']))]; }
     if ($method === 'GET' && $path === '/pub/demandes') { return [200, socBoostDemandes()]; }
     if ($method === 'POST' && $path === '/pub/demandes/refuser') { $b = body(); return [200, socBoostRefuser((int) ($b['id'] ?? 0), (string) ($b['reponse'] ?? ''))]; }
+    // Les posts publiés hors du module sur les Pages des boutiques (src/horsmodule.php) : guet, exceptions, retrait, fil et e-mail.
+    if (($r = socHmRoute($method, $path)) !== null) { return $r; }
     // Le repost automatique (src/repost.php) : réglage, suivi des publications de la marque reprises, gestes du réseau.
     if ($method === 'GET' && $path === '/repost') { return [200, socRepostVue((int) ($_GET['jours'] ?? 14))]; }
     if ($method === 'POST' && $path === '/repost/reglage') { socRepostConfigPut(body()); return [200, socRepostVue((int) (body()['jours'] ?? 14))]; }

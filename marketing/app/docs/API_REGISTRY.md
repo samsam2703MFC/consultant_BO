@@ -1454,3 +1454,28 @@ tenus au Cockpit (Fidélité › Profils clients + « À risque » et « Endormi
 
 Écarts au standard : ceux du module (préfixe sans `{app}`, enveloppe `data`, `snake_case`) ; la liste n'est pas paginée
 (une dizaine de types au plus).
+## Posts publiés hors module sur les Pages des boutiques (10/12/2026)
+
+Demande de Sam (08/12/2026), maquettes `/maquettes/posts-hors-module`, six points validés le 10/12. Module
+`api/social/src/horsmodule.php`, écran « Contrôle des publications » (`social-hors`). Session du Marketing, sous
+`{social}/api/v1/social` :
+
+| Route | Rôle |
+|---|---|
+| `GET /hors-module` | réglage, chiffres, publications des 60 derniers jours (sans capture) |
+| `GET /hors-module/{id}` | une publication, avec sa capture (`data:`) |
+| `POST /hors-module/reglage` | `{actif?, depuis?, delaiH?, instagram?, exclues?}` — `actif` éteint d'office |
+| `POST /hors-module/relire` | relire les Pages maintenant (puis les retraits échus, si allumé) |
+| `POST /hors-module/{id}/garder` \| `reprendre` \| `retirer` \| `prevenir` | les gestes du réseau |
+| `GET /hors-module/{id}/email` | l'e-mail de Trooper tel que le Cockpit l'écrirait (aperçu, rien n'est envoyé) |
+
+Cron `bin/cron.php hors` (toutes les heures, 12) : guet, retraits échus si le réglage est allumé, avis au Cockpit restés
+sans réponse. Un retrait fait appelle le Cockpit, au jeton de service (`X-Service-Token`) :
+`POST {cockpit_api}/integration/social/publications-retirees` (`marketing/src/social_hors_module.php` du cockpit,
+déclarée dans `erpRouteIntegration`) — entrée au fil du franchisé (Mauvaise communication + Problème de communication,
+la capture en pièce) et e-mail de Trooper au franchisé, consultant en copie ; idempotente par la référence Meta.
+
+Écarts au standard : chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`, erreurs `{error}` sans code
+machine, capture en `data:` (gardée en base : les adresses des CDN de Meta expirent), collection non paginée (60 jours,
+500 au plus). Recette : section « Posts publiés hors module » de `api/social/bin/tests.php` (26 contrôles) et
+`marketing/bin/tests_social_hors_module.php` côté cockpit (26 contrôles).
