@@ -897,6 +897,39 @@ verifie('module avec accents : la sous-catégorie s\'appelle « Propreté »', $
 vtModuleNomGarder('hygiene', 'Hygiene'); vtModuleNomGarder('proprete', 'Proprete');
 verifie('module avec accents : un module livré ou déjà nommé garde son nom', vtModuleNom('hygiene') === 'Hygiène' && vtModuleNom('proprete') === 'Propreté');
 Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]);
+// Le nom n'est gardé qu'une fois pris par TF Buddy (revue de la Task 5, fix 2) : une demande refusée ne laisse rien.
+$gardes = static fn (): mixed => setting(VT_MODULES_REGLAGE, null);
+$nouvelle = static fn (string $nomModule, string $nom): array => ['tache' => null, 'module' => 'proprete', 'moduleNom' => $nomModule, 'nouvelle' => ['nom' => $nom, 'photo' => 'facultative', 'reponse' => 'etat']];
+formRemettre();
+$r = vtEcrireFormulaire('hygiene', [['tache' => 999999, 'module' => 'hygiene', 'nouvelle' => null], $nouvelle('Proprete', 'Vitres sans traces')]);
+$GLOBALS['corps'] = ['nom' => '', 'module' => 'proprete', 'moduleNom' => 'Proprete'];
+$x = @wr_visites_controle_post();
+verifie('module avec accents : une demande refusée avant la structure (422) ne garde aucun nom', $r['statut'] === 422 && ($x['statut'] ?? 0) === 422
+    && $gardes() === null && PanelApi::$ecrits === [], json_encode([$r['erreur'], $x, $gardes()], JSON_UNESCAPED_UNICODE));
+formRemettre();
+PanelApi::$refuse['POST /operational-framework/structure/categories/\\d+/subcategories'] = 500;
+$r = vtEcrireFormulaire('hygiene', [$nouvelle('Proprete', 'Vitres sans traces')]);
+$refusGarde = $gardes();
+PanelApi::$refuse = [];
+$r2 = vtEcrireFormulaire('hygiene', [$nouvelle('Propreté', 'Vitres sans traces')]);
+$sous = array_values(array_filter(ecrits('POST'), static fn (array $e): bool => str_ends_with($e[1], '/subcategories')));
+verifie('module avec accents : après un refus, la relance au nom corrigé crée « Propreté »', $r['statut'] === 424 && $refusGarde === null && $r2['ok'] === true
+    && array_column(array_column($sous, 2), 'name') === ['Proprete', 'Propreté'] && vtModuleNom('proprete') === 'Propreté',
+    json_encode([$r['erreur'], $refusGarde, $r2['erreur'], array_column($sous, 2), $gardes()], JSON_UNESCAPED_UNICODE));
+// Une sous-catégorie qui existe déjà chez TF Buddy : son nom à elle est gardé, pas celui tapé.
+Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]);
+$n = count(PanelApi::$ecrits);
+$r3 = vtEcrireFormulaire('hygiene', [$nouvelle('PROPRETÉ', 'Vitres sans traces')]);
+verifie('module avec accents : une sous-catégorie trouvée garde le nom qu’elle a chez TF Buddy', $r3['ok'] === true && vtModuleNom('proprete') === 'Propreté'
+    && !array_filter(array_slice(PanelApi::$ecrits, $n), static fn (array $e): bool => str_ends_with($e[1], '/subcategories')),
+    json_encode([$r3['erreur'], $gardes()], JSON_UNESCAPED_UNICODE));
+Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]);
+$n = count(PanelApi::$ecrits);
+$r4 = vtEcrireFormulaire('hygiene', [$nouvelle('PROPRETÉ', 'Joints de carrelage propres')]);
+verifie('module avec accents : une tâche créée sous une sous-catégorie trouvée garde le nom de celle-ci', $r4['ok'] === true && vtModuleNom('proprete') === 'Propreté'
+    && !array_filter(array_slice(PanelApi::$ecrits, $n), static fn (array $e): bool => str_ends_with($e[1], '/subcategories')),
+    json_encode([$r4['erreur'], $gardes()], JSON_UNESCAPED_UNICODE));
+Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]);
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);

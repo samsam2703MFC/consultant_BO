@@ -266,9 +266,11 @@ function vtModulesGardes(): array
 }
 
 /**
- * Garde le nom tapé d'un module créé à l'écran (« Propreté » pour `proprete`), avant que sa sous-catégorie TF Buddy ne soit
- * cherchée ou créée par ce nom. Un module livré garde son nom ; un module déjà nommé aussi (sa sous-catégorie porte déjà ce
- * nom chez TF Buddy). Un seul nom par code : une sous-catégorie par module.
+ * Garde le nom d'un module créé à l'écran (« Propreté » pour `proprete`), seulement APRÈS que TF Buddy l'a pris : le nom de
+ * la sous-catégorie trouvée ou créée par vtStructure (celui que TF Buddy a), ou le nom tapé quand l'écriture a réussi sans
+ * créer de sous-catégorie. Une demande refusée ne garde rien : une relance avec le nom corrigé crée la sous-catégorie sous ce
+ * nom (revue de la Task 5, 10/12/2026). Un module livré garde son nom ; un module déjà nommé aussi (sa sous-catégorie porte
+ * ce nom chez TF Buddy). Un seul nom par code : une sous-catégorie par module.
  */
 function vtModuleNomGarder(string $code, ?string $nom): void
 {
@@ -284,6 +286,13 @@ function vtModuleNomGarder(string $code, ?string $nom): void
 function vtModuleNom(string $code): string
 {
     return vtModulesNoms()[$code] ?? vtModulesGardes()[$code] ?? mb_convert_case(str_replace('_', ' ', $code), MB_CASE_TITLE);
+}
+
+/** Le nom sous lequel chercher ou créer la sous-catégorie d'un module : le nom connu, sinon le nom tapé ($voulus[code]), sinon le code lisible. */
+function vtModuleNomPour(string $code, array $voulus): string
+{
+    $tape = trim((string) ($voulus[$code] ?? ''));
+    return vtModulesNoms()[$code] ?? vtModulesGardes()[$code] ?? ($tape !== '' ? mb_substr($tape, 0, 60) : vtModuleNom($code));
 }
 
 /** La checklist d'un formulaire : ses modules dans l'ordre d'apparition (`id` = code du module), leurs points résolus. */
@@ -357,11 +366,13 @@ function vtParNom(array $liste, string $nom): ?array
 
 /**
  * La structure des tâches de visite : [module => subcategoryId], sous la section « Visites » › catégorie « Visites », chaque
- * sous-catégorie trouvée par le nom de son module (vtModuleNom). $creer : ce qui manque est créé (POST …/structure/sections,
+ * sous-catégorie trouvée par le nom de son module (vtModuleNomPour : le nom connu, sinon le nom tapé de $voulus [code => nom]).
+ * $trouves reçoit, par module, le nom que la sous-catégorie a chez TF Buddy (lu, ou celui de la création). $creer : ce qui manque
+ * est créé (POST …/structure/sections,
  * …/sections/{id}/categories, …/categories/{id}/subcategories) ; sinon, un module absent n'est pas dans la réponse. Les
  * écritures vont dans $ops, une lecture refusée dans $erreur ; un module qui n'a pas pu être créé n'est pas dans la réponse.
  */
-function vtStructure(array $modules, bool $creer, array &$ops = [], ?string &$erreur = null): array
+function vtStructure(array $modules, bool $creer, array &$ops = [], ?string &$erreur = null, array $voulus = [], array &$trouves = []): array
 {
     $st = '/operational-framework/structure';
     $modules = array_values(array_unique(array_filter(array_map('strval', $modules), static fn (string $m): bool => $m !== '')));
@@ -399,14 +410,16 @@ function vtStructure(array $modules, bool $creer, array &$ops = [], ?string &$er
     }
     $out = [];
     foreach ($modules as $m) {
-        $nom = vtModuleNom($m);
-        $id = (int) (vtParNom($subs, $nom)['id'] ?? 0);
+        $nom = vtModuleNomPour($m, $voulus);
+        $lue = vtParNom($subs, $nom);
+        $id = (int) ($lue['id'] ?? 0);
+        $reel = $id > 0 ? trim((string) ($lue['name'] ?? $lue['base_name'] ?? '')) : '';
         if ($id <= 0 && $creer) {
             $w = vtEcrire('Sous-catégorie « ' . $nom . ' »', 'POST', $st . '/categories/' . $cat . '/subcategories', ['category_id' => $cat, 'name' => $nom], $ops);
             if (!$w['ok'] || ($id = vtIdRendu($w['reponse'])) <= 0) { $erreur = $w['erreur'] ?? 'sous-catégorie créée sans identifiant lisible'; return $out; }
             $subs[] = ['id' => $id, 'name' => $nom];
         }
-        if ($id > 0) { $out[$m] = $id; }
+        if ($id > 0) { $out[$m] = $id; $trouves[$m] = $reel !== '' ? $reel : $nom; }
     }
     return $out;
 }
@@ -607,8 +620,9 @@ function vtEcrireFormulaire(string $code, array $controles): array
         $demandes[] = $d;
     }
     if ($demandes === []) { return $fin(false, 422, 'Un formulaire a au moins un contrôle'); }
-    // Le nom tapé d'un module nouveau est gardé avant tout : la sous-catégorie TF Buddy se cherche et se crée par ce nom.
-    foreach ($demandes as $d) { vtModuleNomGarder($d['module'], $d['moduleNom']); }
+    // Les noms tapés des modules nouveaux : la sous-catégorie TF Buddy se cherche et se crée par eux ; gardés seulement une fois pris.
+    $voulus = [];
+    foreach ($demandes as $d) { if ($d['moduleNom'] !== null) { $voulus[$d['module']] ??= $d['moduleNom']; } }
 
     // 1. Avant toute écriture : chaque tâche du formulaire (donnée, ou reprise par sa référence ou son nom) existe et est
     // active dans TF Buddy. GET …/checklists/{id}/tasks ne rend que les actives et POST …/tasks refuse un doublon : une tâche
@@ -633,11 +647,13 @@ function vtEcrireFormulaire(string $code, array $controles): array
     }
 
     // 2. La structure, pour les seules tâches à créer.
-    $subs = [];
+    $subs = []; $trouves = [];
     if ($aCreer !== []) {
-        $subs = vtStructure($aCreer, true, $ops, $e);
+        $subs = vtStructure($aCreer, true, $ops, $e, $voulus, $trouves);
+        // Le nom qu'a la sous-catégorie chez TF Buddy est gardé dès qu'elle existe, même si la suite est refusée.
+        foreach ($trouves as $m => $nomTfb) { vtModuleNomGarder((string) $m, $nomTfb); }
         foreach (array_unique($aCreer) as $m) {
-            if (!isset($subs[$m])) { return $fin(false, VT_REFUS_TFB, 'Structure « ' . VT_SECTION_NOM . ' » : ' . ($e ?? 'sous-catégorie ' . vtModuleNom($m) . ' absente')); }
+            if (!isset($subs[$m])) { return $fin(false, VT_REFUS_TFB, 'Structure « ' . VT_SECTION_NOM . ' » : ' . ($e ?? 'sous-catégorie ' . vtModuleNomPour($m, $voulus) . ' absente')); }
         }
     }
 
@@ -722,6 +738,14 @@ function vtEcrireFormulaire(string $code, array $controles): array
         $formulaire[] = ['tache' => $t, 'module' => $moduleDe[$t], 'nom' => mb_substr($nom, 0, 190)];
     }
     vtTypeEcrire($code, ['tfbChecklistId' => $cl, 'formulaire' => $formulaire]);
+    // Un module nouveau sans tâche à créer (des tâches existantes rangées dessous), une fois le formulaire écrit : le nom de sa
+    // sous-catégorie chez TF Buddy si elle existe déjà (lue, rien créé), sinon son nom tapé.
+    $reste = array_diff_key($voulus, $trouves);
+    if ($reste !== []) {
+        $lus = []; $opsLus = []; $eLus = null;
+        vtStructure(array_keys($reste), false, $opsLus, $eLus, $voulus, $lus);
+        foreach ($reste as $m => $nomTape) { vtModuleNomGarder((string) $m, $lus[$m] ?? $nomTape); }
+    }
     return $fin(true, 200, null, $cl, $relu);
 }
 
@@ -926,7 +950,6 @@ function wr_visites_controle_put(int $id): array
     if (array_key_exists('module', $b)) {
         $module = vtModuleCode($b['module']);
         if ($module === '') { return vtRefus(422, 'Module illisible'); }
-        vtModuleNomGarder($module, isset($b['moduleNom']) ? (string) $b['moduleNom'] : null);
     }
     $module = $module !== '' ? $module : ($c['module'] ?? '');
     if ($module === '') { $module = (string) (vtTypesDesTaches()[$id]['module'] ?? vtModuleDeNom((string) ($t['sousCategorie'] ?? ''))); }
@@ -978,6 +1001,8 @@ function wr_visites_controle_put(int $id): array
             $maintenant, 'Siège', $id]);
     }
     vtRelireSiEcrit($ops);
+    // Le nom tapé d'un module nouveau, une fois le réglage écrit (aucune sous-catégorie n'est créée ici).
+    if (array_key_exists('module', $b) && isset($b['moduleNom'])) { vtModuleNomGarder($module, (string) $b['moduleNom']); }
     journalAdd('Admin', 'Visites', null, 'Contrôle « ' . ($nomChange ? $nom : $nomActuel) . ' » (tâche TF Buddy n° ' . $id . ') réglé');
     return ['ok' => true, 'controle' => vtControleRelu($id), 'operations' => $ops];
 }
@@ -999,10 +1024,12 @@ function wr_visites_controle_post(): array
     $n = array_merge($d['nouvelle'], $g);
     $deja = vtControleExistant($n, $d['module']);
     if ($deja !== null) { return vtRefus(409, 'Ce contrôle existe déjà : tâche TF Buddy n° ' . $deja['tfb'] . ' « ' . $deja['nom'] . ' »') + ['tache' => $deja['tfb']]; }
-    vtModuleNomGarder($d['module'], $d['moduleNom']);
     $ops = [];
-    $subs = vtStructure([$d['module']], true, $ops, $e);
-    if (!isset($subs[$d['module']])) { return vtRefus(VT_REFUS_TFB, 'Structure « ' . VT_SECTION_NOM . ' » : ' . ($e ?? 'sous-catégorie ' . vtModuleNom($d['module']) . ' absente'), $ops); }
+    $voulus = $d['moduleNom'] !== null ? [$d['module'] => $d['moduleNom']] : [];
+    $trouves = [];
+    $subs = vtStructure([$d['module']], true, $ops, $e, $voulus, $trouves);
+    foreach ($trouves as $m => $nomTfb) { vtModuleNomGarder((string) $m, $nomTfb); }
+    if (!isset($subs[$d['module']])) { return vtRefus(VT_REFUS_TFB, 'Structure « ' . VT_SECTION_NOM . ' » : ' . ($e ?? 'sous-catégorie ' . vtModuleNomPour($d['module'], $voulus) . ' absente'), $ops); }
     $id = vtTacheCreer($d['module'], $n, $subs[$d['module']], $ops);
     if (is_string($id)) { return vtRefus(VT_REFUS_TFB, $id, $ops); }
     if ($n['nomNl'] !== null) {
