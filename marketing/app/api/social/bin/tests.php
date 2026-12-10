@@ -1281,8 +1281,8 @@ check('relues : un post par jour, le modèle à texte libre écarté, la remise 
     && $abPr[2]['modele'] === 'fp-offre' && $abPr[0]['erreurs'] === [] && !str_contains(json_encode($abPr), 'texte libre à -70'), json_encode(array_map(static fn ($p) => array_diff_key($p, ['image' => 1]), $abPr)));
 $abImg = (string) base64_decode(substr((string) ($abPr[0]['image'] ?? ''), strlen('data:image/jpeg;base64,')));
 $abDim = $abImg !== '' ? (array) @getimagesizefromstring($abImg) : [];
-check('chaque proposition a son aperçu dessiné par le serveur (JPEG réduit à 540 px), ses canaux, le texte du modèle', str_starts_with((string) $abPr[0]['image'], 'data:image/jpeg;base64,')
-    && ($abDim[0] ?? 0) === 540 && $abPr[0]['canaux'] === ['fb' => true, 'ig' => true] && str_contains($abPr[0]['texte'], 'Brioche croustillante') && $abPr[0]['modeleNom'] === 'Produit du jour'
+check('chaque proposition a son aperçu dessiné par le serveur (4:5, JPEG réduit à 540 × 675 px), ses canaux, le texte du modèle', str_starts_with((string) $abPr[0]['image'], 'data:image/jpeg;base64,')
+    && ($abDim[0] ?? 0) === 540 && ($abDim[1] ?? 0) === 675 && $abPr[0]['canaux'] === ['fb' => true, 'ig' => true] && str_contains($abPr[0]['texte'], 'Brioche croustillante') && $abPr[0]['modeleNom'] === 'Produit du jour'
     && count($abP['semaines']) >= 2 && $abP['phrase'] === 'Voilà trois posts.', json_encode([$abDim, $abPr[0]['canaux'] ?? null, $abPr[0]['texte'] ?? null, $abP['semaines'] ?? null]));
 $abRep = [402, ['erreur' => 'Le budget du mois du community manager est épuisé pour cette boutique.', 'type' => 'budget']];
 [$code, $x] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => [$abA]]);
@@ -1312,7 +1312,7 @@ check('isolation : des posts de franchisé, pour la boutique demandée seule (ja
     && $abNes[0]['fb'] === true && str_starts_with((string) $abNes[0]['author'], 'Franchisé (Assistant IA) · '), json_encode(array_map(static fn ($p) => [$p['origin'], $p['shops'], $p['author']], $abNes)));
 check('rien n’est pris de l’écran : le texte est celui du modèle, le visuel celui du serveur (pas celui envoyé), la remise ramenée à 30 %', !str_contains((string) $abNes[0]['text'], 'Texte venu')
     && preg_match('#^uploads/\d{6}/[0-9a-f]{32}\.jpg$#', (string) $abNes[0]['img']) === 1 && ($abFich = (string) @file_get_contents(getenv('SOCIAL_UPLOADS_DIR') . '/' . substr((string) $abNes[0]['img'], strlen('uploads/')))) !== ''
-    && $abFich !== base64_decode(substr($vis, strlen('data:image/png;base64,'))) && (getimagesizefromstring($abFich)[0] ?? 0) === 1080 && $abNes[0]['status'] === 'Programmé'
+    && $abFich !== base64_decode(substr($vis, strlen('data:image/png;base64,'))) && (getimagesizefromstring($abFich)[0] ?? 0) === 1080 && (getimagesizefromstring($abFich)[1] ?? 0) === 1350 && $abNes[0]['status'] === 'Programmé'
     && ($abNes[1]['promo']['value'] ?? null) === 30 && $abNes[0]['template'] === 'fp-produit', json_encode([substr((string) $abNes[0]['img'], 0, 30), $abNes[0]['text'], $abNes[1]['promo'] ?? null]));
 [$code, $abR2] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => array_map($abChamps, $abPr)]);
 check('rejoué (double clic, relance) : aucun post de plus, chacun dit « déjà programmé » avec son id', $code === 200 && $abR2['programmes'] === 0 && array_column($abR2['resultats'], 'deja') === [true, true, true]
@@ -4520,6 +4520,71 @@ foreach (['http://cdn.example/a.png', 'https://127.0.0.1/a.png', 'https://10.1.2
     $refus = null; try { socVisImage($mauvaise); } catch (HttpError $e) { $refus = $e->status; }
     check("visuel serveur : photo refusée ($mauvaise)", $refus === 422, (string) $refus);
 }
+
+echo "Les posts de l'Assistant IA au dessin de Trooper (4:5, src/visuel_affiche.php)\n";
+$vaPng = static function (callable $peindre, int $w = 200, int $h = 150): string {
+    $im = imagecreatetruecolor($w, $h); $peindre($im, $w, $h);
+    ob_start(); imagepng($im); $b = (string) ob_get_clean(); imagedestroy($im); return $b;
+};
+$vaAlpha = static function (array $img, int $x, int $y): int {
+    $im = imagecreatefromstring((string) base64_decode(substr($img['data'], (int) strpos($img['data'], ',') + 1)));
+    return (imagecolorat($im, $x, $y) >> 24) & 127;
+};
+$vaUni = socVisImagePrete($vaPng(static function ($im, $w, $h) { imagefill($im, 0, 0, imagecolorallocate($im, 231, 231, 229)); imagefilledrectangle($im, 60, 40, 140, 110, imagecolorallocate($im, 120, 60, 30)); }));
+$vaDet = socVaDetourer($vaUni);
+check('détourage : le fond uni d’une photo du webshop devient transparent, le produit reste opaque (PNG)', $vaDet !== null && str_starts_with($vaDet['data'], 'data:image/png;base64,')
+    && $vaAlpha($vaDet, 3, 3) === 127 && $vaAlpha($vaDet, 196, 146) === 127 && $vaAlpha($vaDet, 100, 75) === 0, json_encode($vaDet ? [$vaAlpha($vaDet, 3, 3), $vaAlpha($vaDet, 100, 75)] : null));
+$vaDecor = socVisImagePrete($vaPng(static function ($im, $w, $h) { for ($x = 0; $x < $w; $x++) { imageline($im, $x, 0, $x, $h, imagecolorallocate($im, (int) ($x * 1.2), 90, 200 - (int) ($x * 0.8))); } }));
+check('détourage : une photo sans fond uni (un décor) n’est pas détourée ; une image déjà transparente passe telle quelle', socVaDetourer($vaDecor) === null && socVaDetourer($vaDet) === $vaDet);
+check('l’heure qu’une phrase cite (deux au plus), jamais un prix ni une offre', socVaHeures('samedi dès 11 h, puis de 14h30 à 16 h') === ['11:00', '14:30']
+    && socVaHeures('2,80 € la pièce, 4+1, -20 %') === [] && socVaHeures('Proeverij om 10u') === ['10:00'], json_encode(socVaHeures('samedi dès 11 h, puis de 14h30 à 16 h')));
+check('la période en toutes lettres (le mois une fois dans un même mois) ; en néerlandais', socVaPeriode('2026-12-14', '2026-12-20', 'fr') === 'Du lundi 14 au dimanche 20 décembre'
+    && socVaPeriode('2026-12-28', '2027-01-03', 'nl') === 'Van maandag 28 december tot zondag 3 januari' && socVaPeriode('2026-12-15', '2026-12-15', 'fr') === 'Le mardi 15 décembre' && socVaPeriode(null, '2026-12-15', 'fr') === '',
+    socVaPeriode('2026-12-28', '2027-01-03', 'nl'));
+$vaShop = ['id' => '4', 'name' => 'Halle', 'address' => 'Basiliekstraat 12, 1500 Halle', 'phone' => '02 356 00 00', 'hours' => '', 'hoursNl' => 'van 7 u tot 18 u', 'langs' => ['nl', 'fr']];
+$vaCookie = ['id' => 'p1', 'name' => 'Cookie chocolat', 'nameNl' => 'Chocoladekoek', 'price' => '2,80'];
+$vaR = socVaDonnees($vaShop, $tplsF['fp-remise'], $vaCookie, ['remise' => 20, 'du' => '2026-12-07', 'au' => '2026-12-13'], 'fr');
+$vaO = socVaDonnees($vaShop, $tplsF['fp-offre'], $vaCookie, ['offre' => '1 acheté = 1 offert', 'du' => '2026-12-07', 'au' => '2026-12-13'], 'nl');
+$vaP = socVaDonnees($vaShop, $tplsF['fp-produit'], $vaCookie, [], 'fr');
+$vaPn = socVaDonnees($vaShop, $tplsF['fp-produit'], $vaCookie, [], 'nl');
+check('ce que le post dit vient du serveur : la remise et son prix calculé, l’offre (dite en néerlandais en Flandre), le prix, la période, les horaires de la boutique',
+    $vaR['pastille'] === '-20 %' && $vaR['sous'] === '2,24 € au lieu de 2,80 €' && $vaR['bandeau'] === 'Du lundi 7 au dimanche 13 décembre' && $vaR['titre'] === 'Cookie chocolat' && $vaR['accroche'] === 'Promotion'
+    && $vaO['pastille'] === '1 gekocht = 1 gratis' && $vaO['sous'] === '2,80 € per stuk' && $vaO['titre'] === 'Chocoladekoek' && $vaO['accroche'] === 'Speciale actie'
+    && $vaP['pastille'] === '2,80 €' && $vaP['bandeau'] === 'En vitrine' && $vaPn['bandeau'] === 'In de etalage · Open van 7 u tot 18 u', json_encode([$vaR, $vaO['pastille'], $vaP['bandeau'], $vaPn['bandeau']]));
+$vaSvg = socVaSvg($vaR + ['produit' => socVisImage('img/illus/products/cookies.png'), 'produitDetoure' => true], socVisLogo('epure'));
+check('le SVG : 1080 × 1350, cadre et pastille Ruby, titre en Vank, accroche manuscrite, pied à l’adresse de la boutique et son téléphone, aucune variable laissée',
+    str_contains($vaSvg, 'viewBox="0 0 1080 1350"') && str_contains($vaSvg, 'stroke="#8D1D2C"') && str_contains($vaSvg, 'GC VANK') && str_contains($vaSvg, 'Playwrite DE VA Light')
+    && str_contains($vaSvg, '>COOKIE CHOCOLAT<') && str_contains($vaSvg, '>-20 %<') && str_contains($vaSvg, 'Basiliekstraat 12 · 1500 Halle') && str_contains($vaSvg, '02 356 00 00')
+    && str_contains($vaSvg, '>HALLE<') && !preg_match('/\{[a-z_]+\}/', $vaSvg));
+$vaUrls = [];
+$vaFacadePng = $vaPng(static function ($im, $w, $h) { imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255)); imagerectangle($im, 30, 30, 170, 120, imagecolorallocate($im, 141, 29, 44)); });
+SocVaLanding::$transport = static function (string $url) use (&$vaUrls, $vaFacadePng): array {
+    $vaUrls[] = $url;
+    if (str_ends_with($url, '/lp_api.php?r=shops')) { return [200, json_encode([['id' => 4, 'illus' => 'img/uploads/halle.png'], ['id' => 5, 'illus' => 'img/../../config.png'], ['id' => 6, 'illus' => 'https://ailleurs.test/x.png']])]; }
+    return str_ends_with($url, '/img/uploads/halle.png') ? [200, $vaFacadePng] : [404, ''];
+};
+socSettingPut('landing_facades', null, false);
+socSettingPut('landing_url', 'https://landing.test/landing/', false);
+$vaF = socVaFacade('4');
+$vaF2 = socVaFacade('4');
+check('la façade d’une boutique : lue sur la landing du réglage `landing_url` (sa liste gardée un jour), détourée ; un chemin douteux ou une autre adresse ignorés',
+    $vaF !== null && $vaAlpha($vaF, 2, 2) === 127 && $vaF2 !== null && $vaUrls === ['https://landing.test/landing/lp_api.php?r=shops', 'https://landing.test/landing/img/uploads/halle.png', 'https://landing.test/landing/img/uploads/halle.png']
+    && socVaFacade('5') === null && socVaFacade('6') === null && socVaFacade('9') === null, json_encode($vaUrls));
+SocVaLanding::$transport = static fn (string $url): array => [0, ''];
+socSettingPut('landing_facades', null, false);
+$vaEv = socVaPost($vaShop + ['name' => 'Halle'], $tplsF['fp-evenement'], null, ['phrase' => 'Proeverij van onze galettes, zaterdag om 11 u', 'jour' => '2027-01-06'], 'nl', null);
+$vaEvDim = getimagesizefromstring((string) base64_decode(substr($vaEv, (int) strpos($vaEv, ',') + 1)));
+$vaEvD = socVaDonnees($vaShop, $tplsF['fp-evenement'], null, ['phrase' => 'Proeverij van onze galettes, zaterdag om 11 u'], 'nl');
+check('un événement : son titre rempli, la phrase, l’heure citée en grand ; landing muette : l’illustration de saison, le post se dessine (JPEG 1080 × 1350)',
+    str_starts_with($vaEv, 'data:image/jpeg;base64,') && $vaEvDim !== false && $vaEvDim[0] === 1080 && $vaEvDim[1] === 1350 && $vaEvD['evenement'] === true && $vaEvD['titre'] === 'Événement à Halle'
+    && $vaEvD['heures'] === ['11:00'] && $vaEvD['bandeau'] === 'Tot snel in de winkel' && socVaSaison('2027-01-06') !== null, json_encode([$vaEvDim, $vaEvD['titre'], $vaEvD['heures']]));
+SocVaLanding::$transport = null;
+socSettingPut('landing_url', null, false);
+socSettingPut('landing_facades', null, false);
+$GLOBALS['SOC_BODY'] = ['landing_url' => ' https://atelierby.test/landing '];
+[$code] = socRoute('POST', '/parametres'); unset($GLOBALS['SOC_BODY']);
+check('le réglage `landing_url` se change dans les Paramètres (où lire les façades)', $code === 200 && socSetting('landing_url') === 'https://atelierby.test/landing');
+socSettingPut('landing_url', null, false);
 
 $_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
 [$code, $b] = $fr('GET', '/integration/modeles');

@@ -70,6 +70,17 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   **« En faire un post »** (10/12/2026) : `POST /integration/franchise/affiches` programme le post d'une affiche de Troop
   (déclinée en 1080 × 1350, le texte choisi par le franchisé parmi ceux de Troop) par « Avec Trooper » ; fermé par le
   réseau : 403, et `affiches.ouvert` du calendrier le dit.
+  **Le visuel des posts de l'agent, au dessin de Trooper** (`src/visuel_affiche.php`, 10/12/2026, Sam : « Coder A en
+  4:5 », maquette consultant_BO `panel/docs/maquettes/posts-visuels-trooper`) : 1080 × 1350, la famille des modèles
+  produit-4x5 et annonce-4x5 de Troop, dessinée par des règles (gratuit, le même rendu pour les mêmes données) — cadre
+  Ruby, logo, nom de la boutique, accroche manuscrite du modèle, titre en Vank, la photo du webshop **détourée** quand
+  son fond est uni (`socVaDetourer`, le fond des quatre coins rendu transparent par GD, comme `tr_visuel_detourer` de
+  Troop ; un décor : la photo dans un cadre arrondi), le prix, la remise ou l'offre dans la pastille Ruby, la période ou
+  « En vitrine » et les horaires dans le bandeau Abricot, l'adresse et le téléphone en pied. Sans produit (un
+  événement) : la phrase, l'heure qu'elle cite en grand, et la **façade de la boutique** lue sur la landing
+  (`lp_api.php?r=shops`, `shops[].illus` ; réglage **`landing_url`**, Paramètres, sinon `http://127.0.0.1/landing` comme
+  Troop ; la liste gardée un jour, `landing_facades`), sinon l'illustration de saison. Prix, remise, offre et dates
+  viennent du serveur. « Créer un post » de l'espace boutique garde le dessin de son modèle (`src/visuel.php`).
 - **Posts Facebook de Troop** (l'assistant vocal du PDG, `trooper/` du cockpit ; 29/11/2026, Sam : « tu dois pouvoir me
   créer des posts Facebook, me montrer ce que ça donne, et quand je te demande de les poster, tu me les postes ») :
   `src/troop.php`, au jeton de service `erp_jeton_service` (en-tête `X-Service-Token`), ou au jeton du socle Trooper

@@ -96,8 +96,9 @@ function sfAbModeles(): array
 }
 
 /**
- * Le visuel d'une proposition relue, dessiné par le serveur au style du modèle : la photo du produit sur le webshop,
- * sinon l'illustration du catalogue, sinon le modèle sans photo. Un modèle à visuel fixe rend l'adresse de son visuel.
+ * Le visuel d'une proposition relue, dessiné par le serveur au dessin de Trooper (src/visuel_affiche.php, 10/12/2026 :
+ * 1080 × 1350, la photo du produit sur le webshop détourée, sinon l'illustration du catalogue ; sans produit, la façade
+ * de la boutique). Un modèle à visuel fixe rend l'adresse de son visuel.
  */
 function sfAbVisuel(string $shop, array $tpl, array $n): string
 {
@@ -116,17 +117,11 @@ function sfAbVisuel(string $shop, array $tpl, array $n): string
     if ($prod !== null) {
         foreach ([[(string) ($prod['photo'] ?? ''), false], [(string) ($prod['img'] ?? ''), true]] as [$src, $cut]) {
             if ($src === '') { continue; }
-            try { $photo = ['src' => $src, 'cut' => $cut, 'img' => socVisImage($src)]; break; }
-            catch (Throwable $e) { /* la photo ne se lit pas : la suivante, sinon le modèle sans photo */ }
+            try { $photo = ['cut' => $cut, 'img' => socVisImage($src)]; break; }
+            catch (Throwable $e) { /* la photo ne se lit pas : la suivante, sinon le post sans image */ }
         }
     }
-    $champs = ['product' => $prod ? ['name' => $prod['name'], 'nameNl' => $prod['nameNl'] ?? '', 'price' => $prod['price']] : null,
-        'discount' => $n['remise'] ?? null, 'offer' => $n['offre'] ?? null,
-        'promoPrice' => ($n['prixPromo'] ?? null) !== null ? number_format((float) $n['prixPromo'], 2, ',', '') : null,
-        'from' => $n['du'] ?? null, 'to' => $n['au'] ?? null, 'free' => (string) ($n['phrase'] ?? '')];
-    $v = socVisReglages($tpl, $champs, $L, $photo ? ['src' => $photo['src'], 'cut' => $photo['cut']] : null);
-    $v['title'] = socFill((string) $v['title'], $s, null, $L);
-    return socVisModele($v, $photo['img'] ?? null);
+    return socVaPost($s, $tpl, $prod, $n, $L, $photo);
 }
 
 /**

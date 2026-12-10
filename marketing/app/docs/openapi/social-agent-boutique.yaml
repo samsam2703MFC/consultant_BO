@@ -294,4 +294,4 @@ components:
                 ig: { type: boolean }
             image:
               type: [string, 'null']
-              description: L'aperçu dessiné par le serveur (JPEG `data:` de 540 px de large ; le visuel fixe d'un modèle est lu sur le serveur et rendu en `data:` lui aussi, ou son adresse https) ; `null` si la proposition porte une erreur.
+              description: L'aperçu dessiné par le serveur au dessin de Trooper (4:5, `src/visuel_affiche.php` ; JPEG `data:` de 540 × 675 px ; le visuel fixe d'un modèle est lu sur le serveur et rendu en `data:` lui aussi, ou son adresse https) ; `null` si la proposition porte une erreur.
