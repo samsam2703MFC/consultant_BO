@@ -24,16 +24,41 @@ on:
     workflows: ['Marketing — CI et livraison']
     types: [completed]
     branches: [claude/deploiement-application-serveur-lmz1bm]
+  # Une pull request qui touche ce workflow : seule l'installation est essayée (le travail `installation`, plus bas),
+  # sans ouvrir le site en ligne ni rien pousser. C'est la seule façon de voir le navigateur s'installer avant la fusion.
+  pull_request:
+    paths: ['.github/workflows/marketing-captures.yml']
 
+# Le système du runner est fixé (10/12/2026) : `ubuntu-latest` est passé à Ubuntu 26.04, où Playwright 1.56 refuse
+# d'installer Chromium (« Playwright does not support chromium on ubuntu26.04-x64 ») ; le travail échouait ainsi à
+# chaque livraison depuis le 05/12/2026, sans une capture. Passer à 26.04 attend une version de Playwright qui le prend.
 jobs:
+  installation:
+    name: Installer le navigateur (pull request)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Installer Playwright et ouvrir une page vide
+        run: |
+          mkdir -p /tmp/playwright && cd /tmp/playwright
+          npm init -y > /dev/null
+          npm install --no-fund --no-audit playwright@1.56.0
+          npx playwright install --with-deps chromium
+          node -e "require('playwright').chromium.launch().then(async b => { const p = await b.newPage(); await p.goto('about:blank'); console.log('Chromium', b.version(), 'se lance'); await b.close(); })"
+
   capture:
     name: Photographier l'application en ligne
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Un CI en échec n'a rien déployé : photographier reviendrait à montrer la
     # version précédente en la faisant passer pour la nouvelle.
     if: >-
       github.event_name == 'workflow_dispatch'
-      || github.event.workflow_run.conclusion == 'success'
+      || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
 
     permissions:
       contents: write
