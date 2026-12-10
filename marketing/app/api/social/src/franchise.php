@@ -189,6 +189,28 @@ function sfSeed(): void
         if (socItem('ftemplates', 'fp-trooper') === null) { socItemPut('ftemplates', sfModeleTrooper()); }
         socSettingPut('franchise_trooper', date('Y-m-d H:i:s'), false);
     }
+    if (socSetting('franchise_gamme') === null) {
+        if (socItem('ftemplates', 'fp-gamme') === null) { socItemPut('ftemplates', sfModeleGamme()); }
+        socSettingPut('franchise_gamme', date('Y-m-d H:i:s'), false);
+    }
+}
+
+/**
+ * « La gamme » (10/12/2026, Sam : « Coder les six », maquette consultant_BO panel/docs/maquettes/posts-gabarits) : deux ou
+ * trois produits d'une même gamme en cours ou d'une campagne du réseau sur un seul visuel. Il ne sert qu'aux posts prêts
+ * du community manager (le dashboard du magasin, src/agentboutique.php) : son visuel est la mise en page « La gamme » de
+ * src/visuel_affiche.php, ses produits sont relus au serveur dans la gamme ou la campagne. Ni « Créer un post », ni le kit,
+ * ni Troop ne le proposent (`gamme: true`). Le texte est celui du réseau ; le franchiseur peut le fermer ou le réécrire.
+ */
+function sfModeleGamme(): array
+{
+    return ['id' => 'fp-gamme', 'order' => 6, 'gamme' => true, 'name' => 'La gamme',
+        'description' => 'Deux ou trois produits de la gamme en cours ou d’une campagne du réseau, sur un seul visuel (posts prêts du dashboard).',
+        'active' => true, 'type' => 'Produit', 'fb' => true, 'ig' => true, 'validation' => false, 'title' => 'La sélection de {ville}',
+        'text' => 'Notre sélection du moment chez L’Atelier By {ville}, en boutique et au webshop. Ouvert {horaires}.',
+        'textNl' => 'Onze selectie van het moment bij L’Atelier By {ville}, in de winkel en in de webshop. Open {horaires}.',
+        'product' => 'aucun', 'promo' => ['kind' => 'aucune'], 'period' => false, 'free' => 0, 'photo' => 'catalogue',
+        'visual' => ['style' => 'gamme', 'eyebrow' => 'La sélection du moment', 'eyebrowNl' => 'De selectie van het moment']];
 }
 
 function sfModeles(bool $actifs = false): array
@@ -637,7 +659,7 @@ function sfEtat(string $shop, array $session): array
         'me' => ['name' => (string) ($session['name'] ?? ''), 'via' => (string) ($session['via'] ?? ''), 'shops' => array_map(static fn ($b) => ['id' => $b['id'], 'name' => $b['name']], $boutiques)],
         'shop' => ['id' => $s['id'], 'name' => $s['name'], 'langs' => $s['langs'], 'hours' => $s['hours'], 'hoursNl' => $s['hoursNl'], 'address' => $s['address'],
             'page' => $s['page'], 'ig' => $s['ig'], 'fb' => $s['fb'], 'igs' => $s['igs']],
-        'rules' => array_replace($r, ['ig' => $r['ig'] && !socIgUnique()]), 'templates' => sfModeles(true), 'posts' => $posts, 'campaigns' => $camps, 'catalogue' => sfCatalogue($shop),
+        'rules' => array_replace($r, ['ig' => $r['ig'] && !socIgUnique()]), 'templates' => array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['gamme']))), 'posts' => $posts, 'campaigns' => $camps, 'catalogue' => sfCatalogue($shop),
         'quota' => ['week' => sfLundi(date('Y-m-d')), 'used' => sfQuotaUtilise($shop, date('Y-m-d')), 'max' => $r['quotaSemaine']],
         'instagramUnique' => socIgUnique(),
         // Les modèles de visuel et d'étiquette du réseau (enregistrés dans « Créer un post » du franchiseur) : l'éditeur
@@ -733,6 +755,8 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $tpl = null;
     foreach (sfModeles(true) as $m) { if ((string) $m['id'] === (string) ($b['template'] ?? '')) { $tpl = $m; } }
     if ($tpl === null) { throw new HttpError(422, 'Ce modèle n’est pas (ou plus) ouvert par le franchiseur.'); }
+    // « La gamme » (fp-gamme) : seulement par les posts prêts du dashboard, qui relisent ses produits et dessinent son visuel.
+    if (!empty($tpl['gamme']) && ($session['via'] ?? '') !== 'assistant') { throw new HttpError(422, 'Ce modèle se prépare dans l’Assistant IA du dashboard.'); }
     // Le modèle de Trooper (src/trooper.php) : textes et produit viennent de l'écran de Trooper, vérifiés ici comme le reste.
     $troop = !empty($tpl['trooper']);
     // Un dark post de la boutique (src/pubposts.php) : décidé par la route de l'Assistant IA (session, jamais le corps).
@@ -987,7 +1011,9 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $pub = socPpChoix($shop, $b, $session, $troop, count($dates), $fb, $format, $date, (($api['au'] ?? null) ?: $au) ?: null, $dark);
 
     $vars = ['produit' => $prod['name'] ?? '', 'prix' => $prod['price'] ?? '', 'remise' => $kind === 'remise' ? $promo['value'] : '',
-        'offre' => $kind === 'offre' ? $promo['value'] : '', 'prix_promo' => $kind === 'prix' ? $promo['value'] : '', 'du' => $du ? sfDate($du) : '', 'au' => $au ? sfDate($au) : '', 'libre' => $libre];
+        'offre' => $kind === 'offre' ? $promo['value'] : '', 'prix_promo' => $kind === 'prix' ? $promo['value'] : '', 'du' => $du ? sfDate($du) : '', 'au' => $au ? sfDate($au) : '', 'libre' => $libre,
+        // La ville dans le titre aussi (« Événement à {ville} », « La sélection de {ville} ») : socFill ne passe que sur le texte.
+        'ville' => (string) $s['name']];
     $varsNl = array_replace($vars, ['produit' => $prod['nameNl'] ?? ($prod['name'] ?? '')]);
     // L'offre de TFBuddy : son libellé dans le texte, puis sa mention (dates, boutiques), avant le lien.
     $texte = sfRemplir((string) ($tpl['text'] ?? ''), $vars); $texteNl = sfRemplir((string) ($tpl['textNl'] ?? ''), $varsNl);
