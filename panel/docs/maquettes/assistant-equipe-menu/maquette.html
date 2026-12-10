@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette : l'équipe en menu déroulant</title>
+<!-- Maquette (10/12/2026) : les vraies feuilles du dashboard, les vrais portraits de Trooper ; rien n'est codé.
+     ?etat=choisi : un agent ouvert, la rangée repliée en menu ; ?etat=ouvert : le menu déroulé. -->
+<link rel="stylesheet" href="/shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="/panel/public/dashboard/dashboard.css">
+<style>
+  body{background:var(--color-background-secondary,#F7F5F2);padding:0 16px 24px;font-family:Gotham,system-ui,sans-serif}
+  .mq-top{display:flex;align-items:flex-end;justify-content:space-between;padding:10px 2px 12px;border-bottom:1px solid var(--color-border-tertiary);margin-bottom:14px}
+  .mq-top small{display:block;font-size:11px;letter-spacing:.14em;color:var(--color-text-muted)}
+  .mq-top h1{margin:2px 0 0;font-weight:400;font-size:24px}
+  .mq-top .bt{display:flex;gap:8px}.mq-top .bt span{border:1px solid var(--color-border-tertiary);border-radius:8px;padding:8px 12px;font-size:12.5px;background:var(--color-surface)}
+
+  /* --- Ce qui est proposé : la rangée repliée en une barre, l'agent ouvert en tête --- */
+  .ag-m{display:flex;align-items:center;gap:14px;padding:12px 22px;border-bottom:1px solid var(--color-border-tertiary);position:relative}
+  .ag-m > b{font-weight:400;font-size:13px;color:var(--color-text-muted);white-space:nowrap}
+  .ag-sel{display:flex;align-items:center;gap:10px;font:inherit;cursor:pointer;background:var(--color-surface);border:1px solid var(--color-border-secondary);border-radius:10px;padding:4px 12px 4px 6px;color:var(--color-text)}
+  .ag-sel:hover,.ag-sel[aria-expanded="true"]{border-color:var(--color-primary)}
+  .ag-sel .ag-p img{width:40px;height:35px;display:block}
+  .ag-sel .n{font-size:14px}.ag-sel .h{font-size:12px}
+  .ag-sel svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--color-text-muted);transition:transform .16s ease}
+  .ag-sel[aria-expanded="true"] svg{transform:rotate(180deg)}
+  /* la frise des visages : les onze autres, en petit, un clic change d'agent sans ouvrir le menu */
+  .ag-fr{display:flex;align-items:center;gap:2px}
+  .ag-fr button{border:1px solid transparent;background:none;padding:2px;border-radius:8px;cursor:pointer}
+  .ag-fr button:hover{border-color:var(--color-border-secondary)}
+  .ag-fr .ag-p img{width:30px;height:26px;display:block}
+  .ag-fr .ag-p::before{height:6px;bottom:-1px;filter:blur(3px)}
+  .ag-m .t{font-size:12px;color:var(--color-text-muted);white-space:nowrap}
+  .ag-m .jb{margin-left:auto}
+
+  /* le menu déroulé */
+  .ag-dd{position:absolute;z-index:20;top:calc(100% - 4px);left:150px;width:760px;background:var(--color-surface);border:1px solid var(--color-border-secondary);border-radius:12px;box-shadow:var(--shadow-float);padding:12px 12px 10px;animation:agdd .16s ease-out}
+  @keyframes agdd{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .ag-dd p.ti{margin:2px 6px 10px;font-size:12px;color:var(--color-text-muted)}
+  .ag-dd .gr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .ag-it{display:flex;align-items:center;gap:10px;text-align:left;font:inherit;cursor:pointer;background:none;border:1px solid transparent;border-radius:10px;padding:6px 8px;color:var(--color-text);min-width:0}
+  .ag-it:hover,.ag-it:focus-visible{border-color:var(--color-border-secondary);background:var(--color-background-secondary)}
+  .ag-it.on{border-color:var(--color-primary);box-shadow:inset 0 0 0 1px var(--color-primary);background:var(--accent-soft)}
+  .ag-it .ag-p img{width:48px;height:42px;display:block}
+  .ag-it .ag-p::before{height:8px;bottom:-2px;filter:blur(4px)}
+  .ag-it b{font-weight:400;font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ag-it span.h{display:block;font-size:11.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ag-dd .pied{display:flex;justify-content:space-between;align-items:center;margin:8px 6px 0;padding-top:8px;border-top:1px solid var(--color-border-tertiary);font-size:12px;color:var(--color-text-muted)}
+  .ag-dd .pied a{color:var(--accent);text-decoration:none}
+  .mq-fleche{position:absolute;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="mq-top"><div><small>ATELIER BY · HALLE</small><h1>Assistant IA</h1></div><div class="bt"><span>Rechercher</span><span>Notifications</span></div></div>
+<div id="page" class="ia-page tq-page"></div>
+<script>
+const P = '/trooper/public/trooper/metiers/trooper_M04-direction_';
+const H = ['', 'H1-tres-content', 'H2-content', 'H3-neutre', 'H4-pas-content', 'H5-pas-content-du-tout'];
+const MOT = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];
+// L'ordre et les noms : ceux de la capture de Sam (Halle, 10/12/2026 à 19 h 47). Les humeurs, sauf celle du community
+// manager et de l'animateur réseau (lues dans la capture), sont reprises à vue des portraits : illustration seulement.
+const A = [
+  ['controle-qualite', 'Contrôle qualité', 'MET-23_controle-qualite', 5],
+  ['animateur-reseau', 'Animateur réseau', 'MET-29_animateur-reseau', 4],
+  ['community-manager', 'Community manager', 'MET-26_community-manager', 4],
+  ['assistant-direction', 'Assistant de direction', 'MET-21_assistant-direction', 4],
+  ['directeur-financier', 'Directeur financier', 'MET-25_directeur-financier', 4],
+  ['formateur', 'Formateur', 'MET-32_formateur', 4, 'r'],
+  ['assistant-technique', 'Assistant technique', 'MET-28_assistant-technique', 3],
+  ['specialiste-marketing', 'Spécialiste marketing', 'MET-22_specialiste-marketing', 3, 'r'],
+  ['specialiste-vente', 'Spécialiste vente', 'MET-27_specialiste-vente', 3],
+  ['recruteur', 'Spécialiste R.H.', 'MET-24_recruteur', 2],
+  ['acheteur', 'Acheteur', 'MET-30_acheteur', 2, 'r'],
+  ['responsable-production', 'Responsable production', 'MET-31_responsable-production', 2],
+].map(([id, nom, f, h, r]) => ({ id, nom, src: P + f + '_' + H[h] + '.svg', h, reseau: !!r }));
+const coul = a => (a.reseau ? 'ag-hr' : 'ag-h' + a.h);
+const mot = a => (a.reseau ? 'réseau : ' : '') + MOT[a.h];
+const etat = new URLSearchParams(location.search).get('etat') || 'choisi';
+const CM = A[2];
+const chev = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+const portrait = (a, w, h) => `<span class="ag-p ${coul(a)}"><img alt="" src="${a.src}" width="${w}" height="${h}"></span>`;
+const jauge = '<span class="jb">Budget IA <span class="b"><i style="width:99%"></i></span> <b>reste 494 €</b> sur 500 €</span>';
+
+const barre = `<div class="ag-m">
+  <b>Votre équipe</b>
+  <button type="button" class="ag-sel" aria-haspopup="listbox" aria-expanded="${etat === 'ouvert'}">${portrait(CM, 40, 35)}<span><span class="n">${CM.nom}</span><br><span class="h ${coul(CM)}">${mot(CM)}</span></span>${chev}</button>
+  <span class="ag-fr" aria-label="Changer d’agent">${A.filter(a => a !== CM).map(a => `<button type="button" title="${a.nom} · ${mot(a)}">${portrait(a, 30, 26)}</button>`).join('')}</span>
+  <span class="t">Halle, mesuré à 19 h 45</span>
+  ${jauge}
+  ${etat === 'ouvert' ? `<div class="ag-dd" role="listbox" aria-label="Votre équipe">
+    <p class="ti">Votre équipe aujourd’hui, le moins content d’abord · un clic : l’agent vous dit quoi faire</p>
+    <div class="gr">${A.map(a => `<button type="button" role="option" aria-selected="${a === CM}" class="ag-it${a === CM ? ' on' : ''}">${portrait(a, 48, 42)}<span style="min-width:0"><b>${a.nom}</b><span class="h ${coul(a)}">${mot(a)}</span></span></button>`).join('')}</div>
+    <div class="pied"><span>↑ ↓ pour choisir · Entrée · Échap pour fermer</span><a href="#">Voir toute l’équipe en grand ›</a></div>
+  </div>` : ''}
+</div>`;
+
+const gauche = `<section class="tq-a" aria-label="${CM.nom}">
+  <header class="tq-a-h"><img alt="" src="${CM.src}" width="76" height="66"><div><b>${CM.nom}</b><span class="ag-h4">pas content</span><small>Facebook, Instagram, avis Google</small></div></header>
+  <div class="tq-fil">
+    <p class="tq-b lui">Publier les posts de la semaine</p>
+    <p class="tq-b toi">Quels produits mettre en avant sur mes réseaux ?</p>
+    <p class="tq-b lui tq-att">Community manager lit les chiffres du magasin…</p>
+  </div>
+  <div class="tq-sug"><button type="button" class="tq-q">Que publier cette semaine ?</button><button type="button" class="tq-q">Quel est mon meilleur jour pour publier ?</button></div>
+  <form class="tq-s"><input type="text" placeholder="Écrivez à Community manager…"><button type="button" class="tq-mic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" disabled><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+</section>`;
+const droite = `<section class="tq-r"><nav class="tq-o"><button class="on">Sa réponse</button><button>À faire · 3</button><button>Réseaux sociaux</button></nav>
+  <div class="tq-rc"><div class="ia-ligne" style="display:flex;gap:10px;align-items:center"><img alt="" src="${CM.src}" width="52" height="45"><p style="margin:0;font-size:13px;color:var(--color-text-muted)">Community manager lit les chiffres du magasin… « Quels produits mettre en avant sur mes réseaux ? »</p></div></div></section>`;
+
+document.getElementById('page').innerHTML = barre + `<div class="ag-d tq">${gauche}${droite}</div>`;
+</script>
+</body>
+</html>
