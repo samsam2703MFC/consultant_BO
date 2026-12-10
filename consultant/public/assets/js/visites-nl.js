@@ -67,7 +67,8 @@
     'Enregistrement': 'Opname', 'Enregistrement arrêté': 'Opname gestopt', '# tranches envoyées': '# delen verzonden', '# tranche envoyée': '# deel verzonden', '# en attente de réseau': '# wachten op netwerk',
     'Pause': 'Pauze', 'Reprendre': 'Hervatten', 'Arrêter': 'Stoppen',
     'Facultatif : le brouillon viendra de l’enregistrement. Ce que vous écrivez ici l’emporte sur la proposition.': 'Optioneel: het ontwerp komt uit de opname. Wat u hier schrijft, gaat voor op het voorstel.',
-    'Cochez l’accord et écrivez le nom de qui accepte.': 'Vink het akkoord aan en schrijf de naam van wie akkoord gaat.', 'Le micro ne répond pas : la visite continue sans enregistrement.': 'De microfoon reageert niet: het bezoek gaat verder zonder opname.',
+    'Cochez l’accord et écrivez le nom de qui accepte.': 'Vink het akkoord aan en schrijf de naam van wie akkoord gaat.', 'Micro indisponible : la visite continue sans enregistrement, le constat reste à écrire.': 'Microfoon niet beschikbaar: het bezoek gaat verder zonder opname, de vaststelling moet nog geschreven worden.',
+    'Enregistrement en cours': 'Opname loopt', 'Enregistrement en pause': 'Opname gepauzeerd', 'Revenir à la visite': 'Terug naar het bezoek',
     // L'accueil : les boutiques et l'agenda.
     'Boutiques': 'Winkels', 'Agenda': 'Agenda', 'Les boutiques': 'De winkels', 'Agenda des contrôles': 'Controle-agenda', '# boutiques': '# winkels', '# boutique': '# winkel',
     '# en cours': '# bezig', '# cette semaine': '# deze week', 'tous les consultants': 'alle consultants', 'Aucune boutique à contrôler': 'Geen winkel te controleren',

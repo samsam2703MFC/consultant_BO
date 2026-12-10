@@ -44,10 +44,11 @@ Régénérer : `node consultant/docs/maquettes/types-visite/lot3/generer.js` (ph
 
 Captures du code réel de la tablette (Task 5 : `visites.js`, `visites-enreg.js`), API simulée en local comme `../lot2/reel-tablette.js`,
 le micro simulé dans la page (une tranche part quand le script le dit, au lieu de toutes les 60 s). Le script vérifie aussi ce que
-les captures ne montrent pas (37 vérifications, sortie 0 si toutes passent) : le bouton grisé tant que la case et le nom manquent,
+les captures ne montrent pas (48 vérifications, sortie 0 si toutes passent) : le bouton grisé tant que la case et le nom manquent,
 l'accord avant le démarrage, la tranche `segment=s1&index=0` en corps brut, gardée dans IndexedDB (version 2, store `audio`)
 réseau coupé puis envoyée au retour, un nouveau segment `s2` après le rechargement, 409 qui garde la tranche, 413 qui l'écarte,
-`audio/fin` après la dernière tranche, et rien de changé sans accord. Régénérer :
+`audio/fin` après la dernière tranche, la ligne « Enregistrement en cours » sur les autres écrans, le micro coupé par le
+système (« Reprendre », segment suivant), le micro refusé (constat bloquant), et rien de changé sans accord. Régénérer :
 `node consultant/docs/maquettes/types-visite/lot3/reel-tablette.js` (php et Playwright requis).
 
 | Fichier | À comparer à | Écarts |
@@ -59,4 +60,8 @@ réseau coupé puis envoyée au retour, un nouveau segment `s2` après le rechar
 **Ce que les maquettes ne montraient pas, choisi pour le code** : la bande en pause (le point gris, « ▶ Reprendre ») ; après un
 rechargement, la bande attend un toucher sur « Reprendre » (un nouveau segment) au lieu de rouvrir le micro seule ; après
 « Arrêter », « Enregistrement arrêté » et « ▶ Reprendre » seul (reprendre ouvre un nouveau segment et la fin repart avec tous les
-segments) ; la fin de visite arrête l'enregistrement et envoie la fin. Le néerlandais de ces textes est dans `visites-nl.js`.
+segments) ; la fin de visite arrête l'enregistrement et envoie la fin. Revue du 10/12/2026 : la visite quittée pendant l'enregistrement,
+chaque autre écran de la tablette porte une ligne (point de 8 px, « Enregistrement en cours · Magasin A · durée », « Revenir à la
+visite › ») ; le micro refusé, l'accord reste mais ni bande ni constat facultatif (« Micro indisponible : la visite continue sans
+enregistrement, le constat reste à écrire. ») — le constat n'est facultatif qu'avec un enregistrement commencé ; le micro coupé
+par le système (iPad), la session s'arrête sans fin de visite et la bande propose « Reprendre ». Le néerlandais de ces textes est dans `visites-nl.js`.

@@ -17,6 +17,9 @@
  *     422 : la tranche est écartée et dite dans la console — la renvoyer ne changerait rien.
  *   - Arrêter : la dernière tranche, puis POST /visites/{id}/audio/fin {segments: {s1: n, s2: m}} une fois les tranches
  *     parties (gardé et réessayé de même).
+ *   - Le système coupe le micro (piste `ended`, `stop` ou `error` du MediaRecorder que ni Arrêter ni Pause n'ont demandés) : la
+ *     dernière tranche est gardée, la session s'arrête sans fin de visite, l'écran propose « Reprendre » (un nouveau segment).
+ *   - La file se lit par ses clés (getAllKeys) : compter chaque seconde ne relit pas les sons ; l'envoi lit un son à la fois.
  *
  * Global : `Enregistreur` (classe) ; `Enregistreur.configurer({api, idb})`, `Enregistreur.envoyer()`,
  * `Enregistreur.etatDe(visite)`, `Enregistreur.de(visite)`, `Enregistreur.finir(visite)`, `Enregistreur.ecouter(fn)`.
@@ -50,11 +53,15 @@
   }
   function garderMeta(vid) { const I = idb(); vid = String(vid); return I && META[vid] ? I.put('cache', { quand: new Date().toISOString(), val: META[vid] }, cleMeta(vid)) : Promise.resolve(); }
   const rangSeg = s => { const m = RX_SEG.exec(s); return m ? Number(m[1]) : 1e9; };
-  async function tranches(vid) {
+  /**
+   * Les clés des tranches qui attendent (`<visite>|<segment>|<index>`), d'une visite ou de toutes, dans l'ordre d'envoi :
+   * lues sans les sons (getAllKeys), pour compter chaque seconde et pour parcourir la file une tranche à la fois.
+   */
+  async function cles(vid) {
     const I = idb(); if (!I) { return []; }
-    const t = await I.tous('audio');
-    return t.filter(x => vid == null || String(x.visite) === String(vid))
-      .sort((a, b) => String(a.visite).localeCompare(String(b.visite)) || rangSeg(a.segment) - rangSeg(b.segment) || a.index - b.index);
+    const k = await I.op('audio', 'readonly', st => vid == null ? st.getAllKeys() : st.getAllKeys(IDBKeyRange.bound(vid + '|', vid + '|\uffff')));
+    return (k || []).map(String).map(c => { const x = c.split('|'); return { cle: c, visite: x[0], segment: x[1], index: Number(x[2]) }; })
+      .sort((a, b) => a.visite.localeCompare(b.visite) || rangSeg(a.segment) - rangSeg(b.segment) || a.index - b.index);
   }
   function choisirMime() {
     const MR = window.MediaRecorder; if (!MR || typeof MR.isTypeSupported !== 'function') { return ''; }
@@ -94,9 +101,12 @@
   async function toutEnvoyer() {
     if (!API || !idb()) { return; }
     const bloquees = {};
-    for (const t of await tranches()) {
-      const vid = String(t.visite);
+    for (const k of await cles()) {
+      const vid = k.visite;
       if (bloquees[vid]) { continue; }
+      // Le son lu au moment de l'envoyer, un seul à la fois.
+      const t = await idb().get('audio', k.cle);
+      if (!t) { continue; }
       const res = await envoyerTranche(t);
       if (res === 'reseau') { return; }
       if (res === 'stop') { bloquees[vid] = true; continue; }
@@ -107,10 +117,10 @@
       prevenir(vid);
     }
     // Les fins : une visite arrêtée dont toutes les tranches sont parties.
-    const reste = await tranches();
+    const reste = await cles();
     for (const vid of Object.keys(META)) {
       const m = META[vid];
-      if (!m.finAEnvoyer || bloquees[vid] || reste.some(t => String(t.visite) === vid)) { continue; }
+      if (!m.finAEnvoyer || bloquees[vid] || reste.some(t => t.visite === vid)) { continue; }
       const res = await envoyerFin(vid, m);
       if (res === 'reseau') { return; }
       if (res === 'stop') { continue; }
@@ -154,6 +164,12 @@
       this.rec = new MediaRecorder(this.flux, this.mime ? { mimeType: this.mime } : undefined);
       this.mime = this.rec.mimeType || this.mime || 'audio/webm';
       this.rec.addEventListener('dataavailable', e => { this.ecr = this.ecr.then(() => this.tranche(e.data)); });
+      // Le système coupe le micro (appel, autre application, iPad mis en veille) : l'enregistreur s'arrête, sans fin de visite.
+      this._arret = false;
+      this.rec.addEventListener('stop', () => { if (!this._arret) { this.coupe(); } });
+      this.rec.addEventListener('error', () => { if (!this._arret) { this.coupe(); } });
+      const pistes = this.flux && this.flux.getTracks ? this.flux.getTracks() : [];
+      pistes.forEach(pt => { if (pt && pt.addEventListener) { pt.addEventListener('ended', () => { if (!this._arret) { this.coupe(); } }); } });
       this.rec.start(TRANCHE_MS);
       this.actif = true; this.enPause = false; this.t0 = Date.now();
       ACTIFS[this.visite] = this;
@@ -192,19 +208,40 @@
       this.t0 = Date.now(); this.enPause = false;
       this.changer();
     }
-    /** La dernière tranche, le micro fermé, puis la fin envoyée (dès que les tranches sont parties). */
-    async arreter() {
-      if (this.actif && this.rec) {
-        const r = this.rec;
-        await new Promise(ok => { r.addEventListener('stop', () => ok(), { once: true }); try { r.stop(); } catch (e) { ok(); } });
-        await this.ecr;
-      }
+    /** Fermer la session : la dernière tranche gardée, le micro fermé, plus d'instance active. */
+    async clore() {
+      const r = this.rec;
+      if (r && r.state !== 'inactive') { await new Promise(ok => { r.addEventListener('stop', () => ok(), { once: true }); try { r.stop(); } catch (e) { ok(); } }); }
+      await this.ecr;
       this.base = this.duree(); this.t0 = null; this.actif = false; this.enPause = false;
       clearInterval(this.tic); this.tic = null;
       if (this.fluxAMoi && this.flux && this.flux.getTracks) { this.flux.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* fermé */ } }); this.flux = null; }
       if (ACTIFS[this.visite] === this) { delete ACTIFS[this.visite]; }
       const m = await meta(this.visite);
-      m.duree = this.base; m.fin = true; m.finAEnvoyer = true;
+      m.duree = this.base;
+      return m;
+    }
+    /**
+     * Arrêté par le système (piste terminée, `stop` ou `error` que ni arreter() ni pause() n'ont demandés) : les tranches
+     * restent et partent, la fin n'est pas dite ; l'écran propose « Reprendre », qui ouvre un nouveau segment.
+     */
+    async coupe() {
+      if (this._arret || !this.actif) { return; }
+      this._arret = true;
+      await this.clore();
+      await garderMeta(this.visite);
+      this.changer();
+      envoyer();
+    }
+    /** La dernière tranche, le micro fermé, puis la fin envoyée (dès que les tranches sont parties). */
+    async arreter() {
+      this._arret = true;
+      if (this.actif && this.rec) {
+        const r = this.rec;
+        await new Promise(ok => { r.addEventListener('stop', () => ok(), { once: true }); try { r.stop(); } catch (e) { ok(); } });
+      }
+      const m = await this.clore();
+      m.fin = true; m.finAEnvoyer = true;
       await garderMeta(this.visite);
       this.changer();
       await envoyer();
@@ -226,11 +263,13 @@
     }
     static envoyer() { return envoyer(); }
     static de(vid) { return ACTIFS[String(vid)] || null; }
+    /** Les visites dont une session enregistre (ou est en pause) sur cette tablette. */
+    static actifs() { return Object.keys(ACTIFS); }
     static ecouter(fn) { ECOUTES.push(fn); return () => { const i = ECOUTES.indexOf(fn); if (i >= 0) { ECOUTES.splice(i, 1); } }; }
     /** L'état d'une visite : celui de la session en cours, sinon ce que la tablette a gardé. `segments` : 0 sans rien enregistré. */
     static async etatDe(vid) {
       vid = String(vid);
-      const m = await meta(vid); const n = (await tranches(vid)).length; const a = ACTIFS[vid];
+      const m = await meta(vid); const n = (await cles(vid)).length; const a = ACTIFS[vid];
       if (a) { a._attente = n; }
       return { duree: a ? a.duree() : m.duree, envoyees: m.envoyees, enAttente: n, actif: !!a, enPause: a ? a.enPause : false, fin: !!m.fin, segments: m.n };
     }

@@ -441,6 +441,9 @@
 .vi .tb-enr b{font:600 18px var(--font-ui);font-variant-numeric:tabular-nums}.vi .tb-enr small{font-size:12.5px;color:var(--color-text-muted)}.vi .tb-enr .att{color:#9A5B00}.vi .tb-enr .sp{flex:1}
 .vi.tab .tb-enr .tb-b{height:42px;flex:0 0 auto}
 .vi .tb-fac{font-size:13px;color:var(--color-text-muted);margin:0 0 12px}
+.vi .tb-enr-l{display:flex;align-items:center;gap:12px;width:calc(100% - 48px);max-width:1192px;margin:12px auto 0;padding:10px 16px;background:var(--color-surface);border:1px solid var(--color-border-secondary);border-radius:12px;font:400 14px var(--font-ui);color:var(--color-text);text-align:left;cursor:pointer}
+.vi .tb-enr-l .tb-enr-pt{width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:var(--color-text-muted)}.vi .tb-enr-l .tb-enr-pt.on{background:#B3261E}
+.vi .tb-enr-l b{font-weight:600;font-variant-numeric:tabular-nums}.vi .tb-enr-l .sp{flex:1}.vi .tb-enr-l .lk{color:var(--color-primary);font-size:13px}
 /* La loupe et la photo en grand passent au-dessus des barres de la tablette (haut 30, étapes 40) : sous elles, la croix,
    « Photo type », la note rapide et ‹ › étaient masquées. */
 .vi.tab .voir{z-index:50}.vi.tab .cq-l{z-index:51}
@@ -2341,8 +2344,9 @@
       // noté), ce qu'on a vu et la recommandation, les points à travailler.
       if (vbx) { etapes.push({ cle: 'pistes', tps: 'dev', ic: 'dev', court: 'Pistes', pistes: true, titre: 'Le CA sous le budget : pourquoi et trois pistes', etat: vbx === 'manque' ? 'à noter' : 'notées', ko: vbx === 'manque' ? '!' : 0, fait: vbx === 'fait', html: () => this.vbPistesHtml(v) }); }
       const revueFaite = !!(f.reco && (f.execution || f.clients || (f.causes || []).length));
-      // La visite enregistrée (lot 3, accord donné) : le constat devient facultatif — le brouillon viendra de l'enregistrement.
-      const facultatif = this.enregAccord(v);
+      // La visite enregistrée (lot 3 : accord donné ET un enregistrement commencé) : le constat devient facultatif — le brouillon
+      // viendra de l'enregistrement. Le micro n'a jamais pris : le constat reste à écrire.
+      const facultatif = this.enregEnregistre(v);
       etapes.push({ cle: 'constat', tps: 'dev', ic: 'constat', court: 'Constat', titre: 'Vu sur place et recommandation', etat: revueFaite ? 'rédigée' : facultatif ? 'facultatif' : f.reco || f.execution ? 'en cours' : 'à écrire', fait: revueFaite, revue: true, facultatif,
         html: () => (facultatif ? '<p class="tb-fac">Facultatif : le brouillon viendra de l’enregistrement. Ce que vous écrivez ici l’emporte sur la proposition.</p>' : '') + this.reviewFormHtml(v, b, f) });
       const npa = (f.pa || []).filter(a => a.titre && a.titre.trim()).length;
@@ -2408,10 +2412,10 @@
     }
     /**
      * Une étape est-elle bloquante ? Le réglage de l'étape, à défaut celui des modules (« mod:* »), à défaut le choix livré.
-     * Une visite enregistrée (`v` avec l'accord, lot 3) : le constat ne bloque jamais, quel que soit le réglage.
+     * Une visite enregistrée (`v` avec l'accord et un enregistrement commencé, lot 3) : le constat ne bloque jamais, quel que soit le réglage.
      */
     etapeBloquante(cle, R, v) {
-      if (cle === 'constat' && v && this.enregAccord(v)) { return false; }
+      if (cle === 'constat' && v && this.enregEnregistre(v)) { return false; }
       const B = R || (this.D.seuils || {}).etapesBloquantes; const r = B && !Array.isArray(B) ? B : {};
       if (cle in r) { return !!r[cle]; }
       if (String(cle).startsWith('mod:')) { return 'mod:*' in r ? !!r['mod:*'] : BLOQUE_DEFAUT['mod:*']; }
@@ -2470,7 +2474,7 @@
         + `<div style="min-width:0"><div class="t">${esc(o.titre)}</div>${o.sous ? `<div class="d">${o.sous}</div>` : ''}</div><span style="flex:1"></span>${o.droite || ''}`
         + this.lngTabTog()
         + `<button class="tb-ch ${this.enLigne ? '' : 'off'}" data-a="sync"><i></i>${this.enLigne ? 'en ligne' : 'hors ligne'}${n ? ' · ' + n + ' à envoyer' : ''}</button>`
-        + `<button class="tb-av" data-a="go" data-v="reglages" title="Réglages">${esc(ini)}</button></div>`;
+        + `<button class="tb-av" data-a="go" data-v="reglages" title="Réglages">${esc(ini)}</button></div>` + this.enregLigne();
     }
     /** La visite qui compte pour une boutique : celle en cours, sinon la prochaine planifiée. */
     tabVisites(shop, vs) {
@@ -2573,6 +2577,18 @@
     enregPossible(v) { return !!(v && v.rapportAuto && this.o.tablette && window.Enregistreur); }
     /** La visite est enregistrée : rapport automatique et accord donné (relu du serveur, ou en attente dans la file). */
     enregAccord(v) { return !!(v && v.rapportAuto && v.enreg && v.enreg.accordLe); }
+    /**
+     * La visite est vraiment enregistrée : l'accord, et un segment ouvert sur cette tablette (compteur de visites-enreg.js) ou des
+     * tranches reçues par le serveur. Le compteur se lit en IndexedDB : lu une fois, l'écran se redessine (enregMaj).
+     */
+    enregEnregistre(v) {
+      if (!this.enregAccord(v)) { return false; }
+      if (v.enreg.tranches > 0) { return true; }
+      const E = window.Enregistreur; if (!E) { return false; }
+      const id = String(v.id); if (E.de(id)) { return true; }
+      const x = this.EN[id]; if (!x) { this.enregMaj(id); return false; }
+      return x.segments >= 1;
+    }
     /** « Enregistrer la visite ? » (maquette apres-tablette-accord.png) : à la place de « Visite pas encore démarrée ». */
     accordHtml(v) {
       const id = String(v.id); const E = v.enreg || {}; const donne = !!E.accordLe;
@@ -2609,7 +2625,7 @@
     async enregDemarrer(vis) {
       const id = String(vis.id); const E = window.Enregistreur;
       if (!E || E.de(id)) { return; }
-      try { await new E({ visite: id }).demarrer(); } catch (e) { this.dire('Le micro ne répond pas : la visite continue sans enregistrement.'); }
+      try { await new E({ visite: id }).demarrer(); } catch (e) { this.dire('Micro indisponible : la visite continue sans enregistrement, le constat reste à écrire.'); }
       this.enregMaj(id);
     }
     enregTxt(e) {
@@ -2619,7 +2635,7 @@
     /** La bande de l'enregistrement (maquette apres-tablette-enregistrement.png) : visite en cours avec l'accord seulement. */
     enregBande(v) {
       const E = window.Enregistreur;
-      if (!E || !v || v.statut !== 'en_cours' || !this.enregAccord(v)) { return ''; }
+      if (!E || !v || v.statut !== 'en_cours' || !this.enregEnregistre(v)) { return ''; }
       const id = String(v.id); const x = this.EN[id]; if (!x) { this.enregMaj(id); }
       const e = x || { duree: 0, envoyees: 0, enAttente: 0, actif: false, enPause: false, fin: false };
       const rec = e.actif && !e.enPause;
@@ -2627,16 +2643,38 @@
         + (rec ? `<button class="tb-b" data-a="enreg-pause" data-v="${esc(id)}">❚❚ Pause</button>` : `<button class="tb-b" data-a="enreg-reprendre" data-v="${esc(id)}">▶ Reprendre</button>`)
         + (e.actif || !e.fin ? `<button class="tb-b" data-a="enreg-stop" data-v="${esc(id)}">■ Arrêter</button>` : '') + '</div>';
     }
-    /** L'enregistreur a changé (chaque seconde, une tranche gardée ou envoyée) : la bande à jour, redessinée si son état change. */
+    /**
+     * L'enregistreur a changé (chaque seconde, une tranche gardée ou envoyée) : la bande et la ligne des autres écrans à jour en
+     * place, l'écran redessiné si l'état change (en cours, en pause, arrêté, un segment ouvert ou non).
+     */
     async enregMaj(vid) {
       const E = window.Enregistreur; if (!E) { return; }
-      const e = await E.etatDe(vid); const avant = this.EN[vid]; this.EN[vid] = e;
-      const el = [...this.host.querySelectorAll('.tb-enr')].find(x => x.dataset.enr === String(vid)); if (!el) { return; }
-      const forme = s => s ? [s.actif, s.enPause, s.fin].join() : '';
+      vid = String(vid);
+      if (this._enL && this._enL[vid]) { return; }
+      (this._enL = this._enL || {})[vid] = true;
+      let e; try { e = await E.etatDe(vid); } finally { delete this._enL[vid]; }
+      const avant = this.EN[vid]; this.EN[vid] = e;
+      const forme = s => s ? [s.actif, s.enPause, s.fin, s.segments >= 1].join() : '';
       if (forme(avant) !== forme(e)) { this.rendre(); return; }
-      el.querySelector('[data-enr-d]').textContent = E.hms(e.duree);
-      el.querySelector('[data-enr-t]').innerHTML = this.enregTxt(e);
-      if (this.lngTab() === 'nl' && window.VI_NL) { window.VI_NL.traduire(el); }
+      const nl = this.lngTab() === 'nl' && window.VI_NL;
+      [...this.host.querySelectorAll('.tb-enr, .tb-enr-l')].filter(x => x.dataset.enr === vid).forEach(el => {
+        const d = el.querySelector('[data-enr-d]'); if (d) { d.textContent = E.hms(e.duree); }
+        const t = el.querySelector('[data-enr-t]'); if (t) { t.innerHTML = this.enregTxt(e); }
+        if (nl) { window.VI_NL.traduire(el); }
+      });
+    }
+    /**
+     * Sur tous les autres écrans de la tablette, tant qu'une session enregistre (ou est en pause) : une ligne, le point de 8 px,
+     * la durée, et un toucher qui ramène à la visite. Pas sur l'écran de la visite enregistrée, qui a sa bande.
+     */
+    enregLigne() {
+      const E = window.Enregistreur; if (!E || !this.o.tablette) { return ''; }
+      return E.actifs().filter(id => !(this.v === 'controle' && String(this.p) === id)).map(id => {
+        const r = E.de(id); if (!r) { return ''; }
+        const rec = r.actif && !r.enPause; const vis = this.visite(id); const b = vis ? this.boutique(vis.shop) : null;
+        return `<button class="tb-enr-l" data-a="go" data-v="controle/${esc(id)}" data-enr="${esc(id)}"><span class="tb-enr-pt ${rec ? 'on' : ''}"></span>`
+          + `<span>${rec ? 'Enregistrement en cours' : 'Enregistrement en pause'}${b ? ' · ' + esc(b.court) : ''} · <b data-enr-d>${E.hms(r.duree())}</b></span><span class="sp"></span><span class="lk">Revenir à la visite ›</span></button>`;
+      }).join('');
     }
     v_historique() {
       const shop = this.p || this.shop; const b = this.boutique(shop); if (!b) { return this.hd('Boutique introuvable', '', 'portfolio'); }

@@ -42,8 +42,18 @@ const app = () => ({ role: 'consultant', id: 'c1', shop: null, maintenant: JOUR 
 const GARDE = 'window.ACCES = { role: "siege", nom: "Siège", magasins: [] }; window.ACCES_PRET = Promise.resolve(window.ACCES);';
 // Le micro simulé : getUserMedia rend un flux vide ; MediaRecorder garde son état et n'émet une tranche que sur emettre().
 const MICRO = `(() => {
-  const flux = { getTracks: () => [{ stop() {} }], getAudioTracks: () => [{ stop() {} }] };
-  try { Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => flux } }); } catch (e) { navigator.mediaDevices.getUserMedia = async () => flux; }
+  // Chaque getUserMedia : un flux et sa piste (que le script peut « terminer », comme iOS qui coupe le micro) ; __micKO : refusé.
+  window.__pistes = []; window.__micKO = false;
+  const gum = async () => {
+    if (window.__micKO) { throw new DOMException('Permission refusée', 'NotAllowedError'); }
+    const piste = new EventTarget(); piste.kind = 'audio'; piste.stop = () => {}; window.__pistes.push(piste);
+    return { getTracks: () => [piste], getAudioTracks: () => [piste] };
+  };
+  try { Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: gum } }); } catch (e) { navigator.mediaDevices.getUserMedia = gum; }
+  // Combien de fois le store « audio » est relu en entier (sons compris) : l'écran ne doit jamais le faire.
+  window.__getAllAudio = 0;
+  const getAll = IDBObjectStore.prototype.getAll;
+  IDBObjectStore.prototype.getAll = function () { if (this.name === 'audio') { window.__getAllAudio++; } return getAll.apply(this, arguments); };
   window.__recs = [];
   class FauxRec extends EventTarget {
     constructor(f, o) { super(); this.stream = f; this.mimeType = (o && o.mimeType) || 'audio/webm'; this.state = 'inactive'; window.__recs.push(this); }
@@ -207,6 +217,21 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   verifier('… « 2 tranches envoyées », plus rien en attente', await attendre(() => { const x = document.querySelector('.tb-ctl').innerText; return /2 tranches envoyées/.test(x) && !/en attente de réseau/.test(x); }));
   await clique('Suivant').catch(() => null);
   verifier('« Suivant » passe l’étape constat vide (vers « Points à travailler »)', await attendre(() => /Points à travailler/.test((document.querySelector('.tb-h h1') || {}).textContent || '')));
+  verifier('l’écran n’a jamais relu les sons pour compter (aucun getAll sur le store audio)', (await p.evaluate(() => window.__getAllAudio)) === 0, String(await p.evaluate(() => window.__getAllAudio)));
+  verifier('les tranches sont parties dans l’ordre', JSON.stringify(audios()) === JSON.stringify(['?segment=s1&index=0', '?segment=s1&index=1']), JSON.stringify(audios()));
+  // Quitter la visite pendant l'enregistrement : une ligne le dit sur l'autre écran, et y ramène.
+  await p.locator('button', { hasText: '‹ Contrôles' }).first().click().catch(() => null);
+  const ligne = await attendre(() => { const x = [...document.querySelectorAll('button')].find(e => /Enregistrement en cours/.test(e.innerText)); return x && !document.querySelector('.tb-ctl'); });
+  const lg = await p.evaluate(() => { const x = [...document.querySelectorAll('button')].find(e => /Enregistrement en cours/.test(e.innerText)); if (!x) { return null; }
+    const pt = [...x.querySelectorAll('span')].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.width < 20 && !e.textContent.trim(); }); const r = pt ? pt.getBoundingClientRect() : null;
+    return { txt: x.innerText, w: r && r.width, h: r && r.height, rouge: pt && getComputedStyle(pt).backgroundColor === 'rgb(179, 38, 30)' }; });
+  verifier('visite quittée en enregistrant : « Enregistrement en cours · durée » sur l’autre écran, point rouge de 8 px', ligne && lg && /\d:\d\d:\d\d/.test(lg.txt) && lg.w === 8 && lg.h === 8 && lg.rouge, JSON.stringify(lg));
+  r1 = await rec();
+  verifier('… l’enregistrement continue', r1 && r1.state === 'recording');
+  await p.evaluate(() => [...document.querySelectorAll('button')].find(e => /Enregistrement en cours/.test(e.innerText)).click()).catch(() => null);
+  verifier('… un toucher ramène à la visite (sa bande, sans la ligne)', await attendre(() => !!document.querySelector('.tb-ctl') && /tranches envoyées/.test(document.querySelector('.tb-ctl').innerText) && ![...document.querySelectorAll('button')].some(e => /Enregistrement en cours/.test(e.innerText))));
+  // Sans la ligne, le script revient à la visite par son adresse, pour vérifier la suite.
+  if (!(await p.$('.tb-ctl'))) { await p.evaluate(() => { location.hash = '#controle/501'; }); await p.waitForSelector('.tb-ctl', { timeout: 10000 }).catch(() => null); }
 
   /* ——— 3. Pause, reprise ; la tablette rechargée ouvre un nouveau segment ; les refus ; Arrêter envoie la fin. */
   console.log('3. Pause, rechargement, refus, fin');
@@ -233,9 +258,20 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   await appel(a => a.q === '?segment=s2&index=2');
   await p.waitForTimeout(400);
   verifier('413 (trop lourde) : la tranche est écartée, dite dans la console, pas renvoyée en boucle', JSON.stringify(await enAttente()) === '[]' && consoles.some(x => /413/.test(x)) && audios().filter(q => q === '?segment=s2&index=2').length === 1, JSON.stringify(consoles));
+  // Le système coupe le micro (iOS) : la piste se termine sans que personne ait touché Arrêter.
+  await p.evaluate(() => window.__pistes[window.__pistes.length - 1].dispatchEvent(new Event('ended')));
+  const coupeOk = await attendre(() => [...document.querySelectorAll('.tb-ctl button')].some(e => /Reprendre/.test(e.textContent)));
+  const etatCoupe = await p.evaluate(() => { const b = document.querySelector('.tb-ctl').firstElementChild; const pt = b && [...b.querySelectorAll('span')].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.width < 20 && !e.textContent.trim(); });
+    return { rouge: !!pt && getComputedStyle(pt).backgroundColor === 'rgb(179, 38, 30)', rec: window.__recs[window.__recs.length - 1].state }; });
+  verifier('micro coupé par le système : point plus rouge, « Reprendre » proposé, la dernière tranche gardée et envoyée (s2&index=3)', coupeOk && !etatCoupe.rouge && etatCoupe.rec === 'inactive' && !!(await appel(a => a.q === '?segment=s2&index=3')), JSON.stringify(etatCoupe));
+  verifier('… sans fin de visite envoyée', !appels.some(a => /\/audio\/fin$/.test(a.chemin)));
+  await clique('Reprendre').catch(() => null);
+  await attendre(() => window.__recs.length === 2 && window.__recs[1].state === 'recording');
+  await emettre().catch(() => null);
+  verifier('… « Reprendre » ouvre le segment suivant : segment=s3&index=0', !!(await appel(a => a.q === '?segment=s3&index=0')));
   await clique('Arrêter').catch(() => null);
   const fin = await appel(a => a.m === 'POST' && a.chemin === '/visites/501/audio/fin');
-  verifier('Arrêter : la dernière tranche part, puis POST /visites/501/audio/fin {segments: {s1: 2, s2: 4}}', fin && JSON.stringify(fin.corps && fin.corps.segments) === '{"s1":2,"s2":4}' && !!appels.find(a => a.q === '?segment=s2&index=3') && appels.indexOf(fin) > appels.findIndex(a => a.q === '?segment=s2&index=3'), JSON.stringify(fin && fin.corps));
+  verifier('Arrêter : la dernière tranche part, puis POST /visites/501/audio/fin {segments: {s1: 2, s2: 4, s3: 2}}', fin && JSON.stringify(fin.corps && fin.corps.segments) === '{"s1":2,"s2":4,"s3":2}' && !!appels.find(a => a.q === '?segment=s3&index=1') && appels.indexOf(fin) > appels.findIndex(a => a.q === '?segment=s3&index=1'), JSON.stringify(fin && fin.corps));
   verifier('… la bande dit « Enregistrement arrêté »', await attendre(() => /Enregistrement arrêté/.test(document.querySelector('.tb-ctl').innerText)));
 
   /* ——— 4. Un type sans rapport automatique : rien ne change (Review Focus 5). */
@@ -268,6 +304,24 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   await auConstat();
   s = await p.evaluate(() => { const x = document.querySelector('.tb-suiv'); return { reste: /Reste :/.test(x.innerText), bloque: !!x.querySelector('.bloque') }; });
   verifier('… constat bloquant', s.reste && s.bloque, JSON.stringify(s));
+
+  /* ——— 6. L'accord donné, mais le micro refusé : l'accord reste, rien n'est enregistré, le constat reste à écrire. */
+  console.log('6. Micro indisponible (visite 504)');
+  const avant6 = appels.length;
+  await ouvrir(visite(504));
+  await p.evaluate(() => { window.__micKO = true; });
+  await p.getByText('J’accepte l’enregistrement de la visite').click().catch(() => null);
+  await p.fill('input[aria-label="Nom de qui accepte"]', 'Franchisé A').catch(() => null);
+  await clique('Démarrer et enregistrer').catch(() => null);
+  const msg = await attendre(() => /Micro indisponible : la visite continue sans enregistrement, le constat reste à écrire\./.test(document.body.innerText));
+  verifier('micro refusé : « Micro indisponible : … le constat reste à écrire. »', msg);
+  await appel(a => a.m === 'PUT' && a.chemin === '/visites/504');
+  await p.waitForTimeout(500);
+  t = await texte();
+  verifier('… l’accord est gardé (POST accord), pas de bande, aucune tranche', appels.slice(avant6).some(a => a.chemin === '/visites/504/accord') && !/tranches? envoyées?/.test(t) && !appels.slice(avant6).some(a => /audio/.test(a.chemin)));
+  await auConstat();
+  s = await p.evaluate(() => { const x = document.querySelector('.tb-suiv'); return { reste: /Reste :/.test(x.innerText), bloque: !!x.querySelector('.bloque'), fac: /Facultatif/.test(document.querySelector('.tb-ctl').innerText) }; });
+  verifier('… constat bloquant, pas « Facultatif »', s.reste && s.bloque && !s.fac, JSON.stringify(s));
 
   await b.close();
   const ko = resultats.filter(x => !x[1]).length;
