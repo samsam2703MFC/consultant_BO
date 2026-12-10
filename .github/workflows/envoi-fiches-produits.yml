@@ -6,7 +6,8 @@ name: Envoi — fiches produits à TF Buddy (information_1 FR, information_2 NL)
 # (/var/lib/consulant_bo/prive/fiches-produits/).
 #
 # Déclenchement : À LA MAIN seulement (Actions › ce workflow › Run workflow). Il n'écrit que si l'on tape ECRIRE dans
-# « confirmer » ; toute autre valeur fait un essai à blanc. Un texte déjà rempli autrement n'est jamais écrasé.
+# « confirmer » ; toute autre valeur fait un essai à blanc. Un texte déjà rempli autrement n'est écrasé que si l'on
+# tape REMPLACER dans « remplacer » (10/12/2026 : recettes complètes des préparations livrées toutes faites).
 # Relancer ne réécrit rien de ce qui est déjà en place.
 
 on:
@@ -26,6 +27,10 @@ on:
           - fiches-fromages
           - fiches-plats
           - fiches-salades
+      remplacer:
+        description: "Taper REMPLACER pour écraser un texte déjà rempli et différent ; sinon il est sauté"
+        required: false
+        default: "non"
 
 concurrency:
   group: envoi-fiches-produits
@@ -61,10 +66,12 @@ jobs:
           SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
           CONFIRMER: ${{ github.event.inputs.confirmer }}
           PLAN: ${{ github.event.inputs.plan }}
+          REMPLACER: ${{ github.event.inputs.remplacer }}
         run: |
           if [ "${CONFIRMER}" = "ECRIRE" ]; then MODE="--appliquer"; NOM="envoi"; else MODE=""; NOM="essai"; fi
           case "${PLAN}" in fiches-noel|fiches-fromages|fiches-plats|fiches-salades) ;; *) echo "plan inconnu : ${PLAN}"; exit 2 ;; esac
           NOM="${NOM}_${PLAN}"
+          if [ "${REMPLACER}" = "REMPLACER" ]; then MODE="${MODE} --remplacer"; NOM="${NOM}_remplacer"; fi
           echo "mode : ${NOM}"
           sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
             "mkdir -p /var/lib/consulant_bo/prive/fiches-produits && chmod 700 /var/lib/consulant_bo/prive/fiches-produits && \
