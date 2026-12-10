@@ -1,19 +1,19 @@
 {
- "version": "2026-12-10",
+ "version": "2026-12-10b",
  "objet": "Plats préparés (catégorie « Plat Prepare - Chaud », 32 produits) : information_1 (FR) et information_2 (NL), avec les intitulés des ingrédients",
  "decision": "Sam, 10/12/2026 : les plats préparés, avec les ingrédients ; information_1 = FR, information_2 = NL (04/12/2026) : une phrase de description, une phrase d'ingrédients, intitulés seulement, tirés des recettes TF Buddy ; fini en boutique",
  "produits": [
   {
    "id": 2110001,
    "nom": "Boulettes sauce Liégoise & purée",
-   "information_1": "Boulettes à la sauce liégeoise et purée, finies en boutique. Ingrédients : boulettes, sauce liégeoise, purée, persil plat.",
-   "information_2": "Balletjes in Luikse saus met puree, afgewerkt in de winkel. Ingrediënten: balletjes, Luikse saus, puree, platte peterselie."
+   "information_1": "Boulettes à la sauce liégeoise et purée, finies en boutique. Ingrédients : boulettes (viande de porc, œufs, chapelure, oignons, sel, poivre), sauce liégeoise, purée (pommes de terre, lait, beurre, sel, poivre), persil plat.",
+   "information_2": "Balletjes in Luikse saus met puree, afgewerkt in de winkel. Ingrediënten: balletjes (varkensvlees, eieren, paneermeel, uien, zout, peper), Luikse saus, puree (aardappelen, melk, boter, zout, peper), platte peterselie."
   },
   {
    "id": 2110002,
    "nom": "Boulettes sauce tomate & purée",
-   "information_1": "Boulettes à la sauce tomate maison et purée, finies en boutique. Ingrédients : boulettes, sauce tomate maison, purée, persil plat.",
-   "information_2": "Balletjes in huisgemaakte tomatensaus met puree, afgewerkt in de winkel. Ingrediënten: balletjes, huisgemaakte tomatensaus, puree, platte peterselie."
+   "information_1": "Boulettes à la sauce tomate maison et purée, finies en boutique. Ingrédients : boulettes (viande de porc, œufs, chapelure, oignons, sel, poivre), sauce tomate maison (tomates pelées, tomates fraîches, huile d'olive, thym, sel, poivre), purée (pommes de terre, lait, beurre, sel, poivre), persil plat.",
+   "information_2": "Balletjes in huisgemaakte tomatensaus met puree, afgewerkt in de winkel. Ingrediënten: balletjes (varkensvlees, eieren, paneermeel, uien, zout, peper), huisgemaakte tomatensaus (gepelde tomaten, verse tomaten, olijfolie, tijm, zout, peper), puree (aardappelen, melk, boter, zout, peper), platte peterselie."
   },
   {
    "id": 2110005,
@@ -24,26 +24,26 @@
   {
    "id": 2110006,
    "nom": "Cannelloni - ricotta & épinards",
-   "information_1": "Trois cannelloni à la ricotta et aux épinards, nappés de béchamel et parsemés de parmesan en boutique. Ingrédients : cannelloni ricotta-épinards, sauce arrabbiata, crème fraîche, béchamel, parmesan.",
-   "information_2": "Drie cannelloni met ricotta en spinazie, in de winkel overgoten met bechamel en bestrooid met parmezaan. Ingrediënten: cannelloni ricotta-spinazie, arrabbiatasaus, verse room, bechamel, parmezaan."
+   "information_1": "Trois cannelloni à la ricotta et aux épinards, nappés de béchamel et parsemés de parmesan en boutique. Ingrédients : cannelloni (semoule de blé dur, œufs, ricotta, épinards, oignons, lait, beurre, farine de blé, sel, poivre), sauce arrabbiata, crème fraîche, béchamel, parmesan.",
+   "information_2": "Drie cannelloni met ricotta en spinazie, in de winkel overgoten met bechamel en bestrooid met parmezaan. Ingrediënten: cannelloni (harde-tarwegriesmeel, eieren, ricotta, spinazie, uien, melk, boter, tarwebloem, zout, peper), arrabbiatasaus, verse room, bechamel, parmezaan."
   },
   {
    "id": 6700116,
    "nom": "Chili con carne",
-   "information_1": "Chili con carne et riz basmati, avec poivrons et maïs, fini en boutique. Ingrédients : sauce chili au haché porc et bœuf, riz basmati, poivrons rouges et jaunes, maïs.",
-   "information_2": "Chili con carne met basmatirijst, paprika en maïs, afgewerkt in de winkel. Ingrediënten: chilisaus met varkens- en rundergehakt, basmatirijst, rode en gele paprika, maïs."
+   "information_1": "Chili con carne et riz basmati, avec poivrons et maïs, fini en boutique. Ingrédients : sauce chili (haché de porc et de bœuf, oignons rouges, paprika, piment rouge), riz basmati, poivrons rouges et jaunes, maïs.",
+   "information_2": "Chili con carne met basmatirijst, paprika en maïs, afgewerkt in de winkel. Ingrediënten: chilisaus (varkens- en rundergehakt, rode uien, paprikapoeder, rode chilipeper), basmatirijst, rode en gele paprika, maïs."
   },
   {
    "id": 2110007,
    "nom": "Choux farçis & sauce champignons",
-   "information_1": "Choux farcis et sauce aux champignons maison, finis en boutique. Ingrédients : choux farcis, sauce aux champignons maison.",
-   "information_2": "Gevulde kool met huisgemaakte champignonsaus, afgewerkt in de winkel. Ingrediënten: gevulde kool, huisgemaakte champignonsaus."
+   "information_1": "Choux farcis et sauce aux champignons maison, finis en boutique. Ingrédients : choux farcis (chou de Milan, bœuf haché, riz, lard, oignons), sauce aux champignons maison.",
+   "information_2": "Gevulde kool met huisgemaakte champignonsaus, afgewerkt in de winkel. Ingrediënten: gevulde kool (savooiekool, rundergehakt, rijst, spek, uien), huisgemaakte champignonsaus."
   },
   {
    "id": 2110014,
    "nom": "Lasagne Jambon & Bolognaise",
-   "information_1": "Lasagne au jambon et à la bolognaise, nappée de béchamel et parsemée de parmesan en boutique. Ingrédients : lasagne jambon-bolognaise, sauce arrabbiata, crème fraîche, béchamel, parmesan.",
-   "information_2": "Lasagne met ham en bolognese, in de winkel overgoten met bechamel en bestrooid met parmezaan. Ingrediënten: lasagne ham-bolognese, arrabbiatasaus, verse room, bechamel, parmezaan."
+   "information_1": "Lasagne au jambon et à la bolognaise, nappée de béchamel et parsemée de parmesan en boutique. Ingrédients : lasagne (semoule de blé dur, œufs, viande de porc, jambon, tomates en conserve, carottes, oignons, lait, beurre, farine de blé, huile d'olive, paprika doux, thym, sel, poivre), sauce arrabbiata, crème fraîche, béchamel, parmesan.",
+   "information_2": "Lasagne met ham en bolognese, in de winkel overgoten met bechamel en bestrooid met parmezaan. Ingrediënten: lasagne (harde-tarwegriesmeel, eieren, varkensvlees, ham, tomaten uit blik, wortelen, uien, melk, boter, tarwebloem, olijfolie, zoete paprikapoeder, tijm, zout, peper), arrabbiatasaus, verse room, bechamel, parmezaan."
   },
   {
    "id": 2110020,
@@ -90,14 +90,14 @@
   {
    "id": 6700073,
    "nom": "Salsiccia & Chicons",
-   "information_1": "Tubetti de Gragnano sur une sauce au taleggio, nappés de sauce à la salsiccia et garnis de chicons, finis en boutique. Ingrédients : tubetti rigati de Gragnano IGP, sauce taleggio, sauce salsiccia, chicons, parmesan.",
-   "information_2": "Tubetti uit Gragnano op taleggiosaus, met salsicciasaus en witloof, afgewerkt in de winkel. Ingrediënten: tubetti rigati uit Gragnano IGP, taleggiosaus, salsicciasaus, witloof, parmezaan."
+   "information_1": "Tubetti de Gragnano sur une sauce au taleggio, nappés de sauce à la salsiccia et garnis de chicons, finis en boutique. Ingrédients : tubetti rigati de Gragnano IGP, sauce taleggio (crème fraîche, taleggio), sauce salsiccia (chair à saucisse, chicons, carottes, piment rouge, bouillon de poule maison), chicons, parmesan.",
+   "information_2": "Tubetti uit Gragnano op taleggiosaus, met salsicciasaus en witloof, afgewerkt in de winkel. Ingrediënten: tubetti rigati uit Gragnano IGP, taleggiosaus (verse room, taleggio), salsicciasaus (worstenvlees, witloof, wortelen, rode chilipeper, huisgemaakte kippenbouillon), witloof, parmezaan."
   },
   {
    "id": 2110015,
    "nom": "Vol-au-Vent & Riz",
-   "information_1": "Vol-au-vent et riz basmati, réchauffés et dressés en boutique. Ingrédients : vol-au-vent, riz basmati.",
-   "information_2": "Vol-au-vent met basmatirijst, in de winkel opgewarmd en geserveerd. Ingrediënten: vol-au-vent, basmatirijst."
+   "information_1": "Vol-au-vent et riz basmati, réchauffés et dressés en boutique. Ingrédients : vol-au-vent (poulet, champignons de Paris, crème, assaisonnement aux légumes, huile, sel, poivre), riz basmati.",
+   "information_2": "Vol-au-vent met basmatirijst, in de winkel opgewarmd en geserveerd. Ingrediënten: vol-au-vent (kip, champignons, room, groentekruiden, olie, zout, peper), basmatirijst."
   }
  ],
  "non_envoyes": [
@@ -181,5 +181,6 @@
    "nom": "Plat du jour : 12,90 €",
    "raison": "Un prix du plat du jour, pas un plat : rien à décrire."
   }
- ]
+ ],
+ "recettes_completes": "Sam, 10/12/2026 : les préparations livrées toutes faites (« poches », boulettes…) sont remplacées par leur recette complète entre parenthèses, tirée de l'ERP de la cuisine centrale (SLFood) ou des sous-recettes TF Buddy. Sans recette connue (fournisseur Berdiff, sauce liégeoise, béchamel, sauce champignon, marinades, pesto, houmous, falafels, thon mayo…), l'intitulé reste seul."
 }
