@@ -51,6 +51,26 @@ function agvTexte(?string $reponse): string
     return mb_substr($t, 0, 400);
 }
 
+/**
+ * L'humeur du jour (1 à 5) de l'agent qui a répondu, pour le ton de sa voix (10/12/2026, Sam : « Humeur ») : celle que Troop
+ * dit pour le magasin, sinon pour le réseau (op equipe, lecture de la mesure gardée, sans Claude). La clé gardée avec la
+ * question est l'identifiant de l'agent coupé à 20 caractères (agtCleGardee). Troop muet, agent absent : 3, la voix neutre.
+ */
+function agvHumeur(int $sid, string $coach, callable $appel): int
+{
+    if ($coach === '') { return 3; }
+    $b = agtBoutique($sid);
+    try { [$code, $j] = $appel(['op' => 'equipe', 'client' => AGT_CLIENT, 'boutique' => ['id' => $b['id'], 'nom' => $b['nom'], 'autres' => $b['autres']]]); }
+    catch (Throwable $e) { return 3; }
+    if ((int) $code !== 200 || !is_array($j['agents'] ?? null)) { return 3; }
+    foreach ($j['agents'] as $a) {
+        if (!is_array($a) || agtCleGardee((string) ($a['id'] ?? '')) !== $coach) { continue; }
+        $h = is_numeric($a['humeur'] ?? null) ? (int) $a['humeur'] : 0;
+        return $h >= 1 && $h <= 5 ? $h : 3;
+    }
+    return 3;
+}
+
 /** POST /assistant/magasin/voix {shop, question} → {audio, alignement, budget}. `$appel` (tests) : à la place d'agtTroopAppel. */
 function wr_assistant_voix(?callable $appel = null): array
 {
@@ -63,7 +83,8 @@ function wr_assistant_voix(?callable $appel = null): array
     $texte = $q !== null ? agvTexte($q['reponse'] ?? null) : '';
     if ($texte === '') { http_response_code(404); return ['error' => 'Rien à dire pour cette question.']; }
     $bq = agtBoutique($sid);
-    try { [$code, $j] = $appel(['op' => 'voix_agent', 'client' => AGT_CLIENT, 'boutique' => ['id' => $bq['id'], 'nom' => $bq['nom']], 'texte' => $texte, 'humeur' => 3], 30); }
+    $humeur = agvHumeur($sid, (string) ($q['coach'] ?? ''), $appel);
+    try { [$code, $j] = $appel(['op' => 'voix_agent', 'client' => AGT_CLIENT, 'boutique' => ['id' => $bq['id'], 'nom' => $bq['nom']], 'texte' => $texte, 'humeur' => $humeur], 30); }
     catch (Throwable $e) { [$code, $j] = [0, null]; }
     return agvRelais($sid, (int) $code, $j, $appel, static fn (array $j): array => [
         'audio' => (string) ($j['audio'] ?? ''), 'alignement' => $j['alignement'] ?? null, 'budget' => agtBudgetDe($j['budget'] ?? null),
