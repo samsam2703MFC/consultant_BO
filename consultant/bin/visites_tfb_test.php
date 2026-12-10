@@ -54,11 +54,15 @@ function vtCandidates(array $inventaire): array
     return $o;
 }
 
-/** L'identifiant d'une ressource créée, quelle que soit l'enveloppe de la réponse. */
+/**
+ * L'identifiant d'une ressource créée, quelle que soit l'enveloppe de la réponse. Le contrat de TF Buddy (POST /tasks,
+ * …/checklists, …/structure/…) répond 201 {status, message, inserted_id} : `inserted_id` d'abord.
+ */
 function vtId(mixed $corps): int
 {
     if (!is_array($corps)) { return 0; }
-    foreach ([$corps['data']['id'] ?? null, $corps['id'] ?? null, $corps['data']['data']['id'] ?? null] as $v) {
+    foreach ([$corps['inserted_id'] ?? null, $corps['data']['inserted_id'] ?? null, $corps['data']['id'] ?? null, $corps['id'] ?? null,
+              $corps['data']['data']['id'] ?? null] as $v) {
         if (is_numeric($v) && (int) $v > 0) { return (int) $v; }
     }
     return 0;

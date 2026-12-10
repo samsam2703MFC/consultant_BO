@@ -63,8 +63,10 @@ final class PanelApi
      * une section se lit dans /operational-framework/structure/categories, avec son section_id.
      */
     public static array $etat = [];
-    /** Vrai : POST …/tasks/reorder répond 204 sans rien changer. */
+    /** Vrai : POST …/tasks/reorder répond sans rien changer. */
     public static bool $ordreIgnore = false;
+    /** Vrai : une création répond l'ancienne enveloppe {data: {id}} au lieu de celle du contrat (bancs pas encore passés au contrat). */
+    public static bool $formeAncienne = false;
 
     public static function utiliser(array $cfg): void { self::$utilise = $cfg; }
     public static function configured(): bool { return true; }
@@ -82,8 +84,9 @@ final class PanelApi
             if (preg_match('#^' . $motif . '$#', $m . ' ' . $p)) { return ['code' => $code, 'data' => ['message' => 'refusé'], 'erreur' => 'HTTP ' . $code]; }
         }
         if ($m === 'GET') {
-            $d = self::$reponses[$p] ?? ['data' => []];
-            if (isset(self::$etat[$p])) { $d = ['data' => array_merge(self::liste($d), array_values(self::$etat[$p]))]; }
+            // Le contrat : les listes du panel sont des tableaux nus.
+            $d = self::$reponses[$p] ?? [];
+            if (isset(self::$etat[$p])) { $d = array_merge(self::liste($d), array_values(self::$etat[$p])); }
             return ['code' => 200, 'data' => $d, 'erreur' => null];
         }
         if ($m === 'POST' && $p === self::$muet) { return ['code' => 201, 'data' => null, 'erreur' => null]; }
@@ -96,14 +99,15 @@ final class PanelApi
                 foreach ($par as [$k, $e]) { $neuf[$k] = $e; }
                 self::$etat[$x[1]] = $neuf;
             }
-            return ['code' => 204, 'data' => null, 'erreur' => null];
+            return ['code' => 200, 'data' => ['status' => 'success', 'message' => 'Tasks reordered'], 'erreur' => null];
         }
         if ($m === 'POST') {
             $id = self::$prochainId++;
             $col = $p; $el = ['id' => $id] + ($b ?? []);
             if (preg_match('#^/operational-framework/structure/sections/(\d+)/categories$#', $p, $x)) { $col = '/operational-framework/structure/categories'; $el['section_id'] = (int) $x[1]; }
             self::$etat[$col][$id] = $el;
-            return ['code' => 201, 'data' => ['data' => ['id' => $id]], 'erreur' => null];
+            // Le contrat : 201 {status, message, inserted_id}.
+            return ['code' => 201, 'data' => self::$formeAncienne ? ['data' => ['id' => $id]] : ['status' => 'success', 'message' => 'Created', 'inserted_id' => $id], 'erreur' => null];
         }
         if (preg_match('#^(.+)/(\d+)$#', $p, $x) && isset(self::$etat[$x[1]])) {
             if ($m === 'PATCH' && isset(self::$etat[$x[1]][(int) $x[2]])) { self::$etat[$x[1]][(int) $x[2]] = array_merge(self::$etat[$x[1]][(int) $x[2]], $b ?? []); }
@@ -111,9 +115,11 @@ final class PanelApi
                 foreach (self::$etat[$x[1]] as $k => $e) { if ($k === (int) $x[2] || (int) ($e['task_id'] ?? 0) === (int) $x[2]) { unset(self::$etat[$x[1]][$k]); } }
             }
         }
+        // Le contrat : DELETE répond 200 {status, message}, PATCH 204 sans corps.
+        if ($m === 'DELETE') { return ['code' => 200, 'data' => ['status' => 'success', 'message' => 'Deleted'], 'erreur' => null]; }
         return ['code' => 204, 'data' => null, 'erreur' => null];
     }
-    public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null; self::$etat = []; self::$ordreIgnore = false; }
+    public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null; self::$etat = []; self::$ordreIgnore = false; self::$formeAncienne = false; }
 }
 function setting(string $k, mixed $d = null): mixed
 {
@@ -148,14 +154,14 @@ function verifie(string $nom, bool $cond, string $detail = ''): void
 $cfg = ['base' => 'https://test.tfbuddy.invalide/api/v1', 'phone' => 'p', 'password' => 'm'];
 $base = static function (): void {
     PanelApi::remettre();
-    PanelApi::$reponses['/consultant/shops'] = ['data' => [['id' => 7], ['id' => 9]]];
-    PanelApi::$reponses['/shops/7/employees'] = ['data' => [['id' => 31], ['id' => 32]]];
+    PanelApi::$reponses['/consultant/shops'] = [['id' => 7], ['id' => 9]];
+    PanelApi::$reponses['/shops/7/employees'] = [['id' => 31], ['id' => 32]];
 };
 
 echo "essai, rapport\n";
 $base();
 // 100 section, 101 catégorie, 102 sous-catégorie, 103 tâche, 104 checklist ; la tâche est dans la checklist du consultant.
-PanelApi::$reponses['/consultant/shops/7/checklists'] = ['data' => [['id' => 104, 'name' => 'Visite · Essai', 'tasks' => [['id' => 103]]]]];
+PanelApi::$reponses['/consultant/shops/7/checklists'] = [['id' => 104, 'name' => 'Visite · Essai', 'tasks' => [['id' => 103]]]];
 $r = vtEssaiTest($cfg, null);
 verifie('le compte de test est celui qu\'on a donné', (PanelApi::$utilise['base'] ?? '') === $cfg['base']);
 verifie('invisible pour les employés', $r['visibleEmployes'] === false, json_encode($r['etapes']));
@@ -179,12 +185,14 @@ verifie('supprime tout, dans l\'ordre inverse', array_column($dels, 1) === [
     '/operational-framework/structure/subcategories/102', '/operational-framework/structure/categories/101',
     '/operational-framework/structure/sections/100'], json_encode(array_column($dels, 1)));
 $fin = array_slice($r['etapes'], -6);
-verifie('les étapes finissent par les DELETE', count(array_filter($fin, static fn (array $e): bool => $e[1] === 'DELETE')) === 6 && $fin[5][3] === 204, json_encode($fin));
+verifie('les étapes finissent par les DELETE', count(array_filter($fin, static fn (array $e): bool => $e[1] === 'DELETE')) === 6 && $fin[5][3] === 200, json_encode($fin));
 verifie('une étape : [quoi, méthode, chemin, code]', count($r['etapes'][0]) === 4 && is_int($r['etapes'][0][3]));
+verifie('l’identifiant rendu par le contrat (201 {status, message, inserted_id}) est lu', vtId(['status' => 'success', 'message' => 'Created', 'inserted_id' => 42]) === 42
+    && vtId(['data' => ['inserted_id' => 43]]) === 43 && vtId(['status' => 'success', 'message' => 'Created']) === 0);
 
 echo "visible pour les employés\n";
 $base();
-PanelApi::$reponses['/employees/32/tasks'] = ['data' => [['id' => 103, 'name' => 'Essai visite · sans fréquence']]];
+PanelApi::$reponses['/employees/32/tasks'] = [['id' => 103, 'name' => 'Essai visite · sans fréquence', 'priority' => 3, 'is_done' => false]];
 $r = vtEssaiTest($cfg, 7);
 verifie('visibleEmployes vrai', $r['visibleEmployes'] === true && $r['ok'] === true);
 verifie('visibleConsultant faux quand les listes du consultant ne l\'ont pas', $r['visibleConsultant'] === false);
@@ -192,7 +200,7 @@ verifie('nettoyé quand même', $r['nettoye'] === true);
 
 echo "le magasin demandé\n";
 $base();
-PanelApi::$reponses['/shops/9/employees'] = ['data' => [['id' => 51]]];
+PanelApi::$reponses['/shops/9/employees'] = [['id' => 51]];
 $r = vtEssaiTest($cfg, 9);
 verifie('--shop= est suivi', in_array(['GET', '/employees/51/tasks', null], PanelApi::$lus, true) && !in_array(['GET', '/shops/7/employees', null], PanelApi::$lus, true));
 $base();
@@ -214,7 +222,7 @@ $r = vtEssaiTest($cfg, null);
 verifie('une suppression refusée : le code est noté, nettoye faux', $r['nettoye'] === false && $r['ok'] === true
     && in_array(405, array_column($r['etapes'], 3), true), json_encode(array_slice($r['etapes'], -2)));
 $base();
-PanelApi::$reponses['/shops/7/employees'] = ['data' => []];
+PanelApi::$reponses['/shops/7/employees'] = [];
 $r = vtEssaiTest($cfg, null);
 verifie('sans employé : pas de conclusion, tout supprimé', $r['ok'] === false && $r['nettoye'] === true);
 
@@ -352,6 +360,7 @@ echo "Le formulaire d'un type écrit dans TF Buddy (Task 3)\n";
 function formRemettre(): void
 {
     PanelApi::remettre(); oublierCache();
+    PanelApi::$formeAncienne = true;
     Db::exec('DELETE FROM con_controle');
     Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', ['visitesTypes']);
     // La tâche que le magasin fait déjà (« du magasin ») : dans GET /tasks, jamais dans con_controle.
