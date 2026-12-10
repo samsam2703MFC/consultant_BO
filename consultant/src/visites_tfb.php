@@ -267,8 +267,8 @@ function vtModulesGardes(): array
 
 /**
  * Garde le nom d'un module créé à l'écran (« Propreté » pour `proprete`), seulement APRÈS que TF Buddy l'a pris : le nom de
- * la sous-catégorie trouvée ou créée par vtStructure (celui que TF Buddy a), ou le nom tapé quand l'écriture a réussi sans
- * créer de sous-catégorie. Une demande refusée ne garde rien : une relance avec le nom corrigé crée la sous-catégorie sous ce
+ * la sous-catégorie trouvée ou créée par vtStructure, ou relue (celui que TF Buddy a), jamais un nom tapé que TF Buddy n'a pas
+ * (le PUT d'un contrôle n'en garde aucun, revue de la Task 5, fix 3). Une demande refusée ne garde rien : une relance avec le nom corrigé crée la sous-catégorie sous ce
  * nom (revue de la Task 5, 10/12/2026). Un module livré garde son nom ; un module déjà nommé aussi (sa sous-catégorie porte
  * ce nom chez TF Buddy). Un seul nom par code : une sous-catégorie par module.
  */
@@ -739,12 +739,13 @@ function vtEcrireFormulaire(string $code, array $controles): array
     }
     vtTypeEcrire($code, ['tfbChecklistId' => $cl, 'formulaire' => $formulaire]);
     // Un module nouveau sans tâche à créer (des tâches existantes rangées dessous), une fois le formulaire écrit : le nom de sa
-    // sous-catégorie chez TF Buddy si elle existe déjà (lue, rien créé), sinon son nom tapé.
+    // sous-catégorie chez TF Buddy si elle existe déjà (lue, rien créé). Sans elle, ou sur une lecture refusée, rien n'est
+    // gardé : `visitesTfbModules` ne reçoit qu'un nom que TF Buddy a.
     $reste = array_diff_key($voulus, $trouves);
     if ($reste !== []) {
         $lus = []; $opsLus = []; $eLus = null;
         vtStructure(array_keys($reste), false, $opsLus, $eLus, $voulus, $lus);
-        foreach ($reste as $m => $nomTape) { vtModuleNomGarder((string) $m, $lus[$m] ?? $nomTape); }
+        if ($eLus === null) { foreach ($reste as $m => $_) { if (isset($lus[$m])) { vtModuleNomGarder((string) $m, $lus[$m]); } } }
     }
     return $fin(true, 200, null, $cl, $relu);
 }
@@ -924,7 +925,8 @@ function vtRefus(int $statut, string $erreur, ?array $ops = null): array
 }
 
 /**
- * PUT /visites/controles/{tache} {photo, reponse, choix, min, max, unite, score, poids, module?, moduleNom?, nom?, nomNl?} (siège).
+ * PUT /visites/controles/{tache} {photo, reponse, choix, min, max, unite, score, poids, module?, nom?, nomNl?} (siège ; un
+ * `moduleNom` envoyé est ignoré : seul un nom que TF Buddy a se garde).
  * Un champ absent garde sa valeur. Tâche du magasin (pas `visite_seule`) : ses réglages du cockpit seuls ; un nom, un
  * néerlandais ou une photo obligatoire qui changent ce que TF Buddy a → 422 VT_MAGASIN_REFUS, une photo sous `obligatoire` quand
  * la tâche demande la photo → 422 VT_PHOTO_REFUS ; sans ligne, elle en reçoit une (ref t<id>, module demandé, sinon celui d'un
@@ -1001,8 +1003,7 @@ function wr_visites_controle_put(int $id): array
             $maintenant, 'Siège', $id]);
     }
     vtRelireSiEcrit($ops);
-    // Le nom tapé d'un module nouveau, une fois le réglage écrit (aucune sous-catégorie n'est créée ici).
-    if (array_key_exists('module', $b) && isset($b['moduleNom'])) { vtModuleNomGarder($module, (string) $b['moduleNom']); }
+    // `moduleNom` n'est pas gardé ici : la tâche est seulement rangée, TF Buddy n'a pas de sous-catégorie à ce nom.
     journalAdd('Admin', 'Visites', null, 'Contrôle « ' . ($nomChange ? $nom : $nomActuel) . ' » (tâche TF Buddy n° ' . $id . ') réglé');
     return ['ok' => true, 'controle' => vtControleRelu($id), 'operations' => $ops];
 }

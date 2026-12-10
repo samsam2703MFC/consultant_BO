@@ -929,6 +929,24 @@ $r4 = vtEcrireFormulaire('hygiene', [$nouvelle('PROPRETÉ', 'Joints de carrelage
 verifie('module avec accents : une tâche créée sous une sous-catégorie trouvée garde le nom de celle-ci', $r4['ok'] === true && vtModuleNom('proprete') === 'Propreté'
     && !array_filter(array_slice(PanelApi::$ecrits, $n), static fn (array $e): bool => str_ends_with($e[1], '/subcategories')),
     json_encode([$r4['erreur'], $gardes()], JSON_UNESCAPED_UNICODE));
+// visitesTfbModules ne reçoit qu'un nom que TF Buddy a (revue de la Task 5, fix 3) : ni le PUT d'un contrôle (il range une
+// tâche existante, sans structure), ni un module nouveau dont toutes les tâches existent et qui n'a pas de sous-catégorie.
+formRemettre();
+Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]);
+$GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'etat', 'module' => 'proprete', 'moduleNom' => 'Proprete'];
+$x = @wr_visites_controle_put(4813);
+verifie('module avec accents : le PUT d’un contrôle range la tâche sans garder de nom', ($x['ok'] ?? false) === true && (ligneBrute(4813)['module'] ?? '') === 'proprete'
+    && $gardes() === null && PanelApi::$ecrits === [], json_encode([$x, $gardes()], JSON_UNESCAPED_UNICODE));
+formRemettre();
+$r5 = vtEcrireFormulaire('hygiene', [['tache' => 4813, 'module' => 'proprete', 'moduleNom' => 'Proprete', 'nouvelle' => null]]);
+verifie('module avec accents : un module sans tâche à créer ni sous-catégorie ne garde aucun nom', $r5['ok'] === true && $gardes() === null
+    && !array_filter(PanelApi::$ecrits, static fn (array $e): bool => str_ends_with($e[1], '/subcategories')),
+    json_encode([$r5['erreur'], $gardes()], JSON_UNESCAPED_UNICODE));
+// Sa première création, plus tard, prend le nom corrigé.
+$r6 = vtEcrireFormulaire('hygiene', [['tache' => 4813, 'module' => 'proprete', 'nouvelle' => null], $nouvelle('Propreté', 'Vitres sans traces')]);
+verifie('module avec accents : puis la première création prend le nom corrigé', $r6['ok'] === true && vtModuleNom('proprete') === 'Propreté',
+    json_encode([$r6['erreur'], $gardes()], JSON_UNESCAPED_UNICODE));
+Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]);
 Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]);
 
 echo "\n$ok ok, $ko KO\n";
