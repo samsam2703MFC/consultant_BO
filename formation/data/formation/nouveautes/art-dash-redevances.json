@@ -1,0 +1,309 @@
+{
+  "aConfirmer": [
+    "Photos : la page ne se lit qu’avec le compte TF Buddy du magasin (téléphone, PIN, code SMS). Halle (10/12/2026) n’est pas connecté : les captures montrent l’onglet Redevances de la Trésorerie avec l’invitation « Connecter le compte TF Buddy du magasin », et la micro-icône « Redevances » de la barre du haut (grise, « Pas lu »). Pas de capture de la liste des factures, d’une fiche ni du paiement (jamais d’identifiants). À reprendre quand un magasin est connecté.",
+    "Les noms des statuts d’une facture et des états du paiement (filtres « Statut » et « Tous les paiements ») sont ceux que rend TF Buddy : ils ne sont pas cités. Le taux de redevances n’est pas cité : il se lit dans « Le règlement » de chaque facture, tel que TF Buddy le donne.",
+    "Le virement : la ligne « ou par virement au … , communication … » n’apparaît que si TF Buddy donne le compte bancaire du vendeur ; la communication est le numéro de la facture (code en ligne).",
+    "Au téléphone : panel/CLAUDE.md dit d’abord « pas au téléphone » (03/12), puis la variante A du 04/12/2026 met Redevances dans « Plus » (trois colonnes, PDF, « Payer par carte »). L’article suit le code en ligne (variante A).",
+    "Voisins : 0.0.63 « Le dashboard : l’onglet Frais » (l’autre onglet prêté à la Trésorerie), 0.0.34 « Le dashboard : le haut de l’écran » (les trois micro-icônes du 05/12, à y ajouter), 0.0.31 « Gestion de trésorerie », 0.0.21 « Modèle de franchise & cadre contractuel ». Un renvoi entre eux ?",
+    "Classement : sous-catégorie D7.3 (Obligations financières franchise) ; formations FO-32 (Modèle franchise & cadre contractuel) et FO-41 (Gestion financière avancée) ; compétences C-PILOTAGE.Finance et C-PILOTAGE.Franchise. Durée (« 10 min ») estimée.",
+    "NL : traduction de travail, à relire."
+  ],
+  "id": "art-dash-redevances",
+  "code": "0.0.81",
+  "type": "Article",
+  "dossier": "05",
+  "version": "1.0",
+  "statut": "a_valider",
+  "langue_origine": "FR",
+  "poste": "vente",
+  "moment": null,
+  "acces": "responsable",
+  "duree": "10 min de lecture, avec Trésorerie › Redevances ouvert sur son magasin",
+  "titre": {
+    "fr": "Le dashboard : Trésorerie › Redevances (état du compte, factures, payer par carte)",
+    "nl": "Het dashboard: Trésorerie › Redevances (stand van de rekening, facturen, betalen met kaart)"
+  },
+  "objectif": {
+    "fr": "Savoir à tout moment si les redevances du magasin sont payées, lire une facture de redevances et son calcul, et la payer à temps, par carte ou par virement.",
+    "nl": "Op elk moment weten of de royalty’s van de winkel betaald zijn, een royaltyfactuur en haar berekening lezen, en ze op tijd betalen, met kaart of via overschrijving."
+  },
+  "pour": {
+    "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire après « Comprendre le dashboard magasin » (0.0.15) et l’onglet Frais (0.0.63), avec la Trésorerie ouverte.",
+    "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen na « Comprendre le dashboard magasin » (0.0.15) en de tab Frais (0.0.63), met de Trésorerie open."
+  },
+  "classement": {
+    "souscat": "D7.3",
+    "phases": [
+      "operationnel"
+    ],
+    "postes": [
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P12"
+    ],
+    "competences": [
+      "C-PILOTAGE.Finance",
+      "C-PILOTAGE.Franchise"
+    ],
+    "formations": [
+      "FO-32",
+      "FO-41"
+    ],
+    "checklists": []
+  },
+  "sections": [
+    {
+      "titre": {
+        "fr": "Avant de commencer",
+        "nl": "Voor je begint"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Où se trouve la page",
+            "nl": "Waar de pagina staat"
+          },
+          "texte": {
+            "fr": "Au dashboard : « Les chiffres » › « Trésorerie », onglet « Redevances », après « Frais » et avant « Mode d’emploi ».\nSous le titre : « Les factures de redevances du franchiseur, leur règlement et leur paiement ».\nC’est la page « Factures de royalties » du panel TF Buddy, reprise dans le dashboard.\nTrois autres chemins : la micro-icône « Redevances » de la barre du haut, « Aller à une page… » (mots « redevances » ou « royalties »), et « Plus » au téléphone.",
+            "nl": "In het dashboard: « Les chiffres » › « Trésorerie », tab « Redevances », na « Frais » en vóór « Mode d’emploi ».\nOnder de titel: « Les factures de redevances du franchiseur, leur règlement et leur paiement ».\nDit is de pagina « Factures de royalties » van het TF Buddy-panel, overgenomen in het dashboard.\nDrie andere wegen: het micro-icoon « Redevances » in de bovenbalk, « Aller à une page… » (woorden « redevances » of « royalties »), en « Plus » op de telefoon."
+          },
+          "critique": false,
+          "photo": "art-dash-redevances-connecter.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Le compte TF Buddy du magasin",
+            "nl": "Het TF Buddy-account van de winkel"
+          },
+          "texte": {
+            "fr": "Tout se lit dans TF Buddy, avec le compte du magasin : rien n’est gardé au dashboard.\nSans ce compte, la page dit : « TF Buddy n’ouvre les redevances qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS). »\nLe geste : « Connecter le compte TF Buddy du magasin ».\n« Relire » relit TF Buddy.\nPendant la lecture : « Lecture des redevances dans TF Buddy… ».",
+            "nl": "Alles wordt in TF Buddy gelezen, met het account van de winkel: het dashboard bewaart niets.\nZonder dat account zegt de pagina: « TF Buddy n’ouvre les redevances qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS). »\nDe handeling: « Connecter le compte TF Buddy du magasin ».\n« Relire » leest TF Buddy opnieuw.\nTijdens het lezen: « Lecture des redevances dans TF Buddy… »."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "L’état du compte",
+        "nl": "De stand van de rekening"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "La ligne en tête de la page",
+            "nl": "De regel bovenaan de pagina"
+          },
+          "texte": {
+            "fr": "Une ligne dit l’état ; la couleur du texte suffit, sans badge.\nVert : « Toutes les redevances sont payées. »\nOr : « Prochaine échéance : » le montant, la date et le délai (« dans 5 jours », « demain »), puis « Voir la facture ».\nBordeaux : le montant « en retard depuis le … », le nombre de factures, puis « Sans paiement, TF Buddy peut restreindre le panel. » ou « TF Buddy restreint le panel jusqu’au paiement. ».\nDessous, en gris : les redevances de l’année (TTC, nombre de factures) et le délai de paiement en jours.",
+            "nl": "Eén regel geeft de stand; de kleur van de tekst volstaat, zonder badge.\nGroen: « Toutes les redevances sont payées. »\nGoud: « Prochaine échéance : » het bedrag, de datum en de termijn (« dans 5 jours », « demain »), dan « Voir la facture ».\nBordeaux: het bedrag « en retard depuis le … », het aantal facturen, dan « Sans paiement, TF Buddy peut restreindre le panel. » of « TF Buddy restreint le panel jusqu’au paiement. ».\nDaaronder, in grijs: de royalty’s van het jaar (incl. btw, aantal facturen) en de betaaltermijn in dagen."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "La micro-icône de la barre du haut",
+            "nl": "Het micro-icoon in de bovenbalk"
+          },
+          "texte": {
+            "fr": "Devant « Rechercher », trois micro-icônes toujours visibles : « Système de caisse », « Redevances », « Paiements en ligne ».\nLa couleur de l’icône dit l’état : vert à jour, or bientôt, bordeaux à traiter, gris pas lu.\nAu survol : le titre, le détail, et « Un clic ouvre Trésorerie › Redevances ».\nSans le compte du magasin : grise, « Pas lu : connectez le compte TF Buddy du magasin » ; un clic connecte le compte.\nSeul ce qui est à traiter (bordeaux) reste aussi écrit en texte devant les icônes.",
+            "nl": "Vóór « Rechercher » drie micro-iconen die altijd zichtbaar zijn: « Système de caisse », « Redevances », « Paiements en ligne ».\nDe kleur van het icoon geeft de stand: groen in orde, goud binnenkort, bordeaux te behandelen, grijs niet gelezen.\nBij aanwijzen: de titel, het detail, en « Un clic ouvre Trésorerie › Redevances ».\nZonder het account van de winkel: grijs, « Pas lu : connectez le compte TF Buddy du magasin »; een klik koppelt het account.\nAlleen wat te behandelen is (bordeaux) staat ook als tekst vóór de iconen."
+          },
+          "critique": false,
+          "photo": "art-dash-redevances-icones.jpg",
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Les factures",
+        "nl": "De facturen"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "La liste",
+            "nl": "De lijst"
+          },
+          "texte": {
+            "fr": "Deux filtres : « Statut » (« Toutes » et chaque statut, avec leur nombre) et « Tous les paiements ».\nUne ligne par facture : « Période » (et son numéro), « Émise », « Échéance » (avec « dans N jours » ou « depuis N jours » pour une facture à payer), « Montant TTC » (le HTVA dessous), « Statut », « Paiement ».\nAu bout de la ligne : « PDF », et « Payer » pour une facture à payer.\nLe bouton plein est sur la plus ancienne facture à payer.\nUne période ouvre la fiche de la facture.",
+            "nl": "Twee filters: « Statut » (« Toutes » en elke status, met hun aantal) en « Tous les paiements ».\nEén regel per factuur: « Période » (en haar nummer), « Émise », « Échéance » (met « dans N jours » of « depuis N jours » voor een te betalen factuur), « Montant TTC » (excl. btw eronder), « Statut », « Paiement ».\nAan het einde van de regel: « PDF », en « Payer » voor een te betalen factuur.\nDe volle knop staat op de oudste te betalen factuur.\nEen periode opent de fiche van de factuur."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "La fiche d’une facture",
+            "nl": "De fiche van een factuur"
+          },
+          "texte": {
+            "fr": "En tête : « Redevances de » la période ; « Facture », « Émise le », « Échéance », « Statut », « Paiement », « Net », « TVA », « Total TTC ».\n« Ouvrir le PDF » : le PDF de TF Buddy, tel quel (la pièce du franchiseur).\n« Le règlement » : la période, le « Chiffre d’affaires net », le « Taux de redevances » et le « Montant des redevances ».\n« Le détail » : chaque service, en net, TVA et brut, puis le total.\nÀ droite : « Le paiement », l’historique « Les paiements », le « Vendeur » et le « Destinataire ».\n« ← Les factures » revient à la liste.",
+            "nl": "Bovenaan: « Redevances de » de periode; « Facture », « Émise le », « Échéance », « Statut », « Paiement », « Net », « TVA », « Total TTC ».\n« Ouvrir le PDF »: de pdf van TF Buddy, zoals hij is (het stuk van de franchisegever).\n« Le règlement »: de periode, de « Chiffre d’affaires net », de « Taux de redevances » en het « Montant des redevances ».\n« Le détail »: elke dienst, netto, btw en bruto, dan het totaal.\nRechts: « Le paiement », de historiek « Les paiements », de « Vendeur » en de « Destinataire ».\n« ← Les factures » keert terug naar de lijst."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Payer",
+        "nl": "Betalen"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Payer par carte",
+            "nl": "Betalen met kaart"
+          },
+          "texte": {
+            "fr": "Dans la fiche, « Le paiement » dit : « À payer avant le … (dans N jours). », ou « En retard depuis le … » et « L’absence de paiement peut limiter les fonctions du panel. ».\nLe geste : « Payer par carte · » le montant (« Payer à nouveau » après un paiement échoué ou expiré).\nStripe s’ouvre dans un nouvel onglet ; le paiement se fait chez Stripe.\nAu retour sur le dashboard : « Vérifier le paiement ». La facture est relue.\nAutre voie, quand TF Buddy donne le compte du vendeur : le virement, avec le numéro de la facture en communication.",
+            "nl": "In de fiche zegt « Le paiement »: « À payer avant le … (dans N jours). », of « En retard depuis le … » en « L’absence de paiement peut limiter les fonctions du panel. ».\nDe handeling: « Payer par carte · » het bedrag (« Payer à nouveau » na een mislukte of verlopen betaling).\nStripe opent in een nieuw tabblad; de betaling gebeurt bij Stripe.\nTerug in het dashboard: « Vérifier le paiement ». De factuur wordt opnieuw gelezen.\nAndere weg, wanneer TF Buddy de rekening van de verkoper geeft: de overschrijving, met het nummer van de factuur als mededeling."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Ce que la fiche dit ensuite",
+            "nl": "Wat de fiche daarna zegt"
+          },
+          "texte": {
+            "fr": "« Un paiement est en cours de traitement chez Stripe. » : attendre, puis « Vérifier le paiement ».\n« Facture payée. Merci ! » : c’est réglé ; l’état du compte en tête de page suit.\n« Facture annulée par le franchiseur : rien à payer. »\n« Les paiements » garde chaque essai : son état, son montant, sa date, et la raison d’un échec.",
+            "nl": "« Un paiement est en cours de traitement chez Stripe. »: wachten, dan « Vérifier le paiement ».\n« Facture payée. Merci ! »: het is geregeld; de stand van de rekening bovenaan volgt.\n« Facture annulée par le franchiseur : rien à payer. »\n« Les paiements » bewaart elke poging: de stand, het bedrag, de datum, en de reden van een mislukking."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Au téléphone",
+            "nl": "Op de telefoon"
+          },
+          "texte": {
+            "fr": "Au téléphone, « Plus » ouvre « Redevances » : la même ligne d’état, puis trois colonnes, « Période », « TTC », « Statut ».\nLe bouton « Payer … par carte » paie la plus ancienne facture à payer.\nUne période ouvre sa fiche, le PDF et le paiement.\nRevenu de Stripe, la page se relit seule.\nC’est le seul paiement qui se fait au téléphone ; le reste du dashboard s’y lit.",
+            "nl": "Op de telefoon opent « Plus » de « Redevances »: dezelfde regel met de stand, dan drie kolommen, « Période », « TTC », « Statut ».\nDe knop « Payer … par carte » betaalt de oudste te betalen factuur.\nEen periode opent haar fiche, de pdf en de betaling.\nTerug van Stripe leest de pagina zichzelf opnieuw.\nDit is de enige betaling die op de telefoon gebeurt; de rest van het dashboard wordt er gelezen."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    }
+  ],
+  "points_critiques": [
+    {
+      "fr": "Une facture de redevances se paie avant son échéance : en retard, TF Buddy peut restreindre le panel du magasin jusqu’au paiement.",
+      "nl": "Een royaltyfactuur wordt vóór haar vervaldag betaald: te laat kan TF Buddy het panel van de winkel beperken tot de betaling."
+    },
+    {
+      "fr": "Après un paiement par carte chez Stripe : revenir au dashboard et cliquer « Vérifier le paiement », puis lire « Facture payée. Merci ! ».",
+      "nl": "Na een kaartbetaling bij Stripe: terugkeren naar het dashboard en op « Vérifier le paiement » klikken, dan « Facture payée. Merci ! » lezen."
+    },
+    {
+      "fr": "Le montant se lit dans « Le règlement » : chiffre d’affaires net de la période et taux de redevances, calculés par TF Buddy. Le PDF est la pièce du franchiseur, telle quelle.",
+      "nl": "Het bedrag wordt gelezen in « Le règlement »: netto-omzet van de periode en royaltytarief, berekend door TF Buddy. De pdf is het stuk van de franchisegever, zoals het is."
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "fr": "Que se passe-t-il quand une facture de redevances reste impayée après son échéance ?",
+        "nl": "Wat gebeurt er als een royaltyfactuur na haar vervaldag onbetaald blijft?"
+      },
+      "choix": {
+        "fr": [
+          "Rien : elle est reportée au mois suivant",
+          "Le consultant la paie à la place du magasin",
+          "TF Buddy peut restreindre le panel jusqu’au paiement"
+        ],
+        "nl": [
+          "Niets: ze wordt naar de volgende maand verschoven",
+          "De consultant betaalt ze in de plaats van de winkel",
+          "TF Buddy kan het panel beperken tot de betaling"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Après avoir payé par carte chez Stripe, quel est le geste au dashboard ?",
+        "nl": "Wat is de handeling in het dashboard na een kaartbetaling bij Stripe?"
+      },
+      "choix": {
+        "fr": [
+          "« Vérifier le paiement » dans la fiche de la facture",
+          "Envoyer le PDF par e-mail au franchiseur",
+          "Ne rien faire : le dashboard le sait aussitôt"
+        ],
+        "nl": [
+          "« Vérifier le paiement » in de fiche van de factuur",
+          "De pdf per e-mail naar de franchisegever sturen",
+          "Niets doen: het dashboard weet het meteen"
+        ]
+      },
+      "bonne": 0
+    },
+    {
+      "question": {
+        "fr": "Où se lit le calcul d’une facture de redevances ?",
+        "nl": "Waar wordt de berekening van een royaltyfactuur gelezen?"
+      },
+      "choix": {
+        "fr": [
+          "Dans la colonne « Paiement » de la liste",
+          "Dans « Le règlement » de la fiche : chiffre d’affaires net, taux, montant",
+          "Dans l’onglet Frais de la Trésorerie"
+        ],
+        "nl": [
+          "In de kolom « Paiement » van de lijst",
+          "In « Le règlement » van de fiche: netto-omzet, tarief, bedrag",
+          "In de tab Frais van de Trésorerie"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "La micro-icône « Redevances » de la barre du haut est bordeaux. Que dit-elle ?",
+        "nl": "Het micro-icoon « Redevances » in de bovenbalk is bordeaux. Wat betekent dat?"
+      },
+      "choix": {
+        "fr": [
+          "Une échéance approche",
+          "Le compte TF Buddy n’est pas connecté",
+          "Il y a quelque chose à traiter : des redevances en retard"
+        ],
+        "nl": [
+          "Er nadert een vervaldag",
+          "Het TF Buddy-account is niet gekoppeld",
+          "Er is iets te behandelen: achterstallige royalty’s"
+        ]
+      },
+      "bonne": 2
+    }
+  ]
+}

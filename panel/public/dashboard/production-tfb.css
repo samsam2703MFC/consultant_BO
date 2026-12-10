@@ -12,7 +12,7 @@
 .ptf-t tr.pdt-cat td { background: var(--table-head); font-weight: 400; font-size: 12.5px; letter-spacing: .01em; }
 .ptf-t tr.ptf-tot td { font-weight: 400; border-top: 1px solid var(--line); }
 .ptf-q { width: 56px; text-align: right; padding: 4px 8px; height: 30px; font-variant-numeric: tabular-nums; }
-.ptf-q.ptf-vide { border-color: var(--warn, #b7791f); }
+.ptf-q.ptf-vide { border-color: var(--prize); }
 .ptf-raison { min-width: 200px; height: 30px; padding: 4px 8px; }
 .ptf-rap td:last-child { min-width: 210px; max-width: 260px; }
 .ptf-rap td:last-child .cai-case { display: block; margin: 0 0 4px; }

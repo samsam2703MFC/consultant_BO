@@ -5,12 +5,12 @@
    .linklike), graisses 400, pas d'ombre sur l'aperçu. */
 .bdcp-grid{display:grid;grid-template-columns:minmax(0,1fr) 412px;gap:20px;align-items:start}
 @media (max-width:1100px){.bdcp-grid{grid-template-columns:1fr}}
-.bdcp-card{background:var(--color-surface,#fff);border:1px solid var(--color-border-tertiary);border-radius:12px;padding:16px 18px}
+.bdcp-card{background:var(--color-surface);border:1px solid var(--color-border-tertiary);border-radius:12px;padding:16px 18px}
 .bdcp-card + .bdcp-card{margin-top:12px}
 .bdcp-h{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 .bdcp-h .k{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--color-text-muted);font-weight:400}
 .bdcp-h .sp,.bdcp-foot .sp,.bdcp-pied .sp{flex:1}
-.bdcp-in{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--color-border-secondary);border-radius:7px;background:var(--color-surface,#fff);color:var(--color-text)}
+.bdcp-in{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--color-border-secondary);border-radius:7px;background:var(--color-surface);color:var(--color-text)}
 .bdcp-in.w{width:100%;box-sizing:border-box}
 .bdcp-in:focus-visible{outline:2px solid var(--color-primary);outline-offset:1px}
 .bdcp-rech{width:180px}
@@ -18,7 +18,7 @@
 .bdcp-titre .bdcp-in{flex:1}
 /* La liste du webshop (30 catégories et plus) défile dans sa carte, ses titres de colonnes restent en haut. */
 .bdcp-defile{max-height:470px;overflow:auto;border-bottom:1px solid var(--color-border-tertiary)}
-.bdcp-defile thead th{position:sticky;top:0;z-index:1;background:var(--color-surface,#fff)}
+.bdcp-defile thead th{position:sticky;top:0;z-index:1;background:var(--color-surface)}
 table.bdcp-t{width:100%;border-collapse:collapse;font-size:12.5px}
 .bdcp-t th{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2);font-weight:400;text-align:left;padding:6px 8px;border-bottom:1px solid var(--color-border-tertiary)}
 .bdcp-t th.n,.bdcp-t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -28,7 +28,7 @@ table.bdcp-t{width:100%;border-collapse:collapse;font-size:12.5px}
 .bdcp-prod .promo{color:var(--color-primary)}
 .bdcp-cat{border:0;background:none;padding:0;cursor:pointer;font:400 10.5px var(--font-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--color-text-muted)}
 .bdcp-cat span{font-weight:400;letter-spacing:0;text-transform:none;margin-left:6px;color:var(--muted-2)}
-.bdcp .cb{display:inline-block;width:15px;height:15px;padding:0;border-radius:3px;border:1.5px solid var(--faint,#c9bfb2);background:#fff;vertical-align:-2px;cursor:pointer}
+.bdcp .cb{display:inline-block;width:15px;height:15px;padding:0;border-radius:3px;border:1.5px solid var(--faint);background:#fff;vertical-align:-2px;cursor:pointer}
 .bdcp .cb.on{background:var(--color-primary);border-color:var(--color-primary);box-shadow:inset 0 0 0 2px #fff}
 .bdcp .cb.mi{background:linear-gradient(var(--color-primary),var(--color-primary)) center/7px 2px no-repeat #fff;border-color:var(--color-primary)}
 .bdcp .cb:focus-visible,.bdcp-cat:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
@@ -48,7 +48,7 @@ table.bdcp-t{width:100%;border-collapse:collapse;font-size:12.5px}
 .bdcp-ap .bdcp-h{margin-bottom:8px}
 .bdcp-maj{font-size:11px;color:var(--color-text-muted)}
 /* La feuille A4 de la page d'impression, à moitié de sa taille (comme l'aperçu de l'étape 5 de Mon catalogue). */
-.bdcp-frame{width:410px;max-width:100%;height:580px;overflow:auto;border:1px solid var(--color-border-tertiary);border-radius:8px;background:var(--chip,#EDE7DE)}
+.bdcp-frame{width:410px;max-width:100%;height:580px;overflow:auto;border:1px solid var(--color-border-tertiary);border-radius:8px;background:var(--chip)}
 .bdcp-frame iframe{width:820px;height:2400px;border:0;transform:scale(.5);transform-origin:0 0;display:block;margin-bottom:-1200px;background:#fff}
 .bdcp-ap .note{font-size:11.5px;color:var(--color-text-muted);margin:8px 2px 0}
 .bdcp-ap .note.warn{color:var(--prize-ink)}

@@ -2,7 +2,7 @@
    l'original TF Buddy. Le voile et la modale des autres fenêtres du dashboard ; le gris de la table lumineuse autour
    de la page A4, rien d'autre. 05/12/2026 (audit complet, part 4, D4) : le voile et le titre de .confirm (§7.11, §4.3),
    l'erreur en --danger (§3), le X du §7.12 (bouton icône), le fond --paper au lieu d'un gris hors jeton. */
-#db-doc .doc-voile{position:fixed;inset:0;background:rgba(24,18,20,.42);z-index:900}
+#db-doc .doc-voile{position:fixed;inset:0;background:var(--veil);z-index:900}
 #db-doc .doc-modale{position:fixed;z-index:901;left:50%;top:24px;bottom:24px;transform:translateX(-50%);width:980px;max-width:calc(100% - 32px);display:flex;flex-direction:column;background:#fff;border-radius:12px;overflow:hidden;font-family:var(--font-ui);color:var(--ink)}
 #db-doc .doc-hd{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;border-bottom:1px solid var(--line)}
 #db-doc .doc-t{min-width:0}

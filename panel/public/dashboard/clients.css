@@ -33,7 +33,7 @@
 .pcl-table .sub { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
 .pcl-ligne { cursor: pointer; }
 .pcl-ligne:hover td { background: var(--table-head); }
-.pcl-ligne.is-sel td { background: rgba(141, 29, 44, 0.05); }
+.pcl-ligne.is-sel td { background: var(--accent-soft); }
 .pcl-pied { padding: 10px 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
 
 /* Les avertissements */
@@ -114,7 +114,7 @@
 .pcl-case { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink); }
 .pcl-jours { display: flex; gap: 5px; }
 .pcl-jours button, .pcl-chips button { min-width: 32px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--muted-2); font: 12px 'Gotham', system-ui, sans-serif; cursor: pointer; }
-.pcl-jours button.is-on, .pcl-chips button.is-on { border: 2px solid var(--accent); color: var(--accent); background: rgba(141, 29, 44, 0.05); }
+.pcl-jours button.is-on, .pcl-chips button.is-on { border: 2px solid var(--accent); color: var(--accent); background: var(--accent-soft); }
 .pcl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .pcl-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; background: var(--chip); font-size: 12px; }
 .pcl-fen .confirm__box { width: min(560px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; }
@@ -421,7 +421,7 @@ button.pcl-fid:hover { text-decoration: underline; text-decoration-color: var(--
 .pcl-frise:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .pcl-frise i.sel { outline: 2px solid var(--ink); outline-offset: 1px; border-radius: 1px; }
 .pcl-frise i.pale { opacity: 0.4; }
-.pcl-tk { margin-top: 8px; padding: 10px 12px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper, #faf7f2); font-size: 12px; }
+.pcl-tk { margin-top: 8px; padding: 10px 12px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); font-size: 12px; }
 .pcl-tk-h { display: flex; align-items: center; gap: 8px; }
 .pcl-tk-h b { font-weight: 400; font-size: 13px; color: var(--ink); }
 .pcl-tk-h .x { margin-left: auto; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; }
@@ -512,7 +512,7 @@ button.pcl-fid:hover { text-decoration: underline; text-decoration-color: var(--
    liste, une commande ouverte sous sa ligne, le classement dans « Profil commercial », la tendance du graphique. */
 .pcl-tri { all: unset; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; }
 .pcl-tri:hover, .pcl-tri.is-on { color: var(--ink); }
-.pcl-tri:focus-visible { outline: 2px solid var(--focus, #8D1D2C); outline-offset: 2px; border-radius: 3px; }
+.pcl-tri:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 .pcl-sel { height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; font: 12px 'Gotham', system-ui, sans-serif; color: var(--ink); background: #fff; letter-spacing: normal; text-transform: none; }
 .pcl-cmd-det > td { background: var(--table-head); padding: 8px 10px !important; }
 .pcl-cmd-det .pcl-cmd-l td { border-top: 1px solid var(--row-line); }
