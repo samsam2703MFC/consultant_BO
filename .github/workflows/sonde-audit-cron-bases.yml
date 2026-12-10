@@ -1,0 +1,56 @@
+name: Sonde — audit des crons, de MySQL, des bases et des tables (lecture seule)
+
+# Audit demandé le 10/12/2026 (Sam : « problèmes de cron, de lecture des tables et des bases »). Le script part sur
+# le serveur par l'entrée standard de `bash` : il lit l'état des crons, des journaux, de MySQL et des bases, sans rien
+# écrire ni relancer. Le journal du run est public : le script masque e-mails, jetons, adresses et mots de passe, et
+# ne lit aucune ligne de données.
+#
+# Déclenchement : pousser un changement sur le script ou ce fichier dans la branche ci-dessous.
+# Ne déploie rien : le déploiement reste dans deploy.yml.
+
+on:
+  push:
+    branches: [claude/new-session-tsevpk]
+    paths: ['pilotage-reseau/tools/sonde_audit_cron_bases.sh', '.github/workflows/sonde-audit-cron-bases.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: sonde-audit-cron-bases
+  cancel-in-progress: true
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Contrôler la syntaxe du script
+        run: bash -n pilotage-reseau/tools/sonde_audit_cron_bases.sh
+
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      - name: Auditer crons, MySQL, bases et tables (lecture seule)
+        timeout-minutes: 12
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "bash -s" < pilotage-reseau/tools/sonde_audit_cron_bases.sh
