@@ -19,7 +19,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   l'étape « Le contrôle qualité de 3 produits » de `visites.js` ouvre la tablette dans un cadre (`&visite=&cadre=1`) ;
   les contrôles (`con_aq_controle.visite_id`) entrent dans le rapport (`suQualite*`). Maquettes et choix :
   `formation/docs/maquettes/autocontrole-qualite/LISEZMOI.md`.
-- **Crons** : `consultant/bin/rapports_cron.sh`, `consultant/bin/visites_cron.sh`, `consultant/bin/stock_cron.sh`,
+- **Crons** : `consultant/bin/rapports_cron.sh`, `consultant/bin/visites_cron.sh`, `consultant/bin/stock_cron.sh`, `consultant/bin/visites_audio_cron.sh` (toutes les 5 minutes : la transcription de l'audio des visites, puis le brouillon, puis la purge),
   `consultant/bin/helpdesk_cron.sh` (relances SMS du helpdesk), `consultant/bin/ia_controles_cron.sh` (le contrôle IA
   automatique, à :01 et :31) ; `consultant/bin/push_stock.php`.
 - **Contrôle IA automatique** (28/11/2026, `src/ia_controles_auto.php`) : toutes les 30 minutes aux heures réglées
@@ -153,6 +153,29 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   les 5 conflits relevés (références materiel, tenues, prix, obligatoires d'Ouverture ; module msp) sont tranchés par Sam
   (10/12/2026, `VTT_RESOLUTIONS`) : Ouverture a ses références `*_ouverture`, « Client mystère » son module `mystere` (néerlandais
   « Mysterieklant ») ; `ECRIRE` refuse toujours (sortie 2) tant qu'un autre conflit reste. Maquettes et captures réelles : `docs/maquettes/types-visite/lot2/`. L'assistant des types (10/12/2026, Sam ; conception `docs/superpowers/specs/2026-12-10-visites-assistant-types-design.md`) : « + Nouveau type » et « Assistant du type » construisent un type en 4 étapes (le type, partir de rien, d'un type ou de checklists TF Buddy lues par `GET /visites/checklists-tfb` et `GET /visites/checklists-tfb/{id}/taches`, les contrôles, vérifier et écrire par `PUT /visites/cadre` puis `PUT /visites/types/{code}/formulaire` et les réglages changés ; porte fermée : l'étape 4 n'écrit rien, bouton grisé, d'après `ecrituresOuvertes` de `GET /visites/controles`), et « Une checklist TF Buddy » en reprend une dans le type ouvert ; écrans `assets/js/suivi-assistant.js` et `suivi-assistant-tpl.js`, captures et vérifications `docs/maquettes/types-visite/assistant/reel.js`.
+- **Rapport automatique** (10/12/2026, lot 3, Sam ; conception `docs/superpowers/specs/2026-12-09-visites-types-controles-rapport-design.md`) :
+  pour un type de visite à `rapportAuto` (figé dans la visite à la création, colonne `con_visite.rapport_auto`, avec
+  `enreg_accord_le` / `enreg_accord_par`, `VC_SCHEMA` 3), la visite est enregistrée avec l'accord du franchisé, transcrite, et
+  l'IA propose un brouillon du rapport que le bureau relit. Module `consultant/src/visites_audio.php` (préfixe `va`), table
+  `con_visite_transcription` (tranches, segments, voix, brouillon, échecs) ; `shared/src/elevenlabs.php` (classe `ElevenLabs`,
+  Scribe v2, envoi en flux ; clé `elevenlabs_api_key` par `erpCle()`, le brouillon par la clé `anthropic_api_key`, aucune variable
+  d'environnement). Routes (siège et consultant) : `POST /visites/{id}/accord`, `POST /visites/{id}/audio?segment=&index=`
+  (tranche en corps brut, rejouée : 200 sans réécrire), `POST /visites/{id}/audio/fin`, `POST /visites/{id}/audio/fichier`,
+  `GET /visites/audio/cron?jeton=` ; `PUT /suivi/rapport/{id}` accepte `valides` / `repris` ; `GET /suivi/rapport` rend
+  `transcription`, `brouillon`, `envoiBloque`, `sansBrouillon` ; `GET /visites/app` rend `rapportAuto` et `enreg`. Réglages
+  `visitesAudioDossier` (défaut `/var/lib/consulant_bo/prive/visites-audio`, créé par `shared/bin/deploy.sh`, hors web),
+  `visitesAudioJours` (7), `elevenlabsUrl`. Cron : une visite par passage, puis le brouillon, puis la purge ; **l'audio est effacé
+  dès la transcription faite, au plus tard après 7 jours** ; personne n'est enregistré sans accord ; sans accord, la visite et le
+  rapport sont ceux d'avant. Garde-fou : rien ne part chez le franchisé (bouton et horloge `tel_quel` de 48 h, qui relance au lieu
+  d'envoyer) tant qu'un champ proposé n'est pas validé ou que la transcription est en cours, débloqué 24 h après la dernière
+  tranche sans brouillon ou après 2 échecs journalisés ; un champ déjà rempli par le consultant n'est jamais écrasé ; corriger un
+  champ proposé le valide ; la note du panel laisse de côté les champs proposés ; hors tablette (`visites/`), le constat n'est
+  facultatif que lorsque le serveur a des tranches. Écrans : tablette `public/assets/js/visites-enreg.js` (`Enregistreur` : carte
+  d'accord, bande d'enregistrement, tranches gardées dans IndexedDB, ligne sur les autres écrans), visio au bureau (partage de
+  l'onglet + micro, fichier déposé, `{enregistrement}` dans l'ordre du jour), étape 5 (transcription à côté du rapport,
+  « · proposé » / « · validé », Valider / Reprendre ; l'écran n'envoie que les champs changés, la phrase par défaut est
+  `suRapportPhraseDefaut`). Banc : `php consultant/bin/tests_visites_rapport_auto.php`. Captures du code réel et vérifications :
+  `node consultant/docs/maquettes/types-visite/lot3/reel-tablette.js`, `reel-courriel.js`, `reel-rapport.js` (`LISEZMOI.md`, « Après réel »).
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

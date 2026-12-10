@@ -115,3 +115,11 @@ brouillon dit « Aucun son reçu. » sans transcription, « L'IA n'a pas répond
 de la vue, « Franchisé » quand le magasin n'en a pas) ; les voix sans rôle connu s'appellent « Voix N » dans l'ordre où elles parlent. « Enregistrer » et l'envoi, pour toutes les visites, n'envoient que ce qui a changé depuis l'ouverture
 de l'écran (le serveur accepte un corps partiel) : la phrase par défaut non retouchée n'est plus réécrite, le serveur la recalcule, la même pour l'écran, le
 courriel, le PDF et son aperçu, la page du franchisé (`suRapportPhraseDefaut`).
+
+**Task 8 : bancs et vérifications du lot** (10/12/2026) : `php consultant/bin/tests_visites_rapport_auto.php` (le serveur : accord,
+tranches, segments, transcription, brouillon, garde-fou de l'envoi, purge) ; les trois scripts de captures vérifient l'écran
+(`reel-tablette.js` 72 vérifications, `reel-courriel.js`, `reel-rapport.js` 42). Les routes et champs du lot sont décrits dans
+`shared/docs/contrat-api.md` (accord, audio, audio/fin, audio/fichier, audio/cron, `valides` / `repris`, `transcription`,
+`brouillon`, `envoiBloque`, `sansBrouillon`, `rapportAuto`, `enreg`). Une capture régénérée ne diffère de la maquette que par
+les heures de la machine ; ne pas committer un PNG qui ne change que par l'heure.
+
