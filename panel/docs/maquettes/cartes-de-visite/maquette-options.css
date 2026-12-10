@@ -1,0 +1,7 @@
+/* Maquette « Cartes de visite : couleur, police, illustration » (10/12/2026) : posée sur la vraie page par capturer-options.cjs. */
+.tu-annonce { display: none !important; }
+.mq-neuf { outline: 2px dashed #E8A05C; outline-offset: 4px; border-radius: 4px; }
+.cv-pastille { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 3px; vertical-align: -1px; }
+.cv-illu-l { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.cv-illu-l img { width: 34px; height: 34px; object-fit: contain; border: 1px solid var(--line); border-radius: 7px; background: var(--table-head); }
+.cv-illu-l span { margin-right: auto; }

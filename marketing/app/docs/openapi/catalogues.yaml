@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — catalogues produits
-  version: 1.32.0
+  version: 1.33.0
   description: |
     Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
     de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
@@ -210,6 +210,16 @@ info:
       relit dans TF Buddy).
     - Un bon sans QR le dit : avertissement `ORDER_FORM_NO_QR` (le QR vers le webshop est obligatoire) ; un bon de la
       boutique sans produit : `ORDER_FORM_NO_PRODUCT`.
+    v1.33 (10/12/2026, Sam : « rajouter le générateur de cartes de visite dans le dashboard franchisé » ; maquette
+    consultant_BO `panel/docs/maquettes/cartes-de-visite`, validée : « Oui code A », le logo choisi par le magasin) : la
+    carte de visite d'une boutique, pour le dashboard magasin (jeton de service).
+    - `GET …/shops/{shopId}/business-card` : `{shop, colors}` — la ligne de la boutique telle que la lisent les cartes du
+      réseau (Imprimés › Cartes de visite), réduite à ses coordonnées (`erpShopId`, `name`, `address`, `hours`, `hoursNl`,
+      `phone`, `phone2`, `email`, `openingHoursFr`, `openingHoursNl`, `logoMediaId`, `logoUrl`, `qrUrl`, `mapsUrl`,
+      `missing`, `error`), et les couleurs de la charte PUBLIÉE.
+    - `PUT …/shops/{shopId}/business-card` `{logoMediaId}` : le logo de la boutique, seul champ écrit d'ici — une image
+      de `…/catalogue-media` (du réseau ou à elle), ou null ; le même champ que la Dernière page (ses catalogues le
+      prennent). Idempotent ; un autre champ, une image d'une autre boutique ou archivée : 422, rien n'est écrit.
     v1.32 (04/12/2026, Sam : « dans la génération du bon de commande (ils ont l'option toggle) avec ou sans
     informations » ; maquette consultant_BO `panel/docs/maquettes/bon-description-option`, validée) : le bon de commande
     avec ou sans la description sous le nom des produits. Par défaut : avec (le bon tel qu'il était).
@@ -1335,6 +1345,40 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/business-card:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    get:
+      tags: [Catalogues (boutique, entre portails), Impression]
+      summary: La carte de visite de la boutique (v1.33) — ses coordonnées, son logo, les couleurs de la charte publiée
+      security: [{ serviceToken: [] }]
+      responses:
+        '200':
+          description: >-
+            data = {shop: {erpShopId, name, address, hours, hoursNl, phone, phone2, email, openingHoursFr, openingHoursNl,
+            logoMediaId, logoUrl, qrUrl, mapsUrl, missing[], error}, colors: {primary, secondary, accent, ink, rule}}
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Catalogues (boutique, entre portails), Impression]
+      summary: Le logo de la boutique (v1.33), seul champ écrit d'ici ; idempotent ; rend la carte relue
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [logoMediaId]
+              properties:
+                logoMediaId: { type: [integer, 'null'], description: 'Une image de `…/catalogue-media` (du réseau ou de la boutique) ; null : effacé.' }
+      responses:
+        '200': { description: 'data = la carte relue, comme au GET' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/order-form:
     parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]

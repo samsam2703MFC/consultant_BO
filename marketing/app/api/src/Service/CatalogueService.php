@@ -3807,61 +3807,121 @@ final class CatalogueService
         $contacts = $this->catalogues->shopContacts();
         $out = [];
         foreach ($this->catalogues->shops() as $shop) {
-            $contact = array_replace(['phone2' => '', 'webshopUrl' => '', 'logoMediaId' => null, 'photoMediaId' => null, 'mapsUrl' => '', 'openingHoursFr' => '', 'openingHoursNl' => '',
-                'holidayHoursFr' => '', 'holidayHoursNl' => '', 'businessUrl' => '', 'deliveryHoursFr' => '', 'deliveryHoursNl' => ''], $contacts[$shop['id']] ?? []);
-            // Le QR : l'adresse directe du webshop de la boutique, saisie ; sinon celle du réseau, la boutique en paramètre.
-            $qr = $contact['webshopUrl'] !== '' ? $contact['webshopUrl'] : ($webshop === null ? null : $webshop . '?shop=' . $shop['erpShopId']);
-            $info = $shop['erpShopId'] !== null ? $this->webshop->shop($shop['erpShopId']) : ['shop' => null, 'error' => null];
-            $read = $info['shop'];
-            $missing = [];
-            if ($read === null || $read['address'] === '') {
-                $missing[] = 'address';
-            }
-            if ($read === null || $read['hours'] === '') {
-                $missing[] = 'hours';
-            }
-            if ($read === null || $read['phone'] === '') {
-                $missing[] = 'phone';
-            }
-            if ($qr === null) {
-                $missing[] = 'qr';
-            }
-            $out[] = [
-                'id'        => $shop['id'],
-                'erpShopId' => $shop['erpShopId'],
-                'name'      => $read !== null && $read['name'] !== '' ? $read['name'] : $shop['name'],
-                'address'   => $read['address'] ?? '',
-                'hours'     => $read['hours'] ?? '',
-                'hoursNl'   => $read['hoursNl'] ?? '',
-                'phone'     => $read['phone'] ?? '',
-                'email'     => $read['email'] ?? '',
-                'phone2'    => $contact['phone2'],
-                'webshopUrl' => $contact['webshopUrl'],
-                'logoMediaId' => $contact['logoMediaId'],
-                'logoUrl'   => $this->mediaUrl($contact['logoMediaId']),
-                'holidayHoursFr' => $contact['holidayHoursFr'] ?? '',
-                'holidayHoursNl' => $contact['holidayHoursNl'] ?? '',
-                // La page « Le magasin » (21/11/2026) : sa photo, ses horaires saisis (vides : ceux de l'ERP), son lien Maps
-                // saisi (`mapsUrlOwn`) et celui qui s'imprime (`mapsUrl` : le saisi, sinon fait de l'adresse de l'ERP).
-                'photoMediaId' => $contact['photoMediaId'],
-                'photoUrl'  => $this->mediaUrl($contact['photoMediaId']),
-                'openingHoursFr' => $contact['openingHoursFr'],
-                'openingHoursNl' => $contact['openingHoursNl'],
-                'mapsUrlOwn' => $contact['mapsUrl'],
-                'mapsUrl'   => $contact['mapsUrl'] !== '' ? $contact['mapsUrl'] : self::mapsUrl($read !== null && $read['name'] !== '' ? $read['name'] : $shop['name'], $read['address'] ?? ''),
-                // Le catalogue « Bureaux » (056) : le lien de commande entreprise (vide : le QR mène au webshop), la livraison
-                // au bureau.
-                'businessUrl' => $contact['businessUrl'],
-                'deliveryHoursFr' => $contact['deliveryHoursFr'],
-                'deliveryHoursNl' => $contact['deliveryHoursNl'],
-                'qrUrl'     => $qr,
-                'host'      => $qr === null ? null : self::host($qr),
-                'missing'   => $missing,
-                'error'     => $info['error'],
-            ];
+            $out[] = $this->charterShopRow($shop, $contacts, $webshop);
         }
 
         return $out;
+    }
+
+    /**
+     * La ligne d'UNE boutique de `charterShops` (10/12/2026 : la carte de visite du dashboard ne lit que la sienne, sans
+     * interroger TF Buddy pour les autres).
+     *
+     * @param array{id:int, name:string, erpShopId:?int} $shop
+     * @param array<int, array<string,mixed>> $contacts
+     * @return array<string,mixed>
+     */
+    private function charterShopRow(array $shop, array $contacts, ?string $webshop): array
+    {
+        $contact = array_replace(['phone2' => '', 'webshopUrl' => '', 'logoMediaId' => null, 'photoMediaId' => null, 'mapsUrl' => '', 'openingHoursFr' => '', 'openingHoursNl' => '',
+            'holidayHoursFr' => '', 'holidayHoursNl' => '', 'businessUrl' => '', 'deliveryHoursFr' => '', 'deliveryHoursNl' => ''], $contacts[$shop['id']] ?? []);
+        // Le QR : l'adresse directe du webshop de la boutique, saisie ; sinon celle du réseau, la boutique en paramètre.
+        $qr = $contact['webshopUrl'] !== '' ? $contact['webshopUrl'] : ($webshop === null ? null : $webshop . '?shop=' . $shop['erpShopId']);
+        $info = $shop['erpShopId'] !== null ? $this->webshop->shop($shop['erpShopId']) : ['shop' => null, 'error' => null];
+        $read = $info['shop'];
+        $missing = [];
+        if ($read === null || $read['address'] === '') {
+            $missing[] = 'address';
+        }
+        if ($read === null || $read['hours'] === '') {
+            $missing[] = 'hours';
+        }
+        if ($read === null || $read['phone'] === '') {
+            $missing[] = 'phone';
+        }
+        if ($qr === null) {
+            $missing[] = 'qr';
+        }
+
+        return [
+            'id'        => $shop['id'],
+            'erpShopId' => $shop['erpShopId'],
+            'name'      => $read !== null && $read['name'] !== '' ? $read['name'] : $shop['name'],
+            'address'   => $read['address'] ?? '',
+            'hours'     => $read['hours'] ?? '',
+            'hoursNl'   => $read['hoursNl'] ?? '',
+            'phone'     => $read['phone'] ?? '',
+            'email'     => $read['email'] ?? '',
+            'phone2'    => $contact['phone2'],
+            'webshopUrl' => $contact['webshopUrl'],
+            'logoMediaId' => $contact['logoMediaId'],
+            'logoUrl'   => $this->mediaUrl($contact['logoMediaId']),
+            'holidayHoursFr' => $contact['holidayHoursFr'] ?? '',
+            'holidayHoursNl' => $contact['holidayHoursNl'] ?? '',
+            // La page « Le magasin » (21/11/2026) : sa photo, ses horaires saisis (vides : ceux de l'ERP), son lien Maps
+            // saisi (`mapsUrlOwn`) et celui qui s'imprime (`mapsUrl` : le saisi, sinon fait de l'adresse de l'ERP).
+            'photoMediaId' => $contact['photoMediaId'],
+            'photoUrl'  => $this->mediaUrl($contact['photoMediaId']),
+            'openingHoursFr' => $contact['openingHoursFr'],
+            'openingHoursNl' => $contact['openingHoursNl'],
+            'mapsUrlOwn' => $contact['mapsUrl'],
+            'mapsUrl'   => $contact['mapsUrl'] !== '' ? $contact['mapsUrl'] : self::mapsUrl($read !== null && $read['name'] !== '' ? $read['name'] : $shop['name'], $read['address'] ?? ''),
+            // Le catalogue « Bureaux » (056) : le lien de commande entreprise (vide : le QR mène au webshop), la livraison
+            // au bureau.
+            'businessUrl' => $contact['businessUrl'],
+            'deliveryHoursFr' => $contact['deliveryHoursFr'],
+            'deliveryHoursNl' => $contact['deliveryHoursNl'],
+            'qrUrl'     => $qr,
+            'host'      => $qr === null ? null : self::host($qr),
+            'missing'   => $missing,
+            'error'     => $info['error'],
+        ];
+    }
+
+    /** Ce que la carte de visite d'une boutique lit de sa ligne (`businessCard`) : rien d'autre ne sort vers le dashboard. */
+    public const BUSINESS_CARD_FIELDS = ['erpShopId', 'name', 'address', 'hours', 'hoursNl', 'phone', 'phone2', 'email', 'openingHoursFr', 'openingHoursNl',
+        'logoMediaId', 'logoUrl', 'qrUrl', 'mapsUrl', 'missing', 'error'];
+
+    /**
+     * La carte de visite d'UNE boutique, pour le dashboard magasin (10/12/2026, Sam : « rajouter le générateur de cartes de
+     * visite dans le dashboard franchisé ») : ce que les cartes du réseau (Imprimés › Cartes de visite) lisent pour elle —
+     * sa ligne de `charterShops`, réduite à `BUSINESS_CARD_FIELDS` — et les couleurs de la charte PUBLIÉE (celle que ses
+     * catalogues impriment).
+     *
+     * @param array{id:int, name:string, erpShopId:?int} $shop
+     * @return array{shop: array<string,mixed>, colors: array<string,string>}
+     */
+    public function businessCard(array $shop): array
+    {
+        $row = $this->charterShopRow($shop, $this->catalogues->shopContacts(), self::webshopUrl());
+
+        return [
+            'shop'   => array_intersect_key($row, array_flip(self::BUSINESS_CARD_FIELDS)),
+            'colors' => $this->publishedCharter()['colors'],
+        ];
+    }
+
+    /**
+     * Le logo de la boutique, choisi depuis le dashboard (10/12/2026, Sam : le magasin le choisit lui-même) : `{logoMediaId}`
+     * seul — une image de la médiathèque, du réseau ou de cette boutique, ou null pour l'effacer. Le même champ que les
+     * pages de la marque › Dernière page (`saveShopContact`) : ses catalogues le prennent aussi. Rien d'autre ne s'écrit
+     * d'ici (422 au moindre autre champ, rien n'est écrit).
+     *
+     * @param array{id:int, name:string, erpShopId:?int} $shop
+     * @return array{shop: array<string,mixed>, colors: array<string,string>}
+     */
+    public function saveBusinessCardLogo(array $shop, array $input): array
+    {
+        $errors = self::unknown($input, ['logoMediaId']);
+        if (!array_key_exists('logoMediaId', $input)) {
+            $errors[] = ['field' => 'logoMediaId', 'message' => 'Image de la médiathèque attendue, ou null.'];
+        }
+        if ($errors !== []) {
+            throw new CatalogueError('VALIDATION_FAILED', 'Logo invalide.', 422, $errors);
+        }
+        $this->saveShopContact($shop['id'], ['logoMediaId' => $input['logoMediaId']], 0);
+
+        return $this->businessCard($shop);
     }
 
     /**

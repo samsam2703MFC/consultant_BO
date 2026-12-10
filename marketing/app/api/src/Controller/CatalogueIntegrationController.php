@@ -382,6 +382,33 @@ final class CatalogueIntegrationController
         ));
     }
 
+    /**
+     * `GET …/shops/{shopId}/business-card` : la carte de visite de la boutique (10/12/2026) — ses coordonnées telles que les
+     * cartes du réseau les impriment (`CatalogueService::BUSINESS_CARD_FIELDS`), son logo, et les couleurs de la charte
+     * publiée. Le dashboard la dessine et l'imprime lui-même.
+     */
+    public function businessCard(Request $request): array
+    {
+        return $this->withShop($request, function (array $shop) use ($request): array {
+            if ($request->query !== []) {
+                return Envelope::error('VALIDATION_FAILED', 'Paramètres invalides.', 422, [['field' => (string) array_key_first($request->query), 'message' => 'Paramètre inconnu.']]);
+            }
+
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->businessCard($shop)));
+        });
+    }
+
+    /**
+     * `PUT …/shops/{shopId}/business-card` `{logoMediaId}` : le logo de la boutique (une image de `…/catalogue-media`, ou
+     * null), le seul champ qu'elle écrit d'ici ; idempotent. Rend la carte relue.
+     */
+    public function saveBusinessCard(Request $request): array
+    {
+        return $this->withShop($request, fn (array $shop): array => CatalogueController::guard(
+            fn (): array => Envelope::ok($this->service->saveBusinessCardLogo($shop, $request->body))
+        ));
+    }
+
     /** `GET …/shops/{shopId}/order-form` : le bon de la boutique, hors de tout catalogue — titre, langues, produits (v1.26). */
     public function shopOrderForm(Request $request): array
     {

@@ -1,6 +1,8 @@
 # Les cartes de visite, dans le Marketing du dashboard franchisé
 
-**Statut : maquette, à valider (10/12/2026).** Rien n'est codé.
+**Statut (10/12/2026)** : la page est **validée et codée** (Sam : « Oui code A » : variante A, le logo choisi par le
+magasin, les coordonnées en lecture). Une **seconde maquette, à valider**, y ajoute la couleur, la police du nom et une
+illustration de la médiathèque (section « Maquette 2 » plus bas) : rien de cette seconde maquette n'est codé.
 
 Le 10/12/2026, Sam : « rajouter le générateur de cartes de visite dans le dashboard franchisé ». Le générateur existe
 dans l'application Marketing (Imprimés › Cartes de visite, vue Réseau, 27/11/2026 :
@@ -47,3 +49,48 @@ Marketing n'a pas répondu) et **les couleurs** sont celles de la marque (Ruby, 
 
 Captures : `php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8098 -t <site> <site>/router.php &`, puis
 `node panel/docs/maquettes/cartes-de-visite/capturer.cjs`.
+
+## Code (variante A, validée le 10/12/2026)
+
+- Marketing v1.33 : `GET` et `PUT …/integration/marketing/shops/{shopId}/business-card` (la ligne de la boutique telle que
+  la lisent les cartes du Marketing, les couleurs de la charte publiée ; le PUT n'écrit que `logoMediaId`, une image de la
+  médiathèque du réseau ou de la boutique, ou null). OpenAPI `catalogues.yaml` 1.33.0, registre § 14.z, `smoke.php`.
+- Cockpit : le relais `GET|PUT /dashboard/catalogues/carte-visite` (`panel/src/catalogues_magasin.php` ; un Marketing
+  d'avant la v1.33 : « mise à jour à déployer ») ; la page `panel/public/dashboard/cartes.js` + `cartes.css` ; la vue
+  `cartes` au bout du groupe Marketing (`dashboard.js`). Tests : `php panel/bin/tests_cartes_visite.php` (le relais face à
+  un Marketing simulé, puis la page).
+- Captures du code au banc (`capturer-code.cjs` : la vraie page, les lectures du cockpit en ligne, la carte rendue par le
+  banc avec les vraies coordonnées et le vrai logo de Gosselies, rien n'est écrit) : `code-1-sans-logo.png`,
+  `code-2-choisir-logo.png`, `code-3-couleur-webshop.png`, `code-4-papier-maps-nl.png`. Les captures des deux
+  impressions (fenêtre d'impression) ne se font pas encore au banc : la fenêtre se ferme sous Playwright.
+- Livraison : le Marketing (v1.33) avant ou avec le cockpit ; une ligne dans `marketing/app/deploy.trigger` et dans
+  `shared/deploy.trigger` (pas encore faite : pas demandée).
+
+## Maquette 2 : couleur, police du nom, illustration (à valider)
+
+Le 10/12/2026, Sam : « rajouter comme dans les catalogues, choix des couleurs et type de typo, rajouter une illustration de
+la médiathèque », « faire un mockup screenshot ». Sur la vraie page codée (`maquette-options.js`, `.css`, posés par
+`capturer-options.cjs`), les ajouts cadrés en orange :
+
+| Capture | Ce qu'elle montre |
+|---|---|
+| `0b-avant-apres-options.png` | la page codée et la maquette, côte à côte |
+| `5-apres-motif-recto.png` | couleur Principale, police Vank, l'illustration « Motif » au recto, en filigrane dans le coin |
+| `6-apres-choisir-illustration.png` | le choix de l'illustration dans la médiathèque du réseau et du magasin |
+| `7-apres-papier-accent-manuscrite.png` | recto papier, couleur Accent, police manuscrite, « Saint-Nicolas » au verso |
+| `8-apres-encre-gotham-galette.png` | couleur Encre, police Gotham, « Galette des rois » au recto |
+
+- **Couleur** : les couleurs de la charte publiée (Principale, Accent, Encre), comme les textes des pages de la marque
+  des catalogues. Elle colore le fond du recto couleur, le nom, l'adresse du webshop, le libellé du QR et l'illustration ;
+  le logo du magasin garde ses couleurs sur le papier.
+- **Police du nom** : Vank, Gotham ou la manuscrite (Playwrite), les trois polices des catalogues. Elle vaut pour le nom
+  au verso et le nom sous le logo ; le reste du texte reste en Gotham.
+- **Illustration** : une image de la médiathèque (les dessins au trait du réseau : Motif, Saint-Nicolas, Galette des
+  rois…), reprise à la couleur de la carte ; au recto en filigrane dans le coin, ou au verso au-dessus du QR.
+
+À trancher :
+
+1. Les trois choix, d'accord tels quels ?
+2. **Gardés** avec la carte du magasin (le Marketing les enregistre, comme le logo : il faut une évolution de sa route,
+   v1.34) ou **choisis à chaque impression** (rien n'est gardé, comme la langue aujourd'hui) ?
+3. L'illustration : les deux places (recto en filigrane, verso au-dessus du QR), ou une seule ?

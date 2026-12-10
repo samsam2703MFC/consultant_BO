@@ -5346,6 +5346,8 @@ $catRouter->post('/api/v1/marketing/catalogue-charter/publications', [$catBrand,
 $SB = '/api/v1/integration/marketing/shops/{shopId}';
 $catRouter->get($SB . '/catalogue-products', [$catShop, 'products'], true);
 $catRouter->get($SB . '/catalogue-media', [$catShop, 'media'], true);
+$catRouter->get($SB . '/business-card', [$catShop, 'businessCard'], true);
+$catRouter->put($SB . '/business-card', [$catShop, 'saveBusinessCard'], true);
 $catRouter->post($SB . '/catalogue-media', [$catShop, 'mediaUpload'], true);
 $catRouter->get($SB . '/catalogues', [$catShop, 'index'], true);
 $catRouter->post($SB . '/catalogues', [$catShop, 'store'], true);
@@ -6661,6 +6663,58 @@ check('dernière page : refusés (422, champ nommé) — téléphone en lettres,
         && $inconnue['status'] === 404 && $effaceA['status'] === 200 && ($effaceA['body']['data']['qrUrl'] ?? '') === 'https://webshop.test/?shop=9104'
         && ($effaceA['body']['data']['phone2'] ?? 'x') === '' && array_key_exists('logoMediaId', $effaceA['body']['data'] ?? []) && $effaceA['body']['data']['logoMediaId'] === null,
     json_encode([array_map(static fn (array $r): mixed => $r['body'], $refusCoord), $effaceA['body']], JSON_UNESCAPED_UNICODE));
+// La carte de visite de la boutique, par la route du dashboard (10/12/2026, « le générateur de cartes de visite dans le
+// dashboard franchisé ») : ses coordonnées seulement, les couleurs publiées ; elle n'écrit que son logo (le même champ que
+// la dernière page), une image du réseau ou à elle ; idempotent ; 422 sans rien écrire ; 401 ; 404.
+$jetonAvantCarte = $_SERVER['HTTP_X_SERVICE_TOKEN'] ?? null;
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-CATALOGUES-TEST';
+$carteA = call($catRouter, 'GET', $SA . '/business-card');
+$logoCarte = call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['sombreffe']]);
+$logoCarte2 = call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['sombreffe']]);
+$carteB = call($catRouter, 'GET', $SBo . '/business-card');
+$refusCarte = [
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['corbais']]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['archivee']]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['sombreffe'], 'phone2' => '0470 00 00 00']),
+    call($catRouter, 'PUT', $SA . '/business-card', [], []),
+    call($catRouter, 'GET', $SA . '/business-card', ['shop' => '9105']),
+];
+$apresRefusCarte = call($catRouter, 'GET', $SA . '/business-card');
+$reseauCarte = array_column(call($catRouter, 'GET', '/api/v1/marketing/catalogue-charter/checks')['body']['data']['shops'] ?? [], null, 'id');
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+$sansJetonCarte = call($catRouter, 'GET', $SA . '/business-card');
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'faux-jeton';
+$fauxJetonCarte = call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => null]);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-CATALOGUES-TEST';
+$inconnueCarte = call($catRouter, 'GET', '/api/v1/integration/marketing/shops/424242/business-card');
+$effaceCarte = call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => null]);
+$champsCarte = array_keys($carteA['body']['data']['shop'] ?? []);
+sort($champsCarte);
+$attendusCarte = \Marketing\Service\CatalogueService::BUSINESS_CARD_FIELDS;
+sort($attendusCarte);
+check('carte de visite (boutique) : ses coordonnées seulement (ni photo, ni lien entreprise, ni numéro du Marketing), son webshop, les couleurs publiées',
+    $carteA['status'] === 200 && $champsCarte === $attendusCarte && ($carteA['body']['data']['shop']['email'] ?? '') === 'sombreffe@atelier.test'
+        && ($carteA['body']['data']['shop']['erpShopId'] ?? 0) === 9104 && ($carteA['body']['data']['shop']['qrUrl'] ?? '') === 'https://webshop.test/?shop=9104'
+        && array_keys($carteA['body']['data']['colors'] ?? []) === ['primary', 'secondary', 'accent', 'ink', 'rule'],
+    json_encode($carteA['body'], JSON_UNESCAPED_UNICODE));
+check('carte de visite (boutique) : son logo choisi (le même que sa dernière page, vu du réseau), idempotent ; la voisine garde le sien',
+    $logoCarte['status'] === 200 && ($logoCarte['body']['data']['shop']['logoMediaId'] ?? 0) === $mediaTest['sombreffe'] && ($logoCarte['body']['data']['shop']['logoUrl'] ?? '') !== ''
+        && $logoCarte2['status'] === 200 && ($logoCarte2['body']['data'] ?? null) === ($logoCarte['body']['data'] ?? 'x')
+        && ($reseauCarte[$catA]['logoMediaId'] ?? 0) === $mediaTest['sombreffe']
+        && $carteB['status'] === 200 && ($carteB['body']['data']['shop']['logoMediaId'] ?? null) !== $mediaTest['sombreffe'],
+    json_encode([$logoCarte['body'], $carteB['body']['data']['shop'] ?? null], JSON_UNESCAPED_UNICODE));
+check('carte de visite (boutique) : refusés (422, champ nommé) — logo d’une autre boutique, archivé, un autre champ, rien, paramètre — rien n’est écrit ; 401 sans jeton ou avec un faux ; 404 boutique inconnue ; logo effacé',
+    array_map(static fn (array $r): int => $r['status'], $refusCarte) === [422, 422, 422, 422, 422]
+        && array_map(static fn (array $r): string => (string) ($r['body']['error']['details'][0]['field'] ?? ''), $refusCarte) === ['logoMediaId', 'logoMediaId', 'phone2', 'logoMediaId', 'shop']
+        && ($apresRefusCarte['body']['data']['shop']['logoMediaId'] ?? 0) === $mediaTest['sombreffe'] && ($apresRefusCarte['body']['data']['shop']['phone2'] ?? 'x') === ''
+        && $sansJetonCarte['status'] === 401 && $fauxJetonCarte['status'] === 401 && $inconnueCarte['status'] === 404
+        && $effaceCarte['status'] === 200 && array_key_exists('logoMediaId', $effaceCarte['body']['data']['shop'] ?? []) && $effaceCarte['body']['data']['shop']['logoMediaId'] === null,
+    json_encode([array_map(static fn (array $r): mixed => $r['body'], $refusCarte), $sansJetonCarte['status'], $fauxJetonCarte['status'], $inconnueCarte['status'], $effaceCarte['body']], JSON_UNESCAPED_UNICODE));
+if ($jetonAvantCarte === null) {
+    unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+} else {
+    $_SERVER['HTTP_X_SERVICE_TOKEN'] = $jetonAvantCarte;
+}
 $docG2 = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idG2 . '/document');
 $pg2 = $docG2['body']['data']['pages'] ?? [];
 check('présentation : le document — la page de la gamme porte son nom (charte), sa photo ou son dessin de saison ; ses pages de produits rappellent son dessin',
