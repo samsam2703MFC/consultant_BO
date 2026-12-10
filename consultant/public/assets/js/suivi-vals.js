@@ -334,8 +334,11 @@ function typesVals(app, sv){
   sv.chapo = 'Chaque type porte son mode, sa durée et ses contrôles. Le changer ne touche que les visites créées ensuite.';
   if (!d) { sv.types = { chargement: 'Lecture des types de visite…' }; return; }
   if (d.error || !d.types) { sv.types = { indispo: 'Les types de visite ne se lisent pas : ' + (d.error || 'réponse vide') }; return; }
-  const F = S.svTypesF || { choisi: d.types.length ? d.types[0].code : '', types: d.types.map(typeBrut) };
-  const maj = patch => app.setState({ svTypesF: Object.assign({}, F, patch) });
+  // Sans copie éditable, la liste est celle du cadre lu ; `svTyChoix` y garde le type choisi (posé par l'assistant après l'écriture).
+  const F = S.svTypesF || { choisi: S.svTyChoix || (d.types.length ? d.types[0].code : ''), types: d.types.map(typeBrut) };
+  const maj = patch => app.setState({ svTypesF: Object.assign({}, F, patch), svTyChoix: null });
+  // Pendant l'écriture de l'assistant, la liste ne le quitte pas (ni choisir, ni dupliquer, ni ouvrir un autre assistant).
+  const ecrit = () => !!(app.state.svAssistant && app.state.svAssistant.busy);
   const majType = (code, patch) => maj({ types: F.types.map(t => t.code === code ? Object.assign({}, t, patch) : t) });
   const stocke = code => d.types.find(t => t.code === code) || null;
   // Les contrôles d'un type : les siens, ou ceux de sa source quand c'est une copie encore non enregistrée.
@@ -346,14 +349,14 @@ function typesVals(app, sv){
   const nouveauCode = () => { let c = 't' + Date.now().toString(36); while (F.types.some(t => t.code === c)) { c += 'x'; } return c.slice(0, 20); };
   // Ouvrir l'assistant ferme d'abord le contrôle ouvert du type, comme le formulaire le fait (ses réglages partent, PUT /visites/controles) ;
   // refusé, le contrôle reste ouvert avec le refus et l'assistant ne s'ouvre pas.
-  const ouvrirAssistant = code => ctrlFermer(app).then(ok => { if (ok) { assistantOuvrir(app, d, code, { nouveauCode }); } });
+  const ouvrirAssistant = code => ecrit() ? null : ctrlFermer(app).then(ok => { if (ok) { assistantOuvrir(app, d, code, { nouveauCode }); } });
   // L'assistant (10/12/2026, maquettes types-visite/assistant) : il prend la place du type ouvert. Sur un type nouveau, la liste montre
   // un brouillon grisé ; rien n'est enregistré, « Annuler » ou choisir un autre type le fait disparaître.
   const As = S.svAssistant || null;
   const choisi = As ? As.code : cur ? cur.code : '';
   const liste = F.types.map(t => ({ code: t.code, nom: t.nom, mode: MODE_LIB[t.mode] || t.mode, duree: t.duree,
     controles: t.dynamique === 'plans' ? 'plans ouverts' : t.dynamique === 'ko' ? 'non-conformes' : String(nbDe(t)), dynamique: !!t.dynamique,
-    actif: t.actif, on: t.code === choisi, choisir: () => { app.setState({ svAssistant: null, svTyMod: null }); maj({ choisi: t.code }); } }));
+    actif: t.actif, on: t.code === choisi, choisir: () => { if (ecrit()) { return; } app.setState({ svAssistant: null, svTyMod: null }); maj({ choisi: t.code }); } }));
   // Un type nouveau que le cadre a déjà enregistré (« Écrire » refusé ensuite) est dans la liste : plus de brouillon.
   if (As && !As.existant && !F.types.some(t => t.code === As.code)) {
     liste.push({ code: As.code, nom: As.type.nom.trim() || 'Nouveau type', mode: MODE_LIB[As.type.mode] || As.type.mode, duree: As.type.duree, controles: 'brouillon',
@@ -423,9 +426,12 @@ function typesVals(app, sv){
       formCorps, reglageCorps, reglageEcart, refusDe, message: t => message(app, t),
       relire: () => { charge(app, 'svCadre', CADRE, true); charge(app, 'svCtrl', CTRL, true); relireTableau(app); },
       typesCadre: () => ((app.state.svTypesF || {}).types || d.types.map(typeBrut)).map(t => { const o = Object.assign({}, t); if (stocke(t.code)) { delete o.copieDe; } return o; }),
-      stocke: code => !!stocke(code) }) : null,
+      stocke: code => !!stocke(code),
+      // Les autres types que le cadre emporterait avec des modifications non enregistrées (ou une copie pas encore enregistrée).
+      autresModifies: code => ((app.state.svTypesF || {}).types || []).filter(t => t.code !== code
+        && (!stocke(t.code) || JSON.stringify(typeBrut(t)) !== JSON.stringify(typeBrut(stocke(t.code))))).map(t => t.nom) }) : null,
     // Dupliquer pendant l'assistant le quitte (comme choisir un type) : la copie devient le type ouvert, sans brouillon à côté.
-    dupliquer: () => { if (!cur) { return; } const c = nouveauCode(); const s0 = sourceDe(cur);
+    dupliquer: () => { if (!cur || ecrit()) { return; } const c = nouveauCode(); const s0 = sourceDe(cur);
       app.setState({ svAssistant: null, svTyMod: null });
       maj({ choisi: c, types: F.types.concat([Object.assign({}, cur, { code: c, nom: cur.nom + ' (copie)', copieDe: s0 ? s0.code : undefined })]) }); },
     dupliqueNom: cur ? cur.nom : '',

@@ -391,7 +391,8 @@ function reglagesEnAttente(A, h){
   return out;
 }
 
-// Le résumé : {resume: [[libellé, valeur]…], part: [ce qui part dans TF Buddy, dans l'ordre]}.
+// Le résumé : {resume: [[libellé, valeur]…], note (les autres types modifiés qui partent avec le cadre), part: [ce qui part dans TF
+// Buddy, dans l'ordre]}.
 function assistantResume(A, d, h, nomMod){
   const T = A.type, gardees = A.lignes.filter(l => l.garde !== false);
   const stoc = (d.types || []).find(t => t.code === A.code) || null;
@@ -413,8 +414,11 @@ function assistantResume(A, d, h, nomMod){
     ['Tâches créées', crees.length ? crees.length + ' : ' + crees.map(l => '« ' + String(l.nouvelle.nom || '').trim() + ' »').join(', ') : '0']];
   const regl = reglagesEnAttente(A, h);
   const lReg = regl.length ? ['Enregistrer les réglages de ' + h.pl(regl.length, 'contrôle') + ' changés à l’étape 3.'] : [];
+  // Le cadre part avec tous les types : les modifications non enregistrées des autres types partent aussi (comme « Enregistrer le type »).
+  const autres = formEcrit(A, h) ? [] : h.autresModifies(A.code);
+  const note = autres.length ? 'Les modifications non enregistrées des autres types partent aussi : ' + autres.join(', ') + '.' : '';
   // Le formulaire déjà écrit (un réglage refusé ensuite) : il ne reste que les réglages.
-  if (formEcrit(A, h)) { return { resume, part: lReg }; }
+  if (formEcrit(A, h)) { return { resume, note, part: lReg }; }
   const part = [];
   if (crees.length) { part.push('Créer ' + (crees.length > 1 ? 'les ' + crees.length + ' tâches de visite nouvelles' : 'la tâche de visite nouvelle') + ', sans fréquence ni heure.'); }
   if (existe) {
@@ -428,7 +432,7 @@ function assistantResume(A, d, h, nomMod){
     part.push(gardees.length > 1 ? 'Y ajouter les ' + gardees.length + ' tâches.' : 'Y ajouter la tâche.');
   }
   part.push('Les ranger dans l’ordre des contrôles.', 'Relire la checklist : le type n’est enregistré que si l’ordre relu est le bon.');
-  return { resume, part: part.concat(lReg) };
+  return { resume, note, part: part.concat(lReg) };
 }
 
 /* « Écrire dans TF Buddy » : PUT /visites/cadre (tous les types, sans checklist, tâches ni formulaire ; `copieDe` tant que le type
@@ -438,7 +442,8 @@ function assistantResume(A, d, h, nomMod){
  * opérations) ; le cadre écrit, la liste est relue (le type y est, sans formulaire). Le formulaire écrit, une relance n'envoie que
  * les réglages restés en attente. Écrit : l'assistant se ferme, le type est choisi, le cadre et les contrôles sont relus.
  * h (en plus) = { formCorps, reglageCorps, reglageEcart, refusDe, message(txt), relire(), typesCadre() (les types de l'écran, sans
- * `copieDe` pour un type enregistré), stocke(code) }. */
+ * `copieDe` pour un type enregistré), stocke(code), autresModifies(code) (noms) }. Écrit (ou le cadre seul) : `svTypesF` est effacé
+ * et `svTyChoix` garde le type choisi, la liste vient du cadre relu. */
 export function assistantEcrire(app, d, h){
   const A0 = app.state.svAssistant;
   if (!A0 || A0.busy || A0.etape !== 3) { return Promise.resolve(); }
@@ -448,14 +453,16 @@ export function assistantEcrire(app, d, h){
   const W = ecritureDe(A, h);
   const stocke = A.existant || !!A.stocke || h.stocke(code);
   const nouveau = Object.assign({}, W.type, !stocke && A.sources.type ? { copieDe: A.sources.type } : {});
-  const types = h.typesCadre().filter(t => t.code !== code).concat([nouveau]);
-  const enregistres = types.map(t => { const o = Object.assign({}, t); delete o.copieDe; return o; });
+  // Le type à sa place dans l'ordre (le serveur garde l'ordre envoyé) ; un type nouveau à la fin.
+  const base = h.typesCadre();
+  const types = base.some(t => t.code === code) ? base.map(t => t.code === code ? nouveau : t) : base.concat([nouveau]);
   pose({ busy: true, err: null });
   const formulaire = formEcrit(A, h) ? Promise.resolve(true) : app.api('PUT', '/visites/cadre', { types }).then(r => {
     if (!r || r.ok === false || r.error) { return refus(h.refusDe(r, 'Le type ne s’enregistre pas : le serveur ne répond pas.')); }
-    // Le type existe : la liste le montre (choisi, plus de brouillon) ; une relance ne le recrée pas.
+    // Le type existe : la liste relue le montre (choisi, plus de brouillon) ; une relance ne le recrée pas. La copie éditable est
+    // partie avec le cadre : la liste vient désormais du cadre relu.
     pose({ stocke: true });
-    app.setState({ svTypesF: { choisi: code, types: enregistres } });
+    app.setState({ svTypesF: null, svTyChoix: code });
     h.relire();
     return app.api('PUT', '/visites/types/' + encodeURIComponent(code) + '/formulaire', { controles: W.form }).then(r2 => {
       if (!r2 || r2.ok === false) { h.relire(); return refus(h.refusDe(r2, 'Le formulaire ne s’écrit pas dans TF Buddy : le serveur ne répond pas.')); }
@@ -476,7 +483,7 @@ export function assistantEcrire(app, d, h){
       h.relire();
       if (!ok3) { return false; }
       const formF = Object.assign({}, app.state.svFormF || {}); delete formF[code];
-      app.setState({ svAssistant: null, svTyMod: null, svFormF: formF, svFormErr: null, svTypesErr: null, svTypesF: { choisi: code, types: enregistres } });
+      app.setState({ svAssistant: null, svTyMod: null, svFormF: formF, svFormErr: null, svTypesErr: null, svTypesF: null, svTyChoix: code });
       h.message(A.existant ? 'Type enregistré, formulaire écrit dans TF Buddy' : 'Type créé, formulaire écrit dans TF Buddy');
       return true;
     });

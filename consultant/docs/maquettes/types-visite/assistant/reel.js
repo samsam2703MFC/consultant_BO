@@ -608,7 +608,7 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
     const txt = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
     const bt = [...a.querySelectorAll(':scope > .sva-ty-btns button')].find(x => /^Écri/.test(txt(x)));
     return { lignes: [...a.querySelectorAll('.sva-as-res tr')].map(tr => [...tr.querySelectorAll('td')].map(txt)), titre: txt(a.querySelector('.sva-as-part-h')),
-      part: [...a.querySelectorAll('.sva-as-part li')].map(txt), ops: [...a.querySelectorAll('.sva-as-err .sva-l2-ops li')].map(txt),
+      part: [...a.querySelectorAll('.sva-as-part li')].map(txt), note: txt(a.querySelector('.sva-as-note')), ops: [...a.querySelectorAll('.sva-as-err .sva-l2-ops li')].map(txt),
       bouton: bt ? { txt: txt(bt), off: bt.disabled } : null };
   });
   const ecritsDepuis = n => ECRITS.slice(n).map(e => e.m + ' ' + e.chemin);
@@ -653,6 +653,7 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   verif(JSON.stringify(Z.lignes) === JSON.stringify(RESUME), 'étape 4 : le résumé de la maquette — type, checklist nouvelle, 14 contrôles dans 4 modules, 11 tâches de visite, 3 du magasin, 0 créée', Z.lignes);
   const PART = ['Créer la checklist « Visite · Hygiène renforcée », sans poste ni heure.', 'Y ajouter les 14 tâches.', 'Les ranger dans l\'ordre des contrôles.',
     'Relire la checklist : le type n\'est enregistré que si l\'ordre relu est le bon.'];
+  verif(Z.note === '', 'rien d\'autre en attente : pas de mention des autres types', Z.note);
   verif(Z.titre === 'Ce qui part dans TF Buddy' && Z.part.length === PART.length && Z.part.every((t, i) => memeTexte(t, PART[i])), '« Ce qui part dans TF Buddy » : les 4 opérations de la maquette', Z.part);
   A = await assistant();
   verif(A.boutons.join(' | ') === 'Écrire dans TF Buddy | Précédent' && Z.bouton && !Z.bouton.off, 'étape 4 : « Écrire dans TF Buddy », « Précédent »', A.boutons);
@@ -743,6 +744,10 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await bouton('^Écrire dans TF Buddy$');
   Z = await resume();
   verif(Z.bouton && Z.bouton.off, 'pendant l\'envoi : le bouton est désactivé', Z.bouton);
+  // Pendant l'envoi, la liste ne quitte pas l'assistant : ni « choisir » un type, ni « Dupliquer ».
+  await p.evaluate(() => [...document.querySelectorAll('.sva-ty-liste tbody tr')].find(e => /^Régulière$/.test(e.querySelector('td').textContent.trim())).click());
+  await clic('^Dupliquer');
+  verif(!!(await p.$('.sva-as')), 'pendant l\'envoi : choisir un type ou « Dupliquer » ne ferme pas l\'assistant');
   await attendre(() => !document.querySelector('.sva-as'));
   REFUS_E.delai = 0;
   E1 = ecritsDepuis(e0);
@@ -750,9 +755,14 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await attendre(m2 => ((document.querySelector('.gc-msg') || {}).textContent || '').trim().replace(/’/g, '\'') === m2, 'Type créé, formulaire écrit dans TF Buddy');
   await attendre(() => /^Hygiène renforcée/.test(document.querySelector('.sva-ty-d h3').textContent.trim()) && document.querySelectorAll('.sva-l2-tab tr.clic').length === 14);
   L = await listeTypes();
-  verif(L.find(l => l.on).td[0] === 'Hygiène renforcée' && L.length === TYPES0 + 1, 'écrit : l\'assistant se ferme, le type est choisi, « Type créé, formulaire écrit dans TF Buddy », ses 14 contrôles', L.filter(l => l.on));
+  verif(L.find(l => l.on).td[0] === 'Hygiène renforcée' && L.find(l => l.on).td[3] === '14' && L.length === TYPES0 + 1 && !L.some(l => / \(copie\)$/.test(l.td[0])), 'écrit : l\'assistant se ferme, le type est choisi, « Type créé, formulaire écrit dans TF Buddy », ses 14 contrôles', L.filter(l => l.on));
 
-  // « Assistant du type » sur un type existant : pas de copieDe, le même code, la checklist « Visite · <nom> » dite existante.
+  // « Assistant du type » sur un type existant : pas de copieDe, le même code, la même place ; la checklist dite existante. Avant, une
+  // durée changée dans « Client mystère », non enregistrée : elle part avec le cadre, et l'étape 4 le dit.
+  await p.evaluate(() => [...document.querySelectorAll('.sva-ty-liste tbody tr')].find(e => /^Client mystère$/.test(e.querySelector('td').textContent.trim())).click());
+  await attendre(() => /^Client mystère/.test(document.querySelector('.sva-ty-d h3').textContent.trim()));
+  await p.fill('.sva-ty-d .sva-ty-reg input[type=number]', '50'); await p.dispatchEvent('.sva-ty-d .sva-ty-reg input[type=number]', 'change');
+  await attendre(() => [...document.querySelectorAll('.sva-ty-liste tbody tr')].some(e => /^Client mystère$/.test(e.querySelector('td').textContent.trim()) && e.querySelectorAll('td')[2].textContent.trim() === '50'));
   await p.evaluate(() => [...document.querySelectorAll('.sva-ty-liste tbody tr')].find(e => /^Hygiène et qualité$/.test(e.querySelector('td').textContent.trim())).click());
   await attendre(() => /^Hygiène et qualitéAssistant du type$/.test(document.querySelector('.sva-ty-d h3').textContent.trim()));
   await clic('^Assistant du type$');
@@ -763,6 +773,8 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   Z = await resume();
   verif(JSON.stringify(Z.lignes[1]) === JSON.stringify(['Checklist TF Buddy', '« Visite · Hygiène et qualité » — existante']) && !/^Créer/.test(Z.part[0]),
     'type existant : « Visite · Hygiène et qualité » existante, rien à créer', { l: Z.lignes, part: Z.part });
+  verif(Z.note === 'Les modifications non enregistrées des autres types partent aussi : Client mystère.', 'l\'étape 4 dit que les modifications non enregistrées des autres types partent aussi', Z.note);
+  const ordre = TYPES.map(t => t.code);
   e0 = ECRITS.length;
   await bouton('^Écrire dans TF Buddy$');
   await attendre(() => !document.querySelector('.sva-as'));
@@ -770,8 +782,11 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   const cadre3 = ECRITS[e0].corps;
   verif(E1.join(' | ') === 'PUT /visites/cadre | PUT /visites/types/hygiene/formulaire' && cadre3.types.length === TYPES0 + 1 && !cadre3.types.some(t => t.copieDe)
     && cadre3.types.some(t => t.code === 'hygiene' && t.nom === 'Hygiène et qualité'), 'type existant : PUT /visites/cadre sans copieDe, le même code ; son formulaire', E1);
-  await attendre(m2 => ((document.querySelector('.gc-msg') || {}).textContent || '').trim().replace(/’/g, '\'') === m2, 'Type enregistré, formulaire écrit dans TF Buddy');
-  verif(true, 'type existant : « Type enregistré, formulaire écrit dans TF Buddy »');
+  verif(JSON.stringify(cadre3.types.map(t => t.code)) === JSON.stringify(ordre), 'type existant : il garde sa place dans le cadre (l\'ordre des types inchangé)', cadre3.types.map(t => t.code));
+  verif((cadre3.types.find(t => t.nom === 'Client mystère') || {}).duree === 50, 'la modification non enregistrée de « Client mystère » part avec le cadre', cadre3.types.find(t => t.nom === 'Client mystère'));
+  await attendre(() => !!(document.querySelector('.gc-msg') || {}).textContent);
+  const msg3 = (await p.$eval('.gc-msg', e => e.textContent.trim())).replace(/’/g, '\'');
+  verif(msg3 === 'Type enregistré, formulaire écrit dans TF Buddy', 'type existant : « Type enregistré, formulaire écrit dans TF Buddy »', msg3);
   verif(erreurs.length === 0, 'aucune erreur de page', erreurs);
 
   console.log('appels /api/ (tous servis en local) :', appels.length);

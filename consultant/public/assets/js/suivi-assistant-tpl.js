@@ -69,7 +69,7 @@ export function tplAssistant(A, x){
   else if (A.etape === 3) {
     // Le résumé, puis ce qui part dans TF Buddy, dans l'ordre (apres-assistant-4.png).
     corps = `<table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-as-res"><tbody>${C.resume.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
-      <p class="sva-as-part-h">Ce qui part dans TF Buddy</p><ol class="sva-as-part">${C.part.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`;
+      ${C.note ? `<p class="sva-ty-pied sva-as-note">${esc(C.note)}</p>` : ''}<p class="sva-as-part-h">Ce qui part dans TF Buddy</p><ol class="sva-as-part">${C.part.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`;
   }
   const S = A.suivant, W = A.ecrire, occupe = !!(W && W.busy);
   const btns = (S ? `<button ${x.A(S.fn)} class="cx-btn prim">Suivant</button>` : '')

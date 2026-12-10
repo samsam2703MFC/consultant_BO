@@ -31,7 +31,7 @@ trois tâches (`consultant/bin/checklist_periode_fetes.php`). La liste des check
 
 ## Captures réelles
 
-Le cockpit codé, ouvert hors ligne avec l'API simulée (aucune requête ne quitte la machine), à comparer aux maquettes. Les mêmes
+Le cockpit codé, ouvert en local avec l'API simulée (aucune requête ne quitte la machine), à comparer aux maquettes. Les mêmes
 gestes sont vérifiés (une vérification ratée arrête le script, code 1), écritures comprises : leur ordre et leurs corps, la porte
 fermée (409), un refus de TF Buddy (424), un réglage refusé puis relancé seul.
 Régénérer : `node consultant/docs/maquettes/types-visite/assistant/reel.js` (php et Playwright requis).
