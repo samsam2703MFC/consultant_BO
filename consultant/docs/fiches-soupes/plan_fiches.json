@@ -1,0 +1,41 @@
+{
+ "version": "2026-12-10",
+ "objet": "Soupes (catégorie « Soupes », 6 produits) : information_1 (FR) et information_2 (NL), avec les ingrédients de la recette",
+ "decision": "Sam, 10/12/2026 : « fais pareil pour les soupes » ; information_1 = FR, information_2 = NL (04/12/2026) ; une phrase de description, une phrase d'ingrédients ; les soupes sont livrées par la cuisine centrale SLFood : ingrédients tirés de leur recette dans l'ERP, sans emballage ni eau",
+ "produits": [
+  {
+   "id": 2120009,
+   "nom": "Soupe Carotte & Gigembre",
+   "information_1": "Soupe de carottes au gingembre, à l'huile d'olive. Ingrédients : carottes, gingembre, oignons, huile d'olive, sel, poivre.",
+   "information_2": "Wortelsoep met gember en olijfolie. Ingrediënten: wortelen, gember, uien, olijfolie, zout, peper."
+  },
+  {
+   "id": 2120004,
+   "nom": "Soupe Potiron & Citron",
+   "information_1": "Soupe de courge butternut à la crème, relevée d'un trait de citron. Ingrédients : courge butternut, crème, jus de citron, sel, poivre.",
+   "information_2": "Soep van butternutpompoen met room en een scheutje citroen. Ingrediënten: butternutpompoen, room, citroensap, zout, peper."
+  }
+ ],
+ "non_envoyes": [
+  {
+   "id": 2120013,
+   "nom": "Soupe Courgette",
+   "raison": "La soupe vient de la centrale ; dans l'ERP, sa recette (Soupe courgette, n° 210) est celle de la soupe carotte & gingembre (carottes, gingembre), sans courgettes : recette à corriger."
+  },
+  {
+   "id": 2120008,
+   "nom": "Soupe Tomate & Boulettes",
+   "raison": "Dans l'ERP, la recette (n° 350 : tomates en conserve, bouillon de légumes, oignons) n'a pas de boulettes : recette à compléter."
+  },
+  {
+   "id": 6700141,
+   "nom": "Bol de soupe",
+   "raison": "Un bol de la soupe du moment (la recette prend un quart de soupe carotte & gingembre) : pas une soupe fixe."
+  },
+  {
+   "id": 6700071,
+   "nom": "Soupe du Jour",
+   "raison": "La soupe change chaque jour ; la recette n'a que des boulettes pour soupe."
+  }
+ ]
+}

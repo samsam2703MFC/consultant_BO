@@ -1,0 +1,19 @@
+# Fiches produits du webshop : soupes (10/12/2026)
+
+Demande de Sam du 10/12/2026 : « fais pareil pour les soupes » (catégorie « Soupes », 6 produits).
+`information_1` = français, `information_2` = néerlandais (décision du 04/12/2026, voir `../fiches-noel/LISEZMOI.md`) :
+une phrase de description, une phrase « Ingrédients : … ».
+
+Les soupes sont livrées par la cuisine centrale (SLFood). Dans TF Buddy, la recette de chaque soupe n'est que la soupe
+livrée ; les ingrédients viennent donc de sa recette dans l'ERP (copie de test, fiches « Kalkulacja »), sans emballage
+ni eau. La « dynia piżmowa » de l'ERP est la courge butternut (la soupe s'appelle « Potiron & Citron » dans TF Buddy).
+
+- 2 produits envoyés (`produits`), tous deux au webshop : Soupe Carotte & Gingembre (ERP n° 204), Soupe Potiron &
+  Citron (ERP n° 207).
+- 4 non envoyés (`non_envoyes`, avec la raison) :
+  - Soupe Courgette : sa recette dans l'ERP (n° 210) est celle de la soupe carotte & gingembre, sans courgettes ;
+  - Soupe Tomate & Boulettes : sa recette dans l'ERP (n° 350) n'a pas de boulettes ;
+  - Bol de soupe et Soupe du Jour : la soupe change, pas de liste d'ingrédients fixe.
+
+Envoi : Actions › « Envoi — fiches produits à TF Buddy » › Run workflow, `plan` = `fiches-soupes`, `confirmer` =
+`essai` puis `ECRIRE`. Tests : `php consultant/bin/tests_fiches_produits.php`.
