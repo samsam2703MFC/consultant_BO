@@ -750,6 +750,7 @@ chmod +x "$TARGET_DIR/consultant/bin/rapports_cron.sh"
 chmod +x "$TARGET_DIR/marketing/bin/newsletter_cron.sh"
 chmod +x "$TARGET_DIR/marketing/bin/social_cron.sh"
 chmod +x "$TARGET_DIR/consultant/bin/visites_cron.sh"
+chmod +x "$TARGET_DIR/consultant/bin/visites_audio_cron.sh"
 chmod +x "$TARGET_DIR/marketing/bin/metadonnee_cron.sh"
 chmod +x "$TARGET_DIR/marketing/bin/visibilite_cron.sh"
 chmod +x "$TARGET_DIR/consultant/bin/stock_cron.sh"
@@ -773,6 +774,9 @@ chmod +x "$TARGET_DIR/formation/bin/examens_cron.sh"
   # (rien tant que la publication réelle est éteinte dans le portail Marketing).
   echo "*/5 * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/marketing/bin/social_cron.sh >/dev/null 2>&1"
   echo "*/5 * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/consultant/bin/visites_cron.sh >/dev/null 2>&1"
+  # La transcription des visites enregistrées (lot 3, 10/12/2026) : une visite prête par passage part à ElevenLabs Scribe,
+  # l'audio est effacé dès la transcription faite, au plus tard après 7 jours (consultant/src/visites_audio.php).
+  echo "*/5 * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/consultant/bin/visites_audio_cron.sh >/dev/null 2>&1"
   echo "* * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/marketing/bin/metadonnee_cron.sh >/dev/null 2>&1"
   # Le stock matière des magasins : relu toutes les 5 minutes pour garder chaque inventaire et chaque
   # livraison du panel au moment où ils passent (l'API ne rend que le stock courant).

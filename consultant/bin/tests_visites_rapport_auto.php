@@ -54,8 +54,8 @@ function setting(string $k, mixed $d = null): mixed
     $r = Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', [$k]);
     return $r === null ? $d : json_decode((string) $r['value'], true);
 }
-$JOURNAL = [];
-function journalAdd(string $actor, string $kind, ?string $project, string $message): void { $GLOBALS['JOURNAL'][] = $message; }
+$JOURNAL = []; $ACTEURS = [];
+function journalAdd(string $actor, string $kind, ?string $project, string $message): void { $GLOBALS['JOURNAL'][] = $message; $GLOBALS['ACTEURS'][] = $actor; }
 // Le suivi n'est pas chargé : un changement de type de la visite (vcApresChangement) n'envoie rien.
 function suApresChangement(array $avant, array $apres): ?array { return null; }
 function ep_stores(): array { return [['id' => 's1', 'nom' => 'Atelier - Test', 'status' => 'Ouvert', 'zone' => 'Bruxelles']]; }
@@ -135,7 +135,7 @@ http_response_code(200); $GLOBALS['corps'] = ['segments' => ['s1' => 3]]; $r = w
 verifie('une fin sans accord : 409', http_response_code() === 409);
 
 echo "L'accord est gardé\n";
-$r = accord($auto, ['par' => 'Franchisé A']);
+$r = accord($auto, ['par' => 'Franchisé A', 'qui' => 'Claire Bureau']);
 $b = brute($auto);
 verifie('accord : 200, par gardé', http_response_code() === 200 && $b['enreg_accord_par'] === 'Franchisé A', json_encode($r));
 verifie('… l’heure posée', is_string($b['enreg_accord_le']) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $b['enreg_accord_le']) === 1);
@@ -146,6 +146,8 @@ Db::exec('UPDATE con_visite SET enreg_accord_le = ? WHERE id = ?', [$premiere, $
 $r = accord($auto, ['par' => 'Franchisé A']);
 verifie('accord rejoué : 200, la première heure reste', http_response_code() === 200 && brute($auto)['enreg_accord_le'] === $premiere);
 verifie('l’accord est journalisé une fois', count(array_filter($JOURNAL, static fn ($m) => str_contains($m, 'accord'))) === 1, json_encode($JOURNAL));
+$k = array_key_last(array_filter($JOURNAL, static fn ($m) => str_contains($m, 'accord')));
+verifie('… au nom de l’utilisateur du cockpit, le franchisé dans le texte', ($ACTEURS[$k] ?? null) === 'Claire Bureau' && str_contains($JOURNAL[$k], 'Franchisé A'), json_encode([$ACTEURS, $JOURNAL]));
 
 echo "Une tranche rejouée ne fait qu'un fichier\n";
 $r1 = tranche($auto, 's1', '3', 'tranche trois');
@@ -176,6 +178,10 @@ $r = tranche($auto, 's1', '7', 'x', 'text/plain');
 verifie('un type qui n’est pas du son : 415', http_response_code() === 415);
 $r = tranche($auto, 's1', '8', '');
 verifie('une tranche vide : 422', http_response_code() === 422);
+$r = tranche($auto, 'f1', '5', 'x');
+verifie('segment f1 (réservé au fichier déposé) : 422', http_response_code() === 422, json_encode($r));
+$r = tranche($auto, 'f27', '5', 'x');
+verifie('segment f27 : 422', http_response_code() === 422);
 verifie('rien d’écrit par les refus', count(fichiers($auto)) === 2, json_encode(fichiers($auto)));
 verifie('vaSegmentValide', vaSegmentValide('s1') && vaSegmentValide('f1') && vaSegmentValide(str_repeat('a', 16)) && !vaSegmentValide(str_repeat('a', 17)) && !vaSegmentValide('') && !vaSegmentValide('a-b') && !vaSegmentValide("s1\n"));
 
@@ -196,6 +202,8 @@ $g = vaGarderFichier($auto, $tmp, 'audio/mpeg', 'visite.mp3', false);
 $t = Db::row('SELECT * FROM con_visite_transcription WHERE visite_id = ?', [$auto]);
 verifie('un fichier déposé : f1-00000.mp3, statut à transcrire', $g !== null && in_array('f1-00000.mp3', fichiers($auto), true) && $t['statut'] === 'a_transcrire', json_encode([$g, fichiers($auto)]));
 @unlink($tmp);
+tranche($auto, 's1', '9', 'tranche en retard');
+verifie('une tranche en retard ne remet pas « à transcrire » en enregistrement', http_response_code() === 200 && vaTranscription($auto)['statut'] === 'a_transcrire');
 
 echo "Sans rapport automatique, rien ne change\n";
 $l = ligne($sans);
@@ -204,6 +212,175 @@ verifie('enreg.accordLe : null', array_key_exists('enreg', $l) && $l['enreg']['a
 verifie('ni statut ni tranche', $l['enreg']['statut'] === null && $l['enreg']['tranches'] === 0);
 verifie('aucun dossier créé pour elle', !is_dir($DOSSIER . '/' . $sans));
 verifie('vaDossier crée le dossier', is_dir(vaDossier(4242)) && (fileperms($DOSSIER . '/4242') & 0777) === 0700);
+
+/* --- Task 2 : la transcription (ElevenLabs Scribe, remplacé par ElevenLabs::$transport) et l'effacement de l'audio --- */
+
+// Scribe remplacé : chaque appel est gardé (url, champs, contenu du fichier, sorte) ; les réponses sont prises dans l'ordre.
+$APPELS = []; $REPONSES = [];
+ElevenLabs::$transport = static function (string $url, array $champs, string $fichier, string $mime): array {
+    $GLOBALS['APPELS'][] = ['url' => $url, 'champs' => $champs, 'contenu' => (string) file_get_contents($fichier), 'mime' => $mime];
+    return array_shift($GLOBALS['REPONSES']) ?? [500, ['detail' => 'aucune réponse prévue par le banc']];
+};
+/** Une réponse de Scribe : des mots [texte, début, fin, locuteur], des espaces entre eux. */
+function scribe(array $mots, string $langue = 'fra'): array
+{
+    $w = [];
+    foreach ($mots as $i => [$t, $d, $f, $l]) {
+        if ($i > 0) { $w[] = ['text' => ' ', 'start' => $d, 'end' => $d, 'type' => 'spacing', 'speaker_id' => $l]; }
+        $w[] = ['text' => $t, 'start' => $d, 'end' => $f, 'type' => 'word', 'speaker_id' => $l];
+    }
+    return ['language_code' => $langue, 'language_probability' => 0.98, 'text' => implode(' ', array_column($mots, 0)), 'words' => $w];
+}
+/** Une visite du type bilan (rapport automatique), avec l'accord, son consultant, éventuellement terminée. */
+function visiteEnregistree(string $consultant = 'Marie Conseil', bool $terminee = true): int
+{
+    $id = (int) postVisite(['type' => 'bilan'])['visite']['id'];
+    accord($id, ['par' => 'Franchisé B', 'qui' => 'Claire Bureau']);
+    Db::exec('UPDATE con_visite SET consultant_nom = ?, statut = ? WHERE id = ?', [$consultant, $terminee ? 'terminee' : 'en_cours', $id]);
+    return $id;
+}
+function finSegments(int $id, array $s): void { http_response_code(200); $GLOBALS['corps'] = ['segments' => $s]; wr_visites_audio_fin((string) $id); }
+/** Date un dossier d'audio (ses fichiers puis lui-même) de `$jours` jours. */
+function vieillir(int $id, float $jours): void
+{
+    $d = vaChemin($id); $t = (int) (time() - $jours * 86400);
+    foreach (glob($d . '/*') ?: [] as $f) { touch($f, $t); }
+    touch($d, $t);
+}
+
+echo "Les segments par locuteur\n";
+$segs = vaSegmentsParLocuteur([
+    ['texte' => 'a', 'debut' => 0.0, 'fin' => 1.0, 'locuteur' => 'speaker_0'],
+    ['texte' => 'b', 'debut' => 1.0, 'fin' => 2.0, 'locuteur' => 'speaker_0'],
+    ['texte' => 'c', 'debut' => 2.5, 'fin' => 3.0, 'locuteur' => 'speaker_1']], 5.0);
+verifie('segments par locuteur : deux segments, « a b » et « c »', count($segs) === 2 && $segs[0]['texte'] === 'a b' && $segs[1]['texte'] === 'c', json_encode($segs));
+verifie('… décalés', $segs[0]['debut'] === 5.0 && $segs[0]['fin'] === 7.0 && $segs[1]['debut'] === 7.5 && $segs[0]['locuteur'] === 'speaker_0');
+
+echo "Les mots-clés\n";
+$m = ElevenLabs::mots(['Atelier', 'x', str_repeat('y', 51), 'Atelier', '  Halle  ', '']);
+verifie('2 à 50 caractères, sans doublon', $m === ['Atelier', 'Halle'], json_encode($m));
+verifie('10 000 caractères au plus', array_sum(array_map('mb_strlen', ElevenLabs::mots(array_map(static fn ($i) => str_pad((string) $i, 40, 'k'), range(1, 400))))) <= 10000);
+
+echo "Quand la transcription est prête\n";
+$il = static fn (float $h): string => date('Y-m-d H:i:s', (int) (time() - $h * 3600));
+$base = ['statut' => 'enregistrement', 'derniere_tranche_le' => $il(0.1), 'segments_attendus' => null, 'visite_statut' => 'terminee'];
+verifie('fin jamais reçue : visite terminée, dernière tranche il y a 3 h → prête', vaPrete(['derniere_tranche_le' => $il(3)] + $base, ['s1-00000.webm'], time()));
+verifie('… il y a 1 h, sans fin → pas encore', !vaPrete(['derniere_tranche_le' => $il(1)] + $base, ['s1-00000.webm'], time()));
+verifie('terminée, tous les segments attendus là → prête', vaPrete(['segments_attendus' => '{"s1":2,"s2":1}'] + $base, ['s1-00000.webm', 's1-00001.webm', 's2-00000.webm'], time()));
+verifie('terminée, un segment incomplet → pas encore', !vaPrete(['segments_attendus' => '{"s1":2,"s2":1}'] + $base, ['s1-00000.webm', 's2-00000.webm'], time()));
+verifie('en cours, tous les segments là → pas encore', !vaPrete(['segments_attendus' => '{"s1":1}', 'visite_statut' => 'en_cours'] + $base, ['s1-00000.webm'], time()));
+verifie('à transcrire (fichier déposé) → prête', vaPrete(['statut' => 'a_transcrire', 'visite_statut' => 'en_cours'] + $base, ['f1-00000.mp3'], time()));
+verifie('rien reçu → pas prête', !vaPrete(['statut' => 'a_transcrire'] + $base, [], time()));
+verifie('déjà transcrite ou en échec → pas prête', !vaPrete(['statut' => 'transcrite'] + $base, ['s1-00000.webm'], time()) && !vaPrete(['statut' => 'echec', 'derniere_tranche_le' => $il(3)] + $base, ['s1-00000.webm'], time()));
+
+echo "La transcription\n";
+$v2 = visiteEnregistree();
+// Le bilan n'a pas de module produit : la visite reçoit la checklist standard (Pain blanc, Croissants…) gelée.
+Db::exec('UPDATE con_visite SET checklist = ? WHERE id = ?', [json_encode(viChecklistStandard(), JSON_UNESCAPED_UNICODE), $v2]);
+tranche($v2, 's1', '0', 'AAA'); tranche($v2, 's1', '1', 'BBB'); tranche($v2, 's2', '0', 'CCC');
+finSegments($v2, ['s1' => 2, 's2' => 1]);
+$APPELS = [];
+$REPONSES = [[200, scribe([['bonjour', 0.0, 1.0, 'speaker_0'], ['madame', 1.2, 2.0, 'speaker_0'], ['oui', 2.5, 10.0, 'speaker_1']])],
+    [200, scribe([['merci', 0.5, 1.5, 'speaker_0']])]];
+$r = vaTranscrire($v2);
+verifie('vaTranscrire : ok', $r['ok'] === true && $r['erreur'] === null, json_encode($r));
+$c = $APPELS[0]['champs'] ?? [];
+verifie('champs de Scribe : scribe_v2, diarize, sans événements sonores', ($c['model_id'] ?? null) === 'scribe_v2' && ($c['diarize'] ?? null) === 'true' && ($c['tag_audio_events'] ?? null) === 'false', json_encode($c));
+verifie('… pas de language_code (langue détectée)', !array_key_exists('language_code', $c));
+verifie('… l’adresse de Scribe', ($APPELS[0]['url'] ?? '') === 'https://api.elevenlabs.io/v1/speech-to-text', (string) ($APPELS[0]['url'] ?? ''));
+$kt = (array) ($c['keyterms'] ?? []);
+verifie('… les mots-clés du magasin, du franchisé et du consultant', in_array('Atelier - Test', $kt, true) && in_array('Franchisé B', $kt, true) && in_array('Marie Conseil', $kt, true), json_encode($kt));
+verifie('… et les produits de la checklist', in_array('Pain blanc', $kt, true), json_encode($kt));
+verifie('deux segments : deux appels, tranches mises bout à bout', count($APPELS) === 2 && $APPELS[0]['contenu'] === 'AAABBB' && $APPELS[1]['contenu'] === 'CCC' && $APPELS[0]['mime'] === 'audio/webm', json_encode(array_map(static fn ($a) => $a['contenu'], $APPELS)));
+$t = vaTranscription($v2);
+$sg = json_decode((string) $t['segments'], true);
+verifie('… trois segments de locuteur', is_array($sg) && count($sg) === 3, (string) $t['segments']);
+verifie('… le second décalé de la durée du premier', abs(($sg[2]['debut'] ?? 0) - 10.5) < 1e-9 && abs(($sg[2]['fin'] ?? 0) - 11.5) < 1e-9, json_encode($sg[2] ?? null));
+verifie('… locuteurs s1:speaker_0 et s2:speaker_0 distincts', ($sg[0]['locuteur'] ?? '') === 's1:speaker_0' && ($sg[2]['locuteur'] ?? '') === 's2:speaker_0' && ($sg[1]['locuteur'] ?? '') === 's1:speaker_1');
+verifie('… les locuteurs gardés', json_decode((string) $t['locuteurs'], true) === ['s1:speaker_0', 's1:speaker_1', 's2:speaker_0'], (string) $t['locuteurs']);
+verifie('texte, langue, durée, modèle, coût', str_contains((string) $t['texte'], 'bonjour madame oui') && str_contains((string) $t['texte'], 'merci') && $t['langue'] === 'fra'
+    && (int) $t['duree_s'] === 12 && $t['modele'] === 'scribe_v2' && abs((float) $t['cout_usd'] - round(11.5 / 3600 * 0.40, 3)) < 1e-9, json_encode($t));
+verifie('audio effacé : le dossier n’existe plus', !is_dir(vaChemin($v2)));
+verifie('… audio_efface_le posé, statut transcrite', !empty($t['audio_efface_le']) && $t['statut'] === 'transcrite' && (int) $t['essais'] === 0);
+
+echo "Après la transcription, une tranche n'écrit plus rien\n";
+$r = tranche($v2, 's1', '7', 'tard');
+verifie('tranche après transcription : 200, rien d’écrit', http_response_code() === 200 && !empty($r['ok']) && !is_dir(vaChemin($v2)), json_encode($r));
+verifie('… statut toujours transcrite', vaTranscription($v2)['statut'] === 'transcrite');
+
+echo "Un mot-clé refusé\n";
+$tmp = tempnam(sys_get_temp_dir(), 'va'); file_put_contents($tmp, 'son');
+$APPELS = [];
+$REPONSES = [[400, ['detail' => ['status' => 'invalid', 'message' => 'Too many keywords']]], [200, scribe([['ok', 0.0, 1.0, 'speaker_0']])]];
+$res = ElevenLabs::transcrire($tmp, 'audio/webm', array_map(static fn ($i) => 'mot' . $i, range(1, 10)));
+verifie('un 400 sur les keywords : second essai avec la moitié', count($APPELS) === 2 && count($APPELS[0]['champs']['keyterms']) === 10 && count($APPELS[1]['champs']['keyterms']) === 5 && $res['texte'] === 'ok', json_encode(array_map(static fn ($a) => count($a['champs']['keyterms'] ?? []), $APPELS)));
+verifie('… le résultat : mots, langue, durée', $res['langue'] === 'fra' && abs($res['duree'] - 1.0) < 1e-9 && $res['mots'] === [['texte' => 'ok', 'debut' => 0.0, 'fin' => 1.0, 'locuteur' => 'speaker_0']], json_encode($res));
+$REPONSES = [[500, ['detail' => 'panne']]];
+try { ElevenLabs::transcrire($tmp, 'audio/webm', []); $leve = false; } catch (ElevenLabsErreur $e) { $leve = str_contains($e->getMessage(), '500'); }
+verifie('un 500 lève ElevenLabsErreur', $leve);
+@unlink($tmp);
+
+echo "Deux échecs débloquent\n";
+$v3 = visiteEnregistree();
+tranche($v3, 's1', '0', 'DDD'); finSegments($v3, ['s1' => 1]);
+$avant = count($JOURNAL);
+$REPONSES = [[500, ['detail' => 'panne']], [500, ['detail' => 'panne']]];
+$r1 = vaTranscrire($v3);
+$t = vaTranscription($v3);
+verifie('premier échec : essais 1, pas encore en échec', $r1['ok'] === false && (int) $t['essais'] === 1 && $t['statut'] !== 'echec' && str_contains((string) $t['erreur'], '500'), json_encode($t));
+$r2 = vaTranscrire($v3);
+$t = vaTranscription($v3);
+verifie('deux échecs : statut echec', $r2['ok'] === false && (int) $t['essais'] === 2 && $t['statut'] === 'echec', json_encode($t));
+verifie('… un journalAdd', count($JOURNAL) === $avant + 1 && str_contains((string) end($JOURNAL), 'transcription'), json_encode(array_slice($JOURNAL, $avant)));
+verifie('… le dossier gardé jusqu’à la purge', is_dir(vaChemin($v3)) && $t['audio_efface_le'] === null);
+tranche($v3, 's1', '1', 'tranche en retard');
+verifie('une tranche en retard ne remet pas « echec » en enregistrement', http_response_code() === 200 && vaTranscription($v3)['statut'] === 'echec');
+
+echo "L'horloge\n";
+// La première visite du banc (un fichier déposé, à transcrire) sort de la file : l'horloge ne voit que celles d'ici.
+Db::exec('UPDATE con_visite_transcription SET statut = ? WHERE visite_id = ?', ['echec', $auto]);
+http_response_code(200); $_GET = ['jeton' => 'faux'];
+$r = ep_visites_audio_cron(); $_GET = [];
+verifie('cron : jeton faux, 403', http_response_code() === 403, json_encode($r));
+$va = visiteEnregistree(); tranche($va, 's1', '0', 'EEE'); finSegments($va, ['s1' => 1]);
+$vb = visiteEnregistree(); tranche($vb, 's1', '0', 'FFF'); finSegments($vb, ['s1' => 1]);
+Db::exec('UPDATE con_visite_transcription SET derniere_tranche_le = ? WHERE visite_id = ?', [$il(0.5), $va]);
+$vc = visiteEnregistree('Marie Conseil', false); tranche($vc, 's1', '0', 'GGG');
+$APPELS = []; $REPONSES = [[200, scribe([['un', 0.0, 1.0, 'speaker_0']])], [200, scribe([['deux', 0.0, 1.0, 'speaker_0']])]];
+viSettingSet('visitesJeton', 'jeton-du-banc');
+http_response_code(200); $_GET = ['jeton' => 'jeton-du-banc'];
+$h = ep_visites_audio_cron(); $_GET = [];
+verifie('une visite par passage, la plus ancienne prête', count($APPELS) === 1 && ($h['transcrite'] ?? null) === $va && vaTranscription($va)['statut'] === 'transcrite' && vaTranscription($vb)['statut'] === 'enregistrement', json_encode($h));
+$h = vaHorloge();
+verifie('le passage suivant prend la suivante', ($h['transcrite'] ?? null) === $vb && vaTranscription($vb)['statut'] === 'transcrite', json_encode($h));
+$h = vaHorloge();
+verifie('une visite en cours n’est pas prise', ($h['transcrite'] ?? null) === null && vaTranscription($vc)['statut'] === 'enregistrement', json_encode($h));
+
+echo "La purge\n";
+$v5 = visiteEnregistree(); tranche($v5, 's1', '0', 'HHH');
+vieillir($v3, 8); vieillir($v5, 6);
+// Une tranche arrivée pendant la transcription de $v2 (déjà transcrite) : son dossier part à la purge, même récent.
+vaDossier($v2); file_put_contents(vaChemin($v2) . '/s1-00008.webm', 'pendant');
+vaDossier(4243); file_put_contents(vaChemin(4243) . '/s1-00000.webm', 'orphelin');
+verifie('un dossier orphelin (4243, aucune visite) existe avant la purge', is_dir(vaChemin(4243)));
+$n = vaPurger(time());
+verifie('purge à 7 jours : le dossier de 8 jours effacé', !is_dir(vaChemin($v3)) && !empty(vaTranscription($v3)['audio_efface_le']), (string) $n);
+verifie('… celui de 6 jours gardé', is_dir(vaChemin($v5)) && vaTranscription($v5)['audio_efface_le'] === null);
+verifie('… le dossier d’une visite qui n’existe plus effacé, même récent', !is_dir(vaChemin(4243)) && !is_dir(vaChemin(4242)));
+verifie('… celui d’une visite déjà transcrite effacé, même récent', !is_dir(vaChemin($v2)) && vaTranscription($v2)['statut'] === 'transcrite');
+verifie('… le compte', $n === 3, (string) $n);
+$r = tranche($v3, 's1', '2', 'après la purge');
+verifie('tranche après la purge : 200, rien d’écrit', http_response_code() === 200 && !is_dir(vaChemin($v3)), json_encode($r));
+
+echo "Effacer une visite efface son audio\n";
+http_response_code(200); $GLOBALS['corps'] = ['qui' => 'Claire Bureau'];
+$r = wr_visites_delete((string) $v5);
+verifie('DELETE /visites/{id} : la ligne de transcription et le dossier partent', http_response_code() === 200 && vaTranscription($v5) === null && !is_dir(vaChemin($v5)), json_encode($r));
+$c = viRemiseCompte();
+http_response_code(200); $GLOBALS['corps'] = ['confirmer' => 'EFFACER', 'attendu' => $c['visites'], 'qui' => 'Claire Bureau'];
+$r = wr_visites_remise();
+verifie('remise à zéro : plus aucune transcription ni dossier', http_response_code() === 200 && Db::row('SELECT COUNT(*) n FROM con_visite_transcription')['n'] == 0
+    && !is_dir(vaChemin($vc)) && !is_dir(vaChemin($auto)), json_encode($r));
 
 echo "\n$ok réussi(s), $ko en échec\n";
 exit($ko === 0 ? 0 : 1);

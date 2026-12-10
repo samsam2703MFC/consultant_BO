@@ -1138,9 +1138,10 @@ function wr_visites_put(string $id): array
 /**
  * DELETE /visites/{id} — effacer une visite (11/11/2026, demande de Sam), à n'importe quelle étape : la visite et tout ce
  * qu'elle a produit — ses réponses, ses photos (fichiers compris), les points nés pendant elle et leur historique, les
- * tâches de son type. Une visite à venir est d'abord annulée comme par PUT statut annulee : l'agenda du consultant reçoit
- * l'annulation et le franchisé d'une visite annoncée qui avait reçu l'ordre du jour est prévenu. Sans retour possible :
- * l'écran le demande avant. Rend ce qui a été effacé.
+ * tâches de son type, son enregistrement (sa ligne de con_visite_transcription et son dossier d'audio, lot 3). Une
+ * visite à venir est d'abord annulée comme par PUT statut annulee : l'agenda du consultant reçoit l'annulation et le
+ * franchisé d'une visite annoncée qui avait reçu l'ordre du jour est prévenu. Sans retour possible : l'écran le demande
+ * avant. Rend ce qui a été effacé.
  */
 function wr_visites_delete(string $id): array
 {
@@ -1161,6 +1162,8 @@ function wr_visites_delete(string $id): array
     $phIds = array_map(static fn (array $r): int => (int) $r['id'], $photos);
     $inF = implode(',', array_fill(0, count($phIds), '?'));
     $n = ['reponses' => 0, 'photos' => count($phIds), 'points' => count($plans), 'taches' => 0];
+    // Le rapport automatique (lot 3) : la table avant la transaction (un CREATE TABLE y validerait tout sous MySQL).
+    if (function_exists('ensureVisitesAudio')) { ensureVisitesAudio(); }
     $pdo = Db::pdo();
     $pdo->beginTransaction();
     try {
@@ -1178,6 +1181,7 @@ function wr_visites_delete(string $id): array
         if (function_exists('ensureVisitesCadre')) { $n['taches'] = Db::exec('DELETE FROM con_consultant_tache WHERE visite_id = ?', [$vid]); }
         // Les contrôles qualité de la visite (26/11/2026) restent ceux du magasin, détachés.
         if (function_exists('aqDetacherVisites')) { aqDetacherVisites('visite_id = ?', [$vid]); }
+        if (function_exists('ensureVisitesAudio')) { Db::exec('DELETE FROM con_visite_transcription WHERE visite_id = ?', [$vid]); }
         Db::exec('DELETE FROM con_visite WHERE id = ?', [$vid]);
         $pdo->commit();
     } catch (Throwable $e) {
@@ -1185,6 +1189,8 @@ function wr_visites_delete(string $id): array
         http_response_code(500);
         return ['error' => 'visite non effacée : ' . $e->getMessage()];
     }
+    // L'audio de la visite (prive/visites-audio/<visite>/), une fois la base à jour.
+    if (function_exists('vaEffacer')) { vaEffacer($vid); }
     // Les fichiers, une fois la base à jour : seulement ceux rangés sous uploads/visites/.
     foreach ($photos as $p) {
         $chemin = (string) $p['chemin'];
@@ -1203,10 +1209,10 @@ function wr_visites_delete(string $id): array
  * des tests »). GET /visites/remise-a-zero compte ce qui partirait ; POST l'efface, avec { confirmer: "EFFACER",
  * attendu: <le nombre de visites compté> }. Tout part, comme par DELETE /visites/{id} pour chacune : les visites, leurs
  * réponses, leurs photos (fichiers compris, et les photos de correction de leurs points), les points nés pendant elles et
- * leur historique, leurs tâches, les missions du helpdesk qui leur étaient confiées. SANS PRÉVENIR PERSONNE (choix de
- * Sam) : ni annulation dans l'agenda du consultant, ni courriel au franchisé. Restent : les points nés hors visite
- * (client mystère, hors visite) — une photo effacée qui leur servait de preuve en est détachée —, le client mystère, le
- * fil du franchisé, les réglages et le journal. Le compteur des numéros de visite n'est pas remis à 1 : une tablette qui
+ * leur historique, leurs tâches, les missions du helpdesk qui leur étaient confiées, leurs transcriptions et leur audio
+ * (lot 3). SANS PRÉVENIR PERSONNE (choix de Sam) : ni annulation dans l'agenda du consultant, ni courriel au franchisé.
+ * Restent : les points nés hors visite (client mystère, hors visite) — une photo effacée qui leur servait de preuve en est
+ * détachée —, le client mystère, le fil du franchisé, les réglages et le journal. Le compteur des numéros de visite n'est pas remis à 1 : une tablette qui
  * garde une visite effacée écrirait sinon dans la nouvelle visite du même numéro.
  */
 
@@ -1266,6 +1272,7 @@ function wr_visites_remise(): array
         return $n;
     };
     $phIds = array_keys($c['photos']);
+    if (function_exists('ensureVisitesAudio')) { ensureVisitesAudio(); }
     $pdo = Db::pdo();
     $pdo->beginTransaction();
     try {
@@ -1279,6 +1286,7 @@ function wr_visites_remise(): array
         if (function_exists('ensureVisitesCadre')) { Db::exec('DELETE FROM con_consultant_tache WHERE visite_id IS NOT NULL AND visite_id <= ?', [$max]); }
         if (function_exists('hdkTable')) { Db::exec('DELETE FROM con_hdk_mission WHERE visite_id <= ?', [$max]); }
         if (function_exists('aqDetacherVisites')) { aqDetacherVisites('visite_id <= ?', [$max]); }
+        if (function_exists('ensureVisitesAudio')) { Db::exec('DELETE FROM con_visite_transcription WHERE visite_id <= ?', [$max]); }
         Db::exec('DELETE FROM con_visite WHERE id <= ?', [$max]);
         $pdo->commit();
     } catch (Throwable $e) {
@@ -1286,6 +1294,8 @@ function wr_visites_remise(): array
         http_response_code(500);
         return ['error' => 'rien n’a été effacé : ' . $e->getMessage()];
     }
+    // L'audio des visites effacées (prive/visites-audio/<visite>/), une fois la base à jour.
+    if (function_exists('vaDossiersVisites')) { foreach (array_keys(vaDossiersVisites()) as $id) { if ($id <= $max) { vaEffacer($id); } } }
     // Les fichiers, une fois la base à jour : seulement ceux rangés sous uploads/visites/.
     $fichiers = 0;
     foreach ($c['photos'] as $chemin) {

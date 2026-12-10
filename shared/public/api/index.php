@@ -1040,6 +1040,8 @@ function route(string $method, string $path): mixed
             $path === '/visites/app'                   => ep_visites_app(),
             $path === '/visites/synthese'              => ep_visites_synthese(),
             $path === '/visites/cron'                  => ep_visites_cron(),
+            // La transcription des visites enregistrées (10/12/2026, lot 3, consultant/src/visites_audio.php) : jeton des visites.
+            $path === '/visites/audio/cron'            => ep_visites_audio_cron(),
             $path === '/visites/reglages'              => ep_visites_reglages(),
             $path === '/visites/conformite'            => ep_visites_conformite(),
             $path === '/visites/campagnes'             => ep_visites_campagnes(),

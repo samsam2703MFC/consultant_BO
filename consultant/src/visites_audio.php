@@ -19,11 +19,20 @@ declare(strict_types=1);
  *
  * Le dossier : `/var/lib/consulant_bo/prive/visites-audio/<visite>/` (hors web, hors livraison, créé par shared/bin/deploy.sh),
  * ou le réglage `visitesAudioDossier` (bancs). L'audio n'y reste pas après usage : effacé dès la transcription faite, au plus
- * tard après `visitesAudioJours` (tâches suivantes du lot).
+ * tard après `visitesAudioJours` (7 jours) ; le dossier d'une visite effacée part avec elle.
+ *
+ *   - La TRANSCRIPTION (Task 2) : l'horloge `GET /visites/audio/cron?jeton=` (bin/visites_audio_cron.sh, toutes les 5
+ *     minutes) prend **une** visite prête par passage (vaPrete : terminée avec tous ses segments, ou dernière tranche il y a
+ *     plus de 2 h, ou un fichier déposé), envoie chaque segment, tranches mises bout à bout, à ElevenLabs Scribe
+ *     (shared/src/elevenlabs.php), garde le texte et les segments par locuteur (`s1:speaker_0`), puis efface le dossier.
+ *     Deux échecs : statut `echec`, journalisé ; l'audio attend la purge.
  *
  * Table `con_visite_transcription` (ensureVisitesAudio) : une ligne par visite, l'état de l'enregistrement et de sa
  * transcription. Banc : php consultant/bin/tests_visites_rapport_auto.php.
  */
+
+// La transcription par ElevenLabs Scribe (le client partagé, la clé par erpCle).
+require_once __DIR__ . '/../../shared/src/elevenlabs.php';
 
 /** Le dossier de l'audio, sans le réglage `visitesAudioDossier`. */
 const VA_DOSSIER = '/var/lib/consulant_bo/prive/visites-audio';
@@ -33,6 +42,20 @@ const VA_TRANCHE_MAX = 5 * 1048576;
 const VA_TRANCHE_TYPES = ['audio/webm' => 'webm', 'audio/ogg' => 'ogg', 'audio/mp4' => 'mp4'];
 /** L'état d'un enregistrement et de sa transcription. */
 const VA_STATUTS = ['enregistrement', 'a_transcrire', 'transcrite', 'brouillon', 'echec'];
+/** Les segments `f<n>` sont réservés au fichier déposé (`f1`) : une tranche n'en prend jamais le nom. */
+const VA_SEGMENT_FICHIER = '/^f\d+\z/';
+/** La sorte de son envoyée à Scribe, d'après l'extension du fichier gardé. */
+const VA_EXT_MIME = ['webm' => 'audio/webm', 'ogg' => 'audio/ogg', 'opus' => 'audio/ogg', 'mp4' => 'audio/mp4', 'mp3' => 'audio/mpeg',
+    'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'wav' => 'audio/wav', 'flac' => 'audio/flac', '3gp' => 'audio/3gpp', 'amr' => 'audio/amr'];
+/** Un fichier d'audio gardé : `<segment>-<index sur 5 chiffres>.<ext>`. */
+const VA_FICHIER_NOM = '/^([a-z0-9]{1,16})-(\d{5})\.([a-z0-9]{1,5})\z/';
+/** Le prix de Scribe : 0,40 $ par heure d'audio. */
+const VA_PRIX_HEURE_USD = 0.40;
+/** Sans fin reçue, une visite est prête 2 h après sa dernière tranche. */
+const VA_PRETE_SANS_FIN_S = 2 * 3600;
+/** Deux échecs de transcription : la visite passe en `echec` (l'envoi du rapport se débloque). */
+const VA_ESSAIS_MAX = 2;
+
 /** Les extensions des sortes de son connues d'un fichier déposé (une autre sorte audio/* prend celle de son nom). */
 const VA_FICHIER_EXT = ['audio/webm' => 'webm', 'audio/ogg' => 'ogg', 'audio/opus' => 'opus', 'audio/mp4' => 'mp4', 'video/mp4' => 'mp4',
     'audio/mpeg' => 'mp3', 'audio/mp3' => 'mp3', 'audio/x-m4a' => 'm4a', 'audio/m4a' => 'm4a', 'audio/aac' => 'aac',
@@ -105,12 +128,20 @@ function vaSegmentValide(string $s): bool
     return preg_match('/^[a-z0-9]{1,16}\z/', $s) === 1;
 }
 
+/** Les fichiers d'audio d'une visite (`<segment>-<index>.<ext>`, triés), sans créer le dossier. */
+function vaFichiers(int $visite): array
+{
+    $d = vaChemin($visite);
+    if (!is_dir($d)) { return []; }
+    $f = array_values(array_filter(scandir($d) ?: [], static fn (string $f): bool => preg_match(VA_FICHIER_NOM, $f) === 1));
+    sort($f, SORT_STRING);
+    return $f;
+}
+
 /** Les tranches reçues d'une visite (ses fichiers `<segment>-<index>.<ext>`), sans créer le dossier. */
 function vaTranches(int $visite): int
 {
-    $d = vaChemin($visite);
-    if (!is_dir($d)) { return 0; }
-    return count(array_filter(scandir($d) ?: [], static fn (string $f): bool => preg_match('/^[a-z0-9]{1,16}-\d{5}\.[a-z0-9]{1,5}\z/', $f) === 1));
+    return count(vaFichiers($visite));
 }
 
 /* --- la ligne de transcription ------------------------------------------------- */
@@ -171,7 +202,9 @@ function wr_visites_accord(string $id): array
     $pose = Db::exec('UPDATE con_visite SET enreg_accord_le = ?, enreg_accord_par = ?, maj_le = ? WHERE id = ? AND enreg_accord_le IS NULL',
         [$now, $par, $now, (int) $v['id']]) > 0;
     if ($pose) {
-        journalAdd($par, 'Visite', null, 'Visite ' . (int) $v['id'] . ' : accord d’enregistrement donné par ' . $par);
+        // Au nom de l'utilisateur du cockpit (`qui`, comme les autres écritures de la visite) ; le franchisé dans le texte.
+        journalAdd(viQui(body() + ['qui' => ((string) ($v['consultant_nom'] ?? '')) ?: 'Consultant']), 'Visite', null,
+            'Visite ' . (int) $v['id'] . ' : accord d’enregistrement donné par ' . $par);
     }
     return ['ok' => true, 'deja' => !$pose, 'visite' => viVisiteLigne(Db::row('SELECT * FROM con_visite WHERE id = ?', [(int) $v['id']]))];
 }
@@ -188,6 +221,7 @@ function wr_visites_audio_post(string $id, ?string $corps = null, ?string $type 
     $segment = (string) ($_GET['segment'] ?? '');
     $index = (string) ($_GET['index'] ?? '');
     if (!vaSegmentValide($segment)) { http_response_code(422); return ['error' => 'segment illisible (a-z et 0-9, 16 au plus)']; }
+    if (preg_match(VA_SEGMENT_FICHIER, $segment) === 1) { http_response_code(422); return ['error' => 'segment réservé au fichier déposé (f1, f2…)']; }
     if (preg_match('/^\d{1,5}\z/', $index) !== 1) { http_response_code(422); return ['error' => 'index illisible (0 à 99999)']; }
     $trop = ['error' => 'tranche trop lourde : ' . (VA_TRANCHE_MAX / 1048576) . ' Mo au plus'];
     if ($corps === null) {
@@ -200,6 +234,12 @@ function wr_visites_audio_post(string $id, ?string $corps = null, ?string $type 
     if ($ext === null) { http_response_code(415); return ['error' => 'sorte de son refusée (audio/webm, audio/ogg ou audio/mp4)']; }
     if ($corps === '') { http_response_code(422); return ['error' => 'tranche vide']; }
     $vid = (int) $v['id'];
+    // La transcription est faite, ou l'audio déjà effacé : une tranche en retard n'est plus gardée (l'audio ne reste pas
+    // sur le serveur après usage) ; 200, pour que la tablette la retire de sa file.
+    $t = vaTranscription($vid);
+    if ($t !== null && (in_array($t['statut'], ['transcrite', 'brouillon'], true) || !empty($t['audio_efface_le']))) {
+        return ['ok' => true, 'ignoree' => true, 'raison' => 'transcription faite : l’audio n’est plus gardé'];
+    }
     $nom = sprintf('%s-%05d', $segment, (int) $index);
     $dossier = vaDossier($vid);
     // Déjà reçue (la tablette rejoue après une coupure) : 200, rien de réécrit, rien de compté deux fois.
@@ -212,11 +252,9 @@ function wr_visites_audio_post(string $id, ?string $corps = null, ?string $type 
         @unlink($tmp);
         http_response_code(500); return ['error' => 'le serveur n’a pas pu garder la tranche'];
     }
-    // Une transcription déjà faite n'est pas remise en attente par une tranche en retard.
-    $t = vaTranscription($vid);
-    $champs = ['derniere_tranche_le' => date('Y-m-d H:i:s')];
-    if (!in_array($t['statut'] ?? null, ['transcrite', 'brouillon'], true)) { $champs['statut'] = 'enregistrement'; }
-    vaMaj($vid, $champs);
+    // La première tranche crée la ligne en `enregistrement` ; une tranche en retard ne change jamais le statut (« à
+    // transcrire » d'un fichier déposé, « echec » après deux essais).
+    vaMaj($vid, ['derniere_tranche_le' => date('Y-m-d H:i:s')]);
     return ['ok' => true, 'fichier' => basename($cible), 'octets' => strlen($corps)];
 }
 
@@ -271,7 +309,8 @@ function vaGarderFichier(int $visite, string $chemin, string $mime, string $nom,
     if (!$ok) { return null; }
     @chmod($cible, 0600);
     foreach (glob($dossier . '/f1-00000.*') ?: [] as $ancien) { if ($ancien !== $cible) { @unlink($ancien); } }
-    vaMaj($visite, ['statut' => 'a_transcrire', 'derniere_tranche_le' => date('Y-m-d H:i:s')]);
+    // Un nouvel audio à transcrire : l'effacement et les essais d'un audio précédent ne valent plus pour lui.
+    vaMaj($visite, ['statut' => 'a_transcrire', 'derniere_tranche_le' => date('Y-m-d H:i:s'), 'audio_efface_le' => null, 'essais' => 0, 'erreur' => null]);
     return ['fichier' => basename($cible), 'octets' => (int) filesize($cible)];
 }
 
@@ -296,4 +335,236 @@ function wr_visites_audio_fichier(string $id): array
     $g = vaGarderFichier((int) $v['id'], $tmp, $mime, (string) ($f['name'] ?? ''), true);
     if ($g === null) { http_response_code(500); return ['error' => 'le serveur n’a pas pu garder le fichier']; }
     return ['ok' => true] + $g;
+}
+
+/* --- la transcription (Task 2) ---------------------------------------------------- */
+
+/**
+ * Les mots-clés d'une visite pour Scribe : le magasin (nom et nom court), son franchisé, qui a donné l'accord, le
+ * consultant, les produits de la checklist de la visite (le libellé avant « — » : « Pain blanc »).
+ */
+function vaMotsCles(array $v): array
+{
+    $mag = viMagasins()[(string) $v['shop_id']] ?? [];
+    $mots = [(string) ($mag['nom'] ?? ''), (string) ($mag['court'] ?? ''), (string) ($mag['fr'] ?? ''),
+        (string) ($v['enreg_accord_par'] ?? ''), (string) ($v['consultant_nom'] ?? '')];
+    foreach (function_exists('viChecklistVisite') ? viChecklistVisite($v) : [] as $m) {
+        if (!is_array($m) || ($m['id'] ?? '') !== 'produit') { continue; }
+        foreach ((array) ($m['points'] ?? []) as $p) {
+            if (is_array($p) && ($l = trim((string) ($p['libelle'] ?? ''))) !== '') { $mots[] = trim(explode(' — ', $l)[0]); }
+        }
+    }
+    return ElevenLabs::mots($mots);
+}
+
+/**
+ * Les mots d'un segment réunis par locuteur : les mots consécutifs du même locuteur font un segment {locuteur, debut, fin,
+ * texte}, décalé de `$decalage` secondes (la durée des segments d'enregistrement d'avant).
+ */
+function vaSegmentsParLocuteur(array $mots, float $decalage): array
+{
+    $out = [];
+    foreach ($mots as $m) {
+        $loc = (string) ($m['locuteur'] ?? ''); $t = trim((string) ($m['texte'] ?? ''));
+        if ($t === '') { continue; }
+        $d = (float) ($m['debut'] ?? 0) + $decalage; $f = (float) ($m['fin'] ?? 0) + $decalage;
+        $n = count($out) - 1;
+        if ($n >= 0 && $out[$n]['locuteur'] === $loc) { $out[$n]['texte'] .= ' ' . $t; $out[$n]['fin'] = max($out[$n]['fin'], $f); continue; }
+        $out[] = ['locuteur' => $loc, 'debut' => $d, 'fin' => $f, 'texte' => $t];
+    }
+    return $out;
+}
+
+/**
+ * Une visite est prête à transcrire quand : un fichier a été déposé (`a_transcrire`) ; ou elle est terminée et chaque
+ * segment attendu (`/audio/fin`) a ses tranches ; ou sa dernière tranche a plus de 2 h (la fin n'est jamais arrivée).
+ * `$t` : la ligne de transcription, avec `visite_statut` (le statut de la visite) ; `$fichiers` : vaFichiers.
+ */
+function vaPrete(array $t, array $fichiers, int $maintenant): bool
+{
+    if ($fichiers === [] || !empty($t['audio_efface_le'])) { return false; }
+    $statut = (string) ($t['statut'] ?? '');
+    if ($statut === 'a_transcrire') { return true; }
+    if ($statut !== 'enregistrement') { return false; }
+    $der = !empty($t['derniere_tranche_le']) ? strtotime((string) $t['derniere_tranche_le']) : false;
+    if ($der !== false && $maintenant - $der > VA_PRETE_SANS_FIN_S) { return true; }
+    if (($t['visite_statut'] ?? '') !== 'terminee') { return false; }
+    $attendus = json_decode((string) ($t['segments_attendus'] ?? ''), true);
+    if (!is_array($attendus) || $attendus === []) { return false; }
+    $recues = [];
+    foreach ($fichiers as $f) { if (preg_match(VA_FICHIER_NOM, $f, $m) === 1) { $recues[$m[1]] = ($recues[$m[1]] ?? 0) + 1; } }
+    foreach ($attendus as $seg => $n) { if (($recues[(string) $seg] ?? 0) < (int) $n) { return false; } }
+    return true;
+}
+
+/** Les segments reçus d'une visite, dans l'ordre de l'écoute : `f1` (le fichier déposé), puis `s1`, `s2`… par numéro. */
+function vaSegments(int $visite): array
+{
+    $segs = [];
+    foreach (vaFichiers($visite) as $f) {
+        if (preg_match(VA_FICHIER_NOM, $f, $m) === 1) { $segs[$m[1]][(int) $m[2]] = $f; }
+    }
+    uksort($segs, static function (string $a, string $b): int {
+        $cle = static fn (string $s): array => [str_starts_with($s, 'f') ? 0 : 1, preg_match('/(\d+)\z/', $s, $m) === 1 ? (int) $m[1] : 0, $s];
+        return $cle($a) <=> $cle($b);
+    });
+    foreach ($segs as &$t) { ksort($t); }
+    return $segs;
+}
+
+/** Efface le dossier d'audio d'une visite (tout ce qu'il contient). Rend vrai s'il n'existe plus. */
+function vaEffacer(int $visite): bool
+{
+    $d = vaChemin($visite);
+    if (!is_dir($d)) { return true; }
+    foreach (scandir($d) ?: [] as $f) {
+        if ($f === '.' || $f === '..') { continue; }
+        is_dir($d . '/' . $f) && !is_link($d . '/' . $f) ? @rmdir($d . '/' . $f) : @unlink($d . '/' . $f);
+    }
+    return @rmdir($d) || !is_dir($d);
+}
+
+/**
+ * Transcrit une visite : chaque segment, tranches mises bout à bout dans l'ordre, part à Scribe ; ses mots, décalés de la
+ * durée des segments d'avant, sont réunis par locuteur (`s1:speaker_0` : deux segments sont deux sessions, leurs
+ * locuteurs ne se confondent pas). Écrit texte, segments, locuteurs, langue, durée, modèle et coût, statut `transcrite`,
+ * puis efface le dossier (`audio_efface_le`). Un échec compte un essai ; au deuxième, statut `echec`, journalisé, et
+ * l'audio attend la purge.
+ */
+function vaTranscrire(int $visite): array
+{
+    vaSchema();
+    $v = Db::row('SELECT * FROM con_visite WHERE id = ?', [$visite]);
+    $t = vaTranscription($visite);
+    $assembles = [];
+    try {
+        if ($v === null) { throw new RuntimeException('visite inconnue'); }
+        $segs = vaSegments($visite);
+        if ($segs === []) { throw new RuntimeException('aucun audio reçu'); }
+        $mots = vaMotsCles($v);
+        $dossier = vaChemin($visite);
+        $textes = []; $segments = []; $locuteurs = []; $langues = []; $decalage = 0.0;
+        foreach ($segs as $seg => $tranches) {
+            $ext = (string) pathinfo((string) reset($tranches), PATHINFO_EXTENSION);
+            // Les tranches d'un segment ne se lisent que bout à bout (sans en-tête WebM, une tranche seule ne se lit pas).
+            $fichier = $dossier . '/.' . $seg . '-assemble.' . $ext;
+            $assembles[] = $fichier;
+            $out = @fopen($fichier, 'wb');
+            if ($out === false) { throw new RuntimeException('le serveur n’a pas pu assembler ' . $seg); }
+            foreach ($tranches as $f) {
+                $in = @fopen($dossier . '/' . $f, 'rb');
+                if ($in === false) { fclose($out); throw new RuntimeException('tranche illisible : ' . $f); }
+                stream_copy_to_stream($in, $out); fclose($in);
+            }
+            fclose($out); @chmod($fichier, 0600);
+            $r = ElevenLabs::transcrire($fichier, VA_EXT_MIME[$ext] ?? 'audio/webm', $mots);
+            @unlink($fichier);
+            $ms = array_map(static fn (array $m): array => ['locuteur' => $seg . ':' . $m['locuteur']] + $m, $r['mots']);
+            foreach (vaSegmentsParLocuteur($ms, $decalage) as $s) {
+                $segments[] = $s;
+                if (!in_array($s['locuteur'], $locuteurs, true)) { $locuteurs[] = $s['locuteur']; }
+            }
+            if ($r['texte'] !== '') { $textes[] = $r['texte']; }
+            if ($r['langue'] !== '') { $langues[$r['langue']] = ($langues[$r['langue']] ?? 0) + 1; }
+            $decalage += (float) $r['duree'];
+        }
+        arsort($langues);
+        vaMaj($visite, ['statut' => 'transcrite', 'texte' => implode("\n\n", $textes),
+            'segments' => json_encode($segments, JSON_UNESCAPED_UNICODE), 'locuteurs' => json_encode($locuteurs, JSON_UNESCAPED_UNICODE),
+            'langue' => $langues !== [] ? mb_substr((string) array_key_first($langues), 0, 8) : null, 'duree_s' => (int) round($decalage),
+            'modele' => ElevenLabs::MODELE, 'cout_usd' => round($decalage / 3600 * VA_PRIX_HEURE_USD, 3), 'erreur' => null]);
+        // L'audio ne reste pas après usage.
+        vaEffacer($visite);
+        vaMaj($visite, ['audio_efface_le' => date('Y-m-d H:i:s')]);
+        return ['ok' => true, 'erreur' => null];
+    } catch (Throwable $e) {
+        foreach ($assembles as $f) { @unlink($f); }
+        $essais = (int) ($t['essais'] ?? 0) + 1;
+        $msg = mb_substr($e->getMessage(), 0, 500);
+        $champs = ['essais' => $essais, 'erreur' => $msg];
+        if ($essais >= VA_ESSAIS_MAX) { $champs['statut'] = 'echec'; }
+        vaMaj($visite, $champs);
+        if ($essais >= VA_ESSAIS_MAX && function_exists('journalAdd')) {
+            $court = $v !== null ? (viMagasins()[(string) $v['shop_id']]['court'] ?? (string) $v['shop_id']) : '';
+            journalAdd('Horloge', 'Visite', null, 'Visite ' . $visite . ($court !== '' ? ' (' . $court . ')' : '') . ' : la transcription a échoué '
+                . $essais . ' fois (ElevenLabs), pas de brouillon : à rédiger à la main — ' . $msg);
+        }
+        return ['ok' => false, 'erreur' => $msg];
+    }
+}
+
+/** Les dossiers d'audio rangés sous la racine : visite => chemin (les noms qui ne sont pas un numéro sont laissés). */
+function vaDossiersVisites(): array
+{
+    $r = vaRacine(); $out = [];
+    if (!is_dir($r)) { return []; }
+    foreach (scandir($r) ?: [] as $f) {
+        if (ctype_digit($f) && is_dir($r . '/' . $f) && !is_link($r . '/' . $f)) { $out[(int) $f] = $r . '/' . $f; }
+    }
+    return $out;
+}
+
+/**
+ * La purge : efface le dossier d'une visite qui n'existe plus, ou déjà transcrite (une tranche arrivée pendant la
+ * transcription), quel que soit son âge, et celui dont le dernier fichier a plus de `visitesAudioJours` jours (7 par
+ * défaut) ; pose `audio_efface_le`. Rend le nombre de dossiers effacés.
+ */
+function vaPurger(int $maintenant): int
+{
+    vaSchema();
+    $jours = (int) setting('visitesAudioJours', 7);
+    $limite = $maintenant - max(1, $jours) * 86400;
+    $n = 0;
+    foreach (vaDossiersVisites() as $id => $d) {
+        $existe = Db::row('SELECT id FROM con_visite WHERE id = ?', [$id]) !== null;
+        $faite = in_array(vaTranscription($id)['statut'] ?? null, ['transcrite', 'brouillon'], true);
+        if ($existe && !$faite) {
+            $age = (int) @filemtime($d);
+            foreach (scandir($d) ?: [] as $f) { if ($f !== '.' && $f !== '..') { $age = max($age, (int) @filemtime($d . '/' . $f)); } }
+            if ($age >= $limite) { continue; }
+        }
+        if (!vaEffacer($id)) { continue; }
+        $n++;
+        if (vaTranscription($id) !== null) { vaMaj($id, ['audio_efface_le' => date('Y-m-d H:i:s', $maintenant)]); }
+    }
+    return $n;
+}
+
+/**
+ * L'horloge de la transcription (GET /visites/audio/cron?jeton=, toutes les 5 minutes) : **une** visite par passage, la
+ * plus ancienne prête (un appel à Scribe dure jusqu'à 15 minutes), puis le brouillon (vaBrouillon, s'il existe), puis la
+ * purge. Un seul passage à la fois (GET_LOCK ; sans verrou sous SQLite).
+ */
+function vaHorloge(): array
+{
+    vaSchema();
+    $verrou = true; $pris = false;
+    try { $l = Db::row('SELECT GET_LOCK(\'visites_audio\', 0) AS l'); $verrou = $l === null || (int) $l['l'] === 1; $pris = $verrou; } catch (Throwable $e) { /* sans verrou (SQLite) */ }
+    if (!$verrou) { return ['ok' => true, 'rien' => 'un passage tourne déjà']; }
+    @set_time_limit(1000);
+    ignore_user_abort(true);
+    try {
+        $maintenant = time();
+        $choisie = null;
+        $lignes = Db::rows('SELECT t.*, v.statut AS visite_statut FROM con_visite_transcription t JOIN con_visite v ON v.id = t.visite_id
+            WHERE t.statut IN (\'enregistrement\', \'a_transcrire\') AND t.audio_efface_le IS NULL ORDER BY t.derniere_tranche_le, t.visite_id');
+        foreach ($lignes as $t) {
+            if (vaPrete($t, vaFichiers((int) $t['visite_id']), $maintenant)) { $choisie = (int) $t['visite_id']; break; }
+        }
+        $out = ['ok' => true, 'transcrite' => null];
+        if ($choisie !== null) { $out['transcrite'] = $choisie; $out['resultat'] = vaTranscrire($choisie); }
+        if (function_exists('vaBrouillon')) { $out['brouillon'] = vaBrouillon(); }
+        $out['purges'] = vaPurger(time());
+        return $out;
+    } finally {
+        if ($pris) { try { Db::row('SELECT RELEASE_LOCK(\'visites_audio\') AS l'); } catch (Throwable $e) { /* rien à rendre */ } }
+    }
+}
+
+/** GET /visites/audio/cron?jeton= — l'horloge de la transcription (le jeton des visites, comme les autres horloges). */
+function ep_visites_audio_cron(): array
+{
+    $jeton = (string) ($_GET['jeton'] ?? '');
+    if ($jeton === '' || !hash_equals((string) setting('visitesJeton', ''), $jeton)) { http_response_code(403); return ['error' => 'jeton invalide']; }
+    return vaHorloge();
 }
