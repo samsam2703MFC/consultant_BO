@@ -195,12 +195,12 @@ const reglageCorps = v => ({ photo: v.photo, reponse: v.reponse,
   min: v.reponse === 'nombre' ? num(v.min) : null, max: v.reponse === 'nombre' ? num(v.max) : null, unite: v.reponse === 'nombre' && String(v.unite || '').trim() ? String(v.unite).trim() : null,
   score: !SANS_SCORE(v.reponse) && !!v.score, poids: SANS_SCORE(v.reponse) ? 1 : (Number(v.poids) || 1) });
 // Ce qui a changé dans un contrôle ouvert, pour PUT /visites/controles/{tache} (un champ absent garde sa valeur). Une tâche du magasin
-// n'envoie ni nom, ni néerlandais, ni photo : ils se changent dans TF Buddy.
+// n'envoie ni nom ni néerlandais (ils se changent dans TF Buddy) ; sa photo, seulement entre aucune et facultative.
 function reglageEcart(avant, apres, magasin){
   const a = reglageCorps(avant), b = reglageCorps(apres), o = {};
   Object.keys(b).forEach(k => { if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) { o[k] = b[k]; } });
   if ('score' in o || 'poids' in o) { o.score = b.score; o.poids = b.poids; }
-  if (magasin) { delete o.photo; return o; }
+  if (magasin) { return o; }
   if (apres.nom.trim() && apres.nom.trim() !== avant.nom.trim()) { o.nom = apres.nom.trim(); }
   if (apres.nomNl.trim() !== avant.nomNl.trim()) { o.nomNl = apres.nomNl.trim(); }
   return o;
@@ -257,8 +257,10 @@ function editeurVals(v, set, o){
   return {
     nom: o.nom ? { v: v.nom, off: o.nom === 'gris', set: e => set({ nom: e.target.value }) } : null,
     nl: v.nomNl, nlOff: magasin, setNl: e => set({ nomNl: e.target.value }),
+    // Une tâche de visite : le cockpit décide de sa photo requise, tout se choisit. Une tâche du magasin : la photo requise est celle
+    // de TF Buddy — qui la demande ne descend pas sous « obligatoire », qui ne la demande pas n'y monte pas.
     photos: PHOTOS.map(([c, nom]) => ({ nom, on: v.photo === c, fn: () => set({ photo: c }),
-      off: magasin ? MAGASIN_AIDE : o.photoRequise && c !== 'obligatoire' ? 'La tâche TF Buddy demande la photo' : '' })),
+      off: !magasin ? '' : o.photoRequise ? (c !== 'obligatoire' ? 'La tâche TF Buddy demande la photo' : '') : (c === 'obligatoire' ? MAGASIN_AIDE : '') })),
     reponses: REPONSES.map(([c, nom]) => ({ v: c, nom, on: v.reponse === c })),
     setReponse: e => { const r = e.target.value; set(cur => SANS_SCORE(r) ? { reponse: r, score: false, poids: 1 } : { reponse: r, score: SANS_SCORE(cur.reponse) ? true : cur.score }); },
     nombre: v.reponse === 'nombre' ? { unite: v.unite, min: v.min, max: v.max, setUnite: e => set({ unite: e.target.value }), setMin: e => set({ min: e.target.value }), setMax: e => set({ max: e.target.value }) } : null,
@@ -313,8 +315,9 @@ function formDeposer(f0, k, cible, module){
   L.splice(i, 0, Object.assign({}, l, { module }));
   return formOrdonne(Object.assign({}, f, { lignes: L }));
 }
-const formCorps = f => formOrdonne(f).lignes.map(l => ({ tache: l.tache || null, module: l.module,
-  nouvelle: l.nouvelle ? Object.assign({ nom: l.nouvelle.nom.trim(), nomNl: l.nouvelle.nomNl.trim() || null }, reglageCorps(l.nouvelle)) : null }));
+// Un module créé à l'écran part avec son nom tapé (`moduleNom`, accents compris) : TF Buddy nomme sa sous-catégorie ainsi.
+const formCorps = f => formOrdonne(f).lignes.map(l => Object.assign({ tache: l.tache || null, module: l.module }, f.noms[l.module] ? { moduleNom: f.noms[l.module] } : {},
+  { nouvelle: l.nouvelle ? Object.assign({ nom: l.nouvelle.nom.trim(), nomNl: l.nouvelle.nomNl.trim() || null }, reglageCorps(l.nouvelle)) : null }));
 
 function typesVals(app, sv){
   const S = app.state;

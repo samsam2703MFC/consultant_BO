@@ -549,7 +549,7 @@ formRemettre();
 PanelApi::$refuse['POST /operational-framework/checklists/\d+/tasks'] = 500;
 $r = vtEcrireFormulaire('hygiene', $controles);
 $h = vcType('hygiene');
-verifie('formulaire : refus de TF Buddy → 502, formulaire inchangé, checklist gardée', $r['ok'] === false && $r['statut'] === 502 && $h['formulaire'] === []
+verifie('formulaire : refus de TF Buddy → 424, formulaire inchangé, checklist gardée', $r['ok'] === false && $r['statut'] === 424 && $h['formulaire'] === []
     && $h['tfbChecklistId'] === 106 && is_string($r['erreur']) && str_contains($r['erreur'], '500') && end($r['operations'])['ok'] === false,
     json_encode([$r['statut'], $r['erreur'], $h['formulaire']], JSON_UNESCAPED_UNICODE));
 verifie('formulaire : les tâches créées sont inscrites malgré le refus', count(Db::rows('SELECT * FROM con_controle WHERE visite_seule = 1')) === 2);
@@ -674,7 +674,7 @@ verifie('route : 422 pour un contrôle sans nom', ($x['statut'] ?? 0) === 422 &&
 PanelApi::$refuse['POST /tasks'] = 500;
 $GLOBALS['corps'] = ['controles' => $controles];
 $x = @wr_visites_type_formulaire_put('hygiene');
-verifie('route : 502 avec les opérations quand TF Buddy refuse', ($x['statut'] ?? 0) === 502 && is_array($x['operations'] ?? null) && $x['operations'] !== []
+verifie('route : 424 avec les opérations quand TF Buddy refuse', ($x['statut'] ?? 0) === 424 && is_array($x['operations'] ?? null) && $x['operations'] !== []
     && Db::rows('SELECT * FROM con_controle') === [], json_encode($x, JSON_UNESCAPED_UNICODE));
 PanelApi::$refuse = [];
 $x = @wr_visites_type_formulaire_put('hygiene');
@@ -756,12 +756,12 @@ $avant = ligneBrute(900);
 PanelApi::$refuse['PATCH /tasks/900'] = 500;
 $GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'ouinon', 'poids' => 2, 'nom' => 'Vitrine pleine à 16 h 30'];
 $x = @wr_visites_controle_put(900);
-verifie('controles : refus TF Buddy, rien d\'écrit en base', ($x['statut'] ?? 0) === 502 && is_array($x['operations'] ?? null) && $x['operations'] !== []
+verifie('controles : refus TF Buddy, rien d\'écrit en base', ($x['statut'] ?? 0) === 424 && is_array($x['operations'] ?? null) && $x['operations'] !== []
     && ligneBrute(900) === $avant, json_encode($x, JSON_UNESCAPED_UNICODE));
 PanelApi::$refuse = ['PATCH /tasks/900/name-aliases' => 500];
 $GLOBALS['corps'] = ['photo' => 'aucune', 'reponse' => 'ouinon', 'nomNl' => 'Vitrine vol om 16.30 u'];
 $x = @wr_visites_controle_put(900);
-verifie('controles : refus du néerlandais, rien d\'écrit en base', ($x['statut'] ?? 0) === 502 && ligneBrute(900) === $avant, json_encode($x, JSON_UNESCAPED_UNICODE));
+verifie('controles : refus du néerlandais, rien d\'écrit en base', ($x['statut'] ?? 0) === 424 && ligneBrute(900) === $avant, json_encode($x, JSON_UNESCAPED_UNICODE));
 PanelApi::$refuse = []; PanelApi::$ecrits = [];
 $GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'choix', 'choix' => [['fr' => 'Pleine'], ['fr' => 'Pleine'], ['fr' => '']], 'poids' => 2,
     'nom' => 'Vitrine pleine à 16 h 30', 'nomNl' => 'Vitrine vol om 16.30 u'];
@@ -806,7 +806,7 @@ controle(900, ['ref' => 'vitrine16', 'module' => 'produit', 'visite_seule' => 1,
 cacheRelu();
 $avant = ligneBrute(900);
 $x = @wr_visites_controle_put(900);
-verifie('controles : tâche de visite absente de TF Buddy, photo changée → 502, rien d’écrit', ($x['statut'] ?? 0) === 502 && ligneBrute(900) === $avant
+verifie('controles : tâche de visite absente de TF Buddy, photo changée → 424, rien d’écrit', ($x['statut'] ?? 0) === 424 && ligneBrute(900) === $avant
     && in_array(['GET', '/tasks', null], PanelApi::$lus, true), json_encode($x, JSON_UNESCAPED_UNICODE));
 $GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'ouinon'];
 $x = @wr_visites_controle_put(900);
@@ -819,7 +819,7 @@ PanelApi::$refuse['PATCH /tasks/\d+/name-aliases'] = 500;
 $GLOBALS['corps'] = ['nom' => 'Poubelles fermées', 'nomNl' => 'Vuilnisbakken dicht', 'module' => 'hygiene', 'photo' => 'obligatoire', 'reponse' => 'ouinon'];
 $x = @wr_visites_controle_post();
 $id = (int) ($x['tache'] ?? 0);
-verifie('controles : POST, néerlandais refusé après la création → 502, cache relu', ($x['statut'] ?? 0) === 502 && $id === 103 && ligneBrute(103) !== null
+verifie('controles : POST, néerlandais refusé après la création → 424, cache relu', ($x['statut'] ?? 0) === 424 && $id === 103 && ligneBrute(103) !== null
     && !empty(vtTachesCache()[103]['photoRequise']) && vtControleRelu(103)['introuvable'] === false, json_encode([$x, vtTachesCache()], JSON_UNESCAPED_UNICODE));
 // PUT : le néerlandais accepté puis le PATCH refusé, le cache est relu aussi.
 PanelApi::$refuse = ['PATCH /tasks/103' => 500];
@@ -828,7 +828,7 @@ $GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'ouinon', 'nom' => '
 $x = @wr_visites_controle_put(103);
 $lus = array_map(static fn (array $e): string => $e[0] . ' ' . $e[1], PanelApi::$lus);
 $iNl = array_search('PATCH /tasks/103/name-aliases', $lus, true);
-verifie('controles : PUT refusé après une écriture réussie → cache relu', ($x['statut'] ?? 0) === 502 && $iNl !== false
+verifie('controles : PUT refusé après une écriture réussie → cache relu', ($x['statut'] ?? 0) === 424 && $iNl !== false
     && in_array('GET /tasks/name-aliases', array_slice($lus, $iNl + 1), true), json_encode([$x, $lus], JSON_UNESCAPED_UNICODE));
 PanelApi::$refuse = [];
 
@@ -878,9 +878,25 @@ PanelApi::$refuse['POST /tasks'] = 500;
 $GLOBALS['corps'] = ['nom' => 'Évier propre', 'module' => 'hygiene', 'photo' => 'aucune', 'reponse' => 'etat'];
 $n = count(Db::rows('SELECT * FROM con_controle'));
 $x = @wr_visites_controle_post();
-verifie('controles : POST refusé par TF Buddy → 502, rien en base', ($x['statut'] ?? 0) === 502 && $x['operations'] !== [] && count(Db::rows('SELECT * FROM con_controle')) === $n,
+verifie('controles : POST refusé par TF Buddy → 424, rien en base', ($x['statut'] ?? 0) === 424 && $x['operations'] !== [] && count(Db::rows('SELECT * FROM con_controle')) === $n,
     json_encode($x, JSON_UNESCAPED_UNICODE));
 PanelApi::$refuse = [];
+
+echo "module avec accents\n";
+formRemettre();
+Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]);
+$r = vtEcrireFormulaire('hygiene', [['tache' => 4813, 'module' => 'hygiene', 'nouvelle' => null],
+    ['tache' => null, 'module' => 'proprete', 'moduleNom' => 'Propreté', 'nouvelle' => ['nom' => 'Vitres sans traces', 'photo' => 'facultative', 'reponse' => 'etat']]]);
+$sous = array_values(array_filter(ecrits('POST'), static fn (array $e): bool => str_ends_with($e[1], '/subcategories')));
+$h = vcType('hygiene');
+$vue = array_values(array_filter(ep_visites_controles()['controles'], static fn (array $c): bool => $c['module'] === 'proprete'));
+verifie('module avec accents : la sous-catégorie s\'appelle « Propreté »', $r['ok'] === true && count($sous) === 1 && $sous[0][2]['name'] === 'Propreté'
+    && array_column($h['checklist'], 'nom', 'id')['proprete'] === 'Propreté' && count($vue) === 1 && $vue[0]['moduleNom'] === 'Propreté' && vtModuleDeNom('Propreté') === 'proprete',
+    json_encode([$r['erreur'], array_column($sous, 2), array_column($h['checklist'], 'nom', 'id'), $vue], JSON_UNESCAPED_UNICODE));
+// Un module livré garde son nom ; un module déjà nommé aussi (sa sous-catégorie porte déjà ce nom chez TF Buddy).
+vtModuleNomGarder('hygiene', 'Hygiene'); vtModuleNomGarder('proprete', 'Proprete');
+verifie('module avec accents : un module livré ou déjà nommé garde son nom', vtModuleNom('hygiene') === 'Hygiène' && vtModuleNom('proprete') === 'Propreté');
+Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [VT_MODULES_REGLAGE]);
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);
