@@ -169,6 +169,45 @@ Toutes se règlent dans la roue → Clé API (ou Dépôts et API pour GitHub), e
 - **Le manuel « L'équipe IA »** (05/12/2026) : le septième manuel du catalogue de la Formation (français et néerlandais)
   est assemblé à partir de chaque poste actif tel qu'il est réglé ici (fiche validée, questions, échelle des humeurs).
   Un texte de fiche changé au back office change le manuel à sa lecture suivante. Rien de technique n'en sort.
+- **La voix et le micro de l'Assistant IA, comptés** (09/12/2026) : dans l'Assistant IA du dashboard, « Écouter » sous
+  une réponse fait dire à Troop la partie parlée de la réponse (400 caractères au plus ; une seconde pression l'arrête),
+  et le micro (60 s au plus) écrit la question dans la saisie, sans l'envoyer seul. La voix et l'écoute d'une boutique
+  (community manager de « Créer un post » compris) sont payées au budget du mois de la boutique, au prix d'ElevenLabs
+  (0,30 € par 1 000 caractères dits, 0,01 € par minute écoutée, réglables au back office → Budget) × le coefficient ;
+  la jauge du dashboard les montre (« Voix et écoute »). Budget épuisé : ni « Écouter » ni micro, l'écrit reste.
+- **Le Directeur financier et les impayés des magasins** (09/12/2026) : le dashboard (Factures › Émises › Impayés)
+  rappelle les factures impayées des entreprises — rappel doux à J+7, rappel à J+14, puis e-mail et SMS tous les
+  7 jours, « à appeler » après 3 rappels. Les trois délais sont ceux du réseau : ils se règlent au back office, sur la
+  page du poste Directeur financier (7 · 14 · 7 par défaut, de 1 à 60 jours) ; le magasin les lit, il ne les change pas.
+  Le siège lit le suivi magasin par magasin (mode, échu, à valider, à appeler, envoyés, payés après rappel), sans
+  contact ni texte. La fiche du poste le dit, avec un point de contrôle : aucune facture échue de plus de 7 jours sans
+  rappel.
+
+## Troop dans le cockpit (09/12/2026)
+
+Le cockpit du siège montre Troop sans changer son adresse (`/trooper/` reste ouvert) : le groupe **Assistant IA**, en
+tête du rail.
+
+- **Assistant de la marque** : la page de Troop, au bureau en deux colonnes — la frise des postes en haut (l'humeur à
+  la couleur du nom), la scène, les onglets et la saisie à gauche (1/3), à droite (2/3) « Sa réponse » et « Le poste
+  choisi » (portrait, humeur, phrase, heure de la mesure, ses trois derniers rapports).
+- **Agents des magasins** : l'ancien « Assistant · agents » (sorti d'Outils magasin).
+- **Paramètres** : le back office de Troop sans sa barre ni son rail, ses sections en onglets du cockpit ; « Moteur et
+  clés » ouvre les Réglages. Les tiroirs s'ouvrent dans la partie visible ; Précédent et les liens du cockpit suivent
+  les onglets.
+- La connexion reste celle de Troop (dans le cadre).
+
+## En direct, au back office (09/12/2026)
+
+Back office → Suivi → **En direct**, relu toutes les 3 secondes :
+
+- **les prompts en cours** (Troop et le Formateur) : leurs étapes Reçu → Contexte → Claude réfléchit → Outils →
+  Réponse → Voix, l'outil en cours et ce qu'il lit, les outils d'avant et leur durée, le tour, le modèle, les jetons
+  et le coût ; une fiche finie reste 2 minutes, une fiche sans nouvelle depuis 30 minutes s'efface ;
+- **les sous-agents et missions** en cours, avec leur progression ;
+- **chaque boutique** du mois (« Créer un post », audit Google) : en live d'abord, sinon au repos, ce qu'elle demande,
+  sa dernière phrase et son budget montré (le réel en infobulle). Une question posée à l'Assistant IA du dashboard
+  apparaît comme dernière demande, sans son avancement (elle ne passe pas par Troop).
 
 ## La voix et la dictée
 
