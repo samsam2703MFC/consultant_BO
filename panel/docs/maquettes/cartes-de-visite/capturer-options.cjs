@@ -57,6 +57,20 @@ const carte = () => ({ success: true, meta: {}, data: {
   for (const [k, v] of [['recto', 'couleur'], ['couleur', 'ink'], ['police', 'gotham'], ['place', 'recto']]) { await p.click(`[data-cv-o="${k}"][data-v="${v}"]`); }
   await shot('8-apres-encre-gotham-galette');
 
+  // Les lignes de la carte (10/12/2026, Sam : « rajouter un toggle sur les lignes non obligatoires ») : téléphone et webshop éteints.
+  for (const [k, v] of [['recto', 'couleur'], ['couleur', 'primary'], ['police', 'vank']]) { await p.click(`[data-cv-o="${k}"][data-v="${v}"]`); }
+  await p.click('[data-cv-act="sansillu"]');
+  await shot('9-avant-lignes');
+  await p.click('[data-cv-t="tel"]'); await p.click('[data-cv-t="web"]');
+  await shot('9-apres-lignes');
+  {
+    const d = await b.newPage({ viewport: { width: 2400, height: 900 }, deviceScaleFactor: 1 });
+    const im = n => 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, n)).toString('base64');
+    const fg = (t, n) => `<figure style="margin:0;flex:1"><figcaption style="margin-bottom:10px">${t}</figcaption><img src="${im(n)}" style="width:100%;border:1px solid #ddd;background:#fff"></figure>`;
+    await d.setContent(`<body style="margin:0;padding:24px;background:#f3efe8;font:600 22px system-ui;display:flex;gap:24px;align-items:flex-start">${fg('Toutes les lignes', '9-avant-lignes.png')}${fg('Téléphone et webshop éteints', '9-apres-lignes.png')}</body>`);
+    await d.waitForTimeout(500); await d.screenshot({ path: path.join(OUT, '0c-avant-apres-lignes.png'), fullPage: true }); console.log('✓ 0c-avant-apres-lignes'); await d.close();
+  }
+
   // Avant (la page codée) · après, côte à côte.
   const c = await b.newPage({ viewport: { width: 2400, height: 900 }, deviceScaleFactor: 1 });
   const img = n => 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, n)).toString('base64');

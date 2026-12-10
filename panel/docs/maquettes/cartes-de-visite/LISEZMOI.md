@@ -79,6 +79,7 @@ la médiathèque », « faire un mockup screenshot ». Sur la vraie page codée 
 | `6-apres-choisir-illustration.png` | le choix de l'illustration dans la médiathèque du réseau et du magasin |
 | `7-apres-papier-accent-manuscrite.png` | recto papier, couleur Accent, police manuscrite, « Saint-Nicolas » au verso |
 | `8-apres-encre-gotham-galette.png` | couleur Encre, police Gotham, « Galette des rois » au recto |
+| `0c-avant-apres-lignes.png` | les lignes de la carte : toutes allumées, puis téléphone et webshop éteints (`9-avant-lignes.png`, `9-apres-lignes.png`) |
 
 - **Couleur** : les couleurs de la charte publiée (Principale, Accent, Encre), comme les textes des pages de la marque
   des catalogues. Elle colore le fond du recto couleur, le nom, l'adresse du webshop, le libellé du QR et l'illustration ;
@@ -88,9 +89,16 @@ la médiathèque », « faire un mockup screenshot ». Sur la vraie page codée 
 - **Illustration** : une image de la médiathèque (les dessins au trait du réseau : Motif, Saint-Nicolas, Galette des
   rois…), reprise à la couleur de la carte ; au recto en filigrane dans le coin, ou au verso au-dessus du QR.
 
+- **Lignes de la carte** (Sam, 10/12/2026 : « rajouter un toggle sur les lignes non obligatoires ») : une liste des lignes
+  avec leur valeur. Le nom et l'adresse sont toujours imprimés (« toujours »). Les autres ont l'interrupteur du design system
+  (`.switch`) : nom sous le logo, téléphone, téléphone 2, e-mail, horaires, adresse du webshop. Elle remplace les deux
+  cases « Horaires » et « Nom du magasin sous le logo ». Une ligne vide dans la fiche n'a pas d'interrupteur : elle ne
+  s'imprime pas. Une ligne éteinte ne compte plus dans « Inconnu, donc non imprimé ».
+
 À trancher :
 
 1. Les trois choix, d'accord tels quels ?
 2. **Gardés** avec la carte du magasin (le Marketing les enregistre, comme le logo : il faut une évolution de sa route,
    v1.34) ou **choisis à chaque impression** (rien n'est gardé, comme la langue aujourd'hui) ?
 3. L'illustration : les deux places (recto en filigrane, verso au-dessus du QR), ou une seule ?
+4. Les lignes obligatoires : le nom et l'adresse seulement ?

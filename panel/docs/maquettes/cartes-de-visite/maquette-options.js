@@ -37,7 +37,7 @@
   const IMG_MAX = 5 * 1024 * 1024;
 
   const st = { shop: null, api: '../api/cockpit', aller: null, el: null, d: null, err: null, lu: null,
-    o: { recto: 'couleur', qr: 'webshop', lang: 'fr', horaires: true, nom: true, couleur: 'primary', police: 'vank', illu: null, place: 'recto' },
+    o: { recto: 'couleur', qr: 'webshop', lang: 'fr', horaires: true, nom: true, tel: true, tel2: true, email: true, web: true, couleur: 'primary', police: 'vank', illu: null, place: 'recto' },
     deborde: false, note: null, logo: null };
 
   /* --- le serveur ------------------------------------------------------------------------------------------------- */
@@ -164,18 +164,18 @@
   function lignes(m, o) {
     return [
       ['adresse', m.address],
-      ['tel', [m.phone, m.phone2].filter(Boolean).join(' · ')],
-      ['email', m.email],
+      ['tel', [o.tel ? m.phone : '', o.tel2 ? m.phone2 : ''].filter(Boolean).join(' · ')],
+      ['email', o.email ? m.email : ''],
       ['horaires', o.horaires ? ligneHoraires(m, o.lang === 'nl') : ''],
-      ['web', web(m.qrUrl)],
+      ['web', o.web ? web(m.qrUrl) : ''],
     ].filter(l => String(l[1] || '').trim() !== '');
   }
   /** Ce qui manque à la carte, hors logo (un vide n'imprime rien). */
   function manques(m, o) {
     const out = [];
     if (!m.address) { out.push('adresse'); }
-    if (!m.phone && !m.phone2) { out.push('téléphone'); }
-    if (!m.email) { out.push('e-mail'); }
+    if (o.tel && !m.phone) { out.push('téléphone'); }
+    if (o.email && !m.email) { out.push('e-mail'); }
     if (o.horaires && !horairesDe(m, o.lang === 'nl')) { out.push('horaires'); }
     if (o.qr === 'webshop' && !m.qrUrl) { out.push('QR (adresse du webshop)'); }
     if (o.qr === 'maps' && !m.mapsUrl) { out.push('QR (Google Maps)'); }
@@ -344,6 +344,24 @@
         + `<div class="cv-seg">${[['recto', 'Au recto'], ['verso', 'Au verso']].map(x => `<button type="button" class="${st.o.place === x[0] ? 'on' : ''}" data-cv-o="place" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`
       : `<div><button type="button" class="btn btn--sm" data-cv-act="illu">Choisir une illustration</button></div>`) + '</div>';
   }
+  /* MAQUETTE : les lignes de la carte. Le nom et l'adresse sont toujours imprimés ; les autres ont leur interrupteur
+   * (l'interrupteur du design system, .switch). Une ligne vide dans la fiche n'a pas d'interrupteur : elle ne s'imprime pas. */
+  function lignesHtml() {
+    const m = st.d.shop, o = st.o, nl = o.lang === 'nl';
+    const L = [
+      ['', 'Nom', 'L’Atelier By — ' + m.name],
+      ['', 'Adresse', m.address],
+      ['nom', 'Nom sous le logo', m.name],
+      ['tel', 'Téléphone', m.phone],
+      ['tel2', 'Téléphone 2', m.phone2],
+      ['email', 'E-mail', m.email],
+      ['horaires', 'Horaires', ligneHoraires(m, nl)],
+      ['web', 'Webshop', web(m.qrUrl)],
+    ].filter(x => x[0] === '' || x[0] === 'nom' || String(x[2] || '').trim() !== '');
+    return `<div class="cv-opt mq-neuf"><b>Lignes de la carte</b><div class="cv-lg">` + L.map(x => `<div class="cv-lg-l${x[0] && !o[x[0]] ? ' off' : ''}"><span class="cv-lg-n">${x[1]}</span><span class="cv-lg-v">${esc(x[2] || '')}</span>`
+      + (x[0] ? `<button type="button" class="switch cv-sw${o[x[0]] ? ' is-on' : ''}" role="switch" aria-checked="${!!o[x[0]]}" aria-label="${esc(x[1])}" data-cv-t="${x[0]}"><span class="switch__track" aria-hidden="true"></span></button>`
+        : '<span class="cv-lg-t">toujours</span>') + '</div>').join('') + '</div></div>';
+  }
   function coche(cle, lib) { return `<label class="cv-coche"><input type="checkbox" data-cv-c="${cle}"${st.o[cle] ? ' checked' : ''}>${lib}</label>`; }
   function rendre() {
     const el = st.el; if (!el) { return; }
@@ -373,7 +391,7 @@
             ${couleursHtml()}
             ${policeHtml()}
             ${illuHtml()}
-            <div class="cv-opt">${coche('horaires', 'Horaires')}${coche('nom', 'Nom du magasin sous le logo')}</div>
+            ${lignesHtml()}
             <div class="cv-acts"><button type="button" class="btn btn--primary" data-cv-print="planche"${bloque ? ' disabled' : ''}>Planche A4 · 10 cartes</button><button type="button" class="btn" data-cv-print="imprimeur"${bloque || st.deborde ? ' disabled' : ''}>PDF pour l’imprimeur</button></div>
             ${st.note ? `<div class="${st.note.ko ? 'cv-ko' : 'cv-gris'}">${esc(st.note.t)}</div>` : ''}
           </div></div>
@@ -402,6 +420,7 @@
       const o = ev.target.closest('[data-cv-o]');
       if (o) { st.o[o.dataset.cvO] = o.dataset.v; st.note = null; rendre(); return; }
       const p = ev.target.closest('[data-cv-print]'); if (p) { if (!p.disabled) { imprimer(p.dataset.cvPrint); } return; }
+      const tg = ev.target.closest('[data-cv-t]'); if (tg) { st.o[tg.dataset.cvT] = !st.o[tg.dataset.cvT]; st.note = null; rendre(); return; }
       const md = ev.target.closest('[data-cv-media]'); if (md) { poserLogo(+md.dataset.cvMedia); return; }
       const il = ev.target.closest('[data-cv-illu]');
       if (il && st.logo) { st.o.illu = (st.logo.items || []).find(x => +x.id === +il.dataset.cvIllu) || null; st.logo.ouvert = false; rendre(); return; }
