@@ -658,3 +658,4 @@
 2026-12-10T18:39:21Z Mon catalogue : les produits attendent 45 s comme ceux du bon, et une lecture restée sans réponse n'est plus refaite par 127.0.0.1 (« Le Marketing ne répond pas », Sam, 10/12/2026)
 2026-12-10T18:40:24Z Fiches produits du webshop : recettes complètes des préparations livrées toutes faites (boulettes, purée, sauces, choux farcis, lasagne, cannelloni, vol-au-vent, pesto, riz poke) dans 11 textes ; option REMPLACER du workflow d'envoi (Sam, 10/12/2026)
 2026-12-10T18:46:43Z Visites › lot 2, porte : l'essai lit la liste des employés du magasin de test avec le compte admin du cockpit (lecture seule), refusée au compte consultant ; rien n'est écrit en production
+2026-12-10T18:55:16Z Assistant IA : quand un agent est ouvert, l'équipe se replie en une barre (l'agent, la frise des autres) et un menu déroulant en grille, le moins content d'abord (« Frise et grille », Sam, 10/12/2026)
