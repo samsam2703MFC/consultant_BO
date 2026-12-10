@@ -962,14 +962,34 @@ verifie('checklists-tfb/{id}/taches : ordre de la checklist, magasin, photo prop
     && $t[7002]['photo'] === 'aucune' && $t[7003]['photo'] === 'facultative' && $t[7003]['reponse'] === 'ouinon' && $t[7003]['magasin'] === false
     && $t[7001]['introuvable'] === false, json_encode($x, JSON_UNESCAPED_UNICODE));
 verifie('checklists-tfb/{id}/taches : dejaDans du type', $t[7002]['dejaDans'] === 'hygiene' && $t[7001]['dejaDans'] === null && $x['type'] === 'regular', json_encode($x, JSON_UNESCAPED_UNICODE));
-// Une tâche hors du cache : le cache est relu une fois, puis elle reste introuvable.
+// Une tâche hors du cache : le cache est relu une fois, puis elle reste introuvable. Le cache lu il y a 10 minutes (plus que
+// VT_RELECTURE_MIN) : il est relu.
 PanelApi::$reponses['/operational-framework/checklists/31/tasks'] = [['task_id' => 7001], ['task_id' => 9998, 'name' => 'Fantôme A'], ['task_id' => 9999, 'name' => 'Fantôme B']];
+$cacheVieux = static function (int $il_y_a): void { $c = setting('visitesTfbTaches'); $c['lu'] = date('Y-m-d H:i:s', time() - $il_y_a); viSettingSet('visitesTfbTaches', $c); vtTachesCache(true); };
+$cacheVieux(600);
 PanelApi::$lus = [];
 $x = ep_visites_checklist_tfb_taches(31);
 $gets = count(array_filter(PanelApi::$lus, static fn (array $e): bool => $e[1] === '/tasks'));
 $t = array_column($x['taches'] ?? [], null, 'tache');
 verifie('checklists-tfb/{id}/taches : tâche absente du cache relue une fois, puis introuvable', $gets === 1 && $t[9998]['introuvable'] === true && $t[9999]['introuvable'] === true
     && $t[9998]['nom'] === 'Fantôme A' && $t[7001]['introuvable'] === false, json_encode([$gets, $x], JSON_UNESCAPED_UNICODE));
+// Rouverte aussitôt (le cache vient d'être relu) : la tâche supprimée reste introuvable sans relire GET /tasks (jusqu'à 30 pages).
+PanelApi::$lus = [];
+$x = ep_visites_checklist_tfb_taches(31);
+$gets = count(array_filter(PanelApi::$lus, static fn (array $e): bool => $e[1] === '/tasks'));
+$t = array_column($x['taches'] ?? [], null, 'tache');
+verifie('checklists-tfb/{id}/taches : cache relu il y a moins de 5 minutes, pas relu pour une tâche supprimée', $gets === 0 && $t[9998]['introuvable'] === true
+    && $t[7001]['introuvable'] === false, json_encode([$gets, $x], JSON_UNESCAPED_UNICODE));
+// Lu il y a 4 minutes : toujours pas relu ; il y a 6 minutes : relu.
+$cacheVieux(240);
+PanelApi::$lus = [];
+ep_visites_checklist_tfb_taches(31);
+$gets4 = count(array_filter(PanelApi::$lus, static fn (array $e): bool => $e[1] === '/tasks'));
+$cacheVieux(360);
+PanelApi::$lus = [];
+ep_visites_checklist_tfb_taches(31);
+$gets6 = count(array_filter(PanelApi::$lus, static fn (array $e): bool => $e[1] === '/tasks'));
+verifie('checklists-tfb/{id}/taches : relu seulement quand le cache a plus de 5 minutes', $gets4 === 0 && $gets6 === 1, json_encode([$gets4, $gets6]));
 $x = ep_visites_checklist_tfb_taches(77);
 verifie('checklists-tfb/{id}/taches : checklist inconnue → 404', ($x['statut'] ?? 0) === 404 && isset($x['error']), json_encode($x));
 PanelApi::$refuse = ['GET /operational-framework/checklists/31/tasks' => 500];

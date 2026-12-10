@@ -349,7 +349,13 @@ function typesVals(app, sv){
   const nouveauCode = () => { let c = 't' + Date.now().toString(36); while (F.types.some(t => t.code === c)) { c += 'x'; } return c.slice(0, 20); };
   // Ouvrir l'assistant ferme d'abord le contrôle ouvert du type, comme le formulaire le fait (ses réglages partent, PUT /visites/controles) ;
   // refusé, le contrôle reste ouvert avec le refus et l'assistant ne s'ouvre pas.
-  const ouvrirAssistant = code => ecrit() ? null : ctrlFermer(app).then(ok => { if (ok) { assistantOuvrir(app, d, code, { nouveauCode }); } });
+  // Sur un type existant, l'assistant part du type tel qu'il est à l'écran : ses réglages (`svTypesF`) et son formulaire (`svFormF`) non
+  // enregistrés, lus au moment d'ouvrir ; ils partent avec son écriture.
+  const ouvrirAssistant = code => ecrit() ? null : ctrlFermer(app).then(ok => { if (!ok) { return; }
+    const s0 = code ? stocke(code) : null;
+    const edite = code ? (((app.state.svTypesF || {}).types || []).find(t => t.code === code) || null) : null;
+    const form = s0 ? formOrdonne((app.state.svFormF || {})[code] || formInitial(s0)) : null;
+    assistantOuvrir(app, d, code, { nouveauCode, edite, form }); });
   // L'assistant (10/12/2026, maquettes types-visite/assistant) : il prend la place du type ouvert. Sur un type nouveau, la liste montre
   // un brouillon grisé ; rien n'est enregistré, « Annuler » ou choisir un autre type le fait disparaître.
   const As = S.svAssistant || null;

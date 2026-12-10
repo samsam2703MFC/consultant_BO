@@ -168,6 +168,14 @@ function vtTachesCache(bool $oublier = false): array
     return $memo = $out;
 }
 
+/** Vrai si le cache des tâches a été relu de TF Buddy il y a moins de $secondes (son `lu`, posé par vtTaches). */
+function vtTachesLuDepuis(int $secondes): bool
+{
+    $c = setting('visitesTfbTaches', null);
+    $lu = is_array($c) && is_string($c['lu'] ?? null) ? strtotime($c['lu']) : false;
+    return $lu !== false && $lu > time() - $secondes;
+}
+
 /**
  * Les tâches de TF Buddy : [taskId => ['id','nom','nomNl','photoRequise','actif','sousCategorie','frequence']], lues par
  * GET /tasks et GET /tasks/name-aliases, gardées un jour dans `visitesTfbTaches` ; $relire force la lecture. Une lecture
@@ -176,9 +184,7 @@ function vtTachesCache(bool $oublier = false): array
  */
 function vtTaches(bool $relire = false): array
 {
-    $c = setting('visitesTfbTaches', null);
-    $lu = is_array($c) && is_string($c['lu'] ?? null) ? strtotime($c['lu']) : false;
-    if (!$relire && $lu !== false && $lu > time() - 86400) { return vtTachesCache(); }
+    if (!$relire && vtTachesLuDepuis(86400)) { return vtTachesCache(); }
     $liste = vtLireListe('/tasks');
     if ($liste === null) { return vtTachesCache(); }
     $avant = vtTachesCache();
@@ -843,6 +849,8 @@ const VT_MAGASIN_REFUS = 'Tâche du magasin : nom et photo se changent dans TF B
 const VT_PHOTO_REFUS = 'La tâche TF Buddy demande la photo';
 /** Le nombre de tâches que rend la recherche. */
 const VT_RECHERCHE_MAX = 20;
+/** Une checklist qui liste une tâche supprimée ne relit pas le cache des tâches s'il a été relu depuis moins de 5 minutes (GET /tasks : jusqu'à 30 pages). */
+const VT_RELECTURE_MIN = 300;
 
 /** Un texte en minuscules sans accents ni signes diacritiques, pour chercher. */
 function vtNorme(string $s): string
@@ -1006,7 +1014,8 @@ function ep_visites_checklists_tfb(): array
  * GET /visites/checklists-tfb/{id}/taches?type= (siège ; lecture seule) : les tâches d'une checklist de TF Buddy dans son ordre,
  * chacune comme ep_visites_taches_tfb (tache, nom, nomNl, actif, photoRequise, sousCategorie, frequence, magasin, dejaDans) et
  * `photo` / `reponse` : ceux de con_controle si la tâche y est ; sinon `obligatoire` si TF Buddy demande la photo, `aucune`
- * sinon, et `etat`. Une tâche absente du cache relit le cache une fois, puis reste `introuvable` (avec le nom de la checklist).
+ * sinon, et `etat`. Une tâche absente du cache relit le cache une fois, puis reste `introuvable` (avec le nom de la checklist) ;
+ * pas de relecture si le cache a été relu depuis moins de VT_RELECTURE_MIN (une tâche supprimée ne relit pas tout à chaque ouverture).
  * 424 si TF Buddy refuse ; 404 si la checklist n'est pas dans sa liste.
  */
 function ep_visites_checklist_tfb_taches(int $id): array
@@ -1022,7 +1031,7 @@ function ep_visites_checklist_tfb_taches(int $id): array
     if ($ids === null) { return vtRefus(VT_REFUS_TFB, 'TF Buddy ne rend pas les tâches de cette checklist.'); }
     $cache = vtTachesCache();
     foreach ($ids as $t) {
-        if (!isset($cache[$t])) { $cache = vtTaches(true); break; }
+        if (!isset($cache[$t])) { if (!vtTachesLuDepuis(VT_RELECTURE_MIN)) { $cache = vtTaches(true); } break; }
     }
     $code = (string) ($_GET['type'] ?? '');
     $type = $code !== '' ? vcType($code) : null;

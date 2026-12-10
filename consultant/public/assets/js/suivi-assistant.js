@@ -125,8 +125,9 @@ export function checklistVals(app, code, F, h){
     h.majForm(f => {
       const dejaMods = f.modules.slice(), noms = Object.assign({}, f.noms);
       const venues = prises.map(l => ({ tache: l.tache, module: l.module, nom: l.t.nom || '',
-        // Ce que l'écran montre d'une tâche que la liste des contrôles ne connaît pas encore (une tâche du magasin jamais en visite).
-        vu: { nom: l.t.nom || '', nomNl: l.t.nomNl || '', photo: l.photo, reponse: l.t.reponse || 'etat', magasin: !!l.t.magasin, photoRequise: !!l.t.photoRequise, introuvable: false } }));
+        // Ce que l'écran montre d'une tâche que la liste des contrôles ne connaît pas encore (une tâche du magasin jamais en visite) :
+        // le même `vu` que l'assistant (score compté, ×1), pour que le type, l'assistant et le type enregistré disent la même chose.
+        vu: vuDe(l.t) }));
       const lignes2 = fusionnerSources([{ de: 'type', lignes: f.lignes }, { de: String(d.checklist), lignes: venues }])
         .map(l => { const o = Object.assign({}, l); delete o.de; delete o.garde; return o; });
       // Un module nouveau prend son nom dans `noms`, comme « + Module » : il part avec le formulaire (moduleNom).
@@ -149,8 +150,10 @@ export function checklistVals(app, code, F, h){
  * rapportAuto, profil, actif}, sources: {rien, type: code|null (case « D'un type » décochée : null), checklists: [id…]|null (case
  * décochée : null)}, lignes: [{k, tache, module, nom, nouvelle, de, garde, manuel?, vu?}], modules, noms: {code: nom}, crees: [code]
  * (« + Module »), reglages: {tache: réglage touché à l'étape 3}, cl: {id: {nom, taches, quand}} (les checklists cochées), q, ouvert: k|null,
- * err, busy, stocke (le cadre l'a enregistré), fait (l'empreinte du formulaire écrit), envoyes: {tache: réglage envoyé}}. Les tâches d'une
- * checklist cochée se lisent sous `svAsClT`[id]. Rien n'est envoyé avant « Écrire dans TF Buddy » (étape 4, assistantEcrire).
+ * err, busy, stocke (le cadre l'a enregistré), fait (l'empreinte du formulaire écrit), envoyes: {tache: réglage envoyé}, base (un type
+ * existant : ses lignes telles qu'à l'écran à l'ouverture, la source « D'un type » quand c'est lui), nomTfb (le nom du type que porte sa
+ * checklist TF Buddy : à l'ouverture, puis le dernier écrit)}. Les tâches d'une checklist cochée se lisent sous `svAsClT`[id]. Rien
+ * n'est envoyé avant « Écrire dans TF Buddy » (étape 4, assistantEcrire).
  * h (en plus des aides ci-dessus) = { num, scoreLib, reglageDe, editeurVals, formOrdonne, formDeplacer, formDeposer, MODE_LIB, ctrlPar,
  *   nomsModules, profils, recherche(code, F, {nomMod, ajouter(t, module), creer(q, module)}) }. */
 const AS_ETAPES = ['Le type', 'Partir de', 'Les contrôles', 'Vérifier et écrire'];
@@ -174,25 +177,35 @@ export function assistantFusion(anciennes, fraiches){
 }
 
 /* `null` : un type nouveau (le code de h.nouveauCode(), celui de « Dupliquer »), étape 1 ; un code : ce type, étape 2, ses contrôles
- * dedans (son formulaire, rien s'il n'en a pas : les points du lot 1 ne sont pas des tâches). h = {nouveauCode}. */
+ * dedans (son formulaire, rien s'il n'en a pas : les points du lot 1 ne sont pas des tâches). Le type tel qu'il est à l'écran : ses
+ * réglages non enregistrés (h.edite, son entrée de `svTypesF`) et son formulaire non enregistré (h.form, `svFormF`[code] ordonné, ses
+ * modules nommés et le `vu` de chaque ligne) entrent dans l'assistant, et partent avec son écriture. h = {nouveauCode, edite, form}. */
 export function assistantOuvrir(app, d, code, h){
   const types = d && Array.isArray(d.types) ? d.types : [];
   const t = code ? types.find(x => x.code === code) : null;
   if (code && (!t || t.dynamique)) { return; }
   const c = t ? t.code : h.nouveauCode();
-  const lignes = t ? fusionnerSources([{ de: t.nom, lignes: lignesDuType(t) }]) : [];
-  const modules = []; lignes.forEach(l => { if (!modules.includes(l.module)) { modules.push(l.module); } });
-  app.setState({ svAssistant: { etape: t ? 1 : 0, code: c, existant: !!t, type: typeDe(t || { code: c, nom: '', duree: 90 }),
-    sources: { rien: !t, type: t ? t.code : null, checklists: null }, lignes, modules, noms: {}, crees: [], reglages: {}, cl: {}, q: '', ouvert: null,
-    err: null, busy: false }, svTyMod: null });
+  const F0 = t ? (h.form || { modules: [], noms: {}, lignes: lignesDuType(t) }) : { modules: [], noms: {}, lignes: [] };
+  const base = F0.lignes.map(l => Object.assign({ k: l.k || 't' + l.tache, tache: l.tache == null ? null : l.tache, module: l.module, nom: l.nom || '', nouvelle: l.nouvelle || null },
+    l.vu ? { vu: l.vu } : {}));
+  const lignes = t ? fusionnerSources([{ de: t.nom, lignes: base }]) : [];
+  const modules = (F0.modules || []).slice(); lignes.forEach(l => { if (!modules.includes(l.module)) { modules.push(l.module); } });
+  // Un module créé dans le type (« + Module ») et encore vide reste, comme ceux créés dans l'assistant.
+  const crees = modules.filter(m => !lignes.some(l => l.module === m));
+  const ed = t && h.edite ? Object.assign({}, h.edite, { code: c }) : t;
+  app.setState({ svAssistant: { etape: t ? 1 : 0, code: c, existant: !!t, type: typeDe(ed || { code: c, nom: '', duree: 90 }),
+    sources: { rien: !t, type: t ? t.code : null, checklists: null }, lignes, modules, noms: Object.assign({}, F0.noms || {}), crees, reglages: {}, cl: {}, q: '', ouvert: null,
+    err: null, busy: false, base: t ? base : null, nomTfb: t ? t.nom : null }, svTyMod: null });
 }
+// Les lignes d'un type comme source : le type de l'assistant tel qu'à l'écran à l'ouverture, un autre type tel qu'enregistré.
+const lignesSource = (A, t) => t.code === A.code && A.base ? A.base : lignesDuType(t);
 
 /* Les lignes que donnent les sources choisies : {lignes (fusionnerSources), refus (une checklist encore en lecture ou refusée),
  * etats: {id: {txt, ko}}, noms: {module: nom} des modules des checklists}. */
 function sourcesLignes(app, h, A, d){
   const S = A.sources, listes = [], etats = {}, noms = {};
   let refus = '';
-  if (S.type) { const t = (d.types || []).find(x => x.code === S.type); if (t) { listes.push({ de: t.nom, lignes: lignesDuType(t) }); } }
+  if (S.type) { const t = (d.types || []).find(x => x.code === S.type); if (t) { listes.push({ de: t.nom, lignes: lignesSource(A, t) }); } }
   (S.checklists || []).forEach(id => {
     const c = A.cl[id] || { nom: 'Checklist n° ' + id }, chemin = cheminTaches(id, A.code);
     lecture(app, h, 'svAsClT', chemin, false, id);
@@ -267,8 +280,8 @@ export function assistantVals(app, d, h){
     out.corps = {
       rien: { on: !!S.rien, basculer: () => majS(S.rien ? { rien: false } : { rien: true, type: null, checklists: null }) },
       type: { on: S.type != null, basculer: () => majS(S.type != null ? { type: null } : { type: defautType, rien: false }),
-        options: types.map(t => ({ v: t.code, on: t.code === S.type,
-          nom: t.nom + ' · ' + (Array.isArray(t.formulaire) && t.formulaire.length ? h.pl(t.formulaire.length, 'contrôle') : 'pas encore dans TF Buddy') })),
+        options: types.map(t => { const nb = lignesSource(A, t).length; return { v: t.code, on: t.code === S.type,
+          nom: t.nom + ' · ' + (nb ? h.pl(nb, 'contrôle') : 'pas encore dans TF Buddy') }; }),
         setType: e => majS({ type: e.target.value }) },
       checklists: { on: S.checklists != null, basculer: () => majS(S.checklists != null ? { checklists: null } : { checklists: [], rien: false }),
         q: A.q, setQ: e => { const v = e.target.value; majA(a => Object.assign({}, a, { q: v })); checklistsChercher(app, h, v); },
@@ -422,7 +435,10 @@ function assistantResume(A, d, h, nomMod){
   const part = [];
   if (crees.length) { part.push('Créer ' + (crees.length > 1 ? 'les ' + crees.length + ' tâches de visite nouvelles' : 'la tâche de visite nouvelle') + ', sans fréquence ni heure.'); }
   if (existe) {
-    part.push('Reprendre la checklist « Visite · ' + stoc.nom + ' »' + (stoc.nom !== T.nom.trim() ? ', renommée « ' + nomCl + ' »' : '') + '.');
+    // Le nom que la checklist porte encore dans TF Buddy : celui du type à l'ouverture, ou le dernier écrit (le cadre, lui, a pu déjà
+    // enregistrer le nouveau nom avant un formulaire refusé).
+    const nomAvant = A.nomTfb != null ? A.nomTfb : stoc.nom;
+    part.push('Reprendre la checklist « Visite · ' + nomAvant + ' »' + (nomAvant !== T.nom.trim() ? ', renommée « ' + nomCl + ' »' : '') + '.');
     const avant = (stoc.formulaire || []).map(l => l.tache), voulu = gardees.filter(l => l.tache).map(l => l.tache);
     const ajout = voulu.filter(t => !avant.includes(t)).length + crees.length, retrait = avant.filter(t => !voulu.includes(t)).length;
     if (ajout) { part.push('Y ajouter ' + h.pl(ajout, 'tâche') + '.'); }
@@ -461,12 +477,14 @@ export function assistantEcrire(app, d, h){
     if (!r || r.ok === false || r.error) { return refus(h.refusDe(r, 'Le type ne s’enregistre pas : le serveur ne répond pas.')); }
     // Le type existe : la liste relue le montre (choisi, plus de brouillon) ; une relance ne le recrée pas. La copie éditable est
     // partie avec le cadre : la liste vient désormais du cadre relu.
-    pose({ stocke: true });
+    // Le nom que la checklist portera si le formulaire la crée à cet essai (un type nouveau) ; déjà connu, il reste jusqu'au formulaire écrit.
+    const cur0 = app.state.svAssistant;
+    pose({ stocke: true, nomTfb: cur0 && cur0.nomTfb != null ? cur0.nomTfb : W.type.nom });
     app.setState({ svTypesF: null, svTyChoix: code });
     h.relire();
     return app.api('PUT', '/visites/types/' + encodeURIComponent(code) + '/formulaire', { controles: W.form }).then(r2 => {
       if (!r2 || r2.ok === false) { h.relire(); return refus(h.refusDe(r2, 'Le formulaire ne s’écrit pas dans TF Buddy : le serveur ne répond pas.')); }
-      pose({ fait: W.empreinte });
+      pose({ fait: W.empreinte, nomTfb: W.type.nom });
       return true;
     });
   });

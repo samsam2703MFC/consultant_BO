@@ -25,7 +25,8 @@
  * seulement ; « Annuler » ; « Assistant du type » sur Hygiène et qualité, et son absence sur un type dynamique. Aucune écriture jusque-là.
  * Puis la page relue, l'étape 4 « Vérifier et écrire » (Task 4) : le résumé de la maquette ; deux réglages changés à l'étape 3 ;
  * « Écrire dans TF Buddy » refusé par la porte (409), puis par TF Buddy (424 et ses opérations) — le même code, un seul type ; un
- * réglage refusé après le formulaire, puis relancé seul ; enfin « Assistant du type » sur un type existant (sans `copieDe`).
+ * réglage refusé après le formulaire, puis relancé seul ; « Assistant du type » sur un type existant (sans `copieDe`) ; enfin ce
+ * type modifié sans l'enregistrer (3 tâches d'une checklist, 50 min) : l'assistant reprend ces modifications et les écrit.
  * Lancer : node consultant/docs/maquettes/types-visite/assistant/reel.js   (php et Playwright requis) */
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -217,7 +218,7 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
     const t = document.querySelector('.sva-l2-tab'); let mod = '';
     const lignes = []; const modules = [];
     [...t.querySelectorAll('tbody tr')].forEach(tr => { if (tr.classList.contains('mod')) { mod = tr.textContent.trim(); modules.push(mod); return; }
-      if (!tr.classList.contains('clic')) { return; } const td = tr.querySelectorAll('td'); lignes.push({ mod, nom: td[1].textContent.trim(), tfb: td[2].textContent.trim(), photo: td[3].textContent.trim() }); });
+      if (!tr.classList.contains('clic')) { return; } const td = tr.querySelectorAll('td'); lignes.push({ mod, nom: td[1].textContent.trim(), tfb: td[2].textContent.trim(), photo: td[3].textContent.trim(), score: td[5].textContent.trim() }); });
     return { modules, lignes };
   });
   // Le volet « Une checklist TF Buddy » : le message, les checklists trouvées, les tâches de la checklist ouverte, le bouton.
@@ -291,6 +292,7 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   const fetes = apres.lignes.filter(l => /^Période de Fêtes · 3$/.test(l.mod));
   verif(apres.modules.includes('Période de Fêtes · 3') && fetes.length === 3, 'dans un module « Période de Fêtes »', apres.modules);
   verif(fetes.every(l => l.tfb === 'aussi au magasin' && l.photo === 'obligatoire'), 'les lignes ajoutées : aussi au magasin, photo obligatoire', fetes);
+  verif(fetes.every(l => l.score === '×1'), 'les lignes ajoutées : score ×1, comme l\'assistant et le type enregistré', fetes.map(l => l.score));
   verif(ecritures().length === 0, 'aucune requête autre que GET', ecritures());
 
   // ——— La même checklist reprise une 2e fois : rien n'est ajouté.
@@ -787,6 +789,60 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await attendre(() => !!(document.querySelector('.gc-msg') || {}).textContent);
   const msg3 = (await p.$eval('.gc-msg', e => e.textContent.trim())).replace(/’/g, '\'');
   verif(msg3 === 'Type enregistré, formulaire écrit dans TF Buddy', 'type existant : « Type enregistré, formulaire écrit dans TF Buddy »', msg3);
+
+  // « Assistant du type » reprend le type tel qu'il est à l'écran : 3 tâches ajoutées par « Une checklist TF Buddy » et une durée de 50,
+  // non enregistrées, entrent dans l'assistant et partent avec son écriture. Renommé, la checklist est dite « renommée », même relancé.
+  await attendre(() => /^Hygiène et qualitéAssistant du type$/.test(document.querySelector('.sva-ty-d h3').textContent.trim()) && document.querySelectorAll('.sva-l2-tab tr.clic').length === 12);
+  await clic('^Une checklist TF Buddy$');
+  await p.waitForSelector('#sva-l2-clq', { timeout: 10000 });
+  await p.fill('#sva-l2-clq', 'fêtes');
+  await attendre(() => /Période de Fêtes/.test((document.querySelector('.sva-cl-res') || {}).textContent || ''));
+  await p.evaluate(() => document.querySelector('.sva-cl-res tr.clic').click());
+  await p.waitForSelector('.sva-cl-taches', { timeout: 10000 });
+  await clic('^Ajouter 3 tâches au type$');
+  await attendre(() => document.querySelectorAll('.sva-l2-tab tr.clic').length === 15);
+  await p.fill('.sva-ty-d .sva-ty-reg input[type=number]', '50'); await p.dispatchEvent('.sva-ty-d .sva-ty-reg input[type=number]', 'change');
+  await attendre(() => [...document.querySelectorAll('.sva-ty-liste tbody tr')].some(e => /^Hygiène et qualité$/.test(e.querySelector('td').textContent.trim()) && e.querySelectorAll('td')[2].textContent.trim() === '50'));
+  e0 = ECRITS.length;
+  await clic('^Assistant du type$');
+  await p.waitForSelector('.sva-as', { timeout: 10000 });
+  A = await assistant();
+  verif(/^Hygiène et qualité · .* · 50 min$/.test(A.etapes[0].sous), 'modifications non enregistrées : l\'étape 1 a la durée changée (50 min)', A.etapes[0]);
+  verif(/^15 contrôles proposés/.test(A.pied) && A.sources[1].type === 'Hygiène et qualité · 15 contrôles', 'modifications non enregistrées : l\'étape 2 propose les 15 contrôles du type à l\'écran', { pied: A.pied, type: A.sources[1].type });
+  await bouton('^Précédent$'); await p.waitForSelector('#sva-as-nom', { timeout: 10000 });
+  const d50 = await p.$eval('.sva-as .sva-ty-reg input[type=number]', e => e.value);
+  verif(d50 === '50', 'l\'étape 1 : le champ durée à 50', d50);
+  await p.fill('#sva-as-nom', 'Hygiène et qualité plus');
+  await bouton('^Suivant$'); await p.waitForSelector('.sva-as-src', { timeout: 10000 });
+  await bouton('^Suivant$'); await p.waitForSelector('.sva-as-tab', { timeout: 10000 });
+  A = await assistant();
+  verif(A.lignes.length === 15 && A.lignes.slice(12).map(l => l.nom).join(' | ') === 'Dégustation de bûches | Dégustation de galettes | Photo des bons de commande imprimés sur le comptoir'
+    && A.lignes.slice(12).every(l => l.tfb === 'aussi au magasin' && l.score === '×1'), 'l\'étape 3 : les 15 lignes, dont les 3 ajoutées', A.lignes.map(l => [l.nom, l.score]));
+  await bouton('^Suivant$');
+  await attendre(() => /Vérifier et écrire/.test((document.querySelector('.sva-as .sva-se.cur') || {}).textContent || ''));
+  const RENOMMEE = 'Reprendre la checklist « Visite · Hygiène et qualité », renommée « Visite · Hygiène et qualité plus ».';
+  Z = await resume();
+  verif(Z.part[0] === RENOMMEE && Z.part.includes('Y ajouter 3 tâches.'), 'l\'étape 4 : la checklist reprise, renommée ; 3 tâches à y ajouter', Z.part);
+  verif(ECRITS.length === e0, 'modifications non enregistrées : rien n\'est écrit avant « Écrire dans TF Buddy »', ecritsDepuis(e0));
+  REFUS_E.formulaire = { statut: 409, corps: { error: GATE, statut: 409 } };
+  await bouton('^Écrire dans TF Buddy$');
+  await attendre(() => /fermées/.test((document.querySelector('.sva-as-err') || {}).textContent || ''));
+  await attendre(() => !!document.querySelector('.sva-as > .sva-ty-btns button:not([disabled])'));
+  E1 = ecritsDepuis(e0);
+  const cadre4 = ECRITS[e0].corps, form4 = ECRITS[e0 + 1].corps.controles, hyg4 = cadre4.types.find(t => t.code === 'hygiene') || {};
+  verif(E1.join(' | ') === 'PUT /visites/cadre | PUT /visites/types/hygiene/formulaire' && hyg4.duree === 50 && hyg4.nom === 'Hygiène et qualité plus',
+    'le cadre porte la durée changée (50) et le nom', { E1, hyg4 });
+  verif(form4.length === 15 && JSON.stringify(form4.slice(12).map(l => l.tache)) === JSON.stringify([3919, 3921, 3920]) && form4.slice(12).every(l => l.moduleNom === 'Période de Fêtes'),
+    'le formulaire porte les 3 tâches ajoutées sans enregistrer (15 lignes)', form4.map(l => l.tache));
+  Z = await resume();
+  verif(Z.part[0] === RENOMMEE, 'refusé puis relancé : la checklist est toujours dite renommée (TF Buddy a encore l\'ancien nom)', Z.part);
+  REFUS_E.formulaire = null;
+  e0 = ECRITS.length;
+  await bouton('^Écrire dans TF Buddy$');
+  await attendre(() => !document.querySelector('.sva-as'));
+  await attendre(() => /^Hygiène et qualité plus/.test(document.querySelector('.sva-ty-d h3').textContent.trim()) && document.querySelectorAll('.sva-l2-tab tr.clic').length === 15);
+  verif(ecritsDepuis(e0).join(' | ') === 'PUT /visites/cadre | PUT /visites/types/hygiene/formulaire' && ECRITS[e0 + 1].corps.controles.length === 15,
+    'relancé : écrit, le type ouvert a ses 15 contrôles', ecritsDepuis(e0));
   verif(erreurs.length === 0, 'aucune erreur de page', erreurs);
 
   console.log('appels /api/ (tous servis en local) :', appels.length);
