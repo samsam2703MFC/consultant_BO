@@ -1,0 +1,74 @@
+name: Essai des visites sur l'environnement de TEST de TF Buddy
+
+# Porte du lot 2 des visites (10/12/2026) : lance sur le serveur le script DÉPLOYÉ consultant/bin/visites_tfb_test.php.
+# Sur l'environnement de TEST de TF Buddy (jamais la production : le script refuse la base de production), il crée une
+# tâche sans fréquence, la range dans une checklist « Visite · Essai » sans poste, lit ce que voient les employés du
+# magasin et le consultant, puis supprime tout. Le compte de test vient des clés erp_cles `{préfixe}base`, `…phone`,
+# `…password` (défaut : pil_tfbuddy_test_). Le détail (appels) reste sur le serveur, dans le dossier privé
+# (/var/lib/consulant_bo/prive/checklists/) ; le journal ci-dessous n'a qu'un résumé.
+#
+# À la main seulement (Actions › ce workflow › Run workflow). Sortie du script : 0 invisible pour les employés ;
+# 3 visible pour les employés (arrêt du lot) ; 2 rien de conclu. Les deux entrées sont contrôlées avant d'entrer dans la
+# commande : un nombre pour « shop », lettres, chiffres et _ pour « cles ».
+
+on:
+  workflow_dispatch:
+    inputs:
+      shop:
+        description: "Identifiant du magasin de test (facultatif : par défaut le premier du consultant)"
+        required: false
+        default: ""
+      cles:
+        description: "Préfixe des clés erp_cles du compte de test (facultatif : pil_tfbuddy_test_)"
+        required: false
+        default: ""
+
+concurrency:
+  group: visites-tfb-test
+  cancel-in-progress: false
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+  TARGET_DIR: "/var/www/consulant_bo"
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      # Sortie 3 : visible pour les employés (le lot s'arrête) ; sortie 2 : rien de conclu.
+      - name: Essai sur l'environnement de test, depuis le serveur du cockpit
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          SHOP: ${{ github.event.inputs.shop }}
+          CLES: ${{ github.event.inputs.cles }}
+        run: |
+          OPTS=""
+          if [ -n "${SHOP}" ]; then
+            case "${SHOP}" in *[!0-9]*) echo "::error::shop doit être un nombre"; exit 1 ;; esac
+            OPTS="${OPTS} --shop=${SHOP}"
+          fi
+          if [ -n "${CLES}" ]; then
+            case "${CLES}" in *[!A-Za-z0-9_]*) echo "::error::cles : lettres, chiffres et _ seulement"; exit 1 ;; esac
+            OPTS="${OPTS} --cles=${CLES}"
+          fi
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "mkdir -p /var/lib/consulant_bo/prive/checklists && chmod 700 /var/lib/consulant_bo/prive/checklists && \
+             cd '${TARGET_DIR}' && timeout 600 php consultant/bin/visites_tfb_test.php${OPTS} \
+               --rapport=/var/lib/consulant_bo/prive/checklists/visites-tfb-test_\$(date +%Y%m%d_%H%M).json; \
+             rc=\$?; echo \"sortie du script : \$rc\"; [ \$rc -eq 0 ]"
