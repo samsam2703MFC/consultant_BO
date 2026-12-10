@@ -2,7 +2,8 @@
  * Tableau de bord (/suivi/tableau, /suivi/preparation, /suivi/rapport), Visite sur tablette (visites/),
  * Client mystère (/suivi/msp), Page du franchisé (/suivi/lien, suivi/), Qui fait quoi (/suivi/regles).
  * Chaque fonction reçoit l'application (état, setState, api) et remplit `common.sv`. */
-import { readOne, API_BASE } from './api.js';
+import { readOne, write, API_BASE } from './api.js';
+import { checklistVals } from './suivi-assistant.js';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const JC = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
@@ -56,6 +57,8 @@ function charge(app, cle, path, force){
   app.setState({ [cle]: { path, chargement: true, d: b && b.path === path ? b.d : null } });
   readOne(path).then(d => { if (app._svEnCours[cle] === path) { app._svEnCours[cle] = null; } app.setState({ [cle]: { path, chargement: false, d: d || { error: 'injoignable' } } }); });
 }
+// Une lecture qui garde le message d'un refus (un 424 de TF Buddy) : `write` rend {ok, status, error, …} sans jamais rejeter.
+const lireRefus = path => write('api', 'GET', path);
 function lu(app, cle, path){ const b = app.state[cle]; return b && b.path === path ? b.d : null; }
 function message(app, txt, ko){ app.setState({ svMsg: { txt, ko: !!ko } }); setTimeout(() => { if (app.state.svMsg && app.state.svMsg.txt === txt) { app.setState({ svMsg: null }); } }, 8000); }
 function relireTableau(app){ const t = app.state.svT; if (t && t.path) { charge(app, 'svT', t.path, true); } }
@@ -420,7 +423,8 @@ function formulaireVals(app, cur, stoc, d){
   const deposer = (cible, module) => e => { if (e && e.preventDefault) { e.preventDefault(); } const g = app._svGlisse; app._svGlisse = null; if (g && g !== cible) { majForm(f => formDeposer(f, g, cible, module)); } };
   const E = S.svCtrlEd;
   const lignes = F.lignes.map(l => {
-    const c = l.tache ? ctrlPar[l.tache] : null, p = l.tache ? pointPar[l.tache] : null;
+    // Une tâche reprise d'une checklist et que la liste des contrôles ne connaît pas encore : ce qu'en a dit la checklist (`vu`).
+    const c = l.tache ? (ctrlPar[l.tache] || l.vu || null) : null, p = l.tache ? pointPar[l.tache] : null;
     const ouvert = !!E && E.cle === l.k;
     const v = l.nouvelle || (ouvert && E.v ? E.v : c ? reglageDe(c) : p ? reglageDuPoint(p) : null);
     const magasin = !l.nouvelle && !!(c && c.magasin);
@@ -472,9 +476,15 @@ function formulaireVals(app, cur, stoc, d){
       if (!F.modules.includes(c)) { majForm(f => Object.assign({}, f, { modules: f.modules.concat([c]), noms: Object.assign({}, f.noms, { [c]: nom }) })); }
       app.setState({ svTyMod: null }); },
     annuler: () => app.setState({ svTyMod: null }) };
+  // « Ajouter : Une tâche | Une checklist TF Buddy » (assistant des types, 10/12/2026) : « Une tâche », la recherche ci-dessus ;
+  // « Une checklist TF Buddy » (`svTyCl`), les tâches d'une checklist entrent d'un coup dans la liste, rien n'est écrit avant l'enregistrement.
+  const enChecklist = !!(S.svTyCl && S.svTyCl.code === code);
+  const h = { lire: lireRefus, moduleCode, norme, reponseLib, pl, nomMod, majForm, message: t => message(app, t), typeNom: stoc.nom };
+  const ajout = { checklist: enChecklist ? checklistVals(app, code, F, h) : null,
+    uneTache: () => app.setState({ svTyCl: null }), uneChecklist: () => { if (!enChecklist) { app.setState({ svTyCl: { code, q: '', ouverte: null, coches: {}, modules: {} } }); } } };
   const err = S.svFormErr && S.svFormErr.code === code ? S.svFormErr : null;
   const n = stoc.formulaire.length;
-  return { groupes, lignes, recherche, module, ajouterModule: () => app.setState({ svTyMod: { code, nom: '' } }), erreur: err,
+  return { groupes, lignes, recherche, ajout, module, ajouterModule: () => app.setState({ svTyMod: { code, nom: '' } }), erreur: err,
     // L'heure d'écriture n'est pas gardée par le serveur : le pied ne l'invente pas.
     pied: 'Checklist TF Buddy « Visite · ' + stoc.nom + ' »' + (stoc.tfbChecklistId ? ' n° ' + stoc.tfbChecklistId : '') + ' · ' + pl(n, 'tâche') + ' dans l’ordre.' };
 }

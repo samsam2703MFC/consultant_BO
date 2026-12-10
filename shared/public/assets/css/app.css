@@ -1600,6 +1600,12 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-l2-aj>input{display:block;width:100%;box-sizing:border-box;margin:8px 0}.sva-l2-aj td{white-space:normal}.sva-l2-aj .sva-l2-ed{margin-top:8px}
 .sva-l2-aj td.sva-l2-dans{white-space:nowrap;text-align:right}.sva-l2-et{font-size:12px;padding:4px 2px}.sva-l2-choisi{margin-top:6px;font-size:13px}
 .sva-l2-mod{display:inline-flex;gap:6px;align-items:center}.sva-l2-mod .mko-inp{width:180px}
+/* Assistant des types (10/12/2026, maquettes types-visite/assistant) : « Ajouter : Une tâche | Une checklist TF Buddy », la checklist
+ * cherchée et ses tâches. Pas de badge : la checklist ouverte en couleur, une tâche qu'on ne peut pas prendre en gris. */
+.sva-cl-tete{display:flex;gap:12px;align-items:center}
+.sva-cl>input{display:block;width:100%;box-sizing:border-box;margin:8px 0}.sva-cl th{text-align:left}
+.sva-cl-nom{color:var(--color-primary)}.sva-cl-case{width:1%}
+.sva-cl-taches{margin-top:8px}.sva-cl-taches select.mko-inp{height:32px;width:210px}
 .sva-l2-ops{margin:6px 0 0;padding-left:18px;font-size:12px;color:var(--stop)}
 .sva-l2-ct h3{font-size:14px;font-weight:700;margin:0 0 10px}.sva-l2-ct h3 small{font-weight:400;color:var(--color-text-muted);margin-left:6px}
 .sva-l2-fi{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:10px}.sva-l2-fi select.mko-inp{height:34px}

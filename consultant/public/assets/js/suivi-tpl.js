@@ -2,6 +2,8 @@
  * tablette, Client mystère, Page du franchisé, Qui fait quoi. Mêmes conventions que templates.js :
  * x = { A, C, I, esc } ; les valeurs viennent de suivi-vals.js (`c.sv`). */
 
+import { tplChecklist } from './suivi-assistant-tpl.js';
+
 const kpi = (esc, k) => `<div class="gc-kpi"><div class="k">${esc(k[0])}</div><div class="v ${k[3] || ''}">${esc(k[1])}</div><div class="s">${esc(k[2] || '')}</div></div>`;
 const sel = (x, esc, fn, opts, style) => `<select ${x.C(fn)} class="mko-sel" style="${style || ''}">${opts.map(o => `<option value="${esc(o.v)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>`;
 const msgDe = (esc, m) => m ? `<div class="gc-msg ${m.ko ? 'ko' : ''}">${esc(m.txt)}</div>` : '';
@@ -147,8 +149,11 @@ function formulaireHtml(F, x){
       if (l.ed) { rangs.push(`<tr class="sva-l2-edr"><td></td><td colspan="5">${edHtml(l.ed, x)}</td></tr>`); }
     });
   });
-  const R = F.recherche;
-  const ajout = `<div class="sva-l2-aj"><b>Ajouter un contrôle</b><input class="mko-inp" id="sva-l2-q" placeholder="Chercher une tâche TF Buddy" value="${esc(R.q)}" ${x.I(R.setQ)}>
+  const R = F.recherche, Aj = F.ajout;
+  // « Ajouter : Une tâche | Une checklist TF Buddy » (assistant des types, maquette apres-type.png) ; « Une tâche » : l'ajout du lot 2.
+  const tete = `<div class="sva-cl-tete"><b>Ajouter</b><span class="sv-duo"><button ${x.A(Aj.uneTache)} class="${Aj.checklist ? '' : 'on'}">Une tâche</button><button ${x.A(Aj.uneChecklist)} class="${Aj.checklist ? 'on' : ''}">Une checklist TF Buddy</button></span></div>`;
+  const ajout = Aj.checklist ? `<div class="sva-l2-aj">${tete}${tplChecklist(Aj.checklist, x)}</div>`
+    : `<div class="sva-l2-aj">${tete}<input class="mko-inp" id="sva-l2-q" placeholder="Chercher une tâche TF Buddy" value="${esc(R.q)}" ${x.I(R.setQ)}>
     ${R.etat ? `<div class="mko-mu sva-l2-et">${esc(R.etat)}</div>` : ''}
     ${R.resultats.length ? `<table class="mko-tab sv-tab sva-ptab sva-ty-tab"><tbody>${R.resultats.map(t => `<tr><td>${esc(t.nom)}</td><td class="mu">${esc(t.ou)}</td>
       <td class="mu sva-l2-dans">${t.ajouter ? `<button ${x.A(t.ajouter)} class="mko-pied-btn">Ajouter</button>` : esc(t.dans)}</td></tr>`).join('')}</tbody></table>` : ''}
