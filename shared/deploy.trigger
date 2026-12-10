@@ -653,3 +653,4 @@
 2026-12-10T17:26:55Z Fiches produits du webshop : textes FR / NL de 15 salades, avec les intitulés de leurs ingrédients tirés des recettes TF Buddy ; plan fiches-salades dans le workflow d'envoi (Sam, 10/12/2026)
 2026-12-10T17:29:51Z Visites › lot 2, porte : l'essai dit la forme de la réponse de TF Buddy quand une création ne rend pas d'identifiant (code, noms des champs, inserted_id, status, message ; la réponse entière au rapport privé) ; rien n'est écrit en production
 2026-12-10T17:24:53Z Assistant IA : « En faire un post » — l'affiche du community manager déclinée en post 4:5 par Troop, trois textes, programmée par « Avec Trooper » au clic du franchisé (Sam, 10/12/2026)
+2026-12-10T17:50:20Z Visites › lot 2, porte : quand TF Buddy répond « created » avec inserted_id 0, l'essai cherche dans la liste relue un élément du même nom (laissé par un essai précédent), le reprend et le supprime à la fin ; rien n'est écrit en production
