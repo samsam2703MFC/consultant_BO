@@ -1,0 +1,139 @@
+{
+ "version": "2026-12-10",
+ "objet": "Salades (catégories « Salades », « Salades féculentes », « Salade de pâtes », 23 produits) : information_1 (FR) et information_2 (NL), avec les intitulés des ingrédients",
+ "decision": "Sam, 10/12/2026 : « fais pareil pour les salades » que pour les plats préparés ; information_1 = FR, information_2 = NL (04/12/2026) : une phrase de description, une phrase d'ingrédients, intitulés seulement, tirés des recettes TF Buddy, sans emballage ni eau ; préparé en boutique",
+ "produits": [
+  {
+   "id": 2130019,
+   "nom": "Salade de pâtes - Pesto & Pin",
+   "information_1": "Linguine de Gragnano au pesto de basilic maison, avec feta, tomates semi-séchées, olives et pignons de pin, préparées en boutique. Ingrédients : linguine de Gragnano IGP, pesto de basilic maison, feta AOP, tomates semi-séchées, olives noires, pignons de pin, sel, poivre.",
+   "information_2": "Linguine uit Gragnano met huisgemaakte basilicumpesto, feta, halfgedroogde tomaten, olijven en pijnboompitten, bereid in de winkel. Ingrediënten: linguine uit Gragnano IGP, huisgemaakte basilicumpesto, feta AOP, halfgedroogde tomaten, zwarte olijven, pijnboompitten, zout, peper."
+  },
+  {
+   "id": 2130012,
+   "nom": "Poke Poulet Classique",
+   "information_1": "Poke bowl au poulet effiloché sur riz à sushi, avec edamame, choux, radis et ananas, préparé en boutique. Ingrédients : riz pour poke bowl, poulet effiloché, edamame, choux blancs, choux rouges, radis, ananas.",
+   "information_2": "Pokebowl met getrokken kip op sushirijst, met edamame, kool, radijs en ananas, bereid in de winkel. Ingrediënten: rijst voor pokebowl, getrokken kip, edamame, witte kool, rode kool, radijs, ananas."
+  },
+  {
+   "id": 2130013,
+   "nom": "Poke Poulet Effiloché",
+   "information_1": "Poke bowl au poulet effiloché sur riz à sushi, avec edamame, choux, carottes, radis, ananas, oignons grillés et sésame, préparé en boutique. Ingrédients : riz pour poke bowl, poulet effiloché, edamame, choux blancs, choux rouges, carottes, radis, ananas, oignons grillés, graines de sésame.",
+   "information_2": "Pokebowl met getrokken kip op sushirijst, met edamame, kool, wortelen, radijs, ananas, gebakken uitjes en sesam, bereid in de winkel. Ingrediënten: rijst voor pokebowl, getrokken kip, edamame, witte kool, rode kool, wortelen, radijs, ananas, gebakken uitjes, sesamzaad."
+  },
+  {
+   "id": 2130001,
+   "nom": "Salade Campagnarde",
+   "information_1": "Salade frisée aux lardons, gouda jeune et œuf dur, avec choux, carottes et tomates cerises, préparée en boutique. Ingrédients : salade frisée, lardons, gouda jeune, œufs durs, choux blancs, choux rouges, carottes, tomates cerises.",
+   "information_2": "Krulsla met spekjes, jonge gouda en hardgekookt ei, met kool, wortelen en kerstomaatjes, bereid in de winkel. Ingrediënten: krulsla, spekjes, jonge gouda, hardgekookte eieren, witte kool, rode kool, wortelen, kerstomaatjes."
+  },
+  {
+   "id": 2130006,
+   "nom": "Salade Chèvre",
+   "information_1": "Salade au fromage de chèvre et fruits secs, sur mesclun et radicchio, avec crudités, préparée en boutique. Ingrédients : mesclun, radicchio, chèvre, fruits secs, carottes, choux blancs, choux rouges, tomates cerises, courgettes, olives noires, oignons rouges, persil plat.",
+   "information_2": "Salade met geitenkaas en gedroogde vruchten op mesclun en radicchio, met rauwkost, bereid in de winkel. Ingrediënten: mesclun, radicchio, geitenkaas, gedroogde vruchten, wortelen, witte kool, rode kool, kerstomaatjes, courgette, zwarte olijven, rode uien, platte peterselie."
+  },
+  {
+   "id": 2130005,
+   "nom": "Salade Grecque",
+   "information_1": "Salade grecque à la feta, sur mesclun et radicchio, avec concombre, poivrons, olives et tomates, préparée en boutique. Ingrédients : mesclun, radicchio, feta, concombre, poivrons rouges et jaunes, tomates cerises, tomates semi-séchées, olives noires, oignons rouges, courgettes, carottes, choux blancs, choux rouges, persil plat.",
+   "information_2": "Griekse salade met feta op mesclun en radicchio, met komkommer, paprika, olijven en tomaten, bereid in de winkel. Ingrediënten: mesclun, radicchio, feta, komkommer, rode en gele paprika, kerstomaatjes, halfgedroogde tomaten, zwarte olijven, rode uien, courgette, wortelen, witte kool, rode kool, platte peterselie."
+  },
+  {
+   "id": 6700132,
+   "nom": "Salade Humus & Fallafel",
+   "information_1": "Salade aux falafels et houmous, sur mesclun et radicchio, avec crudités, préparée en boutique. Ingrédients : mesclun, radicchio, falafels, houmous, concombre, poivrons rouges et jaunes, tomates cerises, tomates semi-séchées, olives noires, oignons rouges, courgettes, carottes, choux blancs, choux rouges, persil plat.",
+   "information_2": "Salade met falafel en hummus op mesclun en radicchio, met rauwkost, bereid in de winkel. Ingrediënten: mesclun, radicchio, falafel, hummus, komkommer, rode en gele paprika, kerstomaatjes, halfgedroogde tomaten, zwarte olijven, rode uien, courgette, wortelen, witte kool, rode kool, platte peterselie."
+  },
+  {
+   "id": 2130002,
+   "nom": "Salade Italienne",
+   "information_1": "Salade frisée au jambon italien et à la mozzarella, avec olives, tomates cerises et crudités, préparée en boutique. Ingrédients : salade frisée, jambon italien séché, mozzarella, tomates cerises, olives noires, oignons rouges, carottes, choux blancs, choux rouges, persil plat.",
+   "information_2": "Krulsla met Italiaanse ham en mozzarella, met olijven, kerstomaatjes en rauwkost, bereid in de winkel. Ingrediënten: krulsla, gedroogde Italiaanse ham, mozzarella, kerstomaatjes, zwarte olijven, rode uien, wortelen, witte kool, rode kool, platte peterselie."
+  },
+  {
+   "id": 2130004,
+   "nom": "Salade Poulet & Parmesan",
+   "information_1": "Salade au poulet mariné et parmesan, sur mesclun et radicchio, avec tomates et crudités, préparée en boutique. Ingrédients : mesclun, radicchio, poulet mariné, parmesan, tomates cerises, tomates semi-séchées, olives noires, oignons rouges, oignons séchés, carottes, choux blancs, choux rouges, persil plat.",
+   "information_2": "Salade met gemarineerde kip en parmezaan op mesclun en radicchio, met tomaten en rauwkost, bereid in de winkel. Ingrediënten: mesclun, radicchio, gemarineerde kip, parmezaan, kerstomaatjes, halfgedroogde tomaten, zwarte olijven, rode uien, gedroogde uien, wortelen, witte kool, rode kool, platte peterselie."
+  },
+  {
+   "id": 2130003,
+   "nom": "Salade Saumon fumé",
+   "information_1": "Salade au saumon fumé et fromage frais, sur mesclun et radicchio, avec concombre et crudités, préparée en boutique. Ingrédients : mesclun, radicchio, saumon fumé, fromage frais Philadelphia, concombre, courgettes, tomates cerises, olives noires, oignons rouges, carottes, choux blancs, choux rouges, persil plat.",
+   "information_2": "Salade met gerookte zalm en verse kaas op mesclun en radicchio, met komkommer en rauwkost, bereid in de winkel. Ingrediënten: mesclun, radicchio, gerookte zalm, verse kaas Philadelphia, komkommer, courgette, kerstomaatjes, zwarte olijven, rode uien, wortelen, witte kool, rode kool, platte peterselie."
+  },
+  {
+   "id": 2130008,
+   "nom": "Salade Tagliata",
+   "information_1": "Salade tagliata au steak de bœuf saisi, pommes grenaille, fourme d'Ambert et parmesan, préparée en boutique. Ingrédients : mesclun, radicchio, steak de bœuf, pommes de terre grenaille, fourme d'Ambert, parmesan, tomates cerises, tomates semi-séchées, courgettes, olives noires, oignons rouges, persil plat.",
+   "information_2": "Tagliata-salade met kort gebakken rundersteak, krieltjes, fourme d'Ambert en parmezaan, bereid in de winkel. Ingrediënten: mesclun, radicchio, rundersteak, krieltjes, fourme d'Ambert, parmezaan, kerstomaatjes, halfgedroogde tomaten, courgette, zwarte olijven, rode uien, platte peterselie."
+  },
+  {
+   "id": 6700142,
+   "nom": "Salades d'accompagnement (1 à 2 personnes)",
+   "information_1": "Salade d'accompagnement pour 1 à 2 personnes, préparée en boutique. Ingrédients : salade feuille de chêne, carottes, tomates cerises, radis, maïs, pignons de pin.",
+   "information_2": "Bijgerechtsalade voor 1 tot 2 personen, bereid in de winkel. Ingrediënten: eikenbladsla, wortelen, kerstomaatjes, radijs, maïs, pijnboompitten."
+  },
+  {
+   "id": 2130010,
+   "nom": "Ebly à la niçoise",
+   "information_1": "Blé Ebly à la niçoise, avec thon mayonnaise, œuf, poivrons, tomates et olives, préparé en boutique. Ingrédients : blé Ebly, thon mayonnaise, œufs, tomates grappe, tomates semi-séchées, poivrons rouges et jaunes, olives noires, moutarde à l'ancienne, persil plat, sel.",
+   "information_2": "Ebly-tarwe op zijn Niçoise, met tonijnmayonaise, ei, paprika, tomaten en olijven, bereid in de winkel. Ingrediënten: Ebly-tarwe, tonijnmayonaise, eieren, trostomaten, halfgedroogde tomaten, rode en gele paprika, zwarte olijven, grove mosterd, platte peterselie, zout."
+  },
+  {
+   "id": 2130011,
+   "nom": "Petit épeautre à la grecque",
+   "information_1": "Petit épeautre à la grecque, avec feta, haricots verts, concombre, tomates et olives, préparé en boutique. Ingrédients : petit épeautre, feta, haricots verts, concombre, tomates grappe, tomates cerises, tomates semi-séchées et leur huile, olives noires, oignons rouges, persil plat, sel.",
+   "information_2": "Kleine spelt op zijn Grieks, met feta, sperziebonen, komkommer, tomaten en olijven, bereid in de winkel. Ingrediënten: kleine spelt, feta, sperziebonen, komkommer, trostomaten, kerstomaatjes, halfgedroogde tomaten en hun olie, zwarte olijven, rode uien, platte peterselie, zout."
+  },
+  {
+   "id": 2130009,
+   "nom": "Taboulé Petits Pois & Poulet",
+   "information_1": "Taboulé de semoule aux petits pois et au poulet, avec raisins secs, cacahuètes, menthe et une sauce au yaourt, préparé en boutique. Ingrédients : semoule de couscous, poulet cuit, petits pois, carottes, raisins secs golden, cacahuètes salées, menthe, persil plat, ciboulette, yaourt nature, vinaigre balsamique blanc, huile d'olive, huile de sésame, épices pour poulet, sel, poivre.",
+   "information_2": "Tabouleh van couscous met erwtjes en kip, met rozijnen, pinda's, munt en een yoghurtsaus, bereid in de winkel. Ingrediënten: couscous, gekookte kip, erwtjes, wortelen, gouden rozijnen, gezouten pinda's, munt, platte peterselie, bieslook, natuuryoghurt, witte balsamicoazijn, olijfolie, sesamolie, kipkruiden, zout, peper."
+  }
+ ],
+ "non_envoyes": [
+  {
+   "id": 2130018,
+   "nom": "Salade de pâtes - Tomates & Mozzarela",
+   "raison": "La recette 357 met de la burrata, pas de mozzarella (et du jambon italien et de la roquette que le nom ne dit pas) : le nom ou la recette est à corriger."
+  },
+  {
+   "id": 2130014,
+   "nom": "Poke Saumon",
+   "raison": "La recette 600 ne contient qu'une tarte à l'abricot (22 cm) : mauvaise recette."
+  },
+  {
+   "id": 6700133,
+   "nom": "Salades Legumes de Saisons",
+   "raison": "La recette 565 (« Salade Individuelle ») ne contient que la feuille de chêne, alors que ses étapes parlent de roquette, tomates cerises, olives et oignons rouges : recette incomplète."
+  },
+  {
+   "id": 6700104,
+   "nom": "Salades d'accompagnement (4 à 6 personnes)",
+   "raison": "La recette 612 ne contient que la feuille de chêne, alors que celle pour 1 à 2 personnes a aussi carottes, tomates cerises, radis, maïs et pignons : recette incomplète."
+  },
+  {
+   "id": 2130007,
+   "nom": "Salade Carpaccio",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 2130020,
+   "nom": "Salade de pêches au thon",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 2130015,
+   "nom": "Salade de Lentilles",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 2130016,
+   "nom": "Salade de Quinoa au thon rouge",
+   "raison": "Pas de recette dans TF Buddy."
+  }
+ ]
+}
