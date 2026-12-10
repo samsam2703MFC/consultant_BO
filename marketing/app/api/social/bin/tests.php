@@ -1328,12 +1328,14 @@ $abFixe = (string) $abNes[0]['img'];
 check('l’aperçu d’un visuel fixe (chemin `uploads/…`) est lu ici et rendu en `data:` ; une adresse https et un chemin inconnu passent tels quels', preg_match('#^data:image/jpeg;base64,[A-Za-z0-9+/=]+$#', sfAbApercu($abFixe)) === 1
     && sfAbApercu('https://exemple.test/v.jpg') === 'https://exemple.test/v.jpg' && sfAbApercu('uploads/000000/absent.jpg') === 'uploads/000000/absent.jpg' && sfAbApercu('../../etc/passwd.png') === '../../etc/passwd.png', substr(sfAbApercu($abFixe), 0, 40));
 // Un refus par post : la semaine de $abA n'a plus qu'une place ; deux posts de plus y sont demandés, avec un autre dans une semaine libre.
+// Le jour de la frise p11 ($j5, programmée à 12:00 plus haut) est écarté : un post à 12:00 ce jour-là serait refusé par le
+// verrou de la frise et non par la règle éprouvée ici (le test échouait les jours où $j5 tombait parmi les jours libres).
 $abLibres = []; $abAutre = '';
 foreach ($abParSem as $l => $js) {
-    $js = array_values(array_diff($js, [$abA, $abB, $abC]));
+    $js = array_values(array_diff($js, [$abA, $abB, $abC, $j5]));
     if ($abLibres === [] && count($js) >= 2) { $abLibres = [$js[0], $js[1]]; $abSemQ = $l; }
 }
-foreach ($abParSem as $l => $js) { if ($abLibres !== [] && $l !== $abSemQ && $abAutre === '' && ($js = array_values(array_diff($js, [$abA, $abB, $abC]))) !== []) { $abAutre = $js[0]; } }
+foreach ($abParSem as $l => $js) { if ($abLibres !== [] && $l !== $abSemQ && $abAutre === '' && ($js = array_values(array_diff($js, [$abA, $abB, $abC, $j5]))) !== []) { $abAutre = $js[0]; } }
 if ($abLibres !== [] && $abAutre !== '') {
     sfReglesPut(array_merge(sfRegles(), ['quotaSemaine' => sfQuotaUtilise('4', $abLibres[0]) + 1]));
     $n0 = count($abPosts());
