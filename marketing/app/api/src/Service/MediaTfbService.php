@@ -28,7 +28,8 @@ use Throwable;
  *   GET  /api/v1/media-library/{id}/preview `?variant=thumbnail|web|poster|crop` → `{data: {url}}`, signé 15 min.
  *
  * Toutes demandent un jeton ; les routes `admin` demandent la portée réseau. Le compte est celui
- * du module (`ErpClient` : MAR_ERP_API_TOKEN, ou connexion admin MAR_ERP_API_PHONE / _PASSWORD).
+ * du module (MAR_ERP_API_*) s'il est configuré, sinon le compte admin TFBuddy de Social (`ErpClient::network()` :
+ * en production, au 10/12/2026, seul celui-ci l'est).
  *
  * Correspondance des champs (ce que TF Buddy ne sait pas recevoir est dit dans le compte rendu,
  * jamais perdu en silence) :
@@ -55,11 +56,21 @@ final class MediaTfbService
     private const LINK_TTL = 840;
     private const LINK_MARGIN = 120;
 
+    /** Le client de l'ERP : celui du module, sinon le compte admin TFBuddy de Social (`ErpClient::network()`). */
+    private readonly ErpClient $erp;
+
     public function __construct(
         private readonly MediaTfbRepository $repository = new MediaTfbRepository(),
         private readonly MediaRepository $media = new MediaRepository(),
-        private readonly ErpClient $erp = new ErpClient(),
+        ?ErpClient $erp = null,
     ) {
+        $this->erp = $erp ?? ErpClient::network() ?? new ErpClient();
+    }
+
+    /** Le compte dont l'envoi se sert, en mots. */
+    public function accountLabel(): string
+    {
+        return $this->erp->accountLabel();
     }
 
     /**

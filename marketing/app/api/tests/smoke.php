@@ -4138,6 +4138,18 @@ if (function_exists('imagecreatetruecolor')) {
             && str_starts_with((string) ($resultat['lien'] ?? ''), 'https://r2.tfbuddy.test/signe') && ($resultat['lien2'] ?? '') === ($resultat['lien'] ?? '-')
             && count(array_filter($envois, static fn (array $e): bool => str_contains($e['url'], '/preview'))) === 1,
         json_encode([$resultat['r1'] ?? null, $resultat['lien'] ?? null]));
+    // Le compte de Social en repli (production, 10/12/2026 : MAR_ERP_API_BASE absent) : connexion à SON adresse, jeton présenté.
+    $vus = [];
+    $viaSocial = new \Marketing\Support\ErpClient(static function (string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null) use (&$vus): array {
+        $vus[] = [$method, $url, implode("\n", $headers)];
+
+        return str_ends_with($url, '/api/v1/admin/auth/login') ? [200, '{"data":{"access_token":"jeton-social"}}'] : [200, '{}'];
+    }, ['base' => 'https://tfb.test', 'phone' => '+32000000000', 'password' => 'secret']);
+    $viaSocial->upload('/api/v1/admin/media-library/tags', [['name', 'essai']], []);
+    check('client réseau par le compte de Social : connexion à son adresse, puis l\'envoi avec son jeton',
+        count($vus) === 2 && $vus[0][1] === 'https://tfb.test/api/v1/admin/auth/login'
+            && $vus[1][1] === 'https://tfb.test/api/v1/admin/media-library/tags' && str_contains($vus[1][2], 'Authorization: Bearer jeton-social')
+            && $viaSocial->accountLabel() === 'compte admin TFBuddy de Social', json_encode($vus));
     $pdo->exec('DELETE FROM mar_media_tfb_link');
     AuthContext::clear();
     $repli = $lien($sha, ['variant' => 'web']);
