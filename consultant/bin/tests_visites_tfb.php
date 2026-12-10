@@ -35,8 +35,24 @@ final class PanelApi
     public static int $prochainId = 100;
     /** Chemin dont le POST réussit sans rendre d'identifiant. */
     public static ?string $muet = null;
+    /**
+     * Ce que les écritures laissent : « collection » => [id => élément]. Un POST y range {id, …corps}, un PATCH …/{id} le
+     * complète, un DELETE …/{id} l'enlève (une ligne de checklist par son id ou son task_id), POST …/reorder range la
+     * collection dans l'ordre de task_ids ; un GET rend $reponses puis la collection, un GET …/{id} d'une collection connue
+     * rend l'élément ou 404. Une catégorie créée sous une section se lit dans /operational-framework/structure/categories,
+     * avec son section_id.
+     */
+    public static array $etat = [];
+    /** Vrai : POST …/tasks/reorder répond sans rien changer. */
+    public static bool $ordreIgnore = false;
     /** « DELETE chemin » (expression régulière) qui répond 200 avec message "0" : rien n'a été supprimé. */
     public static array $rienSupprime = [];
+    /** « DELETE chemin » qui répond 200 avec message "1" sans rien supprimer (le dépôt ne vérifie pas les lignes touchées). */
+    public static array $feinte = [];
+    /** « POST chemin » qui répond 201 avec inserted_id 0 (insertion ratée) ; rien n'est rangé. */
+    public static array $idNul = [];
+    /** « POST chemin » qui répond 201 avec un identifiant, sans rien ranger. */
+    public static array $fantome = [];
 
     public static function utiliser(array $cfg): void { self::$utilise = $cfg; }
     public static function configured(): bool { return true; }
@@ -46,6 +62,11 @@ final class PanelApi
         foreach (['data', 'items', 'tasks', 'checklists'] as $k) { if (isset($d[$k]) && is_array($d[$k])) { return self::liste($d[$k]); } }
         return [];
     }
+    private static function vise(array $motifs, string $m, string $p): bool
+    {
+        foreach ($motifs as $motif) { if (preg_match('#^' . $motif . '$#', $m . ' ' . $p)) { return true; } }
+        return false;
+    }
     public static function requete(string $m, string $p, ?array $b = null, int $t = 20): array
     {
         self::$lus[] = [$m, $p, $b];
@@ -53,19 +74,63 @@ final class PanelApi
         foreach (self::$refuse as $motif => $code) {
             if (preg_match('#^' . $motif . '$#', $m . ' ' . $p)) { return ['code' => $code, 'data' => ['message' => 'refusé'], 'erreur' => 'HTTP ' . $code]; }
         }
-        // Les formes du contrat de TF Buddy : listes en tableaux nus ; création 201 {status, message, inserted_id} ;
-        // DELETE 200 {status, message} (« Deletion attempted », message "1" ou "0") ; PATCH 204.
-        if ($m === 'GET') { return ['code' => 200, 'data' => self::$reponses[$p] ?? [], 'erreur' => null]; }
-        if ($m === 'POST' && $p === self::$muet) { return ['code' => 201, 'data' => null, 'erreur' => null]; }
-        if ($m === 'POST') { return ['code' => 201, 'data' => ['status' => 'success', 'message' => 'Created', 'inserted_id' => self::$prochainId++], 'erreur' => null]; }
-        if ($m === 'DELETE') {
-            $rien = false;
-            foreach (self::$rienSupprime as $motif) { if (preg_match('#^' . $motif . '$#', $m . ' ' . $p)) { $rien = true; } }
-            return ['code' => 200, 'data' => ['status' => 'success', 'message' => $rien ? '0' : '1'], 'erreur' => null];
+        if ($m === 'GET') {
+            if (!isset(self::$reponses[$p]) && preg_match('#^(.+)/(\d+)$#', $p, $x) && isset(self::$etat[$x[1]])) {
+                return isset(self::$etat[$x[1]][(int) $x[2]]) ? ['code' => 200, 'data' => self::$etat[$x[1]][(int) $x[2]], 'erreur' => null]
+                    : ['code' => 404, 'data' => ['status' => 'error', 'description' => 'Not found'], 'erreur' => 'HTTP 404'];
+            }
+            // Le contrat : les listes du panel sont des tableaux nus.
+            $d = self::$reponses[$p] ?? [];
+            if (isset(self::$etat[$p])) { $d = array_merge(self::liste($d), array_values(self::$etat[$p])); }
+            // Les lignes d'une checklist (contrat) : id du lien, checklist_id, task_id, sort_order.
+            if (preg_match('#^/operational-framework/checklists/(\d+)/tasks$#', $p, $x)) {
+                foreach (array_values($d) as $i => $e) { $d[$i] = $e + ['checklist_id' => (int) $x[1], 'sort_order' => $i + 1, 'note' => '']; }
+            }
+            return ['code' => 200, 'data' => $d, 'erreur' => null];
         }
+        if ($m === 'POST' && $p === self::$muet) { return ['code' => 201, 'data' => null, 'erreur' => null]; }
+        if ($m === 'POST' && self::vise(self::$idNul, $m, $p)) { return ['code' => 201, 'data' => ['status' => 'success', 'message' => 'Created', 'inserted_id' => 0], 'erreur' => null]; }
+        if ($m === 'POST' && preg_match('#^(.+/tasks)/reorder$#', $p, $x)) {
+            if (!self::$ordreIgnore && isset(self::$etat[$x[1]])) {
+                $par = [];
+                foreach (self::$etat[$x[1]] as $k => $e) { $par[(int) ($e['task_id'] ?? $e['id'])] = [$k, $e]; }
+                $neuf = [];
+                foreach ((array) ($b['task_ids'] ?? []) as $t) { if (isset($par[(int) $t])) { $neuf[$par[(int) $t][0]] = $par[(int) $t][1]; unset($par[(int) $t]); } }
+                foreach ($par as [$k, $e]) { $neuf[$k] = $e; }
+                self::$etat[$x[1]] = $neuf;
+            }
+            return ['code' => 200, 'data' => ['status' => 'success', 'message' => 'Tasks reordered'], 'erreur' => null];
+        }
+        if ($m === 'POST') {
+            $id = self::$prochainId++;
+            if (!self::vise(self::$fantome, $m, $p)) {
+                $col = $p; $el = ['id' => $id] + ($b ?? []);
+                if (preg_match('#^/operational-framework/structure/sections/(\d+)/categories$#', $p, $x)) { $col = '/operational-framework/structure/categories'; $el['section_id'] = (int) $x[1]; }
+                self::$etat[$col][$id] = $el;
+            }
+            // Le contrat : 201 {status, message, inserted_id}.
+            return ['code' => 201, 'data' => ['status' => 'success', 'message' => 'Created', 'inserted_id' => $id], 'erreur' => null];
+        }
+        $rien = $m === 'DELETE' && self::vise(self::$rienSupprime, $m, $p);
+        // Une sous-catégorie se crée sous sa catégorie et se supprime par /structure/subcategories/{id}.
+        if ($m === 'DELETE' && !$rien && !self::vise(self::$feinte, $m, $p) && preg_match('#^/operational-framework/structure/subcategories/(\d+)$#', $p, $x)) {
+            foreach (self::$etat as $col => $els) { if (preg_match('#/structure/categories/\d+/subcategories$#', $col)) { unset(self::$etat[$col][(int) $x[1]]); } }
+        }
+        if (!$rien && !($m === 'DELETE' && self::vise(self::$feinte, $m, $p)) && preg_match('#^(.+)/(\d+)$#', $p, $x) && isset(self::$etat[$x[1]])) {
+            if ($m === 'PATCH' && isset(self::$etat[$x[1]][(int) $x[2]])) { self::$etat[$x[1]][(int) $x[2]] = array_merge(self::$etat[$x[1]][(int) $x[2]], $b ?? []); }
+            if ($m === 'DELETE') {
+                foreach (self::$etat[$x[1]] as $k => $e) { if ($k === (int) $x[2] || (int) ($e['task_id'] ?? 0) === (int) $x[2]) { unset(self::$etat[$x[1]][$k]); } }
+            }
+        }
+        // Le contrat : DELETE répond 200 {status, message} (« Deletion attempted », message "1" ou "0"), PATCH 204 sans corps.
+        if ($m === 'DELETE') { return ['code' => 200, 'data' => ['status' => 'success', 'message' => $rien ? '0' : '1'], 'erreur' => null]; }
         return ['code' => 204, 'data' => null, 'erreur' => null];
     }
-    public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null; self::$rienSupprime = []; }
+    public static function remettre(): void
+    {
+        self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null;
+        self::$etat = []; self::$ordreIgnore = false; self::$rienSupprime = []; self::$feinte = []; self::$idNul = []; self::$fantome = [];
+    }
 }
 function setting(string $k, mixed $d = null): mixed { return $d; }
 
@@ -119,8 +184,14 @@ verifie('supprime tout, dans l\'ordre inverse', array_column($dels, 1) === [
     '/operational-framework/checklists/104/tasks/103', '/operational-framework/checklists/104', '/tasks/103',
     '/operational-framework/structure/subcategories/102', '/operational-framework/structure/categories/101',
     '/operational-framework/structure/sections/100'], json_encode(array_column($dels, 1)));
-$fin = array_slice($r['etapes'], -6);
-verifie('les étapes finissent par les DELETE', count(array_filter($fin, static fn (array $e): bool => $e[1] === 'DELETE')) === 6 && $fin[5][3] === 200, json_encode($fin));
+$fin = array_slice($r['etapes'], -12);
+verifie('les étapes finissent par les DELETE, chacun relu', count(array_filter($fin, static fn (array $e): bool => $e[1] === 'DELETE' && $e[3] === 200)) === 6
+    && count(array_filter($fin, static fn (array $e): bool => $e[1] === 'GET' && str_starts_with($e[0], 'relecture'))) === 6 && $fin[11][1] === 'GET', json_encode($fin, JSON_UNESCAPED_UNICODE));
+verifie('chaque création relue avant la lecture : structure, tâche, checklist, tâche dans la checklist', count(array_filter($r['etapes'],
+    static fn (array $e): bool => str_starts_with($e[0], 'relecture : ') && !str_ends_with($e[0], 'supprimée ?'))) === 6
+    && in_array(['relecture : checklist', 'GET', '/operational-framework/checklists/104', 200], $r['etapes'], true)
+    && in_array(['relecture : tâche dans la checklist', 'GET', '/operational-framework/checklists/104/tasks', 200], $r['etapes'], true), json_encode($r['etapes'], JSON_UNESCAPED_UNICODE));
+verifie('la checklist supprimée : 404 à la relecture', in_array(['relecture : checklist supprimée ?', 'GET', '/operational-framework/checklists/104', 404], $r['etapes'], true));
 verifie('une étape : [quoi, méthode, chemin, code]', count($r['etapes'][0]) === 4 && is_int($r['etapes'][0][3]));
 verifie('l’identifiant rendu par le contrat (201 {status, message, inserted_id}) est lu', vtId(['status' => 'success', 'message' => 'Created', 'inserted_id' => 42]) === 42
     && vtId(['data' => ['inserted_id' => 43]]) === 43 && vtId(['status' => 'success', 'message' => 'Created']) === 0);
@@ -166,16 +237,62 @@ PanelApi::$rienSupprime = ['DELETE /tasks/\d+'];
 $r = vtEssaiTest($cfg, null);
 verifie('une suppression qui répond message "0" (rien supprimé) : nettoye faux, notée', $r['nettoye'] === false && $r['ok'] === true
     && (bool) array_filter($r['etapes'], static fn (array $e): bool => str_contains($e[0], 'rien supprimé') && $e[2] === '/tasks/103'), json_encode(array_slice($r['etapes'], -4), JSON_UNESCAPED_UNICODE));
-verifie('vtSupprime : "", "0" et "false" disent rien supprimé ; "1", "true" et un 204 sans corps, supprimé',
+verifie('vtSupprime : "", "0", "false", sans message ou illisible disent rien supprimé ; "1" et "true", supprimé annoncé',
     !vtSupprime(['code' => 200, 'data' => ['status' => 'success', 'message' => '']]) && !vtSupprime(['code' => 200, 'data' => ['status' => 'success', 'message' => '0']])
     && !vtSupprime(['code' => 200, 'data' => ['message' => 'false']]) && !vtSupprime(['code' => 200, 'data' => ['message' => false]])
     && vtSupprime(['code' => 200, 'data' => ['status' => 'success', 'message' => '1']]) && vtSupprime(['code' => 200, 'data' => ['message' => 'true']])
-    && vtSupprime(['code' => 204, 'data' => null]) && !vtSupprime(['code' => 405, 'data' => ['message' => '1']]));
+    && !vtSupprime(['code' => 204, 'data' => null]) && !vtSupprime(['code' => 200, 'data' => ['status' => 'success']])
+    && !vtSupprime(['code' => 200, 'data' => ['message' => ['x']]]) && !vtSupprime(['code' => 405, 'data' => ['message' => '1']]));
 
 $base();
 PanelApi::$muet = '/tasks';
 $r = vtEssaiTest($cfg, null);
 verifie('une création sans identifiant lisible : nettoye faux', $r['nettoye'] === false && $r['ok'] === false);
+
+echo "relectures (revue, fix round 3)\n";
+$base();
+PanelApi::$idNul = ['POST /operational-framework/checklists/\d+/tasks'];
+$r = vtEssaiTest($cfg, null);
+verifie('lien 201 avec inserted_id 0 : rien de conclu (sortie 2, pas 0), aucune lecture de visibilité', $r['ok'] === false && $r['visibleEmployes'] === false
+    && str_contains((string) $r['raison'], 'inserted_id 0') && !in_array(['GET', '/employees/31/tasks', null], PanelApi::$lus, true) && $r['nettoye'] === true,
+    json_encode([$r['raison'], $r['nettoye']], JSON_UNESCAPED_UNICODE));
+$base();
+PanelApi::$fantome = ['POST /operational-framework/checklists/\d+/tasks'];
+$r = vtEssaiTest($cfg, null);
+verifie('lien annoncé mais absent de la checklist à la relecture : rien de conclu', $r['ok'] === false && str_contains((string) $r['raison'], 'tâche dans la checklist : absent')
+    && !in_array(['GET', '/employees/31/tasks', null], PanelApi::$lus, true), json_encode($r['raison'], JSON_UNESCAPED_UNICODE));
+$base();
+PanelApi::$fantome = ['POST /tasks'];
+$r = vtEssaiTest($cfg, null);
+verifie('tâche annoncée mais absente de GET /tasks : rien de conclu, ni checklist créée', $r['ok'] === false && str_contains((string) $r['raison'], 'tâche : absent')
+    && !in_array('/operational-framework/checklists', array_column(PanelApi::$ecrits, 1), true), json_encode($r['raison'], JSON_UNESCAPED_UNICODE));
+$base();
+PanelApi::$feinte = ['DELETE /tasks/\d+'];
+$r = vtEssaiTest($cfg, null);
+verifie('DELETE « 1 » mais la tâche encore lisible : nettoye faux, noté', $r['ok'] === true && $r['nettoye'] === false
+    && (bool) array_filter($r['etapes'], static fn (array $e): bool => str_contains($e[0], 'tâche — encore là')), json_encode(array_slice($r['etapes'], -8), JSON_UNESCAPED_UNICODE));
+$base();
+PanelApi::$feinte = ['DELETE /operational-framework/checklists/\d+'];
+$r = vtEssaiTest($cfg, null);
+verifie('DELETE « 1 » mais la checklist encore lisible (200 au lieu de 404) : nettoye faux', $r['nettoye'] === false
+    && (bool) array_filter($r['etapes'], static fn (array $e): bool => str_contains($e[0], 'checklist — encore là')));
+$base();
+PanelApi::$reponses['/employees/32/tasks'] = [['id' => 103, 'name' => 'Essai visite - sans frequence', 'priority' => 3, 'is_done' => false]];
+$r = vtEssaiTest($cfg, null);
+verifie('la tâche rendue sous un autre nom (encodage, traduction) : visible, au numéro', $r['visibleEmployes'] === true && $r['ok'] === true);
+$base();
+PanelApi::$refuse['GET /shops/\d+/employees'] = 403;
+PanelApi::$refuse['GET /shops/\d+/employees/evaluation-summary'] = 403;
+$r = vtEssaiTest($cfg, null);
+verifie('liste des employés refusée (403) : sortie 2, la raison dite en clair, rien d\'écrit', $r['ok'] === false
+    && $r['raison'] === 'liste des employés refusée (droits du compte de test)' && PanelApi::$ecrits === [], json_encode($r['raison'], JSON_UNESCAPED_UNICODE));
+$base();
+PanelApi::$refuse['GET /shops/\d+/employees'] = 403;
+PanelApi::$reponses['/shops/7/employees/evaluation-summary'] = ['31' => ['avg_rating' => 4.5, 'eval_count' => 2, 'last_eval_date' => '2026-12-01', 'has_notes' => false]];
+$r = vtEssaiTest($cfg, null);
+verifie('repli : les employés évalués (evaluation-summary, rangé par numéro), dit dans le rapport', $r['ok'] === true
+    && in_array(['GET', '/employees/31/tasks', null], PanelApi::$lus, true) && !in_array(['GET', '/employees/32/tasks', null], PanelApi::$lus, true)
+    && str_starts_with((string) $r['employesSource'], 'evaluation-summary'), json_encode([$r['raison'], $r['employesSource']], JSON_UNESCAPED_UNICODE));
 
 echo "les clés et la base\n";
 verifie('préfixe par défaut', vtNomsCles(null) === ['pil_tfbuddy_test_base', 'pil_tfbuddy_test_phone', 'pil_tfbuddy_test_password']);
