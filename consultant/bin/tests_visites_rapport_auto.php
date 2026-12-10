@@ -56,8 +56,6 @@ function setting(string $k, mixed $d = null): mixed
 }
 $JOURNAL = []; $ACTEURS = [];
 function journalAdd(string $actor, string $kind, ?string $project, string $message): void { $GLOBALS['JOURNAL'][] = $message; $GLOBALS['ACTEURS'][] = $actor; }
-// Le suivi n'est pas chargé : un changement de type de la visite (vcApresChangement) n'envoie rien.
-function suApresChangement(array $avant, array $apres): ?array { return null; }
 function ep_stores(): array { return [['id' => 's1', 'nom' => 'Atelier - Test', 'status' => 'Ouvert', 'zone' => 'Bruxelles']]; }
 function ep_consultants(): array { return []; }
 function rapBaseUrl(): string { return 'https://cockpit.test'; }
@@ -65,8 +63,27 @@ function rapBaseUrl(): string { return 'https://cockpit.test'; }
 require __DIR__ . '/../src/visites.php';
 require __DIR__ . '/../src/visites_questions.php';
 require __DIR__ . '/../src/visites_cadre.php';
+// Le suivi (Task 3) : le contenu du rapport, le bilan de la checklist, la langue du magasin. Une visite du banc n'a
+// jamais reçu d'ordre du jour : un changement de visite (suApresChangement) n'envoie rien.
+require __DIR__ . '/../src/suivi.php';
 Db::exec('CREATE TABLE ceo_app_setting (k TEXT PRIMARY KEY, value TEXT)');
 ensureVisites();
+ensureSuivi();
+
+// L'IA remplacée (Anthropic::$transport) dès le début : aucun appel ne sort du banc. Chaque demande est gardée ; les
+// réponses sont prises dans l'ordre, sinon une erreur 500.
+viSettingSet('anthropic', ['cle' => 'sk-essai-du-banc']);
+$IA_APPELS = []; $IA_REPONSES = [];
+Anthropic::$transport = static function (array $corps, array $entetes): array {
+    $GLOBALS['IA_APPELS'][] = $corps;
+    return array_shift($GLOBALS['IA_REPONSES']) ?? [500, ['error' => ['message' => 'aucune réponse prévue par le banc']]];
+};
+/** Une réponse de l'IA : le JSON rendu en texte. */
+function ia(array $json): array
+{
+    return [200, ['model' => 'claude-essai', 'stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => json_encode($json, JSON_UNESCAPED_UNICODE)]],
+        'usage' => ['input_tokens' => 100, 'output_tokens' => 50]]];
+}
 
 // Le dossier de l'audio : un dossier temporaire, par le réglage `visitesAudioDossier`.
 $DOSSIER = sys_get_temp_dir() . '/tests_visites_audio_' . bin2hex(random_bytes(4));
@@ -386,20 +403,27 @@ $vb = visiteEnregistree(); tranche($vb, 's1', '0', 'FFF'); finSegments($vb, ['s1
 Db::exec('UPDATE con_visite_transcription SET derniere_tranche_le = ? WHERE visite_id = ?', [$il(0.5), $va]);
 $vc = visiteEnregistree('Marie Conseil', false); tranche($vc, 's1', '0', 'GGG');
 $APPELS = []; $REPONSES = [[200, scribe([['un', 0.0, 1.0, 'speaker_0']])], [200, scribe([['deux', 0.0, 1.0, 'speaker_0']])]];
+// Le brouillon suit la transcription dans le même passage (vaHorloge → vaBrouillon) : trois brouillons d'IA prévus.
+$IA_APPELS = [];
+$IA_REPONSES = [ia(['champs' => ['reco' => ['valeur' => 'Recommandation de l’horloge', 'passages' => [0]]], 'plans' => [], 'locuteurs' => ['s1:speaker_0' => 'consultant']]),
+    ia(['champs' => [], 'plans' => [], 'locuteurs' => []]), ia(['champs' => [], 'plans' => [], 'locuteurs' => []])];
 viSettingSet('visitesJeton', 'jeton-du-banc');
 http_response_code(200); $_GET = ['jeton' => 'jeton-du-banc'];
 $h = ep_visites_audio_cron(); $_GET = [];
-verifie('une visite par passage, la plus ancienne prête', count($APPELS) === 1 && ($h['transcrite'] ?? null) === $va && vaTranscription($va)['statut'] === 'transcrite' && vaTranscription($vb)['statut'] === 'enregistrement', json_encode($h));
-verifie('le brouillon : la plus ancienne visite transcrite', vaABrouillonner() === $va, var_export(vaABrouillonner(), true));
+verifie('une visite par passage, la plus ancienne prête', count($APPELS) === 1 && ($h['transcrite'] ?? null) === $va && vaTranscription($vb)['statut'] === 'enregistrement', json_encode($h));
+verifie('… transcrite puis brouillon dans le même passage (vaHorloge → vaBrouillon)', ($h['brouillonDe'] ?? null) === $va && ($h['brouillon']['ok'] ?? null) === true
+    && vaTranscription($va)['statut'] === 'brouillon' && count($IA_APPELS) === 1, json_encode($h));
+verifie('… le brouillon écrit dans le rapport', (brute($va)['reco'] ?? null) === 'Recommandation de l’horloge'
+    && (suJson(brute($va)['rapport'])['brouillon']['reco']['statut'] ?? null) === 'propose', (string) brute($va)['rapport']);
+verifie('le brouillon suivant : la plus ancienne visite transcrite', vaABrouillonner() === $v2, var_export(vaABrouillonner(), true));
 $h = vaHorloge();
-verifie('le passage suivant prend la suivante', ($h['transcrite'] ?? null) === $vb && vaTranscription($vb)['statut'] === 'transcrite', json_encode($h));
+verifie('le passage suivant prend la suivante', ($h['transcrite'] ?? null) === $vb && ($h['brouillonDe'] ?? null) === $v2 && vaTranscription($v2)['statut'] === 'brouillon', json_encode($h));
 $h = vaHorloge();
 verifie('une visite en cours n’est pas prise', ($h['transcrite'] ?? null) === null && vaTranscription($vc)['statut'] === 'enregistrement', json_encode($h));
-
-Db::exec('UPDATE con_visite_transcription SET statut = ? WHERE visite_id = ?', ['brouillon', $va]);
-verifie('… une visite au brouillon n’y est plus', vaABrouillonner() === $v2, var_export(vaABrouillonner(), true));
-Db::exec('UPDATE con_visite_transcription SET statut = ? WHERE visite_id IN (?, ?, ?)', ['brouillon', $v2, $vb, $va]);
+verifie('… le brouillon de la dernière transcrite', ($h['brouillonDe'] ?? null) === $vb && vaTranscription($vb)['statut'] === 'brouillon', json_encode($h));
 verifie('… aucune transcrite : rien', vaABrouillonner() === null, var_export(vaABrouillonner(), true));
+$h = vaHorloge();
+verifie('… et l’horloge n’appelle pas l’IA', !array_key_exists('brouillonDe', $h) && count($IA_APPELS) === 3, json_encode($h));
 
 echo "La purge\n";
 $v5 = visiteEnregistree(); tranche($v5, 's1', '0', 'HHH');
@@ -416,6 +440,172 @@ verifie('… celui d’une visite déjà transcrite effacé, même récent', !is
 verifie('… le compte', $n === 3, (string) $n);
 $r = tranche($v3, 's1', '2', 'après la purge');
 verifie('tranche après la purge : 200, rien d’écrit', http_response_code() === 200 && !is_dir(vaChemin($v3)), json_encode($r));
+
+/* --- Task 3 : le brouillon du rapport par l'IA (Anthropic, remplacé par Anthropic::$transport) --- */
+
+/** Une visite transcrite : ses segments par locuteur, ses colonnes de rapport ; `$il` heures depuis sa dernière tranche. */
+function visiteTranscrite(array $colonnes = [], float $il = 1.0): int
+{
+    $id = visiteEnregistree();
+    $segs = [['locuteur' => 's1:speaker_0', 'debut' => 0.0, 'fin' => 4.0, 'texte' => 'Bonjour, on commence par la vitrine.'],
+        ['locuteur' => 's1:speaker_1', 'debut' => 4.5, 'fin' => 70.0, 'texte' => 'La vitrine viennoiserie est vide à dix heures.'],
+        ['locuteur' => 's1:speaker_0', 'debut' => 71.0, 'fin' => 3725.0, 'texte' => 'Il faut une deuxième cuisson avant onze heures.']];
+    vaMaj($id, ['statut' => 'transcrite', 'segments' => json_encode($segs, JSON_UNESCAPED_UNICODE), 'locuteurs' => json_encode(['s1:speaker_0', 's1:speaker_1']),
+        'texte' => implode(' ', array_column($segs, 'texte')), 'langue' => 'fra', 'derniere_tranche_le' => date('Y-m-d H:i:s', (int) (time() - $il * 3600)), 'essais' => 0]);
+    if ($colonnes !== []) {
+        Db::exec('UPDATE con_visite SET ' . implode(', ', array_map(static fn ($k) => $k . ' = ?', array_keys($colonnes))) . ' WHERE id = ?', [...array_values($colonnes), $id]);
+    }
+    return $id;
+}
+/** Le brouillon que l'IA rend au banc. */
+function brouillonIa(array $champs = [], ?array $plans = null): array
+{
+    return ['champs' => $champs + [
+            'phrase' => ['valeur' => 'Une visite centrée sur la vitrine du matin.', 'passages' => [0, 1]],
+            'positif' => ['valeur' => 'L’équipe accueille bien.', 'passages' => [0]],
+            'sentiment' => ['valeur' => 4, 'passages' => [1]],
+            'execution' => ['valeur' => 'parfait', 'passages' => [1]],
+            'clients' => ['valeur' => 'satisfaits', 'passages' => [1]],
+            'causes' => ['valeur' => ['production', 'meteo', 'prix'], 'passages' => [1, 2]],
+            'diagnostic' => ['valeur' => 'La production du matin ne suit pas la vente.', 'passages' => [1, 2, 9]],
+            'reco' => ['valeur' => 'Lancer une deuxième cuisson à 10 h.', 'passages' => [2]]],
+        'plans' => $plans ?? [
+            ['titre' => 'Deuxième cuisson avant 11 h', 'detail' => 'Viennoiserie : une fournée à 10 h.', 'priorite' => 'P1', 'echeanceJours' => 7, 'passages' => [2]],
+            ['titre' => 'Remplir la vitrine à l’ouverture', 'detail' => '', 'priorite' => 'P9', 'echeanceJours' => 14, 'passages' => [1]]],
+        'locuteurs' => ['s1:speaker_0' => 'consultant', 's1:speaker_1' => 'franchise', 's9:speaker_4' => 'consultant']];
+}
+function iaPlans(int $id): array { return Db::rows('SELECT * FROM con_visite_action WHERE visite_id = ? AND cree_par = ? ORDER BY id', [$id, 'IA (enregistrement)']); }
+function rapportDe(int $id): array { return suJson(brute($id)['rapport'] ?? null); }
+
+echo "La demande à l'IA\n";
+$vt = visiteTranscrite();
+Db::exec('INSERT INTO con_visite_point (visite_id, module, point_ref, libelle, etat, commentaire, maj_le) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [$vt, 'produit', 'p1', 'Vitrine viennoiserie', 'ko', 'vide à 10 h', date('Y-m-d H:i:s')]);
+Db::exec('INSERT INTO con_visite_action (shop_id, visite_id, titre, priorite, assigne, statut, cree_par, cree_le, maj_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ['s1', null, 'Étiquettes du planogramme', 'P2', 'franchise', 'ouvert', 'Bureau', date('Y-m-d H:i:s'), date('Y-m-d H:i:s')]);
+Db::exec('UPDATE con_visite SET prep = ? WHERE id = ?', [json_encode(['dossier' => [['cle' => 'sante', 'titre' => 'Santé du magasin', 'lignes' => ['invendus 9 % du CA sur 7 jours']]],
+    'note' => 'Regarder la vitrine du matin']), $vt]);
+$d = vaBrouillonDemande(brute($vt), vaTranscription($vt));
+verifie('la transcription numérotée : [n] locuteur mm:ss texte', str_contains($d['texte'], '[0] s1:speaker_0 00:00 Bonjour, on commence par la vitrine.')
+    && str_contains($d['texte'], '[1] s1:speaker_1 00:04 La vitrine') && str_contains($d['texte'], '[2] s1:speaker_0 01:11 Il faut'), $d['texte']);
+verifie('… le bilan de la checklist et ses écarts', str_contains($d['texte'], 'Vitrine viennoiserie') && str_contains($d['texte'], 'vide à 10 h'), $d['texte']);
+verifie('… le dossier de la visite', str_contains($d['texte'], 'invendus 9 % du CA') && str_contains($d['texte'], 'Regarder la vitrine du matin') && str_contains($d['texte'], 'Atelier - Test'), $d['texte']);
+verifie('… les plans ouverts du magasin', str_contains($d['texte'], 'Étiquettes du planogramme'), $d['texte']);
+verifie('langue : le français par défaut', str_contains($d['system'], 'français'), $d['system']);
+$sc = $d['schema'];
+verifie('le schéma : champs, plans, locuteurs', ($sc['required'] ?? null) === ['champs', 'plans', 'locuteurs'] && ($sc['additionalProperties'] ?? null) === false
+    && array_keys($sc['properties']['champs']['properties']) === ['phrase', 'positif', 'sentiment', 'execution', 'clients', 'causes', 'diagnostic', 'reco'], json_encode($sc));
+verifie('… les valeurs fermées', $sc['properties']['champs']['properties']['execution']['properties']['valeur']['enum'] === ['standards', 'raccourcis', 'ecarts']
+    && $sc['properties']['champs']['properties']['clients']['properties']['valeur']['enum'] === ['satisfaits', 'mitiges', 'insatisfaits']
+    && $sc['properties']['champs']['properties']['causes']['properties']['valeur']['items']['enum'] === array_keys(viCausesDiag())
+    && $sc['properties']['champs']['properties']['sentiment']['properties']['valeur']['enum'] === [1, 2, 3, 4, 5], json_encode($sc['properties']['champs']));
+verifie('… les plans : priorité P0 | P1 | P2', $sc['properties']['plans']['items']['properties']['priorite']['enum'] === ['P0', 'P1', 'P2']
+    && $sc['properties']['plans']['items']['required'] === ['titre', 'detail', 'priorite', 'echeanceJours', 'passages'], json_encode($sc['properties']['plans']));
+verifie('… les locuteurs de la transcription', array_keys($sc['properties']['locuteurs']['properties']) === ['s1:speaker_0', 's1:speaker_1']
+    && $sc['properties']['locuteurs']['properties']['s1:speaker_0']['enum'] === ['consultant', 'franchise', 'equipe', 'inconnu'], json_encode($sc['properties']['locuteurs']));
+$sch = json_encode($sc);
+verifie('… sans contrainte que les sorties structurées refusent', !str_contains($sch, 'minimum') && !str_contains($sch, 'maximum') && !str_contains($sch, 'minLength') && !str_contains($sch, '"additionalProperties":true'), $sch);
+viSettingSet('suiviRegles', ['magasins' => ['s1' => ['langue' => 'nl']]]);
+$d = vaBrouillonDemande(brute($vt), vaTranscription($vt));
+verifie('langue du magasin : un magasin nl, le system demande le néerlandais', str_contains($d['system'], 'néerlandais') && !str_contains($d['system'], 'en français'), $d['system']);
+viSettingSet('suiviRegles', []);
+
+echo "Le brouillon : jamais écrasé, proposé écrit, valeurs fermées, plans décochés\n";
+$vb3 = visiteTranscrite(['positif' => 'Écrit par le consultant', 'sentiment' => 0, 'causes' => '[]', 'diagnostic' => '']);
+$IA_APPELS = []; $IA_REPONSES = [ia(brouillonIa())]; $VUS_IA = [];
+Anthropic::$transport = static function (array $corps, array $entetes): array {
+    $GLOBALS['IA_APPELS'][] = $corps;
+    $GLOBALS['VUS_IA'][] = (int) (vaTranscription($GLOBALS['vb3'])['essais'] ?? -1);
+    return array_shift($GLOBALS['IA_REPONSES']) ?? [500, ['error' => ['message' => 'aucune réponse prévue par le banc']]];
+};
+$r = vaBrouillon($vb3);
+verifie('vaBrouillon : ok', $r === ['ok' => true, 'erreur' => null], json_encode($r));
+verifie('… un appel à l’IA, 8000 jetons au plus', count($IA_APPELS) === 1 && ($IA_APPELS[0]['max_tokens'] ?? null) === 8000 && isset($IA_APPELS[0]['output_config']['format']['schema']), json_encode(array_keys($IA_APPELS[0] ?? [])));
+verifie('… l’essai compté avant l’appel', $VUS_IA === [1], json_encode($VUS_IA));
+$v = brute($vb3); $rb = rapportDe($vb3)['brouillon'] ?? [];
+verifie('jamais écrasé : « Ce qui va bien » du consultant reste', $v['positif'] === 'Écrit par le consultant', (string) $v['positif']);
+verifie('… la proposition à côté', ($rb['positif'] ?? null) === ['valeur' => 'L’équipe accueille bien.', 'passages' => [0], 'statut' => 'a_cote', 'par' => null, 'le' => null], json_encode($rb['positif'] ?? null));
+verifie('proposé écrit : reco vide → la proposition dans le champ', $v['reco'] === 'Lancer une deuxième cuisson à 10 h.'
+    && ($rb['reco'] ?? null) === ['valeur' => 'Lancer une deuxième cuisson à 10 h.', 'passages' => [2], 'statut' => 'propose', 'par' => null, 'le' => null], json_encode($rb['reco'] ?? null));
+verifie('… la phrase dans le rapport', (rapportDe($vb3)['phrase'] ?? null) === 'Une visite centrée sur la vitrine du matin.' && ($rb['phrase']['statut'] ?? null) === 'propose');
+verifie('… sentiment 0 compte vide : 4 écrit', (int) $v['sentiment'] === 4 && ($rb['sentiment']['statut'] ?? null) === 'propose' && ($rb['sentiment']['valeur'] ?? null) === 4);
+verifie('… diagnostic vide (\'\') : écrit ; un passage hors de la transcription retiré', $v['diagnostic'] === 'La production du matin ne suit pas la vente.' && ($rb['diagnostic']['passages'] ?? null) === [1, 2], json_encode($rb['diagnostic'] ?? null));
+verifie('valeurs fermées : execution « parfait » ignoré, ni écrit ni proposé', $v['execution'] === null && !array_key_exists('execution', $rb), json_encode([$v['execution'], array_keys($rb)]));
+verifie('… clients « satisfaits » écrit', $v['clients'] === 'satisfaits' && ($rb['clients']['statut'] ?? null) === 'propose');
+verifie('… causes : les clés inconnues retirées ([] compte vide)', json_decode((string) $v['causes'], true) === ['production', 'prix'] && ($rb['causes']['valeur'] ?? null) === ['production', 'prix'], (string) $v['causes']);
+$pl = iaPlans($vb3);
+verifie('plans décochés : deux lignes propose, créées par l’IA', count($pl) === 2 && $pl[0]['statut'] === 'propose' && $pl[1]['statut'] === 'propose' && $pl[0]['shop_id'] === 's1', json_encode($pl));
+verifie('… rapport.plans[id] === false', (rapportDe($vb3)['plans'][(string) $pl[0]['id']] ?? null) === false && (rapportDe($vb3)['plans'][(string) $pl[1]['id']] ?? null) === false, json_encode(rapportDe($vb3)['plans'] ?? null));
+verifie('… priorité inconnue → P1, échéance à J+7', $pl[1]['priorite'] === 'P1' && $pl[0]['echeance'] === date('Y-m-d', strtotime('+7 days')) && $pl[1]['detail'] === null, json_encode($pl));
+$ev = Db::rows('SELECT * FROM con_visite_action_evt WHERE plan_id IN (?, ?) ORDER BY plan_id', [(int) $pl[0]['id'], (int) $pl[1]['id']]);
+verifie('… un événement « proposé d’après l’enregistrement » chacun', count($ev) === 2 && $ev[0]['vers_statut'] === 'propose' && $ev[0]['commentaire'] === 'proposé d’après l’enregistrement' && $ev[0]['qui'] === 'IA (enregistrement)', json_encode($ev));
+$t = vaTranscription($vb3); $tb = json_decode((string) $t['brouillon'], true);
+verifie('statut brouillon, essais remis à zéro', $t['statut'] === 'brouillon' && (int) $t['essais'] === 0 && $t['erreur'] === null, json_encode($t));
+verifie('… les locuteurs gardés (ceux de la transcription seulement)', ($tb['locuteurs'] ?? null) === ['s1:speaker_0' => 'consultant', 's1:speaker_1' => 'franchise'], (string) $t['brouillon']);
+verifie('… les passages des plans gardés', ($tb['plans'][(string) $pl[0]['id']] ?? null) === [2], (string) $t['brouillon']);
+verifie('le rapport est au brouillon', brute($vb3)['rapport_statut'] === 'brouillon');
+
+echo "Un second brouillon (fichier redéposé) : à côté, sans plan en double\n";
+vaMaj($vb3, ['statut' => 'transcrite']);
+Db::exec('UPDATE con_visite SET rapport = ? WHERE id = ?', [json_encode(['plans' => [(string) $pl[0]['id'] => true]] + rapportDe($vb3), JSON_UNESCAPED_UNICODE), $vb3]);
+$IA_REPONSES = [ia(['champs' => ['reco' => ['valeur' => 'Une autre recommandation.', 'passages' => [1]], 'diagnostic' => ['valeur' => 'Un autre diagnostic.', 'passages' => [2]]],
+    'plans' => brouillonIa()['plans'], 'locuteurs' => []])];
+$r = vaBrouillon($vb3);
+$v = brute($vb3); $rb = rapportDe($vb3)['brouillon'] ?? [];
+verifie('second brouillon : ok, la valeur du premier reste, la nouvelle à côté', $r['ok'] === true && $v['reco'] === 'Lancer une deuxième cuisson à 10 h.'
+    && ($rb['reco']['statut'] ?? null) === 'a_cote' && ($rb['reco']['valeur'] ?? null) === 'Une autre recommandation.', json_encode($rb['reco'] ?? null));
+verifie('… pas de plan proposé en double', count(iaPlans($vb3)) === 2, json_encode(iaPlans($vb3)));
+verifie('… un plan déjà coché le reste', (rapportDe($vb3)['plans'][(string) $pl[0]['id']] ?? null) === true, json_encode(rapportDe($vb3)['plans'] ?? null));
+verifie('… un champ que le second ne propose pas garde l’entrée du premier', ($rb['clients'] ?? null) === ['valeur' => 'satisfaits', 'passages' => [1], 'statut' => 'propose', 'par' => null, 'le' => null]
+    && ($rb['diagnostic']['statut'] ?? null) === 'a_cote' && brute($vb3)['diagnostic'] === 'La production du matin ne suit pas la vente.', json_encode($rb));
+$vk = visiteTranscrite();
+$IA_REPONSES = [ia(brouillonIa(['causes' => ['valeur' => ['meteo', 'lune'], 'passages' => [1]]], []))];
+vaBrouillon($vk);
+verifie('causes sans aucune clé valable : le champ est retiré', brute($vk)['causes'] === null && !array_key_exists('causes', rapportDe($vk)['brouillon'] ?? [])
+    && (rapportDe($vk)['brouillon']['reco']['statut'] ?? null) === 'propose' && iaPlans($vk) === [], json_encode(rapportDe($vk)['brouillon'] ?? null));
+
+echo "Pas de brouillon sur un rapport déjà envoyé\n";
+$ve = visiteTranscrite(['rapport_statut' => 'envoye']);
+$IA_REPONSES = [ia(brouillonIa())];
+$r = vaBrouillon($ve);
+verifie('rapport envoyé : tout à côté, aucun champ écrit, aucun plan', $r['ok'] === true && brute($ve)['reco'] === null && iaPlans($ve) === []
+    && (rapportDe($ve)['brouillon']['reco']['statut'] ?? null) === 'a_cote' && vaTranscription($ve)['statut'] === 'brouillon', json_encode(rapportDe($ve)));
+
+echo "Échec de l'IA\n";
+$vx = visiteTranscrite([], 30.0);
+$vy = visiteTranscrite([], 20.0);
+verifie('la plus ancienne transcrite d’abord', vaABrouillonner() === $vx, var_export(vaABrouillonner(), true));
+$avant = count($JOURNAL);
+$IA_APPELS = []; $IA_REPONSES = [[500, ['error' => ['message' => 'panne']]], [500, ['error' => ['message' => 'panne']]]];
+$r1 = vaBrouillon($vx); $t = vaTranscription($vx);
+verifie('premier échec : essais 1, toujours transcrite, l’erreur gardée', $r1['ok'] === false && (int) $t['essais'] === 1 && $t['statut'] === 'transcrite' && str_contains((string) $t['erreur'], '500'), json_encode($t));
+$r2 = vaBrouillon($vx); $t = vaTranscription($vx);
+verifie('échec IA : deux échecs → echec', $r2['ok'] === false && (int) $t['essais'] === 2 && $t['statut'] === 'echec' && count($IA_APPELS) === 2, json_encode($t));
+verifie('… un journalAdd', count($JOURNAL) === $avant + 1 && str_contains((string) end($JOURNAL), 'brouillon') && str_contains((string) end($JOURNAL), 'IA'), json_encode(array_slice($JOURNAL, $avant)));
+verifie('… rien d’écrit dans le rapport', brute($vx)['reco'] === null && iaPlans($vx) === [] && !isset(rapportDe($vx)['brouillon']));
+verifie('… pas de famine : la suivante passe', vaABrouillonner() === $vy, var_export(vaABrouillonner(), true));
+$IA_REPONSES = [ia(['champs' => [], 'plans' => [], 'locuteurs' => []])];
+verifie('… et reçoit son brouillon', vaBrouillon($vy)['ok'] === true && vaTranscription($vy)['statut'] === 'brouillon');
+$vz = visiteTranscrite();
+vaMaj($vz, ['essais' => 2, 'erreur' => 'coupure']);
+$IA_APPELS = []; $avant = count($JOURNAL);
+$r = vaBrouillon($vz);
+verifie('deux essais déjà comptés (la base tombée) : echec sans rappeler l’IA', $r['ok'] === false && $IA_APPELS === [] && vaTranscription($vz)['statut'] === 'echec' && count($JOURNAL) === $avant + 1, json_encode($r));
+$IA_REPONSES = [ia(['champs' => [], 'plans' => [], 'locuteurs' => []])];
+verifie('une visite pas transcrite : rien, l’IA pas appelée', vaBrouillon($vz)['ok'] === false && $IA_APPELS === [] && count($IA_REPONSES) === 1);
+$IA_REPONSES = [[200, ['stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => 'pas du json']]]]];
+$vw = visiteTranscrite();
+verifie('une réponse illisible compte un essai', vaBrouillon($vw)['ok'] === false && (int) vaTranscription($vw)['essais'] === 1 && vaTranscription($vw)['statut'] === 'transcrite');
+vaMaj($vw, ['statut' => 'echec']);
+
+echo "La transcription réussie remet les essais à zéro (le brouillon a ses deux essais)\n";
+$vr = visiteEnregistree(); tranche($vr, 's1', '0', 'JJJ'); finSegments($vr, ['s1' => 1]);
+$REPONSES = [[500, ['detail' => 'panne']], [200, scribe([['oui', 0.0, 1.0, 'speaker_0']])]];
+vaTranscrire($vr);
+verifie('un échec : essais 1', (int) vaTranscription($vr)['essais'] === 1);
+vaTranscrire($vr);
+verifie('puis réussie : essais 0, transcrite', (int) vaTranscription($vr)['essais'] === 0 && vaTranscription($vr)['statut'] === 'transcrite', json_encode(vaTranscription($vr)));
+vaMaj($vr, ['statut' => 'brouillon']);
 
 echo "Effacer une visite efface son audio\n";
 http_response_code(200); $GLOBALS['corps'] = ['qui' => 'Claire Bureau'];

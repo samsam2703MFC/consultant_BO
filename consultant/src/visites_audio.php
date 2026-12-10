@@ -26,6 +26,12 @@ declare(strict_types=1);
  *     plus de 2 h, ou un fichier déposé), envoie chaque segment, tranches mises bout à bout, à ElevenLabs Scribe
  *     (shared/src/elevenlabs.php), garde le texte et les segments par locuteur (`s1:speaker_0`), puis efface le dossier.
  *     Deux échecs : statut `echec`, journalisé ; l'audio attend la purge.
+ *   - Le BROUILLON (Task 3) : dans le même passage, la plus ancienne visite `transcrite` (vaABrouillonner) part à l'IA
+ *     (shared/src/anthropic.php, sorties structurées) avec la transcription numérotée, le bilan de la checklist, le dossier
+ *     de la visite et les plans ouverts (vaBrouillonDemande), rédigé dans la langue du magasin (suLangue). Ce qu'elle rend
+ *     (vaBrouillonAppliquer) : chaque champ de suRapportContenu proposé, écrit dans le rapport s'il est vide, à côté s'il
+ *     est rempli (jamais écrasé) — clé `brouillon` de `con_visite.rapport` ; les plans en `propose`, décochés ; les rôles
+ *     des voix dans `con_visite_transcription.brouillon`. Deux échecs : statut `echec`, journalisé.
  *
  * Table `con_visite_transcription` (ensureVisitesAudio) : une ligne par visite, l'état de l'enregistrement et de sa
  * transcription. Banc : php consultant/bin/tests_visites_rapport_auto.php.
@@ -33,6 +39,8 @@ declare(strict_types=1);
 
 // La transcription par ElevenLabs Scribe (le client partagé, la clé par erpCle).
 require_once __DIR__ . '/../../shared/src/elevenlabs.php';
+// Le brouillon par l'IA (le client partagé ; l'API le charge déjà, un banc peut avoir sa doublure de la classe).
+if (!class_exists('Anthropic', false)) { require_once __DIR__ . '/../../shared/src/anthropic.php'; }
 
 /** Le dossier de l'audio, sans le réglage `visitesAudioDossier`. */
 const VA_DOSSIER = '/var/lib/consulant_bo/prive/visites-audio';
@@ -55,8 +63,21 @@ const VA_PRIX_HEURE_USD = 0.40;
 const VA_PRETE_SANS_FIN_S = 2 * 3600;
 /** Une visite encore en cours, 12 h après sa dernière tranche : une pause de midi ne coupe rien, une visite jamais close passe. */
 const VA_PRETE_EN_COURS_S = 12 * 3600;
-/** Deux échecs de transcription : la visite passe en `echec` (l'envoi du rapport se débloque). */
+/** Deux échecs de transcription : la visite passe en `echec` (l'envoi du rapport se débloque). Le brouillon a les siens. */
 const VA_ESSAIS_MAX = 2;
+/** Les champs du rapport que l'IA propose (ceux de suRapportContenu), dans l'ordre de l'écran. */
+const VA_BROUILLON_CHAMPS = ['phrase', 'positif', 'sentiment', 'execution', 'clients', 'causes', 'diagnostic', 'reco'];
+/** Les champs de texte et leur longueur (celles de wr_suivi_rapport). */
+const VA_BROUILLON_TEXTES = ['phrase' => 600, 'positif' => 2000, 'diagnostic' => 4000, 'reco' => 4000];
+/** Qui parle : le rôle que l'IA donne à chaque voix de la transcription. */
+const VA_ROLES_VOIX = ['consultant', 'franchise', 'equipe', 'inconnu'];
+/** L'auteur des plans proposés par l'IA (`con_visite_action.cree_par`, et l'événement). */
+const VA_IA_PAR = 'IA (enregistrement)';
+/** La réponse de l'IA : 8000 jetons au plus, 180 s d'attente. */
+const VA_IA_JETONS = 8000;
+const VA_IA_DELAI_S = 180;
+/** Les langues du rapport (SU_LANGUES), nommées pour la consigne. */
+const VA_LANGUES_NOM = ['fr' => 'français', 'nl' => 'néerlandais', 'en' => 'anglais', 'de' => 'allemand'];
 
 /** Les extensions des sortes de son connues d'un fichier déposé (une autre sorte audio/* prend celle de son nom). */
 const VA_FICHIER_EXT = ['audio/webm' => 'webm', 'audio/ogg' => 'ogg', 'audio/opus' => 'opus', 'audio/mp4' => 'mp4', 'video/mp4' => 'mp4',
@@ -510,14 +531,18 @@ function vaTranscrire(int $visite): array
     }
 }
 
-/** L'échec de la transcription : statut `echec`, l'erreur gardée, journalisé (l'envoi du rapport se débloque). */
-function vaEchec(int $visite, ?array $v, int $essais, string $msg): void
+/**
+ * L'échec de la transcription (ElevenLabs) ou du brouillon (`$ia`) : statut `echec`, l'erreur gardée, journalisé (l'envoi du
+ * rapport se débloque).
+ */
+function vaEchec(int $visite, ?array $v, int $essais, string $msg, bool $ia = false): void
 {
     vaMaj($visite, ['statut' => 'echec', 'essais' => $essais, 'erreur' => mb_substr($msg, 0, 500)]);
     if (function_exists('journalAdd')) {
         $court = $v !== null ? (viMagasins()[(string) $v['shop_id']]['court'] ?? (string) $v['shop_id']) : '';
-        journalAdd('Horloge', 'Visite', null, 'Visite ' . $visite . ($court !== '' ? ' (' . $court . ')' : '') . ' : la transcription a échoué '
-            . $essais . ' fois (ElevenLabs), pas de brouillon : à rédiger à la main — ' . $msg);
+        journalAdd('Horloge', 'Visite', null, 'Visite ' . $visite . ($court !== '' ? ' (' . $court . ')' : '') . ' : '
+            . ($ia ? 'le brouillon a échoué ' . $essais . ' fois (IA)' : 'la transcription a échoué ' . $essais . ' fois (ElevenLabs)')
+            . ', pas de brouillon : à rédiger à la main — ' . $msg);
     }
 }
 
@@ -567,6 +592,312 @@ function vaABrouillonner(): ?int
     return $r !== null ? (int) $r['visite_id'] : null;
 }
 
+/* --- le brouillon par l'IA (Task 3) -------------------------------------------------- */
+
+/** Les segments par locuteur d'une transcription ({locuteur, debut, fin, texte}), dans l'ordre. */
+function vaSegmentsLus(array $t): array
+{
+    $s = json_decode((string) ($t['segments'] ?? ''), true);
+    return is_array($s) ? array_values(array_filter($s, 'is_array')) : [];
+}
+
+/** Les voix d'une transcription (`s1:speaker_0`…) : la colonne `locuteurs`, complétée par celles des segments. */
+function vaVoix(array $t, array $segments): array
+{
+    $voix = [];
+    $l = json_decode((string) ($t['locuteurs'] ?? ''), true);
+    foreach (array_merge(is_array($l) ? array_values($l) : [], array_column($segments, 'locuteur')) as $x) {
+        if (is_string($x) && $x !== '' && !in_array($x, $voix, true)) { $voix[] = $x; }
+    }
+    return $voix;
+}
+
+/** Un champ du rapport est-il déjà rempli ? Ni null, ni '', ni [] ; le sentiment : ni null ni 0 (Ruling B). */
+function vaRempli(string $champ, mixed $valeur): bool
+{
+    if ($champ === 'sentiment') { return $valeur !== null && (int) $valeur !== 0; }
+    return $valeur !== null && $valeur !== '' && $valeur !== [];
+}
+
+/**
+ * La valeur proposée d'un champ, contrôlée : un texte non vide (coupé à la longueur de wr_suivi_rapport), un sentiment de
+ * 1 à 5, une exécution et des clients parmi les valeurs de la tablette, des causes parmi les clés de viCausesDiag (les
+ * autres retirées). Hors de ces valeurs : null, le champ est ignoré (ni écrit, ni proposé).
+ */
+function vaBrouillonValeur(string $champ, mixed $x): mixed
+{
+    if (isset(VA_BROUILLON_TEXTES[$champ])) {
+        if (!is_string($x) || trim($x) === '') { return null; }
+        return mb_substr(trim($x), 0, VA_BROUILLON_TEXTES[$champ]);
+    }
+    if ($champ === 'sentiment') {
+        $n = is_int($x) ? $x : (is_string($x) && ctype_digit($x) ? (int) $x : null);
+        return $n !== null && $n >= 1 && $n <= 5 ? $n : null;
+    }
+    if ($champ === 'execution') { return is_string($x) && $x !== '' && in_array($x, VI_EXECUTION, true) ? $x : null; }
+    if ($champ === 'clients') { return is_string($x) && $x !== '' && in_array($x, VI_CLIENTS, true) ? $x : null; }
+    if ($champ === 'causes') {
+        if (!is_array($x)) { return null; }
+        $c = array_values(array_unique(array_filter($x, static fn ($k): bool => is_string($k) && array_key_exists($k, viCausesDiag()))));
+        return $c !== [] ? $c : null;
+    }
+    return null;
+}
+
+/** Les passages cités : des numéros de la transcription (0 à n−1), sans doublon, triés, 50 au plus. */
+function vaPassages(mixed $x, int $n): array
+{
+    $out = [];
+    foreach (is_array($x) ? $x : [] as $p) {
+        $i = is_int($p) ? $p : (is_string($p) && ctype_digit($p) ? (int) $p : -1);
+        if ($i >= 0 && $i < $n) { $out[$i] = $i; }
+    }
+    sort($out);
+    return array_slice(array_values($out), 0, 50);
+}
+
+/** Une ligne de texte du dossier, sans retour à la ligne (une ligne de la demande = une chose). */
+function vaLigne(mixed $x, int $max = 400): string
+{
+    return mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) $x)), 0, $max);
+}
+
+/**
+ * La demande à l'IA pour le brouillon d'une visite `$v` dont `$t` est la transcription : la consigne (`system`, rédiger
+ * dans la langue du magasin, suLangue), le texte (la visite, la transcription numérotée — un passage par ligne,
+ * `[n] locuteur mm:ss texte`, n à partir de 0 —, le bilan de la checklist, le dossier de la visite, les plans ouverts du
+ * magasin, ce que le consultant a déjà écrit) et le schéma des sorties structurées : `champs` (ceux de
+ * suRapportContenu, chacun {valeur, passages}, valeurs fermées de la tablette), `plans` ({titre, detail, priorite,
+ * echeanceJours, passages}), `locuteurs` (le rôle de chaque voix de la transcription).
+ *
+ * @return array{system:string, texte:string, schema:array}
+ */
+function vaBrouillonDemande(array $v, array $t): array
+{
+    $shop = (string) $v['shop_id'];
+    $langue = suLangue($shop);
+    $nomLangue = VA_LANGUES_NOM[$langue] ?? VA_LANGUES_NOM['fr'];
+    $segments = vaSegmentsLus($t);
+    $voix = vaVoix($t, $segments);
+    $mag = viMagasins()[$shop] ?? [];
+    $causes = viCausesDiag();
+
+    $l = [];
+    $l[] = 'VISITE : ' . suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), 'fr') . ' du ' . (string) $v['prevu_le']
+        . ' — magasin ' . (string) (($mag['nom'] ?? '') ?: $shop) . (($mag['fr'] ?? '') !== '' ? ', franchisé ' . $mag['fr'] : '')
+        . ', consultant ' . ((string) ($v['consultant_nom'] ?? '') ?: 'inconnu') . '.';
+    $l[] = '';
+    $l[] = 'TRANSCRIPTION (un passage par ligne : [numéro] voix mm:ss texte)';
+    foreach ($segments as $i => $s) {
+        $sec = max(0, (int) floor((float) ($s['debut'] ?? 0)));
+        $l[] = sprintf('[%d] %s %02d:%02d %s', $i, (string) ($s['locuteur'] ?? ''), intdiv($sec, 60), $sec % 60, vaLigne($s['texte'] ?? '', 20000));
+    }
+    if ($segments === []) { $l[] = '(aucun passage)'; }
+
+    $ck = suChecklistBilan($v);
+    $l[] = '';
+    $l[] = 'BILAN DE LA CHECKLIST : ' . $ck['ok'] . ' / ' . $ck['total'] . ' points conformes, ' . $ck['ko'] . ' non conforme(s), ' . $ck['na'] . ' sans objet.';
+    foreach ($ck['ecarts'] as $e) {
+        $d = [];
+        if ($e['note'] !== null) { $d[] = 'note ' . $e['note'] . '/5'; }
+        if ($e['valeur'] !== null) { $d[] = $e['valeur'] . ' %'; }
+        if (($e['reponse'] ?? '') !== '') { $d[] = 'réponse : ' . vaLigne($e['reponse']); }
+        if (($e['commentaire'] ?? '') !== '' && $e['commentaire'] !== null) { $d[] = vaLigne($e['commentaire']); }
+        $l[] = '- ' . vaLigne($e['libelle']) . ' (' . $e['module'] . ')' . ($d !== [] ? ' : ' . implode(' ; ', $d) : '');
+    }
+
+    $prep = suPrep($v);
+    $l[] = '';
+    $l[] = 'DOSSIER DE LA VISITE';
+    foreach ($prep['dossier'] as $b) {
+        if (!is_array($b) || !empty($b['interne'])) { continue; }
+        $lignes = array_map('vaLigne', array_filter((array) ($b['lignes'] ?? []), 'is_string'));
+        if ($lignes !== []) { $l[] = '- ' . vaLigne($b['titre'] ?? ($b['cle'] ?? '')) . ' : ' . implode(' ; ', $lignes); }
+    }
+    foreach ($prep['points'] as $p) { $l[] = '- point du bureau : ' . vaLigne($p['libelle']); }
+    if (trim($prep['note']) !== '') { $l[] = '- note du bureau : ' . vaLigne($prep['note'], 2000); }
+
+    $l[] = '';
+    $l[] = 'PLANS D’ACTION OUVERTS DU MAGASIN';
+    $plans = Db::rows('SELECT titre, priorite, statut, echeance FROM con_visite_action WHERE shop_id = ? AND statut IN (\'ouvert\', \'attente\', \'reprendre\', \'escalade\', \'propose\') ORDER BY priorite, id LIMIT 40', [$shop]);
+    foreach ($plans as $p) { $l[] = '- ' . $p['priorite'] . ' · ' . vaLigne($p['titre']) . ' (' . $p['statut'] . ($p['echeance'] ? ', échéance ' . $p['echeance'] : '') . ')'; }
+    if ($plans === []) { $l[] = '(aucun)'; }
+
+    $contenu = suRapportContenu($v);
+    $deja = [];
+    foreach (VA_BROUILLON_CHAMPS as $c) {
+        if (!vaRempli($c, $contenu[$c])) { continue; }
+        $deja[] = '- ' . $c . ' : ' . vaLigne(is_array($contenu[$c]) ? implode(', ', $contenu[$c]) : (string) $contenu[$c], 2000);
+    }
+    if ($deja !== []) { $l[] = ''; $l[] = 'DÉJÀ ÉCRIT PAR LE CONSULTANT (son texte reste ; ta proposition s’affichera à côté)'; array_push($l, ...$deja); }
+
+    $listeCauses = implode(', ', array_map(static fn ($k, $n) => $k . ' (' . $n . ')', array_keys($causes), $causes));
+    $system = 'Tu rédiges le brouillon du rapport de visite d’un consultant du réseau de franchise L’Atelier By (boulangeries-pâtisseries), '
+        . 'd’après la transcription de la visite, le bilan de sa checklist, son dossier et les plans d’action ouverts. '
+        . 'Rédige chaque texte en ' . $nomLangue . ' : le rapport part au franchisé dans cette langue. '
+        . 'N’écris que ce que la visite dit ; un champ dont elle ne dit rien n’est pas rendu (laisse-le hors de « champs »). '
+        . 'Pour chaque champ et chaque plan, « passages » donne les numéros [n] des passages de la transcription qui le justifient. '
+        . 'Les champs : phrase (une phrase de synthèse de la visite), positif (ce qui va bien), sentiment (l’impression d’ensemble, de 1 à 5), '
+        . 'execution (standards : les standards sont appliqués ; raccourcis : quelques raccourcis ; ecarts : des écarts fréquents), '
+        . 'clients (satisfaits, mitiges ou insatisfaits : ce qu’on voit des clients à la sortie), causes (les causes du problème, parmi : ' . $listeCauses . '), '
+        . 'diagnostic (le vrai problème, quand le chiffre ou la qualité baisse), reco (la recommandation du consultant). '
+        . 'Les plans : des actions concrètes que le consultant a demandées pendant la visite, P0 urgent, P1 important, P2 à suivre, '
+        . 'echeanceJours = dans combien de jours ; ne reprends pas un plan déjà ouvert. '
+        . 'Les locuteurs : pour chaque voix, qui parle (consultant ; franchise pour le franchisé ; equipe pour un membre de l’équipe ; inconnu si tu ne sais pas). '
+        . 'Le rapport sera relu par une personne du bureau avant de partir.';
+
+    $passages = ['type' => 'array', 'items' => ['type' => 'integer']];
+    $champ = static fn (array $valeur): array => ['type' => 'object', 'properties' => ['valeur' => $valeur, 'passages' => $passages],
+        'required' => ['valeur', 'passages'], 'additionalProperties' => false];
+    $texte = ['type' => 'string'];
+    $locuteurs = [];
+    foreach ($voix as $x) { $locuteurs[$x] = ['type' => 'string', 'enum' => VA_ROLES_VOIX]; }
+    $schema = [
+        'type' => 'object',
+        'properties' => [
+            'champs' => ['type' => 'object', 'properties' => [
+                'phrase' => $champ($texte), 'positif' => $champ($texte),
+                'sentiment' => $champ(['type' => 'integer', 'enum' => [1, 2, 3, 4, 5]]),
+                'execution' => $champ(['type' => 'string', 'enum' => array_values(array_filter(VI_EXECUTION))]),
+                'clients' => $champ(['type' => 'string', 'enum' => array_values(array_filter(VI_CLIENTS))]),
+                'causes' => $champ(['type' => 'array', 'items' => ['type' => 'string', 'enum' => array_keys($causes)]]),
+                'diagnostic' => $champ($texte), 'reco' => $champ($texte)], 'additionalProperties' => false],
+            'plans' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
+                'titre' => $texte, 'detail' => $texte, 'priorite' => ['type' => 'string', 'enum' => VI_PRIORITES],
+                'echeanceJours' => ['type' => 'integer'], 'passages' => $passages],
+                'required' => ['titre', 'detail', 'priorite', 'echeanceJours', 'passages'], 'additionalProperties' => false]],
+            // Un objet vide s'écrit {} en JSON (un tableau PHP vide partirait en []).
+            'locuteurs' => ['type' => 'object', 'properties' => $locuteurs ?: new stdClass(), 'required' => array_keys($locuteurs), 'additionalProperties' => false],
+        ],
+        'required' => ['champs', 'plans', 'locuteurs'],
+        'additionalProperties' => false,
+    ];
+    return ['system' => $system, 'texte' => implode("\n", $l), 'schema' => $schema];
+}
+
+/**
+ * Écrit le brouillon `$b` rendu par l'IA (la forme du schéma de vaBrouillonDemande), en une transaction :
+ *   - `con_visite.rapport` › `brouillon` : {champ: {valeur, passages, statut, par: null, le: null}} pour chaque champ dont
+ *     la valeur passe vaBrouillonValeur. `a_cote` quand le champ est déjà rempli (vaRempli) : sa valeur n'est pas touchée ;
+ *     sinon `propose`, et la valeur est écrite dans le champ (la phrase dans le rapport, les autres dans leur colonne).
+ *     Les champs d'un brouillon précédent que celui-ci ne propose pas restent dans la clé.
+ *   - les plans : `con_visite_action` (statut `propose`, `cree_par` VA_IA_PAR, assignés au franchisé, échéance à
+ *     `$maintenant` + echeanceJours), un événement « proposé d'après l'enregistrement », `rapport.plans[id] = false`
+ *     (décochés). Un plan `propose` de l'IA du même titre déjà là n'est pas doublé (un fichier redéposé, Ruling J).
+ *   - `con_visite_transcription` : statut `brouillon`, et dans `brouillon` les rôles des voix ({voix: rôle}, celles de la
+ *     transcription) et les passages des plans ({id: passages}).
+ * Un rapport déjà envoyé n'est plus touché : tout va à côté, aucun plan n'est créé.
+ */
+function vaBrouillonAppliquer(array $v, array $b, string $maintenant): void
+{
+    $id = (int) $v['id'];
+    $t = vaTranscription($id) ?? [];
+    $segments = vaSegmentsLus($t);
+    $n = count($segments);
+    $envoye = ($v['rapport_statut'] ?? null) === 'envoye';
+    $r = suJson($v['rapport'] ?? null);
+    $contenu = suRapportContenu($v);
+    $brouillon = is_array($r['brouillon'] ?? null) ? $r['brouillon'] : [];
+    $set = []; $args = [];
+    foreach (VA_BROUILLON_CHAMPS as $c) {
+        $p = $b['champs'][$c] ?? null;
+        if (!is_array($p) || ($val = vaBrouillonValeur($c, $p['valeur'] ?? null)) === null) { continue; }
+        $rempli = $envoye || vaRempli($c, $contenu[$c]);
+        $brouillon[$c] = ['valeur' => $val, 'passages' => vaPassages($p['passages'] ?? [], $n), 'statut' => $rempli ? 'a_cote' : 'propose', 'par' => null, 'le' => null];
+        if ($rempli) { continue; }
+        if ($c === 'phrase') { $r['phrase'] = $val; }
+        else { $set[] = $c . ' = ?'; $args[] = $c === 'causes' ? json_encode($val) : $val; }
+    }
+    $r['brouillon'] = $brouillon;
+    if (!is_array($r['plans'] ?? null)) { $r['plans'] = []; }
+    $voix = vaVoix($t, $segments);
+    $roles = [];
+    foreach (is_array($b['locuteurs'] ?? null) ? $b['locuteurs'] : [] as $x => $role) {
+        if (in_array((string) $x, $voix, true) && in_array($role, VA_ROLES_VOIX, true)) { $roles[(string) $x] = $role; }
+    }
+    $pdo = Db::pdo();
+    $pdo->beginTransaction();
+    try {
+        $plansPassages = [];
+        foreach ($envoye || !is_array($b['plans'] ?? null) ? [] : $b['plans'] as $p) {
+            if (!is_array($p) || !is_string($p['titre'] ?? null) || ($titre = mb_substr(trim($p['titre']), 0, 190)) === '') { continue; }
+            $ex = Db::row('SELECT id FROM con_visite_action WHERE visite_id = ? AND statut = \'propose\' AND cree_par = ? AND titre = ?', [$id, VA_IA_PAR, $titre]);
+            if ($ex !== null) {
+                $pid = (int) $ex['id'];
+                // Déjà proposé par un brouillon précédent : coché ou non par le bureau, il le reste.
+                if (!array_key_exists((string) $pid, $r['plans'])) { $r['plans'][(string) $pid] = false; }
+            } else {
+                $jours = (int) ($p['echeanceJours'] ?? 0);
+                $echeance = $jours > 0 ? date('Y-m-d', strtotime($maintenant . ' +' . min($jours, 365) . ' days')) : null;
+                Db::exec('INSERT INTO con_visite_action (client_id, shop_id, visite_id, point_ref, titre, detail, priorite, assigne, echeance, statut, cree_par, cree_le, maj_le) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    [null, (string) $v['shop_id'], $id, null, $titre, mb_substr(trim((string) (is_string($p['detail'] ?? null) ? $p['detail'] : '')), 0, 2000) ?: null,
+                     in_array($p['priorite'] ?? null, VI_PRIORITES, true) ? $p['priorite'] : 'P1', 'franchise', $echeance, 'propose', VA_IA_PAR, $maintenant, $maintenant]);
+                $pid = (int) $pdo->lastInsertId();
+                Db::exec('INSERT INTO con_visite_action_evt (plan_id, quand, qui, de_statut, vers_statut, commentaire) VALUES (?,?,?,?,?,?)',
+                    [$pid, $maintenant, VA_IA_PAR, null, 'propose', 'proposé d’après l’enregistrement']);
+                // Décoché : rien d'écrit par l'IA ne part sans qu'une personne l'ait choisi (spec §3).
+                $r['plans'][(string) $pid] = false;
+            }
+            $plansPassages[(string) $pid] = vaPassages($p['passages'] ?? [], $n);
+        }
+        $set[] = 'rapport = ?'; $args[] = json_encode($r, JSON_UNESCAPED_UNICODE);
+        // Le rapport d'une visite terminée attend au bureau (comme wr_suivi_rapport) ; une visite pas encore close le
+        // recevra à sa fin (suApresTerminee, qui prévient alors le bureau).
+        if (($v['rapport_statut'] ?? null) === null && ($v['statut'] ?? '') === 'terminee') { $set[] = 'rapport_statut = ?'; $args[] = 'brouillon'; }
+        $set[] = 'maj_le = ?'; $args[] = $maintenant; $args[] = $id;
+        Db::exec('UPDATE con_visite SET ' . implode(', ', $set) . ' WHERE id = ?', $args);
+        vaMaj($id, ['statut' => 'brouillon', 'essais' => 0, 'erreur' => null,
+            'brouillon' => json_encode(['locuteurs' => $roles ?: new stdClass(), 'plans' => $plansPassages ?: new stdClass(), 'le' => $maintenant], JSON_UNESCAPED_UNICODE)]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        throw $e;
+    }
+}
+
+/**
+ * Le brouillon d'une visite `transcrite` : la demande (vaBrouillonDemande) part à l'IA (Anthropic::json, VA_IA_JETONS
+ * jetons, VA_IA_DELAI_S secondes), sa réponse s'écrit (vaBrouillonAppliquer). Comme pour la transcription, l'essai est
+ * compté AVANT l'appel payé : deux essais comptés sans brouillon → `echec` (vaEchec, journalisé) sans rappeler l'IA, et
+ * vaABrouillonner passe à la visite suivante (jamais de famine). Une visite qui n'est pas `transcrite` : rien.
+ *
+ * @return array{ok:bool, erreur:?string}
+ */
+function vaBrouillon(int $visite): array
+{
+    vaSchema();
+    if (function_exists('ensureSuivi')) { ensureSuivi(); }
+    $t = vaTranscription($visite);
+    if ($t === null || $t['statut'] !== 'transcrite') { return ['ok' => false, 'erreur' => 'pas de transcription à brouillonner']; }
+    $v = Db::row('SELECT * FROM con_visite WHERE id = ?', [$visite]);
+    $avant = (int) $t['essais'];
+    if ($avant >= VA_ESSAIS_MAX) {
+        $msg = (string) (($t['erreur'] ?? '') ?: 'deux essais sans réponse écrite');
+        vaEchec($visite, $v, $avant, $msg, true);
+        return ['ok' => false, 'erreur' => $msg];
+    }
+    $essais = $avant + 1;
+    try { vaMaj($visite, ['essais' => $essais]); }
+    catch (Throwable $e) { return ['ok' => false, 'erreur' => 'essai non compté, IA pas appelée : ' . mb_substr($e->getMessage(), 0, 300)]; }
+    // L'appel peut durer 3 minutes : la connexion MySQL l'attend (sans effet sous SQLite).
+    try { Db::exec('SET SESSION wait_timeout = 3600'); } catch (Throwable $e) { /* pas MySQL */ }
+    try {
+        if ($v === null) { throw new RuntimeException('visite inconnue'); }
+        $d = vaBrouillonDemande($v, $t);
+        $rep = Anthropic::json($d['system'], $d['texte'], $d['schema'], VA_IA_JETONS, null, VA_IA_DELAI_S);
+        if (!is_array($rep['json'] ?? null)) { throw new RuntimeException((string) (($rep['erreur'] ?? '') ?: 'réponse vide de l’IA')); }
+        vaBrouillonAppliquer($v, $rep['json'], date('Y-m-d H:i:s'));
+        return ['ok' => true, 'erreur' => null];
+    } catch (Throwable $e) {
+        $msg = mb_substr($e->getMessage(), 0, 500);
+        try {
+            if ($essais >= VA_ESSAIS_MAX) { vaEchec($visite, $v, $essais, $msg, true); }
+            else { vaMaj($visite, ['erreur' => $msg]); }
+        } catch (Throwable $e2) { /* rien ne s'écrit : le passage suivant conclura sur l'essai compté */ }
+        return ['ok' => false, 'erreur' => $msg];
+    }
+}
+
 /**
  * L'horloge de la transcription (GET /visites/audio/cron?jeton=, toutes les 5 minutes), en un passage : **une** visite à
  * transcrire, la plus ancienne prête (un appel à Scribe dure jusqu'à 15 minutes) ; puis **un** brouillon, celui de la plus
@@ -579,7 +910,8 @@ function vaHorloge(): array
     $verrou = true; $pris = false;
     try { $l = Db::row('SELECT GET_LOCK(\'visites_audio\', 0) AS l'); $verrou = $l === null || (int) $l['l'] === 1; $pris = $verrou; } catch (Throwable $e) { /* sans verrou (SQLite) */ }
     if (!$verrou) { return ['ok' => true, 'rien' => 'un passage tourne déjà']; }
-    @set_time_limit(1000);
+    // Scribe (15 minutes au plus) puis l'IA (3 minutes au plus) dans le même passage.
+    @set_time_limit(1300);
     ignore_user_abort(true);
     try {
         $maintenant = time();
