@@ -4757,8 +4757,57 @@ check('référentiel : chaque support a sa famille dans l\'assistant ; les payan
         && (int) $canaux['leaflet']['lead_days'] === 21 && $canaux['leaflet']['editor'] === 'brochures'
         && $canaux['affichage']['label'] === 'Bâches extérieures' && $canaux['affichage']['family'] === 'PHYSIQUE',
     json_encode(array_column($refsA['channels'], 'grp', 'code')));
-$segments = array_column($refsA['crmSegments'] ?? [], 'id', 'code');
-check('référentiel : les segments du CRM sont proposés à la cible', isset($segments['vip'], $segments['dormants']));
+check('référentiel : les anciens segments du CRM ne sont plus proposés à la cible (migration 061)', ($refsA['crmSegments'] ?? null) === []);
+
+// La cible « Particuliers » = les types de clients de la fidélité, lus au Cockpit (10/12/2026). Le Cockpit n'est pas là
+// pendant la recette : son transport est remplacé par la forme du contrat (shared/docs/contrat-api.md,
+// GET /fidelite/types-clients), sans aucun nombre de clients. L'adresse et le jeton sont posés comme la recette pose
+// les autres clés communes, puis rendus.
+$clesCockpitAvant = $pdo->query("SELECT cle, valeur FROM erp_cles WHERE cle IN ('pil_api_url', 'erp_jeton_service')")->fetchAll(PDO::FETCH_KEY_PAIR);
+$pdo->exec("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('pil_api_url', 'https://cockpit.recette.invalid/consulant_bo/api/cockpit', 0, 'commun', 'Adresses des portails', NOW())");
+$pdo->exec("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('erp_jeton_service', 'JETON-SERVICE-TYPES-TEST', 1, 'commun', 'Interne', NOW())");
+\Marketing\Support\Config::delete(\Marketing\Service\ClientTypeService::COPY);
+$appelsCockpit = [];
+$cockpitRepond = true;
+\Marketing\Support\CockpitClient::setTransport(static function (string $url, array $headers) use (&$appelsCockpit, &$cockpitRepond): array {
+    $appelsCockpit[] = [$url, $headers];
+    if (!$cockpitRepond) {
+        throw new RuntimeException('Cockpit injoignable : recette');
+    }
+    $type = static fn (string $cle, string $nom, string $couleur, string $famille): array => ['cle' => $cle, 'nom' => $nom, 'couleur' => $couleur, 'famille' => $famille, 'condition' => '…', 'clients' => 0];
+    return [200, json_encode(['types' => [
+        $type('fanbase', 'Fanbase', '#8D1D2C', 'profil'), $type('fidele', 'Fidèle', '#B03048', 'profil'), $type('hebdo', 'Hebdo', '#B0792A', 'profil'),
+        $type('regulier', 'Régulier', '#3f7a52', 'profil'), $type('occasionnel', 'Occasionnel', '#1B6FA8', 'profil'), $type('decouverte', 'Découverte', '#9a948b', 'profil'),
+        $type('a-risque', 'À risque', '#A32014', 'recence'), $type('endormis', 'Endormis', '#5c5852', 'recence'),
+        ['cle' => 'Mauvaise Clé', 'nom' => 'écarté'], ['cle' => 'fidele', 'nom' => 'doublon écarté'],
+    ], 'fenetre' => 30, 'memoire' => 90, 'au' => '2026-12-10', 'clients' => 0])];
+});
+$typesLus = call($router, 'GET', '/api/v1/marketing/client-types')['body'];
+$cles = array_column($typesLus['types'] ?? [], 'key');
+check('types de clients : lus au Cockpit avec le jeton de service, à l\'adresse qu\'il publie',
+    ($typesLus['source'] ?? '') === 'cockpit' && count($appelsCockpit) === 1
+        && $appelsCockpit[0][0] === 'https://cockpit.recette.invalid/consulant_bo/api/cockpit/fidelite/types-clients'
+        && in_array('X-Service-Token: JETON-SERVICE-TYPES-TEST', $appelsCockpit[0][1], true),
+    json_encode([$typesLus['source'] ?? null, $appelsCockpit]));
+check('types de clients : les six profils puis À risque et Endormis, dans l\'ordre du Cockpit ; clé invalide et doublon écartés',
+    $cles === ['fanbase', 'fidele', 'hebdo', 'regulier', 'occasionnel', 'decouverte', 'a-risque', 'endormis']
+        && ($typesLus['types'][6]['family'] ?? '') === 'recence' && ($typesLus['types'][1]['label'] ?? '') === 'Fidèle',
+    json_encode($cles));
+call($router, 'GET', '/api/v1/marketing/client-types');
+check('types de clients : une copie de moins de 30 minutes sert sans rappeler le Cockpit', count($appelsCockpit) === 1, (string) count($appelsCockpit));
+$cockpitRepond = false;
+$muet = call($router, 'GET', '/api/v1/marketing/client-types', ['fresh' => '1'])['body'];
+check('types de clients : Cockpit muet = la dernière copie, datée, avec la raison',
+    ($muet['source'] ?? '') === 'copie' && count($muet['types'] ?? []) === 8 && str_contains((string) ($muet['error'] ?? ''), 'injoignable')
+        && is_string($muet['read_at'] ?? null),
+    json_encode([$muet['source'] ?? null, $muet['error'] ?? null]));
+\Marketing\Support\Config::delete(\Marketing\Service\ClientTypeService::COPY);
+$jamais = call($router, 'GET', '/api/v1/marketing/client-types')['body'];
+check('types de clients : jamais lus et Cockpit muet = aucune liste, la raison dite (l\'écran propose de réessayer)',
+    ($jamais['source'] ?? '') === 'aucune' && ($jamais['types'] ?? null) === [] && ($jamais['error'] ?? '') !== '',
+    json_encode($jamais));
+$cockpitRepond = true;
+call($router, 'GET', '/api/v1/marketing/client-types', ['fresh' => '1']);
 
 $assistant = call($router, 'POST', '/api/v1/marketing/campaigns', [], [
     'name'        => 'Assistant unifié',
@@ -4769,7 +4818,7 @@ $assistant = call($router, 'POST', '/api/v1/marketing/campaigns', [], [
         ['channel_id' => (int) $canaux['affiches']['id'], 'quantity' => 29, 'details' => '  A1 ×6 · A2 ×9 · A3 ×14 — pose J-3  ', 'is_enabled' => false],
         ['channel_id' => (int) $canaux['meta_ads']['id'], 'budget_amount' => 300, 'quantity' => 0, 'details' => ''],
     ],
-    'segment_ids' => [(int) $segments['vip'], (int) $segments['dormants'], 999999],
+    'client_types' => ['fidele', 'a-risque', 'inconnu', 42],
     'messages'    => [
         ['lang' => 'fr', 'title' => 'Les bûches de fêtes', 'hook' => 'à partager, à offrir', 'offer_line' => '−10 % en précommande', 'cta' => 'Commander'],
         ['lang' => 'nl', 'title' => '', 'hook' => ' ', 'offer_line' => '', 'cta' => ''],
@@ -4785,9 +4834,9 @@ check('brouillon : un support garde sa quantité et ses précisions (nettoyées)
         && array_key_exists('quantity', $parCanal[(int) $canaux['meta_ads']['id']] ?? []) && $parCanal[(int) $canaux['meta_ads']['id']]['quantity'] === null
         && $parCanal[(int) $canaux['meta_ads']['id']]['details'] === null,
     json_encode($etatA['channels'] ?? null));
-check('brouillon : la cible vise les segments connus (un identifiant inconnu est ignoré, pas une erreur)',
-    ($etatA['segment_ids'] ?? null) === array_values(array_map('intval', [$segments['vip'], $segments['dormants']])) || ($etatA['segment_ids'] ?? null) === array_values(array_map('intval', [$segments['dormants'], $segments['vip']])),
-    json_encode($etatA['segment_ids'] ?? null));
+check('brouillon : la cible vise les types connus, avec leur nom et leur couleur (un type inconnu est ignoré, pas une erreur)',
+    ($etatA['client_types'] ?? null) === [['key' => 'fidele', 'label' => 'Fidèle', 'color_hex' => '#B03048'], ['key' => 'a-risque', 'label' => 'À risque', 'color_hex' => '#A32014']],
+    json_encode($etatA['client_types'] ?? null));
 check('brouillon : le message revient par langue ; une langue vide ou inconnue n\'est pas gardée',
     count($etatA['messages'] ?? []) === 1 && ($etatA['messages'][0]['lang'] ?? '') === 'fr' && ($etatA['messages'][0]['title'] ?? '') === 'Les bûches de fêtes'
         && ($etatA['messages'][0]['cta'] ?? '') === 'Commander',
@@ -4796,7 +4845,7 @@ check('brouillon : le message revient par langue ; une langue vide ou inconnue n
 $repris = call($router, 'PUT', sprintf('/api/v1/marketing/campaigns/%d/draft', $idAssistant), [], [
     'name'        => 'Assistant unifié',
     'channels'    => [['channel_id' => (int) $canaux['affiches']['id'], 'quantity' => 30, 'details' => 'A2 ×10']],
-    'segment_ids' => [(int) $segments['vip']],
+    'client_types' => ['fidele'],
     'messages'    => [
         ['lang' => 'fr', 'title' => 'Bûches de fêtes', 'hook' => '', 'offer_line' => '', 'cta' => 'Je précommande'],
         ['lang' => 'nl', 'title' => 'Feestelijke stronken', 'hook' => '', 'offer_line' => '', 'cta' => 'Bestellen'],
@@ -4805,24 +4854,38 @@ $repris = call($router, 'PUT', sprintf('/api/v1/marketing/campaigns/%d/draft', $
 $deux = call($router, 'PUT', sprintf('/api/v1/marketing/campaigns/%d/draft', $idAssistant), [], [
     'name'        => 'Assistant unifié',
     'channels'    => [['channel_id' => (int) $canaux['affiches']['id'], 'quantity' => 30, 'details' => 'A2 ×10']],
-    'segment_ids' => [(int) $segments['vip']],
+    'client_types' => ['fidele'],
     'messages'    => [
         ['lang' => 'fr', 'title' => 'Bûches de fêtes', 'hook' => '', 'offer_line' => '', 'cta' => 'Je précommande'],
         ['lang' => 'nl', 'title' => 'Feestelijke stronken', 'hook' => '', 'offer_line' => '', 'cta' => 'Bestellen'],
     ],
 ]);
 $etatB = call($router, 'GET', sprintf('/api/v1/marketing/campaigns/%d/draft', $idAssistant))['body'];
-check('reprise : supports, segments et messages réécrits à l\'identique, rejouée sans doublon',
+check('reprise : supports, types de clients et messages réécrits à l\'identique, rejouée sans doublon',
     in_array($repris['status'], [200, 204], true) && in_array($deux['status'], [200, 204], true)
         && count($etatB['channels'] ?? []) === 1 && (int) ($etatB['channels'][0]['quantity'] ?? 0) === 30
-        && ($etatB['segment_ids'] ?? null) === [(int) $segments['vip']]
+        && array_column($etatB['client_types'] ?? [], 'key') === ['fidele']
         && count($etatB['messages'] ?? []) === 2 && ($etatB['messages'][1]['title'] ?? '') === 'Feestelijke stronken'
         && (int) $pdo->query('SELECT COUNT(*) FROM mar_campaign_message WHERE campaign_id = ' . $idAssistant)->fetchColumn() === 2,
-    json_encode([$repris['status'], $etatB['messages'] ?? null, $etatB['segment_ids'] ?? null]));
+    json_encode([$repris['status'], $etatB['messages'] ?? null, $etatB['client_types'] ?? null]));
+// Un type retiré au Cockpit depuis : la campagne qui le visait le garde, avec son nom du moment, tant qu'on la renvoie.
+$pdo->exec("UPDATE mar_campaign_client_type SET type_key = 'ancien-profil', label = 'Ancien profil' WHERE campaign_id = " . $idAssistant);
+call($router, 'PUT', sprintf('/api/v1/marketing/campaigns/%d/draft', $idAssistant), [], ['name' => 'Assistant unifié', 'client_types' => ['ancien-profil', 'hebdo']]);
+$etatC = call($router, 'GET', sprintf('/api/v1/marketing/campaigns/%d/draft', $idAssistant))['body'];
+check('reprise : un type que le Cockpit ne connaît plus reste sur la campagne avec son nom enregistré',
+    ($etatC['client_types'] ?? null) === [['key' => 'hebdo', 'label' => 'Hebdo', 'color_hex' => '#B0792A'], ['key' => 'ancien-profil', 'label' => 'Ancien profil', 'color_hex' => '#B03048']],
+    json_encode($etatC['client_types'] ?? null));
 call($router, 'DELETE', sprintf('/api/v1/marketing/campaigns/%d', $idAssistant));
 check('supprimer la campagne emporte son message et sa cible',
     (int) $pdo->query('SELECT COUNT(*) FROM mar_campaign_message WHERE campaign_id = ' . $idAssistant)->fetchColumn() === 0
-        && (int) $pdo->query('SELECT COUNT(*) FROM mar_crm_campaign_target WHERE campaign_id = ' . $idAssistant)->fetchColumn() === 0);
+        && (int) $pdo->query('SELECT COUNT(*) FROM mar_campaign_client_type WHERE campaign_id = ' . $idAssistant)->fetchColumn() === 0);
+\Marketing\Support\CockpitClient::setTransport(null);
+\Marketing\Support\Config::delete(\Marketing\Service\ClientTypeService::COPY);
+$pdo->exec("DELETE FROM erp_cles WHERE cle IN ('pil_api_url', 'erp_jeton_service')");
+$rendre = $pdo->prepare("INSERT INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES (?, ?, ?, 'commun', ?, NOW())");
+foreach ($clesCockpitAvant as $cle => $valeur) {
+    $rendre->execute([$cle, $valeur, $cle === 'erp_jeton_service' ? 1 : 0, $cle === 'erp_jeton_service' ? 'Interne' : 'Adresses des portails']);
+}
 
 // --- Bâches et affiches des boutiques (mar_shop_support) ------------------------
 echo "\nBâches et affiches des boutiques\n";

@@ -84,6 +84,8 @@ return static function (Router $router): void {
     // Référentiels
     $router->get('/api/v1/marketing/references', [$references, 'index']);
     $router->get('/api/v1/marketing/shops',      [$references, 'shops']);
+    // Les types de clients de la fidélité (Cockpit), pour la cible d'une campagne (10/12/2026).
+    $router->get('/api/v1/marketing/client-types', [$references, 'clientTypes']);
     $router->get('/api/v1/marketing/brands',     [$references, 'brands']);
     // Types de campagne : la grille de cartes de la première étape. Lisibles par
     // tous, modifiables par la marque seule — un type structure le réseau.
