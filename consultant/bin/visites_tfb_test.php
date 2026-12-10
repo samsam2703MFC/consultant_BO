@@ -331,6 +331,12 @@ function vtPorteEnregistrer(int $sortie, string $base, array $r, callable $ecrir
     return 'Écritures dans TF Buddy ouvertes (' . VT_PORTE_REGLAGE . ', ' . $v['le'] . ').';
 }
 
+/** La base de test telle qu'elle s'imprime : l'hôte seul (les journaux des Actions sont publics), jamais l'adresse entière. */
+function vtBaseAffichee(string $base): string
+{
+    return (string) (parse_url($base, PHP_URL_HOST) ?: 'adresse illisible');
+}
+
 if (defined('VT_TEST')) { return; }
 
 /* ───────────── exécution ───────────── */
@@ -375,7 +381,7 @@ if (!vtBaseSure($compte['base'], $production)) {
     $dire('La base de test est invalide ou est celle de production : rien n\'est lu ni écrit.');
     $finir(2);
 }
-$dire('Base de test : ' . $compte['base']);
+$dire('Base de test : ' . vtBaseAffichee((string) $compte['base']));
 
 $r = vtEssaiTest($compte, $shop);
 $rapport['base'] = $compte['base'];

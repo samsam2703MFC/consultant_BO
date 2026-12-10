@@ -59,6 +59,16 @@ function vttSignature(array $p): array
         $n['reponse'] !== 'aucune' && $n['reponse'] !== 'texte' && $n['score'], $n['poids']];
 }
 
+/**
+ * Décision de Sam, 10/12/2026 : les 4 points d'Ouverture / lancement ont chacun leur référence (leur propre tâche ; l'historique
+ * de `tenues`, `prix`, `obligatoires`, `materiel` ne les suit pas), et « Client mystère » est son propre module, `mystere`
+ * (sa sous-catégorie, « Client mystère » ; la Régulière garde `msp`, « Mystery shopper »). Le nom du module : VT_MODULES_PROPRES.
+ */
+const VTT_RESOLUTIONS = [
+    'refs' => ['ouverture' => ['tenues' => 'tenues_ouverture', 'prix' => 'prix_ouverture', 'obligatoires' => 'obligatoires_ouverture', 'materiel' => 'materiel_ouverture']],
+    'modules' => ['msp' => ['msp' => 'mystere']],
+];
+
 /** Les champs qui diffèrent entre deux points (noms lisibles, pour l'essai). */
 function vttDifferences(array $a, array $b): array
 {
@@ -93,7 +103,7 @@ function vttInscrites(): array
  *              ['genre' => 'module', 'code', 'noms' => [['type','nom']…]] — un code de module qui porte deux noms (une
  *              sous-catégorie par code : un seul nom survivrait).
  *   erreurs    [message]  (un code de module illisible : rien n'est tronqué, le passage ne part pas)
- * $resolutions (rien par défaut ; les valeurs se décident avec Sam, aucune n'est livrée) : ['refs' => [codeType => [ref => autreRef]],
+ * $resolutions (rien par défaut ; le script passe VTT_RESOLUTIONS, la décision de Sam du 10/12/2026) : ['refs' => [codeType => [ref => autreRef]],
  * 'modules' => [codeType => [codeModule => autreCode]]] — donne au point d'un type sa propre référence (une tâche à lui ; son
  * historique repart de cette référence), ou au module d'un type son propre code (sa sous-catégorie, sous le nom du module de ce type).
  */
@@ -261,7 +271,7 @@ function vttMain(array $args, callable $dire): int
     // La porte : tant que l'essai sur l'environnement de test n'a pas conclu « invisible », rien ne s'écrit (vtEcrituresOuvertes).
     if ($appliquer && vtEcrituresOuvertes() === null) { $dire(VT_FERME); return $finir(2); }
 
-    $plan = vttPlan(vcTypes());
+    $plan = vttPlan(vcTypes(), VTT_RESOLUTIONS);
     $rapport['plan'] = $plan;
     if ($plan['erreurs'] !== []) {
         $dire('Rien n\'est fait : ' . count($plan['erreurs']) . ' point(s) ou module(s) illisible(s) — ' . implode(' ; ', $plan['erreurs']));

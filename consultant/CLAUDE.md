@@ -148,8 +148,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Sam, résultat pas encore connu. Tant qu'elle n'a pas conclu « invisible » (sa sortie 0 pose le réglage `visitesTfbOuvert`), toute
   écriture dans TF Buddy est refusée en 409 (`vtEcrituresOuvertes`, routes et `vtEcrire`), `--appliquer` du passage aussi (sortie 2).
   Passage des 8 types : `consultant/bin/visites_types_tfb.php` (`visites-types-tfb.yml`, `essai` | `ECRIRE`), après la porte ;
-  l'essai relève 5 conflits (références materiel, tenues, prix, obligatoires, et le nom du module msp) que Sam doit trancher :
-  `ECRIRE` refuse (sortie 2) tant qu'il en reste. Maquettes et captures réelles : `docs/maquettes/types-visite/lot2/`.
+  les 5 conflits relevés (références materiel, tenues, prix, obligatoires d'Ouverture ; module msp) sont tranchés par Sam
+  (10/12/2026, `VTT_RESOLUTIONS`) : Ouverture a ses références `*_ouverture`, « Client mystère » son module `mystere` (néerlandais
+  « Mysterieklant ») ; `ECRIRE` refuse toujours (sortie 2) tant qu'un autre conflit reste. Maquettes et captures réelles : `docs/maquettes/types-visite/lot2/`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

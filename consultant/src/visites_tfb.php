@@ -289,6 +289,12 @@ function vtPoint(array $ligneFormulaire): array
     return vtPointResolu($ligneFormulaire, $id > 0 ? vtControle($id) : null, vtTachesCache());
 }
 
+/**
+ * Les modules à eux, nés d'une décision (10/12/2026) : « Client mystère » n'est plus le module `msp` (« Mystery shopper » de la
+ * Régulière) mais `mystere`. Nom français ici, néerlandais dans VI_NL_MODULES. Les checklists livrées gardent leur code `msp`.
+ */
+const VT_MODULES_PROPRES = ['mystere' => 'Client mystère'];
+
 /** Les noms des modules des checklists livrées : [code => nom]. */
 function vtModulesNoms(): array
 {
@@ -298,6 +304,7 @@ function vtModulesNoms(): array
         $listes = [viChecklistDefaut()];
         if (function_exists('vcTypesDefaut')) { foreach (vcTypesDefaut() as $t) { $listes[] = is_array($t['checklist'] ?? null) ? $t['checklist'] : []; } }
         foreach ($listes as $cl) { foreach ($cl as $m) { if (is_array($m) && isset($m['id'], $m['nom']) && !isset($noms[$m['id']])) { $noms[(string) $m['id']] = (string) $m['nom']; } } }
+        $noms += VT_MODULES_PROPRES;
     }
     return $noms;
 }

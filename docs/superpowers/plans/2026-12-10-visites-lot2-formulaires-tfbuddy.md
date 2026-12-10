@@ -299,7 +299,7 @@ la maquette validée ; la règle est dans une seule fonction (`suPhotosAvantVisi
 - [ ] **Step 2:** tous les bancs : `php shared/bin/tests_noms_globaux.php`, `php shared/bin/test_chargement.php`, `php consultant/bin/tests_visites_tfb.php`,
   `php consultant/bin/tests_visites_types.php`, `php consultant/bin/tests_suivi.php`, et les autres `consultant/bin/tests_*.php` (échecs d'avant le lot à part).
 - [ ] **Step 3:** commit, PR vers `claude/new-session-deedox`, fusion, avance de la branche de déploiement, suivi de `deploy.yml`.
-- [ ] **Step 4:** Sam lance `visites-types-tfb.yml` en essai, valide la liste, puis en `ECRIRE`.
+- [ ] **Step 4:** Sam lance `visites-types-tfb.yml` en essai, valide la liste, puis en `ECRIRE`. Conflits tranchés par Sam le 10/12/2026 (`VTT_RESOLUTIONS`) : Ouverture › `tenues_ouverture`, `prix_ouverture`, `obligatoires_ouverture`, `materiel_ouverture` ; Client mystère › module `mystere`.
 
 ## Ordre et dépendances
 

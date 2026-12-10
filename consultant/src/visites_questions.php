@@ -141,7 +141,7 @@ function viLibelle(array $pt, string $l = 'fr'): string
  * livré — un libellé réécrit dans les réglages ne reçoit pas une traduction qui ne lui correspond plus.
  */
 const VI_NL_MODULES = ['produit' => 'Product', 'hygiene' => 'Hygiëne', 'visuel' => 'Visueel', 'planogramme' => 'Planogram', 'assortiment' => 'Assortiment',
-    'msp' => 'Mystery shopper', 'mise_place' => 'Mise-en-place', 'cuisson' => 'Bakken', 'recuissons' => 'Nabaksels', 'invendus' => 'Onverkochte producten',
+    'msp' => 'Mystery shopper', 'mystere' => 'Mysterieklant', 'mise_place' => 'Mise-en-place', 'cuisson' => 'Bakken', 'recuissons' => 'Nabaksels', 'invendus' => 'Onverkochte producten',
     'qualite' => 'Kwaliteit', 'nettoyage' => 'Reiniging', 'bilan' => 'Balans', 'prepa' => 'Voorbereiding', 'equipe' => 'Team', 'lancement' => 'Lancering'];
 const VI_NL_POINTS = [
     'produit:pain' => ['Pain blanc — tête, croûte, cuisson', 'Wit brood — vorm, korst, bakken'],
