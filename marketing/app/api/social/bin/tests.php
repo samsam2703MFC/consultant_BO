@@ -1255,7 +1255,8 @@ check('le calendrier : trois semaines, les places de chaque semaine, 9 posts au 
 check('les règles du réseau, lues (l’agent les dit, il ne les règle pas) : quota, heures, délai, remise, durée', $abCal['regles'] === ['quotaSemaine' => 3, 'heureMin' => '07:00', 'heureMax' => '20:00',
     'delaiMinHeures' => 24, 'horizonJours' => 30, 'jours' => [0, 1, 2, 3, 4, 5, 6], 'remiseMax' => 30, 'promoDureeMax' => 14, 'validation' => 'jamais'], json_encode($abCal['regles'] ?? null));
 check('les modèles qu’il peut prendre : ni « Avec Trooper » (texte libre), ni un modèle à photo déposée', array_column($abCal['modeles'], 'id') === ['fp-produit', 'fp-remise', 'fp-offre']
-    && $abCal['modeles'][1]['promo'] === ['kind' => 'remise', 'min' => $abCal['modeles'][1]['promo']['min'], 'max' => 30], json_encode($abCal['modeles'] ?? null));
+    && $abCal['modeles'][1]['promo'] === ['kind' => 'remise', 'min' => $abCal['modeles'][1]['promo']['min'], 'max' => 30, 'offres' => []] && $abCal['modeles'][1]['periode'] === true
+    && $abCal['modeles'][2]['promo']['offres'] !== [] && $abCal['modeles'][0]['produit'] === 'choix', json_encode($abCal['modeles'] ?? null));
 
 // Trois jours ouverts : deux dans une semaine qui a au moins deux places, un dans une autre.
 $abParSem = [];
@@ -3843,6 +3844,73 @@ check('pub : refusée par Meta, elle est rendue au budget avec le motif de Meta'
 $GLOBALS['PP_REFUS'] = false;
 check('pub : le suivi suivant ne relance rien', socPubPostsSuivre() === ['lancees' => 0, 'rendues' => 0]);
 
+// Les posts prêts du community manager du dashboard (10/12/2026, maquette posts-variations, option A) : les produits de la
+// gamme en cours et des campagnes du réseau, des variations (modèle × fond) sans IA, un aperçu par fond, puis post ou dark post.
+echo "  les posts prêts du dashboard : gamme en cours, variations, fonds, dark post\n";
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+[$code, $pv] = $fr('GET', '/integration/franchise/produits', [], ['shop' => '4']);
+$pvGamme = array_values(array_filter($pv['sources'] ?? [], static fn ($x) => $x['type'] === 'gamme' && str_contains($x['titre'], 'Noël')))[0] ?? null;
+check('posts prêts : les produits de la gamme en cours (périodes de TF Buddy), les fonds du visuel, le maximum de variations', $code === 200 && $pvGamme !== null
+    && in_array('p1', array_column($pvGamme['produits'], 'id'), true) && array_column($pv['fonds'], 'id') === ['creme', 'ruby', 'abricot', 'noir'] && $pv['variationsMax'] === 3
+    && !str_contains(json_encode($pv), '"img"'), json_encode([$code, $pv['sources'] ?? $pv, $pv['lus'] ?? null], JSON_UNESCAPED_UNICODE));
+[$c1, $x1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p999']]);
+[$c2] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => []]);
+check('posts prêts : un produit hors de la gamme en cours et des campagnes, ou aucun produit : 422', $c1 === 422 && str_contains((string) $x1['error'], 'gamme en cours') && $c2 === 422, json_encode([$c1, $x1, $c2]));
+[$code, $pp1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p1'], 'variations' => 2]);
+$pr1 = $pp1['prets'] ?? [];
+check('posts prêts : deux variations du produit, chacune un modèle et un fond différents, sans jour, avec son aperçu dessiné et le texte du modèle',
+    $code === 200 && count($pr1) === 2 && array_column($pr1, 'jour') === [null, null] && count(array_unique(array_column($pr1, 'modele'))) === 2
+    && count(array_unique(array_column($pr1, 'fond'))) === 2 && array_column($pr1, 'produit') === ['p1', 'p1']
+    && count(array_filter($pr1, static fn ($x) => preg_match('#^data:image/jpeg;base64,#', (string) $x['image']) === 1)) === 2
+    && $pr1[0]['cle'] === $pr1[0]['modele'] . '|p1|' . $pr1[0]['fond'] && str_contains((string) $pr1[0]['source'], 'Noël') && (string) $pr1[0]['texte'] !== '' && $pp1['reste'] >= 1,
+    json_encode([$code, array_map(static fn ($x) => array_diff_key($x, ['image' => 1]), $pr1), $pp1['error'] ?? null], JSON_UNESCAPED_UNICODE));
+[$code, $pp2] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p1'], 'variations' => 2, 'exclure' => array_column($pr1, 'cle')]);
+check('« Plus de variations » : les clés déjà montrées sont écartées, deux autres viennent', $code === 200 && count($pp2['prets'] ?? []) === 2
+    && !array_intersect(array_column($pp2['prets'], 'cle'), array_column($pr1, 'cle')), json_encode(array_column($pp2['prets'] ?? [], 'cle')));
+$pvJour = $jT(4);
+[$code, $pa] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => ['modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir', 'jour' => $pvJour, 'heure' => '18:00']]);
+[$c1] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => ['modele' => 'fp-produit', 'produit' => 'p999', 'fond' => 'noir']]);
+[$c2] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => ['modele' => 'fp-trooper', 'fond' => 'noir']]);
+check('aperçu : le post relu au jour choisi, fond Noir, remise 20 %, redessiné ; un produit hors gamme ou un modèle fermé : 422',
+    $code === 200 && ($pa['proposition']['cle'] ?? '') === 'fp-remise|p1|noir' && $pa['proposition']['jour'] === $pvJour && $pa['proposition']['remise'] === 20
+    && $pa['proposition']['heure'] === '18:00' && preg_match('#^data:image/jpeg;base64,#', (string) $pa['proposition']['image']) === 1 && $c1 === 422 && $c2 === 422,
+    json_encode([$code, isset($pa['proposition']) ? array_diff_key($pa['proposition'], ['image' => 1]) : $pa, $c1, $c2], JSON_UNESCAPED_UNICODE));
+[$code, $po] = $fr('GET', '/integration/franchise/pub-options', [], ['shop' => '4']);
+check('les budgets d’un dark post : ceux de Troop, sans « Sans pub », sans le réel', $code === 200 && $po['ouvert'] === true && array_column($po['options'], 'n') === [2, 3]
+    && array_column($po['options'], 'montant') === [15.0, 40.0] && !str_contains(json_encode($po), 'reel'), json_encode([$code, $po]));
+$pvLot = static fn (array $x) => ['jour' => $pvJour, 'heure' => '18:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'fond' => 'ruby'] + $x;
+$nPub = (int) Db::row('SELECT COUNT(*) n FROM mar_sa_pub_post')['n'];
+[$code, $pk0] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [$pvLot(['type' => 'dark'])]]);
+check('dark post sans budget : refusé pour lui seul (« choisissez son budget »), rien n’est engagé', $code === 200 && $pk0['programmes'] === 0
+    && str_contains((string) $pk0['resultats'][0]['erreur'], 'budget') && (int) Db::row('SELECT COUNT(*) n FROM mar_sa_pub_post')['n'] === $nPub, json_encode($pk0));
+$ppReste0 = $ppReste;
+[$code, $pk] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [$pvLot(['type' => 'dark', 'ig' => true, 'pub' => ['n' => 2, 'montant' => 15]])]]);
+$pkId = (string) ($pk['resultats'][0]['id'] ?? '');
+$pkP = socItem('posts', $pkId);
+$pkL = Db::row('SELECT * FROM mar_sa_pub_post WHERE post_id = ?', [$pkId]);
+check('dark post : programmé, une publicité seule (Facebook, jamais Instagram ni la file de publication), sa pub engagée chez Troop (15 € montrés)',
+    $code === 200 && $pk['programmes'] === 1 && $pk['resultats'][0]['dark'] === true && $pk['resultats'][0]['pub'] == 15 && $pkP !== null && !empty($pkP['darkBoutique'])
+    && $pkP['fb'] === true && empty($pkP['ig']) && $pkL !== null && $pkL['statut'] === 'engagee' && $ppReste == $ppReste0 - 3.0
+    && (int) Db::row('SELECT COUNT(*) n FROM mar_sa_publication WHERE content_id = ?', [$pkId])['n'] === 0, json_encode([$code, $pk, $pkL]));
+check('dark post : la boutique le voit marqué « dark » dans son calendrier', (sfPostVue($pkP, '4')['dark'] ?? null) === true);
+[$code, $pk2] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [$pvLot(['type' => 'dark', 'pub' => ['n' => 2, 'montant' => 15]])]]);
+check('dark post rejoué : « déjà programmé », aucune pub de plus', $code === 200 && $pk2['resultats'][0]['deja'] === true && $pk2['resultats'][0]['dark'] === true
+    && (int) Db::row('SELECT COUNT(*) n FROM mar_sa_pub_post WHERE post_id = ?', [$pkId])['n'] === 1, json_encode($pk2));
+check('dark post pas encore à son heure : le suivi attend', socPubPostsSuivre() === ['lancees' => 0, 'rendues' => 0] && Db::row('SELECT statut FROM mar_sa_pub_post WHERE post_id = ?', [$pkId])['statut'] === 'engagee');
+socItemPut('posts', array_merge(socItem('posts', $pkId), ['date' => date('Y-m-d', time() - 3600), 'time' => date('H:i', time() - 3600)]));
+$ppMeta = [];
+$suivi = socPubPostsSuivre();
+$pkL = Db::row('SELECT * FROM mar_sa_pub_post WHERE post_id = ?', [$pkId]);
+$pkAd = socItem('ads', (string) ($pkL['ad_id'] ?? '-'));
+$pkCr = array_values(array_filter($ppMeta, static fn ($x) => $x[0] === 'POST' && str_ends_with($x[1], '/adcreatives')))[0][2] ?? [];
+$pkSpec = is_string($pkCr['object_story_spec'] ?? null) ? (array) json_decode($pkCr['object_story_spec'], true) : (array) ($pkCr['object_story_spec'] ?? []);
+check('dark post à son heure : sa pub part, une créa neuve (pas un post de la Page), le bouton vers le webshop ; le post devient « Dark post »',
+    $suivi === ['lancees' => 1, 'rendues' => 0] && $pkL['statut'] === 'lancee' && str_starts_with((string) $pkL['ad_id'], 'adk') && ($pkAd['dark'] ?? null) === true
+    && ($pkAd['origin'] ?? '') === 'dark_boutique' && !isset($pkCr['object_story_id']) && $pkSpec !== [] && (socItem('posts', $pkId)['status'] ?? '') === 'Dark post',
+    json_encode([$suivi, $pkL, $pkCr, array_diff_key((array) $pkAd, ['spec' => 1])]));
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+$ppId6 = $pkId;
+
 // Les textes de « Avec Trooper » sont payés par le même budget : comptés chez Troop ; budget épuisé, des textes simples.
 socSettingPut('anthropic_api_key', 'sk-test-trooper', true);
 $iaAvantPP = SocIa::$transport;
@@ -3863,12 +3931,11 @@ check('textes : budget du mois épuisé, des textes simples (sans appeler l’IA
     && count($iaTr) === $nIa, json_encode([$txe['motif'] ?? null]));
 $ppEpuise = false;
 SocIa::$transport = $iaAvantPP; socSettingPut('anthropic_api_key', null, true);
-foreach ([$ppId, $ppId2, $ppId3, $ppId4, $ppId5] as $x) {
+foreach ([$ppId, $ppId2, $ppId3, $ppId4, $ppId5, $ppId6] as $x) {
     Db::exec('DELETE FROM mar_sa_publication WHERE content_id = ?', [$x]); socItemDelete('posts', $x);
     $l = Db::row('SELECT ad_id FROM mar_sa_pub_post WHERE post_id = ?', [$x]);
     if ($l && $l['ad_id']) { socItemDelete('ads', (string) $l['ad_id']); Db::exec('DELETE FROM mar_sa_meta_objet WHERE local_id = ?', [(string) $l['ad_id']]); }
-    $ad = 'a' . preg_replace('/\W/', '', 'tr' . $x);
-    socItemDelete('ads', $ad); Db::exec('DELETE FROM mar_sa_meta_objet WHERE local_id = ?', [$ad]);
+    foreach (['tr', 'dk'] as $pre) { $ad = 'a' . preg_replace('/\W/', '', $pre . $x); socItemDelete('ads', $ad); Db::exec('DELETE FROM mar_sa_meta_objet WHERE local_id = ?', [$ad]); }
     Db::exec('DELETE FROM mar_sa_pub_post WHERE post_id = ?', [$x]);
 }
 TroopCm::$transport = null; SocPpBce::$transport = null; Meta::$transport = $metaT;
@@ -4536,6 +4603,13 @@ check('détourage : le fond uni d’une photo du webshop devient transparent, le
     && $vaAlpha($vaDet, 3, 3) === 127 && $vaAlpha($vaDet, 196, 146) === 127 && $vaAlpha($vaDet, 100, 75) === 0, json_encode($vaDet ? [$vaAlpha($vaDet, 3, 3), $vaAlpha($vaDet, 100, 75)] : null));
 $vaDecor = socVisImagePrete($vaPng(static function ($im, $w, $h) { for ($x = 0; $x < $w; $x++) { imageline($im, $x, 0, $x, $h, imagecolorallocate($im, (int) ($x * 1.2), 90, 200 - (int) ($x * 0.8))); } }));
 check('détourage : une photo sans fond uni (un décor) n’est pas détourée ; une image déjà transparente passe telle quelle', socVaDetourer($vaDecor) === null && socVaDetourer($vaDet) === $vaDet);
+// Un produit dont une partie a presque la couleur du fond (la crème d'une bûche) : seule la part reliée aux bords part.
+$vaTrou = socVisImagePrete($vaPng(static function ($im, $w, $h) { imagefill($im, 0, 0, imagecolorallocate($im, 231, 231, 229)); imagefilledrectangle($im, 50, 30, 150, 120, imagecolorallocate($im, 120, 60, 30)); imagefilledrectangle($im, 80, 55, 120, 95, imagecolorallocate($im, 236, 236, 232)); }));
+$vaTrouD = socVaDetourer($vaTrou);
+check('détourage : seul le fond relié aux bords devient transparent ; le clair d’un produit (proche du fond) reste opaque, il ne se voit pas percé sur Ruby ni Noir',
+    $vaTrouD !== null && $vaAlpha($vaTrouD, 3, 3) === 127 && $vaAlpha($vaTrouD, 100, 75) === 0 && $vaAlpha($vaTrouD, 60, 40) === 0, json_encode($vaTrouD ? [$vaAlpha($vaTrouD, 3, 3), $vaAlpha($vaTrouD, 100, 75)] : null));
+check('les quatre fonds d’un post : une liste fermée (un autre nom est le Crème)', array_keys(SOC_VA_FONDS) === ['creme', 'ruby', 'abricot', 'noir']
+    && socVaFond('noir') === 'noir' && socVaFond('rouge') === 'creme' && socVaFond(null) === 'creme' && socVaFond(['ruby']) === 'creme');
 check('l’heure qu’une phrase cite (deux au plus), jamais un prix ni une offre', socVaHeures('samedi dès 11 h, puis de 14h30 à 16 h') === ['11:00', '14:30']
     && socVaHeures('2,80 € la pièce, 4+1, -20 %') === [] && socVaHeures('Proeverij om 10u') === ['10:00'], json_encode(socVaHeures('samedi dès 11 h, puis de 14h30 à 16 h')));
 check('la période en toutes lettres (le mois une fois dans un même mois) ; en néerlandais', socVaPeriode('2026-12-14', '2026-12-20', 'fr') === 'Du lundi 14 au dimanche 20 décembre'
@@ -4556,6 +4630,19 @@ check('le SVG : 1080 × 1350, cadre et pastille Ruby, titre en Vank, accroche ma
     str_contains($vaSvg, 'viewBox="0 0 1080 1350"') && str_contains($vaSvg, 'stroke="#8D1D2C"') && str_contains($vaSvg, 'GC VANK') && str_contains($vaSvg, 'Playwrite DE VA Light')
     && str_contains($vaSvg, '>COOKIE CHOCOLAT<') && str_contains($vaSvg, '>-20 %<') && str_contains($vaSvg, 'Basiliekstraat 12 · 1500 Halle') && str_contains($vaSvg, '02 356 00 00')
     && str_contains($vaSvg, '>HALLE<') && !preg_match('/\{[a-z_]+\}/', $vaSvg));
+$vaNoir = socVaSvg($vaR + ['produit' => socVisImage('img/illus/products/cookies.png'), 'produitDetoure' => true], socVaLogo('noir'), 'noir');
+$vaRubyEv = socVaSvg(socVaDonnees($vaShop, $tplsF['fp-evenement'], null, ['phrase' => 'Dégustation samedi à 11 h'], 'fr') + ['decor' => socVisImage('img/illus/products/cookies.png')], socVaLogo('ruby'), 'ruby');
+check('un fond Noir : le fond Encre, l’accent Abricot (cadre, titre, pastille), le bandeau Ruby ; Ruby : la façade d’un événement teintée Crème ; Crème sans filtre',
+    str_contains($vaNoir, '<rect width="1080" height="1350" fill="#232220"/>') && str_contains($vaNoir, 'stroke="#F2C9A0"') && !str_contains($vaNoir, 'stroke="#8D1D2C"')
+    && str_contains($vaNoir, 'fill="#F2C9A0">COOKIE CHOCOLAT<') && str_contains($vaNoir, 'rx="10" fill="#8D1D2C"') && !str_contains($vaNoir, 'va-teinte')
+    && str_contains($vaRubyEv, 'fill="#8D1D2C"/>') && str_contains($vaRubyEv, '<feFlood flood-color="#F5EFE4"/>') && str_contains($vaRubyEv, 'filter="url(#va-teinte)"')
+    && !str_contains($vaSvg, 'va-teinte') && socVaLogo('ruby') !== null && socVaLogo('ruby') !== socVaLogo('creme'));
+$vaTrait = socVaSvg($vaR + ['produit' => socVisImage('img/illus/products/cookies.png'), 'produitDetoure' => true, 'produitTrait' => true], socVaLogo('ruby'), 'ruby');
+$vaPhotoRuby = socVaSvg($vaR + ['produit' => socVisImage('img/illus/products/cookies.png'), 'produitDetoure' => true, 'produitTrait' => false], socVaLogo('ruby'), 'ruby');
+$vaTraitCreme = socVaSvg($vaR + ['produit' => socVisImage('img/illus/products/cookies.png'), 'produitDetoure' => true, 'produitTrait' => true], socVaLogo('creme'), 'creme');
+check('une illustration du catalogue (au trait) prend la couleur claire d’un fond foncé ; une photo détourée garde ses couleurs ; sur Crème, pas de filtre',
+    str_contains($vaTrait, 'filter="url(#va-teinte-p)"') && str_contains($vaTrait, '<filter id="va-teinte-p"><feFlood flood-color="#F5EFE4"/>')
+    && !str_contains($vaPhotoRuby, 'va-teinte') && !str_contains($vaTraitCreme, 'va-teinte'));
 $vaUrls = [];
 $vaFacadePng = $vaPng(static function ($im, $w, $h) { imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255)); imagerectangle($im, 30, 30, 170, 120, imagecolorallocate($im, 141, 29, 44)); });
 SocVaLanding::$transport = static function (string $url) use (&$vaUrls, $vaFacadePng): array {

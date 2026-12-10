@@ -408,7 +408,9 @@ function sfPostVue(array $p, string $shop): array
         'reason' => $ko ? (string) ($ko[0]['reason'] ?? '') : null, 'campaign' => $p['campaign'] ?? null,
         'story' => $p['story'] ?? null, 'serie' => $propre ? ($p['serie'] ?? null) : null,
         // La pub choisie avec Trooper (src/pubposts.php) : montant montré, jours, rayon, où elle en est.
-        'pub' => $propre && !empty($p['pub']) ? socPpVue((string) $p['id']) : null];
+        'pub' => $propre && !empty($p['pub']) ? socPpVue((string) $p['id']) : null,
+        // Un dark post de la boutique (src/pubposts.php) : une publicité seule, jamais sur le mur.
+        'dark' => $propre && !empty($p['darkBoutique'])];
 }
 
 /**
@@ -733,6 +735,8 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     if ($tpl === null) { throw new HttpError(422, 'Ce modèle n’est pas (ou plus) ouvert par le franchiseur.'); }
     // Le modèle de Trooper (src/trooper.php) : textes et produit viennent de l'écran de Trooper, vérifiés ici comme le reste.
     $troop = !empty($tpl['trooper']);
+    // Un dark post de la boutique (src/pubposts.php) : décidé par la route de l'Assistant IA (session, jamais le corps).
+    $dark = !empty($session['dark']) && ($session['via'] ?? '') === 'assistant';
     $err = [];
 
     // Canaux
@@ -745,6 +749,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $format = in_array($b['format'] ?? 'post', ['post', 'story', 'post_story'], true) ? (string) ($b['format'] ?? 'post') : 'post';
     if ($format !== 'post' && !$r['story']) { $err[] = 'Le réseau n’ouvre pas les stories dans cet espace.'; }
     if ($format !== 'post' && (($tpl['visual']['style'] ?? '') === 'fixe')) { $err[] = 'Ce modèle a un visuel du réseau : il ne part qu’en post.'; }
+    if ($dark && $format !== 'post') { $err[] = 'Un dark post est une publicité dans le fil : ni story ni post + story.'; }
 
     // Date et heure
     $date = (string) ($b['date'] ?? ''); $time = (string) ($b['time'] ?? '');
@@ -979,7 +984,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
 
     if ($err) { throw new HttpError(422, implode(' ', array_unique($err))); }
     // Le budget pub choisi avec Trooper (src/pubposts.php) : relu chez Troop, jamais pris de l'écran ; null, sans pub.
-    $pub = socPpChoix($shop, $b, $session, $troop, count($dates), $fb, $format, $date, (($api['au'] ?? null) ?: $au) ?: null);
+    $pub = socPpChoix($shop, $b, $session, $troop, count($dates), $fb, $format, $date, (($api['au'] ?? null) ?: $au) ?: null, $dark);
 
     $vars = ['produit' => $prod['name'] ?? '', 'prix' => $prod['price'] ?? '', 'remise' => $kind === 'remise' ? $promo['value'] : '',
         'offre' => $kind === 'offre' ? $promo['value'] : '', 'prix_promo' => $kind === 'prix' ? $promo['value'] : '', 'du' => $du ? sfDate($du) : '', 'au' => $au ? sfDate($au) : '', 'libre' => $libre];
@@ -1012,7 +1017,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         'trooper' => $infoTr,
         // Story : seule (le visuel 9:16 remplace le post dans le fil), ou aussi (le post, puis sa story : `storyImg`).
         'story' => ['post' => null, 'story' => 'seule', 'post_story' => 'aussi'][$format], 'storyImg' => $visuelStory,
-        'promo' => $promo, 'product' => $prod['id'] ?? null,
+        'promo' => $promo, 'product' => $prod['id'] ?? null, 'darkBoutique' => $dark ?: null,
         'offre' => $api === null ? null : ($api['genre'] === 'formule'
             ? ['genre' => 'formule', 'nom' => $api['nom'], 'libelle' => $api['libelle'], 'prix' => $api['prix'] ?? null, 'shop' => $shop]
             : ['genre' => 'promotion', 'id' => (int) $api['id'], 'type' => $api['type'], 'nom' => $api['nom'], 'libelle' => $api['libelle'], 'du' => $api['du'], 'au' => $api['au'], 'tous' => $api['tous'], 'portee' => $api['portee']]), 'spread' => 0, 'campaign' => ((string) ($tpl['campaign'] ?? '')) ?: null, 'link' => $lien,
@@ -1055,6 +1060,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     socLog($auteur, $statut === 'À valider' ? 'Proposition' : 'Programmation',
         '« ' . $p['title'] . ' »' . $quoi . ' (' . $tpl['name'] . ') le ' . sfDate($date) . ' à ' . $time
         . ($serie ? ', répété ' . count($dates) . ' fois (' . ['jour' => 'chaque jour', 'semaine' => 'chaque semaine', '2semaines' => 'toutes les 2 semaines', 'mois' => 'chaque mois'][$freq] . ', jusqu’au ' . sfDate(end($dates)) . ')' : '')
+        . ($dark ? ', en dark post (une publicité seule, pas sur le mur)' : '')
         . ($pub ? ', avec une pub « ' . $pub['nom'] . ' » de ' . socPpEuros($pub['montre']) . ' (' . $pub['jours'] . ' j, ' . $pub['rayon'] . ' km)' : '')
         . ($statut === 'À valider' ? ' — à valider' : ''));
     return sfPostVue($p, $shop);

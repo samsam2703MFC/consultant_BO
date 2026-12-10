@@ -161,10 +161,11 @@ $lot = [$prop + ['visual' => 'data:image/png;base64,AAAA', 'texte' => 'Texte de 
 $c = $APPELS[0]['corps'] ?? [];
 verifie('le lot part au Marketing pour le magasin de la requête, une seule fois', $code === 200 && count($APPELS) === 1 && $APPELS[0]['url'] === $ADRESSE . '/integration/franchise/posts' && $APPELS[0]['methode'] === 'POST'
     && array_keys($c) === ['shop', 'propositions'] && $c['shop'] === '4', json_encode(array_keys($c)));
-verifie('du navigateur ne partent que les champs d’une proposition : ni texte, ni visuel, ni boutique, ni statut, ni canaux', array_keys($c['propositions'][0]) === ['jour', 'heure', 'modele', 'produit', 'phrase']
+verifie('du navigateur ne partent que les champs d’une proposition : ni texte, ni visuel, ni boutique, ni statut ; un canal décoché (booléen) part', array_keys($c['propositions'][0]) === ['jour', 'heure', 'modele', 'produit', 'phrase', 'fb']
+    && $c['propositions'][0]['fb'] === false
     && $c['propositions'][1] === ['jour' => $d(3), 'heure' => '11:00', 'modele' => 'fp-remise', 'produit' => 'p2', 'remise' => 20, 'du' => $d(3), 'au' => $d(6)] && count($c['propositions']) === 3, json_encode($c['propositions']));
 verifie('l’écran reçoit le résultat post par post : programmé, refusé avec sa raison, déjà programmé ; les semaines après', count($r['resultats']) === 3 && $r['programmes'] === 1
-    && $r['resultats'][0] === ['jour' => $d(0), 'ok' => true, 'deja' => false, 'statut' => 'Programmé', 'heure' => '10:30', 'titre' => 'Brioche', 'erreur' => null]
+    && $r['resultats'][0] === ['jour' => $d(0), 'ok' => true, 'deja' => false, 'dark' => false, 'pub' => null, 'statut' => 'Programmé', 'heure' => '10:30', 'titre' => 'Brioche', 'erreur' => null]
     && $r['resultats'][1]['ok'] === false && $r['resultats'][1]['erreur'] === 'Quota atteint : 3 posts cette semaine.' && $r['resultats'][2]['deja'] === true
     && $r['semaines'] === [['lundi' => $d(0), 'utilises' => 3, 'quota' => 3]], json_encode($r));
 verifie('le journal du cockpit dit le magasin, l’agent et ce qui est parti (le post neuf seul)', count($JOURNAL) === 1 && str_contains($JOURNAL[0], 'Magasin 4 (Community manager) : 1 post(s)') && str_contains($JOURNAL[0], $d(0) . ' 10:30')
@@ -197,11 +198,64 @@ $REPONSE = static function () { throw new RuntimeException('curl a planté'); };
 [$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
 verifie('une exception pendant l’envoi d’un lot : « incertain », sans la trace', $code === 504 && !str_contains($r['error'], 'curl'), json_encode($r));
 
+echo "Les posts prêts : la gamme en cours, les variations, l’aperçu, le dark post (10/12/2026)\n";
+$REPONSE = static fn () => [200, ['sources' => [
+    ['id' => 'g-8', 'type' => 'gamme', 'titre' => 'Noël', 'du' => $d(0), 'au' => $d(20), 'detail' => 'Bûches', 'produits' => [
+        ['id' => 'p1', 'nom' => 'Pralinéstronk', 'nomNl' => 'Pralinéstronk', 'prix' => '19,90', 'photo' => 'https://r2.test/p1.jpg', 'img' => 'img/illus/buche.svg'],
+        ['id' => 'p2', 'nom' => 'Cougnou', 'prix' => '6,50', 'photo' => 'javascript:alert(1)'], 'cassé']],
+    ['id' => 'op-x', 'type' => 'operation', 'titre' => 'Les bûches de Noël', 'produits' => []]],
+    'lus' => [['nom' => 'Vos gammes en vente', 'lu' => true, 'detail' => 'Noël']], 'fonds' => [['id' => 'creme', 'nom' => 'Crème', 'couleur' => '#F5EFE4'], ['id' => 'rouge', 'nom' => 'Rouge']],
+    'variationsMax' => 3, 'pretsMax' => 12], '', true];
+[$code, $r] = route('ep_assistant_posts_produits', [], ['shop' => '4']);
+verifie('les produits : la demande au Marketing pour le magasin de la requête ; une source sans produit écartée, une photo pas https retirée, un fond inconnu écarté',
+    $code === 200 && $APPELS[0]['url'] === $ADRESSE . '/integration/franchise/produits?shop=4' && $APPELS[0]['methode'] === 'GET' && count($r['sources']) === 1
+    && $r['sources'][0]['type'] === 'gamme' && array_column($r['sources'][0]['produits'], 'id') === ['p1', 'p2'] && $r['sources'][0]['produits'][0]['photo'] === 'https://r2.test/p1.jpg'
+    && $r['sources'][0]['produits'][1]['photo'] === null && !isset($r['sources'][0]['produits'][0]['img']) && array_column($r['fonds'], 'id') === ['creme'], json_encode($r));
+[$c1] = route('ep_assistant_posts_produits', [], ['shop' => 'x']);
+verifie('les produits sans magasin lisible : 422', $c1 === 422 && $APPELS === []);
+$img = 'data:image/jpeg;base64,QUJD';
+$REPONSE = static fn () => [200, ['prets' => [['jour' => null, 'modele' => 'fp-produit', 'produit' => 'p1', 'fond' => 'ruby', 'cle' => 'fp-produit|p1|ruby', 'source' => 'gamme « Noël »',
+    'titre' => 'Pralinéstronk', 'texte' => 'Notre pralinéstronk', 'image' => $img, 'erreurs' => [], 'canaux' => ['fb' => true, 'ig' => true], 'interne' => 'x']], 'reste' => 5], '', true];
+[$code, $r] = route('wr_assistant_posts_prets', ['shop' => '4', 'produits' => ['p1', 'p1', '<b>', 7], 'variations' => 9, 'exclure' => ['fp-produit|p1|creme', 'n’importe quoi'], 'boutique' => 5]);
+$c = $APPELS[0]['corps'] ?? [];
+verifie('les posts prêts : les produits cochés (lisibles, une fois), 3 variations au plus, les clés déjà vues ; le magasin de la requête', $code === 200
+    && $APPELS[0]['url'] === $ADRESSE . '/integration/franchise/prets' && $c === ['shop' => '4', 'produits' => ['p1'], 'variations' => 3, 'exclure' => ['fp-produit|p1|creme']], json_encode($c));
+verifie('l’écran reçoit les posts prêts (fond, clé, source, aperçu) sans champ inconnu, et ce qui reste', count($r['prets']) === 1 && $r['prets'][0]['fond'] === 'ruby'
+    && $r['prets'][0]['cle'] === 'fp-produit|p1|ruby' && $r['prets'][0]['image'] === $img && !isset($r['prets'][0]['interne']) && $r['reste'] === 5, json_encode($r));
+[$c1, $x1] = route('wr_assistant_posts_prets', ['shop' => '4', 'produits' => []]);
+verifie('aucun produit coché : 422, rien ne part', $c1 === 422 && $APPELS === [], json_encode($x1));
+$REPONSE = static fn () => [200, ['proposition' => ['jour' => $d(2), 'modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir', 'cle' => 'fp-remise|p1|noir', 'image' => $img, 'erreurs' => []]], '', true];
+[$code, $r] = route('wr_assistant_posts_apercu', ['shop' => '4', 'proposition' => ['modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir', 'jour' => $d(2),
+    'texte' => 'libre', 'visual' => $img, 'fb' => 'oui']]);
+$c = $APPELS[0]['corps'] ?? [];
+verifie('l’aperçu : seuls les champs d’une proposition partent (ni texte ni visuel ; un canal qui n’est pas un booléen non plus), le post redessiné revient',
+    $code === 200 && $c['proposition'] === ['jour' => $d(2), 'modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir'] && $r['proposition']['cle'] === 'fp-remise|p1|noir', json_encode($c));
+[$c1] = route('wr_assistant_posts_apercu', ['shop' => '4', 'proposition' => ['fond' => 'rouge']]);
+verifie('un aperçu sans modèle : 422', $c1 === 422 && $APPELS === []);
+$REPONSE = static fn () => [200, ['options' => [['n' => 1, 'nom' => 'Sans pub', 'montant' => 0], ['n' => 2, 'nom' => 'Coup de pouce', 'montant' => 15, 'jours' => 3, 'rayon' => 8, 'portee' => 1275, 'reel' => 3]],
+    'conseil' => 2, 'ouvert' => true, 'raison' => null, 'budget' => ['montant' => 500, 'depense' => 88, 'pct' => 18, 'epuise' => false]], '', true];
+[$code, $r] = route('ep_assistant_posts_pub', [], ['shop' => '4']);
+verifie('les budgets d’un dark post : ceux de Troop, sans « Sans pub », jamais le réel', $code === 200 && $APPELS[0]['url'] === $ADRESSE . '/integration/franchise/pub-options?shop=4'
+    && $r['ouvert'] === true && array_column($r['options'], 'n') === [2] && $r['options'][0]['montant'] == 15 && !str_contains(json_encode($r), 'reel'), json_encode($r));
+$REPONSE = static fn () => [200, ['resultats' => [['jour' => $d(2), 'ok' => true, 'deja' => false, 'dark' => true, 'pub' => 15, 'statut' => 'Programmé', 'heure' => '18:00', 'titre' => 'Pralinéstronk']],
+    'programmes' => 1, 'semaines' => []], '', true];
+$JOURNAL = [];
+[$code, $r] = route('wr_assistant_posts_programmer', ['shop' => '4', 'propositions' => [['jour' => $d(2), 'heure' => '18:00', 'modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20,
+    'fond' => 'noir', 'type' => 'dark', 'fb' => true, 'ig' => false, 'pub' => ['n' => 2, 'montant' => 15, 'reel' => 1, 'compte' => 'act_1']]]]);
+$c = $APPELS[0]['corps']['propositions'][0] ?? [];
+verifie('un dark post part avec son fond, ses canaux et son budget (n, montant ; rien d’autre)', $code === 200 && $c['type'] === 'dark' && $c['fond'] === 'noir' && $c['fb'] === true && $c['ig'] === false
+    && $c['pub'] === ['n' => 2, 'montant' => 15.0], json_encode($c));
+verifie('le résultat dit le dark post et son montant ; le journal le dit', $r['resultats'][0]['dark'] === true && $r['resultats'][0]['pub'] == 15 && str_contains($JOURNAL[0] ?? '', '(dark post)'), json_encode([$r, $JOURNAL]));
+[$code] = route('wr_assistant_posts_programmer', ['shop' => '4', 'propositions' => [['jour' => $d(2), 'modele' => 'fp-produit', 'type' => 'post', 'pub' => ['n' => 3]]]]);
+verifie('un post (pas dark) ne porte jamais de budget', !isset($APPELS[0]['corps']['propositions'][0]['pub']), json_encode($APPELS[0]['corps'] ?? null));
+
 echo "Rien n’est gardé au cockpit\n";
 $src = (string) file_get_contents(__DIR__ . '/../src/assistant_posts.php');
 verifie('le module ne lit ni n’écrit aucune table (ni Db::, ni mar_, ni ai_tro_)', !preg_match('/\bDb::|\bmar_[a-z]|ai_tro_/', (string) preg_replace('#/\*.*?\*/|//[^\n]*#s', '', $src)));
-verifie('les trois routes sont branchées, sous le préfixe ouvert aux magasins', ($idx = (string) file_get_contents(__DIR__ . '/../../shared/public/api/index.php')) !== ''
+verifie('les routes sont branchées, sous le préfixe ouvert aux magasins', ($idx = (string) file_get_contents(__DIR__ . '/../../shared/public/api/index.php')) !== ''
     && str_contains($idx, "'/assistant/magasin/posts'") && str_contains($idx, "'/assistant/magasin/posts/propositions'") && str_contains($idx, "'/assistant/magasin/posts/programmer'")
+    && str_contains($idx, "'/assistant/magasin/posts/produits'") && str_contains($idx, "'/assistant/magasin/posts/pub'") && str_contains($idx, "'/assistant/magasin/posts/prets'")
+    && str_contains($idx, "'/assistant/magasin/posts/apercu'")
     && str_contains((string) file_get_contents(__DIR__ . '/../../shared/src/acces.php'), "'/assistant/magasin'"));
 
 echo "\n$ok ok, $ko KO\n";

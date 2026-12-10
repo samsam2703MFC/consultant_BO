@@ -210,7 +210,7 @@ function socTrFenetre(array $per, string $auj): ?array
 }
 
 /** Les gammes de saison de la boutique : une proposition par période qui a des produits dans son catalogue. */
-function socTrGammes(string $shop, array $cat, string $auj): array
+function socTrGammes(string $shop, array $cat, string $auj, int $max = 6): array
 {
     $parId = [];
     foreach ($cat as $p) { if (!empty($p['apiId'])) { $parId[(int) $p['apiId']] = $p; } }
@@ -241,7 +241,7 @@ function socTrGammes(string $shop, array $cat, string $auj): array
         $out[] = ['id' => 'g-' . $id, 'type' => 'gamme', 'titre' => $per['nom'], 'source' => 'Gammes de TF Buddy',
             'pourquoi' => 'Gamme « ' . $per['nom'] . ' » : ' . $quand . '. ' . $n . ' produit' . ($n > 1 ? 's' : '') . ' chez vous, dont ' . $p0['name'] . $prix . '.',
             'description' => mb_substr($per['description'], 0, 300), 'du' => $per['du'], 'au' => $per['au'],
-            'produits' => array_map('socTrProduit', array_slice($ps, 0, 6)), 'gabarits' => ['produit-4x5', 'reseau', 'annonce-4x5'], 'postType' => 'Produit', 'score' => $score];
+            'produits' => array_map('socTrProduit', array_slice($ps, 0, $max)), 'gabarits' => ['produit-4x5', 'reseau', 'annonce-4x5'], 'postType' => 'Produit', 'score' => $score];
     }
     $noms = array_column($periodes, 'nom');
     return [$out, ['nom' => 'Vos gammes en vente', 'lu' => true, 'detail' => $noms ? implode(', ', array_slice($noms, 0, 4)) : 'aucune gamme de saison en ce moment']];
@@ -282,7 +282,7 @@ function socTrPromotionsBoutique(string $shop, array $cat, string $auj, string $
 }
 
 /** Les opérations du réseau qui concernent la boutique : en cours, ou qui commencent dans les 14 jours. */
-function socTrOperations(string $shop, array $cat, string $auj): array
+function socTrOperations(string $shop, array $cat, string $auj, int $max = 6): array
 {
     $limite = date('Y-m-d', strtotime($auj . ' +' . SOC_TR_HORIZON . ' days'));
     $ops = socOperations();
@@ -305,7 +305,7 @@ function socTrOperations(string $shop, array $cat, string $auj): array
         $desc = trim((string) ($c['description'] ?? ''));
         $out[] = ['id' => 'op-' . preg_replace('/[^\w-]/', '', (string) $c['id']), 'type' => 'operation', 'titre' => (string) $c['name'], 'source' => 'Opérations du réseau',
             'pourquoi' => 'Opération du réseau ' . $quand . ($desc !== '' ? ' : ' . $desc : '') . '.', 'description' => mb_substr($desc, 0, 300),
-            'du' => ($c['start'] ?? null) ?: null, 'au' => ($c['end'] ?? null) ?: null, 'produits' => array_map('socTrProduit', array_slice(socTrTrier(array_values($ps)), 0, 6)),
+            'du' => ($c['start'] ?? null) ?: null, 'au' => ($c['end'] ?? null) ?: null, 'produits' => array_map('socTrProduit', array_slice(socTrTrier(array_values($ps)), 0, $max)),
             'gabarits' => ['annonce-4x5', 'reseau', 'produit-4x5'], 'postType' => 'Événement local', 'score' => $st === 'en cours' ? 85 : 70];
     }
     $n = count($out);

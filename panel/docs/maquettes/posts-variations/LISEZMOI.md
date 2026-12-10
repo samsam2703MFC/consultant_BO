@@ -2,7 +2,7 @@
 
 Sam, devant les trois propositions en ligne (Halle) : « bouton générer plus de variations (fond rouge, …) », puis « dans le
 community manager (doit remplacer quasi ou améliorer le créer post, avec les templates and all) », puis « je dois pouvoir
-choisir en un clic, pousser sur le calendrier, ensuite dark post ou post ». **Rien n'est codé.**
+choisir en un clic, pousser sur le calendrier, ensuite dark post ou post ». Variante A codée le 10/12/2026 (« Code A as drawn ») : section « Code ».
 
 Puis (même jour) : « my community manager : créer des posts suivant les produits désignés et/ou (obligatoirement) les
 produits de la gamme actuelle (période) ou campagne commerciale ; ensuite prendre le calendrier, un clic sur le jour, choisir
@@ -49,3 +49,38 @@ logo clair sur un fond foncé, façade teintée) : `banc/rendre_variantes.php`. 
 5. **« Créer un post »** de Réseaux sociaux :
    - **A (recommandé)** : il reste pour l'instant, le community manager a les mêmes outils ; on le retire quand celui-ci fait tout ;
    - **B** : il est retiré tout de suite, le community manager le remplace.
+
+## Code (10/12/2026, « Code A as drawn »)
+
+Codé dans le dashboard (`panel/public/dashboard/dashboard.js`, bloc `IPV`), le relais (`panel/src/assistant_posts.php`) et
+le Marketing (`marketing/app/api/social/src/agentboutique.php`, `visuel_affiche.php`, `pubposts.php`). « Créer un post »
+reste. Détail : `panel/CLAUDE.md`, « Les posts prêts ».
+
+| Écran codé | Capture |
+|---|---|
+| Les produits de la gamme en cours et de la campagne, cochés ; variations | `code-1-produits.png` |
+| Les posts prêts, un fond d'un clic (le premier passé en Ruby) | `code-2-prets.png` |
+| Le calendrier : le jour cliqué demande quel post | `code-3-choisir.png` |
+| Le tiroir : modèle passé en Promotion, la remise et la période apparaissent | `code-4-tiroir.png` |
+| Le tiroir : dark post, les options de Troop, Instagram éteint | `code-5-dark.png` |
+| Programmé : 2 posts, dont 1 en dark post | `code-6-programmes.png` |
+
+Les visuels des captures sont ceux du **vrai** dessin codé (`socVaPost` avec son fond), sur des illustrations du catalogue :
+
+    php panel/docs/maquettes/posts-variations/banc/rendre_code.php marketing/app/api/social <rendus>
+    node panel/docs/maquettes/posts-variations/capturer-code.cjs <banc> <rendus>
+
+Ce qui diffère du dessin, et pourquoi :
+
+- **Pas d'événement en boutique** dans les produits : le modèle Événement demande une photo déposée, et rien du
+  navigateur n'entre dans un post. Il reste dans « Créer un post ».
+- **Pas de « trois textes »** : le texte est celui du modèle de la marque, rempli par le serveur (pas de texte libre, pas
+  d'appel au modèle d'IA pour des posts prêts). Pas de « Ma photo » non plus.
+- **Les fonds sous un post** sont des cases de couleur, pas quatre vignettes rendues : un rendu coûte, une case non ; un
+  clic redessine le post.
+- **Pas de story** : le visuel est en 4:5.
+- **Le dark post** prend les options de « Avec Trooper » (Coup de pouce, Temps fort…, budget du mois de la boutique), pas
+  « 30 € · 3 jours · 10 km » ; il compte dans le quota et suit la validation du réseau ; Facebook seul.
+- **Le détourage sur fond foncé** est corrigé (ne retire que le fond relié aux bords) ; une illustration du catalogue (au
+  trait) prend la couleur claire d'un fond foncé (elle disparaissait sur Ruby).
+- Rien n'a été essayé avec le vrai Meta, le vrai TF Buddy ni le vrai Troop.

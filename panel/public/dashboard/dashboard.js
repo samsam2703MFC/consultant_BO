@@ -6250,7 +6250,8 @@
   function agAller(dest, idee) {
     const [vue, onglet, filtre] = String(dest).split(':');
     // « fn:posts » : une fonction de l'agent, faite sur place — la fenêtre reste ouverte (09/12/2026).
-    if (vue === 'fn') { if (onglet === 'posts') { iaPostsOuvrir(idee || null); } return; }
+    // Depuis le 10/12/2026 (maquette posts-variations, A) : les posts prêts de la gamme en cours et des campagnes.
+    if (vue === 'fn') { if (onglet === 'posts') { ipvOuvrir(); } return; }
     if (IA.ouvert) { iaFermer(); }
     allerVers(vue, onglet || filtre ? { onglet: onglet || null, filtre: filtre || null } : null);
   }
@@ -6327,7 +6328,7 @@
     if (mode) { if (IA.ouvert) { IA.mode = mode; } else { IA.pm = mode; } }
     const fil = IA.fil.filter(t => t.r && !t.modele && !t.local).map(t => ({ q: t.q, r: t.r }));
     const t = { q, attente: true, ton: iaTonCle() };
-    IA.fil.push(t); IA.saisie = ''; IA.onglet = 'rep';
+    IA.fil.push(t); IA.saisie = ''; IA.onglet = 'rep'; IPV.ouvert = false; // la réponse prend la place des posts prêts (gardés)
     iaRendre();
     ecrire('/assistant/magasin', { shop: S.shop, question: q, fil, ton: t.ton, origine: origine || 'libre', conversation: iaConv() })
       .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } t.passe = d.passe || null; t.postsDem = d.posts || null; t.afficheDem = d.affiche || null; iaBudgetRecu(d.budget); })
@@ -6592,6 +6593,261 @@
         <span class="b">${changer}<button type="button" class="db-btn prim" data-iapprog="${i}"${n && !envoi && !P.autre ? '' : ' disabled'}>${envoi ? 'Programmation…' : `Programmer ${n > 1 ? 'les ' + n + ' posts' : 'le post'}`}</button></span>`;
     }
     return `${note}${P.props.length ? `<div class="ia-posts">${cartes}</div>` : ''}<div class="ia-pied-posts">${pied}</div>`;
+  }
+  /* --- Les posts prêts du community manager (10/12/2026, Sam : « Code A as drawn », maquette
+   * panel/docs/maquettes/posts-variations ; « Créer un post » reste) ----------------------------------------------------
+   * « Préparer mes posts » (fn:posts) ouvre, dans « Sa réponse » du community manager, quatre écrans :
+   *  1. les produits de la gamme en cours et des campagnes du réseau (rien d'autre), cochés, et 1 à 3 variations par produit ;
+   *  2. les posts prêts (un modèle du réseau × un fond, sans IA, le texte du modèle), un fond d'un clic, « Plus de variations » ;
+   *  3. le calendrier des trois semaines : un clic sur un jour, on choisit le post prêt ;
+   *  4. le tiroir du post posé : modèle, produit, promotion, visuel et fond, heure et réseaux, puis post ou dark post (le
+   *     budget est celui de Troop), juste avant « Mettre au … ». « Programmer les N posts » : le clic du franchisé.
+   * GET /assistant/magasin/posts/produits, POST …/prets, POST …/apercu, GET …/pub, puis …/programmer (src/assistant_posts.php,
+   * relais du Marketing). Rien ne part avant « Programmer » ; sans réponse à la programmation : issue incertaine, rien n'est
+   * renvoyé. Le Marketing relit tout ; l'écran n'envoie que les champs d'une proposition. */
+  const IPV = { ouvert: false, shop: null, ecran: 'produits', etat: '', err: '', d: null, coches: [], nv: 2, prets: [], reste: 0, exclure: [], cal: null, pub: null,
+    pose: {}, choix: null, tiroir: null, avant: null, msg: '', envoi: false, res: null, fait: '', redessin: {} };
+  const IPV_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type'];
+  const ipvLong = j => { const d = iapD(j); return IPV_JOURS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; };
+  const ipvCourt = j => { const d = iapD(j); return d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; };
+  const ipvEuros = v => (Math.abs(v - Math.round(v)) < 0.005 ? String(Math.round(v)) : v.toFixed(2).replace('.', ',')) + ' €';
+  const ipvProduits = () => { const o = {}; ((IPV.d && IPV.d.sources) || []).forEach(s => s.produits.forEach(p => { if (!o[p.id]) { o[p.id] = Object.assign({ src: s }, p); } })); return o; };
+  const ipvModele = id => ((IPV.cal && IPV.cal.modeles) || []).find(m => m.id === id) || null;
+  const ipvFond = id => ((IPV.d && IPV.d.fonds) || []).find(f => f.id === id) || { id, nom: id, couleur: null };
+  const ipvPoses = () => Object.keys(IPV.pose).sort();
+  function ipvOuvrir() {
+    if (estMobile()) { return; }
+    if (IPV.shop !== S.shop) { Object.assign(IPV, { shop: S.shop, ecran: 'produits', d: null, coches: [], prets: [], reste: 0, exclure: [], cal: null, pub: null, pose: {}, choix: null, tiroir: null, res: null, fait: '', msg: '' }); }
+    if (IPV.fait) { Object.assign(IPV, { ecran: 'produits', prets: [], exclure: [], pose: {}, res: null, fait: '', msg: '' }); }
+    IPV.ouvert = true; IAP.ouvert = false;
+    IA.agent = IAP_CM; IA.onglet = 'rep';
+    // sur la page seulement : « Sa réponse » du community manager (la fenêtre de l'assistant n'a pas la place)
+    if (!iaSurPage()) { iaPage('b'); } else { IA.pm = 'b'; iaRendre(); }
+    if (!IPV.d) { ipvLireProduits(); }
+    const c = document.querySelector('.ipv-c');
+    if (c && c.scrollIntoView) { c.scrollIntoView({ block: 'nearest' }); }
+  }
+  function ipvLireProduits() {
+    const shop = IPV.shop;
+    IPV.etat = 'lecture'; IPV.err = '';
+    lire('/assistant/magasin/posts/produits?shop=' + encodeURIComponent(shop)).then(d => {
+      if (IPV.shop !== shop) { return; }
+      IPV.d = d; IPV.etat = 'pret';
+      const tous = Object.keys(ipvProduits());
+      IPV.coches = IPV.coches.filter(id => tous.includes(id));
+      if (!IPV.coches.length) { IPV.coches = tous.slice(0, 3); }
+      IPV.nv = Math.min(IPV.nv, d.variationsMax || 3);
+    }, e => { if (IPV.shop === shop) { IPV.etat = 'ko'; IPV.err = e.message; } }).then(ipvRendre);
+  }
+  function ipvLireCalendrier() {
+    const shop = IPV.shop;
+    return Promise.all([
+      lire('/assistant/magasin/posts?shop=' + encodeURIComponent(shop)).then(d => { if (IPV.shop === shop) { IPV.cal = d && d.lu ? d : null; if (!IPV.cal) { IPV.msg = (d && d.erreur) || 'Le calendrier du magasin ne se lit pas pour l’instant.'; } } }),
+      lire('/assistant/magasin/posts/pub?shop=' + encodeURIComponent(shop)).then(d => { if (IPV.shop === shop) { IPV.pub = d; } }, e => { if (IPV.shop === shop) { IPV.pub = { ouvert: false, raison: e.message, options: [] }; } }),
+    ]).catch(e => { IPV.msg = e.message; }).then(ipvRendre);
+  }
+  /** « Créer les posts » ou « Plus de variations » : des posts prêts, demandés au Marketing (sans IA). */
+  function ipvCreer(plus) {
+    if (IPV.envoi || !IPV.coches.length) { return; }
+    IPV.envoi = true; IPV.msg = ''; ipvRendre();
+    if (!plus) { IPV.exclure = []; }
+    ecrire('/assistant/magasin/posts/prets', { shop: IPV.shop, produits: IPV.coches, variations: IPV.nv, exclure: IPV.exclure.concat(IPV.prets.map(p => p.cle)) })
+      .then(d => {
+        const neufs = d.prets || [];
+        IPV.reste = d.reste || 0;
+        if (plus) { IPV.exclure = IPV.exclure.concat(IPV.prets.map(p => p.cle)); IPV.prets = IPV.prets.concat(neufs); if (!neufs.length) { IPV.msg = 'Pas d’autre variation pour ces produits.'; } }
+        else { IPV.prets = neufs; IPV.pose = {}; IPV.res = null; }
+        IPV.ecran = 'prets';
+        if (!IPV.cal) { ipvLireCalendrier(); }
+      })
+      .catch(e => { IPV.msg = e.message; })
+      .then(() => { IPV.envoi = false; ipvRendre(); });
+  }
+  /** Un post redessiné par le Marketing (un fond, un jour, le tiroir) ; `ou` : le post prêt (cle) ou le jour posé. */
+  function ipvRedessiner(ou, champs) {
+    const P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou);
+    if (!P) { return Promise.resolve(); }
+    const prop = Object.assign({}, P, champs);
+    IPV.redessin[ou] = true; IPV.msg = ''; ipvRendre();
+    const envoi = {}; IPV_CHAMPS.forEach(k => { if (prop[k] != null) { envoi[k] = prop[k]; } });
+    return ecrire('/assistant/magasin/posts/apercu', { shop: IPV.shop, proposition: envoi })
+      .then(d => {
+        const n = Object.assign({}, d.proposition, { depuis: P.depuis, type: prop.type, pub: prop.pub, fb: prop.fb, ig: prop.ig });
+        if (IPV.pose[ou]) { n.jour = ou; IPV.pose[ou] = n; }
+        else if (IPV.prets.some(p => p.cle === n.cle && p.cle !== ou)) { IPV.msg = 'Ce post est déjà prêt avec ce fond.'; }
+        else { const k = IPV.prets.findIndex(p => p.cle === ou); if (k >= 0) { IPV.prets[k] = Object.assign(n, { jour: null, source: P.source }); ipvPoses().forEach(j => { if (IPV.pose[j].depuis === ou) { IPV.pose[j].depuis = n.cle; } }); } }
+      })
+      .catch(e => { IPV.msg = e.message; })
+      .then(() => { delete IPV.redessin[ou]; ipvRendre(); });
+  }
+  /** Un jour cliqué, un post prêt choisi : posé ce jour-là (relu à ce jour), son tiroir s'ouvre. */
+  function ipvPoser(jour, cle) {
+    const p = IPV.prets.find(x => x.cle === cle), C = IPV.cal && IPV.cal.calendrier;
+    if (!p || !C) { return; }
+    const l = iapLundi(jour), place = (C.places || {})[l] || 0, dans = ipvPoses().filter(j => iapLundi(j) === l && j !== jour).length;
+    if (dans >= place) { IPV.msg = `La semaine du ${ipvCourt(l)} n’a plus de place : c’est le quota du réseau.`; IPV.choix = null; ipvRendre(); return; }
+    if (!IPV.pose[jour] && ipvPoses().length >= (IPV.cal.postsMax || 9)) { IPV.msg = (IPV.cal.postsMax || 9) + ' posts au plus à la fois.'; IPV.choix = null; ipvRendre(); return; }
+    IPV.pose[jour] = Object.assign({}, p, { jour, depuis: cle, type: 'post', pub: null, fb: !!(p.canaux && p.canaux.fb), ig: !!(p.canaux && p.canaux.ig) });
+    IPV.choix = null; IPV.tiroir = jour; IPV.avant = null;
+    ipvRedessiner(jour, {});
+  }
+  function ipvTiroirFermer(garder) {
+    const j = IPV.tiroir;
+    if (!garder && j && IPV.avant !== undefined) { if (IPV.avant) { IPV.pose[j] = IPV.avant; } else { delete IPV.pose[j]; } }
+    IPV.tiroir = null; IPV.avant = null; ipvRendre();
+  }
+  /** « Programmer les N posts » : le clic du franchisé ; seuls les champs d'une proposition partent. */
+  function ipvProgrammer() {
+    const jours = ipvPoses();
+    if (!jours.length || IPV.envoi) { return; }
+    const props = jours.map(j => { const p = IPV.pose[j], o = {}; IPV_CHAMPS.forEach(k => { if (p[k] != null) { o[k] = p[k]; } }); if (p.type === 'dark' && p.pub) { o.pub = { n: p.pub.n, montant: p.pub.montant }; } return o; });
+    IPV.envoi = true; IPV.msg = ''; ipvRendre();
+    ecrire('/assistant/magasin/posts/programmer', { shop: IPV.shop, propositions: props })
+      .then(d => { IPV.res = d.resultats || []; IPV.fait = 'fait'; IPV.semaines = d.semaines || []; IAP.d = null; })
+      .catch(e => {
+        const c = e.corps;
+        if (!c || c.incertain) { IPV.fait = 'incertain'; IPV.msg = (c && c.error) || 'Pas de réponse du serveur : issue incertaine. Regardez le calendrier des Réseaux sociaux avant de recommencer.'; }
+        else { IPV.msg = e.message; }
+      })
+      .then(() => { IPV.envoi = false; iaBudgetLire(true); ipvRendre(); });
+  }
+  /** Les fonds d'un post : une case de la couleur du fond, le choisi en liseré bordeaux. */
+  const ipvFonds = (p, ou) => `<div class="ipv-fonds"><small>Fond</small>${((IPV.d && IPV.d.fonds) || []).map(f =>
+    `<button type="button" class="${f.id === (p.fond || 'creme') ? 'on' : ''}" data-ipvfond="${esc(f.id)}" data-ou="${esc(ou)}" title="${esc(f.nom)}" aria-label="Fond ${esc(f.nom)}" aria-pressed="${f.id === (p.fond || 'creme')}"${IPV.redessin[ou] || IPV.fait ? ' disabled' : ''}><span style="background:${esc(f.couleur || 'var(--color-creme)')}"></span></button>`).join('')}</div>`;
+  function ipvEcranProduits() {
+    if (IPV.etat === 'ko') { return `<h2>Que mettent vos posts en avant ?</h2><p class="ko">${esc(IPV.err)}</p><div class="ia-pied-posts"><span></span><span class="b"><button type="button" class="db-btn" data-ipvrelire="1">Relire</button></span></div>`; }
+    if (IPV.etat !== 'pret' || !IPV.d) { return `<h2>Que mettent vos posts en avant ?</h2><p class="m">Je lis la gamme en cours et les campagnes du réseau…</p>`; }
+    const d = IPV.d, nonLus = (d.lus || []).filter(l => !l.lu).map(l => `${l.nom} : ${l.detail || 'pas lues'}`);
+    const qd = s => s.type === 'gamme' ? (s.au ? `jusqu’au ${ipvLong(s.au)}` : '') : [s.du && s.au ? `du ${ipvLong(s.du)} au ${ipvLong(s.au)}` : s.au ? `jusqu’au ${ipvLong(s.au)}` : '', s.detail || ''].filter(Boolean).join(' · ');
+    const blocs = d.sources.map(s => `<div class="ipv-src"><h4>${s.type === 'gamme' ? 'Gamme en cours' : 'Campagne du réseau'} · ${agTxt(s.titre)}${qd(s) ? ` <small>${agTxt(qd(s))}</small>` : ''}</h4><div class="ipv-prs">${s.produits.map(p => {
+      const on = IPV.coches.includes(p.id);
+      return `<label class="ipv-pr${on ? ' on' : ''}"><input type="checkbox" data-ipvpr="${esc(p.id)}"${on ? ' checked' : ''}>${p.photo ? `<img alt="" src="${esc(p.photo)}">` : ''}<span>${agTxt(p.nom)}<small>${p.prix ? agTxt(p.prix + ' €') : ''}</small></span></label>`;
+    }).join('')}</div></div>`).join('');
+    const n = IPV.coches.length, total = Math.min(n * IPV.nv, d.pretsMax || 12);
+    const vide = !d.sources.length ? `<p class="ipv-vide">Aucune gamme en cours ni campagne du réseau n’a de produit chez vous en ce moment : rien à mettre en avant ici. « Créer un post » des Réseaux sociaux reste ouvert.</p>` : '';
+    return `<h2>Que mettent vos posts en avant ?</h2><p class="lede">Les produits de la gamme en cours et des campagnes du réseau. Cochez ceux que vous voulez montrer.</p>
+      ${blocs}${vide}${nonLus.length ? `<p class="ipv-nl">${agTxt(nonLus.join(' · '))}</p>` : ''}
+      ${d.sources.length ? `<div class="ipv-var"><span>Variations par produit</span><div class="ipv-seg">${[1, 2, 3].slice(0, d.variationsMax || 3).map(v => `<button type="button" class="${v === IPV.nv ? 'on' : ''}" data-ipvnv="${v}" aria-pressed="${v === IPV.nv}">${v}</button>`).join('')}</div><span class="m">· ${n ? `${n} produit${iapS(n)} : ${total} post${iapS(total)} prêt${iapS(total)}` : 'aucun produit coché'}</span></div>` : ''}
+      <div class="ia-pied-posts"><span>${IPV.msg ? `<span class="ko">${esc(IPV.msg)}</span> ` : ''}Un autre produit n’a pas de post ici : il n’est ni dans la gamme en cours, ni dans une campagne du réseau.</span>
+        <span class="b">${d.sources.length ? '' : '<button type="button" class="db-btn" data-agaller="social:publier">Créer un post ›</button>'}${IPV.prets.length ? '<button type="button" class="db-btn" data-ipvecran="prets">Les posts prêts ›</button>' : ''}<button type="button" class="db-btn prim" data-ipvcreer="1"${n && !IPV.envoi ? '' : ' disabled'}>${IPV.envoi ? 'Je prépare…' : 'Créer les posts'}</button></span></div>`;
+  }
+  function ipvCarte(p) {
+    const ou = p.cle, canaux = iapCanaux(p.canaux), posees = ipvPoses().filter(j => IPV.pose[j].depuis === p.cle);
+    return `<article class="ia-post${IPV.redessin[ou] ? ' refait' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}${ipvFonds(p, ou)}<div>
+      <b>${posees.length ? agTxt('au calendrier : ' + posees.map(j => iapQuand(j)).join(', ')) : '<span class="m">pas encore au calendrier</span>'}</b>
+      <span class="m">${agTxt('Modèle « ' + (p.modeleNom || p.modele) + ' »' + (canaux ? ' · ' + canaux : ''))}</span><p class="t">${esc(p.texte || p.titre || '')}</p>${(p.erreurs || []).map(e => `<p class="ko">${esc(e)}</p>`).join('')}
+      ${p.source ? `<p class="m i">${agTxt(p.source.replace(/^./, c => c.toUpperCase()))}</p>` : ''}<span class="l"><button type="button" data-ipvretirer="${esc(ou)}"${posees.length ? ' disabled title="Retirez-le d’abord du calendrier"' : ''}>Retirer</button></span></div></article>`;
+  }
+  function ipvEcranPrets() {
+    const n = IPV.prets.length;
+    return `<h2>Vos posts sont prêts</h2><p class="lede">Choisissez un fond d’un clic, puis placez-les au calendrier.${n ? ` (${n} post${iapS(n)}.)` : ''}</p>
+      ${n ? `<div class="ia-posts ipv-posts">${IPV.prets.map(ipvCarte).join('')}</div>` : '<p class="ipv-vide">Vous avez retiré tous les posts : revenez aux produits pour en créer.</p>'}
+      <div class="ia-pied-posts"><span>${IPV.msg ? `<span class="ko">${esc(IPV.msg)}</span> ` : ''}Textes et visuels : les modèles de la marque. Rien ne part avant « Programmer ».</span>
+        <span class="b"><button type="button" class="db-btn" data-ipvecran="produits">‹ Les produits</button><button type="button" class="db-btn" data-ipvplus="1"${IPV.envoi || !IPV.reste ? ' disabled' : ''}${IPV.reste ? '' : ' title="Toutes les variations de ces produits sont montrées"'}>${IPV.envoi ? 'Je prépare…' : 'Plus de variations'}</button><button type="button" class="db-btn prim" data-ipvecran="cal"${n ? '' : ' disabled'}>Au calendrier ›</button></span></div>`;
+  }
+  function ipvEcranCal() {
+    const C = IPV.cal && IPV.cal.calendrier;
+    if (!C) { return `<h2>Au calendrier</h2><p class="${IPV.msg ? 'ko' : 'm'}">${esc(IPV.msg || 'Je lis le calendrier du magasin…')}</p><div class="ia-pied-posts"><span></span><span class="b"><button type="button" class="db-btn" data-ipvecran="prets">‹ Les posts prêts</button>${IPV.msg ? '<button type="button" class="db-btn" data-ipvrelcal="1">Relire</button>' : ''}</span></div>`; }
+    const J = C.jours || [], cases = [], R = IPV.res || [], fige = !!IPV.fait;
+    for (let i = J.length ? (iapD(J[0].jour).getUTCDay() + 6) % 7 : 0; i > 0; i--) { cases.push('<div class="ipv-j vide"></div>'); }
+    J.forEach(j => {
+      const num = iapD(j.jour).getUTCDate() + '/' + (iapD(j.jour).getUTCMonth() + 1), P = IPV.pose[j.jour], r = R.find(x => x.jour === j.jour);
+      if (P) {
+        const etat = !r ? '' : !r.ok ? `<span class="ko">${esc(r.erreur || 'pas programmé')}</span>` : r.deja ? '<span class="ok">déjà programmé</span>' : r.statut === 'À valider' ? '<span class="att">à valider</span>' : '<span class="ok">programmé</span>';
+        cases.push(`<button type="button" class="ipv-j pose${IPV.tiroir === j.jour ? ' sel' : ''}" data-ipvtiroir="${esc(j.jour)}"${fige ? ' disabled' : ''} aria-label="${esc(ipvLong(j.jour) + ' : ' + (P.titre || ''))}"><span class="n">${num}</span>${P.image ? `<img alt="" src="${esc(P.image)}">` : ''}<span class="h">${esc((P.heure || '') + ' · ' + (P.type === 'dark' ? 'dark post' : 'post'))}</span>${etat}</button>`);
+      } else if (!j.ouvert) { cases.push(`<div class="ipv-j ferme"><span class="n">${num}</span><span class="h">${esc(j.raison || 'fermé')}</span></div>`); }
+      else { cases.push(`<button type="button" class="ipv-j${IPV.choix === j.jour ? ' cible' : ''}" data-ipvjour="${esc(j.jour)}"${fige ? ' disabled' : ''} aria-label="${esc(ipvLong(j.jour))}"><span class="n">${num}</span>${j.prevus > 0 ? `<span class="h deja">${esc(j.prevus > 1 ? j.prevus + ' posts déjà prévus' : 'déjà prévu')}</span>` : ''}</button>`); }
+    });
+    const libres = IPV.prets;
+    const choix = IPV.choix ? `<div class="ipv-choisir" role="dialog" aria-label="${esc(ipvLong(IPV.choix))} : quel post ?"><b>${agTxt(ipvLong(IPV.choix).replace(/^./, c => c.toUpperCase()) + ' : quel post ?')}</b>
+      <div class="ipv-vig">${libres.map(p => `<button type="button" data-ipvchoisir="${esc(p.cle)}">${p.image ? `<img alt="" src="${esc(p.image)}">` : ''}<small>${agTxt((p.modeleNom || '') + ' · ' + ((ipvProduits()[p.produit] || {}).nom || ''))}</small></button>`).join('')}</div>
+      <p class="regle">Les posts prêts : ${libres.length}. Un même post peut aller à deux jours.</p><button type="button" class="db-btn" data-ipvchx="1">Fermer</button></div>` : '';
+    const n = ipvPoses().length, sem = IPV.cal.semaine, plus = {};
+    ipvPoses().forEach(j => { const l = iapLundi(j); plus[l] = (plus[l] || 0) + 1; });
+    let pied;
+    if (IPV.fait === 'fait') {
+      const ok = R.filter(r => r.ok && !r.deja && r.statut !== 'À valider').length, val = R.filter(r => r.ok && !r.deja && r.statut === 'À valider').length, ko = R.filter(r => !r.ok).length, dk = R.filter(r => r.ok && !r.deja && r.dark).length;
+      const dit = [ok ? `${iapPosts(ok)} programmé${iapS(ok)}` : '', val ? `${iapPosts(val)} envoyé${iapS(val)} au réseau, à valider` : '', dk ? `dont ${dk} en dark post` : ''].filter(Boolean).join(', ') || 'Aucun post programmé';
+      pied = `<span><span class="${ok || val ? 'ok' : 'ko'}">${agTxt(dit)}</span>${ko ? `<span class="ko"> · ${iapPosts(ko)} refusé${iapS(ko)} : la raison est sous chacun</span>` : ''}</span><span class="b"><button type="button" class="db-btn" data-ipvneuf="1">D’autres posts</button><button type="button" class="db-btn" data-agaller="social:calendrier">Voir le calendrier ›</button></span>`;
+    } else if (IPV.fait === 'incertain') { pied = `<span class="att">${esc(IPV.msg)}</span><span class="b"><button type="button" class="db-btn" data-agaller="social:calendrier">Voir le calendrier ›</button></span>`; }
+    else {
+      const semDit = (IPV.semaines && IPV.semaines.length ? '' : sem && sem.quota ? ` Cette semaine : ${iapPosts((sem.programmes || 0) + (plus[iapLundi(new Date().toISOString().slice(0, 10))] || 0))} sur ${sem.quota}.` : '');
+      pied = `<span>${IPV.msg ? `<span class="ko">${esc(IPV.msg)}</span> ` : ''}${agTxt(`${n ? iapPosts(n) + ' au calendrier' : 'Aucun post au calendrier'} · ${IPV.prets.length} prêt${iapS(IPV.prets.length)}.${semDit}`)}</span>
+        <span class="b"><button type="button" class="db-btn" data-ipvecran="prets">‹ Les posts prêts</button><button type="button" class="db-btn prim" data-ipvprog="1"${n && !IPV.envoi && !IPV.tiroir && !Object.keys(IPV.redessin).length ? '' : ' disabled'}>${IPV.envoi ? 'Programmation…' : `Programmer ${n > 1 ? 'les ' + n + ' posts' : 'le post'}`}</button></span>`;
+    }
+    return `<h2>Au calendrier</h2><p class="lede">Cliquez un jour, puis choisissez le post : ses réglages s’ouvrent.</p>
+      <div class="ipv-cal">${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(j => `<span class="jt">${j}</span>`).join('')}${cases.join('')}</div>${choix}<div class="ia-pied-posts">${pied}</div>`;
+  }
+  function ipvTiroir() {
+    const j = IPV.tiroir, P = j && IPV.pose[j];
+    if (!P || !IPV.cal) { return ''; }
+    const r = IPV.cal.regles || {}, M = ipvModele(P.modele) || { promo: {} }, prods = ipvProduits(), busy = !!IPV.redessin[j];
+    const modeles = (IPV.cal.modeles || []).filter(m => (m.produit || 'choix') === 'choix');
+    const pr = prods[P.produit];
+    const promo = M.promo || {};
+    let promoH = '';
+    if (promo.kind === 'remise') { promoH = `<div class="sec"><h4>Votre promotion</h4><div class="ligne"><label>−<input type="number" min="${promo.min}" max="${promo.max}" step="1" value="${esc(P.remise)}" data-ipvchamp="remise"${busy ? ' disabled' : ''}> %</label>${M.periode ? `<label>du <input type="date" value="${esc(P.du || '')}" data-ipvchamp="du"${busy ? ' disabled' : ''}></label><label>au <input type="date" value="${esc(P.au || '')}" data-ipvchamp="au"${busy ? ' disabled' : ''}></label>` : ''}</div>
+      <p class="regle">${agTxt(`De ${promo.min} à ${promo.max} % · ${r.promoDureeMax || 0} jours au plus. Le prix promotionnel est calculé par le serveur.`)}</p></div>`; }
+    else if (promo.kind === 'offre') { promoH = `<div class="sec"><h4>L’offre</h4><div class="ligne"><select data-ipvchamp="offre"${busy ? ' disabled' : ''}>${(promo.offres || []).map(o => `<option${o === P.offre ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>${M.periode ? `<label>du <input type="date" value="${esc(P.du || '')}" data-ipvchamp="du"${busy ? ' disabled' : ''}></label><label>au <input type="date" value="${esc(P.au || '')}" data-ipvchamp="au"${busy ? ' disabled' : ''}></label>` : ''}</div></div>`; }
+    const pub = IPV.pub || { ouvert: false, options: [] }, dark = P.type === 'dark', can = P.canaux || {};
+    const reste = pub.budget ? Math.max(0, (pub.budget.montant || 0) - (pub.budget.depense || 0)) : null;
+    const darkH = `<div class="sec ipv-pub"><h4>Post ou dark post</h4><div class="ipv-ch"><button type="button" class="${dark ? '' : 'on'}" data-ipvtype="post" aria-pressed="${!dark}"${busy ? ' disabled' : ''}>Post<small>sur votre Page${can.ig ? ' et Instagram' : ''}</small></button><button type="button" class="${dark ? 'on' : ''}" data-ipvtype="dark" aria-pressed="${dark}"${pub.ouvert && can.fb && !busy ? '' : ' disabled'}${pub.ouvert ? '' : ` title="${esc(pub.raison || 'fermé')}"`}>Dark post<small>une publicité seule, pas sur le mur</small></button></div>
+      ${dark ? `<div class="ipv-opts">${pub.options.map(o => `<label class="${P.pub && P.pub.n === o.n ? 'on' : ''}"><input type="radio" name="ipvpub" data-ipvpub="${o.n}"${P.pub && P.pub.n === o.n ? ' checked' : ''}><span>${agTxt(o.nom)} · ${ipvEuros(o.montant)}<small>${agTxt(`${o.jours} jours · ${o.rayon} km autour du magasin${o.portee ? ' · environ ' + o.portee.toLocaleString('fr-BE') + ' personnes' : ''}`)}</small></span></label>`).join('')}</div>
+        <p class="regle">${agTxt(`Pris au budget IA du mois de la boutique${reste != null ? ' : il reste ' + ipvEuros(reste) : ''}. Diffusé sur Facebook par le compte publicitaire du réseau, à l’heure du post ; s’il ne part pas, le montant revient.`)}</p>`
+      : `<p class="regle">${agTxt(pub.ouvert ? 'Un dark post est une publicité Facebook qui n’apparaît pas sur votre Page.' : 'Dark post fermé : ' + (pub.raison || 'le budget pub ne se lit pas.'))}</p>`}</div>`;
+    const prodOpts = Object.values(prods).map(p => `<option value="${esc(p.id)}"${p.id === P.produit ? ' selected' : ''}>${esc(p.nom + (p.prix ? ' · ' + p.prix + ' €' : '') + ' · ' + (p.src.type === 'gamme' ? 'gamme' : 'campagne') + ' « ' + p.src.titre + ' »')}</option>`).join('');
+    const hMin = r.heureMin || IPV.cal.calendrier.heureMin || '07:00', hMax = r.heureMax || IPV.cal.calendrier.heureMax || '20:00';
+    const pret = !busy && !(P.erreurs || []).length && (!dark || (P.pub && P.pub.n > 1));
+    return `<div class="ipv-voile" data-ipvannuler="1"></div><aside class="ipv-tiroir" role="dialog" aria-label="${esc('Le post du ' + ipvLong(j))}"><header><b>${agTxt('Le post du ' + ipvLong(j))}</b><span>les règles du réseau s’appliquent</span></header>
+      <div class="corps"><div class="apercu">${P.image ? `<img alt="" src="${esc(P.image)}"${busy ? ' class="refait"' : ''}>` : '<span class="v">Visuel pas composé</span>'}<p>L’aperçu suit chaque changement. Le prix, la remise et les dates viennent du serveur, jamais du texte tapé.</p></div><div>
+        <div class="sec"><h4>Modèle du réseau</h4><div class="ipv-seg l">${modeles.map(m => `<button type="button" class="${m.id === P.modele ? 'on' : ''}" data-ipvchamp="modele" data-v="${esc(m.id)}"${busy ? ' disabled' : ''}>${esc(m.nom)}</button>`).join('')}</div></div>
+        <div class="sec"><h4>Produit · gamme en cours et campagnes du réseau</h4><select data-ipvchamp="produit"${busy ? ' disabled' : ''}>${prodOpts}</select>${pr ? '' : '<p class="regle ko">Ce produit n’est plus dans la gamme en cours ni dans une campagne.</p>'}</div>
+        ${promoH}
+        <div class="sec"><h4>Texte</h4><p class="ipv-texte">${esc(P.texte || '')}</p><p class="regle">Le texte du modèle de la marque, rempli par le serveur. Le lien du webshop est ajouté.</p></div>
+        <div class="sec"><h4>Visuel</h4><p class="ipv-v">La photo du webshop, détourée ; sans photo, l’illustration du catalogue</p>${ipvFonds(P, j)}</div>
+        <div class="sec"><h4>Quand et où</h4><div class="ligne"><span class="champ">${esc(iapQuand(j))}</span><input type="time" step="900" min="${esc(hMin)}" max="${esc(hMax)}" value="${esc(P.heure || '')}" data-ipvchamp="heure"${busy ? ' disabled' : ''}>
+          <label><input type="checkbox" data-ipvcanal="fb"${P.fb ? ' checked' : ''}${can.fb && !dark ? '' : ' disabled'}> Facebook</label><label><input type="checkbox" data-ipvcanal="ig"${P.ig && !dark ? ' checked' : ''}${can.ig && !dark ? '' : ' disabled'}> Instagram</label></div>
+          <p class="regle">${agTxt(`Entre ${hMin} et ${hMax} · ${r.quotaSemaine || 0} posts par semaine · ${r.delaiMinHeures || 0} h d’avance au moins.`)}</p></div>
+        ${darkH}
+        ${(P.erreurs || []).map(e => `<p class="ko">${esc(e)}</p>`).join('')}${IPV.msg ? `<p class="ko">${esc(IPV.msg)}</p>` : ''}
+      </div></div>
+      <footer><span>Rien ne part ici : le post va au calendrier ; il est programmé avec les autres.</span><span class="b"><button type="button" class="db-btn" data-ipvoter="1">Retirer du calendrier</button><button type="button" class="db-btn" data-ipvannuler="1">Annuler</button><button type="button" class="db-btn prim" data-ipvok="1"${pret ? '' : ' disabled'}>${agTxt('Mettre au ' + ipvCourt(j))}</button></span></footer></aside>`;
+  }
+  function ipv() {
+    if (!IPV.ouvert || IPV.shop !== S.shop) { return ''; }
+    const ong = IPV.ecran === 'produits' ? ipvEcranProduits() : IPV.ecran === 'prets' ? ipvEcranPrets() : ipvEcranCal();
+    return `<div class="ipv">${ong}${IPV.ecran === 'cal' ? ipvTiroir() : ''}</div>`;
+  }
+  const ipvVisible = a => IPV.ouvert && IPV.shop === S.shop && a && a.id === IAP_CM && !estMobile();
+  /** Seuls les écrans des posts prêts se redessinent : la conversation à gauche reste. */
+  function ipvRendre() { document.querySelectorAll('.ipv-c').forEach(c => { c.innerHTML = ipv(); ipvLier(c); }); }
+  function ipvLier(b) {
+    const on = (sel, ev, f) => b.querySelectorAll(sel).forEach(e => e.addEventListener(ev, () => f(e)));
+    on('[data-ipvrelire]', 'click', () => ipvLireProduits());
+    on('[data-ipvrelcal]', 'click', () => { IPV.msg = ''; ipvLireCalendrier(); });
+    on('[data-ipvpr]', 'change', e => { const id = e.dataset.ipvpr; IPV.coches = e.checked ? IPV.coches.concat([id]).filter((x, i, a) => a.indexOf(x) === i) : IPV.coches.filter(x => x !== id); ipvRendre(); });
+    on('[data-ipvnv]', 'click', e => { IPV.nv = +e.dataset.ipvnv; ipvRendre(); });
+    on('[data-ipvcreer]', 'click', () => ipvCreer(false));
+    on('[data-ipvplus]', 'click', () => ipvCreer(true));
+    on('[data-ipvecran]', 'click', e => { IPV.ecran = e.dataset.ipvecran; IPV.msg = ''; IPV.choix = null; if (IPV.ecran === 'cal' && !IPV.cal) { ipvLireCalendrier(); } ipvRendre(); });
+    on('[data-ipvfond]', 'click', e => ipvRedessiner(e.dataset.ou, { fond: e.dataset.ipvfond }));
+    on('[data-ipvretirer]', 'click', e => { IPV.prets = IPV.prets.filter(p => p.cle !== e.dataset.ipvretirer); ipvRendre(); });
+    on('[data-ipvjour]', 'click', e => { IPV.choix = IPV.choix === e.dataset.ipvjour ? null : e.dataset.ipvjour; IPV.msg = ''; ipvRendre(); });
+    on('[data-ipvchx]', 'click', () => { IPV.choix = null; ipvRendre(); });
+    on('[data-ipvchoisir]', 'click', e => { const j = IPV.choix; IPV.avant = null; ipvPoser(j, e.dataset.ipvchoisir); });
+    on('[data-ipvtiroir]', 'click', e => { IPV.tiroir = e.dataset.ipvtiroir; IPV.avant = JSON.parse(JSON.stringify(IPV.pose[IPV.tiroir])); IPV.msg = ''; ipvRendre(); });
+    on('[data-ipvannuler]', 'click', () => ipvTiroirFermer(false));
+    on('[data-ipvok]', 'click', () => ipvTiroirFermer(true));
+    on('[data-ipvoter]', 'click', () => { delete IPV.pose[IPV.tiroir]; IPV.tiroir = null; IPV.avant = null; ipvRendre(); });
+    on('button[data-ipvchamp]', 'click', e => ipvRedessiner(IPV.tiroir, { [e.dataset.ipvchamp]: e.dataset.v, remise: null, offre: null, du: null, au: null }));
+    on('select[data-ipvchamp], input[data-ipvchamp]', 'change', e => { const k = e.dataset.ipvchamp, v = k === 'remise' ? parseInt(e.value, 10) || null : e.value || null; ipvRedessiner(IPV.tiroir, { [k]: v }); });
+    on('[data-ipvcanal]', 'change', e => { const P = IPV.pose[IPV.tiroir]; if (P) { P[e.dataset.ipvcanal] = e.checked; ipvRendre(); } });
+    on('[data-ipvtype]', 'click', e => { const P = IPV.pose[IPV.tiroir]; if (!P) { return; } P.type = e.dataset.ipvtype; if (P.type === 'dark') { P.fb = true; P.ig = false; const o = (IPV.pub && IPV.pub.options) || []; if (!P.pub && o.length) { const c = o.find(x => x.n === IPV.pub.conseil) || o[0]; P.pub = { n: c.n, montant: c.montant }; } } else { P.pub = null; P.ig = !!(P.canaux && P.canaux.ig); } ipvRendre(); });
+    on('[data-ipvpub]', 'change', e => { const P = IPV.pose[IPV.tiroir], o = ((IPV.pub && IPV.pub.options) || []).find(x => x.n === +e.dataset.ipvpub); if (P && o) { P.pub = { n: o.n, montant: o.montant }; ipvRendre(); } });
+    on('[data-ipvprog]', 'click', () => ipvProgrammer());
+    on('[data-ipvneuf]', 'click', () => { IPV.fait = ''; IPV.res = null; IPV.pose = {}; IPV.ecran = 'produits'; IPV.cal = null; IPV.pub = null; IPV.msg = ''; ipvRendre(); });
+    agAllerLier(b);
   }
   /** Qui a passé la question (09/12/2026, « les agents doivent rester dans leur spécialisation, sinon transfert vers un
    * autre agent ») : le premier agent, sa phrase, son poste ; l'agent qui répond est nommé en bordeaux. */
@@ -7221,6 +7477,7 @@
     const corps = on === 'rx' ? '<div class="tq-rx" id="tq-rx-place"></div>'
       : on === 'af' ? `<div class="ag-d-k" data-part="faire">${iaAgentQuoi(a, 'faire')}</div>${prep}`
       : on === 'rap' ? `<div class="ag-d-k" data-part="rapport">${iaAgentQuoi(a, 'rapport')}</div>`
+        : ipvVisible(a) ? `<div class="ipv-c">${ipv()}</div>`
         : iaReponse(false) || `<p class="ag-d-r">Sa réponse s’affiche ici : posez votre question à gauche, ou choisissez une question toute prête.</p>`;
     // sans community manager dans l'équipe lue, le préparateur ouvert reste visible, seul
     const seul = !a && IAP.ouvert ? `<div class="ia-prep-c seul">${iaPrep()}</div>` : '';
@@ -7372,6 +7629,7 @@
     b.querySelectorAll('[data-iaecoute]').forEach(e => e.addEventListener('click', () => iaJouer(e.dataset.iaecoute)));
     agAllerLier(b);
     iaPostsLier(b);
+    b.querySelectorAll('.ipv-c').forEach(ipvLier);
     iaAfficheLier(b);
     b.querySelectorAll('[data-iaaller]').forEach(e => e.addEventListener('click', () => iaAller(e.dataset.iaaller)));
     b.querySelectorAll('[data-iavue]').forEach(e => e.addEventListener('click', () => { IA.vues[e.dataset.iavue] = e.dataset.v; iaRendre(); }));

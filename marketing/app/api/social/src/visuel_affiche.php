@@ -20,17 +20,38 @@ declare(strict_types=1);
  */
 
 const SOC_VA_DIM = [1080, 1350];
-const SOC_VA_RUBY = '#8D1D2C';
-const SOC_VA_ABRICOT = '#F2C9A0';
-const SOC_VA_BRUN = '#6B4420';
-const SOC_VA_PIED = '#78554B';
-const SOC_VA_ENCRE = '#232220';
 /** La largeur utile dans le cadre (le cadre est à 30 px du bord, le texte à 90). */
 const SOC_VA_LARGEUR = 900;
 /** Le détourage travaille sur une image de cette largeur au plus (le produit est dessiné à 920 px au plus). */
 const SOC_VA_DETOURAGE_MAX = 900;
 /** Quatre coins qui s'écartent de plus que cela (sur un canal) : la photo n'a pas un fond uni, elle n'est pas détourée. */
 const SOC_VA_COINS_ECART = 14;
+/** Le fondu du détourage : sur ce nombre de pixels au plus autour du fond relié aux bords. */
+const SOC_VA_FONDU = 4;
+
+/**
+ * Les quatre fonds d'un post (10/12/2026, Sam : « bouton générer plus de variations (fond rouge, …) », maquette
+ * consultant_BO panel/docs/maquettes/posts-variations : « Code A as drawn »). Chaque fond donne une couleur à chaque rôle
+ * du dessin : le fond, l'accent (cadre, ville, filet, accroche, titre, heure, pastille), le texte, le texte de la
+ * pastille, le bandeau et son texte, le pied ; le logo foncé ou blanc ; sur un fond foncé, la façade d'un événement
+ * prend la couleur `teinte` (un dessin au trait : sa forme gardée). Une liste fermée : un autre nom est le Crème.
+ */
+const SOC_VA_FONDS = [
+    'creme' => ['nom' => 'Crème', 'fond' => '#F5EFE4', 'accent' => '#8D1D2C', 'encre' => '#232220', 'pastilleTexte' => '#FFFFFF',
+        'bandeau' => '#F2C9A0', 'bandeauTexte' => '#6B4420', 'pied' => '#78554B', 'logoBlanc' => false, 'teinte' => null],
+    'ruby' => ['nom' => 'Ruby', 'fond' => '#8D1D2C', 'accent' => '#F5EFE4', 'encre' => '#F5EFE4', 'pastilleTexte' => '#8D1D2C',
+        'bandeau' => '#F2C9A0', 'bandeauTexte' => '#8D1D2C', 'pied' => '#F2C9A0', 'logoBlanc' => true, 'teinte' => '#F5EFE4'],
+    'abricot' => ['nom' => 'Abricot', 'fond' => '#F2C9A0', 'accent' => '#8D1D2C', 'encre' => '#6B4420', 'pastilleTexte' => '#FFFFFF',
+        'bandeau' => '#F5EFE4', 'bandeauTexte' => '#8D1D2C', 'pied' => '#6B4420', 'logoBlanc' => false, 'teinte' => null],
+    'noir' => ['nom' => 'Noir', 'fond' => '#232220', 'accent' => '#F2C9A0', 'encre' => '#F5EFE4', 'pastilleTexte' => '#232220',
+        'bandeau' => '#8D1D2C', 'bandeauTexte' => '#F5EFE4', 'pied' => '#CFC3B5', 'logoBlanc' => true, 'teinte' => '#F2C9A0'],
+];
+
+/** Le fond demandé, s'il est de la liste ; sinon le Crème. */
+function socVaFond(mixed $fond): string
+{
+    return is_string($fond) && isset(SOC_VA_FONDS[$fond]) ? $fond : 'creme';
+}
 
 /** Les offres livrées avec les modèles, dites en néerlandais sur la pastille d'une boutique flamande ; une autre reste telle quelle. */
 const SOC_VA_OFFRES_NL = ['1 acheté = 1 offert' => '1 gekocht = 1 gratis'];
@@ -137,17 +158,39 @@ function socVaDetourer(array $img): ?array
         sort($v);
         $fond[$k] = ($v[1] + $v[2]) / 2;
     }
-    $out = imagecreatetruecolor($w, $h);
-    imagealphablending($out, false); imagesavealpha($out, true);
+    // Seul le fond RELIÉ AUX BORDS devient transparent (10/12/2026 : le blanc d'un produit, la crème d'une bûche, proche
+    // du gris du webshop, restait percé ; sur un fond Ruby ou Noir, on le voyait). Le fond plein (écart ≤ 10) se suit
+    // depuis les bords ; le fondu (écart de 10 à 42) seulement sur SOC_VA_FONDU px autour de lui, sans s'y propager.
+    $ecart = [];
+    $px = [];
     for ($y = 0; $y < $h; $y++) {
         for ($x = 0; $x < $w; $x++) {
-            [$r, $g, $b] = $rgb(imagecolorat($im, $x, $y));
-            $d = max(abs($r - $fond[0]), abs($g - $fond[1]), abs($b - $fond[2]));
-            $a = $d <= 10 ? 127 : ($d >= 42 ? 0 : (int) round(127 * (42 - $d) / 32));
-            imagesetpixel($out, $x, $y, ($a << 24) | ($r << 16) | ($g << 8) | $b);
+            $c = imagecolorat($im, $x, $y);
+            $px[] = $c;
+            $ecart[] = max(abs((($c >> 16) & 255) - $fond[0]), abs((($c >> 8) & 255) - $fond[1]), abs(($c & 255) - $fond[2]));
         }
     }
     imagedestroy($im);
+    $n = $w * $h;
+    $vu = array_fill(0, $n, -1); // -1 : pas atteint ; 0 : fond plein ; 1..SOC_VA_FONDU : distance au fond plein, dans le fondu
+    $file = [];
+    for ($x = 0; $x < $w; $x++) { foreach ([$x, ($h - 1) * $w + $x] as $i) { if ($ecart[$i] <= 10 && $vu[$i] < 0) { $vu[$i] = 0; $file[] = $i; } } }
+    for ($y = 0; $y < $h; $y++) { foreach ([$y * $w, $y * $w + $w - 1] as $i) { if ($ecart[$i] <= 10 && $vu[$i] < 0) { $vu[$i] = 0; $file[] = $i; } } }
+    for ($k = 0; $k < count($file); $k++) {
+        $i = $file[$k]; $x = $i % $w; $niv = $vu[$i];
+        foreach ([$x > 0 ? $i - 1 : -1, $x < $w - 1 ? $i + 1 : -1, $i - $w, $i + $w] as $j) {
+            if ($j < 0 || $j >= $n || $vu[$j] >= 0 || $ecart[$j] >= 42) { continue; }
+            if ($ecart[$j] <= 10 && $niv === 0) { $vu[$j] = 0; $file[] = $j; }
+            elseif ($ecart[$j] > 10 && $niv < SOC_VA_FONDU) { $vu[$j] = $niv + 1; $file[] = $j; }
+        }
+    }
+    $out = imagecreatetruecolor($w, $h);
+    imagealphablending($out, false); imagesavealpha($out, true);
+    for ($i = 0; $i < $n; $i++) {
+        $d = $ecart[$i];
+        $a = $vu[$i] < 0 ? 0 : ($d <= 10 ? 127 : (int) round(127 * (42 - $d) / 32));
+        imagesetpixel($out, $i % $w, intdiv($i, $w), ($a << 24) | ($px[$i] & 0xFFFFFF));
+    }
     ob_start(); imagepng($out, null, 6); $png = (string) ob_get_clean();
     imagedestroy($out);
     return ['data' => 'data:image/png;base64,' . base64_encode($png), 'w' => $w, 'h' => $h];
@@ -236,32 +279,32 @@ function socVaTexte(string $famille, float $taille, string $couleur, float $y, s
 }
 
 /** Le titre en Vank, en capitales : une ligne de 104 à 76, sinon deux lignes à 80 (la dernière finie par « … »). */
-function socVaTitre(array &$o, string $titre, float $y): float
+function socVaTitre(array &$o, string $titre, float $y, string $couleur = SOC_VA_FONDS['creme']['accent']): float
 {
     $t = mb_strtoupper(trim($titre));
     if ($t === '') { return $y; }
     $taille = socVaTaille('display', $t, 104, 76, SOC_VA_LARGEUR);
-    if ($taille !== null) { $o[] = socVaTexte('GC VANK', $taille, SOC_VA_RUBY, $y + $taille * 0.95, $t); return $y + $taille * 1.15; }
+    if ($taille !== null) { $o[] = socVaTexte('GC VANK', $taille, $couleur, $y + $taille * 0.95, $t); return $y + $taille * 1.15; }
     $lignes = socVisLignes('display', 80, $t, SOC_VA_LARGEUR, 2);
-    foreach ($lignes as $i => $l) { $o[] = socVaTexte('GC VANK', 80, SOC_VA_RUBY, $y + 76 + $i * 86, $l); }
+    foreach ($lignes as $i => $l) { $o[] = socVaTexte('GC VANK', 80, $couleur, $y + 76 + $i * 86, $l); }
     return $y + 76 + (count($lignes) - 1) * 86 + 16;
 }
 
 /** La pastille Ruby, inclinée : un prix, une remise, une offre (en Vank ; une offre longue en Gotham sur trois lignes). */
-function socVaPastille(float $cx, float $cy, string $texte): string
+function socVaPastille(float $cx, float $cy, string $texte, array $p = SOC_VA_FONDS['creme']): string
 {
     $r = 100;
-    $g = '<g transform="rotate(-8 ' . socVisN($cx) . ' ' . socVisN($cy) . ')"><circle cx="' . socVisN($cx) . '" cy="' . socVisN($cy) . '" r="' . $r . '" fill="' . SOC_VA_RUBY . '"/>';
+    $g = '<g transform="rotate(-8 ' . socVisN($cx) . ' ' . socVisN($cy) . ')"><circle cx="' . socVisN($cx) . '" cy="' . socVisN($cy) . '" r="' . $r . '" fill="' . $p['accent'] . '"/>';
     $t = socVaTaille('display', $texte, 80, 40, 168);
-    if ($t !== null) { return $g . socVaTexte('GC VANK', $t, '#FFFFFF', $cy + $t * 0.34, $texte, 0, $cx) . '</g>'; }
+    if ($t !== null) { return $g . socVaTexte('GC VANK', $t, $p['pastilleTexte'], $cy + $t * 0.34, $texte, 0, $cx) . '</g>'; }
     $lignes = socVisLignes('sans', 24, mb_strtoupper($texte), 150, 3, 1);
     $y0 = $cy - (count($lignes) - 1) * 15 + 8;
-    foreach ($lignes as $i => $l) { $g .= socVaTexte('Gotham Medium', 24, '#FFFFFF', $y0 + $i * 30, $l, 1, $cx); }
+    foreach ($lignes as $i => $l) { $g .= socVaTexte('Gotham Medium', 24, $p['pastilleTexte'], $y0 + $i * 30, $l, 1, $cx); }
     return $g . '</g>';
 }
 
 /** Le bandeau Abricot (Gotham Medium en capitales, la largeur suit le texte) ; rend le SVG, vide s'il n'y a rien à dire. */
-function socVaBandeau(string $texte, float $y): string
+function socVaBandeau(string $texte, float $y, array $p = SOC_VA_FONDS['creme']): string
 {
     $t = mb_strtoupper(trim($texte));
     if ($t === '') { return ''; }
@@ -270,46 +313,48 @@ function socVaBandeau(string $texte, float $y): string
     $larg = max(array_map(static fn ($l) => socVaLargeur('sans', $taille, $l, 1.3), $lignes));
     $w = min(960, max(420, $larg + 90));
     $h = 74 + (count($lignes) - 1) * 32;
-    $s = '<rect x="' . socVisN(540 - $w / 2) . '" y="' . socVisN($y) . '" width="' . socVisN($w) . '" height="' . $h . '" rx="10" fill="' . SOC_VA_ABRICOT . '"/>';
-    foreach ($lignes as $i => $l) { $s .= socVaTexte('Gotham Medium', $taille, SOC_VA_BRUN, $y + 45 + $i * 32, $l, 1.3); }
+    $s = '<rect x="' . socVisN(540 - $w / 2) . '" y="' . socVisN($y) . '" width="' . socVisN($w) . '" height="' . $h . '" rx="10" fill="' . $p['bandeau'] . '"/>';
+    foreach ($lignes as $i => $l) { $s .= socVaTexte('Gotham Medium', $taille, $p['bandeauTexte'], $y + 45 + $i * 32, $l, 1.3); }
     return $s;
 }
 
 /** Le pied : l'adresse de la boutique et son téléphone (le téléphone tombe s'il ne tient pas). */
-function socVaPied(array $shop): string
+function socVaPied(array $shop, array $p = SOC_VA_FONDS['creme']): string
 {
     $adr = trim((string) preg_replace(['/\s*,\s*/u', '/\s+/u'], [' · ', ' '], (string) ($shop['address'] ?? '')));
     $tel = trim((string) ($shop['phone'] ?? ''));
     if ($adr === '' && $tel === '') { return ''; }
     $avecTel = $adr !== '' && $tel !== '' && socVaLargeur('sans', 19, "$adr | $tel", 1) <= 920;
     $txt = $adr !== '' ? socVisEsc($adr) : socVisEsc($tel);
-    if ($avecTel) { $txt .= '<tspan dx="12" fill="' . SOC_VA_RUBY . '">|</tspan><tspan dx="12">' . socVisEsc($tel) . '</tspan>'; }
-    return '<text x="540" y="1282" text-anchor="middle" font-family="Gotham Light" font-size="19" letter-spacing="1" fill="' . SOC_VA_PIED . '">' . $txt . '</text>';
+    if ($avecTel) { $txt .= '<tspan dx="12" fill="' . $p['accent'] . '">|</tspan><tspan dx="12">' . socVisEsc($tel) . '</tspan>'; }
+    return '<text x="540" y="1282" text-anchor="middle" font-family="Gotham Light" font-size="19" letter-spacing="1" fill="' . $p['pied'] . '">' . $txt . '</text>';
 }
 
 /**
  * Le SVG du post. `$d` : shop (socShop), lang, accroche, titre, sous (une ligne sous le titre), pastille (texte ou ''),
- * bandeau, produit (l'image : ['data','w','h'], ou null), produitDetoure (bool), phrase et heures (un événement),
- * decor (la façade ou l'illustration de saison, ou null). `$logo` : le logo foncé (socVisLogo('epure')).
+ * bandeau, produit (l'image : ['data','w','h'], ou null), produitDetoure (bool), produitTrait (une illustration du catalogue), phrase et heures (un événement),
+ * decor (la façade ou l'illustration de saison, ou null). `$logo` : le logo du fond (socVaLogo). `$fond` : un des
+ * SOC_VA_FONDS (socVaFond).
  */
-function socVaSvg(array $d, ?array $logo): string
+function socVaSvg(array $d, ?array $logo, string $fond = 'creme'): string
 {
     [$W, $H] = SOC_VA_DIM;
+    $p = SOC_VA_FONDS[socVaFond($fond)];
     $defs = []; $o = [];
-    $o[] = '<rect width="' . $W . '" height="' . $H . '" fill="' . SOC_VIS_CREME . '"/>';
-    $o[] = '<rect x="30" y="30" width="1020" height="1290" rx="12" fill="none" stroke="' . SOC_VA_RUBY . '" stroke-width="2"/>';
+    $o[] = '<rect width="' . $W . '" height="' . $H . '" fill="' . $p['fond'] . '"/>';
+    $o[] = '<rect x="30" y="30" width="1020" height="1290" rx="12" fill="none" stroke="' . $p['accent'] . '" stroke-width="2"/>';
     if ($logo) { $o[] = '<image x="375" y="76" width="330" height="56" preserveAspectRatio="xMidYMid meet" xlink:href="' . $logo['data'] . '"/>'; }
     $ville = mb_strtoupper(socNomDePage((string) ($d['shop']['name'] ?? '')));
-    if ($ville !== '') { $o[] = socVaTexte('Gotham Medium', socVaTaille('sans', $ville, 17, 12, 800, 5.4) ?? 12, SOC_VA_RUBY, 172, $ville, 5.4); }
-    $o[] = '<rect x="512" y="198" width="56" height="2" fill="' . SOC_VA_RUBY . '"/>';
+    if ($ville !== '') { $o[] = socVaTexte('Gotham Medium', socVaTaille('sans', $ville, 17, 12, 800, 5.4) ?? 12, $p['accent'], 172, $ville, 5.4); }
+    $o[] = '<rect x="512" y="198" width="56" height="2" fill="' . $p['accent'] . '"/>';
     $y = 214.0;
     $acc = trim((string) ($d['accroche'] ?? ''));
-    if ($acc !== '' && ($t = socVaTaille('script', $acc, 34, 24, 860)) !== null) { $o[] = socVaTexte('Playwrite DE VA Light', $t, SOC_VA_RUBY, 262, $acc); $y = 282; }
-    $y = socVaTitre($o, (string) ($d['titre'] ?? ''), $y);
+    if ($acc !== '' && ($t = socVaTaille('script', $acc, 34, 24, 860)) !== null) { $o[] = socVaTexte('Playwrite DE VA Light', $t, $p['accent'], 262, $acc); $y = 282; }
+    $y = socVaTitre($o, (string) ($d['titre'] ?? ''), $y, $p['accent']);
     $sous = trim((string) ($d['sous'] ?? ''));
     if ($sous !== '') {
         $t = socVaTaille('sans', $sous, 30, 22, 880) ?? 22.0;
-        $o[] = socVaTexte('Gotham Light', $t, SOC_VA_ENCRE, $y + 40, $sous);
+        $o[] = socVaTexte('Gotham Light', $t, $p['encre'], $y + 40, $sous);
         $y += 56;
     }
     $bandeau = trim((string) ($d['bandeau'] ?? ''));
@@ -321,36 +366,49 @@ function socVaSvg(array $d, ?array $logo): string
         $img = $d['produit'] ?? null;
         if ($img && $bas - $haut > 200) {
             if (!empty($d['produitDetoure'])) {
-                $o[] = '<image x="80" y="' . socVisN($haut) . '" width="920" height="' . socVisN($bas - $haut) . '" preserveAspectRatio="xMidYMid meet" xlink:href="' . $img['data'] . '"/>';
+                // Une illustration du catalogue (un dessin au trait, `produitTrait`) prend la couleur claire d'un fond foncé,
+                // comme la façade : rouge sur Ruby, elle disparaissait (10/12/2026). Une photo détourée garde ses couleurs.
+                $teinte = '';
+                if (!empty($d['produitTrait']) && $p['teinte'] !== null) {
+                    $defs[] = '<filter id="va-teinte-p"><feFlood flood-color="' . $p['teinte'] . '"/><feComposite in2="SourceAlpha" operator="in"/></filter>';
+                    $teinte = ' filter="url(#va-teinte-p)"';
+                }
+                $o[] = '<image x="80" y="' . socVisN($haut) . '" width="920" height="' . socVisN($bas - $haut) . '" preserveAspectRatio="xMidYMid meet"' . $teinte . ' xlink:href="' . $img['data'] . '"/>';
             } else {
                 $o[] = socVisPhotoDans($defs, $img, [], 160, $haut + 10, 760, $bas - $haut - 10, true, 18, null);
             }
         }
-        if (($d['pastille'] ?? '') !== '') { $o[] = socVaPastille(870, $haut + 100, (string) $d['pastille']); }
+        if (($d['pastille'] ?? '') !== '') { $o[] = socVaPastille(870, $haut + 100, (string) $d['pastille'], $p); }
     } else {
         // Un événement : la phrase, l'heure qu'elle cite en grand, puis la façade (ou l'illustration de saison) en bas.
         $phrase = trim((string) ($d['phrase'] ?? ''));
         if ($phrase !== '') {
             $lignes = socVisLignes('sans', 32, $phrase, 860, 3);
-            foreach ($lignes as $i => $l) { $o[] = socVaTexte('Gotham Light', 32, SOC_VA_ENCRE, $y + 44 + $i * 44, $l); }
+            foreach ($lignes as $i => $l) { $o[] = socVaTexte('Gotham Light', 32, $p['encre'], $y + 44 + $i * 44, $l); }
             $y += 44 * count($lignes) + 10;
         }
         $heures = (array) ($d['heures'] ?? []);
         if ($heures) {
             $txt = implode(' – ', $heures);
             $t = count($heures) > 1 ? 120 : 176;
-            $o[] = socVaTexte('Gotham Medium', $t, SOC_VA_RUBY, $y + $t * 0.86, $txt, -3.5);
+            $o[] = socVaTexte('Gotham Medium', $t, $p['accent'], $y + $t * 0.86, $txt, -3.5);
             $y += $t * 0.98;
         }
-        if ($bandeau !== '') { $o[] = socVaBandeau($bandeau, $y + 18); $y += 18 + 74 + 20; $bandeau = ''; }
+        if ($bandeau !== '') { $o[] = socVaBandeau($bandeau, $y + 18, $p); $y += 18 + 74 + 20; $bandeau = ''; }
         $decor = $d['decor'] ?? null;
         if ($decor && 1240 - $y > 220) {
             $y = max($y, 1240 - 620);
-            $o[] = '<image x="70" y="' . socVisN($y) . '" width="940" height="' . socVisN(1240 - $y) . '" preserveAspectRatio="xMidYMax meet" xlink:href="' . $decor['data'] . '"/>';
+            // Sur un fond foncé, la façade (un dessin au trait) prend la couleur claire du fond : sa forme gardée.
+            $teinte = '';
+            if ($p['teinte'] !== null) {
+                $defs[] = '<filter id="va-teinte"><feFlood flood-color="' . $p['teinte'] . '"/><feComposite in2="SourceAlpha" operator="in"/></filter>';
+                $teinte = ' filter="url(#va-teinte)"';
+            }
+            $o[] = '<image x="70" y="' . socVisN($y) . '" width="940" height="' . socVisN(1240 - $y) . '" preserveAspectRatio="xMidYMax meet"' . $teinte . ' xlink:href="' . $decor['data'] . '"/>';
         }
     }
-    if ($bandeau !== '') { $o[] = socVaBandeau($bandeau, 1130); }
-    $o[] = socVaPied((array) ($d['shop'] ?? []));
+    if ($bandeau !== '') { $o[] = socVaBandeau($bandeau, 1130, $p); }
+    $o[] = socVaPied((array) ($d['shop'] ?? []), $p);
 
     return '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
         . '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' . $W . '" height="' . $H . '" viewBox="0 0 ' . $W . ' ' . $H . '">'
@@ -404,18 +462,26 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
 /**
  * Le visuel d'un post de l'agent, de bout en bout : les données, l'image du produit (détourée si son fond est uni), la
  * façade ou l'illustration de saison pour un événement, le SVG, l'image (data:, JPEG). `$photo` : l'image du produit déjà
- * lue (socVisImage) et `cut` (une illustration du catalogue, déjà sans fond), ou null.
+ * lue (socVisImage) et `cut` (une illustration du catalogue, déjà sans fond), ou null. `$fond` : un des SOC_VA_FONDS.
  */
-function socVaPost(array $shop, array $tpl, ?array $prod, array $n, string $L, ?array $photo): string
+function socVaPost(array $shop, array $tpl, ?array $prod, array $n, string $L, ?array $photo, string $fond = 'creme'): string
 {
     $d = socVaDonnees($shop, $tpl, $prod, $n, $L);
     if ($prod !== null && $photo !== null) {
         $det = !empty($photo['cut']) ? $photo['img'] : socVaDetourer($photo['img']);
         $d['produit'] = $det ?? $photo['img'];
         $d['produitDetoure'] = $det !== null;
+        $d['produitTrait'] = !empty($photo['cut']);
     }
     if ($prod === null) {
         $d['decor'] = socVaFacade((string) ($shop['id'] ?? '')) ?? socVaSaison((string) ($n['jour'] ?? date('Y-m-d')));
     }
-    return socVisRendre(socVaSvg($d, socVisLogo('epure')));
+    $fond = socVaFond($fond);
+    return socVisRendre(socVaSvg($d, socVaLogo($fond), $fond));
+}
+
+/** Le logo d'un fond : foncé sur un fond clair (Crème, Abricot), blanc sur un fond foncé (Ruby, Noir). */
+function socVaLogo(string $fond): ?array
+{
+    return socVisLogo(SOC_VA_FONDS[socVaFond($fond)]['logoBlanc'] ? 'noir' : 'epure');
 }

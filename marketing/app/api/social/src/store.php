@@ -329,6 +329,13 @@ function socPostHook(?array $avant, array $p): array
         $p['status'] = 'Dark post';
         return $p;
     }
+    // Le dark post d'une boutique (src/pubposts.php) : il suit les règles du calendrier, mais n'entre jamais dans la file
+    // de publication ; à son heure, le cron crée sa pub.
+    if (!empty($p['darkBoutique'])) {
+        socUnqueue((string) $p['id']);
+        if ($s === 'Publié') { $p['status'] = 'Programmé'; }
+        return $p;
+    }
     if ($s === 'Programmé' || $s === 'Publié') {
         $motif = socFriseConflit($p);
         if ($motif !== null) {

@@ -70,6 +70,11 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   **« En faire un post »** (10/12/2026) : `POST /integration/franchise/affiches` programme le post d'une affiche de Troop
   (déclinée en 1080 × 1350, le texte choisi par le franchisé parmi ceux de Troop) par « Avec Trooper » ; fermé par le
   réseau : 403, et `affiches.ouvert` du calendrier le dit.
+  **Les posts prêts** (10/12/2026, maquette consultant_BO `panel/docs/maquettes/posts-variations`, « Code A as drawn ») :
+  `GET /integration/franchise/produits` (la gamme en cours et les campagnes du réseau, rien d'autre), `POST …/prets` (sans
+  IA : modèle × fond, « Plus de variations » par `exclure`), `POST …/apercus` (un post redessiné), `GET …/pub-options` (le
+  dark post au budget de Troop). Quatre fonds (`SOC_VA_FONDS` : Crème, Ruby, Abricot, Noir) ; une illustration du
+  catalogue prend la couleur claire d'un fond foncé. `POST …/posts` reçoit `fond`, `fb`, `ig`, `type` (`dark`) et `pub`.
   **Le visuel des posts de l'agent, au dessin de Trooper** (`src/visuel_affiche.php`, 10/12/2026, Sam : « Coder A en
   4:5 », maquette consultant_BO `panel/docs/maquettes/posts-visuels-trooper`) : 1080 × 1350, la famille des modèles
   produit-4x5 et annonce-4x5 de Troop, dessinée par des règles (gratuit, le même rendu pour les mêmes données) — cadre
