@@ -39,3 +39,24 @@ dans la capture de Sam. Les autres humeurs sont reprises à vue des portraits de
 1. La barre : avec la frise des onze petits visages (comme dessiné), ou le bouton seul (plus sobre, un clic de plus pour
    changer d'agent).
 2. Le menu : en grille de trois colonnes (comme dessiné), ou en liste d'une colonne (douze lignes, plus haute).
+
+## Décision et code (10/12/2026)
+
+Sam : « Frise et grille ». Codé dans `panel/public/dashboard/dashboard.js` (`iaEquipeBarre`, `iaMenu`, gestes
+`data-iachoisir`, `data-iamenu`, `data-iaequipe` dans `iaLier`) et `dashboard.css` (`.ag-m`, `.ag-sel`, `.ag-fr`, `.ag-dd`,
+`.ag-it`). Rien au serveur : la barre et le menu lisent la même équipe (`GET /assistant/magasin/equipe`).
+
+- Sur la page seulement, dès qu'un agent est ouvert ; sans agent, la grande rangée ; la fenêtre et le téléphone ne changent pas.
+- Choisir dans le menu ou la frise n'enlève jamais l'agent ouvert (un clic sur lui ferme seulement le menu) ; « Voir toute
+  l'équipe en grand » rend la rangée sans agent.
+- Le menu s'ouvre et se ferme dans le DOM, sans redessiner la page : la question en cours de frappe reste.
+- Clavier : ← → d'un agent, ↑ ↓ d'une rangée, Entrée, Échap (le focus revient au bouton) ; un clic à côté ferme.
+- Sous 1180 px : ni frise ni lieu, le menu sur deux colonnes.
+
+Gestes et captures au banc (la vraie page, la fausse API des vidéos, une équipe de démo aux humeurs fictives) :
+
+    php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> <site>/router.php &
+    node panel/docs/maquettes/assistant-equipe-menu/capturer-code.cjs
+
+`code-1-arrivee.png` (sans agent), `code-2-agent-ouvert.png` (la barre, les boîtes remontent de 126 px),
+`code-3-menu.png` (le menu), `code-4-etroit.png` (1100 px). 21 vérifications, toutes vertes le 10/12/2026.
