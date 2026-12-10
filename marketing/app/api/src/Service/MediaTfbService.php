@@ -34,12 +34,15 @@ use Throwable;
  * Correspondance des champs (ce que TF Buddy ne sait pas recevoir est dit dans le compte rendu,
  * jamais perdu en silence) :
  *   nom → `title` ; catégorie et sous-catégorie → leur LIBELLÉ (le contrat dit « category label ») ;
- *   saison → son libellé ; moments et usages → les codes du Marketing (`matin`, `ecrans`…), ceux que
- *   la régie d'affichage lit ; boutique → son identifiant dans l'ERP ; produit → celui de l'article
- *   du catalogue (`sku_ref` « erp-N »), sinon la première étiquette produit ; étiquettes libres →
- *   étiquettes de TF Buddy (créées si elles manquent) ; détourée → `cutout` ; module d'origine → `source`.
- * Le vocabulaire des saisons, moments et usages n'est pas écrit dans le contrat : l'essai montre
- * celui que TF Buddy porte déjà, à comparer avant d'écrire.
+ *   boutique → son identifiant dans l'ERP ; produit → celui de l'article du catalogue (`sku_ref`
+ *   « erp-N »), sinon la première étiquette produit ; étiquettes libres → étiquettes de TF Buddy
+ *   (créées si elles manquent) ; détourée → `cutout`.
+ *   Saison, moments, usages et source → les CODES de TF Buddy (`TFB_SEASONS`, `TFB_MOMENTS`, `TFB_USAGES`,
+ *   `TFB_SOURCE`), pas ceux du Marketing. Son contrat n'en donne aucune liste ; ces codes sont ceux que ses
+ *   médias portaient à l'essai du 10/12/2026 (`morning`, `midday`, `afternoon`, `screens`, `social`, `spring`,
+ *   `upload`) et ses saisons ailleurs dans son API (`spring | summer | autumn | winter`). Une valeur du
+ *   Marketing sans code connu chez TF Buddy (fêtes, usages catalogue, webshop, affiche) n'est pas inventée :
+ *   elle part en étiquette libre, sous son libellé, et le compte rendu le dit. « Toute l'année » = pas de saison.
  */
 final class MediaTfbService
 {
@@ -48,6 +51,18 @@ final class MediaTfbService
 
     /** Un rendu (vignette, version web, couverture) : 4 Mio au plus. */
     public const TFB_RENDITION_MAX_BYTES = 4 * 1024 * 1024;
+
+    /** Saison du Marketing → code de TF Buddy. « toute-annee » n'en a pas : aucune saison n'est envoyée. */
+    public const TFB_SEASONS = ['printemps' => 'spring', 'ete' => 'summer', 'automne' => 'autumn', 'hiver' => 'winter'];
+
+    /** Moment du Marketing → code de TF Buddy (ses créneaux `midday`, `afternoon`). */
+    public const TFB_MOMENTS = ['matin' => 'morning', 'midi' => 'midday', 'apres-midi' => 'afternoon'];
+
+    /** Usage du Marketing → code de TF Buddy ; les autres usages partent en étiquette libre. */
+    public const TFB_USAGES = ['ecrans' => 'screens', 'reseaux' => 'social'];
+
+    /** La source d'un fichier déposé par quelqu'un (Marketing ou Social) ; `webshop` et `illustration` sont les autres chez TF Buddy. */
+    public const TFB_SOURCE = 'upload';
 
     /** Les variantes du lien stable. */
     public const VARIANTS = ['original', 'web', 'thumbnail'];
@@ -117,6 +132,19 @@ final class MediaTfbService
         ];
     }
 
+    /**
+     * Les références du studio de TF Buddy (`GET …/studio/references` : options de produits et de boutiques, réglages
+     * par défaut du réseau), lues pour l'essai : on y cherche les codes de saisons, moments et usages qu'il attend.
+     *
+     * @return array<mixed>
+     */
+    public function studioReferences(): array
+    {
+        $payload = $this->erp->get('/api/v1/admin/media-library/studio/references');
+
+        return is_array($payload['data'] ?? null) ? $payload['data'] : [];
+    }
+
     /** @return list<array<string,mixed>> */
     public function pending(?int $only, int $limit): array
     {
@@ -133,11 +161,13 @@ final class MediaTfbService
      * Ce qui partirait pour un fichier : les champs, les fichiers (chemins et tailles, sans les lire),
      * les étiquettes libres, et ce que TF Buddy ne recevra pas. Sans écriture ni appel.
      *
-     * @param array<string,mixed> $row Une ligne de `MediaTfbRepository::pending()`.
+     * @param array<string,mixed>         $row    Une ligne de `MediaTfbRepository::pending()`.
+     * @param array<string,list<string>>  $remote Le vocabulaire que TF Buddy porte déjà (`remoteState()['vocabulary']`) :
+     *                                            une valeur qu'il ne porte pas encore est signalée, pas retenue.
      * @return array{title:string, description:string, category:string, profile:array<string,mixed>, freeTags:list<string>,
      *               files:array<string, array{path:string, mime:string, bytes:?int}>, notes:list<string>, blocking:?string}
      */
-    public function plan(array $row): array
+    public function plan(array $row, array $remote = []): array
     {
         $id    = (int) $row['id'];
         $tags  = $this->media->tagsFor([$id])[$id] ?? [];
@@ -173,26 +203,72 @@ final class MediaTfbService
             }
         }
 
+        // Saison, moments, usages : les codes de TF Buddy ; sans code connu, le libellé part en étiquette libre.
+        $asTags = [];
+        $season = null;
+        $seasonCode = (string) ($row['season_code'] ?? '');
+        if ($seasonCode !== '' && $seasonCode !== 'toute-annee') {
+            $season = self::TFB_SEASONS[$seasonCode] ?? null;
+            if ($season === null) {
+                $label = self::text($row['season_label'] ?? null, 48) ?? self::text($seasonCode, 48);
+                if ($label !== null) {
+                    $asTags[] = $label;
+                    $notes[] = sprintf('saison « %s » : TF Buddy n\'en a pas le code, envoyée en étiquette', $label);
+                }
+            }
+        }
+        $moments = [];
+        foreach (array_column($of('moment'), 'value') as $code) {
+            if (isset(self::TFB_MOMENTS[$code])) {
+                $moments[] = self::TFB_MOMENTS[$code];
+            } else {
+                $notes[] = sprintf('moment « %s » : TF Buddy n\'en a pas le code, non transmis', $code);
+            }
+        }
+        $usages = [];
+        foreach (array_column($of('usage'), 'value') as $code) {
+            if (isset(self::TFB_USAGES[$code])) {
+                $usages[] = self::TFB_USAGES[$code];
+                continue;
+            }
+            $label = self::text(MediaService::USAGES[$code] ?? $code, 48);
+            if ($label !== null) {
+                $asTags[] = $label;
+                $notes[] = sprintf('usage « %s » : TF Buddy n\'en a pas le code, envoyé en étiquette', $label);
+            }
+        }
+
         $profile = array_filter([
             'category'    => self::text($row['category_label'] ?? null, 48),
             'subcategory' => self::text($row['subcategory_label'] ?? null, 48),
-            'season'      => self::text($row['season_label'] ?? null, 48),
+            'season'      => $season,
             'shop_id'     => $shopId,
             'product_id'  => $productId,
             'valid_until' => $row['valid_until'] !== null ? substr((string) $row['valid_until'], 0, 10) : null,
-            'moments'     => array_column($of('moment'), 'value'),
-            'usages'      => array_column($of('usage'), 'value'),
+            'moments'     => array_values(array_unique($moments)),
+            'usages'      => array_values(array_unique($usages)),
             'cutout'      => (int) $row['cutout'] === 1 ? 1 : 0,
-            'source'      => (string) $row['source'],
+            'source'      => self::TFB_SOURCE,
         ], static fn ($v): bool => $v !== null && $v !== '' && $v !== []);
 
-        $freeTags = [];
-        foreach ($of('libre') as $tag) {
-            $name = self::text($tag['value'], 48);
-            if ($name !== null) {
-                $freeTags[] = $name;
+        // Un code que les médias de TF Buddy ne portent pas encore : dit, pour le vérifier chez lui après le premier envoi.
+        foreach (['season' => [$season], 'moments' => $profile['moments'] ?? [], 'usages' => $profile['usages'] ?? [], 'source' => [self::TFB_SOURCE]] as $field => $values) {
+            $seen = $remote[$field] ?? [];
+            foreach ($seen === [] ? [] : $values as $value) {
+                if ($value !== null && !in_array($value, $seen, true)) {
+                    $notes[] = sprintf('%s « %s » : pas encore porté par les médias de TF Buddy (ils portent : %s)', $field, $value, implode(', ', $seen));
+                }
             }
         }
+
+        $freeTags = [];
+        foreach (array_merge(array_column($of('libre'), 'value'), $asTags) as $value) {
+            $name = self::text((string) $value, 48);
+            if ($name !== null && !isset($freeTags[self::tagKey($name)])) {
+                $freeTags[self::tagKey($name)] = $name;
+            }
+        }
+        $freeTags = array_values($freeTags);
 
         // Les fichiers : l'original, et les rendus déjà tirés par le Marketing (vignette 480 px, web 2 048 px).
         $files = ['file' => self::file((string) $row['file_path'], (string) $row['mime'])];
