@@ -1,0 +1,18 @@
+# Fiches produits du webshop : quiches (10/12/2026)
+
+Demande de Sam du 10/12/2026 : « fais pareil pour les quiches » (catégorie « Quiches », 13 produits).
+`information_1` = français, `information_2` = néerlandais (décision du 04/12/2026, voir `../fiches-noel/LISEZMOI.md`) :
+une phrase de description, une phrase « Ingrédients : … ».
+
+Dans TF Buddy, la recette de chaque quiche n'est que la quiche livrée par la cuisine centrale (SLFood), que la boutique
+cuit. Les ingrédients viennent donc de sa recette dans l'ERP (copie de test, fiches « Kalkulacja » des quiches de 19 cm ;
+Lorraine : 26 cm, seule taille dans l'ERP), sans emballage ni eau. Le « ser favita » de l'ERP est un fromage de type
+feta, écrit ainsi (pas « feta »). L'ERP met un peu d'aneth (« koper ») dans toutes les quiches.
+
+- 10 produits envoyés (`produits`), tous au webshop.
+- 3 non envoyés (`non_envoyes`, avec la raison) : Quiche saumon & épinards (la recette a du brocoli, pas d'épinards),
+  Quiche au fromage fumé, tomate & basilic (pas de basilic dans la recette de l'ERP, pas de recette dans TF Buddy),
+  Quiche lardons, chèvre & tomates (pas de recette dans l'ERP).
+
+Envoi : Actions › « Envoi — fiches produits à TF Buddy » › Run workflow, `plan` = `fiches-quiches`, `confirmer` =
+`essai` puis `ECRIRE`. Tests : `php consultant/bin/tests_fiches_produits.php`.
