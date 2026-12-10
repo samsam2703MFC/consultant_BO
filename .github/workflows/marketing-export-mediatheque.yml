@@ -1,0 +1,119 @@
+# Verser la médiathèque du Marketing dans celle de TF Buddy (10/12/2026, étape 1).
+#
+# Demande de Sam : « fais un export de la médiathèque de consultant vers celle-ci et ensuite n'utilise que celle-ci ».
+# Ce workflow lance sur le serveur le script DÉPLOYÉ `marketing/app/api/bin/export-mediatheque-tfbuddy.php` (il a
+# besoin de la migration 062 et du client multipart de l'API : une mise en ligne du Marketing d'abord). Le script
+# charge l'API comme elle tourne en production (configuration, erp_cles, compte TF Buddy du module) ; aucun identifiant
+# ne passe par ce fichier ni par les journaux.
+#
+#   essai  : rien n'est écrit. Il lit la médiathèque de TF Buddy (et vérifie que le compte a la portée réseau),
+#            puis dit fichier par fichier ce qui partirait, les valeurs envoyées et ce qui ne passera pas.
+#   ECRIRE : crée les étiquettes libres manquantes, envoie les fichiers pas encore versés, garde chaque réponse
+#            (`mar_media_tfb`). Relancé, il ne renvoie que ce qui n'est pas passé. Commencer par « limite » 1.
+name: Marketing — verser la médiathèque dans TF Buddy
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "essai (rien n'est écrit) ou ECRIRE"
+        required: true
+        default: essai
+        type: choice
+        options: [essai, ECRIRE]
+      limite:
+        description: 'Nombre de fichiers traités (commencer par 1)'
+        required: false
+        default: '1'
+      fichier:
+        description: 'Un seul fichier : son numéro dans la médiathèque du Marketing (vide = tous)'
+        required: false
+        default: ''
+
+concurrency:
+  group: marketing-export-mediatheque
+  cancel-in-progress: false
+
+jobs:
+  verser:
+    name: Verser la médiathèque
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      # Les secrets du serveur, comme les autres workflows du Marketing (dépôt commun depuis le 09/12/2026).
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PASSWORD: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+      SSH_KEY: ${{ secrets.SSH_KEY || secrets.DEPLOY_SSH_KEY }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || vars.DEPLOY_PATH || '/var/www/html/marketing' }}
+
+    steps:
+      - name: Préparer l'accès SSH
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          install -m 700 -d ~/.ssh
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          HOST_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+
+          if [ -n "$SSH_KEY" ]; then
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+            chmod 600 ~/.ssh/id_deploy
+            if ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy $HOST_OPTS -o BatchMode=yes \
+                 -o ConnectTimeout=15 "$SSH_USER@$SSH_HOST" 'echo OK' 2>/dev/null | grep -q OK; then
+              echo "SSH_OPTS=-p $SSH_PORT -i $HOME/.ssh/id_deploy $HOST_OPTS" >> "$GITHUB_ENV"
+              echo "SSH_CMD=ssh" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          fi
+
+          if [ -z "$SSH_PASSWORD" ]; then
+            echo "::error title=Versement impossible::Ni clé exploitable ni SSH_PASSWORD."
+            exit 1
+          fi
+          # BatchMode=no EN TÊTE : voir marketing-diag-descriptions.yml (ssh garde la première valeur d'une option).
+          echo "SSH_OPTS=-p $SSH_PORT -o BatchMode=no $HOST_OPTS" >> "$GITHUB_ENV"
+          echo "SSH_CMD=sshpass -e ssh" >> "$GITHUB_ENV"
+
+      - name: Lancer le script sur le serveur
+        env:
+          SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+          ACTION: ${{ inputs.action }}
+          LIMITE: ${{ inputs.limite }}
+          FICHIER: ${{ inputs.fichier }}
+        run: |
+          # Entrées réduites à des chiffres : elles traversent deux shells.
+          MODE='--essai'
+          [ "$ACTION" = 'ECRIRE' ] && MODE='--ecrire'
+          ARGS="$MODE"
+          l=$(printf '%s' "$LIMITE" | tr -cd '0-9')
+          f=$(printf '%s' "$FICHIER" | tr -cd '0-9')
+          [ -n "$l" ] && ARGS="$ARGS --limite=$l"
+          [ -n "$f" ] && ARGS="$ARGS --id=$f"
+          echo "arguments : $ARGS"
+
+          set +e
+          rapport=$($SSH_CMD $SSH_OPTS -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 "$SSH_USER@$SSH_HOST" "
+            cd '$DEPLOY_DIR' 2>/dev/null || { echo 'ÉCHEC : $DEPLOY_DIR inaccessible'; exit 90; }
+            [ -f api/bin/export-mediatheque-tfbuddy.php ] || { echo 'ÉCHEC : le script n est pas déployé (mise en ligne du Marketing à faire)'; exit 91; }
+            P=''; for c in php php8.3 php8.2 php8.1 php8.0; do command -v \$c >/dev/null 2>&1 || continue; \$c -m 2>/dev/null | grep -qi pdo_mysql && { P=\$c; break; }; done
+            [ -n \"\$P\" ] || { echo 'ÉCHEC : aucun PHP avec pdo_mysql'; exit 92; }
+            MAR_API_DIR='$DEPLOY_DIR/api' timeout 3300 \$P api/bin/export-mediatheque-tfbuddy.php $ARGS
+          " 2>&1)
+          rc=$?
+          set -e
+
+          printf '%s\n' "$rapport"
+          {
+            echo "## Médiathèque → TF Buddy : $ACTION (code $rc)"
+            echo '```'
+            printf '%s\n' "$rapport"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # En annotation aussi : la seule sortie lisible par l'API depuis l'environnement de développement.
+          resume=$(printf '%s' "$rapport" | head -c 8000 | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+          echo "::notice title=Médiathèque vers TF Buddy::$resume"
+          [ $rc -eq 0 ] || exit $rc
