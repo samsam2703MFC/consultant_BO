@@ -472,11 +472,14 @@ function filFermer(int $fil, ?int $entree, ?string $le): void
     Db::exec('UPDATE con_fil SET resolu_le = ?, resolu_par = ? WHERE id = ?', [$entree !== null ? $le : null, $entree, $fil]);
 }
 
-/** POST /fil/entrees — une entrée au fil d'un magasin. */
-function wr_fil_entree_creer(): array
+/**
+ * POST /fil/entrees — une entrée au fil d'un magasin. `$b` : le corps déjà lu, pour une entrée écrite par un autre module
+ * du cockpit (les posts retirés des Pages des boutiques, marketing/src/social_hors_module.php) ; sinon le corps de la requête.
+ */
+function wr_fil_entree_creer(?array $b = null): array
 {
     filTables();
-    $b = body();
+    $b ??= body();
     $shop = trim((string) ($b['shop'] ?? ''));
     if (!filMagasinConnu($shop)) { http_response_code(422); return ['error' => 'magasin inconnu']; }
     $texte = trim((string) ($b['texte'] ?? ''));

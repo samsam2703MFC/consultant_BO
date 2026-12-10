@@ -41,6 +41,7 @@ import type { ModeleEtiquette, PhotoVisuel, Qc, TextePose, Visuel } from './stud
 import * as Montages from './montage'
 import type { DiapoBilan, GabaritBilan, LigneBilan, Montage } from './montage'
 import Erreur, { TexteAvecRemedes } from '../../components/Erreur'
+import { CarteVerificationPost } from './VerificationCm'
 
 /**
  * « Créer un post » — l'écran du module Social & Ads (social/public/SA Post.dc.html et son studio
@@ -2794,6 +2795,19 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
       <div className="pst__corps">
         {/* ================= FORMULAIRE ================= */}
         <div className="pst__form">
+          {/* La vérification du community manager de la marque (10/12/2026) : un post de Trooper ou du siège déjà enregistré. */}
+          {s.id ? (
+            <CarteVerificationPost
+              key={s.id}
+              postId={s.id}
+              tick={`${s.status ?? ''}|${s.saving ? 1 : 0}`}
+              onTexte={(t) => put({ text: t.texte, textNl: t.texteNl })}
+              onModifier={() => {
+                taRef.current?.focus()
+                taRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+              }}
+            />
+          ) : null}
           {/* 1 · Type */}
           <section className="card pst__carte">
             <span className="pst__etiquette">1 · Type de post</span>

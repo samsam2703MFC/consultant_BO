@@ -6,6 +6,7 @@ namespace Marketing\Controller;
 
 use Marketing\Repository\CampaignTypeRepository;
 use Marketing\Repository\ReferenceRepository;
+use Marketing\Service\ClientTypeService;
 use Marketing\Support\AuthContext;
 use Marketing\Support\Request;
 use Marketing\Support\Response;
@@ -24,6 +25,15 @@ final class ReferenceController
         unset($request);
 
         return Response::data($this->references->all());
+    }
+
+    /**
+     * Les types de clients qu'une campagne peut viser (étape « Cible ») : ceux du programme de fidélité, lus au Cockpit
+     * (10/12/2026). `?fresh=1` relit le Cockpit sans attendre la fin de la copie de 30 minutes.
+     */
+    public function clientTypes(Request $request): array
+    {
+        return Response::data((new ClientTypeService())->list($request->queryString('fresh') === '1'));
     }
 
     public function brands(Request $request): array

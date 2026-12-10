@@ -182,6 +182,7 @@ require __DIR__ . '/../../../consultant/src/benchmark.php';
 require __DIR__ . '/../../../consultant/src/benchmark_import.php';   // Benchmark : import PDF ou internet (IA), classement par code postal (14/11/2026)
 require __DIR__ . '/../../../marketing/src/visibilite_google.php';   // Visibilité Google : fiches et rang local (09/11/2026)
 require __DIR__ . '/../../../marketing/src/ticket_client.php';       // La fiche produits du ticket de caisse : la page du QR (21/11/2026)
+require __DIR__ . '/../../../marketing/src/social_hors_module.php';  // Les posts retirés des Pages des boutiques (hors module Social) : fil et e-mail de Trooper (10/12/2026)
 require __DIR__ . '/../../../consultant/src/task_cadre.php';
 require __DIR__ . '/../../../shared/src/checklists_codes.php';   // la nomenclature des checklists (08/11/2026)
 require __DIR__ . '/../../../panel/src/revue_soir.php';         // la revue du soir : réglage et sondes (08/11/2026)
@@ -589,6 +590,8 @@ function route(string $method, string $path): mixed
     if (str_starts_with($path, '/soir/')) { return rsRoute($method, $path); }
     // Pilotage › Audit fournisseurs : le formulaire, les campagnes, les résultats, les copies (src/audits.php).
     if (str_starts_with($path, '/audits/')) { return auRoute($method, $path); }
+    // Les posts que l'API Social a retirés des Pages des boutiques : le fil du franchisé et l'e-mail de Trooper (au jeton de service).
+    if (($c = shmRoute($method, $path)) !== null) { return $c; }
     // Franchisés › Suivi des franchisés › Fil du franchisé (19/11/2026, src/fil_franchise.php).
     if ($path === '/fil' || str_starts_with($path, '/fil/')) { return filRoute($method, $path); }
     // L'autocontrôle qualité (24/11/2026, consultant/src/autocontrole.php) : la tablette du magasin et les grilles du siège.
@@ -1006,6 +1009,7 @@ function route(string $method, string $path): mixed
             $path === '/fidelite/carte'                => ep_fidelite_carte(),
             $path === '/fidelite/profils/magasin'      => ep_fidelite_profils_magasin(),
             $path === '/fidelite/profils/clients'      => ep_fidelite_profils_clients(),
+            $path === '/fidelite/types-clients'        => ep_fidelite_types_clients(),
             $path === '/fidelite/ticket'               => ep_fidelite_ticket(),
             $path === '/fidelite/client'               => ep_fidelite_client(),
             $path === '/assistant/magasin/questions'    => ep_assistant_questions(),

@@ -388,6 +388,26 @@ erreurs sans code machine ; l'autorisation est le jeton de service, pas un JWT.
 Écarts propres aux routes du 04/12/2026 : `GET /integration/catalogue` n'est pas paginé (le catalogue d'une boutique, filtré
 par `q`), et l'essai rend ses visuels en `data:` au lieu d'une URL R2 présignée (rien n'est stocké tant que rien n'est créé).
 
+**Module Social : la vérification des posts par le community manager de la marque** (Trooper, poste MET-26 ; 10/12/2026,
+`api/social/src/verifcm.php`, OpenAPI `docs/openapi/social-verifications.yaml`). Chaque vérification est une MISSION
+(table `mar_sa_verification`) : à chaque post émis (Trooper ou siège, jamais un franchisé), et une passe chaque semaine
+(lundi 08:00 d'office, posts programmés des 14 jours) faite par la tâche `verif` du cron. Session du Marketing ; Trooper lit
+en GET avec son jeton (`X-Trooper-Jeton`), comme les autres lectures du module. Sous `{social}/api/v1/social` :
+
+| Route | Rôle |
+|---|---|
+| `GET /verifications?depuis=` | les missions récentes (100 au plus, depuis une date, 14 jours d'office), sans la correction |
+| `GET /verifications/reglages` | réglages, libellés des 8 contrôles, prochaine et dernière passe, IA et boîte d'envoi configurées |
+| `PUT /verifications/reglages` | `emission`, `hebdo`, `jour` (0-6), `heure`, `portee` (trooper, siege ; franchise toujours faux), `mode` (conseiller, bloquer), `controles`, `rapport`, `adresses` ; 422 si illisible |
+| `GET /verifications/semaine?du=` | le rapport d'une semaine (lundi → dimanche) : message, tuiles, une ligne par post relu |
+| `GET /verifications/posts/{id}` | la vérification d'un post (la dernière faite), ses missions, `aJour`, `enCours`, prochaine passe |
+| `POST /verifications/posts/{id}` | revérifier maintenant (404 si le post est inconnu, 422 s'il n'est pas relisible) |
+| `POST /verifications/posts/{id}/suite` | `suite` : `appliquer` (la correction remplace le texte, le post repart en vérification ; 409 si rien à appliquer ou si le texte a changé) ou `garder` |
+
+Écarts au standard, comme le reste du module Social : chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`,
+erreurs `{error}` sans code machine, `GET /verifications` borné à 100 lignes au lieu d'une pagination, ressource
+`posts/{id}/suite` qui nomme un geste. L'image qu'examine l'IA est lue par le serveur et n'est ni stockée ni renvoyée.
+
 **Module Social : le community manager de Troop dans « Créer un post »** (espace franchisé, 04/12/2026). Routes de la
 boutique (session de l'espace franchisé, la boutique est celle de la session), sous `{social}/api/v1/social` ; le module
 appelle Troop de serveur à serveur (`/trooper/api/boutique.php` de consultant_BO, réglage `troop_boutiques_api`, jeton
@@ -1419,3 +1439,43 @@ jeton de service n'a pas de tenant : le cockpit a vérifié la session du magasi
 rendus en `data:` (un aperçu n'est pas gardé), pas en URL R2 ; pas de pagination (9 propositions au plus, 22 jours).
 Recette : section « Le community manager du dashboard magasin (cockpit) » de `api/social/bin/tests.php` (19 contrôles :
 401, 404, 405, 403, 402, 422, isolation, idempotence, refus par post, journal ; Troop simulé).
+
+## Types de clients de la fidélité — cible d'une campagne (10/12/2026)
+
+Sam : « régulariser les types de client avec la fidélité ». L'étape « Cible » ne propose plus les segments du CRM
+(`mar_crm_segment`, jamais calculés, éteints par la migration 061) mais les types de clients du programme de fidélité,
+tenus au Cockpit (Fidélité › Profils clients + « À risque » et « Endormis »).
+
+| Route | Ce qu'elle fait |
+|---|---|
+| `GET /api/v1/marketing/client-types[?fresh=1]` | les types : `{types:[{key, label, color_hex, family: profil\|recence, condition, clients}], source: cockpit\|copie\|aucune, read_at, error, clients, window_days, memory_days}` — lus au Cockpit (`GET {pil_api_url}/fidelite/types-clients`, en-tête `X-Service-Token` = `erp_jeton_service`, `Support/CockpitClient.php`), copie gardée 30 minutes dans `mar_variable` (`CLIENT_TYPES_COPY`) ; Cockpit muet = la copie, datée, avec `error` |
+| `POST /campaigns`, `PUT /campaigns/{id}/draft` | champ `client_types` (liste de clés) à la place de `segment_ids` ; écrit dans `mar_campaign_client_type` avec le nom et la couleur du moment |
+| `GET /campaigns/{id}/draft` | `client_types` : `[{key, label, color_hex}]` à la place de `segment_ids` |
+
+Écarts au standard : ceux du module (préfixe sans `{app}`, enveloppe `data`, `snake_case`) ; la liste n'est pas paginée
+(une dizaine de types au plus).
+## Posts publiés hors module sur les Pages des boutiques (10/12/2026)
+
+Demande de Sam (08/12/2026), maquettes `/maquettes/posts-hors-module`, six points validés le 10/12. Module
+`api/social/src/horsmodule.php`, écran « Contrôle des publications » (`social-hors`). Session du Marketing, sous
+`{social}/api/v1/social` :
+
+| Route | Rôle |
+|---|---|
+| `GET /hors-module` | réglage, chiffres, publications des 60 derniers jours (sans capture) |
+| `GET /hors-module/{id}` | une publication, avec sa capture (`data:`) |
+| `POST /hors-module/reglage` | `{actif?, depuis?, delaiH?, instagram?, exclues?}` — `actif` éteint d'office |
+| `POST /hors-module/relire` | relire les Pages maintenant (puis les retraits échus, si allumé) |
+| `POST /hors-module/{id}/garder` \| `reprendre` \| `retirer` \| `prevenir` | les gestes du réseau |
+| `GET /hors-module/{id}/email` | l'e-mail de Trooper tel que le Cockpit l'écrirait (aperçu, rien n'est envoyé) |
+
+Cron `bin/cron.php hors` (toutes les heures, 12) : guet, retraits échus si le réglage est allumé, avis au Cockpit restés
+sans réponse. Un retrait fait appelle le Cockpit, au jeton de service (`X-Service-Token`) :
+`POST {cockpit_api}/integration/social/publications-retirees` (`marketing/src/social_hors_module.php` du cockpit,
+déclarée dans `erpRouteIntegration`) — entrée au fil du franchisé (Mauvaise communication + Problème de communication,
+la capture en pièce) et e-mail de Trooper au franchisé, consultant en copie ; idempotente par la référence Meta.
+
+Écarts au standard : chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`, erreurs `{error}` sans code
+machine, capture en `data:` (gardée en base : les adresses des CDN de Meta expirent), collection non paginée (60 jours,
+500 au plus). Recette : section « Posts publiés hors module » de `api/social/bin/tests.php` (26 contrôles) et
+`marketing/bin/tests_social_hors_module.php` côté cockpit (26 contrôles).

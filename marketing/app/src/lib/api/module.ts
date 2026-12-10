@@ -349,6 +349,40 @@ export function getReferences(): Promise<References> {
   return request<References>(`${BASE}/references`)
 }
 
+/** Un type de client du programme de fidélité, tel que le Cockpit le règle (Fidélité › Profils clients). */
+export interface ClientType {
+  key: string
+  label: string
+  color_hex: string | null
+  /** `profil` : le rythme des passages ; `recence` : le dernier passage (À risque, Endormis). */
+  family: 'profil' | 'recence'
+  condition: string | null
+  /** Clients reconnus en caisse sur la mémoire du programme, tout le réseau. */
+  clients: number | null
+}
+
+export interface ChosenClientType {
+  key: string
+  label: string
+  color_hex: string | null
+}
+
+export interface ClientTypeList {
+  types: ClientType[]
+  /** `cockpit` : lu à l'instant ; `copie` : la dernière lecture gardée ; `aucune` : jamais lu. */
+  source: 'cockpit' | 'copie' | 'aucune'
+  read_at: string | null
+  error: string | null
+  clients: number | null
+  window_days: number | null
+  memory_days: number | null
+}
+
+/** Les types de clients qu'une campagne peut viser : ceux de la fidélité, lus au Cockpit (10/12/2026). */
+export function getClientTypes(fresh = false): Promise<ClientTypeList> {
+  return request<ClientTypeList>(`${BASE}/client-types${fresh ? '?fresh=1' : ''}`)
+}
+
 export interface Brand {
   id: number
   code: string
@@ -644,7 +678,8 @@ export interface CampaignDraft {
     details?: string | null
     is_enabled?: boolean
   }>
-  segment_ids?: number[]
+  /** Étape « Cible » : les clés des types de clients de la fidélité visés (getClientTypes). */
+  client_types?: string[]
   messages?: CampaignMessage[]
   lever_targets?: Array<{ lever_id: number; target_value: number; target_unit?: string | null }>
   retroplanning?: Array<{ label: string; days_before_launch: number; position_id?: number | null }>
@@ -696,8 +731,10 @@ export interface CampaignColors<T> {
 }
 
 export interface CampaignDraftState
-  extends Omit<CampaignDraft, 'lever_targets' | 'channels' | 'offer'> {
+  extends Omit<CampaignDraft, 'lever_targets' | 'channels' | 'offer' | 'client_types'> {
   id: number
+  /** Les types de clients visés, avec le nom et la couleur du moment où ils ont été choisis. */
+  client_types?: ChosenClientType[]
   shop_ids: number[]
   shop_targets: Array<{
     shop_id: number

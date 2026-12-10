@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marketing\Repository;
 
+use Marketing\Service\ClientTypeService;
 use Marketing\Support\AuthContext;
 use Marketing\Support\Database;
 use Marketing\Support\Scope;
@@ -1486,30 +1487,61 @@ final class CampaignRepository
             $data['image_fit'] ?? null,
             $formats
         );
-        $this->insertSegments($campaignId, self::intList($data['segment_ids'] ?? []));
+        $this->writeClientTypes($campaignId, is_array($data['client_types'] ?? null) ? $data['client_types'] : []);
         $this->insertMessages($campaignId, is_array($data['messages'] ?? null) ? $data['messages'] : []);
     }
 
     /**
-     * Les segments du CRM que la campagne vise (étape « Cible »). Un identifiant
-     * inconnu est ignoré plutôt que de faire échouer tout l'enregistrement.
+     * Les types de clients que la campagne vise (étape « Cible », particuliers) : les clés des types du Cockpit
+     * (ClientTypeService, 10/12/2026), avec leur nom et leur couleur au moment du choix. Une clé connue de la dernière
+     * lecture du Cockpit prend son nom d'aujourd'hui ; une clé que la campagne avait déjà garde le sien (Cockpit muet,
+     * profil retiré depuis) ; une clé inconnue des deux est ignorée plutôt que de faire échouer l'enregistrement.
+     * Aucun appel au Cockpit ici : seule sa dernière copie sert.
      *
-     * @param list<int> $segmentIds
+     * @param list<mixed> $keys
      */
-    private function insertSegments(int $campaignId, array $segmentIds): void
+    private function writeClientTypes(int $campaignId, array $keys): void
     {
-        if ($segmentIds === []) {
-            return;
+        $connection = Database::connection();
+        $before = $connection->prepare('SELECT type_key, label, color_hex FROM mar_campaign_client_type WHERE campaign_id = :id');
+        $before->execute(['id' => $campaignId]);
+        $had = [];
+        foreach ($before->fetchAll() as $row) {
+            $had[(string) $row['type_key']] = ['label' => (string) $row['label'], 'color_hex' => $row['color_hex']];
         }
-        $place = implode(',', array_fill(0, count($segmentIds), '?'));
-        $known = Database::connection()->prepare("SELECT id FROM mar_crm_segment WHERE is_active = 1 AND id IN ($place)");
-        $known->execute($segmentIds);
-        $insert = Database::connection()->prepare(
-            'INSERT IGNORE INTO mar_crm_campaign_target (campaign_id, segment_id) VALUES (:campaign_id, :segment_id)'
+        $known = (new ClientTypeService())->knownWithoutCall();
+
+        $connection->prepare('DELETE FROM mar_campaign_client_type WHERE campaign_id = :id')->execute(['id' => $campaignId]);
+        $insert = $connection->prepare(
+            'INSERT IGNORE INTO mar_campaign_client_type (campaign_id, type_key, label, color_hex) VALUES (:campaign_id, :type_key, :label, :color)'
         );
-        foreach ($known->fetchAll(\PDO::FETCH_COLUMN) as $segmentId) {
-            $insert->execute(['campaign_id' => $campaignId, 'segment_id' => (int) $segmentId]);
+        foreach ($keys as $key) {
+            $key = is_string($key) ? $key : '';
+            $snap = $known[$key] ?? $had[$key] ?? null;
+            if ($snap === null) {
+                continue;
+            }
+            $insert->execute(['campaign_id' => $campaignId, 'type_key' => $key, 'label' => $snap['label'], 'color' => $snap['color_hex']]);
         }
+    }
+
+    /**
+     * Les types de clients d'une campagne, dans l'ordre où le Cockpit les range quand il les connaît encore.
+     *
+     * @return list<array{key:string, label:string, color_hex:?string}>
+     */
+    private function clientTypes(int $campaignId): array
+    {
+        $statement = Database::connection()->prepare('SELECT type_key, label, color_hex FROM mar_campaign_client_type WHERE campaign_id = :id ORDER BY created_at, type_key');
+        $statement->execute(['id' => $campaignId]);
+        $order = array_flip(array_keys((new ClientTypeService())->knownWithoutCall()));
+        $rows = array_map(
+            static fn (array $r): array => ['key' => (string) $r['type_key'], 'label' => (string) $r['label'], 'color_hex' => $r['color_hex'] !== null ? (string) $r['color_hex'] : null],
+            $statement->fetchAll()
+        );
+        usort($rows, static fn (array $a, array $b): int => ($order[$a['key']] ?? PHP_INT_MAX) <=> ($order[$b['key']] ?? PHP_INT_MAX));
+
+        return $rows;
     }
 
     /** Les langues du message (étape « Contenus »). */
@@ -2081,7 +2113,7 @@ final class CampaignRepository
             'retroplanning' => $this->retroplanning($id),
             'pos_questions' => array_map([$this, 'castRow'], $questions->fetchAll()),
             'offer'         => $this->offer($id),
-            'segment_ids'   => $ids('SELECT segment_id FROM mar_crm_campaign_target WHERE campaign_id = :id ORDER BY segment_id'),
+            'client_types'  => $this->clientTypes($id),
             'messages'      => $this->messages($id),
         ];
     }

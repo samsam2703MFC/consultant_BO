@@ -1,0 +1,45 @@
+/* Maquette « Vérification des posts par le community manager de marque » (09/12/2026). Look du siège marketing. */
+@import url('../trooper-cm/maquette.css');
+
+.rail .tete .b{font-size:14px}
+.onglets{display:flex;gap:18px;border-bottom:1px solid var(--line);font-size:13px}
+.onglets span{padding:8px 0;color:var(--muted-2)}.onglets span.on{color:var(--accent);border-bottom:2px solid var(--accent);margin-bottom:-1px}
+
+/* le verdict */
+.verdict{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bd{display:inline-flex;align-items:center;justify-content:center;height:22px;padding:0 9px;border-radius:6px;font-size:11.5px;white-space:nowrap}
+.bd.ok{background:#E7F0EA;color:var(--green)}
+.bd.ko{background:#F6EDEE;color:var(--accent)}
+.bd.or{background:#F6E7CE;color:#7A5207}
+.bd.gr{background:var(--chip);color:var(--muted-2)}
+.bd.w{width:104px}
+/* la liste des contrôles */
+.ctrl{display:grid}
+.ctrl .l{display:grid;grid-template-columns:22px minmax(0,1fr) 92px;gap:10px;align-items:start;padding:9px 0;border-top:1px solid #F0EBE4;font-size:13px;line-height:1.45}
+.ctrl .l:first-child{border-top:0}
+.ctrl .i{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#fff;background:var(--green)}
+.ctrl .i.ko{background:var(--accent)}.ctrl .i.or{background:#B0792A}
+.ctrl .d{font-size:12px;color:var(--muted-2);margin-top:2px}
+.ctrl .d b{font-weight:700;color:var(--ink)}
+/* avant / après */
+.diff{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.diff .c{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.55;background:#fff}
+.diff .c .k{margin-bottom:4px}
+del{background:#F6EDEE;color:var(--accent);text-decoration:line-through}
+ins{background:#E7F0EA;color:var(--green);text-decoration:none}
+.mission td:first-child{color:var(--muted);width:120px}
+.mission td{padding:7px 6px;font-size:12.5px}
+/* réglages */
+.reg{display:grid;gap:0}
+.reg .l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:11px 0;border-top:1px solid #F0EBE4}
+.reg .l:first-child{border-top:0}
+.reg .rq{font-size:14px}.reg .gris{display:block;margin-top:2px}
+.inter{width:46px;height:27px;border-radius:14px;background:#D9D3CA;position:relative;display:inline-block;flex:0 0 auto}
+.inter::after{content:'';position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff}
+.inter.on{background:var(--accent)}.inter.on::after{left:22px}
+.choix{display:grid;gap:8px}
+.tuiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tuile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tuile .v{font-size:26px;font-weight:700;margin-top:4px}
+.mini4{width:34px;height:42px;border-radius:5px;object-fit:cover;display:block;border:1px solid #EFE9E0}
+.tab-r td{font-size:12.5px}

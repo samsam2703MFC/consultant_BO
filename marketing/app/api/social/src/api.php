@@ -28,6 +28,7 @@ require_once __DIR__ . '/agentboutique.php';
 require_once __DIR__ . '/auditgoogle.php';
 require_once __DIR__ . '/metacampagnes.php';
 require_once __DIR__ . '/calendriers.php';
+require_once __DIR__ . '/horsmodule.php';
 require_once __DIR__ . '/suivi.php';
 require_once __DIR__ . '/vues.php';
 require_once __DIR__ . '/operations.php';
@@ -51,6 +52,7 @@ require_once __DIR__ . '/mediatheque.php';
 require_once __DIR__ . '/pubassistant.php';
 require_once __DIR__ . '/trooper.php';
 require_once __DIR__ . '/pubposts.php';
+require_once __DIR__ . '/verifcm.php';
 
 date_default_timezone_set('Europe/Brussels');
 
@@ -105,6 +107,8 @@ function socRoute(string $method, string $path): array
     }
 
     if (($r = sfAdminRoute($method, $path)) !== null) { return $r; }
+    // La vérification des posts par le community manager de la marque (10/12/2026, src/verifcm.php).
+    if (($r = socVerifRoute($method, $path)) !== null) { return $r; }
     if ($method === 'GET' && $path === '/state') { return [200, socStateGet()]; }
     if ($method === 'POST' && $path === '/state') { return [200, socStateSave(body())]; }
     if ($method === 'GET' && $path === '/shops') { return [200, ['shops' => socShops()]]; }
@@ -232,6 +236,8 @@ function socRoute(string $method, string $path): array
     if ($method === 'GET' && $path === '/pub/meilleurs') { return [200, socBoostMeilleurs(!empty($_GET['forcer']))]; }
     if ($method === 'GET' && $path === '/pub/demandes') { return [200, socBoostDemandes()]; }
     if ($method === 'POST' && $path === '/pub/demandes/refuser') { $b = body(); return [200, socBoostRefuser((int) ($b['id'] ?? 0), (string) ($b['reponse'] ?? ''))]; }
+    // Les posts publiés hors du module sur les Pages des boutiques (src/horsmodule.php) : guet, exceptions, retrait, fil et e-mail.
+    if (($r = socHmRoute($method, $path)) !== null) { return $r; }
     // Le repost automatique (src/repost.php) : réglage, suivi des publications de la marque reprises, gestes du réseau.
     if ($method === 'GET' && $path === '/repost') { return [200, socRepostVue((int) ($_GET['jours'] ?? 14))]; }
     if ($method === 'POST' && $path === '/repost/reglage') { socRepostConfigPut(body()); return [200, socRepostVue((int) (body()['jours'] ?? 14))]; }
