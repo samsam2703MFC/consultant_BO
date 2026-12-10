@@ -24,3 +24,54 @@ export function tplChecklist(C, x){
   return `<div class="sva-cl"><input class="mko-inp" id="sva-l2-clq" placeholder="Chercher une checklist TF Buddy…" value="${esc(C.q)}" ${x.I(C.setQ)}>
     ${C.etat ? `<div class="${C.ko ? 'ko' : 'mko-mu'} sva-l2-et sva-cl-et">${esc(C.etat)}</div>` : ''}${res}${volet}</div>`;
 }
+
+/* L'assistant d'un type (apres-assistant-1..3.png), à la place du type ouvert : l'en-tête, les 4 étapes, l'étape en cours, le refus de
+ * « Suivant », les boutons. Les morceaux de l'écran des types arrivent par x.sv (suivi-tpl.js) : reglages, stepper, ed, refus,
+ * recherche, module. Pas de badge : une ligne décochée s'écrit en gris, un refus en rouge. */
+export function tplAssistant(A, x){
+  const { esc } = x, sv = x.sv, C = A.corps;
+  let corps = '', pied = '';
+  if (A.etape === 0) { corps = sv.reglages(C, 'sva-as-nom'); }
+  else if (A.etape === 1) {
+    const boite = (on, basculer, titre, aide, plus) => `<div class="sva-as-src${on ? ' on' : ''}"><label><input type="checkbox"${on ? ' checked' : ''} ${x.A(basculer)}>${esc(titre)}</label>
+      <small class="sva-ty-aide">${esc(aide)}</small>${on && plus ? `<div class="sva-as-plus">${plus}</div>` : ''}</div>`;
+    const Ty = C.type, Cl = C.checklists;
+    const choix = `<select class="mko-inp" id="sva-as-type" ${x.C(Ty.setType)}>${Ty.options.map(o => `<option value="${esc(o.v)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>`;
+    const cls = `<input class="mko-inp" id="sva-as-clq" placeholder="Chercher une checklist TF Buddy…" value="${esc(Cl.q)}" ${x.I(Cl.setQ)}>
+      ${Cl.etat ? `<div class="${Cl.ko ? 'ko' : 'mko-mu'} sva-l2-et">${esc(Cl.etat)}</div>` : ''}
+      ${Cl.lignes.length ? `<table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-as-cls"><tbody>${Cl.lignes.map(c => `<tr>
+        <td class="sva-cl-case"><input type="checkbox" aria-label="Partir de « ${esc(c.nom)} »"${c.coche ? ' checked' : ''} ${x.A(c.basculer)}></td>
+        <td>${esc(c.nom)}</td><td>${esc(c.taches)}</td><td class="mu">${esc(c.quand)}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${Cl.etats.map(e => `<div class="${e.ko ? 'ko' : 'mko-mu'} sva-l2-et">${esc(e.txt)}</div>`).join('')}`;
+    corps = boite(C.rien.on, C.rien.basculer, 'De rien', 'Les contrôles s’ajoutent un par un à l’étape suivante.')
+      + boite(Ty.on, Ty.basculer, 'D’un type de visite', 'Ses contrôles sont repris : les mêmes tâches TF Buddy, rien n’est recréé.', choix)
+      + boite(Cl.on, Cl.basculer, 'De checklists TF Buddy', 'Les tâches que le magasin fait déjà : la visite les contrôle telles quelles.', cls);
+    pied = C.pied;
+  }
+  else if (A.etape === 2) {
+    const rangs = [];
+    C.groupes.forEach(g => {
+      rangs.push(`<tr class="mod" ${x.DP(g.deposer)}><td colspan="8">${esc(g.nom)}${g.nouveau ? ' <small>nouveau module</small>' : ''} · ${g.n}</td></tr>`);
+      if (g.vide) { rangs.push(`<tr ${x.DP(g.deposer)}><td colspan="8" class="mu">Glissez un contrôle ici.</td></tr>`); }
+      C.lignes.filter(l => l.module === g.module).forEach(l => {
+        rangs.push(`<tr class="clic${l.ouvert ? ' on' : ''}${l.garde ? '' : ' off'}" ${x.A(l.ouvrir)} ${x.DP(l.deposer)}>
+          <td class="sva-cl-case"><input type="checkbox" aria-label="Garder « ${esc(l.libelle)} »"${l.garde ? ' checked' : ''} ${x.A(l.basculer)}></td>
+          <td class="sva-l2-poi"><span class="sva-l2-h" draggable="true" ${x.DS(l.glisser)} ${x.A(() => {})} title="Glisser pour changer l’ordre ou le module">⋮⋮</span><button ${x.A(l.monter)} class="sva-l2-mv" title="Monter" aria-label="Monter « ${esc(l.libelle)} »">↑</button><button ${x.A(l.descendre)} class="sva-l2-mv" title="Descendre" aria-label="Descendre « ${esc(l.libelle)} »">↓</button></td>
+          <td class="${l.introuvable ? 'ko' : ''}">${esc(l.libelle)}</td><td>${esc(l.de)}</td><td class="${l.introuvable ? 'ko' : ''}">${l.introuvable ? 'introuvable chez TF Buddy' : esc(l.tache)}</td>
+          <td>${esc(l.photo)}</td><td>${esc(l.reponse)}</td><td>${esc(l.score)}</td></tr>`);
+        if (l.ed) { rangs.push(`<tr class="sva-l2-edr"><td colspan="2"></td><td colspan="6">${sv.ed(l.ed)}</td></tr>`); }
+      });
+    });
+    corps = `<table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-as-tab"><thead><tr><th></th><th></th><th>Contrôle</th><th>Vient de</th><th>Tâche TF Buddy</th><th>Photo</th><th>Réponse</th><th>Score</th></tr></thead><tbody>${rangs.join('')}</tbody></table>
+      <div class="sva-l2-aj"><b>Ajouter un contrôle</b>${sv.recherche(C.recherche, 'Chercher une tâche TF Buddy, ou taper le nom d’un contrôle à créer…')}</div>`;
+    pied = C.pied;
+  }
+  const S = A.suivant;
+  const btns = (S ? `<button ${x.A(S.fn)} class="cx-btn prim">Suivant</button>` : '')
+    + (A.precedent ? `<button ${x.A(A.precedent)} class="mko-pied-btn">Précédent</button>` : '')
+    + (A.etape === 2 ? sv.module(A.module, A.ajouterModule) : A.etape < 2 ? `<button ${x.A(A.annuler)} class="mko-pied-btn">Annuler</button>` : '');
+  return `<div class="sva-ty-d sva-as"><h3 class="sva-as-h"><span>${esc(A.titre)}</span><small>assistant · rien n’est écrit dans TF Buddy avant la dernière étape</small></h3>
+    ${sv.stepper(A.etapes)}${corps}${pied ? `<p class="sva-ty-pied sva-as-pied">${esc(pied)}</p>` : ''}
+    ${A.erreur ? `<div class="sva-as-err">${sv.refus(A.erreur)}</div>` : ''}
+    <div class="sva-ty-btns">${btns}</div></div>`;
+}

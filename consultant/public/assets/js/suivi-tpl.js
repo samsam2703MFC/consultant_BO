@@ -2,7 +2,7 @@
  * tablette, Client mystère, Page du franchisé, Qui fait quoi. Mêmes conventions que templates.js :
  * x = { A, C, I, esc } ; les valeurs viennent de suivi-vals.js (`c.sv`). */
 
-import { tplChecklist } from './suivi-assistant-tpl.js';
+import { tplChecklist, tplAssistant } from './suivi-assistant-tpl.js';
 
 const kpi = (esc, k) => `<div class="gc-kpi"><div class="k">${esc(k[0])}</div><div class="v ${k[3] || ''}">${esc(k[1])}</div><div class="s">${esc(k[2] || '')}</div></div>`;
 const sel = (x, esc, fn, opts, style) => `<select ${x.C(fn)} class="mko-sel" style="${style || ''}">${opts.map(o => `<option value="${esc(o.v)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>`;
@@ -27,8 +27,10 @@ const PHASES = { avant: 'Avant la visite · au bureau', pendant: 'Pendant la vis
 const NB_ETAPES = 6;
 
 /* La barre des étapes : les trois temps au-dessus, chaque étape en colonne — son rond (numéro, coche, tablette), son
- * nom, ce qui a été choisi, et « Modifier » / « Ouvrir » quand elle se rouvre. */
-function stepperHtml(etapes, x){
+ * nom, ce qui a été choisi, et « Modifier » / « Ouvrir » quand elle se rouvre. o : {sansPhases, cls, label} (l'assistant des types :
+ * ses 4 étapes, sans les temps). */
+function stepperHtml(etapes, x, o){
+  o = o || {};
   const { esc } = x;
   const phases = []; etapes.forEach(e => { const l = phases[phases.length - 1]; if (l && l.k === e.phase) { l.n++; } else { phases.push({ k: e.phase, n: 1 }); } });
   const tete = phases.map(ph => `<span class="sva-sph${ph.k === 'pendant' ? ' tab' : ''}" style="grid-column:span ${ph.n}">${esc(PHASES[ph.k])}</span>`).join('');
@@ -39,7 +41,7 @@ function stepperHtml(etapes, x){
     return `<li class="sva-se ${e.etat}${e.n ? '' : ' tab'}${e.modifier ? ' clic' : ''}"${e.modifier ? ' ' + x.A(e.modifier) : ''}${e.etat === 'cur' ? ' aria-current="step"' : ''} title="${esc(plein)}">
       <span class="sva-pn">${pn}</span><b>${esc(e.nom)}</b>${resume ? `<small>${esc(resume)}</small>` : ''}${e.modifier ? `<span class="sva-lien">${e.etat === 'fait' ? 'Modifier' : 'Ouvrir'}</span>` : ''}</li>`;
   }).join('');
-  return `<nav class="sva-stepper" aria-label="Les étapes de la visite"><div class="sva-sphases">${tete}</div><ol class="sva-setapes">${lis}</ol></nav>`;
+  return `<nav class="sva-stepper${o.cls ? ' ' + o.cls : ''}" aria-label="${esc(o.label || 'Les étapes de la visite')}">${o.sansPhases ? '' : `<div class="sva-sphases">${tete}</div>`}<ol class="sva-setapes">${lis}</ol></nav>`;
 }
 
 export function tplSvTableau(c, x){
@@ -93,20 +95,19 @@ function tplTypes(T, x){
   if (T.chargement) { return `<div class="mko-mu" style="padding:18px 2px">${esc(T.chargement)}</div>`; }
   if (T.indispo) { return panne(esc, T.indispo); }
   const E = T.edite;
-  const seg = (opts) => `<span class="sv-duo">${opts.map(o => `<button ${x.A(o.fn)} class="${o.on ? 'on' : ''}"${o.off ? ` disabled title="${esc(o.off)}"` : ''}>${esc(o.nom)}</button>`).join('')}</span>`;
-  const liste = `<div class="sva-ty-g"><h3>Les types <small>${T.liste.length} · siège seulement</small></h3>
+  const liste = `<div class="sva-ty-g"><h3>Les types <small>${T.liste.filter(t => !t.brouillon).length} · siège seulement</small></h3>
     <table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-ty-liste"><thead><tr><th>Type</th><th>Mode</th><th>Durée</th><th>Contrôles</th></tr></thead><tbody>
-    ${T.liste.map(t => `<tr class="clic${t.on ? ' on' : ''}${t.actif ? '' : ' off'}" ${x.A(t.choisir)}><td>${esc(t.nom)}${t.actif ? '' : ' <small>inactif</small>'}</td><td>${esc(t.mode)}</td><td>${esc(t.duree)}</td><td class="${t.dynamique ? 'mu' : ''}">${esc(t.controles)}</td></tr>`).join('')}</tbody></table>
+    ${T.liste.map(t => `<tr class="${t.choisir ? 'clic' : 'brouillon'}${t.on ? ' on' : ''}${t.actif ? '' : ' off'}" ${x.A(t.choisir)}><td>${esc(t.nom)}${t.actif ? '' : ' <small>inactif</small>'}</td><td>${esc(t.mode)}</td><td>${esc(t.duree)}</td><td class="${t.dynamique ? 'mu' : ''}">${esc(t.controles)}</td></tr>`).join('')}</tbody></table>
     <div class="sva-ty-btns"><button ${x.A(T.nouveau)} class="mko-pied-btn">+ Nouveau type</button>${E ? `<button ${x.A(T.dupliquer)} class="mko-pied-btn">Dupliquer « ${esc(E.nom)} »</button>` : ''}</div></div>`;
+  // L'assistant, à la place du type ouvert : il reprend les morceaux de l'écran (réglages, barre des étapes, contrôle ouvert, ajout).
+  if (T.assistant) {
+    const xa = Object.assign({}, x, { sv: { reglages: (R, id) => reglagesHtml(R, R.profils, R.setProfil, x, id), ed: e => edHtml(e, x), refus: r => refusHtml(r, x),
+      stepper: e => stepperHtml(e, x, { sansPhases: true, cls: 'sva-as-st', label: 'Les étapes de l’assistant' }), recherche: (r, ph) => rechercheHtml(r, x, ph),
+      module: (m, fn) => moduleBtnHtml(m, fn, x) } });
+    return `<div class="sva-ty">${liste}${tplAssistant(T.assistant, xa)}</div>`;
+  }
   if (!E) { return `<div class="sva-ty">${liste}<div class="sva-ty-d"><div class="mko-mu">Aucun type.</div></div></div>`; }
-  const mode = seg([{ nom: 'Sur place', on: E.mode === 'sur_place', fn: E.setMode('sur_place') }, { nom: 'Visio', on: E.mode === 'visio', fn: E.setMode('visio') }, { nom: 'Au choix', on: E.mode === 'au_choix', fn: E.setMode('au_choix') }]);
-  const reglages = `<div class="sva-ty-reg">
-    <div class="f"><label>Nom</label><input class="mko-inp" value="${esc(E.nom)}" ${x.I(E.setNom)}></div>
-    <div class="f"><label>Mode</label>${mode}</div>
-    <div class="f"><label>Durée (min)</label><input type="number" min="15" max="480" step="5" class="mko-inp" value="${esc(E.duree)}" ${x.C(E.setDuree)}><small class="sva-ty-aide">${esc(E.dureeAide)}</small></div>
-    <div class="f"><label>Le franchisé</label>${seg([{ nom: 'Annoncée', on: E.annoncee, fn: E.annoncer }, { nom: 'Inopinée', on: !E.annoncee, fn: E.inopiner, off: E.inopineeOff }])}</div>
-    <div class="f"><label>Rapport automatique</label>${seg([{ nom: 'Oui', on: E.rapportAuto, fn: E.auto }, { nom: 'Non', on: !E.rapportAuto, fn: E.manuel }])}</div>
-    <div class="f"><label>Profil</label>${sel(x, esc, T.setProfil, T.profils, 'height:34px')}</div></div>`;
+  const reglages = reglagesHtml(E, T.profils, T.setProfil, x);
   const Fo = T.formulaire;
   let groupes = '';
   if (T.dynamique) { groupes = `<div class="mko-mu" style="padding:12px 2px">${esc(T.dynamique)}</div>`; }
@@ -118,16 +119,42 @@ function tplTypes(T, x){
       lignes.push(`<tr><td>${esc(c.libelle)}</td><td class="${c.photo === 'aucune' ? 'mu' : ''}">${esc(c.photo)}</td><td class="${c.sansReponse ? 'mu' : ''}">${esc(c.reponse)}</td></tr>`); });
     groupes = `<table class="mko-tab sv-tab sva-ptab sva-ty-tab"><thead><tr><th>Contrôle</th><th>Photo</th><th>Réponse</th></tr></thead><tbody>${lignes.join('')}</tbody></table>`;
   }
-  const M = Fo ? Fo.module : null;
-  const moduleBtn = !Fo ? '' : M.ouvert
-    ? `<span class="sva-l2-mod"><input class="mko-inp" id="sva-l2-mod" placeholder="Nom du module" value="${esc(M.nom)}" ${x.I(M.setNom)}><button ${x.A(M.ajouter)} class="mko-pied-btn">Ajouter le module</button><button ${x.A(M.annuler)} class="mko-pied-btn">Annuler</button></span>`
-    : `<button ${x.A(Fo.ajouterModule)} class="mko-pied-btn">+ Module</button>`;
+  const moduleBtn = Fo ? moduleBtnHtml(Fo.module, Fo.ajouterModule, x) : '';
   const pied = Fo ? Fo.pied : T.lecture;
-  const detail = `<div class="sva-ty-d"><h3 class="${E.actif ? '' : 'mu'}">${esc(E.nom)}${E.actif ? '' : ' <small>inactif</small>'}</h3>${reglages}${groupes}
+  const detail = `<div class="sva-ty-d"><h3 class="sva-as-h${E.actif ? '' : ' mu'}"><span>${esc(E.nom)}${E.actif ? '' : ' <small>inactif</small>'}</span>${E.assistant ? `<button ${x.A(E.assistant)} class="mko-pied-btn">Assistant du type</button>` : ''}</h3>${reglages}${groupes}
     ${T.erreur ? `<div class="ko sva-ty-err">${esc(T.erreur)}</div>` : ''}${Fo && Fo.erreur ? refusHtml(Fo.erreur, x) : ''}
     <div class="sva-ty-btns"><button ${x.A(T.enregistrer)} class="cx-btn prim" ${T.busy ? 'disabled' : ''}>${T.busy ? 'Enregistrement…' : 'Enregistrer le type'}</button><button ${x.A(T.desactiver)} class="mko-pied-btn">${E.actif ? 'Désactiver' : 'Réactiver'}</button>${moduleBtn}</div>
     ${pied ? `<p class="sva-ty-pied">${esc(pied)}</p>` : ''}</div>`;
   return `<div class="sva-ty">${liste}${detail}</div>`;
+}
+
+// Les réglages d'un type (le type ouvert, l'étape 1 de l'assistant) : nom, mode, durée, annoncée ou inopinée, rapport automatique, profil.
+function reglagesHtml(E, profils, setProfil, x, nomId){
+  const { esc } = x;
+  const seg = (opts) => `<span class="sv-duo">${opts.map(o => `<button ${x.A(o.fn)} class="${o.on ? 'on' : ''}"${o.off ? ` disabled title="${esc(o.off)}"` : ''}>${esc(o.nom)}</button>`).join('')}</span>`;
+  const mode = seg([{ nom: 'Sur place', on: E.mode === 'sur_place', fn: E.setMode('sur_place') }, { nom: 'Visio', on: E.mode === 'visio', fn: E.setMode('visio') }, { nom: 'Au choix', on: E.mode === 'au_choix', fn: E.setMode('au_choix') }]);
+  return `<div class="sva-ty-reg">
+    <div class="f"><label>Nom</label><input class="mko-inp"${nomId ? ` id="${esc(nomId)}"` : ''} value="${esc(E.nom)}" ${x.I(E.setNom)}></div>
+    <div class="f"><label>Mode</label>${mode}</div>
+    <div class="f"><label>Durée (min)</label><input type="number" min="15" max="480" step="5" class="mko-inp" value="${esc(E.duree)}" ${x.C(E.setDuree)}><small class="sva-ty-aide">${esc(E.dureeAide)}</small></div>
+    <div class="f"><label>Le franchisé</label>${seg([{ nom: 'Annoncée', on: E.annoncee, fn: E.annoncer }, { nom: 'Inopinée', on: !E.annoncee, fn: E.inopiner, off: E.inopineeOff }])}</div>
+    <div class="f"><label>Rapport automatique</label>${seg([{ nom: 'Oui', on: E.rapportAuto, fn: E.auto }, { nom: 'Non', on: !E.rapportAuto, fn: E.manuel }])}</div>
+    <div class="f"><label>Profil</label>${sel(x, esc, setProfil, profils, 'height:34px')}</div></div>`;
+}
+
+// « + Module » : le bouton, ou le nom du module à ajouter.
+const moduleBtnHtml = (M, ajouterModule, x) => M.ouvert
+  ? `<span class="sva-l2-mod"><input class="mko-inp" id="sva-l2-mod" placeholder="Nom du module" value="${x.esc(M.nom)}" ${x.I(M.setNom)}><button ${x.A(M.ajouter)} class="mko-pied-btn">Ajouter le module</button><button ${x.A(M.annuler)} class="mko-pied-btn">Annuler</button></span>`
+  : `<button ${x.A(ajouterModule)} class="mko-pied-btn">+ Module</button>`;
+
+// « Ajouter un contrôle » : la recherche dans les tâches TF Buddy, ses résultats, et la création d'une tâche de visite.
+function rechercheHtml(R, x, ph){
+  const { esc } = x;
+  return `<input class="mko-inp" id="sva-l2-q" placeholder="${esc(ph || 'Chercher une tâche TF Buddy')}" value="${esc(R.q)}" ${x.I(R.setQ)}>
+    ${R.etat ? `<div class="mko-mu sva-l2-et">${esc(R.etat)}</div>` : ''}
+    ${R.resultats.length ? `<table class="mko-tab sv-tab sva-ptab sva-ty-tab"><tbody>${R.resultats.map(t => `<tr><td>${esc(t.nom)}</td><td class="mu">${esc(t.ou)}</td>
+      <td class="mu sva-l2-dans">${t.ajouter ? `<button ${x.A(t.ajouter)} class="mko-pied-btn">Ajouter</button>` : esc(t.dans)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${R.creer ? `<div class="sva-ty-btns"><button ${x.A(R.creer.fn)} class="mko-pied-btn">+ Créer « ${esc(R.creer.nom)} » comme tâche de visite</button></div>` : ''}`;
 }
 
 // Un refus du serveur, en clair : le message, puis chaque opération refusée par TF Buddy.
@@ -153,11 +180,7 @@ function formulaireHtml(F, x){
   // « Ajouter : Une tâche | Une checklist TF Buddy » (assistant des types, maquette apres-type.png) ; « Une tâche » : l'ajout du lot 2.
   const tete = `<div class="sva-cl-tete"><b>Ajouter</b><span class="sv-duo"><button ${x.A(Aj.uneTache)} class="${Aj.checklist ? '' : 'on'}">Une tâche</button><button ${x.A(Aj.uneChecklist)} class="${Aj.checklist ? 'on' : ''}">Une checklist TF Buddy</button></span></div>`;
   const ajout = Aj.checklist ? `<div class="sva-l2-aj">${tete}${tplChecklist(Aj.checklist, x)}</div>`
-    : `<div class="sva-l2-aj">${tete}<input class="mko-inp" id="sva-l2-q" placeholder="Chercher une tâche TF Buddy" value="${esc(R.q)}" ${x.I(R.setQ)}>
-    ${R.etat ? `<div class="mko-mu sva-l2-et">${esc(R.etat)}</div>` : ''}
-    ${R.resultats.length ? `<table class="mko-tab sv-tab sva-ptab sva-ty-tab"><tbody>${R.resultats.map(t => `<tr><td>${esc(t.nom)}</td><td class="mu">${esc(t.ou)}</td>
-      <td class="mu sva-l2-dans">${t.ajouter ? `<button ${x.A(t.ajouter)} class="mko-pied-btn">Ajouter</button>` : esc(t.dans)}</td></tr>`).join('')}</tbody></table>` : ''}
-    ${R.creer ? `<div class="sva-ty-btns"><button ${x.A(R.creer.fn)} class="mko-pied-btn">+ Créer « ${esc(R.creer.nom)} » comme tâche de visite</button></div>` : ''}</div>`;
+    : `<div class="sva-l2-aj">${tete}${rechercheHtml(R, x)}</div>`;
   return `<table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-l2-tab"><thead><tr><th></th><th>Contrôle</th><th>Tâche TF Buddy</th><th>Photo</th><th>Réponse</th><th>Score</th></tr></thead><tbody>${rangs.join('')}</tbody></table>${ajout}`;
 }
 
@@ -169,7 +192,7 @@ function edHtml(E, x){
   const liste = (opts, fn, off) => `<select class="mko-inp" ${off ? 'disabled' : x.C(fn)}>${opts.map(o => `<option value="${esc(o.v)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>`;
   const photo = `<span class="sv-duo">${E.photos.map(o => `<button ${x.A(o.fn)} class="${o.on ? 'on' : ''}"${o.off ? ` disabled title="${esc(o.off)}"` : ''}>${esc(o.nom)}</button>`).join('')}</span>`;
   const champs = [
-    E.nom ? f('Nom', inp(E.nom.v, E.nom.set, E.nom.off), 'sva-l2-nom') : '',
+    E.nom ? f('Nom', inp(E.nom.v, E.nom.set, E.nom.off) + (E.nom.aide ? `<small class="sva-ty-aide">${esc(E.nom.aide)}</small>` : ''), 'sva-l2-nom') : '',
     f('Néerlandais', inp(E.nl, E.setNl, E.nlOff)),
     f('Photo', photo),
     f('Réponse', liste(E.reponses, E.setReponse)),

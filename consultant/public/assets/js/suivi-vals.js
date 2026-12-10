@@ -3,7 +3,7 @@
  * Client mystère (/suivi/msp), Page du franchisé (/suivi/lien, suivi/), Qui fait quoi (/suivi/regles).
  * Chaque fonction reçoit l'application (état, setState, api) et remplit `common.sv`. */
 import { readOne, write, API_BASE } from './api.js';
-import { checklistVals } from './suivi-assistant.js';
+import { checklistVals, assistantVals, assistantOuvrir } from './suivi-assistant.js';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const JC = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
@@ -211,6 +211,8 @@ function reglageEcart(avant, apres, magasin){
 }
 // Un refus du serveur : son message et, en clair, les opérations que TF Buddy a refusées.
 const refusDe = (r, defaut) => ({ txt: (r && r.error) || defaut, ops: (r && Array.isArray(r.operations) ? r.operations : []).filter(o => o && o.ok === false).map(o => (o.quoi ? o.quoi + ' : ' : '') + (o.erreur || 'HTTP ' + o.code)) });
+// Les contrôles lus (GET /visites/controles), par tâche.
+const ctrlParDe = ctrl => { const o = {}; (ctrl && Array.isArray(ctrl.controles) ? ctrl.controles : []).forEach(c => { o[c.tache] = c; }); return o; };
 // Les noms des modules : ceux que rend le serveur (moduleNom), sinon ceux des checklists du cadre.
 function modulesNoms(cadre, ctrl){
   const n = {};
@@ -253,14 +255,14 @@ function ctrlOuvrir(app, cle, brouillon){
 // Change le brouillon du contrôle ouvert (un objet, ou une fonction de ses valeurs).
 const majEdDe = app => patch => { const E = app.state.svCtrlEd; if (!E || !E.v) { return; } const p = typeof patch === 'function' ? patch(E.v) : patch; app.setState({ svCtrlEd: Object.assign({}, E, { v: Object.assign({}, E.v, p) }) }); };
 
-/* Les champs d'un contrôle ouvert. o : nom ('edit' | 'gris' | null), magasin, photoRequise, modules et setModule (création), aide,
- * err {txt, ops}, busy, actions [{nom, fn, prim}]. */
+/* Les champs d'un contrôle ouvert. o : nom ('edit' | 'gris' | null), nomAide (sous le nom), nlOff (néerlandais grisé), magasin,
+ * photoRequise, modules et setModule (création), aide, err {txt, ops}, busy, actions [{nom, fn, prim}]. */
 function editeurVals(v, set, o){
   const magasin = !!o.magasin;
   const choixMaj = (i, p) => set(cur => ({ choix: cur.choix.map((y, j) => j === i ? Object.assign({}, y, typeof p === 'function' ? p(y) : p) : y) }));
   return {
-    nom: o.nom ? { v: v.nom, off: o.nom === 'gris', set: e => set({ nom: e.target.value }) } : null,
-    nl: v.nomNl, nlOff: magasin, setNl: e => set({ nomNl: e.target.value }),
+    nom: o.nom ? { v: v.nom, off: o.nom === 'gris', aide: o.nomAide || '', set: e => set({ nom: e.target.value }) } : null,
+    nl: v.nomNl, nlOff: magasin || !!o.nlOff, setNl: e => set({ nomNl: e.target.value }),
     // Une tâche de visite : le cockpit décide de sa photo requise, tout se choisit. Une tâche du magasin : la photo requise est celle
     // de TF Buddy — qui la demande ne descend pas sous « obligatoire », qui ne la demande pas n'y monte pas.
     photos: PHOTOS.map(([c, nom]) => ({ nom, on: v.photo === c, fn: () => set({ photo: c }),
@@ -342,9 +344,17 @@ function typesVals(app, sv){
   const cur = F.types.find(t => t.code === F.choisi) || F.types[0] || null;
   const busy = !!S.svTypesBusy;
   const nouveauCode = () => { let c = 't' + Date.now().toString(36); while (F.types.some(t => t.code === c)) { c += 'x'; } return c.slice(0, 20); };
+  // L'assistant (10/12/2026, maquettes types-visite/assistant) : il prend la place du type ouvert. Sur un type nouveau, la liste montre
+  // un brouillon grisé ; rien n'est enregistré, « Annuler » ou choisir un autre type le fait disparaître.
+  const As = S.svAssistant || null;
+  const choisi = As ? As.code : cur ? cur.code : '';
   const liste = F.types.map(t => ({ code: t.code, nom: t.nom, mode: MODE_LIB[t.mode] || t.mode, duree: t.duree,
     controles: t.dynamique === 'plans' ? 'plans ouverts' : t.dynamique === 'ko' ? 'non-conformes' : String(nbDe(t)), dynamique: !!t.dynamique,
-    actif: t.actif, on: !!cur && t.code === cur.code, choisir: () => maj({ choisi: t.code }) }));
+    actif: t.actif, on: t.code === choisi, choisir: () => { app.setState({ svAssistant: null, svTyMod: null }); maj({ choisi: t.code }); } }));
+  if (As && !As.existant) {
+    liste.push({ code: As.code, nom: As.type.nom.trim() || 'Nouveau type', mode: MODE_LIB[As.type.mode] || As.type.mode, duree: As.type.duree, controles: 'brouillon',
+      dynamique: false, actif: true, on: true, brouillon: true, choisir: null });
+  }
   const src = cur ? sourceDe(cur) : null;
   const controles = [];
   (src && Array.isArray(src.checklist) ? src.checklist : []).forEach(m => (m.points || []).forEach(p => controles.push({ module: m.nom || m.id, libelle: p.libelle, photo: photoDuPoint(p), reponse: reponseLib(p), sansReponse: p.type === 'aucune' })));
@@ -352,7 +362,8 @@ function typesVals(app, sv){
   // Le formulaire TF Buddy du type choisi : éditable s'il est écrit (lot 2), en lecture sinon.
   const stoc = cur ? stocke(cur.code) : null;
   const editable = !!(cur && !cur.dynamique && stoc && !stoc.dynamique && Array.isArray(stoc.formulaire) && stoc.formulaire.length);
-  const formulaire = editable ? formulaireVals(app, cur, stoc, d) : null;
+  // Pendant l'assistant, le type ouvert n'est pas à l'écran : son formulaire n'est pas calculé (ni ses lectures).
+  const formulaire = editable && !As ? formulaireVals(app, cur, stoc, d) : null;
   const sale = code => { const f = (app.state.svFormF || {})[code], s0 = stocke(code); return !!f && !!s0 && formEmpreinte(f) !== formEmpreinte(formInitial(s0)); };
   const enregistrer = () => {
     if (app.state.svTypesBusy) { return; }
@@ -386,6 +397,8 @@ function typesVals(app, sv){
     liste, busy, erreur: S.svTypesErr || null, profils, setProfil: e => cur && majType(cur.code, { profil: e.target.value }),
     edite: cur ? { code: cur.code, nom: cur.nom, mode: cur.mode, duree: cur.duree, annoncee: cur.annoncee, rapportAuto: cur.rapportAuto, actif: cur.actif, dynamique: cur.dynamique,
       nouveau: !stocke(cur.code),
+      // « Assistant du type » : un type enregistré, à liste fixe (un type dynamique n'a pas d'assistant).
+      assistant: stoc && !cur.dynamique && !stoc.dynamique ? () => assistantOuvrir(app, d, cur.code) : null,
       setNom: e => majType(cur.code, { nom: e.target.value }),
       setMode: m => () => majType(cur.code, m === 'visio' ? { mode: m, annoncee: true } : { mode: m }),
       // Une durée vidée ou hors de 15 à 480 min ne part jamais : le champ reprend la dernière valeur valable.
@@ -397,12 +410,43 @@ function typesVals(app, sv){
     formulaire,
     // Un type à liste fixe pas encore écrit dans TF Buddy : ses points d'aujourd'hui, en lecture.
     lecture: cur && !cur.dynamique && !editable ? 'Pas encore dans TF Buddy : le passage des types l’y écrira.' : '',
-    nouveau: () => { const c = nouveauCode(); maj({ choisi: c, types: F.types.concat([{ code: c, nom: 'Nouveau type', duree: 90, profil: '', actif: true, dynamique: null, annoncee: true, mode: 'sur_place', rapportAuto: false }]) }); },
+    // « + Nouveau type » ouvre l'assistant, à l'étape 1.
+    nouveau: () => assistantOuvrir(app, d, null),
+    assistant: As ? assistantVals(app, d, { lire: lireRefus, moduleCode, norme, reponseLib, pl, num, scoreLib, reglageDe, editeurVals, formOrdonne, formDeplacer,
+      formDeposer, MODE_LIB, ctrlPar: ctrlParDe(lu(app, 'svCtrl', CTRL)), nomsModules: modulesNoms(d, lu(app, 'svCtrl', CTRL)), profils: d.profils || [],
+      recherche: (code, Fo, o) => tachesRecherche(app, code, Fo, Object.assign({ ctrlPar: ctrlParDe(lu(app, 'svCtrl', CTRL)) }, o)) }) : null,
     dupliquer: () => { if (!cur) { return; } const c = nouveauCode(); const s0 = sourceDe(cur);
       maj({ choisi: c, types: F.types.concat([Object.assign({}, cur, { code: c, nom: cur.nom + ' (copie)', copieDe: s0 ? s0.code : undefined })]) }); },
     dupliqueNom: cur ? cur.nom : '',
     desactiver: () => cur && majType(cur.code, { actif: !cur.actif }),
     enregistrer
+  };
+}
+
+/* « Ajouter un contrôle » (lot 2 ; l'assistant des types, étape 3) : les tâches TF Buddy dont le nom contient ce qui est tapé (le
+ * cache du serveur, sans réseau), ou un contrôle à créer. F : {modules, lignes} à l'écran ; o : {nomMod, ctrlPar, ajouter(t, module),
+ * creer(q, module)}. Le module proposé : celui du contrôle s'il est dans F, sinon celui qui porte le nom de sa sous-catégorie, sinon le dernier. */
+function tachesRecherche(app, code, F, o){
+  const S = app.state, ctrlPar = o.ctrlPar || {}, nomMod = o.nomMod;
+  const R = S.svTyRech && S.svTyRech.code === code ? S.svTyRech : { code, q: '' };
+  const q = R.q.trim();
+  const chemin = qq => '/visites/taches-tfb?q=' + encodeURIComponent(qq) + '&type=' + encodeURIComponent(code);
+  if (q.length >= 2 && !lu(app, 'svTfb', chemin(q)) && !app._svRechT) { charge(app, 'svTfb', chemin(q), false); }
+  const rd = q.length >= 2 ? lu(app, 'svTfb', chemin(q)) : null;
+  const taches = rd && Array.isArray(rd.taches) ? rd.taches : [];
+  const dans = {}; F.lignes.forEach(l => { if (l.tache) { dans[l.tache] = l.module; } });
+  const dernier = () => F.modules[F.modules.length - 1] || 'visuel';
+  const moduleDe = t => { const c = ctrlPar[t.tache]; if (c && F.modules.includes(c.module)) { return c.module; }
+    return F.modules.find(m => norme(nomMod(m)) === norme(t.sousCategorie)) || dernier(); };
+  return {
+    q: R.q,
+    setQ: e => { const v = e.target.value; app.setState({ svTyRech: { code, q: v } }); clearTimeout(app._svRechT); app._svRechT = null;
+      if (v.trim().length >= 2) { app._svRechT = setTimeout(() => { app._svRechT = null; charge(app, 'svTfb', chemin(v.trim()), false); }, 300); } },
+    etat: q.length < 2 ? '' : !rd ? 'Recherche dans les tâches TF Buddy…' : rd.error ? 'La recherche ne répond pas : ' + rd.error : !taches.length ? 'Aucune tâche TF Buddy ne contient « ' + q + ' ».' : '',
+    resultats: taches.map(t => ({ nom: t.nom, ou: t.magasin ? ['aussi au magasin', t.sousCategorie, t.frequence].filter(Boolean).join(' · ') : 'visite seulement',
+      dans: dans[t.tache] ? 'dans « ' + nomMod(dans[t.tache]) + ' »' : !t.actif ? 'en pause dans TF Buddy' : '',
+      ajouter: dans[t.tache] || !t.actif ? null : () => o.ajouter(t, moduleDe(t)) })),
+    creer: q ? { nom: q, fn: () => { app.setState({ svTyRech: { code, q: '' } }); o.creer(q, dernier()); } } : null
   };
 }
 
@@ -445,29 +489,11 @@ function formulaireVals(app, cur, stoc, d){
     return vue;
   });
   const groupes = F.modules.map(m => ({ module: m, nom: nomMod(m), n: lignes.filter(x => x.module === m).length, deposer: deposer(null, m) }));
-  // « Ajouter un contrôle » : les tâches TF Buddy dont le nom contient ce qui est tapé (le cache du serveur, sans réseau).
-  const R = S.svTyRech && S.svTyRech.code === code ? S.svTyRech : { code, q: '' };
-  const q = R.q.trim();
-  const chemin = qq => '/visites/taches-tfb?q=' + encodeURIComponent(qq) + '&type=' + encodeURIComponent(code);
-  if (q.length >= 2 && !lu(app, 'svTfb', chemin(q)) && !app._svRechT) { charge(app, 'svTfb', chemin(q), false); }
-  const rd = q.length >= 2 ? lu(app, 'svTfb', chemin(q)) : null;
-  const taches = rd && Array.isArray(rd.taches) ? rd.taches : [];
-  const dans = {}; F.lignes.forEach(l => { if (l.tache) { dans[l.tache] = l.module; } });
-  const dernier = () => F.modules[F.modules.length - 1] || 'visuel';
-  const moduleDe = t => { const c = ctrlPar[t.tache]; if (c && F.modules.includes(c.module)) { return c.module; }
-    return F.modules.find(m => norme(nomMod(m)) === norme(t.sousCategorie)) || dernier(); };
-  const recherche = {
-    q: R.q,
-    setQ: e => { const v = e.target.value; app.setState({ svTyRech: { code, q: v } }); clearTimeout(app._svRechT); app._svRechT = null;
-      if (v.trim().length >= 2) { app._svRechT = setTimeout(() => { app._svRechT = null; charge(app, 'svTfb', chemin(v.trim()), false); }, 300); } },
-    etat: q.length < 2 ? '' : !rd ? 'Recherche dans les tâches TF Buddy…' : rd.error ? 'La recherche ne répond pas : ' + rd.error : !taches.length ? 'Aucune tâche TF Buddy ne contient « ' + q + ' ».' : '',
-    resultats: taches.map(t => ({ nom: t.nom, ou: t.magasin ? ['aussi au magasin', t.sousCategorie, t.frequence].filter(Boolean).join(' · ') : 'visite seulement',
-      dans: dans[t.tache] ? 'dans « ' + nomMod(dans[t.tache]) + ' »' : !t.actif ? 'en pause dans TF Buddy' : '',
-      ajouter: dans[t.tache] || !t.actif ? null : () => majForm(f => Object.assign({}, f, { lignes: f.lignes.concat([{ k: 't' + t.tache, tache: t.tache, module: moduleDe(t), nom: t.nom, nouvelle: null }]) })) })),
-    creer: q ? { nom: q, fn: () => { const k = 'n' + Date.now().toString(36), m = dernier();
+  const recherche = tachesRecherche(app, code, F, { nomMod, ctrlPar,
+    ajouter: (t, m) => majForm(f => Object.assign({}, f, { lignes: f.lignes.concat([{ k: 't' + t.tache, tache: t.tache, module: m, nom: t.nom, nouvelle: null }]) })),
+    creer: (q, m) => { const k = 'n' + Date.now().toString(36);
       majForm(f => Object.assign({}, f, { lignes: f.lignes.concat([{ k, tache: null, module: m, nom: '', nouvelle: { nom: q, nomNl: '', photo: 'facultative', reponse: 'etat', choix: [], min: '', max: '', unite: '', score: true, poids: 1 } }]) }));
-      app.setState({ svTyRech: { code, q: '' } }); ctrlOuvrir(app, k, () => ({ cle: k, code })); } } : null
-  };
+      ctrlOuvrir(app, k, () => ({ cle: k, code })); } });
   // « + Module » : un nom, dont le code ([a-z0-9_]) devient la sous-catégorie TF Buddy du module à l'écriture.
   const M = S.svTyMod && S.svTyMod.code === code ? S.svTyMod : null;
   const module = { ouvert: !!M, nom: M ? M.nom : '',

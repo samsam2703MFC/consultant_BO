@@ -32,20 +32,23 @@ export function fusionnerSources(sources){
 
 /* --- lectures ----------------------------------------------------------------------------------------------------------------- */
 
-/* Une lecture rangée sous `cle` ({path, chargement, d}) : `d` est la réponse, ou {error} avec le message du serveur (un 424 de TF
- * Buddy se lit tel quel). Une seule lecture par chemin : un refus reste affiché, sans relance à chaque rendu. */
-function lecture(app, h, cle, path){
-  const b = app.state[cle];
-  if (b && b.path === path) { return; }
-  app.setState({ [cle]: { path, chargement: true, d: null } });
+/* Une lecture rangée sous `cle` ({path, chargement, d}), ou sous `cle`[`sous`] (une lecture par checklist, à l'assistant) : `d` est
+ * la réponse, ou {error} avec le message du serveur (un 424 de TF Buddy se lit tel quel). Une seule lecture par chemin : un refus
+ * reste affiché, sans relance à chaque rendu ; `relire` le relit (un geste de l'utilisateur : le même texte retapé). */
+function lecture(app, h, cle, path, relire, sous){
+  const lu0 = () => { const b = app.state[cle]; return sous == null ? b : b && b[sous]; };
+  const poser = v => app.setState({ [cle]: sous == null ? v : Object.assign({}, app.state[cle] || {}, { [sous]: v }) });
+  const b = lu0();
+  if (b && b.path === path && !(relire && b.d && b.d.error)) { return; }
+  poser({ path, chargement: true, d: null });
   h.lire(path).then(r => {
-    const cur = app.state[cle];
+    const cur = lu0();
     if (!cur || cur.path !== path) { return; }
     const d = !r ? { error: 'Le serveur ne répond pas.' } : r.ok === false ? { error: r.error || 'HTTP ' + r.status } : r;
-    app.setState({ [cle]: { path, chargement: false, d } });
+    poser({ path, chargement: false, d });
   });
 }
-const luDe = (app, cle, path) => { const b = app.state[cle]; return b && b.path === path ? b.d : null; };
+const luDe = (app, cle, path, sous) => { const b0 = app.state[cle], b = sous == null ? b0 : b0 && b0[sous]; return b && b.path === path ? b.d : null; };
 
 /* La recherche des checklists TF Buddy, à part pour servir aussi à l'assistant (plusieurs checklists cochées, Task 3).
  * `checklistsChercher` se branche sur la saisie (lecture 300 ms après la dernière touche, 2 caractères au moins) ;
@@ -55,7 +58,7 @@ const cheminListe = q => '/visites/checklists-tfb?q=' + encodeURIComponent(q);
 export function checklistsChercher(app, h, v){
   clearTimeout(app._svRechCl); app._svRechCl = null;
   const q = String(v || '').trim();
-  if (q.length >= 2) { app._svRechCl = setTimeout(() => { app._svRechCl = null; lecture(app, h, CL_CLE, cheminListe(q)); }, 300); }
+  if (q.length >= 2) { app._svRechCl = setTimeout(() => { app._svRechCl = null; lecture(app, h, CL_CLE, cheminListe(q), true); }, 300); }
 }
 export function checklistsTrouvees(app, h, v){
   const q = String(v || '').trim();
@@ -100,7 +103,9 @@ export function checklistVals(app, code, F, h){
   const defaut = M.code || dernier;
   const nouveau = !!M.code && !F.modules.includes(M.code);
   const dans = {}; F.lignes.forEach(l => { if (l.tache) { dans[l.tache] = l.module; } });
-  const lignes = d.taches.map(t => {
+  // Une checklist qui liste deux fois la même tâche : une seule ligne.
+  const vues = {};
+  const lignes = d.taches.filter(t => { if (vues[t.tache]) { return false; } vues[t.tache] = true; return true; }).map(t => {
     const off = t.introuvable ? 'introuvable' : !t.actif ? 'pause' : dans[t.tache] ? 'dans' : '';
     const module = T.modules[t.tache] || defaut;
     const opts = F.modules.map(m => ({ v: m, nom: h.nomMod(m), on: m === module }));
@@ -132,7 +137,220 @@ export function checklistVals(app, code, F, h){
   const magasin = lignes.some(l => !l.off && l.t.magasin);
   out.ouverte = { nom: d.nom, etat: '', ko: false, lignes, fermer,
     ajouter: { n: prises.length, fn: prises.length ? ajouter : null },
-    aide: (magasin ? 'Tâches du magasin : la visite les contrôle telles quelles, le cockpit ne les change pas dans TF Buddy. ' : '')
-      + 'Elles entrent dans la checklist « Visite · ' + h.typeNom + ' » à l’enregistrement du type.' };
+    aide: (magasin ? 'Tâches du magasin : la visite les contrôle telles quelles, le cockpit ne les change pas dans TF Buddy. Elles entrent'
+      : 'Les tâches cochées entrent') + ' dans la checklist « Visite · ' + h.typeNom + ' » à l’enregistrement du type.' };
+  return out;
+}
+
+/* --- L'assistant d'un type (apres-assistant-1..3.png) ------------------------------------------------------------------------------
+ * Il prend la place du type ouvert. État `svAssistant` = {etape: 0..3, code, existant, type: {code, nom, mode, duree, annoncee,
+ * rapportAuto, profil, actif}, sources: {rien, type: code|null (case « D'un type » décochée : null), checklists: [id…]|null (case
+ * décochée : null)}, lignes: [{k, tache, module, nom, nouvelle, de, garde, manuel?, vu?}], modules, noms: {code: nom}, crees: [code]
+ * (« + Module »), reglages: {tache: réglage touché à l'étape 3}, cl: {id: {nom, taches, quand}} (les checklists cochées), q, ouvert: k|null,
+ * err, busy}. Les tâches d'une checklist cochée se lisent sous `svAsClT`[id]. Rien n'est envoyé ici : l'écriture est l'étape 4.
+ * h (en plus des aides ci-dessus) = { num, scoreLib, reglageDe, editeurVals, formOrdonne, formDeplacer, formDeposer, MODE_LIB, ctrlPar,
+ *   nomsModules, profils, recherche(code, F, {nomMod, ajouter(t, module), creer(q, module)}) }. */
+const AS_ETAPES = ['Le type', 'Partir de', 'Les contrôles', 'Vérifier et écrire'];
+const typeDe = t => ({ code: t.code, nom: t.nom || '', mode: t.mode || 'sur_place', duree: t.duree || 90, annoncee: t.annoncee !== false,
+  rapportAuto: !!t.rapportAuto, profil: t.profil || '', actif: t.actif !== false });
+// « Vient de » d'une checklist : son numéro (« 1.2.03 »), sinon son nom.
+const numeroDe = nom => { const m = String(nom || '').match(/^([\d.]+)\s*·/); return m ? m[1] : String(nom || ''); };
+const lignesDuType = t => (t && Array.isArray(t.formulaire) ? t.formulaire : []).map(l => ({ k: 't' + l.tache, tache: l.tache, module: l.module, nom: l.nom || '' }));
+// Ce que la checklist dit d'une tâche, pour l'écran tant que la liste des contrôles ne la connaît pas (le score compte par défaut, comme au serveur).
+const vuDe = t => ({ nom: t.nom || '', nomNl: t.nomNl || '', photo: t.photo || (t.photoRequise ? 'obligatoire' : 'aucune'), reponse: t.reponse || 'etat',
+  magasin: !!t.magasin, photoRequise: !!t.photoRequise, introuvable: false, score: true, poids: 1 });
+const cheminTaches = (id, code) => '/visites/checklists-tfb/' + encodeURIComponent(id) + '/taches?type=' + encodeURIComponent(code);
+
+/* Les lignes déjà là et celles des sources : une ligne déjà là garde sa place, son module, sa coche (et une ligne ajoutée à la main
+ * reste) ; celles qui ne viennent plus d'aucune source partent ; les nouvelles suivent, dans l'ordre des sources. */
+export function assistantFusion(anciennes, fraiches){
+  const par = {}; (fraiches || []).forEach(l => { par[l.k] = l; });
+  const gardees = (anciennes || []).filter(l => l.manuel || par[l.k]).map(l => l.manuel ? l : Object.assign({}, l, { de: par[l.k].de, vu: par[l.k].vu || l.vu }));
+  const deja = {}; gardees.forEach(l => { deja[l.k] = true; });
+  return gardees.concat((fraiches || []).filter(l => !deja[l.k]));
+}
+
+/* `null` : un type nouveau (un code jamais pris), étape 1 ; un code : ce type, étape 2, ses contrôles dedans (son formulaire, rien
+ * s'il n'en a pas : les points du lot 1 ne sont pas des tâches). */
+export function assistantOuvrir(app, d, code){
+  const types = d && Array.isArray(d.types) ? d.types : [];
+  const t = code ? types.find(x => x.code === code) : null;
+  if (code && (!t || t.dynamique)) { return; }
+  let c = t ? t.code : null;
+  if (!c) {
+    const pris = types.map(x => x.code).concat(((app.state.svTypesF || {}).types || []).map(x => x.code));
+    c = 't' + Date.now().toString(36); while (pris.includes(c)) { c += 'x'; } c = c.slice(0, 20);
+  }
+  const lignes = t ? fusionnerSources([{ de: t.nom, lignes: lignesDuType(t) }]) : [];
+  const modules = []; lignes.forEach(l => { if (!modules.includes(l.module)) { modules.push(l.module); } });
+  app.setState({ svAssistant: { etape: t ? 1 : 0, code: c, existant: !!t, type: typeDe(t || { code: c, nom: '', duree: 90 }),
+    sources: { rien: !t, type: t ? t.code : null, checklists: null }, lignes, modules, noms: {}, crees: [], reglages: {}, cl: {}, q: '', ouvert: null,
+    err: null, busy: false }, svTyMod: null });
+}
+
+/* Les lignes que donnent les sources choisies : {lignes (fusionnerSources), refus (une checklist encore en lecture ou refusée),
+ * etats: {id: {txt, ko}}, noms: {module: nom} des modules des checklists}. */
+function sourcesLignes(app, h, A, d){
+  const S = A.sources, listes = [], etats = {}, noms = {};
+  let refus = '';
+  if (S.type) { const t = (d.types || []).find(x => x.code === S.type); if (t) { listes.push({ de: t.nom, lignes: lignesDuType(t) }); } }
+  (S.checklists || []).forEach(id => {
+    const c = A.cl[id] || { nom: 'Checklist n° ' + id }, chemin = cheminTaches(id, A.code);
+    lecture(app, h, 'svAsClT', chemin, false, id);
+    const r = luDe(app, 'svAsClT', chemin, id);
+    if (!r) { etats[id] = { txt: 'Lecture des tâches de « ' + c.nom + ' »…', ko: false }; refus = refus || etats[id].txt; return; }
+    if (r.error || !Array.isArray(r.taches)) { etats[id] = { txt: c.nom + ' : ' + (r.error || 'réponse illisible.'), ko: true }; refus = refus || etats[id].txt; return; }
+    const M = moduleDeChecklist(r.nom || c.nom, h.moduleCode), mod = M.code || 'checklist';
+    if (!noms[mod]) { noms[mod] = M.nom || c.nom; }
+    // Une tâche en pause ou introuvable chez TF Buddy n'est pas proposée.
+    listes.push({ de: numeroDe(r.nom || c.nom), lignes: r.taches.filter(t => t.actif && !t.introuvable)
+      .map(t => ({ k: 't' + t.tache, tache: t.tache, module: mod, nom: t.nom || '', vu: vuDe(t) })) });
+  });
+  return { lignes: fusionnerSources(listes), refus, etats, noms };
+}
+
+export function assistantVals(app, d, h){
+  const A0 = app.state.svAssistant;
+  if (!A0) { return null; }
+  const A = h.formOrdonne(A0), S = A.sources, T = A.type;
+  const majA = fn => { const cur = app.state.svAssistant; if (!cur) { return; } app.setState({ svAssistant: Object.assign({}, fn(cur), { err: null }) }); };
+  const majT = patch => majA(a => Object.assign({}, a, { type: Object.assign({}, a.type, patch) }));
+  const majS = patch => majA(a => Object.assign({}, a, { sources: Object.assign({}, a.sources, patch) }));
+  const majLignes = fn => majA(a => h.formOrdonne(fn(h.formOrdonne(a))));
+  const refuser = txt => { const cur = app.state.svAssistant; if (cur) { app.setState({ svAssistant: Object.assign({}, cur, { err: { txt, ops: [] } }) }); } };
+  const nomMod = m => A.noms[m] || h.nomsModules[m] || m;
+  const types = (d.types || []).filter(t => !t.dynamique);
+  const gardees = A.lignes.filter(l => l.garde !== false);
+  const modsGardes = A.modules.filter(m => gardees.some(l => l.module === m));
+  const resumeSources = [S.rien ? 'de rien' : '', S.type ? ((d.types || []).find(t => t.code === S.type) || { nom: S.type }).nom : '',
+    S.checklists && S.checklists.length ? h.pl(S.checklists.length, 'checklist') + ' TF Buddy' : ''].filter(Boolean).join(', ') || 'de rien';
+  const sous = [T.nom + ' · ' + (h.MODE_LIB[T.mode] || T.mode) + ' · ' + T.duree + ' min', resumeSources, h.pl(gardees.length, 'contrôle') + ' · ' + h.pl(modsGardes.length, 'module'), ''];
+  const etapes = AS_ETAPES.map((nom, i) => ({ n: i + 1, nom, phase: 'as', etat: i < A.etape ? 'fait' : i === A.etape ? 'cur' : '', sous: i < A.etape ? sous[i] : '' }));
+  const precedent = A.etape > 0 ? () => majA(a => Object.assign({}, a, { etape: a.etape - 1, ouvert: null })) : null;
+  const annuler = () => app.setState({ svAssistant: null, svTyMod: null });
+  const out = { code: A.code, existant: A.existant, titre: A.existant ? T.nom : 'Nouveau type', etapes, etape: A.etape, corps: null, suivant: null,
+    precedent, annuler, ajouterModule: () => app.setState({ svTyMod: { code: A.code, nom: '' } }), module: null, erreur: A.err };
+
+  if (A.etape === 0) {
+    // Les réglages du type, mêmes champs et mêmes règles que l'éditeur : une visio est annoncée, la durée va de 15 à 480 min.
+    const pris = (d.types || []).concat((app.state.svTypesF || {}).types || []).filter(t => t.code !== A.code).map(t => h.norme(t.nom));
+    const refus = !T.nom.trim() ? 'Le type a besoin d’un nom' : pris.includes(h.norme(T.nom)) ? 'Un type porte déjà ce nom' : '';
+    out.corps = { nom: T.nom, mode: T.mode, duree: T.duree, annoncee: T.annoncee, rapportAuto: T.rapportAuto,
+      setNom: e => majT({ nom: e.target.value }),
+      setMode: m => () => majT(m === 'visio' ? { mode: m, annoncee: true } : { mode: m }),
+      dureeAide: '15 à 480 min',
+      setDuree: e => { const n = e.target.value === '' ? NaN : Number(e.target.value); if (!Number.isInteger(n) || n < 15 || n > 480) { e.target.value = T.duree; return; } majT({ duree: n }); },
+      annoncer: () => majT({ annoncee: true }), inopiner: () => majT({ annoncee: false }), inopineeOff: T.mode === 'visio' ? 'Une visio est toujours annoncée' : '',
+      auto: () => majT({ rapportAuto: true }), manuel: () => majT({ rapportAuto: false }),
+      profils: [{ v: '', nom: 'Tous les profils', on: !T.profil }].concat((h.profils || []).map(p => ({ v: p.code, nom: p.nom, on: T.profil === p.code }))),
+      setProfil: e => majT({ profil: e.target.value }) };
+    out.suivant = { refus, fn: () => refus ? refuser(refus) : majA(a => Object.assign({}, a, { etape: 1, type: Object.assign({}, a.type, { nom: a.type.nom.trim() }) })) };
+    return out;
+  }
+
+  if (A.etape === 1) {
+    // Partir de rien, d'un type, de checklists TF Buddy (plusieurs) ; le pied compte ce qui sera proposé, sans doublon.
+    const F = sourcesLignes(app, h, A, d);
+    const n = assistantFusion(A.lignes, F.lignes).length;
+    const defautType = A.existant ? A.code : (types.find(t => Array.isArray(t.formulaire) && t.formulaire.length) || types[0] || {}).code || null;
+    const cls = S.checklists || [];
+    const R = S.checklists ? checklistsTrouvees(app, h, A.q) : { etat: '', ko: false, checklists: [] };
+    const basculerCl = c => () => {
+      const cur = app.state.svAssistant; if (!cur) { return; }
+      const ids = cur.sources.checklists || [], on = ids.includes(c.checklist);
+      // Recochée après un refus de TF Buddy, elle est relue.
+      const lu0 = app.state.svAsClT || {};
+      if (!on && lu0[c.checklist] && lu0[c.checklist].d && lu0[c.checklist].d.error) { const r2 = Object.assign({}, lu0); delete r2[c.checklist]; app.setState({ svAsClT: r2 }); }
+      majA(a => Object.assign({}, a, { cl: Object.assign({}, a.cl, { [c.checklist]: { nom: c.nom, taches: c.taches, quand: c.quand } }),
+        sources: Object.assign({}, a.sources, { rien: false, checklists: on ? ids.filter(x => x !== c.checklist) : ids.concat([c.checklist]) }) }));
+    };
+    const ligneCl = (c, coche) => ({ nom: c.nom, taches: h.pl(c.taches || 0, 'tâche'), quand: quandLib(c.quand), coche, basculer: basculerCl(c) });
+    out.corps = {
+      rien: { on: !!S.rien, basculer: () => majS(S.rien ? { rien: false } : { rien: true, type: null, checklists: null }) },
+      type: { on: S.type != null, basculer: () => majS(S.type != null ? { type: null } : { type: defautType, rien: false }),
+        options: types.map(t => ({ v: t.code, on: t.code === S.type,
+          nom: t.nom + ' · ' + (Array.isArray(t.formulaire) && t.formulaire.length ? h.pl(t.formulaire.length, 'contrôle') : 'pas encore dans TF Buddy') })),
+        setType: e => majS({ type: e.target.value }) },
+      checklists: { on: S.checklists != null, basculer: () => majS(S.checklists != null ? { checklists: null } : { checklists: [], rien: false }),
+        q: A.q, setQ: e => { const v = e.target.value; majA(a => Object.assign({}, a, { q: v })); checklistsChercher(app, h, v); },
+        etat: R.etat, ko: R.ko,
+        // Les checklists cochées d'abord (elles restent quand la recherche change), puis celles trouvées.
+        lignes: cls.map(id => ligneCl(Object.assign({ checklist: id }, A.cl[id] || { nom: 'Checklist n° ' + id }), true))
+          .concat(R.checklists.filter(c => !cls.includes(c.checklist)).map(c => ligneCl(c, false))),
+        etats: cls.filter(id => F.etats[id]).map(id => F.etats[id]) },
+      pied: h.pl(n, 'contrôle') + ' proposé' + (n > 1 ? 's' : '') + ' à l’étape suivante.' };
+    out.suivant = { refus: F.refus, fn: () => {
+      if (F.refus) { refuser(F.refus); return; }
+      majA(a => {
+        const lignes = assistantFusion(a.lignes, F.lignes);
+        const mods = a.modules.filter(m => a.crees.includes(m) || lignes.some(l => l.module === m));
+        lignes.forEach(l => { if (!mods.includes(l.module)) { mods.push(l.module); } });
+        const noms = Object.assign({}, a.noms);
+        Object.keys(F.noms).forEach(m => { if (!noms[m] && !h.nomsModules[m]) { noms[m] = F.noms[m]; } });
+        return Object.assign({}, a, { etape: 2, lignes, modules: mods, noms, ouvert: null });
+      }); } };
+    return out;
+  }
+
+  if (A.etape === 2) {
+    // Les contrôles : par module, à garder ou non, dans l'ordre ; une ligne s'ouvre pour ses réglages (rien n'est envoyé).
+    const fermer = () => majA(a => Object.assign({}, a, { ouvert: null }));
+    const retirer = k => () => majLignes(a => Object.assign({}, a, { ouvert: null, lignes: a.lignes.filter(x => x.k !== k) }));
+    const majNouvelle = k => patch => majLignes(a => Object.assign({}, a, { lignes: a.lignes.map(x => x.k === k && x.nouvelle
+      ? Object.assign({}, x, { nouvelle: Object.assign({}, x.nouvelle, typeof patch === 'function' ? patch(x.nouvelle) : patch) }) : x) }));
+    const deposer = (cible, module) => e => { if (e && e.preventDefault) { e.preventDefault(); } const g = app._svGlisse; app._svGlisse = null; if (g && g !== cible) { majLignes(a => h.formDeposer(a, g, cible, module)); } };
+    const lignes = A.lignes.map(l => {
+      const c = l.tache ? (h.ctrlPar[l.tache] || l.vu || null) : null;
+      const magasin = !l.nouvelle && !!(c && c.magasin), requise = magasin && !!(c && c.photoRequise);
+      // Une tâche du magasin qui demande la photo ne descend pas sous « obligatoire ».
+      const plancher = v => v && requise && v.photo !== 'obligatoire' ? Object.assign({}, v, { photo: 'obligatoire' }) : v;
+      const base = l.nouvelle ? null : plancher(A.reglages[l.tache] || (c ? h.reglageDe(c) : h.reglageDe({ nom: l.nom })));
+      const v = l.nouvelle || base;
+      const ouvert = A.ouvert === l.k;
+      const vue = { k: l.k, module: l.module, garde: l.garde !== false, ouvert, nouvelle: !!l.nouvelle,
+        libelle: (v && v.nom) || l.nom || 'Tâche n° ' + l.tache, de: l.de || '', tache: magasin ? 'aussi au magasin' : 'visite seulement',
+        introuvable: !!(c && c.introuvable), photo: v.photo, reponse: h.reponseLib({ type: v.reponse, unite: v.unite, min: h.num(v.min), max: h.num(v.max), choix: v.choix }),
+        sansReponse: v.reponse === 'aucune', score: h.scoreLib(v),
+        basculer: () => majA(a => Object.assign({}, a, { lignes: a.lignes.map(x => x.k === l.k ? Object.assign({}, x, { garde: x.garde === false }) : x) })),
+        ouvrir: () => majA(a => Object.assign({}, a, { ouvert: a.ouvert === l.k ? null : l.k })),
+        monter: () => majLignes(a => h.formDeplacer(a, l.k, -1)), descendre: () => majLignes(a => h.formDeplacer(a, l.k, 1)),
+        glisser: e => { app._svGlisse = l.k; if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', l.k); } catch (x) { /* certains navigateurs refusent */ } } },
+        deposer: deposer(l.k, l.module) };
+      if (ouvert && l.nouvelle) {
+        vue.ed = h.editeurVals(l.nouvelle, majNouvelle(l.k), { nom: 'edit', aide: 'Tâche de visite à créer : elle part dans TF Buddy à la dernière étape.',
+          actions: [{ nom: 'Fermer', fn: fermer }, { nom: 'Retirer', fn: retirer(l.k) }] });
+      } else if (ouvert) {
+        // Une tâche qui existe : seuls photo, réponse et score se changent ici, gardés jusqu'à l'étape 4.
+        const set = patch => majA(a => { const cur = a.reglages[l.tache] || base, p = typeof patch === 'function' ? patch(cur) : patch;
+          return Object.assign({}, a, { reglages: Object.assign({}, a.reglages, { [l.tache]: Object.assign({}, cur, p) }) }); });
+        vue.ed = h.editeurVals(base, set, { nom: 'gris', nlOff: true, nomAide: 'Se change dans Contrôles.', magasin, photoRequise: requise,
+          actions: [{ nom: 'Fermer', fn: fermer }].concat(l.manuel ? [{ nom: 'Retirer', fn: retirer(l.k) }] : []) });
+      }
+      return vue;
+    });
+    const groupes = A.modules.map(m => ({ module: m, nom: nomMod(m), nouveau: !h.nomsModules[m], n: lignes.filter(x => x.module === m && x.garde).length,
+      vide: !lignes.some(x => x.module === m), deposer: deposer(null, m) }));
+    const recherche = h.recherche(A.code, A, { nomMod,
+      ajouter: (t, m) => majLignes(a => Object.assign({}, a, { lignes: a.lignes.concat([{ k: 't' + t.tache, tache: t.tache, module: m, nom: t.nom || '', nouvelle: null,
+        de: 'ajouté', garde: true, manuel: true, vu: vuDe(t) }]) })),
+      creer: (q, m) => { const k = 'n' + Date.now().toString(36);
+        majLignes(a => Object.assign({}, a, { ouvert: k, lignes: a.lignes.concat([{ k, tache: null, module: m, nom: '', de: 'à créer', garde: true, manuel: true,
+          nouvelle: { nom: q, nomNl: '', photo: 'facultative', reponse: 'etat', choix: [], min: '', max: '', unite: '', score: true, poids: 1 } }]) })); } });
+    const Mo = app.state.svTyMod && app.state.svTyMod.code === A.code ? app.state.svTyMod : null;
+    out.module = { ouvert: !!Mo, nom: Mo ? Mo.nom : '',
+      setNom: e => app.setState({ svTyMod: { code: A.code, nom: e.target.value } }),
+      ajouter: () => { const nom = String((app.state.svTyMod || {}).nom || '').trim(), c = h.moduleCode(nom); if (!c) { return; }
+        majA(a => a.modules.includes(c) ? a : Object.assign({}, a, { modules: a.modules.concat([c]), noms: Object.assign({}, a.noms, { [c]: nom }), crees: a.crees.concat([c]) }));
+        app.setState({ svTyMod: null }); },
+      annuler: () => app.setState({ svTyMod: null }) };
+    out.corps = { groupes, lignes, recherche,
+      pied: h.pl(gardees.length, 'contrôle') + ' gardé' + (gardees.length > 1 ? 's' : '') + ' sur ' + A.lignes.length + ' · ' + h.pl(modsGardes.length, 'module')
+        + '. Une ligne s’ouvre d’un clic pour régler sa photo, sa réponse et son score.' };
+    const refus = !gardees.length ? 'Un formulaire a au moins un contrôle'
+      : gardees.some(l => l.nouvelle && !String(l.nouvelle.nom || '').trim()) ? 'Un contrôle à créer a besoin d’un nom' : '';
+    out.suivant = { refus, fn: () => refus ? refuser(refus) : majA(a => Object.assign({}, a, { etape: 3, ouvert: null })) };
+    return out;
+  }
+  // Étape 4 « Vérifier et écrire » : le résumé et l'écriture viennent ensuite (rien n'est envoyé ici).
   return out;
 }

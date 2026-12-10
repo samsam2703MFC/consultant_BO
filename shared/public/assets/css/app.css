@@ -1606,6 +1606,16 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-cl>input{display:block;width:100%;box-sizing:border-box;margin:8px 0}.sva-cl th{text-align:left}
 .sva-cl-nom{color:var(--color-primary)}.sva-cl-case{width:1%}
 .sva-cl-taches{margin-top:8px}.sva-cl-taches select.mko-inp{height:32px;width:210px}
+/* L'assistant d'un type, à la place du type ouvert : en-tête, 4 étapes sans les temps, les sources (une case par carte, bordée tout
+ * autour, le fond beige quand elle est cochée), les contrôles proposés ; une ligne décochée en gris, le brouillon de la liste en gris. */
+.sva-ty h3.sva-as-h{display:flex;justify-content:space-between;align-items:center;gap:12px}.sva-ty h3.sva-as-h>small{margin-left:auto}
+.sva-stepper.sva-as-st{border:0;padding:4px 0 14px;overflow:visible}.sva-as-st .sva-setapes{grid-template-columns:repeat(4,minmax(0,1fr));min-width:0;margin:0}
+.sva-as-src{border:1px solid var(--color-border-secondary,#e3dbd2);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}.sva-as-src.on{background:#FBF8F4}
+.sva-as-src>label{display:flex;gap:8px;align-items:center;font-weight:700;cursor:pointer}.sva-as-src>.sva-ty-aide{margin-left:24px}
+.sva-as-plus{margin:8px 0 0 24px}.sva-as-plus>.mko-inp{width:280px;max-width:100%;box-sizing:border-box}.sva-as-plus select.mko-inp{height:34px}.sva-as-cls{margin-top:8px}
+.sva-as-tab th,.sva-as-cls th{text-align:left}.sva-as-tab td,.sva-as-cls td{white-space:normal}.sva-as-tab tr.mod td small{color:var(--color-text-muted);margin:0 0 0 6px}
+.sva-as-tab tr:hover .sva-l2-mv,.sva-as-tab tr:focus-within .sva-l2-mv{opacity:1}.sva-as-tab tr.depot td{background:rgba(141,29,44,.08)}
+.sva-ty-liste tr.brouillon td:last-child{color:var(--color-text-muted)}
 .sva-l2-ops{margin:6px 0 0;padding-left:18px;font-size:12px;color:var(--stop)}
 .sva-l2-ct h3{font-size:14px;font-weight:700;margin:0 0 10px}.sva-l2-ct h3 small{font-weight:400;color:var(--color-text-muted);margin-left:6px}
 .sva-l2-fi{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:10px}.sva-l2-fi select.mko-inp{height:34px}
