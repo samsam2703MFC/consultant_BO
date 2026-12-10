@@ -602,11 +602,13 @@ function vtControleInscrire(int $id, string $module, array $n): void
  */
 function vtTacheCreer(string $module, array $n, int $sub, array &$ops): int|string
 {
-    // Les champs du contrat de POST /tasks ; `description` (hors contrat) seulement donnée.
-    $corps = ['subcategory_id' => $sub, 'name' => $n['nom'], 'priority' => 3,
+    // Les champs du contrat de POST /tasks. `description` part toujours (l'aide du point, sinon son nom) : sans elle, TF Buddy
+    // rend 201 et inserted_id 0 sans rien garder (passage du 10/12/2026 ; le contrat : « A false repository insert can
+    // produce 201 inserted_id=0 », comme pour les sections).
+    $aide = trim((string) ($n['description'] ?? ''));
+    $corps = ['subcategory_id' => $sub, 'name' => $n['nom'], 'description' => $aide !== '' ? $aide : $n['nom'], 'priority' => 3,
         'frequency' => null, 'day_of_week' => null, 'execution_time' => null, 'is_mandatory' => 0,
         'requires_photo' => $n['photo'] === 'obligatoire' ? 1 : 0, 'is_active' => 1];
-    if (($n['description'] ?? '') !== '') { $corps['description'] = $n['description']; }
     $w = vtEcrire('Tâche « ' . $n['nom'] . ' »', 'POST', '/tasks', $corps, $ops);
     if (!$w['ok']) { return (string) $w['erreur']; }
     $id = vtIdRendu($w['reponse']);
