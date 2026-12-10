@@ -310,7 +310,7 @@ try {
         if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
         $docTfb();   // sort le document, puis exit
     }
-    // Une affiche du community manager (10/12/2026, panel/src/assistant_affiche.php) : le PDF A4, A3, A1 ou l'aperçu, relayé de Troop.
+    // Une affiche du community manager (10/12/2026, panel/src/assistant_affiche.php) : le PDF A4, A3, A1, l'aperçu ou le post 4:5 (f=post), relayé de Troop.
     if ($method === 'GET' && $path === '/assistant/magasin/affiche/fichier') {
         if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
         ep_assistant_affiche_fichier();   // sort le fichier, puis exit
@@ -1365,6 +1365,8 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/assistant/magasin/posts/programmer') { return wr_assistant_posts_programmer(); }
     if ($method === 'POST' && $path === '/assistant/magasin/voix') { return wr_assistant_voix(); }
     if ($method === 'POST' && $path === '/assistant/magasin/affiche') { return wr_assistant_affiche(); }   // le community manager compose une affiche, par Troop (10/12/2026)
+    if ($method === 'POST' && $path === '/assistant/magasin/affiche/post') { return wr_assistant_affiche_post(); }   // « En faire un post » : Troop décline l'affiche en 4:5 et écrit trois textes (10/12/2026)
+    if ($method === 'POST' && $path === '/assistant/magasin/affiche/programmer') { return wr_assistant_affiche_programmer(); }   // … et le clic du franchisé la programme, par le Marketing
     if ($method === 'POST' && $path === '/assistant/magasin/ecoute') { return wr_assistant_ecoute(); }
     if ($method === 'POST' && $path === '/assistant/coachs') { return wr_assistant_coachs(); }
     if ($method === 'POST' && $path === '/marketing/newsletter/campagnes') { return wr_newsletter_campagne_post(); }

@@ -78,8 +78,8 @@ fictifs : c'est la place et la forme d'une affiche, pas une affiche rendue par T
 
 ## Code (10/12/2026, Sam : « Oui code-le »)
 
-Questions 1 et 2 : oui, comme dessiné. **Question 3 (« En faire un post ») reste ouverte : pas codée**, le lien n'est pas
-à l'écran ; les posts d'un magasin restent aux modèles de « Créer un post ».
+Questions 1 et 2 : oui, comme dessiné. La question 3 (« En faire un post ») a sa maquette plus bas, puis son code
+(section « Question 3 : le code »).
 
 - **Troop** (`trooper/src/affiches_boutique.php`, ops `affiche` et `affiche_fichier` de `api/boutique.php`) : une
   conversation `btq_affiche` par boutique et par séance (les retouches s'y suivent), cinq outils seulement
@@ -118,7 +118,7 @@ dans l'onglet.
 
 ## Question 3 : « En faire un post » — maquette (10/12/2026, Sam : « Maquette du bouton post »)
 
-**Rien n'est codé.** L'avant est l'écran en ligne depuis ce jour, joué au banc ; l'après est dessiné dans la vraie page par
+Codé depuis (section suivante). L'avant est l'écran en ligne depuis ce jour, joué au banc ; l'après est dessiné dans la vraie page par
 `capturer-post.cjs` (HTML et CSS injectés). Le visuel 4:5 est un vrai rendu du moteur de Troop fait au banc
 (`rendre_post.php`, la structure du modèle `annonce-4x5`) ; textes, jours, quota et date sont fictifs.
 
@@ -166,3 +166,40 @@ dans l'onglet.
     php panel/docs/maquettes/cm-visuels-reseaux/rendre_affiche.php <buche.jpg> <dossier>
     php panel/docs/maquettes/cm-visuels-reseaux/rendre_post.php <buche.jpg> <dossier>
     node panel/docs/maquettes/cm-visuels-reseaux/capturer-post.cjs <banc> <dossier>
+
+## Question 3 : le code (10/12/2026, Sam : « Oui code comme dessiné »)
+
+Les trois questions : comme dessiné (Troop décline en 4:5 ; trois textes sans saisie ; par « Avec Trooper »).
+
+- **Troop** (`trooper/src/affiches_boutique.php`, op `affiche_post {client, boutique, id, langues}` de `api/boutique.php`) :
+  une conversation à part (`btq_affiche`, close : les retouches de l'affiche ne la reprennent pas), rôle `btq_post`, cinq
+  outils (`design_system_visuels`, `modele_visuel`, `essayer_visuel`, `landing_lire`, `rendre_post`). Le serveur vérifie
+  le dessin (1080 × 1350) et les trois textes (chaque langue demandée, 700 caractères, ni lien, ni @, ni #) ; refusé, la
+  raison repart, trois essais. La même affiche et les mêmes langues : rendu sans repayer (`deja`). Budget « Affiches ».
+  Le PNG : `affiche_fichier` avec `f=post`.
+- **Le Marketing** (`marketing/app/api/social/src/agentboutique.php`) : `POST /integration/franchise/affiches {shop, cle,
+  jour, visuel, texte, titre}` — le modèle `fp-trooper` et ses règles (jour ouvert, quota, heure `sfCmHeure`, réseaux,
+  validation) ; le visuel contrôlé dans ses octets (PNG ou JPEG, 1080 × 1350) ; la clé `affiche:<n°>` gardée dans la
+  proposition : un second appel rend le post existant (`deja`). « Avec Trooper » fermé : 403. Le calendrier rend
+  `affiches {ouvert, langues, canaux, heure}`. Recette `api/social/bin/tests.php`, OpenAPI `social-agent-boutique.yaml`.
+- **Le dashboard** (`panel/src/assistant_affiche.php`) : `POST /assistant/magasin/affiche/post` (la composition, gardée
+  dans `affiche_post`) et `POST /assistant/magasin/affiche/programmer {shop, question, texte, jour}` (le PNG pris chez
+  Troop, le texte gardé, rien du navigateur ; gardé dans `post_prog` ; 504 « issue incertaine » sans réponse, réservé
+  6 min, jamais renvoyé). L'écran : `iaAfp*` de `dashboard.js`, `.ia-afp*` de `dashboard.css`.
+
+| Capture | |
+|---|---|
+| `code-5-bouton-post.png` | « En faire un post » à côté de « Une autre version » |
+| `code-6-post-composition.png` | Troop décline l'affiche et écrit trois textes |
+| `code-7-post-a-programmer.png` | le post, trois textes au choix, le jour, « Programmer ce post » |
+| `code-8-post-programme.png` | « Programmé lundi 14 décembre à 11:00 · Facebook et Instagram », le quota, « Voir dans Réseaux sociaux › » |
+| `code-9-issue-incertaine.png` | le Marketing n'a pas répondu : issue incertaine, rien n'est renvoyé |
+
+Gestes vérifiés au banc (`capturer-post-code.cjs`) : une seule composition, par la question ; l'envoi ne porte que
+`{shop, question, texte, jour}` (ni visuel ni texte du navigateur) ; la ligne verte et le quota ; l'issue incertaine ;
+« Avec Trooper » fermé : pas de bouton.
+
+    php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> &
+    node panel/docs/maquettes/cm-visuels-reseaux/capturer-post-code.cjs <banc> <dossier>
+
+Pas encore vu en ligne : Troop qui décline avec le vrai Claude, la route du Marketing sur le vrai serveur, Meta.

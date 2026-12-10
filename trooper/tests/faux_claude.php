@@ -168,6 +168,34 @@ if (str_contains($sys, "le faiseur d'AFFICHES")) {
     }
     $fin('tool_use'); exit;
 }
+// Le post d'une affiche (10/12/2026, « En faire un post ») : le design system, un essai en 4:5, puis rendre_post et ses
+// trois textes. MARQUEUR_LIEN dans l'affiche : le premier rendu a un lien dans un texte (le serveur le refuse, Troop corrige).
+if (str_contains($sys, "le faiseur de POSTS D'AFFICHE")) {
+    $demandes = [];
+    foreach ($msgs as $m) if ($m['role'] === 'user') foreach ((array) $m['content'] as $b) if (($b['type'] ?? '') === 'text') $demandes[] = (string) $b['text'];
+    $der = (string) end($demandes);
+    $tous = implode("\n", $demandes);
+    $tour = 0;
+    foreach ($msgs as $m) if ($m['role'] === 'assistant') $tour++;
+    $nl = (bool) preg_match('/Langues de la Page : [^.]*nl/u', $tous);
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350"><rect width="1080" height="1350" fill="#F5EFE4"/>'
+        . '<text x="540" y="600" text-anchor="middle" font-family="GC VANK" font-size="110" fill="#8D1D2C">BÛCHES</text>'
+        . '<image href="logo-fonce" x="390" y="1210" width="300" height="51"/></svg>';
+    $textes = [];
+    foreach (['Nos bûches sont là 🎄', 'Réservez votre bûche dès aujourd\'hui.', 'Praliné, framboise : à vous de choisir ✨'] as $i => $t)
+        $textes[] = ['fr' => $t] + ($nl ? ['nl' => ['Onze kerststammen zijn er 🎄', 'Reserveer vandaag nog.', 'Praliné of framboos ✨'][$i]] : []);
+    $rendre = function () use ($outil, $svg, $textes, $tous, $der) {
+        if (str_contains($tous, 'MARQUEUR_LIEN') && !str_contains($der, 'Le serveur refuse ton post')) $textes[0]['fr'] .= ' https://atelierby.be';
+        $outil('rendre_post', ['visuel' => $svg, 'titre' => 'Bûches de Noël — post', 'textes' => $textes, 'phrase' => 'Ton post est prêt : choisis un texte et un jour.']);
+    };
+    if (str_contains($der, 'Le serveur refuse ton post')) { $rendre(); $fin('tool_use'); exit; }
+    $n = ['design_system_visuels', 'preparer_post_facebook', 'essayer_visuel', 'rendre_post'][min($tour, 3)];
+    if ($n === 'design_system_visuels') $outil($n, []);
+    elseif ($n === 'preparer_post_facebook') $outil($n, ['texte' => 'Un post en douce', 'visuel' => $svg]);
+    elseif ($n === 'essayer_visuel') $outil($n, ['visuel' => $svg, 'format' => 'post']);
+    else $rendre();
+    $fin('tool_use'); exit;
+}
 // Le community manager des boutiques (src/boutiques.php) : une proposition par jour lu dans la demande, « (AAAA-MM-JJ) » ;
 // sa phrase redit l'humeur reçue (pour vérifier que le ton suit la jauge).
 if (str_contains($sys, 'COMMUNITY MANAGER (MET-26)')) {

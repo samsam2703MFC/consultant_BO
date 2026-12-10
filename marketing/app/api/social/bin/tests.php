@@ -1352,6 +1352,58 @@ if ($abLibres !== [] && $abAutre !== '') {
 check('le modèle à texte libre n’est pas ouvert à l’agent ; un jour trop proche est refusé par la règle du délai', $code === 200 && $abR4['programmes'] === 0 && str_contains((string) $abR4['resultats'][0]['erreur'], 'pas (ou plus) ouvert')
     && $abR4['resultats'][1]['ok'] === false && (string) $abR4['resultats'][1]['erreur'] !== '', json_encode($abR4['resultats'] ?? $abR4));
 check('le journal du réseau dit qui : le franchisé, par l’Assistant IA', (int) Db::row("SELECT COUNT(*) n FROM mar_sa_activite WHERE qui LIKE 'Franchisé (Assistant IA) · %' AND quoi = 'Programmation'")['n'] >= 4);
+
+echo "  « En faire un post » : une affiche de Troop déclinée en 4:5 (10/12/2026)\n";
+// consultant_BO panel/src/assistant_affiche.php : le visuel pris chez Troop, le texte choisi par le franchisé, le jour.
+sfReglesPut(array_merge(sfRegles(), ['quotaSemaine' => 9]));
+[$code, $afCal] = $fr('GET', '/integration/franchise/calendrier', [], ['shop' => '4']);
+$afLangs = $afCal['affiches']['langues'] ?? [];
+check('le calendrier dit si « En faire un post » est ouvert : « Avec Trooper » ouvert, les langues de la Page, les canaux', $code === 200 && ($afCal['affiches']['ouvert'] ?? null) === true
+    && $afLangs !== [] && ($afCal['affiches']['canaux'] ?? null) === ['fb' => true, 'ig' => true], json_encode($afCal['affiches'] ?? null));
+$afImg = static function (int $l, int $h, string $type = 'png'): string {
+    $g = imagecreatetruecolor($l, $h); imagefill($g, 0, 0, imagecolorallocate($g, 245, 239, 228));
+    ob_start(); $type === 'png' ? imagepng($g) : imagejpeg($g, null, 85); $o = (string) ob_get_clean(); imagedestroy($g);
+    return 'data:image/' . ($type === 'png' ? 'png' : 'jpeg') . ';base64,' . base64_encode($o);
+};
+$afJour = '';
+foreach ($afCal['calendrier']['jours'] as $j) { if ($j['ouvert'] && !in_array($j['jour'], [$abA, $abB, $abC, $j5], true)) { $afJour = $j['jour']; break; } }
+$afTexte = ['fr' => 'Nos bûches de fêtes sont arrivées : commandez la vôtre avant le 22 décembre.', 'nl' => 'Onze kerststammen zijn er: bestel de jouwe vóór 22 december.'];
+$afCorps = ['shop' => '4', 'cle' => 'affiche:4242', 'jour' => $afJour, 'visuel' => $afImg(1080, 1350), 'texte' => $afTexte, 'titre' => 'Bûches de fêtes'];
+$n0 = count($abPosts());
+[$c1] = $fr('POST', '/integration/franchise/affiches', ['visuel' => $vis] + $afCorps);
+[$c2] = $fr('POST', '/integration/franchise/affiches', ['visuel' => $afImg(1240, 1754)] + $afCorps);
+[$c3] = $fr('POST', '/integration/franchise/affiches', ['cle' => '4242'] + $afCorps);
+[$c4] = $fr('POST', '/integration/franchise/affiches', ['jour' => 'demain'] + $afCorps);
+[$c5, $x5] = $fr('POST', '/integration/franchise/affiches', ['texte' => ['fr' => 'Commandez sur https://exemple.test', 'nl' => 'Bestel op https://exemple.test']] + $afCorps);
+check('refusés (422), rien n’est créé : un visuel qui n’est pas une image 1080 × 1350 (l’affiche A elle-même), une clé ou un jour illisible, un lien dans le texte',
+    $c1 === 422 && $c2 === 422 && $c3 === 422 && $c4 === 422 && $c5 === 422 && str_contains((string) $x5['error'], 'lien') && count($abPosts()) === $n0, json_encode([$c1, $c2, $c3, $c4, $c5]));
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+[$c1] = $fr('POST', '/integration/franchise/affiches', $afCorps);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+[$c2] = $fr('POST', '/integration/franchise/affiches', ['shop' => '999'] + $afCorps);
+check('sans jeton de service : 401 ; une boutique hors du réseau : 404', $c1 === 401 && $c2 === 404 && count($abPosts()) === $n0, json_encode([$c1, $c2]));
+[$code, $afR] = $fr('POST', '/integration/franchise/affiches', $afCorps + ['shops' => ['5'], 'status' => 'Publié', 'template' => 'fp-produit']);
+$afP = $code === 200 ? socItem('posts', (string) $afR['id']) : null;
+check('programmé : un post « Avec Trooper » de la boutique demandée, au jour choisi, à l’heure du réseau, avec le texte choisi', $code === 200 && $afR['ok'] === true && $afR['deja'] === false
+    && $afR['statut'] === 'Programmé' && $afR['jour'] === $afJour && $afR['heure'] === '11:00' && $afP !== null && $afP['template'] === 'fp-trooper' && $afP['shops'] === ['4']
+    && $afP['origin'] === 'franchise' && str_starts_with((string) $afP['author'], 'Franchisé (Assistant IA) · ') && ($afP['trooper']['proposition'] ?? '') === 'affiche:4242'
+    && ($afP['trooper']['type'] ?? '') === 'affiche' && $afP['title'] === 'Bûches de fêtes' && in_array($afP['text'], [$afTexte['fr'], $afTexte['nl']], true) && $afR['semaine']['utilises'] >= 1,
+    json_encode([$code, $afR, $afP ? array_diff_key($afP, ['img' => 1, 'media' => 1]) : null]));
+$afFich = $afP ? (string) @file_get_contents(getenv('SOCIAL_UPLOADS_DIR') . '/' . substr((string) $afP['img'], strlen('uploads/'))) : '';
+check('le visuel est celui de l’affiche, rangé tel quel (1080 × 1350) ; le lien est le webshop de la boutique, jamais un lien libre', $afFich !== '' && (getimagesizefromstring($afFich)[0] ?? 0) === 1080
+    && (getimagesizefromstring($afFich)[1] ?? 0) === 1350 && ($afP['link'] ?? '') === '{webshop}', json_encode([substr((string) ($afP['img'] ?? ''), 0, 40), $afP['link'] ?? null]));
+[$code, $afR2] = $fr('POST', '/integration/franchise/affiches', ['jour' => $abA] + $afCorps);
+check('rejouée (double clic, relance), même à un autre jour : « déjà programmé », le même post, aucun de plus', $code === 200 && $afR2['deja'] === true && $afR2['id'] === $afR['id']
+    && $afR2['jour'] === $afJour && count($abPosts()) === $n0 + 1, json_encode([$code, $afR2]));
+[$code, $afR3] = $fr('POST', '/integration/franchise/affiches', ['cle' => 'affiche:4243', 'visuel' => $afImg(1080, 1350, 'jpeg')] + $afCorps);
+check('une autre affiche, en JPEG, le même jour : un second post (la règle du réseau décide, pas la clé)', $code === 200 && $afR3['deja'] === false && $afR3['id'] !== $afR['id'], json_encode([$code, $afR3]));
+$afTpl = socItem('ftemplates', 'fp-trooper');
+socItemPut('ftemplates', array_merge($afTpl, ['active' => false]));
+[, $afCal2] = $fr('GET', '/integration/franchise/calendrier', [], ['shop' => '4']);
+[$c1, $x1] = $fr('POST', '/integration/franchise/affiches', ['cle' => 'affiche:4244'] + $afCorps);
+socItemPut('ftemplates', $afTpl);
+check('« Avec Trooper » fermé par le réseau : le calendrier le dit (le bouton disparaît), la route répond 403', ($afCal2['affiches']['ouvert'] ?? null) === false && $c1 === 403
+    && str_contains((string) $x1['error'], 'fermé'), json_encode([$afCal2['affiches'] ?? null, $c1]));
 foreach ($abPosts() as $p) { socItemDelete('posts', (string) $p['id']); socUnqueue((string) $p['id']); }
 Db::exec("DELETE FROM mar_sa_activite WHERE qui LIKE 'Franchisé (Assistant IA) · %'");
 TroopCm::$transport = null;

@@ -13,7 +13,11 @@
 // Les affiches du community manager (10/12/2026, src/affiches_boutique.php), demandées par l'Assistant IA du dashboard :
 //   POST {op: affiche, client, boutique {id, nom, ville}, demande, format a4|a3|a1, nouvelle?} → {id, titre, phrase, format,
 //         formats {a4|a3|a1: {nom, taille, ko}}, apercu {l, h}, budget, conversation} : au budget du mois ; épuisé : 402
-//   POST {op: affiche_fichier, client, boutique {id}, id, f pdf|png, format} → {nom, type, octets (base64)} ; 404 hors de la boutique
+//   POST {op: affiche_fichier, client, boutique {id}, id, f pdf|png|post, format} → {nom, type, octets (base64)} ; 404 hors de la boutique
+//         (f=post : id est celui du post, le PNG 1080 × 1350)
+//   POST {op: affiche_post, client, boutique {id, nom, ville}, id (l'affiche), langues [fr|nl]} → {id, affiche, titre, phrase,
+//         textes [{fr, nl}]×3, langues, apercu {l, h}, deja, budget} : « En faire un post », l'affiche déclinée en 4:5 ; au budget
+//         du mois (402 épuisé), une fois par affiche (redemandé : deja, rien n'est payé)
 // La voix et l'écoute sont payées au budget de la boutique (09/12/2026) ; budget épuisé : 402, type budget.
 // Le budget du mois de la boutique (500 € montrés, 100 € réels : ses conversations, la pub de ses posts, « Avec Trooper ») :
 //   POST {op: budget, client, boutique}                       → {budget}
@@ -45,6 +49,7 @@ try {
         'audit_google' => tr_direct_btq($in, 'audit_google', static fn() => tr_btq_audit($in)),
         'affiche' => tr_direct_btq($in, 'affiche', static fn() => tr_btqa_affiche($in)),
         'affiche_fichier' => tr_btqa_fichier($in),
+        'affiche_post' => tr_direct_btq($in, 'affiche_post', static fn() => tr_btqa_post($in)),
         'voix' => tr_btq_voix($in),
         'ecoute' => tr_btq_ecoute($in),
         'voix_agent' => tr_btq_voix_agent($in),
@@ -57,7 +62,7 @@ try {
         'pub_liberer' => tr_btq_pub_liberer($in),
         'conso' => tr_btq_conso($in),
         'rappels' => tr_btq_rappels($in),
-        default => throw new InvalidArgumentException('op : etat, proposer, audit_google, affiche, affiche_fichier, voix, voix_agent, ecoute, equipe, concerne, manuel, budget, pub_budgets, pub_engager, pub_liberer, conso ou rappels'),
+        default => throw new InvalidArgumentException('op : etat, proposer, audit_google, affiche, affiche_fichier, affiche_post, voix, voix_agent, ecoute, equipe, concerne, manuel, budget, pub_budgets, pub_engager, pub_liberer, conso ou rappels'),
     });
 } catch (InvalidArgumentException $e) {
     tr_erreur($e->getMessage(), 422);

@@ -20,6 +20,17 @@
 //  essayer_visuel, landing_lire, rendre_affiche. Ni post, ni publication, ni Médiathèque de l'ERP, ni lecture du siège.
 //  Ses conversations sont du type `btq_affiche` (une par boutique et par séance, comme celles de « Créer un post ») et se
 //  comptent au budget du mois de la boutique (tr_btq_depense), sous « Affiches » dans le détail.
+//
+//  « En faire un post » (10/12/2026, maquette panel/docs/maquettes/cm-visuels-reseaux, question 3, « Oui code comme
+//  dessiné ») : `affiche_post` {client, boutique {id, nom, ville}, id (l'affiche), langues [fr|nl]} — Troop DÉCLINE
+//  l'affiche en post 4:5 (viewBox 0 0 1080 1350, le modèle annonce-4x5 ; l'affiche est 1:√2, un post ne la recadre pas, il
+//  la recompose) et écrit TROIS textes dans les langues de la Page ; il rend par `rendre_post` (rôle `btq_post`, ses
+//  outils seulement). Le serveur vérifie le visuel (tr_visuel_verifier, format portrait) et les textes (700 caractères,
+//  ni lien, ni compte, ni hashtag : la règle du Marketing), rangés dans une action `affiche_post`. Une affiche n'a qu'un
+//  post : redemandé, le même revient (`deja`), sans rien payer. Rien n'est programmé ici : le franchisé choisit le
+//  texte et le jour au dashboard, et le Marketing programme. `affiche_fichier` f=post : son PNG 1080 × 1350.
+//  La conversation est du type `btq_affiche` (au budget, sous « Affiches »), fermée dès sa naissance : une retouche de
+//  l'affiche ne la reprend jamais.
 // ============================================================================
 declare(strict_types=1);
 defined('TROOPER') || exit;
@@ -173,16 +184,178 @@ function tr_btqa_fichier(array $in): array {
     [$client, $boutique] = tr_btq_qui($in);
     $id = (int) ($in['id'] ?? 0);
     $f = (string) ($in['f'] ?? 'pdf');
-    if (!in_array($f, ['pdf', 'png'], true)) throw new InvalidArgumentException('f : pdf ou png');
+    if (!in_array($f, ['pdf', 'png', 'post'], true)) throw new InvalidArgumentException('f : pdf, png ou post');
     $format = $f === 'pdf' ? tr_btqa_format((string) ($in['format'] ?? 'a4')) : '';
-    $a = $id > 0 ? tr_un("SELECT * FROM ai_tro_actions WHERE id = ? AND genre = 'affiche'", [$id]) : null;
-    $p = $a ? (array) json_decode((string) $a['params'], true) : [];
-    if (!$a || ($p['client'] ?? null) !== $client || ($p['boutique'] ?? null) !== $boutique || !preg_match('#^affiches/btq-[0-9-]+-[0-9a-f]{8}$#', (string) ($p['fichier'] ?? '')))
-        throw new TrRefusApi('affiche introuvable', 404, 'introuvable');
+    $a = tr_btqa_action($id, $f === 'post' ? 'affiche_post' : 'affiche', $client, $boutique);
+    if (!$a) throw new TrRefusApi($f === 'post' ? 'post introuvable' : 'affiche introuvable', 404, 'introuvable');
+    $p = $a['p'];
+    if ($f === 'post') $f = 'png';
     $chemin = tr_donnees() . '/' . $p['fichier'] . ($f === 'pdf' ? ".$format.pdf" : '.png');
     $o = is_file($chemin) ? (string) file_get_contents($chemin) : '';
     if ($o === '') throw new TrRefusApi('fichier de l\'affiche introuvable', 404, 'introuvable');
     $nom = trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', (string) ($p['titre'] ?? 'affiche')) ?: 'affiche'), '-') ?: 'affiche';
     return ['nom' => mb_substr($nom, 0, 60) . ($f === 'pdf' ? '-' . strtoupper($format) . '.pdf' : '.png'), 'type' => $f === 'pdf' ? 'application/pdf' : 'image/png',
         'octets' => base64_encode($o)];
+}
+
+/** Une action (affiche ou affiche_post) de CETTE boutique, avec ses params (`p`) ; sinon null (un autre client, une autre
+ *  boutique, le PDG, un fichier mal nommé). */
+function tr_btqa_action(int $id, string $genre, string $client, string $boutique): ?array {
+    $a = $id > 0 ? tr_un('SELECT * FROM ai_tro_actions WHERE id = ? AND genre = ?', [$id, $genre]) : null;
+    $p = $a ? (array) json_decode((string) $a['params'], true) : [];
+    if (!$a || ($p['client'] ?? null) !== $client || ($p['boutique'] ?? null) !== $boutique || !preg_match('#^affiches/btq-[0-9-]+-[0-9a-f]{8}$#', (string) ($p['fichier'] ?? '')))
+        return null;
+    $a['p'] = $p;
+    return $a;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+//  « En faire un post » : l'affiche déclinée en 4:5 et trois textes (10/12/2026).
+// ---------------------------------------------------------------------------------------------------------------------
+const TR_BTQA_POST_ROLE = 'btq_post';
+const TR_BTQA_POST_OUTILS = ['design_system_visuels', 'modele_visuel', 'essayer_visuel', 'landing_lire', 'rendre_post'];
+const TR_BTQA_POST_DIM = ['portrait' => [1080, 1350]];
+const TR_BTQA_TEXTE_MAX = 700;     // la règle du Marketing (sfPostCreer, « Avec Trooper »)
+const TR_BTQA_SVG_RECOPIE = 60_000; // l'affiche recopiée dans la demande : au-delà, Troop repart du modèle et du titre
+
+/** Les outils du post d'une affiche (rôle btq_post) : le dessin 4:5, et l'outil de fin. */
+function tr_btqa_post_outils(): array {
+    $s = static fn(string $d) => ['type' => 'string', 'description' => $d];
+    $texte = ['type' => 'object', 'properties' => ['fr' => $s('le texte en français'), 'nl' => $s('le texte en néerlandais')]];
+    return [
+        tr_o('design_system_visuels', "Le design system des visuels de la marque (palette, polices, étiquettes, logos, illustrations, règles). À lire AVANT de composer : seul ce qu'il contient est admis.", []),
+        tr_o('modele_visuel', "Un MODÈLE éprouvé, en SVG au design system (annonce-4x5 : l'annonce d'un magasin en post 4:5 ; produit-4x5 : un produit détouré et son prix) : pars de celui qui va, garde le viewBox 0 0 1080 1350. Sans nom : la liste.",
+            ['nom' => $s('annonce-4x5, produit-4x5')], []),
+        tr_o('essayer_visuel', "ESSAIE le post : vérifié et rendu comme pour de vrai, rien n'est créé ; tu reçois l'IMAGE du rendu. Regarde-la et corrige avant rendre_post (3 essais au plus).",
+            ['visuel' => $s('le SVG complet, viewBox 0 0 1080 1350'), 'format' => ['type' => 'string', 'enum' => ['post'], 'description' => 'post']], ['visuel']),
+        tr_outil_landing(),
+        tr_o('rendre_post', "Rends le post à la boutique : le visuel 4:5 final (celui que tu as essayé), son titre, TROIS textes au choix et ce que tu dis au gérant. Le serveur vérifie le visuel et les textes. Termine TOUJOURS par cet outil.",
+            ['visuel' => $s("le post en SVG complet, au design system, viewBox 0 0 1080 1350"),
+             'titre' => $s('titre court (« Bûches de Noël — Corbais »)'),
+             'textes' => ['type' => 'array', 'minItems' => 3, 'maxItems' => 3, 'items' => $texte,
+                 'description' => "trois textes différents (ton, longueur, accroche), chacun dans les langues demandées : 1 à 4 phrases, 700 caractères au plus, 1 à 3 emojis au plus, ni lien, ni @compte, ni #hashtag (le réseau ajoute le lien du webshop)"],
+             'phrase' => $s("ce que tu dis au gérant : 1 phrase courte, tutoiement, sans markdown ni émoji")],
+            ['visuel', 'titre', 'textes', 'phrase']),
+    ];
+}
+
+/** Ce que Troop est dans cette conversation : le community manager qui fait le post d'une affiche. */
+function tr_btqa_post_systeme(string $client, string $nom, string $ville, array $langues): string {
+    $fiche = tr_fiche_texte(TR_BTQ_ROLE, false);
+    $ou = $ville !== '' ? " à $ville" : '';
+    $L = implode(' et ', array_map(fn($l) => $l === 'nl' ? 'néerlandais (nl)' : 'français (fr)', $langues));
+    return <<<TXT
+# Qui tu es ici
+Tu es Troop, dans ton poste de COMMUNITY MANAGER (MET-26), le faiseur de POSTS D'AFFICHE de la boutique « $nom »$ou (client $client). Le gérant a une affiche (format A, 1:√2) que tu as composée ; il veut en faire un post Facebook et Instagram.
+
+$fiche
+
+# Ce que tu fais ici, et rien d'autre
+- Tu DÉCLINES l'affiche en post 4:5, viewBox TOUJOURS "0 0 1080 1350" : la même annonce, les mêmes photos, les mêmes mots clés, recomposés pour un écran de téléphone (pars du modèle annonce-4x5 : modele_visuel). Tu ne recadres pas l'affiche, tu la recomposes : titre plus court s'il le faut, marges de 60 au moins, rien qui déborde. Design system SEULEMENT (design_system_visuels d'abord).
+- ESSAIE (essayer_visuel, format post) avant de rendre, et corrige ce qui cloche (3 essais au plus).
+- Tu écris TROIS textes différents pour le post, dans ces langues : $L. Le néerlandais d'abord pour une boutique en Flandre, en bon néerlandais. Chaque texte : 1 à 4 phrases, le ton de la marque, 1 à 3 emojis au plus, 700 caractères au plus, ni lien, ni @compte, ni #hashtag (le réseau ajoute le lien du webshop). Aucun prix, aucune date, aucun horaire qui ne soit sur l'affiche.
+- Termine TOUJOURS par rendre_post : le visuel, un titre court, les trois textes, et ta phrase au gérant.
+- Tu ne programmes rien et ne publies rien : le gérant choisit un texte et un jour, et le réseau programme. Tu ne parles jamais du siège, des autres boutiques, des budgets ni de ton coût.
+TXT;
+}
+
+/** Les trois textes, contrôlés comme le Marketing les contrôle. InvalidArgumentException : la raison revient à Troop. */
+function tr_btqa_textes(mixed $textes, array $langues): array {
+    if (!is_array($textes) || !array_is_list($textes) || count($textes) !== 3) throw new InvalidArgumentException('textes : exactement trois textes');
+    $out = [];
+    foreach ($textes as $i => $x) {
+        $x = is_array($x) ? $x : [];
+        $paire = [];
+        foreach (['fr', 'nl'] as $l) {
+            $t = trim((string) preg_replace(["/\r/u", "/[ \t]+/u", "/\n{3,}/u"], ['', ' ', "\n\n"], is_string($x[$l] ?? null) ? $x[$l] : ''));
+            if (!in_array($l, $langues, true)) continue;
+            $n = $i + 1;
+            if ($t === '') throw new InvalidArgumentException("texte $n : il manque le " . ($l === 'nl' ? 'néerlandais' : 'français'));
+            if (mb_strlen($t) > TR_BTQA_TEXTE_MAX) throw new InvalidArgumentException("texte $n ($l) : " . TR_BTQA_TEXTE_MAX . ' caractères au plus');
+            if (preg_match('#https?://|www\.|@\w|\#\w#iu', $t)) throw new InvalidArgumentException("texte $n ($l) : ni lien, ni @compte, ni #hashtag");
+            $paire[$l] = $t;
+        }
+        $out[] = $paire;
+    }
+    return $out;
+}
+
+/** Ce que rend un post d'affiche (le neuf comme le déjà fait). */
+function tr_btqa_post_sortie(array $a, string $client, string $boutique, bool $deja): array {
+    $p = $a['p'];
+    return ['id' => (int) $a['id'], 'affiche' => (int) ($p['affiche'] ?? 0), 'titre' => (string) ($p['titre'] ?? ''), 'phrase' => (string) ($p['phrase'] ?? ''),
+        'textes' => (array) ($p['textes'] ?? []), 'langues' => (array) ($p['langues'] ?? ['fr']), 'apercu' => ['l' => 540, 'h' => 675], 'deja' => $deja,
+        'budget' => tr_btq_budget($client, $boutique)];
+}
+
+/**
+ * Le post d'une affiche de la boutique : le visuel 4:5 et trois textes. Rend tr_btqa_post_sortie (+ conversation).
+ * L'affiche d'une autre boutique : 404. Budget épuisé : 402 (sans appel à Claude). Refusé trois fois : 502.
+ */
+function tr_btqa_post(array $in): array {
+    [$client, $boutique, $nom] = tr_btq_qui($in);
+    if ($nom === '') throw new InvalidArgumentException('boutique : son nom');
+    $ville = mb_substr(trim((string) ($in['boutique']['ville'] ?? '')), 0, 80);
+    $langues = array_values(array_intersect(['nl', 'fr'], is_array($in['langues'] ?? null) ? $in['langues'] : [])) ?: ['fr'];
+    $af = tr_btqa_action((int) ($in['id'] ?? 0), 'affiche', $client, $boutique);
+    if (!$af) throw new TrRefusApi('affiche introuvable', 404, 'introuvable');
+
+    // Une affiche, un post : redemandé (dans les mêmes langues), le même revient, sans rien payer.
+    foreach (tr_tous("SELECT * FROM ai_tro_actions WHERE genre = 'affiche_post' ORDER BY id DESC LIMIT 300") as $x) {
+        $px = (array) json_decode((string) $x['params'], true);
+        if ((int) ($px['affiche'] ?? 0) === (int) $af['id'] && ($px['langues'] ?? null) === $langues && ($a = tr_btqa_action((int) $x['id'], 'affiche_post', $client, $boutique)))
+            return tr_btqa_post_sortie($a, $client, $boutique, true);
+    }
+    if (tr_btq_budget($client, $boutique)['epuise'])
+        throw new TrRefusApi('Le budget IA du mois est épuisé pour cette boutique : les posts d\'affiche reviennent le 1er.', 402, 'budget');
+    tr_moi_poser(['id' => 0, 'nom' => $nom, 'telephone' => '', 'profil' => 'franchise', 'realm' => 'boutique', 'magasins' => [['id' => $boutique, 'nom' => $nom]],
+        'plus' => [], 'moins' => [], 'budget' => null, 'actif' => 1, 'derniere' => null]);
+
+    // Une conversation à elle, fermée dès sa naissance (une retouche de l'affiche ne la reprend pas), au budget sous « Affiches ».
+    $cid = tr_inserer('ai_tro_conversations', ['type' => TR_BTQA_TYPE, 'titre' => mb_substr($nom, 0, 200), 'systeme' => tr_btqa_post_systeme($client, $nom, $ville, $langues),
+        'outils_empreinte' => substr(sha1((string) json_encode(tr_btqa_post_outils())), 0, 16), 'caractere_version' => tr_caractere_version(), 'close' => 1,
+        'personne_id' => 0, 'client' => $client, 'boutique' => $boutique, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+    $conv = tr_un('SELECT * FROM ai_tro_conversations WHERE id = ?', [$cid]);
+    $svgAffiche = (string) @file_get_contents(tr_donnees() . '/' . $af['p']['fichier'] . '.svg');
+    $titreAffiche = (string) ($af['p']['titre'] ?? 'Affiche');
+    tr_direct_maj($GLOBALS['TR_DIRECT'] ?? null, ['etape_nom' => 'Contexte', 'maintenant' => 'Prépare le post de l\'affiche']);
+    tr_btq_dire($cid, "# Le gérant veut faire un POST de son affiche « $titreAffiche »\n"
+        . ($svgAffiche !== '' && strlen($svgAffiche) <= TR_BTQA_SVG_RECOPIE ? "L'affiche (SVG, viewBox 0 0 1240 1754) :\n```svg\n$svgAffiche\n```\n"
+            : "L'affiche est trop lourde pour être recopiée ici : repars de son titre et du modèle annonce-4x5.\n")
+        . 'Langues de la Page : ' . implode(', ', $langues) . ". Aujourd'hui : " . date('d/m/Y')
+        . ". Décline-la en post 4:5 (viewBox 0 0 1080 1350), essaie-le, écris trois textes, puis rends le tout par rendre_post.");
+
+    $plafond = static fn(): bool => tr_btq_budget($client, $boutique)['epuise'];
+    $ctx = ['role' => TR_BTQA_POST_ROLE, 'fin_outil' => 'rendre_post', 'permis' => TR_BTQA_POST_OUTILS, 'plafond' => $plafond, 'effort' => 'medium',
+        'direct' => $GLOBALS['TR_DIRECT'] ?? null];
+    for ($essai = 1; ; $essai++) {
+        $r = tr_boucle($conv, $ctx, null, TR_BTQA_TOURS);
+        if (($r['stop'] ?? '') === 'budget' && !isset($r['sortie'])) throw new TrRefusApi('Le budget IA du mois est épuisé pour cette boutique : les posts d\'affiche reviennent le 1er.', 402, 'budget');
+        if (($r['stop'] ?? '') === 'refusal') throw new TrRefusApi('Ce post-là, le community manager ne peut pas le faire.', 502, 'refus');
+        $sortie = is_array($r['sortie'] ?? null) ? $r['sortie'] : [];
+        $svg = trim((string) ($sortie['visuel'] ?? ''));
+        try {
+            if ($svg === '') throw new InvalidArgumentException('aucun post rendu : appelle rendre_post avec le SVG complet');
+            $textes = tr_btqa_textes($sortie['textes'] ?? null, $langues);
+            tr_direct_maj($GLOBALS['TR_DIRECT'] ?? null, ['etape_nom' => 'Rendu', 'maintenant' => 'Vérifie et rend le post (1080 × 1350)']);
+            [$png] = tr_visuel_rendre($svg, null, TR_BTQA_POST_DIM, 'png', null, 1.0);
+            break;
+        } catch (InvalidArgumentException $e) {
+            if ($essai >= TR_BTQA_ESSAIS) throw new TrRefusApi("Le post n'a pas pu être composé au design system. Réessayez.", 502, 'affiche');
+            tr_btq_dire($cid, "Le serveur refuse ton post :\n" . $e->getMessage() . "\nCorrige-le (essayer_visuel si besoin) et rends-le de nouveau par rendre_post.");
+        }
+    }
+    $i = @getimagesizefromstring($png);
+    if (!$i || $i[0] !== 1080 || $i[1] !== 1350) throw new RuntimeException('post rendu à la mauvaise taille');
+    $titre = mb_substr(trim((string) ($sortie['titre'] ?? '')) ?: $titreAffiche, 0, 120);
+    $phrase = mb_substr(trim((string) preg_replace('/\s+/u', ' ', (string) ($sortie['phrase'] ?? ''))), 0, 400) ?: 'Voilà ton post : choisis un texte et un jour.';
+    $nomFichier = 'affiches/btq-' . date('Ymd-His') . '-' . bin2hex(random_bytes(4));
+    tr_donnees('affiches');
+    $base = tr_donnees() . "/$nomFichier";
+    if (file_put_contents("$base.png", $png) === false || file_put_contents("$base.svg", $svg) === false) throw new RuntimeException('post non enregistré (dossier des données)');
+    $id = tr_inserer('ai_tro_actions', ['question_id' => null, 'mission_id' => null, 'genre' => 'affiche_post', 'titre' => $titre,
+        'params' => json_encode(['fichier' => $nomFichier, 'affiche' => (int) $af['id'], 'titre' => $titre, 'phrase' => $phrase, 'textes' => $textes, 'langues' => $langues,
+            'client' => $client, 'boutique' => $boutique, 'conversation' => $cid], JSON_UNESCAPED_UNICODE),
+        'statut' => 'fait', 'resultat' => 'Post 4:5 de l\'affiche « ' . mb_substr($titreAffiche, 0, 80) . ' » prêt pour ' . $nom, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+    return tr_btqa_post_sortie(tr_btqa_action($id, 'affiche_post', $client, $boutique), $client, $boutique, false) + ['conversation' => $cid];
 }

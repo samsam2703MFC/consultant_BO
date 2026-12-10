@@ -6615,7 +6615,7 @@
     if (!A) { return; }
     A.etat = 'attente'; A.err = '';
     ecrire('/assistant/magasin/affiche', { shop: A.shop, question: t.qid })
-      .then(d => { A.etat = 'fait'; A.a = d.affiche; if (d.budget) { iaBudgetRecu(d.budget); } else { iaBudgetLire(true); } iaRendre(); })
+      .then(d => { A.etat = 'fait'; A.a = d.affiche; if (d.budget) { iaBudgetRecu(d.budget); } else { iaBudgetLire(true); } iaAfpCalendrier(false); iaRendre(); })
       .catch(e => {
         const c = e.corps || {};
         if (e.statut === 409 && c.enCours && A.essais++ < 36) { setTimeout(() => { if (t.aff === A) { iaAfficheComposer(t); } }, 10000); return; }
@@ -6641,12 +6641,151 @@
       <div class="ia-aff-d"><p class="ia-aff-t">Affiche « ${esc(a.titre || 'sans titre')} »</p>${a.phrase ? `<p class="ia-aff-m">${esc(a.phrase)}</p>` : ''}
         <table class="ia-aff-k"><tr><td>Format</td><td>${prin.toUpperCase()} · ${esc((F[prin] && F[prin].taille) || IAA_TAILLES[prin])} · PDF</td></tr>${autres.length ? `<tr><td>Aussi en</td><td>${autres.map(k => k.toUpperCase()).join(', ')}</td></tr>` : ''}</table>
         <p class="ia-aff-b"><a class="db-btn prim" href="${esc(iaAfficheLien(t, 'pdf', prin, true))}">Télécharger le PDF ${prin.toUpperCase()}</a>${autres.map(k => `<a class="db-btn" href="${esc(iaAfficheLien(t, 'pdf', k, true))}">PDF ${k.toUpperCase()}</a>`).join('')}</p>
-        <p class="ia-aff-b"><button type="button" class="ia-lien" data-iaaffv="${i}"${iaFerme() ? ' disabled' : ''}>Une autre version</button></p>
-        <p class="ia-aff-m">Pour la retoucher, dites-le à gauche : « mets la bûche framboise », « ajoute nos horaires du 24 ». Rien n’est imprimé ni publié : vous téléchargez, vous imprimez.</p></div></div>`;
+        <p class="ia-aff-b ia-aff-b2">${iaAfpOuvert() ? `<button type="button" class="db-btn" data-iaafpost="${i}"${A.post || iaFerme() ? ' disabled' : ''}>En faire un post</button>` : ''}<button type="button" class="ia-lien" data-iaaffv="${i}"${iaFerme() ? ' disabled' : ''}>Une autre version</button></p>
+        <p class="ia-aff-m">Pour la retoucher, dites-le à gauche : « mets la bûche framboise », « ajoute nos horaires du 24 ». Rien n’est imprimé ni publié : vous téléchargez, vous imprimez.</p></div></div>${A.post ? `<div class="ia-afp-c" data-iaafpc="${i}">${iaAfpBloc(t)}</div>` : ''}`;
   }
   function iaAfficheLier(b) {
     b.querySelectorAll('[data-iaaffre]').forEach(e => e.addEventListener('click', () => { const t = IA.fil[+e.dataset.iaaffre]; if (t && t.aff) { t.aff.essais = 0; iaAfficheComposer(t); iaRendre(); } }));
     b.querySelectorAll('[data-iaaffv]').forEach(e => e.addEventListener('click', () => iaDemander('Fais-moi une autre version de cette affiche.', null, 'suite')));
+    b.querySelectorAll('[data-iaafpost]').forEach(e => e.addEventListener('click', () => { const t = IA.fil[+e.dataset.iaafpost]; if (t && t.aff && !t.aff.post) { iaAfpComposer(t); iaRendre(); } }));
+    b.querySelectorAll('[data-iaafpc]').forEach(c => iaAfpLier(c));
+  }
+  /* --- « En faire un post » (10/12/2026, maquette cm-visuels-reseaux, question 3 : « Oui code comme dessiné ») ------------
+   * Sous l'affiche, le bouton n'existe que si le réseau ouvre « Avec Trooper » (`affiches.ouvert` du calendrier du Marketing,
+   * lu par GET /assistant/magasin/posts). Le clic fait décliner l'affiche par Troop : POST /assistant/magasin/affiche/post
+   * {shop, question} — le 4:5 et trois textes, comptés au budget IA (« Affiches »), une fois par affiche. Le franchisé choisit
+   * un texte (il n'en écrit pas) et un jour du calendrier des posts (trois semaines, jours fermés, délai, quota) ;
+   * « Programmer ce post » est SON clic : POST /assistant/magasin/affiche/programmer {shop, question, texte, jour}. Le
+   * visuel ne passe jamais par le navigateur. Sans réponse du Marketing : « issue incertaine », rien n'est renvoyé.
+   * Seul le bloc se redessine quand on choisit (`.ia-afp-c`) : la question en cours de frappe reste. */
+  const IAAP = { shop: null, etat: '', d: null };
+  /** Le calendrier des posts du magasin (et l'état « En faire un post ») ; `frais` : relu même s'il l'est déjà. */
+  function iaAfpCalendrier(frais) {
+    const shop = S.shop;
+    if (estMobile() || (!frais && IAAP.shop === shop && (IAAP.etat === 'pret' || IAAP.etat === 'lecture'))) { return; }
+    IAAP.shop = shop; IAAP.etat = 'lecture';
+    lire('/assistant/magasin/posts?shop=' + encodeURIComponent(shop)).then(d => {
+      if (IAAP.shop !== shop) { return; }
+      if (!d || !d.lu || !d.calendrier) { IAAP.etat = 'ko'; IAAP.err = (d && d.erreur) || 'Le calendrier du magasin ne se lit pas pour l’instant.'; return; }
+      IAAP.d = d; IAAP.etat = 'pret';
+    }, e => { if (IAAP.shop === shop) { IAAP.etat = 'ko'; IAAP.err = e.message; } }).then(() => {
+      IA.fil.forEach(t => { const P = t.aff && t.aff.post; if (P && !P.jour) { P.jour = iaAfpJourDefaut(); } });
+      iaRendre();
+    });
+  }
+  const iaAfpOuvert = () => !estMobile() && IAAP.shop === S.shop && IAAP.etat === 'pret' && !!(IAAP.d && IAAP.d.affiches && IAAP.d.affiches.ouvert);
+  /** Le jour proposé : le premier jour ouvert sans post déjà prévu (sinon le premier ouvert). */
+  function iaAfpJourDefaut() {
+    const J = (IAAP.d && IAAP.d.calendrier && IAAP.d.calendrier.jours) || [], o = J.filter(j => j.ouvert);
+    return ((o.find(j => !(j.prevus > 0)) || o[0]) || {}).jour || '';
+  }
+  function iaAfpComposer(t) {
+    const A = t.aff;
+    const P = A.post = Object.assign(A.post || { texte: 0, jour: iaAfpJourDefaut(), essais: 0 }, { etat: 'attente', err: '' });
+    iaAfpCalendrier(true);
+    ecrire('/assistant/magasin/affiche/post', { shop: A.shop, question: t.qid })
+      .then(d => {
+        if (A.post !== P) { return; }
+        P.p = d.post; P.etat = d.post && d.post.programme ? 'fait' : 'pret'; P.prog = d.post && d.post.programme;
+        if (P.prog) { P.texte = P.prog.texte || 0; P.jour = P.prog.jour; }
+        if (d.budget) { iaBudgetRecu(d.budget); } else if (!d.deja) { iaBudgetLire(true); }
+        iaRendre();
+      })
+      .catch(e => {
+        if (A.post !== P) { return; }
+        const c = e.corps || {};
+        if (e.statut === 409 && c.enCours && P.essais++ < 36) { setTimeout(() => { if (A.post === P) { iaAfpComposer(t); } }, 10000); return; }
+        if (e.statut === 403 && c.ferme && IAAP.d && IAAP.d.affiches) { IAAP.d.affiches.ouvert = false; }
+        P.etat = 'ko'; P.err = e.message; P.sansBudget = e.statut === 402;
+        iaBudgetRecu(c.budget); iaRendre();
+      });
+  }
+  function iaAfpProgrammer(t) {
+    const A = t.aff, P = A && A.post;
+    if (!P || P.etat !== 'pret' || !P.jour) { return; }
+    P.etat = 'envoi'; P.err = '';
+    iaAfpRendre(t);
+    ecrire('/assistant/magasin/affiche/programmer', { shop: A.shop, question: t.qid, texte: P.texte, jour: P.jour })
+      .then(d => { if (A.post !== P) { return; } P.prog = d.programme; P.etat = 'fait'; iaAfpRendre(t); })
+      .catch(e => {
+        if (A.post !== P) { return; }
+        const c = e.corps || {};
+        P.etat = c.incertain ? 'incertain' : 'pret'; P.err = e.message;
+        if (!c.incertain) { iaAfpCalendrier(true); }   // un refus (le quota, un jour fermé entre-temps) : le calendrier relu
+        iaAfpRendre(t);
+      });
+  }
+  const iaAfpCanaux = c => (c && c.fb && c.ig ? 'Facebook et Instagram' : c && c.ig ? 'Instagram' : 'Facebook');
+  const iaAfpLong = j => { const d = iapD(j); return JOURS_L[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; };
+  const iaAfpMaj = x => x.charAt(0).toUpperCase() + x.slice(1);
+  /** L'heure annoncée avant l'envoi : celle du réseau, ou « dès que le délai le permet » quand le jour est trop proche. */
+  function iaAfpHeure(jour) {
+    const d = IAAP.d || {}, h = (d.affiches && d.affiches.heure) || '11:00', delai = (d.regles && d.regles.delaiMinHeures) || 24;
+    return new Date(jour + 'T' + h + ':00').getTime() < Date.now() + delai * 36e5 ? 'à l’heure que permet le délai du réseau' : 'à ' + h;
+  }
+  function iaAfpBloc(t) {
+    const A = t.aff, P = A.post, d = IAAP.d || {}, Af = d.affiches || {}, canaux = iaAfpCanaux(P.prog ? P.prog.canaux : Af.canaux);
+    const tete = `<h4>Le post<span>au format des réseaux · ${esc(canaux)}</span></h4>`;
+    if (P.etat === 'attente') {
+      return `<div class="ia-afp">${tete}<div class="ia-afp-g"><div class="ia-afp-v att" aria-hidden="true"></div><div class="ia-afp-d"><p class="ia-afp-att">Comptez une minute.</p></div></div>
+        <div class="ia-afp-b"><span class="ia-afp-att">Je décline votre affiche au format des réseaux (4:5) et j’écris trois textes…</span><span class="bb"><button type="button" class="db-btn" data-iaafpx="1">Annuler</button></span></div></div>`;
+    }
+    if (P.etat === 'ko' || !P.p) {
+      return `<div class="ia-afp">${tete}<div class="ia-afp-b"><span class="ia-aff-ko">${esc(P.err || 'Le post n’a pas pu être composé.')}</span><span class="bb"><button type="button" class="db-btn" data-iaafpx="1">Fermer</button>${P.sansBudget || (IAAP.d && IAAP.d.affiches && !IAAP.d.affiches.ouvert) ? '' : '<button type="button" class="db-btn" data-iaafpre="1">Réessayer</button>'}</span></div></div>`;
+    }
+    const p = P.p, L = p.langues || ['fr'], fige = P.etat !== 'pret';
+    const img = `<div class="ia-afp-v"><img src="${esc(iaAfficheLien(t, 'post'))}" width="540" height="675" alt="${esc('Le post « ' + (p.titre || '') + ' », 4:5')}" loading="lazy"></div>`;
+    const tx = (p.textes || []).map((x, k) => `<label class="${k === P.texte ? 'on' : ''}"><input type="radio" name="ia-afp-t${esc(String(t.qid))}" value="${k}" data-iaafpt="${k}"${k === P.texte ? ' checked' : ''}${fige ? ' disabled' : ''}><i aria-hidden="true"></i><span>${L.map((l, n) => (n ? `<span class="m">${esc(x[l] || '')}</span>` : esc(x[l] || ''))).join('<br>')}</span></label>`).join('');
+    // le calendrier des posts : la même grille que « Préparer mes posts » (jours fermés, déjà prévus, délai, quota)
+    const C = d.calendrier || {}, J = C.jours || [], cases = [];
+    for (let k = J.length ? (iapD(J[0].jour).getUTCDay() + 6) % 7 : 0; k > 0; k--) { const x = iapD(J[0].jour); x.setUTCDate(x.getUTCDate() - k); cases.push(`<button type="button" class="x" disabled>${x.getUTCDate()}</button>`); }
+    J.forEach(j => {
+      const on = j.jour === P.jour, num = iapD(j.jour).getUTCDate(), dit = iapJour(j.jour);
+      cases.push(j.ouvert ? `<button type="button" class="${on ? 'on' : (j.prevus > 0 ? 'p' : '')}" data-iaafpj="${esc(j.jour)}" aria-pressed="${on}" aria-label="${esc(dit + (j.prevus > 0 ? ', ' + iapPosts(j.prevus) + ' déjà prévu' + iapS(j.prevus) : ''))}"${j.prevus > 0 ? ` title="${esc(iapPosts(j.prevus) + ' déjà prévu' + iapS(j.prevus))}"` : ''}${fige ? ' disabled' : ''}>${num}</button>`
+        : `<button type="button" class="x" disabled aria-label="${esc(dit + ', ' + (j.raison || 'fermé'))}" title="${esc(j.raison || 'fermé')}">${num}</button>`);
+    });
+    const R = d.regles || {}, valid = R.validation === 'jamais' ? 'sans validation' : R.validation === 'toujours' ? 'chaque post validé par le réseau' : 'la validation selon le modèle';
+    let ligne = 'Choisissez un jour.';
+    if (P.jour) {
+      const l = iapLundi(P.jour), q = R.quotaSemaine || (d.semaine && d.semaine.quota) || 0, place = (C.places || {})[l];
+      ligne = `${iaAfpMaj(iaAfpLong(P.jour))} ${iaAfpHeure(P.jour)} · ${esc(canaux)}` + (q && place != null ? ` · semaine du ${iapD(l).getUTCDate()} : ${iapPosts(Math.max(0, q - place))} sur ${q}` : '');
+    }
+    const cal = `<div class="ia-afp-r"><div><h5>Quel jour ?</h5><div class="ia-cal">${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(j => `<span>${j}</span>`).join('')}${cases.join('')}</div>
+      <p class="m">${ligne}<br>L’heure, les réseaux et la validation sont ceux des règles du réseau (aujourd’hui : ${valid}).</p></div></div>`;
+    let pied;
+    if (P.etat === 'fait' && P.prog) {
+      const g = P.prog, aValider = g.statut === 'À valider', S2 = g.semaine;
+      const quand = `${iaAfpMaj(iaAfpLong(g.jour))} à ${esc(g.heure || '')} · ${esc(iaAfpCanaux(g.canaux))}`;
+      pied = `<div><span class="ia-afp-ok${aValider ? ' av' : ''}">${aValider ? 'Envoyé au réseau, à valider : ' + iaAfpLong(g.jour) + ' à ' + esc(g.heure || '') + ' · ' + esc(iaAfpCanaux(g.canaux)) : 'Programmé ' + quand.charAt(0).toLowerCase() + quand.slice(1)}</span>${S2 && S2.quota ? `<span class="m">Compté dans le quota de la semaine : ${iapPosts(S2.utilises)} sur ${S2.quota}.</span>` : ''}</div>
+        <span class="bb"><button type="button" class="ia-afp-lien" data-iaafprx="1">Voir dans Réseaux sociaux ›</button></span>`;
+    } else if (P.etat === 'incertain') {
+      pied = `<span class="ia-aff-ko">${esc(P.err)}</span><span class="bb"><button type="button" class="ia-afp-lien" data-iaafprx="1">Voir dans Réseaux sociaux ›</button></span>`;
+    } else {
+      const msg = P.err ? `<span class="ia-aff-ko">${esc(P.err)}</span>` : P.etat === 'envoi' ? '<span class="ia-afp-att">Je programme le post au Marketing…</span>'
+        : '<span class="m">Troop a décliné l’affiche au format des réseaux : une composition de plus, comptée au budget IA. Rien ne part sans votre clic.</span>';
+      pied = `${msg}<span class="bb"><button type="button" class="db-btn" data-iaafpx="1"${P.etat === 'envoi' ? ' disabled' : ''}>Annuler</button><button type="button" class="db-btn prim" data-iaafpgo="1"${P.etat === 'pret' && P.jour ? '' : ' disabled'}>Programmer ce post</button></span>`;
+    }
+    return `<div class="ia-afp">${tete}<div class="ia-afp-g">${img}<div class="ia-afp-d"><h5>Le texte <span class="m">écrit par Troop, au ton de la marque</span></h5><div class="ia-afp-tx" role="radiogroup" aria-label="Le texte du post">${tx}</div>${cal}</div></div><div class="ia-afp-b">${pied}</div></div>`;
+  }
+  /** Seul le bloc du post se redessine. */
+  function iaAfpRendre(t) {
+    const i = IA.fil.indexOf(t);
+    document.querySelectorAll(`[data-iaafpc="${i}"]`).forEach(c => { c.innerHTML = iaAfpBloc(t); iaAfpLier(c); });
+  }
+  function iaAfpLier(c) {
+    const t = IA.fil[+c.dataset.iaafpc], P = t && t.aff && t.aff.post;
+    if (!P) { return; }
+    c.querySelectorAll('[data-iaafpt]').forEach(e => e.addEventListener('change', () => { if (P.etat === 'pret') { P.texte = +e.dataset.iaafpt; P.err = ''; iaAfpRendre(t); } }));
+    c.querySelectorAll('[data-iaafpj]').forEach(e => e.addEventListener('click', () => { if (P.etat === 'pret') { P.jour = e.dataset.iaafpj; P.err = ''; iaAfpRendre(t); } }));
+    c.querySelectorAll('[data-iaafpgo]').forEach(e => e.addEventListener('click', () => iaAfpProgrammer(t)));
+    c.querySelectorAll('[data-iaafpre]').forEach(e => e.addEventListener('click', () => { P.essais = 0; iaAfpComposer(t); iaRendre(); }));
+    c.querySelectorAll('[data-iaafpx]').forEach(e => e.addEventListener('click', () => { t.aff.post = null; iaRendre(); }));
+    // Réseaux sociaux, l'onglet du community manager (iaRxPlacer) : le post y est, dans le calendrier
+    c.querySelectorAll('[data-iaafprx]').forEach(e => e.addEventListener('click', () => {
+      IA.agent = IAP_CM; IA.onglet = 'rx'; iaRendre();
+      const o = document.querySelector('.tq-r');
+      if (o && o.scrollIntoView) { o.scrollIntoView({ block: 'start' }); }
+    }));
   }
   function iaPasse(t) {
     const p = t && t.passe, de = p && p.de, vers = t && t.agent && t.agent.nom;

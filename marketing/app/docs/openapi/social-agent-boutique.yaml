@@ -173,6 +173,60 @@ paths:
         '404': { $ref: '#/components/responses/Erreur' }
         '422': { $ref: '#/components/responses/Erreur' }
 
+  /integration/franchise/affiches:
+    post:
+      summary: Programmer le post d'une affiche de Troop (« En faire un post », 10/12/2026)
+      description: |
+        Sous une affiche composée par Troop dans l'Assistant IA, le franchisé en fait un post : Troop l'a déclinée en
+        1080 × 1350 (vérifiée au design system chez lui) et a écrit trois textes ; le franchisé a choisi un texte et un
+        jour. Le cockpit remet ici le visuel, pris chez Troop de serveur à serveur. Le post part par le modèle
+        « Avec Trooper » (`fp-trooper`) et `sfPostCreer` : toutes les règles de l'espace (délai, horizon, jours, heures
+        — `heure` de `affiches` du calendrier, ramenée dans la plage et le délai —, quota de la semaine, validation, pas
+        de lien ni de compte ni de hashtag dans le texte ; le lien est le webshop de la boutique). Tout champ hors du
+        corps décrit est ignoré. « Avec Trooper » fermé par le réseau : 403 (`affiches.ouvert` du calendrier : false).
+        Idempotence : par la clé de l'affiche (`cle`). Rejouée, la route rend `deja: true` et le post déjà programmé,
+        même si le jour envoyé a changé.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop, cle, jour, visuel, texte]
+              properties:
+                shop: { type: string }
+                cle: { type: string, pattern: '^affiche:\\d{1,12}$', description: Le numéro de l'affiche chez Troop. }
+                jour: { type: string, format: date }
+                visuel: { type: string, description: 'data:image/png ou data:image/jpeg en base64, 1080 × 1350, 6 Mo au plus.' }
+                texte:
+                  type: object
+                  description: Le texte choisi, dans les langues de la Page (`affiches.langues` du calendrier).
+                  properties: { fr: { type: string, maxLength: 700 }, nl: { type: string, maxLength: 700 } }
+                titre: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Le post programmé, ou celui qui l'était déjà.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, deja, id, statut, jour, heure]
+                properties:
+                  ok: { type: boolean }
+                  deja: { type: boolean }
+                  id: { type: string }
+                  statut: { type: string, description: '« Programmé », ou « À valider » si le réseau valide les posts.' }
+                  jour: { type: string, format: date }
+                  heure: { type: string }
+                  titre: { type: string }
+                  canaux: { type: object, properties: { fb: { type: boolean }, ig: { type: boolean } } }
+                  semaine: { $ref: '#/components/schemas/Semaine' }
+        '401': { $ref: '#/components/responses/Erreur' }
+        '403': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
+        '422': { $ref: '#/components/responses/Erreur' }
+
 components:
   securitySchemes:
     serviceToken:

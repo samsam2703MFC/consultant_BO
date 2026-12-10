@@ -20,6 +20,7 @@ const TR_CONVERSATION_PAUSE = 7200;   // 2 h sans question : le cache de l'API a
 function tr_outils_envoyes(string $role): array {
     if ($role === 'boutique') return tr_outils('boutique');   // le community manager des boutiques (src/boutiques.php)
     if ($role === 'btq_affiche') return tr_btqa_outils();     // ses affiches (src/affiches_boutique.php) : ses cinq outils, rien d'autre
+    if ($role === TR_BTQA_POST_ROLE) return tr_btqa_post_outils();   // le post d'une affiche (même fichier) : ses cinq outils
     return tr_outils_permis($role === 'formateur' ? tr_outils('formateur') : array_merge(tr_outils($role), tr_outils_serveur()));
 }
 
@@ -330,7 +331,7 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
         $corps = tr_corps($conv, $role, $msgs, $ctx['effort'] ?? null);
         $dernierBattement = time();
         $dir = $ctx['direct'] ?? null; $ecrit = false;   // « En direct » au back office (src/direct.php)
-        tr_direct_maj($dir, ['etape_nom' => in_array($role, ['boutique', 'btq_affiche'], true) ? 'Claude' : 'Claude réfléchit', 'maintenant' => 'Claude réfléchit', 'detail' => '', 'tour' => $i + 1, 'max' => $max]);
+        tr_direct_maj($dir, ['etape_nom' => in_array($role, ['boutique', 'btq_affiche', TR_BTQA_POST_ROLE], true) ? 'Claude' : 'Claude réfléchit', 'maintenant' => 'Claude réfléchit', 'detail' => '', 'tour' => $i + 1, 'max' => $max]);
         try {
             $msg = tr_claude_flux($corps, function (string $t, stdClass $e) use ($emit, &$res, $ctx, &$dernierBattement, $dir, &$ecrit) {
                 if ($dir && !$ecrit && $t === 'content_block_start' && in_array($e->content_block->type ?? '', ['text', 'tool_use'], true)) {
@@ -403,7 +404,7 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
         if (isset($ctx['fin_outil']) && $nom === $ctx['fin_outil']) {
             $res['sortie'] = json_decode((string) json_encode($b->input), true);
             $resultats[] = ['type' => 'tool_result', 'tool_use_id' => $b->id, 'content' => $nom === 'rendre_affiche' ? 'Reçu : le serveur vérifie ton affiche et la rend en PDF.'
-                : 'Reçu : la boutique voit ' . ($nom === 'rendre_audit' ? 'ton audit.' : 'tes propositions.')];
+                : ($nom === 'rendre_post' ? 'Reçu : le serveur vérifie ton post et tes textes.' : 'Reçu : la boutique voit ' . ($nom === 'rendre_audit' ? 'ton audit.' : 'tes propositions.'))];
             $fini = true;
             continue;
         }

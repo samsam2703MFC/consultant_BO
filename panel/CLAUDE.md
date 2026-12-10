@@ -900,7 +900,23 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     appel) : jamais payée deux fois, réservée pendant la composition (409, repris après 6 min). Fichiers :
     `GET /assistant/magasin/affiche/fichier?shop&question&f=pdf|png&format=` (le numéro chez Troop est celui gardé, les
     octets contrôlés). Au budget IA du mois (« Affiches » dans la jauge). Rien n'est imprimé ni publié ; au téléphone,
-    « à l'ordinateur ». « En faire un post » n'est PAS codé (question 3 de la maquette, ouverte).
+    « à l'ordinateur ».
+    **« En faire un post »** (10/12/2026, Sam : « Oui code comme dessiné », question 3 de la maquette) : sous l'affiche,
+    avant « Une autre version », seulement si le réseau ouvre « Avec Trooper » (le Marketing le dit : `affiches.ouvert`
+    du calendrier ; fermé, pas de bouton, et 403 `ferme`). `POST /assistant/magasin/affiche/post {shop, question}` :
+    Troop décline l'affiche gardée en post 4:5 (1080 × 1350) et écrit trois textes (op `affiche_post` ; les langues sont
+    celles du Marketing, le néerlandais d'abord en Flandre), au budget IA (« Affiches ») ; gardé avec la question
+    (`panel_aia_question.affiche_post`, `affiche_post_le`) : jamais payé deux fois, réservé pendant la composition (409,
+    repris après 6 min). Le franchisé choisit un texte (rien à taper) et un jour du calendrier des posts ;
+    **« Programmer ce post » est son clic, l'agent ne programme jamais seul** :
+    `POST /assistant/magasin/affiche/programmer {shop, question, texte: 0..2, jour}` — le serveur prend le PNG chez Troop
+    et le texte gardé (rien du navigateur, ni visuel ni texte), puis `POST /integration/franchise/affiches` du Marketing
+    (« Avec Trooper », ses règles : quota, heure, réseaux, validation), clé `affiche:<n° Troop>` : **jamais deux posts par
+    affiche**. Gardé dans `post_prog`, `post_prog_le` ; une seconde demande rend le même (`deja`). Sans réponse : 504
+    « issue incertaine », la réservation reste 6 min, rien n'est renvoyé (ensuite le Marketing reconnaît la clé). Après :
+    « Programmé lundi 14 décembre à 11:00 · Facebook et Instagram » en vert, le quota dessous, « Voir dans Réseaux
+    sociaux › ». Le fichier : `…/affiche/fichier?…&f=post` (PNG). Le Marketing sans `affiches` : « mise à jour à déployer ».
+    Gestes au banc : `node docs/maquettes/cm-visuels-reseaux/capturer-post-code.cjs <banc> <sortie>`, captures `code-5..9`.
     **Réseaux sociaux devient l'onglet du community manager** (`iaRxPlacer`) : l'espace boutique (`#db-reseaux`, hors de la
     page : un cadre déplacé se recharge) se pose en absolu sur la place de l'onglet, et se cache sans se recharger hors de
     lui. Au bureau, `?vue=social`, le rail et `allerVers('social', {onglet})` mènent à Assistant IA › Community manager ›

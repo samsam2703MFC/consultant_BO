@@ -154,6 +154,23 @@ function sfCmTroop(array $d): array
 }
 
 /**
+ * L'heure d'un post ce jour-là : celle voulue (11:00 sinon), dans la plage du réseau, et assez tôt avant (le délai).
+ * Les posts de l'agent (sfCmNormaliser) et ceux faits d'une affiche (sfAbAffiche) suivent la même règle.
+ */
+function sfCmHeure(string $jour, string $voulue): string
+{
+    $r = sfRegles();
+    $h = preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $voulue) ? $voulue : '11:00';
+    $h = max($r['heureMin'], min($r['heureMax'], $h));
+    $tot = time() + $r['delaiMinHeures'] * 3600;
+    if (strtotime($jour . ' ' . $h) < $tot) {
+        $q = (int) ceil(($tot - strtotime($jour . ' 00:00')) / 900) * 900;
+        $h = $q >= 86400 ? $r['heureMax'] : max($r['heureMin'], min($r['heureMax'], sprintf('%02d:%02d', intdiv($q, 3600), intdiv($q % 3600, 60))));
+    }
+    return $h;
+}
+
+/**
  * Les trois semaines du calendrier : chaque jour ouvert ou non (et pourquoi), ce qui y est déjà prévu, et les places
  * qui restent dans chaque semaine (quota du réseau moins les posts de la boutique déjà programmés).
  */
@@ -315,14 +332,7 @@ function sfCmNormaliser(string $shop, array $props, array $jours): array
         $tpl = $tpls[(string) ($p['modele'] ?? '')] ?? null;
         if ($tpl === null || !in_array($jour, $jours, true) || isset($out[$jour])) { continue; }
         $err = [];
-        // L'heure : dans la plage du réseau, et assez tôt avant (le délai).
-        $h = preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) ($p['heure'] ?? '')) ? (string) $p['heure'] : '11:00';
-        $h = max($r['heureMin'], min($r['heureMax'], $h));
-        $tot = time() + $r['delaiMinHeures'] * 3600;
-        if (strtotime($jour . ' ' . $h) < $tot) {
-            $q = (int) ceil(($tot - strtotime($jour . ' 00:00')) / 900) * 900;
-            $h = $q >= 86400 ? $r['heureMax'] : max($r['heureMin'], min($r['heureMax'], sprintf('%02d:%02d', intdiv($q, 3600), intdiv($q % 3600, 60))));
-        }
+        $h = sfCmHeure($jour, (string) ($p['heure'] ?? ''));
         $n = ['jour' => $jour, 'heure' => $h, 'modele' => (string) $tpl['id'], 'modeleNom' => (string) ($tpl['name'] ?? ''), 'produit' => null, 'remise' => null, 'offre' => null,
             'prixPromo' => null, 'du' => null, 'au' => null, 'phrase' => null, 'idee' => mb_substr(trim((string) ($p['idee'] ?? '')), 0, 200)];
         // Le produit.

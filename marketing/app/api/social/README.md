@@ -67,6 +67,9 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   est celui du modèle, le visuel est dessiné par le serveur (jamais reçu), le post part par `sfPostCreer` (toutes les
   règles de l'espace) ; un post refusé l'est pour lui seul, un lot rejoué ne crée rien en double. Contrat :
   `docs/openapi/social-agent-boutique.yaml`, `docs/API_REGISTRY.md` §17.
+  **« En faire un post »** (10/12/2026) : `POST /integration/franchise/affiches` programme le post d'une affiche de Troop
+  (déclinée en 1080 × 1350, le texte choisi par le franchisé parmi ceux de Troop) par « Avec Trooper » ; fermé par le
+  réseau : 403, et `affiches.ouvert` du calendrier le dit.
 - **Posts Facebook de Troop** (l'assistant vocal du PDG, `trooper/` du cockpit ; 29/11/2026, Sam : « tu dois pouvoir me
   créer des posts Facebook, me montrer ce que ça donne, et quand je te demande de les poster, tu me les postes ») :
   `src/troop.php`, au jeton de service `erp_jeton_service` (en-tête `X-Service-Token`), ou au jeton du socle Trooper
