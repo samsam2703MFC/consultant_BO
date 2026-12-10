@@ -476,11 +476,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   magasin ouvert — recto (son logo, en blanc sur la couleur ou sur le papier, son nom au choix), verso (coordonnées, QR du
   webshop ou de Google Maps, FR/NL) ; « Planche A4 · 10 cartes » et « PDF pour l'imprimeur » (fond perdu, traits de
   coupe ; une carte dont le texte dépasse n'y entre pas) par la fenêtre d'impression du navigateur. Les coordonnées se
-  lisent, « la signaler au siège » ouvre une demande d'Assistance ; le magasin n'écrit que **son logo** (la médiathèque du
+  lisent, « la signaler au siège » ouvre une demande d'Assistance ; le magasin n'écrit que **son logo** et ses choix de carte (la médiathèque du
   réseau et du magasin, ou un import), le même champ que ses catalogues. Relais `GET|PUT /dashboard/catalogues/carte-visite`
   (`src/catalogues_magasin.php`) → Marketing v1.33 `…/business-card` ; un Marketing plus ancien : « mise à jour à
   déployer ». Sans logo, rien ne s'imprime. Pas au téléphone. Tests : `php panel/bin/tests_cartes_visite.php`.
-  Maquette 2 (couleur, police du nom, illustration de la médiathèque) : à valider, pas codée.
+  **Maquette 2** (10/12/2026, Sam : « Coder la maquette 2 ») : la couleur (Principale, Accent, Encre de la charte
+  publiée), la police du nom (Vank, Gotham, manuscrite), une illustration de la médiathèque recolorée en masque (au recto
+  ou au verso), un interrupteur sur chaque ligne sauf le nom et l'adresse ; **gardés pour le magasin** au Marketing (v1.34,
+  `options` de `…/business-card`, migration 062), envoyés une demi-seconde après le dernier clic ; le recto, le QR et la
+  langue restent des choix d'impression. Un Marketing d'avant la v1.34 : « mise à jour à déployer », rien n'est envoyé.
+  Gestes au banc : `node docs/maquettes/cartes-de-visite/capturer-code2.cjs`, captures `code2-*.png`.
 - **Recherche des pages** (rail, 04/12/2026, maquette `docs/maquettes/rail-recherche` validée : « ok code le et met en
   ligne ») : la case « Aller à une page… » au-dessus de Boîte mail (`rqChamp`, `rqTrouver`, `rqOuvrir` dans
   `public/dashboard/dashboard.js`). Pages du rail, Boîte mail, coffre, paramètres et les onglets que `allerVers` sait ouvrir

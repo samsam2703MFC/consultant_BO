@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — catalogues produits
-  version: 1.33.0
+  version: 1.34.0
   description: |
     Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
     de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
@@ -210,6 +210,16 @@ info:
       relit dans TF Buddy).
     - Un bon sans QR le dit : avertissement `ORDER_FORM_NO_QR` (le QR vers le webshop est obligatoire) ; un bon de la
       boutique sans produit : `ORDER_FORM_NO_PRODUCT`.
+    v1.34 (10/12/2026, Sam : « choix des couleurs et type de typo, une illustration de la médiathèque », « un toggle sur
+    les lignes non obligatoires », puis « Coder la maquette 2 » ; maquette consultant_BO `panel/docs/maquettes/cartes-de-visite`) :
+    les choix de la carte de visite, gardés pour la boutique (migration 062, `mar_catalogue_shop_contact.card_options`).
+    - `GET …/business-card` rend en plus `options` {color: primary|accent|ink, font: vank|gotham|playwrite,
+      illustrationMediaId, illustrationPlace: recto|verso, lines: {name, phone, phone2, email, hours, web}} (jamais
+      réglée : `CatalogueService::BUSINESS_CARD_OPTIONS`) et `illustration` {id, name, url} ou null (une image archivée ou
+      d'une autre boutique depuis : null, et `illustrationMediaId` aussi). Le nom et l'adresse s'impriment toujours.
+    - `PUT …/business-card` `{logoMediaId?, options?}` : l'un ou l'autre, ou les deux ; un choix absent garde sa valeur.
+      Une valeur hors liste, une ligne inconnue, une illustration qui n'est pas une image du réseau ou de la boutique :
+      422, champ nommé (`options.color`, `options.lines.address`…), rien n'est écrit.
     v1.33 (10/12/2026, Sam : « rajouter le générateur de cartes de visite dans le dashboard franchisé » ; maquette
     consultant_BO `panel/docs/maquettes/cartes-de-visite`, validée : « Oui code A », le logo choisi par le magasin) : la
     carte de visite d'une boutique, pour le dashboard magasin (jeton de service).
@@ -1350,19 +1360,21 @@ paths:
     parameters: [{ $ref: '#/components/parameters/shopId' }]
     get:
       tags: [Catalogues (boutique, entre portails), Impression]
-      summary: La carte de visite de la boutique (v1.33) — ses coordonnées, son logo, les couleurs de la charte publiée
+      summary: La carte de visite de la boutique (v1.33, choix v1.34) — ses coordonnées, son logo, les couleurs de la charte publiée, ses choix
       security: [{ serviceToken: [] }]
       responses:
         '200':
           description: >-
             data = {shop: {erpShopId, name, address, hours, hoursNl, phone, phone2, email, openingHoursFr, openingHoursNl,
-            logoMediaId, logoUrl, qrUrl, mapsUrl, missing[], error}, colors: {primary, secondary, accent, ink, rule}}
+            logoMediaId, logoUrl, qrUrl, mapsUrl, missing[], error}, colors: {primary, secondary, accent, ink, rule},
+            options: {color, font, illustrationMediaId, illustrationPlace, lines: {name, phone, phone2, email, hours, web}},
+            illustration: {id, name, url} | null}
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
     put:
       tags: [Catalogues (boutique, entre portails), Impression]
-      summary: Le logo de la boutique (v1.33), seul champ écrit d'ici ; idempotent ; rend la carte relue
+      summary: Le logo de la boutique (v1.33) et ses choix de carte (v1.34), seuls champs écrits d'ici ; idempotent ; rend la carte relue
       security: [{ serviceToken: [] }]
       requestBody:
         required: true
@@ -1371,9 +1383,29 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [logoMediaId]
+              minProperties: 1
               properties:
                 logoMediaId: { type: [integer, 'null'], description: 'Une image de `…/catalogue-media` (du réseau ou de la boutique) ; null : effacé.' }
+                options:
+                  type: object
+                  additionalProperties: false
+                  description: Un choix absent garde sa valeur.
+                  properties:
+                    color: { type: string, enum: [primary, accent, ink], description: 'Couleur de la charte publiée' }
+                    font: { type: string, enum: [vank, gotham, playwrite], description: 'Police du nom (recto) et du titre (verso)' }
+                    illustrationMediaId: { type: [integer, 'null'], description: 'Une image de `…/catalogue-media` (du réseau ou de la boutique) ; null : sans illustration.' }
+                    illustrationPlace: { type: string, enum: [recto, verso] }
+                    lines:
+                      type: object
+                      additionalProperties: false
+                      description: Les lignes imprimées ; le nom et l'adresse s'impriment toujours.
+                      properties:
+                        name: { type: boolean, description: 'Le nom sous le logo (recto)' }
+                        phone: { type: boolean }
+                        phone2: { type: boolean }
+                        email: { type: boolean }
+                        hours: { type: boolean }
+                        web: { type: boolean }
       responses:
         '200': { description: 'data = la carte relue, comme au GET' }
         '401': { $ref: '#/components/responses/Error' }

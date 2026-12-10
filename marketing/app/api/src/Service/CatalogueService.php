@@ -3894,32 +3894,152 @@ final class CatalogueService
     public function businessCard(array $shop): array
     {
         $row = $this->charterShopRow($shop, $this->catalogues->shopContacts(), self::webshopUrl());
+        $options = $this->businessCardOptions($shop['id']);
+        $illustration = null;
+        if ($options['illustrationMediaId'] !== null) {
+            $media = $this->media->find($options['illustrationMediaId']);
+            if ($media !== null && $this->cardImageAllowed($media, $shop['id'])) {
+                $illustration = ['id' => (int) $media['id'], 'name' => (string) $media['name'], 'url' => (string) $this->media->serialize($media, false)['url']];
+            } else {
+                // Archivée ou retirée depuis : la carte s'imprime sans, et le dit (null).
+                $options['illustrationMediaId'] = null;
+            }
+        }
 
         return [
-            'shop'   => array_intersect_key($row, array_flip(self::BUSINESS_CARD_FIELDS)),
-            'colors' => $this->publishedCharter()['colors'],
+            'shop'         => array_intersect_key($row, array_flip(self::BUSINESS_CARD_FIELDS)),
+            'colors'       => $this->publishedCharter()['colors'],
+            'options'      => $options,
+            'illustration' => $illustration,
         ];
     }
 
+    /** Les choix d'une carte que la boutique n'a jamais réglée (maquette 2, 10/12/2026). */
+    public const BUSINESS_CARD_OPTIONS = [
+        'color'               => 'primary',
+        'font'                => 'vank',
+        'illustrationMediaId' => null,
+        'illustrationPlace'   => 'recto',
+        'lines'               => ['name' => true, 'phone' => true, 'phone2' => true, 'email' => true, 'hours' => true, 'web' => true],
+    ];
+
+    /** Les valeurs permises de chaque choix (la couleur est une couleur de la charte publiée). */
+    private const BUSINESS_CARD_CHOICES = [
+        'color'             => ['primary', 'accent', 'ink'],
+        'font'              => ['vank', 'gotham', 'playwrite'],
+        'illustrationPlace' => ['recto', 'verso'],
+    ];
+
     /**
-     * Le logo de la boutique, choisi depuis le dashboard (10/12/2026, Sam : le magasin le choisit lui-même) : `{logoMediaId}`
-     * seul — une image de la médiathèque, du réseau ou de cette boutique, ou null pour l'effacer. Le même champ que les
-     * pages de la marque › Dernière page (`saveShopContact`) : ses catalogues le prennent aussi. Rien d'autre ne s'écrit
-     * d'ici (422 au moindre autre champ, rien n'est écrit).
+     * Les choix gardés de la carte, complétés par défaut (une clé inconnue gardée n'en sort pas).
+     *
+     * @return array{color:string, font:string, illustrationMediaId:?int, illustrationPlace:string, lines:array<string,bool>}
+     */
+    private function businessCardOptions(int $shopId): array
+    {
+        $saved = $this->catalogues->businessCardOptions($shopId) ?? [];
+        $out = self::BUSINESS_CARD_OPTIONS;
+        foreach (self::BUSINESS_CARD_CHOICES as $key => $allowed) {
+            if (in_array($saved[$key] ?? null, $allowed, true)) {
+                $out[$key] = $saved[$key];
+            }
+        }
+        if (is_int($saved['illustrationMediaId'] ?? null)) {
+            $out['illustrationMediaId'] = $saved['illustrationMediaId'];
+        }
+        foreach (array_keys($out['lines']) as $line) {
+            if (is_bool($saved['lines'][$line] ?? null)) {
+                $out['lines'][$line] = $saved['lines'][$line];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Une image de la médiathèque, pas archivée, du réseau ou de cette boutique (logo et illustration de la carte). */
+    private function cardImageAllowed(array $media, int $shopId): bool
+    {
+        return (string) $media['kind'] === 'image' && $media['archived_at'] === null
+            && ($media['shop_id'] === null || (int) $media['shop_id'] === $shopId);
+    }
+
+    /**
+     * Ce que la boutique écrit de sa carte depuis le dashboard (10/12/2026) : son logo (`logoMediaId`, une image de la
+     * médiathèque, du réseau ou d'elle, ou null — le même champ que les pages de la marque › Dernière page : ses
+     * catalogues le prennent aussi) et/ou ses choix (`options` : `color`, `font`, `illustrationMediaId`,
+     * `illustrationPlace`, `lines`), un choix absent garde sa valeur. Le nom et l'adresse s'impriment toujours : ils ne
+     * sont pas dans `lines`. Rien d'autre ne s'écrit d'ici : 422 au moindre autre champ, et rien n'est écrit.
      *
      * @param array{id:int, name:string, erpShopId:?int} $shop
-     * @return array{shop: array<string,mixed>, colors: array<string,string>}
+     * @return array<string,mixed> comme `businessCard`
      */
-    public function saveBusinessCardLogo(array $shop, array $input): array
+    public function saveBusinessCard(array $shop, array $input): array
     {
-        $errors = self::unknown($input, ['logoMediaId']);
-        if (!array_key_exists('logoMediaId', $input)) {
-            $errors[] = ['field' => 'logoMediaId', 'message' => 'Image de la médiathèque attendue, ou null.'];
+        $errors = self::unknown($input, ['logoMediaId', 'options']);
+        if (!array_key_exists('logoMediaId', $input) && !array_key_exists('options', $input)) {
+            $errors[] = ['field' => 'logoMediaId', 'message' => 'Le logo (image de la médiathèque, ou null) ou les choix de la carte sont attendus.'];
+        }
+        $options = null;
+        if (array_key_exists('options', $input)) {
+            $given = $input['options'];
+            if (!is_array($given) || ($given !== [] && array_is_list($given))) {
+                $errors[] = ['field' => 'options', 'message' => 'Un objet : color, font, illustrationMediaId, illustrationPlace, lines.'];
+            } else {
+                $options = $this->businessCardOptions($shop['id']);
+                foreach (self::unknown($given, array_keys(self::BUSINESS_CARD_OPTIONS)) as $error) {
+                    $errors[] = ['field' => 'options.' . $error['field'], 'message' => $error['message']];
+                }
+                foreach (self::BUSINESS_CARD_CHOICES as $key => $allowed) {
+                    if (array_key_exists($key, $given)) {
+                        if (!in_array($given[$key], $allowed, true)) {
+                            $errors[] = ['field' => 'options.' . $key, 'message' => 'Valeurs permises : ' . implode(', ', $allowed) . '.'];
+                        } else {
+                            $options[$key] = $given[$key];
+                        }
+                    }
+                }
+                if (array_key_exists('illustrationMediaId', $given)) {
+                    $id = $given['illustrationMediaId'];
+                    $media = is_int($id) ? $this->media->find($id) : null;
+                    if ($id !== null && ($media === null || !$this->cardImageAllowed($media, $shop['id']))) {
+                        $errors[] = ['field' => 'options.illustrationMediaId', 'message' => 'Image de la médiathèque attendue (du réseau ou de cette boutique), ou null.'];
+                    } else {
+                        $options['illustrationMediaId'] = $id;
+                    }
+                }
+                if (array_key_exists('lines', $given)) {
+                    $lines = $given['lines'];
+                    if (!is_array($lines) || ($lines !== [] && array_is_list($lines))) {
+                        $errors[] = ['field' => 'options.lines', 'message' => 'Un objet : ' . implode(', ', array_keys(self::BUSINESS_CARD_OPTIONS['lines'])) . ' (vrai ou faux).'];
+                    } else {
+                        foreach ($lines as $line => $on) {
+                            if (!array_key_exists((string) $line, self::BUSINESS_CARD_OPTIONS['lines'])) {
+                                $errors[] = ['field' => 'options.lines.' . $line, 'message' => 'Ligne inconnue : le nom et l’adresse s’impriment toujours.'];
+                            } elseif (!is_bool($on)) {
+                                $errors[] = ['field' => 'options.lines.' . $line, 'message' => 'Vrai ou faux.'];
+                            } else {
+                                $options['lines'][$line] = $on;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (array_key_exists('logoMediaId', $input) && $input['logoMediaId'] !== null) {
+            $logo = is_int($input['logoMediaId']) ? $this->media->find($input['logoMediaId']) : null;
+            if ($logo === null || !$this->cardImageAllowed($logo, $shop['id'])) {
+                $errors[] = ['field' => 'logoMediaId', 'message' => 'Image de la médiathèque attendue (du réseau ou de cette boutique), ou null.'];
+            }
         }
         if ($errors !== []) {
-            throw new CatalogueError('VALIDATION_FAILED', 'Logo invalide.', 422, $errors);
+            throw new CatalogueError('VALIDATION_FAILED', 'Carte de visite invalide.', 422, $errors);
         }
-        $this->saveShopContact($shop['id'], ['logoMediaId' => $input['logoMediaId']], 0);
+        if (array_key_exists('logoMediaId', $input)) {
+            $this->saveShopContact($shop['id'], ['logoMediaId' => $input['logoMediaId']], 0);
+        }
+        if ($options !== null) {
+            $this->catalogues->saveBusinessCardOptions($shop['id'], $options, 0);
+        }
 
         return $this->businessCard($shop);
     }

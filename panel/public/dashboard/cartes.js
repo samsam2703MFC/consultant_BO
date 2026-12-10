@@ -1,7 +1,10 @@
 /* Dashboard magasin › Marketing › Cartes de visite (10/12/2026). Sam : « rajouter le générateur de cartes de visite dans
  * le dashboard franchisé », puis, sur la maquette panel/docs/maquettes/cartes-de-visite : « Oui code A » — une entrée au
  * bout du groupe Marketing (après QR codes), le logo choisi par le magasin lui-même (le même champ que ses catalogues),
- * les coordonnées en lecture, une erreur se signale au siège.
+ * les coordonnées en lecture, une erreur se signale au siège. Puis la maquette 2 (« Coder la maquette 2 ») : la couleur
+ * (une couleur de la charte publiée), la police du nom, une illustration de la médiathèque (au recto, en grand et
+ * léger, ou au verso, au-dessus du QR ; recolorée en masque), un interrupteur sur chaque ligne qui n'est pas obligatoire
+ * (le nom et l'adresse s'impriment toujours). Ces choix sont gardés pour le magasin au Marketing (v1.34).
  *
  * La carte est celle des Imprimés du Marketing (Cartes de visite, marketing/app/src/views/catalogue/BusinessCards.tsx et
  * business-card-pages.css, DONNEES-IMPRESSION.md §12), pour le seul magasin ouvert : 85 × 55 mm, 3 mm de fond perdu.
@@ -15,9 +18,10 @@
  *     texte dépasse n'y entre pas (la planche la garde). Sans logo du magasin, aucune des deux.
  * Tout vient du Marketing, par le relais du cockpit (src/catalogues_magasin.php) :
  *   GET ../api/cockpit/dashboard/catalogues/carte-visite?shop=   → {shop: {name, address, phone, …, logoUrl, qrUrl, mapsUrl}, colors}
- *   PUT ../api/cockpit/dashboard/catalogues/carte-visite?shop=   {logoMediaId: n | null} → la même réponse
+ *     (et, v1.34, {options: {color, font, illustrationMediaId, illustrationPlace, lines}, illustration: {id, name, url}})
+ *   PUT ../api/cockpit/dashboard/catalogues/carte-visite?shop=   {logoMediaId: n | null} ou {options} → la même réponse
  *   GET/POST ../api/cockpit/dashboard/catalogues/medias          la médiathèque du réseau et du magasin, et l'import
- * Le magasin n'écrit que son logo ; rien n'est gardé au cockpit.
+ * Le magasin n'écrit que son logo et ses choix de carte ; rien n'est gardé au cockpit.
  *
  * `window.DashCartes.racine(shop, {apiBase, aller})` rend l'élément du module, gardé d'un rendu à l'autre ; `relire()` relit.
  */
@@ -32,9 +36,15 @@
   const FILET = '#F2C9A0';
   const IMG_MAX = 5 * 1024 * 1024;
 
+  /** Les choix gardés pour le magasin (Marketing v1.34) : couleur, police, illustration et sa place, lignes. Le recto, le
+   *  QR et la langue sont des choix d'impression, pas gardés. */
+  const DEFAUT = { couleur: 'primary', police: 'vank', illu: null, place: 'recto', nom: true, tel: true, tel2: true, email: true, horaires: true, web: true };
+  /** Les interrupteurs de l'écran et les lignes du Marketing (`options.lines`). */
+  const LIGNES = { nom: 'name', tel: 'phone', tel2: 'phone2', email: 'email', horaires: 'hours', web: 'web' };
+
   const st = { shop: null, api: '../api/cockpit', aller: null, el: null, d: null, err: null, lu: null,
-    o: { recto: 'couleur', qr: 'webshop', lang: 'fr', horaires: true, nom: true },
-    deborde: false, note: null, logo: null };
+    o: Object.assign({ recto: 'couleur', qr: 'webshop', lang: 'fr' }, DEFAUT),
+    deborde: false, note: null, logo: null, garde: null, ancien: false };
 
   /* --- le serveur ------------------------------------------------------------------------------------------------- */
   function appel(methode, chemin, corps) {
@@ -56,9 +66,42 @@
     const shop = st.shop;
     st.err = null; st.lu = shop; rendre();
     appel('GET', '/dashboard/catalogues/carte-visite' + qs())
-      .then(j => { if (st.shop === shop) { st.d = j.data || null; } })
+      .then(j => { if (st.shop === shop) { st.d = j.data || null; depuisServeur(st.d); } })
       .catch(e => { if (st.shop === shop) { st.err = e.message; } })
       .finally(rendre);
+  }
+  /** Les choix gardés du magasin, posés sur l'écran. Un Marketing d'avant la v1.34 n'en rend pas : les choix valent pour
+   *  l'impression en cours, et l'écran le dit. */
+  function depuisServeur(d) {
+    Object.assign(st.o, DEFAUT);
+    st.ancien = !d || !d.options;
+    if (st.ancien) { return; }
+    const op = d.options, ln = op.lines || {};
+    if (['primary', 'accent', 'ink'].includes(op.color)) { st.o.couleur = op.color; }
+    if (['vank', 'gotham', 'playwrite'].includes(op.font)) { st.o.police = op.font; }
+    if (['recto', 'verso'].includes(op.illustrationPlace)) { st.o.place = op.illustrationPlace; }
+    Object.keys(LIGNES).forEach(k => { if (typeof ln[LIGNES[k]] === 'boolean') { st.o[k] = ln[LIGNES[k]]; } });
+    st.o.illu = d.illustration && d.illustration.url ? { id: +d.illustration.id, name: d.illustration.name || '', url: d.illustration.url } : null;
+  }
+  function versServeur() {
+    const lines = {};
+    Object.keys(LIGNES).forEach(k => { lines[LIGNES[k]] = !!st.o[k]; });
+    return { color: st.o.couleur, font: st.o.police, illustrationMediaId: st.o.illu ? +st.o.illu.id : null, illustrationPlace: st.o.place, lines };
+  }
+  /** Un choix gardé a changé : il part au Marketing un instant après (plusieurs clics, un seul envoi). */
+  let minGarde = null, envoiGarde = 0;
+  function garder() {
+    if (st.ancien) { st.garde = { ko: false, t: 'Le Marketing ne garde pas encore ces choix (v1.34) : mise à jour à déployer. Ils valent pour cette impression.' }; return; }
+    st.garde = { ko: false, t: 'Enregistrement…' };
+    clearTimeout(minGarde);
+    const shop = st.shop;
+    minGarde = setTimeout(() => {
+      const n = ++envoiGarde;
+      appel('PUT', '/dashboard/catalogues/carte-visite' + qs(), { options: versServeur() })
+        .then(j => { if (st.shop === shop && n === envoiGarde) { st.d = j.data || st.d; st.garde = { ko: false, t: 'Choix enregistrés pour le magasin.' }; } })
+        .catch(e => { if (st.shop === shop && n === envoiGarde) { st.garde = { ko: true, t: 'Vos choix n’ont pas été enregistrés : ' + e.message }; } })
+        .finally(() => { if (st.shop === shop && n === envoiGarde) { rendre(); } });
+    }, 500);
   }
 
   /* --- le QR : la bibliothèque du cockpit, chargée à la demande (comme qrcodes.js) ------------------------------------ */
@@ -82,12 +125,13 @@
   }
 
   /* --- la carte (business-card-pages.css du Marketing, reprise) -------------------------------------------------- */
-  /** Les polices des imprimés : Gotham (300, 400, 500) pour le texte, Vank pour le nom ; adresses absolues (la fenêtre
+  /** Les polices des imprimés : Gotham (300, 400, 500) pour le texte, Vank, Gotham ou Playwrite (« Manuscrite ») pour le
+   *  nom ; adresses absolues (la fenêtre
    *  d'impression n'a pas d'adresse à elle). */
   function polices() {
     const f = new URL(racineSite() + 'assets/ds/fonts/', location.href).href;
     const face = (fam, fic, g) => `@font-face{font-family:'${fam}';src:url('${f}${fic}');font-weight:${g};font-display:block}`;
-    return [face('CvGotham', 'Gotham_Light.otf', 300), face('CvGotham', 'Gotham_Book.otf', 400), face('CvGotham', 'Gotham_Medium.otf', 500), face('CvVank', 'GC_Vank.ttf', 400)].join('\n');
+    return [face('CvGotham', 'Gotham_Light.otf', 300), face('CvGotham', 'Gotham_Book.otf', 400), face('CvGotham', 'Gotham_Medium.otf', 500), face('CvVank', 'GC_Vank.ttf', 400), face('CvScript', 'PlaywriteDEVA-Regular.ttf', 400)].join('\n');
   }
   const CSS_CARTE = `
 .cvc-face{position:relative;overflow:hidden;text-align:left;background:var(--s);color:var(--i);font-family:'CvGotham',system-ui,sans-serif;font-weight:400;line-height:1.3;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -120,7 +164,16 @@
 .cvc-case{position:absolute;overflow:hidden}
 .cvc-case>.cvc-face{position:absolute;left:-${FP}mm;top:-${FP}mm}
 .cvc-fond{position:absolute;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.cvc-traits{position:absolute;left:0;top:0;pointer-events:none}`;
+.cvc-traits{position:absolute;left:0;top:0;pointer-events:none}
+.cvc-police--gotham .cvc-verso__qui{font-family:'CvGotham',system-ui,sans-serif;font-weight:500;font-size:3.4mm;letter-spacing:.04em}
+.cvc-police--playwrite .cvc-verso__qui{font-family:'CvScript',cursive;text-transform:none;letter-spacing:0;font-size:3.3mm;line-height:1.55;padding-top:0}
+.cvc-police--playwrite .cvc-recto__nom{font-family:'CvScript',cursive;text-transform:none;letter-spacing:0;font-size:3mm;font-weight:400}
+.cvc-police--vank .cvc-recto__nom{font-family:'CvVank','CvGotham',serif;font-size:3.2mm;letter-spacing:.08em;font-weight:400}
+.cvc-illu{position:absolute;background:var(--p);-webkit-mask:var(--illu) center/contain no-repeat;mask:var(--illu) center/contain no-repeat;pointer-events:none}
+.cvc-illu--recto{right:-5mm;bottom:-6mm;width:34mm;height:34mm;opacity:.28}
+.cvc-face--couleur .cvc-illu--recto{background:var(--s);opacity:.22}
+.cvc-illu--verso{right:4.5mm;top:4mm;width:15mm;height:15mm}
+.cvc-pre{display:none}`;
   function feuilleEcran() {
     if (document.getElementById('cvc-feuille')) { return; }
     const s = document.createElement('style'); s.id = 'cvc-feuille';
@@ -151,27 +204,37 @@
   function lignes(m, o) {
     return [
       ['adresse', m.address],
-      ['tel', [m.phone, m.phone2].filter(Boolean).join(' · ')],
-      ['email', m.email],
+      ['tel', [o.tel ? m.phone : '', o.tel2 ? m.phone2 : ''].filter(Boolean).join(' · ')],
+      ['email', o.email ? m.email : ''],
       ['horaires', o.horaires ? ligneHoraires(m, o.lang === 'nl') : ''],
-      ['web', web(m.qrUrl)],
+      ['web', o.web ? web(m.qrUrl) : ''],
     ].filter(l => String(l[1] || '').trim() !== '');
   }
   /** Ce qui manque à la carte, hors logo (un vide n'imprime rien). */
   function manques(m, o) {
     const out = [];
     if (!m.address) { out.push('adresse'); }
-    if (!m.phone && !m.phone2) { out.push('téléphone'); }
-    if (!m.email) { out.push('e-mail'); }
+    if (o.tel && !m.phone) { out.push('téléphone'); }
+    if (o.email && !m.email) { out.push('e-mail'); }
     if (o.horaires && !horairesDe(m, o.lang === 'nl')) { out.push('horaires'); }
     if (o.qr === 'webshop' && !m.qrUrl) { out.push('QR (adresse du webshop)'); }
     if (o.qr === 'maps' && !m.mapsUrl) { out.push('QR (Google Maps)'); }
     return out;
   }
+  /** La couleur choisie de la charte publiée (principale, accent ou encre) ; sans elle, la principale. */
+  function principale() {
+    const c = (st.d && st.d.colors) || {};
+    return { primary: c.primary, accent: c.accent, ink: c.ink }[st.o.couleur] || c.primary;
+  }
   function styleCouleurs() {
     const c = (st.d && st.d.colors) || {};
     const v = (x, defaut) => /^#[0-9a-f]{3,8}$/i.test(String(x || '')) ? x : defaut;
-    return `width:${CARTE.w + FP * 2}mm;height:${CARTE.h + FP * 2}mm;--b:${FP}mm;--p:${v(c.primary, 'var(--accent)')};--s:${v(c.secondary, 'var(--color-creme, #fff)')};--i:${v(c.ink, 'var(--ink)')};--ab:${v(c.rule, FILET)}`;
+    return `width:${CARTE.w + FP * 2}mm;height:${CARTE.h + FP * 2}mm;--b:${FP}mm;--p:${v(principale(), 'var(--accent)')};--s:${v(c.secondary, 'var(--color-creme, #fff)')};--i:${v(c.ink, 'var(--ink)')};--ab:${v(c.rule, FILET)}`;
+  }
+  /** L'illustration de la médiathèque, en masque : elle prend la couleur de la carte (un dessin au trait, PNG transparent). */
+  function illuFace(place) {
+    const u = String(st.o.illu.url).replace(/['"()\\]/g, c => '\\' + c);
+    return `<div class="cvc-illu cvc-illu--${place}" style="--illu:url('${esc(u)}')"></div>`;
   }
   /** Une face, fond perdu compris (91 × 61 mm) : le format fini est à 3 mm du bord. */
   function face(cote) {
@@ -181,14 +244,15 @@
       const surCouleur = o.recto === 'couleur';
       h = `<div class="cvc-recto${o.nom ? '' : ' cvc-recto--seul'}">`
         + (m.logoUrl ? `<img class="cvc-logo${surCouleur ? ' cvc-logo--blanc' : ''}" src="${esc(m.logoUrl)}" alt="">` : '<div class="cvc-logo-manque">Logo du magasin à choisir</div>')
-        + (o.nom ? `<div class="cvc-recto__filet"></div><div class="cvc-recto__nom">${esc(m.name)}</div>` : '') + '</div>';
+        + (o.nom ? `<div class="cvc-recto__filet"></div><div class="cvc-recto__nom">${esc(m.name)}</div>` : '') + '</div>'
+        + (o.illu && o.place === 'recto' ? illuFace('recto') : '');
     } else {
       const q = qrDe(m, o);
-      h = `<div class="cvc-verso"><div class="cvc-verso__texte"><div class="cvc-verso__qui">L’Atelier By — ${esc(m.name)}</div><div class="cvc-verso__filet"></div>`
+      h = (o.illu && o.place === 'verso' ? illuFace('verso') : '') + `<div class="cvc-verso"><div class="cvc-verso__texte"><div class="cvc-verso__qui">L’Atelier By — ${esc(m.name)}</div><div class="cvc-verso__filet"></div>`
         + lignes(m, o).map(l => `<p class="cvc-ligne cvc-ligne--${l[0]}">${esc(l[1])}</p>`).join('') + '</div>'
         + (q ? `<div class="cvc-verso__qr"><div class="cvc-qr">${qrSvg(q.url)}</div><div class="cvc-verso__qrlib">${esc(q.lib)}</div></div>` : '') + '</div>';
     }
-    return `<div class="cvc-face cvc-face--${cote}${cote === 'recto' ? ' cvc-face--' + o.recto : ''}" style="${styleCouleurs()}" lang="${nl ? 'nl' : 'fr'}"><div class="cvc-trim">${h}</div></div>`;
+    return `<div class="cvc-face cvc-face--${cote}${cote === 'recto' ? ' cvc-face--' + o.recto : ''} cvc-police--${o.police}" style="${styleCouleurs()}" lang="${nl ? 'nl' : 'fr'}"><div class="cvc-trim">${h}</div></div>`;
   }
 
   /* --- l'impression ----------------------------------------------------------------------------------------------- */
@@ -202,7 +266,7 @@
   }
   function plancheA4(cote) {
     const c = (st.d && st.d.colors) || {};
-    const fond = cote === 'recto' && st.o.recto === 'couleur' ? c.primary : c.secondary;
+    const fond = cote === 'recto' && st.o.recto === 'couleur' ? principale() : c.secondary;
     const f = face(cote);
     let h = `<div class="cvc-fond" style="left:${PL_G}mm;top:${PL_H}mm;width:${CARTE.w * GRILLE.c}mm;height:${CARTE.h * GRILLE.l}mm;background:${esc(fond || 'transparent')}"></div>`;
     for (let i = 0; i < GRILLE.c * GRILLE.l; i++) {
@@ -228,7 +292,8 @@
     const w = window.open('', '_blank');
     if (!w) { st.note = { ko: true, t: 'Le navigateur a bloqué la fenêtre d’impression : autorisez les fenêtres pour ce site, puis recommencez.' }; rendre(); return; }
     const taille = imprimeur ? { w: CARTE.w + (FP + TRAITS) * 2, h: CARTE.h + (FP + TRAITS) * 2 } : A4;
-    const pages = imprimeur ? feuilleImprimeur('recto') + feuilleImprimeur('verso') : plancheA4('recto') + plancheA4('verso');
+    const pages = (imprimeur ? feuilleImprimeur('recto') + feuilleImprimeur('verso') : plancheA4('recto') + plancheA4('verso'))
+      + (st.o.illu ? `<img class="cvc-pre" src="${esc(st.o.illu.url)}" alt="">` : '');
     const titre = ['Cartes de visite', nomDuMagasin(), st.o.lang.toUpperCase(), imprimeur ? 'imprimeur' : 'planche A4'].join(' – ').replace(/[<>&"]/g, '');
     w.document.open();
     w.document.write(`<!doctype html><html lang="${st.o.lang}"><head><meta charset="utf-8"><title>${titre}</title><style>${polices()}${CSS_CARTE}`
@@ -243,10 +308,19 @@
   }
 
   /* --- le logo du magasin : la médiathèque du réseau et du magasin ---------------------------------------------- */
-  function ouvrirLogo() {
-    if (st.logo && st.logo.ouvert) { st.logo.ouvert = false; rendre(); return; }
-    st.logo = { ouvert: true, items: null, err: null, q: '', page: 1, total: 0, enCours: null };
+  /** La médiathèque, pour le logo (`cible` logo) ou pour l'illustration (`illu`). */
+  function ouvrirLogo(cible) {
+    cible = cible || 'logo';
+    if (st.logo && st.logo.ouvert && st.logo.cible === cible) { st.logo.ouvert = false; rendre(); return; }
+    st.logo = { ouvert: true, cible, items: null, err: null, q: '', page: 1, total: 0, enCours: null };
     chargerMedias();
+  }
+  function poserIllu(id) {
+    const L = st.logo; if (!L) { return; }
+    const x = (L.items || []).find(i => +i.id === +id);
+    if (!x) { return; }
+    st.o.illu = { id: +x.id, name: x.name || '', url: x.url };
+    L.ouvert = false; st.note = null; garder(); rendre();
   }
   function chargerMedias() {
     const L = st.logo; if (!L) { return; }
@@ -277,14 +351,23 @@
   }
   function logoHtml() {
     const L = st.logo; if (!L || !L.ouvert) { return ''; }
-    const m = st.d.shop, ec = L.enCours;
+    const m = st.d.shop, ec = L.enCours, illu = L.cible === 'illu';
     const pages = Math.max(1, Math.ceil((L.total || 0) / 24));
+    const choisi = illu ? (st.o.illu ? st.o.illu.id : null) : m.logoMediaId;
     let grille;
     if (L.items === null) { grille = '<div class="cv-attente">Lecture de la médiathèque…</div>'; }
-    else if (!L.items.length) { grille = `<div class="cv-attente">${L.q.trim() ? 'Aucune image à ce nom.' : 'Aucune image : importez le logo du magasin.'}</div>`; }
+    else if (!L.items.length) { grille = `<div class="cv-attente">${L.q.trim() ? 'Aucune image à ce nom.' : (illu ? 'Aucune image dans la médiathèque.' : 'Aucune image : importez le logo du magasin.')}</div>`; }
     else {
-      grille = '<div class="cv-medias">' + L.items.map(x => `<button type="button" class="cv-media${+x.id === +m.logoMediaId ? ' on' : ''}" data-cv-media="${+x.id}"${ec ? ' disabled' : ''} title="${esc(x.name)}">`
+      grille = '<div class="cv-medias">' + L.items.map(x => `<button type="button" class="cv-media${+x.id === +choisi ? ' on' : ''}" ${illu ? 'data-cv-illu' : 'data-cv-media'}="${+x.id}"${ec ? ' disabled' : ''} title="${esc(x.name)}">`
         + `<img src="${esc(x.thumbnailUrl || x.url)}" alt="" loading="lazy"><span>${ec === String(x.id) ? 'Enregistrement…' : esc(x.name)}</span></button>`).join('') + '</div>';
+    }
+    const pied = pages > 1 ? `<div class="cv-pages"><button type="button" class="cv-lien" data-cv-act="prec"${L.page <= 1 ? ' disabled' : ''}>‹ Précédentes</button><span>${L.page} / ${pages}</span><button type="button" class="cv-lien" data-cv-act="suiv"${L.page >= pages ? ' disabled' : ''}>Suivantes ›</button></div>` : '';
+    if (illu) {
+      return `<div class="cv-logo"><div class="cv-logo-hd"><b>Une illustration de la médiathèque</b>
+        <input type="search" class="cv-champ" data-cv-q placeholder="Chercher une image" value="${esc(L.q)}" aria-label="Chercher une image">
+        <button type="button" class="cv-lien" data-cv-act="fermer">Fermer</button></div>
+        ${L.err ? `<div class="cv-ko">${esc(L.err)}</div>` : ''}${grille}${pied}
+        <div class="cv-aide">Un dessin au trait sur fond transparent (PNG) : il prend la couleur de la carte.</div></div>`;
     }
     return `<div class="cv-logo"><div class="cv-logo-hd"><b>Le logo du magasin</b>
         <input type="search" class="cv-champ" data-cv-q placeholder="Chercher une image" value="${esc(L.q)}" aria-label="Chercher une image">
@@ -301,7 +384,43 @@
     return `<div class="cv-opt"><b>${titre}</b><div class="cv-seg" role="group" aria-label="${esc(titre)}">`
       + choix.map(c => `<button type="button" class="${st.o[cle] === c[0] ? 'on' : ''}" aria-pressed="${st.o[cle] === c[0]}" data-cv-o="${cle}" data-v="${c[0]}">${c[1]}</button>`).join('') + '</div></div>';
   }
-  function coche(cle, lib) { return `<label class="cv-coche"><input type="checkbox" data-cv-c="${cle}"${st.o[cle] ? ' checked' : ''}>${lib}</label>`; }
+  /** La couleur de la carte : une couleur de la charte publiée (la pastille la montre). */
+  function couleursHtml() {
+    const c = st.d.colors || {};
+    const ch = [['primary', 'Principale'], ['accent', 'Accent'], ['ink', 'Encre']].filter(x => /^#[0-9a-f]{3,8}$/i.test(String(c[x[0]] || '')));
+    return `<div class="cv-opt"><b>Couleur</b><div class="cv-seg" role="group" aria-label="Couleur">` + ch.map(x => `<button type="button" class="${st.o.couleur === x[0] ? 'on' : ''}" aria-pressed="${st.o.couleur === x[0]}" data-cv-g="couleur" data-v="${x[0]}">`
+      + `<i class="cv-pastille" style="background:${esc(c[x[0]])}"></i>${x[1]}</button>`).join('') + '</div></div>';
+  }
+  /** La police du nom (recto) et du titre (verso), chaque bouton écrit dans la sienne. */
+  function policeHtml() {
+    const ch = [['vank', 'Vank', "'CvVank'"], ['gotham', 'Gotham', "'CvGotham'"], ['playwrite', 'Manuscrite', "'CvScript'"]];
+    return `<div class="cv-opt"><b>Police du nom</b><div class="cv-seg" role="group" aria-label="Police du nom">` + ch.map(x => `<button type="button" class="${st.o.police === x[0] ? 'on' : ''}" aria-pressed="${st.o.police === x[0]}" data-cv-g="police" data-v="${x[0]}" style="font-family:${x[2]},sans-serif">${x[1]}</button>`).join('') + '</div></div>';
+  }
+  function illuHtml() {
+    const i = st.o.illu;
+    return '<div class="cv-opt"><b>Illustration</b>' + (i
+      ? `<div class="cv-illu-l"><img src="${esc(i.url)}" alt=""><span>${esc(i.name)}</span><button type="button" class="cv-lien" data-cv-act="illu">Changer</button><button type="button" class="cv-lien" data-cv-act="sansillu">Retirer</button></div>`
+        + `<div class="cv-seg" role="group" aria-label="Place de l’illustration">${[['recto', 'Au recto'], ['verso', 'Au verso']].map(x => `<button type="button" class="${st.o.place === x[0] ? 'on' : ''}" aria-pressed="${st.o.place === x[0]}" data-cv-g="place" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`
+      : '<div><button type="button" class="btn btn--sm" data-cv-act="illu">Choisir une illustration</button></div>') + '</div>';
+  }
+  /** Les lignes de la carte : le nom et l'adresse toujours, les autres à l'interrupteur du design system. Une ligne vide
+   *  dans la fiche n'a pas d'interrupteur : elle ne s'imprime pas. */
+  function lignesHtml() {
+    const m = st.d.shop, o = st.o, nl = o.lang === 'nl';
+    const L = [
+      ['', 'Nom', 'L’Atelier By — ' + m.name],
+      ['', 'Adresse', m.address],
+      ['nom', 'Nom sous le logo', m.name],
+      ['tel', 'Téléphone', m.phone],
+      ['tel2', 'Téléphone 2', m.phone2],
+      ['email', 'E-mail', m.email],
+      ['horaires', 'Horaires', ligneHoraires(m, nl)],
+      ['web', 'Webshop', web(m.qrUrl)],
+    ].filter(x => x[0] === '' || x[0] === 'nom' || String(x[2] || '').trim() !== '');
+    return '<div class="cv-opt"><b>Lignes de la carte</b><div class="cv-lg">' + L.map(x => `<div class="cv-lg-l${x[0] && !o[x[0]] ? ' off' : ''}"><span class="cv-lg-n">${x[1]}</span><span class="cv-lg-v">${esc(x[2] || '')}</span>`
+      + (x[0] ? `<button type="button" class="switch cv-sw${o[x[0]] ? ' is-on' : ''}" role="switch" aria-checked="${!!o[x[0]]}" aria-label="${esc(x[1])}" data-cv-t="${x[0]}"><span class="switch__track" aria-hidden="true"></span></button>`
+        : '<span class="cv-lg-t">toujours</span>') + '</div>').join('') + '</div></div>';
+  }
   function rendre() {
     const el = st.el; if (!el) { return; }
     let h;
@@ -327,7 +446,11 @@
             ${seg('recto', 'Recto', [['couleur', 'Couleur'], ['papier', 'Papier']])}
             ${seg('qr', 'QR au verso', [['webshop', 'Webshop'], ['maps', 'Google Maps'], ['aucun', 'Aucun']])}
             ${seg('lang', 'Langue', [['fr', 'Français'], ['nl', 'Néerlandais']])}
-            <div class="cv-opt">${coche('horaires', 'Horaires')}${coche('nom', 'Nom du magasin sous le logo')}</div>
+            ${couleursHtml()}
+            ${policeHtml()}
+            ${illuHtml()}
+            ${lignesHtml()}
+            ${st.garde ? `<div class="${st.garde.ko ? 'cv-ko' : 'cv-gris'}">${esc(st.garde.t)}</div>` : ''}
             <div class="cv-acts"><button type="button" class="btn btn--primary" data-cv-print="planche"${bloque ? ' disabled' : ''}>Planche A4 · 10 cartes</button><button type="button" class="btn" data-cv-print="imprimeur"${bloque || st.deborde ? ' disabled' : ''}>PDF pour l’imprimeur</button></div>
             ${st.note ? `<div class="${st.note.ko ? 'cv-ko' : 'cv-gris'}">${esc(st.note.t)}</div>` : ''}
           </div></div>
@@ -355,12 +478,19 @@
     el.addEventListener('click', ev => {
       const o = ev.target.closest('[data-cv-o]');
       if (o) { st.o[o.dataset.cvO] = o.dataset.v; st.note = null; rendre(); return; }
+      const g = ev.target.closest('[data-cv-g]');
+      if (g) { if (st.o[g.dataset.cvG] !== g.dataset.v) { st.o[g.dataset.cvG] = g.dataset.v; st.note = null; garder(); } rendre(); return; }
+      const t = ev.target.closest('[data-cv-t]');
+      if (t) { st.o[t.dataset.cvT] = !st.o[t.dataset.cvT]; st.note = null; garder(); rendre(); return; }
+      const il = ev.target.closest('[data-cv-illu]'); if (il) { poserIllu(+il.dataset.cvIllu); return; }
       const p = ev.target.closest('[data-cv-print]'); if (p) { if (!p.disabled) { imprimer(p.dataset.cvPrint); } return; }
       const md = ev.target.closest('[data-cv-media]'); if (md) { poserLogo(+md.dataset.cvMedia); return; }
       const a = ev.target.closest('[data-cv-act]'); if (!a || a.disabled) { return; }
       const L = st.logo;
       switch (a.dataset.cvAct) {
-        case 'logo': ouvrirLogo(); break;
+        case 'logo': ouvrirLogo('logo'); break;
+        case 'illu': ouvrirLogo('illu'); break;
+        case 'sansillu': st.o.illu = null; st.note = null; garder(); rendre(); break;
         case 'fermer': if (L) { L.ouvert = false; rendre(); } break;
         case 'retirer': poserLogo(null); break;
         case 'prec': if (L && L.page > 1) { L.page--; chargerMedias(); } break;
@@ -370,7 +500,6 @@
       }
     });
     el.addEventListener('change', ev => {
-      const c = ev.target.closest('[data-cv-c]'); if (c) { st.o[c.dataset.cvC] = c.checked; st.note = null; rendre(); return; }
       const f = ev.target.closest('[data-cv-import]'); if (f && f.files && f.files[0]) { importer(f.files[0]); }
     });
     let minuterie = null;
@@ -386,10 +515,10 @@
       if (o && o.apiBase) { st.api = o.apiBase; }
       if (o && typeof o.aller === 'function') { st.aller = o.aller; }
       if (!st.el) { st.el = document.createElement('div'); st.el.className = 'cv'; brancher(st.el); }
-      if (st.shop !== String(shop)) { st.shop = String(shop); st.d = null; st.err = null; st.note = null; st.logo = null; st.deborde = false; }
+      if (st.shop !== String(shop)) { clearTimeout(minGarde); envoiGarde++; st.shop = String(shop); st.d = null; st.err = null; st.note = null; st.logo = null; st.garde = null; st.deborde = false; }
       if (st.lu !== st.shop) { charger(); } else { rendre(); }
       return st.el;
     },
-    relire() { if (st.shop) { st.d = null; st.logo = null; charger(); } },
+    relire() { if (st.shop) { clearTimeout(minGarde); envoiGarde++; st.d = null; st.logo = null; st.garde = null; charger(); } },
   };
 })();

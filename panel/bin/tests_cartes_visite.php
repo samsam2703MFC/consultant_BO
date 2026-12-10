@@ -10,7 +10,7 @@ ob_start(); // http_response_code(), sans en-têtes déjà partis
  *
  * Le relais (`/dashboard/catalogues/carte-visite`, panel/src/catalogues_magasin.php), de bout en bout : la vraie route
  * cmRoute et le vrai appel HTTP, face à un Marketing simulé (`php -S` sur 127.0.0.1, qui note chaque demande). Le chemin
- * d'intégration et le jeton de service, le magasin de la session (jamais celui du corps), le corps du PUT réduit au logo,
+ * d'intégration et le jeton de service, le magasin de la session (jamais celui du corps), le corps du PUT réduit au logo et aux choix de la carte,
  * les adresses du Marketing récrites pour le navigateur, un Marketing plus ancien (404 sans enveloppe : « mise à jour à
  * déployer »), une méthode inconnue. Puis la page (panel/public/dashboard/cartes.js) et son branchement, lus comme texte.
  */
@@ -30,15 +30,20 @@ header('Content-Type: application/json');
 $hote = 'http://' . $_SERVER['HTTP_HOST'];
 if (preg_match('#^/marketing/api/v1/integration/marketing/shops/3/business-card$#', $uri)) {
     $logo = 'logo-gosselies.png';
+    $options = ['color' => 'primary', 'font' => 'vank', 'illustrationMediaId' => 11, 'illustrationPlace' => 'recto',
+        'lines' => ['name' => true, 'phone' => true, 'phone2' => true, 'email' => true, 'hours' => true, 'web' => true]];
     if ($_SERVER['REQUEST_METHOD'] === 'PUT') {
         $b = json_decode($corps, true);
-        $logo = ($b['logoMediaId'] ?? null) === null ? null : 'media-' . (int) $b['logoMediaId'] . '.png';
+        if (array_key_exists('logoMediaId', $b)) { $logo = $b['logoMediaId'] === null ? null : 'media-' . (int) $b['logoMediaId'] . '.png'; }
+        if (isset($b['options'])) { $options = array_replace($options, $b['options']); }
     }
+    $illu = $options['illustrationMediaId'] === null ? null : ['id' => $options['illustrationMediaId'], 'name' => 'Motif', 'url' => $hote . '/marketing/media/illu-' . $options['illustrationMediaId'] . '.png'];
     echo json_encode(['success' => true, 'data' => ['shop' => ['erpShopId' => 3, 'name' => 'Gosselies', 'address' => 'Rue du Pircha 202, 6041 Gosselies',
         'hours' => '6h00–18h00', 'hoursNl' => null, 'phone' => '071.218.001', 'phone2' => null, 'email' => 'gosselies@atelierby.be',
         'openingHoursFr' => null, 'openingHoursNl' => null, 'logoMediaId' => $logo ? 12 : null, 'logoUrl' => $logo ? $hote . '/marketing/media/' . $logo : null,
         'qrUrl' => 'https://webshop.atelierby.be/?shop=3', 'mapsUrl' => 'https://maps.google.com/?cid=18416234069906843443', 'missing' => [], 'error' => null],
-        'colors' => ['primary' => '#8D1D2C', 'secondary' => '#F5EFE4', 'accent' => '#B0792A', 'ink' => '#241C1A', 'rule' => '#F2C9A0']], 'meta' => []]);
+        'colors' => ['primary' => '#8D1D2C', 'secondary' => '#F5EFE4', 'accent' => '#B0792A', 'ink' => '#241C1A', 'rule' => '#F2C9A0'],
+        'options' => $options, 'illustration' => $illu], 'meta' => []]);
     return true;
 }
 // Un Marketing plus ancien que la v1.33 : sa réponse à une route qu'il ne connaît pas (Response::notFound, sans enveloppe).
@@ -103,6 +108,8 @@ verifie('GET : aucun corps ne part', ($j[0]['corps'] ?? 'x') === '');
 verifie('GET : le logo récrit vers l’adresse que joint le navigateur', ($r['data']['shop']['logoUrl'] ?? '') === 'http://cockpit.test/marketing/media/logo-gosselies.png', (string) ($r['data']['shop']['logoUrl'] ?? ''));
 verifie('GET : le webshop et Google Maps restent tels quels', ($r['data']['shop']['qrUrl'] ?? '') === 'https://webshop.atelierby.be/?shop=3' && str_starts_with((string) ($r['data']['shop']['mapsUrl'] ?? ''), 'https://maps.google.com/'));
 verifie('GET : les couleurs de la charte publiée', ($r['data']['colors']['primary'] ?? '') === '#8D1D2C');
+verifie('GET : les choix gardés passent, l’illustration récrite vers l’adresse que joint le navigateur (le masque CSS veut la même origine)',
+    ($r['data']['options']['font'] ?? '') === 'vank' && ($r['data']['illustration']['url'] ?? '') === 'http://cockpit.test/marketing/media/illu-11.png', json_encode($r['data']['illustration'] ?? null));
 
 $GLOBALS['corps'] = ['logoMediaId' => 27, 'shop' => 9, 'name' => 'Autre', 'address' => 'ailleurs'];
 $r = cmRoute('PUT', '/dashboard/catalogues/carte-visite');
@@ -110,6 +117,15 @@ $j = lireJournal($journal);
 verifie('PUT : 200, la carte relue avec son nouveau logo', http_response_code() === 200 && ($r['data']['shop']['logoUrl'] ?? '') === 'http://cockpit.test/marketing/media/media-27.png', json_encode($r));
 verifie('PUT : le corps réduit au logo (ni magasin, ni nom, ni adresse)', count($j) === 1 && $j[0]['m'] === 'PUT' && json_decode((string) $j[0]['corps'], true) === ['logoMediaId' => 27], json_encode($j));
 verifie('PUT : toujours au magasin de la session', ($j[0]['uri'] ?? '') === '/marketing/api/v1/integration/marketing/shops/3/business-card');
+
+$choix = ['color' => 'accent', 'font' => 'playwrite', 'illustrationMediaId' => 9, 'illustrationPlace' => 'verso', 'lines' => ['phone2' => false]];
+$GLOBALS['corps'] = ['options' => $choix, 'shop' => 9, 'logoUrl' => 'http://ailleurs/x.png'];
+$r = cmRoute('PUT', '/dashboard/catalogues/carte-visite');
+$j = lireJournal($journal);
+verifie('PUT {options} : les choix partent tels quels, seuls (ni magasin, ni adresse de logo), au magasin de la session',
+    count($j) === 1 && json_decode((string) $j[0]['corps'], true) === ['options' => $choix] && ($j[0]['uri'] ?? '') === '/marketing/api/v1/integration/marketing/shops/3/business-card', json_encode($j));
+verifie('PUT {options} : la carte relue, illustration au verso, récrite', http_response_code() === 200 && ($r['data']['options']['illustrationPlace'] ?? '') === 'verso'
+    && ($r['data']['illustration']['url'] ?? '') === 'http://cockpit.test/marketing/media/illu-9.png', json_encode($r));
 
 $GLOBALS['corps'] = ['logoMediaId' => null];
 $r = cmRoute('PUT', '/dashboard/catalogues/carte-visite');
@@ -150,7 +166,16 @@ verifie('la vue est permise à l’adresse (liste des vues)', (bool) preg_match(
 preg_match_all("#appel\\('(GET|PUT|POST)', '(/[^'?]+)#", $js, $m);
 verifie('cartes.js lit et écrit par le relais du magasin, rien d’autre',
     array_values(array_unique($m[2])) === ['/dashboard/catalogues/carte-visite', '/dashboard/catalogues/medias'], json_encode($m[2]));
-verifie('le PUT n’envoie que le logo', (bool) preg_match("#appel\\('PUT', '/dashboard/catalogues/carte-visite' \\+ qs\\(\\), \\{ logoMediaId: [^}]+\\}\\)#", $js));
+verifie('le PUT n’envoie que le logo, ou les choix', (bool) preg_match("#appel\\('PUT', '/dashboard/catalogues/carte-visite' \\+ qs\\(\\), \\{ logoMediaId: [^}]+\\}\\)#", $js)
+    && str_contains($js, "appel('PUT', '/dashboard/catalogues/carte-visite' + qs(), { options: versServeur() })"));
+verifie('les choix gardés : couleur de la charte, trois polices, illustration recto ou verso, six lignes (ni nom ni adresse)',
+    str_contains($js, "const LIGNES = { nom: 'name', tel: 'phone', tel2: 'phone2', email: 'email', horaires: 'hours', web: 'web' };")
+        && str_contains($js, "['primary', 'accent', 'ink'].includes(op.color)") && str_contains($js, "['vank', 'gotham', 'playwrite'].includes(op.font)")
+        && str_contains($js, "['recto', 'verso'].includes(op.illustrationPlace)"));
+verifie('un Marketing d’avant la v1.34 (sans options) : rien n’est envoyé, l’écran le dit', str_contains($js, "if (st.ancien) { st.garde = { ko: false, t: 'Le Marketing ne garde pas encore ces choix (v1.34) : mise à jour à déployer."));
+verifie('l’illustration attendue avant d’imprimer, la police manuscrite dans la fenêtre d’impression',
+    str_contains($js, '<img class="cvc-pre" src=') && str_contains($js, "face('CvScript', 'PlaywriteDEVA-Regular.ttf', 400)"));
+verifie('les interrupteurs du design system, pas de case à cocher', str_contains($js, 'class="switch cv-sw') && !str_contains($js, 'data-cv-c='));
 verifie('sans logo du magasin, aucune impression (et le logo de la charte n’est jamais mis à sa place)', str_contains($js, "if (!m.logoUrl) { st.note = { ko: true") && !str_contains($js, 'assets/img/logo'));
 verifie('le texte qui dépasse sort du PDF de l’imprimeur, pas de la planche', str_contains($js, "if (imprimeur && st.deborde)"));
 verifie('« la signaler au siège » ouvre une nouvelle demande d’Assistance', str_contains($js, "st.aller('assistance', { onglet: 'demandes', nouvelle: true })"));

@@ -1324,7 +1324,7 @@ chaque photo `source` (`media` · `illustration`, `mediaId` null pour l'illustra
 `PRESENTATION_NO_DRAWING`. Un design d'avant garde son rendu (`layout: pleine` d'avant compris). Le dashboard franchisé
 (`consultant_BO`, `panel/public/dashboard/catalogue.js`) dessine les mêmes places et l'illustration.
 
-### 14.z La carte de visite d'une boutique (10 décembre 2026, OpenAPI v1.33)
+### 14.z La carte de visite d'une boutique (10 décembre 2026, OpenAPI v1.33, choix v1.34)
 
 Sam : « rajouter le générateur de cartes de visite dans le dashboard franchisé » (maquette consultant_BO
 `panel/docs/maquettes/cartes-de-visite`, validée : « Oui code A », le logo choisi par le magasin). Le dashboard dessine
@@ -1338,6 +1338,15 @@ et imprime la carte lui-même ; il lit ici ce que les cartes du réseau (Imprim�
 Jeton de service (`X-Service-Token`), boutique du chemin (identifiant de caisse ERP) : inconnue, 404. Tests :
 `api/tests/smoke.php` (« carte de visite (boutique) »). Écart résiduel : ceux des routes d'intégration voisines (préfixe,
 enveloppe déjà conforme) ; aucun nouveau.
+
+**v1.34, les choix de la carte** (10/12/2026, Sam : « choix des couleurs et type de typo, une illustration de la
+médiathèque », « un toggle sur les lignes non obligatoires », puis « Coder la maquette 2 ») : gardés pour la boutique
+(migration 062, `mar_catalogue_shop_contact.card_options`, un JSON). Le GET rend aussi `options` (couleur de la charte
+`primary|accent|ink`, police `vank|gotham|playwrite`, illustration et sa place `recto|verso`, lignes `name, phone, phone2,
+email, hours, web` ; jamais réglée : `BUSINESS_CARD_OPTIONS`) et `illustration` (`{id, name, url}`, null si l'image a été
+archivée depuis). Le PUT prend `{logoMediaId?, options?}` ; un choix absent garde sa valeur ; une valeur hors liste, une
+ligne inconnue (le nom et l'adresse s'impriment toujours), une illustration d'une autre boutique ou pas une image : 422,
+champ nommé (`options.color`…), rien n'est écrit, logo compris. Écart résiduel : aucun nouveau.
 
 ## 15. Le référentiel des agences en écriture (21 novembre 2026)
 

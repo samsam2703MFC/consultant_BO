@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-10T19:01:31Z",
+ "genere": "2026-12-10T19:34:07Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -1797,7 +1797,7 @@
      ],
      "chemin": "/dashboard/catalogues…",
      "handler": "cmRoute",
-     "source": "panel/src/catalogues_magasin.php:237",
+     "source": "panel/src/catalogues_magasin.php:238",
      "resume": "Les routes /dashboard/catalogues* : la réponse (tableau), ou null si la route n'est pas la sienne."
     }
    ]
@@ -1808,8 +1808,9 @@
     "GET"
    ],
    "fichiers": [
-    "cartes.js:263",
-    "cartes.js:58"
+    "cartes.js:100",
+    "cartes.js:337",
+    "cartes.js:68"
    ],
    "magasin": true,
    "routes": [
@@ -1819,7 +1820,7 @@
      ],
      "chemin": "/dashboard/catalogues…",
      "handler": "cmRoute",
-     "source": "panel/src/catalogues_magasin.php:237",
+     "source": "panel/src/catalogues_magasin.php:238",
      "resume": "Les routes /dashboard/catalogues* : la réponse (tableau), ou null si la route n'est pas la sienne."
     }
    ]
@@ -1840,7 +1841,7 @@
      ],
      "chemin": "/dashboard/catalogues…",
      "handler": "cmRoute",
-     "source": "panel/src/catalogues_magasin.php:237",
+     "source": "panel/src/catalogues_magasin.php:238",
      "resume": "Les routes /dashboard/catalogues* : la réponse (tableau), ou null si la route n'est pas la sienne."
     }
    ]
@@ -1851,8 +1852,8 @@
     "GET"
    ],
    "fichiers": [
-    "cartes.js:255",
-    "cartes.js:274"
+    "cartes.js:329",
+    "cartes.js:348"
    ],
    "magasin": true,
    "routes": [
@@ -1862,7 +1863,7 @@
      ],
      "chemin": "/dashboard/catalogues…",
      "handler": "cmRoute",
-     "source": "panel/src/catalogues_magasin.php:237",
+     "source": "panel/src/catalogues_magasin.php:238",
      "resume": "Les routes /dashboard/catalogues* : la réponse (tableau), ou null si la route n'est pas la sienne."
     }
    ]

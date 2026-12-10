@@ -253,6 +253,39 @@ final class CatalogueRepository
         return $out;
     }
 
+    /**
+     * Les choix de la carte de visite d'une boutique (`card_options`, migration 062) ; null : jamais choisis.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function businessCardOptions(int $shopId): ?array
+    {
+        $statement = Database::connection()->prepare('SELECT card_options FROM mar_catalogue_shop_contact WHERE shop_id = :shop');
+        $statement->execute(['shop' => $shopId]);
+        $value = $statement->fetchColumn();
+        $decoded = is_string($value) ? json_decode($value, true) : null;
+
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * Écrit les choix de la carte de visite (déjà validés par le service) sans toucher aux coordonnées de la boutique.
+     *
+     * @param array<string,mixed> $options
+     */
+    public function saveBusinessCardOptions(int $shopId, array $options, int $userId): void
+    {
+        $statement = Database::connection()->prepare(
+            'INSERT INTO mar_catalogue_shop_contact (shop_id, card_options, updated_by) VALUES (:shop, :options, :user)
+             ON DUPLICATE KEY UPDATE card_options = VALUES(card_options), updated_by = VALUES(updated_by)'
+        );
+        $statement->execute([
+            'shop'    => $shopId,
+            'options' => json_encode($options, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            'user'    => $userId > 0 ? $userId : null,
+        ]);
+    }
+
     /** Écrit la couleur et le modèle d'une gamme (null : par défaut / pas de modèle). */
     public function saveGamme(int $gammeId, ?string $color, ?array $presentation, ?int $userId): void
     {

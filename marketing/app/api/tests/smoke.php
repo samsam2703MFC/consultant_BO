@@ -6668,6 +6668,8 @@ check('dernière page : refusés (422, champ nommé) — téléphone en lettres,
 // la dernière page), une image du réseau ou à elle ; idempotent ; 422 sans rien écrire ; 401 ; 404.
 $jetonAvantCarte = $_SERVER['HTTP_X_SERVICE_TOKEN'] ?? null;
 $_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-CATALOGUES-TEST';
+// Les choix de la carte repartent de rien à chaque passage (la recette tourne deux fois sur la même base).
+$pdo->exec('UPDATE mar_catalogue_shop_contact SET card_options = NULL');
 $carteA = call($catRouter, 'GET', $SA . '/business-card');
 $logoCarte = call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['sombreffe']]);
 $logoCarte2 = call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['sombreffe']]);
@@ -6710,6 +6712,51 @@ check('carte de visite (boutique) : refusés (422, champ nommé) — logo d’un
         && $sansJetonCarte['status'] === 401 && $fauxJetonCarte['status'] === 401 && $inconnueCarte['status'] === 404
         && $effaceCarte['status'] === 200 && array_key_exists('logoMediaId', $effaceCarte['body']['data']['shop'] ?? []) && $effaceCarte['body']['data']['shop']['logoMediaId'] === null,
     json_encode([array_map(static fn (array $r): mixed => $r['body'], $refusCarte), $sansJetonCarte['status'], $fauxJetonCarte['status'], $inconnueCarte['status'], $effaceCarte['body']], JSON_UNESCAPED_UNICODE));
+// Les choix de la carte (v1.34, maquette 2 : « choix des couleurs et type de typo, une illustration de la médiathèque »,
+// « un toggle sur les lignes non obligatoires ») : gardés pour la boutique, un choix absent garde sa valeur.
+$defautCarte = \Marketing\Service\CatalogueService::BUSINESS_CARD_OPTIONS;
+$choixCarte = call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['color' => 'accent', 'font' => 'gotham', 'illustrationMediaId' => $mediaTest['reseau'],
+    'illustrationPlace' => 'verso', 'lines' => ['phone2' => false, 'web' => false]]]);
+$choixCarte2 = call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['color' => 'accent', 'font' => 'gotham', 'illustrationMediaId' => $mediaTest['reseau'],
+    'illustrationPlace' => 'verso', 'lines' => ['phone2' => false, 'web' => false]]]);
+$policeCarte = call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['font' => 'playwrite']]);
+$attenduChoix = ['color' => 'accent', 'font' => 'playwrite', 'illustrationMediaId' => $mediaTest['reseau'], 'illustrationPlace' => 'verso',
+    'lines' => ['name' => true, 'phone' => true, 'phone2' => false, 'email' => true, 'hours' => true, 'web' => false]];
+$refusChoix = [
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['color' => 'secondary']]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['lines' => ['address' => false]]]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['illustrationMediaId' => $mediaTest['corbais']]]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['illustrationMediaId' => $mediaTest['video']]]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['size' => 'grande']]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['lines' => ['phone' => 'non']]]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => [1, 2]]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['font' => 'gotham'], 'logoMediaId' => $mediaTest['corbais']]),
+];
+$apresChoix = call($catRouter, 'GET', $SA . '/business-card');
+$voisineChoix = call($catRouter, 'GET', $SBo . '/business-card');
+$pdo->exec('UPDATE mar_media SET archived_at = NOW() WHERE id = ' . (int) $mediaTest['reseau']);
+$archiveeChoix = call($catRouter, 'GET', $SA . '/business-card');
+$pdo->exec('UPDATE mar_media SET archived_at = NULL WHERE id = ' . (int) $mediaTest['reseau']);
+check('carte de visite (boutique) : jamais réglée, les choix par défaut et pas d’illustration',
+    ($carteA['body']['data']['options'] ?? null) === $defautCarte && array_key_exists('illustration', $carteA['body']['data'] ?? []) && $carteA['body']['data']['illustration'] === null,
+    json_encode($carteA['body']['data']['options'] ?? null));
+check('carte de visite (boutique) : ses choix gardés (couleur, police, illustration du réseau au verso, lignes), idempotent ; un choix seul garde les autres ; la voisine garde les siens',
+    $choixCarte['status'] === 200 && ($choixCarte2['body']['data'] ?? null) === ($choixCarte['body']['data'] ?? 'x')
+        && ($choixCarte['body']['data']['illustration']['id'] ?? 0) === $mediaTest['reseau'] && ($choixCarte['body']['data']['illustration']['url'] ?? '') !== ''
+        && $policeCarte['status'] === 200 && ($policeCarte['body']['data']['options'] ?? null) === $attenduChoix
+        && ($voisineChoix['body']['data']['options'] ?? null) === $defautCarte,
+    json_encode([$choixCarte['body'], $policeCarte['body']['data']['options'] ?? null], JSON_UNESCAPED_UNICODE));
+check('carte de visite (boutique) : choix refusés (422, champ nommé) — couleur hors charte, ligne obligatoire, illustration d’une autre boutique ou pas une image, choix inconnu, pas un booléen, pas un objet, logo refusé avec un choix valable — rien n’est écrit',
+    array_map(static fn (array $r): int => $r['status'], $refusChoix) === [422, 422, 422, 422, 422, 422, 422, 422]
+        && array_map(static fn (array $r): string => (string) ($r['body']['error']['details'][0]['field'] ?? ''), $refusChoix)
+            === ['options.color', 'options.lines.address', 'options.illustrationMediaId', 'options.illustrationMediaId', 'options.size', 'options.lines.phone', 'options', 'logoMediaId']
+        && ($apresChoix['body']['data']['options'] ?? null) === $attenduChoix,
+    json_encode([array_map(static fn (array $r): mixed => $r['body']['error'] ?? $r['body'], $refusChoix), $apresChoix['body']['data']['options'] ?? null], JSON_UNESCAPED_UNICODE));
+check('carte de visite (boutique) : une illustration archivée depuis ne s’imprime plus (null), les autres choix restent',
+    $archiveeChoix['status'] === 200 && array_key_exists('illustration', $archiveeChoix['body']['data'] ?? []) && $archiveeChoix['body']['data']['illustration'] === null
+        && array_key_exists('illustrationMediaId', $archiveeChoix['body']['data']['options'] ?? []) && $archiveeChoix['body']['data']['options']['illustrationMediaId'] === null
+        && ($archiveeChoix['body']['data']['options']['font'] ?? '') === 'playwrite',
+    json_encode($archiveeChoix['body']['data'] ?? null, JSON_UNESCAPED_UNICODE));
 if ($jetonAvantCarte === null) {
     unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 } else {
