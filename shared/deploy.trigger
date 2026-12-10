@@ -651,3 +651,4 @@
 2026-12-10T13:37:45Z Assistant IA : le community manager compose des affiches A4, A3, A1 par Troop (budget IA du magasin) ; Réseaux sociaux devient son onglet (Sam, 10/12/2026)
 2026-12-10T13:59:03Z Fiches produits du webshop : textes FR / NL de 16 plats préparés, avec les intitulés de leurs ingrédients tirés des recettes TF Buddy ; plan fiches-plats dans le workflow d'envoi (Sam, 10/12/2026)
 2026-12-10T17:26:55Z Fiches produits du webshop : textes FR / NL de 15 salades, avec les intitulés de leurs ingrédients tirés des recettes TF Buddy ; plan fiches-salades dans le workflow d'envoi (Sam, 10/12/2026)
+2026-12-10T17:29:51Z Visites › lot 2, porte : l'essai dit la forme de la réponse de TF Buddy quand une création ne rend pas d'identifiant (code, noms des champs, inserted_id, status, message ; la réponse entière au rapport privé) ; rien n'est écrit en production
