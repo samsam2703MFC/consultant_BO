@@ -1,5 +1,5 @@
 {
- "version": "2026-12-10",
+ "version": "2026-12-10b",
  "objet": "Quiches (catégorie « Quiches », 13 produits) : information_1 (FR) et information_2 (NL), avec les ingrédients de la recette",
  "decision": "Sam, 10/12/2026 : « fais pareil pour les quiches » ; information_1 = FR, information_2 = NL (04/12/2026) ; une phrase de description, une phrase d'ingrédients ; les quiches sont livrées par la cuisine centrale SLFood et cuites en boutique : ingrédients tirés de leur recette dans l'ERP (19 cm, ou 26 cm quand l'ERP n'a que celle-là), sans emballage ni eau",
  "produits": [
@@ -53,7 +53,7 @@
   },
   {
    "id": 1410008,
-   "nom": "Quiche légumes du soleil – ⌀ 19 cm",
+   "nom": "Tian de Legumes",
    "information_1": "Quiche aux légumes, façon tian, de 19 cm, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, carottes, aubergines, courgettes, aneth, sel, poivre.",
    "information_2": "Groentequiche op zijn tian, van 19 cm, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, wortelen, aubergine, courgette, dille, zout, peper."
   },
