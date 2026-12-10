@@ -58,6 +58,16 @@
     'Avant de continuer': 'Voor je verdergaat', 'cette étape n’est pas remplie': 'deze stap is niet ingevuld', 'Étape remplie : la suite.': 'Stap ingevuld: verder.',
     'Visite pas encore démarrée': 'Bezoek nog niet gestart', 'prévue § à #:#': 'gepland op § om #:#', 'ouverte depuis le cockpit ou son QR code': 'geopend vanuit de cockpit of via de QR-code',
     'Démarrer la visite': 'Bezoek starten', 'commencé à #:#': 'gestart om #:#',
+    // Le rapport automatique (lot 3, 10/12/2026) : l'accord, la bande de l'enregistrement, le constat facultatif.
+    'Enregistrer la visite ?': 'Het bezoek opnemen?',
+    'Le son sert à écrire le brouillon du rapport. Les membres de l’équipe présents sont enregistrés aussi. Il est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles ; chez nous, il est effacé dès la transcription faite.':
+      'De opname dient om het ontwerp van het verslag te schrijven. De aanwezige teamleden worden ook opgenomen. Ze wordt uitgeschreven door ElevenLabs, dat ze bewaart volgens zijn gebruikelijke voorwaarden; bij ons wordt ze gewist zodra de uitschrift klaar is.',
+    'J’accepte l’enregistrement de la visite': 'Ik ga akkoord met de opname van het bezoek', 'Nom de qui accepte': 'Naam van wie akkoord gaat', 'accepté à #:#': 'akkoord om #:#',
+    'Démarrer et enregistrer': 'Starten en opnemen', 'Démarrer sans enregistrer': 'Starten zonder opname', 'sans accord, la visite se fait comme aujourd’hui': 'zonder akkoord verloopt het bezoek zoals vandaag',
+    'Enregistrement': 'Opname', 'Enregistrement arrêté': 'Opname gestopt', '# tranches envoyées': '# delen verzonden', '# tranche envoyée': '# deel verzonden', '# en attente de réseau': '# wachten op netwerk',
+    'Pause': 'Pauze', 'Reprendre': 'Hervatten', 'Arrêter': 'Stoppen',
+    'Facultatif : le brouillon viendra de l’enregistrement. Ce que vous écrivez ici l’emporte sur la proposition.': 'Optioneel: het ontwerp komt uit de opname. Wat u hier schrijft, gaat voor op het voorstel.',
+    'Cochez l’accord et écrivez le nom de qui accepte.': 'Vink het akkoord aan en schrijf de naam van wie akkoord gaat.', 'Le micro ne répond pas : la visite continue sans enregistrement.': 'De microfoon reageert niet: het bezoek gaat verder zonder opname.',
     // L'accueil : les boutiques et l'agenda.
     'Boutiques': 'Winkels', 'Agenda': 'Agenda', 'Les boutiques': 'De winkels', 'Agenda des contrôles': 'Controle-agenda', '# boutiques': '# winkels', '# boutique': '# winkel',
     '# en cours': '# bezig', '# cette semaine': '# deze week', 'tous les consultants': 'alle consultants', 'Aucune boutique à contrôler': 'Geen winkel te controleren',

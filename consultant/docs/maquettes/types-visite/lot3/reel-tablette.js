@@ -1,0 +1,276 @@
+/* Lot 3, Task 5 : la tablette RÉELLE — l'accord, l'enregistrement sur place, l'étape « constat » facultative — vérifiée et
+ * photographiée, à comparer aux maquettes apres-tablette-accord.png et apres-tablette-enregistrement.png (generer.js) :
+ *   reel-tablette-accord.png          la carte « Enregistrer la visite ? », case cochée et nom donné ;
+ *   reel-tablette-enregistrement.png  la bande de l'enregistrement (une tranche en attente de réseau), l'étape « Vu sur place et
+ *                                     recommandation » facultative ;
+ *   reel-tablette-sans-accord.png     une visite d'un type sans rapport automatique : la tablette d'aujourd'hui (avant-tablette-accord.png).
+ * TOUT EST LOCAL, comme ../lot2/reel-tablette.js : la tablette (consultant/public/controle/, visites.js, visites-enreg.js) est
+ * ouverte à une adresse fictive (http://cockpit.local/consulant_bo/controle/) dont chaque fichier est lu dans ce dépôt ; la garde est
+ * doublée ; toute autre adresse est refusée. L'API est simulée et garde ce qu'on lui écrit (la visite démarrée, l'accord) pour la
+ * relecture : GET /visites/app (la forme de ep_visites_app, `rapportAuto` et `enreg` compris), PUT /visites/{id}, POST
+ * /visites/{id}/accord, POST /visites/{id}/audio?segment=&index=, POST /visites/{id}/audio/fin ; « réseau coupé » : les appels à
+ * l'API échouent comme sans réseau. Le micro est simulé dans la page (getUserMedia, MediaRecorder) : une tranche part quand le
+ * script le dit, au lieu de toutes les 60 s ; son contenu est un en-tête WebM de quelques octets, pas du son.
+ * Sont des EXEMPLES : Magasin A, Consultant A, Franchisé A, les visites 501 à 503, les heures.
+ * Sortie 0 si toutes les vérifications passent, 1 sinon.
+ * Lancer : node consultant/docs/maquettes/types-visite/lot3/reel-tablette.js   (php et Playwright requis) */
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const { execFileSync } = require('child_process');
+const OUT = __dirname + '/', R = path.join(__dirname, '../../../../../');
+const BASE = 'http://cockpit.local/consulant_bo/';
+const SOURCES = ['shared', 'marketing', 'formation', 'consultant', 'panel', 'commercial', 'trooper', 'pilotage-reseau'];
+const DEF = JSON.parse(execFileSync('php', [path.join(__dirname, '../defauts.php')]).toString());
+
+const REG = DEF.types.find(t => t.code === 'reguliere');
+const JOUR = '2026-12-10', SHOP = '1';
+const SANS = { accordLe: null, accordPar: null, statut: null, tranches: 0 };
+const visite = (id, o) => Object.assign({ id, client_id: 'v' + id, shop: SHOP, consultant: 'c1', consultantNom: 'Consultant A', prevu_le: JOUR, debut_h: '09:00', duree_min: 90,
+  motif: null, statut: 'confirmee', commence_a: null, termine_a: null, sentiment: null, positif: null, notes: null, meteo: null, execution: null,
+  clients: null, causes: [], diagnostic: null, reco: null, type: 'reguliere', ics_seq: 0, maj_le: JOUR + ' 08:30:00', mode: 'sur_place', visioLien: null,
+  checklist: REG.checklist, score: null, annoncee: true, prep: null, prepEnvoyeeLe: null, odjEnvoyeLe: null, rapportStatut: null, rapportEnvoyeLe: null,
+  rapportLuLe: null, budgetCa: null, evaluation: null, personnel: null, outils: null, rapportAuto: true, enreg: Object.assign({}, SANS) }, o);
+// Les étapes ne bloquent pas, pour aller droit au constat ; le constat, lui, est bloquant comme le code le livre (BLOQUE_DEFAUT).
+const LIBRE = { photos_ext: false, photos_int: false, 'mod:*': false, pistes: false, constat: true, meteo: false, evaluation: false, outils: false };
+let VIS = visite(501);
+const app = () => ({ role: 'consultant', id: 'c1', shop: null, maintenant: JOUR + ' 09:02',
+  boutiques: [{ id: SHOP, nom: 'Atelier - Magasin A', court: 'Magasin A', feu: 'vert', motifs: [], visiteEnCours: VIS.statut === 'en_cours' ? VIS.id : null }],
+  consultants: [{ id: 'c1', nom: 'Consultant A', profil: '', profilNom: '' }], visites: [VIS], points: [], photos: [], plans: [], msp: {}, equipe: {},
+  checklist: REG.checklist, types: DEF.types, cadre: [], taches: [], delaisPoints: { P0: 2, P1: 7, P2: 14 }, causes: {}, causesDiag: {},
+  seuils: { etapesBloquantes: LIBRE }, reperesNiveaux: [], langues: {}, frequence: {}, rayons: [] });
+
+const GARDE = 'window.ACCES = { role: "siege", nom: "Siège", magasins: [] }; window.ACCES_PRET = Promise.resolve(window.ACCES);';
+// Le micro simulé : getUserMedia rend un flux vide ; MediaRecorder garde son état et n'émet une tranche que sur emettre().
+const MICRO = `(() => {
+  const flux = { getTracks: () => [{ stop() {} }], getAudioTracks: () => [{ stop() {} }] };
+  try { Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => flux } }); } catch (e) { navigator.mediaDevices.getUserMedia = async () => flux; }
+  window.__recs = [];
+  class FauxRec extends EventTarget {
+    constructor(f, o) { super(); this.stream = f; this.mimeType = (o && o.mimeType) || 'audio/webm'; this.state = 'inactive'; window.__recs.push(this); }
+    static isTypeSupported(t) { return /^audio\\/webm/.test(t); }
+    start(t) { this.state = 'recording'; this.timeslice = t; }
+    pause() { this.state = 'paused'; }
+    resume() { this.state = 'recording'; }
+    requestData() { this.emettre(); }
+    stop() { if (this.state === 'inactive') { return; } this.emettre(); this.state = 'inactive'; setTimeout(() => { const e = new Event('stop'); this.dispatchEvent(e); if (this.onstop) { this.onstop(e); } }, 0); }
+    emettre() {
+      const data = new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01])], { type: this.mimeType });
+      const e = new Event('dataavailable'); e.data = data; this.dispatchEvent(e); if (this.ondataavailable) { this.ondataavailable(e); }
+    }
+  }
+  window.MediaRecorder = FauxRec;
+})();`;
+const json = (r, o, s) => r.fulfill({ status: s || 200, contentType: 'application/json', body: JSON.stringify(o) });
+const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon' };
+const fichier = rel => { for (const d of SOURCES) { const f = path.join(R, d, 'public', rel); if (fs.existsSync(f) && fs.statSync(f).isFile()) { return f; } } return null; };
+
+const resultats = [];
+const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log((ok ? '  ✓ ' : '  ✗ ') + nom + (ok || !detail ? '' : ' — ' + detail)); };
+
+(async () => {
+  const b = await chromium.launch();
+  const c = await b.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 });
+  await c.addInitScript(MICRO);
+  const appels = []; let coupe = false; let refus = null;
+  await c.route('**/*', async r => {
+    const u = new URL(r.request().url()), m = r.request().method();
+    if (u.host !== 'cockpit.local') { return r.abort(); }
+    if (/\/api\//.test(u.pathname)) {
+      if (coupe) { return r.abort('internetdisconnected'); }
+      const chemin = u.pathname.replace(/^.*\/api\/cockpit/, '');
+      const brut = r.request().postDataBuffer();
+      const a = { m, chemin, q: u.search, type: r.request().headers()['content-type'] || '', octets: brut ? brut.length : 0, corps: null };
+      if (brut && /json/.test(a.type)) { try { a.corps = JSON.parse(brut.toString()); } catch (e) { /* illisible */ } }
+      appels.push(a);
+      if (m === 'GET' && /\/visites\/app$/.test(chemin)) { return json(r, app()); }
+      if (m === 'GET') { return json(r, {}); }
+      let mt;
+      if (m === 'PUT' && (mt = chemin.match(/^\/visites\/(\d+)$/)) && Number(mt[1]) === VIS.id) {
+        const x = Object.assign({}, a.corps || {}); delete x.qui;
+        Object.assign(VIS, x); if (x.statut === 'en_cours' && !VIS.commence_a) { VIS.commence_a = JOUR + ' 09:04:00'; }
+        return json(r, { ok: true, visite: VIS });
+      }
+      if (m === 'POST' && /^\/visites\/\d+\/accord$/.test(chemin)) {
+        if (!VIS.rapportAuto) { return json(r, { error: 'Cette visite n’a pas de rapport automatique' }, 422); }
+        if (!VIS.enreg.accordLe) { VIS.enreg = { accordLe: JOUR + ' 09:02:00', accordPar: (a.corps || {}).par, statut: null, tranches: 0 }; }
+        return json(r, { ok: true, deja: false, visite: VIS });
+      }
+      if (m === 'POST' && /^\/visites\/\d+\/audio$/.test(chemin)) {
+        if (refus) { const s = refus; refus = null; return json(r, { error: 'refus simulé ' + s }, s); }
+        if (!VIS.enreg.accordLe) { return json(r, { error: 'Pas d’accord d’enregistrement pour cette visite' }, 409); }
+        return json(r, { ok: true, fichier: u.searchParams.get('segment') + '-' + String(u.searchParams.get('index')).padStart(5, '0') + '.webm', octets: a.octets });
+      }
+      if (m === 'POST' && /^\/visites\/\d+\/audio\/fin$/.test(chemin)) { return json(r, { ok: true, segments: (a.corps || {}).segments }); }
+      return json(r, { ok: true });
+    }
+    if (/\/assets\/js\/garde\.js$/.test(u.pathname)) { return r.fulfill({ status: 200, contentType: 'application/javascript', body: GARDE }); }
+    const rel = decodeURIComponent(u.pathname.replace(/^\/consulant_bo\//, '').replace(/^\//, '')) || 'index.html';
+    const f = fichier(rel.endsWith('/') ? rel + 'index.html' : rel);
+    if (!f) { return r.fulfill({ status: 404, contentType: 'text/plain', body: 'absent du dépôt : ' + rel }); }
+    return r.fulfill({ status: 200, contentType: (MIME[path.extname(f)] || 'application/octet-stream') + '; charset=utf-8', body: fs.readFileSync(f) });
+  });
+  const p = await c.newPage();
+  const consoles = [];
+  p.on('pageerror', e => console.log('pageerror:', e.message));
+  p.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') { consoles.push(m.text()); } });
+
+  const attendre = async (fn, arg, ms) => { try { await p.waitForFunction(fn, arg, { timeout: ms || 8000 }); return true; } catch (e) { return false; } };
+  const appel = async (test, ms) => { const fin = Date.now() + (ms || 8000); while (Date.now() < fin) { const x = appels.find(test); if (x) { return x; } await p.waitForTimeout(100); } return null; };
+  const texte = () => p.evaluate(() => (document.querySelector('.tb-ctl') || document.body).innerText);
+  const plein = async (f) => { await p.waitForTimeout(500);
+    const h = await p.evaluate(() => Math.max(document.documentElement.scrollHeight, ...[...document.querySelectorAll('*')].filter(e => /(auto|scroll)/.test(getComputedStyle(e).overflowY)).map(e => e.scrollHeight + e.getBoundingClientRect().top)));
+    const v = p.viewportSize(); if (h > v.height) { await p.setViewportSize({ width: v.width, height: Math.min(Math.ceil(h) + 20, 8000) }); await p.waitForTimeout(300); }
+    await p.screenshot({ path: OUT + f, fullPage: true }); await p.setViewportSize(v); console.log('·', f); };
+  const etape = re => p.evaluate(s => { const e = [...document.querySelectorAll('[data-a="etape"]')].find(x => new RegExp(s).test(x.textContent)); if (!e) { throw new Error('étape introuvable : ' + s); } e.click(); }, re);
+  const ouvrir = async (v) => { VIS = v; await p.goto('about:blank'); await p.goto(BASE + 'controle/?id=c1#controle/' + v.id, { waitUntil: 'load' }); await p.waitForSelector('.tb-ctl', { timeout: 30000 }); await p.waitForTimeout(600); };
+  const auConstat = async () => {
+    await etape('Développement');
+    await attendre(() => [...document.querySelectorAll('[data-a="etape"]')].some(x => /Constat/.test(x.textContent)));
+    await etape('Constat');
+    return attendre(() => /Vu sur place et recommandation/.test((document.querySelector('.tb-h h1') || {}).textContent || ''));
+  };
+  const bouton = (re) => p.evaluate(s => { const x = [...document.querySelectorAll('.tb-ctl button')].find(e => new RegExp(s).test(e.textContent)); return x ? { disabled: x.disabled, cls: x.className, a: x.dataset.a || '' } : null; }, re);
+  const clique = (re) => p.evaluate(s => { const x = [...document.querySelectorAll('.tb-ctl button')].find(e => new RegExp(s).test(e.textContent)); if (!x) { throw new Error('bouton introuvable : ' + s); } x.click(); }, re);
+  const enAttente = () => p.evaluate(() => new Promise(ok => { const r = indexedDB.open('cockpit-visites'); r.onsuccess = () => { const d = r.result;
+    if (!d.objectStoreNames.contains('audio')) { d.close(); return ok(null); } const q = d.transaction('audio').objectStore('audio').getAllKeys(); q.onsuccess = () => { d.close(); ok(q.result); }; }; r.onerror = () => ok(null); }));
+  const rec = () => p.evaluate(() => { const r = window.__recs[window.__recs.length - 1]; return r ? { state: r.state, timeslice: r.timeslice, mime: r.mimeType, n: window.__recs.length } : null; });
+  const emettre = () => p.evaluate(() => window.__recs[window.__recs.length - 1].emettre());
+  const audios = () => appels.filter(a => a.m === 'POST' && /\/audio$/.test(a.chemin)).map(a => a.q);
+
+  /* ——— 0. Une tablette qui a déjà la base d'avant (IndexedDB « cockpit-visites » version 1) : la montée en version 2 garde tout. */
+  await p.goto(BASE + 'controle/rien.txt');
+  await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('cockpit-visites', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('cache'); r.result.createObjectStore('file', { keyPath: 'id' }); };
+    r.onsuccess = () => { const d = r.result; const t = d.transaction('cache', 'readwrite'); t.objectStore('cache').put({ quand: 'avant', val: 1 }, 'temoin'); t.oncomplete = () => { d.close(); ok(); }; }; }));
+
+  /* ——— 1. Un type à rapport automatique, la visite pas encore démarrée : la carte de l'accord. */
+  console.log('1. L’accord (visite 501, type à rapport automatique)');
+  await ouvrir(visite(501));
+  let t = await texte();
+  verifier('la carte « Enregistrer la visite ? » remplace « Visite pas encore démarrée »', /Enregistrer la visite \?/.test(t) && !/Visite pas encore démarrée/.test(t));
+  verifier('le texte de l’accord est celui de la maquette', t.includes('Le son sert à écrire le brouillon du rapport. Les membres de l’équipe présents sont enregistrés aussi. Il est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles ; chez nous, il est effacé dès la transcription faite.')
+    && t.includes('sans accord, la visite se fait comme aujourd’hui') && /Démarrer sans enregistrer/.test(t));
+  let bt = await bouton('Démarrer et enregistrer');
+  verifier('« Démarrer et enregistrer » grisé sans la case ni le nom', bt && bt.disabled);
+  await p.getByText('J’accepte l’enregistrement de la visite').click().catch(() => null);
+  await p.waitForTimeout(200);
+  bt = await bouton('Démarrer et enregistrer');
+  verifier('… encore grisé avec la case seule', bt && bt.disabled);
+  await p.fill('input[aria-label="Nom de qui accepte"]', 'Franchisé A').catch(() => null);
+  await p.waitForTimeout(200);
+  bt = await bouton('Démarrer et enregistrer');
+  t = await texte();
+  verifier('… actif avec la case et le nom, « accepté à HH:MM » écrit', bt && !bt.disabled && /accepté à \d\d:\d\d/.test(t));
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  await plein('reel-tablette-accord.png');
+  await clique('Démarrer et enregistrer').catch(() => null);
+  const acc = await appel(a => a.m === 'POST' && a.chemin === '/visites/501/accord');
+  verifier('l’accord part : POST /visites/501/accord {par: « Franchisé A »}', acc && acc.corps && acc.corps.par === 'Franchisé A');
+  const dem = await appel(a => a.m === 'PUT' && a.chemin === '/visites/501' && a.corps && a.corps.statut === 'en_cours');
+  verifier('la visite démarre (PUT statut en_cours), après l’accord', dem && appels.indexOf(acc) < appels.indexOf(dem));
+  const bande = await attendre(() => { const x = document.querySelector('.tb-ctl'); return x && /Enregistrement/.test(x.innerText) && /tranches? envoyées?/.test(x.innerText) && /\d:\d\d:\d\d/.test(x.innerText); });
+  verifier('la bande de l’enregistrement : la durée et « tranches envoyées »', bande, (await texte()).slice(0, 200));
+  const pt = await p.evaluate(() => { const b = document.querySelector('.tb-ctl').firstElementChild; const x = b && [...b.querySelectorAll('span')].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.width < 20 && !e.textContent.trim(); });
+    if (!x) { return null; } const r = x.getBoundingClientRect(); const cs = getComputedStyle(b); return { w: r.width, h: r.height, rond: getComputedStyle(x).borderRadius, bord: cs.borderLeftWidth === cs.borderTopWidth && cs.borderLeftColor === cs.borderTopColor }; });
+  verifier('… un point de 8 px, sans bande de couleur au bord de la carte', pt && pt.w === 8 && pt.h === 8 && pt.bord, JSON.stringify(pt));
+  let r1 = await rec();
+  verifier('un MediaRecorder audio/webm;codecs=opus, une tranche par minute (start(60000))', r1 && r1.state === 'recording' && r1.timeslice === 60000 && /^audio\/webm;codecs=opus$/.test(r1.mime), JSON.stringify(r1));
+  const v2 = await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('cockpit-visites'); r.onsuccess = () => { const d = r.result;
+    const q = d.transaction('cache').objectStore('cache').get('temoin'); q.onsuccess = () => { const o = { version: d.version, stores: [...d.objectStoreNames].sort(), temoin: !!q.result }; d.close(); ok(o); }; }; }));
+  verifier('IndexedDB en version 2 : le store « audio » ajouté, la réserve d’avant gardée', v2.version === 2 && v2.stores.join() === 'audio,cache,file' && v2.temoin, JSON.stringify(v2));
+
+  /* ——— 2. Les tranches : envoyées une à une ; réseau coupé, gardées sur la tablette ; rétabli, envoyées. */
+  console.log('2. Les tranches');
+  if (r1) { await emettre(); }
+  const t0 = await appel(a => a.m === 'POST' && a.chemin === '/visites/501/audio' && a.q === '?segment=s1&index=0');
+  verifier('une tranche passe par POST /visites/501/audio?segment=s1&index=0 (corps brut audio/webm)', t0 && /^audio\/webm/.test(t0.type) && t0.octets > 0, JSON.stringify(t0));
+  verifier('… et la bande dit « 1 tranche envoyée »', await attendre(() => /1 tranche envoyée/.test(document.querySelector('.tb-ctl').innerText)));
+  verifier('… effacée de la tablette une fois reçue', JSON.stringify(await enAttente()) === '[]');
+  coupe = true;
+  if (r1) { await emettre(); }
+  verifier('réseau coupé : « 1 en attente de réseau »', await attendre(() => /1 en attente de réseau/.test(document.querySelector('.tb-ctl').innerText)));
+  verifier('… la tranche gardée dans IndexedDB (store audio, clé 501|s1|1)', JSON.stringify(await enAttente()) === '["501|s1|1"]', JSON.stringify(await enAttente()));
+  // L'étape « Vu sur place et recommandation » : facultative avec l'accord.
+  const auC = await auConstat();
+  t = await texte();
+  verifier('étape constat : « Facultatif : le brouillon viendra de l’enregistrement… »', auC && t.includes('Facultatif : le brouillon viendra de l’enregistrement. Ce que vous écrivez ici l’emporte sur la proposition.'));
+  const onglet = await p.evaluate(() => { const x = [...document.querySelectorAll('.tb-sous button')].find(e => /Constat/.test(e.textContent)); return x ? x.querySelector('small').textContent : null; });
+  verifier('… l’onglet d’étape écrit « facultatif »', onglet === 'facultatif', onglet);
+  const suiv = await p.evaluate(() => { const s = document.querySelector('.tb-suiv'); return s ? { reste: /Reste :/.test(s.innerText), bloque: !!s.querySelector('.bloque') } : null; });
+  verifier('… ni « Reste : … » ni Suivant grisé', suiv && !suiv.reste && !suiv.bloque, JSON.stringify(suiv));
+  await plein('reel-tablette-enregistrement.png');
+  coupe = false;
+  await p.evaluate(() => window.dispatchEvent(new Event('online')));
+  const t1 = await appel(a => a.m === 'POST' && a.chemin === '/visites/501/audio' && a.q === '?segment=s1&index=1');
+  verifier('réseau rétabli : la tranche part (segment=s1&index=1)', !!t1);
+  verifier('… « 2 tranches envoyées », plus rien en attente', await attendre(() => { const x = document.querySelector('.tb-ctl').innerText; return /2 tranches envoyées/.test(x) && !/en attente de réseau/.test(x); }));
+  await clique('Suivant').catch(() => null);
+  verifier('« Suivant » passe l’étape constat vide (vers « Points à travailler »)', await attendre(() => /Points à travailler/.test((document.querySelector('.tb-h h1') || {}).textContent || '')));
+
+  /* ——— 3. Pause, reprise ; la tablette rechargée ouvre un nouveau segment ; les refus ; Arrêter envoie la fin. */
+  console.log('3. Pause, rechargement, refus, fin');
+  await clique('Pause').catch(() => null);
+  r1 = await rec();
+  verifier('Pause : l’enregistreur en pause, « Reprendre » proposé', r1 && r1.state === 'paused' && !!(await bouton('Reprendre')));
+  await clique('Reprendre').catch(() => null);
+  r1 = await rec();
+  verifier('Reprendre : l’enregistreur repart', r1 && r1.state === 'recording' && r1.n === 1);
+  await p.reload({ waitUntil: 'load' }); await p.waitForSelector('.tb-ctl', { timeout: 30000 }); await p.waitForTimeout(600);
+  verifier('rechargée : la bande reste, « Reprendre » proposé, rien n’enregistre sans un toucher', !!(await bouton('Reprendre')) && (await rec()) === null && /Enregistrement/.test(await texte()));
+  await clique('Reprendre').catch(() => null);
+  await attendre(() => window.__recs && window.__recs.length === 1 && window.__recs[0].state === 'recording');
+  await emettre().catch(() => null);
+  verifier('un nouveau segment après le rechargement : segment=s2&index=0', !!(await appel(a => a.q === '?segment=s2&index=0')));
+  refus = 409; await emettre().catch(() => null);
+  await appel(a => a.q === '?segment=s2&index=1');
+  await p.waitForTimeout(400);
+  verifier('409 (pas d’accord côté serveur) : la tranche reste sur la tablette', JSON.stringify(await enAttente()) === '["501|s2|1"]', JSON.stringify(await enAttente()));
+  await p.evaluate(() => window.dispatchEvent(new Event('online')));
+  await p.waitForTimeout(600);
+  verifier('… et repart ensuite', audios().filter(q => q === '?segment=s2&index=1').length === 2 && JSON.stringify(await enAttente()) === '[]');
+  refus = 413; consoles.length = 0; await emettre().catch(() => null);
+  await appel(a => a.q === '?segment=s2&index=2');
+  await p.waitForTimeout(400);
+  verifier('413 (trop lourde) : la tranche est écartée, dite dans la console, pas renvoyée en boucle', JSON.stringify(await enAttente()) === '[]' && consoles.some(x => /413/.test(x)) && audios().filter(q => q === '?segment=s2&index=2').length === 1, JSON.stringify(consoles));
+  await clique('Arrêter').catch(() => null);
+  const fin = await appel(a => a.m === 'POST' && a.chemin === '/visites/501/audio/fin');
+  verifier('Arrêter : la dernière tranche part, puis POST /visites/501/audio/fin {segments: {s1: 2, s2: 4}}', fin && JSON.stringify(fin.corps && fin.corps.segments) === '{"s1":2,"s2":4}' && !!appels.find(a => a.q === '?segment=s2&index=3') && appels.indexOf(fin) > appels.findIndex(a => a.q === '?segment=s2&index=3'), JSON.stringify(fin && fin.corps));
+  verifier('… la bande dit « Enregistrement arrêté »', await attendre(() => /Enregistrement arrêté/.test(document.querySelector('.tb-ctl').innerText)));
+
+  /* ——— 4. Un type sans rapport automatique : rien ne change (Review Focus 5). */
+  console.log('4. Sans rapport automatique (visite 502)');
+  const avant = appels.length;
+  await ouvrir(visite(502, { rapportAuto: false }));
+  t = await texte();
+  verifier('la carte d’aujourd’hui : « Visite pas encore démarrée », « Démarrer la visite », pas d’accord', /Visite pas encore démarrée/.test(t) && /Démarrer la visite/.test(t) && !/Enregistrer la visite/.test(t));
+  await plein('reel-tablette-sans-accord.png');
+  await clique('Démarrer la visite').catch(() => null);
+  await appel(a => a.m === 'PUT' && a.chemin === '/visites/502');
+  await p.waitForTimeout(400);
+  t = await texte();
+  verifier('démarrée : pas de bande, aucun accord ni audio envoyé', !/Enregistrement/.test(t) && !appels.slice(avant).some(a => /accord|audio/.test(a.chemin)));
+  await auConstat();
+  let s = await p.evaluate(() => { const x = document.querySelector('.tb-suiv'); return { reste: /Reste :/.test(x.innerText), bloque: !!x.querySelector('.bloque'), fac: /Facultatif/.test(document.querySelector('.tb-ctl').innerText) }; });
+  verifier('constat bloquant comme aujourd’hui (« Reste : … », Suivant grisé, pas de « Facultatif »)', s.reste && s.bloque && !s.fac, JSON.stringify(s));
+  await clique('Suivant').catch(() => null); await p.waitForTimeout(300);
+  verifier('… « Suivant » ne passe pas', /Vu sur place et recommandation/.test(await p.evaluate(() => document.querySelector('.tb-h h1').textContent)));
+
+  /* ——— 5. Un type à rapport automatique démarré sans enregistrer : la visite d'aujourd'hui. */
+  console.log('5. Démarrée sans enregistrer (visite 503)');
+  const avant5 = appels.length;
+  await ouvrir(visite(503));
+  await clique('Démarrer sans enregistrer').catch(() => null);
+  await appel(a => a.m === 'PUT' && a.chemin === '/visites/503');
+  await p.waitForTimeout(400);
+  t = await texte();
+  verifier('démarrée sans accord : pas de bande, aucun accord ni audio envoyé', !/Enregistrement/.test(t) && !/Enregistrer la visite/.test(t) && !appels.slice(avant5).some(a => /accord|audio/.test(a.chemin)) && appels.slice(avant5).some(a => a.m === 'PUT' && a.chemin === '/visites/503'));
+  await auConstat();
+  s = await p.evaluate(() => { const x = document.querySelector('.tb-suiv'); return { reste: /Reste :/.test(x.innerText), bloque: !!x.querySelector('.bloque') }; });
+  verifier('… constat bloquant', s.reste && s.bloque, JSON.stringify(s));
+
+  await b.close();
+  const ko = resultats.filter(x => !x[1]).length;
+  console.log(ko ? `\n${ko} vérification(s) en échec sur ${resultats.length}.` : `\nLes ${resultats.length} vérifications passent.`);
+  process.exit(ko ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

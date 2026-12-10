@@ -39,3 +39,24 @@ local**, comme `../lot2/reel.js` : chaque fichier est lu dans ce dépôt, la gar
 l'écran tel que le code de la branche le dessine ; l'après est le même écran où le contenu changé est dessiné par-dessus avec les
 classes de l'écran. Le courriel est une page statique autour du HTML rendu par le code. Captures à deviceScaleFactor 2.
 Régénérer : `node consultant/docs/maquettes/types-visite/lot3/generer.js` (php et Playwright requis).
+
+## Après réel (10/12/2026)
+
+Captures du code réel de la tablette (Task 5 : `visites.js`, `visites-enreg.js`), API simulée en local comme `../lot2/reel-tablette.js`,
+le micro simulé dans la page (une tranche part quand le script le dit, au lieu de toutes les 60 s). Le script vérifie aussi ce que
+les captures ne montrent pas (37 vérifications, sortie 0 si toutes passent) : le bouton grisé tant que la case et le nom manquent,
+l'accord avant le démarrage, la tranche `segment=s1&index=0` en corps brut, gardée dans IndexedDB (version 2, store `audio`)
+réseau coupé puis envoyée au retour, un nouveau segment `s2` après le rechargement, 409 qui garde la tranche, 413 qui l'écarte,
+`audio/fin` après la dernière tranche, et rien de changé sans accord. Régénérer :
+`node consultant/docs/maquettes/types-visite/lot3/reel-tablette.js` (php et Playwright requis).
+
+| Fichier | À comparer à | Écarts |
+|---|---|---|
+| `reel-tablette-accord.png` | `apres-tablette-accord.png` | Seule la ligne de l'accord diffère : l'heure « accepté à » est celle de la machine au moment où la case est cochée (la maquette : 09:02, un exemple), et la coche de la case est une coche dessinée (SVG), un peu plus épaisse que le « ✓ » de la maquette. Le reste est identique au pixel près. |
+| `reel-tablette-enregistrement.png` | `apres-tablette-enregistrement.png` | Seuls la durée et le nombre de tranches diffèrent : la capture est prise une seconde après le démarrage (`0:00:01`, « 1 tranche envoyée · 1 en attente de réseau ») là où la maquette montre un exemple d'une heure (`1:08:24`, 68 tranches). Comme dans la maquette, la phrase « Facultatif : … » vient en tête de l'étape, ce qui fait reparaître la ligne « Vu sur place · pourquoi ▾ » que la tablette cache d'habitude (elle était la première de l'étape). Le reste est identique au pixel près. |
+| `reel-tablette-sans-accord.png` | `avant-tablette-accord.png` | Aucun : identique au pixel près. Une visite d'un type sans rapport automatique garde « Visite pas encore démarrée » et « Démarrer la visite » ; démarrée sans enregistrer, une visite d'un type à rapport automatique n'a ni bande ni constat facultatif (vérifié par le script). |
+
+**Ce que les maquettes ne montraient pas, choisi pour le code** : la bande en pause (le point gris, « ▶ Reprendre ») ; après un
+rechargement, la bande attend un toucher sur « Reprendre » (un nouveau segment) au lieu de rouvrir le micro seule ; après
+« Arrêter », « Enregistrement arrêté » et « ▶ Reprendre » seul (reprendre ouvre un nouveau segment et la fin repart avec tous les
+segments) ; la fin de visite arrête l'enregistrement et envoie la fin. Le néerlandais de ces textes est dans `visites-nl.js`.

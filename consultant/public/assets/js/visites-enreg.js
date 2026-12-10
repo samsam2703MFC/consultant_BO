@@ -1,0 +1,248 @@
+/* L'enregistrement de la visite sur la tablette (10/12/2026, lot 3 « rapport automatique » ; conception
+ * docs/superpowers/specs/2026-12-09-visites-types-controles-rapport-design.md §5.3 ; maquettes
+ * consultant/docs/maquettes/types-visite/lot3/).
+ *
+ * Seulement pour une visite d'un type à rapport automatique, et seulement après l'accord du franchisé (visites.js : la carte
+ * « Enregistrer la visite ? » envoie POST /visites/{id}/accord). Sans accord, ce fichier ne fait rien.
+ *
+ *   - Une SESSION d'enregistrement = un MediaRecorder (audio/webm;codecs=opus, repli audio/mp4) et un SEGMENT : « s » suivi
+ *     d'un numéro croissant gardé sur la tablette (IndexedDB, réserve `cache`, clé `enreg:<visite>`). Une tablette rechargée
+ *     ouvre un nouveau segment : les tranches d'un segment ne se lisent qu'ensemble (l'en-tête WebM est dans la première).
+ *     Jamais « f… » (réservé au fichier déposé au bureau).
+ *   - start(60000) : chaque `dataavailable` est une TRANCHE (index croissant dans le segment), écrite dans IndexedDB (store
+ *     `audio`, clé `<visite>|<segment>|<index>`) AVANT tout envoi : la file d'écritures JSON de visites.js ne la porte pas.
+ *   - Un seul envoi à la fois, dans l'ordre (POST /visites/{id}/audio?segment=&index=, corps brut) ; la tranche est effacée
+ *     de la tablette sur 200. Réseau absent ou 5xx : on réessaie plus tard (événement `online`, tranche suivante, ouverture
+ *     de la page, accord arrivé). 409 (pas d'accord connu du serveur) ou 404 : on s'arrête, les tranches restent. 413, 415,
+ *     422 : la tranche est écartée et dite dans la console — la renvoyer ne changerait rien.
+ *   - Arrêter : la dernière tranche, puis POST /visites/{id}/audio/fin {segments: {s1: n, s2: m}} une fois les tranches
+ *     parties (gardé et réessayé de même).
+ *
+ * Global : `Enregistreur` (classe) ; `Enregistreur.configurer({api, idb})`, `Enregistreur.envoyer()`,
+ * `Enregistreur.etatDe(visite)`, `Enregistreur.de(visite)`, `Enregistreur.finir(visite)`, `Enregistreur.ecouter(fn)`.
+ */
+(function () {
+  'use strict';
+
+  const TRANCHE_MS = 60000;
+  const RX_SEG = /^s(\d+)$/;
+  let API = null;            // path → URL de l'API
+  let IDB = null;            // l'Idb de visites.js (store `audio`, réserve `cache`)
+  let envoi = null;          // l'envoi en cours (un seul à la fois)
+  let relancer = false;      // un envoi demandé pendant l'envoi en cours
+  const META = {};           // visite → {n, segments {s1: nb}, envoyees, duree, fin, finAEnvoyer}
+  const ACTIFS = {};         // visite → l'Enregistreur de la session en cours
+  const ECOUTES = [];        // fn(visite) à chaque changement
+  let enLigneEcoute = false;
+
+  const idb = () => IDB || (window.CockpitVisites && window.CockpitVisites.Idb) || null;
+  const url = p => (typeof API === 'function' ? API(p) : String(API || '').replace(/\/$/, '') + p);
+  const prevenir = vid => { ECOUTES.slice().forEach(fn => { try { fn(String(vid)); } catch (e) { /* un écran fermé */ } }); };
+  const cleMeta = vid => 'enreg:' + vid;
+
+  async function meta(vid) {
+    vid = String(vid);
+    if (META[vid]) { return META[vid]; }
+    const I = idb(); const c = I ? await I.get('cache', cleMeta(vid)) : null;
+    // Lue pendant qu'une autre lecture attendait : la première gagne.
+    if (!META[vid]) { META[vid] = Object.assign({ n: 0, segments: {}, envoyees: 0, duree: 0, fin: false, finAEnvoyer: false }, (c && c.val) || {}); }
+    return META[vid];
+  }
+  function garderMeta(vid) { const I = idb(); vid = String(vid); return I && META[vid] ? I.put('cache', { quand: new Date().toISOString(), val: META[vid] }, cleMeta(vid)) : Promise.resolve(); }
+  const rangSeg = s => { const m = RX_SEG.exec(s); return m ? Number(m[1]) : 1e9; };
+  async function tranches(vid) {
+    const I = idb(); if (!I) { return []; }
+    const t = await I.tous('audio');
+    return t.filter(x => vid == null || String(x.visite) === String(vid))
+      .sort((a, b) => String(a.visite).localeCompare(String(b.visite)) || rangSeg(a.segment) - rangSeg(b.segment) || a.index - b.index);
+  }
+  function choisirMime() {
+    const MR = window.MediaRecorder; if (!MR || typeof MR.isTypeSupported !== 'function') { return ''; }
+    return ['audio/webm;codecs=opus', 'audio/mp4'].find(t => MR.isTypeSupported(t)) || '';
+  }
+  const hms = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+  /** Une tranche : POST brut. → 'ok' | 'reseau' (réessayer plus tard) | 'stop' (409/404 : garder, s'arrêter) | 'ecarter'. */
+  async function envoyerTranche(t) {
+    let r;
+    const type = String(t.mime || '').trim() || 'audio/webm';
+    try {
+      r = await fetch(url('/visites/' + encodeURIComponent(t.visite) + '/audio?segment=' + encodeURIComponent(t.segment) + '&index=' + t.index),
+        { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': type, Accept: 'application/json' }, body: t.blob });
+    } catch (e) { return 'reseau'; }
+    if (r.ok) { return 'ok'; }
+    if (r.status === 409 || r.status === 404 || r.status === 401 || r.status === 403) { return 'stop'; }
+    if (r.status === 413 || r.status === 415 || r.status === 422) {
+      let j = null; try { j = await r.json(); } catch (e) { /* sans corps */ }
+      console.warn('Enregistrement : tranche ' + t.cle + ' écartée par le serveur (' + r.status + ')' + (j && j.error ? ' : ' + j.error : ''));
+      return 'ecarter';
+    }
+    return 'reseau';
+  }
+  async function envoyerFin(vid, m) {
+    let r;
+    try {
+      r = await fetch(url('/visites/' + encodeURIComponent(vid) + '/audio/fin'), { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ segments: m.segments }) });
+    } catch (e) { return 'reseau'; }
+    if (r.ok) { return 'ok'; }
+    if (r.status === 422) { console.warn('Enregistrement : fin refusée pour la visite ' + vid + ' (422)'); return 'ecarter'; }
+    return r.status >= 500 ? 'reseau' : 'stop';
+  }
+
+  /** Tout ce qui attend sur la tablette, dans l'ordre, une tranche à la fois ; puis les fins. */
+  async function toutEnvoyer() {
+    if (!API || !idb()) { return; }
+    const bloquees = {};
+    for (const t of await tranches()) {
+      const vid = String(t.visite);
+      if (bloquees[vid]) { continue; }
+      const res = await envoyerTranche(t);
+      if (res === 'reseau') { return; }
+      if (res === 'stop') { bloquees[vid] = true; continue; }
+      await idb().del('audio', t.cle);
+      const m = await meta(vid);
+      if (res === 'ok') { m.envoyees += 1; }
+      await garderMeta(vid);
+      prevenir(vid);
+    }
+    // Les fins : une visite arrêtée dont toutes les tranches sont parties.
+    const reste = await tranches();
+    for (const vid of Object.keys(META)) {
+      const m = META[vid];
+      if (!m.finAEnvoyer || bloquees[vid] || reste.some(t => String(t.visite) === vid)) { continue; }
+      const res = await envoyerFin(vid, m);
+      if (res === 'reseau') { return; }
+      if (res === 'stop') { continue; }
+      m.finAEnvoyer = false; await garderMeta(vid); prevenir(vid);
+    }
+  }
+  function envoyer() {
+    if (envoi) { relancer = true; return envoi; }
+    envoi = (async () => {
+      try { do { relancer = false; await toutEnvoyer(); } while (relancer); } finally { envoi = null; }
+    })();
+    return envoi;
+  }
+
+  class Enregistreur {
+    /** {visite, api?, flux?, idb?} — `api` : la base de l'API ou une fonction path → URL ; `flux` : un MediaStream déjà ouvert. */
+    constructor(o) {
+      o = o || {};
+      this.visite = String(o.visite);
+      if (o.api) { API = o.api; }
+      if (o.idb) { IDB = o.idb; }
+      this.flux = o.flux || null; this.fluxAMoi = !o.flux;
+      this.rec = null; this.segment = null; this.index = 0; this.mime = '';
+      this.base = 0; this.t0 = null; this.actif = false; this.enPause = false;
+      this.ecr = Promise.resolve(); this.fns = []; this.tic = null;
+    }
+    /** Ouvre le micro (ou le flux donné), un nouveau segment, et enregistre. */
+    async demarrer() {
+      if (this.actif) { return; }
+      if (!window.MediaRecorder) { throw new Error('pas d’enregistrement sur cet appareil'); }
+      if (!this.flux) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { throw new Error('pas de micro sur cet appareil'); }
+        this.flux = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+      const m = await meta(this.visite);
+      m.n += 1; m.fin = false; m.finAEnvoyer = false;
+      this.segment = 's' + m.n; this.index = 0; m.segments[this.segment] = 0;
+      this.base = m.duree || 0;
+      await garderMeta(this.visite);
+      this.mime = choisirMime();
+      this.rec = new MediaRecorder(this.flux, this.mime ? { mimeType: this.mime } : undefined);
+      this.mime = this.rec.mimeType || this.mime || 'audio/webm';
+      this.rec.addEventListener('dataavailable', e => { this.ecr = this.ecr.then(() => this.tranche(e.data)); });
+      this.rec.start(TRANCHE_MS);
+      this.actif = true; this.enPause = false; this.t0 = Date.now();
+      ACTIFS[this.visite] = this;
+      this.tic = setInterval(() => this.changer(), 1000);
+      this.changer();
+    }
+    /** Une tranche : gardée sur la tablette, puis envoyée. */
+    async tranche(blob) {
+      if (!blob || !blob.size) { return; }
+      const index = this.index++;
+      const t = { cle: this.visite + '|' + this.segment + '|' + index, visite: this.visite, segment: this.segment, index, mime: blob.type || this.mime, blob };
+      const garde = await idb().put('audio', t);
+      const m = await meta(this.visite);
+      m.segments[this.segment] = Math.max(m.segments[this.segment] || 0, index + 1);
+      m.duree = this.duree();
+      // La tablette n'a pas pu la garder (plus de place) : elle part tout de suite, sinon elle est perdue — dit dans la console.
+      if (garde == null) {
+        const res = await envoyerTranche(t);
+        if (res === 'ok') { m.envoyees += 1; } else { console.warn('Enregistrement : tranche ' + t.cle + ' ni gardée ni envoyée (' + res + ')'); }
+      }
+      await garderMeta(this.visite);
+      this.changer();
+      envoyer();
+    }
+    duree() { return this.base + (this.t0 ? (Date.now() - this.t0) / 1000 : 0); }
+    pause() {
+      if (!this.actif || this.enPause || !this.rec) { return; }
+      try { this.rec.pause(); } catch (e) { /* déjà arrêté */ }
+      this.base = this.duree(); this.t0 = null; this.enPause = true;
+      meta(this.visite).then(m => { m.duree = this.base; return garderMeta(this.visite); });
+      this.changer();
+    }
+    reprendre() {
+      if (!this.actif || !this.enPause || !this.rec) { return; }
+      try { this.rec.resume(); } catch (e) { /* déjà arrêté */ }
+      this.t0 = Date.now(); this.enPause = false;
+      this.changer();
+    }
+    /** La dernière tranche, le micro fermé, puis la fin envoyée (dès que les tranches sont parties). */
+    async arreter() {
+      if (this.actif && this.rec) {
+        const r = this.rec;
+        await new Promise(ok => { r.addEventListener('stop', () => ok(), { once: true }); try { r.stop(); } catch (e) { ok(); } });
+        await this.ecr;
+      }
+      this.base = this.duree(); this.t0 = null; this.actif = false; this.enPause = false;
+      clearInterval(this.tic); this.tic = null;
+      if (this.fluxAMoi && this.flux && this.flux.getTracks) { this.flux.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* fermé */ } }); this.flux = null; }
+      if (ACTIFS[this.visite] === this) { delete ACTIFS[this.visite]; }
+      const m = await meta(this.visite);
+      m.duree = this.base; m.fin = true; m.finAEnvoyer = true;
+      await garderMeta(this.visite);
+      this.changer();
+      await envoyer();
+    }
+    etat() {
+      const m = META[this.visite] || { envoyees: 0 };
+      return { duree: this.duree(), envoyees: m.envoyees, enAttente: this._attente || 0, actif: this.actif, enPause: this.enPause, fin: !!m.fin };
+    }
+    onChange(fn) { this.fns.push(fn); return () => { this.fns = this.fns.filter(x => x !== fn); }; }
+    changer() { this.fns.slice().forEach(fn => { try { fn(this.etat()); } catch (e) { /* écran fermé */ } }); prevenir(this.visite); }
+
+    /* --- sans instance : l'écran, l'ouverture de la page, la fin de visite ---------------------------------------- */
+    static configurer(o) {
+      o = o || {};
+      if (o.api) { API = o.api; }
+      if (o.idb) { IDB = o.idb; }
+      if (!enLigneEcoute) { enLigneEcoute = true; window.addEventListener('online', () => envoyer()); }
+      return envoyer();
+    }
+    static envoyer() { return envoyer(); }
+    static de(vid) { return ACTIFS[String(vid)] || null; }
+    static ecouter(fn) { ECOUTES.push(fn); return () => { const i = ECOUTES.indexOf(fn); if (i >= 0) { ECOUTES.splice(i, 1); } }; }
+    /** L'état d'une visite : celui de la session en cours, sinon ce que la tablette a gardé. `segments` : 0 sans rien enregistré. */
+    static async etatDe(vid) {
+      vid = String(vid);
+      const m = await meta(vid); const n = (await tranches(vid)).length; const a = ACTIFS[vid];
+      if (a) { a._attente = n; }
+      return { duree: a ? a.duree() : m.duree, envoyees: m.envoyees, enAttente: n, actif: !!a, enPause: a ? a.enPause : false, fin: !!m.fin, segments: m.n };
+    }
+    /** La visite se termine : la session en cours s'arrête ; sinon, une fin pas encore dite part. */
+    static async finir(vid) {
+      vid = String(vid);
+      if (ACTIFS[vid]) { return ACTIFS[vid].arreter(); }
+      const m = await meta(vid);
+      if (m.n > 0 && !m.fin) { m.fin = true; m.finAEnvoyer = true; await garderMeta(vid); prevenir(vid); }
+      return envoyer();
+    }
+  }
+  Enregistreur.hms = hms;
+  window.Enregistreur = Enregistreur;
+})();
