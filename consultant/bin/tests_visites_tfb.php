@@ -995,6 +995,23 @@ function passageRemettre(): void
     formRemettre();
     foreach (['visitesChecklist', VT_MODULES_REGLAGE] as $k) { Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', [$k]); }
 }
+/** Les références d'Ouverture qui heurtent celles d'autres types, et le module du type Client mystère (revue de la Task 8). */
+const PASSAGE_REFS_OUV = ['materiel', 'tenues', 'prix', 'obligatoires'];
+/**
+ * Un jeu sans conflit, pour le banc seulement (aucune valeur de production : c'est Sam qui tranchera) : les types livrés,
+ * dans leur ordre, Ouverture avec ses 4 références préfixées `ouv_`, Client mystère avec un module `client_myst`.
+ */
+function passageSansConflit(): void
+{
+    passageRemettre();
+    $d = vcTypesDefaut();
+    $msp = $d['msp']['checklist']; $msp[0]['id'] = 'client_myst';
+    $ouv = $d['ouverture']['checklist'];
+    foreach ($ouv as &$m) { foreach ($m['points'] as &$p) { if (in_array($p['ref'], PASSAGE_REFS_OUV, true)) { $p['ref'] = 'ouv_' . $p['ref']; } } unset($p); }
+    unset($m);
+    viSettingSet('visitesTypes', array_map(static fn (string $c): array => match ($c) {
+        'msp' => ['code' => 'msp', 'checklist' => $msp], 'ouverture' => ['code' => 'ouverture', 'checklist' => $ouv], default => ['code' => $c]}, array_keys($d)));
+}
 /** Lance le script comme en ligne de commande ; rend [code de sortie, lignes écrites à l'écran]. */
 function passageLancer(array $args): array
 {
@@ -1013,6 +1030,7 @@ function passageRefs(): array
     return $out;
 }
 $postsTaches = static fn (): int => count(array_filter(PanelApi::$ecrits, static fn (array $e): bool => $e[0] === 'POST' && $e[1] === '/tasks'));
+$conflitsDe = static fn (array $plan, string $genre): array => array_values(array_filter($plan['conflits'], static fn (array $c): bool => $c['genre'] === $genre));
 
 passageRemettre();
 $plan = vttPlan(vcTypes());
@@ -1027,8 +1045,25 @@ verifie('passage : un point devient une tâche de visite nouvelle (libellé, né
     && $c0['nouvelle']['photo'] === 'facultative' && $c0['nouvelle']['reponse'] === 'etat' && $c0['nouvelle']['score'] === true && $c0['nouvelle']['poids'] === 1
     && $plan['types'][0]['controles'][2]['nouvelle']['photo'] === 'aucune'
     && $plan['types'][0]['controles'][15]['nouvelle']['reponse'] === 'pct', json_encode($c0, JSON_UNESCAPED_UNICODE));
-verifie('passage : une même référence aux libellés différents est signalée', array_keys($plan['conflits']) === ['materiel', 'tenues', 'prix', 'obligatoires'],
-    json_encode($plan['conflits'], JSON_UNESCAPED_UNICODE));
+$refsConflit = array_column($conflitsDe($plan, 'reference'), 'ref'); sort($refsConflit);
+$materiel = array_values(array_filter($conflitsDe($plan, 'reference'), static fn (array $c): bool => $c['ref'] === 'materiel'))[0] ?? [];
+verifie('passage : les 4 références aux points différents sont des conflits, avec le point de chaque type', $refsConflit === ['materiel', 'obligatoires', 'prix', 'tenues']
+    && array_column($materiel['points'] ?? [], 'type') === ['Hygiène et qualité', 'Ouverture / lancement']
+    && array_column($materiel['points'] ?? [], 'libelle') === ['Matériel et plans de travail propres', 'Matériel livré, installé, testé']
+    && array_column($materiel['points'] ?? [], 'photo') === ['facultative', 'aucune'] && array_column($materiel['points'] ?? [], 'reponse') === ['etat', 'etat']
+    && in_array('libellé', $materiel['differe'] ?? [], true) && in_array('photo', $materiel['differe'] ?? [], true), json_encode($plan['conflits'], JSON_UNESCAPED_UNICODE));
+verifie('passage : le module msp à deux noms est un conflit', $conflitsDe($plan, 'module') === [['genre' => 'module', 'code' => 'msp',
+    'noms' => [['type' => 'Régulière', 'nom' => 'Mystery shopper'], ['type' => 'Client mystère', 'nom' => 'Client mystère']]]], json_encode($conflitsDe($plan, 'module'), JSON_UNESCAPED_UNICODE));
+
+$resolu = vttPlan(vcTypes(), ['refs' => ['ouverture' => array_combine(PASSAGE_REFS_OUV, array_map(static fn (string $r): string => 'ouv_' . $r, PASSAGE_REFS_OUV))],
+    'modules' => ['msp' => ['msp' => 'client_myst']]]);
+$cMsp = array_values(array_filter($resolu['types'], static fn (array $t): bool => $t['code'] === 'msp'))[0]['controles'][0] ?? [];
+$cOuv = array_values(array_filter($resolu['types'], static fn (array $t): bool => $t['code'] === 'ouverture'))[0]['controles'][1] ?? [];
+verifie('passage : une résolution donne au point d’un type sa référence, au module d’un type son code', $resolu['conflits'] === [] && count($resolu['aCreer']) === 81
+    && count($resolu['modules']) === 17 && in_array('Client mystère', $resolu['modules'], true) && in_array('Mystery shopper', $resolu['modules'], true)
+    && ($cMsp['module'] ?? '') === 'client_myst' && ($cMsp['moduleNom'] ?? '') === 'Client mystère'
+    && ($cOuv['nouvelle']['ref'] ?? '') === 'ouv_materiel' && ($cOuv['nouvelle']['nom'] ?? '') === 'Matériel livré, installé, testé',
+    json_encode([$resolu['conflits'], count($resolu['aCreer']), $resolu['modules'], $cMsp, $cOuv], JSON_UNESCAPED_UNICODE));
 
 passageRemettre();
 viSettingSet('visitesChecklist', [['id' => 'produit', 'nom' => 'Produit', 'points' => [
@@ -1039,28 +1074,49 @@ $n0 = $plan['types'][0]['controles'][0]['nouvelle']; $n1 = $plan['types'][0]['co
 verifie('passage : la régulière suit le réglage visitesChecklist (bornes, unité, poids, choix, score)', $plan['types'][0]['taches'] === 2
     && $n0['reponse'] === 'nombre' && $n0['min'] === 0.0 && $n0['max'] === 4.0 && $n0['unite'] === '°C' && $n0['poids'] === 3
     && $n1['reponse'] === 'choix' && array_column($n1['choix'], 'fr') === ['Pleine', 'Vide'] && $n1['score'] === false, json_encode([$n0, $n1], JSON_UNESCAPED_UNICODE));
+viSettingSet('visitesChecklist', [['id' => 'produit', 'nom' => 'Produit', 'points' => [
+    ['ref' => 'double', 'libelle' => 'Pain'], ['ref' => 'double', 'libelle' => 'Pain'], ['ref' => 'double2', 'libelle' => 'Tarte'], ['ref' => 'double2', 'libelle' => 'Tarte', 'poids' => 2]]]]);
+$plan = vttPlan(vcTypes());
+verifie('passage : une référence répétée dans un même type — égale, une ligne ; différente, un conflit', $plan['types'][0]['taches'] === 2
+    && in_array('double2', array_column($conflitsDe($plan, 'reference'), 'ref'), true) && !in_array('double', array_column($conflitsDe($plan, 'reference'), 'ref'), true),
+    json_encode([$plan['types'][0]['taches'], array_column($plan['conflits'], 'ref')], JSON_UNESCAPED_UNICODE));
 
 passageRemettre();
+[$code, $lignes] = passageLancer(['--appliquer']);
+verifie('passage : conflits, --appliquer refuse (sortie 2) sans rien écrire', $code === 2 && PanelApi::$lus === [] && Db::rows('SELECT * FROM con_controle') === []
+    && setting('visitesTypes', null) === null && count($lignes) === 1 && str_starts_with($lignes[0], 'Rien n\'est écrit : conflits à trancher : ')
+    && str_contains($lignes[0], 'materiel') && str_contains($lignes[0], 'module msp'), json_encode([$code, $lignes, PanelApi::$lus], JSON_UNESCAPED_UNICODE));
+
+passageRemettre();
+[$code, $lignes] = passageLancer([]);
+$texte = implode("\n", $lignes);
+verifie('passage : essai n\'écrit rien', PanelApi::$ecrits === [] && $code === 0 && Db::rows('SELECT * FROM con_controle') === []
+    && setting('visitesTypes', null) === null, json_encode([$code, PanelApi::$ecrits], JSON_UNESCAPED_UNICODE));
+verifie('passage : l’essai détaille chaque conflit, par type', in_array('Conflits à trancher avant d\'écrire : 5 (rien n\'est fusionné)', $lignes, true)
+    && in_array('  Référence « materiel » (diffère : libellé, néerlandais, photo) — Hygiène et qualité : « Matériel et plans de travail propres », photo facultative, réponse OK / Écart / N/A ; '
+        . 'Ouverture / lancement : « Matériel livré, installé, testé », photo aucune, réponse OK / Écart / N/A', $lignes, true)
+    && in_array('  Module « msp » — Régulière : « Mystery shopper » ; Client mystère : « Client mystère »', $lignes, true)
+    && end($lignes) === 'ECRIRE refusera tant que ces conflits ne sont pas tranchés.', $texte);
+
+passageSansConflit();
 $avant = passageRefs();
 [$code, $lignes] = passageLancer(['--appliquer']);
 $apres = passageRefs();
 $refsBase = array_column(Db::rows('SELECT ref FROM con_controle ORDER BY ref'), 'ref');
 $attendues = array_values(array_unique(array_merge(...array_values($avant)))); sort($attendues);
 verifie('passage : les références d\'avant sont gardées', $code === 0 && $apres === $avant && $refsBase === $attendues
-    && count(Db::rows('SELECT * FROM con_controle WHERE visite_seule = 1')) === 77, json_encode([$code, array_slice($lignes, -4)], JSON_UNESCAPED_UNICODE));
-$fReg = array_column(vcType('reguliere')['formulaire'], 'tache', 'module');
+    && count(Db::rows('SELECT * FROM con_controle WHERE visite_seule = 1')) === 81, json_encode([$code, array_slice($lignes, -4)], JSON_UNESCAPED_UNICODE));
 $tenues = static fn (string $type): array => array_values(array_filter(vcType($type)['formulaire'], static fn (array $l): bool => $l['tache'] === (int) Db::row('SELECT tfb_task_id FROM con_controle WHERE ref = ?', ['tenues'])['tfb_task_id']));
-verifie('passage : un ref partagé crée une seule tâche', $postsTaches() === 77
+verifie('passage : un ref partagé crée une seule tâche', $postsTaches() === 81
     && count(array_filter(PanelApi::$ecrits, static fn (array $e): bool => $e[0] === 'POST' && $e[1] === '/operational-framework/checklists')) === 6
-    && count($tenues('reguliere')) === 1 && count($tenues('hygiene')) === 1 && count($tenues('ouverture')) === 1
-    && $tenues('ouverture')[0]['module'] === 'equipe' && $tenues('hygiene')[0]['module'] === 'hygiene'
+    && count($tenues('reguliere')) === 1 && count($tenues('hygiene')) === 1 && $tenues('ouverture') === [] && $tenues('hygiene')[0]['module'] === 'hygiene'
     && !array_filter(PanelApi::$ecrits, static fn (array $e): bool => str_contains($e[1], 'position-levels') || str_contains($e[1], '/levels/')),
-    json_encode([$postsTaches(), $tenues('ouverture')], JSON_UNESCAPED_UNICODE));
+    json_encode([$postsTaches(), $tenues('hygiene')], JSON_UNESCAPED_UNICODE));
 verifie('passage : les 6 types ont leur checklist et leur formulaire, les dynamiques rien', array_map(static fn (array $t): int => count($t['formulaire']),
     array_values(array_filter(vcTypes(), static fn (array $t): bool => empty($t['dynamique'])))) === [23, 14, 12, 8, 10, 19]
-    && vcType('suivi')['formulaire'] === [] && vcType('suivi')['tfbChecklistId'] === null);
+    && vcType('suivi')['formulaire'] === [] && vcType('suivi')['tfbChecklistId'] === null && vcType('msp')['checklist'][0]['nom'] === 'Client mystère');
 
-passageRemettre();
+passageSansConflit();
 // Un refus en route : la checklist de la régulière refusée, ses 23 tâches créées et inscrites.
 PanelApi::$refuse['POST /operational-framework/checklists'] = 500;
 [$code1, $lignes1] = passageLancer(['--appliquer']);
@@ -1069,26 +1125,25 @@ PanelApi::$refuse = [];
 [$code2, $lignes2] = passageLancer(['--appliquer']);
 $n = count(PanelApi::$ecrits);
 [$code3, $lignes3] = passageLancer(['--appliquer']);
-verifie('passage : relance, rien en double', $code1 === 1 && $creees1 === 23 && $code2 === 0 && $postsTaches() === 77
-    && count(Db::rows('SELECT * FROM con_controle')) === 77 && count(array_filter(PanelApi::$ecrits, static fn (array $e): bool => $e[0] === 'POST' && $e[1] === '/operational-framework/checklists')) === 7
+verifie('passage : relance, rien en double', $code1 === 1 && $creees1 === 23 && $code2 === 0 && $postsTaches() === 81
+    && count(Db::rows('SELECT * FROM con_controle')) === 81 && count(array_filter(PanelApi::$ecrits, static fn (array $e): bool => $e[0] === 'POST' && $e[1] === '/operational-framework/checklists')) === 7
     && count(vcType('ouverture')['formulaire']) === 19 && $code3 === 0 && count(PanelApi::$ecrits) === $n,
     json_encode([$code1, $creees1, $code2, $postsTaches(), $code3, $lignes1, array_slice(PanelApi::$ecrits, $n)], JSON_UNESCAPED_UNICODE));
 verifie('passage : la relance ne repart pas des points d’un type déjà passé', vttPlan(vcTypes())['types'] === [] && count(vttPlan(vcTypes())['passes']) === 6);
 
-passageRemettre();
-$reglesAvant = setting('visitesTypes', null);
+passageSansConflit();
 [$code, $lignes] = passageLancer([]);
-verifie('passage : essai n\'écrit rien', PanelApi::$ecrits === [] && $code === 0 && Db::rows('SELECT * FROM con_controle') === []
-    && setting('visitesTypes', null) === $reglesAvant, json_encode([$code, PanelApi::$ecrits], JSON_UNESCAPED_UNICODE));
 $texte = implode("\n", $lignes);
-verifie('passage : l’essai a la forme de apres-essai.png', $lignes[0] === 'Essai — rien n\'est écrit dans TF Buddy ni dans le cockpit.'
+verifie('passage : l’essai a la forme de apres-essai.png', PanelApi::$ecrits === [] && $code === 0 && $lignes[0] === 'Essai — rien n\'est écrit dans TF Buddy ni dans le cockpit.'
     && in_array('Section « Visites » : à créer', $lignes, true)
-    && str_contains($texte, 'Sous-catégories (une par module) : 16 à créer — Produit, Hygiène, Visuel, Planogramme, Assortiment, Mystery shopper, Mise en place,')
+    && str_contains($texte, 'Sous-catégories (une par module) : 17 à créer — Produit, Hygiène, Visuel, Planogramme, Assortiment, Mystery shopper, Mise en place,')
+    && str_contains($texte, ', Client mystère,')
     && in_array('Checklist « Visite · Régulière » : à créer · 23 tâches', $lignes, true)
     && in_array('Checklist « Visite · Ouverture / lancement » : à créer · 19 tâches', $lignes, true)
     && in_array('Suivi plan d’action, Revisite : pas de checklist (contrôles calculés)', $lignes, true)
-    && in_array('Tâches de visite à créer : 77 (sans fréquence, sans niveau de poste)', $lignes, true)
-    && in_array('Tâches du magasin reprises : 0', $lignes, true) && in_array('Réglages du cockpit (con_controle) : 77 lignes', $lignes, true),
+    && in_array('Tâches de visite à créer : 81 (sans fréquence, sans niveau de poste)', $lignes, true)
+    && in_array('Tâches du magasin reprises : 0', $lignes, true) && in_array('Réglages du cockpit (con_controle) : 81 lignes', $lignes, true)
+    && !str_contains($texte, 'Conflits') && end($lignes) === 'Pour écrire : relancer l\'action avec action = ECRIRE.',
     $texte);
 
 echo "\n$ok ok, $ko KO\n";

@@ -12,8 +12,10 @@ declare(strict_types=1);
  *     par module), sa photo (`obligatoire` si photoExigee, `facultative` si photo, sinon `aucune`), sa réponse, ses choix,
  *     ses bornes, son score et son poids ; sa référence d'aujourd'hui devient `con_controle.ref` (l'historique d'un
  *     magasin compare ses visites par elle) ;
- *   - une même référence dans plusieurs types = une seule tâche (le point du premier type la définit ; l'essai nomme les
- *     références dont les libellés diffèrent) ; une référence déjà inscrite dans con_controle reprend sa tâche ;
+ *   - une même référence dans plusieurs types = une seule tâche, seulement si ses points sont égaux ; rien n'est fusionné
+ *     en silence (revue de la Task 8) : une référence aux points différents, ou un code de module à deux noms, est un
+ *     conflit, que l'essai détaille et que Sam tranche ; tant qu'il en reste, --appliquer refuse sans rien écrire (sortie 2).
+ *     Une référence déjà inscrite dans con_controle reprend sa tâche ;
  *   - un type dynamique (Suivi plan d'action, Revisite) n'a pas de checklist ; un type qui a déjà son formulaire n'est
  *     pas repris de ses points d'avant : relancé après un refus, le passage reprend où il s'est arrêté, sans rien doubler.
  *
@@ -27,7 +29,7 @@ declare(strict_types=1);
  * journaux d'actions aussi) ; le détail va au rapport.
  *
  * Sortie : 0 tout bon ; 1 fait en partie (refus de TF Buddy) ; 2 rien de fait (compte absent, lecture refusée, plan
- * impossible, refus avant toute écriture).
+ * impossible, conflits à trancher, refus avant toute écriture).
  */
 
 /** La photo d'un point d'aujourd'hui, comme la tablette la traite : exigée, facultative, ou aucune. */
@@ -48,6 +50,33 @@ function vttNouvelle(array $p): array
         'score' => (bool) ($p['score'] ?? true), 'poids' => (int) ($p['poids'] ?? 1)];
 }
 
+/** Ce qui définit un point pour la comparaison entre types : deux points de même référence ne font une tâche que s'ils sont égaux. */
+function vttSignature(array $p): array
+{
+    $n = vttNouvelle($p);
+    return [$n['nom'], $n['nomNl'], $n['photo'], $n['reponse'], $n['choix'], $n['min'], $n['max'], $n['unite'],
+        $n['reponse'] !== 'aucune' && $n['reponse'] !== 'texte' && $n['score'], $n['poids']];
+}
+
+/** Les champs qui diffèrent entre deux points (noms lisibles, pour l'essai). */
+function vttDifferences(array $a, array $b): array
+{
+    $noms = ['libellé', 'néerlandais', 'photo', 'réponse', 'choix', 'min', 'max', 'unité', 'score', 'poids'];
+    $sa = vttSignature($a); $sb = vttSignature($b);
+    $out = [];
+    foreach ($noms as $i => $n) { if ($sa[$i] !== $sb[$i]) { $out[] = $n; } }
+    return $out;
+}
+
+/** Les lignes de con_controle déjà inscrites, par référence : [ref => [taskId, visiteSeule]] (table absente : aucune ; l'essai ne la crée pas). */
+function vttInscrites(): array
+{
+    try { $rows = Db::rows('SELECT ref, tfb_task_id, visite_seule FROM con_controle'); } catch (PDOException $e) { return []; }
+    $out = [];
+    foreach ($rows as $r) { $out[(string) $r['ref']] = [(int) $r['tfb_task_id'], (int) $r['visite_seule'] === 1]; }
+    return $out;
+}
+
 /**
  * Le plan du passage, sans réseau (con_controle est lu pour les références déjà inscrites) : pour chaque type non
  * dynamique sans formulaire, ses `controles` pour vtEcrireFormulaire, dans l'ordre de ses points. Rend
@@ -56,54 +85,81 @@ function vttNouvelle(array $p): array
  *   aCreer     [ref => ['module' => code, 'nom' => libellé]]  (une tâche de visite par référence nouvelle)
  *   existantes [ref => taskId]  (tâches de visite déjà créées)   magasin [ref => taskId]  (tâches du magasin reprises)
  *   modules    [code => nom]  (les sous-catégories des tâches à créer, dans l'ordre)
- *   conflits   [ref => [libellés]]  (même référence, points différents : le premier gagne)
+ *   conflits   (rien n'est fusionné en silence : tant qu'il y en a, --appliquer refuse) :
+ *              ['genre' => 'reference', 'ref', 'points' => [['type','module','libelle','photo','reponse']…], 'differe' => [champ…]]
+ *              — une référence dont les points diffèrent (libellé, néerlandais, photo, réponse, choix, bornes, unité, score, poids),
+ *              d'un type à l'autre ou dans un même type ;
+ *              ['genre' => 'module', 'code', 'noms' => [['type','nom']…]] — un code de module qui porte deux noms (une
+ *              sous-catégorie par code : un seul nom survivrait).
  *   erreurs    [message]  (un code de module illisible : rien n'est tronqué, le passage ne part pas)
+ * $resolutions (rien par défaut ; les valeurs se décident avec Sam, aucune n'est livrée) : ['refs' => [codeType => [ref => autreRef]],
+ * 'modules' => [codeType => [codeModule => autreCode]]] — donne au point d'un type sa propre référence (une tâche à lui ; son
+ * historique repart de cette référence), ou au module d'un type son propre code (sa sous-catégorie, sous le nom du module de ce type).
  */
-function vttPlan(array $types): array
+function vttPlan(array $types, array $resolutions = []): array
 {
-    ensureVisitesTfb();
     $plan = ['types' => [], 'passes' => [], 'dynamiques' => [], 'vides' => [], 'aCreer' => [], 'existantes' => [], 'magasin' => [],
         'modules' => [], 'conflits' => [], 'erreurs' => []];
-    $defs = [];   // ref => le point qui la définit (le premier rencontré)
+    $inscrites = vttInscrites();
+    $occ = [];      // ref => [['type','module','point']…], toutes les occurrences
+    $nomsMod = [];  // code => [nom du type => nom du module]
     $voulus = [];
+    $planifies = [];
     foreach ($types as $t) {
         $nom = (string) ($t['nom'] ?? $t['code'] ?? '');
+        $tc = (string) ($t['code'] ?? '');
         if (!empty($t['dynamique'])) { $plan['dynamiques'][] = $nom; continue; }
         if (($t['formulaire'] ?? []) !== []) { $plan['passes'][] = $nom; continue; }
-        $controles = []; $vus = [];
+        $lignes = [];
         foreach (is_array($t['checklist'] ?? null) ? $t['checklist'] : [] as $m) {
-            $code = (string) ($m['id'] ?? '');
+            $code = (string) ($resolutions['modules'][$tc][(string) ($m['id'] ?? '')] ?? $m['id'] ?? '');
             if (preg_match('/^[a-z0-9_]{1,12}$/', $code) !== 1) {
                 $plan['erreurs'][] = $nom . ' : code de module illisible ou trop long (12 caractères au plus) : « ' . mb_substr($code, 0, 40) . ' »';
                 continue;
             }
-            $voulus[$code] ??= (string) ($m['nom'] ?? $code);
+            $nomModule = (string) ($m['nom'] ?? $code);
+            $voulus[$code] ??= $nomModule;
+            $nomsMod[$code][$nom] ??= $nomModule;
             foreach (is_array($m['points'] ?? null) ? $m['points'] : [] as $p) {
-                $ref = (string) ($p['ref'] ?? '');
+                $ref = (string) ($resolutions['refs'][$tc][(string) ($p['ref'] ?? '')] ?? $p['ref'] ?? '');
                 if (preg_match('/^[\w-]{1,60}$/', $ref) !== 1 || trim((string) ($p['libelle'] ?? '')) === '') {
                     $plan['erreurs'][] = $nom . ' : point illisible (référence « ' . mb_substr($ref, 0, 60) . ' »)';
                     continue;
                 }
-                if (isset($vus[$ref])) { continue; }
-                $vus[$ref] = true;
-                if (!isset($defs[$ref])) {
-                    $defs[$ref] = ['point' => $p, 'module' => $code];
-                    $c = Db::row('SELECT tfb_task_id, visite_seule FROM con_controle WHERE ref = ?', [$ref]);
-                    if ($c !== null) { $plan[(int) $c['visite_seule'] === 1 ? 'existantes' : 'magasin'][$ref] = (int) $c['tfb_task_id']; }
-                    else { $plan['aCreer'][$ref] = ['module' => $code, 'nom' => (string) $p['libelle']]; $plan['modules'][$code] = true; }
-                } else {
-                    $d = $defs[$ref]['point'];
-                    if (trim((string) $d['libelle']) !== trim((string) $p['libelle']) || vttPhoto($d) !== vttPhoto($p) || ($d['type'] ?? '') !== ($p['type'] ?? '')) {
-                        $plan['conflits'][$ref] ??= [(string) $d['libelle']];
-                        if (!in_array((string) $p['libelle'], $plan['conflits'][$ref], true)) { $plan['conflits'][$ref][] = (string) $p['libelle']; }
-                    }
-                }
-                // Une tâche déjà inscrite se donne par son numéro ; une nouvelle, par la définition de sa référence (la même dans
-                // chaque type : son néerlandais ne change pas d'un type à l'autre), rangée sous le module de ce type.
-                $deja = $plan['existantes'][$ref] ?? $plan['magasin'][$ref] ?? null;
-                $controles[] = ['tache' => $deja, 'module' => $code, 'moduleNom' => (string) ($m['nom'] ?? $code),
-                    'nouvelle' => $deja === null ? vttNouvelle($defs[$ref]['point']) : null];
+                $occ[$ref][] = ['type' => $nom, 'module' => $code, 'point' => $p];
+                $lignes[] = [$ref, $code, $nomModule];
             }
+        }
+        $planifies[] = [$t, $nom, $lignes];
+    }
+
+    // Les conflits : une référence aux points différents, un code de module à deux noms.
+    foreach ($occ as $ref => $l) {
+        $differe = [];
+        foreach (array_slice($l, 1) as $o) { $differe = array_merge($differe, vttDifferences($l[0]['point'], $o['point'])); }
+        if ($differe === []) { continue; }
+        $plan['conflits'][] = ['genre' => 'reference', 'ref' => (string) $ref, 'differe' => array_values(array_unique($differe)),
+            'points' => array_map(static fn (array $o): array => ['type' => $o['type'], 'module' => $o['module'], 'libelle' => (string) $o['point']['libelle'],
+                'photo' => vttPhoto($o['point']), 'reponse' => (string) ($o['point']['type'] ?? 'etat')], $l)];
+    }
+    foreach ($nomsMod as $code => $l) {
+        if (count(array_unique($l)) > 1) {
+            $plan['conflits'][] = ['genre' => 'module', 'code' => (string) $code, 'noms' => array_map(static fn ($t, $n): array => ['type' => (string) $t, 'nom' => $n], array_keys($l), $l)];
+        }
+    }
+
+    foreach ($planifies as [$t, $nom, $lignes]) {
+        $controles = []; $vus = [];
+        foreach ($lignes as [$ref, $code, $nomModule]) {
+            if (isset($vus[$ref])) { continue; }   // un doublon égal dans un même type : une seule ligne (différent : conflit ci-dessus)
+            $vus[$ref] = true;
+            if (isset($inscrites[$ref])) { $plan[$inscrites[$ref][1] ? 'existantes' : 'magasin'][$ref] = $inscrites[$ref][0]; }
+            elseif (!isset($plan['aCreer'][$ref])) { $plan['aCreer'][$ref] = ['module' => $code, 'nom' => (string) $occ[$ref][0]['point']['libelle']]; $plan['modules'][$code] = true; }
+            // Une tâche déjà inscrite se donne par son numéro ; une nouvelle, par la définition de sa référence (la même dans
+            // chaque type), rangée sous le module de ce type.
+            $deja = $plan['existantes'][$ref] ?? $plan['magasin'][$ref] ?? null;
+            $controles[] = ['tache' => $deja, 'module' => $code, 'moduleNom' => $nomModule,
+                'nouvelle' => $deja === null ? vttNouvelle(['ref' => $ref] + $occ[$ref][0]['point']) : null];
         }
         if ($controles === []) { $plan['vides'][] = $nom; continue; }
         $plan['types'][] = ['code' => (string) $t['code'], 'nom' => $nom, 'checklist' => (int) ($t['tfbChecklistId'] ?? 0) > 0 ? (int) $t['tfbChecklistId'] : null,
@@ -122,6 +178,27 @@ function vttStructureLue(array $modules): array
     $ops = []; $e = null; $trouves = [];
     vtStructure(array_keys($modules), false, $ops, $e, $modules, $trouves);
     return ['section' => true, 'trouves' => $trouves, 'erreur' => $e !== null ? 'lecture de la structure refusée par TF Buddy' : null];
+}
+
+/** Les conflits, une ligne chacun : par type, le libellé, la photo et la réponse d'une référence ; le nom d'un module. */
+function vttConflitsLignes(array $conflits): array
+{
+    $l = [];
+    foreach ($conflits as $c) {
+        if ($c['genre'] === 'reference') {
+            $l[] = '  Référence « ' . $c['ref'] . ' » (diffère : ' . implode(', ', $c['differe']) . ') — ' . implode(' ; ', array_map(static fn (array $p): string
+                => $p['type'] . ' : « ' . $p['libelle'] . ' », photo ' . $p['photo'] . ', réponse ' . (VI_TYPES_REPONSE[$p['reponse']]['fr'] ?? $p['reponse']), $c['points']));
+        } else {
+            $l[] = '  Module « ' . $c['code'] . ' » — ' . implode(' ; ', array_map(static fn (array $n): string => $n['type'] . ' : « ' . $n['nom'] . ' »', $c['noms']));
+        }
+    }
+    return $l;
+}
+
+/** Les noms courts des conflits (« materiel, module msp »). */
+function vttConflitsNoms(array $conflits): string
+{
+    return implode(', ', array_map(static fn (array $c): string => $c['genre'] === 'reference' ? $c['ref'] : 'module ' . $c['code'], $conflits));
 }
 
 /** Les lignes de l'essai (la forme de consultant/docs/maquettes/types-visite/lot2/apres-essai.png) ; null si TF Buddy refuse la lecture. */
@@ -147,16 +224,19 @@ function vttEssaiLignes(array $plan): ?array
     $l[] = 'Tâches du magasin reprises : ' . count($plan['magasin']);
     $l[] = 'Réglages du cockpit (con_controle) : ' . count($plan['aCreer']) . ' lignes';
     if ($plan['conflits'] !== []) {
-        $l[] = 'Même référence, points différents (une seule tâche, celle du premier type) : ' . implode(', ', array_keys($plan['conflits']));
+        $l[] = '';
+        $l[] = 'Conflits à trancher avant d\'écrire : ' . count($plan['conflits']) . ' (rien n\'est fusionné)';
+        array_push($l, ...vttConflitsLignes($plan['conflits']));
     }
     $l[] = '';
-    $l[] = $plan['types'] === [] ? 'Rien à écrire.' : 'Pour écrire : relancer l\'action avec action = ECRIRE.';
+    $l[] = $plan['types'] === [] ? 'Rien à écrire.' : ($plan['conflits'] !== [] ? 'ECRIRE refusera tant que ces conflits ne sont pas tranchés.'
+        : 'Pour écrire : relancer l\'action avec action = ECRIRE.');
     return $l;
 }
 
 /**
- * Le script : essai (défaut) ou écriture (--appliquer), type par type, arrêt au premier refus. $dire reçoit chaque ligne du
- * résumé. Rend le code de sortie (0, 1, 2).
+ * Le script : essai (défaut) ou écriture (--appliquer), type par type, arrêt au premier refus ; l'écriture refuse tant
+ * qu'il reste un conflit, sans rien écrire. $dire reçoit chaque ligne du résumé. Rend le code de sortie (0, 1, 2).
  */
 function vttMain(array $args, callable $dire): int
 {
@@ -168,8 +248,8 @@ function vttMain(array $args, callable $dire): int
         $rapport['fin'] = date('c');
         $rapport['sortie'] = $code;
         if ($rapportFichier !== null) {
-            @file_put_contents($rapportFichier, json_encode($rapport, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-            $dire('rapport : ' . $rapportFichier);
+            $ok = @file_put_contents($rapportFichier, json_encode($rapport, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            $dire($ok === false ? 'rapport : écriture impossible (' . $rapportFichier . ')' : 'rapport : ' . $rapportFichier);
         }
         return $code;
     };
@@ -186,6 +266,10 @@ function vttMain(array $args, callable $dire): int
         if ($l === null) { $dire('Rien n\'est fait : lecture de la structure refusée par TF Buddy.'); return $finir(2); }
         foreach ($l as $x) { $dire($x); }
         return $finir(0);
+    }
+    if ($plan['conflits'] !== []) {
+        $dire('Rien n\'est écrit : conflits à trancher : ' . vttConflitsNoms($plan['conflits']) . ' (le détail : action = essai).');
+        return $finir(2);
     }
 
     $dire('Écriture dans TF Buddy — ' . count($plan['types']) . ' type(s), ' . count($plan['aCreer']) . ' tâche(s) de visite à créer.');
