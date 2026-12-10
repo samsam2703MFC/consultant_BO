@@ -289,6 +289,8 @@ function socStateSave(array $b): array
                 $out['errors'][] = ['kind' => $kind, 'id' => $item['id'], 'error' => $e->getMessage()];
             }
             socItemPut($kind, $item);
+            // À chaque post émis, une mission du community manager de la marque (src/verifcm.php) : elle ne bloque rien ici.
+            if ($kind === 'posts') { socVerifSignaler($avant, $item); }
             $out['items'][] = [$kind, socItem($kind, (string) $item['id'])];
         }
     }

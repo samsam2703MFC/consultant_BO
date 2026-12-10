@@ -85,11 +85,14 @@ final class SocIa
      * Un message à sortie JSON (schéma imposé) ; rend le JSON décodé. Effort moyen par défaut : des textes
      * courts, soignés, en une vingtaine de secondes ; bas pour un classement.
      */
-    public static function json(string $system, string $user, array $schema, int $max = 16000, string $effort = 'medium'): array
+    public static function json(string $system, string $user, array $schema, int $max = 16000, string $effort = 'medium', array $images = []): array
     {
         $modele = self::modele();
+        // Des images (vérification des posts, src/verifcm.php) : [{media_type, data (base64)}], avant le texte.
+        $contenu = $images ? array_merge(array_map(static fn (array $i) => ['type' => 'image', 'source' => ['type' => 'base64',
+            'media_type' => (string) $i['media_type'], 'data' => (string) $i['data']]], $images), [['type' => 'text', 'text' => $user]]) : $user;
         $body = ['model' => $modele, 'max_tokens' => $max, 'system' => $system,
-            'messages' => [['role' => 'user', 'content' => $user]],
+            'messages' => [['role' => 'user', 'content' => $contenu]],
             'output_config' => ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => $schema]]];
         $betas = [];
         // Un refus des garde-fous est repris par le modèle de repli recommandé par Anthropic.
