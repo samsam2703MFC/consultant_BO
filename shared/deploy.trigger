@@ -668,3 +668,4 @@
 2026-12-10T20:13:24Z Fiches produits du webshop : textes FR / NL de 2 soupes, ingrédients tirés de leurs recettes dans l'ERP de la cuisine centrale ; plan fiches-soupes dans le workflow d'envoi (Sam, 10/12/2026)
 2026-12-10T20:15:39Z Mon catalogue : une réponse du Marketing sans enveloppe se lit (son début à l'écran et au journal, « sans contenu » pour un 200 vide) (Sam, « Les produits de ma boutique n'ont pas pu être lus », 10/12/2026)
 2026-12-10T20:34:53Z Fiches produits du webshop : la quiche aux légumes 1410008 sous son nom TF Buddy « Tian de Legumes » dans le plan fiches-quiches (Sam, 10/12/2026)
+2026-12-10T20:49:44Z Assistant IA : les six mises en page des posts prêts (Vitrine, Plein cadre, Le prix, Deux tons, La gamme, L'arche), cochées à l'étape des produits et d'un clic sur chaque post ; le post « La gamme » (Sam, « Coder les six », 10/12/2026)
