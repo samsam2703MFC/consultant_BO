@@ -659,3 +659,4 @@
 2026-12-10T18:40:24Z Fiches produits du webshop : recettes complètes des préparations livrées toutes faites (boulettes, purée, sauces, choux farcis, lasagne, cannelloni, vol-au-vent, pesto, riz poke) dans 11 textes ; option REMPLACER du workflow d'envoi (Sam, 10/12/2026)
 2026-12-10T18:46:43Z Visites › lot 2, porte : l'essai lit la liste des employés du magasin de test avec le compte admin du cockpit (lecture seule), refusée au compte consultant ; rien n'est écrit en production
 2026-12-10T18:55:16Z Assistant IA : quand un agent est ouvert, l'équipe se replie en une barre (l'agent, la frise des autres) et un menu déroulant en grille, le moins content d'abord (« Frise et grille », Sam, 10/12/2026)
+2026-12-10T19:08:20Z Mon catalogue : la vérification, l'aperçu et le bon d'un catalogue attendent 45 s, comme les produits (« La vérification n'a pas pu être faite — Le Marketing ne répond pas », Sam, 10/12/2026)
