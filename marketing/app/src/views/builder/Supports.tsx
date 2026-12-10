@@ -365,7 +365,6 @@ function ClientTypes({ draft, patch }: { draft: Draft; patch: Patch }) {
         key={type.key}
         type="button"
         className={`ctype${on ? ' is-on' : ''}`}
-        style={{ ['--c' as string]: type.color_hex ?? '#9a948b' }}
         aria-pressed={on}
         onClick={() => toggle(type)}
       >

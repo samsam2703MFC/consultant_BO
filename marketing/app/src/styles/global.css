@@ -5103,15 +5103,16 @@ textarea:focus-visible {
 }
 
 /* Étape « Cible » — les types de clients de la fidélité (10/12/2026). Une carte par type, comme les cartes de choix :
-   le liseré de sa couleur à gauche, le choix au liseré bordeaux sur fond teinté (§2 : une pastille CHOISIT). */
+   filet, coins de 8 px, sans liseré de couleur (Sam : « se garder au design system strict ») ; le choix se lit au
+   liseré bordeaux sur fond teinté (§2 : une pastille CHOISIT). */
 .ctypes { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
 .ctype {
-  display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 9px 11px 9px 13px; text-align: left;
-  border: 1px solid var(--line); border-left: 3px solid var(--c, #9a948b); border-radius: 8px; background: #fff;
+  display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 9px 11px; text-align: left;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff;
   color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer;
 }
-.ctype:hover { border-color: var(--muted-2); border-left-color: var(--c, #9a948b); }
-.ctype.is-on { background: rgba(141, 29, 44, 0.06); border-color: var(--accent); border-left-color: var(--c, #9a948b); box-shadow: inset 0 0 0 1px var(--accent); }
+.ctype:hover { border-color: var(--muted-2); }
+.ctype.is-on { background: rgba(141, 29, 44, 0.06); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .ctype__name { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
 .ctype__check { width: 16px; height: 16px; flex: 0 0 16px; border: 1px solid var(--line); border-radius: 4px; font-size: 11px; line-height: 14px; text-align: center; color: #fff; }
 .ctype.is-on .ctype__check { background: var(--accent); border-color: var(--accent); }
