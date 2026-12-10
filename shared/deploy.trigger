@@ -662,3 +662,4 @@
 2026-12-10T19:08:20Z Mon catalogue : la vérification, l'aperçu et le bon d'un catalogue attendent 45 s, comme les produits (« La vérification n'a pas pu être faite — Le Marketing ne répond pas », Sam, 10/12/2026)
 2026-12-10T19:15:16Z Fiches produits du webshop : textes FR / NL de 25 sandwiches, wraps et plateaux, ingrédients tirés des recettes (pains de la centrale et préparations maison détaillés) ; plan fiches-sandwiches dans le workflow d'envoi (Sam, 10/12/2026)
 2026-12-10T19:27:31Z Visites › lot 2 : chaque tâche de visite part dans TF Buddy avec une description (l'aide du point, sinon son nom) ; le passage dit la raison d'un refus
+2026-12-10T19:36:22Z Marketing › Cartes de visite, maquette 2 : couleur, police du nom, illustration de la médiathèque (recto ou verso), interrupteurs des lignes, gardés pour le magasin (Marketing v1.34) (Sam, 10/12/2026)

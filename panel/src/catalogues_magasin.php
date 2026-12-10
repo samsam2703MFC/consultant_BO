@@ -68,6 +68,10 @@ declare(strict_types=1);
  *   POST   /dashboard/catalogues/bon/impression {lang} → …/order-form/print-links (le lien de la page d'impression)
  *   POST   /dashboard/catalogues/bon/apercu?lang=   → …/order-form/previews (v1.27 : le brouillon composé, rien d'écrit)
  *   GET    /dashboard/catalogues/bon/produits        → …/catalogue-products?direct=1 (les produits à cocher, v1.28)
+ *   GET    /dashboard/catalogues/carte-visite        → …/business-card (Marketing v1.33, 10/12/2026 : la carte de visite du
+ *          magasin — ses coordonnées, son logo, les couleurs de la charte publiée ; Marketing › Cartes de visite)
+ *   PUT    /dashboard/catalogues/carte-visite {logoMediaId?, options?} → …/business-card (son logo et, Marketing v1.34, ses
+ *          choix de carte : couleur, police, illustration et sa place, lignes ; les seuls champs qu'il écrit d'ici)
  * Ses jours de retrait, son contact et son webshop (le QR) passent par …/conditions (pickupSlots, contact, webshopUrl).
  * Lecture directe (03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache » ; Marketing v1.28) :
  * le Marketing lit TF Buddy à chaque appel du bon (produits, aperçu, bon composé, PDF), sans sa lecture gardée ni repli.
@@ -282,6 +286,12 @@ function cmRoute(string $method, string $path): ?array
     } elseif ($suite === '/bon/impression' && $method === 'POST') {
         $cible = '/order-form/print-links';
         $corps = ['lang' => (body()['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+    } elseif ($suite === '/carte-visite' && in_array($method, ['GET', 'PUT'], true)) {
+        // La carte de visite du magasin (Marketing v1.33, 10/12/2026) : ses coordonnées, son logo, les couleurs publiées ;
+        // il n'écrit que son logo (une image de …/medias, ou null) et ses choix de carte (v1.34), le reste se lit. Le
+        // Marketing valide les choix (422, champ nommé) : le relais ne laisse passer que ces deux clés.
+        $cible = '/business-card';
+        if ($method === 'PUT') { $corps = cmCorps(['logoMediaId', 'options']); }
     } elseif ($suite === '/conditions' && in_array($method, ['GET', 'PUT'], true)) {
         $cible = '/order-conditions';
         if ($method === 'PUT') { $corps = cmCorps(CM_CHAMPS_CONDITIONS); }
@@ -367,8 +377,10 @@ function cmRoute(string $method, string $path): ?array
     if ($code === 204) { http_response_code(200); return ['success' => true, 'data' => null, 'meta' => []]; }
     if (!is_array($j) || !array_key_exists('success', $j)) {
         error_log('catalogues magasin : réponse illisible du Marketing, HTTP ' . $code . ' (' . $method . ' ' . $cible . ')');
-        $msg = $code === 404 ? 'L’adresse du Marketing (mar_api_url) ne mène pas à son API : réponse 404 sans contenu.'
-            : 'Réponse illisible du Marketing (HTTP ' . $code . ').';
+        // La carte de visite est du Marketing v1.33 : un Marketing plus ancien ne connaît pas la route (404 sans enveloppe).
+        $msg = $code === 404 && $cible === '/business-card' ? 'Le Marketing n’a pas encore la carte de visite (v1.33) : mise à jour à déployer.'
+            : ($code === 404 ? 'L’adresse du Marketing (mar_api_url) ne mène pas à son API : réponse 404 sans contenu.'
+            : 'Réponse illisible du Marketing (HTTP ' . $code . ').');
         return cmErreur(502, 'DEPENDENCY_UNAVAILABLE', $msg);
     }
     // Un 401 du Marketing vise le jeton de service du cockpit, pas la session du magasin : il repart en 502 (le
