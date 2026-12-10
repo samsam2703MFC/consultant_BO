@@ -1,0 +1,310 @@
+{
+  "aConfirmer": [
+    "Photos (Halle, 10/12/2026, lecture seule) : le calendrier de l’année, la liste de la saison « Noël & Nouvel An » (N et N-1), les campagnes locales (invitation à connecter le compte TF Buddy du magasin), les Supports marketing et les QR codes. Les chiffres de Halle sont sur les photos, pas dans le texte. Sur la photo de la saison, N-1 est à zéro et chaque ligne dit « nouveau » (pas de vente de Halle sur cette gamme l’an dernier).",
+    "Aucune campagne du réseau en cours pour Halle ce jour-là : pas de capture d’une note de campagne ni du résumé « À corriger ». Les parties d’une campagne sont citées d’après le code en ligne (marketing.js).",
+    "Campagnes locales : sans le compte TF Buddy du magasin, pas de capture de la liste, de la fiche ni de l’assistant « Nouvelle campagne locale » (jamais d’identifiants). Les étapes de l’assistant suivent la définition que TF Buddy publie : seuls les libellés fixes du dashboard sont cités.",
+    "Supports marketing : ils se lisent avec le compte du magasin ou, sans lui, avec celui du cockpit (c’est pourquoi la liste de Halle s’affiche). Deux supports de Halle disent « pas de lien sûr » (lien absent ou pas en https).",
+    "Voisins : 0.0.52 « Mon catalogue » (l’onglet Supports marketing est à côté), 0.0.44 « Promotions », 0.0.48 « Fidélité », Réseaux sociaux (thème 27, à venir). Un renvoi entre eux ?",
+    "Classement : sous-catégorie D3.3 (Communication Locale) ; formations FO-45 (Animation commerciale & saisons) et FO-43 (Communication locale & réseaux sociaux franchisé) ; compétences C-PILOTAGE.Vente et C-WEB.Pilotage. Durée (« 15 min ») estimée.",
+    "NL : traduction de travail, à relire."
+  ],
+  "id": "art-dash-marketing",
+  "code": "",
+  "type": "Article",
+  "dossier": "05",
+  "version": "1.0",
+  "statut": "a_valider",
+  "langue_origine": "FR",
+  "poste": "vente",
+  "moment": null,
+  "acces": "responsable",
+  "duree": "15 min de lecture, avec Mon marketing ouvert sur son magasin",
+  "titre": {
+    "fr": "Le dashboard : Marketing (Mon marketing, campagnes locales, Supports marketing, QR codes)",
+    "nl": "Het dashboard: Marketing (Mon marketing, lokale campagnes, Supports marketing, QR-codes)"
+  },
+  "objectif": {
+    "fr": "Suivre l’année commerciale du magasin (campagnes et saisons des produits), comparer une saison à l’an dernier, mener les campagnes du réseau et du magasin, retrouver les supports du réseau et imprimer les QR codes du magasin.",
+    "nl": "Het commerciële jaar van de winkel volgen (campagnes en seizoenen van de producten), een seizoen met vorig jaar vergelijken, de campagnes van het netwerk en van de winkel voeren, de dragers van het netwerk terugvinden en de QR-codes van de winkel afdrukken."
+  },
+  "pour": {
+    "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire après « Comprendre le dashboard magasin » (0.0.15), avec Mon marketing ouvert.",
+    "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen na « Comprendre le dashboard magasin » (0.0.15), met Mon marketing open."
+  },
+  "classement": {
+    "souscat": "D3.3",
+    "phases": [
+      "ouverture",
+      "operationnel"
+    ],
+    "postes": [
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P12"
+    ],
+    "competences": [
+      "C-PILOTAGE.Vente",
+      "C-WEB.Pilotage"
+    ],
+    "formations": [
+      "FO-45",
+      "FO-43"
+    ],
+    "checklists": []
+  },
+  "sections": [
+    {
+      "titre": {
+        "fr": "Avant de commencer",
+        "nl": "Voor je begint"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Le groupe Marketing du rail",
+            "nl": "De groep Marketing in de rail"
+          },
+          "texte": {
+            "fr": "Au dashboard, dans le rail, le groupe « Marketing » : « Mon marketing », « Boutique en ligne », « Réseaux sociaux », « Fidélité », « Mon catalogue », « Bon de commande », « QR codes ».\nCet article couvre « Mon marketing », l’onglet « Supports marketing » de Mon catalogue, et « QR codes ».\n« Mon marketing » : le calendrier de l’année, les campagnes en cours et leur note, puis les campagnes locales.",
+            "nl": "In het dashboard, in de rail, de groep « Marketing »: « Mon marketing », « Boutique en ligne », « Réseaux sociaux », « Fidélité », « Mon catalogue », « Bon de commande », « QR codes ».\nDit artikel behandelt « Mon marketing », het tabblad « Supports marketing » van Mon catalogue, en « QR codes ».\n« Mon marketing »: de jaarkalender, de lopende campagnes en hun nota, dan de lokale campagnes."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Le calendrier de l’année",
+        "nl": "De jaarkalender"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Campagnes et saisons sur douze mois",
+            "nl": "Campagnes en seizoenen over twaalf maanden"
+          },
+          "texte": {
+            "fr": "En tête de Mon marketing : « Le calendrier de l’année », de janvier à décembre ; un trait marque aujourd’hui.\nLes flèches ‹ › changent d’année.\n« Les campagnes du magasin » : une ligne par campagne, ses dates, son type et sa phase (en cours, à venir, terminée).\n« Les saisons des produits » : les gammes du panel, dans l’ordre de l’année, chacune avec son illustration, ses dates et son nombre de produits.\nUne saison du moment se lit « en ce moment » ; « à vérifier » signale une gamme à revoir au panel.",
+            "nl": "Bovenaan Mon marketing: « Le calendrier de l’année », van januari tot december; een streep markeert vandaag.\nDe pijlen ‹ › veranderen van jaar.\n« Les campagnes du magasin »: één regel per campagne, haar data, haar type en haar fase (lopend, komend, afgelopen).\n« Les saisons des produits »: de gamma’s van het panel, in de volgorde van het jaar, elk met illustratie, data en aantal producten.\nEen seizoen van het moment toont « en ce moment »; « à vérifier » meldt een gamma dat in het panel nagekeken moet worden."
+          },
+          "critique": false,
+          "photo": "art-dash-marketing-calendrier.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "La liste d’une saison : N face à N-1",
+            "nl": "De lijst van een seizoen: N tegenover N-1"
+          },
+          "texte": {
+            "fr": "Un clic sur une saison ouvre la liste de ses produits ; « × » la ferme.\nUne ligne par produit : « Catégorie », « Produit » (et son prix TTC aujourd’hui), puis « Qté », « CA TTC » et « CA HT », chacun en N-1 puis en N, puis « Marge réalisée N-1 » et « Marge % N-1 ».\nN : cette saison, jusqu’à aujourd’hui ; N-1 : la même saison l’an dernier.\nSous chaque chiffre N : l’écart avec N-1 en %, vert s’il monte, bordeaux s’il baisse ; le montant au survol ; « nouveau » sans vente l’an dernier.\nUne saison en cours se compare aux mêmes jours de l’an dernier. En bas : le total de la gamme.",
+            "nl": "Een klik op een seizoen opent de lijst van zijn producten; « × » sluit ze.\nEén regel per product: « Catégorie », « Produit » (en zijn prijs incl. btw vandaag), dan « Qté », « CA TTC » en « CA HT », telkens in N-1 en dan in N, dan « Marge réalisée N-1 » en « Marge % N-1 ».\nN: dit seizoen, tot vandaag; N-1: hetzelfde seizoen vorig jaar.\nOnder elk cijfer N: het verschil met N-1 in %, groen als het stijgt, bordeaux als het daalt; het bedrag bij aanwijzen; « nouveau » zonder verkoop vorig jaar.\nEen lopend seizoen wordt vergeleken met dezelfde dagen van vorig jaar. Onderaan: het totaal van het gamma."
+          },
+          "critique": true,
+          "photo": "art-dash-marketing-saison.jpg",
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "La marge réalisée",
+            "nl": "De gerealiseerde marge"
+          },
+          "texte": {
+            "fr": "Marge réalisée = CA HT encaissé − quantité × coût de la recette du jour.\nUn produit vendu aussi en portions ou en variantes : le CA HT × le taux de marge de sa recette (« au taux de la recette »).\nUn produit sans marge calculable (recette ou prix à vérifier) reste hors du total de la marge, et le total le dit.\nLes marges sont celles de N-1 seulement.",
+            "nl": "Gerealiseerde marge = geïnde omzet excl. btw − hoeveelheid × kostprijs van het recept van de dag.\nEen product dat ook in porties of varianten verkocht wordt: de omzet excl. btw × de margevoet van zijn recept (« au taux de la recette »).\nEen product zonder berekenbare marge (recept of prijs na te kijken) blijft buiten het totaal van de marge, en het totaal zegt het.\nDe marges zijn alleen die van N-1."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Les campagnes",
+        "nl": "De campagnes"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Les campagnes en cours du réseau",
+            "nl": "De lopende campagnes van het netwerk"
+          },
+          "texte": {
+            "fr": "Le résumé : le nombre de « campagnes en cours pour le magasin » et jusqu’à quand.\nDessous, « À corriger » : un objectif produits « en retard », des produits mis en avant « sans vente », une étape du calendrier passée sans être faite. Un bouton mène au bloc.\nSinon : « Rien à corriger : les campagnes en cours suivent leur calendrier et leurs objectifs produits. »\nChaque campagne, comme la note que le réseau envoie : « Ce que la campagne vise », « Les produits mis en avant » et l’« Objectif du magasin », « Le mot du responsable », « Le calendrier », « La communication », « Les documents ».\nAucune : « Aucune campagne en cours pour le magasin aujourd’hui. »",
+            "nl": "De samenvatting: het aantal « campagnes en cours pour le magasin » en tot wanneer.\nDaaronder, « À corriger »: een productdoel « en retard », uitgelichte producten « sans vente », een stap van de kalender die voorbij is zonder gedaan te zijn. Een knop leidt naar het blok.\nAnders: « Rien à corriger : les campagnes en cours suivent leur calendrier et leurs objectifs produits. »\nElke campagne, zoals de nota die het netwerk stuurt: « Ce que la campagne vise », « Les produits mis en avant » en het « Objectif du magasin », « Le mot du responsable », « Le calendrier », « La communication », « Les documents ».\nGeen enkele: « Aucune campagne en cours pour le magasin aujourd’hui. »"
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Les campagnes locales (TF Buddy)",
+            "nl": "De lokale campagnes (TF Buddy)"
+          },
+          "texte": {
+            "fr": "Sous les campagnes en cours : « Les campagnes locales », « lues dans TF Buddy » ; une campagne du réseau décrite plus haut n’y est pas répétée.\nElles demandent le compte TF Buddy du magasin : « Connecter le compte TF Buddy du magasin ».\nFiltres : « Brouillons », « Planifiées », « Actives », « Terminées », le public, le périmètre, le nom.\nLes campagnes du réseau se lisent ; celles du magasin se créent et se modifient ici. L’enregistrement n’envoie aucun message.\nLa fiche : « Cadrage de la campagne », « Résultats des boutiques » (pièces vendues, objectif, atteinte), « Leads CRM », « Le brief ».",
+            "nl": "Onder de lopende campagnes: « Les campagnes locales », « lues dans TF Buddy »; een campagne van het netwerk die hoger beschreven is, wordt er niet herhaald.\nZe vragen het TF Buddy-account van de winkel: « Connecter le compte TF Buddy du magasin ».\nFilters: « Brouillons », « Planifiées », « Actives », « Terminées », het publiek, de reikwijdte, de naam.\nDe campagnes van het netwerk worden gelezen; die van de winkel worden hier aangemaakt en gewijzigd. Het bewaren verstuurt geen enkel bericht.\nDe fiche: « Cadrage de la campagne », « Résultats des boutiques » (verkochte stuks, doel, bereikt), « Leads CRM », « Le brief »."
+          },
+          "critique": false,
+          "photo": "art-dash-marketing-locales.jpg",
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Créer une campagne locale",
+            "nl": "Een lokale campagne aanmaken"
+          },
+          "texte": {
+            "fr": "« Nouvelle campagne locale » ouvre l’assistant, étape par étape.\n« Étape suivante » contrôle l’étape et enregistre le brouillon ; « Précédent » ; « Enregistrer et quitter ».\nUn brouillon n’exige rien ; un autre statut demande les dates et tous les champs obligatoires.\nLa remise en pourcentage doit rester inférieure à la marge produit.\n« Analyser les ventes » propose des objectifs par boutique et par produit ; « Appliquer ces objectifs », puis enregistrer.\nUne photo (JPEG, PNG ou WebP, 5 Mo maximum, publique) s’importe une fois la campagne enregistrée.\nTF Buddy a changé la campagne entre-temps : « Relire la version de TF Buddy » ; la saisie est gardée, les champs changés en couleur.",
+            "nl": "« Nouvelle campagne locale » opent de assistent, stap voor stap.\n« Étape suivante » controleert de stap en bewaart het ontwerp; « Précédent »; « Enregistrer et quitter ».\nEen ontwerp vereist niets; een andere status vraagt de data en alle verplichte velden.\nDe korting in procent moet onder de productmarge blijven.\n« Analyser les ventes » stelt doelen per winkel en per product voor; « Appliquer ces objectifs », dan bewaren.\nEen foto (JPEG, PNG of WebP, maximaal 5 MB, openbaar) wordt geïmporteerd zodra de campagne bewaard is.\nTF Buddy heeft de campagne intussen gewijzigd: « Relire la version de TF Buddy »; de invoer blijft bewaard, de gewijzigde velden in kleur."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Supports marketing et QR codes",
+        "nl": "Supports marketing en QR-codes"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Les supports du réseau",
+            "nl": "De dragers van het netwerk"
+          },
+          "texte": {
+            "fr": "« Mon catalogue » › onglet « Supports marketing ».\nLes supports que le réseau met à disposition du magasin (affiches, flyers, kits pour les réseaux sociaux, guides). Ils se lisent dans TF Buddy ; ils ne se modifient pas d’ici.\nFiltre « Tous les types » (Logo, Photo, Document, Vidéo, Autre) et « Rechercher » par titre.\nUne ligne : « Support » (titre et résumé), « Type », « Visible du », « au » (« sans fin »), « État » (« Visible », « À venir », « Expiré »).\n« Ouvrir » ouvre le support ; « pas de lien sûr » : pas de lien https.",
+            "nl": "« Mon catalogue » › tabblad « Supports marketing ».\nDe dragers die het netwerk ter beschikking stelt van de winkel (affiches, flyers, kits voor sociale media, gidsen). Ze worden in TF Buddy gelezen; ze worden hier niet gewijzigd.\nFilter « Tous les types » (Logo, Photo, Document, Vidéo, Autre) en « Rechercher » op titel.\nEén regel: « Support » (titel en samenvatting), « Type », « Visible du », « au » (« sans fin »), « État » (« Visible », « À venir », « Expiré »).\n« Ouvrir » opent de drager; « pas de lien sûr »: geen https-link."
+          },
+          "critique": false,
+          "photo": "art-dash-marketing-supports.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Les QR codes du magasin",
+            "nl": "De QR-codes van de winkel"
+          },
+          "texte": {
+            "fr": "« Marketing » › « QR codes », au bout du groupe : trois cartes.\n« Webshop » (« Commander en ligne ») : le webshop ouvert sur le magasin.\n« Google Maps » (« L’itinéraire jusqu’au magasin ») et « Avis Google » (la note et le nombre d’avis) : la fiche Google du magasin, raccordée au Marketing.\nChaque carte : « PNG avec légende » (le logo, le QR, ce qu’il fait et le nom du magasin, 1200 × 1500), « PNG QR seul » (1024 × 1024, fond blanc), « Copier le lien ».\nPas au téléphone.",
+            "nl": "« Marketing » › « QR codes », aan het einde van de groep: drie kaarten.\n« Webshop » (« Commander en ligne »): de webshop geopend op de winkel.\n« Google Maps » (« L’itinéraire jusqu’au magasin ») en « Avis Google » (de score en het aantal reviews): de Google-fiche van de winkel, gekoppeld aan Marketing.\nElke kaart: « PNG avec légende » (het logo, de QR, wat hij doet en de naam van de winkel, 1200 × 1500), « PNG QR seul » (1024 × 1024, witte achtergrond), « Copier le lien ».\nNiet op de telefoon."
+          },
+          "critique": false,
+          "photo": "art-dash-marketing-qr.jpg",
+          "video": null
+        }
+      ]
+    }
+  ],
+  "points_critiques": [
+    {
+      "fr": "« À corriger » se lit à chaque ouverture de Mon marketing : un objectif produits en retard ou une étape de campagne pas faite se rattrape pendant la campagne, pas après.",
+      "nl": "« À corriger » wordt bij elke opening van Mon marketing gelezen: een productdoel dat achterloopt of een campagnestap die niet gedaan is, wordt tijdens de campagne ingehaald, niet erna."
+    },
+    {
+      "fr": "Une saison en cours se compare aux mêmes jours de l’an dernier : l’écart en % dit si la saison fait mieux ou moins bien à date.",
+      "nl": "Een lopend seizoen wordt vergeleken met dezelfde dagen van vorig jaar: het verschil in % zegt of het seizoen tot nu toe beter of slechter doet."
+    },
+    {
+      "fr": "Une campagne du réseau se lit, elle ne se modifie pas ; une campagne locale qui n’est pas un brouillon demande ses dates et tous ses champs obligatoires, et sa remise reste sous la marge du produit.",
+      "nl": "Een campagne van het netwerk wordt gelezen, niet gewijzigd; een lokale campagne die geen ontwerp is, vraagt haar data en alle verplichte velden, en haar korting blijft onder de productmarge."
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "fr": "Dans la liste d’une saison en cours, à quoi se compare le chiffre N ?",
+        "nl": "Waarmee wordt het cijfer N vergeleken in de lijst van een lopend seizoen?"
+      },
+      "choix": {
+        "fr": [
+          "À toute la saison de l’an dernier",
+          "Aux mêmes jours de l’an dernier",
+          "À l’objectif de la campagne"
+        ],
+        "nl": [
+          "Met het hele seizoen van vorig jaar",
+          "Met dezelfde dagen van vorig jaar",
+          "Met het doel van de campagne"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "Une campagne du réseau apparaît dans les campagnes locales. Que peut faire le magasin ?",
+        "nl": "Een campagne van het netwerk staat bij de lokale campagnes. Wat kan de winkel doen?"
+      },
+      "choix": {
+        "fr": [
+          "La modifier et l’enregistrer",
+          "La supprimer",
+          "La lire : elle ne se modifie pas d’ici"
+        ],
+        "nl": [
+          "Ze wijzigen en bewaren",
+          "Ze verwijderen",
+          "Ze lezen: ze wordt hier niet gewijzigd"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Quel QR code imprimer pour que les clients laissent un avis ?",
+        "nl": "Welke QR-code afdrukken zodat de klanten een review achterlaten?"
+      },
+      "choix": {
+        "fr": [
+          "« Avis Google »",
+          "« Webshop »",
+          "« Google Maps »"
+        ],
+        "nl": [
+          "« Avis Google »",
+          "« Webshop »",
+          "« Google Maps »"
+        ]
+      },
+      "bonne": 0
+    },
+    {
+      "question": {
+        "fr": "Dans l’assistant d’une campagne locale, quand peut-on importer une photo ?",
+        "nl": "Wanneer kan in de assistent van een lokale campagne een foto geïmporteerd worden?"
+      },
+      "choix": {
+        "fr": [
+          "Avant de donner un nom à la campagne",
+          "Une fois la campagne enregistrée",
+          "Seulement quand la campagne est terminée"
+        ],
+        "nl": [
+          "Vóór de campagne een naam krijgt",
+          "Zodra de campagne bewaard is",
+          "Alleen als de campagne afgelopen is"
+        ]
+      },
+      "bonne": 1
+    }
+  ]
+}
