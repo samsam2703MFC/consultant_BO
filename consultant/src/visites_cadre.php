@@ -37,7 +37,7 @@ const VC_QUAND = ['avant', 'pendant', 'apres'];
 const VC_PAR = ['mois', 'trimestre'];
 const VC_STATUTS_TACHE = ['a_faire', 'en_cours', 'fait', 'annule'];
 const VC_SOURCES = ['type', 'visite', 'plan', 'panel', 'recurrente', 'helpdesk', 'perso'];
-const VC_SCHEMA = 2;
+const VC_SCHEMA = 3;
 /** Le mode d'un type de visite (09/12/2026) : sur place, en visio, ou au choix du consultant. */
 const VC_MODES = ['sur_place', 'visio', 'au_choix'];
 
@@ -77,6 +77,11 @@ function ensureVisitesCadre(): void
     }
     // Schéma 2 (09/12/2026) : le mode de la visite, son lien de visio, sa checklist gelée à la création.
     foreach (['mode VARCHAR(10) NOT NULL DEFAULT \'sur_place\'', 'visio_lien VARCHAR(500) NULL', 'checklist MEDIUMTEXT NULL'] as $col) {
+        try { Db::exec('ALTER TABLE con_visite ADD COLUMN ' . $col); } catch (Throwable $e) { /* déjà là */ }
+    }
+    // Schéma 3 (10/12/2026, lot 3, visites_audio.php) : le rapport automatique figé à la création (celui du type), l'accord
+    // d'enregistrement (quand, qui).
+    foreach (['rapport_auto TINYINT NOT NULL DEFAULT 0', 'enreg_accord_le DATETIME NULL', 'enreg_accord_par VARCHAR(120) NULL'] as $col) {
         try { Db::exec('ALTER TABLE con_visite ADD COLUMN ' . $col); } catch (Throwable $e) { /* déjà là */ }
     }
     Db::exec('CREATE TABLE IF NOT EXISTS con_consultant_tache (

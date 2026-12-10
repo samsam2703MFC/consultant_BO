@@ -667,3 +667,4 @@
 2026-12-10T20:01:21Z Assistant IA : les posts prêts du community manager — produits de la gamme en cours et des campagnes, variations et fonds, calendrier, tiroir post ou dark post (Sam, « Code A as drawn », 10/12/2026)
 2026-12-10T20:13:24Z Fiches produits du webshop : textes FR / NL de 2 soupes, ingrédients tirés de leurs recettes dans l'ERP de la cuisine centrale ; plan fiches-soupes dans le workflow d'envoi (Sam, 10/12/2026)
 2026-12-10T20:15:39Z Mon catalogue : une réponse du Marketing sans enveloppe se lit (son début à l'écran et au journal, « sans contenu » pour un 200 vide) (Sam, « Les produits de ma boutique n'ont pas pu être lus », 10/12/2026)
+2026-12-10T20:55:23Z Visites, lot 3 (rapport automatique) : l'accord d'enregistrement, le rapport automatique figé dans la visite à sa création, les tranches d'audio reçues hors web (prive/visites-audio), con_visite_transcription (Sam, 10/12/2026)

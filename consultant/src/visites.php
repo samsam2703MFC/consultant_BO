@@ -9,6 +9,8 @@ require_once __DIR__ . '/visites_equipe.php';
 require_once __DIR__ . '/visites_outils.php';
 // Les formulaires dans TF Buddy (lot 2, 10/12/2026) : con_controle, les tâches en cache, les points résolus sans réseau.
 require_once __DIR__ . '/visites_tfb.php';
+// Le rapport automatique (lot 3, 10/12/2026) : l'accord d'enregistrement, les tranches d'audio, leur transcription.
+require_once __DIR__ . '/visites_audio.php';
 
 /**
  * Visites terrain — l'application du consultant (PWA `visites/`).
@@ -526,7 +528,11 @@ function viVisiteLigne(array $v): array
         // L'équipe en poste, notée pendant la visite (viPersonnel) : interne au bureau.
         'personnel' => !empty($v['personnel']) ? (json_decode((string) $v['personnel'], true) ?: null) : null,
         // L'audit des outils de gestion (viOutils) : il part dans le rapport, avec le rappel.
-        'outils' => !empty($v['outils']) ? (json_decode((string) $v['outils'], true) ?: null) : null];
+        'outils' => !empty($v['outils']) ? (json_decode((string) $v['outils'], true) ?: null) : null,
+        // Le rapport automatique (lot 3, 10/12/2026, visites_audio.php) : figé à la création ; l'accord d'enregistrement, l'état
+        // de la transcription et les tranches d'audio reçues. Sans rapport automatique : false, et un accord vide.
+        'rapportAuto' => !empty($v['rapport_auto']),
+        'enreg' => function_exists('vaEnreg') ? vaEnreg($v) : ['accordLe' => null, 'accordPar' => null, 'statut' => null, 'tranches' => 0]];
 }
 
 /**
@@ -1046,6 +1052,11 @@ function wr_visites_post(): array
     // Annoncée ou inopinée : celle du type, sauf choix contraire à la planification.
     if (array_key_exists('annoncee', $b) && $b['annoncee'] !== null && $b['annoncee'] !== '') {
         try { Db::exec('UPDATE con_visite SET annoncee = ? WHERE id = ?', [(bool) $b['annoncee'] ? 1 : 0, $id]); } catch (Throwable $e) { /* colonne absente : le type décide */ }
+    }
+    // Le rapport automatique (lot 3, 10/12/2026) : celui du type, figé à la création ; ni un autre type choisi ensuite, ni le
+    // type modifié ne le changent.
+    if (!empty($typeDef['rapportAuto'])) {
+        try { Db::exec('UPDATE con_visite SET rapport_auto = 1 WHERE id = ?', [$id]); } catch (Throwable $e) { /* colonne absente : sans rapport automatique */ }
     }
     journalAdd($consNom ?: 'Consultant', 'Visite', null, 'Visite planifiée : ' . viMagasins()[$shop]['court'] . ' le ' . $date . ($typeDef ? ' (' . $typeDef['nom'] . ')' : ''));
     // Les tâches du type entrent dans la liste du consultant, l'invitation .ics part (réglage).
