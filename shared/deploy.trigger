@@ -641,3 +641,4 @@
 2026-12-10T04:17:46Z Dashboard magasin › décision 24b : les autres feuilles du dashboard au design system, et les 8 couleurs tranchées (Sam, 10/12/2026)
 2026-12-10T04:43:08Z Manuel opératoire : thèmes 19, 20, 21 publiés (codes 0.0.79 Boutique en ligne, 0.0.80 Marketing, 0.0.81 Redevances)
 2026-12-10T05:03:42Z Visites › lot 2, porte : script d'essai sur l'environnement de test de TF Buddy (consultant/bin/visites_tfb_test.php, action visites-tfb-test.yml) et PanelApi::utiliser (compte de remplacement sans cache du jeton) ; rien n'est écrit en production
+2026-12-10T05:07:36Z Dashboard magasin › Assistant IA : la voix de l'agent suit son humeur du jour, celle du magasin sinon du réseau ; Troop crie en H5 (Sam, 10/12/2026)

@@ -65,6 +65,8 @@ final class PanelApi
     public static array $etat = [];
     /** Vrai : POST …/tasks/reorder répond sans rien changer. */
     public static bool $ordreIgnore = false;
+    /** « DELETE chemin » (expression régulière) qui répond 200 avec message "0" : rien n'a été supprimé. */
+    public static array $rienSupprime = [];
 
     public static function utiliser(array $cfg): void { self::$utilise = $cfg; }
     public static function configured(): bool { return true; }
@@ -117,11 +119,15 @@ final class PanelApi
                 foreach (self::$etat[$x[1]] as $k => $e) { if ($k === (int) $x[2] || (int) ($e['task_id'] ?? 0) === (int) $x[2]) { unset(self::$etat[$x[1]][$k]); } }
             }
         }
-        // Le contrat : DELETE répond 200 {status, message}, PATCH 204 sans corps.
-        if ($m === 'DELETE') { return ['code' => 200, 'data' => ['status' => 'success', 'message' => 'Deleted'], 'erreur' => null]; }
+        // Le contrat : DELETE répond 200 {status, message} (« Deletion attempted », message "1" ou "0"), PATCH 204 sans corps.
+        if ($m === 'DELETE') {
+            $rien = false;
+            foreach (self::$rienSupprime as $motif) { if (preg_match('#^' . $motif . '$#', $m . ' ' . $p)) { $rien = true; } }
+            return ['code' => 200, 'data' => ['status' => 'success', 'message' => $rien ? '0' : '1'], 'erreur' => null];
+        }
         return ['code' => 204, 'data' => null, 'erreur' => null];
     }
-    public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null; self::$etat = []; self::$ordreIgnore = false; }
+    public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null; self::$etat = []; self::$ordreIgnore = false; self::$rienSupprime = []; }
 }
 function setting(string $k, mixed $d = null): mixed
 {
@@ -154,6 +160,7 @@ function verifie(string $nom, bool $cond, string $detail = ''): void
 }
 
 $cfg = ['base' => 'https://test.tfbuddy.invalide/api/v1', 'phone' => 'p', 'password' => 'm'];
+$jour = date('Y-m-d');
 $base = static function (): void {
     PanelApi::remettre();
     PanelApi::$reponses['/consultant/shops'] = [['id' => 7], ['id' => 9]];
@@ -163,7 +170,8 @@ $base = static function (): void {
 echo "essai, rapport\n";
 $base();
 // 100 section, 101 catégorie, 102 sous-catégorie, 103 tâche, 104 checklist ; la tâche est dans la checklist du consultant.
-PanelApi::$reponses['/consultant/shops/7/checklists'] = [['id' => 104, 'name' => 'Visite · Essai', 'tasks' => [['id' => 103]]]];
+PanelApi::$reponses['/consultant/shops/7/checklists?date=' . $jour] = [['id' => 104, 'name' => 'Visite · Essai', 'tasks' => [['id' => 103]]]];
+PanelApi::$reponses['/shops/7/tasks/103/eligible-employees?date=' . $jour] = ['task_id' => 103, 'date' => $jour, 'employees' => [['id' => 31], ['id' => 32]]];
 $r = vtEssaiTest($cfg, null);
 verifie('le compte de test est celui qu\'on a donné', (PanelApi::$utilise['base'] ?? '') === $cfg['base']);
 verifie('invisible pour les employés', $r['visibleEmployes'] === false, json_encode($r['etapes']));
@@ -171,7 +179,11 @@ verifie('visible pour le consultant', $r['visibleConsultant'] === true);
 verifie('essai conclu et nettoyé', $r['ok'] === true && $r['nettoye'] === true);
 verifie('le premier magasin du consultant', in_array(['GET', '/employees/31/tasks', null], PanelApi::$lus, true) && in_array(['GET', '/shops/7/employees', null], PanelApi::$lus, true));
 verifie('lit les tâches de chaque employé et du magasin', in_array(['GET', '/employees/32/tasks', null], PanelApi::$lus, true)
-    && in_array(['GET', '/consultant/shops/7/tasks', null], PanelApi::$lus, true) && in_array(['GET', '/shops/7/tasks/103/eligible-employees', null], PanelApi::$lus, true));
+    && in_array(['GET', '/consultant/shops/7/tasks', null], PanelApi::$lus, true));
+verifie('les checklists du magasin et les éligibles sont lus à la date du jour (requise par le contrat)',
+    in_array(['GET', '/consultant/shops/7/checklists?date=' . $jour, null], PanelApi::$lus, true)
+    && in_array(['GET', '/shops/7/tasks/103/eligible-employees?date=' . $jour, null], PanelApi::$lus, true), json_encode(array_column(PanelApi::$lus, 1)));
+verifie('les éligibles se comptent dans `employees`', $r['eligibles'] === 2, json_encode($r['eligibles']));
 $posts = array_values(array_filter(PanelApi::$ecrits, static fn (array $e): bool => $e[0] === 'POST'));
 verifie('crée section, catégorie, sous-catégorie, tâche, checklist, lien', array_column($posts, 1) === [
     '/operational-framework/structure/sections', '/operational-framework/structure/sections/100/categories',
@@ -227,6 +239,17 @@ $base();
 PanelApi::$reponses['/shops/7/employees'] = [];
 $r = vtEssaiTest($cfg, null);
 verifie('sans employé : pas de conclusion, tout supprimé', $r['ok'] === false && $r['nettoye'] === true);
+
+$base();
+PanelApi::$rienSupprime = ['DELETE /tasks/\d+'];
+$r = vtEssaiTest($cfg, null);
+verifie('une suppression qui répond message "0" (rien supprimé) : nettoye faux, notée', $r['nettoye'] === false && $r['ok'] === true
+    && (bool) array_filter($r['etapes'], static fn (array $e): bool => str_contains($e[0], 'rien supprimé') && $e[2] === '/tasks/103'), json_encode(array_slice($r['etapes'], -4), JSON_UNESCAPED_UNICODE));
+verifie('vtSupprime : "", "0" et "false" disent rien supprimé ; "1", "true" et un 204 sans corps, supprimé',
+    !vtSupprime(['code' => 200, 'data' => ['status' => 'success', 'message' => '']]) && !vtSupprime(['code' => 200, 'data' => ['status' => 'success', 'message' => '0']])
+    && !vtSupprime(['code' => 200, 'data' => ['message' => 'false']]) && !vtSupprime(['code' => 200, 'data' => ['message' => false]])
+    && vtSupprime(['code' => 200, 'data' => ['status' => 'success', 'message' => '1']]) && vtSupprime(['code' => 200, 'data' => ['message' => 'true']])
+    && vtSupprime(['code' => 204, 'data' => null]) && !vtSupprime(['code' => 405, 'data' => ['message' => '1']]));
 
 $base();
 PanelApi::$muet = '/tasks';
