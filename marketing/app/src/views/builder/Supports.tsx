@@ -3,7 +3,7 @@ import { module as api } from '../../lib/api'
 import { useAsync } from '../../lib/useAsync'
 import { campaignShops } from '../../lib/brochure'
 import { fontFaces } from '../brochure/Pages'
-import type { Channel, ChannelGroup, References, ShopSupport, TextProposal } from '../../lib/api/module'
+import type { Channel, ChannelGroup, ClientType, References, ShopSupport, TextProposal } from '../../lib/api/module'
 import type { ChannelEntry, Draft, MessageDraft } from './CampaignBuilder'
 import Aide from '../../components/Aide'
 import Erreur from '../../components/Erreur'
@@ -336,12 +336,106 @@ function BoundCard({
 }
 
 // ---------------------------------------------------------------------------
+// Étape « Cible » — les types de clients de la fidélité (10/12/2026)
+//
+// Sam : « régulariser les types de client avec la fidélité ». La liste vient du Cockpit (ERP franchisé › Fidélité ›
+// Profils clients, plus « À risque » et « Endormis ») par l'API du module ; elle n'est jamais écrite ici. Les nombres
+// sont ceux des clients reconnus en caisse, tout le réseau.
+// ---------------------------------------------------------------------------
+
+function ClientTypes({ draft, patch }: { draft: Draft; patch: Patch }) {
+  const [fresh, setFresh] = useState(0)
+  const list = useAsync(() => api.getClientTypes(fresh > 0), [fresh])
+  const types = list.data?.types ?? []
+  const known = new Set(types.map((type) => type.key))
+  // Un type déjà choisi que le Cockpit ne connaît plus (renommé, retiré) reste lisible, et se retire.
+  const gone = draft.client_types.filter((key) => !known.has(key) && list.data !== null && list.data.source !== 'aucune')
+
+  const toggle = (type: { key: string; label: string; color_hex: string | null }) => {
+    const on = draft.client_types.includes(type.key)
+    patch({
+      client_types: on ? draft.client_types.filter((key) => key !== type.key) : [...draft.client_types, type.key],
+      client_type_labels: { ...draft.client_type_labels, [type.key]: { label: type.label, color_hex: type.color_hex } },
+    })
+  }
+  const tile = (type: ClientType) => {
+    const on = draft.client_types.includes(type.key)
+    return (
+      <button
+        key={type.key}
+        type="button"
+        className={`ctype${on ? ' is-on' : ''}`}
+        aria-pressed={on}
+        onClick={() => toggle(type)}
+      >
+        <span className="ctype__name">
+          {type.label}
+          <span className="ctype__check" aria-hidden="true">{on ? '✓' : ''}</span>
+        </span>
+        {type.condition ? <span className="ctype__cond">{type.condition}</span> : null}
+        {type.clients !== null ? (
+          <span className="ctype__count"><b>{type.clients.toLocaleString('fr-BE')}</b> client{type.clients > 1 ? 's' : ''}</span>
+        ) : null}
+      </button>
+    )
+  }
+  const lu = list.data?.read_at ? new Date(list.data.read_at).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null
+
+  return (
+    <>
+      <h3 className="section-label">
+        Particuliers — types de clients du programme de fidélité
+        <span className="section-label__aside">sans type : tous les clients</span>
+      </h3>
+      {list.loading && list.data === null ? (
+        <p className="muted">Lecture des types de clients au Cockpit…</p>
+      ) : list.error !== null || list.data === null || list.data.source === 'aucune' ? (
+        <p className="ctype__alert">
+          Types de clients illisibles{list.data?.error ? ` — ${list.data.error}` : list.error ? ` — ${list.error}` : ''}.{' '}
+          <button type="button" className="btn btn--sm" onClick={() => setFresh((n) => n + 1)}>Réessayer</button>
+        </p>
+      ) : (
+        <>
+          {list.data.source === 'copie' && list.data.error ? (
+            <p className="ctype__alert">
+              Le Cockpit ne répond pas : la liste est celle du {lu}.{' '}
+              <button type="button" className="btn btn--sm" onClick={() => setFresh((n) => n + 1)}>Réessayer</button>
+            </p>
+          ) : null}
+          <div className="ctypes">{types.filter((type) => type.family === 'profil').map(tile)}</div>
+          {types.some((type) => type.family === 'recence') ? (
+            <>
+              <p className="ctype__group">Selon le dernier passage <span>— pour faire revenir</span></p>
+              <div className="ctypes">{types.filter((type) => type.family === 'recence').map(tile)}</div>
+            </>
+          ) : null}
+          {gone.length > 0 ? (
+            <div className="filters__row">
+              {gone.map((key) => (
+                <button key={key} type="button" className="filter is-on" title="Ce type n’existe plus au Cockpit : cliquer le retire de la campagne."
+                  onClick={() => toggle({ key, label: draft.client_type_labels[key]?.label ?? key, color_hex: null })}>
+                  {draft.client_type_labels[key]?.label ?? key} · n’existe plus ✕
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </>
+      )}
+      <p className="muted wizard__hint">
+        Plusieurs types = l’un ou l’autre. Sans type : tous les clients qui ont accepté les e-mails ou les SMS. Les types et
+        leurs conditions se règlent au Cockpit (ERP franchisé › Fidélité › Profils clients) ; les nombres sont les clients
+        reconnus en caisse{list.data?.memory_days ? ` sur les ${list.data.memory_days} derniers jours` : ''}, tout le réseau{lu ? `, lus le ${lu}` : ''}.
+      </p>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Étape « Cible » — ce qui s'ajoute à la cible client et aux secteurs B2B
 // ---------------------------------------------------------------------------
 
-export function TargetExtras({ refs, draft, patch, shops }: { refs: References; draft: Draft; patch: Patch; shops: Shop[] }) {
+export function TargetExtras({ draft, patch, shops }: { draft: Draft; patch: Patch; shops: Shop[] }) {
   const social = useAsync(() => api.getSocialState().catch(() => null), [])
-  const segments = refs.crmSegments ?? []
   const campaign = useMemo(
     () =>
       campaignShops(
@@ -357,33 +451,7 @@ export function TargetExtras({ refs, draft, patch, shops }: { refs: References; 
     <>
       {draft.client_target === 'b2b' ? null : (
         <>
-      <h3 className="section-label">
-        Particuliers — segments du CRM
-        <span className="section-label__aside">sans segment : tous les clients</span>
-      </h3>
-      {segments.length === 0 ? (
-        <p className="muted">Aucun segment défini dans le CRM.</p>
-      ) : (
-        <div className="filters__row">
-          {segments.map((segment) => (
-            <button
-              key={segment.id}
-              type="button"
-              className={`filter${draft.segment_ids.includes(segment.id) ? ' is-on' : ''}`}
-              onClick={() =>
-                patch({
-                  segment_ids: draft.segment_ids.includes(segment.id)
-                    ? draft.segment_ids.filter((id) => id !== segment.id)
-                    : [...draft.segment_ids, segment.id],
-                })
-              }
-            >
-              {segment.label}
-            </button>
-          ))}
-        </div>
-      )}
-      <p className="muted wizard__hint">La newsletter et les SMS visent ces segments ; sans segment, tous les clients qui ont accepté.</p>
+      <ClientTypes draft={draft} patch={patch} />
         </>
       )}
 
@@ -418,7 +486,7 @@ export function TargetExtras({ refs, draft, patch, shops }: { refs: References; 
             </tr>
             <tr>
               <td>Newsletter, SMS</td>
-              <td>Segments du CRM ci-dessus, clients ayant accepté — le nombre se compte à l’envoi.</td>
+              <td>Types de clients de la fidélité ci-dessus, clients ayant accepté — le nombre se compte à l’envoi.</td>
             </tr>
             <tr>
               <td>Toutes-boîtes, bâches, affiches</td>

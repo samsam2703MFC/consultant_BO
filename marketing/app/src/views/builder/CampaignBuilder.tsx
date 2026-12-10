@@ -166,8 +166,10 @@ export interface Draft {
   tone: string
   client_target: ClientTarget
   sector_ids: number[]
-  /** Étape « Cible » : les segments du CRM visés. */
-  segment_ids: number[]
+  /** Étape « Cible » : les types de clients de la fidélité visés (clés du Cockpit). */
+  client_types: string[]
+  /** Le nom et la couleur des types déjà choisis, tels qu'enregistrés (un type retiré au Cockpit reste lisible). */
+  client_type_labels: Record<string, { label: string; color_hex: string | null }>
   agency_ask_ids: number[]
   agency_note: string
 
@@ -329,7 +331,8 @@ function emptyDraft(refs: References, role: Role): Draft {
     tone: '',
     client_target: 'b2c',
     sector_ids: [],
-    segment_ids: [],
+    client_types: [],
+    client_type_labels: {},
     agency_ask_ids: [],
     agency_note: '',
 
@@ -443,7 +446,7 @@ const STEPS: Step[] = [
   },
   {
     // À qui parle la campagne : particuliers ou professionnels, secteurs du vivier B2B,
-    // segments du CRM, langue de chaque boutique. Rien de bloquant : la cible par défaut
+    // types de clients de la fidélité, langue de chaque boutique. Rien de bloquant : la cible par défaut
     // (B2C, toutes les boutiques) est une cible.
     key: 'target',
     label: 'Cible',
@@ -984,7 +987,8 @@ function fromState(state: api.CampaignDraftState, refs: References, role: Role):
     tone: state.tone ?? '',
     client_target: state.client_target ?? base.client_target,
     sector_ids: state.sector_ids,
-    segment_ids: state.segment_ids ?? [],
+    client_types: (state.client_types ?? []).map((type) => type.key),
+    client_type_labels: Object.fromEntries((state.client_types ?? []).map((type) => [type.key, { label: type.label, color_hex: type.color_hex }])),
     messages,
     agency_ask_ids: state.agency_ask_ids,
     agency_note: state.agency_note ?? '',
@@ -1308,7 +1312,7 @@ function toPayload(draft: Draft, brandId: number | 'all', stepKey?: string): Cam
       details: entry.details.trim() === '' ? null : entry.details.trim(),
       is_enabled: entry.valide,
     })),
-    segment_ids: draft.segment_ids,
+    client_types: draft.client_types,
     messages: (['fr', 'nl'] as const).map((lang) => ({ lang, ...draft.messages[lang] })),
     lever_targets: Object.entries(draft.targets)
       .filter(([, value]) => value !== '' && Number(value) !== 0)
@@ -1474,8 +1478,8 @@ function FramingStep({
   role: Role
   shops: Array<{ id: number; name: string; city: string | null; code?: string }>
   /**
-   * `target` : l'étape « Cible » — cible client, secteurs et comptes du vivier B2B, segments du
-   * CRM, langue des boutiques. Elle réutilise ce que le cadrage calcule du périmètre, d'où un seul
+   * `target` : l'étape « Cible » — cible client, secteurs et comptes du vivier B2B, types de clients de la
+   * fidélité, langue des boutiques. Elle réutilise ce que le cadrage calcule du périmètre, d'où un seul
    * composant en deux parties, comme les médias et les canaux.
    */
   part?: 'framing' | 'target'
@@ -1544,10 +1548,10 @@ function FramingStep({
       <>
         <h2>
           À qui s’adresse la campagne ?
-          <Aide texte="La cible se reprend sur chaque support : la publicité Meta vise le rayon et la langue de chaque boutique, la newsletter les segments du CRM, la prospection B2B les comptes du vivier." />
+          <Aide texte="La cible se reprend sur chaque support : la publicité Meta vise le rayon et la langue de chaque boutique, la newsletter et les SMS les types de clients de la fidélité, la prospection B2B les comptes du vivier." />
         </h2>
         {/* Plusieurs cibles à la fois : les particuliers et les professionnels se cochent
-            ensemble (c'est la cible « mixte » du modèle), chacun avec ses segments ou ses
+            ensemble (c'est la cible « mixte » du modèle), chacun avec ses types de clients ou ses
             secteurs. Au moins une reste cochée : une campagne parle toujours à quelqu'un. */}
         <h3 className="section-label">
           Cibles
@@ -1592,8 +1596,8 @@ function FramingStep({
           {(() => {
             const parts: string[] = []
             if (draft.client_target !== 'b2b') {
-              const segs = (refs.crmSegments ?? []).filter((seg) => draft.segment_ids.includes(seg.id)).map((seg) => seg.label)
-              parts.push(`Particuliers${segs.length ? ` (${segs.join(', ')})` : ' (tous les clients)'}`)
+              const types = draft.client_types.map((key) => draft.client_type_labels[key]?.label ?? key)
+              parts.push(`Particuliers${types.length ? ` (${types.join(', ')})` : ' (tous les clients)'}`)
             }
             if (draft.client_target !== 'b2c') {
               const secs = refs.b2bSectors.filter((sec) => draft.sector_ids.includes(sec.id)).map((sec) => sec.label)
@@ -1668,7 +1672,7 @@ function FramingStep({
             />
           </>
         ) : null}
-        <TargetExtras refs={refs} draft={draft} patch={patch} shops={shops} />
+        <TargetExtras draft={draft} patch={patch} shops={shops} />
       </>
     )
   }
