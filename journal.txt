@@ -1,3 +1,4 @@
+connexion : aucun compte donné — capture de ce que voit un visiteur
 accueil : HTTP 200 · Module Marketing — L'Atelier By
   → 00-accueil.png
   « Campagnes » introuvable — capture prise en l'état
