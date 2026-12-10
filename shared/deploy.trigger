@@ -636,3 +636,4 @@
 2026-12-09T20:15:10Z Dashboard magasin › décision 24 : suite du lot 4 et lot 5 (le téléphone, en-tête au filet), la fin des couleurs de dashboard.css (Sam, 09/12/2026)
 2026-12-09T20:16:28Z Assistant IA du dashboard : le community manager prépare des posts sur place et le franchisé les programme d'un clic ; chaque agent à son poste (transfert, boutons du poste, règles de la marque) (Sam, 09/12/2026)
 2026-12-10T03:58:10Z Manuels du 10/12 : dashboard (LISEZMOI : Assistant IA en deux boîtes, voix et micro, posts du community manager, saison N/N-1, notes de crédit sous leur facture, détail des tickets, aperçu du bon relancé, horaire coupé) et Trooper (README : Troop dans le cockpit, En direct, voix comptée, délais des impayés) (documentation seulement)
+2026-12-10T04:13:48Z SOP du dashboard magasin : article v1.17, SOP v1.12 inchangés (dashboard du 09/12 sans effet sur le texte ; état et journal seulement)
