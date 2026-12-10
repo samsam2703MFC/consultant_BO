@@ -8,3 +8,4 @@
 2026-12-10T18:11:16Z Social : les visuels des posts de l'Assistant IA au dessin de Trooper, en 4:5 (photo du webshop détourée, pastille, bandeau, façade du magasin pour un événement ; réglage landing_url) (Sam, 10/12/2026)
 2026-12-10T18:50:51Z Médiathèque : versement dans celle de TF Buddy, étape 1 — migration 062 (mar_media_tfb, mar_media_tfb_link), script api/bin/export-mediatheque-tfbuddy.php, lien stable GET /public/marketing/media-files/{hash}, stableUrls (Sam, 10/12/2026)
 2026-12-10T19:08:13Z Médiathèque → TF Buddy : le versement et le lien stable passent par le compte admin TFBuddy de Social quand MAR_ERP_API_BASE manque (ErpClient::network) (Sam, 10/12/2026)
+2026-12-10T19:29:31Z Médiathèque → TF Buddy : saison, moments, usages et source traduits en codes de TF Buddy (autumn, morning, screens, upload) ; valeur sans code en étiquette libre ; l'essai lit les références du studio (Sam, 10/12/2026)

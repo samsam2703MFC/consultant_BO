@@ -729,16 +729,19 @@ maquettes d'abord) : les écrans, la régie et Trooper lisent TF Buddy.
   Il envoie chaque fichier non retiré à `POST /api/v1/admin/media-library` de TF Buddy (multipart, compte du module,
   portée réseau requise ; contrat écrit dans la spécification de test `test.tfbuddy.com/docs/openapi.json` seulement)
   et garde la réponse dans `mar_media_tfb` (migration 062) : relancé, il ne renvoie que ce qui n'est pas passé.
-  Correspondance et limites : `api/src/Service/MediaTfbService.php` (catégorie et saison par leur libellé, moments et
-  usages par leurs codes, boutique et produit par leur identifiant de l'ERP, un seul produit par média chez TF Buddy,
-  étiquettes libres créées si elles manquent, 40 Mio au plus par fichier).
+  Correspondance et limites : `api/src/Service/MediaTfbService.php` (catégorie par son libellé ; saison, moments,
+  usages et source traduits en codes de TF Buddy — `autumn`, `morning`, `screens`, `upload`… —, une valeur sans code
+  chez lui partant en étiquette libre ; boutique et produit par leur identifiant de l'ERP, un seul produit par média
+  chez TF Buddy, étiquettes libres créées si elles manquent, 40 Mio au plus par fichier).
 - `GET /api/v1/public/marketing/media-files/{hash}?variant=original|web|thumbnail` : public, `hash` = empreinte
   SHA-256. `302` vers un lien signé de TF Buddy (15 min, gardé 14 dans `mar_media_tfb_link`) une fois le fichier versé,
   vers le fichier du serveur sinon ou si TF Buddy ne répond pas. La fiche porte `stableUrls`. Contrôleur
   `MediaFileController` → service `MediaTfbService` → dépôt `MediaTfbRepository` ; envoi multipart par `ErpClient::upload`.
 - Écarts : la route est publique comme les fichiers qu'elle remplace (servis sans session sous `/uploads/media/`) ;
   l'empreinte n'est pas devinable. Un `302` n'a pas d'enveloppe. Le vocabulaire des saisons, moments et usages de
-  TF Buddy n'est pas écrit dans son contrat : l'essai montre celui qu'il porte déjà, à comparer avant d'écrire.
+  TF Buddy n'est pas écrit dans son contrat : les codes retenus sont ceux que ses médias portaient à l'essai du
+  10/12/2026 ; l'essai relit ce qu'il porte et les références de son studio (`GET …/studio/references`), et signale
+  un code qu'il ne porte pas encore.
 
 Tests (`api/tests/smoke.php`, même section) : `stableUrls`, 302 vers le fichier du serveur (original, web, vignette)
 sans identité, 404 (empreinte inconnue ou mal formée), 422 (variante), correspondance des champs, envoi multipart et

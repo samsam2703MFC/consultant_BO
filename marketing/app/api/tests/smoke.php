@@ -4087,16 +4087,29 @@ if (function_exists('imagecreatetruecolor')) {
     sort($usages);
     $libres = $plan['freeTags'] ?? [];
     sort($libres);
-    check('versement : ce qui part pour une photo — titre, libellé de catégorie, moments et usages, boutique et produit de l\'ERP, étiquettes libres, fichiers',
+    check('versement : ce qui part pour une photo — titre, libellé de catégorie, moments et usages en codes de TF Buddy, boutique et produit de l\'ERP, étiquettes libres (dont l\'usage sans code), fichiers',
         count($attente) === 1 && ($plan['title'] ?? '') === 'Croissant' && ($plan['category'] ?? '') === 'Pâtisseries'
-            && ($profil['category'] ?? '') === 'Pâtisseries' && ($profil['moments'] ?? null) === ['matin'] && $usages === ['catalogue', 'ecrans']
-            && ($profil['valid_until'] ?? '') === '2099-12-31' && ($profil['source'] ?? '') === 'marketing' && ($profil['cutout'] ?? -1) === 0
+            && ($profil['category'] ?? '') === 'Pâtisseries' && ($profil['moments'] ?? null) === ['morning'] && $usages === ['screens']
+            && !isset($profil['season']) && ($profil['valid_until'] ?? '') === '2099-12-31' && ($profil['source'] ?? '') === 'upload' && ($profil['cutout'] ?? -1) === 0
             && ($profil['product_id'] ?? null) === $produitAttendu
             && ($erpBoutique === null || $erpBoutique === false ? !isset($profil['shop_id']) : ($profil['shop_id'] ?? null) === (int) $erpBoutique)
-            && $libres === ['fait-maison', 'vitrine'] && array_key_exists('blocking', $plan) && $plan['blocking'] === null
+            && $libres === ['Catalogue', 'fait-maison', 'vitrine'] && array_key_exists('blocking', $plan) && $plan['blocking'] === null
+            && count(array_filter($plan['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'usage « Catalogue »'))) === 1
             && ($plan['files']['file']['bytes'] ?? 0) === strlen($photo) && isset($plan['files']['thumbnail'])
             && str_contains((string) ($plan['description'] ?? ''), 'n° ' . (int) $idPhoto),
         json_encode([$plan['title'] ?? null, $profil, $libres, $plan['notes'] ?? null, $plan['blocking'] ?? null]));
+    // Les saisons : les quatre de TF Buddy par leur code, une fête en étiquette ; une valeur qu'il ne porte pas encore est dite.
+    $enSaison = static fn (string $code, string $label, array $remote = []): array => $attente !== []
+        ? $tfb->plan(['season_code' => $code, 'season_label' => $label] + $attente[0], $remote) : [];
+    $automne = $enSaison('automne', 'Automne', ['season' => ['spring'], 'moments' => ['morning'], 'usages' => ['screens'], 'source' => ['upload']]);
+    $noel = $enSaison('noel', 'Noël & Nouvel An');
+    check('versement : saison en code de TF Buddy (automne → autumn), signalée s\'il ne la porte pas encore ; une fête part en étiquette',
+        ($automne['profile']['season'] ?? '') === 'autumn'
+            && count(array_filter($automne['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'season « autumn »'))) === 1
+            && count(array_filter($automne['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'pas encore porté'))) === 1
+            && !isset($noel['profile']['season']) && in_array('Noël & Nouvel An', $noel['freeTags'] ?? [], true)
+            && count(array_filter($noel['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'saison « Noël & Nouvel An »'))) === 1,
+        json_encode([$automne['profile'] ?? null, $automne['notes'] ?? null, $noel['freeTags'] ?? null, $noel['notes'] ?? null], JSON_UNESCAPED_UNICODE));
 
     // L'envoi, par un transport qui rend ce que le contrat de TF Buddy annonce ({data: {id, duplicate}}, {data: {url}}).
     $envois = [];
@@ -4124,12 +4137,12 @@ if (function_exists('imagecreatetruecolor')) {
     });
     $envoi = array_values(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/api/v1/admin/media-library')))[0] ?? ['payload' => '', 'headers' => []];
     $type = implode("\n", $envoi['headers']);
-    check('versement : une seule étiquette créée (l\'autre existait), un envoi multipart avec titre, étiquettes, profil JSON et fichiers',
-        ($resultat['ids'] ?? []) !== [] && count(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/tags'))) === 1
+    check('versement : deux étiquettes créées (la troisième existait), un envoi multipart avec titre, étiquettes, profil JSON et fichiers',
+        ($resultat['ids'] ?? []) !== [] && count(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/tags'))) === 2
             && str_contains($type, 'Content-Type: multipart/form-data; boundary=')
             && str_contains($envoi['payload'], 'name="title"' . "\r\n\r\n" . 'Croissant' . "\r\n")
-            && str_contains($envoi['payload'], 'name="tag_ids[0]"') && str_contains($envoi['payload'], 'name="tag_ids[1]"')
-            && str_contains($envoi['payload'], '"moments":["matin"]') && str_contains($envoi['payload'], 'name="file"; filename="')
+            && str_contains($envoi['payload'], 'name="tag_ids[0]"') && str_contains($envoi['payload'], 'name="tag_ids[2]"')
+            && str_contains($envoi['payload'], '"moments":["morning"]') && str_contains($envoi['payload'], '"source":"upload"') && str_contains($envoi['payload'], 'name="file"; filename="')
             && str_contains($envoi['payload'], $photo) && str_contains($envoi['payload'], 'name="thumbnail"; filename="'),
         json_encode([$resultat['ids'] ?? null, count($envois)]));
     check('versement : le numéro de TF Buddy est gardé, le fichier ne repart plus, et le lien stable mène au lien signé (relu de la mémoire)',

@@ -12,8 +12,9 @@ declare(strict_types=1);
  * Deux modes :
  *   --essai  (par défaut) : RIEN n'est écrit, ni dans TF Buddy ni en base. Seule écriture réseau : la
  *            connexion du compte du module (`POST …/auth/login`), comme pour toute lecture. Il lit ce
- *            que TF Buddy porte déjà (sa liste admin : la portée réseau du compte est vérifiée là), et
- *            dit fichier par fichier ce qui partirait, et ce qui ne passera pas.
+ *            que TF Buddy porte déjà (sa liste admin : la portée réseau du compte est vérifiée là) et les
+ *            références de son studio (`GET …/studio/references`, lecture), et dit fichier par fichier ce
+ *            qui partirait, et ce qui ne passera pas.
  *   --ecrire : crée les étiquettes libres qui manquent chez TF Buddy, envoie chaque fichier pas encore
  *            versé (`POST /api/v1/admin/media-library`), et garde la réponse (`mar_media_tfb`). Relancé,
  *            il ne renvoie que ce qui n'est pas passé.
@@ -101,6 +102,44 @@ foreach ($distant['vocabulary'] as $champ => $valeurs) {
     $out(sprintf('  valeurs déjà portées (1re page) — %s : %s', $champ, $liste($valeurs)));
 }
 
+// --- Les références du studio de TF Buddy (essai seulement) : les codes qu'il attend, s'il les y donne ---
+if (!$ecrire) {
+    $apercu = static function (string $chemin, mixed $valeur, int $profondeur) use (&$apercu, $out): void {
+        if (!is_array($valeur)) {
+            $out(sprintf('  %s : %s', $chemin, mb_substr(is_scalar($valeur) || $valeur === null ? var_export($valeur, true) : gettype($valeur), 0, 120)));
+
+            return;
+        }
+        $scalaires = array_filter($valeur, static fn ($v): bool => is_scalar($v) || $v === null);
+        if ($valeur === [] || count($scalaires) === count($valeur)) {
+            $texte = array_is_list($valeur)
+                ? implode(', ', array_map('strval', array_slice($valeur, 0, 30)))
+                : implode(', ', array_map(static fn ($k, $v): string => $k . '=' . var_export($v, true), array_keys(array_slice($valeur, 0, 30, true)), array_slice($valeur, 0, 30, true)));
+            $out(sprintf('  %s (%d) : %s', $chemin, count($valeur), mb_substr($texte === '' ? '—' : $texte, 0, 400)));
+
+            return;
+        }
+        if (array_is_list($valeur) || $profondeur >= 3) {
+            // Une liste d'objets (produits, boutiques…) : son nombre et ses champs, pas son contenu.
+            $premier = $valeur[array_key_first($valeur)];
+            $out(sprintf('  %s : %d élément%s%s', $chemin, count($valeur), count($valeur) > 1 ? 's' : '',
+                is_array($premier) ? ' (champs : ' . mb_substr(implode(', ', array_keys($premier)), 0, 200) . ')' : ''));
+
+            return;
+        }
+        foreach ($valeur as $cle => $sous) {
+            $apercu($chemin . '.' . $cle, $sous, $profondeur + 1);
+        }
+    };
+    try {
+        $references = $service->studioReferences();
+        $out('Références du studio de TF Buddy (GET …/studio/references) :');
+        $references === [] ? $out('  (vides)') : $apercu('references', $references, 1);
+    } catch (Throwable $e) {
+        $out('Références du studio de TF Buddy illisibles (sans effet sur l\'essai) : ' . mb_substr($e->getMessage(), 0, 200));
+    }
+}
+
 // --- Ce qui partirait -----------------------------------------------------------------------------
 $lignes = $service->pending($seul, $limite);
 $out('');
@@ -110,7 +149,7 @@ $plans = [];
 $vocab = ['category' => [], 'subcategory' => [], 'season' => [], 'moments' => [], 'usages' => [], 'source' => []];
 $etiquettes = [];
 foreach ($lignes as $row) {
-    $plan = $service->plan($row);
+    $plan = $service->plan($row, $distant['vocabulary']);
     $plans[(int) $row['id']] = [$row, $plan];
     foreach (['category', 'subcategory', 'season', 'source'] as $champ) {
         if (isset($plan['profile'][$champ])) {
@@ -150,7 +189,7 @@ foreach ($lignes as $row) {
 }
 
 $out('');
-$out('## Valeurs envoyées (à comparer avec celles que TF Buddy porte déjà)');
+$out('## Valeurs envoyées, en codes de TF Buddy (à comparer avec celles qu\'il porte déjà)');
 foreach ($vocab as $champ => $valeurs) {
     $out(sprintf('- %s : %s', $champ, $liste(array_keys($valeurs))));
 }
