@@ -35,6 +35,8 @@ declare(strict_types=1);
  *  - mar_sa_rattachement : publication Meta (lue en direct) → opération du Marketing du BO (le lien seul) ;
  *  - mar_sa_repost, mar_sa_repost_cible : les publications de la Page de la marque reprises (ou
  *                        exclues) par le repost automatique, et leur sort dans chaque boutique (src/repost.php) ;
+ *  - mar_sa_hors_module : les posts publiés hors du module sur les Pages des boutiques, leur capture et leur retrait
+ *                        (src/horsmodule.php) ;
  *  - mar_sa_instagram_media : les dernières publications de chaque compte
  *                        Instagram, relues chez Meta (grille du profil) ;
  *  - mar_sa_activite   : le journal d'activité.
@@ -285,6 +287,15 @@ function socInstall(): void
         . 'rayon SMALLINT NOT NULL, devise VARCHAR(3) NULL, taux DECIMAL(12,6) NULL, montant_compte DECIMAL(12,2) NULL,'
         . 'statut VARCHAR(10) NOT NULL DEFAULT \'engagee\', ad_id VARCHAR(64) NULL, erreur VARCHAR(500) NULL, par VARCHAR(120) NULL,'
         . 'cree_le DATETIME NOT NULL, maj_le DATETIME NOT NULL, UNIQUE KEY uq_post (post_id), KEY idx_statut (statut, cree_le), KEY idx_shop (shop_id, cree_le))' . $t);
+
+    // Les posts publiés hors du module sur les Pages des boutiques (src/horsmodule.php) : capture, retrait prévu, sort,
+    // et l'avis au Cockpit (fil du franchisé, e-mail de Trooper).
+    Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_hors_module (id INT AUTO_INCREMENT PRIMARY KEY, meta_id VARCHAR(100) NOT NULL, compte VARCHAR(80) NOT NULL,'
+        . 'canal VARCHAR(10) NOT NULL, shop_id VARCHAR(16) NOT NULL, compte_nom VARCHAR(190) NULL, type VARCHAR(40) NULL, texte TEXT NULL,'
+        . 'image VARCHAR(1000) NULL, permalink VARCHAR(1000) NULL, publie_le DATETIME NOT NULL, capture MEDIUMTEXT NULL, detecte_le DATETIME NOT NULL,'
+        . "retrait_le DATETIME NOT NULL, etat VARCHAR(10) NOT NULL DEFAULT 'attente', motif VARCHAR(500) NULL, par VARCHAR(120) NULL, traite_le DATETIME NULL,"
+        . 'essais TINYINT NOT NULL DEFAULT 0, avis VARCHAR(8) NULL, avis_le DATETIME NULL, avis_detail VARCHAR(500) NULL, avis_essais TINYINT NOT NULL DEFAULT 0,'
+        . 'UNIQUE KEY uq_meta (meta_id), KEY idx_etat (etat, retrait_le), KEY idx_shop (shop_id, publie_le))' . $t);
 
     // Le brouillon de l'assistant « Nouvelle publicité », un par personne (src/pubassistant.php).
     Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_pub_brouillon (utilisateur VARCHAR(160) PRIMARY KEY, etape TINYINT NOT NULL DEFAULT 1,'

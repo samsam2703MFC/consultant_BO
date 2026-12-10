@@ -4591,6 +4591,109 @@ check('Trooper : un jeton de moins de 32 caractères ne vaut rien, même juste (
 $pdo->exec("UPDATE erp_cles SET valeur = '$jetonTrooper' WHERE cle = 'trooper_jeton_service'");
 unset($_SERVER['HTTP_X_TROOPER_JETON']);
 
+echo "Posts publiés hors module sur les Pages des boutiques (10/12/2026)\n";
+$hmMarque = socBrand()['ids'];
+socShopPut('marque', ['ids' => array_merge($hmMarque, ['page_id' => '999'])]);
+socSettingPut('hors_module', ['actif' => false, 'depuis' => date('Y-m-d', strtotime('-5 days')), 'delaiH' => 24, 'instagram' => true, 'exclues' => []], false);
+socSettingPut('hors_module_guet', null, false);
+$hmPng = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+SocHm::$telecharger = static fn (string $u) => str_starts_with($u, 'https://cdn.') ? ['image/png', $hmPng] : null;
+$hmAvis = [];
+SocHm::$cockpit = static function (array $c) use (&$hmAvis): array {
+    $hmAvis[] = $c;
+    if (!empty($GLOBALS['HM_COCKPIT_MUET'])) { return [502, []]; }
+    return [200, ['ok' => true, 'entree' => count($hmAvis), 'email' => ['envoye' => true, 'a' => ['gerant@exemple.be'], 'copie' => ['pierre@exemple.be'],
+        'sujet' => 'Votre publication a été retirée', 'html' => !empty($c['apercu']) ? '<html>aperçu</html>' : null, 'ia' => false, 'langue' => 'fr']]];
+};
+$hmModule = (string) (Db::row("SELECT meta_id FROM mar_sa_publication WHERE canal = 'fb' AND shop_id = '4' AND statut = 'publie' AND meta_id LIKE '111\_%' ORDER BY id LIMIT 1")['meta_id'] ?? '');
+Db::exec("INSERT INTO mar_sa_meta_objet (kind, local_id, shop_id, created_at, story_id) VALUES ('ad', 'hm-pub', '4', ?, '111_7705')", [date('Y-m-d H:i:s')]);
+$GLOBALS['META_PUBLIES'] = [
+    ['id' => '111_7701', 'message' => "Promo -20 % sur toutes les tartes ce week-end !!", 'created_time' => date('c', strtotime('-2 hours')), 'permalink_url' => 'https://facebook.com/111_7701',
+     'full_picture' => 'https://cdn.fb/7701.jpg', 'status_type' => 'added_photos', 'attachments' => ['data' => [['media_type' => 'photo']]]],
+    ['id' => '111_7702', 'message' => 'On partage !', 'created_time' => date('c', strtotime('-3 hours')), 'status_type' => 'shared_story',
+     'attachments' => ['data' => [['type' => 'share', 'target' => ['id' => '999_55'], 'url' => 'https://www.facebook.com/999/posts/55']]]],
+    ['id' => '111_7703', 'message' => 'Juste après une publication du module', 'created_time' => date('c', strtotime('-5 minutes'))],
+    ['id' => '111_7704', 'message' => 'Trop ancien', 'created_time' => date('c', strtotime('-10 days'))],
+    ['id' => '111_7705', 'message' => 'Le post d’une pub du réseau', 'created_time' => date('c', strtotime('-4 hours'))],
+] + ($hmModule !== '' ? [5 => ['id' => $hmModule, 'message' => 'Publié par le module', 'created_time' => date('c', strtotime('-3 hours'))]] : []);
+$GLOBALS['META_PUBLIES'] = array_values($GLOBALS['META_PUBLIES']);
+$GLOBALS['SUPPRIMES'] = [];
+$g = socHmGuet(true);
+$hm = static fn (string $mid) => Db::row('SELECT * FROM mar_sa_hors_module WHERE meta_id = ?', [$mid]);
+$hmIds = array_column(Db::rows('SELECT meta_id FROM mar_sa_hors_module ORDER BY meta_id'), 'meta_id');
+check('guet : la publication hors module, la Page de Wavre (repli /posts) et les deux médias Instagram sont rangés', $g['nouveaux'] === 4
+    && $hmIds === ['111_7701', '111_7702', '222_7001', 'm1', 'm2'], json_encode([$g, $hmIds]));
+check('jamais rangés : une publication du module, une à moins de 20 min du module, une d’avant la date de départ, le post d’une pub du réseau',
+    $hmModule !== '' && $hm($hmModule) === null && $hm('111_7703') === null && $hm('111_7704') === null && $hm('111_7705') === null, $hmModule);
+$h1 = $hm('111_7701');
+check('la capture est gardée (image en base, texte) et le retrait prévu 24 h après la détection', str_starts_with((string) $h1['capture'], 'data:image/png;base64,')
+    && $h1['texte'] === 'Promo -20 % sur toutes les tartes ce week-end !!' && $h1['shop_id'] === '4' && $h1['etat'] === 'attente'
+    && abs(strtotime((string) $h1['retrait_le']) - strtotime((string) $h1['detecte_le']) - 86400) < 5, json_encode(array_diff_key($h1, ['capture' => 1])));
+check('le partage d’une publication de la marque : gardé d’office (exception)', ($hm('111_7702')['etat'] ?? '') === 'garde' && ($hm('111_7702')['par'] ?? '') === 'automatique');
+check('Wavre et Instagram : la bonne boutique, le bon canal', ($hm('222_7001')['shop_id'] ?? '') === '5' && ($hm('m2')['canal'] ?? '') === 'instagram' && ($hm('m2')['shop_id'] ?? '') === '4');
+Db::exec("UPDATE mar_sa_hors_module SET retrait_le = ? WHERE etat = 'attente'", [date('Y-m-d H:i:s', time() - 60)]);
+$r = socHmRetraits();
+check('retrait automatique ÉTEINT d’office : délai échu, rien n’est supprimé ni envoyé', $r['retires'] === 0 && !$GLOBALS['SUPPRIMES'] && !$hmAvis, json_encode([$r, $GLOBALS['SUPPRIMES']]));
+[$code, $v] = $fr('GET', '/hors-module');
+check('écran : chiffres, lignes sans la capture (mais dites « avec capture »), boutiques', $code === 200 && $v['kpi']['aRetirer'] === 4 && $v['kpi']['gardes'] === 1
+    && !array_key_exists('capture', $v['lignes'][0]) && (bool) array_filter($v['lignes'], static fn ($l) => $l['metaId'] === '111_7701' && $l['aCapture'] === true)
+    && $v['reglage']['actif'] === false, json_encode($v['kpi']));
+$idM1 = (int) $hm('m1')['id'];
+[$code, $b] = $fr('POST', '/hors-module/' . $idM1 . '/garder', ['motif' => 'Photo de l’équipe, validée par le consultant']);
+check('« Garder » : une exception, avec son motif et qui', $code === 200 && $b['publication']['etat'] === 'garde' && $b['publication']['motif'] === 'Photo de l’équipe, validée par le consultant');
+[$code] = $fr('POST', '/hors-module/' . $idM1 . '/garder');
+check('garder deux fois : refusé (409)', $code === 409);
+[$code] = $fr('GET', '/hors-module/999999');
+check('publication inconnue : 404', $code === 404);
+[$code, $b] = $fr('POST', '/hors-module/reglage', ['delaiH' => 0]);
+check('réglage : un délai de grâce hors bornes est refusé (422)', $code === 422);
+[$code, $b] = $fr('POST', '/hors-module/reglage', ['depuis' => date('Y-m-d', strtotime('+2 days'))]);
+check('réglage : une date de départ dans le futur est refusée (422)', $code === 422);
+[$code, $b] = $fr('POST', '/hors-module/reglage', ['actif' => true]);
+check('allumer : la date de départ reste celle réglée', $code === 200 && $b['reglage']['actif'] === true && $b['reglage']['depuis'] === date('Y-m-d', strtotime('-5 days')));
+$GLOBALS['DEL_REFUS'] = ['m2'];
+$r = socHmRetraits();
+$sup = array_map(static fn ($x) => $x[0] . '|' . $x[1], $GLOBALS['SUPPRIMES']);
+check('allumé : les publications échues sont supprimées chez Meta, avec le jeton de LEUR Page', $r['retires'] === 2 && $r['erreurs'] === 1
+    && in_array('111_7701|PT111', $sup, true) && in_array('222_7001|PT222', $sup, true) && !in_array('m1|PT111', $sup, true) && !preg_grep('/^111_7702/', $sup), json_encode([$r, $sup]));
+check('Instagram refusé par Meta : « Non retiré », avec le motif', ($hm('m2')['etat'] ?? '') === 'erreur' && (string) ($hm('m2')['motif'] ?? '') !== '');
+$c0 = $hmAvis[0] ?? [];
+check('le Cockpit est prévenu de chaque retrait : boutique, référence, capture, nombre de retraits de l’année', count($hmAvis) === 2 && ($c0['ref'] ?? '') === '111_7701' && ($c0['shop'] ?? '') === '4'
+    && str_starts_with((string) ($c0['capture'] ?? ''), 'data:image/png') && ($c0['retraitsAnnee'] ?? 0) === 1 && empty($c0['apercu']) && ($c0['canal'] ?? '') === 'facebook',
+    json_encode(array_diff_key($c0, ['capture' => 1])));
+check('retiré : noté (fil et e-mail du Cockpit), par « automatique »', ($hm('111_7701')['etat'] ?? '') === 'retire' && ($hm('111_7701')['avis'] ?? '') === 'ok'
+    && str_contains((string) $hm('111_7701')['avis_detail'], 'e-mail envoyé à gerant@exemple.be · copie : pierre@exemple.be') && ($hm('111_7701')['par'] ?? '') === 'automatique');
+$nSup = count($GLOBALS['SUPPRIMES']); $nAvis = count($hmAvis);
+socHmRetraits();
+check('rejoué : rien n’est supprimé ni annoncé deux fois', count($GLOBALS['SUPPRIMES']) === $nSup && count($hmAvis) === $nAvis);
+$g2 = socHmGuet(true);
+check('relu après le retrait : rien de rangé deux fois', $g2['nouveaux'] === 0 && (int) Db::row('SELECT COUNT(*) n FROM mar_sa_hors_module')['n'] === 5, json_encode($g2));
+unset($GLOBALS['DEL_REFUS']);
+$GLOBALS['HM_COCKPIT_MUET'] = true;
+$idM2 = (int) $hm('m2')['id'];
+[$code, $b] = $fr('POST', '/hors-module/' . $idM2 . '/retirer');
+check('« Réessayer » à la main : retiré ; le Cockpit muet, l’avis reste à refaire', $code === 200 && $b['publication']['etat'] === 'retire' && $b['publication']['avis'] === 'erreur', json_encode($b));
+unset($GLOBALS['HM_COCKPIT_MUET']);
+$r = socHmRetraits();
+check('le passage suivant refait l’avis resté sans réponse', $r['avis'] === 1 && ($hm('m2')['avis'] ?? '') === 'ok', json_encode($r));
+[$code, $b] = $fr('GET', '/hors-module/' . $idM2 . '/email');
+check('« Voir l’e-mail de Trooper » : un aperçu du Cockpit (rien d’écrit ni d’envoyé)', $code === 200 && $b['html'] === '<html>aperçu</html>' && !empty(end($hmAvis)['apercu']));
+[$code, $b] = $fr('POST', '/hors-module/' . $idM1 . '/reprendre');
+check('« Reprendre » une exception : de nouveau à retirer, le délai de grâce repart', $code === 200 && $b['publication']['etat'] === 'attente'
+    && strtotime($b['publication']['retraitLe']) > time() + 86000);
+[$code] = $fr('POST', '/hors-module/' . (int) $hm('111_7701')['id'] . '/garder');
+check('une publication déjà retirée ne se garde pas (409)', $code === 409);
+[$code, $b] = $fr('GET', '/hors-module/' . (int) $hm('111_7701')['id']);
+check('la fiche d’une publication rend sa capture', $code === 200 && str_starts_with((string) $b['publication']['capture'], 'data:image/png'));
+socSettingPut('hors_module', array_merge(socHmConfig(), ['actif' => false, 'exclues' => ['5']]), false);
+Db::exec("DELETE FROM mar_sa_hors_module WHERE meta_id = '222_7001'");
+$g3 = socHmGuet(true);
+check('une boutique exclue n’est pas relue', $hm('222_7001') === null && $g3['comptes'] === 2, json_encode($g3));
+socSettingPut('hors_module', null, false);
+socShopPut('marque', ['ids' => $hmMarque]);
+SocHm::$telecharger = null; SocHm::$cockpit = null;
+$GLOBALS['META_PUBLIES'] = []; $GLOBALS['SUPPRIMES'] = [];
+
 echo "Connexion exigée (29/11/2026 : le module était ouvert à quiconque avait l'adresse)\n";
 putenv('SOCIAL_SANS_CONNEXION');
 putenv('MAR_SESSION_SECRET=' . str_repeat('s', 40));

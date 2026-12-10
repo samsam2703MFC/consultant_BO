@@ -643,3 +643,4 @@
 2026-12-10T05:03:42Z Visites › lot 2, porte : script d'essai sur l'environnement de test de TF Buddy (consultant/bin/visites_tfb_test.php, action visites-tfb-test.yml) et PanelApi::utiliser (compte de remplacement sans cache du jeton) ; rien n'est écrit en production
 2026-12-10T05:07:36Z Dashboard magasin › Assistant IA : la voix de l'agent suit son humeur du jour, celle du magasin sinon du réseau ; Troop crie en H5 (Sam, 10/12/2026)
 2026-12-10T06:56:09Z Visites › lot 2, porte (correctif) : le script d'essai lit l'identifiant rendu par TF Buddy (inserted_id), relit chaque création et chaque suppression, et ne conclut « invisible » que sur la liste complète des employés du magasin ; rien n'est écrit en production
+2026-12-10T07:31:25Z Marketing : POST /integration/social/publications-retirees (jeton de service) — entrée au fil du franchisé et e-mail de Trooper pour un post retiré hors module Social (Sam, 10/12/2026)

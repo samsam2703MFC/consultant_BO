@@ -38,6 +38,7 @@ import SuiviView from './views/social/SuiviView'
 import RetourView from './views/social/RetourView'
 import ControleView from './views/social/ControleView'
 import RepostView from './views/social/RepostView'
+import HorsModuleView from './views/social/HorsModuleView'
 import GoogleView from './views/social/GoogleView'
 import InStoreView from './views/InStoreView'
 import { ReferencesProvider } from './state/references'
@@ -562,6 +563,7 @@ function Workspace({ account, onLogin, onLogout }: { account: Account; onLogin: 
           {route === 'social-suivi' && role !== 'FRANCHISEE' ? <SuiviView /> : null}
           {route === 'social-roi' && role !== 'FRANCHISEE' ? <RetourView /> : null}
           {route === 'social-ctrl' && role !== 'FRANCHISEE' ? <ControleView /> : null}
+          {route === 'social-hors' && role !== 'FRANCHISEE' ? <HorsModuleView /> : null}
           {route === 'social-repost' && role !== 'FRANCHISEE' ? <RepostView /> : null}
           {route === 'social-google' && role !== 'FRANCHISEE' ? <GoogleView /> : null}
           {route === 'social-cal' && role !== 'FRANCHISEE' ? (
