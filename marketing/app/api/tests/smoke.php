@@ -161,6 +161,24 @@ $pdo->exec("INSERT INTO mar_kit (id, brand_id, campaign_type_id, name, descripti
     VALUES (30, 1, 7, 'Portes ouvertes', 'Kit clé-en-main portes ouvertes', 1200, 1)");
 $pdo->exec("INSERT INTO mar_kit_activation (kit_id, shop_id, campaign_id) VALUES (30, 1, 10), (30, 2, 11)");
 
+// --- La réponse écrite en JSON ------------------------------------------
+// 10/12/2026, « Réponse illisible du Marketing (HTTP 200) » dans Mon catalogue : un corps que json_encode ne sait pas
+// écrire partait VIDE avec son 200, et un avertissement de PHP affiché passait devant le JSON.
+echo "\nLa réponse écrite en JSON\n";
+$jsonCasse = json_decode(\Marketing\Support\Response::json(['success' => true, 'data' => ['name' => "Pain caf\xe9"]]), true);
+check('un texte qui n\'est pas de l\'UTF-8 : remplacé, la réponse reste lisible',
+    ($jsonCasse['success'] ?? null) === true && ($jsonCasse['data']['name'] ?? '') === "Pain caf\u{FFFD}");
+$jsonInf = json_decode(\Marketing\Support\Response::json(['success' => true, 'data' => ['prix' => INF]]), true);
+check('un nombre infini : une erreur du standard qui dit pourquoi, jamais un corps vide',
+    ($jsonInf['success'] ?? null) === false && ($jsonInf['error']['code'] ?? '') === 'INTERNAL_ERROR'
+    && str_contains((string) ($jsonInf['error']['message'] ?? ''), 'pas pu être écrite en JSON'), json_encode($jsonInf));
+$jsonNan = json_decode(\Marketing\Support\Response::json(['total' => NAN]), true);
+check('… dans l\'ancienne forme pour une route d\'avant le standard',
+    ($jsonNan['status'] ?? '') === 'error' && str_contains((string) ($jsonNan['description'] ?? ''), 'JSON'), json_encode($jsonNan));
+$frontal = (string) file_get_contents(__DIR__ . '/../public/index.php');
+check('le contrôleur frontal ouvre le tampon avant tout (un avertissement affiché ne précède plus le JSON)',
+    strpos($frontal, 'ob_start();') !== false && strpos($frontal, 'ob_start();') < strpos($frontal, 'Identity::resolve('));
+
 // --- Fermeture par défaut -------------------------------------------------
 echo "\nAuthentification\n";
 AuthContext::clear();

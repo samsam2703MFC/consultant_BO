@@ -108,6 +108,35 @@ function cmErreur(int $http, string $code, string $message): array
     return ['success' => false, 'error' => ['code' => $code, 'message' => $message, 'details' => []], 'meta' => ['source' => 'cockpit']];
 }
 
+/**
+ * Le début d'un corps reçu, lisible sur une ligne : sans balises, espaces resserrés, le jeton de service retiré, $max
+ * caractères au plus.
+ */
+function cmExtrait(string $brut, string $jeton, int $max): string
+{
+    $t = $jeton !== '' ? str_replace($jeton, '[jeton]', $brut) : $brut;
+    $t = mb_convert_encoding($t, 'UTF-8', 'UTF-8');
+    $t = trim((string) preg_replace('/\s+/u', ' ', strip_tags($t)));
+    return mb_strlen($t) > $max ? mb_substr($t, 0, $max) . '…' : $t;
+}
+
+/**
+ * Le message d'une réponse du Marketing sans son enveloppe JSON, pour l'écran : ce qui est arrivé, dit en clair. Un 200
+ * vide : le Marketing n'a pas pu écrire sa réponse (un JSON impossible à composer) ; un 200 qui n'est pas du JSON : son
+ * début, pour que la cause se lise (un avertissement de PHP, une page au lieu de l'API).
+ */
+function cmReponseIllisible(int $code, string $cible, string $brut, string $jeton = ''): string
+{
+    // La carte de visite est du Marketing v1.33 : un Marketing plus ancien ne connaît pas la route (404 sans enveloppe).
+    if ($code === 404 && $cible === '/business-card') { return 'Le Marketing n’a pas encore la carte de visite (v1.33) : mise à jour à déployer.'; }
+    if ($code === 404) { return 'L’adresse du Marketing (mar_api_url) ne mène pas à son API : réponse 404 sans contenu.'; }
+    $extrait = cmExtrait($brut, $jeton, 140);
+    if ($extrait === '') {
+        return 'Le Marketing a répondu sans contenu (HTTP ' . $code . ') : sa réponse n’a pas pu être écrite. Prévenez le siège, le détail est dans son journal.';
+    }
+    return 'Réponse illisible du Marketing (HTTP ' . $code . ') : « ' . $extrait . ' ». Prévenez le siège.';
+}
+
 /** L'adresse de l'API du Marketing (sans barre finale, se terminant par /api), ou '' si elle n'est pas réglée. */
 function cmAdresseMarketing(): string
 {
@@ -376,12 +405,11 @@ function cmRoute(string $method, string $path): ?array
     }
     if ($code === 204) { http_response_code(200); return ['success' => true, 'data' => null, 'meta' => []]; }
     if (!is_array($j) || !array_key_exists('success', $j)) {
-        error_log('catalogues magasin : réponse illisible du Marketing, HTTP ' . $code . ' (' . $method . ' ' . $cible . ')');
-        // La carte de visite est du Marketing v1.33 : un Marketing plus ancien ne connaît pas la route (404 sans enveloppe).
-        $msg = $code === 404 && $cible === '/business-card' ? 'Le Marketing n’a pas encore la carte de visite (v1.33) : mise à jour à déployer.'
-            : ($code === 404 ? 'L’adresse du Marketing (mar_api_url) ne mène pas à son API : réponse 404 sans contenu.'
-            : 'Réponse illisible du Marketing (HTTP ' . $code . ').');
-        return cmErreur(502, 'DEPENDENCY_UNAVAILABLE', $msg);
+        // Le début de ce qui est arrivé va au journal (10/12/2026 : « Réponse illisible du Marketing (HTTP 200) » sans
+        // rien d'autre, la cause ne se voyait nulle part).
+        error_log('catalogues magasin : réponse illisible du Marketing, HTTP ' . $code . ' (' . $method . ' ' . $cible . ') : '
+            . ($brut === '' ? 'corps vide' : cmExtrait($brut, $jeton, 300)));
+        return cmErreur(502, 'DEPENDENCY_UNAVAILABLE', cmReponseIllisible($code, $cible, $brut, $jeton));
     }
     // Un 401 du Marketing vise le jeton de service du cockpit, pas la session du magasin : il repart en 502 (le
     // navigateur ne doit pas le prendre pour une déconnexion), son corps intact, le message précisé.
