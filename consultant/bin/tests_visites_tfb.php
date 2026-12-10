@@ -35,6 +35,8 @@ final class PanelApi
     public static int $prochainId = 100;
     /** Chemin dont le POST réussit sans rendre d'identifiant. */
     public static ?string $muet = null;
+    /** « DELETE chemin » (expression régulière) qui répond 200 avec message "0" : rien n'a été supprimé. */
+    public static array $rienSupprime = [];
 
     public static function utiliser(array $cfg): void { self::$utilise = $cfg; }
     public static function configured(): bool { return true; }
@@ -51,12 +53,19 @@ final class PanelApi
         foreach (self::$refuse as $motif => $code) {
             if (preg_match('#^' . $motif . '$#', $m . ' ' . $p)) { return ['code' => $code, 'data' => ['message' => 'refusé'], 'erreur' => 'HTTP ' . $code]; }
         }
-        if ($m === 'GET') { return ['code' => 200, 'data' => self::$reponses[$p] ?? ['data' => []], 'erreur' => null]; }
+        // Les formes du contrat de TF Buddy : listes en tableaux nus ; création 201 {status, message, inserted_id} ;
+        // DELETE 200 {status, message} (« Deletion attempted », message "1" ou "0") ; PATCH 204.
+        if ($m === 'GET') { return ['code' => 200, 'data' => self::$reponses[$p] ?? [], 'erreur' => null]; }
         if ($m === 'POST' && $p === self::$muet) { return ['code' => 201, 'data' => null, 'erreur' => null]; }
-        if ($m === 'POST') { return ['code' => 201, 'data' => ['data' => ['id' => self::$prochainId++]], 'erreur' => null]; }
+        if ($m === 'POST') { return ['code' => 201, 'data' => ['status' => 'success', 'message' => 'Created', 'inserted_id' => self::$prochainId++], 'erreur' => null]; }
+        if ($m === 'DELETE') {
+            $rien = false;
+            foreach (self::$rienSupprime as $motif) { if (preg_match('#^' . $motif . '$#', $m . ' ' . $p)) { $rien = true; } }
+            return ['code' => 200, 'data' => ['status' => 'success', 'message' => $rien ? '0' : '1'], 'erreur' => null];
+        }
         return ['code' => 204, 'data' => null, 'erreur' => null];
     }
-    public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null; }
+    public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null; self::$rienSupprime = []; }
 }
 function setting(string $k, mixed $d = null): mixed { return $d; }
 
@@ -72,16 +81,18 @@ function verifie(string $nom, bool $cond, string $detail = ''): void
 }
 
 $cfg = ['base' => 'https://test.tfbuddy.invalide/api/v1', 'phone' => 'p', 'password' => 'm'];
+$jour = date('Y-m-d');
 $base = static function (): void {
     PanelApi::remettre();
-    PanelApi::$reponses['/consultant/shops'] = ['data' => [['id' => 7], ['id' => 9]]];
-    PanelApi::$reponses['/shops/7/employees'] = ['data' => [['id' => 31], ['id' => 32]]];
+    PanelApi::$reponses['/consultant/shops'] = [['id' => 7], ['id' => 9]];
+    PanelApi::$reponses['/shops/7/employees'] = [['id' => 31], ['id' => 32]];
 };
 
 echo "essai, rapport\n";
 $base();
 // 100 section, 101 catégorie, 102 sous-catégorie, 103 tâche, 104 checklist ; la tâche est dans la checklist du consultant.
-PanelApi::$reponses['/consultant/shops/7/checklists'] = ['data' => [['id' => 104, 'name' => 'Visite · Essai', 'tasks' => [['id' => 103]]]]];
+PanelApi::$reponses['/consultant/shops/7/checklists?date=' . $jour] = [['id' => 104, 'name' => 'Visite · Essai', 'tasks' => [['id' => 103]]]];
+PanelApi::$reponses['/shops/7/tasks/103/eligible-employees?date=' . $jour] = ['task_id' => 103, 'date' => $jour, 'employees' => [['id' => 31], ['id' => 32]]];
 $r = vtEssaiTest($cfg, null);
 verifie('le compte de test est celui qu\'on a donné', (PanelApi::$utilise['base'] ?? '') === $cfg['base']);
 verifie('invisible pour les employés', $r['visibleEmployes'] === false, json_encode($r['etapes']));
@@ -89,7 +100,11 @@ verifie('visible pour le consultant', $r['visibleConsultant'] === true);
 verifie('essai conclu et nettoyé', $r['ok'] === true && $r['nettoye'] === true);
 verifie('le premier magasin du consultant', in_array(['GET', '/employees/31/tasks', null], PanelApi::$lus, true) && in_array(['GET', '/shops/7/employees', null], PanelApi::$lus, true));
 verifie('lit les tâches de chaque employé et du magasin', in_array(['GET', '/employees/32/tasks', null], PanelApi::$lus, true)
-    && in_array(['GET', '/consultant/shops/7/tasks', null], PanelApi::$lus, true) && in_array(['GET', '/shops/7/tasks/103/eligible-employees', null], PanelApi::$lus, true));
+    && in_array(['GET', '/consultant/shops/7/tasks', null], PanelApi::$lus, true));
+verifie('les checklists du magasin et les éligibles sont lus à la date du jour (requise par le contrat)',
+    in_array(['GET', '/consultant/shops/7/checklists?date=' . $jour, null], PanelApi::$lus, true)
+    && in_array(['GET', '/shops/7/tasks/103/eligible-employees?date=' . $jour, null], PanelApi::$lus, true), json_encode(array_column(PanelApi::$lus, 1)));
+verifie('les éligibles se comptent dans `employees`', $r['eligibles'] === 2, json_encode($r['eligibles']));
 $posts = array_values(array_filter(PanelApi::$ecrits, static fn (array $e): bool => $e[0] === 'POST'));
 verifie('crée section, catégorie, sous-catégorie, tâche, checklist, lien', array_column($posts, 1) === [
     '/operational-framework/structure/sections', '/operational-framework/structure/sections/100/categories',
@@ -105,12 +120,14 @@ verifie('supprime tout, dans l\'ordre inverse', array_column($dels, 1) === [
     '/operational-framework/structure/subcategories/102', '/operational-framework/structure/categories/101',
     '/operational-framework/structure/sections/100'], json_encode(array_column($dels, 1)));
 $fin = array_slice($r['etapes'], -6);
-verifie('les étapes finissent par les DELETE', count(array_filter($fin, static fn (array $e): bool => $e[1] === 'DELETE')) === 6 && $fin[5][3] === 204, json_encode($fin));
+verifie('les étapes finissent par les DELETE', count(array_filter($fin, static fn (array $e): bool => $e[1] === 'DELETE')) === 6 && $fin[5][3] === 200, json_encode($fin));
 verifie('une étape : [quoi, méthode, chemin, code]', count($r['etapes'][0]) === 4 && is_int($r['etapes'][0][3]));
+verifie('l’identifiant rendu par le contrat (201 {status, message, inserted_id}) est lu', vtId(['status' => 'success', 'message' => 'Created', 'inserted_id' => 42]) === 42
+    && vtId(['data' => ['inserted_id' => 43]]) === 43 && vtId(['status' => 'success', 'message' => 'Created']) === 0);
 
 echo "visible pour les employés\n";
 $base();
-PanelApi::$reponses['/employees/32/tasks'] = ['data' => [['id' => 103, 'name' => 'Essai visite · sans fréquence']]];
+PanelApi::$reponses['/employees/32/tasks'] = [['id' => 103, 'name' => 'Essai visite · sans fréquence', 'priority' => 3, 'is_done' => false]];
 $r = vtEssaiTest($cfg, 7);
 verifie('visibleEmployes vrai', $r['visibleEmployes'] === true && $r['ok'] === true);
 verifie('visibleConsultant faux quand les listes du consultant ne l\'ont pas', $r['visibleConsultant'] === false);
@@ -118,7 +135,7 @@ verifie('nettoyé quand même', $r['nettoye'] === true);
 
 echo "le magasin demandé\n";
 $base();
-PanelApi::$reponses['/shops/9/employees'] = ['data' => [['id' => 51]]];
+PanelApi::$reponses['/shops/9/employees'] = [['id' => 51]];
 $r = vtEssaiTest($cfg, 9);
 verifie('--shop= est suivi', in_array(['GET', '/employees/51/tasks', null], PanelApi::$lus, true) && !in_array(['GET', '/shops/7/employees', null], PanelApi::$lus, true));
 $base();
@@ -140,9 +157,20 @@ $r = vtEssaiTest($cfg, null);
 verifie('une suppression refusée : le code est noté, nettoye faux', $r['nettoye'] === false && $r['ok'] === true
     && in_array(405, array_column($r['etapes'], 3), true), json_encode(array_slice($r['etapes'], -2)));
 $base();
-PanelApi::$reponses['/shops/7/employees'] = ['data' => []];
+PanelApi::$reponses['/shops/7/employees'] = [];
 $r = vtEssaiTest($cfg, null);
 verifie('sans employé : pas de conclusion, tout supprimé', $r['ok'] === false && $r['nettoye'] === true);
+
+$base();
+PanelApi::$rienSupprime = ['DELETE /tasks/\d+'];
+$r = vtEssaiTest($cfg, null);
+verifie('une suppression qui répond message "0" (rien supprimé) : nettoye faux, notée', $r['nettoye'] === false && $r['ok'] === true
+    && (bool) array_filter($r['etapes'], static fn (array $e): bool => str_contains($e[0], 'rien supprimé') && $e[2] === '/tasks/103'), json_encode(array_slice($r['etapes'], -4), JSON_UNESCAPED_UNICODE));
+verifie('vtSupprime : "", "0" et "false" disent rien supprimé ; "1", "true" et un 204 sans corps, supprimé',
+    !vtSupprime(['code' => 200, 'data' => ['status' => 'success', 'message' => '']]) && !vtSupprime(['code' => 200, 'data' => ['status' => 'success', 'message' => '0']])
+    && !vtSupprime(['code' => 200, 'data' => ['message' => 'false']]) && !vtSupprime(['code' => 200, 'data' => ['message' => false]])
+    && vtSupprime(['code' => 200, 'data' => ['status' => 'success', 'message' => '1']]) && vtSupprime(['code' => 200, 'data' => ['message' => 'true']])
+    && vtSupprime(['code' => 204, 'data' => null]) && !vtSupprime(['code' => 405, 'data' => ['message' => '1']]));
 
 $base();
 PanelApi::$muet = '/tasks';

@@ -10,8 +10,9 @@ declare(strict_types=1);
  * servent. Il choisit un magasin (le premier de /consultant/shops, ou --shop=), lit ses employés, crée une section, une
  * catégorie, une sous-catégorie « Visites (essai) », une tâche « Essai visite · sans fréquence » (frequency null, photo
  * demandée), une checklist « Visite · Essai » sans poste, y range la tâche ; relit /employees/{e}/tasks de chaque
- * employé, /consultant/shops/{s}/tasks, /consultant/shops/{s}/checklists et /shops/{s}/tasks/{t}/eligible-employees ;
- * puis supprime tout, dans l'ordre inverse. Rien n'est écrit en production : une base égale à celle de production est
+ * employé, /consultant/shops/{s}/tasks, /consultant/shops/{s}/checklists et /shops/{s}/tasks/{t}/eligible-employees (ces
+ * deux-là avec `?date=` du jour, requis par le contrat) ; puis supprime tout, dans l'ordre inverse : une suppression compte
+ * faite si TF Buddy répond 2xx avec un `message` qui n'est ni "", ni "0", ni "false" (vtSupprime). Rien n'est écrit en production : une base égale à celle de production est
  * refusée.
  *
  *   php consultant/bin/visites_tfb_test.php [--shop=ID] [--cles=préfixe_] [--rapport=chemin.json] [--racine=/var/www/…]
@@ -54,14 +55,32 @@ function vtCandidates(array $inventaire): array
     return $o;
 }
 
-/** L'identifiant d'une ressource créée, quelle que soit l'enveloppe de la réponse. */
+/**
+ * L'identifiant d'une ressource créée, quelle que soit l'enveloppe de la réponse. Le contrat de TF Buddy (POST /tasks,
+ * …/checklists, …/structure/…) répond 201 {status, message, inserted_id} : `inserted_id` d'abord.
+ */
 function vtId(mixed $corps): int
 {
     if (!is_array($corps)) { return 0; }
-    foreach ([$corps['data']['id'] ?? null, $corps['id'] ?? null, $corps['data']['data']['id'] ?? null] as $v) {
+    foreach ([$corps['inserted_id'] ?? null, $corps['data']['inserted_id'] ?? null, $corps['data']['id'] ?? null, $corps['id'] ?? null,
+              $corps['data']['data']['id'] ?? null] as $v) {
         if (is_numeric($v) && (int) $v > 0) { return (int) $v; }
     }
     return 0;
+}
+
+/**
+ * Une suppression faite : 2xx, et le `message` du contrat (« Deletion attempted » : le vrai/faux du dépôt de TF Buddy) n'est
+ * ni "", ni "0", ni "false" — ces trois-là disent que rien n'a été supprimé. Une réponse sans `message` (204) compte faite.
+ */
+function vtSupprime(array $x): bool
+{
+    if ((int) $x['code'] < 200 || (int) $x['code'] >= 300) { return false; }
+    $d = is_array($x['data'] ?? null) ? $x['data'] : [];
+    if (!array_key_exists('message', $d)) { return true; }
+    $m = $d['message'];
+    if (is_bool($m)) { return $m; }
+    return !in_array(strtolower(trim((string) $m)), ['', '0', 'false'], true);
 }
 
 /** Vrai si $corps contient, à n'importe quelle profondeur, un nœud dont l'id (ou task_id) est $id et dont le nom, s'il en a un, est $nom. */
@@ -144,6 +163,7 @@ function vtEssaiTest(array $cfg, ?int $shop): array
         // 3. la lecture, si tout est en place
         if ($lien === 1) {
             $conclu = true;
+            $jour = date('Y-m-d');
             foreach ($emps as $e) {
                 $x = $appel('tâches de l\'employé', 'GET', '/employees/' . $e . '/tasks');
                 if (!$reussi($x)) { $conclu = false; continue; }
@@ -151,18 +171,25 @@ function vtEssaiTest(array $cfg, ?int $shop): array
             }
             $x = $appel('tâches du magasin (consultant)', 'GET', '/consultant/shops/' . $s . '/tasks');
             if ($reussi($x) && vtContient($x['data'], $tache, VT_TACHE)) { $r['visibleConsultant'] = true; }
-            $x = $appel('checklists du magasin (consultant)', 'GET', '/consultant/shops/' . $s . '/checklists');
+            $x = $appel('checklists du magasin (consultant)', 'GET', '/consultant/shops/' . $s . '/checklists?date=' . $jour);
             if ($reussi($x) && (vtContient($x['data'], $cl, VT_CHECKLIST, ['id', 'checklist_id']) || vtContient($x['data'], $tache, VT_TACHE))) { $r['visibleConsultant'] = true; }
-            $x = $appel('employés éligibles', 'GET', '/shops/' . $s . '/tasks/' . $tache . '/eligible-employees');
-            if ($reussi($x)) { $r['eligibles'] = count(PanelApi::liste(is_array($x['data']) ? $x['data'] : [])); }
+            $x = $appel('employés éligibles', 'GET', '/shops/' . $s . '/tasks/' . $tache . '/eligible-employees?date=' . $jour);
+            // Le contrat : {task_id, date, employees: [...]}.
+            if ($reussi($x)) {
+                $d = is_array($x['data']) ? $x['data'] : [];
+                $r['eligibles'] = count(is_array($d['employees'] ?? null) ? array_filter($d['employees'], 'is_array') : PanelApi::liste($d));
+            }
             $r['ok'] = $conclu;
         }
 
     } finally {
-        // 4. le nettoyage, à l'envers ; un refus est noté, le reste est tenté quand même
+        // 4. le nettoyage, à l'envers ; un refus (ou un « rien supprimé ») est noté, le reste est tenté quand même
         foreach (array_reverse($faits) as [$quoi, $chemin]) {
             $x = $appel('suppression : ' . $quoi, 'DELETE', $chemin);
-            if (!$reussi($x)) { $r['nettoye'] = false; }
+            if (!vtSupprime($x)) {
+                $r['nettoye'] = false;
+                if ($reussi($x)) { $r['etapes'][] = ['suppression : ' . $quoi . ' — rien supprimé (message « ' . mb_substr((string) ($x['data']['message'] ?? ''), 0, 10) . ' »)', 'DELETE', $chemin, (int) $x['code']]; }
+            }
         }
     }
     return $r;
