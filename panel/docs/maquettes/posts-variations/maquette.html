@@ -66,6 +66,10 @@
   .bulle .choix small{display:block;color:var(--muted,#7A7068);font-size:11px}
   .bulle .ligne{margin-bottom:6px}.bulle .regle{margin-top:6px}
   .aide{font-size:12.5px;color:var(--muted,#7A7068);margin:14px 0 0}
+.tiroir .pub .choix{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+  .tiroir .pub .choix span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:7px 9px;font-size:12.5px}
+  .tiroir .pub .choix span.on{border-color:var(--accent,#8D1D2C);color:var(--accent,#8D1D2C);background:rgba(141,29,44,.05)}
+  .tiroir .pub .choix small{display:block;color:var(--muted,#7A7068);font-size:11px}
 </style>
 </head>
 <body>
@@ -106,16 +110,9 @@ if (V === 'apres2') {
     if (deja[k]) return `<div class="j"><span class="n">${n}</span><span class="h deja">${deja[k]}</span></div>`;
     return `<div class="j${k === '2026-12-16' ? ' cible' : ''}"><span class="n">${n}</span>${k === '2026-12-16' ? '<span class="h k">cliquez pour y mettre le post</span>' : ''}</div>`; }).join('');
   h = `<div class="onglets"><span class="on">Sa réponse</span><span>À faire · 3</span><span>Réseaux sociaux</span></div>
-  <h2>Trois posts pour Halle</h2><p class="lede">Un clic sur un post, puis un clic sur un jour : il y va. Puis : post ou dark post.</p>
+  <h2>Trois posts pour Halle</h2><p class="lede">Un clic sur un post, puis un clic sur un jour : il y va.</p>
   <div class="cal">${J.map(j => `<span class="jt">${j}</span>`).join('')}${cases}</div>
-  <div class="bulle" style="left:300px;top:236px"><b>Pralinéstronk · mar. 15/12 · 17:30</b>
-    <div class="choix"><span class="on">Post<small>sur votre Page et Instagram</small></span><span>Dark post<small>une publicité seule, pas sur le mur</small></span></div>
-    <div class="ligne"><label><input type="checkbox" checked> Facebook</label><label><input type="checkbox" checked> Instagram</label><span class="champ">17:30</span></div>
-    <p class="regle">Un autre jour : cliquez-le. Le post garde son fond, son texte et son heure.</p></div>
-  <div class="bulle" style="left:705px;top:236px"><b>Promotion −20 % · ven. 18/12 · 19:00</b>
-    <div class="choix"><span>Post<small>sur votre Page et Instagram</small></span><span class="on">Dark post<small>une publicité seule, pas sur le mur</small></span></div>
-    <div class="ligne"><span class="champ">30 €</span><span>sur 3 jours · 10 km autour du magasin</span></div>
-    <p class="regle">Pris au budget pub du mois de la boutique : il reste 412 €. Diffusé sur le compte publicitaire du réseau ; s’il ne part pas, le montant revient.</p></div>
+  <p class="aide">Post ou dark post : dans « Modifier », juste avant « Garder ces changements ».</p>
   <div class="ia-pied-posts"><span>Après programmation : 3 posts sur 3 cette semaine, dont 1 dark post (30 €).</span>
   <span class="b"><button type="button" class="db-btn">Plus de variations</button><button type="button" class="db-btn prim">Programmer les 3 posts</button></span></div>`;
 }
@@ -134,12 +131,15 @@ if (V === 'apres3') {
     <div class="sec"><h4>Visuel</h4><div class="ligne" style="margin-bottom:8px"><div class="seg2"><span class="on">Photo du webshop, détourée</span><span>Ma photo</span></div></div>${bandeFonds(p, 'ruby')}</div>
     <div class="sec"><h4>Quand et où</h4><div class="ligne"><span class="champ">mar. 15/12/2026</span><span class="champ">17:30</span>
       <label><input type="checkbox" checked> Facebook</label><label><input type="checkbox" checked> Instagram</label></div>
-      <div class="ligne" style="margin-top:8px"><div class="seg2"><span class="on">Post</span><span>Story</span><span>Post et story</span></div></div>
       <p class="regle">Entre 7 h et 20 h · 3 posts par semaine · 24 h d’avance au moins.</p></div>
+    <div class="sec pub"><h4>Post ou dark post</h4><div class="choix"><span>Post<small>sur votre Page et Instagram · post, story ou les deux</small></span><span class="on">Dark post<small>une publicité seule, pas sur le mur</small></span></div>
+      <div class="ligne"><span class="champ">30 €</span><span class="champ">3 jours</span><span class="champ">10 km autour du magasin</span></div>
+      <p class="regle">Pris au budget pub du mois de la boutique : il reste 412 €. Diffusé sur le compte publicitaire du réseau ; s’il ne part pas, le montant revient.</p></div>
   </div></div>
   <footer><span>Rien ne part ici : le post est programmé avec les autres, par « Programmer les 3 posts ».</span><span class="b"><button type="button" class="db-btn">Annuler</button><button type="button" class="db-btn prim">Garder ces changements</button></span></footer></aside>`;
 }
 document.getElementById('scene').innerHTML = h;
+if (V === 'apres3') { document.getElementById('scene').style.minHeight = '1180px'; }
 </script>
 </body>
 </html>

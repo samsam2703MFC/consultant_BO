@@ -8,8 +8,8 @@ choisir en un clic, pousser sur le calendrier, ensuite dark post ou post ». **R
 |---|---|
 | Avant : les trois propositions, comme en ligne (un seul fond, crème) | `avant.png` |
 | Après 1 : « Plus de variations » — sous chaque visuel, quatre fonds (Crème, Ruby, Abricot, Noir) ; un clic choisit | `apres-1-variations.png` |
-| Après 2 : le calendrier des trois semaines — un clic sur un post, un clic sur un jour, il y va ; puis Post ou Dark post | `apres-2-calendrier.png` |
-| Après 3 : « Modifier » — tout « Créer un post » dans un tiroir : modèle du réseau, produit, texte (trois au choix), visuel (photo, fond), quand et où (post, story) | `apres-3-modifier.png` |
+| Après 2 : le calendrier des trois semaines — un clic sur un post, un clic sur un jour, il y va (le calendrier dit « post » ou « dark post ») | `apres-2-calendrier.png` |
+| Après 3 : « Modifier » — tout « Créer un post » dans un tiroir : modèle du réseau, produit, texte (trois au choix), visuel (photo, fond), quand et où, puis **Post ou dark post, juste avant « Garder ces changements »** (Sam, 10/12/2026 : « mettre dans le drawer (post ou dark post) juste avant la validation ») | `apres-3-modifier.png` |
 
 Les visuels sont rendus par le **vrai** moteur du Marketing (`socVaPost`, `marketing/app/api/social/src/visuel_affiche.php`)
 sur une vraie photo du webshop et la façade de Halle ; les fonds sont un prototype (couleurs échangées rôle par rôle,
@@ -33,7 +33,7 @@ logo clair sur un fond foncé, façade teintée) : `banc/rendre_variantes.php`. 
 1. **Les fonds** : Crème, Ruby, Abricot, Noir — ces quatre, et un clic les montre tous sous chaque post (pas de nouvelle
    composition, gratuit, immédiat) ?
 2. **Le calendrier** (après 2) : un clic sur le post, un clic sur le jour (glisser-déposer aussi à la souris) ; les jours
-   fermés par le réseau et les posts déjà prévus y sont ?
+   fermés par le réseau et les posts déjà prévus y sont ? Le choix post / dark post est dans le tiroir (après 3).
 3. **Dark post** : une publicité seule, au budget pub du mois de la boutique (montant, durée, rayon autour du magasin), sur
    le compte du réseau. La validation du réseau s'applique-t-elle comme aux posts ? Quel montant par défaut ?
 4. **« Modifier »** (après 3) : le tiroir reprend les étapes de « Créer un post » pour chaque proposition. Ensuite :

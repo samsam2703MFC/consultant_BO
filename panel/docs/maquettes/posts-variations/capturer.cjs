@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1240, height: 900 }, deviceScaleFactor: 2 });
+  const p = await b.newPage({ viewport: { width: 1240, height: 1000 }, deviceScaleFactor: 2 });
   for (const [v, f] of [['avant', 'avant'], ['apres1', 'apres-1-variations'], ['apres2', 'apres-2-calendrier'], ['apres3', 'apres-3-modifier']]) {
     await p.goto('file://' + path.join(__dirname, 'maquette.html') + '?v=' + v);
     await p.waitForTimeout(400);
