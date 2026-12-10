@@ -81,6 +81,29 @@ function vtId(mixed $corps): int
 }
 
 /**
+ * La forme d'une réponse, pour le journal public (Sam, 10/12/2026 : savoir pourquoi une création ne rend pas d'identifiant) :
+ * les noms des champs (deux niveaux), la valeur de `inserted_id` / `id` quand c'est un nombre, et `status` / `message`
+ * tronqués à 80 caractères ; aucune autre valeur. La réponse entière va au rapport privé.
+ */
+function vtFormeReponse(mixed $corps): string
+{
+    if (!is_array($corps)) { return 'corps illisible'; }
+    $champs = [];
+    foreach ($corps as $k => $v) {
+        $champs[] = is_array($v) && $v !== [] && array_keys($v) !== range(0, count($v) - 1)
+            ? $k . '{' . implode(', ', array_map('strval', array_keys($v))) . '}' : (string) $k;
+    }
+    $o = 'champs : ' . ($champs ? implode(', ', $champs) : 'aucun');
+    foreach (['inserted_id', 'id'] as $k) {
+        if (array_key_exists($k, $corps) && (is_int($corps[$k]) || (is_string($corps[$k]) && ctype_digit($corps[$k])))) { $o .= ' ; ' . $k . ' = ' . $corps[$k]; }
+    }
+    foreach (['status', 'message'] as $k) {
+        if (isset($corps[$k]) && is_scalar($corps[$k])) { $o .= ' ; ' . $k . ' = « ' . mb_substr(trim((string) $corps[$k]), 0, 80) . ' »'; }
+    }
+    return $o;
+}
+
+/**
  * Une suppression annoncée : 2xx, et le `message` du contrat (« Deletion attempted » : le vrai/faux du dépôt de TF Buddy)
  * n'est ni "", ni "0", ni "false". Une réponse sans `message` ou illisible ne compte pas. Le panel peut répondre "1" sans
  * avoir rien supprimé : seule la relecture (vtEssaiTest) dit qu'une chose a disparu.
@@ -192,7 +215,8 @@ function vtEssaiTest(array $cfg, ?int $shop): array
             // créé peut-être, mais introuvable : impossible de le supprimer, il peut rester dans l'environnement de test
             $r['etapes'][] = [$quoi . ' : créé, identifiant illisible', 'POST', $chemin, (int) $x['code']];
             $r['nettoye'] = false;
-            $r['raison'] = 'création sans identifiant : ' . $quoi;
+            $r['raison'] = 'création sans identifiant : ' . $quoi . ' (HTTP ' . (int) $x['code'] . ' ; ' . vtFormeReponse($x['data']) . ')';
+            $r['reponses'][$quoi] = $x['data'];   // la réponse entière, au rapport privé seulement
             return 0;
         }
         $faits[] = [$quoi, str_replace('{id}', (string) $id, $defaire), $id, $verif];

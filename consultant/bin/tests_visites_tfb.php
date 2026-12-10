@@ -239,6 +239,11 @@ verifie('la checklist supprimée : 404 à la relecture', in_array(['relecture : 
 verifie('une étape : [quoi, méthode, chemin, code]', count($r['etapes'][0]) === 4 && is_int($r['etapes'][0][3]));
 verifie('l’identifiant rendu par le contrat (201 {status, message, inserted_id}) est lu', vtId(['status' => 'success', 'message' => 'Created', 'inserted_id' => 42]) === 42
     && vtId(['data' => ['inserted_id' => 43]]) === 43 && vtId(['status' => 'success', 'message' => 'Created']) === 0);
+verifie('la forme d’une réponse sans identifiant : les champs, inserted_id, status et message, aucune autre valeur',
+    vtFormeReponse(['status' => 'success', 'message' => 'Created', 'inserted_id' => 0, 'data' => ['phone' => '+3247', 'token' => 'abc']])
+        === 'champs : status, message, inserted_id, data{phone, token} ; inserted_id = 0 ; status = « success » ; message = « Created »'
+    && !str_contains(vtFormeReponse(['data' => ['phone' => '+3247', 'token' => 'abc']]), '+3247')
+    && vtFormeReponse(null) === 'corps illisible' && vtFormeReponse([]) === 'champs : aucun');
 
 echo "visible pour les employés\n";
 $base();
