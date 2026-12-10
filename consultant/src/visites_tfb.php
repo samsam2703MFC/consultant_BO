@@ -12,6 +12,10 @@ declare(strict_types=1);
  * Ce fichier lit : les tâches de TF Buddy (`GET /tasks`, `GET /tasks/name-aliases`), par PanelApi seulement, gardées un
  * jour dans le réglage `visitesTfbTaches` ; seule vtTaches() appelle le réseau. vcTypes(), viChecklist() et la tablette
  * résolvent les points par le cache (vtTachesCache) : TF Buddy lent ou injoignable ne bloque aucun écran.
+ *
+ * Il écrit (Task 3, vtEcrireFormulaire, route PUT /visites/types/{code}/formulaire, siège seul) : la structure « Visites »,
+ * les tâches propres aux visites et leur néerlandais, la checklist « Visite · <type> » et ses lignes. Une tâche que le magasin
+ * fait déjà n'est jamais modifiée ; un PATCH de tâche part avec tous ses champs relus (vtPatchTache).
  */
 
 /** La photo d'un contrôle : aucune, facultative, obligatoire (une tâche qui demande la photo ne descend pas sous obligatoire). */
@@ -256,4 +260,380 @@ function vtChecklist(array $formulaire): array
         $mods[$l['module']]['points'][] = vtPointResolu($l, $controles[$l['tache']] ?? null, $taches);
     }
     return viAvecNl(array_values($mods));
+}
+
+/* --- écrire le formulaire d'un type dans TF Buddy (Task 3) ----------------------- */
+
+/** La structure des tâches de visite : section et catégorie de ce nom, une sous-catégorie par module. */
+const VT_SECTION_NOM = 'Visites';
+/** Le nom d'une checklist de visite : ce préfixe et le nom du type. */
+const VT_CHECKLIST_PREFIXE = 'Visite · ';
+/** Les champs qu'un PATCH /tasks/{id} renvoie toujours, relus juste avant (le panel remet à zéro ce qu'on n'envoie pas). */
+const VT_CHAMPS_TACHE = ['subcategory_id', 'name', 'description', 'priority', 'frequency', 'day_of_week', 'execution_time', 'is_mandatory',
+    'requires_photo', 'product_id', 'is_active'];
+
+/** Une écriture au panel, rangée dans $ops : quoi, méthode, chemin, corps, code, ok, erreur (la réponse en plus, pour l'appelant). */
+function vtEcrire(string $quoi, string $methode, string $chemin, ?array $corps, array &$ops): array
+{
+    $r = PanelApi::requete($methode, $chemin, $corps);
+    $code = (int) $r['code'];
+    $ok = $code >= 200 && $code < 300;
+    $op = ['quoi' => $quoi, 'methode' => $methode, 'chemin' => $chemin, 'corps' => $corps, 'code' => $code, 'ok' => $ok,
+        'erreur' => $ok ? null : $methode . ' ' . $chemin . ' → ' . ($r['erreur'] ?? 'HTTP ' . $code)];
+    $ops[] = $op;
+    return $op + ['reponse' => $r['data']];
+}
+
+/** L'identifiant rendu par une création, quelle que soit l'enveloppe (comme tkIdRendu). */
+function vtIdRendu(mixed $corps): int
+{
+    if (!is_array($corps)) { return 0; }
+    foreach ([$corps['id'] ?? null, $corps['data']['id'] ?? null, $corps['task_id'] ?? null, $corps['data']['task_id'] ?? null,
+              $corps['checklist_id'] ?? null, $corps['data']['checklist_id'] ?? null, $corps['data']['data']['id'] ?? null,
+              $corps['data']['task']['id'] ?? null, $corps['data']['checklist']['id'] ?? null] as $c) {
+        if (is_numeric($c) && (int) $c > 0) { return (int) $c; }
+    }
+    return 0;
+}
+
+/** Deux noms égaux, sans tenir compte de la casse ni des espaces autour. */
+function vtMemeNom(mixed $a, string $b): bool
+{
+    return is_string($a) && mb_strtolower(trim($a)) === mb_strtolower(trim($b));
+}
+
+/** L'élément d'une liste du panel qui porte ce nom (`name`, sinon `base_name`), ou null. */
+function vtParNom(array $liste, string $nom): ?array
+{
+    foreach ($liste as $x) { if (is_array($x) && vtMemeNom($x['name'] ?? $x['base_name'] ?? null, $nom) && (int) ($x['id'] ?? 0) > 0) { return $x; } }
+    return null;
+}
+
+/**
+ * La structure des tâches de visite : [module => subcategoryId], sous la section « Visites » › catégorie « Visites », chaque
+ * sous-catégorie trouvée par le nom de son module (vtModuleNom). $creer : ce qui manque est créé (POST …/structure/sections,
+ * …/sections/{id}/categories, …/categories/{id}/subcategories) ; sinon, un module absent n'est pas dans la réponse. Les
+ * écritures vont dans $ops, une lecture refusée dans $erreur ; un module qui n'a pas pu être créé n'est pas dans la réponse.
+ */
+function vtStructure(array $modules, bool $creer, array &$ops = [], ?string &$erreur = null): array
+{
+    $st = '/operational-framework/structure';
+    $modules = array_values(array_unique(array_filter(array_map('strval', $modules), static fn (string $m): bool => $m !== '')));
+    if ($modules === []) { return []; }
+    $sections = vtLireListe($st . '/sections');
+    if ($sections === null) { $erreur = 'GET ' . $st . '/sections refusé'; return []; }
+    $sec = (int) (vtParNom($sections, VT_SECTION_NOM)['id'] ?? 0);
+    $neuve = false;
+    if ($sec <= 0) {
+        if (!$creer) { return []; }
+        $w = vtEcrire('Section « ' . VT_SECTION_NOM . ' »', 'POST', $st . '/sections', ['name' => VT_SECTION_NOM], $ops);
+        if (!$w['ok'] || ($sec = vtIdRendu($w['reponse'])) <= 0) { $erreur = $w['erreur'] ?? 'section créée sans identifiant lisible'; return []; }
+        $neuve = true;
+    }
+    $cat = 0;
+    if (!$neuve) {
+        // Les catégories se lisent toutes (GET …/sections/{id}/categories n'existe pas) : celle de la section, par son nom.
+        $cats = vtLireListe($st . '/categories');
+        if ($cats === null) { $erreur = 'GET ' . $st . '/categories refusé'; return []; }
+        $deLaSection = array_filter($cats, static fn ($c): bool => is_array($c) && ((int) ($c['section_id'] ?? $c['section']['id'] ?? 0) === $sec
+            || vtMemeNom($c['section_name'] ?? $c['base_section_name'] ?? null, VT_SECTION_NOM)));
+        $cat = (int) (vtParNom($deLaSection, VT_SECTION_NOM)['id'] ?? 0);
+    }
+    $neuve = false;
+    if ($cat <= 0) {
+        if (!$creer) { return []; }
+        $w = vtEcrire('Catégorie « ' . VT_SECTION_NOM . ' »', 'POST', $st . '/sections/' . $sec . '/categories', ['name' => VT_SECTION_NOM], $ops);
+        if (!$w['ok'] || ($cat = vtIdRendu($w['reponse'])) <= 0) { $erreur = $w['erreur'] ?? 'catégorie créée sans identifiant lisible'; return []; }
+        $neuve = true;
+    }
+    $subs = [];
+    if (!$neuve) {
+        $subs = vtLireListe($st . '/categories/' . $cat . '/subcategories');
+        if ($subs === null) { $erreur = 'GET ' . $st . '/categories/' . $cat . '/subcategories refusé'; return []; }
+    }
+    $out = [];
+    foreach ($modules as $m) {
+        $nom = vtModuleNom($m);
+        $id = (int) (vtParNom($subs, $nom)['id'] ?? 0);
+        if ($id <= 0 && $creer) {
+            $w = vtEcrire('Sous-catégorie « ' . $nom . ' »', 'POST', $st . '/categories/' . $cat . '/subcategories', ['name' => $nom], $ops);
+            if (!$w['ok'] || ($id = vtIdRendu($w['reponse'])) <= 0) { $erreur = $w['erreur'] ?? 'sous-catégorie créée sans identifiant lisible'; return $out; }
+            $subs[] = ['id' => $id, 'name' => $nom];
+        }
+        if ($id > 0) { $out[$m] = $id; }
+    }
+    return $out;
+}
+
+/** Une tâche de GET /tasks, ou null (lecture refusée : $erreur le dit). */
+function vtTacheLue(int $id, ?string &$erreur = null): ?array
+{
+    $l = vtLireListe('/tasks');
+    if ($l === null) { $erreur = 'GET /tasks refusé'; return null; }
+    foreach ($l as $t) { if ((int) ($t['id'] ?? $t['task_id'] ?? 0) === $id) { return $t; } }
+    $erreur = 'tâche n° ' . $id . ' absente de GET /tasks';
+    return null;
+}
+
+/**
+ * Modifier une tâche de visite (`visite_seule` dans con_controle ; une tâche du magasin est refusée sans rien envoyer) :
+ * relue (GET /tasks), PATCH /tasks/{id} avec ses 11 champs relus sauf ceux qu'on change (`reference_image` omis : le contrat
+ * le garde), relue. $changes : `nom`, `description`, `photoRequise` (bool), `sousCategorie` (id). Rend ['ok','operations','erreur'].
+ */
+function vtPatchTache(int $id, array $changes): array
+{
+    $c = vtControle($id);
+    if ($c === null || !$c['visiteSeule']) {
+        return ['ok' => false, 'operations' => [], 'erreur' => 'Tâche n° ' . $id . ' : une tâche que le magasin fait n’est jamais modifiée'];
+    }
+    $t = vtTacheLue($id, $e);
+    if ($t === null) { return ['ok' => false, 'operations' => [], 'erreur' => $e]; }
+    $corps = [];
+    foreach (VT_CHAMPS_TACHE as $k) { $corps[$k] = $t[$k] ?? null; }
+    $corps['subcategory_id'] ??= isset($t['subcategory']['id']) ? (int) $t['subcategory']['id'] : null;
+    $corps['product_id'] ??= isset($t['product']['id']) ? (int) $t['product']['id'] : null;
+    if (array_key_exists('nom', $changes)) {
+        $n = mb_substr(trim((string) $changes['nom']), 0, 190);
+        if ($n === '') { return ['ok' => false, 'operations' => [], 'erreur' => 'Le nom ne peut pas être vide']; }
+        $corps['name'] = $n;
+    }
+    if (array_key_exists('description', $changes)) { $corps['description'] = (string) $changes['description']; }
+    if (array_key_exists('photoRequise', $changes)) { $corps['requires_photo'] = $changes['photoRequise'] ? 1 : 0; }
+    if (array_key_exists('sousCategorie', $changes) && (int) $changes['sousCategorie'] > 0) { $corps['subcategory_id'] = (int) $changes['sousCategorie']; }
+    $ops = [];
+    $w = vtEcrire('Modifier la tâche « ' . $corps['name'] . ' »', 'PATCH', '/tasks/' . $id, $corps, $ops);
+    if (!$w['ok']) { return ['ok' => false, 'operations' => $ops, 'erreur' => $w['erreur']]; }
+    $apres = vtTacheLue($id, $e);
+    if ($apres === null) { return ['ok' => false, 'operations' => $ops, 'erreur' => 'Tâche non relue après la modification : ' . $e]; }
+    if (array_key_exists('nom', $changes) && trim((string) ($apres['name'] ?? '')) !== $corps['name']) {
+        return ['ok' => false, 'operations' => $ops, 'erreur' => 'TF Buddy n’a pas pris le nouveau nom'];
+    }
+    Db::exec('UPDATE con_controle SET nom = ?, modifie_le = ? WHERE tfb_task_id = ?', [mb_substr(trim((string) ($apres['name'] ?? $corps['name'])), 0, 190), date('Y-m-d H:i:s'), $id]);
+    return ['ok' => true, 'operations' => $ops, 'erreur' => null];
+}
+
+/** Un contrôle demandé, nettoyé : ['tache' => int|null, 'module', 'nouvelle' => array|null], ou le message du refus. */
+function vtControleDemande(mixed $c): array|string
+{
+    if (!is_array($c)) { return 'Contrôle illisible'; }
+    $module = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($c['module'] ?? '')));
+    if ($module === '' || mb_strlen($module) > 12) { return 'Contrôle sans module'; }
+    $tache = (int) ($c['tache'] ?? 0) > 0 ? (int) $c['tache'] : null;
+    $n = is_array($c['nouvelle'] ?? null) ? $c['nouvelle'] : null;
+    if ($tache !== null) { return ['tache' => $tache, 'module' => $module, 'nouvelle' => null]; }
+    if ($n === null) { return 'Contrôle sans tâche ni tâche nouvelle'; }
+    $nom = mb_substr(trim((string) ($n['nom'] ?? '')), 0, 190);
+    if ($nom === '') { return 'Une tâche nouvelle demande un nom'; }
+    $ref = trim((string) ($n['ref'] ?? ''));
+    if ($ref !== '' && !preg_match('/^[\w-]{1,60}$/', $ref)) { return 'Référence illisible : ' . mb_substr($ref, 0, 60); }
+    $nl = mb_substr(trim((string) ($n['nomNl'] ?? '')), 0, 190);
+    $reponse = (string) ($n['reponse'] ?? 'etat');
+    $reponse = $reponse === 'aucune' || isset(VI_TYPES_REPONSE[$reponse]) ? $reponse : 'etat';
+    return ['tache' => null, 'module' => $module, 'nouvelle' => [
+        'nom' => $nom, 'nomNl' => $nl !== '' ? $nl : null, 'ref' => $ref !== '' ? $ref : null,
+        'description' => mb_substr(trim((string) ($n['description'] ?? '')), 0, 1000),
+        'photo' => in_array($n['photo'] ?? null, VT_PHOTOS, true) ? (string) $n['photo'] : 'aucune', 'reponse' => $reponse,
+        'choix' => is_array($n['choix'] ?? null) ? array_values($n['choix']) : [],
+        'min' => is_numeric($n['min'] ?? null) ? (float) $n['min'] : null, 'max' => is_numeric($n['max'] ?? null) ? (float) $n['max'] : null,
+        'unite' => trim((string) ($n['unite'] ?? '')) !== '' ? mb_substr(trim((string) $n['unite']), 0, 12) : null,
+        'score' => $reponse !== 'aucune' && (!array_key_exists('score', $n) || (bool) $n['score']),
+        'poids' => $reponse === 'aucune' ? 1 : max(1, min(3, (int) ($n['poids'] ?? 1)))]];
+}
+
+/**
+ * La ligne con_controle d'une tâche nouvelle déjà créée : par sa référence si elle en donne une (Task 8 garde celles du
+ * lot 1), sinon une tâche de visite du même module et du même nom (une relance après un refus). Null : à créer.
+ */
+function vtControleExistant(array $n, string $module): ?array
+{
+    ensureVisitesTfb();
+    $r = $n['ref'] !== null
+        ? Db::row('SELECT * FROM con_controle WHERE ref = ?', [$n['ref']])
+        : Db::row('SELECT * FROM con_controle WHERE visite_seule = 1 AND module = ? AND nom = ? ORDER BY tfb_task_id', [$module, $n['nom']]);
+    return $r === null ? null : vtControleLigne($r);
+}
+
+/** Inscrit une tâche de visite dans con_controle, aussitôt créée (une relance ne la recrée jamais). */
+function vtControleInscrire(int $id, string $module, array $n): void
+{
+    Db::exec('INSERT INTO con_controle (tfb_task_id, ref, module, photo, reponse, choix, min, max, unite, score, poids, visite_seule, nom, nom_nl, modifie_le, par)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$id, $n['ref'] ?? 't' . $id, $module, $n['photo'], $n['reponse'],
+        $n['choix'] !== [] ? json_encode($n['choix'], JSON_UNESCAPED_UNICODE) : null, $n['min'], $n['max'], $n['unite'], $n['score'] ? 1 : 0,
+        $n['poids'], 1, $n['nom'], null, date('Y-m-d H:i:s'), 'Siège']);
+}
+
+/**
+ * Écrit des champs dans un type du réglage `visitesTypes`, les autres gardés. Un type livré pas encore réglé y entre à sa
+ * place : tous les types y sont alors inscrits dans l'ordre de vcTypes() (un type réduit à son code vaut le type livré).
+ */
+function vtTypeEcrire(string $code, array $champs): void
+{
+    $brut = setting('visitesTypes', null);
+    $parCode = [];
+    foreach (is_array($brut) ? $brut : [] as $r) { if (is_array($r) && isset($r['code'])) { $parCode[(string) $r['code']] = $r; } }
+    $out = [];
+    foreach (vcTypes() as $t) {
+        $r = $parCode[$t['code']] ?? ['code' => $t['code']];
+        if ($t['code'] === $code) { $r = array_merge($r, $champs); }
+        $out[] = $r;
+    }
+    viSettingSet('visitesTypes', $out);
+}
+
+/** Les numéros des tâches d'une checklist, dans son ordre (`sort_order` ou `position` s'il est donné) ; null si refusé. */
+function vtChecklistTaches(int $cl, array &$noms = []): ?array
+{
+    $l = vtLireListe('/operational-framework/checklists/' . $cl . '/tasks');
+    if ($l === null) { return null; }
+    $lignes = [];
+    foreach (array_values($l) as $i => $x) {
+        $id = (int) ($x['task_id'] ?? $x['id'] ?? 0);
+        if ($id <= 0) { continue; }
+        $lignes[] = [$id, is_numeric($x['sort_order'] ?? $x['position'] ?? null) ? (int) ($x['sort_order'] ?? $x['position']) : $i, $i];
+        $nom = trim((string) ($x['name'] ?? $x['task_name'] ?? $x['task']['name'] ?? ''));
+        if ($nom !== '') { $noms[$id] = $nom; }
+    }
+    usort($lignes, static fn (array $a, array $b): int => [$a[1], $a[2]] <=> [$b[1], $b[2]]);
+    return array_values(array_unique(array_column($lignes, 0)));
+}
+
+/**
+ * Écrit le formulaire d'un type dans TF Buddy. $controles : liste ordonnée de ['tache' => int|null, 'module' => code,
+ * 'nouvelle' => ['nom','nomNl','ref','photo','reponse','choix','min','max','unite','score','poids','description']|null].
+ * Étapes : la structure (pour les tâches à créer) ; les tâches nouvelles (POST /tasks sans fréquence, ni jour, ni heure,
+ * ni niveau, inscrites dans con_controle aussitôt ; le néerlandais par name-aliases) ; la checklist « Visite · <type> »
+ * (créée et son numéro écrit dans le type aussitôt, ou renommée avec son corps complet relu) ; les lignes en moins et en
+ * trop, puis l'ordre entier ; la relecture. Le type ne reçoit `formulaire` que si l'ordre relu est celui demandé.
+ * Rend ['ok','checklist','operations','erreur','relu','statut'] (statut : le code HTTP de la route).
+ */
+function vtEcrireFormulaire(string $code, array $controles): array
+{
+    ensureVisitesTfb();
+    $ops = [];
+    $fin = static function (bool $ok, int $statut, ?string $erreur, ?int $cl = null, array $relu = []) use (&$ops): array {
+        return ['ok' => $ok, 'checklist' => $cl, 'operations' => $ops, 'erreur' => $erreur, 'relu' => $relu, 'statut' => $statut];
+    };
+    $type = vcType($code);
+    if ($type === null) { return $fin(false, 404, 'Type de visite inconnu : ' . $code); }
+    if (!empty($type['dynamique'])) { return $fin(false, 422, 'Un type dynamique n’a pas de formulaire : ' . $type['nom']); }
+    $demandes = [];
+    foreach (array_values($controles) as $i => $c) {
+        $d = vtControleDemande($c);
+        if (is_string($d)) { return $fin(false, 422, 'Contrôle ' . ($i + 1) . ' : ' . $d); }
+        $demandes[] = $d;
+    }
+    if ($demandes === []) { return $fin(false, 422, 'Un formulaire a au moins un contrôle'); }
+
+    // 1. La structure, pour les seules tâches à créer.
+    $aCreer = [];
+    foreach ($demandes as $d) { if ($d['nouvelle'] !== null && vtControleExistant($d['nouvelle'], $d['module']) === null) { $aCreer[] = $d['module']; } }
+    $subs = [];
+    if ($aCreer !== []) {
+        $subs = vtStructure($aCreer, true, $ops, $e);
+        foreach (array_unique($aCreer) as $m) {
+            if (!isset($subs[$m])) { return $fin(false, 502, 'Structure « ' . VT_SECTION_NOM . ' » : ' . ($e ?? 'sous-catégorie ' . vtModuleNom($m) . ' absente')); }
+        }
+    }
+
+    // 2. Les tâches nouvelles, chacune inscrite dès sa création ; une référence ou un nom déjà inscrit reprend sa tâche.
+    foreach ($demandes as $k => $d) {
+        if ($d['nouvelle'] === null) { continue; }
+        $n = $d['nouvelle'];
+        $deja = vtControleExistant($n, $d['module']);
+        if ($deja !== null) { $demandes[$k]['tache'] = $deja['tfb']; continue; }
+        $corps = ['subcategory_id' => $subs[$d['module']], 'name' => $n['nom'], 'description' => $n['description'], 'priority' => 3,
+            'frequency' => null, 'day_of_week' => null, 'execution_time' => null, 'is_mandatory' => 0,
+            'requires_photo' => $n['photo'] === 'obligatoire' ? 1 : 0, 'is_active' => 1];
+        $w = vtEcrire('Tâche « ' . $n['nom'] . ' »', 'POST', '/tasks', $corps, $ops);
+        if (!$w['ok']) { return $fin(false, 502, $w['erreur']); }
+        $id = vtIdRendu($w['reponse']);
+        if ($id <= 0) { return $fin(false, 502, 'Tâche « ' . $n['nom'] . ' » créée sans identifiant lisible : vérifier dans TF Buddy avant de relancer'); }
+        vtControleInscrire($id, $d['module'], $n);
+        $demandes[$k]['tache'] = $id;
+    }
+    // Le néerlandais des tâches de visite (jamais d'une tâche du magasin), quand il change.
+    foreach ($demandes as $d) {
+        $nl = $d['nouvelle']['nomNl'] ?? null;
+        $c = $nl !== null ? vtControle($d['tache']) : null;
+        if ($c === null || !$c['visiteSeule'] || $c['nomNl'] === $nl) { continue; }
+        $w = vtEcrire('Néerlandais de « ' . $d['nouvelle']['nom'] . ' »', 'PATCH', '/tasks/' . $d['tache'] . '/name-aliases', ['lang_code' => 'nl', 'alias' => $nl], $ops);
+        if (!$w['ok']) { return $fin(false, 502, $w['erreur']); }
+        Db::exec('UPDATE con_controle SET nom_nl = ?, modifie_le = ? WHERE tfb_task_id = ?', [$nl, date('Y-m-d H:i:s'), $d['tache']]);
+    }
+    $voulu = []; $moduleDe = []; $nomDe = [];
+    foreach ($demandes as $d) {
+        if (isset($moduleDe[$d['tache']])) { continue; }
+        $voulu[] = $d['tache']; $moduleDe[$d['tache']] = $d['module']; $nomDe[$d['tache']] = $d['nouvelle']['nom'] ?? '';
+    }
+
+    // 3. La checklist « Visite · <type> ».
+    $nomCl = VT_CHECKLIST_PREFIXE . $type['nom'];
+    $cl = (int) ($type['tfbChecklistId'] ?? 0);
+    if ($cl <= 0) {
+        $w = vtEcrire('Checklist « ' . $nomCl . ' »', 'POST', '/operational-framework/checklists',
+            ['name' => $nomCl, 'description' => 'Formulaire de la visite « ' . $type['nom'] . ' », écrit par le cockpit'], $ops);
+        if (!$w['ok']) { return $fin(false, 502, $w['erreur']); }
+        $cl = vtIdRendu($w['reponse']);
+        if ($cl <= 0) { return $fin(false, 502, 'Checklist « ' . $nomCl . ' » créée sans identifiant lisible : vérifier dans TF Buddy avant de relancer'); }
+        vtTypeEcrire($code, ['tfbChecklistId' => $cl]);
+    } else {
+        $liste = vtLireListe('/operational-framework/checklists');
+        if ($liste === null) { return $fin(false, 502, 'GET /operational-framework/checklists refusé', $cl); }
+        $lue = null;
+        foreach ($liste as $x) { if ((int) ($x['id'] ?? $x['checklist_id'] ?? 0) === $cl) { $lue = $x; break; } }
+        if ($lue === null) { return $fin(false, 502, 'Checklist n° ' . $cl . ' absente de TF Buddy', $cl); }
+        if (trim((string) ($lue['name'] ?? '')) !== $nomCl) {
+            // Le PATCH demande le nom et efface la description omise : le corps complet relu, le nom changé.
+            $corps = ['name' => $nomCl, 'description' => (string) ($lue['description'] ?? ''),
+                'workstation_id' => isset($lue['workstation_id']) ? (int) $lue['workstation_id'] : null, 'execution_time' => $lue['execution_time'] ?? null];
+            if (array_key_exists('is_active', $lue)) { $corps['is_active'] = $lue['is_active']; }
+            $w = vtEcrire('Renommer la checklist', 'PATCH', '/operational-framework/checklists/' . $cl, $corps, $ops);
+            if (!$w['ok']) { return $fin(false, 502, $w['erreur'], $cl); }
+        }
+    }
+
+    // 4. Les lignes : ajoutées, retirées, puis l'ordre entier.
+    $avant = vtChecklistTaches($cl);
+    if ($avant === null) { return $fin(false, 502, 'GET /operational-framework/checklists/' . $cl . '/tasks refusé', $cl); }
+    foreach (array_diff($voulu, $avant) as $t) {
+        $w = vtEcrire('Ajouter « ' . ($nomDe[$t] ?: 'tâche n° ' . $t) . ' »', 'POST', '/operational-framework/checklists/' . $cl . '/tasks', ['task_id' => $t, 'note' => ''], $ops);
+        if (!$w['ok']) { return $fin(false, 502, $w['erreur'], $cl); }
+    }
+    foreach (array_diff($avant, $voulu) as $t) {
+        $w = vtEcrire('Retirer la tâche n° ' . $t, 'DELETE', '/operational-framework/checklists/' . $cl . '/tasks/' . $t, null, $ops);
+        if (!$w['ok']) { return $fin(false, 502, $w['erreur'], $cl); }
+    }
+    $w = vtEcrire('Ordre de la checklist', 'POST', '/operational-framework/checklists/' . $cl . '/tasks/reorder', ['task_ids' => $voulu], $ops);
+    if (!$w['ok']) { return $fin(false, 502, $w['erreur'], $cl); }
+
+    // 5. La relecture : le type ne change que si TF Buddy a l'ordre demandé.
+    $noms = [];
+    $relu = vtChecklistTaches($cl, $noms);
+    if ($relu === null) { return $fin(false, 502, 'Checklist non relue après l’écriture', $cl); }
+    if ($relu !== $voulu) { return $fin(false, 502, 'TF Buddy n’a pas l’ordre demandé : le formulaire du type n’est pas changé', $cl, $relu); }
+    $taches = vtTaches(true);
+    // Le nom lu dans TF Buddy ; à défaut (tâche absente de GET /tasks), celui qu'on avait gardé.
+    $garde = array_column($type['formulaire'], 'nom', 'tache');
+    foreach (vtControles($voulu) as $t => $c) { if ($c['nom'] !== '') { $garde[$t] ??= $c['nom']; } }
+    $formulaire = [];
+    foreach ($voulu as $t) {
+        $nom = $noms[$t] ?? (trim((string) ($taches[$t]['nom'] ?? '')) !== '' ? (string) $taches[$t]['nom'] : ($nomDe[$t] !== '' ? $nomDe[$t] : (string) ($garde[$t] ?? '')));
+        $formulaire[] = ['tache' => $t, 'module' => $moduleDe[$t], 'nom' => mb_substr($nom, 0, 190)];
+    }
+    vtTypeEcrire($code, ['tfbChecklistId' => $cl, 'formulaire' => $formulaire]);
+    return $fin(true, 200, null, $cl, $relu);
+}
+
+/** PUT /visites/types/{code}/formulaire {controles: […]} (siège) : vtEcrireFormulaire ; 404, 422, 502 avec les opérations. */
+function wr_visites_type_formulaire_put(string $code): array
+{
+    $b = body();
+    if (!is_array($b['controles'] ?? null)) { http_response_code(422); return ['error' => 'controles attendu (liste)', 'statut' => 422]; }
+    $r = vtEcrireFormulaire($code, $b['controles']);
+    if (!$r['ok']) {
+        http_response_code($r['statut']);
+        return ['error' => $r['erreur'], 'statut' => $r['statut'], 'operations' => $r['operations'], 'checklist' => $r['checklist'], 'relu' => $r['relu']];
+    }
+    journalAdd('Admin', 'Visites', null, 'Formulaire du type « ' . $code . ' » écrit dans TF Buddy (checklist n° ' . $r['checklist'] . ', ' . count($r['relu']) . ' contrôles)');
+    return $r + ['type' => vcType($code)];
 }

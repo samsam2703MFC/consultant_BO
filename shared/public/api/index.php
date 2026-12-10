@@ -1378,6 +1378,9 @@ function route(string $method, string $path): mixed
     // --- visites terrain (application consultant, franchisé, admin)
     if ($method === 'POST' && $path === '/visites') { return wr_visites_post(); }
     if ($method === 'PUT' && $path === '/visites/cadre') { return wr_visites_cadre_put(); }
+    // Le formulaire d'un type écrit dans TF Buddy (10/12/2026, lot 2 des visites, consultant/src/visites_tfb.php) : siège seul,
+    // comme /visites/cadre (hors ACCES_FRANCHISE) ; 404 code inconnu, 422 type dynamique, 502 avec les opérations.
+    if ($method === 'PUT' && preg_match('#^/visites/types/([a-z0-9_]{1,20})/formulaire$#', $path, $m)) { return wr_visites_type_formulaire_put($m[1]); }
     if ($method === 'POST' && $path === '/consultants/taches') { return wr_consultants_tache(); }
     if ($method === 'POST' && $path === '/franchises/meteo') { return wr_franchises_meteo(); }
     if ($method === 'POST' && $path === '/consultants/checklists') { return wr_consultants_checklists(); }
