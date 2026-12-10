@@ -10,6 +10,14 @@ declare(strict_types=1);
  *   POST /assistant/magasin/posts/propositions          {shop, genre: proposer|autre, jours, idee, propositions, jour}
  *   POST /assistant/magasin/posts/programmer            {shop, propositions} — le clic du franchisé, jamais l'agent seul
  *
+ * Les posts prêts (10/12/2026, Sam : « Code A as drawn », maquette docs/maquettes/posts-variations) : le franchisé coche
+ * des produits de la gamme en cours ou d'une campagne du réseau, le Marketing prépare des variations (modèle × fond, sans
+ * IA), le franchisé les pose au calendrier, règle chacun dans le tiroir, puis « Programmer » (post ou dark post) :
+ *   GET  /assistant/magasin/posts/produits?shop=        la gamme en cours et les campagnes du réseau, leurs produits, les fonds
+ *   POST /assistant/magasin/posts/prets                 {shop, produits, variations, exclure} → des posts prêts, sans jour
+ *   POST /assistant/magasin/posts/apercu                {shop, proposition} → le post relu et redessiné (fond, jour, tiroir)
+ *   GET  /assistant/magasin/posts/pub?shop=             les budgets d'un dark post (ceux de Troop), lus
+ *
  * Le cockpit ne lit ni n'écrit les tables du Marketing : il relaie, de serveur à serveur (jeton `erp_jeton_service`,
  * adresse `mar_api_url`), aux routes d'intégration de l'API Social du Marketing (`api/social/src/agentboutique.php`),
  * pour le magasin de la requête — celui que la garde a vérifié sur la session (shared/src/acces.php).
@@ -24,9 +32,13 @@ declare(strict_types=1);
  */
 
 /** Ce qu'une proposition porte, du navigateur au Marketing. */
-const AGP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase'];
+const AGP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'fond', 'fb', 'ig', 'type'];
 /** Ce que le navigateur reçoit d'une proposition. */
-const AGP_VUS = ['jour', 'heure', 'modele', 'modeleNom', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'idee', 'titre', 'texte', 'erreurs', 'canaux', 'image'];
+const AGP_VUS = ['jour', 'heure', 'modele', 'modeleNom', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'idee', 'titre', 'texte', 'erreurs', 'canaux', 'image',
+    'fond', 'cle', 'source'];
+/** Les fonds du visuel (le Marketing, SOC_VA_FONDS) ; un autre mot ne part pas. */
+const AGP_FONDS = ['creme', 'ruby', 'abricot', 'noir'];
+const AGP_PRETS_MAX = 12;
 const AGP_POSTS_MAX = 9;
 const AGP_ECART = 3;   // jours entre deux posts que l'agent choisit lui-même
 
@@ -71,14 +83,26 @@ function agpJour(mixed $v): string
     return preg_match('/^\d{4}-\d{2}-\d{2}$/', $j) && date('Y-m-d', (int) strtotime($j)) === $j ? $j : '';
 }
 
-/** Une proposition venue du navigateur, réduite à ses champs (AGP_CHAMPS), chacun d'un type simple. */
-function agpProposition(mixed $p, bool $avecIdee = false): ?array
+/**
+ * Une proposition venue du navigateur, réduite à ses champs (AGP_CHAMPS), chacun d'un type simple : les canaux en
+ * booléens, le fond dans sa liste, le type « post » ou « dark » ; un dark post porte son budget `pub {n, montant}`, deux
+ * nombres. Sans jour (`$sansJour`) : un aperçu, son jour est facultatif.
+ */
+function agpProposition(mixed $p, bool $avecIdee = false, bool $sansJour = false): ?array
 {
-    if (!is_array($p) || agpJour($p['jour'] ?? null) === '') { return null; }
+    if (!is_array($p) || (!$sansJour && agpJour($p['jour'] ?? null) === '')) { return null; }
     $o = [];
     foreach (AGP_CHAMPS as $k) {
         $v = $p[$k] ?? null;
+        if ($k === 'fb' || $k === 'ig') { if (is_bool($v)) { $o[$k] = $v; } continue; }
+        if ($k === 'fond') { if (in_array($v, AGP_FONDS, true)) { $o[$k] = $v; } continue; }
+        if ($k === 'type') { if ($v === 'dark' || $v === 'post') { $o[$k] = $v; } continue; }
+        if ($k === 'jour' && agpJour($v) === '') { continue; }
         if (is_string($v)) { $o[$k] = mb_substr($v, 0, 300); } elseif (is_int($v) || is_float($v)) { $o[$k] = $v; }
+    }
+    if (($o['type'] ?? '') === 'dark' && is_array($p['pub'] ?? null)) {
+        $n = $p['pub']['n'] ?? null; $m = $p['pub']['montant'] ?? null;
+        $o['pub'] = ['n' => is_int($n) ? $n : 0] + (is_int($m) || is_float($m) ? ['montant' => (float) $m] : []);
     }
     if ($avecIdee && is_string($p['idee'] ?? null)) { $o['idee'] = mb_substr($p['idee'], 0, 200); }
     return $o;
@@ -206,16 +230,134 @@ function agpProgrammer(int $sid, array $b, ?callable $http = null): array
     $res = [];
     foreach ($j['resultats'] as $r) {
         if (!is_array($r) || agpJour($r['jour'] ?? null) === '') { continue; }
-        $res[] = ['jour' => (string) $r['jour'], 'ok' => !empty($r['ok']), 'deja' => !empty($r['deja']), 'statut' => is_string($r['statut'] ?? null) ? mb_substr($r['statut'], 0, 40) : null,
+        $res[] = ['jour' => (string) $r['jour'], 'ok' => !empty($r['ok']), 'deja' => !empty($r['deja']), 'dark' => !empty($r['dark']),
+            'pub' => is_int($r['pub'] ?? null) || is_float($r['pub'] ?? null) ? (float) $r['pub'] : null, 'statut' => is_string($r['statut'] ?? null) ? mb_substr($r['statut'], 0, 40) : null,
             'heure' => is_string($r['heure'] ?? null) ? mb_substr($r['heure'], 0, 5) : null, 'titre' => is_string($r['titre'] ?? null) ? mb_substr($r['titre'], 0, 200) : null,
             'erreur' => empty($r['ok']) ? mb_substr((string) ($r['erreur'] ?? 'Ce post n’a pas été programmé.'), 0, 400) : null];
     }
     $faits = count(array_filter($res, static fn ($r) => $r['ok'] && !$r['deja']));
     if ($faits > 0 && function_exists('journalAdd')) {
         journalAdd('Dashboard', 'Assistant', null, 'Magasin ' . $sid . ' (Community manager) : ' . $faits . ' post(s) programmé(s) par le franchisé — '
-            . implode(', ', array_map(static fn ($r) => $r['jour'] . ' ' . ($r['heure'] ?? ''), array_filter($res, static fn ($r) => $r['ok'] && !$r['deja']))));
+            . implode(', ', array_map(static fn ($r) => $r['jour'] . ' ' . ($r['heure'] ?? '') . ($r['dark'] ? ' (dark post)' : ''), array_filter($res, static fn ($r) => $r['ok'] && !$r['deja']))));
     }
     return [200, ['resultats' => $res, 'programmes' => $faits, 'semaines' => agpSemaines($j['semaines'] ?? null)]];
+}
+
+/* --- Les posts prêts (10/12/2026) ------------------------------------------------------------------------------- */
+
+/** Un texte court du Marketing, ou null. */
+function agpTexte(mixed $v, int $max = 200): ?string
+{
+    return is_string($v) && trim($v) !== '' ? mb_substr(trim($v), 0, $max) : null;
+}
+
+/** La gamme en cours et les campagnes du réseau : [statut, corps]. Chaque produit réduit à ce que l'écran montre. */
+function agpProduits(int $sid, ?callable $http = null): array
+{
+    [$code, $j, $parti] = agpAppel('GET', '/integration/franchise/produits?shop=' . $sid, null, 45, $http);
+    if ($code !== 200 || !is_array($j['sources'] ?? null)) { return agpRefus($code === 200 ? 500 : $code, $j, $parti, false); }
+    $sources = [];
+    foreach ($j['sources'] as $x) {
+        if (!is_array($x) || !is_array($x['produits'] ?? null)) { continue; }
+        $ps = [];
+        foreach ($x['produits'] as $p) {
+            if (!is_array($p) || agpTexte($p['id'] ?? null, 40) === null) { continue; }
+            $photo = is_string($p['photo'] ?? null) && preg_match('#^https://[^\s"\'<>]+$#', $p['photo']) ? $p['photo'] : null;
+            $ps[] = ['id' => agpTexte($p['id'], 40), 'nom' => agpTexte($p['nom'] ?? null) ?? '', 'nomNl' => agpTexte($p['nomNl'] ?? null), 'prix' => agpTexte($p['prix'] ?? null, 20), 'photo' => $photo];
+        }
+        if ($ps === []) { continue; }
+        $sources[] = ['id' => agpTexte($x['id'] ?? null, 60) ?? '', 'type' => ($x['type'] ?? '') === 'gamme' ? 'gamme' : 'campagne', 'titre' => agpTexte($x['titre'] ?? null) ?? '',
+            'du' => agpJour($x['du'] ?? null) ?: null, 'au' => agpJour($x['au'] ?? null) ?: null, 'detail' => agpTexte($x['detail'] ?? null), 'produits' => $ps];
+    }
+    $fonds = array_values(array_filter(array_map(static fn ($f) => is_array($f) && in_array($f['id'] ?? null, AGP_FONDS, true)
+        ? ['id' => $f['id'], 'nom' => agpTexte($f['nom'] ?? null, 30) ?? $f['id'], 'couleur' => preg_match('/^#[0-9A-Fa-f]{6}$/', (string) ($f['couleur'] ?? '')) ? (string) $f['couleur'] : null] : null,
+        (array) ($j['fonds'] ?? []))));
+    $lus = array_values(array_filter(array_map(static fn ($l) => is_array($l) ? ['nom' => agpTexte($l['nom'] ?? null, 60) ?? '', 'lu' => !empty($l['lu']), 'detail' => agpTexte($l['detail'] ?? null)] : null,
+        (array) ($j['lus'] ?? []))));
+    return [200, ['sources' => $sources, 'lus' => $lus, 'fonds' => $fonds, 'variationsMax' => max(1, min(3, (int) ($j['variationsMax'] ?? 3))),
+        'pretsMax' => max(1, min(AGP_PRETS_MAX, (int) ($j['pretsMax'] ?? AGP_PRETS_MAX)))]];
+}
+
+/** Des posts prêts pour les produits cochés : [statut, corps]. `exclure` : les clés déjà montrées (« Plus de variations »). */
+function agpPrets(int $sid, array $b, ?callable $http = null): array
+{
+    $ids = array_values(array_unique(array_filter(array_map(static fn ($v) => is_string($v) && preg_match('/^[\w-]{1,40}$/', $v) ? $v : null, is_array($b['produits'] ?? null) ? $b['produits'] : []))));
+    if ($ids === []) { return [422, ['error' => 'Cochez au moins un produit.']]; }
+    if (count($ids) > AGP_PRETS_MAX) { return [422, ['error' => AGP_PRETS_MAX . ' produits au plus.']]; }
+    $exclure = array_values(array_filter(array_map(static fn ($v) => is_string($v) && preg_match('/^[\w-]{1,40}\|[\w-]{0,40}\|[a-z]{1,12}$/', $v) ? $v : null,
+        array_slice(is_array($b['exclure'] ?? null) ? $b['exclure'] : [], 0, 200))));
+    $corps = ['shop' => (string) $sid, 'produits' => $ids, 'variations' => max(1, min(3, (int) ($b['variations'] ?? 2))), 'exclure' => $exclure];
+    [$code, $j, $parti] = agpAppel('POST', '/integration/franchise/prets', $corps, 120, $http);
+    if ($code !== 200 || !is_array($j['prets'] ?? null)) { return agpRefus($code === 200 ? 500 : $code, $j, $parti, false); }
+    return [200, ['prets' => array_map('agpVue', array_values(array_filter($j['prets'], 'is_array'))), 'reste' => max(0, (int) ($j['reste'] ?? 0))]];
+}
+
+/** Un post relu et redessiné : [statut, corps]. */
+function agpApercu(int $sid, array $b, ?callable $http = null): array
+{
+    $p = agpProposition($b['proposition'] ?? null, false, true);
+    if ($p === null || ($p['modele'] ?? '') === '') { return [422, ['error' => 'Aucun post à redessiner.']]; }
+    [$code, $j, $parti] = agpAppel('POST', '/integration/franchise/apercus', ['shop' => (string) $sid, 'proposition' => $p], 60, $http);
+    if ($code !== 200 || !is_array($j['proposition'] ?? null)) { return agpRefus($code === 200 ? 500 : $code, $j, $parti, false); }
+    return [200, ['proposition' => agpVue($j['proposition'])]];
+}
+
+/** Les budgets d'un dark post, lus au Marketing (ceux de Troop) : jamais le réel. */
+function agpPub(int $sid, ?callable $http = null): array
+{
+    [$code, $j, $parti] = agpAppel('GET', '/integration/franchise/pub-options?shop=' . $sid, null, 25, $http);
+    if ($code !== 200 || !is_array($j)) { return agpRefus($code === 200 ? 500 : $code, $j, $parti, false); }
+    $opts = [];
+    foreach ((array) ($j['options'] ?? []) as $o) {
+        if (!is_array($o) || (int) ($o['n'] ?? 0) < 2) { continue; }
+        $opts[] = ['n' => (int) $o['n'], 'nom' => agpTexte($o['nom'] ?? null, 60) ?? '', 'montant' => round((float) ($o['montant'] ?? 0), 2), 'jours' => (int) ($o['jours'] ?? 0),
+            'rayon' => (int) ($o['rayon'] ?? 0), 'portee' => is_int($o['portee'] ?? null) ? $o['portee'] : null];
+    }
+    $bu = is_array($j['budget'] ?? null) ? $j['budget'] : [];
+    return [200, ['ouvert' => !empty($j['ouvert']) && $opts !== [], 'raison' => agpTexte($j['raison'] ?? null, 300), 'options' => $opts, 'conseil' => (int) ($j['conseil'] ?? 2),
+        'budget' => ['montant' => round((float) ($bu['montant'] ?? 0), 2), 'depense' => round((float) ($bu['depense'] ?? 0), 2), 'epuise' => !empty($bu['epuise'])]]];
+}
+
+/** GET /assistant/magasin/posts/produits?shop= → {sources, lus, fonds, variationsMax, pretsMax}. */
+function ep_assistant_posts_produits(): array
+{
+    $sid = agpMagasin($_GET['shop'] ?? null);
+    if ($sid <= 0) { http_response_code(422); return ['error' => 'magasin manquant']; }
+    [$code, $corps] = agpProduits($sid);
+    http_response_code($code);
+    return $corps;
+}
+
+/** GET /assistant/magasin/posts/pub?shop= → {ouvert, raison, options, budget}. */
+function ep_assistant_posts_pub(): array
+{
+    $sid = agpMagasin($_GET['shop'] ?? null);
+    if ($sid <= 0) { http_response_code(422); return ['error' => 'magasin manquant']; }
+    [$code, $corps] = agpPub($sid);
+    http_response_code($code);
+    return $corps;
+}
+
+/** POST /assistant/magasin/posts/prets {shop, produits, variations, exclure} → {prets, reste}. */
+function wr_assistant_posts_prets(): array
+{
+    $b = body();
+    $sid = agpMagasin($b['shop'] ?? null);
+    if ($sid <= 0) { http_response_code(422); return ['error' => 'magasin manquant']; }
+    [$code, $corps] = agpPrets($sid, $b);
+    http_response_code($code);
+    return $corps;
+}
+
+/** POST /assistant/magasin/posts/apercu {shop, proposition} → {proposition}. */
+function wr_assistant_posts_apercu(): array
+{
+    $b = body();
+    $sid = agpMagasin($b['shop'] ?? null);
+    if ($sid <= 0) { http_response_code(422); return ['error' => 'magasin manquant']; }
+    [$code, $corps] = agpApercu($sid, $b);
+    http_response_code($code);
+    return $corps;
 }
 
 /** GET /assistant/magasin/posts?shop= → {lu, calendrier, postsMax, semaine, regles, modeles} ; {lu: false, erreur} si le Marketing est muet. */

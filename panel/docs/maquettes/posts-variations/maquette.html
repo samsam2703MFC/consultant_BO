@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Posts du community manager : variations et modifier</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<style>
+  /* Maquette seulement : la colonne « Sa réponse » de l'Assistant IA, à la taille de l'écran de Sam. */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif}
+  .scene{width:1180px;margin:24px auto;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:24px 28px;position:relative}
+  .onglets{display:flex;gap:4px;background:var(--color-background-secondary,#F7F4EF);padding:4px;border-radius:8px;width:max-content;margin-bottom:18px}
+  .onglets span{padding:8px 18px;border-radius:6px;font-size:14px;color:var(--muted,#7A7068)}
+  .onglets span.on{background:#fff;color:var(--ink,#232220)}
+  h2{font-weight:400;font-size:22px;margin:0 0 6px}
+  .lede{margin:0;font-size:14px}
+  .ia-posts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* Après : les fonds d'un post, quatre vignettes (rectangles aux coins arrondis), le choisi en liseré bordeaux. */
+  .fonds{display:flex;align-items:center;gap:6px;padding:8px 12px 0}
+  .fonds small{font-size:11.5px;color:var(--muted,#7A7068);margin-right:4px}
+  .fonds button{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:2px;background:#fff;cursor:pointer;line-height:0}
+  .fonds button img{width:34px;height:42px;border-radius:4px;display:block;object-fit:cover;border:0;aspect-ratio:auto}
+  .fonds button.on{border:2px solid var(--accent,#8D1D2C);padding:1px}
+  .ia-post .fonds img{border-bottom:0}
+  .ia-pied-posts .b .db-btn.var{white-space:nowrap}
+  /* Après 2 : le tiroir « Modifier ce post », à droite, comme les assistants du dashboard. */
+  .voile{position:absolute;inset:0;background:rgba(35,34,32,.28);border-radius:12px}
+  .tiroir{position:absolute;top:0;right:0;bottom:0;width:640px;background:#fff;border-left:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:0 12px 12px 0;display:flex;flex-direction:column}
+  .tiroir header{display:flex;justify-content:space-between;align-items:baseline;padding:20px 24px 12px;border-bottom:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .tiroir header b{font-weight:400;font-size:18px}.tiroir header span{font-size:12px;color:var(--muted,#7A7068)}
+  .tiroir .corps{display:grid;grid-template-columns:220px 1fr;gap:20px;padding:16px 24px;overflow:auto;flex:1}
+  .tiroir .apercu img{width:220px;border-radius:6px;border:1px solid var(--color-border-tertiary,#E6E0D8);display:block}
+  .tiroir .apercu p{font-size:11.5px;color:var(--muted,#7A7068);margin:8px 0 0;line-height:1.4}
+  .sec{margin-bottom:14px}.sec h4{margin:0 0 6px;font-weight:400;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted,#7A7068)}
+  .seg2{display:flex;flex-wrap:wrap;gap:6px}
+  .seg2 span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:6px 10px;font-size:12.5px;background:#fff}
+  .seg2 span.on{border-color:var(--accent,#8D1D2C);color:var(--accent,#8D1D2C);background:rgba(141,29,44,.05)}
+  .champ{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:7px 10px;font-size:13px;display:flex;justify-content:space-between}
+  .champ a{color:var(--accent,#8D1D2C);font-size:12px}
+  .textes label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:8px 10px;font-size:12.5px;line-height:1.4;margin-bottom:6px}
+  .textes label.on{border-color:var(--accent,#8D1D2C)}
+  .textes input{margin-top:2px;accent-color:#8D1D2C}
+  .ligne{display:flex;gap:8px;align-items:center;font-size:12.5px;flex-wrap:wrap}
+  .ligne .champ{min-width:120px}
+  .ligne label{display:flex;gap:5px;align-items:center}.ligne input{accent-color:#8D1D2C}
+  .regle{font-size:11.5px;color:var(--muted,#7A7068);margin:4px 0 0}
+  .tiroir footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 24px;border-top:1px solid var(--color-border-tertiary,#E6E0D8);font-size:12px;color:var(--muted,#7A7068)}
+  .tiroir footer .b{display:flex;gap:8px}
+  .tiroir .fonds{padding:0}
+  /* Après 2 : le calendrier des trois semaines, les posts posés d'un clic, puis Post ou Dark post. */
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px}
+  .cal .jt{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#7A7068);padding:0 2px}
+  .cal .j{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;min-height:118px;padding:6px;font-size:11.5px;position:relative;background:#fff}
+  .cal .j .n{color:var(--muted,#7A7068)}
+  .cal .j.ferme{background:var(--color-background-secondary,#F7F4EF);color:var(--muted,#7A7068)}
+  .cal .j.cible{border:2px dashed var(--accent,#8D1D2C);padding:5px}
+  .cal .j img{width:62px;height:78px;object-fit:cover;border-radius:4px;display:block;margin-top:4px;border:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .cal .j.sel img{outline:2px solid var(--accent,#8D1D2C);outline-offset:1px}
+  .cal .j .h{display:block;margin-top:3px}.cal .j .deja{color:var(--muted,#7A7068)}
+  .cal .j .k{color:var(--accent,#8D1D2C)}
+  .bulle{position:absolute;z-index:2;width:330px;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:12px 14px;font-size:12.5px;line-height:1.45}
+  .bulle b{font-weight:400;font-size:14px;display:block;margin-bottom:8px}
+  .bulle .choix{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+  .bulle .choix span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:7px 9px}
+  .bulle .choix span.on{border-color:var(--accent,#8D1D2C);color:var(--accent,#8D1D2C);background:rgba(141,29,44,.05)}
+  .bulle .choix small{display:block;color:var(--muted,#7A7068);font-size:11px}
+  .bulle .ligne{margin-bottom:6px}.bulle .regle{margin-top:6px}
+  .aide{font-size:12.5px;color:var(--muted,#7A7068);margin:14px 0 0}
+.tiroir .pub .choix{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+  .tiroir .pub .choix span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:7px 9px;font-size:12.5px}
+  .tiroir .pub .choix span.on{border-color:var(--accent,#8D1D2C);color:var(--accent,#8D1D2C);background:rgba(141,29,44,.05)}
+  .tiroir .pub .choix small{display:block;color:var(--muted,#7A7068);font-size:11px}
+  /* Après 1 : les produits à mettre en avant. */
+  .src{margin-top:16px}.src h4{margin:0 0 8px;font-weight:400;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#7A7068)}
+  .src h4 small{letter-spacing:0;text-transform:none;font-size:12.5px;margin-left:8px}
+  .prs{display:flex;flex-wrap:wrap;gap:10px}
+  .pr{display:flex;align-items:center;gap:10px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:8px 12px 8px 10px;font-size:13px;min-width:200px;background:#fff}
+  .pr.on{border-color:var(--accent,#8D1D2C);background:rgba(141,29,44,.04)}
+  .pr input{accent-color:#8D1D2C}.pr img{width:54px;height:54px;object-fit:contain}
+  .pr span{display:flex;flex-direction:column}.pr small{color:var(--muted,#7A7068);font-size:12px}
+  .pr.ev{min-height:54px}
+  .var2{margin-top:18px}.var2 .m{color:var(--muted,#7A7068)}
+  /* Après 3 : les posts prêts, à choisir pour le jour cliqué. */
+  .choisir{width:520px}.choisir .vig{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .choisir .vig span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:4px;font-size:11px;line-height:1.3}
+  .choisir .vig span.on{border:2px solid var(--accent,#8D1D2C);padding:3px}
+  .choisir .vig img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:4px;display:block;margin-bottom:4px}
+  .choisir .vig small{color:var(--ink,#232220)}
+</style>
+</head>
+<body>
+<div class="scene" id="scene"></div>
+<script>
+const V = new URLSearchParams(location.search).get('v') || 'avant';
+const POSTS = [
+  { id: 'evenement', quand: 'zat. 19/12 · 11:00', modele: 'Événement en boutique', fond: 'ruby',
+    texte: 'Proeverij bij L’Atelier By Halle: bûches en galettes, zaterdag en zondag vanaf 11 u.', idee: 'Twee proefdagen: de ochtend zelf aankondigen.' },
+  { id: 'produit', quand: 'di. 15/12 · 17:30', modele: 'Produit du jour', fond: 'creme',
+    texte: 'Pralinéstronk: 19,90 € bij L’Atelier By Halle. Open van 7 u tot 18 u.', idee: 'Gamme Fêtes · la photo du webshop.' },
+  { id: 'remise', quand: 'vr. 18/12 · 19:00', modele: 'Promotion en %', fond: 'noir',
+    texte: 'Deze week −20 % op onze pralinéstronk: 15,92 € i.p.v. 19,90 €.', idee: 'Campagne du réseau « Les bûches de Noël ».' },
+];
+const FONDS = [['creme', 'Crème'], ['ruby', 'Ruby'], ['abricot', 'Abricot'], ['noir', 'Noir']];
+const avant = V === 'avant', prets = V === 'apres2';
+const fondDe = p => avant ? 'creme' : p.fond;
+const ONG = `<div class="onglets"><span class="on">Sa réponse</span><span>À faire · 3</span><span>Réseaux sociaux</span></div>`;
+const bandeFonds = (p, cle) => `<div class="fonds"><small>Fond</small>${FONDS.map(([f, n]) =>
+  `<button type="button" title="${n}" class="${f === (cle || fondDe(p)) ? 'on' : ''}"><img alt="${n}" src="img/${p.id}-${f}.jpg"></button>`).join('')}</div>`;
+const carte = p => `<article class="ia-post"><img alt="" src="img/${p.id}-${fondDe(p)}.jpg">${avant ? '' : bandeFonds(p)}<div><b>${prets ? '<span class="m">pas encore au calendrier</span>' : p.quand}</b>
+  <span class="m">Modèle « ${p.modele} » · Facebook et Instagram</span><p class="t">${p.texte}</p><p class="m i">${p.idee}</p>
+  <span class="l">${avant ? '' : '<button type="button">Modifier</button>'}<button type="button">Une autre idée</button><button type="button">Retirer</button></span></div></article>`;
+let h = `${ONG}
+  <h2>Trois posts pour Halle</h2><p class="lede">Relisez les trois propositions : dites-moi ce que vous changez, ou programmez-les.</p>
+  <div class="ia-posts">${POSTS.map(carte).join('')}</div>
+  <div class="ia-pied-posts"><span>Textes et visuels : les modèles de la marque. Après programmation : 3 posts sur 3 cette semaine.</span>
+  <span class="b"><button type="button" class="db-btn">Changer les jours</button><button type="button" class="db-btn prim">Programmer les 3 posts</button></span></div>`;
+
+/* Après 1 : ce que les posts mettent en avant — les produits de la gamme en cours et des campagnes du réseau, rien d'autre. */
+if (V === 'apres1') {
+  const tuile = (img, nom, prix, on) => `<label class="pr${on ? ' on' : ''}"><input type="checkbox"${on ? ' checked' : ''}><img alt="" src="img/p-${img}"><span>${nom}<small>${prix}</small></span></label>`;
+  h = `${ONG}<h2>Que mettent vos posts en avant ?</h2>
+  <p class="lede">Les produits de la gamme en cours et des campagnes du réseau. Cochez ceux que vous voulez montrer.</p>
+  <div class="src"><h4>Gamme en cours · Fêtes 2026 <small>jusqu’au dimanche 3 janvier</small></h4><div class="prs">
+    ${tuile('buche.jpg', 'Pralinéstronk', '19,90 €', true)}${tuile('framboise.png', 'Frambozenstronk', '21,50 €', true)}${tuile('galette.png', 'Driekoningentaart', '18,00 €', false)}${tuile('cougnou.png', 'Cougnou', '6,50 €', true)}${tuile('speculoos.png', 'Speculaas', '3,20 €', false)}</div></div>
+  <div class="src"><h4>Campagne du réseau · Les bûches de Noël <small>du lundi 14 au jeudi 24 décembre · −20 % sur les bûches</small></h4><div class="prs">
+    ${tuile('buche.jpg', 'Pralinéstronk', '19,90 € · −20 %', true)}${tuile('framboise.png', 'Frambozenstronk', '21,50 € · −20 %', false)}</div></div>
+  <div class="src"><h4>Sans produit</h4><div class="prs"><label class="pr on ev"><input type="checkbox" checked><span>Événement en boutique<small>dégustation samedi et dimanche</small></span></label></div></div>
+  <div class="ligne var2"><span>Variations par produit</span><div class="seg2"><span>1</span><span class="on">2</span><span>3</span></div><span class="m">· 4 produits et 1 événement : 9 posts prêts</span></div>
+  <div class="ia-pied-posts"><span>Un autre produit n’a pas de post : il n’est ni dans la gamme en cours, ni dans une campagne du réseau.</span>
+  <span class="b"><button type="button" class="db-btn prim">Créer les posts</button></span></div>`;
+}
+/* Après 2 : les posts sont prêts, pas encore au calendrier ; un clic change le fond. */
+if (V === 'apres2') {
+  h = h.replace('Trois posts pour Halle</h2><p class="lede">Relisez les trois propositions : dites-moi ce que vous changez, ou programmez-les.',
+      'Vos posts sont prêts</h2><p class="lede">Choisissez un fond d’un clic, puis placez-les au calendrier. (3 des 9 posts.)')
+    .replace(/<span class="b">.*<\/span><\/div>$/s, '<span class="b"><button type="button" class="db-btn var">Plus de variations</button><button type="button" class="db-btn prim">Au calendrier ›</button></span></div>')
+    .replace('Textes et visuels : les modèles de la marque. Après programmation : 3 posts sur 3 cette semaine.', 'Textes et visuels : les modèles de la marque. Rien ne part avant « Programmer ».');
+}
+/* Après 3 : le calendrier ; un clic sur un jour, on choisit le post parmi ceux qui sont prêts. */
+if (V === 'apres3' || V === 'apres4') {
+  const J = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+  const jours = Array.from({ length: 21 }, (_, i) => new Date(Date.UTC(2026, 11, 14 + i)));
+  const pose = { '2026-12-15': ['produit', '17:30 · post', 'ruby'], '2026-12-19': ['evenement', '11:00 · post', 'ruby'] };
+  const ferme = { '2026-12-25': 'fermé (réseau)', '2027-01-01': 'fermé (réseau)' };
+  const deja = { '2026-12-22': 'déjà prévu · 11:00' };
+  const cases = jours.map(d => { const k = d.toISOString().slice(0, 10), n = d.getUTCDate() + '/' + (d.getUTCMonth() + 1), P = pose[k];
+    if (ferme[k]) return `<div class="j ferme"><span class="n">${n}</span><span class="h">${ferme[k]}</span></div>`;
+    if (P) return `<div class="j"><span class="n">${n}</span><img alt="" src="img/${P[0]}-${P[2]}.jpg"><span class="h">${P[1]}</span></div>`;
+    if (deja[k]) return `<div class="j"><span class="n">${n}</span><span class="h deja">${deja[k]}</span></div>`;
+    return `<div class="j${k === '2026-12-17' ? ' cible' : ''}"><span class="n">${n}</span></div>`; }).join('');
+  const choix = [['remise', 'noir', 'Promotion −20 % · Pralinéstronk', true], ['framboise', 'abricot', 'Frambozenstronk'], ['cougnou', 'creme', 'Cougnou'], ['evenement', 'abricot', 'Dégustation (2ᵉ version)']];
+  h = `${ONG}<h2>Au calendrier</h2><p class="lede">Cliquez un jour, puis choisissez le post : ses réglages s’ouvrent.</p>
+  <div class="cal">${J.map(j => `<span class="jt">${j}</span>`).join('')}${cases}</div>
+  ${V === 'apres4' ? '' : `<div class="bulle choisir" style="left:600px;top:250px"><b>Jeudi 17 décembre : quel post ?</b>
+    <div class="vig">${choix.map(c => `<span class="${c[3] ? 'on' : ''}"><img alt="" src="img/${c[0]}-${c[1]}.jpg"><small>${c[2]}</small></span>`).join('')}</div>
+    <p class="regle">Les posts prêts, pas encore au calendrier · 7 sur 9.</p></div>`}
+  <div class="ia-pied-posts"><span>2 posts au calendrier · 7 prêts. Cette semaine : 2 sur 3.</span>
+  <span class="b"><button type="button" class="db-btn">‹ Les posts prêts</button><button type="button" class="db-btn prim">Programmer les 2 posts</button></span></div>`;
+}
+/* Après 4 : le tiroir du post choisi — tout « Créer un post », puis post ou dark post juste avant la validation. */
+if (V === 'apres4') {
+  const p = POSTS[2];
+  h += `<div class="voile"></div><aside class="tiroir"><header><b>Le post du jeudi 17 décembre</b><span>les règles du réseau s’appliquent</span></header>
+  <div class="corps"><div class="apercu"><img alt="" src="img/remise-noir.jpg"><p>L’aperçu suit chaque changement. Le prix, la remise et les dates viennent du serveur, jamais du texte tapé.</p></div>
+  <div>
+    <div class="sec"><h4>Modèle du réseau</h4><div class="seg2"><span>Produit du jour</span><span class="on">Promotion en %</span><span>Offre spéciale</span><span>Événement en boutique</span><span>Nouveau en vitrine</span></div></div>
+    <div class="sec"><h4>Produit · gamme en cours et campagnes du réseau</h4><div class="champ"><span>Pralinéstronk · 19,90 € · campagne « Les bûches de Noël »</span><a>Changer</a></div></div>
+    <div class="sec"><h4>Votre promotion</h4><div class="ligne"><span class="champ">−20 %</span><span class="champ">du 14/12</span><span class="champ">au 20/12</span></div>
+      <p class="regle">30 % au plus, 14 jours au plus · 15,92 € au lieu de 19,90 €, calculé par le serveur.</p></div>
+    <div class="sec"><h4>Texte</h4><div class="textes">
+      <label class="on"><input type="radio" checked> Deze week −20 % op onze pralinéstronk: 15,92 € i.p.v. 19,90 €.</label>
+      <label><input type="radio"> Kerstbûches in promo: onze pralinéstronk aan 15,92 € tot zondag.</label>
+      <label><input type="radio"> Nog geen dessert voor de feesten? −20 % op de pralinéstronk, deze week in Halle.</label></div>
+      <p class="regle">Trois textes du community manager, à choisir ; « Une autre idée » en écrit trois autres. Le lien du webshop est ajouté.</p></div>
+    <div class="sec"><h4>Visuel</h4><div class="ligne" style="margin-bottom:8px"><div class="seg2"><span class="on">Photo du webshop, détourée</span><span>Ma photo</span></div></div>${bandeFonds(p, 'noir')}</div>
+    <div class="sec"><h4>Quand et où</h4><div class="ligne"><span class="champ">jeu. 17/12/2026</span><span class="champ">19:00</span>
+      <label><input type="checkbox" checked> Facebook</label><label><input type="checkbox" checked> Instagram</label></div>
+      <p class="regle">Entre 7 h et 20 h · 3 posts par semaine · 24 h d’avance au moins.</p></div>
+    <div class="sec pub"><h4>Post ou dark post</h4><div class="choix"><span>Post<small>sur votre Page et Instagram · post, story ou les deux</small></span><span class="on">Dark post<small>une publicité seule, pas sur le mur</small></span></div>
+      <div class="ligne"><span class="champ">30 €</span><span class="champ">3 jours</span><span class="champ">10 km autour du magasin</span></div>
+      <p class="regle">Pris au budget pub du mois de la boutique : il reste 412 €. Diffusé sur le compte publicitaire du réseau ; s’il ne part pas, le montant revient.</p></div>
+  </div></div>
+  <footer><span>Rien ne part ici : le post va au calendrier ; il est programmé avec les autres.</span><span class="b"><button type="button" class="db-btn">Annuler</button><button type="button" class="db-btn prim">Mettre au 17 décembre</button></span></footer></aside>`;
+}
+document.getElementById('scene').innerHTML = h;
+if (V === 'apres4') { document.getElementById('scene').style.minHeight = '1330px'; }
+</script>
+</body>
+</html>

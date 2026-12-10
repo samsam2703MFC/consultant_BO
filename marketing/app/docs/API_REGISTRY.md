@@ -1483,6 +1483,10 @@ routes, de serveur à serveur, avec le jeton de service (`X-Service-Token` = `er
 | `POST /integration/franchise/propositions` | `{shop, genre: proposer, jours, idee?}` ou `{shop, genre: autre, propositions, jour}` → `{propositions, phrase, semaines}` : celles du community manager de Troop (`sfCmProposer`), relues (`sfCmNormaliser`), chacune avec `canaux` `{fb, ig}`, le `texte` du modèle rempli et `image`, l'aperçu dessiné par le serveur (4:5 au dessin de Trooper depuis le 10/12/2026, JPEG `data:` de 540 × 675 px ; `null` si elle porte une erreur). Rien n'est créé. Budget IA de la boutique épuisé chez Troop : 402 |
 | `POST /integration/franchise/posts` | `{shop, propositions}` (1 à 9, un jour chacune) → `{resultats: [{jour, ok, deja, id, statut, heure, titre, erreur}], programmes, semaines}`. Chaque proposition est relue, le texte est celui du modèle, le visuel est dessiné par le serveur (1080 × 1350, `src/visuel_affiche.php`), et le post part par `sfPostCreer` : toutes les règles de l'espace (délai, heures, jours, quota de la semaine, validation). Auteur au journal : « Franchisé (Assistant IA) · {boutique} » |
 | `POST /integration/franchise/affiches` | (10/12/2026, « En faire un post ») `{shop, cle: affiche:<n°>, jour, visuel, texte {fr, nl}, titre}` → `{ok, deja, id, statut, jour, heure, titre, canaux, semaine}`. Le post d'une affiche de Troop, déclinée en 1080 × 1350 chez Troop (le visuel est contrôlé ici : PNG ou JPEG, 1080 × 1350) ; le texte est celui que le franchisé a choisi parmi ceux de Troop. Il part par « Avec Trooper » (`fp-trooper`) et `sfPostCreer` : toutes les règles de l'espace, le lien du webshop. « Avec Trooper » fermé : 403 ; le calendrier le dit (`affiches` `{ouvert, langues, canaux, heure}`). Rejouée, même clé : `deja: true` |
+| `GET /integration/franchise/produits?shop=` | (10/12/2026, « Code A as drawn », les posts prêts) les produits que les posts prêts peuvent mettre en avant : la gamme en cours (`socTrGammes`) et les campagnes du réseau (`socTrOperations`), six par source, `lus` (chaque source lue ou pas), les quatre `fonds`, `variationsMax` (3), `pretsMax` (12). Rien n'est écrit |
+| `POST /integration/franchise/prets` | `{shop, produits, variations 1..3, exclure}` → `{prets, reste, jourApercu}` : sans IA, les modèles à produit du réseau × les fonds, en diagonale, sans les clés exclues (`modele|produit|fond`), 12 au plus ; sans jour (relus au jour posé). Un produit hors de la gamme en cours et des campagnes : 422 |
+| `POST /integration/franchise/apercus` | `{shop, proposition}` → `{proposition}` : relue et redessinée (un fond, un jour, un réglage du tiroir) ; même contrôle du produit (422) |
+| `GET /integration/franchise/pub-options?shop=` | les options d'un dark post (`socPpOptions` de « Avec Trooper », sans « sans pub ») et le budget du mois de la boutique ; fermé : `ouvert: false` et la raison |
 
 Ce que ces routes tiennent, et que la recette vérifie :
 
@@ -1495,8 +1499,12 @@ Ce que ces routes tiennent, et que la recette vérifie :
 - **Un refus par post.** Le lot n'est refusé en entier (422) que s'il est mal fait (vide, plus de 9, jour illisible,
   deux posts le même jour). Sinon un post refusé par une règle (quota atteint, jour trop proche, produit hors
   catalogue) est dit pour lui seul, les autres partent.
-- **Idempotence par clé naturelle.** Un post de franchisé de la boutique, au même jour, du même modèle et du même
-  produit n'est pas créé deux fois (l'heure n'entre pas dans la clé : la relecture peut la décaler entre deux envois) : rejoué (double clic, relance du cockpit après un silence), l'appel rend
+- **Post ou dark post** (10/12/2026). Une proposition porte aussi `fond`, `fb`, `ig`, `type` (`post` | `dark`) et, pour un
+  dark post, `pub {n, montant}` (une option de `pub-options`). Un dark post est un post `darkBoutique` : il compte dans
+  le quota et suit la validation, ne va jamais sur le mur, part sur Facebook seul, et le cron le lance à son heure
+  comme une publicité du compte du réseau (`socPpLancer`, créa `new`, statut « Dark post ») ; sans budget : refusé.
+- **Idempotence par clé naturelle.** Un post de franchisé de la boutique, au même jour, du même modèle, du même
+  produit et du même type (post ou dark post) n'est pas créé deux fois (l'heure n'entre pas dans la clé : la relecture peut la décaler entre deux envois) : rejoué (double clic, relance du cockpit après un silence), l'appel rend
   `deja: true` et le même `id`, `programmes: 0`.
 
 Écarts au standard : chemin sans segment `{app}` devant le domaine (routes du module Social), pas d'enveloppe

@@ -664,3 +664,4 @@
 2026-12-10T19:27:31Z Visites › lot 2 : chaque tâche de visite part dans TF Buddy avec une description (l'aide du point, sinon son nom) ; le passage dit la raison d'un refus
 2026-12-10T19:36:22Z Marketing › Cartes de visite, maquette 2 : couleur, police du nom, illustration de la médiathèque (recto ou verso), interrupteurs des lignes, gardés pour le magasin (Marketing v1.34) (Sam, 10/12/2026)
 2026-12-10T19:58:21Z Fiches produits du webshop : textes FR / NL de 10 quiches, ingrédients tirés de leurs recettes dans l'ERP de la cuisine centrale ; plan fiches-quiches dans le workflow d'envoi (Sam, 10/12/2026)
+2026-12-10T20:01:21Z Assistant IA : les posts prêts du community manager — produits de la gamme en cours et des campagnes, variations et fonds, calendrier, tiroir post ou dark post (Sam, « Code A as drawn », 10/12/2026)

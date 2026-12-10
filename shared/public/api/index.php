@@ -1025,6 +1025,9 @@ function route(string $method, string $path): mixed
             // Le rapport d'un agent pour le magasin, lu au clic (05/12/2026) : offres, promotions et fidélité, notes des contrôles, formations de produit.
             $path === '/assistant/magasin/rapport'      => ep_assistant_rapport(),
             $path === '/assistant/magasin/posts'        => ep_assistant_posts(),   // le community manager prépare des posts (09/12/2026, src/assistant_posts.php)
+            // Les posts prêts (10/12/2026) : la gamme en cours et les campagnes du réseau, les budgets d'un dark post.
+            $path === '/assistant/magasin/posts/produits' => ep_assistant_posts_produits(),
+            $path === '/assistant/magasin/posts/pub'      => ep_assistant_posts_pub(),
             $path === '/assistant/coachs'               => ep_assistant_coachs(),
             $path === '/assistant/questions-posees'     => ep_assistant_questions_posees(),
             $path === '/marketing/newsletter/cron'               => ep_newsletter_cron(),
@@ -1363,6 +1366,8 @@ function route(string $method, string $path): mixed
     // Le community manager prépare et programme des posts, sur place (09/12/2026, src/assistant_posts.php) : relais vers le Marketing.
     if ($method === 'POST' && $path === '/assistant/magasin/posts/propositions') { return wr_assistant_posts_propositions(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/programmer') { return wr_assistant_posts_programmer(); }
+    if ($method === 'POST' && $path === '/assistant/magasin/posts/prets') { return wr_assistant_posts_prets(); }
+    if ($method === 'POST' && $path === '/assistant/magasin/posts/apercu') { return wr_assistant_posts_apercu(); }
     if ($method === 'POST' && $path === '/assistant/magasin/voix') { return wr_assistant_voix(); }
     if ($method === 'POST' && $path === '/assistant/magasin/affiche') { return wr_assistant_affiche(); }   // le community manager compose une affiche, par Troop (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/affiche/post') { return wr_assistant_affiche_post(); }   // « En faire un post » : Troop décline l'affiche en 4:5 et écrit trois textes (10/12/2026)

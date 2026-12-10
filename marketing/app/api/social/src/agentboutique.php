@@ -14,6 +14,16 @@ declare(strict_types=1);
  *   POST /integration/franchise/propositions       un post par jour, proposé par Troop, relu, et dessiné ICI
  *   POST /integration/franchise/posts              le lot programmé, post par post, par la route des franchisés
  *   POST /integration/franchise/affiches           une affiche de Troop déclinée en post 4:5, programmée par « Avec Trooper »
+ *   GET  /integration/franchise/produits?shop=     les produits de la gamme en cours et des campagnes du réseau (10/12/2026)
+ *   POST /integration/franchise/prets              des posts prêts, sans jour, pour les produits cochés : par règles, sans IA
+ *   POST /integration/franchise/apercus            un post relu et redessiné (un autre fond, un autre jour, le tiroir)
+ *   GET  /integration/franchise/pub-options?shop=  les budgets d'un dark post, ceux de Troop (« Avec Trooper »)
+ *
+ * Les posts prêts (maquette consultant_BO panel/docs/maquettes/posts-variations, option A : « Code A as drawn ») : le
+ * franchisé coche des produits de la gamme en cours ou d'une campagne du réseau (rien d'autre), le serveur prépare pour
+ * chacun une à trois variations (modèle du réseau × fond du visuel), puis le franchisé les pose au calendrier, règle
+ * chacun et les programme ensemble par `posts`, en post ou en dark post (une publicité seule, pas sur le mur :
+ * src/pubposts.php). Le texte reste celui du modèle.
  *
  * Plus strict que l'espace boutique :
  *  - le texte est celui du modèle (jamais « Avec Trooper », ni un modèle à photo déposée : `sfCmModeles`) ;
@@ -29,10 +39,10 @@ const SF_AB_APERCU = 540;   // la largeur de l'aperçu rendu au cockpit (le post
 
 function sfAbRoute(string $method, string $path): ?array
 {
-    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts|affiches)$#', $path, $m)) { return null; }
+    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts|affiches|produits|prets|apercus|pub-options)$#', $path, $m)) { return null; }
     socInstall();
     sfJetonServiceExige();
-    $lecture = $m[1] === 'calendrier';
+    $lecture = in_array($m[1], ['calendrier', 'produits', 'pub-options'], true);
     if ($method !== ($lecture ? 'GET' : 'POST')) { throw new HttpError(405, 'méthode : ' . ($lecture ? 'GET' : 'POST')); }
     $b = $lecture ? [] : body();
     $shop = sfAbBoutique($lecture ? ($_GET['shop'] ?? '') : ($b['shop'] ?? ''));
@@ -41,6 +51,10 @@ function sfAbRoute(string $method, string $path): ?array
         'propositions' => sfAbProposer($shop, $b),
         'posts' => sfAbProgrammer($shop, $b),
         'affiches' => sfAbAffiche($shop, $b),
+        'produits' => sfAbProduits($shop),
+        'prets' => sfAbPrets($shop, $b),
+        'apercus' => sfAbApercuPost($shop, $b),
+        'pub-options' => sfAbPub($shop),
     }];
 }
 
@@ -74,7 +88,10 @@ function sfAbCalendrier(string $shop): array
             'horizonJours' => (int) $r['horizonJours'], 'jours' => array_values(array_map('intval', (array) $r['jours'])), 'remiseMax' => (int) $r['remiseMax'],
             'promoDureeMax' => (int) $r['promoDureeMax'], 'validation' => (string) $r['validation']],
         'modeles' => array_map(static fn ($m) => ['id' => (string) $m['id'], 'nom' => (string) ($m['name'] ?? ''), 'type' => (string) ($m['type'] ?? ''),
-            'promo' => ['kind' => (string) ($m['promo']['kind'] ?? 'aucune'), 'min' => (int) ($m['promo']['min'] ?? 5), 'max' => min((int) ($m['promo']['max'] ?? 30), (int) $r['remiseMax'])]], sfCmModeles()),
+            'promo' => ['kind' => (string) ($m['promo']['kind'] ?? 'aucune'), 'min' => (int) ($m['promo']['min'] ?? 5), 'max' => min((int) ($m['promo']['max'] ?? 30), (int) $r['remiseMax']),
+                // Le tiroir des posts prêts (10/12/2026) : les offres du modèle et s'il porte une période.
+                'offres' => array_values(array_map('strval', (array) ($m['promo']['offres'] ?? [])))],
+            'periode' => !empty($m['period']), 'produit' => (string) ($m['product'] ?? 'aucun')], sfCmModeles()),
         // « En faire un post » sous une affiche de Troop (10/12/2026) : ouvert tant que le réseau ouvre « Avec Trooper ».
         'affiches' => sfAbAffichesEtat($shop),
     ];
@@ -121,7 +138,7 @@ function sfAbVisuel(string $shop, array $tpl, array $n): string
             catch (Throwable $e) { /* la photo ne se lit pas : la suivante, sinon le post sans image */ }
         }
     }
-    return socVaPost($s, $tpl, $prod, $n, $L, $photo);
+    return socVaPost($s, $tpl, $prod, $n, $L, $photo, socVaFond($n['fond'] ?? null));
 }
 
 /**
@@ -173,15 +190,15 @@ function sfAbProposer(string $shop, array $b): array
 /**
  * Un post de la boutique déjà programmé pour cette proposition (même jour, même modèle, même produit) : un lot rejoué.
  * L'heure n'entre pas dans la clé : la relecture peut la décaler entre deux envois (un post entré dans le délai
- * minimal), et le même post, le même jour, serait alors créé deux fois.
+ * minimal), et le même post, le même jour, serait alors créé deux fois. Post ou dark post, si : ce sont deux choses.
  */
-function sfAbDeja(string $shop, array $n): ?array
+function sfAbDeja(string $shop, array $n, bool $dark = false): ?array
 {
     foreach (socItems('posts') as $p) {
         if (($p['origin'] ?? '') !== 'franchise' || !empty($p['refus']) || ($p['status'] ?? '') === 'Brouillon') { continue; }
         if (!in_array($shop, array_map('strval', (array) ($p['shops'] ?? [])), true)) { continue; }
         if ((string) ($p['date'] ?? '') === $n['jour'] && (string) ($p['template'] ?? '') === $n['modele']
-            && (string) ($p['product'] ?? '') === (string) ($n['produit'] ?? '')) { return $p; }
+            && (string) ($p['product'] ?? '') === (string) ($n['produit'] ?? '') && !empty($p['darkBoutique']) === $dark) { return $p; }
     }
     return null;
 }
@@ -202,27 +219,41 @@ function sfAbProgrammer(string $shop, array $b): array
     $tpls = sfAbModeles();
     $relues = [];
     foreach (sfCmNormaliser($shop, array_map('sfCmVersTroop', $liste), $jours) as $n) { $relues[$n['jour']] = $n; }
+    $voulus = array_combine($jours, $liste);
     $res = [];
     $faits = 0;
     foreach ($jours as $j) {
         $n = $relues[$j] ?? null;
-        $ligne = ['jour' => $j, 'ok' => false, 'deja' => false, 'id' => null, 'statut' => null, 'heure' => $n['heure'] ?? null, 'titre' => $n['titre'] ?? null, 'erreur' => null];
+        $v = $voulus[$j];
+        // Post ou dark post (10/12/2026) : un dark post est une publicité seule, sur Facebook, avec le budget de Troop.
+        $dark = ($v['type'] ?? 'post') === 'dark';
+        $ligne = ['jour' => $j, 'ok' => false, 'deja' => false, 'id' => null, 'statut' => null, 'heure' => $n['heure'] ?? null, 'titre' => $n['titre'] ?? null, 'dark' => $dark, 'erreur' => null];
         if ($n === null) { $res[] = ['erreur' => 'Ce modèle n’est pas (ou plus) ouvert par le réseau.'] + $ligne; continue; }
         if ($n['erreurs'] !== []) { $res[] = ['erreur' => implode(' ', $n['erreurs'])] + $ligne; continue; }
-        if (($deja = sfAbDeja($shop, $n)) !== null) {
-            $res[] = ['ok' => true, 'deja' => true, 'id' => (string) $deja['id'], 'statut' => (string) ($deja['status'] ?? ''), 'titre' => (string) ($deja['title'] ?? $n['titre'])] + $ligne;
+        if (($deja = sfAbDeja($shop, $n, $dark)) !== null) {
+            $res[] = ['ok' => true, 'deja' => true, 'id' => (string) $deja['id'], 'statut' => (string) ($deja['status'] ?? ''), 'titre' => (string) ($deja['title'] ?? $n['titre']),
+                'dark' => !empty($deja['darkBoutique'])] + $ligne;
             continue;
         }
         try {
             $tpl = $tpls[$n['modele']];
             $c = sfAbCanaux($tpl);
+            // Les canaux : ceux du modèle et du réseau, moins ceux que le franchisé a décochés ; un dark post : Facebook.
+            $fb = $c['fb'] && ($dark || !array_key_exists('fb', $v) || !empty($v['fb']));
+            $ig = !$dark && $c['ig'] && (!array_key_exists('ig', $v) || !empty($v['ig']));
+            if (!$fb && !$ig) { throw new HttpError(422, $dark ? 'Un dark post est une publicité Facebook : le réseau ne l’ouvre pas pour ce modèle.' : 'Cochez Facebook ou Instagram.'); }
             $corps = array_filter(['template' => $n['modele'], 'product' => $n['produit'], 'discount' => $n['remise'], 'offer' => $n['offre'], 'promoPrice' => $n['prixPromo'],
-                'from' => $n['du'], 'to' => $n['au'], 'free' => $n['phrase']], static fn ($v) => $v !== null)
-                + ['fb' => $c['fb'], 'ig' => $c['ig'], 'date' => $n['jour'], 'time' => $n['heure']];
+                'from' => $n['du'], 'to' => $n['au'], 'free' => $n['phrase']], static fn ($x) => $x !== null)
+                + ['fb' => $fb, 'ig' => $ig, 'date' => $n['jour'], 'time' => $n['heure']];
+            if ($dark) {
+                $pub = is_array($v['pub'] ?? null) ? $v['pub'] : [];
+                $corps['pub'] = ['n' => (int) ($pub['n'] ?? 0)] + (is_numeric($pub['montant'] ?? null) ? ['montant' => (float) $pub['montant']] : []);
+            }
             if ((($tpl['visual']['style'] ?? '') !== 'fixe')) { $corps['visual'] = sfAbVisuel($shop, $tpl, $n); }
-            $p = sfPostCreer($shop, $corps, ['via' => 'assistant']);
+            $p = sfPostCreer($shop, $corps, ['via' => 'assistant'] + ($dark ? ['dark' => true] : []));
             $faits++;
-            $res[] = ['ok' => true, 'id' => (string) $p['id'], 'statut' => (string) $p['status'], 'heure' => (string) $p['time'], 'titre' => (string) $p['title']] + $ligne;
+            $res[] = ['ok' => true, 'id' => (string) $p['id'], 'statut' => (string) $p['status'], 'heure' => (string) $p['time'], 'titre' => (string) $p['title'],
+                'pub' => isset($p['pub']['montant']) ? (float) $p['pub']['montant'] : null] + $ligne;
         } catch (HttpError $e) {
             $res[] = ['erreur' => $e->getMessage()] + $ligne;
         } catch (Throwable $e) {
@@ -232,6 +263,158 @@ function sfAbProgrammer(string $shop, array $b): array
     }
     return ['resultats' => $res, 'programmes' => $faits,
         'semaines' => sfAbSemaines($shop, array_merge([sfLundi(date('Y-m-d'))], array_map('sfLundi', $jours)))];
+}
+
+
+/* --- Les posts prêts : la gamme en cours et les campagnes du réseau (10/12/2026) ---------------------------------------
+ *
+ * Sam : « créer des posts suivant les produits désignés et/ou (obligatoirement) les produits de la gamme actuelle (période)
+ * ou campagne commerciale ; ensuite prendre le calendrier, un clic sur le jour, choisir le post et paramétrer ». Pas d'IA :
+ * chaque variation est un modèle du réseau à produit, un fond (SOC_VA_FONDS) et le visuel dessiné ici. « Plus de
+ * variations » envoie les clés déjà montrées (`exclure`) et reçoit les suivantes.
+ */
+
+const SF_AB_PRETS_MAX = 12;       // posts prêts rendus d'un coup (un aperçu dessiné chacun)
+const SF_AB_VARIATIONS_MAX = 3;   // variations par produit
+const SF_AB_PRODUITS_MAX = 40;    // produits lus par gamme ou par campagne
+
+/**
+ * Les gammes en cours (périodes de TF Buddy) et les campagnes du réseau de la boutique, avec leurs produits du catalogue :
+ * [sources, ce qui a été lu]. Une source illisible est dite, les autres restent.
+ */
+function sfAbSources(string $shop): array
+{
+    $cat = sfCatalogue($shop);
+    $auj = date('Y-m-d');
+    $sources = []; $lus = [];
+    foreach (['socTrGammes' => 'Vos gammes en vente', 'socTrOperations' => 'Opérations du réseau'] as $f => $nom) {
+        try { [$l, $etat] = $f($shop, $cat, $auj, SF_AB_PRODUITS_MAX); }
+        catch (Throwable $e) { error_log('agentboutique : ' . $nom . ' — ' . $e->getMessage()); [$l, $etat] = [[], ['nom' => $nom, 'lu' => false, 'detail' => 'illisibles pour l’instant']]; }
+        $lus[] = $etat;
+        foreach ($l as $x) { if (!empty($x['produits'])) { $sources[] = $x; } }
+    }
+    return [$sources, $lus];
+}
+
+/** Les produits permis, par id : [nom de la source, la source]. */
+function sfAbPermis(array $sources): array
+{
+    $t = [];
+    foreach ($sources as $x) {
+        $src = ($x['type'] === 'gamme' ? 'gamme « ' : 'campagne « ') . $x['titre'] . ' »';
+        foreach ($x['produits'] as $p) { $t[(string) $p['id']] ??= $src; }
+    }
+    return $t;
+}
+
+/** GET produits : ce que les posts peuvent mettre en avant, et les fonds du visuel. */
+function sfAbProduits(string $shop): array
+{
+    [$sources, $lus] = sfAbSources($shop);
+    $https = static fn ($u) => is_string($u) && str_starts_with($u, 'https://') ? $u : null;
+    return [
+        'sources' => array_map(static fn ($x) => ['id' => (string) $x['id'], 'type' => $x['type'] === 'gamme' ? 'gamme' : 'campagne', 'titre' => (string) $x['titre'],
+            'du' => $x['du'] ?? null, 'au' => $x['au'] ?? null, 'detail' => mb_substr((string) ($x['description'] ?? ''), 0, 200),
+            'produits' => array_map(static fn ($p) => ['id' => (string) $p['id'], 'nom' => (string) $p['nom'], 'nomNl' => (string) $p['nomNl'], 'prix' => (string) $p['prix'],
+                'photo' => $https($p['photo'] ?? null)], $x['produits'])], $sources),
+        'lus' => $lus,
+        'fonds' => array_map(static fn ($k, $f) => ['id' => $k, 'nom' => $f['nom'], 'couleur' => $f['fond']], array_keys(SOC_VA_FONDS), SOC_VA_FONDS),
+        'variationsMax' => SF_AB_VARIATIONS_MAX, 'pretsMax' => SF_AB_PRETS_MAX,
+    ];
+}
+
+/** Le jour d'un aperçu sans jour : le premier jour ouvert du calendrier, sinon demain (le texte dit ses dates de là). */
+function sfAbJourProvisoire(string $shop): string
+{
+    foreach (sfCmCalendrier($shop)['jours'] as $j) { if ($j['ouvert']) { return (string) $j['jour']; } }
+    return date('Y-m-d', strtotime('+1 day'));
+}
+
+/** Une proposition relue, son aperçu dessiné, ses canaux. Null : le modèle n'est pas (ou plus) ouvert. */
+function sfAbPrete(string $shop, array $p, string $jour, array $tpls): ?array
+{
+    $n = sfCmNormaliser($shop, [sfCmVersTroop(['jour' => $jour] + $p)], [$jour])[0] ?? null;
+    if ($n === null) { return null; }
+    $tpl = $tpls[$n['modele']];
+    $n['canaux'] = sfAbCanaux($tpl);
+    $n['image'] = null;
+    if ($n['erreurs'] === []) {
+        try { $n['image'] = sfAbApercu(sfAbVisuel($shop, $tpl, $n)) ?: null; }
+        catch (Throwable $e) { error_log('agentboutique : aperçu ' . $n['modele'] . ' ' . ($n['produit'] ?? '') . ' — ' . $e->getMessage()); }
+    }
+    return $n;
+}
+
+/** La clé d'une variation : modèle, produit, fond. */
+function sfAbCle(array $n): string { return $n['modele'] . '|' . ($n['produit'] ?? '') . '|' . ($n['fond'] ?? 'creme'); }
+
+/**
+ * POST prets {shop, produits[], variations 1..3, exclure[]} : pour chaque produit coché (de la gamme en cours ou d'une
+ * campagne du réseau), ses variations, chacune un modèle du réseau à produit et un fond, en diagonale (le premier produit
+ * commence au premier fond, le suivant au deuxième…). Sans jour : `jour` null, l'aperçu est fait au premier jour ouvert.
+ */
+function sfAbPrets(string $shop, array $b): array
+{
+    [$sources] = sfAbSources($shop);
+    $permis = sfAbPermis($sources);
+    $ids = array_values(array_unique(array_map('strval', array_filter((array) ($b['produits'] ?? []), 'is_scalar'))));
+    if (!$ids) { throw new HttpError(422, 'Cochez au moins un produit.'); }
+    if (count($ids) > SF_AB_PRETS_MAX) { throw new HttpError(422, SF_AB_PRETS_MAX . ' produits au plus.'); }
+    foreach ($ids as $id) {
+        if (!isset($permis[$id])) { throw new HttpError(422, 'Un produit coché n’est ni dans la gamme en cours, ni dans une campagne du réseau.'); }
+    }
+    $nv = max(1, min(SF_AB_VARIATIONS_MAX, (int) ($b['variations'] ?? 2)));
+    $exclure = array_flip(array_map('strval', array_filter((array) ($b['exclure'] ?? []), 'is_string')));
+    $modeles = array_values(array_filter(sfCmModeles(), static fn ($m) => ($m['product'] ?? 'aucun') === 'choix'));
+    usort($modeles, static fn ($a, $b) => (int) ($a['order'] ?? 99) <=> (int) ($b['order'] ?? 99));
+    if (!$modeles) { throw new HttpError(409, 'Le réseau n’ouvre aucun modèle de post sur un produit.'); }
+    $tpls = sfAbModeles();
+    $fonds = array_keys(SOC_VA_FONDS);
+    $T = count($modeles); $F = count($fonds);
+    $jour = sfAbJourProvisoire($shop);
+    $out = []; $reste = 0;
+    foreach ($ids as $i => $id) {
+        $paires = [];
+        for ($k = 0; $k < $T * $F; $k++) { $paires[($k % $T) . ',' . (($i + $k) % $F)] ??= [$k % $T, ($i + $k) % $F]; }
+        for ($t = 0; $t < $T; $t++) { for ($f = 0; $f < $F; $f++) { $paires[$t . ',' . $f] ??= [$t, $f]; } }
+        $pris = 0;
+        foreach ($paires as [$t, $f]) {
+            $cle = $modeles[$t]['id'] . '|' . $id . '|' . $fonds[$f];
+            if (isset($exclure[$cle])) { continue; }
+            if ($pris >= $nv || count($out) >= SF_AB_PRETS_MAX) { $reste++; continue; }
+            $n = sfAbPrete($shop, ['modele' => (string) $modeles[$t]['id'], 'produit' => $id, 'fond' => $fonds[$f]], $jour, $tpls);
+            if ($n === null) { continue; }
+            $pris++;
+            $out[] = ['jour' => null, 'du' => null, 'au' => null, 'cle' => sfAbCle($n), 'source' => $permis[$id]] + $n;
+        }
+    }
+    return ['prets' => $out, 'reste' => $reste, 'jourApercu' => $jour];
+}
+
+/**
+ * POST apercus {shop, proposition} : un post relu et redessiné — un autre fond, posé à un jour, ou changé dans le tiroir
+ * (modèle, produit de la gamme ou d'une campagne, remise, offre, période, heure). Rien n'est gardé.
+ */
+function sfAbApercuPost(string $shop, array $b): array
+{
+    $p = is_array($b['proposition'] ?? null) ? $b['proposition'] : throw new HttpError(422, 'proposition manquante.');
+    $jour = (string) ($p['jour'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $jour) || date('Y-m-d', (int) strtotime($jour)) !== $jour) { $jour = sfAbJourProvisoire($shop); }
+    if (($p['produit'] ?? null) !== null && !isset(sfAbPermis(sfAbSources($shop)[0])[(string) $p['produit']])) {
+        throw new HttpError(422, 'Ce produit n’est ni dans la gamme en cours, ni dans une campagne du réseau.');
+    }
+    $n = sfAbPrete($shop, $p, $jour, sfAbModeles()) ?? throw new HttpError(422, 'Ce modèle n’est pas (ou plus) ouvert par le réseau.');
+    return ['proposition' => ['cle' => sfAbCle($n)] + $n];
+}
+
+/** GET pub-options : les budgets d'un dark post (ceux de Troop) ; fermé, la raison. Le montant se relit à la programmation. */
+function sfAbPub(string $shop): array
+{
+    try { $o = socPpOptions($shop, ['via' => 'assistant'], null); }
+    catch (HttpError $e) { return ['ouvert' => false, 'raison' => $e->getMessage(), 'options' => []]; }
+    catch (Throwable $e) { error_log('agentboutique : budgets pub — ' . $e->getMessage()); return ['ouvert' => false, 'raison' => 'Le budget pub ne se lit pas pour l’instant : réessayez.', 'options' => []]; }
+    $o['options'] = array_values(array_filter($o['options'], static fn ($x) => $x['n'] > 1));
+    return $o;
 }
 
 

@@ -26,6 +26,14 @@ declare(strict_types=1);
  * Facebook, budget total = le réel converti dans la devise du compte au cours du jour de la BCE, de maintenant à + jours, active)
  * et se suit dans « Publicités Meta » comme les autres. Post annulé, refusé, en échec, pas sur Facebook, ou pas parti deux jours
  * après son heure : le budget est rendu (Troop, pub_liberer). Pub refusée par Meta : rendue aussi, le motif gardé.
+ *
+ * Le dark post d'une boutique (10/12/2026, Sam : « post ou dark post » dans le tiroir du community manager du dashboard,
+ * juste avant la validation ; maquette consultant_BO panel/docs/maquettes/posts-variations, « Code A as drawn ») : une
+ * publicité seule, jamais sur le mur. Programmée par le franchisé depuis l'Assistant IA (src/agentboutique.php, session
+ * `dark`), elle prend un des budgets de Troop comme la pub d'un post (relu, engagé, rendu de la même façon). Le post est
+ * gardé `darkBoutique` : il suit les règles du réseau (quota, jours, heures, validation), n'entre jamais dans la file de
+ * publication (socPostHook), et à son heure le cron crée la pub « Dark post » chez Meta (créa neuve : son visuel, son
+ * texte, le webshop de la boutique ; compte du réseau, cercle autour de la boutique). Le post passe alors « Dark post ».
  */
 
 const SOC_PP_RETARD = 2 * 86400;                 // un post engagé qui n'est pas parti deux jours après son heure : budget rendu
@@ -226,14 +234,17 @@ function socPpOptions(string $shop, array $session, mixed $jours): array
  * compris), ou null : sans pub. Les refus : 403 (espace sans l'ERP…), 422 (pas avec Trooper, une série, sans Facebook, une
  * story seule), 409 (le budget a changé depuis l'écran : il le relit).
  */
-function socPpChoix(string $shop, array $b, array $session, bool $troop, int $nDates, bool $fb, string $format, string $date, ?string $fin): ?array
+function socPpChoix(string $shop, array $b, array $session, bool $troop, int $nDates, bool $fb, string $format, string $date, ?string $fin, bool $dark = false): ?array
 {
     $pub = is_array($b['pub'] ?? null) ? $b['pub'] : [];
     $n = (int) ($pub['n'] ?? 1);
-    if ($n <= 1) { return null; }
-    if (!$troop) { throw new HttpError(422, 'Une pub se choisit avec Trooper.'); }
+    if ($n <= 1) {
+        if ($dark) { throw new HttpError(422, 'Un dark post est une publicité : choisissez son budget.'); }
+        return null;
+    }
+    if (!$troop && !$dark) { throw new HttpError(422, 'Une pub se choisit avec Trooper.'); }
     if ($nDates > 1) { throw new HttpError(422, 'Une pub accompagne un seul post : programmez la série sans pub.'); }
-    if (!$fb) { throw new HttpError(422, 'La pub sponsorise le post Facebook de votre Page : cochez Facebook.'); }
+    if (!$fb) { throw new HttpError(422, $dark ? 'Un dark post est une publicité Facebook : cochez Facebook.' : 'La pub sponsorise le post Facebook de votre Page : cochez Facebook.'); }
     if ($format === 'story') { throw new HttpError(422, 'Une story seule ne se sponsorise pas : choisissez un post.'); }
     if (($ferme = socPpFerme($session)) !== null) { throw new HttpError(403, $ferme); }
     $d = socPpTroop('pub_budgets', $shop, ['jours_max' => socPpJoursMax($pub['jours'] ?? null, $date, $fin)]);
@@ -310,9 +321,13 @@ function socPubPostsSuivre(): array
             if ($l['statut'] === 'a_rendre') { if (socPpRendre($l, (string) $l['erreur'])) { $out['rendues']++; } continue; }
             $p = socItem('posts', (string) $l['post_id']);
             $st = (string) ($p['status'] ?? '');
+            $sonHeure = $p !== null ? strtotime($p['date'] . ' ' . $p['time']) : false;
             $motif = match (true) {
                 $p === null => 'Post retiré du calendrier : la pub n’est pas partie.',
                 !empty($p['refus']) => 'Post refusé par le réseau : la pub n’est pas partie.',
+                // Un dark post de la boutique : sa pub part à son heure, programmé (validé s'il fallait), jamais publié sur le mur.
+                !empty($p['darkBoutique']) && $st === 'Programmé' && $sonHeure !== false && $sonHeure <= time() && $sonHeure >= time() - SOC_PP_RETARD => null,
+                !empty($p['darkBoutique']) && $st === 'Programmé' && $sonHeure !== false && $sonHeure > time() => '',
                 $st === 'Publié' => null,
                 $st === 'Échec' => 'Le post n’a pas pu être publié : la pub n’est pas partie.',
                 !in_array($st, ['À valider', 'Programmé'], true) => 'Post repassé en « ' . $st . ' » : la pub n’est pas partie.',
@@ -336,8 +351,9 @@ function socPpLancer(array $l, array $p): string
     $sid = (string) $l['shop_id'];
     $s = socShop($sid);
     $publie = strtotime((string) ($p['publishedAt'] ?? '')) ?: time();
+    $dark = !empty($p['darkBoutique']);
     if ($s === null) { socPpRendre($l, 'Boutique inconnue : la pub n’est pas partie.'); return 'rendue'; }
-    if ((socPostMetaIds((string) $p['id'])[$sid] ?? '') === '') { socPpRendre($l, 'Le post n’est pas sur la Page Facebook de la boutique : la pub n’est pas partie.'); return 'rendue'; }
+    if (!$dark && (socPostMetaIds((string) $p['id'])[$sid] ?? '') === '') { socPpRendre($l, 'Le post n’est pas sur la Page Facebook de la boutique : la pub n’est pas partie.'); return 'rendue'; }
     if (!Meta::configured() || socPpCompte() === '') { socPpRendre($l, 'Meta ou le compte publicitaire du réseau n’est plus renseigné : la pub n’est pas partie.'); return 'rendue'; }
     $devise = socPpDevise();
     $taux = $devise !== '' ? socPpTaux($devise) : null;
@@ -354,11 +370,17 @@ function socPpLancer(array $l, array $p): string
         'amount' => $montant, 'start' => date('Y-m-d', $debut), 'startTime' => date('H:i', $debut), 'end' => date('Y-m-d', $fin), 'endTime' => date('H:i', $fin),
         'post' => (string) $p['id'], 'dsaB' => (string) (socSetting('meta_dsa')['beneficiary'] ?? ''), 'dsaP' => (string) (socSetting('meta_dsa')['payor'] ?? ''),
         'trooper' => ['option' => (int) $l['option_n'], 'nom' => (string) $l['nom'], 'montre' => (float) $l['montre']]];
-    $id = 'a' . preg_replace('/\W/', '', 'tr' . $p['id']);
-    $ad = ['id' => $id, 'name' => $nom, 'campaign' => null, 'objective' => 'Notoriété · Trooper', 'metaObjective' => 'OUTCOME_AWARENESS', 'shops' => [$sid],
+    if ($dark) {
+        // Le dark post : une créa neuve (son visuel, son texte, le bouton vers le webshop de la boutique), pas un post de la Page.
+        $nom = 'Dark post · ' . $s['name'] . ' · ' . $titre;
+        $w = array_replace($w, ['name' => $nom, 'adName' => $nom, 'crea' => 'new', 'message' => (string) ($p['text'] ?? ''), 'messageNl' => (string) ($p['textNl'] ?? ''),
+            'headline' => $titre, 'cta' => 'SHOP_NOW', 'lienMode' => 'webshop', 'post' => (string) $p['id']]);
+    }
+    $id = 'a' . preg_replace('/\W/', '', ($dark ? 'dk' : 'tr') . $p['id']);
+    $ad = ['id' => $id, 'name' => $nom, 'campaign' => null, 'objective' => $dark ? 'Notoriété · dark post de la boutique' : 'Notoriété · Trooper', 'metaObjective' => 'OUTCOME_AWARENESS', 'shops' => [$sid],
         'scope' => 'reseau', 'budgetType' => 'total', 'budget' => $montant, 'cap' => null, 'spent' => 0, 'start' => $w['start'], 'end' => $w['end'],
-        'status' => 'En revue', 'radius' => (int) $l['rayon'], 'post' => (string) $p['id'], 'leadForm' => null, 'dark' => false, 'variants' => 1, 'devise' => $devise,
-        'origin' => 'trooper', 'spec' => $w];
+        'status' => 'En revue', 'radius' => (int) $l['rayon'], 'post' => (string) $p['id'], 'leadForm' => null, 'dark' => $dark, 'variants' => 1, 'devise' => $devise,
+        'origin' => $dark ? 'dark_boutique' : 'trooper', 'spec' => $w];
     $sortie = socStateSave(['changes' => ['ads' => ['upsert' => [$ad]]]]);
     $a = socItem('ads', $id);
     if ($sortie['errors'] || $a === null || ($a['status'] ?? '') === 'Refusée') {
@@ -368,7 +390,11 @@ function socPpLancer(array $l, array $p): string
     }
     Db::exec("UPDATE mar_sa_pub_post SET statut = 'lancee', ad_id = ?, devise = ?, taux = ?, montant_compte = ?, erreur = ?, maj_le = ? WHERE id = ?",
         [$id, $devise, $taux, $montant, $a['reason'] ?? null, date('Y-m-d H:i:s'), (int) $l['id']]);
-    socLog('Trooper', 'Pub lancée', $s['name'] . ' · « ' . $titre . ' » · ' . $l['nom'] . ' ' . socPpEuros((float) $l['montre'])
+    if ($dark) {
+        // Le post est devenu sa pub : « Dark post » dans le calendrier (écrit sans le crochet : il n'a rien à publier).
+        socItemPut('posts', array_replace($p, ['status' => 'Dark post', 'darkLance' => date('Y-m-d H:i:s')]));
+    }
+    socLog('Trooper', $dark ? 'Dark post lancé' : 'Pub lancée', $s['name'] . ' · « ' . $titre . ' » · ' . $l['nom'] . ' ' . socPpEuros((float) $l['montre'])
         . ' montrés, ' . number_format($montant, 2, ',', '.') . ' ' . $devise . ' sur le compte du réseau, ' . (int) $l['jours'] . ' j, ' . (int) $l['rayon'] . ' km');
     return 'lancee';
 }

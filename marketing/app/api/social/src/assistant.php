@@ -258,7 +258,8 @@ function sfCmVersTroop(array $p): array
 {
     return array_filter(['jour' => (string) ($p['jour'] ?? ''), 'heure' => (string) ($p['heure'] ?? ''), 'modele' => (string) ($p['modele'] ?? ''),
         'produit' => $p['produit'] ?? null, 'remise' => $p['remise'] ?? null, 'offre' => $p['offre'] ?? null, 'prix_promo' => $p['prixPromo'] ?? null,
-        'du' => $p['du'] ?? null, 'au' => $p['au'] ?? null, 'phrase' => $p['phrase'] ?? null, 'idee' => mb_substr((string) ($p['idee'] ?? ''), 0, 200)],
+        'du' => $p['du'] ?? null, 'au' => $p['au'] ?? null, 'phrase' => $p['phrase'] ?? null, 'idee' => mb_substr((string) ($p['idee'] ?? ''), 0, 200),
+        'fond' => is_string($p['fond'] ?? null) ? $p['fond'] : null],
         static fn ($v) => $v !== null && $v !== '');
 }
 
@@ -334,7 +335,9 @@ function sfCmNormaliser(string $shop, array $props, array $jours): array
         $err = [];
         $h = sfCmHeure($jour, (string) ($p['heure'] ?? ''));
         $n = ['jour' => $jour, 'heure' => $h, 'modele' => (string) $tpl['id'], 'modeleNom' => (string) ($tpl['name'] ?? ''), 'produit' => null, 'remise' => null, 'offre' => null,
-            'prixPromo' => null, 'du' => null, 'au' => null, 'phrase' => null, 'idee' => mb_substr(trim((string) ($p['idee'] ?? '')), 0, 200)];
+            'prixPromo' => null, 'du' => null, 'au' => null, 'phrase' => null, 'idee' => mb_substr(trim((string) ($p['idee'] ?? '')), 0, 200),
+            // Le fond du visuel (10/12/2026, maquette posts-variations) : une palette de la liste fermée, crème sinon.
+            'fond' => socVaFond($p['fond'] ?? null)];
         // Le produit.
         $prod = null;
         if (($tpl['product'] ?? 'aucun') === 'choix') {

@@ -227,6 +227,130 @@ paths:
         '409': { $ref: '#/components/responses/Erreur' }
         '422': { $ref: '#/components/responses/Erreur' }
 
+  /integration/franchise/produits:
+    get:
+      summary: Les produits que les posts prêts peuvent mettre en avant (10/12/2026, « Code A as drawn »)
+      description: |
+        La gamme en cours (périodes de TF Buddy, `socTrGammes`) et les campagnes du réseau (`socTrOperations`), six
+        produits au plus par source, et rien d'autre : un produit hors des deux n'a pas de post prêt. `lus` dit chaque
+        source lue ou pas (une source muette n'empêche pas l'autre). Les quatre fonds d'un post et les bornes.
+      parameters:
+        - { name: shop, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Les sources et leurs produits.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sources:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        type: { type: string, enum: [gamme, campagne] }
+                        titre: { type: string }
+                        du: { type: [string, 'null'], format: date }
+                        au: { type: [string, 'null'], format: date }
+                        detail: { type: [string, 'null'] }
+                        produits:
+                          type: array
+                          items: { type: object, properties: { id: { type: string }, nom: { type: string }, nomNl: { type: string }, prix: { type: string }, photo: { type: [string, 'null'], description: https seulement } } }
+                  lus: { type: array, items: { type: object, properties: { nom: { type: string }, lu: { type: boolean }, detail: { type: [string, 'null'] } } } }
+                  fonds: { type: array, items: { type: object, properties: { id: { type: string, enum: [creme, ruby, abricot, noir] }, nom: { type: string }, couleur: { type: string } } } }
+                  variationsMax: { type: integer, example: 3 }
+                  pretsMax: { type: integer, example: 12 }
+        '401': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+
+  /integration/franchise/prets:
+    post:
+      summary: Des posts prêts, sans IA (un modèle du réseau × un fond, le texte du modèle)
+      description: |
+        Pour chaque produit choisi (de la gamme en cours ou d'une campagne, 422 sinon), `variations` posts : les modèles
+        à produit du réseau croisés avec les fonds, en diagonale, sans les clés `exclure` (« Plus de variations »).
+        12 posts au plus. Les posts n'ont pas de jour (`jour`, `du`, `au` : null) : ils sont relus au jour où le
+        franchisé les pose. Rien n'est créé, rien n'est compté au budget IA.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop, produits]
+              properties:
+                shop: { type: string }
+                produits: { type: array, minItems: 1, maxItems: 40, items: { type: string } }
+                variations: { type: integer, minimum: 1, maximum: 3 }
+                exclure: { type: array, items: { type: string, description: 'modele|produit|fond' } }
+      responses:
+        '200':
+          description: Les posts prêts.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  prets: { type: array, items: { allOf: [{ $ref: '#/components/schemas/Proposition' }, { type: object, properties: { cle: { type: string }, source: { type: string } } }] } }
+                  reste: { type: integer, description: Le nombre de variations pas encore montrées. }
+                  jourApercu: { type: string, format: date }
+        '401': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '422': { $ref: '#/components/responses/Erreur' }
+
+  /integration/franchise/apercus:
+    post:
+      summary: L'aperçu d'un post prêt, redessiné (un fond, un jour, un réglage du tiroir)
+      description: |
+        La proposition est relue comme à la programmation (`sfCmNormaliser`) ; son jour, s'il est ouvert, sinon le premier
+        jour ouvert du calendrier. Un produit hors de la gamme en cours et des campagnes, ou un modèle fermé : 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop, proposition]
+              properties:
+                shop: { type: string }
+                proposition: { $ref: '#/components/schemas/PropositionEnvoyee' }
+      responses:
+        '200':
+          description: La proposition relue, son texte et son image.
+          content:
+            application/json:
+              schema: { type: object, properties: { proposition: { $ref: '#/components/schemas/Proposition' } } }
+        '401': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '422': { $ref: '#/components/responses/Erreur' }
+
+  /integration/franchise/pub-options:
+    get:
+      summary: Les options d'un dark post (le budget pub de Troop, lu)
+      description: |
+        Les options de « Avec Trooper » (`socPpOptions`) sans « sans pub » : Coup de pouce, Temps fort… avec leur montant,
+        leur durée, leur rayon, et le budget du mois de la boutique. Fermé (budget illisible, épuisé, pub fermée par le
+        réseau) : `ouvert: false` et la raison.
+      parameters:
+        - { name: shop, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Les options.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ouvert: { type: boolean }
+                  raison: { type: [string, 'null'] }
+                  conseil: { type: integer }
+                  options: { type: array, items: { type: object, properties: { n: { type: integer, minimum: 2 }, nom: { type: string }, montant: { type: number }, jours: { type: integer }, rayon: { type: integer }, portee: { type: [integer, 'null'] } } } }
+                  budget: { type: object, properties: { montant: { type: number }, depense: { type: number }, epuise: { type: boolean } } }
+        '401': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+
 components:
   securitySchemes:
     serviceToken:
@@ -277,6 +401,11 @@ components:
         du: { type: string, format: date }
         au: { type: string, format: date }
         phrase: { type: string }
+        fond: { type: string, enum: [creme, ruby, abricot, noir], description: 'Le fond du visuel (10/12/2026) ; un autre nom : Crème.' }
+        fb: { type: boolean, description: 'Facebook coché (par défaut : les canaux du modèle).' }
+        ig: { type: boolean, description: 'Instagram coché ; jamais pour un dark post.' }
+        type: { type: string, enum: [post, dark], description: 'dark : une publicité Facebook seule, pas sur le mur (posts seulement).' }
+        pub: { type: object, description: 'Un dark post : l’option de pub-options choisie.', properties: { n: { type: integer, minimum: 2 }, montant: { type: number } } }
     Proposition:
       allOf:
         - $ref: '#/components/schemas/PropositionEnvoyee'

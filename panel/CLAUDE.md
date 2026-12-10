@@ -953,6 +953,28 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     Réseaux sociaux (l'onglet demandé gardé) ; assistant pas ouvert pour le magasin, ou téléphone : la page d'avant.
     Tests : `php panel/bin/tests_assistant_affiche.php` ; gestes au banc :
     `node docs/maquettes/cm-visuels-reseaux/capturer-code.cjs <banc> <affiche.png> <affiche.pdf>`.
+  - **Les posts prêts : produits, variations, calendrier, post ou dark post** (10/12/2026, Sam : « bouton générer plus de
+    variations (fond rouge, …) », « créer des posts suivant … les produits de la gamme actuelle (période) ou campagne
+    commerciale ; ensuite prendre le calendrier, un clic sur le jour, choisir le post et paramétrer », « mettre dans le
+    drawer (post ou dark post) juste avant la validation » ; maquette `docs/maquettes/posts-variations`, « Code A as
+    drawn ») : « Préparer mes posts » (`fn:posts`, `agAller` → `ipvOuvrir`) ouvre dans « Sa réponse » du community manager,
+    sur la page seulement (pas au téléphone), le bloc `IPV` / `ipv*` de `dashboard.js` (`.ipv-*` de `dashboard.css`) :
+    1. les produits de la gamme en cours et des campagnes du réseau, **rien d'autre**, cochés, 1 à 3 variations ;
+    2. les posts prêts (sans IA : un modèle du réseau × un fond, le texte du modèle), un fond d'un clic (Crème, Ruby,
+       Abricot, Noir : une case de couleur, le post redessiné par le Marketing), « Retirer », « Plus de variations » ;
+    3. le calendrier : un clic sur un jour ouvert, on choisit le post prêt, il est relu à ce jour-là ;
+    4. le tiroir du post posé : modèle, produit, promotion, texte (lu), visuel et fond, heure et réseaux, puis **post ou
+       dark post en dernier** (les options et le budget de Troop) ; « Annuler » rend l'état d'avant, « Mettre au … ».
+    « Programmer les N posts » est le clic du franchisé (`POST …/posts/programmer`, les champs d'une proposition seuls :
+    `fond`, `fb`, `ig`, `type`, `pub` ajoutés à `AGP_CHAMPS`). Un dark post (`type: dark`) : Facebook seul, jamais sur le
+    mur, compté au quota, suit la validation, lancé à son heure par le Marketing comme une publicité du compte du réseau,
+    au budget du mois de la boutique. Routes du relais : `GET /assistant/magasin/posts/produits`, `POST …/posts/prets`,
+    `POST …/posts/apercu`, `GET …/posts/pub` (`src/assistant_posts.php` → `/integration/franchise/{produits, prets,
+    apercus, pub-options}` du Marketing). « Créer un post » reste ouvert à tout produit ; l'ancien lot de l'agent
+    (`iaPostsOuvrir`, un post par jour, une idée) reste pour les lots que le modèle demande. Pas de photo déposée (donc
+    pas d'événement), pas de texte libre, pas de story (le visuel est en 4:5). Gestes au banc : `node
+    docs/maquettes/posts-variations/capturer-code.cjs <banc> <rendus>` (visuels du vrai dessin, `banc/rendre_code.php`),
+    captures `code-1..6-*.png`.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
