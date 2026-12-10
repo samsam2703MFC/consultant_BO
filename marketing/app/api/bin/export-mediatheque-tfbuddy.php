@@ -66,12 +66,13 @@ $liste = static fn (array $v): string => $v === [] ? '—' : implode(', ', array
 $out('# Médiathèque du Marketing → médiathèque de TF Buddy — ' . ($ecrire ? 'ÉCRITURE' : 'ESSAI (rien n\'est écrit)'));
 $out('Lancé le : ' . gmdate('Y-m-d H:i') . ' UTC · limite ' . $limite . ($seul !== null ? ' · fichier n° ' . $seul : ''));
 $out('Configuration : ' . (Env::source() !== null ? 'fichier de configuration chargé' : 'AUCUN fichier de configuration trouvé'));
-if (!ErpClient::isConfigured()) {
-    $out('ÉCHEC : ' . ErpClient::missingConfiguration());
+if (ErpClient::network() === null) {
+    $out('ÉCHEC : aucun compte TFBuddy sur ce serveur — ni celui du module (MAR_ERP_API_BASE…), ni celui de Social (tfb_admin_phone, tfb_admin_password).');
     exit(1);
 }
 
 $service = new MediaTfbService();
+$out('Compte TFBuddy : ' . $service->accountLabel());
 
 try {
     $local = $service->counts();

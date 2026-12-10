@@ -51,10 +51,68 @@ final class ErpClient
     /** Jeton obtenu par connexion, gardé le temps de la requête PHP. */
     private static ?string $sessionToken = null;
 
-    /** @param null|callable(string, list<string>, int, string=, ?string=): array{0:int, 1:string} $transport */
-    public function __construct(?callable $transport = null)
+    /**
+     * Un autre compte que celui du module (`network()`) : adresse, téléphone et mot de passe.
+     *
+     * @var array{base:string, phone:string, password:string}|null
+     */
+    private ?array $account;
+
+    /** Jeton de connexion de ce compte-là. */
+    private ?string $accountToken = null;
+
+    /**
+     * @param null|callable(string, list<string>, int, string=, ?string=): array{0:int, 1:string} $transport
+     * @param array{base:string, phone:string, password:string}|null $account
+     */
+    public function __construct(?callable $transport = null, ?array $account = null)
     {
         $this->transport = $transport;
+        $this->account   = $account;
+    }
+
+    /**
+     * Le client du compte réseau : celui du module s'il est configuré (MAR_ERP_API_BASE), sinon le compte admin
+     * TFBuddy que Social garde (`tfb_base`, `tfb_admin_phone` en réglages, `tfb_admin_password` en clé), celui
+     * que le catalogue lit déjà en repli (`WebshopCatalogueRepository::lireViaSocial`). Constat du 10/12/2026 :
+     * en production, MAR_ERP_API_BASE n'est pas renseigné, le compte de Social l'est. Null : ni l'un ni l'autre.
+     */
+    public static function network(?callable $transport = null): ?self
+    {
+        if (self::isConfigured()) {
+            return new self($transport);
+        }
+        $base = rtrim(trim((string) (Config::value('tfb_base', 'social') ?: 'https://atelierby.tfbuddy.com/api/v1')), '/');
+        $base = (string) preg_replace('#/api/v\d+$#', '', $base);
+        $phone = trim((string) (Config::value('tfb_admin_phone', 'social') ?? ''));
+        $password = json_decode((string) (Keys::get('tfb_admin_password', 'social') ?? ''), true);
+        if ($base === '' || $phone === '' || !is_string($password) || $password === '') {
+            return null;
+        }
+
+        return new self($transport, ['base' => $base, 'phone' => $phone, 'password' => $password]);
+    }
+
+    /** Le compte dont ce client se sert, en mots (jamais d'identifiant). */
+    public function accountLabel(): string
+    {
+        return $this->account !== null ? 'compte admin TFBuddy de Social' : 'compte du module (MAR_ERP_API_*)';
+    }
+
+    /** Vrai si un 401 se rattrape par une nouvelle connexion. */
+    private function relogs(): bool
+    {
+        return $this->account !== null || self::usesLogin();
+    }
+
+    /** Oublie le jeton de connexion de ce client. */
+    private function forget(): void
+    {
+        if ($this->account !== null) {
+            $this->accountToken = null;
+        } else {
+            self::$sessionToken = null;
+        }
     }
 
     /** Vrai si le jeton vient d'une connexion (téléphone + mot de passe) et non de la configuration. */
@@ -126,8 +184,8 @@ final class ErpClient
         [$status, $body] = $this->send($url);
 
         // Jeton de connexion périmé : une nouvelle connexion, une seule.
-        if ($status === 401 && self::usesLogin()) {
-            self::$sessionToken = null;
+        if ($status === 401 && $this->relogs()) {
+            $this->forget();
             [$status, $body] = $this->send($url);
         }
 
@@ -202,7 +260,7 @@ final class ErpClient
                     throw new RuntimeException(sprintf('ERP injoignable : %s', $error === '' ? 'appel impossible' : $error));
                 }
                 // Jeton de connexion périmé : la voie ordinaire, qui se reconnecte une fois.
-                $out[$key] = $status === 401 && self::usesLogin() ? $this->get($path, $query) : $this->decode($path, $status, (string) $body);
+                $out[$key] = $status === 401 && $this->relogs() ? $this->get($path, $query) : $this->decode($path, $status, (string) $body);
             } catch (Throwable $e) {
                 $out[$key] = $e;
             }
@@ -280,8 +338,8 @@ final class ErpClient
         $payload = $body === null ? null : (string) json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         [$status, $raw] = $this->send($url, $method, $payload);
-        if ($status === 401 && self::usesLogin()) {
-            self::$sessionToken = null;
+        if ($status === 401 && $this->relogs()) {
+            $this->forget();
             [$status, $raw] = $this->send($url, $method, $payload);
         }
         if ($status === 401 || $status === 403) {
@@ -339,8 +397,8 @@ final class ErpClient
         $send = fn (): array => $this->transmit($url, $this->headers($body, $type), 'POST', $body, $timeout);
 
         [$status, $raw] = $send();
-        if ($status === 401 && self::usesLogin()) {
-            self::$sessionToken = null;
+        if ($status === 401 && $this->relogs()) {
+            $this->forget();
             [$status, $raw] = $send();
         }
         if ($status === 401 || $status === 403) {
@@ -434,7 +492,7 @@ final class ErpClient
     /** @param array<string, string|int|null> $query */
     private function url(string $path, array $query): string
     {
-        if (!self::isConfigured()) {
+        if ($this->account === null && !self::isConfigured()) {
             throw new RuntimeException(self::missingConfiguration());
         }
 
@@ -443,7 +501,7 @@ final class ErpClient
             static fn ($value): bool => $value !== null && $value !== ''
         );
 
-        return self::base() . '/' . ltrim($path, '/')
+        return ($this->account['base'] ?? self::base()) . '/' . ltrim($path, '/')
             . ($filtered === [] ? '' : '?' . http_build_query($filtered));
     }
 
@@ -481,6 +539,10 @@ final class ErpClient
      */
     private function token(): ?string
     {
+        if ($this->account !== null) {
+            return $this->accountToken ??= $this->login($this->account['base'], $this->account['phone'], $this->account['password'], 'le compte admin TFBuddy de Social (tfb_admin_phone, tfb_admin_password)');
+        }
+
         $fixed = Keys::get('MAR_ERP_API_TOKEN');
         if ($fixed !== null && $fixed !== '') {
             return $fixed;
@@ -519,6 +581,27 @@ final class ErpClient
             'Connexion à l\'ERP refusée (HTTP %d) : vérifiez MAR_ERP_API_PHONE et MAR_ERP_API_PASSWORD.',
             $status
         ));
+    }
+
+    /** Une connexion au réalm admin avec un compte donné ; rend le jeton ou lève, sans jamais montrer l'identifiant. */
+    private function login(string $base, string $phone, string $password, string $label): string
+    {
+        [$status, $body] = $this->transmit(
+            $base . '/api/v1/admin/auth/login',
+            ['Accept: application/json', 'Content-Type: application/json', 'X-Request-Id: ' . self::requestId()],
+            'POST',
+            (string) json_encode(['phone' => $phone, 'password' => $password])
+        );
+        $decoded = json_decode($body, true);
+        $decoded = is_array($decoded) ? $decoded : [];
+        $data    = is_array($decoded['data'] ?? null) ? $decoded['data'] : [];
+        foreach ([$decoded['access_token'] ?? null, $decoded['token'] ?? null, $data['access_token'] ?? null, $data['token'] ?? null] as $candidate) {
+            if (is_string($candidate) && $candidate !== '') {
+                return $candidate;
+            }
+        }
+
+        throw new RuntimeException(sprintf('Connexion à l\'ERP refusée (HTTP %d) : vérifiez %s.', $status, $label));
     }
 
     /**
