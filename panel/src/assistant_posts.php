@@ -18,6 +18,15 @@ declare(strict_types=1);
  *   POST /assistant/magasin/posts/apercu                {shop, proposition} → le post relu et redessiné (fond, jour, tiroir)
  *   GET  /assistant/magasin/posts/pub?shop=             les budgets d'un dark post (ceux de Troop), lus
  *
+ * Le brief (10/12/2026, Sam : « ça doit être un vrai community manager qui demande ce que le franchisé veut, quel est le
+ * but » ; maquettes docs/maquettes/assistant-cm-brief et posts-modeles, « Code avec les recos », « Six modèles en 4:5 ») :
+ * avant de proposer, l'agent demande le but, les produits (gamme en cours, campagnes du réseau), avec ou sans prix, une
+ * promotion, combien et quand, le style ; le nombre de posts et les jours se calculent ici (`agpBriefJours` : le but
+ * choisit les jours de la semaine, le quota de chaque semaine borne). Les modèles de brief du réseau se lisent au
+ * Marketing (calendrier) ; ceux du magasin, « Mes modèles », sont gardés au cockpit (`src/assistant_briefs.php`, `panel_aia_brief`).
+ *   GET  /assistant/magasin/posts/briefs?shop=          « Mes modèles » du magasin
+ *   POST /assistant/magasin/posts/briefs                {shop, action: enregistrer, nom, brief} | {shop, action: supprimer, id}
+ *
  * Le cockpit ne lit ni n'écrit les tables du Marketing : il relaie, de serveur à serveur (jeton `erp_jeton_service`,
  * adresse `mar_api_url`), aux routes d'intégration de l'API Social du Marketing (`api/social/src/agentboutique.php`),
  * pour le magasin de la requête — celui que la garde a vérifié sur la session (shared/src/acces.php).
@@ -32,12 +41,18 @@ declare(strict_types=1);
  */
 
 /** Ce qu'une proposition porte, du navigateur au Marketing. */
-const AGP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'fond', 'fb', 'ig', 'type'];
+const AGP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'fond', 'fb', 'ig', 'type', 'style', 'autres', 'sansPrix'];
 /** Ce que le navigateur reçoit d'une proposition. */
 const AGP_VUS = ['jour', 'heure', 'modele', 'modeleNom', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'idee', 'titre', 'texte', 'erreurs', 'canaux', 'image',
-    'fond', 'cle', 'source'];
+    'fond', 'cle', 'source', 'style', 'autres', 'sansPrix'];
 /** Les fonds du visuel (le Marketing, SOC_VA_FONDS) ; un autre mot ne part pas. */
 const AGP_FONDS = ['creme', 'ruby', 'abricot', 'noir'];
+/** Les six modèles de dessin d'un post (le Marketing, SOC_VA_STYLES) et les buts d'un brief (SF_CM_BUTS). */
+const AGP_STYLES = ['vitrine', 'plein', 'selection', 'promotion', 'mot', 'rdv'];
+const AGP_BUTS = ['venir', 'vendre', 'promo', 'gamme', 'evenement', 'calme'];
+/** Les jours de la semaine (1 = lundi … 7 = dimanche) que chaque but préfère : venir en magasin, la fin de semaine ; les jours calmes, le début. */
+const AGP_BUT_JOURS = ['venir' => [4, 5, 6], 'vendre' => [2, 4, 5], 'promo' => [1, 3, 5], 'gamme' => [2, 4, 6], 'evenement' => [3, 5, 6], 'calme' => [1, 2, 3]];
+const AGP_BRIEFS_MAX = 12;   // « Mes modèles » d'un magasin
 const AGP_PRETS_MAX = 12;
 const AGP_POSTS_MAX = 9;
 const AGP_ECART = 3;   // jours entre deux posts que l'agent choisit lui-même
@@ -97,6 +112,13 @@ function agpProposition(mixed $p, bool $avecIdee = false, bool $sansJour = false
         if ($k === 'fb' || $k === 'ig') { if (is_bool($v)) { $o[$k] = $v; } continue; }
         if ($k === 'fond') { if (in_array($v, AGP_FONDS, true)) { $o[$k] = $v; } continue; }
         if ($k === 'type') { if ($v === 'dark' || $v === 'post') { $o[$k] = $v; } continue; }
+        if ($k === 'style') { if (in_array($v, AGP_STYLES, true)) { $o[$k] = $v; } continue; }
+        if ($k === 'sansPrix') { if ($v === true) { $o[$k] = true; } continue; }
+        if ($k === 'autres') {
+            $a = array_values(array_filter(is_array($v) ? $v : [], static fn ($x) => is_string($x) && preg_match('/^[\w-]{1,40}$/', $x) === 1));
+            if ($a !== []) { $o[$k] = array_slice($a, 0, 2); }
+            continue;
+        }
         if ($k === 'jour' && agpJour($v) === '') { continue; }
         if (is_string($v)) { $o[$k] = mb_substr($v, 0, 300); } elseif (is_int($v) || is_float($v)) { $o[$k] = $v; }
     }
@@ -115,6 +137,9 @@ function agpVue(array $p): array
     $img = is_string($o['image'] ?? null) ? $o['image'] : '';
     $o['image'] = preg_match('#^(data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|https://[^\s"\'<>]+)$#', $img) ? $img : null;
     $o['erreurs'] = array_values(array_filter(array_map(static fn ($e) => is_string($e) ? mb_substr($e, 0, 200) : '', (array) ($o['erreurs'] ?? []))));
+    if (array_key_exists('style', $o) && !in_array($o['style'], AGP_STYLES, true)) { unset($o['style']); }
+    if (array_key_exists('autres', $o)) { $o['autres'] = array_values(array_filter((array) $o['autres'], static fn ($x) => is_string($x) && preg_match('/^[\w-]{1,40}$/', $x) === 1)); }
+    if (array_key_exists('sansPrix', $o)) { $o['sansPrix'] = $o['sansPrix'] === true; }
     return $o;
 }
 
@@ -135,7 +160,16 @@ function agpCalendrier(int $sid, ?callable $http = null, int $delai = 20): array
     if ($code !== 200 || !is_array($j['calendrier']['jours'] ?? null)) { return ['lu' => false, 'erreur' => agpRefus($code === 200 ? 500 : $code, $j, $parti, false)[1]['error']]; }
     return ['lu' => true, 'calendrier' => $j['calendrier'], 'postsMax' => min(AGP_POSTS_MAX, max(1, (int) ($j['postsMax'] ?? AGP_POSTS_MAX))),
         'semaine' => is_array($j['semaine'] ?? null) ? $j['semaine'] : null, 'regles' => is_array($j['regles'] ?? null) ? $j['regles'] : null,
-        'modeles' => array_values(array_filter((array) ($j['modeles'] ?? []), 'is_array'))];
+        'modeles' => array_values(array_filter((array) ($j['modeles'] ?? []), 'is_array')),
+        // Le brief (10/12/2026) : un Marketing d'avant ne les a pas (`brief: false`, l'écran le dit).
+        'brief' => is_array($j['briefs'] ?? null),
+        'styles' => array_values(array_filter(array_map(static fn ($x) => is_array($x) && in_array($x['id'] ?? null, AGP_STYLES, true)
+            ? ['id' => $x['id'], 'nom' => agpTexte($x['nom'] ?? null, 40) ?? $x['id'], 'dit' => agpTexte($x['dit'] ?? null, 120), 'fond' => in_array($x['fond'] ?? null, AGP_FONDS, true) ? $x['fond'] : 'creme'] : null,
+            (array) ($j['styles'] ?? [])))),
+        'buts' => array_values(array_filter(array_map(static fn ($x) => is_array($x) && in_array($x['id'] ?? null, AGP_BUTS, true) ? ['id' => $x['id'], 'nom' => agpTexte($x['nom'] ?? null, 80) ?? $x['id'], 'ouvert' => ($x['ouvert'] ?? true) !== false] : null,
+            (array) ($j['buts'] ?? [])))),
+        'briefs' => array_values(array_filter(array_map(static fn ($x) => is_array($x) && ($b = agpBrief($x['brief'] ?? null)) !== null
+            ? ['id' => agpTexte($x['id'] ?? null, 40) ?? '', 'nom' => agpTexte($x['nom'] ?? null, 60) ?? '', 'brief' => $b] : null, array_slice((array) ($j['briefs'] ?? []), 0, AGP_BRIEFS_MAX))))];
 }
 
 /** Le lundi de la semaine d'un jour. */
@@ -201,6 +235,21 @@ function agpProposer(int $sid, array $b, ?callable $http = null): array
 {
     $genre = ($b['genre'] ?? 'proposer') === 'autre' ? 'autre' : 'proposer';
     $corps = ['shop' => (string) $sid, 'genre' => $genre];
+    // Le brief (10/12/2026) : les jours se calculent ici, depuis le calendrier du Marketing ; l'ancien appel (des jours, une
+    // idée) reste reçu pour un onglet pas rechargé.
+    $brief = agpBrief($b['brief'] ?? null);
+    $calcul = null;
+    if ($brief !== null) {
+        $corps['brief'] = agpBriefMarketing($brief);
+        if ($genre === 'proposer') {
+            $cal = agpCalendrier($sid, $http);
+            if (!$cal['lu']) { return [502, ['error' => $cal['erreur']]]; }
+            if (!$cal['brief']) { return [502, ['error' => 'Le Marketing ne connaît pas encore le brief des posts (mise à jour à déployer).']]; }
+            $calcul = agpBriefJours($cal['calendrier'], $brief, $cal['postsMax']);
+            if ($calcul['jours'] === []) { return [422, ['error' => 'Plus aucune place dans le quota du réseau sur ces semaines : rien à proposer.']]; }
+            $b['jours'] = $calcul['jours'];
+        }
+    }
     if ($genre === 'proposer') {
         $jours = array_values(array_unique(array_filter(array_map('agpJour', is_array($b['jours'] ?? null) ? $b['jours'] : []))));
         if ($jours === []) { return [422, ['error' => 'Choisissez au moins un jour.']]; }
@@ -215,8 +264,78 @@ function agpProposer(int $sid, array $b, ?callable $http = null): array
     [$code, $j, $parti] = agpAppel('POST', '/integration/franchise/propositions', $corps, 170, $http);
     if ($code !== 200 || !is_array($j['propositions'] ?? null)) { return agpRefus($code === 200 ? 500 : $code, $j, $parti, false); }
     return [200, ['propositions' => array_map('agpVue', array_values(array_filter($j['propositions'], 'is_array'))),
-        'phrase' => mb_substr((string) ($j['phrase'] ?? ''), 0, 400), 'semaines' => agpSemaines($j['semaines'] ?? null)]];
+        'phrase' => mb_substr((string) ($j['phrase'] ?? ''), 0, 400), 'semaines' => agpSemaines($j['semaines'] ?? null)]
+        + ($calcul !== null ? ['calcul' => $calcul] : [])];
 }
+
+/* --- Le brief (10/12/2026) --------------------------------------------------------------------------------------- */
+
+/**
+ * Un brief venu du navigateur (ou d'un modèle), relu : le but (AGP_BUTS), les produits (des id, 40 au plus ; aucun :
+ * « choisissez pour moi »), avec ou sans prix, la promotion (non, remise 1..90, offre), 1 à 3 semaines, 1 à 3 posts par
+ * semaine, les modèles de dessin (AGP_STYLES). Null : pas un brief.
+ */
+function agpBrief(mixed $b): ?array
+{
+    if (!is_array($b) || !in_array($b['but'] ?? null, AGP_BUTS, true)) { return null; }
+    $promo = in_array($b['promo'] ?? 'non', ['non', 'remise', 'offre'], true) ? (string) ($b['promo'] ?? 'non') : 'non';
+    $produits = array_slice(array_values(array_unique(array_filter(is_array($b['produits'] ?? null) ? $b['produits'] : [],
+        static fn ($x) => is_string($x) && preg_match('/^[\w-]{1,40}$/', $x) === 1))), 0, 40);
+    return ['but' => (string) $b['but'], 'produits' => $b['but'] === 'evenement' ? [] : $produits, 'prix' => ($b['prix'] ?? true) !== false,
+        'promo' => $promo, 'remise' => $promo === 'remise' ? max(1, min(90, (int) ($b['remise'] ?? 15))) : null,
+        'offre' => $promo === 'offre' && is_string($b['offre'] ?? null) ? mb_substr(trim($b['offre']), 0, 60) : null,
+        'semaines' => max(1, min(3, (int) ($b['semaines'] ?? 2))), 'rythme' => max(1, min(3, (int) ($b['rythme'] ?? 2))),
+        'styles' => array_values(array_intersect(AGP_STYLES, array_filter(is_array($b['styles'] ?? null) ? $b['styles'] : [], 'is_string')))];
+}
+
+/** Le brief tel que le Marketing le relit (sans le rythme, que les jours portent déjà). */
+function agpBriefMarketing(array $b): array
+{
+    return array_filter(['but' => $b['but'], 'produits' => $b['produits'], 'prix' => $b['prix'], 'promo' => $b['promo'], 'remise' => $b['remise'], 'offre' => $b['offre'],
+        'styles' => $b['styles']], static fn ($v) => $v !== null);
+}
+
+/**
+ * Le nombre de posts et leurs jours, d'un brief : les N premières semaines du calendrier, dans chacune le rythme
+ * demandé borné par les places du quota ; les jours ouverts, d'abord ceux que le but préfère (AGP_BUT_JOURS) et sans post
+ * déjà prévu, espacés ; `postsMax` au plus. Rend {jours, demandes, semaines: [{lundi, voulus, places, jours}]} — le même
+ * calcul que l'écran montre (`iabCalcul`, dashboard.js).
+ */
+function agpBriefJours(array $cal, array $brief, int $max = AGP_POSTS_MAX): array
+{
+    $places = is_array($cal['places'] ?? null) ? $cal['places'] : [];
+    $parSem = [];
+    foreach ((array) ($cal['jours'] ?? []) as $j) {
+        if (!is_array($j) || agpJour($j['jour'] ?? null) === '') { continue; }
+        $parSem[agpLundi((string) $j['jour'])][] = $j;
+    }
+    ksort($parSem);
+    $pref = AGP_BUT_JOURS[$brief['but']] ?? [];
+    $out = []; $tous = [];
+    foreach (array_slice(array_keys($parSem), 0, $brief['semaines']) as $l) {
+        $libres = (int) ($places[$l] ?? 0);
+        $n = max(0, min($brief['rythme'], $libres, $max - count($tous)));
+        $ouverts = array_values(array_filter($parSem[$l], static fn ($j) => !empty($j['ouvert'])));
+        // Le meilleur jour d'abord : préféré par le but, sans post déjà prévu, le plus tôt.
+        usort($ouverts, static fn ($a, $b) => [!in_array((int) date('N', strtotime($a['jour'])), $pref, true), (int) ($a['prevus'] ?? 0) > 0, $a['jour']]
+            <=> [!in_array((int) date('N', strtotime($b['jour'])), $pref, true), (int) ($b['prevus'] ?? 0) > 0, $b['jour']]);
+        $pris = [];
+        foreach ([2, 1, 0] as $ecart) {
+            foreach ($ouverts as $j) {
+                if (count($pris) >= min($n, count($ouverts))) { break 2; }
+                $d = (string) $j['jour'];
+                if (in_array($d, $pris, true)) { continue; }
+                foreach ($pris as $p) { if (abs((strtotime($d) - strtotime($p)) / 86400) < $ecart) { continue 2; } }
+                $pris[] = $d;
+            }
+        }
+        sort($pris);
+        $out[] = ['lundi' => $l, 'voulus' => $brief['rythme'], 'places' => $libres, 'jours' => $pris];
+        array_push($tous, ...$pris);
+    }
+    return ['jours' => $tous, 'demandes' => $brief['rythme'] * $brief['semaines'], 'semaines' => $out];
+}
+
 
 /** Le lot programmé, au clic du franchisé : [statut, corps]. */
 function agpProgrammer(int $sid, array $b, ?callable $http = null): array

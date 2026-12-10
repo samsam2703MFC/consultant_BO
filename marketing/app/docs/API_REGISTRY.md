@@ -1489,6 +1489,32 @@ routes, de serveur à serveur, avec le jeton de service (`X-Service-Token` = `er
 | `POST /integration/franchise/apercus` | `{shop, proposition}` → `{proposition}` : relue et redessinée (un fond, un jour, un réglage du tiroir) ; même contrôle du produit (422) |
 | `GET /integration/franchise/pub-options?shop=` | les options d'un dark post (`socPpOptions` de « Avec Trooper », sans « sans pub ») et le budget du mois de la boutique ; fermé : `ouvert: false` et la raison |
 
+**Le brief des posts et les six modèles de dessin** (10/12/2026, maquettes consultant_BO `panel/docs/maquettes/assistant-cm-brief`
+et `posts-modeles`, Sam : « Code avec les recos », « Six modèles en 4:5 ») : sans changer de chemin, et compatible avec un
+appel d'avant (tout est facultatif).
+
+- `GET …/calendrier` rend aussi `styles` (les six modèles de dessin, `SOC_VA_STYLES` : vitrine, plein, selection,
+  promotion, mot, rdv, avec leur fond), `buts` (les six buts, `SF_CM_BUTS`) et `briefs` (les modèles de brief du réseau,
+  réglage `cm_briefs`, sinon six par défaut).
+- `POST …/propositions` accepte `brief` `{but, produits[], prix, promo: non|remise|offre, remise, offre, styles[]}` :
+  les produits de la gamme en cours ou d'une campagne du réseau (aucun nommé : tous ceux-là ; un autre : 422), les modèles
+  de post bornés au brief (Troop ne voit que ceux-là et ces produits), un produit par post tant qu'il en reste, la remise
+  ou l'offre du brief. Chaque proposition porte `style`, `autres` (la sélection : deux autres produits de la même gamme
+  au plus), `fond` (celui du style s'il n'est pas choisi) et `sansPrix`.
+- `POST …/posts` et `…/apercus` relisent `style`, `autres` et `sansPrix` ; sans prix, le texte du modèle perd
+  « {prix} € » (`sfSansPrix`) et le post le garde (`fields.sansPrix`) ; un modèle à prix promotionnel ne part pas sans prix.
+- `buts` porte `ouvert` (`sfCmButOuvert`) : un but n'est ouvert que si un modèle de post de l'agent le sert (aujourd'hui,
+  « un événement » est fermé tant que le seul modèle d'événement demande une photo déposée) ; `briefs` ne garde que les
+  modèles de brief qui ont un modèle de post.
+- **Les photos de la Médiathèque d'abord** (10/12/2026, Sam : « prendre aussi et surtout les fichiers de la Médiathèque
+  (swagger) » ; `src/mediateka.php`) : le visuel d'un post (et les deux autres produits d'une sélection) prend d'abord une
+  photo de la Médiathèque de TF Buddy (`GET /media-library?product_id=&kind=image`, admin, lecture seule ; puis
+  `/media-library/{id}/preview?variant=web`, l'original si la variante manque), sinon la photo du webshop comme avant.
+  Retenue : une image du produit, ni archivée ni périmée (`valid_until`), du magasin ou du réseau ; d'abord celle du
+  magasin, puis l'usage réseaux sociaux, puis détourée (`cutout`) pour les styles qui la détourent (pas pour « Plein
+  cadre »), puis la plus récente. Une photo détourée n'est pas détourée une seconde fois. Une lecture par produit et par
+  requête. Codé sur le contrat du swagger de test de TF Buddy, simulé à la recette : pas encore vu sur le vrai TF Buddy.
+
 Ce que ces routes tiennent, et que la recette vérifie :
 
 - **Une boutique, la sienne.** `shop` doit être une boutique du réseau (404 sinon) ; l'espace franchisé fermé par le

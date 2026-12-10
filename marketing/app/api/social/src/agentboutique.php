@@ -25,6 +25,12 @@ declare(strict_types=1);
  * chacun et les programme ensemble par `posts`, en post ou en dark post (une publicité seule, pas sur le mur :
  * src/pubposts.php). Le texte reste celui du modèle.
  *
+ * Le brief (10/12/2026, maquette consultant_BO panel/docs/maquettes/assistant-cm-brief, « Code avec les recos ») : le
+ * calendrier dit les six modèles de dessin (`styles`), les buts et les modèles de brief du réseau (`briefs`, réglage
+ * `cm_briefs`) ; `propositions` reçoit le brief (but, produits de la gamme ou des campagnes, avec ou sans prix, promotion,
+ * styles), relu par `sfCmBrief` (src/assistant.php). Chaque proposition porte son modèle de dessin (`style`), les autres
+ * produits d'une sélection (`autres`) et `sansPrix` : le visuel sans pastille, le texte du modèle sans son prix.
+ *
  * Plus strict que l'espace boutique :
  *  - le texte est celui du modèle (jamais « Avec Trooper », ni un modèle à photo déposée : `sfCmModeles`) ;
  *  - le visuel est dessiné par le serveur (`src/visuel.php`) à partir du modèle et du catalogue : rien ne vient de
@@ -94,6 +100,12 @@ function sfAbCalendrier(string $shop): array
             'periode' => !empty($m['period']), 'produit' => (string) ($m['product'] ?? 'aucun')], sfCmModeles()),
         // « En faire un post » sous une affiche de Troop (10/12/2026) : ouvert tant que le réseau ouvre « Avec Trooper ».
         'affiches' => sfAbAffichesEtat($shop),
+        // Le brief des posts (10/12/2026) : les six modèles de dessin, les buts, les modèles de brief du réseau.
+        'styles' => array_map(static fn ($k, $x) => ['id' => $k, 'nom' => $x['nom'], 'dit' => $x['dit'], 'fond' => $x['fond']], array_keys(SOC_VA_STYLES), SOC_VA_STYLES),
+        // Un but, un modèle de brief : seulement si le réseau ouvre un modèle de post qui le sert (sans photo à déposer) ;
+        // sinon le but est dit fermé et le modèle de brief n'est pas montré — il finirait en refus.
+        'buts' => array_map(static fn ($k, $x) => ['id' => $k, 'nom' => $x, 'ouvert' => sfCmButOuvert($k)], array_keys(SF_CM_BUTS), SF_CM_BUTS),
+        'briefs' => array_values(array_filter(sfCmBriefsReseau(), static fn ($x) => sfCmModelesBrief($x['brief']) !== [])),
     ];
 }
 
@@ -130,15 +142,29 @@ function sfAbVisuel(string $shop, array $tpl, array $n): string
     $L = (string) ((array) (($s['langs'] ?? null) ?: ['fr']))[0] === 'nl' ? 'nl' : 'fr';
     $prod = null;
     if (($n['produit'] ?? null) !== null) { foreach (sfCatalogue($shop) as $p) { if ((string) $p['id'] === (string) $n['produit']) { $prod = $p; } } }
-    $photo = null;
-    if ($prod !== null) {
-        foreach ([[(string) ($prod['photo'] ?? ''), false], [(string) ($prod['img'] ?? ''), true]] as [$src, $cut]) {
-            if ($src === '') { continue; }
-            try { $photo = ['cut' => $cut, 'img' => socVisImage($src)]; break; }
-            catch (Throwable $e) { /* la photo ne se lit pas : la suivante, sinon le post sans image */ }
+    // Le modèle de dessin (10/12/2026, six modèles en 4:5) ; la sélection dessine aussi ses autres produits.
+    $style = socVaStyle($n['style'] ?? null);
+    // La photo : celle de la Médiathèque de TF Buddy d'abord (10/12/2026, « surtout les fichiers de la médiathèque »,
+    // src/mediateka.php), sinon celle du webshop.
+    $photo = $prod !== null ? (socMtkPhoto($prod, $shop, $style) ?? sfAbPhoto($prod)) : null;
+    $autres = [];
+    if ($style === 'selection' && $prod !== null) {
+        foreach (array_slice((array) ($n['autres'] ?? []), 0, 2) as $id) {
+            foreach (sfCatalogue($shop) as $q) { if ((string) $q['id'] === (string) $id) { $autres[] = [$q, socMtkPhoto($q, $shop, $style) ?? sfAbPhoto($q)]; break; } }
         }
     }
-    return socVaPost($s, $tpl, $prod, $n, $L, $photo, socVaFond($n['fond'] ?? null));
+    return socVaPost($s, $tpl, $prod, $n, $L, $photo, socVaFond($n['fond'] ?? null), $style, $autres);
+}
+
+/** La photo d'un produit du catalogue : celle du webshop, sinon l'illustration du catalogue (déjà sans fond) ; null : aucune ne se lit. */
+function sfAbPhoto(array $prod): ?array
+{
+    foreach ([[(string) ($prod['photo'] ?? ''), false], [(string) ($prod['img'] ?? ''), true]] as [$src, $cut]) {
+        if ($src === '') { continue; }
+        try { return ['cut' => $cut, 'img' => socVisImage($src)]; }
+        catch (Throwable $e) { /* la photo ne se lit pas : la suivante, sinon le post sans image */ }
+    }
+    return null;
 }
 
 /**
@@ -244,7 +270,9 @@ function sfAbProgrammer(string $shop, array $b): array
             if (!$fb && !$ig) { throw new HttpError(422, $dark ? 'Un dark post est une publicité Facebook : le réseau ne l’ouvre pas pour ce modèle.' : 'Cochez Facebook ou Instagram.'); }
             $corps = array_filter(['template' => $n['modele'], 'product' => $n['produit'], 'discount' => $n['remise'], 'offer' => $n['offre'], 'promoPrice' => $n['prixPromo'],
                 'from' => $n['du'], 'to' => $n['au'], 'free' => $n['phrase']], static fn ($x) => $x !== null)
-                + ['fb' => $fb, 'ig' => $ig, 'date' => $n['jour'], 'time' => $n['heure']];
+                + ['fb' => $fb, 'ig' => $ig, 'date' => $n['jour'], 'time' => $n['heure']]
+                // Sans prix (le brief) : le texte du modèle perd son prix, jusqu'à la publication.
+                + (!empty($n['sansPrix']) ? ['sansPrix' => true] : []);
             if ($dark) {
                 $pub = is_array($v['pub'] ?? null) ? $v['pub'] : [];
                 $corps['pub'] = ['n' => (int) ($pub['n'] ?? 0)] + (is_numeric($pub['montant'] ?? null) ? ['montant' => (float) $pub['montant']] : []);

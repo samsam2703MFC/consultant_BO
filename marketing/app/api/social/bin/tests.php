@@ -3908,6 +3908,88 @@ check('dark post à son heure : sa pub part, une créa neuve (pas un post de la 
     $suivi === ['lancees' => 1, 'rendues' => 0] && $pkL['statut'] === 'lancee' && str_starts_with((string) $pkL['ad_id'], 'adk') && ($pkAd['dark'] ?? null) === true
     && ($pkAd['origin'] ?? '') === 'dark_boutique' && !isset($pkCr['object_story_id']) && $pkSpec !== [] && (socItem('posts', $pkId)['status'] ?? '') === 'Dark post',
     json_encode([$suivi, $pkL, $pkCr, array_diff_key((array) $pkAd, ['spec' => 1])]));
+
+// Le brief des posts (10/12/2026, maquette panel/docs/maquettes/assistant-cm-brief, « Code avec les recos », puis « Six
+// modèles en 4:5 ») : le but, les produits de la gamme en cours, sans prix, la promotion, les modèles de dessin.
+echo "  le brief des posts : but, produits, sans prix, promotion, modèles de dessin\n";
+check('sans prix : « {prix} € » et ce qui l’introduit quittent le texte du modèle, le reste ne change pas',
+    sfSansPrix('{produit} : {prix} € chez L’Atelier By {ville}. Ouvert {horaires}.') === '{produit} chez L’Atelier By {ville}. Ouvert {horaires}.'
+    && sfSansPrix('{produit}: {prix} € bij L’Atelier By {ville}. Open {horaires}.') === '{produit} bij L’Atelier By {ville}. Open {horaires}.'
+    && sfSansPrix('Ce matin à {ville} : {produit_du_jour}, {prix} €. Ouvert {horaires}.') === 'Ce matin à {ville} : {produit_du_jour}. Ouvert {horaires}.'
+    && sfSansPrix('Notre {produit}, à {prix} € la pièce !') === 'Notre {produit} la pièce !'
+    && sfSansPrix('-{remise} % sur {produit} chez L’Atelier By {ville}.') === '-{remise} % sur {produit} chez L’Atelier By {ville}.',
+    json_encode([sfSansPrix('{produit} : {prix} € chez L’Atelier By {ville}. Ouvert {horaires}.'), sfSansPrix('Ce matin à {ville} : {produit_du_jour}, {prix} €. Ouvert {horaires}.'),
+        sfSansPrix('Notre {produit}, à {prix} € la pièce !')], JSON_UNESCAPED_UNICODE));
+[$code, $bc] = $fr('GET', '/integration/franchise/calendrier', [], ['shop' => '4']);
+check('le calendrier dit les six modèles de dessin (fond par défaut), les six buts (ouverts s’il y a un modèle de post pour eux) et les modèles de brief qui peuvent aboutir',
+    $code === 200 && array_column($bc['styles'] ?? [], 'id') === ['vitrine', 'plein', 'selection', 'promotion', 'mot', 'rdv'] && $bc['styles'][3]['fond'] === 'ruby'
+    && array_column($bc['buts'] ?? [], 'id') === ['venir', 'vendre', 'promo', 'gamme', 'evenement', 'calme']
+    && array_column($bc['buts'], 'ouvert') === array_map('sfCmButOuvert', array_column($bc['buts'], 'id'))
+    && array_column($bc['briefs'] ?? [], 'id') === array_column(array_filter(sfCmBriefsReseau(), static fn ($x) => sfCmModelesBrief($x['brief']) !== []), 'id')
+    && $bc['briefs'][0]['nom'] === 'Le week-end en magasin' && $bc['briefs'][0]['brief']['prix'] === false && $bc['briefs'][1]['brief']['remise'] === 15,
+    json_encode([$code, $bc['buts'] ?? null, $bc['briefs'] ?? null], JSON_UNESCAPED_UNICODE));
+socSettingPut('cm_briefs', [['id' => 'samedi', 'nom' => 'Pains du samedi', 'brief' => ['but' => 'venir', 'prix' => false, 'semaines' => 9, 'rythme' => 1, 'styles' => ['plein', 'inconnu']]],
+    ['nom' => 'Sans but', 'brief' => ['but' => 'rien']]], false);
+[, $bc2] = $fr('GET', '/integration/franchise/calendrier', [], ['shop' => '4']);
+socSettingPut('cm_briefs', null, false);
+check('les modèles de brief réglés par le réseau (`cm_briefs`), relus : bornés, un but inconnu écarté', count($bc2['briefs'] ?? []) === 1 && $bc2['briefs'][0]['nom'] === 'Pains du samedi'
+    && $bc2['briefs'][0]['brief']['semaines'] === 3 && $bc2['briefs'][0]['brief']['styles'] === ['plein'], json_encode($bc2['briefs'] ?? null, JSON_UNESCAPED_UNICODE));
+$bOuv = []; foreach (($bc['calendrier']['jours'] ?? []) as $j) { $l = sfLundi($j['jour']); if ($j['ouvert'] && !isset($bOuv[$l]) && ($bc['calendrier']['places'][$l] ?? 0) >= 1) { $bOuv[$l] = $j['jour']; } }
+$bJours = array_slice(array_values($bOuv), 0, 2);
+$bIds = array_values(array_slice(array_column($pvGamme['produits'] ?? [], 'id'), 0, 2));
+$bAppels = [];
+$troopAvantBrief = TroopCm::$transport;
+TroopCm::$transport = static function (array $c) use (&$bAppels, $bJours, $troopAvantBrief): array {
+    if (($c['op'] ?? '') !== 'proposer') { return $troopAvantBrief($c); }
+    $bAppels[] = $c;
+    // Troop prend deux fois le même produit et un modèle à remise : le serveur ramène tout au brief.
+    return [200, ['phrase' => 'Voici vos posts.', 'propositions' => array_map(static fn ($j) => ['jour' => $j, 'heure' => '17:00', 'modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20], $bJours)]];
+};
+$bBrief = ['but' => 'venir', 'produits' => $bIds, 'prix' => false, 'promo' => 'non', 'styles' => []];
+[$code, $bp] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => $bJours, 'brief' => $bBrief]);
+$bPr = $bp['propositions'] ?? [];
+$bCtx = $bAppels[0]['contexte'] ?? [];
+check('brief : Troop le reçoit (but, sans prix, un produit par post) et ne voit que les modèles et les produits du brief',
+    $code === 200 && ($bAppels[0]['demande']['brief']['but'] ?? '') === 'venir' && ($bAppels[0]['demande']['brief']['prix'] ?? null) === false
+    && str_contains((string) ($bAppels[0]['demande']['idee'] ?? ''), 'sans prix') && array_column($bCtx['modeles'] ?? [], 'id') === ['fp-produit']
+    && array_column($bCtx['catalogue'] ?? [], 'id') !== [] && !array_diff(array_column($bCtx['catalogue'] ?? [], 'id'), $bIds),
+    json_encode([$code, $bp['error'] ?? null, $bAppels[0]['demande'] ?? null, array_column($bCtx['modeles'] ?? [], 'id'), array_column($bCtx['catalogue'] ?? [], 'id'), $bIds], JSON_UNESCAPED_UNICODE));
+check('brief : chaque proposition relue — le modèle du brief (pas de remise), un produit du brief par post, sans prix (ni « € » dans le texte), « En vitrine » puis « Le rendez-vous »',
+    count($bPr) === count($bJours) && count($bJours) === 2 && array_column($bPr, 'modele') === ['fp-produit', 'fp-produit'] && array_column($bPr, 'remise') === [null, null]
+    && array_column($bPr, 'sansPrix') === [true, true] && !str_contains($bPr[0]['texte'] . $bPr[1]['texte'], '€') && str_contains($bPr[0]['texte'], 'chez L’Atelier By')
+    && array_column($bPr, 'style') === ['vitrine', 'rdv'] && array_column($bPr, 'fond') === ['creme', 'noir'] && in_array($bPr[0]['produit'], $bIds, true)
+    && (count($bIds) < 2 || $bPr[0]['produit'] !== $bPr[1]['produit']) && preg_match('#^data:image/jpeg;base64,#', (string) $bPr[0]['image']) === 1 && $bPr[0]['erreurs'] === [],
+    json_encode(array_map(static fn ($p) => array_diff_key($p, ['image' => 1]), $bPr), JSON_UNESCAPED_UNICODE));
+[$c1, $x1] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => $bJours, 'brief' => ['but' => 'venir', 'produits' => ['p999']]]);
+[$c2] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => $bJours, 'brief' => ['but' => 'inventer']]);
+[$c3] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => $bJours, 'brief' => ['but' => 'venir', 'promo' => 'gratuit']]);
+check('brief : un produit hors de la gamme en cours et des campagnes, un but ou une promotion inconnus : 422, Troop n’est pas appelé', $c1 === 422 && str_contains((string) $x1['error'], 'gamme en cours')
+    && $c2 === 422 && $c3 === 422 && count($bAppels) === 1, json_encode([$c1, $x1, $c2, $c3, count($bAppels)]));
+[$code, $bq] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => $bJours,
+    'brief' => ['but' => 'promo', 'produits' => $bIds, 'prix' => true, 'promo' => 'remise', 'remise' => 15]]);
+$bQr = $bq['propositions'] ?? [];
+check('brief « une promotion » : le modèle à remise, la remise du brief (15 %), le dessin « La promotion » sur Ruby, le prix gardé',
+    $code === 200 && array_column($bQr, 'modele') === ['fp-remise', 'fp-remise'] && array_column($bQr, 'remise') === [15, 15] && array_column($bQr, 'style') === ['promotion', 'promotion']
+    && array_column($bQr, 'fond') === ['ruby', 'ruby'] && array_column($bQr, 'sansPrix') === [false, false], json_encode(array_map(static fn ($p) => array_diff_key($p, ['image' => 1]), $bQr), JSON_UNESCAPED_UNICODE));
+[$code, $bs] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => $bJours,
+    'brief' => ['but' => 'gamme', 'produits' => [], 'prix' => false, 'promo' => 'non', 'styles' => ['selection', 'mot']]]);
+$bSr = $bs['propositions'] ?? [];
+check('brief « la gamme du moment », styles choisis : la sélection quand la gamme a d’autres produits (deux au plus), sinon le mot du boulanger ; rien d’autre',
+    $code === 200 && count($bSr) === 2 && !array_diff(array_column($bSr, 'style'), ['selection', 'mot'])
+    && array_filter($bSr, static fn ($p) => $p['style'] === 'selection' && ($p['autres'] === [] || count($p['autres']) > 2 || in_array($p['produit'], $p['autres'], true))) === []
+    && array_filter($bSr, static fn ($p) => $p['style'] !== 'selection' && $p['autres'] !== []) === [],
+    json_encode(array_map(static fn ($p) => array_diff_key($p, ['image' => 1, 'texte' => 1]), $bSr), JSON_UNESCAPED_UNICODE));
+TroopCm::$transport = $troopAvantBrief;
+// Programmés : le dessin et « sans prix » repartent avec la proposition et sont relus ; le post publié n'a pas de prix.
+$bLot = array_map(static fn ($p) => array_intersect_key($p, array_flip(['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'style', 'autres', 'sansPrix'])), $bPr);
+[$code, $bR] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => $bLot]);
+$bNeuf = array_values(array_filter((array) ($bR['resultats'] ?? []), static fn ($x) => !empty($x['ok']) && empty($x['deja'])))[0] ?? [];
+$bPost = socItem('posts', (string) ($bNeuf['id'] ?? '-'));
+check('brief programmé : les posts partent sans prix (texte FR et NL, champ gardé), au quota comme les autres', $code === 200 && ($bR['programmes'] ?? 0) >= 1
+    && count(array_filter((array) ($bR['resultats'] ?? []), static fn ($x) => !empty($x['ok']))) === count($bLot) && $bPost !== null
+    && !str_contains((string) $bPost['text'] . (string) $bPost['textNl'], '€') && !str_contains((string) $bPost['text'], '{prix}') && ($bPost['fields']['sansPrix'] ?? null) === true
+    && str_contains((string) $bPost['textNl'], 'bij L’Atelier By'), json_encode([$code, $bR, $bPost['text'] ?? null, $bPost['textNl'] ?? null], JSON_UNESCAPED_UNICODE));
+foreach ((array) ($bR['resultats'] ?? []) as $x) { if (!empty($x['id']) && empty($x['deja'])) { Db::exec('DELETE FROM mar_sa_publication WHERE content_id = ?', [$x['id']]); socItemDelete('posts', (string) $x['id']); } }
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 $ppId6 = $pkId;
 
@@ -4643,6 +4725,80 @@ $vaTraitCreme = socVaSvg($vaR + ['produit' => socVisImage('img/illus/products/co
 check('une illustration du catalogue (au trait) prend la couleur claire d’un fond foncé ; une photo détourée garde ses couleurs ; sur Crème, pas de filtre',
     str_contains($vaTrait, 'filter="url(#va-teinte-p)"') && str_contains($vaTrait, '<filter id="va-teinte-p"><feFlood flood-color="#F5EFE4"/>')
     && !str_contains($vaPhotoRuby, 'va-teinte') && !str_contains($vaTraitCreme, 'va-teinte'));
+// Les six modèles de dessin (10/12/2026, « Six modèles en 4:5 ») : chacun son dessin, et « En vitrine » quand les données
+// ne le permettent pas ; sans prix, rien du prix (la remise reste, c'est la promotion).
+$vaImg = socVisImage('img/illus/products/cookies.png');
+$vaPx = socVaDonnees($vaShop, $tplsF['fp-produit'], $vaCookie, ['jour' => '2026-12-19'], 'fr');
+$vaSp = socVaDonnees($vaShop, $tplsF['fp-produit'], $vaCookie, ['jour' => '2026-12-19', 'sansPrix' => true], 'fr');
+$vaRsp = socVaDonnees($vaShop, $tplsF['fp-remise'], $vaCookie, ['remise' => 20, 'du' => '2026-12-07', 'au' => '2026-12-13', 'sansPrix' => true], 'fr');
+$vaAvec = ['produit' => $vaImg, 'produitDetoure' => true];
+$vaS = [
+    'plein' => socVaSvg($vaSp + $vaAvec + ['photoBrute' => $vaImg], socVaLogo('creme'), 'creme', 'plein'),
+    'selection' => socVaSvg($vaPx + $vaAvec + ['produits' => [['titre' => 'Cookie chocolat', 'prix' => '2,80 €', 'img' => $vaImg, 'detoure' => true, 'trait' => false],
+        ['titre' => 'Cookie noisette', 'prix' => '3,00 €', 'img' => $vaImg, 'detoure' => true, 'trait' => false]]], socVaLogo('creme'), 'creme', 'selection'),
+    'promotion' => socVaSvg($vaR + $vaAvec, socVaLogo('ruby'), 'ruby', 'promotion'),
+    'mot' => socVaSvg($vaSp + $vaAvec, socVaLogo('abricot'), 'abricot', 'mot'),
+    'rdv' => socVaSvg(array_replace($vaSp, ['heuresBoutique' => ['07:00', '18:00']]) + $vaAvec, socVaLogo('noir'), 'noir', 'rdv'),
+    'vitrine' => socVaSvg($vaSp + $vaAvec, socVaLogo('creme'), 'creme', 'vitrine'),
+];
+check('six modèles de dessin, chacun le sien (1080 × 1350) : plein cadre, sélection (noms et prix), promotion en très grand, mot du boulanger, rendez-vous (le jour, les heures)',
+    !array_filter($vaS, static fn ($x) => !str_contains($x, 'viewBox="0 0 1080 1350"')) && count(array_unique($vaS)) === 6
+    && str_contains($vaS['selection'], '>NOTRE SÉLECTION<') && str_contains($vaS['selection'], '>Cookie noisette<') && str_contains($vaS['selection'], '>3,00 €<')
+    && str_contains($vaS['promotion'], '>-20 %<') && str_contains($vaS['promotion'], '<rect width="1080" height="1350" fill="#8D1D2C"/>')
+    && str_contains($vaS['mot'], '« ') && str_contains($vaS['mot'], 'L’ÉQUIPE DE HALLE') && str_contains(mb_strtoupper($vaS['rdv']), 'SAMEDI 19 DÉCEMBRE') && str_contains($vaS['rdv'], '7:00 – 18:00')
+    && !str_contains($vaS['plein'], 'width="1020" height="1290"') && str_contains($vaS['vitrine'], 'width="1020" height="1290"'), json_encode(array_map(static fn ($x) => strlen($x), $vaS)));
+check('sans prix : ni pastille ni « € » sur le dessin (vitrine, plein cadre, mot, rendez-vous) ; la remise reste, sans le prix barré',
+    $vaSp['pastille'] === '' && $vaSp['sous'] === '' && $vaPx['pastille'] === '2,80 €' && $vaRsp['pastille'] === '-20 %' && $vaRsp['grand'] === '-20 %' && $vaRsp['sous'] === ''
+    && !str_contains($vaS['vitrine'] . $vaS['plein'] . $vaS['mot'] . $vaS['rdv'], '€'), json_encode([$vaSp['pastille'], $vaRsp]));
+check('un modèle que les données ne permettent pas se dessine « En vitrine » : la sélection d’un seul produit, la promotion sans remise, le plein cadre sans photo ; un nom inconnu aussi',
+    socVaSvg($vaSp + $vaAvec, socVaLogo('creme'), 'creme', 'selection') === $vaS['vitrine'] && socVaSvg($vaSp + $vaAvec, socVaLogo('creme'), 'creme', 'promotion') === $vaS['vitrine']
+    && socVaSvg($vaSp + $vaAvec, socVaLogo('creme'), 'creme', 'plein') === $vaS['vitrine'] && socVaStyle('carrousel') === 'vitrine'
+    && array_keys(SOC_VA_STYLES) === ['vitrine', 'plein', 'selection', 'promotion', 'mot', 'rdv']);
+echo "  les photos des posts prises d’abord dans la Médiathèque de TF Buddy (src/mediateka.php)\n";
+$mtk = static fn (int $id, array $x = []) => $x + ['id' => $id, 'mime_type' => 'image/png', 'product_id' => 12, 'product_ids' => [], 'shop_id' => null, 'cutout' => 0, 'usages' => [],
+    'valid_until' => null, 'archived_at' => null, 'created_at' => '2026-12-01 10:00:00'];
+$mtkL = [$mtk(1), $mtk(2, ['cutout' => 1]), $mtk(3, ['shop_id' => 5, 'cutout' => 1]), $mtk(4, ['valid_until' => '2026-12-01', 'cutout' => 1]), $mtk(5, ['archived_at' => '2026-12-02', 'cutout' => 1]),
+    $mtk(6, ['mime_type' => 'video/mp4', 'cutout' => 1]), $mtk(7, ['product_id' => 99, 'cutout' => 1])];
+check('Médiathèque : pour un dessin qui pose le produit seul, la photo détourée ; pour « Plein cadre », une vraie photo ; jamais un autre magasin, un média échu, archivé, une vidéo, un autre produit',
+    socMtkChoisir($mtkL, 12, 4, 'vitrine', '2026-12-10') === ['id' => 2, 'cutout' => true] && socMtkChoisir($mtkL, 12, 4, 'plein', '2026-12-10') === ['id' => 1, 'cutout' => false]
+    && socMtkChoisir(array_slice($mtkL, 2), 12, 4, 'vitrine', '2026-12-10') === null, json_encode([socMtkChoisir($mtkL, 12, 4, 'vitrine', '2026-12-10'), socMtkChoisir($mtkL, 12, 4, 'plein', '2026-12-10')]));
+check('Médiathèque : la photo du magasin avant celle du réseau, l’usage « réseaux sociaux » avant un autre, le produit lié parmi d’autres (`product_ids`), la plus récente à égalité',
+    socMtkChoisir([$mtk(1, ['cutout' => 1]), $mtk(3, ['shop_id' => 4])], 12, 4, 'vitrine', '2026-12-10')['id'] === 3
+    && socMtkChoisir([$mtk(1, ['usages' => ['print']]), $mtk(2, ['usages' => ['social', 'print']])], 12, 4, 'plein', '2026-12-10')['id'] === 2
+    && socMtkChoisir([$mtk(8, ['product_id' => 3, 'product_ids' => [3, 12]])], 12, 4, 'plein', '2026-12-10')['id'] === 8
+    && socMtkChoisir([$mtk(1, ['created_at' => '2026-12-05']), $mtk(2, ['created_at' => '2026-11-01'])], 12, 4, 'plein', '2026-12-10')['id'] === 1);
+$mtkPng = $vaPng(static function ($im) { imagefill($im, 0, 0, imagecolorallocate($im, 120, 60, 30)); }, 80, 100);
+$mtkAppels = []; $mtkAvant = Tfb::$transport; $mtkWeb = true; $mtkPanne = false;
+Tfb::$transport = static function (string $m, string $url, array $h, ?string $body) use (&$mtkAppels, &$mtkWeb, &$mtkPanne, $mtkAvant, $mtk, $mtkPng): array {
+    $p = (string) parse_url($url, PHP_URL_PATH);
+    if (str_contains($p, '/media-library') || str_contains($url, 'mtk.r2.dev')) { $mtkAppels[] = [$m, $url]; }
+    if ($mtkPanne && str_contains($p, '/media-library')) { return [503, '{}']; }
+    if ($p === '/api/v1/media-library') { return [200, json_encode(['data' => ['items' => [$mtk(41), $mtk(42, ['cutout' => 1]), $mtk(43, ['shop_id' => 5, 'cutout' => 1])], 'page' => 1, 'pages' => 1, 'total' => 3]])]; }
+    if (preg_match('#^/api/v1/media-library/(\d+)/preview$#', $p, $mm)) {
+        if (!$mtkWeb && str_contains($url, 'variant=web')) { return [404, '{"error":"variant"}']; }
+        return [200, json_encode(['data' => ['url' => 'https://mtk.r2.dev/m' . $mm[1] . (str_contains($url, 'variant=web') ? '-web' : '') . '.png', 'mime_type' => 'image/png']])];
+    }
+    if (str_contains($url, 'mtk.r2.dev')) { return [200, $mtkPng]; }
+    return $mtkAvant($m, $url, $h, $body);
+};
+socMtkOublier();
+$mtkPh = socMtkPhoto(['id' => 'p12', 'apiId' => 12, 'name' => 'Cougnou'], '4', 'vitrine');
+check('Médiathèque : un post « En vitrine » prend la photo détourée du produit (lien signé, version web), lue par son lien ; elle est posée sans second détourage',
+    $mtkPh !== null && $mtkPh['mtk'] === 42 && $mtkPh['detoure'] === true && $mtkPh['img']['w'] === 80 && str_starts_with($mtkPh['img']['data'], 'data:image/png;base64,')
+    && ($mtkAppels[0][1] ?? '') === Tfb::base() . '/media-library?product_id=12&kind=image' && str_contains($mtkAppels[1][1] ?? '', '/media-library/42/preview?variant=web')
+    && str_contains($mtkAppels[2][1] ?? '', 'm42-web.png') && count(array_filter($mtkAppels, static fn ($a) => $a[0] !== 'GET')) === 0
+    && socVaProduitImage($mtkPh) === ['produit' => $mtkPh['img'], 'produitDetoure' => true, 'produitTrait' => false], json_encode([$mtkAppels, $mtkPh['mtk'] ?? null]));
+$mtkAppels = []; $mtkWeb = false;
+$mtkPh2 = socMtkPhoto(['id' => 'p12', 'apiId' => 12], '4', 'plein');
+check('Médiathèque : la liste d’un produit est lue une fois par appel ; sans version web, l’original ; « Plein cadre » prend la vraie photo',
+    $mtkPh2 !== null && $mtkPh2['mtk'] === 41 && $mtkPh2['detoure'] === false && count(array_filter($mtkAppels, static fn ($a) => str_contains($a[1], 'product_id='))) === 0
+    && str_contains(end($mtkAppels)[1], 'm41.png'), json_encode($mtkAppels));
+socMtkOublier(); $mtkPanne = true;
+check('Médiathèque muette, ou une gamme (pas un produit) : rien — le post prend la photo du webshop', socMtkPhoto(['id' => 'p12', 'apiId' => 12], '4', 'vitrine') === null
+    && socMtkPhoto(['id' => 'g3', 'apiId' => 3, 'kind' => 'gamme'], '4', 'vitrine') === null);
+Tfb::$transport = $mtkAvant; socMtkOublier();
+check('Médiathèque : en lecture seulement (jamais /admin/media-library depuis un post)', !str_contains((string) file_get_contents(__DIR__ . '/../src/mediateka.php'), "Tfb::get('/admin")
+    && !preg_match('#(post|put|patch|delete)[^\n]*media-library#i', (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents(__DIR__ . '/../src/mediateka.php'))));
 $vaUrls = [];
 $vaFacadePng = $vaPng(static function ($im, $w, $h) { imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255)); imagerectangle($im, 30, 30, 170, 120, imagecolorallocate($im, 141, 29, 44)); });
 SocVaLanding::$transport = static function (string $url) use (&$vaUrls, $vaFacadePng): array {

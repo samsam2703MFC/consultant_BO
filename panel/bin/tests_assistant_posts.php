@@ -249,13 +249,85 @@ verifie('le résultat dit le dark post et son montant ; le journal le dit', $r['
 [$code] = route('wr_assistant_posts_programmer', ['shop' => '4', 'propositions' => [['jour' => $d(2), 'modele' => 'fp-produit', 'type' => 'post', 'pub' => ['n' => 3]]]]);
 verifie('un post (pas dark) ne porte jamais de budget', !isset($APPELS[0]['corps']['propositions'][0]['pub']), json_encode($APPELS[0]['corps'] ?? null));
 
+echo "Le brief des posts : le but, les produits, le prix, la promotion, le rythme, le style (10/12/2026)\n";
+verifie('un brief sans but connu n’en est pas un', agpBrief(null) === null && agpBrief([]) === null && agpBrief(['but' => 'gagner']) === null && agpBrief('venir') === null);
+$bf = agpBrief(['but' => 'promo', 'produits' => ['p1', 'p1', '<b>', 7, 'p2'], 'prix' => false, 'promo' => 'remise', 'remise' => 200, 'semaines' => 9, 'rythme' => 0,
+    'styles' => ['plein', 'story', 'mot', 7], 'shop' => 5]);
+verifie('relu : produits lisibles une fois, sans prix, remise bornée à 90, 3 semaines au plus, 1 post au moins, styles connus seulement, rien d’autre',
+    $bf === ['but' => 'promo', 'produits' => ['p1', 'p2'], 'prix' => false, 'promo' => 'remise', 'remise' => 90, 'offre' => null, 'semaines' => 3, 'rythme' => 1, 'styles' => ['plein', 'mot']], json_encode($bf));
+$bf = agpBrief(['but' => 'evenement', 'produits' => ['p1'], 'promo' => 'offre', 'offre' => '  1 café offert  ', 'semaines' => 1, 'rythme' => 3]);
+verifie('un événement n’a pas de produit ; une offre garde sa phrase ; le prix par défaut', $bf['produits'] === [] && $bf['offre'] === '1 café offert' && $bf['prix'] === true && $bf['remise'] === null, json_encode($bf));
+verifie('une promotion inconnue devient « non »', agpBrief(['but' => 'venir', 'promo' => 'gratuit'])['promo'] === 'non');
+verifie('au Marketing : sans le rythme ni les semaines (les jours les portent), sans champ vide', agpBriefMarketing(agpBrief(['but' => 'venir', 'prix' => false]))
+    === ['but' => 'venir', 'produits' => [], 'prix' => false, 'promo' => 'non', 'styles' => []], json_encode(agpBriefMarketing(agpBrief(['but' => 'venir', 'prix' => false]))));
+
+$calc = agpBriefJours($cal, agpBrief(['but' => 'venir', 'semaines' => 2, 'rythme' => 2]));
+verifie('« Faire venir », 2 semaines, 2 par semaine : la fin de semaine (jeudi, samedi), deux jours d’écart, 4 posts', $calc['jours'] === [$d(3), $d(5), $d(10), $d(12)] && $calc['demandes'] === 4
+    && count($calc['semaines']) === 2 && $calc['semaines'][0] === ['lundi' => $d(0), 'voulus' => 2, 'places' => 2, 'jours' => [$d(3), $d(5)]], json_encode($calc));
+$calP = $cal; $calP['places'] = [$d(0) => 3, $d(7) => 3, $d(14) => 3];
+$calc = agpBriefJours($calP, agpBrief(['but' => 'promo', 'semaines' => 1, 'rythme' => 3]));
+verifie('« Une promotion », 3 posts en une semaine : lundi, mercredi, vendredi', $calc['jours'] === [$d(0), $d(2), $d(4)], json_encode($calc));
+$calc = agpBriefJours($cal, agpBrief(['but' => 'calme', 'semaines' => 3, 'rythme' => 3]));
+verifie('le quota borne : 3 voulus, 2 places par semaine → 6 posts, 9 demandés ; « Jours calmes » : lundi et mercredi', count($calc['jours']) === 6 && $calc['demandes'] === 9
+    && $calc['semaines'][0]['jours'] === [$d(0), $d(2)] && $calc['semaines'][0]['voulus'] === 3 && $calc['semaines'][0]['places'] === 2, json_encode($calc));
+$calF = $cal; $calF['jours'][3]['ouvert'] = false; $calF['jours'][5]['prevus'] = 1; $calF['places'][$d(7)] = 0;
+$calc = agpBriefJours($calF, agpBrief(['but' => 'venir', 'semaines' => 2, 'rythme' => 2]));
+verifie('un jour fermé et un jour qui a déjà un post passent après (vendredi, puis le premier jour libre à deux jours d’écart) ; une semaine pleine ne donne rien', $calc['semaines'][0]['jours'] === [$d(0), $d(4)] && $calc['semaines'][1]['jours'] === [], json_encode($calc));
+$calc = agpBriefJours(['jours' => $jours, 'places' => [$d(0) => 9, $d(7) => 9, $d(14) => 9]], agpBrief(['but' => 'gamme', 'semaines' => 3, 'rythme' => 3]), 4);
+verifie('jamais plus que le maximum du réseau', count($calc['jours']) === 4, json_encode($calc));
+verifie('un calendrier vide : rien', agpBriefJours([], agpBrief(['but' => 'venir']))['jours'] === []);
+
+$calBrief = $calRep + ['styles' => [['id' => 'vitrine', 'nom' => 'Vitrine', 'dit' => 'La photo du produit', 'fond' => 'creme'], ['id' => 'story', 'nom' => 'Story'], ['id' => 'rdv', 'nom' => 'Rendez-vous', 'fond' => 'violet']],
+    'buts' => [['id' => 'venir', 'nom' => 'Faire venir en magasin'], ['id' => 'evenement', 'nom' => 'Un événement', 'ouvert' => false], ['id' => 'x', 'nom' => 'X']],
+    'briefs' => [['id' => 'weekend', 'nom' => 'Le week-end en magasin', 'brief' => ['but' => 'venir', 'prix' => false, 'semaines' => 2, 'rythme' => 2]], ['id' => 'cassé', 'brief' => ['but' => '?']]]];
+$REPONSE = static fn () => [200, $calBrief, '', true];
+[$code, $r] = route('ep_assistant_posts', [], ['shop' => '4']);
+verifie('le calendrier passe les styles (un inconnu écarté, un fond inconnu devient crème), les buts et les modèles de brief du réseau (relus)', $r['brief'] === true
+    && array_column($r['styles'], 'id') === ['vitrine', 'rdv'] && $r['styles'][1]['fond'] === 'creme' && array_column($r['buts'], 'id') === ['venir', 'evenement'] && $r['buts'][0]['ouvert'] === true && $r['buts'][1]['ouvert'] === false
+    && count($r['briefs']) === 1 && $r['briefs'][0]['brief']['prix'] === false && $r['briefs'][0]['brief']['rythme'] === 2, json_encode([$r['styles'], $r['buts'], $r['briefs']]));
+$REPONSE = static fn () => [200, $calRep, '', true];
+[$code, $r] = route('ep_assistant_posts', [], ['shop' => '4']);
+verifie('un Marketing d’avant le brief : `brief: false` (l’écran dit « mise à jour à déployer »)', $r['brief'] === false && $r['briefs'] === [], json_encode($r['brief']));
+
+$REPONSE = static function ($url, $m, $corps) use ($calBrief, $prop) {
+    if ($m === 'GET') { return [200, $calBrief, '', true]; }
+    return [200, ['propositions' => [$prop + ['style' => 'plein', 'autres' => ['p2', '<x>'], 'sansPrix' => true]], 'phrase' => 'Voilà.', 'semaines' => []], '', true];
+};
+[$code, $r] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => [$d(1)], 'idee' => 'les bûches',
+    'brief' => ['but' => 'venir', 'produits' => ['p1'], 'prix' => false, 'semaines' => 2, 'rythme' => 2, 'styles' => ['plein']]]);
+$c = $APPELS[1]['corps'] ?? [];
+verifie('avec un brief : le calendrier lu d’abord, les jours calculés ici (ceux du navigateur ignorés), le brief et l’idée partent',
+    $code === 200 && count($APPELS) === 2 && $APPELS[0]['methode'] === 'GET' && $c['jours'] === [$d(3), $d(5), $d(10), $d(12)] && $c['idee'] === 'les bûches'
+    && $c['brief'] === ['but' => 'venir', 'produits' => ['p1'], 'prix' => false, 'promo' => 'non', 'styles' => ['plein']], json_encode($c));
+verifie('l’écran reçoit le calcul (par semaine) et, pour chaque post, son style, ses autres produits (lisibles) et « sans prix »', $r['calcul']['demandes'] === 4 && count($r['calcul']['semaines']) === 2
+    && $r['propositions'][0]['style'] === 'plein' && $r['propositions'][0]['autres'] === ['p2'] && $r['propositions'][0]['sansPrix'] === true, json_encode($r));
+$REPONSE = static fn () => [200, $calRep, '', true];
+[$code, $r] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'brief' => ['but' => 'venir']]);
+verifie('un brief vers un Marketing d’avant : 502 « mise à jour à déployer », rien n’est demandé à Troop', $code === 502 && str_contains($r['error'], 'mise à jour') && count($APPELS) === 1, json_encode($r));
+$calVide = $calBrief; $calVide['calendrier']['places'] = [$d(0) => 0, $d(7) => 0, $d(14) => 0];
+$REPONSE = static fn () => [200, $calVide, '', true];
+[$code, $r] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'brief' => ['but' => 'venir']]);
+verifie('plus de place dans le quota : 422 dit, rien ne part à Troop', $code === 422 && str_contains($r['error'], 'quota') && count($APPELS) === 1, json_encode($r));
+$REPONSE = static fn () => [200, ['propositions' => [$prop], 'phrase' => '', 'semaines' => []], '', true];
+[$code, $r] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'autre', 'jour' => $d(0), 'propositions' => [$prop + ['style' => 'mot', 'sansPrix' => true, 'autres' => ['p3']]],
+    'brief' => ['but' => 'vendre', 'styles' => ['mot']]]);
+$c = $APPELS[0]['corps'] ?? [];
+verifie('« Une autre idée » avec le brief : il part, sans lire le calendrier ; la proposition garde son style, ses autres produits et « sans prix »', $code === 200 && count($APPELS) === 1
+    && $c['brief']['but'] === 'vendre' && $c['propositions'][0]['style'] === 'mot' && $c['propositions'][0]['sansPrix'] === true && $c['propositions'][0]['autres'] === ['p3'], json_encode($c));
+$REPONSE = static fn () => [200, ['resultats' => [], 'programmes' => 0, 'semaines' => []], '', true];
+[$code] = route('wr_assistant_posts_programmer', ['shop' => '4', 'propositions' => [['jour' => $d(2), 'modele' => 'fp-produit', 'produit' => 'p1', 'style' => 'story', 'sansPrix' => 'oui', 'autres' => 'p2'],
+    ['jour' => $d(3), 'modele' => 'fp-produit', 'produit' => 'p1', 'style' => 'selection', 'sansPrix' => true, 'autres' => ['p2', 'p3', 'p4']]]]);
+$c = $APPELS[0]['corps']['propositions'] ?? [];
+verifie('à la programmation : un style inconnu, un « sans prix » qui n’est pas vrai, des autres illisibles ne partent pas ; deux autres produits au plus',
+    !isset($c[0]['style']) && !isset($c[0]['sansPrix']) && !isset($c[0]['autres']) && $c[1]['style'] === 'selection' && $c[1]['sansPrix'] === true && $c[1]['autres'] === ['p2', 'p3'], json_encode($c));
+
 echo "Rien n’est gardé au cockpit\n";
 $src = (string) file_get_contents(__DIR__ . '/../src/assistant_posts.php');
 verifie('le module ne lit ni n’écrit aucune table (ni Db::, ni mar_, ni ai_tro_)', !preg_match('/\bDb::|\bmar_[a-z]|ai_tro_/', (string) preg_replace('#/\*.*?\*/|//[^\n]*#s', '', $src)));
 verifie('les routes sont branchées, sous le préfixe ouvert aux magasins', ($idx = (string) file_get_contents(__DIR__ . '/../../shared/public/api/index.php')) !== ''
     && str_contains($idx, "'/assistant/magasin/posts'") && str_contains($idx, "'/assistant/magasin/posts/propositions'") && str_contains($idx, "'/assistant/magasin/posts/programmer'")
     && str_contains($idx, "'/assistant/magasin/posts/produits'") && str_contains($idx, "'/assistant/magasin/posts/pub'") && str_contains($idx, "'/assistant/magasin/posts/prets'")
-    && str_contains($idx, "'/assistant/magasin/posts/apercu'")
+    && str_contains($idx, "'/assistant/magasin/posts/apercu'") && str_contains($idx, "'/assistant/magasin/posts/briefs'")
     && str_contains((string) file_get_contents(__DIR__ . '/../../shared/src/acces.php'), "'/assistant/magasin'"));
 
 echo "\n$ok ok, $ko KO\n";

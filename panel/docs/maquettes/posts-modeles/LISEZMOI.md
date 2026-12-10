@@ -45,3 +45,12 @@ manager les alterne et propose celui qui sert le but), puis le format.
 3. « Le style » devient-il une ligne du brief (recommandé : oui, « au choix de l'agent » par défaut) ?
 
 Rejouer : `node capturer.cjs` (le banc ouvre `maquette.html` et `?v=vues`).
+
+## Code (10/12/2026, Sam : « Six modèles en 4:5 »)
+
+Les six modèles, en 4:5 seulement, dessinés par le Marketing (`marketing/app/api/social/src/visuel_affiche.php`,
+`SOC_VA_STYLES`) : En vitrine, Plein cadre (l'étiquette crème derrière le logo), La sélection, La promotion, Le mot du
+boulanger (les phrases par défaut sont proposées ici, le réseau peut les remplacer), Le rendez-vous. « Le style » est une
+ligne du brief, « au choix de l'agent » par défaut. Ni carré, ni story, ni carrousel. Les photos viennent d'abord de la
+Médiathèque de TF Buddy (`mediateka.php`), sinon du webshop. Reste vu au banc : un léger halo clair autour d'une photo
+détourée sur le fond noir.

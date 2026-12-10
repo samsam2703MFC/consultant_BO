@@ -53,3 +53,31 @@ week-end, sans prix »), l'agent remplit ce qu'il comprend et ne demande que le 
    seulement ceux du réseau ?
 4. **Le but** décide-t-il des jours (comme dessiné), ou le franchisé choisit-il toujours ses jours au calendrier ?
 5. **« Préparer mes posts »** (les posts prêts par produit, codés le 10/12) : il commence aussi par le brief ?
+
+## Code (10/12/2026, Sam : « Code avec les recos », puis « Six modèles en 4:5 »)
+
+Les réponses : 1 l'agent demande ; 2 A, le Marketing retire le prix du texte du modèle ; 3 les modèles du réseau (réglés
+au Marketing, lus par le calendrier) et « Mes modèles » du magasin ; 4 le but décide des jours ; 5 laissé ouvert : choix
+fait ici, « Préparer mes posts » garde les posts prêts par produit, avec un lien « Dites-moi plutôt ce que vous voulez :
+le brief › » au-dessus du pied. Une sixième ligne, **« Le style »** (les six modèles de dessin, `../posts-modeles/`),
+« au choix de l'agent » par défaut.
+
+- **L'écran** : le bloc `IAB` / `iab*` de `public/dashboard/dashboard.js` (`.iab-*` de `dashboard.css`), sur la page
+  seulement. À gauche, dans le fil du community manager, la question en cours et ses réponses d'un clic (`iabQuestion`),
+  les réponses données en une ligne ; à droite, dans « Sa réponse », « Partir d'un modèle » (le réseau, une campagne du
+  réseau, Mes modèles avec « retirer ») ou le brief (six lignes, « changer » sur chacune), puis le nombre de posts
+  (`iabCalcul`, la règle d'`agpBriefJours` ; le serveur refait le calcul et fait foi), « Enregistrer comme modèle » et
+  « Proposer les N posts ». Les posts reviennent dans le fil avec le brief rappelé et « Changer le brief ».
+- Une demande de posts faite au modèle (`posts` de sa réponse) ouvre le brief au lieu de proposer d'office ; un Marketing
+  d'avant le brief : « mise à jour à déployer », « Préparer sans brief » (l'ancien lot) et « Préparer mes posts ».
+- **Le relais** : `src/assistant_posts.php` (`agpBrief`, `agpBriefJours`, `agpBriefMarketing` ; `brief` de
+  `…/propositions`, `calcul` dans la réponse ; `styles`, `buts` avec `ouvert`, `briefs` du calendrier) ; **Mes modèles** :
+  `src/assistant_briefs.php`, table `panel_aia_brief` (12 par magasin), `GET|POST /assistant/magasin/posts/briefs`.
+- **Le Marketing** : `marketing/app/api/social/src/assistant.php`, `agentboutique.php`, `visuel_affiche.php` (six styles,
+  sans prix), `mediateka.php` (les photos de la Médiathèque de TF Buddy d'abord, la photo du webshop sinon).
+- Pas fait : le texte libre (« ou dites-le avec vos mots ») n'est pas lu, on répond par les boutons ; ni story, ni carré,
+  ni carrousel ; « un événement » est fermé tant que le seul modèle d'événement du réseau demande une photo déposée.
+
+Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_briefs.php`, la recette du Social.
+Gestes au banc (les routes jouées à la forme du relais, rien ne part) :
+`node panel/docs/maquettes/assistant-cm-brief/capturer-code.cjs <banc> <rendus>`, captures `code-0..4-*.png`.

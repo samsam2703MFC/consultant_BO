@@ -6369,7 +6369,7 @@
     if (mode) { if (IA.ouvert) { IA.mode = mode; } else { IA.pm = mode; } }
     const fil = IA.fil.filter(t => t.r && !t.modele && !t.local).map(t => ({ q: t.q, r: t.r }));
     const t = { q, attente: true, ton: iaTonCle() };
-    IA.fil.push(t); IA.saisie = ''; IA.onglet = 'rep'; IPV.ouvert = false; // la réponse prend la place des posts prêts (gardés)
+    IA.fil.push(t); IA.saisie = ''; IA.onglet = 'rep'; IPV.ouvert = false; IAB.ouvert = false; // la réponse prend la place des posts prêts et du brief (gardés)
     iaRendre();
     ecrire('/assistant/magasin', { shop: S.shop, question: q, fil, ton: t.ton, origine: origine || 'libre', conversation: iaConv() })
       .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } t.passe = d.passe || null; t.postsDem = d.posts || null; t.afficheDem = d.affiche || null; iaBudgetRecu(d.budget); })
@@ -6425,7 +6425,7 @@
   const IAP = { ouvert: false, shop: null, etat: '', d: null, err: '', jours: [], idee: '', msg: '' };
   const IAP_CM = 'community-manager';
   const IAP_N = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six', 'Sept', 'Huit', 'Neuf'];
-  const IAP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase'];
+  const IAP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'style', 'autres', 'sansPrix'];
   const iapD = j => new Date(j + 'T00:00:00Z');
   const iapLundi = j => { const d = iapD(j); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
   const iapJour = j => { const d = iapD(j); return JOURS_C[d.getUTCDay()] + ' ' + d.getUTCDate(); };
@@ -6462,7 +6462,7 @@
   function iaPostsOuvrir(idee, jours) {
     if (estMobile()) { return; }
     if (IAP.shop !== S.shop) { IAP.jours = []; IAP.idee = ''; IAP.d = null; }
-    IAP.ouvert = true;
+    IAP.ouvert = true; IAB.ouvert = false;
     if (idee != null) { IAP.idee = String(idee).slice(0, 200); }
     if (jours) { IAP.jours = jours.slice(); }
     IA.agent = IAP_CM;
@@ -6530,16 +6530,19 @@
   }
   const iaPostsMaj = t => { if (t.local) { t.r = iaPostsReponse(t); } };
   /** L'agent propose : un tour du fil (posé ici, ou celui d'une réponse du modèle qui demande des posts). */
-  function iaPostsProposer(jours, idee, t0) {
+  function iaPostsProposer(jours, idee, t0, brief) {
     if (!jours || !jours.length || iapOccupe() || iaFerme()) { return; }
+    brief = brief || null;
     const n = jours.length, t = t0 || { q: `Prépare-moi ${n > 1 ? n + ' posts' : 'un post'}${idee ? ' : ' + idee : ''}`, ton: IAP_CM, local: true };
     // le lot reste celui du magasin pour lequel il est proposé, même si le magasin regardé change ensuite
-    const P = t.posts = { etat: 'attente', shop: S.shop, jours: jours.slice(), idee: idee || '', props: [], phrase: '', semaines: [], note: (t.posts && t.posts.note) || '' };
+    const P = t.posts = { etat: 'attente', shop: S.shop, jours: jours.slice(), idee: idee || '', props: [], phrase: '', semaines: [], note: (t.posts && t.posts.note) || '', brief };
     if (!t0) { IA.fil.push(t); }
-    IAP.ouvert = false; IA.onglet = 'rep';   // les propositions sont « Sa réponse »
+    IAP.ouvert = false; IPV.ouvert = false; IAB.ouvert = false; IA.onglet = 'rep';   // les propositions sont « Sa réponse »
     iaPostsMaj(t); iaRendre();
-    ecrire('/assistant/magasin/posts/propositions', { shop: P.shop, genre: 'proposer', jours: P.jours, idee: P.idee })
+    ecrire('/assistant/magasin/posts/propositions', Object.assign({ shop: P.shop, genre: 'proposer', jours: P.jours, idee: P.idee }, brief ? { brief } : {}))
       .then(d => {
+        // avec un brief, le serveur refait le calcul des jours (il fait foi)
+        if (d.calcul && Array.isArray(d.calcul.jours) && d.calcul.jours.length) { P.jours = d.calcul.jours.slice(); }
         P.props = (d.propositions || []).slice().sort((a, b) => String(a.jour).localeCompare(String(b.jour))); P.phrase = d.phrase || ''; P.semaines = d.semaines || [];
         P.etat = P.props.length ? 'propose' : 'ko'; P.err = P.props.length ? '' : 'Aucune proposition n’est revenue : réessayez.';
       })
@@ -6555,6 +6558,12 @@
     // budget épuisé par cette question même, ou un autre lot en cours : l'agent le dit, il ne reste pas muet
     if (iaFerme()) { t.posts = { etat: 'rien', msg: 'Le budget IA du mois est épuisé : je ne peux pas préparer ces posts pour l’instant.', jours: [], idee: p.idee || '', props: [] }; return; }
     if (iapOccupe()) { t.posts = { etat: 'rien', msg: 'Un autre lot de posts est en cours : terminez-le, puis redemandez-moi ceux-ci.', jours: [], idee: p.idee || '', props: [] }; return; }
+    // le community manager demande d'abord ce que le franchisé veut (10/12/2026, maquette assistant-cm-brief : « l'agent demande »)
+    if (iaSurPage()) {
+      t.posts = { etat: 'rien', msg: 'Avant de préparer vos posts, je vous pose quelques questions : le brief est à droite.', jours: [], idee: p.idee || '', props: [] };
+      iabOuvrir({ secours: { jours: p.jours, idee: p.idee || '' } });
+      return;
+    }
     t.posts = { note: p.raison || '' };
     iaPostsProposer(p.jours, p.idee || '', t);
   }
@@ -6563,7 +6572,7 @@
     const t = IA.fil[+i], P = t && t.posts;
     if (!P || P.etat !== 'propose' || P.autre || iaFerme()) { return; }
     P.autre = jour; P.msg = ''; iaRendre();
-    ecrire('/assistant/magasin/posts/propositions', { shop: P.shop, genre: 'autre', jour, propositions: P.props.map(p => iapChamps(p, true)) })
+    ecrire('/assistant/magasin/posts/propositions', Object.assign({ shop: P.shop, genre: 'autre', jour, propositions: P.props.map(p => iapChamps(p, true)) }, P.brief ? { brief: P.brief } : {}))
       .then(d => {
         const neuf = (d.propositions || []).find(p => p.jour === jour), k = P.props.findIndex(p => p.jour === jour);
         if (neuf && k >= 0) { P.props[k] = neuf; } else { P.msg = 'Pas d’autre idée pour ce jour : la proposition reste.'; }
@@ -6605,7 +6614,7 @@
   function iaPostsBloc(t, i) {
     const P = t && t.posts;
     if (!P || !P.etat) { return ''; }
-    const note = P.note ? `<p class="ia-posts-n">${agTxt(P.note)}</p>` : '';
+    const note = (P.note ? `<p class="ia-posts-n">${agTxt(P.note)}</p>` : '') + (P.brief ? `<p class="ia-posts-n iab-rappel">${agTxt('Brief : ' + iabResume(P.brief))}</p>` : '');
     if (P.etat === 'rien') { return `<p class="ia-posts-n">${agTxt(P.msg)}</p>`; }
     if (P.etat === 'attente') { return `${note}<p class="ia-att ia-posts-a"><span class="ia-av">${iaVisage(t, 64, true)}</span>${esc(iaNomTon(t) || 'Le community manager')} prépare ${P.jours.length > 1 ? 'vos ' + P.jours.length + ' posts' : 'votre post'} : le texte et le visuel de chaque modèle…</p>`; }
     if (P.etat === 'ko') { return `${note}<div class="ia-pied-posts"><span class="ko">${esc(P.err)}</span><span class="b">${P.sansBudget ? '' : `<button type="button" class="db-btn" data-iappre="${i}">Réessayer</button>`}</span></div>`; }
@@ -6616,12 +6625,13 @@
         : !r.ok ? `<span class="ko">${esc(r.erreur || 'Ce post n’a pas été programmé.')}</span>`
           : r.deja ? '<span class="ok">Déjà programmé</span>'
             : r.statut === 'À valider' ? '<span class="att">Envoyé au réseau, à valider</span>' : '<span class="ok">Programmé</span>';
-      return `<article class="ia-post${refait ? ' refait' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}<div><b>${esc(iapQuand(p.jour, (r && r.heure) || p.heure))}</b><span class="m">${agTxt('Modèle « ' + (p.modeleNom || p.modele || '') + ' »' + (canaux ? ' · ' + canaux : ''))}</span>
+      return `<article class="ia-post${refait ? ' refait' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}<div><b>${esc(iapQuand(p.jour, (r && r.heure) || p.heure))}</b><span class="m">${agTxt('Modèle « ' + (p.modeleNom || p.modele || '') + ' »' + (p.style ? ' · ' + iabStyleNom(p.style) : '') + (p.sansPrix ? ' · sans prix' : '') + (canaux ? ' · ' + canaux : ''))}</span>
         <p class="t">${esc(p.texte || p.titre || '')}</p>${E.map(e => `<p class="ko">${esc(e)}</p>`).join('')}${etat}${fige || envoi ? '' : `${p.idee ? `<p class="m i">${esc(p.idee)}</p>` : ''}<span class="l"><button type="button" data-iapautre="${i}" data-j="${esc(p.jour)}"${P.autre ? ' disabled' : ''}>${refait ? 'Je cherche…' : 'Une autre idée'}</button><button type="button" data-iapretirer="${i}" data-j="${esc(p.jour)}"${P.autre ? ' disabled' : ''}>Retirer</button></span>`}</div></article>`;
     }).join('');
     const bons = P.props.filter(p => !(p.erreurs || []).length), n = bons.length, plus = {};
     bons.forEach(p => { const l = iapLundi(p.jour); plus[l] = (plus[l] || 0) + 1; });
-    const changer = `<button type="button" class="db-btn" data-iapchanger="${i}"${envoi ? ' disabled' : ''}>Changer les jours</button>`, voir = `<button type="button" class="db-btn" data-agaller="social:calendrier">Voir le calendrier ›</button>`;
+    const changer = P.brief ? `<button type="button" class="db-btn" data-iabchanger="${i}"${envoi ? ' disabled' : ''}>Changer le brief</button>`
+      : `<button type="button" class="db-btn" data-iapchanger="${i}"${envoi ? ' disabled' : ''}>Changer les jours</button>`, voir = `<button type="button" class="db-btn" data-agaller="social:calendrier">Voir le calendrier ›</button>`;
     let pied;
     if (fait) {
       const ok = R.filter(r => r.ok && !r.deja && r.statut !== 'À valider').length, val = R.filter(r => r.ok && !r.deja && r.statut === 'À valider').length, deja = R.filter(r => r.ok && r.deja).length, ko = R.filter(r => !r.ok).length;
@@ -6630,7 +6640,7 @@
     } else if (P.etat === 'incertain') { pied = `<span class="att">${esc(P.msg)}</span><span class="b">${voir}</span>`; }
     else if (!P.props.length) { pied = `<span>Vous avez retiré tous les posts.</span><span class="b">${changer}</span>`; }
     else {
-      pied = `<span>${P.msg ? `<span class="ko">${esc(P.msg)}</span> ` : ''}${n ? agTxt(`Textes et visuels : les modèles de la marque. Après programmation : ${iapSemainesDit(P.semaines, plus, false)}.`) : 'Aucun de ces posts ne peut partir tel quel : changez les jours.'}</span>
+      pied = `<span>${P.msg ? `<span class="ko">${esc(P.msg)}</span> ` : ''}${n ? agTxt(`Textes et visuels : les modèles de la marque.${(P.semaines || []).length ? ` Après programmation : ${iapSemainesDit(P.semaines, plus, false)}.` : ''}`) : 'Aucun de ces posts ne peut partir tel quel : changez les jours.'}</span>
         <span class="b">${changer}<button type="button" class="db-btn prim" data-iapprog="${i}"${n && !envoi && !P.autre ? '' : ' disabled'}>${envoi ? 'Programmation…' : `Programmer ${n > 1 ? 'les ' + n + ' posts' : 'le post'}`}</button></span>`;
     }
     return `${note}${P.props.length ? `<div class="ia-posts">${cartes}</div>` : ''}<div class="ia-pied-posts">${pied}</div>`;
@@ -6661,7 +6671,7 @@
     if (estMobile()) { return; }
     if (IPV.shop !== S.shop) { Object.assign(IPV, { shop: S.shop, ecran: 'produits', d: null, coches: [], prets: [], reste: 0, exclure: [], cal: null, pub: null, pose: {}, choix: null, tiroir: null, res: null, fait: '', msg: '' }); }
     if (IPV.fait) { Object.assign(IPV, { ecran: 'produits', prets: [], exclure: [], pose: {}, res: null, fait: '', msg: '' }); }
-    IPV.ouvert = true; IAP.ouvert = false;
+    IPV.ouvert = true; IAP.ouvert = false; IAB.ouvert = false;
     IA.agent = IAP_CM; IA.onglet = 'rep';
     // sur la page seulement : « Sa réponse » du community manager (la fenêtre de l'assistant n'a pas la place)
     if (!iaSurPage()) { iaPage('b'); } else { IA.pm = 'b'; iaRendre(); }
@@ -6770,6 +6780,7 @@
     return `<h2>Que mettent vos posts en avant ?</h2><p class="lede">Les produits de la gamme en cours et des campagnes du réseau. Cochez ceux que vous voulez montrer.</p>
       ${blocs}${vide}${nonLus.length ? `<p class="ipv-nl">${agTxt(nonLus.join(' · '))}</p>` : ''}
       ${d.sources.length ? `<div class="ipv-var"><span>Variations par produit</span><div class="ipv-seg">${[1, 2, 3].slice(0, d.variationsMax || 3).map(v => `<button type="button" class="${v === IPV.nv ? 'on' : ''}" data-ipvnv="${v}" aria-pressed="${v === IPV.nv}">${v}</button>`).join('')}</div><span class="m">· ${n ? `${n} produit${iapS(n)} : ${total} post${iapS(total)} prêt${iapS(total)}` : 'aucun produit coché'}</span></div>` : ''}
+      <p class="ipv-brief"><button type="button" class="iab-lien" data-iabouvrir="1">Dites-moi plutôt ce que vous voulez : le brief ›</button></p>
       <div class="ia-pied-posts"><span>${IPV.msg ? `<span class="ko">${esc(IPV.msg)}</span> ` : ''}Un autre produit n’a pas de post ici : il n’est ni dans la gamme en cours, ni dans une campagne du réseau.</span>
         <span class="b">${d.sources.length ? '' : '<button type="button" class="db-btn" data-agaller="social:publier">Créer un post ›</button>'}${IPV.prets.length ? '<button type="button" class="db-btn" data-ipvecran="prets">Les posts prêts ›</button>' : ''}<button type="button" class="db-btn prim" data-ipvcreer="1"${n && !IPV.envoi ? '' : ' disabled'}>${IPV.envoi ? 'Je prépare…' : 'Créer les posts'}</button></span></div>`;
   }
@@ -6887,8 +6898,326 @@
     on('[data-ipvtype]', 'click', e => { const P = IPV.pose[IPV.tiroir]; if (!P) { return; } P.type = e.dataset.ipvtype; if (P.type === 'dark') { P.fb = true; P.ig = false; const o = (IPV.pub && IPV.pub.options) || []; if (!P.pub && o.length) { const c = o.find(x => x.n === IPV.pub.conseil) || o[0]; P.pub = { n: c.n, montant: c.montant }; } } else { P.pub = null; P.ig = !!(P.canaux && P.canaux.ig); } ipvRendre(); });
     on('[data-ipvpub]', 'change', e => { const P = IPV.pose[IPV.tiroir], o = ((IPV.pub && IPV.pub.options) || []).find(x => x.n === +e.dataset.ipvpub); if (P && o) { P.pub = { n: o.n, montant: o.montant }; ipvRendre(); } });
     on('[data-ipvprog]', 'click', () => ipvProgrammer());
+    on('[data-iabouvrir]', 'click', () => iabOuvrir({ neuf: !IAB.b.but }));
     on('[data-ipvneuf]', 'click', () => { IPV.fait = ''; IPV.res = null; IPV.pose = {}; IPV.ecran = 'produits'; IPV.cal = null; IPV.pub = null; IPV.msg = ''; ipvRendre(); });
     agAllerLier(b);
+  }
+  /* --- Le brief des posts du community manager (10/12/2026, Sam : « ça doit être un vrai community manager qui demande via
+   * l'assistant ce que le franchisé veut, quel est le but », « on devrait aussi pouvoir avoir quelques templates » ; maquettes
+   * panel/docs/maquettes/assistant-cm-brief et posts-modeles : « Code avec les recos », « Six modèles en 4:5 ») ------------
+   * L'agent demande à gauche, une question à la fois : le but, les produits (la gamme en cours et les campagnes du réseau,
+   * rien d'autre), le prix, une promotion, combien et quand, le style (au choix de l'agent par défaut). À droite, dans « Sa
+   * réponse », le brief se remplit (chaque ligne : « changer »), puis le nombre de posts calculé par la règle du serveur
+   * (`agpBriefJours`, src/assistant_posts.php) : le but choisit les jours de la semaine, le quota de chaque semaine borne.
+   * On peut partir d'un modèle : ceux du réseau (lus au Marketing, par le calendrier), une campagne du réseau, ou « Mes
+   * modèles » du magasin (GET|POST /assistant/magasin/posts/briefs). Rien n'est préparé avant la fin du brief, rien ne part
+   * avant « Programmer » : les posts reviennent dans le fil (bloc IAP), le brief rappelé, « Changer le brief ». */
+  const IAB = { ouvert: false, shop: null, etat: '', err: '', cal: null, src: null, mes: null, b: {}, q: 'depart', vue: 'modeles', choix: null, tmp: null, nom: null, msg: '', msgOk: false, enreg: false, note: '', secours: null };
+  const IAB_BUTS = { venir: 'faire venir du monde en magasin', vendre: 'vendre plus d’un produit', promo: 'faire connaître une promotion', gamme: 'montrer la gamme du moment', evenement: 'annoncer un événement', calme: 'remplir les jours calmes' };
+  const IAB_JOURS = { venir: [4, 5, 6], vendre: [2, 4, 5], promo: [1, 3, 5], gamme: [2, 4, 6], evenement: [3, 5, 6], calme: [1, 2, 3] };
+  const IAB_STYLES = { vitrine: 'En vitrine', plein: 'Plein cadre', selection: 'La sélection', promotion: 'La promotion', mot: 'Le mot du boulanger', rdv: 'Le rendez-vous' };
+  const IAB_JN = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+  const iabMaj = s => String(s || '').replace(/^./, c => c.toUpperCase());
+  const iabCopie = b => JSON.parse(JSON.stringify(b || {}));
+  const iabSources = () => ((IAB.src && IAB.src.sources) || []);
+  const iabButNom = id => { const x = ((IAB.cal && IAB.cal.buts) || []).find(b => b.id === id); return (x && x.nom) || IAB_BUTS[id] || id; };
+  const iabStyleNom = id => { const x = ((IAB.cal && IAB.cal.styles) || []).find(s => s.id === id); return (x && x.nom) || IAB_STYLES[id] || id; };
+  const iabVisible = a => IAB.ouvert && IAB.shop === S.shop && a && a.id === IAP_CM && !estMobile();
+  const IAB_Q = ['but', 'produits', 'prix', 'promo', 'quand', 'style'];
+  /** Les questions de ce brief : un événement n'a ni produit ni prix. */
+  const iabActives = b => IAB_Q.filter(q => !(b.but === 'evenement' && (q === 'produits' || q === 'prix')));
+  function iabRepondu(b, q) {
+    return q === 'but' ? !!b.but : q === 'produits' ? Array.isArray(b.produits) : q === 'prix' ? typeof b.prix === 'boolean'
+      : q === 'promo' ? !!b.promo : q === 'quand' ? !!(b.semaines && b.rythme) : Array.isArray(b.styles);
+  }
+  const iabSuivante = b => iabActives(b).find(q => !iabRepondu(b, q)) || 'fin';
+  /** Le nombre de posts et leurs jours : la règle d'agpBriefJours (le serveur refait ce calcul, il fait foi). */
+  function iabCalcul(cal, b, max) {
+    const C = (cal && cal.calendrier) || {}, places = C.places || {}, parSem = {}, pref = IAB_JOURS[b.but] || [], iso = j => ((iapD(j).getUTCDay() + 6) % 7) + 1;
+    (C.jours || []).forEach(j => { if (j && /^\d{4}-\d{2}-\d{2}$/.test(j.jour || '')) { (parSem[iapLundi(j.jour)] = parSem[iapLundi(j.jour)] || []).push(j); } });
+    const tous = [], semaines = [];
+    Object.keys(parSem).sort().slice(0, b.semaines || 0).forEach(l => {
+      const libres = places[l] || 0, n = Math.max(0, Math.min(b.rythme || 0, libres, (max || 9) - tous.length));
+      const cle = j => [pref.includes(iso(j.jour)) ? 0 : 1, j.prevus > 0 ? 1 : 0, j.jour];
+      const ouverts = parSem[l].filter(j => j.ouvert).sort((x, y) => { const a = cle(x), c = cle(y); return a[0] - c[0] || a[1] - c[1] || a[2].localeCompare(c[2]); });
+      const pris = [], but = Math.min(n, ouverts.length);
+      [2, 1, 0].forEach(ecart => ouverts.forEach(j => {
+        if (pris.length >= but || pris.includes(j.jour) || pris.some(p => Math.abs(iapD(j.jour) - iapD(p)) / 864e5 < ecart)) { return; }
+        pris.push(j.jour);
+      }));
+      pris.sort();
+      semaines.push({ lundi: l, voulus: b.rythme, places: libres, jours: pris });
+      tous.push(...pris);
+    });
+    return { jours: tous, demandes: (b.rythme || 0) * (b.semaines || 0), semaines };
+  }
+  const iabN = b => (IAB.cal && b && b.but && b.semaines ? iabCalcul(IAB.cal, b, IAB.cal.postsMax).jours.length : null);
+  function iabProduitsTexte(b) {
+    if (b.but === 'evenement') { return 'Sans produit'; }
+    if (!Array.isArray(b.produits)) { return ''; }
+    if (!b.produits.length) { return 'Choisis par l’agent : la gamme en cours et les campagnes du réseau'; }
+    const titres = iabSources().filter(s => s.produits.some(p => b.produits.includes(p.id))).map(s => s.titre);
+    return (titres.length ? titres.join(' · ') + ' · ' : '') + b.produits.length + ' produit' + iapS(b.produits.length);
+  }
+  const iabPromoTexte = b => (b.promo === 'remise' ? `Oui, −${b.remise || 15} %` : b.promo === 'offre' ? `Oui, une offre${b.offre ? ' : ' + b.offre : ''}` : b.promo === 'non' ? 'Non' : '');
+  const iabQuandTexte = b => (b.semaines ? `${b.semaines === 1 ? 'Cette semaine' : b.semaines + ' semaines'} · ${b.rythme} par semaine` : '');
+  const iabStyleTexte = b => (!Array.isArray(b.styles) ? '' : b.styles.length ? b.styles.map(iabStyleNom).join(' · ') : 'Au choix de l’agent');
+  const iabPrixTexte = b => (b.but === 'evenement' ? 'Sans prix' : typeof b.prix === 'boolean' ? (b.prix ? 'Avec le prix' : 'Sans prix') : '');
+  /** Le brief en une ligne (rappelé au-dessus des posts). */
+  const iabResume = b => [iabMaj(iabButNom(b.but)), b.but === 'evenement' ? '' : (b.prix ? 'avec le prix' : 'sans prix'), b.promo === 'non' ? 'sans promotion' : iabPromoTexte(b).replace(/^Oui, /, ''),
+    iabQuandTexte(b).toLowerCase(), b.styles && b.styles.length ? 'style : ' + b.styles.map(iabStyleNom).join(', ') : ''].filter(Boolean).join(' · ');
+  /** Le brief tel qu'il part au serveur (qui le relit). */
+  const iabPourServeur = b => ({ but: b.but, produits: b.but === 'evenement' ? [] : (b.produits || []), prix: b.but === 'evenement' ? false : b.prix !== false, promo: b.promo || 'non',
+    remise: b.promo === 'remise' ? (b.remise || 15) : null, offre: b.promo === 'offre' ? (b.offre || '') : null, semaines: b.semaines || 2, rythme: b.rythme || 2, styles: b.styles || [] });
+  /** Les modèles de post du réseau ouverts pour une promotion : la remise (min, max) et les offres. */
+  function iabPromos() {
+    const M = (IAB.cal && IAB.cal.modeles) || [], R = M.filter(m => m.promo && m.promo.kind === 'remise'), O = M.filter(m => m.promo && m.promo.kind === 'offre');
+    const max = Math.min(...R.map(m => m.promo.max || 30), (IAB.cal && IAB.cal.regles && IAB.cal.regles.remiseMax) || 30), min = Math.max(1, ...R.map(m => m.promo.min || 5));
+    return { remises: R.length ? [10, 15, 20, 25, 30].filter(v => v >= min && v <= max) : [], max: R.length ? max : 0, offres: [...new Set(O.flatMap(m => m.promo.offres || []))], aucune: M.some(m => m.promo && m.promo.kind === 'aucune') };
+  }
+  function iabOuvrir(o) {
+    if (estMobile()) { return; }
+    o = o || {};
+    if (IAB.shop !== S.shop) { Object.assign(IAB, { shop: S.shop, etat: '', cal: null, src: null, mes: null, b: {}, q: 'depart', vue: 'modeles', choix: null }); }
+    Object.assign(IAB, { ouvert: true, tmp: null, nom: null, msg: '', note: o.note || '', secours: o.secours || null });
+    if (o.brief) { IAB.b = iabCopie(o.brief); IAB.q = iabSuivante(IAB.b); IAB.vue = 'brief'; }
+    else if (o.neuf) { IAB.b = {}; IAB.q = 'depart'; IAB.vue = 'modeles'; IAB.choix = null; }
+    IPV.ouvert = false; IAP.ouvert = false;
+    IA.agent = IAP_CM; IA.onglet = 'rep';
+    if (!iaSurPage()) { iaPage('b'); } else { IA.pm = 'b'; iaRendre(); }
+    if (IAB.etat !== 'pret' || !IAB.cal) { iabLire(); }
+  }
+  function iabLire() {
+    const shop = IAB.shop, q = '?shop=' + encodeURIComponent(shop);
+    IAB.etat = 'lecture'; IAB.err = '';
+    Promise.all([lire('/assistant/magasin/posts' + q), lire('/assistant/magasin/posts/produits' + q).catch(() => null), lire('/assistant/magasin/posts/briefs' + q).catch(() => ({ briefs: [], ko: true }))])
+      .then(([cal, src, mes]) => {
+        if (IAB.shop !== shop) { return; }
+        if (!cal || !cal.lu) { IAB.etat = 'ko'; IAB.err = (cal && cal.erreur) || 'Le calendrier du magasin ne se lit pas pour l’instant.'; return; }
+        IAB.cal = cal; IAB.src = src; IAB.mes = mes; IAB.etat = 'pret';
+      }, e => { if (IAB.shop === shop) { IAB.etat = 'ko'; IAB.err = e.message; } })
+      .then(iaRendre);
+  }
+  /** Une réponse : la ligne du brief se remplit, la question suivante vient (celle qui manque encore). */
+  function iabRepondre(maj) {
+    Object.assign(IAB.b, maj);
+    if (IAB.b.but === 'promo' && IAB.b.promo === 'non') { delete IAB.b.promo; }
+    IAB.tmp = null; IAB.msg = ''; IAB.vue = 'brief';
+    IAB.q = iabSuivante(IAB.b);
+    iaRendre();
+  }
+  function iabChanger(q) {
+    IAB.q = q; IAB.vue = 'brief'; IAB.msg = '';
+    const b = IAB.b;
+    IAB.tmp = q === 'produits' ? { p: (b.produits || []).slice() } : q === 'quand' ? { semaines: b.semaines || 2, rythme: b.rythme || 2 } : q === 'style' ? { s: (b.styles || []).slice() } : null;
+    iaRendre();
+  }
+  /** Partir d'un modèle : le brief est rempli, l'agent ne demande que ce qui manque. */
+  function iabDepuis(m) {
+    if (!m) { return; }
+    IAB.b = iabCopie(m.brief); IAB.choix = null; IAB.vue = 'brief'; IAB.q = iabSuivante(IAB.b); IAB.msg = '';
+    if (IAB.q === 'quand' || IAB.q === 'produits' || IAB.q === 'style') { iabChanger(IAB.q); return; }
+    iaRendre();
+  }
+  /** Les modèles proposés : ceux du réseau, une campagne du réseau (ses produits, avec le prix), « Mes modèles ». */
+  function iabModeles() {
+    const ouverts = new Set(((IAB.cal && IAB.cal.buts) || []).filter(b => b.ouvert !== false).map(b => b.id));
+    const ok = m => !IAB.cal.buts || !IAB.cal.buts.length || ouverts.has(m.brief.but);
+    const reseau = ((IAB.cal && IAB.cal.briefs) || []).filter(ok).map(m => ({ cle: 'r:' + m.id, nom: m.nom, brief: m.brief }));
+    iabSources().filter(s => s.type !== 'gamme' && s.produits.length).forEach(s => reseau.push({ cle: 's:' + s.id, nom: 'La campagne : ' + s.titre,
+      brief: { but: 'gamme', produits: s.produits.map(p => p.id), prix: true, promo: 'non', semaines: 2, rythme: 2, styles: [] } }));
+    const mes = ((IAB.mes && IAB.mes.briefs) || []).map(m => ({ cle: 'm:' + m.id, id: m.id, nom: m.nom, brief: m.brief, le: m.le }));
+    return { reseau, mes };
+  }
+  function iabCarte(m, mien) {
+    const b = m.brief, n = iabN(b);
+    const L = [`But : ${iabButNom(b.but)}`, b.but === 'evenement' ? 'Sans produit' : (b.produits && b.produits.length ? b.produits.length + ' produit' + iapS(b.produits.length) + ' choisi' + iapS(b.produits.length) : 'Produits choisis par l’agent'),
+      `${iabPrixTexte(b)} · ${b.promo === 'non' ? 'sans promotion' : iabPromoTexte(b).replace(/^Oui, /, '')}`, iabQuandTexte(b), b.styles && b.styles.length ? 'Style : ' + b.styles.map(iabStyleNom).join(', ') : ''].filter(Boolean);
+    const on = IAB.choix === m.cle;
+    return `<button type="button" class="iab-m${on ? ' on' : ''}" data-iabchoix="${esc(m.cle)}" aria-pressed="${on}"><b>${agTxt(m.nom)}</b>${L.map(l => `<span>${agTxt(l)}</span>`).join('')}
+      <em>${n == null ? '' : n ? `${iapPosts(n)} cette fois` : 'plus de place au quota'}${mien && m.le ? ` · enregistré le ${esc(m.le.slice(8, 10) + '/' + m.le.slice(5, 7))}` : ''}</em></button>${mien ? `<button type="button" class="iab-x" data-iabretirer="${esc(String(m.id))}" aria-label="${esc('Retirer « ' + m.nom + ' » de mes modèles')}">retirer</button>` : ''}`;
+  }
+  function iabEcranModeles() {
+    const { reseau, mes } = iabModeles(), tous = reseau.concat(mes), choisi = tous.find(m => m.cle === IAB.choix);
+    return `<h2>Partir d’un modèle</h2><p class="lede">Un clic remplit le brief ; je ne vous demande que ce qui manque, puis vous changez ce que vous voulez avant que je propose.</p>
+      <h4 class="iab-t">Les modèles du réseau</h4>${reseau.length ? `<div class="iab-ms">${reseau.map(m => `<div class="iab-mc">${iabCarte(m, false)}</div>`).join('')}</div>` : '<p class="m">Le réseau n’a pas de modèle de brief ouvert pour l’instant.</p>'}
+      <h4 class="iab-t">Mes modèles</h4>${IAB.mes && IAB.mes.ko ? '<p class="ko">Vos modèles ne se lisent pas pour l’instant.</p>' : mes.length ? `<div class="iab-ms">${mes.map(m => `<div class="iab-mc">${iabCarte(m, true)}</div>`).join('')}</div>` : '<p class="m">Aucun pour l’instant : un brief que vous aimez s’enregistre ici.</p>'}
+      <div class="ia-pied-posts"><span>${IAB.msg ? `<span class="ko">${esc(IAB.msg)}</span> ` : ''}Les modèles du réseau sont réglés par la marque.</span><span class="b"><button type="button" class="db-btn" data-iabquestions="1">Posez-moi les questions</button><button type="button" class="db-btn prim" data-iabdepuis="1"${choisi ? '' : ' disabled'}>${choisi ? agTxt('Partir de « ' + choisi.nom + ' »') : 'Choisissez un modèle'}</button></span></div>`;
+  }
+  function iabEcranBrief() {
+    const b = IAB.b, fin = IAB.q === 'fin', A = iabActives(b);
+    const L = [['but', 'Le but', iabMaj(b.but ? iabButNom(b.but) : '')], ['produits', 'Les produits', iabProduitsTexte(b)], ['prix', 'Le prix', iabPrixTexte(b)], ['promo', 'Une promotion', iabPromoTexte(b)],
+      ['quand', 'Combien, quand', iabQuandTexte(b)], ['style', 'Le style', iabStyleTexte(b)]].filter(([q]) => A.includes(q));
+    const lignes = L.map(([q, l, v]) => {
+      const ici = IAB.q === q;
+      return `<tr class="${ici ? 'ici' : ''}"><th>${l}</th><td>${ici ? '<span class="iab-dem">je vous le demande ←</span>' : v ? agTxt(v) : '<span class="m">à venir</span>'}</td><td>${v && !ici ? `<button type="button" class="iab-ch" data-iabch="${q}">changer</button>` : ''}</td></tr>`;
+    }).join('');
+    let calc = '', pied;
+    if (fin) {
+      const c = iabCalcul(IAB.cal, b, IAB.cal.postsMax), n = c.jours.length, sem = IAB.cal.calendrier.places || {};
+      const limites = c.semaines.filter(s => s.jours.length < s.voulus).map(s => `la semaine du ${iapQuand(s.lundi).replace(/^\S+ /, '')} : ${s.places ? (s.jours.length > 1 ? s.jours.length + ' places' : 'une seule place') : 'plus de place'} (quota du réseau)`);
+      const nb = b.but === 'evenement' ? '' : b.produits && b.produits.length ? `${Math.min(n, b.produits.length)} produit${iapS(Math.min(n, b.produits.length))} différent${iapS(Math.min(n, b.produits.length))}${b.produits.length < n ? ', puis on recommence' : ', un post chacun'}` : 'les produits choisis par l’agent, un par post';
+      const dit = [b.but === 'evenement' ? '' : (b.prix ? 'avec le prix' : 'sans pastille de prix'), b.promo === 'non' ? 'sans promotion' : iabPromoTexte(b).replace(/^Oui, /, '')].filter(Boolean).join(', ');
+      const pref = (IAB_JOURS[b.but] || []).map(i => IAB_JN[i]);
+      calc = `<div class="iab-n"><div class="iab-g"><b>${n}</b><span>post${iapS(n)}</span></div><div><p>${b.rythme} par semaine × ${b.semaines} semaine${iapS(b.semaines)} = ${c.demandes}</p>
+        ${limites.length ? `<p>${agTxt(limites.join(' ; '))}</p>` : ''}${nb ? `<p>${agTxt(nb)}<span class="m"> · ${agTxt(dit)}</span></p>` : `<p class="m">${agTxt(dit)}</p>`}
+        <p class="m">${agTxt(`De préférence le ${pref.slice(0, -1).join(', ')} et le ${pref[pref.length - 1]}, à deux jours d’écart.`)}</p>
+        <div class="iab-sem">${c.semaines.map(s => `<span>${agTxt(ipvCourt(s.lundi) + ' → ' + ipvCourt(new Date(iapD(s.lundi).getTime() + 6 * 864e5).toISOString().slice(0, 10)))} · <b>${s.jours.length}</b></span>`).join('')}</div></div></div>`;
+      const B = iaFerme() ? iaBudget() : null, occupe = iapOccupe() || !!B;
+      const enr = IAB.nom !== null ? `<span class="iab-nom"><input type="text" maxlength="60" data-iabnom="1" value="${esc(IAB.nom)}" placeholder="Le nom de ce modèle" aria-label="Le nom de ce modèle"><button type="button" class="db-btn" data-iabnomok="1"${IAB.enreg ? ' disabled' : ''}>${IAB.enreg ? 'J’enregistre…' : 'Enregistrer'}</button><button type="button" class="db-btn" data-iabnomx="1">Annuler</button></span>`
+        : `<button type="button" class="db-btn" data-iabenr="1">Enregistrer comme modèle</button>`;
+      pied = `<span>${IAB.msg ? `<span class="${IAB.msgOk ? 'ok' : 'ko'}">${esc(IAB.msg)}</span> ` : ''}${B ? esc(iaFermeTexte(B)) + '.' : 'Textes et visuels : les modèles de la marque. Rien ne part avant « Programmer ».'}</span>
+        <span class="b">${enr}<button type="button" class="db-btn prim" data-iabgo="1"${n && !occupe ? '' : ' disabled'}>${n ? `Proposer ${n > 1 ? 'les ' + n + ' posts' : 'le post'}` : 'Plus de place au quota'}</button></span>`;
+    } else {
+      pied = `<span>Rien n’est préparé avant la fin du brief : le nombre de posts se calcule avec vos réponses.</span><span class="b"><button type="button" class="db-btn" data-iabmodeles="1">Partir d’un modèle</button></span>`;
+    }
+    return `<h2>Le brief de vos posts</h2><p class="lede">${fin ? 'Voilà ce que j’ai compris. Changez une ligne si ce n’est pas ça.' : 'Je vous pose mes questions à gauche, puis je calcule combien de posts il faut et je les prépare. Vous pouvez changer une réponse à tout moment.'}</p>
+      <table class="iab-tb"><tbody>${lignes}</tbody></table>${calc}<div class="ia-pied-posts">${pied}</div>`;
+  }
+  /** « Sa réponse » du community manager pendant le brief. */
+  function iabDroite() {
+    if (IAB.etat === 'ko') { return `<div class="ipv iab"><h2>Le brief de vos posts</h2><p class="ko">${esc(IAB.err)}</p><div class="ia-pied-posts"><span></span><span class="b"><button type="button" class="db-btn" data-iabrelire="1">Relire</button></span></div></div>`; }
+    if (IAB.etat !== 'pret' || !IAB.cal) { return `<div class="ipv iab"><h2>Le brief de vos posts</h2><p class="m">Je lis le calendrier du magasin, la gamme en cours et vos modèles…</p></div>`; }
+    if (!IAB.cal.brief) {
+      return `<div class="ipv iab"><h2>Le brief de vos posts</h2><p class="att">Le Marketing ne connaît pas encore le brief des posts : mise à jour à déployer.</p>
+        <div class="ia-pied-posts"><span>En attendant, les posts prêts par produit restent ouverts.</span><span class="b">${IAB.secours ? '<button type="button" class="db-btn" data-iabsecours="1">Préparer sans brief</button>' : ''}<button type="button" class="db-btn prim" data-iabipv="1">Préparer mes posts ›</button></span></div></div>`;
+    }
+    return `<div class="ipv iab">${IAB.vue === 'modeles' ? iabEcranModeles() : iabEcranBrief()}</div>`;
+  }
+  /** La question en cours, dans le fil de gauche : des réponses d'un clic. */
+  function iabQuestion() {
+    const b = IAB.b, o = (cle, v, l, s, on, dis) => `<button type="button" class="iab-o${on ? ' on' : ''}" data-iabrep="${cle}" data-v="${esc(String(v))}" aria-pressed="${!!on}"${dis ? ` disabled title="${esc(dis)}"` : ''}>${agTxt(l)}${s ? `<small>${agTxt(s)}</small>` : ''}</button>`;
+    const q = IAB.q;
+    if (q === 'depart') {
+      return `<div class="tq-b lui iab-q">Avec plaisir. On part d’un modèle de brief (à droite), ou je vous pose mes questions : le but, les produits, le prix, une promotion, combien ?
+        <span class="iab-os"><button type="button" class="iab-o${IAB.vue === 'modeles' ? ' on' : ''}" data-iabmodeles="1">Partir d’un modèle</button><button type="button" class="iab-o" data-iabquestions="1">Posez-moi les questions</button></span></div>`;
+    }
+    if (q === 'but') {
+      const B = (IAB.cal.buts && IAB.cal.buts.length ? IAB.cal.buts : Object.keys(IAB_BUTS).map(id => ({ id, nom: IAB_BUTS[id] })));
+      return `<div class="tq-b lui iab-q">Avant de préparer quoi que ce soit : qu’est-ce que ces posts doivent faire pour vous ?<span class="iab-os">${B.map(x => o('but', x.id, iabMaj(x.nom), '', b.but === x.id, x.ouvert === false ? 'Le réseau n’a pas de modèle de post pour cela (le seul demande une photo déposée).' : '')).join('')}</span></div>`;
+    }
+    if (q === 'produits') {
+      const T = IAB.tmp || (IAB.tmp = { p: (b.produits || []).slice() }), src = iabSources();
+      const S2 = src.map(s => { const ids = s.produits.map(p => p.id), tout = ids.every(i => T.p.includes(i)), un = ids.some(i => T.p.includes(i));
+        return `<button type="button" class="iab-o${tout ? ' on' : un ? ' mi' : ''}" data-iabsrc="${esc(s.id)}" aria-pressed="${tout}">${agTxt(s.titre)}<small>${agTxt(s.produits.length + ' produit' + iapS(s.produits.length) + ' · ' + (s.type === 'gamme' ? 'gamme en cours' : 'campagne du réseau'))}</small></button>`; });
+      return `<div class="tq-b lui iab-q">Quels produits on met en avant ? Je prends dans la gamme en cours et les campagnes du réseau.<span class="iab-os">${S2.join('')}<button type="button" class="iab-o${T.p.length ? '' : ' on'}" data-iabsrc="" aria-pressed="${!T.p.length}">Choisissez pour moi<small>dans tout ce qui est permis</small></button></span>
+        ${src.length ? '' : `<span class="m iab-m2">${agTxt(IAB.src ? 'Aucune gamme en cours ni campagne du réseau n’a de produit chez vous en ce moment.' : 'La gamme en cours ne se lit pas pour l’instant.')}</span>`}
+        <span class="iab-ok"><span class="m">Plusieurs choix possibles.</span><button type="button" class="db-btn" data-iabprodok="1">C’est bon</button></span></div>`;
+    }
+    if (q === 'prix') {
+      return `<div class="tq-b lui iab-q">On affiche le prix sur le visuel et dans le texte ?<span class="iab-os">${o('prix', 1, 'Avec le prix', 'la pastille et le prix dans le texte', b.prix === true)}${o('prix', 0, 'Sans prix', 'le produit seul', b.prix === false)}</span></div>`;
+    }
+    if (q === 'promo') {
+      const P = iabPromos(), rem = P.remises.map(v => o('remise', v, `−${v} %`, '', b.promo === 'remise' && b.remise === v)).join(''), off = P.offres.map(v => o('offre', v, v, '', b.promo === 'offre' && b.offre === v)).join('');
+      return `<div class="tq-b lui iab-q">${b.but === 'promo' ? 'Quelle promotion faites-vous connaître ?' : 'Une promotion ?'}<span class="iab-os">${b.but === 'promo' ? '' : o('promo', 'non', 'Non', '', b.promo === 'non', P.aucune ? '' : 'Le réseau n’a pas de modèle sans promotion.')}</span>
+        ${rem ? `<span class="iab-l">Oui, en % <small>au plus −${P.max} %</small></span><span class="iab-os">${rem}</span>` : ''}${off ? `<span class="iab-l">Oui, une offre</span><span class="iab-os">${off}</span>` : ''}
+        ${!rem && !off ? '<span class="m iab-m2">Le réseau n’ouvre aucun modèle de promotion pour l’instant.</span>' : ''}</div>`;
+    }
+    if (q === 'quand') {
+      const T = IAB.tmp || (IAB.tmp = { semaines: b.semaines || 2, rythme: b.rythme || 2 }), C = IAB.cal.calendrier, pl = Object.keys(C.places || {}).sort().map(l => C.places[l]);
+      const sem = (IAB.cal.semaine && IAB.cal.semaine.quota) ? `Cette semaine il reste ${pl[0] > 1 ? pl[0] + ' places' : pl[0] === 1 ? 'une place' : 'aucune place'} sur ${IAB.cal.semaine.quota}${pl.length > 1 ? ', puis ' + pl.slice(1).join(' et ') : ''}.` : '';
+      return `<div class="tq-b lui iab-q">Combien de posts, et sur combien de temps ?<span class="iab-os">${[1, 2, 3].map(v => `<button type="button" class="iab-o${T.semaines === v ? ' on' : ''}" data-iabsem="${v}" aria-pressed="${T.semaines === v}">${v === 1 ? 'Cette semaine' : v + ' semaines'}</button>`).join('')}</span>
+        <span class="iab-os">${[1, 2, 3].map(v => `<button type="button" class="iab-o${T.rythme === v ? ' on' : ''}" data-iabryt="${v}" aria-pressed="${T.rythme === v}">${v} par semaine</button>`).join('')}</span>
+        <span class="iab-ok"><span class="m">${agTxt(sem)}</span><button type="button" class="db-btn" data-iabquandok="1">C’est bon</button></span></div>`;
+    }
+    if (q === 'style') {
+      const T = IAB.tmp || (IAB.tmp = { s: (b.styles || []).slice() }), St = (IAB.cal.styles && IAB.cal.styles.length ? IAB.cal.styles : Object.keys(IAB_STYLES).map(id => ({ id, nom: IAB_STYLES[id], dit: '' })));
+      const permis = St.filter(s => b.but === 'evenement' ? s.id === 'rdv' : s.id !== 'rdv' && (s.id !== 'promotion' || (b.promo && b.promo !== 'non')));
+      return `<div class="tq-b lui iab-q">Et le style des visuels ? Six modèles de la marque, en 4:5.<span class="iab-os"><button type="button" class="iab-o${T.s.length ? '' : ' on'}" data-iabsty="" aria-pressed="${!T.s.length}">Au choix de l’agent<small>il varie selon le but</small></button>${permis.map(s => `<button type="button" class="iab-o${T.s.includes(s.id) ? ' on' : ''}" data-iabsty="${esc(s.id)}" aria-pressed="${T.s.includes(s.id)}">${agTxt(s.nom)}${s.dit ? `<small>${agTxt(s.dit)}</small>` : ''}</button>`).join('')}</span>
+        <span class="iab-ok"><span class="m">Plusieurs choix possibles.</span><button type="button" class="db-btn" data-iabstyok="1">C’est bon</button></span></div>`;
+    }
+    if (q === 'fin') {
+      const n = iabN(b), pref = (IAB_JOURS[b.but] || []).map(i => IAB_JN[i]);
+      return `<div class="tq-b lui iab-q">${agTxt(`C’est noté. Pour ${iabButNom(b.but)}, je mets vos posts de préférence le ${pref.slice(0, -1).join(', ')} et le ${pref[pref.length - 1]}. ${n ? `Ça fait ${iapPosts(n)} : relisez le brief à droite.` : 'Le quota du réseau est plein sur ces semaines : changez le combien ou le quand.'}`)}
+        <span class="iab-os"><button type="button" class="iab-o" data-iabmodeles="1">Partir d’un autre modèle</button></span></div>`;
+    }
+    return '';
+  }
+  /** Les réponses données, puis la question en cours (le fil du community manager à gauche). */
+  function iabFil() {
+    if (!IAB.ouvert || IAB.shop !== S.shop || estMobile()) { return ''; }
+    let h = IAB.note ? `<p class="tq-b lui">${agTxt(IAB.note)}</p>` : '';
+    if (IAB.etat !== 'pret' || !IAB.cal || !IAB.cal.brief) { return h; }
+    const b = IAB.b, dits = { but: () => iabMaj(iabButNom(b.but)), produits: () => iabProduitsTexte(b), prix: () => iabPrixTexte(b), promo: () => (b.promo === 'non' ? 'Sans promotion' : iabPromoTexte(b)), quand: () => iabQuandTexte(b), style: () => iabStyleTexte(b) };
+    const faits = iabActives(b).filter(q => iabRepondu(b, q) && q !== IAB.q);
+    if (faits.length) { h += `<p class="tq-b toi iab-r">${agTxt(faits.map(q => dits[q]()).join(' · '))}</p>`; }
+    return h + iabQuestion();
+  }
+  function iabProposer() {
+    const b = IAB.b;
+    if (IAB.q !== 'fin' || !IAB.cal || iapOccupe() || iaFerme()) { return; }
+    const c = iabCalcul(IAB.cal, b, IAB.cal.postsMax);
+    if (!c.jours.length) { IAB.msg = 'Plus aucune place dans le quota du réseau sur ces semaines.'; IAB.msgOk = false; iaRendre(); return; }
+    const t = { q: `Prépare-moi ${iapPosts(c.jours.length)} : ${iabButNom(b.but)}`, ton: IAP_CM, local: true };
+    IAB.ouvert = false;
+    IA.fil.push(t);   // un tour du fil, posé par l'écran : les propositions y arrivent
+    iaPostsProposer(c.jours, '', t, iabPourServeur(b));
+  }
+  function iabEnregistrer() {
+    const nom = String(IAB.nom || '').trim();
+    if (!nom) { IAB.msg = 'Donnez un nom à ce modèle.'; IAB.msgOk = false; iaRendre(); return; }
+    IAB.enreg = true; IAB.msg = ''; iaRendre();
+    ecrire('/assistant/magasin/posts/briefs', { shop: IAB.shop, action: 'enregistrer', nom, brief: iabPourServeur(IAB.b) })
+      .then(d => { IAB.mes = { briefs: d.briefs || [] }; IAB.nom = null; IAB.msg = `« ${nom} » est dans vos modèles.`; IAB.msgOk = true; })
+      .catch(e => { IAB.msg = e.message; IAB.msgOk = false; })
+      .then(() => { IAB.enreg = false; iaRendre(); });
+  }
+  function iabRetirer(id) {
+    const m = ((IAB.mes && IAB.mes.briefs) || []).find(x => String(x.id) === String(id));
+    if (!m) { return; }
+    const go = () => ecrire('/assistant/magasin/posts/briefs', { shop: IAB.shop, action: 'supprimer', id: m.id })
+      .then(d => { IAB.mes = { briefs: d.briefs || [] }; if (IAB.choix === 'm:' + m.id) { IAB.choix = null; } IAB.msg = ''; })
+      .catch(e => { IAB.msg = e.message; })
+      .then(iaRendre);
+    const T = window.DashTfb;
+    if (T && T.confirmer) { T.confirmer({ titre: 'Retirer ce modèle ?', texte: `« ${m.nom} » sort de vos modèles. Les posts déjà programmés ne changent pas.`, ok: 'Retirer', danger: true }).then(oui => { if (oui) { go(); } }); }
+    else { go(); }
+  }
+  function iabLier(b) {
+    const on = (sel, ev, f) => b.querySelectorAll(sel).forEach(e => e.addEventListener(ev, () => f(e)));
+    on('[data-iabrelire]', 'click', () => iabLire());
+    on('[data-iabmodeles]', 'click', () => { IAB.vue = 'modeles'; IAB.q = 'depart'; IAB.msg = ''; iaRendre(); });
+    on('[data-iabquestions]', 'click', () => { IAB.vue = 'brief'; IAB.choix = null; IAB.q = iabSuivante(IAB.b); IAB.tmp = null; IAB.msg = ''; if (['produits', 'quand', 'style'].includes(IAB.q)) { iabChanger(IAB.q); } else { iaRendre(); } });
+    on('[data-iabchoix]', 'click', e => { IAB.choix = IAB.choix === e.dataset.iabchoix ? null : e.dataset.iabchoix; iaRendre(); });
+    on('[data-iabdepuis]', 'click', () => { const { reseau, mes } = iabModeles(); iabDepuis(reseau.concat(mes).find(m => m.cle === IAB.choix)); });
+    on('[data-iabretirer]', 'click', e => iabRetirer(e.dataset.iabretirer));
+    on('[data-iabch]', 'click', e => iabChanger(e.dataset.iabch));
+    on('[data-iabrep]', 'click', e => {
+      const k = e.dataset.iabrep, v = e.dataset.v;
+      if (k === 'but') {
+        const maj = { but: v };
+        if (v === 'evenement') { Object.assign(maj, { produits: [], prix: false }); }
+        else if (IAB.b.but === 'evenement') { Object.assign(maj, { produits: undefined, prix: undefined }); }   // un événement n'avait ni produit ni prix : on les demande
+        if (v === 'promo' && IAB.b.promo === 'non') { maj.promo = undefined; }
+        iabRepondre(maj);
+      }
+      else if (k === 'prix') { iabRepondre({ prix: v === '1' }); }
+      else if (k === 'promo') { iabRepondre({ promo: 'non', remise: null, offre: null }); }
+      else if (k === 'remise') { iabRepondre({ promo: 'remise', remise: +v, offre: null }); }
+      else if (k === 'offre') { iabRepondre({ promo: 'offre', offre: v, remise: null }); }
+    });
+    on('[data-iabsrc]', 'click', e => {
+      const T = IAB.tmp || (IAB.tmp = { p: [] }), s = iabSources().find(x => x.id === e.dataset.iabsrc);
+      if (!s) { T.p = []; }
+      else { const ids = s.produits.map(p => p.id); T.p = ids.every(i => T.p.includes(i)) ? T.p.filter(i => !ids.includes(i)) : [...new Set(T.p.concat(ids))]; }
+      iaRendre();
+    });
+    on('[data-iabprodok]', 'click', () => iabRepondre({ produits: (IAB.tmp && IAB.tmp.p) || [] }));
+    on('[data-iabsem]', 'click', e => { (IAB.tmp = IAB.tmp || {}).semaines = +e.dataset.iabsem; iaRendre(); });
+    on('[data-iabryt]', 'click', e => { (IAB.tmp = IAB.tmp || {}).rythme = +e.dataset.iabryt; iaRendre(); });
+    on('[data-iabquandok]', 'click', () => iabRepondre({ semaines: (IAB.tmp && IAB.tmp.semaines) || 2, rythme: (IAB.tmp && IAB.tmp.rythme) || 2 }));
+    on('[data-iabsty]', 'click', e => { const T = IAB.tmp || (IAB.tmp = { s: [] }), v = e.dataset.iabsty; T.s = !v ? [] : T.s.includes(v) ? T.s.filter(x => x !== v) : T.s.concat([v]); iaRendre(); });
+    on('[data-iabstyok]', 'click', () => iabRepondre({ styles: (IAB.tmp && IAB.tmp.s) || [] }));
+    on('[data-iabgo]', 'click', () => iabProposer());
+    on('[data-iabenr]', 'click', () => { IAB.nom = ''; IAB.msg = ''; iaRendre(); const i = document.querySelector('[data-iabnom]'); if (i) { i.focus(); } });
+    on('[data-iabnomx]', 'click', () => { IAB.nom = null; iaRendre(); });
+    on('[data-iabnomok]', 'click', () => iabEnregistrer());
+    b.querySelectorAll('[data-iabnom]').forEach(i => {
+      i.addEventListener('input', () => { IAB.nom = i.value; });
+      i.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); iabEnregistrer(); } });
+    });
+    on('[data-iabipv]', 'click', () => { IAB.ouvert = false; ipvOuvrir(); });
+    on('[data-iabsecours]', 'click', () => { const s = IAB.secours; IAB.ouvert = false; if (s) { iaPostsProposer(s.jours, s.idee || ''); } });
   }
   /** Qui a passé la question (09/12/2026, « les agents doivent rester dans leur spécialisation, sinon transfert vers un
    * autre agent ») : le premier agent, sa phrase, son poste ; l'agent qui répond est nommé en bordeaux. */
@@ -7100,11 +7429,12 @@
     b.querySelectorAll('[data-iapgo]').forEach(e => e.addEventListener('click', () => iaPostsProposer(IAP.jours, IAP.idee.trim())));
     b.querySelectorAll('[data-iapx]').forEach(e => e.addEventListener('click', () => { IAP.ouvert = false; iaPrepRendre(); }));
     b.querySelectorAll('[data-iaprelire]').forEach(e => e.addEventListener('click', () => { iaPostsLire(); iaPrepRendre(); }));
-    b.querySelectorAll('[data-iappre]').forEach(e => e.addEventListener('click', () => { const t = IA.fil[+e.dataset.iappre]; if (t && t.posts) { iaPostsProposer(t.posts.jours, t.posts.idee, t); } }));
+    b.querySelectorAll('[data-iappre]').forEach(e => e.addEventListener('click', () => { const t = IA.fil[+e.dataset.iappre]; if (t && t.posts) { iaPostsProposer(t.posts.jours, t.posts.idee, t, t.posts.brief); } }));
     b.querySelectorAll('[data-iapautre]').forEach(e => e.addEventListener('click', () => iaPostsAutre(e.dataset.iapautre, e.dataset.j)));
     b.querySelectorAll('[data-iapretirer]').forEach(e => e.addEventListener('click', () => iaPostsRetirer(e.dataset.iapretirer, e.dataset.j)));
     b.querySelectorAll('[data-iapprog]').forEach(e => e.addEventListener('click', () => iaPostsProgrammer(e.dataset.iapprog)));
     b.querySelectorAll('[data-iapchanger]').forEach(e => e.addEventListener('click', () => { const t = IA.fil[+e.dataset.iapchanger]; if (t && t.posts) { iaPostsOuvrir(t.posts.idee, t.posts.jours); } }));
+    b.querySelectorAll('[data-iabchanger]').forEach(e => e.addEventListener('click', () => { const t = IA.fil[+e.dataset.iabchanger]; if (t && t.posts && t.posts.brief) { iabOuvrir({ brief: t.posts.brief }); } }));
   }
   /* La réponse en PDF (17/11/2026, Sam : « output pdf ») : le serveur compose la page A4 (gabarit du cockpit) depuis la
    * réponse gardée ; l'écran lui envoie ses graphiques en PNG, dessinés à 900 px, pour qu'ils sortent tels qu'à l'écran. */
@@ -7488,6 +7818,8 @@
       const qui = t.modele ? 'Mes modèles' : iaNomTon(t), id = (t.agent && t.agent.id) || t.ton, autre = qui && (t.modele || !a || id !== a.id);
       h += `<div class="tq-b lui">${autre ? `<b class="tq-qui">${esc(qui)}</b>` : ''}${esc(t.r.resume)}${t.luLe ? `<i>répondu à ${esc(agHeure(t.luLe.slice(11, 16)))}</i>` : ''}${iaEcouter(t, i)}</div>`;
     });
+    // le brief des posts : les questions du community manager, une à la fois (10/12/2026)
+    if (iabVisible(a)) { h += iabFil(); }
     return h;
   }
   function iaTqSaisie(a) {
@@ -7518,6 +7850,7 @@
     const corps = on === 'rx' ? '<div class="tq-rx" id="tq-rx-place"></div>'
       : on === 'af' ? `<div class="ag-d-k" data-part="faire">${iaAgentQuoi(a, 'faire')}</div>${prep}`
       : on === 'rap' ? `<div class="ag-d-k" data-part="rapport">${iaAgentQuoi(a, 'rapport')}</div>`
+        : iabVisible(a) ? `<div class="iab-c">${iabDroite()}</div>`
         : ipvVisible(a) ? `<div class="ipv-c">${ipv()}</div>`
         : iaReponse(false) || `<p class="ag-d-r">Sa réponse s’affiche ici : posez votre question à gauche, ou choisissez une question toute prête.</p>`;
     // sans community manager dans l'équipe lue, le préparateur ouvert reste visible, seul
@@ -7681,6 +8014,7 @@
     agAllerLier(b);
     iaPostsLier(b);
     b.querySelectorAll('.ipv-c').forEach(ipvLier);
+    iabLier(b);
     iaAfficheLier(b);
     b.querySelectorAll('[data-iaaller]').forEach(e => e.addEventListener('click', () => iaAller(e.dataset.iaaller)));
     b.querySelectorAll('[data-iavue]').forEach(e => e.addEventListener('click', () => { IA.vues[e.dataset.iavue] = e.dataset.v; iaRendre(); }));

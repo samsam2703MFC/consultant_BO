@@ -3252,6 +3252,38 @@ body.ia-ouvert{overflow:hidden}
 .ipv-seg button{border:1px solid var(--color-border-tertiary);border-radius:6px;padding:6px 12px;font:inherit;font-size:12.5px;background:var(--color-surface);color:var(--ink);cursor:pointer}
 .ipv-seg button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .ipv-seg button:disabled{cursor:default;opacity:.6}
+/* Le brief des posts du community manager (10/12/2026, maquettes docs/maquettes/assistant-cm-brief et posts-modeles) :
+   à gauche les questions, une à la fois, des réponses d'un clic ; à droite le brief qui se remplit, puis le nombre de
+   posts calculé. Sobre : pas de badge ; le choisi en liseré bordeaux, l'état par la couleur du texte. */
+.iab-q{display:flex;flex-direction:column;gap:8px}
+.iab-os{display:flex;flex-wrap:wrap;gap:6px}
+.iab-o{display:inline-flex;flex-direction:column;align-items:flex-start;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:6px 10px;font:inherit;font-size:12.5px;background:var(--color-surface);color:var(--ink);cursor:pointer;text-align:left}
+.iab-o small{color:var(--muted);font-size:11px}
+.iab-o.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.iab-o.mi{border-color:var(--accent)}
+.iab-o:disabled{cursor:default;opacity:.55}
+.iab-l{font-size:12px;color:var(--muted)}.iab-l small{margin-left:6px}
+.iab-ok{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
+.iab-m2{font-size:12px}
+.iab-r{font-size:12.5px}
+.iab-t{margin:16px 0 8px;font-weight:400;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.iab-ms{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.iab-mc{display:flex;flex-direction:column;gap:4px}
+.iab-m{display:flex;flex-direction:column;gap:2px;border:1px solid var(--color-border-tertiary);border-radius:8px;padding:10px 12px;font:inherit;font-size:12.5px;background:var(--color-surface);color:var(--ink);text-align:left;cursor:pointer;height:100%}
+.iab-m b{font-weight:500;font-size:13px;margin-bottom:4px}.iab-m span{color:var(--muted)}.iab-m em{font-style:normal;margin-top:6px;color:var(--ink)}
+.iab-m.on{border-color:var(--accent);background:var(--accent-soft)}
+.iab-x,.iab-ch,.iab-lien{border:0;background:none;padding:0;font:inherit;font-size:12px;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer;align-self:flex-start}
+.iab-tb{width:100%;border-collapse:collapse;margin-top:12px}
+.iab-tb th,.iab-tb td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--color-border-tertiary);font-size:13px;vertical-align:top}
+.iab-tb th{font-weight:400;color:var(--muted);width:150px}.iab-tb td:last-child{text-align:right;width:70px}
+.iab-tb tr.ici th{color:var(--accent)}.iab-dem{color:var(--accent)}
+.iab-n{display:flex;gap:18px;margin-top:16px;padding:14px 16px;border:1px solid var(--color-border-tertiary);border-radius:8px}
+.iab-n p{margin:0 0 4px}
+.iab-g{display:flex;flex-direction:column;align-items:center;min-width:70px}.iab-g b{font-size:40px;font-weight:300;line-height:1;color:var(--accent)}.iab-g span{color:var(--muted);font-size:12px}
+.iab-sem{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12px;color:var(--muted)}.iab-sem b{color:var(--ink);font-weight:500}
+.iab-nom{display:inline-flex;gap:6px;align-items:center}.iab-nom input{border:1px solid var(--color-border-tertiary);border-radius:6px;padding:6px 8px;font:inherit;font-size:12.5px;width:180px}
+.ipv-brief{margin:14px 0 0}
+.ia-posts-n.iab-rappel{color:var(--muted)}
 .ipv-fonds{display:flex;align-items:center;gap:6px;padding:8px 12px 0}
 .ipv-fonds small{font-size:11.5px;color:var(--muted);margin-right:4px}
 .ipv-fonds button{border:1px solid var(--color-border-tertiary);border-radius:6px;padding:2px;background:var(--color-surface);cursor:pointer;line-height:0}
