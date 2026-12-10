@@ -31,7 +31,9 @@ on:
 
 # Le système du runner est fixé (10/12/2026) : `ubuntu-latest` est passé à Ubuntu 26.04, où Playwright 1.56 refuse
 # d'installer Chromium (« Playwright does not support chromium on ubuntu26.04-x64 ») ; le travail échouait ainsi à
-# chaque livraison depuis le 05/12/2026, sans une capture. Passer à 26.04 attend une version de Playwright qui le prend.
+# chaque livraison depuis le 05/12/2026, sans une capture. Playwright 1.65.2 connaît 26.04, mais ses polices n'y sont
+# pas toujours trouvées (« Unable to locate package fonts-unifont… », échec du 10/12/2026 à 19:04) : on reste sur 24.04.
+# Les deux travaux installent la même version de Playwright : l'essai de la pull request vaut pour la capture.
 jobs:
   installation:
     name: Installer le navigateur (pull request)
@@ -47,7 +49,7 @@ jobs:
         run: |
           mkdir -p /tmp/playwright && cd /tmp/playwright
           npm init -y > /dev/null
-          npm install --no-fund --no-audit playwright@1.56.0
+          npm install --no-fund --no-audit playwright@1.65.2
           npx playwright install --with-deps chromium
           node -e "require('playwright').chromium.launch().then(async b => { const p = await b.newPage(); await p.goto('about:blank'); console.log('Chromium', b.version(), 'se lance'); await b.close(); })"
 
@@ -73,9 +75,7 @@ jobs:
       # Playwright s'installe hors du dépôt : l'ajouter aux dépendances du
       # projet pour un usage qui ne concerne que ce workflow salirait
       # package.json, et le commit des captures embarquerait la modification.
-      # La version suit l'image du runner : `ubuntu-latest` est passé à Ubuntu 26.04
-      # (décembre 2026), que Playwright 1.56 refusait (« does not support chromium on
-      # ubuntu26.04-x64 ») ; 1.65.2 le connaît.
+      # Même version que le travail `installation` (en tête du fichier, l'histoire du runner et de la version).
       - name: Installer Playwright
         run: |
           mkdir -p /tmp/playwright && cd /tmp/playwright
