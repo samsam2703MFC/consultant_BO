@@ -73,6 +73,9 @@ final class Smtp
     public static function envoyer(string $a, string $sujet, string $html, array $pieces = [], string $texte = '', array $cc = []): bool { $GLOBALS['PARTIS'][] = ['a' => $a, 'sujet' => $sujet]; return true; }
 }
 function pushDiffuser(string $cible, array $m): void { $GLOBALS['PUSH'][] = ['cible' => $cible] + $m; }
+// La note de visite au panel (vcNotePanel, réglage notePanel) : gardée, rien ne part.
+$NOTES = [];
+function notePanelDeposer($shopId, string $type, string $texte, string $contexte): array { $GLOBALS['NOTES'][] = $texte; return ['id' => count($GLOBALS['NOTES'])]; }
 
 require __DIR__ . '/../src/visites.php';
 require __DIR__ . '/../src/visites_questions.php';
@@ -811,6 +814,29 @@ $txt = implode(' | ', array_map(static fn ($p) => $p['titre'] . ' : ' . $p['corp
 verifie('… 24 h plus tard, rappel2, toujours pas d’envoi', !empty(rapportDe($h1)['rappel2']) && brute($h1)['rapport_statut'] === 'brouillon' && str_contains($txt, 'brouillon non relu'), $txt . ' ' . json_encode($fait));
 viSettingSet('suiviRegles', []);
 $SMTP_ON = false;
+
+echo "La note de visite au panel ne porte pas un texte de l'IA non relu\n";
+viSettingSet('visitesSeuils', ['notePanel' => true]);
+$n1 = visiteAuBrouillon(['reco' => ['valeur' => 'Recommandation de l’IA pour la note.', 'passages' => [2]], 'diagnostic' => ['valeur' => 'Diagnostic de l’IA pour la note.', 'passages' => [1]]]);
+// Transcrite avant d'être close (vaPrete : en cours depuis 12 h) : le brouillon est écrit, puis la visite se termine.
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['en_cours', $n1]);
+$NOTES = [];
+putVisite($n1, ['statut' => 'terminee']);
+verifie('note au panel : reco et diagnostic proposés laissés de côté', count($NOTES) === 1 && !str_contains($NOTES[0], 'de l’IA pour la note') && !str_contains($NOTES[0], 'Recommandation :')
+    && str_contains($NOTES[0], 'Visite '), json_encode($NOTES));
+putRapport($n1, ['valides' => ['reco'], 'qui' => 'Claire Bureau']);
+$NOTES = [];
+vcNotePanel(brute($n1));
+verifie('… validée, la recommandation y entre ; le diagnostic encore proposé, non', count($NOTES) === 1 && str_contains($NOTES[0], 'Recommandation : Recommandation de l’IA pour la note.')
+    && !str_contains($NOTES[0], 'Diagnostic'), json_encode($NOTES));
+$n2 = (int) postVisite(['type' => 'reguliere'])['visite']['id'];
+Db::exec('UPDATE con_visite SET statut = ?, consultant_nom = ? WHERE id = ?', ['en_cours', 'Marie Conseil', $n2]);
+$NOTES = [];
+putVisite($n2, ['statut' => 'terminee', 'reco' => 'Reco du consultant.', 'diagnostic' => 'Diag du consultant.']);
+$t2 = vcType('reguliere');
+verifie('… une visite sans accord : la note comme avant', $NOTES === ['Visite ' . ($t2['nom'] ?? 'régulière') . ' du ' . date('d/m/Y', strtotime('2026-12-20')) . ' à ' . (viMagasins()['s1']['court'] ?? 's1')
+    . " par Marie Conseil\nRecommandation : Reco du consultant.\nDiagnostic : Diag du consultant."], json_encode($NOTES));
+viSettingSet('visitesSeuils', []);
 
 echo "Effacer une visite efface son audio\n";
 http_response_code(200); $GLOBALS['corps'] = ['qui' => 'Claire Bureau'];

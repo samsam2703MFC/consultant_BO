@@ -684,9 +684,13 @@ function vcNotePanel(array $v): ?array
     if (empty(viSeuils()['notePanel']) || !function_exists('notePanelDeposer')) { return null; }
     $mags = viMagasins(); $court = $mags[(string) $v['shop_id']]['court'] ?? (string) $v['shop_id'];
     $t = vcType((string) ($v['type_code'] ?? 'reguliere'));
+    // Le rapport automatique (lot 3) : une visite transcrite avant d'être close peut porter un texte de l'IA pas encore
+    // relu (brouillon `propose`) ; il n'entre pas dans la note du franchisé (spec §3 : rien de l'IA ne part sans relecture).
+    $brouillon = function_exists('vaBrouillonEntrees') ? vaBrouillonEntrees($v) : [];
+    $propose = static fn (string $c): bool => ($brouillon[$c]['statut'] ?? null) === 'propose';
     $texte = 'Visite ' . ($t['nom'] ?? 'régulière') . ' du ' . date('d/m/Y', strtotime((string) $v['prevu_le'])) . ' à ' . $court . ' par ' . $v['consultant_nom']
-        . (!empty($v['reco']) ? "\nRecommandation : " . mb_substr((string) $v['reco'], 0, 800) : '')
-        . (!empty($v['diagnostic']) ? "\nDiagnostic : " . mb_substr((string) $v['diagnostic'], 0, 800) : '');
+        . (!empty($v['reco']) && !$propose('reco') ? "\nRecommandation : " . mb_substr((string) $v['reco'], 0, 800) : '')
+        . (!empty($v['diagnostic']) && !$propose('diagnostic') ? "\nDiagnostic : " . mb_substr((string) $v['diagnostic'], 0, 800) : '');
     try { return notePanelDeposer((string) $v['shop_id'], 'Visite', $texte, 'visite #' . $v['id']); }
     catch (Throwable $e) { return ['id' => null, 'motif' => $e->getMessage()]; }
 }
