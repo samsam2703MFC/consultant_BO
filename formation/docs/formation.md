@@ -1014,6 +1014,10 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   question ; SOP 3.1, 5.7 (geste nouveau : remplir les postes de la marque ; encodé sans --revalider). Captures non
   refaites (garde d'accès ; fichiers servis identiques à la branche de déploiement) : `dash-pl` et `dash-frais`
   s'ajoutent à la liste. NL à relire.
+- **10/12/2026 — rien à encoder** (dashboard jusqu'à `c6d541c3` du 09/12, 32 commits depuis `1780ddef`) : couleurs
+  ramenées aux jetons (décision 24, lots 2 à 5 ; même sens), Assistant IA en deux boîtes, posts du community manager,
+  micro et voix, Mon équipe (horaire coupé), Mon marketing, Factures, Bon de commande : sans effet sur le texte.
+  ART-PIL-01 v1.17 et SOP-PIL-01 v1.12 inchangées.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
