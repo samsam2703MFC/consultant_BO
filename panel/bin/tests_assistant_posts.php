@@ -1,0 +1,208 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+ob_start(); // http_response_code() des routes, sans en-têtes déjà partis
+
+/**
+ * Tests de « le community manager prépare et programme des posts » (src/assistant_posts.php, 09/12/2026) — sans base,
+ * sans réseau : un Marketing simulé (la doublure de cmAppel) qui note ce qu'il reçoit.
+ *
+ *   php panel/bin/tests_assistant_posts.php
+ *
+ * On vérifie : l'adresse et le jeton de la demande, le magasin (celui de la requête, jamais un autre), ce qui part du
+ * navigateur (les champs d'une proposition, rien d'autre), ce qui revient à l'écran, les refus du Marketing dits tels
+ * quels, l'issue incertaine d'un lot jamais renvoyé, les jours que l'agent choisit dans les places de la semaine.
+ */
+$ADRESSE = 'https://marketing.test/marketing/social/api/v1/social';
+$JETON = 'jeton-de-service';
+function dsAdresseSocial(): string { global $ADRESSE; return $ADRESSE; }
+function erpCle(string $k): string { global $JETON; return $k === 'erp_jeton_service' ? $JETON : ''; }
+$BODY = [];
+function body(): array { global $BODY; return $BODY; }
+$JOURNAL = [];
+function journalAdd(string $a, string $b, mixed $c, string $m): void { global $JOURNAL; $JOURNAL[] = $m; }
+/** Le Marketing simulé : $REPONSE(url, méthode, corps) → [code, json, brut, parti] ; $APPELS note tout. */
+$APPELS = []; $REPONSE = null;
+function cmAppel(string $url, string $methode, ?array $corps, string $jeton, int $delai = 25): array
+{
+    global $APPELS, $REPONSE;
+    $APPELS[] = ['url' => $url, 'methode' => $methode, 'corps' => $corps, 'jeton' => $jeton, 'delai' => $delai];
+    return $REPONSE($url, $methode, $corps);
+}
+
+require __DIR__ . '/../src/assistant_posts.php';
+
+$ok = 0; $ko = 0;
+function verifie(string $nom, bool $cond, string $detail = ''): void
+{
+    global $ok, $ko;
+    if ($cond) { $ok++; echo "  ok  $nom\n"; }
+    else { $ko++; echo "  KO  $nom" . ($detail !== '' ? " — $detail" : '') . "\n"; }
+}
+/** Une demande à une route : [code HTTP, réponse]. */
+function route(callable $f, array $corps = [], array $get = []): array
+{
+    global $BODY, $APPELS; $BODY = $corps; $_GET = $get; $APPELS = []; http_response_code(200);
+    $r = $f();
+    return [http_response_code(), $r];
+}
+$j = static fn (int $n): string => date('Y-m-d', strtotime("+$n days"));
+
+/* Un calendrier de trois semaines à partir d'un lundi : tous les jours ouverts, 2 places par semaine. */
+$lundi = date('Y-m-d', strtotime('monday next week'));
+$d = static fn (int $n): string => date('Y-m-d', strtotime("+$n days", strtotime($lundi)));
+$jours = [];
+for ($i = 0; $i < 21; $i++) { $jours[] = ['jour' => $d($i), 'ouvert' => true, 'raison' => null, 'prevus' => 0]; }
+$cal = ['jours' => $jours, 'places' => [$d(0) => 2, $d(7) => 2, $d(14) => 2], 'quota' => 3, 'heureMin' => '08:00', 'heureMax' => '20:00'];
+$regles = ['quotaSemaine' => 3, 'heureMin' => '08:00', 'heureMax' => '20:00', 'delaiMinHeures' => 24, 'horizonJours' => 21, 'jours' => [1, 2, 3, 4, 5, 6], 'remiseMax' => 30, 'promoDureeMax' => 7, 'validation' => 'jamais'];
+$calRep = ['calendrier' => $cal, 'postsMax' => 9, 'semaine' => ['quota' => 3, 'programmes' => 1], 'regles' => $regles,
+    'modeles' => [['id' => 'fp-produit', 'nom' => 'Produit du jour', 'type' => 'Produit', 'promo' => ['kind' => 'aucune', 'min' => 5, 'max' => 30]], 'pas un modèle']];
+
+echo "Le calendrier\n";
+$REPONSE = static fn () => [200, $calRep, '', true];
+[$code, $r] = route('ep_assistant_posts', [], ['shop' => '4']);
+verifie('la demande part au Marketing : son adresse, le jeton de service, le magasin de la requête, en lecture', $code === 200 && count($APPELS) === 1
+    && $APPELS[0]['url'] === $ADRESSE . '/integration/franchise/calendrier?shop=4' && $APPELS[0]['methode'] === 'GET' && $APPELS[0]['corps'] === null && $APPELS[0]['jeton'] === $JETON, json_encode($APPELS));
+verifie('l’écran reçoit le calendrier, les places, les règles du réseau et les modèles (une entrée illisible écartée)', $r['lu'] === true && count($r['calendrier']['jours']) === 21
+    && $r['postsMax'] === 9 && $r['semaine'] === ['quota' => 3, 'programmes' => 1] && $r['regles']['quotaSemaine'] === 3 && count($r['modeles']) === 1, json_encode(array_keys($r)));
+[$code, $r] = route('ep_assistant_posts', [], ['shop' => '4 OR 1=1']);
+[$c2] = route('ep_assistant_posts', [], ['shop' => ['4']]);
+[$c3] = route('ep_assistant_posts', [], []);
+verifie('un magasin illisible : 422, rien n’est demandé au Marketing', $code === 422 && $c2 === 422 && $c3 === 422 && $APPELS === [], json_encode([$code, $c2, $c3]));
+$REPONSE = static fn () => [0, null, '', false];
+[$code, $r] = route('ep_assistant_posts', [], ['shop' => '4']);
+verifie('le Marketing muet : « pas lu », avec la raison — jamais un calendrier inventé', $code === 200 && $r['lu'] === false && str_contains($r['erreur'], 'ne répond pas') && !isset($r['calendrier']), json_encode($r));
+$REPONSE = static fn () => [403, ['error' => 'L’espace franchisé est fermé par le franchiseur.'], '', true];
+[$code, $r] = route('ep_assistant_posts', [], ['shop' => '4']);
+verifie('l’espace fermé par le réseau est dit tel quel', $r['lu'] === false && $r['erreur'] === 'L’espace franchisé est fermé par le franchiseur.', json_encode($r));
+$REPONSE = static fn () => [200, ['calendrier' => 'cassé'], '', true];
+[$code, $r] = route('ep_assistant_posts', [], ['shop' => '4']);
+verifie('une réponse sans calendrier : « pas lu »', $r['lu'] === false && $r['erreur'] !== '', json_encode($r));
+$ADRESSE = '';
+[$code, $r] = route('ep_assistant_posts', [], ['shop' => '4']);
+verifie('le lien pas réglé (adresse du Marketing absente) : dit, rien n’est demandé', $r['lu'] === false && str_contains($r['erreur'], 'n’est pas réglé') && $APPELS === [], json_encode($r));
+$ADRESSE = 'https://marketing.test/marketing/social/api/v1/social'; $JETON = '';
+[$code, $r] = route('ep_assistant_posts', [], ['shop' => '4']);
+verifie('le jeton de service absent : dit, rien n’est demandé', $r['lu'] === false && $APPELS === [], json_encode($r));
+$JETON = 'jeton-de-service';
+
+echo "Les jours que l’agent choisit\n";
+$pris = agpJours($cal, 3);
+verifie('trois posts : des jours ouverts, deux au plus dans la première semaine (ses places), à trois jours d’écart', count($pris) === 3 && $pris === [$d(0), $d(3), $d(7)], json_encode($pris));
+$cal2 = $cal; $cal2['jours'][0]['prevus'] = 1; $cal2['jours'][1]['ouvert'] = false; $cal2['places'][$d(0)] = 1;
+$pris = agpJours($cal2, 2);
+verifie('un jour qui a déjà un post et un jour fermé passent après : le premier jour libre, puis la semaine suivante', $pris === [$d(2), $d(7)], json_encode($pris));
+$cal3 = $cal; $cal3['places'] = [$d(0) => 0, $d(7) => 1, $d(14) => 0];
+verifie('pas plus que les places : une seule place sur trois semaines, un seul jour', agpJours($cal3, 5) === [$d(7)], json_encode(agpJours($cal3, 5)));
+$cal4 = ['jours' => array_slice($jours, 0, 3), 'places' => [$d(0) => 3]];
+verifie('trois places dans trois jours qui se suivent : les trois, faute de mieux', agpJours($cal4, 3) === [$d(0), $d(1), $d(2)], json_encode(agpJours($cal4, 3)));
+verifie('zéro post, un calendrier vide, plus de neuf : rien, rien, neuf au plus', agpJours($cal, 0) === [] && agpJours([], 3) === [] && count(agpJours(['jours' => $jours, 'places' => [$d(0) => 9, $d(7) => 9, $d(14) => 9]], 40)) === 9);
+
+echo "Les règles que l’agent cite\n";
+$REPONSE = static fn () => [200, $calRep, '', true];
+$t = (string) agpReglesTexte(4);
+verifie('lues au Marketing : le quota, les heures, le délai, la remise, les jours ouverts, les modèles, où en est la semaine', str_contains($t, '3 post(s) par semaine') && str_contains($t, 'entre 08:00 et 20:00')
+    && str_contains($t, '24 h') && str_contains($t, '30 %') && str_contains($t, 'lundi, mardi') && !str_contains($t, 'dimanche') && str_contains($t, 'Produit du jour') && str_contains($t, '1 post(s) du magasin sur 3'), $t);
+verifie('jamais « chaque magasin » ni « par magasin » dans ce que l’agent lit', !preg_match('/chaque magasin|par magasin|les magasins/iu', $t), $t);
+$REPONSE = static fn () => [0, null, '', false];
+verifie('le Marketing muet : pas de règles (l’agent ne les invente pas)', agpReglesTexte(4) === null);
+
+echo "Les propositions\n";
+$prop = ['jour' => $d(0), 'heure' => '10:30', 'modele' => 'fp-produit', 'modeleNom' => 'Produit du jour', 'produit' => 'p1', 'remise' => null, 'offre' => null, 'prixPromo' => null, 'du' => null, 'au' => null,
+    'phrase' => '', 'idee' => 'La brioche du matin', 'titre' => 'Brioche', 'texte' => 'Brioche croustillante : 4,20 €.', 'erreurs' => [], 'canaux' => ['fb' => true, 'ig' => true],
+    'image' => 'data:image/jpeg;base64,' . base64_encode(str_repeat('x', 300)), 'secret' => 'ne sort pas'];
+$REPONSE = static fn () => [200, ['propositions' => [$prop, ['image' => 'javascript:alert(1)', 'jour' => $d(3), 'erreurs' => ['Produit inconnu.', 7]] + $prop], 'phrase' => 'Voilà.',
+    'semaines' => [['lundi' => $d(0), 'utilises' => 1, 'quota' => 3], 'cassé']], '', true];
+[$code, $r] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => [$d(3), $d(0), $d(0), 'demain', ['x']], 'idee' => "  la  brioche\n du matin ", 'boutique' => 9, 'propositions' => [['jour' => $d(0)]]]);
+$c = $APPELS[0]['corps'] ?? [];
+verifie('la demande : le magasin de la requête, le genre, les jours lisibles sans doublon, l’idée nettoyée — rien d’autre', $code === 200 && $APPELS[0]['url'] === $ADRESSE . '/integration/franchise/propositions'
+    && $APPELS[0]['methode'] === 'POST' && $c === ['shop' => '4', 'genre' => 'proposer', 'jours' => [$d(3), $d(0)], 'idee' => 'la brioche du matin'], json_encode($c));
+verifie('l’écran reçoit les champs connus d’une proposition ; un aperçu qui n’est pas une image est retiré, les erreurs sont du texte', count($r['propositions']) === 2 && !isset($r['propositions'][0]['secret'])
+    && str_starts_with((string) $r['propositions'][0]['image'], 'data:image/jpeg;base64,') && $r['propositions'][1]['image'] === null && $r['propositions'][1]['erreurs'] === ['Produit inconnu.']
+    && $r['propositions'][0]['texte'] === 'Brioche croustillante : 4,20 €.' && $r['phrase'] === 'Voilà.' && $r['semaines'] === [['lundi' => $d(0), 'utilises' => 1, 'quota' => 3]], json_encode($r));
+verifie('une attente longue (Troop écrit, le Marketing dessine)', ($APPELS[0]['delai'] ?? 0) >= 120);
+[$code, $r] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => []]);
+[$c2] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => array_map($d, range(0, 9))]);
+[$c3] = route('wr_assistant_posts_propositions', ['shop' => '4.0', 'genre' => 'proposer', 'jours' => [$d(0)]]);
+[$c4] = route('wr_assistant_posts_propositions', ['shop' => true, 'genre' => 'proposer', 'jours' => [$d(0)]]);
+verifie('sans jour, plus de neuf jours, un magasin qui n’est pas un entier : 422, rien ne part', $code === 422 && $c2 === 422 && $c3 === 422 && $c4 === 422 && $APPELS === [], json_encode([$code, $c2, $c3, $c4]));
+[$code, $r] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'autre', 'jour' => $d(0), 'propositions' => [$prop + ['visual' => 'data:image/png;base64,AAAA', 'texteLibre' => 'x'], 'pas une proposition']]);
+$c = $APPELS[0]['corps'] ?? [];
+verifie('« Une autre idée » : les propositions réduites à leurs champs (ni texte, ni visuel, ni canaux), le jour à refaire', $code === 200 && $c['genre'] === 'autre' && $c['jour'] === $d(0) && count($c['propositions']) === 1
+    && array_keys($c['propositions'][0]) === ['jour', 'heure', 'modele', 'produit', 'phrase', 'idee'], json_encode($c));
+[$code] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'autre', 'jour' => 'x', 'propositions' => [$prop]]);
+verifie('« Une autre idée » sans jour lisible : 422', $code === 422 && $APPELS === []);
+$REPONSE = static fn () => [402, ['error' => 'Le budget du mois du community manager est épuisé pour cette boutique.'], '', true];
+[$code, $r] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => [$d(0)]]);
+verifie('le budget IA épuisé : 402, la phrase du Marketing, le code que l’écran connaît', $code === 402 && str_contains($r['error'], 'budget du mois') && $r['code'] === 'BUDGET_IA_EPUISE', json_encode($r));
+$REPONSE = static fn () => [422, ['error' => 'Le 12 est trop proche.'], '', true];
+[$code, $r] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => [$d(0)]]);
+verifie('un refus du Marketing (422) est dit tel quel', $code === 422 && $r['error'] === 'Le 12 est trop proche.');
+$REPONSE = static fn () => [401, ['error' => 'jeton'], '', true];
+[$code, $r] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => [$d(0)]]);
+$REPONSE = static fn () => [404, null, '<html>404</html>', true];
+[$c2, $r2] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => [$d(0)]]);
+$REPONSE = static fn () => [500, null, 'Fatal error', true];
+[$c3, $r3] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => [$d(0)]]);
+$REPONSE = static fn () => [0, null, '', true];
+[$c4, $r4] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => [$d(0)]]);
+verifie('jeton refusé, Marketing pas à jour, erreur, silence : 502 avec une phrase, jamais le corps brut ; des propositions sans réponse ne sont pas « incertaines »', $code === 502 && str_contains($r['error'], 'jeton de service')
+    && $c2 === 502 && str_contains($r2['error'], 'mise à jour') && $c3 === 502 && !str_contains($r3['error'], 'Fatal') && $c4 === 502 && empty($r4['incertain']), json_encode([$r, $r2, $r3, $r4]));
+
+echo "Le lot programmé\n";
+$JOURNAL = [];
+$resultats = [['jour' => $d(0), 'ok' => true, 'deja' => false, 'id' => 'fp-1', 'statut' => 'Programmé', 'heure' => '10:30', 'titre' => 'Brioche', 'erreur' => null],
+    ['jour' => $d(3), 'ok' => false, 'deja' => false, 'id' => null, 'statut' => null, 'heure' => '11:00', 'titre' => 'Pain', 'erreur' => 'Quota atteint : 3 posts cette semaine.'],
+    ['jour' => $d(7), 'ok' => true, 'deja' => true, 'id' => 'fp-0', 'statut' => 'Programmé', 'heure' => '09:00', 'titre' => 'Tarte', 'erreur' => null], 'cassé'];
+$REPONSE = static fn () => [200, ['resultats' => $resultats, 'programmes' => 1, 'semaines' => [['lundi' => $d(0), 'utilises' => 3, 'quota' => 3]]], '', true];
+$lot = [$prop + ['visual' => 'data:image/png;base64,AAAA', 'texte' => 'Texte de l’écran', 'shops' => ['5'], 'status' => 'Publié', 'fb' => false],
+    ['jour' => $d(3), 'heure' => '11:00', 'modele' => 'fp-remise', 'produit' => 'p2', 'remise' => 20, 'du' => $d(3), 'au' => $d(6)], ['jour' => $d(7), 'heure' => '09:00', 'modele' => 'fp-produit', 'produit' => 'p3']];
+[$code, $r] = route('wr_assistant_posts_programmer', ['shop' => '4', 'propositions' => $lot, 'boutique' => 9]);
+$c = $APPELS[0]['corps'] ?? [];
+verifie('le lot part au Marketing pour le magasin de la requête, une seule fois', $code === 200 && count($APPELS) === 1 && $APPELS[0]['url'] === $ADRESSE . '/integration/franchise/posts' && $APPELS[0]['methode'] === 'POST'
+    && array_keys($c) === ['shop', 'propositions'] && $c['shop'] === '4', json_encode(array_keys($c)));
+verifie('du navigateur ne partent que les champs d’une proposition : ni texte, ni visuel, ni boutique, ni statut, ni canaux', array_keys($c['propositions'][0]) === ['jour', 'heure', 'modele', 'produit', 'phrase']
+    && $c['propositions'][1] === ['jour' => $d(3), 'heure' => '11:00', 'modele' => 'fp-remise', 'produit' => 'p2', 'remise' => 20, 'du' => $d(3), 'au' => $d(6)] && count($c['propositions']) === 3, json_encode($c['propositions']));
+verifie('l’écran reçoit le résultat post par post : programmé, refusé avec sa raison, déjà programmé ; les semaines après', count($r['resultats']) === 3 && $r['programmes'] === 1
+    && $r['resultats'][0] === ['jour' => $d(0), 'ok' => true, 'deja' => false, 'statut' => 'Programmé', 'heure' => '10:30', 'titre' => 'Brioche', 'erreur' => null]
+    && $r['resultats'][1]['ok'] === false && $r['resultats'][1]['erreur'] === 'Quota atteint : 3 posts cette semaine.' && $r['resultats'][2]['deja'] === true
+    && $r['semaines'] === [['lundi' => $d(0), 'utilises' => 3, 'quota' => 3]], json_encode($r));
+verifie('le journal du cockpit dit le magasin, l’agent et ce qui est parti (le post neuf seul)', count($JOURNAL) === 1 && str_contains($JOURNAL[0], 'Magasin 4 (Community manager) : 1 post(s)') && str_contains($JOURNAL[0], $d(0) . ' 10:30')
+    && !str_contains($JOURNAL[0], $d(7)), json_encode($JOURNAL));
+[$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => []]);
+[$c2] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => [$lot[1], ['jour' => '2026-02-31', 'modele' => 'fp-produit']]]);
+[$c3] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => array_map(static fn ($n) => ['jour' => $d($n), 'modele' => 'fp-produit'], range(0, 9))]);
+[$c4] = route('wr_assistant_posts_programmer', ['shop' => 0, 'propositions' => $lot]);
+[$c5] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => 'tout']);
+verifie('un lot vide, une proposition illisible (rien ne part, même les autres), plus de neuf, sans magasin : 422', $code === 422 && $c2 === 422 && $c3 === 422 && $c4 === 422 && $c5 === 422 && $APPELS === [], json_encode([$code, $c2, $c3, $c4, $c5]));
+$JOURNAL = [];
+$REPONSE = static fn () => [0, null, '', true];
+[$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
+verifie('pas de réponse après l’envoi : 504 « issue incertaine », dite, et le lot n’est PAS renvoyé', $code === 504 && $r['incertain'] === true && str_contains($r['error'], 'issue incertaine') && count($APPELS) === 1 && $JOURNAL === [], json_encode([$code, $r, count($APPELS)]));
+$REPONSE = static fn () => [0, null, '', false];
+[$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
+verifie('le Marketing injoignable avant l’envoi : 502, rien n’est parti, ce n’est pas « incertain »', $code === 502 && empty($r['incertain']) && count($APPELS) === 1, json_encode($r));
+$REPONSE = static fn () => [403, ['error' => 'L’espace franchisé est fermé par le franchiseur.'], '', true];
+[$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
+$REPONSE = static fn () => [200, ['ok' => true], '', true];
+[$c2, $r2] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
+verifie('l’espace fermé : 403 dit tel quel ; une réponse sans résultats : « incertain », jamais « programmé » ni « réessayez »', $code === 403 && str_contains($r['error'], 'fermé') && $c2 === 504 && !empty($r2['incertain']) && !isset($r2['resultats']) && !str_contains($r2['error'], 'réessayez'), json_encode([$r, $c2, $r2]));
+// Une erreur du Marketing au milieu du lot (un délai, une faute après k posts créés) : des posts ont pu partir, l'écran ne doit pas offrir de recommencer.
+$REPONSE = static fn () => [500, null, '', true];
+[$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
+$REPONSE = static fn () => [500, null, '', true];
+[$c3, $r3] = route('wr_assistant_posts_propositions', ['shop' => 4, 'genre' => 'proposer', 'jours' => ['2026-12-15']]);
+verifie('une erreur 500 du Marketing à la programmation : 504 « incertain » ; aux propositions (rien n’est écrit) : 502, on peut réessayer', $code === 504 && !empty($r['incertain']) && $c3 === 502 && empty($r3['incertain']), json_encode([$code, $r, $c3, $r3]));
+$REPONSE = static function () { throw new RuntimeException('curl a planté'); };
+[$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
+verifie('une exception pendant l’envoi d’un lot : « incertain », sans la trace', $code === 504 && !str_contains($r['error'], 'curl'), json_encode($r));
+
+echo "Rien n’est gardé au cockpit\n";
+$src = (string) file_get_contents(__DIR__ . '/../src/assistant_posts.php');
+verifie('le module ne lit ni n’écrit aucune table (ni Db::, ni mar_, ni ai_tro_)', !preg_match('/\bDb::|\bmar_[a-z]|ai_tro_/', (string) preg_replace('#/\*.*?\*/|//[^\n]*#s', '', $src)));
+verifie('les trois routes sont branchées, sous le préfixe ouvert aux magasins', ($idx = (string) file_get_contents(__DIR__ . '/../../shared/public/api/index.php')) !== ''
+    && str_contains($idx, "'/assistant/magasin/posts'") && str_contains($idx, "'/assistant/magasin/posts/propositions'") && str_contains($idx, "'/assistant/magasin/posts/programmer'")
+    && str_contains((string) file_get_contents(__DIR__ . '/../../shared/src/acces.php'), "'/assistant/magasin'"));
+
+echo "\n$ok ok, $ko KO\n";
+exit($ko > 0 ? 1 : 0);

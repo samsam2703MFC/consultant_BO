@@ -1223,6 +1223,138 @@ $vieux = rtrim(strtr(base64_encode((string) json_encode(['shop' => '4', 'page' =
 check('cockpit : un lien modifié ou expiré est refusé (401), sans session', $code === 401 && $code2 === 401 && empty($_COOKIE[SF_COOKIE]));
 if ($hoteAvant !== null) { $GLOBALS['SOCIAL_HOTE'] = $hoteAvant; } else { unset($GLOBALS['SOCIAL_HOTE']); }
 unset($_SERVER['REQUEST_URI']);
+
+echo "Le community manager du dashboard magasin (cockpit) : calendrier, propositions, lot programmé\n";
+// consultant_BO panel/src/assistant_posts.php appelle ces trois routes de serveur à serveur, pour la boutique de sa session.
+$abRegAvant = sfRegles();
+sfReglesPut(array_merge($abRegAvant, ['actif' => true, 'validation' => 'jamais', 'quotaSemaine' => 3, 'delaiMinHeures' => 24, 'horizonJours' => 30, 'jours' => [0, 1, 2, 3, 4, 5, 6],
+    'heureMin' => '07:00', 'heureMax' => '20:00', 'remiseMax' => 30, 'promoDureeMax' => 14]));
+$abAvant = array_column(socItems('posts'), 'id');
+$abPosts = static fn (): array => array_values(array_filter(socItems('posts'), static fn ($p) => !in_array($p['id'], $abAvant, true)));
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+[$c1] = $fr('GET', '/integration/franchise/calendrier', [], ['shop' => '4']);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'faux';
+[$c2] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => [date('Y-m-d', strtotime('+3 days'))]]);
+[$c3] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [['jour' => date('Y-m-d', strtotime('+3 days')), 'heure' => '10:00', 'modele' => 'fp-produit', 'produit' => 'p1']]]);
+check('sans jeton de service, ou avec un faux : 401 sur les trois routes, rien n’est créé', $c1 === 401 && $c2 === 401 && $c3 === 401 && $abPosts() === [], json_encode([$c1, $c2, $c3]));
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+[$c1] = $fr('GET', '/integration/franchise/calendrier', [], ['shop' => '999']);
+[$c2] = $fr('POST', '/integration/franchise/posts', ['shop' => 'old', 'propositions' => [['jour' => date('Y-m-d', strtotime('+3 days')), 'heure' => '10:00', 'modele' => 'fp-produit', 'produit' => 'p1']]]);
+[$c3] = $fr('GET', '/integration/franchise/calendrier');
+[$c4] = $fr('POST', '/integration/franchise/calendrier', ['shop' => '4']);
+check('une boutique hors du réseau, ou pas de boutique : 404 ; la mauvaise méthode : 405', $c1 === 404 && $c2 === 404 && $c3 === 404 && $c4 === 405, json_encode([$c1, $c2, $c3, $c4]));
+sfReglesPut(array_merge(sfRegles(), ['actif' => false]));
+[$c1, $x1] = $fr('GET', '/integration/franchise/calendrier', [], ['shop' => '4']);
+sfReglesPut(array_merge(sfRegles(), ['actif' => true]));
+check('l’espace franchisé fermé par le franchiseur : 403, l’agent ne passe pas par-dessus', $c1 === 403 && str_contains((string) $x1['error'], 'fermé'), json_encode([$c1, $x1]));
+
+[$code, $abCal] = $fr('GET', '/integration/franchise/calendrier', [], ['shop' => '4']);
+$abOuverts = array_values(array_column(array_filter($abCal['calendrier']['jours'] ?? [], static fn ($j) => $j['ouvert']), 'jour'));
+check('le calendrier : trois semaines, les places de chaque semaine, 9 posts au plus', $code === 200 && count($abCal['calendrier']['jours']) === 22 && $abCal['postsMax'] === 9
+    && $abCal['semaine']['quota'] === 3 && count($abOuverts) >= 10, json_encode($abCal['calendrier']['places'] ?? $abCal));
+check('les règles du réseau, lues (l’agent les dit, il ne les règle pas) : quota, heures, délai, remise, durée', $abCal['regles'] === ['quotaSemaine' => 3, 'heureMin' => '07:00', 'heureMax' => '20:00',
+    'delaiMinHeures' => 24, 'horizonJours' => 30, 'jours' => [0, 1, 2, 3, 4, 5, 6], 'remiseMax' => 30, 'promoDureeMax' => 14, 'validation' => 'jamais'], json_encode($abCal['regles'] ?? null));
+check('les modèles qu’il peut prendre : ni « Avec Trooper » (texte libre), ni un modèle à photo déposée', array_column($abCal['modeles'], 'id') === ['fp-produit', 'fp-remise', 'fp-offre']
+    && $abCal['modeles'][1]['promo'] === ['kind' => 'remise', 'min' => $abCal['modeles'][1]['promo']['min'], 'max' => 30], json_encode($abCal['modeles'] ?? null));
+
+// Trois jours ouverts : deux dans une semaine qui a au moins deux places, un dans une autre.
+$abParSem = [];
+foreach ($abOuverts as $j) { $abParSem[sfLundi($j)][] = $j; }
+$abA = null; $abB = null; $abC = null;
+foreach ($abParSem as $l => $js) { if ($abA === null && count($js) >= 2 && ($abCal['calendrier']['places'][$l] ?? 0) >= 2) { [$abA, $abB] = $js; $abSemA = $l; } }
+foreach ($abParSem as $l => $js) { if ($abA !== null && $l !== $abSemA && ($abCal['calendrier']['places'][$l] ?? 0) >= 1) { $abC = $js[0]; break; } }
+check('trois jours ouverts pour l’essai (deux dans une semaine, un dans une autre)', $abA !== null && $abC !== null, json_encode([$abParSem, $abCal['calendrier']['places']]));
+$abHum = ['n' => 3, 'nom' => 'neutre', 'libelle' => 'neutre', 'ton' => '', 'mesure' => true];
+$abAppels = [];
+$abRep = [200, ['humeur' => $abHum, 'portrait' => '<svg/>', 'phrase' => 'Voilà trois posts.', 'budget' => ['mois' => date('Y-m'), 'budget' => 500, 'depense' => 3, 'pct' => 1, 'epuise' => false], 'propositions' => [
+    ['jour' => $abA, 'heure' => '11:30', 'modele' => 'fp-produit', 'produit' => 'p1', 'idee' => 'La brioche du matin'],
+    ['jour' => $abB, 'heure' => '17:30', 'modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 70, 'idee' => 'Une remise'],
+    ['jour' => $abC, 'heure' => '10:00', 'modele' => 'fp-trooper', 'texte' => 'Un texte libre à -70 % sans logo', 'idee' => 'texte libre'],
+    ['jour' => $abC, 'heure' => '09:00', 'modele' => 'fp-offre', 'produit' => 'p1', 'offre' => '4+1', 'idee' => 'Une offre'],
+]]];
+TroopCm::$transport = static function (array $corps) use (&$abAppels, &$abRep): array { $abAppels[] = $corps; return $abRep; };
+[$code, $abP] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => [$abC, $abA, $abB], 'idee' => 'les fêtes']);
+$abPr = $abP['propositions'] ?? [];
+check('ses propositions : la demande part à Troop pour CETTE boutique (id, nom), les jours triés, l’idée', $code === 200 && ($abAppels[0]['op'] ?? '') === 'proposer'
+    && ($abAppels[0]['boutique']['id'] ?? '') === '4' && $abAppels[0]['demande']['jours'] === [$abA, $abB, $abC] && $abAppels[0]['demande']['idee'] === 'les fêtes', json_encode([$code, $abP['error'] ?? null]));
+check('relues : un post par jour, le modèle à texte libre écarté, la remise ramenée dans les bornes de la marque (70 → 30 %)', count($abPr) === 3 && $abPr[1]['remise'] === 30
+    && $abPr[2]['modele'] === 'fp-offre' && $abPr[0]['erreurs'] === [] && !str_contains(json_encode($abPr), 'texte libre à -70'), json_encode(array_map(static fn ($p) => array_diff_key($p, ['image' => 1]), $abPr)));
+$abImg = (string) base64_decode(substr((string) ($abPr[0]['image'] ?? ''), strlen('data:image/jpeg;base64,')));
+$abDim = $abImg !== '' ? (array) @getimagesizefromstring($abImg) : [];
+check('chaque proposition a son aperçu dessiné par le serveur (JPEG réduit à 540 px), ses canaux, le texte du modèle', str_starts_with((string) $abPr[0]['image'], 'data:image/jpeg;base64,')
+    && ($abDim[0] ?? 0) === 540 && $abPr[0]['canaux'] === ['fb' => true, 'ig' => true] && str_contains($abPr[0]['texte'], 'Brioche croustillante') && $abPr[0]['modeleNom'] === 'Produit du jour'
+    && count($abP['semaines']) >= 2 && $abP['phrase'] === 'Voilà trois posts.', json_encode([$abDim, $abPr[0]['canaux'] ?? null, $abPr[0]['texte'] ?? null, $abP['semaines'] ?? null]));
+$abRep = [402, ['erreur' => 'Le budget du mois du community manager est épuisé pour cette boutique.', 'type' => 'budget']];
+[$code, $x] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => [$abA]]);
+[$c2] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => [date('Y-m-d')]]);
+[$c3] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'inventer']);
+check('budget IA de la boutique épuisé chez Troop : 402, dit tel quel ; un jour trop proche ou un genre inconnu : 422', $code === 402 && str_contains((string) $x['error'], 'budget du mois') && $c2 === 422 && $c3 === 422, json_encode([$code, $c2, $c3]));
+
+echo "  programmer le lot\n";
+$abChamps = static fn (array $p): array => array_intersect_key($p, array_flip(['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase']));
+[$c1] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => []]);
+[$c2, $x2] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [$abChamps($abPr[0]), $abChamps($abPr[0])]]);
+[$c3] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => array_fill(0, 10, $abChamps($abPr[0]))]);
+[$c4] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [['jour' => 'demain', 'heure' => '10:00', 'modele' => 'fp-produit', 'produit' => 'p1']]]);
+check('un lot mal fait est refusé en entier (422) : vide, deux posts le même jour, plus de 9, un jour illisible — rien n’est créé', $c1 === 422 && $c2 === 422 && str_contains((string) $x2['error'], 'même jour')
+    && $c3 === 422 && $c4 === 422 && $abPosts() === [], json_encode([$c1, $c2, $c3, $c4]));
+// Le lot : les trois propositions, et tout ce qu'un écran pourrait ajouter de lui-même (un visuel, un texte, une autre boutique).
+$abLot = array_map($abChamps, $abPr);
+$abLot[0] += ['visual' => $vis, 'texte' => 'Texte venu de l’écran', 'shops' => ['5'], 'status' => 'Publié'];
+$abLot[1]['remise'] = 70;
+[$code, $abR] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => $abLot]);
+$abNes = $abPosts();
+usort($abNes, static fn ($a, $b) => strcmp($a['date'], $b['date']));
+check('le lot est programmé : trois posts, chacun dit (id, statut, heure, titre), le quota de chaque semaine après', $code === 200 && $abR['programmes'] === 3 && count($abR['resultats']) === 3
+    && array_column($abR['resultats'], 'ok') === [true, true, true] && array_column($abR['resultats'], 'statut') === ['Programmé', 'Programmé', 'Programmé'] && count($abNes) === 3
+    && array_sum(array_column($abR['semaines'], 'utilises')) >= 3, json_encode([$code, $abR['error'] ?? $abR['resultats'] ?? null]));
+check('isolation : des posts de franchisé, pour la boutique demandée seule (jamais celle glissée dans le corps), sur ses canaux', array_unique(array_map(static fn ($p) => json_encode([$p['origin'], $p['shops']]), $abNes)) === ['["franchise",["4"]]']
+    && $abNes[0]['fb'] === true && str_starts_with((string) $abNes[0]['author'], 'Franchisé (Assistant IA) · '), json_encode(array_map(static fn ($p) => [$p['origin'], $p['shops'], $p['author']], $abNes)));
+check('rien n’est pris de l’écran : le texte est celui du modèle, le visuel celui du serveur (pas celui envoyé), la remise ramenée à 30 %', !str_contains((string) $abNes[0]['text'], 'Texte venu')
+    && preg_match('#^uploads/\d{6}/[0-9a-f]{32}\.jpg$#', (string) $abNes[0]['img']) === 1 && ($abFich = (string) @file_get_contents(getenv('SOCIAL_UPLOADS_DIR') . '/' . substr((string) $abNes[0]['img'], strlen('uploads/')))) !== ''
+    && $abFich !== base64_decode(substr($vis, strlen('data:image/png;base64,'))) && (getimagesizefromstring($abFich)[0] ?? 0) === 1080 && $abNes[0]['status'] === 'Programmé'
+    && ($abNes[1]['promo']['value'] ?? null) === 30 && $abNes[0]['template'] === 'fp-produit', json_encode([substr((string) $abNes[0]['img'], 0, 30), $abNes[0]['text'], $abNes[1]['promo'] ?? null]));
+[$code, $abR2] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => array_map($abChamps, $abPr)]);
+check('rejoué (double clic, relance) : aucun post de plus, chacun dit « déjà programmé » avec son id', $code === 200 && $abR2['programmes'] === 0 && array_column($abR2['resultats'], 'deja') === [true, true, true]
+    && array_column($abR2['resultats'], 'id') === array_column($abR['resultats'], 'id') && count($abPosts()) === 3, json_encode($abR2['resultats'] ?? $abR2));
+// La relecture peut décaler l'heure entre deux envois (un post entré dans le délai minimal) : le même post, le même jour, n'est pas créé deux fois.
+$abTard = array_map($abChamps, $abPr);
+$abTard[0]['heure'] = ((string) $abTard[0]['heure']) === '17:30' ? '16:30' : '17:30';
+[$code, $abR2b] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => $abTard]);
+check('rejoué à une autre heure : toujours « déjà programmé », aucun post de plus', $code === 200 && $abR2b['programmes'] === 0 && array_column($abR2b['resultats'], 'deja') === [true, true, true]
+    && array_column($abR2b['resultats'], 'id') === array_column($abR['resultats'], 'id') && count($abPosts()) === 3, json_encode($abR2b['resultats'] ?? $abR2b));
+// Le visuel fixe d'un modèle est rangé en chemin du module : son aperçu sort en `data:`, que le cockpit sait montrer.
+$abFixe = (string) $abNes[0]['img'];
+check('l’aperçu d’un visuel fixe (chemin `uploads/…`) est lu ici et rendu en `data:` ; une adresse https et un chemin inconnu passent tels quels', preg_match('#^data:image/jpeg;base64,[A-Za-z0-9+/=]+$#', sfAbApercu($abFixe)) === 1
+    && sfAbApercu('https://exemple.test/v.jpg') === 'https://exemple.test/v.jpg' && sfAbApercu('uploads/000000/absent.jpg') === 'uploads/000000/absent.jpg' && sfAbApercu('../../etc/passwd.png') === '../../etc/passwd.png', substr(sfAbApercu($abFixe), 0, 40));
+// Un refus par post : la semaine de $abA n'a plus qu'une place ; deux posts de plus y sont demandés, avec un autre dans une semaine libre.
+$abLibres = []; $abAutre = '';
+foreach ($abParSem as $l => $js) {
+    $js = array_values(array_diff($js, [$abA, $abB, $abC]));
+    if ($abLibres === [] && count($js) >= 2) { $abLibres = [$js[0], $js[1]]; $abSemQ = $l; }
+}
+foreach ($abParSem as $l => $js) { if ($abLibres !== [] && $l !== $abSemQ && $abAutre === '' && ($js = array_values(array_diff($js, [$abA, $abB, $abC]))) !== []) { $abAutre = $js[0]; } }
+if ($abLibres !== [] && $abAutre !== '') {
+    sfReglesPut(array_merge(sfRegles(), ['quotaSemaine' => sfQuotaUtilise('4', $abLibres[0]) + 1]));
+    $n0 = count($abPosts());
+    [$code, $abR3] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [
+        ['jour' => $abLibres[0], 'heure' => '12:00', 'modele' => 'fp-produit', 'produit' => 'p1'], ['jour' => $abLibres[1], 'heure' => '12:00', 'modele' => 'fp-produit', 'produit' => 'p1'],
+        ['jour' => $abAutre, 'heure' => '12:00', 'modele' => 'fp-produit', 'produit' => 'p999']]]);
+    $r3 = $abR3['resultats'] ?? [];
+    check('un post refusé par une règle est dit pour lui seul, les autres partent : le quota de la semaine, un produit hors catalogue', $code === 200 && $abR3['programmes'] === 1 && ($r3[0]['ok'] ?? null) === true
+        && ($r3[1]['ok'] ?? null) === false && str_contains((string) $r3[1]['erreur'], 'Quota atteint') && ($r3[2]['ok'] ?? null) === false && str_contains((string) $r3[2]['erreur'], 'produit')
+        && count($abPosts()) === $n0 + 1, json_encode($r3));
+} else { check('un post refusé par une règle est dit pour lui seul (assez de jours ouverts dans la semaine)', false, json_encode($abParSem)); }
+[$code, $abR4] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [['jour' => $abC, 'heure' => '09:00', 'modele' => 'fp-trooper', 'texte' => 'libre'],
+    ['jour' => date('Y-m-d'), 'heure' => '23:59', 'modele' => 'fp-produit', 'produit' => 'p1']]]);
+check('le modèle à texte libre n’est pas ouvert à l’agent ; un jour trop proche est refusé par la règle du délai', $code === 200 && $abR4['programmes'] === 0 && str_contains((string) $abR4['resultats'][0]['erreur'], 'pas (ou plus) ouvert')
+    && $abR4['resultats'][1]['ok'] === false && (string) $abR4['resultats'][1]['erreur'] !== '', json_encode($abR4['resultats'] ?? $abR4));
+check('le journal du réseau dit qui : le franchisé, par l’Assistant IA', (int) Db::row("SELECT COUNT(*) n FROM mar_sa_activite WHERE qui LIKE 'Franchisé (Assistant IA) · %' AND quoi = 'Programmation'")['n'] >= 4);
+foreach ($abPosts() as $p) { socItemDelete('posts', (string) $p['id']); socUnqueue((string) $p['id']); }
+Db::exec("DELETE FROM mar_sa_activite WHERE qui LIKE 'Franchisé (Assistant IA) · %'");
+TroopCm::$transport = null;
+sfReglesPut($abRegAvant);
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 $appels = [];
 $lf['status'] = 'Archivé';
 socStateSave(['changes' => ['leadforms' => ['upsert' => [$lf]]]]);

@@ -72,7 +72,17 @@ function relireTableau(app){ const t = app.state.svT; if (t && t.path) { charge(
 const ETAPES = [['magasin', 'Le magasin', 'avant'], ['visite', 'La visite', 'avant'], ['dossier', 'Le dossier', 'avant'], ['envoi', 'L’envoi', 'avant'],
   ['tablette', 'La visite sur place', 'pendant'], ['rapport', 'Le rapport', 'apres'], ['corrections', 'Les corrections', 'apres']];
 const NUMERO = { magasin: 1, visite: 2, dossier: 3, envoi: 4, tablette: null, rapport: 5, corrections: 6 };
-const typeSous = t => t ? t.duree + ' min · ' + (t.dynamique === 'plans' ? 'checklist : les plans ouverts' : t.dynamique === 'ko' ? 'checklist : les non-conformes de la dernière visite' : 'checklist de ' + pl(t.points, 'point')) : '';
+const typeSous = t => t ? t.duree + ' min · ' + (t.dynamique === 'plans' ? 'checklist : les plans ouverts' : t.dynamique === 'ko' ? 'checklist : les non-conformes de la dernière visite' : 'checklist de ' + pl(t.points, 'point')) + (t.mode === 'visio' ? ' · en visio' : t.mode === 'au_choix' ? ' · au choix' : '') : '';
+
+/* Le mode d'une visite (sur place ou visio) : celui du type, ou le choix du bureau si le type est « au choix ». Une visio est toujours annoncée ;
+ * une inopinée est sur place. Même objet pour la création et pour la modification (sv.pas.mode). */
+function modeVals(t, choix, lien, maj){
+  const fixe = t && (t.mode === 'visio' || t.mode === 'sur_place') ? t.mode : null;
+  const on = fixe || (choix === 'visio' ? 'visio' : 'sur_place');
+  return { fixe, on, choisirSurPlace: () => maj({ mode: 'sur_place' }), choisirVisio: () => maj({ mode: 'visio', annoncee: true }), lien: lien || '', setLien: e => maj({ lien: e.target.value }),
+    sous: on === 'visio' ? 'Le lien part dans l’ordre du jour et l’invitation.' : '' };
+}
+const lienEnvoye = (on, lien) => on === 'visio' ? String(lien || '').trim() : '';
 
 export function valsSvTableau(app, common){
   const S = app.state;
@@ -95,7 +105,7 @@ export function valsSvTableau(app, common){
   d.cartes.preparer.forEach(c => attente.push({ id: c.id, court: c.court, quoi: c.prepRetard ? 'dossier en retard' : 'dossier à finir', echeance: 'visite ' + fmtDJ(c.le) + ' ' + c.h, urgent: !!c.prepRetard, pt: c.prepRetard ? 'ko' : '', pas: 'dossier' }));
   d.cartes.tablette.filter(c => c.nonFaite || c.statut === 'en_cours').forEach(c => attente.push({ id: c.id, court: c.court, quoi: c.statut === 'en_cours' ? 'en visite' : 'pas encore faite', echeance: fmtDJ(c.le), urgent: !!c.nonFaite, pt: c.nonFaite ? 'ko' : 'ok', pas: 'tablette' }));
   const vus = {}; const tabs = attente.filter(a => { const k = String(a.id); if (vus[k]) { return false; } vus[k] = true; return true; });
-  const sel = S.svSel && (S.svSel.kind === 'nouvelle' || S.svSel.kind === 'points' || S.svSel.kind === 'nonSignees' || tabs.some(t => String(t.id) === String(S.svSel.id)) || S.svSel.garde) ? S.svSel : { kind: 'nouvelle' };
+  const sel = S.svSel && (S.svSel.kind === 'nouvelle' || S.svSel.kind === 'points' || S.svSel.kind === 'nonSignees' || S.svSel.kind === 'types' || tabs.some(t => String(t.id) === String(S.svSel.id)) || S.svSel.garde) ? S.svSel : { kind: 'nouvelle' };
   const N = S.svNouv || {};
   // Une visite ouverte reste ouverte, même quand elle change d'étape et quitte la liste de ce qui attend.
   const ouvrir = (s, pas) => app.setState({ svSel: s.kind === 'visite' ? Object.assign({ garde: true }, s) : s, svPas: pas || null, svPrepF: null, svRapF: null, svVisF: null, svRep: null });
@@ -123,12 +133,88 @@ export function valsSvTableau(app, common){
   // L'onglet des visites non signées (19/11/2026) : de quoi effacer une visite sans la chercher.
   const ns = d.nonSignees || [];
   sv.ongletNonSignees = { n: ns.length, passees: ns.filter(v => v.groupe === 'passee').length, on: sel.kind === 'nonSignees', ouvrir: () => ouvrir({ kind: 'nonSignees' }) };
-  sv.relire = () => { charge(app, 'svT', path, true); if (S.svPrep && S.svPrep.path) { charge(app, 'svPrep', S.svPrep.path, true); } if (S.svRap && S.svRap.path) { charge(app, 'svRap', S.svRap.path, true); } };
+  // L'onglet des types de visite (09/12/2026) : le mode, la durée, l'annonce, le rapport automatique et le profil de chaque type.
+  sv.ongletTypes = { on: sel.kind === 'types', ouvrir: () => ouvrir({ kind: 'types' }) };
+  sv.relire = () => { charge(app, 'svT', path, true); if (sel.kind === 'types') { charge(app, 'svCadre', CADRE, true); } if (S.svPrep && S.svPrep.path) { charge(app, 'svPrep', S.svPrep.path, true); } if (S.svRap && S.svRap.path) { charge(app, 'svRap', S.svRap.path, true); } };
   sv.lu = d.lu ? 'relu à ' + d.lu.slice(11, 16) : '';
   if (sel.kind === 'points') { pointsDecidesVals(app, sv, d, vid => ouvrir({ kind: 'visite', id: vid }, 'corrections')); }
   else if (sel.kind === 'nonSignees') { nonSigneesVals(app, sv, d, vid => ouvrir({ kind: 'visite', id: vid })); }
+  else if (sel.kind === 'types') { typesVals(app, sv); }
   else if (sel.kind === 'nouvelle') { nouvelleVals(app, sv, d, { shopDe, types, consNom }); }
   else { visiteVals(app, sv, d, sel.id, { shopDe, types, consNom, corrPar }); }
+}
+
+/* L'onglet « Types de visite » (09/12/2026, maquette docs/maquettes/types-visite, écran 1) : à gauche les types, à droite les réglages du type
+ * choisi — nom, mode, durée, annonce, rapport automatique, profil, actif — puis ses contrôles, en lecture (ils se modifieront au lot suivant).
+ * GET /visites/cadre ; PUT /visites/cadre { types } avec TOUS les types, sans `checklist` ni `taches` (le serveur garde les siennes ;
+ * un type nouveau avec `copieDe` prend celles de sa source). Une copie éditable vit dans `svTypesF` ; un refus (422) s'affiche tel quel
+ * et garde les modifications. */
+const CADRE = '/visites/cadre';
+const REPONSE_LIB = { etat: 'OK / écart / N/A', ouinon: 'oui / non', note: 'note 1-5', pct: 'pourcentage', texte: 'texte' };
+const reponseLib = p => {
+  const t = p.type || (p.pct ? 'pct' : 'etat');
+  if (t === 'nombre') { const m = p.min != null && p.max != null ? nf(p.min, 0) + ' à ' + nf(p.max, 0) : p.min != null ? 'min ' + nf(p.min, 0) : p.max != null ? 'max ' + nf(p.max, 0) : ''; return ['nombre', p.unite || '', m].filter(Boolean).join(' · '); }
+  if (t === 'choix' || t === 'multi') { return (t === 'multi' ? 'plusieurs choix' : 'choix') + ' · ' + pl((p.choix || []).length, 'réponse'); }
+  return REPONSE_LIB[t] || t;
+};
+const MODE_LIB = { sur_place: 'sur place', visio: 'visio', au_choix: 'au choix' };
+const typeBrut = t => ({ code: t.code, nom: t.nom, duree: t.duree, profil: t.profil || '', actif: t.actif !== false, dynamique: t.dynamique || null, annoncee: t.annoncee !== false, mode: t.mode || 'sur_place', rapportAuto: !!t.rapportAuto });
+function typesVals(app, sv){
+  const S = app.state;
+  charge(app, 'svCadre', CADRE, false);
+  const d = lu(app, 'svCadre', CADRE);
+  sv.titre = 'Types de visite';
+  sv.chapo = 'Chaque type porte son mode, sa durée et ses contrôles. Le changer ne touche que les visites créées ensuite.';
+  if (!d) { sv.types = { chargement: 'Lecture des types de visite…' }; return; }
+  if (d.error || !d.types) { sv.types = { indispo: 'Les types de visite ne se lisent pas : ' + (d.error || 'réponse vide') }; return; }
+  const F = S.svTypesF || { choisi: d.types.length ? d.types[0].code : '', types: d.types.map(typeBrut) };
+  const maj = patch => app.setState({ svTypesF: Object.assign({}, F, patch) });
+  const majType = (code, patch) => maj({ types: F.types.map(t => t.code === code ? Object.assign({}, t, patch) : t) });
+  const stocke = code => d.types.find(t => t.code === code) || null;
+  // Les contrôles d'un type : les siens, ou ceux de sa source quand c'est une copie encore non enregistrée.
+  const sourceDe = t => stocke(t.code) || (t.copieDe ? stocke(t.copieDe) : null);
+  const nbDe = t => { const s0 = sourceDe(t); return s0 ? s0.points : 0; };
+  const cur = F.types.find(t => t.code === F.choisi) || F.types[0] || null;
+  const busy = !!S.svTypesBusy;
+  const nouveauCode = () => { let c = 't' + Date.now().toString(36); while (F.types.some(t => t.code === c)) { c += 'x'; } return c.slice(0, 20); };
+  const liste = F.types.map(t => ({ code: t.code, nom: t.nom, mode: MODE_LIB[t.mode] || t.mode, duree: t.duree,
+    controles: t.dynamique === 'plans' ? 'plans ouverts' : t.dynamique === 'ko' ? 'non-conformes' : String(nbDe(t)), dynamique: !!t.dynamique,
+    actif: t.actif, on: !!cur && t.code === cur.code, choisir: () => maj({ choisi: t.code }) }));
+  const src = cur ? sourceDe(cur) : null;
+  const controles = [];
+  (src && Array.isArray(src.checklist) ? src.checklist : []).forEach(m => (m.points || []).forEach(p => controles.push({ module: m.nom || m.id, libelle: p.libelle, photo: !!p.photo, reponse: reponseLib(p) })));
+  const profils = [{ v: '', nom: 'Tous les profils', on: !cur || !cur.profil }].concat((d.profils || []).map(p => ({ v: p.code, nom: p.nom, on: !!cur && cur.profil === p.code })));
+  const enregistrer = () => {
+    if (busy) { return; }
+    app.setState({ svTypesBusy: true, svTypesErr: null });
+    // Tous les types, sans `checklist` ni `taches` ; `copieDe` seulement pour un type nouveau.
+    const corps = F.types.map(t => { const o = Object.assign({}, t); if (stocke(t.code)) { delete o.copieDe; } return o; });
+    app.api('PUT', CADRE, { types: corps }).then(r => {
+      if (!r || r.error) { app.setState({ svTypesBusy: false, svTypesErr: (r && r.error) || 'Le type ne s’enregistre pas : le serveur ne répond pas.' }); return; }
+      app.setState({ svTypesBusy: false, svTypesErr: null, svTypesF: null });
+      message(app, 'Type enregistré');
+      charge(app, 'svCadre', CADRE, true); relireTableau(app);
+    });
+  };
+  sv.types = {
+    liste, busy, erreur: S.svTypesErr || null, profils, setProfil: e => cur && majType(cur.code, { profil: e.target.value }),
+    edite: cur ? { code: cur.code, nom: cur.nom, mode: cur.mode, duree: cur.duree, annoncee: cur.annoncee, rapportAuto: cur.rapportAuto, actif: cur.actif, dynamique: cur.dynamique,
+      nouveau: !stocke(cur.code),
+      setNom: e => majType(cur.code, { nom: e.target.value }),
+      setMode: m => () => majType(cur.code, m === 'visio' ? { mode: m, annoncee: true } : { mode: m }),
+      // Une durée vidée ou hors de 15 à 480 min ne part jamais : le champ reprend la dernière valeur valable.
+      dureeAide: '15 à 480 min',
+      setDuree: e => { const n = e.target.value === '' ? NaN : Number(e.target.value); if (!Number.isInteger(n) || n < 15 || n > 480) { e.target.value = cur.duree; return; } majType(cur.code, { duree: n }); },
+      annoncer: () => majType(cur.code, { annoncee: true }), inopiner: () => majType(cur.code, { annoncee: false }), inopineeOff: cur.mode === 'visio' ? 'Une visio est toujours annoncée' : '',
+      auto: () => majType(cur.code, { rapportAuto: true }), manuel: () => majType(cur.code, { rapportAuto: false }) } : null,
+    controles, dynamique: !cur || !cur.dynamique ? '' : cur.dynamique === 'plans' ? 'Ce type n’a pas de liste fixe : il contrôle les plans ouverts du magasin.' : 'Ce type n’a pas de liste fixe : il reprend les non-conformes de la dernière visite.',
+    nouveau: () => { const c = nouveauCode(); maj({ choisi: c, types: F.types.concat([{ code: c, nom: 'Nouveau type', duree: 90, profil: '', actif: true, dynamique: null, annoncee: true, mode: 'sur_place', rapportAuto: false }]) }); },
+    dupliquer: () => { if (!cur) { return; } const c = nouveauCode(); const s0 = sourceDe(cur);
+      maj({ choisi: c, types: F.types.concat([Object.assign({}, cur, { code: c, nom: cur.nom + ' (copie)', copieDe: s0 ? s0.code : undefined })]) }); },
+    dupliqueNom: cur ? cur.nom : '',
+    desactiver: () => cur && majType(cur.code, { actif: !cur.actif }),
+    enregistrer
+  };
 }
 
 /* Les points décidés (26/10/2026, demande de Sam) : tout point envoyé au franchisé avec le rapport et pas encore
@@ -276,7 +362,8 @@ function nouvelleVals(app, sv, d, h){
   const maj = patch => app.setState({ svNouv: Object.assign({}, N, patch) });
   const f = h.shopDe(N.shop);
   const t = h.types.find(x => x.code === N.type) || h.types.find(x => x.code === 'reguliere') || h.types[0] || null;
-  const annoncee = N.annoncee != null ? N.annoncee : (t ? t.annoncee !== false : true);
+  const mode = modeVals(t, N.mode, N.lien, maj);
+  const annoncee = mode.on === 'visio' ? true : (N.annoncee != null ? N.annoncee : (t ? t.annoncee !== false : true));
   const cons = N.consultant != null ? N.consultant : (f ? f.responsableId || '' : '');
   const date = N.date || plusJours(auj(), 3); const heure = N.heure || '09:30'; const duree = Number(N.duree || (t ? t.duree : 90));
   const faits = { magasin: !!f };
@@ -296,8 +383,9 @@ function nouvelleVals(app, sv, d, h){
         choisir: () => app.setState({ svNouv: { shop: String(x.id) }, svPas: 'visite' }) })) };
   } else {
     sv.pas = { cle: 'visite', nouvelle: true, question: 'Quelle visite, quand, et qui y va ?', lead: 'Le type charge sa checklist, ses tâches et sa durée. Annoncée, le franchisé reçoit l’ordre du jour ; inopinée, il n’est pas prévenu.',
-      types: h.types.map(x => ({ nom: x.nom, sous: typeSous(x), defaut: x.annoncee === false ? 'inopinée d’office' : 'annoncée d’office', on: t && x.code === t.code, choisir: () => maj({ type: x.code, annoncee: null, duree: '' }) })),
-      annoncee, annoncer: () => maj({ annoncee: true }), inopiner: () => maj({ annoncee: false }),
+      types: h.types.map(x => ({ nom: x.nom, sous: typeSous(x), defaut: x.annoncee === false ? 'inopinée d’office' : 'annoncée d’office', on: t && x.code === t.code, choisir: () => maj({ type: x.code, annoncee: null, duree: '', mode: null }) })),
+      mode,
+      annoncee, annoncer: () => maj({ annoncee: true }), inopiner: () => maj({ annoncee: false, mode: 'sur_place' }), inopineeOff: mode.on === 'visio' ? 'Une visio est toujours annoncée' : '',
       annonceeSous: annoncee ? 'il reçoit l’ordre du jour ' + d.delais.prepJours + ' jours avant et voit la visite sur sa page' : 'il n’est pas prévenu : la visite n’apparaît pas sur sa page',
       date, setDate: e => maj({ date: e.target.value }), heure, setHeure: e => maj({ heure: e.target.value }), duree, setDuree: e => maj({ duree: e.target.value }),
       consultants: [{ v: '', nom: 'Choisir le consultant', on: !cons }].concat((d.consultants || []).map(c => ({ v: c.id, nom: c.nom + (f && c.id === f.responsableId ? ' · responsable' : ''), on: c.id === cons }))),
@@ -307,7 +395,7 @@ function nouvelleVals(app, sv, d, h){
         if (!cons) { message(app, 'Choisissez le consultant qui fera la visite.', true); return; }
         app.setState({ svBusy: true });
         app.api('POST', '/visites', { client_id: 'sv-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), shop: N.shop, consultant: cons, consultant_nom: h.consNom(cons),
-          type: t ? t.code : 'reguliere', prevu_le: date, debut_h: heure, duree_min: duree, motif: 'reguliere', annoncee, qui: 'Cockpit' }).then(r => {
+          type: t ? t.code : 'reguliere', prevu_le: date, debut_h: heure, duree_min: duree, motif: 'reguliere', annoncee, mode: mode.on, visio_lien: lienEnvoye(mode.on, mode.lien), qui: 'Cockpit' }).then(r => {
           const ok = r && r.ok !== false && !r.error && r.visite; const su = (r && r.suite) || {};
           app.setState({ svBusy: false });
           if (!ok) { message(app, 'Refusé : ' + ((r && r.error) || 'sans réponse'), true); return; }
@@ -318,11 +406,11 @@ function nouvelleVals(app, sv, d, h){
       } };
   }
   // La fiche : ce qu'on sait déjà.
-  sv.fiche = { titre: f ? f.court + (t && ouverte === 'visite' ? ' · ' + t.nom : '') : 'Nouvelle visite', sous: f && ouverte === 'visite' ? fmtDJ(date) + ' · ' + heure + ' – ' + finH(heure, duree) + (cons ? ' · ' + h.consNom(cons) : '') : 'choisissez le magasin',
-    puces: f && ouverte === 'visite' ? [annoncee ? 'annoncée' : 'inopinée', duree + ' min' + (t && t.points ? ' · ' + t.points + ' points' : ''), { t: 'à créer', neuf: true }] : [],
+  sv.fiche = { titre: f ? f.court + (t && ouverte === 'visite' ? ' · ' + t.nom : '') : 'Nouvelle visite', sous: f && ouverte === 'visite' ? fmtDJ(date) + ' · ' + heure + ' – ' + finH(heure, duree) + (cons ? ' · ' + h.consNom(cons) : '') + (mode.on === 'visio' ? ' · en visio' : '') : 'choisissez le magasin',
+    puces: f && ouverte === 'visite' ? [annoncee ? 'annoncée' : 'inopinée'].concat([duree + ' min' + (t && t.points ? ' · ' + t.points + ' points' : ''), { t: 'à créer', neuf: true }]) : [],
     dest: f ? [
       { ic: 'tab', qui: (cons ? h.consNom(cons) : 'Le consultant') + ', sur sa tablette', quoi: 'le dossier du magasin et vos demandes, en tête de sa checklist', quand: 'à l’envoi · étape 4' },
-      annoncee ? { ic: 'mail', qui: 'Le franchisé de ' + f.court + ', courriel et sa page', quoi: 'l’ordre du jour en ' + String(f.langueNom || 'français').toLowerCase() + ' : le jour, l’heure, le consultant, les sujets', quand: d.delais.prepJours + ' j avant' }
+      annoncee ? { ic: 'mail', qui: 'Le franchisé de ' + f.court + ', courriel et sa page', quoi: 'l’ordre du jour' + (mode.on === 'visio' ? ', avec le lien de la visio,' : '') + ' en ' + String(f.langueNom || 'français').toLowerCase() + ' : le jour, l’heure, le consultant, les sujets', quand: d.delais.prepJours + ' j avant' }
         : { ic: 'mail', qui: 'Le franchisé de ' + f.court, quoi: 'rien : la visite est inopinée, elle n’apparaît pas sur sa page', quand: '', off: true },
       { ic: 'lock', qui: 'Le bureau et le consultant seulement', quoi: 'la météo du franchisé, votre mot au consultant, les demandes internes', quand: '' }] : [],
     odj: null, suite: f && ouverte === 'visite' ? suiteDe(d, { annoncee, date, heure, consultant: h.consNom(cons) }) : [],
@@ -379,7 +467,7 @@ function visiteVals(app, sv, d, id, h){
   const ouverte = sv.etapes.find(e => e.etat === 'cur').cle;
   const enregistrerVisite = (G, puis) => {
     app.setState({ svBusy: true });
-    app.api('PUT', '/visites/' + id, { prevu_le: G.date, debut_h: G.heure, duree_min: Number(G.duree), consultant: G.consultant, type: G.type, annoncee: G.annoncee, qui: 'Cockpit' }).then(r => {
+    app.api('PUT', '/visites/' + id, { prevu_le: G.date, debut_h: G.heure, duree_min: Number(G.duree), consultant: G.consultant, type: G.type, annoncee: G.annoncee, mode: G.mode, visio_lien: lienEnvoye(G.mode, G.lien), qui: 'Cockpit' }).then(r => {
       const ok = r && r.ok !== false && !r.error;
       app.setState({ svBusy: false, svVisF: ok ? null : app.state.svVisF, svPrepF: ok ? null : app.state.svPrepF, svPas: ok ? puis : app.state.svPas });
       message(app, ok ? 'Visite mise à jour.' : 'Refusé : ' + ((r && r.error) || 'sans réponse'), !ok);
@@ -387,16 +475,19 @@ function visiteVals(app, sv, d, id, h){
     });
   };
   if (ouverte === 'visite') {
-    const G = S.svVisF && String(S.svVisF.id) === String(id) ? S.svVisF : { id, type: v.type, annoncee: P.annoncee, date: v.prevu_le, heure: v.debut_h, duree: v.duree_min, consultant: v.consultant };
+    const G = S.svVisF && String(S.svVisF.id) === String(id) ? S.svVisF : { id, type: v.type, annoncee: P.annoncee, date: v.prevu_le, heure: v.debut_h, duree: v.duree_min, consultant: v.consultant, mode: v.mode || 'sur_place', lien: v.visioLien || '' };
     const maj = patch => app.setState({ svVisF: Object.assign({}, G, patch) });
     const tG = P.types.find(x => x.code === G.type) || t;
+    const modeG = modeVals(tG, G.mode, G.lien, maj);
+    const annonceeG = modeG.on === 'visio' ? true : !!G.annoncee;
     sv.pas = { cle: 'visite', question: 'Quelle visite, quand, et qui y va ?', lead: 'Changer le jour prévient l’agenda du consultant ; changer le type recharge sa checklist.',
-      types: P.types.filter(x => x.actif !== false).map(x => ({ nom: x.nom, sous: typeSous(x), defaut: x.annoncee === false ? 'inopinée d’office' : 'annoncée d’office', on: tG && x.code === tG.code, choisir: () => maj({ type: x.code, annoncee: x.annoncee !== false }) })),
-      annoncee: !!G.annoncee, annoncer: () => maj({ annoncee: true }), inopiner: () => maj({ annoncee: false }),
-      annonceeSous: G.annoncee ? 'il reçoit l’ordre du jour et voit la visite sur sa page' : 'il n’est pas prévenu : la visite n’apparaît pas sur sa page',
+      types: P.types.filter(x => x.actif !== false).map(x => ({ nom: x.nom, sous: typeSous(x), defaut: x.annoncee === false ? 'inopinée d’office' : 'annoncée d’office', on: tG && x.code === tG.code, choisir: () => maj({ type: x.code, annoncee: x.annoncee !== false || x.mode === 'visio', mode: x.mode === 'au_choix' ? G.mode : (x.mode || 'sur_place') }) })),
+      mode: Object.assign(modeG, { odjParti: modeG.on === 'visio' && !!P.odj.envoyeLe ? 'L’ordre du jour est déjà parti : s’il change, il repart au franchisé avec le nouveau lien.' : '' }),
+      annoncee: annonceeG, annoncer: () => maj({ annoncee: true }), inopiner: () => maj({ annoncee: false, mode: 'sur_place' }), inopineeOff: modeG.on === 'visio' ? 'Une visio est toujours annoncée' : '',
+      annonceeSous: annonceeG ? 'il reçoit l’ordre du jour et voit la visite sur sa page' : 'il n’est pas prévenu : la visite n’apparaît pas sur sa page',
       date: G.date, setDate: e => maj({ date: e.target.value }), heure: G.heure, setHeure: e => maj({ heure: e.target.value }), duree: G.duree, setDuree: e => maj({ duree: e.target.value }),
       consultants: (d.consultants || []).map(c => ({ v: c.id, nom: c.nom, on: c.id === G.consultant })), setCons: e => maj({ consultant: e.target.value }),
-      busy: !!S.svBusy, action: 'Enregistrer et revenir au dossier', valider: () => enregistrerVisite(G, 'dossier') };
+      busy: !!S.svBusy, action: 'Enregistrer et revenir au dossier', valider: () => enregistrerVisite(Object.assign({}, G, { annoncee: annonceeG, mode: modeG.on }), 'dossier') };
   } else if (ouverte === 'dossier') {
     sv.pas = { cle: 'dossier', question: 'Que doit emporter ' + (v.consultantNom || 'le consultant') + ' sur la tablette ?', lead: 'Tout s’est assemblé seul depuis la fiche de ' + f.court + '. Décochez ce qui ne doit pas partir, ajoutez vos demandes : la fiche à droite suit chaque choix.',
       prep: p, consultant: v.consultantNom || 'le consultant', busy: !!S.svBusy,
@@ -845,7 +936,7 @@ export function valsSvAdmin(app, common){
     tel: r.tel || '', setTel: e => majMag(m.id, { tel: e.target.value.trim() }),
     telAide: !r.tel && m.telephone && m.telephone.tel ? 'sinon ' + m.telephone.tel + ' (' + m.telephone.source + ')' : (!r.tel ? 'aucun GSM : pas de SMS' : ''), telKo: !r.tel && !(m.telephone && m.telephone.tel),
     langues: [{ v: '', nom: 'auto · ' + d.langues[m.langueDefaut] }].concat(Object.keys(d.langues).map(k => ({ v: k, nom: d.langues[k] }))).map(o => Object.assign(o, { on: o.v === (r.langue || '') })), setLangue: e => majMag(m.id, { langue: e.target.value }) }; });
-  sv.types = d.types.filter(t => t.actif !== false).map(t => ({ nom: t.nom, annoncee: !!F.types[t.code], annoncer: () => maj({ types: Object.assign({}, F.types, { [t.code]: true }) }), inopiner: () => maj({ types: Object.assign({}, F.types, { [t.code]: false }) }) }));
+  sv.types = d.types.filter(t => t.actif !== false).map(t => ({ nom: t.nom, inopineeOff: t.mode === 'visio' ? 'Une visio est toujours annoncée' : '', annoncee: !!F.types[t.code], annoncer: () => maj({ types: Object.assign({}, F.types, { [t.code]: true }) }), inopiner: () => maj({ types: Object.assign({}, F.types, { [t.code]: false }) }) }));
   sv.droits = Object.keys(DROITS).map(k => DROITS[k]);
   sv.personnes = d.personnes.map(p => ({ nom: p.nom, sous: p.profilNom + (p.email ? '' : ' · sans adresse'), admin: p.genre === 'admin',
     droits: Object.keys(DROITS).map(k => ({ on: peut(p.id, k), basculer: () => maj({ droits: Object.assign({}, F.droits, { [p.id]: Object.assign({}, F.droits[p.id] || p.droits, { [k]: !peut(p.id, k) }) }) }) })),

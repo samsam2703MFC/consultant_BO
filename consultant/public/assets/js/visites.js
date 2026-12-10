@@ -1062,6 +1062,8 @@
       });
     }
     checklistType(v) {
+      // La copie gardée à la création : modifier le type ensuite ne change pas une visite déjà planifiée.
+      if (Array.isArray(v.checklist) && v.checklist.length) { return v.checklist; }
       const t = this.typeDe(v.type); const s = this.D.seuils || {};
       if (t && t.dynamique === 'plans') {
         const pl = this.plansDe(v.shop, true);

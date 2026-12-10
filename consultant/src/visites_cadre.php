@@ -37,7 +37,27 @@ const VC_QUAND = ['avant', 'pendant', 'apres'];
 const VC_PAR = ['mois', 'trimestre'];
 const VC_STATUTS_TACHE = ['a_faire', 'en_cours', 'fait', 'annule'];
 const VC_SOURCES = ['type', 'visite', 'plan', 'panel', 'recurrente', 'helpdesk', 'perso'];
-const VC_SCHEMA = 1;
+const VC_SCHEMA = 2;
+/** Le mode d'un type de visite (09/12/2026) : sur place, en visio, ou au choix du consultant. */
+const VC_MODES = ['sur_place', 'visio', 'au_choix'];
+
+/** Une valeur de VC_MODES, sinon « sur place ». */
+function vcModeNormalise(mixed $m): string
+{
+    return is_string($m) && in_array($m, VC_MODES, true) ? $m : 'sur_place';
+}
+
+/** Ce qui rend un type inécrivable, sinon null : une visio est toujours annoncée (le lien est dans l'invitation). */
+function vcTypeErreur(array $t): ?string
+{
+    return ($t['mode'] ?? null) === 'visio' && ($t['annoncee'] ?? true) === false ? 'Une visio est toujours annoncée : ' . (trim((string) ($t['nom'] ?? '')) !== '' ? (string) $t['nom'] : (string) ($t['code'] ?? '')) : null;
+}
+
+/** La checklist qu'une visite garde en copie à sa création : celle de son type, null pour un type dynamique (suivi, revisite : elle se bâtit à l'écran). */
+function vcChecklistAGeler(array $type): ?array
+{
+    return !empty($type['dynamique']) ? null : (is_array($type['checklist'] ?? null) ? $type['checklist'] : null);
+}
 
 /* --- schéma ------------------------------------------------------------------ */
 
@@ -54,6 +74,10 @@ function ensureVisitesCadre(): void
         foreach (['type_code VARCHAR(20) NOT NULL DEFAULT \'reguliere\'', 'ics_seq SMALLINT NOT NULL DEFAULT 0'] as $col) {
             try { Db::exec('ALTER TABLE con_visite ADD COLUMN ' . $col); } catch (Throwable $e) { /* déjà là */ }
         }
+    }
+    // Schéma 2 (09/12/2026) : le mode de la visite, son lien de visio, sa checklist gelée à la création.
+    foreach (['mode VARCHAR(10) NOT NULL DEFAULT \'sur_place\'', 'visio_lien VARCHAR(500) NULL', 'checklist MEDIUMTEXT NULL'] as $col) {
+        try { Db::exec('ALTER TABLE con_visite ADD COLUMN ' . $col); } catch (Throwable $e) { /* déjà là */ }
     }
     Db::exec('CREATE TABLE IF NOT EXISTS con_consultant_tache (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -218,7 +242,7 @@ function vcTypes(): array
         if (!is_array($t) || !preg_match('/^[a-z0-9_]{1,20}$/', (string) ($t['code'] ?? ''))) { continue; }
         $code = (string) $t['code'];
         $base = $defaut[$code] ?? ['code' => $code, 'nom' => $code, 'duree' => 90, 'profil' => '', 'actif' => true, 'dynamique' => null, 'checklist' => [], 'taches' => []];
-        $out[] = array_merge($base, array_intersect_key($t, array_flip(['nom', 'duree', 'profil', 'checklist', 'taches', 'actif', 'dynamique', 'annoncee'])));
+        $out[] = array_merge($base, array_intersect_key($t, array_flip(['nom', 'duree', 'profil', 'checklist', 'taches', 'actif', 'dynamique', 'annoncee', 'mode', 'rapportAuto'])));
         $vus[$code] = true;
     }
     foreach ($defaut as $code => $t) { if (!isset($vus[$code])) { $out[] = $t; } }
@@ -231,6 +255,8 @@ function vcTypes(): array
         $t['actif'] = !isset($t['actif']) || (bool) $t['actif'];
         // Annoncée : le franchisé reçoit l'ordre du jour, et sait si elle bouge ; inopinée : personne n'est prévenu.
         $t['annoncee'] = !array_key_exists('annoncee', $t) || (bool) $t['annoncee'];
+        $t['mode'] = vcModeNormalise($t['mode'] ?? null);
+        $t['rapportAuto'] = !empty($t['rapportAuto']);
         $t['taches'] = array_values(is_array($t['taches']) ? $t['taches'] : []);
         $t['points'] = vcNbPoints($t['checklist']);
         $t['nbTaches'] = count($t['taches']);
@@ -256,7 +282,7 @@ function vcTypeCode(mixed $code): string
 function vcTypesCourts(): array
 {
     return array_map(fn ($t) => ['code' => $t['code'], 'nom' => $t['nom'], 'duree' => $t['duree'], 'profil' => $t['profil'], 'profilNom' => $t['profilNom'],
-        'actif' => $t['actif'], 'dynamique' => $t['dynamique'], 'annoncee' => $t['annoncee'], 'points' => $t['points'], 'nbTaches' => $t['nbTaches']], vcTypes());
+        'actif' => $t['actif'], 'dynamique' => $t['dynamique'], 'annoncee' => $t['annoncee'], 'mode' => $t['mode'], 'rapportAuto' => $t['rapportAuto'], 'points' => $t['points'], 'nbTaches' => $t['nbTaches']], vcTypes());
 }
 
 /** Une checklist telle qu'on l'écrit : modules et points nettoyés. Les modules de la liste standard sont ceux du module Visites. */
@@ -396,6 +422,8 @@ function wr_visites_cadre_put(): array
 {
     ensureVisitesCadre();
     $b = body();
+    // Rien n'est écrit avant que tout soit validé : un refus (422) laisse les réglages comme ils étaient.
+    $profils = null; $consultantProfil = null; $standard = null; $types = null;
     if (isset($b['profils']) && is_array($b['profils'])) {
         $p = [];
         foreach ($b['profils'] as $x) {
@@ -405,17 +433,22 @@ function wr_visites_cadre_put(): array
             if ($code === '' || $nom === '') { continue; }
             $p[] = ['code' => mb_substr($code, 0, 20), 'nom' => $nom];
         }
-        viSettingSet('visitesProfils', $p ?: vcProfilsDefaut());
+        $profils = $p ?: vcProfilsDefaut();
     }
     if (isset($b['consultantProfil']) && is_array($b['consultantProfil'])) {
-        $codes = array_map(fn ($x) => $x['code'], vcProfils());
+        $codes = array_map(fn ($x) => $x['code'], $profils ?? vcProfils());
         $m = [];
         foreach ($b['consultantProfil'] as $id => $code) { if (in_array((string) $code, $codes, true)) { $m[mb_substr((string) $id, 0, 32)] = (string) $code; } }
-        viSettingSet('visitesConsultantProfil', $m);
+        $consultantProfil = $m;
     }
     if (isset($b['types']) && is_array($b['types'])) {
-        $codes = array_map(fn ($x) => $x['code'], vcProfils());
+        $codes = array_map(fn ($x) => $x['code'], $profils ?? vcProfils());
         $types = [];
+        // Ce qui est déjà réglé, tel quel : un type envoyé sans checklist ou sans tâches garde les siennes.
+        $regle = []; $existants = [];
+        $brut = setting('visitesTypes', null);
+        foreach (is_array($brut) ? $brut : [] as $r) { if (is_array($r) && isset($r['code'])) { $regle[(string) $r['code']] = $r; } }
+        foreach (vcTypes() as $e) { $existants[$e['code']] = $e; }
         foreach ($b['types'] as $t) {
             if (!is_array($t)) { continue; }
             $code = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($t['code'] ?? '')));
@@ -424,19 +457,41 @@ function wr_visites_cadre_put(): array
                 'duree' => max(15, min(480, (int) ($t['duree'] ?? 90))), 'profil' => in_array((string) ($t['profil'] ?? ''), $codes, true) ? (string) $t['profil'] : '',
                 'actif' => !isset($t['actif']) || (bool) $t['actif'], 'dynamique' => in_array($t['dynamique'] ?? null, ['plans', 'ko'], true) ? $t['dynamique'] : null,
                 'annoncee' => !array_key_exists('annoncee', $t) || (bool) $t['annoncee'],
-                'taches' => vcTachesNormalise($t['taches'] ?? [])];
+                'mode' => vcModeNormalise($t['mode'] ?? null), 'rapportAuto' => !empty($t['rapportAuto'])];
+            if (($erreur = vcTypeErreur($x)) !== null) { http_response_code(422); return ['error' => $erreur]; }
+            // Un type nouveau peut en copier un autre (le dupliqué de l'écran) : sa checklist et ses tâches.
+            $source = !isset($existants[$code]) && isset($t['copieDe']) ? ($existants[(string) $t['copieDe']] ?? null) : null;
+            $stocke = $regle[$code] ?? [];
+            if (array_key_exists('taches', $t)) { $x['taches'] = vcTachesNormalise($t['taches']); }
+            elseif ($source !== null) { $x['taches'] = $source['taches']; }
+            elseif (array_key_exists('taches', $stocke)) { $x['taches'] = $stocke['taches']; }
             $cl = vcChecklistNormalise($t['checklist'] ?? [], $code === 'reguliere');
+            if (!array_key_exists('checklist', $t)) {
+                // La régulière n'écrit rien : la liste standard (`visitesChecklist`) reste telle quelle.
+                if ($source !== null) { $cl = $source['checklist']; }
+                elseif (array_key_exists('checklist', $stocke)) { $cl = $stocke['checklist']; }
+                else { $cl = null; }
+            }
             if ($code === 'reguliere') {
                 // La régulière écrit la liste standard : un seul réglage, lu par l'application et par le cadre.
-                if ($cl !== []) { viSettingSet('visitesChecklist', $cl); }
+                if (array_key_exists('checklist', $t) && $cl !== []) { $standard = $cl; }
                 $x['checklist'] = null;
-            } else {
+            } elseif ($cl !== null) {
                 $x['checklist'] = $cl;
             }
             $types[] = $x;
         }
-        viSettingSet('visitesTypes', $types);
+        // Un type réglé et absent de l'envoi disparaîtrait en silence : on refuse, sans rien écrire.
+        $envoyes = array_column($types, 'code');
+        foreach (array_map('strval', array_keys($regle)) as $c) {
+            if (!in_array($c, $envoyes, true)) { http_response_code(422); return ['error' => 'Type absent de l’envoi : ' . $c]; }
+        }
     }
+    // Tout est valide : on écrit.
+    if ($profils !== null) { viSettingSet('visitesProfils', $profils); }
+    if ($consultantProfil !== null) { viSettingSet('visitesConsultantProfil', $consultantProfil); }
+    if ($standard !== null) { viSettingSet('visitesChecklist', $standard); }
+    if ($types !== null) { viSettingSet('visitesTypes', $types); }
     if (isset($b['cadre']) && is_array($b['cadre'])) {
         $mags = viMagasins(); $codes = array_map(fn ($t) => $t['code'], vcTypes()); $cons = viConsultants();
         $lignes = [];
@@ -579,13 +634,15 @@ function vcApresChangement(array $avant, array $apres): array
     $out = ['taches' => false, 'invitation' => null, 'note' => null];
     $bouge = $avant['prevu_le'] !== $apres['prevu_le'] || $avant['debut_h'] !== $apres['debut_h'] || (int) $avant['duree_min'] !== (int) $apres['duree_min']
         || ($avant['type_code'] ?? '') !== ($apres['type_code'] ?? '') || (string) $avant['consultant_id'] !== (string) $apres['consultant_id'];
+    // Le mode et le lien de la visio sont dans l'invitation du consultant (LOCATION) : les changer la met à jour ; après l'ordre du jour, il repart aussi au franchisé (suApresChangement).
+    $bougeVisio = ($avant['mode'] ?? 'sur_place') !== ($apres['mode'] ?? 'sur_place') || (string) ($avant['visio_lien'] ?? '') !== (string) ($apres['visio_lien'] ?? '');
     $annulee = $apres['statut'] === 'annulee' && $avant['statut'] !== 'annulee';
     if ($annulee) {
         vcTachesAnnuler((int) $apres['id']);
         Db::exec('UPDATE con_visite SET ics_seq = ics_seq + 1 WHERE id = ?', [(int) $apres['id']]);
         $apres['ics_seq'] = (int) ($apres['ics_seq'] ?? 0) + 1;
         $out['taches'] = true; $out['invitation'] = vcInviter($apres, 'CANCEL');
-    } elseif ($bouge && in_array($apres['statut'], ['planifiee', 'confirmee'], true)) {
+    } elseif (($bouge || $bougeVisio) && in_array($apres['statut'], ['planifiee', 'confirmee'], true)) {
         if ((string) $avant['consultant_id'] !== (string) $apres['consultant_id'] || ($avant['type_code'] ?? '') !== ($apres['type_code'] ?? '')) {
             vcTachesAnnuler((int) $apres['id']);
             Db::exec('DELETE FROM con_consultant_tache WHERE visite_id = ? AND source = \'type\' AND statut = \'annule\'', [(int) $apres['id']]);
@@ -599,8 +656,9 @@ function vcApresChangement(array $avant, array $apres): array
         Db::exec('UPDATE con_consultant_tache SET statut = \'fait\', fait_le = ?, maj_le = ? WHERE visite_id = ? AND quand = \'pendant\' AND statut IN (\'a_faire\', \'en_cours\')', [date('Y-m-d H:i:s'), date('Y-m-d H:i:s'), (int) $apres['id']]);
         $out['note'] = vcNotePanel($apres);
     }
-    // Une visite annoncée déplacée ou annulée après l'ordre du jour : le franchisé est prévenu, dans sa langue.
-    if (($bouge || $annulee) && function_exists('suApresChangement')) { $out['franchise'] = suApresChangement($avant, $apres); }
+    // Une visite annoncée déplacée, annulée, ou dont le mode ou le lien de visio change après l'ordre du jour : le franchisé
+    // est prévenu, dans sa langue.
+    if (($bouge || $bougeVisio || $annulee) && function_exists('suApresChangement')) { $out['franchise'] = suApresChangement($avant, $apres); }
     return $out;
 }
 
@@ -670,12 +728,13 @@ function vcIcsEvenement(array $v, string $methode = 'PUBLISH', ?string $invite =
 {
     $mags = viMagasins(); $mag = $mags[(string) $v['shop_id']] ?? null;
     $statut = $v['statut'] === 'annulee' || $methode === 'CANCEL' ? 'CANCELLED' : ($v['statut'] === 'confirmee' ? 'CONFIRMED' : 'TENTATIVE');
-    $desc = ($mag ? $mag['nom'] . ($mag['fr'] ? ' · ' . $mag['fr'] : '') . "\n" : '') . 'Consultant : ' . $v['consultant_nom'] . "\n" . 'Fiche : ' . vcFicheUrl($v);
+    $visio = ($v['mode'] ?? '') === 'visio' && trim((string) ($v['visio_lien'] ?? '')) !== '' ? trim((string) $v['visio_lien']) : null;
+    $desc = ($visio !== null ? 'Visio : ' . $visio . "\n" : '') . ($mag ? $mag['nom'] . ($mag['fr'] ? ' · ' . $mag['fr'] : '') . "\n" : '') . 'Consultant : ' . $v['consultant_nom'] . "\n" . 'Fiche : ' . vcFicheUrl($v);
     $l = ['BEGIN:VEVENT', 'UID:visite-' . (int) $v['id'] . '@cockpit.latelier', 'SEQUENCE:' . (int) ($v['ics_seq'] ?? 0), 'DTSTAMP:' . gmdate('Ymd\THis\Z'),
         'DTSTART;TZID=Europe/Brussels:' . vcIcsDate((string) $v['prevu_le'], (string) $v['debut_h']),
         'DTEND;TZID=Europe/Brussels:' . vcIcsFin((string) $v['prevu_le'], (string) $v['debut_h'], (int) $v['duree_min']),
         'SUMMARY:' . vcIcsTexte(vcTitre($v, $mag)),
-        'LOCATION:' . vcIcsTexte($mag ? trim($mag['nom'] . ($mag['ville'] ? ', ' . $mag['ville'] : '')) : (string) $v['shop_id']),
+        'LOCATION:' . vcIcsTexte($visio ?? ($mag ? trim($mag['nom'] . ($mag['ville'] ? ', ' . $mag['ville'] : '')) : (string) $v['shop_id'])),
         'DESCRIPTION:' . vcIcsTexte($desc), 'STATUS:' . $statut, 'URL:' . vcFicheUrl($v)];
     if ($methode !== 'PUBLISH') {
         $de = class_exists('Smtp') ? (string) (Smtp::config()['expediteur'] ?? '') : '';

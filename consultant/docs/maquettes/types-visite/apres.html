@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Types de visite, contrôles, rapport automatique — après</title>
+<link rel="stylesheet" href="/shared/public/assets/ds/global.css">
+<style>
+/* Maquette du 09/12/2026. Règles : pas de badges ni de pastilles, des rectangles aux coins arrondis, pas de bande de
+   couleur au bord des cartes ; l'état se dit par la couleur du texte ou un point de 8 px (docs/DESIGN_SYSTEM.md §2). */
+body{margin:0;background:var(--paper,#EAE4DC);font:13px/1.45 var(--font-ui,'Gotham',sans-serif);color:var(--ink,#222)}
+.ecran{max-width:1400px;margin:0 auto 46px;padding:0 28px}
+.cap{font:700 10.5px var(--font-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted,#777);margin:30px 0 4px}
+h1{font:400 24px/1.15 var(--font-display);margin:0 0 4px}
+.ss{color:var(--muted,#777);font-size:12.5px;margin:0 0 14px}
+.tabs{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.tabs span{border:.5px solid var(--line,#ddd);background:#fff;border-radius:8px;padding:7px 12px;font-size:12.5px}
+.tabs span.on{border-color:var(--accent,#8D1D2C);color:var(--accent,#8D1D2C);font-weight:700}
+.carte{background:#fff;border-radius:12px;padding:16px 18px;border:.5px solid var(--line,#ddd)}
+.g{display:grid;gap:16px}
+.g2{grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr)}
+.g55{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+h3{font:700 14px var(--font-ui);margin:0 0 10px}
+h3 small{font-weight:400;color:var(--muted,#777);margin-left:6px}
+table{width:100%;border-collapse:collapse}
+th{font:700 10.5px var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#777);text-align:left;padding:6px 8px;border-bottom:.5px solid var(--line,#ddd)}
+td{white-space:nowrap;padding:7px 8px;border-bottom:.5px solid var(--line,#eee);vertical-align:top}
+tr.on td{background:rgba(141,29,44,.05)}
+tr.on td:first-child{font-weight:700;color:var(--accent,#8D1D2C)}
+.mu{color:var(--muted,#777)}.ok{color:var(--green,#3f7a52)}.att{color:var(--prize-ink,#7A5207)}.ko{color:var(--stop,#A32014)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:1px}
+.reg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.f label{display:block;font:700 10.5px var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#777);margin-bottom:5px}
+.in{border:.5px solid var(--line,#ccc);border-radius:8px;padding:7px 10px;background:#fff}
+.seg{display:flex;border:.5px solid var(--line,#ccc);border-radius:8px;overflow:hidden}
+.seg span{flex:1;text-align:center;padding:7px 4px;font-size:12px}
+.seg span.on{background:var(--accent,#8D1D2C);color:#fff;font-weight:700}
+.mod td{background:#FBF8F4;font-weight:700;font-size:12px}
+.poignee{color:#bbb;width:14px}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{border:.5px solid var(--line,#ccc);background:#fff;border-radius:8px;padding:8px 13px;font-weight:700;font-size:12.5px}
+.btn.p{background:var(--accent,#8D1D2C);border-color:var(--accent,#8D1D2C);color:#fff}
+.btn.off{opacity:.45}
+.pied{font-size:11.5px;color:var(--muted,#777);margin-top:10px}
+.ajout{margin-top:14px;border:.5px dashed var(--line,#ccc);border-radius:10px;padding:12px}
+.trans p{margin:0 0 9px;white-space:normal}
+.ajout td{white-space:normal}
+.trans b{display:inline-block;min-width:92px;font-size:11.5px}
+.trans .t{color:var(--muted,#999);font-size:11px;margin-right:6px}
+.trans .sur{background:#F6E7CE}
+.champ{margin-bottom:12px}
+.trans p,.ajout td,.champ .tx{white-space:normal}
+.champ .tx{border:.5px solid var(--line,#ccc);border-radius:8px;padding:8px 10px}
+.champ .tx.prop{border-color:var(--prize,#B0792A)}
+.champ .src{font-size:11px;color:var(--muted,#777);margin-top:3px}
+.note{font-size:11.5px;color:var(--muted,#777)}
+</style></head><body>
+
+<!-- 1. L'onglet « Types de visite » -->
+<div class="ecran">
+  <div class="cap">Après · 1 / 4 · Franchisés › Visites › Types de visite</div>
+  <h1>Types de visite</h1>
+  <p class="ss">Chaque type porte son mode, sa durée et ses contrôles. Le changer ne touche que les visites créées ensuite.</p>
+  <div class="tabs"><span>Créer une visite</span><span>Points décidés 0</span><span>Non signées 4</span><span class="on">Types de visite</span><span>Contrôles</span></div>
+  <div class="g g2">
+    <div class="carte">
+      <h3>Les types <small>8 · siège seulement</small></h3>
+      <table><thead><tr><th>Type</th><th>Mode</th><th>Durée</th><th>Contrôles</th></tr></thead><tbody>
+        <tr class="on"><td>Régulière</td><td>sur place</td><td>90</td><td>23</td></tr>
+        <tr><td>Production</td><td>sur place</td><td>180</td><td>14</td></tr>
+        <tr><td>Hygiène et qualité</td><td>sur place</td><td>60</td><td>12</td></tr>
+        <tr><td>Client mystère</td><td>sur place</td><td>45</td><td>8</td></tr>
+        <tr><td>Bilan trimestriel</td><td>au choix</td><td>120</td><td>10</td></tr>
+        <tr><td>Ouverture / lancement</td><td>sur place</td><td>240</td><td>19</td></tr>
+        <tr><td>Suivi plan d’action</td><td>visio</td><td>45</td><td class="mu">plans ouverts</td></tr>
+        <tr><td>Revisite</td><td>sur place</td><td>60</td><td class="mu">non-conformes</td></tr>
+      </tbody></table>
+      <div class="btns"><span class="btn">+ Nouveau type</span><span class="btn">Dupliquer « Régulière »</span></div>
+    </div>
+    <div class="carte">
+      <h3>Régulière</h3>
+      <div class="reg">
+        <div class="f"><label>Nom</label><div class="in">Régulière</div></div>
+        <div class="f"><label>Mode</label><div class="seg"><span class="on">Sur place</span><span>Visio</span><span>Au choix</span></div></div>
+        <div class="f"><label>Durée</label><div class="in">90 min</div></div>
+        <div class="f"><label>Le franchisé</label><div class="seg"><span class="on">Annoncée</span><span>Inopinée</span></div></div>
+        <div class="f"><label>Rapport automatique</label><div class="seg"><span class="on">Oui</span><span>Non</span></div></div>
+      </div>
+      <table><thead><tr><th></th><th>Contrôle</th><th>Tâche TF Buddy</th><th>Photo</th><th>Réponse</th><th>Score</th></tr></thead><tbody>
+        <tr class="mod"><td></td><td colspan="5">Produit · 5</td></tr>
+        <tr><td class="poignee">⋮⋮</td><td>Pain blanc — tête, croûte, cuisson</td><td class="mu">visite seulement</td><td>obligatoire</td><td>OK / écart / N/A</td><td>×2</td></tr>
+        <tr><td class="poignee">⋮⋮</td><td>Croissants — feuilletage, température</td><td class="mu">visite seulement</td><td>obligatoire</td><td>OK / écart / N/A</td><td>×1</td></tr>
+        <tr><td class="poignee">⋮⋮</td><td>Sablés et biscuits — fraîcheur</td><td class="mu">visite seulement</td><td class="mu">aucune</td><td>note 1-5</td><td>×1</td></tr>
+        <tr class="mod"><td></td><td colspan="5">Hygiène · 5</td></tr>
+        <tr><td class="poignee">⋮⋮</td><td>Frigo vitrine ≤ 4 °C</td><td>aussi au magasin</td><td>obligatoire</td><td>nombre · °C · 0 à 4</td><td>×3</td></tr>
+        <tr><td class="poignee">⋮⋮</td><td>Zone arrière et réserve</td><td>aussi au magasin</td><td>obligatoire</td><td class="mu">sans réponse</td><td class="mu">—</td></tr>
+        <tr><td class="poignee">⋮⋮</td><td>Tenues, cheveux, gants</td><td class="mu">visite seulement</td><td>facultative</td><td>oui / non</td><td>×1</td></tr>
+        <tr class="mod"><td></td><td colspan="5">Visuel · 4 &nbsp;·&nbsp; Planogramme · 3 &nbsp;·&nbsp; Assortiment · 3 &nbsp;·&nbsp; Mystery shopper · 3</td></tr>
+      </tbody></table>
+      <div class="ajout">
+        <b>Ajouter un contrôle</b>
+        <div class="in" style="margin:8px 0">vitrine</div>
+        <table><tbody>
+          <tr><td>Vitrine pleine à 16 h</td><td>aussi au magasin · tous les jours, 16:00</td><td>photo obligatoire <span class="mu">(la tâche la demande)</span></td><td class="mu">réponse : à choisir</td><td><span class="btn">Ajouter</span></td></tr>
+          <tr><td>Façade, enseigne, vitrine</td><td class="mu">visite seulement · déjà dans « Visuel »</td><td>obligatoire</td><td>OK / écart / N/A</td><td></td></tr>
+        </tbody></table>
+        <div class="btns"><span class="btn">+ Créer « vitrine » comme tâche de visite</span></div>
+      </div>
+      <div class="btns"><span class="btn p">Enregistrer le type</span><span class="btn">+ Module</span><span class="btn">Désactiver</span></div>
+      <p class="pied">Le formulaire est la checklist TF Buddy « Visite · Régulière » : « Enregistrer le type » l'écrit dans TF Buddy puis la relit. Une tâche « visite seulement » n'a ni fréquence ni niveau de poste : elle n'entre pas dans les tâches du jour des employés. Le cockpit ajoute la réponse et le score.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 2. L'onglet « Contrôles » -->
+<div class="ecran">
+  <div class="cap">Après · 2 / 4 · Franchisés › Visites › Contrôles</div>
+  <h1>Contrôles</h1>
+  <p class="ss">Toutes les tâches TF Buddy utilisées en visite, et ce que le cockpit leur ajoute. Une tâche se met dans autant de types qu'on veut.</p>
+  <div class="carte">
+    <table><thead><tr><th>Contrôle</th><th>Tâche TF Buddy</th><th>Photo</th><th>Réponse</th><th>Score</th><th>Utilisé dans</th></tr></thead><tbody>
+      <tr><td>Frigo vitrine ≤ 4 °C</td><td>aussi au magasin</td><td>obligatoire</td><td>nombre · °C · 0 à 4</td><td>×3</td><td>Régulière, Hygiène et qualité</td></tr>
+      <tr><td>Zone arrière et réserve</td><td>aussi au magasin</td><td>obligatoire</td><td class="mu">sans réponse</td><td class="mu">—</td><td>Régulière</td></tr>
+      <tr><td>Photo des bons de commande imprimés sur le comptoir</td><td>aussi au magasin</td><td>obligatoire</td><td>oui / non</td><td>×1</td><td class="mu">aucun type</td></tr>
+      <tr><td>Pain blanc — tête, croûte, cuisson</td><td class="mu">visite seulement</td><td>obligatoire</td><td>OK / écart / N/A</td><td>×2</td><td>Régulière, Production</td></tr>
+      <tr><td>Accueil : conforme au rapport</td><td class="mu">visite seulement</td><td class="mu">aucune</td><td>choix · 3 réponses</td><td>×1</td><td>Régulière, Client mystère</td></tr>
+      <tr><td class="ko">Dégustation de galettes</td><td>aussi au magasin</td><td colspan="4" class="ko">tâche introuvable chez TF Buddy · gardée dans les visites déjà créées</td></tr>
+    </tbody></table>
+    <div class="btns"><span class="btn p">+ Nouvelle tâche de visite</span><span class="btn">+ Tâche du magasin</span></div>
+  </div>
+</div>
+
+<!-- 3. L'étape 2 de « Créer une visite » -->
+<div class="ecran">
+  <div class="cap">Après · 3 / 4 · Créer une visite › étape 2 · ce qui change : le mode, le lien de visio, l'enregistrement</div>
+  <div class="g g55">
+    <div class="carte">
+      <h3>Quelle visite, quand, et qui y va ?</h3>
+      <table><tbody>
+        <tr class="on"><td>Bilan trimestriel</td><td class="mu">120 min · 10 contrôles</td><td class="mu">au choix · annoncée</td></tr>
+        <tr><td>Suivi plan d’action</td><td class="mu">45 min · les plans ouverts</td><td class="mu">visio · annoncée</td></tr>
+      </tbody></table>
+      <div class="reg" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px">
+        <div class="f"><label>Mode</label><div class="seg"><span>Sur place</span><span class="on">Visio</span></div></div>
+        <div class="f"><label>Lien de la visio</label><div class="in">https://meet.google.com/abc-defg-hij</div></div>
+        <div class="f"><label>Le franchisé</label><div class="seg"><span class="on">Annoncée</span><span>Inopinée</span></div></div>
+        <div class="f"><label>Rapport automatique</label><div class="seg"><span class="on">Enregistrer</span><span>Non</span></div></div>
+      </div>
+      <p class="note">Le lien part dans l'ordre du jour et l'invitation. L'ordre du jour annonce l'enregistrement ; l'accord du franchisé se coche au début de l'appel.</p>
+    </div>
+    <div class="carte">
+      <h3>Ce que reçoit le franchisé <small>ordre du jour, lun 07/12 · 08:00</small></h3>
+      <p>Bilan trimestriel en visio, <b>mer 09/12 à 09:30</b>, 120 min.<br>Lien : meet.google.com/abc-defg-hij</p>
+      <p><b>Photos à envoyer avant la visio</b> <span class="mu">· sur votre page</span><br>
+        <span class="dot" style="background:var(--prize,#B0792A)"></span>Frigo vitrine, le thermomètre<br>
+        <span class="dot" style="background:var(--green,#3f7a52)"></span>Zone arrière et réserve <span class="ok">reçue</span></p>
+      <p class="mu">La visio sera enregistrée, avec votre accord, pour écrire le rapport.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 4. L'étape 5 « Le rapport » -->
+<div class="ecran">
+  <div class="cap">Après · 4 / 4 · Créer une visite › étape 5 · le rapport proposé à partir de l'enregistrement (exemple)</div>
+  <div class="g g55">
+    <div class="carte">
+      <h3>Le rapport <small>Corbais · Régulière · mer 09/12 · 2 champs proposés à relire</small></h3>
+      <div class="champ"><label class="mu">La phrase</label><div class="tx">Une boutique bien tenue ; la vitrine de l'après-midi reste le point à travailler.</div><div class="src ok">relu</div></div>
+      <div class="champ"><label class="mu">Le positif</label><div class="tx prop">Le pain blanc a gagné en couleur depuis la dernière visite ; l'équipe connaît les températures du frigo.</div><div class="src att">proposé · 09:52 et 10:14 dans la transcription</div></div>
+      <div class="champ"><label class="mu">Le diagnostic</label><div class="tx prop">La recuisson de 15 h n'est pas faite deux jours sur trois : la vitrine est vide vers 16 h.</div><div class="src att">proposé · 10:31</div></div>
+      <div class="champ"><label class="mu">Plan d'action proposé</label><div class="tx prop">Recuisson à 15 h tous les jours, photo de la vitrine à 16 h · 2 semaines</div><div class="src att">proposé · 10:33</div></div>
+      <div class="btns"><span class="btn">Tout valider</span><span class="btn p off">Envoyer au franchisé</span></div>
+      <p class="pied">Rien ne part tant qu'un champ proposé n'est pas relu, même après 48 h : le cockpit relance le consultant.</p>
+    </div>
+    <div class="carte trans">
+      <h3>La transcription <small>1 h 22 · 3 voix · accord de Mme L. à 09:31 · audio supprimé</small></h3>
+      <p><span class="t">09:52</span><b>Consultant</b>Le pain blanc, franchement, la couleur est meilleure que la dernière fois.</p>
+      <p><span class="t">09:53</span><b>Franchisée</b>On a changé le programme du four la semaine passée.</p>
+      <p><span class="t">10:14</span><b>Vendeuse</b>Le frigo, on le note matin et soir, il est à 3 degrés.</p>
+      <p class="sur"><span class="t">10:31</span><b>Consultant</b>Et vers 16 heures, la vitrine, elle est souvent vide comme ça ?</p>
+      <p class="sur"><span class="t">10:32</span><b>Franchisée</b>Deux jours sur trois on n'a pas le temps de faire la recuisson de 15 heures.</p>
+      <p class="sur"><span class="t">10:33</span><b>Consultant</b>On met la recuisson à 15 heures tous les jours, avec une photo de la vitrine à 16 heures.</p>
+    </div>
+  </div>
+</div>
+</body></html>

@@ -8,7 +8,7 @@ const msgDe = (esc, m) => m ? `<div class="gc-msg ${m.ko ? 'ko' : ''}">${esc(m.t
 const attente = (esc, t) => `<div class="mko-carte" style="padding:20px 22px;font-size:13px;color:var(--color-text-muted)">${esc(t)}</div>`;
 const panne = (esc, t) => `<div class="mko-carte" style="padding:20px 22px;font-size:13px;color:var(--accent)">${esc(t)}</div>`;
 const bascule = (x, on, fn, lib) => `<button ${x.A(fn)} class="sv-bas${on ? ' on' : ''}" role="switch" aria-checked="${on ? 'true' : 'false'}"><i></i>${lib || ''}</button>`;
-const duo = (x, esc, a, b) => `<span class="sv-duo"><button ${x.A(a.fn)} class="${a.on ? 'on' : ''}">${esc(a.nom)}</button><button ${x.A(b.fn)} class="${b.on ? 'on ko' : ''}">${esc(b.nom)}</button></span>`;
+const duo = (x, esc, a, b) => `<span class="sv-duo"><button ${x.A(a.fn)} class="${a.on ? 'on' : ''}">${esc(a.nom)}</button><button ${x.A(b.fn)} class="${b.on ? 'on ko' : ''}"${b.off ? ` disabled title="${esc(b.off)}"` : ''}>${esc(b.nom)}</button></span>`;
 const carte = (titre, mini, corps, plus) => `<div class="mko-carte"${plus || ''}><div class="mko-ct"><span class="mko-lab">${titre}</span>${mini ? `<span class="mko-mini">${mini}</span>` : ''}</div><div class="mko-corps">${corps}</div></div>`;
 
 /* --- 1. Visites : l'assistant (26/10/2026, maquette C, docs/maquettes/franchises-wizard) --------------------
@@ -53,8 +53,10 @@ export function tplSvTableau(c, x){
     <button ${x.A(s.creer.ouvrir)} class="sva-og plus${s.creer.on ? ' on' : ''}">${ic('plus')}Créer une visite</button>
     ${s.ongletPoints ? `<button ${x.A(s.ongletPoints.ouvrir)} class="sva-og pts${s.ongletPoints.on ? ' on' : ''}">${s.ongletPoints.retard ? '<i class="sva-pt ko"></i>' : ''}Points décidés <b>${esc(s.ongletPoints.n)}</b>${s.ongletPoints.retard ? ` <em class="att">${esc(s.ongletPoints.retard)} en retard</em>` : ''}</button>` : ''}
     ${s.ongletNonSignees ? `<button ${x.A(s.ongletNonSignees.ouvrir)} class="sva-og ns${s.ongletNonSignees.on ? ' on' : ''}" title="Les visites pas encore signées sur la tablette : les ouvrir ou les effacer">${s.ongletNonSignees.passees ? '<i class="sva-pt ko"></i>' : ''}Non signées <b>${esc(s.ongletNonSignees.n)}</b>${s.ongletNonSignees.passees ? ` <em class="att">${esc(s.ongletNonSignees.passees)} jamais faite${s.ongletNonSignees.passees > 1 ? 's' : ''}</em>` : ''}</button>` : ''}
+    ${s.ongletTypes ? `<button ${x.A(s.ongletTypes.ouvrir)} class="sva-og ty${s.ongletTypes.on ? ' on' : ''}">Types de visite</button>` : ''}
     <span class="sva-og-aide">Chaque visite qui attend quelque chose de vous garde son onglet.</span></div>`;
   if (s.pointsDecides) { return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-pts">${tplPointsDecides(s.pointsDecides, x)}</div>${apercu}</div>`; }
+  if (s.types) { return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-pts">${tplTypes(s.types, x)}</div>${apercu}</div>`; }
   if (s.nonSignees) { return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-pts">${tplNonSignees(s.nonSignees, x)}</div>${apercu}</div>`; }
   let gauche, barre = '';
   if (s.indispo) { gauche = panne(esc, s.indispo); }
@@ -79,6 +81,43 @@ function tplNonSignees(N, x){
       <td class="sva-nsact"><button ${x.A(l.ouvrir)} class="mko-pied-btn">Ouvrir</button><button ${x.A(l.effacer)} class="mko-pied-btn sva-effacer" ${N.busy ? 'disabled' : ''} title="Effacer cette visite et tout ce qu’elle a produit">Effacer</button></td></tr>`).join('')}</tbody></table></div>`).join('');
 }
 
+/* L'onglet des types de visite (09/12/2026, maquette types-visite, écran 1) : les types à gauche, les réglages du type choisi et ses
+ * contrôles, en lecture, à droite. Pas de badge : un type inactif s'écrit en gris. */
+function tplTypes(T, x){
+  const { esc } = x;
+  if (T.chargement) { return `<div class="mko-mu" style="padding:18px 2px">${esc(T.chargement)}</div>`; }
+  if (T.indispo) { return panne(esc, T.indispo); }
+  const E = T.edite;
+  const seg = (opts) => `<span class="sv-duo">${opts.map(o => `<button ${x.A(o.fn)} class="${o.on ? 'on' : ''}"${o.off ? ` disabled title="${esc(o.off)}"` : ''}>${esc(o.nom)}</button>`).join('')}</span>`;
+  const liste = `<div class="sva-ty-g"><h3>Les types <small>${T.liste.length} · siège seulement</small></h3>
+    <table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-ty-liste"><thead><tr><th>Type</th><th>Mode</th><th>Durée</th><th>Contrôles</th></tr></thead><tbody>
+    ${T.liste.map(t => `<tr class="clic${t.on ? ' on' : ''}${t.actif ? '' : ' off'}" ${x.A(t.choisir)}><td>${esc(t.nom)}${t.actif ? '' : ' <small>inactif</small>'}</td><td>${esc(t.mode)}</td><td>${esc(t.duree)}</td><td class="${t.dynamique ? 'mu' : ''}">${esc(t.controles)}</td></tr>`).join('')}</tbody></table>
+    <div class="sva-ty-btns"><button ${x.A(T.nouveau)} class="mko-pied-btn">+ Nouveau type</button>${E ? `<button ${x.A(T.dupliquer)} class="mko-pied-btn">Dupliquer « ${esc(E.nom)} »</button>` : ''}</div></div>`;
+  if (!E) { return `<div class="sva-ty">${liste}<div class="sva-ty-d"><div class="mko-mu">Aucun type.</div></div></div>`; }
+  const mode = seg([{ nom: 'Sur place', on: E.mode === 'sur_place', fn: E.setMode('sur_place') }, { nom: 'Visio', on: E.mode === 'visio', fn: E.setMode('visio') }, { nom: 'Au choix', on: E.mode === 'au_choix', fn: E.setMode('au_choix') }]);
+  const reglages = `<div class="sva-ty-reg">
+    <div class="f"><label>Nom</label><input class="mko-inp" value="${esc(E.nom)}" ${x.I(E.setNom)}></div>
+    <div class="f"><label>Mode</label>${mode}</div>
+    <div class="f"><label>Durée (min)</label><input type="number" min="15" max="480" step="5" class="mko-inp" value="${esc(E.duree)}" ${x.C(E.setDuree)}><small class="sva-ty-aide">${esc(E.dureeAide)}</small></div>
+    <div class="f"><label>Le franchisé</label>${seg([{ nom: 'Annoncée', on: E.annoncee, fn: E.annoncer }, { nom: 'Inopinée', on: !E.annoncee, fn: E.inopiner, off: E.inopineeOff }])}</div>
+    <div class="f"><label>Rapport automatique</label>${seg([{ nom: 'Oui', on: E.rapportAuto, fn: E.auto }, { nom: 'Non', on: !E.rapportAuto, fn: E.manuel }])}</div>
+    <div class="f"><label>Profil</label>${sel(x, esc, T.setProfil, T.profils, 'height:34px')}</div></div>`;
+  let groupes = '';
+  if (T.dynamique) { groupes = `<div class="mko-mu" style="padding:12px 2px">${esc(T.dynamique)}</div>`; }
+  else if (!T.controles.length) { groupes = '<div class="mko-mu" style="padding:12px 2px">Aucun contrôle pour ce type.</div>'; }
+  else {
+    let dernier = null; const lignes = [];
+    T.controles.forEach(c => { if (c.module !== dernier) { dernier = c.module; lignes.push(`<tr class="mod"><td colspan="3">${esc(c.module)} · ${T.controles.filter(y => y.module === c.module).length}</td></tr>`); }
+      lignes.push(`<tr><td>${esc(c.libelle)}</td><td class="${c.photo ? '' : 'mu'}">${c.photo ? 'photo obligatoire' : 'aucune'}</td><td>${esc(c.reponse)}</td></tr>`); });
+    groupes = `<table class="mko-tab sv-tab sva-ptab sva-ty-tab"><thead><tr><th>Contrôle</th><th>Photo</th><th>Réponse</th></tr></thead><tbody>${lignes.join('')}</tbody></table>`;
+  }
+  const detail = `<div class="sva-ty-d"><h3 class="${E.actif ? '' : 'mu'}">${esc(E.nom)}${E.actif ? '' : ' <small>inactif</small>'}</h3>${reglages}${groupes}
+    ${T.erreur ? `<div class="ko sva-ty-err">${esc(T.erreur)}</div>` : ''}
+    <div class="sva-ty-btns"><button ${x.A(T.enregistrer)} class="cx-btn prim" ${T.busy ? 'disabled' : ''}>${T.busy ? 'Enregistrement…' : 'Enregistrer le type'}</button><button ${x.A(T.desactiver)} class="mko-pied-btn">${E.actif ? 'Désactiver' : 'Réactiver'}</button></div>
+    <p class="sva-ty-pied">Les contrôles se modifieront ici avec le lot suivant ; ils viennent aujourd’hui des réglages du cockpit.</p></div>`;
+  return `<div class="sva-ty">${liste}${detail}</div>`;
+}
+
 /* L'onglet des points décidés : filtres, puis un tableau par échéance. */
 function tplPointsDecides(P, x){
   const { esc } = x;
@@ -92,6 +131,14 @@ function tplPointsDecides(P, x){
       <td><b>${esc(l.echeance)}</b><small class="${l.delaiKo ? 'ko' : ''}">${esc(l.delai)}</small></td><td><span class="gc-pill ${esc(l.statutCls)}">${esc(l.statut)}</span></td></tr>`).join('')}</tbody></table></div>`).join('');
 }
 
+/* Le mode de la visite : le duo si le type est au choix, sinon une ligne ; en visio, le lien. */
+function modeHtml(M, x, esc){
+  if (!M) { return ''; }
+  const choix = M.fixe ? `<p class="sva-lead">${M.fixe === 'visio' ? 'En visio' : 'Sur place'}</p>` : `<div class="sva-duo">${duo(x, esc, { nom: 'Sur place', on: M.on === 'sur_place', fn: M.choisirSurPlace }, { nom: 'Visio', on: M.on === 'visio', fn: M.choisirVisio })}</div>`;
+  const lien = M.on === 'visio' ? `<div class="gc-form sva-lienv"><div class="f"><label>Lien de la visio</label><input type="url" class="mko-inp" placeholder="https://" value="${esc(M.lien)}" ${x.C(M.setLien)}></div></div><small>${esc(M.sous)}</small>${M.odjParti ? `<small class="sva-ln">${esc(M.odjParti)}</small>` : ''}` : '';
+  return `<div class="sva-sect"><h3>Le mode</h3></div>${choix}${lien}`;
+}
+
 /* L'étape ouverte. */
 function pasHtml(P, x){
   const { esc } = x;
@@ -103,7 +150,8 @@ function pasHtml(P, x){
   }
   if (P.cle === 'visite') {
     return tete + `<div class="sva-sect"><h3>Le type de visite</h3></div><div class="sva-liste">${P.types.map(t => `<button ${x.A(t.choisir)} class="sva-ln${t.on ? ' on' : ''}"><span class="sva-rad${t.on ? ' on' : ''}"></span><span><b>${esc(t.nom)}</b><small>${esc(t.sous)}</small></span><span class="r">${esc(t.defaut)}</span></button>`).join('')}</div>
-      <div class="sva-sect"><h3>Le franchisé</h3></div><div class="sva-duo">${duo(x, esc, { nom: 'Annoncée', on: P.annoncee, fn: P.annoncer }, { nom: 'Inopinée', on: !P.annoncee, fn: P.inopiner })}<small>${esc(P.annonceeSous)}</small></div>
+      ${modeHtml(P.mode, x, esc)}
+      <div class="sva-sect"><h3>Le franchisé</h3></div><div class="sva-duo">${duo(x, esc, { nom: 'Annoncée', on: P.annoncee, fn: P.annoncer }, { nom: 'Inopinée', on: !P.annoncee, fn: P.inopiner, off: P.inopineeOff })}<small>${esc(P.annonceeSous)}</small></div>
       <div class="sva-sect"><h3>Quand, et qui y va</h3></div><div class="gc-form sva-f4">
         <div class="f"><label>Date</label><input type="date" class="mko-inp" value="${esc(P.date)}" ${x.C(P.setDate)}></div>
         <div class="f"><label>Heure</label><input type="time" class="mko-inp" value="${esc(P.heure)}" ${x.C(P.setHeure)}></div>
@@ -315,7 +363,7 @@ export function tplSvAdmin(c, x){
         <td><input class="mko-inp" type="tel" style="min-width:130px" placeholder="0470 12 34 56" value="${esc(m.tel)}" ${x.C(m.setTel)}><small class="${m.telKo ? 'ko' : ''}">${esc(m.telAide)}</small></td>
         <td>${sel(x, esc, m.setLangue, m.langues)}</td></tr>`).join('')}</tbody></table></div></div>`;
   const types = carte('Les types de visite — annoncée ou inopinée', 'annoncée : l’ordre du jour part au franchisé',
-    `<div class="sv-types">${s.types.map(t => `<div class="sv-type"><b>${esc(t.nom)}</b>${duo(x, esc, { nom: 'Annoncée', on: t.annoncee, fn: t.annoncer }, { nom: 'Inopinée', on: !t.annoncee, fn: t.inopiner })}</div>`).join('')}</div>
+    `<div class="sv-types">${s.types.map(t => `<div class="sv-type"><b>${esc(t.nom)}</b>${duo(x, esc, { nom: 'Annoncée', on: t.annoncee, fn: t.annoncer }, { nom: 'Inopinée', on: !t.annoncee, fn: t.inopiner, off: t.inopineeOff })}</div>`).join('')}</div>
     <div class="mko-mu" style="margin-top:8px">Une visite inopinée n’envoie rien et n’apparaît pas sur la page du franchisé. Le réglage se change visite par visite au moment de la préparer.</div>`);
   const pers = `<div class="mko-carte"><div class="mko-ct"><span class="mko-lab">Les personnes et leurs droits</span><span class="mko-mini">les consultants viennent du panel</span></div><div style="overflow-x:auto"><table class="mko-tab sv-tab" style="min-width:640px">
       <thead><tr><th>Personne</th>${s.droits.map(d => `<th class="c">${esc(d)}</th>`).join('')}<th></th></tr></thead>
