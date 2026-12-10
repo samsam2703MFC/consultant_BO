@@ -328,9 +328,17 @@ $base();
 PanelApi::$refuse['GET /shops/\d+/employees'] = 403;
 PanelApi::$reponses['/shops/7/employees/evaluation-summary'] = ['31' => ['avg_rating' => 4.5, 'eval_count' => 2, 'last_eval_date' => '2026-12-01', 'has_notes' => false]];
 $r = vtEssaiTest($cfg, null);
-verifie('repli : les employés évalués (evaluation-summary, rangé par numéro), dit dans le rapport', $r['ok'] === true
+verifie('repli : les employés évalués (evaluation-summary, rangé par numéro) ; tâche non vue → jamais « invisible » (sortie 2, pas 0)', $r['ok'] === false
+    && $r['visibleEmployes'] === false && $r['raison'] === VT_LISTE_PARTIELLE && str_contains($r['raison'], 'liste partielle des employés (évalués seulement) : rien de conclu')
     && in_array(['GET', '/employees/31/tasks', null], PanelApi::$lus, true) && !in_array(['GET', '/employees/32/tasks', null], PanelApi::$lus, true)
-    && str_starts_with((string) $r['employesSource'], 'evaluation-summary'), json_encode([$r['raison'], $r['employesSource']], JSON_UNESCAPED_UNICODE));
+    && str_starts_with((string) $r['employesSource'], 'evaluation-summary') && $r['nettoye'] === true, json_encode([$r['raison'], $r['employesSource']], JSON_UNESCAPED_UNICODE));
+$base();
+PanelApi::$refuse['GET /shops/\d+/employees'] = 403;
+PanelApi::$reponses['/shops/7/employees/evaluation-summary'] = ['31' => ['avg_rating' => 4.5, 'eval_count' => 2, 'last_eval_date' => '2026-12-01', 'has_notes' => false]];
+PanelApi::$reponses['/employees/31/tasks'] = [['id' => 103, 'name' => 'Essai visite · sans fréquence', 'priority' => 3, 'is_done' => false]];
+$r = vtEssaiTest($cfg, null);
+verifie('repli : la tâche vue par un employé évalué → « visible » se conclut (sortie 3)', $r['ok'] === true && $r['visibleEmployes'] === true && $r['raison'] === null,
+    json_encode([$r['raison'], $r['employesSource']], JSON_UNESCAPED_UNICODE));
 
 echo "les clés et la base\n";
 verifie('préfixe par défaut', vtNomsCles(null) === ['pil_tfbuddy_test_base', 'pil_tfbuddy_test_phone', 'pil_tfbuddy_test_password']);
