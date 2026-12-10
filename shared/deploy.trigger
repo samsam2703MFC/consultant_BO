@@ -642,3 +642,4 @@
 2026-12-10T04:43:08Z Manuel opératoire : thèmes 19, 20, 21 publiés (codes 0.0.79 Boutique en ligne, 0.0.80 Marketing, 0.0.81 Redevances)
 2026-12-10T05:03:42Z Visites › lot 2, porte : script d'essai sur l'environnement de test de TF Buddy (consultant/bin/visites_tfb_test.php, action visites-tfb-test.yml) et PanelApi::utiliser (compte de remplacement sans cache du jeton) ; rien n'est écrit en production
 2026-12-10T05:07:36Z Dashboard magasin › Assistant IA : la voix de l'agent suit son humeur du jour, celle du magasin sinon du réseau ; Troop crie en H5 (Sam, 10/12/2026)
+2026-12-10T06:00:00Z Visites › lot 2 : formulaires des types de visite dans TF Buddy (écrans Types de visite et Contrôles, routes, sans réponse sur la tablette, photos avant une visio, passage des types), documentation et captures réelles ; rien n'est écrit chez TF Buddy avant le passage lancé par Sam

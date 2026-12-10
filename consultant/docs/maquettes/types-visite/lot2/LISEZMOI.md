@@ -29,3 +29,30 @@ session cloud (401) : la recherche « comptoir » est faite à la main.
 contenu changé est dessiné par-dessus avec les classes du cockpit. Le courriel, la tablette et l'essai sont des pages
 statiques (la tablette n'est pas l'écran réel : elle montre seulement la ligne qui change). Régénérer :
 `node consultant/docs/maquettes/types-visite/lot2/generer.js` (php et Playwright requis).
+
+## Après réel (10/12/2026)
+
+Captures du code réel (API simulée en local, données d'exemple comme ci-dessus), à comparer aux « après » :
+
+| Fichier | Script | Ce qu'il montre |
+|---|---|---|
+| `reel-types.png` | `reel.js` | Types de visite › Régulière, formulaire TF Buddy (Task 5) |
+| `reel-controles.png` | `reel.js` | L'onglet Contrôles (Task 5) |
+| `reel-tablette.png` | `reel-tablette.js` | Le contrôle « sans réponse » sur la tablette (Task 6) |
+| `reel-page-franchise.png` | `reel-franchise.js` | La carte « Photos à envoyer avant la visio » (Task 7) |
+| `reel-courriel.png` | `reel-franchise.js`, `reel-franchise.php` | L'ordre du jour avec `{photos}`, rendu par le vrai code (Task 7) |
+
+Écarts avec les maquettes :
+
+- **Types** : un champ Nom pleine largeur et les boutons « Fermer » et « Retirer du type » dans la ligne ouverte ; le pied dit
+  « n° 212 · 23 tâches dans l'ordre » sans « écrite et relue le … » (le serveur ne donne pas de date d'écriture) ; la recherche
+  trie par nom et montre où chaque tâche est déjà (les trois « Comptoir … » sont dans « Planogramme ») ; les flèches ↑ ↓ ne
+  s'affichent qu'au survol ou au clavier.
+- **Contrôles** : les 79 tâches sont listées (la maquette en montrait 14 puis « … 63 autres »), triées par module puis par nom ;
+  une tâche encore dans aucun type écrit « aucun type » ; le titre est à la taille des titres du lot 1.
+- **Tablette** : la disposition est celle de la tablette (Façade est dans « L'extérieur », le bouton « 1 photo » s'étire, la
+  vignette suit le bouton, un champ « Remarque… » reste). L'écran des réglages (formulaire de la Régulière) n'a pas de maquette.
+- **Page du franchisé et courriel** : lignes un peu plus hautes (bouton Photo de 40 px) ; dans le courriel, `{photos}` est un
+  paragraphe séparé de la ligne de visio, avec sa phrase « La visite se fait en visioconférence : », un lien cliquable, la durée
+  « 90 min » et le logo du gabarit réel.
+

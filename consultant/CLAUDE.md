@@ -133,6 +133,22 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   franchisé ; un mode ou un lien changé après l'ordre du jour le fait repartir, à jour (Sam, 09/12/2026). Écrans : étape 2 de « Créer une visite » (mode, lien ; Inopinée grisée en visio) et onglet « Types de visite » de
   `#/franchises` (`suivi-vals.js`, `suivi-tpl.js`). Maquettes : `docs/maquettes/types-visite/`. Banc :
   `php consultant/bin/tests_visites_types.php`.
+- **Formulaires de visite dans TF Buddy** (10/12/2026, lot 2, Sam ; plan `docs/superpowers/plans/2026-12-10-visites-lot2-formulaires-tfbuddy.md`) :
+  le contrôle d'un type de visite est une tâche TF Buddy (« Visites › Visites › <module> », sans fréquence), la checklist du type
+  est « Visite · <nom du type> » ; le cockpit n'écrit que par le compte de `PanelApi` (`PanelApi::utiliser`). Module
+  `consultant/src/visites_tfb.php` (préfixe `vt`), table `con_controle` (référence, module, photo, réponse, score, poids par tâche ;
+  la sous-catégorie TF Buddy ne se garde que sous un nom que TF Buddy a, réglage `visitesTfbModules`). Routes (siège seul) :
+  `PUT /visites/types/{code}/formulaire` (424 quand TF Buddy refuse ou n'a pas l'ordre demandé), `GET /visites/controles`,
+  `GET /visites/taches-tfb`, `PUT /visites/controles/{tache}`, `POST /visites/controles`. Une tâche du magasin n'est jamais
+  modifiée (seuls les réglages du cockpit s'écrivent). Un point `aucune` (« sans réponse ») ne compte ni au score ni aux écarts ;
+  la Régulière, quand elle a un formulaire, ne s'écrit plus par `PUT /visites/reglages` (422). Photos à envoyer avant une visio :
+  `suPhotosAvantVisio`, `POST /suivi/franchise/photo-visio`, `{photos}` dans l'ordre du jour. Écrans : onglets « Types de
+  visite » et « Contrôles » (`suivi-vals.js`, `suivi-tpl.js`). Banc : `php consultant/bin/tests_visites_tfb.php`. Porte :
+  `consultant/bin/visites_tfb_test.php` (`visites-tfb-test.yml`, environnement de test de TF Buddy, rien en production) ; à lancer par
+  Sam, résultat pas encore connu. Passage des 8 types : `consultant/bin/visites_types_tfb.php` (`visites-types-tfb.yml`, `essai` |
+  `ECRIRE`), après la porte ; l'essai relève 5 conflits (références materiel, tenues, prix, obligatoires, et le nom du module msp)
+  que Sam doit trancher : `ECRIRE` refuse (sortie 2) tant qu'il en reste. Maquettes et captures réelles :
+  `docs/maquettes/types-visite/lot2/`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une
