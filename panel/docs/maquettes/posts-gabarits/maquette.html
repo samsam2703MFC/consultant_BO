@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Posts prêts : six mises en page</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<style>
+  /* Maquette seulement : la colonne « Sa réponse » de l'Assistant IA, à la taille de l'écran de Sam. */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif}
+  .scene{width:1180px;margin:24px auto;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:24px 28px;position:relative}
+  .onglets{display:flex;gap:4px;background:var(--color-background-secondary,#F7F4EF);padding:4px;border-radius:8px;width:max-content;margin-bottom:18px}
+  .onglets span{padding:8px 18px;border-radius:6px;font-size:14px;color:var(--muted,#7A7068)}
+  .onglets span.on{background:#fff;color:var(--ink,#232220)}
+  h2{font-weight:400;font-size:22px;margin:0 0 6px}
+  .lede{margin:0;font-size:14px}
+  .ia-posts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .m{color:var(--muted,#7A7068)}
+  /* Les choix d'un post : la mise en page (six schémas) puis le fond (quatre vignettes) ; le choisi en liseré bordeaux. */
+  .choix-l{display:flex;align-items:center;gap:5px;padding:8px 12px 0}
+  .choix-l small{font-size:11.5px;color:var(--muted,#7A7068);width:84px;flex:none}
+  .choix-l button{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:2px;background:#fff;cursor:pointer;line-height:0}
+  .choix-l button.on{border:2px solid var(--accent,#8D1D2C);padding:1px}
+  .choix-l img{width:30px;height:37px;border-radius:4px;display:block;object-fit:cover;border:0;aspect-ratio:auto}
+  .choix-l svg{width:30px;height:37px;display:block}
+  .ia-post .choix-l img{border-bottom:0}
+  .ia-pied-posts .b .db-btn.var{white-space:nowrap}
+  /* La planche : les six mises en page sur les quatre fonds. */
+  .planche{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+  .planche .col h3{font-weight:400;font-size:15px;margin:0}
+  .planche .col p{font-size:12px;color:var(--muted,#7A7068);margin:2px 0 10px;min-height:48px;line-height:1.35}
+  .planche .col img{width:100%;aspect-ratio:4/5;border-radius:6px;display:block;margin-bottom:10px;border:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .planche .col .n{color:var(--accent,#8D1D2C)}
+  /* Étape 1 : les mises en page à utiliser. */
+  .src{margin-top:16px}.src h4{margin:0 0 8px;font-weight:400;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#7A7068)}
+  .src h4 small{letter-spacing:0;text-transform:none;font-size:12.5px;margin-left:8px}
+  .prs{display:flex;flex-wrap:wrap;gap:10px}
+  .pr{display:flex;align-items:center;gap:10px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:8px 12px 8px 10px;font-size:13px;min-width:200px;background:#fff}
+  .pr.on{border-color:var(--accent,#8D1D2C);background:rgba(141,29,44,.04)}
+  .pr input{accent-color:#8D1D2C}.pr img{width:54px;height:54px;object-fit:contain}
+  .pr span{display:flex;flex-direction:column}.pr small{color:var(--muted,#7A7068);font-size:12px}
+  .mps{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  .mp{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:8px;font-size:12.5px;background:#fff;display:flex;flex-direction:column;gap:6px}
+  .mp.on{border-color:var(--accent,#8D1D2C);background:rgba(141,29,44,.04)}
+  .mp img{width:100%;aspect-ratio:4/5;border-radius:4px;display:block}
+  .mp label{display:flex;gap:6px;align-items:center}.mp input{accent-color:#8D1D2C}
+  .mp small{color:var(--muted,#7A7068);font-size:11.5px;line-height:1.3}
+  .ligne{display:flex;gap:8px;align-items:center;font-size:12.5px;flex-wrap:wrap;margin-top:18px}
+  .seg2{display:flex;flex-wrap:wrap;gap:6px}
+  .seg2 span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:6px 10px;font-size:12.5px;background:#fff}
+  .seg2 span.on{border-color:var(--accent,#8D1D2C);color:var(--accent,#8D1D2C);background:rgba(141,29,44,.05)}
+</style>
+</head>
+<body>
+<div class="scene" id="scene"></div>
+<script>
+const V = new URLSearchParams(location.search).get('v') || 'planche';
+const R = n => `img/rendus/${n}.jpg`;
+const FONDS = [['creme', 'Crème'], ['ruby', 'Ruby'], ['abricot', 'Abricot'], ['noir', 'Noir']];
+/* Les six mises en page : leur nom, ce qu'elles font, et un schéma de 30 × 37 (rectangles, pas d'image). */
+const MP = [
+  ['1-vitrine', 'Vitrine', 'Le dessin d’aujourd’hui : centré, cadre, le produit au milieu, le prix en pastille.',
+    '<rect x="5" y="4" width="20" height="2" rx="1"/><rect x="7" y="9" width="16" height="3" rx="1"/><rect x="8" y="15" width="14" height="10" rx="2" opacity=".45"/><circle cx="23" cy="15" r="3"/><rect x="9" y="29" width="12" height="2.5" rx="1" opacity=".6"/>'],
+  ['2-plein-cadre', 'Plein cadre', 'Le produit en très grand, le titre en bas à gauche. Pour une belle photo.',
+    '<rect x="3" y="3" width="8" height="2" rx="1"/><rect x="3" y="7" width="24" height="17" rx="2" opacity=".45"/><circle cx="24" cy="22" r="3"/><rect x="3" y="27" width="20" height="3.5" rx="1"/><rect x="3" y="33" width="24" height="1" opacity=".6"/>'],
+  ['3-prix', 'Le prix', 'Le prix en géant, le produit qui déborde. Pour une promotion.',
+    '<rect x="3" y="3" width="8" height="2" rx="1"/><rect x="3" y="8" width="16" height="3" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><rect x="12" y="21" width="16" height="12" rx="2" opacity=".45"/>'],
+  ['4-deux-tons', 'Deux tons', 'Deux couleurs de la marque, le produit à cheval, le prix en bas.',
+    '<rect x="0" y="22" width="30" height="15" opacity=".25"/><rect x="5" y="3" width="20" height="2" rx="1"/><rect x="7" y="7" width="16" height="3" rx="1"/><rect x="9" y="12" width="12" height="17" rx="2" opacity=".45"/><rect x="10" y="31" width="10" height="3" rx="1"/>'],
+  ['5-gamme', 'La gamme', 'Trois produits de la gamme sur un post, comme une carte.',
+    '<rect x="5" y="3" width="20" height="2" rx="1"/><rect x="7" y="7" width="16" height="3" rx="1"/><rect x="4" y="13" width="9" height="5" rx="1" opacity=".45"/><rect x="15" y="14" width="11" height="2" rx="1"/><rect x="4" y="20" width="9" height="5" rx="1" opacity=".45"/><rect x="15" y="21" width="11" height="2" rx="1"/><rect x="4" y="27" width="9" height="5" rx="1" opacity=".45"/><rect x="15" y="28" width="11" height="2" rx="1"/>'],
+  ['6-arche', 'L’arche', 'Le produit dans une vitrine en arche, le titre dessous.',
+    '<rect x="5" y="3" width="20" height="2" rx="1"/><path d="M7 28 V17 A8 8 0 0 1 23 17 V28 Z" opacity=".45"/><circle cx="23" cy="14" r="3"/><rect x="8" y="31" width="14" height="3" rx="1"/>'],
+];
+const schema = (s, on) => `<button type="button" class="${on ? 'on' : ''}"><svg viewBox="0 0 30 37" fill="#8D1D2C"><rect width="30" height="37" rx="3" fill="#F5EFE4"/>${s}</svg></button>`;
+const ONG = `<div class="onglets"><span class="on">Sa réponse</span><span>À faire · 3</span><span>Réseaux sociaux</span></div>`;
+let h = '';
+
+if (V === 'planche') {
+  h = `<h2>Six mises en page, quatre fonds</h2><p class="lede">Dessinées par le serveur du Marketing, sans IA, sur les photos du webshop de Halle (lues le 10/12/2026). La n° 1 est celle d’aujourd’hui.</p>
+  <div class="planche" style="margin-top:18px">${MP.map(([id, nom, txt], i) => `<div class="col"><h3><span class="n">${i + 1}</span> · ${nom}</h3><p>${txt}</p>
+    ${FONDS.map(([f, n]) => `<img alt="${nom}, fond ${n}" src="${R(id + '-' + f)}">`).join('')}</div>`).join('')}</div>`;
+}
+
+/* Après 1 : les posts prêts, chacun avec sa mise en page et son fond, d'un clic. */
+if (V === 'apres1') {
+  const POSTS = [
+    ['1-vitrine', 'creme', 'Produit du jour', 'Bûche chocolat : 19,90 € chez L’Atelier By Halle. En vitrine, ouvert de 7 h à 18 h.', 'Gamme « Fêtes de fin d’année »'],
+    ['2-plein-cadre', 'abricot', 'Produit du jour', 'Croissant amandes : 2,50 € chez L’Atelier By Halle. Ouvert de 7 h à 18 h.', 'Gamme « Fêtes de fin d’année »'],
+    ['3-prix', 'ruby', 'Promotion en %', '−20 % sur la bûche fruits des bois chez L’Atelier By Halle, du lundi 14 au dimanche 20 décembre.', 'Campagne « Les bûches de Noël »'],
+    ['4-deux-tons', 'noir', 'Produit du jour', 'Saint Nicolas lait : 7,90 € chez L’Atelier By Halle. Ouvert de 7 h à 18 h.', 'Campagne « Saint-Nicolas »'],
+    ['5-gamme', 'creme', 'La gamme', 'Bûches et galettes chez L’Atelier By Halle : à commander au webshop.', 'Gamme « Fêtes de fin d’année » · 3 produits'],
+    ['6-arche', 'abricot', 'Offre spéciale', '2+1 sur le cougnou chez L’Atelier By Halle, du lundi 14 au dimanche 20 décembre !', 'Gamme « Fêtes de fin d’année »'],
+  ];
+  const carte = ([mp, f, modele, texte, src]) => `<article class="ia-post"><img alt="" src="${R(mp + '-' + f)}">
+    <div class="choix-l"><small>Mise en page</small>${MP.map(m => schema(m[3], m[0] === mp)).join('')}</div>
+    <div class="choix-l"><small>Fond</small>${FONDS.map(([k, n]) => `<button type="button" title="${n}" class="${k === f ? 'on' : ''}"><img alt="${n}" src="${R(mp + '-' + k)}"></button>`).join('')}</div>
+    <div><b><span class="m">pas encore au calendrier</span></b><span class="m">Modèle « ${modele} » · Facebook et Instagram</span><p class="t">${texte}</p><p class="m i">${src}</p>
+    <span class="l"><button type="button">Retirer</button></span></div></article>`;
+  h = `${ONG}<h2>Vos posts sont prêts</h2><p class="lede">Une mise en page et un fond d’un clic, puis placez-les au calendrier. (6 des 13 posts.)</p>
+  <div class="ia-posts">${POSTS.map(carte).join('')}</div>
+  <div class="ia-pied-posts"><span>Textes et visuels : les modèles de la marque. Rien ne part avant « Programmer ».</span>
+  <span class="b"><button type="button" class="db-btn var">Plus de variations</button><button type="button" class="db-btn prim">Au calendrier ›</button></span></div>`;
+}
+
+/* Après 2 : l'étape des produits, avec les mises en page à utiliser (toutes cochées). */
+if (V === 'apres2') {
+  const tuile = (img, nom, prix, on) => `<label class="pr${on ? ' on' : ''}"><input type="checkbox"${on ? ' checked' : ''}><img alt="" src="img/${img}.png"><span>${nom}<small>${prix}</small></span></label>`;
+  h = `${ONG}<h2>Quels produits mettre en avant ?</h2>
+  <p class="lede">Les produits de la gamme en cours et des campagnes du réseau. Cochez ceux que vous voulez montrer.</p>
+  <div class="src"><h4>Gamme en cours · Fêtes 2026 <small>jusqu’au dimanche 3 janvier</small></h4><div class="prs">
+    ${tuile('buche-choco', 'Bûche chocolat', '19,90 €', true)}${tuile('croissant-amandes', 'Croissant amandes', '2,50 €', true)}${tuile('cougnou', 'Cougnou', '2,90 €', true)}${tuile('galette', 'Galette frangipane', '20,50 €', true)}</div></div>
+  <div class="src"><h4>Campagnes du réseau <small>Les bûches de Noël · Saint-Nicolas</small></h4><div class="prs">
+    ${tuile('buche-fdb', 'Bûche fruits des bois', '19,90 € · −20 %', true)}${tuile('stnicolas', 'Saint Nicolas lait', '7,90 €', true)}</div></div>
+  <div class="src"><h4>Mises en page <small>chaque variation en prend une autre</small></h4><div class="mps">
+    ${MP.map(([id, nom, txt], i) => `<div class="mp on"><img alt="" src="${R(id + '-creme')}"><label><input type="checkbox" checked> ${nom}</label><small>${i === 4 ? 'La gamme : un post pour trois produits cochés.' : txt.split('.')[0] + '.'}</small></div>`).join('')}</div></div>
+  <div class="ligne"><span>Variations par produit</span><div class="seg2"><span>1</span><span class="on">2</span><span>3</span></div><span class="m">· 6 produits : 12 posts, et 1 post « La gamme » : 13 posts prêts, mises en page et fonds variés</span></div>
+  <div class="ia-pied-posts"><span>Un autre produit n’a pas de post : il n’est ni dans la gamme en cours, ni dans une campagne du réseau.</span>
+  <span class="b"><button type="button" class="db-btn prim">Créer les posts</button></span></div>`;
+}
+document.getElementById('scene').innerHTML = h;
+</script>
+</body>
+</html>
