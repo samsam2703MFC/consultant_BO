@@ -2,85 +2,169 @@
 
 ## Déroulé de la réunion
 
-| | Partie | Ce qu'on y fait |
+|  | Partie | Ce qu'on y fait |
 | --- | --- | --- |
-| 1 | Le but de 2027 | le cap de l'année et l'obligation du 1er mars |
-| 2 | Ce qui marche | les bons résultats de chaque magasin |
-| 3 | Où on en est | les chiffres du réseau face aux objectifs 2027 |
-| 4 | Le produit | gâteau à la part, packaging, gamme, prix |
-| 5 | Les process | tablettes, contrôles, démonstration d'un contrôle en direct |
-| 6 | Les ventes | webshop, B2B, fidélisation, campagnes |
-| 7 | Le développement du réseau | Anderlues, Dour et les zones à l'étude |
-| 8 | La feuille de route 2027 | ce qui arrive trimestre par trimestre |
-| 9 | Ce qu'on attend de chaque magasin | les engagements de 2027 |
-| 10 | Pour finir | ce que 2027 apporte à chacun |
-| 11 | Fournisseurs invités | présentation des attentes du réseau |
+| 1 | L'état du réseau | ce qui marche, et les chiffres de chaque magasin |
+| 2 | Les objectifs 2027 | le but de l'année, les priorités, les objectifs chiffrés |
+| 3 | Comment on y va | produit, process (avec un contrôle en direct), ventes, réseau, fournisseurs, feuille de route |
+| 4 | Pour finir | ce que 2027 apporte à chacun, puis les fournisseurs invités |
 
-Les détails chiffrés sont en annexe, à la fin du document.
+Chaque partie tient en quelques points et graphiques. Le détail est en annexe, à la fin du document.
 
-## 1. Le but de 2027
+## 1. L'état du réseau
+
+### Ce qui marche
+
+- Halle, ouvert le 20 février, est sur un rythme de 630 k€ par an.
+- Gosselies progresse de 7 % sur un an et rend 67 % de ses tâches depuis octobre.
+- Sombreffe a atteint 92 % de son budget au 3e trimestre.
+- Corbais fait 1,8 M€ de CA par an, en hausse de 2,3 %.
+- Les notes Google des magasins vont de 4,1 à 4,7.
+
+### La marge
+
+- Food cost du réseau, en HTVA : 43,8 %, de 42,9 % à Gosselies à 45,0 % à Sombreffe (août → octobre 2026, nouveau dashboard).
+- Chaque point de food cost gagné vaut environ 35 000 € de marge brute par an pour le réseau.
+- Frais de personnel (hors rémunération du franchisé) : de 11,6 % du CA à Gosselies à 22,5 % à Sombreffe.
+
+{{food-cost-magasins}}
+
+{{ventes-familles}}
+
+{{personnel-magasins}}
+
+### Les outils et le suivi
+
+- Tâches rendues au 3e trimestre : 22 % des obligatoires, 15 % des non obligatoires. Corbais et Sombreffe n'en rendent aucune.
+- Recettes chiffrées au panel : 372 produits sur 533 (70 %). Sans recette, on ne connaît ni le coût ni la marge.
+- Invendus : 2 magasins sur 4 les déclarent vraiment ; jusqu'à 11 % des entremets et pâtisseries individuelles partent à la poubelle.
+
+### La gamme et les prix
+
+- 114 références font 80 % du CA ; 163 se vendent moins d'une fois par jour dans tout le réseau.
+- Le coefficient moyen va de ×1,33 (glaces Rawette) à ×4,26 (pâtisserie individuelle) selon la catégorie.
+- Seul 1 produit sur 5 a le même prix dans les quatre magasins, avec jusqu'à 40 % d'écart.
+
+Coefficient moyen par catégorie, du plus bas au plus haut (3 août → 7 novembre 2026, 4 magasins, du noir au plus bas à l'or au plus haut) :
+
+| Catégorie | Famille | CA HT | Coefficient |
+| --- | --- | --- | --- |
+| Glace by Rawette | Épicerie | 2 085 € | ×1,33 |
+| B.2.B - Cartons * | B. 2 B. | 1 943 € | ×1,46 |
+| Financier | Biscuiterie | 2 222 € | ×1,55 |
+| Pain Tradition | Boulangerie | 16 236 € | ×1,71 |
+| Noël | Fêtes & Occasions | 227 € | ×1,73 |
+| Quiches | Quiches | 57 371 € | ×1,77 |
+| Chocolaterie | Épicerie | 3 816 € | ×1,79 |
+| Viennoiserie réduction | Viennoiserie | 32 809 € | ×1,90 |
+| Tartissières - 19Ø | Tartes | 23 959 € | ×1,95 |
+| Saint-Valentin | Fêtes & Occasions | 1 600 € | ×1,96 |
+| Fromages & Salaisons * | Traiteur | 7 280 € | ×1,98 |
+| Petite Boulangerie | Boulangerie | 66 956 € | ×2,07 |
+| Cookies | Biscuiterie | 19 300 € | ×2,07 |
+| Bundle * | Bundle & Promotion | 25 478 € | ×2,12 |
+| Soupes * | Traiteur | 2 011 € | ×2,12 |
+| Pâtisserie | Pâtisserie | 2 312 € | ×2,18 |
+| Salades * | Traiteur | 28 776 € | ×2,23 |
+| Pain | Boulangerie | 70 047 € | ×2,24 |
+| Viennoiserie Ind. | Viennoiserie | 127 669 € | ×2,30 |
+| Tartes | Tartes | 73 119 € | ×2,32 |
+| Entremets - 4/6 personnes | Pâtisserie · Tartes | 17 472 € | ×2,35 |
+| Plateau Sandwich * | Traiteur | 26 400 € | ×2,46 |
+| Tartissières - 12Ø | Tartes | 11 323 € | ×2,47 |
+| Tartes – Ø 28 cm | Tartes | 64 697 € | ×2,53 |
+| Tartocake - 22Ø | Tartes | 1 305 € | ×2,54 |
+| Cougnou | Fêtes & Occasions | 4 205 € | ×2,69 |
+| Épicerie * | Épicerie | 4 731 € | ×2,70 |
+| Sandwiches garnis | Traiteur | 94 994 € | ×2,74 |
+| Cake | Pâtisserie | 10 018 € | ×2,74 |
+| Entremets - 190Ø | Pâtisserie | 12 337 € | ×2,89 |
+| Boissons froides | Boissons | 14 150 € | ×2,92 |
+| Plat Prepare - Chaud * | Traiteur | 16 053 € | ×2,99 |
+| Extra - Traiteur | Traiteur | 1 044 € | ×3,00 |
+| Biscuiterie | Biscuiterie | 2 688 € | ×3,06 |
+| Tarte Fruits Frais | Tartes | 3 632 € | ×3,22 |
+| Dessert * | Pâtisserie | 898 € | ×3,32 |
+| Croutes Fruits Frais | Tartes | 5 952 € | ×3,39 |
+| Entremets - Individuel | Pâtisserie | 14 186 € | ×3,45 |
+| Mignardise | Pâtisserie | 1 455 € | ×3,70 |
+| Tartes au sucre | Tartes | 10 486 € | ×3,78 |
+| Pâtisserie individuelle | Pâtisserie | 9 200 € | ×4,26 |
+| Boissons chaudes | Boissons | 5 058 € | ×15,03 |
+
+- Coût connu pour moins de la moitié du CA : coefficient à confirmer. Boissons chaudes : coût des recettes à vérifier.
+
+### Les ventes et les fournisseurs
+
+- Le webshop pèse moins de 1 % des ventes ; le B2B est surtout à Corbais.
+- Deux fournisseurs sont sous la marge visée de ×2,5 : Glace by Rawette (×1,33) et le chocolat de CDT (×1,79).
+- Commandes fournisseurs : 25 suivies, dont 10 en retard et 5 sans réponse.
+
+~ Détails : le réseau magasin par magasin en annexe 1, la pâtisserie en annexe 2, les invendus en annexe 3, les prix en annexe 10, les fournisseurs en annexe 16.
+
+## 2. Les objectifs 2027
 
 > [Le but de 2027] Améliorer l'offre produit et travailler avec les mêmes process dans tous les magasins. Un magasin qui ne suit pas le standard du réseau perd sa valeur : ses chiffres ne peuvent pas être comparés aux autres et il est difficile à revendre.
 
 >> [La valeur de vos magasins est une responsabilité collective] Elle tient directement au respect des process, à l'expérience client et à la qualité de finition des produits.
 
+> [Mon objectif : que votre magasin tourne en autogestion] Vous devez être remplaçable. Un magasin qui ne tourne que grâce à vous ne vaut rien, et ce qui ne vaut rien ne se revend pas. Pour y arriver, on met en place et on suit un système de gestion des produits, de suivi et d'autocontrôle : recettes chiffrées, tâches et check-lists sur la tablette, invendus déclarés, contrôles. Le magasin tourne alors avec n'importe quel responsable formé.
+
+> [On va s'en occuper très sérieusement] Aujourd'hui, chacun prend ses libertés avec les process. Ça fait perdre beaucoup de temps, donc beaucoup d'argent. En 2027, on s'en occupe très sérieusement : le standard du réseau s'applique dans tous les magasins, et il est contrôlé. Les magasins qui ne respectent pas les directives ne seront pas prioritaires pour les financements de la marque. Ceux qui s'octroient le droit de sortir des règles et des limites seront sanctionnés.
+
 > [Obligatoire à partir du 1er mars 2027] Chaque membre de l'équipe travaille avec sa ou ses tablettes : la tablette opératoire en cuisine et la tablette opérationnelle au comptoir. Les check-lists, les tâches, les invendus, les commandes et les clôtures se font sur la tablette, dans tous les magasins.
 
-Nos trois priorités pour 2027 :
+Nos quatre priorités pour 2027 :
 
 | Priorité | Ce que ça veut dire en magasin |
 | --- | --- |
 | Expérience client | même accueil, même vitrine et même finition des produits dans chaque magasin |
 | Marge | prix conseillés communs, gâteau vendu à la part, gamme plus courte |
 | Trafic | campagnes préparées à l'avance, webshop, B2B, fidélisation |
+| Image de marque | une seule charte graphique : même logo, mêmes couleurs, mêmes supports partout |
 
-## 2. Ce qui marche
-
-- Halle, ouvert le 20 février, est sur un rythme de 630 k€ par an et a le meilleur food cost du réseau (37,8 %).
-- Gosselies progresse de 7 % sur un an et rend 67 % de ses tâches depuis octobre.
-- Sombreffe a atteint 92 % de son budget au 3e trimestre.
-- Corbais fait 1,8 M€ de CA par an, en hausse de 2,3 %.
-- Les notes Google des magasins vont de 4,1 à 4,7.
-
-## 3. Où on en est
+Les objectifs chiffrés :
 
 | Indicateur réseau | Aujourd'hui | Objectif 2027 |
 | --- | --- | --- |
-| Food cost | 39,4 % | 37 % |
-| Tâches obligatoires rendues (T3) | 22 % (860 sur 3 932) | 100 % au 1er mars |
-| Tâches non obligatoires rendues (T3) | 15 % (465 sur 3 027) | 100 % |
-| Produits avec une recette chiffrée au panel | 372 sur 533 (70 %) | 533 sur 533 (100 %) |
-| Produits au même prix dans les 4 magasins | 1 sur 5 | question ouverte (voir « Les prix ») |
-| Références vendues moins d'une fois par jour | 163 | coupées ou chiffrées |
-| Magasins qui déclarent leurs invendus chaque jour | 2 sur 4 | 4 sur 4, sur la tablette |
+| Food cost | 43,8 % (HTVA) | 42 % en 2027, 40 % en 2028, 38 % en 2029 |
+| Frais de personnel hors rémunération du franchisé | 11,6 à 22,5 % du CA | 17 % maximum |
+| Tâches obligatoires rendues | 22 % | 100 % au 1er mars |
+| Tâches non obligatoires rendues | 15 % | 100 % |
+| Produits avec une recette chiffrée | 372 sur 533 (70 %) | 100 %, avant fin janvier |
+| Magasins qui déclarent leurs invendus chaque jour | 2 sur 4 | tous, sur la tablette |
 | Entremets et pâtisserie individuelle jetés | jusqu'à 11 % des pièces | moins de 5 % |
+| Références vendues moins d'une fois par jour | 163 | coupées ou chiffrées |
+| Produits au même prix dans tous les magasins | 1 sur 5 | question ouverte (voir « Les prix ») |
+| Supports à la charte graphique (catalogue, mails, cartes de visite, écrans, réseaux sociaux) | à faire | 100 %, avant fin juin |
 
-Les tâches non obligatoires comptent aussi : elles structurent le travail de l'équipe au quotidien. L'objectif est donc 100 % pour toutes les tâches, obligatoires ou non.
+- Food cost HTVA : 42 % en 2027, puis 40 % en 2028 et 38 % en 2029. Passer de 43,8 % à 42 % représente environ 63 000 € de marge en plus par an ; à 40 %, environ 133 000 € ; à 38 %, environ 202 000 €.
+- Les tâches non obligatoires comptent aussi : elles structurent le travail de l'équipe au quotidien.
 
-Chaque point de food cost gagné vaut environ 37 000 € de marge brute par an pour le réseau. Passer de 39,4 % à 37 % représente donc environ 89 000 € de marge en plus par an.
+## 3. Comment on y va
 
-Produits avec une recette chiffrée, par magasin :
+### Le produit
 
-| Magasin | Produits disponibles | Avec une recette chiffrée | À chiffrer |
-| --- | --- | --- | --- |
-| Corbais | 532 | 362 (68 %) | 170 |
-| Gosselies | 522 | 369 (71 %) | 153 |
-| Halle | 501 | 268 (53 %) | 233 |
-| Sombreffe | 512 | 360 (70 %) | 152 |
+Les produits de 2027 :
 
-Sans recette chiffrée, on ne connaît ni le coût ni la marge du produit. L'objectif est un suivi complet : 100 % des produits avec une recette chiffrée avant fin janvier 2027.
+- Le gâteau à la portion, à la place de l'assortiment de pâtisserie.
+- La focaccia al taglio, vendue à la découpe.
+- Le sandwich saisonnier du mois, le même dans tous les magasins.
+- Le pain livré cru et cuit en magasin, pour du pain chaud toute la journée.
+- Madeleines, melocake, financiers et biscuits retravaillés, livrés crus et cuits en magasin.
+- Une gamme de boissons développée, avec le thé glacé.
+- Les glaces produites par le réseau, à la place de l'achat à un fournisseur, pour faire plus de marge.
+- La tartissière à monter en magasin, en 18 cm.
+- Une offre snacking.
+- L'eat in : une offre à consommer sur place.
 
-~ Détails : chiffres par magasin en annexe 1, pâtisserie en annexe 2, invendus en annexe 3.
+#### Le gâteau à la part
 
-## 4. Le produit
-
-### Le gâteau à la part
-
-Le gâteau à la part remplacera l'assortiment de pâtisserie actuel. Le but : des produits plus proches de notre ADN, vendus à la part, un comptoir toujours rempli et moins de pertes, puisqu'on ne découpe que ce qui se vend.
-
+- Il remplace l'assortiment de pâtisserie actuel : des produits plus proches de notre ADN, un comptoir toujours rempli, moins de pertes (on ne découpe que ce qui se vend).
 - Un seul gâteau entier de 10 parts, produit à l'usine, fini en Belgique et découpé devant le client avec une unité de découpe à ultrasons.
 - Prix de la part : 3,90 €. Une seule offre : le 4+1 (5 parts pour le prix de 4).
-- Objectif ×4 : le gâteau fini doit coûter 7,45 € HT maximum. Test dans un magasin pilote au 1er trimestre, puis dans tous les magasins au 2e trimestre.
+- Objectif ×4 : le gâteau fini doit coûter 7,45 € HT maximum.
+- Test dans un magasin pilote au 1er trimestre, puis dans tous les magasins au 2e trimestre.
 
 | Achat du client | Ticket | Marge par client (HT) |
 | --- | --- | --- |
@@ -90,27 +174,33 @@ Le gâteau à la part remplacera l'assortiment de pâtisserie actuel. Le but : d
 
 ~ Détail du calcul (prix usine, découpe, scénarios) en annexe 4.
 
-### Le packaging : trois boîtes, guidées par la caisse
+#### Le packaging : trois boîtes, guidées par la caisse
 
 {{emballage}}
 
-Une LED est placée au-dessus de chaque emplacement de boîte. Quand la vendeuse encode l'article, la caisse envoie l'information à un Arduino qui allume la LED de la bonne boîte. Cela évite les erreurs de format et permet de compter les boîtes utilisées. Un prototype sera installé dans le magasin pilote au 1er trimestre.
+- Trois formats de boîte (S, M, L) pour toutes les tartes, quiches et parts de gâteau.
+- Une LED au-dessus de chaque emplacement : quand la vendeuse encode l'article, la caisse allume, via un Arduino, la LED de la bonne boîte.
+- Moins d'erreurs de format, et chaque boîte utilisée est comptée. Prototype dans le magasin pilote au 1er trimestre.
 
 ~ Formats, remplissage et budget du packaging et des LED en annexe 5.
 
-### Une gamme plus courte
+#### Une gamme plus courte
 
-114 références font 80 % du CA. 163 références se vendent moins d'une fois par jour dans l'ensemble du réseau. Parmi elles, 48 ont un coefficient sous ×2,5 et seront coupées en premier ; 51 n'ont pas de coût de recette et doivent être chiffrées avant de décider. Une référence coupée l'est dans tous les magasins en même temps. Les produits de saison ne sont pas concernés.
+- 48 références (moins d'une vente par jour, sous ×2,5) sont coupées en premier, avec l'usine, en janvier.
+- 51 références sans coût de recette sont chiffrées avant de décider.
+- Une référence coupée l'est dans tous les magasins en même temps ; les produits de saison ne sont pas concernés.
+- La gamme suit les saisons : le calendrier ci-dessous dit quand pousser chaque famille.
 
 {{saisonnalite}}
 
 ~ Listes en annexe 7 (48 références à couper) et 8 (51 à chiffrer), book des assortiments en annexe 12, liste complète en annexe 15.
 
-### Les prix
+#### Les prix
 
-Aujourd'hui, seul 1 produit sur 5 a le même prix dans les quatre magasins. Pour un même produit, l'écart peut aller jusqu'à 40 % d'un magasin à l'autre.
+- Une grille de prix conseillés commune, chargée par défaut en caisse.
+- Chaque magasin compare ses prix et ses marges à ceux du réseau dans le cockpit.
 
-> [Question ouverte : si les marges le permettent, pourquoi ne pas aller vers des prix uniformes ?] Des prix identiques partout, c'est plus simple pour le client, pour le webshop et pour les campagnes. Le réseau propose une grille de prix conseillés commune, chargée par défaut en caisse. Chaque magasin reste libre de ses prix : la loi interdit au franchiseur d'imposer un prix de vente. Chacun peut comparer ses prix et ses marges à ceux du réseau dans le cockpit et choisir de s'aligner.
+> [Question ouverte : si les marges le permettent, pourquoi ne pas aller vers des prix uniformes ?] Des prix identiques partout, c'est plus simple pour le client, pour le webshop et pour les campagnes. Chaque magasin reste libre de ses prix : la loi interdit au franchiseur d'imposer un prix de vente.
 
 Pour en discuter en réunion :
 
@@ -118,11 +208,9 @@ Pour en discuter en réunion :
 - Faut-il passer par paliers dans les magasins où l'écart est le plus grand ?
 - Quel prix retenir quand les formats ne sont pas tout à fait les mêmes ?
 
-~ Prix magasin par magasin en annexe 10.
+### Les process
 
-## 5. Les process
-
-### 100 % pointé, 100 % tracé, sur la tablette
+#### 100 % pointé, 100 % tracé, sur la tablette
 
 - Chaque vente est pointée sur la bonne référence et chaque pièce est suivie de la production jusqu'à la vente ou la poubelle.
 - Tous les magasins utilisent les mêmes check-lists, fiches recette, kit décor anniversaire, vêtements de travail et packaging.
@@ -133,7 +221,14 @@ Pour en discuter en réunion :
 | Journée | production du jour, fiches recette | fiche produit, prix, allergènes |
 | Clôture | invendus, check-list de fermeture | commande du lendemain |
 
-### Les contrôles
+#### Le planogramme : le même comptoir partout
+
+- Un seul plan du comptoir et des vitrines pour tout le réseau, avec la place de chaque produit selon le moment de la journée.
+- Tenu dans le cockpit et affiché sur la tablette : l'équipe monte le comptoir chaque jour selon ce plan.
+- Chaque changement (saison, campagne, nouveau produit) arrive le même jour dans tous les magasins.
+- Magasin pilote au 1er trimestre, tous les magasins au 2e trimestre, puis Anderlues et Dour dès leur ouverture.
+
+#### Les contrôles
 
 | Contrôle | Fréquence | Annoncé |
 | --- | --- | --- |
@@ -143,36 +238,53 @@ Pour en discuter en réunion :
 | Bilan trimestriel (scoring sur 20) | 1 par trimestre | oui |
 | Revisite des points non conformes | après une visite | non |
 
-~ Fréquence complète (annexe au DIP) en annexe 13, déroulé d'un contrôle (SOP) en annexe 14.
-
 >> [La visite en magasin se fait à table, chiffres en main] On en discute au calme, à partir des chiffres du magasin. On ne parle pas du chien de la voisine : on est là pour développer les points forts et réduire les points faibles.
 
-### Démonstration : un contrôle du consultant dans votre magasin
-
-Pendant la réunion, le consultant fait un contrôle en direct sur la tablette, projeté sur grand écran, comme s'il était dans votre magasin :
+Démonstration en réunion : un contrôle du consultant dans votre magasin, en direct sur la tablette et projeté sur grand écran.
 
 1. Il ouvre l'application Visites, choisit le magasin et le type de visite « Régulière ».
-2. Il contrôle trois points : la température du frigo vitrine (4 °C maximum, avec photo du thermomètre), l'affichage des prix et la présence des références obligatoires.
+2. Il contrôle trois points : la température du frigo vitrine (4 °C maximum, avec photo), l'affichage des prix, les références obligatoires.
 3. Sur un point non conforme, il ouvre une action avec sa priorité, la personne responsable et la date limite.
-4. Le franchisé reçoit le rapport de visite et l'action à corriger.
+4. Le franchisé reçoit le rapport et l'action à corriger.
 5. Le franchisé corrige et renvoie une photo depuis l'application.
-6. Le réseau valide la correction, et la note remonte dans le scoring du trimestre.
+6. Le réseau valide, et la note remonte dans le scoring du trimestre.
 
-À prévoir : une tablette, un câble HDMI ou une projection sans fil vers le grand écran, et un accès Wi-Fi.
+~ Fréquence complète (annexe au DIP) en annexe 13, déroulé d'un contrôle (SOP) en annexe 14. À prévoir pour la démonstration : une tablette, un câble HDMI ou une projection sans fil, un accès Wi-Fi.
 
-### Si les outils ne sont pas utilisés
+#### Si les outils ne sont pas utilisés
 
-Si un magasin rend moins de 80 % de ses tâches sur un mois, il reçoit une mise en demeure écrite et dispose de 30 jours pour remonter au-dessus de ce seuil. Sans amélioration, les royalties augmentent de 0,5 % à partir du mois suivant. La majoration est retirée dès qu'un mois complet repasse au-dessus de 80 %. Cette règle porte uniquement sur l'utilisation des outils, pas sur les prix.
+- Moins de 80 % des tâches rendues sur un mois : mise en demeure écrite, puis 30 jours pour remonter au-dessus du seuil.
+- Sans amélioration : +0,5 % de royalties à partir du mois suivant, retirés dès qu'un mois complet repasse au-dessus de 80 %.
+- La règle porte uniquement sur l'utilisation des outils, jamais sur les prix.
 
-### Les nouveaux franchisés
+#### Les nouveaux franchisés
 
-Un nouveau franchisé suit quatre semaines de formation : une semaine dans chacun des quatre magasins, en travaillant avec la tablette. Un magasin ne peut accueillir un stagiaire que s'il rend au moins 80 % de ses tâches.
+- Quatre semaines de formation : une semaine dans chacun des quatre magasins, en travaillant avec la tablette.
+- Un magasin n'accueille un stagiaire que s'il rend au moins 80 % de ses tâches.
 
-## 6. Les ventes
+#### Le système d'achat
 
-- Webshop : même catalogue et mêmes prix conseillés en ligne pour tous les magasins. Il représente aujourd'hui moins de 1 % des ventes.
+- Toutes les commandes passent par la tablette, chez les fournisseurs référencés du réseau.
+- Le prix d'achat de chaque matière est tenu à jour au panel : c'est lui qui calcule le coût des recettes et le food cost.
+- Pour chaque matière première, on compare le prix du fournisseur actuel avec celui d'ITP, et on garde le meilleur prix à qualité égale.
+- Les commandes en retard ou sans réponse sont relancées depuis le cockpit.
+
+### Les ventes
+
+- Webshop : même catalogue et mêmes prix conseillés en ligne pour tous les magasins.
 - B2B : les entreprises commandent en ligne via le webshop (plateaux, sandwiches, cartons de pain).
-- Fidélisation : un compte client unique (caisse, webshop, B2B) et une même offre de fidélité dans tous les magasins.
+- Fidélisation : un compte client unique (caisse, webshop, B2B) et une même offre de fidélité partout.
+
+#### La fidélisation : quatre visites pour un client récurrent
+
+1. Le marketing ramène le client : réseaux sociaux, écrans en magasin, webshop.
+2. Première visite : une première expérience réussie, et l'inscription au programme de fidélité, qui permet de suivre le client. Il reçoit un bon de 5 €.
+3. Trois visites de plus, chacune avec un panier plus grand et un cadeau plus grand : bon de 10 €, puis 15 €, puis 20 €. Chaque expérience doit être la bonne.
+4. Après quatre visites avec une bonne expérience, le client est considéré comme récurrent.
+
+{{fidelite}}
+
+#### Les campagnes
 
 Chaque campagne se prépare huit semaines à l'avance :
 
@@ -190,35 +302,68 @@ Chaque campagne se prépare huit semaines à l'avance :
 
 ~ Rétro-agenda complet, étape par étape, en annexe 6.
 
-## 7. Le développement du réseau
+#### L'image de marque : une seule charte graphique
 
-Deux contrats sont signés à ce jour :
+- En 2027, on travaille l'image de marque et la cohérence graphique du réseau : un client doit reconnaître L'Atelier By sur tous les supports, dans tous les magasins.
+- Une charte graphique commune : logo, couleurs, typographies, photos produits, ton des textes.
+- Les supports refaits à la charte : catalogue (magasin et B2B), signature et modèles de mails, cartes de visite, étiquettes et affichage prix, écrans, webshop, réseaux sociaux, vêtements de travail et packaging.
+- Les modèles sont fournis par le réseau : chaque magasin les utilise tels quels, sans créer ses propres supports.
+- Calendrier : charte validée au 1er trimestre, tous les supports à la charte avant fin juin.
+
+#### Le marketing passe en ligne : des écrans dans chaque magasin
+
+- À partir de 2027, la marque ne livre plus de supports marketing physiques : tout le marketing se fait en ligne.
+- 2 ou 3 écrans TV dédiés par magasin, reliés à un système central d'affichage : campagnes, offres et prix conseillés s'affichent le même jour partout.
+- Écran retenu : iiyama ProLite LH4364UHS, à 599 € l'écran, soit 1 198 à 1 797 € par magasin. Le logiciel d'affichage reste à chiffrer.
+
+> [Note pour les magasins : à prévoir dans votre budget] On compte 1 écran par 80 m² de surface totale du magasin : 2 écrans pour 160 m², 3 pour 240 m². Pour chaque écran, prévoyez un accès Internet par câble (prise réseau) et une alimentation électrique à l'emplacement de l'écran.
+
+~ Aperçu des écrans et budget en annexe 17.
+
+### Le développement du réseau
 
 | Nouveau magasin | Ouverture prévue |
 | --- | --- |
 | Anderlues | mars 2027 |
 | Dour | juin 2027 |
 
-Ces deux ouvertures renforcent le réseau et permettent d'améliorer la logistique : plus de magasins sur les mêmes tournées depuis l'usine.
+- Deux contrats signés : ces ouvertures renforcent le réseau et améliorent la logistique (plus de magasins sur les mêmes tournées depuis l'usine).
+- Autres zones à l'étude : Wemmel, Grimbergen, Sambreville, Malines.
+- Chaque nouveau magasin ouvre avec le standard complet : tablettes, process, planogramme, gamme commune, prix conseillés, vêtements de travail et packaging.
 
-Autres zones à l'étude : Wemmel, Grimbergen, Sambreville, Malines. Chaque nouveau magasin ouvre avec le standard complet : tablettes, process, gamme commune, prix conseillés, vêtements de travail et packaging du réseau.
+### Les fournisseurs : résultats de l'audit
 
-## 8. La feuille de route 2027
+- Chaque fournisseur est jugé sur quatre points : une marge d'au moins ×2,5, les mêmes prix partout, des coûts saisis au panel, des résultats mesurés.
+- On y ajoute le suivi des commandes du cockpit (délais, réponses).
+
+| Fournisseur | Ce qui ne va pas | Décision proposée |
+| --- | --- | --- |
+| Glace by Rawette (×1,33) | marge trop faible ; 3 commandes annulées sur 6 | renégocier, garder quelques références d'été, ou sortir de la gamme |
+| Cédric – CDT, chocolat (×1,79) | marge faible, prix différents selon le magasin ; 3 commandes sur 4 sans réponse | prix d'achat pour ×2,5, prix conseillé commun, délais tenus |
+| Collectif marketing | aucun retour mesuré sur les campagnes | compte rendu mensuel par campagne |
+| Boissons (×3,5) | coûts manquants à Halle | à garder ; compléter les coûts |
+| SLFood | 3 commandes en retard sur 8 | suivre les délais de livraison |
+| Packaging | prix différents selon le magasin | un fournisseur et un prix pour tous |
+
+~ Détail de l'audit en annexe 16.
+
+### La feuille de route 2027
 
 {{feuille-de-route}}
 
-## 9. Ce qu'on attend de chaque magasin
+### Ce qu'on attend de chaque magasin
 
 - [ ] À partir du 1er mars 2027 : toute l'équipe travaille sur tablette (tâches, invendus, clôtures).
 - [ ] Coûts de recette complets au panel avant fin janvier.
-- [ ] Invendus déclarés chaque jour sur la tablette, et moins de 5 % de pièces jetées en entremets et pâtisserie individuelle.
+- [ ] Invendus déclarés chaque jour, et moins de 5 % de pièces jetées en entremets et pâtisserie individuelle.
 - [ ] Grille de prix conseillés chargée en caisse.
+- [ ] Comptoir monté chaque jour selon le planogramme commun (2e trimestre).
+- [ ] Commandes passées sur la tablette, chez les fournisseurs du réseau.
 - [ ] Vêtements de travail et packaging du réseau utilisés dès leur livraison (2e trimestre).
 - [ ] Campagnes lancées aux dates prévues.
+- [ ] Seuls les supports à la charte du réseau sont utilisés : catalogue, mails, cartes de visite, affichage (avant fin juin).
 
-## 10. Pour finir
-
-Ce que ces changements apportent :
+## 4. Pour finir
 
 - Chaque magasin gagne de la marge sans travail en plus.
 - Avec des chiffres complets et comparables, un magasin est plus facile à financer ou à revendre.
@@ -227,23 +372,41 @@ Ce que ces changements apportent :
 
 Si tous les magasins appliquent le même standard en 2027, chacun peut servir de modèle pour les prochaines ouvertures.
 
-## 11. Fournisseurs invités
-
-En fin de réunion, les fournisseurs externes (Glace by Rawette, Collectif marketing, Cédric – CDT, packaging) rejoignent la salle. On leur présente les attentes du réseau : une marge d'au moins ×2,5, les mêmes prix pour tous les magasins, des coûts saisis au panel et des résultats mesurés.
+En fin de réunion, les fournisseurs (Glace by Rawette, Collectif marketing, Cédric – CDT, packaging) rejoignent la salle : on leur présente les résultats de l'audit et les attentes du réseau, et on convient des suites avec chacun.
 
 ## Annexes
 
 ### Annexe 1 — le réseau en 2026, magasin par magasin
 
-Le CA progresse peu à périmètre constant (de −1 % à +7 %) et le food cost reste entre 37,8 % et 40,5 % dans les quatre magasins. Le levier de 2027 est donc la marge par produit, pas un surplus de volume.
+Le CA progresse peu à périmètre constant (de −1 % à +7 %) et le food cost HTVA reste entre 42,9 % et 45,0 % dans les quatre magasins. Le levier de 2027 est donc la marge par produit, pas un surplus de volume.
 
-| Magasin | CA janv. → oct. 2026 | Évolution vs 2025 | CA annuel au rythme actuel | Food cost 2026 | Atteinte du budget T3 | Tâches rendues T3 |
+| Magasin | CA janv. → oct. 2026 | Évolution vs 2025 | CA annuel au rythme actuel | Food cost HTVA (août → oct.) | Atteinte du budget T3 | Tâches rendues T3 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Corbais | 1 501 k€ | +2,3 % | 1 798 k€ | 39,3 % | budget non encodé | 0 % (4 sur 1 739) |
-| Gosselies | 552 k€ | +7,0 % | 650 k€ | 40,0 % | 85,3 % | 42 % (735 sur 1 739) |
-| Halle | 427 k€ (ouverture le 20 février) | nouveau magasin | 630 k€ | 37,8 % | 81,2 % | 34 % (586 sur 1 742) |
-| Sombreffe | 515 k€ | −0,8 % (mai → oct.) | 622 k€ | 40,5 % | 92,3 % | 0 % (0 sur 1 739) |
-| Réseau | 2 995 k€ | | 3 700 k€ | 39,4 % | | 19 % (1 325 sur 6 959) |
+| Corbais | 1 501 k€ | +2,3 % | 1 798 k€ | 43,3 % | budget non encodé | 0 % (4 sur 1 739) |
+| Gosselies | 552 k€ | +7,0 % | 650 k€ | 42,9 % | 85,3 % | 42 % (735 sur 1 739) |
+| Halle | 427 k€ (ouverture le 20 février) | nouveau magasin | 630 k€ | 44,9 % | 81,2 % | 34 % (586 sur 1 742) |
+| Sombreffe | 515 k€ | −0,8 % (mai → oct.) | 622 k€ | 45,0 % | 92,3 % | 0 % (0 sur 1 739) |
+| Réseau | 2 995 k€ |  | 3 700 k€ | 43,8 % |  | 19 % (1 325 sur 6 959) |
+
+Produits avec une recette chiffrée au panel, par magasin (sans recette chiffrée, on ne connaît ni le coût ni la marge du produit) :
+
+| Magasin | Produits disponibles | Avec une recette chiffrée | À chiffrer |
+| --- | --- | --- | --- |
+| Corbais | 532 | 362 (68 %) | 170 |
+| Gosselies | 522 | 369 (71 %) | 153 |
+| Halle | 501 | 268 (53 %) | 233 |
+| Sombreffe | 512 | 360 (70 %) | 152 |
+
+Frais de personnel face au CA, mai → octobre 2026 (P&L du panel) ; seuil du réseau : 17 % du CA, hors rémunération du franchisé :
+
+| Magasin | CA | Frais de personnel | % du CA | Face au seuil de 17 % |
+| --- | --- | --- | --- | --- |
+| Gosselies | 317 726 € | 36 758 € | 11,6 % | en dessous |
+| Halle | 315 498 € | 56 635 € | 18,0 % | au-dessus |
+| Corbais | 880 261 € | 170 475 € | 19,4 % | au-dessus |
+| Sombreffe | 310 728 € | 69 893 € | 22,5 % | au-dessus |
+
+Le P&L du panel ne sépare pas la rémunération du franchisé des autres frais de personnel : un magasin où le franchisé se paie par ce poste paraît plus haut qu'il n'est.
 
 Tâches rendues au 3e trimestre, obligatoires et non obligatoires (une tâche obligatoire non faite met la journée à 0 dans le scoring) :
 
@@ -307,11 +470,11 @@ Les produits qui partent le plus à la poubelle, à Gosselies et Sombreffe réun
 
 Les entremets individuels se jettent à environ 11 à 13 % là où ils sont déclarés : c'est plus qu'une part sur dix. L'hypothèse d'une part invendue par gâteau (annexe 4) est donc réaliste, voire optimiste. Le même entremets individuel se vend 4,00 € à Gosselies, 4,50 € à Corbais et Halle, 4,90 € à Sombreffe.
 
-~ Période du 3 août au 7 novembre 2026 ; éclairs, choux nappés et chouquettes exclus.
+Période du 3 août au 7 novembre 2026 ; éclairs, choux nappés et chouquettes exclus.
 
 ### Annexe 4 — le gâteau de 10 parts : prix usine, découpe et marge par client
 
-> [Pourquoi ce projet] Automatiser la production à l'usine, augmenter les marges et développer le réseau. L'usine produit un seul format de gâteau entier, une partie de la finition se fait en Belgique et la découpe se fait devant le client : un produit standard, à ×4, qui se reproduit tel quel dans chaque nouveau magasin.
+**Pourquoi ce projet : automatiser la production à l'usine, augmenter les marges et développer le réseau.** L'usine produit un seul format de gâteau entier, une partie de la finition se fait en Belgique et la découpe se fait devant le client : un produit standard, à ×4, qui se reproduit tel quel dans chaque nouveau magasin.
 
 > [Le gâteau à la part remplace l'assortiment de pâtisserie] Des produits plus proches de l'ADN de la marque, vendus à la part, un comptoir toujours rempli et moins de pertes : on ne découpe que ce qui se vend. Aujourd'hui, la pâtisserie hors tartes, tartissières et cakes fait environ 218 000 € de CA par an, et les entremets individuels partent à la poubelle à 11 à 13 % là où ils sont déclarés.
 
@@ -361,7 +524,7 @@ La simulation d'emballage validée le 12/11/2026 ramène toutes les tartes, quic
 
 Le 4+1 (5 parts) tient juste dans la boîte M, remplie à 71 %.
 
-> [Idée : la caisse allume la bonne boîte] Une LED au-dessus de chaque emplacement de boîte, pilotée par la caisse via un Arduino. Quand la vendeuse encode l'article (1/4, 4+1, tarte entière…), la caisse envoie le format à la carte, qui allume la LED de la bonne boîte : pas d'erreur de format, un geste plus rapide, et chaque boîte sortie est comptée (100 % tracé, réassort du packaging).
+Idée : une LED au-dessus de chaque emplacement de boîte, pilotée par la caisse via un Arduino. Quand la vendeuse encode l'article (1/4, 4+1, tarte entière…), la caisse envoie le format à la carte, qui allume la LED de la bonne boîte : pas d'erreur de format, un geste plus rapide, et chaque boîte sortie est comptée (100 % tracé, réassort du packaging).
 
 - À vérifier : la caisse doit pouvoir envoyer un signal à chaque article (réseau ou USB) ; une carte avec Wi-Fi, de type ESP32, évite les câbles. Budget ci-dessous.
 
@@ -374,7 +537,7 @@ Budget du packaging et des LED en 2027 :
 | LED : prototype dans le magasin pilote (carte ESP32, 3 LED, alimentation, fixations) | environ 100 € | développement continu des outils |
 | LED : les 3 autres magasins | 50 à 80 € par magasin, 150 à 250 € | développement continu des outils |
 | Liaison caisse → carte (programme) | en interne, avec le cockpit ; à confirmer selon ce que la caisse permet | développement continu des outils |
-| Total LED, 4 magasins | environ 250 à 350 € de matériel | |
+| Total LED, 4 magasins | environ 250 à 350 € de matériel |  |
 
 Les montants LED sont estimés sur des prix publics courants de composants, à confirmer par devis ; le graphisme des boîtes est compris dans la mise au point graphique (3 000 €).
 
@@ -535,17 +698,17 @@ Aucun des 13 prix ci-dessous n'est le même dans les quatre magasins. L'écart v
 | Entremet Ø 120 Duo chocolat | 13,90 € | 14,90 € | 15,90 € | 14,90 € |
 | Entremet Ø 120 Duo framboise & passion | 13,90 € | 14,90 € | 15,90 € | 14,90 € |
 | Entremet Ø 120 Tiramisu | 14,90 € | 14,90 € | 15,90 € | 14,90 € |
-| Entremet Ø 120 Bombe chocolat | 9,90 € | | 15,90 € | 14,90 € |
-| Bombe chocolat 4/6 personnes | 14,90 € | | 14,90 € | 19,90 € |
+| Entremet Ø 120 Bombe chocolat | 9,90 € |  | 15,90 € | 14,90 € |
+| Bombe chocolat 4/6 personnes | 14,90 € |  | 14,90 € | 19,90 € |
 | Duo chocolat Ø 180 | 26,50 € | 23,90 € | 23,90 € | 23,90 € |
 | Duo framboise & passion Ø 180 | 26,50 € | 23,90 € | 23,90 € | 21,90 € |
-| Saint-Honoré classique | 23,90 € | | 23,90 € | 27,50 € |
+| Saint-Honoré classique | 23,90 € |  | 23,90 € | 27,50 € |
 | Gâteau d'anniversaire, par personne | 4,50 € | 5,50 € | 5,50 € | 5,20 € |
 | Mignardise à la pièce | 2,00 € | 1,45 € | 1,45 € | 1,90 € |
 
 Les gâteaux d'anniversaire sont les moins rentables de la gamme, entre ×1,93 et ×2,37 selon le magasin. Il faudra unifier les kits décor des gâteaux d'anniversaire : un seul kit pour tout le réseau donne le même gâteau partout et un coût connu pour fixer un prix unique.
 
-~ Une case vide : le produit n'est pas au tarif du magasin.
+Une case vide : le produit n'est pas au tarif du magasin.
 
 ### Annexe 11 — les poubelles par catégorie et par magasin
 
@@ -556,9 +719,9 @@ Les poubelles se concentrent sur les entremets individuels de Gosselies : 90 pi�
 | Entremets individuels | 0 sur 1 102 (0 %) | 8 sur 325 (2,4 %) | 25 sur 454 (5,2 %) | 90 sur 578 (13,5 %) |
 | Entremets 4/6 personnes | 1 sur 716 (0,1 %) | 0 sur 286 (0 %) | 9 sur 174 (4,9 %) | 6 sur 96 (5,9 %) |
 | Entremets Ø 180 | 0 sur 180 (0 %) | 0 sur 137 (0 %) | 8 sur 87 (8,4 %) | 2 sur 68 (2,9 %) |
-| Pâtisserie individuelle | 0 sur 124 (0 %) | | 0 sur 10 (0 %) | 1 sur 40 (2,4 %) |
+| Pâtisserie individuelle | 0 sur 124 (0 %) |  | 0 sur 10 (0 %) | 1 sur 40 (2,4 %) |
 
-~ Période du 3 août au 7 novembre 2026 ; éclairs, choux nappés et chouquettes exclus. À Halle, la pâtisserie individuelle vendue est faite d'éclairs, d'où la case vide.
+Période du 3 août au 7 novembre 2026 ; éclairs, choux nappés et chouquettes exclus. À Halle, la pâtisserie individuelle vendue est faite d'éclairs, d'où la case vide.
 
 ### Annexe 12 — book des assortiments 2027
 
@@ -822,6 +985,88 @@ Liste par famille, de la moins vendue à la plus vendue. Coefficient « — » :
 
 Les produits de saison (Noël, Saint-Nicolas, cougnou, raclette) restent hors de la règle de coupe : la période mesurée ne couvre pas leur saison.
 
+### Annexe 16 — l'audit des fournisseurs en détail
+
+Chaque partenaire est jugé sur quatre points : une marge d'au moins ×2,5, des prix identiques dans les quatre magasins, des coûts tenus au panel, et un contrat avec des livrables mesurés.
+
+#### Glace by Rawette
+
+Rawette ne rapporte presque rien au réseau : environ 7 800 € de CA par an pour 23 références au catalogue, vendues à ×1,33 en moyenne (food cost de 75 %).
+
+| Magasin | Références vendues | CA par an | Part du CA | Coefficient |
+| --- | --- | --- | --- | --- |
+| Corbais | 11 | 1,9 k€ | 0,11 % | ×1,35 |
+| Halle | 9 | 1,8 k€ | 0,28 % | ×1,30 |
+| Sombreffe | 7 | 1,6 k€ | 0,25 % | ×1,40 |
+| Gosselies | 11 | 2,5 k€ | 0,38 % | ×1,29 |
+
+Exemple : la crème glacée chocolat 200 ml est achetée 4,15 € HT et vendue 5,50 € TTC, soit ×1,25 ; pour ×2, elle devrait coûter environ 2,60 € HT. La mesure couvre août à novembre : l'été n'y est qu'en partie. À décider : renégocier le prix d'achat, réduire à quelques références d'été, ou sortir Rawette de la gamme ; la règle des coupes (moins d'une vente par jour, sous ×2,5) le désigne déjà.
+
+#### Collectif marketing (Dream Big SRL)
+
+Le fonds marketing paie le Collectif MKTG, mais ses comptes ne permettent pas de juger ce qu'il rapporte.
+
+| Mois | Payé au Collectif | Redevances marketing enregistrées |
+| --- | --- | --- |
+| Juin 2026 | 1 040 € (mise en place, créa) | 0 € |
+| Juillet 2026 | 2 410 € (tournage produits frais) | 2 650 € |
+| Août 2026 | 2 475 € (tournage Halle NL, produits frais) | 0 € |
+| Septembre 2026 | 3 160 € (réseaux sociaux) | 0 € |
+| Total | 9 085 € | 2 650 € |
+
+- Le solde du fonds est à −6 435 € fin septembre, alors que les redevances marketing rapportent environ 5 150 € par mois au taux actuel : elles ne sont pas toutes enregistrées dans le fonds.
+- Les 9 085 € sont tous rangés sur le levier « Trafic », sans mesure de retour : aucune campagne n'a de ROI calculé, et la campagne « Réseaux sociaux – septembre 2026 » a 3 150 € de budget mais 0 € de dépense enregistrée.
+- Les magasins sont mal reliés entre le module marketing et le panel : la redevance de Corbais de juillet est rangée sous Gosselies.
+- À demander au Collectif : un compte rendu mensuel par campagne (livrables, portée, ventes des produits poussés), mesuré dans le cockpit, y compris pour les 1 500 € mensuels de publicité Meta et Google.
+
+#### Chocolat — Cédric (CDT) : ventes et marges
+
+La gamme chocolat se vend peu et à petite marge : environ 15 200 € de CA par an dans le réseau (Chocolaterie et Saint-Nicolas), à ×1,79 en moyenne.
+
+| Magasin | Références vendues | CA par an | Part du CA | Coefficient | Coût connu au panel |
+| --- | --- | --- | --- | --- | --- |
+| Gosselies | 10 | 7,4 k€ | 1,12 % | ×1,73 | 100 % |
+| Corbais | 8 | 5,4 k€ | 0,31 % | ×1,86 | 27 % |
+| Sombreffe | 3 | 1,8 k€ | 0,27 % | ×1,30 | 2 % |
+| Halle | 2 | 0,7 k€ | 0,10 % | ×2,45 | 100 % |
+
+- Exemples : Noisettes du Piémont IGP à ×1,41, Saint-Nicolas à ×1,47 (8,90 € pour 5,72 € de coût), Nounours guimauve à ×1,55.
+- La même boîte Melocake de 3 se vend 1,00 € à Sombreffe et 4,20 € à Gosselies.
+- La mesure couvre août à novembre : Saint-Nicolas et Noël, les gros mois du chocolat, n'y sont pas encore.
+- À voir avec Cédric : quelles références viennent de CDT, des prix d'achat pour ×2,5 au moins, et un prix de vente conseillé commun.
+
+#### Autres partenaires à auditer
+
+- Melocake : rattaché à la gamme chocolat (voir Cédric – CDT).
+- Boissons (Coca-Cola, Cécémel, eaux) : environ 72 000 € par an à ×3,5, au-dessus de l'objectif ; à Halle, 90 % des boissons n'ont pas de coût au panel.
+- Packaging (boîtes lunch KraftEco, sacs) : prix de revente différents selon le magasin.
+- Unité de découpe à ultrasons (import Chine) : marquage CE et contact alimentaire à vérifier avant la commande.
+- Liste ouverte : la même grille vaut pour chaque nouveau partenaire.
+
+### Annexe 17 — les écrans du magasin : aperçu
+
+Trois écrans par magasin, chacun à sa place et avec son rôle. Les contenus viennent du système central d'affichage et sont les mêmes dans tous les magasins. La maquette des trois écrans est dans le PDF du rapport.
+
+| Écran | Où | Ce qu'il montre |
+| --- | --- | --- |
+| 1 | comptoir pâtisserie | l'offre du moment (gâteau à la part, 4+1) |
+| 2 | vitrine | la campagne en cours du rétro-agenda |
+| 3 | caisse | le webshop, le B2B et la fidélité |
+
+Un magasin qui n'a la place que pour deux écrans garde les écrans 1 et 2.
+
+Budget des écrans (iiyama ProLite LH4364UHS à 599 € l'écran) :
+
+| Parc | Écrans | Budget |
+| --- | --- | --- |
+| Par magasin | 2 à 3 | 1 198 à 1 797 € |
+| Les 4 magasins actuels | 8 à 12 | 4 792 à 7 188 € |
+| Avec Anderlues et Dour (6 magasins) | 12 à 18 | 7 188 à 10 782 € |
+
+Hors logiciel d'affichage, supports muraux et installation, à chiffrer. Le nombre d'écrans de chaque magasin suit la règle d'un écran par 80 m² de surface totale.
+
+> [Note pour les magasins : à prévoir dans votre budget] On compte 1 écran par 80 m² de surface totale du magasin : 2 écrans pour 160 m², 3 pour 240 m². Pour chaque écran, prévoyez un accès Internet par câble (prise réseau) et une alimentation électrique à l'emplacement de l'écran.
+
 ## Sources et réserves
 
 Chiffres lus le 7 novembre 2026, en lecture seule, sur l'API du cockpit (données du panel) :
@@ -830,9 +1075,7 @@ Chiffres lus le 7 novembre 2026, en lecture seule, sur l'API du cockpit (donnée
 - Prix pratiqués et coûts de recette du jour, produit par produit et magasin par magasin.
 - Pièces vendues par produit sur 14 semaines, du 3 août au 7 novembre 2026.
 - Scoring trimestriel (tâches rendues, atteinte du budget) et grille de redevances de novembre 2026.
-- Dossier produits de Halle du 9 octobre 2026 pour les références à revoir.
-- Ventes par produit sur 12 mois, de décembre 2025 à novembre 2026, pour la saisonnalité et le book des assortiments.
-- Cadre, types et grille des visites (application Visites), fonds marketing et campagnes, canaux de vente (webshop) du cockpit, lus le 12 novembre 2026.
+- Dossier produits de Halle du 9 octobre 2026 pour les références à revoir. Ventes par produit sur 12 mois (décembre 2025 → novembre 2026) pour la saisonnalité et le book des assortiments. Cadre, types et grille des visites (application Visites), fonds marketing et campagnes, canaux de vente du cockpit, lus le 12 novembre 2026.
 
 Réserves :
 

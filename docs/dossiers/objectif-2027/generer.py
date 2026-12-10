@@ -58,10 +58,10 @@ def fig_patisserie():
 def fig_feuille_de_route():
     voies = ['Gamme pâtisserie', 'Réseau et process', 'Outils (développement continu)']
     trim = [('T1 2027', 'janv. – mars', [['Recettes complètes au panel', 'Prix usine du gâteau 10 parts', 'Test à la part : 1 magasin', 'Coupes de gamme arrêtées', 'Kit décor anniversaire unique'],
-                                        ['Corbais et Sombreffe : 80 % des tâches sur la tablette', 'Avenant +0,5 % signé', 'Tenue et packaging choisis', 'Anderlues : formation, puis ouverture en mars'],
+                                        ['Corbais et Sombreffe : 80 % des tâches sur la tablette', 'Avenant +0,5 % signé', 'Tenue et packaging choisis', 'Charte graphique validée', 'Anderlues : formation, puis ouverture en mars'],
                                         ['Cockpit : coefficient réel par produit, 4+1 compris']]),
             ('T2 2027', 'avr. – juin', [['Vente à la part : 4 magasins', 'Grille de prix unique', 'Entremets revus à ×3'],
-                                       ['Majoration en vigueur', 'Dour : formation en mai, ouverture en juin', 'Tenue et packaging en place'],
+                                       ['Majoration en vigueur', 'Dour : formation en mai, ouverture en juin', 'Tenue et packaging en place', 'Catalogue, mails, cartes de visite à la charte', 'Planogramme commun dans tous les magasins'],
                                        ['Tablette : invendus à la part', 'Parcours stagiaire 4 semaines']]),
             ('T3 2027', 'juil. – sept.', [['Reste de la gamme à ×3', 'Bilan des marges à 6 mois'], ['Contrôle des SOP au scoring trimestriel'],
                                          ['Alerte sous 80 % de tâches', 'Brouillon de mise en demeure']]),
@@ -153,7 +153,112 @@ def fig_emballage():
             '<figcaption>Cotes intérieures, à l’échelle · jeu de 2,5 mm par côté, 5 mm entre les parts · % = surface remplie · '
             'LED pleine = boîte allumée par la caisse via l’Arduino (ici, un 4+1 encodé → boîte M).</figcaption></figure>')
 
-FIGURES = {'patisserie-par-magasin': fig_patisserie, 'feuille-de-route': fig_feuille_de_route, 'saisonnalite': fig_saisonnalite, 'emballage': fig_emballage}
+
+def barres(titre, lignes, series, maxi, unite='%', cible=None, cible_lib='', note=''):
+    W, x0, span, y0, bh, step = 680, 92, 500, 30, 18, 28
+    o = [f'<svg viewBox="0 0 {W} {y0 + step * len(lignes) + 30}" class="fig" role="img" aria-label="{H(titre)}">']
+    lx = 0
+    for nom, c in series:
+        o.append(f'<rect x="{x0 + lx}" y="4" width="10" height="10" fill="{c}"/><text x="{x0 + lx + 15}" y="13" class="lg">{H(nom)}</text>'); lx += len(nom) * 5.6 + 34
+    for i, (nom, vals) in enumerate(lignes):
+        y = y0 + i * step
+        o.append(f'<text x="0" y="{y + bh / 2 + 4}" class="mg">{H(nom)}</text>')
+        o.append(f'<rect x="{x0}" y="{y}" width="{span}" height="{bh}" fill="{HEAD}"/>')
+        for v, (_, c) in zip(vals, series):
+            w = min(v, maxi) / maxi * span
+            o.append(f'<rect x="{x0}" y="{y}" width="{w:.1f}" height="{bh}" fill="{c}"/>')
+            o.append(f'<text x="{x0 + w + 6:.1f}" y="{y + bh / 2 + 4}" class="tt">{str(v).replace(".", ",")} {unite}</text>')
+    if cible is not None:
+        xc = x0 + cible / maxi * span; yb = y0 + step * len(lignes)
+        o.append(f'<line x1="{xc:.1f}" y1="{y0 - 6}" x2="{xc:.1f}" y2="{yb}" stroke="{RUBY}" stroke-width="1.2" stroke-dasharray="4 3"/>')
+        o.append(f'<text x="{xc:.1f}" y="{yb + 14}" text-anchor="middle" class="lg" style="fill:{RUBY}">{H(cible_lib)}</text>')
+    o.append('</svg>')
+    return (f'<figure class="figure"><div class="fig-titre">{H(titre)}</div>' + ''.join(o)
+            + (f'<figcaption>{H(note)}</figcaption>' if note else '') + '</figure>')
+
+def fig_food_cost_magasins():
+    return barres('Food cost HTVA par magasin : objectif 42 % en 2027',
+                  [('Sombreffe', [45.0]), ('Halle', [44.9]), ('Corbais', [43.3]), ('Gosselies', [42.9])],
+                  [('Food cost (% du CA HTVA)', RUBY)], 50, cible=42, cible_lib='objectif 2027 : 42 %',
+                  note='Août → octobre 2026 · nouveau dashboard (Résultat › Mois) : coût des recettes vendues ÷ CA HTVA.')
+
+def fig_personnel_magasins():
+    return barres('Frais de personnel par magasin : seuil 17 % du CA',
+                  [('Sombreffe', [22.5]), ('Corbais', [19.4]), ('Halle', [18.0]), ('Gosselies', [11.6])],
+                  [('Frais de personnel hors rémunération du franchisé (% du CA)', '#78554B')], 25, cible=17, cible_lib='seuil 17 %',
+                  note='Mai → octobre 2026 · P&L du panel, qui ne sépare pas la rémunération du franchisé.')
+
+def _radar(cx, cy, R, fams, series, vmax):
+    import math
+    n = len(fams); o = []
+    ang = lambda i: -math.pi / 2 + 2 * math.pi * i / n
+    for v in (10, 20, 30):
+        if v > vmax: break
+        pts = ' '.join(f'{cx + R * v / vmax * math.cos(ang(i)):.1f},{cy + R * v / vmax * math.sin(ang(i)):.1f}' for i in range(n))
+        o.append(f'<polygon points="{pts}" fill="none" stroke="{LINE}" stroke-width="0.8"/>')
+        o.append(f'<text x="{cx + 3}" y="{cy - R * v / vmax + 9:.1f}" class="lg" style="fill:{MUTED}">{v} %</text>')
+    for i, fam in enumerate(fams):
+        x, y = cx + R * math.cos(ang(i)), cy + R * math.sin(ang(i))
+        o.append(f'<line x1="{cx}" y1="{cy}" x2="{x:.1f}" y2="{y:.1f}" stroke="{LINE}" stroke-width="0.8"/>')
+        lx, ly = cx + (R + 12) * math.cos(ang(i)), cy + (R + 12) * math.sin(ang(i))
+        anc = 'middle' if abs(math.cos(ang(i))) < 0.3 else ('start' if math.cos(ang(i)) > 0 else 'end')
+        o.append(f'<text x="{lx:.1f}" y="{ly + 3:.1f}" text-anchor="{anc}" class="lg">{H(fam)}</text>')
+    for vals, coul, op, tiret in series:
+        pts = ' '.join(f'{cx + R * min(vals[k], vmax) / vmax * math.cos(ang(i)):.1f},{cy + R * min(vals[k], vmax) / vmax * math.sin(ang(i)):.1f}' for i, k in enumerate(fams))
+        tir = ' stroke-dasharray="4 3"' if tiret else ''
+        o.append(f'<polygon points="{pts}" fill="{coul}" fill-opacity="{op}" stroke="{coul}" stroke-width="1.6"{tir}/>')
+    return ''.join(o)
+
+# Part de chaque famille dans le CA HT, hors B2B, 3 août → 7 novembre 2026 (même calcul que l'analyse des prix de Sombreffe).
+FAMILLES = ['Boulangerie', 'Viennoiserie', 'Tartes', 'Traiteur', 'Pâtisserie', 'Quiches', 'Boissons', 'Biscuiterie', 'Épicerie', 'Fêtes et autres']
+VENTES_FAMILLES = [
+    ('Corbais', [11.06, 14.18, 26.66, 28.61, 7.78, 7.69, 1.28, 1.81, 0.69, 0.25]),
+    ('Gosselies', [23.14, 19.07, 16.40, 17.10, 6.19, 4.13, 4.50, 4.35, 2.77, 2.35]),
+    ('Halle', [21.88, 29.63, 23.28, 3.50, 7.84, 6.93, 1.95, 3.81, 0.98, 0.20]),
+    ('Sombreffe', [28.34, 18.31, 15.36, 13.42, 10.30, 5.91, 3.02, 2.97, 1.52, 0.84])]
+
+def fig_ventes_familles():
+    mag = [(n, dict(zip(FAMILLES, v))) for n, v in VENTES_FAMILLES]
+    moy = {k: sum(m[k] for _, m in mag) / 4 for k in FAMILLES}
+    coul = ['#78554B', '#D9A21B', '#2d7a3e', RUBY]
+    o = ['<svg viewBox="0 0 680 600" class="fig" role="img" aria-label="Ventes par famille, magasin par magasin">']
+    for i, (n, m) in enumerate(mag):
+        cx, cy = 170 + 340 * (i % 2), 150 + 280 * (i // 2)
+        o.append(f'<text x="{cx}" y="{cy - 128}" text-anchor="middle" class="mg">{n}</text>')
+        o.append(_radar(cx, cy, 95, FAMILLES, [(m, coul[i], 0.25, False), (moy, INK, 0, True)], 30))
+    o.append(f'<line x1="250" y1="590" x2="270" y2="590" stroke="{INK}" stroke-width="1.6" stroke-dasharray="4 3"/><text x="275" y="594" class="lg">moyenne des quatre magasins</text>')
+    o.append('</svg>')
+    return ('<figure class="figure"><div class="fig-titre">Les ventes par famille, magasin par magasin (part du CA HTVA, hors B2B)</div>' + ''.join(o)
+            + '<figcaption>3 août → 7 novembre 2026 · CA HT par famille ÷ CA HT du magasin · B2B retiré (cartons, plateaux, paniers et brunchs ; à Sombreffe, le bundle lunch) · '
+            'une famille qui pèse plus ou moins change le food cost du magasin.</figcaption></figure>')
+
+def fig_fidelite():
+    etapes = [('Visite 1', 'première expérience', 'inscription fidélité', '5 €'), ('Visite 2', 'panier plus grand', 'bonne expérience', '10 €'),
+              ('Visite 3', 'panier plus grand', 'bonne expérience', '15 €'), ('Visite 4', 'panier plus grand', 'bonne expérience', '20 €')]
+    W, Hh, x0, w, gap, base = 680, 262, 128, 102, 10, 212
+    o = [f'<svg viewBox="0 0 {W} {Hh}" class="fig" role="img" aria-label="Le parcours de fidélité">']
+    o.append(f'<rect x="0" y="{base - 84}" width="108" height="84" rx="6" fill="#fff" stroke="{FAINT}"/>'
+             f'<text x="10" y="{base - 62}" class="mg">Marketing</text><text x="10" y="{base - 46}" class="lg">ramène le client :</text>'
+             f'<text x="10" y="{base - 33}" class="lg">réseaux sociaux,</text><text x="10" y="{base - 20}" class="lg">écrans, webshop</text>')
+    o.append(f'<path d="M110 {base - 42}h14" stroke="{MUTED}" stroke-width="1.2"/><path d="M126 {base - 42}l-5 -4v8z" fill="{MUTED}"/>')
+    for k, (t, a, b, bon) in enumerate(etapes):
+        x = x0 + k * (w + gap); h = 88 + k * 28; y = base - h
+        o.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="{RUBY}" fill-opacity="{0.12 + k * 0.1:.2f}" stroke="{RUBY}"/>')
+        o.append(f'<text x="{x + 8}" y="{y + 18}" class="mg">{t}</text><text x="{x + 8}" y="{y + 33}" class="lg">{a}</text><text x="{x + 8}" y="{y + 46}" class="lg">{b}</text>')
+        o.append(f'<rect x="{x + 8}" y="{base - 26}" width="{w - 16}" height="18" rx="9" fill="#fff" stroke="{RUBY}"/>'
+                 f'<text x="{x + w / 2}" y="{base - 13}" text-anchor="middle" class="lg" style="fill:{RUBY}">bon remis : {bon}</text>')
+    xr = x0 + 4 * (w + gap)
+    o.append(f'<path d="M{xr - gap + 2} {base - 150}h{gap + 2}" stroke="{MUTED}" stroke-width="1.2"/><path d="M{xr + 6} {base - 150}l-5 -4v8z" fill="{MUTED}"/>')
+    o.append(f'<rect x="{xr + 8}" y="{base - 196}" width="{W - xr - 8}" height="196" rx="6" fill="{RUBY}" stroke="{RUBY}"/>'
+             f'<text x="{xr + 18}" y="{base - 172}" class="mg" style="fill:#fff">Client</text><text x="{xr + 18}" y="{base - 156}" class="mg" style="fill:#fff">récurrent</text>'
+             f'<text x="{xr + 18}" y="{base - 132}" class="lg" style="fill:#fff">après 4 visites</text><text x="{xr + 18}" y="{base - 118}" class="lg" style="fill:#fff">réussies</text>')
+    o.append(f'<line x1="0" y1="{base + 8}" x2="{W}" y2="{base + 8}" stroke="{LINE}"/>'
+             f'<text x="{x0}" y="{base + 28}" class="lg" style="fill:{MUTED}">chaque visite : un panier plus grand, un bon plus grand, une expérience qui doit être la bonne</text>')
+    o.append('</svg>')
+    return ('<figure class="figure"><div class="fig-titre">Quatre visites pour un client récurrent</div>' + ''.join(o) + '</figure>')
+
+FIGURES = {'patisserie-par-magasin': fig_patisserie, 'feuille-de-route': fig_feuille_de_route, 'saisonnalite': fig_saisonnalite, 'emballage': fig_emballage,
+           'food-cost-magasins': fig_food_cost_magasins, 'personnel-magasins': fig_personnel_magasins, 'ventes-familles': fig_ventes_familles, 'fidelite': fig_fidelite}
 
 # --- Markdown du rapport → HTML
 NUM = re.compile(r'^[+−\-]?(\d|×)')
@@ -186,7 +291,13 @@ def tableau(lignes):
     cls = ' '.join(c for c in ('large' if len(head) >= 6 else '', 'court' if len(body) <= 7 else '') if c)
     td = lambda k, c, tag: f'<{tag}{" class=\"num\"" if num[k] else ""}>{inline(c.strip())}</{tag}>'
     out = [f'<table class="{cls}"><thead><tr>' + ''.join(td(k, c, 'th') for k, c in enumerate(head)) + '</tr></thead><tbody>']
-    for r in body:
+    degrade = [h.strip() for h in head] == ['Catégorie', 'Famille', 'CA HT', 'Coefficient']   # du noir (coef bas) à l'or (coef haut)
+    for n, r in enumerate(body):
+        if degrade:
+            t = n / max(len(body) - 1, 1); c0, c1 = (0x1c, 0x1a, 0x17), (0xC9, 0xA2, 0x27)
+            coul = '#%02x%02x%02x' % tuple(round(a + (b - a) * t) for a, b in zip(c0, c1))
+            out.append('<tr>' + ''.join(td(k, c, 'td') for k, c in enumerate(r[:3])) + f'<td class="num"><span style="display:inline-block;min-width:52px;padding:1px 6px;border-radius:3px;background:{coul};color:#fff">{inline(r[3].strip())}</span></td></tr>')
+            continue
         out.append('<tr>' + ''.join(td(k, c, 'td') for k, c in enumerate(r)) + '</tr>')
     out.append('</tbody></table>')
     return ''.join(out)
@@ -222,9 +333,12 @@ def rendre(md):
         l = lignes[i]
         if not l.strip(): i += 1; continue
         if l.startswith('# '): titre = l[2:].strip(); i += 1; continue
-        if l.startswith('### '): blocs.append(f'<h3>{inline(l[4:].strip())}</h3>'); i += 1; continue
+        if l.startswith('#### '): blocs.append(f'<h4>{inline(l[5:].strip())}</h4>'); i += 1; continue
+        if l.startswith('### '):
+            t = l[4:].strip(); cl = ' class="saut"' if t.startswith('Annexe ') else ''
+            blocs.append(f'<h3{cl}>{inline(t)}</h3>'); i += 1; continue
         if l.startswith('## '):
-            t = l[3:].strip(); saut = False   # le corps se lit d'un trait ; seules les annexes ouvrent une nouvelle page
+            t = l[3:].strip(); saut = bool(re.match(r'^\d+\. ', t))   # chaque partie numérotée ouvre une nouvelle page
             blocs.append(f'<h2 class="saut">{inline(t)}</h2>' if saut else f'<h2>{inline(t)}</h2>'); i += 1; continue
         if l.startswith('{{') and l.strip().endswith('}}'): blocs.append(FIGURES[l.strip()[2:-2]]()); i += 1; continue
         if l.startswith('$$'): blocs.append(f'<div class="formule">{inline(l[2:].strip())}</div>'); i += 1; continue
@@ -252,13 +366,13 @@ def rendre(md):
     out, i = [], 0
     while i < len(blocs):
         b = blocs[i]
-        if b.startswith('<h2') or b.startswith('<h3'):
+        if b.startswith('<h2') or b.startswith('<h3') or b.startswith('<h4'):
             g = [b]; j = i + 1
-            while j < len(blocs) and blocs[j].startswith('<h3') and len(g) < 2: g.append(blocs[j]); j += 1
+            while j < len(blocs) and (blocs[j].startswith('<h3') or blocs[j].startswith('<h4')) and len(g) < 3: g.append(blocs[j]); j += 1
             if j < len(blocs): g.append(blocs[j]); j += 1
             if j < len(blocs) and re.match(r'<(table class="[^"]*court|figure|div class="box"|div class="formule")', blocs[j]):
                 g.append(blocs[j]); j += 1
-            if g[0].startswith('<h2 class="saut"'):
+            if g[0].startswith('<h2 class="saut"') or g[0].startswith('<h3 class="saut"'):
                 out.append('<div class="saut"></div>'); g[0] = g[0].replace(' class="saut"', '', 1)
             out.append('<div class="ensemble">' + ''.join(g) + '</div>'); i = j; continue
         # Un paragraphe qui annonce la suite (« … : ») part avec le tableau ou la liste qu'il introduit.
@@ -286,6 +400,8 @@ h1{{font-size:21px;font-weight:400;line-height:1.25;margin:0 0 14px}}
 h2{{font-size:18px;font-weight:400;line-height:1.3;margin:22px 0 10px;padding-top:2px;break-after:avoid}}
 h3{{font-size:14px;font-weight:400;line-height:1.3;margin:18px 0 7px;color:{INK};break-after:avoid}}
 h2+h3{{margin-top:6px}}
+h4{{font-size:12px;font-weight:400;line-height:1.3;margin:14px 0 6px;color:{RUBY};break-after:avoid}}
+h3+h4{{margin-top:4px}}
 div.saut{{break-before:page;height:0}}
 table.chaleur{{table-layout:fixed;font-size:9px}} table.chaleur td{{padding:4px 2px;text-align:center;border-bottom:2px solid #fff}} table.chaleur td.fam{{text-align:left;width:150px;padding-left:0}} table.chaleur th{{text-align:center;padding:4px 2px}}
 p{{margin:0 0 8px}}
