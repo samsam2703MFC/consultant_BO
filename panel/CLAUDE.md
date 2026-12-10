@@ -449,6 +449,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`cmEcrit`), sans réponse il dit « Le Marketing n'a pas répondu à temps. » (`cmSansReponse` ; une vraie écriture garde
   « l'enregistrement a pu se faire ») ; sous l'aperçu, « Réessayer » le relance, et « tel qu'il est à l'écran » ne s'écrit
   que sous un aperçu à jour.
+  **Les produits de Mon catalogue** (10/12/2026, Sam : « Les produits de ma boutique n'ont pas pu être lus — Le Marketing ne
+  répond pas ») : `…/produits` fait la même lecture directe de TF Buddy, il attend aussi 45 s ; et `cmAppel` ne refait plus
+  une lecture partie et restée sans réponse (le second essai, par 127.0.0.1, ne part que si rien n'est parti) : deux délais
+  de 45 s dépasseraient les 60 s du serveur web.
   **La description du webshop** (04/12/2026, Marketing v1.30, `docs/maquettes/catalogue-descriptions` validée) : sous le
   nom de chaque produit, au bon comme au catalogue (pas dans la mise en page liste), `information_1` en français,
   `information_2` en néerlandais ; rien à changer au cockpit, il montre ce que le Marketing compose.

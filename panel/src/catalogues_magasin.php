@@ -88,7 +88,8 @@ const CM_CHAMPS_CONDITIONS = ['minDelay', 'depositPct', 'holidayDeadlines', 'pic
 const CM_CHAMPS_BON = ['title', 'langs', 'products', 'descriptions'];
 /** L'attente des produits du bon (…/bon/produits) : le Marketing les lit dans TF Buddy en 22 à 25 s ; les autres appels
  *  gardent 25 s (05/12/2026, audit complet, part 8, B4). L'aperçu du bon (…/bon/apercu) fait la même lecture directe :
- *  il attend autant (09/12/2026 : à 25 s il tombait au bord du délai). */
+ *  il attend autant (09/12/2026 : à 25 s il tombait au bord du délai). Les produits de Mon catalogue (…/produits) aussi
+ *  (10/12/2026). */
 const CM_DELAI_PRODUITS_BON = 45;
 /** Gamme par gamme (Marketing v1.23, 27/11/2026) : `gammeBlocks`, `gammesOk`, `presentations` passent aussi (le
  * Marketing les valide ; le dashboard ne les envoie pas encore, il les garde en ne les envoyant pas). */
@@ -139,9 +140,11 @@ function cmBoutique(): array
 /**
  * Un appel au Marketing : [code HTTP, corps décodé ou null, texte brut]. Code 0 : injoignable. Même serveur : si
  * l'adresse publique ne répond pas (NAT en épingle), un second essai résout le nom en local (comme erpLireRecrutement).
- * `$delai` : l'attente de la réponse, en secondes (25 ; 45 pour les produits du bon, B4 du 05/12/2026, et son aperçu).
- * Le second essai ne part que si le premier n'a rien envoyé (pas de connexion), ou pour une lecture : une écriture
- * envoyée et restée sans réponse n'est jamais renvoyée. 4e valeur : la requête est-elle partie (05/12/2026, audit
+ * `$delai` : l'attente de la réponse, en secondes (25 ; 45 pour les produits du bon, B4 du 05/12/2026, son aperçu et les
+ * produits de Mon catalogue).
+ * Le second essai ne part que si le premier n'a rien envoyé (pas de connexion) : une requête envoyée et restée sans
+ * réponse n'est jamais renvoyée (une écriture depuis le 05/12/2026, une lecture depuis le 10/12/2026). 4e valeur : la
+ * requête est-elle partie (05/12/2026, audit
  * complet, part 8).
  */
 function cmAppel(string $url, string $methode, ?array $corps, string $jeton, int $delai = 25): array
@@ -170,7 +173,10 @@ function cmAppel(string $url, string $methode, ?array $corps, string $jeton, int
         return [$code, is_string($brut) ? $brut : '', $parti];
     };
     [$code, $brut, $parti] = $essai();
-    if ($code === 0 && ($methode === 'GET' || !$parti)) {
+    // Le second essai ne part que si rien n'est parti (pas de connexion : le NAT en épingle). Une lecture partie et restée
+    // sans réponse n'est pas refaite : le Marketing l'a reçue, il est lent, pas injoignable, et un second délai porterait
+    // l'attente à 90 s, au-delà des 60 s du serveur web (10/12/2026).
+    if ($code === 0 && !$parti) {
         $p = parse_url($url);
         $hote = (string) ($p['host'] ?? '');
         $port = (int) ($p['port'] ?? (($p['scheme'] ?? '') === 'https' ? 443 : 80));
@@ -233,7 +239,10 @@ function cmRoute(string $method, string $path): ?array
     // La route d'abord (une adresse inconnue reste un 404, réglages ou pas).
     $cible = null; $corps = null; $requete = []; $delai = 25;
     if ($suite === '/produits' && $method === 'GET') {
+        // Les produits de Mon catalogue : la même lecture directe de TF Buddy que ceux du bon (Marketing, sans cache depuis
+        // le 02/12/2026), 22 à 25 s : à 25 s ils tombaient au bord du délai (10/12/2026, « Le Marketing ne répond pas »).
         $cible = '/catalogue-products';
+        $delai = CM_DELAI_PRODUITS_BON;
     } elseif ($suite === '/medias' && $method === 'GET') {
         // Les images de la place libre : le Marketing ne rend que celles du réseau et de la boutique du chemin.
         $cible = '/catalogue-media';
@@ -247,7 +256,7 @@ function cmRoute(string $method, string $path): ?array
         $b = body();
         $corps = ['name' => mb_substr(trim((string) ($b['name'] ?? '')), 0, 120), 'contentBase64' => (string) ($b['contentBase64'] ?? '')];
     } elseif ($suite === '/bon/produits' && $method === 'GET') {
-        // Les produits à cocher du bon : lus dans TF Buddy à l'instant (Marketing v1.28), pas la lecture gardée de Mon catalogue.
+        // Les produits à cocher du bon : lus dans TF Buddy à l'instant (Marketing v1.28), comme ceux de Mon catalogue.
         $cible = '/catalogue-products';
         $requete = ['direct' => 1];
         // Le Marketing met 22 à 25 s à les lire dans TF Buddy : 45 s d'attente au lieu de 25 (05/12/2026, audit complet, part 8, B4).

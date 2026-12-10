@@ -84,8 +84,12 @@ $pAppel = (new ReflectionFunction('cmAppel'))->getParameters();
 verifie('B4 : cmAppel prend un délai, 25 s par défaut', count($pAppel) === 5 && $pAppel[4]->getName() === 'delai' && $pAppel[4]->getDefaultValue() === 25);
 verifie('B4 : 45 s pour …/bon/produits, passées à cmAppel', CM_DELAI_PRODUITS_BON === 45 && str_contains($src, "\$requete = ['direct' => 1];\n        // Le Marketing met 22 à 25 s") && str_contains($src, '$delai = CM_DELAI_PRODUITS_BON;')
     && str_contains($src, 'cmAppel($url, $method, $corps, $jeton, $delai)') && str_contains($src, 'CURLOPT_TIMEOUT => $delai'));
-// Une écriture partie et restée sans réponse n'est jamais renvoyée (le second essai : une lecture, ou rien n'est parti).
-verifie('écriture sans réponse : pas de second essai', str_contains($src, "if (\$code === 0 && (\$methode === 'GET' || !\$parti)) {")
+// 10/12/2026 : les produits de Mon catalogue font la même lecture directe que ceux du bon : 45 s aussi.
+verifie('…/produits : 45 s, comme les produits du bon', str_contains($src, "\$cible = '/catalogue-products';\n        \$delai = CM_DELAI_PRODUITS_BON;"));
+// Une requête partie et restée sans réponse n'est jamais renvoyée, lecture comprise depuis le 10/12/2026 (le second essai :
+// rien n'est parti) — sinon une lecture lente attendait deux délais, 90 s, au-delà des 60 s du serveur web.
+verifie('requête sans réponse : pas de second essai, lecture comprise', str_contains($src, "if (\$code === 0 && !\$parti) {")
+    && !str_contains($src, "\$methode === 'GET' || !\$parti")
     && cmSansReponse('PUT', '/order-form', true)[0] === 'ISSUE_INCERTAINE' && str_contains($src, 'cmSansReponse($method, $cible, $parti)'));
 $r = cmAppel('http://127.0.0.1:9/rien', 'PUT', ['a' => 1], 'jeton-de-test', 2);
 verifie('écriture vers un port fermé : code 0, rien n’est parti', count($r) === 4 && $r[0] === 0 && $r[3] === false);
