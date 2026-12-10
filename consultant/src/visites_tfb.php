@@ -372,6 +372,9 @@ function vtChecklist(array $formulaire): array
 
 /** La structure des tâches de visite : section et catégorie de ce nom, une sous-catégorie par module. */
 const VT_SECTION_NOM = 'Visites';
+// Envoyée avec chaque section, catégorie et sous-catégorie : sans elle, l'environnement de test de TF Buddy rend 201 et
+// inserted_id 0 sans rien garder (le contrat : « Persistence failures can be emitted as 201 inserted_id=0 »).
+const VT_SECTION_DESCRIPTION = 'Contrôles des visites de marque';
 /** Le nom d'une checklist de visite : ce préfixe et le nom du type. */
 const VT_CHECKLIST_PREFIXE = 'Visite · ';
 /**
@@ -448,7 +451,7 @@ function vtStructure(array $modules, bool $creer, array &$ops = [], ?string &$er
     $neuve = false;
     if ($sec <= 0) {
         if (!$creer) { return []; }
-        $w = vtEcrire('Section « ' . VT_SECTION_NOM . ' »', 'POST', $st . '/sections', ['name' => VT_SECTION_NOM], $ops);
+        $w = vtEcrire('Section « ' . VT_SECTION_NOM . ' »', 'POST', $st . '/sections', ['name' => VT_SECTION_NOM, 'description' => VT_SECTION_DESCRIPTION], $ops);
         if (!$w['ok'] || ($sec = vtIdRendu($w['reponse'])) <= 0) { $erreur = $w['erreur'] ?? 'section créée sans identifiant lisible'; return []; }
         $neuve = true;
     }
@@ -464,7 +467,7 @@ function vtStructure(array $modules, bool $creer, array &$ops = [], ?string &$er
     $neuve = false;
     if ($cat <= 0) {
         if (!$creer) { return []; }
-        $w = vtEcrire('Catégorie « ' . VT_SECTION_NOM . ' »', 'POST', $st . '/sections/' . $sec . '/categories', ['section_id' => $sec, 'name' => VT_SECTION_NOM], $ops);
+        $w = vtEcrire('Catégorie « ' . VT_SECTION_NOM . ' »', 'POST', $st . '/sections/' . $sec . '/categories', ['section_id' => $sec, 'name' => VT_SECTION_NOM, 'description' => VT_SECTION_DESCRIPTION], $ops);
         if (!$w['ok'] || ($cat = vtIdRendu($w['reponse'])) <= 0) { $erreur = $w['erreur'] ?? 'catégorie créée sans identifiant lisible'; return []; }
         $neuve = true;
     }
@@ -480,7 +483,7 @@ function vtStructure(array $modules, bool $creer, array &$ops = [], ?string &$er
         $id = (int) ($lue['id'] ?? 0);
         $reel = $id > 0 ? trim((string) ($lue['name'] ?? $lue['base_name'] ?? '')) : '';
         if ($id <= 0 && $creer) {
-            $w = vtEcrire('Sous-catégorie « ' . $nom . ' »', 'POST', $st . '/categories/' . $cat . '/subcategories', ['category_id' => $cat, 'name' => $nom], $ops);
+            $w = vtEcrire('Sous-catégorie « ' . $nom . ' »', 'POST', $st . '/categories/' . $cat . '/subcategories', ['category_id' => $cat, 'name' => $nom, 'description' => VT_SECTION_DESCRIPTION], $ops);
             if (!$w['ok'] || ($id = vtIdRendu($w['reponse'])) <= 0) { $erreur = $w['erreur'] ?? 'sous-catégorie créée sans identifiant lisible'; return $out; }
             $subs[] = ['id' => $id, 'name' => $nom];
         }

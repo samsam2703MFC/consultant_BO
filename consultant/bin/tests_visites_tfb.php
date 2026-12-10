@@ -219,6 +219,9 @@ verifie('crée section, catégorie, sous-catégorie, tâche, checklist, lien', a
     '/operational-framework/structure/sections', '/operational-framework/structure/sections/100/categories',
     '/operational-framework/structure/categories/101/subcategories', '/tasks', '/operational-framework/checklists',
     '/operational-framework/checklists/104/tasks'], json_encode(array_column($posts, 1)));
+verifie('section, catégorie et sous-catégorie partent avec une description (sans elle : 201 et inserted_id 0)',
+    ($posts[0][2]['description'] ?? '') === VT_DESCRIPTION && ($posts[1][2]['description'] ?? '') === VT_DESCRIPTION
+    && ($posts[2][2]['description'] ?? '') === VT_DESCRIPTION, json_encode(array_column(array_slice($posts, 0, 3), 2), JSON_UNESCAPED_UNICODE));
 $tache = $posts[3][2];
 verifie('la tâche : sans fréquence, photo demandée, dans la sous-catégorie', array_key_exists('frequency', $tache) && $tache['frequency'] === null
     && (int) $tache['requires_photo'] === 1 && (int) $tache['subcategory_id'] === 102 && $tache['name'] === 'Essai visite · sans fréquence', json_encode($tache));
@@ -569,8 +572,10 @@ verifie('formulaire : premier enregistrement, les écritures dans l\'ordre', ecr
     'POST ' . $cl, 'POST ' . $cl . '/106/tasks', 'POST ' . $cl . '/106/tasks', 'POST ' . $cl . '/106/tasks', 'POST ' . $cl . '/106/tasks/reorder'],
     json_encode(ecritsEn(), JSON_UNESCAPED_UNICODE));
 $posts = ecrits('POST');
-verifie('formulaire : la structure « Visites › Visites › <module> »', $posts[0][2] === ['name' => 'Visites'] && $posts[1][2] === ['section_id' => 100, 'name' => 'Visites']
-    && $posts[2][2] === ['category_id' => 101, 'name' => 'Hygiène'] && $posts[3][2] === ['category_id' => 101, 'name' => 'Produit'], json_encode(array_column(array_slice($posts, 0, 4), 2), JSON_UNESCAPED_UNICODE));
+verifie('formulaire : la structure « Visites › Visites › <module> »', $posts[0][2] === ['name' => 'Visites', 'description' => VT_SECTION_DESCRIPTION]
+    && $posts[1][2] === ['section_id' => 100, 'name' => 'Visites', 'description' => VT_SECTION_DESCRIPTION]
+    && $posts[2][2] === ['category_id' => 101, 'name' => 'Hygiène', 'description' => VT_SECTION_DESCRIPTION]
+    && $posts[3][2] === ['category_id' => 101, 'name' => 'Produit', 'description' => VT_SECTION_DESCRIPTION], json_encode(array_column(array_slice($posts, 0, 4), 2), JSON_UNESCAPED_UNICODE));
 verifie('formulaire : le néerlandais par name-aliases', ecrits('PATCH')[0][2] === ['lang_code' => 'nl', 'alias' => 'Handwasbak bevoorraad']
     && ecrits('PATCH')[1][2] === ['lang_code' => 'nl', 'alias' => 'Allergenenlabels'], json_encode(ecrits('PATCH'), JSON_UNESCAPED_UNICODE));
 verifie('formulaire : la checklist « Visite · <type> », sans poste ni heure', $posts[6][2] === ['name' => 'Visite · Hygiène et qualité'], json_encode($posts[6][2], JSON_UNESCAPED_UNICODE));

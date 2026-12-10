@@ -36,6 +36,7 @@ declare(strict_types=1);
 const VT_TACHE = 'Essai visite · sans fréquence';
 const VT_CHECKLIST = 'Visite · Essai';
 const VT_STRUCTURE = 'Visites (essai)';
+const VT_DESCRIPTION = 'Essai du lot 2 des visites : à supprimer';   // sans description, la création rend 201 et inserted_id 0
 const VT_PREFIXE = 'pil_tfbuddy_test_';
 /** La raison dite quand la liste des employés n'est que celle des évalués et que la tâche n'y est pas vue. */
 const VT_LISTE_PARTIELLE = 'liste partielle des employés (évalués seulement) : rien de conclu — donner au compte de test l\'accès propriétaire au magasin, ou un magasin dont il est propriétaire';
@@ -253,11 +254,11 @@ function vtEssaiTest(array $cfg, ?int $shop): array
         $sec = $cat = $sub = $tache = $cl = 0;
         $enPlace = false;
         do {
-            if (!($sec = $creer('section', $st . '/sections', ['name' => VT_STRUCTURE], $st . '/sections/{id}', ['liste', $st . '/sections', ['id']]))) { break; }
+            if (!($sec = $creer('section', $st . '/sections', ['name' => VT_STRUCTURE, 'description' => VT_DESCRIPTION], $st . '/sections/{id}', ['liste', $st . '/sections', ['id']]))) { break; }
             if (!$confirme('section', $liste('relecture : section', $st . '/sections'), $sec)) { break; }
-            if (!($cat = $creer('catégorie', $st . '/sections/' . $sec . '/categories', ['section_id' => $sec, 'name' => VT_STRUCTURE], $st . '/categories/{id}', ['liste', $st . '/categories', ['id']]))) { break; }
+            if (!($cat = $creer('catégorie', $st . '/sections/' . $sec . '/categories', ['section_id' => $sec, 'name' => VT_STRUCTURE, 'description' => VT_DESCRIPTION], $st . '/categories/{id}', ['liste', $st . '/categories', ['id']]))) { break; }
             if (!$confirme('catégorie', $liste('relecture : catégorie', $st . '/categories'), $cat)) { break; }
-            if (!($sub = $creer('sous-catégorie', $st . '/categories/' . $cat . '/subcategories', ['category_id' => $cat, 'name' => VT_STRUCTURE], $st . '/subcategories/{id}',
+            if (!($sub = $creer('sous-catégorie', $st . '/categories/' . $cat . '/subcategories', ['category_id' => $cat, 'name' => VT_STRUCTURE, 'description' => VT_DESCRIPTION], $st . '/subcategories/{id}',
                 ['liste', $st . '/categories/' . $cat . '/subcategories', ['id']]))) { break; }
             if (!$confirme('sous-catégorie', $liste('relecture : sous-catégorie', $st . '/categories/' . $cat . '/subcategories'), $sub)) { break; }
             if (!($tache = $creer('tâche', '/tasks', [
