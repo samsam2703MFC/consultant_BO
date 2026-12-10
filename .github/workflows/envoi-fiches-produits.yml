@@ -2,7 +2,7 @@ name: Envoi — fiches produits à TF Buddy (information_1 FR, information_2 NL)
 
 # Lance sur le serveur le script DÉPLOYÉ consultant/bin/envoi_fiches_produits.php (04/12/2026, gamme Noël) :
 # PATCH /products/{id} {information_1, information_2}, chaque produit relu avant et après. Le plan est
-# consultant/docs/{plan}/plan_fiches.json (fiches-noel du 04/12, fiches-fromages du 09/12) ; le rapport reste sur le serveur, dans le dossier privé
+# consultant/docs/{plan}/plan_fiches.json (fiches-noel du 04/12, fiches-fromages du 09/12, fiches-plats du 10/12) ; le rapport reste sur le serveur, dans le dossier privé
 # (/var/lib/consulant_bo/prive/fiches-produits/).
 #
 # Déclenchement : À LA MAIN seulement (Actions › ce workflow › Run workflow). Il n'écrit que si l'on tape ECRIRE dans
@@ -17,13 +17,14 @@ on:
         required: true
         default: "essai"
       plan:
-        description: "Le plan à envoyer : un dossier de consultant/docs/ (fiches-noel, fiches-fromages)"
+        description: "Le plan à envoyer : un dossier de consultant/docs/ (fiches-noel, fiches-fromages, fiches-plats)"
         required: true
         type: choice
         default: "fiches-noel"
         options:
           - fiches-noel
           - fiches-fromages
+          - fiches-plats
 
 concurrency:
   group: envoi-fiches-produits
@@ -61,7 +62,7 @@ jobs:
           PLAN: ${{ github.event.inputs.plan }}
         run: |
           if [ "${CONFIRMER}" = "ECRIRE" ]; then MODE="--appliquer"; NOM="envoi"; else MODE=""; NOM="essai"; fi
-          case "${PLAN}" in fiches-noel|fiches-fromages) ;; *) echo "plan inconnu : ${PLAN}"; exit 2 ;; esac
+          case "${PLAN}" in fiches-noel|fiches-fromages|fiches-plats) ;; *) echo "plan inconnu : ${PLAN}"; exit 2 ;; esac
           NOM="${NOM}_${PLAN}"
           echo "mode : ${NOM}"
           sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \

@@ -1,0 +1,185 @@
+{
+ "version": "2026-12-10",
+ "objet": "Plats préparés (catégorie « Plat Prepare - Chaud », 32 produits) : information_1 (FR) et information_2 (NL), avec les intitulés des ingrédients",
+ "decision": "Sam, 10/12/2026 : les plats préparés, avec les ingrédients ; information_1 = FR, information_2 = NL (04/12/2026) : une phrase de description, une phrase d'ingrédients, intitulés seulement, tirés des recettes TF Buddy ; fini en boutique",
+ "produits": [
+  {
+   "id": 2110001,
+   "nom": "Boulettes sauce Liégoise & purée",
+   "information_1": "Boulettes à la sauce liégeoise et purée, finies en boutique. Ingrédients : boulettes, sauce liégeoise, purée, persil plat.",
+   "information_2": "Balletjes in Luikse saus met puree, afgewerkt in de winkel. Ingrediënten: balletjes, Luikse saus, puree, platte peterselie."
+  },
+  {
+   "id": 2110002,
+   "nom": "Boulettes sauce tomate & purée",
+   "information_1": "Boulettes à la sauce tomate maison et purée, finies en boutique. Ingrédients : boulettes, sauce tomate maison, purée, persil plat.",
+   "information_2": "Balletjes in huisgemaakte tomatensaus met puree, afgewerkt in de winkel. Ingrediënten: balletjes, huisgemaakte tomatensaus, puree, platte peterselie."
+  },
+  {
+   "id": 2110005,
+   "nom": "Cannelloni - poulet & estragon",
+   "information_1": "Trois cannelloni au poulet et à l'estragon, nappés de béchamel et parsemés de parmesan en boutique. Ingrédients : cannelloni poulet-estragon, sauce arrabbiata, crème fraîche, béchamel, parmesan.",
+   "information_2": "Drie cannelloni met kip en dragon, in de winkel overgoten met bechamel en bestrooid met parmezaan. Ingrediënten: cannelloni kip-dragon, arrabbiatasaus, verse room, bechamel, parmezaan."
+  },
+  {
+   "id": 2110006,
+   "nom": "Cannelloni - ricotta & épinards",
+   "information_1": "Trois cannelloni à la ricotta et aux épinards, nappés de béchamel et parsemés de parmesan en boutique. Ingrédients : cannelloni ricotta-épinards, sauce arrabbiata, crème fraîche, béchamel, parmesan.",
+   "information_2": "Drie cannelloni met ricotta en spinazie, in de winkel overgoten met bechamel en bestrooid met parmezaan. Ingrediënten: cannelloni ricotta-spinazie, arrabbiatasaus, verse room, bechamel, parmezaan."
+  },
+  {
+   "id": 6700116,
+   "nom": "Chili con carne",
+   "information_1": "Chili con carne et riz basmati, avec poivrons et maïs, fini en boutique. Ingrédients : sauce chili au haché porc et bœuf, riz basmati, poivrons rouges et jaunes, maïs.",
+   "information_2": "Chili con carne met basmatirijst, paprika en maïs, afgewerkt in de winkel. Ingrediënten: chilisaus met varkens- en rundergehakt, basmatirijst, rode en gele paprika, maïs."
+  },
+  {
+   "id": 2110007,
+   "nom": "Choux farçis & sauce champignons",
+   "information_1": "Choux farcis et sauce aux champignons maison, finis en boutique. Ingrédients : choux farcis, sauce aux champignons maison.",
+   "information_2": "Gevulde kool met huisgemaakte champignonsaus, afgewerkt in de winkel. Ingrediënten: gevulde kool, huisgemaakte champignonsaus."
+  },
+  {
+   "id": 2110014,
+   "nom": "Lasagne Jambon & Bolognaise",
+   "information_1": "Lasagne au jambon et à la bolognaise, nappée de béchamel et parsemée de parmesan en boutique. Ingrédients : lasagne jambon-bolognaise, sauce arrabbiata, crème fraîche, béchamel, parmesan.",
+   "information_2": "Lasagne met ham en bolognese, in de winkel overgoten met bechamel en bestrooid met parmezaan. Ingrediënten: lasagne ham-bolognese, arrabbiatasaus, verse room, bechamel, parmezaan."
+  },
+  {
+   "id": 2110020,
+   "nom": "Penne all'Arrabbiata & Burratina",
+   "information_1": "Penne de Gragnano à la sauce arrabbiata, avec burrata, pignons de pin et basilic, finies en boutique. Ingrédients : penne de Gragnano IGP, sauce arrabbiata, burrata, parmesan, pignons de pin, basilic, poivre.",
+   "information_2": "Penne uit Gragnano met arrabbiatasaus, burrata, pijnboompitten en basilicum, afgewerkt in de winkel. Ingrediënten: penne uit Gragnano IGP, arrabbiatasaus, burrata, parmezaan, pijnboompitten, basilicum, peper."
+  },
+  {
+   "id": 6700015,
+   "nom": "Poulet Cacahuète & Riz",
+   "information_1": "Hauts de cuisses de poulet marinés, sauce cacahuète et riz basmati, cuits et dressés en boutique. Ingrédients : hauts de cuisses de poulet, marinade, sauce cacahuète, riz basmati, cacahuètes salées, oignons jeunes.",
+   "information_2": "Gemarineerde kippendijen met pindasaus en basmatirijst, in de winkel gebakken en geserveerd. Ingrediënten: kippendijen, marinade, pindasaus, basmatirijst, gezouten pinda's, lente-uitjes."
+  },
+  {
+   "id": 6700016,
+   "nom": "Poulet Curry Jaune & Riz",
+   "information_1": "Hauts de cuisses de poulet au curry jaune, riz basmati, courgettes et tomates cerises, finis en boutique. Ingrédients : hauts de cuisses de poulet, sauce curry, riz basmati, courgettes, tomates cerises, persil plat.",
+   "information_2": "Kippendijen in gele curry met basmatirijst, courgette en kerstomaatjes, afgewerkt in de winkel. Ingrediënten: kippendijen, currysaus, basmatirijst, courgette, kerstomaatjes, platte peterselie."
+  },
+  {
+   "id": 6700017,
+   "nom": "Poulet Tikka Masala & Riz",
+   "information_1": "Hauts de cuisses de poulet marinés, sauce tikka masala et riz basmati, cuits et dressés en boutique. Ingrédients : hauts de cuisses de poulet, marinade, sauce tikka, riz basmati, tomates cerises, raisins secs golden, coriandre.",
+   "information_2": "Gemarineerde kippendijen met tikka masalasaus en basmatirijst, in de winkel gebakken en geserveerd. Ingrediënten: kippendijen, marinade, tikkasaus, basmatirijst, kerstomaatjes, gouden rozijnen, koriander."
+  },
+  {
+   "id": 6700014,
+   "nom": "Pâtes Amatriciana",
+   "information_1": "Penne à l'amatriciana, avec guanciale rissolé, sauce arrabbiata et courgettes, préparées en boutique. Ingrédients : penne, guanciale, sauce arrabbiata, courgettes, parmesan, basilic.",
+   "information_2": "Penne all'amatriciana met gebakken guanciale, arrabbiatasaus en courgette, bereid in de winkel. Ingrediënten: penne, guanciale, arrabbiatasaus, courgette, parmezaan, basilicum."
+  },
+  {
+   "id": 6700058,
+   "nom": "Pâtes au Pesto",
+   "information_1": "Penne de Gragnano au pesto, avec burrata, tomates cerises, courgettes et pignons de pin, préparées en boutique. Ingrédients : penne de Gragnano IGP, pesto, burrata, tomates cerises, courgettes, pignons de pin, parmesan.",
+   "information_2": "Penne uit Gragnano met pesto, burrata, kerstomaatjes, courgette en pijnboompitten, bereid in de winkel. Ingrediënten: penne uit Gragnano IGP, pesto, burrata, kerstomaatjes, courgette, pijnboompitten, parmezaan."
+  },
+  {
+   "id": 6700250,
+   "nom": "Riz cantonnais",
+   "information_1": "Riz cantonnais au jambon, œufs brouillés, carottes et petits pois, préparé en boutique. Ingrédients : riz basmati, jambon cuit aux herbes, œufs, carottes, petits pois, oignons blancs, oignons jeunes, huile de sésame, sel, poivre.",
+   "information_2": "Cantonese rijst met ham, roerei, wortelen en erwtjes, bereid in de winkel. Ingrediënten: basmatirijst, gekookte kruidenham, eieren, wortelen, erwtjes, witte uien, lente-uitjes, sesamolie, zout, peper."
+  },
+  {
+   "id": 6700073,
+   "nom": "Salsiccia & Chicons",
+   "information_1": "Tubetti de Gragnano sur une sauce au taleggio, nappés de sauce à la salsiccia et garnis de chicons, finis en boutique. Ingrédients : tubetti rigati de Gragnano IGP, sauce taleggio, sauce salsiccia, chicons, parmesan.",
+   "information_2": "Tubetti uit Gragnano op taleggiosaus, met salsicciasaus en witloof, afgewerkt in de winkel. Ingrediënten: tubetti rigati uit Gragnano IGP, taleggiosaus, salsicciasaus, witloof, parmezaan."
+  },
+  {
+   "id": 2110015,
+   "nom": "Vol-au-Vent & Riz",
+   "information_1": "Vol-au-vent et riz basmati, réchauffés et dressés en boutique. Ingrédients : vol-au-vent, riz basmati.",
+   "information_2": "Vol-au-vent met basmatirijst, in de winkel opgewarmd en geserveerd. Ingrediënten: vol-au-vent, basmatirijst."
+  }
+ ],
+ "non_envoyes": [
+  {
+   "id": 6700012,
+   "nom": "Spaghetti Bolognaise",
+   "raison": "La recette 467 met des casarecce, pas des spaghetti : le nom ou la recette est à corriger."
+  },
+  {
+   "id": 2110004,
+   "nom": "Cannelloni - tomates séchées, chèvre & courgettes",
+   "raison": "La recette 163 met des cannelloni pancetta, chèvre & courgette : pas de tomates séchées, et de la pancetta que le nom ne dit pas."
+  },
+  {
+   "id": 2110019,
+   "nom": "Fusilloni al Ragu",
+   "raison": "La recette 375 met des linguine et la sauce tomate maison : ni fusilloni, ni ragù."
+  },
+  {
+   "id": 6700057,
+   "nom": "Cime di Rappe",
+   "raison": "La recette 562 ne contient qu'une tarte à l'abricot (22 cm) : mauvaise recette."
+  },
+  {
+   "id": 2110021,
+   "nom": "Blanquette de veau & Riz",
+   "raison": "Recette 377 vide."
+  },
+  {
+   "id": 2110008,
+   "nom": "Gratin - hachis parmentier",
+   "raison": "Recette 164 vide."
+  },
+  {
+   "id": 2110009,
+   "nom": "Gratin de pâtes au jambon",
+   "raison": "Recette 165 vide."
+  },
+  {
+   "id": 6700066,
+   "nom": "Chicon au gratin",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700065,
+   "nom": "Moussaka",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700061,
+   "nom": "Pâtes au Tartufo",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700011,
+   "nom": "Ravioles Ricotta & Epinard - Legumes",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700114,
+   "nom": "Saumon & Pousse d'épinards",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700115,
+   "nom": "Scampi curry rouge",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700067,
+   "nom": "Tartiflette",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700056,
+   "nom": "Plat du jour : 11,90 €",
+   "raison": "Un prix du plat du jour, pas un plat : rien à décrire."
+  },
+  {
+   "id": 6700078,
+   "nom": "Plat du jour : 12,90 €",
+   "raison": "Un prix du plat du jour, pas un plat : rien à décrire."
+  }
+ ]
+}
