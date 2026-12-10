@@ -648,3 +648,4 @@
 2026-12-10T05:12Z types de clients des campagnes = fidélité (route /fidelite/types-clients)
 2026-12-10T07:31:25Z Marketing : POST /integration/social/publications-retirees (jeton de service) — entrée au fil du franchisé et e-mail de Trooper pour un post retiré hors module Social (Sam, 10/12/2026)
 2026-12-10T10:05:48Z Visites › assistant des types, corrections de la revue finale : l'assistant repart du type tel qu'il est à l'écran ; porte fermée, l'étape 4 n'écrit rien et grise « Écrire dans TF Buddy » (Sam, 10/12/2026) ; écritures TF Buddy toujours fermées (409) tant que l'essai n'a pas conclu
+2026-12-10T13:37:45Z Assistant IA : le community manager compose des affiches A4, A3, A1 par Troop (budget IA du magasin) ; Réseaux sociaux devient son onglet (Sam, 10/12/2026)
