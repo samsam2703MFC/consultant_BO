@@ -787,7 +787,8 @@ function vaBrouillonDemande(array $v, array $t): array
  *     (décochés). Un plan `propose` de l'IA du même titre déjà là n'est pas doublé (un fichier redéposé, Ruling J).
  *   - `con_visite_transcription` : statut `brouillon`, et dans `brouillon` les rôles des voix ({voix: rôle}, celles de la
  *     transcription) et les passages des plans ({id: passages}).
- * Un rapport déjà envoyé n'est plus touché : tout va à côté, aucun plan n'est créé.
+ * Un rapport déjà envoyé n'est plus touché : tout va à côté, aucun plan n'est créé. `$v` ne sert qu'à nommer la visite :
+ * tout se décide sur la ligne relue dans la transaction (le bureau a pu écrire ou envoyer pendant l'appel à l'IA).
  */
 function vaBrouillonAppliquer(array $v, array $b, string $maintenant): void
 {
@@ -795,24 +796,6 @@ function vaBrouillonAppliquer(array $v, array $b, string $maintenant): void
     $t = vaTranscription($id) ?? [];
     $segments = vaSegmentsLus($t);
     $n = count($segments);
-    $envoye = ($v['rapport_statut'] ?? null) === 'envoye';
-    $r = suJson($v['rapport'] ?? null);
-    $contenu = suRapportContenu($v);
-    $brouillon = is_array($r['brouillon'] ?? null) ? $r['brouillon'] : [];
-    $set = []; $args = [];
-    foreach (VA_BROUILLON_CHAMPS as $c) {
-        $p = $b['champs'][$c] ?? null;
-        if (!is_array($p) || ($val = vaBrouillonValeur($c, $p['valeur'] ?? null)) === null) { continue; }
-        // Une proposition d'un brouillon précédent que personne n'a validée ni corrigée compte vide : la nouvelle la
-        // remplace et reste à valider (spec §3, rien de l'IA ne part sans relecture).
-        $rempli = $envoye || (vaRempli($c, $contenu[$c]) && ($brouillon[$c]['statut'] ?? null) !== 'propose');
-        $brouillon[$c] = ['valeur' => $val, 'passages' => vaPassages($p['passages'] ?? [], $n), 'statut' => $rempli ? 'a_cote' : 'propose', 'par' => null, 'le' => null];
-        if ($rempli) { continue; }
-        if ($c === 'phrase') { $r['phrase'] = $val; }
-        else { $set[] = $c . ' = ?'; $args[] = $c === 'causes' ? json_encode($val) : $val; }
-    }
-    $r['brouillon'] = $brouillon;
-    if (!is_array($r['plans'] ?? null)) { $r['plans'] = []; }
     $voix = vaVoix($t, $segments);
     $roles = [];
     foreach (is_array($b['locuteurs'] ?? null) ? $b['locuteurs'] : [] as $x => $role) {
@@ -821,6 +804,29 @@ function vaBrouillonAppliquer(array $v, array $b, string $maintenant): void
     $pdo = Db::pdo();
     $pdo->beginTransaction();
     try {
+        // La visite relue DANS la transaction, verrouillée sous MySQL : `$v` a été lue avant l'appel à l'IA (jusqu'à
+        // 3 minutes), pendant lequel le bureau a pu écrire le rapport ou l'envoyer. Ce qui est rempli, envoyé, coché se
+        // décide sur la ligne d'aujourd'hui, jamais sur celle d'avant l'appel.
+        $v = Db::row('SELECT * FROM con_visite WHERE id = ?' . ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : ''), [$id]);
+        if ($v === null) { throw new RuntimeException('visite effacée pendant le brouillon'); }
+        $envoye = ($v['rapport_statut'] ?? null) === 'envoye';
+        $r = suJson($v['rapport'] ?? null);
+        $contenu = suRapportContenu($v);
+        $brouillon = is_array($r['brouillon'] ?? null) ? $r['brouillon'] : [];
+        $set = []; $args = [];
+        foreach (VA_BROUILLON_CHAMPS as $c) {
+            $p = $b['champs'][$c] ?? null;
+            if (!is_array($p) || ($val = vaBrouillonValeur($c, $p['valeur'] ?? null)) === null) { continue; }
+            // Une proposition d'un brouillon précédent que personne n'a validée ni corrigée compte vide : la nouvelle la
+            // remplace et reste à valider (spec §3, rien de l'IA ne part sans relecture).
+            $rempli = $envoye || (vaRempli($c, $contenu[$c]) && ($brouillon[$c]['statut'] ?? null) !== 'propose');
+            $brouillon[$c] = ['valeur' => $val, 'passages' => vaPassages($p['passages'] ?? [], $n), 'statut' => $rempli ? 'a_cote' : 'propose', 'par' => null, 'le' => null];
+            if ($rempli) { continue; }
+            if ($c === 'phrase') { $r['phrase'] = $val; }
+            else { $set[] = $c . ' = ?'; $args[] = $c === 'causes' ? json_encode($val) : $val; }
+        }
+        $r['brouillon'] = $brouillon;
+        if (!is_array($r['plans'] ?? null)) { $r['plans'] = []; }
         $plansPassages = [];
         foreach ($envoye || !is_array($b['plans'] ?? null) ? [] : $b['plans'] as $p) {
             if (!is_array($p) || !is_string($p['titre'] ?? null) || ($titre = mb_substr(trim($p['titre']), 0, 190)) === '') { continue; }

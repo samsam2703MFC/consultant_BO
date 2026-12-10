@@ -577,6 +577,39 @@ $r = vaBrouillon($ve);
 verifie('rapport envoyé : tout à côté, aucun champ écrit, aucun plan', $r['ok'] === true && brute($ve)['reco'] === null && iaPlans($ve) === []
     && (rapportDe($ve)['brouillon']['reco']['statut'] ?? null) === 'a_cote' && vaTranscription($ve)['statut'] === 'brouillon', json_encode(rapportDe($ve)));
 
+echo "Le bureau écrit pendant que l'IA répond\n";
+// La doublure de l'IA écrit dans la visite avant de répondre, comme le bureau pendant les 3 minutes de l'appel.
+$PENDANT = null;
+$transportBanc = Anthropic::$transport;
+Anthropic::$transport = static function (array $corps, array $entetes) use ($transportBanc): array {
+    if ($GLOBALS['PENDANT'] !== null) { ($GLOBALS['PENDANT'])(); }
+    return $transportBanc($corps, $entetes);
+};
+$vp = visiteTranscrite();
+$PENDANT = static function () use ($vp): void {
+    $r = suJson(brute($vp)['rapport'] ?? null);
+    $r['phrase'] = 'La phrase du consultant.';
+    Db::exec('UPDATE con_visite SET positif = ?, rapport = ? WHERE id = ?', ['Le positif du consultant.', json_encode($r, JSON_UNESCAPED_UNICODE), $vp]);
+};
+$IA_REPONSES = [ia(brouillonIa())];
+$r = vaBrouillon($vp);
+$rb = rapportDe($vp)['brouillon'] ?? [];
+verifie('écrit pendant l’appel : le positif et la phrase du consultant restent', $r['ok'] === true && brute($vp)['positif'] === 'Le positif du consultant.'
+    && (rapportDe($vp)['phrase'] ?? null) === 'La phrase du consultant.', json_encode([brute($vp)['positif'], rapportDe($vp)['phrase'] ?? null]));
+verifie('… leurs propositions à côté', ($rb['positif']['statut'] ?? null) === 'a_cote' && ($rb['phrase']['statut'] ?? null) === 'a_cote'
+    && ($rb['positif']['valeur'] ?? null) === 'L’équipe accueille bien.', json_encode($rb));
+verifie('… un champ resté vide reçoit la proposition', brute($vp)['reco'] === 'Lancer une deuxième cuisson à 10 h.' && ($rb['reco']['statut'] ?? null) === 'propose');
+$vq = visiteTranscrite(['rapport_statut' => 'brouillon']);
+$PENDANT = static function () use ($vq): void {
+    Db::exec('UPDATE con_visite SET rapport_statut = ?, rapport_envoye_le = ? WHERE id = ?', ['envoye', date('Y-m-d H:i:s'), $vq]);
+};
+$IA_REPONSES = [ia(brouillonIa())];
+$r = vaBrouillon($vq);
+verifie('envoyé pendant l’appel : le rapport reste envoyé, aucun plan, aucun champ écrit', $r['ok'] === true && brute($vq)['rapport_statut'] === 'envoye'
+    && iaPlans($vq) === [] && brute($vq)['reco'] === null && (rapportDe($vq)['brouillon']['reco']['statut'] ?? null) === 'a_cote', json_encode([brute($vq)['rapport_statut'], iaPlans($vq), rapportDe($vq)]));
+$PENDANT = null;
+Anthropic::$transport = $transportBanc;
+
 echo "Échec de l'IA\n";
 $vx = visiteTranscrite([], 30.0);
 $vy = visiteTranscrite([], 20.0);
