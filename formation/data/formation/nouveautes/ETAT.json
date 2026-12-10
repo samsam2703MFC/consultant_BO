@@ -398,10 +398,14 @@
         "2026-12-05T16:04:48Z",
         "2026-12-05T16:54:35Z"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-04",
       "redigeLe": "2026-12-10",
-      "fichier": "art-dash-boutique.json"
+      "fichier": "art-dash-boutique.json",
+      "publieLe": "2026-12-10",
+      "code": "0.0.79",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 20,
@@ -417,10 +421,14 @@
         "2026-12-09T19:08:48Z",
         "2026-12-09T19:16:46Z"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-04",
       "redigeLe": "2026-12-10",
-      "fichier": "art-dash-marketing.json"
+      "fichier": "art-dash-marketing.json",
+      "publieLe": "2026-12-10",
+      "code": "0.0.80",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 21,
@@ -432,10 +440,14 @@
         "2026-12-05T16:11:49Z",
         "2026-12-05T16:54:35Z"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-04",
       "redigeLe": "2026-12-10",
-      "fichier": "art-dash-redevances.json"
+      "fichier": "art-dash-redevances.json",
+      "publieLe": "2026-12-10",
+      "code": "0.0.81",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 22,

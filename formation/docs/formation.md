@@ -1698,6 +1698,18 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
 - Thèmes 19 à 23 toujours « à rédiger » ; thèmes 24 à 27 ajoutés (Offres et Spécialiste vente, Analyse, le Formateur de
   Trooper, Réseaux sociaux) ; onze mises à jour signalées (`ETAT.json`).
 
+### Passe du 10/12/2026 (publication automatique, décision de Sam du 24/11/2026)
+
+- 0.0.79 « Le dashboard : Boutique en ligne (retrait et livraison, paiements Stripe, produits en vente) » — publiée, v1.0
+  (thème 19 ; bouton Franchisé ; D3.5, FO-47 et FO-46 ; 13 parties, 2 photos, 4 questions ; Halle sans compte TF Buddy :
+  seuls la page et la micro-icône « Paiements en ligne » sont capturées).
+- 0.0.80 « Le dashboard : Marketing (Mon marketing, campagnes locales, Supports marketing, QR codes) » — publiée, v1.0
+  (thème 20 ; bouton Franchisé ; D3.3, FO-45 et FO-43 ; 9 parties, 5 photos, 4 questions).
+- 0.0.81 « Le dashboard : Trésorerie › Redevances (état du compte, factures, payer par carte) » — publiée, v1.0 (thème 21 ;
+  bouton Franchisé ; D7.3, FO-32 et FO-41 ; 9 parties, 2 photos, 4 questions ; sans compte TF Buddy du magasin).
+- Captures : `data/formation/nouveautes/captures_marketing_boutique.js` (lecture seule). Thèmes 22 à 27 toujours « à
+  rédiger » ; seize mises à jour signalées, six sujets écartés (`ETAT.json`).
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
