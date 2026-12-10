@@ -268,7 +268,11 @@ function vtChecklist(array $formulaire): array
 const VT_SECTION_NOM = 'Visites';
 /** Le nom d'une checklist de visite : ce préfixe et le nom du type. */
 const VT_CHECKLIST_PREFIXE = 'Visite · ';
-/** Les champs qu'un PATCH /tasks/{id} renvoie toujours, relus juste avant (le panel remet à zéro ce qu'on n'envoie pas). */
+/**
+ * Les champs qu'un PATCH /tasks/{id} renvoie toujours, relus juste avant (le panel remet à zéro ce qu'on n'envoie pas).
+ * `description` n'est pas au contrat du PATCH et GET /tasks la rend sous `base_description` : renvoyée telle qu'elle est lue,
+ * jamais vide (tkModifier l'envoie et le panel l'a déjà prise).
+ */
 const VT_CHAMPS_TACHE = ['subcategory_id', 'name', 'description', 'priority', 'frequency', 'day_of_week', 'execution_time', 'is_mandatory',
     'requires_photo', 'product_id', 'is_active'];
 
@@ -284,11 +288,15 @@ function vtEcrire(string $quoi, string $methode, string $chemin, ?array $corps, 
     return $op + ['reponse' => $r['data']];
 }
 
-/** L'identifiant rendu par une création, quelle que soit l'enveloppe (comme tkIdRendu). */
+/**
+ * L'identifiant rendu par une création. Le contrat de TF Buddy (POST /tasks, …/checklists, …/structure/sections,
+ * …/categories, …/subcategories) répond 201 {status, message, inserted_id} : `inserted_id` d'abord, puis les autres
+ * enveloppes (comme tkIdRendu).
+ */
 function vtIdRendu(mixed $corps): int
 {
     if (!is_array($corps)) { return 0; }
-    foreach ([$corps['id'] ?? null, $corps['data']['id'] ?? null, $corps['task_id'] ?? null, $corps['data']['task_id'] ?? null,
+    foreach ([$corps['inserted_id'] ?? null, $corps['data']['inserted_id'] ?? null, $corps['id'] ?? null, $corps['data']['id'] ?? null, $corps['task_id'] ?? null, $corps['data']['task_id'] ?? null,
               $corps['checklist_id'] ?? null, $corps['data']['checklist_id'] ?? null, $corps['data']['data']['id'] ?? null,
               $corps['data']['task']['id'] ?? null, $corps['data']['checklist']['id'] ?? null] as $c) {
         if (is_numeric($c) && (int) $c > 0) { return (int) $c; }
@@ -342,7 +350,7 @@ function vtStructure(array $modules, bool $creer, array &$ops = [], ?string &$er
     $neuve = false;
     if ($cat <= 0) {
         if (!$creer) { return []; }
-        $w = vtEcrire('Catégorie « ' . VT_SECTION_NOM . ' »', 'POST', $st . '/sections/' . $sec . '/categories', ['name' => VT_SECTION_NOM], $ops);
+        $w = vtEcrire('Catégorie « ' . VT_SECTION_NOM . ' »', 'POST', $st . '/sections/' . $sec . '/categories', ['section_id' => $sec, 'name' => VT_SECTION_NOM], $ops);
         if (!$w['ok'] || ($cat = vtIdRendu($w['reponse'])) <= 0) { $erreur = $w['erreur'] ?? 'catégorie créée sans identifiant lisible'; return []; }
         $neuve = true;
     }
@@ -356,7 +364,7 @@ function vtStructure(array $modules, bool $creer, array &$ops = [], ?string &$er
         $nom = vtModuleNom($m);
         $id = (int) (vtParNom($subs, $nom)['id'] ?? 0);
         if ($id <= 0 && $creer) {
-            $w = vtEcrire('Sous-catégorie « ' . $nom . ' »', 'POST', $st . '/categories/' . $cat . '/subcategories', ['name' => $nom], $ops);
+            $w = vtEcrire('Sous-catégorie « ' . $nom . ' »', 'POST', $st . '/categories/' . $cat . '/subcategories', ['category_id' => $cat, 'name' => $nom], $ops);
             if (!$w['ok'] || ($id = vtIdRendu($w['reponse'])) <= 0) { $erreur = $w['erreur'] ?? 'sous-catégorie créée sans identifiant lisible'; return $out; }
             $subs[] = ['id' => $id, 'name' => $nom];
         }
@@ -390,6 +398,8 @@ function vtPatchTache(int $id, array $changes): array
     if ($t === null) { return ['ok' => false, 'operations' => [], 'erreur' => $e]; }
     $corps = [];
     foreach (VT_CHAMPS_TACHE as $k) { $corps[$k] = $t[$k] ?? null; }
+    $corps['description'] ??= $t['base_description'] ?? null;
+    if ($corps['description'] === null) { unset($corps['description']); }
     $corps['subcategory_id'] ??= isset($t['subcategory']['id']) ? (int) $t['subcategory']['id'] : null;
     $corps['product_id'] ??= isset($t['product']['id']) ? (int) $t['product']['id'] : null;
     if (array_key_exists('nom', $changes)) {
@@ -524,9 +534,29 @@ function vtEcrireFormulaire(string $code, array $controles): array
     }
     if ($demandes === []) { return $fin(false, 422, 'Un formulaire a au moins un contrôle'); }
 
-    // 1. La structure, pour les seules tâches à créer.
-    $aCreer = [];
-    foreach ($demandes as $d) { if ($d['nouvelle'] !== null && vtControleExistant($d['nouvelle'], $d['module']) === null) { $aCreer[] = $d['module']; } }
+    // 1. Avant toute écriture : chaque tâche du formulaire (donnée, ou reprise par sa référence ou son nom) existe et est
+    // active dans TF Buddy. GET …/checklists/{id}/tasks ne rend que les actives et POST …/tasks refuse un doublon : une tâche
+    // en pause ou inconnue ferait échouer chaque enregistrement. Le cache d'abord, relu une fois s'il n'en sait pas assez.
+    $aCreer = []; $aVerifier = [];
+    foreach ($demandes as $d) {
+        $deja = $d['nouvelle'] !== null ? vtControleExistant($d['nouvelle'], $d['module']) : null;
+        if ($d['tache'] !== null) { $aVerifier[$d['tache']] = ''; }
+        elseif ($deja !== null) { $aVerifier[$deja['tfb']] = $deja['nom']; }
+        else { $aCreer[] = $d['module']; }
+    }
+    if ($aVerifier !== []) {
+        $taches = vtTaches();
+        foreach ($aVerifier as $t => $_) { if (empty($taches[$t]['actif'])) { $taches = vtTaches(true); break; } }
+        foreach ($aVerifier as $t => $nomGarde) {
+            if (empty($taches[$t]['actif'])) {
+                $nom = trim((string) ($taches[$t]['nom'] ?? '')) ?: ($nomGarde ?: (vtControle($t)['nom'] ?? ''));
+                return $fin(false, 422, 'Tâche n° ' . $t . ($nom !== '' ? ' « ' . $nom . ' »' : '') . ' : '
+                    . (isset($taches[$t]) ? 'en pause dans TF Buddy' : 'absente de TF Buddy') . ', retirez-la du formulaire ou réactivez-la');
+            }
+        }
+    }
+
+    // 2. La structure, pour les seules tâches à créer.
     $subs = [];
     if ($aCreer !== []) {
         $subs = vtStructure($aCreer, true, $ops, $e);
@@ -535,15 +565,17 @@ function vtEcrireFormulaire(string $code, array $controles): array
         }
     }
 
-    // 2. Les tâches nouvelles, chacune inscrite dès sa création ; une référence ou un nom déjà inscrit reprend sa tâche.
+    // 3. Les tâches nouvelles, chacune inscrite dès sa création ; une référence ou un nom déjà inscrit reprend sa tâche.
     foreach ($demandes as $k => $d) {
         if ($d['nouvelle'] === null) { continue; }
         $n = $d['nouvelle'];
         $deja = vtControleExistant($n, $d['module']);
         if ($deja !== null) { $demandes[$k]['tache'] = $deja['tfb']; continue; }
-        $corps = ['subcategory_id' => $subs[$d['module']], 'name' => $n['nom'], 'description' => $n['description'], 'priority' => 3,
+        // Les champs du contrat de POST /tasks ; `description` (hors contrat) seulement donnée.
+        $corps = ['subcategory_id' => $subs[$d['module']], 'name' => $n['nom'], 'priority' => 3,
             'frequency' => null, 'day_of_week' => null, 'execution_time' => null, 'is_mandatory' => 0,
             'requires_photo' => $n['photo'] === 'obligatoire' ? 1 : 0, 'is_active' => 1];
+        if ($n['description'] !== '') { $corps['description'] = $n['description']; }
         $w = vtEcrire('Tâche « ' . $n['nom'] . ' »', 'POST', '/tasks', $corps, $ops);
         if (!$w['ok']) { return $fin(false, 502, $w['erreur']); }
         $id = vtIdRendu($w['reponse']);
@@ -566,12 +598,12 @@ function vtEcrireFormulaire(string $code, array $controles): array
         $voulu[] = $d['tache']; $moduleDe[$d['tache']] = $d['module']; $nomDe[$d['tache']] = $d['nouvelle']['nom'] ?? '';
     }
 
-    // 3. La checklist « Visite · <type> ».
+    // 4. La checklist « Visite · <type> ».
     $nomCl = VT_CHECKLIST_PREFIXE . $type['nom'];
     $cl = (int) ($type['tfbChecklistId'] ?? 0);
     if ($cl <= 0) {
-        $w = vtEcrire('Checklist « ' . $nomCl . ' »', 'POST', '/operational-framework/checklists',
-            ['name' => $nomCl, 'description' => 'Formulaire de la visite « ' . $type['nom'] . ' », écrit par le cockpit'], $ops);
+        // Le contrat : {name, workstation_id, execution_time} ; une checklist de visite n'a ni poste ni heure.
+        $w = vtEcrire('Checklist « ' . $nomCl . ' »', 'POST', '/operational-framework/checklists', ['name' => $nomCl], $ops);
         if (!$w['ok']) { return $fin(false, 502, $w['erreur']); }
         $cl = vtIdRendu($w['reponse']);
         if ($cl <= 0) { return $fin(false, 502, 'Checklist « ' . $nomCl . ' » créée sans identifiant lisible : vérifier dans TF Buddy avant de relancer'); }
@@ -583,16 +615,17 @@ function vtEcrireFormulaire(string $code, array $controles): array
         foreach ($liste as $x) { if ((int) ($x['id'] ?? $x['checklist_id'] ?? 0) === $cl) { $lue = $x; break; } }
         if ($lue === null) { return $fin(false, 502, 'Checklist n° ' . $cl . ' absente de TF Buddy', $cl); }
         if (trim((string) ($lue['name'] ?? '')) !== $nomCl) {
-            // Le PATCH demande le nom et efface la description omise : le corps complet relu, le nom changé.
-            $corps = ['name' => $nomCl, 'description' => (string) ($lue['description'] ?? ''),
-                'workstation_id' => isset($lue['workstation_id']) ? (int) $lue['workstation_id'] : null, 'execution_time' => $lue['execution_time'] ?? null];
-            if (array_key_exists('is_active', $lue)) { $corps['is_active'] = $lue['is_active']; }
+            // Le PATCH (contrat : name, workstation_id, execution_time) demande le nom et remet à zéro ce qu'on n'envoie pas :
+            // le corps complet relu, le nom changé ; une description ou un état lus sont renvoyés tels quels.
+            $corps = ['name' => $nomCl, 'workstation_id' => isset($lue['workstation_id']) ? (int) $lue['workstation_id'] : null,
+                'execution_time' => $lue['execution_time'] ?? null];
+            foreach (['description', 'is_active'] as $k) { if (isset($lue[$k])) { $corps[$k] = $lue[$k]; } }
             $w = vtEcrire('Renommer la checklist', 'PATCH', '/operational-framework/checklists/' . $cl, $corps, $ops);
             if (!$w['ok']) { return $fin(false, 502, $w['erreur'], $cl); }
         }
     }
 
-    // 4. Les lignes : ajoutées, retirées, puis l'ordre entier.
+    // 5. Les lignes : ajoutées, retirées, puis l'ordre entier.
     $avant = vtChecklistTaches($cl);
     if ($avant === null) { return $fin(false, 502, 'GET /operational-framework/checklists/' . $cl . '/tasks refusé', $cl); }
     foreach (array_diff($voulu, $avant) as $t) {
@@ -606,7 +639,7 @@ function vtEcrireFormulaire(string $code, array $controles): array
     $w = vtEcrire('Ordre de la checklist', 'POST', '/operational-framework/checklists/' . $cl . '/tasks/reorder', ['task_ids' => $voulu], $ops);
     if (!$w['ok']) { return $fin(false, 502, $w['erreur'], $cl); }
 
-    // 5. La relecture : le type ne change que si TF Buddy a l'ordre demandé.
+    // 6. La relecture : le type ne change que si TF Buddy a l'ordre demandé.
     $noms = [];
     $relu = vtChecklistTaches($cl, $noms);
     if ($relu === null) { return $fin(false, 502, 'Checklist non relue après l’écriture', $cl); }

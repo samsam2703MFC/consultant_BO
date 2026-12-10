@@ -65,8 +65,6 @@ final class PanelApi
     public static array $etat = [];
     /** Vrai : POST …/tasks/reorder répond sans rien changer. */
     public static bool $ordreIgnore = false;
-    /** Vrai : une création répond l'ancienne enveloppe {data: {id}} au lieu de celle du contrat (bancs pas encore passés au contrat). */
-    public static bool $formeAncienne = false;
 
     public static function utiliser(array $cfg): void { self::$utilise = $cfg; }
     public static function configured(): bool { return true; }
@@ -87,6 +85,10 @@ final class PanelApi
             // Le contrat : les listes du panel sont des tableaux nus.
             $d = self::$reponses[$p] ?? [];
             if (isset(self::$etat[$p])) { $d = array_merge(self::liste($d), array_values(self::$etat[$p])); }
+            // Les lignes d'une checklist (contrat) : id du lien, checklist_id, task_id, sort_order.
+            if (preg_match('#^/operational-framework/checklists/(\d+)/tasks$#', $p, $x)) {
+                foreach (array_values($d) as $i => $e) { $d[$i] = $e + ['checklist_id' => (int) $x[1], 'sort_order' => $i + 1, 'note' => '']; }
+            }
             return ['code' => 200, 'data' => $d, 'erreur' => null];
         }
         if ($m === 'POST' && $p === self::$muet) { return ['code' => 201, 'data' => null, 'erreur' => null]; }
@@ -107,7 +109,7 @@ final class PanelApi
             if (preg_match('#^/operational-framework/structure/sections/(\d+)/categories$#', $p, $x)) { $col = '/operational-framework/structure/categories'; $el['section_id'] = (int) $x[1]; }
             self::$etat[$col][$id] = $el;
             // Le contrat : 201 {status, message, inserted_id}.
-            return ['code' => 201, 'data' => self::$formeAncienne ? ['data' => ['id' => $id]] : ['status' => 'success', 'message' => 'Created', 'inserted_id' => $id], 'erreur' => null];
+            return ['code' => 201, 'data' => ['status' => 'success', 'message' => 'Created', 'inserted_id' => $id], 'erreur' => null];
         }
         if (preg_match('#^(.+)/(\d+)$#', $p, $x) && isset(self::$etat[$x[1]])) {
             if ($m === 'PATCH' && isset(self::$etat[$x[1]][(int) $x[2]])) { self::$etat[$x[1]][(int) $x[2]] = array_merge(self::$etat[$x[1]][(int) $x[2]], $b ?? []); }
@@ -119,7 +121,7 @@ final class PanelApi
         if ($m === 'DELETE') { return ['code' => 200, 'data' => ['status' => 'success', 'message' => 'Deleted'], 'erreur' => null]; }
         return ['code' => 204, 'data' => null, 'erreur' => null];
     }
-    public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null; self::$etat = []; self::$ordreIgnore = false; self::$formeAncienne = false; }
+    public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null; self::$etat = []; self::$ordreIgnore = false; }
 }
 function setting(string $k, mixed $d = null): mixed
 {
@@ -360,12 +362,16 @@ echo "Le formulaire d'un type écrit dans TF Buddy (Task 3)\n";
 function formRemettre(): void
 {
     PanelApi::remettre(); oublierCache();
-    PanelApi::$formeAncienne = true;
     Db::exec('DELETE FROM con_controle');
     Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', ['visitesTypes']);
     // La tâche que le magasin fait déjà (« du magasin ») : dans GET /tasks, jamais dans con_controle.
-    PanelApi::$reponses['/tasks'] = ['data' => [['id' => 4813, 'name' => 'Sol zone production propre', 'subcategory_id' => 12, 'priority' => 2,
-        'frequency' => 'DAILY', 'day_of_week' => null, 'execution_time' => '10:00:00', 'is_mandatory' => 1, 'requires_photo' => 1, 'product_id' => null, 'is_active' => 1]]];
+    PanelApi::$reponses['/tasks'] = [['id' => 4813, 'name' => 'Sol zone production propre', 'subcategory_id' => 12, 'priority' => 2,
+        'frequency' => 'DAILY', 'day_of_week' => null, 'execution_time' => '10:00:00', 'is_mandatory' => 1, 'requires_photo' => 1, 'product_id' => null, 'is_active' => 1]];
+}
+/** Des tâches que le magasin fait, actives (ou non) dans GET /tasks. */
+function tachesMagasin(array $ids, int $actif = 1): void
+{
+    foreach ($ids as $id) { PanelApi::$reponses['/tasks'][] = ['id' => $id, 'name' => 'Tâche ' . $id, 'subcategory_id' => 12, 'priority' => 3, 'is_active' => $actif]; }
 }
 function ecrits(?string $methode = null): array
 {
@@ -389,12 +395,11 @@ verifie('formulaire : premier enregistrement, les écritures dans l\'ordre', ecr
     'POST ' . $cl, 'POST ' . $cl . '/106/tasks', 'POST ' . $cl . '/106/tasks', 'POST ' . $cl . '/106/tasks', 'POST ' . $cl . '/106/tasks/reorder'],
     json_encode(ecritsEn(), JSON_UNESCAPED_UNICODE));
 $posts = ecrits('POST');
-verifie('formulaire : la structure « Visites › Visites › <module> »', $posts[0][2] === ['name' => 'Visites'] && $posts[1][2] === ['name' => 'Visites']
-    && $posts[2][2] === ['name' => 'Hygiène'] && $posts[3][2] === ['name' => 'Produit'], json_encode(array_column(array_slice($posts, 0, 4), 2), JSON_UNESCAPED_UNICODE));
+verifie('formulaire : la structure « Visites › Visites › <module> »', $posts[0][2] === ['name' => 'Visites'] && $posts[1][2] === ['section_id' => 100, 'name' => 'Visites']
+    && $posts[2][2] === ['category_id' => 101, 'name' => 'Hygiène'] && $posts[3][2] === ['category_id' => 101, 'name' => 'Produit'], json_encode(array_column(array_slice($posts, 0, 4), 2), JSON_UNESCAPED_UNICODE));
 verifie('formulaire : le néerlandais par name-aliases', ecrits('PATCH')[0][2] === ['lang_code' => 'nl', 'alias' => 'Handwasbak bevoorraad']
     && ecrits('PATCH')[1][2] === ['lang_code' => 'nl', 'alias' => 'Allergenenlabels'], json_encode(ecrits('PATCH'), JSON_UNESCAPED_UNICODE));
-verifie('formulaire : la checklist « Visite · <type> », sans poste ni heure', $posts[6][2]['name'] === 'Visite · Hygiène et qualité'
-    && ($posts[6][2]['workstation_id'] ?? null) === null && ($posts[6][2]['execution_time'] ?? null) === null, json_encode($posts[6][2], JSON_UNESCAPED_UNICODE));
+verifie('formulaire : la checklist « Visite · <type> », sans poste ni heure', $posts[6][2] === ['name' => 'Visite · Hygiène et qualité'], json_encode($posts[6][2], JSON_UNESCAPED_UNICODE));
 verifie('formulaire : les lignes, puis l\'ordre entier', array_column(array_column(array_slice($posts, 7, 3), 2), 'task_id') === [104, 4813, 105]
     && $posts[10][2] === ['task_ids' => [104, 4813, 105]], json_encode(array_slice($posts, 7), JSON_UNESCAPED_UNICODE));
 $iReorder = array_search(['POST', $cl . '/106/tasks/reorder', ['task_ids' => [104, 4813, 105]]], PanelApi::$lus, true);
@@ -425,9 +430,14 @@ $c0 = $tachesPost[0][2]; $c1 = $tachesPost[1][2];
 verifie('formulaire : tâche sans fréquence ni niveau', array_key_exists('frequency', $c0) && $c0['frequency'] === null && $c0['priority'] === 3
     && $c0['is_mandatory'] === 0 && $c0['is_active'] === 1 && $c0['requires_photo'] === 0 && $c1['requires_photo'] === 1 && $c0['subcategory_id'] === 102
     && $c1['subcategory_id'] === 103 && ($c0['day_of_week'] ?? null) === null && ($c0['execution_time'] ?? null) === null && $c0['name'] === 'Lave-mains approvisionné'
+    && !array_key_exists('description', $c0)
     && !array_filter(PanelApi::$lus, static fn (array $e): bool => str_contains($e[1], 'position-levels') || str_contains($e[1], '/levels/')), json_encode([$c0, $c1], JSON_UNESCAPED_UNICODE));
 
 echo "relance\n";
+formRemettre();
+verifie('formulaire : la doublure crée comme le contrat (201 {status, message, inserted_id}), et c’est lu',
+    PanelApi::requete('POST', '/x', [])['data'] === ['status' => 'success', 'message' => 'Created', 'inserted_id' => 100]
+    && vtIdRendu(['status' => 'success', 'message' => 'Created', 'inserted_id' => 7]) === 7 && vtIdRendu(['data' => ['inserted_id' => 8]]) === 8);
 formRemettre();
 PanelApi::$refuse['POST /operational-framework/checklists/\d+/tasks'] = 500;
 $r = vtEcrireFormulaire('hygiene', $controles);
@@ -452,14 +462,15 @@ verifie('formulaire : la structure retrouvée, une seule tâche créée', $r['ok
 
 echo "retrait et ordre\n";
 formRemettre();
-PanelApi::$etat[$cl] = [300 => ['id' => 300, 'name' => 'Visite · Hygiène et qualité', 'description' => 'Le formulaire', 'workstation_id' => null, 'execution_time' => null]];
+tachesMagasin([201, 202, 203]);
+PanelApi::$etat[$cl] = [300 => ['id' => 300, 'name' => 'Visite · Hygiène et qualité', 'workstation_id' => null, 'workstation_name' => null, 'execution_time' => null, 'tasks' => []]];
 PanelApi::$etat[$cl . '/300/tasks'] = [1 => ['id' => 1, 'task_id' => 201], 2 => ['id' => 2, 'task_id' => 202], 3 => ['id' => 3, 'task_id' => 203]];
 viSettingSet('visitesTypes', [['code' => 'hygiene', 'nom' => 'Hygiène et qualité', 'tfbChecklistId' => 300, 'formulaire' => [
     ['tache' => 201, 'module' => 'hygiene', 'nom' => 'A'], ['tache' => 202, 'module' => 'hygiene', 'nom' => 'B'], ['tache' => 203, 'module' => 'hygiene', 'nom' => 'C']]]]);
 $r = vtEcrireFormulaire('hygiene', [['tache' => 203, 'module' => 'hygiene', 'nouvelle' => null], ['tache' => 201, 'module' => 'hygiene', 'nouvelle' => null]]);
 verifie('formulaire : retrait et ordre', ecritsEn() === ['DELETE ' . $cl . '/300/tasks/202', 'POST ' . $cl . '/300/tasks/reorder']
     && ecrits('POST')[0][2] === ['task_ids' => [203, 201]] && $r['ok'] === true && array_column(vcType('hygiene')['formulaire'], 'tache') === [203, 201]
-    && array_column(vcType('hygiene')['formulaire'], 'nom') === ['C', 'A'], json_encode([ecritsEn(), $r['erreur']], JSON_UNESCAPED_UNICODE));
+    && array_column(vcType('hygiene')['formulaire'], 'nom') === ['Tâche 203', 'Tâche 201'], json_encode([ecritsEn(), $r['erreur']], JSON_UNESCAPED_UNICODE));
 $n = count(PanelApi::$ecrits);
 $r = vtEcrireFormulaire('hygiene', [['tache' => 203, 'module' => 'hygiene', 'nouvelle' => null], ['tache' => 201, 'module' => 'hygiene', 'nouvelle' => null]]);
 viSettingSet('visitesTypes', [['code' => 'hygiene', 'nom' => 'Hygiène renommée', 'tfbChecklistId' => 300, 'formulaire' => vcType('hygiene')['formulaire']]]);
@@ -467,12 +478,13 @@ $m = count(PanelApi::$ecrits);
 $r = vtEcrireFormulaire('hygiene', [['tache' => 203, 'module' => 'hygiene', 'nouvelle' => null], ['tache' => 201, 'module' => 'hygiene', 'nouvelle' => null]]);
 $patch = array_values(array_filter(array_slice(PanelApi::$ecrits, $m), static fn (array $e): bool => $e[0] === 'PATCH'));
 verifie('formulaire : la checklist renommée avec son corps complet relu, seulement quand le nom change', count(array_slice(PanelApi::$ecrits, $n, $m - $n)) === 1
-    && count($patch) === 1 && $patch[0][1] === $cl . '/300' && $patch[0][2]['name'] === 'Visite · Hygiène renommée' && $patch[0][2]['description'] === 'Le formulaire'
-    && array_key_exists('workstation_id', $patch[0][2]) && $r['ok'] === true, json_encode(array_slice(PanelApi::$ecrits, $n), JSON_UNESCAPED_UNICODE));
+    && count($patch) === 1 && $patch[0][1] === $cl . '/300' && $patch[0][2] === ['name' => 'Visite · Hygiène renommée', 'workstation_id' => null, 'execution_time' => null]
+    && $r['ok'] === true, json_encode(array_slice(PanelApi::$ecrits, $n), JSON_UNESCAPED_UNICODE));
 
 echo "ordre relu différent\n";
 formRemettre();
-PanelApi::$etat[$cl] = [300 => ['id' => 300, 'name' => 'Visite · Hygiène et qualité', 'description' => '']];
+tachesMagasin([201, 202]);
+PanelApi::$etat[$cl] = [300 => ['id' => 300, 'name' => 'Visite · Hygiène et qualité']];
 PanelApi::$etat[$cl . '/300/tasks'] = [1 => ['id' => 1, 'task_id' => 201], 2 => ['id' => 2, 'task_id' => 202]];
 $formAvant = [['tache' => 201, 'module' => 'hygiene', 'nom' => 'A'], ['tache' => 202, 'module' => 'hygiene', 'nom' => 'B']];
 viSettingSet('visitesTypes', [['code' => 'hygiene', 'nom' => 'Hygiène et qualité', 'tfbChecklistId' => 300, 'formulaire' => $formAvant]]);
@@ -485,13 +497,14 @@ verifie('formulaire : ordre relu différent → ok false, type inchangé', $r['o
 echo "vtPatchTache\n";
 formRemettre();
 controle(900, ['ref' => 'vitrine16', 'visite_seule' => 1, 'nom' => 'Ancien']);
-$lue = ['id' => 900, 'subcategory_id' => 102, 'name' => 'Ancien', 'description' => 'La vitrine', 'priority' => 2, 'frequency' => null, 'day_of_week' => null,
-    'execution_time' => null, 'is_mandatory' => 0, 'requires_photo' => 1, 'product_id' => 55, 'is_active' => 1, 'reference_image' => 'vitrine.jpg'];
+// GET /tasks (contrat) : la description sous base_description, reference_image un objet.
+$lue = ['id' => 900, 'subcategory_id' => 102, 'name' => 'Ancien', 'base_description' => 'La vitrine', 'priority' => 2, 'frequency' => null, 'day_of_week' => null,
+    'execution_time' => null, 'is_mandatory' => 0, 'requires_photo' => 1, 'product_id' => 55, 'is_active' => 1, 'reference_image' => ['attachment_id' => 3, 'url' => 'https://x.invalide/v.jpg']];
 PanelApi::$etat['/tasks'] = [900 => $lue];
 $p = vtPatchTache(900, ['nom' => 'X']);
 $corps = ecrits('PATCH')[0][2] ?? [];
 $champs = ['subcategory_id', 'name', 'description', 'priority', 'frequency', 'day_of_week', 'execution_time', 'is_mandatory', 'requires_photo', 'product_id', 'is_active'];
-$attendu = array_intersect_key($lue, array_flip($champs)); $attendu['name'] = 'X';
+$attendu = array_intersect_key($lue, array_flip($champs)); $attendu['name'] = 'X'; $attendu['description'] = 'La vitrine';
 ksort($corps); ksort($attendu);
 verifie('formulaire : PATCH d\'une tâche de visite renvoie tous ses champs relus', ecritsEn() === ['PATCH /tasks/900'] && $corps === $attendu
     && $p['ok'] === true && count($p['operations']) === 1 && vtControle(900)['nom'] === 'X', json_encode([$corps, $p], JSON_UNESCAPED_UNICODE));
@@ -510,10 +523,36 @@ verifie('formulaire : deux contrôles nouveaux de même référence, une seule t
     && count($lignes) === 1 && $lignes[0]['ref'] === 'frigo' && $lignes[0]['reponse'] === 'nombre' && $lignes[0]['unite'] === '°C'
     && array_column(vcType('hygiene')['formulaire'], 'tache') === [(int) $lignes[0]['tfb_task_id']], json_encode([$r['erreur'], $lignes], JSON_UNESCAPED_UNICODE));
 formRemettre();
+tachesMagasin([4812]);
 controle(4812, ['ref' => 'frigo', 'module' => 'hygiene', 'reponse' => 'nombre']);
 $r = vtEcrireFormulaire('hygiene', [$deux[0]]);
 verifie('formulaire : une référence déjà inscrite reprend sa tâche', $r['ok'] === true && !in_array('POST /tasks', ecritsEn(), true)
     && array_column(vcType('hygiene')['formulaire'], 'tache') === [4812] && $r['relu'] === [4812], json_encode([$r['erreur'], ecritsEn()], JSON_UNESCAPED_UNICODE));
+
+echo "tâches en pause ou inconnues\n";
+formRemettre();
+tachesMagasin([4820], 0);
+$r = vtEcrireFormulaire('hygiene', [['tache' => 4813, 'module' => 'hygiene', 'nouvelle' => null], ['tache' => 4820, 'module' => 'hygiene', 'nouvelle' => null]]);
+verifie('formulaire : une tâche en pause dans TF Buddy → 422 qui la nomme, rien d’écrit', $r['ok'] === false && $r['statut'] === 422
+    && str_contains((string) $r['erreur'], '4820') && str_contains((string) $r['erreur'], 'Tâche 4820') && str_contains((string) $r['erreur'], 'pause')
+    && PanelApi::$ecrits === [] && vcType('hygiene')['tfbChecklistId'] === null, json_encode($r, JSON_UNESCAPED_UNICODE));
+$r = vtEcrireFormulaire('hygiene', [['tache' => 999999, 'module' => 'hygiene', 'nouvelle' => null]]);
+verifie('formulaire : une tâche inconnue → 422 qui la nomme, rien d’écrit', $r['ok'] === false && $r['statut'] === 422
+    && str_contains((string) $r['erreur'], '999999') && str_contains((string) $r['erreur'], 'absente') && PanelApi::$ecrits === [], json_encode($r, JSON_UNESCAPED_UNICODE));
+formRemettre();
+vtTaches(true);   // le cache du jour ne connaît que 4813
+tachesMagasin([4821]);
+PanelApi::$lus = [];
+$r = vtEcrireFormulaire('hygiene', [['tache' => 4821, 'module' => 'hygiene', 'nouvelle' => null]]);
+$lectures = count(array_filter(PanelApi::$lus, static fn (array $e): bool => $e[0] === 'GET' && $e[1] === '/tasks'));
+verifie('formulaire : une tâche absente du cache le fait relire une fois', $r['ok'] === true && array_column(vcType('hygiene')['formulaire'], 'tache') === [4821]
+    && $lectures === 2, json_encode([$r['erreur'], $lectures], JSON_UNESCAPED_UNICODE));
+formRemettre();
+controle(4830, ['ref' => 'pause', 'visite_seule' => 1, 'nom' => 'Contrôle en pause']);
+tachesMagasin([4830], 0);
+$r = vtEcrireFormulaire('hygiene', [['tache' => null, 'module' => 'hygiene', 'nouvelle' => ['nom' => 'Autre nom', 'ref' => 'pause']]]);
+verifie('formulaire : une tâche reprise par sa référence et en pause → 422, rien d’écrit', $r['ok'] === false && $r['statut'] === 422
+    && str_contains((string) $r['erreur'], '4830') && PanelApi::$ecrits === [], json_encode($r, JSON_UNESCAPED_UNICODE));
 
 echo "la route\n";
 formRemettre();
