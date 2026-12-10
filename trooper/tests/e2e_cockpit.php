@@ -44,7 +44,7 @@ ok('mauvais mot de passe : refusé', $c === 401 && str_contains($j['erreur'], 'i
 ok('mot de passe du siège : connecté (cookie du cockpit)', $c === 200 && $j['connecte'] && $j['cockpit']);
 [$c, , $j] = $http('GET', 'etat.php');
 ok('etat : la clé vient d\'erp_cles, masquée ; modèle Fable 5.2', $c === 200 && $j['cle']['connectee'] && str_contains($j['cle']['source'], 'erp_cles') && !str_contains(json_encode($j), 'factice') && $j['modele'] === 'claude-fable-5-2', substr(json_encode($j), 0, 300));
-ok('tables ai_tro_ créées dans la base du cockpit (17 : les 13 d\'avant, les personnes, les sessions, le savoir des postes, les contrôles)', (int) Db::row("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema = 'atelierby_db' AND table_name LIKE 'ai\\_tro\\_%'")['n'] === 17);
+ok('tables ai_tro_ créées dans la base du cockpit (18 : les 13 d\'avant, les personnes, les sessions, le savoir des postes, les contrôles, les dépenses des boutiques)', (int) Db::row("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema = 'atelierby_db' AND table_name LIKE 'ai\\_tro\\_%'")['n'] === 18);
 // la base de test garde les passages d'avant, et leurs dépenses : sans plafond du jour pour ce test (sinon, au 5e passage du
 // jour, Troop se tait : « Plafond du jour atteint »)
 Db::exec("INSERT INTO ai_tro_reglages (cle, val, secret, maj) VALUES ('budget.jour', '0', 0, NOW()) ON DUPLICATE KEY UPDATE val = '0'");
