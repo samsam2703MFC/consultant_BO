@@ -49,7 +49,8 @@ function setting(string $k, mixed $d = null): mixed
     return $r === null ? $d : json_decode((string) $r['value'], true);
 }
 function journalAdd(string $actor, string $kind, ?string $project, string $message): void {}
-function ep_stores(): array { return [['id' => '1', 'nom' => 'Atelier - Magasin A', 'status' => 'Ouvert']]; }
+// `fr` : le franchisé du magasin (l'exploitant de la table des magasins), nom d'exemple.
+function ep_stores(): array { return [['id' => '1', 'nom' => 'Atelier - Magasin A', 'status' => 'Ouvert', 'fr' => 'Franchisé A']]; }
 function ep_consultants(): array { return [['id' => 'c1', 'nom' => 'Consultant A']]; }
 function rapBaseUrl(): string { return 'https://…'; }
 final class Smtp

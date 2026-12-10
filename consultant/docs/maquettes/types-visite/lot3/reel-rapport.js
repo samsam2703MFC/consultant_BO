@@ -168,7 +168,7 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   verifier('la transcription en tête de la colonne de droite : « 1 h 08 · 3 voix · français »', await p.evaluate(() => { const d = document.querySelector('.sva-rap > .sv-pile:last-child > .mko-carte');
     return !!d && d.classList.contains('sva-l3-t') && d.querySelector('.mko-lab').textContent === 'La transcription' && d.querySelector('.mko-mini').textContent === '1 h 08 · 3 voix · français'; }));
   const voix = await p.evaluate(() => [...new Set([...document.querySelectorAll('.sva-l3-seg b')].map(e => e.textContent))]);
-  verifier('les voix nommées : le consultant, le franchisé, « Voix 3 »', JSON.stringify(voix) === JSON.stringify(['Consultant A', 'Franchisé', 'Voix 3']), JSON.stringify(voix));
+  verifier('les voix nommées : le consultant, le franchisé par son nom (celui du magasin), « Voix 3 »', JSON.stringify(voix) === JSON.stringify(['Consultant A', 'Franchisé A', 'Voix 3']), JSON.stringify(voix));
   verifier('11 passages, l’heure de chacun', (await texte('.sva-l3-seg')).length === 11 && (await texte('.sva-l3-seg small'))[0] === '00:02:10', JSON.stringify(await texte('.sva-l3-seg small')));
   verifier('« Le son a été effacé le 09/12 à 10:52, la transcription faite. »', (await texte('.sva-l3-t .mko-mu')).includes('Le son a été effacé le 09/12 à 10:52, la transcription faite.'), JSON.stringify(await texte('.sva-l3-t .mko-mu')));
   verifier('les points proposés d’après l’enregistrement : décochés', await p.evaluate(() => { const l = [...document.querySelectorAll('.sva-l3-pl')].filter(e => /proposé d’après l’enregistrement · échéance/.test(e.textContent));

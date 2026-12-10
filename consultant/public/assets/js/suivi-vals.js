@@ -1138,8 +1138,9 @@ function rapAuto(app, id, d, F, envoye){
   if (T) {
     const roles = T.locuteurs || {}, ordre = [];
     segs.forEach(g => { if (!ordre.includes(g.locuteur)) { ordre.push(g.locuteur); } });
-    const v = d.visite || {};
-    const voix = l => roles[l] === 'consultant' ? { nom: v.consultantNom || 'Consultant', cls: 'c' } : roles[l] === 'franchise' ? { nom: 'Franchisé', cls: 'f' } : { nom: 'Voix ' + (ordre.indexOf(l) + 1), cls: 'e' };
+    // Le franchisé par son nom, celui du magasin (`magasin.fr`, l'exploitant) ; « Franchisé » quand le magasin n'en a pas.
+    const v = d.visite || {}, franchise = (d.magasin && d.magasin.fr) || 'Franchisé';
+    const voix = l => roles[l] === 'consultant' ? { nom: v.consultantNom || 'Consultant', cls: 'c' } : roles[l] === 'franchise' ? { nom: franchise, cls: 'f' } : { nom: 'Voix ' + (ordre.indexOf(l) + 1), cls: 'e' };
     const langue = T.langue ? LANGUES_SON[String(T.langue).toLowerCase()] || T.langue : '';
     L.carte = { mini: [dureeT, ordre.length ? ordre.length + ' voix' : '', langue].filter(Boolean).join(' · '),
       sel: sel ? { nom: RAP_CHAMPS[sel], n: pl(vus.size, 'passage') } : null, tout: () => app.setState({ svRapSel: null }),

@@ -104,13 +104,14 @@ les rend tous ; l'envoi grisé jusqu'au dernier champ validé, puis actif ; aucu
 
 | Fichier | À comparer à | Écarts |
 |---|---|---|
-| `reel-rapport.png` | `apres-rapport.png` | Une carte « Le score de la visite » de plus dans la colonne de gauche : le code la calcule d'après les 7 points de la checklist de l'exemple (la maquette n'avait pas de score). Les points sont dans l'ordre du serveur, par priorité (P1 de la tablette, P1 proposé, P2, P2) et non deux de la tablette puis deux proposés. La deuxième voix s'appelle « Franchisé » : la visite ne porte pas le nom du franchisé (la maquette : « Franchisé A »). « Clients » validé dit « Consultant A · 10/12 10:19 » (qui et quand, comme « La phrase »). En bas du rail, « Quitter » (l'écran tourne avec l'API, la maquette sans). Le reste est le même. |
+| `reel-rapport.png` | `apres-rapport.png` | Une carte « Le score de la visite » de plus dans la colonne de gauche : le code la calcule d'après les 7 points de la checklist de l'exemple (la maquette n'avait pas de score). Les points sont dans l'ordre du serveur, par priorité (P1 de la tablette, P1 proposé, P2, P2) et non deux de la tablette puis deux proposés. « Clients » validé dit « Consultant A · 10/12 10:19 » (qui et quand, comme « La phrase »). En bas du rail, « Quitter » (l'écran tourne avec l'API, la maquette sans). Le reste est le même. |
 | `reel-rapport-transcription.png` | `apres-rapport-transcription.png` | La carte dit « Son reçu, la dernière tranche à HH:MM ; le brouillon suit. » et « Sans brouillon le … à HH:MM, l'envoi se débloque. » avec l'heure de la machine (la dernière tranche est posée 20 min avant la capture). La durée reçue et l'heure d'envoi à ElevenLabs ne sont pas dans les données avant la transcription : elles n'y sont pas. La carte du score en plus, comme ci-dessus. |
 | `reel-rapport-sans-brouillon.png` | `apres-rapport-sans-brouillon.png` | La raison dit « ElevenLabs n'a pas répondu, deux essais. Noté au journal. » sans les heures des essais (elles ne sont pas gardées). La carte du score en plus. Le reste est le même ; l'envoi est libre et la phrase d'introduction est celle d'aujourd'hui. |
 
 Ce que les maquettes ne montraient pas, choisi pour le code : un point proposé d'après l'enregistrement s'ouvre d'un clic sur son
 titre (la ligne d'édition des points de la tablette) ; la transcription défile dans sa carte au-delà de 1 200 px ; la raison sans
 brouillon dit « Aucun son reçu. » sans transcription, « L'IA n'a pas répondu, deux essais. » quand l'échec vient du brouillon, et
-« Aucun brouillon 24 h après la dernière tranche. » quand le délai est passé ; les voix sans rôle connu s'appellent « Voix N » dans
-l'ordre où elles parlent. « Enregistrer » et l'envoi, pour toutes les visites, n'envoient que ce qui a changé depuis l'ouverture
-de l'écran (le serveur accepte un corps partiel) : la phrase par défaut non retouchée n'est plus réécrite, le serveur la recalcule.
+« Aucun brouillon 24 h après la dernière tranche. » quand le délai est passé ; la voix du franchisé porte le nom du franchisé du magasin (`magasin.fr`
+de la vue, « Franchisé » quand le magasin n'en a pas) ; les voix sans rôle connu s'appellent « Voix N » dans l'ordre où elles parlent. « Enregistrer » et l'envoi, pour toutes les visites, n'envoient que ce qui a changé depuis l'ouverture
+de l'écran (le serveur accepte un corps partiel) : la phrase par défaut non retouchée n'est plus réécrite, le serveur la recalcule, la même pour l'écran, le
+courriel, le PDF et son aperçu, la page du franchisé (`suRapportPhraseDefaut`).

@@ -1095,6 +1095,20 @@ function ep_suivi_rapport(): array
     return suRapportVue($v);
 }
 
+/**
+ * La phrase du rapport quand le bureau n'en a pas écrit : la seule, pour l'écran, le courriel, le PDF (et son aperçu) et la
+ * page du franchisé. Le cockpit n'envoie plus la phrase restée telle qu'à l'ouverture (10/12/2026) : elle se recalcule ici.
+ * `$plans` (suRapportPlans) et `$ck` (suChecklistBilan) relus s'ils ne sont pas donnés.
+ */
+function suRapportPhraseDefaut(array $v, ?array $plans = null, ?array $ck = null): string
+{
+    $plans ??= suRapportPlans($v, suJson($v['rapport'] ?? null));
+    $ck ??= suChecklistBilan($v);
+    $n = count(array_filter($plans, static fn ($p) => $p['inclus']));
+    return suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), 'fr') . ' : ' . $ck['ok'] . ' / ' . $ck['total'] . ' points conformes'
+        . ($n ? ', ' . $n . ' point' . ($n > 1 ? 's' : '') . ' à travailler.' : '.');
+}
+
 function suRapportVue(array $v): array
 {
     $shop = (string) $v['shop_id']; $r = suJson($v['rapport'] ?? null);
@@ -1102,11 +1116,7 @@ function suRapportVue(array $v): array
     $regles = suRegles(); $tel = suTel($shop, suMagasinRegle($shop, $regles));
     $contenu = suRapportContenu($v); $ck = suChecklistBilan($v);
     $plans = suRapportPlans($v, $r);
-    if ($contenu['phrase'] === '') {
-        $n = count(array_filter($plans, static fn ($p) => $p['inclus']));
-        $contenu['phrase'] = suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), 'fr') . ' : ' . $ck['ok'] . ' / ' . $ck['total'] . ' points conformes'
-            . ($n ? ', ' . $n . ' point' . ($n > 1 ? 's' : '') . ' à travailler.' : '.');
-    }
+    if ($contenu['phrase'] === '') { $contenu['phrase'] = suRapportPhraseDefaut($v, $plans, $ck); }
     $copies = [];
     foreach (array_unique(array_filter(array_merge($roles['copie'], [$roles['responsable']]))) as $id) {
         if ($id === $roles['envoie']) { continue; }
@@ -1314,7 +1324,7 @@ function suRapportEnvoyer(array $v, string $qui, bool $renvoyer = false): array
     $v = Db::row('SELECT * FROM con_visite WHERE id = ?', [(int) $v['id']]);
     // Le PDF, dans la langue du franchisé ; le courriel, avec les copies.
     $l = suLangue($shop); $plans = suRapportPlans($v, $r); $contenu = suRapportContenu($v);
-    if ($contenu['phrase'] === '') { $contenu['phrase'] = suRapportVue($v)['contenu']['phrase']; }
+    if ($contenu['phrase'] === '') { $contenu['phrase'] = suRapportPhraseDefaut($v, $plans); }
     $pdf = function_exists('rapPdfRendu') ? rapPdfRendu(suRapportHtml($v, $l), ['rapport' => suL('titre', $l), 'magasin' => viMagasins()[$shop]['nom'] ?? $court, 'genere' => date('d/m/Y à H:i'), 'envoye' => date('d/m/Y')]) : null;
     $pieces = $pdf !== null ? [['nom' => 'rapport-visite-' . preg_replace('/[^\w-]/', '', $court) . '-' . $v['prevu_le'] . '.pdf', 'type' => 'application/pdf', 'contenu' => $pdf]] : [];
     $roles = suRoles($v);
@@ -1548,7 +1558,7 @@ function suRapportHtml(array $v, string $l): string
     $c = suRapportContenu($v); $ck = suChecklistBilan($v);
     $plans = array_values(array_filter(suRapportPlans($v, $r), static fn ($p) => $p['inclus'] && $p['statut'] !== 'interne'));
     $photos = array_values(array_filter(suRapportPhotos($v, $r), static fn ($p) => $p['inclus']));
-    if ($c['phrase'] === '') { $c['phrase'] = $ck['ok'] . ' / ' . $ck['total'] . ' ' . suL('conformes', $l) . '.'; }
+    if ($c['phrase'] === '') { $c['phrase'] = suRapportPhraseDefaut($v, suRapportPlans($v, $r), $ck); }
     $racine = realpath(__DIR__ . '/../../public') ?: (__DIR__ . '/../../public');
     $h = '<div style="font-family:Gotham,Helvetica,Arial,sans-serif;color:#1c1a17;font-size:12.5px;line-height:1.55">'
         . '<div style="font-family:Gotham,Helvetica,Arial,sans-serif;font-size:22px;color:#8D1D2C;margin:0 0 2px">' . $e(suL('titre', $l)) . ' — ' . $e(suCourt($shop)) . '</div>'
@@ -2077,7 +2087,7 @@ function ep_suivi_franchise(): array
                     'couleur' => $nivC[(int) ($x['niveau'] ?? 3)] ?? '#B0792A', 'grav' => suL('rp_' . (int) ($x['niveau'] ?? 3), $l), 'n' => (int) ($x['niveau'] ?? 3)], array_values((array) ($p['reperes'] ?? [])))],
                 array_values(array_filter(suRapportPhotos($v, $r), static fn ($p) => $p['inclus'])));
             $raps[] = ['id' => (int) $v['id'], 'le' => $v['prevu_le'], 'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => $v['consultant_nom'],
-                'checklist' => ['ok' => $ck['ok'], 'total' => $ck['total']], 'ancien' => $ancien, 'phrase' => $ancien ? '' : ($c['phrase'] ?: suRapportVue($v)['contenu']['phrase']),
+                'checklist' => ['ok' => $ck['ok'], 'total' => $ck['total']], 'ancien' => $ancien, 'phrase' => $ancien ? '' : ($c['phrase'] ?: suRapportPhraseDefaut($v, null, $ck)),
                 'positif' => $ancien ? '' : $c['positif'], 'reco' => $c['reco'], 'causes' => $ancien ? [] : array_map(static fn ($k) => suL('c_' . $k, $l), $c['causes']),
                 'diagnostic' => $ancien ? '' : $c['diagnostic'], 'points' => array_map(static fn ($p) => ['titre' => $p['titre'], 'priorite' => $p['priorite'], 'echeance' => $p['echeance']], $plans),
                 'photos' => $photos, 'evaluation' => $ancien ? null : suEvalVue($v, $l), 'outils' => $ancien ? null : suOutilsVue($v, $l), 'qualite' => $ancien || !function_exists('suQualiteVue') ? null : suQualiteVue($v, $l), 'envoyeLe' => $v['rapport_envoye_le'] ?? null, 'luLe' => $v['rapport_lu_le'] ?? null];

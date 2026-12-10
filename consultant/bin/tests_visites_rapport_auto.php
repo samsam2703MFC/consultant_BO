@@ -868,6 +868,38 @@ verifie('suAvecEnregistrement : inséré juste après {visio}', $t['corps'] === 
 verifie('… laissé tel quel s’il y est déjà', suAvecEnregistrement(['corps' => "A\n\n{enregistrement}"])['corps'] === "A\n\n{enregistrement}");
 verifie('la variable est déclarée au modèle annonce', in_array('enregistrement', suModelesDefaut()['annonce']['vars'], true));
 
+echo "La phrase par défaut : la même partout (le cockpit n'envoie plus la phrase restée telle quelle)\n";
+/** Une visite régulière terminée, sans rapport automatique. */
+function visiteTerminee(): int
+{
+    $id = (int) postVisite(['type' => 'reguliere'])['visite']['id'];
+    Db::exec('UPDATE con_visite SET consultant_nom = ?, statut = ? WHERE id = ?', ['Marie Conseil', 'terminee', $id]);
+    return $id;
+}
+$vp = visiteTerminee();
+putRapport($vp, ['reco' => 'Reco écrite au bureau.', 'qui' => 'Claire Bureau']);
+$def = vueRapport($vp)['contenu']['phrase'];
+verifie('enregistré sans sa phrase : rien de gardé, la vue donne la phrase par défaut', (rapportDe($vp)['phrase'] ?? '') === '' && str_starts_with($def, 'Régulière : '), json_encode([rapportDe($vp)['phrase'] ?? null, $def], JSON_UNESCAPED_UNICODE));
+$gras = static fn (string $p): string => '<p style="font-size:14px;margin:0 0 14px"><b>' . htmlspecialchars($p, ENT_QUOTES, 'UTF-8') . '</b></p>';
+$html = suRapportHtml(brute($vp), 'fr');
+verifie('… le PDF et son aperçu (suRapportHtml) portent exactement la phrase de la vue', str_contains($html, $gras($def)), mb_substr($html, 0, 900));
+verifie('… dans la langue du franchisé aussi (nl), la même phrase', str_contains(suRapportHtml(brute($vp), 'nl'), $gras($def)));
+verifie('… le courriel (aperçu de la vue) aussi', str_contains((string) vueRapport($vp)['apercu']['texte'], $def));
+$r = envoyerRapport($vp);
+verifie('… envoyé tel quel (la phrase toujours pas gardée)', http_response_code() === 200 && brute($vp)['rapport_statut'] === 'envoye' && (rapportDe($vp)['phrase'] ?? '') === '', json_encode($r['error'] ?? null));
+// La page du franchisé, sans le client mystère ni le scoring (leurs tables ne sont pas dans ce banc).
+$regles0 = setting('suiviRegles', []);
+viSettingSet('suiviRegles', $regles0 + ['voit' => ['msp' => false, 'scoring' => false]]);
+$_GET = ['shop' => 's1', 'jeton' => suJeton('s1')]; http_response_code(200);
+$pf = ep_suivi_franchise(); $_GET = [];
+viSettingSet('suiviRegles', $regles0);
+$sur = array_values(array_filter((array) ($pf['rapports'] ?? []), static fn ($x) => (int) $x['id'] === $vp));
+verifie('… la page du franchisé aussi', count($sur) === 1 && $sur[0]['phrase'] === $def, json_encode($sur[0]['phrase'] ?? ($pf['error'] ?? null), JSON_UNESCAPED_UNICODE));
+$vq = visiteTerminee();
+putRapport($vq, ['phrase' => 'Une phrase gardée avant le 10/12.', 'qui' => 'Claire Bureau']);
+$hq = suRapportHtml(brute($vq), 'fr');
+verifie('une phrase enregistrée avant (l’ancien cockpit l’envoyait toujours) : rendue telle quelle', str_contains($hq, $gras('Une phrase gardée avant le 10/12.')) && vueRapport($vq)['contenu']['phrase'] === 'Une phrase gardée avant le 10/12.');
+
 echo "Effacer une visite efface son audio\n";
 http_response_code(200); $GLOBALS['corps'] = ['qui' => 'Claire Bureau'];
 $r = wr_visites_delete((string) $v5);
