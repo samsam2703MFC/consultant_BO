@@ -260,6 +260,10 @@ paths:
                           items: { type: object, properties: { id: { type: string }, nom: { type: string }, nomNl: { type: string }, prix: { type: string }, photo: { type: [string, 'null'], description: https seulement } } }
                   lus: { type: array, items: { type: object, properties: { nom: { type: string }, lu: { type: boolean }, detail: { type: [string, 'null'] } } } }
                   fonds: { type: array, items: { type: object, properties: { id: { type: string, enum: [creme, ruby, abricot, noir] }, nom: { type: string }, couleur: { type: string } } } }
+                  mises:
+                    description: 'Les mises en page du visuel (10/12/2026, « Coder les six ») ; « La gamme » seulement si le réseau ouvre son modèle fp-gamme.'
+                    type: array
+                    items: { type: object, properties: { id: { type: string, enum: [vitrine, plein, prix, deux-tons, gamme, arche] }, nom: { type: string }, detail: { type: string } } }
                   variationsMax: { type: integer, example: 3 }
                   pretsMax: { type: integer, example: 12 }
         '401': { $ref: '#/components/responses/Erreur' }
@@ -270,8 +274,9 @@ paths:
       summary: Des posts prêts, sans IA (un modèle du réseau × un fond, le texte du modèle)
       description: |
         Pour chaque produit choisi (de la gamme en cours ou d'une campagne, 422 sinon), `variations` posts : les modèles
-        à produit du réseau croisés avec les fonds, en diagonale, sans les clés `exclure` (« Plus de variations »).
-        12 posts au plus. Les posts n'ont pas de jour (`jour`, `du`, `au` : null) : ils sont relus au jour où le
+        à produit du réseau croisés avec les fonds et les mises en page `mises` (toutes par défaut), en diagonale, sans
+        les clés `exclure` (« Plus de variations »). 12 posts au plus. Avec « La gamme » cochée : un post de plus, au
+        modèle fp-gamme, pour les deux ou trois premiers produits cochés d'une même gamme ou campagne (`produits`). Les posts n'ont pas de jour (`jour`, `du`, `au` : null) : ils sont relus au jour où le
         franchisé les pose. Rien n'est créé, rien n'est compté au budget IA.
       requestBody:
         required: true
@@ -284,7 +289,8 @@ paths:
                 shop: { type: string }
                 produits: { type: array, minItems: 1, maxItems: 40, items: { type: string } }
                 variations: { type: integer, minimum: 1, maximum: 3 }
-                exclure: { type: array, items: { type: string, description: 'modele|produit|fond' } }
+                mises: { type: array, items: { type: string, enum: [vitrine, plein, prix, deux-tons, gamme, arche] }, description: 'Les mises en page cochées ; un autre nom est ignoré ; absent : toutes.' }
+                exclure: { type: array, items: { type: string, description: 'modele|produit|fond|mise (une gamme : modele|p1+p2|fond|gamme)' } }
       responses:
         '200':
           description: Les posts prêts.
@@ -405,6 +411,8 @@ components:
         fb: { type: boolean, description: 'Facebook coché (par défaut : les canaux du modèle).' }
         ig: { type: boolean, description: 'Instagram coché ; jamais pour un dark post.' }
         type: { type: string, enum: [post, dark], description: 'dark : une publicité Facebook seule, pas sur le mur (posts seulement).' }
+        mise: { type: string, enum: [vitrine, plein, prix, deux-tons, gamme, arche], description: 'La mise en page du visuel (10/12/2026) ; un autre nom : Vitrine ; « gamme » seulement avec fp-gamme.' }
+        produits: { type: array, minItems: 2, maxItems: 3, items: { type: string }, description: '« La gamme » (fp-gamme) : deux ou trois produits du catalogue, ensemble dans une gamme en cours ou une campagne du réseau (422 sinon).' }
         pub: { type: object, description: 'Un dark post : l’option de pub-options choisie.', properties: { n: { type: integer, minimum: 2 }, montant: { type: number } } }
     Proposition:
       allOf:

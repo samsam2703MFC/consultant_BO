@@ -104,12 +104,43 @@ function sfAbCanaux(array $tpl): array
     return ['fb' => !empty($tpl['fb']) && !empty($r['fb']), 'ig' => !empty($tpl['ig']) && !empty($r['ig']) && !socIgUnique()];
 }
 
-/** Les modèles que l'agent peut prendre, par leur id. */
+/** Les modèles que l'agent peut prendre, par leur id (« La gamme » compris : les posts prêts s'en servent). */
 function sfAbModeles(): array
 {
     $t = [];
-    foreach (sfCmModeles() as $m) { $t[(string) $m['id']] = $m; }
+    foreach (sfCmModeles(true) as $m) { $t[(string) $m['id']] = $m; }
     return $t;
+}
+
+/** La photo d'un produit du catalogue : celle du webshop, sinon l'illustration du catalogue (déjà sans fond), sinon null. */
+function sfAbPhoto(array $prod): ?array
+{
+    foreach ([[(string) ($prod['photo'] ?? ''), false], [(string) ($prod['img'] ?? ''), true]] as [$src, $cut]) {
+        if ($src === '') { continue; }
+        try { return ['cut' => $cut, 'img' => socVisImage($src)]; }
+        catch (Throwable $e) { /* la photo ne se lit pas : la suivante, sinon le post sans image */ }
+    }
+    return null;
+}
+
+/**
+ * La gamme en cours ou la campagne du réseau qui porte TOUS ces produits (deux ou trois) : sa source, sinon null. Le
+ * titre du post « La gamme » est le sien (jamais un texte de l'écran).
+ */
+function sfAbGammeSource(array $sources, array $ids): ?array
+{
+    if (count($ids) < 2) { return null; }
+    foreach ($sources as $x) {
+        $ps = array_map(static fn ($p) => (string) $p['id'], (array) ($x['produits'] ?? []));
+        if (!array_diff(array_map('strval', $ids), $ps)) { return $x; }
+    }
+    return null;
+}
+
+/** Le nom d'une source, tel que l'écran le montre : gamme « … » ou campagne « … ». */
+function sfAbSourceNom(array $x): string
+{
+    return ($x['type'] === 'gamme' ? 'gamme « ' : 'campagne « ') . $x['titre'] . ' »';
 }
 
 /**
@@ -117,7 +148,7 @@ function sfAbModeles(): array
  * 1080 × 1350, la photo du produit sur le webshop détourée, sinon l'illustration du catalogue ; sans produit, la façade
  * de la boutique). Un modèle à visuel fixe rend l'adresse de son visuel.
  */
-function sfAbVisuel(string $shop, array $tpl, array $n): string
+function sfAbVisuel(string $shop, array $tpl, array $n, ?string $titreGamme = null): string
 {
     if ((($tpl['visual']['style'] ?? '') === 'fixe')) {
         foreach ((array) ($tpl['visual']['media'] ?? []) as $m) {
@@ -128,17 +159,18 @@ function sfAbVisuel(string $shop, array $tpl, array $n): string
     }
     $s = socShop($shop) ?? throw new HttpError(404, 'boutique inconnue');
     $L = (string) ((array) (($s['langs'] ?? null) ?: ['fr']))[0] === 'nl' ? 'nl' : 'fr';
-    $prod = null;
-    if (($n['produit'] ?? null) !== null) { foreach (sfCatalogue($shop) as $p) { if ((string) $p['id'] === (string) $n['produit']) { $prod = $p; } } }
-    $photo = null;
-    if ($prod !== null) {
-        foreach ([[(string) ($prod['photo'] ?? ''), false], [(string) ($prod['img'] ?? ''), true]] as [$src, $cut]) {
-            if ($src === '') { continue; }
-            try { $photo = ['cut' => $cut, 'img' => socVisImage($src)]; break; }
-            catch (Throwable $e) { /* la photo ne se lit pas : la suivante, sinon le post sans image */ }
-        }
+    $cat = [];
+    foreach (sfCatalogue($shop) as $p) { $cat[(string) $p['id']] = $p; }
+    if (!empty($tpl['gamme'])) {
+        // « La gamme » : ses produits relus dans le catalogue, chacun avec sa photo ; le titre est celui de sa source.
+        $liste = [];
+        foreach ((array) ($n['produits'] ?? []) as $id) { if (isset($cat[(string) $id])) { $liste[] = [$cat[(string) $id], sfAbPhoto($cat[(string) $id])]; } }
+        if (count($liste) < 2 || $titreGamme === null) { throw new HttpError(422, 'La gamme montre deux ou trois produits d’une même gamme ou campagne du réseau.'); }
+        return socVaPost($s, $tpl, null, $n, $L, null, socVaFond($n['fond'] ?? null), 'gamme', ['titre' => $titreGamme, 'produits' => $liste]);
     }
-    return socVaPost($s, $tpl, $prod, $n, $L, $photo, socVaFond($n['fond'] ?? null));
+    $prod = ($n['produit'] ?? null) !== null ? ($cat[(string) $n['produit']] ?? null) : null;
+    $photo = $prod !== null ? sfAbPhoto($prod) : null;
+    return socVaPost($s, $tpl, $prod, $n, $L, $photo, socVaFond($n['fond'] ?? null), socVaMise($n['mise'] ?? null));
 }
 
 /**
@@ -218,7 +250,9 @@ function sfAbProgrammer(string $shop, array $b): array
     if (count(array_unique($jours)) !== count($jours)) { throw new HttpError(422, 'Un post par jour : deux propositions portent le même jour.'); }
     $tpls = sfAbModeles();
     $relues = [];
-    foreach (sfCmNormaliser($shop, array_map('sfCmVersTroop', $liste), $jours) as $n) { $relues[$n['jour']] = $n; }
+    foreach (sfCmNormaliser($shop, array_map('sfCmVersTroop', $liste), $jours, true) as $n) { $relues[$n['jour']] = $n; }
+    // « La gamme » : ses produits relus dans une même gamme en cours ou campagne du réseau (lues une fois, s'il en faut).
+    $sources = null;
     $voulus = array_combine($jours, $liste);
     $res = [];
     $faits = 0;
@@ -230,6 +264,13 @@ function sfAbProgrammer(string $shop, array $b): array
         $ligne = ['jour' => $j, 'ok' => false, 'deja' => false, 'id' => null, 'statut' => null, 'heure' => $n['heure'] ?? null, 'titre' => $n['titre'] ?? null, 'dark' => $dark, 'erreur' => null];
         if ($n === null) { $res[] = ['erreur' => 'Ce modèle n’est pas (ou plus) ouvert par le réseau.'] + $ligne; continue; }
         if ($n['erreurs'] !== []) { $res[] = ['erreur' => implode(' ', $n['erreurs'])] + $ligne; continue; }
+        $titreGamme = null;
+        if (!empty($tpls[$n['modele']]['gamme'])) {
+            $sources ??= sfAbSources($shop)[0];
+            $src = sfAbGammeSource($sources, (array) $n['produits']);
+            if ($src === null) { $res[] = ['erreur' => 'Ces produits ne sont plus ensemble dans une gamme en cours ou une campagne du réseau.'] + $ligne; continue; }
+            $titreGamme = (string) $src['titre'];
+        }
         if (($deja = sfAbDeja($shop, $n, $dark)) !== null) {
             $res[] = ['ok' => true, 'deja' => true, 'id' => (string) $deja['id'], 'statut' => (string) ($deja['status'] ?? ''), 'titre' => (string) ($deja['title'] ?? $n['titre']),
                 'dark' => !empty($deja['darkBoutique'])] + $ligne;
@@ -249,7 +290,7 @@ function sfAbProgrammer(string $shop, array $b): array
                 $pub = is_array($v['pub'] ?? null) ? $v['pub'] : [];
                 $corps['pub'] = ['n' => (int) ($pub['n'] ?? 0)] + (is_numeric($pub['montant'] ?? null) ? ['montant' => (float) $pub['montant']] : []);
             }
-            if ((($tpl['visual']['style'] ?? '') !== 'fixe')) { $corps['visual'] = sfAbVisuel($shop, $tpl, $n); }
+            if ((($tpl['visual']['style'] ?? '') !== 'fixe')) { $corps['visual'] = sfAbVisuel($shop, $tpl, $n, $titreGamme); }
             $p = sfPostCreer($shop, $corps, ['via' => 'assistant'] + ($dark ? ['dark' => true] : []));
             $faits++;
             $res[] = ['ok' => true, 'id' => (string) $p['id'], 'statut' => (string) $p['status'], 'heure' => (string) $p['time'], 'titre' => (string) $p['title'],
@@ -301,7 +342,7 @@ function sfAbPermis(array $sources): array
 {
     $t = [];
     foreach ($sources as $x) {
-        $src = ($x['type'] === 'gamme' ? 'gamme « ' : 'campagne « ') . $x['titre'] . ' »';
+        $src = sfAbSourceNom($x);
         foreach ($x['produits'] as $p) { $t[(string) $p['id']] ??= $src; }
     }
     return $t;
@@ -319,6 +360,9 @@ function sfAbProduits(string $shop): array
                 'photo' => $https($p['photo'] ?? null)], $x['produits'])], $sources),
         'lus' => $lus,
         'fonds' => array_map(static fn ($k, $f) => ['id' => $k, 'nom' => $f['nom'], 'couleur' => $f['fond']], array_keys(SOC_VA_FONDS), SOC_VA_FONDS),
+        // Les six mises en page (10/12/2026, « Coder les six ») ; « La gamme » n'est offerte que si le réseau ouvre son modèle.
+        'mises' => array_values(array_filter(array_map(static fn ($k, $m) => ['id' => $k, 'nom' => $m['nom'], 'detail' => $m['detail']], array_keys(SOC_VA_MISES), SOC_VA_MISES),
+            static fn ($m) => $m['id'] !== 'gamme' || sfAbModeleGamme() !== null)),
         'variationsMax' => SF_AB_VARIATIONS_MAX, 'pretsMax' => SF_AB_PRETS_MAX,
     ];
 }
@@ -330,28 +374,51 @@ function sfAbJourProvisoire(string $shop): string
     return date('Y-m-d', strtotime('+1 day'));
 }
 
-/** Une proposition relue, son aperçu dessiné, ses canaux. Null : le modèle n'est pas (ou plus) ouvert. */
-function sfAbPrete(string $shop, array $p, string $jour, array $tpls): ?array
+/** Le modèle « La gamme », s'il est ouvert par le réseau. */
+function sfAbModeleGamme(): ?array
 {
-    $n = sfCmNormaliser($shop, [sfCmVersTroop(['jour' => $jour] + $p)], [$jour])[0] ?? null;
+    foreach (sfCmModeles(true) as $m) { if (!empty($m['gamme'])) { return $m; } }
+    return null;
+}
+
+/**
+ * Une proposition relue, son aperçu dessiné, ses canaux. Null : le modèle n'est pas (ou plus) ouvert. `$sources` : les
+ * gammes et campagnes lues (sfAbSources), pour « La gamme » — ses produits doivent être d'une même source, qui la titre.
+ */
+function sfAbPrete(string $shop, array $p, string $jour, array $tpls, array $sources = []): ?array
+{
+    $n = sfCmNormaliser($shop, [sfCmVersTroop(['jour' => $jour] + $p)], [$jour], true)[0] ?? null;
     if ($n === null) { return null; }
     $tpl = $tpls[$n['modele']];
     $n['canaux'] = sfAbCanaux($tpl);
     $n['image'] = null;
+    $titreGamme = null;
+    if (!empty($tpl['gamme']) && $n['erreurs'] === []) {
+        $src = sfAbGammeSource($sources, (array) $n['produits']);
+        if ($src === null) { $n['erreurs'][] = 'Ces produits ne sont pas ensemble dans une gamme en cours ou une campagne du réseau.'; }
+        else { $titreGamme = (string) $src['titre']; $n['source'] = sfAbSourceNom($src); $n['titre'] = $titreGamme; }
+    }
     if ($n['erreurs'] === []) {
-        try { $n['image'] = sfAbApercu(sfAbVisuel($shop, $tpl, $n)) ?: null; }
+        try { $n['image'] = sfAbApercu(sfAbVisuel($shop, $tpl, $n, $titreGamme)) ?: null; }
         catch (Throwable $e) { error_log('agentboutique : aperçu ' . $n['modele'] . ' ' . ($n['produit'] ?? '') . ' — ' . $e->getMessage()); }
     }
     return $n;
 }
 
-/** La clé d'une variation : modèle, produit, fond. */
-function sfAbCle(array $n): string { return $n['modele'] . '|' . ($n['produit'] ?? '') . '|' . ($n['fond'] ?? 'creme'); }
+/** La clé d'une variation : modèle, produit (les produits de « La gamme », joints par +), fond, mise en page. */
+function sfAbCle(array $n): string
+{
+    $prod = is_array($n['produits'] ?? null) && $n['produits'] ? implode('+', $n['produits']) : (string) ($n['produit'] ?? '');
+    return $n['modele'] . '|' . $prod . '|' . ($n['fond'] ?? 'creme') . '|' . ($n['mise'] ?? 'vitrine');
+}
 
 /**
- * POST prets {shop, produits[], variations 1..3, exclure[]} : pour chaque produit coché (de la gamme en cours ou d'une
- * campagne du réseau), ses variations, chacune un modèle du réseau à produit et un fond, en diagonale (le premier produit
- * commence au premier fond, le suivant au deuxième…). Sans jour : `jour` null, l'aperçu est fait au premier jour ouvert.
+ * POST prets {shop, produits[], variations 1..3, mises[], exclure[]} : pour chaque produit coché (de la gamme en cours ou
+ * d'une campagne du réseau), ses variations, chacune un modèle du réseau à produit, un fond et une mise en page cochée
+ * (`mises`, toutes par défaut), en diagonale (le premier produit commence au premier fond et à la première mise en page,
+ * le suivant au deuxième…). « La gamme » cochée et deux produits cochés au moins d'une même source : un post de plus, ses
+ * deux ou trois premiers produits ensemble (au-delà de SF_AB_PRETS_MAX s'il le faut). Sans jour : `jour` null, l'aperçu
+ * est fait au premier jour ouvert.
  */
 function sfAbPrets(string $shop, array $b): array
 {
@@ -365,45 +432,74 @@ function sfAbPrets(string $shop, array $b): array
     }
     $nv = max(1, min(SF_AB_VARIATIONS_MAX, (int) ($b['variations'] ?? 2)));
     $exclure = array_flip(array_map('strval', array_filter((array) ($b['exclure'] ?? []), 'is_string')));
+    // Les mises en page cochées (liste fermée) ; rien de reconnu : toutes.
+    $voulues = array_values(array_intersect(array_keys(SOC_VA_MISES), array_map('strval', array_filter((array) ($b['mises'] ?? []), 'is_string'))));
+    if (!$voulues) { $voulues = array_keys(SOC_VA_MISES); }
+    $mises = array_values(array_filter($voulues, static fn ($m) => $m !== 'gamme'));
+    $gamme = in_array('gamme', $voulues, true) ? sfAbModeleGamme() : null;
     $modeles = array_values(array_filter(sfCmModeles(), static fn ($m) => ($m['product'] ?? 'aucun') === 'choix'));
     usort($modeles, static fn ($a, $b) => (int) ($a['order'] ?? 99) <=> (int) ($b['order'] ?? 99));
-    if (!$modeles) { throw new HttpError(409, 'Le réseau n’ouvre aucun modèle de post sur un produit.'); }
+    if (!$modeles && $gamme === null) { throw new HttpError(409, 'Le réseau n’ouvre aucun modèle de post sur un produit.'); }
     $tpls = sfAbModeles();
     $fonds = array_keys(SOC_VA_FONDS);
-    $T = count($modeles); $F = count($fonds);
+    $T = count($modeles); $F = count($fonds); $M = count($mises);
     $jour = sfAbJourProvisoire($shop);
     $out = []; $reste = 0;
-    foreach ($ids as $i => $id) {
-        $paires = [];
-        for ($k = 0; $k < $T * $F; $k++) { $paires[($k % $T) . ',' . (($i + $k) % $F)] ??= [$k % $T, ($i + $k) % $F]; }
-        for ($t = 0; $t < $T; $t++) { for ($f = 0; $f < $F; $f++) { $paires[$t . ',' . $f] ??= [$t, $f]; } }
-        $pris = 0;
-        foreach ($paires as [$t, $f]) {
-            $cle = $modeles[$t]['id'] . '|' . $id . '|' . $fonds[$f];
-            if (isset($exclure[$cle])) { continue; }
-            if ($pris >= $nv || count($out) >= SF_AB_PRETS_MAX) { $reste++; continue; }
-            $n = sfAbPrete($shop, ['modele' => (string) $modeles[$t]['id'], 'produit' => $id, 'fond' => $fonds[$f]], $jour, $tpls);
-            if ($n === null) { continue; }
-            $pris++;
-            $out[] = ['jour' => null, 'du' => null, 'au' => null, 'cle' => sfAbCle($n), 'source' => $permis[$id]] + $n;
+    if ($T > 0 && $M > 0) {
+        foreach ($ids as $i => $id) {
+            // Les triplets (modèle, fond, mise en page) dans l'ordre où ils sont proposés : d'abord en diagonale, puis tous.
+            $suite = [];
+            for ($k = 0; $k < $T * $F * $M; $k++) { $suite[($k % $T) . ',' . (($i + $k) % $F) . ',' . (($i + $k) % $M)] ??= [$k % $T, ($i + $k) % $F, ($i + $k) % $M]; }
+            for ($t = 0; $t < $T; $t++) { for ($f = 0; $f < $F; $f++) { for ($m = 0; $m < $M; $m++) { $suite[$t . ',' . $f . ',' . $m] ??= [$t, $f, $m]; } } }
+            $pris = 0;
+            foreach ($suite as [$t, $f, $m]) {
+                $cle = $modeles[$t]['id'] . '|' . $id . '|' . $fonds[$f] . '|' . $mises[$m];
+                if (isset($exclure[$cle])) { continue; }
+                if ($pris >= $nv || count($out) >= SF_AB_PRETS_MAX) { $reste++; continue; }
+                $n = sfAbPrete($shop, ['modele' => (string) $modeles[$t]['id'], 'produit' => $id, 'fond' => $fonds[$f], 'mise' => $mises[$m]], $jour, $tpls);
+                if ($n === null) { continue; }
+                $pris++;
+                $out[] = ['jour' => null, 'du' => null, 'au' => null, 'cle' => sfAbCle($n), 'source' => $permis[$id]] + $n;
+            }
+        }
+    }
+    // « La gamme » : les produits cochés de la première source qui en porte deux au moins.
+    if ($gamme !== null) {
+        foreach ($sources as $x) {
+            $ps = array_map(static fn ($p) => (string) $p['id'], (array) $x['produits']);
+            $ens = array_slice(array_values(array_intersect($ids, $ps)), 0, 3);
+            if (count($ens) < 2) { continue; }
+            $pris = false;
+            foreach ($fonds as $k => $_) {
+                $f = $fonds[(count($out) + $k) % $F];
+                if (isset($exclure[$gamme['id'] . '|' . implode('+', $ens) . '|' . $f . '|gamme'])) { continue; }
+                if ($pris) { $reste++; break; }
+                $n = sfAbPrete($shop, ['modele' => (string) $gamme['id'], 'produits' => $ens, 'fond' => $f, 'mise' => 'gamme'], $jour, $tpls, [$x]);
+                if ($n === null) { break; }
+                $pris = true;
+                $out[] = ['jour' => null, 'du' => null, 'au' => null, 'cle' => sfAbCle($n), 'source' => sfAbSourceNom($x)] + $n;
+            }
+            break;
         }
     }
     return ['prets' => $out, 'reste' => $reste, 'jourApercu' => $jour];
 }
 
 /**
- * POST apercus {shop, proposition} : un post relu et redessiné — un autre fond, posé à un jour, ou changé dans le tiroir
- * (modèle, produit de la gamme ou d'une campagne, remise, offre, période, heure). Rien n'est gardé.
+ * POST apercus {shop, proposition} : un post relu et redessiné — un autre fond, une autre mise en page, posé à un jour,
+ * ou changé dans le tiroir (modèle, produit de la gamme ou d'une campagne, remise, offre, période, heure). « La gamme »
+ * garde ses produits, relus dans une même source. Rien n'est gardé.
  */
 function sfAbApercuPost(string $shop, array $b): array
 {
     $p = is_array($b['proposition'] ?? null) ? $b['proposition'] : throw new HttpError(422, 'proposition manquante.');
     $jour = (string) ($p['jour'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $jour) || date('Y-m-d', (int) strtotime($jour)) !== $jour) { $jour = sfAbJourProvisoire($shop); }
-    if (($p['produit'] ?? null) !== null && !isset(sfAbPermis(sfAbSources($shop)[0])[(string) $p['produit']])) {
+    $sources = sfAbSources($shop)[0];
+    if (($p['produit'] ?? null) !== null && !isset(sfAbPermis($sources)[(string) $p['produit']])) {
         throw new HttpError(422, 'Ce produit n’est ni dans la gamme en cours, ni dans une campagne du réseau.');
     }
-    $n = sfAbPrete($shop, $p, $jour, sfAbModeles()) ?? throw new HttpError(422, 'Ce modèle n’est pas (ou plus) ouvert par le réseau.');
+    $n = sfAbPrete($shop, $p, $jour, sfAbModeles(), $sources) ?? throw new HttpError(422, 'Ce modèle n’est pas (ou plus) ouvert par le réseau.');
     return ['proposition' => ['cle' => sfAbCle($n)] + $n];
 }
 

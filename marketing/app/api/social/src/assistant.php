@@ -217,12 +217,15 @@ function sfCmPrevus(string $shop, string $du, string $au): array
 
 /**
  * Les modèles qu'il peut prendre : ouverts, sur un canal ouvert, sans photo à déposer par le gérant. Pas celui de
- * Trooper (`fp-trooper`) : son visuel est dessiné par l'écran « Avec Trooper », il n'a rien à remplir.
+ * Trooper (`fp-trooper`) : son visuel est dessiné par l'écran « Avec Trooper », il n'a rien à remplir. « La gamme »
+ * (`fp-gamme`, 10/12/2026) seulement si on le demande : il ne sert qu'aux posts prêts du dashboard (src/agentboutique.php),
+ * jamais aux propositions de Troop.
  */
-function sfCmModeles(): array
+function sfCmModeles(bool $avecGamme = false): array
 {
     $r = sfRegles();
-    return array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && ((!empty($m['fb']) && $r['fb']) || (!empty($m['ig']) && $r['ig'] && !socIgUnique()))
+    return array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && ($avecGamme || empty($m['gamme']))
+        && ((!empty($m['fb']) && $r['fb']) || (!empty($m['ig']) && $r['ig'] && !socIgUnique()))
         && ($m['photo'] ?? 'catalogue') !== 'upload'));
 }
 
@@ -259,7 +262,8 @@ function sfCmVersTroop(array $p): array
     return array_filter(['jour' => (string) ($p['jour'] ?? ''), 'heure' => (string) ($p['heure'] ?? ''), 'modele' => (string) ($p['modele'] ?? ''),
         'produit' => $p['produit'] ?? null, 'remise' => $p['remise'] ?? null, 'offre' => $p['offre'] ?? null, 'prix_promo' => $p['prixPromo'] ?? null,
         'du' => $p['du'] ?? null, 'au' => $p['au'] ?? null, 'phrase' => $p['phrase'] ?? null, 'idee' => mb_substr((string) ($p['idee'] ?? ''), 0, 200),
-        'fond' => is_string($p['fond'] ?? null) ? $p['fond'] : null],
+        'fond' => is_string($p['fond'] ?? null) ? $p['fond'] : null, 'mise' => is_string($p['mise'] ?? null) ? $p['mise'] : null,
+        'produits' => is_array($p['produits'] ?? null) ? array_values(array_map('strval', array_filter($p['produits'], 'is_scalar'))) : null],
         static fn ($v) => $v !== null && $v !== '');
 }
 
@@ -318,12 +322,12 @@ function sfCmProposer(string $shop, array $b): array
  * corrige l'est (une heure, une remise ramenée dans ses bornes) ; ce qui manque est dit (`erreurs`), à reprendre dans
  * « Modifier ». Un jour, un post : le premier gardé.
  */
-function sfCmNormaliser(string $shop, array $props, array $jours): array
+function sfCmNormaliser(string $shop, array $props, array $jours, bool $avecGamme = false): array
 {
     $r = sfRegles();
     $s = socShop($shop) ?? throw new HttpError(404, 'boutique inconnue');
     $tpls = [];
-    foreach (sfCmModeles() as $m) { $tpls[(string) $m['id']] = $m; }
+    foreach (sfCmModeles($avecGamme) as $m) { $tpls[(string) $m['id']] = $m; }
     $cat = [];
     foreach (sfCatalogue($shop) as $p) { $cat[(string) $p['id']] = $p; }
     $out = [];
@@ -337,7 +341,21 @@ function sfCmNormaliser(string $shop, array $props, array $jours): array
         $n = ['jour' => $jour, 'heure' => $h, 'modele' => (string) $tpl['id'], 'modeleNom' => (string) ($tpl['name'] ?? ''), 'produit' => null, 'remise' => null, 'offre' => null,
             'prixPromo' => null, 'du' => null, 'au' => null, 'phrase' => null, 'idee' => mb_substr(trim((string) ($p['idee'] ?? '')), 0, 200),
             // Le fond du visuel (10/12/2026, maquette posts-variations) : une palette de la liste fermée, crème sinon.
-            'fond' => socVaFond($p['fond'] ?? null)];
+            'fond' => socVaFond($p['fond'] ?? null),
+            // La mise en page (10/12/2026, maquette posts-gabarits : « Coder les six ») : une de SOC_VA_MISES, « vitrine »
+            // sinon ; « gamme » est celle du modèle « La gamme », et de lui seul.
+            'mise' => socVaMise($p['mise'] ?? null), 'produits' => null];
+        if (!empty($tpl['gamme'])) {
+            // « La gamme » : deux ou trois produits du catalogue (le cockpit les a pris dans une même gamme ou campagne,
+            // l'appelant le relit : sfAbGammeSource).
+            $ids = array_values(array_unique(array_map('strval', (array) ($p['produits'] ?? []))));
+            $ids = array_values(array_filter($ids, static fn ($id) => isset($cat[$id])));
+            $n['produits'] = array_slice($ids, 0, 3);
+            $n['mise'] = 'gamme';
+            if (count($n['produits']) < 2) { $err[] = 'La gamme montre deux ou trois produits de votre catalogue.'; }
+        } elseif ($n['mise'] === 'gamme') {
+            $n['mise'] = 'vitrine';
+        }
         // Le produit.
         $prod = null;
         if (($tpl['product'] ?? 'aucun') === 'choix') {
@@ -381,7 +399,7 @@ function sfCmNormaliser(string $shop, array $props, array $jours): array
         $vars = ['produit' => $prod['name'] ?? '', 'prix' => $prod['price'] ?? '', 'remise' => $n['remise'] ?? '', 'offre' => $n['offre'] ?? '',
             'prix_promo' => $n['prixPromo'] !== null ? number_format((float) $n['prixPromo'], 2, ',', '') : '', 'du' => $n['du'] ? sfDate($n['du']) : '', 'au' => $n['au'] ? sfDate($n['au']) : '',
             'libre' => $n['phrase'] ?? ''];
-        $n['titre'] = mb_substr(sfRemplir((string) ($tpl['title'] ?? $tpl['name']), $vars), 0, 120);
+        $n['titre'] = mb_substr(strtr(sfRemplir((string) ($tpl['title'] ?? $tpl['name']), $vars), ['{ville}' => (string) $s['name']]), 0, 120);
         $n['texte'] = (string) preg_replace('/\{[a-z_:0-9]+\}/', '', socFill(sfRemplir((string) ($tpl['text'] ?? ''), $vars), $s, $prod, 'fr'));
         $n['erreurs'] = $err;
         $out[$jour] = $n;

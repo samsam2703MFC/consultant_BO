@@ -15,3 +15,4 @@
 2026-12-10T20:07:00Z Médiathèque → TF Buddy : codes complétés d'après les références de son studio (christmas, easter, catalogue, webshop, print) (Sam, 10/12/2026)
 2026-12-10T20:21:57Z Médiathèque → TF Buddy : diagnostic du refus MEDIA_INVALID — l'essai montre le type réel, les dimensions et le poids de chaque fichier envoyé, et la forme des médias que TF Buddy a acceptés ; le refus est gardé en entier (Sam, 10/12/2026)
 2026-12-10T20:15:39Z Réponses : jamais un 200 vide ni pollué ; UTF-8 invalide remplacé, un JSON impossible devient une erreur 500 qui dit pourquoi, un avertissement de PHP retiré et mis au journal (Sam, « Réponse illisible du Marketing (HTTP 200) », 10/12/2026)
+2026-12-10T20:49:44Z Social : six mises en page du visuel des posts (SOC_VA_MISES), le modèle du réseau « La gamme » (fp-gamme, posts prêts seulement), le bord du détourage nettoyé sur fond foncé (Sam, « Coder les six », 10/12/2026)

@@ -224,8 +224,9 @@ function socTroopModeles(): array
     $r = sfRegles();
     $out = [];
     foreach (sfModeles(true) as $t) {
-        // Le modèle de Trooper n'a pas de visuel à dessiner par le serveur : il ne se prend pas de l'extérieur.
-        if (!empty($t['trooper'])) { continue; }
+        // Le modèle de Trooper n'a pas de visuel à dessiner par le serveur : il ne se prend pas de l'extérieur ; « La gamme »
+        // (fp-gamme) ne sert qu'aux posts prêts du dashboard.
+        if (!empty($t['trooper']) || !empty($t['gamme'])) { continue; }
         $kind = (string) ($t['promo']['kind'] ?? 'aucune');
         $fixe = ($t['visual']['style'] ?? '') === 'fixe';
         $out[] = ['id' => (string) $t['id'], 'nom' => (string) ($t['name'] ?? ''), 'description' => (string) ($t['description'] ?? ''), 'type' => (string) ($t['type'] ?? ''),
@@ -294,7 +295,7 @@ function socTroopDepuisModele(array $b): array
     $voulu = trim((string) $b['modele']);
     $tpl = null;
     foreach (sfModeles(true) as $m) {
-        if (!empty($m['trooper'])) { continue; }
+        if (!empty($m['trooper']) || !empty($m['gamme'])) { continue; }
         if ((string) $m['id'] === $voulu || mb_strtolower((string) ($m['name'] ?? '')) === mb_strtolower($voulu)) { $tpl = $m; break; }
     }
     if ($tpl === null) { throw new HttpError(422, "modèle inconnu ou fermé : $voulu (GET /integration/modeles)"); }
