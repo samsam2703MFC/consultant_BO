@@ -11,3 +11,4 @@
 2026-12-10T19:29:31Z Médiathèque → TF Buddy : saison, moments, usages et source traduits en codes de TF Buddy (autumn, morning, screens, upload) ; valeur sans code en étiquette libre ; l'essai lit les références du studio (Sam, 10/12/2026)
 2026-12-10T19:36:22Z Carte de visite d'une boutique : …/business-card v1.34, les choix gardés (couleur, police, illustration, lignes ; migration 063) (Sam, 10/12/2026)
 2026-12-10T19:42:45Z Session en lecture seule : POST …/session { read_only: true } (cookie signé o:1), écritures refusées par le module (403) et le Social (GET seul), régie fermée à cette session ; le script des captures sait s'y connecter (Sam, 10/12/2026)
+2026-12-10T20:01:21Z Social : posts prêts — routes produits, prets, apercus, pub-options ; le fond du visuel ; le dark post de boutique ; l'illustration teintée sur fond foncé (Sam, « Code A as drawn », 10/12/2026)
