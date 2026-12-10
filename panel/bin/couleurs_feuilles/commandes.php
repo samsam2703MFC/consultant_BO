@@ -12,6 +12,5 @@ return [
         '#4A6478' => '« prête » en bleu-gris (--pco-pret) : Sam, 26/11/2026, « garder le bleu (ou bleu gris) », distinct du bleu du webshop ; identification gardée (d)',
         '#F2C9A0' => 'le filet et le bouton allumé de la bascule abricot du coffre (.pco-bascule) : sans jeton (ΔE 10,5) ; identification gardée (d)',
         '#7A3E12' => 'le texte de la bascule abricot du coffre (.pco-bascule button) : sans jeton (ΔE 11,1) ; identification gardée (d)',
-        '#FBEBDB' => 'le survol d’un bouton de la bascule abricot (.pco-bascule button:hover) : presque --prize-soft, mais ΔE 4 (> 2) : laissé, montré à Sam (planche-lotB)',
     ],
 ];

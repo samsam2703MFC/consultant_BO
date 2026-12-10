@@ -6,6 +6,14 @@
 ΔE ≤ 2 (dont le jeton a le rôle) se codent ; les d d'identification restent, notés avec leur raison ; un b à ΔE > 2 ne se
 code pas, il va sur la planche avec le jeton proposé ; pas de `color-mix` ; une preuve avant / après au banc.
 
+**Codé le 10/12/2026 : les 8 valeurs laissées, sur l'accord de Sam (« Yes »)** à la recommandation de chacune : le bord
+d'une couverture au survol → l'encre à 28 % (`formation.css`) ; la place vide d'une page libre → `--faint`, le fond du livre
+en plein écran → l'encre à 62 % (`catalogue.css`) ; le prix barré, la disponibilité et le pied de page **rendus à la charte** :
+`var(--i55)`, `var(--i72)`, que `catalogue.js` pose avec `--i18` (`encreTransparences` : l'encre de la page, son opacité ×
+0,55, 0,72 ; avec l'encre par défaut `#241C1A`, le rendu est celui d'avant, à l'octet) ; le survol de la bascule de
+Commandes → `--prize-soft` ; le paiement en cours chez Stripe → l'encre (`redevances.css`) ; l'ombre du tiroir de la tournée
+→ un filet `border-left: 1px solid var(--line)`, comme `.cnq-tir` (`livraison.css`). Leurs `permises` sont retirées.
+
 **Codé le 09/12/2026 : les lots A, B et C.** Lot C ci-dessous ; lot A (13 feuilles, 65 valeurs) dans `lotA.md`, lot B (11
 feuilles, 90 valeurs, le `color-mix` du catalogue remplacé) dans `lotB.md`. Les 37 feuilles sont faites au garde-fou. **Pour
 Sam** : 8 valeurs à ΔE > 2 laissées en dur, avec la recommandation de chacune — `planche-lotC-b.png` (1), `planche-lotB-c.png`

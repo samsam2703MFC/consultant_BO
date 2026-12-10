@@ -718,7 +718,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       laissé pour Sam : le bord d'une couverture au survol (ΔE 2,6). Les règles mortes `.jm-leg`, `.jm-r`, `.jm-c`, `.jm-cl` retirées de `dashboard.css` ; `.ma-bars`
       et `.db-fz .hs` gardées (écrites par `dashboard.js`, par des maquettes). Lot A codé (65 valeurs ; les voiles de Concurrents et de la tournée à `--veil` ;
       `.eqp-alerte` retirée ; compte rendu `lotA.md`), lot B codé (90 valeurs ; le `color-mix` du catalogue remplacé par `var(--i18)`, posé par `catalogue.js` ;
-      cinq règles mortes de `marketing.css` retirées ; `lotB.md`). Laissés pour Sam : 8 b à ΔE > 2 (`planche-lotA-d.png`, `planche-lotB-c.png`, `planche-lotC-b.png`).
+      cinq règles mortes de `marketing.css` retirées ; `lotB.md`). Les 8 b à ΔE > 2 tranchés par Sam (10/12/2026, « Yes », recommandations de `planche-lotA-d.png`, `planche-lotB-c.png`,
+      `planche-lotC-b.png`) : au jeton ; le prix barré, la disponibilité et le pied du catalogue rendus à la charte (`--i55`, `--i72`, posés par `catalogue.js`) ;
+      le tiroir de la tournée passe au filet. La décision 24b est close.
     - Tests ajoutés : `php panel/bin/tests_planning_sync.php`, `php shared/bin/tests_acces_magasin.php`.
     - **Les décisions** (05/12/2026, Sam : « prends point par point et je dis oui ou non ») : la table est dans
       `LISEZMOI.md` de l'audit ; chaque point accepté a son avant / après dans

@@ -389,9 +389,9 @@
 /* ---------- promotions de TFBuddy : vignette d'offre, prix barré, disponibilité ---------- */
 .cat-prices { display: inline-flex; align-items: baseline; justify-content: center; gap: calc(var(--u) * 1.6mm); flex-wrap: wrap; }
 .cat-card--big .cat-prices, .cat-offer--big .cat-prices, .cat-offer--row .cat-prices { justify-content: flex-start; }
-.cat-old { font-size: calc(var(--u) * 3.4mm); color: rgba(36, 28, 26, 0.55); text-decoration: line-through; text-decoration-thickness: 0.25mm; white-space: nowrap; }
+.cat-old { font-size: calc(var(--u) * 3.4mm); color: var(--i55); text-decoration: line-through; text-decoration-thickness: 0.25mm; white-space: nowrap; }
 .cat-avail {
-  display: block; font-size: calc(var(--u) * 2.9mm); line-height: 1.25; letter-spacing: 0.02em; color: rgba(36, 28, 26, 0.72);
+  display: block; font-size: calc(var(--u) * 2.9mm); line-height: 1.25; letter-spacing: 0.02em; color: var(--i72);
   overflow-wrap: anywhere;
 }
 .cat-row .cat-name .cat-avail { margin-top: calc(var(--u) * 0.6mm); font-family: 'GothamPrint', system-ui, sans-serif; text-transform: none; }
@@ -479,7 +479,7 @@
 /* ---------- disponibilité en pied de page (une ligne par page de catégorie) ---------- */
 .cat-foot {
   flex: 0 0 auto; margin-top: calc(var(--u) * 2.6mm); padding-top: calc(var(--u) * 1.8mm); border-top: 0.3mm solid rgba(28, 26, 23, 0.14);
-  font-size: calc(var(--u) * 2.75mm); line-height: 1.3; letter-spacing: 0; text-align: center; color: rgba(36, 28, 26, 0.72);
+  font-size: calc(var(--u) * 2.75mm); line-height: 1.3; letter-spacing: 0; text-align: center; color: var(--i72);
   max-height: calc(var(--u) * 10mm); overflow: hidden;
 }
 .cat-t-B .cat-foot, .cat-t-C .cat-foot { text-align: left; }
@@ -828,7 +828,7 @@ button.cm-pas{cursor:pointer}
 .mep-th{display:grid;gap:3px;justify-items:center}
 .mep-th>span{font-size:10.5px;color:var(--color-text-muted)}
 .mep-th .cm-ap{padding:0;border:0;background:none;cursor:zoom-in}
-.mep-vide{width:92px;height:130px;border:1.5px dashed #C9C1B5;border-radius:4px;display:grid;place-items:center;text-align:center;font-size:10.5px;color:var(--color-text-muted);padding:8px;background:var(--table-head)}
+.mep-vide{width:92px;height:130px;border:1.5px dashed var(--faint);border-radius:4px;display:grid;place-items:center;text-align:center;font-size:10.5px;color:var(--color-text-muted);padding:8px;background:var(--table-head)}
 .mep-vide--m{display:block;padding:0}
 @media (max-width:1280px){.mep-corps{grid-template-columns:minmax(0,1fr)}.mep-lays{grid-template-columns:repeat(2,minmax(0,1fr))}.mep-opts{grid-template-columns:1fr}}
 /* Les produits de la catégorie, montrés ou non : un mini interrupteur par produit (17/11/2026). */
@@ -878,7 +878,7 @@ button.cm-pas{cursor:pointer}
 .fb-pls{display:flex;gap:4px;flex-wrap:wrap}
 .fb-pls button{border:1px solid var(--color-border-tertiary);background:#fff;border-radius:8px;font:inherit;font-size:11.5px;padding:3px 9px;cursor:pointer;color:var(--muted-2)}
 .fb-pls button.on{background:var(--color-primary);border-color:var(--color-primary);color:#fff}
-.fb-plein{position:fixed;inset:0;z-index:60;background:rgba(36,28,26,.62);display:grid;place-items:center;padding:20px}
+.fb-plein{position:fixed;inset:0;z-index:60;background:rgba(28,26,23,.62);display:grid;place-items:center;padding:20px}
 .fb-plein .fb{margin:0;max-width:calc(100vw - 40px)}
 @media (prefers-reduced-motion:reduce){.fb-tourne{transition:none}}
 

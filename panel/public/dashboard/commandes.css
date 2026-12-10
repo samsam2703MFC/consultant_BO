@@ -25,7 +25,7 @@
  * boutons abricot du coffre (fond --total-line depuis le 09/12/2026, décision 24b ; filet #F2C9A0, texte #7A3E12 ; allumé #F2C9A0). Pas de gras (§4.3). */
 .pco-bascule { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--total-line); border: 1px solid #F2C9A0; }
 .pco-bascule button { display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 7px 14px; border: 0; border-radius: 8px; background: transparent; color: #7A3E12; font: 400 13px 'Gotham', system-ui, sans-serif; cursor: pointer; }
-.pco-bascule button:hover { background: #FBEBDB; }
+.pco-bascule button:hover { background: var(--prize-soft); }
 .pco-bascule button.is-on { background: #F2C9A0; color: var(--accent); }
 .pco-bascule button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pco-bascule svg { width: 15px; height: 15px; }
