@@ -144,10 +144,11 @@ async function main() {
       if (sent.includes('sig_session')) throw new Error('la session de la régie part vers le module');
       return 'session du module → session admin · cookies du navigateur transmis, sauf celui de la régie';
     });
-    await step('Ouverture depuis le Marketing — refusée sans session du module, à un franchisé, module muet', async () => {
+    await step('Ouverture depuis le Marketing — refusée sans session du module, à un franchisé, en lecture seule, module muet', async () => {
       const cases = [
         [{ status: 200, body: { authenticated: false } }, 401, 'sans session'],
         [{ status: 200, body: { authenticated: true, role: 'FRANCHISEE', shop_ids: [4] } }, 403, 'franchisé'],
+        [{ status: 200, body: { authenticated: true, user_id: 7, role: 'BRAND_ADMIN', read_only: true } }, 403, 'lecture seule'],
         [{ status: 401, body: { error: 'Unauthorized' } }, 401, 'module 401'],
         [{ status: 500, body: null }, 401, 'module en erreur'],
       ];

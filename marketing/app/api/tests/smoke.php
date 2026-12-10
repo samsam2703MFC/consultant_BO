@@ -4837,6 +4837,49 @@ check('identité : sans la clé commune trooper_jeton_service, le jeton de Troop
 if ($trooperAvant !== false) {
     $pdo->prepare("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('trooper_jeton_service', ?, 1, 'commun', 'Trooper', NOW())")->execute([$trooperAvant]);
 }
+// Session en lecture seule (10/12/2026) : le robot des captures la demande à la connexion (`read_only: true`).
+// Elle lit tout ce qu'une session réseau lit, et n'écrit rien.
+$lecture = $seConnecter(static fn (string $appel): array => $accepte($jwt), ['phone' => '+32 470 12 34 56', 'password' => 'mot-de-passe', 'read_only' => true]);
+$cookieLecture = (string) $cookieDe($lecture);
+$lectureOuverte = \Marketing\Support\Session::open($cookieLecture);
+check('lecture seule : la connexion la demande, le cookie signé la porte, le libellé la dit',
+    $lecture['status'] === 200 && ($lecture['body']['read_only'] ?? null) === true && ($lectureOuverte['read_only'] ?? null) === true
+        && ($lecture['body']['label'] ?? '') === '••• 3456 · réseau · lecture' && ($ouvert['read_only'] ?? null) === false
+        && ($reseau['body']['read_only'] ?? null) === false,
+    json_encode([$lecture['status'], $lecture['body'], $lectureOuverte]));
+$lectureTexte = $seConnecter(static fn (string $appel): array => $accepte($jwt), ['phone' => '+32 470 12 34 56', 'password' => 'mot-de-passe', 'read_only' => 'oui']);
+check('lecture seule : « read_only » autre qu\'un booléen → 422, sans appeler l\'ERP ni poser de cookie',
+    $lectureTexte['status'] === 422 && $cookieDe($lectureTexte) === null && $appelsErp === [], json_encode([$lectureTexte['status'], $appelsErp]));
+$sourceLecture = \Marketing\Support\Identity::resolve(['REQUEST_METHOD' => 'GET'], ['mar_session' => $cookieLecture]);
+$lectureListe = call($router, 'GET', '/api/v1/marketing/campaigns');
+$lectureSession = call($router, 'GET', '/api/v1/marketing/session');
+check('lecture seule : elle lit le réseau (GET 200) et la route de session le dit',
+    $sourceLecture === 'erp' && \Marketing\Support\Identity::readOnly() && $lectureListe['status'] === 200
+        && ($lectureSession['body']['read_only'] ?? null) === true && ($lectureSession['body']['role'] ?? null) === 'BRAND_ADMIN',
+    json_encode([$sourceLecture, $lectureListe['status'], $lectureSession['body'] ?? null]));
+$lectureEcrit = [];
+// Une campagne qui n'existe pas : si la garde cédait, rien du jeu de données ne serait touché (404 au lieu de 403).
+foreach (['POST' => '/api/v1/marketing/campaigns', 'PATCH' => '/api/v1/marketing/campaigns/999999', 'PUT' => '/api/v1/marketing/campaign-types/order', 'DELETE' => '/api/v1/marketing/campaigns/999999'] as $methode => $chemin) {
+    $reponse = call($router, $methode, $chemin);
+    $lectureEcrit[$methode] = [$reponse['status'], $reponse['body']['error']['code'] ?? null];
+}
+check('lecture seule : elle n\'écrit rien (POST, PATCH, PUT, DELETE → 403 PERM_ROLE_REQUIRED)',
+    array_values(array_unique(array_map('json_encode', $lectureEcrit))) === [json_encode([403, 'PERM_ROLE_REQUIRED'])], json_encode($lectureEcrit));
+$lectureFermee = call($router, 'DELETE', '/api/v1/marketing/session');
+check('lecture seule : fermer la session reste permis (route publique)',
+    $lectureFermee['status'] === 200 && str_contains(implode('|', $lectureFermee['headers'] ?? []), 'mar_session=; Path=/; Max-Age=0'), (string) $lectureFermee['status']);
+\Marketing\Support\Identity::resolve(['REQUEST_METHOD' => 'POST'], ['mar_session' => $cookieReseau]);
+check('lecture seule : une session réseau entière n\'est pas touchée (POST passe la garde)',
+    !\Marketing\Support\Identity::readOnly() && !\Marketing\Support\Identity::refusesWrite('POST') && call($router, 'GET', '/api/v1/marketing/session')['body']['read_only'] === false);
+[$chargeLecture, $signatureLecture] = explode('.', $cookieLecture);
+$sansDrapeau = json_decode((string) base64_decode(strtr($chargeLecture, '-_', '+/')), true);
+unset($sansDrapeau['o']);
+// (Ici MAR_DEV_AUTH=1 : un cookie refusé retombe sur l'identité de développement, d'où la source attendue.)
+$sourceSansDrapeau = \Marketing\Support\Identity::resolve([], ['mar_session' => $signer($sansDrapeau) . '.' . $signatureLecture]);
+check('lecture seule : un cookie réécrit pour retirer le drapeau ne vaut rien',
+    \Marketing\Support\Session::open($signer($sansDrapeau) . '.' . $signatureLecture) === null && $sourceSansDrapeau !== 'erp',
+    (string) $sourceSansDrapeau);
+
 check('identité : en développement, une session ERP prime sur l\'identité de développement',
     \Marketing\Support\Identity::resolve([], ['mar_session' => $cookieReseau]) === 'erp' && AuthContext::current()?->userId === 321);
 check('identité : sans cookie, l\'identité de développement ne vaut que si MAR_DEV_AUTH=1',

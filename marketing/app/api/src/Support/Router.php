@@ -82,6 +82,12 @@ final class Router
                 return Envelope::error('PERM_ROLE_REQUIRED', 'Les réglages et les clés du module ne sont pas ouverts à Trooper.', 403);
             }
 
+            // Une session ouverte en lecture seule ne modifie rien. Les routes publiques (ouvrir et fermer la session)
+            // restent permises : elles n'ont pas besoin d'identité.
+            if (!$route['public'] && Identity::refusesWrite($request->method)) {
+                return Envelope::error('PERM_ROLE_REQUIRED', 'Session en lecture seule : le module ne s\'y modifie pas.', 403);
+            }
+
             try {
                 return ($route['handler'])($request->withParams($params));
             } catch (PDOException $e) {

@@ -58,7 +58,7 @@ entière, pour attraper une colonne ajoutée plus tard.
 | Méthode | Chemin | Périmètre | Réponse |
 |---|---|---|---|
 | GET | `…/session` **@public** | — | objet — dit seulement si l'appelant est authentifié, et par quelle voie (`via`) |
-| POST | `…/session` **@public** | — | `{ phone, password }` → connexion par les identifiants de l'ERP ; pose le cookie de session signé |
+| POST | `…/session` **@public** | — | `{ phone, password, read_only? }` → connexion par les identifiants de l'ERP ; pose le cookie de session signé (`read_only: true` : session en lecture seule, 10/12/2026) |
 | DELETE | `…/session` **@public** | — | ferme la session (efface le cookie) ; sans session, ne fait rien |
 | GET | `…/references` | — | objet de listes (référentiels du module) |
 | GET | `…/shops` | tenant | tableau — chaque boutique porte `erp_shop_id` (identifiant TFBuddy, `null` si non relié) |
@@ -239,7 +239,8 @@ campagne par ces routes, avec le jeton de service (`X-Marketing-Service`), et pl
   par quelle voie : `via` = `erp` (connexion), `service` (autre module), `trooper` (le socle Trooper, lecture seule) ou `dev`
   (`MAR_DEV_AUTH`), plus `dev_auth` et `login_ready` (adresse de l'ERP et
   secret de session présents) — des états, aucune valeur ; champs ajoutés,
-  rien de retiré ni renommé.
+  rien de retiré ni renommé. `read_only` (10/12/2026, ajouté en dernier) : la
+  session a été ouverte en lecture seule.
 
 **Connexion** (`POST …/session`, octobre 2026). Le module sert au pilotage de
 la marque : il s'ouvre avec un **compte réseau** de l'ERP, et avec lui
@@ -252,6 +253,17 @@ porte l'identité, signé par `MAR_SESSION_SECRET` : réécrit, il ne vaut rien,
 un cookie qui ne serait pas réseau n'ouvre rien, même signé. Le jeton de l'ERP
 n'est pas gardé. Écarts au §5 : pas de JWT RS256 propre ni de refresh à
 rotation — une session de 12 heures, puis une nouvelle connexion.
+
+**Session en lecture seule** (10/12/2026). `read_only: true` à la connexion
+(booléen, tout autre type → 422 sans appeler l'ERP) ouvre la même session réseau,
+mais en lecture : le cookie signé porte `o: 1`, et le routeur refuse toute
+méthode autre que `GET` et `HEAD` sur une route non publique (403
+`PERM_ROLE_REQUIRED`) ; fermer la session reste permis. L'API Social applique la
+même règle au même cookie (GET seulement, sans repli sur une autre source), et la
+régie ne s'ouvre pas sur une telle session (403). C'est l'appelant qui la demande :
+elle ne fait que retirer des droits. Son usage : le robot des captures
+(`ci/capture-deploiement.mjs`). Limite : comme pour Trooper, une route `GET` qui
+écrirait par effet de bord n'est pas arrêtée par cette garde.
 
 **Accès de service.** Le module Social et le cockpit appellent cette API de
 serveur à serveur. Ils présentent `X-Marketing-Service`, comparé en temps
