@@ -1,25 +1,25 @@
 {
- "version": "2026-12-10",
+ "version": "2026-12-10b",
  "objet": "Salades (catégories « Salades », « Salades féculentes », « Salade de pâtes », 23 produits) : information_1 (FR) et information_2 (NL), avec les intitulés des ingrédients",
  "decision": "Sam, 10/12/2026 : « fais pareil pour les salades » que pour les plats préparés ; information_1 = FR, information_2 = NL (04/12/2026) : une phrase de description, une phrase d'ingrédients, intitulés seulement, tirés des recettes TF Buddy, sans emballage ni eau ; préparé en boutique",
  "produits": [
   {
    "id": 2130019,
    "nom": "Salade de pâtes - Pesto & Pin",
-   "information_1": "Linguine de Gragnano au pesto de basilic maison, avec feta, tomates semi-séchées, olives et pignons de pin, préparées en boutique. Ingrédients : linguine de Gragnano IGP, pesto de basilic maison, feta AOP, tomates semi-séchées, olives noires, pignons de pin, sel, poivre.",
-   "information_2": "Linguine uit Gragnano met huisgemaakte basilicumpesto, feta, halfgedroogde tomaten, olijven en pijnboompitten, bereid in de winkel. Ingrediënten: linguine uit Gragnano IGP, huisgemaakte basilicumpesto, feta AOP, halfgedroogde tomaten, zwarte olijven, pijnboompitten, zout, peper."
+   "information_1": "Linguine de Gragnano au pesto de basilic maison, avec feta, tomates semi-séchées, olives et pignons de pin, préparées en boutique. Ingrédients : linguine de Gragnano IGP, pesto de basilic maison (basilic, huile d'olive, parmesan, pignons de pin, sel, poivre), feta AOP, tomates semi-séchées, olives noires, pignons de pin, sel, poivre.",
+   "information_2": "Linguine uit Gragnano met huisgemaakte basilicumpesto, feta, halfgedroogde tomaten, olijven en pijnboompitten, bereid in de winkel. Ingrediënten: linguine uit Gragnano IGP, huisgemaakte basilicumpesto (basilicum, olijfolie, parmezaan, pijnboompitten, zout, peper), feta AOP, halfgedroogde tomaten, zwarte olijven, pijnboompitten, zout, peper."
   },
   {
    "id": 2130012,
    "nom": "Poke Poulet Classique",
-   "information_1": "Poke bowl au poulet effiloché sur riz à sushi, avec edamame, choux, radis et ananas, préparé en boutique. Ingrédients : riz pour poke bowl, poulet effiloché, edamame, choux blancs, choux rouges, radis, ananas.",
-   "information_2": "Pokebowl met getrokken kip op sushirijst, met edamame, kool, radijs en ananas, bereid in de winkel. Ingrediënten: rijst voor pokebowl, getrokken kip, edamame, witte kool, rode kool, radijs, ananas."
+   "information_1": "Poke bowl au poulet effiloché sur riz à sushi, avec edamame, choux, radis et ananas, préparé en boutique. Ingrédients : riz pour poke bowl (riz à sushi, vinaigre de riz, sucre), poulet effiloché, edamame, choux blancs, choux rouges, radis, ananas.",
+   "information_2": "Pokebowl met getrokken kip op sushirijst, met edamame, kool, radijs en ananas, bereid in de winkel. Ingrediënten: rijst voor pokebowl (sushirijst, rijstazijn, suiker), getrokken kip, edamame, witte kool, rode kool, radijs, ananas."
   },
   {
    "id": 2130013,
    "nom": "Poke Poulet Effiloché",
-   "information_1": "Poke bowl au poulet effiloché sur riz à sushi, avec edamame, choux, carottes, radis, ananas, oignons grillés et sésame, préparé en boutique. Ingrédients : riz pour poke bowl, poulet effiloché, edamame, choux blancs, choux rouges, carottes, radis, ananas, oignons grillés, graines de sésame.",
-   "information_2": "Pokebowl met getrokken kip op sushirijst, met edamame, kool, wortelen, radijs, ananas, gebakken uitjes en sesam, bereid in de winkel. Ingrediënten: rijst voor pokebowl, getrokken kip, edamame, witte kool, rode kool, wortelen, radijs, ananas, gebakken uitjes, sesamzaad."
+   "information_1": "Poke bowl au poulet effiloché sur riz à sushi, avec edamame, choux, carottes, radis, ananas, oignons grillés et sésame, préparé en boutique. Ingrédients : riz pour poke bowl (riz à sushi, vinaigre de riz, sucre), poulet effiloché, edamame, choux blancs, choux rouges, carottes, radis, ananas, oignons grillés, graines de sésame.",
+   "information_2": "Pokebowl met getrokken kip op sushirijst, met edamame, kool, wortelen, radijs, ananas, gebakken uitjes en sesam, bereid in de winkel. Ingrediënten: rijst voor pokebowl (sushirijst, rijstazijn, suiker), getrokken kip, edamame, witte kool, rode kool, wortelen, radijs, ananas, gebakken uitjes, sesamzaad."
   },
   {
    "id": 2130001,
@@ -135,5 +135,6 @@
    "nom": "Salade de Quinoa au thon rouge",
    "raison": "Pas de recette dans TF Buddy."
   }
- ]
+ ],
+ "recettes_completes": "Sam, 10/12/2026 : les préparations livrées toutes faites (« poches », boulettes…) sont remplacées par leur recette complète entre parenthèses, tirée de l'ERP de la cuisine centrale (SLFood) ou des sous-recettes TF Buddy. Sans recette connue (fournisseur Berdiff, sauce liégeoise, béchamel, sauce champignon, marinades, pesto, houmous, falafels, thon mayo…), l'intitulé reste seul."
 }

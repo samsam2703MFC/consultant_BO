@@ -83,5 +83,10 @@ export async function marketingSession(req) {
   if (s.role !== 'BRAND_ADMIN') {
     return { ok: false, status: 403, error: `rôle « ${s.role || '?'} » dans le module Marketing : la régie s'ouvre aux administrateurs du réseau` };
   }
+  // Une session ouverte en lecture seule (le robot des captures, 10/12/2026) ne lit que le module : la régie, où l'on
+  // modifie la diffusion des écrans, ne s'y ouvre pas.
+  if (s.read_only === true) {
+    return { ok: false, status: 403, error: 'session en lecture seule dans le module Marketing : la régie ne s\'y ouvre pas' };
+  }
   return { ok: true, userId: s.user_id ?? null, devAuth: s.dev_auth === true };
 }

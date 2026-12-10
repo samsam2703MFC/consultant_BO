@@ -106,6 +106,21 @@ Un fichier plutôt que des variables exportées dans un profil de shell, parce q
 
 L'API cherche le fichier dans cet ordre, premier lisible gagnant : `MAR_ENV_FILE`, le chemin inscrit dans `api/.env-path`, le parent de `DEPLOY_DIR`, puis `DEPLOY_DIR` lui-même. La troisième position n'est tolérée que pour ne pas casser une installation existante ; `api/.htaccess` et `db/.htaccess` y refusent les fichiers commençant par un point, ainsi que le code PHP et les migrations. Ces règles supposent `AllowOverride` actif — si ce n'est pas le cas sur ce vhost, la seule protection réelle est l'emplacement du fichier.
 
+## Captures de l'application en ligne
+
+`marketing-captures.yml` photographie `http://185.180.206.46/marketing` après chaque livraison réussie (et sur
+`Run workflow`), et pousse les images sur la branche `captures-marketing`. Le runner est fixé à `ubuntu-24.04`, avec
+Playwright 1.65.2 (Ubuntu 26.04 : polices introuvables, 10/12/2026) ; une pull request qui touche le workflow essaie
+seulement l'installation (travail `installation`).
+
+**Connexion** (10/12/2026). L'application s'ouvre sur son écran de connexion : sans compte, seule cette page est
+photographiée. `ci/capture-deploiement.mjs` sait ouvrir une **session en lecture seule** (`read_only: true`, voir
+`docs/API_REGISTRY.md`) si `MAR_CAPTURES_TELEPHONE` et `MAR_CAPTURES_MOT_DE_PASSE` sont dans son environnement ; un
+serveur qui ne confirme pas la lecture seule voit la session refermée, et la capture continue sans connexion. Le
+workflow ne lui passe **pas encore** ces variables : le dépôt est public, et la branche `captures-marketing` comme les
+journaux des workflows le sont aussi. Connecté, le robot y publierait les campagnes, le grand livre du fonds et les
+objectifs par magasin. Les brancher attend la décision de Sam sur l'endroit où vont les images.
+
 ## À adapter
 
 Le déploiement est écrit en `rsync` sur SSH, la méthode la plus courante. Si votre chaîne diffère (conteneur, FTP, agent de déploiement, dépôt Git côté serveur), seules les trois dernières étapes du job `deploy` changent — le job `test` reste valable.

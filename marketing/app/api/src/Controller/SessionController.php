@@ -34,10 +34,14 @@ final class SessionController
     }
 
     /**
-     * `POST …/session` : `{ "phone", "password" }` — connexion par les identifiants de l'ERP.
+     * `POST …/session` : `{ "phone", "password", "read_only"? }` — connexion par les identifiants de l'ERP.
      *
      * Ouverte, elle pose le cookie signé de la session ; refusée, elle dit pourquoi
      * (identifiants, compte sans réseau ni boutique, ERP injoignable) sans rien poser.
+     *
+     * `read_only: true` (10/12/2026) ouvre la session en lecture seule : le module n'y accepte que des lectures
+     * (`Identity::refusesWrite`), le Social aussi, et la régie ne s'y ouvre pas. C'est l'appelant qui la demande — le
+     * robot des captures — : elle ne fait que retirer des droits. Tout autre type que le booléen → 422.
      */
     public function open(Request $request): array
     {
@@ -46,11 +50,19 @@ final class SessionController
         if (!is_string($phone) || !is_string($password) || mb_strlen($phone) > 40 || strlen($password) > 200) {
             return Response::error('Téléphone et mot de passe requis.', 422);
         }
+        $readOnly = $request->input('read_only') ?? false;
+        if (!is_bool($readOnly)) {
+            return Response::error('« read_only » est un booléen.', 422);
+        }
 
         try {
             $identity = $this->login->open($phone, $password);
         } catch (LoginError $refus) {
             return Response::error($refus->getMessage(), $refus->status);
+        }
+        $identity['read_only'] = $readOnly;
+        if ($readOnly) {
+            $identity['label'] .= ' · lecture';
         }
 
         $response = Response::data([
@@ -59,6 +71,7 @@ final class SessionController
             'role'          => $identity['role'],
             'shop_ids'      => $identity['shop_ids'],
             'label'         => $identity['label'],
+            'read_only'     => $readOnly,
         ]);
         $response['headers'] = [Session::header(Session::seal($identity), Session::isHttps($_SERVER))];
 
@@ -113,6 +126,8 @@ final class SessionController
             'via'           => Identity::source(),
             'label'         => Identity::label($_COOKIE),
             'login_ready'   => self::loginReady(),
+            // Session ouverte en lecture seule (le robot des captures) : la régie ne s'y ouvre pas.
+            'read_only'     => Identity::readOnly(),
         ]);
     }
 

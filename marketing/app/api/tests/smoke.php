@@ -14,7 +14,9 @@ declare(strict_types=1);
  *   MAR_DB_SOCKET=/tmp/mar.sock MAR_DB_NAME=marketing php api/tests/smoke.php
  */
 
+use Marketing\Repository\MediaTfbRepository;
 use Marketing\Repository\PriceListRepository;
+use Marketing\Service\MediaTfbService;
 use Marketing\Support\AuthContext;
 use Marketing\Support\Database;
 use Marketing\Support\Request;
@@ -4041,6 +4043,134 @@ if (function_exists('imagecreatetruecolor')) {
     check('redéposer un fichier retiré le remet dans la médiathèque, avec ses classements',
         $remis['status'] === 200 && ($remis['body']['data']['archived'] ?? true) === false && ($remis['body']['data']['name'] ?? '') === 'Croissant');
 
+    // --- Le versement dans la médiathèque de TF Buddy (10/12/2026, étape 1) : lien stable et correspondance.
+    $sha = (string) $pdo->query('SELECT sha256 FROM mar_media WHERE id = ' . (int) $idPhoto)->fetchColumn();
+    $relu = $media('GET', '/media-assets/' . $idPhoto)['body']['data'] ?? [];
+    check('la fiche donne ses liens stables (original, web, vignette), par l\'empreinte du fichier',
+        ($relu['stableUrls']['original'] ?? '') === 'https://media.test/marketing/api/v1/public/marketing/media-files/' . $sha
+            && ($relu['stableUrls']['web'] ?? '') === 'https://media.test/marketing/api/v1/public/marketing/media-files/' . $sha . '?variant=web'
+            && ($relu['stableUrls']['thumbnail'] ?? '') === 'https://media.test/marketing/api/v1/public/marketing/media-files/' . $sha . '?variant=thumbnail',
+        json_encode($relu['stableUrls'] ?? null));
+
+    $lien = static fn (string $cle, array $query = []): array => $router->dispatch(new Request('GET', '/api/v1/public/marketing/media-files/' . $cle, $query));
+    $location = static function (array $r): ?string {
+        foreach ($r['headers'] ?? [] as $h) {
+            if (str_starts_with($h, 'Location: ')) {
+                return substr($h, 10);
+            }
+        }
+
+        return null;
+    };
+    AuthContext::clear();
+    $o = $lien($sha);
+    $w = $lien($sha, ['variant' => 'web']);
+    $t = $lien($sha, ['variant' => 'thumbnail']);
+    check('lien stable, sans identité, fichier pas encore versé : 302 vers le fichier du serveur (original, web, vignette)',
+        $o['status'] === 302 && $location($o) === ($relu['url'] ?? '-') && $o['body'] === null
+            && $location($w) === ($relu['webUrl'] ?? '-') && $location($t) === ($relu['thumbnailUrl'] ?? '-'),
+        json_encode([$o['status'], $location($o), $location($t)]));
+    check('lien stable : 404 pour une empreinte inconnue ou mal formée, 422 pour une variante inconnue',
+        $lien(str_repeat('0', 64))['status'] === 404 && $lien('..%2Fetc')['status'] === 404
+            && ($lien(str_repeat('0', 64))['body']['error']['code'] ?? '') === 'RESOURCE_NOT_FOUND'
+            && $lien($sha, ['variant' => 'poster'])['status'] === 422);
+    AuthContext::set(1, 'BRAND_ADMIN', 1);
+
+    $tfb = new MediaTfbService();
+    $attente = $tfb->pending((int) $idPhoto, 5);
+    $plan = $attente !== [] ? $tfb->plan($attente[0]) : [];
+    $erpBoutique = $pdo->query('SELECT erp_shop_id FROM mar_shop WHERE id = ' . $idBoutique)->fetchColumn();
+    $sku = (string) $pdo->query('SELECT sku_ref FROM mar_offer_item WHERE id = ' . $idProduit)->fetchColumn();
+    $produitAttendu = preg_match('/^erp-(\d+)$/', $sku, $mm) === 1 ? (int) $mm[1] : 4101;
+    $profil = $plan['profile'] ?? [];
+    $usages = $profil['usages'] ?? [];
+    sort($usages);
+    $libres = $plan['freeTags'] ?? [];
+    sort($libres);
+    check('versement : ce qui part pour une photo — titre, libellé de catégorie, moments et usages en codes de TF Buddy, boutique et produit de l\'ERP, étiquettes libres (dont l\'usage sans code), fichiers',
+        count($attente) === 1 && ($plan['title'] ?? '') === 'Croissant' && ($plan['category'] ?? '') === 'Pâtisseries'
+            && ($profil['category'] ?? '') === 'Pâtisseries' && ($profil['moments'] ?? null) === ['morning'] && $usages === ['screens']
+            && !isset($profil['season']) && ($profil['valid_until'] ?? '') === '2099-12-31' && ($profil['source'] ?? '') === 'upload' && ($profil['cutout'] ?? -1) === 0
+            && ($profil['product_id'] ?? null) === $produitAttendu
+            && ($erpBoutique === null || $erpBoutique === false ? !isset($profil['shop_id']) : ($profil['shop_id'] ?? null) === (int) $erpBoutique)
+            && $libres === ['Catalogue', 'fait-maison', 'vitrine'] && array_key_exists('blocking', $plan) && $plan['blocking'] === null
+            && count(array_filter($plan['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'usage « Catalogue »'))) === 1
+            && ($plan['files']['file']['bytes'] ?? 0) === strlen($photo) && isset($plan['files']['thumbnail'])
+            && str_contains((string) ($plan['description'] ?? ''), 'n° ' . (int) $idPhoto),
+        json_encode([$plan['title'] ?? null, $profil, $libres, $plan['notes'] ?? null, $plan['blocking'] ?? null]));
+    // Les saisons : les quatre de TF Buddy par leur code, une fête en étiquette ; une valeur qu'il ne porte pas encore est dite.
+    $enSaison = static fn (string $code, string $label, array $remote = []): array => $attente !== []
+        ? $tfb->plan(['season_code' => $code, 'season_label' => $label] + $attente[0], $remote) : [];
+    $automne = $enSaison('automne', 'Automne', ['season' => ['spring'], 'moments' => ['morning'], 'usages' => ['screens'], 'source' => ['upload']]);
+    $noel = $enSaison('noel', 'Noël & Nouvel An');
+    check('versement : saison en code de TF Buddy (automne → autumn), signalée s\'il ne la porte pas encore ; une fête part en étiquette',
+        ($automne['profile']['season'] ?? '') === 'autumn'
+            && count(array_filter($automne['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'season « autumn »'))) === 1
+            && count(array_filter($automne['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'pas encore porté'))) === 1
+            && !isset($noel['profile']['season']) && in_array('Noël & Nouvel An', $noel['freeTags'] ?? [], true)
+            && count(array_filter($noel['notes'] ?? [], static fn (string $n): bool => str_contains($n, 'saison « Noël & Nouvel An »'))) === 1,
+        json_encode([$automne['profile'] ?? null, $automne['notes'] ?? null, $noel['freeTags'] ?? null, $noel['notes'] ?? null], JSON_UNESCAPED_UNICODE));
+
+    // L'envoi, par un transport qui rend ce que le contrat de TF Buddy annonce ({data: {id, duplicate}}, {data: {url}}).
+    $envois = [];
+    $transport = static function (string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null) use (&$envois): array {
+        $envois[] = ['url' => $url, 'method' => $method, 'headers' => $headers, 'payload' => (string) $payload];
+        if ($method === 'POST' && str_ends_with($url, '/api/v1/admin/media-library')) {
+            return [200, '{"data":{"id":5123,"duplicate":false}}'];
+        }
+        if ($method === 'POST' && str_ends_with($url, '/api/v1/admin/media-library/tags')) {
+            return [200, '{"data":{"id":' . (40 + count($envois)) . '}}'];
+        }
+        if (str_contains($url, '/api/v1/media-library/5123/preview')) {
+            return [200, '{"data":{"url":"https://r2.tfbuddy.test/signe?v=' . (count($envois)) . '","mime_type":"image/png"}}'];
+        }
+
+        return [404, '{"error":"not found"}'];
+    };
+    $resultat = $avecErp($transport, static function (\Marketing\Support\ErpClient $client) use ($attente, $plan): array {
+        $svc = new MediaTfbService(new MediaTfbRepository(), new \Marketing\Repository\MediaRepository(), $client);
+        $ids = $svc->ensureTags($plan['freeTags'], ['vitrine' => 9]);
+        $r1 = $svc->send($attente[0], $plan, $ids);
+
+        return ['ids' => $ids, 'r1' => $r1, 'apres' => $svc->pending((int) $attente[0]['id'], 5), 'lien' => $svc->link((string) $attente[0]['sha256'], 'web'),
+            'lien2' => $svc->link((string) $attente[0]['sha256'], 'web')];
+    });
+    $envoi = array_values(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/api/v1/admin/media-library')))[0] ?? ['payload' => '', 'headers' => []];
+    $type = implode("\n", $envoi['headers']);
+    check('versement : deux étiquettes créées (la troisième existait), un envoi multipart avec titre, étiquettes, profil JSON et fichiers',
+        ($resultat['ids'] ?? []) !== [] && count(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/tags'))) === 2
+            && str_contains($type, 'Content-Type: multipart/form-data; boundary=')
+            && str_contains($envoi['payload'], 'name="title"' . "\r\n\r\n" . 'Croissant' . "\r\n")
+            && str_contains($envoi['payload'], 'name="tag_ids[0]"') && str_contains($envoi['payload'], 'name="tag_ids[2]"')
+            && str_contains($envoi['payload'], '"moments":["morning"]') && str_contains($envoi['payload'], '"source":"upload"') && str_contains($envoi['payload'], 'name="file"; filename="')
+            && str_contains($envoi['payload'], $photo) && str_contains($envoi['payload'], 'name="thumbnail"; filename="'),
+        json_encode([$resultat['ids'] ?? null, count($envois)]));
+    check('versement : le numéro de TF Buddy est gardé, le fichier ne repart plus, et le lien stable mène au lien signé (relu de la mémoire)',
+        ($resultat['r1']['ok'] ?? false) === true && ($resultat['r1']['tfbId'] ?? 0) === 5123 && ($resultat['apres'] ?? [1]) === []
+            && (int) $pdo->query('SELECT tfb_id FROM mar_media_tfb WHERE media_id = ' . (int) $idPhoto)->fetchColumn() === 5123
+            && str_starts_with((string) ($resultat['lien'] ?? ''), 'https://r2.tfbuddy.test/signe') && ($resultat['lien2'] ?? '') === ($resultat['lien'] ?? '-')
+            && count(array_filter($envois, static fn (array $e): bool => str_contains($e['url'], '/preview'))) === 1,
+        json_encode([$resultat['r1'] ?? null, $resultat['lien'] ?? null]));
+    // Le compte de Social en repli (production, 10/12/2026 : MAR_ERP_API_BASE absent) : connexion à SON adresse, jeton présenté.
+    $vus = [];
+    $viaSocial = new \Marketing\Support\ErpClient(static function (string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null) use (&$vus): array {
+        $vus[] = [$method, $url, implode("\n", $headers)];
+
+        return str_ends_with($url, '/api/v1/admin/auth/login') ? [200, '{"data":{"access_token":"jeton-social"}}'] : [200, '{}'];
+    }, ['base' => 'https://tfb.test', 'phone' => '+32000000000', 'password' => 'secret']);
+    $viaSocial->upload('/api/v1/admin/media-library/tags', [['name', 'essai']], []);
+    check('client réseau par le compte de Social : connexion à son adresse, puis l\'envoi avec son jeton',
+        count($vus) === 2 && $vus[0][1] === 'https://tfb.test/api/v1/admin/auth/login'
+            && $vus[1][1] === 'https://tfb.test/api/v1/admin/media-library/tags' && str_contains($vus[1][2], 'Authorization: Bearer jeton-social')
+            && $viaSocial->accountLabel() === 'compte admin TFBuddy de Social', json_encode($vus));
+    $pdo->exec('DELETE FROM mar_media_tfb_link');
+    AuthContext::clear();
+    $repli = $lien($sha, ['variant' => 'web']);
+    check('lien stable d\'un fichier versé, TF Buddy injoignable : 302 vers le fichier du serveur, qui reste le repli',
+        $repli['status'] === 302 && $location($repli) === ($relu['webUrl'] ?? '-'), (string) $location($repli));
+    AuthContext::set(1, 'BRAND_ADMIN', 1);
+    $pdo->exec('DELETE FROM mar_media_tfb');
+
     check('fichier inconnu : 404 RESOURCE_NOT_FOUND en lecture, modification et retrait',
         $media('GET', '/media-assets/999999')['status'] === 404 && $media('PATCH', '/media-assets/999999', [], ['name' => 'x'])['status'] === 404
             && $media('DELETE', '/media-assets/999999')['status'] === 404
@@ -4720,6 +4850,49 @@ check('identité : sans la clé commune trooper_jeton_service, le jeton de Troop
 if ($trooperAvant !== false) {
     $pdo->prepare("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('trooper_jeton_service', ?, 1, 'commun', 'Trooper', NOW())")->execute([$trooperAvant]);
 }
+// Session en lecture seule (10/12/2026) : le robot des captures la demande à la connexion (`read_only: true`).
+// Elle lit tout ce qu'une session réseau lit, et n'écrit rien.
+$lecture = $seConnecter(static fn (string $appel): array => $accepte($jwt), ['phone' => '+32 470 12 34 56', 'password' => 'mot-de-passe', 'read_only' => true]);
+$cookieLecture = (string) $cookieDe($lecture);
+$lectureOuverte = \Marketing\Support\Session::open($cookieLecture);
+check('lecture seule : la connexion la demande, le cookie signé la porte, le libellé la dit',
+    $lecture['status'] === 200 && ($lecture['body']['read_only'] ?? null) === true && ($lectureOuverte['read_only'] ?? null) === true
+        && ($lecture['body']['label'] ?? '') === '••• 3456 · réseau · lecture' && ($ouvert['read_only'] ?? null) === false
+        && ($reseau['body']['read_only'] ?? null) === false,
+    json_encode([$lecture['status'], $lecture['body'], $lectureOuverte]));
+$lectureTexte = $seConnecter(static fn (string $appel): array => $accepte($jwt), ['phone' => '+32 470 12 34 56', 'password' => 'mot-de-passe', 'read_only' => 'oui']);
+check('lecture seule : « read_only » autre qu\'un booléen → 422, sans appeler l\'ERP ni poser de cookie',
+    $lectureTexte['status'] === 422 && $cookieDe($lectureTexte) === null && $appelsErp === [], json_encode([$lectureTexte['status'], $appelsErp]));
+$sourceLecture = \Marketing\Support\Identity::resolve(['REQUEST_METHOD' => 'GET'], ['mar_session' => $cookieLecture]);
+$lectureListe = call($router, 'GET', '/api/v1/marketing/campaigns');
+$lectureSession = call($router, 'GET', '/api/v1/marketing/session');
+check('lecture seule : elle lit le réseau (GET 200) et la route de session le dit',
+    $sourceLecture === 'erp' && \Marketing\Support\Identity::readOnly() && $lectureListe['status'] === 200
+        && ($lectureSession['body']['read_only'] ?? null) === true && ($lectureSession['body']['role'] ?? null) === 'BRAND_ADMIN',
+    json_encode([$sourceLecture, $lectureListe['status'], $lectureSession['body'] ?? null]));
+$lectureEcrit = [];
+// Une campagne qui n'existe pas : si la garde cédait, rien du jeu de données ne serait touché (404 au lieu de 403).
+foreach (['POST' => '/api/v1/marketing/campaigns', 'PATCH' => '/api/v1/marketing/campaigns/999999', 'PUT' => '/api/v1/marketing/campaign-types/order', 'DELETE' => '/api/v1/marketing/campaigns/999999'] as $methode => $chemin) {
+    $reponse = call($router, $methode, $chemin);
+    $lectureEcrit[$methode] = [$reponse['status'], $reponse['body']['error']['code'] ?? null];
+}
+check('lecture seule : elle n\'écrit rien (POST, PATCH, PUT, DELETE → 403 PERM_ROLE_REQUIRED)',
+    array_values(array_unique(array_map('json_encode', $lectureEcrit))) === [json_encode([403, 'PERM_ROLE_REQUIRED'])], json_encode($lectureEcrit));
+$lectureFermee = call($router, 'DELETE', '/api/v1/marketing/session');
+check('lecture seule : fermer la session reste permis (route publique)',
+    $lectureFermee['status'] === 200 && str_contains(implode('|', $lectureFermee['headers'] ?? []), 'mar_session=; Path=/; Max-Age=0'), (string) $lectureFermee['status']);
+\Marketing\Support\Identity::resolve(['REQUEST_METHOD' => 'POST'], ['mar_session' => $cookieReseau]);
+check('lecture seule : une session réseau entière n\'est pas touchée (POST passe la garde)',
+    !\Marketing\Support\Identity::readOnly() && !\Marketing\Support\Identity::refusesWrite('POST') && call($router, 'GET', '/api/v1/marketing/session')['body']['read_only'] === false);
+[$chargeLecture, $signatureLecture] = explode('.', $cookieLecture);
+$sansDrapeau = json_decode((string) base64_decode(strtr($chargeLecture, '-_', '+/')), true);
+unset($sansDrapeau['o']);
+// (Ici MAR_DEV_AUTH=1 : un cookie refusé retombe sur l'identité de développement, d'où la source attendue.)
+$sourceSansDrapeau = \Marketing\Support\Identity::resolve([], ['mar_session' => $signer($sansDrapeau) . '.' . $signatureLecture]);
+check('lecture seule : un cookie réécrit pour retirer le drapeau ne vaut rien',
+    \Marketing\Support\Session::open($signer($sansDrapeau) . '.' . $signatureLecture) === null && $sourceSansDrapeau !== 'erp',
+    (string) $sourceSansDrapeau);
+
 check('identité : en développement, une session ERP prime sur l\'identité de développement',
     \Marketing\Support\Identity::resolve([], ['mar_session' => $cookieReseau]) === 'erp' && AuthContext::current()?->userId === 321);
 check('identité : sans cookie, l\'identité de développement ne vaut que si MAR_DEV_AUTH=1',
@@ -5346,6 +5519,8 @@ $catRouter->post('/api/v1/marketing/catalogue-charter/publications', [$catBrand,
 $SB = '/api/v1/integration/marketing/shops/{shopId}';
 $catRouter->get($SB . '/catalogue-products', [$catShop, 'products'], true);
 $catRouter->get($SB . '/catalogue-media', [$catShop, 'media'], true);
+$catRouter->get($SB . '/business-card', [$catShop, 'businessCard'], true);
+$catRouter->put($SB . '/business-card', [$catShop, 'saveBusinessCard'], true);
 $catRouter->post($SB . '/catalogue-media', [$catShop, 'mediaUpload'], true);
 $catRouter->get($SB . '/catalogues', [$catShop, 'index'], true);
 $catRouter->post($SB . '/catalogues', [$catShop, 'store'], true);
@@ -6661,6 +6836,105 @@ check('dernière page : refusés (422, champ nommé) — téléphone en lettres,
         && $inconnue['status'] === 404 && $effaceA['status'] === 200 && ($effaceA['body']['data']['qrUrl'] ?? '') === 'https://webshop.test/?shop=9104'
         && ($effaceA['body']['data']['phone2'] ?? 'x') === '' && array_key_exists('logoMediaId', $effaceA['body']['data'] ?? []) && $effaceA['body']['data']['logoMediaId'] === null,
     json_encode([array_map(static fn (array $r): mixed => $r['body'], $refusCoord), $effaceA['body']], JSON_UNESCAPED_UNICODE));
+// La carte de visite de la boutique, par la route du dashboard (10/12/2026, « le générateur de cartes de visite dans le
+// dashboard franchisé ») : ses coordonnées seulement, les couleurs publiées ; elle n'écrit que son logo (le même champ que
+// la dernière page), une image du réseau ou à elle ; idempotent ; 422 sans rien écrire ; 401 ; 404.
+$jetonAvantCarte = $_SERVER['HTTP_X_SERVICE_TOKEN'] ?? null;
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-CATALOGUES-TEST';
+// Les choix de la carte repartent de rien à chaque passage (la recette tourne deux fois sur la même base).
+$pdo->exec('UPDATE mar_catalogue_shop_contact SET card_options = NULL');
+$carteA = call($catRouter, 'GET', $SA . '/business-card');
+$logoCarte = call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['sombreffe']]);
+$logoCarte2 = call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['sombreffe']]);
+$carteB = call($catRouter, 'GET', $SBo . '/business-card');
+$refusCarte = [
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['corbais']]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['archivee']]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => $mediaTest['sombreffe'], 'phone2' => '0470 00 00 00']),
+    call($catRouter, 'PUT', $SA . '/business-card', [], []),
+    call($catRouter, 'GET', $SA . '/business-card', ['shop' => '9105']),
+];
+$apresRefusCarte = call($catRouter, 'GET', $SA . '/business-card');
+$reseauCarte = array_column(call($catRouter, 'GET', '/api/v1/marketing/catalogue-charter/checks')['body']['data']['shops'] ?? [], null, 'id');
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+$sansJetonCarte = call($catRouter, 'GET', $SA . '/business-card');
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'faux-jeton';
+$fauxJetonCarte = call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => null]);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-CATALOGUES-TEST';
+$inconnueCarte = call($catRouter, 'GET', '/api/v1/integration/marketing/shops/424242/business-card');
+$effaceCarte = call($catRouter, 'PUT', $SA . '/business-card', [], ['logoMediaId' => null]);
+$champsCarte = array_keys($carteA['body']['data']['shop'] ?? []);
+sort($champsCarte);
+$attendusCarte = \Marketing\Service\CatalogueService::BUSINESS_CARD_FIELDS;
+sort($attendusCarte);
+check('carte de visite (boutique) : ses coordonnées seulement (ni photo, ni lien entreprise, ni numéro du Marketing), son webshop, les couleurs publiées',
+    $carteA['status'] === 200 && $champsCarte === $attendusCarte && ($carteA['body']['data']['shop']['email'] ?? '') === 'sombreffe@atelier.test'
+        && ($carteA['body']['data']['shop']['erpShopId'] ?? 0) === 9104 && ($carteA['body']['data']['shop']['qrUrl'] ?? '') === 'https://webshop.test/?shop=9104'
+        && array_keys($carteA['body']['data']['colors'] ?? []) === ['primary', 'secondary', 'accent', 'ink', 'rule'],
+    json_encode($carteA['body'], JSON_UNESCAPED_UNICODE));
+check('carte de visite (boutique) : son logo choisi (le même que sa dernière page, vu du réseau), idempotent ; la voisine garde le sien',
+    $logoCarte['status'] === 200 && ($logoCarte['body']['data']['shop']['logoMediaId'] ?? 0) === $mediaTest['sombreffe'] && ($logoCarte['body']['data']['shop']['logoUrl'] ?? '') !== ''
+        && $logoCarte2['status'] === 200 && ($logoCarte2['body']['data'] ?? null) === ($logoCarte['body']['data'] ?? 'x')
+        && ($reseauCarte[$catA]['logoMediaId'] ?? 0) === $mediaTest['sombreffe']
+        && $carteB['status'] === 200 && ($carteB['body']['data']['shop']['logoMediaId'] ?? null) !== $mediaTest['sombreffe'],
+    json_encode([$logoCarte['body'], $carteB['body']['data']['shop'] ?? null], JSON_UNESCAPED_UNICODE));
+check('carte de visite (boutique) : refusés (422, champ nommé) — logo d’une autre boutique, archivé, un autre champ, rien, paramètre — rien n’est écrit ; 401 sans jeton ou avec un faux ; 404 boutique inconnue ; logo effacé',
+    array_map(static fn (array $r): int => $r['status'], $refusCarte) === [422, 422, 422, 422, 422]
+        && array_map(static fn (array $r): string => (string) ($r['body']['error']['details'][0]['field'] ?? ''), $refusCarte) === ['logoMediaId', 'logoMediaId', 'phone2', 'logoMediaId', 'shop']
+        && ($apresRefusCarte['body']['data']['shop']['logoMediaId'] ?? 0) === $mediaTest['sombreffe'] && ($apresRefusCarte['body']['data']['shop']['phone2'] ?? 'x') === ''
+        && $sansJetonCarte['status'] === 401 && $fauxJetonCarte['status'] === 401 && $inconnueCarte['status'] === 404
+        && $effaceCarte['status'] === 200 && array_key_exists('logoMediaId', $effaceCarte['body']['data']['shop'] ?? []) && $effaceCarte['body']['data']['shop']['logoMediaId'] === null,
+    json_encode([array_map(static fn (array $r): mixed => $r['body'], $refusCarte), $sansJetonCarte['status'], $fauxJetonCarte['status'], $inconnueCarte['status'], $effaceCarte['body']], JSON_UNESCAPED_UNICODE));
+// Les choix de la carte (v1.34, maquette 2 : « choix des couleurs et type de typo, une illustration de la médiathèque »,
+// « un toggle sur les lignes non obligatoires ») : gardés pour la boutique, un choix absent garde sa valeur.
+$defautCarte = \Marketing\Service\CatalogueService::BUSINESS_CARD_OPTIONS;
+$choixCarte = call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['color' => 'accent', 'font' => 'gotham', 'illustrationMediaId' => $mediaTest['reseau'],
+    'illustrationPlace' => 'verso', 'lines' => ['phone2' => false, 'web' => false]]]);
+$choixCarte2 = call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['color' => 'accent', 'font' => 'gotham', 'illustrationMediaId' => $mediaTest['reseau'],
+    'illustrationPlace' => 'verso', 'lines' => ['phone2' => false, 'web' => false]]]);
+$policeCarte = call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['font' => 'playwrite']]);
+$attenduChoix = ['color' => 'accent', 'font' => 'playwrite', 'illustrationMediaId' => $mediaTest['reseau'], 'illustrationPlace' => 'verso',
+    'lines' => ['name' => true, 'phone' => true, 'phone2' => false, 'email' => true, 'hours' => true, 'web' => false]];
+$refusChoix = [
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['color' => 'secondary']]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['lines' => ['address' => false]]]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['illustrationMediaId' => $mediaTest['corbais']]]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['illustrationMediaId' => $mediaTest['video']]]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['size' => 'grande']]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['lines' => ['phone' => 'non']]]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => [1, 2]]),
+    call($catRouter, 'PUT', $SA . '/business-card', [], ['options' => ['font' => 'gotham'], 'logoMediaId' => $mediaTest['corbais']]),
+];
+$apresChoix = call($catRouter, 'GET', $SA . '/business-card');
+$voisineChoix = call($catRouter, 'GET', $SBo . '/business-card');
+$pdo->exec('UPDATE mar_media SET archived_at = NOW() WHERE id = ' . (int) $mediaTest['reseau']);
+$archiveeChoix = call($catRouter, 'GET', $SA . '/business-card');
+$pdo->exec('UPDATE mar_media SET archived_at = NULL WHERE id = ' . (int) $mediaTest['reseau']);
+check('carte de visite (boutique) : jamais réglée, les choix par défaut et pas d’illustration',
+    ($carteA['body']['data']['options'] ?? null) === $defautCarte && array_key_exists('illustration', $carteA['body']['data'] ?? []) && $carteA['body']['data']['illustration'] === null,
+    json_encode($carteA['body']['data']['options'] ?? null));
+check('carte de visite (boutique) : ses choix gardés (couleur, police, illustration du réseau au verso, lignes), idempotent ; un choix seul garde les autres ; la voisine garde les siens',
+    $choixCarte['status'] === 200 && ($choixCarte2['body']['data'] ?? null) === ($choixCarte['body']['data'] ?? 'x')
+        && ($choixCarte['body']['data']['illustration']['id'] ?? 0) === $mediaTest['reseau'] && ($choixCarte['body']['data']['illustration']['url'] ?? '') !== ''
+        && $policeCarte['status'] === 200 && ($policeCarte['body']['data']['options'] ?? null) === $attenduChoix
+        && ($voisineChoix['body']['data']['options'] ?? null) === $defautCarte,
+    json_encode([$choixCarte['body'], $policeCarte['body']['data']['options'] ?? null], JSON_UNESCAPED_UNICODE));
+check('carte de visite (boutique) : choix refusés (422, champ nommé) — couleur hors charte, ligne obligatoire, illustration d’une autre boutique ou pas une image, choix inconnu, pas un booléen, pas un objet, logo refusé avec un choix valable — rien n’est écrit',
+    array_map(static fn (array $r): int => $r['status'], $refusChoix) === [422, 422, 422, 422, 422, 422, 422, 422]
+        && array_map(static fn (array $r): string => (string) ($r['body']['error']['details'][0]['field'] ?? ''), $refusChoix)
+            === ['options.color', 'options.lines.address', 'options.illustrationMediaId', 'options.illustrationMediaId', 'options.size', 'options.lines.phone', 'options', 'logoMediaId']
+        && ($apresChoix['body']['data']['options'] ?? null) === $attenduChoix,
+    json_encode([array_map(static fn (array $r): mixed => $r['body']['error'] ?? $r['body'], $refusChoix), $apresChoix['body']['data']['options'] ?? null], JSON_UNESCAPED_UNICODE));
+check('carte de visite (boutique) : une illustration archivée depuis ne s’imprime plus (null), les autres choix restent',
+    $archiveeChoix['status'] === 200 && array_key_exists('illustration', $archiveeChoix['body']['data'] ?? []) && $archiveeChoix['body']['data']['illustration'] === null
+        && array_key_exists('illustrationMediaId', $archiveeChoix['body']['data']['options'] ?? []) && $archiveeChoix['body']['data']['options']['illustrationMediaId'] === null
+        && ($archiveeChoix['body']['data']['options']['font'] ?? '') === 'playwrite',
+    json_encode($archiveeChoix['body']['data'] ?? null, JSON_UNESCAPED_UNICODE));
+if ($jetonAvantCarte === null) {
+    unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+} else {
+    $_SERVER['HTTP_X_SERVICE_TOKEN'] = $jetonAvantCarte;
+}
 $docG2 = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idG2 . '/document');
 $pg2 = $docG2['body']['data']['pages'] ?? [];
 check('présentation : le document — la page de la gamme porte son nom (charte), sa photo ou son dessin de saison ; ses pages de produits rappellent son dessin',

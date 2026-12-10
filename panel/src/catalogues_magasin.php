@@ -68,6 +68,10 @@ declare(strict_types=1);
  *   POST   /dashboard/catalogues/bon/impression {lang} → …/order-form/print-links (le lien de la page d'impression)
  *   POST   /dashboard/catalogues/bon/apercu?lang=   → …/order-form/previews (v1.27 : le brouillon composé, rien d'écrit)
  *   GET    /dashboard/catalogues/bon/produits        → …/catalogue-products?direct=1 (les produits à cocher, v1.28)
+ *   GET    /dashboard/catalogues/carte-visite        → …/business-card (Marketing v1.33, 10/12/2026 : la carte de visite du
+ *          magasin — ses coordonnées, son logo, les couleurs de la charte publiée ; Marketing › Cartes de visite)
+ *   PUT    /dashboard/catalogues/carte-visite {logoMediaId?, options?} → …/business-card (son logo et, Marketing v1.34, ses
+ *          choix de carte : couleur, police, illustration et sa place, lignes ; les seuls champs qu'il écrit d'ici)
  * Ses jours de retrait, son contact et son webshop (le QR) passent par …/conditions (pickupSlots, contact, webshopUrl).
  * Lecture directe (03/12/2026, Sam : « bon de commande : lecture directe dans les API, sans cache » ; Marketing v1.28) :
  * le Marketing lit TF Buddy à chaque appel du bon (produits, aperçu, bon composé, PDF), sans sa lecture gardée ni repli.
@@ -89,7 +93,9 @@ const CM_CHAMPS_BON = ['title', 'langs', 'products', 'descriptions'];
 /** L'attente des produits du bon (…/bon/produits) : le Marketing les lit dans TF Buddy en 22 à 25 s ; les autres appels
  *  gardent 25 s (05/12/2026, audit complet, part 8, B4). L'aperçu du bon (…/bon/apercu) fait la même lecture directe :
  *  il attend autant (09/12/2026 : à 25 s il tombait au bord du délai). Les produits de Mon catalogue (…/produits) aussi
- *  (10/12/2026). */
+ *  (10/12/2026), et tout ce que le Marketing compose à partir d'eux : la vérification d'un catalogue (…/verifications),
+ *  son aperçu (…/document), son bon (…/bon) et le bon de la boutique (…/bon/document) (10/12/2026, Sam : « La vérification
+ *  n'a pas pu être faite — Le Marketing ne répond pas »). */
 const CM_DELAI_PRODUITS_BON = 45;
 /** Gamme par gamme (Marketing v1.23, 27/11/2026) : `gammeBlocks`, `gammesOk`, `presentations` passent aussi (le
  * Marketing les valide ; le dashboard ne les envoie pas encore, il les garde en ne les envoyant pas). */
@@ -267,6 +273,7 @@ function cmRoute(string $method, string $path): ?array
     } elseif ($suite === '/bon/document' && $method === 'GET') {
         $cible = '/order-form/document';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $delai = CM_DELAI_PRODUITS_BON;   // composé à partir des produits lus dans TF Buddy à l'instant (10/12/2026)
     } elseif ($suite === '/bon/apercu' && $method === 'POST') {
         // L'aperçu du brouillon (Marketing v1.27) : composé sans rien enregistrer, lu dans TF Buddy à chaque appel (v1.28).
         $cible = '/order-form/previews';
@@ -279,12 +286,19 @@ function cmRoute(string $method, string $path): ?array
     } elseif ($suite === '/bon/impression' && $method === 'POST') {
         $cible = '/order-form/print-links';
         $corps = ['lang' => (body()['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+    } elseif ($suite === '/carte-visite' && in_array($method, ['GET', 'PUT'], true)) {
+        // La carte de visite du magasin (Marketing v1.33, 10/12/2026) : ses coordonnées, son logo, les couleurs publiées ;
+        // il n'écrit que son logo (une image de …/medias, ou null) et ses choix de carte (v1.34), le reste se lit. Le
+        // Marketing valide les choix (422, champ nommé) : le relais ne laisse passer que ces deux clés.
+        $cible = '/business-card';
+        if ($method === 'PUT') { $corps = cmCorps(['logoMediaId', 'options']); }
     } elseif ($suite === '/conditions' && in_array($method, ['GET', 'PUT'], true)) {
         $cible = '/order-conditions';
         if ($method === 'PUT') { $corps = cmCorps(CM_CHAMPS_CONDITIONS); }
     } elseif (preg_match('#^(/marque)?/(\d{1,10})/bon$#', $suite, $m) && $method === 'GET') {
         $cible = ($m[1] !== '' ? '/brand-catalogues/' : '/catalogues/') . $m[2] . '/order-form';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $delai = CM_DELAI_PRODUITS_BON;   // composé à partir des produits lus dans TF Buddy à l'instant (10/12/2026)
     } elseif ($suite === '' && $method === 'GET') {
         $cible = '/catalogues';
         $requete = ['perPage' => 100, 'sort' => '-updatedAt'];
@@ -298,6 +312,7 @@ function cmRoute(string $method, string $path): ?array
     } elseif (preg_match('#^/(\d{1,10})/document$#', $suite, $m) && $method === 'GET') {
         $cible = '/catalogues/' . $m[1] . '/document';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $delai = CM_DELAI_PRODUITS_BON;   // composé à partir des produits lus dans TF Buddy à l'instant (10/12/2026)
     } elseif (preg_match('#^/(\d{1,10})/impression$#', $suite, $m) && $method === 'POST') {
         $cible = '/catalogues/' . $m[1] . '/print-links';
         $corps = ['lang' => (body()['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
@@ -309,6 +324,7 @@ function cmRoute(string $method, string $path): ?array
     } elseif (preg_match('#^/marque/(\d{1,10})/document$#', $suite, $m) && $method === 'GET') {
         $cible = '/brand-catalogues/' . $m[1] . '/document';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $delai = CM_DELAI_PRODUITS_BON;   // composé à partir des produits lus dans TF Buddy à l'instant (10/12/2026)
     } elseif (preg_match('#^/marque/(\d{1,10})/reception$#', $suite, $m) && $method === 'PUT') {
         $cible = '/brand-catalogues/' . $m[1] . '/reception';
         $corps = ['status' => (string) (body()['status'] ?? '')];
@@ -321,6 +337,7 @@ function cmRoute(string $method, string $path): ?array
     } elseif (preg_match('#^(/marque)?/(\d{1,10})/verifications$#', $suite, $m) && $method === 'GET') {
         $cible = ($m[1] !== '' ? '/brand-catalogues/' : '/catalogues/') . $m[2] . '/checks';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $delai = CM_DELAI_PRODUITS_BON;   // composé à partir des produits lus dans TF Buddy à l'instant (10/12/2026)
     } elseif (preg_match('#^(/marque)?/(\d{1,10})/verifications/([a-z0-9-]{1,60})$#', $suite, $m) && $method === 'PUT') {
         $cible = ($m[1] !== '' ? '/brand-catalogues/' : '/catalogues/') . $m[2] . '/checks/' . $m[3];
         $corps = ['seen' => (body()['seen'] ?? null) === true];
@@ -360,8 +377,10 @@ function cmRoute(string $method, string $path): ?array
     if ($code === 204) { http_response_code(200); return ['success' => true, 'data' => null, 'meta' => []]; }
     if (!is_array($j) || !array_key_exists('success', $j)) {
         error_log('catalogues magasin : réponse illisible du Marketing, HTTP ' . $code . ' (' . $method . ' ' . $cible . ')');
-        $msg = $code === 404 ? 'L’adresse du Marketing (mar_api_url) ne mène pas à son API : réponse 404 sans contenu.'
-            : 'Réponse illisible du Marketing (HTTP ' . $code . ').';
+        // La carte de visite est du Marketing v1.33 : un Marketing plus ancien ne connaît pas la route (404 sans enveloppe).
+        $msg = $code === 404 && $cible === '/business-card' ? 'Le Marketing n’a pas encore la carte de visite (v1.33) : mise à jour à déployer.'
+            : ($code === 404 ? 'L’adresse du Marketing (mar_api_url) ne mène pas à son API : réponse 404 sans contenu.'
+            : 'Réponse illisible du Marketing (HTTP ' . $code . ').');
         return cmErreur(502, 'DEPENDENCY_UNAVAILABLE', $msg);
     }
     // Un 401 du Marketing vise le jeton de service du cockpit, pas la session du magasin : il repart en 502 (le

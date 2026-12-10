@@ -38,7 +38,7 @@
     const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   })();
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
-  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
+  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : AUJ_BXL,
     heure: null, mode: 'moy', tOuvert: false, nOuvert: false, perOuvert: false, perCol: 'ca', cOuv: {}, cVue: (function () { try { const v = localStorage.getItem('db.cVue'); return ['treemap', 'promo', 'portion'].includes(v) ? v : 'liste'; } catch (e) { return 'liste'; } })(), jourH: null, pOuvert: false, stores: [], res: {}, st: {}, enCours: {}, err: {}, relances: {}, aux: {}, relus: {},
     ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false,
@@ -225,6 +225,7 @@
     if (S.vue === 'bon') { rendre(); if (force && window.DbBon) { window.DbBon.relire(S.shop); } return; }
     // QR codes (03/12/2026) : le module lit lui-même les liens du magasin (qrcodes.js) ; « ↻ Relire » les relit.
     if (S.vue === 'qr') { rendre(); if (force && window.DashQr) { window.DashQr.relire(); } return; }
+    if (S.vue === 'cartes') { rendre(); if (force && window.DashCartes) { window.DashCartes.relire(); } return; }
     // Vendre › Offres (15/11/2026) : le module lit et écrit lui-même (offres.js) ; « ↻ Relire » relit la liste.
     if (S.vue === 'offres') { rendre(); if (force && window.DashOffres) { window.DashOffres.relire(); } return; }
     // Vendre › Analyse (15/11/2026) : le module lit lui-même (analyse.js) ; « ↻ Relire » relit tout, sans le cache partagé.
@@ -6218,6 +6219,46 @@
       const dit = [a.humeur == null ? '' : (a.portee === 'reseau' ? 'réseau : ' : '') + a.humeurNom, agPhrase(a), a.fonction].filter(Boolean).join(' · ');
       return `<button type="button" class="ag-c${IA.agent === a.id ? ' on' : ''}" data-iaagent="${esc(a.id)}" aria-pressed="${IA.agent === a.id}" aria-label="${esc(a.nom + ' : ' + dit)}"><span class="ag-p${a.humeur == null ? '' : ' ' + agCoul(a)}"><img alt="" src="${esc(a.portrait)}" width="78" height="68"></span><b>${esc(a.nom)}</b><span class="ag-s" aria-hidden="true">${agHumeur(a)}${agPhrase(a) ? `<span class="d">${agTxt(agPhrase(a))}</span>` : ''}<span class="f">${esc(a.fonction)}</span></span></button>`; }).join('')}</div>`;
   }
+  /* L'équipe repliée quand un agent est ouvert (10/12/2026, Sam : « quand je suis occupé avec un agent, pour gagner de la
+   * place, faire un drop down des assistants » ; maquette docs/maquettes/assistant-equipe-menu validée : « Frise et grille ») :
+   * sur la page, la rangée devient une barre d'une ligne — l'agent ouvert (portrait, nom, humeur, ▾), les autres en petit
+   * (un clic change d'agent), le lieu de la mesure, la jauge. Le bouton déroule l'équipe sur trois colonnes, le moins content
+   * d'abord ; le menu s'ouvre et se ferme dans le DOM, sans redessiner la page (la question en cours de frappe reste).
+   * Sans agent, la grande rangée, comme avant ; la fenêtre et le téléphone ne changent pas. */
+  const AG_CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  const agMini = (a, l, h) => `<span class="ag-p${a.humeur == null ? '' : ' ' + agCoul(a)}"><img alt="" src="${esc(a.portrait)}" width="${l}" height="${h}"></span>`;
+  const agMot = a => (a.humeur == null ? '' : (a.portee === 'reseau' ? 'réseau : ' : '') + a.humeurNom);
+  function iaEquipeBarre(a) {
+    const A = iaAgents(), E = IA.equipe && IA.eqShop === S.shop ? IA.equipe : null, h = A.map(x => x.mesureA || '').sort().pop();
+    const lieu = E && E.troop ? E.magasin + (agHeure(h) ? ', mesuré à ' + agHeure(h) : '') : '';
+    const frise = A.filter(x => x.id !== a.id).map(x => `<button type="button" data-iachoisir="${esc(x.id)}" title="${esc(x.nom + (agMot(x) ? ' · ' + agMot(x) : ''))}" aria-label="${esc(x.nom)}">${agMini(x, 30, 26)}</button>`).join('');
+    const menu = A.map(x => `<button type="button" role="option" aria-selected="${x.id === a.id}" class="ag-it${x.id === a.id ? ' on' : ''}" data-iachoisir="${esc(x.id)}">${agMini(x, 48, 42)}<span><b>${esc(x.nom)}</b>${agMot(x) ? `<span class="${agCoul(x)}">${agTxt(agMot(x))}</span>` : ''}</span></button>`).join('');
+    return `<header class="ag-m"><b>Votre équipe</b>
+      <button type="button" class="ag-sel" data-iamenu="1" aria-haspopup="listbox" aria-expanded="${!!IA.menu}">${agMini(a, 40, 35)}<span><span class="n">${esc(a.nom)}</span>${agMot(a) ? `<span class="${agCoul(a)}">${agTxt(agMot(a))}</span>` : ''}</span>${AG_CHEV}</button>
+      <span class="ag-fr" role="group" aria-label="Changer d’agent">${frise}</span>${lieu ? `<span class="t">${agTxt(lieu)}</span>` : ''}${iaJauge()}
+      <div class="ag-dd" role="listbox" aria-label="Votre équipe"${IA.menu ? '' : ' hidden'}><p class="ti">Votre équipe aujourd’hui, le moins content d’abord · un clic : l’agent vous dit quoi faire</p>
+        <div class="gr">${menu}</div><div class="pied"><span>↑ ↓ pour choisir · Entrée · Échap pour fermer</span><button type="button" data-iaequipe="1">Voir toute l’équipe en grand ›</button></div></div></header>`;
+  }
+  /** Ouvre ou ferme le menu de l'équipe, sans redessiner ; à l'ouverture, l'agent ouvert a le focus. */
+  function iaMenu(ouvrir) {
+    IA.menu = !!ouvrir;
+    const d = document.querySelector('#db-ia-page .ag-dd'), s = document.querySelector('#db-ia-page .ag-sel');
+    if (!d || !s) { return; }
+    d.hidden = !IA.menu; s.setAttribute('aria-expanded', String(IA.menu));
+    if (IA.menu) { const on = d.querySelector('.ag-it.on') || d.querySelector('.ag-it'); if (on) { on.focus(); } }
+  }
+  document.addEventListener('click', e => { if (IA.menu && !e.target.closest('#db-ia-page .ag-m')) { iaMenu(false); } });
+  document.addEventListener('keydown', e => {
+    if (!IA.menu) { return; }
+    if (e.key === 'Escape') { iaMenu(false); const s = document.querySelector('#db-ia-page .ag-sel'); if (s) { s.focus(); } return; }
+    const L = [...document.querySelectorAll('#db-ia-page .ag-dd .ag-it')], g = L[0] && L[0].parentElement;
+    if (!L.length || !(e.key in { ArrowDown: 1, ArrowUp: 1, ArrowLeft: 1, ArrowRight: 1 })) { return; }
+    e.preventDefault();
+    // la grille : ← → d'un agent, ↑ ↓ d'une rangée (le nombre de colonnes est celui que la feuille a posé)
+    const col = Math.max(1, getComputedStyle(g).gridTemplateColumns.split(' ').length), i = L.indexOf(document.activeElement);
+    const pas = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: col, ArrowUp: -col }[e.key];
+    L[i < 0 ? 0 : Math.max(0, Math.min(L.length - 1, i + pas))].focus();
+  });
   /** Le clic : qui est l'agent, ce qu'il propose de faire dans ce magasin, et la question qu'on lui pose. */
   /* Le rapport propre au magasin d'un agent (05/12/2026, Sam : « Spécialiste vente : les offres, rajouter ; Spécialiste
    * marketing : informe sur les promotions en cours et fait un rapport (bundle, promotion, carte de fidélité, récurrence
@@ -7597,7 +7638,9 @@
     const enCours = IA.fil.some(t => t.attente);
     p.className = 'ia-page tq-page' + (iaFerme() ? ' ia-ferme' : '');
     iaEquipeLire(); iaBudgetLire();
-    p.innerHTML = `${iaEquipeTete('')}${iaEquipe()}${iaTroop(iaAgent(IA.agent))}`;
+    const a = iaAgent(IA.agent);
+    if (!a) { IA.menu = false; }
+    p.innerHTML = `${a ? iaEquipeBarre(a) : iaEquipeTete('') + iaEquipe()}${iaTroop(a)}`;
     iaPageHauteur(p);
     iaDessiner(p);
     const f = p.querySelector('.tq-fil');
@@ -7624,6 +7667,14 @@
     b.querySelectorAll('[data-iaq]:not([data-iamode])').forEach(e => e.addEventListener('click', () => iaDemander(e.dataset.iaq, null, e.classList.contains('ia-tq') || e.classList.contains('tq-q') ? 'tuile' : 'liste')));
     // Un agent choisi : « À faire » s'ouvre (09/12/2026, Sam : « 2. à faire »).
     b.querySelectorAll('[data-iaagent]').forEach(e => e.addEventListener('click', () => { IA.agent = IA.agent === e.dataset.iaagent ? '' : e.dataset.iaagent; IA.onglet = IA.agent ? 'af' : 'rep'; iaRendre(); }));
+    // La barre de l'équipe repliée (10/12/2026) : choisir n'enlève jamais l'agent ouvert, le menu se ferme.
+    b.querySelectorAll('[data-iachoisir]').forEach(e => e.addEventListener('click', () => {
+      IA.menu = false;
+      if (IA.agent !== e.dataset.iachoisir) { IA.agent = e.dataset.iachoisir; IA.onglet = 'af'; }
+      iaRendre();
+    }));
+    b.querySelectorAll('[data-iamenu]').forEach(e => e.addEventListener('click', () => iaMenu(!IA.menu)));
+    b.querySelectorAll('[data-iaequipe]').forEach(e => e.addEventListener('click', () => { IA.menu = false; IA.agent = ''; IA.onglet = 'rep'; iaRendre(); }));
     b.querySelectorAll('[data-iaong]').forEach(e => e.addEventListener('click', () => { IA.onglet = e.dataset.iaong; iaRendre(); }));
     b.querySelectorAll('[data-iamic]').forEach(e => e.addEventListener('click', iaMicro));
     b.querySelectorAll('[data-iaecoute]').forEach(e => e.addEventListener('click', () => iaJouer(e.dataset.iaecoute)));
@@ -9154,6 +9205,7 @@
     // Bon de commande (29/11/2026) : une feuille et ses lignes.
     bon: 'M6 2h9l3 3v17H6zM9 8h6M9 12h6M9 16h4',
     // QR codes (03/12/2026) : trois repères et des modules.
+    cartes: 'M3 6h18v12H3zM6 10h5M6 13h8M15 10h3v3h-3z',
     qr: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM6 6h1M17 6h1M6 17h1M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2',
     personnes: 'M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9',
     // Offres (15/11/2026) : le tracé « Modèles » du §8.4, une pièce.
@@ -9228,7 +9280,7 @@
     // QR codes (03/12/2026, maquette docs/maquettes/qr-codes-marketing validée : « A ») : le webshop, Maps et l'avis
     // Google du magasin, en PNG (qrcodes.js), au bout du groupe Marketing.
     ['Achats', [['matieres', 'Matières', 'matiere'], ['cmdfour', 'Commandes fournisseurs', 'cmdfour'], ['stock', 'Stock et inventaires', 'stockach'], ['reclamation', 'Réclamations', 'reclam']]],
-    ['Marketing', [['marketing', 'Mon marketing', 'pub'], ['boutique', 'Boutique en ligne', 'boutique'], ['social', 'Réseaux sociaux', 'reseaux'], ['fidelite', 'Fidélité', 'etoile'], ['catalogue', 'Mon catalogue', 'brochures'], ['bon', 'Bon de commande', 'bon'], ['qr', 'QR codes', 'qr']]],
+    ['Marketing', [['marketing', 'Mon marketing', 'pub'], ['boutique', 'Boutique en ligne', 'boutique'], ['social', 'Réseaux sociaux', 'reseaux'], ['fidelite', 'Fidélité', 'etoile'], ['catalogue', 'Mon catalogue', 'brochures'], ['bon', 'Bon de commande', 'bon'], ['qr', 'QR codes', 'qr'], ['cartes', 'Cartes de visite', 'cartes']]],
     // Paramètres (16/11/2026, maquette docs/maquettes/parametres-mails/) : ce que le magasin envoie tout seul.
     // Se former (22/11/2026) : la page Formation du magasin, où mène aussi le bouton abricot de la barre.
     // « Se former et aide » (03/12/2026, même maquette) : l'Assistance y est venue avec le module 11 (assistance.js).
@@ -9996,10 +10048,10 @@
   }
   /** La date et ses boutons, comme dans la rangée d'onglets (les mêmes règles, par onglet). */
   function navPeriode() {
-    const sans = ['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'];
+    const sans = ['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'];
     return `${sans.includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
       ${sans.includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
-      ${!['promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}`;
+      ${!['promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}`;
   }
   /** La barre du haut du rail : le magasin et l'onglet, la date, Relire, la valeur en vignette, le coach et la revue du soir. */
   /** L'icône de « Relire » (15/11/2026, « soigner l'icône ») : un cercle ouvert et sa flèche, au trait des autres vignettes. */
@@ -10198,10 +10250,10 @@
     h += `<div class="db-hd"><img src="../assets/img/logo.png" alt=""><div><div class="db-titre">${esc(nomShop())}</div></div>
       <span style="flex:1"></span>${rvBouton(false)}<button class="db-btn" data-recharger="1">↻ Relire</button><button class="db-btn db-btn-fc" data-fcouvrir="1">Mon dossier de formation${fcAFaire() ? `<span class="n">${fcAFaire()}</span>` : ''}</button>${IA.questions && IA.questions.actif ? `<button class="db-btn-ia${S.vue === 'assistant' ? ' on' : ''}" data-iaouvrir="1">${iaIcone(17)}Assistant</button>` : ''}<button class="db-btn hd-btn" data-iaouvrir="d" title="Une demande au bureau : la poser, suivre la réponse">✉ Demande au bureau${hdOuvertes() ? ` <span class="hd-b">${hdOuvertes()}</span>` : ''}</button></div>`;
     h += `<div class="db-nav">
-      <div class="db-ong">${[['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['production', 'Production'], ['tournees', 'Tournées'], ['sites', 'Sites de livraison'], ['bureaux', 'Bureaux'], ['membres', 'Clients des bureaux'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['rapports', 'Rapports'], ['caisse', 'Caisse'], ['factures', 'Factures'], ['tresorerie', 'Trésorerie'], ['produits', 'Produits'], ['analyse', 'Analyse'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence'], ['matieres', 'Matières'], ['cmdfour', 'Commandes fournisseurs'], ['stock', 'Stock et inventaires'], ['reclamation', 'Réclamations'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['marketing', 'Mon marketing'], ['boutique', 'Boutique en ligne'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue'], ['bon', 'Bon de commande'], ['qr', 'QR codes'], ['assistance', 'Assistance']].map(o => `<button data-vue="${o[0]}" class="${railOn(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
-      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'bon' && S.vue !== 'qr' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && S.vue !== 'actions' && S.vue !== 'production' && S.vue !== 'reclamation' && !ACH_VUES.includes(S.vue) && S.vue !== 'caisse' && S.vue !== 'factures' && S.vue !== 'rapports' && S.vue !== 'boutique' && S.vue !== 'assistance' && S.vue !== 'reglages' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
+      <div class="db-ong">${[['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['production', 'Production'], ['tournees', 'Tournées'], ['sites', 'Sites de livraison'], ['bureaux', 'Bureaux'], ['membres', 'Clients des bureaux'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['rapports', 'Rapports'], ['caisse', 'Caisse'], ['factures', 'Factures'], ['tresorerie', 'Trésorerie'], ['produits', 'Produits'], ['analyse', 'Analyse'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence'], ['matieres', 'Matières'], ['cmdfour', 'Commandes fournisseurs'], ['stock', 'Stock et inventaires'], ['reclamation', 'Réclamations'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['marketing', 'Mon marketing'], ['boutique', 'Boutique en ligne'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue'], ['bon', 'Bon de commande'], ['qr', 'QR codes'], ['cartes', 'Cartes de visite'], ['assistance', 'Assistance']].map(o => `<button data-vue="${o[0]}" class="${railOn(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
+      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'bon' && S.vue !== 'qr' && S.vue !== 'cartes' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && S.vue !== 'actions' && S.vue !== 'production' && S.vue !== 'reclamation' && !ACH_VUES.includes(S.vue) && S.vue !== 'caisse' && S.vue !== 'factures' && S.vue !== 'rapports' && S.vue !== 'boutique' && S.vue !== 'assistance' && S.vue !== 'reglages' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
       <span style="flex:1"></span>${valoPastille()}</div>${friseHtml()}`;
     }
     if (S.vue === 'actions' || S.vue === 'campagne') { h += rendActions(false); $.innerHTML = h; brancher(); monterActions(); return; }
@@ -10229,6 +10281,8 @@
     if (S.vue === 'bon') { h += '<div id="db-bon"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-bon'); if (p && window.DbBon) { p.replaceWith(window.DbBon.racine(S.shop, nomShop())); } else if (p) { p.innerHTML = '<div class="db-err">Le module du bon de commande n’a pas été chargé.</div>'; } return; }
     // QR codes (03/12/2026) : l'élément du module, gardé d'un rendu à l'autre comme le bon de commande.
     if (S.vue === 'qr') { h += '<div id="db-qr"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-qr'); if (p && window.DashQr) { p.replaceWith(window.DashQr.racine(S.shop, { apiBase: API })); } else if (p) { p.innerHTML = '<div class="db-err">Le module des QR codes n’a pas été chargé.</div>'; } return; }
+    // Marketing › Cartes de visite (10/12/2026, cartes.js) : la carte du magasin, son logo, la planche et le PDF de l’imprimeur.
+    if (S.vue === 'cartes') { h += '<div id="db-cartes"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-cartes'); if (p && window.DashCartes) { p.replaceWith(window.DashCartes.racine(S.shop, { apiBase: API, aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module des cartes de visite n’a pas été chargé.</div>'; } return; }
     // Offres : l'élément du module, gardé d'un rendu à l'autre comme Mon catalogue.
     if (S.vue === 'offres') { h += '<div id="db-offres"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-offres'); if (p && window.DashOffres) { p.replaceWith(window.DashOffres.racine(S.shop, { apiBase: API, nomShop: nomShop(), aller: allerVers, onCompte: n => { if (S.ofN !== n) { S.ofN = n; railMaj(avecRail()); } } })); if (S.intention) { const i = S.intention; S.intention = null; if (i.offre && window.DashOffres.nouvelle) { window.DashOffres.nouvelle(i.offre); } if (i.voir && window.DashOffres.voir) { window.DashOffres.voir(i.voir); } } } else if (p) { p.innerHTML = '<div class="db-err">Le module des offres n’a pas été chargé.</div>'; } return; }
     // Boîte mail : l'élément du module, gardé d'un rendu à l'autre ; ses allers-retours avec les Offres passent par allerVers.

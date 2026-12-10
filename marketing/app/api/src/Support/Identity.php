@@ -22,7 +22,9 @@ namespace Marketing\Support;
  *    écrit par cette API. Il présente `X-Marketing-Service`, comparé en temps
  *    constant à `MAR_SERVICE_TOKEN` ; il agit au niveau du réseau.
  * 3. **erp** — une personne connectée par ses identifiants de l'ERP : le cookie
- *    signé de `Session`, qui porte son rôle et ses boutiques.
+ *    signé de `Session`, qui porte son rôle et ses boutiques. Ouverte en lecture
+ *    seule (10/12/2026, le robot des captures), elle ne passe que des lectures :
+ *    le routeur refuse le reste (`refusesWrite`, 403).
  * 4. **dev** — l'identité de développement, si et seulement si `MAR_DEV_AUTH=1`.
  *    Les en-têtes `X-Dev-*` priment, sinon `MAR_DEV_USER_ID`. À ne jamais laisser
  *    en production : n'importe qui y entre en BRAND_ADMIN.
@@ -41,6 +43,9 @@ final class Identity
 
     private static ?string $source = null;
 
+    /** Vrai si la session de la requête a été ouverte en lecture seule. */
+    private static bool $readOnly = false;
+
     /**
      * @param array<string,mixed> $server  `$_SERVER`
      * @param array<string,mixed> $cookies `$_COOKIE`
@@ -49,7 +54,8 @@ final class Identity
     public static function resolve(array $server, array $cookies): ?string
     {
         AuthContext::clear();
-        self::$source = null;
+        self::$source   = null;
+        self::$readOnly = false;
 
         $trooper = (string) ($server['HTTP_X_TROOPER_JETON'] ?? '');
         if ($trooper !== '') {
@@ -81,6 +87,7 @@ final class Identity
             $identity = Session::open($cookie);
             if ($identity !== null) {
                 AuthContext::set($identity['user_id'], $identity['role'], null, $identity['shop_ids']);
+                self::$readOnly = $identity['read_only'];
                 return self::$source = 'erp';
             }
         }
@@ -109,6 +116,18 @@ final class Identity
     public static function forbids(string $path): bool
     {
         return self::$source === 'trooper' && preg_match(self::TROOPER_FORBIDDEN, $path) === 1;
+    }
+
+    /** Vrai si la requête vient d'une session ouverte en lecture seule. */
+    public static function readOnly(): bool
+    {
+        return self::$source === 'erp' && self::$readOnly;
+    }
+
+    /** Vrai si l'identité de la requête n'a pas le droit d'écrire (403) : une session en lecture seule, hors GET et HEAD. */
+    public static function refusesWrite(string $method): bool
+    {
+        return self::readOnly() && !in_array(strtoupper($method), ['GET', 'HEAD'], true);
     }
 
     /** Le libellé de la personne connectée par l'ERP (lu dans son cookie). */

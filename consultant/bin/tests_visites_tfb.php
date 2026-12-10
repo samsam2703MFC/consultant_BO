@@ -357,6 +357,53 @@ $r = vtEssaiTest($cfg, null);
 verifie('repli : la tâche vue par un employé évalué → « visible » se conclut (sortie 3)', $r['ok'] === true && $r['visibleEmployes'] === true && $r['raison'] === null,
     json_encode([$r['raison'], $r['employesSource']], JSON_UNESCAPED_UNICODE));
 
+echo "liste des employés lue avec le compte admin (lecture seule)\n";
+$base();
+PanelApi::$refuse['GET /shops/\d+/employees'] = 403;
+PanelApi::$reponses['/consultant/shops/7/checklists?date=' . $jour] = [['id' => 104, 'name' => 'Visite · Essai', 'tasks' => [['id' => 103]]]];
+PanelApi::$reponses['/shops/7/tasks/103/eligible-employees?date=' . $jour] = ['task_id' => 103, 'date' => $jour, 'employees' => [['id' => 31], ['id' => 32]]];
+$adminLus = [];
+$adminLire = static function (string $chemin) use (&$adminLus): array { $adminLus[] = $chemin; return ['code' => 200, 'data' => [['id' => 31], ['id' => 32]]]; };
+$r = vtEssaiTest($cfg, null, $adminLire);
+verifie('consultant refusé : la liste complète lue avec le compte admin → « invisible » se conclut (sortie 0)', $r['ok'] === true
+    && $r['visibleEmployes'] === false && $r['employesSource'] === 'shops/employees (compte admin)' && $adminLus === ['/shops/7/employees']
+    && in_array(['GET', '/employees/32/tasks', null], PanelApi::$lus, true) && vtSortie($r) === 0, json_encode([$r['raison'], $r['employesSource'], $adminLus], JSON_UNESCAPED_UNICODE));
+verifie('le compte admin ne sert qu\'à cette lecture : tout le reste passe par le compte de test', in_array(['employés du magasin (compte admin, lecture)', 'GET', '/shops/7/employees', 200], $r['etapes'], true)
+    && count(array_filter($r['etapes'], static fn (array $e): bool => str_contains($e[0], 'admin'))) === 1);
+$base();
+PanelApi::$refuse['GET /shops/\d+/employees'] = 403;
+PanelApi::$reponses['/shops/7/employees/evaluation-summary'] = ['31' => ['avg_rating' => 4.5, 'eval_count' => 2, 'last_eval_date' => '2026-12-01', 'has_notes' => false]];
+$r = vtEssaiTest($cfg, null, static fn (string $c): array => ['code' => 403, 'data' => null]);
+verifie('compte admin refusé aussi : repli sur les évalués, rien de conclu', $r['ok'] === false && $r['raison'] === VT_LISTE_PARTIELLE
+    && in_array(['employés du magasin (compte admin, lecture)', 'GET', '/shops/7/employees', 403], $r['etapes'], true));
+$base();
+$r = vtEssaiTest($cfg, null, static function (string $c): array { throw new RuntimeException('ne doit pas servir'); });
+verifie('consultant autorisé : le compte admin ne sert pas', $r['employesSource'] === 'shops/employees');
+
+echo "le lecteur admin\n";
+$http = [];
+$lect = vtAdminLecteur('https://test.example/api/v1/', 'P', 'S', static function (string $m, string $url, ?array $corps, ?string $jeton) use (&$http): array {
+    $http[] = [$m, $url, $corps, $jeton];
+    return str_ends_with($url, '/admin/auth/login') ? ['code' => 200, 'data' => ['access_token' => 'J']] : ['code' => 200, 'data' => [['id' => 1]]];
+});
+$a = $lect('/shops/4/employees'); $b = $lect('/shops/4/employees');
+verifie('connexion /admin/auth/login une fois, puis GET avec le jeton', $a['data'] === [['id' => 1]] && count($http) === 3
+    && $http[0] === ['POST', 'https://test.example/api/v1/admin/auth/login', ['phone' => 'P', 'password' => 'S'], null]
+    && $http[1] === ['GET', 'https://test.example/api/v1/shops/4/employees', null, 'J'] && $http[2][0] === 'GET', json_encode($http));
+$http = [];
+$lect = vtAdminLecteur('https://test.example/api/v1', 'P', 'S', static function (string $m, string $url, ?array $corps, ?string $jeton) use (&$http): array {
+    $http[] = [$m, $url]; return ['code' => 401, 'data' => ['message' => 'non']];
+});
+verifie('connexion admin refusée : le code rendu, aucun GET', $lect('/shops/4/employees')['code'] === 401 && count($http) === 1);
+$http = [];
+$lect = vtAdminLecteur('https://test.example/api/v1', 'P', 'S', static function (string $m, string $url, ?array $corps, ?string $jeton) use (&$http): array {
+    $http[] = [$m, $url, $corps];
+    if (str_ends_with($url, '/admin/auth/login')) { return ['code' => 404, 'data' => null]; }
+    return str_ends_with($url, '/admin/authenticate') ? ['code' => 200, 'data' => ['data' => ['token' => 'K']]] : ['code' => 200, 'data' => []];
+});
+$lect('/shops/4/employees');
+verifie('repli /admin/authenticate {login, password}', ($http[1][2] ?? null) === ['login' => 'P', 'password' => 'S'] && ($http[2][0] ?? '') === 'GET');
+
 echo "les clés et la base\n";
 verifie('préfixe par défaut', vtNomsCles(null) === ['pil_tfbuddy_test_base', 'pil_tfbuddy_test_phone', 'pil_tfbuddy_test_password']);
 verifie('--cles= change le préfixe', vtNomsCles('abc_') === ['abc_base', 'abc_phone', 'abc_password']);
@@ -609,7 +656,7 @@ $c0 = $tachesPost[0][2]; $c1 = $tachesPost[1][2];
 verifie('formulaire : tâche sans fréquence ni niveau', array_key_exists('frequency', $c0) && $c0['frequency'] === null && $c0['priority'] === 3
     && $c0['is_mandatory'] === 0 && $c0['is_active'] === 1 && $c0['requires_photo'] === 0 && $c1['requires_photo'] === 1 && $c0['subcategory_id'] === 102
     && $c1['subcategory_id'] === 103 && ($c0['day_of_week'] ?? null) === null && ($c0['execution_time'] ?? null) === null && $c0['name'] === 'Lave-mains approvisionné'
-    && !array_key_exists('description', $c0)
+    && ($c0['description'] ?? null) === 'Lave-mains approvisionné'
     && !array_filter(PanelApi::$lus, static fn (array $e): bool => str_contains($e[1], 'position-levels') || str_contains($e[1], '/levels/')), json_encode([$c0, $c1], JSON_UNESCAPED_UNICODE));
 
 echo "relance\n";

@@ -3355,6 +3355,42 @@ button.ipv-j:hover:not(:disabled){border-color:var(--color-border-secondary)}
 .ag-d .ia-saisie{margin-top:16px}.ag-d .ia-tqs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:10px}
 .ia-modale .ag-d .ia-tqs{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
 .ia-page .ag-d+.ia-b{border-top:1px solid var(--color-border-tertiary)}
+/* L'équipe repliée quand un agent est ouvert (10/12/2026, maquette docs/maquettes/assistant-equipe-menu, « Frise et grille ») :
+   une barre d'une ligne (l'agent ouvert, les autres en petit, le lieu, la jauge) et l'équipe en menu sur trois colonnes. */
+.ag-m{display:flex;align-items:center;gap:14px;padding:12px 22px;border-bottom:1px solid var(--color-border-tertiary);position:relative}
+.ag-m > b{font-weight:400;font-size:13px;color:var(--color-text-muted);white-space:nowrap}
+.ag-sel{display:flex;align-items:center;gap:10px;flex:none;font:inherit;text-align:left;cursor:pointer;background:var(--color-surface);border:1px solid var(--color-border-secondary);border-radius:10px;padding:4px 12px 4px 6px;color:var(--color-text)}
+.ag-sel:hover,.ag-sel[aria-expanded="true"]{border-color:var(--color-primary)}
+.ag-sel .ag-p img{width:40px;height:35px;display:block}
+.ag-sel span span{display:block;font-size:12px;white-space:nowrap}.ag-sel span .n{font-size:14px;color:var(--color-text)}
+.ag-sel svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;color:var(--color-text-muted);transition:transform .16s ease}
+.ag-sel[aria-expanded="true"] svg{transform:rotate(180deg)}
+.ag-fr{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden}
+.ag-fr button{flex:none;border:1px solid transparent;background:none;padding:2px;border-radius:8px;cursor:pointer}
+.ag-fr button:hover,.ag-fr button:focus-visible{border-color:var(--color-border-secondary)}
+.ag-fr .ag-p img,.ag-it .ag-p img{display:block}
+.ag-fr .ag-p img{width:30px;height:26px}
+.ag-fr .ag-p::before{height:6px;bottom:-1px;filter:blur(3px)}
+.ag-m > .t{font-size:12px;color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ag-m .jb{margin-left:auto}
+.ag-dd{position:absolute;z-index:20;top:calc(100% - 4px);left:150px;width:min(760px,calc(100% - 172px));background:var(--color-surface);border:1px solid var(--color-border-secondary);border-radius:12px;box-shadow:var(--shadow-float);padding:12px 12px 10px;animation:ag-dd .16s ease-out}
+.ag-dd[hidden]{display:none}
+@keyframes ag-dd{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.ag-dd .ti{margin:2px 6px 10px;font-size:12px;color:var(--color-text-muted)}
+.ag-dd .gr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.ag-it{display:flex;align-items:center;gap:10px;text-align:left;font:inherit;cursor:pointer;background:none;border:1px solid transparent;border-radius:10px;padding:6px 8px;color:var(--color-text);min-width:0}
+.ag-it:hover,.ag-it:focus-visible{border-color:var(--color-border-secondary);background:var(--color-background-secondary)}
+.ag-it.on{border-color:var(--color-primary);box-shadow:inset 0 0 0 1px var(--color-primary);background:var(--accent-soft)}
+.ag-it .ag-p img{width:48px;height:42px}
+.ag-it .ag-p::before{height:8px;bottom:-2px;filter:blur(4px)}
+.ag-it > span:last-child{min-width:0}
+.ag-it b{font-weight:400;font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag-it b + span{display:block;font-size:11.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag-dd .pied{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 6px 0;padding-top:8px;border-top:1px solid var(--color-border-tertiary);font-size:12px;color:var(--color-text-muted)}
+.ag-dd .pied button{font:inherit;font-size:12px;border:0;background:none;padding:0;color:var(--accent);cursor:pointer}
+@media (max-width:1180px){.ag-fr,.ag-m > .t{display:none}.ag-dd .gr{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.ag-dd{left:12px;width:calc(100% - 24px)}}
+@media (prefers-reduced-motion: reduce){.ag-dd{animation:none}.ag-sel svg{transition:none}}
 /* L'agent à gauche (1/3), son travail à droite (2/3) (09/12/2026, maquette assistant-trooper, B) : deux boîtes blanches au
    trait, sans badge ni bande ; l'état se lit à la couleur du texte. */
 .ag-d.tq{grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:18px;padding:18px 22px 22px;align-items:start}

@@ -4923,6 +4923,21 @@ $_COOKIE['mar_session'] = $scelle(['u' => 7, 'r' => 'BRAND_ADMIN', 's' => [], 'l
 check('une session échue n’ouvre rien', !authOk());
 $_COOKIE['mar_session'] = $scelle(['u' => 7, 'r' => 'BRAND_ADMIN', 's' => [], 'l' => 'Sam', 'e' => time() + 3600], str_repeat('x', 40));
 check('une session signée d’un autre secret n’ouvre rien', !authOk());
+// Session en lecture seule (10/12/2026, le robot des captures) : `o` = 1 dans le cookie signé.
+$_COOKIE['mar_session'] = $scelle(['u' => 7, 'r' => 'BRAND_ADMIN', 's' => [], 'l' => 'Robot · lecture', 'e' => time() + 3600, 'o' => 1], str_repeat('s', 40));
+[$code] = $fr('GET', '/state');
+check('session du Marketing en lecture seule : le module se lit (GET /state 200)', $code === 200 && authOk(), (string) $code);
+$lectureEcrit = [];
+foreach (['POST', 'PUT', 'PATCH', 'DELETE'] as $methode) {
+    $_SERVER['REQUEST_METHOD'] = $methode;
+    $lectureEcrit[$methode] = authOk();
+}
+$_SERVER['REQUEST_METHOD'] = 'POST';
+[$code] = $fr('POST', '/state', ['changes' => []]);
+check('… mais n’écrit rien (POST, PUT, PATCH, DELETE refusés ; POST /state → 401)', !in_array(true, $lectureEcrit, true) && $code === 401, json_encode([$lectureEcrit, $code]));
+$_COOKIE['mar_session'] = $scelle(['u' => 7, 'r' => 'BRAND_ADMIN', 's' => [], 'l' => 'Sam', 'e' => time() + 3600], str_repeat('s', 40));
+check('une session réseau entière écrit toujours (POST)', authOk());
+$_SERVER['REQUEST_METHOD'] = 'GET';
 unset($_COOKIE['mar_session']);
 $_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
 check('Troop (jeton de service) lit tout le module en GET', authOk());

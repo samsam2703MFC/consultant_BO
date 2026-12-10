@@ -58,7 +58,7 @@ entière, pour attraper une colonne ajoutée plus tard.
 | Méthode | Chemin | Périmètre | Réponse |
 |---|---|---|---|
 | GET | `…/session` **@public** | — | objet — dit seulement si l'appelant est authentifié, et par quelle voie (`via`) |
-| POST | `…/session` **@public** | — | `{ phone, password }` → connexion par les identifiants de l'ERP ; pose le cookie de session signé |
+| POST | `…/session` **@public** | — | `{ phone, password, read_only? }` → connexion par les identifiants de l'ERP ; pose le cookie de session signé (`read_only: true` : session en lecture seule, 10/12/2026) |
 | DELETE | `…/session` **@public** | — | ferme la session (efface le cookie) ; sans session, ne fait rien |
 | GET | `…/references` | — | objet de listes (référentiels du module) |
 | GET | `…/shops` | tenant | tableau — chaque boutique porte `erp_shop_id` (identifiant TFBuddy, `null` si non relié) |
@@ -239,7 +239,8 @@ campagne par ces routes, avec le jeton de service (`X-Marketing-Service`), et pl
   par quelle voie : `via` = `erp` (connexion), `service` (autre module), `trooper` (le socle Trooper, lecture seule) ou `dev`
   (`MAR_DEV_AUTH`), plus `dev_auth` et `login_ready` (adresse de l'ERP et
   secret de session présents) — des états, aucune valeur ; champs ajoutés,
-  rien de retiré ni renommé.
+  rien de retiré ni renommé. `read_only` (10/12/2026, ajouté en dernier) : la
+  session a été ouverte en lecture seule.
 
 **Connexion** (`POST …/session`, octobre 2026). Le module sert au pilotage de
 la marque : il s'ouvre avec un **compte réseau** de l'ERP, et avec lui
@@ -252,6 +253,17 @@ porte l'identité, signé par `MAR_SESSION_SECRET` : réécrit, il ne vaut rien,
 un cookie qui ne serait pas réseau n'ouvre rien, même signé. Le jeton de l'ERP
 n'est pas gardé. Écarts au §5 : pas de JWT RS256 propre ni de refresh à
 rotation — une session de 12 heures, puis une nouvelle connexion.
+
+**Session en lecture seule** (10/12/2026). `read_only: true` à la connexion
+(booléen, tout autre type → 422 sans appeler l'ERP) ouvre la même session réseau,
+mais en lecture : le cookie signé porte `o: 1`, et le routeur refuse toute
+méthode autre que `GET` et `HEAD` sur une route non publique (403
+`PERM_ROLE_REQUIRED`) ; fermer la session reste permis. L'API Social applique la
+même règle au même cookie (GET seulement, sans repli sur une autre source), et la
+régie ne s'ouvre pas sur une telle session (403). C'est l'appelant qui la demande :
+elle ne fait que retirer des droits. Son usage : le robot des captures
+(`ci/capture-deploiement.mjs`). Limite : comme pour Trooper, une route `GET` qui
+écrirait par effet de bord n'est pas arrêtée par cette garde.
 
 **Accès de service.** Le module Social et le cockpit appellent cette API de
 serveur à serveur. Ils présentent `X-Marketing-Service`, comparé en temps
@@ -718,6 +730,35 @@ et sa couverture.
 Couches : contrôleur `MediaController` (HTTP, validation des paramètres,
 enveloppe) → service `MediaService` (dédoublonnage, classements, sérialisation)
 → dépôt `MediaRepository` (seul SQL) ; fichiers par `MediaStore`.
+
+**Versement dans la médiathèque de TF Buddy (10/12/2026, OpenAPI `docs/openapi/media.yaml` v1.2).**
+Demande de Sam : « fais un export de la médiathèque de consultant vers celle-ci [celle de TF Buddy] et ensuite
+n'utilise que celle-ci ». Étape 1 (celle-ci) : l'export et un lien stable ; aucun écran ne change. Étape 2 (à venir,
+maquettes d'abord) : les écrans, la régie et Trooper lisent TF Buddy.
+
+- Script `api/bin/export-mediatheque-tfbuddy.php` (`--essai` par défaut, `--ecrire`, `--limite`, `--id`), lancé par
+  le workflow « Marketing — verser la médiathèque dans TF Buddy » (`.github/workflows/marketing-export-mediatheque.yml`).
+  Il envoie chaque fichier non retiré à `POST /api/v1/admin/media-library` de TF Buddy (multipart, compte du module,
+  portée réseau requise ; contrat écrit dans la spécification de test `test.tfbuddy.com/docs/openapi.json` seulement)
+  et garde la réponse dans `mar_media_tfb` (migration 062) : relancé, il ne renvoie que ce qui n'est pas passé.
+  Correspondance et limites : `api/src/Service/MediaTfbService.php` (catégorie par son libellé ; saison, moments,
+  usages et source traduits en codes de TF Buddy — `autumn`, `morning`, `screens`, `upload`… —, une valeur sans code
+  chez lui partant en étiquette libre ; boutique et produit par leur identifiant de l'ERP, un seul produit par média
+  chez TF Buddy, étiquettes libres créées si elles manquent, 40 Mio au plus par fichier).
+- `GET /api/v1/public/marketing/media-files/{hash}?variant=original|web|thumbnail` : public, `hash` = empreinte
+  SHA-256. `302` vers un lien signé de TF Buddy (15 min, gardé 14 dans `mar_media_tfb_link`) une fois le fichier versé,
+  vers le fichier du serveur sinon ou si TF Buddy ne répond pas. La fiche porte `stableUrls`. Contrôleur
+  `MediaFileController` → service `MediaTfbService` → dépôt `MediaTfbRepository` ; envoi multipart par `ErpClient::upload`.
+- Écarts : la route est publique comme les fichiers qu'elle remplace (servis sans session sous `/uploads/media/`) ;
+  l'empreinte n'est pas devinable. Un `302` n'a pas d'enveloppe. Le vocabulaire des saisons, moments et usages de
+  TF Buddy n'est pas écrit dans son contrat : les codes retenus sont ceux que ses médias portaient à l'essai du
+  10/12/2026 ; l'essai relit ce qu'il porte et les références de son studio (`GET …/studio/references`), et signale
+  un code qu'il ne porte pas encore.
+
+Tests (`api/tests/smoke.php`, même section) : `stableUrls`, 302 vers le fichier du serveur (original, web, vignette)
+sans identité, 404 (empreinte inconnue ou mal formée), 422 (variante), correspondance des champs, envoi multipart et
+étiquettes (transport aux formes du contrat de TF Buddy), le fichier versé ne repart pas, lien signé relu de la mémoire,
+repli sur le fichier du serveur quand TF Buddy ne répond pas.
 
 ## 10. Variables et clés du module (novembre 2026)
 
@@ -1323,6 +1364,30 @@ chaque photo `source` (`media` · `illustration`, `mediaId` null pour l'illustra
 `position`, `textPlace`, `ink` (#RRGGBB), `drawing`/`drawingUrl`, `photos[i].kind`, `background.kind` ; avertissement
 `PRESENTATION_NO_DRAWING`. Un design d'avant garde son rendu (`layout: pleine` d'avant compris). Le dashboard franchisé
 (`consultant_BO`, `panel/public/dashboard/catalogue.js`) dessine les mêmes places et l'illustration.
+
+### 14.z La carte de visite d'une boutique (10 décembre 2026, OpenAPI v1.33, choix v1.34)
+
+Sam : « rajouter le générateur de cartes de visite dans le dashboard franchisé » (maquette consultant_BO
+`panel/docs/maquettes/cartes-de-visite`, validée : « Oui code A », le logo choisi par le magasin). Le dashboard dessine
+et imprime la carte lui-même ; il lit ici ce que les cartes du réseau (Imprimés › Cartes de visite) lisent pour la boutique.
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| GET | `…/shops/{shopId}/business-card` | `{shop, colors}` : ses coordonnées (`CatalogueService::BUSINESS_CARD_FIELDS`, ni photo, ni lien entreprise, ni numéro interne), son logo, son QR (webshop) et son lien Maps ; les couleurs de la charte PUBLIÉE. Un paramètre : 422 |
+| PUT | `…/shops/{shopId}/business-card` `{logoMediaId}` | son logo, seul champ écrit d'ici (une image de `…/catalogue-media`, ou null) — le même que la Dernière page, ses catalogues le prennent ; idempotent ; un autre champ, l'image d'une autre boutique ou archivée : 422, rien n'est écrit |
+
+Jeton de service (`X-Service-Token`), boutique du chemin (identifiant de caisse ERP) : inconnue, 404. Tests :
+`api/tests/smoke.php` (« carte de visite (boutique) »). Écart résiduel : ceux des routes d'intégration voisines (préfixe,
+enveloppe déjà conforme) ; aucun nouveau.
+
+**v1.34, les choix de la carte** (10/12/2026, Sam : « choix des couleurs et type de typo, une illustration de la
+médiathèque », « un toggle sur les lignes non obligatoires », puis « Coder la maquette 2 ») : gardés pour la boutique
+(migration 063, `mar_catalogue_shop_contact.card_options`, un JSON). Le GET rend aussi `options` (couleur de la charte
+`primary|accent|ink`, police `vank|gotham|playwrite`, illustration et sa place `recto|verso`, lignes `name, phone, phone2,
+email, hours, web` ; jamais réglée : `BUSINESS_CARD_OPTIONS`) et `illustration` (`{id, name, url}`, null si l'image a été
+archivée depuis). Le PUT prend `{logoMediaId?, options?}` ; un choix absent garde sa valeur ; une valeur hors liste, une
+ligne inconnue (le nom et l'adresse s'impriment toujours), une illustration d'une autre boutique ou pas une image : 422,
+champ nommé (`options.color`…), rien n'est écrit, logo compris. Écart résiduel : aucun nouveau.
 
 ## 15. Le référentiel des agences en écriture (21 novembre 2026)
 
