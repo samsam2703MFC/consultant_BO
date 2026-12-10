@@ -34,7 +34,10 @@ final class Session
     /**
      * Le cookie d'une identité.
      *
-     * @param array{user_id:int, role:string, shop_ids:list<int>, label:string} $identity
+     * `read_only` (10/12/2026) : une session ouverte en lecture seule le porte dans le cookie signé (`o`), et le module
+     * n'y accepte alors que des lectures. Absent, la session est entière, comme les cookies posés avant cette date.
+     *
+     * @param array{user_id:int, role:string, shop_ids:list<int>, label:string, read_only?:bool} $identity
      */
     public static function seal(array $identity, ?int $now = null): string
     {
@@ -43,13 +46,17 @@ final class Session
             throw new \RuntimeException('MAR_SESSION_SECRET absent ou trop court.');
         }
 
-        $payload = self::encode((string) json_encode([
+        $data = [
             'u' => $identity['user_id'],
             'r' => $identity['role'],
             's' => array_values(array_map('intval', $identity['shop_ids'])),
             'l' => $identity['label'],
             'e' => ($now ?? time()) + self::TTL,
-        ], JSON_UNESCAPED_UNICODE));
+        ];
+        if (($identity['read_only'] ?? false) === true) {
+            $data['o'] = 1;
+        }
+        $payload = self::encode((string) json_encode($data, JSON_UNESCAPED_UNICODE));
 
         return $payload . '.' . self::encode(hash_hmac('sha256', $payload, $secret, true));
     }
@@ -57,7 +64,7 @@ final class Session
     /**
      * L'identité d'un cookie, s'il est intact et non échu.
      *
-     * @return array{user_id:int, role:string, shop_ids:list<int>, label:string, expires:int}|null
+     * @return array{user_id:int, role:string, shop_ids:list<int>, label:string, expires:int, read_only:bool}|null
      */
     public static function open(string $value, ?int $now = null): ?array
     {
@@ -88,6 +95,7 @@ final class Session
             'shop_ids' => [],
             'label'    => (string) ($data['l'] ?? ''),
             'expires'  => $data['e'],
+            'read_only' => ($data['o'] ?? null) === 1,
         ];
     }
 

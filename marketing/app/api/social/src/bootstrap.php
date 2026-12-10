@@ -376,7 +376,8 @@ function socConnexionExigee(): bool
 /**
  * Qui peut entrer : l'hôte (hote.php), sinon
  *  - une session RÉSEAU du Marketing (cookie `mar_session`, identifiants de l'ERP, rôle BRAND_ADMIN) : l'écran Social
- *    vit dans l'application Marketing, son utilisateur y est déjà connecté ;
+ *    vit dans l'application Marketing, son utilisateur y est déjà connecté. Ouverte en lecture seule (10/12/2026, le
+ *    robot des captures), elle ne passe qu'en GET, et décide seule : hors GET, aucune autre source ne prend le relais ;
  *  - la session du cockpit, quand le BO a son écran de connexion ;
  *  - en lecture (GET) seulement, le jeton de service des portails (`erp_jeton_service`, en-tête X-Service-Token) :
  *    Troop, l'assistant du PDG, lit tout le module (« Troop doit avoir accès à tout ») ; ses écritures passent par
@@ -393,7 +394,9 @@ function authOk(): bool
         return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && socJetonTrooperValide();
     }
     if (!socConnexionExigee()) { return true; }
-    if (socSessionMarketing() !== null) { return true; }
+    if (($session = socSessionMarketingCharge()) !== null) {
+        return ($session['o'] ?? null) !== 1 || ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET';
+    }
     if (authEnabled() && socAuthCheck(true)) { return true; }
     return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && socJetonServiceValide();
 }
@@ -452,9 +455,12 @@ function socSecretSessionMarketing(): ?string
 
 /**
  * La session réseau du Marketing (même algorithme que api/src/Support/Session.php) : `charge.signature` en base64url,
- * signature HMAC-SHA256 du secret, échéance `e`, rôle `r` = BRAND_ADMIN. Rend le nom de la personne, ou null.
+ * signature HMAC-SHA256 du secret, échéance `e`, rôle `r` = BRAND_ADMIN, et `o` = 1 pour une session en lecture seule.
+ * Rend la charge du cookie, ou null.
+ *
+ * @return array<string,mixed>|null
  */
-function socSessionMarketing(): ?string
+function socSessionMarketingCharge(): ?array
 {
     $c = (string) ($_COOKIE['mar_session'] ?? '');
     $secret = socSecretSessionMarketing();
@@ -464,7 +470,14 @@ function socSessionMarketing(): ?string
     if (!hash_equals($b64(hash_hmac('sha256', $charge, $secret, true)), $sig)) { return null; }
     $d = json_decode((string) base64_decode(strtr($charge, '-_', '+/'), true), true);
     if (!is_array($d) || !is_int($d['e'] ?? null) || $d['e'] < time() || ($d['r'] ?? null) !== 'BRAND_ADMIN') { return null; }
-    return (string) ($d['l'] ?? 'Réseau');
+    return $d;
+}
+
+/** Le nom de la personne connectée au Marketing (session réseau, voir socSessionMarketingCharge), ou null. */
+function socSessionMarketing(): ?string
+{
+    $d = socSessionMarketingCharge();
+    return $d === null ? null : (string) ($d['l'] ?? 'Réseau');
 }
 
 function socAuthCheck(bool $enabled): bool

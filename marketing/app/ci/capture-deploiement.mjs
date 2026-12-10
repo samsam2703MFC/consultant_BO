@@ -13,6 +13,14 @@
  * très bien ne pas exister, et une capture manquante reste plus utile qu'un
  * travail rouge sans aucune capture.
  *
+ * Connexion (10/12/2026) : l'application s'ouvre sur son écran de connexion. Avec
+ * `MAR_CAPTURES_TELEPHONE` et `MAR_CAPTURES_MOT_DE_PASSE` dans l'environnement,
+ * le script ouvre d'abord une session EN LECTURE SEULE (`read_only: true`) : le
+ * module, le Social et la régie n'y acceptent aucune écriture. Un serveur qui ne
+ * confirme pas la lecture seule (antérieur à cette date) voit la session refermée
+ * aussitôt, et la capture continue sans connexion. Sans ces deux variables, rien
+ * ne change. Ni le téléphone ni le libellé ne vont au journal : il est public.
+ *
  * Usage : node capture-deploiement.mjs <base-url> <dossier-de-sortie>
  */
 
@@ -134,6 +142,48 @@ const cliquer = async (cible, libelle) => {
   }
 }
 
+// 0 — La session en lecture seule, si le workflow a donné un compte. Elle se pose
+//     par la route de session du module, avec les cookies du navigateur.
+const routeSession = `${base}/api/v1/marketing/session`
+let connecte = false
+
+const fermerSession = async () => {
+  try {
+    await contexte.request.delete(routeSession, { timeout: 15_000 })
+  } catch {
+    note('  connexion : fermeture de la session sans réponse (elle échoit d\'elle-même en 12 h)')
+  }
+}
+
+const telephone = process.env.MAR_CAPTURES_TELEPHONE ?? ''
+const motDePasse = process.env.MAR_CAPTURES_MOT_DE_PASSE ?? ''
+
+if (telephone === '' || motDePasse === '') {
+  note('connexion : aucun compte donné — capture de ce que voit un visiteur')
+} else {
+  try {
+    const reponse = await contexte.request.post(routeSession, {
+      data: { phone: telephone, password: motDePasse, read_only: true },
+      timeout: 30_000,
+    })
+    const corps = await reponse.json().catch(() => null)
+
+    if (reponse.status() === 200 && corps?.read_only === true) {
+      connecte = true
+      note('connexion : session en lecture seule ouverte')
+    } else if (reponse.status() === 200) {
+      // Un serveur qui ne connaît pas `read_only` ouvre une session entière : on n'en veut pas.
+      await fermerSession()
+      note('connexion : le serveur n\'a pas confirmé la lecture seule — session refermée, capture sans connexion')
+    } else {
+      const raison = String(corps?.description ?? corps?.error?.message ?? corps?.message ?? '').slice(0, 160)
+      note(`connexion : refusée (HTTP ${reponse.status()}${raison ? ` — ${raison}` : ''}) — capture sans connexion`)
+    }
+  } catch (echec) {
+    note(`connexion : sans réponse — ${String(echec).split('\n')[0]} — capture sans connexion`)
+  }
+}
+
 // 1 — La page d'accueil. C'est la seule dont l'absence est une vraie panne.
 //     Un serveur injoignable doit se lire en une ligne : une trace de pile
 //     Playwright dans un journal de workflow envoie chercher le défaut du
@@ -143,6 +193,7 @@ try {
   reponse = await ouvrir(`${base}/?brand=1`, 45_000)
 } catch (echec) {
   note(`accueil : injoignable — ${String(echec).split('\n')[0]}`)
+  if (connecte) await fermerSession()
   await navigateur.close()
   process.exit(1)
 }
@@ -151,6 +202,7 @@ note(`accueil : HTTP ${reponse?.status() ?? '—'} · ${await page.title()}`)
 
 if ((reponse?.status() ?? 500) >= 400) {
   await photographier('00-accueil')
+  if (connecte) await fermerSession()
   await navigateur.close()
   console.error('La page déployée ne répond pas.')
   process.exit(1)
@@ -280,6 +332,8 @@ if (await rouvrir() && await cliquer(page.getByRole('link', { name: 'Repost auto
     note('  repost : texte de l\'écran illisible')
   }
 }
+
+if (connecte) await fermerSession()
 
 await writeFile(path.join(sortie, 'journal.txt'), `${journal.join('\n')}\n`, 'utf8')
 await navigateur.close()
