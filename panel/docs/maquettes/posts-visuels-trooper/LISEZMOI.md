@@ -45,3 +45,28 @@ modèles ; textes, prix, dates sont fictifs. Dans `apres-1`, les textes des cart
 2. **Le format** : 4:5 pour les posts de l'agent (dessiné), au lieu du carré ?
 3. **« Créer un post »** de l'espace boutique (Réseaux sociaux) dessine avec le même moteur : on lui donne aussi ce dessin,
    ou seulement aux posts de l'agent ?
+
+## Code (10/12/2026, Sam : « Coder A en 4:5 »)
+
+Option A, en 4:5, pour les posts de l'agent seulement (« Créer un post » de l'espace boutique garde le dessin de son
+modèle). Le serveur du Marketing dessine : `marketing/app/api/social/src/visuel_affiche.php` (`socVaPost`), appelé par
+`sfAbVisuel` (`src/agentboutique.php`) pour l'aperçu des propositions et pour le post programmé.
+
+- 1080 × 1350, la famille produit-4x5 / annonce-4x5 de Troop, par des règles : gratuit, sans modèle d'IA, le même rendu
+  pour les mêmes données. Prix, remise, offre et dates viennent du serveur.
+- La photo du webshop est **détourée** quand ses quatre coins sont d'une même couleur (`socVaDetourer`, GD, comme
+  `tr_visuel_detourer`) ; sinon elle est posée dans un cadre arrondi. Une illustration du catalogue reste telle quelle.
+- Pastille : le prix, « -20 % », l'offre (dite en néerlandais en Flandre), le prix promotionnel ; la ligne sous le titre
+  dit le prix calculé (« 15,92 € au lieu de 19,90 € », « 2,80 € per stuk »).
+- Bandeau : la période en toutes lettres, sinon « En vitrine » et les horaires de la boutique s'ils tiennent.
+- Un événement : la phrase, l'heure qu'elle cite en grand, la **façade** lue sur la landing (réglage `landing_url` du
+  Social, sinon `http://127.0.0.1/landing` comme Troop) ; sans elle, l'illustration de saison.
+- Rien à changer au cockpit : l'aperçu des propositions (`.ia-post img`) était déjà en 4:5 (il rognait les carrés).
+
+`code-visuels.jpg` : le vrai code, sur une vraie photo du webshop et la vraie façade de Corbais (produit, remise, offre
+d'une boutique flamande, événement avec façade, événement sans landing → illustration de saison) :
+
+    php panel/docs/maquettes/posts-visuels-trooper/banc/rendre_code.php marketing/app/api/social <sortie> <photo.jpg> <facade.webp>
+
+Tests : la recette de l'API Social (`php marketing/app/api/social/bin/tests.php`, 9 contrôles « au dessin de Trooper »,
+et l'aperçu de l'agent en 540 × 675, le post en 1080 × 1350), passée deux fois de suite : 1021 ok.

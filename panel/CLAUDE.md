@@ -891,6 +891,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     l'ordinateur ». Routes `GET /assistant/magasin/posts?shop=`, `POST /assistant/magasin/posts/propositions`,
     `POST /assistant/magasin/posts/programmer`. Le Marketing doit porter ses trois routes, sinon l'écran dit « mise à
     jour à déployer ».
+    **Le visuel de chaque post** (10/12/2026, Sam : « Coder A en 4:5 », maquette `docs/maquettes/posts-visuels-trooper`) :
+    dessiné par le Marketing au dessin de Trooper, en 4:5 (sa photo du webshop détourée, la pastille du prix, le bandeau,
+    l'adresse ; un événement : la façade du magasin), sans modèle d'IA ; rien à changer au cockpit (`.ia-post img` est en 4:5).
   - **Les affiches** (10/12/2026, Sam : « pourquoi il ne crée pas les visuels comme dans /trooper ? fusionner avec
     vue=social » ; maquette `docs/maquettes/cm-visuels-reseaux`, « Oui code-le ») : `src/assistant_affiche.php`. Le
     community manager remplit `affiche {format: aucune|a4|a3|a1, demande}` (ajouté à la FIN d'`amSchema`, consigne dans
