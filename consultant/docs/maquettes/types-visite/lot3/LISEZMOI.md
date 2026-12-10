@@ -90,3 +90,27 @@ Le fichier déposé : son nom, puis « envoi… », « reçu, transcription en c
 place de la ligne « Sinon : … ». Une visio pas encore démarrée garde, sous la carte Visio, « Visite pas encore démarrée » ;
 « Enregistrer l'appel » la démarre. Le paragraphe `{enregistrement}` est en quatre langues ; un modèle réglé dans Qui fait quoi
 sans lui le reçoit sous `{visio}`.
+
+**Task 7 : l'étape 5 au bureau, la transcription et la validation** (captures du code réel : `suivi-vals.js`, `suivi-tpl.js` ;
+`reel-rapport.js` + `reel-rapport.php`, 42 vérifications, sortie 0). L'API du rapport n'est pas simulée : `reel-rapport.php` fait
+tourner le vrai `suRapportVue` et le vrai `PUT /suivi/rapport/{id}` (`wr_suivi_rapport`) sur une base SQLite jetable, avec une
+visite d'exemple (Magasin A, Consultant A), sa transcription (11 segments, 3 voix) et son brouillon écrits pour l'essai. Le script
+vérifie aussi : une visite sans transcription a l'étape 5 d'aujourd'hui (la carte du rapport au caractère près, comparée au code de
+la branche par défaut, `e9605430`), et « Enregistrer » n'y envoie que les champs changés ; « Valider » envoie `valides: [champ]`,
+« Reprendre » `repris: [champ]`, avec les seuls champs changés depuis l'ouverture ; un champ proposé corrigé à la main ne compte plus
+parmi ceux à valider (le serveur le valide à l'enregistrement) ; « 4 passages » surligne les 4 segments, « toute la transcription »
+les rend tous ; l'envoi grisé jusqu'au dernier champ validé, puis actif ; aucune pastille dans l'étape. Régénérer :
+`node consultant/docs/maquettes/types-visite/lot3/reel-rapport.js` (php, pdo_sqlite et Playwright requis).
+
+| Fichier | À comparer à | Écarts |
+|---|---|---|
+| `reel-rapport.png` | `apres-rapport.png` | Une carte « Le score de la visite » de plus dans la colonne de gauche : le code la calcule d'après les 7 points de la checklist de l'exemple (la maquette n'avait pas de score). Les points sont dans l'ordre du serveur, par priorité (P1 de la tablette, P1 proposé, P2, P2) et non deux de la tablette puis deux proposés. La deuxième voix s'appelle « Franchisé » : la visite ne porte pas le nom du franchisé (la maquette : « Franchisé A »). « Clients » validé dit « Consultant A · 10/12 10:19 » (qui et quand, comme « La phrase »). En bas du rail, « Quitter » (l'écran tourne avec l'API, la maquette sans). Le reste est le même. |
+| `reel-rapport-transcription.png` | `apres-rapport-transcription.png` | La carte dit « Son reçu, la dernière tranche à HH:MM ; le brouillon suit. » et « Sans brouillon le … à HH:MM, l'envoi se débloque. » avec l'heure de la machine (la dernière tranche est posée 20 min avant la capture). La durée reçue et l'heure d'envoi à ElevenLabs ne sont pas dans les données avant la transcription : elles n'y sont pas. La carte du score en plus, comme ci-dessus. |
+| `reel-rapport-sans-brouillon.png` | `apres-rapport-sans-brouillon.png` | La raison dit « ElevenLabs n'a pas répondu, deux essais. Noté au journal. » sans les heures des essais (elles ne sont pas gardées). La carte du score en plus. Le reste est le même ; l'envoi est libre et la phrase d'introduction est celle d'aujourd'hui. |
+
+Ce que les maquettes ne montraient pas, choisi pour le code : un point proposé d'après l'enregistrement s'ouvre d'un clic sur son
+titre (la ligne d'édition des points de la tablette) ; la transcription défile dans sa carte au-delà de 1 200 px ; la raison sans
+brouillon dit « Aucun son reçu. » sans transcription, « L'IA n'a pas répondu, deux essais. » quand l'échec vient du brouillon, et
+« Aucun brouillon 24 h après la dernière tranche. » quand le délai est passé ; les voix sans rôle connu s'appellent « Voix N » dans
+l'ordre où elles parlent. « Enregistrer » et l'envoi, pour toutes les visites, n'envoient que ce qui a changé depuis l'ouverture
+de l'écran (le serveur accepte un corps partiel) : la phrase par défaut non retouchée n'est plus réécrite, le serveur la recalcule.

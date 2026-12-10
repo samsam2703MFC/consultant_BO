@@ -978,7 +978,7 @@ function vaSansBrouillon(array $v, int $maintenant): bool
 /**
  * La transcription telle que l'étape 5 la montre : {statut, segments ({locuteur, debut, fin, texte}), locuteurs (le rôle de
  * chaque voix, donné par l'IA avec le brouillon : con_visite_transcription.brouillon › locuteurs), duree (s), langue,
- * audioEffaceLe}. Null sans rapport automatique, sans accord ou sans rien reçu.
+ * audioEffaceLe, derniereTrancheLe (la dernière tranche reçue, ou le dépôt du fichier : d'où comptent les 24 h de vaAttente)}. Null sans rapport automatique, sans accord ou sans rien reçu.
  */
 function vaTranscriptionVue(array $v): ?array
 {
@@ -987,8 +987,12 @@ function vaTranscriptionVue(array $v): ?array
     if ($t === null) { return null; }
     $b = json_decode((string) ($t['brouillon'] ?? ''), true);
     $roles = is_array($b) && is_array($b['locuteurs'] ?? null) ? $b['locuteurs'] : [];
+    // La dernière tranche reçue (un fichier déposé : sa date de dépôt), celle d'où vaAttente compte les 24 h : l'écran dit
+    // quand l'envoi se débloque sans brouillon.
+    $der = ($t['derniere_tranche_le'] ?? null) ?: ((string) $t['statut'] === 'a_transcrire' ? (($t['maj_le'] ?? null) ?: null) : null);
     return ['statut' => (string) $t['statut'], 'segments' => vaSegmentsLus($t), 'locuteurs' => $roles ?: new stdClass(),
-        'duree' => $t['duree_s'] !== null ? (int) $t['duree_s'] : null, 'langue' => ($t['langue'] ?? null) ?: null, 'audioEffaceLe' => ($t['audio_efface_le'] ?? null) ?: null];
+        'duree' => $t['duree_s'] !== null ? (int) $t['duree_s'] : null, 'langue' => ($t['langue'] ?? null) ?: null, 'audioEffaceLe' => ($t['audio_efface_le'] ?? null) ?: null,
+        'derniereTrancheLe' => $der];
 }
 
 /** La valeur d'un champ du rapport telle qu'elle se compare (suRapportContenu) : causes triées, sentiment 0 = vide. */

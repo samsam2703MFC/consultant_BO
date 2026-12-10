@@ -695,7 +695,7 @@ verifie('la vue : envoiBloque, brouillon, transcription', ($vue['envoiBloque'] ?
 $tv = $vue['transcription'] ?? [];
 verifie('… la transcription : segments, locuteurs (rôles du brouillon), durée, langue, audio', count($tv['segments'] ?? []) === 3 && ($tv['segments'][1]['texte'] ?? null) === 'La vitrine viennoiserie est vide à dix heures.'
     && ($tv['locuteurs'] ?? null) === ['s1:speaker_0' => 'consultant', 's1:speaker_1' => 'franchise'] && ($tv['langue'] ?? null) === 'fra'
-    && array_key_exists('duree', $tv) && array_key_exists('audioEffaceLe', $tv) && count($tv) === 6, json_encode($tv));
+    && array_key_exists('duree', $tv) && array_key_exists('audioEffaceLe', $tv) && array_key_exists('derniereTrancheLe', $tv) && count($tv) === 7, json_encode($tv));
 
 echo "Validé puis envoyé\n";
 $r = putRapport($g1, ['valides' => ['reco'], 'qui' => 'Claire Bureau']);
@@ -762,6 +762,7 @@ Db::exec('UPDATE con_visite_transcription SET derniere_tranche_le = ? WHERE visi
 $PARTIS = [];
 $r = envoyerRapport($g4);
 verifie('transcription en cours : 409 « transcription en cours »', http_response_code() === 409 && ($r['error'] ?? null) === 'transcription en cours' && $PARTIS === [] && brute($g4)['rapport_statut'] === null, json_encode($r));
+verifie('… la vue dit la dernière tranche (l’écran en tire l’heure du déblocage)', (vueRapport($g4)['transcription']['derniereTrancheLe'] ?? null) === $il(1), json_encode(vueRapport($g4)['transcription'] ?? null));
 vaMaj($g4, ['statut' => 'transcrite']);
 verifie('… transcrite, brouillon pas encore écrit : toujours en cours', vaEnvoiBloque(brute($g4), time()) === 'transcription en cours' && vaSansBrouillon(brute($g4), time()) === false);
 Db::exec('UPDATE con_visite_transcription SET derniere_tranche_le = ? WHERE visite_id = ?', [$il(25), $g4]);
