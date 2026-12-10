@@ -51,8 +51,10 @@ const VA_EXT_MIME = ['webm' => 'audio/webm', 'ogg' => 'audio/ogg', 'opus' => 'au
 const VA_FICHIER_NOM = '/^([a-z0-9]{1,16})-(\d{5})\.([a-z0-9]{1,5})\z/';
 /** Le prix de Scribe : 0,40 $ par heure d'audio. */
 const VA_PRIX_HEURE_USD = 0.40;
-/** Sans fin reçue, une visite est prête 2 h après sa dernière tranche. */
+/** Sans fin reçue, une visite qui ne tourne plus (terminée, annulée…) est prête 2 h après sa dernière tranche. */
 const VA_PRETE_SANS_FIN_S = 2 * 3600;
+/** Une visite encore en cours, 12 h après sa dernière tranche : une pause de midi ne coupe rien, une visite jamais close passe. */
+const VA_PRETE_EN_COURS_S = 12 * 3600;
 /** Deux échecs de transcription : la visite passe en `echec` (l'envoi du rapport se débloque). */
 const VA_ESSAIS_MAX = 2;
 
@@ -377,7 +379,9 @@ function vaSegmentsParLocuteur(array $mots, float $decalage): array
 
 /**
  * Une visite est prête à transcrire quand : un fichier a été déposé (`a_transcrire`) ; ou elle est terminée et chaque
- * segment attendu (`/audio/fin`) a ses tranches ; ou sa dernière tranche a plus de 2 h (la fin n'est jamais arrivée).
+ * segment attendu (`/audio/fin`) a ses tranches ; ou la fin n'est jamais arrivée : dernière tranche de plus de 2 h pour
+ * une visite qui ne tourne plus (terminée, annulée…), de plus de 12 h pour une visite encore `en_cours` (une pause
+ * d'enregistrement ne coupe pas la visite, une visite que personne ne clôt est transcrite quand même).
  * `$t` : la ligne de transcription, avec `visite_statut` (le statut de la visite) ; `$fichiers` : vaFichiers.
  */
 function vaPrete(array $t, array $fichiers, int $maintenant): bool
@@ -387,7 +391,8 @@ function vaPrete(array $t, array $fichiers, int $maintenant): bool
     if ($statut === 'a_transcrire') { return true; }
     if ($statut !== 'enregistrement') { return false; }
     $der = !empty($t['derniere_tranche_le']) ? strtotime((string) $t['derniere_tranche_le']) : false;
-    if ($der !== false && $maintenant - $der > VA_PRETE_SANS_FIN_S) { return true; }
+    $enCours = ($t['visite_statut'] ?? '') === 'en_cours';
+    if ($der !== false && $maintenant - $der > ($enCours ? VA_PRETE_EN_COURS_S : VA_PRETE_SANS_FIN_S)) { return true; }
     if (($t['visite_statut'] ?? '') !== 'terminee') { return false; }
     $attendus = json_decode((string) ($t['segments_attendus'] ?? ''), true);
     if (!is_array($attendus) || $attendus === []) { return false; }
@@ -530,10 +535,20 @@ function vaPurger(int $maintenant): int
     return $n;
 }
 
+/** La visite dont le brouillon est à écrire : la plus ancienne au statut `transcrite` (dernière tranche), sinon null. */
+function vaABrouillonner(): ?int
+{
+    vaSchema();
+    $r = Db::row('SELECT t.visite_id FROM con_visite_transcription t JOIN con_visite v ON v.id = t.visite_id
+        WHERE t.statut = \'transcrite\' ORDER BY t.derniere_tranche_le, t.visite_id LIMIT 1');
+    return $r !== null ? (int) $r['visite_id'] : null;
+}
+
 /**
- * L'horloge de la transcription (GET /visites/audio/cron?jeton=, toutes les 5 minutes) : **une** visite par passage, la
- * plus ancienne prête (un appel à Scribe dure jusqu'à 15 minutes), puis le brouillon (vaBrouillon, s'il existe), puis la
- * purge. Un seul passage à la fois (GET_LOCK ; sans verrou sous SQLite).
+ * L'horloge de la transcription (GET /visites/audio/cron?jeton=, toutes les 5 minutes), en un passage : **une** visite à
+ * transcrire, la plus ancienne prête (un appel à Scribe dure jusqu'à 15 minutes) ; puis **un** brouillon, celui de la plus
+ * ancienne visite `transcrite` (vaABrouillonner, éventuellement celle qui vient de l'être), par `vaBrouillon(int $visite):
+ * array{ok, erreur}` quand elle existe ; puis la purge. Un seul passage à la fois (GET_LOCK ; sans verrou sous SQLite).
  */
 function vaHorloge(): array
 {
@@ -553,7 +568,7 @@ function vaHorloge(): array
         }
         $out = ['ok' => true, 'transcrite' => null];
         if ($choisie !== null) { $out['transcrite'] = $choisie; $out['resultat'] = vaTranscrire($choisie); }
-        if (function_exists('vaBrouillon')) { $out['brouillon'] = vaBrouillon(); }
+        if (function_exists('vaBrouillon') && ($b = vaABrouillonner()) !== null) { $out['brouillonDe'] = $b; $out['brouillon'] = vaBrouillon($b); }
         $out['purges'] = vaPurger(time());
         return $out;
     } finally {

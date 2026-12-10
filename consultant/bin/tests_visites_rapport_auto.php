@@ -266,6 +266,9 @@ $il = static fn (float $h): string => date('Y-m-d H:i:s', (int) (time() - $h * 3
 $base = ['statut' => 'enregistrement', 'derniere_tranche_le' => $il(0.1), 'segments_attendus' => null, 'visite_statut' => 'terminee'];
 verifie('fin jamais reçue : visite terminée, dernière tranche il y a 3 h → prête', vaPrete(['derniere_tranche_le' => $il(3)] + $base, ['s1-00000.webm'], time()));
 verifie('… il y a 1 h, sans fin → pas encore', !vaPrete(['derniere_tranche_le' => $il(1)] + $base, ['s1-00000.webm'], time()));
+verifie('en cours, dernière tranche il y a 3 h (une pause) → pas encore', !vaPrete(['derniere_tranche_le' => $il(3), 'visite_statut' => 'en_cours'] + $base, ['s1-00000.webm'], time()));
+verifie('en cours, dernière tranche il y a 13 h (visite jamais close) → prête', vaPrete(['derniere_tranche_le' => $il(13), 'visite_statut' => 'en_cours'] + $base, ['s1-00000.webm'], time()));
+verifie('annulée, dernière tranche il y a 3 h → prête', vaPrete(['derniere_tranche_le' => $il(3), 'visite_statut' => 'annulee'] + $base, ['s1-00000.webm'], time()));
 verifie('terminée, tous les segments attendus là → prête', vaPrete(['segments_attendus' => '{"s1":2,"s2":1}'] + $base, ['s1-00000.webm', 's1-00001.webm', 's2-00000.webm'], time()));
 verifie('terminée, un segment incomplet → pas encore', !vaPrete(['segments_attendus' => '{"s1":2,"s2":1}'] + $base, ['s1-00000.webm', 's2-00000.webm'], time()));
 verifie('en cours, tous les segments là → pas encore', !vaPrete(['segments_attendus' => '{"s1":1}', 'visite_statut' => 'en_cours'] + $base, ['s1-00000.webm'], time()));
@@ -351,15 +354,21 @@ viSettingSet('visitesJeton', 'jeton-du-banc');
 http_response_code(200); $_GET = ['jeton' => 'jeton-du-banc'];
 $h = ep_visites_audio_cron(); $_GET = [];
 verifie('une visite par passage, la plus ancienne prête', count($APPELS) === 1 && ($h['transcrite'] ?? null) === $va && vaTranscription($va)['statut'] === 'transcrite' && vaTranscription($vb)['statut'] === 'enregistrement', json_encode($h));
+verifie('le brouillon : la plus ancienne visite transcrite', vaABrouillonner() === $va, var_export(vaABrouillonner(), true));
 $h = vaHorloge();
 verifie('le passage suivant prend la suivante', ($h['transcrite'] ?? null) === $vb && vaTranscription($vb)['statut'] === 'transcrite', json_encode($h));
 $h = vaHorloge();
 verifie('une visite en cours n’est pas prise', ($h['transcrite'] ?? null) === null && vaTranscription($vc)['statut'] === 'enregistrement', json_encode($h));
 
+Db::exec('UPDATE con_visite_transcription SET statut = ? WHERE visite_id = ?', ['brouillon', $va]);
+verifie('… une visite au brouillon n’y est plus', vaABrouillonner() === $v2, var_export(vaABrouillonner(), true));
+Db::exec('UPDATE con_visite_transcription SET statut = ? WHERE visite_id IN (?, ?, ?)', ['brouillon', $v2, $vb, $va]);
+verifie('… aucune transcrite : rien', vaABrouillonner() === null, var_export(vaABrouillonner(), true));
+
 echo "La purge\n";
 $v5 = visiteEnregistree(); tranche($v5, 's1', '0', 'HHH');
 vieillir($v3, 8); vieillir($v5, 6);
-// Une tranche arrivée pendant la transcription de $v2 (déjà transcrite) : son dossier part à la purge, même récent.
+// Une tranche arrivée pendant la transcription de $v2 (déjà transcrite, puis au brouillon) : son dossier part à la purge, même récent.
 vaDossier($v2); file_put_contents(vaChemin($v2) . '/s1-00008.webm', 'pendant');
 vaDossier(4243); file_put_contents(vaChemin(4243) . '/s1-00000.webm', 'orphelin');
 verifie('un dossier orphelin (4243, aucune visite) existe avant la purge', is_dir(vaChemin(4243)));
@@ -367,7 +376,7 @@ $n = vaPurger(time());
 verifie('purge à 7 jours : le dossier de 8 jours effacé', !is_dir(vaChemin($v3)) && !empty(vaTranscription($v3)['audio_efface_le']), (string) $n);
 verifie('… celui de 6 jours gardé', is_dir(vaChemin($v5)) && vaTranscription($v5)['audio_efface_le'] === null);
 verifie('… le dossier d’une visite qui n’existe plus effacé, même récent', !is_dir(vaChemin(4243)) && !is_dir(vaChemin(4242)));
-verifie('… celui d’une visite déjà transcrite effacé, même récent', !is_dir(vaChemin($v2)) && vaTranscription($v2)['statut'] === 'transcrite');
+verifie('… celui d’une visite déjà transcrite effacé, même récent', !is_dir(vaChemin($v2)) && vaTranscription($v2)['statut'] === 'brouillon');
 verifie('… le compte', $n === 3, (string) $n);
 $r = tranche($v3, 's1', '2', 'après la purge');
 verifie('tranche après la purge : 200, rien d’écrit', http_response_code() === 200 && !is_dir(vaChemin($v3)), json_encode($r));
