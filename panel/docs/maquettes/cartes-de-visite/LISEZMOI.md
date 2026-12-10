@@ -110,7 +110,7 @@ magasin (Marketing v1.34) ; 3. **les deux places** ; 4. **le nom et l'adresse**.
 
 ## Code de la maquette 2 (10/12/2026)
 
-- **Marketing v1.34** (`marketing/app/`) : migration `062_carte_visite_options.sql` (`mar_catalogue_shop_contact.card_options`,
+- **Marketing v1.34** (`marketing/app/`) : migration `063_carte_visite_options.sql` (`mar_catalogue_shop_contact.card_options`,
   un JSON, à côté du logo) ; `CatalogueService::businessCard` rend aussi `options` (couleur `primary|accent|ink`, police
   `vank|gotham|playwrite`, illustration et sa place `recto|verso`, lignes `name, phone, phone2, email, hours, web` ;
   jamais réglée : `BUSINESS_CARD_OPTIONS`) et `illustration` (`{id, name, url}`, null si l'image est archivée depuis) ;

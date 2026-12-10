@@ -2,7 +2,7 @@
 SET NAMES utf8mb4;
 
 -- =============================================================================
--- 062 — Les choix de la carte de visite d'une boutique (10/12/2026)
+-- 063 — Les choix de la carte de visite d'une boutique (10/12/2026)
 --
 -- Sam : « rajouter comme dans les catalogues, choix des couleurs et type de typo, rajouter une illustration de la
 -- médiathèque », puis « un toggle sur les lignes non obligatoires » ; maquette 2 de la carte de visite du dashboard

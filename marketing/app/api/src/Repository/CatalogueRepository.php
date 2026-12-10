@@ -254,7 +254,7 @@ final class CatalogueRepository
     }
 
     /**
-     * Les choix de la carte de visite d'une boutique (`card_options`, migration 062) ; null : jamais choisis.
+     * Les choix de la carte de visite d'une boutique (`card_options`, migration 063) ; null : jamais choisis.
      *
      * @return array<string,mixed>|null
      */

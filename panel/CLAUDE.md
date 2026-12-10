@@ -483,7 +483,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Maquette 2** (10/12/2026, Sam : « Coder la maquette 2 ») : la couleur (Principale, Accent, Encre de la charte
   publiée), la police du nom (Vank, Gotham, manuscrite), une illustration de la médiathèque recolorée en masque (au recto
   ou au verso), un interrupteur sur chaque ligne sauf le nom et l'adresse ; **gardés pour le magasin** au Marketing (v1.34,
-  `options` de `…/business-card`, migration 062), envoyés une demi-seconde après le dernier clic ; le recto, le QR et la
+  `options` de `…/business-card`, migration 063), envoyés une demi-seconde après le dernier clic ; le recto, le QR et la
   langue restent des choix d'impression. Un Marketing d'avant la v1.34 : « mise à jour à déployer », rien n'est envoyé.
   Gestes au banc : `node docs/maquettes/cartes-de-visite/capturer-code2.cjs`, captures `code2-*.png`.
 - **Recherche des pages** (rail, 04/12/2026, maquette `docs/maquettes/rail-recherche` validée : « ok code le et met en

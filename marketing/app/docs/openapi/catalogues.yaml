@@ -212,7 +212,7 @@ info:
       boutique sans produit : `ORDER_FORM_NO_PRODUCT`.
     v1.34 (10/12/2026, Sam : « choix des couleurs et type de typo, une illustration de la médiathèque », « un toggle sur
     les lignes non obligatoires », puis « Coder la maquette 2 » ; maquette consultant_BO `panel/docs/maquettes/cartes-de-visite`) :
-    les choix de la carte de visite, gardés pour la boutique (migration 062, `mar_catalogue_shop_contact.card_options`).
+    les choix de la carte de visite, gardés pour la boutique (migration 063, `mar_catalogue_shop_contact.card_options`).
     - `GET …/business-card` rend en plus `options` {color: primary|accent|ink, font: vank|gotham|playwrite,
       illustrationMediaId, illustrationPlace: recto|verso, lines: {name, phone, phone2, email, hours, web}} (jamais
       réglée : `CatalogueService::BUSINESS_CARD_OPTIONS`) et `illustration` {id, name, url} ou null (une image archivée ou

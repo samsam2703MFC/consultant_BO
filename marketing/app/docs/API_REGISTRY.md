@@ -1367,7 +1367,7 @@ enveloppe déjà conforme) ; aucun nouveau.
 
 **v1.34, les choix de la carte** (10/12/2026, Sam : « choix des couleurs et type de typo, une illustration de la
 médiathèque », « un toggle sur les lignes non obligatoires », puis « Coder la maquette 2 ») : gardés pour la boutique
-(migration 062, `mar_catalogue_shop_contact.card_options`, un JSON). Le GET rend aussi `options` (couleur de la charte
+(migration 063, `mar_catalogue_shop_contact.card_options`, un JSON). Le GET rend aussi `options` (couleur de la charte
 `primary|accent|ink`, police `vank|gotham|playwrite`, illustration et sa place `recto|verso`, lignes `name, phone, phone2,
 email, hours, web` ; jamais réglée : `BUSINESS_CARD_OPTIONS`) et `illustration` (`{id, name, url}`, null si l'image a été
 archivée depuis). Le PUT prend `{logoMediaId?, options?}` ; un choix absent garde sa valeur ; une valeur hors liste, une
