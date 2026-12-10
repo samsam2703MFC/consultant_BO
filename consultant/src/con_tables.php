@@ -34,6 +34,10 @@ const CON_TABLES = [
         'api' => ['chemin' => '/consultant/action-plans', 'cle' => 'id', 'filtres' => ['shop_id', 'visite_id', 'statut', 'assigne', 'echeance_avant']]],
     'con_visite_action_evt' => ['ancien' => 'ceo_visite_action_evt', 'famille' => 'Visites', 'quoi' => 'L’historique d’un point : chaque changement de statut, par qui, avec quelle photo',
         'api' => ['chemin' => '/consultant/action-plans/{plan_id}/events', 'cle' => 'id', 'parent' => 'plan_id', 'filtres' => []]],
+    // Lot 2 des visites (10/12/2026, src/visites_tfb.php) : née sous con_ ; « ancien » suit la règle du registre, aucune
+    // table ceo_controle n'a existé (la migration n'a donc rien à renommer).
+    'con_controle'          => ['ancien' => 'ceo_controle', 'famille' => 'Visites', 'quoi' => 'Ce que le cockpit garde par tâche TF Buddy d’un formulaire de visite : référence du point, module, photo, type de réponse, score, poids',
+        'api' => ['chemin' => '/consultant/visit-controls', 'cle' => 'tfb_task_id', 'filtres' => ['module', 'visite_seule']]],
     'con_equipe_releve'     => ['ancien' => 'ceo_equipe_releve', 'famille' => 'Visites', 'quoi' => 'L’effectif relevé en visite : présents, prévus, départs',
         'api' => ['chemin' => '/consultant/team-counts', 'cle' => 'id', 'filtres' => ['shop_id', 'date_from', 'date_to']]],
     // Le travail du consultant

@@ -2,7 +2,8 @@
  * Tableau de bord (/suivi/tableau, /suivi/preparation, /suivi/rapport), Visite sur tablette (visites/),
  * Client mystère (/suivi/msp), Page du franchisé (/suivi/lien, suivi/), Qui fait quoi (/suivi/regles).
  * Chaque fonction reçoit l'application (état, setState, api) et remplit `common.sv`. */
-import { readOne, API_BASE } from './api.js';
+import { readOne, write, API_BASE } from './api.js';
+import { checklistVals, assistantVals, assistantOuvrir } from './suivi-assistant.js';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const JC = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
@@ -56,6 +57,8 @@ function charge(app, cle, path, force){
   app.setState({ [cle]: { path, chargement: true, d: b && b.path === path ? b.d : null } });
   readOne(path).then(d => { if (app._svEnCours[cle] === path) { app._svEnCours[cle] = null; } app.setState({ [cle]: { path, chargement: false, d: d || { error: 'injoignable' } } }); });
 }
+// Une lecture qui garde le message d'un refus (un 424 de TF Buddy) : `write` rend {ok, status, error, …} sans jamais rejeter.
+const lireRefus = path => write('api', 'GET', path);
 function lu(app, cle, path){ const b = app.state[cle]; return b && b.path === path ? b.d : null; }
 function message(app, txt, ko){ app.setState({ svMsg: { txt, ko: !!ko } }); setTimeout(() => { if (app.state.svMsg && app.state.svMsg.txt === txt) { app.setState({ svMsg: null }); } }, 8000); }
 function relireTableau(app){ const t = app.state.svT; if (t && t.path) { charge(app, 'svT', t.path, true); } }
@@ -105,7 +108,7 @@ export function valsSvTableau(app, common){
   d.cartes.preparer.forEach(c => attente.push({ id: c.id, court: c.court, quoi: c.prepRetard ? 'dossier en retard' : 'dossier à finir', echeance: 'visite ' + fmtDJ(c.le) + ' ' + c.h, urgent: !!c.prepRetard, pt: c.prepRetard ? 'ko' : '', pas: 'dossier' }));
   d.cartes.tablette.filter(c => c.nonFaite || c.statut === 'en_cours').forEach(c => attente.push({ id: c.id, court: c.court, quoi: c.statut === 'en_cours' ? 'en visite' : 'pas encore faite', echeance: fmtDJ(c.le), urgent: !!c.nonFaite, pt: c.nonFaite ? 'ko' : 'ok', pas: 'tablette' }));
   const vus = {}; const tabs = attente.filter(a => { const k = String(a.id); if (vus[k]) { return false; } vus[k] = true; return true; });
-  const sel = S.svSel && (S.svSel.kind === 'nouvelle' || S.svSel.kind === 'points' || S.svSel.kind === 'nonSignees' || S.svSel.kind === 'types' || tabs.some(t => String(t.id) === String(S.svSel.id)) || S.svSel.garde) ? S.svSel : { kind: 'nouvelle' };
+  const sel = S.svSel && (S.svSel.kind === 'nouvelle' || S.svSel.kind === 'points' || S.svSel.kind === 'nonSignees' || S.svSel.kind === 'types' || S.svSel.kind === 'controles' || tabs.some(t => String(t.id) === String(S.svSel.id)) || S.svSel.garde) ? S.svSel : { kind: 'nouvelle' };
   const N = S.svNouv || {};
   // Une visite ouverte reste ouverte, même quand elle change d'étape et quitte la liste de ce qui attend.
   const ouvrir = (s, pas) => app.setState({ svSel: s.kind === 'visite' ? Object.assign({ garde: true }, s) : s, svPas: pas || null, svPrepF: null, svRapF: null, svVisF: null, svRep: null });
@@ -135,22 +138,36 @@ export function valsSvTableau(app, common){
   sv.ongletNonSignees = { n: ns.length, passees: ns.filter(v => v.groupe === 'passee').length, on: sel.kind === 'nonSignees', ouvrir: () => ouvrir({ kind: 'nonSignees' }) };
   // L'onglet des types de visite (09/12/2026) : le mode, la durée, l'annonce, le rapport automatique et le profil de chaque type.
   sv.ongletTypes = { on: sel.kind === 'types', ouvrir: () => ouvrir({ kind: 'types' }) };
-  sv.relire = () => { charge(app, 'svT', path, true); if (sel.kind === 'types') { charge(app, 'svCadre', CADRE, true); } if (S.svPrep && S.svPrep.path) { charge(app, 'svPrep', S.svPrep.path, true); } if (S.svRap && S.svRap.path) { charge(app, 'svRap', S.svRap.path, true); } };
+  // L'onglet des contrôles (10/12/2026, lot 2) : toutes les tâches TF Buddy utilisées en visite, réglées une fois pour tous les types.
+  sv.ongletControles = { on: sel.kind === 'controles', ouvrir: () => ouvrir({ kind: 'controles' }) };
+  sv.relire = () => { charge(app, 'svT', path, true); if (sel.kind === 'types' || sel.kind === 'controles') { charge(app, 'svCadre', CADRE, true); charge(app, 'svCtrl', CTRL, true); } if (S.svPrep && S.svPrep.path) { charge(app, 'svPrep', S.svPrep.path, true); } if (S.svRap && S.svRap.path) { charge(app, 'svRap', S.svRap.path, true); } };
   sv.lu = d.lu ? 'relu à ' + d.lu.slice(11, 16) : '';
   if (sel.kind === 'points') { pointsDecidesVals(app, sv, d, vid => ouvrir({ kind: 'visite', id: vid }, 'corrections')); }
   else if (sel.kind === 'nonSignees') { nonSigneesVals(app, sv, d, vid => ouvrir({ kind: 'visite', id: vid })); }
   else if (sel.kind === 'types') { typesVals(app, sv); }
+  else if (sel.kind === 'controles') { controlesVals(app, sv); }
   else if (sel.kind === 'nouvelle') { nouvelleVals(app, sv, d, { shopDe, types, consNom }); }
   else { visiteVals(app, sv, d, sel.id, { shopDe, types, consNom, corrPar }); }
 }
 
-/* L'onglet « Types de visite » (09/12/2026, maquette docs/maquettes/types-visite, écran 1) : à gauche les types, à droite les réglages du type
- * choisi — nom, mode, durée, annonce, rapport automatique, profil, actif — puis ses contrôles, en lecture (ils se modifieront au lot suivant).
- * GET /visites/cadre ; PUT /visites/cadre { types } avec TOUS les types, sans `checklist` ni `taches` (le serveur garde les siennes ;
- * un type nouveau avec `copieDe` prend celles de sa source). Une copie éditable vit dans `svTypesF` ; un refus (422) s'affiche tel quel
- * et garde les modifications. */
+/* L'onglet « Types de visite » (09/12/2026, maquette docs/maquettes/types-visite, écran 1 ; lot 2 le 10/12/2026, maquette
+ * docs/maquettes/types-visite/lot2) : à gauche les types, à droite les réglages du type choisi — nom, mode, durée, annonce, rapport
+ * automatique, profil, actif — puis son formulaire.
+ * GET /visites/cadre ; PUT /visites/cadre { types } avec TOUS les types, sans `checklist`, `taches` ni `formulaire` (le serveur garde
+ * les siens ; un type nouveau avec `copieDe` prend ceux de sa source). Une copie éditable vit dans `svTypesF` ; un refus (422)
+ * s'affiche tel quel et garde les modifications.
+ * Lot 2 : le formulaire d'un type est une checklist TF Buddy « Visite · <type> », chaque contrôle une tâche TF Buddy (« visite
+ * seulement » ou « aussi au magasin », lu par GET /visites/controles). L'ordre et les modules se changent à la poignée
+ * (glisser-déposer) ou aux flèches ↑ ↓ ; « Ajouter un contrôle » cherche une tâche (GET /visites/taches-tfb) ou crée une tâche de
+ * visite ; « + Module ». La liste, par type, vit dans `svFormF` et part entière en un appel, PUT /visites/types/{code}/formulaire,
+ * à « Enregistrer le type » (après PUT /visites/cadre). Un refus (424 ; 409 tant que la porte du lot n'a pas conclu) écrit en
+ * clair son message et les opérations refusées, et garde la liste.
+ * Les réglages d'un contrôle (nom, néerlandais, photo, réponse, score) partent à sa fermeture, PUT /visites/controles/{tache},
+ * puis la liste des contrôles est relue. Un type sans formulaire montre ses points d'aujourd'hui, en lecture ; un type
+ * dynamique, son texte du lot 1. */
 const CADRE = '/visites/cadre';
-const REPONSE_LIB = { etat: 'OK / écart / N/A', ouinon: 'oui / non', note: 'note 1-5', pct: 'pourcentage', texte: 'texte' };
+const CTRL = '/visites/controles';
+const REPONSE_LIB = { etat: 'OK / écart / N/A', ouinon: 'oui / non', note: 'note 1 à 5', pct: '% conforme', texte: 'texte', aucune: 'sans réponse' };
 const reponseLib = p => {
   const t = p.type || (p.pct ? 'pct' : 'etat');
   if (t === 'nombre') { const m = p.min != null && p.max != null ? nf(p.min, 0) + ' à ' + nf(p.max, 0) : p.min != null ? 'min ' + nf(p.min, 0) : p.max != null ? 'max ' + nf(p.max, 0) : ''; return ['nombre', p.unite || '', m].filter(Boolean).join(' · '); }
@@ -159,16 +176,169 @@ const reponseLib = p => {
 };
 const MODE_LIB = { sur_place: 'sur place', visio: 'visio', au_choix: 'au choix' };
 const typeBrut = t => ({ code: t.code, nom: t.nom, duree: t.duree, profil: t.profil || '', actif: t.actif !== false, dynamique: t.dynamique || null, annoncee: t.annoncee !== false, mode: t.mode || 'sur_place', rapportAuto: !!t.rapportAuto });
+// Les types de réponse (VI_TYPES_REPONSE, consultant/src/visites_questions.php) et les trois photos d'un contrôle.
+const REPONSES = [['etat', 'OK / Écart / N/A'], ['ouinon', 'Oui / Non'], ['note', 'Note de 1 à 5'], ['pct', 'Pourcentage'], ['nombre', 'Nombre'], ['choix', 'Choix unique'], ['multi', 'Choix multiples'], ['texte', 'Texte libre'], ['aucune', 'Sans réponse']];
+const PHOTOS = [['aucune', 'Aucune'], ['facultative', 'Facultative'], ['obligatoire', 'Obligatoire']];
+const SANS_SCORE = r => r === 'aucune' || r === 'texte';
+const MAGASIN_AIDE = 'Tâche du magasin : nom et photo se changent dans TF Buddy.';
+// La tablette n'exige la photo que des points `photoExigee` : les autres points à photo l'ont facultative.
+const photoDuPoint = p => p.photo ? (p.photoExigee ? 'obligatoire' : 'facultative') : 'aucune';
+const scoreLib = v => !SANS_SCORE(v.reponse) && v.score ? '×' + (v.poids || 1) : '—';
+const norme = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const num = v => { if (v === '' || v == null) { return null; } const n = Number(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
+// Un code de module ([a-z0-9_], 12 caractères au plus), d'après le nom tapé.
+const moduleCode = nom => norme(nom).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 12).replace(/_+$/, '');
+// Un contrôle en champs de saisie, d'après ce que lit GET /visites/controles.
+const reglageDe = c => ({ nom: c.nom || '', nomNl: c.nomNl || '', photo: c.photo || 'aucune', reponse: c.reponse || 'etat', choix: (c.choix || []).map(x => Object.assign({}, x)),
+  min: c.min == null ? '' : String(c.min), max: c.max == null ? '' : String(c.max), unite: c.unite || '', score: !!c.score, poids: c.poids || 1 });
+// Le même d'après un point résolu du cadre, tant que la liste des contrôles n'est pas lue.
+const reglageDuPoint = p => reglageDe({ nom: p.libelle, nomNl: p.libelle_nl, photo: photoDuPoint(p), reponse: p.type, choix: p.choix, min: p.min, max: p.max, unite: p.unite, score: p.score, poids: p.poids });
+// Ce qui part au serveur : nombres lus, choix sans ligne vide ; sans réponse ni texte, ni score ni poids.
+const reglageCorps = v => ({ photo: v.photo, reponse: v.reponse,
+  choix: v.reponse === 'choix' || v.reponse === 'multi' ? v.choix.filter(c => String(c.fr || '').trim() !== '').map(c => { const o = { fr: String(c.fr).trim() }; if (c.code) { o.code = c.code; } if (String(c.nl || '').trim()) { o.nl = String(c.nl).trim(); } if (c.ko) { o.ko = true; } return o; }) : [],
+  min: v.reponse === 'nombre' ? num(v.min) : null, max: v.reponse === 'nombre' ? num(v.max) : null, unite: v.reponse === 'nombre' && String(v.unite || '').trim() ? String(v.unite).trim() : null,
+  score: !SANS_SCORE(v.reponse) && !!v.score, poids: SANS_SCORE(v.reponse) ? 1 : (Number(v.poids) || 1) });
+// Ce qui a changé dans un contrôle ouvert, pour PUT /visites/controles/{tache} (un champ absent garde sa valeur). Une tâche du magasin
+// n'envoie ni nom ni néerlandais (ils se changent dans TF Buddy) ; sa photo, seulement entre aucune et facultative.
+function reglageEcart(avant, apres, magasin){
+  const a = reglageCorps(avant), b = reglageCorps(apres), o = {};
+  Object.keys(b).forEach(k => { if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) { o[k] = b[k]; } });
+  if ('score' in o || 'poids' in o) { o.score = b.score; o.poids = b.poids; }
+  if (magasin) { return o; }
+  if (apres.nom.trim() && apres.nom.trim() !== avant.nom.trim()) { o.nom = apres.nom.trim(); }
+  if (apres.nomNl.trim() !== avant.nomNl.trim()) { o.nomNl = apres.nomNl.trim(); }
+  return o;
+}
+// Un refus du serveur : son message et, en clair, les opérations que TF Buddy a refusées.
+const refusDe = (r, defaut) => ({ txt: (r && r.error) || defaut, ops: (r && Array.isArray(r.operations) ? r.operations : []).filter(o => o && o.ok === false).map(o => (o.quoi ? o.quoi + ' : ' : '') + (o.erreur || 'HTTP ' + o.code)) });
+// Les contrôles lus (GET /visites/controles), par tâche.
+const ctrlParDe = ctrl => { const o = {}; (ctrl && Array.isArray(ctrl.controles) ? ctrl.controles : []).forEach(c => { o[c.tache] = c; }); return o; };
+// Les noms des modules : ceux que rend le serveur (moduleNom), sinon ceux des checklists du cadre.
+function modulesNoms(cadre, ctrl){
+  const n = {};
+  (ctrl && Array.isArray(ctrl.controles) ? ctrl.controles : []).forEach(c => { if (c.module && c.moduleNom && !n[c.module]) { n[c.module] = c.moduleNom; } });
+  (cadre && Array.isArray(cadre.types) ? cadre.types : []).forEach(t => (t.checklist || []).forEach(m => { if (m.id && m.nom && !n[m.id]) { n[m.id] = m.nom; } }));
+  return n;
+}
+
+/* Un contrôle ouvert (un seul à la fois), dans un type ou dans l'onglet Contrôles : `svCtrlEd` = {cle, tache, magasin, photoRequise,
+ * avant, v, err, busy} pour une tâche TF Buddy ; {cle, code} pour une tâche nouvelle d'un formulaire (ses réglages vivent dans sa
+ * ligne et partent avec le formulaire). Fermer une tâche TF Buddy envoie ce qui a changé, puis relit les contrôles et le cadre ;
+ * refusé, le contrôle reste ouvert avec le refus. */
+const brouillonTache = (tache, c, p) => { const v = c ? reglageDe(c) : p ? reglageDuPoint(p) : reglageDe({});
+  return { cle: 't' + tache, tache, magasin: !!(c && c.magasin), photoRequise: !!(c && c.photoRequise), avant: v, v: Object.assign({}, v, { choix: v.choix.map(x => Object.assign({}, x)) }), err: null, busy: false }; };
+function ctrlFermer(app){
+  const E = app.state.svCtrlEd;
+  if (!E) { return Promise.resolve(true); }
+  if (!E.tache) { app.setState({ svCtrlEd: null }); return Promise.resolve(true); }
+  if (E.busy) { return Promise.resolve(false); }
+  const corps = reglageEcart(E.avant, E.v, E.magasin);
+  if (!Object.keys(corps).length) { app.setState({ svCtrlEd: null }); return Promise.resolve(true); }
+  app.setState({ svCtrlEd: Object.assign({}, E, { busy: true, err: null }) });
+  return app.api('PUT', CTRL + '/' + encodeURIComponent(E.tache), corps).then(r => {
+    if (!r || r.ok === false) {
+      const cur = app.state.svCtrlEd;
+      if (cur && cur.cle === E.cle) { app.setState({ svCtrlEd: Object.assign({}, cur, { busy: false, err: refusDe(r, 'Le contrôle ne s’enregistre pas : le serveur ne répond pas.') }) }); }
+      return false;
+    }
+    app.setState({ svCtrlEd: null });
+    message(app, 'Contrôle enregistré');
+    charge(app, 'svCtrl', CTRL, true); charge(app, 'svCadre', CADRE, true);
+    return true;
+  });
+}
+function ctrlOuvrir(app, cle, brouillon){
+  const E = app.state.svCtrlEd;
+  if (E && E.cle === cle) { ctrlFermer(app); return; }
+  ctrlFermer(app).then(ok => { if (ok) { app.setState({ svCtrlEd: brouillon() }); } });
+}
+// Change le brouillon du contrôle ouvert (un objet, ou une fonction de ses valeurs).
+const majEdDe = app => patch => { const E = app.state.svCtrlEd; if (!E || !E.v) { return; } const p = typeof patch === 'function' ? patch(E.v) : patch; app.setState({ svCtrlEd: Object.assign({}, E, { v: Object.assign({}, E.v, p) }) }); };
+
+/* Les champs d'un contrôle ouvert. o : nom ('edit' | 'gris' | null), nomAide (sous le nom), nlOff (néerlandais grisé), magasin,
+ * photoRequise, modules et setModule (création), aide, err {txt, ops}, busy, actions [{nom, fn, prim}]. */
+function editeurVals(v, set, o){
+  const magasin = !!o.magasin;
+  const choixMaj = (i, p) => set(cur => ({ choix: cur.choix.map((y, j) => j === i ? Object.assign({}, y, typeof p === 'function' ? p(y) : p) : y) }));
+  return {
+    nom: o.nom ? { v: v.nom, off: o.nom === 'gris', aide: o.nomAide || '', set: e => set({ nom: e.target.value }) } : null,
+    nl: v.nomNl, nlOff: magasin || !!o.nlOff, setNl: e => set({ nomNl: e.target.value }),
+    // Une tâche de visite : le cockpit décide de sa photo requise, tout se choisit. Une tâche du magasin : la photo requise est celle
+    // de TF Buddy — qui la demande ne descend pas sous « obligatoire », qui ne la demande pas n'y monte pas.
+    photos: PHOTOS.map(([c, nom]) => ({ nom, on: v.photo === c, fn: () => set({ photo: c }),
+      off: !magasin ? '' : o.photoRequise ? (c !== 'obligatoire' ? 'La tâche TF Buddy demande la photo' : '') : (c === 'obligatoire' ? MAGASIN_AIDE : '') })),
+    reponses: REPONSES.map(([c, nom]) => ({ v: c, nom, on: v.reponse === c })),
+    setReponse: e => { const r = e.target.value; set(cur => SANS_SCORE(r) ? { reponse: r, score: false, poids: 1 } : { reponse: r, score: SANS_SCORE(cur.reponse) ? true : cur.score }); },
+    nombre: v.reponse === 'nombre' ? { unite: v.unite, min: v.min, max: v.max, setUnite: e => set({ unite: e.target.value }), setMin: e => set({ min: e.target.value }), setMax: e => set({ max: e.target.value }) } : null,
+    choix: v.reponse === 'choix' || v.reponse === 'multi' ? { plein: v.choix.length >= 12, ajouter: () => set(cur => ({ choix: cur.choix.concat([{ fr: '' }]) })),
+      lignes: v.choix.map((c, i) => ({ fr: c.fr || '', nl: c.nl || '', ko: !!c.ko, setFr: e => choixMaj(i, { fr: e.target.value }), setNl: e => choixMaj(i, { nl: e.target.value }),
+        basculeKo: () => choixMaj(i, y => ({ ko: !y.ko })), retirer: () => set(cur => ({ choix: cur.choix.filter((y, j) => j !== i) })) })) } : null,
+    scoreOff: SANS_SCORE(v.reponse),
+    scores: SANS_SCORE(v.reponse) ? [{ v: '0', nom: '—', on: true }] : [['1', '×1'], ['2', '×2'], ['3', '×3'], ['0', 'ne compte pas']].map(([c, nom]) => ({ v: c, nom, on: v.score ? String(v.poids || 1) === c : c === '0' })),
+    setScore: e => set(e.target.value === '0' ? { score: false } : { score: true, poids: Number(e.target.value) }),
+    modules: o.modules || null, setModule: o.setModule || null,
+    aide: o.aide || '', err: o.err || null, busy: !!o.busy, actions: o.actions || []
+  };
+}
+// Les champs d'une tâche TF Buddy ouverte (`svCtrlEd`), avec ses actions.
+function edTacheVals(app, E, plus){
+  return editeurVals(E.v, majEdDe(app), { nom: E.magasin ? 'gris' : 'edit', magasin: E.magasin, photoRequise: E.photoRequise, err: E.err, busy: E.busy,
+    aide: E.magasin ? MAGASIN_AIDE : 'Le nom, la photo et le néerlandais sont ceux de la tâche TF Buddy n° ' + E.tache + ' : les changer ici les change chez TF Buddy.',
+    actions: [{ nom: E.busy ? 'Enregistrement…' : 'Fermer', fn: () => ctrlFermer(app) }].concat(plus || []) });
+}
+
+/* Le formulaire d'un type, éditable : {modules: [code…], noms: {code: nom tapé}, lignes: [{k, tache|null, module, nom, nouvelle|null}]},
+ * les lignes rangées module par module, dans l'ordre des modules. */
+const formInitial = t => {
+  const lignes = (t && Array.isArray(t.formulaire) ? t.formulaire : []).map(l => ({ k: 't' + l.tache, tache: l.tache, module: l.module, nom: l.nom || '', nouvelle: null }));
+  const modules = []; lignes.forEach(l => { if (!modules.includes(l.module)) { modules.push(l.module); } });
+  return { modules, noms: {}, lignes };
+};
+const formOrdonne = f => {
+  const mods = f.modules.slice(); f.lignes.forEach(l => { if (!mods.includes(l.module)) { mods.push(l.module); } });
+  const lignes = f.lignes.map((l, i) => [l, i]).sort((a, b) => (mods.indexOf(a[0].module) - mods.indexOf(b[0].module)) || (a[1] - b[1])).map(x => x[0]);
+  return Object.assign({}, f, { modules: mods, lignes });
+};
+const formEmpreinte = f => JSON.stringify(formOrdonne(f).lignes.map(l => [l.tache, l.module, l.nouvelle]));
+// Monter / descendre d'un cran ; au bord de son module, le contrôle passe au module voisin.
+function formDeplacer(f0, k, sens){
+  const f = formOrdonne(f0), L = f.lignes.slice(), i = L.findIndex(l => l.k === k);
+  if (i < 0) { return f; }
+  const l = L[i], mi = f.modules.indexOf(l.module), j = i + sens, voisin = L[j];
+  if (voisin && voisin.module === l.module) { L[i] = voisin; L[j] = l; return Object.assign({}, f, { lignes: L }); }
+  const m = f.modules[mi + sens];
+  if (!m) { return f; }
+  L[i] = Object.assign({}, l, { module: m });
+  return formOrdonne(Object.assign({}, f, { lignes: L }));
+}
+// Lâché sur un contrôle : il prend sa place et son module ; lâché sur un module : il en devient le premier.
+function formDeposer(f0, k, cible, module){
+  const f = formOrdonne(f0), l = f.lignes.find(x => x.k === k);
+  if (!l) { return f; }
+  const L = f.lignes.filter(x => x.k !== k);
+  let i = cible ? L.findIndex(x => x.k === cible) : L.findIndex(x => x.module === module);
+  if (i < 0) { i = L.length; }
+  L.splice(i, 0, Object.assign({}, l, { module }));
+  return formOrdonne(Object.assign({}, f, { lignes: L }));
+}
+// Un module créé à l'écran part avec son nom tapé (`moduleNom`, accents compris) : TF Buddy nomme sa sous-catégorie ainsi.
+const formCorps = f => formOrdonne(f).lignes.map(l => Object.assign({ tache: l.tache || null, module: l.module }, f.noms[l.module] ? { moduleNom: f.noms[l.module] } : {},
+  { nouvelle: l.nouvelle ? Object.assign({ nom: l.nouvelle.nom.trim(), nomNl: l.nouvelle.nomNl.trim() || null }, reglageCorps(l.nouvelle)) : null }));
+
 function typesVals(app, sv){
   const S = app.state;
   charge(app, 'svCadre', CADRE, false);
+  charge(app, 'svCtrl', CTRL, false);
   const d = lu(app, 'svCadre', CADRE);
   sv.titre = 'Types de visite';
   sv.chapo = 'Chaque type porte son mode, sa durée et ses contrôles. Le changer ne touche que les visites créées ensuite.';
   if (!d) { sv.types = { chargement: 'Lecture des types de visite…' }; return; }
   if (d.error || !d.types) { sv.types = { indispo: 'Les types de visite ne se lisent pas : ' + (d.error || 'réponse vide') }; return; }
-  const F = S.svTypesF || { choisi: d.types.length ? d.types[0].code : '', types: d.types.map(typeBrut) };
-  const maj = patch => app.setState({ svTypesF: Object.assign({}, F, patch) });
+  // Sans copie éditable, la liste est celle du cadre lu ; `svTyChoix` y garde le type choisi (posé par l'assistant après l'écriture).
+  const F = S.svTypesF || { choisi: S.svTyChoix || (d.types.length ? d.types[0].code : ''), types: d.types.map(typeBrut) };
+  const maj = patch => app.setState({ svTypesF: Object.assign({}, F, patch), svTyChoix: null });
+  // Pendant l'écriture de l'assistant, la liste ne le quitte pas (ni choisir, ni dupliquer, ni ouvrir un autre assistant).
+  const ecrit = () => !!(app.state.svAssistant && app.state.svAssistant.busy);
   const majType = (code, patch) => maj({ types: F.types.map(t => t.code === code ? Object.assign({}, t, patch) : t) });
   const stocke = code => d.types.find(t => t.code === code) || null;
   // Les contrôles d'un type : les siens, ou ceux de sa source quand c'est une copie encore non enregistrée.
@@ -177,29 +347,71 @@ function typesVals(app, sv){
   const cur = F.types.find(t => t.code === F.choisi) || F.types[0] || null;
   const busy = !!S.svTypesBusy;
   const nouveauCode = () => { let c = 't' + Date.now().toString(36); while (F.types.some(t => t.code === c)) { c += 'x'; } return c.slice(0, 20); };
+  // Ouvrir l'assistant ferme d'abord le contrôle ouvert du type, comme le formulaire le fait (ses réglages partent, PUT /visites/controles) ;
+  // refusé, le contrôle reste ouvert avec le refus et l'assistant ne s'ouvre pas.
+  // Sur un type existant, l'assistant part du type tel qu'il est à l'écran : ses réglages (`svTypesF`) et son formulaire (`svFormF`) non
+  // enregistrés, lus au moment d'ouvrir ; ils partent avec son écriture.
+  const ouvrirAssistant = code => ecrit() ? null : ctrlFermer(app).then(ok => { if (!ok) { return; }
+    const s0 = code ? stocke(code) : null;
+    const edite = code ? (((app.state.svTypesF || {}).types || []).find(t => t.code === code) || null) : null;
+    const form = s0 ? formOrdonne((app.state.svFormF || {})[code] || formInitial(s0)) : null;
+    assistantOuvrir(app, d, code, { nouveauCode, edite, form }); });
+  // L'assistant (10/12/2026, maquettes types-visite/assistant) : il prend la place du type ouvert. Sur un type nouveau, la liste montre
+  // un brouillon grisé ; rien n'est enregistré, « Annuler » ou choisir un autre type le fait disparaître.
+  const As = S.svAssistant || null;
+  const choisi = As ? As.code : cur ? cur.code : '';
   const liste = F.types.map(t => ({ code: t.code, nom: t.nom, mode: MODE_LIB[t.mode] || t.mode, duree: t.duree,
     controles: t.dynamique === 'plans' ? 'plans ouverts' : t.dynamique === 'ko' ? 'non-conformes' : String(nbDe(t)), dynamique: !!t.dynamique,
-    actif: t.actif, on: !!cur && t.code === cur.code, choisir: () => maj({ choisi: t.code }) }));
+    actif: t.actif, on: t.code === choisi, choisir: () => { if (ecrit()) { return; } app.setState({ svAssistant: null, svTyMod: null }); maj({ choisi: t.code }); } }));
+  // Un type nouveau que le cadre a déjà enregistré (« Écrire » refusé ensuite) est dans la liste : plus de brouillon.
+  if (As && !As.existant && !F.types.some(t => t.code === As.code)) {
+    liste.push({ code: As.code, nom: As.type.nom.trim() || 'Nouveau type', mode: MODE_LIB[As.type.mode] || As.type.mode, duree: As.type.duree, controles: 'brouillon',
+      dynamique: false, actif: true, on: true, brouillon: true, choisir: null });
+  }
   const src = cur ? sourceDe(cur) : null;
   const controles = [];
-  (src && Array.isArray(src.checklist) ? src.checklist : []).forEach(m => (m.points || []).forEach(p => controles.push({ module: m.nom || m.id, libelle: p.libelle, photo: !!p.photo, reponse: reponseLib(p) })));
+  (src && Array.isArray(src.checklist) ? src.checklist : []).forEach(m => (m.points || []).forEach(p => controles.push({ module: m.nom || m.id, libelle: p.libelle, photo: photoDuPoint(p), reponse: reponseLib(p), sansReponse: p.type === 'aucune' })));
   const profils = [{ v: '', nom: 'Tous les profils', on: !cur || !cur.profil }].concat((d.profils || []).map(p => ({ v: p.code, nom: p.nom, on: !!cur && cur.profil === p.code })));
+  // Le formulaire TF Buddy du type choisi : éditable s'il est écrit (lot 2), en lecture sinon.
+  const stoc = cur ? stocke(cur.code) : null;
+  const editable = !!(cur && !cur.dynamique && stoc && !stoc.dynamique && Array.isArray(stoc.formulaire) && stoc.formulaire.length);
+  // Pendant l'assistant, le type ouvert n'est pas à l'écran : son formulaire n'est pas calculé (ni ses lectures).
+  const formulaire = editable && !As ? formulaireVals(app, cur, stoc, d) : null;
+  const sale = code => { const f = (app.state.svFormF || {})[code], s0 = stocke(code); return !!f && !!s0 && formEmpreinte(f) !== formEmpreinte(formInitial(s0)); };
   const enregistrer = () => {
-    if (busy) { return; }
-    app.setState({ svTypesBusy: true, svTypesErr: null });
-    // Tous les types, sans `checklist` ni `taches` ; `copieDe` seulement pour un type nouveau.
-    const corps = F.types.map(t => { const o = Object.assign({}, t); if (stocke(t.code)) { delete o.copieDe; } return o; });
-    app.api('PUT', CADRE, { types: corps }).then(r => {
-      if (!r || r.error) { app.setState({ svTypesBusy: false, svTypesErr: (r && r.error) || 'Le type ne s’enregistre pas : le serveur ne répond pas.' }); return; }
-      app.setState({ svTypesBusy: false, svTypesErr: null, svTypesF: null });
-      message(app, 'Type enregistré');
-      charge(app, 'svCadre', CADRE, true); relireTableau(app);
+    if (app.state.svTypesBusy) { return; }
+    app.setState({ svTypesBusy: true, svTypesErr: null, svFormErr: null });
+    const code = cur ? cur.code : '';
+    // Le contrôle ouvert se ferme d'abord (ses réglages partent) ; refusé, rien d'autre ne part.
+    ctrlFermer(app).then(okEd => {
+      if (!okEd) { app.setState({ svTypesBusy: false }); return; }
+      // Tous les types, sans `checklist`, `taches` ni `formulaire` ; `copieDe` seulement pour un type nouveau.
+      const corps = F.types.map(t => { const o = Object.assign({}, t); if (stocke(t.code)) { delete o.copieDe; } return o; });
+      const relire = () => { charge(app, 'svCadre', CADRE, true); charge(app, 'svCtrl', CTRL, true); relireTableau(app); };
+      app.api('PUT', CADRE, { types: corps }).then(r => {
+        if (!r || r.error) { app.setState({ svTypesBusy: false, svTypesErr: (r && r.error) || 'Le type ne s’enregistre pas : le serveur ne répond pas.' }); return; }
+        app.setState({ svTypesF: null });
+        if (!code || !sale(code)) { app.setState({ svTypesBusy: false }); message(app, 'Type enregistré'); relire(); return; }
+        // Le formulaire, en un appel avec la liste entière : TF Buddy l'écrit, le relit, et le type ne change que si l'ordre relu est le bon.
+        app.api('PUT', '/visites/types/' + encodeURIComponent(code) + '/formulaire', { controles: formCorps(app.state.svFormF[code]) }).then(r2 => {
+          if (!r2 || r2.ok === false) {
+            app.setState({ svTypesBusy: false, svFormErr: Object.assign({ code }, refusDe(r2, 'Le formulaire ne s’écrit pas dans TF Buddy : le serveur ne répond pas.')) });
+            relire(); return;
+          }
+          const reste = Object.assign({}, app.state.svFormF || {}); delete reste[code];
+          app.setState({ svTypesBusy: false, svFormF: reste, svFormErr: null });
+          message(app, 'Type enregistré, formulaire écrit dans TF Buddy');
+          relire();
+        });
+      });
     });
   };
   sv.types = {
     liste, busy, erreur: S.svTypesErr || null, profils, setProfil: e => cur && majType(cur.code, { profil: e.target.value }),
     edite: cur ? { code: cur.code, nom: cur.nom, mode: cur.mode, duree: cur.duree, annoncee: cur.annoncee, rapportAuto: cur.rapportAuto, actif: cur.actif, dynamique: cur.dynamique,
       nouveau: !stocke(cur.code),
+      // « Assistant du type » : un type enregistré, à liste fixe (un type dynamique n'a pas d'assistant).
+      assistant: stoc && !cur.dynamique && !stoc.dynamique ? () => ouvrirAssistant(cur.code) : null,
       setNom: e => majType(cur.code, { nom: e.target.value }),
       setMode: m => () => majType(cur.code, m === 'visio' ? { mode: m, annoncee: true } : { mode: m }),
       // Une durée vidée ou hors de 15 à 480 min ne part jamais : le champ reprend la dernière valeur valable.
@@ -208,12 +420,219 @@ function typesVals(app, sv){
       annoncer: () => majType(cur.code, { annoncee: true }), inopiner: () => majType(cur.code, { annoncee: false }), inopineeOff: cur.mode === 'visio' ? 'Une visio est toujours annoncée' : '',
       auto: () => majType(cur.code, { rapportAuto: true }), manuel: () => majType(cur.code, { rapportAuto: false }) } : null,
     controles, dynamique: !cur || !cur.dynamique ? '' : cur.dynamique === 'plans' ? 'Ce type n’a pas de liste fixe : il contrôle les plans ouverts du magasin.' : 'Ce type n’a pas de liste fixe : il reprend les non-conformes de la dernière visite.',
-    nouveau: () => { const c = nouveauCode(); maj({ choisi: c, types: F.types.concat([{ code: c, nom: 'Nouveau type', duree: 90, profil: '', actif: true, dynamique: null, annoncee: true, mode: 'sur_place', rapportAuto: false }]) }); },
-    dupliquer: () => { if (!cur) { return; } const c = nouveauCode(); const s0 = sourceDe(cur);
+    formulaire,
+    // Un type à liste fixe pas encore écrit dans TF Buddy : ses points d'aujourd'hui, en lecture.
+    lecture: cur && !cur.dynamique && !editable ? 'Pas encore dans TF Buddy : le passage des types l’y écrira.' : '',
+    // « + Nouveau type » ouvre l'assistant, à l'étape 1.
+    nouveau: () => ouvrirAssistant(null),
+    assistant: As ? assistantVals(app, d, { lire: lireRefus, moduleCode, norme, reponseLib, pl, num, scoreLib, reglageDe, editeurVals, formOrdonne, formDeplacer,
+      formDeposer, MODE_LIB, ctrlPar: ctrlParDe(lu(app, 'svCtrl', CTRL)), nomsModules: modulesNoms(d, lu(app, 'svCtrl', CTRL)), profils: d.profils || [],
+      recherche: (code, Fo, o) => tachesRecherche(app, code, Fo, Object.assign({ ctrlPar: ctrlParDe(lu(app, 'svCtrl', CTRL)) }, o)),
+      // L'écriture (étape 4) : les mêmes routes et le même corps du cadre qu'« Enregistrer le type ».
+      formCorps, reglageCorps, reglageEcart, refusDe, message: t => message(app, t),
+      relire: () => { charge(app, 'svCadre', CADRE, true); charge(app, 'svCtrl', CTRL, true); relireTableau(app); },
+      typesCadre: () => ((app.state.svTypesF || {}).types || d.types.map(typeBrut)).map(t => { const o = Object.assign({}, t); if (stocke(t.code)) { delete o.copieDe; } return o; }),
+      stocke: code => !!stocke(code),
+      // La porte des écritures dans TF Buddy, lue avec les contrôles (`ecrituresOuvertes` de GET /visites/controles) : vrai, faux, ou
+      // null si la lecture a échoué ou n'est pas encore là (alors rien ne change : le serveur refuse de toute façon en 409).
+      ecritures: () => { const c = lu(app, 'svCtrl', CTRL); return c && typeof c.ecrituresOuvertes === 'boolean' ? c.ecrituresOuvertes : null; },
+      // Les autres types que le cadre emporterait avec des modifications non enregistrées (ou une copie pas encore enregistrée).
+      autresModifies: code => ((app.state.svTypesF || {}).types || []).filter(t => t.code !== code
+        && (!stocke(t.code) || JSON.stringify(typeBrut(t)) !== JSON.stringify(typeBrut(stocke(t.code))))).map(t => t.nom) }) : null,
+    // Dupliquer pendant l'assistant le quitte (comme choisir un type) : la copie devient le type ouvert, sans brouillon à côté.
+    dupliquer: () => { if (!cur || ecrit()) { return; } const c = nouveauCode(); const s0 = sourceDe(cur);
+      app.setState({ svAssistant: null, svTyMod: null });
       maj({ choisi: c, types: F.types.concat([Object.assign({}, cur, { code: c, nom: cur.nom + ' (copie)', copieDe: s0 ? s0.code : undefined })]) }); },
     dupliqueNom: cur ? cur.nom : '',
     desactiver: () => cur && majType(cur.code, { actif: !cur.actif }),
     enregistrer
+  };
+}
+
+/* « Ajouter un contrôle » (lot 2 ; l'assistant des types, étape 3) : les tâches TF Buddy dont le nom contient ce qui est tapé (le
+ * cache du serveur, sans réseau), ou un contrôle à créer. F : {modules, lignes} à l'écran ; o : {nomMod, ctrlPar, ajouter(t, module),
+ * creer(q, module)}. Le module proposé : celui du contrôle s'il est dans F, sinon celui qui porte le nom de sa sous-catégorie, sinon le dernier. */
+function tachesRecherche(app, code, F, o){
+  const S = app.state, ctrlPar = o.ctrlPar || {}, nomMod = o.nomMod;
+  const R = S.svTyRech && S.svTyRech.code === code ? S.svTyRech : { code, q: '' };
+  const q = R.q.trim();
+  const chemin = qq => '/visites/taches-tfb?q=' + encodeURIComponent(qq) + '&type=' + encodeURIComponent(code);
+  if (q.length >= 2 && !lu(app, 'svTfb', chemin(q)) && !app._svRechT) { charge(app, 'svTfb', chemin(q), false); }
+  const rd = q.length >= 2 ? lu(app, 'svTfb', chemin(q)) : null;
+  const taches = rd && Array.isArray(rd.taches) ? rd.taches : [];
+  const dans = {}; F.lignes.forEach(l => { if (l.tache) { dans[l.tache] = l.module; } });
+  const dernier = () => F.modules[F.modules.length - 1] || 'visuel';
+  const moduleDe = t => { const c = ctrlPar[t.tache]; if (c && F.modules.includes(c.module)) { return c.module; }
+    return F.modules.find(m => norme(nomMod(m)) === norme(t.sousCategorie)) || dernier(); };
+  return {
+    q: R.q,
+    setQ: e => { const v = e.target.value; app.setState({ svTyRech: { code, q: v } }); clearTimeout(app._svRechT); app._svRechT = null;
+      if (v.trim().length >= 2) { app._svRechT = setTimeout(() => { app._svRechT = null; charge(app, 'svTfb', chemin(v.trim()), false); }, 300); } },
+    etat: q.length < 2 ? '' : !rd ? 'Recherche dans les tâches TF Buddy…' : rd.error ? 'La recherche ne répond pas : ' + rd.error : !taches.length ? 'Aucune tâche TF Buddy ne contient « ' + q + ' ».' : '',
+    resultats: taches.map(t => ({ nom: t.nom, ou: t.magasin ? ['aussi au magasin', t.sousCategorie, t.frequence].filter(Boolean).join(' · ') : 'visite seulement',
+      dans: dans[t.tache] ? 'dans « ' + nomMod(dans[t.tache]) + ' »' : !t.actif ? 'en pause dans TF Buddy' : '',
+      ajouter: dans[t.tache] || !t.actif ? null : () => o.ajouter(t, moduleDe(t)) })),
+    creer: q ? { nom: q, fn: () => { app.setState({ svTyRech: { code, q: '' } }); o.creer(q, dernier()); } } : null
+  };
+}
+
+/* Le formulaire d'un type écrit dans TF Buddy : ses contrôles module par module (poignée, ↑ ↓, une ligne s'ouvre), « Ajouter un
+ * contrôle », « + Module », le refus du dernier envoi et le pied (la checklist, son numéro, ses tâches). */
+function formulaireVals(app, cur, stoc, d){
+  const S = app.state, code = cur.code;
+  const ctrl = lu(app, 'svCtrl', CTRL);
+  const ctrlPar = {}; (ctrl && Array.isArray(ctrl.controles) ? ctrl.controles : []).forEach(c => { ctrlPar[c.tache] = c; });
+  const pointPar = {}, nomsType = {};
+  (stoc.checklist || []).forEach(m => { if (m.id && m.nom) { nomsType[m.id] = m.nom; } (m.points || []).forEach(p => { if (p.tfb) { pointPar[p.tfb] = p; } }); });
+  const noms = modulesNoms(d, ctrl);
+  const F = formOrdonne((S.svFormF || {})[code] || formInitial(stoc));
+  const nomMod = m => F.noms[m] || nomsType[m] || noms[m] || m;
+  const majForm = fn => { const tous = app.state.svFormF || {}; const f0 = formOrdonne(tous[code] || formInitial(stoc)); app.setState({ svFormF: Object.assign({}, tous, { [code]: formOrdonne(fn(f0)) }) }); };
+  const retirer = k => () => { if (app.state.svCtrlEd && app.state.svCtrlEd.cle === k) { app.setState({ svCtrlEd: null }); } majForm(f => Object.assign({}, f, { lignes: f.lignes.filter(x => x.k !== k) })); };
+  const majNouvelle = k => patch => majForm(f => Object.assign({}, f, { lignes: f.lignes.map(x => x.k === k && x.nouvelle ? Object.assign({}, x, { nouvelle: Object.assign({}, x.nouvelle, typeof patch === 'function' ? patch(x.nouvelle) : patch) }) : x) }));
+  const deposer = (cible, module) => e => { if (e && e.preventDefault) { e.preventDefault(); } const g = app._svGlisse; app._svGlisse = null; if (g && g !== cible) { majForm(f => formDeposer(f, g, cible, module)); } };
+  const E = S.svCtrlEd;
+  const lignes = F.lignes.map(l => {
+    // Une tâche reprise d'une checklist et que la liste des contrôles ne connaît pas encore : ce qu'en a dit la checklist (`vu`).
+    const c = l.tache ? (ctrlPar[l.tache] || l.vu || null) : null, p = l.tache ? pointPar[l.tache] : null;
+    const ouvert = !!E && E.cle === l.k;
+    const v = l.nouvelle || (ouvert && E.v ? E.v : c ? reglageDe(c) : p ? reglageDuPoint(p) : null);
+    const magasin = !l.nouvelle && !!(c && c.magasin);
+    const vue = { k: l.k, module: l.module, ouvert, nouvelle: !!l.nouvelle, magasin,
+      libelle: (v && v.nom) || (p && p.libelle) || l.nom || 'Tâche n° ' + l.tache,
+      tache: magasin ? 'aussi au magasin' : 'visite seulement', introuvable: !l.nouvelle && !!(c ? c.introuvable : p && p.introuvable),
+      photo: v ? v.photo : '', reponse: v ? reponseLib({ type: v.reponse, unite: v.unite, min: num(v.min), max: num(v.max), choix: v.choix }) : '', sansReponse: !!v && v.reponse === 'aucune',
+      score: v ? scoreLib(v) : '',
+      ouvrir: () => ctrlOuvrir(app, l.k, () => l.nouvelle ? { cle: l.k, code } : brouillonTache(l.tache, c, p)),
+      monter: () => majForm(f => formDeplacer(f, l.k, -1)), descendre: () => majForm(f => formDeplacer(f, l.k, 1)),
+      // Le geste ne passe pas par l'état : redessiner l'écran au milieu ferait lâcher la ligne au navigateur.
+      glisser: e => { app._svGlisse = l.k; if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', l.k); } catch (x) { /* certains navigateurs refusent */ } } },
+      deposer: deposer(l.k, l.module) };
+    if (ouvert && l.nouvelle) {
+      vue.ed = editeurVals(l.nouvelle, majNouvelle(l.k), { nom: 'edit', aide: 'Tâche de visite à créer : elle part dans TF Buddy avec le formulaire, à « Enregistrer le type ».',
+        actions: [{ nom: 'Fermer', fn: () => ctrlFermer(app) }, { nom: 'Retirer du type', fn: retirer(l.k) }] });
+    } else if (ouvert && E.v) { vue.ed = edTacheVals(app, E, [{ nom: 'Retirer du type', fn: retirer(l.k) }]); }
+    return vue;
+  });
+  const groupes = F.modules.map(m => ({ module: m, nom: nomMod(m), n: lignes.filter(x => x.module === m).length, deposer: deposer(null, m) }));
+  const recherche = tachesRecherche(app, code, F, { nomMod, ctrlPar,
+    ajouter: (t, m) => majForm(f => Object.assign({}, f, { lignes: f.lignes.concat([{ k: 't' + t.tache, tache: t.tache, module: m, nom: t.nom, nouvelle: null }]) })),
+    creer: (q, m) => { const k = 'n' + Date.now().toString(36);
+      majForm(f => Object.assign({}, f, { lignes: f.lignes.concat([{ k, tache: null, module: m, nom: '', nouvelle: { nom: q, nomNl: '', photo: 'facultative', reponse: 'etat', choix: [], min: '', max: '', unite: '', score: true, poids: 1 } }]) }));
+      ctrlOuvrir(app, k, () => ({ cle: k, code })); } });
+  // « + Module » : un nom, dont le code ([a-z0-9_]) devient la sous-catégorie TF Buddy du module à l'écriture.
+  const M = S.svTyMod && S.svTyMod.code === code ? S.svTyMod : null;
+  const module = { ouvert: !!M, nom: M ? M.nom : '',
+    setNom: e => app.setState({ svTyMod: { code, nom: e.target.value } }),
+    ajouter: () => { const nom = String((app.state.svTyMod || {}).nom || '').trim(), c = moduleCode(nom); if (!c) { return; }
+      if (!F.modules.includes(c)) { majForm(f => Object.assign({}, f, { modules: f.modules.concat([c]), noms: Object.assign({}, f.noms, { [c]: nom }) })); }
+      app.setState({ svTyMod: null }); },
+    annuler: () => app.setState({ svTyMod: null }) };
+  // « Ajouter : Une tâche | Une checklist TF Buddy » (assistant des types, 10/12/2026) : « Une tâche », la recherche ci-dessus ;
+  // « Une checklist TF Buddy » (`svTyCl`), les tâches d'une checklist entrent d'un coup dans la liste, rien n'est écrit avant l'enregistrement.
+  const enChecklist = !!(S.svTyCl && S.svTyCl.code === code);
+  const h = { lire: lireRefus, moduleCode, norme, reponseLib, pl, nomMod, majForm, message: t => message(app, t), typeNom: stoc.nom };
+  const ajout = { checklist: enChecklist ? checklistVals(app, code, F, h) : null,
+    uneTache: () => app.setState({ svTyCl: null }), uneChecklist: () => { if (!enChecklist) { app.setState({ svTyCl: { code, q: '', ouverte: null, coches: {}, modules: {} } }); } } };
+  const err = S.svFormErr && S.svFormErr.code === code ? S.svFormErr : null;
+  const n = stoc.formulaire.length;
+  return { groupes, lignes, recherche, ajout, module, ajouterModule: () => app.setState({ svTyMod: { code, nom: '' } }), erreur: err,
+    // L'heure d'écriture n'est pas gardée par le serveur : le pied ne l'invente pas.
+    pied: 'Checklist TF Buddy « Visite · ' + stoc.nom + ' »' + (stoc.tfbChecklistId ? ' n° ' + stoc.tfbChecklistId : '') + ' · ' + pl(n, 'tâche') + ' dans l’ordre.' };
+}
+
+/* L'onglet « Contrôles » (10/12/2026, lot 2, maquette docs/maquettes/types-visite/lot2, apres-controles.png) : toutes les tâches TF Buddy
+ * utilisées en visite (GET /visites/controles), leur module, leurs réglages et les types qui les utilisent ; filtres texte, module,
+ * type. Une ligne s'ouvre et se règle comme dans un type (PUT /visites/controles/{tache} à la fermeture). « + Nouvelle tâche de
+ * visite » la crée dans TF Buddy (POST /visites/controles) ; « + Tâche du magasin » en reprend une que les magasins font déjà
+ * (GET /visites/taches-tfb, puis PUT /visites/controles/{tache} avec son module). Siège seul. */
+function controlesVals(app, sv){
+  const S = app.state;
+  charge(app, 'svCtrl', CTRL, false);
+  charge(app, 'svCadre', CADRE, false);
+  sv.titre = 'Types de visite';
+  sv.chapo = 'Chaque type porte son mode, sa durée et ses contrôles. Le changer ne touche que les visites créées ensuite.';
+  const d = lu(app, 'svCtrl', CTRL), cadre = lu(app, 'svCadre', CADRE);
+  if (!d) { sv.controles = { chargement: 'Lecture des contrôles…' }; return; }
+  if (d.error || !Array.isArray(d.controles)) { sv.controles = { indispo: 'Les contrôles ne se lisent pas : ' + (d.error || 'réponse vide') }; return; }
+  const cadreOk = cadre && !cadre.error && Array.isArray(cadre.types) ? cadre : null;
+  const noms = modulesNoms(cadreOk, d);
+  const tous = d.controles;
+  const VIDE = { q: '', module: '', type: '' };
+  const Fi = S.svCtrlFi || VIDE;
+  const majFi = p => app.setState({ svCtrlFi: Object.assign({}, app.state.svCtrlFi || VIDE, p) });
+  const mods = []; tous.forEach(c => { if (c.module && !mods.includes(c.module)) { mods.push(c.module); } });
+  const tousMods = mods.slice(); (cadreOk && Array.isArray(cadreOk.modulesStandard) ? cadreOk.modulesStandard : []).forEach(m => { if (!tousMods.includes(m)) { tousMods.push(m); } });
+  const typesNoms = []; (cadreOk ? cadreOk.types.filter(t => !t.dynamique).map(t => t.nom) : []).concat(...tous.map(c => c.types || [])).forEach(t => { if (t && !typesNoms.includes(t)) { typesNoms.push(t); } });
+  const qn = norme(Fi.q);
+  const vus = tous.filter(c => (!qn || norme(c.nom).includes(qn) || norme(c.nomNl).includes(qn)) && (!Fi.module || c.module === Fi.module) && (!Fi.type || (c.types || []).includes(Fi.type)));
+  const E = S.svCtrlEd;
+  const lignes = vus.map(c => {
+    const cle = 't' + c.tache, ouvert = !!E && E.cle === cle && !!E.v;
+    const v = ouvert ? E.v : reglageDe(c);
+    const l = { cle, ouvert, nom: v.nom || c.nom, magasin: !!c.magasin, tache: c.magasin ? 'aussi au magasin' : 'visite seulement', module: c.moduleNom || noms[c.module] || c.module || '',
+      photo: v.photo, reponse: reponseLib({ type: v.reponse, unite: v.unite, min: num(v.min), max: num(v.max), choix: v.choix }), sansReponse: v.reponse === 'aucune', score: scoreLib(v),
+      types: (c.types || []).join(', '), introuvable: !!c.introuvable, ouvrir: () => ctrlOuvrir(app, cle, () => brouillonTache(c.tache, c, null)) };
+    if (ouvert) { l.ed = edTacheVals(app, E, []); }
+    return l;
+  });
+  // La création : une tâche de visite nouvelle, ou une tâche du magasin reprise (`svCtrlNouv`).
+  const N = S.svCtrlNouv || null;
+  const majN = patch => { const n = app.state.svCtrlNouv; if (!n || !n.v) { return; } const p = typeof patch === 'function' ? patch(n.v) : patch; app.setState({ svCtrlNouv: Object.assign({}, n, { v: Object.assign({}, n.v, p), err: null }) }); };
+  const modOpts = m => tousMods.map(c => ({ v: c, nom: noms[c] || c, on: c === m }));
+  const defMod = tousMods[0] || 'visuel';
+  const creer = () => {
+    const n = app.state.svCtrlNouv;
+    if (!n || !n.v || n.busy) { return; }
+    const visite = n.kind === 'visite';
+    if (visite && !n.v.nom.trim()) { app.setState({ svCtrlNouv: Object.assign({}, n, { err: { txt: 'Donnez un nom au contrôle.', ops: [] } }) }); return; }
+    const corps = Object.assign(visite ? { nom: n.v.nom.trim(), nomNl: n.v.nomNl.trim() || null } : {}, { module: n.v.module }, reglageCorps(n.v));
+    app.setState({ svCtrlNouv: Object.assign({}, n, { busy: true, err: null }) });
+    const appel = visite ? app.api('POST', CTRL, corps) : app.api('PUT', CTRL + '/' + encodeURIComponent(n.choisi.tache), corps);
+    appel.then(r => {
+      const m = app.state.svCtrlNouv;
+      if (!r || r.ok === false) { if (m) { app.setState({ svCtrlNouv: Object.assign({}, m, { busy: false, err: refusDe(r, 'Le contrôle ne s’enregistre pas : le serveur ne répond pas.') }) }); } return; }
+      app.setState({ svCtrlNouv: null });
+      message(app, visite ? 'Tâche de visite créée dans TF Buddy' : 'Tâche du magasin ajoutée aux contrôles');
+      charge(app, 'svCtrl', CTRL, true);
+    });
+  };
+  const annuler = () => app.setState({ svCtrlNouv: null });
+  let creation = null;
+  if (N && N.kind === 'visite') {
+    creation = { titre: 'Nouvelle tâche de visite', ed: editeurVals(N.v, majN, { nom: 'edit', modules: modOpts(N.v.module), setModule: e => majN({ module: e.target.value }), err: N.err, busy: N.busy,
+      aide: 'Créée dans TF Buddy comme tâche de visite, sans fréquence ; elle n’entre dans aucun type tant qu’on ne l’y ajoute pas.',
+      actions: [{ nom: N.busy ? 'Création…' : 'Créer la tâche de visite', fn: creer, prim: true }, { nom: 'Annuler', fn: annuler }] }) };
+  } else if (N && N.kind === 'magasin') {
+    const q = String(N.q || '').trim();
+    const chemin = qq => '/visites/taches-tfb?q=' + encodeURIComponent(qq);
+    if (!N.choisi && q.length >= 2 && !lu(app, 'svTfbM', chemin(q)) && !app._svRechM) { charge(app, 'svTfbM', chemin(q), false); }
+    const rd = !N.choisi && q.length >= 2 ? lu(app, 'svTfbM', chemin(q)) : null;
+    const taches = rd && Array.isArray(rd.taches) ? rd.taches : [];
+    const connus = {}; tous.forEach(c => { connus[c.tache] = true; });
+    const moduleDe = t => tousMods.find(m => norme(noms[m] || m) === norme(t.sousCategorie)) || defMod;
+    creation = { titre: 'Tâche du magasin', choisi: N.choisi ? N.choisi.nom : '',
+      q: N.q || '', setQ: e => { const v = e.target.value; app.setState({ svCtrlNouv: Object.assign({}, app.state.svCtrlNouv, { q: v }) }); clearTimeout(app._svRechM); app._svRechM = null;
+        if (v.trim().length >= 2) { app._svRechM = setTimeout(() => { app._svRechM = null; charge(app, 'svTfbM', chemin(v.trim()), false); }, 300); } },
+      etat: N.choisi || q.length < 2 ? '' : !rd ? 'Recherche dans les tâches TF Buddy…' : rd.error ? 'La recherche ne répond pas : ' + rd.error : !taches.length ? 'Aucune tâche TF Buddy ne contient « ' + q + ' ».' : '',
+      resultats: taches.map(t => ({ nom: t.nom, ou: [t.magasin ? 'aussi au magasin' : 'visite seulement', t.sousCategorie, t.frequence].filter(Boolean).join(' · '),
+        dans: connus[t.tache] ? 'déjà dans les contrôles' : !t.actif ? 'en pause dans TF Buddy' : '',
+        choisir: connus[t.tache] || !t.actif ? null : () => app.setState({ svCtrlNouv: { kind: 'magasin', q: N.q, choisi: t, err: null,
+          v: Object.assign(reglageDe({ nom: t.nom, nomNl: t.nomNl, photo: t.photoRequise ? 'obligatoire' : 'facultative', reponse: 'aucune', score: false, poids: 1 }), { module: moduleDe(t) }) } }) })),
+      annuler,
+      ed: N.choisi && N.v ? editeurVals(N.v, majN, { nom: 'gris', magasin: true, photoRequise: !!N.choisi.photoRequise, modules: modOpts(N.v.module), setModule: e => majN({ module: e.target.value }),
+        err: N.err, busy: N.busy, aide: MAGASIN_AIDE,
+        actions: [{ nom: N.busy ? 'Ajout…' : 'Ajouter la tâche du magasin', fn: creer, prim: true }, { nom: 'Annuler', fn: annuler }] }) : null };
+  }
+  sv.controles = {
+    compte: pl(tous.length, 'tâche') + ' utilisée' + (tous.length > 1 ? 's' : '') + ' en visite · siège seulement',
+    filtres: { q: Fi.q, setQ: e => majFi({ q: e.target.value }),
+      modules: [{ v: '', nom: 'Tous les modules', on: !Fi.module }].concat(mods.map(m => ({ v: m, nom: noms[m] || m, on: Fi.module === m }))), setModule: e => majFi({ module: e.target.value }),
+      types: [{ v: '', nom: 'Tous les types', on: !Fi.type }].concat(typesNoms.map(t => ({ v: t, nom: t, on: Fi.type === t }))), setType: e => majFi({ type: e.target.value }) },
+    lignes, vide: !tous.length ? 'Aucune tâche TF Buddy n’est encore utilisée en visite.' : !vus.length ? 'Aucun contrôle pour ces filtres.' : '',
+    creation,
+    nouvelle: () => app.setState({ svCtrlNouv: { kind: 'visite', err: null, v: Object.assign(reglageDe({ photo: 'facultative', reponse: 'etat', score: true, poids: 1 }), { module: defMod }) } }),
+    tacheMagasin: () => app.setState({ svCtrlNouv: { kind: 'magasin', q: '', choisi: null, v: null, err: null } })
   };
 }
 

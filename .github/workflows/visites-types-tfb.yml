@@ -1,0 +1,68 @@
+name: Passage des types de visite dans TF Buddy
+
+# Lance sur le serveur le script DÉPLOYÉ consultant/bin/visites_types_tfb.php (10/12/2026, lot 2 des visites) : les
+# points d'aujourd'hui de chaque type de visite non dynamique deviennent des tâches de visite TF Buddy (sans fréquence,
+# sans niveau de poste), rangées dans les checklists « Visite · <type> » (sans poste ni heure), avec le compte du cockpit,
+# en PRODUCTION. Les références d'aujourd'hui sont gardées (con_controle.ref) ; une même référence dans plusieurs types
+# est une seule tâche. Le détail (plan, appels, réponses) reste sur le serveur, dans le dossier privé
+# (/var/lib/consulant_bo/prive/checklists/) ; le journal ci-dessous n'a qu'un résumé (comptes, noms de types et de modules).
+#
+# À la main seulement (Actions › ce workflow › Run workflow), par Sam, et seulement après la porte du lot
+# (visites-tfb-test.yml : « invisible pour les employés » sur l'environnement de test) : « essai » ne fait que lire et dire ;
+# « ECRIRE » écrit, type par type, et s'arrête au premier refus. Relancer ECRIRE reprend où le passage s'est arrêté,
+# sans rien doubler.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "essai (rien n'est écrit) ou ECRIRE (écrire dans TF Buddy, en production)"
+        required: true
+        default: "essai"
+        type: choice
+        options: [essai, ECRIRE]
+
+concurrency:
+  group: visites-types-tfb
+  cancel-in-progress: false
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+  TARGET_DIR: "/var/www/consulant_bo"
+
+jobs:
+  passage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      # Sortie 1 (fait en partie, refus de TF Buddy) : détail dans le rapport, relancer ECRIRE reprend ; sortie 2 : rien n'est fait.
+      - name: Essai ou écriture, depuis le serveur du cockpit
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          ACTION: ${{ github.event.inputs.action }}
+        run: |
+          case "${ACTION}" in
+            ECRIRE) MODE="--appliquer"; NOM="ecriture" ;;
+            *)      MODE="";            NOM="essai" ;;
+          esac
+          echo "mode : ${NOM}"
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "mkdir -p /var/lib/consulant_bo/prive/checklists && chmod 700 /var/lib/consulant_bo/prive/checklists && \
+             cd '${TARGET_DIR}' && timeout 1500 php consultant/bin/visites_types_tfb.php ${MODE} \
+               --rapport=/var/lib/consulant_bo/prive/checklists/visites-types-tfb_${NOM}_\$(date +%Y%m%d_%H%M).json; \
+             rc=\$?; echo \"sortie du script : \$rc\"; [ \$rc -eq 0 ]"

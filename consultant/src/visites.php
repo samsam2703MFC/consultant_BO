@@ -7,6 +7,8 @@ require_once __DIR__ . '/visites_evaluation.php';
 require_once __DIR__ . '/visites_equipe.php';
 // L'audit des outils de gestion : la liste, le contrôle de ce qu'envoie la tablette, ce que le cockpit en lit tout seul.
 require_once __DIR__ . '/visites_outils.php';
+// Les formulaires dans TF Buddy (lot 2, 10/12/2026) : con_controle, les tâches en cache, les points résolus sans réseau.
+require_once __DIR__ . '/visites_tfb.php';
 
 /**
  * Visites terrain — l'application du consultant (PWA `visites/`).
@@ -37,7 +39,7 @@ const VI_ASSIGNES       = ['franchise', 'equipe', 'consultant', 'admin'];
 // « interne » : un point que le bureau a gardé pour lui à l'envoi (suivi.php).
 const VI_STATUTS_PLAN   = ['ouvert', 'attente', 'valide', 'reprendre', 'ferme', 'escalade', 'propose', 'interne'];
 // Deux signatures en fin de visite (26/10/2026) : « signature » le franchisé, « sig_consultant » le consultant.
-const VI_GENRES_PHOTO   = ['jour_facade', 'jour_interieur', 'jour_arriere', 'point', 'avant', 'apres', 'correction', 'msp', 'signature', 'sig_consultant'];
+const VI_GENRES_PHOTO   = ['jour_facade', 'jour_interieur', 'jour_arriere', 'point', 'avant', 'apres', 'correction', 'msp', 'signature', 'sig_consultant', 'avant_visio'];
 const VI_ROLES          = ['consultant', 'franchise', 'admin'];
 
 /**
@@ -301,7 +303,27 @@ function viCausesPlano(): array
     return ['deplace' => 'Produits déplacés', 'vide' => 'Emplacements vides', 'surstock' => 'Surstock', 'promo' => 'Promo en cours', 'rupture' => 'Rupture'];
 }
 
+/** Le formulaire TF Buddy de la régulière (lot 2), lu dans le réglage `visitesTypes` sans vcTypes ; null si elle n'en a pas. */
+function viFormulaireReguliere(): ?array
+{
+    foreach ((array) setting('visitesTypes', null) as $t) {
+        if (is_array($t) && ($t['code'] ?? null) === 'reguliere') { $f = vtFormulaireNormalise($t['formulaire'] ?? null); return $f !== [] ? $f : null; }
+    }
+    return null;
+}
+
+/** La checklist de la régulière pour la tablette et le score : son formulaire TF Buddy s'il en a un (sans réseau), sinon la liste standard. */
 function viChecklist(): array
+{
+    $f = viFormulaireReguliere();
+    return $f !== null ? vtChecklist($f) : viChecklistStandard();
+}
+
+/**
+ * La liste standard de la régulière (`visitesChecklist`, sinon la liste livrée) : ce que les réglages montrent et écrivent.
+ * Elle reste telle quelle quand la régulière a un formulaire TF Buddy, et reprend la main s'il est retiré.
+ */
+function viChecklistStandard(): array
 {
     $c = setting('visitesChecklist', null);
     $cl = is_array($c) && $c ? $c : viChecklistDefaut();
@@ -1588,19 +1610,37 @@ function wr_equipe_put(string $shop): array
     return ['ok' => true, 'equipe' => viEquipe($shop)[$shop] ?? null];
 }
 
+/** La checklist envoyée aux réglages, normalisée : les modules connus, chacun avec ses questions (src/visites_questions.php). */
+function viChecklistEnvoyee(mixed $x): array
+{
+    $cl = [];
+    foreach (is_array($x) ? $x : [] as $m) {
+        $id = is_array($m) && in_array($m['id'] ?? '', VI_MODULES, true) ? $m['id'] : null;
+        if ($id === null) { continue; }
+        // Type de réponse, choix, bornes, libellés FR et NL : src/visites_questions.php.
+        $cl[] = viModuleNormalise($m, $id);
+    }
+    return $cl;
+}
+
 /** PUT /visites/reglages — checklist, seuils, fréquences. */
 function wr_visites_reglages_put(): array
 {
     ensureVisites();
     $b = body();
-    if (isset($b['checklist'])) {
-        $cl = [];
-        foreach (is_array($b['checklist']) ? $b['checklist'] : [] as $m) {
-            $id = is_array($m) && in_array($m['id'] ?? '', VI_MODULES, true) ? $m['id'] : null;
-            if ($id === null) { continue; }
-            // Type de réponse, choix, bornes, libellés FR et NL : src/visites_questions.php.
-            $cl[] = viModuleNormalise($m, $id);
+    $form = isset($b['checklist']) ? viFormulaireReguliere() : null;
+    // La régulière qui a son formulaire TF Buddy (lot 2, 10/12/2026) : sa checklist se règle dans Types de visite. Les réglages
+    // renvoient à chaque enregistrement la liste qu'ils ont reçue (la standard, ou la résolue lue avant elle) : elle passe
+    // sans rien écrire ; une checklist changée est refusée, rien n'est écrit.
+    if ($form !== null) {
+        $lue = static fn (mixed $x): array => viAvecNl(viChecklistEnvoyee($x));
+        $envoi = $lue($b['checklist']);
+        if ($envoi != $lue(viChecklistStandard()) && $envoi != $lue(viChecklist())) {
+            http_response_code(422); return ['error' => 'Le formulaire de la Régulière se règle dans Types de visite'];
         }
+    }
+    elseif (isset($b['checklist'])) {
+        $cl = viChecklistEnvoyee($b['checklist']);
         viSettingSet('visitesChecklist', $cl ?: viChecklistDefaut());
     }
     // Les questions des photos du jour : trois, fixes ; leur type, leurs libellés, leur score se règlent.
@@ -1630,7 +1670,7 @@ function wr_visites_reglages_put(): array
         foreach ($b['frequence'] as $shop => $j) { if (isset(viMagasins()[(string) $shop]) && (int) $j > 0) { $f[(string) $shop] = min(90, (int) $j); } }
         viSettingSet('visitesFrequence', $f);
     }
-    return ['ok' => true, 'checklist' => viChecklist(), 'photos' => viPhotos(), 'charte' => viCharte(), 'seuils' => viSeuils(), 'frequence' => setting('visitesFrequence', []) ?: (object) []];
+    return ['ok' => true, 'checklist' => viChecklistStandard(), 'photos' => viPhotos(), 'charte' => viCharte(), 'seuils' => viSeuils(), 'frequence' => setting('visitesFrequence', []) ?: (object) []];
 }
 
 /* --- synthèse et horloge ------------------------------------------------------- */
@@ -1802,7 +1842,7 @@ function wr_visites_tick(): array
 function ep_visites_reglages(): array
 {
     ensureVisites();
-    return ['checklist' => viChecklist(), 'photos' => viPhotos(), 'charte' => viCharte(), 'seuils' => viSeuils(), 'frequence' => setting('visitesFrequence', []) ?: (object) [],
+    return ['checklist' => viChecklistStandard(), 'photos' => viPhotos(), 'charte' => viCharte(), 'seuils' => viSeuils(), 'frequence' => setting('visitesFrequence', []) ?: (object) [],
         'types' => function_exists('vcTypesCourts') ? vcTypesCourts() : [], 'cadre' => function_exists('vcCadre') ? vcCadre() : [],
         'cron' => setting('visitesCron', []) ?: (object) [], 'cronUrl' => rtrim(rapBaseUrl(), '/') . '/api/cockpit/visites/cron?jeton=' . rawurlencode((string) setting('visitesJeton', '')),
         'smtp' => class_exists('Smtp') && Smtp::configured(), 'magasins' => array_values(viMagasins()), 'consultants' => viConsultants()];

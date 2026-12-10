@@ -72,6 +72,7 @@ const SS_ROUTES = [
     ['mystere', 'DELETE', '/msp/{id}', 'wr_msp_delete', 'Retirer un encodage mensuel'],
     ['franchise', 'GET', '/suivi/franchise', 'ep_suivi_franchise', 'La page du franchisé (son lien, sans mot de passe)'],
     ['franchise', 'POST', '/suivi/franchise/correction', 'wr_suivi_franchise_correction', 'La photo de correction du franchisé'],
+    ['franchise', 'POST', '/suivi/franchise/photo-visio', 'wr_suivi_franchise_photo_visio', 'Une photo à envoyer avant la visio'],
     ['franchise', 'POST', '/suivi/franchise/lu', 'wr_suivi_franchise_lu', 'Le rapport lu'],
     ['franchise', 'GET', '/suivi/lien', 'ep_suivi_lien', 'Le lien du franchisé et son courriel'],
     ['franchise', 'POST', '/suivi/lien/envoyer', 'wr_suivi_lien_envoyer', 'Envoyer son lien au franchisé'],

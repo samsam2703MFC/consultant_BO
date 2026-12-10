@@ -415,11 +415,11 @@ function suModelesDefaut(): array
     $sigFr = "L’équipe L’Atelier by"; $sigNl = "Het team van L’Atelier by"; $sigEn = "The L’Atelier by team"; $sigDe = "Ihr Team von L’Atelier by";
     return [
         'annonce' => ['nom' => 'Annonce de visite', 'quand' => 'à J−n, pour une visite annoncée (jamais pour une inopinée)',
-            'vars' => ['magasin', 'date', 'heure', 'duree', 'type', 'consultant', 'visio', 'sujets', 'lien'], 'textes' => [
-            'fr' => ['sujet' => 'Visite du {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\n{consultant} passera à {magasin} le {date} à {heure} (environ {duree}).\nType de visite : {type}.\n\n{visio}\n\nCe que nous regarderons ensemble :\n\n{sujets}\n\nSi ce créneau ne vous convient pas, répondez à ce courriel.\n\nVos rapports de visite et vos points à travailler sont sur votre page : {lien}\n\nÀ bientôt,\n" . $sigFr],
-            'nl' => ['sujet' => 'Bezoek op {date} om {heure} — {magasin}', 'corps' => "Beste,\n\n{consultant} komt op {date} om {heure} langs in {magasin} (ongeveer {duree}).\nSoort bezoek: {type}.\n\n{visio}\n\nWat we samen bekijken:\n\n{sujets}\n\nKomt dit moment niet gelegen? Beantwoord dan deze e-mail.\n\nUw bezoekverslagen en werkpunten vindt u op uw pagina: {lien}\n\nTot binnenkort,\n" . $sigNl],
-            'en' => ['sujet' => 'Visit on {date} at {heure} — {magasin}', 'corps' => "Hello,\n\n{consultant} will visit {magasin} on {date} at {heure} (about {duree}).\nType of visit: {type}.\n\n{visio}\n\nWhat we will look at together:\n\n{sujets}\n\nIf this time does not suit you, please reply to this email.\n\nYour visit reports and the points to work on are on your page: {lien}\n\nSee you soon,\n" . $sigEn],
-            'de' => ['sujet' => 'Besuch am {date} um {heure} — {magasin}', 'corps' => "Guten Tag,\n\n{consultant} besucht {magasin} am {date} um {heure} (etwa {duree}).\nArt des Besuchs: {type}.\n\n{visio}\n\nWas wir gemeinsam ansehen:\n\n{sujets}\n\nFalls der Termin nicht passt, antworten Sie bitte auf diese E-Mail.\n\nIhre Besuchsberichte und Arbeitspunkte finden Sie auf Ihrer Seite: {lien}\n\nBis bald,\n" . $sigDe]]],
+            'vars' => ['magasin', 'date', 'heure', 'duree', 'type', 'consultant', 'visio', 'photos', 'sujets', 'lien'], 'textes' => [
+            'fr' => ['sujet' => 'Visite du {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\n{consultant} passera à {magasin} le {date} à {heure} (environ {duree}).\nType de visite : {type}.\n\n{visio}\n\n{photos}\n\nCe que nous regarderons ensemble :\n\n{sujets}\n\nSi ce créneau ne vous convient pas, répondez à ce courriel.\n\nVos rapports de visite et vos points à travailler sont sur votre page : {lien}\n\nÀ bientôt,\n" . $sigFr],
+            'nl' => ['sujet' => 'Bezoek op {date} om {heure} — {magasin}', 'corps' => "Beste,\n\n{consultant} komt op {date} om {heure} langs in {magasin} (ongeveer {duree}).\nSoort bezoek: {type}.\n\n{visio}\n\n{photos}\n\nWat we samen bekijken:\n\n{sujets}\n\nKomt dit moment niet gelegen? Beantwoord dan deze e-mail.\n\nUw bezoekverslagen en werkpunten vindt u op uw pagina: {lien}\n\nTot binnenkort,\n" . $sigNl],
+            'en' => ['sujet' => 'Visit on {date} at {heure} — {magasin}', 'corps' => "Hello,\n\n{consultant} will visit {magasin} on {date} at {heure} (about {duree}).\nType of visit: {type}.\n\n{visio}\n\n{photos}\n\nWhat we will look at together:\n\n{sujets}\n\nIf this time does not suit you, please reply to this email.\n\nYour visit reports and the points to work on are on your page: {lien}\n\nSee you soon,\n" . $sigEn],
+            'de' => ['sujet' => 'Besuch am {date} um {heure} — {magasin}', 'corps' => "Guten Tag,\n\n{consultant} besucht {magasin} am {date} um {heure} (etwa {duree}).\nArt des Besuchs: {type}.\n\n{visio}\n\n{photos}\n\nWas wir gemeinsam ansehen:\n\n{sujets}\n\nFalls der Termin nicht passt, antworten Sie bitte auf diese E-Mail.\n\nIhre Besuchsberichte und Arbeitspunkte finden Sie auf Ihrer Seite: {lien}\n\nBis bald,\n" . $sigDe]]],
         'deplacee' => ['nom' => 'Visite déplacée', 'quand' => 'quand une visite annoncée change de date ou d’heure après l’annonce',
             'vars' => ['magasin', 'date_avant', 'date', 'heure', 'type', 'consultant', 'lien'], 'textes' => [
             'fr' => ['sujet' => 'Visite déplacée au {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\nLa visite prévue le {date_avant} est déplacée au {date} à {heure}, avec {consultant}.\nType de visite : {type}.\n\nSi ce nouveau créneau ne vous convient pas, répondez à ce courriel.\n\n" . $sigFr],
@@ -477,7 +477,7 @@ function suModele(string $code, string $l): array
     $m = suModeles()[$code] ?? null;
     if ($m === null) { return ['sujet' => '', 'corps' => '']; }
     $t = $m['textes'][$l] ?? $m['textes']['fr'];
-    return $code === 'rapport' ? suModeleAvecRappel($t) : ($code === 'annonce' ? suAvecVisio($t) : $t);
+    return $code === 'rapport' ? suModeleAvecRappel($t) : ($code === 'annonce' ? suAvecPhotos(suAvecVisio($t)) : $t);
 }
 
 /**
@@ -495,6 +495,62 @@ function suAvecVisio(array $t): array
     array_splice($p, $at, 0, ['{visio}']);
     $t['corps'] = implode("\n\n", $p);
     return $t;
+}
+
+/**
+ * Les photos à envoyer avant la visio sont dans CHAQUE ordre du jour d'une visio (lot 2). Un texte réécrit dans Qui fait
+ * quoi avant n'a pas {photos} : il s'insère comme paragraphe juste après {visio} (après celui du type de visite, à la
+ * fin sinon). {photos} est vide hors visio : son paragraphe disparaît au rendu. Pur : le banc le vérifie.
+ */
+function suAvecPhotos(array $t): array
+{
+    $corps = (string) ($t['corps'] ?? '');
+    if (str_contains($corps, '{photos}')) { return $t; }
+    $p = preg_split('/\n\s*\n/u', trim(str_replace("\r", '', $corps))) ?: [];
+    $at = count($p);
+    foreach (['{visio}', '{type}'] as $cle) {
+        foreach ($p as $i => $x) { if (str_contains($x, $cle)) { $at = $i + 1; break 2; } }
+    }
+    array_splice($p, $at, 0, ['{photos}']);
+    $t['corps'] = implode("\n\n", $p);
+    return $t;
+}
+
+/**
+ * Les photos que le franchisé envoie avant une visio : les points de la checklist gelée de la visite qui ont une photo,
+ * facultative ou obligatoire (la règle est ici et seulement ici : la restreindre aux obligatoires, c'est changer le
+ * test de $pt['photo'] ci-dessous). Vide hors visio. `recue` : une photo de genre « avant_visio » existe pour ce point.
+ *
+ * @return list<array{ref: string, libelle: string, recue: bool}>
+ */
+function suPhotosAvantVisio(array $v, ?string $l = null): array
+{
+    if (($v['mode'] ?? '') !== 'visio') { return []; }
+    $l = $l ?? suLangue((string) ($v['shop_id'] ?? ''));
+    $recues = [];
+    if (!empty($v['id'])) {
+        foreach (Db::rows('SELECT DISTINCT point_ref FROM con_visite_photo WHERE visite_id = ? AND genre = ?', [(int) $v['id'], 'avant_visio']) as $r) { $recues[(string) $r['point_ref']] = true; }
+    }
+    $out = [];
+    foreach (viChecklistVisite($v) as $m) {
+        foreach ((array) ($m['points'] ?? []) as $pt) {
+            if (empty($pt['ref']) || (empty($pt['photo']) && empty($pt['photoExigee']))) { continue; }
+            $lib = $l === 'nl' && trim((string) ($pt['libelle_nl'] ?? '')) !== '' ? (string) $pt['libelle_nl'] : (string) ($pt['libelle'] ?? $pt['ref']);
+            $out[] = ['ref' => (string) $pt['ref'], 'libelle' => $lib, 'recue' => isset($recues[(string) $pt['ref']])];
+        }
+    }
+    return $out;
+}
+
+/** La phrase puis une ligne « · libellé » par photo, pour {photos} ; vide s'il n'y a rien à envoyer (le paragraphe disparaît). */
+function suPhotosPhrase(array $v, string $l): string
+{
+    $ph = suPhotosAvantVisio($v, $l);
+    if ($ph === []) { return ''; }
+    $n = count($ph);
+    $dit = ['fr' => "Avant la visio, envoyez ces $n photos sur votre page (le lien en bas de ce courriel) :", 'nl' => "Stuur vóór de videoconferentie deze $n foto’s via uw pagina (de link onderaan deze e-mail):",
+        'en' => "Before the video call, please send these $n photos via your page (the link at the bottom of this email):", 'de' => "Senden Sie vor der Videokonferenz diese $n Fotos auf Ihrer Seite (der Link unten in dieser E-Mail):"];
+    return ($dit[$l] ?? $dit['fr']) . "\n" . implode("\n", array_map(static fn ($p) => '· ' . $p['libelle'], $ph));
 }
 
 /**
@@ -834,7 +890,7 @@ function suVarsVisite(array $v, string $l, ?array $prep = null): array
     $sujets = array_values(array_map(static fn ($p) => (string) $p['libelle'], array_filter($prep['points'], static fn ($p) => $p['odj'])));
     return ['date' => suDateLongue((string) $v['prevu_le'], $l), 'heure' => (string) $v['debut_h'], 'duree' => (int) $v['duree_min'] . ' min',
         'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => (string) $v['consultant_nom'], 'sujets' => $sujets,
-        'visio' => suVisioPhrase($v, $l)];
+        'visio' => suVisioPhrase($v, $l), 'photos' => suPhotosPhrase($v, $l)];
 }
 
 /** La phrase de visio suivie du lien, pour une visite en visio qui a son lien ; vide sinon (le paragraphe disparaît). */
@@ -1851,6 +1907,7 @@ function suRoutePublique(string $method, string $path): ?array
 {
     if ($method === 'GET' && $path === '/suivi/franchise') { return ep_suivi_franchise(); }
     if ($method === 'POST' && $path === '/suivi/franchise/correction') { return wr_suivi_franchise_correction(); }
+    if ($method === 'POST' && $path === '/suivi/franchise/photo-visio') { return wr_suivi_franchise_photo_visio(); }
     if ($method === 'POST' && $path === '/suivi/franchise/lu') { return wr_suivi_franchise_lu(); }
     return null;
 }
@@ -1905,8 +1962,10 @@ function ep_suivi_franchise(): array
         $out['prochaine'] = null;
         foreach (Db::rows('SELECT * FROM con_visite WHERE shop_id = ? AND statut IN (\'planifiee\', \'confirmee\') AND prevu_le >= ? ORDER BY prevu_le, debut_h LIMIT 6', [$shop, date('Y-m-d')]) as $v) {
             if (!suAnnoncee($v)) { continue; }
-            $out['prochaine'] = ['le' => $v['prevu_le'], 'h' => $v['debut_h'], 'duree' => (int) $v['duree_min'], 'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => $v['consultant_nom'],
+            $photos = suPhotosAvantVisio($v, $l);
+            $out['prochaine'] = ['id' => (int) $v['id'], 'le' => $v['prevu_le'], 'h' => $v['debut_h'], 'duree' => (int) $v['duree_min'], 'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => $v['consultant_nom'],
                 'visio' => ($v['mode'] ?? '') === 'visio' && trim((string) ($v['visio_lien'] ?? '')) !== '' ? trim((string) $v['visio_lien']) : null,
+                'photos' => $photos, 'photosAvant' => $photos ? date('Y-m-d', strtotime((string) $v['prevu_le'] . ' -1 day')) : null,
                 'sujets' => array_values(array_map(static fn ($p) => $p['libelle'], array_filter(suPrep($v)['points'], static fn ($p) => $p['odj'])))];
             break;
         }
@@ -1968,6 +2027,27 @@ function suJournalFranchise(string $shop, array $voit): array
     return $out;
 }
 
+/**
+ * Un client_id déjà reçu, sur une route publique du franchisé (revue finale du lot 2) : ce n'est un rejeu que s'il vient du même
+ * magasin et vise la même chose ($cible : `visite_id`, `point_ref`, `plan_id`, `genre`, comparés à la ligne déjà écrite) ; alors
+ * viPhotoEnregistrer rend la même photo. Sinon (un numéro d'un autre magasin ou d'un autre point, deviné ou recopié) : 409, et
+ * rien sur la ligne trouvée. Rend null (inconnu, ou vrai rejeu : continuer) ou la réponse du refus.
+ */
+function suPhotoRejeuRefus(?string $cid, string $shop, array $cible): ?array
+{
+    if ($cid === null || $cid === '') { return null; }
+    $ex = Db::row('SELECT shop_id, visite_id, plan_id, point_ref, genre FROM con_visite_photo WHERE client_id = ?', [$cid]);
+    if ($ex === null) { return null; }
+    $meme = (string) ($ex['shop_id'] ?? '') === $shop;
+    foreach ($cible as $k => $v) {
+        $lu = $ex[$k] ?? null;
+        $meme = $meme && ($v === null ? $lu === null || $lu === '' : (string) $lu === (string) $v);
+    }
+    if ($meme) { return null; }
+    http_response_code(409);
+    return ['error' => 'photo déjà reçue sous ce numéro : renvoyez-la'];
+}
+
 /** POST /suivi/franchise/correction — { shop, jeton, plan, data (photo), commentaire } : la photo part, le point attend la validation. */
 function wr_suivi_franchise_correction(): array
 {
@@ -1981,7 +2061,10 @@ function wr_suivi_franchise_correction(): array
     $com = mb_substr(trim((string) ($b['commentaire'] ?? '')), 0, 1000);
     $photoId = null;
     if (!empty($b['data'])) {
-        $r = viPhotoEnregistrer(['client_id' => mb_substr((string) ($b['client_id'] ?? ''), 0, 40) ?: null, 'shop' => $shop, 'plan_id' => (int) $p['id'], 'ref' => $p['point_ref'], 'genre' => 'correction', 'data' => (string) $b['data'], 'par' => 'franchise']);
+        $cid = mb_substr(trim((string) ($b['client_id'] ?? '')), 0, 40) ?: null;
+        // Un client_id d'une autre photo (un autre magasin, un autre point) ne rattache jamais sa photo à ce point.
+        if (($refus = suPhotoRejeuRefus($cid, $shop, ['plan_id' => (int) $p['id'], 'genre' => 'correction'])) !== null) { return $refus; }
+        $r = viPhotoEnregistrer(['client_id' => $cid, 'shop' => $shop, 'plan_id' => (int) $p['id'], 'ref' => $p['point_ref'], 'genre' => 'correction', 'data' => (string) $b['data'], 'par' => 'franchise']);
         if (empty($r['ok'])) { return $r; }
         $photoId = (int) $r['photo']['id'];
     } elseif ($com === '') { http_response_code(422); return ['error' => 'une photo ou un mot']; }
@@ -1991,6 +2074,32 @@ function wr_suivi_franchise_correction(): array
     viNotifier('admin', 'Correction reçue — ' . suCourt($shop), $p['titre'] . ' : photo à valider', '#/franchises', 'valider-' . $p['id']);
     journalAdd($qui, 'Plan d’action', null, suCourt($shop) . ' : « ' . $p['titre'] . ' » ' . $p['statut'] . ' → attente (correction envoyée depuis sa page)');
     return ['ok' => true, 'plan' => viPlanLigne(Db::row('SELECT * FROM con_visite_action WHERE id = ?', [(int) $p['id']]))];
+}
+
+/**
+ * POST /suivi/franchise/photo-visio — { shop, jeton, visite, ref, data (photo), client_id } : une photo à envoyer avant la
+ * visio (lot 2). 403 lien ; 404 visite (d'un autre magasin) ou point qui n'est pas à photo ; 409 visite pas en visio ou déjà
+ * faite, ou client_id déjà reçu pour un autre magasin, une autre visite ou un autre point (suPhotoRejeuRefus) ; rejouée avec le
+ * même client_id par le même magasin pour le même point, la même photo (viPhotoEnregistrer). Elle entre dans la visite comme une photo de
+ * la tablette, au même point_ref.
+ */
+function wr_suivi_franchise_photo_visio(): array
+{
+    ensureSuivi();
+    $b = body();
+    $shop = suFranchiseShop($b);
+    if ($shop === null) { http_response_code(403); return ['error' => 'lien']; }
+    $v = viVisiteParId((string) (int) ($b['visite'] ?? 0));
+    if ($v === null || (string) $v['shop_id'] !== $shop) { http_response_code(404); return ['error' => 'visite inconnue']; }
+    if (($v['mode'] ?? '') !== 'visio') { http_response_code(409); return ['error' => 'cette visite n’est pas en visio']; }
+    if (!in_array($v['statut'], ['planifiee', 'confirmee', 'en_cours'], true)) { http_response_code(409); return ['error' => 'la visite est ' . $v['statut'] . ' : les photos ne sont plus attendues']; }
+    $ref = (string) ($b['ref'] ?? '');
+    if (!in_array($ref, array_column(suPhotosAvantVisio($v, suLangue($shop)), 'ref'), true)) { http_response_code(404); return ['error' => 'point inconnu']; }
+    $cid = mb_substr(trim((string) ($b['client_id'] ?? '')), 0, 40) ?: null;
+    // Rejouée : la même photo, seulement pour ce magasin, cette visite et ce point ; sinon 409, rien de l'autre ligne.
+    if (($refus = suPhotoRejeuRefus($cid, $shop, ['visite_id' => (int) $v['id'], 'point_ref' => $ref, 'genre' => 'avant_visio'])) !== null) { return $refus; }
+    return viPhotoEnregistrer(['client_id' => $cid, 'visite_id' => (int) $v['id'], 'shop' => $shop, 'ref' => $ref,
+        'genre' => 'avant_visio', 'data' => (string) ($b['data'] ?? ''), 'par' => 'franchise']);
 }
 
 /** POST /suivi/franchise/lu — { shop, jeton, visite } : le rapport est ouvert. */
