@@ -252,7 +252,7 @@ function amSchema(): array
     $txt = ['type' => 'string'];
     return [
         'type' => 'object', 'additionalProperties' => false,
-        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources', 'sansReponse', 'autrePoste', 'posts'],
+        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources', 'sansReponse', 'autrePoste', 'posts', 'affiche'],
         'properties' => [
             'titre' => $txt,
             'resume' => $txt,
@@ -278,6 +278,10 @@ function amSchema(): array
             // les écrit pas ici : le Marketing les propose, aux modèles de la marque. « 0 » pour toute autre question.
             'posts' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['nombre', 'idee'],
                 'properties' => ['nombre' => ['type' => 'string', 'enum' => ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']], 'idee' => $txt]],
+            // Le community manager compose des affiches, par Troop (10/12/2026, src/assistant_affiche.php) : le format et ce
+            // que l'affiche annonce. Il ne la dessine pas ici. « aucune » pour toute autre question.
+            'affiche' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['format', 'demande'],
+                'properties' => ['format' => ['type' => 'string', 'enum' => ['aucune', 'a4', 'a3', 'a1']], 'demande' => $txt]],
         ],
     ];
 }
@@ -1174,6 +1178,7 @@ function wr_assistant_magasin(): array
     // Une erreur garde sa question (son numéro) : l'écran propose de la transmettre au bureau (src/assistant_bureau.php).
     if (isset($r['erreur'])) { http_response_code(502); return ['error' => $r['erreur'], 'question' => $qid, 'agent' => $de, 'budget' => $budget] + ($passe !== null ? ['passe' => $passe] : []); }
     $posts = amPostsDemandes($r['reponse'], $agent, $sid);
+    $affiche = agaAnnonce($r['reponse'], $agent);
     $reponse = amReponseDe($r['reponse'], $agent);
     $reponse['sansReponse'] = !empty($reponse['sansReponse']);
     $reponse['visuels'] = aiaVisuels($demandes, $sid, $qid);
@@ -1181,9 +1186,10 @@ function wr_assistant_magasin(): array
     $avec = !empty($r['outils']) ? ' · outils : ' . implode(', ', array_unique($r['outils'])) : '';
     $qui = ($passe !== null ? $passe['de']['nom'] . ' → ' : '') . $agent['nom'];
     if (function_exists('journalAdd')) { journalAdd('Dashboard', 'Assistant', null, 'Magasin ' . $sid . ' (' . $qui . ') : « ' . mb_substr($q, 0, 120) . ' »' . $avec); }
-    // `passe`, `posts` : des champs en plus (09/12/2026) ; un onglet du navigateur pas rechargé les ignore.
+    // `passe`, `posts` (09/12/2026), `affiche` (10/12/2026) : des champs en plus ; un onglet du navigateur pas rechargé les ignore.
     return ['reponse' => $reponse, 'question' => $qid, 'luLe' => $faits['luLe'] ?? null, 'modele' => $r['modele'], 'ton' => $agent['id'],
-        'agent' => $de, 'budget' => $budget] + ($passe !== null ? ['passe' => $passe] : []) + ($posts !== null ? ['posts' => $posts] : []);
+        'agent' => $de, 'budget' => $budget] + ($passe !== null ? ['passe' => $passe] : []) + ($posts !== null ? ['posts' => $posts] : [])
+        + ($affiche !== null ? ['affiche' => $affiche] : []);
 }
 
 /**
@@ -1231,8 +1237,8 @@ function amAvecReglesPosts(array $agent, int $sid, ?callable $http = null): arra
 /**
  * Ce que l'écran reçoit de la réponse d'un agent (09/12/2026, Sam : « les actions n'engagent que des actions ou fonctions
  * spécifiques des agents ») : une priorité ne garde son écran que s'il est une fonction de CET agent (sinon « aucun »), et
- * porte alors son bouton (`action` : {bouton, dest}). `autrePoste` et `posts` sont des consignes au serveur : ils ne
- * sortent pas.
+ * porte alors son bouton (`action` : {bouton, dest}). `autrePoste`, `posts` et `affiche` sont des consignes au serveur : ils
+ * ne sortent pas.
  */
 function amReponseDe(array $reponse, array $agent): array
 {
@@ -1246,7 +1252,7 @@ function amReponseDe(array $reponse, array $agent): array
         $P[] = $p;
     }
     $reponse['priorites'] = $P;
-    unset($reponse['autrePoste'], $reponse['posts']);
+    unset($reponse['autrePoste'], $reponse['posts'], $reponse['affiche']);
     return $reponse;
 }
 

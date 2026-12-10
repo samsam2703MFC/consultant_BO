@@ -67,6 +67,7 @@ function tr_o(string $nom, string $desc, array $props, array $requis = []): arra
 /** Les outils d'un rôle : troop (la conversation), sousagent, audit, dossier, formateur (le catalogue des manuels). */
 function tr_outils(string $role): array {
     if ($role === 'boutique') return tr_btq_outils();   // le community manager des boutiques : son seul outil (src/boutiques.php)
+    if ($role === 'btq_affiche') return tr_btqa_outils();   // ses affiches (src/affiches_boutique.php)
     $s = fn($d) => ['type' => 'string', 'description' => $d];
     // Le Formateur du catalogue des manuels (src/formateur.php) : lire la Formation et chercher une vidéo, rien d'autre.
     if ($role === 'formateur') return [
@@ -510,7 +511,9 @@ function tr_outil_statut(string $nom, $in): array {
 function tr_outil_executer(string $nom, $entree, array $ctx): array {
     $in = is_object($entree) ? json_decode(json_encode($entree), true) : [];
     // Un outil hors des droits de la personne n'est jamais exécuté, même si Claude l'appelle (src/acces.php).
-    if (!tr_est_pdg() && !tr_outils_permis([['name' => $nom]])) return ['Cet outil ne t\'est pas ouvert : demande-le au siège.', true];
+    // Un tour qui a sa liste d'outils à lui ($ctx['permis'] : les affiches d'une boutique) n'en exécute pas d'autre, quels que soient les droits.
+    if (isset($ctx['permis']) ? !in_array($nom, (array) $ctx['permis'], true) : (!tr_est_pdg() && !tr_outils_permis([['name' => $nom]])))
+        return ['Cet outil ne t\'est pas ouvert : demande-le au siège.', true];
     $ent = fn(string $k, int $def = 0) => isset($in[$k]) ? (int) $in[$k] : $def;
     $txt = fn(string $k) => trim((string) ($in[$k] ?? ''));
     try {

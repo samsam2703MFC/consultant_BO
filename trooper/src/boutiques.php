@@ -64,16 +64,25 @@ function tr_btq_reglages(string $client): array {
     return ['affiche' => round($affiche, 2), 'coef' => round($coef, 2), 'reel' => round($affiche / $coef, 2)];
 }
 
+/** Les types des conversations d'une boutique : « Créer un post » et l'audit Google, ses affiches (src/affiches_boutique.php). */
+const TR_BTQ_TYPES = ['boutique', 'btq_affiche'];
+
 /** Ce que les conversations d'une boutique ont coûté depuis une date, en euros réels (1 € = 1 $ par prudence). */
 function tr_btq_depense(string $client, string $boutique, string $depuis): float {
+    return round(tr_btq_depense_conversations($client, $boutique, $depuis) + tr_btq_depenses_declarees($client, $boutique, $depuis), 4);
+}
+
+/** Ce que ses conversations seules ont coûté (toutes, ou celles d'un type), en euros réels. */
+function tr_btq_depense_conversations(string $client, string $boutique, string $depuis, ?string $type = null): float {
+    $types = $type !== null ? [$type] : TR_BTQ_TYPES;
     $t = 0.0;
     foreach (tr_tous("SELECT m.modele, m.conso FROM ai_tro_messages m JOIN ai_tro_conversations c ON c.id = m.conversation_id
-            WHERE c.type = 'boutique' AND c.client = ? AND c.boutique = ? AND m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?",
-            [$client, $boutique, $depuis]) as $r) {
+            WHERE c.type IN (" . implode(',', array_fill(0, count($types), '?')) . ") AND c.client = ? AND c.boutique = ? AND m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?",
+            array_merge($types, [$client, $boutique, $depuis])) as $r) {
         $u = json_decode((string) $r['conso'], true);
         if (is_array($u)) $t += tr_cout_conso((string) $r['modele'], $u);
     }
-    return round($t / TR_DOLLARS_PAR_EURO + tr_btq_depenses_declarees($client, $boutique, $depuis), 4);
+    return $t / TR_DOLLARS_PAR_EURO;
 }
 
 /** Les dépenses déclarées par le module Social depuis une date (pubs engagées, rédaction), en euros réels ; `$genre` : l'une seule. */
@@ -106,7 +115,7 @@ function tr_btq_budgets_du_mois(): array {
     $out = [];
     $mois = date('Y-m-01 00:00:00');
     $lignes = [];
-    foreach (tr_tous("SELECT client, boutique, MAX(titre) AS nom FROM ai_tro_conversations WHERE type = 'boutique' AND maj >= ? GROUP BY client, boutique", [$mois]) as $r) {
+    foreach (tr_tous("SELECT client, boutique, MAX(titre) AS nom FROM ai_tro_conversations WHERE type IN ('boutique', 'btq_affiche') AND maj >= ? GROUP BY client, boutique", [$mois]) as $r) {
         $lignes[$r['client'] . '|' . $r['boutique']] = $r;
     }
     // Une boutique qui n'a fait que de la pub (ou « Avec Trooper ») ce mois-ci compte aussi.
@@ -690,7 +699,8 @@ const TR_BTQ_REF_QUESTION = 'assistant:';
 /**
  * Ce que le mois a coûté à la boutique, par usage, en euros MONTRÉS (coût réel × coefficient, jamais le réel) : les
  * questions posées aux agents dans le dashboard (dépenses déclarées dont la référence commence par « assistant: »), les
- * textes (les conversations du community manager et la rédaction de « Avec Trooper »), la publicité des posts.
+ * textes (les conversations du community manager et la rédaction de « Avec Trooper »), ses affiches (10/12/2026), la publicité
+ * des posts, la voix et l'écoute.
  */
 function tr_btq_budget_detail(string $client, string $boutique): array {
     $coef = tr_btq_reglages($client)['coef'];
@@ -700,6 +710,8 @@ function tr_btq_budget_detail(string $client, string $boutique): array {
     $questions = round((float) tr_val("SELECT COALESCE(SUM(reel), 0) FROM ai_tro_btq_depenses WHERE client = ? AND boutique = ? AND statut = 'engage' AND genre = 'ia' AND cree >= ? AND ref LIKE ?",
         [$client, $boutique, $depuis, TR_BTQ_REF_QUESTION . '%']), 4);
     $voix = tr_btq_depenses_declarees($client, $boutique, $depuis, 'voix');
-    $textes = max(0.0, tr_btq_depense($client, $boutique, $depuis) - $pub - $questions - $voix);   // conversations + rédaction déclarée
-    return ['questions' => round($questions * $coef, 2), 'textes' => round($textes * $coef, 2), 'pub' => round($pub * $coef, 2), 'voix' => round($voix * $coef, 2)];
+    $affiches = tr_btq_depense_conversations($client, $boutique, $depuis, 'btq_affiche');
+    $textes = max(0.0, tr_btq_depense($client, $boutique, $depuis) - $pub - $questions - $voix - $affiches);   // conversations + rédaction déclarée
+    return ['questions' => round($questions * $coef, 2), 'textes' => round($textes * $coef, 2), 'pub' => round($pub * $coef, 2), 'voix' => round($voix * $coef, 2),
+        'affiches' => round($affiches * $coef, 2)];
 }

@@ -335,6 +335,20 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   (`tr_btq_voix_agent`) : la voix d'un agent de l'Assistant IA du dashboard ; le serveur du dashboard n'envoie que la
   partie parlée d'une réponse qu'il a GARDÉE (jamais un texte du navigateur), 400 caractères au plus. `humeur` est celle du jour de l'agent qui a
   répondu (10/12/2026, Sam : « Humeur ») : 5 → `crie`, 1 à 4 → `parle`, la même règle que le community manager.
+- **Les affiches des boutiques** (10/12/2026, Sam, devant l'Assistant IA de Corbais : « pourquoi il ne crée pas les visuels
+  comme dans /trooper ? » ; maquette `panel/docs/maquettes/cm-visuels-reseaux`, « Oui code-le ») : `src/affiches_boutique.php`,
+  ops `affiche {client, boutique: {id, nom, ville}, demande, format: a4|a3|a1, nouvelle?}` et `affiche_fichier {client,
+  boutique, id, f: pdf|png, format}` de `api/boutique.php`. Le community manager du dashboard compose une affiche pour
+  UN magasin : conversation `btq_affiche` (une par boutique et par séance : même jour, moins de 2 h, sous le plafond de
+  jetons ; les retouches s'y suivent), rôle `btq_affiche`, outil de fin `rendre_affiche {visuel, titre, phrase}`, et
+  cinq outils seulement (`TR_BTQA_OUTILS` : `design_system_visuels`, `modele_visuel`, `essayer_visuel`, `landing_lire`,
+  `rendre_affiche`), imposés par `$ctx['permis']` dans `tr_outil_executer` (liste stricte, même pour le PDG). Le serveur
+  vérifie l'affiche (`tr_visuel_verifier`, viewBox `TR_DS_A4`) ; refusée, la raison repart à Troop, trois essais au plus
+  (502 ensuite). Un dessin, trois PDF (A4, A3, A1 : la même proportion, `tr_visuel_dimensions`) et un aperçu PNG,
+  `donnees/affiches/btq-*`, action `affiche` (params : client, boutique, formats). Le fichier ne sort qu'à la boutique
+  qui l'a demandé (404 sinon). Au budget du mois de la boutique (`TR_BTQ_TYPES`, détail `affiches`), 402 sans appel à
+  Claude quand il est épuisé ; hors du plafond du PDG. Rien n'est imprimé ni publié. Test : `php trooper/tests/boutiques.php`
+  (faux Claude : branche « le faiseur d'AFFICHES »).
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de

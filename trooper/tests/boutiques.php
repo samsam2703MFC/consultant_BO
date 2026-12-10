@@ -274,6 +274,75 @@ ok('le détail par usage, montré : questions, textes, publicité ; leur somme e
 [, $bs] = btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $wavre]);
 ok('sans le demander, pas de détail (le module Social garde sa réponse)', !isset($bs['budget']['detail']));
 
+echo "Les affiches de la boutique (10/12/2026)\n";
+$journalAvant = count($claude());
+[$c, $af] = btq(['op' => 'affiche', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'Fais-moi une affiche A1 pour les bûches', 'format' => 'A1']);
+ok('une affiche A1 : composée, vérifiée, rendue', $c === 200 && ($af['id'] ?? 0) > 0 && ($af['format'] ?? '') === 'a1' && ($af['titre'] ?? '') === 'Bûches de Noël — Corbais'
+    && str_contains((string) ($af['phrase'] ?? ''), 'vitrine'), json_encode($af, JSON_UNESCAPED_UNICODE));
+ok('trois formats A, le même dessin : A4, A3, A1 et leurs tailles', array_keys((array) ($af['formats'] ?? [])) === ['a4', 'a3', 'a1'] && ($af['formats']['a1']['taille'] ?? '') === '594 × 841 mm'
+    && ($af['apercu'] ?? []) === ['l' => 620, 'h' => 877], json_encode($af['formats'] ?? null));
+$appels = array_slice($claude(), $journalAvant);
+$outilsVus = array_column($appels[0]['body']['tools'] ?? [], 'name');
+ok('ses cinq outils, et seulement eux', $outilsVus === TR_BTQA_OUTILS, json_encode($outilsVus));
+$refus = '';
+foreach ($appels as $a) foreach ($a['body']['messages'] as $m) if ($m['role'] === 'user') foreach ((array) $m['content'] as $b) if (($b['type'] ?? '') === 'tool_result' && str_contains(json_encode($b['content'], JSON_UNESCAPED_UNICODE), 'ne t\'est pas ouvert')) $refus = 'oui';
+ok('un outil hors de son rôle (préparer un post), appelé quand même : refusé par le serveur', $refus === 'oui');
+ok('le prompt : le community manager de CETTE boutique, viewBox A', str_contains((string) ($appels[0]['body']['system'][0]['text'] ?? ''), "faiseur d'AFFICHES de la boutique « Berlo - Corbais » à Corbais")
+    && str_contains((string) ($appels[0]['body']['system'][0]['text'] ?? ''), '0 0 1240 1754'));
+$cv = tr_un('SELECT type, client, boutique FROM ai_tro_conversations WHERE id = ?', [(int) ($af['conversation'] ?? 0)]);
+ok('sa conversation : type btq_affiche, client et boutique', ($cv['type'] ?? '') === 'btq_affiche' && ($cv['client'] ?? '') === 'atelier-by' && ($cv['boutique'] ?? '') === '2');
+[$c, $fp] = btq(['op' => 'affiche_fichier', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $af['id'] ?? 0, 'f' => 'pdf', 'format' => 'a1']);
+$pdf1 = base64_decode((string) ($fp['octets'] ?? ''));
+$mediaBox = function (string $pdf): string {   // la taille de la page, dans un flux compressé du PDF (rsvg-convert)
+    preg_match_all('#stream\r?\n(.*?)endstream#s', $pdf, $mm);
+    foreach (array_merge([$pdf], array_map(fn($x) => (string) @gzuncompress($x), $mm[1])) as $t) if (preg_match('#/MediaBox\s*\[\s*([^\]]+?)\s*\]#', $t, $m)) return $m[1];
+    return '';
+};
+ok('le PDF A1 : un PDF, à la page de 594 × 841 mm', $c === 200 && str_starts_with($pdf1, '%PDF') && ($fp['type'] ?? '') === 'application/pdf' && str_ends_with((string) ($fp['nom'] ?? ''), '-A1.pdf')
+    && str_starts_with($mediaBox($pdf1), '0 0 1683.77'), (string) ($fp['nom'] ?? '') . ' ' . $mediaBox($pdf1));
+[, $fp4] = btq(['op' => 'affiche_fichier', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $af['id'] ?? 0, 'f' => 'pdf', 'format' => 'a4']);
+$pdf4 = base64_decode((string) ($fp4['octets'] ?? ''));
+ok('le PDF A4 de la même affiche (595 × 842 pt)', str_starts_with($pdf4, '%PDF') && $mediaBox($pdf4) === '0 0 595.275591 841.889764', $mediaBox($pdf4));
+[$c, $fpn] = btq(['op' => 'affiche_fichier', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $af['id'] ?? 0, 'f' => 'png']);
+$png = base64_decode((string) ($fpn['octets'] ?? ''));
+ok('l\'aperçu PNG, 620 × 877', $c === 200 && ($i = @getimagesizefromstring($png)) && $i[0] === 620 && $i[1] === 877);
+[$c] = btq(['op' => 'affiche_fichier', 'client' => 'atelier-by', 'boutique' => ['id' => '7', 'nom' => 'Wavre'], 'id' => $af['id'] ?? 0, 'f' => 'pdf', 'format' => 'a1']);
+ok('une autre boutique ne l\'ouvre pas : 404', $c === 404);
+[$c] = btq(['op' => 'affiche_fichier', 'client' => 'autre-client', 'boutique' => $corbais, 'id' => $af['id'] ?? 0, 'f' => 'pdf', 'format' => 'a1']);
+ok('un autre client non plus : 404', $c === 404);
+$qa = tr_inserer('ai_tro_questions', ['texte' => 'affiche du PDG', 'statut' => 'fini', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+tr_outil_executer('preparer_affiche', (object) ['visuel' => str_replace('BÛCHES', 'PDG', (string) file_get_contents(tr_donnees() . '/' . json_decode((string) tr_val('SELECT params FROM ai_tro_actions WHERE id = ?', [$af['id'] ?? 0]), true)['fichier'] . '.svg')), 'titre' => 'PDG'], ['question_id' => $qa]);
+$idPdg = (int) tr_val("SELECT MAX(id) FROM ai_tro_actions WHERE genre = 'affiche'");
+[$c] = btq(['op' => 'affiche_fichier', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $idPdg, 'f' => 'pdf', 'format' => 'a4']);
+ok('une affiche du PDG ne sort pas par l\'entrée des boutiques : 404', $idPdg > (int) ($af['id'] ?? 0) && $c === 404);
+[$c, $j] = btq(['op' => 'affiche', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'x', 'format' => 'a0']);
+ok('un format hors A4, A3, A1 : 422', $c === 422 && str_contains((string) ($j['erreur'] ?? ''), 'format'));
+[$c] = btq(['op' => 'affiche', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => '   ', 'format' => 'a4']);
+ok('sans demande : 422', $c === 422);
+$avant = count($claude());
+[$c, $af2] = btq(['op' => 'affiche', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'Mets la bûche framboise', 'format' => 'a4']);
+$der = array_slice($claude(), $avant);
+ok('une retouche : la même conversation, la demande d\'avant gardée', $c === 200 && ($af2['conversation'] ?? 0) === ($af['conversation'] ?? -1)
+    && str_contains(json_encode($der[0]['body']['messages'] ?? [], JSON_UNESCAPED_UNICODE), 'pour les bûches'), json_encode($af2, JSON_UNESCAPED_UNICODE));
+[$c, $af3] = btq(['op' => 'affiche', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'Une affiche MARQUEUR_POLICE', 'format' => 'a3', 'nouvelle' => true]);
+$der = array_slice($claude(), $avant);
+ok('une affiche hors design system revient à Troop avec la raison, puis passe', $c === 200 && ($af3['titre'] ?? '') === 'Bûches corrigées' && ($af3['conversation'] ?? 0) !== ($af['conversation'] ?? 0)
+    && str_contains(json_encode(end($der)['body']['messages'] ?? [], JSON_UNESCAPED_UNICODE), 'police hors design system : Comic Sans MS'), json_encode($af3, JSON_UNESCAPED_UNICODE));
+[, $bd] = btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $corbais, 'detail' => true]);
+ok('les affiches comptent au budget du mois de la boutique, sous « affiches »', ($bd['budget']['detail']['affiches'] ?? 0) > 0
+    && abs(array_sum($bd['budget']['detail']) - ($bd['budget']['depense'] ?? -1)) < 0.05, json_encode($bd, JSON_UNESCAPED_UNICODE));
+$auj = date('Y-m-d 00:00:00');
+$btqSeul = 0.0;
+foreach (tr_tous("SELECT m.modele, m.conso FROM ai_tro_messages m JOIN ai_tro_conversations c ON c.id = m.conversation_id AND c.type IN ('boutique', 'btq_affiche')
+        WHERE m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?", [$auj]) as $r) $btqSeul += tr_cout_conso((string) $r['modele'], (array) json_decode((string) $r['conso'], true));
+ok('et pas dans le plafond du PDG', tr_btq_depense_conversations('atelier-by', '2', $auj, 'btq_affiche') > 0
+    && abs(tr_depense_troop($auj) - tr_depense_troop($auj, false, true) - $btqSeul) < 1e-6, json_encode([tr_depense_troop($auj), tr_depense_troop($auj, false, true), $btqSeul]));
+tr_reglage_ecrire('boutique.budget_mois.atelier-by', '0.01');
+$avant = count($claude());
+[$c, $j] = btq(['op' => 'affiche', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'encore une', 'format' => 'a4']);
+ok('budget épuisé : 402, sans appel à Claude', $c === 402 && ($j['type'] ?? '') === 'budget' && count($claude()) === $avant, json_encode($j, JSON_UNESCAPED_UNICODE));
+tr_reglage_ecrire('boutique.budget_mois.atelier-by', '');
+
 // Dans le cockpit (sans TROOPER_CONFIG), l'entrée de serveur à serveur lit le jeton avant tout accès à la base : la
 // lecture des clés (erpCle, shared/src/erp_cles.php) doit être chargée par tr_social_jeton lui-même (en ligne le
 // 04/12/2026, elle ne l'était pas : jeton vide, 401 au module Social). Processus à part, jeton jamais affiché.

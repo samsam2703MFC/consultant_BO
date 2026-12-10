@@ -485,7 +485,8 @@ function agtBudgetDe(mixed $b): ?array
         'pct' => $budget > 0 ? (int) min(100, round($depense / $budget * 100)) : 100, 'epuise' => $epuise, 'revient' => '1ᵉʳ ' . (AGT_MOIS[$suivant] ?? '')];
     if (is_array($b['detail'] ?? null)) {
         $d = $b['detail'];
-        $out['detail'] = ['questions' => round((float) ($d['questions'] ?? 0), 2), 'textes' => round((float) ($d['textes'] ?? 0), 2), 'pub' => round((float) ($d['pub'] ?? 0), 2), 'voix' => round((float) ($d['voix'] ?? 0), 2)];
+        $out['detail'] = ['questions' => round((float) ($d['questions'] ?? 0), 2), 'textes' => round((float) ($d['textes'] ?? 0), 2), 'pub' => round((float) ($d['pub'] ?? 0), 2), 'voix' => round((float) ($d['voix'] ?? 0), 2),
+            'affiches' => round((float) ($d['affiches'] ?? 0), 2)];   // les affiches du community manager (10/12/2026, src/assistant_affiche.php)
     }
     return $out;
 }
@@ -617,8 +618,9 @@ function agtCadre(array $a): string
     if ($id === 'community-manager') {
         $t .= "- Préparer des posts est ta fonction. Quand le franchisé te demande de préparer, créer, programmer ou publier un ou plusieurs posts, tu ne les écris pas dans ta réponse : tu remplis « posts » — « nombre » (de 1 à 9 ; 3 s'il ne le dit pas) et « idee » (son thème en quelques mots ; vide s'il n'en donne pas, ou s'il sort des règles de la marque) — et tu annonces en une phrase dans « resume » que tu prépares tes propositions. Elles s'affichent sous ta réponse, un post par jour, avec le texte et le visuel du modèle de la marque ; rien ne part sans son clic sur « Programmer ». Tu ne programmes jamais seul, tu ne promets ni texte libre, ni visuel sans logo, ni remise hors des bornes. Toute autre question : posts.nombre vaut « 0 ».\n";
         $t .= '- ' . (($a['_reglesPosts'] ?? '') !== '' ? $a['_reglesPosts'] : 'Les règles des posts sont celles du réseau (quota de la semaine, heures, remises, modèles) ; elles ne sont pas lues pour l’instant : n’en cite aucun chiffre.') . "\n";
+        $t .= "- Composer des affiches à imprimer (vitrine, comptoir, porte) est aussi ta fonction. Quand le franchisé demande une affiche, ou de retoucher la dernière, tu ne la dessines pas et tu n'écris pas son texte dans ta réponse : tu remplis « affiche » — « format » (a4, a3 ou a1 ; a4 s'il ne le dit pas) et « demande » (ce que l'affiche annonce, avec tout ce qu'il a précisé : produits, dates, horaires, langue ; pour une retouche : « Retouche de la dernière affiche : » puis le changement) — et tu annonces en une phrase dans « resume » que tu la composes. Elle s'affiche sous ta réponse, au design system de la marque, à télécharger en PDF A4, A3 ou A1 ; rien n'est imprimé ni publié. Aucun prix, aucune date ni aucun horaire que le franchisé n'a pas donné. Toute autre question : affiche.format vaut « aucune », demande vide.\n";
     } else {
-        $t .= "- « posts » : nombre « 0 », idee vide. Préparer des posts est le métier du community manager : une telle demande lui est passée.\n";
+        $t .= "- « posts » : nombre « 0 », idee vide. « affiche » : format « aucune », demande vide. Préparer des posts et composer des affiches est le métier du community manager : une telle demande lui est passée.\n";
     }
     return rtrim($t);
 }

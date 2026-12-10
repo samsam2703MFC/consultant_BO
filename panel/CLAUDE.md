@@ -891,6 +891,22 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     l'ordinateur ». Routes `GET /assistant/magasin/posts?shop=`, `POST /assistant/magasin/posts/propositions`,
     `POST /assistant/magasin/posts/programmer`. Le Marketing doit porter ses trois routes, sinon l'écran dit « mise à
     jour à déployer ».
+  - **Les affiches** (10/12/2026, Sam : « pourquoi il ne crée pas les visuels comme dans /trooper ? fusionner avec
+    vue=social » ; maquette `docs/maquettes/cm-visuels-reseaux`, « Oui code-le ») : `src/assistant_affiche.php`. Le
+    community manager remplit `affiche {format: aucune|a4|a3|a1, demande}` (ajouté à la FIN d'`amSchema`, consigne dans
+    `agtCadre` ; un autre agent : « aucune », la demande lui est passée) ; l'écran la fait composer :
+    `POST /assistant/magasin/affiche {shop, question}` — la question GARDÉE est relue (rien du navigateur), Troop compose
+    (op `affiche`), l'affiche est gardée avec la question (`panel_aia_question.affiche`, `affiche_le`, ajoutées au premier
+    appel) : jamais payée deux fois, réservée pendant la composition (409, repris après 6 min). Fichiers :
+    `GET /assistant/magasin/affiche/fichier?shop&question&f=pdf|png&format=` (le numéro chez Troop est celui gardé, les
+    octets contrôlés). Au budget IA du mois (« Affiches » dans la jauge). Rien n'est imprimé ni publié ; au téléphone,
+    « à l'ordinateur ». « En faire un post » n'est PAS codé (question 3 de la maquette, ouverte).
+    **Réseaux sociaux devient l'onglet du community manager** (`iaRxPlacer`) : l'espace boutique (`#db-reseaux`, hors de la
+    page : un cadre déplacé se recharge) se pose en absolu sur la place de l'onglet, et se cache sans se recharger hors de
+    lui. Au bureau, `?vue=social`, le rail et `allerVers('social', {onglet})` mènent à Assistant IA › Community manager ›
+    Réseaux sociaux (l'onglet demandé gardé) ; assistant pas ouvert pour le magasin, ou téléphone : la page d'avant.
+    Tests : `php panel/bin/tests_assistant_affiche.php` ; gestes au banc :
+    `node docs/maquettes/cm-visuels-reseaux/capturer-code.cjs <banc> <affiche.png> <affiche.pdf>`.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
