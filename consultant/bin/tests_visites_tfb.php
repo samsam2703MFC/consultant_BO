@@ -244,6 +244,9 @@ verifie('la forme d’une réponse sans identifiant : les champs, inserted_id, s
         === 'champs : status, message, inserted_id, data{phone, token} ; inserted_id = 0 ; status = « success » ; message = « Created »'
     && !str_contains(vtFormeReponse(['data' => ['phone' => '+3247', 'token' => 'abc']]), '+3247')
     && vtFormeReponse(null) === 'corps illisible' && vtFormeReponse([]) === 'champs : aucun');
+verifie('un élément déjà présent sous ce nom est retrouvé (le plus grand numéro), rien sinon',
+    vtEssaiParNom([['id' => 7, 'name' => 'Visites (essai)'], ['id' => 9, 'name' => ' Visites (essai) '], ['id' => 12, 'name' => 'Autre']], 'Visites (essai)') === 9
+    && vtEssaiParNom([['id' => 12, 'name' => 'Autre']], 'Visites (essai)') === 0 && vtEssaiParNom([], 'Visites (essai)') === 0);
 
 echo "visible pour les employés\n";
 $base();

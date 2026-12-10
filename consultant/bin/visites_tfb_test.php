@@ -140,6 +140,20 @@ function vtElement(array $liste, int $id, array $cles = ['id']): ?array
     return null;
 }
 
+/**
+ * Le numéro d'un élément d'une liste relue qui porte exactement ce nom (le plus grand s'il y en a plusieurs), 0 sinon.
+ * Sert quand TF Buddy répond 201 « created » avec inserted_id 0 (10/12/2026) : l'élément d'un essai précédent porte
+ * peut-être déjà ce nom.
+ */
+function vtEssaiParNom(array $liste, string $nom): int
+{
+    $id = 0;
+    foreach ($liste as $e) {
+        if (is_array($e) && trim((string) ($e['name'] ?? '')) === $nom && isset($e['id']) && is_numeric($e['id'])) { $id = max($id, (int) $e['id']); }
+    }
+    return $id;
+}
+
 /** Les employés d'une réponse : une liste ({id}…) ou un objet rangé par numéro d'employé (evaluation-summary). */
 function vtEmployes(mixed $corps): array
 {
@@ -207,15 +221,23 @@ function vtEssaiTest(array $cfg, ?int $shop): array
     // 2. la création, dans l'ordre, chaque élément relu ; $faits garde de quoi tout défaire à l'envers, et le relire
     $faits = [];
     $st = '/operational-framework/structure';
-    $creer = static function (string $quoi, string $chemin, array $corps, string $defaire, array $verif) use ($appel, $reussi, &$faits, &$r): int {
+    $creer = static function (string $quoi, string $chemin, array $corps, string $defaire, array $verif) use ($appel, $reussi, $liste, &$faits, &$r): int {
         $x = $appel($quoi, 'POST', $chemin, $corps);
         if (!$reussi($x)) { $r['raison'] = 'création refusée : ' . $quoi; return 0; }
         $id = vtId($x['data']);
+        $deja = '';
+        if ($id === 0 && ($verif[0] ?? '') === 'liste' && isset($corps['name'])) {
+            // 201 sans identifiant : un élément du même nom, laissé par un essai précédent, est repris (et supprimé à la fin)
+            $l = $liste('recherche par nom : ' . $quoi, (string) $verif[1]);
+            $id = $l === null ? 0 : vtEssaiParNom($l, (string) $corps['name']);
+            if ($id > 0) { $r['etapes'][] = [$quoi . ' : déjà présente sous ce nom, reprise (n° ' . $id . ')', 'GET', (string) $verif[1], 200]; }
+            else { $deja = $l === null ? ' ; liste illisible' : ' ; aucun élément de ce nom à la relecture'; }
+        }
         if ($id === 0) {
             // créé peut-être, mais introuvable : impossible de le supprimer, il peut rester dans l'environnement de test
             $r['etapes'][] = [$quoi . ' : créé, identifiant illisible', 'POST', $chemin, (int) $x['code']];
             $r['nettoye'] = false;
-            $r['raison'] = 'création sans identifiant : ' . $quoi . ' (HTTP ' . (int) $x['code'] . ' ; ' . vtFormeReponse($x['data']) . ')';
+            $r['raison'] = 'création sans identifiant : ' . $quoi . ' (HTTP ' . (int) $x['code'] . ' ; ' . vtFormeReponse($x['data']) . ')' . $deja;
             $r['reponses'][$quoi] = $x['data'];   // la réponse entière, au rapport privé seulement
             return 0;
         }
