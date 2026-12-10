@@ -39,7 +39,7 @@ const VI_ASSIGNES       = ['franchise', 'equipe', 'consultant', 'admin'];
 // « interne » : un point que le bureau a gardé pour lui à l'envoi (suivi.php).
 const VI_STATUTS_PLAN   = ['ouvert', 'attente', 'valide', 'reprendre', 'ferme', 'escalade', 'propose', 'interne'];
 // Deux signatures en fin de visite (26/10/2026) : « signature » le franchisé, « sig_consultant » le consultant.
-const VI_GENRES_PHOTO   = ['jour_facade', 'jour_interieur', 'jour_arriere', 'point', 'avant', 'apres', 'correction', 'msp', 'signature', 'sig_consultant'];
+const VI_GENRES_PHOTO   = ['jour_facade', 'jour_interieur', 'jour_arriere', 'point', 'avant', 'apres', 'correction', 'msp', 'signature', 'sig_consultant', 'avant_visio'];
 const VI_ROLES          = ['consultant', 'franchise', 'admin'];
 
 /**

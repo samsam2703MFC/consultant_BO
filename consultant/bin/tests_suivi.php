@@ -49,6 +49,20 @@ function viMagasins(): array
 // Les types de visite viennent du cadre (visites_cadre.php) : suTypesParCode les lit par vcTypes().
 function vcTypes(): array { return [['code' => 'reguliere', 'nom' => 'Régulière', 'mode' => 'sur_place'], ['code' => 'flash', 'nom' => 'Contrôle flash', 'mode' => 'sur_place'], ['code' => 'msp', 'nom' => 'Visio du suivi', 'mode' => 'visio']]; }
 
+// Les photos d'une visite (src/visites.php, pas chargé ici) : la checklist gelée se lit dans la ligne de la visite, une photo
+// enregistrée est gardée en mémoire — par client_id, comme la vraie, qui rend la ligne déjà écrite sans en écrire une seconde.
+$VISITES = []; $PHOTOS = [];
+function viChecklistVisite(array $v): array { $c = $v['checklist'] ?? null; return is_string($c) ? (json_decode($c, true) ?: []) : (array) $c; }
+function viVisiteParId(string $id): ?array { return $GLOBALS['VISITES'][(int) $id] ?? null; }
+function viPhotoEnregistrer(array $b): array
+{
+    $cid = (string) ($b['client_id'] ?? '');
+    foreach ($GLOBALS['PHOTOS'] as $p) { if ($cid !== '' && $p['client_id'] === $cid) { return ['ok' => true, 'photo' => ['id' => $p['id']], 'deja' => true]; } }
+    $p = ['id' => count($GLOBALS['PHOTOS']) + 1, 'client_id' => $cid, 'visite_id' => (int) $b['visite_id'], 'point_ref' => (string) $b['ref'], 'genre' => (string) $b['genre'], 'par' => (string) ($b['par'] ?? '')];
+    $GLOBALS['PHOTOS'][] = $p;
+    return ['ok' => true, 'photo' => ['id' => $p['id']]];
+}
+
 // L'envoi : coupé, sauf quand un test l'ouvre ($SMTP_ON) ; il garde alors ce qui serait parti, rien ne part.
 $SMTP_ON = false; $PARTIS = [];
 final class Smtp
@@ -504,6 +518,55 @@ $PARTIS = [];
 $r = suApresChangement($avant, ['visio_lien' => 'https://meet.google.com/xyz-xyzx-xyz', 'prevu_le' => '2026-12-17'] + $avant);
 verifie('lien et date changés ensemble : un seul courriel, l’ordre du jour à jour', count($PARTIS) === 1 && str_contains($PARTIS[0]['html'], 'xyz-xyzx-xyz'), json_encode($r));
 $SMTP_ON = false; unset($REGLAGES['suiviRegles']);
+
+// --- les photos à envoyer avant une visio (lot 2, Task 7) -------------------------------
+echo "\nPhotos avant la visio\n";
+$ckPhotos = [['id' => 'produit', 'nom' => 'Produit', 'points' => [
+    ['ref' => 'pain', 'libelle' => 'Pain blanc — tête, croûte, cuisson', 'libelle_nl' => 'Wit brood', 'photo' => true],
+    ['ref' => 'sables', 'libelle' => 'Sablés — fraîcheur', 'photo' => false],
+    ['ref' => 'frigo', 'libelle' => 'Frigo vitrine ≤ 4 °C', 'photo' => true, 'photoExigee' => true],
+    ['ref' => 'affiche', 'libelle' => 'Affiche en place', 'type' => 'aucune', 'photo' => true]]]];
+$vph = ['id' => 31, 'shop_id' => '2', 'statut' => 'planifiee', 'prevu_le' => '2026-12-16', 'debut_h' => '09:30', 'duree_min' => 90, 'type_code' => 'reguliere', 'consultant_nom' => 'Consultant A',
+    'mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij', 'checklist' => json_encode($ckPhotos)];
+$VISITES = [31 => $vph, 32 => ['id' => 32, 'mode' => 'sur_place'] + $vph, 33 => ['id' => 33, 'statut' => 'terminee'] + $vph];
+$REGLAGES['visitesJeton'] = 'jeton-de-test';
+$DB_ROWS = static fn (string $sql, array $a): array => str_contains($sql, 'con_visite_photo') ? array_map(static fn ($p) => ['point_ref' => $p['point_ref']], array_filter($GLOBALS['PHOTOS'], static fn ($p) => $p['visite_id'] === (int) $a[0] && $p['genre'] === 'avant_visio')) : [];
+$PHOTOS = [['id' => 1, 'client_id' => 'x1', 'visite_id' => 31, 'point_ref' => 'pain', 'genre' => 'avant_visio', 'par' => 'franchise']];
+$ph = suPhotosAvantVisio($vph, 'fr');
+verifie('visio : photos à envoyer, une reçue', array_column($ph, 'ref') === ['pain', 'frigo', 'affiche'] && array_column($ph, 'recue') === [true, false, false]
+    && $ph[0]['libelle'] === 'Pain blanc — tête, croûte, cuisson', json_encode($ph));
+verifie('visio : le libellé suit la langue du magasin', suPhotosAvantVisio($vph, 'nl')[0]['libelle'] === 'Wit brood' && suPhotosAvantVisio($vph, 'nl')[1]['libelle'] === 'Frigo vitrine ≤ 4 °C');
+$cle = ['shop' => '2', 'jeton' => suJeton('2')];
+
+$CORPS = $cle + ['visite' => 32, 'ref' => 'pain', 'data' => 'data:image/png;base64,AAAA', 'client_id' => 'c1']; http_response_code(200);
+$r = wr_suivi_franchise_photo_visio();
+verifie('visio : photo refusée hors visio (409)', http_response_code() === 409 && count($PHOTOS) === 1, json_encode($r) . ' ' . http_response_code());
+$CORPS['visite'] = 33; http_response_code(200); $r = wr_suivi_franchise_photo_visio();
+verifie('visio : photo refusée pour une visite déjà faite (409)', http_response_code() === 409 && count($PHOTOS) === 1, json_encode($r));
+$CORPS = ['jeton' => 'faux'] + $CORPS; $CORPS['visite'] = 31; http_response_code(200); $r = wr_suivi_franchise_photo_visio();
+verifie('visio : photo refusée sans bon lien (403)', http_response_code() === 403 && count($PHOTOS) === 1);
+$CORPS = $cle + ['visite' => 31, 'ref' => 'sables', 'data' => 'data:image/png;base64,AAAA', 'client_id' => 'c2']; http_response_code(200); $r = wr_suivi_franchise_photo_visio();
+verifie('visio : un point sans photo est inconnu (404)', http_response_code() === 404 && count($PHOTOS) === 1);
+$CORPS['visite'] = 99; $CORPS['ref'] = 'frigo'; http_response_code(200); $r = wr_suivi_franchise_photo_visio();
+verifie('visio : une visite inconnue (404)', http_response_code() === 404 && count($PHOTOS) === 1);
+$CORPS = $cle + ['visite' => 31, 'ref' => 'frigo', 'data' => 'data:image/png;base64,AAAA', 'client_id' => 'c3']; http_response_code(200);
+$r = wr_suivi_franchise_photo_visio(); $r2 = wr_suivi_franchise_photo_visio();
+verifie('visio : même client_id, une seule photo', ($r['ok'] ?? false) && ($r2['deja'] ?? false) && count($PHOTOS) === 2 && $PHOTOS[1]['genre'] === 'avant_visio' && $PHOTOS[1]['point_ref'] === 'frigo' && $PHOTOS[1]['par'] === 'franchise', json_encode($PHOTOS));
+verifie('visio : la photo reçue est comptée', array_column(suPhotosAvantVisio($vph, 'fr'), 'recue') === [true, true, false]);
+
+$vars = suVarsVisite($vph, 'fr', ['points' => []]);
+verifie('annonce : {photos} dit combien, puis une ligne par photo', $vars['photos'] === "Avant la visio, envoyez ces 3 photos sur votre page (le lien en bas de ce courriel) :\n· Pain blanc — tête, croûte, cuisson\n· Frigo vitrine ≤ 4 °C\n· Affiche en place", $vars['photos']);
+$vars['magasin'] = 'Corbais'; $vars['lien'] = 'https://x.test/suivi/';
+$r = suRendre(suModele('annonce', 'fr'), $vars, 'fr');
+verifie('annonce : {photos} listé en visio', str_contains($r['texte'], "ces 3 photos") && str_contains($r['texte'], "\n· Frigo vitrine ≤ 4 °C") && str_contains($r['html'], '· Frigo vitrine'), $r['texte']);
+$vs = suVarsVisite(['mode' => 'sur_place', 'visio_lien' => null] + $vph, 'fr', ['points' => []]) + ['magasin' => 'Corbais', 'lien' => 'https://x.test/suivi/'];
+$r = suRendre(suModele('annonce', 'fr'), $vs, 'fr');
+verifie('annonce : {photos} vide sur place', $vs['photos'] === '' && !str_contains($r['texte'], 'photos') && !str_contains($r['texte'], '{photos}'), $r['texte']);
+verifie('annonce : un modèle réglé avant reçoit {photos} après {visio}', suAvecPhotos(['sujet' => 'x', 'corps' => "A {type}\n\n{visio}\n\nB"])['corps'] === "A {type}\n\n{visio}\n\n{photos}\n\nB"
+    && suAvecPhotos(['sujet' => 'x', 'corps' => 'A {photos}'])['corps'] === 'A {photos}');
+verifie('annonce : les quatre langues du modèle livré ont {photos}, et la variable est déclarée', count(array_filter(['fr', 'nl', 'en', 'de'], fn ($l) => str_contains(suModelesDefaut()['annonce']['textes'][$l]['corps'], '{photos}'))) === 4 && in_array('photos', suModelesDefaut()['annonce']['vars'], true));
+foreach (['nl', 'en', 'de'] as $l) { verifie("annonce : la phrase des photos en $l", str_contains(suVarsVisite($vph, $l, ['points' => []])['photos'], ' 3 '), suVarsVisite($vph, $l, ['points' => []])['photos']); }
+unset($DB_ROWS);
 
 echo "\n$ok réussi(s), $ko en échec\n";
 exit($ko === 0 ? 0 : 1);
