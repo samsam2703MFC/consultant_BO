@@ -5,16 +5,20 @@
  * Seulement pour une visite d'un type à rapport automatique, et seulement après l'accord du franchisé (visites.js : la carte
  * « Enregistrer la visite ? » envoie POST /visites/{id}/accord). Sans accord, ce fichier ne fait rien.
  *
- *   - Une SESSION d'enregistrement = un MediaRecorder (audio/webm;codecs=opus, repli audio/mp4) et un SEGMENT : « s » suivi
- *     d'un numéro croissant gardé sur la tablette (IndexedDB, réserve `cache`, clé `enreg:<visite>`). Une tablette rechargée
- *     ouvre un nouveau segment : les tranches d'un segment ne se lisent qu'ensemble (l'en-tête WebM est dans la première).
- *     Jamais « f… » (réservé au fichier déposé au bureau).
+ *   - Une SESSION d'enregistrement = un MediaRecorder (audio/webm;codecs=opus, repli audio/mp4) et un SEGMENT : « s », un
+ *     numéro croissant gardé sur la tablette (IndexedDB, réserve `cache`, clé `enreg:<visite>`), puis 4 caractères tirés au
+ *     sort, une lettre d'abord (`s1k2x9`) : deux appareils, ou une tablette qui a perdu sa réserve, n'ouvrent jamais le même
+ *     segment (le serveur jetterait le son neuf comme déjà reçu). Une tablette rechargée ouvre un nouveau segment : les
+ *     tranches d'un segment ne se lisent qu'ensemble (l'en-tête WebM est dans la première). Jamais « f… » (réservé au
+ *     fichier déposé au bureau). Un second démarrage pendant le premier (double toucher pendant l'invite du micro) est ignoré.
  *   - start(60000) : chaque `dataavailable` est une TRANCHE (index croissant dans le segment), écrite dans IndexedDB (store
  *     `audio`, clé `<visite>|<segment>|<index>`) AVANT tout envoi : la file d'écritures JSON de visites.js ne la porte pas.
  *   - Un seul envoi à la fois, dans l'ordre (POST /visites/{id}/audio?segment=&index=, corps brut) ; la tranche est effacée
  *     de la tablette sur 200. Réseau absent ou 5xx : on réessaie plus tard (événement `online`, tranche suivante, ouverture
- *     de la page, accord arrivé). 409 (pas d'accord connu du serveur) ou 404 : on s'arrête, les tranches restent. 413, 415,
- *     422 : la tranche est écartée et dite dans la console — la renvoyer ne changerait rien.
+ *     de la page, accord arrivé). 409 (pas d'accord connu du serveur) : on s'arrête, les tranches restent, sauf celles de plus
+ *     de 7 jours (l'audio ne reste pas sur l'appareil au-delà de la promesse). 404 (visite effacée) : ses tranches sont
+ *     effacées de la tablette. 401, 403 : on s'arrête, tout reste. 413, 415, 422 : la tranche est écartée et dite dans la
+ *     console — la renvoyer ne changerait rien.
  *   - Arrêter : la dernière tranche, puis POST /visites/{id}/audio/fin {segments: {s1: n, s2: m}} une fois les tranches
  *     parties (gardé et réessayé de même).
  *   - Le système coupe le micro (piste `ended`, `stop` ou `error` du MediaRecorder que ni Arrêter ni Pause n'ont demandés) : la
@@ -28,13 +32,17 @@
   'use strict';
 
   const TRANCHE_MS = 60000;
-  const RX_SEG = /^s(\d+)$/;
+  // `s<numéro><une lettre et 3 caractères tirés au sort>` ; `s<numéro>` seul : une tranche gardée avant la revue finale.
+  const RX_SEG = /^s(\d+)([a-z][a-z0-9]{3})?$/;
+  // Une tranche que le serveur refuse (409) n'est pas gardée sur la tablette plus de 7 jours (visitesAudioJours).
+  const GARDE_MS = 7 * 86400000;
   let API = null;            // path → URL de l'API
   let IDB = null;            // l'Idb de visites.js (store `audio`, réserve `cache`)
   let envoi = null;          // l'envoi en cours (un seul à la fois)
   let relancer = false;      // un envoi demandé pendant l'envoi en cours
   const META = {};           // visite → {n, segments {s1: nb}, envoyees, duree, fin, finAEnvoyer}
   const ACTIFS = {};         // visite → l'Enregistreur de la session en cours
+  const DEMARRAGES = {};     // visite → vrai pendant qu'une session démarre (invites du micro, du partage)
   const ECOUTES = [];        // fn(visite) à chaque changement
   let enLigneEcoute = false;
 
@@ -53,6 +61,13 @@
   }
   function garderMeta(vid) { const I = idb(); vid = String(vid); return I && META[vid] ? I.put('cache', { quand: new Date().toISOString(), val: META[vid] }, cleMeta(vid)) : Promise.resolve(); }
   const rangSeg = s => { const m = RX_SEG.exec(s); return m ? Number(m[1]) : 1e9; };
+  /** La part tirée au sort d'un nom de segment : une lettre, puis 3 lettres ou chiffres. */
+  function partSegment() {
+    const L = 'abcdefghijklmnopqrstuvwxyz', A = L + '0123456789';
+    const x = new Uint8Array(4);
+    if (window.crypto && window.crypto.getRandomValues) { window.crypto.getRandomValues(x); } else { for (let i = 0; i < 4; i++) { x[i] = Math.floor(Math.random() * 256); } }
+    return L[x[0] % 26] + A[x[1] % 36] + A[x[2] % 36] + A[x[3] % 36];
+  }
   /**
    * Les clés des tranches qui attendent (`<visite>|<segment>|<index>`), d'une visite ou de toutes, dans l'ordre d'envoi :
    * lues sans les sons (getAllKeys), pour compter chaque seconde et pour parcourir la file une tranche à la fois.
@@ -61,7 +76,7 @@
     const I = idb(); if (!I) { return []; }
     const k = await I.op('audio', 'readonly', st => vid == null ? st.getAllKeys() : st.getAllKeys(IDBKeyRange.bound(vid + '|', vid + '|\uffff')));
     return (k || []).map(String).map(c => { const x = c.split('|'); return { cle: c, visite: x[0], segment: x[1], index: Number(x[2]) }; })
-      .sort((a, b) => a.visite.localeCompare(b.visite) || rangSeg(a.segment) - rangSeg(b.segment) || a.index - b.index);
+      .sort((a, b) => a.visite.localeCompare(b.visite) || rangSeg(a.segment) - rangSeg(b.segment) || a.segment.localeCompare(b.segment) || a.index - b.index);
   }
   function choisirMime() {
     const MR = window.MediaRecorder; if (!MR || typeof MR.isTypeSupported !== 'function') { return ''; }
@@ -69,7 +84,10 @@
   }
   const hms = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 
-  /** Une tranche : POST brut. → 'ok' | 'reseau' (réessayer plus tard) | 'stop' (409/404 : garder, s'arrêter) | 'ecarter'. */
+  /**
+   * Une tranche : POST brut. → 'ok' | 'reseau' (réessayer plus tard) | 'stop' (401/403 : garder, s'arrêter) | 'sans_accord'
+   * (409 : garder, s'arrêter) | 'effacee' (404 : la visite n'existe plus) | 'ecarter'.
+   */
   async function envoyerTranche(t) {
     let r;
     const type = String(t.mime || '').trim() || 'audio/webm';
@@ -78,7 +96,9 @@
         { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': type, Accept: 'application/json' }, body: t.blob });
     } catch (e) { return 'reseau'; }
     if (r.ok) { return 'ok'; }
-    if (r.status === 409 || r.status === 404 || r.status === 401 || r.status === 403) { return 'stop'; }
+    if (r.status === 409) { return 'sans_accord'; }
+    if (r.status === 404) { return 'effacee'; }
+    if (r.status === 401 || r.status === 403) { return 'stop'; }
     if (r.status === 413 || r.status === 415 || r.status === 422) {
       let j = null; try { j = await r.json(); } catch (e) { /* sans corps */ }
       console.warn('Enregistrement : tranche ' + t.cle + ' écartée par le serveur (' + r.status + ')' + (j && j.error ? ' : ' + j.error : ''));
@@ -97,6 +117,25 @@
     return r.status >= 500 ? 'reseau' : 'stop';
   }
 
+  /**
+   * Efface de la tablette les tranches d'une visite que `garder` désigne (lues une à une) : toutes pour une visite effacée
+   * (404), celles de plus de 7 jours pour une visite que le serveur refuse (409). Une tranche gardée avant la revue finale
+   * n'a pas de date : elle la reçoit maintenant, et compte ses 7 jours d'ici.
+   */
+  async function oublier(vid, effacer) {
+    const I = idb(); if (!I) { return; }
+    let n = 0;
+    for (const k of await cles(vid)) {
+      const t = await I.get('audio', k.cle);
+      if (!t) { continue; }
+      if (!t.le) { t.le = Date.now(); await I.put('audio', t); }
+      if (effacer(t)) { await I.del('audio', k.cle); n++; }
+    }
+    if (n) {
+      console.warn('Enregistrement : ' + n + ' tranche' + (n > 1 ? 's' : '') + ' de la visite ' + vid + ' effacée' + (n > 1 ? 's' : '') + ' de la tablette');
+      const m = await meta(vid); if (!(await cles(vid)).length) { m.finAEnvoyer = false; } await garderMeta(vid); prevenir(vid);
+    }
+  }
   /** Tout ce qui attend sur la tablette, dans l'ordre, une tranche à la fois ; puis les fins. */
   async function toutEnvoyer() {
     if (!API || !idb()) { return; }
@@ -109,6 +148,8 @@
       if (!t) { continue; }
       const res = await envoyerTranche(t);
       if (res === 'reseau') { return; }
+      if (res === 'effacee') { bloquees[vid] = true; await oublier(vid, () => true); continue; }
+      if (res === 'sans_accord') { bloquees[vid] = true; await oublier(vid, x => Date.now() - x.le > GARDE_MS); continue; }
       if (res === 'stop') { bloquees[vid] = true; continue; }
       await idb().del('audio', t.cle);
       const m = await meta(vid);
@@ -151,9 +192,17 @@
       this.base = 0; this.t0 = null; this.actif = false; this.enPause = false;
       this.ecr = Promise.resolve(); this.fns = []; this.tic = null;
     }
-    /** Ouvre le micro (ou le flux donné), un nouveau segment, et enregistre. */
+    /**
+     * Ouvre le micro (ou le flux donné), un nouveau segment, et enregistre. Rend faux, sans rien ouvrir, si une session de la
+     * visite enregistre déjà ou démarre (un double toucher pendant l'invite du micro).
+     */
     async demarrer() {
-      if (this.actif) { return; }
+      if (this.actif || DEMARRAGES[this.visite] || ACTIFS[this.visite]) { return false; }
+      DEMARRAGES[this.visite] = true; prevenir(this.visite);
+      try { await this.ouvrir(); } finally { delete DEMARRAGES[this.visite]; prevenir(this.visite); }
+      return true;
+    }
+    async ouvrir() {
       if (!window.MediaRecorder) { throw new Error('pas d’enregistrement sur cet appareil'); }
       if (!this.flux) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { throw new Error('pas de micro sur cet appareil'); }
@@ -162,7 +211,7 @@
       const m = await meta(this.visite);
       // Le segment n'est compté qu'une fois l'enregistreur parti : un MediaRecorder qui refuse de naître (ou de démarrer) ne
       // laisse pas un segment vide derrière lui, et le micro ouvert pour lui se referme.
-      this.segment = 's' + (m.n + 1); this.index = 0;
+      this.segment = 's' + (m.n + 1) + partSegment(); this.index = 0;
       this.mime = choisirMime();
       try {
         this.rec = new MediaRecorder(this.flux, this.mime ? { mimeType: this.mime } : undefined);
@@ -188,7 +237,7 @@
     async tranche(blob) {
       if (!blob || !blob.size) { return; }
       const index = this.index++;
-      const t = { cle: this.visite + '|' + this.segment + '|' + index, visite: this.visite, segment: this.segment, index, mime: blob.type || this.mime, blob };
+      const t = { cle: this.visite + '|' + this.segment + '|' + index, visite: this.visite, segment: this.segment, index, mime: blob.type || this.mime, blob, le: Date.now() };
       const garde = await idb().put('audio', t);
       const m = await meta(this.visite);
       m.segments[this.segment] = Math.max(m.segments[this.segment] || 0, index + 1);
@@ -275,6 +324,8 @@
     }
     static envoyer() { return envoyer(); }
     static de(vid) { return ACTIFS[String(vid)] || null; }
+    /** Une session de la visite démarre (invites du micro, du partage) : un second démarrage est ignoré. */
+    static demarre(vid) { return !!DEMARRAGES[String(vid)]; }
     /** Les visites dont une session enregistre (ou est en pause) sur cette tablette. */
     static actifs() { return Object.keys(ACTIFS); }
     static ecouter(fn) { ECOUTES.push(fn); return () => { const i = ECOUTES.indexOf(fn); if (i >= 0) { ECOUTES.splice(i, 1); } }; }

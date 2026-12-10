@@ -47,7 +47,10 @@ const GARDE = 'window.ACCES = { role: "siege", nom: "Siège", magasins: [] }; wi
 const MICRO = `(() => {
   // Chaque getUserMedia : un flux et sa piste (que le script peut « terminer », comme iOS qui coupe le micro) ; __micKO : refusé.
   window.__pistes = []; window.__micKO = false;
+  // __gumDelai : l'invite du micro qui tarde (ms), pour un double toucher pendant elle (revue finale 3).
+  window.__gumDelai = 0;
   const gum = async () => {
+    if (window.__gumDelai) { await new Promise(ok => setTimeout(ok, window.__gumDelai)); }
     if (window.__micKO) { throw new DOMException('Permission refusée', 'NotAllowedError'); }
     const piste = new EventTarget(); piste.kind = 'audio'; piste.stop = () => { piste.stopped = true; }; window.__pistes.push(piste);
     return { getTracks: () => [piste], getAudioTracks: () => [piste] };
@@ -107,6 +110,8 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   const c = await b.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 });
   await c.addInitScript(MICRO);
   const appels = []; let coupe = false; let refus = null;
+  // Revue finale : le refus d'une visite (409 pas d'accord, 404 effacée) ; le dépôt en morceaux (délai, refus d'un morceau).
+  const REFUS_VIS = {}; let refusFichier = null; let delaiFichier = 0;
   await c.route('**/*', async r => {
     const u = new URL(r.request().url()), m = r.request().method();
     if (u.host !== 'cockpit.local') { return r.abort(); }
@@ -114,9 +119,15 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
       if (coupe) { return r.abort('internetdisconnected'); }
       const chemin = u.pathname.replace(/^.*\/api\/cockpit/, '');
       const brut = r.request().postDataBuffer();
-      const a = { m, chemin, q: u.search, type: r.request().headers()['content-type'] || '', octets: brut ? brut.length : 0, corps: null };
+      // Le nom d'un segment porte une part tirée au sort (s1k2x9, revue finale 3) : gardé dans qBrut, retiré de q pour les
+      // vérifications d'ordre (segment=s1&index=0) ; de même pour les clés de la fin (segmentsBruts).
+      const sansPart = x => String(x).replace(/^(s\d+)[a-z][a-z0-9]{3}$/, '$1');
+      const a = { m, chemin, qBrut: u.search, q: u.search.replace(/(segment=s\d+)[a-z][a-z0-9]{3}(?=&)/, '$1'), type: r.request().headers()['content-type'] || '', octets: brut ? brut.length : 0, corps: null };
       if (brut && /json/.test(a.type)) { try { a.corps = JSON.parse(brut.toString()); } catch (e) { /* illisible */ } }
+      if (a.corps && a.corps.segments && /\/audio\/fin$/.test(chemin)) { a.corps.segmentsBruts = a.corps.segments; a.corps.segments = Object.fromEntries(Object.entries(a.corps.segments).map(([k, v]) => [sansPart(k), v])); }
       appels.push(a);
+      const vidA = (chemin.match(/^\/visites\/(\d+)\/audio$/) || [])[1];
+      if (m === 'POST' && vidA && REFUS_VIS[vidA]) { return json(r, { error: 'refus simulé' }, REFUS_VIS[vidA]); }
       if (m === 'GET' && /\/visites\/app$/.test(chemin)) { return json(r, app()); }
       if (m === 'GET') { return json(r, {}); }
       let mt;
@@ -137,8 +148,10 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
       }
       if (m === 'POST' && /^\/visites\/\d+\/audio\/fichier$/.test(chemin)) {
         if (!VIS.enreg.accordLe) { return json(r, { error: 'Pas d’accord d’enregistrement pour cette visite' }, 409); }
-        a.texte = brut ? brut.toString('latin1') : '';
-        return json(r, { ok: true, fichier: 'f1-00000.m4a', octets: a.octets });
+        if (delaiFichier) { await new Promise(ok => setTimeout(ok, delaiFichier)); }
+        if (refusFichier) { const x = refusFichier; refusFichier = null; return json(r, { error: x.error }, x.status); }
+        const sp = u.searchParams; const total = Number(sp.get('total')), index = Number(sp.get('index'));
+        return json(r, { ok: true, fichier: 'f1-' + String(index).padStart(5, '0') + '.m4a', octets: a.octets, recus: index + 1, total, complet: index + 1 === total });
       }
       if (m === 'POST' && /^\/visites\/\d+\/audio\/fin$/.test(chemin)) { return json(r, { ok: true, segments: (a.corps || {}).segments }); }
       return json(r, { ok: true });
@@ -172,7 +185,7 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   const bouton = (re) => p.evaluate(s => { const x = [...document.querySelectorAll('.tb-ctl button')].find(e => new RegExp(s).test(e.textContent)); return x ? { disabled: x.disabled, cls: x.className, a: x.dataset.a || '' } : null; }, re);
   const clique = (re) => p.evaluate(s => { const x = [...document.querySelectorAll('.tb-ctl button')].find(e => new RegExp(s).test(e.textContent)); if (!x) { throw new Error('bouton introuvable : ' + s); } x.click(); }, re);
   const enAttente = () => p.evaluate(() => new Promise(ok => { const r = indexedDB.open('cockpit-visites'); r.onsuccess = () => { const d = r.result;
-    if (!d.objectStoreNames.contains('audio')) { d.close(); return ok(null); } const q = d.transaction('audio').objectStore('audio').getAllKeys(); q.onsuccess = () => { d.close(); ok(q.result); }; }; r.onerror = () => ok(null); }));
+    if (!d.objectStoreNames.contains('audio')) { d.close(); return ok(null); } const q = d.transaction('audio').objectStore('audio').getAllKeys(); q.onsuccess = () => { d.close(); ok(q.result.map(k => String(k).replace(/\|(s\d+)[a-z][a-z0-9]{3}\|/, '|$1|'))); }; }; r.onerror = () => ok(null); }));
   const rec = () => p.evaluate(() => { const r = window.__recs[window.__recs.length - 1]; return r ? { state: r.state, timeslice: r.timeslice, mime: r.mimeType, n: window.__recs.length } : null; });
   const emettre = () => p.evaluate(() => window.__recs[window.__recs.length - 1].emettre());
   const audios = () => appels.filter(a => a.m === 'POST' && /\/audio$/.test(a.chemin)).map(a => a.q);
@@ -249,6 +262,8 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   verifier('« Suivant » passe l’étape constat vide (vers « Points à travailler »)', await attendre(() => /Points à travailler/.test((document.querySelector('.tb-h h1') || {}).textContent || '')));
   verifier('l’écran n’a jamais relu les sons pour compter (aucun getAll sur le store audio)', (await p.evaluate(() => window.__getAllAudio)) === 0, String(await p.evaluate(() => window.__getAllAudio)));
   verifier('les tranches sont parties dans l’ordre', JSON.stringify(audios()) === JSON.stringify(['?segment=s1&index=0', '?segment=s1&index=1']), JSON.stringify(audios()));
+  const brutsS1 = appels.filter(a => a.m === 'POST' && /\/audio$/.test(a.chemin)).map(a => (/segment=([^&]+)/.exec(a.qBrut) || [])[1]);
+  verifier('le segment porte une part tirée au sort (s1 + une lettre et 3 caractères), la même pour la session', brutsS1.length === 2 && /^s1[a-z][a-z0-9]{3}$/.test(brutsS1[0]) && brutsS1[0] === brutsS1[1], JSON.stringify(brutsS1));
   // Quitter la visite pendant l'enregistrement : une ligne le dit sur l'autre écran, et y ramène.
   await p.locator('button', { hasText: '‹ Contrôles' }).first().click().catch(() => null);
   const ligne = await attendre(() => { const x = [...document.querySelectorAll('button')].find(e => /Enregistrement en cours/.test(e.innerText)); return x && !document.querySelector('.tb-ctl'); });
@@ -295,12 +310,23 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
     return { rouge: !!pt && getComputedStyle(pt).backgroundColor === 'rgb(179, 38, 30)', rec: window.__recs[window.__recs.length - 1].state }; });
   verifier('micro coupé par le système : point plus rouge, « Reprendre » proposé, la dernière tranche gardée et envoyée (s2&index=3)', coupeOk && !etatCoupe.rouge && etatCoupe.rec === 'inactive' && !!(await appel(a => a.q === '?segment=s2&index=3')), JSON.stringify(etatCoupe));
   verifier('… sans fin de visite envoyée', !appels.some(a => /\/audio\/fin$/.test(a.chemin)));
+  // Revue finale 3 : un double toucher sur « Reprendre » pendant l'invite du micro n'ouvre qu'une session.
+  const pistes3 = await p.evaluate(() => window.__pistes.length);
+  await p.evaluate(() => { window.__gumDelai = 600; });
   await clique('Reprendre').catch(() => null);
-  await attendre(() => window.__recs.length === 2 && window.__recs[1].state === 'recording');
+  await p.waitForTimeout(150);
+  const grise3 = await bouton('Reprendre');
+  await p.evaluate(() => { const x = [...document.querySelectorAll('.tb-ctl button')].find(e => /Reprendre/.test(e.textContent)); if (x) { x.disabled = false; x.click(); } });
+  await attendre(() => window.__recs.length >= 2 && window.__recs[1].state === 'recording');
+  await p.waitForTimeout(900);
+  const dbl = await p.evaluate(() => ({ recs: window.__recs.length, micros: window.__pistes.length }));
+  verifier('double toucher sur « Reprendre » pendant l’invite du micro : « Reprendre » grisé, une seule session', grise3 && grise3.disabled && dbl.recs === 2 && dbl.micros === pistes3 + 1, JSON.stringify([grise3, dbl, pistes3]));
+  await p.evaluate(() => { window.__gumDelai = 0; });
   await emettre().catch(() => null);
   verifier('… « Reprendre » ouvre le segment suivant : segment=s3&index=0', !!(await appel(a => a.q === '?segment=s3&index=0')));
   await clique('Arrêter').catch(() => null);
   const fin = await appel(a => a.m === 'POST' && a.chemin === '/visites/501/audio/fin');
+  verifier('… chaque session son segment, chacun sa part tirée au sort', fin && Object.keys(fin.corps.segmentsBruts || {}).length === 3 && Object.keys(fin.corps.segmentsBruts).every(k => /^s[123][a-z][a-z0-9]{3}$/.test(k)), JSON.stringify(fin && fin.corps));
   verifier('Arrêter : la dernière tranche part, puis POST /visites/501/audio/fin {segments: {s1: 2, s2: 4, s3: 2}}', fin && JSON.stringify(fin.corps && fin.corps.segments) === '{"s1":2,"s2":4,"s3":2}' && !!appels.find(a => a.q === '?segment=s3&index=1') && appels.indexOf(fin) > appels.findIndex(a => a.q === '?segment=s3&index=1'), JSON.stringify(fin && fin.corps));
   verifier('… la bande dit « Enregistrement arrêté »', await attendre(() => /Enregistrement arrêté/.test(document.querySelector('.tb-ctl').innerText)));
 
@@ -428,11 +454,25 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   await ev(() => { window.__sansSon = false; });
   // Le sélecteur de fichier s'ouvre au clic (hors de l'écran : un rendu pendant le choix ne le perd pas) ; le script choisit le fichier.
   const choix = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), clique('Déposer un fichier audio')]).then(x => x[0]).catch(e => { console.log(e.message); return null; });
-  if (choix) { await choix.setFiles({ name: 'visio.m4a', mimeType: 'audio/mp4', buffer: Buffer.from('faux son de visio') }).catch(e => console.log(e.message)); }
-  const fic = await appel(a => a.m === 'POST' && a.chemin === '/visites/506/audio/fichier');
-  verifier('« Déposer un fichier audio » : POST /visites/506/audio/fichier en multipart, champ « fichier »', fic && /^multipart\/form-data/.test(fic.type) && /name="fichier"; filename="visio\.m4a"/.test(fic.texte || ''), JSON.stringify(fic && { type: fic.type, octets: fic.octets }));
-  verifier('… après l’accord', fic && appels.findIndex(a => a.chemin === '/visites/506/accord') >= 0 && appels.findIndex(a => a.chemin === '/visites/506/accord') < appels.indexOf(fic));
-  verifier('… « reçu, transcription en cours »', await attendre(() => /visio\.m4a · reçu, transcription en cours/.test(document.querySelector('.tb-ctl').innerText)), (await texte()).slice(0, 600));
+  // Revue finale 2 : un export de visio de 12 Mo part en 3 morceaux de 5 Mo au plus, l'un après l'autre, l'avancement à l'écran.
+  delaiFichier = 400;
+  const GROS = Buffer.alloc(12 * 1048576, 7);
+  if (choix) { await choix.setFiles({ name: 'visio.m4a', mimeType: 'audio/mp4', buffer: GROS }).catch(e => console.log(e.message)); }
+  const avance = await attendre(() => /visio\.m4a · envoi… 1 \/ 3/.test(document.querySelector('.tb-ctl').innerText), null, 10000);
+  verifier('« Déposer un fichier audio » : l’avancement « visio.m4a · envoi… 1 / 3 »', avance, (await texte()).slice(0, 600));
+  verifier('… « reçu, transcription en cours » une fois les 3 morceaux partis', await attendre(() => /visio\.m4a · reçu, transcription en cours/.test(document.querySelector('.tb-ctl').innerText), null, 15000), (await texte()).slice(0, 600));
+  const morc = appels.filter(a => a.m === 'POST' && a.chemin === '/visites/506/audio/fichier');
+  const qs = morc.map(a => Object.fromEntries(new URLSearchParams(a.qBrut)));
+  verifier('12 Mo : 3 morceaux en corps brut audio/mp4 (5 Mo, 5 Mo, 2 Mo), index 0 à 2, total 3, un seul dépôt', morc.length === 3 && morc.every(a => /^audio\/mp4/.test(a.type))
+    && JSON.stringify(morc.map(a => a.octets)) === JSON.stringify([5242880, 5242880, 2097152]) && JSON.stringify(qs.map(x => x.index)) === '["0","1","2"]'
+    && qs.every(x => x.total === '3' && /^[a-z0-9]{1,16}$/.test(x.depot) && x.depot === qs[0].depot), JSON.stringify(morc.map((a, i) => ({ q: a.qBrut, type: a.type, octets: a.octets }))));
+  verifier('… après l’accord', morc.length && appels.findIndex(a => a.chemin === '/visites/506/accord') >= 0 && appels.findIndex(a => a.chemin === '/visites/506/accord') < appels.indexOf(morc[0]));
+  // Un morceau refusé : le message du serveur, pas « fichier trop lourd » seul.
+  refusFichier = { status: 413, error: 'morceau trop lourd : 5 Mo au plus' };
+  const choix2 = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), clique('Déposer un fichier audio')]).then(x => x[0]).catch(e => { console.log(e.message); return null; });
+  if (choix2) { await choix2.setFiles({ name: 'autre.m4a', mimeType: 'audio/mp4', buffer: Buffer.from('faux son') }).catch(e => console.log(e.message)); }
+  verifier('… un morceau refusé (413) : le message du serveur à l’écran', await attendre(() => /autre\.m4a · morceau trop lourd : 5 Mo au plus/.test(document.querySelector('.tb-ctl').innerText)), (await texte()).slice(0, 600));
+  delaiFichier = 0;
 
   /* ——— 8. Revue de la Task 5. (a) Arrêter pendant que le système coupe ; (b) l'enregistreur qui ne naît pas. */
   console.log('8. Arrêter pendant une coupure, l’enregistreur refusé');
@@ -460,6 +500,27 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
     const q = d.transaction('cache').objectStore('cache').get('enreg:508'); q.onsuccess = () => { d.close(); ok({ meta: q.result ? q.result.val : null, micro: window.__pistes.length, ferme: window.__pistes[window.__pistes.length - 1].stopped === true }); }; }; }));
   verifier('le MediaRecorder refusé : aucun segment compté, le micro refermé', ko8.micro === pistes8 + 1 && ko8.ferme && (!ko8.meta || !ko8.meta.n), JSON.stringify(ko8));
   await ev(() => { window.__recKO = false; });
+
+  /* ——— 9. Revue finale 5 : l'audio ne reste pas sur la tablette au-delà de la promesse. */
+  console.log('9. Les tranches refusées (409 au-delà de 7 jours, 404)');
+  REFUS_VIS['509'] = 409; REFUS_VIS['510'] = 404;
+  const poser = (lignes) => ev(l => new Promise(ok => { const r = indexedDB.open('cockpit-visites'); r.onsuccess = () => { const d = r.result; const t = d.transaction('audio', 'readwrite');
+    l.forEach(x => t.objectStore('audio').put(Object.assign({ mime: 'audio/webm', blob: new Blob(['son']) }, x))); t.oncomplete = () => { d.close(); ok(true); }; }; }), lignes);
+  const J = 86400000, now = Date.now();
+  await poser([{ cle: '509|s1abcd|0', visite: '509', segment: 's1abcd', index: 0, le: now - 8 * J }, { cle: '509|s1abcd|1', visite: '509', segment: 's1abcd', index: 1, le: now - J },
+    { cle: '510|s1abcd|0', visite: '510', segment: 's1abcd', index: 0, le: now }, { cle: '510|s2abcd|0', visite: '510', segment: 's2abcd', index: 0, le: now }]);
+  await ev(() => window.Enregistreur.envoyer());
+  await p.waitForTimeout(500);
+  const restent = await ev(() => new Promise(ok => { const r = indexedDB.open('cockpit-visites'); r.onsuccess = () => { const d = r.result;
+    const q = d.transaction('audio').objectStore('audio').getAllKeys(); q.onsuccess = () => { d.close(); ok(q.result.filter(k => /^5(09|10)\|/.test(k))); }; }; }));
+  verifier('409 : la tranche de plus de 7 jours effacée de la tablette, la récente gardée', Array.isArray(restent) && restent.includes('509|s1abcd|1') && !restent.includes('509|s1abcd|0'), JSON.stringify(restent));
+  verifier('404 (visite effacée) : toutes ses tranches effacées de la tablette', Array.isArray(restent) && !restent.some(k => /^510\|/.test(k)), JSON.stringify(restent));
+  // Revue finale 3 : deux démarrages de l'enregistreur pendant la même invite du micro — une seule session.
+  const deux = await ev(async () => { const E = window.Enregistreur; const a = new E({ visite: '599' }), b = new E({ visite: '599' }); window.__gumDelai = 300;
+    const n = window.__recs.length, m = window.__pistes.length; const r = await Promise.all([a.demarrer(), b.demarrer()]); window.__gumDelai = 0;
+    const o = { r: r.map(x => x === true), nouveaux: window.__recs.length - n, micros: window.__pistes.length - m };
+    for (const x of [a, b]) { if (x.actif) { await x.arreter(); } } return o; });
+  verifier('deux démarrages simultanés de l’enregistreur : le second ignoré, un seul micro ouvert', deux && JSON.stringify(deux.r) === '[true,false]' && deux.nouveaux === 1 && deux.micros === 1, JSON.stringify(deux));
 
   await b.close();
   const ko = resultats.filter(x => !x[1]).length;

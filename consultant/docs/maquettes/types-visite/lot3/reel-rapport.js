@@ -203,6 +203,14 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   verifier('tout est validé : l’envoi redevient actif, plus de raison ni de relance', await envoyerOff() === false && !/proposés? à valider/.test(await actTxt()) && (await texte('.sva-rap .sva-l3-lab .pr')).length === 0
     && !(await texte('.sva-l3-att')).some(t => /Ne part pas seul/.test(t)), await actTxt());
   verifier('aucun envoi tenté pendant la relecture', ENVOIS.length === 0, JSON.stringify(ENVOIS));
+  // Revue finale 4 : l'envoi refusé (409) garde à l'écran le rapport que le PUT d'avant l'envoi vient d'écrire.
+  await champ('Recommandation', `const t = f.querySelector('textarea'); t.value = 'Reco changée juste avant l’envoi.'; t.dispatchEvent(new Event('input', { bubbles: true }));`);
+  n = PUTS.length;
+  await p.evaluate(() => [...document.querySelectorAll('.sva-act button')].find(x => /Envoyer au franchisé/.test(x.textContent)).click());
+  await attendrePut(n + 1);
+  { const t0 = Date.now(); while (ENVOIS.length < 1 && Date.now() - t0 < 5000) { await p.waitForTimeout(100); } await p.waitForTimeout(500); }
+  verifier('envoi refusé (409) : l’écran garde ce que le PUT vient d’écrire', ENVOIS.length === 1 && PUTS[n] && PUTS[n].reco === 'Reco changée juste avant l’envoi.'
+    && await champ('Recommandation', `return f.querySelector('textarea').value === 'Reco changée juste avant l’envoi.';`), JSON.stringify([ENVOIS.length, PUTS[n]]));
 
   // ——— 3. La transcription en cours : apres-rapport-transcription.png.
   console.log('La transcription en cours');

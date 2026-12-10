@@ -1257,7 +1257,8 @@ function rapSauver(app, id, F, envoyer, plus, fait){
     if (!envoyer) { app.setState({ svBusy: false, svRapF: null, svRap: { path: '/suivi/rapport?visite=' + id, chargement: false, d: r } }); message(app, fait || 'Rapport enregistré.'); relireTableau(app); return; }
     app.api('POST', '/suivi/rapport/' + id + '/envoyer', { qui: 'Cockpit' }).then(e => {
       const ok2 = e && e.ok !== false && !e.error && e.visite;
-      app.setState({ svBusy: false, svRapF: null, svRap: ok2 ? { path: '/suivi/rapport?visite=' + id, chargement: false, d: e } : app.state.svRap });
+      // Refusé (409 : un champ proposé, la transcription en cours) : l'écran montre le rapport tel que le PUT vient de l'écrire.
+      app.setState({ svBusy: false, svRapF: null, svRap: { path: '/suivi/rapport?visite=' + id, chargement: false, d: ok2 ? e : r } });
       if (!ok2) { message(app, 'Envoi refusé : ' + ((e && e.error) || 'sans réponse'), true); return; }
       const en = e.envoi || {};
       message(app, 'Rapport envoyé : ' + pl(e.ouverts, 'point') + ' ouvert' + (e.ouverts > 1 ? 's' : '') + ' chez le franchisé' + (e.internes ? ', ' + e.internes + ' gardé' + (e.internes > 1 ? 's' : '') + ' en interne' : '') + '. '

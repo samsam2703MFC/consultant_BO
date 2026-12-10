@@ -15,7 +15,9 @@ declare(strict_types=1);
  *     rejoue après une coupure) répond 200 sans rien réécrire. Un segment est une session d'enregistrement : ses tranches ne
  *     se lisent que bout à bout (sans en-tête WebM, une tranche seule ne se lit pas).
  *   - La FIN : `POST /visites/{id}/audio/fin` {segments: {s1: 63}} — combien de tranches chaque segment doit avoir.
- *   - Le FICHIER (repli de la visio) : `POST /visites/{id}/audio/fichier`, multipart `fichier`, rangé en segment `f1`, index 0.
+ *   - Le FICHIER (repli de la visio) : `POST /visites/{id}/audio/fichier?depot=&index=&total=`, en morceaux de 5 Mo au plus
+ *     (corps brut, le navigateur découpe le fichier), rangés en segment `f1`, index 0 à total − 1 ; à transcrire quand tous
+ *     les morceaux sont là. Un autre `depot` remplace le fichier déposé avant lui.
  *
  * Le dossier : `/var/lib/consulant_bo/prive/visites-audio/<visite>/` (hors web, hors livraison, créé par shared/bin/deploy.sh),
  * ou le réglage `visitesAudioDossier` (bancs). L'audio n'y reste pas après usage : effacé dès la transcription faite, au plus
@@ -23,7 +25,7 @@ declare(strict_types=1);
  *
  *   - La TRANSCRIPTION (Task 2) : l'horloge `GET /visites/audio/cron?jeton=` (bin/visites_audio_cron.sh, toutes les 5
  *     minutes) prend **une** visite prête par passage (vaPrete : terminée avec tous ses segments, ou dernière tranche il y a
- *     plus de 2 h, ou un fichier déposé), envoie chaque segment, tranches mises bout à bout, à ElevenLabs Scribe
+ *     plus de 2 h, ou un fichier déposé, la visite finie), envoie chaque segment, tranches mises bout à bout, à ElevenLabs Scribe
  *     (shared/src/elevenlabs.php), garde le texte et les segments par locuteur (`s1:speaker_0`), puis efface le dossier.
  *     Deux échecs : statut `echec`, journalisé ; l'audio attend la purge.
  *   - Le BROUILLON (Task 3) : dans le même passage, la plus ancienne visite `transcrite` (vaABrouillonner) part à l'IA
@@ -295,17 +297,11 @@ function wr_visites_audio_fin(string $id): array
         if (!vaSegmentValide((string) $seg) || !$ok || (int) $n < 0 || (int) $n > 100000) { http_response_code(422); return ['error' => 'segment illisible : ' . mb_substr((string) $seg, 0, 20)]; }
         $attendus[(string) $seg] = (int) $n;
     }
-    vaMaj((int) $v['id'], ['segments_attendus' => json_encode($attendus)]);
+    // Le fichier déposé (`f1`, son nombre de morceaux) reste attendu : la tablette ne parle que de ses segments.
+    $avant = json_decode((string) (vaTranscription((int) $v['id'])['segments_attendus'] ?? ''), true);
+    $garde = array_filter(is_array($avant) ? $avant : [], static fn ($k): bool => preg_match(VA_SEGMENT_FICHIER, (string) $k) === 1, ARRAY_FILTER_USE_KEY);
+    vaMaj((int) $v['id'], ['segments_attendus' => json_encode($garde + $attendus)]);
     return ['ok' => true, 'segments' => $attendus];
-}
-
-/** La sorte de son d'un fichier déposé : celle que le fichier dit (finfo), ou, s'il ne dit rien, celle de l'envoi. */
-function vaMimeFichier(string $chemin, string $declare): string
-{
-    $lu = '';
-    if (function_exists('finfo_open') && ($fi = finfo_open(FILEINFO_MIME_TYPE)) !== false) { $lu = strtolower((string) finfo_file($fi, $chemin)); finfo_close($fi); }
-    $declare = strtolower(trim(explode(';', $declare)[0]));
-    return $lu !== '' && $lu !== 'application/octet-stream' ? $lu : $declare;
 }
 
 /** Un son accepté en fichier : audio/*, ou video/mp4 (l'export d'un outil de visio). */
@@ -314,50 +310,90 @@ function vaMimeAccepte(string $mime): bool
     return str_starts_with($mime, 'audio/') || $mime === 'video/mp4';
 }
 
-/**
- * Range un fichier déposé en segment `f1`, index 0 (il remplace un dépôt précédent), et met la visite à transcrire.
- * `$televerse` : le chemin vient d'un envoi HTTP (move_uploaded_file), sinon il est copié. Rend {fichier, octets}, null si
- * le serveur n'a pas pu l'écrire.
- */
-function vaGarderFichier(int $visite, string $chemin, string $mime, string $nom, bool $televerse): ?array
+/** Le dépôt en cours d'une visite (le fichier `.depot` de son dossier : « <depot> <total> »), sinon null. */
+function vaDepot(string $dossier): ?array
 {
-    $ext = VA_FICHIER_EXT[$mime] ?? null;
-    if ($ext === null) {
-        $e = strtolower((string) pathinfo($nom, PATHINFO_EXTENSION));
-        $ext = preg_match('/^[a-z0-9]{1,5}\z/', $e) === 1 ? $e : 'audio';
-    }
-    $dossier = vaDossier($visite);
-    $cible = $dossier . '/f1-00000.' . $ext;
-    $ok = $televerse ? @move_uploaded_file($chemin, $cible) : @copy($chemin, $cible);
-    if (!$ok) { return null; }
-    @chmod($cible, 0600);
-    foreach (glob($dossier . '/f1-00000.*') ?: [] as $ancien) { if ($ancien !== $cible) { @unlink($ancien); } }
-    // Un nouvel audio à transcrire : l'effacement et les essais d'un audio précédent ne valent plus pour lui.
-    vaMaj($visite, ['statut' => 'a_transcrire', 'derniere_tranche_le' => date('Y-m-d H:i:s'), 'audio_efface_le' => null, 'essais' => 0, 'erreur' => null]);
-    return ['fichier' => basename($cible), 'octets' => (int) filesize($cible)];
+    $x = @file_get_contents($dossier . '/.depot');
+    return is_string($x) && preg_match('/^([a-z0-9]{1,16}) (\d{1,5})\z/', trim($x), $m) === 1 ? ['depot' => $m[1], 'total' => (int) $m[2]] : null;
 }
 
-/** POST /visites/{id}/audio/fichier (multipart `fichier`) — le repli de la visio : un fichier audio exporté. */
-function wr_visites_audio_fichier(string $id): array
+/** Les index des morceaux du fichier déposé (`f1-<index>.<ext>`) présents dans le dossier. */
+function vaMorceaux(int $visite): array
+{
+    $out = [];
+    foreach (vaFichiers($visite) as $f) { if (preg_match(VA_FICHIER_NOM, $f, $m) === 1 && $m[1] === 'f1') { $out[(int) $m[2]] = true; } }
+    return array_keys($out);
+}
+
+/**
+ * POST /visites/{id}/audio/fichier?depot=&index=&total= — un morceau du fichier déposé (le repli de la visio : un export
+ * de Meet, Teams, Zoom… de 30 à plusieurs centaines de Mo). Le navigateur le découpe en morceaux de 5 Mo au plus
+ * (Blob.slice) envoyés l'un après l'autre en corps brut (`Content-Type` audio/* ou video/mp4). Mêmes règles qu'une tranche :
+ * 5 Mo au plus, un morceau déjà reçu répond 200 sans rien réécrire, 409 sans accord. Rangés en segment `f1`, index 0 à
+ * total − 1 (`f1-<index>.<ext>`) : la transcription les met bout à bout comme les tranches d'un segment. Quand les `total`
+ * morceaux sont là, la visite passe `a_transcrire`. `depot` (a-z, 0-9, 16 au plus, tiré au sort par l'écran) nomme le
+ * dépôt : un autre `depot` remplace le fichier déposé avant lui (ses morceaux effacés, la visite plus à transcrire tant
+ * que le nouveau n'est pas complet). `$corps` et `$type` : ceux de la requête, ou donnés par le banc.
+ */
+function wr_visites_audio_fichier(string $id, ?string $corps = null, ?string $type = null): array
 {
     vaSchema();
     $v = viVisiteParId($id);
     if (($refus = vaRefus($v)) !== null) { return $refus; }
-    $max = function_exists('docMaxOctets') ? docMaxOctets() : VA_TRANCHE_MAX;
-    $trop = ['error' => 'fichier trop lourd : ' . round($max / 1048576) . ' Mo au plus'];
-    $f = $_FILES['fichier'] ?? null;
-    if (!is_array($f) || is_array($f['name'] ?? null)) {
-        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0 && $_POST === [] && $_FILES === []) { http_response_code(413); return $trop; }
-        http_response_code(422); return ['error' => 'aucun fichier reçu'];
+    $depot = (string) ($_GET['depot'] ?? ''); $index = (string) ($_GET['index'] ?? ''); $total = (string) ($_GET['total'] ?? '');
+    if (preg_match('/^[a-z0-9]{1,16}\z/', $depot) !== 1) { http_response_code(422); return ['error' => 'dépôt illisible (a-z et 0-9, 16 au plus)']; }
+    if (preg_match('/^\d{1,5}\z/', $total) !== 1 || (int) $total < 1) { http_response_code(422); return ['error' => 'total illisible (1 à 99999 morceaux)']; }
+    if (preg_match('/^\d{1,5}\z/', $index) !== 1 || (int) $index >= (int) $total) { http_response_code(422); return ['error' => 'index illisible (0 à total − 1)']; }
+    $i = (int) $index; $n = (int) $total;
+    $trop = ['error' => 'morceau trop lourd : ' . (VA_TRANCHE_MAX / 1048576) . ' Mo au plus'];
+    if ($corps === null) {
+        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > VA_TRANCHE_MAX) { http_response_code(413); return $trop; }
+        $corps = (string) file_get_contents('php://input', false, null, 0, VA_TRANCHE_MAX + 1);
     }
-    $err = (int) ($f['error'] ?? UPLOAD_ERR_NO_FILE); $tmp = (string) ($f['tmp_name'] ?? ''); $octets = (int) ($f['size'] ?? 0);
-    if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE || ($err === UPLOAD_ERR_OK && $octets > $max)) { http_response_code(413); return $trop; }
-    if ($err !== UPLOAD_ERR_OK || !is_uploaded_file($tmp)) { http_response_code(422); return ['error' => 'envoi interrompu, réessayez']; }
-    $mime = vaMimeFichier($tmp, (string) ($f['type'] ?? ''));
+    if (strlen($corps) > VA_TRANCHE_MAX) { http_response_code(413); return $trop; }
+    $mime = strtolower(trim(explode(';', (string) ($type ?? $_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? ''))[0]));
     if (!vaMimeAccepte($mime)) { http_response_code(415); return ['error' => 'sorte de fichier refusée (' . ($mime ?: 'inconnue') . ') : un son, ou une vidéo mp4']; }
-    $g = vaGarderFichier((int) $v['id'], $tmp, $mime, (string) ($f['name'] ?? ''), true);
-    if ($g === null) { http_response_code(500); return ['error' => 'le serveur n’a pas pu garder le fichier']; }
-    return ['ok' => true] + $g;
+    if ($corps === '') { http_response_code(422); return ['error' => 'morceau vide']; }
+    $ext = VA_FICHIER_EXT[$mime] ?? 'audio';
+    $vid = (int) $v['id'];
+    $dossier = vaChemin($vid);
+    $courant = vaDepot($dossier);
+    if ($courant === null || $courant['depot'] !== $depot) {
+        $t = vaTranscription($vid);
+        // Un morceau en retard d'un dépôt déjà transcrit (son dossier effacé) : 200, rien de gardé. Un nouveau dépôt commence
+        // toujours par le morceau 0 (l'écran les envoie dans l'ordre).
+        if ($i > 0 && $t !== null && (in_array($t['statut'], ['transcrite', 'brouillon'], true) || !empty($t['audio_efface_le']))) {
+            return ['ok' => true, 'ignoree' => true, 'raison' => 'transcription faite : l’audio n’est plus gardé'];
+        }
+        // Un nouveau dépôt : l'ancien fichier déposé part, la visite n'est plus à transcrire tant que celui-ci n'est pas complet.
+        $dossier = vaDossier($vid);
+        foreach (glob($dossier . '/f1-*') ?: [] as $f) { @unlink($f); }
+        if (@file_put_contents($dossier . '/.depot', $depot . ' ' . $n) === false) { http_response_code(500); return ['error' => 'le serveur n’a pas pu garder le fichier']; }
+        @chmod($dossier . '/.depot', 0600);
+        $attendus = json_decode((string) ($t['segments_attendus'] ?? ''), true);
+        vaMaj($vid, ['statut' => 'enregistrement', 'audio_efface_le' => null, 'segments_attendus' => json_encode(['f1' => $n] + (is_array($attendus) ? $attendus : []))]);
+    }
+    $nom = sprintf('f1-%05d', $i);
+    $deja = glob($dossier . '/' . $nom . '.*') ?: [];
+    if ($deja !== []) {
+        $out = ['ok' => true, 'deja' => true, 'fichier' => basename($deja[0])];
+    } else {
+        $cible = $dossier . '/' . $nom . '.' . $ext;
+        $tmp = $dossier . '/.' . $nom . '.' . bin2hex(random_bytes(4)) . '.part';
+        if (@file_put_contents($tmp, $corps) !== strlen($corps) || !@chmod($tmp, 0600) || !@rename($tmp, $cible)) {
+            @unlink($tmp);
+            http_response_code(500); return ['error' => 'le serveur n’a pas pu garder le morceau'];
+        }
+        vaMaj($vid, ['derniere_tranche_le' => date('Y-m-d H:i:s')]);
+        $out = ['ok' => true, 'fichier' => basename($cible), 'octets' => strlen($corps)];
+    }
+    $recus = count(array_filter(vaMorceaux($vid), static fn (int $k): bool => $k < $n));
+    $complet = $recus === $n;
+    // Le dernier morceau : un nouvel audio à transcrire ; l'effacement et les essais d'un audio précédent ne valent plus pour lui.
+    if ($complet && (vaTranscription($vid)['statut'] ?? null) === 'enregistrement') {
+        vaMaj($vid, ['statut' => 'a_transcrire', 'derniere_tranche_le' => date('Y-m-d H:i:s'), 'audio_efface_le' => null, 'essais' => 0, 'erreur' => null]);
+    }
+    return $out + ['recus' => $recus, 'total' => $n, 'complet' => $complet];
 }
 
 /* --- la transcription (Task 2) ---------------------------------------------------- */
@@ -399,7 +435,8 @@ function vaSegmentsParLocuteur(array $mots, float $decalage): array
 }
 
 /**
- * Une visite est prête à transcrire quand : un fichier a été déposé (`a_transcrire`) ; ou elle est terminée et chaque
+ * Une visite est prête à transcrire quand : un fichier a été déposé (`a_transcrire`), la visite n'étant plus en cours (en
+ * cours : 12 h après le dépôt, comme ci-dessous) ; ou elle est terminée et chaque
  * segment attendu (`/audio/fin`) a ses tranches ; ou la fin n'est jamais arrivée : dernière tranche de plus de 2 h pour
  * une visite qui ne tourne plus (terminée, annulée…), de plus de 12 h pour une visite encore `en_cours` (une pause
  * d'enregistrement ne coupe pas la visite, une visite que personne ne clôt est transcrite quand même).
@@ -409,10 +446,17 @@ function vaPrete(array $t, array $fichiers, int $maintenant): bool
 {
     if ($fichiers === [] || !empty($t['audio_efface_le'])) { return false; }
     $statut = (string) ($t['statut'] ?? '');
-    if ($statut === 'a_transcrire') { return true; }
+    $enCours = ($t['visite_statut'] ?? '') === 'en_cours';
+    if ($statut === 'a_transcrire') {
+        // Un fichier déposé en pleine visite attend sa fin (revue finale) : un brouillon écrit avant « terminer » serait
+        // repassé par les champs vides de la tablette. Une visite que personne ne clôt passe quand même, 12 h après le dépôt.
+        if (!$enCours) { return true; }
+        $depot = ($t['derniere_tranche_le'] ?? null) ?: (($t['maj_le'] ?? null) ?: null);
+        $le = $depot !== null ? strtotime((string) $depot) : false;
+        return $le !== false && $maintenant - $le > VA_PRETE_EN_COURS_S;
+    }
     if ($statut !== 'enregistrement') { return false; }
     $der = !empty($t['derniere_tranche_le']) ? strtotime((string) $t['derniere_tranche_le']) : false;
-    $enCours = ($t['visite_statut'] ?? '') === 'en_cours';
     if ($der !== false && $maintenant - $der > ($enCours ? VA_PRETE_EN_COURS_S : VA_PRETE_SANS_FIN_S)) { return true; }
     if (($t['visite_statut'] ?? '') !== 'terminee') { return false; }
     $attendus = json_decode((string) ($t['segments_attendus'] ?? ''), true);
@@ -423,7 +467,11 @@ function vaPrete(array $t, array $fichiers, int $maintenant): bool
     return true;
 }
 
-/** Les segments reçus d'une visite, dans l'ordre de l'écoute : `f1` (le fichier déposé), puis `s1`, `s2`… par numéro. */
+/**
+ * Les segments reçus d'une visite, dans l'ordre de l'écoute : `f1` (le fichier déposé), puis `s1…`, `s2…` par numéro, puis
+ * par la part tirée au sort qui suit le numéro (`s1k2x9` : deux tablettes, ou une tablette qui a perdu son compteur, ouvrent
+ * chacune leur `s1` sans se confondre). Un ancien nom sans cette part (`s1`) se range avant les autres de son numéro.
+ */
 function vaSegments(int $visite): array
 {
     $segs = [];
@@ -431,7 +479,8 @@ function vaSegments(int $visite): array
         if (preg_match(VA_FICHIER_NOM, $f, $m) === 1) { $segs[$m[1]][(int) $m[2]] = $f; }
     }
     uksort($segs, static function (string $a, string $b): int {
-        $cle = static fn (string $s): array => [str_starts_with($s, 'f') ? 0 : 1, preg_match('/(\d+)\z/', $s, $m) === 1 ? (int) $m[1] : 0, $s];
+        $cle = static fn (string $s): array => preg_match('/^([a-z]*?)(\d+)([a-z0-9]*)\z/', $s, $m) === 1
+            ? [$m[1] === 'f' ? 0 : 1, (int) $m[2], $m[3], $s] : [1, PHP_INT_MAX, $s, $s];
         return $cle($a) <=> $cle($b);
     });
     foreach ($segs as &$t) { ksort($t); }
@@ -515,9 +564,8 @@ function vaTranscrire(int $visite): array
             'segments' => json_encode($segments, JSON_UNESCAPED_UNICODE), 'locuteurs' => json_encode($locuteurs, JSON_UNESCAPED_UNICODE),
             'langue' => $langues !== [] ? mb_substr((string) array_key_first($langues), 0, 8) : null, 'duree_s' => (int) round($decalage),
             'modele' => ElevenLabs::MODELE, 'cout_usd' => round($decalage / 3600 * VA_PRIX_HEURE_USD, 3), 'essais' => 0, 'erreur' => null]);
-        // L'audio ne reste pas après usage.
-        vaEffacer($visite);
-        vaMaj($visite, ['audio_efface_le' => date('Y-m-d H:i:s')]);
+        // L'audio ne reste pas après usage. Pas effacé (un fichier qui résiste) : la purge le reprend et pose la date.
+        if (vaEffacer($visite)) { vaMaj($visite, ['audio_efface_le' => date('Y-m-d H:i:s')]); }
         return ['ok' => true, 'erreur' => null];
     } catch (Throwable $e) {
         foreach ($assembles as $f) { @unlink($f); }
@@ -823,7 +871,7 @@ function vaBrouillonAppliquer(array $v, array $b, string $maintenant): void
             $brouillon[$c] = ['valeur' => $val, 'passages' => vaPassages($p['passages'] ?? [], $n), 'statut' => $rempli ? 'a_cote' : 'propose', 'par' => null, 'le' => null];
             if ($rempli) { continue; }
             if ($c === 'phrase') { $r['phrase'] = $val; }
-            else { $set[] = $c . ' = ?'; $args[] = $c === 'causes' ? json_encode($val) : $val; }
+            else { $set[] = $c . ' = ?'; $args[] = vaColonne($c, $val); }
         }
         $r['brouillon'] = $brouillon;
         if (!is_array($r['plans'] ?? null)) { $r['plans'] = []; }
@@ -1008,7 +1056,7 @@ function vaValeurComparee(string $champ, mixed $x): mixed
  * rapport après son écriture (suRapportContenu) : chaque champ de `$valides` (validé tel quel, ou une proposition reprise)
  * passe `valide` ; un champ encore `propose` que la personne a écrit (`$ecrits`) et qui ne porte plus la valeur proposée
  * aussi — corriger un champ proposé le valide (Ruling L). Renvoyer la valeur proposée telle quelle (le formulaire entier)
- * ne valide rien. Les autres entrées ne bougent pas ; une entrée déjà validée garde qui l'a validée.
+ * ne valide rien, le vider non plus (revue finale : vaProposesVides remet la proposition dans le champ). Les autres entrées ne bougent pas ; une entrée déjà validée garde qui l'a validée.
  *
  * La comparaison se fait avec la valeur proposée, pas avec la valeur d'avant l'écriture : un brouillon écrit par l'IA
  * entre la lecture et l'écriture d'une route sans transaction (la tablette) n'est jamais validé par un champ que la
@@ -1019,12 +1067,37 @@ function vaRelu(array $brouillon, array $apres, array $ecrits, array $valides, s
     foreach (VA_BROUILLON_CHAMPS as $c) {
         if (!is_array($brouillon[$c] ?? null)) { continue; }
         $statut = $brouillon[$c]['statut'] ?? null;
-        $corrige = $statut === 'propose' && in_array($c, $ecrits, true)
+        // Vider un champ proposé n'est pas le corriger (revue finale) : la tablette qui termine renvoie ses champs vides.
+        $corrige = $statut === 'propose' && in_array($c, $ecrits, true) && vaRempli($c, $apres[$c] ?? null)
             && vaValeurComparee($c, $apres[$c] ?? null) !== vaValeurComparee($c, $brouillon[$c]['valeur'] ?? null);
         if (!$corrige && !(in_array($c, $valides, true) && $statut !== 'valide')) { continue; }
         $brouillon[$c] = ['statut' => 'valide', 'par' => mb_substr($qui, 0, 120), 'le' => $le] + $brouillon[$c];
     }
     return $brouillon;
+}
+
+/**
+ * Les champs encore `propose` qu'une écriture (`$ecrits`) a vidés, `$apres` étant le contenu du rapport après elle
+ * (suRapportContenu) : champ => la valeur proposée. Vider n'est pas corriger (revue finale) : la tablette qui termine une
+ * visite renvoie les champs de son état local, vides quand le brouillon est arrivé après ; la colonne reprend la
+ * proposition et l'entrée reste `propose`, à valider au bureau.
+ */
+function vaProposesVides(array $brouillon, array $apres, array $ecrits): array
+{
+    $out = [];
+    foreach (VA_BROUILLON_CHAMPS as $c) {
+        $e = $brouillon[$c] ?? null;
+        if (!is_array($e) || ($e['statut'] ?? null) !== 'propose' || !array_key_exists('valeur', $e) || !in_array($c, $ecrits, true)) { continue; }
+        if (!vaRempli($c, $apres[$c] ?? null) && vaRempli($c, $e['valeur'])) { $out[$c] = $e['valeur']; }
+    }
+    return $out;
+}
+
+/** La valeur d'un champ proposé telle qu'elle s'écrit dans sa colonne de con_visite (les causes en JSON). */
+function vaColonne(string $champ, mixed $valeur): mixed
+{
+    if ($champ === 'causes') { return is_array($valeur) && $valeur !== [] ? json_encode(array_values($valeur)) : null; }
+    return $champ === 'sentiment' ? (int) $valeur : $valeur;
 }
 
 /** Une liste de champs du brouillon reçue du bureau (`valides`, `repris`) : ceux de VA_BROUILLON_CHAMPS, les autres ignorés. */
@@ -1035,8 +1108,9 @@ function vaChampsListe(mixed $x): array
 
 /**
  * Après une écriture d'une personne hors de l'étape 5 (la tablette, PUT /visites/{id}) dans les champs `$ecrits` de la
- * visite `$id` : relit la visite dans une transaction (verrouillée sous MySQL) et valide, au nom de `$qui`, chaque champ
- * proposé écrit qui ne porte plus la valeur proposée (vaRelu). Rien à faire sans champ écrit ni champ proposé.
+ * visite `$id` : relit la visite dans une transaction (verrouillée sous MySQL), remet sa proposition dans chaque champ
+ * proposé que l'écriture a vidé (vaProposesVides) et valide, au nom de `$qui`, chaque champ proposé écrit qui ne porte plus
+ * la valeur proposée (vaRelu). Rien à faire sans champ écrit ni champ proposé.
  */
 function vaReluApresEcriture(int $id, array $ecrits, string $qui): void
 {
@@ -1050,10 +1124,18 @@ function vaReluApresEcriture(int $id, array $ecrits, string $qui): void
         $v = Db::row('SELECT * FROM con_visite WHERE id = ?' . vaPourMaj(), [$id]);
         $r = $v !== null ? suJson($v['rapport'] ?? null) : [];
         if ($v !== null && is_array($r['brouillon'] ?? null)) {
-            $b = vaRelu($r['brouillon'], suRapportContenu($v), $ecrits, [], $qui, date('Y-m-d H:i:s'));
-            if ($b !== $r['brouillon']) {
+            // Un champ proposé que l'écriture a vidé reprend sa proposition (vaProposesVides) : rien de l'IA n'est perdu.
+            $vides = vaProposesVides($r['brouillon'], suRapportContenu($v), $ecrits);
+            $set = []; $args = [];
+            foreach ($vides as $c => $val) {
+                if ($c === 'phrase') { $r['phrase'] = (string) $val; continue; }
+                $set[] = $c . ' = ?'; $args[] = vaColonne($c, $val); $v[$c] = vaColonne($c, $val);
+            }
+            $b = vaRelu($r['brouillon'], suRapportContenu(array_merge($v, ['rapport' => json_encode($r, JSON_UNESCAPED_UNICODE)])), $ecrits, [], $qui, date('Y-m-d H:i:s'));
+            if ($b !== $r['brouillon'] || $vides !== []) {
                 $r['brouillon'] = $b;
-                Db::exec('UPDATE con_visite SET rapport = ? WHERE id = ?', [json_encode($r, JSON_UNESCAPED_UNICODE), $id]);
+                $set[] = 'rapport = ?'; $args[] = json_encode($r, JSON_UNESCAPED_UNICODE); $args[] = $id;
+                Db::exec('UPDATE con_visite SET ' . implode(', ', $set) . ' WHERE id = ?', $args);
             }
         }
         $pdo->commit();

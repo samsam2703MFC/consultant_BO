@@ -1171,7 +1171,8 @@ function suVarsRapport(array $v, array $contenu, array $plans, string $l): array
  * repris: [champ], qui }.
  *
  * Le brouillon de l'IA (lot 3, clé `brouillon` du rapport) : `valides` valide les champs nommés tels qu'ils sont, `repris`
- * met la proposition (à côté) dans le champ et le valide ; un champ proposé corrigé est validé (Ruling L) — chaque fois
+ * met la proposition (à côté) dans le champ et le valide ; un champ proposé corrigé est validé (Ruling L), un champ proposé
+ * vidé garde sa proposition et reste à valider (vider n'est pas corriger, revue finale) — chaque fois
  * `par` = qui, `le` = maintenant. La visite est relue dans une transaction (verrouillée sous MySQL) et la clé `brouillon`
  * est celle du serveur : le corps ne l'écrit ni ne l'efface jamais (Ruling M), un brouillon écrit par l'IA pendant que le
  * bureau avait la page ouverte n'est pas perdu.
@@ -1230,6 +1231,12 @@ function wr_suivi_rapport(string $id): array
                 $ecrits[] = $c;
             }
             $apres = suRapportContenu(array_merge($v, $cols, ['rapport' => json_encode($r, JSON_UNESCAPED_UNICODE)]));
+            // Un champ proposé vidé garde sa proposition, toujours à valider (revue finale : vider n'est pas corriger).
+            $vides = function_exists('vaProposesVides') ? vaProposesVides($brouillon, $apres, $ecrits) : [];
+            foreach ($vides as $c => $val) {
+                if ($c === 'phrase') { $r['phrase'] = (string) $val; } else { $cols[$c] = vaColonne($c, $val); }
+            }
+            if ($vides !== []) { $apres = suRapportContenu(array_merge($v, $cols, ['rapport' => json_encode($r, JSON_UNESCAPED_UNICODE)])); }
             $brouillon = vaRelu($brouillon, $apres, $ecrits, array_merge(vaChampsListe($b['valides'] ?? null), $repris), $qui, $now);
         }
         if ($brouillon !== null) { $r['brouillon'] = $brouillon; }

@@ -68,6 +68,8 @@
     ['impots', 'TVA, impôts'], ['banque', 'Banque, leasing'], ['autre', 'Autre']];
   const EXECUTION = { standards: 'Standards appliqués', raccourcis: 'Quelques raccourcis', ecarts: 'Écarts fréquents' };
   const CLIENTS = { satisfaits: 'Satisfaits', mitiges: 'Mitigés', insatisfaits: 'Insatisfaits' };
+  // Le fichier déposé sans sorte connue du navigateur : celle de son extension (lot 3, revue finale).
+  const DEPOT_TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'video/mp4', webm: 'audio/webm', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', aac: 'audio/aac', flac: 'audio/flac' };
 
   const CSS = `
 .vi{font-family:var(--font-ui);color:var(--color-text);font-size:14px;line-height:1.45;position:relative;min-height:100%}
@@ -2615,13 +2617,13 @@
         + '<p>Le son sert à écrire le brouillon du rapport. Les membres de l’équipe présents sont enregistrés aussi. Il est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles ; chez nous, il est effacé dès la transcription faite.</p>'
         + `<div class="tb-acc-l"><label class="tb-acc-ck"><input type="checkbox" data-a="acc-ok" data-v="${esc(id)}" ${ok ? 'checked' : ''} ${donne ? 'disabled' : ''}>J’accepte l’enregistrement de la visite</label>`
         + `<input class="tb-acc-nom" data-f="acc|${esc(id)}" value="${esc(par)}" placeholder="Nom de qui accepte" aria-label="Nom de qui accepte" ${donne ? 'disabled' : ''}><span class="mu" data-acc-le>${pret && le ? 'accepté à ' + esc(le) : ''}</span></div>`
-        + `<div class="tb-acc-l"><button class="tb-b p" data-a="demarrer-enreg" data-v="${esc(id)}" ${pret ? '' : 'disabled'}>▶ Démarrer et enregistrer</button><button class="tb-b" data-a="demarrer" data-v="${esc(id)}">Démarrer sans enregistrer</button><span class="mu">sans accord, la visite se fait comme aujourd’hui</span></div></div>`;
+        + `<div class="tb-acc-l"><button class="tb-b p" data-a="demarrer-enreg" data-v="${esc(id)}" ${pret && !this.enDemarrage(id) ? '' : 'disabled'}>▶ Démarrer et enregistrer</button><button class="tb-b" data-a="demarrer" data-v="${esc(id)}">Démarrer sans enregistrer</button><span class="mu">sans accord, la visite se fait comme aujourd’hui</span></div></div>`;
     }
     /** La case ou le nom changent : le bouton et l'heure, sans redessiner (le nom garde son curseur). */
     accMaj(id) {
       const A = this.acc[id] || {}; const el = [...this.host.querySelectorAll('.tb-acc')].find(x => x.dataset.acc === String(id)); if (!el) { return; }
       const pret = !!(A.ok && String(A.par || '').trim()); const visio = !!el.dataset.accVisio;
-      ['demarrer-enreg', 'enreg-appel', 'depot-ouvrir'].forEach(a => { const b = el.querySelector(`[data-a="${a}"]`); if (b) { b.disabled = !pret || (a === 'depot-ouvrir' && this.depotEnCours(id)); } });
+      ['demarrer-enreg', 'enreg-appel', 'depot-ouvrir'].forEach(a => { const b = el.querySelector(`[data-a="${a}"]`); if (b) { b.disabled = !pret || (a === 'depot-ouvrir' ? this.depotEnCours(id) : this.enDemarrage(id)); } });
       // La carte Visio écrit l'heure seule (« 09:31 »), la tablette sur place « accepté à 09:31 ».
       const le = el.querySelector('[data-acc-le]'); if (le) { le.textContent = pret && A.le ? (visio ? A.le : 'accepté à ' + A.le) : ''; if (this.lngTab() === 'nl' && window.VI_NL) { window.VI_NL.traduire(le); } }
     }
@@ -2629,6 +2631,8 @@
     /** La carte Visio se montre : une visite en visio d'un type à rapport automatique, sur l'écran qui sait enregistrer. */
     visioPossible(v) { return !!(v && v.mode === 'visio' && this.enregPossible(v)); }
     depotEnCours(id) { const d = (this.depot || {})[String(id)]; return !!(d && d.etat === 'envoi'); }
+    /** Une session d'enregistrement de la visite démarre (invites du micro, du partage) : les boutons qui démarrent sont grisés. */
+    enDemarrage(id) { return !!(this.enDem && this.enDem[String(id)]); }
     /**
      * La carte Visio (maquette apres-bureau-visio.png) : le lien et « Ouvrir la visio ↗ » ; l'accord coché au début de l'appel, le
      * nom et l'heure ; « Enregistrer l'appel » (le son de l'onglet et le micro, Chrome et Edge) tant qu'aucun enregistrement n'a
@@ -2644,13 +2648,13 @@
       const R = window.Enregistreur; const commence = this.enregEnregistre(v) || !!(R && R.de(id));
       const msg = (this.visMsg || {})[id]; const d = (this.depot || {})[id];
       const etatDepot = !d ? 'Sinon : le fichier exporté de l’outil de visio (Meet, Teams, Zoom…).'
-        : d.etat === 'envoi' ? `<span>${esc(d.nom)} · envoi…</span>` : d.etat === 'recu' ? `<span class="ok">${esc(d.nom)} · reçu, transcription en cours</span>` : `<span class="ko">${esc(d.nom)} · ${esc(d.msg)}</span>`;
+        : d.etat === 'envoi' ? `<span>${esc(d.nom)} · envoi… ${d.fait || 0} / ${d.total || 1}</span>` : d.etat === 'recu' ? `<span class="ok">${esc(d.nom)} · reçu, transcription en cours</span>` : `<span class="ko">${esc(d.nom)} · ${esc(d.msg)}</span>`;
       return `<div class="tb-acc tb-vis" data-acc="${esc(id)}" data-acc-visio="1"><div class="tb-vis-t"><h3>Visio</h3>`
         + (lien ? `<a class="lk" href="${esc(lien)}" target="_blank" rel="noopener">${esc(court)}</a><span class="sp"></span><a class="tb-b" href="${esc(lien)}" target="_blank" rel="noopener">Ouvrir la visio ↗</a>` : '') + '</div>'
         + `<div class="tb-vis-g"><div><div class="tb-acc-l" style="margin-bottom:8px"><label class="tb-acc-ck"><input type="checkbox" data-a="acc-ok" data-v="${esc(id)}" ${ok ? 'checked' : ''} ${donne ? 'disabled' : ''}>Accord pour l’enregistrement</label>`
         + `<input class="tb-acc-nom" data-f="acc|${esc(id)}" value="${esc(par)}" placeholder="Nom de qui accepte" aria-label="Nom de qui accepte" ${donne ? 'disabled' : ''}><span class="mu" data-acc-le>${pret && le ? esc(le) : ''}</span></div>`
         + '<p class="mu">Annoncé dans l’ordre du jour, coché au début de l’appel. Les personnes à l’écran sont enregistrées aussi ; le son est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles.</p></div><div>'
-        + (commence ? '' : `<div class="tb-acc-l" style="margin-bottom:6px"><button class="tb-b p" data-a="enreg-appel" data-v="${esc(id)}" ${pret ? '' : 'disabled'}>Enregistrer l’appel</button></div>`
+        + (commence ? '' : `<div class="tb-acc-l" style="margin-bottom:6px"><button class="tb-b p" data-a="enreg-appel" data-v="${esc(id)}" ${pret && !this.enDemarrage(id) ? '' : 'disabled'}>Enregistrer l’appel</button></div>`
           + `<p class="mu sous">${msg ? `<span class="att">${esc(msg)}</span>` : 'Le son de l’onglet de la visio et votre micro. Chrome et Edge.'}</p>`)
         + `<div class="tb-acc-l" style="margin-bottom:6px"><button class="tb-b" data-a="depot-ouvrir" data-v="${esc(id)}" ${pret && !this.depotEnCours(id) ? '' : 'disabled'}>Déposer un fichier audio</button></div><p class="mu">${etatDepot}</p></div></div></div>`;
     }
@@ -2677,14 +2681,22 @@
      * partage arrêté dans le navigateur coupe la session (« Reprendre »). Tout se ferme à l'arrêt : partage, micro, AudioContext.
      */
     async enregVisio(vis) {
+      const id = String(vis.id); const R = window.Enregistreur;
+      // Un double clic pendant l'invite du partage n'ouvre pas une seconde session (le bouton est grisé jusque-là).
+      if (!R || R.de(id) || this.enDemarrage(id)) { return; }
+      (this.enDem = this.enDem || {})[id] = true;
+      try { await this.enregVisioOuvrir(vis); } finally { delete this.enDem[id]; this.rendre(); }
+    }
+    async enregVisioOuvrir(vis) {
       const id = String(vis.id); const R = window.Enregistreur; const md = navigator.mediaDevices;
-      if (!R || R.de(id)) { return; }
       this.visMsg = this.visMsg || {}; delete this.visMsg[id];
       const SANS_SON = 'Pas de son de l’onglet (Chrome ou Edge, « Partager l’audio » coché) : déposez plutôt le fichier de la visio.';
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!md || !md.getDisplayMedia || !Ctx || !window.MediaRecorder) { this.visMsg[id] = SANS_SON; this.rendre(); return; }
       let ecran;
-      try { ecran = await md.getDisplayMedia({ video: true, audio: true }); } catch (e) { this.rendre(); return; } // partage annulé
+      // Demandé dans le geste du clic ; l'écran grise ses boutons pendant l'invite.
+      const invite = md.getDisplayMedia({ video: true, audio: true }); this.rendre();
+      try { ecran = await invite; } catch (e) { this.rendre(); return; } // partage annulé
       const tout = f => { if (f && f.getTracks) { f.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* fermée */ } }); } };
       ecran.getVideoTracks().forEach(t => { try { t.stop(); } catch (e) { /* fermée */ } });
       const sons = ecran.getAudioTracks();
@@ -2700,31 +2712,48 @@
         if (micro) { ctx.createMediaStreamSource(micro).connect(dest); }
         r = new R({ visite: id, flux: dest.stream, fermer });
         sons.forEach(t => t.addEventListener('ended', () => r.coupe()));
-        await r.demarrer();
+        if (!(await r.demarrer())) { fermer(); return; }
       } catch (e) { fermer(); this.visMsg[id] = 'Enregistrement impossible dans ce navigateur : déposez plutôt le fichier de la visio.'; this.enregMaj(id); this.rendre(); return; }
       if (!micro) { this.dire('Micro indisponible : seul le son de l’onglet est enregistré.'); }
       this.enregMaj(id);
     }
     /**
-     * « Déposer un fichier audio » : le fichier exporté de l'outil de visio, POST /visites/{id}/audio/fichier (multipart `fichier`),
-     * après l'accord (envoyé d'abord s'il attend dans la file) ; « reçu, transcription en cours » ou la raison du refus.
+     * « Déposer un fichier audio » : le fichier exporté de l'outil de visio (30 à plusieurs centaines de Mo), découpé en morceaux
+     * de 5 Mo (Blob.slice) envoyés l'un après l'autre, POST /visites/{id}/audio/fichier?depot=&index=&total= en corps brut, après
+     * l'accord (envoyé d'abord s'il attend dans la file) ; « envoi… 3 / 12 », puis « reçu, transcription en cours » ou le message
+     * du serveur. Un morceau que le réseau perd est renvoyé (3 essais) : le serveur ne garde qu'une fois un morceau déjà reçu.
      */
     async deposerFichier(id, f) {
       const vis = this.visite(id); if (!vis || !f || !this.visioAccord(vis)) { return; }
       id = String(vis.id); this.depot = this.depot || {};
-      this.depot[id] = { etat: 'envoi', nom: f.name || 'fichier' }; this.rendre();
+      const MORCEAU = 5 * 1048576;
+      const total = Math.max(1, Math.ceil(f.size / MORCEAU));
+      const D = this.depot[id] = { etat: 'envoi', nom: f.name || 'fichier', fait: 0, total }; this.rendre();
       try { await this._accord; } catch (e) { /* la file le garde */ }
-      const fd = new FormData(); fd.append('fichier', f, f.name || 'fichier');
-      let r = null; let j = null;
-      try { r = await fetch(this.api('/visites/' + encodeURIComponent(id) + '/audio/fichier'), { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: fd }); j = await r.json().catch(() => null); }
-      catch (e) { r = null; }
-      const D = this.depot[id];
-      if (r && r.ok) { D.etat = 'recu'; }
-      else {
-        D.etat = 'erreur';
-        D.msg = !r ? 'pas de réseau : réessayez' : r.status === 409 ? 'l’accord n’est pas encore arrivé : réessayez' : r.status === 413 ? 'fichier trop lourd' : r.status === 415 ? 'ce n’est pas un fichier audio' : 'refusé' + (j && j.error ? ' : ' + j.error : ' (' + r.status + ')');
+      const ext = String(f.name || '').toLowerCase().split('.').pop();
+      const type = f.type || DEPOT_TYPES[ext] || 'application/octet-stream';
+      const a = 'abcdefghijklmnopqrstuvwxyz0123456789'; const x = new Uint8Array(10); crypto.getRandomValues(x);
+      const depot = [...x].map(n => a[n % 36]).join('');
+      const fin = (msg) => { if (msg) { D.etat = 'erreur'; D.msg = msg; } else { D.etat = 'recu'; } this.rendre(); };
+      if (!f.size) { return fin('fichier vide'); }
+      for (let i = 0; i < total; i++) {
+        const corps = f.slice(i * MORCEAU, Math.min(f.size, (i + 1) * MORCEAU), type);
+        let r = null; let j = null;
+        for (let essai = 1; essai <= 3; essai++) {
+          try { r = await fetch(this.api('/visites/' + encodeURIComponent(id) + '/audio/fichier?depot=' + depot + '&index=' + i + '&total=' + total),
+            { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': type, Accept: 'application/json' }, body: corps }); j = await r.json().catch(() => null); }
+          catch (e) { r = null; }
+          if (r && r.status < 500) { break; }
+          if (essai < 3) { await new Promise(ok => setTimeout(ok, 1000 * essai)); }
+        }
+        if (!r) { return fin('pas de réseau : réessayez'); }
+        if (!r.ok) {
+          return fin(r.status === 409 ? 'l’accord n’est pas encore arrivé : réessayez' : (j && j.error) ? String(j.error)
+            : r.status === 413 ? 'fichier trop lourd' : r.status === 415 ? 'ce n’est pas un fichier audio' : 'refusé (' + r.status + ')');
+        }
+        D.fait = i + 1; this.rendre();
       }
-      this.rendre();
+      fin(null);
     }
     /** « Démarrer et enregistrer » : l'accord part par la file, l'enregistrement commence, la visite démarre. */
     demarrerEnreg(id) {
@@ -2742,11 +2771,14 @@
     /** Une session d'enregistrement (un nouveau segment) ; sans micro, la visite continue sans. */
     async enregDemarrer(vis) {
       const id = String(vis.id); const E = window.Enregistreur;
-      if (!E || E.de(id)) { return; }
+      if (!E || E.de(id) || this.enDemarrage(id)) { return; }
       // La visio au bureau reprend par le partage de l'onglet, pas par le micro seul.
       if (this.visioPossible(vis)) { return this.enregVisio(vis); }
+      // Un double toucher pendant l'invite du micro n'ouvre pas une seconde session (« Reprendre » grisé jusque-là).
+      (this.enDem = this.enDem || {})[id] = true; this.rendre();
       try { await new E({ visite: id }).demarrer(); } catch (e) { this.dire('Micro indisponible : la visite continue sans enregistrement, le constat reste à écrire.'); }
-      this.enregMaj(id);
+      finally { delete this.enDem[id]; }
+      this.enregMaj(id); this.rendre();
     }
     enregTxt(e) {
       const n = e.envoyees || 0;
@@ -2760,7 +2792,7 @@
       const e = x || { duree: 0, envoyees: 0, enAttente: 0, actif: false, enPause: false, fin: false };
       const rec = e.actif && !e.enPause;
       return `<div class="tb-enr" data-enr="${esc(id)}"><span class="tb-enr-pt ${rec ? 'on' : ''}"></span><span>${e.fin && !e.actif ? 'Enregistrement arrêté' : 'Enregistrement'}</span><b data-enr-d>${E.hms(e.duree)}</b><small data-enr-t>${this.enregTxt(e)}</small><span class="sp"></span>`
-        + (rec ? `<button class="tb-b" data-a="enreg-pause" data-v="${esc(id)}">❚❚ Pause</button>` : `<button class="tb-b" data-a="enreg-reprendre" data-v="${esc(id)}">▶ Reprendre</button>`)
+        + (rec ? `<button class="tb-b" data-a="enreg-pause" data-v="${esc(id)}">❚❚ Pause</button>` : `<button class="tb-b" data-a="enreg-reprendre" data-v="${esc(id)}" ${this.enDemarrage(id) ? 'disabled' : ''}>▶ Reprendre</button>`)
         + (e.actif || !e.fin ? `<button class="tb-b" data-a="enreg-stop" data-v="${esc(id)}">■ Arrêter</button>` : '') + '</div>';
     }
     /**

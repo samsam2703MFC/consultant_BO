@@ -123,3 +123,15 @@ tranches, segments, transcription, brouillon, garde-fou de l'envoi, purge) ; les
 `brouillon`, `envoiBloque`, `sansBrouillon`, `rapportAuto`, `enreg`). Une capture régénérée ne diffère de la maquette que par
 les heures de la machine ; ne pas committer un PNG qui ne change que par l'heure.
 
+
+**Revue finale** (10/12/2026, correctifs) : aucune capture ne change (les PNG régénérés ne diffèrent que par l'heure de la
+machine et n'ont pas été committés). Ce qui change à l'écran sans être dans une capture : le fichier déposé de la carte Visio part
+en morceaux de 5 Mo (un export de visio de 45 à 60 min pèse 30 à plusieurs centaines de Mo, le serveur en refusait plus de 8) et sa
+ligne dit l'avancement, « visio.m4a · envoi… 1 / 3 », puis « reçu, transcription en cours » ou le message du serveur (« morceau
+trop lourd : 5 Mo au plus ») au lieu de « fichier trop lourd » seul ; « Démarrer et enregistrer », « Enregistrer l'appel » et
+« Reprendre » sont grisés pendant l'invite du micro ou du partage (un double toucher n'ouvre qu'une session). Les noms de segment
+portent une part tirée au sort (`s1k2x9`) : les vérifications d'ordre de `reel-tablette.js` lisent le nom sans elle
+(`segment=s1&index=0`) et vérifient à part qu'elle y est. `reel-tablette.js` : 80 vérifications (le dépôt en 3 morceaux et son
+message de refus, le double toucher, les deux démarrages simultanés, la part tirée au sort, les tranches refusées — 409 : effacées
+de la tablette après 7 jours ; 404 : toutes effacées) ; `reel-rapport.js` : 43 (un envoi refusé garde à l'écran le rapport que le
+PUT vient d'écrire).

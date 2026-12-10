@@ -134,6 +134,14 @@ function tranche(int $id, string $segment, string $index, string $corps, string 
     $_GET = [];
     return $r;
 }
+/** Un morceau d'un fichier déposé (lot 3, revue finale) : POST /visites/{id}/audio/fichier?depot=&index=&total=, corps brut. */
+function morceau(int $id, string $depot, int $index, int $total, string $corps, string $type = 'audio/mp4'): array
+{
+    http_response_code(200); $_GET = ['depot' => $depot, 'index' => (string) $index, 'total' => (string) $total];
+    $r = wr_visites_audio_fichier((string) $id, $corps, $type);
+    $_GET = [];
+    return $r;
+}
 function fichiers(int $id): array { $d = $GLOBALS['DOSSIER'] . '/' . $id; return is_dir($d) ? array_values(array_diff(scandir($d) ?: [], ['.', '..'])) : []; }
 
 echo "Le rapport automatique est figé à la création\n";
@@ -163,8 +171,9 @@ verifie('un accord sur une visite sans rapport automatique : 422', http_response
 http_response_code(200); $GLOBALS['corps'] = ['par' => 'X'];
 $r = wr_visites_accord('99999');
 verifie('un accord sur une visite inconnue : 404', http_response_code() === 404);
-http_response_code(200); $r = wr_visites_audio_fichier((string) $auto);
-verifie('un fichier sans accord : 409', http_response_code() === 409);
+$r = morceau($auto, 'd1', 0, 1, 'son');
+verifie('un fichier sans accord : 409', http_response_code() === 409, json_encode($r));
+verifie('… aucun morceau gardé', fichiers($auto) === []);
 http_response_code(200); $GLOBALS['corps'] = ['segments' => ['s1' => 3]]; $r = wr_visites_audio_fin((string) $auto);
 verifie('une fin sans accord : 409', http_response_code() === 409);
 
@@ -230,12 +239,9 @@ http_response_code(200); $GLOBALS['corps'] = ['segments' => []]; wr_visites_audi
 verifie('fin : sans segment, 422', http_response_code() === 422);
 
 echo "Le fichier déposé\n";
-$tmp = tempnam(sys_get_temp_dir(), 'va');
-file_put_contents($tmp, 'enregistrement entier');
-$g = vaGarderFichier($auto, $tmp, 'audio/mpeg', 'visite.mp3', false);
+$g = morceau($auto, 'd1', 0, 1, 'enregistrement entier', 'audio/mpeg');
 $t = Db::row('SELECT * FROM con_visite_transcription WHERE visite_id = ?', [$auto]);
-verifie('un fichier déposé : f1-00000.mp3, statut à transcrire', $g !== null && in_array('f1-00000.mp3', fichiers($auto), true) && $t['statut'] === 'a_transcrire', json_encode([$g, fichiers($auto)]));
-@unlink($tmp);
+verifie('un fichier déposé : f1-00000.mp3, statut à transcrire', http_response_code() === 200 && in_array('f1-00000.mp3', fichiers($auto), true) && $t['statut'] === 'a_transcrire', json_encode([$g, fichiers($auto)]));
 tranche($auto, 's1', '9', 'tranche en retard');
 verifie('une tranche en retard ne remet pas « à transcrire » en enregistrement', http_response_code() === 200 && vaTranscription($auto)['statut'] === 'a_transcrire');
 
@@ -306,7 +312,10 @@ verifie('annulée, dernière tranche il y a 3 h → prête', vaPrete(['derniere_
 verifie('terminée, tous les segments attendus là → prête', vaPrete(['segments_attendus' => '{"s1":2,"s2":1}'] + $base, ['s1-00000.webm', 's1-00001.webm', 's2-00000.webm'], time()));
 verifie('terminée, un segment incomplet → pas encore', !vaPrete(['segments_attendus' => '{"s1":2,"s2":1}'] + $base, ['s1-00000.webm', 's2-00000.webm'], time()));
 verifie('en cours, tous les segments là → pas encore', !vaPrete(['segments_attendus' => '{"s1":1}', 'visite_statut' => 'en_cours'] + $base, ['s1-00000.webm'], time()));
-verifie('à transcrire (fichier déposé) → prête', vaPrete(['statut' => 'a_transcrire', 'visite_statut' => 'en_cours'] + $base, ['f1-00000.mp3'], time()));
+verifie('à transcrire (fichier déposé), visite terminée → prête', vaPrete(['statut' => 'a_transcrire'] + $base, ['f1-00000.mp3'], time()));
+// Revue finale, Important 1 : un fichier déposé en pleine visite attend sa fin (ou les 12 h d'une visite jamais close).
+verifie('à transcrire, visite en cours, déposé il y a 1 h → pas encore', !vaPrete(['statut' => 'a_transcrire', 'visite_statut' => 'en_cours', 'derniere_tranche_le' => $il(1)] + $base, ['f1-00000.mp3'], time()));
+verifie('à transcrire, visite en cours, déposé il y a 13 h → prête', vaPrete(['statut' => 'a_transcrire', 'visite_statut' => 'en_cours', 'derniere_tranche_le' => $il(13)] + $base, ['f1-00000.mp3'], time()));
 verifie('rien reçu → pas prête', !vaPrete(['statut' => 'a_transcrire'] + $base, [], time()));
 verifie('déjà transcrite ou en échec → pas prête', !vaPrete(['statut' => 'transcrite'] + $base, ['s1-00000.webm'], time()) && !vaPrete(['statut' => 'echec', 'derniere_tranche_le' => $il(3)] + $base, ['s1-00000.webm'], time()));
 
@@ -744,8 +753,9 @@ verifie('PUT /visites/{id} (la tablette) : un champ proposé corrigé passe vali
 verifie('… le sentiment renvoyé tel quel reste proposé', ($rb['sentiment']['statut'] ?? null) === 'propose', json_encode($rb['sentiment'] ?? null));
 putVisite($g3, ['positif' => '', 'causes' => ['equipe']]);
 $rb = rapportDe($g3)['brouillon'];
-verifie('… effacé ou changé à la tablette : valide (le texte de l’IA ne part plus tel quel)', ($rb['positif']['statut'] ?? null) === 'valide' && ($rb['causes']['statut'] ?? null) === 'valide'
-    && ($rb['causes']['par'] ?? null) === 'consultant', json_encode($rb));
+// Revue finale, Important 1 : un champ vidé n'est pas une correction — la proposition reste dans la colonne, à valider.
+verifie('… changé à la tablette : valide ; vidé : toujours proposé, la proposition gardée', ($rb['positif']['statut'] ?? null) === 'propose' && brute($g3)['positif'] === 'Positif de l’IA.'
+    && ($rb['causes']['statut'] ?? null) === 'valide' && ($rb['causes']['par'] ?? null) === 'consultant', json_encode([brute($g3)['positif'], $rb]));
 
 echo "Le brouillon du serveur ne se perd pas (Ruling M)\n";
 $avant = rapportDe($g3)['brouillon'];
@@ -899,6 +909,120 @@ $vq = visiteTerminee();
 putRapport($vq, ['phrase' => 'Une phrase gardée avant le 10/12.', 'qui' => 'Claire Bureau']);
 $hq = suRapportHtml(brute($vq), 'fr');
 verifie('une phrase enregistrée avant (l’ancien cockpit l’envoyait toujours) : rendue telle quelle', str_contains($hq, $gras('Une phrase gardée avant le 10/12.')) && vueRapport($vq)['contenu']['phrase'] === 'Une phrase gardée avant le 10/12.');
+
+/* --- Revue finale du lot 3 : les correctifs --- */
+
+/** La ligne d'une visite telle que l'horloge la lit (vaHorloge : la transcription et le statut de la visite). */
+function ligneHorloge(int $id): array
+{
+    return Db::row('SELECT t.*, v.statut AS visite_statut FROM con_visite_transcription t JOIN con_visite v ON v.id = t.visite_id WHERE t.visite_id = ?', [$id]) ?? [];
+}
+
+echo "Revue finale 1 : un fichier déposé en pleine visite attend sa fin\n";
+$f1 = visiteEnregistree('Marie Conseil', false);
+morceau($f1, 'dep1', 0, 1, 'son de la visio');
+verifie('déposé pendant la visite : à transcrire, mais l’horloge ne le prend pas', vaTranscription($f1)['statut'] === 'a_transcrire' && !vaPrete(ligneHorloge($f1), vaFichiers($f1), time()), json_encode(ligneHorloge($f1)));
+Db::exec('UPDATE con_visite_transcription SET derniere_tranche_le = ? WHERE visite_id = ?', [$il(13), $f1]);
+verifie('… 12 h plus tard, visite jamais close : l’horloge le prend', vaPrete(ligneHorloge($f1), vaFichiers($f1), time()));
+Db::exec('UPDATE con_visite_transcription SET derniere_tranche_le = ? WHERE visite_id = ?', [$il(1), $f1]);
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['terminee', $f1]);
+verifie('… la visite terminée : l’horloge le prend', vaPrete(ligneHorloge($f1), vaFichiers($f1), time()));
+
+echo "Revue finale 1 : « terminer » aux champs vides n’efface pas le brouillon\n";
+$tv1 = visiteAuBrouillon(['positif' => ['valeur' => 'Positif proposé.', 'passages' => [0]], 'diagnostic' => ['valeur' => 'Diagnostic proposé.', 'passages' => [1]],
+    'reco' => ['valeur' => 'Reco proposée.', 'passages' => [2]], 'causes' => ['valeur' => ['production'], 'passages' => [1]], 'sentiment' => ['valeur' => 3, 'passages' => [1]],
+    'execution' => ['valeur' => 'raccourcis', 'passages' => [1]], 'clients' => ['valeur' => 'mitiges', 'passages' => [1]]]);
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['en_cours', $tv1]);
+// La tablette termine la visite avec son état local, rempli avant le brouillon : tous les champs vides.
+putVisite($tv1, ['statut' => 'terminee', 'sentiment' => null, 'positif' => '', 'execution' => '', 'clients' => '', 'causes' => [], 'diagnostic' => '', 'reco' => '', 'qui' => 'Marie Conseil']);
+$bv = brute($tv1); $rb = rapportDe($tv1)['brouillon'] ?? [];
+verifie('PUT /visites « terminer » aux champs vides : les propositions restent dans les colonnes', $bv['statut'] === 'terminee' && $bv['positif'] === 'Positif proposé.' && $bv['diagnostic'] === 'Diagnostic proposé.'
+    && $bv['reco'] === 'Reco proposée.' && json_decode((string) $bv['causes'], true) === ['production'] && (int) $bv['sentiment'] === 3 && $bv['execution'] === 'raccourcis' && $bv['clients'] === 'mitiges',
+    json_encode(array_intersect_key($bv, array_flip(['positif', 'diagnostic', 'reco', 'causes', 'sentiment', 'execution', 'clients']))));
+verifie('… toujours proposées, personne ne les a validées', count(array_filter($rb, static fn ($e) => ($e['statut'] ?? null) === 'propose' && ($e['par'] ?? null) === null)) === 7, json_encode($rb));
+verifie('… l’envoi reste bloqué', vaEnvoiBloque(brute($tv1), time()) === '7 champs proposés à valider', var_export(vaEnvoiBloque(brute($tv1), time()), true));
+$r = putRapport($tv1, ['positif' => '', 'phrase' => '', 'reco' => '', 'causes' => [], 'sentiment' => 0, 'qui' => 'Claire Bureau']);
+$bv = brute($tv1); $rb = rapportDe($tv1)['brouillon'] ?? [];
+verifie('PUT /suivi/rapport aux champs vides : rien d’effacé, rien de validé', $bv['positif'] === 'Positif proposé.' && $bv['reco'] === 'Reco proposée.' && (int) $bv['sentiment'] === 3
+    && json_decode((string) $bv['causes'], true) === ['production'] && ($rb['positif']['statut'] ?? null) === 'propose' && ($rb['reco']['statut'] ?? null) === 'propose'
+    && ($r['envoiBloque'] ?? null) === '7 champs proposés à valider', json_encode([$bv['positif'], $bv['reco'], $rb['positif'] ?? null, $r['envoiBloque'] ?? null]));
+$tv2 = visiteAuBrouillon(['phrase' => ['valeur' => 'Phrase proposée.', 'passages' => [0]]]);
+putRapport($tv2, ['phrase' => '', 'qui' => 'Claire Bureau']);
+verifie('… la phrase vidée garde la proposition, toujours proposée', (rapportDe($tv2)['phrase'] ?? null) === 'Phrase proposée.' && (rapportDe($tv2)['brouillon']['phrase']['statut'] ?? null) === 'propose', json_encode(rapportDe($tv2)));
+putRapport($tv2, ['phrase' => 'Phrase du bureau.', 'qui' => 'Claire Bureau']);
+verifie('… corrigée par un texte : validée (Ruling L)', (rapportDe($tv2)['phrase'] ?? null) === 'Phrase du bureau.' && (rapportDe($tv2)['brouillon']['phrase']['statut'] ?? null) === 'valide');
+
+echo "Revue finale 2 : le fichier déposé arrive en morceaux de 5 Mo\n";
+$m1 = visiteEnregistree('Marie Conseil', false);
+$r = morceau($m1, 'dep2', 2, 3, 'CCC');
+verifie('morceau 2 / 3 reçu en premier : 200, f1-00002, pas encore à transcrire', http_response_code() === 200 && vaFichiers($m1) === ['f1-00002.mp4'] && vaTranscription($m1)['statut'] === 'enregistrement'
+    && ($r['recus'] ?? null) === 1 && ($r['total'] ?? null) === 3, json_encode([$r, fichiers($m1), vaTranscription($m1)['statut'] ?? null]));
+verifie('… segments attendus : f1 = 3', (json_decode((string) vaTranscription($m1)['segments_attendus'], true)['f1'] ?? null) === 3, (string) vaTranscription($m1)['segments_attendus']);
+morceau($m1, 'dep2', 0, 3, 'AAA');
+$r = morceau($m1, 'dep2', 0, 3, 'autre chose');
+verifie('le morceau 0 rejoué : 200, déjà reçu, pas réécrit', http_response_code() === 200 && !empty($r['deja']) && file_get_contents(vaChemin($m1) . '/f1-00000.mp4') === 'AAA', json_encode($r));
+verifie('… toujours pas à transcrire (2 / 3)', vaTranscription($m1)['statut'] === 'enregistrement');
+$r = morceau($m1, 'dep2', 1, 3, 'BBB');
+verifie('le dernier morceau : à transcrire', http_response_code() === 200 && vaTranscription($m1)['statut'] === 'a_transcrire' && ($r['complet'] ?? null) === true, json_encode($r));
+verifie('… trois morceaux du segment f1, dans l’ordre', array_keys(vaSegments($m1)) === ['f1'] && array_values(vaSegments($m1)['f1']) === ['f1-00000.mp4', 'f1-00001.mp4', 'f1-00002.mp4'], json_encode(vaSegments($m1)));
+$r = morceau($m1, 'dep2', 1, 3, 'BBB');
+verifie('un morceau rejoué après le dernier : 200, rien ne change', http_response_code() === 200 && !empty($r['deja']) && vaTranscription($m1)['statut'] === 'a_transcrire');
+$r = morceau($m1, 'dep2', 3, 3, 'x');
+verifie('index hors du total : 422', http_response_code() === 422, json_encode($r));
+$r = morceau($m1, 'dep2', 0, 0, 'x');
+verifie('total nul : 422', http_response_code() === 422, json_encode($r));
+$r = morceau($m1, '../x', 0, 1, 'x');
+verifie('dépôt illisible : 422', http_response_code() === 422, json_encode($r));
+$r = morceau($m1, 'dep9', 0, 2, str_repeat('a', 5 * 1048576 + 1));
+verifie('un morceau de plus de 5 Mo : 413, son message', http_response_code() === 413 && str_contains((string) ($r['error'] ?? ''), '5 Mo'), json_encode($r));
+$r = morceau($m1, 'dep9', 0, 2, 'x', 'text/plain');
+verifie('un morceau qui n’est pas du son : 415', http_response_code() === 415, json_encode($r));
+$r = morceau($m1, 'dep9', 0, 2, 'x', 'video/mp4');
+verifie('video/mp4 accepté', http_response_code() === 200, json_encode($r));
+verifie('les refus n’écrivent rien ; un nouveau dépôt remplace l’ancien f1 et n’est plus à transcrire', fichiers($m1) === ['.depot', 'f1-00000.mp4'] && vaTranscription($m1)['statut'] === 'enregistrement',
+    json_encode([fichiers($m1), vaTranscription($m1)['statut']]));
+morceau($m1, 'dep9', 1, 2, 'DDD', 'video/mp4');
+verifie('… complet : à transcrire', vaTranscription($m1)['statut'] === 'a_transcrire');
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['terminee', $m1]);
+$m2 = visiteEnregistree();
+morceau($m2, 'dep3', 1, 3, 'deux-'); morceau($m2, 'dep3', 2, 3, 'trois'); morceau($m2, 'dep3', 0, 3, 'un-');
+$APPELS = []; $REPONSES = [[200, scribe([['bonjour', 0.0, 1.0, 'speaker_0']])]];
+$r = vaTranscrire($m2);
+verifie('transcrit : un seul fichier f1, ses morceaux recollés dans l’ordre', $r['ok'] === true && count($APPELS) === 1 && ($APPELS[0]['contenu'] ?? null) === 'un-deux-trois' && ($APPELS[0]['mime'] ?? null) === 'audio/mp4',
+    json_encode([$r, array_map(static fn ($a) => [$a['contenu'], $a['mime']], $APPELS)]));
+verifie('… l’audio effacé', !is_dir(vaChemin($m2)) && !empty(vaTranscription($m2)['audio_efface_le']));
+$r = morceau($m2, 'dep3', 2, 3, 'trois');
+verifie('… un morceau en retard après la transcription : 200, rien d’écrit', http_response_code() === 200 && !empty($r['ignoree']) && !is_dir(vaChemin($m2)) && vaTranscription($m2)['statut'] === 'transcrite', json_encode($r));
+$r = morceau($m2, 'dep4', 0, 1, 'nouveau');
+verifie('… un nouveau dépôt après la transcription : gardé, à transcrire de nouveau', http_response_code() === 200 && vaTranscription($m2)['statut'] === 'a_transcrire' && vaTranscription($m2)['audio_efface_le'] === null, json_encode($r));
+finSegments($m2, ['s1abcd' => 1]);
+verifie('la fin de la tablette garde le f1 attendu', (json_decode((string) vaTranscription($m2)['segments_attendus'], true) ?? null) === ['f1' => 1, 's1abcd' => 1], (string) vaTranscription($m2)['segments_attendus']);
+
+echo "Revue finale 3 : deux segments du même numéro ne se confondent pas\n";
+$n3 = visiteEnregistree();
+tranche($n3, 's1k2x9', '0', 'tablette A'); tranche($n3, 's1b7q3', '0', 'tablette B'); tranche($n3, 's10a000', '0', 'dix'); tranche($n3, 's2zzzz', '0', 'deux');
+verifie('deux segments s1 de parts différentes : deux fichiers', in_array('s1k2x9-00000.webm', fichiers($n3), true) && in_array('s1b7q3-00000.webm', fichiers($n3), true)
+    && file_get_contents(vaChemin($n3) . '/s1k2x9-00000.webm') === 'tablette A' && file_get_contents(vaChemin($n3) . '/s1b7q3-00000.webm') === 'tablette B', json_encode(fichiers($n3)));
+morceau($n3, 'dep5', 0, 1, 'fichier');
+verifie('… l’ordre : f1, puis par numéro (s1…, s2…, s10…), puis par la part tirée au sort', array_keys(vaSegments($n3)) === ['f1', 's1b7q3', 's1k2x9', 's2zzzz', 's10a000'], json_encode(array_keys(vaSegments($n3))));
+verifie('… un ancien nom sans part tirée au sort se range avec son numéro', (static function (): bool {
+    $d = vaDossier(4250); foreach (['s2-00000.webm', 's1-00000.webm', 's1abcd-00000.webm', 's12-00000.webm'] as $x) { file_put_contents($d . '/' . $x, 'x'); }
+    $k = array_keys(vaSegments(4250)); vaEffacer(4250);
+    return $k === ['s1', 's1abcd', 's2', 's12'];
+})());
+
+echo "Revue finale 6 : audio_efface_le seulement quand l'audio est vraiment effacé\n";
+$e6 = visiteEnregistree();
+tranche($e6, 's1abcd', '0', 'son'); finSegments($e6, ['s1abcd' => 1]);
+// Un sous-dossier non vide : rmdir échoue, le dossier de la visite reste.
+@mkdir(vaChemin($e6) . '/coince', 0700); file_put_contents(vaChemin($e6) . '/coince/x', 'x');
+$REPONSES = [[200, scribe([['bonjour', 0.0, 1.0, 'speaker_0']])]];
+$r = vaTranscrire($e6);
+verifie('transcrite, l’effacement raté : audio_efface_le pas posé', $r['ok'] === true && vaTranscription($e6)['statut'] === 'transcrite' && is_dir(vaChemin($e6)) && vaTranscription($e6)['audio_efface_le'] === null,
+    json_encode([$r, vaTranscription($e6)['audio_efface_le']]));
+@unlink(vaChemin($e6) . '/coince/x'); @rmdir(vaChemin($e6) . '/coince');
+vaPurger(time());
+verifie('… la purge l’efface ensuite et le pose', !is_dir(vaChemin($e6)) && !empty(vaTranscription($e6)['audio_efface_le']));
 
 echo "Effacer une visite efface son audio\n";
 http_response_code(200); $GLOBALS['corps'] = ['qui' => 'Claire Bureau'];
