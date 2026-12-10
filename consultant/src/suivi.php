@@ -415,11 +415,11 @@ function suModelesDefaut(): array
     $sigFr = "L’équipe L’Atelier by"; $sigNl = "Het team van L’Atelier by"; $sigEn = "The L’Atelier by team"; $sigDe = "Ihr Team von L’Atelier by";
     return [
         'annonce' => ['nom' => 'Annonce de visite', 'quand' => 'à J−n, pour une visite annoncée (jamais pour une inopinée)',
-            'vars' => ['magasin', 'date', 'heure', 'duree', 'type', 'consultant', 'visio', 'photos', 'sujets', 'lien'], 'textes' => [
-            'fr' => ['sujet' => 'Visite du {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\n{consultant} passera à {magasin} le {date} à {heure} (environ {duree}).\nType de visite : {type}.\n\n{visio}\n\n{photos}\n\nCe que nous regarderons ensemble :\n\n{sujets}\n\nSi ce créneau ne vous convient pas, répondez à ce courriel.\n\nVos rapports de visite et vos points à travailler sont sur votre page : {lien}\n\nÀ bientôt,\n" . $sigFr],
-            'nl' => ['sujet' => 'Bezoek op {date} om {heure} — {magasin}', 'corps' => "Beste,\n\n{consultant} komt op {date} om {heure} langs in {magasin} (ongeveer {duree}).\nSoort bezoek: {type}.\n\n{visio}\n\n{photos}\n\nWat we samen bekijken:\n\n{sujets}\n\nKomt dit moment niet gelegen? Beantwoord dan deze e-mail.\n\nUw bezoekverslagen en werkpunten vindt u op uw pagina: {lien}\n\nTot binnenkort,\n" . $sigNl],
-            'en' => ['sujet' => 'Visit on {date} at {heure} — {magasin}', 'corps' => "Hello,\n\n{consultant} will visit {magasin} on {date} at {heure} (about {duree}).\nType of visit: {type}.\n\n{visio}\n\n{photos}\n\nWhat we will look at together:\n\n{sujets}\n\nIf this time does not suit you, please reply to this email.\n\nYour visit reports and the points to work on are on your page: {lien}\n\nSee you soon,\n" . $sigEn],
-            'de' => ['sujet' => 'Besuch am {date} um {heure} — {magasin}', 'corps' => "Guten Tag,\n\n{consultant} besucht {magasin} am {date} um {heure} (etwa {duree}).\nArt des Besuchs: {type}.\n\n{visio}\n\n{photos}\n\nWas wir gemeinsam ansehen:\n\n{sujets}\n\nFalls der Termin nicht passt, antworten Sie bitte auf diese E-Mail.\n\nIhre Besuchsberichte und Arbeitspunkte finden Sie auf Ihrer Seite: {lien}\n\nBis bald,\n" . $sigDe]]],
+            'vars' => ['magasin', 'date', 'heure', 'duree', 'type', 'consultant', 'visio', 'enregistrement', 'photos', 'sujets', 'lien'], 'textes' => [
+            'fr' => ['sujet' => 'Visite du {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\n{consultant} passera à {magasin} le {date} à {heure} (environ {duree}).\nType de visite : {type}.\n\n{visio}\n\n{enregistrement}\n\n{photos}\n\nCe que nous regarderons ensemble :\n\n{sujets}\n\nSi ce créneau ne vous convient pas, répondez à ce courriel.\n\nVos rapports de visite et vos points à travailler sont sur votre page : {lien}\n\nÀ bientôt,\n" . $sigFr],
+            'nl' => ['sujet' => 'Bezoek op {date} om {heure} — {magasin}', 'corps' => "Beste,\n\n{consultant} komt op {date} om {heure} langs in {magasin} (ongeveer {duree}).\nSoort bezoek: {type}.\n\n{visio}\n\n{enregistrement}\n\n{photos}\n\nWat we samen bekijken:\n\n{sujets}\n\nKomt dit moment niet gelegen? Beantwoord dan deze e-mail.\n\nUw bezoekverslagen en werkpunten vindt u op uw pagina: {lien}\n\nTot binnenkort,\n" . $sigNl],
+            'en' => ['sujet' => 'Visit on {date} at {heure} — {magasin}', 'corps' => "Hello,\n\n{consultant} will visit {magasin} on {date} at {heure} (about {duree}).\nType of visit: {type}.\n\n{visio}\n\n{enregistrement}\n\n{photos}\n\nWhat we will look at together:\n\n{sujets}\n\nIf this time does not suit you, please reply to this email.\n\nYour visit reports and the points to work on are on your page: {lien}\n\nSee you soon,\n" . $sigEn],
+            'de' => ['sujet' => 'Besuch am {date} um {heure} — {magasin}', 'corps' => "Guten Tag,\n\n{consultant} besucht {magasin} am {date} um {heure} (etwa {duree}).\nArt des Besuchs: {type}.\n\n{visio}\n\n{enregistrement}\n\n{photos}\n\nWas wir gemeinsam ansehen:\n\n{sujets}\n\nFalls der Termin nicht passt, antworten Sie bitte auf diese E-Mail.\n\nIhre Besuchsberichte und Arbeitspunkte finden Sie auf Ihrer Seite: {lien}\n\nBis bald,\n" . $sigDe]]],
         'deplacee' => ['nom' => 'Visite déplacée', 'quand' => 'quand une visite annoncée change de date ou d’heure après l’annonce',
             'vars' => ['magasin', 'date_avant', 'date', 'heure', 'type', 'consultant', 'lien'], 'textes' => [
             'fr' => ['sujet' => 'Visite déplacée au {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\nLa visite prévue le {date_avant} est déplacée au {date} à {heure}, avec {consultant}.\nType de visite : {type}.\n\nSi ce nouveau créneau ne vous convient pas, répondez à ce courriel.\n\n" . $sigFr],
@@ -477,7 +477,7 @@ function suModele(string $code, string $l): array
     $m = suModeles()[$code] ?? null;
     if ($m === null) { return ['sujet' => '', 'corps' => '']; }
     $t = $m['textes'][$l] ?? $m['textes']['fr'];
-    return $code === 'rapport' ? suModeleAvecRappel($t) : ($code === 'annonce' ? suAvecPhotos(suAvecVisio($t)) : $t);
+    return $code === 'rapport' ? suModeleAvecRappel($t) : ($code === 'annonce' ? suAvecEnregistrement(suAvecPhotos(suAvecVisio($t))) : $t);
 }
 
 /**
@@ -514,6 +514,43 @@ function suAvecPhotos(array $t): array
     array_splice($p, $at, 0, ['{photos}']);
     $t['corps'] = implode("\n\n", $p);
     return $t;
+}
+
+/**
+ * L'enregistrement de la visio est annoncé dans CHAQUE ordre du jour d'une visio d'un type à rapport automatique (lot 3,
+ * 10/12/2026). Un texte réécrit dans Qui fait quoi avant n'a pas {enregistrement} : il s'insère comme paragraphe juste
+ * après {visio} (après celui du type de visite, à la fin sinon). {enregistrement} est vide hors de ces visites : son
+ * paragraphe disparaît au rendu. Pur : le banc le vérifie.
+ */
+function suAvecEnregistrement(array $t): array
+{
+    $corps = (string) ($t['corps'] ?? '');
+    if (str_contains($corps, '{enregistrement}')) { return $t; }
+    $p = preg_split('/\n\s*\n/u', trim(str_replace("\r", '', $corps))) ?: [];
+    $at = count($p);
+    foreach (['{visio}', '{type}'] as $cle) {
+        foreach ($p as $i => $x) { if (str_contains($x, $cle)) { $at = $i + 1; break 2; } }
+    }
+    array_splice($p, $at, 0, ['{enregistrement}']);
+    $t['corps'] = implode("\n\n", $p);
+    return $t;
+}
+
+/**
+ * Le paragraphe {enregistrement} de l'ordre du jour (maquette lot3/apres-courriel.png) : une visite en visio dont le type a
+ * le rapport automatique (`rapport_auto`, figé à la création) ; vide sinon (le paragraphe disparaît). L'accord se demande
+ * au début de l'appel : sans lui, rien n'est enregistré.
+ */
+function suEnregistrementPhrase(array $v, string $l): string
+{
+    if (($v['mode'] ?? '') !== 'visio' || empty($v['rapport_auto'])) { return ''; }
+    $ph = [
+        'fr' => 'Avec votre accord, la visio sera enregistrée pour écrire le rapport : nous vous le demanderons au début de l’appel. Les personnes présentes à l’écran sont enregistrées aussi. Le son est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles ; chez nous, il est effacé dès la transcription faite. Sans accord, rien n’est enregistré.',
+        'nl' => 'Met uw toestemming wordt de videoconferentie opgenomen om het verslag te schrijven: we vragen het u aan het begin van het gesprek. De personen die in beeld zijn, worden ook opgenomen. Het geluid wordt uitgeschreven door ElevenLabs, dat het bewaart volgens zijn gebruikelijke voorwaarden; bij ons wordt het gewist zodra de transcriptie klaar is. Zonder toestemming wordt niets opgenomen.',
+        'en' => 'With your consent, the video call will be recorded to write the report: we will ask you at the start of the call. The people on screen are recorded too. The sound is transcribed by ElevenLabs, which keeps it under its usual terms; on our side, it is deleted as soon as the transcription is done. Without consent, nothing is recorded.',
+        'de' => 'Mit Ihrem Einverständnis wird die Videokonferenz aufgezeichnet, um den Bericht zu schreiben: Wir fragen Sie zu Beginn des Gesprächs danach. Die Personen im Bild werden ebenfalls aufgezeichnet. Der Ton wird von ElevenLabs transkribiert, das ihn nach seinen üblichen Bedingungen aufbewahrt; bei uns wird er gelöscht, sobald die Transkription fertig ist. Ohne Einverständnis wird nichts aufgezeichnet.',
+    ];
+    return $ph[$l] ?? $ph['fr'];
 }
 
 /**
@@ -646,7 +683,7 @@ function suVarsExemple(string $l, ?string $shop = null): array
         'en' => 'A solid quarter; bread runs out at the end of the day.', 'de' => 'Ein starkes Quartal; am Ende des Tages fehlt Brot.'];
     return ['magasin' => $shop !== '' ? suCourt($shop) : 'Halle', 'date' => suDateLongue($j, $l), 'date_avant' => suDateLongue(date('Y-m-d', strtotime('+1 day')), $l),
         'heure' => '10:00', 'duree' => '120 min', 'type' => suTypeNom('bilan', $l), 'consultant' => 'Sam V.', 'sujets' => $suj[$l] ?? $suj['fr'],
-        'phrase' => $phr[$l] ?? $phr['fr'], 'points' => $pts[$l] ?? $pts['fr'], 'piece' => suL('piece_pdf', $l), 'visio' => suVisioPhrase(['mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij'], $l), 'lien' => $shop !== '' ? suLien($shop) : rtrim(rapBaseUrl(), '/') . '/suivi/']
+        'phrase' => $phr[$l] ?? $phr['fr'], 'points' => $pts[$l] ?? $pts['fr'], 'piece' => suL('piece_pdf', $l), 'visio' => suVisioPhrase(['mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij'], $l), 'enregistrement' => suEnregistrementPhrase(['mode' => 'visio', 'rapport_auto' => 1], $l), 'lien' => $shop !== '' ? suLien($shop) : rtrim(rapBaseUrl(), '/') . '/suivi/']
         + suOutilsExemple($l);
 }
 
@@ -890,7 +927,7 @@ function suVarsVisite(array $v, string $l, ?array $prep = null): array
     $sujets = array_values(array_map(static fn ($p) => (string) $p['libelle'], array_filter($prep['points'], static fn ($p) => $p['odj'])));
     return ['date' => suDateLongue((string) $v['prevu_le'], $l), 'heure' => (string) $v['debut_h'], 'duree' => (int) $v['duree_min'] . ' min',
         'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => (string) $v['consultant_nom'], 'sujets' => $sujets,
-        'visio' => suVisioPhrase($v, $l), 'photos' => suPhotosPhrase($v, $l)];
+        'visio' => suVisioPhrase($v, $l), 'enregistrement' => suEnregistrementPhrase($v, $l), 'photos' => suPhotosPhrase($v, $l)];
 }
 
 /** La phrase de visio suivie du lien, pour une visite en visio qui a son lien ; vide sinon (le paragraphe disparaît). */

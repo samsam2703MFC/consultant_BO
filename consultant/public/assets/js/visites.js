@@ -444,6 +444,12 @@
 .vi .tb-enr-l{display:flex;align-items:center;gap:12px;width:calc(100% - 48px);max-width:1192px;margin:12px auto 0;padding:10px 16px;background:var(--color-surface);border:1px solid var(--color-border-secondary);border-radius:12px;font:400 14px var(--font-ui);color:var(--color-text);text-align:left;cursor:pointer}
 .vi .tb-enr-l .tb-enr-pt{width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:var(--color-text-muted)}.vi .tb-enr-l .tb-enr-pt.on{background:#B3261E}
 .vi .tb-enr-l b{font-weight:600;font-variant-numeric:tabular-nums}.vi .tb-enr-l .sp{flex:1}.vi .tb-enr-l .lk{color:var(--color-primary);font-size:13px}
+/* La visio au bureau (lot 3, Task 6, maquette apres-bureau-visio.png) : le lien, l'accord coché au début de l'appel, « Enregistrer
+   l'appel » et « Déposer un fichier audio » ; deux colonnes séparées d'un filet, l'état en texte coloré. */
+.vi .tb-vis-t{display:flex;align-items:center;gap:12px;margin-bottom:12px}.vi .tb-acc.tb-vis h3{margin:0}.vi .tb-vis-t .sp{flex:1}.vi .tb-vis-t a.lk{color:var(--color-primary)}
+.vi.tab .tb-vis-t a.tb-b{flex:0 0 auto;text-decoration:none}
+.vi .tb-vis-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.vi .tb-vis-g>div+div{border-left:1px solid var(--color-border-tertiary);padding-left:18px}
+.vi .tb-acc.tb-vis p{margin:0}.vi .tb-acc.tb-vis p.sous{margin:0 0 14px}.vi .tb-vis .att{color:#9A5B00}.vi .tb-vis .ok{color:var(--green)}.vi .tb-vis .ko{color:var(--stop)}
 /* La loupe et la photo en grand passent au-dessus des barres de la tablette (haut 30, étapes 40) : sous elles, la croix,
    « Photo type », la note rapide et ‹ › étaient masquées. */
 .vi.tab .voir{z-index:50}.vi.tab .cq-l{z-index:51}
@@ -2569,8 +2575,18 @@
         return (j ? `<i class="l ${etapes[ici.idx[j - 1]].fait ? 'fait' : ''}"></i>` : '') + `<button data-a="etape" data-v="${i}" class="${st}"><span class="n">${x.fait && i !== cur ? '✓' : j + 1}</span><span class="t"><b>${esc(x.court)}</b><small>${esc(x.module && /^\d+ \/ \d+$/.test(x.etat) ? x.etat + ' vus' : x.etat)}</small></span>${x.ko ? `<em>${x.ko}</em>` : ''}</button>`; }).join('')}</div>` : '';
       const pos = ici.idx.indexOf(cur) + 1;
       return this.tabTop({ titre: 'Contrôle · ' + b.court, sous: esc(fmtDJ(v.prevu_le) + (v.commence_a ? ' · commencé à ' + fmtH(v.commence_a) : '') + ' · ' + this.typeNom(v.type)), retour: true, droite: prog })
-        + `<div class="tb-main tb-ctl">${['planifiee', 'confirmee'].includes(v.statut) ? (this.enregPossible(v) ? this.accordHtml(v) : `<div class="card alerte tb-dem"><div><b>Visite pas encore démarrée</b><div class="sm mu">prévue ${esc(fmtDJ(v.prevu_le))} à ${esc(v.debut_h || '')} — ouverte depuis le cockpit ou son QR code</div></div><span style="flex:1"></span><button class="btn p" data-a="demarrer" data-v="${esc(v.id)}">▶ Démarrer la visite</button></div>`) : this.enregBande(v)}${sous}<div class="tb-h"><div><div class="cap" style="margin:0">${ORD.findIndex(x => x[0] === ici.k) + 1} · ${esc(ici.nom)} · étape ${pos} sur ${ici.idx.length}${e.module ? ' · checklist' : ''}</div><h1>${esc(e.titre)}${e.info ? `<button class="og-ib" data-a="${esc(e.info)}" title="Pourquoi cet audit" aria-label="Pourquoi cet audit"><span class="og-i">i</span></button>` : ''}</h1></div><span style="flex:1"></span><div class="tb-pills">${pills}</div></div>`
+        + `<div class="tb-main tb-ctl">${this.ctlHaut(v)}${sous}<div class="tb-h"><div><div class="cap" style="margin:0">${ORD.findIndex(x => x[0] === ici.k) + 1} · ${esc(ici.nom)} · étape ${pos} sur ${ici.idx.length}${e.module ? ' · checklist' : ''}</div><h1>${esc(e.titre)}${e.info ? `<button class="og-ib" data-a="${esc(e.info)}" title="Pourquoi cet audit" aria-label="Pourquoi cet audit"><span class="og-i">i</span></button>` : ''}</h1></div><span style="flex:1"></span><div class="tb-pills">${pills}</div></div>`
         + `<div class="tb-step">${e.html()}</div>${nav}</div>` + barre;
+    }
+    /**
+     * Le haut de l'écran d'une visite : pas encore démarrée, la carte du démarrage (ou celle de l'accord, lot 3) ; en cours, la
+     * bande de l'enregistrement. Une visio d'un type à rapport automatique (au bureau) a d'abord sa carte Visio (Task 6).
+     */
+    ctlHaut(v) {
+      const planif = ['planifiee', 'confirmee'].includes(v.statut);
+      const dem = `<div class="card alerte tb-dem"><div><b>Visite pas encore démarrée</b><div class="sm mu">prévue ${esc(fmtDJ(v.prevu_le))} à ${esc(v.debut_h || '')} — ouverte depuis le cockpit ou son QR code</div></div><span style="flex:1"></span><button class="btn p" data-a="demarrer" data-v="${esc(v.id)}">▶ Démarrer la visite</button></div>`;
+      if (this.visioPossible(v)) { return this.visioHtml(v) + (planif ? dem : this.enregBande(v)); }
+      return planif ? (this.enregPossible(v) ? this.accordHtml(v) : dem) : this.enregBande(v);
     }
     /* --- le rapport automatique (lot 3, 10/12/2026) : l'accord, l'enregistrement sur place (visites-enreg.js) ---------- */
     /** La carte de l'accord se montre : un type à rapport automatique, sur la tablette qui sait enregistrer. */
@@ -2604,9 +2620,111 @@
     /** La case ou le nom changent : le bouton et l'heure, sans redessiner (le nom garde son curseur). */
     accMaj(id) {
       const A = this.acc[id] || {}; const el = [...this.host.querySelectorAll('.tb-acc')].find(x => x.dataset.acc === String(id)); if (!el) { return; }
-      const pret = !!(A.ok && String(A.par || '').trim());
-      const go = el.querySelector('[data-a="demarrer-enreg"]'); if (go) { go.disabled = !pret; }
-      const le = el.querySelector('[data-acc-le]'); if (le) { le.textContent = pret && A.le ? 'accepté à ' + A.le : ''; if (this.lngTab() === 'nl' && window.VI_NL) { window.VI_NL.traduire(le); } }
+      const pret = !!(A.ok && String(A.par || '').trim()); const visio = !!el.dataset.accVisio;
+      ['demarrer-enreg', 'enreg-appel', 'depot-ouvrir'].forEach(a => { const b = el.querySelector(`[data-a="${a}"]`); if (b) { b.disabled = !pret || (a === 'depot-ouvrir' && this.depotEnCours(id)); } });
+      // La carte Visio écrit l'heure seule (« 09:31 »), la tablette sur place « accepté à 09:31 ».
+      const le = el.querySelector('[data-acc-le]'); if (le) { le.textContent = pret && A.le ? (visio ? A.le : 'accepté à ' + A.le) : ''; if (this.lngTab() === 'nl' && window.VI_NL) { window.VI_NL.traduire(le); } }
+    }
+    /* --- la visio au bureau (lot 3, Task 6) : le même écran, ouvert dans le navigateur du bureau -------------------------- */
+    /** La carte Visio se montre : une visite en visio d'un type à rapport automatique, sur l'écran qui sait enregistrer. */
+    visioPossible(v) { return !!(v && v.mode === 'visio' && this.enregPossible(v)); }
+    depotEnCours(id) { const d = (this.depot || {})[String(id)]; return !!(d && d.etat === 'envoi'); }
+    /**
+     * La carte Visio (maquette apres-bureau-visio.png) : le lien et « Ouvrir la visio ↗ » ; l'accord coché au début de l'appel, le
+     * nom et l'heure ; « Enregistrer l'appel » (le son de l'onglet et le micro, Chrome et Edge) tant qu'aucun enregistrement n'a
+     * commencé — ensuite la bande de l'enregistrement, sous la carte, a Pause, Reprendre et Arrêter ; « Déposer un fichier
+     * audio », le repli. Sans l'accord et le nom, les deux boutons sont grisés : personne n'est enregistré sans accord.
+     */
+    visioHtml(v) {
+      const id = String(v.id); const E = v.enreg || {}; const donne = !!E.accordLe;
+      const A = this.acc[id] || (this.acc[id] = { ok: false, par: '', le: null });
+      const ok = donne || A.ok; const par = donne ? (E.accordPar || '') : A.par; const le = donne ? fmtH(E.accordLe) : A.le;
+      const pret = donne || (A.ok && !!String(A.par).trim());
+      const lien = String(v.visioLien || '').trim(); const court = lien.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+      const R = window.Enregistreur; const commence = this.enregEnregistre(v) || !!(R && R.de(id));
+      const msg = (this.visMsg || {})[id]; const d = (this.depot || {})[id];
+      const etatDepot = !d ? 'Sinon : le fichier exporté de l’outil de visio (Meet, Teams, Zoom…).'
+        : d.etat === 'envoi' ? `<span>${esc(d.nom)} · envoi…</span>` : d.etat === 'recu' ? `<span class="ok">${esc(d.nom)} · reçu, transcription en cours</span>` : `<span class="ko">${esc(d.nom)} · ${esc(d.msg)}</span>`;
+      return `<div class="tb-acc tb-vis" data-acc="${esc(id)}" data-acc-visio="1"><div class="tb-vis-t"><h3>Visio</h3>`
+        + (lien ? `<a class="lk" href="${esc(lien)}" target="_blank" rel="noopener">${esc(court)}</a><span class="sp"></span><a class="tb-b" href="${esc(lien)}" target="_blank" rel="noopener">Ouvrir la visio ↗</a>` : '') + '</div>'
+        + `<div class="tb-vis-g"><div><div class="tb-acc-l" style="margin-bottom:8px"><label class="tb-acc-ck"><input type="checkbox" data-a="acc-ok" data-v="${esc(id)}" ${ok ? 'checked' : ''} ${donne ? 'disabled' : ''}>Accord pour l’enregistrement</label>`
+        + `<input class="tb-acc-nom" data-f="acc|${esc(id)}" value="${esc(par)}" placeholder="Nom de qui accepte" aria-label="Nom de qui accepte" ${donne ? 'disabled' : ''}><span class="mu" data-acc-le>${pret && le ? esc(le) : ''}</span></div>`
+        + '<p class="mu">Annoncé dans l’ordre du jour, coché au début de l’appel. Les personnes à l’écran sont enregistrées aussi ; le son est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles.</p></div><div>'
+        + (commence ? '' : `<div class="tb-acc-l" style="margin-bottom:6px"><button class="tb-b p" data-a="enreg-appel" data-v="${esc(id)}" ${pret ? '' : 'disabled'}>Enregistrer l’appel</button></div>`
+          + `<p class="mu sous">${msg ? `<span class="att">${esc(msg)}</span>` : 'Le son de l’onglet de la visio et votre micro. Chrome et Edge.'}</p>`)
+        + `<div class="tb-acc-l" style="margin-bottom:6px"><button class="tb-b" data-a="depot-ouvrir" data-v="${esc(id)}" ${pret && !this.depotEnCours(id) ? '' : 'disabled'}>Déposer un fichier audio</button></div><p class="mu">${etatDepot}</p></div></div></div>`;
+    }
+    /** L'accord de la carte Visio part (par la file) s'il n'est pas encore donné ; faux sans la case et le nom. */
+    visioAccord(vis) {
+      if (this.enregAccord(vis)) { return true; }
+      const A = this.acc[String(vis.id)] || {}; const par = String(A.par || '').trim();
+      if (!A.ok || !par) { this.dire('Cochez l’accord et écrivez le nom de qui accepte.'); return false; }
+      vis.enreg = Object.assign({}, vis.enreg, { accordLe: maintenant() + ':00', accordPar: par });
+      this._accord = this.ecrire({ method: 'POST', path: '/visites/' + encodeURIComponent(vis.id) + '/accord', body: { par, qui: this.qui() }, apres: 'accord' });
+      return true;
+    }
+    /** « Enregistrer l'appel » : l'accord, la visite démarrée si elle ne l'est pas, puis le son de l'onglet et le micro. */
+    enregAppel(id) {
+      const vis = this.visite(id); if (!vis || !this.visioAccord(vis)) { return; }
+      // Le partage d'écran se demande dans le geste du clic : avant toute autre attente.
+      this.enregVisio(vis);
+      if (vis.statut !== 'en_cours') { this.majVisite(vis.id, { statut: 'en_cours' }); const b = this.boutique(vis.shop); if (b) { b.visiteEnCours = vis.id; } }
+    }
+    /**
+     * Une session d'enregistrement de la visio : getDisplayMedia (l'onglet de la visio, « partager l'audio » coché ; la piste vidéo
+     * arrêtée aussitôt) et le micro, mélangés par un AudioContext dans un MediaStreamDestination que l'Enregistreur enregistre.
+     * Sans son d'onglet (Firefox, Safari, case décochée) : une ligne le dit, rien n'enregistre, le dépôt d'un fichier reste. Le
+     * partage arrêté dans le navigateur coupe la session (« Reprendre »). Tout se ferme à l'arrêt : partage, micro, AudioContext.
+     */
+    async enregVisio(vis) {
+      const id = String(vis.id); const R = window.Enregistreur; const md = navigator.mediaDevices;
+      if (!R || R.de(id)) { return; }
+      this.visMsg = this.visMsg || {}; delete this.visMsg[id];
+      const SANS_SON = 'Pas de son de l’onglet (Chrome ou Edge, « Partager l’audio » coché) : déposez plutôt le fichier de la visio.';
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!md || !md.getDisplayMedia || !Ctx || !window.MediaRecorder) { this.visMsg[id] = SANS_SON; this.rendre(); return; }
+      let ecran;
+      try { ecran = await md.getDisplayMedia({ video: true, audio: true }); } catch (e) { this.rendre(); return; } // partage annulé
+      const tout = f => { if (f && f.getTracks) { f.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* fermée */ } }); } };
+      ecran.getVideoTracks().forEach(t => { try { t.stop(); } catch (e) { /* fermée */ } });
+      const sons = ecran.getAudioTracks();
+      if (!sons.length) { tout(ecran); this.visMsg[id] = SANS_SON; this.rendre(); return; }
+      let micro = null;
+      try { micro = await md.getUserMedia({ audio: true }); } catch (e) { micro = null; }
+      let ctx = null;
+      const fermer = () => { tout(ecran); tout(micro); if (ctx && ctx.state !== 'closed') { try { ctx.close(); } catch (e) { /* fermé */ } } };
+      let r;
+      try {
+        ctx = new Ctx(); const dest = ctx.createMediaStreamDestination();
+        ctx.createMediaStreamSource(ecran).connect(dest);
+        if (micro) { ctx.createMediaStreamSource(micro).connect(dest); }
+        r = new R({ visite: id, flux: dest.stream, fermer });
+        sons.forEach(t => t.addEventListener('ended', () => r.coupe()));
+        await r.demarrer();
+      } catch (e) { fermer(); this.visMsg[id] = 'Enregistrement impossible dans ce navigateur : déposez plutôt le fichier de la visio.'; this.enregMaj(id); this.rendre(); return; }
+      if (!micro) { this.dire('Micro indisponible : seul le son de l’onglet est enregistré.'); }
+      this.enregMaj(id);
+    }
+    /**
+     * « Déposer un fichier audio » : le fichier exporté de l'outil de visio, POST /visites/{id}/audio/fichier (multipart `fichier`),
+     * après l'accord (envoyé d'abord s'il attend dans la file) ; « reçu, transcription en cours » ou la raison du refus.
+     */
+    async deposerFichier(id, f) {
+      const vis = this.visite(id); if (!vis || !f || !this.visioAccord(vis)) { return; }
+      id = String(vis.id); this.depot = this.depot || {};
+      this.depot[id] = { etat: 'envoi', nom: f.name || 'fichier' }; this.rendre();
+      try { await this._accord; } catch (e) { /* la file le garde */ }
+      const fd = new FormData(); fd.append('fichier', f, f.name || 'fichier');
+      let r = null; let j = null;
+      try { r = await fetch(this.api('/visites/' + encodeURIComponent(id) + '/audio/fichier'), { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: fd }); j = await r.json().catch(() => null); }
+      catch (e) { r = null; }
+      const D = this.depot[id];
+      if (r && r.ok) { D.etat = 'recu'; }
+      else {
+        D.etat = 'erreur';
+        D.msg = !r ? 'pas de réseau : réessayez' : r.status === 409 ? 'l’accord n’est pas encore arrivé : réessayez' : r.status === 413 ? 'fichier trop lourd' : r.status === 415 ? 'ce n’est pas un fichier audio' : 'refusé' + (j && j.error ? ' : ' + j.error : ' (' + r.status + ')');
+      }
+      this.rendre();
     }
     /** « Démarrer et enregistrer » : l'accord part par la file, l'enregistrement commence, la visite démarre. */
     demarrerEnreg(id) {
@@ -2625,6 +2743,8 @@
     async enregDemarrer(vis) {
       const id = String(vis.id); const E = window.Enregistreur;
       if (!E || E.de(id)) { return; }
+      // La visio au bureau reprend par le partage de l'onglet, pas par le micro seul.
+      if (this.visioPossible(vis)) { return this.enregVisio(vis); }
       try { await new E({ visite: id }).demarrer(); } catch (e) { this.dire('Micro indisponible : la visite continue sans enregistrement, le constat reste à écrire.'); }
       this.enregMaj(id);
     }
@@ -2935,6 +3055,10 @@
       // Le rapport automatique (lot 3) : la case de l'accord, démarrer en enregistrant, Pause / Reprendre / Arrêter.
       if (a === 'acc-ok') { const A = this.acc[v] || (this.acc[v] = { ok: false, par: '', le: null }); A.ok = !!el.checked; A.le = A.ok ? maintenant().slice(11) : null; this.accMaj(v); return; }
       if (a === 'demarrer-enreg') { this.demarrerEnreg(v); return; }
+      if (a === 'enreg-appel') { this.enregAppel(v); return; }
+      // Le sélecteur de fichier hors de l'écran : un rendu pendant que le bureau choisit son fichier (la file qui se vide,
+      // l'accord relu) ne le remplace pas, et le choix arrive.
+      if (a === 'depot-ouvrir') { const i = this._choix = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*,video/mp4'; i.addEventListener('change', () => { if (i.files && i.files[0]) { this.deposerFichier(v, i.files[0]); } this._choix = null; }); i.click(); return; }
       if (a === 'enreg-pause') { const r = window.Enregistreur && window.Enregistreur.de(v); if (r) { r.pause(); } return; }
       if (a === 'enreg-reprendre') { const r = window.Enregistreur && window.Enregistreur.de(v); if (r) { r.reprendre(); } else { const vis = this.visite(v); if (vis) { this.enregDemarrer(vis); } } return; }
       if (a === 'enreg-stop') { if (window.Enregistreur) { window.Enregistreur.finir(v); } return; }

@@ -1,17 +1,20 @@
-/* Lot 3, Task 5 : la tablette RÉELLE — l'accord, l'enregistrement sur place, l'étape « constat » facultative — vérifiée et
- * photographiée, à comparer aux maquettes apres-tablette-accord.png et apres-tablette-enregistrement.png (generer.js) :
+/* Lot 3, Tasks 5 et 6 : la tablette RÉELLE — l'accord, l'enregistrement sur place, l'étape « constat » facultative ; la visio
+ * au bureau (Task 6) — vérifiée et photographiée, à comparer aux maquettes apres-tablette-accord.png, apres-tablette-enregistrement.png
+ * et apres-bureau-visio.png (generer.js) :
  *   reel-tablette-accord.png          la carte « Enregistrer la visite ? », case cochée et nom donné ;
  *   reel-tablette-enregistrement.png  la bande de l'enregistrement (une tranche en attente de réseau), l'étape « Vu sur place et
  *                                     recommandation » facultative ;
- *   reel-tablette-sans-accord.png     une visite d'un type sans rapport automatique : la tablette d'aujourd'hui (avant-tablette-accord.png).
+ *   reel-tablette-sans-accord.png     une visite d'un type sans rapport automatique : la tablette d'aujourd'hui (avant-tablette-accord.png) ;
+ *   reel-bureau-visio.png             une visio ouverte au bureau : la carte Visio, accord coché et nom donné.
  * TOUT EST LOCAL, comme ../lot2/reel-tablette.js : la tablette (consultant/public/controle/, visites.js, visites-enreg.js) est
  * ouverte à une adresse fictive (http://cockpit.local/consulant_bo/controle/) dont chaque fichier est lu dans ce dépôt ; la garde est
  * doublée ; toute autre adresse est refusée. L'API est simulée et garde ce qu'on lui écrit (la visite démarrée, l'accord) pour la
  * relecture : GET /visites/app (la forme de ep_visites_app, `rapportAuto` et `enreg` compris), PUT /visites/{id}, POST
- * /visites/{id}/accord, POST /visites/{id}/audio?segment=&index=, POST /visites/{id}/audio/fin ; « réseau coupé » : les appels à
+ * /visites/{id}/accord, POST /visites/{id}/audio?segment=&index=, POST /visites/{id}/audio/fin, POST /visites/{id}/audio/fichier ; « réseau coupé » : les appels à
  * l'API échouent comme sans réseau. Le micro est simulé dans la page (getUserMedia, MediaRecorder) : une tranche part quand le
- * script le dit, au lieu de toutes les 60 s ; son contenu est un en-tête WebM de quelques octets, pas du son.
- * Sont des EXEMPLES : Magasin A, Consultant A, Franchisé A, les visites 501 à 503, les heures.
+ * script le dit, au lieu de toutes les 60 s ; son contenu est un en-tête WebM de quelques octets, pas du son. Le partage d'écran
+ * (getDisplayMedia, une piste vidéo et, sauf « sans son », une piste audio d'onglet) et le mélange (AudioContext) sont simulés de même.
+ * Sont des EXEMPLES : Magasin A, Consultant A, Franchisé A, les visites 501 à 508, le lien de visio, le fichier déposé, les heures.
  * Sortie 0 si toutes les vérifications passent, 1 sinon.
  * Lancer : node consultant/docs/maquettes/types-visite/lot3/reel-tablette.js   (php et Playwright requis) */
 const { chromium } = require('playwright');
@@ -46,17 +49,38 @@ const MICRO = `(() => {
   window.__pistes = []; window.__micKO = false;
   const gum = async () => {
     if (window.__micKO) { throw new DOMException('Permission refusée', 'NotAllowedError'); }
-    const piste = new EventTarget(); piste.kind = 'audio'; piste.stop = () => {}; window.__pistes.push(piste);
+    const piste = new EventTarget(); piste.kind = 'audio'; piste.stop = () => { piste.stopped = true; }; window.__pistes.push(piste);
     return { getTracks: () => [piste], getAudioTracks: () => [piste] };
   };
-  try { Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: gum } }); } catch (e) { navigator.mediaDevices.getUserMedia = gum; }
+  // Le partage d'écran (la visio au bureau, Task 6) : une piste vidéo et, sauf __sansSon (case « partager l'audio »
+  // décochée, Firefox, Safari), une piste audio de l'onglet. Chaque appel est gardé (__gdm, __gdmFlux).
+  window.__gdm = []; window.__gdmFlux = []; window.__sansSon = false;
+  const piste = kind => { const x = new EventTarget(); x.kind = kind; x.stop = () => { x.stopped = true; }; return x; };
+  const gdm = async (o) => {
+    window.__gdm.push(o);
+    const v = piste('video'), a = window.__sansSon ? null : piste('audio');
+    const f = { getTracks: () => a ? [v, a] : [v], getVideoTracks: () => [v], getAudioTracks: () => a ? [a] : [] };
+    window.__gdmFlux.push(f); return f;
+  };
+  try { Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: gum, getDisplayMedia: gdm } }); } catch (e) { navigator.mediaDevices.getUserMedia = gum; navigator.mediaDevices.getDisplayMedia = gdm; }
+  // Le mélange (AudioContext) : chaque source branchée est gardée, la destination a sa piste ; close() est vu.
+  window.__ctx = [];
+  class FauxCtx {
+    constructor() { this.state = 'running'; this.sources = []; window.__ctx.push(this); }
+    createMediaStreamDestination() { const x = piste('audio'); this.dest = { stream: { getTracks: () => [x], getAudioTracks: () => [x], melange: true } }; return this.dest; }
+    createMediaStreamSource(f) { const s = { flux: f, connect: d => { s.vers = d; } }; this.sources.push(s); return s; }
+    close() { this.state = 'closed'; return Promise.resolve(); }
+  }
+  window.AudioContext = FauxCtx; window.webkitAudioContext = FauxCtx;
+  // __recKO : le MediaRecorder refuse de naître (Task 6, revue b).
+  window.__recKO = false;
   // Combien de fois le store « audio » est relu en entier (sons compris) : l'écran ne doit jamais le faire.
   window.__getAllAudio = 0;
   const getAll = IDBObjectStore.prototype.getAll;
   IDBObjectStore.prototype.getAll = function () { if (this.name === 'audio') { window.__getAllAudio++; } return getAll.apply(this, arguments); };
   window.__recs = [];
   class FauxRec extends EventTarget {
-    constructor(f, o) { super(); this.stream = f; this.mimeType = (o && o.mimeType) || 'audio/webm'; this.state = 'inactive'; window.__recs.push(this); }
+    constructor(f, o) { if (window.__recKO) { throw new DOMException('Enregistreur refusé', 'NotSupportedError'); } super(); this.stream = f; this.mimeType = (o && o.mimeType) || 'audio/webm'; this.state = 'inactive'; window.__recs.push(this); }
     static isTypeSupported(t) { return /^audio\\/webm/.test(t); }
     start(t) { this.state = 'recording'; this.timeslice = t; }
     pause() { this.state = 'paused'; }
@@ -111,6 +135,11 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
         if (!VIS.enreg.accordLe) { return json(r, { error: 'Pas d’accord d’enregistrement pour cette visite' }, 409); }
         return json(r, { ok: true, fichier: u.searchParams.get('segment') + '-' + String(u.searchParams.get('index')).padStart(5, '0') + '.webm', octets: a.octets });
       }
+      if (m === 'POST' && /^\/visites\/\d+\/audio\/fichier$/.test(chemin)) {
+        if (!VIS.enreg.accordLe) { return json(r, { error: 'Pas d’accord d’enregistrement pour cette visite' }, 409); }
+        a.texte = brut ? brut.toString('latin1') : '';
+        return json(r, { ok: true, fichier: 'f1-00000.m4a', octets: a.octets });
+      }
       if (m === 'POST' && /^\/visites\/\d+\/audio\/fin$/.test(chemin)) { return json(r, { ok: true, segments: (a.corps || {}).segments }); }
       return json(r, { ok: true });
     }
@@ -161,6 +190,7 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   verifier('la carte « Enregistrer la visite ? » remplace « Visite pas encore démarrée »', /Enregistrer la visite \?/.test(t) && !/Visite pas encore démarrée/.test(t));
   verifier('le texte de l’accord est celui de la maquette', t.includes('Le son sert à écrire le brouillon du rapport. Les membres de l’équipe présents sont enregistrés aussi. Il est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles ; chez nous, il est effacé dès la transcription faite.')
     && t.includes('sans accord, la visite se fait comme aujourd’hui') && /Démarrer sans enregistrer/.test(t));
+  verifier('… sur place : ni « Enregistrer l’appel » ni « Déposer un fichier audio » (la carte du bureau est pour la visio)', !/Enregistrer l’appel|Déposer un fichier audio/.test(t));
   let bt = await bouton('Démarrer et enregistrer');
   verifier('« Démarrer et enregistrer » grisé sans la case ni le nom', bt && bt.disabled);
   await p.getByText('J’accepte l’enregistrement de la visite').click().catch(() => null);
@@ -322,6 +352,114 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   await auConstat();
   s = await p.evaluate(() => { const x = document.querySelector('.tb-suiv'); return { reste: /Reste :/.test(x.innerText), bloque: !!x.querySelector('.bloque'), fac: /Facultatif/.test(document.querySelector('.tb-ctl').innerText) }; });
   verifier('… constat bloquant, pas « Facultatif »', s.reste && s.bloque && !s.fac, JSON.stringify(s));
+
+  /* ——— 7. La visio au bureau (Task 6) : le même écran que la tablette, ouvert dans le navigateur. */
+  console.log('7. La visio au bureau (visite 505)');
+  // Une lecture de la page qui échoue (rien d'enregistré à lire) rend {erreur} : la vérification échoue, le script continue.
+  const ev = (fn, arg) => p.evaluate(fn, arg).catch(e => ({ erreur: e.message.split('\n')[0] }));
+  const VISIO = { mode: 'visio', visioLien: 'https://meet.google.com/abc-defg-hij', statut: 'en_cours', commence_a: JOUR + ' 09:31:00', debut_h: '09:30' };
+  await p.setViewportSize({ width: 1440, height: 900 });
+  const avant7 = appels.length;
+  await ouvrir(visite(505, VISIO));
+  t = await texte();
+  verifier('visio : la carte du bureau (« Visio », le lien, « Ouvrir la visio ↗ », « Accord pour l’enregistrement », « Enregistrer l’appel », « Déposer un fichier audio »)',
+    /Visio/.test(t) && t.includes('meet.google.com/abc-defg-hij') && t.includes('Ouvrir la visio ↗') && t.includes('Accord pour l’enregistrement') && t.includes('Enregistrer l’appel') && t.includes('Déposer un fichier audio'), t.slice(0, 400));
+  verifier('… les textes de la maquette, à la lettre', t.includes('Annoncé dans l’ordre du jour, coché au début de l’appel. Les personnes à l’écran sont enregistrées aussi ; le son est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles.')
+    && t.includes('Le son de l’onglet de la visio et votre micro. Chrome et Edge.') && t.includes('Sinon : le fichier exporté de l’outil de visio (Meet, Teams, Zoom…).'));
+  verifier('… pas la carte sur place (« Enregistrer la visite ? »)', !/Enregistrer la visite \?/.test(t));
+  const lienV = await ev(() => { const a = [...document.querySelectorAll('.tb-ctl a')].find(x => /meet\.google/.test(x.textContent)); return a ? { href: a.getAttribute('href'), cible: a.target, txt: a.textContent } : null; });
+  verifier('… le lien ouvre la visio dans un autre onglet', lienV && lienV.href === 'https://meet.google.com/abc-defg-hij' && lienV.cible === '_blank' && lienV.txt === 'meet.google.com/abc-defg-hij', JSON.stringify(lienV));
+  const carteV = await ev(() => { const b = [...document.querySelectorAll('.tb-ctl > *')].find(x => /Accord pour l’enregistrement/.test(x.innerText)); if (!b) { return null; } const cs = getComputedStyle(b);
+    return { bord: cs.borderLeftWidth === cs.borderTopWidth && cs.borderLeftColor === cs.borderTopColor && cs.borderLeftWidth === cs.borderRightWidth, rond: parseFloat(cs.borderTopLeftRadius) >= 4 && parseFloat(cs.borderTopLeftRadius) <= 12, premier: b === document.querySelector('.tb-ctl').firstElementChild }; });
+  verifier('… une carte en tête de l’écran, filet tout autour, coins arrondis, pas de bande au bord', carteV && carteV.bord && carteV.rond && carteV.premier, JSON.stringify(carteV));
+  bt = await bouton('Enregistrer l’appel'); let bd = await bouton('Déposer un fichier audio');
+  verifier('« Enregistrer l’appel » et « Déposer un fichier audio » grisés sans l’accord ni le nom', bt && bt.disabled && bd && bd.disabled, JSON.stringify([bt, bd]));
+  await p.getByText('Accord pour l’enregistrement').click().catch(() => null);
+  await p.fill('input[aria-label="Nom de qui accepte"]', 'Franchisé A').catch(() => null);
+  await p.waitForTimeout(200);
+  bt = await bouton('Enregistrer l’appel'); bd = await bouton('Déposer un fichier audio'); t = await texte();
+  verifier('… actifs avec la case et le nom, l’heure écrite (HH:MM, sans « accepté à »)', bt && !bt.disabled && bd && !bd.disabled && /Franchisé A|\b\d\d:\d\d\b/.test(t) && !/accepté à/.test(t), JSON.stringify([bt, bd]));
+  await ev(() => document.activeElement && document.activeElement.blur());
+  await plein('reel-bureau-visio.png');
+  const recs7 = await ev(() => window.__recs.length), pistes7 = await ev(() => window.__pistes.length);
+  await clique('Enregistrer l’appel').catch(() => null);
+  await attendre(() => window.__recs.length > 0 && window.__recs[window.__recs.length - 1].state === 'recording');
+  const cap = await ev(() => { const f = window.__gdmFlux[window.__gdmFlux.length - 1]; const c = window.__ctx[window.__ctx.length - 1]; const r = window.__recs[window.__recs.length - 1];
+    return { gdm: window.__gdm[window.__gdm.length - 1], video: f && f.getVideoTracks()[0].stopped, micros: window.__pistes.length, sources: c ? c.sources.length : 0,
+      branches: c ? c.sources.every(s => s.vers === c.dest) : false, onglet: c ? c.sources.some(s => s.flux === f) : false, melange: !!(r && c && r.stream === c.dest.stream), n: window.__recs.length }; });
+  verifier('« Enregistrer l’appel » : getDisplayMedia({video: true, audio: true}), la piste vidéo arrêtée aussitôt', cap.gdm && cap.gdm.video === true && cap.gdm.audio === true && cap.video === true, JSON.stringify(cap));
+  verifier('… le micro ouvert (getUserMedia), l’onglet et le micro mélangés dans un AudioContext', cap.micros === pistes7 + 1 && cap.sources === 2 && cap.branches && cap.onglet, JSON.stringify(cap));
+  verifier('… l’Enregistreur enregistre le mélange (MediaStreamDestination)', cap.melange && cap.n === recs7 + 1, JSON.stringify(cap));
+  const acc7 = await appel(a => a.m === 'POST' && a.chemin === '/visites/505/accord');
+  verifier('… l’accord part : POST /visites/505/accord {par: « Franchisé A »}', acc7 && acc7.corps && acc7.corps.par === 'Franchisé A');
+  verifier('… la bande de l’enregistrement sous la carte', await attendre(() => /tranches? envoyées?/.test(document.querySelector('.tb-ctl').innerText) && /\d:\d\d:\d\d/.test(document.querySelector('.tb-ctl').innerText)));
+  await emettre().catch(() => null);
+  verifier('… une tranche du mélange part : POST /visites/505/audio?segment=s1&index=0', !!(await appel(a => a.chemin === '/visites/505/audio' && a.q === '?segment=s1&index=0')));
+  await clique('Arrêter').catch(() => null);
+  const fin7 = await appel(a => a.m === 'POST' && a.chemin === '/visites/505/audio/fin');
+  const ferme = await ev(() => { const f = window.__gdmFlux[window.__gdmFlux.length - 1]; const c = window.__ctx[window.__ctx.length - 1];
+    return { onglet: f.getAudioTracks()[0].stopped === true, micro: window.__pistes[window.__pistes.length - 1].stopped === true, ctx: c.state }; });
+  verifier('Arrêter : la fin part, le partage et le micro fermés, l’AudioContext clos', fin7 && JSON.stringify(fin7.corps.segments) === '{"s1":2}' && ferme && ferme.onglet && ferme.micro && ferme.ctx === 'closed', JSON.stringify([fin7 && fin7.corps, ferme]));
+  // « Reprendre » repasse par le partage d'écran (un nouveau segment) ; Chrome « Arrêter le partage » coupe la session.
+  await clique('Reprendre').catch(() => null);
+  await attendre(() => window.__gdm.length === 2 && window.__recs[window.__recs.length - 1].state === 'recording');
+  verifier('« Reprendre » rouvre le partage de l’onglet (getDisplayMedia), pas le micro seul', (await ev(() => window.__gdm.length)) === 2);
+  await emettre().catch(() => null);
+  verifier('… segment suivant : segment=s2&index=0', !!(await appel(a => a.chemin === '/visites/505/audio' && a.q === '?segment=s2&index=0')));
+  const fins7 = appels.filter(a => a.chemin === '/visites/505/audio/fin').length;
+  await ev(() => window.__gdmFlux[window.__gdmFlux.length - 1].getAudioTracks()[0].dispatchEvent(new Event('ended')));
+  const coupe7 = await attendre(() => [...document.querySelectorAll('.tb-ctl button')].some(e => /Reprendre/.test(e.textContent)) && window.__ctx[window.__ctx.length - 1].state === 'closed');
+  const etat7 = await ev(() => ({ rec: window.__recs[window.__recs.length - 1].state, micro: window.__pistes[window.__pistes.length - 1].stopped === true }));
+  verifier('le partage arrêté dans Chrome : la session s’arrête (« Reprendre »), micro et AudioContext fermés, sans fin', coupe7 && etat7.rec === 'inactive' && etat7.micro && appels.filter(a => a.chemin === '/visites/505/audio/fin').length === fins7, JSON.stringify(etat7));
+
+  /* ——— 7 bis. Sans le son de l'onglet : un message, rien n'enregistre ; le dépôt d'un fichier. */
+  console.log('7 bis. Sans son d’onglet, le fichier déposé (visite 506)');
+  await ouvrir(visite(506, VISIO));
+  await p.getByText('Accord pour l’enregistrement').click().catch(() => null);
+  await p.fill('input[aria-label="Nom de qui accepte"]', 'Franchisé A').catch(() => null);
+  await ev(() => { window.__sansSon = true; });
+  const recs7b = await ev(() => window.__recs.length), gdm7b = await ev(() => window.__gdm.length);
+  await clique('Enregistrer l’appel').catch(() => null);
+  const dit = await attendre(() => /Pas de son de l’onglet/.test(document.querySelector('.tb-ctl').innerText));
+  const s7b = await ev(() => { const f = window.__gdmFlux[window.__gdmFlux.length - 1]; return { gdm: window.__gdm.length, recs: window.__recs.length, video: f.getVideoTracks()[0].stopped === true }; });
+  verifier('sans son d’onglet : une ligne le dit, propose le fichier ; rien n’enregistre, le partage fermé', dit && s7b.gdm === gdm7b + 1 && s7b.recs === recs7b && s7b.video
+    && (await texte()).includes('Pas de son de l’onglet (Chrome ou Edge, « Partager l’audio » coché) : déposez plutôt le fichier de la visio.')
+    && !appels.some(a => a.chemin === '/visites/506/audio'), JSON.stringify(s7b));
+  await ev(() => { window.__sansSon = false; });
+  // Le sélecteur de fichier s'ouvre au clic (hors de l'écran : un rendu pendant le choix ne le perd pas) ; le script choisit le fichier.
+  const choix = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), clique('Déposer un fichier audio')]).then(x => x[0]).catch(e => { console.log(e.message); return null; });
+  if (choix) { await choix.setFiles({ name: 'visio.m4a', mimeType: 'audio/mp4', buffer: Buffer.from('faux son de visio') }).catch(e => console.log(e.message)); }
+  const fic = await appel(a => a.m === 'POST' && a.chemin === '/visites/506/audio/fichier');
+  verifier('« Déposer un fichier audio » : POST /visites/506/audio/fichier en multipart, champ « fichier »', fic && /^multipart\/form-data/.test(fic.type) && /name="fichier"; filename="visio\.m4a"/.test(fic.texte || ''), JSON.stringify(fic && { type: fic.type, octets: fic.octets }));
+  verifier('… après l’accord', fic && appels.findIndex(a => a.chemin === '/visites/506/accord') >= 0 && appels.findIndex(a => a.chemin === '/visites/506/accord') < appels.indexOf(fic));
+  verifier('… « reçu, transcription en cours »', await attendre(() => /visio\.m4a · reçu, transcription en cours/.test(document.querySelector('.tb-ctl').innerText)), (await texte()).slice(0, 600));
+
+  /* ——— 8. Revue de la Task 5. (a) Arrêter pendant que le système coupe ; (b) l'enregistreur qui ne naît pas. */
+  console.log('8. Arrêter pendant une coupure, l’enregistreur refusé');
+  await p.setViewportSize({ width: 1180, height: 820 });
+  await ouvrir(visite(507));
+  await p.getByText('J’accepte l’enregistrement de la visite').click().catch(() => null);
+  await p.fill('input[aria-label="Nom de qui accepte"]', 'Franchisé A').catch(() => null);
+  await clique('Démarrer et enregistrer').catch(() => null);
+  await attendre(() => window.Enregistreur && window.Enregistreur.de('507') && window.Enregistreur.de('507').actif);
+  const course = await ev(async () => {
+    const x = window.__recs[window.__recs.length - 1]; x.state = 'inactive'; x.dispatchEvent(new Event('stop'));
+    const fin = window.Enregistreur.de('507').arreter().then(() => 'fini');
+    return Promise.race([fin, new Promise(ok => setTimeout(() => ok('bloque'), 3000))]);
+  }).catch(e => 'erreur ' + e.message);
+  verifier('arrêter() pendant que le système coupe : il se termine et la fin part', course === 'fini' && !!(await appel(a => a.chemin === '/visites/507/audio/fin', 3000)), course);
+  await ouvrir(visite(508));
+  await ev(() => { window.__recKO = true; });
+  const pistes8 = await ev(() => window.__pistes.length);
+  await p.getByText('J’accepte l’enregistrement de la visite').click().catch(() => null);
+  await p.fill('input[aria-label="Nom de qui accepte"]', 'Franchisé A').catch(() => null);
+  await clique('Démarrer et enregistrer').catch(() => null);
+  await attendre(() => /Micro indisponible/.test(document.body.innerText));
+  await p.waitForTimeout(300);
+  const ko8 = await ev(() => new Promise(ok => { const r = indexedDB.open('cockpit-visites'); r.onsuccess = () => { const d = r.result;
+    const q = d.transaction('cache').objectStore('cache').get('enreg:508'); q.onsuccess = () => { d.close(); ok({ meta: q.result ? q.result.val : null, micro: window.__pistes.length, ferme: window.__pistes[window.__pistes.length - 1].stopped === true }); }; }; }));
+  verifier('le MediaRecorder refusé : aucun segment compté, le micro refermé', ko8.micro === pistes8 + 1 && ko8.ferme && (!ko8.meta || !ko8.meta.n), JSON.stringify(ko8));
+  await ev(() => { window.__recKO = false; });
 
   await b.close();
   const ko = resultats.filter(x => !x[1]).length;

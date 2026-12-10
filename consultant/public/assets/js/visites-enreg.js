@@ -136,13 +136,17 @@
   }
 
   class Enregistreur {
-    /** {visite, api?, flux?, idb?} — `api` : la base de l'API ou une fonction path → URL ; `flux` : un MediaStream déjà ouvert. */
+    /**
+     * {visite, api?, flux?, fermer?, idb?} — `api` : la base de l'API ou une fonction path → URL ; `flux` : un MediaStream déjà
+     * ouvert (la visio au bureau : le son de l'onglet et le micro mélangés, Task 6) ; `fermer` : appelée une fois quand la session
+     * se ferme (arrêtée, coupée, ou l'enregistreur qui ne démarre pas) — elle ferme ce que l'appelant a ouvert pour `flux`.
+     */
     constructor(o) {
       o = o || {};
       this.visite = String(o.visite);
       if (o.api) { API = o.api; }
       if (o.idb) { IDB = o.idb; }
-      this.flux = o.flux || null; this.fluxAMoi = !o.flux;
+      this.flux = o.flux || null; this.fluxAMoi = !o.flux; this.fermer = typeof o.fermer === 'function' ? o.fermer : null;
       this.rec = null; this.segment = null; this.index = 0; this.mime = '';
       this.base = 0; this.t0 = null; this.actif = false; this.enPause = false;
       this.ecr = Promise.resolve(); this.fns = []; this.tic = null;
@@ -156,12 +160,13 @@
         this.flux = await navigator.mediaDevices.getUserMedia({ audio: true });
       }
       const m = await meta(this.visite);
-      m.n += 1; m.fin = false; m.finAEnvoyer = false;
-      this.segment = 's' + m.n; this.index = 0; m.segments[this.segment] = 0;
-      this.base = m.duree || 0;
-      await garderMeta(this.visite);
+      // Le segment n'est compté qu'une fois l'enregistreur parti : un MediaRecorder qui refuse de naître (ou de démarrer) ne
+      // laisse pas un segment vide derrière lui, et le micro ouvert pour lui se referme.
+      this.segment = 's' + (m.n + 1); this.index = 0;
       this.mime = choisirMime();
-      this.rec = new MediaRecorder(this.flux, this.mime ? { mimeType: this.mime } : undefined);
+      try {
+        this.rec = new MediaRecorder(this.flux, this.mime ? { mimeType: this.mime } : undefined);
+      } catch (e) { this.lacher(); throw e; }
       this.mime = this.rec.mimeType || this.mime || 'audio/webm';
       this.rec.addEventListener('dataavailable', e => { this.ecr = this.ecr.then(() => this.tranche(e.data)); });
       // Le système coupe le micro (appel, autre application, iPad mis en veille) : l'enregistreur s'arrête, sans fin de visite.
@@ -170,10 +175,13 @@
       this.rec.addEventListener('error', () => { if (!this._arret) { this.coupe(); } });
       const pistes = this.flux && this.flux.getTracks ? this.flux.getTracks() : [];
       pistes.forEach(pt => { if (pt && pt.addEventListener) { pt.addEventListener('ended', () => { if (!this._arret) { this.coupe(); } }); } });
-      this.rec.start(TRANCHE_MS);
+      try { this.rec.start(TRANCHE_MS); } catch (e) { this._arret = true; this.rec = null; this.lacher(); throw e; }
+      m.n += 1; m.fin = false; m.finAEnvoyer = false; m.segments[this.segment] = 0;
+      this.base = m.duree || 0;
       this.actif = true; this.enPause = false; this.t0 = Date.now();
       ACTIFS[this.visite] = this;
       this.tic = setInterval(() => this.changer(), 1000);
+      await garderMeta(this.visite);
       this.changer();
     }
     /** Une tranche : gardée sur la tablette, puis envoyée. */
@@ -208,6 +216,12 @@
       this.t0 = Date.now(); this.enPause = false;
       this.changer();
     }
+    /** Le flux lâché : le micro ouvert ici arrêté, ce que l'appelant a ouvert fermé (`fermer`, une seule fois). */
+    lacher() {
+      if (this.fluxAMoi && this.flux && this.flux.getTracks) { this.flux.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* fermé */ } }); this.flux = null; }
+      const f = this.fermer; this.fermer = null;
+      if (f) { try { f(); } catch (e) { /* déjà fermé */ } }
+    }
     /** Fermer la session : la dernière tranche gardée, le micro fermé, plus d'instance active. */
     async clore() {
       const r = this.rec;
@@ -215,7 +229,7 @@
       await this.ecr;
       this.base = this.duree(); this.t0 = null; this.actif = false; this.enPause = false;
       clearInterval(this.tic); this.tic = null;
-      if (this.fluxAMoi && this.flux && this.flux.getTracks) { this.flux.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* fermé */ } }); this.flux = null; }
+      this.lacher();
       if (ACTIFS[this.visite] === this) { delete ACTIFS[this.visite]; }
       const m = await meta(this.visite);
       m.duree = this.base;
@@ -236,10 +250,8 @@
     /** La dernière tranche, le micro fermé, puis la fin envoyée (dès que les tranches sont parties). */
     async arreter() {
       this._arret = true;
-      if (this.actif && this.rec) {
-        const r = this.rec;
-        await new Promise(ok => { r.addEventListener('stop', () => ok(), { once: true }); try { r.stop(); } catch (e) { ok(); } });
-      }
+      // clore() n'attend le `stop` que d'un enregistreur encore actif : arrêter pendant que le système coupe (le `stop` déjà
+      // parti, coupe() en cours) se termine quand même, et la fin part.
       const m = await this.clore();
       m.fin = true; m.finAEnvoyer = true;
       await garderMeta(this.visite);

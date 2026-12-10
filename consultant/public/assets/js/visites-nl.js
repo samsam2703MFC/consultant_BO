@@ -68,6 +68,15 @@
     'Pause': 'Pauze', 'Reprendre': 'Hervatten', 'Arrêter': 'Stoppen',
     'Facultatif : le brouillon viendra de l’enregistrement. Ce que vous écrivez ici l’emporte sur la proposition.': 'Optioneel: het ontwerp komt uit de opname. Wat u hier schrijft, gaat voor op het voorstel.',
     'Cochez l’accord et écrivez le nom de qui accepte.': 'Vink het akkoord aan en schrijf de naam van wie akkoord gaat.', 'Micro indisponible : la visite continue sans enregistrement, le constat reste à écrire.': 'Microfoon niet beschikbaar: het bezoek gaat verder zonder opname, de vaststelling moet nog geschreven worden.',
+    // La visio au bureau (lot 3, Task 6).
+    'Visio': 'Videoconferentie', 'Ouvrir la visio ↗': 'Videoconferentie openen ↗', 'Accord pour l’enregistrement': 'Akkoord voor de opname',
+    'Annoncé dans l’ordre du jour, coché au début de l’appel. Les personnes à l’écran sont enregistrées aussi ; le son est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles.':
+      'Aangekondigd in de agenda, aangevinkt bij het begin van het gesprek. De personen in beeld worden ook opgenomen; het geluid wordt uitgeschreven door ElevenLabs, dat het bewaart volgens zijn gebruikelijke voorwaarden.',
+    'Enregistrer l’appel': 'Het gesprek opnemen', 'Le son de l’onglet de la visio et votre micro. Chrome et Edge.': 'Het geluid van het tabblad van de videoconferentie en uw microfoon. Chrome en Edge.',
+    'Déposer un fichier audio': 'Een audiobestand opladen', 'Sinon : le fichier exporté de l’outil de visio (Meet, Teams, Zoom…).': 'Anders: het bestand dat uit de videotool is geëxporteerd (Meet, Teams, Zoom…).',
+    'Pas de son de l’onglet (Chrome ou Edge, « Partager l’audio » coché) : déposez plutôt le fichier de la visio.': 'Geen geluid van het tabblad (Chrome of Edge, « Audio delen » aangevinkt): laad liever het bestand van de videoconferentie op.',
+    'Enregistrement impossible dans ce navigateur : déposez plutôt le fichier de la visio.': 'Opnemen kan niet in deze browser: laad liever het bestand van de videoconferentie op.',
+    'Micro indisponible : seul le son de l’onglet est enregistré.': 'Microfoon niet beschikbaar: alleen het geluid van het tabblad wordt opgenomen.',
     'Enregistrement en cours': 'Opname loopt', 'Enregistrement en pause': 'Opname gepauzeerd', 'Revenir à la visite': 'Terug naar het bezoek',
     // L'accueil : les boutiques et l'agenda.
     'Boutiques': 'Winkels', 'Agenda': 'Agenda', 'Les boutiques': 'De winkels', 'Agenda des contrôles': 'Controle-agenda', '# boutiques': '# winkels', '# boutique': '# winkel',

@@ -65,3 +65,28 @@ chaque autre écran de la tablette porte une ligne (point de 8 px, « Enregistre
 visite › ») ; le micro refusé, l'accord reste mais ni bande ni constat facultatif (« Micro indisponible : la visite continue sans
 enregistrement, le constat reste à écrire. ») — le constat n'est facultatif qu'avec un enregistrement commencé ; le micro coupé
 par le système (iPad), la session s'arrête sans fin de visite et la bande propose « Reprendre ». Le néerlandais de ces textes est dans `visites-nl.js`.
+
+**Task 6 : la visio au bureau et l'ordre du jour** (captures du code réel ; `reel-tablette.js`, 72 vérifications, sortie 0, et
+`reel-courriel.js` + `reel-courriel.php`, le courriel rendu par `suRendre`). Le script vérifie aussi : la carte Visio pour une
+visio seulement (une visite sur place garde sa carte), les deux boutons grisés sans la case et le nom, « Enregistrer l'appel » qui
+appelle `getDisplayMedia({video: true, audio: true})` (piste vidéo arrêtée aussitôt) et `getUserMedia`, les deux mélangés dans un
+`AudioContext` dont l'Enregistreur enregistre la destination, l'accord puis les tranches `s1`, Arrêter qui ferme le partage, le micro
+et l'`AudioContext` et envoie la fin, « Reprendre » qui repasse par le partage (`s2`), le partage arrêté dans le navigateur qui coupe
+la session sans fin, le partage sans son d'onglet (une ligne, rien n'enregistre), le fichier déposé en multipart (`fichier`) après
+l'accord et « reçu, transcription en cours » ; et deux corrections de la revue de la Task 5 : « Arrêter » pendant que le système
+coupe se termine et envoie la fin, un MediaRecorder qui refuse de naître ne compte pas de segment et referme le micro.
+
+| Fichier | À comparer à | Écarts |
+|---|---|---|
+| `reel-bureau-visio.png` | `apres-bureau-visio.png` | Seule la ligne de l'accord diffère : l'heure est celle de la machine quand la case est cochée (la maquette : 09:31) et la coche est dessinée (SVG), comme sur la tablette. Le reste est identique au pixel près. |
+| `reel-courriel.png` | `apres-courriel.png` | Le paragraphe n'a pas le fond beige qui, sur la maquette, marquait le texte nouveau : dans le courriel, c'est un paragraphe comme les autres. La page est 20 px moins haute (la maquette ajoutait une marge sous la carte). Le texte et sa place, sous la ligne de visio et avant les photos, sont identiques au pixel près. |
+
+Ce que la maquette du bureau ne montrait pas, choisi pour le code : une fois l'enregistrement commencé, « Enregistrer l'appel » et
+sa ligne laissent la place à la bande de l'enregistrement, sous la carte (Pause, Reprendre, Arrêter, comme sur la tablette) ;
+« Reprendre » repasse par le partage de l'onglet. Sans son d'onglet : « Pas de son de l'onglet (Chrome ou Edge, « Partager
+l'audio » coché) : déposez plutôt le fichier de la visio. » à la place de la ligne d'aide, en texte orangé, et rien n'enregistre.
+Micro refusé mais onglet partagé : l'onglet seul est enregistré (« Micro indisponible : seul le son de l'onglet est enregistré. »).
+Le fichier déposé : son nom, puis « envoi… », « reçu, transcription en cours » en vert ou la raison du refus en rouge, à la
+place de la ligne « Sinon : … ». Une visio pas encore démarrée garde, sous la carte Visio, « Visite pas encore démarrée » ;
+« Enregistrer l'appel » la démarre. Le paragraphe `{enregistrement}` est en quatre langues ; un modèle réglé dans Qui fait quoi
+sans lui le reçoit sous `{visio}`.

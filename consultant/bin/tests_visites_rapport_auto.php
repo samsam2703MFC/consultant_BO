@@ -838,6 +838,35 @@ verifie('… une visite sans accord : la note comme avant', $NOTES === ['Visite 
     . " par Marie Conseil\nRecommandation : Reco du consultant.\nDiagnostic : Diag du consultant."], json_encode($NOTES));
 viSettingSet('visitesSeuils', []);
 
+echo "L'ordre du jour d'une visio à rapport automatique annonce l'enregistrement\n";
+// Le paragraphe de la maquette apres-courriel.png (lot 3) : seulement en visio, et seulement pour un type à rapport automatique.
+$PARA = 'Avec votre accord, la visio sera enregistrée pour écrire le rapport : nous vous le demanderons au début de l’appel. Les personnes présentes à l’écran sont enregistrées aussi. Le son est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles ; chez nous, il est effacé dès la transcription faite. Sans accord, rien n’est enregistré.';
+/** L'ordre du jour d'une visite, rendu par le code (sujets vides : la préparation n'est pas lue). */
+function odj(int $id, string $l = 'fr'): array
+{
+    return suRendre(suModele('annonce', $l), suVarsVisite(brute($id), $l, ['points' => []]) + ['magasin' => 'Magasin A', 'lien' => 'https://cockpit.test/suivi/'], $l);
+}
+// Le Bilan au choix (sur place ou visio) pour ces trois visites.
+envoie(tousLesTypes(['bilan' => ['rapportAuto' => true, 'mode' => 'au_choix']]));
+$cv = (int) postVisite(['type' => 'bilan', 'mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij'])['visite']['id'];
+$r = odj($cv);
+verifie('courriel visio : le paragraphe de l’enregistrement, à la lettre', str_contains($r['texte'], $PARA) && str_contains($r['html'], htmlspecialchars($PARA, ENT_QUOTES, 'UTF-8')), $r['texte']);
+$iV = strpos($r['texte'], 'visioconférence'); $iE = strpos($r['texte'], 'Avec votre accord'); $iS = strpos($r['texte'], 'Ce que nous regarderons');
+verifie('… juste sous la ligne de visio, avant les sujets', $iV !== false && $iE !== false && $iS !== false && $iV < $iE && $iE < $iS, $r['texte']);
+verifie('… dans la langue du franchisé (nl)', str_contains(odj($cv, 'nl')['texte'], 'Met uw toestemming') && !str_contains(odj($cv, 'nl')['texte'], 'Avec votre accord'), odj($cv, 'nl')['texte']);
+$cs = (int) postVisite(['type' => 'bilan', 'mode' => 'sur_place'])['visite']['id'];
+verifie('courriel visio : sur place, pas de paragraphe (ni de ligne vide)', !str_contains(odj($cs)['texte'], 'Avec votre accord') && !str_contains(odj($cs)['texte'], "\n\n\n"), odj($cs)['texte']);
+envoie(tousLesTypes(['bilan' => ['rapportAuto' => false, 'mode' => 'au_choix']]));
+$cn = (int) postVisite(['type' => 'bilan', 'mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij'])['visite']['id'];
+verifie('courriel visio : un type sans rapport automatique, pas de paragraphe', !str_contains(odj($cn)['texte'], 'Avec votre accord') && str_contains(odj($cn)['texte'], 'visioconférence'), odj($cn)['texte']);
+envoie(tousLesTypes(['bilan' => ['rapportAuto' => true, 'mode' => 'au_choix']]));
+verifie('… la visio créée avant garde son rapport automatique figé', str_contains(odj($cv)['texte'], 'Avec votre accord'));
+// Un texte réécrit dans Qui fait quoi avant le lot 3 n'a pas {enregistrement} : il s'y ajoute sous {visio}.
+$t = suAvecEnregistrement(['sujet' => 'S', 'corps' => "Bonjour\n\nType : {type}.\n\n{visio}\n\n{photos}\n\nFin"]);
+verifie('suAvecEnregistrement : inséré juste après {visio}', $t['corps'] === "Bonjour\n\nType : {type}.\n\n{visio}\n\n{enregistrement}\n\n{photos}\n\nFin", $t['corps']);
+verifie('… laissé tel quel s’il y est déjà', suAvecEnregistrement(['corps' => "A\n\n{enregistrement}"])['corps'] === "A\n\n{enregistrement}");
+verifie('la variable est déclarée au modèle annonce', in_array('enregistrement', suModelesDefaut()['annonce']['vars'], true));
+
 echo "Effacer une visite efface son audio\n";
 http_response_code(200); $GLOBALS['corps'] = ['qui' => 'Claire Bureau'];
 $r = wr_visites_delete((string) $v5);
