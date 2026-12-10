@@ -1,0 +1,254 @@
+{
+ "version": "2026-12-10",
+ "objet": "Sandwiches (catégories « Sandwiches garnis », « Wrapps », « Plateau Sandwich », 44 produits) : information_1 (FR) et information_2 (NL), avec les ingrédients tirés des recettes",
+ "decision": "Sam, 10/12/2026 : « fais pareil pour les sandwiches (en prenant base sur les recettes) » ; information_1 = FR, information_2 = NL (04/12/2026) ; une phrase de description, une phrase d'ingrédients ; les préparations (pains de la centrale, mayonnaise, salades et américain maison, pesto) avec leur recette complète entre parenthèses (ERP de la cuisine centrale SLFood, sous-recettes TF Buddy) ; sans emballage ni eau ; préparé en boutique",
+ "produits": [
+  {
+   "id": 2300015,
+   "nom": "Jambon alle erbe",
+   "information_1": "Baguette tradition au jambon cuit aux herbes, avec yaourt, moutarde à l'ancienne, salade et tomate, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), jambon cuit aux herbes, yaourt nature, moutarde à l'ancienne, salade feuille de chêne, tomates grappe.",
+   "information_2": "Traditiebaguette met gekookte kruidenham, yoghurt, grove mosterd, sla en tomaat, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), gekookte kruidenham, natuuryoghurt, grove mosterd, eikenbladsla, trostomaten."
+  },
+  {
+   "id": 2300001,
+   "nom": "Poulet César",
+   "information_1": "Demi-baguette tradition au filet de poulet épicé, parmesan, roquette et tomate, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), filet de poulet, épices pour poulet, parmesan, roquette, tomates grappe, oignons rouges, oignons grillés, persil plat.",
+   "information_2": "Halve traditiebaguette met gekruide kipfilet, parmezaan, rucola en tomaat, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), kipfilet, kipkruiden, parmezaan, rucola, trostomaten, rode uien, gebakken uitjes, platte peterselie."
+  },
+  {
+   "id": 2300004,
+   "nom": "Américain Maison",
+   "information_1": "Demi-baguette tradition à l'américain préparé maison, avec salade et tomate, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), américain préparé maison (filet américain, huile d'arachide, œufs, moutarde à l'ancienne, oignons rouges, persil plat, sauce Worcestershire, Tabasco, sel, poivre), salade feuille de chêne, tomates grappe.",
+   "information_2": "Halve traditiebaguette met huisgemaakte préparé, sla en tomaat, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), huisgemaakte préparé (filet américain, arachideolie, eieren, grove mosterd, rode uien, platte peterselie, worcestershiresaus, Tabasco, zout, peper), eikenbladsla, trostomaten."
+  },
+  {
+   "id": 2300007,
+   "nom": "Boulette Liégoise",
+   "information_1": "Demi-baguette tradition à la boulette de porc et bœuf au sirop de Liège et aux raisins secs, avec salade et tomate, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), haché de porc et de bœuf, œufs, chapelure, oignons blancs, sirop de Liège, raisins secs golden, salade feuille de chêne, tomates grappe.",
+   "information_2": "Halve traditiebaguette met een gehaktbal van varkens- en rundvlees met Luikse stroop en rozijnen, sla en tomaat, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), varkens- en rundergehakt, eieren, paneermeel, witte uien, Luikse stroop, gouden rozijnen, eikenbladsla, trostomaten."
+  },
+  {
+   "id": 2300013,
+   "nom": "Brie, Pommes & Miel",
+   "information_1": "Demi-baguette tradition au brie de Meaux, pomme Granny, miel et thym, avec roquette et tomate, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), brie de Meaux, pommes Granny Smith, miel liquide, raisins secs golden, thym, roquette, tomates grappe.",
+   "information_2": "Halve traditiebaguette met brie de Meaux, Granny Smith-appel, honing en tijm, rucola en tomaat, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), brie de Meaux, Granny Smith-appelen, vloeibare honing, gouden rozijnen, tijm, rucola, trostomaten."
+  },
+  {
+   "id": 2300016,
+   "nom": "Club",
+   "information_1": "Demi-baguette tradition club au jambon cuit aux herbes et gouda, avec mayonnaise maison et crudités, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), jambon cuit aux herbes, gouda jeune, mayonnaise maison (huile d'arachide, œufs, moutarde à l'ancienne, sel, poivre), carottes, salade feuille de chêne, tomates grappe.",
+   "information_2": "Halve traditiebaguette club met gekookte kruidenham en gouda, huisgemaakte mayonaise en rauwkost, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), gekookte kruidenham, jonge gouda, huisgemaakte mayonaise (arachideolie, eieren, grove mosterd, zout, peper), wortelen, eikenbladsla, trostomaten."
+  },
+  {
+   "id": 2300014,
+   "nom": "Fromage Gouda Jeune",
+   "information_1": "Baguette tradition au gouda jeune, avec yaourt, salade et tomate, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), gouda jeune, yaourt nature, salade feuille de chêne, tomates grappe.",
+   "information_2": "Traditiebaguette met jonge gouda, yoghurt, sla en tomaat, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), jonge gouda, natuuryoghurt, eikenbladsla, trostomaten."
+  },
+  {
+   "id": 2300003,
+   "nom": "Italien",
+   "information_1": "Demi-baguette tradition à la mozzarella et au jambon italien séché, avec roquette, tomates et crème de balsamique, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), mozzarella, jambon italien séché, roquette, tomates grappe, tomates semi-séchées, huile d'olive, crème de balsamique.",
+   "information_2": "Halve traditiebaguette met mozzarella en gedroogde Italiaanse ham, rucola, tomaten en balsamicocrème, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), mozzarella, gedroogde Italiaanse ham, rucola, trostomaten, halfgedroogde tomaten, olijfolie, balsamicocrème."
+  },
+  {
+   "id": 2300009,
+   "nom": "Légumes Grillés & Jambon Cru",
+   "information_1": "Baguette tradition au jambon italien séché et aux légumes grillés, avec salade et tomate, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), jambon italien séché, aubergines, courgettes, poivrons rouges et jaunes, échalotes, salade feuille de chêne, tomates grappe.",
+   "information_2": "Traditiebaguette met gedroogde Italiaanse ham en gegrilde groenten, sla en tomaat, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), gedroogde Italiaanse ham, aubergine, courgette, rode en gele paprika, sjalotten, eikenbladsla, trostomaten."
+  },
+  {
+   "id": 2300002,
+   "nom": "Omelette & Lardons",
+   "information_1": "Demi-baguette tradition à l'omelette aux lardons, avec salade et tomate, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), œufs, lardons, persil plat, salade feuille de chêne, tomates grappe.",
+   "information_2": "Halve traditiebaguette met omelet met spekjes, sla en tomaat, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), eieren, spekjes, platte peterselie, eikenbladsla, trostomaten."
+  },
+  {
+   "id": 2300017,
+   "nom": "Omelette & Saumons",
+   "information_1": "Demi-baguette tradition à l'omelette et au saumon fumé, avec salade et tomate, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), œufs, saumon fumé, salade feuille de chêne, tomates grappe.",
+   "information_2": "Halve traditiebaguette met omelet en gerookte zalm, sla en tomaat, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), eieren, gerookte zalm, eikenbladsla, trostomaten."
+  },
+  {
+   "id": 2300005,
+   "nom": "Poulet Curry",
+   "information_1": "Demi-baguette tradition à la salade de poulet au curry maison, avec roquette et tomate, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), salade de poulet au curry maison (poulet effiloché, huile d'arachide, œufs, moutarde à l'ancienne, yaourt nature, curry, sel, poivre), roquette, tomates grappe, persil plat.",
+   "information_2": "Halve traditiebaguette met huisgemaakte kipcurrysalade, rucola en tomaat, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), huisgemaakte kipcurrysalade (getrokken kip, arachideolie, eieren, grove mosterd, natuuryoghurt, kerrie, zout, peper), rucola, trostomaten, platte peterselie."
+  },
+  {
+   "id": 2300012,
+   "nom": "Saumons & CreamCheese",
+   "information_1": "Demi-baguette tradition au saumon fumé et fromage frais, avec tomate et oignon rouge, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), saumon fumé, fromage frais Philadelphia, tomates grappe, oignons rouges, persil plat.",
+   "information_2": "Halve traditiebaguette met gerookte zalm en verse kaas, tomaat en rode ui, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), gerookte zalm, verse kaas Philadelphia, trostomaten, rode uien, platte peterselie."
+  },
+  {
+   "id": 6700008,
+   "nom": "Tartare à l'italienne",
+   "information_1": "Demi-baguette tradition au tartare de bœuf à l'italienne, avec roquette et tomates cerises, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), tartare à l'italienne (haché de bœuf, parmesan, pignons de pin, basilic, huile d'olive, sel, poivre), roquette, tomates cerises.",
+   "information_2": "Halve traditiebaguette met rundertartaar op zijn Italiaans, rucola en kerstomaatjes, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), tartaar op zijn Italiaans (rundergehakt, parmezaan, pijnboompitten, basilicum, olijfolie, zout, peper), rucola, kerstomaatjes."
+  },
+  {
+   "id": 2300010,
+   "nom": "Thon",
+   "information_1": "Demi-baguette tradition à la salade de thon maison, avec salade et tomate, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), salade de thon maison (thon à l'huile d'olive, huile d'arachide, œufs, moutarde à l'ancienne, sel, poivre), salade feuille de chêne, tomates grappe, persil plat.",
+   "information_2": "Halve traditiebaguette met huisgemaakte tonijnsalade, sla en tomaat, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), huisgemaakte tonijnsalade (tonijn in olijfolie, arachideolie, eieren, grove mosterd, zout, peper), eikenbladsla, trostomaten, platte peterselie."
+  },
+  {
+   "id": 2300011,
+   "nom": "Tomates & Mozzarella",
+   "information_1": "Demi-baguette tradition à la mozzarella, tomate et pesto de basilic maison, avec roquette, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), mozzarella, tomates grappe, pesto de basilic maison (basilic, huile d'olive, parmesan, pignons de pin, sel, poivre), roquette, poivre.",
+   "information_2": "Halve traditiebaguette met mozzarella, tomaat en huisgemaakte basilicumpesto, met rucola, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), mozzarella, trostomaten, huisgemaakte basilicumpesto (basilicum, olijfolie, parmezaan, pijnboompitten, zout, peper), rucola, peper."
+  },
+  {
+   "id": 6700163,
+   "nom": "Wrapps - Hummus Falafel",
+   "information_1": "Wrap aux falafels et houmous, avec crudités, chutney de mangue et sriracha, préparé en boutique. Ingrédients : tortilla de blé, falafels, houmous, carottes, choux blancs, iceberg, oignons rouges, oignons séchés, chutney de mangue, sauce sriracha.",
+   "information_2": "Wrap met falafel en hummus, rauwkost, mangochutney en sriracha, bereid in de winkel. Ingrediënten: tarwetortilla, falafel, hummus, wortelen, witte kool, ijsbergsla, rode uien, gedroogde uien, mangochutney, srirachasaus."
+  },
+  {
+   "id": 6700018,
+   "nom": "Wrapps - Poulet & Parmesan",
+   "information_1": "Wrap au filet de poulet épicé et parmesan, avec mayonnaise maison et crudités, préparé en boutique. Ingrédients : tortilla de blé, filet de poulet, épices pour poulet, parmesan, mayonnaise maison (huile d'arachide, œufs, moutarde à l'ancienne, sel, poivre), carottes, choux blancs, iceberg, oignons rouges, oignons séchés, tomates semi-séchées.",
+   "information_2": "Wrap met gekruide kipfilet en parmezaan, huisgemaakte mayonaise en rauwkost, bereid in de winkel. Ingrediënten: tarwetortilla, kipfilet, kipkruiden, parmezaan, huisgemaakte mayonaise (arachideolie, eieren, grove mosterd, zout, peper), wortelen, witte kool, ijsbergsla, rode uien, gedroogde uien, halfgedroogde tomaten."
+  },
+  {
+   "id": 6700019,
+   "nom": "Wrapps - Saumon & Avocat",
+   "information_1": "Wrap au saumon fumé et guacamole, avec crudités et ciboulette, préparé en boutique. Ingrédients : tortilla de blé, saumon fumé, guacamole, carottes, choux blancs, iceberg, oignons rouges, tomates grappe, ciboulette.",
+   "information_2": "Wrap met gerookte zalm en guacamole, rauwkost en bieslook, bereid in de winkel. Ingrediënten: tarwetortilla, gerookte zalm, guacamole, wortelen, witte kool, ijsbergsla, rode uien, trostomaten, bieslook."
+  },
+  {
+   "id": 5610003,
+   "nom": "Mini sandwiche garni / pièces",
+   "information_1": "Mini sandwich à la salade de poulet au curry maison, avec salade et tomate, à la pièce, préparé en boutique. Ingrédients : pain sandwich (farine de blé, œufs, sucre, margarine, lait en poudre, beurre, levure, améliorant de panification, sel), salade de poulet au curry maison (poulet effiloché, huile d'arachide, œufs, moutarde à l'ancienne, yaourt nature, curry, sel, poivre), salade feuille de chêne, tomates grappe.",
+   "information_2": "Mini broodje met huisgemaakte kipcurrysalade, sla en tomaat, per stuk, bereid in de winkel. Ingrediënten: zacht broodje (tarwebloem, eieren, suiker, margarine, melkpoeder, boter, gist, broodverbeteraar, zout), huisgemaakte kipcurrysalade (getrokken kip, arachideolie, eieren, grove mosterd, natuuryoghurt, kerrie, zout, peper), eikenbladsla, trostomaten."
+  },
+  {
+   "id": 6700270,
+   "nom": "Plateau Mini Wraps - 10 pièces",
+   "information_1": "Plateau de 10 mini wraps aux falafels et houmous, avec crudités, chutney de mangue et sriracha, préparé en boutique. Ingrédients : tortillas de blé, falafels, houmous, carottes, choux blancs, iceberg, oignons rouges, oignons séchés, chutney de mangue, sauce sriracha.",
+   "information_2": "Schotel met 10 mini wraps met falafel en hummus, rauwkost, mangochutney en sriracha, bereid in de winkel. Ingrediënten: tarwetortilla's, falafel, hummus, wortelen, witte kool, ijsbergsla, rode uien, gedroogde uien, mangochutney, srirachasaus."
+  },
+  {
+   "id": 6700060,
+   "nom": "Plateau demies-baguettes 10 pcs",
+   "information_1": "Plateau de 10 demi-baguettes tradition aux garnitures variées, préparé en boutique. Ingrédients : baguette tradition (farine de blé, levure, sel), saumon fumé, fromage frais Philadelphia, thon mayonnaise, houmous, jambon cuit aux herbes, mozzarella, gouda jeune, pesto, mayonnaise, tomates grappe, carottes, roquette, salade feuille de chêne.",
+   "information_2": "Schotel met 10 halve traditiebaguettes met verschillend beleg, bereid in de winkel. Ingrediënten: traditiebaguette (tarwebloem, gist, zout), gerookte zalm, verse kaas Philadelphia, tonijnmayonaise, hummus, gekookte kruidenham, mozzarella, jonge gouda, pesto, mayonaise, trostomaten, wortelen, rucola, eikenbladsla."
+  },
+  {
+   "id": 5610002,
+   "nom": "Plateau mini sandwiches - 20 pièces",
+   "information_1": "Plateau de 20 mini sandwiches aux garnitures variées, préparé en boutique. Ingrédients : pain sandwich (farine de blé, œufs, sucre, margarine, lait en poudre, beurre, levure, améliorant de panification, sel), saumon fumé, fromage frais Philadelphia, thon mayonnaise, houmous, jambon cuit aux herbes, mozzarella, gouda jeune, pesto, mayonnaise, tomates grappe, carottes, roquette, salade feuille de chêne.",
+   "information_2": "Schotel met 20 mini broodjes met verschillend beleg, bereid in de winkel. Ingrediënten: zacht broodje (tarwebloem, eieren, suiker, margarine, melkpoeder, boter, gist, broodverbeteraar, zout), gerookte zalm, verse kaas Philadelphia, tonijnmayonaise, hummus, gekookte kruidenham, mozzarella, jonge gouda, pesto, mayonaise, trostomaten, wortelen, rucola, eikenbladsla."
+  },
+  {
+   "id": 5610001,
+   "nom": "Plateau mini sandwiches - 30 pièces",
+   "information_1": "Plateau de 30 mini sandwiches aux garnitures variées, préparé en boutique. Ingrédients : pain sandwich (farine de blé, œufs, sucre, margarine, lait en poudre, beurre, levure, améliorant de panification, sel), saumon fumé, fromage frais Philadelphia, thon mayonnaise, houmous, jambon cuit aux herbes, mozzarella, gouda jeune, mayonnaise, tomates grappe, carottes, roquette, salade feuille de chêne.",
+   "information_2": "Schotel met 30 mini broodjes met verschillend beleg, bereid in de winkel. Ingrediënten: zacht broodje (tarwebloem, eieren, suiker, margarine, melkpoeder, boter, gist, broodverbeteraar, zout), gerookte zalm, verse kaas Philadelphia, tonijnmayonaise, hummus, gekookte kruidenham, mozzarella, jonge gouda, mayonaise, trostomaten, wortelen, rucola, eikenbladsla."
+  },
+  {
+   "id": 5610005,
+   "nom": "Plateau sandwiches individuels - 10 pièces",
+   "information_1": "Plateau de 10 sandwiches individuels aux garnitures variées, préparé en boutique. Ingrédients : pain sandwich (farine de blé, œufs, sucre, margarine, lait en poudre, beurre, levure, améliorant de panification, sel), saumon fumé, fromage frais Philadelphia, thon mayonnaise, houmous, jambon cuit aux herbes, mozzarella, gouda jeune, pesto, mayonnaise, carottes.",
+   "information_2": "Schotel met 10 individuele broodjes met verschillend beleg, bereid in de winkel. Ingrediënten: zacht broodje (tarwebloem, eieren, suiker, margarine, melkpoeder, boter, gist, broodverbeteraar, zout), gerookte zalm, verse kaas Philadelphia, tonijnmayonaise, hummus, gekookte kruidenham, mozzarella, jonge gouda, pesto, mayonaise, wortelen."
+  }
+ ],
+ "non_envoyes": [
+  {
+   "id": 5610009,
+   "nom": "Boite Lunch - Octo ( 38 x 33 x 90) | KraftEco",
+   "raison": "Un emballage, pas un aliment."
+  },
+  {
+   "id": 5610008,
+   "nom": "Boite Lunch - Rectangle ( 31x 23 x 70) | KraftEco",
+   "raison": "Un emballage, pas un aliment."
+  },
+  {
+   "id": 5610007,
+   "nom": "Boite Lunch - Rectangle ( 44 x 29 x 55) | KraftEco",
+   "raison": "Un emballage, pas un aliment."
+  },
+  {
+   "id": 6700074,
+   "nom": "Salade Individuelle",
+   "raison": "La recette 565 ne contient que la feuille de chêne : recette incomplète (déjà relevé pour les salades)."
+  },
+  {
+   "id": 2300018,
+   "nom": "SuperClub (Comté & Jambon de Pays)",
+   "raison": "Le nom dit jambon de pays, la recette 488 met du jambon cuit aux herbes : le nom ou la recette est à corriger."
+  },
+  {
+   "id": 6700122,
+   "nom": "Poulet Pané",
+   "raison": "La recette 444 ne contient que la baguette : recette incomplète."
+  },
+  {
+   "id": 6700100,
+   "nom": "Jambon aux herbes, tomates confites & burrata",
+   "raison": "La recette 597 ne contient que la baguette : recette incomplète."
+  },
+  {
+   "id": 6700101,
+   "nom": "Mortadella, ricotta & pistache",
+   "raison": "La recette 596 ne contient que la baguette : recette incomplète."
+  },
+  {
+   "id": 6700099,
+   "nom": "Poulet guacamole",
+   "raison": "La recette 598 ne contient que la baguette : recette incomplète."
+  },
+  {
+   "id": 6700021,
+   "nom": "Tartare de Saumon",
+   "raison": "La recette 521 ne contient que la baguette : recette incomplète."
+  },
+  {
+   "id": 2300020,
+   "nom": "Figues & Fromage Frais",
+   "raison": "La recette 574 ne contient qu'1 g de pâtes Eliche : mauvaise recette."
+  },
+  {
+   "id": 6700020,
+   "nom": "Sandwich Garnis Individuel",
+   "raison": "La recette 595 ne contient que le pain de 70 g : recette incomplète."
+  },
+  {
+   "id": 2500003,
+   "nom": "Mini-Wrapp (à la pièce)",
+   "raison": "La recette 392 est vide."
+  },
+  {
+   "id": 6700022,
+   "nom": "Betterave, feta & noix",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700102,
+   "nom": "Falafell",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700097,
+   "nom": "Vitello tonato",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 2300006,
+   "nom": "Salade de Viande Maison",
+   "raison": "La matière « Papryka » (50 g, 15,30 €/kg) n'est ni un poivron ni, à cette dose, une épice : à identifier avant d'écrire la liste."
+  },
+  {
+   "id": 2300019,
+   "nom": "Poulet Piquant",
+   "raison": "La salade de poulet piquant contient la matière « Papryka », à identifier avant d'écrire la liste."
+  },
+  {
+   "id": 5610004,
+   "nom": "Plateau Mini Poké - 10 pièces",
+   "raison": "La recette 566 est celle de wraps au poulet (tortillas), pas d'un poké : le nom ou la recette est à corriger."
+  }
+ ]
+}

@@ -14,7 +14,9 @@ declare(strict_types=1);
  *   MAR_DB_SOCKET=/tmp/mar.sock MAR_DB_NAME=marketing php api/tests/smoke.php
  */
 
+use Marketing\Repository\MediaTfbRepository;
 use Marketing\Repository\PriceListRepository;
+use Marketing\Service\MediaTfbService;
 use Marketing\Support\AuthContext;
 use Marketing\Support\Database;
 use Marketing\Support\Request;
@@ -4040,6 +4042,121 @@ if (function_exists('imagecreatetruecolor')) {
     $remis = $media('POST', '/media-assets', [], ['content' => base64_encode($photo)]);
     check('redéposer un fichier retiré le remet dans la médiathèque, avec ses classements',
         $remis['status'] === 200 && ($remis['body']['data']['archived'] ?? true) === false && ($remis['body']['data']['name'] ?? '') === 'Croissant');
+
+    // --- Le versement dans la médiathèque de TF Buddy (10/12/2026, étape 1) : lien stable et correspondance.
+    $sha = (string) $pdo->query('SELECT sha256 FROM mar_media WHERE id = ' . (int) $idPhoto)->fetchColumn();
+    $relu = $media('GET', '/media-assets/' . $idPhoto)['body']['data'] ?? [];
+    check('la fiche donne ses liens stables (original, web, vignette), par l\'empreinte du fichier',
+        ($relu['stableUrls']['original'] ?? '') === 'https://media.test/marketing/api/v1/public/marketing/media-files/' . $sha
+            && ($relu['stableUrls']['web'] ?? '') === 'https://media.test/marketing/api/v1/public/marketing/media-files/' . $sha . '?variant=web'
+            && ($relu['stableUrls']['thumbnail'] ?? '') === 'https://media.test/marketing/api/v1/public/marketing/media-files/' . $sha . '?variant=thumbnail',
+        json_encode($relu['stableUrls'] ?? null));
+
+    $lien = static fn (string $cle, array $query = []): array => $router->dispatch(new Request('GET', '/api/v1/public/marketing/media-files/' . $cle, $query));
+    $location = static function (array $r): ?string {
+        foreach ($r['headers'] ?? [] as $h) {
+            if (str_starts_with($h, 'Location: ')) {
+                return substr($h, 10);
+            }
+        }
+
+        return null;
+    };
+    AuthContext::clear();
+    $o = $lien($sha);
+    $w = $lien($sha, ['variant' => 'web']);
+    $t = $lien($sha, ['variant' => 'thumbnail']);
+    check('lien stable, sans identité, fichier pas encore versé : 302 vers le fichier du serveur (original, web, vignette)',
+        $o['status'] === 302 && $location($o) === ($relu['url'] ?? '-') && $o['body'] === null
+            && $location($w) === ($relu['webUrl'] ?? '-') && $location($t) === ($relu['thumbnailUrl'] ?? '-'),
+        json_encode([$o['status'], $location($o), $location($t)]));
+    check('lien stable : 404 pour une empreinte inconnue ou mal formée, 422 pour une variante inconnue',
+        $lien(str_repeat('0', 64))['status'] === 404 && $lien('..%2Fetc')['status'] === 404
+            && ($lien(str_repeat('0', 64))['body']['error']['code'] ?? '') === 'RESOURCE_NOT_FOUND'
+            && $lien($sha, ['variant' => 'poster'])['status'] === 422);
+    AuthContext::set(1, 'BRAND_ADMIN', 1);
+
+    $tfb = new MediaTfbService();
+    $attente = $tfb->pending((int) $idPhoto, 5);
+    $plan = $attente !== [] ? $tfb->plan($attente[0]) : [];
+    $erpBoutique = $pdo->query('SELECT erp_shop_id FROM mar_shop WHERE id = ' . $idBoutique)->fetchColumn();
+    $sku = (string) $pdo->query('SELECT sku_ref FROM mar_offer_item WHERE id = ' . $idProduit)->fetchColumn();
+    $produitAttendu = preg_match('/^erp-(\d+)$/', $sku, $mm) === 1 ? (int) $mm[1] : 4101;
+    $profil = $plan['profile'] ?? [];
+    $usages = $profil['usages'] ?? [];
+    sort($usages);
+    $libres = $plan['freeTags'] ?? [];
+    sort($libres);
+    check('versement : ce qui part pour une photo — titre, libellé de catégorie, moments et usages, boutique et produit de l\'ERP, étiquettes libres, fichiers',
+        count($attente) === 1 && ($plan['title'] ?? '') === 'Croissant' && ($plan['category'] ?? '') === 'Pâtisseries'
+            && ($profil['category'] ?? '') === 'Pâtisseries' && ($profil['moments'] ?? null) === ['matin'] && $usages === ['catalogue', 'ecrans']
+            && ($profil['valid_until'] ?? '') === '2099-12-31' && ($profil['source'] ?? '') === 'marketing' && ($profil['cutout'] ?? -1) === 0
+            && ($profil['product_id'] ?? null) === $produitAttendu
+            && ($erpBoutique === null || $erpBoutique === false ? !isset($profil['shop_id']) : ($profil['shop_id'] ?? null) === (int) $erpBoutique)
+            && $libres === ['fait-maison', 'vitrine'] && array_key_exists('blocking', $plan) && $plan['blocking'] === null
+            && ($plan['files']['file']['bytes'] ?? 0) === strlen($photo) && isset($plan['files']['thumbnail'])
+            && str_contains((string) ($plan['description'] ?? ''), 'n° ' . (int) $idPhoto),
+        json_encode([$plan['title'] ?? null, $profil, $libres, $plan['notes'] ?? null, $plan['blocking'] ?? null]));
+
+    // L'envoi, par un transport qui rend ce que le contrat de TF Buddy annonce ({data: {id, duplicate}}, {data: {url}}).
+    $envois = [];
+    $transport = static function (string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null) use (&$envois): array {
+        $envois[] = ['url' => $url, 'method' => $method, 'headers' => $headers, 'payload' => (string) $payload];
+        if ($method === 'POST' && str_ends_with($url, '/api/v1/admin/media-library')) {
+            return [200, '{"data":{"id":5123,"duplicate":false}}'];
+        }
+        if ($method === 'POST' && str_ends_with($url, '/api/v1/admin/media-library/tags')) {
+            return [200, '{"data":{"id":' . (40 + count($envois)) . '}}'];
+        }
+        if (str_contains($url, '/api/v1/media-library/5123/preview')) {
+            return [200, '{"data":{"url":"https://r2.tfbuddy.test/signe?v=' . (count($envois)) . '","mime_type":"image/png"}}'];
+        }
+
+        return [404, '{"error":"not found"}'];
+    };
+    $resultat = $avecErp($transport, static function (\Marketing\Support\ErpClient $client) use ($attente, $plan): array {
+        $svc = new MediaTfbService(new MediaTfbRepository(), new \Marketing\Repository\MediaRepository(), $client);
+        $ids = $svc->ensureTags($plan['freeTags'], ['vitrine' => 9]);
+        $r1 = $svc->send($attente[0], $plan, $ids);
+
+        return ['ids' => $ids, 'r1' => $r1, 'apres' => $svc->pending((int) $attente[0]['id'], 5), 'lien' => $svc->link((string) $attente[0]['sha256'], 'web'),
+            'lien2' => $svc->link((string) $attente[0]['sha256'], 'web')];
+    });
+    $envoi = array_values(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/api/v1/admin/media-library')))[0] ?? ['payload' => '', 'headers' => []];
+    $type = implode("\n", $envoi['headers']);
+    check('versement : une seule étiquette créée (l\'autre existait), un envoi multipart avec titre, étiquettes, profil JSON et fichiers',
+        ($resultat['ids'] ?? []) !== [] && count(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/tags'))) === 1
+            && str_contains($type, 'Content-Type: multipart/form-data; boundary=')
+            && str_contains($envoi['payload'], 'name="title"' . "\r\n\r\n" . 'Croissant' . "\r\n")
+            && str_contains($envoi['payload'], 'name="tag_ids[0]"') && str_contains($envoi['payload'], 'name="tag_ids[1]"')
+            && str_contains($envoi['payload'], '"moments":["matin"]') && str_contains($envoi['payload'], 'name="file"; filename="')
+            && str_contains($envoi['payload'], $photo) && str_contains($envoi['payload'], 'name="thumbnail"; filename="'),
+        json_encode([$resultat['ids'] ?? null, count($envois)]));
+    check('versement : le numéro de TF Buddy est gardé, le fichier ne repart plus, et le lien stable mène au lien signé (relu de la mémoire)',
+        ($resultat['r1']['ok'] ?? false) === true && ($resultat['r1']['tfbId'] ?? 0) === 5123 && ($resultat['apres'] ?? [1]) === []
+            && (int) $pdo->query('SELECT tfb_id FROM mar_media_tfb WHERE media_id = ' . (int) $idPhoto)->fetchColumn() === 5123
+            && str_starts_with((string) ($resultat['lien'] ?? ''), 'https://r2.tfbuddy.test/signe') && ($resultat['lien2'] ?? '') === ($resultat['lien'] ?? '-')
+            && count(array_filter($envois, static fn (array $e): bool => str_contains($e['url'], '/preview'))) === 1,
+        json_encode([$resultat['r1'] ?? null, $resultat['lien'] ?? null]));
+    // Le compte de Social en repli (production, 10/12/2026 : MAR_ERP_API_BASE absent) : connexion à SON adresse, jeton présenté.
+    $vus = [];
+    $viaSocial = new \Marketing\Support\ErpClient(static function (string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null) use (&$vus): array {
+        $vus[] = [$method, $url, implode("\n", $headers)];
+
+        return str_ends_with($url, '/api/v1/admin/auth/login') ? [200, '{"data":{"access_token":"jeton-social"}}'] : [200, '{}'];
+    }, ['base' => 'https://tfb.test', 'phone' => '+32000000000', 'password' => 'secret']);
+    $viaSocial->upload('/api/v1/admin/media-library/tags', [['name', 'essai']], []);
+    check('client réseau par le compte de Social : connexion à son adresse, puis l\'envoi avec son jeton',
+        count($vus) === 2 && $vus[0][1] === 'https://tfb.test/api/v1/admin/auth/login'
+            && $vus[1][1] === 'https://tfb.test/api/v1/admin/media-library/tags' && str_contains($vus[1][2], 'Authorization: Bearer jeton-social')
+            && $viaSocial->accountLabel() === 'compte admin TFBuddy de Social', json_encode($vus));
+    $pdo->exec('DELETE FROM mar_media_tfb_link');
+    AuthContext::clear();
+    $repli = $lien($sha, ['variant' => 'web']);
+    check('lien stable d\'un fichier versé, TF Buddy injoignable : 302 vers le fichier du serveur, qui reste le repli',
+        $repli['status'] === 302 && $location($repli) === ($relu['webUrl'] ?? '-'), (string) $location($repli));
+    AuthContext::set(1, 'BRAND_ADMIN', 1);
+    $pdo->exec('DELETE FROM mar_media_tfb');
 
     check('fichier inconnu : 404 RESOURCE_NOT_FOUND en lecture, modification et retrait',
         $media('GET', '/media-assets/999999')['status'] === 404 && $media('PATCH', '/media-assets/999999', [], ['name' => 'x'])['status'] === 404

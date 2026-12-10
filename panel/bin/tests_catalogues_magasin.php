@@ -86,6 +86,10 @@ verifie('B4 : 45 s pour …/bon/produits, passées à cmAppel', CM_DELAI_PRODUIT
     && str_contains($src, 'cmAppel($url, $method, $corps, $jeton, $delai)') && str_contains($src, 'CURLOPT_TIMEOUT => $delai'));
 // 10/12/2026 : les produits de Mon catalogue font la même lecture directe que ceux du bon : 45 s aussi.
 verifie('…/produits : 45 s, comme les produits du bon', str_contains($src, "\$cible = '/catalogue-products';\n        \$delai = CM_DELAI_PRODUITS_BON;"));
+// Ce que le Marketing compose à partir des produits lus à l'instant attend autant (10/12/2026, « La vérification n'a pas pu être faite »).
+foreach (["'/checks';", "'/order-form/document';", "\$m[2] . '/order-form';", "'/catalogues/' . \$m[1] . '/document';", "'/brand-catalogues/' . \$m[1] . '/document';"] as $c) {
+    verifie('45 s : ' . $c, preg_match('#' . preg_quote($c, '#') . "\\s+\\\$requete = \\['lang'[^\\n]+\\n\\s+\\\$delai = CM_DELAI_PRODUITS_BON;#", $src) === 1);
+}
 // Une requête partie et restée sans réponse n'est jamais renvoyée, lecture comprise depuis le 10/12/2026 (le second essai :
 // rien n'est parti) — sinon une lecture lente attendait deux délais, 90 s, au-delà des 60 s du serveur web.
 verifie('requête sans réponse : pas de second essai, lecture comprise', str_contains($src, "if (\$code === 0 && !\$parti) {")

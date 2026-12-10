@@ -871,6 +871,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   l'autorisation sans second micro, quitter la page (ou changer de magasin) coupe micro et voix sans rien envoyer
   (`iaCouper`), « Écouter » ouvre le son dans le clic (iPad) ; ces gestes et ceux du cockpit (tiroirs dans la partie
   visible, Moteur rouvert, Précédent) : `node panel/bin/gestes_assistant_trooper.cjs <banc> 'troop_s=…'`, à la main.
+  **L'équipe repliée quand un agent est ouvert** (10/12/2026, Sam : « quand je suis occupé avec un agent, pour gagner de la place,
+  faire un drop down des assistants » ; maquette `docs/maquettes/assistant-equipe-menu`, « Frise et grille ») : sur la page, dès qu'un
+  agent est ouvert, la rangée devient une barre (`iaEquipeBarre`) — l'agent ouvert (portrait, nom, humeur, ▾), les onze autres en
+  petit (un clic change d'agent), le lieu de la mesure, la jauge ; le bouton déroule l'équipe sur trois colonnes, le moins content
+  d'abord (`iaMenu`, ouvert et fermé dans le DOM sans redessiner : la frappe reste ; ← → ↑ ↓, Entrée, Échap, clic à côté) ;
+  « Voir toute l'équipe en grand » rend la rangée. Choisir n'enlève jamais l'agent ouvert (`data-iachoisir`). Sous 1180 px ni
+  frise ni lieu, deux colonnes. Fenêtre et téléphone inchangés ; rien au serveur. Gestes au banc :
+  `node docs/maquettes/assistant-equipe-menu/capturer-code.cjs`.
   **Assistance sans la Base de connaissance** (05/12/2026, Sam : « retirer cette page, n'a plus lieu d'être », « rien ne
   la remplace » ; `docs/maquettes/assistance-sans-base-connaissance`) : l'onglet, son écran, son entrée au rond « Plus »
   et dans « Aller à une page… » sont retirés ; `?as=savoir` ouvre Mes demandes. `GET /dashboard/assistance/savoir`

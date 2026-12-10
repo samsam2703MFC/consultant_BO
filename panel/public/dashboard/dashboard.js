@@ -6219,6 +6219,46 @@
       const dit = [a.humeur == null ? '' : (a.portee === 'reseau' ? 'réseau : ' : '') + a.humeurNom, agPhrase(a), a.fonction].filter(Boolean).join(' · ');
       return `<button type="button" class="ag-c${IA.agent === a.id ? ' on' : ''}" data-iaagent="${esc(a.id)}" aria-pressed="${IA.agent === a.id}" aria-label="${esc(a.nom + ' : ' + dit)}"><span class="ag-p${a.humeur == null ? '' : ' ' + agCoul(a)}"><img alt="" src="${esc(a.portrait)}" width="78" height="68"></span><b>${esc(a.nom)}</b><span class="ag-s" aria-hidden="true">${agHumeur(a)}${agPhrase(a) ? `<span class="d">${agTxt(agPhrase(a))}</span>` : ''}<span class="f">${esc(a.fonction)}</span></span></button>`; }).join('')}</div>`;
   }
+  /* L'équipe repliée quand un agent est ouvert (10/12/2026, Sam : « quand je suis occupé avec un agent, pour gagner de la
+   * place, faire un drop down des assistants » ; maquette docs/maquettes/assistant-equipe-menu validée : « Frise et grille ») :
+   * sur la page, la rangée devient une barre d'une ligne — l'agent ouvert (portrait, nom, humeur, ▾), les autres en petit
+   * (un clic change d'agent), le lieu de la mesure, la jauge. Le bouton déroule l'équipe sur trois colonnes, le moins content
+   * d'abord ; le menu s'ouvre et se ferme dans le DOM, sans redessiner la page (la question en cours de frappe reste).
+   * Sans agent, la grande rangée, comme avant ; la fenêtre et le téléphone ne changent pas. */
+  const AG_CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  const agMini = (a, l, h) => `<span class="ag-p${a.humeur == null ? '' : ' ' + agCoul(a)}"><img alt="" src="${esc(a.portrait)}" width="${l}" height="${h}"></span>`;
+  const agMot = a => (a.humeur == null ? '' : (a.portee === 'reseau' ? 'réseau : ' : '') + a.humeurNom);
+  function iaEquipeBarre(a) {
+    const A = iaAgents(), E = IA.equipe && IA.eqShop === S.shop ? IA.equipe : null, h = A.map(x => x.mesureA || '').sort().pop();
+    const lieu = E && E.troop ? E.magasin + (agHeure(h) ? ', mesuré à ' + agHeure(h) : '') : '';
+    const frise = A.filter(x => x.id !== a.id).map(x => `<button type="button" data-iachoisir="${esc(x.id)}" title="${esc(x.nom + (agMot(x) ? ' · ' + agMot(x) : ''))}" aria-label="${esc(x.nom)}">${agMini(x, 30, 26)}</button>`).join('');
+    const menu = A.map(x => `<button type="button" role="option" aria-selected="${x.id === a.id}" class="ag-it${x.id === a.id ? ' on' : ''}" data-iachoisir="${esc(x.id)}">${agMini(x, 48, 42)}<span><b>${esc(x.nom)}</b>${agMot(x) ? `<span class="${agCoul(x)}">${agTxt(agMot(x))}</span>` : ''}</span></button>`).join('');
+    return `<header class="ag-m"><b>Votre équipe</b>
+      <button type="button" class="ag-sel" data-iamenu="1" aria-haspopup="listbox" aria-expanded="${!!IA.menu}">${agMini(a, 40, 35)}<span><span class="n">${esc(a.nom)}</span>${agMot(a) ? `<span class="${agCoul(a)}">${agTxt(agMot(a))}</span>` : ''}</span>${AG_CHEV}</button>
+      <span class="ag-fr" role="group" aria-label="Changer d’agent">${frise}</span>${lieu ? `<span class="t">${agTxt(lieu)}</span>` : ''}${iaJauge()}
+      <div class="ag-dd" role="listbox" aria-label="Votre équipe"${IA.menu ? '' : ' hidden'}><p class="ti">Votre équipe aujourd’hui, le moins content d’abord · un clic : l’agent vous dit quoi faire</p>
+        <div class="gr">${menu}</div><div class="pied"><span>↑ ↓ pour choisir · Entrée · Échap pour fermer</span><button type="button" data-iaequipe="1">Voir toute l’équipe en grand ›</button></div></div></header>`;
+  }
+  /** Ouvre ou ferme le menu de l'équipe, sans redessiner ; à l'ouverture, l'agent ouvert a le focus. */
+  function iaMenu(ouvrir) {
+    IA.menu = !!ouvrir;
+    const d = document.querySelector('#db-ia-page .ag-dd'), s = document.querySelector('#db-ia-page .ag-sel');
+    if (!d || !s) { return; }
+    d.hidden = !IA.menu; s.setAttribute('aria-expanded', String(IA.menu));
+    if (IA.menu) { const on = d.querySelector('.ag-it.on') || d.querySelector('.ag-it'); if (on) { on.focus(); } }
+  }
+  document.addEventListener('click', e => { if (IA.menu && !e.target.closest('#db-ia-page .ag-m')) { iaMenu(false); } });
+  document.addEventListener('keydown', e => {
+    if (!IA.menu) { return; }
+    if (e.key === 'Escape') { iaMenu(false); const s = document.querySelector('#db-ia-page .ag-sel'); if (s) { s.focus(); } return; }
+    const L = [...document.querySelectorAll('#db-ia-page .ag-dd .ag-it')], g = L[0] && L[0].parentElement;
+    if (!L.length || !(e.key in { ArrowDown: 1, ArrowUp: 1, ArrowLeft: 1, ArrowRight: 1 })) { return; }
+    e.preventDefault();
+    // la grille : ← → d'un agent, ↑ ↓ d'une rangée (le nombre de colonnes est celui que la feuille a posé)
+    const col = Math.max(1, getComputedStyle(g).gridTemplateColumns.split(' ').length), i = L.indexOf(document.activeElement);
+    const pas = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: col, ArrowUp: -col }[e.key];
+    L[i < 0 ? 0 : Math.max(0, Math.min(L.length - 1, i + pas))].focus();
+  });
   /** Le clic : qui est l'agent, ce qu'il propose de faire dans ce magasin, et la question qu'on lui pose. */
   /* Le rapport propre au magasin d'un agent (05/12/2026, Sam : « Spécialiste vente : les offres, rajouter ; Spécialiste
    * marketing : informe sur les promotions en cours et fait un rapport (bundle, promotion, carte de fidélité, récurrence
@@ -7341,7 +7381,9 @@
     const enCours = IA.fil.some(t => t.attente);
     p.className = 'ia-page tq-page' + (iaFerme() ? ' ia-ferme' : '');
     iaEquipeLire(); iaBudgetLire();
-    p.innerHTML = `${iaEquipeTete('')}${iaEquipe()}${iaTroop(iaAgent(IA.agent))}`;
+    const a = iaAgent(IA.agent);
+    if (!a) { IA.menu = false; }
+    p.innerHTML = `${a ? iaEquipeBarre(a) : iaEquipeTete('') + iaEquipe()}${iaTroop(a)}`;
     iaPageHauteur(p);
     iaDessiner(p);
     const f = p.querySelector('.tq-fil');
@@ -7368,6 +7410,14 @@
     b.querySelectorAll('[data-iaq]:not([data-iamode])').forEach(e => e.addEventListener('click', () => iaDemander(e.dataset.iaq, null, e.classList.contains('ia-tq') || e.classList.contains('tq-q') ? 'tuile' : 'liste')));
     // Un agent choisi : « À faire » s'ouvre (09/12/2026, Sam : « 2. à faire »).
     b.querySelectorAll('[data-iaagent]').forEach(e => e.addEventListener('click', () => { IA.agent = IA.agent === e.dataset.iaagent ? '' : e.dataset.iaagent; IA.onglet = IA.agent ? 'af' : 'rep'; iaRendre(); }));
+    // La barre de l'équipe repliée (10/12/2026) : choisir n'enlève jamais l'agent ouvert, le menu se ferme.
+    b.querySelectorAll('[data-iachoisir]').forEach(e => e.addEventListener('click', () => {
+      IA.menu = false;
+      if (IA.agent !== e.dataset.iachoisir) { IA.agent = e.dataset.iachoisir; IA.onglet = 'af'; }
+      iaRendre();
+    }));
+    b.querySelectorAll('[data-iamenu]').forEach(e => e.addEventListener('click', () => iaMenu(!IA.menu)));
+    b.querySelectorAll('[data-iaequipe]').forEach(e => e.addEventListener('click', () => { IA.menu = false; IA.agent = ''; IA.onglet = 'rep'; iaRendre(); }));
     b.querySelectorAll('[data-iaong]').forEach(e => e.addEventListener('click', () => { IA.onglet = e.dataset.iaong; iaRendre(); }));
     b.querySelectorAll('[data-iamic]').forEach(e => e.addEventListener('click', iaMicro));
     b.querySelectorAll('[data-iaecoute]').forEach(e => e.addEventListener('click', () => iaJouer(e.dataset.iaecoute)));

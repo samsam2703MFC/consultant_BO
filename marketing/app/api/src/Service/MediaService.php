@@ -591,6 +591,13 @@ final class MediaService
             'thumbnailUrl' => $row['thumb_path'] !== null ? self::publicUrl((string) $row['thumb_path']) : null,
             // Ce qu'un post ou un écran envoie : 2 048 px au plus ; l'original quand il est déjà assez léger.
             'webUrl'       => self::publicUrl((string) ($row['web_path'] ?? $row['file_path'])),
+            // Le lien stable (10/12/2026) : il ne change pas quand le fichier passe dans la médiathèque de
+            // TF Buddy (302 vers un lien signé de 15 min, ou vers le fichier du serveur tant qu'il n'y est pas).
+            'stableUrls'   => [
+                'original'  => MediaTfbService::stableUrl((string) $row['sha256']),
+                'web'       => MediaTfbService::stableUrl((string) $row['sha256'], 'web'),
+                'thumbnail' => MediaTfbService::stableUrl((string) $row['sha256'], 'thumbnail'),
+            ],
             'path'         => (string) $row['file_path'],
             'mimeType'     => (string) $row['mime'],
             'bytes'        => (int) $row['bytes'],

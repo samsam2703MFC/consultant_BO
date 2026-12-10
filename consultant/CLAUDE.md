@@ -144,7 +144,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   la Régulière, quand elle a un formulaire, ne s'écrit plus par `PUT /visites/reglages` (422). Photos à envoyer avant une visio :
   `suPhotosAvantVisio`, `POST /suivi/franchise/photo-visio`, `{photos}` dans l'ordre du jour. Écrans : onglets « Types de
   visite » et « Contrôles » (`suivi-vals.js`, `suivi-tpl.js`). Banc : `php consultant/bin/tests_visites_tfb.php`. Porte :
-  `consultant/bin/visites_tfb_test.php` (`visites-tfb-test.yml`, environnement de test de TF Buddy, rien en production) ; à lancer par
+  `consultant/bin/visites_tfb_test.php` (`visites-tfb-test.yml`, environnement de test de TF Buddy, rien en production) ; `compte=consultant` s'y connecte avec le compte consultant du cockpit, et lit la liste des employés du magasin, refusée au consultant, avec le compte admin du cockpit, en lecture seule (Sam, 10/12/2026) ; à lancer par
   Sam, résultat pas encore connu. Tant qu'elle n'a pas conclu « invisible » (sa sortie 0 pose le réglage `visitesTfbOuvert`), toute
   écriture dans TF Buddy est refusée en 409 (`vtEcrituresOuvertes`, routes et `vtEcrire`), `--appliquer` du passage aussi (sortie 2).
   Passage des 8 types : `consultant/bin/visites_types_tfb.php` (`visites-types-tfb.yml`, `essai` | `ECRIRE`), après la porte ;

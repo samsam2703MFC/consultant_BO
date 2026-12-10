@@ -93,7 +93,9 @@ const CM_CHAMPS_BON = ['title', 'langs', 'products', 'descriptions'];
 /** L'attente des produits du bon (…/bon/produits) : le Marketing les lit dans TF Buddy en 22 à 25 s ; les autres appels
  *  gardent 25 s (05/12/2026, audit complet, part 8, B4). L'aperçu du bon (…/bon/apercu) fait la même lecture directe :
  *  il attend autant (09/12/2026 : à 25 s il tombait au bord du délai). Les produits de Mon catalogue (…/produits) aussi
- *  (10/12/2026). */
+ *  (10/12/2026), et tout ce que le Marketing compose à partir d'eux : la vérification d'un catalogue (…/verifications),
+ *  son aperçu (…/document), son bon (…/bon) et le bon de la boutique (…/bon/document) (10/12/2026, Sam : « La vérification
+ *  n'a pas pu être faite — Le Marketing ne répond pas »). */
 const CM_DELAI_PRODUITS_BON = 45;
 /** Gamme par gamme (Marketing v1.23, 27/11/2026) : `gammeBlocks`, `gammesOk`, `presentations` passent aussi (le
  * Marketing les valide ; le dashboard ne les envoie pas encore, il les garde en ne les envoyant pas). */
@@ -271,6 +273,7 @@ function cmRoute(string $method, string $path): ?array
     } elseif ($suite === '/bon/document' && $method === 'GET') {
         $cible = '/order-form/document';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $delai = CM_DELAI_PRODUITS_BON;   // composé à partir des produits lus dans TF Buddy à l'instant (10/12/2026)
     } elseif ($suite === '/bon/apercu' && $method === 'POST') {
         // L'aperçu du brouillon (Marketing v1.27) : composé sans rien enregistrer, lu dans TF Buddy à chaque appel (v1.28).
         $cible = '/order-form/previews';
@@ -295,6 +298,7 @@ function cmRoute(string $method, string $path): ?array
     } elseif (preg_match('#^(/marque)?/(\d{1,10})/bon$#', $suite, $m) && $method === 'GET') {
         $cible = ($m[1] !== '' ? '/brand-catalogues/' : '/catalogues/') . $m[2] . '/order-form';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $delai = CM_DELAI_PRODUITS_BON;   // composé à partir des produits lus dans TF Buddy à l'instant (10/12/2026)
     } elseif ($suite === '' && $method === 'GET') {
         $cible = '/catalogues';
         $requete = ['perPage' => 100, 'sort' => '-updatedAt'];
@@ -308,6 +312,7 @@ function cmRoute(string $method, string $path): ?array
     } elseif (preg_match('#^/(\d{1,10})/document$#', $suite, $m) && $method === 'GET') {
         $cible = '/catalogues/' . $m[1] . '/document';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $delai = CM_DELAI_PRODUITS_BON;   // composé à partir des produits lus dans TF Buddy à l'instant (10/12/2026)
     } elseif (preg_match('#^/(\d{1,10})/impression$#', $suite, $m) && $method === 'POST') {
         $cible = '/catalogues/' . $m[1] . '/print-links';
         $corps = ['lang' => (body()['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
@@ -319,6 +324,7 @@ function cmRoute(string $method, string $path): ?array
     } elseif (preg_match('#^/marque/(\d{1,10})/document$#', $suite, $m) && $method === 'GET') {
         $cible = '/brand-catalogues/' . $m[1] . '/document';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $delai = CM_DELAI_PRODUITS_BON;   // composé à partir des produits lus dans TF Buddy à l'instant (10/12/2026)
     } elseif (preg_match('#^/marque/(\d{1,10})/reception$#', $suite, $m) && $method === 'PUT') {
         $cible = '/brand-catalogues/' . $m[1] . '/reception';
         $corps = ['status' => (string) (body()['status'] ?? '')];
@@ -331,6 +337,7 @@ function cmRoute(string $method, string $path): ?array
     } elseif (preg_match('#^(/marque)?/(\d{1,10})/verifications$#', $suite, $m) && $method === 'GET') {
         $cible = ($m[1] !== '' ? '/brand-catalogues/' : '/catalogues/') . $m[2] . '/checks';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];
+        $delai = CM_DELAI_PRODUITS_BON;   // composé à partir des produits lus dans TF Buddy à l'instant (10/12/2026)
     } elseif (preg_match('#^(/marque)?/(\d{1,10})/verifications/([a-z0-9-]{1,60})$#', $suite, $m) && $method === 'PUT') {
         $cible = ($m[1] !== '' ? '/brand-catalogues/' : '/catalogues/') . $m[2] . '/checks/' . $m[3];
         $corps = ['seen' => (body()['seen'] ?? null) === true];

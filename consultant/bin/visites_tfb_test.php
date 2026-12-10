@@ -178,7 +178,7 @@ function vtEmployes(mixed $corps): array
  * GET …/checklists/{id}, la tâche dans GET …/checklists/{id}/tasks ; et si chaque lecture de visibilité a répondu.
  * Une suppression ne compte faite que si la relecture ne trouve plus l'élément.
  */
-function vtEssaiTest(array $cfg, ?int $shop): array
+function vtEssaiTest(array $cfg, ?int $shop, ?Closure $adminLire = null): array
 {
     $r = ['ok' => false, 'visibleEmployes' => false, 'visibleConsultant' => false, 'etapes' => [], 'nettoye' => true, 'magasin' => null,
         'eligibles' => null, 'raison' => null, 'employesSource' => null];
@@ -209,6 +209,12 @@ function vtEssaiTest(array $cfg, ?int $shop): array
     $emps = [];
     $x = $appel('employés du magasin', 'GET', '/shops/' . $s . '/employees');
     if ($reussi($x)) { $emps = vtEmployes($x['data']); $r['employesSource'] = 'shops/employees'; }
+    if ($emps === [] && $adminLire !== null) {
+        // Refusé au consultant : la même liste lue avec le compte admin du cockpit (Sam, 10/12/2026), en lecture seule.
+        $xa = $adminLire('/shops/' . $s . '/employees');
+        $r['etapes'][] = ['employés du magasin (compte admin, lecture)', 'GET', '/shops/' . $s . '/employees', (int) $xa['code']];
+        if ($reussi($xa)) { $emps = vtEmployes($xa['data']); $r['employesSource'] = $emps !== [] ? 'shops/employees (compte admin)' : $r['employesSource']; }
+    }
     if ($emps === []) {
         $x2 = $appel('employés évalués du magasin', 'GET', '/shops/' . $s . '/employees/evaluation-summary');
         if ($reussi($x2)) { $emps = vtEmployes($x2['data']); $r['employesSource'] = $emps !== [] ? 'evaluation-summary (employés évalués seulement)' : $r['employesSource']; }
@@ -338,6 +344,42 @@ function vtEssaiTest(array $cfg, ?int $shop): array
 }
 
 /** Le code de sortie d'un essai : 0 invisible pour les employés (conclu), 3 visible (arrêt du lot), 2 rien de conclu. */
+/**
+ * Un lecteur GET de l'environnement de test avec un compte administrateur : connexion POST /admin/auth/login (repli
+ * /admin/authenticate), puis GET seulement. Le jeton reste dans la fermeture : ni réglage, ni cache, ni écriture.
+ * Rend fn(string $chemin): array{code:int, data:mixed}.
+ */
+function vtAdminLecteur(string $base, string $phone, string $password, ?Closure $http = null): Closure
+{
+    $base = rtrim($base, '/');
+    $http ??= static function (string $m, string $url, ?array $corps, ?string $jeton): array {
+        $ch = curl_init($url);
+        $h = ['Accept: application/json'];
+        if ($corps !== null) { $h[] = 'Content-Type: application/json'; }
+        if ($jeton !== null) { $h[] = 'Authorization: Bearer ' . $jeton; }
+        curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $m, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h,
+            CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 6]);
+        if ($corps !== null) { curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($corps, JSON_UNESCAPED_UNICODE)); }
+        $brut = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return ['code' => $brut === false ? 0 : $code, 'data' => $brut === false ? null : json_decode((string) $brut, true)];
+    };
+    $jeton = null;
+    return static function (string $chemin) use ($base, $phone, $password, $http, &$jeton): array {
+        if ($jeton === null) {
+            $x = $http('POST', $base . '/admin/auth/login', ['phone' => $phone, 'password' => $password], null);
+            if (in_array($x['code'], [404, 405], true)) { $x = $http('POST', $base . '/admin/authenticate', ['login' => $phone, 'password' => $password], null); }
+            $d = is_array($x['data']) ? $x['data'] : [];
+            foreach ([$d['access_token'] ?? null, $d['token'] ?? null, $d['data']['access_token'] ?? null, $d['data']['token'] ?? null] as $c) {
+                if (is_string($c) && $c !== '') { $jeton = $c; break; }
+            }
+            if ($jeton === null) { return ['code' => $x['code'] >= 200 && $x['code'] < 300 ? 401 : (int) $x['code'], 'data' => null]; }
+        }
+        return $http('GET', $base . $chemin, null, $jeton);
+    };
+}
+
 function vtSortie(array $r): int
 {
     return empty($r['ok']) ? 2 : (!empty($r['visibleEmployes']) ? 3 : 0);
@@ -430,7 +472,12 @@ if (!vtBaseSure($compte['base'], $production)) {
 }
 $dire('Base de test : ' . vtBaseAffichee((string) $compte['base']));
 
-$r = vtEssaiTest($compte, $shop);
+// Le compte admin du cockpit, s'il est recopié pour l'environnement de test ({préfixe}admin_phone, …_password) : il ne
+// sert qu'à lire GET /shops/{id}/employees, refusé au consultant ; son jeton reste en mémoire (aucun cache, rien d'écrit).
+$admin = ['phone' => erpCle(($prefixe ?: VT_PREFIXE) . 'admin_phone'), 'password' => erpCle(($prefixe ?: VT_PREFIXE) . 'admin_password')];
+$adminLire = in_array('', $admin, true) ? null : vtAdminLecteur((string) $compte['base'], $admin['phone'], $admin['password']);
+$dire('compte admin pour la liste des employés : ' . ($adminLire === null ? 'absent' : 'présent'));
+$r = vtEssaiTest($compte, $shop, $adminLire);
 $rapport['base'] = $compte['base'];
 $rapport['resultat'] = $r;
 $dire('magasin : ' . ($r['magasin'] ?? 'aucun') . ' · appels : ' . count($r['etapes']));

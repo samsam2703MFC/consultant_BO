@@ -27,6 +27,7 @@ use Marketing\Controller\FundController;
 use Marketing\Controller\KitController;
 use Marketing\Controller\LeadController;
 use Marketing\Controller\MediaController;
+use Marketing\Controller\MediaFileController;
 use Marketing\Controller\NetworkController;
 use Marketing\Controller\ProductionController;
 use Marketing\Controller\PublicController;
@@ -61,6 +62,7 @@ return static function (Router $router): void {
     $erpVouchers = new ErpVoucherController();
     $catalogues = new CatalogueController();
     $shopCatalogues = new CatalogueIntegrationController();
+    $mediaFiles = new MediaFileController();
 
     // Session — publique : elle ne dit que si l'appelant est authentifié.
     // Le front s'en sert pour savoir s'il est embarqué dans l'ERP, auquel cas
@@ -79,6 +81,9 @@ return static function (Router $router): void {
     // Le kit d'une boutique, par son lien personnel (lecture seule) : la tablette de la
     // boutique n'a pas de session du module. Même format que la vitrine.
     $router->get('/api/v1/public/marketing/campaign-kits/{token}', [$kits, 'show'], true);
+    // Le lien stable d'un fichier de la médiathèque (10/12/2026) : 302 vers TF Buddy (lien signé 15 min) une fois
+    // le fichier versé dans sa médiathèque, vers le fichier du serveur sinon. Public, comme les fichiers qu'il remplace.
+    $router->get('/api/v1/public/marketing/media-files/{hash}', [$mediaFiles, 'show'], true);
     $router->put('/api/v1/public/marketing/campaign-kits/{token}/read-receipt', [$kits, 'read'], true);
 
     // Référentiels
