@@ -1,0 +1,41 @@
+# Lot 3 « Rapport automatique » : avant / après (10/12/2026)
+
+Conception : `docs/superpowers/specs/2026-12-09-visites-types-controles-rapport-design.md` (§5.3, §3, §7 lot 3). À valider
+par Sam avant tout code.
+
+| Fichier | Ce qu'il montre |
+|---|---|
+| `cote-tablette-accord.png` (`avant-…`, `apres-…`) | La tablette, au début de la visite. Après : à la place de « Visite pas encore démarrée », la demande d'accord : une case, le nom de qui accepte (et l'heure), le texte (équipe présente enregistrée aussi, transcription par ElevenLabs qui garde le son selon ses conditions habituelles, effacé chez nous après la transcription) ; « Démarrer et enregistrer » ou « Démarrer sans enregistrer » (la visite d'aujourd'hui) |
+| `cote-tablette-enregistrement.png` | La visite en cours, étape « Vu sur place et recommandation ». Après : la bande de l'enregistrement (un point de 8 px, la durée, les tranches envoyées et celles en attente de réseau, Pause, Arrêter) ; l'étape devient facultative (« le brouillon viendra de l'enregistrement »), « Reste : … » en rouge disparaît et « Suivant » ne bloque plus |
+| `cote-bureau-visio.png` | La visite en visio ouverte au bureau (le même écran que la tablette, dans le navigateur). Après : le lien de la visio, l'accord coché au début de l'appel avec le nom, « Enregistrer l'appel » (son de l'onglet et micro, Chrome et Edge) et le repli « Déposer un fichier audio » exporté de l'outil de visio |
+| `cote-rapport.png` | L'étape 5 au bureau. Après : les champs de `suRapportContenu` proposés par l'IA, marqués « proposé » en texte, chacun avec « Valider » et le nombre de passages ; deux validés (qui, quand) ; « Ce qui va bien » déjà écrit par le consultant garde son texte, la proposition est à côté (« Reprendre ») ; « Vu sur place » cliqué : ses 4 passages sont surlignés dans la transcription, à droite, par locuteur ; deux points proposés d'après l'enregistrement, décochés ; l'envoi grisé, « 4 champs proposés à valider » |
+| `cote-rapport-transcription.png` | La même étape pendant la transcription : la carte dit où en est le son, l'envoi est grisé (« transcription en cours »), pas d'envoi automatique |
+| `cote-rapport-sans-brouillon.png` | La même étape quand le brouillon n'est pas venu : « Pas de brouillon : à rédiger à la main », la raison, l'envoi redevient possible |
+| `cote-courriel.png` | L'ordre du jour d'une visite en visio (modèle `annonce`) : un paragraphe annonce l'enregistrement, avec accord demandé au début de l'appel |
+
+**Choix faits pour la maquette** (la conception ne les fixait pas) :
+
+- L'accord se donne dans la carte qui remplace « Visite pas encore démarrée » : deux boutons, l'un enregistre, l'autre pas.
+- Les points proposés par l'IA arrivent **décochés** : rien d'écrit par l'IA ne part sans qu'une personne l'ait choisi (§3).
+  Ils ne bloquent pas l'envoi ; seuls les champs proposés le bloquent.
+- Une proposition posée à côté d'un champ déjà rempli par le consultant ne bloque pas l'envoi : son texte à lui part.
+- Les voix de la transcription portent un nom (« Consultant A », « Franchisé A ») ou « Voix 3 » quand on ne sait pas qui parle.
+- La carte de la transcription prend la tête de la colonne de droite ; l'envoi, les photos et la checklist passent dessous.
+- Dans la carte des points, la priorité et l'origine s'écrivent en texte coloré, sans pastilles (`docs/DESIGN_SYSTEM.md` §2).
+- L'écran du rapport est photographié à 1 600 px de large (l'avant aussi), pour que la transcription ait sa place.
+
+**D'où viennent les données.** Les types, la checklist de la Régulière, les libellés, l'étape 5 (phrase par défaut, causes, délais,
+ordre du jour) et le courriel `annonce` viennent du code : `../defauts.php` (`vcTypes`), `rapport.php` (`suPreparationVue`,
+`suRapportVue` sans base) et `../lot2/reel-franchise.php` (`suRendre`). Sont des **exemples** : Magasin A, Consultant A,
+Franchisé A, les dates et heures, la durée enregistrée et les tranches, les écarts de checklist et les deux points de la tablette,
+l'adresse (« Franchisé A · adresse de Qui fait quoi »), le délai (fixé, le code le calcule sur l'heure de la capture), et surtout
+**la transcription, le brouillon et les points proposés, écrits pour la maquette** (une boulangerie-pâtisserie : vitrine
+viennoiserie, cuisson du pain, tartes de la veille, invendus, étiquettes du planogramme). Le lien personnel du franchisé est
+masqué (`jeton=…`). Pas de prix, de téléphone, de jeton ni de clé.
+
+**Comment c'est fait.** `generer.js` ouvre la tablette (`controle/`, `visites.js`) et le cockpit (`#/franchises`) **tout en
+local**, comme `../lot2/reel.js` : chaque fichier est lu dans ce dépôt, la garde est doublée, l'API est simulée (`/visites/app`,
+`/suivi/tableau`, `/suivi/preparation`, `/suivi/rapport` ; tout autre GET rend `{}`, aucune écriture n'est faite). L'avant est
+l'écran tel que le code de la branche le dessine ; l'après est le même écran où le contenu changé est dessiné par-dessus avec les
+classes de l'écran. Le courriel est une page statique autour du HTML rendu par le code. Captures à deviceScaleFactor 2.
+Régénérer : `node consultant/docs/maquettes/types-visite/lot3/generer.js` (php et Playwright requis).
