@@ -303,12 +303,28 @@ function viCausesPlano(): array
     return ['deplace' => 'Produits déplacés', 'vide' => 'Emplacements vides', 'surstock' => 'Surstock', 'promo' => 'Promo en cours', 'rupture' => 'Rupture'];
 }
 
+/** Le formulaire TF Buddy de la régulière (lot 2), lu dans le réglage `visitesTypes` sans vcTypes ; null si elle n'en a pas. */
+function viFormulaireReguliere(): ?array
+{
+    foreach ((array) setting('visitesTypes', null) as $t) {
+        if (is_array($t) && ($t['code'] ?? null) === 'reguliere') { $f = vtFormulaireNormalise($t['formulaire'] ?? null); return $f !== [] ? $f : null; }
+    }
+    return null;
+}
+
+/** La checklist de la régulière pour la tablette et le score : son formulaire TF Buddy s'il en a un (sans réseau), sinon la liste standard. */
 function viChecklist(): array
 {
-    // La régulière qui a son formulaire TF Buddy (lot 2) : ses points en viennent, lus dans le réglage, sans réseau.
-    foreach ((array) setting('visitesTypes', null) as $t) {
-        if (is_array($t) && ($t['code'] ?? null) === 'reguliere' && vtFormulaireNormalise($t['formulaire'] ?? null) !== []) { return vtChecklist($t['formulaire']); }
-    }
+    $f = viFormulaireReguliere();
+    return $f !== null ? vtChecklist($f) : viChecklistStandard();
+}
+
+/**
+ * La liste standard de la régulière (`visitesChecklist`, sinon la liste livrée) : ce que les réglages montrent et écrivent.
+ * Elle reste telle quelle quand la régulière a un formulaire TF Buddy, et reprend la main s'il est retiré.
+ */
+function viChecklistStandard(): array
+{
     $c = setting('visitesChecklist', null);
     $cl = is_array($c) && $c ? $c : viChecklistDefaut();
     // Chaque question avec son type (l'ancien `pct` en devient un), et le néerlandais livré là où il manque.
@@ -1599,7 +1615,8 @@ function wr_visites_reglages_put(): array
 {
     ensureVisites();
     $b = body();
-    if (isset($b['checklist'])) {
+    // La régulière qui a son formulaire TF Buddy : l'écran renvoie la checklist qu'il a reçue, on n'écrit pas la liste standard.
+    if (isset($b['checklist']) && viFormulaireReguliere() === null) {
         $cl = [];
         foreach (is_array($b['checklist']) ? $b['checklist'] : [] as $m) {
             $id = is_array($m) && in_array($m['id'] ?? '', VI_MODULES, true) ? $m['id'] : null;
@@ -1636,7 +1653,7 @@ function wr_visites_reglages_put(): array
         foreach ($b['frequence'] as $shop => $j) { if (isset(viMagasins()[(string) $shop]) && (int) $j > 0) { $f[(string) $shop] = min(90, (int) $j); } }
         viSettingSet('visitesFrequence', $f);
     }
-    return ['ok' => true, 'checklist' => viChecklist(), 'photos' => viPhotos(), 'charte' => viCharte(), 'seuils' => viSeuils(), 'frequence' => setting('visitesFrequence', []) ?: (object) []];
+    return ['ok' => true, 'checklist' => viChecklistStandard(), 'photos' => viPhotos(), 'charte' => viCharte(), 'seuils' => viSeuils(), 'frequence' => setting('visitesFrequence', []) ?: (object) []];
 }
 
 /* --- synthèse et horloge ------------------------------------------------------- */
@@ -1808,7 +1825,7 @@ function wr_visites_tick(): array
 function ep_visites_reglages(): array
 {
     ensureVisites();
-    return ['checklist' => viChecklist(), 'photos' => viPhotos(), 'charte' => viCharte(), 'seuils' => viSeuils(), 'frequence' => setting('visitesFrequence', []) ?: (object) [],
+    return ['checklist' => viChecklistStandard(), 'photos' => viPhotos(), 'charte' => viCharte(), 'seuils' => viSeuils(), 'frequence' => setting('visitesFrequence', []) ?: (object) [],
         'types' => function_exists('vcTypesCourts') ? vcTypesCourts() : [], 'cadre' => function_exists('vcCadre') ? vcCadre() : [],
         'cron' => setting('visitesCron', []) ?: (object) [], 'cronUrl' => rtrim(rapBaseUrl(), '/') . '/api/cockpit/visites/cron?jeton=' . rawurlencode((string) setting('visitesJeton', '')),
         'smtp' => class_exists('Smtp') && Smtp::configured(), 'magasins' => array_values(viMagasins()), 'consultants' => viConsultants()];

@@ -283,5 +283,33 @@ $h = vcType('hygiene');
 verifie('un type envoyé sans formulaire ni checklist TF Buddy les garde', $h['tfbChecklistId'] === 77 && $h['formulaire'] === [['tache' => 4813, 'module' => 'hygiene', 'nom' => 'Sol']], json_encode($h['formulaire']));
 verifie('l’écriture des types n’appelle pas le panel', PanelApi::$lus === []);
 
+echo "La liste standard de la régulière ne se perd pas (revue Task 2, Important 1)\n";
+$standard = [['id' => 'visuel', 'nom' => 'Visuel', 'points' => [['ref' => 'vitrine_std', 'libelle' => 'Vitrine du lot 1', 'photo' => true]]],
+    ['id' => 'hygiene', 'nom' => 'Hygiène', 'points' => [['ref' => 'sol_std', 'libelle' => 'Sol du lot 1']]]];
+viSettingSet('visitesChecklist', $standard);
+$brutStandard = Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', ['visitesChecklist'])['value'];
+viSettingSet('visitesTypes', [['code' => 'reguliere', 'nom' => 'Régulière', 'formulaire' => $formulaire]]);
+PanelApi::remettre();
+$g = ep_visites_reglages();
+verifie('GET /visites/reglages : la liste standard, pas celle du formulaire', array_column($g['checklist'], 'id') === ['visuel', 'hygiene']
+    && $g['checklist'][0]['points'][0]['ref'] === 'vitrine_std' && $g['checklist'] === viChecklistStandard() && array_column(viChecklist(), 'id') === ['produit', 'hygiene'],
+    json_encode($g['checklist'], JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['checklist' => viChecklist(), 'seuils' => ['p0Jours' => 5]];
+$r = wr_visites_reglages_put();
+verifie('PUT /visites/reglages : la checklist résolue renvoyée ne touche pas la liste standard, les seuils sont gardés',
+    Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', ['visitesChecklist'])['value'] === $brutStandard && viSeuils()['p0Jours'] === 5
+    && $r['checklist'] === viChecklistStandard(), json_encode(setting('visitesChecklist'), JSON_UNESCAPED_UNICODE));
+$envoi = [];
+foreach (vcTypes() as $t) { $envoi[] = array_intersect_key($t, array_flip(['code', 'nom', 'duree', 'profil', 'actif', 'dynamique', 'annoncee', 'mode', 'rapportAuto', 'checklist', 'taches'])); }
+$GLOBALS['corps'] = ['types' => $envoi]; wr_visites_cadre_put();
+verifie('PUT /visites/cadre : la régulière à formulaire ne réécrit pas la liste standard',
+    Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', ['visitesChecklist'])['value'] === $brutStandard && count(vcType('reguliere')['formulaire']) === 3,
+    json_encode(setting('visitesChecklist'), JSON_UNESCAPED_UNICODE));
+viSettingSet('visitesTypes', [['code' => 'reguliere', 'nom' => 'Régulière']]);
+$GLOBALS['corps'] = ['checklist' => [['id' => 'visuel', 'nom' => 'Visuel', 'points' => [['ref' => 'neuf', 'libelle' => 'Point neuf']]]]];
+wr_visites_reglages_put();
+verifie('sans formulaire, PUT /visites/reglages écrit la liste standard comme avant', array_column(viChecklist()[0]['points'], 'ref') === ['neuf']);
+verifie('ni lecture ni écriture au panel', PanelApi::$lus === []);
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);

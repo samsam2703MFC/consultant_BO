@@ -483,8 +483,9 @@ function wr_visites_cadre_put(): array
                 else { $cl = null; }
             }
             if ($code === 'reguliere') {
-                // La régulière écrit la liste standard : un seul réglage, lu par l'application et par le cadre.
-                if (array_key_exists('checklist', $t) && $cl !== []) { $standard = $cl; }
+                // La régulière écrit la liste standard : un seul réglage, lu par l'application et par le cadre. Avec un
+                // formulaire TF Buddy, la checklist reçue est celle résolue : la liste standard reste telle quelle.
+                if (array_key_exists('checklist', $t) && $cl !== [] && empty($x['formulaire'])) { $standard = $cl; }
                 $x['checklist'] = null;
             } elseif ($cl !== null) {
                 $x['checklist'] = $cl;
