@@ -388,6 +388,26 @@ erreurs sans code machine ; l'autorisation est le jeton de service, pas un JWT.
 Écarts propres aux routes du 04/12/2026 : `GET /integration/catalogue` n'est pas paginé (le catalogue d'une boutique, filtré
 par `q`), et l'essai rend ses visuels en `data:` au lieu d'une URL R2 présignée (rien n'est stocké tant que rien n'est créé).
 
+**Module Social : la vérification des posts par le community manager de la marque** (Trooper, poste MET-26 ; 10/12/2026,
+`api/social/src/verifcm.php`, OpenAPI `docs/openapi/social-verifications.yaml`). Chaque vérification est une MISSION
+(table `mar_sa_verification`) : à chaque post émis (Trooper ou siège, jamais un franchisé), et une passe chaque semaine
+(lundi 08:00 d'office, posts programmés des 14 jours) faite par la tâche `verif` du cron. Session du Marketing ; Trooper lit
+en GET avec son jeton (`X-Trooper-Jeton`), comme les autres lectures du module. Sous `{social}/api/v1/social` :
+
+| Route | Rôle |
+|---|---|
+| `GET /verifications?depuis=` | les missions récentes (100 au plus, depuis une date, 14 jours d'office), sans la correction |
+| `GET /verifications/reglages` | réglages, libellés des 8 contrôles, prochaine et dernière passe, IA et boîte d'envoi configurées |
+| `PUT /verifications/reglages` | `emission`, `hebdo`, `jour` (0-6), `heure`, `portee` (trooper, siege ; franchise toujours faux), `mode` (conseiller, bloquer), `controles`, `rapport`, `adresses` ; 422 si illisible |
+| `GET /verifications/semaine?du=` | le rapport d'une semaine (lundi → dimanche) : message, tuiles, une ligne par post relu |
+| `GET /verifications/posts/{id}` | la vérification d'un post (la dernière faite), ses missions, `aJour`, `enCours`, prochaine passe |
+| `POST /verifications/posts/{id}` | revérifier maintenant (404 si le post est inconnu, 422 s'il n'est pas relisible) |
+| `POST /verifications/posts/{id}/suite` | `suite` : `appliquer` (la correction remplace le texte, le post repart en vérification ; 409 si rien à appliquer ou si le texte a changé) ou `garder` |
+
+Écarts au standard, comme le reste du module Social : chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`,
+erreurs `{error}` sans code machine, `GET /verifications` borné à 100 lignes au lieu d'une pagination, ressource
+`posts/{id}/suite` qui nomme un geste. L'image qu'examine l'IA est lue par le serveur et n'est ni stockée ni renvoyée.
+
 **Module Social : le community manager de Troop dans « Créer un post »** (espace franchisé, 04/12/2026). Routes de la
 boutique (session de l'espace franchisé, la boutique est celle de la session), sous `{social}/api/v1/social` ; le module
 appelle Troop de serveur à serveur (`/trooper/api/boutique.php` de consultant_BO, réglage `troop_boutiques_api`, jeton
