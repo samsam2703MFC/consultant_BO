@@ -242,12 +242,16 @@ function vcTypes(): array
         if (!is_array($t) || !preg_match('/^[a-z0-9_]{1,20}$/', (string) ($t['code'] ?? ''))) { continue; }
         $code = (string) $t['code'];
         $base = $defaut[$code] ?? ['code' => $code, 'nom' => $code, 'duree' => 90, 'profil' => '', 'actif' => true, 'dynamique' => null, 'checklist' => [], 'taches' => []];
-        $out[] = array_merge($base, array_intersect_key($t, array_flip(['nom', 'duree', 'profil', 'checklist', 'taches', 'actif', 'dynamique', 'annoncee', 'mode', 'rapportAuto'])));
+        $out[] = array_merge($base, array_intersect_key($t, array_flip(['nom', 'duree', 'profil', 'checklist', 'taches', 'actif', 'dynamique', 'annoncee', 'mode', 'rapportAuto', 'tfbChecklistId', 'formulaire'])));
         $vus[$code] = true;
     }
     foreach ($defaut as $code => $t) { if (!isset($vus[$code])) { $out[] = $t; } }
     foreach ($out as &$t) {
-        if ($t['code'] === 'reguliere' || $t['checklist'] === null) { $t['checklist'] = viChecklist(); }
+        // Le formulaire TF Buddy (lot 2) : la checklist en vient, résolue par le cache des tâches, sans appel au panel.
+        $t['formulaire'] = vtFormulaireNormalise($t['formulaire'] ?? null);
+        $t['tfbChecklistId'] = (int) ($t['tfbChecklistId'] ?? 0) > 0 ? (int) $t['tfbChecklistId'] : null;
+        if ($t['formulaire'] !== []) { $t['checklist'] = vtChecklist($t['formulaire']); }
+        elseif ($t['code'] === 'reguliere' || $t['checklist'] === null) { $t['checklist'] = viChecklist(); }
         else { $t['checklist'] = viAvecNl(array_map(static fn ($m) => is_array($m) ? viModuleNormalise($m, (string) ($m['id'] ?? '')) : $m, is_array($t['checklist']) ? $t['checklist'] : [])); }
         $t['duree'] = max(15, min(480, (int) $t['duree']));
         $t['profil'] = (string) $t['profil'];
@@ -465,6 +469,12 @@ function wr_visites_cadre_put(): array
             if (array_key_exists('taches', $t)) { $x['taches'] = vcTachesNormalise($t['taches']); }
             elseif ($source !== null) { $x['taches'] = $source['taches']; }
             elseif (array_key_exists('taches', $stocke)) { $x['taches'] = $stocke['taches']; }
+            // Le formulaire TF Buddy et le numéro de sa checklist (lot 2) : un type envoyé sans eux les garde ; une copie
+            // n'en hérite pas (deux types ne partagent jamais une checklist TF Buddy).
+            if (array_key_exists('formulaire', $t)) { $x['formulaire'] = vtFormulaireNormalise($t['formulaire']); }
+            elseif (array_key_exists('formulaire', $stocke)) { $x['formulaire'] = vtFormulaireNormalise($stocke['formulaire']); }
+            if (array_key_exists('tfbChecklistId', $t)) { $x['tfbChecklistId'] = (int) $t['tfbChecklistId'] > 0 ? (int) $t['tfbChecklistId'] : null; }
+            elseif (array_key_exists('tfbChecklistId', $stocke)) { $x['tfbChecklistId'] = $stocke['tfbChecklistId']; }
             $cl = vcChecklistNormalise($t['checklist'] ?? [], $code === 'reguliere');
             if (!array_key_exists('checklist', $t)) {
                 // La régulière n'écrit rien : la liste standard (`visitesChecklist`) reste telle quelle.

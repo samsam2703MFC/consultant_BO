@@ -7,6 +7,8 @@ require_once __DIR__ . '/visites_evaluation.php';
 require_once __DIR__ . '/visites_equipe.php';
 // L'audit des outils de gestion : la liste, le contrôle de ce qu'envoie la tablette, ce que le cockpit en lit tout seul.
 require_once __DIR__ . '/visites_outils.php';
+// Les formulaires dans TF Buddy (lot 2, 10/12/2026) : con_controle, les tâches en cache, les points résolus sans réseau.
+require_once __DIR__ . '/visites_tfb.php';
 
 /**
  * Visites terrain — l'application du consultant (PWA `visites/`).
@@ -303,6 +305,10 @@ function viCausesPlano(): array
 
 function viChecklist(): array
 {
+    // La régulière qui a son formulaire TF Buddy (lot 2) : ses points en viennent, lus dans le réglage, sans réseau.
+    foreach ((array) setting('visitesTypes', null) as $t) {
+        if (is_array($t) && ($t['code'] ?? null) === 'reguliere' && vtFormulaireNormalise($t['formulaire'] ?? null) !== []) { return vtChecklist($t['formulaire']); }
+    }
     $c = setting('visitesChecklist', null);
     $cl = is_array($c) && $c ? $c : viChecklistDefaut();
     // Chaque question avec son type (l'ancien `pct` en devient un), et le néerlandais livré là où il manque.

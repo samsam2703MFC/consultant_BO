@@ -4,19 +4,40 @@ declare(strict_types=1);
 
 /**
  * Tests de l'essai sur l'environnement de test de TF Buddy (consultant/bin/visites_tfb_test.php, 10/12/2026, lot 2 des
- * visites) — sans base, sans réseau : le panel est une doublure en mémoire (les routes lues vont dans PanelApi::$lus,
+ * visites) — sans base réelle, sans réseau : le panel est une doublure en mémoire (les routes lues vont dans PanelApi::$lus,
  * celles qui écrivent dans PanelApi::$ecrits ; PanelApi::$refuse nomme les routes que le panel refuse). Les tests de la
  * vraie classe (utiliser) sont dans shared/bin/tests_panel_api_utiliser.php : deux PanelApi ne tiennent pas dans un
  * même processus.
  *
+ * Puis les points résolus depuis TF Buddy (Task 2, src/visites_tfb.php) : con_controle et les réglages dans une base
+ * SQLite en mémoire, les tâches lues par la même doublure ; vcTypes(), viChecklist() et vtPoint() ne l'appellent jamais.
+ *
  *   php consultant/bin/tests_visites_tfb.php
  */
 
+// Une base SQLite en mémoire (comme tests_visites_types.php) : les réglages, con_controle, les tables des visites. L'essai
+// de la Task 1 n'y lit ni n'y écrit rien.
 final class Db
 {
-    public static function exec(string $sql, array $a = []): void {}
-    public static function row(string $sql, array $a = []): ?array { return null; }
-    public static function rows(string $sql, array $a = []): array { return []; }
+    public static ?PDO $p = null;
+    public static function pdo(): PDO
+    {
+        if (!self::$p) { self::$p = new PDO('sqlite::memory:'); self::$p->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); }
+        return self::$p;
+    }
+    // Le SQL MySQL du schéma, ramené à SQLite.
+    public static function fx(string $q): string
+    {
+        $q = str_replace('INT AUTO_INCREMENT PRIMARY KEY', 'INTEGER PRIMARY KEY AUTOINCREMENT', $q);
+        $q = (string) preg_replace('/,\s*(UNIQUE )?KEY \w+ \([^)]*\)/', '', $q);
+        $q = (string) preg_replace('/ AFTER \w+/', '', $q);
+        if (str_contains($q, ' ON DUPLICATE KEY UPDATE value = VALUES(value)')) { $q = str_replace(['INSERT INTO', ' ON DUPLICATE KEY UPDATE value = VALUES(value)'], ['INSERT OR REPLACE INTO', ''], $q); }
+        if (str_contains($q, ' ON DUPLICATE KEY UPDATE value = value')) { $q = str_replace(['INSERT INTO', ' ON DUPLICATE KEY UPDATE value = value'], ['INSERT OR IGNORE INTO', ''], $q); }
+        return (string) preg_replace('/\)\s*ENGINE=.*$/s', ')', $q);
+    }
+    public static function exec(string $q, array $a = []): int { $s = self::pdo()->prepare(self::fx($q)); $s->execute($a); return $s->rowCount(); }
+    public static function rows(string $q, array $a = []): array { $s = self::pdo()->prepare($q); $s->execute($a); return $s->fetchAll(PDO::FETCH_ASSOC); }
+    public static function row(string $q, array $a = []): ?array { $r = self::rows($q, $a); return $r[0] ?? null; }
 }
 
 final class PanelApi
@@ -58,10 +79,27 @@ final class PanelApi
     }
     public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null; }
 }
-function setting(string $k, mixed $d = null): mixed { return $d; }
+function setting(string $k, mixed $d = null): mixed
+{
+    $r = Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', [$k]);
+    return $r === null ? $d : json_decode((string) $r['value'], true);
+}
+function body(): array { return $GLOBALS['corps'] ?? []; }
+function journalAdd(string $actor, string $kind, ?string $project, string $message): void {}
+function suApresChangement(array $avant, array $apres): ?array { return null; }
+function ep_stores(): array { return [['id' => 's1', 'nom' => 'Atelier - Test', 'status' => 'Ouvert', 'zone' => 'Bruxelles']]; }
+function ep_consultants(): array { return []; }
+function rapBaseUrl(): string { return 'https://cockpit.test'; }
 
 define('VT_TEST', true);
 require __DIR__ . '/visites_tfb_test.php';
+// Les visites (lot 2, Task 2) : con_controle, les tâches TF Buddy en cache, les points résolus.
+require __DIR__ . '/../src/visites.php';
+require __DIR__ . '/../src/visites_questions.php';
+require __DIR__ . '/../src/visites_cadre.php';
+Db::exec('CREATE TABLE ceo_app_setting (k TEXT PRIMARY KEY, value TEXT)');
+ensureVisites();
+ensureVisitesTfb();
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -156,6 +194,94 @@ verifie('la production est refusée comme base de test', !vtBaseSure('https://at
     && !vtBaseSure('https://ATELIERBY.tfbuddy.com:443/x', 'https://atelierby.tfbuddy.com/api/v1') && vtBaseSure('https://test.tfbuddy.invalide/api/v1', 'https://atelierby.tfbuddy.com/api/v1')
     && !vtBaseSure('pas une url', 'https://atelierby.tfbuddy.com/api/v1'));
 verifie('les noms de clés qui ressemblent à un compte de test', vtCandidates([['cle' => 'tfbuddy_password'], ['cle' => 'mar_x'], ['cle' => 'pil_Test_a', 'valeur' => 'secret']]) === ['tfbuddy_password', 'pil_Test_a']);
+
+echo "les points résolus depuis TF Buddy\n";
+/** Aides du banc : une ligne de con_controle, l'oubli du cache des tâches. */
+function controle(int $tache, array $x): void
+{
+    $l = $x + ['ref' => 't' . $tache, 'module' => 'hygiene', 'photo' => 'aucune', 'reponse' => 'etat', 'choix' => null, 'min' => null, 'max' => null,
+        'unite' => null, 'score' => 1, 'poids' => 1, 'visite_seule' => 0, 'nom' => '', 'nom_nl' => null];
+    Db::exec('DELETE FROM con_controle WHERE tfb_task_id = ?', [$tache]);
+    Db::exec('INSERT INTO con_controle (tfb_task_id, ref, module, photo, reponse, choix, min, max, unite, score, poids, visite_seule, nom, nom_nl, modifie_le, par)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$tache, $l['ref'], $l['module'], $l['photo'], $l['reponse'], $l['choix'], $l['min'], $l['max'], $l['unite'],
+        $l['score'], $l['poids'], $l['visite_seule'], $l['nom'], $l['nom_nl'], '2026-12-10 09:00:00', 'banc']);
+}
+function oublierCache(): void { Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', ['visitesTfbTaches']); }
+
+PanelApi::remettre(); oublierCache();
+PanelApi::$reponses['/tasks'] = ['data' => [
+    ['id' => 4812, 'name' => 'Frigo vitrine ≤ 4 °C', 'requires_photo' => 0, 'is_active' => 1, 'subcategory' => ['name' => 'Hygiène'], 'frequency' => null],
+    ['id' => 4813, 'name' => 'Sol zone production propre', 'requires_photo' => 1, 'is_active' => 1, 'subcategory_name' => 'Hygiène', 'frequency' => 'daily'],
+    ['id' => 4814, 'name' => 'Accueil du client', 'requires_photo' => 0, 'is_active' => 1]]];
+PanelApi::$reponses['/tasks/name-aliases'] = ['data' => [['fk_id' => 4812, 'lang_code' => 'nl', 'base_value' => 'Frigo vitrine ≤ 4 °C', 'alias_value' => 'Koelvitrine ≤ 4 °C', 'effective_value' => 'Koelvitrine ≤ 4 °C'],
+    ['fk_id' => 4813, 'lang_code' => 'nl', 'base_value' => 'Sol zone production propre', 'alias_value' => null, 'effective_value' => 'Sol zone production propre']]];
+$taches = vtTaches(true);
+verifie('vtTaches : lu par GET /tasks et /tasks/name-aliases', in_array(['GET', '/tasks', null], PanelApi::$lus, true) && in_array(['GET', '/tasks/name-aliases', null], PanelApi::$lus, true) && PanelApi::$ecrits === []);
+verifie('vtTaches : une tâche par numéro, son néerlandais, sa photo', ($taches[4812]['nom'] ?? '') === 'Frigo vitrine ≤ 4 °C' && $taches[4812]['nomNl'] === 'Koelvitrine ≤ 4 °C'
+    && $taches[4812]['photoRequise'] === false && $taches[4813]['photoRequise'] === true && $taches[4813]['nomNl'] === null && $taches[4812]['actif'] === true
+    && $taches[4812]['sousCategorie'] === 'Hygiène' && $taches[4813]['frequence'] === 'daily', json_encode($taches, JSON_UNESCAPED_UNICODE));
+PanelApi::remettre();
+verifie('vtTaches : gardé un jour, rien n’est relu', count(vtTaches()) === 3 && PanelApi::$lus === []);
+PanelApi::$refuse['GET /tasks'] = 503;
+verifie('vtTaches : une lecture refusée rend le cache tel quel', count(vtTaches(true)) === 3 && (setting('visitesTfbTaches')['taches'][4812]['nom'] ?? '') === 'Frigo vitrine ≤ 4 °C');
+PanelApi::remettre();
+
+controle(4812, ['ref' => 'frigo', 'photo' => 'facultative', 'reponse' => 'nombre', 'unite' => '°C', 'min' => 0, 'max' => 4, 'poids' => 1, 'nom' => 'Frigo (ancien nom)']);
+$p = vtPoint(['tache' => 4812, 'module' => 'hygiene', 'nom' => 'Frigo (ancien nom)']);
+verifie('point : tâche du cache', $p['ref'] === 'frigo' && $p['photo'] === true && $p['photoExigee'] === false && $p['type'] === 'nombre' && $p['unite'] === '°C'
+    && $p['min'] == 0 && $p['max'] == 4 && $p['tfb'] === 4812 && $p['introuvable'] === false && $p['libelle'] === 'Frigo vitrine ≤ 4 °C' && $p['libelle_nl'] === 'Koelvitrine ≤ 4 °C'
+    && $p['poids'] === 1 && $p['score'] === true, json_encode($p, JSON_UNESCAPED_UNICODE));
+verifie('point : aucun appel au panel', PanelApi::$lus === []);
+controle(4813, ['ref' => 'sol', 'photo' => 'facultative', 'reponse' => 'etat']);
+$p = vtPoint(['tache' => 4813, 'module' => 'hygiene', 'nom' => 'Sol']);
+verifie('point : la tâche demande la photo', $p['photo'] === true && $p['photoExigee'] === true, json_encode($p, JSON_UNESCAPED_UNICODE));
+controle(4814, ['ref' => 'accueil', 'photo' => 'aucune', 'reponse' => 'aucune', 'score' => 1, 'poids' => 2]);
+$p = vtPoint(['tache' => 4814, 'module' => 'msp', 'nom' => 'Accueil']);
+verifie('point : sans réponse', $p['type'] === 'aucune' && $p['score'] === false && $p['photo'] === false && $p['photoExigee'] === false, json_encode($p, JSON_UNESCAPED_UNICODE));
+verifie('point : « Sans réponse » est un type de réponse', (VI_TYPES_REPONSE['aucune'] ?? null) === ['fr' => 'Sans réponse', 'nl' => 'Zonder antwoord']
+    && viPointNormalise(['ref' => 'x', 'libelle' => 'X', 'type' => 'aucune'])['score'] === false);
+controle(9001, ['ref' => 'vitrine16', 'reponse' => 'ouinon', 'nom' => 'Vitrine pleine à 16 h', 'nom_nl' => 'Vitrine vol om 16 u']);
+$p = vtPoint(['tache' => 9001, 'module' => 'produit', 'nom' => 'Vitrine (formulaire)']);
+verifie('point : tâche introuvable', $p['introuvable'] === true && $p['libelle'] === 'Vitrine pleine à 16 h' && $p['libelle_nl'] === 'Vitrine vol om 16 u'
+    && $p['ref'] === 'vitrine16' && $p['type'] === 'ouinon' && $p['tfb'] === 9001, json_encode($p, JSON_UNESCAPED_UNICODE));
+$p = vtPoint(['tache' => 9002, 'module' => 'produit', 'nom' => 'Pain blanc']);
+verifie('point : introuvable et sans ligne, le nom du formulaire', $p['introuvable'] === true && $p['libelle'] === 'Pain blanc' && $p['ref'] === 't9002' && $p['type'] === 'aucune');
+Db::exec('DELETE FROM con_controle WHERE tfb_task_id = ?', [4813]);
+$p = vtPoint(['tache' => 4813, 'module' => 'hygiene', 'nom' => 'Sol']);
+verifie('point : dans le cache sans ligne con_controle, sans réponse, la photo de la tâche', $p['type'] === 'aucune' && $p['ref'] === 't4813' && $p['photo'] === true
+    && $p['photoExigee'] === true && $p['score'] === false && $p['introuvable'] === false, json_encode($p, JSON_UNESCAPED_UNICODE));
+controle(4813, ['ref' => 'sol', 'photo' => 'facultative', 'reponse' => 'etat', 'nom' => 'Sol zone production propre']);
+
+$formulaire = [['tache' => 9002, 'module' => 'produit', 'nom' => 'Pain blanc'], ['tache' => 4812, 'module' => 'hygiene', 'nom' => 'Frigo'],
+    ['tache' => 9001, 'module' => 'produit', 'nom' => 'Vitrine']];
+$cl = vtChecklist($formulaire);
+verifie('vtChecklist : modules dans l\'ordre d\'apparition', array_column($cl, 'id') === ['produit', 'hygiene'] && array_column($cl[0]['points'], 'ref') === ['t9002', 'vitrine16']
+    && array_column($cl[1]['points'], 'ref') === ['frigo'] && $cl[0]['nom'] === 'Produit' && $cl[1]['nom'] === 'Hygiène' && ($cl[1]['nom_nl'] ?? '') === 'Hygiëne', json_encode($cl, JSON_UNESCAPED_UNICODE));
+
+echo "vcTypes et viChecklist suivent le formulaire\n";
+oublierCache();
+viSettingSet('visitesTypes', [['code' => 'hygiene', 'nom' => 'Hygiène', 'tfbChecklistId' => 77,
+    'formulaire' => [['tache' => 4813, 'module' => 'hygiene', 'nom' => 'Sol (formulaire)'], ['tache' => 4815, 'module' => 'hygiene', 'nom' => 'Lave-mains']]]]);
+PanelApi::remettre();
+$h = vcType('hygiene');
+verifie('vcTypes : aucun appel au panel', PanelApi::$lus === [], json_encode(PanelApi::$lus));
+verifie('vcTypes : la checklist vient des noms gardés', array_column($h['checklist'][0]['points'] ?? [], 'libelle') === ['Sol zone production propre', 'Lave-mains']
+    && $h['points'] === 2 && $h['tfbChecklistId'] === 77 && count($h['formulaire']) === 2, json_encode($h['checklist'], JSON_UNESCAPED_UNICODE));
+verifie('vcTypes : un type sans formulaire garde sa checklist', vcType('msp')['points'] === 8 && vcType('msp')['formulaire'] === []);
+$avantReg = viChecklist();
+viSettingSet('visitesTypes', [['code' => 'reguliere', 'nom' => 'Régulière', 'formulaire' => $formulaire]]);
+$reg = viChecklist();
+verifie('viChecklist : la régulière suit son formulaire', array_column($reg, 'id') === ['produit', 'hygiene'] && array_column($reg[0]['points'], 'ref') === ['t9002', 'vitrine16']
+    && $reg !== $avantReg && vcType('reguliere')['checklist'] === $reg && PanelApi::$lus === [], json_encode($reg, JSON_UNESCAPED_UNICODE));
+
+echo "PUT /visites/cadre garde le formulaire\n";
+viSettingSet('visitesTypes', [['code' => 'hygiene', 'nom' => 'Hygiène', 'tfbChecklistId' => 77, 'formulaire' => [['tache' => 4813, 'module' => 'hygiene', 'nom' => 'Sol']]]]);
+$envoi = [];
+foreach (vcTypes() as $t) { $envoi[] = array_intersect_key($t, array_flip(['code', 'nom', 'duree', 'profil', 'actif', 'dynamique', 'annoncee', 'mode', 'rapportAuto', 'taches'])); }
+$GLOBALS['corps'] = ['types' => $envoi]; wr_visites_cadre_put();
+$h = vcType('hygiene');
+verifie('un type envoyé sans formulaire ni checklist TF Buddy les garde', $h['tfbChecklistId'] === 77 && $h['formulaire'] === [['tache' => 4813, 'module' => 'hygiene', 'nom' => 'Sol']], json_encode($h['formulaire']));
+verifie('l’écriture des types n’appelle pas le panel', PanelApi::$lus === []);
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);

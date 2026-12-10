@@ -28,6 +28,8 @@ const VI_TYPES_REPONSE = [
     'choix' => ['fr' => 'Choix unique', 'nl' => 'Eén keuze'],
     'multi' => ['fr' => 'Choix multiples', 'nl' => 'Meerdere keuzes'],
     'texte' => ['fr' => 'Texte libre', 'nl' => 'Vrije tekst'],
+    // Lot 2 des visites (10/12/2026) : le point attend seulement la photo, ou d'être vu ; il ne compte jamais dans le score.
+    'aucune' => ['fr' => 'Sans réponse', 'nl' => 'Zonder antwoord'],
 ];
 const VI_CHOIX_MAX = 12;
 
@@ -49,8 +51,8 @@ function viPointNormalise(mixed $p): ?array
     $type = (string) ($p['type'] ?? '');
     if (!isset(VI_TYPES_REPONSE[$type])) { $type = !empty($p['pct']) ? 'pct' : 'etat'; }
     $out = ['ref' => mb_substr($ref, 0, 60), 'libelle' => $lib, 'photo' => !empty($p['photo']), 'pct' => $type === 'pct', 'type' => $type,
-        // Le score (maquette A, 26/10/2026) : compte ou pas, et son poids ×1 ×2 ×3. Le texte libre ne compte jamais.
-        'score' => $type !== 'texte' && (!array_key_exists('score', $p) || (bool) $p['score']),
+        // Le score (maquette A, 26/10/2026) : compte ou pas, et son poids ×1 ×2 ×3. Le texte libre et « sans réponse » ne comptent jamais.
+        'score' => $type !== 'texte' && $type !== 'aucune' && (!array_key_exists('score', $p) || (bool) $p['score']),
         'poids' => in_array((int) ($p['poids'] ?? 1), [1, 2, 3], true) ? (int) ($p['poids'] ?? 1) : 1];
     foreach (['libelle_nl' => 190, 'aide' => 240, 'aide_nl' => 240] as $k => $n) {
         $x = mb_substr(trim((string) ($p[$k] ?? '')), 0, $n);
