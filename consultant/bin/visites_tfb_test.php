@@ -22,7 +22,8 @@ declare(strict_types=1);
  * La sortie standard ne porte qu'un résumé (le dépôt est public, ses journaux d'actions aussi) : jamais un identifiant,
  * un jeton ni un numéro de téléphone ; le détail des appels (sans les identifiants) va à --rapport.
  *
- * Sortie : 0 invisible pour les employés (la visite peut y ranger ses tâches) ; 3 visible pour les employés (arrêt du
+ * Sortie : 0 invisible pour les employés (la visite peut y ranger ses tâches ; jamais sur la seule liste des employés évalués,
+ * le repli quand GET /shops/{id}/employees est refusé) ; 3 visible pour les employés (arrêt du
  * lot) ; 2 rien de conclu (clés absentes, base de production, magasin ou employés introuvables — la raison en clair, p. ex.
  * « liste des employés refusée (droits du compte de test) » —, refus du panel, création non confirmée par sa relecture).
  */
@@ -31,6 +32,8 @@ const VT_TACHE = 'Essai visite · sans fréquence';
 const VT_CHECKLIST = 'Visite · Essai';
 const VT_STRUCTURE = 'Visites (essai)';
 const VT_PREFIXE = 'pil_tfbuddy_test_';
+/** La raison dite quand la liste des employés n'est que celle des évalués et que la tâche n'y est pas vue. */
+const VT_LISTE_PARTIELLE = 'liste partielle des employés (évalués seulement) : rien de conclu — donner au compte de test l\'accès propriétaire au magasin, ou un magasin dont il est propriétaire';
 
 /** Les trois noms de clés du compte de test. */
 function vtNomsCles(?string $prefixe): array
@@ -250,6 +253,12 @@ function vtEssaiTest(array $cfg, ?int $shop): array
             }
             $r['ok'] = $conclu;
             if ($conclu) { $r['raison'] = null; }
+            // Une liste partielle (les seuls employés évalués) peut montrer la tâche visible, jamais prouver qu'elle ne l'est
+            // pas : l'employé qui la verrait peut ne pas y être.
+            if ($conclu && !$r['visibleEmployes'] && str_starts_with((string) $r['employesSource'], 'evaluation')) {
+                $r['ok'] = false;
+                $r['raison'] = VT_LISTE_PARTIELLE;
+            }
         }
 
     } finally {
@@ -327,7 +336,7 @@ $rapport['base'] = $compte['base'];
 $rapport['resultat'] = $r;
 $dire('magasin : ' . ($r['magasin'] ?? 'aucun') . ' · appels : ' . count($r['etapes']));
 foreach ($r['etapes'] as [$quoi, $m, $ch, $code]) { if (($code < 200 || $code >= 300) && !($code === 404 && str_starts_with($quoi, 'relecture'))) { $dire('  refus ' . $code . ' : ' . $quoi); } }
-if (!$r['ok'] && $r['raison'] !== null) { $dire('rien de conclu : ' . $r['raison']); }
+if (!$r['ok'] && $r['raison'] !== null) { $dire(str_contains($r['raison'], 'rien de conclu') ? $r['raison'] : 'rien de conclu : ' . $r['raison']); }
 if ($r['employesSource'] !== null && str_starts_with($r['employesSource'], 'evaluation')) { $dire('employés lus : les seuls employés déjà évalués (GET /shops/{id}/employees refusé au compte de test)'); }
 $dire('conclu : ' . ($r['ok'] ? 'oui' : 'non') . ' · visible des employés : ' . ($r['visibleEmployes'] ? 'OUI' : 'non')
     . ' · visible du consultant : ' . ($r['visibleConsultant'] ? 'oui' : 'non') . ' · tout supprimé : ' . ($r['nettoye'] ? 'oui' : 'NON'));
