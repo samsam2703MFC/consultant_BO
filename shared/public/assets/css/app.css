@@ -1580,6 +1580,30 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-ty-btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .sva-ty-err{margin-top:12px;font-size:12.5px}
 .sva-ty-pied{font-size:11.5px;color:var(--color-text-muted);margin:10px 0 0}
+/* Visites lot 2 (10/12/2026, maquette consultant/docs/maquettes/types-visite/lot2) : le formulaire d'un type (une checklist TF Buddy),
+ * sa poignée et ses flèches, la ligne ouverte, « Ajouter un contrôle » ; l'onglet Contrôles. Pas de badge, pas de bande. */
+.sva-l2-tab td:nth-child(3),.sva-l2-tab td:nth-child(4),.sva-l2-tab td:nth-child(5){white-space:nowrap}
+.sva-l2-poi{width:1%;white-space:nowrap;color:var(--color-text-muted)}
+.sva-l2-h{display:inline-block;padding:0 4px;letter-spacing:-1px;cursor:grab;user-select:none}
+.sva-l2-mv{border:none;background:none;padding:0 2px;font:400 11px var(--font-ui);color:var(--color-text-muted);cursor:pointer;opacity:0}
+.sva-l2-tab tr:hover .sva-l2-mv,.sva-l2-tab tr:focus-within .sva-l2-mv{opacity:1}.sva-l2-mv:hover{color:var(--color-primary)}
+.sva-l2-tab tr.depot td{background:rgba(141,29,44,.08)}
+.sva-l2-edr>td{background:#fff}
+.sva-l2-ed{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(270px,1fr) minmax(0,.8fr);gap:10px;padding:10px;background:#FBF8F4;border-radius:8px;white-space:normal}
+.sva-l2-ed .f label{display:block;font:700 10.5px var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted);margin-bottom:5px}
+.sva-l2-ed .mko-inp{width:100%;box-sizing:border-box}.sva-l2-ed select.mko-inp{height:34px}
+.sva-l2-ed .sva-ty-aide,.sva-l2-plein,.sva-l2-ed .f.sva-l2-nom{grid-column:1/-1}.sva-l2-ed .sva-ty-btns{margin-top:0}
+.sva-l2-n span{display:flex;gap:6px}.sva-l2-n input{min-width:0}
+.sva-l2-ch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:6px;align-items:center;margin-bottom:6px}
+.sva-l2-ed .sva-l2-ch label{display:inline-flex;gap:4px;align-items:center;font:400 12px var(--font-ui);text-transform:none;letter-spacing:0;color:var(--color-text);margin:0}
+.sva-l2-aj{margin-top:14px;border:1px dashed var(--color-border-secondary,#cfc5bb);border-radius:10px;padding:12px}
+.sva-l2-aj>input{display:block;width:100%;box-sizing:border-box;margin:8px 0}.sva-l2-aj td{white-space:normal}.sva-l2-aj .sva-l2-ed{margin-top:8px}
+.sva-l2-aj td.sva-l2-dans{white-space:nowrap;text-align:right}.sva-l2-et{font-size:12px;padding:4px 2px}.sva-l2-choisi{margin-top:6px;font-size:13px}
+.sva-l2-mod{display:inline-flex;gap:6px;align-items:center}.sva-l2-mod .mko-inp{width:180px}
+.sva-l2-ops{margin:6px 0 0;padding-left:18px;font-size:12px;color:var(--stop)}
+.sva-l2-ct h3{font-size:14px;font-weight:700;margin:0 0 10px}.sva-l2-ct h3 small{font-weight:400;color:var(--color-text-muted);margin-left:6px}
+.sva-l2-fi{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:10px}.sva-l2-fi select.mko-inp{height:34px}
+.sva-l2-ct td{white-space:normal}.sva-l2-ct tr.clic>td:nth-child(n+2):nth-child(-n+6){white-space:nowrap}
 .sva-fpied{display:flex;align-items:center;gap:8px;padding:11px 18px;background:#F0F7F2;color:var(--sva-ok);font-size:11.5px;font-weight:400;border-top:1px solid var(--sva-trait)}
 @media (max-width:1100px){.sv-pipe{grid-template-columns:repeat(2,minmax(0,1fr))}.sv-cote,.sv-tab2,.sv-mod{grid-template-columns:1fr}.sv-liste{position:static;max-height:none;flex-direction:row;overflow-x:auto}.sv-liste .sv-carte{min-width:220px}.gc-form.sv-f3,.gc-form.sv-f4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.sv-corrs{grid-template-columns:1fr}.sv-pipe{grid-template-columns:1fr}.sv-hd-d{margin-left:0}.sv-av{grid-template-columns:1fr}.sv-plan-d{padding-left:0;flex-wrap:wrap}}
