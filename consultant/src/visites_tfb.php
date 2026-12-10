@@ -848,9 +848,16 @@ function ep_visites_taches_tfb(): array
     return ['taches' => $out, 'q' => (string) ($_GET['q'] ?? ''), 'type' => $type !== null ? $code : null];
 }
 
-/** Une réponse d'erreur des routes des contrôles. */
+/** Le cache des tâches relu dès qu'une écriture à TF Buddy a réussi (refus final compris) : l'écran ne lit pas un état d'avant. */
+function vtRelireSiEcrit(array $ops): void
+{
+    if (in_array(true, array_column($ops, 'ok'), true)) { vtTaches(true); }
+}
+
+/** Une réponse d'erreur des routes des contrôles ; le cache relu si une écriture avait déjà réussi. */
 function vtRefus(int $statut, string $erreur, ?array $ops = null): array
 {
+    if ($ops !== null) { vtRelireSiEcrit($ops); }
     http_response_code($statut);
     return ['error' => $erreur, 'statut' => $statut] + ($ops !== null ? ['operations' => $ops] : []);
 }
@@ -870,6 +877,8 @@ function wr_visites_controle_put(int $id): array
     $b = body();
     $c = vtControle($id);
     $t = vtTaches()[$id] ?? null;
+    // Absente du cache (créée depuis sa lecture, ou un cache en retard) : relue une fois avant de décider.
+    if ($t === null) { $t = vtTaches(true)[$id] ?? null; }
     if ($c === null && $t === null) { return vtRefus(404, 'Tâche n° ' . $id . ' inconnue de TF Buddy et du cockpit'); }
     $magasin = $c === null || !$c['visiteSeule'];
     $photoRequise = $t !== null && !empty($t['photoRequise']);
@@ -906,7 +915,10 @@ function wr_visites_controle_put(int $id): array
         }
         $changes = [];
         if ($nomChange) { $changes['nom'] = $nom; }
-        if ($t !== null && $requiseVoulue !== $photoRequise) { $changes['photoRequise'] = $requiseVoulue; }
+        // La photo requise suit la photo du cockpit : changée si elle diffère de ce que TF Buddy a (le cache) ou de ce que la ligne
+        // gardait (un cache en retard) ; vtPatchTache relit la tâche en direct, et une tâche absente de TF Buddy → 502, rien d'écrit.
+        $requiseGardee = $c['photo'] === 'obligatoire';
+        if ($requiseVoulue !== $requiseGardee || ($t !== null && $requiseVoulue !== $photoRequise)) { $changes['photoRequise'] = $requiseVoulue; }
         if ($changes !== []) {
             $p = vtPatchTache($id, $changes);
             $ops = array_merge($ops, $p['operations']);
@@ -927,7 +939,7 @@ function wr_visites_controle_put(int $id): array
             $g['poids'], mb_substr($nomChange ? (string) $nom : ($nomActuel !== '' ? $nomActuel : $c['nom']), 0, 190), $nlChange ? $nl : $c['nomNl'],
             $maintenant, 'Siège', $id]);
     }
-    if ($ops !== []) { vtTaches(true); }
+    vtRelireSiEcrit($ops);
     journalAdd('Admin', 'Visites', null, 'Contrôle « ' . ($nomChange ? $nom : $nomActuel) . ' » (tâche TF Buddy n° ' . $id . ') réglé');
     return ['ok' => true, 'controle' => vtControleRelu($id), 'operations' => $ops];
 }

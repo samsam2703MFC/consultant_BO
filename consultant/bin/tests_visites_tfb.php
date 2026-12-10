@@ -781,6 +781,57 @@ $patch = ecrits('PATCH')[0][2] ?? [];
 verifie('controles : tâche de visite, photo obligatoire → facultative retire la photo requise', ($x['ok'] ?? false) === true && ecritsEn() === ['PATCH /tasks/900']
     && ($patch['requires_photo'] ?? null) === 0 && ligneBrute(900)['photo'] === 'facultative', json_encode([$x, ecritsEn()], JSON_UNESCAPED_UNICODE));
 
+echo "contrôle absent du cache (revue Task 4, Important 1)\n";
+formRemettre();
+cacheRelu();
+// La tâche de visite existe dans TF Buddy (photo requise) mais le cache a été lu avant sa création.
+PanelApi::$etat['/tasks'] = [900 => ['requires_photo' => 1] + $vue900];
+controle(900, ['ref' => 'vitrine16', 'module' => 'produit', 'visite_seule' => 1, 'photo' => 'obligatoire', 'reponse' => 'etat', 'nom' => 'Vitrine pleine à 16 h']);
+$GLOBALS['corps'] = ['photo' => 'facultative', 'reponse' => 'etat'];
+$x = @wr_visites_controle_put(900);
+$patch = ecrits('PATCH')[0][2] ?? [];
+verifie('controles : tâche de visite absente du cache, relue, la photo requise suit', ($x['ok'] ?? false) === true && ecritsEn() === ['PATCH /tasks/900']
+    && ($patch['requires_photo'] ?? null) === 0 && ligneBrute(900)['photo'] === 'facultative' && ($x['controle']['introuvable'] ?? true) === false
+    && ($x['controle']['photoRequise'] ?? true) === false, json_encode([$x, ecritsEn()], JSON_UNESCAPED_UNICODE));
+// Le cache ne sait pas encore que la tâche demande la photo (en retard) : la ligne, elle, le gardait.
+PanelApi::$etat['/tasks'][900]['requires_photo'] = 1;
+controle(900, ['ref' => 'vitrine16', 'module' => 'produit', 'visite_seule' => 1, 'photo' => 'obligatoire', 'reponse' => 'etat', 'nom' => 'Vitrine pleine à 16 h']);
+PanelApi::$ecrits = [];
+$x = @wr_visites_controle_put(900);
+verifie('controles : cache en retard, la photo décidée aussi d’après la ligne', ($x['ok'] ?? false) === true && ecritsEn() === ['PATCH /tasks/900']
+    && (ecrits('PATCH')[0][2]['requires_photo'] ?? null) === 0, json_encode([$x, ecritsEn()], JSON_UNESCAPED_UNICODE));
+// Absente de TF Buddy : un changement de photo ne s'écrit pas en base.
+PanelApi::$etat['/tasks'] = [];
+controle(900, ['ref' => 'vitrine16', 'module' => 'produit', 'visite_seule' => 1, 'photo' => 'obligatoire', 'reponse' => 'etat', 'nom' => 'Vitrine pleine à 16 h']);
+cacheRelu();
+$avant = ligneBrute(900);
+$x = @wr_visites_controle_put(900);
+verifie('controles : tâche de visite absente de TF Buddy, photo changée → 502, rien d’écrit', ($x['statut'] ?? 0) === 502 && ligneBrute(900) === $avant
+    && in_array(['GET', '/tasks', null], PanelApi::$lus, true), json_encode($x, JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'ouinon'];
+$x = @wr_visites_controle_put(900);
+verifie('controles : tâche de visite absente de TF Buddy, réglage du cockpit seul → écrit', ($x['ok'] ?? false) === true && ligneBrute(900)['reponse'] === 'ouinon'
+    && PanelApi::$ecrits === [], json_encode($x, JSON_UNESCAPED_UNICODE));
+// POST : le néerlandais refusé après la création, le cache est relu (la tâche n'est pas « introuvable »).
+formRemettre();
+cacheRelu();
+PanelApi::$refuse['PATCH /tasks/\d+/name-aliases'] = 500;
+$GLOBALS['corps'] = ['nom' => 'Poubelles fermées', 'nomNl' => 'Vuilnisbakken dicht', 'module' => 'hygiene', 'photo' => 'obligatoire', 'reponse' => 'ouinon'];
+$x = @wr_visites_controle_post();
+$id = (int) ($x['tache'] ?? 0);
+verifie('controles : POST, néerlandais refusé après la création → 502, cache relu', ($x['statut'] ?? 0) === 502 && $id === 103 && ligneBrute(103) !== null
+    && !empty(vtTachesCache()[103]['photoRequise']) && vtControleRelu(103)['introuvable'] === false, json_encode([$x, vtTachesCache()], JSON_UNESCAPED_UNICODE));
+// PUT : le néerlandais accepté puis le PATCH refusé, le cache est relu aussi.
+PanelApi::$refuse = ['PATCH /tasks/103' => 500];
+PanelApi::$lus = [];
+$GLOBALS['corps'] = ['photo' => 'obligatoire', 'reponse' => 'ouinon', 'nom' => 'Poubelles bien fermées', 'nomNl' => 'Vuilnisbakken goed dicht'];
+$x = @wr_visites_controle_put(103);
+$lus = array_map(static fn (array $e): string => $e[0] . ' ' . $e[1], PanelApi::$lus);
+$iNl = array_search('PATCH /tasks/103/name-aliases', $lus, true);
+verifie('controles : PUT refusé après une écriture réussie → cache relu', ($x['statut'] ?? 0) === 502 && $iNl !== false
+    && in_array('GET /tasks/name-aliases', array_slice($lus, $iNl + 1), true), json_encode([$x, $lus], JSON_UNESCAPED_UNICODE));
+PanelApi::$refuse = [];
+
 echo "recherche des tâches\n";
 formRemettre();
 PanelApi::$reponses['/tasks'] = [['id' => 5001, 'name' => 'Étiquettes allergènes', 'is_active' => 1, 'frequency' => 'DAILY'],
