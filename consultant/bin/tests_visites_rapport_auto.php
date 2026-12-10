@@ -32,7 +32,11 @@ final class Db
     public static ?PDO $p = null;
     public static function pdo(): PDO
     {
-        if (!self::$p) { self::$p = new PDO('sqlite::memory:'); self::$p->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); }
+        if (!self::$p) {
+            self::$p = new PDO('sqlite::memory:'); self::$p->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            // FIELD(x, a, b…) de MySQL (l'ordre des plans du rapport, suRapportPlans) : la place de x, 0 sinon.
+            self::$p->sqliteCreateFunction('FIELD', static function (...$a): int { $x = array_shift($a); $i = array_search($x, $a, false); return $i === false ? 0 : $i + 1; });
+        }
         return self::$p;
     }
     public static function fx(string $q): string
@@ -59,6 +63,16 @@ function journalAdd(string $actor, string $kind, ?string $project, string $messa
 function ep_stores(): array { return [['id' => 's1', 'nom' => 'Atelier - Test', 'status' => 'Ouvert', 'zone' => 'Bruxelles']]; }
 function ep_consultants(): array { return []; }
 function rapBaseUrl(): string { return 'https://cockpit.test'; }
+// L'envoi du rapport (Task 4) : coupé, sauf quand un test l'ouvre ($SMTP_ON) ; il garde alors ce qui serait parti, rien
+// ne part. Les notifications du cockpit (viNotifier → pushDiffuser) sont gardées pour relire leur texte.
+$SMTP_ON = false; $PARTIS = []; $PUSH = [];
+final class Smtp
+{
+    public static ?string $lastError = null;
+    public static function configured(): bool { return $GLOBALS['SMTP_ON']; }
+    public static function envoyer(string $a, string $sujet, string $html, array $pieces = [], string $texte = '', array $cc = []): bool { $GLOBALS['PARTIS'][] = ['a' => $a, 'sujet' => $sujet]; return true; }
+}
+function pushDiffuser(string $cible, array $m): void { $GLOBALS['PUSH'][] = ['cible' => $cible] + $m; }
 
 require __DIR__ . '/../src/visites.php';
 require __DIR__ . '/../src/visites_questions.php';
@@ -645,6 +659,158 @@ verifie('un échec : essais 1', (int) vaTranscription($vr)['essais'] === 1);
 vaTranscrire($vr);
 verifie('puis réussie : essais 0, transcrite', (int) vaTranscription($vr)['essais'] === 0 && vaTranscription($vr)['statut'] === 'transcrite', json_encode(vaTranscription($vr)));
 vaMaj($vr, ['statut' => 'brouillon']);
+
+/* --- Task 4 : la relecture du brouillon et le garde-fou de l'envoi --- */
+
+function putRapport(int $id, array $b): array { http_response_code(200); $GLOBALS['corps'] = $b; return wr_suivi_rapport((string) $id); }
+function envoyerRapport(int $id): array { http_response_code(200); $GLOBALS['corps'] = ['qui' => 'Claire Bureau']; return wr_suivi_rapport_envoyer((string) $id); }
+function vueRapport(int $id): array { return suRapportVue(brute($id)); }
+/** Une visite transcrite dont l'IA a rendu le brouillon `$champs` (aucun plan) ; `$colonnes` : ce que le consultant a déjà écrit. */
+function visiteAuBrouillon(array $champs, array $colonnes = []): int
+{
+    $id = visiteTranscrite($colonnes);
+    $GLOBALS['IA_REPONSES'] = [ia(['champs' => $champs, 'plans' => [], 'locuteurs' => ['s1:speaker_0' => 'consultant', 's1:speaker_1' => 'franchise']])];
+    vaBrouillon($id);
+    return $id;
+}
+$SMTP_ON = true;
+viSettingSet('suiviRegles', ['magasins' => ['s1' => ['email' => 'franchise@atelier.test']]]);
+
+echo "Envoi bloqué tant qu'un champ proposé n'est pas validé\n";
+$g1 = visiteAuBrouillon(['reco' => ['valeur' => 'Lancer une deuxième cuisson à 10 h.', 'passages' => [2]],
+    'phrase' => ['valeur' => 'Une visite centrée sur la vitrine.', 'passages' => [0]]]);
+verifie('deux champs proposés', (rapportDe($g1)['brouillon']['reco']['statut'] ?? null) === 'propose' && (rapportDe($g1)['brouillon']['phrase']['statut'] ?? null) === 'propose'
+    && brute($g1)['rapport_statut'] === 'brouillon', json_encode(rapportDe($g1)));
+verifie('vaEnvoiBloque : « 2 champs proposés à valider »', vaEnvoiBloque(brute($g1), time()) === '2 champs proposés à valider', var_export(vaEnvoiBloque(brute($g1), time()), true));
+$PARTIS = [];
+$r = envoyerRapport($g1);
+verifie('envoi bloqué : POST …/envoyer 409 « 2 champs proposés à valider »', http_response_code() === 409 && ($r['error'] ?? null) === '2 champs proposés à valider', json_encode($r));
+verifie('… statut du rapport inchangé, aucun courriel', brute($g1)['rapport_statut'] === 'brouillon' && brute($g1)['rapport_envoye_le'] === null && $PARTIS === [], json_encode($PARTIS));
+$vue = vueRapport($g1);
+verifie('la vue : envoiBloque, brouillon, transcription', ($vue['envoiBloque'] ?? null) === '2 champs proposés à valider' && ($vue['sansBrouillon'] ?? null) === false
+    && ($vue['brouillon']['reco']['statut'] ?? null) === 'propose' && ($vue['transcription']['statut'] ?? null) === 'brouillon', json_encode(array_intersect_key($vue, array_flip(['envoiBloque', 'sansBrouillon', 'brouillon', 'transcription']))));
+$tv = $vue['transcription'] ?? [];
+verifie('… la transcription : segments, locuteurs (rôles du brouillon), durée, langue, audio', count($tv['segments'] ?? []) === 3 && ($tv['segments'][1]['texte'] ?? null) === 'La vitrine viennoiserie est vide à dix heures.'
+    && ($tv['locuteurs'] ?? null) === ['s1:speaker_0' => 'consultant', 's1:speaker_1' => 'franchise'] && ($tv['langue'] ?? null) === 'fra'
+    && array_key_exists('duree', $tv) && array_key_exists('audioEffaceLe', $tv) && count($tv) === 6, json_encode($tv));
+
+echo "Validé puis envoyé\n";
+$r = putRapport($g1, ['valides' => ['reco'], 'qui' => 'Claire Bureau']);
+verifie('un champ validé : 1 champ proposé à valider', http_response_code() === 200 && ($r['envoiBloque'] ?? null) === '1 champ proposé à valider', json_encode($r['envoiBloque'] ?? $r));
+$r = putRapport($g1, ['valides' => ['reco', 'phrase'], 'qui' => 'Claire Bureau']);
+$rb = rapportDe($g1)['brouillon'];
+verifie('validé : statut valide, par et le posés', ($rb['reco']['statut'] ?? null) === 'valide' && ($rb['reco']['par'] ?? null) === 'Claire Bureau' && !empty($rb['reco']['le'])
+    && ($rb['phrase']['statut'] ?? null) === 'valide' && ($rb['phrase']['par'] ?? null) === 'Claire Bureau', json_encode($rb));
+verifie('… les valeurs restent celles proposées', brute($g1)['reco'] === 'Lancer une deuxième cuisson à 10 h.' && (rapportDe($g1)['phrase'] ?? null) === 'Une visite centrée sur la vitrine.');
+verifie('… envoiBloque null', array_key_exists('envoiBloque', $r) && $r['envoiBloque'] === null, json_encode($r['envoiBloque'] ?? 'absent'));
+$PARTIS = [];
+$r = envoyerRapport($g1);
+verifie('… l’envoi passe', http_response_code() === 200 && ($r['ok'] ?? null) === true && brute($g1)['rapport_statut'] === 'envoye' && count($PARTIS) === 1, json_encode([$r['error'] ?? null, $PARTIS]));
+verifie('… le brouillon reste dans le rapport envoyé', (rapportDe($g1)['brouillon']['reco']['statut'] ?? null) === 'valide' && isset(rapportDe($g1)['envoi']), json_encode(rapportDe($g1)));
+
+echo "Une proposition à côté ne bloque pas ; reprise, elle entre dans le champ\n";
+$g2 = visiteAuBrouillon(['positif' => ['valeur' => 'L’équipe accueille bien.', 'passages' => [0]]], ['positif' => 'Écrit par le consultant']);
+verifie('a côté ne bloque pas : envoi libre', (rapportDe($g2)['brouillon']['positif']['statut'] ?? null) === 'a_cote' && vaEnvoiBloque(brute($g2), time()) === null, json_encode(rapportDe($g2)['brouillon'] ?? null));
+$r = putRapport($g2, ['repris' => ['positif'], 'qui' => 'Claire Bureau']);
+$rb = rapportDe($g2)['brouillon'];
+verifie('repris : la proposition dans le champ, statut valide', brute($g2)['positif'] === 'L’équipe accueille bien.' && ($rb['positif']['statut'] ?? null) === 'valide'
+    && ($rb['positif']['par'] ?? null) === 'Claire Bureau' && ($r['contenu']['positif'] ?? null) === 'L’équipe accueille bien.', json_encode([brute($g2)['positif'], $rb]));
+$g2b = visiteAuBrouillon(['causes' => ['valeur' => ['production'], 'passages' => [1]]], ['causes' => json_encode(['equipe'])]);
+putRapport($g2b, ['repris' => ['causes', 'inconnu'], 'qui' => 'Claire Bureau']);
+verifie('… repris sur les causes : la liste proposée remplace', json_decode((string) brute($g2b)['causes'], true) === ['production'] && (rapportDe($g2b)['brouillon']['causes']['statut'] ?? null) === 'valide', (string) brute($g2b)['causes']);
+$PARTIS = [];
+$r = envoyerRapport($g2);
+verifie('… l’envoi passe', ($r['ok'] ?? null) === true && count($PARTIS) === 1, json_encode($r['error'] ?? null));
+
+echo "Corriger un champ proposé le valide (Ruling L)\n";
+$g3 = visiteAuBrouillon(['reco' => ['valeur' => 'Recommandation de l’IA.', 'passages' => [2]], 'diagnostic' => ['valeur' => 'Diagnostic de l’IA.', 'passages' => [1]],
+    'sentiment' => ['valeur' => 4, 'passages' => [1]], 'causes' => ['valeur' => ['production', 'prix'], 'passages' => [1]], 'positif' => ['valeur' => 'Positif de l’IA.', 'passages' => [0]]]);
+$r = putRapport($g3, ['reco' => 'Recommandation de l’IA.', 'sentiment' => 4, 'causes' => ['prix', 'production'], 'positif' => 'Positif de l’IA.', 'qui' => 'Claire Bureau']);
+$rb = rapportDe($g3)['brouillon'];
+verifie('la même valeur renvoyée (le formulaire entier) : toujours proposé', ($rb['reco']['statut'] ?? null) === 'propose' && ($rb['sentiment']['statut'] ?? null) === 'propose'
+    && ($rb['causes']['statut'] ?? null) === 'propose' && ($rb['positif']['statut'] ?? null) === 'propose' && ($r['envoiBloque'] ?? null) === '5 champs proposés à valider', json_encode($rb));
+$r = putRapport($g3, ['reco' => 'Recommandation corrigée par le bureau.', 'qui' => 'Paul Bureau']);
+$rb = rapportDe($g3)['brouillon'];
+verifie('PUT /suivi/rapport : un champ proposé corrigé passe valide, par qui', brute($g3)['reco'] === 'Recommandation corrigée par le bureau.' && ($rb['reco']['statut'] ?? null) === 'valide'
+    && ($rb['reco']['par'] ?? null) === 'Paul Bureau' && !empty($rb['reco']['le']) && ($rb['reco']['valeur'] ?? null) === 'Recommandation de l’IA.', json_encode($rb['reco'] ?? null));
+verifie('… les autres restent proposés', ($rb['diagnostic']['statut'] ?? null) === 'propose' && ($r['envoiBloque'] ?? null) === '4 champs proposés à valider', json_encode($r['envoiBloque'] ?? null));
+putVisite($g3, ['diagnostic' => 'Diagnostic corrigé à la tablette.', 'sentiment' => 4, 'qui' => 'Marie Conseil']);
+$rb = rapportDe($g3)['brouillon'];
+verifie('PUT /visites/{id} (la tablette) : un champ proposé corrigé passe valide', brute($g3)['diagnostic'] === 'Diagnostic corrigé à la tablette.'
+    && ($rb['diagnostic']['statut'] ?? null) === 'valide' && ($rb['diagnostic']['par'] ?? null) === 'Marie Conseil' && !empty($rb['diagnostic']['le']), json_encode($rb['diagnostic'] ?? null));
+verifie('… le sentiment renvoyé tel quel reste proposé', ($rb['sentiment']['statut'] ?? null) === 'propose', json_encode($rb['sentiment'] ?? null));
+putVisite($g3, ['positif' => '', 'causes' => ['equipe']]);
+$rb = rapportDe($g3)['brouillon'];
+verifie('… effacé ou changé à la tablette : valide (le texte de l’IA ne part plus tel quel)', ($rb['positif']['statut'] ?? null) === 'valide' && ($rb['causes']['statut'] ?? null) === 'valide'
+    && ($rb['causes']['par'] ?? null) === 'consultant', json_encode($rb));
+
+echo "Le brouillon du serveur ne se perd pas (Ruling M)\n";
+$avant = rapportDe($g3)['brouillon'];
+putRapport($g3, ['phrase' => 'Phrase du bureau.', 'brouillon' => ['sentiment' => ['statut' => 'valide', 'par' => 'pirate', 'valeur' => 1]], 'qui' => 'Claire Bureau']);
+verifie('un corps qui porte sa clé brouillon : les entrées du serveur restent', rapportDe($g3)['brouillon'] === $avant && (rapportDe($g3)['phrase'] ?? null) === 'Phrase du bureau.', json_encode(rapportDe($g3)['brouillon']));
+putRapport($g3, ['positif' => 'Autre chose', 'qui' => 'Claire Bureau']);
+verifie('… un corps sans elle : les entrées restent', (rapportDe($g3)['brouillon']['sentiment'] ?? null) === $avant['sentiment'] && (rapportDe($g3)['brouillon']['reco'] ?? null) === $avant['reco'], json_encode(rapportDe($g3)['brouillon']));
+putRapport($g3, ['brouillon' => null, 'qui' => 'Claire Bureau']);
+verifie('… un corps qui l’efface (null) : elle reste', (rapportDe($g3)['brouillon']['sentiment']['statut'] ?? null) === 'propose', json_encode(rapportDe($g3)['brouillon'] ?? null));
+
+echo "La transcription en cours bloque, 24 h sans brouillon débloquent\n";
+$g4 = visiteEnregistree(); tranche($g4, 's1', '0', 'KKK');
+Db::exec('UPDATE con_visite_transcription SET derniere_tranche_le = ? WHERE visite_id = ?', [$il(1), $g4]);
+$PARTIS = [];
+$r = envoyerRapport($g4);
+verifie('transcription en cours : 409 « transcription en cours »', http_response_code() === 409 && ($r['error'] ?? null) === 'transcription en cours' && $PARTIS === [] && brute($g4)['rapport_statut'] === null, json_encode($r));
+vaMaj($g4, ['statut' => 'transcrite']);
+verifie('… transcrite, brouillon pas encore écrit : toujours en cours', vaEnvoiBloque(brute($g4), time()) === 'transcription en cours' && vaSansBrouillon(brute($g4), time()) === false);
+Db::exec('UPDATE con_visite_transcription SET derniere_tranche_le = ? WHERE visite_id = ?', [$il(25), $g4]);
+verifie('24 h sans brouillon débloquent : envoi libre, sansBrouillon vrai', vaEnvoiBloque(brute($g4), time()) === null && vaSansBrouillon(brute($g4), time()) === true
+    && (vueRapport($g4)['sansBrouillon'] ?? null) === true && array_key_exists('envoiBloque', vueRapport($g4)) && vueRapport($g4)['envoiBloque'] === null);
+$r = envoyerRapport($g4);
+verifie('… l’envoi passe', ($r['ok'] ?? null) === true && brute($g4)['rapport_statut'] === 'envoye', json_encode($r['error'] ?? null));
+$g5 = visiteEnregistree(); tranche($g5, 's1', '0', 'LLL');
+vaMaj($g5, ['statut' => 'echec', 'derniere_tranche_le' => $il(1)]);
+verifie('deux échecs (echec) : envoi libre tout de suite, sansBrouillon vrai', vaEnvoiBloque(brute($g5), time()) === null && vaSansBrouillon(brute($g5), time()) === true);
+$g6 = visiteEnregistree();
+verifie('accord donné, aucune tranche reçue (Ruling C) : envoi libre', vaEnvoiBloque(brute($g6), time()) === null && vueRapport($g6)['transcription'] === null, json_encode(vueRapport($g6)['transcription']));
+vaMaj($g6, ['statut' => 'a_transcrire', 'derniere_tranche_le' => $il(2)]);
+verifie('… un fichier déposé il y a 2 h, à transcrire : en cours', vaEnvoiBloque(brute($g6), time()) === 'transcription en cours');
+verifie('un rapport déjà envoyé n’est jamais bloqué', vaEnvoiBloque(['rapport_statut' => 'envoye'] + brute($g6), time()) === null);
+
+echo "Sans accord rien ne change\n";
+$g7 = (int) postVisite(['type' => 'reguliere'])['visite']['id'];
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['terminee', $g7]);
+$vue = vueRapport($g7);
+verifie('sans accord rien ne change : envoiBloque null, transcription null, sansBrouillon faux, brouillon null', array_key_exists('envoiBloque', $vue) && $vue['envoiBloque'] === null
+    && array_key_exists('transcription', $vue) && $vue['transcription'] === null && $vue['sansBrouillon'] === false && array_key_exists('brouillon', $vue) && $vue['brouillon'] === null,
+    json_encode(array_intersect_key($vue, array_flip(['envoiBloque', 'sansBrouillon', 'brouillon', 'transcription']))));
+$g8 = (int) postVisite(['type' => 'bilan'])['visite']['id'];
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['terminee', $g8]);
+verifie('… un type à rapport automatique sans accord : pareil', vaEnvoiBloque(brute($g8), time()) === null && vueRapport($g8)['transcription'] === null && vaSansBrouillon(brute($g8), time()) === false);
+$PARTIS = [];
+$r = envoyerRapport($g7);
+verifie('… l’envoi passe comme avant', ($r['ok'] ?? null) === true && count($PARTIS) === 1, json_encode($r['error'] ?? null));
+
+echo "L'horloge : un rapport au brouillon non relu n'est pas envoyé tel quel\n";
+viSettingSet('suiviRegles', ['magasins' => ['s1' => ['email' => 'franchise@atelier.test']], 'delais' => ['rapportTard' => 'tel_quel', 'rapportHeures' => 48, 'odjAuto' => false, 'relanceLuJours' => 0]]);
+$h1 = visiteAuBrouillon(['reco' => ['valeur' => 'Recommandation de l’IA.', 'passages' => [2]]]);
+$h2 = (int) postVisite(['type' => 'reguliere'])['visite']['id'];
+Db::exec('UPDATE con_visite SET statut = ?, rapport_statut = ?, termine_a = ? WHERE id IN (?, ?)', ['terminee', 'brouillon', $il(49), $h1, $h2]);
+// Les autres visites du banc ne passent pas par l'horloge (aucune n'a de termine_a dépassé, celles d'ici exceptées).
+Db::exec('UPDATE con_visite SET termine_a = NULL WHERE id NOT IN (?, ?)', [$h1, $h2]);
+$PARTIS = []; $PUSH = []; $fait = [];
+suHorloge($fait);
+verifie('horloge ne part pas : 1 champ proposé, 49 h passées → pas d’envoi', brute($h1)['rapport_statut'] === 'brouillon' && brute($h1)['rapport_envoye_le'] === null, json_encode($fait));
+verifie('… rappel1 posé', !empty(rapportDe($h1)['rappel1']) && empty(rapportDe($h1)['rappel2']), json_encode(rapportDe($h1)));
+$txt = implode(' | ', array_map(static fn ($p) => $p['titre'] . ' : ' . $p['corps'], array_filter($PUSH, static fn ($p) => ($p['tag'] ?? '') === 'rapport-' . $h1)));
+verifie('… son texte dit « brouillon non relu »', str_contains($txt, 'brouillon non relu'), $txt);
+verifie('… le brouillon reste dans le rapport', (rapportDe($h1)['brouillon']['reco']['statut'] ?? null) === 'propose', json_encode(rapportDe($h1)));
+verifie('une visite sans enregistrement part tel quel, comme avant', brute($h2)['rapport_statut'] === 'envoye' && ($fait['rapportsAuto'] ?? null) === 1 && ($fait['rapportsRappel'] ?? null) === 1, json_encode($fait));
+Db::exec('UPDATE con_visite SET termine_a = ? WHERE id = ?', [$il(73), $h1]);
+$PUSH = []; $fait = [];
+suHorloge($fait);
+$txt = implode(' | ', array_map(static fn ($p) => $p['titre'] . ' : ' . $p['corps'], array_filter($PUSH, static fn ($p) => ($p['tag'] ?? '') === 'rapport2-' . $h1)));
+verifie('… 24 h plus tard, rappel2, toujours pas d’envoi', !empty(rapportDe($h1)['rappel2']) && brute($h1)['rapport_statut'] === 'brouillon' && str_contains($txt, 'brouillon non relu'), $txt . ' ' . json_encode($fait));
+viSettingSet('suiviRegles', []);
+$SMTP_ON = false;
 
 echo "Effacer une visite efface son audio\n";
 http_response_code(200); $GLOBALS['corps'] = ['qui' => 'Claire Bureau'];

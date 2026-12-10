@@ -807,7 +807,7 @@ function vaBrouillonAppliquer(array $v, array $b, string $maintenant): void
         // La visite relue DANS la transaction, verrouillée sous MySQL : `$v` a été lue avant l'appel à l'IA (jusqu'à
         // 3 minutes), pendant lequel le bureau a pu écrire le rapport ou l'envoyer. Ce qui est rempli, envoyé, coché se
         // décide sur la ligne d'aujourd'hui, jamais sur celle d'avant l'appel.
-        $v = Db::row('SELECT * FROM con_visite WHERE id = ?' . ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : ''), [$id]);
+        $v = Db::row('SELECT * FROM con_visite WHERE id = ?' . vaPourMaj(), [$id]);
         if ($v === null) { throw new RuntimeException('visite effacée pendant le brouillon'); }
         $envoye = ($v['rapport_statut'] ?? null) === 'envoye';
         $r = suJson($v['rapport'] ?? null);
@@ -904,6 +904,158 @@ function vaBrouillon(int $visite): array
             else { vaMaj($visite, ['erreur' => $msg]); }
         } catch (Throwable $e2) { /* rien ne s'écrit : le passage suivant conclura sur l'essai compté */ }
         return ['ok' => false, 'erreur' => $msg];
+    }
+}
+
+/* --- la relecture du brouillon, le garde-fou de l'envoi (Task 4) ------------------------ */
+
+/** Sans brouillon 24 h après la dernière tranche reçue, l'envoi se débloque : « pas de brouillon : à rédiger à la main ». */
+const VA_ATTENTE_BROUILLON_S = 24 * 3600;
+
+/** La relecture d'une ligne de con_visite à écrire : verrouillée sous MySQL (FOR UPDATE), telle quelle sous SQLite (bancs). */
+function vaPourMaj(): string
+{
+    return Db::pdo()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
+}
+
+/** Les entrées du brouillon d'une visite (clé `brouillon` de con_visite.rapport) : {champ: {valeur, passages, statut, par, le}}. */
+function vaBrouillonEntrees(array $v): array
+{
+    $r = json_decode((string) ($v['rapport'] ?? ''), true);
+    return is_array($r) && is_array($r['brouillon'] ?? null) ? array_filter($r['brouillon'], 'is_array') : [];
+}
+
+/** Le nombre de champs encore `propose` (écrits par l'IA, ni validés ni corrigés). */
+function vaProposes(array $v): int
+{
+    return count(array_filter(vaBrouillonEntrees($v), static fn (array $e): bool => ($e['statut'] ?? null) === 'propose'));
+}
+
+/**
+ * Où en est l'enregistrement d'une visite pour l'envoi de son rapport : `attend` (la transcription ou le brouillon sont en
+ * route : l'envoi attend) et `sans` (aucun brouillon ne viendra : à rédiger à la main). Sans rapport automatique ni accord :
+ * ni l'un ni l'autre. Accord donné mais rien reçu (pas de ligne, ou aucune tranche et rien à transcrire, Ruling C) : rien
+ * n'attend. `echec` (deux échecs, ElevenLabs ou IA) : rien n'attend. Sinon, l'attente dure 24 h après la dernière tranche
+ * reçue (VA_ATTENTE_BROUILLON_S) ; au-delà, sans brouillon, l'envoi se débloque.
+ *
+ * @return array{attend:bool, sans:bool}
+ */
+function vaAttente(array $v, int $maintenant): array
+{
+    if (empty($v['rapport_auto']) || empty($v['enreg_accord_le'])) { return ['attend' => false, 'sans' => false]; }
+    try { $t = vaTranscription((int) $v['id']); } catch (Throwable $e) { $t = null; /* table pas encore créée : rien de reçu */ }
+    if ($t === null) { return ['attend' => false, 'sans' => true]; }
+    $statut = (string) $t['statut'];
+    if ($statut === 'brouillon') { return ['attend' => false, 'sans' => false]; }
+    if ($statut === 'echec') { return ['attend' => false, 'sans' => true]; }
+    // Un fichier déposé pose sa date de dépôt ; à défaut, la dernière écriture de la ligne.
+    $der = ($t['derniere_tranche_le'] ?? null) ?: ($statut === 'a_transcrire' ? (($t['maj_le'] ?? null) ?: null) : null);
+    $le = $der !== null ? strtotime((string) $der) : false;
+    if ($le === false || $maintenant - $le >= VA_ATTENTE_BROUILLON_S) { return ['attend' => false, 'sans' => true]; }
+    return ['attend' => true, 'sans' => false];
+}
+
+/**
+ * Le garde-fou de l'envoi du rapport (suRapportEnvoyer : le bouton et l'horloge) : null quand l'envoi est libre, sinon la
+ * raison — « <n> champs proposés à valider » (« 1 champ proposé à valider ») tant qu'un champ écrit par l'IA n'est ni
+ * validé ni corrigé ; « transcription en cours » tant que le brouillon est attendu (vaAttente). Un rapport déjà envoyé
+ * n'est jamais bloqué (« Renvoyer le courriel »).
+ */
+function vaEnvoiBloque(array $v, int $maintenant): ?string
+{
+    if (($v['rapport_statut'] ?? null) === 'envoye') { return null; }
+    $n = vaProposes($v);
+    if ($n > 0) { return $n === 1 ? '1 champ proposé à valider' : $n . ' champs proposés à valider'; }
+    return vaAttente($v, $maintenant)['attend'] ? 'transcription en cours' : null;
+}
+
+/** Pour l'écran : l'enregistrement accepté n'a pas donné de brouillon (échec, ou 24 h sans) — « pas de brouillon : à rédiger à la main ». */
+function vaSansBrouillon(array $v, int $maintenant): bool
+{
+    return vaAttente($v, $maintenant)['sans'] && vaBrouillonEntrees($v) === [];
+}
+
+/**
+ * La transcription telle que l'étape 5 la montre : {statut, segments ({locuteur, debut, fin, texte}), locuteurs (le rôle de
+ * chaque voix, donné par l'IA avec le brouillon : con_visite_transcription.brouillon › locuteurs), duree (s), langue,
+ * audioEffaceLe}. Null sans rapport automatique, sans accord ou sans rien reçu.
+ */
+function vaTranscriptionVue(array $v): ?array
+{
+    if (empty($v['rapport_auto']) || empty($v['enreg_accord_le'])) { return null; }
+    try { $t = vaTranscription((int) $v['id']); } catch (Throwable $e) { return null; }
+    if ($t === null) { return null; }
+    $b = json_decode((string) ($t['brouillon'] ?? ''), true);
+    $roles = is_array($b) && is_array($b['locuteurs'] ?? null) ? $b['locuteurs'] : [];
+    return ['statut' => (string) $t['statut'], 'segments' => vaSegmentsLus($t), 'locuteurs' => $roles ?: new stdClass(),
+        'duree' => $t['duree_s'] !== null ? (int) $t['duree_s'] : null, 'langue' => ($t['langue'] ?? null) ?: null, 'audioEffaceLe' => ($t['audio_efface_le'] ?? null) ?: null];
+}
+
+/** La valeur d'un champ du rapport telle qu'elle se compare (suRapportContenu) : causes triées, sentiment 0 = vide. */
+function vaValeurComparee(string $champ, mixed $x): mixed
+{
+    if ($champ === 'sentiment') { return $x !== null && (int) $x !== 0 ? (int) $x : null; }
+    if ($champ === 'causes') { $c = array_map('strval', is_array($x) ? array_values($x) : []); sort($c); return $c; }
+    return (string) ($x ?? '');
+}
+
+/**
+ * La relecture par une personne (`$qui`, à `$le`) des entrées du brouillon `$brouillon`, `$apres` étant le contenu du
+ * rapport après son écriture (suRapportContenu) : chaque champ de `$valides` (validé tel quel, ou une proposition reprise)
+ * passe `valide` ; un champ encore `propose` que la personne a écrit (`$ecrits`) et qui ne porte plus la valeur proposée
+ * aussi — corriger un champ proposé le valide (Ruling L). Renvoyer la valeur proposée telle quelle (le formulaire entier)
+ * ne valide rien. Les autres entrées ne bougent pas ; une entrée déjà validée garde qui l'a validée.
+ *
+ * La comparaison se fait avec la valeur proposée, pas avec la valeur d'avant l'écriture : un brouillon écrit par l'IA
+ * entre la lecture et l'écriture d'une route sans transaction (la tablette) n'est jamais validé par un champ que la
+ * personne n'a pas touché.
+ */
+function vaRelu(array $brouillon, array $apres, array $ecrits, array $valides, string $qui, string $le): array
+{
+    foreach (VA_BROUILLON_CHAMPS as $c) {
+        if (!is_array($brouillon[$c] ?? null)) { continue; }
+        $statut = $brouillon[$c]['statut'] ?? null;
+        $corrige = $statut === 'propose' && in_array($c, $ecrits, true)
+            && vaValeurComparee($c, $apres[$c] ?? null) !== vaValeurComparee($c, $brouillon[$c]['valeur'] ?? null);
+        if (!$corrige && !(in_array($c, $valides, true) && $statut !== 'valide')) { continue; }
+        $brouillon[$c] = ['statut' => 'valide', 'par' => mb_substr($qui, 0, 120), 'le' => $le] + $brouillon[$c];
+    }
+    return $brouillon;
+}
+
+/** Une liste de champs du brouillon reçue du bureau (`valides`, `repris`) : ceux de VA_BROUILLON_CHAMPS, les autres ignorés. */
+function vaChampsListe(mixed $x): array
+{
+    return is_array($x) ? array_values(array_intersect(VA_BROUILLON_CHAMPS, array_filter($x, 'is_string'))) : [];
+}
+
+/**
+ * Après une écriture d'une personne hors de l'étape 5 (la tablette, PUT /visites/{id}) dans les champs `$ecrits` de la
+ * visite `$id` : relit la visite dans une transaction (verrouillée sous MySQL) et valide, au nom de `$qui`, chaque champ
+ * proposé écrit qui ne porte plus la valeur proposée (vaRelu). Rien à faire sans champ écrit ni champ proposé.
+ */
+function vaReluApresEcriture(int $id, array $ecrits, string $qui): void
+{
+    $ecrits = vaChampsListe($ecrits);
+    if ($ecrits === []) { return; }
+    $v = Db::row('SELECT rapport FROM con_visite WHERE id = ?', [$id]);
+    if ($v === null || vaProposes($v) === 0) { return; }
+    $pdo = Db::pdo();
+    $pdo->beginTransaction();
+    try {
+        $v = Db::row('SELECT * FROM con_visite WHERE id = ?' . vaPourMaj(), [$id]);
+        $r = $v !== null ? suJson($v['rapport'] ?? null) : [];
+        if ($v !== null && is_array($r['brouillon'] ?? null)) {
+            $b = vaRelu($r['brouillon'], suRapportContenu($v), $ecrits, [], $qui, date('Y-m-d H:i:s'));
+            if ($b !== $r['brouillon']) {
+                $r['brouillon'] = $b;
+                Db::exec('UPDATE con_visite SET rapport = ? WHERE id = ?', [json_encode($r, JSON_UNESCAPED_UNICODE), $id]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        throw $e;
     }
 }
 

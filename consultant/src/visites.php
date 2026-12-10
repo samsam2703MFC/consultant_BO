@@ -1121,6 +1121,8 @@ function wr_visites_put(string $id): array
     if (!$set) { return ['ok' => true, 'visite' => viVisiteLigne($v)]; }
     $set[] = 'maj_le = ?'; $args[] = date('Y-m-d H:i:s'); $args[] = (int) $v['id'];
     Db::exec('UPDATE con_visite SET ' . implode(', ', $set) . ' WHERE id = ?', $args);
+    // Le rapport automatique (lot 3, Ruling L) : un champ proposé par l'IA que la tablette corrige est validé, à son nom.
+    if (function_exists('vaReluApresEcriture') && function_exists('suRapportContenu')) { vaReluApresEcriture((int) $v['id'], array_keys($b), viQui($b)); }
     // Déplacée, annulée, terminée : les tâches du type suivent, l'agenda est prévenu, la note part au panel (réglage).
     $apres = Db::row('SELECT * FROM con_visite WHERE id = ?', [(int) $v['id']]);
     $suite = function_exists('vcApresChangement') && $apres !== null ? vcApresChangement($v, $apres) : null;
