@@ -1,0 +1,11 @@
+{
+  "_source": "Lues le 10/12/2026 (GET, lecture seule) : TF Buddy GET /api/v1/shops, magasin 3, champs name/street/street_num/zip/city/phone/email/opening_hours/closing_hours ; le webshop par GET /dashboard/marketing/qr-codes?shop=3 du cockpit en ligne. Le logo est celui du dashboard (assets/img/logo.png) : celui du magasin, choisi dans le Marketing, n'a pas pu être lu (Marketing sans réponse).",
+  "id": 3,
+  "nom": "Gosselies",
+  "adresse": "Rue du Pircha 202, 6041 Gosselies",
+  "telephone": "071.218.001",
+  "email": "gosselies@atelierby.be",
+  "horaires": "6h00–18h00",
+  "webshop": "https://webshop.atelierby.be/?shop=3",
+  "maps": "https://maps.google.com/?cid=18416234069906843443"
+}
