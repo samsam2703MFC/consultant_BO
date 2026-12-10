@@ -141,6 +141,33 @@ if (str_contains($sys, 'Tu es le Formateur')) {
     }
     $texte("Je n'ai rien trouvé là-dessus dans le Manuel.\n[[choix: Une vidéo | Le Manuel]]"); $fin('end_turn'); exit;
 }
+// Les affiches d'une boutique (10/12/2026, src/affiches_boutique.php) : le design system, un outil hors de son rôle (refusé
+// par le serveur), un essai, puis rendre_affiche. MARQUEUR_POLICE : la première affiche rendue est hors design system.
+if (str_contains($sys, "le faiseur d'AFFICHES")) {
+    $noms = [];
+    foreach ($msgs as $m) if ($m['role'] === 'assistant') foreach ((array) $m['content'] as $b) if (($b['type'] ?? '') === 'tool_use') $noms[] = $b['name'];
+    $demandes = [];
+    foreach ($msgs as $m) if ($m['role'] === 'user') foreach ((array) $m['content'] as $b) if (($b['type'] ?? '') === 'text') $demandes[] = (string) $b['text'];
+    $der = (string) end($demandes);
+    $tour = 0;   // les appels depuis la dernière demande du gérant
+    foreach (array_reverse($msgs) as $m) { if ($m['role'] === 'user' && str_contains(json_encode($m['content'], JSON_UNESCAPED_UNICODE), 'Le gérant demande')) break; if ($m['role'] === 'assistant') $tour++; }
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 1754"><rect width="1240" height="1754" fill="#F5EFE4"/>'
+        . '<text x="620" y="700" text-anchor="middle" font-family="GC VANK" font-size="110" fill="#8D1D2C">BÛCHES</text>'
+        . '<text x="620" y="820" text-anchor="middle" font-family="Gotham Light" font-size="60" fill="#8D1D2C">' . (str_contains($der, 'framboise') ? 'Framboise' : 'Praliné') . '</text>'
+        . '<image href="logo-fonce" x="470" y="1560" width="300" height="51"/></svg>';
+    if (str_contains($der, 'Le serveur refuse ton affiche')) { $outil('rendre_affiche', ['visuel' => $svg, 'titre' => 'Bûches corrigées', 'phrase' => 'Corrigée.']); $fin('tool_use'); exit; }
+    $etapes = ['design_system_visuels', 'preparer_post_facebook', 'essayer_visuel', 'rendre_affiche'];
+    $n = $etapes[min($tour, 3)];
+    if ($n === 'design_system_visuels') $outil($n, []);
+    elseif ($n === 'preparer_post_facebook') $outil($n, ['texte' => 'Un post en douce', 'visuel' => $svg]);
+    elseif ($n === 'essayer_visuel') $outil($n, ['visuel' => $svg, 'format' => 'affiche']);
+    else {
+        $tous = implode("\n", $demandes);
+        $faux = str_contains($tous, 'MARQUEUR_POLICE') ? str_replace('GC VANK', 'Comic Sans MS', $svg) : $svg;
+        $outil('rendre_affiche', ['visuel' => $faux, 'titre' => 'Bûches de Noël — Corbais', 'phrase' => 'Ton affiche des bûches est prête, mets-la en vitrine dès ce soir.']);
+    }
+    $fin('tool_use'); exit;
+}
 // Le community manager des boutiques (src/boutiques.php) : une proposition par jour lu dans la demande, « (AAAA-MM-JJ) » ;
 // sa phrase redit l'humeur reçue (pour vérifier que le ton suit la jauge).
 if (str_contains($sys, 'COMMUNITY MANAGER (MET-26)')) {

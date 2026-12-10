@@ -238,6 +238,24 @@ function tr_visuel_verifier(string $svg, ?string $logoFranchise = null, array $f
  */
 function tr_visuel_rendre(string $svg, ?string $logoFranchise = null, array $formats = TR_DS_FORMATS, string $sortie = 'png', ?array $dimensions = null, float $zoom = 2.0): array {
     [$pret, [$l, $h]] = tr_visuel_verifier($svg, $logoFranchise, $formats, $sortie === 'pdf' ? $dimensions : null);
+    $out = tr_visuel_rsvg($pret, $sortie, $zoom);
+    return $sortie === 'pdf' ? [$out, $l, $h] : [$out, (int) round($l * $zoom), (int) round($h * $zoom)];
+}
+
+/** Le SVG déjà vérifié (tr_visuel_verifier), à d'autres dimensions (width et height de sa racine : '420mm', ou des pixels). */
+function tr_visuel_dimensions(string $pret, string $largeur, string $hauteur): string {
+    $doc = new DOMDocument();
+    $prec = libxml_use_internal_errors(true);
+    $ok = $doc->loadXML($pret, LIBXML_NONET | LIBXML_COMPACT | LIBXML_PARSEHUGE);
+    libxml_clear_errors(); libxml_use_internal_errors($prec);
+    if (!$ok || !$doc->documentElement) throw new RuntimeException('visuel vérifié illisible');
+    $doc->documentElement->setAttribute('width', $largeur);
+    $doc->documentElement->setAttribute('height', $hauteur);
+    return (string) $doc->saveXML($doc->documentElement);
+}
+
+/** Le rendu par rsvg-convert d'un SVG déjà vérifié : PDF (à ses dimensions) ou PNG ×$zoom, avec les polices de la marque. */
+function tr_visuel_rsvg(string $pret, string $sortie = 'png', float $zoom = 2.0): string {
     $outil = trim((string) shell_exec('command -v rsvg-convert 2>/dev/null'));
     if ($outil === '') throw new RuntimeException('rendu des visuels indisponible : rsvg-convert absent du serveur (paquet librsvg2-bin)');
     $tmp = sys_get_temp_dir() . '/troop-visuel-' . bin2hex(random_bytes(6));
@@ -246,8 +264,7 @@ function tr_visuel_rendre(string $svg, ?string $logoFranchise = null, array $for
     file_put_contents("$tmp/fonts.conf", "<?xml version=\"1.0\"?>\n<fontconfig><dir>$polices</dir><cachedir>$tmp/cache</cachedir><config></config></fontconfig>\n");
     file_put_contents("$tmp/visuel.svg", $pret);
     $env = ['FONTCONFIG_FILE' => "$tmp/fonts.conf", 'PATH' => '/usr/local/bin:/usr/bin:/bin', 'HOME' => $tmp];
-    $pdf = $sortie === 'pdf';
-    $cmd = $pdf ? ['timeout', '60', $outil, '--format=pdf', '--output', "$tmp/visuel.out", "$tmp/visuel.svg"]
+    $cmd = $sortie === 'pdf' ? ['timeout', '60', $outil, '--format=pdf', '--output', "$tmp/visuel.out", "$tmp/visuel.svg"]
         : ['timeout', '60', $outil, '--zoom=' . rtrim(rtrim(sprintf('%.3F', $zoom), '0'), '.'), '--format=png', '--output', "$tmp/visuel.out", "$tmp/visuel.svg"];
     $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $tmp, $env);
     $err = $p ? stream_get_contents($pipes[2]) : 'proc_open';
@@ -255,7 +272,7 @@ function tr_visuel_rendre(string $svg, ?string $logoFranchise = null, array $for
     $out = is_file("$tmp/visuel.out") ? (string) file_get_contents("$tmp/visuel.out") : '';
     exec('rm -rf ' . escapeshellarg($tmp));
     if ($code !== 0 || $out === '') throw new RuntimeException('rendu du visuel raté : ' . mb_substr(trim((string) $err), 0, 300));
-    return $pdf ? [$out, $l, $h] : [$out, (int) round($l * $zoom), (int) round($h * $zoom)];
+    return $out;
 }
 
 /**

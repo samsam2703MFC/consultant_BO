@@ -144,11 +144,12 @@ function tr_direct_btq_info(array $in, string $op): array {
     $jours = array_values(array_filter(array_map('strval', (array) ($d['jours'] ?? [])), static fn($j) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $j)));
     sort($jours);
     $court = static fn(string $j): string => ($t = strtotime($j)) ? TR_BTQ_JOURS[(int) date('w', $t)] : $j;
-    $demande = $op === 'audit_google' ? 'Audit Google de la boutique' : match ((string) ($d['genre'] ?? 'proposer')) {
+    $demande = $op === 'affiche' ? 'Affiche ' . strtoupper(mb_substr((string) ($in['format'] ?? 'a4'), 0, 2)) . ' · ' . mb_substr(trim(is_string($in['demande'] ?? null) ? $in['demande'] : ''), 0, 80)
+        : ($op === 'audit_google' ? 'Audit Google de la boutique' : match ((string) ($d['genre'] ?? 'proposer')) {
         'message' => 'Créer un post · un message du gérant',
         'autre' => 'Créer un post · une autre idée pour ' . $court((string) ($d['jour'] ?? '')),
         default => 'Créer un post · ' . count($jours) . ' post' . (count($jours) > 1 ? 's' : '') . ($jours ? ' (' . implode(', ', array_map($court, $jours)) . ')' : ''),
-    };
+    });
     return ['genre' => 'b', 'client' => mb_substr((string) ($in['client'] ?? ''), 0, 40), 'boutique' => mb_substr((string) ($b['id'] ?? ''), 0, 40),
         'nom' => mb_substr(trim((string) ($b['nom'] ?? '')), 0, 120), 'titre' => $demande, 'role' => TR_BTQ_ROLE];
 }
@@ -220,7 +221,7 @@ function tr_direct_etat(): array {
         $btq[$k]['prompt'] = $vue($f);
     }
     foreach ($btq as $k => &$b) {
-        $c = tr_un("SELECT maj FROM ai_tro_conversations WHERE type = 'boutique' AND client = ? AND boutique = ? ORDER BY maj DESC LIMIT 1", [$b['client'], $b['boutique']]);
+        $c = tr_un("SELECT maj FROM ai_tro_conversations WHERE type IN ('boutique', 'btq_affiche') AND client = ? AND boutique = ? ORDER BY maj DESC LIMIT 1", [$b['client'], $b['boutique']]);
         $d = tr_un("SELECT cree, genre, libelle, ref FROM ai_tro_btq_depenses WHERE client = ? AND boutique = ? ORDER BY cree DESC LIMIT 1", [$b['client'], $b['boutique']]);
         $dernier = (string) ($c['maj'] ?? '');
         $quoi = isset($b['prompt']) ? $b['prompt']['titre'] : 'Créer un post';

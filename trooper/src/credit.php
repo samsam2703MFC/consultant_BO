@@ -64,7 +64,7 @@ function tr_depense_troop(string $depuis, bool $horsExpres = false, bool $pdgSeu
     // Le plafond du PDG ne compte que ses conversations (29/11/2026 : consultants et franchisés ont les leurs, src/acces.php).
     $sql = "SELECT m.modele, m.conso FROM ai_tro_messages m"
         . ($horsExpres || $pdgSeul ? " JOIN ai_tro_conversations c ON c.id = m.conversation_id" . ($horsExpres ? " AND c.type <> 'expres'" : '')
-            . ($pdgSeul ? " AND c.type <> 'boutique' AND (c.personne_id = 0 OR c.personne_id IN (SELECT id FROM ai_tro_personnes WHERE profil = 'pdg'))" : '') : '')
+            . ($pdgSeul ? " AND c.type NOT IN ('boutique', 'btq_affiche') AND (c.personne_id = 0 OR c.personne_id IN (SELECT id FROM ai_tro_personnes WHERE profil = 'pdg'))" : '') : '')
         . " WHERE m.role = 'assistant' AND m.conso IS NOT NULL AND m.cree >= ?";
     foreach (tr_tous($sql, [$depuis]) as $r) {
         $u = json_decode((string) $r['conso'], true);
