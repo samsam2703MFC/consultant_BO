@@ -656,7 +656,7 @@ $c0 = $tachesPost[0][2]; $c1 = $tachesPost[1][2];
 verifie('formulaire : tâche sans fréquence ni niveau', array_key_exists('frequency', $c0) && $c0['frequency'] === null && $c0['priority'] === 3
     && $c0['is_mandatory'] === 0 && $c0['is_active'] === 1 && $c0['requires_photo'] === 0 && $c1['requires_photo'] === 1 && $c0['subcategory_id'] === 102
     && $c1['subcategory_id'] === 103 && ($c0['day_of_week'] ?? null) === null && ($c0['execution_time'] ?? null) === null && $c0['name'] === 'Lave-mains approvisionné'
-    && !array_key_exists('description', $c0)
+    && ($c0['description'] ?? null) === 'Lave-mains approvisionné'
     && !array_filter(PanelApi::$lus, static fn (array $e): bool => str_contains($e[1], 'position-levels') || str_contains($e[1], '/levels/')), json_encode([$c0, $c1], JSON_UNESCAPED_UNICODE));
 
 echo "relance\n";
