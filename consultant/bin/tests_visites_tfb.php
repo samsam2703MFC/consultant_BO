@@ -1326,9 +1326,13 @@ verifie('porte fermée : vtEcrire, vtNlEcrire, vtTacheCreer et vtStructure(…, 
     && $id === VT_FERME && $subs === [] && PanelApi::$ecrits === [] && count($lignesCtrl()) === 2, json_encode([$w, $e, $id, $opsS], JSON_UNESCAPED_UNICODE));
 $x = ep_visites_controles();
 verifie('porte fermée : les lectures restent ouvertes', count($x['controles']) === 2 && in_array(['GET', '/operational-framework/structure/sections', null], PanelApi::$lus, true));
+verifie('porte fermée : GET /visites/controles dit ecrituresOuvertes faux', ($x['ecrituresOuvertes'] ?? null) === false, json_encode(array_diff_key($x, ['controles' => 1]), JSON_UNESCAPED_UNICODE));
 
 echo "porte ouverte : les mêmes écritures partent\n";
 porteOuvrir();
+$x = ep_visites_controles();
+verifie('porte ouverte : GET /visites/controles dit ecrituresOuvertes vrai, rien d’autre ne change', ($x['ecrituresOuvertes'] ?? null) === true
+    && array_keys($x) === ['controles', 'lu', 'ecrituresOuvertes'] && count($x['controles']) === 2, json_encode(array_diff_key($x, ['controles' => 1]), JSON_UNESCAPED_UNICODE));
 formRemettre();
 $GLOBALS['corps'] = ['nom' => 'Poubelles fermées', 'module' => 'hygiene', 'photo' => 'aucune', 'reponse' => 'ouinon'];
 $x = @wr_visites_controle_post();

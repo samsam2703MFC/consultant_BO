@@ -4,7 +4,8 @@
  * une adresse fictive (http://cockpit.local/consulant_bo/) dont chaque fichier est lu dans ce dépôt, comme le site assemblé
  * (shared/bin/assembler_public.php : le premier dossier public des domaines qui a le fichier) ; la garde (garde.js) est doublée ;
  * toute autre adresse est refusée. L'API est simulée, ses réponses ont la forme exacte du contrat (shared/docs/contrat-api.md) :
- *   GET /visites/cadre, /visites/controles, /visites/taches-tfb — comme ../lot2/reel.js ;
+ *   GET /visites/cadre, /visites/controles, /visites/taches-tfb — comme ../lot2/reel.js ; /visites/controles rend en plus
+ *                                                `ecrituresOuvertes` (la porte, PORTE.ouverte) ;
  *   GET /visites/checklists-tfb?q=            — {checklists: [{checklist, nom, taches, quand}], q} ; 424 {error} quand TF Buddy refuse ;
  *   GET /visites/checklists-tfb/{id}/taches   — {checklist, nom, taches: [{tache, nom, nomNl, actif, photoRequise, sousCategorie,
  *                                                frequence, magasin, dejaDans, photo, reponse, introuvable}], type} ; 424, 404 ;
@@ -23,7 +24,8 @@
  * 60 min, inopinée → « D'un type » Hygiène et qualité + la checklist « fêtes » (et « fermeture », qui partage une tâche avec le type,
  * cochée puis décochée ; « labo » refusée puis relue) → étape 3 (une ligne décochée, une tâche du magasin ouverte) → étape 4, affichée
  * seulement ; « Annuler » ; « Assistant du type » sur Hygiène et qualité, et son absence sur un type dynamique. Aucune écriture jusque-là.
- * Puis la page relue, l'étape 4 « Vérifier et écrire » (Task 4) : le résumé de la maquette ; deux réglages changés à l'étape 3 ;
+ * Puis la page relue porte fermée (Task 5) : l'étape 4 montre l'encadré, « Écrire dans TF Buddy » grisé, un clic forcé n'écrit rien.
+ * Puis la page relue porte ouverte, l'étape 4 « Vérifier et écrire » (Task 4) : le résumé de la maquette ; deux réglages changés à l'étape 3 ;
  * « Écrire dans TF Buddy » refusé par la porte (409), puis par TF Buddy (424 et ses opérations) — le même code, un seul type ; un
  * réglage refusé après le formulaire, puis relancé seul ; « Assistant du type » sur un type existant (sans `copieDe`) ; enfin ce
  * type modifié sans l'enregistrer (3 tâches d'une checklist, 50 min) : l'assistant reprend ces modifications et les écrit.
@@ -63,6 +65,8 @@ const REG = TYPES.find(t => t.code === 'reguliere');
 const CADRE = { mois: '2026-12', types: TYPES, cadre: [], attendu: [], profils: DEF.profils, consultants: [], magasins: [], modulesStandard: DEF.modulesStandard };
 // Les contrôles gardés par le cockpit : les tâches de visite seulement (les tâches du magasin ci-dessous n'ont jamais servi en visite).
 const CONTROLES = { controles: Object.values(TACHE), lu: '2026-12-10 07:00:00' };
+// L'état de la porte que rend GET /visites/controles (`ecrituresOuvertes`, Task 5) : ouverte, sauf le temps du scénario « porte fermée ».
+const PORTE = { ouverte: true };
 const CATALOGUE = Object.values(TACHE).map(c => ({ tache: c.tache, nom: c.nom, nomNl: c.nomNl, actif: true, photoRequise: false, sousCategorie: c.moduleNom, frequence: null, magasin: false }));
 const chercher = u => { const q = u.searchParams.get('q') || '', code = u.searchParams.get('type') || '', t = TYPES.find(x => x.code === code) || null;
   const dans = {}; (t ? t.formulaire : []).forEach(l => { dans[l.tache] = l.module; });
@@ -179,7 +183,7 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
       appels.push(m + ' ' + u.pathname.replace(/^.*\/api\/cockpit/, '') + u.search);
       if (m !== 'GET') { return ecrire(r, m, u); }
       if (/\/visites\/cadre$/.test(u.pathname)) { return json(r, CADRE); }
-      if (/\/visites\/controles$/.test(u.pathname)) { return json(r, CONTROLES); }
+      if (/\/visites\/controles$/.test(u.pathname)) { return json(r, Object.assign({}, CONTROLES, { ecrituresOuvertes: PORTE.ouverte })); }
       if (/\/visites\/taches-tfb$/.test(u.pathname)) { return json(r, chercher(u)); }
       if (/\/visites\/checklists-tfb$/.test(u.pathname)) { return REFUS.liste ? json(r, { error: 'TF Buddy ne rend pas ses checklists.' }, 424) : json(r, listeCl(u)); }
       const t = u.pathname.match(/\/visites\/checklists-tfb\/(\d+)\/taches$/);
@@ -615,6 +619,8 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   });
   const ecritsDepuis = n => ECRITS.slice(n).map(e => e.m + ' ' + e.chemin);
   const TYPES0 = TYPES.length;
+  // Le chemin de la maquette jusqu'à l'étape 4, la page relue (la porte est lue avec les contrôles, à l'ouverture de l'onglet).
+  const jusquA4 = async () => {
   await p.reload({ waitUntil: 'load' });
   await p.waitForFunction(() => [...document.querySelectorAll('button')].some(e => /^\s*Types de visite\s*$/.test(e.textContent)), null, { timeout: 30000 });
   await clic('^Types de visite$');
@@ -645,16 +651,55 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await attendre(() => [...document.querySelectorAll('.sva-as-tab tr.clic.off')].length === 1);
   await bouton('^Suivant$');
   await attendre(() => /Vérifier et écrire/.test((document.querySelector('.sva-as .sva-se.cur') || {}).textContent || ''));
-  let Z = await resume();
+  };
   const RESUME = [['Type', 'Hygiène renforcée · sur place · 60 min · inopinée · rapport automatique : non'],
     ['Checklist TF Buddy', '« Visite · Hygiène renforcée » — nouvelle'],
     ['Contrôles', '14, dans 4 modules : Hygiène 5, Qualité 3, Nettoyage 3, Période de Fêtes 3'],
     ['Tâches de visite reprises', '11, de « Hygiène et qualité » — aucune recréée'],
     ['Tâches du magasin', '3, de « 1.2.03 · Période de Fêtes » — jamais modifiées'],
     ['Tâches créées', '0']];
-  verif(JSON.stringify(Z.lignes) === JSON.stringify(RESUME), 'étape 4 : le résumé de la maquette — type, checklist nouvelle, 14 contrôles dans 4 modules, 11 tâches de visite, 3 du magasin, 0 créée', Z.lignes);
   const PART = ['Créer la checklist « Visite · Hygiène renforcée », sans poste ni heure.', 'Y ajouter les 14 tâches.', 'Les ranger dans l\'ordre des contrôles.',
     'Relire la checklist : le type n\'est enregistré que si l\'ordre relu est le bon.'];
+
+  // ——— Porte fermée (Task 5) : GET /visites/controles rend ecrituresOuvertes faux. L'étape 4 montre le même résumé, puis l'encadré
+  // sous « Ce qui part dans TF Buddy » ; « Écrire dans TF Buddy » est grisé, et même forcé (disabled ôté), le clic n'envoie rien.
+  const FERME = ['Écritures dans TF Buddy fermées : l’essai sur l’environnement de test n’a pas encore conclu.',
+    'Rien n’est écrit, le type non plus : il s’écrira en une fois, avec son formulaire, quand l’essai aura conclu.'];
+  const ferme = () => p.evaluate(() => { const e = document.querySelector('.sva-as .sva-as-ferme'); if (!e) { return null; }
+    const cs = getComputedStyle(e), suivant = e.nextElementSibling, avant = e.previousElementSibling;
+    return { lignes: [...e.querySelectorAll('p')].map(x => x.textContent), texte: e.textContent.replace(/\s+/g, ' ').trim(), fond: cs.backgroundColor,
+      bords: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth], couleurs: [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor],
+      rayon: cs.borderTopLeftRadius, apres: avant ? avant.className : '', puis: suivant ? suivant.className : '' }; });
+  PORTE.ouverte = false;
+  const nFerme = appels.length;
+  await jusquA4();
+  let Z = await resume();
+  let F = await ferme();
+  verif(JSON.stringify(Z.lignes) === JSON.stringify(RESUME) && Z.part.length === PART.length, 'porte fermée : l\'étape 4 garde son résumé et « Ce qui part dans TF Buddy »', Z.lignes);
+  verif(F && JSON.stringify(F.lignes) === JSON.stringify(FERME), 'porte fermée : l\'encadré, ses deux lignes au texte exact', F);
+  verif(F.fond === 'rgb(251, 248, 244)' && F.bords.every(w => w === F.bords[0] && parseFloat(w) > 0 && parseFloat(w) <= 1) && F.couleurs.every(c2 => c2 === F.couleurs[0])
+    && parseFloat(F.rayon) > 0, 'porte fermée : l\'encadré a un fond #FBF8F4, un bord fin et le même sur les quatre côtés (pas de bande), des coins arrondis', F);
+  verif(F.apres === 'sva-as-part' && F.puis === 'sva-ty-btns', 'porte fermée : l\'encadré est sous la liste, au-dessus des boutons', F);
+  verif(Z.bouton && Z.bouton.txt === 'Écrire dans TF Buddy' && Z.bouton.off === true, 'porte fermée : « Écrire dans TF Buddy » grisé (disabled)', Z.bouton);
+  verif(await p.evaluate(() => { const bt = [...document.querySelectorAll('.sva-as > .sva-ty-btns button')].find(x => /^Écri/.test(x.textContent.trim())); return bt.className === 'cx-btn prim'; }),
+    'porte fermée : le même bouton, la même classe (cx-btn prim)');
+  A = await assistant();
+  verif(A.boutons.join(' | ') === 'Écrire dans TF Buddy | Précédent', 'porte fermée : « Précédent » reste', A.boutons);
+  await vue('reel-assistant-ferme.png');
+  // Le clic forcé : le bouton réactivé à la main, cliqué deux fois ; la garde de assistantEcrire ne fait aucun appel.
+  await p.evaluate(() => { const bt = [...document.querySelectorAll('.sva-as > .sva-ty-btns button')].find(x => /^Écri/.test(x.textContent.trim())); bt.disabled = false; bt.click(); bt.click(); });
+  await p.waitForTimeout(600);
+  const ecritsFerme = appels.slice(nFerme).filter(a => !/^GET /.test(a) && !/^POST \/ecrans\/vue/.test(a));
+  verif(ECRITS.length === 0 && ecritsFerme.length === 0, 'porte fermée : un clic forcé n\'envoie aucune écriture (aucun PUT ni POST)', ecritsFerme);
+  A = await assistant();
+  verif(A.etapes[3].etat === 'cur' && !A.err, 'porte fermée : l\'assistant reste à l\'étape 4, sans message d\'erreur', A);
+  PORTE.ouverte = true;
+
+  // ——— Porte ouverte : rien ne change (bouton actif, pas d'encadré).
+  await jusquA4();
+  Z = await resume();
+  verif(!(await ferme()), 'porte ouverte : pas d\'encadré', await ferme());
+  verif(JSON.stringify(Z.lignes) === JSON.stringify(RESUME), 'étape 4 : le résumé de la maquette — type, checklist nouvelle, 14 contrôles dans 4 modules, 11 tâches de visite, 3 du magasin, 0 créée', Z.lignes);
   verif(Z.note === '', 'rien d\'autre en attente : pas de mention des autres types', Z.note);
   verif(Z.titre === 'Ce qui part dans TF Buddy' && Z.part.length === PART.length && Z.part.every((t, i) => memeTexte(t, PART[i])), '« Ce qui part dans TF Buddy » : les 4 opérations de la maquette', Z.part);
   A = await assistant();

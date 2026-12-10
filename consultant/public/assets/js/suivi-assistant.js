@@ -364,12 +364,16 @@ export function assistantVals(app, d, h){
     return out;
   }
   // Étape 4 « Vérifier et écrire » (apres-assistant-4.png) : le résumé, ce qui part dans TF Buddy, puis le seul bouton qui écrit.
+  // Porte fermée (apres-porte-fermee.png) : le bouton grisé et l'encadré qui dit pourquoi ; rien n'est écrit, le type non plus.
   out.corps = assistantResume(A, d, h, nomMod);
-  out.ecrire = { busy: !!A.busy, fn: () => assistantEcrire(app, d, h) };
+  out.ecrire = { busy: !!A.busy, ferme: porteFermee(h), fn: () => assistantEcrire(app, d, h) };
   return out;
 }
 
 /* --- Étape 4 : vérifier et écrire --------------------------------------------------------------------------------------------- */
+
+// Les écritures dans TF Buddy fermées (la porte n'a pas conclu, `ecrituresOuvertes` faux) ; un état inconnu ne ferme rien.
+const porteFermee = h => !!h.ecritures && h.ecritures() === false;
 
 // Une ligne de l'assistant, telle que l'étape 3 la montre : ce que la liste des contrôles en sait, sinon ce qu'en dit sa source.
 const ctrlDe = (l, h) => l.tache ? (h.ctrlPar[l.tache] || l.vu || null) : null;
@@ -463,6 +467,8 @@ function assistantResume(A, d, h, nomMod){
 export function assistantEcrire(app, d, h){
   const A0 = app.state.svAssistant;
   if (!A0 || A0.busy || A0.etape !== 3) { return Promise.resolve(); }
+  // Porte fermée : aucun appel, ni le cadre ni le formulaire ni les réglages (le bouton est grisé ; cette garde tient sans lui).
+  if (porteFermee(h)) { return Promise.resolve(); }
   const A = h.formOrdonne(A0), code = A.code;
   const pose = patch => { const cur = app.state.svAssistant; if (cur && cur.code === code) { app.setState({ svAssistant: Object.assign({}, cur, patch) }); } };
   const refus = err => { pose({ busy: false, err }); return false; };

@@ -44,5 +44,6 @@ Régénérer : `node consultant/docs/maquettes/types-visite/assistant/reel.js` (
 | `reel-assistant-2.png` | Étape 2 « Partir de » : Hygiène et qualité et la checklist « 1.2.03 · Période de Fêtes », 15 contrôles proposés. | `apres-assistant-2.png` |
 | `reel-assistant-3.png` | Étape 3 « Les contrôles » : par module, « Allergènes » décochée, 14 gardés sur 15. | `apres-assistant-3.png` |
 | `reel-assistant-4.png` | Étape 4 « Vérifier et écrire » : le résumé, ce qui part dans TF Buddy, « Écrire dans TF Buddy ». | `apres-assistant-4.png` |
+| `reel-assistant-ferme.png` | Étape 4, porte fermée (`ecrituresOuvertes` faux) : l'encadré « Écritures dans TF Buddy fermées… », « Écrire dans TF Buddy » grisé ; un clic forcé n'écrit rien. | `apres-porte-fermee.png` (validée par Sam le 10/12/2026) |
 
 Écarts voulus : les apostrophes typographiques (’) de l'écran ; à l'étape 2, l'heure « quand » telle que TF Buddy la rend (« 11:00 »).

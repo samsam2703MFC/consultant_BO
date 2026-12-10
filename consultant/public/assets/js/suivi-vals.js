@@ -433,6 +433,9 @@ function typesVals(app, sv){
       relire: () => { charge(app, 'svCadre', CADRE, true); charge(app, 'svCtrl', CTRL, true); relireTableau(app); },
       typesCadre: () => ((app.state.svTypesF || {}).types || d.types.map(typeBrut)).map(t => { const o = Object.assign({}, t); if (stocke(t.code)) { delete o.copieDe; } return o; }),
       stocke: code => !!stocke(code),
+      // La porte des écritures dans TF Buddy, lue avec les contrôles (`ecrituresOuvertes` de GET /visites/controles) : vrai, faux, ou
+      // null si la lecture a échoué ou n'est pas encore là (alors rien ne change : le serveur refuse de toute façon en 409).
+      ecritures: () => { const c = lu(app, 'svCtrl', CTRL); return c && typeof c.ecrituresOuvertes === 'boolean' ? c.ecrituresOuvertes : null; },
       // Les autres types que le cadre emporterait avec des modifications non enregistrées (ou une copie pas encore enregistrée).
       autresModifies: code => ((app.state.svTypesF || {}).types || []).filter(t => t.code !== code
         && (!stocke(t.code) || JSON.stringify(typeBrut(t)) !== JSON.stringify(typeBrut(stocke(t.code))))).map(t => t.nom) }) : null,

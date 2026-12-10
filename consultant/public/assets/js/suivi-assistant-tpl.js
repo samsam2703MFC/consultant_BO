@@ -2,6 +2,11 @@
  * Mêmes conventions que suivi-tpl.js : x = { A, C, I, esc } ; les valeurs viennent de suivi-assistant.js. Pas de badge : une tâche
  * qu'on ne peut pas prendre s'écrit en gris, un refus de TF Buddy en rouge. */
 
+/* Étape 4, porte fermée (apres-porte-fermee.png) : sous « Ce qui part dans TF Buddy », au-dessus des boutons. La 1re ligne est le
+ * refus 409 VT_FERME du serveur (consultant/src/visites_tfb.php), en apostrophes typographiques comme le reste du cockpit. */
+const PORTE_FERMEE = '<div class="sva-as-ferme"><p>Écritures dans TF Buddy fermées : l’essai sur l’environnement de test n’a pas encore conclu.</p>'
+  + '<p>Rien n’est écrit, le type non plus : il s’écrira en une fois, avec son formulaire, quand l’essai aura conclu.</p></div>';
+
 /* « Une checklist TF Buddy » (apres-checklist.png) : la recherche, les checklists trouvées (la checklist ouverte en couleur), puis ses
  * tâches — case, tâche, Tâche TF Buddy, photo, réponse, module — le texte d'aide et « Ajouter N tâches au type ». */
 export function tplChecklist(C, x){
@@ -71,13 +76,13 @@ export function tplAssistant(A, x){
     corps = `<table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-as-res"><tbody>${C.resume.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
       ${C.note ? `<p class="sva-ty-pied sva-as-note">${esc(C.note)}</p>` : ''}<p class="sva-as-part-h">Ce qui part dans TF Buddy</p><ol class="sva-as-part">${C.part.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`;
   }
-  const S = A.suivant, W = A.ecrire, occupe = !!(W && W.busy);
+  const S = A.suivant, W = A.ecrire, occupe = !!(W && W.busy), ferme = !!(W && W.ferme);
   const btns = (S ? `<button ${x.A(S.fn)} class="cx-btn prim">Suivant</button>` : '')
-    + (W ? `<button ${x.A(W.fn)} class="cx-btn prim"${occupe ? ' disabled' : ''}>${occupe ? 'Écriture dans TF Buddy…' : 'Écrire dans TF Buddy'}</button>` : '')
+    + (W ? `<button ${x.A(W.fn)} class="cx-btn prim"${occupe || ferme ? ' disabled' : ''}>${occupe ? 'Écriture dans TF Buddy…' : 'Écrire dans TF Buddy'}</button>` : '')
     + (A.precedent ? `<button ${x.A(A.precedent)} class="mko-pied-btn"${occupe ? ' disabled' : ''}>Précédent</button>` : '')
     + (A.etape === 2 ? sv.module(A.module, A.ajouterModule) : A.etape < 2 ? `<button ${x.A(A.annuler)} class="mko-pied-btn">Annuler</button>` : '');
   return `<div class="sva-ty-d sva-as"><h3 class="sva-as-h"><span>${esc(A.titre)}</span><small>assistant · rien n’est écrit dans TF Buddy avant la dernière étape</small></h3>
     ${sv.stepper(A.etapes)}${corps}${pied ? `<p class="sva-ty-pied sva-as-pied">${esc(pied)}</p>` : ''}
-    ${A.erreur ? `<div class="sva-as-err">${sv.refus(A.erreur)}</div>` : ''}
+    ${A.erreur ? `<div class="sva-as-err">${sv.refus(A.erreur)}</div>` : ''}${ferme ? PORTE_FERMEE : ''}
     <div class="sva-ty-btns">${btns}</div></div>`;
 }

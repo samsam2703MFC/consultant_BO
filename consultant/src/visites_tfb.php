@@ -939,7 +939,8 @@ function vtControleRelu(int $id): array
 /**
  * GET /visites/controles (siège) : chaque tâche que le cockpit garde (con_controle) ou qu'un formulaire de type contient,
  * {controles: [{tache, ref, nom, nomNl, module, moduleNom, magasin, photo, photoRequise, reponse, choix, min, max, unite,
- * score, poids, types: [nom…], introuvable}], lu} ; triés par module puis par nom. Les tâches : vtTaches() (le cache d'un jour).
+ * score, poids, types: [nom…], introuvable}], lu, ecrituresOuvertes} ; triés par module puis par nom. Les tâches : vtTaches() (le cache
+ * d'un jour). `ecrituresOuvertes` : l'état de la porte (vtEcrituresOuvertes), que l'assistant des types lit pour griser son écriture.
  */
 function ep_visites_controles(): array
 {
@@ -953,7 +954,7 @@ function ep_visites_controles(): array
     foreach ($ids as $id) { $out[] = vtControleVue((int) $id, $lignes[$id] ?? null, $taches[$id] ?? null, $types[$id] ?? null); }
     usort($out, static fn (array $a, array $b): int => [vtNorme($a['moduleNom']), vtNorme($a['nom']), $a['tache']] <=> [vtNorme($b['moduleNom']), vtNorme($b['nom']), $b['tache']]);
     $c = setting('visitesTfbTaches', null);
-    return ['controles' => $out, 'lu' => is_array($c) && is_string($c['lu'] ?? null) ? $c['lu'] : null];
+    return ['controles' => $out, 'lu' => is_array($c) && is_string($c['lu'] ?? null) ? $c['lu'] : null, 'ecrituresOuvertes' => vtEcrituresOuvertes() !== null];
 }
 
 /**

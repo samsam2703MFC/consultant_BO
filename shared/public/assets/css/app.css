@@ -1618,6 +1618,7 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-ty-liste tr.brouillon td:last-child{color:var(--color-text-muted)}
 .sva-as-res td{white-space:normal}.sva-as-res td:first-child{width:34%;color:var(--color-text-muted)}
 .sva-as-part-h{margin:14px 0 6px;font-weight:700}.sva-as-part{margin:0 0 16px;padding-left:20px;line-height:1.7}
+.sva-as-ferme{margin:0 0 16px;padding:12px 16px;background:#FBF8F4;border:1px solid var(--color-border-secondary,#e3dbd2);border-radius:10px;line-height:1.6}.sva-as-ferme>p{margin:0}
 .sva-l2-ops{margin:6px 0 0;padding-left:18px;font-size:12px;color:var(--stop)}
 .sva-l2-ct h3{font-size:14px;font-weight:700;margin:0 0 10px}.sva-l2-ct h3 small{font-weight:400;color:var(--color-text-muted);margin-left:6px}
 .sva-l2-fi{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:10px}.sva-l2-fi select.mko-inp{height:34px}
