@@ -778,8 +778,9 @@ function vaBrouillonDemande(array $v, array $t): array
 /**
  * Écrit le brouillon `$b` rendu par l'IA (la forme du schéma de vaBrouillonDemande), en une transaction :
  *   - `con_visite.rapport` › `brouillon` : {champ: {valeur, passages, statut, par: null, le: null}} pour chaque champ dont
- *     la valeur passe vaBrouillonValeur. `a_cote` quand le champ est déjà rempli (vaRempli) : sa valeur n'est pas touchée ;
- *     sinon `propose`, et la valeur est écrite dans le champ (la phrase dans le rapport, les autres dans leur colonne).
+ *     la valeur passe vaBrouillonValeur. `a_cote` quand le champ est déjà rempli (vaRempli) par une personne, ou validé :
+ *     sa valeur n'est pas touchée ; sinon `propose`, et la valeur est écrite dans le champ (la phrase dans le rapport, les
+ *     autres dans leur colonne). Un champ dont l'entrée est encore `propose` (jamais validée) compte vide.
  *     Les champs d'un brouillon précédent que celui-ci ne propose pas restent dans la clé.
  *   - les plans : `con_visite_action` (statut `propose`, `cree_par` VA_IA_PAR, assignés au franchisé, échéance à
  *     `$maintenant` + echeanceJours), un événement « proposé d'après l'enregistrement », `rapport.plans[id] = false`
@@ -802,7 +803,9 @@ function vaBrouillonAppliquer(array $v, array $b, string $maintenant): void
     foreach (VA_BROUILLON_CHAMPS as $c) {
         $p = $b['champs'][$c] ?? null;
         if (!is_array($p) || ($val = vaBrouillonValeur($c, $p['valeur'] ?? null)) === null) { continue; }
-        $rempli = $envoye || vaRempli($c, $contenu[$c]);
+        // Une proposition d'un brouillon précédent que personne n'a validée ni corrigée compte vide : la nouvelle la
+        // remplace et reste à valider (spec §3, rien de l'IA ne part sans relecture).
+        $rempli = $envoye || (vaRempli($c, $contenu[$c]) && ($brouillon[$c]['statut'] ?? null) !== 'propose');
         $brouillon[$c] = ['valeur' => $val, 'passages' => vaPassages($p['passages'] ?? [], $n), 'statut' => $rempli ? 'a_cote' : 'propose', 'par' => null, 'le' => null];
         if ($rempli) { continue; }
         if ($c === 'phrase') { $r['phrase'] = $val; }

@@ -545,19 +545,25 @@ verifie('… les locuteurs gardés (ceux de la transcription seulement)', ($tb['
 verifie('… les passages des plans gardés', ($tb['plans'][(string) $pl[0]['id']] ?? null) === [2], (string) $t['brouillon']);
 verifie('le rapport est au brouillon', brute($vb3)['rapport_statut'] === 'brouillon');
 
-echo "Un second brouillon (fichier redéposé) : à côté, sans plan en double\n";
+echo "Un second brouillon (fichier redéposé) : une proposition non validée est remplacée, sans plan en double\n";
 vaMaj($vb3, ['statut' => 'transcrite']);
-Db::exec('UPDATE con_visite SET rapport = ? WHERE id = ?', [json_encode(['plans' => [(string) $pl[0]['id'] => true]] + rapportDe($vb3), JSON_UNESCAPED_UNICODE), $vb3]);
-$IA_REPONSES = [ia(['champs' => ['reco' => ['valeur' => 'Une autre recommandation.', 'passages' => [1]], 'diagnostic' => ['valeur' => 'Un autre diagnostic.', 'passages' => [2]]],
-    'plans' => brouillonIa()['plans'], 'locuteurs' => []])];
+// Le bureau a coché le premier plan et validé le diagnostic ; la reco proposée n'a pas été relue.
+$rp = rapportDe($vb3);
+$rp['plans'][(string) $pl[0]['id']] = true;
+$rp['brouillon']['diagnostic'] = ['statut' => 'valide', 'par' => 'Claire Bureau', 'le' => date('Y-m-d H:i:s')] + $rp['brouillon']['diagnostic'];
+Db::exec('UPDATE con_visite SET rapport = ? WHERE id = ?', [json_encode($rp, JSON_UNESCAPED_UNICODE), $vb3]);
+$IA_REPONSES = [ia(['champs' => ['reco' => ['valeur' => 'Une autre recommandation.', 'passages' => [1]], 'diagnostic' => ['valeur' => 'Un autre diagnostic.', 'passages' => [2]],
+    'positif' => ['valeur' => 'Un autre positif.', 'passages' => [0]]], 'plans' => brouillonIa()['plans'], 'locuteurs' => []])];
 $r = vaBrouillon($vb3);
 $v = brute($vb3); $rb = rapportDe($vb3)['brouillon'] ?? [];
-verifie('second brouillon : ok, la valeur du premier reste, la nouvelle à côté', $r['ok'] === true && $v['reco'] === 'Lancer une deuxième cuisson à 10 h.'
-    && ($rb['reco']['statut'] ?? null) === 'a_cote' && ($rb['reco']['valeur'] ?? null) === 'Une autre recommandation.', json_encode($rb['reco'] ?? null));
+verifie('second brouillon sur une proposition non validée : la nouvelle valeur dans le champ, toujours proposée', $r['ok'] === true && $v['reco'] === 'Une autre recommandation.'
+    && ($rb['reco'] ?? null) === ['valeur' => 'Une autre recommandation.', 'passages' => [1], 'statut' => 'propose', 'par' => null, 'le' => null], json_encode([$v['reco'], $rb['reco'] ?? null]));
+verifie('… sur une proposition validée : à côté, la valeur validée reste', $v['diagnostic'] === 'La production du matin ne suit pas la vente.'
+    && ($rb['diagnostic']['statut'] ?? null) === 'a_cote' && ($rb['diagnostic']['valeur'] ?? null) === 'Un autre diagnostic.', json_encode($rb['diagnostic'] ?? null));
+verifie('… sur un champ écrit par le consultant : à côté', $v['positif'] === 'Écrit par le consultant' && ($rb['positif']['statut'] ?? null) === 'a_cote' && ($rb['positif']['valeur'] ?? null) === 'Un autre positif.');
 verifie('… pas de plan proposé en double', count(iaPlans($vb3)) === 2, json_encode(iaPlans($vb3)));
 verifie('… un plan déjà coché le reste', (rapportDe($vb3)['plans'][(string) $pl[0]['id']] ?? null) === true, json_encode(rapportDe($vb3)['plans'] ?? null));
-verifie('… un champ que le second ne propose pas garde l’entrée du premier', ($rb['clients'] ?? null) === ['valeur' => 'satisfaits', 'passages' => [1], 'statut' => 'propose', 'par' => null, 'le' => null]
-    && ($rb['diagnostic']['statut'] ?? null) === 'a_cote' && brute($vb3)['diagnostic'] === 'La production du matin ne suit pas la vente.', json_encode($rb));
+verifie('… un champ que le second ne propose pas garde l’entrée du premier', ($rb['clients'] ?? null) === ['valeur' => 'satisfaits', 'passages' => [1], 'statut' => 'propose', 'par' => null, 'le' => null], json_encode($rb));
 $vk = visiteTranscrite();
 $IA_REPONSES = [ia(brouillonIa(['causes' => ['valeur' => ['meteo', 'lune'], 'passages' => [1]]], []))];
 vaBrouillon($vk);
