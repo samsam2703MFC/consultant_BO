@@ -35,11 +35,13 @@ $photo = ['cut' => false, 'img' => socVisImagePrete(file_get_contents($photoF))]
 $cas = [
     'produit'   => [$tpls['fp-produit'], $buche, [], $photo],
     'remise'    => [$tpls['fp-remise'], $buche, ['remise' => 20, 'du' => '2026-12-14', 'au' => '2026-12-20'], $photo],
+    'framboise' => [$tpls['fp-produit'], ['name' => 'Bûche framboise', 'nameNl' => 'Frambozenstronk', 'price' => '21,50'], [], ['cut' => true, 'img' => socVisImage('img/illus/products/cake.png')]],
+    'cougnou'   => [$tpls['fp-produit'], ['name' => 'Cougnou', 'nameNl' => 'Cougnou', 'price' => '6,50'], [], ['cut' => true, 'img' => socVisImage('img/illus/products/bread-2.png')]],
     'evenement' => [$tpls['fp-evenement'], null, ['phrase' => 'Proeverij van bûches en galettes, zaterdag en zondag vanaf 11 u', 'jour' => '2026-12-19'], null],
 ];
 foreach ($cas as $nom => [$tpl, $prod, $n, $ph]) {
     $d = socVaDonnees($halle, $tpl, $prod, $n, 'nl');
-    if ($ph) { $det = socVaDetourer($ph['img']); $d['produit'] = $det ?? $ph['img']; $d['produitDetoure'] = $det !== null; }
+    if ($ph) { $det = !empty($ph['cut']) ? $ph['img'] : socVaDetourer($ph['img']); $d['produit'] = $det ?? $ph['img']; $d['produitDetoure'] = $det !== null; }
     if ($prod === null) { $d['decor'] = socVaFacade('4') ?? socVaSaison($n['jour']); }
     foreach ($FONDS as $id => $f) {
         $svg = socVaSvg($d, $f['clair'] ? $logoF : $logoC);

@@ -4,12 +4,21 @@ Sam, devant les trois propositions en ligne (Halle) : « bouton générer plus d
 community manager (doit remplacer quasi ou améliorer le créer post, avec les templates and all) », puis « je dois pouvoir
 choisir en un clic, pousser sur le calendrier, ensuite dark post ou post ». **Rien n'est codé.**
 
+Puis (même jour) : « my community manager : créer des posts suivant les produits désignés et/ou (obligatoirement) les
+produits de la gamme actuelle (période) ou campagne commerciale ; ensuite prendre le calendrier, un clic sur le jour, choisir
+le post et paramétrer », et « mettre dans le drawer (post ou dark post) juste avant la validation ».
+
 | Écran | Capture |
 |---|---|
-| Avant : les trois propositions, comme en ligne (un seul fond, crème) | `avant.png` |
-| Après 1 : « Plus de variations » — sous chaque visuel, quatre fonds (Crème, Ruby, Abricot, Noir) ; un clic choisit | `apres-1-variations.png` |
-| Après 2 : le calendrier des trois semaines — un clic sur un post, un clic sur un jour, il y va (le calendrier dit « post » ou « dark post ») | `apres-2-calendrier.png` |
-| Après 3 : « Modifier » — tout « Créer un post » dans un tiroir : modèle du réseau, produit, texte (trois au choix), visuel (photo, fond), quand et où, puis **Post ou dark post, juste avant « Garder ces changements »** (Sam, 10/12/2026 : « mettre dans le drawer (post ou dark post) juste avant la validation ») | `apres-3-modifier.png` |
+| Avant : les trois propositions, comme en ligne (un seul fond, crème ; l'agent choisit le jour et le produit) | `avant.png` |
+| Après 1 : **ce que les posts mettent en avant** — les produits de la gamme en cours (la période du webshop) et des campagnes du réseau, rien d'autre ; le magasin coche ; un événement en boutique (sans produit) ; variations par produit | `apres-1-produits.png` |
+| Après 2 : **les posts sont prêts**, pas encore au calendrier ; quatre fonds sous chaque visuel, un clic choisit ; « Plus de variations » | `apres-2-variations.png` |
+| Après 3 : **le calendrier** — un clic sur un jour, on choisit le post parmi ceux qui sont prêts | `apres-3-calendrier.png` |
+| Après 4 : **les réglages du post** dans un tiroir — tout « Créer un post » : modèle du réseau, produit (gamme ou campagne), promotion (bornée), texte (trois au choix), visuel (photo, fond), quand et où, puis **post ou dark post juste avant la validation** (« Mettre au 17 décembre ») ; « Programmer » sous le calendrier envoie le lot | `apres-4-reglages.png` |
+
+D'où viennent les produits : la gamme en cours est la période de TF Buddy active sur le webshop
+(`product-availability-periods`, que le Marketing lit déjà pour les catalogues) ; la campagne commerciale, une campagne du
+réseau du Marketing et ses objectifs produits. Un produit hors des deux n'a pas de post.
 
 Les visuels sont rendus par le **vrai** moteur du Marketing (`socVaPost`, `marketing/app/api/social/src/visuel_affiche.php`)
 sur une vraie photo du webshop et la façade de Halle ; les fonds sont un prototype (couleurs échangées rôle par rôle,
@@ -30,13 +39,13 @@ logo clair sur un fond foncé, façade teintée) : `banc/rendre_variantes.php`. 
 
 ## Questions
 
-1. **Les fonds** : Crème, Ruby, Abricot, Noir — ces quatre, et un clic les montre tous sous chaque post (pas de nouvelle
-   composition, gratuit, immédiat) ?
-2. **Le calendrier** (après 2) : un clic sur le post, un clic sur le jour (glisser-déposer aussi à la souris) ; les jours
-   fermés par le réseau et les posts déjà prévus y sont ? Le choix post / dark post est dans le tiroir (après 3).
-3. **Dark post** : une publicité seule, au budget pub du mois de la boutique (montant, durée, rayon autour du magasin), sur
-   le compte du réseau. La validation du réseau s'applique-t-elle comme aux posts ? Quel montant par défaut ?
-4. **« Modifier »** (après 3) : le tiroir reprend les étapes de « Créer un post » pour chaque proposition. Ensuite :
-   - **A (recommandé)** : « Créer un post » de Réseaux sociaux reste pour l'instant, le community manager a les mêmes
-     outils ; on le retire quand celui-ci fait tout ;
-   - **B** : « Créer un post » est retiré tout de suite, le community manager le remplace.
+1. **Les produits** (après 1) : seulement la gamme en cours et les campagnes du réseau (un autre produit n'a pas de post) ;
+   l'événement en boutique reste possible sans produit ?
+2. **Les fonds** : Crème, Ruby, Abricot, Noir, un clic sous chaque post (pas de nouvelle composition, gratuit, immédiat) ?
+3. **Le calendrier** (après 3) : un clic sur le jour, puis le post ; les jours fermés par le réseau et les posts déjà prévus
+   y sont. Le tiroir s'ouvre ensuite (après 4).
+4. **Dark post** : une publicité seule, au budget pub du mois de la boutique (montant, durée, rayon), sur le compte du
+   réseau. La validation du réseau s'applique-t-elle comme aux posts ? Quel montant par défaut ?
+5. **« Créer un post »** de Réseaux sociaux :
+   - **A (recommandé)** : il reste pour l'instant, le community manager a les mêmes outils ; on le retire quand celui-ci fait tout ;
+   - **B** : il est retiré tout de suite, le community manager le remplace.
