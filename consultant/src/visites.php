@@ -1610,20 +1610,37 @@ function wr_equipe_put(string $shop): array
     return ['ok' => true, 'equipe' => viEquipe($shop)[$shop] ?? null];
 }
 
+/** La checklist envoyée aux réglages, normalisée : les modules connus, chacun avec ses questions (src/visites_questions.php). */
+function viChecklistEnvoyee(mixed $x): array
+{
+    $cl = [];
+    foreach (is_array($x) ? $x : [] as $m) {
+        $id = is_array($m) && in_array($m['id'] ?? '', VI_MODULES, true) ? $m['id'] : null;
+        if ($id === null) { continue; }
+        // Type de réponse, choix, bornes, libellés FR et NL : src/visites_questions.php.
+        $cl[] = viModuleNormalise($m, $id);
+    }
+    return $cl;
+}
+
 /** PUT /visites/reglages — checklist, seuils, fréquences. */
 function wr_visites_reglages_put(): array
 {
     ensureVisites();
     $b = body();
-    // La régulière qui a son formulaire TF Buddy : l'écran renvoie la checklist qu'il a reçue, on n'écrit pas la liste standard.
-    if (isset($b['checklist']) && viFormulaireReguliere() === null) {
-        $cl = [];
-        foreach (is_array($b['checklist']) ? $b['checklist'] : [] as $m) {
-            $id = is_array($m) && in_array($m['id'] ?? '', VI_MODULES, true) ? $m['id'] : null;
-            if ($id === null) { continue; }
-            // Type de réponse, choix, bornes, libellés FR et NL : src/visites_questions.php.
-            $cl[] = viModuleNormalise($m, $id);
+    $form = isset($b['checklist']) ? viFormulaireReguliere() : null;
+    // La régulière qui a son formulaire TF Buddy (lot 2, 10/12/2026) : sa checklist se règle dans Types de visite. Les réglages
+    // renvoient à chaque enregistrement la liste qu'ils ont reçue (la standard, ou la résolue lue avant elle) : elle passe
+    // sans rien écrire ; une checklist changée est refusée, rien n'est écrit.
+    if ($form !== null) {
+        $lue = static fn (mixed $x): array => viAvecNl(viChecklistEnvoyee($x));
+        $envoi = $lue($b['checklist']);
+        if ($envoi != $lue(viChecklistStandard()) && $envoi != $lue(viChecklist())) {
+            http_response_code(422); return ['error' => 'Le formulaire de la Régulière se règle dans Types de visite'];
         }
+    }
+    elseif (isset($b['checklist'])) {
+        $cl = viChecklistEnvoyee($b['checklist']);
         viSettingSet('visitesChecklist', $cl ?: viChecklistDefaut());
     }
     // Les questions des photos du jour : trois, fixes ; leur type, leurs libellés, leur score se règlent.

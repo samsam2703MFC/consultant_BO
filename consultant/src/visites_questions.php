@@ -377,7 +377,8 @@ const VI_MODULES_HORS = ['xp' => ['Expérience client', 'Klantbeleving'], 'levie
 function viReussite(array $def, array $p): ?float
 {
     $type = (string) ($def['type'] ?? (!empty($def['pct']) ? 'pct' : 'etat'));
-    if ($type === 'texte' || (array_key_exists('score', $def) && !$def['score'])) { return null; }
+    // Le texte libre et « sans réponse » ne comptent jamais, même lus d'une checklist gelée sans leur clé score.
+    if ($type === 'texte' || $type === 'aucune' || (array_key_exists('score', $def) && !$def['score'])) { return null; }
     $etat = (string) ($p['etat'] ?? '');
     if ($etat === 'na') { return null; }
     $note = $p['note'] ?? null; $val = $p['valeur'] ?? null;

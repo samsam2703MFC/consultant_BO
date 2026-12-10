@@ -464,6 +464,43 @@ wr_visites_reglages_put();
 verifie('sans formulaire, PUT /visites/reglages écrit la liste standard comme avant', array_column(viChecklist()[0]['points'], 'ref') === ['neuf']);
 verifie('ni lecture ni écriture au panel', PanelApi::$lus === []);
 
+echo "Le contrôle sans réponse (Task 6)\n";
+// Un point « sans réponse » ne compte jamais, même lu d'une checklist gelée sans sa clé score (ou avec score vrai).
+$clSans = [['id' => 'visuel', 'nom' => 'Visuel', 'points' => [['ref' => 'facade', 'libelle' => 'Façade', 'type' => 'etat'],
+    ['ref' => 'bons', 'libelle' => 'Bons de commande', 'type' => 'aucune', 'photo' => true], ['ref' => 'vu', 'libelle' => 'Vu', 'type' => 'aucune', 'score' => true, 'poids' => 3]]]];
+$s = viScore($clSans, [['ref' => 'facade', 'module' => 'visuel', 'etat' => 'ko'], ['ref' => 'bons', 'module' => 'visuel', 'etat' => 'ok'],
+    ['ref' => 'vu', 'module' => 'visuel', 'etat' => 'ok']]);
+$vid = (int) Db::pdo()->query("INSERT INTO con_visite (shop_id, prevu_le, statut, type_code, cree_le, maj_le, checklist) VALUES ('s1', '2026-12-10', 'en_cours', 'reguliere', '2026-12-10 09:00:00', '2026-12-10 09:00:00', "
+    . Db::pdo()->quote(json_encode($clSans, JSON_UNESCAPED_UNICODE)) . ") RETURNING id")->fetchColumn();
+foreach ([['facade', 'ok'], ['bons', 'ok'], ['vu', 'ok']] as [$ref, $etat]) {
+    Db::exec('INSERT INTO con_visite_point (visite_id, point_ref, module, etat, maj_le) VALUES (?,?,?,?,?)', [$vid, $ref, 'visuel', $etat, '2026-12-10 09:00:00']);
+}
+$sv = viScoreVisite(Db::row('SELECT * FROM con_visite WHERE id = ?', [$vid]), false);
+verifie('score : un point sans réponse ne compte pas', $s['score'] === 0 && $s['n'] === 1 && ($sv['score'] ?? null) === 100 && ($sv['n'] ?? null) === 1,
+    json_encode([$s, $sv], JSON_UNESCAPED_UNICODE));
+
+// La régulière a son formulaire : la checklist renvoyée telle quelle passe (seuils écrits), une checklist changée est refusée.
+viSettingSet('visitesChecklist', $standard);
+viSettingSet('visitesTypes', [['code' => 'reguliere', 'nom' => 'Régulière', 'formulaire' => $formulaire]]);
+$seuilsAvant = Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', ['visitesSeuils'])['value'] ?? null;
+$change = viChecklistStandard(); $change[0]['points'][] = ['ref' => 'ajout', 'libelle' => 'Question ajoutée'];
+$GLOBALS['corps'] = ['checklist' => $change, 'seuils' => ['p0Jours' => 9]];
+$r = @wr_visites_reglages_put();
+$refus = ($r['error'] ?? '') === 'Le formulaire de la Régulière se règle dans Types de visite'
+    && Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', ['visitesChecklist'])['value'] === $brutStandard
+    && (Db::row('SELECT value FROM ceo_app_setting WHERE k = ?', ['visitesSeuils'])['value'] ?? null) === $seuilsAvant;
+$GLOBALS['corps'] = ['checklist' => viChecklistStandard(), 'seuils' => ['p0Jours' => 6]];
+$r2 = @wr_visites_reglages_put();
+$GLOBALS['corps'] = ['seuils' => ['p0Jours' => 7]];
+$r3 = @wr_visites_reglages_put();
+viSettingSet('visitesTypes', [['code' => 'reguliere', 'nom' => 'Régulière']]);
+$GLOBALS['corps'] = ['checklist' => $change];
+$r4 = @wr_visites_reglages_put();
+verifie('réglages : checklist de la régulière refusée quand elle a un formulaire', $refus
+    && ($r2['ok'] ?? false) === true && ($r3['ok'] ?? false) === true && viSeuils()['p0Jours'] === 7
+    && ($r4['ok'] ?? false) === true && array_column(viChecklist()[0]['points'], 'ref') === ['vitrine_std', 'ajout'],
+    json_encode([$r, $r2['error'] ?? null, $r3['error'] ?? null, $r4['error'] ?? null], JSON_UNESCAPED_UNICODE));
+
 echo "Le formulaire d'un type écrit dans TF Buddy (Task 3)\n";
 /** Aides du banc : repartir d'un panel et d'un cockpit vides ; les écritures d'une méthode ; le type tel qu'il est réglé. */
 function formRemettre(): void

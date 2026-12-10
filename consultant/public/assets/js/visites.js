@@ -466,6 +466,7 @@
 .vi.tab .tri button.ok{background:var(--green);color:#fff}.vi.tab .tri button.ko{background:var(--stop);color:#fff}.vi.tab .tri button.na{background:var(--color-text-muted);color:#fff}
 .vi .tri{display:inline-flex;border-radius:10px;overflow:hidden;border:1px solid var(--color-border-secondary);flex:0 0 auto}
 .vi .tri button{min-width:52px;height:34px;border:none;border-left:1px solid var(--color-border-secondary);background:var(--color-surface);font:400 12px var(--font-ui);color:var(--color-text-muted);cursor:pointer}
+.vi .pt .vu-ph{font-size:12px;color:var(--green);flex:0 0 auto}.vi.tab .pt .vu-ph{font-size:13px}
 .vi .tri button:first-child{border-left:none}.vi .tri button.ok{background:var(--green);color:#fff}.vi .tri button.ko{background:var(--stop);color:#fff}.vi .tri button.na{background:var(--color-text-muted);color:#fff}
 /* Les questions génériques (26/10/2026) : choix en rectangles arrondis sur toute la largeur, nombre, texte ; la bascule FR | NL. */
 .vi .lng{display:inline-flex;border:1px solid var(--color-border-secondary);border-radius:9px;overflow:hidden;flex:0 0 auto}
@@ -737,15 +738,20 @@
    */
   const LNG = {
     fr: { ok: 'OK', ko: 'Écart', na: 'N/A', oui: 'Oui', non: 'Non', rem: 'Remarque…', rep: 'La réponse…', photo: 'Photo', photos: 'photos', multi: 'plusieurs choix possibles', points: 'points', tous: '✓ Toutes les autres sont là', bornes: 'attendu', nc: 'non conforme',
-      phExige: 'Photo à prendre', chIntro: 'Le cahier des charges de communication et le design system de la marque, support par support : la photo, puis Oui (conforme) ou Non (manquant, abîmé, périmé ou hors charte). Sans photo, le support n’est pas vu ; un Non dit pourquoi en commentaire. Le magasin n’a pas ce support : « Pas ce support ici », sans photo, hors score.', chExt: 'dehors', chInt: 'dedans', chAbsent: 'Pas ce support ici', comNon: 'Pourquoi Non ? (obligatoire)' },
+      phExige: 'Photo à prendre', chIntro: 'Le cahier des charges de communication et le design system de la marque, support par support : la photo, puis Oui (conforme) ou Non (manquant, abîmé, périmé ou hors charte). Sans photo, le support n’est pas vu ; un Non dit pourquoi en commentaire. Le magasin n’a pas ce support : « Pas ce support ici », sans photo, hors score.', chExt: 'dehors', chInt: 'dedans', chAbsent: 'Pas ce support ici', comNon: 'Pourquoi Non ? (obligatoire)',
+      vu: 'Vu', vuPhoto: 'vu : la photo suffit', phOblig: 'photo obligatoire', horsScore: 'ne compte pas dans le score' },
     nl: { ok: 'OK', ko: 'Afwijking', na: 'N.v.t.', oui: 'Ja', non: 'Nee', rem: 'Opmerking…', rep: 'Het antwoord…', photo: 'Foto', photos: 'foto’s', multi: 'meerdere keuzes mogelijk', points: 'punten', tous: '✓ Alle andere zijn aanwezig', bornes: 'verwacht', nc: 'niet conform',
-      phExige: 'Foto te nemen', chIntro: 'Het communicatielastenboek en het designsysteem van het merk, drager per drager: de foto, dan Ja (conform) of Nee (ontbreekt, beschadigd, verouderd of buiten de huisstijl). Zonder foto is de drager niet gezien; een Nee zegt waarom in een opmerking. Heeft de winkel deze drager niet: « Hier niet aanwezig », zonder foto, buiten de score.', chExt: 'buiten', chInt: 'binnen', chAbsent: 'Hier niet aanwezig', comNon: 'Waarom Nee? (verplicht)' }
+      phExige: 'Foto te nemen', chIntro: 'Het communicatielastenboek en het designsysteem van het merk, drager per drager: de foto, dan Ja (conform) of Nee (ontbreekt, beschadigd, verouderd of buiten de huisstijl). Zonder foto is de drager niet gezien; een Nee zegt waarom in een opmerking. Heeft de winkel deze drager niet: « Hier niet aanwezig », zonder foto, buiten de score.', chExt: 'buiten', chInt: 'binnen', chAbsent: 'Hier niet aanwezig', comNon: 'Waarom Nee? (verplicht)',
+      vu: 'Gezien', vuPhoto: 'gezien: de foto volstaat', phOblig: 'foto verplicht', horsScore: 'telt niet mee in de score' }
   };
   const libDe = (x, l) => (l === 'nl' && x.libelle_nl) ? x.libelle_nl : x.libelle;
   const nomDe = (m, l) => (l === 'nl' && m.nom_nl) ? m.nom_nl : m.nom;
   const choixDe = (c, l) => (l === 'nl' && c.nl) ? c.nl : c.fr;
   // Le type de réponse d'une question (src/visites_questions.php) : sans type, l'ancienne règle (% ou OK / Écart / N/A).
   const typeQ = pt => pt.type || (pt.pct ? 'pct' : 'etat');
+  // « Sans réponse » (lot 2, 10/12/2026) : le point est fait quand sa photo est prise (s'il en prend une) ou quand il est vu.
+  // Il n'entre jamais dans le score ni dans les écarts.
+  const aucuneFaite = (pt, p, nPh) => nPh > 0 || (!pt.photo && !pt.photoExigee && !!p && p.etat === 'ok');
   const TYPES_Q = { etat: 'OK / Écart / N/A', ouinon: 'Oui / Non', note: 'Note de 1 à 5', pct: 'Pourcentage', nombre: 'Nombre', choix: 'Choix unique', multi: 'Choix multiples', texte: 'Texte libre' };
   const nbTxt = n => n == null || n === '' ? '' : String(Math.round(Number(n) * 100) / 100).replace('.', ',');
   /*
@@ -1105,7 +1111,7 @@
       // Le point proposé parle la langue de la visite : il part au franchisé tel quel.
       const l = this.lngDe(v); const T = LNG[l];
       [this.photosQ()].concat(this.checklistDe(v)).forEach(m => m.points.forEach(pt => {
-        const p = pts[pt.ref]; if (!p) { return; }
+        const p = pts[pt.ref]; if (!p || typeQ(pt) === 'aucune') { return; }
         const titre = libDe(pt, l); const rep = this.reponseTxt(pt, p.reponse, l);
         if (pt.pct && p.valeur != null && p.valeur < (s.planoOrange || 80)) { out.push({ ref: pt.ref, module: m.id, titre, detail: p.valeur + ' % de conformité' + (p.causes && p.causes.length ? ' · ' + p.causes.map(c => (this.D.causes || {})[c] || c).join(', ') : ''), grave: p.valeur < (s.planoRouge || 60) }); }
         else if (p.etat === 'ko' || (p.note != null && p.note <= 2)) { out.push({ ref: pt.ref, module: m.id, titre, detail: (p.note != null ? p.note + '/5' : (rep || T.nc)) + (p.commentaire ? ' · ' + p.commentaire : ''), grave: m.id === 'hygiene' || (p.note != null && p.note <= 1) }); }
@@ -1953,7 +1959,8 @@
     photoReponseHtml(v, q) {
       const l = this.lngDe(v); const tab = !!this.o.tablette;
       const p = this.pointsDe(v.id)[q.ref] || {}; const k = `${esc(v.id)}|${esc(q.ref)}|photos`;
-      const [ligne, dessous] = this.reponseHtml(q, p, k, l, tab);
+      const pris = this.photosJour(v.shop).some(x => x.genre === q.ref && String(x.prise_a).slice(0, 10) === auj());
+      const [ligne, dessous] = this.reponseHtml(q, p, k, l, tab, pris ? 1 : 0);
       const aide = libDe({ libelle: q.aide, libelle_nl: q.aide_nl }, l);
       return `<div class="phq-r ${p.etat === 'ko' ? 'ko' : ''}"><b>${esc(libDe(q, l))}${aide ? `<small class="aide">${esc(aide)}</small>` : ''}</b>${ligne ? `<div class="l1">${ligne}</div>` : ''}${dessous}`
         + (typeQ(q) === 'texte' ? '' : `<input type="text" data-f="comm|${k}" value="${esc(p.commentaire || '')}" placeholder="${LNG[l].rem}">`) + '</div>';
@@ -2054,10 +2061,12 @@
       return 'ok';
     }
     /** Les boutons d'une question selon son type : [ce qui va sur la ligne du libellé, ce qui va dessous]. */
-    reponseHtml(pt, p, k, l, tab) {
+    reponseHtml(pt, p, k, l, tab, nPh) {
       const T = LNG[l]; const t = typeQ(pt);
       const tri = (opts, cls) => `<span class="${cls || 'tri'}">${opts.map(([e, lab]) => `<button data-a="etat-set" data-v="${k}|${e}" class="${p.etat === e ? e : ''}">${lab}</button>`).join('')}</span>`;
       const notes = `<span class="notes">${[1, 2, 3, 4, 5].map(n => `<button data-a="note-q" data-v="${k}|${n}" class="${p.note === n ? (n <= 2 ? 'bad' : 'on') : ''}">${n}</button>`).join('')}</span>`;
+      // Sans réponse : la photo prise suffit ; sans photo à prendre, « Vu » ; sinon la photo seule, dans la ligne d'actions.
+      if (t === 'aucune') { return [nPh ? `<span class="vu-ph">${T.vuPhoto}</span>` : !pt.photo && !pt.photoExigee ? tri([['ok', T.vu]]) : '', '']; }
       // La charte de communication : « Pas ce support ici » en troisième réponse, là où elle est proposée (N/A).
       if (t === 'ouinon') { return [tri([['ok', T.oui], ['ko', T.non]].concat(pt.pasIci ? [['na', T.chAbsent]] : [])), '']; }
       if (t === 'note') { return [notes, '']; }
@@ -2089,24 +2098,28 @@
             const phs = photos.filter(x => x.ref === pt.ref);
             // Un point à photo exigée (la charte de communication) n'est vu qu'avec sa réponse ET sa photo.
             // « Pas ce support ici » (N/A) : rien à photographier.
-            const rep = !!(p.etat || p.note != null || p.valeur != null); const sansPh = !!pt.photoExigee && !phs.length && p.etat !== 'na';
+            // Sans réponse : fait quand sa photo est prise (s'il en prend une), ou quand il est vu.
+            const aucune = typeQ(pt) === 'aucune'; const aPh = !!(pt.photo || pt.photoExigee);
+            const rep = aucune ? aucuneFaite(pt, p, phs.length) : !!(p.etat || p.note != null || p.valeur != null);
+            const sansPh = aucune ? aPh && !phs.length : !!pt.photoExigee && !phs.length && p.etat !== 'na';
             // Un Non de la charte sans sa raison : le support reste à remplir.
             const sansCom = !!pt.commentaireNon && p.etat === 'ko' && !String(p.commentaire || '').trim();
             if (rep && !sansPh && !sansCom) { cnt.faits++; }
             if (sansCom) { cnt.sansCom = (cnt.sansCom || 0) + 1; }
             if (sansPh) { cnt.sansPhoto = (cnt.sansPhoto || 0) + 1; }
-            if (!rep) { cnt.sansRep = (cnt.sansRep || 0) + 1; }
+            if (!rep && !(aucune && sansPh)) { cnt.sansRep = (cnt.sansRep || 0) + 1; }
             const k = `${esc(v.id)}|${esc(pt.ref)}|${m.id}`;
             const tab = !!this.o.tablette; const t = typeQ(pt);
             // La photo type du rayon d'un point « Comptoir … » (src/rayons_photos.php) : la consigne sous le libellé, le bouton dans la ligne d'actions.
             const ry = /^comptoir/.test(rvNorm(pt.libelle)) ? this.rayonDe(pt.libelle) : null;
             const att = ry && (ry.photo || ry.consigne) ? `<div class="att-t">Attendu${ry.consigne ? ' : ' + esc(ry.consigne) : ' : voir la photo type'}</div>` : '';
             const typeBtn = ry && ry.photo ? `<button class="chip" data-a="voir-type" data-v="${esc(ry.cle)}">Photo type</button>` : '';
-            const [ligne, dessous] = this.reponseHtml(pt, p, k, l, tab);
+            const [ligne, dessous] = this.reponseHtml(pt, p, k, l, tab, phs.length);
             const aide = libDe({ libelle: pt.aide, libelle_nl: pt.aide_nl }, l);
             const lib = `<b${tab ? '' : ' class="sm"'} style="flex:1">${esc(libDe(pt, l))}${aide ? `<small class="aide">${esc(aide)}</small>` : ''}</b>`;
             const photoBtn = pt.photo || phs.length ? `<button class="chip${sansPh ? ' exige' : ''}" data-a="photo" data-v="point|${esc(v.shop)}|${esc(v.id)}|${esc(pt.ref)}">${phs.length ? phs.length + ' ' + (phs.length > 1 ? T.photos : T.photo.toLowerCase()) : sansPh ? T.phExige : T.photo}</button>` : '';
-            const act = `<div class="act">${typeBtn}${photoBtn}${phs.map(x => `<button class="ph-v" data-a="voir" data-v="${esc(x.client_id || x.id)}" style="background-image:url('${esc(this.photoSrc(x))}')"><small>${fmtH(x.prise_a)}${x.attente ? ' (en attente)' : ''}</small>${this.repBadge(x)}</button>`).join('')}
+            const horsScore = aucune ? `<span class="xs mu">${pt.photoExigee ? T.phOblig + ' · ' : ''}${T.horsScore}</span>` : '';
+            const act = `<div class="act">${typeBtn}${photoBtn}${horsScore}${phs.map(x => `<button class="ph-v" data-a="voir" data-v="${esc(x.client_id || x.id)}" style="background-image:url('${esc(this.photoSrc(x))}')"><small>${fmtH(x.prise_a)}${x.attente ? ' (en attente)' : ''}</small>${this.repBadge(x)}</button>`).join('')}
               ${pt.pct ? Object.keys(causes).map(c => `<button class="chip ${(p.causes || []).includes(c) ? 'on' : ''}" data-a="cause" data-v="${k}|${c}">${esc(causes[c])}</button>`).join('') : ''}
               ${t === 'texte' ? '' : `<input type="text" data-f="comm|${k}" value="${esc(p.commentaire || '')}" placeholder="${pt.commentaireNon && p.etat === 'ko' ? T.comNon : T.rem}"${sansCom ? ' class="exige"' : ''} style="flex:1;${tab ? 'min-width:180px;padding:6px 10px' : 'min-width:120px;padding:5px 8px;font-size:12px'}">`}</div>`;
             if (tab) { return `<div class="pt t ${p.etat === 'ko' ? 'ko' : ''}"><div class="l1">${lib}${ligne}</div>${dessous}${att}${act}</div>`; }
@@ -2665,10 +2678,14 @@
      * néerlandais, une précision facultative, la photo attendue ; les choix ont leurs deux libellés et disent s'ils sont
      * un écart ; un nombre a ses bornes et son unité. Le serveur normalise (src/visites_questions.php).
      */
-    reglagesChecklistHtml(cl) {
-      const n = cl.reduce((a, m) => a + m.points.length, 0);
+    /** Vrai quand la régulière a son formulaire TF Buddy (lot 2) : sa checklist ne se règle plus ici. */
+    formReguliere() { return (((this.typeDe('reguliere') || {}).formulaire) || []).length > 0; }
+    /** Les modules des réglages ; avec le formulaire de la régulière, seuls les photos du jour et la charte (les index restent ceux de cl). */
+    reglagesChecklistHtml(cl, seulsFixes) {
+      const voir = m => !seulsFixes || m.fixe || m.charte;
+      const n = cl.filter(voir).reduce((a, m) => a + m.points.length, 0);
       const opt = (val, v, lab) => `<option value="${v}" ${val === v ? 'selected' : ''}>${esc(lab)}</option>`;
-      return `<div class="cap">Checklist (${n} questions) · français et néerlandais</div>` + cl.map((m, mi) => `<div class="card rg-mod"><div class="row"><b>${esc(m.nom)}</b><input type="text" class="rg-nl" data-f="clm|${mi}|nom_nl" value="${esc(m.nom_nl || '')}" placeholder="nom en néerlandais"><span class="sp"></span>${m.fixe ? '<span class="xs mu">une question par photo, pour toutes les visites</span>' : m.charte ? `<span class="xs mu">un support par question : Oui / Non, photo exigée, à chaque visite (hors suivi et revisite)</span><button class="chip" data-a="cl-add" data-v="${mi}">+ support</button>` : `<button class="chip" data-a="cl-add" data-v="${mi}">+ question</button>`}</div>${m.charte && !m.points.length ? '<div class="xs mu" style="margin:6px 2px">Aucun support : la charte de communication n’apparaît plus dans les visites.</div>' : ''}
+      return `<div class="cap">Checklist (${n} questions) · français et néerlandais</div>` + cl.map((m, mi) => !voir(m) ? '' : `<div class="card rg-mod"><div class="row"><b>${esc(m.nom)}</b><input type="text" class="rg-nl" data-f="clm|${mi}|nom_nl" value="${esc(m.nom_nl || '')}" placeholder="nom en néerlandais"><span class="sp"></span>${m.fixe ? '<span class="xs mu">une question par photo, pour toutes les visites</span>' : m.charte ? `<span class="xs mu">un support par question : Oui / Non, photo exigée, à chaque visite (hors suivi et revisite)</span><button class="chip" data-a="cl-add" data-v="${mi}">+ support</button>` : `<button class="chip" data-a="cl-add" data-v="${mi}">+ question</button>`}</div>${m.charte && !m.points.length ? '<div class="xs mu" style="margin:6px 2px">Aucun support : la charte de communication n’apparaît plus dans les visites.</div>' : ''}
         ${m.points.map((p, pi) => { const t = typeQ(p); const k = mi + '|' + pi;
           const choix = t === 'choix' || t === 'multi' ? `<div class="rg-ch">${(p.choix || []).map((c, ci) => `<div class="row"><input type="text" data-f="clc|${k}|${ci}|fr" value="${esc(c.fr || '')}" placeholder="réponse en français"><input type="text" data-f="clc|${k}|${ci}|nl" value="${esc(c.nl || '')}" placeholder="antwoord in het Nederlands"><button class="chip ${c.ko ? 'ko on' : ''}" data-a="clc-ko" data-v="${k}|${ci}" title="cette réponse est un écart">écart</button><button class="chip ko" data-a="clc-del" data-v="${k}|${ci}">×</button></div>`).join('')}
             <button class="chip" data-a="clc-add" data-v="${k}">+ réponse</button><span class="xs mu"> « écart » : cette réponse rend le point non conforme.</span></div>` : '';
@@ -2697,8 +2714,8 @@
       if (!f.checklist) { f.checklist = JSON.parse(JSON.stringify(cl)); f.seuils = se; f.frequence = fq; }
       const num = (k, l, aide) => `<div class="champ"><label>${l}</label><input type="number" step="${/google/i.test(k) ? '0.1' : '1'}" data-f="se|${k}" value="${esc(f.seuils[k])}">${aide ? `<div class="xs mu">${aide}</div>` : ''}</div>`;
       return this.hd('Réglages visites', 'checklist, seuils du feu, fréquences, horloge') + moi + push
-        + '<div class="card sm mu">La checklist ci-dessous est celle de la visite régulière.</div>'
-        + this.reglagesChecklistHtml(f.checklist) + `
+        + (this.formReguliere() ? '<div class="card sm mu">Le formulaire de la Régulière se règle dans Types de visite.</div>' : '<div class="card sm mu">La checklist ci-dessous est celle de la visite régulière.</div>')
+        + this.reglagesChecklistHtml(f.checklist, this.formReguliere()) + `
           <div class="cap">Feu tricolore</div><div class="card"><div class="l2">${num('p0Jours', 'P0 ouvert plus de (jours) → rouge')}${num('escaladeJours', 'Échéance dépassée de (jours) → escalade auto')}${num('googleCible', 'Cible Google')}${num('googleRouge', 'Sous la cible de (points) → rouge')}${num('planoOrange', 'Planogramme sous (%) → orange')}${num('planoRouge', 'Planogramme sous (%) → rouge')}${num('mspAlerte', 'Rubrique MSP sous (/20) → rouge')}${num('caOrange', 'CA sous l’objectif de (%) → orange, et à justifier à la visite')}${num('b2bMax', 'Part B2B du CA au plus (%)')}</div><div class="act"><button class="chip ${f.seuils.caSeul ? 'on' : ''}" data-a="se-tog" data-v="caSeul">Le CA seul peut colorer le feu</button></div></div>
           <div class="cap">Contrôle guidé</div><div class="card"><div class="act"><button class="chip ${f.seuils.etapeAuto !== false ? 'on' : ''}" data-a="se-tog" data-v="etapeAuto">Une étape remplie passe d’elle-même à la suivante</button></div>
             <div class="xs mu" style="margin-top:6px">Passent d’elles-mêmes : les photos, la checklist, les contrôles du jour (un toucher dans la seconde annule).</div>${this.reglagesEtapesHtml(f.seuils.etapesBloquantes)}</div>
@@ -2828,7 +2845,7 @@
       if (a === 'cl-tog') { const p = this.form.checklist[Number(parts[0])].points[Number(parts[1])]; p[parts[2]] = !p[parts[2]]; this.rendre(); return; }
       if (a === 'se-tog') { this.form.seuils[v] = !this.form.seuils[v]; this.rendre(); return; }
       if (a === 'save-reglages') { const f = this.form; const ph = (f.checklist || []).find(m => m.fixe); const ch = (f.checklist || []).find(m => m.charte);
-        this.ecrire({ method: 'PUT', path: '/visites/reglages', body: Object.assign({ checklist: (f.checklist || []).filter(m => !m.fixe && !m.charte), seuils: f.seuils, frequence: f.frequence }, ph ? { photos: ph } : {}, ch ? { charte: Object.assign({}, ch, { points: ch.points.filter(p => String(p.libelle || '').trim()) }) } : {}) }).then(() => { this.R = null; this.form = {}; this.recharger(); }); this.dire('Réglages enregistrés.'); return; }
+        this.ecrire({ method: 'PUT', path: '/visites/reglages', body: Object.assign(this.formReguliere() ? {} : { checklist: (f.checklist || []).filter(m => !m.fixe && !m.charte) }, { seuils: f.seuils, frequence: f.frequence }, ph ? { photos: ph } : {}, ch ? { charte: Object.assign({}, ch, { points: ch.points.filter(p => String(p.libelle || '').trim()) }) } : {}) }).then(() => { this.R = null; this.form = {}; this.recharger(); }); this.dire('Réglages enregistrés.'); return; }
       if (a === 'tick') { fetch(this.api('/visites/tick'), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{"force":true}' }).then(r => r.json()).then(j => { const f = j.fait || {}; this.dire('Horloge : ' + (f.escalades || 0) + ' escalade(s), ' + (f.rappelsJ1 || 0) + ' rappel(s) J-1, ' + (f.rappelsJour || 0) + ' du jour' + (f.synthese ? ', synthèse' : '') + (f.mails ? ', ' + f.mails + ' mail(s)' : '') + '.'); this.R = null; this.rendre(); }).catch(() => this.dire('Horloge injoignable.')); return; }
     }
     saisie(e) {
@@ -3093,7 +3110,7 @@
       base.forEach(m => { noms[m.id] = [m.nom, m.nom_nl || '']; ordre.push(m.id); (m.points || []).forEach(pt => { defs[pt.ref] = pt; }); });
       const reussite = (def, p) => {
         const ty = def.type || (def.pct ? 'pct' : 'etat');
-        if (ty === 'texte' || def.score === false) { return null; }
+        if (ty === 'texte' || ty === 'aucune' || def.score === false) { return null; }
         if (p.etat === 'na') { return null; }
         if (ty === 'note' && p.note != null) { return Math.max(0, Math.min(1, (p.note - 1) / 4)); }
         if (ty === 'pct' && p.valeur != null) { return Math.max(0, Math.min(1, p.valeur / 100)); }
@@ -3519,7 +3536,9 @@
     finHtml(v) {
       const pts = this.pointsDe(v.id); const phs = this.photosDe(v.id); let total = 0, faits = 0, ko = 0;
       // Un support de la charte n'est vu qu'avec sa photo ; son Non compte comme un écart dès qu'il est donné.
-      this.checklistDe(v).forEach(m => m.points.forEach(pt => { total++; const p = pts[pt.ref]; if (p && (p.etat || p.note != null || p.valeur != null)) { if ((!pt.photoExigee || p.etat === 'na' || phs.some(x => x.ref === pt.ref)) && !(pt.commentaireNon && p.etat === 'ko' && !String(p.commentaire || '').trim())) { faits++; } if (p.etat === 'ko' || (p.note != null && p.note <= 2)) { ko++; } } }));
+      this.checklistDe(v).forEach(m => m.points.forEach(pt => { total++; const p = pts[pt.ref];
+        if (typeQ(pt) === 'aucune') { if (aucuneFaite(pt, p, phs.filter(x => x.ref === pt.ref).length)) { faits++; } return; }
+        if (p && (p.etat || p.note != null || p.valeur != null)) { if ((!pt.photoExigee || p.etat === 'na' || phs.some(x => x.ref === pt.ref)) && !(pt.commentaireNon && p.etat === 'ko' && !String(p.commentaire || '').trim())) { faits++; } if (p.etat === 'ko' || (p.note != null && p.note <= 2)) { ko++; } } }));
       const pa = (this.form.pa || []).filter(a => a.titre && a.titre.trim());
       const h = this.D.delaiRapport;
       return `<div class="stat"><div><div class="xs mu">Checklist</div><div class="k" style="margin-top:4px">${faits} / ${total}</div><div class="xs mu">${ko} non conforme${ko > 1 ? 's' : ''}</div></div><div><div class="xs mu">Points proposés</div><div class="k" style="margin-top:4px">${pa.length}</div><div class="xs mu">${pa.filter(a => a.priorite === 'P0').length} P0</div></div><div><div class="xs mu">Photos</div><div class="k" style="margin-top:4px">${this.photosDe(v.id).length}</div><div class="xs mu">${this.file.filter(o => o.apres === 'photo').length} en attente d’envoi</div></div></div>

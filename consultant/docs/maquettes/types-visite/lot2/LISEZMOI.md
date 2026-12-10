@@ -10,6 +10,7 @@ par Sam avant tout code.
 | `cote-page-franchise.png` | La page du franchisé, visite en visio : la carte « Photos à envoyer avant la visio » (reçues, et un bouton Photo pour les autres) |
 | `cote-courriel.png` | L'ordre du jour d'une visite en visio : la liste des photos à envoyer avant, sur sa page |
 | `cote-tablette.png` | La tablette : un contrôle « sans réponse » (la photo suffit, il ne compte pas dans le score) à côté d'un contrôle ordinaire |
+| `reel-tablette.png` (`reel-tablette.js`) | Capture réelle de la tablette (Task 6), à comparer à `apres-tablette.png` : l'étape Visuel du contrôle guidé, la photo des bons de commande prise (« vu : la photo suffit », « photo obligatoire · ne compte pas dans le score »). `visites.js` tel quel, API simulée en local (GET /visites/app) ; magasin, visite, heures et photos (des aplats) sont des exemples |
 | `apres-essai.png` | Ce que listera l'essai du passage des 8 types (chiffres tirés du code : 6 checklists, 77 tâches de visite, 17 sous-catégories) |
 
 **Une correction au passage** : l'écran du lot 1 écrit « photo obligatoire » pour tout point qui a une photo. La tablette, elle,
