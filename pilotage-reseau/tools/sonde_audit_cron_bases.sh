@@ -18,7 +18,7 @@ masque() {
     -e 's#(discord(app)?\.com/api/webhooks/)[^ "]+#\1<masqué>#g' \
     -e 's/((pass(word|wd)?|pwd|secret|token|api[_-]?key|apikey|authorization|bearer|webhook|credentials?)["'"'"' ]*[:=>]+ *["'"'"']?)[^"'"'"' ,;&)]+/\1<masqué>/Ig' \
     -e 's/\b[0-9a-fA-F]{24,}\b/<hex>/g' \
-    -e 's/[A-Za-z0-9+\/_-]{40,}={0,2}/<jeton>/g' \
+    -e 's/[A-Za-z0-9+_-]{40,}={0,2}/<jeton>/g' \
     -e 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/<ip>/g' \
     -e 's/\+?[0-9]{2,3}[ -]?[0-9]{3}[ -]?[0-9]{3}[ -]?[0-9]{3}\b/<tél>/g' \
     | cut -c1-220
@@ -85,9 +85,11 @@ sous "Binaires PHP des crons"
 grep -hoE '(/usr/(local/)?bin/)?php[0-9.]*(-erp)?\b' /etc/cron.d/* 2>/dev/null | sort -u | while read -r b; do echo "$b → $(command -v "$b" 2>/dev/null || echo '!! introuvable') $("$b" -r 'echo PHP_VERSION;' 2>/dev/null)"; done
 
 sous "Exécutions cron des 24 dernières heures (journal système)"
-CRONLOG=$( (journalctl -u cron --since '24 hours ago' --no-pager 2>/dev/null; grep -h ' CRON\[' /var/log/syslog /var/log/cron.log 2>/dev/null | tail -n 200000) )
+# Une seule source (le journal systemd, sinon syslog) : les deux ensemble comptaient chaque lancement deux fois.
+CRONLOG=$(journalctl -u cron --since '24 hours ago' --no-pager 2>/dev/null)
+[ -n "$CRONLOG" ] || CRONLOG=$(grep -h ' CRON\[' /var/log/syslog /var/log/cron.log 2>/dev/null | tail -n 200000)
 echo "$CRONLOG" | grep -c 'CMD' | sed 's/^/lancements vus : /'
-echo "$CRONLOG" | grep -oE 'CMD \(.*\)' | sed -E 's/CMD \(//; s/\)$//; s/>>.*//' | sed -E 's/^.*(Bin\/[A-Za-z_]+\.php|[A-Za-z_]+_cron\.sh|[A-Za-z_\/.-]+\.(php|sh)).*/\1/' | sort | uniq -c | sort -rn | masque | head -40
+echo "$CRONLOG" | grep -oE 'CMD \(.*\)' | sed -E 's/CMD \(//; s/\)$//; s/>>.*//; s/>\/dev\/null.*//' | sed -E 's#^.*/((Bin|bin)/[A-Za-z_]+\.(php|sh))( +[a-z]+)?.*#\1\4#' | sort | uniq -c | sort -rn | masque | head -45
 sous "Messages d'erreur de cron lui-même"
 echo "$CRONLOG" | grep -iE 'error|failed|no mta|bad|orphan|too many|grandchild|pam' | grep -v CMD | normalise | head -15
 sous "Tâches PHP/cron en cours depuis plus de 10 minutes (chevauchement, blocage)"
@@ -149,8 +151,9 @@ else
   # Pas de CHECK TABLE : il peut marquer une table « crashed » et la rendre illisible ; le journal d'erreurs suffit.
   sous "Collations mélangées (cause d'« Illegal mix of collations » dans les jointures)"
   qt "SELECT table_schema base, table_collation, COUNT(*) n FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema NOT IN ('mysql','information_schema','performance_schema','sys') GROUP BY 1,2 ORDER BY 1, n DESC"
-  sous "Comptes MySQL et bases accessibles (aucun mot de passe)"
-  qt "SELECT CONCAT(user,'@',host) compte, GROUP_CONCAT(DISTINCT db ORDER BY db) bases FROM mysql.db GROUP BY 1 UNION ALL SELECT CONCAT(user,'@',host), '* (global)' FROM mysql.user WHERE Select_priv='Y' AND user NOT IN ('root','mariadb.sys','mysql.sys','debian-sys-maint','mysql.session','mysql.infoschema')"
+  sous "Comptes MySQL applicatifs et bases accessibles (comptes personnels comptés, pas nommés)"
+  qt "SELECT CONCAT(user,'@',IF(host IN ('localhost','127.0.0.1','::1'), host, 'distant')) compte, GROUP_CONCAT(DISTINCT db ORDER BY db) bases FROM mysql.db WHERE user IN ('erp_production','msc','tfb_landing','phpmyadmin') GROUP BY 1"
+  echo "comptes à droits globaux (hors système) : $(q "SELECT COUNT(*) FROM mysql.user WHERE Select_priv='Y' AND user NOT IN ('root','mariadb.sys','mysql.sys','debian-sys-maint','mysql.session','mysql.infoschema')")"
   sous "Journal d'erreurs MySQL (types, 7 derniers jours approximativement)"
   ELOG=$(q "SELECT @@log_error"); [ -f "$ELOG" ] || ELOG=/var/log/mysql/error.log
   if [ -f "$ELOG" ]; then echo "$ELOG ($(du -h "$ELOG" | cut -f1))"; tail -n 20000 "$ELOG" | grep -iE 'error|warn|crash|corrupt|abort|denied|too many' | normalise | head -25
@@ -221,5 +224,53 @@ for d in /var/www/production/app /var/www/consulant_bo; do
     tail -n 20000 "$l" | grep -E "$ERREURS" | normalise | head -12
   done
 done
+
+# =====================================================================================================================
+titre "8. Compléments"
+sous "Processeur, mémoire virtuelle (si/so = échanges avec le swap, wa = attente disque)"
+echo "processeurs : $(nproc)"; vmstat 2 4
+sous "Plus gros utilisateurs du swap"
+for p in /proc/[0-9]*; do s=$(awk '/VmSwap/ {print $2}' "$p/status" 2>/dev/null); [ -n "$s" ] && [ "$s" -gt 10000 ] && echo "$s $(cat "$p/comm" 2>/dev/null)"; done | sort -rn | awk '{a[$2]+=$1; n[$2]++} END {for (k in a) printf "%6.0f Mo  %s (%d)\n", a[k]/1024, k, n[k]}' | sort -rn | head -10
+sous "Manque de mémoire et arrêts de MySQL (30 jours, journaux tournés compris)"
+zgrep -hiE 'out of memory|oom-kill|killed process' /var/log/kern.log* /var/log/syslog* 2>/dev/null | awk '{print $1, $2}' | sort | uniq -c | tail -20
+zgrep -hiE 'killed process [0-9]+ \(' /var/log/kern.log* /var/log/syslog* 2>/dev/null | grep -oE 'Killed process [0-9]+ \([^)]+\)' | sed -E 's/[0-9]+ //' | sort | uniq -c
+journalctl -u mysql -u mariadb --since '30 days ago' --no-pager 2>/dev/null | grep -iE 'Started|Stopped|exited|killed|failed|Consumed' | cut -c1-140 | tail -20
+sous "Requêtes lentes"
+if [ ${#M[@]} -gt 0 ]; then
+  qt "SELECT @@slow_query_log slow_log, @@slow_query_log_file fichier, @@long_query_time seuil_s, @@log_queries_not_using_indexes sans_index"
+  SL=$(q "SELECT @@slow_query_log_file")
+  if [ -f "$SL" ]; then echo "$SL ($(du -h "$SL" | cut -f1))"
+    grep -vE '^(#|SET timestamp|use |/usr)' "$SL" | tail -n 3000 | sed -E "s/'[^']*'/'…'/g; s/[0-9]+/N/g" | cut -c1-160 | sort | uniq -c | sort -rn | head -12 | masque
+  fi
+  sous "Base erp : tables hors utf8mb4_general_ci (jointures texte « Illegal mix of collations »)"
+  qt "SELECT table_name tbl, table_collation FROM information_schema.tables WHERE table_schema='erp' AND table_type='BASE TABLE' AND table_collation <> 'utf8mb4_general_ci' ORDER BY 2,1"
+  sous "Base erp : colonnes texte par collation"
+  qt "SELECT collation_name, COUNT(*) colonnes, COUNT(DISTINCT table_name) tables FROM information_schema.columns WHERE table_schema='erp' AND collation_name IS NOT NULL GROUP BY 1"
+  sous "Base erp : colonne complaint.complaint_reason (import des réclamations en échec)"
+  qt "SELECT column_type, is_nullable, column_default, collation_name FROM information_schema.columns WHERE table_schema='erp' AND table_name='complaint' AND column_name IN ('complaint_reason','complaint_type','requested_action','compensation_method')"
+fi
+sous "ERP : dossier des journaux (App/Log) — www-data doit pouvoir y écrire"
+for d in /var/www/production/app/App/Log /var/www/production/app/Log /var/www/production/app/storage /var/www/production/app/var; do
+  [ -e "$d" ] && { echo "$d : $(stat -c '%U:%G %a' "$d")"; ls -la "$d" 2>/dev/null | awk 'NR>1 {print "   " $1, $3":"$4, $5, $6, $7, $8, $9}' | head -12; }
+done
+runuser -u www-data -- test -w /var/www/production/app/App/Log && echo "www-data peut écrire dans App/Log" || echo "!! www-data NE PEUT PAS écrire dans App/Log"
+sous "Verrous /tmp des crons (propriétaire)"
+ls -la /tmp/*.lock /tmp/erp_* 2>/dev/null | awk '{print $1, $3":"$4, $6, $7, $8, $9}' | head -20
+sous "ERP : première et dernière erreur de chaque type (production-erp-mail.log)"
+L=/var/log/production-erp-mail.log
+for pat in 'complaint_collector\] import failed' 'mysql_error.log\): Failed to open stream' 'erp_forecast_panel_read_[0-9]+\.lock' 'order_collector\] pull failed' 'InvalidPathException'; do
+  f=$(grep -E "$pat" "$L" 2>/dev/null | head -1 | grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9:]{8}|^\[[^]]+\]' ); l=$(grep -E "$pat" "$L" 2>/dev/null | tail -1 | grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9:]{8}|^\[[^]]+\]')
+  echo "$pat : $(grep -cE "$pat" "$L" 2>/dev/null) fois ; première ${f:-?} ; dernière ${l:-?}"
+done
+sous "Cockpit : santé des crons vue par Apache (appels locaux 127.0.0.1, 24 h)"
+for al in /var/log/apache2/access.log /var/log/apache2/other_vhosts_access.log /var/log/apache2/ip-catchall-ssl-access.log; do
+  [ -f "$al" ] || continue
+  echo "# $al"
+  grep -E '^(127\.0\.0\.1|::1|[^ ]+:[0-9]+ 127\.0\.0\.1) ' "$al" | tail -n 100000 \
+    | awk '{ for (i=1;i<=NF;i++) if ($i ~ /^"(GET|POST|PUT)$/) { u=$(i+1); c=$(i+3); sub(/\?.*/, "", u); print c, u } }' \
+    | sed -E 's#/[0-9]+(/|$)#/N\1#g' | sort | uniq -c | sort -rn | head -30
+done
+sous "Social / marketing : dates des pertes de connexion MySQL"
+grep -E 'gone away|Too many connections|Connection refused' /var/log/social-cron.log 2>/dev/null | grep -oE '^\[?[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}' | sort | uniq -c | tail -10
 
 titre "Fin de la sonde (lecture seule)"
