@@ -33,6 +33,8 @@ final class PanelApi
     public static array $reponses = [];
     /** Identifiants rendus aux POST de création, dans l'ordre. */
     public static int $prochainId = 100;
+    /** Chemin dont le POST réussit sans rendre d'identifiant. */
+    public static ?string $muet = null;
 
     public static function utiliser(array $cfg): void { self::$utilise = $cfg; }
     public static function configured(): bool { return true; }
@@ -50,10 +52,11 @@ final class PanelApi
             if (preg_match('#^' . $motif . '$#', $m . ' ' . $p)) { return ['code' => $code, 'data' => ['message' => 'refusé'], 'erreur' => 'HTTP ' . $code]; }
         }
         if ($m === 'GET') { return ['code' => 200, 'data' => self::$reponses[$p] ?? ['data' => []], 'erreur' => null]; }
+        if ($m === 'POST' && $p === self::$muet) { return ['code' => 201, 'data' => null, 'erreur' => null]; }
         if ($m === 'POST') { return ['code' => 201, 'data' => ['data' => ['id' => self::$prochainId++]], 'erreur' => null]; }
         return ['code' => 204, 'data' => null, 'erreur' => null];
     }
-    public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; }
+    public static function remettre(): void { self::$lus = []; self::$ecrits = []; self::$refuse = []; self::$reponses = []; self::$prochainId = 100; self::$utilise = null; self::$muet = null; }
 }
 function setting(string $k, mixed $d = null): mixed { return $d; }
 
@@ -140,6 +143,11 @@ $base();
 PanelApi::$reponses['/shops/7/employees'] = ['data' => []];
 $r = vtEssaiTest($cfg, null);
 verifie('sans employé : pas de conclusion, tout supprimé', $r['ok'] === false && $r['nettoye'] === true);
+
+$base();
+PanelApi::$muet = '/tasks';
+$r = vtEssaiTest($cfg, null);
+verifie('une création sans identifiant lisible : nettoye faux', $r['nettoye'] === false && $r['ok'] === false);
 
 echo "les clés et la base\n";
 verifie('préfixe par défaut', vtNomsCles(null) === ['pil_tfbuddy_test_base', 'pil_tfbuddy_test_phone', 'pil_tfbuddy_test_password']);

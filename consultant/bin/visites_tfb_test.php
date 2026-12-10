@@ -110,52 +110,60 @@ function vtEssaiTest(array $cfg, ?int $shop): array
 
     // 2. la création, dans l'ordre ; $faits garde de quoi tout défaire à l'envers
     $faits = [];
-    $creer = static function (string $quoi, string $chemin, array $corps, string $defaire) use ($appel, $reussi, &$faits): int {
+    $creer = static function (string $quoi, string $chemin, array $corps, string $defaire) use ($appel, $reussi, &$faits, &$r): int {
         $x = $appel($quoi, 'POST', $chemin, $corps);
         if (!$reussi($x)) { return 0; }
         $id = vtId($x['data']);
+        if ($id === 0) {
+            // créé mais introuvable : impossible de le supprimer, il reste dans l'environnement de test
+            $r['etapes'][] = [$quoi . ' : créé, identifiant illisible', 'POST', $chemin, (int) $x['code']];
+            $r['nettoye'] = false;
+        }
         if ($id > 0) { $faits[] = [$quoi, $defaire === '' ? '' : str_replace('{id}', (string) $id, $defaire)]; }
         return $id;
     };
     $st = '/operational-framework/structure';
-    $sec = $cat = $sub = $tache = $cl = $lien = 0;
-    do {
-        if (!($sec = $creer('section', $st . '/sections', ['name' => VT_STRUCTURE], $st . '/sections/{id}'))) { break; }
-        if (!($cat = $creer('catégorie', $st . '/sections/' . $sec . '/categories', ['name' => VT_STRUCTURE], $st . '/categories/{id}'))) { break; }
-        if (!($sub = $creer('sous-catégorie', $st . '/categories/' . $cat . '/subcategories', ['name' => VT_STRUCTURE], $st . '/subcategories/{id}'))) { break; }
-        if (!($tache = $creer('tâche', '/tasks', [
-            'subcategory_id' => $sub, 'name' => VT_TACHE, 'description' => 'Essai du lot 2 des visites : à supprimer', 'priority' => 3,
-            'frequency' => null, 'is_mandatory' => 0, 'requires_photo' => 1, 'is_active' => 1,
-        ], '/tasks/{id}'))) { break; }
-        if (!($cl = $creer('checklist', '/operational-framework/checklists', ['name' => VT_CHECKLIST, 'description' => 'Essai du lot 2 des visites : à supprimer'], '/operational-framework/checklists/{id}'))) { break; }
-        // le lien se défait avant la checklist ; son identifiant est celui de la tâche, pas celui de la réponse
-        $x = $appel('tâche dans la checklist', 'POST', '/operational-framework/checklists/' . $cl . '/tasks', ['task_id' => $tache, 'note' => 'essai']);
-        if (!$reussi($x)) { break; }
-        $faits[] = ['tâche dans la checklist', '/operational-framework/checklists/' . $cl . '/tasks/' . $tache];
-        $lien = 1;
-    } while (false);
+    try {
+        $sec = $cat = $sub = $tache = $cl = $lien = 0;
+        do {
+            if (!($sec = $creer('section', $st . '/sections', ['name' => VT_STRUCTURE], $st . '/sections/{id}'))) { break; }
+            if (!($cat = $creer('catégorie', $st . '/sections/' . $sec . '/categories', ['name' => VT_STRUCTURE], $st . '/categories/{id}'))) { break; }
+            if (!($sub = $creer('sous-catégorie', $st . '/categories/' . $cat . '/subcategories', ['name' => VT_STRUCTURE], $st . '/subcategories/{id}'))) { break; }
+            if (!($tache = $creer('tâche', '/tasks', [
+                'subcategory_id' => $sub, 'name' => VT_TACHE, 'description' => 'Essai du lot 2 des visites : à supprimer', 'priority' => 3,
+                'frequency' => null, 'is_mandatory' => 0, 'requires_photo' => 1, 'is_active' => 1,
+            ], '/tasks/{id}'))) { break; }
+            if (!($cl = $creer('checklist', '/operational-framework/checklists', ['name' => VT_CHECKLIST, 'description' => 'Essai du lot 2 des visites : à supprimer'], '/operational-framework/checklists/{id}'))) { break; }
+            // le lien se défait avant la checklist ; son identifiant est celui de la tâche, pas celui de la réponse
+            $x = $appel('tâche dans la checklist', 'POST', '/operational-framework/checklists/' . $cl . '/tasks', ['task_id' => $tache, 'note' => 'essai']);
+            if (!$reussi($x)) { break; }
+            $faits[] = ['tâche dans la checklist', '/operational-framework/checklists/' . $cl . '/tasks/' . $tache];
+            $lien = 1;
+        } while (false);
 
-    // 3. la lecture, si tout est en place
-    if ($lien === 1) {
-        $conclu = true;
-        foreach ($emps as $e) {
-            $x = $appel('tâches de l\'employé', 'GET', '/employees/' . $e . '/tasks');
-            if (!$reussi($x)) { $conclu = false; continue; }
-            if (vtContient($x['data'], $tache, VT_TACHE)) { $r['visibleEmployes'] = true; }
+        // 3. la lecture, si tout est en place
+        if ($lien === 1) {
+            $conclu = true;
+            foreach ($emps as $e) {
+                $x = $appel('tâches de l\'employé', 'GET', '/employees/' . $e . '/tasks');
+                if (!$reussi($x)) { $conclu = false; continue; }
+                if (vtContient($x['data'], $tache, VT_TACHE)) { $r['visibleEmployes'] = true; }
+            }
+            $x = $appel('tâches du magasin (consultant)', 'GET', '/consultant/shops/' . $s . '/tasks');
+            if ($reussi($x) && vtContient($x['data'], $tache, VT_TACHE)) { $r['visibleConsultant'] = true; }
+            $x = $appel('checklists du magasin (consultant)', 'GET', '/consultant/shops/' . $s . '/checklists');
+            if ($reussi($x) && (vtContient($x['data'], $cl, VT_CHECKLIST, ['id', 'checklist_id']) || vtContient($x['data'], $tache, VT_TACHE))) { $r['visibleConsultant'] = true; }
+            $x = $appel('employés éligibles', 'GET', '/shops/' . $s . '/tasks/' . $tache . '/eligible-employees');
+            if ($reussi($x)) { $r['eligibles'] = count(PanelApi::liste(is_array($x['data']) ? $x['data'] : [])); }
+            $r['ok'] = $conclu;
         }
-        $x = $appel('tâches du magasin (consultant)', 'GET', '/consultant/shops/' . $s . '/tasks');
-        if ($reussi($x) && vtContient($x['data'], $tache, VT_TACHE)) { $r['visibleConsultant'] = true; }
-        $x = $appel('checklists du magasin (consultant)', 'GET', '/consultant/shops/' . $s . '/checklists');
-        if ($reussi($x) && (vtContient($x['data'], $cl, VT_CHECKLIST, ['id', 'checklist_id']) || vtContient($x['data'], $tache, VT_TACHE))) { $r['visibleConsultant'] = true; }
-        $x = $appel('employés éligibles', 'GET', '/shops/' . $s . '/tasks/' . $tache . '/eligible-employees');
-        if ($reussi($x)) { $r['eligibles'] = count(PanelApi::liste(is_array($x['data']) ? $x['data'] : [])); }
-        $r['ok'] = $conclu;
-    }
 
-    // 4. le nettoyage, à l'envers ; un refus est noté, le reste est tenté quand même
-    foreach (array_reverse($faits) as [$quoi, $chemin]) {
-        $x = $appel('suppression : ' . $quoi, 'DELETE', $chemin);
-        if (!$reussi($x)) { $r['nettoye'] = false; }
+    } finally {
+        // 4. le nettoyage, à l'envers ; un refus est noté, le reste est tenté quand même
+        foreach (array_reverse($faits) as [$quoi, $chemin]) {
+            $x = $appel('suppression : ' . $quoi, 'DELETE', $chemin);
+            if (!$reussi($x)) { $r['nettoye'] = false; }
+        }
     }
     return $r;
 }
