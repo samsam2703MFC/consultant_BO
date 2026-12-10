@@ -549,7 +549,7 @@ function suPhotosPhrase(array $v, string $l): string
     if ($ph === []) { return ''; }
     $n = count($ph);
     $dit = ['fr' => "Avant la visio, envoyez ces $n photos sur votre page (le lien en bas de ce courriel) :", 'nl' => "Stuur vóór de videoconferentie deze $n foto’s via uw pagina (de link onderaan deze e-mail):",
-        'en' => "Before the video call, please send these $n photos on your page (the link at the bottom of this email):", 'de' => "Senden Sie vor der Videokonferenz diese $n Fotos auf Ihrer Seite (der Link unten in dieser E-Mail):"];
+        'en' => "Before the video call, please send these $n photos via your page (the link at the bottom of this email):", 'de' => "Senden Sie vor der Videokonferenz diese $n Fotos auf Ihrer Seite (der Link unten in dieser E-Mail):"];
     return ($dit[$l] ?? $dit['fr']) . "\n" . implode("\n", array_map(static fn ($p) => '· ' . $p['libelle'], $ph));
 }
 
@@ -2027,6 +2027,27 @@ function suJournalFranchise(string $shop, array $voit): array
     return $out;
 }
 
+/**
+ * Un client_id déjà reçu, sur une route publique du franchisé (revue finale du lot 2) : ce n'est un rejeu que s'il vient du même
+ * magasin et vise la même chose ($cible : `visite_id`, `point_ref`, `plan_id`, `genre`, comparés à la ligne déjà écrite) ; alors
+ * viPhotoEnregistrer rend la même photo. Sinon (un numéro d'un autre magasin ou d'un autre point, deviné ou recopié) : 409, et
+ * rien sur la ligne trouvée. Rend null (inconnu, ou vrai rejeu : continuer) ou la réponse du refus.
+ */
+function suPhotoRejeuRefus(?string $cid, string $shop, array $cible): ?array
+{
+    if ($cid === null || $cid === '') { return null; }
+    $ex = Db::row('SELECT shop_id, visite_id, plan_id, point_ref, genre FROM con_visite_photo WHERE client_id = ?', [$cid]);
+    if ($ex === null) { return null; }
+    $meme = (string) ($ex['shop_id'] ?? '') === $shop;
+    foreach ($cible as $k => $v) {
+        $lu = $ex[$k] ?? null;
+        $meme = $meme && ($v === null ? $lu === null || $lu === '' : (string) $lu === (string) $v);
+    }
+    if ($meme) { return null; }
+    http_response_code(409);
+    return ['error' => 'photo déjà reçue sous ce numéro : renvoyez-la'];
+}
+
 /** POST /suivi/franchise/correction — { shop, jeton, plan, data (photo), commentaire } : la photo part, le point attend la validation. */
 function wr_suivi_franchise_correction(): array
 {
@@ -2040,7 +2061,10 @@ function wr_suivi_franchise_correction(): array
     $com = mb_substr(trim((string) ($b['commentaire'] ?? '')), 0, 1000);
     $photoId = null;
     if (!empty($b['data'])) {
-        $r = viPhotoEnregistrer(['client_id' => mb_substr((string) ($b['client_id'] ?? ''), 0, 40) ?: null, 'shop' => $shop, 'plan_id' => (int) $p['id'], 'ref' => $p['point_ref'], 'genre' => 'correction', 'data' => (string) $b['data'], 'par' => 'franchise']);
+        $cid = mb_substr(trim((string) ($b['client_id'] ?? '')), 0, 40) ?: null;
+        // Un client_id d'une autre photo (un autre magasin, un autre point) ne rattache jamais sa photo à ce point.
+        if (($refus = suPhotoRejeuRefus($cid, $shop, ['plan_id' => (int) $p['id'], 'genre' => 'correction'])) !== null) { return $refus; }
+        $r = viPhotoEnregistrer(['client_id' => $cid, 'shop' => $shop, 'plan_id' => (int) $p['id'], 'ref' => $p['point_ref'], 'genre' => 'correction', 'data' => (string) $b['data'], 'par' => 'franchise']);
         if (empty($r['ok'])) { return $r; }
         $photoId = (int) $r['photo']['id'];
     } elseif ($com === '') { http_response_code(422); return ['error' => 'une photo ou un mot']; }
@@ -2055,7 +2079,8 @@ function wr_suivi_franchise_correction(): array
 /**
  * POST /suivi/franchise/photo-visio — { shop, jeton, visite, ref, data (photo), client_id } : une photo à envoyer avant la
  * visio (lot 2). 403 lien ; 404 visite (d'un autre magasin) ou point qui n'est pas à photo ; 409 visite pas en visio ou déjà
- * faite ; rejouée avec le même client_id, la même photo (viPhotoEnregistrer). Elle entre dans la visite comme une photo de
+ * faite, ou client_id déjà reçu pour un autre magasin, une autre visite ou un autre point (suPhotoRejeuRefus) ; rejouée avec le
+ * même client_id par le même magasin pour le même point, la même photo (viPhotoEnregistrer). Elle entre dans la visite comme une photo de
  * la tablette, au même point_ref.
  */
 function wr_suivi_franchise_photo_visio(): array
@@ -2070,7 +2095,10 @@ function wr_suivi_franchise_photo_visio(): array
     if (!in_array($v['statut'], ['planifiee', 'confirmee', 'en_cours'], true)) { http_response_code(409); return ['error' => 'la visite est ' . $v['statut'] . ' : les photos ne sont plus attendues']; }
     $ref = (string) ($b['ref'] ?? '');
     if (!in_array($ref, array_column(suPhotosAvantVisio($v, suLangue($shop)), 'ref'), true)) { http_response_code(404); return ['error' => 'point inconnu']; }
-    return viPhotoEnregistrer(['client_id' => mb_substr((string) ($b['client_id'] ?? ''), 0, 40) ?: null, 'visite_id' => (int) $v['id'], 'shop' => $shop, 'ref' => $ref,
+    $cid = mb_substr(trim((string) ($b['client_id'] ?? '')), 0, 40) ?: null;
+    // Rejouée : la même photo, seulement pour ce magasin, cette visite et ce point ; sinon 409, rien de l'autre ligne.
+    if (($refus = suPhotoRejeuRefus($cid, $shop, ['visite_id' => (int) $v['id'], 'point_ref' => $ref, 'genre' => 'avant_visio'])) !== null) { return $refus; }
+    return viPhotoEnregistrer(['client_id' => $cid, 'visite_id' => (int) $v['id'], 'shop' => $shop, 'ref' => $ref,
         'genre' => 'avant_visio', 'data' => (string) ($b['data'] ?? ''), 'par' => 'franchise']);
 }
 

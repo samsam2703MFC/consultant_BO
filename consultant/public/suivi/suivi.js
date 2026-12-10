@@ -53,6 +53,16 @@
   const fDL = d => { if (!d) { return ''; } const t = new Date(d.slice(0, 10) + 'T12:00:00'); return t.toLocaleDateString(LOC[LG], { weekday: 'long', day: 'numeric', month: 'long' }); };
   const nf = (n, dd) => n == null ? '—' : Number(n).toLocaleString(LOC[LG], { minimumFractionDigits: dd || 0, maximumFractionDigits: dd || 0 });
   const src = c => '../' + String(c || '').replace(/^\/+/, '');
+  // Le numéro d'un envoi (client_id, 40 caractères au plus : le préfixe de 3 et 36) : imprévisible, pour qu'aucun autre magasin ne
+  // puisse le deviner et le rejouer (revue finale du lot 2). crypto.randomUUID, sinon getRandomValues, sinon Math.random.
+  const unId = prefixe => {
+    const c = window.crypto;
+    if (c && typeof c.randomUUID === 'function') { return prefixe + c.randomUUID(); }
+    let h = '';
+    if (c && typeof c.getRandomValues === 'function') { c.getRandomValues(new Uint8Array(16)).forEach(o => { h += (o + 256).toString(16).slice(1); }); }
+    else { while (h.length < 32) { h += Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, '0'); } }
+    return prefixe + h.slice(0, 32);
+  };
 
   function lire() {
     return fetch(API + '/suivi/franchise?shop=' + encodeURIComponent(SHOP) + '&jeton=' + encodeURIComponent(JETON), { headers: { Accept: 'application/json' } })
@@ -185,7 +195,7 @@
     $.querySelectorAll('[data-pv]').forEach(inp => inp.addEventListener('change', () => {
       const ref = inp.getAttribute('data-pv'); const f = inp.files && inp.files[0]; if (!f || APERCU) { return; }
       etat.pv[ref] = 'envoi'; rendre();
-      reduire(f).then(d => poster('/suivi/franchise/photo-visio', { visite: D.prochaine.id, ref, data: d, client_id: 'pv-' + D.prochaine.id + '-' + ref + '-' + Date.now().toString(36) }), () => ({ error: L.erreur })).then(r => {
+      reduire(f).then(d => poster('/suivi/franchise/photo-visio', { visite: D.prochaine.id, ref, data: d, client_id: unId('pv-') }), () => ({ error: L.erreur })).then(r => {
         if (r && r.ok) { delete etat.pv[ref]; charger(); return; }
         etat.pv[ref] = (r && r.error) || L.erreur; rendre();
       }, () => { etat.pv[ref] = L.erreur; rendre(); });
@@ -196,7 +206,7 @@
       if (APERCU) { return; }
       if (!etat.photo[id] && !(etat.mot[id] || '').trim()) { etat.msg[id] = { t: L.vide, ko: true }; rendre(); return; }
       etat.busy[id] = true; rendre();
-      poster('/suivi/franchise/correction', { plan: Number(id), data: etat.photo[id] || null, commentaire: etat.mot[id] || '', client_id: 'fr-' + id + '-' + Date.now().toString(36) }).then(r => {
+      poster('/suivi/franchise/correction', { plan: Number(id), data: etat.photo[id] || null, commentaire: etat.mot[id] || '', client_id: unId('fr-') }).then(r => {
         etat.busy[id] = false;
         if (r && r.ok) { delete etat.photo[id]; delete etat.mot[id]; etat.msg[id] = null; etat.flash = L.envoye; charger(); return; }
         etat.msg[id] = { t: (r && r.error) || L.erreur, ko: true }; rendre();

@@ -58,10 +58,15 @@ function viPhotoEnregistrer(array $b): array
 {
     $cid = (string) ($b['client_id'] ?? '');
     foreach ($GLOBALS['PHOTOS'] as $p) { if ($cid !== '' && $p['client_id'] === $cid) { return ['ok' => true, 'photo' => ['id' => $p['id']], 'deja' => true]; } }
-    $p = ['id' => count($GLOBALS['PHOTOS']) + 1, 'client_id' => $cid, 'visite_id' => (int) $b['visite_id'], 'point_ref' => (string) $b['ref'], 'genre' => (string) $b['genre'], 'par' => (string) ($b['par'] ?? '')];
+    $p = ['id' => count($GLOBALS['PHOTOS']) + 1, 'client_id' => $cid, 'shop_id' => (string) ($b['shop'] ?? ''), 'visite_id' => (int) ($b['visite_id'] ?? 0), 'plan_id' => isset($b['plan_id']) ? (int) $b['plan_id'] : null,
+        'point_ref' => (string) $b['ref'], 'genre' => (string) $b['genre'], 'par' => (string) ($b['par'] ?? ''), 'chemin' => 'uploads/visites/' . ($b['shop'] ?? '') . '/x.jpg'];
     $GLOBALS['PHOTOS'][] = $p;
     return ['ok' => true, 'photo' => ['id' => $p['id']]];
 }
+
+// Ce que la correction du franchisé appelle dans src/visites.php : la notification et la ligne d'un point, sans effet.
+function viNotifier(string $qui, string $titre, string $texte, string $lien = '', string $cle = ''): void {}
+function viPlanLigne(?array $p): array { return (array) $p; }
 
 // L'envoi : coupé, sauf quand un test l'ouvre ($SMTP_ON) ; il garde alors ce qui serait parti, rien ne part.
 $SMTP_ON = false; $PARTIS = [];
@@ -566,7 +571,50 @@ verifie('annonce : un modèle réglé avant reçoit {photos} après {visio}', su
     && suAvecPhotos(['sujet' => 'x', 'corps' => 'A {photos}'])['corps'] === 'A {photos}');
 verifie('annonce : les quatre langues du modèle livré ont {photos}, et la variable est déclarée', count(array_filter(['fr', 'nl', 'en', 'de'], fn ($l) => str_contains(suModelesDefaut()['annonce']['textes'][$l]['corps'], '{photos}'))) === 4 && in_array('photos', suModelesDefaut()['annonce']['vars'], true));
 foreach (['nl', 'en', 'de'] as $l) { verifie("annonce : la phrase des photos en $l", str_contains(suVarsVisite($vph, $l, ['points' => []])['photos'], ' 3 '), suVarsVisite($vph, $l, ['points' => []])['photos']); }
-unset($DB_ROWS);
+verifie('annonce : en anglais, les photos s’envoient « via your page »', str_contains(suVarsVisite($vph, 'en', ['points' => []])['photos'], 'via your page'));
+
+// --- un client_id rejoué depuis un autre magasin (revue finale du lot 2) ---------------------
+echo "\nclient_id rejoué\n";
+// La base vue par les deux routes : une photo par son client_id (comme con_visite_photo), un point du plan d'action par id et magasin.
+$PLANS = [51 => ['id' => 51, 'shop_id' => '4', 'statut' => 'ouvert', 'point_ref' => 'vitrine', 'titre' => 'Vitrine pleine'], 52 => ['id' => 52, 'shop_id' => '2', 'statut' => 'ouvert', 'point_ref' => 'sol', 'titre' => 'Sol propre']];
+$DB_ROW = static function (string $sql, array $a): ?array {
+    if (str_contains($sql, 'FROM con_visite_photo WHERE client_id')) {
+        foreach ($GLOBALS['PHOTOS'] as $p) { if ($p['client_id'] === $a[0]) { return $p; } }
+        return null;
+    }
+    if (str_contains($sql, 'FROM con_visite_action WHERE id = ? AND shop_id = ?')) { $p = $GLOBALS['PLANS'][(int) $a[0]] ?? null; return $p !== null && $p['shop_id'] === $a[1] ? $p : null; }
+    if (str_contains($sql, 'FROM con_visite_action WHERE id = ?')) { return $GLOBALS['PLANS'][(int) $a[0]] ?? null; }
+    return null;
+};
+// Halle (4) a sa visio ; Corbais (2) a envoyé « c3 » (frigo, visite 31) plus haut.
+$VISITES[41] = ['id' => 41, 'shop_id' => '4'] + $vph;
+$cle4 = ['shop' => '4', 'jeton' => suJeton('4')];
+$n = count($PHOTOS);
+$CORPS = $cle4 + ['visite' => 41, 'ref' => 'frigo', 'data' => 'data:image/png;base64,AAAA', 'client_id' => 'c3']; http_response_code(200);
+$r = wr_suivi_franchise_photo_visio();
+verifie('photo-visio : le client_id d’un autre magasin → 409, rien de sa photo', http_response_code() === 409 && !isset($r['photo']) && !str_contains(json_encode($r), 'uploads')
+    && count($PHOTOS) === $n, json_encode($r) . ' ' . http_response_code());
+$CORPS = $cle + ['visite' => 31, 'ref' => 'pain', 'data' => 'data:image/png;base64,AAAA', 'client_id' => 'c3']; http_response_code(200);
+$r = wr_suivi_franchise_photo_visio();
+verifie('photo-visio : le même client_id pour un autre point → 409', http_response_code() === 409 && !isset($r['photo']) && count($PHOTOS) === $n, json_encode($r));
+$CORPS = $cle + ['visite' => 31, 'ref' => 'frigo', 'data' => 'data:image/png;base64,AAAA', 'client_id' => 'c3']; http_response_code(200);
+$r = wr_suivi_franchise_photo_visio();
+verifie('photo-visio : rejoué par le même magasin pour le même point → la même photo', http_response_code() === 200 && ($r['deja'] ?? false) === true && ($r['photo']['id'] ?? 0) === 2
+    && count($PHOTOS) === $n, json_encode($r));
+
+// La correction : Corbais envoie la photo de son point 52 (« fr-1 ») ; Halle la rejoue pour son point 51.
+$CORPS = $cle + ['plan' => 52, 'data' => 'data:image/png;base64,AAAA', 'client_id' => 'fr-1', 'commentaire' => '']; http_response_code(200);
+$r = wr_suivi_franchise_correction();
+$n = count($PHOTOS);
+verifie('correction : la photo du magasin part', ($r['ok'] ?? false) === true && $PHOTOS[$n - 1]['client_id'] === 'fr-1' && $PHOTOS[$n - 1]['shop_id'] === '2' && $PHOTOS[$n - 1]['plan_id'] === 52, json_encode($r));
+$CORPS = $cle4 + ['plan' => 51, 'data' => 'data:image/png;base64,AAAA', 'client_id' => 'fr-1', 'commentaire' => '']; http_response_code(200);
+$r = wr_suivi_franchise_correction();
+verifie('correction : le client_id d’un autre magasin → 409, son point reste ouvert, rien de l’autre photo', http_response_code() === 409 && !isset($r['plan']) && !isset($r['photo'])
+    && !str_contains(json_encode($r), 'uploads') && count($PHOTOS) === $n, json_encode($r) . ' ' . http_response_code());
+$CORPS = $cle + ['plan' => 52, 'data' => 'data:image/png;base64,AAAA', 'client_id' => 'fr-1', 'commentaire' => '']; http_response_code(200);
+$r = wr_suivi_franchise_correction();
+verifie('correction : rejouée par le même magasin pour le même point → la même photo, aucune en plus', http_response_code() === 200 && ($r['ok'] ?? false) === true && count($PHOTOS) === $n, json_encode($r));
+unset($DB_ROWS, $DB_ROW, $VISITES[41]);
 
 echo "\n$ok réussi(s), $ko en échec\n";
 exit($ko === 0 ? 0 : 1);
