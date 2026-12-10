@@ -339,6 +339,42 @@ verifie('… le dossier gardé jusqu’à la purge', is_dir(vaChemin($v3)) && $t
 tranche($v3, 's1', '1', 'tranche en retard');
 verifie('une tranche en retard ne remet pas « echec » en enregistrement', http_response_code() === 200 && vaTranscription($v3)['statut'] === 'echec');
 
+echo "La base tombée pendant l'appel à Scribe\n";
+// Le transport lit l'essai déjà compté, puis la connexion tombe (une base vide, sans tables) et l'appel échoue.
+$vd = visiteEnregistree(); tranche($vd, 's1', '0', 'III'); finSegments($vd, ['s1' => 1]);
+$sauve = Db::$p; $VUS = [];
+$coupe = static function (string $url, array $champs, string $fichier, string $mime) use (&$VUS): array {
+    $VUS[] = (int) (Db::row('SELECT essais FROM con_visite_transcription WHERE visite_id = ?', [$GLOBALS['vd']])['essais'] ?? -1);
+    Db::$p = new PDO('sqlite::memory:'); Db::$p->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    throw new RuntimeException('MySQL server has gone away');
+};
+ElevenLabs::$transport = $coupe;
+$avant = count($JOURNAL);
+try { $r = vaTranscrire($vd); $sorti = false; } catch (Throwable $e) { $r = ['ok' => null]; $sorti = true; }
+Db::$p = $sauve;
+verifie('essai compté avant l’appel : 1 pendant l’appel', $VUS === [1], json_encode($VUS));
+verifie('… rien ne s’écrit après, sans exception, essais = 1', !$sorti && $r['ok'] === false && (int) vaTranscription($vd)['essais'] === 1, json_encode($r));
+try { $r = vaTranscrire($vd); $sorti = false; } catch (Throwable $e) { $sorti = true; }
+Db::$p = $sauve;
+verifie('second passage coupé : essais = 2', !$sorti && $VUS === [1, 2] && (int) vaTranscription($vd)['essais'] === 2, json_encode($VUS));
+$r = vaTranscrire($vd);
+verifie('… le passage suivant conclut : echec, sans rappeler Scribe', $VUS === [1, 2] && vaTranscription($vd)['statut'] === 'echec' && $r['ok'] === false, json_encode([$VUS, vaTranscription($vd)]));
+verifie('… journalisé une fois', count($JOURNAL) === $avant + 1 && str_contains((string) end($JOURNAL), 'transcription'), json_encode(array_slice($JOURNAL, $avant)));
+ElevenLabs::$transport = static function (string $url, array $champs, string $fichier, string $mime): array {
+    $GLOBALS['APPELS'][] = ['url' => $url, 'champs' => $champs, 'contenu' => (string) file_get_contents($fichier), 'mime' => $mime];
+    return array_shift($GLOBALS['REPONSES']) ?? [500, ['detail' => 'aucune réponse prévue par le banc']];
+};
+
+echo "Le corps envoyé à Scribe, en flux\n";
+$tmp = tempnam(sys_get_temp_dir(), 'va'); file_put_contents($tmp, str_repeat('son-', 1000));
+[$av, $ap] = ElevenLabs::enveloppe(['model_id' => 'scribe_v2', 'keyterms' => ['Atelier', 'Halle']], $tmp . '.webm', 'audio/webm', 'BORNE');
+$src = fopen($tmp, 'rb'); $lire = ElevenLabs::lecteur($av, $src, $ap); $tout = '';
+while (($m = $lire(7)) !== '') { $tout .= $m; }
+fclose($src);
+verifie('le lecteur rend l’enveloppe, le son à sa place, la fin', $tout === $av . str_repeat('son-', 1000) . $ap && $lire(7) === '');
+verifie('… les mots-clés répétés, le fichier en dernier', substr_count($av, 'name="keyterms"') === 2 && str_ends_with($av, "Content-Type: audio/webm\r\n\r\n") && $ap === "\r\n--BORNE--\r\n");
+@unlink($tmp);
+
 echo "L'horloge\n";
 // La première visite du banc (un fichier déposé, à transcrire) sort de la file : l'horloge ne voit que celles d'ici.
 Db::exec('UPDATE con_visite_transcription SET statut = ? WHERE visite_id = ?', ['echec', $auto]);

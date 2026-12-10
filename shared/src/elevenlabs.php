@@ -12,8 +12,9 @@ declare(strict_types=1);
  *     Scribe détecte la langue (une visite à Halle peut se tenir en néerlandais, ou mêler les deux).
  *   - Les mots-clés (`keyterms`, répétés) : 2 à 50 caractères chacun, 10 000 caractères au plus en tout ; un 400 qui parle
  *     de mots-clés fait un second essai avec la moitié.
- *   - Le corps multipart est écrit à la main (un champ répété ne passe pas par un tableau PHP), dans un fichier
- *     temporaire lu par morceaux : l'enregistrement d'une visite pèse des dizaines de Mo.
+ *   - Le corps multipart est écrit à la main (un champ répété ne passe pas par un tableau PHP) et envoyé en flux : le
+ *     son est lu à sa place, par morceaux, jamais copié ailleurs (l'enregistrement d'une visite pèse des dizaines de Mo,
+ *     et l'audio ne reste pas sur le serveur après usage) ; `Content-Length` seul, jamais avec `Transfer-Encoding`.
  *
  * Le banc remplace l'appel par `ElevenLabs::$transport`. Une erreur lève `ElevenLabsErreur`, dont le message ne porte
  * jamais la clé.
@@ -92,35 +93,68 @@ final class ElevenLabs
         return ['texte' => trim((string) $j['text']), 'langue' => (string) ($j['language_code'] ?? ''), 'duree' => $fin, 'mots' => $out];
     }
 
-    /** L'envoi réel : le corps multipart écrit dans un fichier temporaire, lu par curl par morceaux. */
+    /**
+     * Le corps multipart autour du son : [ce qui le précède, ce qui le suit]. Les champs d'abord (un champ répété par
+     * valeur), puis `file`. Le son lui-même n'est jamais copié : il est lu à sa place (ElevenLabs::lecteur).
+     */
+    public static function enveloppe(array $champs, string $fichier, string $mime, string $b): array
+    {
+        $avant = '';
+        foreach ($champs as $nom => $valeurs) {
+            foreach (is_array($valeurs) ? $valeurs : [$valeurs] as $v) {
+                $avant .= "--$b\r\nContent-Disposition: form-data; name=\"$nom\"\r\n\r\n" . str_replace(["\r", "\n"], ' ', (string) $v) . "\r\n";
+            }
+        }
+        $ext = (string) (pathinfo($fichier, PATHINFO_EXTENSION) ?: 'webm');
+        $avant .= "--$b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"visite.$ext\"\r\nContent-Type: $mime\r\n\r\n";
+        return [$avant, "\r\n--$b--\r\n"];
+    }
+
+    /**
+     * Ce que curl lit, morceau par morceau : `$avant`, puis le son lu dans `$src` à sa place, puis `$apres` ; '' à la fin.
+     * Rien n'est écrit nulle part (10/12/2026 : le corps entier n'est plus copié dans /tmp, d'où un PHP tué ne l'effaçait pas).
+     */
+    public static function lecteur(string $avant, $src, string $apres): Closure
+    {
+        $etape = 0; $pos = 0;
+        return static function (int $n) use (&$etape, &$pos, $avant, $src, $apres): string {
+            while ($etape < 3) {
+                if ($etape === 1) {
+                    $m = feof($src) ? '' : (string) fread($src, $n);
+                    if ($m !== '') { return $m; }
+                    $etape = 2; $pos = 0; continue;
+                }
+                $t = $etape === 0 ? $avant : $apres;
+                if ($pos < strlen($t)) { $m = substr($t, $pos, $n); $pos += strlen($m); return $m; }
+                $etape++; $pos = 0;
+            }
+            return '';
+        };
+    }
+
+    /**
+     * L'envoi réel, en flux : le son est lu à sa place par morceaux, sans copie. Une longueur connue (CURLOPT_INFILESIZE,
+     * la requête en POST) : curl envoie `Content-Length` seul, jamais `Transfer-Encoding: chunked` avec (RFC 9112).
+     */
     private static function envoyer(string $url, array $champs, string $fichier, string $mime, int $delai): array
     {
         $cle = function_exists('erpCle') ? trim(erpCle('elevenlabs_api_key')) : '';
         if ($cle === '') { throw new ElevenLabsErreur('aucune clé ElevenLabs (erp_cles : elevenlabs_api_key)'); }
         $b = '----cockpit' . bin2hex(random_bytes(12));
-        $corps = tmpfile();
+        [$avant, $apres] = self::enveloppe($champs, $fichier, $mime, $b);
         $src = @fopen($fichier, 'rb');
-        if ($corps === false || $src === false) { throw new ElevenLabsErreur('enregistrement illisible'); }
+        if ($src === false) { throw new ElevenLabsErreur('enregistrement illisible'); }
         try {
-            foreach ($champs as $nom => $valeurs) {
-                foreach (is_array($valeurs) ? $valeurs : [$valeurs] as $v) {
-                    fwrite($corps, "--$b\r\nContent-Disposition: form-data; name=\"$nom\"\r\n\r\n" . str_replace(["\r", "\n"], ' ', (string) $v) . "\r\n");
-                }
-            }
-            $ext = (string) (pathinfo($fichier, PATHINFO_EXTENSION) ?: 'webm');
-            fwrite($corps, "--$b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"visite.$ext\"\r\nContent-Type: $mime\r\n\r\n");
-            stream_copy_to_stream($src, $corps);
-            fwrite($corps, "\r\n--$b--\r\n");
-            $taille = (int) ftell($corps);
-            rewind($corps);
+            $lire = self::lecteur($avant, $src, $apres);
             $ch = curl_init($url);
-            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $delai, CURLOPT_CONNECTTIMEOUT => 15,
-                CURLOPT_READFUNCTION => static fn ($ch, $fd, int $n): string => (string) fread($corps, $n),
-                CURLOPT_HTTPHEADER => ['xi-api-key: ' . $cle, 'Accept: application/json', 'Content-Type: multipart/form-data; boundary=' . $b,
-                    'Content-Length: ' . $taille, 'Expect:']]);
+            curl_setopt_array($ch, [CURLOPT_UPLOAD => true, CURLOPT_CUSTOMREQUEST => 'POST',
+                CURLOPT_INFILESIZE => strlen($avant) + (int) filesize($fichier) + strlen($apres),
+                CURLOPT_READFUNCTION => static fn ($ch, $fd, int $n): string => $lire($n),
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $delai, CURLOPT_CONNECTTIMEOUT => 15,
+                CURLOPT_HTTPHEADER => ['xi-api-key: ' . $cle, 'Accept: application/json', 'Content-Type: multipart/form-data; boundary=' . $b, 'Expect:']]);
             $r = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $err = curl_error($ch); curl_close($ch);
         } finally {
-            fclose($src); fclose($corps);
+            fclose($src);
         }
         if ($r === false) { throw new ElevenLabsErreur('ElevenLabs injoignable : ' . str_replace($cle, '…', $err)); }
         $j = json_decode((string) $r, true);

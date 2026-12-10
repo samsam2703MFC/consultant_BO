@@ -435,12 +435,28 @@ function vaEffacer(int $visite): bool
  * locuteurs ne se confondent pas). Écrit texte, segments, locuteurs, langue, durée, modèle et coût, statut `transcrite`,
  * puis efface le dossier (`audio_efface_le`). Un échec compte un essai ; au deuxième, statut `echec`, journalisé, et
  * l'audio attend la purge.
+ *
+ * L'essai est compté AVANT l'appel à Scribe (jusqu'à 15 minutes, payé) : si la connexion à la base tombe pendant l'appel
+ * et que rien ne peut s'écrire après, l'essai est déjà compté, et une visite qui a ses deux essais passe en `echec` au
+ * passage suivant sans rappeler Scribe — jamais un appel payé toutes les 5 minutes.
  */
 function vaTranscrire(int $visite): array
 {
     vaSchema();
     $v = Db::row('SELECT * FROM con_visite WHERE id = ?', [$visite]);
     $t = vaTranscription($visite);
+    $avant = (int) ($t['essais'] ?? 0);
+    // Ses deux essais déjà comptés (le second n'a pas pu écrire son échec) : l'échec, sans rappeler Scribe.
+    if ($avant >= VA_ESSAIS_MAX) {
+        $msg = (string) (($t['erreur'] ?? '') ?: 'deux essais sans réponse écrite');
+        vaEchec($visite, $v, $avant, $msg);
+        return ['ok' => false, 'erreur' => $msg];
+    }
+    $essais = $avant + 1;
+    try { vaMaj($visite, ['essais' => $essais]); }
+    catch (Throwable $e) { return ['ok' => false, 'erreur' => 'essai non compté, Scribe pas appelé : ' . mb_substr($e->getMessage(), 0, 300)]; }
+    // Un appel à Scribe dure jusqu'à 15 minutes : la connexion MySQL l'attend (sans effet sous SQLite).
+    try { Db::exec('SET SESSION wait_timeout = 3600'); } catch (Throwable $e) { /* pas MySQL */ }
     $assembles = [];
     try {
         if ($v === null) { throw new RuntimeException('visite inconnue'); }
@@ -477,24 +493,31 @@ function vaTranscrire(int $visite): array
         vaMaj($visite, ['statut' => 'transcrite', 'texte' => implode("\n\n", $textes),
             'segments' => json_encode($segments, JSON_UNESCAPED_UNICODE), 'locuteurs' => json_encode($locuteurs, JSON_UNESCAPED_UNICODE),
             'langue' => $langues !== [] ? mb_substr((string) array_key_first($langues), 0, 8) : null, 'duree_s' => (int) round($decalage),
-            'modele' => ElevenLabs::MODELE, 'cout_usd' => round($decalage / 3600 * VA_PRIX_HEURE_USD, 3), 'erreur' => null]);
+            'modele' => ElevenLabs::MODELE, 'cout_usd' => round($decalage / 3600 * VA_PRIX_HEURE_USD, 3), 'essais' => 0, 'erreur' => null]);
         // L'audio ne reste pas après usage.
         vaEffacer($visite);
         vaMaj($visite, ['audio_efface_le' => date('Y-m-d H:i:s')]);
         return ['ok' => true, 'erreur' => null];
     } catch (Throwable $e) {
         foreach ($assembles as $f) { @unlink($f); }
-        $essais = (int) ($t['essais'] ?? 0) + 1;
         $msg = mb_substr($e->getMessage(), 0, 500);
-        $champs = ['essais' => $essais, 'erreur' => $msg];
-        if ($essais >= VA_ESSAIS_MAX) { $champs['statut'] = 'echec'; }
-        vaMaj($visite, $champs);
-        if ($essais >= VA_ESSAIS_MAX && function_exists('journalAdd')) {
-            $court = $v !== null ? (viMagasins()[(string) $v['shop_id']]['court'] ?? (string) $v['shop_id']) : '';
-            journalAdd('Horloge', 'Visite', null, 'Visite ' . $visite . ($court !== '' ? ' (' . $court . ')' : '') . ' : la transcription a échoué '
-                . $essais . ' fois (ElevenLabs), pas de brouillon : à rédiger à la main — ' . $msg);
-        }
+        // La base peut être tombée pendant l'appel : l'essai est déjà compté, l'échec s'écrit s'il le peut.
+        try {
+            if ($essais >= VA_ESSAIS_MAX) { vaEchec($visite, $v, $essais, $msg); }
+            else { vaMaj($visite, ['erreur' => $msg]); }
+        } catch (Throwable $e2) { /* rien ne s'écrit : le passage suivant conclura sur l'essai compté */ }
         return ['ok' => false, 'erreur' => $msg];
+    }
+}
+
+/** L'échec de la transcription : statut `echec`, l'erreur gardée, journalisé (l'envoi du rapport se débloque). */
+function vaEchec(int $visite, ?array $v, int $essais, string $msg): void
+{
+    vaMaj($visite, ['statut' => 'echec', 'essais' => $essais, 'erreur' => mb_substr($msg, 0, 500)]);
+    if (function_exists('journalAdd')) {
+        $court = $v !== null ? (viMagasins()[(string) $v['shop_id']]['court'] ?? (string) $v['shop_id']) : '';
+        journalAdd('Horloge', 'Visite', null, 'Visite ' . $visite . ($court !== '' ? ' (' . $court . ')' : '') . ' : la transcription a échoué '
+            . $essais . ' fois (ElevenLabs), pas de brouillon : à rédiger à la main — ' . $msg);
     }
 }
 
