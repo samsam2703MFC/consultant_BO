@@ -12,7 +12,7 @@
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const LOC = { fr: 'fr-BE', nl: 'nl-BE', en: 'en-GB', de: 'de-BE' };
   const T = {
-    fr: { titre: 'Mon suivi', maj: 'mis à jour le', pro: 'Votre prochaine visite', avec: 'avec', sujets: 'Ce que nous regarderons ensemble', aucunePro: 'Aucune visite annoncée pour le moment.',
+    fr: { visio: 'En visio', titre: 'Mon suivi', maj: 'mis à jour le', pro: 'Votre prochaine visite', avec: 'avec', sujets: 'Ce que nous regarderons ensemble', aucunePro: 'Aucune visite annoncée pour le moment.',
       points: 'Vos points à travailler', aucunPoint: 'Aucun point ouvert : bravo.', pour: 'pour le', retard: 'en retard de {n} j', st_ouvert: 'à corriger', st_reprendre: 'à reprendre', st_escalade: 'urgent',
       st_attente: 'photo envoyée, en attente de validation', retour: 'Le bureau demande', photo: 'Prendre la photo de la correction', autre: 'Changer de photo', mot: 'Un mot pour le bureau (facultatif)',
       envoyer: 'Envoyer la correction', envoi: 'Envoi…', envoye: 'Envoyé : le bureau valide votre photo.', vide: 'Ajoutez une photo ou un mot.', visite: 'visite du', msp: 'client mystère',
@@ -20,7 +20,7 @@
       causes: 'Les causes', reco: 'Recommandation', ptsRap: 'Les points à travailler', photos: 'Les photos', ancien: 'Visite faite avant les rapports en ligne : demandez le détail à votre consultant.',
       mspT: 'Client mystère', pdf: 'Le rapport (PDF)', scoring: 'Scoring du trimestre', rang: '{r}ᵉ sur {m}', prec: 'précédent',
       postes: { google: 'Note Google', taches: 'Tâches', msp: 'Client mystère', budget: 'Budget' }, postesDef: 'Chaque poste vaut 5 : la note Google, vos tâches, le client mystère, le budget.', erreur: 'La page ne répond pas. Réessayez dans un instant.', min: 'min' },
-    nl: { titre: 'Mijn opvolging', maj: 'bijgewerkt op', pro: 'Uw volgende bezoek', avec: 'met', sujets: 'Wat we samen bekijken', aucunePro: 'Momenteel geen aangekondigd bezoek.',
+    nl: { visio: 'Per video', titre: 'Mijn opvolging', maj: 'bijgewerkt op', pro: 'Uw volgende bezoek', avec: 'met', sujets: 'Wat we samen bekijken', aucunePro: 'Momenteel geen aangekondigd bezoek.',
       points: 'Uw werkpunten', aucunPoint: 'Geen open punten: proficiat.', pour: 'tegen', retard: '{n} d. te laat', st_ouvert: 'te verbeteren', st_reprendre: 'opnieuw te doen', st_escalade: 'dringend',
       st_attente: 'foto verstuurd, wacht op goedkeuring', retour: 'Het kantoor vraagt', photo: 'Foto van de verbetering nemen', autre: 'Andere foto', mot: 'Een woordje voor het kantoor (optioneel)',
       envoyer: 'Verbetering versturen', envoi: 'Versturen…', envoye: 'Verstuurd: het kantoor keurt uw foto goed.', vide: 'Voeg een foto of een woordje toe.', visite: 'bezoek van', msp: 'mystery shopper',
@@ -28,7 +28,7 @@
       causes: 'De oorzaken', reco: 'Aanbeveling', ptsRap: 'De werkpunten', photos: 'De foto’s', ancien: 'Bezoek van vóór de online verslagen: vraag de details aan uw consultant.',
       mspT: 'Mystery shopper', pdf: 'Het verslag (PDF)', scoring: 'Kwartaalscore', rang: '{r}e van {m}', prec: 'vorige',
       postes: { google: 'Google-score', taches: 'Taken', msp: 'Mystery shopper', budget: 'Budget' }, postesDef: 'Elk onderdeel telt voor 5: de Google-score, uw taken, de mystery shopper, het budget.', erreur: 'De pagina antwoordt niet. Probeer het zo meteen opnieuw.', min: 'min' },
-    en: { titre: 'My follow-up', maj: 'updated', pro: 'Your next visit', avec: 'with', sujets: 'What we will look at together', aucunePro: 'No visit announced for now.',
+    en: { visio: 'By video call', titre: 'My follow-up', maj: 'updated', pro: 'Your next visit', avec: 'with', sujets: 'What we will look at together', aucunePro: 'No visit announced for now.',
       points: 'Your points to work on', aucunPoint: 'No open points: well done.', pour: 'by', retard: '{n} d late', st_ouvert: 'to fix', st_reprendre: 'to redo', st_escalade: 'urgent',
       st_attente: 'photo sent, awaiting approval', retour: 'The office asks', photo: 'Take a photo of the fix', autre: 'Change photo', mot: 'A note for the office (optional)',
       envoyer: 'Send the fix', envoi: 'Sending…', envoye: 'Sent: the office will review your photo.', vide: 'Add a photo or a note.', visite: 'visit of', msp: 'mystery shopper',
@@ -36,7 +36,7 @@
       causes: 'The causes', reco: 'Recommendation', ptsRap: 'Points to work on', photos: 'Photos', ancien: 'Visit made before online reports: ask your consultant for the details.',
       mspT: 'Mystery shopper', pdf: 'The report (PDF)', scoring: 'Quarterly score', rang: 'rank {r} of {m}', prec: 'previous',
       postes: { google: 'Google rating', taches: 'Tasks', msp: 'Mystery shopper', budget: 'Budget' }, postesDef: 'Each part is worth 5: the Google rating, your tasks, the mystery shopper, the budget.', erreur: 'The page is not responding. Try again in a moment.', min: 'min' },
-    de: { titre: 'Meine Betreuung', maj: 'aktualisiert am', pro: 'Ihr nächster Besuch', avec: 'mit', sujets: 'Was wir gemeinsam ansehen', aucunePro: 'Derzeit kein angekündigter Besuch.',
+    de: { visio: 'Per Video', titre: 'Meine Betreuung', maj: 'aktualisiert am', pro: 'Ihr nächster Besuch', avec: 'mit', sujets: 'Was wir gemeinsam ansehen', aucunePro: 'Derzeit kein angekündigter Besuch.',
       points: 'Ihre Arbeitspunkte', aucunPoint: 'Keine offenen Punkte: bravo.', pour: 'bis zum', retard: '{n} T. überfällig', st_ouvert: 'zu beheben', st_reprendre: 'nachzubessern', st_escalade: 'dringend',
       st_attente: 'Foto gesendet, wartet auf Freigabe', retour: 'Das Büro bittet', photo: 'Foto der Korrektur aufnehmen', autre: 'Anderes Foto', mot: 'Eine Notiz für das Büro (optional)',
       envoyer: 'Korrektur senden', envoi: 'Senden…', envoye: 'Gesendet: das Büro prüft Ihr Foto.', vide: 'Fügen Sie ein Foto oder eine Notiz hinzu.', visite: 'Besuch vom', msp: 'Testkauf',
@@ -80,6 +80,7 @@
     if (V.prochaine) {
       const p = D.prochaine;
       h += `<div class="fr-carte fr-pro"><h2>${esc(L.pro)}</h2>${p ? `<b class="d">${esc(fDL(p.le))} · ${esc(p.h)}</b><div class="fr-mu">${esc(p.type)} · ${esc(L.avec)} ${esc(p.consultant)} · ${esc(p.duree)} ${esc(L.min)}</div>
+        ${p.visio ? `<div class="fr-mu">${esc(L.visio)} : <a href="${esc(p.visio)}" target="_blank" rel="noopener">${esc(p.visio)}</a></div>` : ''}
         ${p.sujets && p.sujets.length ? `<div style="margin-top:8px;font-weight:400;font-size:13px">${esc(L.sujets)}</div><ul>${p.sujets.map(s => '<li>' + esc(s) + '</li>').join('')}</ul>` : ''}` : `<div class="fr-mu">${esc(L.aucunePro)}</div>`}</div>`;
     }
     if (V.points) {

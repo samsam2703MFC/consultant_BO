@@ -125,6 +125,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   fiche et dans le coût de chaque magasin. Lancé par `.github/workflows/adapter-sous-recette.yml` (essai, ECRIRE ; le champ
   « recettes » ne garde que certaines recettes du plan). Tests :
   `php consultant/bin/tests_adapter_sous_recette.php`.
+- **Types de visite** (09/12/2026, lot 1, Sam ; conception `docs/superpowers/specs/2026-12-09-visites-types-controles-rapport-design.md`) :
+  le réglage `visitesTypes` porte pour chaque type `mode` (`sur_place`, `visio`, `au_choix`) et `rapportAuto` (sans effet avant
+  le lot 3) ; `PUT /visites/cadre` accepte `copieDe`, garde la checklist et les tâches d'un type envoyé sans elles, refuse en 422
+  « Une visio est toujours annoncée : <type> » et « Type absent de l’envoi » sans rien écrire (Qui fait quoi, `PUT /suivi/regles`, le refuse aussi) ; changer le mode ou le lien d'une visite met l'invitation du consultant à jour. `con_visite` : `mode`, `visio_lien`,
+  `checklist` gelée à la création (`VC_SCHEMA` 2). Le lien de visio part dans le courriel (`{visio}`), l'ICS et la page du
+  franchisé ; un mode ou un lien changé après l'ordre du jour le fait repartir, à jour (Sam, 09/12/2026). Écrans : étape 2 de « Créer une visite » (mode, lien ; Inopinée grisée en visio) et onglet « Types de visite » de
+  `#/franchises` (`suivi-vals.js`, `suivi-tpl.js`). Maquettes : `docs/maquettes/types-visite/`. Banc :
+  `php consultant/bin/tests_visites_types.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une
