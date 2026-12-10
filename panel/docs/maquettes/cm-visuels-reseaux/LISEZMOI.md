@@ -75,3 +75,43 @@ fictifs : c'est la place et la forme d'une affiche, pas une affiche rendue par T
     php panel/docs/maquettes/demandes-2026-12-05/assistant-boutons/fabriquer.php <banc> avant
     python3 -c "from PIL import Image; Image.open('marketing/app/docs/maquettes/assistant-community-manager/visuel-3-buche.jpg').crop((170,300,912,830)).save('<buche.jpg>')"
     node panel/docs/maquettes/cm-visuels-reseaux/capturer.cjs <banc> <buche.jpg>
+
+## Code (10/12/2026, Sam : « Oui code-le »)
+
+Questions 1 et 2 : oui, comme dessiné. **Question 3 (« En faire un post ») reste ouverte : pas codée**, le lien n'est pas
+à l'écran ; les posts d'un magasin restent aux modèles de « Créer un post ».
+
+- **Troop** (`trooper/src/affiches_boutique.php`, ops `affiche` et `affiche_fichier` de `api/boutique.php`) : une
+  conversation `btq_affiche` par boutique et par séance (les retouches s'y suivent), cinq outils seulement
+  (`design_system_visuels`, `modele_visuel`, `essayer_visuel`, `landing_lire`, `rendre_affiche`, liste stricte
+  `permis` de `tr_boucle`), le serveur vérifie l'affiche (`tr_visuel_verifier`) et la rend en PDF A4, A3 et A1 et en aperçu ;
+  refusée, la raison repart à Troop (trois essais). Comptée au budget du mois de la boutique (« affiches » du détail),
+  402 sans appel à Claude quand il est épuisé. Le fichier ne sort qu'à la boutique qui l'a demandé.
+- **Le dashboard** (`panel/src/assistant_affiche.php`) : le champ `affiche {format, demande}` ajouté à la FIN d'`amSchema`
+  (community manager seul, `agtCadre`) ; `POST /assistant/magasin/affiche {shop, question}` relit la question GARDÉE et
+  garde l'affiche avec elle (colonnes `affiche`, `affiche_le` de `panel_aia_question`) : jamais payée deux fois, deux
+  clics → 409 ; `GET /assistant/magasin/affiche/fichier?shop&question&f=pdf|png&format=` relaie le fichier, contrôlé
+  dans ses octets.
+- **L'écran** (`iaAffiche*` de `dashboard.js`) : « Je compose votre affiche A1… », puis l'aperçu, le format, « Télécharger
+  le PDF A1 », A4, A3, « Une autre version » ; la jauge ajoute « Affiches ». Au téléphone : « à l'ordinateur ».
+- **Réseaux sociaux, onglet du community manager** (`iaRxPlacer`) : l'espace boutique reste hors de la page
+  (`#db-reseaux`, un cadre déplacé se recharge) et se pose en absolu sur la place de l'onglet ; hors de l'onglet il se
+  cache sans se recharger (le post en cours reste). Au bureau, `?vue=social`, le rail et les boutons « Créer un post »
+  mènent à Assistant IA › Community manager › Réseaux sociaux, l'onglet demandé gardé ; assistant pas ouvert pour le
+  magasin, ou au téléphone : la page d'avant.
+
+| Capture | |
+|---|---|
+| `code-1-composition.png` | la question posée, l'affiche en composition |
+| `code-2-affiche.png` | l'affiche rendue (un vrai rendu du moteur de Troop, `rendre_affiche.php` ; texte et date fictifs) |
+| `code-3-reseaux-onglet.png` | l'onglet Réseaux sociaux (l'espace boutique simulé au banc) |
+| `code-4-vue-social.png` | `?vue=social` ouvre le même écran |
+
+Gestes vérifiés au banc (`capturer-code.cjs`, sept vérifications) : trois PDF demandés par la question, une seule
+composition, la jauge, l'espace posé exactement sur l'onglet, caché hors de lui, **pas rechargé** au retour, `?vue=social`.
+
+    php panel/docs/maquettes/cm-visuels-reseaux/rendre_affiche.php <buche.jpg> <dossier>
+    node panel/docs/maquettes/cm-visuels-reseaux/capturer-code.cjs <banc> <dossier>/affiche.png <dossier>/affiche.pdf
+
+Pas encore vu en ligne : Troop qui compose pour une boutique avec le vrai Claude, le vrai espace boutique du Marketing
+dans l'onglet.

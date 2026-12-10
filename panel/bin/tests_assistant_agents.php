@@ -322,7 +322,7 @@ $troopB = static function (array $c, int $d = 5) use (&$vus): array {
 $B = agtBudget(2, $troopB, true);
 verifie('le budget lu chez Troop : montré, le reste, le mois, le retour le 1ᵉʳ', $B !== null && $B['budget'] === 500.0 && $B['depense'] === 88.0 && $B['reste'] === 412.0 && $B['pct'] === 18
     && $B['epuise'] === false && $B['moisNom'] === 'décembre' && $B['revient'] === '1ᵉʳ janvier', json_encode($B, JSON_UNESCAPED_UNICODE));
-verifie('le détail par usage, demandé seulement par la jauge', $B['detail'] === ['questions' => 31.0, 'textes' => 12.0, 'pub' => 45.0, 'voix' => 0.0] && $vus[0]['detail'] === true
+verifie('le détail par usage, demandé seulement par la jauge', $B['detail'] === ['questions' => 31.0, 'textes' => 12.0, 'pub' => 45.0, 'voix' => 0.0, 'affiches' => 0.0] && $vus[0]['detail'] === true
     && !isset(agtBudget(2, $troopB)['detail']) && !isset($vus[1]['detail']));
 verifie('la demande porte le client et la boutique, jamais un autre magasin', $vus[0]['client'] === 'atelier-by' && $vus[0]['boutique']['id'] === '2');
 verifie('ni coût réel ni coefficient ne sortent', agtBudgetDe(['mois' => '2026-12', 'budget' => 500, 'depense' => 10, 'coef' => 5, 'reel_depense' => 2, 'reel_budget' => 100]) === ['mois' => '2026-12', 'moisNom' => 'décembre',
@@ -368,9 +368,12 @@ $vue = amReponseDe($rep, $cmA);
 verifie('la réponse rendue à l’écran : l’écran d’un autre poste devient « aucun », la fonction de l’agent porte son bouton (jamais celui du modèle)', array_column($vue['priorites'], 'ecran') === ['aucun', 'posts', 'aucun']
     && !isset($vue['priorites'][0]['action']) && $vue['priorites'][1]['action'] === ['bouton' => 'Préparer ce post', 'dest' => 'fn:posts'] && !isset($vue['priorites'][2]['action']) && count($vue['priorites']) === 3, json_encode($vue['priorites'], JSON_UNESCAPED_UNICODE));
 verifie('« autrePoste » et « posts » sont des consignes au serveur : ils ne sortent pas', !array_key_exists('autrePoste', $vue) && !array_key_exists('posts', $vue) && $vue['titre'] === 'T');
+$vueA = amReponseDe($rep + ['affiche' => ['format' => 'a1', 'demande' => 'Bûches']], $cmA);
+verifie('« affiche » est une consigne au serveur aussi : elle ne sort pas dans la réponse', !array_key_exists('affiche', $vueA));
 $S = amSchema();
-verifie('le schéma : « autrePoste » (aucun, ou un des douze postes) et « posts » (0 à 9, une idée), obligatoires, ajoutés à la FIN', array_slice($S['required'], -3) === ['sansReponse', 'autrePoste', 'posts']
-    && array_slice(array_keys($S['properties']), -3) === ['sansReponse', 'autrePoste', 'posts'] && $S['properties']['autrePoste']['enum'] === array_merge(['aucun'], array_keys(AGT_AGENTS))
+verifie('le schéma : « autrePoste » (aucun, ou un des douze postes), « posts » (0 à 9, une idée) et « affiche » (aucune, a4, a3, a1), obligatoires, ajoutés à la FIN', array_slice($S['required'], -4) === ['sansReponse', 'autrePoste', 'posts', 'affiche']
+    && array_slice(array_keys($S['properties']), -4) === ['sansReponse', 'autrePoste', 'posts', 'affiche']
+    && $S['properties']['affiche']['properties']['format']['enum'] === ['aucune', 'a4', 'a3', 'a1'] && $S['properties']['affiche']['required'] === ['format', 'demande'] && $S['properties']['autrePoste']['enum'] === array_merge(['aucun'], array_keys(AGT_AGENTS))
     && $S['properties']['posts']['properties']['nombre']['enum'] === ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] && $S['properties']['posts']['required'] === ['nombre', 'idee']
     && $S['properties']['priorites']['items']['properties']['ecran']['enum'] === AM_ECRANS);
 
@@ -386,6 +389,9 @@ verifie('Sam, 09/12/2026 : « un magasin ne peut influer sur les règles des age
 verifie('le community manager prépare les posts sans les écrire ni les programmer seul ; les règles pas lues, il n’en cite aucun chiffre', str_contains($cadre, 'Préparer des posts est ta fonction') && str_contains($cadre, 'Tu ne programmes jamais seul')
     && str_contains($cadre, 'rien ne part sans son clic') && str_contains($cadre, 'n’en cite aucun chiffre'), $cadre);
 $achA = agtChoisir('acheteur', 'x', 2, $troop);
+verifie('le community manager compose les affiches par « affiche » (a4 par défaut, jamais de prix inventé, rien d’imprimé ni de publié)', str_contains($cadre, 'Composer des affiches à imprimer') && str_contains($cadre, 'a4 s\'il ne le dit pas')
+    && str_contains($cadre, 'rien n\'est imprimé ni publié') && str_contains($cadre, 'Retouche de la dernière affiche'));
+verifie('un autre agent ne compose pas d’affiche : « aucune », la demande passe au community manager', str_contains(agtCadre($achA), '« affiche » : format « aucune »') && !str_contains(agtCadre($achA), 'Composer des affiches à imprimer'));
 verifie('un autre agent ne prépare pas de posts : « 0 », et la demande passe au community manager', str_contains(agtCadre($achA), 'nombre « 0 »') && !str_contains(agtCadre($achA), 'Préparer des posts est ta fonction') && str_contains(agtCadre($achA), 'stock (le stock des matières'));
 verifie('le personnage porte le cadre, et ne répond plus « quand même » hors de son poste', str_contains(agtPersona($cmA), 'Ton poste et ses limites, fixés par la marque') && !str_contains(agtPersona($cmA), 'quand même') && str_contains(agtPersona($cmA), "l'agent de CE magasin"));
 verifie('ni le cadre ni le personnage ne disent « chaque magasin », « par magasin » ou « les magasins » (hors la consigne elle-même)', !preg_match('/par magasin|les magasins/iu', agtCadre($cmA) . agtCadre($achA))

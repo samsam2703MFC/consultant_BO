@@ -6196,7 +6196,7 @@
     const part = B.budget > 0 ? B.reste / B.budget : 0, etat = B.epuise ? ' vide' : (part <= 0.2 ? ' bas' : '');
     const t = B.epuise ? `<b>Budget IA de ${esc(B.moisNom)} épuisé</b>`
       : `Budget IA <span class="b"><i style="width:${Math.max(0, Math.min(100, Math.round(part * 100)))}%"></i></span> <b>reste ${nf(Math.max(0, Math.floor(B.reste)), 0)}\u00a0€</b> sur ${iaEuros(B.budget)}`;
-    const D = B.detail, lignes = D ? [['Questions aux agents', D.questions], ['Posts écrits avec Trooper', D.textes], ['Publicité des posts', D.pub], ['Voix et écoute', D.voix || 0]].map(([l, v]) => `<tr><td>${l}</td><td>${iaEuros(v)}</td></tr>`).join('') : '';
+    const D = B.detail, lignes = D ? [['Questions aux agents', D.questions], ['Posts écrits avec Trooper', D.textes], ['Publicité des posts', D.pub], ['Voix et écoute', D.voix || 0], ['Affiches', D.affiches || 0]].map(([l, v]) => `<tr><td>${l}</td><td>${iaEuros(v)}</td></tr>`).join('') : '';
     const bulle = `<span class="bulle" role="tooltip">Le budget IA de votre magasin pour ${esc(B.moisNom)}. Il repart à ${iaEuros(B.budget)} le ${esc(B.revient)}.
       <table>${lignes}<tr class="m"><td>Utilisé en ${esc(B.moisNom)}</td><td>${iaEuros(B.depense)}</td></tr></table></span>`;
     return `<span class="jb${etat}" tabindex="0" aria-label="${esc(B.epuise ? iaFermeTexte(B) : 'Budget IA : reste ' + Math.max(0, Math.floor(B.reste)) + ' euros sur ' + Math.round(B.budget))}">${t}${bulle}</span>`;
@@ -6330,7 +6330,7 @@
     IA.fil.push(t); IA.saisie = ''; IA.onglet = 'rep';
     iaRendre();
     ecrire('/assistant/magasin', { shop: S.shop, question: q, fil, ton: t.ton, origine: origine || 'libre', conversation: iaConv() })
-      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } t.passe = d.passe || null; t.postsDem = d.posts || null; iaBudgetRecu(d.budget); })
+      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } t.passe = d.passe || null; t.postsDem = d.posts || null; t.afficheDem = d.affiche || null; iaBudgetRecu(d.budget); })
       .catch(e => {
         // Une question tombée en erreur garde son numéro (elle peut partir au bureau) ; le budget épuisé ferme la question.
         const c = e.corps || {};
@@ -6339,7 +6339,7 @@
         t.passe = c.passe || null;
         iaBudgetRecu(c.budget);
       })
-      .finally(() => { t.attente = false; if (t.postsDem) { iaPostsRecu(t); } iaRendre(); });
+      .finally(() => { t.attente = false; if (t.postsDem) { iaPostsRecu(t); } if (t.afficheDem) { iaAfficheRecu(t); } iaRendre(); });
   }
   /* Une question sans réponse part au bureau, si le franchisé le veut (05/12/2026, Sam : « s'il n'y a pas de réponse à la
    * question, demander s'il faut la transmettre au helpdesk ; si oui, utiliser l'API en place » ; maquette
@@ -6595,6 +6595,59 @@
   }
   /** Qui a passé la question (09/12/2026, « les agents doivent rester dans leur spécialisation, sinon transfert vers un
    * autre agent ») : le premier agent, sa phrase, son poste ; l'agent qui répond est nommé en bordeaux. */
+  /* --- Les affiches du community manager (10/12/2026, Sam : « pourquoi il ne crée pas les visuels comme dans /trooper ? » ;
+   * maquette panel/docs/maquettes/cm-visuels-reseaux, « Oui code-le ») ------------------------------------------------------
+   * La réponse du modèle dit qu'une affiche est demandée (`affiche: {format, demande}` de POST /assistant/magasin, community
+   * manager seul) ; l'écran la fait composer aussitôt : POST /assistant/magasin/affiche {shop, question} — le serveur relit
+   * la question gardée, Troop compose au design system et rend les PDF A4, A3, A1, comptés au budget IA du mois. Sous la
+   * réponse : l'aperçu, les PDF, « Une autre version ». Rien n'est imprimé ni publié. 409 (déjà en composition, un autre
+   * onglet) : l'écran redemande toutes les 10 s, le serveur rend l'affiche quand elle est faite, sans la refaire. */
+  const IAA_TAILLES = { a4: '210 × 297 mm', a3: '297 × 420 mm', a1: '594 × 841 mm' };
+  function iaAfficheRecu(t) {
+    const d = t.afficheDem; t.afficheDem = null;
+    if (!d || !t.qid) { return; }
+    if (estMobile()) { t.aff = { etat: 'rien', msg: 'Je compose les affiches à l’ordinateur : ouvrez-y l’Assistant IA.' }; return; }
+    t.aff = { etat: 'attente', shop: S.shop, format: d.format, essais: 0 };
+    iaAfficheComposer(t);
+  }
+  function iaAfficheComposer(t) {
+    const A = t.aff;
+    if (!A) { return; }
+    A.etat = 'attente'; A.err = '';
+    ecrire('/assistant/magasin/affiche', { shop: A.shop, question: t.qid })
+      .then(d => { A.etat = 'fait'; A.a = d.affiche; if (d.budget) { iaBudgetRecu(d.budget); } else { iaBudgetLire(true); } iaRendre(); })
+      .catch(e => {
+        const c = e.corps || {};
+        if (e.statut === 409 && c.enCours && A.essais++ < 36) { setTimeout(() => { if (t.aff === A) { iaAfficheComposer(t); } }, 10000); return; }
+        A.etat = 'ko'; A.err = e.message; A.sansBudget = e.statut === 402;
+        iaBudgetRecu(c.budget); iaRendre();
+      });
+  }
+  function iaAfficheLien(t, f, format, dl) {
+    return API + '/assistant/magasin/affiche/fichier?shop=' + encodeURIComponent(t.aff.shop) + '&question=' + encodeURIComponent(t.qid) + '&f=' + f + (format ? '&format=' + format : '') + (dl ? '&dl=1' : '');
+  }
+  function iaAfficheBloc(t, i) {
+    const A = t && t.aff;
+    if (!A) { return ''; }
+    const nom = (A.format || 'a4').toUpperCase();
+    if (A.etat === 'rien') { return `<div class="ia-aff"><p class="ia-aff-m">${esc(A.msg)}</p></div>`; }
+    if (A.etat === 'attente') { return `<div class="ia-aff"><div class="ia-aff-v att" aria-hidden="true"></div><div class="ia-aff-d"><p class="ia-aff-t">Je compose votre affiche ${nom}…</p><p class="ia-aff-m">Au design system de la marque : ses polices, ses couleurs, son logo. Comptez une à deux minutes.</p></div></div>`; }
+    if (A.etat === 'ko') {
+      return `<div class="ia-aff"><div class="ia-aff-d"><p class="ia-aff-ko">${esc(A.err || 'L’affiche n’a pas pu être composée.')}</p>${A.sansBudget ? '' : `<p><button type="button" class="db-btn" data-iaaffre="${i}">Réessayer</button></p>`}</div></div>`;
+    }
+    const a = A.a || {}, F = a.formats || {}, prin = F[a.format] ? a.format : 'a4', autres = ['a4', 'a3', 'a1'].filter(k => k !== prin && F[k]);
+    const l = (a.apercu && a.apercu.l) || 620, h = (a.apercu && a.apercu.h) || 877;
+    return `<div class="ia-aff"><a class="ia-aff-v" href="${esc(iaAfficheLien(t, 'pdf', prin))}" target="_blank" rel="noopener" title="Ouvrir le PDF ${prin.toUpperCase()}"><img src="${esc(iaAfficheLien(t, 'png'))}" width="${l}" height="${h}" alt="${esc('Affiche « ' + (a.titre || '') + ' »')}" loading="lazy"></a>
+      <div class="ia-aff-d"><p class="ia-aff-t">Affiche « ${esc(a.titre || 'sans titre')} »</p>${a.phrase ? `<p class="ia-aff-m">${esc(a.phrase)}</p>` : ''}
+        <table class="ia-aff-k"><tr><td>Format</td><td>${prin.toUpperCase()} · ${esc((F[prin] && F[prin].taille) || IAA_TAILLES[prin])} · PDF</td></tr>${autres.length ? `<tr><td>Aussi en</td><td>${autres.map(k => k.toUpperCase()).join(', ')}</td></tr>` : ''}</table>
+        <p class="ia-aff-b"><a class="db-btn prim" href="${esc(iaAfficheLien(t, 'pdf', prin, true))}">Télécharger le PDF ${prin.toUpperCase()}</a>${autres.map(k => `<a class="db-btn" href="${esc(iaAfficheLien(t, 'pdf', k, true))}">PDF ${k.toUpperCase()}</a>`).join('')}</p>
+        <p class="ia-aff-b"><button type="button" class="ia-lien" data-iaaffv="${i}"${iaFerme() ? ' disabled' : ''}>Une autre version</button></p>
+        <p class="ia-aff-m">Pour la retoucher, dites-le à gauche : « mets la bûche framboise », « ajoute nos horaires du 24 ». Rien n’est imprimé ni publié : vous téléchargez, vous imprimez.</p></div></div>`;
+  }
+  function iaAfficheLier(b) {
+    b.querySelectorAll('[data-iaaffre]').forEach(e => e.addEventListener('click', () => { const t = IA.fil[+e.dataset.iaaffre]; if (t && t.aff) { t.aff.essais = 0; iaAfficheComposer(t); iaRendre(); } }));
+    b.querySelectorAll('[data-iaaffv]').forEach(e => e.addEventListener('click', () => iaDemander('Fais-moi une autre version de cette affiche.', null, 'suite')));
+  }
   function iaPasse(t) {
     const p = t && t.passe, de = p && p.de, vers = t && t.agent && t.agent.nom;
     if (!de) { return ''; }
@@ -6892,7 +6945,7 @@
     const r = dern.r, qui = dern.modele ? 'Mes modèles' : (iaNomTon(dern) ? iaNomTon(dern) + (dern.agent && dern.agent.devine ? ' vous répond' : '') : '');
     return `<section class="ia-rep">${iaPasse(dern)}<div class="ia-rep-h"><h3>${esc(r.titre || dern.q)}</h3><span>${[qui, dern.luLe ? 'chiffres lus à ' + esc(dern.luLe.slice(11, 16)) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
       <p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + k)}${iaPrios(r, false)}${iaSources(r)}${iaFin(r)}
-      ${iaPostsBloc(dern, k)}${iaSuites(r)}${iaBureau(dern, k)}
+      ${iaPostsBloc(dern, k)}${iaAfficheBloc(dern, k)}${iaSuites(r)}${iaBureau(dern, k)}
       <div class="ia-pied"><span>${dern.local ? 'Rien ne part sans votre accord ; chaque post suit les règles du réseau.' : 'Rédigé par l’agent à partir des chiffres du magasin et du manuel. Vérifiez avant d’agir.'}</span><span class="ia-pied-bt">${iaBoutonPdf(k, 'db-btn')}${conv ? '<button class="db-btn" data-iamode="a">Continuer en conversation ›</button>' : ''}</span></div></section>`;
   }
   /* --- L'agent à gauche, son travail à droite (09/12/2026, Sam : « 1/3 le agent troop, 2/3 résultat de ses travaux »,
@@ -7018,18 +7071,48 @@
     return `<section class="tq-a" aria-label="${esc(a ? a.nom : 'Votre équipe')}">${tete}<div class="tq-fil">${iaTqFil(a)}</div>${sug.length ? `<div class="tq-sug">${sug.join('')}</div>` : ''}${B ? `<p class="tq-err tq-micerr">${esc(iaFermeTexte(B))}.</p>` : ''}${iaTqSaisie(a)}</section>`;
   }
   function iaTqResultat(a) {
-    const O = [['rep', 'Sa réponse']].concat(a ? [['af', 'À faire · ' + iaAFaire(a).length]] : []).concat(a && a.rapport ? [['rap', 'Son rapport']] : []);
+    // Réseaux sociaux, l'onglet du community manager (10/12/2026, maquette cm-visuels-reseaux : « Oui code-le ») : l'espace
+    // boutique du Marketing, celui de la page Réseaux sociaux d'avant, posé sur la place que l'onglet lui garde (iaRxPlacer).
+    const O = [['rep', 'Sa réponse']].concat(a ? [['af', 'À faire · ' + iaAFaire(a).length]] : []).concat(a && a.rapport ? [['rap', 'Son rapport']] : [])
+      .concat(iaRxOuvert(a) ? [['rx', 'Réseaux sociaux']] : []);
     const on = O.some(o => o[0] === IA.onglet) ? IA.onglet : 'rep';
     const nav = `<nav class="tq-o" role="tablist">${O.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === on}" class="${k === on ? 'on' : ''}" data-iaong="${k}">${l}</button>`).join('')}</nav>`;
     // le préparateur des posts (09/12/2026) : sous les à-faire du community manager, hors de `.ag-d-k` que le rapport redessine
     const prep = a && a.id === IAP_CM ? `<div class="ia-prep-c">${iaPrep()}</div>` : '';
-    const corps = on === 'af' ? `<div class="ag-d-k" data-part="faire">${iaAgentQuoi(a, 'faire')}</div>${prep}`
+    const corps = on === 'rx' ? '<div class="tq-rx" id="tq-rx-place"></div>'
+      : on === 'af' ? `<div class="ag-d-k" data-part="faire">${iaAgentQuoi(a, 'faire')}</div>${prep}`
       : on === 'rap' ? `<div class="ag-d-k" data-part="rapport">${iaAgentQuoi(a, 'rapport')}</div>`
         : iaReponse(false) || `<p class="ag-d-r">Sa réponse s’affiche ici : posez votre question à gauche, ou choisissez une question toute prête.</p>`;
     // sans community manager dans l'équipe lue, le préparateur ouvert reste visible, seul
     const seul = !a && IAP.ouvert ? `<div class="ia-prep-c seul">${iaPrep()}</div>` : '';
     return `<section class="tq-r">${nav}<div class="tq-rc">${seul}${corps}</div></section>`;
   }
+  const iaRxOuvert = a => !!(a && a.id === IAP_CM && window.DashReseaux && !estMobile());
+  /** L'espace boutique vit HORS de la page (#db-reseaux, après #dash) : un cadre déplacé dans le DOM se recharge, et la page
+   *  de l'assistant se redessine souvent ; le post en cours se perdrait. Il est donc posé, en absolu, sur la place que
+   *  l'onglet lui garde, et la place prend sa hauteur. Hors de l'onglet, il se cache (et garde son état). */
+  let iaRxSuivi = null;
+  function iaRxPlacer() {
+    const place = document.getElementById('tq-rx-place'), n0 = document.getElementById('db-reseaux');
+    if (!place || !iaSurPage()) { if (n0) { n0.classList.remove('dans-ia'); n0.style.left = n0.style.top = n0.style.width = ''; } if (S.vue !== 'social') { reseauxMaj(false); } return; }
+    reseauxMaj(true);
+    const n = document.getElementById('db-reseaux');
+    if (!n) { return; }
+    n.classList.add('dans-ia');
+    const poser = () => {
+      const pl = document.getElementById('tq-rx-place');
+      if (!pl || n.hidden) { return; }
+      const op = n.offsetParent || document.body, r = pl.getBoundingClientRect(), o = op.getBoundingClientRect();
+      n.style.left = (r.left - o.left - op.clientLeft) + 'px'; n.style.top = (r.top - o.top - op.clientTop) + 'px'; n.style.width = r.width + 'px';
+      const h = n.offsetHeight + 'px';
+      if (pl.style.height !== h) { pl.style.height = h; }
+    };
+    poser();
+    if (!iaRxSuivi && window.ResizeObserver) { iaRxSuivi = new ResizeObserver(() => poser()); iaRxSuivi.observe(n); }
+    if (iaRxSuivi) { iaRxSuivi.disconnect(); iaRxSuivi.observe(n); iaRxSuivi.observe(place); }
+    requestAnimationFrame(poser);
+  }
+  window.addEventListener('resize', () => { if (document.getElementById('tq-rx-place')) { iaRxPlacer(); } });
   /** La page : l'agent (1/3) à gauche, son travail (2/3) à droite, Mes modèles dessous. */
   function iaTroop(a) {
     const M = iaMesModeles();
@@ -7043,7 +7126,7 @@
       if (t.attente) { return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 64, true)}</span><div class="ia-bulle ia"><p class="ia-att">${esc(iaNomTon(t) || 'L’agent concerné')} ${iaLit(t)}</p></div></div>`; }
       if (t.err) { return h + `<div class="ia-bulle ia">${iaPasse(t)}<p class="db-err">${esc(t.err)}</p>${iaBureau(t, i)}</div>`; }
       const r = t.r;
-      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 72)}</span><div class="ia-bulle ia">${iaPasse(t)}${iaNomTon(t) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}${iaPostsBloc(t, i)}${iaBureau(t, i)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
+      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 72)}</span><div class="ia-bulle ia">${iaPasse(t)}${iaNomTon(t) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}${iaPostsBloc(t, i)}${iaAfficheBloc(t, i)}${iaBureau(t, i)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
     }).join('') || `<p class="ia-vide">Choisissez une question à gauche, ou posez la vôtre en bas.</p>`;
     return `<div class="ia-corps">${gauche}<section class="ia-conv"><div class="ia-fil">${fil}</div>${iaSaisie(false)}<p class="ia-pied2">Les réponses sont rédigées par l’agent à partir des chiffres du magasin et du manuel opératoire. Vérifiez avant d’agir.</p></section></div>`;
   }
@@ -7124,6 +7207,7 @@
     const f = p.querySelector('.tq-fil');
     if (f && basAvant) { f.scrollTop = f.scrollHeight; }
     iaLier(p, true);
+    iaRxPlacer();
     // Le rail suit : l'icône du bouton pulse pendant que l'assistant lit.
     const r = document.querySelector('#db-rail .db-rail-ia .ia-icone');
     if (r) { r.classList.toggle('lit', enCours); }
@@ -7149,6 +7233,7 @@
     b.querySelectorAll('[data-iaecoute]').forEach(e => e.addEventListener('click', () => iaJouer(e.dataset.iaecoute)));
     agAllerLier(b);
     iaPostsLier(b);
+    iaAfficheLier(b);
     b.querySelectorAll('[data-iaaller]').forEach(e => e.addEventListener('click', () => iaAller(e.dataset.iaaller)));
     b.querySelectorAll('[data-iavue]').forEach(e => e.addEventListener('click', () => { IA.vues[e.dataset.iavue] = e.dataset.v; iaRendre(); }));
     b.querySelectorAll('[data-iacsv]').forEach(e => e.addEventListener('click', () => { const v = IA.reg[e.dataset.iacsv]; if (v) { iaCsv(v); } }));
@@ -9630,7 +9715,14 @@
     // L'Assistant IA quitté, ou un autre magasin : son micro et sa voix s'arrêtent.
     if (S.vue !== 'assistant' || (IA.joue && IA.joue.shop !== S.shop) || (iaRec && iaRec.shop !== S.shop)) { iaCouper(); }
     if (S.mbPlus && !estMobile()) { S.mbPlus = false; mbPlusRendre(); }
-    // Le cadre des réseaux sociaux se cache hors de son onglet (il garde son état, le post en cours compris).
+    // Réseaux sociaux est un onglet du community manager (10/12/2026) : au bureau, la page d'avant (le rail, ?vue=social,
+    // un bouton « Créer un post ») mène à Assistant IA › Community manager › Réseaux sociaux, l'onglet demandé gardé
+    // (S.rxPage). Assistant pas ouvert pour le magasin, ou au téléphone : la page d'avant, telle quelle.
+    if (S.vue === 'social' && !estMobile() && !EMBED && !EMBED_PM && IA.questions && IA.questions.actif && window.DashReseaux) {
+      S.vue = 'assistant'; IA.agent = IAP_CM; IA.onglet = 'rx'; urlMaj();
+    }
+    // Le cadre des réseaux sociaux se cache hors de son onglet (il garde son état, le post en cours compris) ; dans
+    // l'assistant, iaRxPlacer le remontre sur sa place.
     if (S.vue !== 'social' || estMobile()) { reseauxMaj(false); }
     document.body.classList.toggle('db-vue-social', S.vue === 'social' && !estMobile());
     // Le cadre de la production aussi (il garde sa page, son jour et ce qui s'y saisit).
