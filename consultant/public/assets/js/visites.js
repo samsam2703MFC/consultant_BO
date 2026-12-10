@@ -749,9 +749,9 @@
   const choixDe = (c, l) => (l === 'nl' && c.nl) ? c.nl : c.fr;
   // Le type de réponse d'une question (src/visites_questions.php) : sans type, l'ancienne règle (% ou OK / Écart / N/A).
   const typeQ = pt => pt.type || (pt.pct ? 'pct' : 'etat');
-  // « Sans réponse » (lot 2, 10/12/2026) : le point est fait quand sa photo est prise (s'il en prend une) ou quand il est vu.
-  // Il n'entre jamais dans le score ni dans les écarts.
-  const aucuneFaite = (pt, p, nPh) => nPh > 0 || (!pt.photo && !pt.photoExigee && !!p && p.etat === 'ok');
+  // « Sans réponse » (lot 2, 10/12/2026) : le point est fait quand sa photo est prise, ou quand il est vu (« Vu ») et que sa
+  // photo n'est pas obligatoire. Il n'entre jamais dans le score ni dans les écarts.
+  const aucuneFaite = (pt, p, nPh) => nPh > 0 || (!pt.photoExigee && !!p && p.etat === 'ok');
   const TYPES_Q = { etat: 'OK / Écart / N/A', ouinon: 'Oui / Non', note: 'Note de 1 à 5', pct: 'Pourcentage', nombre: 'Nombre', choix: 'Choix unique', multi: 'Choix multiples', texte: 'Texte libre' };
   const nbTxt = n => n == null || n === '' ? '' : String(Math.round(Number(n) * 100) / 100).replace('.', ',');
   /*
@@ -2065,8 +2065,9 @@
       const T = LNG[l]; const t = typeQ(pt);
       const tri = (opts, cls) => `<span class="${cls || 'tri'}">${opts.map(([e, lab]) => `<button data-a="etat-set" data-v="${k}|${e}" class="${p.etat === e ? e : ''}">${lab}</button>`).join('')}</span>`;
       const notes = `<span class="notes">${[1, 2, 3, 4, 5].map(n => `<button data-a="note-q" data-v="${k}|${n}" class="${p.note === n ? (n <= 2 ? 'bad' : 'on') : ''}">${n}</button>`).join('')}</span>`;
-      // Sans réponse : la photo prise suffit ; sans photo à prendre, « Vu » ; sinon la photo seule, dans la ligne d'actions.
-      if (t === 'aucune') { return [nPh ? `<span class="vu-ph">${T.vuPhoto}</span>` : !pt.photo && !pt.photoExigee ? tri([['ok', T.vu]]) : '', '']; }
+      // Sans réponse : la photo prise suffit ; photo pas obligatoire (facultative ou sans photo), « Vu » ; photo obligatoire,
+      // la photo seule, dans la ligne d'actions.
+      if (t === 'aucune') { return [nPh ? `<span class="vu-ph">${T.vuPhoto}</span>` : !pt.photoExigee ? tri([['ok', T.vu]]) : '', '']; }
       // La charte de communication : « Pas ce support ici » en troisième réponse, là où elle est proposée (N/A).
       if (t === 'ouinon') { return [tri([['ok', T.oui], ['ko', T.non]].concat(pt.pasIci ? [['na', T.chAbsent]] : [])), '']; }
       if (t === 'note') { return [notes, '']; }
@@ -2098,10 +2099,10 @@
             const phs = photos.filter(x => x.ref === pt.ref);
             // Un point à photo exigée (la charte de communication) n'est vu qu'avec sa réponse ET sa photo.
             // « Pas ce support ici » (N/A) : rien à photographier.
-            // Sans réponse : fait quand sa photo est prise (s'il en prend une), ou quand il est vu.
-            const aucune = typeQ(pt) === 'aucune'; const aPh = !!(pt.photo || pt.photoExigee);
+            // Sans réponse : fait quand sa photo est prise, ou quand il est vu si sa photo n'est pas obligatoire.
+            const aucune = typeQ(pt) === 'aucune';
             const rep = aucune ? aucuneFaite(pt, p, phs.length) : !!(p.etat || p.note != null || p.valeur != null);
-            const sansPh = aucune ? aPh && !phs.length : !!pt.photoExigee && !phs.length && p.etat !== 'na';
+            const sansPh = aucune ? !!pt.photoExigee && !phs.length : !!pt.photoExigee && !phs.length && p.etat !== 'na';
             // Un Non de la charte sans sa raison : le support reste à remplir.
             const sansCom = !!pt.commentaireNon && p.etat === 'ko' && !String(p.commentaire || '').trim();
             if (rep && !sansPh && !sansCom) { cnt.faits++; }
