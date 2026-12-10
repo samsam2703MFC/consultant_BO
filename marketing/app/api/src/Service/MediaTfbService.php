@@ -38,11 +38,12 @@ use Throwable;
  *   « erp-N »), sinon la première étiquette produit ; étiquettes libres → étiquettes de TF Buddy
  *   (créées si elles manquent) ; détourée → `cutout`.
  *   Saison, moments, usages et source → les CODES de TF Buddy (`TFB_SEASONS`, `TFB_MOMENTS`, `TFB_USAGES`,
- *   `TFB_SOURCE`), pas ceux du Marketing. Son contrat n'en donne aucune liste ; ces codes sont ceux que ses
- *   médias portaient à l'essai du 10/12/2026 (`morning`, `midday`, `afternoon`, `screens`, `social`, `spring`,
- *   `upload`) et ses saisons ailleurs dans son API (`spring | summer | autumn | winter`). Une valeur du
- *   Marketing sans code connu chez TF Buddy (fêtes, usages catalogue, webshop, affiche) n'est pas inventée :
- *   elle part en étiquette libre, sous son libellé, et le compte rendu le dit. « Toute l'année » = pas de saison.
+ *   `TFB_SOURCE`), pas ceux du Marketing. Son contrat n'en donne aucune liste ; ces codes sont ceux des
+ *   références de son studio (`GET …/studio/references`, lues à l'essai du 10/12/2026 : saisons `spring,
+ *   summer, autumn, winter, christmas, easter`, moments `morning, midday, afternoon`, usages `screens, social,
+ *   catalogue, webshop, print`) et la source `upload` que portent ses médias. Une valeur du Marketing sans
+ *   code chez TF Buddy (Épiphanie, Saint-Valentin, Fête des mères, Saint-Nicolas) n'est pas inventée : elle
+ *   part en étiquette libre, sous son libellé, et le compte rendu le dit. « Toute l'année » = pas de saison.
  */
 final class MediaTfbService
 {
@@ -52,14 +53,19 @@ final class MediaTfbService
     /** Un rendu (vignette, version web, couverture) : 4 Mio au plus. */
     public const TFB_RENDITION_MAX_BYTES = 4 * 1024 * 1024;
 
-    /** Saison du Marketing → code de TF Buddy. « toute-annee » n'en a pas : aucune saison n'est envoyée. */
-    public const TFB_SEASONS = ['printemps' => 'spring', 'ete' => 'summer', 'automne' => 'autumn', 'hiver' => 'winter'];
+    /**
+     * Saison du Marketing → code de TF Buddy. Ses références (`GET …/studio/references`, lues le 10/12/2026) donnent
+     * `spring, summer, autumn, winter, christmas, easter`. « toute-annee » n'en a pas : aucune saison n'est envoyée ;
+     * Épiphanie, Saint-Valentin, Fête des mères et Saint-Nicolas non plus : elles partent en étiquette.
+     */
+    public const TFB_SEASONS = ['printemps' => 'spring', 'ete' => 'summer', 'automne' => 'autumn', 'hiver' => 'winter',
+        'noel' => 'christmas', 'paques' => 'easter'];
 
     /** Moment du Marketing → code de TF Buddy (ses créneaux `midday`, `afternoon`). */
     public const TFB_MOMENTS = ['matin' => 'morning', 'midi' => 'midday', 'apres-midi' => 'afternoon'];
 
-    /** Usage du Marketing → code de TF Buddy ; les autres usages partent en étiquette libre. */
-    public const TFB_USAGES = ['ecrans' => 'screens', 'reseaux' => 'social'];
+    /** Usage du Marketing → code de TF Buddy (ses références : `screens, social, catalogue, webshop, print`). */
+    public const TFB_USAGES = ['ecrans' => 'screens', 'reseaux' => 'social', 'catalogue' => 'catalogue', 'webshop' => 'webshop', 'affiche' => 'print'];
 
     /** La source d'un fichier déposé par quelqu'un (Marketing ou Social) ; `webshop` et `illustration` sont les autres chez TF Buddy. */
     public const TFB_SOURCE = 'upload';
@@ -143,6 +149,24 @@ final class MediaTfbService
         $payload = $this->erp->get('/api/v1/admin/media-library/studio/references');
 
         return is_array($payload['data'] ?? null) ? $payload['data'] : [];
+    }
+
+    /**
+     * Le vocabulaire connu de TF Buddy : celui que portent ses médias, plus les codes de ses références
+     * (`seasons`, `moments`, `usages`) — un code qu'il propose n'est pas « pas encore porté ».
+     *
+     * @param array<string,list<string>> $vocabulary `remoteState()['vocabulary']`
+     * @param array<mixed>               $references `studioReferences()`
+     * @return array<string,list<string>>
+     */
+    public static function knownVocabulary(array $vocabulary, array $references): array
+    {
+        foreach (['season' => 'seasons', 'moments' => 'moments', 'usages' => 'usages'] as $field => $key) {
+            $codes = array_values(array_filter(is_array($references[$key] ?? null) ? $references[$key] : [], 'is_string'));
+            $vocabulary[$field] = array_values(array_unique(array_merge($vocabulary[$field] ?? [], $codes)));
+        }
+
+        return $vocabulary;
     }
 
     /** @return list<array<string,mixed>> */

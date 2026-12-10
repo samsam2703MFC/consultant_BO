@@ -742,8 +742,9 @@ maquettes d'abord) : les écrans, la régie et Trooper lisent TF Buddy.
   portée réseau requise ; contrat écrit dans la spécification de test `test.tfbuddy.com/docs/openapi.json` seulement)
   et garde la réponse dans `mar_media_tfb` (migration 062) : relancé, il ne renvoie que ce qui n'est pas passé.
   Correspondance et limites : `api/src/Service/MediaTfbService.php` (catégorie par son libellé ; saison, moments,
-  usages et source traduits en codes de TF Buddy — `autumn`, `morning`, `screens`, `upload`… —, une valeur sans code
-  chez lui partant en étiquette libre ; boutique et produit par leur identifiant de l'ERP, un seul produit par média
+  usages et source traduits en codes de TF Buddy — ceux des références de son studio : `christmas`, `morning`,
+  `print`, `upload`… —, une valeur sans code chez lui (Épiphanie, Saint-Valentin, Fête des mères, Saint-Nicolas)
+  partant en étiquette libre ; boutique et produit par leur identifiant de l'ERP, un seul produit par média
   chez TF Buddy, étiquettes libres créées si elles manquent, 40 Mio au plus par fichier).
 - `GET /api/v1/public/marketing/media-files/{hash}?variant=original|web|thumbnail` : public, `hash` = empreinte
   SHA-256. `302` vers un lien signé de TF Buddy (15 min, gardé 14 dans `mar_media_tfb_link`) une fois le fichier versé,
@@ -751,8 +752,8 @@ maquettes d'abord) : les écrans, la régie et Trooper lisent TF Buddy.
   `MediaFileController` → service `MediaTfbService` → dépôt `MediaTfbRepository` ; envoi multipart par `ErpClient::upload`.
 - Écarts : la route est publique comme les fichiers qu'elle remplace (servis sans session sous `/uploads/media/`) ;
   l'empreinte n'est pas devinable. Un `302` n'a pas d'enveloppe. Le vocabulaire des saisons, moments et usages de
-  TF Buddy n'est pas écrit dans son contrat : les codes retenus sont ceux que ses médias portaient à l'essai du
-  10/12/2026 ; l'essai relit ce qu'il porte et les références de son studio (`GET …/studio/references`), et signale
+  TF Buddy n'est pas écrit dans son contrat : les codes retenus sont ceux des références de son studio, lues à
+  l'essai du 10/12/2026 ; l'essai relit ce qu'il porte et les références de son studio (`GET …/studio/references`), et signale
   un code qu'il ne porte pas encore.
 
 Tests (`api/tests/smoke.php`, même section) : `stableUrls`, 302 vers le fichier du serveur (original, web, vignette)
