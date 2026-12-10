@@ -71,6 +71,14 @@
   "sha": "1577a116ce0d49fa22173fddc073dfa44a37a6b563a7bea81b703653cfc59155",
   "u": "u/20261203-1a4f482bc794.jpg"
  },
+ "art-dash-boutique-connecter.jpg": {
+  "sha": "5ec57f13aad2ac919f54451d4f9accc1df592fc922f81dac8a8ea65c44c76176",
+  "u": "u/20261210-dd02caf525a3.jpg"
+ },
+ "art-dash-boutique-icones.jpg": {
+  "sha": "0c50097291dec0c913a3ca3df898eff07e2c9738dbd2d0151a8507a6c4ffafc6",
+  "u": "u/20261210-6a1fdfc776f9.jpg"
+ },
  "art-dash-caisse-controle.jpg": {
   "sha": "19149f0ad733ff51451900db990c07e7532d7dd25b23010318f765ba8a5d6770",
   "u": "u/20261204-05b476719b72.jpg"
@@ -259,6 +267,26 @@
   "sha": "ae064248e6aa4d215d12a29fa6ff411496e8e8578ff294000514211c0deb4ec1",
   "u": "u/20261204-a81134c4d57a.jpg"
  },
+ "art-dash-marketing-calendrier.jpg": {
+  "sha": "1da08ea30742af4cb84cf34adfe33179bf54fd3d7ff4ea0429bcb7e318e557d5",
+  "u": "u/20261210-f0fd2db3656c.jpg"
+ },
+ "art-dash-marketing-locales.jpg": {
+  "sha": "d057cac65c921317455733128cda48fe26f0aacefa443a971d52aa7e31c7318d",
+  "u": "u/20261210-98449bdf2e87.jpg"
+ },
+ "art-dash-marketing-qr.jpg": {
+  "sha": "dd5abb067b43aed87c33a9e6e26378a9918d0e561bc44e160ccac820944552f8",
+  "u": "u/20261210-fcac709971a5.jpg"
+ },
+ "art-dash-marketing-saison.jpg": {
+  "sha": "32ed38305b5fda992ed1c6bc48afc42df7be85db9dc4f037bf63f1f685d22f8f",
+  "u": "u/20261210-e8eb9c0926b4.jpg"
+ },
+ "art-dash-marketing-supports.jpg": {
+  "sha": "abc0273ae87e2cf065cdf42df87ca30ea11ab83572a46f8807fe4d60fff8a2aa",
+  "u": "u/20261210-acd6c67ef1b5.jpg"
+ },
  "art-dash-production-cloture.jpg": {
   "sha": "f1da0a83812bb11efb57d01d91588da8864d99190554a7dc180e5445376b0ee0",
   "u": "u/20261205-20da2aee0cea.jpg"
@@ -294,6 +322,14 @@
  "art-dash-rapports-reseau.jpg": {
   "sha": "fc47bfc27f3059ccc5a754d8394fce5330b557413a5c5a65681295c216b183ef",
   "u": "u/20261205-1af51aaa5e0e.jpg"
+ },
+ "art-dash-redevances-connecter.jpg": {
+  "sha": "811676db9a28ee41afb700ab9b168c00ff85e0b7671ae72fa043d19d822ae0d1",
+  "u": "u/20261210-7b08f7fd4901.jpg"
+ },
+ "art-dash-redevances-icones.jpg": {
+  "sha": "db812e74bd76b6f28f901e7dd13fca3f0c9bba72596ac24c95b4b453505892b7",
+  "u": "u/20261210-aeedc9137b85.jpg"
  },
  "art-dash-videos-carre.jpg": {
   "sha": "95d1006da8feafd0202f0ec787caf9d19b89c14597fc43cf5b383d37df8ebb4b",

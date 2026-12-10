@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "48abee94c5860e991877caf462c7c2a4e84b3770",
-  "dernierCommitLuLe": "2026-12-05T05:19:51+01:00",
-  "passeLe": "2026-12-05",
+  "dernierCommitLu": "9224ef8112b3cc5d1d26c7257ea47dc37c282962",
+  "dernierCommitLuLe": "2026-12-10T05:16:56+01:00",
+  "passeLe": "2026-12-10",
   "prochainNumero": 28,
   "themes": [
     {
@@ -389,29 +389,46 @@
     },
     {
       "n": 19,
-      "theme": "Le dashboard : Boutique en ligne (réglages de retrait et de livraison, paiements Stripe)",
+      "theme": "Le dashboard : Boutique en ligne (retrait et livraison, paiements Stripe, produits en vente)",
       "id": "art-dash-boutique",
       "sources": [
         "403c681",
         "5879c0a",
-        "2026-12-03T20:13:32Z"
+        "2026-12-03T20:13:32Z",
+        "2026-12-05T16:04:48Z",
+        "2026-12-05T16:54:35Z"
       ],
-      "etat": "a_rediger",
-      "proposeLe": "2026-12-04"
+      "etat": "publie",
+      "proposeLe": "2026-12-04",
+      "redigeLe": "2026-12-10",
+      "fichier": "art-dash-boutique.json",
+      "publieLe": "2026-12-10",
+      "code": "0.0.79",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 20,
-      "theme": "Le dashboard : Marketing (campagnes de TF Buddy dans Mon marketing, Supports marketing, QR codes du magasin)",
+      "theme": "Le dashboard : Marketing (Mon marketing, campagnes locales, Supports marketing, QR codes)",
       "id": "art-dash-marketing",
       "sources": [
         "783bb2c",
         "8b72e62",
         "6f09d23",
         "2026-12-03T18:18:14Z",
-        "2026-12-03T20:13:32Z"
+        "2026-12-03T20:13:32Z",
+        "2026-12-05T18:20:26Z",
+        "2026-12-09T19:08:48Z",
+        "2026-12-09T19:16:46Z"
       ],
-      "etat": "a_rediger",
-      "proposeLe": "2026-12-04"
+      "etat": "publie",
+      "proposeLe": "2026-12-04",
+      "redigeLe": "2026-12-10",
+      "fichier": "art-dash-marketing.json",
+      "publieLe": "2026-12-10",
+      "code": "0.0.80",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 21,
@@ -419,10 +436,18 @@
       "id": "art-dash-redevances",
       "sources": [
         "7c462c3",
-        "2026-12-03T20:13:32Z"
+        "2026-12-03T20:13:32Z",
+        "2026-12-05T16:11:49Z",
+        "2026-12-05T16:54:35Z"
       ],
-      "etat": "a_rediger",
-      "proposeLe": "2026-12-04"
+      "etat": "publie",
+      "proposeLe": "2026-12-04",
+      "redigeLe": "2026-12-10",
+      "fichier": "art-dash-redevances.json",
+      "publieLe": "2026-12-10",
+      "code": "0.0.81",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 22,
@@ -1246,6 +1271,79 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-05"
+    },
+    {
+      "sujet": "Recettes : allergènes sur une matière, prix de la crème et de la Brésilienne, renommer une matière, Enrobage Rocher-Noisette ; fiches produits du webshop (plateaux, raclettes, fondue)",
+      "sources": [
+        "2026-12-05T07:41:32Z",
+        "2026-12-05T07:45:21Z",
+        "2026-12-05T08:27:44Z",
+        "2026-12-09T19:45:35Z"
+      ],
+      "raison": "scripts et contenus du siège, sans écran nouveau en magasin",
+      "le": "2026-12-10"
+    },
+    {
+      "sujet": "Le manuel « L’équipe IA » (7e manuel du catalogue) ; libellés des questions de Troop",
+      "sources": [
+        "2026-12-05T09:46:40Z",
+        "2026-12-05T10:06:27Z"
+      ],
+      "raison": "documentation lue dans le catalogue des manuels (le réglage des agents) et correctif de libellé",
+      "le": "2026-12-10"
+    },
+    {
+      "sujet": "Trooper : audit Google, back office « En direct », dépôts menés à consultant_BO ; Pilotage › Entraînement de l’IA (photos guides des tâches) et ses correctifs ; Cockpit › Tâches & contrôles relit la journée ; Cockpit › Vérification › Frais fixes",
+      "sources": [
+        "2026-12-05T10:16:43Z",
+        "2026-12-09T19:14:21Z",
+        "2026-12-09T19:58:57Z",
+        "2026-12-09T19:23:04Z",
+        "2026-12-09T19:53:47Z",
+        "2026-12-05T15:12:47Z",
+        "2026-12-05T16:51:37Z"
+      ],
+      "raison": "écrans et outils du siège",
+      "le": "2026-12-10"
+    },
+    {
+      "sujet": "Accès aux fiches de l’équipe ; correctifs de l’audit complet du 05/12 (garde d’accès, demandes jamais renvoyées, documents) ; décisions 07 B à 15 B, 19 A à 22 et 25 A (rapport de caisse partout, ligne grise, noms de fichier, documents sans émojis, CA HT d’une ligne, banc, requêtes de la Note Google, produit composé au-delà de 100 €) ; caches du cockpit",
+      "sources": [
+        "2026-12-05T10:58:31Z",
+        "2026-12-05T12:30:03Z",
+        "2026-12-05T17:35:11Z",
+        "2026-12-05T17:59:33Z",
+        "2026-12-05T18:06:06Z",
+        "2026-12-05T18:11:32Z",
+        "2026-12-05T18:20:26Z"
+      ],
+      "raison": "correctifs et changements internes sans nouveau geste ; les gestes visibles sont dans les mises à jour signalées",
+      "le": "2026-12-10"
+    },
+    {
+      "sujet": "Apparence : ombre des agents, couleurs et jetons du design system (décisions 24, 26, 27, lots 1 à 5)",
+      "sources": [
+        "2026-12-05T08:50:52Z",
+        "2026-12-05T18:27:07Z",
+        "2026-12-05T19:18:26Z",
+        "2026-12-05T19:46:26Z",
+        "2026-12-09T19:42:07Z",
+        "2026-12-09T20:15:10Z"
+      ],
+      "raison": "changement d’apparence sans nouveau geste",
+      "le": "2026-12-10"
+    },
+    {
+      "sujet": "Manuel opératoire thèmes 16 à 18 ; Manuels du 06/12 et du 10/12 ; SOP du dashboard magasin (06/12 et 10/12)",
+      "sources": [
+        "2026-12-05T04:39:36Z",
+        "2026-12-06T03:59:41Z",
+        "2026-12-06T04:18:18Z",
+        "2026-12-10T03:58:10Z",
+        "2026-12-10T04:13:48Z"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-10"
     }
   ],
   "misesAJourSignalees": [
@@ -1740,6 +1838,166 @@
         "28fdf59d"
       ],
       "le": "2026-12-05"
+    },
+    {
+      "code": "0.0.36",
+      "titre": "Le dashboard : l’Assistant",
+      "change": "le Spécialiste vente lit les offres, les bureaux, les entreprises, les commandes et la livraison ; rapport de quatre agents au clic ; chaque bouton d’agent dit où il va ; jauge du budget IA du magasin (500 €, à zéro la question est fermée jusqu’au 1er) et question transmise au bureau ; l’agent à gauche et son travail à droite (« À faire »), voix et micro comptés au budget ; le community manager prépare des posts que le franchisé programme ; le Directeur financier rappelle les impayés des entreprises (05–09/12)",
+      "sources": [
+        "2026-12-05T09:11:52Z",
+        "2026-12-05T09:35:01Z",
+        "2026-12-05T15:00:42Z",
+        "2026-12-05T18:07:28Z",
+        "2026-12-09T19:57:11Z",
+        "2026-12-09T20:08:02Z",
+        "2026-12-09T20:16:28Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.34",
+      "titre": "Le dashboard : le haut de l’écran",
+      "change": "trois micro-icônes devant Rechercher (Système de caisse, Redevances, Paiements en ligne : la couleur dit l’état) ; « Une nouvelle version du dashboard est en ligne · Recharger » ; « Aller à une page… » trouve Frais et Redevances, mots-clés royalties, Stripe Connect, licence (05/12)",
+      "sources": [
+        "2026-12-05T14:34:17Z",
+        "2026-12-05T16:11:49Z",
+        "2026-12-05T16:54:35Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.65",
+      "titre": "Le dashboard : Formations et suivi",
+      "change": "onglet « Manuels à feuilleter » (les sept couvertures du catalogue, « Feuilleter » et « PDF ») (05/12)",
+      "sources": [
+        "2026-12-05T10:57:38Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.78",
+      "titre": "Le dashboard : la page Rapports",
+      "change": "Ventes et marge : PDF et CSV depuis les ventes par produit, résumé et tableau par catégorie ; Efficacité : matière et pertes calculées mois par mois, courbe des 12 mois au clic sur une colonne, Webshop en montant et « N retraits · N livraisons » ; « L’an dernier » masqué sans ventes (05/12)",
+      "sources": [
+        "2026-12-05T14:57:58Z",
+        "2026-12-05T15:02:45Z",
+        "2026-12-05T15:32:05Z",
+        "2026-12-05T16:01:05Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.75",
+      "titre": "Le dashboard : la page Caisse",
+      "change": "le reçu d’un ticket au gabarit des documents (TVA par taux, original TF Buddy à côté) (05/12)",
+      "sources": [
+        "2026-12-05T14:57:58Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.37",
+      "titre": "Le dashboard : l’onglet Opérationnel",
+      "change": "le P&L du jour « provisoire » avant la fermeture ; un seul CA ; « ↻ Relire » relit tout l’Opérationnel (05/12)",
+      "sources": [
+        "2026-12-05T16:48:43Z",
+        "2026-12-05T18:35:09Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.63",
+      "titre": "Le dashboard : l’onglet Frais",
+      "change": "les postes de la structure de marque seulement, une fois publiée par le siège (05/12)",
+      "sources": [
+        "2026-12-05T16:51:37Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.70",
+      "titre": "Le dashboard : la page Commandes",
+      "change": "une commande du webshop payée en ligne reste à préparer jusqu’à la fin du jour (05/12)",
+      "sources": [
+        "2026-12-05T17:23:53Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.71",
+      "titre": "Le dashboard : Mon équipe › absences, congés et remplacements",
+      "change": "« même maladie ? » pour une rechute dans les 14 jours ; suite d’une maladie comptée depuis le début de l’incapacité (05/12)",
+      "sources": [
+        "2026-12-05T12:30:03Z",
+        "2026-12-05T17:23:53Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.66",
+      "titre": "Le dashboard : Mon équipe",
+      "change": "taux horaire facultatif dans « Nouvelle personne » (05/12) ; deux lignes dans la fenêtre d’un service (horaire coupé), trois au plus par jour (09/12)",
+      "sources": [
+        "2026-12-05T17:23:53Z",
+        "2026-12-09T19:29:33Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.43",
+      "titre": "Le dashboard : l’onglet Produits",
+      "change": "écart des Prix comparés recalculé (« unité à vérifier » au-delà de 50 %, deux moyennes) ; « marge négative » et la case « Je vends ce produit à perte » (05/12)",
+      "sources": [
+        "2026-12-05T18:00:29Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.74",
+      "titre": "Le dashboard : Achats",
+      "change": "la case d’un comptage de plus de dix fois le stock attendu (05/12)",
+      "sources": [
+        "2026-12-05T18:00:29Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.73",
+      "titre": "Le dashboard : Livraison",
+      "change": "à la validation d’une demande de bureau, la société se crée avec le compte TF Buddy du magasin (numéro de TVA) (05/12)",
+      "sources": [
+        "2026-12-05T18:11:32Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.76",
+      "titre": "Le dashboard : la page Factures",
+      "change": "notes de crédit et solde sous leur facture (liseré), recherche par le n° de la note ; page « Détail des tickets » de la facture composée ; rappels des impayés par le Directeur financier (doux à 7 jours, rappel à 14, puis e-mail + SMS tous les 7 jours) (09/12)",
+      "sources": [
+        "2026-12-09T19:09:39Z",
+        "2026-12-09T19:11:12Z",
+        "2026-12-09T19:57:11Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.72",
+      "titre": "Le dashboard : le Bon de commande de la boutique",
+      "change": "l’aperçu sans réponse attend 45 s, dit « Le Marketing n’a pas répondu à temps » et propose « Réessayer » (09/12)",
+      "sources": [
+        "2026-12-09T19:12:20Z"
+      ],
+      "le": "2026-12-10"
+    },
+    {
+      "code": "0.0.32",
+      "titre": "La visite du consultant en magasin",
+      "change": "onglet Types de visite (sur place, visio ou au choix ; durée, annoncée, rapport automatique), mode et lien de visio à l’étape 2, lien dans l’ordre du jour, l’invitation et la page du franchisé (09/12)",
+      "sources": [
+        "2026-12-09T20:13:27Z"
+      ],
+      "le": "2026-12-10"
     }
   ],
   "regles": [

@@ -639,3 +639,4 @@
 2026-12-10T04:13:48Z SOP du dashboard magasin : article v1.17, SOP v1.12 inchangés (dashboard du 09/12 sans effet sur le texte ; état et journal seulement)
 2026-12-09T20:13:27Z Visites › lot 1 Types de visite : onglet Types de visite (mode sur place / visio / au choix, durée, annoncée, rapport automatique, profil), mode et lien de visio à l'étape 2, checklist gelée à la création, lien dans l'ordre du jour, l'invitation et la page du franchisé, ordre du jour renvoyé quand le lien change (Sam, 09/12/2026)
 2026-12-10T04:17:46Z Dashboard magasin › décision 24b : les autres feuilles du dashboard au design system, et les 8 couleurs tranchées (Sam, 10/12/2026)
+2026-12-10T04:43:08Z Manuel opératoire : thèmes 19, 20, 21 publiés (codes 0.0.79 Boutique en ligne, 0.0.80 Marketing, 0.0.81 Redevances)
