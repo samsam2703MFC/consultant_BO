@@ -41,7 +41,7 @@ const LEGAL_CONTRAT_MAX = 30;   // numéros d'annexe proposés pour le contrat
  * UNE série d'annexes pour le DIP et le contrat (client, 1er nov. 2026 : « série unique de
  * document, choisis la plus complète ») : 0 à 13 = le DIP, 14 = l'étude certifiée, 15 = la
  * déclaration d'apport, 16 = le modèle de pratique comptable, 17 et 18 = annexes du DIP v29
- * (redevances, contrôles), 19 = créer sa société (DIP v66), puis 20 à 30 libres pour les autres pièces du contrat (le rétro-planning
+ * (redevances, contrôles), 19 = créer sa société (DIP v66), 20 = communication et concept (DIP v67), puis 21 à 30 libres pour les autres pièces du contrat (le rétro-planning
  * et la fidélisation sont devenus les annexes 1 et 2 du Guide pré-ouverture, hors série). `true` = une pièce du registre peut porter ce numéro sur le contrat ;
  * `false` = c'est le CRM qui la produit (texte du modèle, carte, étude de l'emplacement…).
  */
@@ -66,6 +66,7 @@ const LEGAL_SERIE = [
     17 => ['Ce que comprennent le droit d’entrée et les redevances', false],
     18 => ['Grille des contrôles du point de vente', false],
     19 => ['Créer sa société, les intervenants et leurs lettres de mission', false],
+    20 => ['Communication et explication du concept', false],
 ];
 
 /** Un numéro de la série qu'une pièce du registre peut porter sur le contrat. */
@@ -170,6 +171,7 @@ function legal_schema(): void
     if (setting('legal_serie_2026_11') === null) legal_serie_2026_11();
     if (setting('legal_serie_17_20_2026_11') === null) legal_serie_17_20_2026_11();
     if (setting('legal_serie_19_2026_12') === null) legal_serie_19_2026_12();
+    if (setting('legal_serie_20_2026_12') === null) legal_serie_20_2026_12();
     if (setting('legal_annexe5_2026_11') === null && (int) setting('legal_schema_v') >= 4) legal_annexe5_2026_11();
     if (setting('legal_krs_2026_11') === null && (int) setting('legal_schema_v') >= 4) legal_krs_2026_11();
 }
@@ -286,6 +288,32 @@ function legal_serie_17_20_2026_11(): void
         setting_put('legal_serie_17_20_2026_11', date('c'));
         setting_put('legal_serie_17_20_2026_11_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
     } catch (Throwable $e) { error_log('legal_serie_17_20_2026_11 : ' . $e->getMessage()); }
+}
+
+/**
+ * Reprise UNE fois (DIP v67, 11 déc. 2026) : l'annexe 20 devient « Communication et explication du concept »
+ * (produite par le CRM). Un document du registre qui portait 20 sur le contrat passe au premier numéro libre
+ * à partir de 21 (sa pièce jointe au contrat est renommée) ; plus de numéro libre : détaché (dit dans le bilan).
+ */
+function legal_serie_20_2026_12(): void
+{
+    try {
+        $pris = [];
+        foreach (db()->query('SELECT contrat_annexe FROM crm_legal_docs WHERE contrat_annexe IS NOT NULL')->fetchAll() as $r) $pris[(int) $r['contrat_annexe']] = true;
+        $bilan = [];
+        $suivant = 21;
+        foreach (db()->query('SELECT id, nom, contrat_annexe, contrat_tf_id, taille FROM crm_legal_docs WHERE contrat_annexe = 20 ORDER BY id')->fetchAll() as $r) {
+            while (isset($pris[$suivant]) && $suivant <= LEGAL_CONTRAT_MAX) $suivant++;
+            $neuf = $suivant <= LEGAL_CONTRAT_MAX ? $suivant : 0;
+            if ($neuf) $pris[$neuf] = true;
+            db()->prepare('UPDATE crm_legal_docs SET contrat_annexe = ? WHERE id = ?')->execute([$neuf ?: null, (int) $r['id']]);
+            if (!$neuf) legal_detacher_contrat((int) $r['id']);
+            elseif (!empty($r['contrat_tf_id']) && (int) $r['taille'] > 0) legal_joindre_contrat((int) $r['id']);
+            $bilan[] = $r['nom'] . ' : 20 → ' . ($neuf ?: '—');
+        }
+        setting_put('legal_serie_20_2026_12', date('c'));
+        setting_put('legal_serie_20_2026_12_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+    } catch (Throwable $e) { error_log('legal_serie_20_2026_12 : ' . $e->getMessage()); }
 }
 
 /**

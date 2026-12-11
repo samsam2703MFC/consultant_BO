@@ -726,6 +726,7 @@ return [
 <p><strong>ANNEXE 17</strong> : CE QUE COMPRENNENT LE DROIT D’ENTRÉE ET LES REDEVANCES</p>
 <p><strong>ANNEXE 18</strong> : GRILLE DES CONTRÔLES DU POINT DE VENTE</p>
 <p><strong>ANNEXE 19</strong> : CRÉER SA SOCIÉTÉ, LES INTERVENANTS ET LEURS LETTRES DE MISSION</p>
+<p><strong>ANNEXE 20</strong> : COMMUNICATION ET EXPLICATION DU CONCEPT</p>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
@@ -2030,6 +2031,7 @@ DIPHTML,
 <tr><td style="width:8mm">☐</td><td>Annexe 17</td><td>Ce que comprennent le droit d’entrée et les redevances</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 18</td><td>Grille des contrôles du Point de Vente</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 19</td><td>Créer sa société, les intervenants et leurs lettres de mission</td></tr>
+<tr><td style="width:8mm">☐</td><td>Annexe 20</td><td>Communication et explication du concept</td></tr>
 </table>
 <p>Fait à {{ lieu_remise }}, le {{ date_signature_dip }}, en autant d’exemplaires originaux que de parties, chaque partie reconnaissant avoir reçu le sien.</p>
 <table><thead><tr><td><strong>Le Candidat</strong><br>« Reçu le DIP n° {{ dip_numero }} et ses annexes »</td><td><strong>Pour le Franchiseur</strong></td></tr></thead><tr><td><br><br><br><br></td><td><br><br><br><br></td></tr></table>
@@ -2256,6 +2258,80 @@ DIPHTML,
 <li><strong>Bruxelles</strong> : les prêts de finance&amp;invest.brussels ;</li>
 <li><strong>Microcrédit</strong>, dans toutes les Régions : microStart, Crédal.</li>
 </ul>
+</div>
+<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
+DIPHTML,
+    ],
+    [
+        'code' => 'dip-annexe-20',
+        'n' => 20,
+        'nom' => 'DIP · Annexe 20 — Communication et explication du concept',
+        'desc' => 'Le concept L’Atelier By expliqué au Candidat (l’enseigne, la Carte, les Produits et Services, le Savoir-Faire, le rôle de chacun, les étapes de découverte) et l’organisation de la communication : marque, lancement, numérique, locale — qui la conçoit, qui la paie, les règles communes.',
+        'vars' => [['key' => 'redevance_marketing', 'label' => 'Redevance marketing (publicité nationale), art. 8.2.3 / 26.2.3', 'source' => 'manual', 'required' => true, 'defaultValue' => '2 % (deux pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], ['key' => 'com_lancement', 'label' => 'Communication de lancement, art. 7.1 / 26.4.1 (ex. 2.000 € HT (deux mille euros hors taxes))', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'com_numerique', 'label' => 'Communication numérique, art. 7.3 / 26.4.3 (ex. 500 € HT par mois par Point de Vente)', 'source' => 'manual', 'required' => true, 'defaultValue' => '']],
+        'body' => <<<'DIPHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>ANNEXE 20 : COMMUNICATION ET EXPLICATION DU CONCEPT</h1>
+<p>La présente annexe explique au Candidat, en termes simples, le concept L’Atelier By qu’il exploitera et la manière dont la communication du Point de Vente est organisée : qui la conçoit, qui la réalise, qui la paie et quelles règles s’y appliquent. Elle résume des dispositions du DIP, du Contrat (annexe 7) et du Manuel Opératoire, auxquels elle renvoie ; en cas de différence, le Contrat prévaut.</p>
+<h2>1. Le concept</h2>
+<h3>1.1 L’enseigne</h3>
+<p>L’Atelier By est une enseigne belge de boulangerie-pâtisserie, sucrée et salée. Le concept est né à Corbais, où son magasin mère est exploité depuis 2002 ; le Savoir-Faire y a été mis au point puis éprouvé à Halle de 2006 à 2025, et le premier contrat de franchise du Réseau a été signé en 2022 (chapitre I, B, du DIP). La liste des Points de Vente du Réseau figure à l’annexe 6.</p>
+<p>Le Point de Vente propose, sous l’Enseigne et selon le Savoir-Faire, la Carte définie par le Franchiseur, à consommer sur place ou à emporter, dans un magasin agencé selon la Charte Architecturale et présenté selon la Charte Graphique. Le client retrouve dans chaque Point de Vente du Réseau les mêmes Produits, la même présentation et le même accueil : c’est ce qui fait la force de l’Enseigne.</p>
+<h3>1.2 Ce que propose le Point de Vente</h3>
+<table><thead><tr><td style="width:40mm"><strong>Élément</strong></td><td><strong>Ce que c’est</strong></td><td style="width:30mm"><strong>Référence</strong></td></tr></thead>
+<tr><td>La Carte</td><td>L’ensemble des Produits et des formules (menus prédéfinis) que le Point de Vente propose ; le Franchiseur la définit et la fait évoluer</td><td>Contrat, définitions et article 6.1</td></tr>
+<tr><td>Les Produits fabriqués selon les Recettes</td><td>Les Produits préparés avec les Ingrédients, selon les Recettes du Manuel Opératoire</td><td>Contrat, article 6.1</td></tr>
+<tr><td>Les Produits revendus en l’état</td><td>Les Produits achetés prêts à la vente (boissons, snacks…)</td><td>Contrat, article 6.1</td></tr>
+<tr><td>Les Services</td><td>La restauration sur place et la vente à emporter ; la livraison, dans les conditions du Contrat</td><td>DIP, chapitre I, 4-2 ; Contrat, article 1.1</td></tr>
+<tr><td>L’approvisionnement</td><td>Les Produits et Ingrédients Exclusifs auprès du Franchiseur ou de ses fournisseurs référencés ; les autres à 75 % au moins auprès d’eux, le solde auprès de fournisseurs agréés</td><td>Contrat, article 6.2</td></tr>
+</table>
+<h3>1.3 Le Savoir-Faire, en pratique</h3>
+<p class="dip-intro">Le Savoir-Faire est l’ensemble des méthodes que le Franchiseur transmet au Franchisé pour exploiter le Point de Vente (chapitre I, B.3, du DIP). Il porte sur :</p>
+<ul>
+<li>la sélection des Ingrédients et des Produits, leur achat et leur référencement ;</li>
+<li>la définition des Recettes et l’élaboration de la Carte ;</li>
+<li>les techniques de vente sur place et à emporter, et le merchandising ;</li>
+<li>les normes d’hygiène ;</li>
+<li>le suivi de la relation client et sa fidélisation ;</li>
+<li>l’identité visuelle de la Marque et la communication ;</li>
+<li>l’agencement et l’exploitation du Point de Vente.</li>
+</ul>
+<p>Il est écrit dans le Manuel Opératoire, remis lors de la formation initiale et régulièrement mis à jour, et mis en œuvre avec les outils du Réseau : le système de caisse et le webshop (article 8.2.4 du Contrat), le monnayeur CashDro (article 8.2.5) et le programme de fidélité du Réseau (article 5.1.2 (e)).</p>
+<h3>1.4 Le rôle de chacun</h3>
+<table><thead><tr><td style="width:50%"><strong>Le Franchiseur</strong></td><td><strong>Le Franchisé</strong></td></tr></thead>
+<tr><td>Définit la Carte, les Recettes, les Produits et les Services, et fait évoluer le Savoir-Faire (article 6.1)</td><td>Propose toute la Carte et seulement la Carte, avec un stock suffisant (article 6.1)</td></tr>
+<tr><td>Forme le Franchisé et son Responsable, puis assure la formation continue (annexe 9, article 4.1)</td><td>Suit la formation et applique le Manuel Opératoire, les normes d’hygiène et la Charte Graphique</td></tr>
+<tr><td>Fournit la Charte Architecturale et les plans de l’Architecte (article 4.3.2)</td><td>Aménage et entretient le Point de Vente selon ces plans</td></tr>
+<tr><td>Met un garant d’ouverture à disposition pendant la période de lancement (article 4.5) et suit le Point de Vente (contrôles : annexe 18 ; consultation hebdomadaire : article 4.4.4)</td><td>Dirige son Point de Vente et son équipe en commerçant indépendant (article 9)</td></tr>
+</table>
+<h3>1.5 Comment le concept est expliqué au Candidat</h3>
+<p class="dip-intro">Avant la signature du Contrat, le Candidat découvre le concept par étapes et peut poser ses questions à chacune d’elles :</p>
+<table><thead><tr><td style="width:40mm"><strong>Quand</strong></td><td><strong>Ce que le Candidat voit ou reçoit</strong></td></tr></thead>
+<tr><td>Premier entretien</td><td>La présentation du concept, du Réseau et du parcours de candidature</td></tr>
+<tr><td>Journée d’immersion</td><td>Une journée dans un Point de Vente du Réseau, pour découvrir le métier de l’intérieur</td></tr>
+<tr><td>Remise du DIP</td><td>Le présent document et ses annexes, puis un délai d’un mois au moins avant toute signature (article X.27 du Code de droit économique)</td></tr>
+<tr><td>Pendant ce délai</td><td>S’il le souhaite : des échanges avec les franchisés en place dont le Franchiseur lui communique les coordonnées, des visites de Points de Vente, la relecture du DIP par ses conseils</td></tr>
+<tr><td>Après la signature du Contrat</td><td>La formation initiale et le Guide des formations et compétences (annexe 9), le Manuel Opératoire, le Guide pré-ouverture, puis la période de lancement accompagnée (article 4.5) et la consultation hebdomadaire de suivi (article 4.4.4)</td></tr>
+</table>
+<h2>2. La communication</h2>
+<h3>2.1 Les quatre niveaux de communication</h3>
+<table><thead><tr><td style="width:30mm"><strong>Niveau</strong></td><td><strong>Ce qu’elle couvre</strong></td><td style="width:34mm"><strong>Qui la conçoit et la réalise</strong></td><td style="width:40mm"><strong>Qui la paie</strong></td><td style="width:20mm"><strong>Contrat</strong></td></tr></thead>
+<tr><td>Communication de marque</td><td>La notoriété de l’Enseigne, les campagnes du Réseau, le site Internet du Franchiseur</td><td>Le Franchiseur</td><td>Redevance marketing : {{ redevance_marketing }}</td><td>8.2.3, 26.2.3, 5.2.6 (a)</td></tr>
+<tr><td>Communication de lancement</td><td>Le plan de communication de l’ouverture et la première publicité du Point de Vente</td><td>Le Franchiseur, pour le plan et la première publicité, compris dans la redevance forfaitaire initiale</td><td>Budget de lancement du Franchisé : {{ com_lancement }}</td><td>7.1, 8.1, 26.4.1</td></tr>
+<tr><td>Communication numérique</td><td>La présence et l’animation du Point de Vente sur les plateformes numériques et les Réseaux Sociaux, la gestion des avis des clients (e-réputation)</td><td>Le Franchiseur</td><td>Redevance de communication numérique : {{ com_numerique }}</td><td>7.3, 26.4.3, 5.2.6 (c)</td></tr>
+<tr><td>Communication locale</td><td>Les opérations dans la zone du Point de Vente, par exemple des dépliants, des partenariats avec des commerces ou des associations, des événements</td><td>Le Franchisé, avec l’agrément préalable du Franchiseur</td><td>Le Franchisé : budget recommandé de l’ordre de 1 % du Chiffre d’Affaires mensuel, indicatif et non obligatoire</td><td>7.2, 26.4.2</td></tr>
+</table>
+<h3>2.2 Les règles communes</h3>
+<ul>
+<li><strong>Charte Graphique.</strong> Tous les Supports de Communication et toute la Papeterie Commerciale portent la Marque et respectent la Charte Graphique ; leur conception est centralisée chez le Franchiseur (article 3.2.6.2).</li>
+<li><strong>Fabrication des supports.</strong> Chez un fournisseur référencé ou chez le Franchiseur ; chez un autre fournisseur, le bon à tirer et les tirages sont d’abord validés par le Franchiseur, réputés agréés sans réponse de sa part dans les quinze jours.</li>
+<li><strong>Agrément de la communication locale.</strong> Tout projet (graphisme, texte, support) est soumis au Franchiseur ; sans réponse dans les huit jours de sa réception, il est accepté (article 7.2).</li>
+<li><strong>Réseaux Sociaux.</strong> Le Franchiseur gère les pages du Réseau ; le Franchisé peut animer une page locale du Point de Vente, dans le strict respect de la Charte Graphique et des règles de communication du Réseau (article 5.2.6 (c)).</li>
+<li><strong>Internet.</strong> Pas de vente des Produits sur des sites de distributeurs tiers ni dans des offres d’achats groupés (article 5.2.6 (b)) ; pas de vente active visant la clientèle d’un autre Point de Vente du Réseau (articles 1.4 et 5.2.6 (a)).</li>
+<li><strong>Image du Réseau.</strong> Une communication tendancieuse, trompeuse ou fausse, ou qui cherche à déstabiliser le Réseau, est un manquement grave (articles 5.2.9 et 12.1.1).</li>
+</ul>
+<h3>2.3 La communication à l’ouverture</h3>
+<p>Avant l’ouverture, le Franchiseur remet au Franchisé le plan de communication de lancement et réalise la première publicité ; le Franchisé commande les Supports de Communication de lancement (article 3.2.6) et engage son budget de lancement. Pendant la période de lancement (article 4.5), le garant d’ouverture accompagne la mise en route commerciale du Point de Vente. Le calendrier détaillé et le programme de fidélité du Réseau figurent dans le Guide pré-ouverture, remis après la signature du Contrat.</p>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,

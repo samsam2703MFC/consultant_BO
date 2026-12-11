@@ -3783,12 +3783,12 @@
   du DIP), 14 = étude de marché certifiée, **15 = Déclaration d'apport personnel** (texte du
   contrat, art. 22 ; contrat d'associé : « l'annexe 15 »), **16 = Modèle de pratique comptable**
   (art. 5.2.7 ; « ANNEXE 16 » dans le contrat : joint / « sera remis lors de la signature »), 17 et
-  18 = annexes du DIP v29 (voir « Version 29 »), 19 = créer sa société (v66), 20 à 30 libres pour d'autres pièces du contrat. Le DIP les liste toutes (IV - Liste des annexes : 15 et
+  18 = annexes du DIP v29 (voir « Version 29 »), 19 = créer sa société (v66), 20 = communication et concept (v67), 21 à 30 libres pour d'autres pièces du contrat. Le DIP les liste toutes (IV - Liste des annexes : 15 et
   16 « jointe / remis à la signature du contrat ») et l'accusé (annexe 13) a leurs cases « à cocher
   à la signature » ; titre de l'annexe 1 du DIP « (ZONE DE CHALANDISE) ». Un numéro = la MÊME
   annexe partout : dans le registre, « Annexe du contrat » propose la série (`LEGAL_SERIE`,
   `legal_serie()` rendu par `GET /legal/docs` en `serie`, `legal_contrat_libre`) — seuls 2
-  (certificats), 3 (marché général), 5 (bilans), 16 et 19-30 accueillent une pièce du registre, les
+  (certificats), 3 (marché général), 5 (bilans), 16 et 21-30 accueillent une pièce du registre, les
   autres viennent du CRM (texte, carte, étude de l'emplacement) : grisés, 422 au serveur. Reprise
   UNE fois `legal_serie_2026_11()` (drapeau du même nom, bilan `…_bilan`) : le modèle de pratique
   comptable 5 → 16, un document au numéro de SON annexe du DIP le garde, les autres → 17, 18… ;
@@ -3860,7 +3860,7 @@
   l'assistance couvre la formation permanente. Un DIP déjà généré garde ses valeurs.
   · DIP : liste des annexes, renvois (II.A.6, II.A.9, II.E, III.5), accusé (annexe 13) avec 17-18.
   **L'accusé reste la DERNIÈRE feuille** : `rangAnnexe` (`api.ts`) le range après 17-18 (Générer, lecture
-  du dossier, Registre légal). Série unique : 17-18 produites par le CRM (`LEGAL_SERIE`), 19-30 libres (19 repris par la v66) ;
+  du dossier, Registre légal). Série unique : 17-18 produites par le CRM (`LEGAL_SERIE`), 19-30 libres (19 repris par la v66, 20 par la v67) ;
   un document du registre qui portait 17-20 est passé à 21+ une fois (`legal_serie_17_20_2026_11`, bilan).
   Conditions du contrat : `bfr_conseille`, `ligne_credit_conseillee` (Montants), groupe « Ouverture et
   accompagnement » (`delai_signature_ouverture` ; `coach_tarif` retiré en v35).
@@ -4331,7 +4331,27 @@
   (`JALONS_SOCIETE_2026_12`, clés soc1-soc6) posées UNE fois sur l'étape qui MÈNE à la première étape « Formation »
   (production : Montage financier) — on n'entre pas en formation sans elles (`crm_jalons_societe_2026_12`, bilan).
   Diagnostic PDF : l'exemple porte l'annexe 19 FR et NL. FR + NL (NL à relire), à faire relire (avocat, expert-comptable).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (66) + `DIP_ANCIENS`
+- **Version 67 : annexe 20 « Communication et explication du concept »** (client, 11 déc. 2026 : « rajouter DIP :
+  Communication et explication du concept ») — modèle `dip-annexe-20` (FR + NL « PID · Bijlage 20 — Communicatie en uitleg
+  van het concept », NL à relire), écrit UNIQUEMENT d'après le DIP et le Contrat (rien des pages publicitaires) :
+  1. le concept — 1.1 l'enseigne (Corbais 2002, Halle 2006-2025, premier contrat 2022, annexe 6), 1.2 ce que propose le
+  Point de Vente (Carte, Produits fabriqués / revendus en l'état, Services, approvisionnement 6.2 : tableau à renvois),
+  1.3 le Savoir-Faire en pratique (chapitre I, B.3 ; Manuel Opératoire, caisse et webshop 8.2.4, CashDro 8.2.5, fidélité
+  5.1.2 (e)), 1.4 le rôle de chacun (Franchiseur | Franchisé), 1.5 comment le concept est expliqué au Candidat (premier
+  entretien, immersion, remise du DIP + un mois X.27, échanges avec les franchisés en place, après la signature :
+  formation, guides, lancement 4.5, visio 4.4.4) · 2. la communication — 2.1 les quatre niveaux (marque · lancement ·
+  numérique · locale : ce qu'elle couvre, qui la conçoit, qui la paie, articles), variables `redevance_marketing`,
+  `com_lancement`, `com_numerique` (les MÊMES que le DIP et le Contrat), 2.2 règles communes (Charte Graphique 3.2.6.2,
+  bon à tirer 15 jours, agrément local 8 jours 7.2, page locale 5.2.6 (c), Internet 5.2.6 (a)(b) et 1.4, image du Réseau
+  5.2.9 / 12.1.1), 2.3 la communication à l'ouverture. Le DIP la liste (IV) et l'accusé (annexe 13, toujours la DERNIÈRE
+  feuille) a sa case. Série unique : 20 produite par le CRM (`LEGAL_SERIE`), un document du registre qui portait 20 passe
+  à 21+ une fois (`legal_serie_20_2026_12`, bilan). Une ancienne annexe 20 restée sous ce code (retouchée, détachée ou
+  éteinte) prend le code `dip-annexe-20-v67`. Diagnostic PDF : l'exemple porte l'annexe 20 FR et NL (5 pages chacune,
+  relues avec Chromium ; NL : libellés courts dans le tableau des niveaux). Points relevés, non changés : la définition
+  « Services » du Contrat interdit encore la livraison hors prestataire référencé alors que l'art. 1.1 (v50) permet au
+  Franchisé de livrer lui-même dans le Territoire — l'annexe renvoie à l'art. 1.1 ; la période 3 (relecture du DIP)
+  appelle « annexe 19 » le complément signé, alors que l'annexe 19 est « Créer sa société ».
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (67) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

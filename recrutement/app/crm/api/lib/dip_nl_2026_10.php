@@ -736,6 +736,7 @@ return [
 <p><strong>BIJLAGE 17</strong>: WAT DE INSTAPVERGOEDING EN DE VERGOEDINGEN OMVATTEN</p>
 <p><strong>BIJLAGE 18</strong>: CONTROLEROOSTER VAN HET VERKOOPPUNT</p>
 <p><strong>BIJLAGE 19</strong>: DE VENNOOTSCHAP OPRICHTEN, DE BETROKKEN DIENSTVERLENERS EN HUN OPDRACHTBRIEVEN</p>
+<p><strong>BIJLAGE 20</strong>: COMMUNICATIE EN UITLEG VAN HET CONCEPT</p>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 
@@ -1998,6 +1999,7 @@ NLHTML,
 <tr><td style="width:8mm">☐</td><td>Bijlage 17</td><td>Wat de instapvergoeding en de vergoedingen omvatten</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 18</td><td>Controlerooster van het Verkooppunt</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 19</td><td>De vennootschap oprichten, de betrokken dienstverleners en hun opdrachtbrieven</td></tr>
+<tr><td style="width:8mm">☐</td><td>Bijlage 20</td><td>Communicatie en uitleg van het concept</td></tr>
 </table>
 <p>Opgemaakt te {{ lieu_remise }} op {{ date_signature_dip }}, in evenveel originele exemplaren als er partijen zijn, waarbij elke partij erkent haar exemplaar te hebben ontvangen.</p>
 <table><thead><tr><td><strong>De Kandidaat</strong><br>“PID nr. {{ dip_numero }} en bijlagen ontvangen”</td><td><strong>Voor de Franchisegever</strong></td></tr></thead><tr><td><br><br><br><br></td><td><br><br><br><br></td></tr></table>
@@ -2215,6 +2217,77 @@ NLHTML,
 <li><strong>Brussel</strong>: de leningen van finance&amp;invest.brussels;</li>
 <li><strong>Microkrediet</strong>, in alle Gewesten: microStart, Crédal.</li>
 </ul>
+</div>
+<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
+NLHTML,
+    ],
+    'dip-annexe-20' => [
+        'nom' => 'PID · Bijlage 20 — Communicatie en uitleg van het concept',
+        'defauts' => ['redevance_marketing' => '2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand'],
+        'body' => <<<'NLHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>BIJLAGE 20: COMMUNICATIE EN UITLEG VAN HET CONCEPT</h1>
+<p>Deze bijlage legt de Kandidaat in eenvoudige bewoordingen het concept L’Atelier By uit dat hij zal uitbaten, en hoe de communicatie van het Verkooppunt georganiseerd is: wie ze ontwerpt, wie ze uitvoert, wie ze betaalt en welke regels erop van toepassing zijn. Ze vat bepalingen samen van het PID, de Overeenkomst (bijlage 7) en het Operationeel Handboek, waarnaar ze verwijst; bij verschil heeft de Overeenkomst voorrang.</p>
+<h2>1. Het concept</h2>
+<h3>1.1 Het uithangbord</h3>
+<p>L’Atelier By is een Belgisch uithangbord van brood- en banketbakkerij, zoet en hartig. Het concept ontstond in Corbais, waar de moederwinkel sinds 2002 wordt uitgebaat; de Knowhow werd daar ontwikkeld en daarna van 2006 tot 2025 in Halle beproefd, en de eerste franchiseovereenkomst van het Netwerk werd in 2022 ondertekend (hoofdstuk I, B, van het PID). De lijst van de Verkooppunten van het Netwerk staat in bijlage 6.</p>
+<p>Het Verkooppunt biedt, onder het Uithangbord en volgens de Knowhow, de door de Franchisegever bepaalde Kaart aan, ter plaatse of om mee te nemen, in een winkel die is ingericht volgens het Architecturaal Charter en voorgesteld volgens het Grafisch Charter. De klant vindt in elk Verkooppunt van het Netwerk dezelfde Producten, dezelfde presentatie en hetzelfde onthaal terug: dat maakt de kracht van het Uithangbord uit.</p>
+<h3>1.2 Wat het Verkooppunt aanbiedt</h3>
+<table><thead><tr><td style="width:40mm"><strong>Onderdeel</strong></td><td><strong>Wat het is</strong></td><td style="width:30mm"><strong>Verwijzing</strong></td></tr></thead>
+<tr><td>De Kaart</td><td>Het geheel van de Producten en formules (vooraf bepaalde menu’s) die het Verkooppunt aanbiedt; de Franchisegever bepaalt ze en laat ze evolueren</td><td>Overeenkomst, definities en artikel 6.1</td></tr>
+<tr><td>De Producten bereid volgens de Recepten</td><td>De Producten die met de Ingrediënten worden bereid, volgens de Recepten van het Operationeel Handboek</td><td>Overeenkomst, artikel 6.1</td></tr>
+<tr><td>De Producten die als zodanig worden doorverkocht</td><td>De Producten die verkoopklaar worden aangekocht (dranken, snacks…)</td><td>Overeenkomst, artikel 6.1</td></tr>
+<tr><td>De Diensten</td><td>Restauratie ter plaatse en verkoop om mee te nemen; levering, onder de voorwaarden van de Overeenkomst</td><td>PID, hoofdstuk I, 4-2; Overeenkomst, artikel 1.1</td></tr>
+<tr><td>De bevoorrading</td><td>De Exclusieve Producten en Exclusieve Ingrediënten bij de Franchisegever of zijn gerefereerde leveranciers; de andere voor minstens 75 % bij hen, het saldo bij goedgekeurde leveranciers</td><td>Overeenkomst, artikel 6.2</td></tr>
+</table>
+<h3>1.3 De Knowhow in de praktijk</h3>
+<p class="dip-intro">De Knowhow is het geheel van methoden die de Franchisegever aan de Franchisenemer overdraagt om het Verkooppunt uit te baten (hoofdstuk I, B.3, van het PID). Hij heeft betrekking op:</p>
+<ul>
+<li>de selectie van de Ingrediënten en de Producten, de aankoop en de referencing ervan;</li>
+<li>de bepaling van de Recepten en de samenstelling van de Kaart;</li>
+<li>de verkooptechnieken ter plaatse en om mee te nemen, en de merchandising;</li>
+<li>de hygiënenormen;</li>
+<li>de opvolging van de klantrelatie en de klantenbinding;</li>
+<li>de visuele identiteit van het Merk en de communicatie;</li>
+<li>de inrichting en de uitbating van het Verkooppunt.</li>
+</ul>
+<p>Hij is beschreven in het Operationeel Handboek, dat tijdens de initiële opleiding wordt overhandigd en regelmatig wordt bijgewerkt, en wordt toegepast met de tools van het Netwerk: het kassasysteem en de webshop (artikel 8.2.4 van de Overeenkomst), de CashDro-muntautomaat (artikel 8.2.5) en het getrouwheidsprogramma van het Netwerk (artikel 5.1.2 (e)).</p>
+<h3>1.4 De rol van elk</h3>
+<table><thead><tr><td style="width:50%"><strong>De Franchisegever</strong></td><td><strong>De Franchisenemer</strong></td></tr></thead>
+<tr><td>Bepaalt de Kaart, de Recepten, de Producten en de Diensten, en laat de Knowhow evolueren (artikel 6.1)</td><td>Biedt de volledige Kaart aan en uitsluitend de Kaart, met een voldoende voorraad (artikel 6.1)</td></tr>
+<tr><td>Leidt de Franchisenemer en zijn Verantwoordelijke op en verzorgt daarna de permanente opleiding (bijlage 9, artikel 4.1)</td><td>Volgt de opleiding en past het Operationeel Handboek, de hygiënenormen en het Grafisch Charter toe</td></tr>
+<tr><td>Levert het Architecturaal Charter en de plannen van de Architect (artikel 4.3.2)</td><td>Richt het Verkooppunt volgens die plannen in en onderhoudt het</td></tr>
+<tr><td>Stelt tijdens de Lanceringsperiode een openingsbegeleider ter beschikking (artikel 4.5) en volgt het Verkooppunt op (controles: bijlage 18; wekelijkse opvolgingsconsultatie: artikel 4.4.4)</td><td>Leidt zijn Verkooppunt en zijn team als zelfstandig handelaar (artikel 9)</td></tr>
+</table>
+<h3>1.5 Hoe het concept aan de Kandidaat wordt uitgelegd</h3>
+<p class="dip-intro">Vóór de ondertekening van de Overeenkomst ontdekt de Kandidaat het concept stap voor stap en kan hij bij elke stap zijn vragen stellen:</p>
+<table><thead><tr><td style="width:40mm"><strong>Wanneer</strong></td><td><strong>Wat de Kandidaat ziet of ontvangt</strong></td></tr></thead>
+<tr><td>Eerste gesprek</td><td>De voorstelling van het concept, het Netwerk en het kandidatuurtraject</td></tr>
+<tr><td>Onderdompelingsdag</td><td>Een dag in een Verkooppunt van het Netwerk, om het vak van binnenuit te leren kennen</td></tr>
+<tr><td>Overhandiging van het PID</td><td>Dit document en zijn bijlagen, gevolgd door een termijn van minstens één maand vóór elke ondertekening (artikel X.27 van het Wetboek van economisch recht)</td></tr>
+<tr><td>Tijdens die termijn</td><td>Als hij dat wenst: gesprekken met de huidige franchisenemers, van wie de Franchisegever hem de contactgegevens bezorgt, bezoeken aan Verkooppunten, het nalezen van het PID door zijn raadgevers</td></tr>
+<tr><td>Na de ondertekening van de Overeenkomst</td><td>De initiële opleiding en de Gids voor opleidingen en competenties (bijlage 9), het Operationeel Handboek, de Gids vóór de opening, daarna de begeleide Lanceringsperiode (artikel 4.5) en de wekelijkse opvolgingsconsultatie (artikel 4.4.4)</td></tr>
+</table>
+<h2>2. De communicatie</h2>
+<h3>2.1 De vier niveaus van communicatie</h3>
+<table><thead><tr><td style="width:30mm"><strong>Niveau</strong></td><td><strong>Wat ze omvat</strong></td><td style="width:34mm"><strong>Wie ze ontwerpt en uitvoert</strong></td><td style="width:40mm"><strong>Wie ze betaalt</strong></td><td style="width:20mm"><strong>Artikel</strong></td></tr></thead>
+<tr><td>Merk</td><td>De naambekendheid van het Uithangbord, de campagnes van het Netwerk, de website van de Franchisegever</td><td>De Franchisegever</td><td>Marketingbijdrage: {{ redevance_marketing }}</td><td>8.2.3, 26.2.3, 5.2.6 (a)</td></tr>
+<tr><td>Lancering</td><td>Het communicatieplan van de opening en de eerste reclame van het Verkooppunt</td><td>De Franchisegever, voor het plan en de eerste reclame, inbegrepen in de forfaitaire initiële vergoeding</td><td>Lanceringsbudget van de Franchisenemer: {{ com_lancement }}</td><td>7.1, 8.1, 26.4.1</td></tr>
+<tr><td>Digitaal</td><td>De aanwezigheid en de animatie van het Verkooppunt op de digitale platformen en de Sociale Netwerken, het beheer van de klantenbeoordelingen (e-reputatie)</td><td>De Franchisegever</td><td>Bijdrage voor digitale communicatie: {{ com_numerique }}</td><td>7.3, 26.4.3, 5.2.6 (c)</td></tr>
+<tr><td>Lokaal</td><td>De acties in de zone van het Verkooppunt, bijvoorbeeld folders, samenwerkingen met handelaars of verenigingen, evenementen</td><td>De Franchisenemer, met de voorafgaande goedkeuring van de Franchisegever</td><td>De Franchisenemer: aanbevolen budget van ongeveer 1 % van de maandelijkse Omzet, indicatief en niet verplicht</td><td>7.2, 26.4.2</td></tr>
+</table>
+<h3>2.2 De gemeenschappelijke regels</h3>
+<ul>
+<li><strong>Grafisch Charter.</strong> Alle Communicatiedragers en al het Handelsdrukwerk dragen het Merk en volgen het Grafisch Charter; het ontwerp ervan is gecentraliseerd bij de Franchisegever (artikel 3.2.6.2).</li>
+<li><strong>Productie van de dragers.</strong> Bij een gerefereerde leverancier of bij de Franchisegever; bij een andere leverancier worden de drukproef en de oplagen eerst door de Franchisegever goedgekeurd, en worden ze als goedgekeurd beschouwd als hij binnen vijftien dagen niet antwoordt.</li>
+<li><strong>Goedkeuring van de lokale communicatie.</strong> Elk project (vormgeving, tekst, drager) wordt aan de Franchisegever voorgelegd; zonder antwoord binnen acht dagen na ontvangst is het aanvaard (artikel 7.2).</li>
+<li><strong>Sociale Netwerken.</strong> De Franchisegever beheert de pagina’s van het Netwerk; de Franchisenemer mag een lokale pagina van het Verkooppunt animeren, met strikte naleving van het Grafisch Charter en de communicatieregels van het Netwerk (artikel 5.2.6 (c)).</li>
+<li><strong>Internet.</strong> Geen verkoop van de Producten via websites van derde verdelers of in groepsaankopen (artikel 5.2.6 (b)); geen actieve verkoop die gericht is op de klanten van een ander Verkooppunt van het Netwerk (artikelen 1.4 en 5.2.6 (a)).</li>
+<li><strong>Imago van het Netwerk.</strong> Tendentieuze, misleidende of valse communicatie, of communicatie die het Netwerk probeert te destabiliseren, is een ernstige tekortkoming (artikelen 5.2.9 en 12.1.1).</li>
+</ul>
+<h3>2.3 De communicatie bij de opening</h3>
+<p>Vóór de opening bezorgt de Franchisegever de Franchisenemer het communicatieplan voor de lancering en voert hij de eerste reclame uit; de Franchisenemer bestelt de Communicatiedragers voor de lancering (artikel 3.2.6) en besteedt zijn lanceringsbudget. Tijdens de Lanceringsperiode (artikel 4.5) begeleidt de openingsbegeleider de commerciële opstart van het Verkooppunt. De gedetailleerde planning en het getrouwheidsprogramma van het Netwerk staan in de Gids vóór de opening, die na de ondertekening van de Overeenkomst wordt overhandigd.</p>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 NLHTML,
