@@ -1,14 +1,15 @@
 {
   "version": "2026-12-11",
-  "demande": "Sam, 11/12/2026 : « rajouter le produit Croutons au Thym (petit) dans épicerie (1.9 - 100g (3.5 les 200gr)) », les deux formats ; « rajouter composition : pain (farine, eau, levure, sel) + huile d'olive, thym ». information_1 = FR, information_2 = NL (décision du 04/12/2026).",
+  "demande": "Sam, 11/12/2026 : « rajouter le produit Croutons au Thym (petit) dans épicerie (1.9 - 100g (3.5 les 200gr)) », les deux formats ; « rajouter composition : pain (farine, eau, levure, sel) + huile d'olive, thym » ; « Poser le gluten » (allergène de la farine). information_1 = FR, information_2 = NL (décision du 04/12/2026).",
   "modele": 6700134,
   "categorie": 31000,
   "magasins": [2, 3, 4, 5],
   "champs": {
     "is_vegetarian": 0,
     "webshop_active": 0,
-    "information_1": "Croûtons de pain à l'huile d'olive et au thym. Ingrédients : pain (farine, eau, levure, sel), huile d'olive, thym.",
-    "information_2": "Broodcroutons met olijfolie en tijm. Ingrediënten: brood (bloem, water, gist, zout), olijfolie, tijm."
+    "information_1": "Croûtons de pain à l'huile d'olive et au thym. Ingrédients : pain (farine, eau, levure, sel), huile d'olive, thym. Allergène : gluten.",
+    "information_2": "Broodcroutons met olijfolie en tijm. Ingrediënten: brood (bloem, water, gist, zout), olijfolie, tijm. Allergeen: gluten.",
+    "allergene": "Céréales contenant du gluten"
   },
   "produits": [
     { "nom": "Croutons au Thym (petit)", "poids": 100, "prix": "1.90" },
