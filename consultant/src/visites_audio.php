@@ -58,7 +58,9 @@ const VA_STATUTS = ['enregistrement', 'a_transcrire', 'transcrite', 'brouillon',
 const VA_SEGMENT_FICHIER = '/^f\d+\z/';
 /** La sorte de son envoyée à Scribe, d'après l'extension du fichier gardé. */
 const VA_EXT_MIME = ['webm' => 'audio/webm', 'ogg' => 'audio/ogg', 'opus' => 'audio/ogg', 'mp4' => 'audio/mp4', 'mp3' => 'audio/mpeg',
-    'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'wav' => 'audio/wav', 'flac' => 'audio/flac', '3gp' => 'audio/3gpp', 'amr' => 'audio/amr'];
+    'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'wav' => 'audio/wav', 'flac' => 'audio/flac', '3gp' => 'audio/3gpp', 'amr' => 'audio/amr',
+    'aiff' => 'audio/aiff', 'wma' => 'audio/x-ms-wma', 'caf' => 'audio/x-caf', 'mka' => 'audio/x-matroska', '3g2' => 'audio/3gpp2',
+    'awb' => 'audio/amr-wb', 'au' => 'audio/basic'];
 /** Un fichier d'audio gardé : `<segment>-<index sur 5 chiffres>.<ext>`. */
 const VA_FICHIER_NOM = '/^([a-z0-9]{1,16})-(\d{5})\.([a-z0-9]{1,5})\z/';
 /** Le prix de Scribe : 0,40 $ par heure d'audio. */
@@ -83,11 +85,19 @@ const VA_IA_DELAI_S = 180;
 /** Les langues du rapport (SU_LANGUES), nommées pour la consigne. */
 const VA_LANGUES_NOM = ['fr' => 'français', 'nl' => 'néerlandais', 'en' => 'anglais', 'de' => 'allemand'];
 
-/** Les extensions des sortes de son connues d'un fichier déposé (une autre sorte audio/* prend celle de son nom). */
+/**
+ * Les extensions des sortes de son connues d'un fichier déposé, variantes des navigateurs et des systèmes comprises
+ * (11/12/2026 : `audio/x-aac`, `audio/aiff`… partaient en `.audio`, annoncés `audio/webm` à Scribe). Une autre sorte
+ * `audio/*` prend l'extension tirée de son nom (vaFichierExt) et part à Scribe sans sorte annoncée.
+ */
 const VA_FICHIER_EXT = ['audio/webm' => 'webm', 'audio/ogg' => 'ogg', 'audio/opus' => 'opus', 'audio/mp4' => 'mp4', 'video/mp4' => 'mp4',
-    'audio/mpeg' => 'mp3', 'audio/mp3' => 'mp3', 'audio/x-m4a' => 'm4a', 'audio/m4a' => 'm4a', 'audio/aac' => 'aac',
-    'audio/wav' => 'wav', 'audio/x-wav' => 'wav', 'audio/wave' => 'wav', 'audio/flac' => 'flac', 'audio/x-flac' => 'flac',
-    'audio/3gpp' => '3gp', 'audio/amr' => 'amr'];
+    'audio/mpeg' => 'mp3', 'audio/mp3' => 'mp3', 'audio/mpeg3' => 'mp3', 'audio/x-mpeg-3' => 'mp3', 'audio/x-mp3' => 'mp3', 'audio/mpg' => 'mp3',
+    'audio/x-m4a' => 'm4a', 'audio/m4a' => 'm4a', 'audio/x-mp4' => 'm4a',
+    'audio/aac' => 'aac', 'audio/x-aac' => 'aac', 'audio/aacp' => 'aac', 'audio/x-hx-aac-adts' => 'aac', 'audio/vnd.dlna.adts' => 'aac',
+    'audio/wav' => 'wav', 'audio/x-wav' => 'wav', 'audio/wave' => 'wav', 'audio/vnd.wave' => 'wav', 'audio/x-pn-wav' => 'wav',
+    'audio/flac' => 'flac', 'audio/x-flac' => 'flac', 'audio/aiff' => 'aiff', 'audio/x-aiff' => 'aiff',
+    'audio/3gpp' => '3gp', 'audio/3gpp2' => '3g2', 'audio/amr' => 'amr', 'audio/amr-wb' => 'awb',
+    'audio/x-ms-wma' => 'wma', 'audio/x-caf' => 'caf', 'audio/x-matroska' => 'mka', 'audio/basic' => 'au'];
 
 /* --- schéma ------------------------------------------------------------------ */
 
@@ -306,6 +316,15 @@ function wr_visites_audio_fin(string $id): array
     return ['ok' => true, 'segments' => $attendus];
 }
 
+/** L'extension d'un fichier déposé d'après sa sorte (VA_FICHIER_EXT, ou tirée du nom d'une sorte audio/* inconnue). */
+function vaFichierExt(string $mime): string
+{
+    if (isset(VA_FICHIER_EXT[$mime])) { return VA_FICHIER_EXT[$mime]; }
+    // audio/x-nouveau-son → « nouve » : lettres et chiffres du nom, sans « x- », 5 au plus (VA_FICHIER_NOM).
+    $nom = preg_replace('/[^a-z0-9]/', '', (string) preg_replace('/^x-/', '', (string) substr($mime, strpos($mime, '/') + 1)));
+    return substr((string) $nom, 0, 5) ?: 'audio';
+}
+
 /** Un son accepté en fichier : audio/*, ou video/mp4 (l'export d'un outil de visio). */
 function vaMimeAccepte(string $mime): bool
 {
@@ -363,7 +382,7 @@ function wr_visites_audio_fichier(string $id, ?string $corps = null, ?string $ty
     $mime = strtolower(trim(explode(';', (string) ($type ?? $_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? ''))[0]));
     if (!vaMimeAccepte($mime)) { http_response_code(415); return ['error' => 'sorte de fichier refusée (' . ($mime ?: 'inconnue') . ') : un son, ou une vidéo mp4']; }
     if ($corps === '') { http_response_code(422); return ['error' => 'morceau vide']; }
-    $ext = VA_FICHIER_EXT[$mime] ?? 'audio';
+    $ext = vaFichierExt($mime);
     $vid = (int) $v['id'];
     // Deux dépôts en même temps sur la même visite (deux onglets, deux personnes) : un verrou par visite, le temps de lire
     // et d'écrire le dépôt en cours, pour que l'un ne lise pas le .depot pendant que l'autre le remplace.
@@ -583,7 +602,8 @@ function vaTranscrire(int $visite): array
                 stream_copy_to_stream($in, $out); fclose($in);
             }
             fclose($out); @chmod($fichier, 0600);
-            $r = ElevenLabs::transcrire($fichier, VA_EXT_MIME[$ext] ?? 'audio/webm', $mots);
+            // Une extension inconnue (une sorte audio/* rare, vaFichierExt) : aucune sorte annoncée, Scribe lit le contenu.
+            $r = ElevenLabs::transcrire($fichier, VA_EXT_MIME[$ext] ?? 'application/octet-stream', $mots);
             @unlink($fichier);
             $ms = array_map(static fn (array $m): array => ['locuteur' => $seg . ':' . $m['locuteur']] + $m, $r['mots']);
             foreach (vaSegmentsParLocuteur($ms, $decalage) as $s) {

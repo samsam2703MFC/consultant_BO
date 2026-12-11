@@ -485,6 +485,13 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   if (choix4) { await choix4.setFiles({ name: 'incomplet.m4a', mimeType: 'audio/mp4', buffer: Buffer.from('son') }).catch(e => console.log(e.message)); }
   verifier('… le dernier morceau sans « complet » : « le fichier n’est pas arrivé en entier », pas « reçu »', await attendre(() => /incomplet\.m4a · le fichier n’est pas arrivé en entier : déposez-le de nouveau/.test(document.querySelector('.tb-ctl').innerText)), (await texte()).slice(0, 600));
   incomplet = false;
+  // Les formats rares (Sam, 11/12/2026) : un .aiff part en sorte aiff (Chromium la donne lui-même, audio/x-aiff ; sans elle, DEPOT_TYPES), que le serveur garde en .aiff.
+  const avantAiff = appels.length;
+  const choix5 = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), clique('Déposer un fichier audio')]).then(x => x[0]).catch(e => { console.log(e.message); return null; });
+  if (choix5) { await choix5.setFiles({ name: 'appel.aiff', mimeType: '', buffer: Buffer.from('son aiff') }).catch(e => console.log(e.message)); }
+  await attendre(() => /appel\.aiff · reçu/.test(document.querySelector('.tb-ctl').innerText));
+  const aiff = appels.slice(avantAiff).filter(a => a.m === 'POST' && a.chemin === '/visites/506/audio/fichier');
+  verifier('… un .aiff : envoyé en audio/aiff ou audio/x-aiff, « reçu »', aiff.length === 1 && /^audio\/(x-)?aiff/.test(aiff[0].type), JSON.stringify(aiff.map(a => a.type)));
   delaiFichier = 0;
 
   /* ——— 8. Revue de la Task 5. (a) Arrêter pendant que le système coupe ; (b) l'enregistreur qui ne naît pas. */
