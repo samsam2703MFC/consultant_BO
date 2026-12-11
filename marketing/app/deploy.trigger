@@ -23,3 +23,4 @@
 2026-12-11T05:53:44Z Social : posts prêts avec ou sans prix et avec les promotions du réseau (sfPromotionsDe, promos, sansPrix, promotion), L'étiquette à la place de L'arche dans SOC_VA_MISES (« arche » lu comme elle), fusion avec le brief (Sam, 11/12/2026)
 2026-12-11T06:10:42Z Marketing : l'essai du versement montre l'état de la recopie de TF Buddy (dernière demande, erreur gardée, fiches recopiées) et les numéros de ses médias (Sam, 11/12/2026)
 2026-12-11T06:34:37Z Marketing : la recopie de TF Buddy garde la raison quand elle ne part pas depuis l'écran (pas de compte, erreur avant la lecture), lue par l'essai du versement (Sam, 11/12/2026)
+2026-12-11T07:19:02Z Marketing : recopie de TF Buddy lançable à la main (RECOPIER) avec son erreur entière, et erreur de la recopie de l'écran au journal PHP (Sam, 11/12/2026)
