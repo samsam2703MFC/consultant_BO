@@ -1018,6 +1018,11 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   ramenées aux jetons (décision 24, lots 2 à 5 ; même sens), Assistant IA en deux boîtes, posts du community manager,
   micro et voix, Mon équipe (horaire coupé), Mon marketing, Factures, Bon de commande : sans effet sur le texte.
   ART-PIL-01 v1.17 et SOP-PIL-01 v1.12 inchangées.
+- **11/12/2026 — ART-PIL-01 v1.18** (dashboard jusqu'à `d9cb7c53` du 10/12, 16 commits depuis `c6d541c3`) : partie 2,
+  « Cartes de visite » au bout du groupe Marketing du rail (`f9a13902`) ; l'équipe de l'Assistant IA repliée en barre
+  quand un agent est ouvert, ▾ pour toute l'équipe (`d1aee48e`). Hors champ : affiches et posts prêts du community
+  manager (Réseaux sociaux devient son onglet), couleurs au jeton (décision 24b). SOP-PIL-01 v1.12 inchangée. Captures
+  non refaites (garde d'accès ; fichiers servis identiques à la branche de déploiement). NL à relire.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
