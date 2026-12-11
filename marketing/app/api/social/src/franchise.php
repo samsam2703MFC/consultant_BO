@@ -722,12 +722,18 @@ function sfPromotionsDe(string $shop, array $prod, array $toutes): array
     $out = [];
     foreach ($toutes as $x) {
         if (!in_array($pid, $x['produits'], true) && !($cid && in_array($cid, $x['categories'], true))) { continue; }
+        // Le cadeau est un autre produit (11/12/2026) : « 1 offert » n'est vrai que sur lui ; sur ce qu'on achète, rien.
+        $cad = is_array($x['cadeau'] ?? null) ? $x['cadeau'] : null;
+        if ($cad !== null && !in_array($pid, (array) ($cad['produits'] ?? []), true) && !($cid && in_array($cid, (array) ($cad['categories'] ?? []), true))) { continue; }
         if (empty($x['tous']) && !in_array($shop, array_map('strval', (array) $x['shops']), true)) { continue; }  // pas dans cette boutique
         $autres = count(array_diff(array_map('strval', (array) $x['shops']), [$shop]));
         $out[] = ['id' => (int) $x['id'], 'type' => $x['type'], 'nom' => $x['nom'], 'libelle' => $x['libelle'], 'court' => $x['court'],
             'du' => $x['du'], 'au' => $x['au'], 'tous' => !empty($x['tous']),
             'portee' => !empty($x['tous']) ? 'Toutes les boutiques' : 'Votre boutique' . ($autres ? ' et ' . $autres . ' autre' . ($autres > 1 ? 's' : '') : ''),
-            'mention' => sfMention($x, $nom, 'fr'), 'mentionNl' => sfMention($x, $nom, 'nl')];
+            'mention' => sfMention($x, $nom, 'fr'), 'mentionNl' => sfMention($x, $nom, 'nl'),
+            // Le néerlandais (11/12/2026), et la mention sans ses dates, pour un texte qui les dit déjà.
+            'libelleNl' => (string) ($x['libelleNl'] ?? $x['libelle']), 'courtNl' => (string) ($x['courtNl'] ?? $x['court']),
+            'mentionLieu' => sfMention(['du' => null, 'au' => null] + $x, $nom, 'fr'), 'mentionLieuNl' => sfMention(['du' => null, 'au' => null] + $x, $nom, 'nl')];
     }
     return $out;
 }
@@ -743,6 +749,48 @@ function sfMention(array $x, string $boutique, string $L): string
     }
     $q = $du && $au ? 'du ' . $d($du) . ' au ' . $d($au) : ($au ? 'jusqu’au ' . $d($au) : ($du ? 'à partir du ' . $d($du) : ''));
     return 'Offre valable ' . implode(', ', array_filter([$q, !empty($x['tous']) ? 'dans toutes les boutiques' : 'à ' . $boutique])) . '.';
+}
+
+/**
+ * La période d'un modèle (« du {du} au {au} », « van {du} tot {au} ») face à celle d'une promotion du réseau, le jour du
+ * post (11/12/2026, maquette consultant_BO panel/docs/maquettes/posts-texte-promo, Sam : « oui ») : déjà commencée ou
+ * sans début, « jusqu’au {au} » ; sans fin, la période se tait — rien n'est inventé.
+ */
+function sfPeriodeTexte(string $t, ?string $du, ?string $au, string $jour): string
+{
+    if ($du && $au && $du >= $jour) { return $t; }
+    $mots = [['du', 'au', 'jusqu’au'], ['van', 'tot', 'tot']];
+    foreach ($mots as [$a, $b, $jusque]) {
+        $t = (string) preg_replace('/(?<!\p{L})' . $a . '[ \t]+\{du\}[ \t]+' . $b . '[ \t]+\{au\}/u', $au ? $jusque . ' {au}' : "\x00", $t);
+    }
+    // Sans fin : la période retirée avec ce qui l'introduit (« , »), la ponctuation remise d'aplomb.
+    $t = (string) preg_replace('/[ \t]*[,;–—-]?[ \t]*\x00/u', '', $t);
+    return (string) preg_replace(['/[ \t]{2,}/u', '/[ \t]+([.,;])/u'], [' ', '$1'], $t);
+}
+
+/** La première langue d'une boutique : « nl » pour une boutique flamande, sinon « fr ». */
+function sfLangue(array $s): string
+{
+    return (string) (((array) (($s['langs'] ?? null) ?: ['fr']))[0] ?? 'fr') === 'nl' ? 'nl' : 'fr';
+}
+
+/** Une phrase qui finit par un point (« 4 + 1 offert (Cougnou). ») ; finie par une ponctuation, telle quelle. */
+function sfPoint(string $t): string
+{
+    $t = rtrim($t);
+    return $t === '' || preg_match('/[.!?…:]$/u', $t) ? $t : $t . '.';
+}
+
+/**
+ * Le libellé et la mention d'une promotion du réseau, au bout du texte d'un post (`$L` : fr ou nl). Le texte qui dit déjà
+ * la période (son modèle a {du} {au}) reçoit la mention sans ses dates.
+ */
+function sfAjouterPromo(string $t, array $api, string $L, bool $datesDites): string
+{
+    $nl = $L === 'nl';
+    $lib = (string) ($nl ? ($api['libelleNl'] ?? $api['libelle'] ?? '') : ($api['libelle'] ?? ''));
+    $men = (string) ($datesDites ? ($api[$nl ? 'mentionLieuNl' : 'mentionLieu'] ?? $api[$nl ? 'mentionNl' : 'mention'] ?? '') : ($api[$nl ? 'mentionNl' : 'mention'] ?? ''));
+    return sfAjouter(sfAjouter($t, trim($lib) !== '' ? sfPoint($lib) : ''), $men);
 }
 
 /** Ajoute un bloc au texte du post : avant la ligne {lien} s'il y en a une (le lien reste en dernier), sinon à la fin. */
@@ -863,8 +911,11 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
 
     // Période
     $du = null; $au = null;
-    if (!empty($tpl['period']) && $api && !empty($api['du']) && !empty($api['au'])) {
-        // Les dates sont celles de la promotion du réseau.
+    if (!empty($tpl['period']) && $api && ($api['genre'] ?? '') === 'promotion') {
+        // Les dates sont celles de la promotion du réseau ; sans dates chez TF Buddy, aucune n'est inventée (11/12/2026).
+        $du = !empty($api['du']) ? (string) $api['du'] : null; $au = !empty($api['au']) ? (string) $api['au'] : null;
+        if ($promo) { $promo += ['from' => $du, 'to' => $au]; }
+    } elseif (!empty($tpl['period']) && $api && !empty($api['du']) && !empty($api['au'])) {
         $du = (string) $api['du']; $au = (string) $api['au'];
         if ($promo) { $promo += ['from' => $du, 'to' => $au]; }
     } elseif (!empty($tpl['period'])) {
@@ -1029,14 +1080,27 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
 
     $vars = ['produit' => $prod['name'] ?? '', 'prix' => $sansPrix ? '' : ($prod['price'] ?? ''), 'remise' => $kind === 'remise' ? $promo['value'] : '',
         'offre' => $kind === 'offre' ? $promo['value'] : '', 'prix_promo' => $kind === 'prix' ? $promo['value'] : '', 'du' => $du ? sfDate($du) : '', 'au' => $au ? sfDate($au) : '', 'libre' => $libre];
-    $varsNl = array_replace($vars, ['produit' => $prod['nameNl'] ?? ($prod['name'] ?? '')]);
+    $varsNl = array_replace($vars, ['produit' => ($prod['nameNl'] ?? '') !== '' ? $prod['nameNl'] : ($prod['name'] ?? '')]);
+    if ($kind === 'offre' && !$api && defined('SOC_VA_OFFRES_NL')) { $varsNl['offre'] = SOC_VA_OFFRES_NL[(string) $vars['offre']] ?? $vars['offre']; }
     // L'offre de TFBuddy : son libellé dans le texte, puis sa mention (dates, boutiques), avant le lien.
     $sp = static fn (string $t): string => $sansPrix ? sfSansPrix($t) : $t;
-    $texte = sfRemplir($sp((string) ($tpl['text'] ?? '')), $vars); $texteNl = sfRemplir($sp((string) ($tpl['textNl'] ?? '')), $varsNl);
-    if ($api) {
+    // Une promotion du réseau (11/12/2026) : sa période au jour du post (« jusqu’au … », rien d'inventé), sa forme courte en
+    // néerlandais, son libellé et sa mention dans chaque langue — sans les dates si le texte les dit déjà.
+    $estPromo = $api && ($api['genre'] ?? '') === 'promotion';
+    $pt = static fn (string $t): string => $estPromo && !empty($tpl['period']) ? sfPeriodeTexte($t, $du, $au, $date) : $t;
+    if ($estPromo && $kind === 'offre') { $varsNl['offre'] = (string) ($api['courtNl'] ?? '') !== '' ? (string) $api['courtNl'] : $court; }
+    $texte = sfRemplir($pt($sp((string) ($tpl['text'] ?? ''))), $vars); $texteNl = sfRemplir($pt($sp((string) ($tpl['textNl'] ?? ''))), $varsNl);
+    $datesDites = !empty($tpl['period']) && preg_match('/\{(?:du|au)\}/', (string) ($tpl['text'] ?? '') . (string) ($tpl['textNl'] ?? '')) === 1;
+    if ($estPromo) {
+        $texte = sfAjouterPromo($texte, $api, 'fr', $datesDites);
+        if (trim($texteNl) !== '') { $texteNl = sfAjouterPromo($texteNl, $api, 'nl', $datesDites); }
+    } elseif ($api) {
         $texte = sfAjouter(sfAjouter($texte, (string) $api['libelle']), (string) ($api['mention'] ?? ''));
         if (trim($texteNl) !== '') { $texteNl = sfAjouter($texteNl, (string) ($api['mentionNl'] ?? '')); }
     }
+    // Une boutique flamande (sa première langue, le néerlandais) : les posts de l'Assistant IA partent en néerlandais seul
+    // (11/12/2026, Sam : « Halle toujours tout en néerlandais »), quand le modèle a son texte néerlandais.
+    if (($session['via'] ?? '') === 'assistant' && !$troop && sfLangue($s) === 'nl' && trim($texteNl) !== '') { $texte = ''; }
     // Trooper : ses textes, et la mention de la promotion du réseau (dates, boutiques) ajoutée comme pour un modèle.
     $trTexte = static function (array $paire) use ($api): array {
         $m = static fn (string $t, string $k): string => $api && $t !== '' ? sfAjouter($t, (string) ($api[$k] ?? '')) : $t;

@@ -1021,7 +1021,7 @@ check('relues : un post par jour demandé, modèle inconnu, photo à déposer et
 check('relues : heure ramenée dans la plage, remise dans ses bornes, période par défaut autour du jour', $pa['heure'] === '20:00' && $pa['remise'] === 30 && $pa['du'] === $jA
     && $pa['au'] === date('Y-m-d', strtotime($jA . ' +6 days')) && $pa['erreurs'] === [], json_encode($pa));
 check('relues : offre hors liste remplacée par celle du modèle, période ramenée à 14 jours, texte tel que publié', $pb['offre'] === '4+1'
-    && (int) round((strtotime($pb['au']) - strtotime($pb['du'])) / 86400) + 1 === 14 && $pb['au'] >= $jB && str_contains($pb['texte'], '4+1 sur Brioche croustillante chez L’Atelier By Halle')
+    && (int) round((strtotime($pb['au']) - strtotime($pb['du'])) / 86400) + 1 === 14 && $pb['au'] >= $jB && str_contains($pb['texte'], '4+1 op Krokante brioche bij L’Atelier By Halle')  // Halle : en néerlandais (11/12/2026)
     && !str_contains($pb['texte'], '{') && $pb['titre'] === '4+1 · Brioche croustillante', json_encode($pb));
 // Un produit hors catalogue : gardé, mais dit (à reprendre dans « Modifier »).
 $cmReponse = [200, ['humeur' => $cmHumeur, 'phrase' => 'Tiens.', 'budget' => $cmBudget, 'propositions' => [['jour' => $jA, 'heure' => '10:00', 'modele' => 'fp-produit', 'produit' => 'p999', 'idee' => '?']]]];
@@ -1284,7 +1284,7 @@ check('relues : un post par jour, le modèle à texte libre écarté, la remise 
 $abImg = (string) base64_decode(substr((string) ($abPr[0]['image'] ?? ''), strlen('data:image/jpeg;base64,')));
 $abDim = $abImg !== '' ? (array) @getimagesizefromstring($abImg) : [];
 check('chaque proposition a son aperçu dessiné par le serveur (4:5, JPEG réduit à 540 × 675 px), ses canaux, le texte du modèle', str_starts_with((string) $abPr[0]['image'], 'data:image/jpeg;base64,')
-    && ($abDim[0] ?? 0) === 540 && ($abDim[1] ?? 0) === 675 && $abPr[0]['canaux'] === ['fb' => true, 'ig' => true] && str_contains($abPr[0]['texte'], 'Brioche croustillante') && $abPr[0]['modeleNom'] === 'Produit du jour'
+    && ($abDim[0] ?? 0) === 540 && ($abDim[1] ?? 0) === 675 && $abPr[0]['canaux'] === ['fb' => true, 'ig' => true] && str_contains($abPr[0]['texte'], 'Krokante brioche') && $abPr[0]['modeleNom'] === 'Produit du jour'
     && count($abP['semaines']) >= 2 && $abP['phrase'] === 'Voilà trois posts.', json_encode([$abDim, $abPr[0]['canaux'] ?? null, $abPr[0]['texte'] ?? null, $abP['semaines'] ?? null]));
 $abRep = [402, ['erreur' => 'Le budget du mois du community manager est épuisé pour cette boutique.', 'type' => 'budget']];
 [$code, $x] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => [$abA]]);
@@ -3319,13 +3319,23 @@ $d3 = $jj(3);
 [$code, $b] = $fr('POST', '/franchise/posts', ['template' => 'fp-produit', 'product' => 'p1', 'offre' => ['genre' => 'promotion', 'id' => 951], 'fb' => true, 'ig' => false, 'date' => $d3, 'time' => '10:00', 'visual' => $vis]);
 $po = socItem('posts', (string) ($b['post']['id'] ?? ''));
 check('produit du jour + bundle du réseau : libellé et mention dans le texte, offre gardée pour la vérification à la publication', $code === 200
-    && str_contains($po['text'], "\nBundle : 2 × Brioche croustillante = 9,90 €\nOffre valable dans toutes les boutiques.") && ($po['offre']['id'] ?? null) === 951 && ($po['offre']['genre'] ?? '') === 'promotion'
+    && str_contains($po['text'], "\nBundle : 2 × Brioche croustillante = 9,90 €.\nOffre valable dans toutes les boutiques.") && ($po['offre']['id'] ?? null) === 951 && ($po['offre']['genre'] ?? '') === 'promotion'
     && ($po['promo']['label'] ?? '') === '9,90 €' && str_contains($po['textNl'], 'Aanbod geldig in alle winkels.'), json_encode([$code, $b, $po['text'] ?? null]));
 [$code, $b] = $fr('POST', '/franchise/posts', ['template' => 'fp-offre', 'product' => 'p1', 'offre' => ['genre' => 'promotion', 'id' => 950], 'from' => $jj(40), 'to' => $jj(41), 'fb' => true, 'date' => $d3, 'time' => '11:00', 'visual' => $vis]);
 $po2 = socItem('posts', (string) ($b['post']['id'] ?? ''));
-check('offre spéciale avec la promotion du réseau : {offre} = 4+1, ses dates (pas celles saisies), sa mention', $code === 200
-    && str_starts_with($po2['text'], '4+1 sur Brioche croustillante chez L’Atelier By {ville}, du ' . date('d/m', strtotime($jj(-1)))) && ($po2['promo']['to'] ?? '') === $jj(20)
-    && str_contains($po2['text'], 'Offre valable du ') && ($po2['offre']['id'] ?? null) === 950, json_encode([$code, $b, $po2['text'] ?? null]));
+// La promotion a commencé hier (11/12/2026, maquette posts-texte-promo) : « jusqu’au … », et la mention ne répète pas les dates.
+check('offre spéciale avec la promotion du réseau déjà commencée : {offre} = 4+1, « jusqu’au » sa fin (pas les dates saisies), sa mention sans dates', $code === 200
+    && str_starts_with($po2['text'], '4+1 sur Brioche croustillante chez L’Atelier By {ville}, jusqu’au ' . date('d/m', strtotime($jj(20))) . ' !') && ($po2['promo']['to'] ?? '') === $jj(20)
+    && str_contains($po2['text'], "\n4 + 1 offert (Brioche croustillante).\nOffre valable à Halle.") && !str_contains($po2['text'], 'Offre valable du ')
+    && str_starts_with($po2['textNl'], '4+1 op Krokante brioche bij L’Atelier By {ville}, tot ' . date('d/m', strtotime($jj(20))) . '!')
+    && str_contains($po2['textNl'], 'Aanbod geldig in Halle.') && ($po2['offre']['id'] ?? null) === 950, json_encode([$code, $b, $po2['text'] ?? null, $po2['textNl'] ?? null], JSON_UNESCAPED_UNICODE));
+[$code, $b] = $fr('POST', '/franchise/posts', ['template' => 'fp-offre', 'product' => 'p1', 'offre' => ['genre' => 'promotion', 'id' => 951], 'fb' => true, 'date' => $d3, 'time' => '11:30', 'visual' => $vis]);
+$po3 = socItem('posts', (string) ($b['post']['id'] ?? ''));
+check('une promotion du réseau sans dates sur un modèle à période : aucune période inventée (ni au texte, ni gardée), la mention sans dates', $code === 200
+    && str_starts_with((string) ($po3['text'] ?? ''), '9,90 € sur Brioche croustillante chez L’Atelier By {ville} !') && !str_contains((string) $po3['text'], ' au ')
+    && str_starts_with((string) $po3['textNl'], '9,90 € op Krokante brioche bij L’Atelier By {ville}!') && array_key_exists('from', $po3['fields'] ?? []) && $po3['fields']['from'] === null && $po3['fields']['to'] === null
+    && str_contains((string) $po3['text'], 'Offre valable dans toutes les boutiques.'), json_encode([$code, $b, $po3['text'] ?? null, $po3['textNl'] ?? null], JSON_UNESCAPED_UNICODE));
+if ($po3) { socItemDelete('posts', (string) $po3['id']); socUnqueue((string) $po3['id']); }
 check('à la publication : la promotion relue dans TFBuddy (encore valable : rien à redire)', socVerifierOffres($po2, '4') === []);
 $offreRefus = static function (array $patch, string $attendu) use ($fr, $vis, $d3): bool {
     [$code, $b] = $fr('POST', '/franchise/posts', array_merge(['template' => 'fp-produit', 'product' => 'p1', 'fb' => true, 'date' => $d3, 'time' => '12:00', 'visual' => $vis], $patch));
@@ -3474,6 +3484,35 @@ check('promotions : la clé ignore l’ordre des boutiques et la casse du nom ; 
     $cleA === socPromoCle(['nom' => 'café', 'libelle' => 'Café', 'court' => '', 'shops' => ['5', '4'], 'produits' => [1]])
     && (socPromotionNorm(['id' => 7, 'promotion_type' => 'QUANTITY', 'name' => 'Café', 'quantity_promotion' => ['mechanism_type' => 'BUY_X_GET_Y', 'bundle_quantity' => 3, 'free_quantity' => 1]])['court'] ?? '') === '3 pour 2',
     $cleA);
+// Le texte des posts en promotion (11/12/2026, maquette consultant_BO panel/docs/maquettes/posts-texte-promo, Sam : « oui »,
+// « bandeau jusqu’au », « Halle toujours tout en néerlandais »).
+$pnCad = socPromotionNorm(['id' => 39, 'promotion_type' => 'BUY_X_GET_Y', 'name' => 'Sapin', 'trigger' => ['quantity' => 20, 'product_ids' => [10], 'products' => [['name' => 'Cougnou']]],
+    'reward' => ['type' => 'FREE', 'quantity' => 1, 'product_ids' => [11], 'products' => [['name' => 'Sapin']]]]);
+$pnMeme = socPromotionNorm(['id' => 24, 'promotion_type' => 'BUY_X_GET_Y', 'name' => 'Cougnou 4+1', 'trigger' => ['quantity' => 4, 'product_ids' => [10], 'products' => [['name' => 'Cougnou']]],
+    'reward' => ['type' => 'FREE', 'quantity' => 1, 'product_ids' => [10], 'products' => [['name' => 'Cougnou']]]]);
+check('promotion dont le cadeau est un autre produit : le cadeau retenu, « 1 gratis » et son libellé en néerlandais ; le même produit : pas de cadeau, « 4 + 1 gratis »',
+    ($pnCad['cadeau']['produits'] ?? null) === [11] && $pnCad['court'] === '1 offert' && $pnCad['courtNl'] === '1 gratis' && $pnCad['libelleNl'] === '20 Cougnou gekocht = 1 Sapin gratis'
+    && $pnMeme['cadeau'] === null && $pnMeme['courtNl'] === '4+1' && $pnMeme['libelleNl'] === '4 + 1 gratis (Cougnou)'
+    && (socPromotionNorm(['id' => 7, 'promotion_type' => 'QUANTITY', 'name' => 'Café', 'quantity_promotion' => ['mechanism_type' => 'BUY_X_GET_Y', 'bundle_quantity' => 3, 'free_quantity' => 1]])['courtNl'] ?? '') === '3 voor 2',
+    json_encode([$pnCad, $pnMeme], JSON_UNESCAPED_UNICODE));
+$pdCad = ['tous' => true, 'shops' => []] + $pnCad;
+check('promotion dont le cadeau est un autre produit : proposée sur le produit offert seulement, pas sur ce qu’on achète',
+    sfPromotionsDe('4', ['apiId' => 10, 'categoryId' => 0], [$pdCad]) === [] && count(sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])) === 1
+    && count(sfPromotionsDe('4', ['apiId' => 10, 'categoryId' => 0], [['tous' => true, 'shops' => []] + $pnMeme])) === 1
+    && (sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])[0]['mentionLieu'] ?? '') === 'Offre valable dans toutes les boutiques.');
+$tFr = '{offre} sur {produit} chez L’Atelier By {ville}, du {du} au {au} !'; $tNl = '{offre} op {produit} bij L’Atelier By {ville}, van {du} tot {au}!';
+check('la période d’un modèle au jour du post : à venir telle quelle ; commencée, « jusqu’au » ; sans fin, tue (français, néerlandais)',
+    sfPeriodeTexte($tFr, '2026-12-14', '2026-12-20', '2026-12-14') === $tFr
+    && sfPeriodeTexte($tFr, '2026-10-18', '2027-01-31', '2026-12-14') === '{offre} sur {produit} chez L’Atelier By {ville}, jusqu’au {au} !'
+    && sfPeriodeTexte($tNl, '2026-10-18', '2027-01-31', '2026-12-14') === '{offre} op {produit} bij L’Atelier By {ville}, tot {au}!'
+    && sfPeriodeTexte($tFr, null, null, '2026-12-14') === '{offre} sur {produit} chez L’Atelier By {ville} !'
+    && sfPeriodeTexte($tNl, null, null, '2026-12-14') === '{offre} op {produit} bij L’Atelier By {ville}!'
+    && sfPeriodeTexte($tFr, null, '2027-01-31', '2026-12-14') === '{offre} sur {produit} chez L’Atelier By {ville}, jusqu’au {au} !'
+    && sfPoint('4 + 1 offert (Cougnou)') === '4 + 1 offert (Cougnou).' && sfPoint('Bundle !') === 'Bundle !');
+check('le bandeau d’une promotion du réseau déjà commencée : « Jusqu’au … » ; à venir, « Du … au … » ; sans jour du post, comme avant',
+    socVaPeriode('2026-10-18', '2027-01-31', 'fr', '2026-12-14') === 'Jusqu’au dimanche 31 janvier' && socVaPeriode('2026-10-18', '2027-01-31', 'nl', '2026-12-14') === 'Tot zondag 31 januari'
+    && str_starts_with(socVaPeriode('2026-12-14', '2026-12-20', 'fr', '2026-12-14'), 'Du lundi 14') && str_starts_with(socVaPeriode('2026-10-18', '2027-01-31', 'fr'), 'Du dimanche 18 octobre')
+    && socVaPeriode(null, null, 'fr', '2026-12-14') === '');
 $ids = array_column($tp['propositions'] ?? [], 'id');
 $parId = array_column($tp['propositions'] ?? [], null, 'id');
 check('propositions : la gamme qui finit dans 5 jours d’abord, la promotion du réseau valable chez Halle, la caisse du mois dernier', $code === 200
@@ -3951,18 +3990,19 @@ $apx = static function (array $p) use ($fr, $pvJour): array {
 };
 [$code, $a0] = $apx(['modele' => 'fp-produit', 'mise' => 'prix', 'sansPrix' => true]);
 check('aperçu sans prix : le texte sans le prix, « Le prix » devient la Vitrine (rien à écrire en grand), redessiné', $code === 200 && $a0['sansPrix'] === true
-    && $a0['mise'] === 'vitrine' && !str_contains((string) $a0['texte'], '€') && str_starts_with((string) $a0['texte'], 'Brioche croustillante chez L’Atelier By Halle')
+    && $a0['mise'] === 'vitrine' && !str_contains((string) $a0['texte'], '€') && str_starts_with((string) $a0['texte'], 'Krokante brioche bij L’Atelier By Halle')
     && preg_match('#^data:image/jpeg;base64,#', (string) $a0['image']) === 1, json_encode([$code, array_diff_key($a0, ['image' => 1])], JSON_UNESCAPED_UNICODE));
 [$code, $a1] = $apx(['modele' => 'fp-produit', 'promotion' => 901]);
 check('aperçu avec la promotion du réseau sur un modèle sans remise : le modèle reste, le libellé et la mention au texte, la promotion dite, la clé la porte',
     $code === 200 && $a1['modele'] === 'fp-produit' && ($a1['promotion']['id'] ?? 0) === 901 && ($a1['promotion']['court'] ?? '') === '2+1'
-    && str_contains((string) $a1['texte'], '2 brioches achetées, la 3e offerte') && str_contains((string) $a1['texte'], 'Offre valable') && str_contains((string) $a1['texte'], '4,20 €')
+    && str_contains((string) $a1['texte'], '2 brioches achetées, la 3e offerte.') && str_contains((string) $a1['texte'], 'Aanbod geldig van ') && str_contains((string) $a1['texte'], '4,20 €')
     && str_ends_with((string) $a1['cle'], '|p901') && $a1['erreurs'] === [] && preg_match('#^data:image/jpeg;base64,#', (string) $a1['image']) === 1,
     json_encode([$code, array_diff_key($a1, ['image' => 1])], JSON_UNESCAPED_UNICODE));
 [$code, $a2] = $apx(['modele' => 'fp-remise', 'remise' => 20, 'promotion' => 901, 'sansPrix' => true]);
 check('promotion choisie sur « Promotion en % » : le post passe au modèle des promotions (Offre spéciale, {offre} = 2+1, les dates de la promotion), sans remise',
     $code === 200 && $a2['modele'] === 'fp-offre' && $a2['offre'] === '2+1' && $a2['remise'] === null && $a2['du'] === $jT(0) && $a2['au'] === $jT(12)
-    && str_starts_with((string) $a2['texte'], '2+1 sur Brioche croustillante') && $a2['erreurs'] === [], json_encode([$code, array_diff_key($a2, ['image' => 1])], JSON_UNESCAPED_UNICODE));
+    && str_starts_with((string) $a2['texte'], '2+1 op Krokante brioche bij L’Atelier By Halle, tot ' . date('d/m', strtotime($jT(12))) . '!')
+    && str_contains((string) $a2['texte'], "\nAanbod geldig in alle winkels.") && $a2['erreurs'] === [], json_encode([$code, array_diff_key($a2, ['image' => 1])], JSON_UNESCAPED_UNICODE));
 [, $a3] = $apx(['modele' => 'fp-produit', 'promotion' => 903]);
 [, $a4] = $apx(['modele' => 'fp-produit', 'promotion' => 902]);
 check('une promotion qui ne commence qu’après le post, ou d’une autre boutique : dite, pas de visuel', str_contains(implode(' ', $a3['erreurs'] ?? []), 'ne commence que le')
@@ -3992,8 +4032,9 @@ $nPosts = count(socItems('posts'));
 $pkpP = socItem('posts', (string) ($pkp['resultats'][0]['id'] ?? '-'));
 check('programmer sans prix avec la promotion du réseau : relue encore par la route des franchisés (gardée pour la publication), le texte sans prix avec son libellé',
     $code === 200 && $pkp['programmes'] === 1 && ($pkpP['offre']['id'] ?? 0) === 901 && ($pkpP['offre']['genre'] ?? '') === 'promotion' && !empty($pkpP['fields']['sansPrix'])
-    && str_contains((string) $pkpP['text'], '2 brioches achetées') && !str_contains((string) $pkpP['text'], '4,20') && count(socItems('posts')) === $nPosts + 1,
-    json_encode([$code, $pkp, $pkpP['text'] ?? null], JSON_UNESCAPED_UNICODE));
+    && $pkpP['text'] === '' && str_contains((string) $pkpP['textNl'], '2 brioches achetées') && !str_contains((string) $pkpP['textNl'], '4,20') && count(socItems('posts')) === $nPosts + 1
+    && socMessage($pkpP, socShop('4')) !== '' && !str_contains(socMessage($pkpP, socShop('4')), ' chez '),
+    json_encode([$code, $pkp, $pkpP['text'] ?? null, $pkpP['textNl'] ?? null], JSON_UNESCAPED_UNICODE));
 [$code, $pkp2] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [['jour' => $jT(6), 'heure' => '12:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'promotion' => 902]]]);
 check('programmer avec une promotion d’une autre boutique : refusé pour lui seul, rien de créé', $code === 200 && $pkp2['programmes'] === 0
     && str_contains((string) $pkp2['resultats'][0]['erreur'], 'ne vaut plus') && count(socItems('posts')) === $nPosts + 1, json_encode($pkp2, JSON_UNESCAPED_UNICODE));
@@ -4079,7 +4120,7 @@ check('brief : Troop le reçoit (but, sans prix, un produit par post) et ne voit
     json_encode([$code, $bp['error'] ?? null, $bAppels[0]['demande'] ?? null, array_column($bCtx['modeles'] ?? [], 'id'), array_column($bCtx['catalogue'] ?? [], 'id'), $bIds], JSON_UNESCAPED_UNICODE));
 check('brief : chaque proposition relue — le modèle du brief (pas de remise), un produit du brief par post, sans prix (ni « € » dans le texte), « En vitrine » puis « Le rendez-vous »',
     count($bPr) === count($bJours) && count($bJours) === 2 && array_column($bPr, 'modele') === ['fp-produit', 'fp-produit'] && array_column($bPr, 'remise') === [null, null]
-    && array_column($bPr, 'sansPrix') === [true, true] && !str_contains($bPr[0]['texte'] . $bPr[1]['texte'], '€') && str_contains($bPr[0]['texte'], 'chez L’Atelier By')
+    && array_column($bPr, 'sansPrix') === [true, true] && !str_contains($bPr[0]['texte'] . $bPr[1]['texte'], '€') && str_contains($bPr[0]['texte'], 'bij L’Atelier By')
     && array_column($bPr, 'mise') === ['vitrine', 'rdv'] && array_column($bPr, 'fond') === ['creme', 'noir'] && in_array($bPr[0]['produit'], $bIds, true)
     && (count($bIds) < 2 || $bPr[0]['produit'] !== $bPr[1]['produit']) && preg_match('#^data:image/jpeg;base64,#', (string) $bPr[0]['image']) === 1 && $bPr[0]['erreurs'] === [],
     json_encode(array_map(static fn ($p) => array_diff_key($p, ['image' => 1]), $bPr), JSON_UNESCAPED_UNICODE));

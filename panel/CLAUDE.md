@@ -993,6 +993,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     un modèle à remise ou à prix passe au modèle à promotion (`fp-offre`), « Aucune promotion » rend le modèle d'avant.
     Le Marketing relit tout (dates, mention, offre du post). Gestes au banc : `node
     docs/maquettes/posts-prix-promos/capturer-code.cjs <banc> <rendus>`, captures `code-*.png`.
+    **Le texte des posts en promotion** (11/12/2026, Sam : « Oui, bandeau jusqu'au », « Halle toujours tout en
+    néerlandais » ; `docs/maquettes/posts-texte-promo`) : une promotion déjà commencée dit « jusqu'au … » au texte et au
+    bandeau, une promotion sans dates n'a plus de période inventée, le libellé finit par un point et la mention ne répète
+    pas les dates ; une promotion dont le cadeau est un autre produit ne se propose que sur lui ; à une boutique flamande
+    (Halle), texte et pastille en néerlandais, publiés en néerlandais seul. Tout au Marketing ; ici, la carte garde ses
+    lignes (`.ia-post .t`, `pre-line`).
   - **Le brief des posts** (10/12/2026, Sam : « ça doit être un vrai community manager qui demande via l'assistant ce que
     le franchisé veut, quel est le but », « on devrait aussi pouvoir avoir quelques templates » ; maquettes
     `docs/maquettes/assistant-cm-brief` et `posts-modeles`, « Code avec les recos », « Six modèles en 4:5 ») : le bloc

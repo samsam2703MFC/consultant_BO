@@ -3227,7 +3227,7 @@ body.ia-ouvert{overflow:hidden}
 .ia-post .v{display:flex;align-items:center;justify-content:center;background:var(--color-background-secondary);color:var(--muted);font-size:12px}
 .ia-post div{padding:10px 12px 12px;font-size:12.5px;line-height:1.45}
 .ia-post b{display:block;font-weight:400;font-size:14px;margin-bottom:2px}
-.ia-post p{margin:0 0 8px}.ia-post .m{color:var(--muted);font-size:12px}.ia-post .t{margin:8px 0}
+.ia-post p{margin:0 0 8px}.ia-post .m{color:var(--muted);font-size:12px}.ia-post .t{margin:8px 0;white-space:pre-line}
 .ia-post .ok{color:var(--green)}.ia-post .att{color:var(--prize-ink)}.ia-post .ko{color:var(--stop)}
 .ia-post .l{display:flex;gap:14px}.ia-post .l button{border:0;background:none;padding:0;font:inherit;font-size:12px;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .ia-post .l button:disabled{color:var(--muted);cursor:default}

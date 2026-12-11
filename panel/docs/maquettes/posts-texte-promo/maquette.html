@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Le texte des posts en promotion du réseau</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<style>
+  /* Maquette seulement. Les cartes sont celles des posts prêts du dashboard (.ia-post) ; les visuels et les textes « avant »
+   * sont ceux rendus en ligne le 11/12/2026 avec les vraies promotions de TF Buddy (sonde en lecture seule). */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif}
+  .scene{width:1180px;margin:24px auto;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:24px 28px}
+  h2{font-weight:400;font-size:22px;margin:0 0 6px}
+  .lede{margin:0 0 14px;font-size:14px;color:var(--muted,#7A7068)}
+  .cas{display:grid;grid-template-columns:200px 1fr 1fr;gap:18px;align-items:start;padding:18px 0;border-top:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .cas h3{font-weight:400;font-size:15px;margin:0 0 6px}
+  .cas .q{font-size:12.5px;color:var(--muted,#7A7068);line-height:1.45;margin:0}
+  .col small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#7A7068);margin-bottom:6px}
+  .col.apres small{color:var(--accent,#8D1D2C)}
+  .ia-post{max-width:420px}
+  .ia-post img{aspect-ratio:4/5}
+  .ia-post .v{aspect-ratio:auto;height:90px}
+  /* Le texte publié, ses lignes gardées (après : pre-line ; avant : comme en ligne, les lignes collées). */
+  .apres .ia-post .t{white-space:pre-line}
+  .ia-post .pp-pro{color:var(--accent,#8D1D2C)}
+  .publie{margin:8px 0 0;font-size:12px;color:var(--muted,#7A7068)}
+  .publie pre{font:inherit;white-space:pre-wrap;margin:4px 0 0;padding:8px 10px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;color:var(--ink,#232220);background:var(--color-background-secondary,#F7F4EF)}
+  mark{background:none;color:var(--accent,#8D1D2C)}
+  del{color:var(--muted,#7A7068)}
+</style>
+</head>
+<body>
+<div class="scene" id="s"></div>
+<script>
+const carte = (img, modele, texte, promo, avant) => `<article class="ia-post">${img ? `<img alt="" src="img/${img}">` : '<div class="v">le visuel ne change pas</div>'}<div>
+  <b><span class="m">pas encore au calendrier</span></b><span class="m">Modèle « ${modele} » · Facebook et Instagram</span>
+  <p class="t">${avant ? texte.replace(/\n/g, ' ') : texte}</p>
+  <p class="m i">Gamme « Noël &amp; Nouvel An »<br><span class="pp-pro">${promo}</span></p><span class="l"><button type="button">Retirer</button></span></div></article>`;
+const publie = t => `<div class="publie">Publié sur Facebook et Instagram :<pre>${t}</pre></div>`;
+
+const CAS = [
+  { titre: '1 · Cougnou 4+1 (#24), Halle, post du 12/12',
+    q: 'La promotion a commencé le 18/10 : le texte l’annonce « du 18/10 », puis redit les dates. Sur la carte, les trois lignes se collent : « … 31/01 ! 4 + 1 offert (Cougnou) Offre valable … ».',
+    img: '4-avec-fp-offre_p4100001_abricot_prix_p24.jpg', modele: 'Offre spéciale',
+    promo: 'Promotion du réseau « Cougnou 4+1 » · du 18 octobre au 31 janvier',
+    avant: '4+1 sur Cougnou - Sucre chez L’Atelier By Halle, du 18/10 au 31/01 !\n4 + 1 offert (Cougnou)\nOffre valable du 18/10/2026 au 31/01/2027, dans toutes les boutiques.',
+    apres: '4+1 sur Cougnou - Sucre chez L’Atelier By Halle, <mark>jusqu’au 31/01</mark> !\n4 + 1 offert (Cougnou)<mark>.</mark>\nOffre valable dans toutes les boutiques.' },
+  { titre: '2 · « 1 offert » (#39), Corbais : 20 cougnous achetés, le sapin offert',
+    q: 'Le cadeau est un autre produit. Sur un cougnou, « 1 offert sur Cougnou » dit le contraire de l’offre. Proposé : cette promotion ne se propose que sur le produit offert (le sapin), où « 1 offert » est vrai.',
+    img: '2-avec-fp-offre_p4100001_abricot_prix_p39.jpg', modele: 'Offre spéciale', imgApres: 'c-2-p39-vitrine.jpg',
+    promo: 'Promotion du réseau « Cougnous &amp; Peperkoek » · du 31 octobre au 30 décembre',
+    avant: '1 offert sur Cougnou - Sucre chez L’Atelier By Corbais, du 31/10 au 30/12 !\n20 Cougnou achetés = 1 Sapin de Noel en pain d\'épice offert\nOffre valable du 31/10/2026 au 30/12/2026, à Corbais.',
+    apres: '1 offert sur <mark>Sapin de Noel en pain d\'épice</mark> chez L’Atelier By Corbais, <mark>jusqu’au 30/12</mark> !\n20 Cougnou achetés = 1 Sapin de Noel en pain d\'épice offert<mark>.</mark>\nOffre valable à Corbais.',
+    noteApres: 'Sur les cougnous de Corbais, il reste la promotion 4+1 (#24). Le visuel est le même dessin, sur le produit offert.' },
+  { titre: '3 · Une promotion sans dates dans TF Buddy (ex. #30 « 4+1 » Cinnamon rolls)',
+    q: 'Sans dates, le modèle en invente une : la semaine qui suit le post (« du 12/12 au 18/12 »), au texte et au bandeau du visuel. Proposé : pas de période, ni au texte ni au visuel. Aucune n’est dans une gamme en vente aujourd’hui ; c’est pour la suite.',
+    img: null, modele: 'Offre spéciale',
+    promo: 'Promotion du réseau « 4+1 » · sans dates',
+    avant: '4+1 sur Cinnamon rolls chez L’Atelier By Halle, du 12/12 au 18/12 !\n4 + 1 offert (Cinnamon rolls)\nOffre valable dans toutes les boutiques.',
+    apres: '4+1 sur Cinnamon rolls chez L’Atelier By Halle !\n4 + 1 offert (Cinnamon rolls)<mark>.</mark>\nOffre valable dans toutes les boutiques.',
+    noteAvant: 'Déduit du code (aucune de ces promotions n’est encore dans une gamme en vente) : la période est inventée.' },
+];
+
+document.getElementById('s').innerHTML = `<h2>Le texte des posts en promotion du réseau</h2>
+<p class="lede">À gauche, ce qui part aujourd’hui (relu en ligne le 11/12/2026) ; à droite, la proposition. En bordeaux, ce qui change. Les autres posts ne changent pas.</p>
+${CAS.map(c => `<div class="cas"><div><h3>${c.titre}</h3><p class="q">${c.q}</p></div>
+  <div class="col avant"><small>Aujourd’hui</small>${carte(c.img, c.modele, c.avant, c.promo, true)}${publie(c.avant)}${c.noteAvant ? `<p class="publie">${c.noteAvant}</p>` : ''}</div>
+  <div class="col apres"><small>Proposé</small>${carte(c.imgApres || c.img, c.modele, c.apres, c.promo, false)}${publie(c.apres)}${c.noteApres ? `<p class="publie">${c.noteApres}</p>` : ''}</div></div>`).join('')}`;
+</script>
+</body>
+</html>
