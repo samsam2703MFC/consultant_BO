@@ -7,6 +7,7 @@ namespace Marketing\Service;
 use DateTimeImmutable;
 use DateTimeZone;
 use Marketing\Repository\MediaRepository;
+use Marketing\Repository\MediaTfbRepository;
 use Marketing\Support\Config;
 use Marketing\Support\MediaStore;
 use Marketing\Support\Session;
@@ -542,8 +543,12 @@ final class MediaService
     {
         try {
             (new MediaTfbService(media: $this->media))->mirrorIfStale();
-        } catch (\Throwable) {
-            // La lecture est un plus : jamais une raison de refuser la médiathèque.
+        } catch (\Throwable $e) {
+            // La lecture est un plus : jamais une raison de refuser la médiathèque. La raison est gardée pour l'essai.
+            try {
+                (new MediaTfbRepository())->markChecked(null, MediaTfbService::failure($e));
+            } catch (\Throwable) {
+            }
         }
     }
 
