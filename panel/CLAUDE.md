@@ -975,6 +975,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     pas d'événement), pas de texte libre, pas de story (le visuel est en 4:5). Gestes au banc : `node
     docs/maquettes/posts-variations/capturer-code.cjs <banc> <rendus>` (visuels du vrai dessin, `banc/rendre_code.php`),
     captures `code-1..6-*.png`.
+    **Les six mises en page** (10/12/2026, Sam : « Coder les six » ; maquette `docs/maquettes/posts-gabarits`) : Vitrine,
+    Plein cadre, Le prix, Deux tons, La gamme, L'arche (`SOC_VA_MISES` du Marketing, `AGP_MISES` du relais). Cochées à
+    l'étape des produits (toutes par défaut, `mises` de `…/posts/prets`), un schéma par mise en page sur chaque post et dans
+    le tiroir (« Visuel ») : un clic redessine ; « Plus de variations » change la mise en page et le fond (clé
+    `modele|produit|fond|mise`). **« La gamme »** : un post pour deux ou trois produits cochés d'une même gamme ou campagne,
+    au modèle du réseau `fp-gamme` (texte du réseau ; ni Troop, ni le kit, ni « Créer un post ») ; la proposition porte
+    `produits`, le Marketing vérifie la source. Gestes au banc : `node docs/maquettes/posts-gabarits/capturer-code.cjs
+    <banc> <rendus>`, captures `code-1..6-*.png`.
   - **Le brief des posts** (10/12/2026, Sam : « ça doit être un vrai community manager qui demande via l'assistant ce que
     le franchisé veut, quel est le but », « on devrait aussi pouvoir avoir quelques templates » ; maquettes
     `docs/maquettes/assistant-cm-brief` et `posts-modeles`, « Code avec les recos », « Six modèles en 4:5 ») : le bloc
@@ -982,13 +990,17 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     `AGP_BUTS` ; il décide des jours, `AGP_BUT_JOURS`), les produits (la gamme en cours et les campagnes du réseau,
     « Choisissez pour moi »), le prix (avec ou sans : sans, le Marketing retire le prix du texte et la pastille), une
     promotion (les bornes et les offres des modèles du réseau), combien et quand (1 à 3 semaines, 1 à 3 par semaine), le
-    style (les six modèles de dessin en 4:5, « au choix de l'agent » par défaut). À droite, le brief se remplit
+    style (les mises en page en 4:5, toutes sauf « La gamme », « au choix de l'agent » par défaut). **Fusionné avec les six
+    mises en page d'en ligne** (11/12/2026, Sam : « fusionne avec ce qui est en place », « comme maquette supplémentaire ») :
+    des six modèles de la maquette `posts-modeles`, La sélection, La promotion, Le mot du boulanger et Le rendez-vous
+    s'ajoutent à `SOC_VA_MISES` (dix, `AGP_MISES` ; chacune son fond conseillé), « En vitrine » et « Plein cadre » sont
+    celles d'en ligne ; un post porte `mise`, plus `style`. À droite, le brief se remplit
     (« changer » sur chaque ligne), puis le nombre de posts = rythme × semaines borné par les places du quota
     (`agpBriefJours` au serveur, `iabCalcul` à l'écran, le serveur fait foi). On part d'un modèle : ceux du réseau (réglés
     au Marketing, lus par le calendrier), une campagne du réseau, ou **Mes modèles** du magasin
     (`src/assistant_briefs.php`, table `panel_aia_brief`, 12 au plus, `GET|POST /assistant/magasin/posts/briefs`).
     « Proposer les N posts » envoie le brief à `…/posts/propositions` (`genre: proposer`, `brief`, la réponse porte
-    `calcul`) ; les posts gardent `style`, `autres`, `sansPrix` (`AGP_CHAMPS`), le brief est rappelé, « Changer le
+    `calcul`) ; les posts gardent `mise`, `autres`, `sansPrix` (`AGP_CHAMPS`), le brief est rappelé, « Changer le
     brief ». Une demande de posts du modèle ouvre le brief (plus de lot d'office sur la page) ; « Préparer mes posts »
     garde les posts prêts avec un lien vers le brief. Un Marketing sans brief : « mise à jour à déployer ». Les photos
     des posts viennent d'abord de la Médiathèque de TF Buddy (Marketing, `mediateka.php`). Le texte libre n'est pas lu.

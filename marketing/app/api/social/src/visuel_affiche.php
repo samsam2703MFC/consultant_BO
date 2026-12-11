@@ -28,6 +28,8 @@ const SOC_VA_DETOURAGE_MAX = 900;
 const SOC_VA_COINS_ECART = 14;
 /** Le fondu du détourage : sur ce nombre de pixels au plus autour du fond relié aux bords. */
 const SOC_VA_FONDU = 4;
+/** L'ombre portée d'une photo : un gris neutre plus foncé que le fond d'au plus cela (sur 255), relié au fond. */
+const SOC_VA_OMBRE = 80;
 
 /**
  * Les quatre fonds d'un post (10/12/2026, Sam : « bouton générer plus de variations (fond rouge, …) », maquette
@@ -54,24 +56,36 @@ function socVaFond(mixed $fond): string
 }
 
 /**
- * Les six modèles d'un post (10/12/2026, Sam : « de cette qualité-là je devrais avoir 5-6 sortes de templates », puis
- * « Six modèles en 4:5 » devant la maquette consultant_BO panel/docs/maquettes/posts-modeles). Chacun a son but et son fond
- * par défaut (un fond choisi passe avant) ; un modèle que les données ne permettent pas (la sélection sans second produit,
- * la promotion sans remise ni offre, le plein cadre sans photo) se dessine « En vitrine ». Une liste fermée.
+ * Les six mises en page d'un post (10/12/2026, Sam : « de cette qualité je devrais avoir 5-6 sortes de templates et de
+ * vues », puis « Coder les six » devant la maquette consultant_BO panel/docs/maquettes/posts-gabarits). Une liste fermée :
+ * un autre nom est la Vitrine, le dessin d'avant. « La gamme » montre trois produits : elle n'est que celle du modèle
+ * `fp-gamme` (sfModeleGamme), et ce modèle n'a qu'elle.
  */
-const SOC_VA_STYLES = [
-    'vitrine' => ['nom' => 'En vitrine', 'fond' => 'creme', 'dit' => 'Un produit, sa photo détourée'],
-    'plein' => ['nom' => 'Plein cadre', 'fond' => 'creme', 'dit' => 'La photo en grand, le texte dessous'],
-    'selection' => ['nom' => 'La sélection', 'fond' => 'creme', 'dit' => 'Trois produits d’une même gamme'],
-    'promotion' => ['nom' => 'La promotion', 'fond' => 'ruby', 'dit' => 'La remise ou l’offre en très grand'],
-    'mot' => ['nom' => 'Le mot du boulanger', 'fond' => 'abricot', 'dit' => 'Une phrase en grand, le produit en petit'],
-    'rdv' => ['nom' => 'Le rendez-vous', 'fond' => 'noir', 'dit' => 'Un jour, des heures, une raison de venir'],
+const SOC_VA_MISES = [
+    'vitrine' => ['nom' => 'Vitrine', 'detail' => 'Centré, le produit au milieu, le prix en pastille.'],
+    'plein' => ['nom' => 'Plein cadre', 'detail' => 'Le produit en très grand, le titre en bas à gauche.'],
+    'prix' => ['nom' => 'Le prix', 'detail' => 'Le prix en géant, le produit qui déborde.'],
+    'deux-tons' => ['nom' => 'Deux tons', 'detail' => 'Deux couleurs de la marque, le produit à cheval.'],
+    'gamme' => ['nom' => 'La gamme', 'detail' => 'Trois produits de la gamme, comme une carte.'],
+    'arche' => ['nom' => 'L’arche', 'detail' => 'Le produit dans une vitrine en arche.'],
+    // Les quatre de la maquette posts-modeles (11/12/2026, Sam : « fusionne avec ce qui est en place, comme maquette
+    // supplémentaire ») : ajoutées aux six d'en ligne ; « En vitrine » et « Plein cadre » y étaient déjà.
+    'selection' => ['nom' => 'La sélection', 'detail' => 'Trois produits d’une même gamme, côte à côte.', 'fond' => 'creme'],
+    'promotion' => ['nom' => 'La promotion', 'detail' => 'La remise ou l’offre en très grand.', 'fond' => 'ruby'],
+    'mot' => ['nom' => 'Le mot du boulanger', 'detail' => 'Une phrase en grand, le produit en petit.', 'fond' => 'abricot'],
+    'rdv' => ['nom' => 'Le rendez-vous', 'detail' => 'Un jour, des heures, une raison de venir.', 'fond' => 'noir'],
 ];
 
-/** Le modèle demandé, s'il est de la liste ; sinon « En vitrine ». */
-function socVaStyle(mixed $style): string
+/** Le fond conseillé d'une mise en page (un fond choisi passe avant) : Crème, sauf pour les quatre ajoutées le 11/12. */
+function socVaMiseFond(string $mise): string
 {
-    return is_string($style) && isset(SOC_VA_STYLES[$style]) ? $style : 'vitrine';
+    return socVaFond(SOC_VA_MISES[$mise]['fond'] ?? 'creme');
+}
+
+/** La mise en page demandée, si elle est de la liste ; sinon la Vitrine. */
+function socVaMise(mixed $mise): string
+{
+    return is_string($mise) && isset(SOC_VA_MISES[$mise]) ? $mise : 'vitrine';
 }
 
 /** Les offres livrées avec les modèles, dites en néerlandais sur la pastille d'une boutique flamande ; une autre reste telle quelle. */
@@ -79,13 +93,15 @@ const SOC_VA_OFFRES_NL = ['1 acheté = 1 offert' => '1 gekocht = 1 gratis'];
 
 const SOC_VA_TEXTES = [
     'fr' => ['vitrine' => 'En vitrine', 'ouvert' => 'Ouvert', 'auLieu' => '%s € au lieu de %s €', 'piece' => '%s € la pièce', 'promo' => 'au lieu de %s €',
-        'bientot' => 'À très vite en boutique', 'du' => 'Du %s au %s', 'le' => 'Le %s', 'selection' => 'Notre sélection', 'equipe' => '— L’équipe de %s',
+        'bientot' => 'À très vite en boutique', 'du' => 'Du %s au %s', 'le' => 'Le %s', 'webshop' => 'En boutique et au webshop',
+        'selection' => 'Notre sélection', 'equipe' => '— L’équipe de %s',
         // « Le mot du boulanger » sans phrase du réseau (`visual.quote` du modèle) : des phrases de la marque, sans fait à vérifier.
         'mots' => ['Préparé avec soin, pour vous, par toute l’équipe.', 'Le goût des bonnes choses, tout simplement.', 'Un petit plaisir qui fait la journée.'],
         'jours' => ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
         'mois' => ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']],
     'nl' => ['vitrine' => 'In de etalage', 'ouvert' => 'Open', 'auLieu' => '%s € i.p.v. %s €', 'piece' => '%s € per stuk', 'promo' => 'i.p.v. %s €',
-        'bientot' => 'Tot snel in de winkel', 'du' => 'Van %s tot %s', 'le' => 'Op %s', 'selection' => 'Onze selectie', 'equipe' => '— Het team van %s',
+        'bientot' => 'Tot snel in de winkel', 'du' => 'Van %s tot %s', 'le' => 'Op %s', 'webshop' => 'In de winkel en in de webshop',
+        'selection' => 'Onze selectie', 'equipe' => '— Het team van %s',
         'mots' => ['Met zorg voor u gemaakt, door het hele team.', 'De smaak van lekkere dingen, gewoon.', 'Een klein plezier dat je dag goed maakt.'],
         'jours' => ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'],
         'mois' => ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december']],
@@ -208,12 +224,44 @@ function socVaDetourer(array $img): ?array
             elseif ($ecart[$j] > 10 && $niv < SOC_VA_FONDU) { $vu[$j] = $niv + 1; $file[] = $j; }
         }
     }
+    // L'ombre portée de la photo (10/12/2026, maquette posts-gabarits : sur Ruby ou Noir, une tache grise restait sous le
+    // croissant, le cougnou) : le gris neutre, plus foncé que le fond d'au plus SOC_VA_OMBRE, relié au fond, devient une
+    // ombre noire transparente (la part de lumière qu'il retire), qui va sur tous les fonds. Un gris très foncé (l'ardoise
+    // d'une bûche) ou coloré (une croûte) reste au produit.
+    $lum = ($fond[0] + $fond[1] + $fond[2]) / 3;
+    $ombre = [];
+    $file2 = [];
+    for ($i = 0; $i < $n; $i++) { if ($vu[$i] >= 0) { $file2[] = $i; } }
+    for ($k = 0; $k < count($file2); $k++) {
+        $i = $file2[$k]; $x = $i % $w;
+        foreach ([$x > 0 ? $i - 1 : -1, $x < $w - 1 ? $i + 1 : -1, $i - $w, $i + $w] as $j) {
+            if ($j < 0 || $j >= $n || $vu[$j] >= 0 || isset($ombre[$j])) { continue; }
+            $c = $px[$j]; $r = ($c >> 16) & 255; $g = ($c >> 8) & 255; $b = $c & 255;
+            $l = ($r + $g + $b) / 3;
+            if (max($r, $g, $b) - min($r, $g, $b) > 14 || $l >= $lum - 4 || $lum - $l > SOC_VA_OMBRE) { continue; }
+            $ombre[$j] = min(1.0, ($lum - $l) / max(1.0, $lum) * 1.6);
+            $file2[] = $j;
+        }
+    }
     $out = imagecreatetruecolor($w, $h);
     imagealphablending($out, false); imagesavealpha($out, true);
     for ($i = 0; $i < $n; $i++) {
         $d = $ecart[$i];
-        $a = $vu[$i] < 0 ? 0 : ($d <= 10 ? 127 : (int) round(127 * (42 - $d) / 32));
-        imagesetpixel($out, $i % $w, intdiv($i, $w), ($a << 24) | ($px[$i] & 0xFFFFFF));
+        $c = $px[$i] & 0xFFFFFF;
+        if (isset($ombre[$i])) { $a = (int) round(127 * (1 - $ombre[$i])); $c = 0; }
+        elseif ($vu[$i] < 0) { $a = 0; }
+        elseif ($d <= 10) { $a = 127; }
+        else {
+            $a = (int) round(127 * (42 - $d) / 32);
+            // Le fondu garde la couleur du produit, sans le gris du fond qui s'y mêlait (le liseré clair sur un fond foncé).
+            $o = 1 - $a / 127;
+            if ($o > 0.05) {
+                $v = [($c >> 16) & 255, ($c >> 8) & 255, $c & 255];
+                for ($q = 0; $q < 3; $q++) { $v[$q] = (int) max(0, min(255, round($fond[$q] + ($v[$q] - $fond[$q]) / $o))); }
+                $c = ($v[0] << 16) | ($v[1] << 8) | $v[2];
+            }
+        }
+        imagesetpixel($out, $i % $w, intdiv($i, $w), ($a << 24) | $c);
     }
     ob_start(); imagepng($out, null, 6); $png = (string) ob_get_clean();
     imagedestroy($out);
@@ -342,8 +390,8 @@ function socVaBandeau(string $texte, float $y, array $p = SOC_VA_FONDS['creme'])
     return $s;
 }
 
-/** Le pied : l'adresse de la boutique et son téléphone (le téléphone tombe s'il ne tient pas). */
-function socVaPied(array $shop, array $p = SOC_VA_FONDS['creme']): string
+/** Le pied : l'adresse de la boutique et son téléphone (le téléphone tombe s'il ne tient pas) ; centré, ou à `$x` aligné. */
+function socVaPied(array $shop, array $p = SOC_VA_FONDS['creme'], float $x = 540, string $ancre = 'middle', float $y = 1282, ?string $couleur = null): string
 {
     $adr = trim((string) preg_replace(['/\s*,\s*/u', '/\s+/u'], [' · ', ' '], (string) ($shop['address'] ?? '')));
     $tel = trim((string) ($shop['phone'] ?? ''));
@@ -351,7 +399,7 @@ function socVaPied(array $shop, array $p = SOC_VA_FONDS['creme']): string
     $avecTel = $adr !== '' && $tel !== '' && socVaLargeur('sans', 19, "$adr | $tel", 1) <= 920;
     $txt = $adr !== '' ? socVisEsc($adr) : socVisEsc($tel);
     if ($avecTel) { $txt .= '<tspan dx="12" fill="' . $p['accent'] . '">|</tspan><tspan dx="12">' . socVisEsc($tel) . '</tspan>'; }
-    return '<text x="540" y="1282" text-anchor="middle" font-family="Gotham Light" font-size="19" letter-spacing="1" fill="' . $p['pied'] . '">' . $txt . '</text>';
+    return '<text x="' . socVisN($x) . '" y="' . socVisN($y) . '" text-anchor="' . $ancre . '" font-family="Gotham Light" font-size="19" letter-spacing="1" fill="' . ($couleur ?? $p['pied']) . '">' . $txt . '</text>';
 }
 
 /**
@@ -360,22 +408,31 @@ function socVaPied(array $shop, array $p = SOC_VA_FONDS['creme']): string
  * decor (la façade ou l'illustration de saison, ou null). `$logo` : le logo du fond (socVaLogo). `$fond` : un des
  * SOC_VA_FONDS (socVaFond).
  */
-function socVaSvg(array $d, ?array $logo, string $fond = 'creme', string $style = 'vitrine'): string
+function socVaSvg(array $d, ?array $logo, string $fond = 'creme', string $mise = 'vitrine'): string
 {
+    [$W, $H] = SOC_VA_DIM;
     $p = SOC_VA_FONDS[socVaFond($fond)];
-    // Les autres modèles (10/12/2026), quand les données le permettent ; sinon « En vitrine », plus bas.
+    // Les autres mises en page (un événement garde la Vitrine : sa façade, son heure en grand).
+    $mise = socVaMise($mise);
+    // Les quatre ajoutées (11/12/2026), quand les données le permettent ; sinon la Vitrine, plus bas.
     $produit = empty($d['evenement']);
-    $plan = match (socVaStyle($style)) {
-        'plein' => $produit && !empty($d['photoBrute']) ? 'socVaSvgPlein' : null,
-        'selection' => $produit && count((array) ($d['produits'] ?? [])) >= 2 ? 'socVaSvgSelection' : null,
-        'promotion' => $produit && ($d['grand'] ?? '') !== '' ? 'socVaSvgPromotion' : null,
+    $plan = match ($mise) {
+        'selection' => $produit && count((array) ($d['selection'] ?? [])) >= 2 ? 'socVaSvgSelection' : null,
+        'promotion' => $produit && ($d['promoGrand'] ?? '') !== '' ? 'socVaSvgPromotion' : null,
         'mot' => $produit && !empty($d['produit']) ? 'socVaSvgMot' : null,
         'rdv' => $produit ? 'socVaSvgRdv' : null,
         default => null,
     };
     if ($plan !== null) { return $plan($d, $logo, $p); }
+    if (in_array($mise, ['selection', 'promotion', 'mot', 'rdv'], true)) { $mise = 'vitrine'; }
+    if ($mise !== 'vitrine' && empty($d['evenement'])) { return socVaSvgMise($d, $logo, $p, $mise); }
     $defs = []; $o = [];
-    socVaTete($o, $d, $logo, $p);
+    $o[] = '<rect width="' . $W . '" height="' . $H . '" fill="' . $p['fond'] . '"/>';
+    $o[] = '<rect x="30" y="30" width="1020" height="1290" rx="12" fill="none" stroke="' . $p['accent'] . '" stroke-width="2"/>';
+    if ($logo) { $o[] = '<image x="375" y="76" width="330" height="56" preserveAspectRatio="xMidYMid meet" xlink:href="' . $logo['data'] . '"/>'; }
+    $ville = mb_strtoupper(socNomDePage((string) ($d['shop']['name'] ?? '')));
+    if ($ville !== '') { $o[] = socVaTexte('Gotham Medium', socVaTaille('sans', $ville, 17, 12, 800, 5.4) ?? 12, $p['accent'], 172, $ville, 5.4); }
+    $o[] = '<rect x="512" y="198" width="56" height="2" fill="' . $p['accent'] . '"/>';
     $y = 214.0;
     $acc = trim((string) ($d['accroche'] ?? ''));
     if ($acc !== '' && ($t = socVaTaille('script', $acc, 34, 24, 860)) !== null) { $o[] = socVaTexte('Playwrite DE VA Light', $t, $p['accent'], 262, $acc); $y = 282; }
@@ -438,8 +495,13 @@ function socVaSvg(array $d, ?array $logo, string $fond = 'creme', string $style 
     }
     if ($bandeau !== '') { $o[] = socVaBandeau($bandeau, 1130, $p); }
     $o[] = socVaPied((array) ($d['shop'] ?? []), $p);
-    return socVaFin($defs, $o);
+
+    return '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+        . '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' . $W . '" height="' . $H . '" viewBox="0 0 ' . $W . ' ' . $H . '">'
+        . ($defs ? '<defs>' . implode('', $defs) . '</defs>' : '') . implode('', $o) . '</svg>';
 }
+
+/* --- les quatre mises en page ajoutées (11/12/2026, maquette posts-modeles) --------------------------------------- */
 
 /** Le SVG d'un dessin : ses définitions, puis ses éléments. */
 function socVaFin(array $defs, array $o): string
@@ -491,30 +553,7 @@ function socVaTexteG(string $famille, float $taille, string $couleur, float $x, 
 }
 
 /**
- * 2 · Plein cadre : la photo du webshop en haut, entière en largeur (sans détourage, 930 px), le texte sur le fond
- * dessous ; le logo foncé sur la photo, la pastille du prix sur elle. Pas de cadre ni de bandeau.
- */
-function socVaSvgPlein(array $d, ?array $logo, array $p): string
-{
-    $defs = []; $o = [];
-    $o[] = '<rect width="1080" height="1350" fill="' . $p['fond'] . '"/>';
-    $o[] = socVisPhotoDans($defs, $d['photoBrute'], [], 0, 0, 1080, 930, true, 0, null);
-    // Le logo sur une étiquette crème (sur la photo seule, il ne se lisait pas).
-    if ($logo) {
-        $o[] = '<rect x="360" y="0" width="360" height="118" rx="16" fill="' . SOC_VA_FONDS['creme']['fond'] . '"/>';
-        $o[] = '<image x="390" y="40" width="300" height="50" preserveAspectRatio="xMidYMid meet" xlink:href="' . $logo['data'] . '"/>';
-    }
-    $y = socVaAccroche($o, (string) ($d['accroche'] ?? ''), $p, 996, 968);
-    $y = socVaTitre($o, (string) ($d['titre'] ?? ''), $y, $p['accent']);
-    $sous = trim((string) (($d['sous'] ?? '') !== '' ? $d['sous'] : ($d['periode'] ?? '')));
-    if ($sous !== '' && $y < 1230) { $o[] = socVaTexte('Gotham Light', socVaTaille('sans', $sous, 30, 22, 880) ?? 22.0, $p['encre'], $y + 40, $sous); }
-    if (($d['pastille'] ?? '') !== '') { $o[] = socVaPastille(900, 820, (string) $d['pastille'], $p); }
-    $o[] = socVaPied((array) ($d['shop'] ?? []), $p);
-    return socVaFin($defs, $o);
-}
-
-/**
- * 3 · La sélection : deux ou trois produits d'une même gamme côte à côte, leur nom dessous (et leur prix, avec le prix) ;
+ * La sélection (ajoutée le 11/12/2026) : deux ou trois produits d'une même gamme côte à côte, leur nom dessous (et leur prix, avec le prix) ;
  * l'accroche dit la gamme, le titre « Notre sélection ».
  */
 function socVaSvgSelection(array $d, ?array $logo, array $p): string
@@ -525,7 +564,7 @@ function socVaSvgSelection(array $d, ?array $logo, array $p): string
     $gamme = trim((string) ($d['gamme'] ?? ''));
     $y = socVaAccroche($o, $gamme !== '' ? $gamme : (string) ($d['accroche'] ?? ''), $p);
     $y = socVaTitre($o, $x['selection'], $y, $p['accent']);
-    $ps = array_slice((array) $d['produits'], 0, 3);
+    $ps = array_slice((array) $d['selection'], 0, 3);
     $n = count($ps);
     $larg = 280; $pas = $n === 3 ? 280 : 340;
     $x0 = 540 - ($pas * ($n - 1)) / 2 - $larg / 2;
@@ -543,7 +582,7 @@ function socVaSvgSelection(array $d, ?array $logo, array $p): string
 }
 
 /**
- * 4 · La promotion : la remise, l'offre ou le prix promotionnel en très grand (Vank), le produit dessous, sa photo, la
+ * La promotion (ajoutée le 11/12/2026) : la remise, l'offre ou le prix promotionnel en très grand (Vank), le produit dessous, sa photo, la
  * période en bandeau. Sur Ruby par défaut.
  */
 function socVaSvgPromotion(array $d, ?array $logo, array $p): string
@@ -551,7 +590,7 @@ function socVaSvgPromotion(array $d, ?array $logo, array $p): string
     $defs = []; $o = [];
     socVaTete($o, $d, $logo, $p);
     $y = socVaAccroche($o, (string) ($d['accroche'] ?? ''), $p);
-    $g = (string) $d['grand'];
+    $g = (string) $d['promoGrand'];
     $t = socVaTaille('display', $g, 330, 120, 900);
     if ($t !== null) { $o[] = socVaTexte('GC VANK', $t, $p['accent'], $y + $t * 0.88, $g); $y += $t * 0.98; }
     else {
@@ -572,7 +611,7 @@ function socVaSvgPromotion(array $d, ?array $logo, array $p): string
 }
 
 /**
- * 5 · Le mot du boulanger : une phrase en grand, manuscrite, signée de l'équipe ; le produit en petit, son nom en Vank.
+ * Le mot du boulanger (ajouté le 11/12/2026) : une phrase en grand, manuscrite, signée de l'équipe ; le produit en petit, son nom en Vank.
  * Sans cadre, sur Abricot par défaut. La phrase est celle du modèle (`visual.quote` / `quoteNl`), sinon une phrase de la
  * marque (SOC_VA_TEXTES, `mots`) : jamais un texte d'un modèle d'IA.
  */
@@ -598,7 +637,7 @@ function socVaSvgMot(array $d, ?array $logo, array $p): string
 }
 
 /**
- * 6 · Le rendez-vous : le jour du post (ou la période) en capitales espacées, les heures de la boutique en grand, le
+ * Le rendez-vous (ajouté le 11/12/2026) : le jour du post (ou la période) en capitales espacées, les heures de la boutique en grand, le
  * produit, « À très vite » en bandeau. Sur Noir par défaut. Un événement garde son dessin (la phrase, l'heure qu'elle cite,
  * la façade), avec ce fond.
  */
@@ -630,6 +669,192 @@ function socVaSvgRdv(array $d, ?array $logo, array $p): string
     return socVaFin($defs, $o);
 }
 
+/* --- les cinq autres mises en page (10/12/2026, maquette posts-gabarits) -------------------------------------------- */
+
+/** Un texte aligné (start, middle, end). */
+function socVaTexteA(string $famille, float $taille, string $couleur, float $x, float $y, string $texte, string $ancre = 'start', float $espacement = 0.0): string
+{
+    return '<text x="' . socVisN($x) . '" y="' . socVisN($y) . '" text-anchor="' . $ancre . '" font-family="' . socVisEsc($famille) . '" font-size="' . socVisN($taille) . '"'
+        . ($espacement != 0.0 ? ' letter-spacing="' . socVisN($espacement) . '"' : '') . ' fill="' . $couleur . '">' . socVisEsc($texte) . '</text>';
+}
+
+/** Le titre en Vank, en capitales, aligné : une ligne de `$max` à `$min`, sinon deux lignes à `$min` ; rend le bas du titre. */
+function socVaTitreA(array &$o, string $titre, float $x, float $y, float $largeur, float $max, float $min, string $couleur, string $ancre = 'start'): float
+{
+    $t = mb_strtoupper(trim($titre));
+    if ($t === '') { return $y; }
+    $taille = socVaTaille('display', $t, $max, $min, $largeur);
+    if ($taille !== null) { $o[] = socVaTexteA('GC VANK', $taille, $couleur, $x, $y + $taille * 0.95, $t, $ancre); return $y + $taille * 1.1; }
+    $lignes = socVisLignes('display', $min, $t, $largeur, 2);
+    foreach ($lignes as $i => $l) { $o[] = socVaTexteA('GC VANK', $min, $couleur, $x, $y + $min * 0.95 + $i * $min * 1.06, $l, $ancre); }
+    return $y + $min * 0.95 + (count($lignes) - 1) * $min * 1.06 + $min * 0.15;
+}
+
+/** Une image détourée, recadrée sur ce qui n'est pas transparent : le produit remplit sa place. Telle quelle sinon. */
+function socVaRogner(array $img): array
+{
+    if (!function_exists('imagecreatefromstring') || !preg_match('#^data:image/png;base64,#', (string) $img['data'], $m)) { return $img; }
+    $gd = @imagecreatefromstring((string) base64_decode(substr((string) $img['data'], strlen($m[0])), true));
+    if ($gd === false) { return $img; }
+    $w = imagesx($gd); $h = imagesy($gd); $x0 = $w; $y0 = $h; $x1 = -1; $y1 = -1;
+    for ($y = 0; $y < $h; $y += 2) {
+        for ($x = 0; $x < $w; $x += 2) {
+            if (((imagecolorat($gd, $x, $y) >> 24) & 127) < 100) { $x0 = min($x0, $x); $y0 = min($y0, $y); $x1 = max($x1, $x); $y1 = max($y1, $y); }
+        }
+    }
+    if ($x1 < 0 || ($x1 - $x0 > $w - 8 && $y1 - $y0 > $h - 8)) { imagedestroy($gd); return $img; }
+    $x0 = max(0, $x0 - 2); $y0 = max(0, $y0 - 2); $x1 = min($w - 1, $x1 + 2); $y1 = min($h - 1, $y1 + 2);
+    $c = imagecrop($gd, ['x' => $x0, 'y' => $y0, 'width' => $x1 - $x0 + 1, 'height' => $y1 - $y0 + 1]);
+    imagedestroy($gd);
+    if ($c === false) { return $img; }
+    imagealphablending($c, false); imagesavealpha($c, true);
+    ob_start(); imagepng($c, null, 6); $png = (string) ob_get_clean();
+    $r = ['data' => 'data:image/png;base64,' . base64_encode($png), 'w' => imagesx($c), 'h' => imagesy($c)];
+    imagedestroy($c);
+    return $r;
+}
+
+/**
+ * Le produit dans sa place : détouré (recadré ; une illustration au trait prend la couleur claire d'un fond foncé), ou,
+ * pas détouré, la photo dans un cadre arrondi qu'elle couvre. Vide sans image.
+ */
+function socVaProduitDans(array &$defs, array $img, bool $detoure, bool $trait, array $p, float $x, float $y, float $w, float $h, string $ar = 'xMidYMid meet'): string
+{
+    if (!$detoure) { return socVisPhotoDans($defs, $img, [], $x, $y, $w, $h, true, 18, null); }
+    $teinte = '';
+    if ($trait && $p['teinte'] !== null) {
+        $id = 'va-t' . count($defs);
+        $defs[] = '<filter id="' . $id . '"><feFlood flood-color="' . $p['teinte'] . '"/><feComposite in2="SourceAlpha" operator="in"/></filter>';
+        $teinte = ' filter="url(#' . $id . ')"';
+    }
+    $img = socVaRogner($img);
+    return '<image x="' . socVisN($x) . '" y="' . socVisN($y) . '" width="' . socVisN($w) . '" height="' . socVisN($h) . '" preserveAspectRatio="' . $ar . '"' . $teinte
+        . ' xlink:href="' . $img['data'] . '"/>';
+}
+
+/** Une couleur foncée (« #RRGGBB ») : un dessin au trait y prend la couleur claire du fond (`teinte`). */
+function socVaSombre(string $c): bool
+{
+    $v = array_map('hexdec', str_split(ltrim($c, '#'), 2));
+    return count($v) === 3 && (0.299 * $v[0] + 0.587 * $v[1] + 0.114 * $v[2]) < 128;
+}
+
+/** Le logo, aligné à gauche ou centré. */
+function socVaLogoA(?array $logo, float $x, float $y, float $w, float $h, string $ar = 'xMidYMid meet'): string
+{
+    return $logo ? '<image x="' . socVisN($x) . '" y="' . socVisN($y) . '" width="' . socVisN($w) . '" height="' . socVisN($h) . '" preserveAspectRatio="' . $ar . '" xlink:href="' . $logo['data'] . '"/>' : '';
+}
+
+/** Une ligne en capitales espacées (la période, « en vitrine » et les horaires), réduite pour tenir dans `$largeur`. */
+function socVaLigne(string $texte, float $x, float $y, string $couleur, float $largeur, string $ancre = 'start'): string
+{
+    $t = mb_strtoupper(trim($texte));
+    if ($t === '') { return ''; }
+    $taille = socVaTaille('sans', $t, 19, 13, $largeur, 1.6) ?? 13.0;
+    return socVaTexteA('Gotham Medium', $taille, $couleur, $x, $y, $t, $ancre, 1.6);
+}
+
+/** Le SVG d'une des cinq autres mises en page : Plein cadre, Le prix, Deux tons, L'arche, La gamme. */
+function socVaSvgMise(array $d, ?array $logo, array $p, string $mise): string
+{
+    $defs = []; $o = [];
+    $o[] = '<rect width="1080" height="1350" fill="' . $p['fond'] . '"/>';
+    $ville = mb_strtoupper(socNomDePage((string) ($d['shop']['name'] ?? '')));
+    $acc = trim((string) ($d['accroche'] ?? ''));
+    $img = $d['produit'] ?? null;
+    $det = !empty($d['produitDetoure']); $trait = !empty($d['produitTrait']);
+    $cadre = '<rect x="30" y="30" width="1020" height="1290" rx="12" fill="none" stroke="' . $p['accent'] . '" stroke-width="2"/>';
+    $villeTaille = static fn (float $l): float => socVaTaille('sans', $ville, 16, 11, $l, 5.4) ?? 11.0;
+
+    if ($mise === 'plein') {
+        // Le produit en très grand ; le titre en bas à gauche ; le logo en haut à gauche, la boutique à droite.
+        $o[] = socVaLogoA($logo, 70, 66, 250, 44, 'xMinYMid meet');
+        if ($ville !== '') { $o[] = socVaTexteA('Gotham Medium', $villeTaille(560), $p['accent'], 1010, 96, $ville, 'end', 5.4); }
+        if ($img) { $o[] = socVaProduitDans($defs, $img, $det, $trait, $p, 40, 140, 1000, 800); }
+        if (($d['pastille'] ?? '') !== '') { $o[] = socVaPastille(905, 830, (string) $d['pastille'], $p); }
+        if ($acc !== '' && ($t = socVaTaille('script', $acc, 32, 22, 900)) !== null) { $o[] = socVaTexteA('Playwrite DE VA Light', $t, $p['accent'], 78, 1010, $acc); }
+        socVaTitreA($o, (string) ($d['titre'] ?? ''), 76, 1030, 924, 132, 76, $p['accent']);
+        $o[] = '<rect x="78" y="1196" width="924" height="2" fill="' . $p['accent'] . '"/>';
+        $o[] = socVaLigne((string) ($d['bandeau'] ?? ''), 78, 1240, $p['encre'], 924);
+        $o[] = socVaPied((array) $d['shop'], $p, 78, 'start');
+    } elseif ($mise === 'prix') {
+        // Le prix en géant à gauche (l'ancien barré au-dessus), le produit qui déborde en bas à droite.
+        $o[] = $cadre;
+        $o[] = socVaLogoA($logo, 90, 80, 250, 44, 'xMinYMid meet');
+        if ($ville !== '') { $o[] = socVaTexteA('Gotham Medium', $villeTaille(560), $p['accent'], 990, 110, $ville, 'end', 5.4); }
+        $y = 210.0;
+        if ($acc !== '' && ($t = socVaTaille('script', $acc, 34, 22, 860)) !== null) { $o[] = socVaTexteA('Playwrite DE VA Light', $t, $p['accent'], 90, 250, $acc); $y = 280; }
+        $y = socVaTitreA($o, (string) ($d['titre'] ?? ''), 90, $y, 800, 96, 70, $p['encre']);
+        if (($d['avant'] ?? '') !== '') {
+            $o[] = socVaTexteA('Gotham Light', 34, $p['encre'], 96, $y + 64, (string) $d['avant']);
+            $o[] = '<rect x="94" y="' . socVisN($y + 52) . '" width="' . socVisN(socVaLargeur('sans', 34, (string) $d['avant']) + 6) . '" height="2.5" fill="' . $p['accent'] . '"/>';
+            $y += 60;
+        }
+        $grand = (string) ($d['grand'] ?? '');
+        if ($grand !== '') {
+            $tp = socVaTaille('display', $grand, 290, 120, 880) ?? 120.0;
+            $o[] = socVaTexteA('GC VANK', $tp, $p['accent'], 82, $y + $tp * 0.92, $grand);
+            $y += $tp * 0.98;
+        }
+        if (($d['avant'] ?? '') === '' && ($d['detail'] ?? '') !== '') { $o[] = socVaTexteA('Gotham Light', 30, $p['encre'], 90, $y + 36, (string) $d['detail']); $y += 50; }
+        $haut = max(690.0, $y + 20);
+        if ($img && 1200 - $haut > 200) { $o[] = socVaProduitDans($defs, $img, $det, $trait, $p, 300, $haut, 720, 1200 - $haut, 'xMaxYMax meet'); }
+        $o[] = socVaLigne((string) ($d['bandeau'] ?? ''), 90, 1228, $p['encre'], 900);
+        $o[] = socVaPied((array) $d['shop'], $p, 90, 'start');
+    } elseif ($mise === 'deux-tons') {
+        // Le haut au fond choisi, le bas à sa couleur d'accompagnement ; le produit à cheval ; le prix en bas.
+        $o[] = '<rect y="800" width="1080" height="550" fill="' . $p['bandeau'] . '"/>';
+        $o[] = socVaLogoA($logo, 375, 70, 330, 56);
+        if ($ville !== '') { $o[] = socVaTexte('Gotham Medium', $villeTaille(800), $p['accent'], 166, $ville, 5.4); }
+        $y = 210.0;
+        if ($acc !== '' && ($t = socVaTaille('script', $acc, 34, 24, 860)) !== null) { $o[] = socVaTexte('Playwrite DE VA Light', $t, $p['accent'], 250, $acc); $y = 272; }
+        $y = socVaTitre($o, (string) ($d['titre'] ?? ''), $y, $p['accent']);
+        if ($img) { $o[] = socVaProduitDans($defs, $img, $det, $trait, $p, 150, $y + 20, 780, 1050 - $y - 20); }
+        if (($d['detail'] ?? '') !== '') { $o[] = socVaTexte('Gotham Light', socVaTaille('sans', (string) $d['detail'], 28, 20, 900) ?? 20, $p['bandeauTexte'], 1096, (string) $d['detail']); }
+        if (($d['grand'] ?? '') !== '') { $o[] = socVaTexte('GC VANK', socVaTaille('display', (string) $d['grand'], 118, 70, 900) ?? 70, $p['bandeauTexte'], 1200, (string) $d['grand']); }
+        $o[] = socVaLigne((string) ($d['bandeau'] ?? ''), 540, 1248, $p['bandeauTexte'], 900, 'middle');
+        $o[] = socVaPied((array) $d['shop'], $p, 540, 'middle', 1290, $p['bandeauTexte']);
+    } elseif ($mise === 'arche') {
+        // Le produit dans une vitrine en arche ; la pastille sur l'arche ; le titre dessous.
+        $o[] = socVaLogoA($logo, 375, 66, 330, 56);
+        if ($ville !== '') { $o[] = socVaTexte('Gotham Medium', $villeTaille(800), $p['accent'], 162, $ville, 5.4); }
+        if ($acc !== '' && ($t = socVaTaille('script', $acc, 34, 24, 860)) !== null) { $o[] = socVaTexte('Playwrite DE VA Light', $t, $p['accent'], 246, $acc); }
+        $o[] = '<path d="M180 1080 V650 A360 360 0 0 1 900 650 V1080 Z" fill="' . $p['bandeau'] . '"/>';
+        $o[] = '<path d="M150 1100 V650 A390 390 0 0 1 930 650 V1100" fill="none" stroke="' . $p['accent'] . '" stroke-width="2"/>';
+        if ($img) { $o[] = socVaProduitDans($defs, $img, $det, $trait && socVaSombre($p['bandeau']), $p, 200, 420, 680, 640, 'xMidYMax meet'); }
+        if (($d['pastille'] ?? '') !== '') { $o[] = socVaPastille(880, 410, (string) $d['pastille'], $p); }
+        $o[] = '<rect x="120" y="1098" width="840" height="2" fill="' . $p['accent'] . '"/>';
+        socVaTitreA($o, (string) ($d['titre'] ?? ''), 540, 1114, 880, 96, 56, $p['accent'], 'middle');
+        $o[] = socVaLigne((string) ($d['bandeau'] ?? ''), 540, 1250, $p['encre'], 880, 'middle');
+        $o[] = socVaPied((array) $d['shop'], $p, 540, 'middle', 1290);
+    } else {
+        // La gamme : deux ou trois produits, comme une carte (le produit à gauche, son nom et son prix à droite).
+        $o[] = $cadre;
+        $o[] = socVaLogoA($logo, 375, 70, 330, 56);
+        if ($ville !== '') { $o[] = socVaTexte('Gotham Medium', $villeTaille(800), $p['accent'], 166, $ville, 5.4); }
+        $o[] = '<rect x="512" y="192" width="56" height="2" fill="' . $p['accent'] . '"/>';
+        $y = 214.0;
+        if ($acc !== '' && ($t = socVaTaille('script', $acc, 34, 24, 860)) !== null) { $o[] = socVaTexte('Playwrite DE VA Light', $t, $p['accent'], 262, $acc); $y = 282; }
+        $y = socVaTitre($o, (string) ($d['titre'] ?? ''), $y, $p['accent']);
+        $liste = (array) ($d['produits'] ?? []);
+        $k = max(1, count($liste));
+        $haut = max($y + 20, 400.0);
+        $h = min(250.0, (1120 - $haut) / $k);
+        foreach ($liste as $i => $pr) {
+            $yy = $haut + $i * $h;
+            if ($i > 0) { $o[] = '<rect x="110" y="' . socVisN($yy - 6) . '" width="860" height="1" fill="' . $p['accent'] . '" opacity=".35"/>'; }
+            if (!empty($pr['produit'])) { $o[] = socVaProduitDans($defs, $pr['produit'], !empty($pr['produitDetoure']), !empty($pr['produitTrait']), $p, 100, $yy + 10, 390, $h - 30); }
+            $yb = socVaTitreA($o, (string) $pr['nom'], 540, $yy + $h / 2 - 50, 430, 56, 40, $p['accent']);
+            if ($pr['prix'] !== '') { $o[] = socVaTexteA('Gotham Medium', 38, $p['encre'], 540, $yb + 46, (string) $pr['prix']); }
+        }
+        $o[] = socVaBandeau((string) ($d['bandeau'] ?? ''), 1150, $p);
+        $o[] = socVaPied((array) $d['shop'], $p);
+    }
+    return '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+        . '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1350" viewBox="0 0 1080 1350">'
+        . ($defs ? '<defs>' . implode('', $defs) . '</defs>' : '') . implode('', array_filter($o, static fn ($x) => $x !== '')) . '</svg>';
+}
+
 /**
  * Ce que le post dit, tiré du modèle et des champs relus par le serveur (jamais du navigateur). `$prod` : le produit du
  * catalogue de la boutique ou null ; `$n` : la proposition relue (remise, offre, prixPromo, du, au, phrase).
@@ -642,8 +867,9 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
     $periode = !empty($tpl['period']) ? socVaPeriode($n['du'] ?? null, $n['au'] ?? null, $L) : '';
     $heures = trim((string) ($L === 'nl' && ($shop['hoursNl'] ?? '') !== '' ? $shop['hoursNl'] : ($shop['hours'] ?? '')));
     $d = ['shop' => $shop, 'lang' => $L, 'accroche' => $accroche, 'titre' => '', 'sous' => '', 'pastille' => '', 'bandeau' => $periode, 'evenement' => $prod === null,
-        // Pour les autres modèles (10/12/2026) : la période et le jour du post, les heures de la boutique, la promotion en grand.
-        'periode' => $periode, 'jour' => is_string($n['jour'] ?? null) ? (string) $n['jour'] : '', 'heuresBoutique' => socVaHeures($heures), 'grand' => '', 'gamme' => ''];
+        // Pour les quatre mises en page ajoutées (11/12/2026) : la période et le jour du post, les heures de la boutique,
+        // la promotion en grand (la remise, l'offre ou le prix promotionnel), la gamme du produit.
+        'periode' => $periode, 'jour' => is_string($n['jour'] ?? null) ? (string) $n['jour'] : '', 'heuresBoutique' => socVaHeures($heures), 'promoGrand' => '', 'gamme' => ''];
     if ($prod === null) {
         $d['titre'] = socFill((string) ($tpl['title'] ?? $tpl['name'] ?? ''), $shop, null, $L);
         $d['titre'] = trim((string) preg_replace('/\{[a-z_:0-9]+\}/', '', $d['titre']));
@@ -661,17 +887,33 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
     $kind = (string) ($tpl['promo']['kind'] ?? 'aucune');
     $remise = (int) ($n['remise'] ?? 0);
     $promo = $sansPrix ? null : socVaNombre($n['prixPromo'] ?? null);
+    // `grand` : ce que les mises en page « Le prix » et « Deux tons » écrivent en grand ; `avant` : l'ancien prix (barré) ;
+    // `detail` : la ligne qui l'accompagne.
+    $d += ['grand' => '', 'avant' => '', 'detail' => ''];
     if ($kind === 'remise' && $remise > 0) {
-        $d['pastille'] = $d['grand'] = '-' . $remise . ' %';
-        if ($prix !== null) { $d['sous'] = sprintf($x['auLieu'], socVaPrix(round($prix * (100 - $remise) / 100, 2)), socVaPrix($prix)); }
+        $d['pastille'] = '-' . $remise . ' %';
+        if ($prix !== null) {
+            $d['sous'] = sprintf($x['auLieu'], socVaPrix(round($prix * (100 - $remise) / 100, 2)), socVaPrix($prix));
+            $d['grand'] = socVaPrix(round($prix * (100 - $remise) / 100, 2)) . ' €';
+            $d['avant'] = socVaPrix($prix) . ' €';
+            $d['detail'] = $d['pastille'] . ' · ' . sprintf($x['promo'], socVaPrix($prix));
+        } else { $d['grand'] = $d['pastille']; }
     } elseif ($kind === 'offre' && ($n['offre'] ?? '') !== '') {
-        $d['pastille'] = $d['grand'] = $L === 'nl' ? (SOC_VA_OFFRES_NL[(string) $n['offre']] ?? (string) $n['offre']) : (string) $n['offre'];
+        $d['pastille'] = $L === 'nl' ? (SOC_VA_OFFRES_NL[(string) $n['offre']] ?? (string) $n['offre']) : (string) $n['offre'];
         if ($prix !== null) { $d['sous'] = sprintf($x['piece'], socVaPrix($prix)); }
+        $d['grand'] = $d['pastille'];
+        $d['detail'] = $d['sous'];
     } elseif ($kind === 'prix' && $promo !== null) {
-        $d['pastille'] = $d['grand'] = socVaPrix($promo) . ' €';
-        if ($prix !== null) { $d['sous'] = sprintf($x['promo'], socVaPrix($prix)); }
+        $d['pastille'] = socVaPrix($promo) . ' €';
+        if ($prix !== null) { $d['sous'] = sprintf($x['promo'], socVaPrix($prix)); $d['avant'] = socVaPrix($prix) . ' €'; $d['detail'] = $d['sous']; }
+        $d['grand'] = $d['pastille'];
     } elseif ($prix !== null) {
         $d['pastille'] = socVaPrix($prix) . ' €';
+        $d['grand'] = $d['pastille'];
+    }
+    // La promotion en grand : la remise, l'offre ou le prix promotionnel (jamais un simple prix).
+    if (($kind === 'remise' && $remise > 0) || ($kind === 'offre' && ($n['offre'] ?? '') !== '') || ($kind === 'prix' && $promo !== null)) {
+        $d['promoGrand'] = $kind === 'remise' ? '-' . $remise . ' %' : $d['pastille'];
     }
     // « Le mot du boulanger » : la phrase du modèle, sinon une phrase de la marque (le même post, la même phrase).
     $mot = trim((string) ($L === 'nl' && !empty($vis['quoteNl']) ? $vis['quoteNl'] : ($vis['quote'] ?? '')));
@@ -691,42 +933,51 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
  * façade ou l'illustration de saison pour un événement, le SVG, l'image (data:, JPEG). `$photo` : l'image du produit déjà
  * lue (socVisImage) et `cut` (une illustration du catalogue, déjà sans fond), ou null. `$fond` : un des SOC_VA_FONDS.
  */
-function socVaPost(array $shop, array $tpl, ?array $prod, array $n, string $L, ?array $photo, string $fond = 'creme', string $style = 'vitrine', array $autres = []): string
+function socVaPost(array $shop, array $tpl, ?array $prod, array $n, string $L, ?array $photo, string $fond = 'creme', string $mise = 'vitrine', ?array $gamme = null, array $autres = []): string
 {
-    $d = socVaDonnees($shop, $tpl, $prod, $n, $L);
-    $style = socVaStyle($style);
-    if ($prod !== null && $photo !== null) {
-        $d += socVaProduitImage($photo);
-        // Plein cadre : la photo du webshop telle quelle (pas une illustration du catalogue).
-        if (empty($photo['cut']) && empty($photo['detoure'])) { $d['photoBrute'] = $photo['img']; }
-    }
-    // La sélection : le produit du post et deux autres de sa gamme (`$autres` : [[produit, photo], …], relus par le serveur).
-    if ($style === 'selection' && $prod !== null) {
-        $avecPrix = empty($n['sansPrix']);
+    $fond = socVaFond($fond);
+    $mise = socVaMise($mise);
+    if ($gamme !== null) {
+        // La gamme : le titre de la gamme ou de la campagne (lu au serveur), ses produits (deux ou trois), chacun détouré.
+        $d = socVaDonnees($shop, $tpl, null, $n, $L);
+        $d['evenement'] = false;
+        $d['titre'] = (string) ($gamme['titre'] ?? '');
+        $x = SOC_VA_TEXTES[$L];
+        $heures = trim((string) ($L === 'nl' && ($shop['hoursNl'] ?? '') !== '' ? $shop['hoursNl'] : ($shop['hours'] ?? '')));
+        $avec = $x['webshop'] . ' · ' . $x['ouvert'] . ' ' . $heures;
+        $d['bandeau'] = $heures !== '' && socVaLargeur('sans', 22, mb_strtoupper($avec), 1.3) <= 860 ? $avec : $x['webshop'];
         $d['produits'] = [];
+        foreach (array_slice((array) ($gamme['produits'] ?? []), 0, 3) as [$p, $ph]) {
+            $prix = socVaNombre($p['price'] ?? null);
+            $d['produits'][] = ['nom' => (string) ($L === 'nl' && !empty($p['nameNl']) ? $p['nameNl'] : ($p['name'] ?? '')),
+                'prix' => $prix !== null ? socVaPrix($prix) . ' €' : ''] + socVaImageDe($ph);
+        }
+        return socVisRendre(socVaSvg($d, socVaLogo($fond), $fond, 'gamme'));
+    }
+    $d = socVaDonnees($shop, $tpl, $prod, $n, $L);
+    if ($prod !== null && $photo !== null) { $d = socVaImageDe($photo) + $d; }
+    // La sélection (11/12/2026) : le produit du post et deux autres de sa gamme (`$autres` : [[produit, photo], …], relus
+    // par le serveur), leur prix sauf sans prix.
+    if ($mise === 'selection' && $prod !== null) {
+        $d['selection'] = [];
         foreach (array_merge([[$prod, $photo]], array_slice($autres, 0, 2)) as [$q, $ph]) {
             if (!is_array($q)) { continue; }
-            $px = $avecPrix ? socVaNombre($q['price'] ?? null) : null;
-            $d['produits'][] = ['titre' => (string) ($L === 'nl' && !empty($q['nameNl']) ? $q['nameNl'] : ($q['name'] ?? '')), 'prix' => $px !== null ? socVaPrix($px) . ' €' : '',
-                'img' => null, 'detoure' => false, 'trait' => false];
-            if (is_array($ph)) {
-                $im = socVaProduitImage($ph);
-                $k = count($d['produits']) - 1;
-                $d['produits'][$k] = ['img' => $im['produit'], 'detoure' => $im['produitDetoure'], 'trait' => $im['produitTrait']] + $d['produits'][$k];
-            }
+            $px = empty($n['sansPrix']) ? socVaNombre($q['price'] ?? null) : null;
+            $im = socVaImageDe(is_array($ph) ? $ph : null);
+            $d['selection'][] = ['titre' => (string) ($L === 'nl' && !empty($q['nameNl']) ? $q['nameNl'] : ($q['name'] ?? '')), 'prix' => $px !== null ? socVaPrix($px) . ' €' : '',
+                'img' => $im['produit'] ?? null, 'detoure' => !empty($im['produitDetoure']), 'trait' => !empty($im['produitTrait'])];
         }
     }
     if ($prod === null) {
         $d['decor'] = socVaFacade((string) ($shop['id'] ?? '')) ?? socVaSaison((string) ($n['jour'] ?? date('Y-m-d')));
     }
-    $fond = socVaFond($fond);
-    // Plein cadre : le logo foncé, posé sur la photo claire du webshop, quel que soit le fond.
-    return socVisRendre(socVaSvg($d, socVaLogo($style === 'plein' ? 'creme' : $fond), $fond, $style));
+    return socVisRendre(socVaSvg($d, socVaLogo($fond), $fond, $mise === 'gamme' ? 'vitrine' : $mise));
 }
 
-/** L'image d'un produit pour le dessin : détourée si son fond est uni (une illustration du catalogue l'est déjà). */
-function socVaProduitImage(array $photo): array
+/** L'image d'un produit pour le dessin : `produit`, `produitDetoure`, `produitTrait` (vide sans photo). */
+function socVaImageDe(?array $photo): array
 {
+    if ($photo === null) { return []; }
     // Une photo de la Médiathèque déjà détourée (`detoure`, src/mediateka.php) se pose telle quelle.
     if (!empty($photo['detoure'])) { return ['produit' => $photo['img'], 'produitDetoure' => true, 'produitTrait' => false]; }
     $det = !empty($photo['cut']) ? $photo['img'] : socVaDetourer($photo['img']);

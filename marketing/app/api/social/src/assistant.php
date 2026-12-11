@@ -43,8 +43,9 @@ const SF_CM_AUDIO_MAX = 4 * 1024 * 1024;
 const SF_CM_BUTS = ['venir' => 'faire venir du monde en magasin', 'vendre' => 'vendre plus d’un produit', 'promo' => 'faire connaître une promotion',
     'gamme' => 'montrer la gamme du moment', 'evenement' => 'annoncer un événement', 'calme' => 'remplir les jours calmes'];
 /** Les modèles de dessin que chaque but préfère, dans l'ordre où l'agent les alterne. */
-const SF_CM_STYLES_BUT = ['venir' => ['vitrine', 'rdv', 'plein'], 'vendre' => ['plein', 'vitrine', 'mot'], 'promo' => ['promotion', 'vitrine'],
-    'gamme' => ['selection', 'vitrine', 'plein'], 'evenement' => ['rdv'], 'calme' => ['vitrine', 'mot', 'plein']];
+const SF_CM_STYLES_BUT = ['venir' => ['vitrine', 'rdv', 'arche', 'plein'], 'vendre' => ['plein', 'prix', 'vitrine', 'mot', 'deux-tons'],
+    'promo' => ['promotion', 'prix', 'vitrine'], 'gamme' => ['selection', 'vitrine', 'deux-tons'], 'evenement' => ['rdv'],
+    'calme' => ['vitrine', 'mot', 'arche', 'plein']];
 const SF_CM_BRIEF_PRODUITS_MAX = 40;
 const SF_CM_BRIEFS_MAX = 12;
 /** Les modèles de brief du réseau quand le réglage `cm_briefs` n'en dit pas (la maquette validée). */
@@ -242,12 +243,15 @@ function sfCmPrevus(string $shop, string $du, string $au): array
 
 /**
  * Les modèles qu'il peut prendre : ouverts, sur un canal ouvert, sans photo à déposer par le gérant. Pas celui de
- * Trooper (`fp-trooper`) : son visuel est dessiné par l'écran « Avec Trooper », il n'a rien à remplir.
+ * Trooper (`fp-trooper`) : son visuel est dessiné par l'écran « Avec Trooper », il n'a rien à remplir. « La gamme »
+ * (`fp-gamme`, 10/12/2026) seulement si on le demande : il ne sert qu'aux posts prêts du dashboard (src/agentboutique.php),
+ * jamais aux propositions de Troop.
  */
-function sfCmModeles(): array
+function sfCmModeles(bool $avecGamme = false): array
 {
     $r = sfRegles();
-    return array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && ((!empty($m['fb']) && $r['fb']) || (!empty($m['ig']) && $r['ig'] && !socIgUnique()))
+    return array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && ($avecGamme || empty($m['gamme']))
+        && ((!empty($m['fb']) && $r['fb']) || (!empty($m['ig']) && $r['ig'] && !socIgUnique()))
         && ($m['photo'] ?? 'catalogue') !== 'upload'));
 }
 
@@ -287,8 +291,10 @@ function sfCmVersTroop(array $p): array
         'produit' => $p['produit'] ?? null, 'remise' => $p['remise'] ?? null, 'offre' => $p['offre'] ?? null, 'prix_promo' => $p['prixPromo'] ?? null,
         'du' => $p['du'] ?? null, 'au' => $p['au'] ?? null, 'phrase' => $p['phrase'] ?? null, 'idee' => mb_substr((string) ($p['idee'] ?? ''), 0, 200),
         'fond' => is_string($p['fond'] ?? null) ? $p['fond'] : null,
-        // Le modèle de dessin, les produits de la sélection et le prix retiré (10/12/2026) : relus par sfCmNormaliser.
-        'style' => is_string($p['style'] ?? null) ? $p['style'] : null,
+        // La mise en page (10/12/2026 ; `style` du brief, même liste), les produits de « La gamme », ceux d'une sélection et
+        // le prix retiré (11/12/2026) : relus par sfCmNormaliser.
+        'mise' => is_string($p['mise'] ?? $p['style'] ?? null) ? (string) ($p['mise'] ?? $p['style']) : null,
+        'produits' => is_array($p['produits'] ?? null) ? array_values(array_map('strval', array_filter($p['produits'], 'is_scalar'))) : null,
         'autres' => is_array($p['autres'] ?? null) && $p['autres'] ? array_slice(array_values(array_map('strval', array_filter($p['autres'], 'is_scalar'))), 0, 2) : null,
         'sans_prix' => !empty($p['sansPrix'] ?? $p['sans_prix'] ?? false) ? true : null],
         static fn ($v) => $v !== null && $v !== '');
@@ -356,16 +362,16 @@ function sfCmProposer(string $shop, array $b): array
  *
  * Avec un brief (10/12/2026) : un modèle hors du brief est remplacé par un modèle du brief ; le produit est un produit du
  * brief, un par post tant qu'il en reste ; la remise ou l'offre est celle du brief ; sans prix, ni pastille ni prix dans le
- * texte. Le modèle de dessin (`style`, SOC_VA_STYLES) : celui demandé s'il convient, sinon la promotion pour un post à
+ * texte. La mise en page (`mise`, SOC_VA_MISES ; `style` d'une proposition plus ancienne) : celle demandée s'il convient, sinon la promotion pour un post à
  * remise ou à offre, le rendez-vous pour un événement, et pour les autres, à tour de rôle, ceux que le but préfère (ceux
  * du brief s'il en nomme). La sélection prend jusqu'à deux autres produits de la même gamme (`autres`).
  */
-function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief = null): array
+function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief = null, bool $avecGamme = false): array
 {
     $r = sfRegles();
     $s = socShop($shop) ?? throw new HttpError(404, 'boutique inconnue');
     $tpls = [];
-    foreach (sfCmModeles() as $m) { $tpls[(string) $m['id']] = $m; }
+    foreach (sfCmModeles($avecGamme) as $m) { $tpls[(string) $m['id']] = $m; }
     $permisModeles = $brief !== null ? array_map(static fn ($m) => (string) $m['id'], sfCmModelesBrief($brief)) : null;
     $cat = [];
     foreach (sfCatalogue($shop) as $p) { $cat[(string) $p['id']] = $p; }
@@ -386,7 +392,21 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
         $sansPrix = $brief !== null ? !$brief['prix'] : !empty($p['sans_prix'] ?? $p['sansPrix'] ?? false);
         $n = ['jour' => $jour, 'heure' => $h, 'modele' => (string) $tpl['id'], 'modeleNom' => (string) ($tpl['name'] ?? ''), 'produit' => null, 'remise' => null, 'offre' => null,
             'prixPromo' => null, 'du' => null, 'au' => null, 'phrase' => null, 'idee' => mb_substr(trim((string) ($p['idee'] ?? '')), 0, 200),
-            'fond' => 'creme', 'style' => 'vitrine', 'autres' => [], 'sansPrix' => $sansPrix];
+            // Le fond du visuel (10/12/2026, maquette posts-variations) : une palette de la liste fermée ; sans fond demandé,
+            // celui de la mise en page (plus bas).
+            'fond' => 'creme',
+            // La mise en page (10/12/2026, maquette posts-gabarits : « Coder les six » ; quatre de plus le 11/12) : une de
+            // SOC_VA_MISES, relue plus bas (sfCmStyle) ; « gamme » est celle du modèle « La gamme », et de lui seul.
+            'mise' => 'vitrine', 'produits' => null, 'autres' => [], 'sansPrix' => $sansPrix];
+        if (!empty($tpl['gamme'])) {
+            // « La gamme » : deux ou trois produits du catalogue (le cockpit les a pris dans une même gamme ou campagne,
+            // l'appelant le relit : sfAbGammeSource).
+            $ids = array_values(array_unique(array_map('strval', (array) ($p['produits'] ?? []))));
+            $ids = array_values(array_filter($ids, static fn ($id) => isset($cat[$id])));
+            $n['produits'] = array_slice($ids, 0, 3);
+            $n['mise'] = 'gamme';
+            if (count($n['produits']) < 2) { $err[] = 'La gamme montre deux ou trois produits de votre catalogue.'; }
+        }
         // Le produit.
         $prod = null;
         if (($tpl['product'] ?? 'aucun') === 'choix') {
@@ -433,17 +453,19 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             $n['phrase'] = mb_substr($f, 0, $libre);
             if ($n['phrase'] === '') { $err[] = 'Complète la phrase.'; }
         }
-        // Le dessin : le modèle de dessin, les autres produits d'une sélection, le fond.
-        $autres = $prod !== null ? sfCmAutres($cat, $prod, (array) ($p['autres'] ?? []), $brief !== null ? $produitsBrief : null) : [];
-        $n['style'] = sfCmStyle($p['style'] ?? null, $brief, $prod !== null, $n['remise'] !== null || $n['offre'] !== null || $n['prixPromo'] !== null, $autres !== [], $rang);
-        $n['autres'] = $n['style'] === 'selection' ? $autres : [];
-        $n['fond'] = is_string($p['fond'] ?? null) && isset(SOC_VA_FONDS[$p['fond']]) ? (string) $p['fond'] : SOC_VA_STYLES[$n['style']]['fond'];
+        // Le dessin : la mise en page, les autres produits d'une sélection, le fond (celui demandé, sinon celui de la mise).
+        if ($n['mise'] !== 'gamme') {
+            $autres = $prod !== null ? sfCmAutres($cat, $prod, (array) ($p['autres'] ?? []), $brief !== null ? $produitsBrief : null) : [];
+            $n['mise'] = sfCmStyle($p['mise'] ?? $p['style'] ?? null, $brief, $prod !== null, $n['remise'] !== null || $n['offre'] !== null || $n['prixPromo'] !== null, $autres !== [], $rang, $sansPrix);
+            $n['autres'] = $n['mise'] === 'selection' ? $autres : [];
+        }
+        $n['fond'] = is_string($p['fond'] ?? null) && isset(SOC_VA_FONDS[$p['fond']]) ? (string) $p['fond'] : socVaMiseFond($n['mise']);
         // Le texte et le titre, tels qu'ils seront publiés (en français) ; sans prix, le prix du modèle retiré.
         $vars = ['produit' => $prod['name'] ?? '', 'prix' => $sansPrix ? '' : ($prod['price'] ?? ''), 'remise' => $n['remise'] ?? '', 'offre' => $n['offre'] ?? '',
             'prix_promo' => $n['prixPromo'] !== null ? number_format((float) $n['prixPromo'], 2, ',', '') : '', 'du' => $n['du'] ? sfDate($n['du']) : '', 'au' => $n['au'] ? sfDate($n['au']) : '',
             'libre' => $n['phrase'] ?? ''];
         $sp = static fn (string $t): string => $sansPrix ? sfSansPrix($t) : $t;
-        $n['titre'] = mb_substr(sfRemplir($sp((string) ($tpl['title'] ?? $tpl['name'])), $vars), 0, 120);
+        $n['titre'] = mb_substr(strtr(sfRemplir($sp((string) ($tpl['title'] ?? $tpl['name'])), $vars), ['{ville}' => (string) $s['name']]), 0, 120);
         $n['texte'] = (string) preg_replace('/\{[a-z_:0-9]+\}/', '', socFill(sfRemplir($sp((string) ($tpl['text'] ?? '')), $vars), $s, $prod, 'fr'));
         $n['erreurs'] = $err;
         $out[$jour] = $n;
@@ -477,7 +499,7 @@ function sfCmBrief(string $shop, mixed $b): ?array
     if (!isset(SF_CM_BUTS[$but])) { throw new HttpError(422, 'Le but du brief est inconnu.'); }
     $promo = (string) ($b['promo'] ?? 'non');
     if (!in_array($promo, ['non', 'remise', 'offre'], true)) { throw new HttpError(422, 'Promotion du brief : non, remise ou offre.'); }
-    $styles = array_values(array_intersect(array_keys(SOC_VA_STYLES), array_map('strval', array_filter((array) ($b['styles'] ?? []), 'is_scalar'))));
+    $styles = array_values(array_intersect(sfCmMisesBrief(), array_map('strval', array_filter((array) ($b['styles'] ?? []), 'is_scalar'))));
     $ids = array_slice(array_values(array_unique(array_map('strval', array_filter((array) ($b['produits'] ?? []), 'is_scalar')))), 0, SF_CM_BRIEF_PRODUITS_MAX);
     $produits = [];
     if ($but !== 'evenement') {
@@ -516,7 +538,7 @@ function sfCmButOuvert(string $but): bool
 function sfCmBriefTexte(array $brief): string
 {
     $promo = match ($brief['promo']) { 'remise' => 'une remise de ' . $brief['remise'] . ' %', 'offre' => 'une offre' . (($brief['offre'] ?? '') !== '' ? ' (' . $brief['offre'] . ')' : ''), default => 'sans promotion' };
-    $styles = array_map(static fn ($k) => SOC_VA_STYLES[$k]['nom'], $brief['styles']);
+    $styles = array_map(static fn ($k) => SOC_VA_MISES[$k]['nom'], $brief['styles']);
     return 'Brief : ' . SF_CM_BUTS[$brief['but']] . ' · ' . ($brief['but'] === 'evenement' ? 'sans produit' : count($brief['produits']) . ' produit(s) permis')
         . ' · ' . ($brief['prix'] ? 'avec le prix' : 'sans prix') . ' · ' . $promo . ($styles ? ' · style : ' . implode(', ', $styles) : '');
 }
@@ -534,18 +556,25 @@ function sfCmBriefPourTroop(array $brief): array
  * un prix promotionnel → la promotion ; puis, à tour de rôle (`$rang`), ceux du brief ou du but. La promotion sans promotion, la sélection sans
  * second produit ne conviennent pas.
  */
-function sfCmStyle(mixed $voulu, ?array $brief, bool $produit, bool $promo, bool $autres, int $rang): string
+function sfCmStyle(mixed $voulu, ?array $brief, bool $produit, bool $promo, bool $autres, int $rang, bool $sansPrix = false): string
 {
-    $convient = static fn (string $k): bool => isset(SOC_VA_STYLES[$k]) && ($k !== 'promotion' || $promo) && ($k !== 'selection' || $autres)
-        && ($produit || $k === 'rdv' || $k === 'vitrine');
-    $dans = static fn (string $k): bool => $brief === null || !$brief['styles'] || in_array($k, $brief['styles'], true);
-    if (is_string($voulu) && $convient($voulu) && $dans($voulu)) { return $voulu; }
-    // Sans brief, le dessin d'avant (« En vitrine », ou celui d'un événement) : rien ne change pour l'espace boutique.
-    if ($brief === null) { return 'vitrine'; }
+    $convient = static fn (string $k): bool => in_array($k, sfCmMisesBrief(), true) && ($k !== 'promotion' || $promo) && ($k !== 'selection' || $autres)
+        && ($k !== 'prix' || !$sansPrix) && ($produit || !in_array($k, ['selection', 'promotion', 'mot'], true));
+    // Sans brief (les posts prêts) : la mise demandée si elle est de la liste et que le post a de quoi la dessiner ; sinon
+    // la Vitrine (les posts prêts écartent alors la variation : sfAbPrets).
+    if ($brief === null) { $m = socVaMise($voulu); return $convient($m) ? $m : 'vitrine'; }
+    $dans = static fn (string $k): bool => !$brief['styles'] || in_array($k, $brief['styles'], true);
+    if (is_string($voulu) && $convient($voulu) && $dans($voulu) && ($produit || in_array($voulu, ['rdv', 'vitrine'], true))) { return $voulu; }
     if (!$produit) { return $dans('rdv') ? 'rdv' : 'vitrine'; }
     if ($promo && $dans('promotion')) { return 'promotion'; }
     $tour = array_values(array_filter($brief['styles'] ?: SF_CM_STYLES_BUT[$brief['but']], $convient));
     return $tour ? $tour[$rang % count($tour)] : 'vitrine';
+}
+
+/** Les mises en page qu'un brief peut demander : toutes sauf « La gamme », qui n'est que celle du modèle fp-gamme. */
+function sfCmMisesBrief(): array
+{
+    return array_values(array_filter(array_keys(SOC_VA_MISES), static fn ($k) => $k !== 'gamme'));
 }
 
 /**
@@ -582,7 +611,7 @@ function sfCmBriefsReseau(): array
             'brief' => ['but' => (string) $b['but'], 'produits' => [], 'prix' => !empty($b['prix']), 'promo' => $promo,
                 'remise' => $promo === 'remise' ? max(1, min(90, (int) ($b['remise'] ?? 15))) : null, 'offre' => $promo === 'offre' ? mb_substr((string) ($b['offre'] ?? ''), 0, 60) : null,
                 'semaines' => max(1, min(3, (int) ($b['semaines'] ?? 2))), 'rythme' => max(1, min(3, (int) ($b['rythme'] ?? 2))),
-                'styles' => array_values(array_intersect(array_keys(SOC_VA_STYLES), array_map('strval', (array) ($b['styles'] ?? []))))]];
+                'styles' => array_values(array_intersect(sfCmMisesBrief(), array_map('strval', (array) ($b['styles'] ?? []))))]];
     }
     return $out;
 }

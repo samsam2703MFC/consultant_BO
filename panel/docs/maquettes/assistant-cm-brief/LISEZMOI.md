@@ -81,3 +81,8 @@ le brief › » au-dessus du pied. Une sixième ligne, **« Le style »** (les s
 Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_briefs.php`, la recette du Social.
 Gestes au banc (les routes jouées à la forme du relais, rien ne part) :
 `node panel/docs/maquettes/assistant-cm-brief/capturer-code.cjs <banc> <rendus>`, captures `code-0..4-*.png`.
+
+**Fusionné le 11/12/2026** avec les six mises en page d'en ligne (`../posts-modeles/LISEZMOI.md`, dernière section) : la
+question du style propose les mises en page de la marque sauf « La gamme » (sans prix : ni « Le prix », ni « La
+promotion » sans remise ; un événement : le rendez-vous). Les captures `code-2..4` sont refaites sur le moteur fusionné ;
+le banc prend ses visuels de `posts-gabarits/banc/rendre_code.php` et `rendre_quatre.php`.

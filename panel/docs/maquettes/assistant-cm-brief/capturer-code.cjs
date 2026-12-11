@@ -5,12 +5,14 @@
  *
  * Le vrai dashboard (site assemblé), la fausse API des vidéos (« Magasin démo »), l'équipe des agents du banc. Les routes
  * des posts sont jouées ICI, à la forme du relais (src/assistant_posts.php, src/assistant_briefs.php) : rien ne part au
- * Marketing. Les visuels sont ceux du vrai dessin du Marketing (les six styles), rendus sur des illustrations du catalogue
- * (scratch `rendu/`), pas des posts réels. Le relais et le Marketing ont leurs tests (panel/bin/tests_assistant_posts.php,
+ * Marketing. Les visuels sont ceux du vrai dessin du Marketing (les mises en page, `<mise>-<fond>.jpg`), rendus par
+ * posts-gabarits/banc/rendre_code.php et rendre_quatre.php sur les photos de Halle, pas des posts réels. Le relais et le Marketing ont leurs tests (panel/bin/tests_assistant_posts.php,
  * panel/bin/tests_assistant_briefs.php, marketing/app/api/social/bin/tests.php).
  *
  *   php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> &
  *   php panel/docs/maquettes/demandes-2026-12-05/assistant-boutons/fabriquer.php <banc> avant
+ *   php panel/docs/maquettes/posts-gabarits/banc/rendre_code.php marketing/app/api/social <rendus>
+ *   php panel/docs/maquettes/posts-gabarits/banc/rendre_quatre.php marketing/app/api/social <rendus>
  *   node panel/docs/maquettes/assistant-cm-brief/capturer-code.cjs <banc> <rendus>
  *
  * Code de sortie 1 si un geste ne donne pas ce qui est attendu.
@@ -29,10 +31,13 @@ const MODELES = [
   { id: 'fp-remise', nom: 'Promotion', type: 'promo', promo: { kind: 'remise', min: 5, max: 30, offres: [] }, periode: true, produit: 'choix' },
   { id: 'fp-offre', nom: 'Offre spéciale', type: 'promo', promo: { kind: 'offre', min: 5, max: 30, offres: ['1+1 gratuit', '1 acheté = 1 offert'] }, periode: true, produit: 'choix' },
 ];
+// Les mises en page qu'un brief peut demander (fusionné le 11/12/2026 avec les six d'en ligne : toutes sauf « La gamme »)
 const STYLES = [
-  { id: 'vitrine', nom: 'En vitrine', dit: 'le produit détouré, le prix', fond: 'creme' }, { id: 'plein', nom: 'Plein cadre', dit: 'la photo en grand', fond: 'noir' },
-  { id: 'selection', nom: 'La sélection', dit: 'trois produits', fond: 'creme' }, { id: 'promotion', nom: 'La promotion', dit: 'la remise en grand', fond: 'ruby' },
-  { id: 'mot', nom: 'Le mot du boulanger', dit: 'une phrase, le produit', fond: 'abricot' }, { id: 'rdv', nom: 'Le rendez-vous', dit: 'un événement', fond: 'creme' }];
+  { id: 'vitrine', nom: 'Vitrine', dit: 'Centré, le produit au milieu, le prix en pastille.', fond: 'creme' }, { id: 'plein', nom: 'Plein cadre', dit: 'Le produit en très grand, le titre en bas à gauche.', fond: 'creme' },
+  { id: 'prix', nom: 'Le prix', dit: 'Le prix en géant, le produit qui déborde.', fond: 'creme' }, { id: 'deux-tons', nom: 'Deux tons', dit: 'Deux couleurs de la marque, le produit à cheval.', fond: 'creme' },
+  { id: 'arche', nom: 'L’arche', dit: 'Le produit dans une vitrine en arche.', fond: 'creme' },
+  { id: 'selection', nom: 'La sélection', dit: 'Trois produits d’une même gamme, côte à côte.', fond: 'creme' }, { id: 'promotion', nom: 'La promotion', dit: 'La remise ou l’offre en très grand.', fond: 'ruby' },
+  { id: 'mot', nom: 'Le mot du boulanger', dit: 'Une phrase en grand, le produit en petit.', fond: 'abricot' }, { id: 'rdv', nom: 'Le rendez-vous', dit: 'Un jour, des heures, une raison de venir.', fond: 'noir' }];
 const BUTS = [
   { id: 'venir', nom: 'faire venir du monde en magasin', ouvert: true }, { id: 'vendre', nom: 'vendre plus d’un produit', ouvert: true },
   { id: 'promo', nom: 'faire connaître une promotion', ouvert: true }, { id: 'gamme', nom: 'montrer la gamme du moment', ouvert: true },
@@ -64,13 +69,13 @@ function calcul(brief) {
   });
   return out;
 }
-const IMG = ['vitrine', 'plein', 'selection', 'promotion', 'mot'];
+const IMG = ['vitrine', 'plein', 'arche', 'selection', 'mot'];
 function proposition(j, k, brief) {
   const st = brief.styles.length ? brief.styles[k % brief.styles.length] : IMG[k % IMG.length], p = Object.values(PROD)[k % 3];
   const m = brief.promo === 'remise' ? MODELES[1] : brief.promo === 'offre' ? MODELES[2] : MODELES[0];
   return { jour: j, heure: '11:00', modele: m.id, modeleNom: m.nom, produit: p.id, remise: brief.promo === 'remise' ? brief.remise : null, offre: brief.promo === 'offre' ? brief.offre : null,
-    style: st, sansPrix: brief.prix === false, autres: st === 'selection' ? ['p2', 'p3'] : [], titre: m.nom, canaux: { fb: true, ig: true }, erreurs: [],
-    texte: brief.prix === false ? `${p.nom}, en vitrine cette semaine chez L’Atelier By Halle.` : `${p.nom} : ${p.prix} € chez L’Atelier By Halle.`, image: `/maquette-rendus/${st}.jpg` };
+    mise: st, sansPrix: brief.prix === false, autres: st === 'selection' ? ['p2', 'p3'] : [], titre: m.nom, canaux: { fb: true, ig: true }, erreurs: [],
+    texte: brief.prix === false ? `${p.nom}, en vitrine cette semaine chez L’Atelier By Halle.` : `${p.nom} : ${p.prix} € chez L’Atelier By Halle.`, image: `/maquette-rendus/${st}-${(STYLES.find(x => x.id === st) || {}).fond || 'creme'}.jpg` };
 }
 
 const KO = [];
@@ -154,7 +159,7 @@ const rep = (p, cle, v) => p.locator(`[data-iabrep="${cle}"][data-v="${v}"]`).fi
   await voir(p, '#db-ia-page .tq-o'); await photo(p, 'code-1-questions');
   await p.locator('[data-iabquandok]').click();
   await p.waitForSelector('[data-iabsty]', { timeout: 5000 });
-  verifie('le style : « Au choix de l’agent » choisi, cinq modèles permis (ni rendez-vous ni promotion sans remise)', await p.locator('[data-iabsty]').count() === 5 && await p.locator('[data-iabsty=""].on').count() === 1, await texte(p, '.iab-q'));
+  verifie('le style : « Au choix de l’agent » choisi, six mises en page permises (ni rendez-vous, ni promotion sans remise, ni « Le prix » sans prix)', await p.locator('[data-iabsty]').count() === 7 && await p.locator('[data-iabsty=""].on').count() === 1, await texte(p, '.iab-q'));
   await p.locator('[data-iabsty="vitrine"]').click(); await p.locator('[data-iabsty="mot"]').click();
   await p.locator('[data-iabstyok]').click();
 
@@ -162,13 +167,13 @@ const rep = (p, cle, v) => p.locator(`[data-iabrep="${cle}"][data-v="${v}"]`).fi
   await p.waitForSelector('.iab-n', { timeout: 5000 });
   const n = await texte(p, '.iab-g b');
   verifie('le calcul : 3 par semaine × 2 = 6, borné par le quota de cette semaine → 5 posts', n === '5' && /3 par semaine × 2 semaines = 6/.test(await texte(p, '.iab-n')) && /une seule place|2 places/.test(await texte(p, '.iab-n')), await texte(p, '.iab-n'));
-  verifie('le brief se relit : sans prix, sans promotion, deux styles', /Sans prix/.test(await texte(p, '.iab-tb')) && /En vitrine · Le mot du boulanger/.test(await texte(p, '.iab-tb')), await texte(p, '.iab-tb'));
+  verifie('le brief se relit : sans prix, sans promotion, deux styles', /Sans prix/.test(await texte(p, '.iab-tb')) && /Vitrine · Le mot du boulanger/.test(await texte(p, '.iab-tb')), await texte(p, '.iab-tb'));
   verifie('à gauche, la réponse donnée en une ligne et « Ça fait 5 posts »', /Ça fait 5 posts/.test(await texte(p, '.tq-fil')) && /Vendre plus/.test(await texte(p, '.iab-r')), await texte(p, '.tq-fil'));
   await voir(p, '#db-ia-page .tq-o'); await photo(p, 'code-2-brief-calcule');
   // changer une ligne : la question revient, le reste reste
   await p.locator('[data-iabch="quand"]').click();
   await p.locator('[data-iabryt="2"]').click(); await p.locator('[data-iabquandok]').click();
-  verifie('« changer » le combien : 2 par semaine × 2 → 4 posts, le reste du brief gardé', await texte(p, '.iab-g b') === '4' && /En vitrine · Le mot du boulanger/.test(await texte(p, '.iab-tb')), await texte(p, '.iab-n'));
+  verifie('« changer » le combien : 2 par semaine × 2 → 4 posts, le reste du brief gardé', await texte(p, '.iab-g b') === '4' && /Vitrine · Le mot du boulanger/.test(await texte(p, '.iab-tb')), await texte(p, '.iab-n'));
   // enregistrer comme modèle
   await p.locator('[data-iabenr]').click();
   await p.locator('[data-iabnom]').fill('Bûches sans prix');
@@ -183,7 +188,7 @@ const rep = (p, cle, v) => p.locator(`[data-iabrep="${cle}"][data-v="${v}"]`).fi
   await p.waitForSelector('.ia-posts .ia-post', { timeout: 15000 }).catch(async e => { console.log(await texte(p, '.tq-rc'), p.err, JSON.stringify(p.vus.propositions)); throw e; });
   const pr = p.vus.propositions[0] || {};
   verifie('« Proposer les 4 posts » : genre proposer, les jours calculés, le brief', pr.genre === 'proposer' && pr.jours.length === 4 && pr.brief && pr.brief.but === 'vendre' && pr.brief.styles.join() === 'vitrine,mot', pr);
-  verifie('quatre posts, le style et « sans prix » sur chaque carte', await p.locator('.ia-posts .ia-post').count() === 4 && /En vitrine · sans prix/.test(await texte(p, '.ia-post div > span.m')), await texte(p, '.ia-post div > span.m'));
+  verifie('quatre posts, le style et « sans prix » sur chaque carte', await p.locator('.ia-posts .ia-post').count() === 4 && /Vitrine · sans prix/.test(await texte(p, '.ia-post div > span.m')), await texte(p, '.ia-post div > span.m'));
   verifie('le brief rappelé au-dessus, « Changer le brief » à la place de « Changer les jours »', /Brief : Vendre plus/.test(await texte(p, '.tq-rc')) && await p.locator('[data-iabchanger]').count() === 1 && await p.locator('[data-iapchanger]').count() === 0, await texte(p, '.tq-rc'));
   await voir(p, '#db-ia-page .tq-o'); await photo(p, 'code-3-posts');
   // « Changer le brief » rouvre le brief rempli

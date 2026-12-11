@@ -1,0 +1,321 @@
+{
+  "aConfirmer": [
+    "Photos : prises le 11/12/2026 sur le dashboard de Halle, sans le compte TF Buddy du magasin (lecture avec le compte du cockpit quand la page le permet). Noms, coordonnées des consultants, participants et colonne « Consultant » floutés.",
+    "« Une seule voie vers le bureau » : Mes demandes part par le helpdesk du cockpit, déjà décrit dans 0.0.62 « Le dashboard : la demande au bureau ». Cet article y renvoie sans le répéter ; un renvoi croisé dans 0.0.62 (signalé, pas modifié) ?",
+    "Les sujets, statuts et types sont ceux du code en ligne (panel/src/assistance_tfb.php). Les noms des consultants, leurs domaines et leurs missions viennent de TF Buddy : non cités.",
+    "Sans compte TF Buddy du magasin, « Demandes au réseau » ne se lit pas : la capture montre l’invitation « Connecter le compte TF Buddy du magasin » ; pas de capture du formulaire ni d’une fiche. « Réunions » de Halle n’a qu’une réunion passée (« test ») : capture gardée pour la mise en page, à reprendre.",
+    "Classement : sous-catégorie D3.4 (Communication interne) ; formations FO-36 (Outils Franchise Buddy & écosystème IT) et FO-05 ; compétence C-PILOTAGE.Franchise (C-ID.FB n'existe pas dans la liste des compétences). Durée (« 10 min ») estimée.",
+    "NL : traduction de travail, à relire."
+  ],
+  "id": "art-dash-assistance",
+  "code": "0.0.82",
+  "type": "Article",
+  "dossier": "05",
+  "version": "1.0",
+  "statut": "a_valider",
+  "langue_origine": "FR",
+  "poste": "vente",
+  "moment": null,
+  "acces": "responsable",
+  "duree": "10 min de lecture, avec Se former et aide › Assistance ouvert sur son magasin",
+  "titre": {
+    "fr": "Le dashboard : Se former et aide › Assistance (demandes aux consultants, demandes au réseau, consultants, réunions)",
+    "nl": "Het dashboard: Se former et aide › Assistance (vragen aan de consultants, vragen aan het netwerk, consultants, vergaderingen)"
+  },
+  "objectif": {
+    "fr": "Savoir où poser une question au siège ou une demande au réseau, suivre sa réponse, connaître les consultants et leurs domaines, et retrouver les réunions du magasin.",
+    "nl": "Weten waar een vraag aan het hoofdkantoor of een aanvraag aan het netwerk gesteld wordt, het antwoord opvolgen, de consultants en hun domeinen kennen en de vergaderingen van de winkel terugvinden."
+  },
+  "pour": {
+    "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire avec « Le dashboard : la demande au bureau » (0.0.62).",
+    "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen met « Le dashboard : la demande au bureau » (0.0.62)."
+  },
+  "classement": {
+    "souscat": "D3.4",
+    "phases": [
+      "operationnel"
+    ],
+    "postes": [
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P12"
+    ],
+    "competences": [
+      "C-PILOTAGE.Franchise"
+    ],
+    "formations": [
+      "FO-36",
+      "FO-05"
+    ],
+    "checklists": []
+  },
+  "sections": [
+    {
+      "titre": {
+        "fr": "Avant de commencer",
+        "nl": "Voor je begint"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Où se trouve la page",
+            "nl": "Waar de pagina staat"
+          },
+          "texte": {
+            "fr": "Au dashboard : « Se former et aide » › « Assistance ».\nQuatre onglets : « Mes demandes », « Demandes au réseau », « Consultants », « Réunions ».\nLe bouton « ✉ Demande au bureau » (Opérationnel, Contrôle au téléphone, Mon équipe, l’Assistant IA) ouvre « Mes demandes », au téléphone aussi.\nC’est l’assistance du panel TF Buddy, reprise dans le dashboard.",
+            "nl": "In het dashboard: « Se former et aide » › « Assistance ».\nVier tabs: « Mes demandes », « Demandes au réseau », « Consultants », « Réunions ».\nDe knop « ✉ Demande au bureau » (Opérationnel, Contrôle op de telefoon, Mon équipe, de Assistant IA) opent « Mes demandes », ook op de telefoon.\nDit is de ondersteuning van het TF Buddy-panel, overgenomen in het dashboard."
+          },
+          "critique": false,
+          "photo": "art-dash-assistance-demandes.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Le compte TF Buddy du magasin",
+            "nl": "Het TF Buddy-account van de winkel"
+          },
+          "texte": {
+            "fr": "Tout se lit et s’écrit dans TF Buddy.\nSans le compte du magasin, « Mes demandes » se lit avec le compte du cockpit : la page le dit (« Lues avec le compte du cockpit »).\nLes pièces jointes (PDF, vidéo) s’ouvrent avec le compte TF Buddy du magasin : « le connecter » (téléphone, PIN, code SMS).\nLe statut d’une demande est changé par le siège, jamais par le magasin.",
+            "nl": "Alles wordt in TF Buddy gelezen en geschreven.\nZonder het account van de winkel wordt « Mes demandes » gelezen met het account van de cockpit: de pagina zegt het (« Lues avec le compte du cockpit »).\nBijlagen (pdf, video) openen met het TF Buddy-account van de winkel: « le connecter » (telefoon, pincode, sms-code).\nDe status van een aanvraag wordt door het hoofdkantoor gewijzigd, nooit door de winkel."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Mes demandes : une question aux consultants",
+        "nl": "Mes demandes: een vraag aan de consultants"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "La liste",
+            "nl": "De lijst"
+          },
+          "texte": {
+            "fr": "Colonnes : « Demande », « Sujet », « Statut », « Consultant », « Réunion », « Suivi », « Créée le ».\nStatuts : Nouvelle, En cours, Résolue, Clôturée, Annulée.\nFiltres : le statut, « Tous les sujets », la recherche « Titre ou numéro ».\n« Suivi » dit en une ligne : « Réponse du siège », « Reprise à la visite du … » ou « Réponse prévue d’ici le … ».\nUne demande urgente porte « Urgente » devant son titre.",
+            "nl": "Kolommen: « Demande », « Sujet », « Statut », « Consultant », « Réunion », « Suivi », « Créée le ».\nStatussen: Nouvelle, En cours, Résolue, Clôturée, Annulée.\nFilters: de status, « Tous les sujets », de zoekopdracht « Titre ou numéro ».\n« Suivi » zegt in één regel: « Réponse du siège », « Reprise à la visite du … » of « Réponse prévue d’ici le … ».\nEen dringende aanvraag draagt « Urgente » vóór haar titel."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Nouvelle demande",
+            "nl": "Nieuwe aanvraag"
+          },
+          "texte": {
+            "fr": "« Nouvelle demande » ouvre le formulaire « Nouvelle demande aux consultants ».\n« Sujet » : Stratégie, Produit, Activités opérationnelles, Ventes, Développement de l’application, Réseaux sociaux. Sous le choix : les consultants de ce sujet.\n« Réunion pour en discuter » : une réunion à venir, ou « Ne pas associer à une réunion ».\n« Titre » (en une phrase), « Description », « Contexte » facultatif.\nDeux cases : « Un passage du consultant à la prochaine visite » ; « Urgent » (le bureau est prévenu tout de suite par SMS).\nPhotos JPEG, PNG ou WebP : 4 au plus, vues par le consultant.\n« Envoyer la demande » : elle part au bureau ; le siège l’assigne au consultant du sujet ; la réponse revient ici.",
+            "nl": "« Nouvelle demande » opent het formulier « Nouvelle demande aux consultants ».\n« Sujet »: Stratégie, Produit, Activités opérationnelles, Ventes, Développement de l’application, Réseaux sociaux. Onder de keuze: de consultants van dat onderwerp.\n« Réunion pour en discuter »: een komende vergadering, of « Ne pas associer à une réunion ».\n« Titre » (in één zin), « Description », « Contexte » facultatief.\nTwee vakjes: « Un passage du consultant à la prochaine visite »; « Urgent » (het kantoor wordt meteen per sms verwittigd).\nFoto’s JPEG, PNG of WebP: maximaal 4, gezien door de consultant.\n« Envoyer la demande »: ze gaat naar het kantoor; het hoofdkantoor wijst ze toe aan de consultant van het onderwerp; het antwoord komt hier terug."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "La fiche d’une demande",
+            "nl": "De fiche van een aanvraag"
+          },
+          "texte": {
+            "fr": "Un clic sur le titre ouvre la fiche : numéro, sujet, statut, consultant, suivi, dates, description, contexte.\nÀ droite : « Réponse du siège », « Réunion associée », « Pièces jointes ».\n« ← Mes demandes » revient à la liste.\nLe détail du chemin vers le bureau (urgent, passage, SMS) : 0.0.62 « Le dashboard : la demande au bureau ».",
+            "nl": "Een klik op de titel opent de fiche: nummer, onderwerp, status, consultant, opvolging, data, beschrijving, context.\nRechts: « Réponse du siège », « Réunion associée », « Pièces jointes ».\n« ← Mes demandes » keert terug naar de lijst.\nHet detail van de weg naar het kantoor (dringend, bezoek, sms): 0.0.62 « Le dashboard : la demande au bureau »."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Demandes au réseau",
+        "nl": "Aanvragen aan het netwerk"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Trois types de demande",
+            "nl": "Drie soorten aanvragen"
+          },
+          "texte": {
+            "fr": "L’onglet « Demandes au réseau » : une publication, un nouveau produit, une amélioration de l’application.\nTypes : « Réseaux sociaux », « Nouveau produit », « Développement de l’application ».\nStatuts : Nouvelle, En cours, En révision, Approuvée, Publiée, Refusée.\nColonnes : « Demande », « Type », « Statut », « Échéance », « Priorité », « Créée le ».",
+            "nl": "De tab « Demandes au réseau »: een publicatie, een nieuw product, een verbetering van de applicatie.\nSoorten: « Réseaux sociaux », « Nouveau produit », « Développement de l’application ».\nStatussen: Nouvelle, En cours, En révision, Approuvée, Publiée, Refusée.\nKolommen: « Demande », « Type », « Statut », « Échéance », « Priorité », « Créée le »."
+          },
+          "critique": false,
+          "photo": "art-dash-assistance-reseau.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Le formulaire, selon le type",
+            "nl": "Het formulier, volgens de soort"
+          },
+          "texte": {
+            "fr": "« Réseaux sociaux » : sujet, type de contenu (Photo, Vidéo, Carrousel, Story, Reel, Événement / Promotion), échéance facultative, plateformes, description, notes visuelles pour le studio.\n« Nouveau produit » : nom du produit, catégorie (Alimentaire, Boisson, Emballage, Autre), volume attendu, prix estimé TTC, description, contexte / motivation.\n« Développement de l’application » : rôle (Franchisé, Manager, Employé), priorité (Faible, Moyenne, Élevée, Critique), type(s) de demande, titre, description, bénéfice attendu, notes.\nFichiers : JPEG, PNG, GIF, WebP, PDF ou MP4 ; 6 Mo au plus ; 10 fichiers par demande.\n« Envoyer la demande » : « Demande envoyée au réseau. »",
+            "nl": "« Réseaux sociaux »: onderwerp, soort inhoud (Photo, Vidéo, Carrousel, Story, Reel, Événement / Promotion), facultatieve deadline, platformen, beschrijving, visuele notities voor de studio.\n« Nouveau produit »: naam van het product, categorie (Alimentaire, Boisson, Emballage, Autre), verwacht volume, geschatte prijs incl. btw, beschrijving, context / motivatie.\n« Développement de l’application »: rol (Franchisé, Manager, Employé), prioriteit (Faible, Moyenne, Élevée, Critique), soort(en) aanvraag, titel, beschrijving, verwachte winst, notities.\nBestanden: JPEG, PNG, GIF, WebP, PDF of MP4; maximaal 6 MB; 10 bestanden per aanvraag.\n« Envoyer la demande »: « Demande envoyée au réseau. »"
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Le fil d’une demande",
+            "nl": "De draad van een aanvraag"
+          },
+          "texte": {
+            "fr": "La fiche montre les détails, les pièces jointes, les « Commentaires » et l’« Historique des statuts ».\nUn commentaire s’écrit en bas (« Ajouter un commentaire pour le réseau… ») puis « Envoyer ».\nLes commentaires sont publics pour le réseau : rien de confidentiel.\n« Le statut est changé par le siège. »",
+            "nl": "De fiche toont de details, de bijlagen, de « Commentaires » en de « Historique des statuts ».\nEen opmerking wordt onderaan geschreven (« Ajouter un commentaire pour le réseau… ») en dan « Envoyer ».\nDe opmerkingen zijn openbaar voor het netwerk: niets vertrouwelijks.\n« Le statut est changé par le siège. »"
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Consultants et réunions",
+        "nl": "Consultants en vergaderingen"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Consultants",
+            "nl": "Consultants"
+          },
+          "texte": {
+            "fr": "L’équipe des consultants : nom, poste, contact, domaines et missions.\nFiltre par domaine ; recherche « Nom ou e-mail ».\n« Soumettre une demande » sous un domaine ouvre « Nouvelle demande » sur ce sujet.",
+            "nl": "Het team van de consultants: naam, functie, contact, domeinen en opdrachten.\nFilter per domein; zoeken « Nom ou e-mail ».\n« Soumettre une demande » onder een domein opent « Nouvelle demande » op dat onderwerp."
+          },
+          "critique": false,
+          "photo": "art-dash-assistance-consultants.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Réunions",
+            "nl": "Vergaderingen"
+          },
+          "texte": {
+            "fr": "« À venir » : date, heure, durée, type, ordre du jour, « Vos demandes à l’ordre du jour », lieu, participants.\n« Ouvrir le lien de la réunion » et « Ajouter à Google Agenda ».\n« Passées » : le tableau des réunions passées ; une réunion annulée le dit.\nQuand les deux sortes existent : filtre « Toutes », « De groupe », « Individuelles ».",
+            "nl": "« À venir »: datum, uur, duur, soort, agenda, « Vos demandes à l’ordre du jour », plaats, deelnemers.\n« Ouvrir le lien de la réunion » en « Ajouter à Google Agenda ».\n« Passées »: de tabel van de voorbije vergaderingen; een geannuleerde vergadering zegt het.\nAls beide soorten bestaan: filter « Toutes », « De groupe », « Individuelles »."
+          },
+          "critique": false,
+          "photo": "art-dash-assistance-reunions.jpg",
+          "video": null
+        }
+      ]
+    }
+  ],
+  "points_critiques": [
+    {
+      "fr": "Une question au siège passe par « Mes demandes » (ou « ✉ Demande au bureau ») : une seule voie vers le bureau.",
+      "nl": "Een vraag aan het hoofdkantoor gaat via « Mes demandes » (of « ✉ Demande au bureau »): één enkele weg naar het kantoor."
+    },
+    {
+      "fr": "« Urgent » prévient le bureau tout de suite par SMS : à garder pour ce qui ne peut pas attendre.",
+      "nl": "« Urgent » verwittigt het kantoor meteen per sms: alleen voor wat niet kan wachten."
+    },
+    {
+      "fr": "Les commentaires d’une demande au réseau sont lus par le réseau : rien de confidentiel.",
+      "nl": "De opmerkingen bij een aanvraag aan het netwerk worden door het netwerk gelezen: niets vertrouwelijks."
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "fr": "Où pose-t-on une question au consultant du siège ?",
+        "nl": "Waar stelt men een vraag aan de consultant van het hoofdkantoor?"
+      },
+      "choix": {
+        "fr": [
+          "Dans « Demandes au réseau »",
+          "Dans « Mes demandes », avec « Nouvelle demande »",
+          "Dans « Réunions »"
+        ],
+        "nl": [
+          "In « Demandes au réseau »",
+          "In « Mes demandes », met « Nouvelle demande »",
+          "In « Réunions »"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "Qui change le statut d’une demande ?",
+        "nl": "Wie wijzigt de status van een aanvraag?"
+      },
+      "choix": {
+        "fr": [
+          "Le siège",
+          "Le franchisé",
+          "Le premier qui commente"
+        ],
+        "nl": [
+          "Het hoofdkantoor",
+          "De franchisenemer",
+          "Wie het eerst reageert"
+        ]
+      },
+      "bonne": 0
+    },
+    {
+      "question": {
+        "fr": "Quelle demande se fait dans « Demandes au réseau » ?",
+        "nl": "Welke aanvraag gebeurt in « Demandes au réseau »?"
+      },
+      "choix": {
+        "fr": [
+          "Une absence d’un employé",
+          "Un problème de caisse urgent",
+          "Un nouveau produit ou une publication sur les réseaux sociaux"
+        ],
+        "nl": [
+          "Een afwezigheid van een medewerker",
+          "Een dringend kassaprobleem",
+          "Een nieuw product of een publicatie op sociale media"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Que fait la case « Urgent » d’une nouvelle demande ?",
+        "nl": "Wat doet het vakje « Urgent » bij een nieuwe aanvraag?"
+      },
+      "choix": {
+        "fr": [
+          "Elle passe la demande en tête de la réunion",
+          "Elle prévient le bureau tout de suite par SMS",
+          "Elle envoie la demande à tous les magasins"
+        ],
+        "nl": [
+          "Ze zet de aanvraag bovenaan de vergadering",
+          "Ze verwittigt het kantoor meteen per sms",
+          "Ze stuurt de aanvraag naar alle winkels"
+        ]
+      },
+      "bonne": 1
+    }
+  ]
+}

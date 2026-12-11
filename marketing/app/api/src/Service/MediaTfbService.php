@@ -99,7 +99,7 @@ final class MediaTfbService
      * (saisons, moments, usages, sources) de ses médias de la première page. Lève si le compte
      * n'a pas la portée réseau (403) : rien ne peut alors être versé.
      *
-     * @return array{total:int, tags:array<string,int>, categories:list<string>, vocabulary:array<string,list<string>>}
+     * @return array{total:int, tags:array<string,int>, categories:list<string>, vocabulary:array<string,list<string>>, samples:list<array<string,mixed>>}
      */
     public function remoteState(): array
     {
@@ -112,10 +112,21 @@ final class MediaTfbService
             }
         }
         $vocabulary = ['season' => [], 'moments' => [], 'usages' => [], 'source' => [], 'subcategory' => []];
+        $samples = [];
         foreach (is_array($data['items'] ?? null) ? $data['items'] : [] as $item) {
             if (!is_array($item)) {
                 continue;
             }
+            // La forme d'un média que TF Buddy a accepté (sans son titre) : à comparer avec ce qu'on envoie.
+            $samples[] = [
+                'mime'     => is_string($item['mime_type'] ?? null) ? $item['mime_type'] : '?',
+                'bytes'    => is_int($item['size_bytes'] ?? null) ? $item['size_bytes'] : null,
+                'width'    => is_int($item['width'] ?? null) ? $item['width'] : null,
+                'height'   => is_int($item['height'] ?? null) ? $item['height'] : null,
+                'variants' => array_values(array_filter(is_array($item['variant_kinds'] ?? null) ? $item['variant_kinds'] : [], 'is_string')),
+                'category' => is_string($item['category'] ?? null) && $item['category'] !== '',
+                'original' => is_string($item['original_name'] ?? null) ? pathinfo($item['original_name'], PATHINFO_EXTENSION) : '',
+            ];
             foreach (['season', 'source', 'subcategory'] as $field) {
                 if (is_string($item[$field] ?? null) && $item[$field] !== '') {
                     $vocabulary[$field][$item[$field]] = true;
@@ -135,6 +146,7 @@ final class MediaTfbService
             'tags'       => $tags,
             'categories' => array_values(array_filter(is_array($data['categories'] ?? null) ? $data['categories'] : [], 'is_string')),
             'vocabulary' => array_map(static fn (array $values): array => array_keys($values), $vocabulary),
+            'samples'    => $samples,
         ];
     }
 
@@ -535,14 +547,37 @@ final class MediaTfbService
     }
 
     /** @param array<mixed> $body */
+    /** La réponse de refus, entière (un code seul, « MEDIA_INVALID », ne dit pas quel champ). */
     private static function reason(array $body): string
     {
-        foreach (['error', 'description', 'message'] as $key) {
-            if (is_string($body[$key] ?? null) && $body[$key] !== '') {
-                return mb_substr($body[$key], 0, 200);
-            }
+        if ($body === []) {
+            return 'sans explication';
+        }
+        if (count($body) === 1 && is_string($body['error'] ?? null)) {
+            return mb_substr($body['error'], 0, 200);
         }
 
-        return 'sans explication';
+        return mb_substr((string) json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 600);
+    }
+
+    /**
+     * Ce qu'est un fichier envoyé, lu sur le disque : type réel, dimensions, poids. Pour le compte rendu.
+     *
+     * @param array{path:string, mime:?string, bytes:?int} $file
+     */
+    public static function describeFile(array $file): string
+    {
+        if ($file['bytes'] === null) {
+            return 'absent';
+        }
+        $real = self::mimeOf((string) @file_get_contents($file['path'], false, null, 0, 16));
+        $size = @getimagesize($file['path']);
+
+        return implode(', ', [
+            $real . ($file['mime'] !== null && $file['mime'] !== $real ? ' (fiche : ' . $file['mime'] . ')' : ''),
+            is_array($size) ? $size[0] . '×' . $size[1] . ' px' : 'dimensions illisibles',
+            ImageStore::humanBytes($file['bytes']),
+            '.' . strtolower(pathinfo($file['path'], PATHINFO_EXTENSION)),
+        ]);
     }
 }

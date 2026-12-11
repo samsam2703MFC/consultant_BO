@@ -197,6 +197,13 @@ tête du rail.
   les onglets.
 - La connexion reste celle de Troop (dans le cadre).
 
+**Pour les agents des magasins (10/12/2026)** : Troop compose les **affiches A4, A3 et A1** que le community manager
+du dashboard magasin lui demande (« fais-moi une affiche A1 pour les bûches » : aperçu et PDF), et décline une affiche
+en **post 4:5** (1080 × 1350) avec trois textes (le néerlandais d'abord en Flandre). Les deux sont comptés au budget IA
+du mois de la boutique (« Affiches » dans sa jauge) et jamais payés deux fois ; rien n'est imprimé, et le post ne part
+qu'au clic du franchisé (« Programmer ce post »). La voix d'un agent du dashboard (« Écouter ») suit son humeur du jour :
+H5 crie, H1 à H4 parlent.
+
 ## En direct, au back office (09/12/2026)
 
 Back office → Suivi → **En direct**, relu toutes les 3 secondes :

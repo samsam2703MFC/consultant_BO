@@ -54,3 +54,20 @@ boulanger (les phrases par défaut sont proposées ici, le réseau peut les remp
 ligne du brief, « au choix de l'agent » par défaut. Ni carré, ni story, ni carrousel. Les photos viennent d'abord de la
 Médiathèque de TF Buddy (`mediateka.php`), sinon du webshop. Reste vu au banc : un léger halo clair autour d'une photo
 détourée sur le fond noir.
+
+## Fusionné avec les six mises en page d'en ligne (11/12/2026, Sam : « fusionne avec ce qui est en place », « comme maquette supplémentaire »)
+
+Pendant ce travail, une autre livraison a mis en ligne six mises en page pour les posts prêts (maquette `../posts-gabarits/` :
+Vitrine, Plein cadre, Le prix, Deux tons, La gamme, L'arche ; `SOC_VA_MISES`). Les deux sont réunies sur la liste d'en
+ligne : « En vitrine » et « Plein cadre » de cette maquette sont celles d'en ligne ; **La sélection, La promotion, Le mot
+du boulanger et Le rendez-vous s'y ajoutent** (dix mises en page, chacune avec son fond conseillé : Crème, Ruby, Abricot,
+Noir pour les quatre). `SOC_VA_STYLES` n'existe plus ; un post porte `mise` (plus `style`).
+- **Le brief** propose toutes les mises en page sauf « La gamme » (qui n'est que celle du modèle `fp-gamme`) ; « Le prix »
+  n'est pas proposé pour un brief sans prix ; l'agent alterne celles du but (`SF_CM_STYLES_BUT`, avec celles d'en ligne).
+- **Les posts prêts** offrent les dix à cocher, avec leur schéma et leur aperçu (`panel/public/dashboard/img/posts-mises/`) ;
+  une mise en page que le modèle ne permet pas (la promotion sans remise ni offre, la sélection sans autre produit de la
+  gamme) est écartée au lieu d'être redessinée en Vitrine.
+- La Médiathèque donne une photo détourée à toutes les mises en page sauf « Plein cadre ».
+
+Les quatre ajoutées, dessinées par le moteur fusionné : `fusion-quatre-mises.png`
+(`php ../posts-gabarits/banc/rendre_quatre.php marketing/app/api/social <sortie>`).
