@@ -165,7 +165,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `GET /visites/audio/cron?jeton=` ; `PUT /suivi/rapport/{id}` accepte `valides` / `repris` ; `GET /suivi/rapport` rend
   `transcription`, `brouillon`, `envoiBloque`, `sansBrouillon` ; `GET /visites/app` rend `rapportAuto` et `enreg`. Réglages
   `visitesAudioDossier` (défaut `/var/lib/consulant_bo/prive/visites-audio`, créé par `shared/bin/deploy.sh`, hors web),
-  `visitesAudioJours` (7), `elevenlabsUrl`. Cron : une visite par passage, puis le brouillon, puis la purge ; **l'audio est effacé
+  `visitesAudioJours` (7), `visitesAudioFichierMo` (1024 : la taille maximale d'un fichier déposé, 413 au-delà, 11/12/2026), `elevenlabsUrl`. Cron : une visite par passage, puis le brouillon, puis la purge ; **l'audio est effacé
   dès la transcription faite, au plus tard après 7 jours** ; personne n'est enregistré sans accord ; sans accord, la visite et le
   rapport sont ceux d'avant. Garde-fou : rien ne part chez le franchisé (bouton et horloge `tel_quel` de 48 h, qui relance au lieu
   d'envoyer) tant qu'un champ proposé n'est pas validé ou que la transcription est en cours, débloqué 24 h après la dernière
