@@ -550,6 +550,20 @@ function socVaImageDans(array &$defs, array $img, bool $detoure, bool $trait, ar
     return '<image x="' . socVisN($x) . '" y="' . socVisN($y) . '" width="' . socVisN($w) . '" height="' . socVisN($h) . '" preserveAspectRatio="xMidYMid meet"' . $teinte . ' xlink:href="' . $img['data'] . '"/>';
 }
 
+/**
+ * Une ligne centrée de `$max` à `$min`, sinon deux lignes à `$min` (la dernière finie par « … ») : jamais plus large que
+ * `$largeur`. Rend le bas du texte (11/12/2026 : un nom long sortait du cadre, sur une seule ligne).
+ */
+function socVaLignesC(array &$o, string $famille, string $texte, float $max, float $min, float $largeur, string $couleur, float $y): float
+{
+    $police = str_starts_with($famille, 'Gotham') ? 'sans' : 'display';
+    $t = socVaTaille($police, $texte, $max, $min, $largeur);
+    if ($t !== null) { $o[] = socVaTexte($famille, $t, $couleur, $y + $t * 0.95, $texte); return $y + $t * 1.4; }
+    $lignes = socVisLignes($police, $min, $texte, $largeur, 2);
+    foreach ($lignes as $i => $l) { $o[] = socVaTexte($famille, $min, $couleur, $y + $min * 0.95 + $i * $min * 1.25, $l); }
+    return $y + $min * 0.95 + (count($lignes) - 1) * $min * 1.25 + $min * 0.45;
+}
+
 /** Un texte aligné à gauche (SVG). */
 function socVaTexteG(string $famille, float $taille, string $couleur, float $x, float $y, string $texte, float $espacement = 0.0): string
 {
@@ -577,7 +591,8 @@ function socVaSvgSelection(array $d, ?array $logo, array $p): string
     foreach ($ps as $i => $q) {
         $cx = $x0 + $i * $pas;
         if (!empty($q['img'])) { $o[] = socVaImageDans($defs, $q['img'], !empty($q['detoure']), !empty($q['trait']), $p, $cx, $haut, $larg, $bas - $haut, 's' . $i); }
-        $lignes = socVisLignes('sans', 27, (string) ($q['titre'] ?? ''), $larg + 10, 2);
+        // Les noms de deux produits voisins gardent 20 px entre eux, sur trois lignes au plus (11/12/2026).
+        $lignes = socVisLignes('sans', 27, (string) ($q['titre'] ?? ''), min($larg, $pas) - 20, 3);
         foreach ($lignes as $k => $l) { $o[] = socVaTexte('Gotham Medium', 27, $p['accent'], 990 + $k * 33, $l, 0, $cx + $larg / 2); }
         if (($q['prix'] ?? '') !== '') { $o[] = socVaTexte('Gotham Light', 24, $p['encre'], 990 + count($lignes) * 33 + 8, (string) $q['prix'], 0, $cx + $larg / 2); }
     }
@@ -597,14 +612,15 @@ function socVaSvgPromotion(array $d, ?array $logo, array $p): string
     $y = socVaAccroche($o, (string) ($d['accroche'] ?? ''), $p);
     $g = (string) $d['promoGrand'];
     $t = socVaTaille('display', $g, 330, 120, 900);
-    if ($t !== null) { $o[] = socVaTexte('GC VANK', $t, $p['accent'], $y + $t * 0.88, $g); $y += $t * 0.98; }
+    // Sous la ligne de base, la place de la virgule et des jambages (« −5,00 € ») : le nom dessous ne les touche pas (11/12/2026).
+    if ($t !== null) { $o[] = socVaTexte('GC VANK', $t, $p['accent'], $y + $t * 0.88, $g); $y += $t * 1.08; }
     else {
         $lignes = socVisLignes('display', 120, mb_strtoupper($g), 900, 2);
         foreach ($lignes as $i => $l) { $o[] = socVaTexte('GC VANK', 120, $p['accent'], $y + 110 + $i * 118, $l); }
-        $y += 118 * count($lignes) + 10;
+        $y += 118 * count($lignes) + 24;
     }
     $titre = trim((string) ($d['titre'] ?? ''));
-    if ($titre !== '') { $o[] = socVaTexte('Gotham Light', socVaTaille('sans', $titre, 36, 24, 880) ?? 24.0, $p['encre'], $y + 34, $titre); $y += 50; }
+    if ($titre !== '') { $y = socVaLignesC($o, 'Gotham Light', $titre, 36, 24, 880, $p['encre'], $y); }
     $sous = trim((string) ($d['sous'] ?? ''));
     if ($sous !== '') { $o[] = socVaTexte('Gotham Light', socVaTaille('sans', $sous, 26, 20, 880) ?? 20.0, $p['encre'], $y + 32, $sous); $y += 44; }
     $bandeau = trim((string) ($d['bandeau'] ?? ''));
@@ -797,9 +813,14 @@ function socVaSvgMise(array $d, ?array $logo, array $p, string $mise): string
         }
         $grand = (string) ($d['grand'] ?? '');
         if ($grand !== '') {
-            $tp = socVaTaille('display', $grand, 290, 120, 880) ?? 120.0;
-            $o[] = socVaTexteA('GC VANK', $tp, $p['accent'], 82, $y + $tp * 0.92, $grand);
-            $y += $tp * 0.98;
+            // La place de la virgule sous la ligne de base ; trop long pour une ligne, deux lignes à 120 (11/12/2026).
+            $tp = socVaTaille('display', $grand, 290, 120, 880);
+            if ($tp !== null) { $o[] = socVaTexteA('GC VANK', $tp, $p['accent'], 82, $y + $tp * 0.92, $grand); $y += $tp * 1.1; }
+            else {
+                $lignes = socVisLignes('display', 120, $grand, 880, 2);
+                foreach ($lignes as $i => $l) { $o[] = socVaTexteA('GC VANK', 120, $p['accent'], 82, $y + 110 + $i * 118, $l); }
+                $y += 118 * count($lignes) + 24;
+            }
         }
         if (($d['avant'] ?? '') === '' && ($d['detail'] ?? '') !== '') { $o[] = socVaTexteA('Gotham Light', 30, $p['encre'], 90, $y + 36, (string) $d['detail']); $y += 50; }
         $haut = max(690.0, $y + 20);
@@ -816,7 +837,7 @@ function socVaSvgMise(array $d, ?array $logo, array $p, string $mise): string
         $y = socVaTitre($o, (string) ($d['titre'] ?? ''), $y, $p['accent']);
         if ($img) { $o[] = socVaProduitDans($defs, $img, $det, $trait, $p, 150, $y + 20, 780, 1050 - $y - 20); }
         if (($d['detail'] ?? '') !== '') { $o[] = socVaTexte('Gotham Light', socVaTaille('sans', (string) $d['detail'], 28, 20, 900) ?? 20, $p['bandeauTexte'], 1096, (string) $d['detail']); }
-        if (($d['grand'] ?? '') !== '') { $o[] = socVaTexte('GC VANK', socVaTaille('display', (string) $d['grand'], 118, 70, 900) ?? 70, $p['bandeauTexte'], 1200, (string) $d['grand']); }
+        if (($d['grand'] ?? '') !== '') { $o[] = socVaTexte('GC VANK', socVaTaille('display', (string) $d['grand'], 118, 40, 900) ?? 40, $p['bandeauTexte'], 1200, (string) $d['grand']); }
         $o[] = socVaLigne((string) ($d['bandeau'] ?? ''), 540, 1248, $p['bandeauTexte'], 900, 'middle');
         $o[] = socVaPied((array) $d['shop'], $p, 540, 'middle', 1290, $p['bandeauTexte']);
     } elseif ($mise === 'etiquette') {
@@ -829,18 +850,27 @@ function socVaSvgMise(array $d, ?array $logo, array $p, string $mise): string
         $o[] = '<rect x="80" y="936" width="920" height="246" rx="14" fill="' . $p['bandeau'] . '"/>';
         $o[] = '<rect x="96" y="952" width="888" height="214" rx="8" fill="none" stroke="' . $p['bandeauTexte'] . '" stroke-opacity=".45" stroke-width="2"/>';
         $grand = (string) ($d['grand'] ?? '');
-        $larg = $grand !== '' ? 520 : 820;
+        // Le prix (ou la promotion) d'abord : sa largeur mesurée, le nom prend la place qui reste à sa gauche, 40 px d'écart
+        // (11/12/2026 : une offre longue passait sur le nom). Trop long pour 400 px à 56, il passe sur deux lignes.
+        $gl = []; $tp = 0.0; $wg = 0.0;
+        if ($grand !== '') {
+            $tp = socVaTaille('display', $grand, 132, 56, 400) ?? 0.0;
+            if ($tp > 0) { $gl = [$grand]; } else { $tp = 56.0; $gl = socVisLignes('display', $tp, $grand, 400, 2); }
+            $wg = max(array_map(static fn ($l) => socVaLargeur('display', $tp, $l), $gl));
+            if (($d['avant'] ?? '') !== '') { $wg = max($wg, socVaLargeur('sans', 30, (string) $d['avant']) + 4); }
+        }
+        $larg = $grand !== '' ? max(300.0, 950 - $wg - 40 - 130) : 820;
         $y = socVaTitreA($o, (string) ($d['titre'] ?? ''), 130, 990, $larg, 84, 50, $p['bandeauTexte']);
         $sous = (string) (($d['avant'] ?? '') !== '' ? '' : ($d['detail'] ?? ''));
         if ($sous !== '' && $grand !== '') { $o[] = socVaTexteA('Gotham Light', socVaTaille('sans', $sous, 26, 18, $larg) ?? 18, $p['bandeauTexte'], 132, min(1140.0, $y + 34), $sous); }
         if ($grand !== '') {
-            $tp = socVaTaille('display', $grand, 132, 70, 330) ?? 70.0;
             if (($d['avant'] ?? '') !== '') {
                 $o[] = socVaTexteA('Gotham Light', 30, $p['bandeauTexte'], 950, 1012, (string) $d['avant'], 'end');
                 $w = socVaLargeur('sans', 30, (string) $d['avant']);
                 $o[] = '<rect x="' . socVisN(950 - $w - 4) . '" y="1001" width="' . socVisN($w + 8) . '" height="2.5" fill="' . $p['bandeauTexte'] . '"/>';
             }
-            $o[] = socVaTexteA('GC VANK', $tp, $p['bandeauTexte'], 950, 1059 + $tp * 0.42, $grand, 'end');
+            if (count($gl) === 1) { $o[] = socVaTexteA('GC VANK', $tp, $p['bandeauTexte'], 950, 1059 + $tp * 0.42, $grand, 'end'); }
+            else { foreach ($gl as $i => $l) { $o[] = socVaTexteA('GC VANK', $tp, $p['bandeauTexte'], 950, 1040 + $i * 60, $l, 'end'); } }
         }
         $o[] = socVaLigne((string) ($d['bandeau'] ?? ''), 540, 1232, $p['encre'], 880, 'middle');
         $o[] = socVaPied((array) $d['shop'], $p, 540, 'middle', 1290);
