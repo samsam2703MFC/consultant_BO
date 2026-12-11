@@ -69,7 +69,10 @@
   const EXECUTION = { standards: 'Standards appliqués', raccourcis: 'Quelques raccourcis', ecarts: 'Écarts fréquents' };
   const CLIENTS = { satisfaits: 'Satisfaits', mitiges: 'Mitigés', insatisfaits: 'Insatisfaits' };
   // Le fichier déposé sans sorte connue du navigateur : celle de son extension (lot 3, revue finale).
-  const DEPOT_TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'video/mp4', webm: 'audio/webm', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', aac: 'audio/aac', flac: 'audio/flac' };
+  // La sorte d'un fichier déposé quand le navigateur n'en donne pas (f.type vide), d'après son extension ; le serveur
+  // garde chaque sorte sous son extension (vaFichierExt, 11/12/2026 : les formats rares ne partent plus en « .audio »).
+  const DEPOT_TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'video/mp4', webm: 'audio/webm', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', aac: 'audio/aac', flac: 'audio/flac',
+    aif: 'audio/aiff', aiff: 'audio/aiff', wma: 'audio/x-ms-wma', caf: 'audio/x-caf', amr: 'audio/amr', '3gp': 'audio/3gpp', mka: 'audio/x-matroska' };
 
   const CSS = `
 .vi{font-family:var(--font-ui);color:var(--color-text);font-size:14px;line-height:1.45;position:relative;min-height:100%}
