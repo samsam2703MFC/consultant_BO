@@ -124,7 +124,9 @@ find "$ERP_TARGET/app/App/Views" -type f -name '*.twig' -exec touch {} +
 printf '%s %s\n' "$(date +%s)" "${ERP_COMMIT:-$(git -C "$SRC" rev-parse --short=8 HEAD 2>/dev/null || true)}" > "$ERP_TARGET/app/DEPLOYED"
 chown -R root:root "$ERP_TARGET/app"
 mkdir -p "$ERP_TARGET/app/App/Log"
-chown www-data:www-data "$ERP_TARGET/app/App/Log"
+# Le dossier ET son contenu à www-data (11/12/2026) : le chown -R root ci-dessus rendait mysql_error.log à root, et
+# l'ERP (www-data) ne pouvait plus y écrire — toute erreur SQL perdait sa cause depuis le 16/11.
+chown -R www-data:www-data "$ERP_TARGET/app/App/Log"
 
 # --- 4. .env (créé une seule fois, jamais écrasé) ------------------------
 if [[ ! -f "$ENV_FILE" ]]; then
@@ -516,7 +518,9 @@ CRON
   chmod 644 /etc/cron.d/production-erp-mail
   touch /var/log/production-erp-mail.log && chown www-data:www-data /var/log/production-erp-mail.log
   # Prognoza 13 tygodni : pierwszy odczyt panelu (tylko GET ; potem cron w poniedziałek) — błąd nie zatrzymuje wdrożenia.
-  ( cd "$ERP_TARGET/app" && timeout 300 "$PHPBIN" Bin/forecast_panel_read.php ) \
+  # Sous www-data comme le cron (11/12/2026) : lancé en root, il laissait un verrou que le cron ne pouvait plus ouvrir.
+  if [[ "$PHP_DOCKER" == "1" ]]; then as_www=(env ERP_PHP_USER=www-data); else as_www=(runuser -u www-data --); fi
+  ( cd "$ERP_TARGET/app" && timeout 300 "${as_www[@]}" "$PHPBIN" Bin/forecast_panel_read.php ) \
     || warn "Prognoza 13 tygodni : odczyt panelu TF Buddy nie udał się — przycisk « Odśwież z panelu » na stronie."
 
   if [[ "${ERP_TFB_DEMO:-}" == "1" ]]; then
@@ -718,3 +722,7 @@ ai_diag() {
   log "Asystent AI — clé Anthropic dans Ustawienia : ${saved:-non}"
 }
 ai_diag || true
+
+# Fin de livraison (11/12/2026) : les commandes PHP lancées en root plus haut (migrations, mots de passe, démo) ont pu
+# créer un journal dans App/Log ; on le rend à www-data, comme le dossier, pour que l'ERP puisse continuer d'y écrire.
+chown -R www-data:www-data "$ERP_TARGET/app/App/Log" 2>/dev/null || true
