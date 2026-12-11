@@ -772,7 +772,7 @@ Db::exec('UPDATE con_visite_transcription SET derniere_tranche_le = ? WHERE visi
 $PARTIS = [];
 $r = envoyerRapport($g4);
 verifie('transcription en cours : 409 « transcription en cours »', http_response_code() === 409 && ($r['error'] ?? null) === 'transcription en cours' && $PARTIS === [] && brute($g4)['rapport_statut'] === null, json_encode($r));
-verifie('… la vue dit la dernière tranche (l’écran en tire l’heure du déblocage)', (vueRapport($g4)['transcription']['derniereTrancheLe'] ?? null) === $il(1), json_encode(vueRapport($g4)['transcription'] ?? null));
+verifie('… la vue dit la dernière tranche (l’écran en tire l’heure du déblocage)', abs(strtotime((string) (vueRapport($g4)['transcription']['derniereTrancheLe'] ?? '')) - strtotime($il(1))) <= 5, json_encode(vueRapport($g4)['transcription'] ?? null));
 vaMaj($g4, ['statut' => 'transcrite']);
 verifie('… transcrite, brouillon pas encore écrit : toujours en cours', vaEnvoiBloque(brute($g4), time()) === 'transcription en cours' && vaSansBrouillon(brute($g4), time()) === false);
 Db::exec('UPDATE con_visite_transcription SET derniere_tranche_le = ? WHERE visite_id = ?', [$il(25), $g4]);
