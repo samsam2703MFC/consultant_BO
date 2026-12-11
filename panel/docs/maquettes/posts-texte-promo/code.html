@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Code · Le texte des posts en promotion du réseau</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<style>
+  /* Après le code (11/12/2026) : les textes et les visuels rendus par le vrai code de l'API Social (code/rendre.php) ;
+   * la carte est celle du dashboard, avec sa feuille (.ia-post .t garde ses lignes). */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif}
+  .scene{width:1180px;margin:24px auto;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:24px 28px}
+  h2{font-weight:400;font-size:22px;margin:0 0 6px}
+  .lede{margin:0 0 14px;font-size:14px;color:var(--muted,#7A7068)}
+  .grille{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+  .grille h3{font-weight:400;font-size:15px;margin:0 0 6px}
+  .grille .q{font-size:12.5px;color:var(--muted,#7A7068);line-height:1.45;margin:6px 0 0}
+  .ia-post img{aspect-ratio:4/5}
+</style>
+</head>
+<body>
+<div class="scene" id="s"></div>
+<script>
+const CAS = [{"titre": "1 · Cougnou 4+1 (#24), Halle, post du 14/12", "img": "1-cougnou-halle.jpg", "texte": "4+1 op Cougnou - Sucre bij L’Atelier By Halle, tot 31/01!\n4 + 1 gratis (Cougnou).\nAanbod geldig in alle winkels.", "bandeau": "Tot zondag 31 januari", "note": "Halle : en néerlandais, le texte comme le visuel. Commencée le 18/10 : « tot 31/01 », la mention sans dates."}, {"titre": "2 · « 1 offert » (#39), Corbais", "img": "2-sapin-corbais.jpg", "texte": "1 offert sur Sapin de Noel en pain d'épice chez L’Atelier By Corbais, jusqu’au 30/12 !\n20 Cougnou achetés = 1 Sapin de Noel en pain d'épice offert.\nOffre valable à Corbais.", "bandeau": "Jusqu’au mercredi 30 décembre", "note": "Proposée sur le sapin seulement (sur les cougnous, elle n’est plus proposée). « jusqu’au 30/12 », bandeau compris."}, {"titre": "3 · Une promotion sans dates (ex. #30), Halle", "img": "3-cinnamon-halle.jpg", "texte": "4+1 op Cinnamon rolls bij L’Atelier By Halle!\n4 + 1 gratis (Cinnamon rolls).\nAanbod geldig in alle winkels.", "bandeau": "In de etalage · Open 7u – 18u30", "note": "Aucune période inventée : ni au texte, ni au bandeau."}];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('s').innerHTML = `<h2>Le texte des posts en promotion du réseau · le code</h2>
+<p class="lede">Rendu par le code de l’API Social (texte et visuel), le post du lundi 14/12/2026.</p>
+<div class="grille">${CAS.map(c => `<div><h3>${esc(c.titre)}</h3><article class="ia-post"><img alt="" src="code/${c.img}"><div>
+<b>lundi 14 décembre · 11:00</b><span class="m">Modèle « Offre spéciale »</span><p class="t">${esc(c.texte)}</p></div></article>
+<p class="q">${esc(c.note)}</p></div>`).join('')}</div>`;
+</script>
+</body>
+</html>

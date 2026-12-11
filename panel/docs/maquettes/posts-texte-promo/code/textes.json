@@ -1,0 +1,23 @@
+{
+    "1-cougnou-halle": {
+        "propose": true,
+        "langue": "nl",
+        "texte": "4+1 op Cougnou - Sucre bij L’Atelier By Halle, tot 31/01!\n4 + 1 gratis (Cougnou).\nAanbod geldig in alle winkels.",
+        "bandeau": "Tot zondag 31 januari"
+    },
+    "2a-sapin-sur-cougnou-corbais": {
+        "propose": false
+    },
+    "2-sapin-corbais": {
+        "propose": true,
+        "langue": "fr",
+        "texte": "1 offert sur Sapin de Noel en pain d'épice chez L’Atelier By Corbais, jusqu’au 30/12 !\n20 Cougnou achetés = 1 Sapin de Noel en pain d'épice offert.\nOffre valable à Corbais.",
+        "bandeau": "Jusqu’au mercredi 30 décembre"
+    },
+    "3-cinnamon-halle": {
+        "propose": true,
+        "langue": "nl",
+        "texte": "4+1 op Cinnamon rolls bij L’Atelier By Halle!\n4 + 1 gratis (Cinnamon rolls).\nAanbod geldig in alle winkels.",
+        "bandeau": "In de etalage · Open 7u – 18u30"
+    }
+}

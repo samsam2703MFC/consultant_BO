@@ -413,7 +413,10 @@ function socPromoMuette(array $x): bool
     return trim((string) ($x['court'] ?? '')) === '' && mb_strtolower(trim((string) ($x['libelle'] ?? ''))) === mb_strtolower(trim((string) ($x['nom'] ?? '')));
 }
 
-/** Une promotion de l'API → {id, type, nom, libelle, du, au, tous, shops, produits, categories}. */
+/**
+ * Une promotion de l'API → {id, type, nom, libelle, court, libelleNl, courtNl, cadeau, du, au, tous, shops, produits,
+ * categories}. `cadeau` : {produits, categories} du produit offert quand ce n'est pas celui qu'on achète, sinon null.
+ */
 function socPromotionNorm(array $d): ?array
 {
     $type = strtoupper((string) ($d['promotion_type'] ?? ''));
@@ -424,12 +427,16 @@ function socPromotionNorm(array $d): ?array
         return implode(', ', array_filter($n));
     };
     $produits = []; $categories = []; $libelle = (string) ($d['name'] ?? ''); $court = '';
+    // Le néerlandais (11/12/2026, Sam : « Halle toujours tout en néerlandais ») : le libellé et la forme courte d'une boutique
+    // flamande ; null, le même qu'en français.
+    $libelleNl = null; $courtNl = null; $cadeau = null;
     if (str_contains($type, 'BUNDLE')) {
         $items = (array) ($d['items'] ?? []);
         $produits = $ids(array_column($items, 'id_product'));
         $quoi = implode(' + ', array_map(static fn ($i) => rtrim(rtrim(number_format((float) ($i['quantity'] ?? 1), 2, ',', ''), '0'), ',') . ' × ' . trim((string) ($i['product_name'] ?? '')), $items));
         $libelle = 'Bundle : ' . $quoi . ' = ' . socEur($d['bundle_promotion']['bundle_price'] ?? $d['bundle_price'] ?? 0);
         $court = socEur($d['bundle_promotion']['bundle_price'] ?? $d['bundle_price'] ?? 0);
+        $libelleNl = 'Bundel: ' . $quoi . ' = ' . $court;
     } elseif (str_contains($type, 'BUY')) {
         $t = (array) ($d['trigger'] ?? []); $r = (array) ($d['reward'] ?? []);
         $produits = $ids(array_merge((array) ($t['product_ids'] ?? []), (array) ($r['product_ids'] ?? [])));
@@ -441,6 +448,17 @@ function socPromotionNorm(array $d): ?array
             'FREE' => $memes ? $tq . '+' . $rq : $rq . ' offert' . ($rq > 1 ? 's' : ''),
             'FIXED_PRICE' => socEur($v), 'FIXED_AMOUNT_DISCOUNT' => '−' . socEur($v),
             'PERCENTAGE_DISCOUNT', 'PERCENT' => '−' . rtrim(rtrim((string) $v, '0'), '.') . ' %', default => '',
+        };
+        $courtNl = strtoupper((string) ($r['type'] ?? '')) === 'FREE' && !$memes ? $rq . ' gratis' : null;
+        // Le cadeau est un autre produit (« 20 cougnous achetés = 1 sapin offert ») : la promotion ne se dit que sur lui.
+        if (!$memes) { $cadeau = ['produits' => $ids((array) ($r['product_ids'] ?? [])), 'categories' => $ids((array) ($r['category_ids'] ?? []))]; }
+        $achete = static fn (string $L): string => $tq . ' ' . $noms($t) . ($L === 'nl' ? ' gekocht' : ' acheté' . ($tq > 1 ? 's' : ''));
+        $libelleNl = match (strtoupper((string) ($r['type'] ?? ''))) {
+            'FREE' => $memes ? $tq . ' + ' . $rq . ' gratis (' . $noms($t) . ')' : $achete('nl') . ' = ' . $rq . $cible . ' gratis',
+            'FIXED_PRICE' => $achete('nl') . ' → ' . $rq . ($cible ?: ' extra') . ' aan ' . socEur($v),
+            'FIXED_AMOUNT_DISCOUNT' => $achete('nl') . ' → −' . socEur($v) . ' op ' . $rq . ($cible ?: ' extra'),
+            'PERCENTAGE_DISCOUNT', 'PERCENT' => $achete('nl') . ' → −' . rtrim(rtrim((string) $v, '0'), '.') . ' % op ' . $rq . ($cible ?: ' extra'),
+            default => (string) ($d['name'] ?? ''),
         };
         $libelle = match (strtoupper((string) ($r['type'] ?? ''))) {
             'FREE' => $memes ? $tq . ' + ' . $rq . ' offert' . ($rq > 1 ? 's' : '') . ' (' . $noms($t) . ')' : $tq . ' ' . $noms($t) . ' acheté' . ($tq > 1 ? 's' : '') . ' = ' . $rq . $cible . ' offert' . ($rq > 1 ? 's' : ''),
@@ -458,18 +476,21 @@ function socPromotionNorm(array $d): ?array
         if (strtoupper((string) ($qp['mechanism_type'] ?? '')) === 'BUY_X_GET_Y' && $bq > $fq && $fq > 0) {
             $court = $bq . ' pour ' . ($bq - $fq);
             $libelle = $bq . ' pour le prix de ' . ($bq - $fq);
+            $courtNl = $bq . ' voor ' . ($bq - $fq);
+            $libelleNl = $bq . ' voor de prijs van ' . ($bq - $fq);
         }
     } else {
         $produits = $ids((array) ($d['reward_product_ids'] ?? []));
         $categories = $ids((array) ($d['reward_category_ids'] ?? []));
         $v = $d['discount_value'] ?? null;
-        if ($v !== null) { $court = '−' . (str_contains(strtoupper((string) ($d['discount_type'] ?? '')), 'PERC') ? rtrim(rtrim((string) $v, '0'), '.') . ' %' : socEur($v)); $libelle = $court . ' · ' . $libelle; }
+        if ($v !== null) { $court = '−' . (str_contains(strtoupper((string) ($d['discount_type'] ?? '')), 'PERC') ? rtrim(rtrim((string) $v, '0'), '.') . ' %' : socEur($v)); $libelle = $court . ' · ' . $libelle; $libelleNl = $libelle; }
     }
     $jour = static fn ($x) => is_string($x) && $x !== '' ? substr($x, 0, 10) : null;
     $au = $jour($d['valid_to'] ?? null);
     if ($au !== null && $au < date('Y-m-d')) { return null; }  // terminée
     return ['id' => (int) $d['id'], 'type' => match (true) { str_contains($type, 'BUNDLE') => 'bundle', str_contains($type, 'BUY') => 'offre', str_contains($type, 'QUANTITY') => 'quantite', default => 'remise' },
-        'nom' => trim((string) ($d['name'] ?? '')), 'libelle' => $libelle, 'court' => $court, 'du' => $jour($d['valid_from'] ?? null), 'au' => $au,
+        'nom' => trim((string) ($d['name'] ?? '')), 'libelle' => $libelle, 'court' => $court, 'libelleNl' => $libelleNl ?? $libelle, 'courtNl' => $courtNl ?? $court,
+        'cadeau' => $cadeau, 'du' => $jour($d['valid_from'] ?? null), 'au' => $au,
         'tous' => strtoupper((string) ($d['shop_scope_type'] ?? '')) === 'ALL_SHOPS',
         'shops' => array_values(array_map('strval', array_filter((array) ($d['shop_ids'] ?? []), 'is_numeric'))),
         'produits' => $produits, 'categories' => $categories];
