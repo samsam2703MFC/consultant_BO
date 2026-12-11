@@ -873,7 +873,9 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         else {
             $o = sfOffres($shop, (string) $prod['id']);
             if (($b['offre']['genre'] ?? '') === 'formule') {
-                foreach ($o['formules'] as $x) { if ((string) $x['nom'] === (string) ($b['offre']['nom'] ?? '')) { $api = ['genre' => 'formule'] + $x; } }
+                // Par son numéro (posts prêts, 11/12/2026), sinon par son nom (« Créer un post »).
+                $fid = (int) ($b['offre']['id'] ?? 0);
+                foreach ($o['formules'] as $x) { if ($fid > 0 ? (int) ($x['id'] ?? 0) === $fid : (string) $x['nom'] === (string) ($b['offre']['nom'] ?? '')) { $api = ['genre' => 'formule'] + $x; } }
             } else {
                 foreach ($o['promotions'] as $x) { if ((int) $x['id'] === (int) ($b['offre']['id'] ?? 0)) { $api = ['genre' => 'promotion'] + $x; } }
             }
@@ -1095,8 +1097,11 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         $texte = sfAjouterPromo($texte, $api, 'fr', $datesDites);
         if (trim($texteNl) !== '') { $texteNl = sfAjouterPromo($texteNl, $api, 'nl', $datesDites); }
     } elseif ($api) {
-        $texte = sfAjouter(sfAjouter($texte, (string) $api['libelle']), (string) ($api['mention'] ?? ''));
-        if (trim($texteNl) !== '') { $texteNl = sfAjouter($texteNl, (string) ($api['mentionNl'] ?? '')); }
+        // Un menu sans prix (posts prêts, 11/12/2026) : son nom seul, sans le prix de la formule.
+        $libApi = $sansPrix && ($api['genre'] ?? '') === 'formule' ? (string) ($api['libelleSansPrix'] ?? $api['nom']) : (string) $api['libelle'];
+        $texte = sfAjouter(sfAjouter($texte, $libApi), (string) ($api['mention'] ?? ''));
+        // Le menu dans les deux langues : son nom est celui de TF Buddy (une boutique flamande publie en néerlandais seul).
+        if (trim($texteNl) !== '') { $texteNl = sfAjouter(($api['genre'] ?? '') === 'formule' ? sfAjouter($texteNl, $libApi) : $texteNl, (string) ($api['mentionNl'] ?? '')); }
     }
     // Une boutique flamande (sa première langue, le néerlandais) : les posts de l'Assistant IA partent en néerlandais seul
     // (11/12/2026, Sam : « Halle toujours tout en néerlandais »), quand le modèle a son texte néerlandais.

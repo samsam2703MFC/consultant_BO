@@ -253,13 +253,24 @@ echo "Le brief des posts : le but, les produits, le prix, la promotion, le rythm
 verifie('un brief sans but connu n’en est pas un', agpBrief(null) === null && agpBrief([]) === null && agpBrief(['but' => 'gagner']) === null && agpBrief('venir') === null);
 $bf = agpBrief(['but' => 'promo', 'produits' => ['p1', 'p1', '<b>', 7, 'p2'], 'prix' => false, 'promo' => 'remise', 'remise' => 200, 'semaines' => 9, 'rythme' => 0,
     'styles' => ['plein', 'story', 'mot', 7], 'shop' => 5]);
-verifie('relu : produits lisibles une fois, sans prix, remise bornée à 90, 3 semaines au plus, 1 post au moins, styles connus seulement, rien d’autre',
-    $bf === ['but' => 'promo', 'produits' => ['p1', 'p2'], 'prix' => false, 'promo' => 'remise', 'remise' => 90, 'offre' => null, 'semaines' => 3, 'rythme' => 1, 'styles' => ['plein', 'mot']], json_encode($bf));
+verifie('relu : produits lisibles une fois, sans prix, une remise tapée (200 %) devient « les promos du réseau » (11/12/2026 : jamais une remise inventée), 3 semaines au plus, 1 post au moins, styles connus seulement, rien d’autre',
+    $bf === ['but' => 'promo', 'produits' => ['p1', 'p2'], 'prix' => false, 'promo' => 'reseau', 'promoId' => null, 'promoNom' => null, 'remise' => null, 'offre' => null, 'semaines' => 3, 'rythme' => 1, 'styles' => ['plein', 'mot']], json_encode($bf));
 $bf = agpBrief(['but' => 'evenement', 'produits' => ['p1'], 'promo' => 'offre', 'offre' => '  1 café offert  ', 'semaines' => 1, 'rythme' => 3]);
-verifie('un événement n’a pas de produit ; une offre garde sa phrase ; le prix par défaut', $bf['produits'] === [] && $bf['offre'] === '1 café offert' && $bf['prix'] === true && $bf['remise'] === null, json_encode($bf));
+verifie('un événement n’a ni produit ni promotion ; une offre tapée ne passe pas ; le prix par défaut', $bf['produits'] === [] && $bf['offre'] === null && $bf['promo'] === 'non' && $bf['prix'] === true && $bf['remise'] === null, json_encode($bf));
+$bf = agpBrief(['but' => 'promo', 'produits' => ['p1'], 'promo' => 'menu', 'promoId' => 4, 'promoNom' => 'Menu Lunch · & Boisson']);
+$bf2 = agpBrief(['but' => 'promo', 'produits' => ['p1'], 'promo' => 'promotion', 'promoId' => '901']);
+verifie('une promotion ou un menu de TF Buddy : son n° (un entier), relu au Marketing ; sans n° lisible : « non »', $bf['promo'] === 'menu' && $bf['promoId'] === 4
+    && agpBriefMarketing($bf)['promoId'] === 4 && !isset(agpBriefMarketing($bf)['promoNom']) && $bf2['promo'] === 'non' && $bf2['promoId'] === null, json_encode([$bf, $bf2]));
 verifie('une promotion inconnue devient « non »', agpBrief(['but' => 'venir', 'promo' => 'gratuit'])['promo'] === 'non');
 verifie('au Marketing : sans le rythme ni les semaines (les jours les portent), sans champ vide', agpBriefMarketing(agpBrief(['but' => 'venir', 'prix' => false]))
     === ['but' => 'venir', 'produits' => [], 'prix' => false, 'promo' => 'non', 'styles' => []], json_encode(agpBriefMarketing(agpBrief(['but' => 'venir', 'prix' => false]))));
+
+// Les menus de TF Buddy (11/12/2026, maquette posts-promos-tfb) : seul leur n° part ; l'écran en reçoit nom, prix, contenu.
+$pm = agpProposition(['jour' => '2026-12-20', 'modele' => 'fp-produit', 'produit' => 'p12', 'menu' => 4, 'promotion' => '9'], false, true);
+$vm = agpVue(['modele' => 'fp-produit', 'menu' => ['id' => 4, 'nom' => 'Menu Lunch · & Boisson', 'court' => '7,80 €', 'detail' => 'Une boisson · Dessert', 'libelle' => '<b>x</b>', 'prix' => 7.8]]);
+verifie('un menu : son n° seul part au Marketing (un n° en texte ne part pas) ; l’écran reçoit son nom, son prix et ce qu’il comprend, rien d’autre',
+    ($pm['menu'] ?? null) === 4 && !isset($pm['promotion']) && $vm['menu'] === ['id' => 4, 'nom' => 'Menu Lunch · & Boisson', 'court' => '7,80 €', 'detail' => 'Une boisson · Dessert']
+    && agpVue(['menu' => ['id' => 'x']])['menu'] === null, json_encode([$pm, $vm]));
 
 $calc = agpBriefJours($cal, agpBrief(['but' => 'venir', 'semaines' => 2, 'rythme' => 2]));
 verifie('« Faire venir », 2 semaines, 2 par semaine : la fin de semaine (jeudi, samedi), deux jours d’écart, 4 posts', $calc['jours'] === [$d(3), $d(5), $d(10), $d(12)] && $calc['demandes'] === 4

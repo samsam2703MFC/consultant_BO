@@ -691,3 +691,4 @@
 2026-12-11T07:20:10Z Visites, lot 3 : un fichier déposé plafonné à 1 Go (réglage visitesAudioFichierMo), refusé dès le premier morceau au-delà (Sam, « Corrige la taille maximale du dépôt », 11/12/2026)
 2026-12-11T07:27:15Z Visites, lot 3 : les formats rares d'un fichier déposé (aac, aiff, wma…) gardent leur extension et leur sorte jusqu'à ElevenLabs (Sam, « Corrige les formats rares mal nommés », 11/12/2026)
 2026-12-11T07:47:59Z Dashboard : la carte des posts prêts garde les lignes du texte (Sam, « Corriger aussi le texte des posts promo », 11/12/2026)
+2026-12-11T07:48:33Z Posts prêts et brief : plus de promotion inventée, seulement les promotions et les menus de TF Buddy (Sam, « Coder et mettre en ligne », 11/12/2026)

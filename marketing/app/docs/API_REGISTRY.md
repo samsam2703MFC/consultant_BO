@@ -1503,6 +1503,30 @@ routes, de serveur à serveur, avec le jeton de service (`X-Service-Token` = `er
 | `POST /integration/franchise/apercus` | `{shop, proposition}` → `{proposition}` : relue et redessinée (un fond, un jour, un réglage du tiroir) ; même contrôle du produit (422). Une proposition peut porter `sansPrix` et `promotion` (le numéro seul : le serveur relit la promotion, ses dates, sa mention ; finie, pas commencée au jour du post ou d'un autre produit : l'erreur est sur la proposition ; un modèle à remise ou à prix passe au modèle à promotion). La programmation (`posts`) fait la même relecture et pose l'offre de la promotion sur le post (`sfOffres`) |
 | `GET /integration/franchise/pub-options?shop=` | les options d'un dark post (`socPpOptions` de « Avec Trooper », sans « sans pub ») et le budget du mois de la boutique ; fermé : `ouvert: false` et la raison |
 
+**Plus de promotion inventée, les menus de TF Buddy** (11/12/2026, maquette consultant_BO `panel/docs/maquettes/posts-promos-tfb`,
+Sam : « ne pas inventer de promotions », « seulement celles dispo dans TFB », « tu peux rajouter les menus si un des
+déclencheurs est dans le produit sélectionné », puis « Coder et mettre en ligne ») : sans changer de chemin, et un appel
+d'avant est accepté.
+
+- `…/prets` ne tire plus que les modèles sans promotion propre (`promo.kind` « aucune », à produit, hors « La gamme ») :
+  ni « Promotion en % » ni « Offre spéciale » ; ils ne servent qu'à porter une promotion de TF Buddy. `menus` (par défaut
+  comme `promos`) ajoute un post par produit qui déclenche un menu de TF Buddy (le premier, clé `…|m{id}`) ; `menusLus`.
+- `…/produits` : chaque produit porte ses `menus` `[{id, nom, court, detail}]` (`sfAbMenus`, par `socNavOffres` : la route
+  publique `/webshop/shops/{ref}/products/{pid}/menus`, seulement si le produit a `has_menu_options`) ; `lus` dit « Menus TF Buddy ».
+- `…/apercus`, `…/posts`, `…/propositions` : une proposition peut porter `menu` (le numéro seul). Le serveur relit le
+  menu (prix, formule) ; plus ouvert : l'erreur est sur la proposition. Un modèle à promotion propre passe au modèle sans
+  promotion ; remise, offre et prix promotionnel sont retirés. Sans promotion ni menu, une remise ou une offre (Troop, un
+  ancien onglet) est retirée et le modèle repasse au modèle sans promotion (`sfCmModeleSansDe`). Programmé, le menu est
+  l'offre du post (`genre: formule`, son `id`), son libellé est ajouté au texte (sans prix : `libelleSansPrix`).
+- Le brief : `promo` ∈ `non | reseau | promotion | menu` et `promoId` (obligatoire pour `promotion` et `menu`, relu dans
+  TF Buddy pour les produits du brief : 503 illisible, 422 « pas (ou plus) dans TF Buddy ») ; `remise` et `offre` d'un
+  ancien appel deviennent `reseau` (la promotion ou le menu de TF Buddy qui vaut le jour de chaque post). Le modèle de brief
+  « La promo de la semaine » devient « Les promos du réseau » (`promo: reseau`).
+- Les jours d'un menu (`product-menu-availability`) ne se lisent pas publiquement : ils ne sont pas vérifiés ; le prix est
+  relu à chaque aperçu et à la programmation.
+- Le visuel (`socVaDonnees`) : le nom du menu en accroche, son prix en pastille et en grand, ses étapes dessous ;
+  L'étiquette arrête le nom avant le prix.
+
 **Le brief des posts et quatre mises en page de plus** (10/12/2026, maquettes consultant_BO `panel/docs/maquettes/assistant-cm-brief`
 et `posts-modeles`, Sam : « Code avec les recos », « Six modèles en 4:5 » ; fusionné le 11/12/2026 avec les six mises en
 page déjà en ligne, Sam : « fusionne avec ce qui est en place », « comme maquette supplémentaire ») : sans changer de chemin,
