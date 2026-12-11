@@ -1,0 +1,23 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  p.on('pageerror', e => console.log('pageerror', e.message));
+  await p.goto('http://127.0.0.1:5173/', { waitUntil: 'networkidle' });
+  await p.getByText('Médiathèque', { exact: true }).first().click();
+  await p.waitForTimeout(3000);
+  await p.screenshot({ path: 'avant-1-mediatheque.png' });
+  await p.getByText('Croissant', { exact: true }).first().click();
+  await p.waitForTimeout(2000);
+  const fiche = p.locator('text=Fiche').first();
+  await fiche.scrollIntoViewIfNeeded();
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: 'avant-2-fiche.png' });
+  await p.getByText('Nouvelle campagne').first().click();
+  await p.waitForTimeout(2500);
+  await p.getByText('Choisir dans la médiathèque').first().click();
+  await p.waitForTimeout(3000);
+  await p.screenshot({ path: 'avant-3-selecteur.png' });
+  await b.close();
+})();
