@@ -693,3 +693,4 @@
 2026-12-11T07:47:59Z Dashboard : la carte des posts prêts garde les lignes du texte (Sam, « Corriger aussi le texte des posts promo », 11/12/2026)
 2026-12-11T07:48:33Z Posts prêts et brief : plus de promotion inventée, seulement les promotions et les menus de TF Buddy (Sam, « Coder et mettre en ligne », 11/12/2026)
 2026-12-11T08:03:42Z Fiches soupes : ingrédients du Bol de soupe = « soupe du jour », le détail à demander en cuisine ou au comptoir (Sam, « dans les ingrédients de bol de soupe », 11/12/2026)
+2026-12-11T12:40:11Z Produits : créer un produit dans TF Buddy (creer_produit.php, workflow creer-produit) ; premier plan, Croutons au Thym petit 100 g 1,90 € et grand 200 g 3,50 € en Épicerie (Sam, « rajouter le produit Croutons au Thym », 11/12/2026)
