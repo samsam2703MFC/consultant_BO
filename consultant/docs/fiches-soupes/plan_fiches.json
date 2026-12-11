@@ -1,5 +1,5 @@
 {
- "version": "2026-12-10",
+ "version": "2026-12-11",
  "objet": "Soupes (catégorie « Soupes », 6 produits) : information_1 (FR) et information_2 (NL), avec les ingrédients de la recette",
  "decision": "Sam, 10/12/2026 : « fais pareil pour les soupes » ; information_1 = FR, information_2 = NL (04/12/2026) ; une phrase de description, une phrase d'ingrédients ; les soupes sont livrées par la cuisine centrale SLFood : ingrédients tirés de leur recette dans l'ERP, sans emballage ni eau",
  "produits": [
@@ -14,28 +14,34 @@
    "nom": "Soupe Potiron & Citron",
    "information_1": "Soupe de courge butternut à la crème, relevée d'un trait de citron. Ingrédients : courge butternut, crème, jus de citron, sel, poivre.",
    "information_2": "Soep van butternutpompoen met room en een scheutje citroen. Ingrediënten: butternutpompoen, room, citroensap, zout, peper."
-  }
- ],
- "non_envoyes": [
+  },
   {
    "id": 2120013,
    "nom": "Soupe Courgette",
-   "raison": "La soupe vient de la centrale ; dans l'ERP, sa recette (Soupe courgette, n° 210) est celle de la soupe carotte & gingembre (carottes, gingembre), sans courgettes : recette à corriger."
-  },
-  {
-   "id": 2120008,
-   "nom": "Soupe Tomate & Boulettes",
-   "raison": "Dans l'ERP, la recette (n° 350 : tomates en conserve, bouillon de légumes, oignons) n'a pas de boulettes : recette à compléter."
+   "information_1": "Soupe de courgettes à l'huile d'olive. Ingrédients : courgettes, huile d'olive, sel, poivre.",
+   "information_2": "Courgettesoep met olijfolie. Ingrediënten: courgettes, olijfolie, zout, peper.",
+   "source": "ERP n° 536 « Soupe courgettes (base) » (eau, courgettes, sel, poivre dans l'ERP de production, ../etiquettes-nl/LISEZMOI.md) ; la n° 210 est la carotte & gingembre"
   },
   {
    "id": 6700141,
    "nom": "Bol de soupe",
-   "raison": "Un bol de la soupe du moment (la recette prend un quart de soupe carotte & gingembre) : pas une soupe fixe."
+   "information_1": "Un bol de la soupe du moment, servi en boutique. Ingrédients : selon la soupe du moment, à demander en boutique.",
+   "information_2": "Een kom van de soep van het moment, geserveerd in de winkel. Ingrediënten: volgens de soep van het moment, te vragen in de winkel."
   },
   {
    "id": 6700071,
    "nom": "Soupe du Jour",
-   "raison": "La soupe change chaque jour ; la recette n'a que des boulettes pour soupe."
+   "information_1": "La soupe du jour, qui change chaque jour. Ingrédients : selon la soupe du jour, à demander en boutique.",
+   "information_2": "De soep van de dag, die elke dag verandert. Ingrediënten: volgens de soep van de dag, te vragen in de winkel."
+  }
+ ],
+ "non_envoyes": [
+  {
+   "id": 2120008,
+   "nom": "Soupe Tomate & Boulettes",
+   "raison": "Recette créée le 11/12/2026 (demande de Sam : « que des ingrédients naturels et de qualité »), voir ../recettes-centrale/LISEZMOI.md ; texte prêt, à écrire quand la cuisine centrale la produit (recette n° 350 sans « vegeta », boulettes de poulet n° 498).",
+   "information_1": "Soupe de tomates à l'huile d'olive et au basilic, avec des boulettes de poulet. Ingrédients : tomates pelées, oignons, boulettes de poulet (filet de poulet, œufs, chapelure, sel, poivre), huile d'olive, ail, basilic, sel, poivre.",
+   "information_2": "Tomatensoep met olijfolie en basilicum, met kippenballetjes. Ingrediënten: gepelde tomaten, uien, kippenballetjes (kipfilet, eieren, paneermeel, zout, peper), olijfolie, look, basilicum, zout, peper."
   }
  ]
 }

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Le community manager demande avant de proposer</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<style>
+  /* Maquette seulement : l'Assistant IA, community manager ouvert (1/3 l'agent, 2/3 son travail), à la taille de l'écran de Sam. */
+  @font-face{font-family:'GC VANK';src:url('../../../../shared/public/assets/ds/fonts/GC_Vank.ttf')}
+  @font-face{font-family:'Playwrite';src:url('../../../../shared/public/assets/ds/fonts/PlaywriteDEVA-Regular.ttf')}
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif;color:var(--ink,#232220)}
+  .scene{width:1220px;margin:24px auto;display:grid;grid-template-columns:1fr 2fr;gap:18px;align-items:start}
+  .boite{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:20px 22px}
+  .m{color:var(--muted,#7A7068)}
+  /* À gauche : l'agent et la conversation. */
+  .agent{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+  .agent img{width:62px;height:62px}
+  .agent b{display:block;font-weight:400;font-size:17px}.agent small{font-size:12px}
+  .fil{display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.45}
+  .lui{background:var(--color-background-secondary,#F7F4EF);border-radius:10px;padding:10px 12px;max-width:92%}
+  .moi{align-self:flex-end;background:rgba(141,29,44,.06);border:1px solid rgba(141,29,44,.18);border-radius:10px;padding:8px 12px;max-width:85%}
+  .lui .q{display:block;margin-bottom:8px}
+  .ch{display:flex;flex-wrap:wrap;gap:6px}
+  .ch span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:6px 10px;font-size:12.5px;background:#fff;cursor:pointer}
+  .ch span.on{border-color:var(--accent,#8D1D2C);color:var(--accent,#8D1D2C);background:rgba(141,29,44,.05)}
+  .ch span small{display:block;font-size:11px;color:var(--muted,#7A7068)}
+  .ch + .ch{margin-top:6px}
+  .lui .ou{display:block;margin-top:8px;font-size:11.5px;color:var(--muted,#7A7068)}
+  .saisie{margin-top:14px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:9px 12px;font-size:13px;color:var(--muted,#7A7068);display:flex;justify-content:space-between}
+  .saisie span:last-child{color:var(--accent,#8D1D2C)}
+  /* À droite : le travail de l'agent. */
+  .onglets{display:flex;gap:4px;background:var(--color-background-secondary,#F7F4EF);padding:4px;border-radius:8px;width:max-content;margin-bottom:16px}
+  .onglets span{padding:7px 16px;border-radius:6px;font-size:13.5px;color:var(--muted,#7A7068)}
+  .onglets span.on{background:#fff;color:var(--ink,#232220)}
+  h2{font-weight:400;font-size:21px;margin:0 0 4px}
+  .lede{margin:0 0 14px;font-size:13.5px}
+  .brief{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:10px}
+  .brief .r{display:grid;grid-template-columns:150px 1fr auto;gap:12px;align-items:baseline;padding:11px 16px;border-top:1px solid var(--color-border-tertiary,#E6E0D8);font-size:13.5px}
+  .brief .r:first-child{border-top:0}
+  .brief .r .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#7A7068)}
+  .brief .r .a{font-size:12px;color:var(--accent,#8D1D2C)}
+  .brief .r.vide .v{color:var(--muted,#7A7068)}
+  .brief .r.cours{background:rgba(141,29,44,.03)}
+  .brief .r.cours .v{color:var(--accent,#8D1D2C)}
+  .calc{margin-top:16px;display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:10px;padding:16px 18px}
+  .calc .n{font-family:'GC VANK';font-size:64px;line-height:.9;color:var(--accent,#8D1D2C);text-align:center}
+  .calc .n small{display:block;font-family:Gotham,system-ui;font-size:12px;color:var(--muted,#7A7068);letter-spacing:.08em;text-transform:uppercase;margin-top:6px}
+  .calc ul{margin:0;padding:0;list-style:none;font-size:13px;line-height:1.6}
+  .calc li .m{font-size:12px}
+  .semaines{display:flex;gap:8px;margin-top:8px}
+  .semaines span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:5px 9px;font-size:12px}
+  .semaines b{font-weight:400;color:var(--accent,#8D1D2C)}
+  .pied{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;font-size:12px;color:var(--muted,#7A7068)}
+  .pied .b{display:flex;gap:8px}
+  .rappel{font-size:12.5px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:9px 12px;margin-bottom:12px;display:flex;justify-content:space-between;gap:10px}
+  .rappel a{color:var(--accent,#8D1D2C);white-space:nowrap}
+  .ia-posts{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:4px}
+  /* Le visuel en 4:5, au dessin de Trooper, SANS pastille de prix (dessiné ici en HTML pour la maquette). */
+  .vis{aspect-ratio:4/5;background:#F5EFE4;position:relative;border-bottom:1px solid var(--color-border-tertiary,#E6E0D8);overflow:hidden}
+  .vis .cadre{position:absolute;inset:3.5%;border:1px solid #8D1D2C;border-radius:4px}
+  .vis .logo{position:absolute;top:6.5%;left:0;right:0;text-align:center}
+  .vis .logo img{height:13px;width:auto;aspect-ratio:auto;border:0;display:inline-block}
+  .vis .ville{position:absolute;top:12.5%;left:0;right:0;text-align:center;font-size:6.5px;letter-spacing:.35em;color:#8D1D2C}
+  .vis .acc{position:absolute;top:17.5%;left:0;right:0;text-align:center;font-family:'Playwrite';font-size:10px;color:#8D1D2C}
+  .vis .tit{position:absolute;top:24.5%;left:8%;right:8%;text-align:center;font-family:'GC VANK';font-size:22px;line-height:1;color:#8D1D2C;text-transform:uppercase}
+  .vis .photo{position:absolute;top:36%;left:12%;right:12%;bottom:22%;display:flex;align-items:center;justify-content:center}
+  .vis .photo img{max-width:100%;max-height:100%;object-fit:contain;border:0;aspect-ratio:auto;width:auto;mix-blend-mode:multiply}
+  .vis .band{position:absolute;bottom:11%;left:22%;right:22%;background:#F2C9A0;border-radius:4px;text-align:center;font-size:6.5px;letter-spacing:.08em;color:#6B4420;padding:5px 0}
+  .vis .adr{position:absolute;bottom:6%;left:0;right:0;text-align:center;font-size:5.5px;color:#78554B;letter-spacing:.06em}
+  .vis.sans::after{content:'';}
+  .ia-post b{font-size:13.5px}
+  .tpl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .tpl article{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.5;cursor:pointer}
+  .tpl article.on{border-color:var(--accent,#8D1D2C);background:rgba(141,29,44,.03)}
+  .tpl article b{display:block;font-weight:400;font-size:14.5px;margin-bottom:6px}
+  .tpl article .m{display:block}
+  .tpl article .n{display:block;margin-top:8px;color:var(--accent,#8D1D2C)}
+  h3{font-weight:400;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted,#7A7068);margin:18px 0 8px}
+  h3:first-of-type{margin-top:4px}
+</style>
+</head>
+<body>
+<div class="scene" id="scene"></div>
+<script>
+const V = new URLSearchParams(location.search).get('v') || 'apres1';
+const PORTRAIT = '../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-26_community-manager_H2-content.svg';
+const ch = (l, on, sous) => `<span class="${on ? 'on' : ''}">${l}${sous ? `<small>${sous}</small>` : ''}</span>`;
+
+/* Les cinq questions du community manager : comme un vrai CM, il demande le but avant le reste. */
+const Q = {
+  but: { q: 'Avant de préparer quoi que ce soit : qu’est-ce que ces posts doivent faire pour vous ?',
+    c: ['Faire venir du monde en magasin', 'Vendre plus d’un produit', 'Faire connaître une promotion', 'Montrer la gamme du moment', 'Annoncer un événement', 'Remplir les jours calmes'] },
+  produits: { q: 'Quels produits on met en avant ? Je prends dans la gamme en cours et les campagnes du réseau.',
+    c: [['Bûches et galettes', '3 produits · Fêtes 2026'], ['Spécialités de saison', '2 produits · cougnou, speculoos'], ['Pains', '5 produits'], ['Viennoiseries', '6 produits'], ['Soupes et traiteur', '3 produits'], ['Choisissez pour moi', 'vos meilleures ventes']] },
+  prix: { q: 'On affiche le prix sur le visuel et dans le texte ?', c: [['Avec le prix', 'la pastille et le prix dans le texte'], ['Sans prix', 'le produit seul']] },
+  promo: { q: 'Une promotion ?', c: [['Non', ''], ['Oui, en %', '−10 · −15 · −20 % · au plus −30 %'], ['Oui, une offre', '4 + 1, 2e à moitié prix…']] },
+  rythme: { q: 'Combien de posts, et sur combien de temps ?', c1: ['Cette semaine', '2 semaines', '3 semaines'], c2: ['1 par semaine', '2 par semaine', '3 par semaine'] },
+};
+const R = { but: 'Faire venir du monde en magasin', produits: 'Bûches et galettes · Spécialités de saison', prix: 'Sans prix', promo: 'Non', rythme: '3 semaines · 2 par semaine' };
+
+const question = (k, choisi) => {
+  const d = Q[k];
+  if (k === 'rythme') return `<div class="lui"><span class="q">${d.q}</span><div class="ch">${d.c1.map(x => ch(x, choisi && x === '3 semaines')).join('')}</div><div class="ch">${d.c2.map(x => ch(x, choisi && x === '2 par semaine')).join('')}</div><span class="ou">Cette semaine il reste 1 place sur 3 (2 posts déjà prévus), puis 3 et 3.</span></div>`;
+  return `<div class="lui"><span class="q">${d.q}</span><div class="ch">${d.c.map(x => Array.isArray(x) ? ch(x[0], choisi && R[k].includes(x[0]), x[1]) : ch(x, choisi && R[k] === x)).join('')}</div>${k === 'produits' ? '<span class="ou">Plusieurs choix possibles.</span>' : ''}</div>`;
+};
+const moi = t => `<div class="moi">${t}</div>`;
+const gauche = (fil, saisie = 'Ou dites-le avec vos mots…') => `<div class="boite">
+  <div class="agent"><img alt="" src="${PORTRAIT}"><div><b>Community manager</b><small class="m">Réseaux sociaux, posts, affiches</small></div></div>
+  <div class="fil">${fil}</div>
+  <div class="saisie"><span>${saisie}</span><span>Envoyer</span></div></div>`;
+const ONG = (n) => `<div class="onglets"><span class="on">Sa réponse</span><span>À faire · 3</span><span>Son rapport</span><span>Réseaux sociaux</span></div>`;
+const ligne = (k, lib, etat) => `<div class="r ${etat}"><span class="k">${lib}</span><span class="v">${etat === 'vide' ? 'à venir' : etat === 'cours' ? 'je vous le demande ←' : R[k]}</span><span class="a">${etat === '' ? 'changer' : ''}</span></div>`;
+const LIB = [['but', 'Le but'], ['produits', 'Les produits'], ['prix', 'Le prix'], ['promo', 'Une promotion'], ['rythme', 'Combien, quand']];
+const brief = n => `<div class="brief">${LIB.map(([k, l], i) => ligne(k, l, i < n ? '' : i === n ? 'cours' : 'vide')).join('')}</div>`;
+
+let G = '', D = '';
+if (V === 'apres0') {
+  G = gauche(moi('Fais-moi des posts pour les prochaines semaines.')
+    + `<div class="lui"><span class="q">Avec plaisir. On part d’un modèle de brief (à droite), ou je vous pose mes cinq questions : le but, les produits, le prix, une promotion, combien ?</span><div class="ch">${ch('Partir d’un modèle', true)}${ch('Posez-moi les questions', false)}</div></div>`);
+  const T = (nom, l, n, on) => `<article class="${on ? 'on' : ''}"><b>${nom}</b>${l.map(x => `<span class="m">${x}</span>`).join('')}<span class="n">${n}</span></article>`;
+  D = `${ONG()}<h2>Partir d’un modèle</h2><p class="lede">Un clic remplit le brief ; je ne vous demande que ce qui manque, puis vous changez ce que vous voulez avant que je propose.</p>
+    <h3>Les modèles du réseau</h3><div class="tpl">
+      ${T('Le week-end en magasin', ['But : faire venir du monde', 'Produits : à choisir', 'Sans prix · sans promotion', 'Le jeudi et le vendredi, 2 par semaine'], '≈ 2 posts par semaine', true)}
+      ${T('La promo de la semaine', ['But : faire connaître une promotion', 'Un produit, au choix', 'Avec le prix · −15 %', 'Annonce, rappel, dernier jour'], '3 posts', false)}
+      ${T('La gamme du moment', ['But : montrer la nouvelle gamme', 'Produits de la gamme en cours', 'Avec le prix · sans promotion', 'Un produit par post'], '1 post par produit', false)}
+      ${T('Les jours calmes', ['But : remplir vos jours les plus calmes', 'Vos meilleures ventes', 'Sans prix · offre au choix', 'La veille de vos 2 jours les plus bas'], '2 posts par semaine', false)}
+      ${T('Un événement', ['But : annoncer un événement', 'Sans produit · la façade', 'Sans prix', 'J−7, J−2 et le jour même'], '3 posts', false)}
+      ${T('La campagne du réseau', ['But : relayer « Les bûches de Noël »', 'Ses produits seulement', 'Avec le prix · −20 % du réseau', 'Du 14 au 24 décembre'], '3 posts', false)}
+    </div>
+    <h3>Mes modèles</h3><div class="tpl">
+      ${T('Pains du samedi', ['But : faire venir du monde', 'Pains', 'Sans prix · sans promotion', 'Le vendredi, 1 par semaine'], 'enregistré le 28/11', false)}
+    </div>
+    <div class="pied"><span>Les modèles du réseau sont réglés par la marque ; un brief que vous aimez s’enregistre dans « Mes modèles ».</span>
+      <span class="b"><button type="button" class="db-btn prim">Partir de « Le week-end en magasin »</button></span></div>`;
+}
+if (V === 'apres1') {
+  G = gauche(moi('Fais-moi des posts pour les prochaines semaines.')
+    + question('but', true) + moi(R.but)
+    + question('produits', true) + moi(R.produits)
+    + question('prix', false));
+  D = `${ONG()}<h2>Le brief de vos posts</h2><p class="lede">Je vous pose cinq questions, puis je calcule combien de posts il faut et je les prépare. Vous pouvez changer une réponse à tout moment.</p>
+    ${brief(2)}
+    <div class="pied"><span>Rien n’est préparé avant la fin du brief : le nombre de posts se calcule avec vos réponses.</span></div>`;
+}
+if (V === 'apres2') {
+  G = gauche(moi('Fais-moi des posts pour les prochaines semaines.')
+    + `<div class="lui m">… le but, les produits …</div>`
+    + question('prix', true) + moi('Sans prix')
+    + question('promo', true).replace('<span class="">Non</span>', '<span class="on">Non</span>') + moi('Non')
+    + question('rythme', true) + moi('3 semaines · 2 par semaine')
+    + `<div class="lui">C’est noté. Pour faire venir du monde, je mets vos posts le jeudi et le vendredi en fin d’après-midi, quand vos clients préparent le week-end. Ça fait 5 posts : relisez le brief à droite.</div>`);
+  D = `${ONG()}<h2>Le brief de vos posts</h2><p class="lede">Voilà ce que j’ai compris. Changez une ligne si ce n’est pas ça.</p>
+    ${brief(5)}
+    <div class="calc"><div class="n">5<small>posts</small></div>
+      <ul><li>2 par semaine × 3 semaines = 6</li>
+      <li>cette semaine, 1 seule place : 2 posts sont déjà prévus <span class="m">(quota du réseau : 3 par semaine)</span></li>
+      <li>5 produits différents, un post chacun <span class="m">· sans pastille de prix, sans promotion</span></li>
+      <div class="semaines"><span>7 → 13 déc. · <b>1</b></span><span>14 → 20 déc. · <b>2</b></span><span>21 → 27 déc. · <b>2</b></span></div></ul></div>
+    <div class="pied"><span>Textes et visuels : les modèles de la marque. Rien ne part avant « Programmer ».</span>
+      <span class="b"><button type="button" class="db-btn">Enregistrer comme modèle</button><button type="button" class="db-btn prim">Proposer les 5 posts</button></span></div>`;
+}
+if (V === 'apres3') {
+  const POSTS = [
+    ['p-buche.jpg', 'Pralinéstronk', 'ven. 11/12 · 17:00', 'Bûche praliné chez L’Atelier By Halle. Ouvert 7h00–19h00.'],
+    ['p-framboise.png', 'Frambozenstronk', 'jeu. 17/12 · 17:00', 'Bûche framboise chez L’Atelier By Halle. Réservez-la pour votre réveillon.'],
+    ['p-cougnou.png', 'Cougnou', 'ven. 18/12 · 17:00', 'Le cougnou de Noël, tout juste sorti du four, chez L’Atelier By Halle.'],
+    ['p-galette.png', 'Driekoningentaart', 'mer. 23/12 · 17:00', 'La galette des rois arrive chez L’Atelier By Halle. Ouvert 7h00–19h00.'],
+    ['p-speculoos.png', 'Speculaas', 'jeu. 24/12 · 09:00', 'Speculoos maison chez L’Atelier By Halle. Ouvert 7h00–19h00.'],
+  ];
+  const vis = (img, nom) => `<div class="vis"><div class="cadre"></div><div class="logo"><img alt="" src="../../../../shared/public/assets/img/logo.png"></div>
+    <div class="ville">HALLE</div><div class="acc">Vandaag in de etalage</div><div class="tit">${nom}</div>
+    <div class="photo"><img alt="" src="img/${img}"></div><div class="band">IN DE ETALAGE · OPEN 7:00–19:00</div><div class="adr">AUGUSTE DEMAEGHTLAAN 227 · 1500 HALLE | LATELIERBY.BE</div></div>`;
+  const carte = ([img, nom, quand, t]) => `<article class="ia-post">${vis(img, nom)}<div><b>${quand}</b>
+    <span class="m">Modèle « Produit du jour » · Facebook et Instagram</span><p class="t">${t}</p>
+    <span class="l"><button type="button">Une autre idée</button><button type="button">Retirer</button></span></div></article>`;
+  G = gauche(`<div class="lui m">… le brief …</div>` + moi('Proposer les 5 posts')
+    + `<div class="lui">Voici vos 5 posts, sans prix ni promotion, comme demandé : un par produit, en fin de semaine ou la veille des fêtes. Dites-moi ce que vous changez, ou programmez-les.</div>`,
+    'Ex. : « mets la galette plus tôt »…');
+  D = `${ONG()}<h2>Cinq posts pour Halle</h2>
+    <div class="rappel"><span><span class="m">Brief :</span> faire venir du monde en magasin · bûches et galettes, spécialités de saison · sans prix · sans promotion · 3 semaines, 2 par semaine</span><a>Changer le brief</a></div>
+    <div class="ia-posts">${POSTS.map(carte).join('')}</div>
+    <div class="pied"><span>Après programmation : 3 sur 3 cette semaine, 2 sur 3 les deux suivantes. Les visuels de cette maquette sont dessinés à la main : le vrai dessin est celui du Marketing.</span>
+      <span class="b"><button type="button" class="db-btn">Changer les jours</button><button type="button" class="db-btn prim">Programmer les 5 posts</button></span></div>`;
+}
+document.getElementById('scene').innerHTML = G + `<div class="boite">${D}</div>`;
+</script>
+</body>
+</html>

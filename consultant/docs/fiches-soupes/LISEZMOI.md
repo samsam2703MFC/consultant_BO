@@ -15,5 +15,10 @@ ni eau. La « dynia piżmowa » de l'ERP est la courge butternut (la soupe s'app
   - Soupe Tomate & Boulettes : sa recette dans l'ERP (n° 350) n'a pas de boulettes ;
   - Bol de soupe et Soupe du Jour : la soupe change, pas de liste d'ingrédients fixe.
 
+Le 11/12/2026 (plan 2026-12-11) : Soupe Courgette d'après l'ERP n° 536 (soupe courgettes de base) ; Bol de soupe et
+Soupe du Jour : « selon la soupe du moment / du jour, à demander en boutique ». La Soupe Tomate & Boulettes a une
+recette créée (`../recettes-centrale/LISEZMOI.md` : sans vegeta, avec les boulettes de poulet n° 498) et son texte
+prêt dans `non_envoyes` : il s'écrit quand la centrale la produit.
+
 Envoi : Actions › « Envoi — fiches produits à TF Buddy » › Run workflow, `plan` = `fiches-soupes`, `confirmer` =
 `essai` puis `ECRIRE`. Tests : `php consultant/bin/tests_fiches_produits.php`.
