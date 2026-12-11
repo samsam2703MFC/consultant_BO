@@ -16,11 +16,11 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "essai (rien n'est écrit), RECOPIER (TF Buddy → Marketing, rien n'est écrit chez TF Buddy) ou ECRIRE"
+        description: "essai (rien n'est écrit), RECOPIER (TF Buddy → Marketing, rien n'est écrit chez TF Buddy), JOURNAL (lecture du journal PHP) ou ECRIRE"
         required: true
         default: essai
         type: choice
-        options: [essai, RECOPIER, ECRIRE]
+        options: [essai, RECOPIER, JOURNAL, ECRIRE]
       limite:
         description: 'Nombre de fichiers traités (commencer par 1)'
         required: false
@@ -98,6 +98,20 @@ jobs:
           set +e
           rapport=$($SSH_CMD $SSH_OPTS -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 "$SSH_USER@$SSH_HOST" "
             cd '$DEPLOY_DIR' 2>/dev/null || { echo 'ÉCHEC : $DEPLOY_DIR inaccessible'; exit 90; }
+            if [ '$ACTION' = 'JOURNAL' ]; then
+              # Lecture seule : ce que la recopie de l'écran a laissé au journal PHP, et le code livré qui la demande.
+              echo '# Journal PHP — recopie de TF Buddy'
+              grep -n 'refreshFromTfbuddy' api/src/Controller/MediaController.php api/src/Service/MediaService.php | head -5
+              ls -l --time-style=+%F_%T api/src/Controller/MediaController.php api/src/Service/MediaService.php api/src/Service/MediaTfbService.php
+              for f in /var/log/apache2/error.log /var/log/apache2/error.log.1 /var/log/php*-fpm.log /var/log/php_errors.log; do
+                [ -r "\$f" ] || continue
+                echo "--- \$f"
+                grep -a -E 'recopie de TF Buddy|MediaTfb|MediaService|MediaController' "\$f" | tail -n 20 | cut -c1-600
+              done
+              echo '--- dernières erreurs PHP (marketing)'
+              grep -a -h -E 'PHP (Fatal|Warning|Parse)' /var/log/apache2/error.log 2>/dev/null | grep -a marketing | tail -n 10 | cut -c1-600
+              exit 0
+            fi
             [ -f api/bin/export-mediatheque-tfbuddy.php ] || { echo 'ÉCHEC : le script n est pas déployé (mise en ligne du Marketing à faire)'; exit 91; }
             P=''; for c in php php8.3 php8.2 php8.1 php8.0; do command -v \$c >/dev/null 2>&1 || continue; \$c -m 2>/dev/null | grep -qi pdo_mysql && { P=\$c; break; }; done
             [ -n \"\$P\" ] || { echo 'ÉCHEC : aucun PHP avec pdo_mysql'; exit 92; }
