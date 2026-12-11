@@ -191,7 +191,15 @@ file_put_contents($fauxDossier . '/r.php', '<?php usleep(1500000); header("Conte
     . ' echo json_encode(["data" => [["uri" => $_SERVER["REQUEST_URI"]]]]);');
 $fauxPort = 18700 + random_int(0, 90);
 $fauxServeur = proc_open(['php', '-S', '127.0.0.1:' . $fauxPort, $fauxDossier . '/r.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $fauxTubes, null, ['PHP_CLI_SERVER_WORKERS' => '10'] + getenv());
-usleep(500000);
+// Prêt quand il accepte une connexion (5 s au plus) : une machine chargée le lance plus lentement.
+for ($fauxEssai = 0; $fauxEssai < 50; $fauxEssai++) {
+    $fauxSonde = @fsockopen('127.0.0.1', $fauxPort, $fauxErrNo, $fauxErr, 0.1);
+    if ($fauxSonde !== false) {
+        fclose($fauxSonde);
+        break;
+    }
+    usleep(100000);
+}
 $fauxReq = [];
 for ($i = 1; $i <= 8; $i++) {
     $fauxReq['k' . $i] = ['/api/v1/admin/promotions/bundles/' . $i, []];
