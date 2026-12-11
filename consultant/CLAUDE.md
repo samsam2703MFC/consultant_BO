@@ -161,7 +161,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Scribe v2, envoi en flux ; clé `elevenlabs_api_key` par `erpCle()`, le brouillon par la clé `anthropic_api_key`, aucune variable
   d'environnement). Routes (siège et consultant) : `POST /visites/{id}/accord`, `POST /visites/{id}/audio?segment=&index=`
   (tranche en corps brut, rejouée : 200 sans réécrire), `POST /visites/{id}/audio/fin`, `POST /visites/{id}/audio/fichier?depot=&index=&total=`
-  (le fichier déposé, découpé par l'écran en morceaux de 5 Mo en corps brut, segment `f1` ; à transcrire quand tous sont là),
+  (le fichier déposé, découpé par l'écran en morceaux de 5 Mo en corps brut, segment `f1` ; à transcrire quand tous sont là ; un second dépôt qui commence remplace le premier, dont les morceaux suivants sont refusés en 409 `remplace`, 11/12/2026),
   `GET /visites/audio/cron?jeton=` ; `PUT /suivi/rapport/{id}` accepte `valides` / `repris` ; `GET /suivi/rapport` rend
   `transcription`, `brouillon`, `envoiBloque`, `sansBrouillon` ; `GET /visites/app` rend `rapportAuto` et `enreg`. Réglages
   `visitesAudioDossier` (défaut `/var/lib/consulant_bo/prive/visites-audio`, créé par `shared/bin/deploy.sh`, hors web),
@@ -170,7 +170,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   rapport sont ceux d'avant. Garde-fou : rien ne part chez le franchisé (bouton et horloge `tel_quel` de 48 h, qui relance au lieu
   d'envoyer) tant qu'un champ proposé n'est pas validé ou que la transcription est en cours, débloqué 24 h après la dernière
   tranche sans brouillon ou après 2 échecs journalisés ; un champ déjà rempli par le consultant n'est jamais écrasé ; corriger un
-  champ proposé le valide, le vider non (il garde la proposition, revue finale) ; un fichier déposé en pleine visite n'est
+  champ proposé le valide, le vider non (il garde la proposition, revue finale), sauf vidé puis « Valider » : il reste vide, validé par la personne (11/12/2026) ; un fichier déposé en pleine visite n'est
   transcrit qu'à sa fin (ou 12 h après le dépôt) ; les segments de la tablette portent une part tirée au sort (`s1k2x9`) ; la note du panel laisse de côté les champs proposés ; hors tablette (`visites/`), le constat n'est
   facultatif que lorsque le serveur a des tranches. Écrans : tablette `public/assets/js/visites-enreg.js` (`Enregistreur` : carte
   d'accord, bande d'enregistrement, tranches gardées dans IndexedDB, ligne sur les autres écrans), visio au bureau (partage de

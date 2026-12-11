@@ -951,6 +951,24 @@ putRapport($tv2, ['phrase' => '', 'qui' => 'Claire Bureau']);
 verifie('… la phrase vidée garde la proposition, toujours proposée', (rapportDe($tv2)['phrase'] ?? null) === 'Phrase proposée.' && (rapportDe($tv2)['brouillon']['phrase']['statut'] ?? null) === 'propose', json_encode(rapportDe($tv2)));
 putRapport($tv2, ['phrase' => 'Phrase du bureau.', 'qui' => 'Claire Bureau']);
 verifie('… corrigée par un texte : validée (Ruling L)', (rapportDe($tv2)['phrase'] ?? null) === 'Phrase du bureau.' && (rapportDe($tv2)['brouillon']['phrase']['statut'] ?? null) === 'valide');
+// Le piège du champ vidé puis « Valider » (Sam, 11/12/2026) : vider ET valider, c'est vouloir le champ vide.
+$tv3 = visiteAuBrouillon(['reco' => ['valeur' => 'Reco proposée.', 'passages' => [2]], 'positif' => ['valeur' => 'Positif proposé.', 'passages' => [0]],
+    'phrase' => ['valeur' => 'Phrase proposée.', 'passages' => [0]], 'causes' => ['valeur' => ['production'], 'passages' => [1]]]);
+$r = putRapport($tv3, ['reco' => '', 'valides' => ['reco'], 'qui' => 'Claire Bureau']);
+$rb = rapportDe($tv3)['brouillon'] ?? [];
+verifie('reco vidée puis « Valider » : le champ reste vide, validé au nom du bureau', in_array(brute($tv3)['reco'], [null, ''], true)
+    && ($rb['reco']['statut'] ?? null) === 'valide' && ($rb['reco']['par'] ?? null) === 'Claire Bureau', json_encode([brute($tv3)['reco'], $rb['reco'] ?? null]));
+verifie('… les autres champs proposés ne bougent pas, l’envoi attend encore 3 champs', brute($tv3)['positif'] === 'Positif proposé.' && ($rb['positif']['statut'] ?? null) === 'propose'
+    && ($r['envoiBloque'] ?? null) === '3 champs proposés à valider', json_encode([$rb['positif'] ?? null, $r['envoiBloque'] ?? null]));
+putRapport($tv3, ['phrase' => '', 'causes' => [], 'valides' => ['phrase', 'causes'], 'qui' => 'Claire Bureau']);
+$rb = rapportDe($tv3)['brouillon'] ?? [];
+verifie('… la phrase et les causes vidées puis validées : vides, validées', (rapportDe($tv3)['phrase'] ?? '') === '' && brute($tv3)['causes'] === null
+    && ($rb['phrase']['statut'] ?? null) === 'valide' && ($rb['causes']['statut'] ?? null) === 'valide', json_encode([rapportDe($tv3)['phrase'] ?? null, brute($tv3)['causes'], $rb['phrase'] ?? null, $rb['causes'] ?? null]));
+putRapport($tv3, ['positif' => '', 'qui' => 'Claire Bureau']);
+verifie('… vidé sans « Valider » (Enregistrer) : la proposition revient, toujours proposée', brute($tv3)['positif'] === 'Positif proposé.' && ((rapportDe($tv3)['brouillon']['positif']['statut'] ?? null) === 'propose'));
+$r = putRapport($tv3, ['valides' => ['positif'], 'qui' => 'Claire Bureau']);
+verifie('… « Valider » sans rien changer : le texte proposé validé, l’envoi libre', brute($tv3)['positif'] === 'Positif proposé.' && (rapportDe($tv3)['brouillon']['positif']['statut'] ?? null) === 'valide'
+    && ($r['envoiBloque'] ?? null) === null, json_encode($r['envoiBloque'] ?? null));
 
 echo "Revue finale 2 : le fichier déposé arrive en morceaux de 5 Mo\n";
 $m1 = visiteEnregistree('Marie Conseil', false);
@@ -997,6 +1015,25 @@ $r = morceau($m2, 'dep4', 0, 1, 'nouveau');
 verifie('… un nouveau dépôt après la transcription : gardé, à transcrire de nouveau', http_response_code() === 200 && vaTranscription($m2)['statut'] === 'a_transcrire' && vaTranscription($m2)['audio_efface_le'] === null, json_encode($r));
 finSegments($m2, ['s1abcd' => 1]);
 verifie('la fin de la tablette garde le f1 attendu', (json_decode((string) vaTranscription($m2)['segments_attendus'], true) ?? null) === ['f1' => 1, 's1abcd' => 1], (string) vaTranscription($m2)['segments_attendus']);
+
+echo "Deux dépôts de fichier en même temps (Sam, 11/12/2026)\n";
+function morceauxDe(int $m): array { return array_values(preg_grep('/^f1-/', fichiers($m))); }
+$m4 = visiteEnregistree('Marie Conseil', false);
+morceau($m4, 'depa', 0, 3, 'A0'); morceau($m4, 'depa', 1, 3, 'A1');
+$r = morceau($m4, 'depb', 0, 2, 'B0');
+verifie('un second dépôt commence (morceau 0) : il remplace le premier', http_response_code() === 200 && morceauxDe($m4) === ['f1-00000.mp4'] && file_get_contents(vaChemin($m4) . '/f1-00000.mp4') === 'B0'
+    && (vaDepot(vaChemin($m4))['depot'] ?? null) === 'depb', json_encode([$r, fichiers($m4)]));
+$r = morceau($m4, 'depa', 2, 3, 'A2');
+verifie('… le morceau suivant du premier : 409 « remplacé », rien d’écrit, le second intact', http_response_code() === 409 && !empty($r['remplace']) && str_contains((string) ($r['error'] ?? ''), 'Un autre fichier')
+    && morceauxDe($m4) === ['f1-00000.mp4'] && file_get_contents(vaChemin($m4) . '/f1-00000.mp4') === 'B0' && (vaDepot(vaChemin($m4))['depot'] ?? null) === 'depb', json_encode([$r, fichiers($m4)]));
+$r = morceau($m4, 'depb', 1, 2, 'B1');
+verifie('… le second se termine : complet, à transcrire', http_response_code() === 200 && ($r['complet'] ?? null) === true && vaTranscription($m4)['statut'] === 'a_transcrire', json_encode($r));
+$r = morceau($m4, 'depa', 1, 3, 'A1');
+verifie('… un rejeu tardif du premier : toujours 409, le second gardé', http_response_code() === 409 && morceauxDe($m4) === ['f1-00000.mp4', 'f1-00001.mp4'] && vaTranscription($m4)['statut'] === 'a_transcrire', json_encode([$r, fichiers($m4)]));
+$m5 = visiteEnregistree('Marie Conseil', false);
+morceau($m5, 'depc', 0, 3, 'C0');
+$r = morceau($m5, 'depc', 1, 2, 'C1');
+verifie('un morceau du même dépôt avec un autre total : 422, rien d’écrit, pas complet', http_response_code() === 422 && morceauxDe($m5) === ['f1-00000.mp4'] && vaTranscription($m5)['statut'] === 'enregistrement', json_encode([$r, fichiers($m5)]));
 
 echo "Revue finale 3 : deux segments du même numéro ne se confondent pas\n";
 $n3 = visiteEnregistree();

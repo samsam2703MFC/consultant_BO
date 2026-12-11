@@ -186,6 +186,16 @@ final class MediaTfbRepository
         return is_array($row) ? $row : null;
     }
 
+    /** @return array{copies:int, archived:int} les fiches recopiées de TF Buddy, en service et retirées */
+    public function copyCounts(): array
+    {
+        $row = Database::connection()->query(
+            "SELECT SUM(archived_at IS NULL) AS copies, SUM(archived_at IS NOT NULL) AS archived FROM mar_media WHERE source = 'tfbuddy'"
+        )->fetch();
+
+        return ['copies' => (int) ($row['copies'] ?? 0), 'archived' => (int) ($row['archived'] ?? 0)];
+    }
+
     /** Une seule recopie à la fois sur le serveur : le verrou nommé de MySQL, sans attente. */
     public function lock(): bool
     {

@@ -2736,6 +2736,7 @@
       const depot = [...x].map(n => a[n % 36]).join('');
       const fin = (msg) => { if (msg) { D.etat = 'erreur'; D.msg = msg; } else { D.etat = 'recu'; } this.rendre(); };
       if (!f.size) { return fin('fichier vide'); }
+      let dernier = null;
       for (let i = 0; i < total; i++) {
         const corps = f.slice(i * MORCEAU, Math.min(f.size, (i + 1) * MORCEAU), type);
         let r = null; let j = null;
@@ -2748,11 +2749,15 @@
         }
         if (!r) { return fin('pas de réseau : réessayez'); }
         if (!r.ok) {
-          return fin(r.status === 409 ? 'l’accord n’est pas encore arrivé : réessayez' : (j && j.error) ? String(j.error)
+          // 409 « remplace » : un autre fichier déposé pour la visite pendant l'envoi (Sam, 11/12/2026) ; le message du serveur.
+          return fin(r.status === 409 && !(j && j.remplace) ? 'l’accord n’est pas encore arrivé : réessayez' : (j && j.error) ? String(j.error)
             : r.status === 413 ? 'fichier trop lourd' : r.status === 415 ? 'ce n’est pas un fichier audio' : 'refusé (' + r.status + ')');
         }
-        D.fait = i + 1; this.rendre();
+        dernier = j; D.fait = i + 1; this.rendre();
       }
+      // « reçu » seulement quand le serveur a le fichier entier (complet), pas sur un morceau ignoré.
+      if (dernier && dernier.ignoree) { return fin('la transcription de cette visite est déjà faite : ce fichier n’a pas été gardé'); }
+      if (!dernier || dernier.complet !== true) { return fin('le fichier n’est pas arrivé en entier : déposez-le de nouveau'); }
       fin(null);
     }
     /** « Démarrer et enregistrer » : l'accord part par la file, l'enregistrement commence, la visite démarre. */
