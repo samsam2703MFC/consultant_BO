@@ -1,0 +1,309 @@
+{
+  "aConfirmer": [
+    "Photos : prises le 11/12/2026 sur le dashboard de Halle. Halle n’a pas d’offre en cours et sa boîte mail n’est pas reliée : la bande du Spécialiste vente montre « Relier la boîte » ; pas de capture de la colonne « Suivi », du fil ni des Réglages du Spécialiste vente. Noms et coordonnées des clients floutés.",
+    "L’objectif matière du réseau (« Objectif du réseau, matière à … % du prix HT ») est relu avec les produits du magasin : le pourcentage n’est pas cité. L’écran de Halle (11/12) dit « matière à 40 % » ; le commentaire du code (offres.js) parle d’« une matière à 32 % du prix HT ». Lequel est la règle du réseau ?",
+    "La newsletter (onglet « Newsletter ») n’est pas décrite : elle reste en mode test tant que la marque n’envoie pas. Un article à part, plus tard ?",
+    "Recouvrements : 0.0.61 « Boîte mail » (le Spécialiste vente travaille dans la boîte ; la règle « Relance d’une offre sans réponse » de la boîte est remplacée par lui) et 0.0.36 « L’Assistant » (le Spécialiste vente y a ses questions). Signalés, pas modifiés.",
+    "Classement : sous-catégorie D7.1 (Pilotage de l’activité) ; formations FO-05 et FO-13 ; compétences C-VENTE.B2B et C-PILOTAGE.Vente. Durée (« 15 min ») estimée.",
+    "NL : traduction de travail, à relire."
+  ],
+  "id": "art-dash-offres",
+  "code": "",
+  "type": "Article",
+  "dossier": "05",
+  "version": "1.0",
+  "statut": "a_valider",
+  "langue_origine": "FR",
+  "poste": "vente",
+  "moment": null,
+  "acces": "responsable",
+  "duree": "15 min de lecture, avec Vendre › Offres ouvert sur son magasin",
+  "titre": {
+    "fr": "Le dashboard : Vendre › Offres et le Spécialiste vente (offre, marge, conversion, relances à J+3 et J+7, réponses préparées)",
+    "nl": "Het dashboard: Vendre › Offres en de Spécialiste vente (offerte, marge, omzetting, herinneringen op D+3 en D+7, voorbereide antwoorden)"
+  },
+  "objectif": {
+    "fr": "Faire une offre de prix à un client dans TF Buddy, en lire la marge, la convertir en commande, et laisser le Spécialiste vente de Troop l’envoyer, la relancer et préparer les réponses, sans que rien ne parte sans le magasin.",
+    "nl": "Een prijsofferte aan een klant maken in TF Buddy, de marge ervan lezen, ze omzetten in een bestelling, en de Spécialiste vente van Troop ze laten versturen, opvolgen en antwoorden laten voorbereiden, zonder dat iets vertrekt zonder de winkel."
+  },
+  "pour": {
+    "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire après « Vendre › Clients » (0.0.68) et « Boîte mail » (0.0.61).",
+    "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen na « Vendre › Clients » (0.0.68) en « Boîte mail » (0.0.61)."
+  },
+  "classement": {
+    "souscat": "D7.1",
+    "phases": [
+      "operationnel"
+    ],
+    "postes": [
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P12"
+    ],
+    "competences": [
+      "C-VENTE.B2B",
+      "C-PILOTAGE.Vente"
+    ],
+    "formations": [
+      "FO-05",
+      "FO-13"
+    ],
+    "checklists": []
+  },
+  "sections": [
+    {
+      "titre": {
+        "fr": "La page Offres",
+        "nl": "De pagina Offres"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Où et quoi",
+            "nl": "Waar en wat"
+          },
+          "texte": {
+            "fr": "Au dashboard : « Vendre » › « Offres ».\nLes offres de prix du magasin à ses clients, telles que TF Buddy les garde.\nOnglets : « En cours », « Converties », « Archivées », « Toutes », « Newsletter ».\nLe résumé : le total TTC des offres en cours, le nombre converti en commande et le taux de conversion.\n« À corriger » : une offre dont l’événement est passé (à convertir ou à archiver), le prochain événement, une offre sans client ou sans produit (pas de PDF).",
+            "nl": "In het dashboard: « Vendre » › « Offres ».\nDe prijsoffertes van de winkel aan zijn klanten, zoals TF Buddy ze bewaart.\nTabs: « En cours », « Converties », « Archivées », « Toutes », « Newsletter ».\nDe samenvatting: het totaal incl. btw van de lopende offertes, het aantal omgezet in bestelling en het omzettingspercentage.\n« À corriger »: een offerte waarvan het evenement voorbij is (om te zetten of te archiveren), het volgende evenement, een offerte zonder klant of zonder product (geen pdf)."
+          },
+          "critique": false,
+          "photo": "art-dash-offres-liste.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Faire une offre",
+            "nl": "Een offerte maken"
+          },
+          "texte": {
+            "fr": "« Nouvelle offre » ouvre le formulaire ; la liste se resserre à côté.\n« Nom de l’offre », « Client » (Particulier ou B2B, cherché dans TF Buddy) : TF Buddy ne rend pas de PDF sans client.\n« Jour de l’événement », « Heure », « Retrait en magasin » ou « Livraison » (adresse, frais de livraison TTC).\n« Conditions » et « Description ».\nLes lignes : un produit du catalogue du magasin, la quantité, le prix TTC, une remise en % ou en € par pièce ; le total et la marge HT de la ligne.\n« Créer l’offre dans TF Buddy ».",
+            "nl": "« Nouvelle offre » opent het formulier; de lijst schuift ernaast.\n« Nom de l’offre », « Client » (Particulier of B2B, gezocht in TF Buddy): TF Buddy maakt geen pdf zonder klant.\n« Jour de l’événement », « Heure », « Retrait en magasin » of « Livraison » (adres, leveringskosten incl. btw).\n« Conditions » en « Description ».\nDe regels: een product uit de catalogus van de winkel, de hoeveelheid, de prijs incl. btw, een korting in % of in € per stuk; het totaal en de marge excl. btw van de regel.\n« Créer l’offre dans TF Buddy »."
+          },
+          "critique": true,
+          "photo": "art-dash-offres-nouvelle.jpg",
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "La marge et les gestes",
+        "nl": "De marge en de handelingen"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "La marge de l’offre",
+            "nl": "De marge van de offerte"
+          },
+          "texte": {
+            "fr": "Ligne par ligne : ce que le client paie HT, remise déduite, moins le coût de recette × la quantité.\nLe coût du jour calculé par le panel pour le magasin ; sinon celui du réseau (la note le dit).\n« Prix HT », « Coût matière » (en % du prix HT), « Marge brute » (en % et en coefficient).\nCouleurs : sous 40 % faible ; 40 à 60 % à surveiller ; 60 % et plus bonne.\nLa ligne d’objectif dit le prix HT qu’il faudrait pour tenir l’objectif matière du réseau.\nLa livraison est hors marge.",
+            "nl": "Regel per regel: wat de klant excl. btw betaalt, korting afgetrokken, min de receptkost × de hoeveelheid.\nDe kost van de dag die het panel voor de winkel berekent; anders die van het netwerk (de nota zegt het).\n« Prix HT », « Coût matière » (in % van de prijs excl. btw), « Marge brute » (in % en als coëfficiënt).\nKleuren: onder 40 % zwak; 40 tot 60 % op te volgen; 60 % en meer goed.\nDe doelregel zegt welke prijs excl. btw nodig is om het grondstoffendoel van het netwerk te halen.\nDe levering valt buiten de marge."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "L’offre ouverte",
+            "nl": "De geopende offerte"
+          },
+          "texte": {
+            "fr": "Un clic sur une ligne de la liste ouvre l’offre à droite.\n« Modifier » ; « PDF » en FR, NL, EN, IT ou PL (le document officiel est le PDF de TF Buddy) ; « Envoyer par e-mail » (depuis la boîte, le PDF joint).\n« Convertir en commande » : « Retrait ou départ de la livraison » et « Préparée par » ; la commande se crée dans TF Buddy, l’offre passe en « convertie ».\n« Archiver » (ou « Remettre en cours ») ; « Supprimer » efface l’offre de TF Buddy avec ses lignes.\nUne offre convertie ne se modifie plus et ne se supprime pas : elle s’archive.",
+            "nl": "Een klik op een regel van de lijst opent de offerte rechts.\n« Modifier »; « PDF » in FR, NL, EN, IT of PL (het officiële document is de pdf van TF Buddy); « Envoyer par e-mail » (vanuit de mailbox, de pdf als bijlage).\n« Convertir en commande »: « Retrait ou départ de la livraison » en « Préparée par »; de bestelling wordt in TF Buddy aangemaakt, de offerte wordt « convertie ».\n« Archiver » (of « Remettre en cours »); « Supprimer » wist de offerte uit TF Buddy met haar regels.\nEen omgezette offerte kan niet meer gewijzigd en niet verwijderd worden: ze wordt gearchiveerd."
+          },
+          "critique": false,
+          "photo": "art-dash-offres-detail.jpg",
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Le Spécialiste vente de Troop",
+        "nl": "De Spécialiste vente van Troop"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Ce qu’il fait",
+            "nl": "Wat hij doet"
+          },
+          "texte": {
+            "fr": "La bande « Troop · Spécialiste vente », sous le résumé : il envoie les offres, les relance et prépare les réponses.\nIl travaille depuis la boîte mail du magasin : sans elle, la bande le dit (« Relier la boîte » ou « Ouvrir la boîte »).\nLes e-mails partent de la boîte du magasin, les SMS au nom du magasin.\nSon humeur (le portrait) suit la conversion des offres qu’il a suivies sur 30 jours.\nLes chiffres : « À valider », « Relances prévues », « À appeler », « Converties · 30 j ».",
+            "nl": "De band « Troop · Spécialiste vente », onder de samenvatting: hij verstuurt de offertes, volgt ze op en bereidt de antwoorden voor.\nHij werkt vanuit de mailbox van de winkel: zonder die mailbox zegt de band het (« Relier la boîte » of « Ouvrir la boîte »).\nDe e-mails vertrekken uit de mailbox van de winkel, de sms’en op naam van de winkel.\nZijn stemming (het portret) volgt de omzetting van de offertes die hij de voorbije 30 dagen opvolgde.\nDe cijfers: « À valider », « Relances prévues », « À appeler », « Converties · 30 j »."
+          },
+          "critique": false,
+          "photo": "art-dash-offres-specialiste.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Les cinq moments",
+            "nl": "De vijf momenten"
+          },
+          "texte": {
+            "fr": "L’offre est créée : il l’envoie avec son PDF, par e-mail et SMS — le magasin valide.\n3 jours sans réponse : première relance, par SMS.\n7 jours sans réponse : seconde relance, par e-mail.\nLe client répond : il prépare la réponse ; s’il accepte, la conversion — le magasin valide.\n2 relances sans réponse : il demande d’appeler le client.\nIl s’arrête dès que le client répond.",
+            "nl": "De offerte is aangemaakt: hij verstuurt ze met haar pdf, per e-mail en sms — de winkel valideert.\n3 dagen zonder antwoord: eerste herinnering, per sms.\n7 dagen zonder antwoord: tweede herinnering, per e-mail.\nDe klant antwoordt: hij bereidt het antwoord voor; als de klant aanvaardt, de omzetting — de winkel valideert.\n2 herinneringen zonder antwoord: hij vraagt de klant te bellen.\nHij stopt zodra de klant antwoordt."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Les trois modes",
+            "nl": "De drie modi"
+          },
+          "texte": {
+            "fr": "« Éteint » : il ne prépare rien et n’envoie rien.\n« Prépare, vous validez » (le mode par défaut) : tout attend « Envoyer ».\n« Relance seul » : les deux relances partent seules ; l’envoi de l’offre et les réponses attendent toujours « Envoyer ».\nJamais seul : un prix, une remise, un produit, une conversion.\nEnvois de 9 h à 19 h, pas le dimanche, plus rien à 2 jours de l’événement.\nLe mode se choisit dans la bande ou dans « Réglages ».",
+            "nl": "« Éteint »: hij bereidt niets voor en verstuurt niets.\n« Prépare, vous validez » (de standaardmodus): alles wacht op « Envoyer ».\n« Relance seul »: de twee herinneringen vertrekken vanzelf; het versturen van de offerte en de antwoorden wachten altijd op « Envoyer ».\nNooit alleen: een prijs, een korting, een product, een omzetting.\nVerzending van 9 u tot 19 u, niet op zondag, niets meer 2 dagen voor het evenement.\nDe modus wordt gekozen in de band of in « Réglages »."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "4",
+          "titre": {
+            "fr": "Ce qui attend le magasin",
+            "nl": "Wat op de winkel wacht"
+          },
+          "texte": {
+            "fr": "La colonne « Suivi » de la liste dit où en est chaque offre : bordeaux, le geste est au magasin ; vert, le client accepte ; gris, prévu.\nDans l’offre ouverte : le fil (ce qui est parti, la réponse du client, ce qui est prévu), puis les blocs à traiter.\nUn bloc : « Envoyer », « Modifier », « Ne plus suivre » ; pour une réponse, « Je réponds moi-même ».\nUn « [à compléter …] » dans le message bloque l’envoi : « Modifier » pour l’écrire.\nLe client accepte : « Envoyer et convertir en commande » ouvre la conversion, le jour et l’heure remplis ; le magasin confirme.\n« À appeler » : appeler le client, puis « Appelé ».",
+            "nl": "De kolom « Suivi » van de lijst zegt hoe ver elke offerte staat: bordeaux, de handeling is aan de winkel; groen, de klant aanvaardt; grijs, gepland.\nIn de geopende offerte: de draad (wat vertrokken is, het antwoord van de klant, wat gepland is), dan de blokken om te behandelen.\nEen blok: « Envoyer », « Modifier », « Ne plus suivre »; voor een antwoord: « Je réponds moi-même ».\nEen « [à compléter …] » in het bericht blokkeert het versturen: « Modifier » om het in te vullen.\nDe klant aanvaardt: « Envoyer et convertir en commande » opent de omzetting, dag en uur ingevuld; de winkel bevestigt.\n« À appeler »: de klant bellen, dan « Appelé »."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    }
+  ],
+  "points_critiques": [
+    {
+      "fr": "Une offre sans client ou sans produit n’a pas de PDF : la compléter avec « Modifier » avant de l’envoyer.",
+      "nl": "Een offerte zonder klant of zonder product heeft geen pdf: ze aanvullen met « Modifier » voor ze te versturen."
+    },
+    {
+      "fr": "Lire la marge avant d’envoyer : sous 40 %, l’offre est faible.",
+      "nl": "De marge lezen vóór het versturen: onder 40 % is de offerte zwak."
+    },
+    {
+      "fr": "Le Spécialiste vente ne décide jamais seul d’un prix, d’une remise, d’un produit ni d’une conversion : chaque envoi de l’offre et chaque réponse attendent « Envoyer ».",
+      "nl": "De Spécialiste vente beslist nooit alleen over een prijs, een korting, een product of een omzetting: elke verzending van de offerte en elk antwoord wacht op « Envoyer »."
+    },
+    {
+      "fr": "Un événement passé : convertir l’offre en commande ou l’archiver, pour garder la liste juste.",
+      "nl": "Een voorbij evenement: de offerte omzetten in bestelling of archiveren, om de lijst juist te houden."
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "fr": "Pourquoi une offre n’a-t-elle pas de PDF ?",
+        "nl": "Waarom heeft een offerte geen pdf?"
+      },
+      "choix": {
+        "fr": [
+          "Elle n’a pas de client ou pas de produit",
+          "Elle est en cours",
+          "La boîte mail n’est pas reliée"
+        ],
+        "nl": [
+          "Ze heeft geen klant of geen product",
+          "Ze is lopend",
+          "De mailbox is niet gekoppeld"
+        ]
+      },
+      "bonne": 0
+    },
+    {
+      "question": {
+        "fr": "Après combien de jours sans réponse part la première relance (SMS) ?",
+        "nl": "Na hoeveel dagen zonder antwoord vertrekt de eerste herinnering (sms)?"
+      },
+      "choix": {
+        "fr": [
+          "1 jour",
+          "7 jours",
+          "3 jours"
+        ],
+        "nl": [
+          "1 dag",
+          "7 dagen",
+          "3 dagen"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "En mode « Relance seul », qu’est-ce qui part sans « Envoyer » ?",
+        "nl": "Wat vertrekt in de modus « Relance seul » zonder « Envoyer »?"
+      },
+      "choix": {
+        "fr": [
+          "L’offre et ses relances",
+          "Les deux relances seulement",
+          "Tout, y compris la conversion"
+        ],
+        "nl": [
+          "De offerte en haar herinneringen",
+          "Alleen de twee herinneringen",
+          "Alles, ook de omzetting"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "Une offre convertie en commande ne peut plus être…",
+        "nl": "Een offerte die in bestelling omgezet is, kan niet meer…"
+      },
+      "choix": {
+        "fr": [
+          "archivée",
+          "ouverte",
+          "modifiée ni supprimée"
+        ],
+        "nl": [
+          "gearchiveerd worden",
+          "geopend worden",
+          "gewijzigd of verwijderd worden"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Le client accepte l’offre : que fait le Spécialiste vente ?",
+        "nl": "De klant aanvaardt de offerte: wat doet de Spécialiste vente?"
+      },
+      "choix": {
+        "fr": [
+          "Il prépare la réponse ; « Envoyer et convertir en commande » ouvre la conversion, que le magasin confirme",
+          "Il convertit seul l’offre en commande",
+          "Il archive l’offre"
+        ],
+        "nl": [
+          "Hij bereidt het antwoord voor; « Envoyer et convertir en commande » opent de omzetting, die de winkel bevestigt",
+          "Hij zet de offerte alleen om in bestelling",
+          "Hij archiveert de offerte"
+        ]
+      },
+      "bonne": 0
+    }
+  ]
+}
