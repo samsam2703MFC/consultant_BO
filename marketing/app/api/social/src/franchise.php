@@ -700,23 +700,46 @@ function sfOffres(string $shop, string $produit): array
     foreach (sfCatalogue($shop) as $p) { if ((string) $p['id'] === $produit) { $prod = $p; break; } }
     $out = ['promotions' => [], 'formules' => [], 'erreur' => null];
     if ($prod === null || empty($prod['apiId'])) { return $out; }
-    $pid = (int) $prod['apiId']; $cid = (int) ($prod['categoryId'] ?? 0);
-    $nom = (string) (socShop($shop)['name'] ?? $shop);
-    try {
-        foreach (socPromotions() as $x) {
-            if (!in_array($pid, $x['produits'], true) && !($cid && in_array($cid, $x['categories'], true))) { continue; }
-            if (empty($x['tous']) && !in_array($shop, array_map('strval', (array) $x['shops']), true)) { continue; }  // pas dans cette boutique
-            $autres = count(array_diff(array_map('strval', (array) $x['shops']), [$shop]));
-            $out['promotions'][] = ['id' => (int) $x['id'], 'type' => $x['type'], 'nom' => $x['nom'], 'libelle' => $x['libelle'], 'court' => $x['court'],
-                'du' => $x['du'], 'au' => $x['au'], 'tous' => !empty($x['tous']),
-                'portee' => !empty($x['tous']) ? 'Toutes les boutiques' : 'Votre boutique' . ($autres ? ' et ' . $autres . ' autre' . ($autres > 1 ? 's' : '') : ''),
-                'mention' => sfMention($x, $nom, 'fr'), 'mentionNl' => sfMention($x, $nom, 'nl')];
-        }
-    } catch (Throwable $e) { $out['erreur'] = 'Les promotions du réseau sont illisibles pour l’instant.'; }
+    $pid = (int) $prod['apiId'];
+    try { $out['promotions'] = sfPromotionsDe($shop, $prod, socPromotions()); }
+    catch (Throwable $e) { $out['erreur'] = 'Les promotions du réseau sont illisibles pour l’instant.'; }
     // Les formules du produit (sandwich + boisson…), au prix de la boutique.
     try { $out['formules'] = array_values(array_filter((socNavOffres(['shop' => $shop, 'produit' => $pid])['formules'] ?? []), static fn ($f) => ($f['nom'] ?? '') !== '')); }
     catch (Throwable $e) { /* sans formules */ }
     return $out;
+}
+
+/**
+ * Les promotions du réseau (`$toutes` : socPromotions, lues une fois) liées à un produit du catalogue de la boutique : elles
+ * visent le produit ou sa catégorie et valent dans la boutique. Celle de « Créer un post » (sfOffres) et des posts prêts
+ * du dashboard (agentboutique.php, 11/12/2026).
+ */
+function sfPromotionsDe(string $shop, array $prod, array $toutes): array
+{
+    if (empty($prod['apiId'])) { return []; }
+    $pid = (int) $prod['apiId']; $cid = (int) ($prod['categoryId'] ?? 0);
+    $nom = (string) (socShop($shop)['name'] ?? $shop);
+    $out = [];
+    foreach ($toutes as $x) {
+        if (!in_array($pid, $x['produits'], true) && !($cid && in_array($cid, $x['categories'], true))) { continue; }
+        if (empty($x['tous']) && !in_array($shop, array_map('strval', (array) $x['shops']), true)) { continue; }  // pas dans cette boutique
+        $autres = count(array_diff(array_map('strval', (array) $x['shops']), [$shop]));
+        $out[] = ['id' => (int) $x['id'], 'type' => $x['type'], 'nom' => $x['nom'], 'libelle' => $x['libelle'], 'court' => $x['court'],
+            'du' => $x['du'], 'au' => $x['au'], 'tous' => !empty($x['tous']),
+            'portee' => !empty($x['tous']) ? 'Toutes les boutiques' : 'Votre boutique' . ($autres ? ' et ' . $autres . ' autre' . ($autres > 1 ? 's' : '') : ''),
+            'mention' => sfMention($x, $nom, 'fr'), 'mentionNl' => sfMention($x, $nom, 'nl')];
+    }
+    return $out;
+}
+
+/**
+ * Un texte de modèle sans le prix (11/12/2026, Sam : « un toggle avec ou sans prix ») : `{prix}` retiré avec ce qui
+ * l'annonce et le suit (« : {prix} € », « , {prix} € », « à {prix} € ») ; `{prix_promo}` reste.
+ */
+function sfSansPrix(string $t): string
+{
+    $t = (string) preg_replace('/[ \t]*(?:[:,–-]|[ \t](?:à|pour|dès|voor|aan|vanaf))?[ \t]*\{prix\}[ \t]*(?:€|EUR|euros?)?/u', '', $t);
+    return (string) preg_replace(['/[ \t]{2,}/u', '/[ \t]+([.,!?;])/u'], [' ', '$1'], $t);
 }
 
 /** La mention d'une promotion pour le post de la boutique : ses dates (si l'API en a) et où elle vaut. */
@@ -798,6 +821,9 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     }
     $prixNum = $prod && $prod['price'] !== '' ? (float) str_replace(',', '.', (string) $prod['price']) : null;
     $kind = (string) ($tpl['promo']['kind'] ?? 'aucune');
+    // Sans prix (11/12/2026, les posts prêts du dashboard) : ni prix dans le texte ni sur le visuel, que l'écran a rendu
+    // sans. Un modèle à prix promotionnel garde le sien : son prix est son message.
+    $sansPrix = !empty($b['sansPrix']) && $kind !== 'prix' && !$troop;
 
     // Promotion, bundle ou formule de TFBuddy liés au produit : relus ici (jamais pris tels quels de l'écran),
     // vérifiés encore à la publication (socVerifierOffres). Un modèle à remise ou à prix promo garde la sienne.
@@ -1010,11 +1036,12 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     // Le budget pub choisi avec Trooper (src/pubposts.php) : relu chez Troop, jamais pris de l'écran ; null, sans pub.
     $pub = socPpChoix($shop, $b, $session, $troop, count($dates), $fb, $format, $date, (($api['au'] ?? null) ?: $au) ?: null, $dark);
 
-    $vars = ['produit' => $prod['name'] ?? '', 'prix' => $prod['price'] ?? '', 'remise' => $kind === 'remise' ? $promo['value'] : '',
+    $vars = ['produit' => $prod['name'] ?? '', 'prix' => $sansPrix ? '' : ($prod['price'] ?? ''), 'remise' => $kind === 'remise' ? $promo['value'] : '',
         'offre' => $kind === 'offre' ? $promo['value'] : '', 'prix_promo' => $kind === 'prix' ? $promo['value'] : '', 'du' => $du ? sfDate($du) : '', 'au' => $au ? sfDate($au) : '', 'libre' => $libre];
     $varsNl = array_replace($vars, ['produit' => $prod['nameNl'] ?? ($prod['name'] ?? '')]);
     // L'offre de TFBuddy : son libellé dans le texte, puis sa mention (dates, boutiques), avant le lien.
-    $texte = sfRemplir((string) ($tpl['text'] ?? ''), $vars); $texteNl = sfRemplir((string) ($tpl['textNl'] ?? ''), $varsNl);
+    $sp = static fn (string $t): string => $sansPrix ? sfSansPrix($t) : $t;
+    $texte = sfRemplir($sp((string) ($tpl['text'] ?? '')), $vars); $texteNl = sfRemplir($sp((string) ($tpl['textNl'] ?? '')), $varsNl);
     if ($api) {
         $texte = sfAjouter(sfAjouter($texte, (string) $api['libelle']), (string) ($api['mention'] ?? ''));
         if (trim($texteNl) !== '') { $texteNl = sfAjouter($texteNl, (string) ($api['mentionNl'] ?? '')); }
@@ -1031,7 +1058,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $auteur = match ((string) ($session['via'] ?? '')) { 'apercu' => 'Franchiseur (aperçu) · ', 'assistant' => 'Franchisé (Assistant IA) · ', default => 'Franchisé · ' } . $s['name'];
     $post = ['id' => 'f' . date('ymdHis') . bin2hex(random_bytes(2)), 'origin' => 'franchise', 'author' => $auteur, 'template' => (string) $tpl['id'],
         'type' => $troop ? $typeTr : (string) ($tpl['type'] ?? 'Produit'),
-        'title' => $troop ? ($titreTr !== '' ? $titreTr : 'Trooper') : mb_substr(sfRemplir((string) ($tpl['title'] ?? $tpl['name']), $vars + ['ville' => (string) $s['name']]), 0, 120),
+        'title' => $troop ? ($titreTr !== '' ? $titreTr : 'Trooper') : mb_substr(sfRemplir($sp((string) ($tpl['title'] ?? $tpl['name'])), $vars + ['ville' => (string) $s['name']]), 0, 120),
         'shops' => [$shop], 'ch' => [$shop => ['fb' => $fb, 'ig' => $ig]], 'fb' => $fb, 'ig' => $ig, 'status' => $statut, 'date' => $date, 'time' => $time,
         'text' => $texte, 'textNl' => $texteNl, 'langs' => $s['langs'],
         'img' => $trCarrousel[0] ?? $visuel,
@@ -1046,7 +1073,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
             ? ['genre' => 'formule', 'nom' => $api['nom'], 'libelle' => $api['libelle'], 'prix' => $api['prix'] ?? null, 'shop' => $shop]
             : ['genre' => 'promotion', 'id' => (int) $api['id'], 'type' => $api['type'], 'nom' => $api['nom'], 'libelle' => $api['libelle'], 'du' => $api['du'], 'au' => $api['au'], 'tous' => $api['tous'], 'portee' => $api['portee']]), 'spread' => 0, 'campaign' => ((string) ($tpl['campaign'] ?? '')) ?: null, 'link' => $lien,
         'fields' => ['product' => $prod['id'] ?? null, 'offre' => $api ? ($api['genre'] === 'formule' ? 'formule:' . $api['nom'] : 'promotion:' . $api['id']) : null, 'discount' => $b['discount'] ?? null, 'offer' => $b['offer'] ?? null, 'promoPrice' => $b['promoPrice'] ?? null,
-            'from' => $du, 'to' => $au, 'free' => $libre, 'photo' => $photo !== '' ? $photo : null]];
+            'from' => $du, 'to' => $au, 'free' => $libre, 'photo' => $photo !== '' ? $photo : null] + ($sansPrix ? ['sansPrix' => true] : [])];
     // La pub : engagée chez Troop AVANT d'enregistrer le post (au-delà du budget du mois, 402 et rien n'est programmé).
     if ($pub) {
         socPpEngager($shop, (string) $post['id'], (string) $post['title'], $pub, $session);

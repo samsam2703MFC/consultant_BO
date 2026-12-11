@@ -67,12 +67,17 @@ const SOC_VA_MISES = [
     'prix' => ['nom' => 'Le prix', 'detail' => 'Le prix en géant, le produit qui déborde.'],
     'deux-tons' => ['nom' => 'Deux tons', 'detail' => 'Deux couleurs de la marque, le produit à cheval.'],
     'gamme' => ['nom' => 'La gamme', 'detail' => 'Trois produits de la gamme, comme une carte.'],
-    'arche' => ['nom' => 'L’arche', 'detail' => 'Le produit dans une vitrine en arche.'],
+    'etiquette' => ['nom' => 'L’étiquette', 'detail' => 'Le produit en grand, le nom et le prix sur une étiquette de vitrine.'],
 ];
 
-/** La mise en page demandée, si elle est de la liste ; sinon la Vitrine. */
+/**
+ * La mise en page demandée, si elle est de la liste ; sinon la Vitrine. L'arche est retirée le 11/12/2026 (Sam, devant la
+ * maquette consultant_BO panel/docs/maquettes/posts-prix-promos : « B L'étiquette ») : un onglet pas rechargé qui la
+ * demande encore reçoit L'étiquette, qui a pris sa place.
+ */
 function socVaMise(mixed $mise): string
 {
+    if ($mise === 'arche') { return 'etiquette'; }
     return is_string($mise) && isset(SOC_VA_MISES[$mise]) ? $mise : 'vitrine';
 }
 
@@ -558,7 +563,7 @@ function socVaLigne(string $texte, float $x, float $y, string $couleur, float $l
     return socVaTexteA('Gotham Medium', $taille, $couleur, $x, $y, $t, $ancre, 1.6);
 }
 
-/** Le SVG d'une des cinq autres mises en page : Plein cadre, Le prix, Deux tons, L'arche, La gamme. */
+/** Le SVG d'une des cinq autres mises en page : Plein cadre, Le prix, Deux tons, L'étiquette, La gamme. */
 function socVaSvgMise(array $d, ?array $logo, array $p, string $mise): string
 {
     $defs = []; $o = [];
@@ -618,18 +623,30 @@ function socVaSvgMise(array $d, ?array $logo, array $p, string $mise): string
         if (($d['grand'] ?? '') !== '') { $o[] = socVaTexte('GC VANK', socVaTaille('display', (string) $d['grand'], 118, 70, 900) ?? 70, $p['bandeauTexte'], 1200, (string) $d['grand']); }
         $o[] = socVaLigne((string) ($d['bandeau'] ?? ''), 540, 1248, $p['bandeauTexte'], 900, 'middle');
         $o[] = socVaPied((array) $d['shop'], $p, 540, 'middle', 1290, $p['bandeauTexte']);
-    } elseif ($mise === 'arche') {
-        // Le produit dans une vitrine en arche ; la pastille sur l'arche ; le titre dessous.
+    } elseif ($mise === 'etiquette') {
+        // L'étiquette (11/12/2026, à la place de L'arche) : le produit en grand ; dessous, l'étiquette de vitrine — le nom à
+        // gauche, le prix (ou la promotion) à droite en grand, l'ancien prix barré au-dessus ; sans prix, le nom seul.
         $o[] = socVaLogoA($logo, 375, 66, 330, 56);
         if ($ville !== '') { $o[] = socVaTexte('Gotham Medium', $villeTaille(800), $p['accent'], 162, $ville, 5.4); }
-        if ($acc !== '' && ($t = socVaTaille('script', $acc, 34, 24, 860)) !== null) { $o[] = socVaTexte('Playwrite DE VA Light', $t, $p['accent'], 246, $acc); }
-        $o[] = '<path d="M180 1080 V650 A360 360 0 0 1 900 650 V1080 Z" fill="' . $p['bandeau'] . '"/>';
-        $o[] = '<path d="M150 1100 V650 A390 390 0 0 1 930 650 V1100" fill="none" stroke="' . $p['accent'] . '" stroke-width="2"/>';
-        if ($img) { $o[] = socVaProduitDans($defs, $img, $det, $trait && socVaSombre($p['bandeau']), $p, 200, 420, 680, 640, 'xMidYMax meet'); }
-        if (($d['pastille'] ?? '') !== '') { $o[] = socVaPastille(880, 410, (string) $d['pastille'], $p); }
-        $o[] = '<rect x="120" y="1098" width="840" height="2" fill="' . $p['accent'] . '"/>';
-        socVaTitreA($o, (string) ($d['titre'] ?? ''), 540, 1114, 880, 96, 56, $p['accent'], 'middle');
-        $o[] = socVaLigne((string) ($d['bandeau'] ?? ''), 540, 1250, $p['encre'], 880, 'middle');
+        if ($acc !== '' && ($t = socVaTaille('script', $acc, 34, 24, 860)) !== null) { $o[] = socVaTexte('Playwrite DE VA Light', $t, $p['accent'], 236, $acc); }
+        if ($img) { $o[] = socVaProduitDans($defs, $img, $det, $trait, $p, 90, 262, 900, 650); }
+        $o[] = '<rect x="80" y="936" width="920" height="246" rx="14" fill="' . $p['bandeau'] . '"/>';
+        $o[] = '<rect x="96" y="952" width="888" height="214" rx="8" fill="none" stroke="' . $p['bandeauTexte'] . '" stroke-opacity=".45" stroke-width="2"/>';
+        $grand = (string) ($d['grand'] ?? '');
+        $larg = $grand !== '' ? 520 : 820;
+        $y = socVaTitreA($o, (string) ($d['titre'] ?? ''), 130, 990, $larg, 84, 50, $p['bandeauTexte']);
+        $sous = (string) (($d['avant'] ?? '') !== '' ? '' : ($d['detail'] ?? ''));
+        if ($sous !== '' && $grand !== '') { $o[] = socVaTexteA('Gotham Light', socVaTaille('sans', $sous, 26, 18, $larg) ?? 18, $p['bandeauTexte'], 132, min(1140.0, $y + 34), $sous); }
+        if ($grand !== '') {
+            $tp = socVaTaille('display', $grand, 132, 70, 330) ?? 70.0;
+            if (($d['avant'] ?? '') !== '') {
+                $o[] = socVaTexteA('Gotham Light', 30, $p['bandeauTexte'], 950, 1012, (string) $d['avant'], 'end');
+                $w = socVaLargeur('sans', 30, (string) $d['avant']);
+                $o[] = '<rect x="' . socVisN(950 - $w - 4) . '" y="1001" width="' . socVisN($w + 8) . '" height="2.5" fill="' . $p['bandeauTexte'] . '"/>';
+            }
+            $o[] = socVaTexteA('GC VANK', $tp, $p['bandeauTexte'], 950, 1059 + $tp * 0.42, $grand, 'end');
+        }
+        $o[] = socVaLigne((string) ($d['bandeau'] ?? ''), 540, 1232, $p['encre'], 880, 'middle');
         $o[] = socVaPied((array) $d['shop'], $p, 540, 'middle', 1290);
     } else {
         // La gamme : deux ou trois produits, comme une carte (le produit à gauche, son nom et son prix à droite).
@@ -703,6 +720,16 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
         $d['pastille'] = socVaPrix($promo) . ' €';
         if ($prix !== null) { $d['sous'] = sprintf($x['promo'], socVaPrix($prix)); $d['avant'] = socVaPrix($prix) . ' €'; $d['detail'] = $d['sous']; }
         $d['grand'] = $d['pastille'];
+    } elseif (($court = trim((string) ($n['promotion']['court'] ?? ''))) !== '') {
+        // Une promotion du réseau sur un modèle sans remise (11/12/2026, posts prêts) : sa forme courte (« 2+1 », « -20 % »)
+        // en pastille et en grand, le prix de la pièce dessous ; ses dates au bandeau quand le modèle n'en a pas.
+        $d['pastille'] = mb_substr($court, 0, 14);
+        if ($prix !== null) { $d['sous'] = sprintf($x['piece'], socVaPrix($prix)); }
+        $d['grand'] = $d['pastille'];
+        $d['detail'] = $d['sous'];
+        if ($d['bandeau'] === '' && !empty($n['promotion']['du']) && !empty($n['promotion']['au'])) {
+            $d['bandeau'] = socVaPeriode((string) $n['promotion']['du'], (string) $n['promotion']['au'], $L);
+        }
     } elseif ($prix !== null) {
         $d['pastille'] = socVaPrix($prix) . ' €';
         $d['grand'] = $d['pastille'];

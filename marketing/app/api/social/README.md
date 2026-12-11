@@ -76,12 +76,22 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   dark post au budget de Troop). Quatre fonds (`SOC_VA_FONDS` : Crème, Ruby, Abricot, Noir) ; une illustration du
   catalogue prend la couleur claire d'un fond foncé. `POST …/posts` reçoit `fond`, `fb`, `ig`, `type` (`dark`) et `pub`.
   **Les six mises en page** (10/12/2026, Sam : « Coder les six », maquette consultant_BO `panel/docs/maquettes/posts-gabarits`) :
-  `SOC_VA_MISES` (Vitrine, Plein cadre, Le prix, Deux tons, La gamme, L'arche ; un autre nom est la Vitrine), dessinées par
+  `SOC_VA_MISES` (Vitrine, Plein cadre, Le prix, Deux tons, La gamme, L'étiquette — à la place de L'arche le 11/12/2026, « arche » se lit `etiquette` ; un autre nom est la Vitrine), dessinées par
   `socVaSvgMise` ; une proposition porte `mise`, la clé d'un post prêt devient `modele|produit|fond|mise`, `…/prets` prend
   `mises` (cochées ; toutes par défaut). **« La gamme »** est un modèle du réseau, `fp-gamme` (`sfModeleGamme`, semé une
   fois, `gamme: true`, texte du réseau) : deux ou trois produits du catalogue ensemble dans une gamme en cours ou une
   campagne (`sfAbGammeSource`, refusé sinon), seulement par les posts prêts du dashboard — ni Troop, ni le kit, ni
   l'espace boutique (`sfPostCreer` le refuse hors de `via: assistant`), ni les propositions de l'agent.
+  **Avec ou sans prix, les promotions du réseau** (11/12/2026, Sam : « un toggle avec ou sans prix », « les promotions
+  liées avec les produits », maquette consultant_BO `panel/docs/maquettes/posts-prix-promos`, « Coder avec tes choix ») :
+  une proposition porte `sansPrix` (ni prix au visuel, ni phrase du prix dans le texte : `sfSansPrix` ; ignoré pour un
+  modèle au prix ; gardé dans les champs du post) et `promotion`, le numéro d'une promotion du réseau du produit (TF Buddy,
+  par `socPromotions`, sans doublon ni promotion muette : `sfAbPromos`, `sfPromotionsDe`) — relue au serveur
+  (`sfAbRelire`) : finie ou pas commencée au jour du post, ou d'un autre produit, c'est une erreur de la proposition ; sur
+  un modèle à remise ou à prix, le post passe au modèle à promotion (`sfAbModelePromo`). La pastille dit sa forme courte,
+  le bandeau ses dates, le texte son libellé et sa mention ; à la programmation, l'offre est celle de `sfOffres`.
+  `…/produits` donne les `promotions` de chaque produit ; `…/prets` prend `sansPrix` et `promos` (un post de plus par
+  produit qui en a une, clé `…|p{id}`, `jourApercu` du post).
   **Le visuel des posts de l'agent, au dessin de Trooper** (`src/visuel_affiche.php`, 10/12/2026, Sam : « Coder A en
   4:5 », maquette consultant_BO `panel/docs/maquettes/posts-visuels-trooper`) : 1080 × 1350, la famille des modèles
   produit-4x5 et annonce-4x5 de Troop, dessinée par des règles (gratuit, le même rendu pour les mêmes données) — cadre
