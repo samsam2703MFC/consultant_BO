@@ -258,7 +258,7 @@ verifie('vaDossier crée le dossier', is_dir(vaDossier(4242)) && (fileperms($DOS
 // Scribe remplacé : chaque appel est gardé (url, champs, contenu du fichier, sorte) ; les réponses sont prises dans l'ordre.
 $APPELS = []; $REPONSES = [];
 ElevenLabs::$transport = static function (string $url, array $champs, string $fichier, string $mime): array {
-    $GLOBALS['APPELS'][] = ['url' => $url, 'champs' => $champs, 'contenu' => (string) file_get_contents($fichier), 'mime' => $mime];
+    $GLOBALS['APPELS'][] = ['url' => $url, 'champs' => $champs, 'contenu' => (string) file_get_contents($fichier), 'mime' => $mime, 'ext' => pathinfo($fichier, PATHINFO_EXTENSION)];
     return array_shift($GLOBALS['REPONSES']) ?? [500, ['detail' => 'aucune réponse prévue par le banc']];
 };
 /** Une réponse de Scribe : des mots [texte, début, fin, locuteur], des espaces entre eux. */
@@ -404,7 +404,7 @@ $r = vaTranscrire($vd);
 verifie('… le passage suivant conclut : echec, sans rappeler Scribe', $VUS === [1, 2] && vaTranscription($vd)['statut'] === 'echec' && $r['ok'] === false, json_encode([$VUS, vaTranscription($vd)]));
 verifie('… journalisé une fois', count($JOURNAL) === $avant + 1 && str_contains((string) end($JOURNAL), 'transcription'), json_encode(array_slice($JOURNAL, $avant)));
 ElevenLabs::$transport = static function (string $url, array $champs, string $fichier, string $mime): array {
-    $GLOBALS['APPELS'][] = ['url' => $url, 'champs' => $champs, 'contenu' => (string) file_get_contents($fichier), 'mime' => $mime];
+    $GLOBALS['APPELS'][] = ['url' => $url, 'champs' => $champs, 'contenu' => (string) file_get_contents($fichier), 'mime' => $mime, 'ext' => pathinfo($fichier, PATHINFO_EXTENSION)];
     return array_shift($GLOBALS['REPONSES']) ?? [500, ['detail' => 'aucune réponse prévue par le banc']];
 };
 
@@ -1034,6 +1034,40 @@ $m5 = visiteEnregistree('Marie Conseil', false);
 morceau($m5, 'depc', 0, 3, 'C0');
 $r = morceau($m5, 'depc', 1, 2, 'C1');
 verifie('un morceau du même dépôt avec un autre total : 422, rien d’écrit, pas complet', http_response_code() === 422 && morceauxDe($m5) === ['f1-00000.mp4'] && vaTranscription($m5)['statut'] === 'enregistrement', json_encode([$r, fichiers($m5)]));
+
+echo "La taille maximale d'un dépôt (Sam, 11/12/2026)\n";
+$m6 = visiteEnregistree('Marie Conseil', false);
+$r = morceau($m6, 'depd', 0, 205, 'D0');
+verifie('205 morceaux annoncés (plus de 1 Go par défaut) : 413 dès le premier, rien d’écrit', http_response_code() === 413 && ($r['error'] ?? null) === 'fichier trop lourd : 1 Go au plus'
+    && morceauxDe($m6) === [] && vaDepot(vaChemin($m6)) === null, json_encode([$r, fichiers($m6)]));
+$r = morceau($m6, 'depd', 0, 204, 'D0');
+verifie('… 204 morceaux (1 020 Mo) : acceptés', http_response_code() === 200 && morceauxDe($m6) === ['f1-00000.mp4'], json_encode($r));
+Db::exec('INSERT INTO ceo_app_setting (k, value) VALUES (?, ?)', ['visitesAudioFichierMo', '10']);
+$r = morceau($m6, 'depe', 0, 3, 'E0');
+verifie('… le plafond se règle (visitesAudioFichierMo = 10 : 3 morceaux refusés, « 10 Mo au plus »)', http_response_code() === 413 && ($r['error'] ?? null) === 'fichier trop lourd : 10 Mo au plus'
+    && morceauxDe($m6) === ['f1-00000.mp4'] && (vaDepot(vaChemin($m6))['depot'] ?? null) === 'depd', json_encode([$r, fichiers($m6)]));
+$r = morceau($m6, 'depe', 0, 2, 'E0');
+verifie('… 2 morceaux sous 10 Mo : acceptés', http_response_code() === 200, json_encode($r));
+Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', ['visitesAudioFichierMo']);
+
+echo "Les formats rares d'un fichier déposé (Sam, 11/12/2026)\n";
+foreach ([['audio/x-aac', 'aac', 'audio/aac'], ['audio/vnd.dlna.adts', 'aac', 'audio/aac'], ['audio/aiff', 'aiff', 'audio/aiff'], ['audio/x-aiff', 'aiff', 'audio/aiff'],
+    ['audio/x-ms-wma', 'wma', 'audio/x-ms-wma'], ['audio/x-caf', 'caf', 'audio/x-caf'], ['audio/x-matroska', 'mka', 'audio/x-matroska']] as [$mime, $ext, $envoye]) {
+    $mr = visiteEnregistree('Marie Conseil', false);
+    morceau($mr, 'rare', 0, 1, 'son ' . $mime, $mime);
+    Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['terminee', $mr]);
+    $APPELS = []; $REPONSES = [[200, scribe([['bonjour', 0.0, 1.0, 'speaker_0']])]];
+    $r = vaTranscrire($mr);
+    verifie("$mime : gardé en .$ext, envoyé à Scribe en $envoye (visite.$ext)", $r['ok'] === true && ($APPELS[0]['ext'] ?? null) === $ext && ($APPELS[0]['mime'] ?? null) === $envoye,
+        json_encode([$r, $APPELS[0]['ext'] ?? null, $APPELS[0]['mime'] ?? null]));
+}
+$mr = visiteEnregistree('Marie Conseil', false);
+morceau($mr, 'inco', 0, 1, 'son inconnu', 'audio/x-nouveau-son');
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['terminee', $mr]);
+$APPELS = []; $REPONSES = [[200, scribe([['bonjour', 0.0, 1.0, 'speaker_0']])]];
+$r = vaTranscrire($mr);
+verifie('une sorte audio/* inconnue : l’extension tirée de son nom (nouve), jamais .audio ni « audio/webm » ; Scribe reconnaît le contenu', $r['ok'] === true && ($APPELS[0]['ext'] ?? null) === 'nouve'
+    && ($APPELS[0]['mime'] ?? null) === 'application/octet-stream', json_encode([$r, $APPELS[0]['ext'] ?? null, $APPELS[0]['mime'] ?? null]));
 
 echo "Revue finale 3 : deux segments du même numéro ne se confondent pas\n";
 $n3 = visiteEnregistree();
