@@ -999,6 +999,22 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     pas les dates ; une promotion dont le cadeau est un autre produit ne se propose que sur lui ; à une boutique flamande
     (Halle), texte et pastille en néerlandais, publiés en néerlandais seul. Tout au Marketing ; ici, la carte garde ses
     lignes (`.ia-post .t`, `pre-line`).
+    **Rien d'inventé : les promotions et les menus de TF Buddy** (11/12/2026, Sam : « ne pas inventer de promotions »,
+    « seulement celles dispo dans TFB », « tu peux rajouter les menus si un des déclencheurs est dans le produit
+    sélectionné » ; maquette `docs/maquettes/posts-promos-tfb`, « Coder et mettre en ligne ») : les variations ne tirent
+    plus de modèle à promotion propre (« Promotion en % », « Offre spéciale ») ; une promotion vient de TF Buddy, ou rien.
+    Les menus dont le produit est un déclencheur (lus par le Marketing, `menus` du produit, seul leur numéro passe le
+    relais : `AGP_CHAMPS`, `agpMenu`) : « 1 menu TF Buddy » sous le produit, un post de plus avec le menu (même interrupteur
+    que la promotion, `menus` de `…/prets`), la section « Menus TF Buddy » de « Promo ▾ » (l'un retire l'autre ; « Sans
+    promo » éteint sans promotion ni menu). Le tiroir n'a plus de remise ni d'offre à taper : « Promotion ou menu de TF
+    Buddy » (une liste, `p:` / `m:`), et ses modèles sont ceux sans promotion propre. Le brief : « Une promotion ? » liste
+    ce que TF Buddy a pour les produits choisis (une promotion qui commence après les posts est grisée ; rien : « Pas de
+    promotion ni de menu en ce moment pour ces produits. ») et « Celles de TF Buddy, au jour de chaque post » ; le brief
+    part avec `promo: non|reseau|promotion|menu`, `promoId`, `promoNom` (`agpBrief` : remise / offre d'un onglet pas
+    rechargé → `reseau`). « Les promos du réseau » (l'ancienne « promo de la semaine ») s'éteint quand il n'y a rien. Les
+    jours d'un menu ne se vérifient pas (route pas publique) ; son prix est relu à chaque aperçu. « Créer un post » des
+    Réseaux sociaux garde sa remise tapée. Gestes au banc : `node docs/maquettes/posts-promos-tfb/capturer-code.cjs <banc>
+    <rendus>`, captures `code-1..5-*.png`.
   - **Le brief des posts** (10/12/2026, Sam : « ça doit être un vrai community manager qui demande via l'assistant ce que
     le franchisé veut, quel est le but », « on devrait aussi pouvoir avoir quelques templates » ; maquettes
     `docs/maquettes/assistant-cm-brief` et `posts-modeles`, « Code avec les recos », « Six modèles en 4:5 ») : le bloc

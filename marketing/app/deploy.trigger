@@ -26,3 +26,4 @@
 2026-12-11T07:19:02Z Marketing : recopie de TF Buddy lançable à la main (RECOPIER) avec son erreur entière, et erreur de la recopie de l'écran au journal PHP (Sam, 11/12/2026)
 2026-12-11T07:17:24Z Social : visuels des posts sans chevauchement avec un nom ou une offre longue (L'étiquette mesure le prix d'abord, la virgule du prix en grand ne touche plus la ligne du dessous dans Le prix et La promotion, noms sur deux lignes), vérifié sur les vraies promotions de TF Buddy (Sam, 11/12/2026)
 2026-12-11T07:47:59Z Social : texte des posts en promotion du réseau — jusqu'au une fois commencée (texte et bandeau), sans période inventée, libellé fini par un point, mention sans dates, cadeau proposé sur le produit offert seul, Halle tout en néerlandais (Sam, 11/12/2026)
+2026-12-11T07:48:33Z Social : posts prêts et brief sans promotion inventée, les menus de TF Buddy, L'étiquette corrigée (Sam, « Coder et mettre en ligne », 11/12/2026)
