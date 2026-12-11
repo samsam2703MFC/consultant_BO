@@ -4,7 +4,7 @@ import * as api from '../../lib/api/module'
 import type { MediaAsset, MediaFields, MediaLibrary, MediaQuery, MediaTagFields } from '../../lib/api/module'
 import { useAsync } from '../../lib/useAsync'
 import { SourceBrowser, addToLibrary } from './SourceBrowser'
-import { SOURCE_LABEL, imageSize } from './sources'
+import { SOURCE_LABEL, imageSize, tfbuddyLine } from './sources'
 import type { ImageSource, SourceImage } from './sources'
 import { ProposalsPanel, TagEditor, TileTags } from './MediaTags'
 import { ImportAssistant } from './ImportAssistant'
@@ -187,7 +187,11 @@ function FilesLibrary() {
     return () => window.clearTimeout(timer)
   }, [search])
 
+  // La première liste attend la médiathèque : en la lisant, le serveur relit celle de TF Buddy (au plus toutes les dix minutes).
+  const libraryRead = library.data !== null || library.error !== null
+
   useEffect(() => {
+    if (!libraryRead) return
     let cancelled = false
     setLoading(true)
     setError(null)
@@ -203,7 +207,7 @@ function FilesLibrary() {
     return () => {
       cancelled = true
     }
-  }, [query, refreshKey])
+  }, [query, refreshKey, libraryRead])
 
   // Les compteurs des catégories suivent les dépôts, les retraits et les reclassements.
   useEffect(() => {
@@ -458,6 +462,7 @@ function FilesLibrary() {
         <div hidden={view === 'proposals'}>
         <p className="muted media__count">
           {loading && !list.length ? 'Chargement…' : `${total} fichier${total > 1 ? 's' : ''}${query.archived ? ' retiré' + (total > 1 ? 's' : '') : ''}`}
+          {!query.archived ? tfbuddyLine(lib?.counts ?? null) : ''}
           {' · '}glissez des photos ou des vidéos n’importe où sur cet écran pour les déposer.
         </p>
 
@@ -600,6 +605,8 @@ function MediaSheet({ asset, library, shops, items, onSaved, onRemoved, onDecide
   }
 
   const sizes = asset.kind === 'image' && asset.width && asset.height ? printSizes(asset.width, asset.height) : null
+  // Recopiée de la médiathèque de TF Buddy : elle s'y modifie (le serveur refuse ici, 409).
+  const locked = asset.source === 'tfbuddy'
 
   return (
     <aside className="media__sheet card" aria-label="Fiche du fichier">
@@ -615,16 +622,17 @@ function MediaSheet({ asset, library, shops, items, onSaved, onRemoved, onDecide
 
       <label className="media__field">
         Nom
-        <input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name.trim() !== asset.name && void save({ name: name.trim() })} />
+        <input value={name} maxLength={200} readOnly={locked} onChange={(e) => setName(e.target.value)} onBlur={() => !locked && name.trim() && name.trim() !== asset.name && void save({ name: name.trim() })} />
       </label>
+      {asset.tfbuddy ? <p className="muted media__note">{locked ? 'Rangée dans la médiathèque de TF Buddy : elle s’y modifie.' : 'Rangée dans la médiathèque de TF Buddy'}</p> : null}
 
-      <TagEditor asset={asset} library={library} shops={shops} busy={busy} save={save} onDecided={onDecided} />
+      <TagEditor asset={asset} library={library} shops={shops} busy={busy || locked} save={save} onDecided={onDecided} />
 
       <div className="media__subhead">Classement</div>
       <div className="media__row">
         <label className="media__field">
           Catégorie
-          <select value={asset.category?.code ?? ''} disabled={busy} onChange={(e) => void save({ category: e.target.value || null, subcategory: null })}>
+          <select value={asset.category?.code ?? ''} disabled={busy || locked} onChange={(e) => void save({ category: e.target.value || null, subcategory: null })}>
             <option value="">Non classée</option>
             {library.categories.map((c) => (
               <option key={c.code} value={c.code}>
@@ -635,7 +643,7 @@ function MediaSheet({ asset, library, shops, items, onSaved, onRemoved, onDecide
         </label>
         <label className="media__field">
           Sous-catégorie
-          <select value={asset.subcategory?.code ?? ''} disabled={busy || !category} onChange={(e) => void save({ category: asset.category?.code ?? null, subcategory: e.target.value || null })}>
+          <select value={asset.subcategory?.code ?? ''} disabled={busy || locked || !category} onChange={(e) => void save({ category: asset.category?.code ?? null, subcategory: e.target.value || null })}>
             <option value="">—</option>
             {category?.subcategories.map((s) => (
               <option key={s.code} value={s.code}>
@@ -650,13 +658,13 @@ function MediaSheet({ asset, library, shops, items, onSaved, onRemoved, onDecide
         {asset.offerItem ? (
           <span className="media__linked">
             {asset.offerItem.name}
-            <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => void save({ offerItemId: null })}>
+            <button type="button" className="btn btn--ghost btn--sm" disabled={busy || locked} onClick={() => void save({ offerItemId: null })}>
               Détacher
             </button>
           </span>
         ) : (
           <>
-            <input placeholder="Chercher un produit…" value={itemSearch} onChange={(e) => setItemSearch(e.target.value)} />
+            <input placeholder="Chercher un produit…" value={itemSearch} disabled={locked} onChange={(e) => setItemSearch(e.target.value)} />
             {itemSearch.trim() ? (
               <span className="media__picks">
                 {products.length ? (
@@ -675,7 +683,7 @@ function MediaSheet({ asset, library, shops, items, onSaved, onRemoved, onDecide
       </label>
       {asset.kind === 'image' ? (
         <label className="media__check">
-          <input type="checkbox" checked={asset.cutout} disabled={busy} onChange={(e) => void save({ cutout: e.target.checked })} />
+          <input type="checkbox" checked={asset.cutout} disabled={busy || locked} onChange={(e) => void save({ cutout: e.target.checked })} />
           Photo détourée (fond transparent)
         </label>
       ) : null}
@@ -688,7 +696,7 @@ function MediaSheet({ asset, library, shops, items, onSaved, onRemoved, onDecide
         </dd>
         <dt>Déposé</dt>
         <dd>
-          {new Date(asset.createdAt).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' })} · {asset.source === 'social' ? 'module Social' : 'module Marketing'}
+          {new Date(asset.createdAt).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' })} · {asset.source === 'social' ? 'module Social' : asset.source === 'tfbuddy' ? 'TF Buddy' : 'module Marketing'}
         </dd>
       </dl>
 
@@ -721,7 +729,7 @@ function MediaSheet({ asset, library, shops, items, onSaved, onRemoved, onDecide
           {copied ? 'Lien copié' : 'Copier le lien'}
         </button>
         <span className="media__spacer" />
-        {asset.archived ? (
+        {locked ? null : asset.archived ? (
           <button type="button" className="btn btn--sm" disabled={busy} onClick={() => void save({ archived: false })}>
             Remettre dans la médiathèque
           </button>
@@ -731,7 +739,7 @@ function MediaSheet({ asset, library, shops, items, onSaved, onRemoved, onDecide
           </button>
         )}
       </div>
-      {!asset.archived ? <p className="muted media__note">Retirer ne casse rien : un post publié ou une brochure qui utilise ce fichier le garde.</p> : null}
+      {!asset.archived && !locked ? <p className="muted media__note">Retirer ne casse rien : un post publié ou une brochure qui utilise ce fichier le garde.</p> : null}
     </aside>
   )
 }

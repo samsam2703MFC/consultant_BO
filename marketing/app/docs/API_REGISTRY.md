@@ -756,10 +756,24 @@ maquettes d'abord) : les écrans, la régie et Trooper lisent TF Buddy.
   l'essai du 10/12/2026 ; l'essai relit ce qu'il porte et les références de son studio (`GET …/studio/references`), et signale
   un code qu'il ne porte pas encore.
 
+**Lecture de la médiathèque de TF Buddy (11/12/2026, étape 2 lot 1, OpenAPI `docs/openapi/media.yaml` v1.3).**
+Maquettes validées par Sam (`docs/maquettes/mediatheque-tfbuddy/`). `GET …/media-library` relit la médiathèque de
+TF Buddy (`GET /api/v1/admin/media-library`, toutes ses pages, au plus toutes les dix minutes, `mar_media_tfb_sync`,
+migration 064) : un média déposé chez lui devient une fiche `source: tfbuddy` (sans fichier ici ; ses adresses sont
+les liens stables, qui servent son fichier lu chez TF Buddy, `200`, ou `503`), ses catégories manquantes s'ajoutent
+(`tfb-…`), ses codes sont ramenés à ceux du Marketing ; un média versé d'ici n'est pas doublé ; une copie que TF Buddy
+n'a plus est retirée. Une copie se modifie chez TF Buddy : `PATCH`, `DELETE`, `PUT …/thumbnail` → `409
+RESOURCE_CONFLICT`, aucune étiquette n'y est proposée. `counts.tfbuddy` et le champ `tfbuddy` de la fiche disent ce qui
+est rangé chez TF Buddy. Saisons : celles de TF Buddy ; les quatre fêtes sans code y sont des étiquettes libres
+(migration 064). Le dépôt d'un fichier reste sur le serveur du Marketing (lot 2, après le refus `MEDIA_INVALID` du
+versement). Écart : un `200` binaire n'a pas d'enveloppe (comme le `302`).
+
 Tests (`api/tests/smoke.php`, même section) : `stableUrls`, 302 vers le fichier du serveur (original, web, vignette)
 sans identité, 404 (empreinte inconnue ou mal formée), 422 (variante), correspondance des champs, envoi multipart et
 étiquettes (transport aux formes du contrat de TF Buddy), le fichier versé ne repart pas, lien signé relu de la mémoire,
-repli sur le fichier du serveur quand TF Buddy ne répond pas.
+repli sur le fichier du serveur quand TF Buddy ne répond pas ; recopie (deux pages, une fiche versée d'ici passée,
+catégories et codes, liens stables, fichier servi d'ici, 503, 409, pas de proposition, pas avant dix minutes, relecture
+qui réécrit et retire, refus de TF Buddy gardé).
 
 ## 10. Variables et clés du module (novembre 2026)
 

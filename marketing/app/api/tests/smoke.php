@@ -3802,9 +3802,10 @@ AuthContext::set(1, 'BRAND_ADMIN', 1);
 $lib = $media('GET', '/media-library');
 $cats = $lib['body']['data']['categories'] ?? [];
 $viennoiseries = array_values(array_filter($cats, static fn (array $c): bool => $c['code'] === 'viennoiseries'))[0] ?? [];
-check('médiathèque : les catégories et les saisons de Social, avec leurs sous-catégories',
+// Saisons (migration 064, 11/12/2026) : celles de TF Buddy et « toute l'année » ; les quatre fêtes sans code sont des étiquettes.
+check('médiathèque : les catégories et les saisons de Social, avec leurs sous-catégories (sept saisons, plus les fêtes sans code de TF Buddy)',
     $lib['status'] === 200 && ($lib['body']['success'] ?? false) === true && count($cats) === 8
-        && count($viennoiseries['subcategories'] ?? []) === 4 && count($lib['body']['data']['seasons'] ?? []) === 11
+        && count($viennoiseries['subcategories'] ?? []) === 4 && count($lib['body']['data']['seasons'] ?? []) === 7
         && is_string($lib['body']['meta']['requestId'] ?? null));
 
 if (function_exists('imagecreatetruecolor')) {
@@ -4223,6 +4224,136 @@ if (function_exists('imagecreatetruecolor')) {
     check('lien stable d\'un fichier versé, TF Buddy injoignable : 302 vers le fichier du serveur, qui reste le repli',
         $repli['status'] === 302 && $location($repli) === ($relu['webUrl'] ?? '-'), (string) $location($repli));
     AuthContext::set(1, 'BRAND_ADMIN', 1);
+
+    // --- La médiathèque de TF Buddy recopiée ici (11/12/2026, étape 2) : ses médias déposés chez lui deviennent des fiches.
+    $appels = [];
+    $listeTfb = [
+        1 => ['items' => [
+            ['id' => 5123, 'title' => 'Croissant', 'mime_type' => 'image/png', 'size_bytes' => 10, 'category' => 'Pâtisseries'],
+            ['id' => 7001, 'title' => 'Cougnou au sucre', 'description' => '', 'category' => 'Cougnou', 'subcategory' => 'Grand format',
+                'season' => 'christmas', 'moments' => ['morning', 'brunch'], 'usages' => ['screens', 'social'], 'tag_ids' => [3], 'product_ids' => [42],
+                'shop_id' => $erpBoutique !== null && $erpBoutique !== false ? (int) $erpBoutique : null, 'mime_type' => 'image/jpeg', 'size_bytes' => 12345,
+                'width' => 800, 'height' => 800, 'cutout' => 1, 'valid_until' => '2099-01-31', 'source' => 'upload', 'created_at' => '2026-12-01T10:00:00Z'],
+        ], 'tags' => [['id' => 3, 'name' => 'Fait Maison', 'usage_count' => 1]], 'page' => 1, 'pages' => 2, 'total' => 3],
+        2 => ['items' => [['id' => 7002, 'title' => 'Clip vitrine', 'mime_type' => 'video/mp4', 'size_bytes' => 999, 'category' => '']], 'tags' => [], 'page' => 2, 'pages' => 2, 'total' => 3],
+    ];
+    $transportTfb = static function (string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null) use (&$appels, &$listeTfb): array {
+        $appels[] = $method . ' ' . $url;
+        if ($method === 'GET' && preg_match('#/api/v1/admin/media-library\?page=(\d+)$#', $url, $m) === 1) {
+            return [200, json_encode(['data' => $listeTfb[(int) $m[1]] ?? ['items' => [], 'page' => (int) $m[1], 'pages' => 1]])];
+        }
+        if (str_contains($url, '/api/v1/admin/media-library/studio/references')) {
+            return [200, '{"data":{"products":[{"id":42,"name":"Cougnou"}]}}'];
+        }
+        if (str_contains($url, '/api/v1/media-library/7001/preview')) {
+            return [200, '{"data":{"url":"https://r2.tfbuddy.test/7001"}}'];
+        }
+
+        return [404, '{"error":"NOT_FOUND"}'];
+    };
+    $recopie = $avecErp($transportTfb, static function (\Marketing\Support\ErpClient $client): array {
+        $svc = new MediaTfbService(new MediaTfbRepository(), new \Marketing\Repository\MediaRepository(), $client);
+
+        $r = $svc->mirror();
+        $lus = [];
+        $sert = new MediaTfbService(new MediaTfbRepository(), new \Marketing\Repository\MediaRepository(), $client, static function (string $url) use (&$lus): array {
+            $lus[] = $url;
+
+            return [200, "\xFF\xD8\xFF\xE0copie", 'image/jpeg'];
+        });
+
+        return ['r' => $r, 'lien' => $svc->link(hash('sha256', 'tfbuddy:7001'), 'web'), 'sert' => $sert->serve(hash('sha256', 'tfbuddy:7001'), 'web'), 'lus' => $lus,
+            'video' => $sert->serve(hash('sha256', 'tfbuddy:7002'), 'original')];
+    });
+    $copies = $media('GET', '/media-assets', ['filter' => ['source' => ['eq' => 'tfbuddy']], 'sort' => 'name'])['body']['data'] ?? [];
+    $cougnou = array_values(array_filter($copies, static fn (array $c): bool => ($c['tfbuddy']['id'] ?? '') === '7001'))[0] ?? [];
+    $clip = array_values(array_filter($copies, static fn (array $c): bool => ($c['tfbuddy']['id'] ?? '') === '7002'))[0] ?? [];
+    $shaCougnou = hash('sha256', 'tfbuddy:7001');
+    check('recopie de TF Buddy : ses deux pages lues, deux fiches créées, celle versée d\'ici passée (pas de doublon)',
+        ($recopie['r'] ?? []) === ['read' => 3, 'created' => 2, 'updated' => 0, 'skipped' => 1, 'archived' => 0, 'complete' => true]
+            && count($copies) === 2 && (int) $pdo->query('SELECT COUNT(*) FROM mar_media_tfb WHERE tfb_id = 5123')->fetchColumn() === 1,
+        json_encode([$recopie['r'] ?? null, count($copies)]));
+    check('recopie : catégorie et sous-catégorie de TF Buddy ajoutées, codes ramenés à ceux du Marketing (christmas → noel, morning → matin, un code inconnu laissé), produit nommé, étiquette libre, boutique de l\'ERP',
+        ($cougnou['name'] ?? '') === 'Cougnou au sucre' && ($cougnou['category']['label'] ?? '') === 'Cougnou'
+            && str_starts_with((string) ($cougnou['category']['code'] ?? ''), 'tfb-') && ($cougnou['subcategory']['label'] ?? '') === 'Grand format'
+            && ($cougnou['season']['code'] ?? '') === 'noel' && ($cougnou['tags']['moments'] ?? null) === ['matin']
+            && ($cougnou['tags']['usages'] ?? []) !== [] && count($cougnou['tags']['usages']) === 2
+            && ($cougnou['tags']['products'] ?? null) === [['id' => '42', 'name' => 'Cougnou']] && ($cougnou['tags']['free'] ?? null) === ['fait maison']
+            && ($cougnou['cutout'] ?? false) === true && ($cougnou['validUntil'] ?? '') === '2099-01-31' && ($cougnou['format'] ?? '') === 'carre'
+            && ($cougnou['source'] ?? '') === 'tfbuddy' && ($cougnou['createdAt'] ?? '') === '2026-12-01T10:00:00Z'
+            && ($erpBoutique === null || $erpBoutique === false ? ($cougnou['shop'] ?? null) === null : ($cougnou['shop']['id'] ?? '') === (string) $idBoutique)
+            && ($clip['kind'] ?? '') === 'video' && array_key_exists('category', $clip) && $clip['category'] === null,
+        json_encode($cougnou, JSON_UNESCAPED_UNICODE));
+    check('lien stable d\'une copie : son fichier, lu par le lien signé de TF Buddy et servi d\'ici (pas de redirection vers un autre hôte) ; 503 sans lien',
+        ($recopie['sert'] ?? []) === ['kind' => 'file', 'bytes' => "\xFF\xD8\xFF\xE0copie", 'type' => 'image/jpeg']
+            && ($recopie['lus'] ?? []) === ['https://r2.tfbuddy.test/7001'] && ($recopie['video'] ?? []) === ['kind' => 'unavailable'],
+        json_encode([$recopie['lus'] ?? null, $recopie['video'] ?? null]));
+    check('recopie : ses adresses sont les liens stables (aucun fichier ici), qui mènent au lien signé de TF Buddy',
+        ($cougnou['url'] ?? '') === 'https://media.test/marketing/api/v1/public/marketing/media-files/' . $shaCougnou
+            && ($cougnou['thumbnailUrl'] ?? '') === 'https://media.test/marketing/api/v1/public/marketing/media-files/' . $shaCougnou . '?variant=thumbnail'
+            && ($cougnou['webUrl'] ?? '') === ($cougnou['stableUrls']['web'] ?? '-') && ($cougnou['path'] ?? 'x') === ''
+            && ($recopie['lien'] ?? '') === 'https://r2.tfbuddy.test/7001',
+        json_encode([$cougnou['url'] ?? null, $recopie['lien'] ?? null]));
+    AuthContext::clear();
+    $muet = $lien(hash('sha256', 'tfbuddy:7002'));
+    check('lien stable d\'une copie, TF Buddy sans lien à donner : 503 DEPENDENCY_UNAVAILABLE (pas de fichier ici pour répondre)',
+        $muet['status'] === 503 && ($muet['body']['error']['code'] ?? '') === 'DEPENDENCY_UNAVAILABLE', json_encode([$muet['status'], $muet['body']['error'] ?? null]));
+    AuthContext::set(1, 'BRAND_ADMIN', 1);
+    $bib = $media('GET', '/media-library')['body']['data'] ?? [];
+    $catCougnou = array_values(array_filter($bib['categories'] ?? [], static fn (array $c): bool => $c['label'] === 'Cougnou'))[0] ?? [];
+    check('médiathèque : la catégorie de TF Buddy dans la liste, avec son fichier et sa sous-catégorie ; le compte des fichiers rangés chez TF Buddy',
+        ($catCougnou['files'] ?? 0) === 1 && count($catCougnou['subcategories'] ?? []) === 1 && ($bib['counts']['tfbuddy'] ?? 0) === 3,
+        json_encode([$catCougnou, $bib['counts'] ?? null], JSON_UNESCAPED_UNICODE));
+    $idCougnou = (int) ($cougnou['id'] ?? 0);
+    $verrous = [
+        $media('PATCH', '/media-assets/' . $idCougnou, [], ['name' => 'x']),
+        $media('DELETE', '/media-assets/' . $idCougnou),
+        $media('PUT', '/media-assets/' . $idCougnou . '/thumbnail', [], ['content' => base64_encode($photo)]),
+    ];
+    check('une copie de TF Buddy ne se modifie, ne se retire ni ne change de couverture ici : 409 RESOURCE_CONFLICT, rien d\'écrit',
+        array_map(static fn (array $r): int => $r['status'], $verrous) === [409, 409, 409]
+            && ($verrous[0]['body']['error']['code'] ?? '') === 'RESOURCE_CONFLICT'
+            && (string) $pdo->query('SELECT name FROM mar_media WHERE id = ' . $idCougnou)->fetchColumn() === 'Cougnou au sucre',
+        json_encode(array_map(static fn (array $r): int => $r['status'], $verrous)));
+    $proposees = (new \Marketing\Service\MediaService())->propose([['mediaId' => $idCougnou, 'family' => 'usage', 'value' => 'affiche', 'label' => null, 'reason' => 'essai']], 1);
+    check('aucune étiquette n\'est proposée sur une copie de TF Buddy (elle se classe là-bas)',
+        ($proposees['created'] ?? 1) === 0 && ($proposees['skipped'] ?? 0) === 1, json_encode($proposees));
+
+    // Seconde lecture : le titre a changé chez TF Buddy, la vidéo n'y est plus.
+    $listeTfb = [1 => ['items' => [['id' => 7001, 'title' => 'Cougnou au sucre perlé', 'category' => 'Cougnou', 'mime_type' => 'image/jpeg', 'size_bytes' => 12345]],
+        'tags' => [], 'page' => 1, 'pages' => 1, 'total' => 1]];
+    $relecture = $avecErp($transportTfb, static function (\Marketing\Support\ErpClient $client) use (&$appels): array {
+        $repo = new MediaTfbRepository();
+        $svc = new MediaTfbService($repo, new \Marketing\Repository\MediaRepository(), $client);
+        $repo->markChecked(3, null);
+        $avant = count($appels);
+        $tot = $svc->mirrorIfStale();
+        $sansAppel = count($appels) === $avant;
+
+        return ['tot' => $tot, 'sansAppel' => $sansAppel, 'r' => $svc->mirrorIfStale(0), 'etat' => $repo->syncState()];
+    });
+    $apres = $media('GET', '/media-assets/' . $idCougnou)['body']['data'] ?? [];
+    check('recopie : pas avant dix minutes (aucun appel) ; ensuite la fiche est réécrite (étiquettes comprises) et la copie que TF Buddy n\'a plus est retirée',
+        array_key_exists('tot', $relecture) && $relecture['tot'] === null && ($relecture['sansAppel'] ?? false) === true
+            && ($relecture['r'] ?? []) === ['read' => 1, 'created' => 0, 'updated' => 1, 'skipped' => 0, 'archived' => 1, 'complete' => true]
+            && ($apres['name'] ?? '') === 'Cougnou au sucre perlé' && ($apres['tags']['moments'] ?? null) === [] && array_key_exists('season', $apres) && $apres['season'] === null
+            && $pdo->query("SELECT archived_at IS NOT NULL FROM mar_media WHERE sha256 = '" . hash('sha256', 'tfbuddy:7002') . "'")->fetchColumn() == 1
+            && (int) ($relecture['etat']['items'] ?? 0) === 1 && array_key_exists('error', $relecture['etat'] ?? []) && $relecture['etat']['error'] === null,
+        json_encode([$relecture['r'] ?? null, $apres['name'] ?? null, $relecture['etat'] ?? null], JSON_UNESCAPED_UNICODE));
+    $listeTfb = [];
+    $refus = $avecErp(static fn (string $url): array => [403, '{"error":"FORBIDDEN"}'], static function (\Marketing\Support\ErpClient $client): array {
+        $repo = new MediaTfbRepository();
+
+        return ['r' => (new MediaTfbService($repo, new \Marketing\Repository\MediaRepository(), $client))->mirrorIfStale(0), 'etat' => $repo->syncState()];
+    });
+    check('recopie refusée par TF Buddy : rien ne change, la raison est gardée',
+        array_key_exists('r', $refus) && $refus['r'] === null && is_string($refus['etat']['error'] ?? null) && (int) ($refus['etat']['items'] ?? 0) === 1
+            && (int) $pdo->query("SELECT COUNT(*) FROM mar_media WHERE source = 'tfbuddy' AND archived_at IS NULL")->fetchColumn() === 1,
+        json_encode($refus['etat'] ?? null));
+    $pdo->exec("DELETE FROM mar_media WHERE source = 'tfbuddy'");
+    $pdo->exec("DELETE FROM mar_media_category WHERE code LIKE 'tfb-%'");
+    $pdo->exec('DELETE FROM mar_media_tfb_sync');
+
     $pdo->exec('DELETE FROM mar_media_tfb');
 
     check('fichier inconnu : 404 RESOURCE_NOT_FOUND en lecture, modification et retrait',

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — médiathèque commune
-  version: 1.2.0
+  version: 1.3.0
   description: |
     La médiathèque commune du marketing : une seule réserve de photos et de vidéos pour les posts et
     les publicités (module Social), les visuels de campagne, les brochures, les catalogues, les bâches,
@@ -32,6 +32,16 @@ info:
       un lien signé de TF Buddy une fois le fichier versé dans sa médiathèque (ces liens ne valent que
       15 minutes, d'où ce lien-ci), vers le fichier du serveur sinon, ou si TF Buddy ne répond pas ;
     - le versement lui-même est un script (`api/bin/export-mediatheque-tfbuddy.php`), pas une route.
+
+    v1.3 (11 décembre 2026, étape 2 lot 1, maquettes `docs/maquettes/mediatheque-tfbuddy/` validées par Sam) :
+    - `GET /media-library` relit la médiathèque de TF Buddy (au plus toutes les dix minutes) : ses médias déposés
+      chez lui deviennent des fiches `source: tfbuddy` (sans fichier ici : `url`, `webUrl`, `thumbnailUrl` sont les
+      liens stables), ses catégories manquantes s'ajoutent ; `counts.tfbuddy` compte les fichiers rangés chez lui ;
+    - la fiche porte `tfbuddy` (`{id}` : son numéro chez TF Buddy, versée d'ici ou recopiée ; null sinon) ;
+    - une fiche `source: tfbuddy` se modifie chez TF Buddy : `PATCH`, `DELETE` et `PUT …/thumbnail` répondent `409` ;
+    - le lien stable d'une copie sert son fichier lui-même (`200`, lu chez TF Buddy) ou `503` ;
+    - saisons : celles de TF Buddy (et « toute l'année ») ; Épiphanie, Saint-Valentin, Fête des mères et
+      Saint-Nicolas sont devenues des étiquettes libres (migration 064).
 
     Moments : ceux de la régie d'affichage (`signage` : matin, midi, aprem) — `apres-midi` ici. Aucun moment =
     toute la journée.
@@ -66,6 +76,7 @@ paths:
                               uncategorized: { type: integer }
                               archived: { type: integer }
                               proposals: { type: integer, description: Étiquettes proposées en attente d'un ✓ ou d'un ✕. }
+                              tfbuddy: { type: integer, description: 'Fichiers rangés dans la médiathèque de TF Buddy (versés ou recopiés), hors retirés.' }
                           limits: { type: object }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Error' }
@@ -150,12 +161,14 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Media' }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { description: 'RESOURCE_CONFLICT : fiche recopiée de TF Buddy (elle se modifie là-bas).', $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
     delete:
       summary: Retire le fichier (idempotent ; le fichier reste servi)
       responses:
         '200': { $ref: '#/components/responses/Media' }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 
   /media-assets/{id}/thumbnail:
     parameters: [{ $ref: '#/components/parameters/id' }]
@@ -163,6 +176,7 @@ paths:
       summary: La couverture d'une vidéo (image en corps brut ou `{content}`)
       responses:
         '200': { $ref: '#/components/responses/Media' }
+        '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
   /media-tag-proposals:
@@ -302,8 +316,16 @@ paths:
           description: |
             `Location` : un lien signé de TF Buddy (15 minutes) si le fichier a été versé dans sa médiathèque,
             sinon le fichier du serveur. `Cache-Control: private, max-age=60`.
+        '200':
+          description: |
+            Une fiche recopiée de TF Buddy (`source: tfbuddy`, pas de fichier ici) : son fichier, lu chez TF Buddy et
+            servi d'ici, sur l'adresse du module (`Cache-Control: private, max-age=3600`).
+          content:
+            image/*: { schema: { type: string, format: binary } }
+            video/*: { schema: { type: string, format: binary } }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+        '503': { description: 'DEPENDENCY_UNAVAILABLE : copie de TF Buddy, qui ne donne pas son fichier.', $ref: '#/components/responses/Error' }
 
 components:
   securitySchemes:
@@ -435,7 +457,11 @@ components:
             free: { type: array, items: { type: string } }
         validUntil: { type: [string, 'null'], format: date }
         pendingProposals: { type: integer }
-        source: { type: string, enum: [marketing, social] }
+        source: { type: string, enum: [marketing, social, tfbuddy] }
+        tfbuddy:
+          type: [object, 'null']
+          description: Rangé dans la médiathèque de TF Buddy (versé d'ici ou recopié de là-bas) ; null sinon.
+          properties: { id: { type: string } }
         archived: { type: boolean }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }

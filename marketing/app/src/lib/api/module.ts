@@ -2299,7 +2299,14 @@ export interface MediaLibrary {
   categories: MediaCategory[]
   seasons: MediaRef[]
   /** Fichiers dans la médiathèque, non classés, retirés ; étiquettes proposées en attente d'un ✓ ou d'un ✕. */
-  counts: { all: number; uncategorized: number; archived: number; proposals: number }
+  counts: {
+    all: number
+    uncategorized: number
+    archived: number
+    proposals: number
+    /** Fichiers rangés dans la médiathèque de TF Buddy (versés d'ici ou recopiés de là-bas), hors retirés. */
+    tfbuddy: number
+  }
   limits: {
     imageMaxBytes: number
     videoMaxBytes: number
@@ -2338,7 +2345,10 @@ export interface MediaAsset {
   validUntil: string | null
   /** Étiquettes proposées qui attendent un ✓ ou un ✕. */
   pendingProposals: number
-  source: 'marketing' | 'social'
+  /** `tfbuddy` : recopié de la médiathèque de TF Buddy (11/12/2026) ; il s'y modifie, pas ici. */
+  source: 'marketing' | 'social' | 'tfbuddy'
+  /** Rangé dans la médiathèque de TF Buddy : son numéro là-bas ; null sinon. */
+  tfbuddy: { id: string } | null
   archived: boolean
   createdAt: string
   updatedAt: string
