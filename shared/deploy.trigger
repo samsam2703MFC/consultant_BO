@@ -670,3 +670,4 @@
 2026-12-10T20:34:53Z Fiches produits du webshop : la quiche aux légumes 1410008 sous son nom TF Buddy « Tian de Legumes » dans le plan fiches-quiches (Sam, 10/12/2026)
 2026-12-10T20:49:44Z Assistant IA : les six mises en page des posts prêts (Vitrine, Plein cadre, Le prix, Deux tons, La gamme, L'arche), cochées à l'étape des produits et d'un clic sur chaque post ; le post « La gamme » (Sam, « Coder les six », 10/12/2026)
 2026-12-11T03:58:57Z Manuels du 11/12 : ce qui a changé le 10/12 — Social (vérification du CM, contrôle des publications), dashboard magasin, Trooper, Visites (documentation seulement)
+2026-12-11T04:16:57Z SOP du dashboard magasin : article v1.18, SOP v1.12 (Cartes de visite dans le rail Marketing, équipe de l'Assistant IA repliée en barre)
