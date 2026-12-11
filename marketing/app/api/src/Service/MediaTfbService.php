@@ -202,6 +202,7 @@ final class MediaTfbService
             }
             // La forme d'un média que TF Buddy a accepté (sans son titre) : à comparer avec ce qu'on envoie.
             $samples[] = [
+                'id'       => is_int($item['id'] ?? null) ? $item['id'] : null,
                 'mime'     => is_string($item['mime_type'] ?? null) ? $item['mime_type'] : '?',
                 'bytes'    => is_int($item['size_bytes'] ?? null) ? $item['size_bytes'] : null,
                 'width'    => is_int($item['width'] ?? null) ? $item['width'] : null,
@@ -226,6 +227,7 @@ final class MediaTfbService
 
         return [
             'total'      => (int) ($data['total'] ?? 0),
+            'pages'      => (int) ($data['pages'] ?? 1),
             'tags'       => $tags,
             'categories' => array_values(array_filter(is_array($data['categories'] ?? null) ? $data['categories'] : [], 'is_string')),
             'vocabulary' => array_map(static fn (array $values): array => array_keys($values), $vocabulary),
@@ -446,6 +448,16 @@ final class MediaTfbService
             'produit' => $produits,
             'libre'   => $libres,
         ];
+    }
+
+    /**
+     * Où en est la recopie de la médiathèque de TF Buddy (pour l'essai) : la dernière demande, et les fiches recopiées.
+     *
+     * @return array{state:?array<string,mixed>, copies:int, archived:int}
+     */
+    public function mirrorState(): array
+    {
+        return ['state' => $this->repository->syncState()] + $this->repository->copyCounts();
     }
 
     /** @return list<array<string,mixed>> */

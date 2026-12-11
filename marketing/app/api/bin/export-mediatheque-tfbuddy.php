@@ -86,6 +86,16 @@ $out(sprintf(
     $local['total'], $local['archived'], $local['sent'], $local['failed'], $local['waiting']
 ));
 
+// --- La recopie de la médiathèque de TF Buddy (étape 2, lot 1 : faite à l'ouverture de la médiathèque) -------------
+$recopie = $service->mirrorState();
+$etat = $recopie['state'];
+$out(sprintf('Recopie de TF Buddy : %s · %d fiches recopiées en service, %d retirées',
+    $etat === null ? 'jamais demandée'
+        : sprintf('dernière demande %s, dernière réussie %s (%d médias lus)%s', (string) ($etat['checked_at'] ?? '?'),
+            (string) ($etat['synced_at'] ?? 'jamais'), (int) ($etat['items'] ?? 0),
+            ($etat['error'] ?? null) !== null ? ' — ÉCHEC : ' . mb_substr((string) $etat['error'], 0, 300) : ''),
+    $recopie['copies'], $recopie['archived']));
+
 // --- Ce que TF Buddy porte déjà (et la portée réseau du compte) --------------------------------
 try {
     $distant = $service->remoteState();
@@ -97,7 +107,9 @@ try {
     }
     exit(3);
 }
-$out(sprintf('TF Buddy : %d médias · %d étiquettes · catégories : %s', $distant['total'], count($distant['tags']), $liste($distant['categories'])));
+$out(sprintf('TF Buddy : %d médias (%d page%s) · %d étiquettes · catégories : %s', $distant['total'], $distant['pages'],
+    $distant['pages'] > 1 ? 's' : '', count($distant['tags']), $liste($distant['categories'])));
+$out(sprintf('  numéros de la 1re page : %s', $liste(array_map('strval', array_filter(array_column($distant['samples'], 'id'))))));
 foreach ($distant['vocabulary'] as $champ => $valeurs) {
     $out(sprintf('  valeurs déjà portées (1re page) — %s : %s', $champ, $liste($valeurs)));
 }
