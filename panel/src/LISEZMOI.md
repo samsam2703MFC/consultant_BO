@@ -112,6 +112,48 @@ l'API dit, route par route, le fichier et la fonction qui la servent.
     les services de la personne ce jour-là, en lignes ; tirer dans un espace libre en ajoute une (trois au plus, un quart
     d'heure entre deux), un bord l'ajuste, une ligne se déplace entre ses voisines, « retirer » sous chacune. Avec deux
     lignes ou plus, la couleur juge le total du jour. Un refus au milieu relit le planning et dit ce qui est enregistré.
+- **Ce qui a changé le 10/12/2026, vu du magasin** :
+  - *Assistant IA › la voix* : « Écouter » parle à l'humeur du jour de l'agent qui a répondu (celle du magasin, sinon celle
+    du réseau ; H5 crie, H1 à H4 parlent) ; Troop muet ou humeur inconnue : la voix neutre, et elle part quand même.
+  - *Assistant IA › l'équipe en barre* (maquette `panel/docs/maquettes/assistant-equipe-menu/`) : dès qu'un agent est ouvert,
+    la rangée des douze agents devient une barre d'une ligne — l'agent ouvert (portrait, nom, humeur, ▾), les onze autres en
+    petit (un clic change d'agent), le lieu de la mesure et la jauge du budget ; les deux boîtes remontent. Un clic sur
+    l'agent déroule l'équipe sur trois colonnes, le moins content d'abord (← → ↑ ↓, Entrée, Échap, clic à côté) ; « Voir
+    toute l'équipe en grand » rend la rangée. Sans agent ouvert, au téléphone et dans la fenêtre : comme avant.
+  - *Le community manager compose des affiches* (`assistant_affiche.php`) : une demande comme « fais-moi une affiche A1
+    pour les bûches » donne une affiche A4, A3 ou A1 composée par Troop (aperçu, PDF), comptée au budget IA du mois
+    (« Affiches » dans la jauge), jamais payée deux fois. Rien n'est imprimé ni publié ; au téléphone, « à l'ordinateur ».
+  - *« En faire un post »* : sous l'affiche, quand le réseau ouvre « Avec Trooper », Troop la décline en post 4:5 et
+    propose trois textes ; le franchisé choisit un texte et un jour, puis « Programmer ce post » (son clic, jamais celui de
+    l'agent ; un seul post par affiche). Ensuite : « Programmé … » (« Envoyé au réseau, à valider » quand le réseau
+    valide), le quota de la semaine, « Voir dans Réseaux sociaux › ».
+  - *Réseaux sociaux devient l'onglet du community manager* : au bureau, le rail, `?vue=social` et les liens vers Réseaux
+    sociaux ouvrent Assistant IA › Community manager › Réseaux sociaux (l'onglet demandé gardé) ; assistant pas ouvert pour
+    le magasin, ou téléphone : la page d'avant.
+  - *Les posts prêts* (`assistant_posts.php`, maquettes `panel/docs/maquettes/posts-variations/` et `posts-gabarits/`) :
+    « Préparer mes posts » ouvre, dans « Sa réponse », 1. les produits de la gamme en cours et des campagnes du réseau,
+    cochés, 1 à 3 variations, et les mises en page cochées (Vitrine, Plein cadre, Le prix, Deux tons, La gamme, L'arche) ;
+    2. les posts prêts, sans IA (un modèle du réseau × un fond : Crème, Ruby, Abricot ou Noir, changé d'un clic),
+    « Plus de variations » ; « La gamme » met deux ou trois produits d'une même gamme ou campagne ensemble ; 3. le
+    calendrier : un clic sur un jour, on choisit le post ; 4. le tiroir du post : modèle, produit, promotion, visuel, heure
+    et réseaux, puis **post ou dark post** (Facebook seul, jamais sur le mur, lancé à son heure au budget pub du magasin).
+    « Programmer les N posts » reste le clic du franchisé ; « Créer un post » reste.
+  - *Le visuel des posts de l'agent* : dessiné par le Marketing au dessin de Trooper, en 4:5 (la photo du webshop détourée
+    quand son fond est uni, la pastille du prix ou de l'offre, le bandeau de la période ou « En vitrine », l'adresse ; un
+    événement : la façade du magasin).
+  - *Marketing › Cartes de visite* (nouvelle page, après QR codes ; maquette `panel/docs/maquettes/cartes-de-visite/`) : la
+    carte 85 × 55 mm des Imprimés pour le magasin ouvert — recto (son logo), verso (coordonnées, QR du webshop ou de Google
+    Maps, FR/NL) ; « Planche A4 · 10 cartes » et « PDF pour l'imprimeur » (fond perdu, traits de coupe). Les coordonnées se
+    lisent, « la signaler au siège » ouvre une demande d'Assistance ; le magasin choisit son logo (le même que ses
+    catalogues), la couleur de la charte, la police du nom (Vank, Gotham, manuscrite), une illustration de la médiathèque
+    au recto ou au verso, et allume ou éteint chaque ligne sauf le nom et l'adresse ; ces choix sont gardés pour le magasin.
+    Sans logo, rien ne s'imprime ; pas au téléphone ; un Marketing pas encore à jour : « mise à jour à déployer ».
+  - *Mon catalogue* : les produits (étapes 2 et 3), la vérification, l'aperçu et le bon d'un catalogue attendent 45 s au
+    lieu de 25 (« Le Marketing ne répond pas » ne vient plus après 25 s) ; une réponse illisible du Marketing montre le
+    début de ce qu'il a répondu (ou « sans contenu ») au lieu de « Réponse illisible du Marketing (HTTP 200) » seul.
+  - *Couleurs* : les autres feuilles du dashboard (Mon équipe, Boîte, Coffre, Catalogue, Commandes, Offres, Formation, Se
+    former, vidéos…) passent aux couleurs du design system ; le rendu ne change presque pas (prix barré, disponibilité et
+    pied du catalogue à la charte, tiroir de la tournée au filet).
 
 ## Les vidéos d'instruction (23/11/2026)
 
