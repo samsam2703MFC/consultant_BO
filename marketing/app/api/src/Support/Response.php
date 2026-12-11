@@ -86,6 +86,13 @@ final class Response
             header($header, false);
         }
 
+        // Un fichier servi tel quel (le lien stable d'un média recopié de TF Buddy) : ses en-têtes sont déjà posés.
+        if (isset($response['raw']) && is_string($response['raw'])) {
+            echo $response['raw'];
+
+            return;
+        }
+
         if ($response['body'] === null) {
             return;
         }

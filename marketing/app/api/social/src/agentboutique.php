@@ -25,6 +25,12 @@ declare(strict_types=1);
  * chacun et les programme ensemble par `posts`, en post ou en dark post (une publicité seule, pas sur le mur :
  * src/pubposts.php). Le texte reste celui du modèle.
  *
+ * Le brief (10/12/2026, maquette consultant_BO panel/docs/maquettes/assistant-cm-brief, « Code avec les recos ») : le
+ * calendrier dit les mises en page qu'il peut choisir (`styles` : celles de SOC_VA_MISES sauf « La gamme »), les buts et les modèles de brief du réseau (`briefs`, réglage
+ * `cm_briefs`) ; `propositions` reçoit le brief (but, produits de la gamme ou des campagnes, avec ou sans prix, promotion,
+ * styles), relu par `sfCmBrief` (src/assistant.php). Chaque proposition porte sa mise en page (`mise`), les autres
+ * produits d'une sélection (`autres`) et `sansPrix` : le visuel sans pastille, le texte du modèle sans son prix.
+ *
  * Plus strict que l'espace boutique :
  *  - le texte est celui du modèle (jamais « Avec Trooper », ni un modèle à photo déposée : `sfCmModeles`) ;
  *  - le visuel est dessiné par le serveur (`src/visuel.php`) à partir du modèle et du catalogue : rien ne vient de
@@ -94,6 +100,14 @@ function sfAbCalendrier(string $shop): array
             'periode' => !empty($m['period']), 'produit' => (string) ($m['product'] ?? 'aucun')], sfCmModeles()),
         // « En faire un post » sous une affiche de Troop (10/12/2026) : ouvert tant que le réseau ouvre « Avec Trooper ».
         'affiches' => sfAbAffichesEtat($shop),
+        // Le brief des posts (10/12/2026) : les mises en page qu'il peut choisir (toutes sauf « La gamme », qui n'est que
+        // celle du modèle fp-gamme), les buts, les modèles de brief du réseau.
+        'styles' => array_values(array_map(static fn ($k) => ['id' => $k, 'nom' => SOC_VA_MISES[$k]['nom'], 'dit' => SOC_VA_MISES[$k]['detail'], 'fond' => socVaMiseFond($k)],
+            array_values(array_filter(array_keys(SOC_VA_MISES), static fn ($k) => $k !== 'gamme')))),
+        // Un but, un modèle de brief : seulement si le réseau ouvre un modèle de post qui le sert (sans photo à déposer) ;
+        // sinon le but est dit fermé et le modèle de brief n'est pas montré — il finirait en refus.
+        'buts' => array_map(static fn ($k, $x) => ['id' => $k, 'nom' => $x, 'ouvert' => sfCmButOuvert($k)], array_keys(SF_CM_BUTS), SF_CM_BUTS),
+        'briefs' => array_values(array_filter(sfCmBriefsReseau(), static fn ($x) => sfCmModelesBrief($x['brief']) !== [])),
     ];
 }
 
@@ -165,13 +179,23 @@ function sfAbVisuel(string $shop, array $tpl, array $n, ?string $titreGamme = nu
     if (!empty($tpl['gamme'])) {
         // « La gamme » : ses produits relus dans le catalogue, chacun avec sa photo ; le titre est celui de sa source.
         $liste = [];
-        foreach ((array) ($n['produits'] ?? []) as $id) { if (isset($cat[(string) $id])) { $liste[] = [$cat[(string) $id], sfAbPhoto($cat[(string) $id])]; } }
+        foreach ((array) ($n['produits'] ?? []) as $id) { if (isset($cat[(string) $id])) { $liste[] = [$cat[(string) $id], socMtkPhoto($cat[(string) $id], $shop, 'gamme') ?? sfAbPhoto($cat[(string) $id])]; } }
         if (count($liste) < 2 || $titreGamme === null) { throw new HttpError(422, 'La gamme montre deux ou trois produits d’une même gamme ou campagne du réseau.'); }
         return socVaPost($s, $tpl, null, $n, $L, null, socVaFond($n['fond'] ?? null), 'gamme', ['titre' => $titreGamme, 'produits' => $liste]);
     }
     $prod = ($n['produit'] ?? null) !== null ? ($cat[(string) $n['produit']] ?? null) : null;
-    $photo = $prod !== null ? sfAbPhoto($prod) : null;
-    return socVaPost($s, $tpl, $prod, $n, $L, $photo, socVaFond($n['fond'] ?? null), socVaMise($n['mise'] ?? null));
+    $mise = socVaMise($n['mise'] ?? null);
+    // La photo : celle de la Médiathèque de TF Buddy d'abord (10/12/2026, « surtout les fichiers de la médiathèque »,
+    // src/mediateka.php), sinon celle du webshop.
+    $photo = $prod !== null ? (socMtkPhoto($prod, $shop, $mise) ?? sfAbPhoto($prod)) : null;
+    // La sélection (11/12/2026) dessine aussi deux autres produits de sa gamme, relus dans le catalogue.
+    $autres = [];
+    if ($mise === 'selection' && $prod !== null) {
+        foreach (array_slice((array) ($n['autres'] ?? []), 0, 2) as $id) {
+            if (isset($cat[(string) $id])) { $q = $cat[(string) $id]; $autres[] = [$q, socMtkPhoto($q, $shop, $mise) ?? sfAbPhoto($q)]; }
+        }
+    }
+    return socVaPost($s, $tpl, $prod, $n, $L, $photo, socVaFond($n['fond'] ?? null), $mise, null, $autres);
 }
 
 /**
@@ -252,7 +276,7 @@ function sfAbProgrammer(string $shop, array $b): array
     $tpls = sfAbModeles();
     $relues = []; $entrees = []; $errPromo = [];
     foreach ($liste as $k => $p) { [$entrees[], $errPromo[$jours[$k]]] = sfAbRelire($shop, $p, $jours[$k]); }
-    foreach (sfCmNormaliser($shop, $entrees, $jours, true) as $n) {
+    foreach (sfCmNormaliser($shop, $entrees, $jours, null, true) as $n) {
         if ($errPromo[$n['jour']] !== null) { $n['erreurs'][] = $errPromo[$n['jour']]; }
         $relues[$n['jour']] = $n;
     }
@@ -376,7 +400,8 @@ function sfAbProduits(string $shop): array
                 'photo' => $https($p['photo'] ?? null), 'promotions' => $promos((string) $p['id'])], $x['produits'])], $sources),
         'lus' => array_merge($lus, [['nom' => 'Promotions du réseau', 'lu' => $promosLues] + ($promosLues ? [] : ['detail' => 'illisibles pour l’instant'])]),
         'fonds' => array_map(static fn ($k, $f) => ['id' => $k, 'nom' => $f['nom'], 'couleur' => $f['fond']], array_keys(SOC_VA_FONDS), SOC_VA_FONDS),
-        // Les six mises en page (10/12/2026, « Coder les six ») ; « La gamme » n'est offerte que si le réseau ouvre son modèle.
+        // Les mises en page (10/12/2026, « Coder les six » ; quatre de plus le 11/12) ; « La gamme » n'est offerte que si le
+        // réseau ouvre son modèle.
         'mises' => array_values(array_filter(array_map(static fn ($k, $m) => ['id' => $k, 'nom' => $m['nom'], 'detail' => $m['detail']], array_keys(SOC_VA_MISES), SOC_VA_MISES),
             static fn ($m) => $m['id'] !== 'gamme' || sfAbModeleGamme() !== null)),
         'variationsMax' => SF_AB_VARIATIONS_MAX, 'pretsMax' => SF_AB_PRETS_MAX,
@@ -443,7 +468,6 @@ function sfAbModelePromo(): ?array
 function sfAbRelire(string $shop, array $p, string $jour): array
 {
     $e = sfCmVersTroop(['jour' => $jour] + $p);
-    if (!empty($p['sansPrix'])) { $e['sansPrix'] = true; }
     $id = is_numeric($p['promotion'] ?? null) ? (int) $p['promotion'] : (is_array($p['promotion'] ?? null) && is_numeric($p['promotion']['id'] ?? null) ? (int) $p['promotion']['id'] : 0);
     if ($id <= 0) { return [$e, null]; }
     $produit = (string) ($p['produit'] ?? '');
@@ -470,11 +494,9 @@ function sfAbRelire(string $shop, array $p, string $jour): array
 function sfAbPrete(string $shop, array $p, string $jour, array $tpls, array $sources = []): ?array
 {
     [$e, $errPromo] = sfAbRelire($shop, $p, $jour);
-    $n = sfCmNormaliser($shop, [$e], [$jour], true)[0] ?? null;
+    $n = sfCmNormaliser($shop, [$e], [$jour], null, true)[0] ?? null;
     if ($n === null) { return null; }
     if ($errPromo !== null) { $n['erreurs'][] = $errPromo; }
-    // « Le prix » sans prix à écrire : la Vitrine.
-    if ($n['sansPrix'] && $n['mise'] === 'prix' && $n['remise'] === null && $n['offre'] === null && $n['promotion'] === null) { $n['mise'] = 'vitrine'; }
     $tpl = $tpls[$n['modele']];
     $n['canaux'] = sfAbCanaux($tpl);
     $n['image'] = null;
@@ -547,7 +569,9 @@ function sfAbPrets(string $shop, array $b): array
                 if (isset($exclure[$cle])) { continue; }
                 if ($pris >= $nv || count($out) >= SF_AB_PRETS_MAX) { $reste++; continue; }
                 $n = sfAbPrete($shop, ['modele' => (string) $modeles[$t]['id'], 'produit' => $id, 'fond' => $fonds[$f], 'mise' => $mises[$m], 'sansPrix' => $sansPrix], $jour, $tpls);
-                if ($n === null) { continue; }
+                // Une mise en page que ce modèle ne permet pas (la promotion sans remise ni offre, la sélection sans autre
+                // produit de la gamme, le prix sans prix) : la variation est écartée, pas redessinée en Vitrine.
+                if ($n === null || ($n['mise'] ?? '') !== $mises[$m]) { continue; }
                 $pris++;
                 $out[] = ['jour' => null, 'du' => null, 'au' => null, 'cle' => sfAbCle($n), 'source' => $permis[$id]] + $n;
             }

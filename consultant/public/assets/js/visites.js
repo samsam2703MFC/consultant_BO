@@ -68,6 +68,8 @@
     ['impots', 'TVA, impôts'], ['banque', 'Banque, leasing'], ['autre', 'Autre']];
   const EXECUTION = { standards: 'Standards appliqués', raccourcis: 'Quelques raccourcis', ecarts: 'Écarts fréquents' };
   const CLIENTS = { satisfaits: 'Satisfaits', mitiges: 'Mitigés', insatisfaits: 'Insatisfaits' };
+  // Le fichier déposé sans sorte connue du navigateur : celle de son extension (lot 3, revue finale).
+  const DEPOT_TYPES = { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'video/mp4', webm: 'audio/webm', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', aac: 'audio/aac', flac: 'audio/flac' };
 
   const CSS = `
 .vi{font-family:var(--font-ui);color:var(--color-text);font-size:14px;line-height:1.45;position:relative;min-height:100%}
@@ -426,6 +428,30 @@
 .vi.tab .tb-nav .tb-b.p small{font:400 10.5px var(--font-ui);letter-spacing:.06em;text-transform:uppercase;opacity:.8}
 .vi.tab .tb-nav .tb-b.p.bloque{background:var(--color-background-secondary);border-color:var(--color-border-secondary);color:var(--color-text-muted);cursor:not-allowed}
 .vi.tab .tb-ctl{padding-bottom:132px}
+/* Le rapport automatique (lot 3, 10/12/2026, maquettes types-visite/lot3) : la carte de l'accord, la bande de l'enregistrement
+   (un point de 8 px, pas de bande de couleur au bord), l'étape constat facultative. */
+.vi .tb-acc{background:var(--color-surface);border:1px solid var(--color-border-secondary);border-radius:12px;padding:16px 18px;margin-bottom:12px}
+.vi .tb-acc h3{margin:0 0 6px;font:400 20px var(--font-display)}.vi .tb-acc p{margin:0 0 10px;font-size:13.5px;line-height:1.5;color:var(--color-text)}
+.vi .tb-acc .mu{color:var(--color-text-muted);font-size:12.5px}.vi .tb-acc-l{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.vi .tb-acc-l + .tb-acc-l{margin-top:14px}
+.vi .tb-acc-ck{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.vi .tb-acc-ck input{-webkit-appearance:none;appearance:none;margin:0;width:22px;height:22px;flex:0 0 22px;border-radius:6px;border:1.5px solid var(--color-text);background:#fff;cursor:pointer}
+.vi .tb-acc-ck input:checked{background:var(--color-text) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 12.5l4 4 9-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/15px no-repeat}
+.vi .tb-acc-ck input:disabled{cursor:default}
+.vi .tb-acc input.tb-acc-nom{height:44px;border-radius:10px;border:1px solid var(--color-border-secondary);padding:0 12px;font:400 14px var(--font-ui);width:260px;background:#fff;color:var(--color-text)}
+.vi .tb-enr{display:flex;align-items:center;gap:14px;padding:10px 16px;margin-bottom:12px;background:var(--color-surface);border:1px solid var(--color-border-secondary);border-radius:12px}
+.vi .tb-enr .tb-enr-pt{width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:var(--color-text-muted)}.vi .tb-enr .tb-enr-pt.on{background:#B3261E}
+.vi .tb-enr b{font:600 18px var(--font-ui);font-variant-numeric:tabular-nums}.vi .tb-enr small{font-size:12.5px;color:var(--color-text-muted)}.vi .tb-enr .att{color:#9A5B00}.vi .tb-enr .sp{flex:1}
+.vi.tab .tb-enr .tb-b{height:42px;flex:0 0 auto}
+.vi .tb-fac{font-size:13px;color:var(--color-text-muted);margin:0 0 12px}
+.vi .tb-enr-l{display:flex;align-items:center;gap:12px;width:calc(100% - 48px);max-width:1192px;margin:12px auto 0;padding:10px 16px;background:var(--color-surface);border:1px solid var(--color-border-secondary);border-radius:12px;font:400 14px var(--font-ui);color:var(--color-text);text-align:left;cursor:pointer}
+.vi .tb-enr-l .tb-enr-pt{width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:var(--color-text-muted)}.vi .tb-enr-l .tb-enr-pt.on{background:#B3261E}
+.vi .tb-enr-l b{font-weight:600;font-variant-numeric:tabular-nums}.vi .tb-enr-l .sp{flex:1}.vi .tb-enr-l .lk{color:var(--color-primary);font-size:13px}
+/* La visio au bureau (lot 3, Task 6, maquette apres-bureau-visio.png) : le lien, l'accord coché au début de l'appel, « Enregistrer
+   l'appel » et « Déposer un fichier audio » ; deux colonnes séparées d'un filet, l'état en texte coloré. */
+.vi .tb-vis-t{display:flex;align-items:center;gap:12px;margin-bottom:12px}.vi .tb-acc.tb-vis h3{margin:0}.vi .tb-vis-t .sp{flex:1}.vi .tb-vis-t a.lk{color:var(--color-primary)}
+.vi.tab .tb-vis-t a.tb-b{flex:0 0 auto;text-decoration:none}
+.vi .tb-vis-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.vi .tb-vis-g>div+div{border-left:1px solid var(--color-border-tertiary);padding-left:18px}
+.vi .tb-acc.tb-vis p{margin:0}.vi .tb-acc.tb-vis p.sous{margin:0 0 14px}.vi .tb-vis .att{color:#9A5B00}.vi .tb-vis .ok{color:var(--green)}.vi .tb-vis .ko{color:var(--stop)}
 /* La loupe et la photo en grand passent au-dessus des barres de la tablette (haut 30, étapes 40) : sous elles, la croix,
    « Photo type », la note rapide et ‹ › étaient masquées. */
 .vi.tab .voir{z-index:50}.vi.tab .cq-l{z-index:51}
@@ -644,9 +670,19 @@
       if (this.db) { return Promise.resolve(this.db); }
       return new Promise((ok, ko) => {
         if (!window.indexedDB) { return ko(new Error('pas d’IndexedDB')); }
-        const r = indexedDB.open('cockpit-visites', 1);
-        r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('cache'); d.createObjectStore('file', { keyPath: 'id' }); };
-        r.onsuccess = () => { this.db = r.result; ok(this.db); };
+        // Version 2 (10/12/2026, lot 3) : le store `audio` (les tranches de l'enregistrement, visites-enreg.js), hors de la
+        // file d'écritures JSON ; la réserve et la file d'une tablette déjà en service restent.
+        const r = indexedDB.open('cockpit-visites', 2);
+        r.onupgradeneeded = () => {
+          const d = r.result; const S = d.objectStoreNames;
+          if (!S.contains('cache')) { d.createObjectStore('cache'); }
+          if (!S.contains('file')) { d.createObjectStore('file', { keyPath: 'id' }); }
+          if (!S.contains('audio')) { d.createObjectStore('audio', { keyPath: 'cle' }); }
+        };
+        // Un autre onglet ouvert sur l'ancienne version : il se ferme pour laisser passer la nouvelle.
+        r.onsuccess = () => { const d = r.result; this.db = d; d.onversionchange = () => { d.close(); if (this.db === d) { this.db = null; } }; ok(d); };
+        // Un onglet resté sur l'ancien code (sans onversionchange) retient la montée : l'écran ne l'attend pas, la réserve revient à sa fermeture.
+        r.onblocked = () => ko(new Error('IndexedDB retenue par un autre onglet'));
         r.onerror = () => ko(r.error);
       });
     },
@@ -897,6 +933,10 @@
       this.ecouterSignature(host); this.ecouterGlisse(host); this.ecouterReperes(host);
       window.addEventListener('online', () => { this.enLigne = true; this.rejouer(); this.rendre(); });
       window.addEventListener('offline', () => { this.enLigne = false; this.rendre(); });
+      // Le rapport automatique (lot 3, 10/12/2026) : l'accord en cours de saisie par visite, l'état de l'enregistrement par
+      // visite ; l'enregistreur (visites-enreg.js, chargé par la tablette seulement) envoie ce qui attend dès l'ouverture.
+      this.acc = {}; this.EN = {};
+      if (window.Enregistreur) { window.Enregistreur.configurer({ api: p => this.api(p), idb: Idb }); window.Enregistreur.ecouter(vid => this.enregMaj(vid)); }
       if (o.mobile || o.tablette) { window.addEventListener('hashchange', () => this.deHash()); this.deHash(true); }
       this.demarrer();
     }
@@ -968,6 +1008,8 @@
     /** Ce que le serveur rend après une écriture vient remplacer la version locale. */
     apres(op, j) {
       const D = this.D; if (!D) { return; }
+      // L'accord d'enregistrement (lot 3) rend la visite comme une écriture de visite ; les tranches qui attendaient l'accord partent.
+      if (op.apres === 'accord' && j.visite) { const i = D.visites.findIndex(v => String(v.id) === String(j.visite.id)); if (i >= 0) { D.visites[i] = j.visite; } if (window.Enregistreur) { window.Enregistreur.envoyer(); } }
       if (op.apres === 'visite' && j.visite) { const i = D.visites.findIndex(v => v.client_id === j.visite.client_id || v.id === j.visite.id); if (i >= 0) { D.visites[i] = j.visite; } else { D.visites.push(j.visite); } if (this.v === 'fiche' && String(this.p) === String(op.body.client_id)) { this.p = j.visite.id; } }
       if (op.apres === 'plans' && j.plans) { j.plans.forEach(p => { const i = D.plans.findIndex(x => x.client_id === p.client_id || x.id === p.id); if (i >= 0) { D.plans[i] = p; } else { D.plans.push(p); } }); }
       if (op.apres === 'plan' && j.plan) { const i = D.plans.findIndex(x => x.id === j.plan.id || (x.client_id && x.client_id === j.plan.client_id)); if (i >= 0) { D.plans[i] = j.plan; } }
@@ -984,6 +1026,8 @@
         if (op.apres === 'visite' && op.method === 'POST' && !D.visites.some(v => v.client_id === b.client_id)) {
           D.visites.push({ id: b.client_id, client_id: b.client_id, shop: b.shop, consultant: b.consultant, consultantNom: b.consultant_nom, prevu_le: b.prevu_le, debut_h: b.debut_h, duree_min: b.duree_min, motif: b.motif, type: b.type || 'reguliere', statut: 'planifiee', attente: true });
         }
+        // L'accord donné hors ligne : la visite relue le garde tant qu'il attend dans la file.
+        if (op.apres === 'accord') { const v = this.visite(decodeURIComponent(op.path.split('/')[2])); if (v && !(v.enreg && v.enreg.accordLe)) { v.enreg = Object.assign({}, v.enreg, { accordLe: op.quand + ':00', accordPar: b.par }); } }
         if (op.apres === 'visite' && op.method === 'PUT') { const v = this.visite(op.path.split('/')[2]); if (v) { Object.assign(v, b, { attente: true }); } }
         if (op.apres === 'points') { (b.points || []).forEach(p => { const i = D.points.findIndex(x => String(x.visite_id) === String(op.path.split('/')[2]) && x.ref === p.ref); const l = Object.assign({ visite_id: op.path.split('/')[2] }, p); if (i >= 0) { D.points[i] = Object.assign(D.points[i], l); } else { D.points.push(l); } }); }
         if (op.apres === 'photo' && !D.photos.some(x => x.client_id === b.client_id)) { D.photos.unshift({ client_id: b.client_id, visite_id: b.visite_id || null, shop: b.shop, plan_id: b.plan_id || null, ref: b.ref || null, genre: b.genre, data: b.data, prise_a: b.prise_a, attente: true }); }
@@ -2308,7 +2352,11 @@
       // noté), ce qu'on a vu et la recommandation, les points à travailler.
       if (vbx) { etapes.push({ cle: 'pistes', tps: 'dev', ic: 'dev', court: 'Pistes', pistes: true, titre: 'Le CA sous le budget : pourquoi et trois pistes', etat: vbx === 'manque' ? 'à noter' : 'notées', ko: vbx === 'manque' ? '!' : 0, fait: vbx === 'fait', html: () => this.vbPistesHtml(v) }); }
       const revueFaite = !!(f.reco && (f.execution || f.clients || (f.causes || []).length));
-      etapes.push({ cle: 'constat', tps: 'dev', ic: 'constat', court: 'Constat', titre: 'Vu sur place et recommandation', etat: revueFaite ? 'rédigée' : f.reco || f.execution ? 'en cours' : 'à écrire', fait: revueFaite, revue: true, html: () => this.reviewFormHtml(v, b, f) });
+      // La visite enregistrée (lot 3 : accord donné ET un enregistrement commencé) : le constat devient facultatif — le brouillon
+      // viendra de l'enregistrement. Le micro n'a jamais pris : le constat reste à écrire.
+      const facultatif = this.enregEnregistre(v);
+      etapes.push({ cle: 'constat', tps: 'dev', ic: 'constat', court: 'Constat', titre: 'Vu sur place et recommandation', etat: revueFaite ? 'rédigée' : facultatif ? 'facultatif' : f.reco || f.execution ? 'en cours' : 'à écrire', fait: revueFaite, revue: true, facultatif,
+        html: () => (facultatif ? '<p class="tb-fac">Facultatif : le brouillon viendra de l’enregistrement. Ce que vous écrivez ici l’emporte sur la proposition.</p>' : '') + this.reviewFormHtml(v, b, f) });
       const npa = (f.pa || []).filter(a => a.titre && a.titre.trim()).length;
       etapes.push({ tps: 'dev', ic: 'plan', court: 'Points', titre: 'Points à travailler', etat: npa + ' proposé' + (npa > 1 ? 's' : ''), fait: !!this.ouvert['pa:' + v.id], lu: 'pa:' + v.id, html: () => '<div class="card sm mu">Proposés d’après les non-conformes et les pistes du franchisé. Ils partent chez lui avec le rapport, si le bureau les garde.</div>' + this.planFormHtml(v, f) });
       // 6. La météo du franchisé (le temps en un toucher, gardé sur la visite, puis le détail facultatif), la fin signée.
@@ -2342,14 +2390,14 @@
         }
         else if (e.ic === 'controles' && cq && cq.aNoter) { e.manque = cq.aNoter + ' contrôle' + (cq.aNoter > 1 ? 's' : '') + ' à noter'; e.auto = true; }
         else if (e.pistes) { e.manque = 'le pourquoi, les trois pistes et l’horizon'; }
-        else if (e.revue) { e.manque = 'ce que vous avez vu et la recommandation'; }
+        else if (e.revue && !e.facultatif) { e.manque = 'ce que vous avez vu et la recommandation'; }
         else if (e.ic === 'meteo') { e.manque = e.mtManque || 'la météo du franchisé'; }
         else if (e.cle === 'equipe' && e.eqReste > 0) { e.manque = e.eqReste + ' personne' + (e.eqReste > 1 ? 's' : '') + ' à noter'; }
         else if (e.cle === 'evaluation') { e.manque = e.evReste + ' note' + (e.evReste > 1 ? 's' : '') + ' à donner'; }
         else if (e.cle === 'outils') { e.manque = e.ogManque; }
         else if (e.cle === 'checklist') { e.manque = 'la checklist du consultant'; }
       });
-      etapes.forEach(e => { if (e.fait) { e.auto = true; } e.bloquante = !!e.manque && this.etapeBloquante(e.cle); });
+      etapes.forEach(e => { if (e.fait) { e.auto = true; } e.bloquante = !!e.manque && this.etapeBloquante(e.cle, null, v); });
       const cle = 'et:' + v.id;
       let cur = this.ouvert[cle]; if (cur == null) { cur = etapes.findIndex(e => !e.fait); if (cur < 0) { cur = etapes.length - 1; } }
       cur = Math.max(0, Math.min(etapes.length - 1, cur));
@@ -2370,8 +2418,12 @@
       const vus = {}; const k = String(o != null ? o : ((this.D && this.D.seuils) || {}).ordreTemps || '').split(',').map(x => x.trim()).filter(x => TEMPS.some(t => t[0] === x) && !vus[x] && (vus[x] = true));
       return k.concat(TEMPS.map(t => t[0]).filter(x => !vus[x])).map(x => TEMPS.find(t => t[0] === x));
     }
-    /** Une étape est-elle bloquante ? Le réglage de l'étape, à défaut celui des modules (« mod:* »), à défaut le choix livré. */
-    etapeBloquante(cle, R) {
+    /**
+     * Une étape est-elle bloquante ? Le réglage de l'étape, à défaut celui des modules (« mod:* »), à défaut le choix livré.
+     * Une visite enregistrée (`v` avec l'accord et un enregistrement commencé, lot 3) : le constat ne bloque jamais, quel que soit le réglage.
+     */
+    etapeBloquante(cle, R, v) {
+      if (cle === 'constat' && v && this.enregEnregistre(v)) { return false; }
       const B = R || (this.D.seuils || {}).etapesBloquantes; const r = B && !Array.isArray(B) ? B : {};
       if (cle in r) { return !!r[cle]; }
       if (String(cle).startsWith('mod:')) { return 'mod:*' in r ? !!r['mod:*'] : BLOQUE_DEFAUT['mod:*']; }
@@ -2430,7 +2482,7 @@
         + `<div style="min-width:0"><div class="t">${esc(o.titre)}</div>${o.sous ? `<div class="d">${o.sous}</div>` : ''}</div><span style="flex:1"></span>${o.droite || ''}`
         + this.lngTabTog()
         + `<button class="tb-ch ${this.enLigne ? '' : 'off'}" data-a="sync"><i></i>${this.enLigne ? 'en ligne' : 'hors ligne'}${n ? ' · ' + n + ' à envoyer' : ''}</button>`
-        + `<button class="tb-av" data-a="go" data-v="reglages" title="Réglages">${esc(ini)}</button></div>`;
+        + `<button class="tb-av" data-a="go" data-v="reglages" title="Réglages">${esc(ini)}</button></div>` + this.enregLigne();
     }
     /** La visite qui compte pour une boutique : celle en cours, sinon la prochaine planifiée. */
     tabVisites(shop, vs) {
@@ -2525,8 +2577,256 @@
         return (j ? `<i class="l ${etapes[ici.idx[j - 1]].fait ? 'fait' : ''}"></i>` : '') + `<button data-a="etape" data-v="${i}" class="${st}"><span class="n">${x.fait && i !== cur ? '✓' : j + 1}</span><span class="t"><b>${esc(x.court)}</b><small>${esc(x.module && /^\d+ \/ \d+$/.test(x.etat) ? x.etat + ' vus' : x.etat)}</small></span>${x.ko ? `<em>${x.ko}</em>` : ''}</button>`; }).join('')}</div>` : '';
       const pos = ici.idx.indexOf(cur) + 1;
       return this.tabTop({ titre: 'Contrôle · ' + b.court, sous: esc(fmtDJ(v.prevu_le) + (v.commence_a ? ' · commencé à ' + fmtH(v.commence_a) : '') + ' · ' + this.typeNom(v.type)), retour: true, droite: prog })
-        + `<div class="tb-main tb-ctl">${['planifiee', 'confirmee'].includes(v.statut) ? `<div class="card alerte tb-dem"><div><b>Visite pas encore démarrée</b><div class="sm mu">prévue ${esc(fmtDJ(v.prevu_le))} à ${esc(v.debut_h || '')} — ouverte depuis le cockpit ou son QR code</div></div><span style="flex:1"></span><button class="btn p" data-a="demarrer" data-v="${esc(v.id)}">▶ Démarrer la visite</button></div>` : ''}${sous}<div class="tb-h"><div><div class="cap" style="margin:0">${ORD.findIndex(x => x[0] === ici.k) + 1} · ${esc(ici.nom)} · étape ${pos} sur ${ici.idx.length}${e.module ? ' · checklist' : ''}</div><h1>${esc(e.titre)}${e.info ? `<button class="og-ib" data-a="${esc(e.info)}" title="Pourquoi cet audit" aria-label="Pourquoi cet audit"><span class="og-i">i</span></button>` : ''}</h1></div><span style="flex:1"></span><div class="tb-pills">${pills}</div></div>`
+        + `<div class="tb-main tb-ctl">${this.ctlHaut(v)}${sous}<div class="tb-h"><div><div class="cap" style="margin:0">${ORD.findIndex(x => x[0] === ici.k) + 1} · ${esc(ici.nom)} · étape ${pos} sur ${ici.idx.length}${e.module ? ' · checklist' : ''}</div><h1>${esc(e.titre)}${e.info ? `<button class="og-ib" data-a="${esc(e.info)}" title="Pourquoi cet audit" aria-label="Pourquoi cet audit"><span class="og-i">i</span></button>` : ''}</h1></div><span style="flex:1"></span><div class="tb-pills">${pills}</div></div>`
         + `<div class="tb-step">${e.html()}</div>${nav}</div>` + barre;
+    }
+    /**
+     * Le haut de l'écran d'une visite : pas encore démarrée, la carte du démarrage (ou celle de l'accord, lot 3) ; en cours, la
+     * bande de l'enregistrement. Une visio d'un type à rapport automatique (au bureau) a d'abord sa carte Visio (Task 6).
+     */
+    ctlHaut(v) {
+      const planif = ['planifiee', 'confirmee'].includes(v.statut);
+      const dem = `<div class="card alerte tb-dem"><div><b>Visite pas encore démarrée</b><div class="sm mu">prévue ${esc(fmtDJ(v.prevu_le))} à ${esc(v.debut_h || '')} — ouverte depuis le cockpit ou son QR code</div></div><span style="flex:1"></span><button class="btn p" data-a="demarrer" data-v="${esc(v.id)}">▶ Démarrer la visite</button></div>`;
+      if (this.visioPossible(v)) { return this.visioHtml(v) + (planif ? dem : this.enregBande(v)); }
+      return planif ? (this.enregPossible(v) ? this.accordHtml(v) : dem) : this.enregBande(v);
+    }
+    /* --- le rapport automatique (lot 3, 10/12/2026) : l'accord, l'enregistrement sur place (visites-enreg.js) ---------- */
+    /** La carte de l'accord se montre : un type à rapport automatique, sur la tablette qui sait enregistrer. */
+    enregPossible(v) { return !!(v && v.rapportAuto && this.o.tablette && window.Enregistreur); }
+    /** La visite est enregistrée : rapport automatique et accord donné (relu du serveur, ou en attente dans la file). */
+    enregAccord(v) { return !!(v && v.rapportAuto && v.enreg && v.enreg.accordLe); }
+    /**
+     * La visite est vraiment enregistrée : l'accord, et un segment ouvert sur cette tablette (compteur de visites-enreg.js) ou des
+     * tranches reçues par le serveur. Le compteur se lit en IndexedDB : lu une fois, l'écran se redessine (enregMaj).
+     */
+    enregEnregistre(v) {
+      if (!this.enregAccord(v)) { return false; }
+      if (v.enreg.tranches > 0) { return true; }
+      const E = window.Enregistreur; if (!E) { return false; }
+      const id = String(v.id); if (E.de(id)) { return true; }
+      const x = this.EN[id]; if (!x) { this.enregMaj(id); return false; }
+      return x.segments >= 1;
+    }
+    /** « Enregistrer la visite ? » (maquette apres-tablette-accord.png) : à la place de « Visite pas encore démarrée ». */
+    accordHtml(v) {
+      const id = String(v.id); const E = v.enreg || {}; const donne = !!E.accordLe;
+      const A = this.acc[id] || (this.acc[id] = { ok: false, par: '', le: null });
+      const ok = donne || A.ok; const par = donne ? (E.accordPar || '') : A.par; const le = donne ? fmtH(E.accordLe) : A.le;
+      const pret = donne || (A.ok && !!String(A.par).trim());
+      return `<div class="tb-acc" data-acc="${esc(id)}"><h3>Enregistrer la visite ?</h3>`
+        + '<p>Le son sert à écrire le brouillon du rapport. Les membres de l’équipe présents sont enregistrés aussi. Il est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles ; chez nous, il est effacé dès la transcription faite.</p>'
+        + `<div class="tb-acc-l"><label class="tb-acc-ck"><input type="checkbox" data-a="acc-ok" data-v="${esc(id)}" ${ok ? 'checked' : ''} ${donne ? 'disabled' : ''}>J’accepte l’enregistrement de la visite</label>`
+        + `<input class="tb-acc-nom" data-f="acc|${esc(id)}" value="${esc(par)}" placeholder="Nom de qui accepte" aria-label="Nom de qui accepte" ${donne ? 'disabled' : ''}><span class="mu" data-acc-le>${pret && le ? 'accepté à ' + esc(le) : ''}</span></div>`
+        + `<div class="tb-acc-l"><button class="tb-b p" data-a="demarrer-enreg" data-v="${esc(id)}" ${pret && !this.enDemarrage(id) ? '' : 'disabled'}>▶ Démarrer et enregistrer</button><button class="tb-b" data-a="demarrer" data-v="${esc(id)}">Démarrer sans enregistrer</button><span class="mu">sans accord, la visite se fait comme aujourd’hui</span></div></div>`;
+    }
+    /** La case ou le nom changent : le bouton et l'heure, sans redessiner (le nom garde son curseur). */
+    accMaj(id) {
+      const A = this.acc[id] || {}; const el = [...this.host.querySelectorAll('.tb-acc')].find(x => x.dataset.acc === String(id)); if (!el) { return; }
+      const pret = !!(A.ok && String(A.par || '').trim()); const visio = !!el.dataset.accVisio;
+      ['demarrer-enreg', 'enreg-appel', 'depot-ouvrir'].forEach(a => { const b = el.querySelector(`[data-a="${a}"]`); if (b) { b.disabled = !pret || (a === 'depot-ouvrir' ? this.depotEnCours(id) : this.enDemarrage(id)); } });
+      // La carte Visio écrit l'heure seule (« 09:31 »), la tablette sur place « accepté à 09:31 ».
+      const le = el.querySelector('[data-acc-le]'); if (le) { le.textContent = pret && A.le ? (visio ? A.le : 'accepté à ' + A.le) : ''; if (this.lngTab() === 'nl' && window.VI_NL) { window.VI_NL.traduire(le); } }
+    }
+    /* --- la visio au bureau (lot 3, Task 6) : le même écran, ouvert dans le navigateur du bureau -------------------------- */
+    /** La carte Visio se montre : une visite en visio d'un type à rapport automatique, sur l'écran qui sait enregistrer. */
+    visioPossible(v) { return !!(v && v.mode === 'visio' && this.enregPossible(v)); }
+    depotEnCours(id) { const d = (this.depot || {})[String(id)]; return !!(d && d.etat === 'envoi'); }
+    /** Une session d'enregistrement de la visite démarre (invites du micro, du partage) : les boutons qui démarrent sont grisés. */
+    enDemarrage(id) { return !!(this.enDem && this.enDem[String(id)]); }
+    /**
+     * La carte Visio (maquette apres-bureau-visio.png) : le lien et « Ouvrir la visio ↗ » ; l'accord coché au début de l'appel, le
+     * nom et l'heure ; « Enregistrer l'appel » (le son de l'onglet et le micro, Chrome et Edge) tant qu'aucun enregistrement n'a
+     * commencé — ensuite la bande de l'enregistrement, sous la carte, a Pause, Reprendre et Arrêter ; « Déposer un fichier
+     * audio », le repli. Sans l'accord et le nom, les deux boutons sont grisés : personne n'est enregistré sans accord.
+     */
+    visioHtml(v) {
+      const id = String(v.id); const E = v.enreg || {}; const donne = !!E.accordLe;
+      const A = this.acc[id] || (this.acc[id] = { ok: false, par: '', le: null });
+      const ok = donne || A.ok; const par = donne ? (E.accordPar || '') : A.par; const le = donne ? fmtH(E.accordLe) : A.le;
+      const pret = donne || (A.ok && !!String(A.par).trim());
+      const lien = String(v.visioLien || '').trim(); const court = lien.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+      const R = window.Enregistreur; const commence = this.enregEnregistre(v) || !!(R && R.de(id));
+      const msg = (this.visMsg || {})[id]; const d = (this.depot || {})[id];
+      const etatDepot = !d ? 'Sinon : le fichier exporté de l’outil de visio (Meet, Teams, Zoom…).'
+        : d.etat === 'envoi' ? `<span>${esc(d.nom)} · envoi… ${d.fait || 0} / ${d.total || 1}</span>` : d.etat === 'recu' ? `<span class="ok">${esc(d.nom)} · reçu, transcription en cours</span>` : `<span class="ko">${esc(d.nom)} · ${esc(d.msg)}</span>`;
+      return `<div class="tb-acc tb-vis" data-acc="${esc(id)}" data-acc-visio="1"><div class="tb-vis-t"><h3>Visio</h3>`
+        + (lien ? `<a class="lk" href="${esc(lien)}" target="_blank" rel="noopener">${esc(court)}</a><span class="sp"></span><a class="tb-b" href="${esc(lien)}" target="_blank" rel="noopener">Ouvrir la visio ↗</a>` : '') + '</div>'
+        + `<div class="tb-vis-g"><div><div class="tb-acc-l" style="margin-bottom:8px"><label class="tb-acc-ck"><input type="checkbox" data-a="acc-ok" data-v="${esc(id)}" ${ok ? 'checked' : ''} ${donne ? 'disabled' : ''}>Accord pour l’enregistrement</label>`
+        + `<input class="tb-acc-nom" data-f="acc|${esc(id)}" value="${esc(par)}" placeholder="Nom de qui accepte" aria-label="Nom de qui accepte" ${donne ? 'disabled' : ''}><span class="mu" data-acc-le>${pret && le ? esc(le) : ''}</span></div>`
+        + '<p class="mu">Annoncé dans l’ordre du jour, coché au début de l’appel. Les personnes à l’écran sont enregistrées aussi ; le son est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles.</p></div><div>'
+        + (commence ? '' : `<div class="tb-acc-l" style="margin-bottom:6px"><button class="tb-b p" data-a="enreg-appel" data-v="${esc(id)}" ${pret && !this.enDemarrage(id) ? '' : 'disabled'}>Enregistrer l’appel</button></div>`
+          + `<p class="mu sous">${msg ? `<span class="att">${esc(msg)}</span>` : 'Le son de l’onglet de la visio et votre micro. Chrome et Edge.'}</p>`)
+        + `<div class="tb-acc-l" style="margin-bottom:6px"><button class="tb-b" data-a="depot-ouvrir" data-v="${esc(id)}" ${pret && !this.depotEnCours(id) ? '' : 'disabled'}>Déposer un fichier audio</button></div><p class="mu">${etatDepot}</p></div></div></div>`;
+    }
+    /** L'accord de la carte Visio part (par la file) s'il n'est pas encore donné ; faux sans la case et le nom. */
+    visioAccord(vis) {
+      if (this.enregAccord(vis)) { return true; }
+      const A = this.acc[String(vis.id)] || {}; const par = String(A.par || '').trim();
+      if (!A.ok || !par) { this.dire('Cochez l’accord et écrivez le nom de qui accepte.'); return false; }
+      vis.enreg = Object.assign({}, vis.enreg, { accordLe: maintenant() + ':00', accordPar: par });
+      this._accord = this.ecrire({ method: 'POST', path: '/visites/' + encodeURIComponent(vis.id) + '/accord', body: { par, qui: this.qui() }, apres: 'accord' });
+      return true;
+    }
+    /** « Enregistrer l'appel » : l'accord, la visite démarrée si elle ne l'est pas, puis le son de l'onglet et le micro. */
+    enregAppel(id) {
+      const vis = this.visite(id); if (!vis || !this.visioAccord(vis)) { return; }
+      // Le partage d'écran se demande dans le geste du clic : avant toute autre attente.
+      this.enregVisio(vis);
+      if (vis.statut !== 'en_cours') { this.majVisite(vis.id, { statut: 'en_cours' }); const b = this.boutique(vis.shop); if (b) { b.visiteEnCours = vis.id; } }
+    }
+    /**
+     * Une session d'enregistrement de la visio : getDisplayMedia (l'onglet de la visio, « partager l'audio » coché ; la piste vidéo
+     * arrêtée aussitôt) et le micro, mélangés par un AudioContext dans un MediaStreamDestination que l'Enregistreur enregistre.
+     * Sans son d'onglet (Firefox, Safari, case décochée) : une ligne le dit, rien n'enregistre, le dépôt d'un fichier reste. Le
+     * partage arrêté dans le navigateur coupe la session (« Reprendre »). Tout se ferme à l'arrêt : partage, micro, AudioContext.
+     */
+    async enregVisio(vis) {
+      const id = String(vis.id); const R = window.Enregistreur;
+      // Un double clic pendant l'invite du partage n'ouvre pas une seconde session (le bouton est grisé jusque-là).
+      if (!R || R.de(id) || this.enDemarrage(id)) { return; }
+      (this.enDem = this.enDem || {})[id] = true;
+      try { await this.enregVisioOuvrir(vis); } finally { delete this.enDem[id]; this.rendre(); }
+    }
+    async enregVisioOuvrir(vis) {
+      const id = String(vis.id); const R = window.Enregistreur; const md = navigator.mediaDevices;
+      this.visMsg = this.visMsg || {}; delete this.visMsg[id];
+      const SANS_SON = 'Pas de son de l’onglet (Chrome ou Edge, « Partager l’audio » coché) : déposez plutôt le fichier de la visio.';
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!md || !md.getDisplayMedia || !Ctx || !window.MediaRecorder) { this.visMsg[id] = SANS_SON; this.rendre(); return; }
+      let ecran;
+      // Demandé dans le geste du clic ; l'écran grise ses boutons pendant l'invite.
+      const invite = md.getDisplayMedia({ video: true, audio: true }); this.rendre();
+      try { ecran = await invite; } catch (e) { this.rendre(); return; } // partage annulé
+      const tout = f => { if (f && f.getTracks) { f.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* fermée */ } }); } };
+      ecran.getVideoTracks().forEach(t => { try { t.stop(); } catch (e) { /* fermée */ } });
+      const sons = ecran.getAudioTracks();
+      if (!sons.length) { tout(ecran); this.visMsg[id] = SANS_SON; this.rendre(); return; }
+      let micro = null;
+      try { micro = await md.getUserMedia({ audio: true }); } catch (e) { micro = null; }
+      let ctx = null;
+      const fermer = () => { tout(ecran); tout(micro); if (ctx && ctx.state !== 'closed') { try { ctx.close(); } catch (e) { /* fermé */ } } };
+      let r;
+      try {
+        ctx = new Ctx(); const dest = ctx.createMediaStreamDestination();
+        ctx.createMediaStreamSource(ecran).connect(dest);
+        if (micro) { ctx.createMediaStreamSource(micro).connect(dest); }
+        r = new R({ visite: id, flux: dest.stream, fermer });
+        sons.forEach(t => t.addEventListener('ended', () => r.coupe()));
+        if (!(await r.demarrer())) { fermer(); return; }
+      } catch (e) { fermer(); this.visMsg[id] = 'Enregistrement impossible dans ce navigateur : déposez plutôt le fichier de la visio.'; this.enregMaj(id); this.rendre(); return; }
+      if (!micro) { this.dire('Micro indisponible : seul le son de l’onglet est enregistré.'); }
+      this.enregMaj(id);
+    }
+    /**
+     * « Déposer un fichier audio » : le fichier exporté de l'outil de visio (30 à plusieurs centaines de Mo), découpé en morceaux
+     * de 5 Mo (Blob.slice) envoyés l'un après l'autre, POST /visites/{id}/audio/fichier?depot=&index=&total= en corps brut, après
+     * l'accord (envoyé d'abord s'il attend dans la file) ; « envoi… 3 / 12 », puis « reçu, transcription en cours » ou le message
+     * du serveur. Un morceau que le réseau perd est renvoyé (3 essais) : le serveur ne garde qu'une fois un morceau déjà reçu.
+     */
+    async deposerFichier(id, f) {
+      const vis = this.visite(id); if (!vis || !f || !this.visioAccord(vis)) { return; }
+      id = String(vis.id); this.depot = this.depot || {};
+      const MORCEAU = 5 * 1048576;
+      const total = Math.max(1, Math.ceil(f.size / MORCEAU));
+      const D = this.depot[id] = { etat: 'envoi', nom: f.name || 'fichier', fait: 0, total }; this.rendre();
+      try { await this._accord; } catch (e) { /* la file le garde */ }
+      const ext = String(f.name || '').toLowerCase().split('.').pop();
+      const type = f.type || DEPOT_TYPES[ext] || 'application/octet-stream';
+      const a = 'abcdefghijklmnopqrstuvwxyz0123456789'; const x = new Uint8Array(10); crypto.getRandomValues(x);
+      const depot = [...x].map(n => a[n % 36]).join('');
+      const fin = (msg) => { if (msg) { D.etat = 'erreur'; D.msg = msg; } else { D.etat = 'recu'; } this.rendre(); };
+      if (!f.size) { return fin('fichier vide'); }
+      for (let i = 0; i < total; i++) {
+        const corps = f.slice(i * MORCEAU, Math.min(f.size, (i + 1) * MORCEAU), type);
+        let r = null; let j = null;
+        for (let essai = 1; essai <= 3; essai++) {
+          try { r = await fetch(this.api('/visites/' + encodeURIComponent(id) + '/audio/fichier?depot=' + depot + '&index=' + i + '&total=' + total),
+            { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': type, Accept: 'application/json' }, body: corps }); j = await r.json().catch(() => null); }
+          catch (e) { r = null; }
+          if (r && r.status < 500) { break; }
+          if (essai < 3) { await new Promise(ok => setTimeout(ok, 1000 * essai)); }
+        }
+        if (!r) { return fin('pas de réseau : réessayez'); }
+        if (!r.ok) {
+          return fin(r.status === 409 ? 'l’accord n’est pas encore arrivé : réessayez' : (j && j.error) ? String(j.error)
+            : r.status === 413 ? 'fichier trop lourd' : r.status === 415 ? 'ce n’est pas un fichier audio' : 'refusé (' + r.status + ')');
+        }
+        D.fait = i + 1; this.rendre();
+      }
+      fin(null);
+    }
+    /** « Démarrer et enregistrer » : l'accord part par la file, l'enregistrement commence, la visite démarre. */
+    demarrerEnreg(id) {
+      const vis = this.visite(id); if (!vis) { return; }
+      if (!this.enregAccord(vis)) {
+        const A = this.acc[String(vis.id)] || {}; const par = String(A.par || '').trim();
+        if (!A.ok || !par) { this.dire('Cochez l’accord et écrivez le nom de qui accepte.'); return; }
+        vis.enreg = Object.assign({}, vis.enreg, { accordLe: maintenant() + ':00', accordPar: par });
+        this.ecrire({ method: 'POST', path: '/visites/' + encodeURIComponent(vis.id) + '/accord', body: { par, qui: this.qui() }, apres: 'accord' });
+      }
+      this.enregDemarrer(vis);
+      if (vis.statut !== 'en_cours') { this.majVisite(vis.id, { statut: 'en_cours' }); const b = this.boutique(vis.shop); if (b) { b.visiteEnCours = vis.id; } }
+      this.chargerBoutique(vis.shop); this.go('controle', vis.id);
+    }
+    /** Une session d'enregistrement (un nouveau segment) ; sans micro, la visite continue sans. */
+    async enregDemarrer(vis) {
+      const id = String(vis.id); const E = window.Enregistreur;
+      if (!E || E.de(id) || this.enDemarrage(id)) { return; }
+      // La visio au bureau reprend par le partage de l'onglet, pas par le micro seul.
+      if (this.visioPossible(vis)) { return this.enregVisio(vis); }
+      // Un double toucher pendant l'invite du micro n'ouvre pas une seconde session (« Reprendre » grisé jusque-là).
+      (this.enDem = this.enDem || {})[id] = true; this.rendre();
+      try { await new E({ visite: id }).demarrer(); } catch (e) { this.dire('Micro indisponible : la visite continue sans enregistrement, le constat reste à écrire.'); }
+      finally { delete this.enDem[id]; }
+      this.enregMaj(id); this.rendre();
+    }
+    enregTxt(e) {
+      const n = e.envoyees || 0;
+      return n + ' tranche' + (n > 1 ? 's' : '') + ' envoyée' + (n > 1 ? 's' : '') + (e.enAttente ? ` · <span class="att">${e.enAttente} en attente de réseau</span>` : '');
+    }
+    /** La bande de l'enregistrement (maquette apres-tablette-enregistrement.png) : visite en cours avec l'accord seulement. */
+    enregBande(v) {
+      const E = window.Enregistreur;
+      if (!E || !v || v.statut !== 'en_cours' || !this.enregEnregistre(v)) { return ''; }
+      const id = String(v.id); const x = this.EN[id]; if (!x) { this.enregMaj(id); }
+      const e = x || { duree: 0, envoyees: 0, enAttente: 0, actif: false, enPause: false, fin: false };
+      const rec = e.actif && !e.enPause;
+      return `<div class="tb-enr" data-enr="${esc(id)}"><span class="tb-enr-pt ${rec ? 'on' : ''}"></span><span>${e.fin && !e.actif ? 'Enregistrement arrêté' : 'Enregistrement'}</span><b data-enr-d>${E.hms(e.duree)}</b><small data-enr-t>${this.enregTxt(e)}</small><span class="sp"></span>`
+        + (rec ? `<button class="tb-b" data-a="enreg-pause" data-v="${esc(id)}">❚❚ Pause</button>` : `<button class="tb-b" data-a="enreg-reprendre" data-v="${esc(id)}" ${this.enDemarrage(id) ? 'disabled' : ''}>▶ Reprendre</button>`)
+        + (e.actif || !e.fin ? `<button class="tb-b" data-a="enreg-stop" data-v="${esc(id)}">■ Arrêter</button>` : '') + '</div>';
+    }
+    /**
+     * L'enregistreur a changé (chaque seconde, une tranche gardée ou envoyée) : la bande et la ligne des autres écrans à jour en
+     * place, l'écran redessiné si l'état change (en cours, en pause, arrêté, un segment ouvert ou non).
+     */
+    async enregMaj(vid) {
+      const E = window.Enregistreur; if (!E) { return; }
+      vid = String(vid);
+      if (this._enL && this._enL[vid]) { return; }
+      (this._enL = this._enL || {})[vid] = true;
+      let e; try { e = await E.etatDe(vid); } finally { delete this._enL[vid]; }
+      const avant = this.EN[vid]; this.EN[vid] = e;
+      const forme = s => s ? [s.actif, s.enPause, s.fin, s.segments >= 1].join() : '';
+      if (forme(avant) !== forme(e)) { this.rendre(); return; }
+      const nl = this.lngTab() === 'nl' && window.VI_NL;
+      [...this.host.querySelectorAll('.tb-enr, .tb-enr-l')].filter(x => x.dataset.enr === vid).forEach(el => {
+        const d = el.querySelector('[data-enr-d]'); if (d) { d.textContent = E.hms(e.duree); }
+        const t = el.querySelector('[data-enr-t]'); if (t) { t.innerHTML = this.enregTxt(e); }
+        if (nl) { window.VI_NL.traduire(el); }
+      });
+    }
+    /**
+     * Sur tous les autres écrans de la tablette, tant qu'une session enregistre (ou est en pause) : une ligne, le point de 8 px,
+     * la durée, et un toucher qui ramène à la visite. Pas sur l'écran de la visite enregistrée, qui a sa bande.
+     */
+    enregLigne() {
+      const E = window.Enregistreur; if (!E || !this.o.tablette) { return ''; }
+      return E.actifs().filter(id => !(this.v === 'controle' && String(this.p) === id)).map(id => {
+        const r = E.de(id); if (!r) { return ''; }
+        const rec = r.actif && !r.enPause; const vis = this.visite(id); const b = vis ? this.boutique(vis.shop) : null;
+        return `<button class="tb-enr-l" data-a="go" data-v="controle/${esc(id)}" data-enr="${esc(id)}"><span class="tb-enr-pt ${rec ? 'on' : ''}"></span>`
+          + `<span>${rec ? 'Enregistrement en cours' : 'Enregistrement en pause'}${b ? ' · ' + esc(b.court) : ''} · <b data-enr-d>${E.hms(r.duree())}</b></span><span class="sp"></span><span class="lk">Revenir à la visite ›</span></button>`;
+      }).join('');
     }
     v_historique() {
       const shop = this.p || this.shop; const b = this.boutique(shop); if (!b) { return this.hd('Boutique introuvable', '', 'portfolio'); }
@@ -2773,7 +3073,8 @@
       if (a === 'sync') { this.rejouer(); return; }
       if (a === 'recharger') { this.recharger(); return; }
       if (a === 'synthese') { this.S = null; this.rendre(); return; }
-      if (a === 'raz') { Idb.vider('cache').then(() => this.recharger()); return; }
+      // La réserve vidée garde le compteur des segments d'enregistrement (`enreg:<visite>`, lot 3) : un segment déjà envoyé n'est jamais rouvert.
+      if (a === 'raz') { Idb.op('cache', 'readonly', st => st.getAllKeys()).then(ks => Promise.all((ks || []).filter(k => !String(k).startsWith('enreg:')).map(k => Idb.del('cache', k)))).then(() => this.recharger()); return; }
       if (a === 'og-v') { this.ogVerdict(parts[0], parts[1]); return; }
       if (a === 'og-rappel') { this.form.og_rappel = this.form.og_rappel ? '' : maintenant(); this.rendre(); return; }
       if (a === 'og-info') { this.ogInfo = !this.ogInfo; this.rendre(); return; }
@@ -2783,6 +3084,16 @@
       if (a === 'annuler') { if (!confirm(this.tr('Annuler cette visite ?'))) { return; } this.majVisite(v, { statut: 'annulee' }); this.go('agenda'); return; }
       if (a === 'confirmer') { this.majVisite(v, { statut: 'confirmee' }); this.dire('Visite confirmée.'); return; }
       if (a === 'demarrer') { const vis = this.visite(v); if (vis && vis.statut !== 'en_cours') { this.majVisite(v, { statut: 'en_cours' }); const b = this.boutique(vis.shop); if (b) { b.visiteEnCours = vis.id; } } if (vis) { this.chargerBoutique(vis.shop); this.go('controle', vis.id); } else { this.go('agenda'); } return; }
+      // Le rapport automatique (lot 3) : la case de l'accord, démarrer en enregistrant, Pause / Reprendre / Arrêter.
+      if (a === 'acc-ok') { const A = this.acc[v] || (this.acc[v] = { ok: false, par: '', le: null }); A.ok = !!el.checked; A.le = A.ok ? maintenant().slice(11) : null; this.accMaj(v); return; }
+      if (a === 'demarrer-enreg') { this.demarrerEnreg(v); return; }
+      if (a === 'enreg-appel') { this.enregAppel(v); return; }
+      // Le sélecteur de fichier hors de l'écran : un rendu pendant que le bureau choisit son fichier (la file qui se vide,
+      // l'accord relu) ne le remplace pas, et le choix arrive.
+      if (a === 'depot-ouvrir') { const i = this._choix = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*,video/mp4'; i.addEventListener('change', () => { if (i.files && i.files[0]) { this.deposerFichier(v, i.files[0]); } this._choix = null; }); i.click(); return; }
+      if (a === 'enreg-pause') { const r = window.Enregistreur && window.Enregistreur.de(v); if (r) { r.pause(); } return; }
+      if (a === 'enreg-reprendre') { const r = window.Enregistreur && window.Enregistreur.de(v); if (r) { r.reprendre(); } else { const vis = this.visite(v); if (vis) { this.enregDemarrer(vis); } } return; }
+      if (a === 'enreg-stop') { if (window.Enregistreur) { window.Enregistreur.finir(v); } return; }
       if (a === 'demarrer-ici') { this.form = { shop: v, prevu_le: auj(), debut_h: maintenant().slice(11), duree_min: 60, motif: 'asap' }; this.planifier(true); return; }
       if (a === 'photo') { this.prendrePhoto(parts[0], parts[1], parts[2], parts[3], parts[4]); return; }
       if (a === 'oblig-tous') { const vis = this.visite(parts[0]); if (!vis) { return; } const mod = this.checklistDe(vis).find(x => x.id === parts[1]); const pts = this.pointsDe(vis.id);
@@ -2854,6 +3165,7 @@
       const el = e.target; const f = el.dataset && el.dataset.f; if (!f) { return; }
       const parts = f.split('|');
       if (parts[0] === 'form') { this.form[parts[1]] = el.value; return; }
+      if (parts[0] === 'acc') { const A = this.acc[parts[1]] || (this.acc[parts[1]] = { ok: false, par: '', le: null }); A.par = el.value; this.accMaj(parts[1]); return; }
       if (parts[0] === 'ed') { const r = this.ed && this.ed.rep[Number(parts[1])]; if (r) { r.txt = el.value; } return; }
       if (parts[0] === 'og') {
         const og = this.form.og || (this.form.og = {}); const x = og[parts[1]] || (og[parts[1]] = { v: '', com: '' });
@@ -2985,6 +3297,8 @@
         this.D.photos.unshift({ client_id: cid, visite_id: v.id, shop: v.shop, genre: 'signature', data: f.sig, prise_a: maintenant(), attente: true });
         this.ecrire({ method: 'POST', path: '/visites/photos', body: { client_id: cid, shop: v.shop, visite_id: v.id, genre: 'signature', data: f.sig, prise_a: maintenant(), par: this.role }, apres: 'photo' });
       }
+      // La visite enregistrée se termine : l'enregistrement s'arrête, la fin (le nombre de tranches de chaque segment) part.
+      if (window.Enregistreur && this.enregAccord(v)) { window.Enregistreur.finir(v.id); }
       this.majVisite(vid, { statut: 'terminee', sentiment: f.sentiment || null, meteo: f.meteo || null, positif: f.positif || '', notes: f.notes || '', execution: f.execution || '', clients: f.clients || '', causes: f.causes || [], diagnostic: f.diagnostic || '', reco: f.reco || '', evaluation: this.evalCorps(f), personnel: this.equipeCorps(v, f), outils: this.outilsCorps(v, f) });
       const b = this.boutique(v.shop); if (b) { b.visiteEnCours = null; b.derniereVisite = { id: v.id, le: v.prevu_le, consultant: v.consultantNom }; if (b.prochaineVisite && String(b.prochaineVisite.id) === String(v.id)) { b.prochaineVisite = null; } }
       v.rapportStatut = 'brouillon';

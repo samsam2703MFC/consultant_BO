@@ -438,13 +438,14 @@ final class MediaService
         $skipped = 0;
         foreach ($rows as $p) {
             $media = (array) $this->media->find($p['mediaId']);
-            $applied = match ($p['family']) {
+            // Un média recopié de TF Buddy se classe chez TF Buddy : la recopie réécrirait ce qu'on appliquerait ici.
+            $applied = ($media['source'] ?? '') === 'tfbuddy' || (match ($p['family']) {
                 'moment', 'produit' => $this->media->hasTag($p['mediaId'], $p['family']),
                 'usage'             => $this->media->hasTag($p['mediaId'], 'usage', $p['value']),
                 'saison'            => ($media['season_code'] ?? null) !== null,
                 'detouree'          => (int) ($media['cutout'] ?? 0) === 1,
                 default             => true,
-            };
+            });
             if (!$applied && $this->media->insertProposal($p['mediaId'], $p['family'], $p['value'], $p['label'], $p['reason'], $userId)) {
                 $created++;
             } else {
@@ -533,6 +534,19 @@ final class MediaService
         return array_map(static fn (array $r): array => $r + ['__tags' => $tags[(int) $r['id']] ?? [], '__pending' => $pending[(int) $r['id']] ?? 0], $rows);
     }
 
+    /**
+     * Relit la médiathèque de TF Buddy si sa dernière lecture a plus de dix minutes (`MediaTfbService::mirrorIfStale`).
+     * Sans compte, ou TF Buddy muet : rien ne change, la médiathèque montre ce qu'elle a.
+     */
+    public function refreshFromTfbuddy(): void
+    {
+        try {
+            (new MediaTfbService(media: $this->media))->mirrorIfStale();
+        } catch (\Throwable) {
+            // La lecture est un plus : jamais une raison de refuser la médiathèque.
+        }
+    }
+
     /** Catégories (avec leurs sous-catégories) et saisons, pour les filtres et la fiche. */
     public function references(): array
     {
@@ -583,14 +597,19 @@ final class MediaService
         $width  = $row['width'] !== null ? (int) $row['width'] : null;
         $height = $row['height'] !== null ? (int) $row['height'] : null;
 
+        // Un média recopié de TF Buddy (11/12/2026) n'a pas de fichier ici : ses adresses sont ses liens stables.
+        $copy = (string) $row['source'] === 'tfbuddy';
+        $sha  = (string) $row['sha256'];
+
         return [
             'id'           => (string) $row['id'],
             'kind'         => (string) $row['kind'],
             'name'         => (string) $row['name'],
-            'url'          => self::publicUrl((string) $row['file_path']),
-            'thumbnailUrl' => $row['thumb_path'] !== null ? self::publicUrl((string) $row['thumb_path']) : null,
+            'url'          => $copy ? MediaTfbService::stableUrl($sha) : self::publicUrl((string) $row['file_path']),
+            'thumbnailUrl' => $copy ? MediaTfbService::stableUrl($sha, 'thumbnail')
+                : ($row['thumb_path'] !== null ? self::publicUrl((string) $row['thumb_path']) : null),
             // Ce qu'un post ou un écran envoie : 2 048 px au plus ; l'original quand il est déjà assez léger.
-            'webUrl'       => self::publicUrl((string) ($row['web_path'] ?? $row['file_path'])),
+            'webUrl'       => $copy ? MediaTfbService::stableUrl($sha, 'web') : self::publicUrl((string) ($row['web_path'] ?? $row['file_path'])),
             // Le lien stable (10/12/2026) : il ne change pas quand le fichier passe dans la médiathèque de
             // TF Buddy (302 vers un lien signé de 15 min, ou vers le fichier du serveur tant qu'il n'y est pas).
             'stableUrls'   => [
@@ -620,6 +639,8 @@ final class MediaService
             'validUntil'   => isset($row['valid_until']) && $row['valid_until'] !== null ? substr((string) $row['valid_until'], 0, 10) : null,
             'pendingProposals' => $withTags ? (int) ($row['__pending'] ?? $this->media->pendingCounts([$id])[$id] ?? 0) : 0,
             'source'       => (string) $row['source'],
+            // Rangé dans la médiathèque de TF Buddy : versé d'ici, ou recopié de là-bas ; null sinon.
+            'tfbuddy'      => isset($row['tfb_id']) && $row['tfb_id'] !== null ? ['id' => (string) $row['tfb_id']] : null,
             'archived'     => $row['archived_at'] !== null,
             'createdAt'    => self::iso($row['created_at']),
             'updatedAt'    => self::iso($row['updated_at']),
@@ -672,7 +693,7 @@ final class MediaService
     }
 
     /** Une étiquette libre : sans « # », en minuscules, espaces resserrés ; nulle si mal formée. */
-    private static function freeTag(string $value): ?string
+    public static function freeTag(string $value): ?string
     {
         $tag = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', ltrim(trim($value), '#'))));
 

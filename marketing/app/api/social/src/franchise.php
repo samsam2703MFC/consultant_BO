@@ -732,16 +732,6 @@ function sfPromotionsDe(string $shop, array $prod, array $toutes): array
     return $out;
 }
 
-/**
- * Un texte de modèle sans le prix (11/12/2026, Sam : « un toggle avec ou sans prix ») : `{prix}` retiré avec ce qui
- * l'annonce et le suit (« : {prix} € », « , {prix} € », « à {prix} € ») ; `{prix_promo}` reste.
- */
-function sfSansPrix(string $t): string
-{
-    $t = (string) preg_replace('/[ \t]*(?:[:,–-]|[ \t](?:à|pour|dès|voor|aan|vanaf))?[ \t]*\{prix\}[ \t]*(?:€|EUR|euros?)?/u', '', $t);
-    return (string) preg_replace(['/[ \t]{2,}/u', '/[ \t]+([.,!?;])/u'], [' ', '$1'], $t);
-}
-
 /** La mention d'une promotion pour le post de la boutique : ses dates (si l'API en a) et où elle vaut. */
 function sfMention(array $x, string $boutique, string $L): string
 {
@@ -821,9 +811,10 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     }
     $prixNum = $prod && $prod['price'] !== '' ? (float) str_replace(',', '.', (string) $prod['price']) : null;
     $kind = (string) ($tpl['promo']['kind'] ?? 'aucune');
-    // Sans prix (11/12/2026, les posts prêts du dashboard) : ni prix dans le texte ni sur le visuel, que l'écran a rendu
-    // sans. Un modèle à prix promotionnel garde le sien : son prix est son message.
-    $sansPrix = !empty($b['sansPrix']) && $kind !== 'prix' && !$troop;
+    // Sans prix (le brief du community manager, 10/12/2026) : le texte du modèle perd « {prix} € » (sfSansPrix) ; un modèle
+    // à prix promotionnel ne peut pas le taire. Pas pour Trooper : ses textes sont les siens.
+    $sansPrix = !$troop && !empty($b['sansPrix']);
+    if ($sansPrix && $kind === 'prix') { $err[] = 'Ce modèle dit un prix promotionnel : il ne part pas sans prix.'; }
 
     // Promotion, bundle ou formule de TFBuddy liés au produit : relus ici (jamais pris tels quels de l'écran),
     // vérifiés encore à la publication (socVerifierOffres). Un modèle à remise ou à prix promo garde la sienne.

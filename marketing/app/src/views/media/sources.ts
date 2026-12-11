@@ -193,3 +193,13 @@ export function imageSize(url: string): Promise<{ width: number | null; height: 
     img.src = url
   })
 }
+
+/**
+ * Où sont rangés les fichiers (étape 2, 11/12/2026) : « , rangés dans la médiathèque de TF Buddy » quand tous le sont,
+ * « · 3 sur 18 rangés dans … » quand une partie seulement l'est, rien quand aucun.
+ */
+export function tfbuddyLine(counts: api.MediaLibrary['counts'] | null): string {
+  if (!counts || !counts.tfbuddy || !counts.all) return ''
+  if (counts.tfbuddy >= counts.all) return ', rangés dans la médiathèque de TF Buddy'
+  return ` · ${counts.tfbuddy} sur ${counts.all} rangés dans la médiathèque de TF Buddy`
+}

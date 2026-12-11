@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Six modèles de posts et leurs vues</title>
+<style>
+  /* Maquette seulement : chaque visuel est dessiné en vraie taille (1080 × 1350 pour un post 4:5), puis réduit à l'écran. */
+  @font-face{font-family:Vank;src:url('../../../../shared/public/assets/ds/fonts/GC_Vank.ttf')}
+  @font-face{font-family:Script;src:url('../../../../shared/public/assets/ds/fonts/PlaywriteDEVA-Light.ttf')}
+  @font-face{font-family:GLight;src:url('../../../../shared/public/assets/ds/fonts/Gotham_Light.otf')}
+  @font-face{font-family:GMed;src:url('../../../../shared/public/assets/ds/fonts/Gotham_Medium.otf')}
+  :root{--creme:#F5EFE4;--ruby:#8D1D2C;--abricot:#F2C9A0;--abricot-encre:#6B4420;--noir:#232220;--brun:#78554B}
+  body{margin:0;background:#EFEAE2;font-family:GMed,system-ui,sans-serif;color:var(--noir)}
+  .page{width:1440px;margin:0 auto;padding:36px 40px 44px}
+  h1{font-family:GMed;font-weight:400;font-size:26px;margin:0 0 4px}
+  .lede{font-family:GLight;font-size:15px;margin:0 0 26px;color:#4a4540}
+  .grille{display:grid;grid-template-columns:repeat(3,432px);gap:34px 40px;justify-content:center}
+  figure{margin:0}
+  figcaption{margin-top:12px;font-size:14px;line-height:1.45}
+  figcaption b{font-weight:400;font-size:16px;display:block}
+  figcaption span{font-family:GLight;color:#5d5650}
+  .cadre{position:relative;overflow:hidden;border-radius:6px;box-shadow:0 1px 0 rgba(0,0,0,.04);border:1px solid #E2DBD0}
+  .cadre > .v{position:absolute;top:0;left:0;transform-origin:0 0}
+  /* Le dessin, en pixels du visuel. */
+  .v{width:1080px;height:1350px;position:relative;background:var(--creme);overflow:hidden}
+  .v.f11{height:1080px}.v.f916{height:1920px}
+  .v *{position:absolute;margin:0}
+  .filet{inset:30px;border:3px solid var(--ruby);border-radius:14px}
+  .logo{left:0;right:0;text-align:center}.logo img{position:static;height:58px}
+  .blanc .logo img,.logo.blanc img{filter:brightness(0) invert(1)}
+  .ville{left:0;right:0;text-align:center;font-family:GMed;font-size:19px;letter-spacing:.34em;color:var(--ruby)}
+  .acc{left:0;right:0;text-align:center;font-family:Script;font-size:38px;line-height:1;color:var(--ruby)}
+  .tit{left:60px;right:60px;text-align:center;font-family:Vank;font-size:118px;line-height:.92;color:var(--ruby);text-transform:uppercase}
+  .sous{left:80px;right:80px;text-align:center;font-family:GLight;font-size:32px;color:var(--noir)}
+  .prod{display:flex;align-items:center;justify-content:center}
+  .prod img{position:static;max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 18px 18px rgba(60,40,20,.18))}
+  .bande{left:50%;transform:translateX(-50%);background:var(--abricot);color:var(--abricot-encre);border-radius:12px;font-family:GMed;font-size:23px;letter-spacing:.09em;padding:24px 40px;white-space:nowrap;text-transform:uppercase}
+  .pied{left:0;right:0;text-align:center;font-family:GLight;font-size:20px;letter-spacing:.06em;color:var(--brun)}
+  .pied i{position:static;font-style:normal;color:var(--ruby);margin:0 14px}
+  .pastille{width:210px;height:210px;border-radius:50%;background:var(--ruby);color:#fff;display:flex;align-items:center;justify-content:center;font-family:Vank;font-size:62px;transform:rotate(-8deg)}
+  /* Planche 2 : les vues. */
+  .vues{display:flex;gap:28px;align-items:flex-end;justify-content:center}
+  .vues figure{flex:none}
+  .car{display:flex;gap:10px}
+  .note{font-family:GLight;font-size:14px;color:#5d5650;margin:26px auto 0;max-width:1100px;line-height:1.5;text-align:center}
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+<script>
+const V = new URLSearchParams(location.search).get('v') || 'modeles';
+const LOGO = '../../../../shared/public/assets/img/logo.png';
+const img = f => `img/${f}.png`;
+const pied = (c = '') => `<p class="pied" style="bottom:66px${c}">Auguste Demaeghtlaan 227 · 1500 Halle<i>|</i>latelierby.be</p>`;
+const tete = (y = 76, ville = 'HALLE', blanc = false, coul = '') => `<div class="logo${blanc ? ' blanc' : ''}" style="top:${y}px"><img alt="" src="${LOGO}"></div>
+  <p class="ville" style="top:${y + 92}px${coul}">${ville}</p><div style="left:512px;top:${y + 128}px;width:56px;height:3px;background:${coul ? coul.split(':')[1] : 'var(--ruby)'}"></div>`;
+
+/* Les six modèles. Chacun : ce qu'il sert (le but du brief) et son dessin. Prix : le brief dit avec ou sans. */
+const M = {
+  vitrine: { nom: '1 · En vitrine', but: 'Un produit, sa photo détourée · faire venir en magasin', d: () => `<div class="v">
+    <div class="filet"></div>${tete()}
+    <p class="acc" style="top:236px">Vandaag in de etalage</p>
+    <p class="tit" style="top:332px">Chocoladestronk</p>
+    <p class="sous" style="top:440px">Chocolade en hazelnoot · voor 4 à 6 personen</p>
+    <div class="prod" style="left:100px;right:100px;top:500px;height:600px"><img alt="" src="${img('buche-choco')}"></div>
+    <p class="bande" style="top:1130px">In de etalage · open 7:00–19:00</p>${pied()}</div>` },
+
+  plein: { nom: '2 · Plein cadre', but: 'La photo en grand, sans détourage · montrer le produit', d: () => `<div class="v" style="background:#E9E6E1">
+    <div class="prod" style="left:0;right:0;top:0;height:930px;background:#E7E4DF;padding-top:110px;box-sizing:border-box"><img alt="" src="${img('brioche')}" style="max-height:780px;filter:drop-shadow(0 24px 22px rgba(60,40,20,.22))"></div>
+    <div class="logo" style="top:56px"><img alt="" src="${LOGO}" style="height:46px"></div>
+    <div style="left:0;right:0;bottom:0;height:420px;background:var(--creme)"></div>
+    <p class="acc" style="top:968px">Vers gebakken, vanochtend</p>
+    <p class="tit" style="top:1030px;font-size:104px">Gevlochten brioche</p>
+    <p class="sous" style="top:1160px">met parelsuiker</p>${pied(';bottom:52px')}</div>` },
+
+  selection: { nom: '3 · La sélection', but: 'Trois produits d’une gamme ou d’une campagne · la gamme du moment', d: () => `<div class="v">
+    <div class="filet"></div>${tete()}
+    <p class="acc" style="top:236px">Het assortiment van de feestdagen</p>
+    <p class="tit" style="top:332px;font-size:110px">Onze feestselectie</p>
+    ${[['galette', 'Driekoningentaart', 120], ['cougnou', 'Cougnou', 400], ['buche-cheese', 'Cheesecakestronk', 680]].map(([f, n, x]) => `
+      <div class="prod" style="left:${x}px;width:280px;top:520px;height:440px"><img alt="" src="${img(f)}"></div>
+      <p style="left:${x - 10}px;width:300px;top:985px;text-align:center;font-family:GMed;font-size:27px;color:var(--ruby);line-height:1.2">${n}</p>`).join('')}
+    <p class="bande" style="top:1130px">Bestel ook online · latelierby.be</p>${pied()}</div>` },
+
+  promo: { nom: '4 · La promotion', but: 'Une remise ou une offre en très grand · faire connaître une promotion', d: () => `<div class="v" style="background:var(--ruby)">
+    <div class="filet" style="border-color:var(--creme)"></div>${tete(76, 'HALLE', true, ';color:var(--creme)')}
+    <p class="acc" style="top:236px;color:var(--abricot)">Alleen deze week</p>
+    <p class="tit" style="top:300px;font-size:330px;color:var(--creme);line-height:1">−20 %</p>
+    <p class="sous" style="top:640px;color:var(--creme)">op al onze kerststronken</p>
+    <div class="prod" style="left:150px;right:150px;top:690px;height:430px"><img alt="" src="${img('buche-cheese')}" style="filter:drop-shadow(0 20px 22px rgba(0,0,0,.35))"></div>
+    <p class="bande" style="top:1150px">Van maandag 14 tot donderdag 24 december</p>${pied(';color:var(--abricot)').replace('color:var(--ruby)', '')}</div>` },
+
+  mot: { nom: '5 · Le mot du boulanger', but: 'Une phrase en grand, le produit en petit · raconter, fidéliser', d: () => `<div class="v" style="background:var(--abricot)">
+    ${tete(76, 'HALLE', false, ';color:var(--abricot-encre)')}
+    <p style="left:110px;right:110px;top:300px;font-family:Script;font-size:76px;line-height:1.38;color:var(--ruby);text-align:left">« Ons hoevebrood rijst een hele nacht. Vanochtend kwam het uit de oven. »</p>
+    <p style="left:110px;top:800px;font-family:GMed;font-size:24px;letter-spacing:.14em;color:var(--abricot-encre)">— HET TEAM VAN HALLE</p>
+    <div class="prod" style="left:560px;right:70px;top:880px;height:340px"><img alt="" src="${img('pain-fermier')}" style="filter:drop-shadow(0 18px 18px rgba(80,50,20,.25))"></div>
+    <p style="left:110px;top:1000px;font-family:Vank;font-size:70px;color:var(--ruby);line-height:.95">HOEVEBROOD<br>ROGGE &amp; DESEM</p>
+    <p class="pied" style="bottom:60px;color:var(--abricot-encre)">Auguste Demaeghtlaan 227 · 1500 Halle<i>|</i>latelierby.be</p></div>` },
+
+  rdv: { nom: '6 · Le rendez-vous', but: 'Un jour, une heure, une raison de venir · un événement', d: () => `<div class="v" style="background:var(--noir)">
+    <div class="filet" style="border-color:var(--abricot)"></div>${tete(76, 'HALLE', true, ';color:var(--abricot)')}
+    <p class="tit" style="top:250px;color:var(--creme);font-size:132px">Proeverij</p>
+    <p class="sous" style="top:385px;color:var(--creme)">Kom onze kerststronken en driekoningentaart proeven</p>
+    <p style="left:0;right:0;top:470px;text-align:center;font-family:GMed;font-size:28px;letter-spacing:.3em;color:var(--abricot)">ZATERDAG 19 · ZONDAG 20</p>
+    <p style="left:0;right:0;top:520px;text-align:center;font-family:GMed;font-size:210px;letter-spacing:-.03em;color:var(--abricot)">11:00</p>
+    <div class="prod" style="left:330px;right:330px;top:790px;height:360px"><img alt="" src="${img('sapin')}" style="filter:drop-shadow(0 18px 18px rgba(0,0,0,.4))"></div>
+    <p class="bande" style="top:1160px">Gratis · tot dan, à très vite</p>${pied(';color:var(--abricot)')}</div>` },
+};
+const reduit = (html, w, h, s) => `<div class="cadre" style="width:${w}px;height:${h}px"><div style="position:absolute;top:0;left:0;transform-origin:0 0;transform:scale(${s})">${html}</div></div>`;
+
+let H = '';
+if (V === 'modeles') {
+  H = `<h1>Six modèles de posts</h1><p class="lede">Au dessin de la marque : crème, ruby, abricot, noir ; Vank pour les titres, l’écriture pour l’accroche. Les photos sont celles du webshop de Halle. Ici sans prix : avec le prix, la pastille revient sur 1, 2 et 3.</p>
+  <div class="grille">${Object.values(M).map(m => `<figure>${reduit(m.d(), 432, 540, 0.4)}<figcaption><b>${m.nom}</b><span>${m.but}</span></figcaption></figure>`).join('')}</div>`;
+}
+if (V === 'vues') {
+  const vit = M.vitrine.d();
+  const carre = `<div class="v f11"><div class="filet"></div>${tete(56)}
+    <p class="acc" style="top:220px">Vandaag in de etalage</p><p class="tit" style="top:282px;font-size:104px">Chocoladestronk</p>
+    <div class="prod" style="left:150px;right:150px;top:400px;height:470px"><img alt="" src="${img('buche-choco')}"></div>
+    <div class="pastille" style="left:790px;top:420px">19,90 €</div>
+    <p class="bande" style="top:905px">In de etalage · open 7:00–19:00</p>${pied(';bottom:40px')}</div>`;
+  const story = `<div class="v f916"><div class="filet"></div>${tete(140)}
+    <p class="acc" style="top:420px">Vandaag in de etalage</p><p class="tit" style="top:500px;font-size:132px">Chocolade&shy;stronk</p>
+    <p class="sous" style="top:650px">Chocolade en hazelnoot</p>
+    <div class="prod" style="left:80px;right:80px;top:760px;height:760px"><img alt="" src="${img('buche-choco')}"></div>
+    <p class="bande" style="top:1600px">In de etalage · open 7:00–19:00</p>${pied(';bottom:180px')}</div>`;
+  const slide = (f, n, a, k) => `<div class="v"><div class="filet"></div>${tete()}<p class="acc" style="top:236px">${a}</p><p class="tit" style="top:332px;font-size:108px">${n}</p>
+    <div class="prod" style="left:110px;right:110px;top:470px;height:620px"><img alt="" src="${img(f)}"></div><p class="bande" style="top:1130px">Onze feestselectie · ${k} van 3</p>${pied()}</div>`;
+  H = `<h1>Les vues d’un même post</h1><p class="lede">Le même modèle (« En vitrine »), dans chaque format où il peut partir. Ici avec le prix, sur le carré.</p>
+  <div class="vues">
+    <figure>${reduit(vit, 288, 360, 288 / 1080)}<figcaption><b>Post · 4:5</b><span>Facebook et Instagram, le fil</span></figcaption></figure>
+    <figure>${reduit(carre, 288, 288, 288 / 1080)}<figcaption><b>Carré · 1:1</b><span>Avec le prix : la pastille</span></figcaption></figure>
+    <figure>${reduit(story, 252, 448, 252 / 1080)}<figcaption><b>Story · 9:16</b><span>24 h, sans texte ni lien</span></figcaption></figure>
+    <figure><div class="car">${reduit(slide('galette', 'Driekoningen&shy;taart', 'Het assortiment van de feestdagen', 1), 160, 200, 160 / 1080)}${reduit(slide('cougnou', 'Cougnou', 'Vers gebakken', 2), 160, 200, 160 / 1080)}${reduit(slide('buche-cheese', 'Cheesecake&shy;stronk', 'Voor 4 à 6 personen', 3), 160, 200, 160 / 1080)}</div>
+      <figcaption><b>Carrousel · 2 à 10 images</b><span>La sélection, une image par produit, un seul post</span></figcaption></figure>
+  </div>
+  <p class="note">Dans le brief, une ligne de plus : « Le style » — un ou plusieurs modèles (le community manager les alterne, et propose celui qui sert le but), puis le format.</p>`;
+}
+document.getElementById('page').innerHTML = H;
+</script>
+</body>
+</html>

@@ -756,10 +756,24 @@ maquettes d'abord) : les écrans, la régie et Trooper lisent TF Buddy.
   l'essai du 10/12/2026 ; l'essai relit ce qu'il porte et les références de son studio (`GET …/studio/references`), et signale
   un code qu'il ne porte pas encore.
 
+**Lecture de la médiathèque de TF Buddy (11/12/2026, étape 2 lot 1, OpenAPI `docs/openapi/media.yaml` v1.3).**
+Maquettes validées par Sam (`docs/maquettes/mediatheque-tfbuddy/`). `GET …/media-library` relit la médiathèque de
+TF Buddy (`GET /api/v1/admin/media-library`, toutes ses pages, au plus toutes les dix minutes, `mar_media_tfb_sync`,
+migration 064) : un média déposé chez lui devient une fiche `source: tfbuddy` (sans fichier ici ; ses adresses sont
+les liens stables, qui servent son fichier lu chez TF Buddy, `200`, ou `503`), ses catégories manquantes s'ajoutent
+(`tfb-…`), ses codes sont ramenés à ceux du Marketing ; un média versé d'ici n'est pas doublé ; une copie que TF Buddy
+n'a plus est retirée. Une copie se modifie chez TF Buddy : `PATCH`, `DELETE`, `PUT …/thumbnail` → `409
+RESOURCE_CONFLICT`, aucune étiquette n'y est proposée. `counts.tfbuddy` et le champ `tfbuddy` de la fiche disent ce qui
+est rangé chez TF Buddy. Saisons : celles de TF Buddy ; les quatre fêtes sans code y sont des étiquettes libres
+(migration 064). Le dépôt d'un fichier reste sur le serveur du Marketing (lot 2, après le refus `MEDIA_INVALID` du
+versement). Écart : un `200` binaire n'a pas d'enveloppe (comme le `302`).
+
 Tests (`api/tests/smoke.php`, même section) : `stableUrls`, 302 vers le fichier du serveur (original, web, vignette)
 sans identité, 404 (empreinte inconnue ou mal formée), 422 (variante), correspondance des champs, envoi multipart et
 étiquettes (transport aux formes du contrat de TF Buddy), le fichier versé ne repart pas, lien signé relu de la mémoire,
-repli sur le fichier du serveur quand TF Buddy ne répond pas.
+repli sur le fichier du serveur quand TF Buddy ne répond pas ; recopie (deux pages, une fiche versée d'ici passée,
+catégories et codes, liens stables, fichier servi d'ici, 503, 409, pas de proposition, pas avant dix minutes, relecture
+qui réécrit et retire, refus de TF Buddy gardé).
 
 ## 10. Variables et clés du module (novembre 2026)
 
@@ -1488,6 +1502,38 @@ routes, de serveur à serveur, avec le jeton de service (`X-Service-Token` = `er
 | `POST /integration/franchise/prets` | `{shop, produits, variations 1..3, mises, exclure}` → `{prets, reste, jourApercu}` : sans IA, les modèles à produit du réseau × les fonds × les mises en page cochées (toutes par défaut), en diagonale, sans les clés exclues (`modele|produit|fond|mise`), 12 au plus, plus un post « La gamme » (`fp-gamme`, deux ou trois produits d'une même source, clé `fp-gamme|p1+p2|fond|gamme`) ; sans jour (relus au jour posé). Un produit hors de la gamme en cours et des campagnes : 422. **Avec ou sans prix, les promotions** (11/12/2026, maquette `panel/docs/maquettes/posts-prix-promos`) : `sansPrix` écarte la mise « Le prix » et retire le prix du visuel et du texte ; `promos` ajoute un post par produit qui a une promotion, au modèle à promotion (`fp-offre`), au premier jour ouvert où elle vaut (`jourApercu` du post, clé `…|p{id}`) ; `promotionsLues` |
 | `POST /integration/franchise/apercus` | `{shop, proposition}` → `{proposition}` : relue et redessinée (un fond, un jour, un réglage du tiroir) ; même contrôle du produit (422). Une proposition peut porter `sansPrix` et `promotion` (le numéro seul : le serveur relit la promotion, ses dates, sa mention ; finie, pas commencée au jour du post ou d'un autre produit : l'erreur est sur la proposition ; un modèle à remise ou à prix passe au modèle à promotion). La programmation (`posts`) fait la même relecture et pose l'offre de la promotion sur le post (`sfOffres`) |
 | `GET /integration/franchise/pub-options?shop=` | les options d'un dark post (`socPpOptions` de « Avec Trooper », sans « sans pub ») et le budget du mois de la boutique ; fermé : `ouvert: false` et la raison |
+
+**Le brief des posts et quatre mises en page de plus** (10/12/2026, maquettes consultant_BO `panel/docs/maquettes/assistant-cm-brief`
+et `posts-modeles`, Sam : « Code avec les recos », « Six modèles en 4:5 » ; fusionné le 11/12/2026 avec les six mises en
+page déjà en ligne, Sam : « fusionne avec ce qui est en place », « comme maquette supplémentaire ») : sans changer de chemin,
+et compatible avec un appel d'avant (tout est facultatif).
+
+- `SOC_VA_MISES` passe de six à dix : La sélection, La promotion, Le mot du boulanger et Le rendez-vous s'ajoutent à
+  Vitrine, Plein cadre, Le prix, Deux tons, La gamme et L'arche (« En vitrine » et « Plein cadre » de la maquette sont
+  celles d'en ligne). Chacune a son fond conseillé (`socVaMiseFond` : Crème, sauf la promotion Ruby, le mot Abricot,
+  le rendez-vous Noir). `…/produits` les rend toutes (`mises`) ; `…/prets` les accepte.
+- `GET …/calendrier` rend aussi `styles` (les mises en page qu'un brief peut demander : toutes sauf « La gamme », avec
+  leur fond), `buts` (les six buts, `SF_CM_BUTS`, chacun `ouvert` ou non) et `briefs` (les modèles de brief du réseau,
+  réglage `cm_briefs`, sinon six par défaut).
+- `POST …/propositions` accepte `brief` `{but, produits[], prix, promo: non|remise|offre, remise, offre, styles[]}` :
+  les produits de la gamme en cours ou d'une campagne du réseau (aucun nommé : tous ceux-là ; un autre : 422), les modèles
+  de post bornés au brief (Troop ne voit que ceux-là et ces produits), un produit par post tant qu'il en reste, la remise
+  ou l'offre du brief. Chaque proposition porte `mise` (une proposition d'avant disant `style` est lue pareil), `autres`
+  (la sélection : deux autres produits de la même gamme au plus), `fond` (celui de la mise s'il n'est pas choisi) et `sansPrix`.
+- `POST …/posts` et `…/apercus` relisent `mise`, `autres` et `sansPrix` ; sans prix, le texte du modèle perd
+  « {prix} € » (`sfSansPrix`) et le post le garde (`fields.sansPrix`) ; « Le prix » n'est pas choisi pour un brief sans prix ;
+  un modèle à prix promotionnel ne part pas sans prix.
+- `buts` porte `ouvert` (`sfCmButOuvert`) : un but n'est ouvert que si un modèle de post de l'agent le sert (aujourd'hui,
+  « un événement » est fermé tant que le seul modèle d'événement demande une photo déposée) ; `briefs` ne garde que les
+  modèles de brief qui ont un modèle de post.
+- **Les photos de la Médiathèque d'abord** (10/12/2026, Sam : « prendre aussi et surtout les fichiers de la Médiathèque
+  (swagger) » ; `src/mediateka.php`) : le visuel d'un post (et les deux autres produits d'une sélection) prend d'abord une
+  photo de la Médiathèque de TF Buddy (`GET /media-library?product_id=&kind=image`, admin, lecture seule ; puis
+  `/media-library/{id}/preview?variant=web`, l'original si la variante manque), sinon la photo du webshop comme avant.
+  Retenue : une image du produit, ni archivée ni périmée (`valid_until`), du magasin ou du réseau ; d'abord celle du
+  magasin, puis l'usage réseaux sociaux, puis détourée (`cutout`) pour les mises en page qui posent le produit seul (toutes sauf
+  « Plein cadre »), puis la plus récente. Une photo détourée n'est pas détourée une seconde fois. Une lecture par produit et par
+  requête. Codé sur le contrat du swagger de test de TF Buddy, simulé à la recette : pas encore vu sur le vrai TF Buddy.
 
 Ce que ces routes tiennent, et que la recette vérifie :
 

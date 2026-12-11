@@ -87,7 +87,7 @@ export default function MediaPicker({
         {busy ? <p className="muted">Versement dans la médiathèque…</p> : null}
         <div className="mpick__body">
           {source === 'mediatheque' ? (
-            <LibraryFiles library={library.data ?? null} initialSearch={initialSearch} onPick={(asset) => onPick(pickedFromAsset(asset), null, asset)} onError={setError} />
+            <LibraryFiles library={library.data ?? null} libraryRead={library.data !== null || library.error !== null} initialSearch={initialSearch} onPick={(asset) => onPick(pickedFromAsset(asset), null, asset)} onError={setError} />
           ) : (
             <SourceBrowser source={source} initialSearch={initialSearch} selectedKey={busy} onSelect={(item) => void pickExternal(item)} />
           )}
@@ -100,11 +100,14 @@ export default function MediaPicker({
 /** Les images de la médiathèque, avec un dépôt direct : l'image déposée est aussitôt choisie. */
 function LibraryFiles({
   library,
+  libraryRead,
   initialSearch,
   onPick,
   onError,
 }: {
   library: api.MediaLibrary | null
+  /** La médiathèque a répondu (ou échoué) : en la lisant, le serveur a relu celle de TF Buddy. */
+  libraryRead: boolean
   initialSearch: string
   onPick: (asset: MediaAsset) => void
   onError: (message: string | null) => void
@@ -124,6 +127,7 @@ function LibraryFiles({
   }, [search])
 
   useEffect(() => {
+    if (!libraryRead) return
     let cancelled = false
     setLoading(true)
     api
@@ -138,7 +142,7 @@ function LibraryFiles({
     return () => {
       cancelled = true
     }
-  }, [name, category, onError])
+  }, [name, category, onError, libraryRead])
 
   async function more() {
     if (!page) return
@@ -197,7 +201,9 @@ function LibraryFiles({
         />
       </div>
       <p className="muted media__count">
-        {loading && !list.length ? 'Chargement…' : `${page?.total ?? 0} image${(page?.total ?? 0) > 1 ? 's' : ''} dans la médiathèque`}
+        {loading && !list.length
+          ? 'Chargement…'
+          : `${page?.total ?? 0} image${(page?.total ?? 0) > 1 ? 's' : ''} dans la médiathèque${library && library.counts.all > 0 && library.counts.tfbuddy >= library.counts.all ? ' de TF Buddy' : ''}`}
       </p>
       <div className="media__grid">
         {list.map((item) => (

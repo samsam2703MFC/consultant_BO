@@ -345,7 +345,12 @@ class BaseRepository {
      */
     private function logError(PDOException $e): void {
         $date = date("Y-m-d H:i:s");
-        error_log("[$date] MYSQL ERROR: {$e->getMessage()}\n", 3, __DIR__ . "/../../Log/mysql_error.log");
+        $line = "[$date] MYSQL ERROR: {$e->getMessage()}\n";
+        // Fichier illisible en écriture (11/12/2026 : à root depuis le 16/11) : l'erreur part dans le journal PHP
+        // plutôt que d'être perdue.
+        if (!@error_log($line, 3, __DIR__ . "/../../Log/mysql_error.log")) {
+            error_log(rtrim($line));
+        }
     }
 
     // Helper budujący klauzulę WHERE

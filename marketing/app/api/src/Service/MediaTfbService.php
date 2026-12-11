@@ -77,15 +77,98 @@ final class MediaTfbService
     private const LINK_TTL = 840;
     private const LINK_MARGIN = 120;
 
+    /** La médiathèque de TF Buddy est relue au plus toutes les dix minutes (ouverture de la médiathèque, sélecteurs). */
+    public const MIRROR_MAX_AGE = 600;
+
+    /** Pages de 24 médias lues à chaque recopie, au plus ; au-delà, rien n'est retiré (la liste n'a pas été vue en entier). */
+    private const MIRROR_MAX_PAGES = 50;
+
+    /** Lien stable d'un média recopié, TF Buddy muet : il n'a pas de fichier ici pour répondre à sa place. */
+    public const UNAVAILABLE = '';
+
     /** Le client de l'ERP : celui du module, sinon le compte admin TFBuddy de Social (`ErpClient::network()`). */
     private readonly ErpClient $erp;
+
+    /** Un compte est là (reçu, celui du module ou celui de Social) : sans lui, aucune lecture n'est tentée. */
+    private readonly bool $hasAccount;
+
+    /** Un fichier servi pour une copie : 60 Mio au plus (TF Buddy en accepte 40). */
+    private const COPY_MAX_BYTES = 60 * 1024 * 1024;
+
+    /** @var callable(string): array{0:int, 1:string, 2:string} lit une adresse : [statut HTTP, corps, type] */
+    private $download;
 
     public function __construct(
         private readonly MediaTfbRepository $repository = new MediaTfbRepository(),
         private readonly MediaRepository $media = new MediaRepository(),
         ?ErpClient $erp = null,
+        ?callable $download = null,
     ) {
-        $this->erp = $erp ?? ErpClient::network() ?? new ErpClient();
+        $network = $erp ?? ErpClient::network();
+        $this->hasAccount = $network !== null;
+        $this->erp = $network ?? new ErpClient();
+        $this->download = $download ?? self::curlDownload(...);
+    }
+
+    /**
+     * Ce que le lien stable répond. Un fichier du Marketing : une redirection (vers TF Buddy s'il y a été versé, sinon
+     * vers le fichier du serveur, `link()`). Un média recopié de TF Buddy : son fichier, lu chez TF Buddy et servi d'ici
+     * — sur l'adresse du module, une image se dessine dans un post, s'imprime dans un catalogue et se copie dans la régie
+     * comme les autres (une redirection vers un autre hôte en empêcherait le dessin).
+     *
+     * @return array{kind:'missing'}|array{kind:'unavailable'}|array{kind:'redirect', location:string}|array{kind:'file', bytes:string, type:string}
+     */
+    public function serve(string $sha256, string $variant): array
+    {
+        $row = $this->repository->findForLink($sha256);
+        if ($row === null) {
+            return ['kind' => 'missing'];
+        }
+        $location = $this->link($sha256, $variant);
+        if ($location === null) {
+            return ['kind' => 'missing'];
+        }
+        if ($location === self::UNAVAILABLE) {
+            return ['kind' => 'unavailable'];
+        }
+        if ($row['file_path'] !== '') {
+            return ['kind' => 'redirect', 'location' => $location];
+        }
+        try {
+            [$status, $bytes, $type] = ($this->download)($location);
+        } catch (Throwable) {
+            return ['kind' => 'unavailable'];
+        }
+        if ($status !== 200 || $bytes === '') {
+            return ['kind' => 'unavailable'];
+        }
+        $type = preg_match('#^(image|video)/[a-z0-9.+-]+$#', strtolower(trim(explode(';', $type)[0]))) === 1
+            ? strtolower(trim(explode(';', $type)[0])) : self::mimeOf($bytes);
+
+        return ['kind' => 'file', 'bytes' => $bytes, 'type' => $type];
+    }
+
+    /** @return array{0:int, 1:string, 2:string} */
+    private static function curlDownload(string $url): array
+    {
+        if (preg_match('#^https://#', $url) !== 1 || !function_exists('curl_init')) {
+            return [0, '', ''];
+        }
+        $curl = curl_init($url);
+        curl_setopt_array($curl, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_TIMEOUT        => 30,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_MAXFILESIZE    => self::COPY_MAX_BYTES,
+            CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+        ]);
+        $body = curl_exec($curl);
+        $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+        $type = (string) curl_getinfo($curl, CURLINFO_CONTENT_TYPE);
+        curl_close($curl);
+
+        return [is_string($body) ? $status : 0, is_string($body) && strlen($body) <= self::COPY_MAX_BYTES ? $body : '', $type];
     }
 
     /** Le compte dont l'envoi se sert, en mots. */
@@ -179,6 +262,190 @@ final class MediaTfbService
         }
 
         return $vocabulary;
+    }
+
+    /**
+     * Recopie la médiathèque de TF Buddy (étape 2, 11/12/2026) : chaque média qu'il porte et que le Marketing n'y a pas
+     * versé devient une fiche ici (source `tfbuddy`, sans fichier ; ses adresses sont les liens stables), créée ou
+     * réécrite ; ses catégories manquantes sont ajoutées ; une copie dont TF Buddy n'a plus le média est retirée (si la
+     * liste a été lue en entier). Les médias versés d'ici ne sont pas touchés. Lève si TF Buddy refuse la liste.
+     *
+     * @return array{read:int, created:int, updated:int, skipped:int, archived:int, complete:bool}
+     */
+    public function mirror(): array
+    {
+        $items = [];
+        $tags  = [];
+        $page  = 1;
+        $pages = 1;
+        do {
+            $payload = $this->erp->get('/api/v1/admin/media-library', ['page' => $page]);
+            $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+            foreach (is_array($data['tags'] ?? null) ? $data['tags'] : [] as $tag) {
+                if (is_array($tag) && is_int($tag['id'] ?? null) && is_string($tag['name'] ?? null)) {
+                    $tags[$tag['id']] = $tag['name'];
+                }
+            }
+            foreach (is_array($data['items'] ?? null) ? $data['items'] : [] as $item) {
+                if (is_array($item) && is_int($item['id'] ?? null) && $item['id'] > 0) {
+                    $items[$item['id']] = $item;
+                }
+            }
+            $pages = max(1, (int) ($data['pages'] ?? 1));
+            $page++;
+        } while ($page <= $pages && $page <= self::MIRROR_MAX_PAGES);
+        $complete = $page > $pages;
+
+        // Les noms des produits (références du studio) : une étiquette produit montre un nom, pas un numéro.
+        $products = [];
+        try {
+            foreach ((array) ($this->studioReferences()['products'] ?? []) as $product) {
+                $name = is_array($product) ? ($product['name'] ?? $product['label'] ?? $product['title'] ?? null) : null;
+                if (is_array($product) && is_int($product['id'] ?? null) && is_string($name)) {
+                    $products[$product['id']] = $name;
+                }
+            }
+        } catch (Throwable) {
+            // Sans les noms, les produits restent liés par leur numéro.
+        }
+
+        $created = $updated = $skipped = 0;
+        foreach ($items as $tfbId => $item) {
+            $linked = $this->repository->mediaForTfb($tfbId);
+            if ($linked !== null && $linked['source'] !== 'tfbuddy') {
+                $skipped++;     // Versé d'ici : la fiche du Marketing reste celle qui compte.
+                continue;
+            }
+            $id = $this->repository->saveCopy($tfbId, $linked['id'] ?? null, $this->copyRow($item));
+            $linked === null ? $created++ : $updated++;
+            foreach ($this->copyTags($item, $tags, $products) as $family => $values) {
+                $this->media->replaceTags($id, $family, $values, 0);
+            }
+        }
+        $archived = $complete ? $this->repository->archiveCopiesExcept(array_keys($items)) : 0;
+
+        return ['read' => count($items), 'created' => $created, 'updated' => $updated, 'skipped' => $skipped,
+            'archived' => $archived, 'complete' => $complete];
+    }
+
+    /**
+     * La recopie, si la dernière demande a plus de `$maxAge` secondes et qu'aucune autre n'est en cours. Null : rien
+     * n'a été demandé (pas de compte, trop tôt, déjà en cours) ou TF Buddy a refusé (la raison est gardée).
+     *
+     * @return array<string,mixed>|null
+     */
+    public function mirrorIfStale(int $maxAge = self::MIRROR_MAX_AGE): ?array
+    {
+        if (!$this->hasAccount) {
+            return null;
+        }
+        $state = $this->repository->syncState();
+        if ($state !== null && $state['age'] !== null && (int) $state['age'] < $maxAge) {
+            return null;
+        }
+        if (!$this->repository->lock()) {
+            return null;
+        }
+        try {
+            $result = $this->mirror();
+            $this->repository->markChecked($result['read'], null);
+
+            return $result;
+        } catch (Throwable $e) {
+            $this->repository->markChecked(null, $e->getMessage());
+
+            return null;
+        } finally {
+            $this->repository->unlock();
+        }
+    }
+
+    /**
+     * Les colonnes de la copie d'un média de TF Buddy : ses codes ramenés à ceux du Marketing, ses catégories (par
+     * leur libellé, créées si elles manquent), sa boutique par son numéro dans l'ERP.
+     *
+     * @param array<string,mixed> $item
+     * @return array<string,mixed>
+     */
+    private function copyRow(array $item): array
+    {
+        $mime = is_string($item['mime_type'] ?? null) && $item['mime_type'] !== '' ? substr($item['mime_type'], 0, 60) : 'application/octet-stream';
+        $kind = str_starts_with($mime, 'video/') ? 'video' : 'image';
+        $category = is_string($item['category'] ?? null) && trim($item['category']) !== '' ? $this->repository->categoryFor(trim($item['category']), null) : null;
+        $subcategory = $category !== null && is_string($item['subcategory'] ?? null) && trim($item['subcategory']) !== ''
+            ? $this->repository->categoryFor(trim($item['subcategory']), $category) : null;
+        $name = self::text($item['title'] ?? null, 200)
+            ?? self::text(is_string($item['original_name'] ?? null) ? pathinfo($item['original_name'], PATHINFO_FILENAME) : null, 200)
+            ?? ($kind === 'video' ? 'Vidéo' : 'Photo');
+        $created = null;
+        if (is_string($item['created_at'] ?? null) && $item['created_at'] !== '') {
+            try {
+                $created = (new \DateTimeImmutable($item['created_at']))->setTimezone(new \DateTimeZone(date_default_timezone_get()))->format('Y-m-d H:i:s');
+            } catch (Throwable) {
+                $created = null;
+            }
+        }
+        $positive = static fn (mixed $v): ?int => is_int($v) && $v > 0 ? $v : null;
+
+        return [
+            'kind'             => $kind,
+            'mime'             => $mime,
+            'bytes'            => $positive($item['size_bytes'] ?? null) ?? 0,
+            'width'            => $positive($item['width'] ?? null),
+            'height'           => $positive($item['height'] ?? null),
+            'name'             => $name,
+            'category_code'    => $category,
+            'subcategory_code' => $subcategory,
+            'season_code'      => is_string($item['season'] ?? null) ? (array_flip(self::TFB_SEASONS)[$item['season']] ?? null) : null,
+            'shop_id'          => ($erpShop = $positive($item['shop_id'] ?? null)) !== null ? $this->repository->shopForErp($erpShop) : null,
+            'valid_until'      => is_string($item['valid_until'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $item['valid_until']) === 1 ? $item['valid_until'] : null,
+            'cutout'           => (int) ($item['cutout'] ?? 0) === 1 ? 1 : 0,
+            'created_at'       => $created,
+        ];
+    }
+
+    /**
+     * Les étiquettes de la copie, famille par famille (valeur → libellé) : moments et usages ramenés aux codes du
+     * Marketing (un code inconnu est laissé), produits (avec leur nom quand le studio le donne), étiquettes libres.
+     *
+     * @param array<string,mixed> $item
+     * @param array<int,string>   $tags     numéro → nom des étiquettes de TF Buddy
+     * @param array<int,string>   $products numéro → nom des produits
+     * @return array<string, array<string,?string>>
+     */
+    private function copyTags(array $item, array $tags, array $products): array
+    {
+        $codes = static function (mixed $values, array $map): array {
+            $out = [];
+            foreach (is_array($values) ? $values : [] as $value) {
+                if (is_string($value) && isset($map[$value])) {
+                    $out[$map[$value]] = null;
+                }
+            }
+
+            return $out;
+        };
+        $productIds = array_merge(is_array($item['product_ids'] ?? null) ? $item['product_ids'] : [], [$item['product_id'] ?? null]);
+        $produits = [];
+        foreach ($productIds as $pid) {
+            if (is_int($pid) && $pid > 0) {
+                $produits[(string) $pid] = isset($products[$pid]) ? mb_substr($products[$pid], 0, 200) : null;
+            }
+        }
+        $libres = [];
+        foreach (is_array($item['tag_ids'] ?? null) ? $item['tag_ids'] : [] as $tagId) {
+            $tag = is_int($tagId) && isset($tags[$tagId]) ? MediaService::freeTag($tags[$tagId]) : null;
+            if ($tag !== null) {
+                $libres[$tag] = null;
+            }
+        }
+
+        return [
+            'moment'  => $codes($item['moments'] ?? [], array_flip(self::TFB_MOMENTS)),
+            'usage'   => $codes($item['usages'] ?? [], array_flip(self::TFB_USAGES)),
+            'produit' => $produits,
+            'libre'   => $libres,
+        ];
     }
 
     /** @return list<array<string,mixed>> */
@@ -440,7 +707,8 @@ final class MediaTfbService
     /**
      * Le lien stable d'un fichier : l'adresse où rediriger. Un lien signé de TF Buddy quand le fichier
      * y a été versé (gardé tant qu'il vaut), sinon — ou si TF Buddy ne répond pas — le fichier du
-     * serveur, qui reste le repli. Null : empreinte inconnue.
+     * serveur, qui reste le repli. Null : empreinte inconnue ; `UNAVAILABLE` : un média recopié de TF Buddy
+     * quand TF Buddy ne donne pas de lien (il n'a pas de fichier ici).
      */
     public function link(string $sha256, string $variant): ?string
     {
@@ -466,6 +734,9 @@ final class MediaTfbService
             }
         }
 
+        if ($row['file_path'] === '') {
+            return self::UNAVAILABLE;   // Un média recopié de TF Buddy : pas de fichier ici.
+        }
         $path = match ($variant) {
             'web'       => $row['web_path'] ?? $row['file_path'],
             'thumbnail' => $row['thumb_path'] ?? $row['web_path'] ?? $row['file_path'],

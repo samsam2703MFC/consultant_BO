@@ -3,10 +3,10 @@
  * (visites.js), jamais ici ; l'API n'est jamais mise en cache par le worker. Portée : /controle/. */
 'use strict';
 
-const VERSION = 'controle-v3';
+const VERSION = 'controle-v4';
 // Les cartes du dashboard magasin (l'année face à l'an passé, les six leviers) : leur script et leur style ;
-// la traduction néerlandaise de la tablette (visites-nl.js).
-const COQUILLE = ['./', 'index.html', 'manifest.json', '../assets/js/visites.js', '../assets/js/visites-nl.js', '../assets/js/cartes-magasin.js', '../assets/ds/global.css', '../assets/css/controles-photo.css',
+// la traduction néerlandaise de la tablette (visites-nl.js) ; l'enregistrement de la visite (visites-enreg.js, lot 3, 10/12/2026).
+const COQUILLE = ['./', 'index.html', 'manifest.json', '../assets/js/visites.js', '../assets/js/visites-nl.js', '../assets/js/visites-enreg.js', '../assets/js/cartes-magasin.js', '../assets/ds/global.css', '../assets/css/controles-photo.css',
   '../assets/css/cartes-magasin.css', '../assets/img/logo.png'];
 
 self.addEventListener('install', e => {

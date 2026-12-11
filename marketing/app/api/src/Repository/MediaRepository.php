@@ -31,13 +31,14 @@ final class MediaRepository
                m.subcategory_code, sc.label AS subcategory_label,
                m.season_code, se.label AS season_label,
                m.offer_item_id, oi.name AS offer_item_name,
-               m.shop_id, sh.name AS shop_name, m.valid_until
+               m.shop_id, sh.name AS shop_name, m.valid_until, tf.tfb_id
           FROM mar_media m
           LEFT JOIN mar_media_category c  ON c.code  = m.category_code
           LEFT JOIN mar_media_category sc ON sc.code = m.subcategory_code
           LEFT JOIN mar_media_season   se ON se.code = m.season_code
           LEFT JOIN mar_offer_item     oi ON oi.id   = m.offer_item_id
           LEFT JOIN mar_shop           sh ON sh.id   = m.shop_id
+          LEFT JOIN mar_media_tfb      tf ON tf.media_id = m.id AND tf.status = 'sent'
         SQL;
 
     /**
@@ -144,17 +145,20 @@ final class MediaRepository
         )->fetchAll();
     }
 
-    /** @return array{all:int, uncategorized:int, archived:int, proposals:int} */
+    /** @return array{tfbuddy:int, all:int, uncategorized:int, archived:int, proposals:int} */
     public function counts(): array
     {
         $row = Database::connection()->query(
             'SELECT SUM(archived_at IS NULL) AS all_files,
                     SUM(archived_at IS NULL AND category_code IS NULL) AS uncategorized,
-                    SUM(archived_at IS NOT NULL) AS archived
+                    SUM(archived_at IS NOT NULL) AS archived,
+                    SUM(archived_at IS NULL AND EXISTS (SELECT 1 FROM mar_media_tfb t WHERE t.media_id = mar_media.id AND t.status = \'sent\')) AS tfbuddy
                FROM mar_media'
         )->fetch();
 
         return [
+            // Rangés dans la médiathèque de TF Buddy (versés d'ici ou recopiés de là-bas), hors retirés.
+            'tfbuddy'       => (int) ($row['tfbuddy'] ?? 0),
             'all'           => (int) ($row['all_files'] ?? 0),
             'uncategorized' => (int) ($row['uncategorized'] ?? 0),
             'archived'      => (int) ($row['archived'] ?? 0),
