@@ -17,5 +17,9 @@ feta, écrit ainsi (pas « feta »). L'ERP met un peu d'aneth (« koper ») dans
 Le 10/12/2026, la quiche aux légumes 1410008 a été sautée à l'envoi : TF Buddy la nomme « Tian de Legumes » (son nom de
 base). Sam a demandé de l'écrire sous ce nom (plan 2026-12-10b).
 
+Le 11/12/2026 (plan 2026-12-11) : la Quiche saumon & épinards est écrite d'après l'ERP n° 456 (19 cm, avec épinards).
+Les deux autres ont une recette créée (`../recettes-centrale/LISEZMOI.md`, ingrédients naturels) et leur texte prêt
+dans `non_envoyes` : il s'écrit quand la centrale les produit.
+
 Envoi : Actions › « Envoi — fiches produits à TF Buddy » › Run workflow, `plan` = `fiches-quiches`, `confirmer` =
 `essai` puis `ECRIRE`. Tests : `php consultant/bin/tests_fiches_produits.php`.
