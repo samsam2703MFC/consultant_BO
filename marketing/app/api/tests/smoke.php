@@ -183,14 +183,8 @@ check('le contrôleur frontal ouvre le tampon avant tout (un avertissement affic
 // 10/12/2026 : sans compte du Marketing (MAR_ERP_API_BASE non réglé en production), chaque lecture du catalogue
 // repassait par Social une par une, et la vérification d'un catalogue dépassait les 45 s du dashboard.
 echo "\nLe repli par le compte de Social, en parallèle\n";
-$fauxDossier = sys_get_temp_dir() . '/mar-faux-tfb-' . getmypid();
-@mkdir($fauxDossier);
-file_put_contents($fauxDossier . '/r.php', '<?php usleep(1500000); header("Content-Type: application/json");'
-    . ' if (($_SERVER["HTTP_AUTHORIZATION"] ?? "") !== "Bearer jeton-ok") { http_response_code(401); echo "{}"; return; }'
-    . ' if (str_contains($_SERVER["REQUEST_URI"], "casse")) { http_response_code(500); echo "x"; return; }'
-    . ' echo json_encode(["data" => [["uri" => $_SERVER["REQUEST_URI"]]]]);');
 $fauxPort = 18700 + random_int(0, 90);
-$fauxServeur = proc_open(['php', '-S', '127.0.0.1:' . $fauxPort, $fauxDossier . '/r.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $fauxTubes, null, ['PHP_CLI_SERVER_WORKERS' => '10'] + getenv());
+$fauxServeur = proc_open(['php', __DIR__ . '/faux_tfbuddy.php', (string) $fauxPort], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $fauxTubes);
 // Prêt quand il accepte une connexion (5 s au plus) : une machine chargée le lance plus lentement.
 for ($fauxEssai = 0; $fauxEssai < 50; $fauxEssai++) {
     $fauxSonde = @fsockopen('127.0.0.1', $fauxPort, $fauxErrNo, $fauxErr, 0.1);
@@ -208,7 +202,7 @@ $fauxReq['casse'] = ['/api/v1/casse', ['a' => 1]];
 $fauxT = microtime(true);
 $fauxR = \Marketing\Repository\WebshopCatalogueRepository::socialEnsemble('http://127.0.0.1:' . $fauxPort . '/api/v1', 'jeton-ok', $fauxReq);
 $fauxDuree = microtime(true) - $fauxT;
-// Le faux serveur de PHP n'en sert que trois ou quatre à la fois : l'une après l'autre, ce serait 13,5 s.
+// Le faux serveur les sert toutes à la fois : ensemble, 3 s environ (8 connexions, puis la 9e) ; l'une après l'autre, 13,5 s.
 check('neuf lectures de 1,5 s chacune : ensemble, pas l\'une après l\'autre', $fauxDuree < 8.0, sprintf('%.1f s', $fauxDuree));
 check('… chacune rendue sous sa clé, une réponse en échec laissée de côté',
     count($fauxR) === 8 && ($fauxR['k5']['data'][0]['uri'] ?? '') === '/api/v1/admin/promotions/bundles/5' && !isset($fauxR['casse']), json_encode(array_keys($fauxR)));
@@ -216,8 +210,6 @@ check('un jeton refusé (401) : rien de rendu, lire() le retente avec un jeton n
     \Marketing\Repository\WebshopCatalogueRepository::socialEnsemble('http://127.0.0.1:' . $fauxPort . '/api/v1', 'mauvais', ['a' => ['/x', []], 'b' => ['/y', []]]) === []);
 proc_terminate($fauxServeur);
 proc_close($fauxServeur);
-@unlink($fauxDossier . '/r.php');
-@rmdir($fauxDossier);
 
 // --- Fermeture par défaut -------------------------------------------------
 echo "\nAuthentification\n";
