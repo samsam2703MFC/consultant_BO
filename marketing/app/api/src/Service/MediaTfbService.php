@@ -83,6 +83,9 @@ final class MediaTfbService
     /** Pages de 24 médias lues à chaque recopie, au plus ; au-delà, rien n'est retiré (la liste n'a pas été vue en entier). */
     private const MIRROR_MAX_PAGES = 50;
 
+    /** La raison gardée quand le serveur n'a aucun compte TF Buddy (ni celui du module, ni celui de Social). */
+    public const NO_ACCOUNT = 'aucun compte TF Buddy sur ce serveur (ni celui du module, ni celui de Social)';
+
     /** Lien stable d'un média recopié, TF Buddy muet : il n'a pas de fichier ici pour répondre à sa place. */
     public const UNAVAILABLE = '';
 
@@ -330,6 +333,12 @@ final class MediaTfbService
             'archived' => $archived, 'complete' => $complete];
     }
 
+    /** La raison gardée quand une recopie échoue : la classe de l'erreur et son message. */
+    public static function failure(Throwable $e): string
+    {
+        return (new \ReflectionClass($e))->getShortName() . ' : ' . $e->getMessage();
+    }
+
     /**
      * La recopie, si la dernière demande a plus de `$maxAge` secondes et qu'aucune autre n'est en cours. Null : rien
      * n'a été demandé (pas de compte, trop tôt, déjà en cours) ou TF Buddy a refusé (la raison est gardée).
@@ -338,11 +347,14 @@ final class MediaTfbService
      */
     public function mirrorIfStale(int $maxAge = self::MIRROR_MAX_AGE): ?array
     {
-        if (!$this->hasAccount) {
-            return null;
-        }
         $state = $this->repository->syncState();
         if ($state !== null && $state['age'] !== null && (int) $state['age'] < $maxAge) {
+            return null;
+        }
+        if (!$this->hasAccount) {
+            // Gardé pour l'essai du versement : sans cette trace, une recopie qui ne part pas ne se voit pas.
+            $this->repository->markChecked(null, self::NO_ACCOUNT);
+
             return null;
         }
         if (!$this->repository->lock()) {
@@ -354,7 +366,7 @@ final class MediaTfbService
 
             return $result;
         } catch (Throwable $e) {
-            $this->repository->markChecked(null, $e->getMessage());
+            $this->repository->markChecked(null, self::failure($e));
 
             return null;
         } finally {

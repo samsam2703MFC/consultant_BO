@@ -4350,6 +4350,15 @@ if (function_exists('imagecreatetruecolor')) {
         array_key_exists('r', $refus) && $refus['r'] === null && is_string($refus['etat']['error'] ?? null) && (int) ($refus['etat']['items'] ?? 0) === 1
             && (int) $pdo->query("SELECT COUNT(*) FROM mar_media WHERE source = 'tfbuddy' AND archived_at IS NULL")->fetchColumn() === 1,
         json_encode($refus['etat'] ?? null));
+    if (\Marketing\Support\ErpClient::network() === null) {
+        // Sans compte TF Buddy (cette base de test n'en a pas) : la recopie ne part pas, et la raison est gardée.
+        $pdo->exec('DELETE FROM mar_media_tfb_sync');
+        $sansCompte = (new MediaTfbService())->mirrorIfStale(0);
+        $etatSansCompte = (new MediaTfbRepository())->syncState();
+        check('recopie sans compte TF Buddy : rien n\'est lu, la raison est gardée pour l\'essai du versement',
+            $sansCompte === null && ($etatSansCompte['error'] ?? null) === MediaTfbService::NO_ACCOUNT && is_array($etatSansCompte) && array_key_exists('synced_at', $etatSansCompte) && $etatSansCompte['synced_at'] === null,
+            json_encode($etatSansCompte, JSON_UNESCAPED_UNICODE));
+    }
     $pdo->exec("DELETE FROM mar_media WHERE source = 'tfbuddy'");
     $pdo->exec("DELETE FROM mar_media_category WHERE code LIKE 'tfb-%'");
     $pdo->exec('DELETE FROM mar_media_tfb_sync');
