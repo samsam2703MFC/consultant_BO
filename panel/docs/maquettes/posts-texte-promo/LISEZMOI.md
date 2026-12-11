@@ -1,0 +1,60 @@
+# Le texte des posts en promotion du réseau (maquette, 11/12/2026)
+
+Sam, après la vérification en ligne des posts prêts avec les vraies promotions de TF Buddy : « Corriger aussi le texte
+des posts promo ».
+
+La vérification (une sonde en lecture seule, le 11/12/2026, rien d'écrit ni dans la base ni dans TF Buddy) a relu les
+posts prêts des quatre boutiques. Les textes « Aujourd'hui » de la maquette sont ceux qu'elle a lus, sauf le cas 3,
+déduit du code (aucune promotion sans dates n'est dans une gamme en vente aujourd'hui).
+
+| Fichier | Ce que c'est |
+|---|---|
+| `avant-apres.png` | Les trois cas, la carte du dashboard et le texte publié, aujourd'hui à gauche, proposé à droite |
+| `maquette.html`, `capturer.cjs` | La page et sa capture (`node capturer.cjs`) |
+| `img/` | Les visuels rendus en ligne par la sonde |
+
+## Ce qui est proposé
+
+1. **Une promotion déjà commencée** se dit « jusqu'au 31/01 », plus « du 18/10 au 31/01 » ; la mention ne répète plus
+   les dates quand le texte du modèle les dit déjà (« Offre valable dans toutes les boutiques. »). Le libellé de TF Buddy
+   finit par un point.
+2. **Une promotion dont le cadeau est un autre produit** (#39 : 20 cougnous achetés, le sapin offert) ne se propose que
+   sur le produit offert : « 1 offert » y est vrai. Sur les cougnous de Corbais reste la promotion 4+1 (#24).
+3. **Une promotion sans dates dans TF Buddy** n'a plus de période inventée (la semaine qui suit le post), ni au texte ni
+   au bandeau du visuel.
+4. **Sur la carte du dashboard**, les lignes du texte restent des lignes (comme sur Facebook et Instagram), au lieu de se
+   coller en une phrase sans ponctuation.
+
+Ce qui ne change pas : les autres posts, le texte des modèles du réseau, et le bandeau du visuel d'une promotion déjà
+commencée (il garde « du … au … », voir la question 2).
+
+## Les questions
+
+1. Les quatre points ci-dessus : oui ?
+2. Le bandeau du visuel d'une promotion déjà commencée : le laisser « du dimanche 18 octobre au dimanche 31 janvier »,
+   ou dire aussi « jusqu'au dimanche 31 janvier » comme le texte ?
+
+Pas tranché ici, à part : à Halle, le visuel est en néerlandais et le texte du post en français.
+
+## Validé et codé (11/12/2026)
+
+Sam : « Oui, bandeau jusqu'au » (les quatre points, et le bandeau d'une promotion déjà commencée dit « Jusqu'au … »), puis
+« Halle toujours tout en néerlandais ».
+
+- **Le texte** (`marketing/app/api/social/src/franchise.php` : `sfPeriodeTexte`, `sfPoint`, `sfAjouterPromo`, `sfLangue` ;
+  le même dans l'aperçu des posts prêts, `sfCmNormaliser` d'`assistant.php`, et dans le post créé, `sfPostCreer`) : une
+  promotion du réseau déjà commencée dit « jusqu'au … » (« tot … ») ; sans dates chez TF Buddy, aucune période ; le libellé
+  finit par un point ; la mention sans dates quand le texte du modèle les dit.
+- **Le cadeau** (`socPromotionNorm` de `catalogue.php`, champ `cadeau` ; `sfPromotionsDe`) : une promotion dont le produit
+  offert n'est pas celui qu'on achète ne se propose que sur le produit offert (les posts prêts et « Créer un post »).
+- **Le bandeau** (`socVaPeriode` de `visuel_affiche.php`, avec le jour du post) : « Jusqu'au mercredi 30 décembre » une
+  fois commencée ; rien sans dates.
+- **Halle, en néerlandais** : une boutique dont la première langue est le néerlandais voit le texte néerlandais du modèle
+  dans la carte des posts prêts, et les posts de l'Assistant IA partent en néerlandais seul (le texte français vide,
+  `socMessage` ne publie que le néerlandais). La promotion a sa forme courte et son libellé en néerlandais (`courtNl`,
+  `libelleNl` : « 1 gratis », « 4 + 1 gratis (Cougnou) »), sur la pastille et au texte. Les noms des produits restent ceux
+  de TF Buddy (`nameNl` s'il y en a un).
+- **La carte du dashboard** : `.ia-post .t` garde ses lignes (`white-space: pre-line`, `panel/public/dashboard/dashboard.css`).
+
+`code-apres.png` (`node capturer-code.cjs`, page `code.html`) : les trois cas rendus par le vrai code (`code/rendre.php`,
+textes dans `code/textes.json`). Tests : `php marketing/app/api/social/bin/tests.php` (1085 ok, deux fois de suite).

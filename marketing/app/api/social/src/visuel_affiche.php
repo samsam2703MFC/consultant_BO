@@ -98,14 +98,14 @@ const SOC_VA_OFFRES_NL = ['1 acheté = 1 offert' => '1 gekocht = 1 gratis'];
 
 const SOC_VA_TEXTES = [
     'fr' => ['vitrine' => 'En vitrine', 'ouvert' => 'Ouvert', 'auLieu' => '%s € au lieu de %s €', 'piece' => '%s € la pièce', 'promo' => 'au lieu de %s €',
-        'bientot' => 'À très vite en boutique', 'du' => 'Du %s au %s', 'le' => 'Le %s', 'webshop' => 'En boutique et au webshop',
+        'bientot' => 'À très vite en boutique', 'du' => 'Du %s au %s', 'jusque' => 'Jusqu’au %s', 'le' => 'Le %s', 'webshop' => 'En boutique et au webshop',
         'selection' => 'Notre sélection', 'equipe' => '— L’équipe de %s',
         // « Le mot du boulanger » sans phrase du réseau (`visual.quote` du modèle) : des phrases de la marque, sans fait à vérifier.
         'mots' => ['Préparé avec soin, pour vous, par toute l’équipe.', 'Le goût des bonnes choses, tout simplement.', 'Un petit plaisir qui fait la journée.'],
         'jours' => ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'],
         'mois' => ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']],
     'nl' => ['vitrine' => 'In de etalage', 'ouvert' => 'Open', 'auLieu' => '%s € i.p.v. %s €', 'piece' => '%s € per stuk', 'promo' => 'i.p.v. %s €',
-        'bientot' => 'Tot snel in de winkel', 'du' => 'Van %s tot %s', 'le' => 'Op %s', 'webshop' => 'In de winkel en in de webshop',
+        'bientot' => 'Tot snel in de winkel', 'du' => 'Van %s tot %s', 'jusque' => 'Tot %s', 'le' => 'Op %s', 'webshop' => 'In de winkel en in de webshop',
         'selection' => 'Onze selectie', 'equipe' => '— Het team van %s',
         'mots' => ['Met zorg voor u gemaakt, door het hele team.', 'De smaak van lekkere dingen, gewoon.', 'Een klein plezier dat je dag goed maakt.'],
         'jours' => ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'],
@@ -136,10 +136,15 @@ function socVaJour(string $iso, string $L, bool $mois = true): string
     return $x['jours'][(int) date('w', $t)] . ' ' . (int) date('j', $t) . ($mois ? ' ' . $x['mois'][(int) date('n', $t) - 1] : '');
 }
 
-/** La période d'une promotion : « Du lundi 14 au dimanche 20 décembre », « Le mardi 15 décembre ». */
-function socVaPeriode(?string $du, ?string $au, string $L): string
+/**
+ * La période d'une promotion : « Du lundi 14 au dimanche 20 décembre », « Le mardi 15 décembre ». Avec le jour du post
+ * (`$jour`, une promotion du réseau, 11/12/2026 : Sam, « bandeau jusqu’au ») : déjà commencée, « Jusqu’au dimanche 31
+ * janvier » ; sans fin, rien.
+ */
+function socVaPeriode(?string $du, ?string $au, string $L, ?string $jour = null): string
 {
     $x = SOC_VA_TEXTES[$L];
+    if ($jour !== null && $au && (!$du || $du < $jour)) { return sprintf($x['jusque'], socVaJour($au, $L)); }
     if (!$du || !$au) { return ''; }
     if ($du === $au) { return sprintf($x['le'], socVaJour($du, $L)); }
     $memeMois = substr($du, 0, 7) === substr($au, 0, 7);
@@ -911,7 +916,9 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
     $x = SOC_VA_TEXTES[$L];
     $vis = (array) ($tpl['visual'] ?? []);
     $accroche = (string) ($L === 'nl' && !empty($vis['eyebrowNl']) ? $vis['eyebrowNl'] : ($vis['eyebrow'] ?? ''));
-    $periode = !empty($tpl['period']) ? socVaPeriode($n['du'] ?? null, $n['au'] ?? null, $L) : '';
+    // Une promotion du réseau : sa période au jour du post (« Jusqu’au … » une fois commencée).
+    $jourPromo = !empty($n['promotion']) && is_string($n['jour'] ?? null) ? (string) $n['jour'] : null;
+    $periode = !empty($tpl['period']) ? socVaPeriode($n['du'] ?? null, $n['au'] ?? null, $L, $jourPromo) : '';
     $heures = trim((string) ($L === 'nl' && ($shop['hoursNl'] ?? '') !== '' ? $shop['hoursNl'] : ($shop['hours'] ?? '')));
     $d = ['shop' => $shop, 'lang' => $L, 'accroche' => $accroche, 'titre' => '', 'sous' => '', 'pastille' => '', 'bandeau' => $periode, 'evenement' => $prod === null,
         // Pour les quatre mises en page ajoutées (11/12/2026) : la période et le jour du post, les heures de la boutique,
@@ -946,7 +953,9 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
             $d['detail'] = $d['pastille'] . ' · ' . sprintf($x['promo'], socVaPrix($prix));
         } else { $d['grand'] = $d['pastille']; }
     } elseif ($kind === 'offre' && ($n['offre'] ?? '') !== '') {
-        $d['pastille'] = $L === 'nl' ? (SOC_VA_OFFRES_NL[(string) $n['offre']] ?? (string) $n['offre']) : (string) $n['offre'];
+        // La forme courte d'une promotion du réseau a son néerlandais (« 1 gratis », 11/12/2026).
+        $offreNl = (string) ($n['promotion']['courtNl'] ?? '') !== '' ? (string) $n['promotion']['courtNl'] : (SOC_VA_OFFRES_NL[(string) $n['offre']] ?? (string) $n['offre']);
+        $d['pastille'] = $L === 'nl' ? $offreNl : (string) $n['offre'];
         if ($prix !== null) { $d['sous'] = sprintf($x['piece'], socVaPrix($prix)); }
         $d['grand'] = $d['pastille'];
         $d['detail'] = $d['sous'];
@@ -965,7 +974,7 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
         $d['sous'] = mb_substr(trim((string) ($menu['detail'] ?? '')), 0, 60);
         $d['detail'] = $d['sous'];
         $d['promoGrand'] = $d['grand'];
-    } elseif (($court = trim((string) ($n['promotion']['court'] ?? ''))) !== '') {
+    } elseif (($court = trim((string) ($L === 'nl' && ($n['promotion']['courtNl'] ?? '') !== '' ? $n['promotion']['courtNl'] : ($n['promotion']['court'] ?? '')))) !== '') {
         // Une promotion du réseau sur un modèle sans remise (11/12/2026, posts prêts) : sa forme courte (« 2+1 », « -20 % »)
         // en pastille et en grand, le prix de la pièce dessous ; ses dates au bandeau quand le modèle n'en a pas.
         $d['pastille'] = mb_substr($court, 0, 14);
@@ -973,8 +982,8 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
         $d['grand'] = $d['pastille'];
         $d['detail'] = $d['sous'];
         $d['promoGrand'] = $d['pastille'];
-        if ($d['bandeau'] === '' && !empty($n['promotion']['du']) && !empty($n['promotion']['au'])) {
-            $d['bandeau'] = socVaPeriode((string) $n['promotion']['du'], (string) $n['promotion']['au'], $L);
+        if ($d['bandeau'] === '' && !empty($n['promotion']['au'])) {
+            $d['bandeau'] = socVaPeriode($n['promotion']['du'] ?? null, (string) $n['promotion']['au'], $L, $jourPromo);
         }
     } elseif ($prix !== null) {
         $d['pastille'] = socVaPrix($prix) . ' €';

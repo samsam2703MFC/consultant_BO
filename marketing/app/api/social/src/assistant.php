@@ -465,6 +465,7 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
         if ($api !== null) {
             $court = (string) ($api['court'] ?? '') !== '' ? (string) $api['court'] : (string) ($api['nom'] ?? '');
             $n['promotion'] = ['id' => (int) ($api['id'] ?? 0), 'nom' => (string) ($api['nom'] ?? ''), 'court' => $court,
+                'courtNl' => (string) ($api['courtNl'] ?? '') !== '' ? (string) $api['courtNl'] : $court,
                 'libelle' => (string) ($api['libelle'] ?? ''), 'du' => $api['du'] ?? null, 'au' => $api['au'] ?? null];
             if ($prod === null) { $err[] = 'Une promotion du réseau porte sur un produit : prenez un modèle avec un produit.'; }
             if (in_array($kind, ['remise', 'prix'], true)) { $err[] = 'Ce modèle a sa propre remise : prenez un modèle sans remise pour une promotion du réseau.'; }
@@ -490,9 +491,10 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             else { $n['prixPromo'] = $v > 0 ? $v : null; }
         }
         // La période : elle couvre le jour du post et dure au plus ce que le réseau permet.
-        if (!empty($tpl['period']) && $api !== null && !empty($api['du']) && !empty($api['au'])) {
-            // La période est celle de la promotion du réseau.
-            $n['du'] = (string) $api['du']; $n['au'] = (string) $api['au'];
+        if (!empty($tpl['period']) && $api !== null) {
+            // La période est celle de la promotion du réseau ; sans dates chez TF Buddy, aucune n'est inventée (11/12/2026,
+            // maquette posts-texte-promo) : ni au texte, ni au bandeau.
+            $n['du'] = !empty($api['du']) ? (string) $api['du'] : null; $n['au'] = !empty($api['au']) ? (string) $api['au'] : null;
         } elseif (!empty($tpl['period'])) {
             $dmax = max(1, (int) $r['promoDureeMax']);
             $ok = static fn ($x) => is_string($x) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $x) && strtotime($x) !== false;
@@ -523,12 +525,26 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             'libre' => $n['phrase'] ?? ''];
         $sp = static fn (string $t): string => $sansPrix ? sfSansPrix($t) : $t;
         $n['titre'] = mb_substr(strtr(sfRemplir($sp((string) ($tpl['title'] ?? $tpl['name'])), $vars), ['{ville}' => (string) $s['name']]), 0, 120);
-        $texte = sfRemplir($sp((string) ($tpl['text'] ?? '')), $vars);
-        // La promotion du réseau (11/12/2026) : son libellé et sa mention, relus chez TF Buddy, au bout du texte.
-        if ($api !== null) { $texte = sfAjouter(sfAjouter($texte, (string) ($api['libelle'] ?? '')), (string) ($api['mention'] ?? '')); }
+        // La promotion du réseau (11/12/2026, maquette posts-texte-promo) : la période au jour du post (déjà commencée,
+        // « jusqu’au … » ; sans dates, rien), puis son libellé (fini par un point) et sa mention, relus chez TF Buddy, au bout
+        // du texte — la mention sans ses dates quand le texte les dit déjà. Le même que sfPostCreer publiera.
+        $pt = static fn (string $t): string => $api !== null && !empty($tpl['period']) ? sfPeriodeTexte($t, $n['du'], $n['au'], $jour) : $t;
+        $datesDites = !empty($tpl['period']) && preg_match('/\{(?:du|au)\}/', (string) ($tpl['text'] ?? '') . (string) ($tpl['textNl'] ?? '')) === 1;
+        $texte = sfRemplir($pt($sp((string) ($tpl['text'] ?? ''))), $vars);
+        if ($api !== null) { $texte = sfAjouterPromo($texte, $api, 'fr', $datesDites); }
         // Le menu (11/12/2026) : son libellé, comme à la publication (sfPostCreer) ; sans prix, son nom seul.
         if ($menu !== null && $n['menu'] !== null) { $texte = sfAjouter($texte, $sansPrix ? (string) ($menu['libelleSansPrix'] ?? $menu['nom'] ?? '') : (string) ($menu['libelle'] ?? '')); }
         $n['texte'] = (string) preg_replace('/\{[a-z_:0-9]+\}/', '', socFill($texte, $s, $prod, 'fr'));
+        // Une boutique flamande (11/12/2026, Sam : « Halle toujours tout en néerlandais ») : le texte néerlandais du modèle,
+        // celui qui sera publié.
+        if (sfLangue($s) === 'nl' && trim((string) ($tpl['textNl'] ?? '')) !== '') {
+            $offreNl = $n['promotion'] !== null ? (string) $n['promotion']['courtNl'] : (defined('SOC_VA_OFFRES_NL') ? (SOC_VA_OFFRES_NL[(string) ($n['offre'] ?? '')] ?? ($n['offre'] ?? '')) : ($n['offre'] ?? ''));
+            $varsNl = array_replace($vars, ['produit' => ($prod['nameNl'] ?? '') !== '' ? $prod['nameNl'] : ($prod['name'] ?? ''), 'offre' => $n['offre'] !== null ? $offreNl : '']);
+            $nl = sfRemplir($pt($sp((string) $tpl['textNl'])), $varsNl);
+            if ($api !== null) { $nl = sfAjouterPromo($nl, $api, 'nl', $datesDites); }
+            if ($menu !== null && $n['menu'] !== null) { $nl = sfAjouter($nl, $sansPrix ? (string) ($menu['libelleSansPrix'] ?? $menu['nom'] ?? '') : (string) ($menu['libelle'] ?? '')); }
+            $n['texte'] = (string) preg_replace('/\{[a-z_:0-9]+\}/', '', socFill($nl, $s, $prod, 'nl'));
+        }
         $n['erreurs'] = $err;
         $out[$jour] = $n;
         $rang++;
