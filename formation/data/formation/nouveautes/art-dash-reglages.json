@@ -1,0 +1,295 @@
+{
+  "aConfirmer": [
+    "Photos : la page ne se lit qu’avec le compte TF Buddy du magasin (téléphone, PIN, code SMS). Halle (11/12/2026) n’est pas connecté : les captures montrent le panneau de la roue (« Paramètres ») et l’invitation « Connecter le compte TF Buddy du magasin ». Pas de capture des six onglets remplis (jamais d’identifiants). À reprendre quand un magasin est connecté.",
+    "Qui peut changer les prix des produits composés : la page dit « Seul le franchisé ou un partenaire de la franchise peut changer ces prix » quand TF Buddy refuse ; la règle exacte est celle de TF Buddy.",
+    "Les textes des modèles (objet, texte, mention du franchiseur) sont ceux de TF Buddy, fixés par le réseau : non cités. Les variables [[ … ]] dépendent du modèle.",
+    "Voisins : 0.0.79 « Boutique en ligne » (les commandes en ligne qui s’impriment), 0.0.76 « Factures » (les relances), 0.0.74 « Achats » (la commande de matières). Des renvois ?",
+    "Classement : sous-catégorie D5.5 (Équipements) ; formations FO-36 (Outils Franchise Buddy & écosystème IT) et FO-05 ; compétences C-PILOTAGE.Franchise et C-VENTE.Caisse. Durée (« 10 min ») estimée.",
+    "NL : traduction de travail, à relire."
+  ],
+  "id": "art-dash-reglages",
+  "code": "0.0.83",
+  "type": "Article",
+  "dossier": "05",
+  "version": "1.0",
+  "statut": "a_valider",
+  "langue_origine": "FR",
+  "poste": "vente",
+  "moment": null,
+  "acces": "responsable",
+  "duree": "10 min de lecture, avec la roue › Réglages TF Buddy ouverte sur son magasin",
+  "titre": {
+    "fr": "Le dashboard : la roue › Réglages TF Buddy (appareils, imprimante d’étiquettes, paramètres de vente, modèles de messages, profil, abonnement)",
+    "nl": "Het dashboard: het tandwiel › Réglages TF Buddy (toestellen, etikettenprinter, verkoopinstellingen, berichtsjablonen, profiel, abonnement)"
+  },
+  "objectif": {
+    "fr": "Savoir régler, depuis le dashboard, ce que TF Buddy fait pour le magasin : où s’impriment les commandes en ligne et les étiquettes, les jours des menus, les prix des produits composés, les e-mails envoyés aux clients, son profil, son PIN et l’abonnement.",
+    "nl": "Vanuit het dashboard kunnen instellen wat TF Buddy voor de winkel doet: waar de onlinebestellingen en etiketten afgedrukt worden, de menudagen, de prijzen van samengestelde producten, de e-mails aan klanten, zijn profiel, zijn pincode en het abonnement."
+  },
+  "pour": {
+    "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12), avec le compte TF Buddy du magasin connecté.",
+    "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12), met het TF Buddy-account van de winkel verbonden."
+  },
+  "classement": {
+    "souscat": "D5.5",
+    "phases": [
+      "ouverture",
+      "operationnel"
+    ],
+    "postes": [
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P12"
+    ],
+    "competences": [
+      "C-PILOTAGE.Franchise",
+      "C-VENTE.Caisse"
+    ],
+    "formations": [
+      "FO-36",
+      "FO-05"
+    ],
+    "checklists": []
+  },
+  "sections": [
+    {
+      "titre": {
+        "fr": "Avant de commencer",
+        "nl": "Voor je begint"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "La roue, en bas du rail",
+            "nl": "Het tandwiel, onderaan de rail"
+          },
+          "texte": {
+            "fr": "La roue (« Paramètres ») s’ouvre en bas du rail, à côté de « Mon coffre-fort ».\nTrois groupes mènent à la page « Réglages TF Buddy » : « Magasin », « Messages de TF Buddy », « Compte ».\n« Chercher un réglage… » trouve une ligne par son nom.\nLa page a six onglets : « Appareils », « Imprimante d’étiquettes », « Paramètres de vente », « Modèles de messages », « Mon profil », « Abonnement ».\nPas au téléphone.",
+            "nl": "Het tandwiel (« Paramètres ») opent onderaan de rail, naast « Mon coffre-fort ».\nDrie groepen leiden naar de pagina « Réglages TF Buddy »: « Magasin », « Messages de TF Buddy », « Compte ».\n« Chercher un réglage… » vindt een regel op naam.\nDe pagina heeft zes tabs: « Appareils », « Imprimante d’étiquettes », « Paramètres de vente », « Modèles de messages », « Mon profil », « Abonnement ».\nNiet op de telefoon."
+          },
+          "critique": false,
+          "photo": "art-dash-reglages-roue.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Le compte TF Buddy du magasin",
+            "nl": "Het TF Buddy-account van de winkel"
+          },
+          "texte": {
+            "fr": "Tout se lit et s’écrit dans TF Buddy, avec le compte du magasin.\nSans lui, chaque onglet dit : « TF Buddy n’ouvre … qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS). »\nLe geste : « Connecter le compte TF Buddy du magasin ». « Relire » relit TF Buddy.\nChaque changement attend « Enregistrer ».",
+            "nl": "Alles wordt in TF Buddy gelezen en geschreven, met het account van de winkel.\nZonder dat account zegt elke tab: « TF Buddy n’ouvre … qu’au compte du magasin : connectez-le (téléphone, PIN, code SMS). »\nDe handeling: « Connecter le compte TF Buddy du magasin ». « Relire » leest TF Buddy opnieuw.\nElke wijziging wacht op « Enregistrer »."
+          },
+          "critique": false,
+          "photo": "art-dash-reglages-connecter.jpg",
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Magasin",
+        "nl": "Winkel"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Appareils",
+            "nl": "Toestellen"
+          },
+          "texte": {
+            "fr": "« Impression automatique des commandes » : chaque nouvelle commande en ligne s’imprime sur la caisse choisie (« Caisse d’impression »).\nSans caisse choisie : « Aucune caisse choisie : les commandes en ligne ne s’impriment pas toutes seules. »\n« Les appareils du magasin » : les caisses et tablettes enregistrées dans TF Buddy.\nUn appareil s’ajoute depuis la caisse elle-même.",
+            "nl": "« Impression automatique des commandes »: elke nieuwe onlinebestelling wordt afgedrukt op de gekozen kassa (« Caisse d’impression »).\nZonder gekozen kassa: « Aucune caisse choisie : les commandes en ligne ne s’impriment pas toutes seules. »\n« Les appareils du magasin »: de kassa’s en tablets die in TF Buddy geregistreerd zijn.\nEen toestel wordt toegevoegd vanaf de kassa zelf."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Imprimante d’étiquettes",
+            "nl": "Etikettenprinter"
+          },
+          "texte": {
+            "fr": "« Appareil d’impression » : la caisse (Windows, imprimante Zebra) qui imprime les étiquettes des produits.\n« Aucun — impression en pause » : plus rien ne s’imprime.\nCase « Imprimer à la réception des produits de la cuisine » : une étiquette par pièce reçue ; les produits pesés s’impriment à la main ; 1 000 étiquettes au plus par réception.\nRien ne s’imprime depuis le navigateur : TF Buddy met les étiquettes en file d’attente.",
+            "nl": "« Appareil d’impression »: de kassa (Windows, Zebra-printer) die de productetiketten afdrukt.\n« Aucun — impression en pause »: er wordt niets meer afgedrukt.\nVakje « Imprimer à la réception des produits de la cuisine »: één etiket per ontvangen stuk; gewogen producten worden met de hand afgedrukt; maximaal 1 000 etiketten per ontvangst.\nEr wordt niets vanuit de browser afgedrukt: TF Buddy zet de etiketten in een wachtrij."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Paramètres de vente",
+            "nl": "Verkoopinstellingen"
+          },
+          "texte": {
+            "fr": "« Disponibilité des menus » : les jours où les menus se vendent, en caisse et sur le webshop.\nAucun jour coché : « les menus seront désactivés en caisse et sur le webshop ».\n« Produits composés » : les prix TTC par taille L, XL, XXL, pour ce magasin.\nUn avertissement (jamais un refus) quand L coûte plus que XL, XL plus que XXL, ou qu’un prix dépasse 100 €.\nSeul le franchisé ou un partenaire de la franchise peut changer ces prix.",
+            "nl": "« Disponibilité des menus »: de dagen waarop de menu’s verkocht worden, aan de kassa en op de webshop.\nGeen dag aangevinkt: « les menus seront désactivés en caisse et sur le webshop ».\n« Produits composés »: de prijzen incl. btw per maat L, XL, XXL, voor deze winkel.\nEen waarschuwing (nooit een weigering) als L meer kost dan XL, XL meer dan XXL, of als een prijs 100 € overschrijdt.\nAlleen de franchisenemer of een partner van de franchise kan deze prijzen wijzigen."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Messages de TF Buddy",
+        "nl": "Berichten van TF Buddy"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Modèles de messages",
+            "nl": "Berichtsjablonen"
+          },
+          "texte": {
+            "fr": "Les e-mails que TF Buddy envoie : facture, offre, commande de matières, relances (aimable et ferme).\nLangue du modèle : FR, NL ou EN.\nL’objet, le texte et la mention du franchiseur sont fixés par le réseau.\nLe magasin règle : « Copie (CC) », « Copie cachée (CCi) » et son complément (gras, italique, listes, lien, couleur).\nUn clic sur une variable [[ … ]] l’ajoute au complément ; « Le message » montre l’aperçu entier.",
+            "nl": "De e-mails die TF Buddy verstuurt: factuur, offerte, bestelling van grondstoffen, herinneringen (vriendelijk en streng).\nTaal van het sjabloon: FR, NL of EN.\nHet onderwerp, de tekst en de vermelding van de franchisegever worden door het netwerk vastgelegd.\nDe winkel regelt: « Copie (CC) », « Copie cachée (CCi) » en zijn aanvulling (vet, cursief, lijsten, link, kleur).\nEen klik op een variabele [[ … ]] voegt ze toe aan de aanvulling; « Le message » toont het volledige voorbeeld."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Compte",
+        "nl": "Account"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Mon profil",
+            "nl": "Mijn profiel"
+          },
+          "texte": {
+            "fr": "Les coordonnées de la personne connectée : elles se changent dans Mon équipe, par le franchisé.\n« Langue de TF Buddy » : la langue de la personne dans TF Buddy.\n« Le magasin » : la fiche du magasin dans TF Buddy, en lecture (l’émetteur des factures).\n« Changer mon PIN » : PIN actuel, nouveau PIN, confirmation ; quatre chiffres, ni suite ni chiffres identiques.\nLes autres sessions TF Buddy se ferment ; celle-ci continue.\n« Mes postes » et « Mes compétences » : en lecture.",
+            "nl": "De gegevens van de aangemelde persoon: ze worden gewijzigd in Mon équipe, door de franchisenemer.\n« Langue de TF Buddy »: de taal van de persoon in TF Buddy.\n« Le magasin »: de fiche van de winkel in TF Buddy, alleen lezen (de uitgever van de facturen).\n« Changer mon PIN »: huidige pincode, nieuwe pincode, bevestiging; vier cijfers, geen reeks en geen gelijke cijfers.\nDe andere TF Buddy-sessies worden gesloten; deze loopt verder.\n« Mes postes » en « Mes compétences »: alleen lezen."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Abonnement",
+            "nl": "Abonnement"
+          },
+          "texte": {
+            "fr": "« TF Buddy — abonnement mensuel du magasin » : le statut de la licence et sa date.\nLicence pas réglée : « Accès suspendu : tant que l’abonnement n’est pas réglé, TF Buddy renvoie le panel à sa page d’abonnement. »\nLe bouton (« Gérer l’abonnement », « Régler le paiement », « S’abonner » ou « Renouveler l’abonnement ») ouvre Stripe dans un nouvel onglet.\nAu retour : « Vérifier le paiement ».\n« Factures de l’abonnement » : numéro, date, montant, statut, PDF.\nLe dashboard ne voit jamais la carte.",
+            "nl": "« TF Buddy — abonnement mensuel du magasin »: de status van de licentie en haar datum.\nLicentie niet betaald: « Accès suspendu : tant que l’abonnement n’est pas réglé, TF Buddy renvoie le panel à sa page d’abonnement. »\nDe knop (« Gérer l’abonnement », « Régler le paiement », « S’abonner » of « Renouveler l’abonnement ») opent Stripe in een nieuw tabblad.\nBij terugkeer: « Vérifier le paiement ».\n« Factures de l’abonnement »: nummer, datum, bedrag, status, pdf.\nHet dashboard ziet de kaart nooit."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    }
+  ],
+  "points_critiques": [
+    {
+      "fr": "Une caisse doit être choisie dans « Appareils » : sinon les commandes en ligne ne s’impriment pas toutes seules.",
+      "nl": "In « Appareils » moet een kassa gekozen zijn: anders worden onlinebestellingen niet vanzelf afgedrukt."
+    },
+    {
+      "fr": "Le PIN est personnel : il se change dans « Mon profil » avec le PIN actuel, jamais partagé.",
+      "nl": "De pincode is persoonlijk: ze wordt gewijzigd in « Mon profil » met de huidige pincode, nooit gedeeld."
+    },
+    {
+      "fr": "Abonnement non réglé : TF Buddy suspend l’accès au panel. Payer chez Stripe, puis « Vérifier le paiement ».",
+      "nl": "Abonnement niet betaald: TF Buddy schorst de toegang tot het panel. Betalen bij Stripe, dan « Vérifier le paiement »."
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "fr": "Où se choisit la caisse qui imprime les commandes en ligne ?",
+        "nl": "Waar kiest men de kassa die de onlinebestellingen afdrukt?"
+      },
+      "choix": {
+        "fr": [
+          "Dans « Paramètres de vente »",
+          "Dans « Appareils »",
+          "Dans « Mon profil »"
+        ],
+        "nl": [
+          "In « Paramètres de vente »",
+          "In « Appareils »",
+          "In « Mon profil »"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "Que se passe-t-il si aucun jour n’est coché dans « Disponibilité des menus » ?",
+        "nl": "Wat gebeurt er als geen enkele dag aangevinkt is in « Disponibilité des menus »?"
+      },
+      "choix": {
+        "fr": [
+          "Les menus sont désactivés en caisse et sur le webshop",
+          "Les menus se vendent tous les jours",
+          "Rien, c’est un simple affichage"
+        ],
+        "nl": [
+          "De menu’s worden uitgeschakeld aan de kassa en op de webshop",
+          "De menu’s worden elke dag verkocht",
+          "Niets, het is enkel een weergave"
+        ]
+      },
+      "bonne": 0
+    },
+    {
+      "question": {
+        "fr": "Dans un modèle de message, que règle le magasin ?",
+        "nl": "Wat regelt de winkel in een berichtsjabloon?"
+      },
+      "choix": {
+        "fr": [
+          "L’objet et le texte du message",
+          "La mention du franchiseur",
+          "La copie, la copie cachée et son complément"
+        ],
+        "nl": [
+          "Het onderwerp en de tekst van het bericht",
+          "De vermelding van de franchisegever",
+          "De kopie, de verborgen kopie en zijn aanvulling"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Après un paiement de l’abonnement chez Stripe, quel est le geste ?",
+        "nl": "Wat is de handeling na een betaling van het abonnement bij Stripe?"
+      },
+      "choix": {
+        "fr": [
+          "Envoyer la preuve au consultant",
+          "« Vérifier le paiement » dans « Abonnement »",
+          "Changer son PIN"
+        ],
+        "nl": [
+          "Het bewijs naar de consultant sturen",
+          "« Vérifier le paiement » in « Abonnement »",
+          "Zijn pincode wijzigen"
+        ]
+      },
+      "bonne": 1
+    }
+  ]
+}

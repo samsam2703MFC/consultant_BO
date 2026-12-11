@@ -14,5 +14,8 @@ feta, écrit ainsi (pas « feta »). L'ERP met un peu d'aneth (« koper ») dans
   Quiche au fromage fumé, tomate & basilic (pas de basilic dans la recette de l'ERP, pas de recette dans TF Buddy),
   Quiche lardons, chèvre & tomates (pas de recette dans l'ERP).
 
+Le 10/12/2026, la quiche aux légumes 1410008 a été sautée à l'envoi : TF Buddy la nomme « Tian de Legumes » (son nom de
+base). Sam a demandé de l'écrire sous ce nom (plan 2026-12-10b).
+
 Envoi : Actions › « Envoi — fiches produits à TF Buddy » › Run workflow, `plan` = `fiches-quiches`, `confirmer` =
 `essai` puis `ECRIRE`. Tests : `php consultant/bin/tests_fiches_produits.php`.

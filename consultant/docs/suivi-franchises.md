@@ -37,6 +37,25 @@ consultant ayant quitté la console le 18/10/2026, la planification se fait dans
 de chaque magasin se lit dans Qui fait quoi. Paramètres › Client mystère encode dans la même table
 (`con_scoring_msp`) ; l'écran Client mystère du suivi y ajoute les suites (points, contrôle, tâche).
 
+## Types de visite et contrôles (09 et 10/12/2026)
+
+Dans Visites (`#/franchises`), l'onglet **Types de visite** règle chaque type : sur place, en visio ou au choix (une
+visio est toujours annoncée ; le lien de visio part dans l'ordre du jour, l'invitation et la page du franchisé).
+
+- **Le formulaire est dans TF Buddy** (lot 2, 10/12/2026) : chaque contrôle d'un type est une tâche TF Buddy, et chaque
+  type a sa checklist « Visite · <nom du type> ». L'onglet **Contrôles** liste les contrôles et ce qu'ils portent
+  (référence, photo, réponse, score, poids). Le cockpit ne modifie jamais une tâche d'un magasin. Un point « sans
+  réponse » apparaît sur la tablette et ne compte ni au score ni aux écarts. Pour une visite en visio, l'ordre du jour
+  dit les **photos à envoyer avant** la visio, et le franchisé les envoie depuis sa page.
+- **L'assistant des types** (10/12/2026) : « + Nouveau type » et « Assistant du type » construisent un type en quatre
+  étapes — 1 le type ; 2 partir de rien, d'un type existant ou de checklists TF Buddy (lues, jamais modifiées) ; 3 les
+  contrôles ; 4 vérifier, puis « Écrire dans TF Buddy ». L'assistant repart du type tel qu'il est à l'écran,
+  modifications non enregistrées comprises. Dans un type ouvert, « Une checklist TF Buddy » en reprend une.
+- **Écritures dans TF Buddy** : fermées tant que l'essai sur l'environnement de test de TF Buddy n'a pas conclu ; à
+  l'étape 4, « Écrire dans TF Buddy » est alors grisé, un encadré dit pourquoi, et rien n'est écrit, pas même le type.
+  L'essai a conclu le 10/12/2026 (écritures ouvertes) ; les 8 types ont été passés le même jour (6 checklists
+  « Visite · … », 81 tâches de visite).
+
 ## Annoncée ou inopinée
 
 Chaque type de visite le porte (Qui fait quoi) : régulière, production,

@@ -975,6 +975,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     pas d'événement), pas de texte libre, pas de story (le visuel est en 4:5). Gestes au banc : `node
     docs/maquettes/posts-variations/capturer-code.cjs <banc> <rendus>` (visuels du vrai dessin, `banc/rendre_code.php`),
     captures `code-1..6-*.png`.
+    **Les six mises en page** (10/12/2026, Sam : « Coder les six » ; maquette `docs/maquettes/posts-gabarits`) : Vitrine,
+    Plein cadre, Le prix, Deux tons, La gamme, L'arche (`SOC_VA_MISES` du Marketing, `AGP_MISES` du relais). Cochées à
+    l'étape des produits (toutes par défaut, `mises` de `…/posts/prets`), un schéma par mise en page sur chaque post et dans
+    le tiroir (« Visuel ») : un clic redessine ; « Plus de variations » change la mise en page et le fond (clé
+    `modele|produit|fond|mise`). **« La gamme »** : un post pour deux ou trois produits cochés d'une même gamme ou campagne,
+    au modèle du réseau `fp-gamme` (texte du réseau ; ni Troop, ni le kit, ni « Créer un post ») ; la proposition porte
+    `produits`, le Marketing vérifie la source. Gestes au banc : `node docs/maquettes/posts-gabarits/capturer-code.cjs
+    <banc> <rendus>`, captures `code-1..6-*.png`.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
