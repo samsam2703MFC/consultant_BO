@@ -55,6 +55,9 @@ Mêmes règles qu'aujourd'hui :
 
 ## Code (10/12/2026, Sam : « Coder les six »)
 
+> L'arche est remplacée par L'étiquette le 11/12/2026 (maquette `posts-prix-promos`) : les captures `code-*.png` et
+> `capturer-code.cjs` de ce dossier sont celles du 10/12/2026 ; les gestes d'aujourd'hui sont dans `posts-prix-promos`.
+
 Réponses prises pour les questions (Sam n'a pas tranché, les choix dessinés) : 1. les six ; 2. la mise en page se choisit
 sur chaque post (un clic) et à l'étape des produits (toutes cochées), « Plus de variations » change la mise en page et le
 fond ; 3. « La gamme » est un modèle du réseau, `fp-gamme`, au texte du réseau ; 4. « Créer un post » ne change pas.

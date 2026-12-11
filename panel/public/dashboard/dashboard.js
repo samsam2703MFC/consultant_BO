@@ -6647,9 +6647,23 @@
    * relais du Marketing). Rien ne part avant « Programmer » ; sans réponse à la programmation : issue incertaine, rien n'est
    * renvoyé. Le Marketing relit tout ; l'écran n'envoie que les champs d'une proposition. */
   const IPV = { ouvert: false, shop: null, ecran: 'produits', etat: '', err: '', d: null, coches: [], nv: 2, mises: null, prets: [], reste: 0, exclure: [], cal: null, pub: null,
-    pose: {}, choix: null, tiroir: null, avant: null, msg: '', envoi: false, res: null, fait: '', redessin: {} };
+    pose: {}, choix: null, tiroir: null, avant: null, msg: '', envoi: false, res: null, fait: '', redessin: {},
+    // Avec ou sans prix, et la promotion du réseau (11/12/2026, maquette docs/maquettes/posts-prix-promos, « Coder avec tes
+    // choix ») : le prix est montré par défaut ; un post de plus par produit qui a une promotion ; le menu « Promo ▾ » ouvert.
+    sansPrix: false, promos: true, menu: null };
   const IPV_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type', 'mise', 'produits'];
+  const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type', 'mise', 'produits', 'sansPrix', 'promotion'];
+  /** Ce qui part d'un post : ses champs (IPV_CHAMPS) ; la promotion par son seul n°, « sans prix » seulement s'il est vrai.
+   * Un post prêt montré à un autre jour que le premier ouvert (sa promotion commence plus tard) garde ce jour d'aperçu. */
+  function ipvEnvoi(p) {
+    const o = {};
+    IPV_CHAMPS.forEach(k => { if (p[k] != null) { o[k] = p[k]; } });
+    if (o.promotion && typeof o.promotion === 'object') { o.promotion = o.promotion.id; }
+    if (!o.promotion) { delete o.promotion; }
+    if (o.sansPrix !== true) { delete o.sansPrix; }
+    if (!o.jour && p.jourApercu) { o.jour = p.jourApercu; }
+    return o;
+  }
   /* Les six mises en page (10/12/2026, Sam : « Coder les six » ; maquette docs/maquettes/posts-gabarits) : un schéma de
    * 30 × 37 chacune (des rectangles, pas d'image), sur la rangée « Mise en page » d'un post ; leur exemple dessiné par le
    * Marketing (img/posts-mises/<id>.jpg) à l'étape des produits. « La gamme » est un post à part : pas sur la rangée. */
@@ -6659,7 +6673,8 @@
     prix: '<rect x="3" y="3" width="8" height="2" rx="1"/><rect x="3" y="8" width="16" height="3" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><rect x="12" y="21" width="16" height="12" rx="2" opacity=".45"/>',
     'deux-tons': '<rect x="0" y="22" width="30" height="15" opacity=".25"/><rect x="5" y="3" width="20" height="2" rx="1"/><rect x="7" y="7" width="16" height="3" rx="1"/><rect x="9" y="12" width="12" height="17" rx="2" opacity=".45"/><rect x="10" y="31" width="10" height="3" rx="1"/>',
     gamme: '<rect x="5" y="3" width="20" height="2" rx="1"/><rect x="7" y="7" width="16" height="3" rx="1"/><rect x="4" y="13" width="9" height="5" rx="1" opacity=".45"/><rect x="15" y="14" width="11" height="2" rx="1"/><rect x="4" y="20" width="9" height="5" rx="1" opacity=".45"/><rect x="15" y="21" width="11" height="2" rx="1"/><rect x="4" y="27" width="9" height="5" rx="1" opacity=".45"/><rect x="15" y="28" width="11" height="2" rx="1"/>',
-    arche: '<rect x="5" y="3" width="20" height="2" rx="1"/><path d="M7 28 V17 A8 8 0 0 1 23 17 V28 Z" opacity=".45"/><circle cx="23" cy="14" r="3"/><rect x="8" y="31" width="14" height="3" rx="1"/>',
+    // L'étiquette remplace L'arche (11/12/2026, Sam : « B L'étiquette ») : le produit, puis l'étiquette, le nom et le prix.
+    etiquette: '<rect x="5" y="3" width="20" height="2" rx="1"/><rect x="7" y="8" width="16" height="14" rx="2" opacity=".45"/><rect x="3" y="24" width="24" height="9" rx="1.5" opacity=".3"/><rect x="5" y="27" width="11" height="3" rx="1"/><rect x="19" y="26.5" width="6" height="4" rx="1"/>',
   };
   const ipvSchema = id => `<svg viewBox="0 0 30 37" aria-hidden="true"><rect class="f" width="30" height="37" rx="3"/>${IPV_SCHEMAS[id] || ''}</svg>`;
   const ipvMises = () => (IPV.d && IPV.d.mises) || [];
@@ -6672,9 +6687,19 @@
   const ipvModele = id => ((IPV.cal && IPV.cal.modeles) || []).find(m => m.id === id) || null;
   const ipvFond = id => ((IPV.d && IPV.d.fonds) || []).find(f => f.id === id) || { id, nom: id, couleur: null };
   const ipvPoses = () => Object.keys(IPV.pose).sort();
+  /** Les promotions du réseau d'un produit (lues par le Marketing chez TF Buddy). */
+  const ipvPromos = id => ((ipvProduits()[id] || {}).promotions) || [];
+  /** Les dates d'une promotion, en mots courts. */
+  const ipvPromoQuand = x => x.du && x.au ? `du ${ipvCourt(x.du)} au ${ipvCourt(x.au)}` : x.au ? `jusqu’au ${ipvCourt(x.au)}` : x.du ? `dès le ${ipvCourt(x.du)}` : 'en cours';
+  /** Pourquoi une promotion ne vaut pas le jour d'un post posé, ou ''. */
+  const ipvPromoHors = (x, jour) => !jour ? '' : x.du && x.du > jour ? `commence le ${ipvCourt(x.du)} : après ce post` : x.au && x.au < jour ? `finit le ${ipvCourt(x.au)} : avant ce post` : '';
+  /** Le modèle d'un post a-t-il son propre prix (« prix promo ») : le prix y reste. */
+  const ipvPrixImpose = p => ((ipvModele(p.modele) || {}).promo || {}).kind === 'prix';
+  /** Rien à écrire en grand sans prix : ni remise, ni offre, ni promotion. */
+  const ipvRienEnGrand = p => p.sansPrix && p.remise == null && !p.offre && !p.promotion;
   function ipvOuvrir() {
     if (estMobile()) { return; }
-    if (IPV.shop !== S.shop) { Object.assign(IPV, { shop: S.shop, ecran: 'produits', d: null, coches: [], prets: [], reste: 0, exclure: [], cal: null, pub: null, pose: {}, choix: null, tiroir: null, res: null, fait: '', msg: '' }); }
+    if (IPV.shop !== S.shop) { Object.assign(IPV, { shop: S.shop, ecran: 'produits', d: null, coches: [], prets: [], reste: 0, exclure: [], cal: null, pub: null, pose: {}, choix: null, tiroir: null, res: null, fait: '', msg: '', menu: null }); }
     if (IPV.fait) { Object.assign(IPV, { ecran: 'produits', prets: [], exclure: [], pose: {}, res: null, fait: '', msg: '' }); }
     IPV.ouvert = true; IAP.ouvert = false;
     IA.agent = IAP_CM; IA.onglet = 'rep';
@@ -6713,10 +6738,11 @@
     IPV.envoi = true; IPV.msg = ''; ipvRendre();
     if (!plus) { IPV.exclure = []; }
     ecrire('/assistant/magasin/posts/prets', Object.assign({ shop: IPV.shop, produits: IPV.coches, variations: IPV.nv, exclure: IPV.exclure.concat(IPV.prets.map(p => p.cle)) },
-      IPV.mises && IPV.mises.length ? { mises: IPV.mises } : {}))
+      IPV.mises && IPV.mises.length ? { mises: IPV.mises } : {}, IPV.sansPrix ? { sansPrix: true } : {}, IPV.promos ? { promos: true } : {}))
       .then(d => {
         const neufs = d.prets || [];
-        IPV.reste = d.reste || 0;
+        IPV.reste = d.reste || 0; IPV.menu = null; IPV.jourApercu = d.jourApercu || IPV.jourApercu || null;
+        if (d.promotionsLues === false) { IPV.msg = 'Les promotions du réseau ne se lisent pas pour l’instant : les posts sont prêts sans elles.'; }
         if (plus) { IPV.exclure = IPV.exclure.concat(IPV.prets.map(p => p.cle)); IPV.prets = IPV.prets.concat(neufs); if (!neufs.length) { IPV.msg = 'Pas d’autre variation pour ces produits.'; } }
         else { IPV.prets = neufs; IPV.pose = {}; IPV.res = null; }
         IPV.ecran = 'prets';
@@ -6730,11 +6756,14 @@
     const P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou);
     if (!P) { return Promise.resolve(); }
     const prop = Object.assign({}, P, champs);
-    IPV.redessin[ou] = true; IPV.msg = ''; ipvRendre();
-    const envoi = {}; IPV_CHAMPS.forEach(k => { if (prop[k] != null) { envoi[k] = prop[k]; } });
+    IPV.redessin[ou] = true; IPV.msg = ''; IPV.menu = null; ipvRendre();
+    const envoi = ipvEnvoi(prop);
     return ecrire('/assistant/magasin/posts/apercu', { shop: IPV.shop, proposition: envoi })
       .then(d => {
-        const n = Object.assign({}, d.proposition, { depuis: P.depuis, type: prop.type, pub: prop.pub, fb: prop.fb, ig: prop.ig });
+        // `modeleAvant` : le modèle d'avant une promotion du réseau, rendu par « Sans promo » ; `jourApercu` : le jour où
+        // la promotion d'un post prêt vaut (il n'a pas encore de jour).
+        const n = Object.assign({}, d.proposition, { depuis: P.depuis, type: prop.type, pub: prop.pub, fb: prop.fb, ig: prop.ig, modeleAvant: prop.modeleAvant || null,
+          jourApercu: IPV.pose[ou] ? null : (prop.jourApercu || null) });
         if (IPV.pose[ou]) { n.jour = ou; IPV.pose[ou] = n; }
         else if (IPV.prets.some(p => p.cle === n.cle && p.cle !== ou)) { IPV.msg = 'Ce post est déjà prêt avec cette mise en page et ce fond.'; }
         else { const k = IPV.prets.findIndex(p => p.cle === ou); if (k >= 0) { IPV.prets[k] = Object.assign(n, { jour: null, source: P.source }); ipvPoses().forEach(j => { if (IPV.pose[j].depuis === ou) { IPV.pose[j].depuis = n.cle; } }); } }
@@ -6749,7 +6778,7 @@
     const l = iapLundi(jour), place = (C.places || {})[l] || 0, dans = ipvPoses().filter(j => iapLundi(j) === l && j !== jour).length;
     if (dans >= place) { IPV.msg = `La semaine du ${ipvCourt(l)} n’a plus de place : c’est le quota du réseau.`; IPV.choix = null; ipvRendre(); return; }
     if (!IPV.pose[jour] && ipvPoses().length >= (IPV.cal.postsMax || 9)) { IPV.msg = (IPV.cal.postsMax || 9) + ' posts au plus à la fois.'; IPV.choix = null; ipvRendre(); return; }
-    IPV.pose[jour] = Object.assign({}, p, { jour, depuis: cle, type: 'post', pub: null, fb: !!(p.canaux && p.canaux.fb), ig: !!(p.canaux && p.canaux.ig) });
+    IPV.pose[jour] = Object.assign({}, p, { jour, depuis: cle, type: 'post', pub: null, fb: !!(p.canaux && p.canaux.fb), ig: !!(p.canaux && p.canaux.ig), jourApercu: null });
     IPV.choix = null; IPV.tiroir = jour; IPV.avant = null;
     ipvRedessiner(jour, {});
   }
@@ -6762,7 +6791,7 @@
   function ipvProgrammer() {
     const jours = ipvPoses();
     if (!jours.length || IPV.envoi) { return; }
-    const props = jours.map(j => { const p = IPV.pose[j], o = {}; IPV_CHAMPS.forEach(k => { if (p[k] != null) { o[k] = p[k]; } }); if (p.type === 'dark' && p.pub) { o.pub = { n: p.pub.n, montant: p.pub.montant }; } return o; });
+    const props = jours.map(j => { const p = IPV.pose[j], o = ipvEnvoi(Object.assign({}, p, { jourApercu: null })); if (p.type === 'dark' && p.pub) { o.pub = { n: p.pub.n, montant: p.pub.montant }; } return o; });
     IPV.envoi = true; IPV.msg = ''; ipvRendre();
     ecrire('/assistant/magasin/posts/programmer', { shop: IPV.shop, propositions: props })
       .then(d => { IPV.res = d.resultats || []; IPV.fait = 'fait'; IPV.semaines = d.semaines || []; IAP.d = null; })
@@ -6774,21 +6803,59 @@
       .then(() => { IPV.envoi = false; iaBudgetLire(true); ipvRendre(); });
   }
   /** Les fonds d'un post : une case de la couleur du fond, le choisi en liseré bordeaux. */
-  const ipvFonds = (p, ou) => `<div class="ipv-fonds"><small>Fond</small>${((IPV.d && IPV.d.fonds) || []).map(f =>
-    `<button type="button" class="${f.id === (p.fond || 'creme') ? 'on' : ''}" data-ipvfond="${esc(f.id)}" data-ou="${esc(ou)}" title="${esc(f.nom)}" aria-label="Fond ${esc(f.nom)}" aria-pressed="${f.id === (p.fond || 'creme')}"${IPV.redessin[ou] || IPV.fait ? ' disabled' : ''}><span style="background:${esc(f.couleur || 'var(--color-creme)')}"></span></button>`).join('')}</div>`;
+  const ipvFonds = (p, ou, avecPromo) => `<div class="ipv-fonds"><small>Fond</small>${((IPV.d && IPV.d.fonds) || []).map(f =>
+    `<button type="button" class="${f.id === (p.fond || 'creme') ? 'on' : ''}" data-ipvfond="${esc(f.id)}" data-ou="${esc(ou)}" title="${esc(f.nom)}" aria-label="Fond ${esc(f.nom)}" aria-pressed="${f.id === (p.fond || 'creme')}"${IPV.redessin[ou] || IPV.fait ? ' disabled' : ''}><span style="background:${esc(f.couleur || 'var(--color-creme)')}"></span></button>`).join('')}${avecPromo ? ipvPromoBouton(p, ou) : ''}</div>`;
+  /** « Promo ▾ » au bout des fonds (11/12/2026) : les promotions du réseau du produit ; « Sans promo » éteint quand il n'en a pas. */
+  function ipvPromoBouton(p, ou) {
+    if (p.mise === 'gamme' || !p.produit) { return ''; }
+    if (!ipvPromos(p.produit).length) { return '<button type="button" class="pp-promo" disabled title="Aucune promotion du réseau sur ce produit en ce moment">Sans promo</button>'; }
+    const x = p.promotion;
+    return `<button type="button" class="pp-promo${x ? ' on' : ''}" data-ipvpromomenu="${esc(ou)}" aria-haspopup="listbox" aria-expanded="${IPV.menu === ou}" title="${esc(x ? 'Promotion du réseau « ' + (x.nom || x.court) + ' »' : 'Les promotions du réseau sur ce produit')}"${IPV.redessin[ou] || IPV.fait ? ' disabled' : ''}>${esc(x ? (x.court || 'Promo') : 'Promo')} ▾</button>`;
+  }
+  /** Le menu des promotions du réseau d'un post : une bulle bordée, sans ombre ; « Aucune promotion » d'abord. */
+  function ipvPromoMenu(p, ou) {
+    const l = ipvPromos(p.produit), pr = ipvProduits()[p.produit] || {}, jour = IPV.pose[ou] ? ou : null, cur = p.promotion && p.promotion.id;
+    const min = s => s ? s.charAt(0).toLowerCase() + s.slice(1) : '';
+    return `<div class="pp-menu" role="listbox" aria-label="Promotions du réseau"><h5>${agTxt('Promotions du réseau · ' + (pr.nom || ''))}</h5>
+      <button type="button" role="option" class="o${cur ? '' : ' on'}" data-ipvpromo="0" data-ou="${esc(ou)}" aria-selected="${!cur}">Aucune promotion<small>${p.sansPrix ? 'le post montre le produit' : 'le post montre le produit et son prix'}</small></button>
+      ${l.map(x => { const hors = ipvPromoHors(x, jour); return `<button type="button" role="option" class="o${x.id === cur ? ' on' : ''}${hors ? ' off' : ''}" data-ipvpromo="${x.id}" data-ou="${esc(ou)}" aria-selected="${x.id === cur}"${hors ? ' disabled' : ''}>${agTxt(x.nom || x.court)}<small>${agTxt([x.libelle && x.libelle !== x.nom ? x.libelle : '', hors || ipvPromoQuand(x), min(x.portee)].filter(Boolean).join(' · '))}</small></button>`; }).join('')}
+      <p>Lues dans TF Buddy : les promotions qui visent ce produit ou sa catégorie et valent chez vous. Elles se créent au réseau, pas ici. Le texte et la pastille viennent du serveur.</p></div>`;
+  }
+  /** Une promotion choisie (n°) ou retirée (0) : le post redessiné ; le modèle d'avant revient avec « Aucune promotion ». */
+  function ipvPromoChoisir(ou, id) {
+    const P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou);
+    if (!P) { return; }
+    IPV.menu = null;
+    if (!id) { ipvRedessiner(ou, { promotion: null, modele: P.modeleAvant || P.modele, modeleAvant: null, remise: null, offre: null, du: null, au: null, jourApercu: null }); return; }
+    const x = ipvPromos(P.produit).find(y => y.id === id);
+    // un post prêt n'a pas de jour : montré au premier jour où la promotion vaut
+    const ja = !IPV.pose[ou] && x && x.du && x.du > (IPV.jourApercu || '') ? x.du : null;
+    ipvRedessiner(ou, { promotion: id, modeleAvant: P.modeleAvant || P.modele, remise: null, offre: null, du: null, au: null, jourApercu: ja });
+  }
   /** La mise en page d'un post : un schéma par mise en page offerte (sauf « La gamme »), la choisie en liseré bordeaux. */
   const ipvMiseRang = (p, ou) => {
-    const ms = ipvMises().filter(m => m.id !== 'gamme');
-    if (p.mise === 'gamme' || ms.length < 2) { return ''; }
+    const ms = ipvMises().filter(m => m.id !== 'gamme'), busy = IPV.redessin[ou] || IPV.fait, impose = ipvPrixImpose(p);
+    // « Prix » au bout de la rangée (11/12/2026) : éteint, ni prix sur le visuel ni dans le texte ; un modèle à prix promo le garde.
+    const prix = `<button type="button" class="pp-prix${p.sansPrix ? '' : ' is-on'}" role="switch" aria-checked="${!p.sansPrix}" data-ipvprix="${esc(ou)}" title="${esc(impose ? 'Ce modèle a son prix promotionnel : le prix reste' : p.sansPrix ? 'Sans prix : ni sur le visuel, ni dans le texte' : 'Le prix sur le visuel et dans le texte')}"${busy || impose ? ' disabled' : ''}>Prix<span class="t"></span></button>`;
+    if (p.mise === 'gamme' || ms.length < 2) { return `<div class="ipv-fonds ipv-mises"><small>${p.mise === 'gamme' ? 'La gamme' : 'Mise en page'}</small>${prix}</div>`; }
     const cur = p.mise || 'vitrine';
-    return `<div class="ipv-fonds ipv-mises"><small>Mise en page</small>${ms.map(m => `<button type="button" class="${m.id === cur ? 'on' : ''}" data-ipvmise="${esc(m.id)}" data-ou="${esc(ou)}" title="${esc(m.nom)}" aria-label="Mise en page ${esc(m.nom)}" aria-pressed="${m.id === cur}"${IPV.redessin[ou] || IPV.fait ? ' disabled' : ''}>${ipvSchema(m.id)}</button>`).join('')}</div>`;
+    return `<div class="ipv-fonds ipv-mises"><small>Mise en page</small>${ms.map(m => {
+      const eteint = m.id === 'prix' && m.id !== cur && ipvRienEnGrand(p);
+      return `<button type="button" class="${m.id === cur ? 'on' : ''}${eteint ? ' eteint' : ''}" data-ipvmise="${esc(m.id)}" data-ou="${esc(ou)}" title="${esc(m.nom + (eteint ? ' : demande le prix' : ''))}" aria-label="Mise en page ${esc(m.nom)}" aria-pressed="${m.id === cur}"${busy || eteint ? ' disabled' : ''}>${ipvSchema(m.id)}</button>`;
+    }).join('')}${prix}</div>`;
   };
   /** Combien de posts prêts : les produits cochés × les variations, et un post « La gamme » si deux produits cochés sont d'une même source. */
   function ipvCompte() {
     const d = IPV.d || {}, n = IPV.coches.length, mises = IPV.mises || [];
-    const parProduit = mises.some(m => m !== 'gamme') ? Math.min(n * IPV.nv, d.pretsMax || 12) : 0;
+    // Sans prix, « Le prix » ne sert pas ; restée seule, le Marketing prend la Vitrine (sauf avec « La gamme »).
+    const utiles = mises.filter(m => m !== 'gamme' && !(IPV.sansPrix && m === 'prix'));
+    const parMise = utiles.length > 0 || (mises.includes('prix') && !mises.includes('gamme'));
+    const parProduit = parMise ? Math.min(n * IPV.nv, d.pretsMax || 12) : 0;
     const gamme = mises.includes('gamme') && (d.sources || []).some(s => s.produits.filter(p => IPV.coches.includes(p.id)).length >= 2) ? 1 : 0;
-    return { n, parProduit, gamme, total: parProduit + gamme };
+    // Un post de plus par produit coché qui a une promotion du réseau (11/12/2026).
+    const avecPromo = IPV.coches.filter(id => ipvPromos(id).length);
+    const promo = IPV.promos && parMise ? avecPromo.length : 0;
+    return { n, parProduit, gamme, promo, avecPromo, total: parProduit + gamme + promo };
   }
   function ipvEcranProduits() {
     if (IPV.etat === 'ko') { return `<h2>Que mettent vos posts en avant ?</h2><p class="ko">${esc(IPV.err)}</p><div class="ia-pied-posts"><span></span><span class="b"><button type="button" class="db-btn" data-ipvrelire="1">Relire</button></span></div>`; }
@@ -6797,34 +6864,42 @@
     const qd = s => s.type === 'gamme' ? (s.au ? `jusqu’au ${ipvLong(s.au)}` : '') : [s.du && s.au ? `du ${ipvLong(s.du)} au ${ipvLong(s.au)}` : s.au ? `jusqu’au ${ipvLong(s.au)}` : '', s.detail || ''].filter(Boolean).join(' · ');
     const blocs = d.sources.map(s => `<div class="ipv-src"><h4>${s.type === 'gamme' ? 'Gamme en cours' : 'Campagne du réseau'} · ${agTxt(s.titre)}${qd(s) ? ` <small>${agTxt(qd(s))}</small>` : ''}</h4><div class="ipv-prs">${s.produits.map(p => {
       const on = IPV.coches.includes(p.id);
-      return `<label class="ipv-pr${on ? ' on' : ''}"><input type="checkbox" data-ipvpr="${esc(p.id)}"${on ? ' checked' : ''}>${p.photo ? `<img alt="" src="${esc(p.photo)}">` : ''}<span>${agTxt(p.nom)}<small>${p.prix ? agTxt(p.prix + ' €') : ''}</small></span></label>`;
+      const pp = p.promotions || [], x = pp[0];
+      const promoL = x ? `<span class="pr-promo">${agTxt(`${x.court || x.nom} du réseau, ${ipvPromoQuand(x)}${pp.length > 1 ? ` · et ${pp.length - 1} autre${iapS(pp.length - 1)}` : ''}`)}</span>` : '';
+      return `<label class="ipv-pr${on ? ' on' : ''}"><input type="checkbox" data-ipvpr="${esc(p.id)}"${on ? ' checked' : ''}>${p.photo ? `<img alt="" src="${esc(p.photo)}">` : ''}<span>${agTxt(p.nom)}<small>${p.prix ? agTxt(p.prix + ' €') : ''}${promoL}</small></span></label>`;
     }).join('')}</div></div>`).join('');
-    const { n, parProduit, gamme, total } = ipvCompte();
+    const { n, parProduit, gamme, promo, avecPromo, total } = ipvCompte();
     const ms = ipvMises();
     const misesH = ms.length ? `<div class="ipv-src"><h4>Mises en page <small>chaque variation en prend une autre</small></h4><div class="ipv-mps">${ms.map(m => {
       const on = (IPV.mises || []).includes(m.id);
-      return `<label class="ipv-mp${on ? ' on' : ''}"><img alt="" src="img/posts-mises/${esc(m.id)}.jpg"><span><input type="checkbox" data-ipvmp="${esc(m.id)}"${on ? ' checked' : ''}> ${agTxt(m.nom)}</span><small>${agTxt(m.id === 'gamme' ? 'Un post pour deux ou trois produits cochés d’une même gamme ou campagne.' : (m.detail || ''))}</small></label>`;
+      const det = m.id === 'gamme' ? 'Un post pour deux ou trois produits cochés d’une même gamme ou campagne.' : m.id === 'prix' && IPV.sansPrix ? 'Le prix en géant : laissé de côté sans prix.' : (m.detail || '');
+      return `<label class="ipv-mp${on ? ' on' : ''}"><img alt="" src="img/posts-mises/${esc(m.id)}.jpg"><span><input type="checkbox" data-ipvmp="${esc(m.id)}"${on ? ' checked' : ''}> ${agTxt(m.nom)}</span><small>${agTxt(det)}</small></label>`;
     }).join('')}</div></div>` : '';
     const dit = !n ? 'aucun produit coché' : !total ? 'aucune mise en page ne convient : cochez-en une autre'
-      : !gamme ? `${n} produit${iapS(n)} : ${total} post${iapS(total)} prêt${iapS(total)}`
-      : [parProduit ? `${n} produit${iapS(n)} : ${parProduit} post${iapS(parProduit)}` : '', '1 post « La gamme »'].filter(Boolean).join(', et ') + ` : ${total} post${iapS(total)} prêt${iapS(total)}`;
+      : !gamme && !promo ? `${n} produit${iapS(n)} : ${total} post${iapS(total)} prêt${iapS(total)}`
+      : [parProduit ? `${n} produit${iapS(n)} : ${parProduit} post${iapS(parProduit)}` : '', gamme ? '1 post « La gamme »' : '', promo ? `${promo} post${iapS(promo)} en promotion` : '']
+        .filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' et $1') + ` : ${total} post${iapS(total)} prêt${iapS(total)}`;
+    // Avec ou sans prix, pour tout le lot ; et un post avec la promotion du réseau (11/12/2026, maquette posts-prix-promos).
+    const noms = avecPromo.map(id => (ipvProduits()[id] || {}).nom || id);
+    const lignes = `<div class="pp-ligne"><button type="button" class="pp-prix${IPV.sansPrix ? '' : ' is-on'}" role="switch" aria-checked="${!IPV.sansPrix}" data-ipvprixtous="1">Prix sur les visuels<span class="t"></span></button><span class="m">${agTxt(IPV.sansPrix ? '· ni sur les visuels ni dans les textes ; chaque post peut le remettre' : '· chaque post peut l’éteindre ensuite')}</span></div>
+      <div class="pp-ligne"><button type="button" class="pp-prix${IPV.promos ? ' is-on' : ''}" role="switch" aria-checked="${IPV.promos}" data-ipvpromos="1">Un post avec la promotion du réseau, quand le produit en a une<span class="t"></span></button><span class="m">${agTxt(!noms.length ? '· aucun produit coché n’en a une en ce moment' : !IPV.promos ? '· éteint' : `· ${noms.length} post${iapS(noms.length)} de plus : ${noms.join(', ')}`)}</span></div>`;
     const vide = !d.sources.length ? `<p class="ipv-vide">Aucune gamme en cours ni campagne du réseau n’a de produit chez vous en ce moment : rien à mettre en avant ici. « Créer un post » des Réseaux sociaux reste ouvert.</p>` : '';
     return `<h2>Que mettent vos posts en avant ?</h2><p class="lede">Les produits de la gamme en cours et des campagnes du réseau. Cochez ceux que vous voulez montrer.</p>
-      ${blocs}${vide}${nonLus.length ? `<p class="ipv-nl">${agTxt(nonLus.join(' · '))}</p>` : ''}${d.sources.length ? misesH : ''}
+      ${blocs}${vide}${nonLus.length ? `<p class="ipv-nl">${agTxt(nonLus.join(' · '))}</p>` : ''}${d.sources.length ? misesH + lignes : ''}
       ${d.sources.length ? `<div class="ipv-var"><span>Variations par produit</span><div class="ipv-seg">${[1, 2, 3].slice(0, d.variationsMax || 3).map(v => `<button type="button" class="${v === IPV.nv ? 'on' : ''}" data-ipvnv="${v}" aria-pressed="${v === IPV.nv}">${v}</button>`).join('')}</div><span class="m">· ${agTxt(dit)}</span></div>` : ''}
       <div class="ia-pied-posts"><span>${IPV.msg ? `<span class="ko">${esc(IPV.msg)}</span> ` : ''}Un autre produit n’a pas de post ici : il n’est ni dans la gamme en cours, ni dans une campagne du réseau.</span>
         <span class="b">${d.sources.length ? '' : '<button type="button" class="db-btn" data-agaller="social:publier">Créer un post ›</button>'}${IPV.prets.length ? '<button type="button" class="db-btn" data-ipvecran="prets">Les posts prêts ›</button>' : ''}<button type="button" class="db-btn prim" data-ipvcreer="1"${n && total && !IPV.envoi ? '' : ' disabled'}>${IPV.envoi ? 'Je prépare…' : 'Créer les posts'}</button></span></div>`;
   }
   function ipvCarte(p) {
     const ou = p.cle, canaux = iapCanaux(p.canaux), posees = ipvPoses().filter(j => IPV.pose[j].depuis === p.cle);
-    return `<article class="ia-post${IPV.redessin[ou] ? ' refait' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}${ipvMiseRang(p, ou)}${ipvFonds(p, ou)}<div>
+    return `<article class="ia-post${IPV.redessin[ou] ? ' refait' : ''}${IPV.menu === ou ? ' menu' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}${ipvMiseRang(p, ou)}${ipvFonds(p, ou, true)}${IPV.menu === ou ? ipvPromoMenu(p, ou) : ''}<div>
       <b>${posees.length ? agTxt('au calendrier : ' + posees.map(j => iapQuand(j)).join(', ')) : '<span class="m">pas encore au calendrier</span>'}</b>
-      <span class="m">${agTxt('Modèle « ' + (p.modeleNom || p.modele) + ' »' + (canaux ? ' · ' + canaux : ''))}</span><p class="t">${esc(p.texte || p.titre || '')}</p>${(p.erreurs || []).map(e => `<p class="ko">${esc(e)}</p>`).join('')}
-      ${p.source ? `<p class="m i">${agTxt(p.source.replace(/^./, c => c.toUpperCase()) + (p.mise === 'gamme' ? ' · ' + ipvNomsGamme(p) : ''))}</p>` : ''}<span class="l"><button type="button" data-ipvretirer="${esc(ou)}"${posees.length ? ' disabled title="Retirez-le d’abord du calendrier"' : ''}>Retirer</button></span></div></article>`;
+      <span class="m">${agTxt('Modèle « ' + (p.modeleNom || p.modele) + ' »' + (p.sansPrix ? ' · sans prix' : '') + (canaux ? ' · ' + canaux : ''))}</span><p class="t">${esc(p.texte || p.titre || '')}</p>${(p.erreurs || []).map(e => `<p class="ko">${esc(e)}</p>`).join('')}
+      ${p.source ? `<p class="m i">${agTxt(p.source.replace(/^./, c => c.toUpperCase()) + (p.mise === 'gamme' ? ' · ' + ipvNomsGamme(p) : ''))}${p.promotion ? `<br><span class="pp-pro">${agTxt('Promotion du réseau « ' + (p.promotion.nom || p.promotion.court) + ' » · ' + ipvPromoQuand(p.promotion))}</span>` : ''}</p>` : ''}<span class="l"><button type="button" data-ipvretirer="${esc(ou)}"${posees.length ? ' disabled title="Retirez-le d’abord du calendrier"' : ''}>Retirer</button></span></div></article>`;
   }
   function ipvEcranPrets() {
     const n = IPV.prets.length;
-    return `<h2>Vos posts sont prêts</h2><p class="lede">Une mise en page et un fond d’un clic, puis placez-les au calendrier.${n ? ` (${n} post${iapS(n)}.)` : ''}</p>
+    return `<h2>Vos posts sont prêts</h2><p class="lede">Une mise en page, le prix, un fond et une promotion d’un clic, puis placez-les au calendrier.${n ? ` (${n} post${iapS(n)}.)` : ''}</p>
       ${n ? `<div class="ia-posts ipv-posts">${IPV.prets.map(ipvCarte).join('')}</div>` : '<p class="ipv-vide">Vous avez retiré tous les posts : revenez aux produits pour en créer.</p>'}
       <div class="ia-pied-posts"><span>${IPV.msg ? `<span class="ko">${esc(IPV.msg)}</span> ` : ''}Textes et visuels : les modèles de la marque. Rien ne part avant « Programmer ».</span>
         <span class="b"><button type="button" class="db-btn" data-ipvecran="produits">‹ Les produits</button><button type="button" class="db-btn" data-ipvplus="1"${IPV.envoi || !IPV.reste ? ' disabled' : ''}${IPV.reste ? '' : ' title="Toutes les variations de ces produits sont montrées"'}>${IPV.envoi ? 'Je prépare…' : 'Plus de variations'}</button><button type="button" class="db-btn prim" data-ipvecran="cal"${n ? '' : ' disabled'}>Au calendrier ›</button></span></div>`;
@@ -6844,7 +6919,7 @@
     });
     const libres = IPV.prets;
     const choix = IPV.choix ? `<div class="ipv-choisir" role="dialog" aria-label="${esc(ipvLong(IPV.choix))} : quel post ?"><b>${agTxt(ipvLong(IPV.choix).replace(/^./, c => c.toUpperCase()) + ' : quel post ?')}</b>
-      <div class="ipv-vig">${libres.map(p => `<button type="button" data-ipvchoisir="${esc(p.cle)}">${p.image ? `<img alt="" src="${esc(p.image)}">` : ''}<small>${agTxt((p.modeleNom || '') + ' · ' + (p.mise === 'gamme' ? ipvNomsGamme(p) : ((ipvProduits()[p.produit] || {}).nom || '')))}</small></button>`).join('')}</div>
+      <div class="ipv-vig">${libres.map(p => `<button type="button" data-ipvchoisir="${esc(p.cle)}">${p.image ? `<img alt="" src="${esc(p.image)}">` : ''}<small>${agTxt((p.modeleNom || '') + ' · ' + (p.mise === 'gamme' ? ipvNomsGamme(p) : ((ipvProduits()[p.produit] || {}).nom || '')) + (p.promotion ? ' · ' + (p.promotion.court || 'promotion') : '') + (p.sansPrix ? ' · sans prix' : ''))}</small></button>`).join('')}</div>
       <p class="regle">Les posts prêts : ${libres.length}. Un même post peut aller à deux jours.</p><button type="button" class="db-btn" data-ipvchx="1">Fermer</button></div>` : '';
     const n = ipvPoses().length, sem = IPV.cal.semaine, plus = {};
     ipvPoses().forEach(j => { const l = iapLundi(j); plus[l] = (plus[l] || 0) + 1; });
@@ -6868,8 +6943,12 @@
     const r = IPV.cal.regles || {}, M = ipvModele(P.modele) || { promo: {} }, prods = ipvProduits(), busy = !!IPV.redessin[j];
     const modeles = (IPV.cal.modeles || []).filter(m => (m.produit || 'choix') === 'choix');
     const pr = prods[P.produit], gam = P.mise === 'gamme';
-    const promo = gam ? {} : (M.promo || {});
+    const promo = gam || P.promotion ? {} : (M.promo || {});
     let promoH = '';
+    // La promotion du réseau du produit (11/12/2026) : choisie ici ou par « Promo ▾ » ; ses dates sont les siennes.
+    const pps = gam ? [] : ipvPromos(P.produit), X = P.promotion;
+    const reseauH = pps.length ? `<div class="sec"><h4>Promotion du réseau</h4><select data-ipvpromosel="1"${busy ? ' disabled' : ''}><option value="0"${X ? '' : ' selected'}>Aucune promotion</option>${pps.map(x => { const hors = ipvPromoHors(x, j); return `<option value="${x.id}"${X && X.id === x.id ? ' selected' : ''}${hors ? ' disabled' : ''}>${esc((x.nom || x.court) + ' · ' + (hors || ipvPromoQuand(x)))}</option>`; }).join('')}</select>
+      <p class="regle">${agTxt(X ? `${X.libelle || X.court} · ${ipvPromoQuand(X)}. Lue dans TF Buddy : son libellé et sa mention sont ajoutés au texte, sa forme courte au visuel.` : 'Les promotions du réseau sur ce produit, lues dans TF Buddy. Un modèle qui a sa propre remise laisse la place au modèle des promotions.')}</p></div>` : '';
     if (promo.kind === 'remise') { promoH = `<div class="sec"><h4>Votre promotion</h4><div class="ligne"><label>−<input type="number" min="${promo.min}" max="${promo.max}" step="1" value="${esc(P.remise)}" data-ipvchamp="remise"${busy ? ' disabled' : ''}> %</label>${M.periode ? `<label>du <input type="date" value="${esc(P.du || '')}" data-ipvchamp="du"${busy ? ' disabled' : ''}></label><label>au <input type="date" value="${esc(P.au || '')}" data-ipvchamp="au"${busy ? ' disabled' : ''}></label>` : ''}</div>
       <p class="regle">${agTxt(`De ${promo.min} à ${promo.max} % · ${r.promoDureeMax || 0} jours au plus. Le prix promotionnel est calculé par le serveur.`)}</p></div>`; }
     else if (promo.kind === 'offre') { promoH = `<div class="sec"><h4>L’offre</h4><div class="ligne"><select data-ipvchamp="offre"${busy ? ' disabled' : ''}>${(promo.offres || []).map(o => `<option${o === P.offre ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>${M.periode ? `<label>du <input type="date" value="${esc(P.du || '')}" data-ipvchamp="du"${busy ? ' disabled' : ''}></label><label>au <input type="date" value="${esc(P.au || '')}" data-ipvchamp="au"${busy ? ' disabled' : ''}></label>` : ''}</div></div>`; }
@@ -6888,7 +6967,7 @@
         <div class="sec"><h4>Les produits · ${agTxt(P.source || 'gamme en cours')}</h4><p class="ipv-texte">${agTxt(ipvNomsGamme(P))}</p><p class="regle">Pour d’autres produits, revenez aux produits et cochez-les.</p></div>`
         : `<div class="sec"><h4>Modèle du réseau</h4><div class="ipv-seg l">${modeles.map(m => `<button type="button" class="${m.id === P.modele ? 'on' : ''}" data-ipvchamp="modele" data-v="${esc(m.id)}"${busy ? ' disabled' : ''}>${esc(m.nom)}</button>`).join('')}</div></div>
         <div class="sec"><h4>Produit · gamme en cours et campagnes du réseau</h4><select data-ipvchamp="produit"${busy ? ' disabled' : ''}>${prodOpts}</select>${pr ? '' : '<p class="regle ko">Ce produit n’est plus dans la gamme en cours ni dans une campagne.</p>'}</div>`}
-        ${promoH}
+        ${reseauH}${promoH}
         <div class="sec"><h4>Texte</h4><p class="ipv-texte">${esc(P.texte || '')}</p><p class="regle">Le texte du modèle de la marque, rempli par le serveur. Le lien du webshop est ajouté.</p></div>
         <div class="sec"><h4>Visuel</h4><p class="ipv-v">La photo du webshop, détourée ; sans photo, l’illustration du catalogue</p>${ipvMiseRang(P, j)}${ipvFonds(P, j)}</div>
         <div class="sec"><h4>Quand et où</h4><div class="ligne"><span class="champ">${esc(iapQuand(j))}</span><input type="time" step="900" min="${esc(hMin)}" max="${esc(hMax)}" value="${esc(P.heure || '')}" data-ipvchamp="heure"${busy ? ' disabled' : ''}>
@@ -6927,8 +7006,34 @@
     on('[data-ipvannuler]', 'click', () => ipvTiroirFermer(false));
     on('[data-ipvok]', 'click', () => ipvTiroirFermer(true));
     on('[data-ipvoter]', 'click', () => { delete IPV.pose[IPV.tiroir]; IPV.tiroir = null; IPV.avant = null; ipvRendre(); });
-    on('button[data-ipvchamp]', 'click', e => ipvRedessiner(IPV.tiroir, { [e.dataset.ipvchamp]: e.dataset.v, remise: null, offre: null, du: null, au: null }));
-    on('select[data-ipvchamp], input[data-ipvchamp]', 'change', e => { const k = e.dataset.ipvchamp, v = k === 'remise' ? parseInt(e.value, 10) || null : e.value || null; ipvRedessiner(IPV.tiroir, { [k]: v }); });
+    // Un autre modèle : la promotion du réseau reste s'il n'a pas sa propre remise ; un autre produit : elle part (elle était la sienne).
+    on('button[data-ipvchamp]', 'click', e => {
+      const P = IPV.pose[IPV.tiroir] || {}, M = ipvModele(e.dataset.v) || {}, garde = !!P.promotion && !['remise', 'prix'].includes((M.promo || {}).kind);
+      ipvRedessiner(IPV.tiroir, { [e.dataset.ipvchamp]: e.dataset.v, remise: null, offre: null, du: null, au: null, promotion: garde ? P.promotion : null, modeleAvant: garde ? P.modeleAvant : null });
+    });
+    on('select[data-ipvchamp], input[data-ipvchamp]', 'change', e => {
+      const k = e.dataset.ipvchamp, v = k === 'remise' ? parseInt(e.value, 10) || null : e.value || null, P = IPV.pose[IPV.tiroir] || {};
+      ipvRedessiner(IPV.tiroir, Object.assign({ [k]: v }, k === 'produit' && P.promotion ? { promotion: null, modele: P.modeleAvant || P.modele, modeleAvant: null, offre: null, du: null, au: null } : {}));
+    });
+    on('select[data-ipvpromosel]', 'change', e => ipvPromoChoisir(IPV.tiroir, +e.value || 0));
+    on('[data-ipvprix]', 'click', e => { const ou = e.dataset.ipvprix, P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou); if (P) { ipvRedessiner(ou, { sansPrix: !P.sansPrix }); } });
+    on('[data-ipvprixtous]', 'click', () => { IPV.sansPrix = !IPV.sansPrix; ipvRendre(); });
+    on('[data-ipvpromos]', 'click', () => { IPV.promos = !IPV.promos; ipvRendre(); });
+    on('[data-ipvpromomenu]', 'click', e => { IPV.menu = IPV.menu === e.dataset.ipvpromomenu ? null : e.dataset.ipvpromomenu; IPV.menuFocus = !!IPV.menu; ipvRendre(); });
+    on('[data-ipvpromo]', 'click', e => ipvPromoChoisir(e.dataset.ou, +e.dataset.ipvpromo || 0));
+    // Le menu sous son bouton ; contre le bord droit de l'écran, il s'aligne à droite de la carte.
+    b.querySelectorAll('.pp-menu').forEach(m => {
+      const bt = m.parentNode.querySelector('[data-ipvpromomenu]');
+      if (bt) { m.style.top = (bt.offsetTop + bt.offsetHeight + 4) + 'px'; }
+      if (m.getBoundingClientRect().right > window.innerWidth - 8) { m.style.left = 'auto'; m.style.right = '10px'; }
+      const premier = m.querySelector('.o.on') || m.querySelector('.o');
+      if (premier && IPV.menuFocus) { IPV.menuFocus = false; premier.focus({ preventScroll: true }); }
+    });
+    if (!ipvLier.doc) {
+      ipvLier.doc = true;
+      document.addEventListener('click', e => { if (IPV.menu && !e.target.closest('.pp-menu, [data-ipvpromomenu]')) { IPV.menu = null; ipvRendre(); } });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && IPV.menu) { const ou = IPV.menu; IPV.menu = null; ipvRendre(); const bt = document.querySelector(`[data-ipvpromomenu="${CSS.escape(ou)}"]`); if (bt) { bt.focus(); } } });
+    }
     on('[data-ipvcanal]', 'change', e => { const P = IPV.pose[IPV.tiroir]; if (P) { P[e.dataset.ipvcanal] = e.checked; ipvRendre(); } });
     on('[data-ipvtype]', 'click', e => { const P = IPV.pose[IPV.tiroir]; if (!P) { return; } P.type = e.dataset.ipvtype; if (P.type === 'dark') { P.fb = true; P.ig = false; const o = (IPV.pub && IPV.pub.options) || []; if (!P.pub && o.length) { const c = o.find(x => x.n === IPV.pub.conseil) || o[0]; P.pub = { n: c.n, montant: c.montant }; } } else { P.pub = null; P.ig = !!(P.canaux && P.canaux.ig); } ipvRendre(); });
     on('[data-ipvpub]', 'change', e => { const P = IPV.pose[IPV.tiroir], o = ((IPV.pub && IPV.pub.options) || []).find(x => x.n === +e.dataset.ipvpub); if (P && o) { P.pub = { n: o.n, montant: o.montant }; ipvRendre(); } });
