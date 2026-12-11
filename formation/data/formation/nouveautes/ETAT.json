@@ -458,10 +458,15 @@
         "4fc8940",
         "2026-12-03T20:13:32Z"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-04",
       "fichier": "data/formation/nouveautes/art-dash-assistance.json",
-      "redigeLe": "2026-12-11"
+      "redigeLe": "2026-12-11",
+      "publieLe": "2026-12-11",
+      "code": "0.0.82",
+      "version": "1.0",
+      "statut": "publiee",
+      "note": "encodé avec captures du dashboard en ligne (lecture seule) et publié automatiquement"
     },
     {
       "n": 23,
@@ -471,10 +476,15 @@
         "703d49f",
         "2026-12-03T20:13:32Z"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-04",
       "fichier": "data/formation/nouveautes/art-dash-reglages.json",
-      "redigeLe": "2026-12-11"
+      "redigeLe": "2026-12-11",
+      "publieLe": "2026-12-11",
+      "code": "0.0.83",
+      "version": "1.0",
+      "statut": "publiee",
+      "note": "encodé avec captures du dashboard en ligne (lecture seule) et publié automatiquement"
     },
     {
       "n": 24,
@@ -487,10 +497,15 @@
         "2026-12-04T19:19:30Z",
         "2026-12-04T20:17:49Z"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-05",
       "fichier": "data/formation/nouveautes/art-dash-offres.json",
-      "redigeLe": "2026-12-11"
+      "redigeLe": "2026-12-11",
+      "publieLe": "2026-12-11",
+      "code": "0.0.84",
+      "version": "1.0",
+      "statut": "publiee",
+      "note": "encodé avec captures du dashboard en ligne (lecture seule) et publié automatiquement"
     },
     {
       "n": 25,
