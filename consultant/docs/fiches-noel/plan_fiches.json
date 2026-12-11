@@ -1,5 +1,5 @@
 {
- "version": "2026-12-04",
+ "version": "2026-12-11",
  "objet": "Gamme Noël & Nouvel An (période de disponibilité n° 8) : information_1 (FR) et information_2 (NL) des produits",
  "decision": "Sam, 04/12/2026 : information_1 = description commerciale FR (2 phrases au plus), information_2 = NL ; tout est cuit ou fini en boutique",
  "produits": [
@@ -24,8 +24,8 @@
   {
    "id": 6700151,
    "nom": "Bûche Cheesecake & Framboise - Ind.",
-   "information_1": "Bûche individuelle façon cheesecake aux fruits des bois, finie en boutique. Fraîche et fondante, pour une personne.",
-   "information_2": "Individuele kerststronk in cheesecakestijl met bosvruchten, afgewerkt in de winkel. Fris en smeuïg, voor één persoon."
+   "information_1": "Bûche individuelle façon cheesecake à la passion et aux fruits des bois, finie en boutique. Fraîche et fondante, pour une personne.",
+   "information_2": "Individuele kerststronk in cheesecakestijl met passievrucht en bosvruchten, afgewerkt in de winkel. Fris en smeuïg, voor één persoon."
   },
   {
    "id": 4100011,
