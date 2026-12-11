@@ -976,13 +976,23 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     docs/maquettes/posts-variations/capturer-code.cjs <banc> <rendus>` (visuels du vrai dessin, `banc/rendre_code.php`),
     captures `code-1..6-*.png`.
     **Les six mises en page** (10/12/2026, Sam : « Coder les six » ; maquette `docs/maquettes/posts-gabarits`) : Vitrine,
-    Plein cadre, Le prix, Deux tons, La gamme, L'arche (`SOC_VA_MISES` du Marketing, `AGP_MISES` du relais). Cochées à
+    Plein cadre, Le prix, Deux tons, La gamme, L'étiquette (L'arche jusqu'au 11/12/2026 ; `SOC_VA_MISES` du Marketing, `AGP_MISES` du relais). Cochées à
     l'étape des produits (toutes par défaut, `mises` de `…/posts/prets`), un schéma par mise en page sur chaque post et dans
     le tiroir (« Visuel ») : un clic redessine ; « Plus de variations » change la mise en page et le fond (clé
     `modele|produit|fond|mise`). **« La gamme »** : un post pour deux ou trois produits cochés d'une même gamme ou campagne,
     au modèle du réseau `fp-gamme` (texte du réseau ; ni Troop, ni le kit, ni « Créer un post ») ; la proposition porte
     `produits`, le Marketing vérifie la source. Gestes au banc : `node docs/maquettes/posts-gabarits/capturer-code.cjs
     <banc> <rendus>`, captures `code-1..6-*.png`.
+    **Avec ou sans prix, les promotions du réseau** (11/12/2026, Sam : « un toggle avec ou sans prix », « les promotions
+    liées avec les produits », « B L'étiquette », « Coder avec tes choix » ; maquette `docs/maquettes/posts-prix-promos`) :
+    un interrupteur « Prix » sur chaque post (`sansPrix`, éteint pour un modèle au prix) et « Prix sur les visuels » pour
+    le lot (« Le prix » est alors écartée) : ni prix au visuel ni phrase du prix dans le texte. Les promotions du réseau
+    (TF Buddy, lues par le Marketing ; seul leur numéro passe le relais, `agpPromo`) : sous chaque produit, un post de plus
+    « avec la promotion » par produit qui en a une (interrupteur, allumé par défaut ; au premier jour où elle vaut,
+    `jourApercu`), et sur chaque post le menu « Promo ▾ » (« Aucune promotion » d'abord ; hors du jour du post : éteinte) ;
+    un modèle à remise ou à prix passe au modèle à promotion (`fp-offre`), « Aucune promotion » rend le modèle d'avant.
+    Le Marketing relit tout (dates, mention, offre du post). Gestes au banc : `node
+    docs/maquettes/posts-prix-promos/capturer-code.cjs <banc> <rendus>`, captures `code-*.png`.
   - **Le brief des posts** (10/12/2026, Sam : « ça doit être un vrai community manager qui demande via l'assistant ce que
     le franchisé veut, quel est le but », « on devrait aussi pouvoir avoir quelques templates » ; maquettes
     `docs/maquettes/assistant-cm-brief` et `posts-modeles`, « Code avec les recos », « Six modèles en 4:5 ») : le bloc

@@ -257,13 +257,13 @@ paths:
                         detail: { type: [string, 'null'] }
                         produits:
                           type: array
-                          items: { type: object, properties: { id: { type: string }, nom: { type: string }, nomNl: { type: string }, prix: { type: string }, photo: { type: [string, 'null'], description: https seulement } } }
+                          items: { type: object, properties: { id: { type: string }, nom: { type: string }, nomNl: { type: string }, prix: { type: string }, photo: { type: [string, 'null'], description: https seulement }, promotions: { type: array, description: 'Les promotions du réseau du produit (ou de sa catégorie), valables dans la boutique et pas finies (11/12/2026) ; vide si elles ne se lisent pas (lus).', items: { type: object, properties: { id: { type: integer }, type: { type: string }, nom: { type: string }, court: { type: string }, libelle: { type: string }, du: { type: [string, 'null'], format: date }, au: { type: [string, 'null'], format: date }, portee: { type: string } } } } } }
                   lus: { type: array, items: { type: object, properties: { nom: { type: string }, lu: { type: boolean }, detail: { type: [string, 'null'] } } } }
                   fonds: { type: array, items: { type: object, properties: { id: { type: string, enum: [creme, ruby, abricot, noir] }, nom: { type: string }, couleur: { type: string } } } }
                   mises:
                     description: 'Les mises en page du visuel (10/12/2026, « Coder les six ») ; « La gamme » seulement si le réseau ouvre son modèle fp-gamme.'
                     type: array
-                    items: { type: object, properties: { id: { type: string, enum: [vitrine, plein, prix, deux-tons, gamme, arche] }, nom: { type: string }, detail: { type: string } } }
+                    items: { type: object, properties: { id: { type: string, enum: [vitrine, plein, prix, deux-tons, gamme, etiquette, selection, promotion, mot, rdv] }, nom: { type: string }, detail: { type: string } } }
                   variationsMax: { type: integer, example: 3 }
                   pretsMax: { type: integer, example: 12 }
         '401': { $ref: '#/components/responses/Erreur' }
@@ -289,8 +289,10 @@ paths:
                 shop: { type: string }
                 produits: { type: array, minItems: 1, maxItems: 40, items: { type: string } }
                 variations: { type: integer, minimum: 1, maximum: 3 }
-                mises: { type: array, items: { type: string, enum: [vitrine, plein, prix, deux-tons, gamme, arche] }, description: 'Les mises en page cochées ; un autre nom est ignoré ; absent : toutes.' }
-                exclure: { type: array, items: { type: string, description: 'modele|produit|fond|mise (une gamme : modele|p1+p2|fond|gamme)' } }
+                mises: { type: array, items: { type: string, enum: [vitrine, plein, prix, deux-tons, gamme, etiquette, selection, promotion, mot, rdv] }, description: 'Les mises en page cochées ; un autre nom est ignoré ; absent : toutes.' }
+                exclure: { type: array, items: { type: string, description: 'modele|produit|fond|mise (une gamme : modele|p1+p2|fond|gamme ; une promotion : …|p{id})' } }
+                sansPrix: { type: boolean, description: 'Sans le prix sur les visuels et dans le texte (11/12/2026) ; la mise « prix » est alors écartée.' }
+                promos: { type: boolean, description: 'Un post de plus par produit qui a une promotion du réseau, au modèle à promotion (11/12/2026).' }
       responses:
         '200':
           description: Les posts prêts.
@@ -302,6 +304,7 @@ paths:
                   prets: { type: array, items: { allOf: [{ $ref: '#/components/schemas/Proposition' }, { type: object, properties: { cle: { type: string }, source: { type: string } } }] } }
                   reste: { type: integer, description: Le nombre de variations pas encore montrées. }
                   jourApercu: { type: string, format: date }
+                  promotionsLues: { type: boolean, description: 'false : les promotions du réseau ne se lisent pas (aucun post en promotion).' }
         '401': { $ref: '#/components/responses/Erreur' }
         '404': { $ref: '#/components/responses/Erreur' }
         '422': { $ref: '#/components/responses/Erreur' }
@@ -411,7 +414,9 @@ components:
         fb: { type: boolean, description: 'Facebook coché (par défaut : les canaux du modèle).' }
         ig: { type: boolean, description: 'Instagram coché ; jamais pour un dark post.' }
         type: { type: string, enum: [post, dark], description: 'dark : une publicité Facebook seule, pas sur le mur (posts seulement).' }
-        mise: { type: string, enum: [vitrine, plein, prix, deux-tons, gamme, arche], description: 'La mise en page du visuel (10/12/2026) ; un autre nom : Vitrine ; « gamme » seulement avec fp-gamme.' }
+        mise: { type: string, enum: [vitrine, plein, prix, deux-tons, gamme, etiquette, selection, promotion, mot, rdv], description: 'La mise en page du visuel (10/12/2026) ; un autre nom : Vitrine ; « gamme » seulement avec fp-gamme.' }
+        sansPrix: { type: boolean, description: 'Sans le prix (11/12/2026) : ni sur le visuel, ni dans le texte ; ignoré pour un modèle au prix.' }
+        promotion: { type: integer, description: 'Une promotion du réseau du produit (11/12/2026) : seul son numéro part, le serveur la relit (texte, dates, mention) ; finie ou pas encore commencée au jour du post : 422. Sur un modèle à remise ou à prix, le post passe au modèle à promotion.' }
         produits: { type: array, minItems: 2, maxItems: 3, items: { type: string }, description: '« La gamme » (fp-gamme) : deux ou trois produits du catalogue, ensemble dans une gamme en cours ou une campagne du réseau (422 sinon).' }
         pub: { type: object, description: 'Un dark post : l’option de pub-options choisie.', properties: { n: { type: integer, minimum: 2 }, montant: { type: number } } }
     Proposition:

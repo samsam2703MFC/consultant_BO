@@ -132,12 +132,17 @@ l'API dit, route par route, le fichier et la fonction qui la servent.
     le magasin, ou téléphone : la page d'avant.
   - *Les posts prêts* (`assistant_posts.php`, maquettes `panel/docs/maquettes/posts-variations/` et `posts-gabarits/`) :
     « Préparer mes posts » ouvre, dans « Sa réponse », 1. les produits de la gamme en cours et des campagnes du réseau,
-    cochés, 1 à 3 variations, et les mises en page cochées (Vitrine, Plein cadre, Le prix, Deux tons, La gamme, L'arche) ;
+    cochés, 1 à 3 variations, et les mises en page cochées (Vitrine, Plein cadre, Le prix, Deux tons, La gamme, L'étiquette) ;
     2. les posts prêts, sans IA (un modèle du réseau × un fond : Crème, Ruby, Abricot ou Noir, changé d'un clic),
     « Plus de variations » ; « La gamme » met deux ou trois produits d'une même gamme ou campagne ensemble ; 3. le
     calendrier : un clic sur un jour, on choisit le post ; 4. le tiroir du post : modèle, produit, promotion, visuel, heure
     et réseaux, puis **post ou dark post** (Facebook seul, jamais sur le mur, lancé à son heure au budget pub du magasin).
     « Programmer les N posts » reste le clic du franchisé ; « Créer un post » reste.
+    *Avec ou sans prix, les promotions* (11/12/2026, maquette `panel/docs/maquettes/posts-prix-promos/`) : un interrupteur
+    « Prix » sur chaque post (et « Prix sur les visuels » pour le lot, à l'étape des produits) retire le prix du visuel et
+    du texte ; la promotion du réseau d'un produit (lue au Marketing, numéro seul relayé : `agpPromo`) est dite sous lui,
+    un post de plus « avec la promotion » par produit qui en a une, et le menu « Promo ▾ » d'un post la pose ou la retire
+    (un modèle à remise ou à prix passe au modèle à promotion ; « Aucune promotion » rend le modèle d'avant).
   - *Le visuel des posts de l'agent* : dessiné par le Marketing au dessin de Trooper, en 4:5 (la photo du webshop détourée
     quand son fond est uni, la pastille du prix ou de l'offre, le bandeau de la période ou « En vitrine », l'adresse ; un
     événement : la façade du magasin).

@@ -23,7 +23,7 @@ declare(strict_types=1);
  */
 
 /** Les mises en page qui posent le produit seul, sur le fond : une photo détourée y va mieux (toutes sauf « Plein cadre »). */
-const SOC_MTK_DETOURE = ['vitrine', 'prix', 'deux-tons', 'gamme', 'arche', 'selection', 'promotion', 'mot', 'rdv'];
+const SOC_MTK_DETOURE = ['vitrine', 'prix', 'deux-tons', 'gamme', 'etiquette', 'selection', 'promotion', 'mot', 'rdv'];
 
 /** @var null|callable(int $produit): array — remplacé par la recette (la liste brute de TF Buddy) */
 $GLOBALS['SOC_MTK_LISTE'] = $GLOBALS['SOC_MTK_LISTE'] ?? null;

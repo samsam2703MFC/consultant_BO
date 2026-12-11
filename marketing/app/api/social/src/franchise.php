@@ -700,22 +700,35 @@ function sfOffres(string $shop, string $produit): array
     foreach (sfCatalogue($shop) as $p) { if ((string) $p['id'] === $produit) { $prod = $p; break; } }
     $out = ['promotions' => [], 'formules' => [], 'erreur' => null];
     if ($prod === null || empty($prod['apiId'])) { return $out; }
-    $pid = (int) $prod['apiId']; $cid = (int) ($prod['categoryId'] ?? 0);
-    $nom = (string) (socShop($shop)['name'] ?? $shop);
-    try {
-        foreach (socPromotions() as $x) {
-            if (!in_array($pid, $x['produits'], true) && !($cid && in_array($cid, $x['categories'], true))) { continue; }
-            if (empty($x['tous']) && !in_array($shop, array_map('strval', (array) $x['shops']), true)) { continue; }  // pas dans cette boutique
-            $autres = count(array_diff(array_map('strval', (array) $x['shops']), [$shop]));
-            $out['promotions'][] = ['id' => (int) $x['id'], 'type' => $x['type'], 'nom' => $x['nom'], 'libelle' => $x['libelle'], 'court' => $x['court'],
-                'du' => $x['du'], 'au' => $x['au'], 'tous' => !empty($x['tous']),
-                'portee' => !empty($x['tous']) ? 'Toutes les boutiques' : 'Votre boutique' . ($autres ? ' et ' . $autres . ' autre' . ($autres > 1 ? 's' : '') : ''),
-                'mention' => sfMention($x, $nom, 'fr'), 'mentionNl' => sfMention($x, $nom, 'nl')];
-        }
-    } catch (Throwable $e) { $out['erreur'] = 'Les promotions du réseau sont illisibles pour l’instant.'; }
+    $pid = (int) $prod['apiId'];
+    try { $out['promotions'] = sfPromotionsDe($shop, $prod, socPromotions()); }
+    catch (Throwable $e) { $out['erreur'] = 'Les promotions du réseau sont illisibles pour l’instant.'; }
     // Les formules du produit (sandwich + boisson…), au prix de la boutique.
     try { $out['formules'] = array_values(array_filter((socNavOffres(['shop' => $shop, 'produit' => $pid])['formules'] ?? []), static fn ($f) => ($f['nom'] ?? '') !== '')); }
     catch (Throwable $e) { /* sans formules */ }
+    return $out;
+}
+
+/**
+ * Les promotions du réseau (`$toutes` : socPromotions, lues une fois) liées à un produit du catalogue de la boutique : elles
+ * visent le produit ou sa catégorie et valent dans la boutique. Celle de « Créer un post » (sfOffres) et des posts prêts
+ * du dashboard (agentboutique.php, 11/12/2026).
+ */
+function sfPromotionsDe(string $shop, array $prod, array $toutes): array
+{
+    if (empty($prod['apiId'])) { return []; }
+    $pid = (int) $prod['apiId']; $cid = (int) ($prod['categoryId'] ?? 0);
+    $nom = (string) (socShop($shop)['name'] ?? $shop);
+    $out = [];
+    foreach ($toutes as $x) {
+        if (!in_array($pid, $x['produits'], true) && !($cid && in_array($cid, $x['categories'], true))) { continue; }
+        if (empty($x['tous']) && !in_array($shop, array_map('strval', (array) $x['shops']), true)) { continue; }  // pas dans cette boutique
+        $autres = count(array_diff(array_map('strval', (array) $x['shops']), [$shop]));
+        $out[] = ['id' => (int) $x['id'], 'type' => $x['type'], 'nom' => $x['nom'], 'libelle' => $x['libelle'], 'court' => $x['court'],
+            'du' => $x['du'], 'au' => $x['au'], 'tous' => !empty($x['tous']),
+            'portee' => !empty($x['tous']) ? 'Toutes les boutiques' : 'Votre boutique' . ($autres ? ' et ' . $autres . ' autre' . ($autres > 1 ? 's' : '') : ''),
+            'mention' => sfMention($x, $nom, 'fr'), 'mentionNl' => sfMention($x, $nom, 'nl')];
+    }
     return $out;
 }
 
