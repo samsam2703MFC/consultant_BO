@@ -228,6 +228,9 @@ chmod -R u+rwX,g+rX "$TARGET_DIR/public/uploads"
 mkdir -p /var/lib/consulant_bo/prive/cartes
 # Trooper (28/11/2026) : les copies des dépôts GitHub et le journal de ses sous-agents (prive/trooper, à www-data).
 mkdir -p /var/lib/consulant_bo/prive/trooper
+# L'audio des visites à rapport automatique (10/12/2026, consultant/src/visites_audio.php) : les tranches reçues de la
+# tablette, une visite par dossier ; effacées dès la transcription faite, au plus tard après visitesAudioJours (7 jours).
+mkdir -p /var/lib/consulant_bo/prive/visites-audio
 # La clé maître du module RH / Dimona (01/11/2026) : tirée une fois, ici, pour qu'elle appartienne à www-data
 # (l'API et le cron du module tournent sous www-data ; une clé créée par root leur serait illisible). Elle
 # chiffre les clés privées des certificats, les NISS et les jetons ONSS : elle se sauvegarde avec la base.
@@ -236,7 +239,7 @@ if [[ ! -s /var/lib/consulant_bo/prive/hr_dimona.key ]]; then
   ( umask 077; head -c 32 /dev/urandom | base64 > /var/lib/consulant_bo/prive/hr_dimona.key )
 fi
 chown -R www-data:www-data /var/lib/consulant_bo/prive
-chmod 700 /var/lib/consulant_bo/prive /var/lib/consulant_bo/prive/cartes /var/lib/consulant_bo/prive/trooper
+chmod 700 /var/lib/consulant_bo/prive /var/lib/consulant_bo/prive/cartes /var/lib/consulant_bo/prive/trooper /var/lib/consulant_bo/prive/visites-audio
 # Le parent doit se TRAVERSER (x) pour que www-data atteigne prive/ : créé par root, /var/lib/consulant_bo ne
 # l'était pas (mesuré le 01/11/2026 — le module RH, en ligne de commande sous www-data comme sous Apache, n'y
 # accédait pas). 711 : on passe, on ne liste pas ; prive/ reste 700 à www-data.
@@ -747,6 +750,7 @@ chmod +x "$TARGET_DIR/consultant/bin/rapports_cron.sh"
 chmod +x "$TARGET_DIR/marketing/bin/newsletter_cron.sh"
 chmod +x "$TARGET_DIR/marketing/bin/social_cron.sh"
 chmod +x "$TARGET_DIR/consultant/bin/visites_cron.sh"
+chmod +x "$TARGET_DIR/consultant/bin/visites_audio_cron.sh"
 chmod +x "$TARGET_DIR/marketing/bin/metadonnee_cron.sh"
 chmod +x "$TARGET_DIR/marketing/bin/visibilite_cron.sh"
 chmod +x "$TARGET_DIR/consultant/bin/stock_cron.sh"
@@ -770,6 +774,9 @@ chmod +x "$TARGET_DIR/formation/bin/examens_cron.sh"
   # (rien tant que la publication réelle est éteinte dans le portail Marketing).
   echo "*/5 * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/marketing/bin/social_cron.sh >/dev/null 2>&1"
   echo "*/5 * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/consultant/bin/visites_cron.sh >/dev/null 2>&1"
+  # La transcription des visites enregistrées (lot 3, 10/12/2026) : une visite prête par passage part à ElevenLabs Scribe,
+  # l'audio est effacé dès la transcription faite, au plus tard après 7 jours (consultant/src/visites_audio.php).
+  echo "*/5 * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/consultant/bin/visites_audio_cron.sh >/dev/null 2>&1"
   echo "* * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/marketing/bin/metadonnee_cron.sh >/dev/null 2>&1"
   # Le stock matière des magasins : relu toutes les 5 minutes pour garder chaque inventaire et chaque
   # livraison du panel au moment où ils passent (l'API ne rend que le stock courant).

@@ -38,6 +38,9 @@ const CON_TABLES = [
     // table ceo_controle n'a existé (la migration n'a donc rien à renommer).
     'con_controle'          => ['ancien' => 'ceo_controle', 'famille' => 'Visites', 'quoi' => 'Ce que le cockpit garde par tâche TF Buddy d’un formulaire de visite : référence du point, module, photo, type de réponse, score, poids',
         'api' => ['chemin' => '/consultant/visit-controls', 'cle' => 'tfb_task_id', 'filtres' => ['module', 'visite_seule']]],
+    // Lot 3 des visites (10/12/2026, src/visites_audio.php) : née sous con_, aucune table ceo_visite_transcription n'a existé.
+    'con_visite_transcription' => ['ancien' => 'ceo_visite_transcription', 'famille' => 'Visites', 'quoi' => 'Le rapport automatique d’une visite : l’enregistrement (segments attendus, dernière tranche), sa transcription (texte, locuteurs, langue, durée, coût), le brouillon proposé, les échecs, l’audio effacé',
+        'api' => ['chemin' => '/consultant/visit-transcriptions', 'cle' => 'visite_id', 'filtres' => ['statut']]],
     'con_equipe_releve'     => ['ancien' => 'ceo_equipe_releve', 'famille' => 'Visites', 'quoi' => 'L’effectif relevé en visite : présents, prévus, départs',
         'api' => ['chemin' => '/consultant/team-counts', 'cle' => 'id', 'filtres' => ['shop_id', 'date_from', 'date_to']]],
     // Le travail du consultant
