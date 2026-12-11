@@ -24,7 +24,7 @@ require $dir . '/src/api.php';
 
 $opts = getopt('', ['boutique:', 'images:']);
 $seule = isset($opts['boutique']) ? preg_replace('/\D/', '', (string) $opts['boutique']) : '';
-$maxImg = max(0, min(20, (int) ($opts['images'] ?? 12)));
+$maxImg = max(0, min(100, (int) ($opts['images'] ?? 40)));
 
 /** La base en lecture : tout dans une transaction annulée, aucun ordre de structure. */
 final class SondePdo extends PDO
@@ -98,11 +98,7 @@ $court = static fn ($t, int $n = 160): string => mb_substr(trim((string) preg_re
 $IMG = [];
 $vignette = static function (string $nom, ?string $data) use (&$IMG, $maxImg): void {
     if ($data === null || count($IMG) >= $maxImg || !preg_match('#^data:image/(jpeg|png|webp);base64,#', $data, $m)) { return; }
-    $gd = @imagecreatefromstring((string) base64_decode(substr($data, strlen($m[0])), true));
-    if ($gd === false) { return; }
-    $v = imagecreatetruecolor(432, 540);
-    imagecopyresampled($v, $gd, 0, 0, 0, 0, 432, 540, imagesx($gd), imagesy($gd));
-    ob_start(); imagejpeg($v, null, 74); $IMG[$nom] = base64_encode((string) ob_get_clean());
+    $IMG[$nom] = substr($data, strlen($m[0]));   // le visuel entier, tel que l'écran le reçoit
 };
 
 $auj = date('Y-m-d');
@@ -172,7 +168,7 @@ foreach (array_slice($avec, 0, 2, true) as $sid => $ids) {
             $dire($n);
             if (!$sansPrix && is_string($n['texte'] ?? null) && empty($n['promotion']) && str_contains($n['texte'], '€') === false && ($n['modele'] ?? '') === 'fp-produit') { $o('      (attention : pas de prix au texte)'); }
             if ($sansPrix && empty($n['promotion']) && preg_match('/\d+,\d\d\s*€/u', (string) ($n['texte'] ?? '')) === 1) { $o('      ATTENTION : un prix reste au texte sans prix'); }
-            $vignette($sid . '-' . ($sansPrix ? 'sans' : 'avec') . '-' . preg_replace('/[^\w-]+/', '_', (string) ($n['cle'] ?? '')), $n['image'] ?? null);
+            if (!$sansPrix) $vignette($sid . '-avec-' . preg_replace('/[^\w-]+/', '_', (string) ($n['cle'] ?? '')), $n['image'] ?? null);
             $donnees['prets'][] = ['boutique' => $sid, 'sansPrix' => $sansPrix] + array_diff_key($n, ['image' => 1]);
         }
     }
@@ -191,7 +187,37 @@ foreach (array_slice($avec, 0, 2, true) as $sid => $ids) {
             if ($n === null) { $o("    $mise : modèle fermé"); continue; }
             $n['cle'] = sfAbCle($n);
             $dire($n);
-            $vignette($sid . '-promo-' . $mise, $n['image'] ?? null);
+        }
+    }
+}
+
+// 4. Les collisions : chaque mise en page, avec et sans prix, pour le produit au nom le plus long de chaque promotion
+// différente (toutes boutiques), au premier jour où elle vaut.
+$o();
+$o('== Collisions : chaque mise en page, le nom le plus long de chaque promotion');
+$faits = [];
+foreach ($donnees['boutiques'] as $sid => $b) {
+    $par = [];
+    foreach ($b['sources'] as $src) { foreach ($src['produits'] as $p) { foreach ($p['promotions'] as $x) {
+        $k = (int) $x['id'];
+        if (!isset($par[$k]) || mb_strlen(trim($p['nom'])) > mb_strlen(trim($par[$k][0]['nom']))) { $par[$k] = [$p, $x]; }
+    } } }
+    foreach ($par as $k => [$p, $x]) {
+        if (isset($faits[$k])) { continue; }
+        $faits[$k] = true;
+        $jour = max(sfAbJourProvisoire((string) $sid), (string) ($x['du'] ?: $auj));
+        $tpls = sfAbModeles(); $mp = sfAbModelePromo();
+        if ($mp === null) { break 2; }
+        $o("  #$k « {$x['court']} » sur « " . trim($p['nom']) . " » ({$p['prix']} €), boutique $sid, au $jour");
+        foreach (array_keys(SOC_VA_MISES) as $i => $mise) {
+            if ($mise === 'gamme') { continue; }
+            foreach ([false, true] as $sp) {
+                $n = sfAbPrete((string) $sid, ['modele' => (string) $mp['id'], 'produit' => (string) $p['id'], 'mise' => $mise, 'sansPrix' => $sp,
+                    'fond' => array_keys(SOC_VA_FONDS)[($i + ($sp ? 1 : 0)) % count(SOC_VA_FONDS)], 'promotion' => $k], $jour, $tpls);
+                if ($n === null) { $o("    $mise : modèle fermé"); continue; }
+                if (!empty($n['erreurs']) || empty($n['image'])) { $o("    $mise" . ($sp ? ' sans prix' : '') . ' : ' . (implode(' | ', $n['erreurs'] ?? []) ?: 'pas de visuel')); }
+                $vignette("c-$sid-p$k-$mise" . ($sp ? '-sans' : ''), $n['image'] ?? null);
+            }
         }
     }
 }
