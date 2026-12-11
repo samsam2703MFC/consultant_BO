@@ -20,3 +20,4 @@
 2026-12-11T05:28:16Z Médiathèque : lecture de celle de TF Buddy (ses médias et ses catégories dans la liste, fichiers servis par le lien stable, fiche en lecture seule), saisons de TF Buddy, quatre fêtes en étiquettes (Sam, « Valider les maquettes », 11/12/2026)
 2026-12-11T05:15:46Z test du repli Social rendu stable (faux serveur en un processus), livraison de #636
 2026-12-11T05:15:30Z Social : le brief des posts du community manager (calendrier styles, buts, briefs ; propositions avec brief, mise, autres, sansPrix), quatre mises en page de plus dans SOC_VA_MISES (sélection, promotion, mot du boulanger, rendez-vous), photos de la Médiathèque de TF Buddy d'abord (Sam, 11/12/2026)
+2026-12-11T05:53:44Z Social : posts prêts avec ou sans prix et avec les promotions du réseau (sfPromotionsDe, promos, sansPrix, promotion), L'étiquette à la place de L'arche dans SOC_VA_MISES (« arche » lu comme elle), fusion avec le brief (Sam, 11/12/2026)
