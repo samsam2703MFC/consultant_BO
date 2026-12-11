@@ -48,6 +48,8 @@ $v($c['id_recipe'] === null && $c['is_vegetarian'] === 0 && $c['webshop_active']
 $v($c['id_storage'] === 30 && $c['tax_val_perc'] === 6 && $c['label_size'] === 'large', 'stockage, TVA et étiquette du modèle');
 $v($c['information_1'] === $plan['champs']['information_1'] && str_starts_with($c['information_2'], 'Broodcroutons'), 'les textes du plan, pas ceux du granola');
 $v(!array_key_exists('max_portion_price', $c) && !array_key_exists('id', $c), 'ni prix pour tous ni numéro');
+$v($c['nutriscore'] === '' && $c['allergene'] === '' && $c['expected_margin'] === '0.00' && $c['production_planning_enabled'] === 0 && array_key_exists('id_package', $c), 'les colonnes que l\'insertion veut voir');
+$v(cprCorps(['allergene' => 'gluten', 'nutriscore' => 'B'] + $modele, $plan, $plan['produits'][0])['allergene'] === '' , 'jamais les allergènes du modèle');
 $c2 = cprCorps(array_diff_key($modele, ['id_brand' => 1]), $plan, $plan['produits'][1]);
 $v($c2['id_brand'] === 1 && $c2['single_weight'] === 200 && $c2['suggested_sale_price'] === '3.50', 'le grand format ; la marque par défaut');
 

@@ -106,6 +106,14 @@ function cprCorps(array $modele, array $plan, array $produit): array
     $c['id_category'] = (int) $plan['categorie'];
     $c['single_weight'] = (int) $produit['poids'];
     $c['suggested_sale_price'] = cprPrix($produit['prix']);
+    // Les colonnes que l'insertion de production veut voir (11/12/2026 : sans elles, HTTP 500 FAILED_INSERT_PRODUCT) :
+    // reprises du modèle quand il les a, sinon vides. Jamais ses allergènes : ceux du produit se posent à part.
+    foreach (['nutriscore' => '', 'expected_margin' => '0.00', 'min_coefficient' => null, 'production_planning_enabled' => 0,
+        'preparation_lead_time_hours' => null, 'reheating_time_minutes' => null, 'reheating_temperature_celsius' => null,
+        'sector_id' => null, 'id_package' => null, 'is_pdm' => 0] as $k => $def) {
+        $c[$k] = array_key_exists($k, $modele) && $modele[$k] !== null ? $modele[$k] : $def;
+    }
+    $c['allergene'] = '';
     $c['id_brand'] ??= 1;   // la marque L'Atelier By, si le modèle ne la dit pas
     $c['is_active'] = 1;
     $c['id_recipe'] = null;
@@ -219,7 +227,7 @@ foreach ($plan['produits'] as $p) {
             $w = ErpApi::ecrire('POST', '/products', $corps);
             $id = (int) ($w['corps']['inserted_id'] ?? $w['corps']['id'] ?? 0);
             if ($w['erreur'] !== null || $id <= 1) {
-                $dire('  ! création refusée : ' . ($w['erreur'] ?? 'pas de numéro rendu (' . json_encode($w['corps'], JSON_UNESCAPED_UNICODE) . ')'));
+                $dire('  ! création refusée : ' . ($w['erreur'] ?? 'pas de numéro rendu') . ' — réponse : ' . substr((string) json_encode($w['corps'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 1500));
                 $sortie = 1; $rapport['produits'][] = $r + ['etat' => 'refus', 'reponse' => $w]; continue;
             }
             $ec = cprEcarts($corps, cprFiche(ErpApi::get('/products/' . $id)));
