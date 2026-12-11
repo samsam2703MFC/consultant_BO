@@ -687,3 +687,4 @@
 2026-12-11T05:28:25Z ERP : journal des erreurs SQL et verrou de la prévision rendus à www-data
 2026-12-11T05:53:44Z Posts prêts du dashboard : interrupteur Prix (post et lot), promotions du réseau liées aux produits (un post de plus, menu « Promo ▾ », tiroir), L'étiquette remplace L'arche (« arche » encore lu), fusionné avec le brief des posts (Sam, « Coder avec tes choix », 11/12/2026)
 2026-12-11T06:28:52Z Visites, lot 3 : un champ proposé par l'IA vidé puis « Valider » reste vide, validé par la personne (le texte de l'IA ne revient plus) (Sam, « Corrige le piège du champ vidé puis Valider », 11/12/2026)
+2026-12-11T06:44:08Z Visites, lot 3 : deux dépôts de fichier en même temps ne s'effacent plus (le second remplace le premier, refusé en 409), « reçu » seulement quand le fichier est complet (Sam, « Corrige les dépôts de fichier en même temps », 11/12/2026)
