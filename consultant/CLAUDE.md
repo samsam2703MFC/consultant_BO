@@ -130,8 +130,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   produit modèle, catégorie, magasins, champs, et pour chaque produit nom, poids, prix TTC) : `POST /products` (réglages du
   modèle, sans sa recette ; les textes de la fiche, `information_1` FR et `information_2` NL, portent la composition), puis le prix
   de chaque magasin (`PATCH /shops/{s}/products/{id}` `{portion_price, sale_enabled: 1}`, jamais `max_portion_price`), tout relu.
-  Un produit du même nom n'est pas recréé. Lancé par `.github/workflows/creer-produit.yml` (essai, ECRIRE). Tests :
-  `php consultant/bin/tests_creer_produit.php`.
+  Un produit du même nom n'est pas recréé ; ses textes du plan qui diffèrent (`information_1`, `information_2`, `allergene`) sont
+  mis à jour (`PATCH /products/{id}`, relu). `allergene` : le texte que la tablette lit en entier (« Céréales contenant du gluten »),
+  posé par le plan, jamais repris du modèle (Sam, « Poser le gluten », 11/12/2026). `POST /products` en production veut aussi
+  `nutriscore`, `allergene`, `expected_margin`… (sans eux : HTTP 500 `FAILED_INSERT_PRODUCT`). Lancé par
+  `.github/workflows/creer-produit.yml` (essai, ECRIRE). Tests : `php consultant/bin/tests_creer_produit.php`.
 - **Types de visite** (09/12/2026, lot 1, Sam ; conception `docs/superpowers/specs/2026-12-09-visites-types-controles-rapport-design.md`) :
   le réglage `visitesTypes` porte pour chaque type `mode` (`sur_place`, `visio`, `au_choix`) et `rapportAuto` (sans effet avant
   le lot 3) ; `PUT /visites/cadre` accepte `copieDe`, garde la checklist et les tâches d'un type envoyé sans elles, refuse en 422

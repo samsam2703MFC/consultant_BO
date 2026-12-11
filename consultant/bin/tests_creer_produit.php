@@ -23,6 +23,9 @@ $v($plan['categorie'] === 31000 && $plan['magasins'] === [2, 3, 4, 5], 'Épiceri
 $v(str_contains($plan['champs']['information_1'], 'pain (farine, eau, levure, sel), huile d\'olive, thym'), 'la composition donnée par Sam');
 
 // Le plan refusé.
+$v($plan['champs']['allergene'] === 'Céréales contenant du gluten' && str_ends_with($plan['champs']['information_1'], 'Allergène : gluten.') && str_ends_with($plan['champs']['information_2'], 'Allergeen: gluten.'), 'le gluten, dans le champ et dans les fiches');
+$v(cprAMettreAJour($plan, ['allergene' => '', 'information_1' => $plan['champs']['information_1'], 'information_2' => 'ancien']) === ['information_2' => $plan['champs']['information_2'], 'allergene' => 'Céréales contenant du gluten'], 'un produit existant : seuls les textes qui diffèrent');
+$v(cprAMettreAJour($plan, $plan['champs']) === [] && cprAMettreAJour($plan, null) === [], 'à jour, ou illisible : rien');
 $v(cprPlanErreur(null) !== null, 'pas de plan');
 $v(cprPlanErreur(['modele' => 1, 'categorie' => 1, 'magasins' => [2], 'produits' => [['nom' => 'A', 'poids' => 100, 'prix' => '0']]]) !== null, 'un prix nul');
 $v(cprPlanErreur(['modele' => 1, 'categorie' => 1, 'magasins' => [2], 'champs' => ['max_portion_price' => 1], 'produits' => [['nom' => 'A', 'poids' => 1, 'prix' => '1']]]) !== null, 'un champ non permis');
@@ -48,14 +51,14 @@ $v($c['id_recipe'] === null && $c['is_vegetarian'] === 0 && $c['webshop_active']
 $v($c['id_storage'] === 30 && $c['tax_val_perc'] === 6 && $c['label_size'] === 'large', 'stockage, TVA et étiquette du modèle');
 $v($c['information_1'] === $plan['champs']['information_1'] && str_starts_with($c['information_2'], 'Broodcroutons'), 'les textes du plan, pas ceux du granola');
 $v(!array_key_exists('max_portion_price', $c) && !array_key_exists('id', $c), 'ni prix pour tous ni numéro');
-$v($c['nutriscore'] === '' && $c['allergene'] === '' && $c['expected_margin'] === '0.00' && $c['production_planning_enabled'] === 0 && array_key_exists('id_package', $c), 'les colonnes que l\'insertion veut voir');
-$v(cprCorps(['allergene' => 'gluten', 'nutriscore' => 'B'] + $modele, $plan, $plan['produits'][0])['allergene'] === '' , 'jamais les allergènes du modèle');
+$v($c['nutriscore'] === '' && $c['allergene'] === 'Céréales contenant du gluten' && $c['expected_margin'] === '0.00' && $c['production_planning_enabled'] === 0 && array_key_exists('id_package', $c), 'les colonnes que l\'insertion veut voir');
+$v(cprCorps(['allergene' => 'Lait'] + $modele, ['champs' => []] + $plan, $plan['produits'][0])['allergene'] === '', 'jamais les allergènes du modèle');
 $c2 = cprCorps(array_diff_key($modele, ['id_brand' => 1]), $plan, $plan['produits'][1]);
 $v($c2['id_brand'] === 1 && $c2['single_weight'] === 200 && $c2['suggested_sale_price'] === '3.50', 'le grand format ; la marque par défaut');
 
 // Les relectures.
 $relu = ['id' => 7, 'name' => 'Croutons au Thym (petit)', 'id_category' => '31000', 'single_weight' => '100', 'suggested_sale_price' => '1.90',
-    'information_1' => $c['information_1'], 'information_2' => $c['information_2']];
+    'information_1' => $c['information_1'], 'information_2' => $c['information_2'], 'allergene' => $c['allergene']];
 $v(cprEcarts($c, $relu) === [], 'relu pareil');
 $v(cprEcarts($c, ['suggested_sale_price' => '2.00'] + $relu) === ['suggested_sale_price'], 'un prix relu différent');
 $v(cprEcarts($c, null) === ['fiche illisible'], 'une fiche illisible');

@@ -25,7 +25,7 @@ const CPR_REPRIS = ['id_brand', 'tax_val_perc', 'is_divisible', 'is_vegetarian',
     'is_prepared_before_sales', 'quantity_per_label', 'shelf_life_minutes', 'label_size', 'storage_temperature',
     'shelf_life_category', 'is_piece_based', 'click_and_collect', 'office_delivery', 'webshop_active'];
 /** Les champs du plan permis (`champs`), en plus. */
-const CPR_PERMIS = ['is_vegetarian', 'webshop_active', 'click_and_collect', 'office_delivery', 'information_1',
+const CPR_PERMIS = ['is_vegetarian', 'webshop_active', 'click_and_collect', 'office_delivery', 'information_1', 'allergene',
     'information_2', 'id_storage', 'id_positioning', 'shelf_life_minutes', 'label_size', 'storage_temperature',
     'shelf_life_category', 'tax_val_perc'];
 
@@ -57,7 +57,7 @@ function cprPlanErreur(mixed $plan): ?string
     if (!is_array($m) || $m === [] || array_filter($m, static fn ($x) => !is_int($x) || $x <= 0) !== []) { return '« magasins » : des numéros'; }
     foreach ((array) ($plan['champs'] ?? []) as $k => $v) {
         if (!in_array($k, CPR_PERMIS, true)) { return 'champ « ' . $k . ' » non permis'; }
-        if (in_array($k, ['information_1', 'information_2'], true) && (!is_string($v) || mb_strlen($v) > 1000)) { return '« ' . $k . ' » : un texte de 1 000 signes au plus'; }
+        if (in_array($k, ['information_1', 'information_2', 'allergene'], true) && (!is_string($v) || mb_strlen($v) > 1000)) { return '« ' . $k . ' » : un texte de 1 000 signes au plus'; }
     }
     $p = $plan['produits'] ?? null;
     if (!is_array($p) || $p === []) { return '« produits » : au moins un'; }
@@ -113,7 +113,7 @@ function cprCorps(array $modele, array $plan, array $produit): array
         'sector_id' => null, 'id_package' => null, 'is_pdm' => 0] as $k => $def) {
         $c[$k] = array_key_exists($k, $modele) && $modele[$k] !== null ? $modele[$k] : $def;
     }
-    $c['allergene'] = '';
+    $c['allergene'] = (string) ($plan['champs']['allergene'] ?? '');
     $c['id_brand'] ??= 1;   // la marque L'Atelier By, si le modèle ne la dit pas
     $c['is_active'] = 1;
     $c['id_recipe'] = null;
@@ -125,12 +125,23 @@ function cprEcarts(array $corps, ?array $relu): array
 {
     if ($relu === null) { return ['fiche illisible']; }
     $e = [];
-    foreach (['name', 'information_1', 'information_2'] as $k) {
+    foreach (['name', 'information_1', 'information_2', 'allergene'] as $k) {
         if (array_key_exists($k, $corps) && trim((string) ($relu[$k] ?? '')) !== trim((string) $corps[$k])) { $e[] = $k; }
     }
     foreach (['id_category', 'single_weight'] as $k) { if ((int) ($relu[$k] ?? -1) !== (int) $corps[$k]) { $e[] = $k; } }
     if (abs((float) ($relu['suggested_sale_price'] ?? -1) - (float) $corps['suggested_sale_price']) > 0.001) { $e[] = 'suggested_sale_price'; }
     return $e;
+}
+
+/** Les champs textes du plan qu'un produit existant n'a pas encore (PATCH /products/{id}) : [champ => valeur]. */
+function cprAMettreAJour(array $plan, ?array $lu): array
+{
+    $c = [];
+    foreach ((array) ($plan['champs'] ?? []) as $k => $v) {
+        if (!in_array($k, ['information_1', 'information_2', 'allergene'], true) || $lu === null) { continue; }
+        if (trim((string) ($lu[$k] ?? '')) !== trim((string) $v)) { $c[$k] = $v; }
+    }
+    return $c;
 }
 
 /** Le prix de vente d'un magasin lu sur GET /shops/{s}/products/{id}, ou null. */
@@ -221,6 +232,19 @@ foreach ($plan['produits'] as $p) {
     $id = $memes !== [] ? (int) $memes[0]['id'] : 0;
     if ($id > 0) {
         $dire('  existe déjà : n° ' . $id . ' (pas recréé)');
+        $lu = cprFiche(ErpApi::get('/products/' . $id));
+        $maj = cprAMettreAJour($plan, $lu);
+        if ($lu === null) { $dire('  ! fiche illisible : ' . (ErpApi::$lastError ?? 'réponse vide')); $sortie = 1; }
+        elseif ($maj === []) { $dire('  fiche déjà à jour'); }
+        elseif (!$appliquer) { $dire('  à mettre à jour (PATCH /products/' . $id . ') : ' . json_encode($maj, JSON_UNESCAPED_UNICODE)); }
+        else {
+            $w = ErpApi::ecrire('PATCH', '/products/' . $id, $maj);
+            $reste = cprAMettreAJour($plan, cprFiche(ErpApi::get('/products/' . $id)));
+            $ok = $w['erreur'] === null && $reste === [];
+            $dire('  ' . implode(', ', array_keys($maj)) . ' : ' . ($ok ? 'mis à jour, relu' : '! ' . ($w['erreur'] ?? 'relu différent : ' . implode(', ', array_keys($reste)))));
+            $r['mise_a_jour'] = ['corps' => $maj, 'ok' => $ok, 'erreur' => $w['erreur']];
+            if (!$ok) { $sortie = 1; }
+        }
     } else {
         $dire('  à créer (POST /products) : ' . json_encode($corps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         if ($appliquer) {
