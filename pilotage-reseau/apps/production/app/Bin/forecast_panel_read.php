@@ -13,8 +13,9 @@ ini_set('display_errors', '0');
 require_once __DIR__ . '/../App/Core/init.php';
 
 $container = require __DIR__ . '/../App/Core/bootstrap.php';
-// Verrou par utilisateur : le premier relevé (déploiement, root) ne bloque pas le cron (www-data).
-$lock = fopen(sys_get_temp_dir() . '/erp_forecast_panel_read_' . getmyuid() . '.lock', 'c');
+// Verrou au nom fixe, comme les autres crons de l'ERP (11/12/2026) : getmyuid() donne le propriétaire du FICHIER
+// (root), pas l'utilisateur qui tourne ; le verrou créé en root au déploiement bloquait le cron (www-data).
+$lock = @fopen(sys_get_temp_dir() . '/erp_forecast_panel_read.lock', 'c');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     echo json_encode(['skipped' => 'already running']) . PHP_EOL;
     exit(0);
