@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Posts prêts : prix, promotions, et la remplaçante de l’arche</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<style>
+  /* Maquette seulement. La colonne « Sa réponse » de l'Assistant IA à sa vraie largeur (2/3 de l'écran de Sam, 1440 px) :
+   * les cartes ont la taille de la capture de Sam. Les classes .ipv-* et .ia-post sont celles du dashboard en ligne. */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif}
+  .scene{width:780px;margin:24px auto;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:24px 28px;position:relative}
+  .scene.large{width:1180px}
+  .onglets{display:flex;gap:4px;background:var(--color-background-secondary,#F7F4EF);padding:4px;border-radius:8px;width:max-content;margin-bottom:18px}
+  .onglets span{padding:8px 18px;border-radius:6px;font-size:14px;color:var(--muted,#7A7068)}
+  .onglets span.on{background:#fff;color:var(--ink,#232220)}
+  h2{font-weight:400;font-size:22px;margin:0 0 6px}
+  .lede{margin:0;font-size:14px}
+  .m{color:var(--muted,#7A7068)}
+  .note{font-size:12px;color:var(--muted,#7A7068);margin:10px 0 0;line-height:1.45}
+  .ia-posts.ipv-posts{margin-top:16px}
+
+  /* --- Ce qui est nouveau --- */
+  /* 1. L'interrupteur « Prix » au bout de la rangée des mises en page (l'emplacement jaune de la capture). */
+  .ipv-mises .pp-prix,.pp-ligne .pp-prix{margin-left:auto;display:flex;align-items:center;gap:4px;border:0;background:none;padding:0;font:inherit;font-size:11px;color:var(--ink,#232220);cursor:pointer;line-height:1}
+  .pp-prix .t,.ipv-fonds .pp-prix span.t{display:block;position:relative;width:24px;height:14px;border-radius:999px;background:var(--chip,#E9E4DC);flex:none}
+  .pp-prix .t::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(28,26,23,.25)}
+  .pp-prix.is-on .t,.ipv-fonds .pp-prix.is-on span.t{background:var(--prize,#C9A227)}
+  .pp-prix.is-on .t::after{transform:translateX(10px)}
+  .pp-prix:not(.is-on){color:var(--muted,#7A7068)}
+  /* « Le prix » sans prix n'a plus de sens : son schéma est éteint. */
+  .ipv-mises button.eteint{opacity:.35;cursor:default}
+  /* 2. La promotion du réseau au bout de la rangée des fonds (l'emplacement magenta). */
+  .ipv-fonds .pp-promo{margin-left:auto;height:28px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:0 6px;font:inherit;font-size:11px;background:var(--color-surface,#fff);color:var(--muted,#7A7068);cursor:pointer;line-height:1;white-space:nowrap}
+  .ipv-fonds .pp-promo.on{border:2px solid var(--accent,#8D1D2C);padding:0 5px;color:var(--accent,#8D1D2C)}
+  .ipv-fonds .pp-promo:disabled{cursor:default;opacity:.7}
+  .ia-post .pp-pro{color:var(--accent,#8D1D2C)}
+  /* Le menu des promotions liées au produit : une bulle bordée, sans ombre. */
+  .ia-post{position:relative}
+  .ia-post .pp-menu{position:absolute;z-index:5;left:10px;right:-150px;padding:0;background:#fff;border:1px solid var(--color-border-secondary,#D6CEC4);border-radius:8px;font-size:12px;line-height:1.4}
+  .pp-menu h5{margin:0;padding:10px 12px 6px;font-weight:400;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#7A7068)}
+  .pp-menu .o{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--color-border-tertiary,#E6E0D8);background:none;padding:8px 12px;font:inherit;font-size:12.5px;color:var(--ink,#232220);cursor:pointer}
+  .pp-menu .o:hover{background:var(--color-background-secondary,#F7F4EF)}
+  .pp-menu .o small{display:block;font-size:11.5px;color:var(--muted,#7A7068)}
+  .pp-menu .o.on{color:var(--accent,#8D1D2C)}
+  .pp-menu .o.off{color:var(--muted,#7A7068);cursor:default}
+  .pp-menu p{margin:0;padding:8px 12px 10px;border-top:1px solid var(--color-border-tertiary,#E6E0D8);font-size:11.5px;color:var(--muted,#7A7068)}
+
+  /* 3. La remplaçante de l'arche : la planche. */
+  .rangs{margin-top:16px;display:flex;flex-direction:column;gap:18px}
+  .rang h3{font-weight:400;font-size:16px;margin:0 0 2px}
+  .rang h3 .n{color:var(--accent,#8D1D2C)}
+  .rang > p{font-size:12.5px;color:var(--muted,#7A7068);margin:0 0 8px}
+  .rang .imgs{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  .rang figure{margin:0}
+  .rang figure img{width:100%;aspect-ratio:4/5;border-radius:6px;display:block;border:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .rang figcaption{font-size:11.5px;color:var(--muted,#7A7068);margin-top:4px}
+  .rang.retire{opacity:.5}
+  .rang.retire h3{text-decoration:line-through;text-decoration-thickness:1px}
+  /* L'étape des produits : la promotion du réseau sous le prix, en couleur du texte. */
+  .ipv-pr small .pr-promo{display:block;color:var(--accent,#8D1D2C)}
+  .pp-ligne{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:13px}
+  .pp-ligne .pp-prix{gap:8px;margin-left:0}.pp-ligne .pp-prix .t{width:28px;height:16px}.pp-ligne .pp-prix .t::after{width:12px;height:12px}.pp-ligne .pp-prix.is-on .t::after{transform:translateX(12px)}
+</style>
+</head>
+<body>
+<div class="scene" id="scene"></div>
+<script>
+const V = new URLSearchParams(location.search).get('v') || 'avant';
+const R = n => `img/rendus/${n}.jpg`;
+const P = n => `../posts-gabarits/img/${n}.png`;
+const FONDS = [['creme', 'Crème', '#F5EFE4'], ['ruby', 'Ruby', '#8D1D2C'], ['abricot', 'Abricot', '#F2C9A0'], ['noir', 'Noir', '#232220']];
+/* Les schémas de 30 × 37, ceux du dashboard (IPV_SCHEMAS), et les deux candidates à la place de l'arche. */
+const SCH = {
+  vitrine: '<rect x="5" y="4" width="20" height="2" rx="1"/><rect x="7" y="9" width="16" height="3" rx="1"/><rect x="8" y="15" width="14" height="10" rx="2" opacity=".45"/><circle cx="23" cy="15" r="3"/><rect x="9" y="29" width="12" height="2.5" rx="1" opacity=".6"/>',
+  plein: '<rect x="3" y="3" width="8" height="2" rx="1"/><rect x="3" y="7" width="24" height="17" rx="2" opacity=".45"/><circle cx="24" cy="22" r="3"/><rect x="3" y="27" width="20" height="3.5" rx="1"/><rect x="3" y="33" width="24" height="1" opacity=".6"/>',
+  prix: '<rect x="3" y="3" width="8" height="2" rx="1"/><rect x="3" y="8" width="16" height="3" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><rect x="12" y="21" width="16" height="12" rx="2" opacity=".45"/>',
+  'deux-tons': '<rect x="0" y="22" width="30" height="15" opacity=".25"/><rect x="5" y="3" width="20" height="2" rx="1"/><rect x="7" y="7" width="16" height="3" rx="1"/><rect x="9" y="12" width="12" height="17" rx="2" opacity=".45"/><rect x="10" y="31" width="10" height="3" rx="1"/>',
+  arche: '<rect x="5" y="3" width="20" height="2" rx="1"/><path d="M7 28 V17 A8 8 0 0 1 23 17 V28 Z" opacity=".45"/><circle cx="23" cy="14" r="3"/><rect x="8" y="31" width="14" height="3" rx="1"/>',
+  carte: '<rect x="3" y="3" width="8" height="2" rx="1"/><g transform="rotate(-6 15 15)"><rect x="7" y="6" width="16" height="20" rx="1" opacity=".22"/><rect x="9" y="8" width="12" height="12" rx="1" opacity=".5"/></g><circle cx="23" cy="8" r="3"/><rect x="6" y="29" width="18" height="3" rx="1"/>',
+  etiquette: '<rect x="5" y="3" width="20" height="2" rx="1"/><rect x="7" y="8" width="16" height="14" rx="2" opacity=".45"/><rect x="3" y="24" width="24" height="9" rx="1.5" opacity=".3"/><rect x="5" y="27" width="11" height="3" rx="1"/><rect x="19" y="26.5" width="6" height="4" rx="1"/>',
+};
+const NOMS = { vitrine: 'Vitrine', plein: 'Plein cadre', prix: 'Le prix', 'deux-tons': 'Deux tons', arche: 'L’arche', carte: 'La carte', etiquette: 'L’étiquette' };
+const svg = id => `<svg viewBox="0 0 30 37" aria-hidden="true"><rect class="f" width="30" height="37" rx="3"/>${SCH[id]}</svg>`;
+const ONG = `<div class="onglets"><span class="on">Sa réponse</span><span>À faire · 2</span><span>Son rapport</span><span>Réseaux sociaux</span></div>`;
+const PIED = `<div class="ia-pied-posts"><span>Textes et visuels : les modèles de la marque. Rien ne part avant « Programmer ».</span>
+  <span class="b"><button type="button" class="db-btn">‹ Les produits</button><button type="button" class="db-btn">Plus de variations</button><button type="button" class="db-btn prim">Au calendrier ›</button></span></div>`;
+
+/* Une carte de post prêt. o : { img, mise, fond, prix (true|false|undefined = avant), promo ('' | 'aucune' | libellé), menu, modele, texte, src } */
+function carte(o) {
+  const avant = o.prix === undefined;
+  const mises = avant ? ['vitrine', 'plein', 'prix', 'deux-tons', 'arche'] : ['vitrine', 'plein', 'prix', 'deux-tons', o.remplace || 'carte'];
+  const rangMise = `<div class="ipv-fonds ipv-mises"><small>Mise en page</small>${mises.map(m => {
+    const eteint = !avant && !o.prix && m === 'prix';
+    return `<button type="button" class="${m === o.mise ? 'on' : ''}${eteint ? ' eteint' : ''}" title="${NOMS[m]}${eteint ? ' : demande le prix' : ''}">${svg(m)}</button>`;
+  }).join('')}${avant ? '' : `<button type="button" class="pp-prix${o.prix ? ' is-on' : ''}" role="switch" aria-checked="${!!o.prix}">Prix<span class="t"></span></button>`}</div>`;
+  const promoBtn = avant ? '' : o.promo === 'aucune'
+    ? `<button type="button" class="pp-promo" disabled title="Aucune promotion du réseau sur ce produit en ce moment">Sans promo</button>`
+    : `<button type="button" class="pp-promo${o.promo ? ' on' : ''}" aria-haspopup="listbox">${o.promo || 'Promo'} ▾</button>`;
+  const rangFond = `<div class="ipv-fonds"><small>Fond</small>${FONDS.map(([k, n, c]) => `<button type="button" class="${k === o.fond ? 'on' : ''}" title="${n}"><span style="background:${c}"></span></button>`).join('')}${promoBtn}</div>`;
+  return `<article class="ia-post"${o.menu ? ' style="overflow:visible;z-index:6"' : ''}><img alt="" src="${R(o.img)}">${rangMise}${rangFond}${o.menu || ''}<div>
+    <b><span class="m">pas encore au calendrier</span></b><span class="m">Modèle « ${o.modele} » · Facebook et Instagram</span><p class="t">${o.texte}</p>
+    <p class="m i">${o.src}</p><span class="l"><button type="button">Retirer</button></span></div></article>`;
+}
+const GAMME = 'Gamme « Fêtes de fin d’année »';
+const T = {
+  avec: 'Cougnou sucré : 2,90 € chez L’Atelier By Halle. En vitrine, ouvert de 7 h à 18 h.',
+  sans: 'Cougnou sucré chez L’Atelier By Halle. En vitrine, ouvert de 7 h à 18 h.',
+  promo: '2+1 sur le cougnou sucré chez L’Atelier By Halle, du lundi 14 au dimanche 20 décembre !',
+  croissant: 'Croissant amandes : 2,50 € chez L’Atelier By Halle. En vitrine, ouvert de 7 h à 18 h.',
+};
+const SRC_PROMO = `${GAMME}<br><span class="pp-pro">Promotion du réseau « 2+1 cougnou » · du 14 au 20 déc.</span>`;
+let h = '';
+
+/* Avant : la carte d'aujourd'hui (la capture de Sam), au même produit. */
+if (V === 'avant') {
+  h = `${ONG}<h2>Vos posts sont prêts</h2><p class="lede">Une mise en page et un fond d’un clic, puis placez-les au calendrier. (6 posts.)</p>
+  <div class="ia-posts ipv-posts">${[
+    { img: 'prix-vitrine-avec', mise: 'vitrine', fond: 'creme', modele: 'Produit du jour', texte: T.avec, src: GAMME },
+    { img: 'prix-plein-avec', mise: 'plein', fond: 'creme', modele: 'Produit du jour', texte: T.avec, src: GAMME },
+    { img: 'arche-creme', mise: 'arche', fond: 'creme', modele: 'Produit du jour', texte: T.croissant, src: GAMME },
+  ].map(carte).join('')}</div>${PIED}
+  <p class="note">Aujourd’hui : le prix est toujours sur le visuel quand le produit en a un ; une promotion du réseau (TF Buddy) ne se met que dans « Créer un post » des Réseaux sociaux.</p>`;
+}
+
+/* Après 1 : « Prix » au bout des mises en page, « Promotion » au bout des fonds. */
+if (V === 'apres1') {
+  h = `${ONG}<h2>Vos posts sont prêts</h2><p class="lede">Une mise en page, le prix, un fond et une promotion d’un clic, puis placez-les au calendrier. (6 posts.)</p>
+  <div class="ia-posts ipv-posts">${[
+    { img: 'prix-vitrine-avec', mise: 'vitrine', fond: 'creme', prix: true, promo: '', modele: 'Produit du jour', texte: T.avec, src: GAMME },
+    { img: 'prix-plein-sans', mise: 'plein', fond: 'creme', prix: false, promo: '', modele: 'Produit du jour', texte: T.sans, src: GAMME },
+    { img: 'promo-2plus1-vitrine', mise: 'vitrine', fond: 'creme', prix: true, promo: '2+1', modele: 'Promotion du réseau', texte: T.promo, src: SRC_PROMO },
+    { img: 'prix-deux-tons-sans', mise: 'deux-tons', fond: 'creme', prix: false, promo: '', modele: 'Produit du jour', texte: T.sans, src: GAMME },
+    { img: 'promo-2plus1-prix', mise: 'prix', fond: 'ruby', prix: true, promo: '2+1', modele: 'Promotion du réseau', texte: T.promo, src: SRC_PROMO },
+    { img: 'carte-creme', mise: 'carte', fond: 'creme', prix: true, promo: 'aucune', modele: 'Produit du jour', texte: T.croissant, src: GAMME },
+  ].map(carte).join('')}</div>${PIED}
+  <p class="note">Prix éteint : ni pastille ni prix sur le visuel, ni dans le texte ; « Le prix » s’éteint. Promotion : les promotions du réseau liées au produit, lues dans TF Buddy ; « Sans promo » quand il n’y en a pas. Promotions de cette maquette : des exemples.</p>`;
+}
+
+/* Après 2 : le menu « Promotion » ouvert sur un post. */
+if (V === 'apres2') {
+  const menu = `<div class="pp-menu" role="listbox">
+    <h5>Promotions du réseau · Cougnou sucré</h5>
+    <button type="button" class="o on">Aucune promotion<small>le post montre le produit et son prix</small></button>
+    <button type="button" class="o">2+1 sur le cougnou<small>Achetez-en 2, le 3ᵉ offert · du lun. 14 au dim. 20 déc. · toutes les boutiques</small></button>
+    <button type="button" class="o">−20 % sur les viennoiseries<small>Remise programmée, catégorie Viennoiseries · du lun. 14 au dim. 20 déc. · votre boutique</small></button>
+    <button type="button" class="o">3 cougnous pour 7,50 €<small>Prix par quantité · jusqu’au 31 déc. · toutes les boutiques</small></button>
+    <button type="button" class="o">Petit-déjeuner : cougnou + café, 4,50 €<small>Bundle · en cours · toutes les boutiques</small></button>
+    <button type="button" class="o off">Galette + cougnou, 21 €<small>Bundle · commence le 2 janvier : après la période du post</small></button>
+    <p>Lues dans TF Buddy : les promotions qui visent ce produit ou sa catégorie et valent à Halle. Elles se créent au réseau, pas ici. Le texte et la pastille viennent du serveur.</p></div>`;
+  h = `${ONG}<h2>Vos posts sont prêts</h2><p class="lede">Une mise en page, le prix, un fond et une promotion d’un clic, puis placez-les au calendrier. (6 posts.)</p>
+  <div class="ia-posts ipv-posts" style="min-height:960px">${[
+    { img: 'prix-vitrine-avec', mise: 'vitrine', fond: 'creme', prix: true, promo: '', menu, modele: 'Produit du jour', texte: T.avec, src: GAMME },
+    { img: 'prix-plein-sans', mise: 'plein', fond: 'creme', prix: false, promo: '', modele: 'Produit du jour', texte: T.sans, src: GAMME },
+    { img: 'promo-remise-deux-tons', mise: 'deux-tons', fond: 'abricot', prix: true, promo: '−20 %', modele: 'Promotion du réseau', texte: '−20 % sur le cougnou sucré chez L’Atelier By Halle, du lundi 14 au dimanche 20 décembre.', src: `${GAMME}<br><span class="pp-pro">Promotion du réseau « −20 % viennoiseries » · du 14 au 20 déc.</span>` },
+  ].map(carte).join('')}</div>
+  <p class="note">Promotions de cette maquette : des exemples aux quatre formes de TF Buddy (bundle, « achetez X, recevez Y », prix par quantité, remise programmée). Les vraies sont lues par le serveur du Marketing, comme dans « Créer un post ».</p>`;
+}
+
+/* Après 3 : à la place de L'arche, A « La carte » ou B « L'étiquette ». */
+if (V === 'apres3') {
+  document.getElementById('scene').classList.add('large');
+  const rang = (id, n, nom, txt, cls) => `<div class="rang ${cls || ''}"><h3>${n ? `<span class="n">${n}</span> · ` : ''}${nom}</h3><p>${txt}</p><div class="imgs">
+    ${[['creme', 'Crème'], ['ruby', 'Ruby'], ['abricot', 'Abricot'], ['noir', 'Noir'], ['sans', 'Crème, sans prix'], ['promo', 'Crème, promotion 2+1']].map(([k, c]) => `<figure><img alt="" src="${R(id + '-' + k)}"><figcaption>${c}</figcaption></figure>`).join('')}</div></div>`;
+  h = `<h2>À la place de L’arche</h2><p class="lede">Deux propositions, dessinées par le vrai moteur du Marketing (sans IA) sur les photos du webshop de Halle. Une seule entre dans les six mises en page.</p>
+  <div class="rangs">
+    ${rang('carte', 'A', 'La carte', 'Le produit sur une carte de papier posée de biais, l’accroche écrite à la main dessous, la pastille du prix au coin. Le post a l’air d’une photo de vitrine.')}
+    ${rang('etiquette', 'B', 'L’étiquette', 'Le produit en grand, puis une étiquette de vitrine : le nom à gauche, le prix à droite en grand. Le prix barré au-dessus quand il y a une remise.')}
+    ${rang('arche', '', 'L’arche, aujourd’hui (retirée)', 'Pour comparer.', 'retire')}
+  </div>`;
+}
+
+/* Après 4 : l'étape des produits, la promotion liée sous le prix, et le prix par défaut. */
+if (V === 'apres4') {
+  document.getElementById('scene').classList.add('large');
+  const tuile = (img, nom, prix, promo) => `<label class="ipv-pr on"><input type="checkbox" checked><img alt="" src="${P(img)}"><span>${nom}<small>${prix}${promo ? `<span class="pr-promo">${promo}</span>` : ''}</small></span></label>`;
+  const mp = (img, id, txt) => `<label class="ipv-mp on"><img alt="" src="${R(img)}"><span><input type="checkbox" checked> ${NOMS[id] || id}</span><small>${txt}</small></label>`;
+  h = `${ONG}<h2>Que mettent vos posts en avant ?</h2><p class="lede">Les produits de la gamme en cours et des campagnes du réseau. Cochez ceux que vous voulez montrer.</p>
+  <div class="ipv-src"><h4>Gamme en cours · Fêtes de fin d’année <small>jusqu’au dimanche 3 janvier</small></h4><div class="ipv-prs">
+    ${tuile('cougnou', 'Cougnou sucré', '2,90 €', '2+1 du réseau, jusqu’au 20 déc.')}${tuile('croissant-amandes', 'Croissant amandes', '2,50 €', '')}${tuile('buche-choco', 'Bûche chocolat', '19,90 €', '')}${tuile('galette', 'Galette frangipane', '20,50 €', 'Galette + cougnou 21 €, dès le 2 janv.')}</div></div>
+  <div class="ipv-src"><h4>Mises en page <small>chaque variation en prend une autre</small></h4><div class="ipv-mps">
+    ${mp('prix-vitrine-avec', 'vitrine', 'Centré, le produit au milieu, le prix en pastille.')}${mp('prix-plein-avec', 'plein', 'Le produit en très grand, le titre en bas.')}${mp('prix-prix-avec', 'prix', 'Le prix en géant. Pas sans prix.')}${mp('prix-deux-tons-avec', 'deux-tons', 'Deux couleurs, le produit à cheval.')}${mp('prix-gamme-avec', 'La gamme', 'Un post pour deux ou trois produits cochés d’une même gamme.')}${mp('carte-creme', 'carte', 'Le produit sur une carte de papier, de biais. (A, ou B « L’étiquette »)')}</div></div>
+  <div class="pp-ligne"><button type="button" class="pp-prix is-on" role="switch" aria-checked="true" style="font-size:13px;color:var(--ink)">Prix sur les visuels<span class="t"></span></button><span class="m">· chaque post peut l’éteindre ensuite</span></div>
+  <div class="pp-ligne"><button type="button" class="pp-prix is-on" role="switch" aria-checked="true" style="font-size:13px;color:var(--ink)">Un post avec la promotion du réseau, quand le produit en a une<span class="t"></span></button><span class="m">· 1 post de plus pour le cougnou</span></div>
+  <div class="ipv-var"><span>Variations par produit</span><div class="ipv-seg"><button type="button">1</button><button type="button" class="on">2</button><button type="button">3</button></div><span class="m">· 4 produits : 8 posts, 1 post « La gamme » et 1 post en promotion : 10 posts prêts</span></div>
+  <div class="ia-pied-posts"><span>Un autre produit n’a pas de post ici : il n’est ni dans la gamme en cours, ni dans une campagne du réseau.</span><span class="b"><button type="button" class="db-btn prim">Créer les posts</button></span></div>`;
+}
+document.getElementById('scene').innerHTML = h;
+/* Le menu se pose sous le bouton « Promotion » de sa carte. */
+document.querySelectorAll('.pp-menu').forEach(m => { const b = m.parentNode.querySelector('.pp-promo'); m.style.top = (b.offsetTop + b.offsetHeight + 4) + 'px'; });
+</script>
+</body>
+</html>
