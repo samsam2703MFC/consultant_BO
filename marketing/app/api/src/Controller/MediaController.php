@@ -55,6 +55,9 @@ final class MediaController
     private const KINDS   = ['image', 'video'];
     private const SOURCES = ['marketing', 'social'];
 
+    /** Le filtre `source` connaît aussi les médias recopiés de la médiathèque de TF Buddy (11/12/2026). */
+    private const FILTER_SOURCES = ['marketing', 'social', 'tfbuddy'];
+
     /** Champs d'une fiche que l'appelant peut poser (dépôt et modification). */
     private const FIELDS = ['name', 'category', 'subcategory', 'season', 'offerItemId', 'shopId', 'cutout'];
 
@@ -68,6 +71,9 @@ final class MediaController
         if (($denied = self::deny()) !== null) {
             return $denied;
         }
+
+        // La médiathèque de TF Buddy, relue si sa dernière lecture a plus de dix minutes.
+        $this->service->refreshFromTfbuddy();
 
         return Envelope::ok($this->service->references());
     }
@@ -196,6 +202,9 @@ final class MediaController
         if (!isset($row['id'])) {
             return $row;
         }
+        if (($row['source'] ?? '') === 'tfbuddy') {
+            return self::keptByTfbuddy();
+        }
 
         $errors = [];
         $editable = array_merge(self::FIELDS, MediaService::TAG_FIELDS);
@@ -235,6 +244,9 @@ final class MediaController
         if (!isset($row['id'])) {
             return $row;
         }
+        if (($row['source'] ?? '') === 'tfbuddy') {
+            return self::keptByTfbuddy();
+        }
 
         try {
             $binary = $request->raw !== '' ? $request->raw : ImageStore::decode((string) ($request->body['content'] ?? ''));
@@ -263,6 +275,9 @@ final class MediaController
         $row = $this->found($request);
         if (!isset($row['id'])) {
             return $row;
+        }
+        if (($row['source'] ?? '') === 'tfbuddy') {
+            return self::keptByTfbuddy();
         }
 
         return Envelope::ok($this->service->setArchived((int) $row['id'], true));
@@ -446,6 +461,12 @@ final class MediaController
         return $row ?? Envelope::error('RESOURCE_NOT_FOUND', 'Fichier introuvable dans la médiathèque.', 404);
     }
 
+    /** Un média recopié de TF Buddy se modifie, se retire et se classe chez TF Buddy : la recopie réécrirait ce qu'on changerait ici. */
+    private static function keptByTfbuddy(): array
+    {
+        return Envelope::error('RESOURCE_CONFLICT', 'Ce fichier est rangé dans la médiathèque de TF Buddy : il se modifie là-bas.', 409);
+    }
+
     /** La médiathèque est réservée au réseau ; une identité de boutique reçoit 403. */
     private static function deny(): ?array
     {
@@ -489,7 +510,7 @@ final class MediaController
                         $filters['kind'] = $value;
                         break;
                     case 'source:eq':
-                        $ok = in_array($value, self::SOURCES, true);
+                        $ok = in_array($value, self::FILTER_SOURCES, true);
                         $filters['source'] = $value;
                         break;
                     case 'category:eq':

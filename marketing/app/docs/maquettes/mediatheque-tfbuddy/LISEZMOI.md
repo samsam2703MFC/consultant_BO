@@ -18,3 +18,20 @@ avant la validation de Sam.
 - `planches.cjs` assemble les planches : `node planches.cjs <dossier des captures> <dossier de sortie>`.
 - Le dépôt d'une photo dans TF Buddy attend que le refus `MEDIA_INVALID` du versement soit compris (fichiers n° 1
   et n° 9 refusés, 10 et 11/12/2026).
+
+## Validé et codé (11/12/2026)
+
+Sam a validé les planches (« Valider les maquettes »). Lot 1, la lecture :
+
+- `GET …/media-library` relit la médiathèque de TF Buddy (au plus toutes les dix minutes) ; ses médias déposés chez
+  lui entrent dans la liste (`source: tfbuddy`), avec ses catégories. Le pied de la liste et le sélecteur disent ce qui
+  est rangé chez TF Buddy ; la fiche le dit sous le nom. Une copie de TF Buddy se modifie là-bas : sa fiche est en
+  lecture seule ici.
+- Les fichiers de ces copies sont servis par le lien stable du Marketing (même adresse que le module) : posts dessinés,
+  catalogues et régie les lisent comme les autres ; Trooper ne change pas.
+- Les saisons sont celles de TF Buddy ; Épiphanie, Saint-Valentin, Fête des mères et Saint-Nicolas sont devenues des
+  étiquettes (migration 064).
+
+Lot 2, après le refus `MEDIA_INVALID` : le dépôt d'une photo va dans TF Buddy, et les fichiers du Marketing y sont
+versés. D'ici là, les campagnes gardent l'adresse `/uploads` de leurs images (elles n'y gagneraient rien tant que le
+fichier est sur ce serveur).

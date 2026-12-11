@@ -66,14 +66,10 @@ export const MOMENT_RULES: Array<{ moment: MediaMoment; label: string; words: st
   },
 ]
 
-/** Les mots d'une saison (seules les saisons de la médiathèque sont proposées). */
+/** Les mots d'une saison (seules les saisons de la médiathèque sont proposées : celles de TF Buddy depuis le 11/12/2026). */
 const SEASON_WORDS: Record<string, string[]> = {
   noel: ['noel', 'nouvel an', 'buche', 'buches'],
-  epiphanie: ['epiphanie', 'galette des rois', 'galettes des rois'],
-  'saint-valentin': ['saint valentin', 'st valentin'],
   paques: ['paques'],
-  'fete-des-meres': ['fete des meres'],
-  'saint-nicolas': ['saint nicolas', 'st nicolas'],
   printemps: ['printemps'],
   ete: ['ete'],
   automne: ['automne'],
