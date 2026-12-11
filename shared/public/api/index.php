@@ -1028,6 +1028,8 @@ function route(string $method, string $path): mixed
             // Les posts prêts (10/12/2026) : la gamme en cours et les campagnes du réseau, les budgets d'un dark post.
             $path === '/assistant/magasin/posts/produits' => ep_assistant_posts_produits(),
             $path === '/assistant/magasin/posts/pub'      => ep_assistant_posts_pub(),
+            // « Mes modèles » de brief du magasin (10/12/2026) : le but, les produits, le prix, la promotion, le rythme, le style.
+            $path === '/assistant/magasin/posts/briefs'   => ep_assistant_posts_briefs(),
             $path === '/assistant/coachs'               => ep_assistant_coachs(),
             $path === '/assistant/questions-posees'     => ep_assistant_questions_posees(),
             $path === '/marketing/newsletter/cron'               => ep_newsletter_cron(),
@@ -1368,6 +1370,7 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/assistant/magasin/posts/programmer') { return wr_assistant_posts_programmer(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/prets') { return wr_assistant_posts_prets(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/apercu') { return wr_assistant_posts_apercu(); }
+    if ($method === 'POST' && $path === '/assistant/magasin/posts/briefs') { return wr_assistant_posts_briefs(); }   // enregistrer ou supprimer un modèle de brief du magasin (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/voix') { return wr_assistant_voix(); }
     if ($method === 'POST' && $path === '/assistant/magasin/affiche') { return wr_assistant_affiche(); }   // le community manager compose une affiche, par Troop (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/affiche/post') { return wr_assistant_affiche_post(); }   // « En faire un post » : Troop décline l'affiche en 4:5 et écrit trois textes (10/12/2026)
