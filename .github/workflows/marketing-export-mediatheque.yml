@@ -16,11 +16,11 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "essai (rien n'est écrit) ou ECRIRE"
+        description: "essai (rien n'est écrit), RECOPIER (TF Buddy → Marketing, rien n'est écrit chez TF Buddy) ou ECRIRE"
         required: true
         default: essai
         type: choice
-        options: [essai, ECRIRE]
+        options: [essai, RECOPIER, ECRIRE]
       limite:
         description: 'Nombre de fichiers traités (commencer par 1)'
         required: false
@@ -87,6 +87,7 @@ jobs:
           # Entrées réduites à des chiffres : elles traversent deux shells.
           MODE='--essai'
           [ "$ACTION" = 'ECRIRE' ] && MODE='--ecrire'
+          [ "$ACTION" = 'RECOPIER' ] && MODE='--recopier'
           ARGS="$MODE"
           l=$(printf '%s' "$LIMITE" | tr -cd '0-9')
           f=$(printf '%s' "$FICHIER" | tr -cd '0-9')

@@ -18,6 +18,9 @@ declare(strict_types=1);
  *   --ecrire : crée les étiquettes libres qui manquent chez TF Buddy, envoie chaque fichier pas encore
  *            versé (`POST /api/v1/admin/media-library`), et garde la réponse (`mar_media_tfb`). Relancé,
  *            il ne renvoie que ce qui n'est pas passé.
+ *   --recopier : fait la recopie de la médiathèque de TF Buddy (étape 2, lot 1) que l'ouverture de la médiathèque
+ *            demande, mais en montrant toute erreur au lieu de l'avaler. Lit TF Buddy, n'y écrit RIEN ; écrit
+ *            les copies dans les tables du Marketing (`mar_media`, `mar_media_tfb`, `mar_media_tfb_sync`).
  * Options : --limite=N (fichiers traités, 1000 par défaut ; commencer par 1), --id=N (un seul fichier).
  *
  * Usage, depuis la racine du déploiement (`/var/www/html/marketing`) :
@@ -54,8 +57,9 @@ if ($api === null) {
 }
 require $api . '/src/autoload.php';
 
-$opts   = getopt('', ['essai', 'ecrire', 'limite:', 'id:']);
+$opts   = getopt('', ['essai', 'ecrire', 'recopier', 'limite:', 'id:']);
 $ecrire = isset($opts['ecrire']);
+$recopier = isset($opts['recopier']) && !$ecrire;
 $limite = max(1, min(5000, (int) ($opts['limite'] ?? 1000)));
 $seul   = isset($opts['id']) ? max(1, (int) $opts['id']) : null;
 
@@ -64,7 +68,8 @@ $out = static function (string $ligne = ''): void {
 };
 $liste = static fn (array $v): string => $v === [] ? '—' : implode(', ', array_map('strval', $v));
 
-$out('# Médiathèque du Marketing → médiathèque de TF Buddy — ' . ($ecrire ? 'ÉCRITURE' : 'ESSAI (rien n\'est écrit)'));
+$out('# Médiathèque du Marketing → médiathèque de TF Buddy — ' . ($ecrire ? 'ÉCRITURE'
+    : ($recopier ? 'RECOPIE de TF Buddy dans le Marketing (rien n\'est écrit chez TF Buddy)' : 'ESSAI (rien n\'est écrit)')));
 $out('Lancé le : ' . gmdate('Y-m-d H:i') . ' UTC · limite ' . $limite . ($seul !== null ? ' · fichier n° ' . $seul : ''));
 $out('Configuration : ' . (Env::source() !== null ? 'fichier de configuration chargé' : 'AUCUN fichier de configuration trouvé'));
 if (ErpClient::network() === null) {
@@ -95,6 +100,29 @@ $out(sprintf('Recopie de TF Buddy : %s · %d fiches recopiées en service, %d re
             (string) ($etat['synced_at'] ?? 'jamais'), (int) ($etat['items'] ?? 0),
             ($etat['error'] ?? null) !== null ? ' — ÉCHEC : ' . mb_substr((string) $etat['error'], 0, 300) : ''),
     $recopie['copies'], $recopie['archived']));
+
+// --- La recopie demandée à la main : chaque étape dit son erreur entière ------------------------------------------
+if ($recopier) {
+    $erreur = static fn (Throwable $e): string => sprintf('%s : %s (%s:%d)', $e::class, mb_substr($e->getMessage(), 0, 600), basename($e->getFile()), $e->getLine());
+    try {
+        $resultat = $service->mirror();
+        $out(sprintf('Recopie : %d médias lus · %d fiches créées · %d réécrites · %d laissées (versées d\'ici) · %d retirées · liste %s',
+            $resultat['read'], $resultat['created'], $resultat['updated'], $resultat['skipped'], $resultat['archived'],
+            $resultat['complete'] ? 'lue en entier' : 'lue en partie'));
+    } catch (Throwable $e) {
+        $resultat = null;
+        $out('ÉCHEC de la recopie : ' . $erreur($e));
+    }
+    try {
+        (new \Marketing\Repository\MediaTfbRepository())->markChecked($resultat['read'] ?? null, $resultat === null ? 'recopie à la main en échec' : null);
+        $out('État de la recopie gardé.');
+    } catch (Throwable $e) {
+        $out('ÉCHEC en gardant l\'état de la recopie : ' . $erreur($e));
+    }
+    $recopie = $service->mirrorState();
+    $out(sprintf('Après : %d fiches recopiées en service, %d retirées', $recopie['copies'], $recopie['archived']));
+    exit($resultat === null ? 3 : 0);
+}
 
 // --- Ce que TF Buddy porte déjà (et la portée réseau du compte) --------------------------------
 try {

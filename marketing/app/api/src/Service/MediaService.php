@@ -545,9 +545,11 @@ final class MediaService
             (new MediaTfbService(media: $this->media))->mirrorIfStale();
         } catch (\Throwable $e) {
             // La lecture est un plus : jamais une raison de refuser la médiathèque. La raison est gardée pour l'essai.
+            error_log('[marketing] recopie de TF Buddy : ' . $e::class . ' : ' . $e->getMessage() . ' (' . $e->getFile() . ':' . $e->getLine() . ')');
             try {
                 (new MediaTfbRepository())->markChecked(null, MediaTfbService::failure($e));
-            } catch (\Throwable) {
+            } catch (\Throwable $f) {
+                error_log('[marketing] recopie de TF Buddy, état non gardé : ' . $f::class . ' : ' . $f->getMessage());
             }
         }
     }
