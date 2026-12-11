@@ -1016,6 +1016,25 @@ verifie('… un nouveau dépôt après la transcription : gardé, à transcrire 
 finSegments($m2, ['s1abcd' => 1]);
 verifie('la fin de la tablette garde le f1 attendu', (json_decode((string) vaTranscription($m2)['segments_attendus'], true) ?? null) === ['f1' => 1, 's1abcd' => 1], (string) vaTranscription($m2)['segments_attendus']);
 
+echo "Deux dépôts de fichier en même temps (Sam, 11/12/2026)\n";
+function morceauxDe(int $m): array { return array_values(preg_grep('/^f1-/', fichiers($m))); }
+$m4 = visiteEnregistree('Marie Conseil', false);
+morceau($m4, 'depa', 0, 3, 'A0'); morceau($m4, 'depa', 1, 3, 'A1');
+$r = morceau($m4, 'depb', 0, 2, 'B0');
+verifie('un second dépôt commence (morceau 0) : il remplace le premier', http_response_code() === 200 && morceauxDe($m4) === ['f1-00000.mp4'] && file_get_contents(vaChemin($m4) . '/f1-00000.mp4') === 'B0'
+    && (vaDepot(vaChemin($m4))['depot'] ?? null) === 'depb', json_encode([$r, fichiers($m4)]));
+$r = morceau($m4, 'depa', 2, 3, 'A2');
+verifie('… le morceau suivant du premier : 409 « remplacé », rien d’écrit, le second intact', http_response_code() === 409 && !empty($r['remplace']) && str_contains((string) ($r['error'] ?? ''), 'Un autre fichier')
+    && morceauxDe($m4) === ['f1-00000.mp4'] && file_get_contents(vaChemin($m4) . '/f1-00000.mp4') === 'B0' && (vaDepot(vaChemin($m4))['depot'] ?? null) === 'depb', json_encode([$r, fichiers($m4)]));
+$r = morceau($m4, 'depb', 1, 2, 'B1');
+verifie('… le second se termine : complet, à transcrire', http_response_code() === 200 && ($r['complet'] ?? null) === true && vaTranscription($m4)['statut'] === 'a_transcrire', json_encode($r));
+$r = morceau($m4, 'depa', 1, 3, 'A1');
+verifie('… un rejeu tardif du premier : toujours 409, le second gardé', http_response_code() === 409 && morceauxDe($m4) === ['f1-00000.mp4', 'f1-00001.mp4'] && vaTranscription($m4)['statut'] === 'a_transcrire', json_encode([$r, fichiers($m4)]));
+$m5 = visiteEnregistree('Marie Conseil', false);
+morceau($m5, 'depc', 0, 3, 'C0');
+$r = morceau($m5, 'depc', 1, 2, 'C1');
+verifie('un morceau du même dépôt avec un autre total : 422, rien d’écrit, pas complet', http_response_code() === 422 && morceauxDe($m5) === ['f1-00000.mp4'] && vaTranscription($m5)['statut'] === 'enregistrement', json_encode([$r, fichiers($m5)]));
+
 echo "Revue finale 3 : deux segments du même numéro ne se confondent pas\n";
 $n3 = visiteEnregistree();
 tranche($n3, 's1k2x9', '0', 'tablette A'); tranche($n3, 's1b7q3', '0', 'tablette B'); tranche($n3, 's10a000', '0', 'dix'); tranche($n3, 's2zzzz', '0', 'deux');

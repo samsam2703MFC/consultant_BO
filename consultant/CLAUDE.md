@@ -161,7 +161,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Scribe v2, envoi en flux ; clé `elevenlabs_api_key` par `erpCle()`, le brouillon par la clé `anthropic_api_key`, aucune variable
   d'environnement). Routes (siège et consultant) : `POST /visites/{id}/accord`, `POST /visites/{id}/audio?segment=&index=`
   (tranche en corps brut, rejouée : 200 sans réécrire), `POST /visites/{id}/audio/fin`, `POST /visites/{id}/audio/fichier?depot=&index=&total=`
-  (le fichier déposé, découpé par l'écran en morceaux de 5 Mo en corps brut, segment `f1` ; à transcrire quand tous sont là),
+  (le fichier déposé, découpé par l'écran en morceaux de 5 Mo en corps brut, segment `f1` ; à transcrire quand tous sont là ; un second dépôt qui commence remplace le premier, dont les morceaux suivants sont refusés en 409 `remplace`, 11/12/2026),
   `GET /visites/audio/cron?jeton=` ; `PUT /suivi/rapport/{id}` accepte `valides` / `repris` ; `GET /suivi/rapport` rend
   `transcription`, `brouillon`, `envoiBloque`, `sansBrouillon` ; `GET /visites/app` rend `rapportAuto` et `enreg`. Réglages
   `visitesAudioDossier` (défaut `/var/lib/consulant_bo/prive/visites-audio`, créé par `shared/bin/deploy.sh`, hors web),
