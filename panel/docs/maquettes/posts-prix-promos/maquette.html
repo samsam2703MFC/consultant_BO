@@ -89,7 +89,7 @@ const PIED = `<div class="ia-pied-posts"><span>Textes et visuels : les modèles 
 /* Une carte de post prêt. o : { img, mise, fond, prix (true|false|undefined = avant), promo ('' | 'aucune' | libellé), menu, modele, texte, src } */
 function carte(o) {
   const avant = o.prix === undefined;
-  const mises = avant ? ['vitrine', 'plein', 'prix', 'deux-tons', 'arche'] : ['vitrine', 'plein', 'prix', 'deux-tons', o.remplace || 'carte'];
+  const mises = avant ? ['vitrine', 'plein', 'prix', 'deux-tons', 'arche'] : ['vitrine', 'plein', 'prix', 'deux-tons', o.remplace || 'etiquette'];
   const rangMise = `<div class="ipv-fonds ipv-mises"><small>Mise en page</small>${mises.map(m => {
     const eteint = !avant && !o.prix && m === 'prix';
     return `<button type="button" class="${m === o.mise ? 'on' : ''}${eteint ? ' eteint' : ''}" title="${NOMS[m]}${eteint ? ' : demande le prix' : ''}">${svg(m)}</button>`;
@@ -132,7 +132,7 @@ if (V === 'apres1') {
     { img: 'promo-2plus1-vitrine', mise: 'vitrine', fond: 'creme', prix: true, promo: '2+1', modele: 'Promotion du réseau', texte: T.promo, src: SRC_PROMO },
     { img: 'prix-deux-tons-sans', mise: 'deux-tons', fond: 'creme', prix: false, promo: '', modele: 'Produit du jour', texte: T.sans, src: GAMME },
     { img: 'promo-2plus1-prix', mise: 'prix', fond: 'ruby', prix: true, promo: '2+1', modele: 'Promotion du réseau', texte: T.promo, src: SRC_PROMO },
-    { img: 'carte-creme', mise: 'carte', fond: 'creme', prix: true, promo: 'aucune', modele: 'Produit du jour', texte: T.croissant, src: GAMME },
+    { img: 'etiquette-creme', mise: 'etiquette', fond: 'creme', prix: true, promo: 'aucune', modele: 'Produit du jour', texte: T.croissant, src: GAMME },
   ].map(carte).join('')}</div>${PIED}
   <p class="note">Prix éteint : ni pastille ni prix sur le visuel, ni dans le texte ; « Le prix » s’éteint. Promotion : les promotions du réseau liées au produit, lues dans TF Buddy ; « Sans promo » quand il n’y en a pas. Promotions de cette maquette : des exemples.</p>`;
 }
@@ -162,7 +162,7 @@ if (V === 'apres3') {
   document.getElementById('scene').classList.add('large');
   const rang = (id, n, nom, txt, cls) => `<div class="rang ${cls || ''}"><h3>${n ? `<span class="n">${n}</span> · ` : ''}${nom}</h3><p>${txt}</p><div class="imgs">
     ${[['creme', 'Crème'], ['ruby', 'Ruby'], ['abricot', 'Abricot'], ['noir', 'Noir'], ['sans', 'Crème, sans prix'], ['promo', 'Crème, promotion 2+1']].map(([k, c]) => `<figure><img alt="" src="${R(id + '-' + k)}"><figcaption>${c}</figcaption></figure>`).join('')}</div></div>`;
-  h = `<h2>À la place de L’arche</h2><p class="lede">Deux propositions, dessinées par le vrai moteur du Marketing (sans IA) sur les photos du webshop de Halle. Une seule entre dans les six mises en page.</p>
+  h = `<h2>À la place de L’arche</h2><p class="lede">Deux propositions, dessinées par le vrai moteur du Marketing (sans IA) sur les photos du webshop de Halle. Choisie le 11/12/2026 : B « L’étiquette ».</p>
   <div class="rangs">
     ${rang('carte', 'A', 'La carte', 'Le produit sur une carte de papier posée de biais, l’accroche écrite à la main dessous, la pastille du prix au coin. Le post a l’air d’une photo de vitrine.')}
     ${rang('etiquette', 'B', 'L’étiquette', 'Le produit en grand, puis une étiquette de vitrine : le nom à gauche, le prix à droite en grand. Le prix barré au-dessus quand il y a une remise.')}
@@ -179,7 +179,7 @@ if (V === 'apres4') {
   <div class="ipv-src"><h4>Gamme en cours · Fêtes de fin d’année <small>jusqu’au dimanche 3 janvier</small></h4><div class="ipv-prs">
     ${tuile('cougnou', 'Cougnou sucré', '2,90 €', '2+1 du réseau, jusqu’au 20 déc.')}${tuile('croissant-amandes', 'Croissant amandes', '2,50 €', '')}${tuile('buche-choco', 'Bûche chocolat', '19,90 €', '')}${tuile('galette', 'Galette frangipane', '20,50 €', 'Galette + cougnou 21 €, dès le 2 janv.')}</div></div>
   <div class="ipv-src"><h4>Mises en page <small>chaque variation en prend une autre</small></h4><div class="ipv-mps">
-    ${mp('prix-vitrine-avec', 'vitrine', 'Centré, le produit au milieu, le prix en pastille.')}${mp('prix-plein-avec', 'plein', 'Le produit en très grand, le titre en bas.')}${mp('prix-prix-avec', 'prix', 'Le prix en géant. Pas sans prix.')}${mp('prix-deux-tons-avec', 'deux-tons', 'Deux couleurs, le produit à cheval.')}${mp('prix-gamme-avec', 'La gamme', 'Un post pour deux ou trois produits cochés d’une même gamme.')}${mp('carte-creme', 'carte', 'Le produit sur une carte de papier, de biais. (A, ou B « L’étiquette »)')}</div></div>
+    ${mp('prix-vitrine-avec', 'vitrine', 'Centré, le produit au milieu, le prix en pastille.')}${mp('prix-plein-avec', 'plein', 'Le produit en très grand, le titre en bas.')}${mp('prix-prix-avec', 'prix', 'Le prix en géant. Pas sans prix.')}${mp('prix-deux-tons-avec', 'deux-tons', 'Deux couleurs, le produit à cheval.')}${mp('prix-gamme-avec', 'La gamme', 'Un post pour deux ou trois produits cochés d’une même gamme.')}${mp('etiquette-creme', 'etiquette', 'Le produit en grand, le nom et le prix sur une étiquette de vitrine.')}</div></div>
   <div class="pp-ligne"><button type="button" class="pp-prix is-on" role="switch" aria-checked="true" style="font-size:13px;color:var(--ink)">Prix sur les visuels<span class="t"></span></button><span class="m">· chaque post peut l’éteindre ensuite</span></div>
   <div class="pp-ligne"><button type="button" class="pp-prix is-on" role="switch" aria-checked="true" style="font-size:13px;color:var(--ink)">Un post avec la promotion du réseau, quand le produit en a une<span class="t"></span></button><span class="m">· 1 post de plus pour le cougnou</span></div>
   <div class="ipv-var"><span>Variations par produit</span><div class="ipv-seg"><button type="button">1</button><button type="button" class="on">2</button><button type="button">3</button></div><span class="m">· 4 produits : 8 posts, 1 post « La gamme » et 1 post en promotion : 10 posts prêts</span></div>

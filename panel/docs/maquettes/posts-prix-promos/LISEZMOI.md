@@ -10,6 +10,9 @@ Sam, devant une carte des posts prêts en ligne (un cougnou de Halle ; capture a
 
 **Rien n'est codé.**
 
+**Décision (11/12/2026)** : Sam choisit **B « L'étiquette »** à la place de L'arche. Les captures après 1 et après 4 la
+montrent. Les questions 2 à 5 restent ouvertes.
+
 ## Ce que montre la maquette
 
 | Fichier | Ce que c'est |
@@ -66,7 +69,7 @@ Les vraies promotions ne se lisent donc qu'avec le compte admin, celui du serveu
 
 ## Les questions
 
-1. **A « La carte » ou B « L'étiquette »** à la place de L'arche ?
+1. ~~A « La carte » ou B « L'étiquette » à la place de L'arche ?~~ **B**, choisie par Sam le 11/12/2026.
 2. **Prix** : allumé par défaut ? Par post seulement, ou aussi « Prix sur les visuels » pour tout le lot à l'étape des produits
    (après 4) ?
 3. **Sans prix, le texte** : le texte du modèle perd sa phrase de prix (« Cougnou sucré chez L'Atelier By Halle… »).
