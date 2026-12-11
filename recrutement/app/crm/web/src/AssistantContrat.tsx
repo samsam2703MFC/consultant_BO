@@ -507,7 +507,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     else if (remise) doc(1, null, 'DIP signé (DocuSign)', 'a', `avant le ${jm(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}`, I_ENVOI)
     else docStd(1, null, 'DIP signé (DocuSign)', false, I_ENVOI, 'à déposer')
     // 3. Délai de 31 jours
-    // la relecture du DIP s'y fait : complément signé (annexe 19) et DIP adapté, s'il y en a (période 3)
+    // la relecture du DIP s'y fait : complément signé (avant / après, hors série des annexes) et DIP adapté, s'il y en a (période 3)
     const dComp = pcs['dip-complement'] ? deIso(pcs['dip-complement'].le) : null
     const dAdapte = verrou && docs.dip && docs.dip > verrou.le ? dDip : null
     etape(2, fin, fin && remise ? `du ${jm(remise)} au ${jm(fin)} · relecture du DIP` : 'art. X.27 · relecture du DIP')
@@ -873,15 +873,15 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
               })()}
               {/* Relecture et adaptation du DIP (client, 25 nov. 2026 : « regénérer le DIP complet, à mettre dans son dossier en
                   période 3 — période de relecture et d'adaptation du DIP —, avec les annexes ; standardiser la procédure ») :
-                  1. le complément signé (annexe 19) qui formalise les adaptations, 2. le DIP adapté et toutes ses annexes,
+                  1. le complément signé (avant / après) qui formalise les adaptations, 2. le DIP adapté et toutes ses annexes,
                   aux textes d'aujourd'hui (le verrou ne joue pas, la date de remise et les 31 jours restent), 3. le dossier. */}
               {(() => {
                 const ctrSigne = !!pcs['contrat-docusign']
                 const raison = !verrou ? 'Le DIP n’est pas encore remis : il se génère à l’étape 1.' : ctrSigne ? 'Le contrat signé est déposé : le DIP ne s’adapte plus (avenant au contrat, étape 5).' : ''
                 return (<>
-                  <div style={surtitre} title="Pendant le délai : le candidat relit le DIP ; les adaptations convenues sont formalisées dans un complément signé (annexe 19), puis le DIP est régénéré avec ses annexes. Ni la date de remise ni le délai de 31 jours ne changent.">Relecture et adaptation du DIP</div>
+                  <div style={surtitre} title="Pendant le délai : le candidat relit le DIP ; les adaptations convenues sont formalisées dans un complément au DIP signé par les parties (chaque adaptation, avant / après), puis le DIP est régénéré avec ses annexes. Ni la date de remise ni le délai de 31 jours ne changent.">Relecture et adaptation du DIP</div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
-                    {depotCarte({ cle: "dip-complement", titre: "1 · Complément au DIP (adaptations, signé)", accept: "application/pdf,.pdf", aide: "Le complément signé par les parties (annexe 19 : chaque adaptation, avant / après) — PDF" })}
+                    {depotCarte({ cle: "dip-complement", titre: "1 · Complément au DIP (adaptations, signé)", accept: "application/pdf,.pdf", aide: "Le complément signé par les parties (chaque adaptation, avant / après) — PDF" })}
                     <div style={carte}>
                       <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title="Le DIP et toutes ses annexes, aux textes d’aujourd’hui, avec la mention « Version adaptée » sur la page de garde et en tête du DIP">2 · DIP adapté et ses annexes</div>
                       <div style={{ fontSize: 13, color: raison ? MUT : '#1C1A17' }}>{raison || (docs.dip ? `Dernière version générée le ${dateGen(docs.dip)}` : '—')}</div>

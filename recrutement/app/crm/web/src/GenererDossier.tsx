@@ -114,8 +114,8 @@ export function mentionRevision(lang: 'fr' | 'nl', remise: string, couv: boolean
   const auj = dateLongue(isoDe(new Date()), lang)
   const r = remise.trim() && !/^\[|^_+$/.test(remise.trim()) ? remise.trim() : ''
   const t = lang === 'nl'
-    ? `Aangepaste versie van ${auj}, na de periode van nalezing: zij neemt de met de Kandidaat overeengekomen aanpassingen op (aanvulling op het PID, bijlage 19). De datum van overhandiging van het PID${r ? ` (${r})` : ''} en de termijn van één maand van artikel X.27 WER blijven ongewijzigd.`
-    : `Version adaptée du ${auj}, à l’issue de la période de relecture : elle intègre les adaptations convenues avec le Candidat (complément au DIP, annexe 19). La date de remise du DIP${r ? ` (${r})` : ''} et le délai d’un mois de l’article X.27 du CDE restent inchangés.`
+    ? `Aangepaste versie van ${auj}, na de periode van nalezing: zij neemt de met de Kandidaat overeengekomen aanpassingen op (aanvulling op het PID, ondertekend door de partijen). De datum van overhandiging van het PID${r ? ` (${r})` : ''} en de termijn van één maand van artikel X.27 WER blijven ongewijzigd.`
+    : `Version adaptée du ${auj}, à l’issue de la période de relecture : elle intègre les adaptations convenues avec le Candidat (complément au DIP signé par les parties). La date de remise du DIP${r ? ` (${r})` : ''} et le délai d’un mois de l’article X.27 du CDE restent inchangés.`
   return couv
     ? `<p class="dip-couv-conf" style="color:#8D1D2C;">${t}</p>\n`
     : `<p style="border-left:2.5pt solid #8D1D2C;padding:2mm 0 2mm 4mm;margin:0 0 5mm;font-size:10pt;">${t}</p>\n`

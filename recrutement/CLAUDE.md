@@ -4347,11 +4347,17 @@
   feuille) a sa case. Série unique : 20 produite par le CRM (`LEGAL_SERIE`), un document du registre qui portait 20 passe
   à 21+ une fois (`legal_serie_20_2026_12`, bilan). Une ancienne annexe 20 restée sous ce code (retouchée, détachée ou
   éteinte) prend le code `dip-annexe-20-v67`. Diagnostic PDF : l'exemple porte l'annexe 20 FR et NL (5 pages chacune,
-  relues avec Chromium ; NL : libellés courts dans le tableau des niveaux). Points relevés, non changés : la définition
-  « Services » du Contrat interdit encore la livraison hors prestataire référencé alors que l'art. 1.1 (v50) permet au
-  Franchisé de livrer lui-même dans le Territoire — l'annexe renvoie à l'art. 1.1 ; la période 3 (relecture du DIP)
-  appelle « annexe 19 » le complément signé, alors que l'annexe 19 est « Créer sa société ».
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (67) + `DIP_ANCIENS`
+  relues avec Chromium, puis avec wkhtmltopdf sur le serveur : rien à corriger ; NL : libellés courts dans le tableau des
+  niveaux). Les deux incohérences relevées alors sont corrigées en v68 (ci-dessous).
+- **Version 68 : deux incohérences corrigées** (client, 11 déc. 2026 : « corrige les deux incohérences ») — la définition
+  « Services » du contrat (annexe 7, tableau des définitions) et sa citation au DIP (chapitre I, 4-2) excluaient toute
+  livraison, alors que l'art. 1.1 (v50) permet au Franchisé de livrer lui-même : elles excluent désormais « tous autres
+  services de livraison… sous réserve de la livraison des Produits que le Franchisé assure lui-même à ses clients,
+  entreprises et particuliers, à l'intérieur du Territoire, conformément à l'article 1.1 [du Contrat] » (FR + NL).
+  Le complément signé de la période 3 (relecture du DIP, pièce `dip-complement`) n'est plus appelé « annexe 19 » (c'est
+  « Créer sa société ») : un document à part, « complément au DIP signé par les parties » (avant / après) — mention de
+  la version adaptée (`mentionRevision`, FR / NL) et textes de l'assistant franchisé.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (68) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -5414,14 +5420,14 @@
   relecture et d'adaptation du DIP), mettre les annexes ; standardiser la procédure ». Assistant franchisé → étape 3
   « Délai de 31 jours » → bloc **« Relecture et adaptation du DIP »** (`AssistantContrat.tsx`), en trois temps :
   1. **Complément au DIP (adaptations, signé)** : nouvelle pièce `dip-complement` (`LEGAL_PIECES`, `lib/legal.php` ;
-  PDF, rangé à l'étape DIP, nommé « <candidat> <n° DIP> - Complément au DIP - <lieu> ») — l'annexe 19 « avant / après »
-  signée par les parties. Elle ne verrouille rien (`dip_verrou` ne lit que `dip-docusign` / `dip-remise`) et n'est
+  PDF, rangé à l'étape DIP, nommé « <candidat> <n° DIP> - Complément au DIP - <lieu> ») — le document « avant / après » (à part : pas une annexe du DIP)
+  signé par les parties. Il ne verrouille rien (`dip_verrou` ne lit que `dip-docusign` / `dip-remise`) et n'est
   jamais jointe à un e-mail (`piece IS NULL`).
   2. **« ↻ Générer le DIP adapté »** → LA fenêtre Générer en mode **`revision`** (`DemandeGeneration.revision`, prop
   `revision` de `GenererDossier`, `genDossier.revision` d'App) : le DIP et TOUTES ses annexes aux textes d'aujourd'hui
   (la lib en vigueur, conditions, fiche, emplacement), le verrou ne joue pas ; la mention FIXE `mentionRevision` (FR / NL)
   sur la page de garde (avant la mention confidentielle) et sous le titre du DIP : « Version adaptée du <date>, à l'issue
-  de la période de relecture : elle intègre les adaptations convenues avec le Candidat (complément au DIP, annexe 19). La
+  de la période de relecture : elle intègre les adaptations convenues avec le Candidat (complément au DIP signé par les parties). La
   date de remise du DIP (<date_signature_dip>) et le délai d'un mois de l'article X.27 du CDE restent inchangés. »
   Rien dans les modèles (pas de version de lib) : la mention est posée à la génération. Serveur : `POST /documents`
   `{revision: true}` → `dip_revision_ok` : seulement un DIP REMIS (pièce de remise déposée) dont le contrat signé
