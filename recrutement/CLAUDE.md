@@ -233,7 +233,13 @@
 - C'est le périmètre `questionnaires` de l'écran Candidats (comme `nouveaux`) : `#/questionnaires` (à lire) ·
   `#/questionnaires/tous` (`SECTIONS.questionnaires`, état `questVue`). **À lire = la règle du badge « 📝 Nouveau »**
   (`formulaireBadge` → `nouveau` : rempli, rien n'a bougé sur le dossier depuis, 30 jours au plus, dossier ouvert —
-  `questALire`) : il en sort au premier geste (appel consigné, note, e-mail, étape). « Tous les remplis » = un
+  `questALire`) : il en sort au premier geste (appel consigné, note, e-mail, étape) **ou dès que ses réponses sont LUES**
+  (client, 11 déc. 2026 : « une fois lu, il ne se remet plus en nouveau questionnaire rempli ») — modale des réponses
+  (`openAnswers`), volet de droite affiché 1,5 s (`ReponsesVolet` prop `onLu` ; le volet garde ce candidat, la liste le
+  perd), onglet Questionnaires de la fiche (`onQuestionnairesLus`) → `questLu` (App) → `POST /forms/lu` :
+  `crm_candidates.quest_lu_le` (serveur seul, lu en `questLuAt`, `state_seen` avancé, remis à zéro par « Recommencer le
+  parcours ») ; `formulaireBadge` : un questionnaire rempli avant cette date n'est plus « 📝 Nouveau » (pastille verte
+  du rail, « 📝 N » des en-têtes de lieu, badge de la ligne). Un questionnaire rempli ENSUITE redevient nouveau. « Tous les remplis » = un
   questionnaire rempli ces 30 derniers jours, dossier ouvert (`questRempli`). Le plus récemment rempli en haut.
 - Liste du milieu : le lieu · le nom du questionnaire, « il y a 2 h » en colonne FIXE de 78 px (vert). À droite
   (`VueQuestionnaires.tsx`, `ReponsesVolet`) : les réponses du candidat choisi (sinon le premier), le questionnaire le

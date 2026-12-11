@@ -9215,6 +9215,11 @@ function ensure_crm_marketing_schema(): void
         // « Nouveau », « À appeler » et le groupe « Intéressés » des Nouveaux.
         'reactive_at'    => 'ADD COLUMN reactive_at DATETIME NULL',
         'reactive_motif' => 'ADD COLUMN reactive_motif VARCHAR(190) NULL',
+        // Questionnaire lu (client, déc. 2026 : « une fois lu, il ne se remet
+        // plus en nouveau questionnaire rempli ») : la dernière fois qu'un
+        // membre de l'équipe a ouvert ses réponses. Un questionnaire rempli
+        // AVANT cette date n'est plus « à lire ». Serveur seul (POST /forms/lu).
+        'quest_lu_le'    => 'ADD COLUMN quest_lu_le DATETIME NULL',
     ];
     crm_colonnes_garanties('crm_candidates', $cols);
     if (setting('idx_cand_opp') !== '1') {
@@ -10017,7 +10022,7 @@ function candidat_recommencer(string $nom, bool $appliquer): array
             'closed_date = NULL', 'closed_stage_idx = NULL', "closed_by = ''", "lead_status = ''", "notes_text = NULL",
             'stage_changed_at = NOW()', 'last_activity_at = NOW()', 'lead_at = NOW()', 'auto_archived = 0',
             "person_status = 'contact'", 'converted_at = NULL', "converted_by = ''"];
-        foreach (['stage_dates', 'jalons_etat', 'formule', 'nouveau_retire', 'reactive_at', 'reactive_motif'] as $c) {
+        foreach (['stage_dates', 'jalons_etat', 'formule', 'nouveau_retire', 'reactive_at', 'reactive_motif', 'quest_lu_le'] as $c) {
             if ($aCol('crm_candidates', $c)) $set[] = "$c = NULL";
         }
         $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', $set) . ' WHERE id = ?')->execute([$id]);
@@ -16503,6 +16508,20 @@ try {
         } catch (Throwable $e) { out(['error' => 'save_failed', 'message' => "Le modèle n'a pas pu être enregistré."], 500); }
     }
 
+    // Ses réponses au questionnaire ont été lues (modale des réponses, volet de
+    // l'écran Questionnaires) : il quitte « À lire » et le badge « 📝 Nouveau »
+    // s'éteint, pour toute l'équipe. Un questionnaire rempli ENSUITE redevient nouveau.
+    if ($method === 'POST' && $path === '/forms/lu') {
+        $b = body();
+        $nom = trim((string) ($b['candidate'] ?? ''));
+        if ($nom === '') out(['error' => 'candidate_required'], 422);
+        ensure_crm_marketing_schema();
+        $st = db()->prepare('UPDATE crm_candidates SET quest_lu_le = NOW() WHERE name = ?');
+        $st->execute([$nom]);
+        if ($st->rowCount()) db()->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_seen', '1') ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1");
+        out(['ok' => true, 'lus' => $st->rowCount()]);
+    }
+
     // Les SMS reçus d'un candidat sont lus (fiche ouverte, réponse envoyée) :
     // il quitte « À traiter ».
     if ($method === 'POST' && $path === '/sms/lu') {
@@ -18036,6 +18055,8 @@ function read_state(): array
             // quoi (vide = jamais) — lu, jamais écrit (POST /nl/interet).
             'reactiveAt'     => (string) ($c['reactive_at'] ?? ''),
             'reactiveMotif'  => (string) ($c['reactive_motif'] ?? ''),
+            // Réponses au questionnaire ouvertes par l'équipe ('' = jamais) — lu, jamais écrit (POST /forms/lu).
+            'questLuAt'      => (string) ($c['quest_lu_le'] ?? ''),
             // Réponses SMS pas encore lues (null = aucune) — lu, jamais écrit.
             'smsNonLu'       => $smsNonLu[(string) $c['name']] ?? null,
             'fvAppels'       => $fvAppels[(string) $c['name']] ?? null,

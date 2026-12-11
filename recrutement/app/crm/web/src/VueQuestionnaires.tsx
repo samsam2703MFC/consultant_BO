@@ -5,7 +5,7 @@
  * les réponses du candidat choisi, le questionnaire le plus récent d'abord. On AGIT sur la fiche
  * (« Ouvrir la fiche › ») : la règle « une seule surface pour le parcours » tient.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { listFormAnswers, type FormAnswerSet } from './api'
 import { reponseLisible, type Candidate } from './data'
 import { initialesDe } from './VueCandidats'
@@ -25,7 +25,7 @@ const quand = (iso: string): string => {
   return `le ${d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' })} à ${hm}`
 }
 
-export function ReponsesVolet({ c, sousTitre, aLire, photo, action, onFiche, rev }: {
+export function ReponsesVolet({ c, sousTitre, aLire, photo, action, onFiche, onLu, rev }: {
   c: Candidate
   /** « Anderlues · étape 4/8 · Prise de contact… » */
   sousTitre: string
@@ -34,6 +34,8 @@ export function ReponsesVolet({ c, sousTitre, aLire, photo, action, onFiche, rev
   /** « 📅 Mettre à l'agenda » d'une réponse de créneau (la même que la fenêtre des réponses). */
   action: (a: { label: string; value: string; ftype?: string }) => React.ReactNode
   onFiche: () => void
+  /** Ses réponses sont restées affichées : elles sont LUES (il quitte « À lire »). */
+  onLu?: () => void
   /** Change quand une réponse arrive : on relit. */
   rev: number
 }) {
@@ -50,6 +52,16 @@ export function ReponsesVolet({ c, sousTitre, aLire, photo, action, onFiche, rev
     return () => { vivant = false }
   }, [email, rev])
   const set = sets?.[choix] ?? null
+  // Lu = ses réponses affichées un instant (pas un simple passage de la souris
+  // sur la liste) : le volet garde ce candidat, la liste « À lire » le perd.
+  const luRef = useRef(onLu)
+  luRef.current = onLu
+  const charge = !!sets?.length
+  useEffect(() => {
+    if (!charge || !aLire) return
+    const t = window.setTimeout(() => luRef.current?.(), 1500)
+    return () => window.clearTimeout(t)
+  }, [charge, aLire, c.name])
   const tel = (c.phone ?? '').replace(/[^\d+]/g, '')
   return (
     <div style={{ padding: '22px 26px 40px' }}>
@@ -60,7 +72,7 @@ export function ReponsesVolet({ c, sousTitre, aLire, photo, action, onFiche, rev
         <div style={{ flex: '1 1 220px', minWidth: 0 }}>
           <div style={{ fontSize: 20, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             {c.name}
-            {aLire && <span title="Rempli, et rien n'a bougé sur le dossier depuis : il quitte « À lire » au premier geste (appel consigné, note, e-mail, étape)"
+            {aLire && <span title="Rempli, et ses réponses n'ont pas encore été lues : il quitte « À lire » dès qu'on les lit (ou au premier geste : appel consigné, note, e-mail, étape)"
               style={{ width: 64, textAlign: 'center', fontSize: '10.5px', background: VERT, color: '#fff', borderRadius: 6, padding: '2px 0' }}>À lire</span>}
           </div>
           <div style={{ fontSize: 12, color: MUT, marginTop: 2 }}>{sousTitre}</div>

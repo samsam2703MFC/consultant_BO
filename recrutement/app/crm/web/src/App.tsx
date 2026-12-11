@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, resumerAppel, retenirDocValeurs as retenirValeursDossier, followupReactivate, fetchInbox, lancerPasses, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, rcCompte, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, resumerAppel, retenirDocValeurs as retenirValeursDossier, followupReactivate, fetchInbox, lancerPasses, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, rcCompte, marquerSmsLu, marquerQuestionnaireLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, nomModele, rendreDoc, langDocDe } from './docmerge'
 import LoginGate from './LoginGate'
@@ -655,7 +655,7 @@ export default function App() {
     // Celles d'une AUTRE fiche ouverte ne valent pas : même formulaire, autre personne.
     let set = cd?.name === candName ? candFormAnswers.find((a) => a.formId === formId) : undefined
     if (!set && email) set = (await listFormAnswers(email)).find((a) => a.formId === formId)
-    if (set) setAnswersView({ cand: candName, set })
+    if (set) { setAnswersView({ cand: candName, set }); questLu(candName) }
   }
   // Couples « email|formId » déjà remplis, tous candidats — pastilles du Suivi.
   const [answeredForms, setAnsweredForms] = useState<Map<string, ReponseForm>>(new Map())
@@ -1326,6 +1326,18 @@ export default function App() {
     if (serveur) void marquerSmsLu(nom)
     set((st) => ({ candidates: st.candidates.map((c) => (c.name === nom && c.smsNonLu ? { ...c, smsNonLu: null } : c)) }))
   }
+  /** Ses réponses au questionnaire sont LUES (modale des réponses, volet de
+   *  l'écran Questionnaires, onglet Questionnaires de la fiche ; client, déc.
+   *  2026 : « une fois lu, il ne se remet plus en nouveau questionnaire
+   *  rempli ») : le badge 📝 Nouveau s'éteint et il quitte « À lire » tout de
+   *  suite, pour toute l'équipe ensuite (serveur). Un questionnaire rempli
+   *  APRÈS redevient nouveau. */
+  const questLu = (nom: string) => {
+    const c = s.candidates.find((x) => x.name === nom)
+    if (!c || formulaireBadge(c)?.etat !== 'nouveau') return
+    void marquerQuestionnaireLu(nom)
+    set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, questLuAt: nowDb() } : x)) }))
+  }
   const marquerMailParti = (nom: string) => set((st) => ({
     candidates: st.candidates.map((c) => {
       if (c.name !== nom) return c
@@ -1446,7 +1458,10 @@ export default function App() {
     if (der && !c.closed) {
       const t = quandMs(der.at)
       const depuis = Math.max(quandMs(c.lastActivityAt) || 0, quandMs(c.stageChangedAt) || 0)
-      if (Number.isFinite(t) && horloge - t < 30 * 86400000 && t >= depuis - 2 * 60000)
+      // Réponses déjà ouvertes par l'équipe : plus « nouveau » (le serveur et le
+      // navigateur n'ont pas la même horloge : une minute de marge).
+      const lu = quandMs(c.questLuAt)
+      if (Number.isFinite(t) && horloge - t < 30 * 86400000 && t >= depuis - 2 * 60000 && !(Number.isFinite(lu) && lu >= t - 60000))
         return { etat: 'nouveau', fait, total, titre: `Nouveau formulaire rempli : ${nom(der)}, le ${le(der)} — rien n'a bougé sur le dossier depuis. Ouvrez la fiche pour lire ses réponses.\n${lignes.join('\n')}` }
     }
     const sansMail = em ? '' : '\nPas d’adresse e-mail sur la fiche : ses réponses ne peuvent pas lui être rattachées.'
@@ -2710,7 +2725,8 @@ export default function App() {
   }, [lignes, etapeFiltre, portee, s.stages.length])
   /** « Questionnaires » : le candidat dont les réponses sont à droite — celui cliqué s'il est encore dans la liste, sinon le premier. */
   const questChoisi = portee === 'questionnaires'
-    ? (questSel != null && lignesClassees.some((l) => l.idx === questSel) ? questSel : lignesClassees[0]?.idx ?? null)
+    // Le candidat qu'on vient de lire reste affiché à droite, même s'il a quitté « À lire ».
+    ? (questSel != null && (lignesClassees.some((l) => l.idx === questSel) || (s.candidates[questSel] && questRempli(s.candidates[questSel]))) ? questSel : lignesClassees[0]?.idx ?? null)
     : null
   /** Compteurs des périmètres — ils obéissent au filtre de lieu, comme la liste. */
   const compteurs = useMemo((): Record<Portee, number> => {
@@ -3525,6 +3541,7 @@ export default function App() {
                 setFormFill({ form: f, email: w.email, cand: w.name })
               }}
               onRenvoyerForm={(fid, nom) => setRenvoiForm({ fid, nom })}
+              onQuestionnairesLus={() => questLu(w.name)}
               /* Renvoyer : e-mail, SMS ou WhatsApp, avec ou sans questionnaire —
                  la fenêtre de choix que seul l'ancien tiroir savait ouvrir. */
               onRenvoyer={() => setResendIdx(wi)}
@@ -3834,7 +3851,8 @@ export default function App() {
                     <ReponsesVolet key={c.name} c={c} rev={answeredForms.size} aLire={questALire(c)} photo={photoDe(c.name)}
                       sousTitre={[lieuCourt(c), `étape ${i + 1}/${s.stages.length} · ${s.stages[i]?.name ?? ''}`].filter(Boolean).join(' · ')}
                       action={(a) => actionAgenda(c.name, a)}
-                      onFiche={() => ouvrirParcours(questChoisi!)} />
+                      onFiche={() => ouvrirParcours(questChoisi!)}
+                      onLu={() => { setQuestSel(questChoisi); questLu(c.name) }} />
                   )
                 })() : portee === 'nouveaux' ? (
                   <VueNouveaux etape={s.stages[0]?.name ?? 'Dossier reçu'} horloge={horloge}

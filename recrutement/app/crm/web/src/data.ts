@@ -185,6 +185,9 @@ export type Candidate = {
   nouveauRetire?: string
   /** Réponses SMS pas encore lues (serveur, lecture seule) : nombre, dernier texte, date. */
   smsNonLu?: { n: number; texte: string; at: string } | null
+  /** Ses réponses au questionnaire ouvertes par l'équipe ('' = jamais ; serveur,
+   *  lecture seule — POST /forms/lu) : un questionnaire rempli avant n'est plus « à lire ». */
+  questLuAt?: string
   /** Dernier SMS jamais remis sur son téléphone (accusé de l'opérateur ; serveur, lecture seule). */
   smsNonDelivre?: { statut: string; at: string; to: string } | null
   autoArchived?: boolean

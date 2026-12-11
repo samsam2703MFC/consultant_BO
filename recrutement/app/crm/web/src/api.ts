@@ -1735,6 +1735,10 @@ export async function saveMsgTemplate(p: { canal: 'email' | 'sms'; name: string;
     return r.ok && d?.template ? (d.template as MsgTemplate) : null
   } catch { return null }
 }
+/** Ses réponses au questionnaire sont lues : il quitte « À lire » (rail Questionnaires, badge 📝 Nouveau). */
+export async function marquerQuestionnaireLu(candidate: string): Promise<void> {
+  try { await apiFetch('/forms/lu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidate }) }) } catch { /* relu au prochain passage */ }
+}
 /** Les SMS reçus d'un candidat sont lus : il quitte « À traiter ». */
 export async function marquerSmsLu(candidate: string): Promise<void> {
   try { await apiFetch('/sms/lu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ candidate }) }) } catch { /* relu au prochain passage */ }

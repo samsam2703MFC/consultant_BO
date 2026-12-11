@@ -96,7 +96,7 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], generes, busy,
-  onEncore, onRamener, onFormule, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyerForm, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
+  onEncore, onRamener, onFormule, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyerForm, onQuestionnairesLus, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
   retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo, lieuLangue, resumeAppel, onFranchises,
 }: {
   /** Case « Appels aux franchisés » : ouvre la liste des franchisés proposés et leurs avis. */
@@ -181,6 +181,8 @@ export function FicheCandidat({
   onRemplir: (formId: number) => void
   /** Renvoyer un questionnaire en attente au candidat (e-mail + SMS, son lien nominatif). */
   onRenvoyerForm?: (formId: number, nom: string) => void
+  /** L'onglet Questionnaires est ouvert et porte des réponses : elles sont lues. */
+  onQuestionnairesLus?: () => void
   /** Renvoyer l'e-mail de l'étape en cours (avec son aperçu). */
   onRenvoyer: () => void
   /** Générer un document de l'étape pour ce candidat (et l'envoyer à signer). */
@@ -202,6 +204,10 @@ export function FicheCandidat({
   onClose: () => void
 }) {
   const [onglet, setOnglet] = useState<Onglet>('fil')
+  const repondus = forms.filter((f) => !f.attendu).length
+  useEffect(() => {
+    if (onglet === 'forms' && repondus) onQuestionnairesLus?.()
+  }, [onglet, repondus]) // eslint-disable-line react-hooks/exhaustive-deps
   const [noteOuverte, setNoteOuverte] = useState(false)
   // Notes de lead dépliées (clé : candidat + texte de la note — l'index bouge quand une note s'ajoute).
   const [leadsOuverts, setLeadsOuverts] = useState<Record<string, boolean>>({})
