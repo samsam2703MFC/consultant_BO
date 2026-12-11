@@ -356,14 +356,40 @@ function wr_visites_audio_fichier(string $id, ?string $corps = null, ?string $ty
     if ($corps === '') { http_response_code(422); return ['error' => 'morceau vide']; }
     $ext = VA_FICHIER_EXT[$mime] ?? 'audio';
     $vid = (int) $v['id'];
+    // Deux dépôts en même temps sur la même visite (deux onglets, deux personnes) : un verrou par visite, le temps de lire
+    // et d'écrire le dépôt en cours, pour que l'un ne lise pas le .depot pendant que l'autre le remplace.
+    $verrou = @fopen(sys_get_temp_dir() . '/cockpit-visite-depot-' . $vid . '.lock', 'c');
+    if ($verrou !== false) { @flock($verrou, LOCK_EX); }
+    try {
+        return vaDeposerMorceau($vid, $depot, $i, $n, $corps, $ext);
+    } finally {
+        if ($verrou !== false) { @flock($verrou, LOCK_UN); @fclose($verrou); }
+    }
+}
+
+/**
+ * Le morceau `$i` sur `$n` du dépôt `$depot` de la visite `$vid` (route wr_visites_audio_fichier, sous son verrou). Un
+ * nouveau dépôt remplace le fichier précédent ; un morceau d'un dépôt remplacé est refusé (409 `remplace`) au lieu
+ * d'effacer à son tour celui qui l'a remplacé (Sam, 11/12/2026 : deux dépôts en même temps s'effaçaient l'un l'autre).
+ */
+function vaDeposerMorceau(int $vid, string $depot, int $i, int $n, string $corps, string $ext): array
+{
     $dossier = vaChemin($vid);
     $courant = vaDepot($dossier);
+    if ($courant !== null && $courant['depot'] === $depot && $courant['total'] !== $n) {
+        http_response_code(422); return ['error' => 'total changé en cours de dépôt (' . $courant['total'] . ' morceaux annoncés)'];
+    }
     if ($courant === null || $courant['depot'] !== $depot) {
         $t = vaTranscription($vid);
-        // Un morceau en retard d'un dépôt déjà transcrit (son dossier effacé) : 200, rien de gardé. Un nouveau dépôt commence
-        // toujours par le morceau 0 (l'écran les envoie dans l'ordre).
+        // Un morceau en retard d'un dépôt déjà transcrit (son dossier effacé) : 200, rien de gardé.
         if ($i > 0 && $t !== null && (in_array($t['statut'], ['transcrite', 'brouillon'], true) || !empty($t['audio_efface_le']))) {
             return ['ok' => true, 'ignoree' => true, 'raison' => 'transcription faite : l’audio n’est plus gardé'];
+        }
+        // Un morceau suivant d'un dépôt qu'un autre a remplacé (l'écran envoie les morceaux dans l'ordre : un dépôt commence
+        // par le morceau 0) : refusé, le dépôt en cours reste.
+        if ($i > 0 && $courant !== null) {
+            http_response_code(409);
+            return ['error' => 'Un autre fichier a été déposé pour cette visite pendant l’envoi : celui-ci n’est pas gardé.', 'remplace' => true];
         }
         // Un nouveau dépôt : l'ancien fichier déposé part, la visite n'est plus à transcrire tant que celui-ci n'est pas complet.
         $dossier = vaDossier($vid);

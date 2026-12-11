@@ -111,7 +111,7 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   await c.addInitScript(MICRO);
   const appels = []; let coupe = false; let refus = null;
   // Revue finale : le refus d'une visite (409 pas d'accord, 404 effacée) ; le dépôt en morceaux (délai, refus d'un morceau).
-  const REFUS_VIS = {}; let refusFichier = null; let delaiFichier = 0;
+  const REFUS_VIS = {}; let refusFichier = null; let delaiFichier = 0; let remplaceDes = null; let incomplet = false;
   await c.route('**/*', async r => {
     const u = new URL(r.request().url()), m = r.request().method();
     if (u.host !== 'cockpit.local') { return r.abort(); }
@@ -151,7 +151,9 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
         if (delaiFichier) { await new Promise(ok => setTimeout(ok, delaiFichier)); }
         if (refusFichier) { const x = refusFichier; refusFichier = null; return json(r, { error: x.error }, x.status); }
         const sp = u.searchParams; const total = Number(sp.get('total')), index = Number(sp.get('index'));
-        return json(r, { ok: true, fichier: 'f1-' + String(index).padStart(5, '0') + '.m4a', octets: a.octets, recus: index + 1, total, complet: index + 1 === total });
+        // Un autre fichier déposé pendant l'envoi : la réponse du vrai serveur (vaDeposerMorceau).
+        if (remplaceDes !== null && index >= remplaceDes) { return json(r, { error: 'Un autre fichier a été déposé pour cette visite pendant l’envoi : celui-ci n’est pas gardé.', remplace: true }, 409); }
+        return json(r, { ok: true, fichier: 'f1-' + String(index).padStart(5, '0') + '.m4a', octets: a.octets, recus: index + 1, total, complet: !incomplet && index + 1 === total });
       }
       if (m === 'POST' && /^\/visites\/\d+\/audio\/fin$/.test(chemin)) { return json(r, { ok: true, segments: (a.corps || {}).segments }); }
       return json(r, { ok: true });
@@ -472,6 +474,17 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   const choix2 = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), clique('Déposer un fichier audio')]).then(x => x[0]).catch(e => { console.log(e.message); return null; });
   if (choix2) { await choix2.setFiles({ name: 'autre.m4a', mimeType: 'audio/mp4', buffer: Buffer.from('faux son') }).catch(e => console.log(e.message)); }
   verifier('… un morceau refusé (413) : le message du serveur à l’écran', await attendre(() => /autre\.m4a · morceau trop lourd : 5 Mo au plus/.test(document.querySelector('.tb-ctl').innerText)), (await texte()).slice(0, 600));
+  // Deux dépôts en même temps (Sam, 11/12/2026) : un morceau refusé parce qu'un autre fichier l'a remplacé ; le dernier morceau sans « complet ».
+  remplaceDes = 1;
+  const choix3 = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), clique('Déposer un fichier audio')]).then(x => x[0]).catch(e => { console.log(e.message); return null; });
+  if (choix3) { await choix3.setFiles({ name: 'remplace.m4a', mimeType: 'audio/mp4', buffer: Buffer.alloc(6 * 1048576, 3) }).catch(e => console.log(e.message)); }
+  verifier('… un autre fichier déposé pendant l’envoi (409) : « Un autre fichier a été déposé… », pas « reçu »', await attendre(() => /remplace\.m4a · Un autre fichier a été déposé pour cette visite pendant l’envoi : celui-ci n’est pas gardé\./.test(document.querySelector('.tb-ctl').innerText)
+    && !/remplace\.m4a · reçu/.test(document.querySelector('.tb-ctl').innerText)), (await texte()).slice(0, 600));
+  remplaceDes = null; incomplet = true;
+  const choix4 = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), clique('Déposer un fichier audio')]).then(x => x[0]).catch(e => { console.log(e.message); return null; });
+  if (choix4) { await choix4.setFiles({ name: 'incomplet.m4a', mimeType: 'audio/mp4', buffer: Buffer.from('son') }).catch(e => console.log(e.message)); }
+  verifier('… le dernier morceau sans « complet » : « le fichier n’est pas arrivé en entier », pas « reçu »', await attendre(() => /incomplet\.m4a · le fichier n’est pas arrivé en entier : déposez-le de nouveau/.test(document.querySelector('.tb-ctl').innerText)), (await texte()).slice(0, 600));
+  incomplet = false;
   delaiFichier = 0;
 
   /* ——— 8. Revue de la Task 5. (a) Arrêter pendant que le système coupe ; (b) l'enregistreur qui ne naît pas. */
