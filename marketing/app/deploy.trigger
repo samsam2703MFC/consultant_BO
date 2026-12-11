@@ -24,3 +24,4 @@
 2026-12-11T06:10:42Z Marketing : l'essai du versement montre l'état de la recopie de TF Buddy (dernière demande, erreur gardée, fiches recopiées) et les numéros de ses médias (Sam, 11/12/2026)
 2026-12-11T06:34:37Z Marketing : la recopie de TF Buddy garde la raison quand elle ne part pas depuis l'écran (pas de compte, erreur avant la lecture), lue par l'essai du versement (Sam, 11/12/2026)
 2026-12-11T07:19:02Z Marketing : recopie de TF Buddy lançable à la main (RECOPIER) avec son erreur entière, et erreur de la recopie de l'écran au journal PHP (Sam, 11/12/2026)
+2026-12-11T07:17:24Z Social : visuels des posts sans chevauchement avec un nom ou une offre longue (L'étiquette mesure le prix d'abord, la virgule du prix en grand ne touche plus la ligne du dessous dans Le prix et La promotion, noms sur deux lignes), vérifié sur les vraies promotions de TF Buddy (Sam, 11/12/2026)

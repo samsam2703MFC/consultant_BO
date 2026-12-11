@@ -48,6 +48,8 @@ if (!class_exists('Anthropic', false)) { require_once __DIR__ . '/../../shared/s
 const VA_DOSSIER = '/var/lib/consulant_bo/prive/visites-audio';
 /** Une tranche pèse 5 Mo au plus (une minute d'Opus en pèse moins d'un). */
 const VA_TRANCHE_MAX = 5 * 1048576;
+/** La taille maximale par défaut d'un fichier déposé, en Mo (réglage `visitesAudioFichierMo`). */
+const VA_FICHIER_MO = 1024;
 /** Les sortes de son d'une tranche, et leur extension. */
 const VA_TRANCHE_TYPES = ['audio/webm' => 'webm', 'audio/ogg' => 'ogg', 'audio/mp4' => 'mp4'];
 /** L'état d'un enregistrement et de sa transcription. */
@@ -345,6 +347,13 @@ function wr_visites_audio_fichier(string $id, ?string $corps = null, ?string $ty
     if (preg_match('/^\d{1,5}\z/', $total) !== 1 || (int) $total < 1) { http_response_code(422); return ['error' => 'total illisible (1 à 99999 morceaux)']; }
     if (preg_match('/^\d{1,5}\z/', $index) !== 1 || (int) $index >= (int) $total) { http_response_code(422); return ['error' => 'index illisible (0 à total − 1)']; }
     $i = (int) $index; $n = (int) $total;
+    // La taille maximale d'un fichier déposé (Sam, 11/12/2026) : réglage `visitesAudioFichierMo`, 1 Go par défaut ; le total
+    // annoncé suffit (chaque morceau fait 5 Mo au plus, un total changé en cours de dépôt est refusé), rien n'est lu ni écrit.
+    $maxMo = max(1, (int) setting('visitesAudioFichierMo', VA_FICHIER_MO));
+    if ($n * VA_TRANCHE_MAX > $maxMo * 1048576) {
+        http_response_code(413);
+        return ['error' => 'fichier trop lourd : ' . ($maxMo % 1024 === 0 ? ($maxMo / 1024) . ' Go' : $maxMo . ' Mo') . ' au plus'];
+    }
     $trop = ['error' => 'morceau trop lourd : ' . (VA_TRANCHE_MAX / 1048576) . ' Mo au plus'];
     if ($corps === null) {
         if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > VA_TRANCHE_MAX) { http_response_code(413); return $trop; }
@@ -356,14 +365,40 @@ function wr_visites_audio_fichier(string $id, ?string $corps = null, ?string $ty
     if ($corps === '') { http_response_code(422); return ['error' => 'morceau vide']; }
     $ext = VA_FICHIER_EXT[$mime] ?? 'audio';
     $vid = (int) $v['id'];
+    // Deux dépôts en même temps sur la même visite (deux onglets, deux personnes) : un verrou par visite, le temps de lire
+    // et d'écrire le dépôt en cours, pour que l'un ne lise pas le .depot pendant que l'autre le remplace.
+    $verrou = @fopen(sys_get_temp_dir() . '/cockpit-visite-depot-' . $vid . '.lock', 'c');
+    if ($verrou !== false) { @flock($verrou, LOCK_EX); }
+    try {
+        return vaDeposerMorceau($vid, $depot, $i, $n, $corps, $ext);
+    } finally {
+        if ($verrou !== false) { @flock($verrou, LOCK_UN); @fclose($verrou); }
+    }
+}
+
+/**
+ * Le morceau `$i` sur `$n` du dépôt `$depot` de la visite `$vid` (route wr_visites_audio_fichier, sous son verrou). Un
+ * nouveau dépôt remplace le fichier précédent ; un morceau d'un dépôt remplacé est refusé (409 `remplace`) au lieu
+ * d'effacer à son tour celui qui l'a remplacé (Sam, 11/12/2026 : deux dépôts en même temps s'effaçaient l'un l'autre).
+ */
+function vaDeposerMorceau(int $vid, string $depot, int $i, int $n, string $corps, string $ext): array
+{
     $dossier = vaChemin($vid);
     $courant = vaDepot($dossier);
+    if ($courant !== null && $courant['depot'] === $depot && $courant['total'] !== $n) {
+        http_response_code(422); return ['error' => 'total changé en cours de dépôt (' . $courant['total'] . ' morceaux annoncés)'];
+    }
     if ($courant === null || $courant['depot'] !== $depot) {
         $t = vaTranscription($vid);
-        // Un morceau en retard d'un dépôt déjà transcrit (son dossier effacé) : 200, rien de gardé. Un nouveau dépôt commence
-        // toujours par le morceau 0 (l'écran les envoie dans l'ordre).
+        // Un morceau en retard d'un dépôt déjà transcrit (son dossier effacé) : 200, rien de gardé.
         if ($i > 0 && $t !== null && (in_array($t['statut'], ['transcrite', 'brouillon'], true) || !empty($t['audio_efface_le']))) {
             return ['ok' => true, 'ignoree' => true, 'raison' => 'transcription faite : l’audio n’est plus gardé'];
+        }
+        // Un morceau suivant d'un dépôt qu'un autre a remplacé (l'écran envoie les morceaux dans l'ordre : un dépôt commence
+        // par le morceau 0) : refusé, le dépôt en cours reste.
+        if ($i > 0 && $courant !== null) {
+            http_response_code(409);
+            return ['error' => 'Un autre fichier a été déposé pour cette visite pendant l’envoi : celui-ci n’est pas gardé.', 'remplace' => true];
         }
         // Un nouveau dépôt : l'ancien fichier déposé part, la visite n'est plus à transcrire tant que celui-ci n'est pas complet.
         $dossier = vaDossier($vid);
