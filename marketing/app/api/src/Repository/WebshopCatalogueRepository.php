@@ -119,6 +119,65 @@ final class WebshopCatalogueRepository
         foreach ($this->erp->getMany($todo) as $cle => $reponse) {
             $this->bruts[$cle] = $reponse;
         }
+        // Le compte du Marketing en échec (non réglé, refusé) : les lectures manquées repartent ENSEMBLE par le compte de
+        // Social. Une par une (lire), une vérification de catalogue (produits FR et NL, gammes, boutiques, quatre
+        // familles de promotions et chacune de leurs fiches) dépassait les 45 s du dashboard (10/12/2026, « Le Marketing
+        // ne répond pas »). Ce qui reste en échec suit la voie ordinaire, une par une.
+        $manquees = array_filter($todo, fn (string $cle): bool => $this->bruts[$cle] instanceof Throwable, ARRAY_FILTER_USE_KEY);
+        if (count($manquees) >= 2 && $this->socialTransport === null && function_exists('curl_multi_init')) {
+            try {
+                $base = rtrim((string) (Config::value('tfb_base', 'social') ?: 'https://atelierby.tfbuddy.com/api/v1'), '/');
+                $jeton = $this->socialJeton($base, false);
+            } catch (Throwable) {
+                return;   // pas de compte de Social : lire() dira les deux erreurs
+            }
+            foreach (self::socialEnsemble($base, $jeton, $manquees) as $cle => $json) {
+                $this->bruts[$cle] = $json;
+            }
+        }
+    }
+
+    /**
+     * Des GET envoyés ensemble à TFBuddy avec le jeton de Social, 8 connexions à la fois au plus (le reste attend son
+     * tour). Rend, par clé, le JSON décodé des réponses 2xx ; une autre réponse (401 compris, que lire() retente avec
+     * un jeton neuf) n'est pas rendue.
+     *
+     * @param array<string, array{0:string, 1:array<string, string|int|null>}> $requetes clé → [chemin, paramètres]
+     * @return array<string, array<mixed>>
+     */
+    public static function socialEnsemble(string $base, string $jeton, array $requetes): array
+    {
+        $multi = curl_multi_init();
+        curl_multi_setopt($multi, CURLMOPT_MAX_TOTAL_CONNECTIONS, 8);
+        $poignees = [];
+        foreach ($requetes as $cle => [$path, $query]) {
+            $rel = (string) preg_replace('#^/api/v\d+#', '', $path);
+            $q   = array_filter($query, static fn ($v): bool => $v !== null && $v !== '');
+            $ch  = curl_init($base . '/' . ltrim($rel, '/') . ($q === [] ? '' : '?' . http_build_query($q)));
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_CONNECTTIMEOUT => 8,
+                CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $jeton]]);
+            curl_multi_add_handle($multi, $ch);
+            $poignees[$cle] = $ch;
+        }
+        do {
+            $etat = curl_multi_exec($multi, $actives);
+            if ($actives > 0) {
+                curl_multi_select($multi, 1.0);
+            }
+        } while ($actives > 0 && $etat === CURLM_OK);
+        $rendus = [];
+        foreach ($poignees as $cle => $ch) {
+            $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $json = $code >= 200 && $code < 300 ? json_decode((string) curl_multi_getcontent($ch), true) : null;
+            if (is_array($json)) {
+                $rendus[$cle] = $json;
+            }
+            curl_multi_remove_handle($multi, $ch);
+            curl_close($ch);
+        }
+        curl_multi_close($multi);
+
+        return $rendus;
     }
 
     /**
@@ -393,10 +452,6 @@ final class WebshopCatalogueRepository
      */
     public function localProducts(): array
     {
-        // En lecture directe (le bon de commande), rien que TF Buddy : ni produits, ni gammes, ni familles repris d'ici.
-        if ($this->direct) {
-            return [];
-        }
         try {
             $db = Database::connection();
             $saisons = [];
@@ -469,8 +524,8 @@ final class WebshopCatalogueRepository
             return $out;
         });
 
-        // TFBuddy muet ou sans période active : les gammes saisonnières du catalogue du Marketing (pas en lecture directe).
-        if ($read['data'] === [] && !$this->direct) {
+        // TFBuddy muet ou sans période active : les gammes saisonnières du catalogue du Marketing.
+        if ($read['data'] === []) {
             try {
                 $local = [];
                 foreach (Database::connection()->query(
