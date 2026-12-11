@@ -48,6 +48,8 @@ if (!class_exists('Anthropic', false)) { require_once __DIR__ . '/../../shared/s
 const VA_DOSSIER = '/var/lib/consulant_bo/prive/visites-audio';
 /** Une tranche pèse 5 Mo au plus (une minute d'Opus en pèse moins d'un). */
 const VA_TRANCHE_MAX = 5 * 1048576;
+/** La taille maximale par défaut d'un fichier déposé, en Mo (réglage `visitesAudioFichierMo`). */
+const VA_FICHIER_MO = 1024;
 /** Les sortes de son d'une tranche, et leur extension. */
 const VA_TRANCHE_TYPES = ['audio/webm' => 'webm', 'audio/ogg' => 'ogg', 'audio/mp4' => 'mp4'];
 /** L'état d'un enregistrement et de sa transcription. */
@@ -345,6 +347,13 @@ function wr_visites_audio_fichier(string $id, ?string $corps = null, ?string $ty
     if (preg_match('/^\d{1,5}\z/', $total) !== 1 || (int) $total < 1) { http_response_code(422); return ['error' => 'total illisible (1 à 99999 morceaux)']; }
     if (preg_match('/^\d{1,5}\z/', $index) !== 1 || (int) $index >= (int) $total) { http_response_code(422); return ['error' => 'index illisible (0 à total − 1)']; }
     $i = (int) $index; $n = (int) $total;
+    // La taille maximale d'un fichier déposé (Sam, 11/12/2026) : réglage `visitesAudioFichierMo`, 1 Go par défaut ; le total
+    // annoncé suffit (chaque morceau fait 5 Mo au plus, un total changé en cours de dépôt est refusé), rien n'est lu ni écrit.
+    $maxMo = max(1, (int) setting('visitesAudioFichierMo', VA_FICHIER_MO));
+    if ($n * VA_TRANCHE_MAX > $maxMo * 1048576) {
+        http_response_code(413);
+        return ['error' => 'fichier trop lourd : ' . ($maxMo % 1024 === 0 ? ($maxMo / 1024) . ' Go' : $maxMo . ' Mo') . ' au plus'];
+    }
     $trop = ['error' => 'morceau trop lourd : ' . (VA_TRANCHE_MAX / 1048576) . ' Mo au plus'];
     if ($corps === null) {
         if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > VA_TRANCHE_MAX) { http_response_code(413); return $trop; }

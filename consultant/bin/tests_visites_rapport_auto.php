@@ -1035,6 +1035,21 @@ morceau($m5, 'depc', 0, 3, 'C0');
 $r = morceau($m5, 'depc', 1, 2, 'C1');
 verifie('un morceau du même dépôt avec un autre total : 422, rien d’écrit, pas complet', http_response_code() === 422 && morceauxDe($m5) === ['f1-00000.mp4'] && vaTranscription($m5)['statut'] === 'enregistrement', json_encode([$r, fichiers($m5)]));
 
+echo "La taille maximale d'un dépôt (Sam, 11/12/2026)\n";
+$m6 = visiteEnregistree('Marie Conseil', false);
+$r = morceau($m6, 'depd', 0, 205, 'D0');
+verifie('205 morceaux annoncés (plus de 1 Go par défaut) : 413 dès le premier, rien d’écrit', http_response_code() === 413 && ($r['error'] ?? null) === 'fichier trop lourd : 1 Go au plus'
+    && morceauxDe($m6) === [] && vaDepot(vaChemin($m6)) === null, json_encode([$r, fichiers($m6)]));
+$r = morceau($m6, 'depd', 0, 204, 'D0');
+verifie('… 204 morceaux (1 020 Mo) : acceptés', http_response_code() === 200 && morceauxDe($m6) === ['f1-00000.mp4'], json_encode($r));
+Db::exec('INSERT INTO ceo_app_setting (k, value) VALUES (?, ?)', ['visitesAudioFichierMo', '10']);
+$r = morceau($m6, 'depe', 0, 3, 'E0');
+verifie('… le plafond se règle (visitesAudioFichierMo = 10 : 3 morceaux refusés, « 10 Mo au plus »)', http_response_code() === 413 && ($r['error'] ?? null) === 'fichier trop lourd : 10 Mo au plus'
+    && morceauxDe($m6) === ['f1-00000.mp4'] && (vaDepot(vaChemin($m6))['depot'] ?? null) === 'depd', json_encode([$r, fichiers($m6)]));
+$r = morceau($m6, 'depe', 0, 2, 'E0');
+verifie('… 2 morceaux sous 10 Mo : acceptés', http_response_code() === 200, json_encode($r));
+Db::exec('DELETE FROM ceo_app_setting WHERE k = ?', ['visitesAudioFichierMo']);
+
 echo "Revue finale 3 : deux segments du même numéro ne se confondent pas\n";
 $n3 = visiteEnregistree();
 tranche($n3, 's1k2x9', '0', 'tablette A'); tranche($n3, 's1b7q3', '0', 'tablette B'); tranche($n3, 's10a000', '0', 'dix'); tranche($n3, 's2zzzz', '0', 'deux');
