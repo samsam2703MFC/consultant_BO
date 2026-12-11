@@ -1018,6 +1018,11 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   ramenées aux jetons (décision 24, lots 2 à 5 ; même sens), Assistant IA en deux boîtes, posts du community manager,
   micro et voix, Mon équipe (horaire coupé), Mon marketing, Factures, Bon de commande : sans effet sur le texte.
   ART-PIL-01 v1.17 et SOP-PIL-01 v1.12 inchangées.
+- **11/12/2026 — ART-PIL-01 v1.18** (dashboard jusqu'à `d9cb7c53` du 10/12, 16 commits depuis `c6d541c3`) : partie 2,
+  « Cartes de visite » au bout du groupe Marketing du rail (`f9a13902`) ; l'équipe de l'Assistant IA repliée en barre
+  quand un agent est ouvert, ▾ pour toute l'équipe (`d1aee48e`). Hors champ : affiches et posts prêts du community
+  manager (Réseaux sociaux devient son onglet), couleurs au jeton (décision 24b). SOP-PIL-01 v1.12 inchangée. Captures
+  non refaites (garde d'accès ; fichiers servis identiques à la branche de déploiement). NL à relire.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
@@ -1709,6 +1714,21 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   bouton Franchisé ; D7.3, FO-32 et FO-41 ; 9 parties, 2 photos, 4 questions ; sans compte TF Buddy du magasin).
 - Captures : `data/formation/nouveautes/captures_marketing_boutique.js` (lecture seule). Thèmes 22 à 27 toujours « à
   rédiger » ; seize mises à jour signalées, six sujets écartés (`ETAT.json`).
+
+### Passe du 11/12/2026 (publication automatique, décision de Sam du 24/11/2026)
+
+- 0.0.82 « Le dashboard : Se former et aide › Assistance (demandes aux consultants, demandes au réseau, consultants,
+  réunions) » — publiée, v1.0 (thème 22 ; bouton Franchisé ; D3.4, FO-36 et FO-05 ; 10 parties, 4 photos, 4 questions ;
+  lu avec le compte du cockpit, Demandes au réseau sans compte TF Buddy du magasin ; noms des consultants floutés).
+- 0.0.83 « Le dashboard : la roue › Réglages TF Buddy (appareils, imprimante d’étiquettes, paramètres de vente, modèles de
+  messages, profil, abonnement) » — publiée, v1.0 (thème 23 ; bouton Franchisé ; D5.5, FO-36 et FO-05 ; 8 parties,
+  2 photos, 4 questions ; sans compte TF Buddy du magasin : la roue et l’invitation seulement).
+- 0.0.84 « Le dashboard : Vendre › Offres et le Spécialiste vente (offre, marge, conversion, relances à J+3 et J+7,
+  réponses préparées) » — publiée, v1.0 (thème 24 ; bouton Franchisé ; D7.1, FO-05 et FO-13 ; 8 parties, 4 photos,
+  5 questions ; boîte mail de Halle pas reliée : ni colonne Suivi ni Réglages du Spécialiste vente en photo).
+- Captures : `data/formation/nouveautes/captures_assistance_reglages_offres.js` (lecture seule). Thèmes 25 à 28 « à
+  rédiger » (28 : Marketing › Cartes de visite, nouveau ; 27 enrichi des mises en ligne du community manager du 10/12) ;
+  trois mises à jour signalées, quatre sujets écartés (`ETAT.json`).
 
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
