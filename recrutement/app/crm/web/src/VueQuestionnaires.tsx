@@ -7,8 +7,10 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { listFormAnswers, type FormAnswerSet } from './api'
-import { reponseLisible, type Candidate } from './data'
+import { type Candidate } from './data'
 import { initialesDe } from './VueCandidats'
+import { BasculeLangue, ManquantsTrad, useReponsesTraduites } from './reponsesLangue'
+import type { Lang } from './langue'
 
 export const VERT = '#1A6629'
 const MUT = '#7A736A'
@@ -52,6 +54,11 @@ export function ReponsesVolet({ c, sousTitre, aLire, photo, action, onFiche, onL
     return () => { vivant = false }
   }, [email, rev])
   const set = sets?.[choix] ?? null
+  // Les questions dans la langue du candidat d'office (FR | NL), ce qu'il a lu en remplissant.
+  const langC: Lang = c.lang === 'nl' || c.lang === 'en' ? c.lang : 'fr'
+  const [langL, setLangL] = useState<Lang>(langC)
+  useEffect(() => setLangL(langC), [c.name, langC])
+  const tr = useReponsesTraduites(set, langL)
   // Lu = ses réponses affichées un instant (pas un simple passage de la souris
   // sur la liste) : le volet garde ce candidat, la liste « À lire » le perd.
   const luRef = useRef(onLu)
@@ -96,18 +103,20 @@ export function ReponsesVolet({ c, sousTitre, aLire, photo, action, onFiche, onL
         {set && <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', background: '#F1F7F2', borderBottom: '1px solid rgba(26,102,41,.18)', color: VERT, flexWrap: 'wrap' }}>
             <span aria-hidden>📝</span>
-            <span style={{ flex: '1 1 200px', fontSize: 15 }}>{set.formName}</span>
+            <span style={{ flex: '1 1 200px', fontSize: 15 }}>{tr.tx(set.formName)}</span>
             <span style={{ fontSize: 12, color: MUT }}>rempli {quand(set.submittedAt)}</span>
+            <BasculeLangue langCandidat={langC} lang={langL} onLang={setLangL} />
           </div>
+          {langL !== 'fr' && <div style={{ padding: '0 16px 8px' }}><ManquantsTrad r={tr} /></div>}
           {set.answers.map((a, i) => {
             const act = action(a)
             return (
               <div key={i} className="crm-qv-ligne" style={{ display: 'flex', gap: 16, padding: '9px 16px', borderTop: i ? '1px solid rgba(34,34,34,.06)' : 'none', fontSize: 13, alignItems: 'baseline' }}>
-                <span className="crm-qv-q" style={{ width: 240, flex: '0 0 auto', color: MUT }}>{a.label}</span>
+                <span className="crm-qv-q" style={{ width: 240, flex: '0 0 auto', color: MUT }}>{tr.tx(a.label)}</span>
                 <span style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
                   {a.ftype === 'photo' && a.value.trim() !== '' && photo
                     ? <img src={photo} alt={`Photo de ${c.name}`} style={{ width: 120, height: 120, objectFit: 'cover', borderRadius: 10, display: 'block', border: `1px solid ${LIGNE}` }} />
-                    : a.value.trim() !== '' ? reponseLisible(a) : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                    : a.value.trim() !== '' ? tr.valeur(a) : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
                 </span>
                 {act && <span style={{ flex: '0 0 auto' }}>{act}</span>}
               </div>

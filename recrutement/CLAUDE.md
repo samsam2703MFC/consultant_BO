@@ -246,6 +246,13 @@
   plus récent d'abord (onglets s'il en a rempli plusieurs), photo, « 📅 Mettre à l'agenda » d'un créneau, `tel:` et
   « Ouvrir la fiche › » — on agit sur la fiche (règle « une seule surface »). Sous 1280 px un clic ouvre la fiche ET la
   fenêtre des réponses (`openAnswers`).
+- **Réponses dans la langue du candidat** (client, 11 déc. 2026 : « dans le questionnaire, mettre les questions dans le CRM
+  en néerlandais » — choix : la lecture des réponses) : volet de droite (`ReponsesVolet`) et fenêtre des réponses
+  (`CorpsReponses`) lisent `reponsesLangue.tsx` — pour un candidat NL / EN, nom du questionnaire, questions et choix
+  (`choice`, `multi` séparés par « · », moments de `dispo`) dans SA langue d'office, bascule FR | NL (`BasculeLangue`) ;
+  même cache que la page publique (`/translations/lire`, contexte questionnaire), jamais traduit à l'ouverture : un texte
+  sans traduction reste en français, surligné, compté, « ✨ Traduire les N » (`ManquantsTrad`). Oui / Non, jours de la
+  semaine et « (41 ans) » écrits en dur ; ce que le candidat a tapé reste tel quel.
 - « Mettre à l'agenda » (`actionAgenda`) n'est plus proposé sur une date de naissance ni sur une date passée de plus
   de 30 jours (il proposait un rendez-vous en 1985).
 

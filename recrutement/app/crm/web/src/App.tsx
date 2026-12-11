@@ -27,6 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
+import { CorpsReponses } from './reponsesLangue'
 import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, resumerAppel, retenirDocValeurs as retenirValeursDossier, followupReactivate, fetchInbox, lancerPasses, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, rcCompte, marquerSmsLu, marquerQuestionnaireLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, nomModele, rendreDoc, langDocDe } from './docmerge'
@@ -5762,27 +5763,12 @@ export default function App() {
               être redéclarées ici, comme sur les autres modales flottantes. */}
           <div style={{ position: 'relative', width: 'min(520px, 96vw)', maxHeight: '86vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 12, padding: '22px 24px 20px', boxShadow: '0 24px 60px rgba(0,0,0,.28)', animation: 'crmUp .22s ease', fontFamily: "'Gotham UI',-apple-system,system-ui,sans-serif", color: '#1C1A17', WebkitFontSmoothing: 'antialiased' }}>
             <button onClick={() => setAnswersView(null)} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, ...closeBtn }}><Close /></button>
-            <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, marginBottom: 5 }}>Réponses · {answersView.cand}</div>
-            <div style={{ fontSize: '18px', fontWeight: 400, letterSpacing: '-.01em' }}>{answersView.set.formName}</div>
-            <div style={{ fontSize: '11.5px', color: '#7A736A', marginTop: 3, marginBottom: 16 }}>Reçues le {frDateTime(answersView.set.submittedAt)}</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-              {answersView.set.answers.map((a, i) => {
-                const action = actionAgenda(answersView.cand, a)
-                return (
-                  <div key={i} style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 10, padding: '10px 13px', ...(action ? { borderColor: 'rgba(141,29,44,.28)', background: '#FBF9F5' } : {}) }}>
-                    <div style={{ fontSize: '11.5px', color: '#7A736A', marginBottom: 3 }}>{a.label}</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                      <div style={{ fontSize: '13.5px', color: '#1C1A17', lineHeight: 1.55, whiteSpace: 'pre-wrap', flex: 1, minWidth: 150 }}>
-                        {a.ftype === 'photo' && a.value.trim() !== '' && photoDe(answersView.cand)
-                          ? <img src={photoDe(answersView.cand)!} alt={`Photo de ${answersView.cand}`} style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 10, display: 'block', border: '1px solid rgba(34,34,34,.1)' }} />
-                          : a.value.trim() !== '' ? reponseLisible(a) : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
-                      </div>
-                      {action}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+            {(() => {
+              const lc = s.candidates.find((x) => x.name === answersView.cand)?.lang
+              return <CorpsReponses key={answersView.cand + '|' + answersView.set.formId} cand={answersView.cand} set={answersView.set}
+                langCandidat={lc === 'nl' || lc === 'en' ? lc : 'fr'} recues={frDateTime(answersView.set.submittedAt)}
+                photo={photoDe(answersView.cand)} action={(a) => actionAgenda(answersView.cand, a)} />
+            })()}
           </div>
         </div>
       )}
