@@ -1,0 +1,73 @@
+name: Produits — créer un produit dans TF Buddy
+
+# Lance sur le serveur le script DÉPLOYÉ consultant/bin/creer_produit.php (11/12/2026, demande de Sam : « Croutons au
+# Thym », petit 100 g à 1,90 € et grand 200 g à 3,50 €, en Épicerie, composition dans la fiche FR / NL) : POST /products
+# sur le modèle du plan, puis le prix de vente de chaque magasin (PATCH /shops/{s}/products/{id}), tout relu, avec le
+# compte admin du cockpit. Le plan est consultant/docs/produits/{plan}.json ; le rapport reste sur le serveur, dans le
+# dossier privé (/var/lib/consulant_bo/prive/produits/).
+#
+# À LA MAIN seulement (Actions › ce workflow › Run workflow). « essai » ne fait que lire : il dit ce qui serait créé.
+# « ECRIRE » crée ce qui manque. Un produit déjà là (même nom) n'est pas recréé ; relancer ne refait que ce qui manque.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "essai (rien n'est écrit) ou ECRIRE"
+        required: true
+        default: "essai"
+        type: choice
+        options: [essai, ECRIRE]
+      plan:
+        description: "Le plan, sans .json (consultant/docs/produits/)"
+        required: true
+        default: "croutons-thym"
+
+concurrency:
+  group: creer-produit
+  cancel-in-progress: false
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+  TARGET_DIR: "/var/www/consulant_bo"
+
+jobs:
+  produit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      # Sortie 1 (un refus, un doublon, une relecture différente) : le détail est dans la sortie ;
+      # sortie 2 : rien n'a pu être lu (compte, plan, modèle).
+      - name: Essai ou écriture, depuis le serveur du cockpit
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          ACTION: ${{ github.event.inputs.action }}
+          PLAN: ${{ github.event.inputs.plan }}
+        run: |
+          if [ "${ACTION}" = "ECRIRE" ]; then MODE="--appliquer"; NOM="ecriture"; else MODE=""; NOM="essai"; fi
+          # Le nom du plan entre dans la commande : des minuscules, des chiffres et des tirets, rien d'autre.
+          if ! printf '%s' "${PLAN}" | grep -Eq '^[a-z0-9][a-z0-9-]{0,60}$'; then
+            echo "::error title=Plan::nom de plan refusé (minuscules, chiffres et tirets seulement)"; exit 2
+          fi
+          echo "mode : ${NOM} — plan : ${PLAN}"
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "mkdir -p /var/lib/consulant_bo/prive/produits && chmod 700 /var/lib/consulant_bo/prive/produits && \
+             cd '${TARGET_DIR}' && timeout 600 php consultant/bin/creer_produit.php ${MODE} \
+               --plan=consultant/docs/produits/${PLAN}.json \
+               --rapport=/var/lib/consulant_bo/prive/produits/${PLAN}_${NOM}_\$(date +%Y%m%d_%H%M).json; \
+             rc=\$?; echo \"sortie du script : \$rc\"; [ \$rc -eq 0 ]"

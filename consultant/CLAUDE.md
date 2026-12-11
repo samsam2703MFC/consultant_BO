@@ -125,6 +125,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   fiche et dans le coût de chaque magasin. Lancé par `.github/workflows/adapter-sous-recette.yml` (essai, ECRIRE ; le champ
   « recettes » ne garde que certaines recettes du plan). Tests :
   `php consultant/bin/tests_adapter_sous_recette.php`.
+- **Créer un produit** (11/12/2026, Sam : « Croutons au Thym », petit 100 g à 1,90 €, grand 200 g à 3,50 €, Épicerie) :
+  `bin/creer_produit.php` crée dans TF Buddy, avec le compte admin du cockpit, les produits d'un plan (`docs/produits/*.json` :
+  produit modèle, catégorie, magasins, champs, et pour chaque produit nom, poids, prix TTC) : `POST /products` (réglages du
+  modèle, sans sa recette ; les textes de la fiche, `information_1` FR et `information_2` NL, portent la composition), puis le prix
+  de chaque magasin (`PATCH /shops/{s}/products/{id}` `{portion_price, sale_enabled: 1}`, jamais `max_portion_price`), tout relu.
+  Un produit du même nom n'est pas recréé. Lancé par `.github/workflows/creer-produit.yml` (essai, ECRIRE). Tests :
+  `php consultant/bin/tests_creer_produit.php`.
 - **Types de visite** (09/12/2026, lot 1, Sam ; conception `docs/superpowers/specs/2026-12-09-visites-types-controles-rapport-design.md`) :
   le réglage `visitesTypes` porte pour chaque type `mode` (`sur_place`, `visio`, `au_choix`) et `rapportAuto` (sans effet avant
   le lot 3) ; `PUT /visites/cadre` accepte `copieDe`, garde la checklist et les tâches d'un type envoyé sans elles, refuse en 422
