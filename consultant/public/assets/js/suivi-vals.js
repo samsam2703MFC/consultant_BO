@@ -927,7 +927,7 @@ function visiteVals(app, sv, d, id, h){
       ko: nonFaite, tablette: () => app.setState({ screen: 'suiviTablette', svTabCons: v.consultant }), suite: faite ? () => app.setState({ svPas: 'rapport' }) : null };
   } else if (ouverte === 'rapport') {
     rapVals(app, sv, id);
-    sv.pas = { cle: 'rapport', question: rapportEnvoye ? 'Le rapport est parti' : 'Adapter le rapport et l’envoyer', lead: rapportEnvoye ? 'Il est sur la page du franchisé ; vous pouvez le relire ou renvoyer le courriel.' : 'Le brouillon de la tablette, relu au bureau : choisissez ce qui part au franchisé, ce qui reste interne, puis envoyez.', rap: sv.rap };
+    sv.pas = { cle: 'rapport', question: rapportEnvoye ? 'Le rapport est parti' : 'Adapter le rapport et l’envoyer', lead: rapportEnvoye ? 'Il est sur la page du franchisé ; vous pouvez le relire ou renvoyer le courriel.' : (sv.rap && sv.rap.lead) || 'Le brouillon de la tablette, relu au bureau : choisissez ce qui part au franchisé, ce qui reste interne, puis envoyez.', rap: sv.rap };
   } else {
     sv.pas = { cle: 'corrections', question: corr.length ? 'Les photos de correction de ' + f.court : 'Aucune correction en attente', lead: corr.length ? 'La photo du franchisé, à côté de celle de la visite : acceptez, ou renvoyez avec un nouveau délai.' : 'Les photos du franchisé arriveront ici, une par point ouvert.' };
     pointsVals(app, sv, { corrections: corr, points: (d.points || []).filter(q => String(q.shop) === String(v.shop)) });
@@ -1015,10 +1015,12 @@ function rapVals(app, sv, id){
   if (!d) { sv.rap = { chargement: true }; return; }
   if (d.error) { sv.rap = { indispo: 'Le rapport ne se lit pas : ' + d.error }; return; }
   const c = d.contenu;
-  const F = S.svRapF && String(S.svRapF.id) === String(id) ? S.svRapF
-    : { id, phrase: c.phrase, positif: c.positif, sentiment: c.sentiment, execution: c.execution, clients: c.clients, causes: c.causes.slice(), diagnostic: c.diagnostic, reco: c.reco,
-      plans: Object.fromEntries(d.plans.map(p => [p.id, { inclus: p.inclus, titre: p.titre, detail: p.detail || '', priorite: p.priorite, echeance: p.echeance || '' }])),
-      photos: Object.fromEntries(d.photos.map(p => [p.id, p.inclus])) };
+  // `base` : le formulaire tel qu'il s'est ouvert. Seul ce qui en diffère part au serveur (rapCorps) : un écran ouvert avant
+  // que le brouillon de l'IA n'arrive ne l'efface pas en renvoyant ses champs vides.
+  const ouvert = () => { const o = { phrase: c.phrase, positif: c.positif, sentiment: c.sentiment, execution: c.execution, clients: c.clients, causes: c.causes.slice(), diagnostic: c.diagnostic, reco: c.reco,
+    plans: Object.fromEntries(d.plans.map(p => [p.id, { inclus: p.inclus, titre: p.titre, detail: p.detail || '', priorite: p.priorite, echeance: p.echeance || '' }])),
+    photos: Object.fromEntries(d.photos.map(p => [p.id, p.inclus])) }; return Object.assign({ id, base: JSON.parse(JSON.stringify(o)) }, o); };
+  const F = S.svRapF && String(S.svRapF.id) === String(id) ? S.svRapF : ouvert();
   const maj = patch => app.setState({ svRapF: Object.assign({}, F, patch) });
   const majPl = (pid, patch) => maj({ plans: Object.assign({}, F.plans, { [pid]: Object.assign({}, F.plans[pid], patch) }) });
   const envoye = d.statut === 'envoye';
@@ -1037,14 +1039,19 @@ function rapVals(app, sv, id){
     causes: Object.keys(d.causesDiag).map(k => ({ nom: d.causesDiag[k], on: F.causes.includes(k), choisir: () => maj({ causes: F.causes.includes(k) ? F.causes.filter(x => x !== k) : F.causes.concat([k]) }) })),
     diagnostic: F.diagnostic, setDiagnostic: e => maj({ diagnostic: e.target.value }),
     reco: F.reco, setReco: e => maj({ reco: e.target.value }),
-    plans: d.plans.map(p => { const f = F.plans[p.id] || {}; return { id: p.id, modifiable: p.modifiable && !envoye, statut: PLAN_ST[p.statut] || p.statut, statutCls: PLAN_CLS[p.statut] || '', inclus: !!f.inclus,
+    plans: d.plans.map(p => { const f = F.plans[p.id] || {}; const ia = p.cree_par === VA_IA_PAR; return { id: p.id, modifiable: p.modifiable && !envoye, statut: PLAN_ST[p.statut] || p.statut, statutCls: PLAN_CLS[p.statut] || '', inclus: !!f.inclus,
       titre: f.titre, detail: f.detail, priorite: f.priorite, echeance: f.echeance,
+      // Le rapport automatique : l'origine du point en texte (« proposé d'après l'enregistrement » pour ceux de l'IA), le
+      // titre qui ouvre l'édition.
+      ia, origine: (ia ? 'proposé d’après l’enregistrement' : 'tablette') + (f.echeance ? ' · échéance ' + fmtD(f.echeance) : '') + (p.modifiable ? '' : ' · ' + (PLAN_ST[p.statut] || p.statut)),
+      ouvert: S.svRapPlan === p.id, ouvrir: () => app.setState({ svRapPlan: S.svRapPlan === p.id ? null : p.id }),
       basculer: () => majPl(p.id, { inclus: !f.inclus }), setTitre: e => majPl(p.id, { titre: e.target.value }), setDetail: e => majPl(p.id, { detail: e.target.value }),
       setEcheance: e => majPl(p.id, { echeance: e.target.value }), prios: ['P0', 'P1', 'P2'].map(x => ({ v: x, nom: x, on: f.priorite === x })), setPrio: e => majPl(p.id, { priorite: e.target.value }) }; }),
     photos: d.photos.map(p => ({ src: racine() + p.chemin, genre: p.genre, inclus: !!F.photos[p.id], reperes: (p.reperes || []).length, basculer: envoye ? null : () => maj({ photos: Object.assign({}, F.photos, { [p.id]: !F.photos[p.id] }) }) })),
     checklist: d.checklist.ok + ' / ' + d.checklist.total + ' conformes' + (d.checklist.na ? ' · ' + d.checklist.na + ' sans objet' : ''),
     ecarts: d.checklist.ecarts.map(e => e.libelle + (e.reponse ? ' : ' + e.reponse : '') + (e.commentaire ? ' — ' + e.commentaire : '')),
     nInclus: inclus.length, nInternes: d.plans.length - inclus.length,
+    nIa: d.plans.filter(p => p.cree_par === VA_IA_PAR && p.modifiable && !(F.plans[p.id] && F.plans[p.id].inclus)).length, plansIa: d.plans.some(p => p.cree_par === VA_IA_PAR),
     budget: budgetDe(v.budgetCa),
     score: scoreVals(d.score),
     evaluation: evalVals(d.evaluation),
@@ -1058,9 +1065,89 @@ function rapVals(app, sv, id){
     sujet: d.apercu.sujet, texte: d.apercu.texte,
     busy: !!S.svBusy,
     enregistrer: () => rapSauver(app, id, F, false), envoyer: () => rapSauver(app, id, F, true),
+    l3: rapAuto(app, id, d, F, envoye),
     renvoyer: envoye ? () => rapRenvoyer(app, id) : null,
     voir: () => { app.setState({ svApercu: { chargement: true, titre: 'Le rapport tel que le franchisé le reçoit' } }); readOne('/suivi/rapport/apercu?visite=' + id).then(r => app.setState({ svApercu: { titre: 'Le rapport tel que le franchisé le reçoit · ' + ((r && r.langue) || '').toUpperCase(), html: r && r.html ? r.html : '<p>Aperçu indisponible.</p>' } })); }
   };
+  if (sv.rap.l3) { sv.rap.lead = sv.rap.l3.lead; }
+}
+
+/* Le rapport automatique (lot 3, 10/12/2026, maquettes consultant/docs/maquettes/types-visite/lot3, apres-rapport*.png) :
+ * la transcription à côté du rapport, le brouillon de l'IA validé champ par champ. Null pour une visite sans enregistrement :
+ * l'écran est alors celui d'aujourd'hui. Trois états : `brouillon` (la transcription et les champs proposés), `attente` (la
+ * transcription en cours : l'envoi attend), `sans` (pas de brouillon : à rédiger à la main, l'envoi est libre). */
+const VA_IA_PAR = 'IA (enregistrement)';
+const RAP_CHAMPS = { phrase: 'En une phrase', positif: 'Ce qui va bien', sentiment: 'Ressenti', execution: 'Exécution', clients: 'Clients', causes: 'Le vrai problème · causes', diagnostic: 'Vu sur place', reco: 'Recommandation' };
+const LANGUES_SON = { fr: 'français', fra: 'français', nl: 'néerlandais', nld: 'néerlandais', dut: 'néerlandais', en: 'anglais', eng: 'anglais', de: 'allemand', deu: 'allemand', ger: 'allemand' };
+const dureeSon = s => { if (s == null) { return ''; } const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+const hms = s => [Math.floor(s / 3600), Math.floor(s % 3600 / 60), Math.floor(s % 60)].map(n => String(n).padStart(2, '0')).join(':');
+const hm = d => String(d || '').slice(11, 16);
+function rapAuto(app, id, d, F, envoye){
+  const S = app.state, T = d.transcription || null, B = d.brouillon || {};
+  const enCours = !!T && ['enregistrement', 'a_transcrire', 'transcrite'].includes(T.statut) && !d.sansBrouillon;
+  const etat = enCours ? 'attente' : d.sansBrouillon ? 'sans' : (T || d.brouillon || d.envoiBloque) ? 'brouillon' : null;
+  if (!etat) { return null; }
+  // Ce qui bloque l'envoi : la raison du serveur ; un champ proposé corrigé ici sera validé par l'enregistrement (Ruling L),
+  // il ne compte donc plus.
+  const change = k => JSON.stringify(F[k]) !== JSON.stringify((F.base || {})[k]);
+  const restants = Object.keys(RAP_CHAMPS).filter(k => B[k] && B[k].statut === 'propose' && !change(k)).length;
+  let bloque = envoye ? null : d.envoiBloque || null;
+  if (bloque && / à valider$/.test(bloque)) { bloque = !restants ? null : restants === 1 ? '1 champ proposé à valider' : restants + ' champs proposés à valider'; }
+  const segs = T && Array.isArray(T.segments) ? T.segments : [];
+  const L = { etat, bloque, carte: null, champs: null, lead: null,
+    envoiNote: !bloque ? null : etat === 'attente' ? 'Pas d’envoi automatique pendant la transcription.' : 'Ne part pas seul tant qu’un champ proposé n’est pas validé : relance à ' + (d.roles.envoieNom || 'qui envoie') + '.' };
+  if (etat === 'attente') {
+    L.lead = 'La visite a été enregistrée : le brouillon arrive de la transcription. En attendant, vous pouvez relire celui de la tablette.';
+    const der = T.derniereTrancheLe || null;
+    const quand = x => (String(x).slice(0, 10) === auj() ? 'à ' : 'le ' + fmtDJ(x) + ' à ') + hm(x);
+    let deblocage = '';
+    if (der) { const t = new Date(String(der).replace(' ', 'T')); t.setDate(t.getDate() + 1);
+      const iso = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0') + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+      deblocage = 'Sans brouillon le ' + fmtDJ(iso) + ' à ' + hm(iso) + ', l’envoi se débloque.'; }
+    L.carte = { mini: 'en cours', lignes: [{ b: 'Transcription en cours' },
+      { mu: T.statut === 'transcrite' ? 'Son transcrit' + (T.duree ? ' : ' + dureeSon(T.duree) : '') + ' ; le brouillon suit.' : 'Son reçu' + (der ? ', la dernière tranche ' + quand(der) : '') + ' ; le brouillon suit.' }]
+      .concat(deblocage ? [{ mu: deblocage }] : []) };
+    return L;
+  }
+  if (etat === 'sans') {
+    const raison = !T ? 'Aucun son reçu.' : T.statut === 'echec' ? (segs.length ? 'L’IA n’a pas répondu' : 'ElevenLabs n’a pas répondu') + ', deux essais. Noté au journal.' : 'Aucun brouillon 24 h après la dernière tranche.';
+    L.carte = { mini: '', lignes: [{ ko: 'Pas de brouillon : à rédiger à la main' }, { mu: raison }] };
+    return L;
+  }
+  // Le brouillon : chaque champ, son état, ses passages dans la transcription.
+  const dureeT = T ? dureeSon(T.duree) : '';
+  L.lead = 'Le brouillon écrit d’après l’enregistrement' + (dureeT ? ' (' + dureeT + ')' : '') + ', relu au bureau : validez ou corrigez chaque champ proposé, puis envoyez.';
+  const sel = S.svRapSel && String(S.svRapSel.id) === String(id) && B[S.svRapSel.champ] ? S.svRapSel.champ : null;
+  const vus = new Set(sel ? (B[sel].passages || []) : []);
+  const voir = k => () => { app.setState({ svRapSel: { id, champ: k } }); setTimeout(() => { if (typeof document === 'undefined') { return; }
+    const box = document.querySelector('.sva-l3-segs'), e = box && box.querySelector('.vu'); if (box && e && box.scrollHeight > box.clientHeight) { box.scrollTop = e.offsetTop - box.offsetTop - 8; } }, 50); };
+  const valeurTxt = (k, x) => k === 'execution' ? EXEC[x] || '' : k === 'clients' ? CLIENTS[x] || '' : k === 'causes' ? (Array.isArray(x) ? x.map(c => d.causesDiag[c] || c).join(', ') : '')
+    : k === 'sentiment' ? (x ? x + ' / 5' : '') : String(x == null ? '' : x);
+  const rempli = x => x != null && x !== '' && x !== 0 && !(Array.isArray(x) && !x.length);
+  L.champs = {};
+  Object.keys(RAP_CHAMPS).forEach(k => {
+    const e = B[k];
+    if (!e) { L.champs[k] = k !== 'phrase' && rempli(F[k]) ? { tablette: true } : null; return; }
+    const n = Array.isArray(e.passages) ? e.passages.length : 0;
+    L.champs[k] = { st: e.statut, foc: sel === k, passages: n ? pl(n, 'passage') : '', voir: n && segs.length ? voir(k) : null,
+      qui: e.statut === 'valide' ? [e.par || '', e.le ? fmtD(e.le) + ' ' + hm(e.le) : ''].filter(Boolean).join(' · ') : '',
+      propose: e.statut === 'a_cote' ? valeurTxt(k, e.valeur) : '',
+      valider: e.statut === 'propose' && !envoye ? () => rapSauver(app, id, F, false, { valides: [k] }, 'Champ validé.') : null,
+      reprendre: e.statut === 'a_cote' && !envoye ? () => rapSauver(app, id, F, false, { repris: [k] }, 'Proposition reprise.') : null };
+  });
+  if (T) {
+    const roles = T.locuteurs || {}, ordre = [];
+    segs.forEach(g => { if (!ordre.includes(g.locuteur)) { ordre.push(g.locuteur); } });
+    // Le franchisé par son nom, celui du magasin (`magasin.fr`, l'exploitant) ; « Franchisé » quand le magasin n'en a pas.
+    const v = d.visite || {}, franchise = (d.magasin && d.magasin.fr) || 'Franchisé';
+    const voix = l => roles[l] === 'consultant' ? { nom: v.consultantNom || 'Consultant', cls: 'c' } : roles[l] === 'franchise' ? { nom: franchise, cls: 'f' } : { nom: 'Voix ' + (ordre.indexOf(l) + 1), cls: 'e' };
+    const langue = T.langue ? LANGUES_SON[String(T.langue).toLowerCase()] || T.langue : '';
+    L.carte = { mini: [dureeT, ordre.length ? ordre.length + ' voix' : '', langue].filter(Boolean).join(' · '),
+      sel: sel ? { nom: RAP_CHAMPS[sel], n: pl(vus.size, 'passage') } : null, tout: () => app.setState({ svRapSel: null }),
+      segments: segs.map((g, i) => Object.assign({ h: hms(Number(g.debut) || 0), texte: g.texte || '', vu: vus.has(i) }, voix(g.locuteur))),
+      efface: T.audioEffaceLe ? 'Le son a été effacé le ' + fmtD(T.audioEffaceLe) + ' à ' + hm(T.audioEffaceLe) + ', la transcription faite.' : '' };
+  }
+  return L;
 }
 /** Le score de la visite (maquette A) et l'écart à la précédente comparable, module par module. */
 function scoreVals(sc){
@@ -1147,19 +1234,31 @@ function smsVals(s){
 function smsCopiesTxt(c){
   return c && c.length ? ', copie à ' + c.map(x => x.nom + (x.envoye ? '' : ' (non partie : ' + (x.motif || '—') + ')')).join(', ') : '';
 }
-function rapCorps(F){
-  return { phrase: F.phrase, positif: F.positif, sentiment: F.sentiment, execution: F.execution, clients: F.clients, causes: F.causes, diagnostic: F.diagnostic, reco: F.reco,
-    plans: Object.keys(F.plans).map(id => Object.assign({ id: Number(id) }, F.plans[id])), photos: F.photos, qui: 'Cockpit' };
+/**
+ * Le corps du PUT /suivi/rapport : seulement ce qui a changé depuis l'ouverture de l'écran (`F.base`, Ruling P) — les champs,
+ * les points et les photos touchés —, plus `plus` (`valides`, `repris` du brouillon de l'IA). Le serveur n'écrit que ce
+ * qu'il reçoit : un brouillon arrivé pendant que l'écran était ouvert n'est pas effacé par des champs restés vides.
+ */
+function rapCorps(F, plus){
+  const B = F.base || {}, o = {};
+  const diff = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  ['phrase', 'positif', 'sentiment', 'execution', 'clients', 'causes', 'diagnostic', 'reco'].forEach(k => { if (diff(F[k], B[k])) { o[k] = F[k]; } });
+  const plans = Object.keys(F.plans).filter(id => diff(F.plans[id], (B.plans || {})[id])).map(id => Object.assign({ id: Number(id) }, F.plans[id]));
+  if (plans.length) { o.plans = plans; }
+  const photos = {}; Object.keys(F.photos).forEach(id => { if (F.photos[id] !== (B.photos || {})[id]) { photos[id] = F.photos[id]; } });
+  if (Object.keys(photos).length) { o.photos = photos; }
+  return Object.assign(o, plus || {}, { qui: 'Cockpit' });
 }
-function rapSauver(app, id, F, envoyer){
+function rapSauver(app, id, F, envoyer, plus, fait){
   app.setState({ svBusy: true });
-  app.api('PUT', '/suivi/rapport/' + id, rapCorps(F)).then(r => {
+  app.api('PUT', '/suivi/rapport/' + id, rapCorps(F, plus)).then(r => {
     const ok = r && r.ok !== false && !r.error && r.visite;
     if (!ok) { app.setState({ svBusy: false }); message(app, 'Refusé : ' + ((r && r.error) || 'sans réponse'), true); return; }
-    if (!envoyer) { app.setState({ svBusy: false, svRapF: null, svRap: { path: '/suivi/rapport?visite=' + id, chargement: false, d: r } }); message(app, 'Rapport enregistré.'); relireTableau(app); return; }
+    if (!envoyer) { app.setState({ svBusy: false, svRapF: null, svRap: { path: '/suivi/rapport?visite=' + id, chargement: false, d: r } }); message(app, fait || 'Rapport enregistré.'); relireTableau(app); return; }
     app.api('POST', '/suivi/rapport/' + id + '/envoyer', { qui: 'Cockpit' }).then(e => {
       const ok2 = e && e.ok !== false && !e.error && e.visite;
-      app.setState({ svBusy: false, svRapF: null, svRap: ok2 ? { path: '/suivi/rapport?visite=' + id, chargement: false, d: e } : app.state.svRap });
+      // Refusé (409 : un champ proposé, la transcription en cours) : l'écran montre le rapport tel que le PUT vient de l'écrire.
+      app.setState({ svBusy: false, svRapF: null, svRap: { path: '/suivi/rapport?visite=' + id, chargement: false, d: ok2 ? e : r } });
       if (!ok2) { message(app, 'Envoi refusé : ' + ((e && e.error) || 'sans réponse'), true); return; }
       const en = e.envoi || {};
       message(app, 'Rapport envoyé : ' + pl(e.ouverts, 'point') + ' ouvert' + (e.ouverts > 1 ? 's' : '') + ' chez le franchisé' + (e.internes ? ', ' + e.internes + ' gardé' + (e.internes > 1 ? 's' : '') + ' en interne' : '') + '. '

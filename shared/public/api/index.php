@@ -1028,6 +1028,8 @@ function route(string $method, string $path): mixed
             // Les posts prêts (10/12/2026) : la gamme en cours et les campagnes du réseau, les budgets d'un dark post.
             $path === '/assistant/magasin/posts/produits' => ep_assistant_posts_produits(),
             $path === '/assistant/magasin/posts/pub'      => ep_assistant_posts_pub(),
+            // « Mes modèles » de brief du magasin (10/12/2026) : le but, les produits, le prix, la promotion, le rythme, le style.
+            $path === '/assistant/magasin/posts/briefs'   => ep_assistant_posts_briefs(),
             $path === '/assistant/coachs'               => ep_assistant_coachs(),
             $path === '/assistant/questions-posees'     => ep_assistant_questions_posees(),
             $path === '/marketing/newsletter/cron'               => ep_newsletter_cron(),
@@ -1040,6 +1042,8 @@ function route(string $method, string $path): mixed
             $path === '/visites/app'                   => ep_visites_app(),
             $path === '/visites/synthese'              => ep_visites_synthese(),
             $path === '/visites/cron'                  => ep_visites_cron(),
+            // La transcription des visites enregistrées (10/12/2026, lot 3, consultant/src/visites_audio.php) : jeton des visites.
+            $path === '/visites/audio/cron'            => ep_visites_audio_cron(),
             $path === '/visites/reglages'              => ep_visites_reglages(),
             $path === '/visites/conformite'            => ep_visites_conformite(),
             $path === '/visites/campagnes'             => ep_visites_campagnes(),
@@ -1368,6 +1372,7 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/assistant/magasin/posts/programmer') { return wr_assistant_posts_programmer(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/prets') { return wr_assistant_posts_prets(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/apercu') { return wr_assistant_posts_apercu(); }
+    if ($method === 'POST' && $path === '/assistant/magasin/posts/briefs') { return wr_assistant_posts_briefs(); }   // enregistrer ou supprimer un modèle de brief du magasin (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/voix') { return wr_assistant_voix(); }
     if ($method === 'POST' && $path === '/assistant/magasin/affiche') { return wr_assistant_affiche(); }   // le community manager compose une affiche, par Troop (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/affiche/post') { return wr_assistant_affiche_post(); }   // « En faire un post » : Troop décline l'affiche en 4:5 et écrit trois textes (10/12/2026)
@@ -1422,6 +1427,14 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/visites/photos') { return wr_visites_photos_post(); }
     if ($method === 'PUT' && preg_match('#^/visites/photos/([\w-]{1,40})/reperes$#', $path, $m)) { return wr_visites_photo_reperes($m[1]); }
     if ($method === 'PUT' && preg_match('#^/visites/([\w-]{1,40})/points$#', $path, $m)) { return wr_visites_points_put($m[1]); }
+    // Le rapport automatique (10/12/2026, lot 3, consultant/src/visites_audio.php) : siège et consultant (hors ACCES_FRANCHISE).
+    // L'accord d'enregistrement (422 sans nom ou sans rapport automatique ; rejoué, la première heure reste) ; les tranches
+    // d'audio en corps brut, 5 Mo au plus (413), 409 sans accord, une tranche rejouée : 200 sans réécrire ; la fin (segments
+    // attendus) ; le fichier exporté d'une visio (multipart `fichier`).
+    if ($method === 'POST' && preg_match('#^/visites/([\w-]{1,40})/accord$#', $path, $m)) { return wr_visites_accord($m[1]); }
+    if ($method === 'POST' && preg_match('#^/visites/([\w-]{1,40})/audio$#', $path, $m)) { return wr_visites_audio_post($m[1]); }
+    if ($method === 'POST' && preg_match('#^/visites/([\w-]{1,40})/audio/fin$#', $path, $m)) { return wr_visites_audio_fin($m[1]); }
+    if ($method === 'POST' && preg_match('#^/visites/([\w-]{1,40})/audio/fichier$#', $path, $m)) { return wr_visites_audio_fichier($m[1]); }
     if ($method === 'PUT' && preg_match('#^/visites/([\w-]{1,40})$#', $path, $m)) { return wr_visites_put($m[1]); }
     if ($method === 'DELETE' && preg_match('#^/visites/([\w-]{1,40})$#', $path, $m)) { return wr_visites_delete($m[1]); }
     if ($method === 'PUT' && preg_match('#^/suivi/preparation/([\w-]{1,40})$#', $path, $m)) { return wr_suivi_preparation($m[1]); }

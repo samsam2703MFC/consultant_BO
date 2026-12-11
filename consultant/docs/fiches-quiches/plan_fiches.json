@@ -1,5 +1,5 @@
 {
- "version": "2026-12-10b",
+ "version": "2026-12-11",
  "objet": "Quiches (catégorie « Quiches », 13 produits) : information_1 (FR) et information_2 (NL), avec les ingrédients de la recette",
  "decision": "Sam, 10/12/2026 : « fais pareil pour les quiches » ; information_1 = FR, information_2 = NL (04/12/2026) ; une phrase de description, une phrase d'ingrédients ; les quiches sont livrées par la cuisine centrale SLFood et cuites en boutique : ingrédients tirés de leur recette dans l'ERP (19 cm, ou 26 cm quand l'ERP n'a que celle-là), sans emballage ni eau",
  "produits": [
@@ -62,23 +62,29 @@
    "nom": "Quiche roquette, chèvre & miel",
    "information_1": "Quiche au fromage de chèvre, roquette et miel, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, fromage de chèvre, roquette, miel, aneth, sel, poivre.",
    "information_2": "Quiche met geitenkaas, rucola en honing, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, geitenkaas, rucola, honing, dille, zout, peper."
+  },
+  {
+   "id": 1410006,
+   "nom": "Quiche saumon & épinards",
+   "information_1": "Quiche au saumon et aux épinards, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, épinards, saumon, brocoli, aneth, sel, poivre.",
+   "information_2": "Quiche met zalm en spinazie, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, spinazie, zalm, broccoli, dille, zout, peper.",
+   "source": "ERP n° 456 « Saumon & épinard – ⌀ 19 cm » (épinards ; la n° 752 n'en a pas)"
   }
  ],
  "non_envoyes": [
   {
-   "id": 1410006,
-   "nom": "Quiche saumon & épinards",
-   "raison": "La quiche vient de la centrale ; sa recette dans l'ERP (Quiche Saumon & Epinard, n° 752, seule taille connue 26 cm) a du saumon et du brocoli, pas d'épinards : le nom ou la recette est à corriger."
-  },
-  {
    "id": 1410001,
    "nom": "Quiche au Fromage Fumé, Tomate & Basilic",
-   "raison": "Pas de recette dans TF Buddy ; celle de l'ERP (n° 367) a des tomates cerises et du fromage fumé, mais pas de basilic : le nom ou la recette est à corriger."
+   "raison": "Recette créée le 11/12/2026 (demande de Sam : « que des ingrédients naturels et de qualité »), voir ../recettes-centrale/LISEZMOI.md ; texte prêt, à écrire quand la cuisine centrale la produit (recette n° 368 + basilic frais).",
+   "information_1": "Quiche au fromage fumé, aux tomates cerises et au basilic frais, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, tomates cerises, fromage fumé, basilic, aneth, sel, poivre.",
+   "information_2": "Quiche met gerookte kaas, kerstomaatjes en verse basilicum, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, kerstomaatjes, gerookte kaas, basilicum, dille, zout, peper."
   },
   {
    "id": 1410011,
    "nom": "Quiche lardons, chèvre & tomates",
-   "raison": "La quiche vient de la centrale (SLFood) et l'ERP n'a pas sa recette."
+   "raison": "Recette créée le 11/12/2026 (demande de Sam : « que des ingrédients naturels et de qualité »), voir ../recettes-centrale/LISEZMOI.md ; texte prêt, à écrire quand la cuisine centrale la produit (pas de recette dans l'ERP).",
+   "information_1": "Quiche aux lardons fumés, au fromage de chèvre et aux tomates cerises, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, tomates cerises, lardons fumés, fromage de chèvre, aneth, sel, poivre.",
+   "information_2": "Quiche met gerookt spek, geitenkaas en kerstomaatjes, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, kerstomaatjes, gerookte spekblokjes, geitenkaas, dille, zout, peper."
   }
  ]
 }

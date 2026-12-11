@@ -338,12 +338,14 @@ function tplRapport(r, x){
   const ro = r.envoye ? 'readonly' : '';
   const puces = l => `<div class="cx-puces">${l.map(o => `<button ${r.envoye ? '' : x.A(o.choisir)} class="cx-pu${o.on ? ' on' : ''}"${r.envoye ? ' disabled' : ''}>${esc(o.nom != null ? o.nom : o.n)}</button>`).join('')}</div>`;
   const champ = (lab, val, fn, rows) => `<div class="f sv-f1"><label>${lab}</label><textarea class="mko-inp sv-ta" rows="${rows}" ${ro} ${x.I(fn)}>${esc(val)}</textarea></div>`;
-  const texte = carte('Le rapport, partie par partie', r.langueFr ? 'en français' : 'rédigez en ' + esc(r.langue.toLowerCase()) + ' : le franchisé le lit tel quel',
-    `${champ('En une phrase', r.phrase, r.setPhrase, 2)}${champ('Ce qui va bien', r.positif, r.setPositif, 2)}
+  // Le rapport automatique (lot 3) : null pour une visite sans enregistrement, l'écran est alors celui d'aujourd'hui.
+  const L = r.l3, C = L && L.champs;
+  const corpsTexte = C ? rapAutoChamps(r, x, ro, puces) : `${champ('En une phrase', r.phrase, r.setPhrase, 2)}${champ('Ce qui va bien', r.positif, r.setPositif, 2)}
     <div class="gc-form sv-f2"><div class="f"><label>Ressenti</label>${puces(r.sentiment)}</div><div class="f"><label>Exécution</label>${puces(r.execution)}</div><div class="f"><label>Clients</label>${puces(r.clients)}</div></div>
     <div class="f sv-f1"><label>Le vrai problème · causes</label>${puces(r.causes)}</div>
-    ${champ('Vu sur place', r.diagnostic, r.setDiagnostic, 3)}${champ('Recommandation', r.reco, r.setReco, 3)}`);
-  const plans = carte('Les points', r.nInclus + ' partent au franchisé · ' + r.nInternes + ' restent internes',
+    ${champ('Vu sur place', r.diagnostic, r.setDiagnostic, 3)}${champ('Recommandation', r.reco, r.setReco, 3)}`;
+  const texte = carte('Le rapport, partie par partie', r.langueFr ? 'en français' : 'rédigez en ' + esc(r.langue.toLowerCase()) + ' : le franchisé le lit tel quel', corpsTexte);
+  const plans = L && r.plansIa ? rapAutoPlans(r, x) : carte('Les points', r.nInclus + ' partent au franchisé · ' + r.nInternes + ' restent internes',
     r.plans.length ? r.plans.map(p => `<div class="sv-plan${p.inclus ? '' : ' off'}"><div class="h">${p.modifiable ? bascule(x, p.inclus, p.basculer) : ''}<span class="gc-st ${p.priorite === 'P0' ? 'p0' : ''}">${esc(p.priorite)}</span>
         ${p.modifiable ? `<input class="mko-inp" value="${esc(p.titre)}" ${x.I(p.setTitre)}>` : `<b>${esc(p.titre)}</b>`}<span class="gc-pill ${p.statutCls}">${esc(p.statut)}</span></div>
       ${p.modifiable ? `<div class="sv-plan-d"><input class="mko-inp" value="${esc(p.detail)}" placeholder="Le détail, ce qui est attendu" ${x.I(p.setDetail)}>${sel(x, esc, p.setPrio, p.prios, 'width:70px')}<input type="date" class="mko-inp" style="width:140px" value="${esc(p.echeance)}" ${x.C(p.setEcheance)}></div>` : (p.detail ? `<div class="mko-mu">${esc(p.detail)}</div>` : '')}</div>`).join('')
@@ -386,14 +388,63 @@ function tplRapport(r, x){
   const ck = carte('La checklist', esc(r.checklist), r.ecarts.length ? `<ul class="sv-ul">${r.ecarts.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '<div class="mko-mu">Aucun écart relevé.</div>');
   const envoi = carte('L’envoi', esc(r.statut),
     `<div class="sv-kv"><span>À</span><b class="${r.a ? '' : 'ko'}">${esc(r.a || 'aucune adresse — réglez-la dans Qui fait quoi')}</b><span>Langue</span><b>${esc(r.langue)}</b><span>En copie</span><b>${esc(r.copies)}</b>${r.sms ? `<span>SMS</span><b class="${r.sms.ko ? 'ko' : ''}">${esc(r.sms.a)}</b>` : ''}<span>Envoie</span><b>${esc(r.envoie || '—')}</b></div>
-    ${r.delai ? `<div class="${r.delaiKo ? 'ko' : 'att'}" style="font-weight:400;font-size:12.5px;margin-top:8px">${esc(r.delai)}</div>` : ''}
+    ${r.delai ? `<div class="${r.delaiKo ? 'ko' : 'att'}" style="font-weight:400;font-size:12.5px;margin-top:8px">${esc(r.delai)}</div>` : ''}${L && L.envoiNote ? `<div class="sva-l3-att" style="margin-top:4px">${esc(L.envoiNote)}</div>` : ''}
     ${!r.smtp ? '<div class="gc-pill att" style="margin-top:8px">SMTP non configuré : le rapport ira sur la page du franchisé, sans courriel</div>' : ''}
     ${r.sms && r.sms.sansFournisseur ? '<div class="gc-pill att" style="margin-top:8px">Aucun fournisseur SMS réglé (MétaDonnée › Alertes SMS) : le SMS ne partira pas</div>' : ''}
     ${r.dernier ? `<div class="mko-mu" style="margin-top:8px">${esc(r.dernier)}</div>` : ''}${r.sms && r.sms.dernier ? `<div class="mko-mu" style="margin-top:4px">${esc(r.sms.dernier)}</div>` : ''}`);
-  return `<div class="sva-rap"><div class="sv-pile">${texte}${plans}</div><div class="sv-pile">${envoi}${score}${evaluation}${outils}${qualite}${budget}${photos}${ck}${personnel}</div></div>
+  // Une fonction : ses x.A s'enregistrent à leur place dans la page (après « Voir le rapport »), comme avant.
+  const envoyer = () => L && L.bloque
+    ? `<button ${x.A(r.envoyer)} class="cx-btn prim sva-lg sva-l3-off" disabled>Envoyer au franchisé →</button> <span class="sva-l3-att">${esc(L.bloque)}</span> `
+    : `<button ${x.A(r.envoyer)} class="cx-btn prim sva-lg" ${r.busy ? 'disabled' : ''}>${r.busy ? 'Envoi…' : 'Envoyer au franchisé →'}</button>`;
+  return `<div class="sva-rap"><div class="sv-pile">${texte}${plans}</div><div class="sv-pile">${L && L.carte ? rapAutoCarte(L, x) : ''}${envoi}${score}${evaluation}${outils}${qualite}${budget}${photos}${ck}${personnel}</div></div>
     <div class="sva-act"><button ${x.A(r.voir)} class="cx-btn">Voir le rapport</button>
       ${r.envoye ? `<button ${x.A(r.renvoyer)} class="cx-btn" ${r.busy ? 'disabled' : ''}>Renvoyer le courriel</button>`
-        : `<button ${x.A(r.envoyer)} class="cx-btn prim sva-lg" ${r.busy ? 'disabled' : ''}>${r.busy ? 'Envoi…' : 'Envoyer au franchisé →'}</button><button ${x.A(r.enregistrer)} class="cx-btn" ${r.busy ? 'disabled' : ''}>Enregistrer</button>`}</div>`;
+        : `${envoyer()}<button ${x.A(r.enregistrer)} class="cx-btn" ${r.busy ? 'disabled' : ''}>Enregistrer</button>`}</div>`;
+}
+
+/* Le rapport automatique (lot 3, 10/12/2026, maquettes consultant/docs/maquettes/types-visite/lot3) : l'état de chaque champ
+ * en texte coloré (« · proposé », « · validé »), sans pastille ; « Valider », les passages, la proposition à côté. */
+function rapAutoChamps(r, x, ro, puces){
+  const { esc } = x, C = r.l3.champs;
+  const lab = (nom, i) => `<label class="sva-l3-lab">${nom}${i && i.st === 'propose' ? '<span class="pr">&nbsp;· proposé</span>' : i && i.st === 'valide' ? '<span class="va">&nbsp;· validé</span>' : ''}</label>`;
+  const passages = i => i.passages ? (i.voir ? `<button ${x.A(i.voir)} class="sva-l3-lien">${esc(i.passages)}</button>` : `<span>${esc(i.passages)}</span>`) : '';
+  const sous = i => {
+    if (!i) { return ''; }
+    if (i.tablette) { return '<div class="sva-l3-sous">de la tablette</div>'; }
+    const l = [i.valider ? `<button ${x.A(i.valider)} class="sva-l3-btn"${r.busy ? ' disabled' : ''}>Valider</button>` : '', i.st === 'valide' && i.qui ? `<span>${esc(i.qui)}</span>` : '', passages(i)].filter(Boolean);
+    return l.length ? `<div class="sva-l3-sous">${l.join(' ')}</div>` : '';
+  };
+  const aCote = i => `<div class="sva-l3-ia"><small>proposé à côté · le vôtre est gardé</small> ${esc(i.propose)} <div class="sva-l3-sous">${[i.reprendre ? `<button ${x.A(i.reprendre)} class="sva-l3-btn"${r.busy ? ' disabled' : ''}>Reprendre</button>` : '', passages(i)].filter(Boolean).join(' ')}</div></div>`;
+  const texte = (k, nom, val, fn, rows) => { const i = C[k];
+    if (i && i.st === 'a_cote') { return `<div class="f sv-f1">${lab(nom, null)}<div class="sva-l3-duo"><textarea class="mko-inp sv-ta" rows="${rows + 1}" ${ro} ${x.I(fn)}>${esc(val)}</textarea>${aCote(i)}</div></div>`; }
+    return `<div class="f sv-f1">${lab(nom, i)}<textarea class="mko-inp sv-ta${i && i.foc ? ' sva-l3-foc' : ''}" rows="${rows}" ${ro} ${x.I(fn)}>${esc(val)}</textarea>${sous(i)}</div>`; };
+  const choix = (k, nom, l, cls) => { const i = C[k];
+    return `<div class="f${cls || ''}">${lab(nom, i && i.st !== 'a_cote' ? i : null)}${puces(l)}${i && i.st === 'a_cote' ? aCote(i) : sous(i)}</div>`; };
+  return `${texte('phrase', 'En une phrase', r.phrase, r.setPhrase, 2)}${texte('positif', 'Ce qui va bien', r.positif, r.setPositif, 2)}
+    <div class="gc-form sv-f2">${choix('sentiment', 'Ressenti', r.sentiment)}${choix('execution', 'Exécution', r.execution)}${choix('clients', 'Clients', r.clients)}</div>
+    ${choix('causes', 'Le vrai problème · causes', r.causes, ' sv-f1')}
+    ${texte('diagnostic', 'Vu sur place', r.diagnostic, r.setDiagnostic, 4)}${texte('reco', 'Recommandation', r.reco, r.setReco, 3)}`;
+}
+/** Les points quand l'IA en a proposé : la priorité et l'origine en texte coloré ; un clic sur le titre ouvre l'édition. */
+function rapAutoPlans(r, x){
+  const { esc } = x;
+  const mini = r.nInclus + ' partent au franchisé · ' + (r.nIa ? r.nIa + ' proposé' + (r.nIa > 1 ? 's' : '') + ', à cocher' : r.nInternes + ' restent internes');
+  return carte('Les points', esc(mini), r.plans.map(p => `<div class="sva-l3-pl${p.inclus ? '' : ' off'}">${p.modifiable ? bascule(x, p.inclus, p.basculer) : '<span></span>'}<span class="sva-l3-pr ${esc(String(p.priorite).toLowerCase())}">${esc(p.priorite)}</span>
+      <span>${p.modifiable ? `<button ${x.A(p.ouvrir)} class="sva-l3-ti">${esc(p.titre)}</button>` : `<b>${esc(p.titre)}</b>`}<small class="${p.ia ? 'ia' : ''}">${esc(p.origine)}</small></span>
+      ${p.ouvert && p.modifiable ? `<div class="sva-l3-ed"><input class="mko-inp" value="${esc(p.titre)}" ${x.I(p.setTitre)}><div class="sv-plan-d"><input class="mko-inp" value="${esc(p.detail)}" placeholder="Le détail, ce qui est attendu" ${x.I(p.setDetail)}>${sel(x, esc, p.setPrio, p.prios, 'width:70px')}<input type="date" class="mko-inp" style="width:140px" value="${esc(p.echeance)}" ${x.C(p.setEcheance)}></div></div>` : ''}</div>`).join(''));
+}
+/** La carte « La transcription », en tête de la colonne de droite : les passages par voix, ou où en est le son. */
+function rapAutoCarte(L, x){
+  const { esc } = x, K = L.carte;
+  let corps;
+  if (K.segments) {
+    corps = `${K.sel ? `<div class="sva-l3-sel"><b>${esc(K.sel.nom)}</b> <span class="mko-mu">${esc(K.sel.n)}</span> <button ${x.A(K.tout)} class="sva-l3-lien">toute la transcription</button></div>` : ''}
+      <div class="sva-l3-segs">${K.segments.map(g => `<div class="sva-l3-seg${g.vu ? ' vu' : ''}"><b class="${g.cls}">${esc(g.nom)}</b><small>${esc(g.h)}</small><div>${esc(g.texte)}</div></div>`).join('')}</div>
+      ${K.efface ? `<div class="mko-mu sva-l3-eff">${esc(K.efface)}</div>` : ''}`;
+  } else {
+    corps = `<div class="sva-l3-etat">${K.lignes.map(l => l.b ? `<p><b>${esc(l.b)}</b></p>` : l.ko ? `<p class="sva-l3-ko">${esc(l.ko)}</p>` : `<p class="mu">${esc(l.mu)}</p>`).join('')}</div>`;
+  }
+  return `<div class="mko-carte sva-l3-t"><div class="mko-ct"><span class="mko-lab">La transcription</span>${K.mini ? `<span class="mko-mini">${esc(K.mini)}</span>` : ''}</div><div class="mko-corps">${corps}</div></div>`;
 }
 
 /* L'étape 6 : les photos de correction du magasin, puis ses points encore ouverts. */

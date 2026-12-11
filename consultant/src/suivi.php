@@ -415,11 +415,11 @@ function suModelesDefaut(): array
     $sigFr = "L’équipe L’Atelier by"; $sigNl = "Het team van L’Atelier by"; $sigEn = "The L’Atelier by team"; $sigDe = "Ihr Team von L’Atelier by";
     return [
         'annonce' => ['nom' => 'Annonce de visite', 'quand' => 'à J−n, pour une visite annoncée (jamais pour une inopinée)',
-            'vars' => ['magasin', 'date', 'heure', 'duree', 'type', 'consultant', 'visio', 'photos', 'sujets', 'lien'], 'textes' => [
-            'fr' => ['sujet' => 'Visite du {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\n{consultant} passera à {magasin} le {date} à {heure} (environ {duree}).\nType de visite : {type}.\n\n{visio}\n\n{photos}\n\nCe que nous regarderons ensemble :\n\n{sujets}\n\nSi ce créneau ne vous convient pas, répondez à ce courriel.\n\nVos rapports de visite et vos points à travailler sont sur votre page : {lien}\n\nÀ bientôt,\n" . $sigFr],
-            'nl' => ['sujet' => 'Bezoek op {date} om {heure} — {magasin}', 'corps' => "Beste,\n\n{consultant} komt op {date} om {heure} langs in {magasin} (ongeveer {duree}).\nSoort bezoek: {type}.\n\n{visio}\n\n{photos}\n\nWat we samen bekijken:\n\n{sujets}\n\nKomt dit moment niet gelegen? Beantwoord dan deze e-mail.\n\nUw bezoekverslagen en werkpunten vindt u op uw pagina: {lien}\n\nTot binnenkort,\n" . $sigNl],
-            'en' => ['sujet' => 'Visit on {date} at {heure} — {magasin}', 'corps' => "Hello,\n\n{consultant} will visit {magasin} on {date} at {heure} (about {duree}).\nType of visit: {type}.\n\n{visio}\n\n{photos}\n\nWhat we will look at together:\n\n{sujets}\n\nIf this time does not suit you, please reply to this email.\n\nYour visit reports and the points to work on are on your page: {lien}\n\nSee you soon,\n" . $sigEn],
-            'de' => ['sujet' => 'Besuch am {date} um {heure} — {magasin}', 'corps' => "Guten Tag,\n\n{consultant} besucht {magasin} am {date} um {heure} (etwa {duree}).\nArt des Besuchs: {type}.\n\n{visio}\n\n{photos}\n\nWas wir gemeinsam ansehen:\n\n{sujets}\n\nFalls der Termin nicht passt, antworten Sie bitte auf diese E-Mail.\n\nIhre Besuchsberichte und Arbeitspunkte finden Sie auf Ihrer Seite: {lien}\n\nBis bald,\n" . $sigDe]]],
+            'vars' => ['magasin', 'date', 'heure', 'duree', 'type', 'consultant', 'visio', 'enregistrement', 'photos', 'sujets', 'lien'], 'textes' => [
+            'fr' => ['sujet' => 'Visite du {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\n{consultant} passera à {magasin} le {date} à {heure} (environ {duree}).\nType de visite : {type}.\n\n{visio}\n\n{enregistrement}\n\n{photos}\n\nCe que nous regarderons ensemble :\n\n{sujets}\n\nSi ce créneau ne vous convient pas, répondez à ce courriel.\n\nVos rapports de visite et vos points à travailler sont sur votre page : {lien}\n\nÀ bientôt,\n" . $sigFr],
+            'nl' => ['sujet' => 'Bezoek op {date} om {heure} — {magasin}', 'corps' => "Beste,\n\n{consultant} komt op {date} om {heure} langs in {magasin} (ongeveer {duree}).\nSoort bezoek: {type}.\n\n{visio}\n\n{enregistrement}\n\n{photos}\n\nWat we samen bekijken:\n\n{sujets}\n\nKomt dit moment niet gelegen? Beantwoord dan deze e-mail.\n\nUw bezoekverslagen en werkpunten vindt u op uw pagina: {lien}\n\nTot binnenkort,\n" . $sigNl],
+            'en' => ['sujet' => 'Visit on {date} at {heure} — {magasin}', 'corps' => "Hello,\n\n{consultant} will visit {magasin} on {date} at {heure} (about {duree}).\nType of visit: {type}.\n\n{visio}\n\n{enregistrement}\n\n{photos}\n\nWhat we will look at together:\n\n{sujets}\n\nIf this time does not suit you, please reply to this email.\n\nYour visit reports and the points to work on are on your page: {lien}\n\nSee you soon,\n" . $sigEn],
+            'de' => ['sujet' => 'Besuch am {date} um {heure} — {magasin}', 'corps' => "Guten Tag,\n\n{consultant} besucht {magasin} am {date} um {heure} (etwa {duree}).\nArt des Besuchs: {type}.\n\n{visio}\n\n{enregistrement}\n\n{photos}\n\nWas wir gemeinsam ansehen:\n\n{sujets}\n\nFalls der Termin nicht passt, antworten Sie bitte auf diese E-Mail.\n\nIhre Besuchsberichte und Arbeitspunkte finden Sie auf Ihrer Seite: {lien}\n\nBis bald,\n" . $sigDe]]],
         'deplacee' => ['nom' => 'Visite déplacée', 'quand' => 'quand une visite annoncée change de date ou d’heure après l’annonce',
             'vars' => ['magasin', 'date_avant', 'date', 'heure', 'type', 'consultant', 'lien'], 'textes' => [
             'fr' => ['sujet' => 'Visite déplacée au {date} à {heure} — {magasin}', 'corps' => "Bonjour,\n\nLa visite prévue le {date_avant} est déplacée au {date} à {heure}, avec {consultant}.\nType de visite : {type}.\n\nSi ce nouveau créneau ne vous convient pas, répondez à ce courriel.\n\n" . $sigFr],
@@ -477,7 +477,7 @@ function suModele(string $code, string $l): array
     $m = suModeles()[$code] ?? null;
     if ($m === null) { return ['sujet' => '', 'corps' => '']; }
     $t = $m['textes'][$l] ?? $m['textes']['fr'];
-    return $code === 'rapport' ? suModeleAvecRappel($t) : ($code === 'annonce' ? suAvecPhotos(suAvecVisio($t)) : $t);
+    return $code === 'rapport' ? suModeleAvecRappel($t) : ($code === 'annonce' ? suAvecEnregistrement(suAvecPhotos(suAvecVisio($t))) : $t);
 }
 
 /**
@@ -514,6 +514,43 @@ function suAvecPhotos(array $t): array
     array_splice($p, $at, 0, ['{photos}']);
     $t['corps'] = implode("\n\n", $p);
     return $t;
+}
+
+/**
+ * L'enregistrement de la visio est annoncé dans CHAQUE ordre du jour d'une visio d'un type à rapport automatique (lot 3,
+ * 10/12/2026). Un texte réécrit dans Qui fait quoi avant n'a pas {enregistrement} : il s'insère comme paragraphe juste
+ * après {visio} (après celui du type de visite, à la fin sinon). {enregistrement} est vide hors de ces visites : son
+ * paragraphe disparaît au rendu. Pur : le banc le vérifie.
+ */
+function suAvecEnregistrement(array $t): array
+{
+    $corps = (string) ($t['corps'] ?? '');
+    if (str_contains($corps, '{enregistrement}')) { return $t; }
+    $p = preg_split('/\n\s*\n/u', trim(str_replace("\r", '', $corps))) ?: [];
+    $at = count($p);
+    foreach (['{visio}', '{type}'] as $cle) {
+        foreach ($p as $i => $x) { if (str_contains($x, $cle)) { $at = $i + 1; break 2; } }
+    }
+    array_splice($p, $at, 0, ['{enregistrement}']);
+    $t['corps'] = implode("\n\n", $p);
+    return $t;
+}
+
+/**
+ * Le paragraphe {enregistrement} de l'ordre du jour (maquette lot3/apres-courriel.png) : une visite en visio dont le type a
+ * le rapport automatique (`rapport_auto`, figé à la création) ; vide sinon (le paragraphe disparaît). L'accord se demande
+ * au début de l'appel : sans lui, rien n'est enregistré.
+ */
+function suEnregistrementPhrase(array $v, string $l): string
+{
+    if (($v['mode'] ?? '') !== 'visio' || empty($v['rapport_auto'])) { return ''; }
+    $ph = [
+        'fr' => 'Avec votre accord, la visio sera enregistrée pour écrire le rapport : nous vous le demanderons au début de l’appel. Les personnes présentes à l’écran sont enregistrées aussi. Le son est transcrit par ElevenLabs, qui le garde selon ses conditions habituelles ; chez nous, il est effacé dès la transcription faite. Sans accord, rien n’est enregistré.',
+        'nl' => 'Met uw toestemming wordt de videoconferentie opgenomen om het verslag te schrijven: we vragen het u aan het begin van het gesprek. De personen die in beeld zijn, worden ook opgenomen. Het geluid wordt uitgeschreven door ElevenLabs, dat het bewaart volgens zijn gebruikelijke voorwaarden; bij ons wordt het gewist zodra de transcriptie klaar is. Zonder toestemming wordt niets opgenomen.',
+        'en' => 'With your consent, the video call will be recorded to write the report: we will ask you at the start of the call. The people on screen are recorded too. The sound is transcribed by ElevenLabs, which keeps it under its usual terms; on our side, it is deleted as soon as the transcription is done. Without consent, nothing is recorded.',
+        'de' => 'Mit Ihrem Einverständnis wird die Videokonferenz aufgezeichnet, um den Bericht zu schreiben: Wir fragen Sie zu Beginn des Gesprächs danach. Die Personen im Bild werden ebenfalls aufgezeichnet. Der Ton wird von ElevenLabs transkribiert, das ihn nach seinen üblichen Bedingungen aufbewahrt; bei uns wird er gelöscht, sobald die Transkription fertig ist. Ohne Einverständnis wird nichts aufgezeichnet.',
+    ];
+    return $ph[$l] ?? $ph['fr'];
 }
 
 /**
@@ -646,7 +683,7 @@ function suVarsExemple(string $l, ?string $shop = null): array
         'en' => 'A solid quarter; bread runs out at the end of the day.', 'de' => 'Ein starkes Quartal; am Ende des Tages fehlt Brot.'];
     return ['magasin' => $shop !== '' ? suCourt($shop) : 'Halle', 'date' => suDateLongue($j, $l), 'date_avant' => suDateLongue(date('Y-m-d', strtotime('+1 day')), $l),
         'heure' => '10:00', 'duree' => '120 min', 'type' => suTypeNom('bilan', $l), 'consultant' => 'Sam V.', 'sujets' => $suj[$l] ?? $suj['fr'],
-        'phrase' => $phr[$l] ?? $phr['fr'], 'points' => $pts[$l] ?? $pts['fr'], 'piece' => suL('piece_pdf', $l), 'visio' => suVisioPhrase(['mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij'], $l), 'lien' => $shop !== '' ? suLien($shop) : rtrim(rapBaseUrl(), '/') . '/suivi/']
+        'phrase' => $phr[$l] ?? $phr['fr'], 'points' => $pts[$l] ?? $pts['fr'], 'piece' => suL('piece_pdf', $l), 'visio' => suVisioPhrase(['mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij'], $l), 'enregistrement' => suEnregistrementPhrase(['mode' => 'visio', 'rapport_auto' => 1], $l), 'lien' => $shop !== '' ? suLien($shop) : rtrim(rapBaseUrl(), '/') . '/suivi/']
         + suOutilsExemple($l);
 }
 
@@ -890,7 +927,7 @@ function suVarsVisite(array $v, string $l, ?array $prep = null): array
     $sujets = array_values(array_map(static fn ($p) => (string) $p['libelle'], array_filter($prep['points'], static fn ($p) => $p['odj'])));
     return ['date' => suDateLongue((string) $v['prevu_le'], $l), 'heure' => (string) $v['debut_h'], 'duree' => (int) $v['duree_min'] . ' min',
         'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => (string) $v['consultant_nom'], 'sujets' => $sujets,
-        'visio' => suVisioPhrase($v, $l), 'photos' => suPhotosPhrase($v, $l)];
+        'visio' => suVisioPhrase($v, $l), 'enregistrement' => suEnregistrementPhrase($v, $l), 'photos' => suPhotosPhrase($v, $l)];
 }
 
 /** La phrase de visio suivie du lien, pour une visite en visio qui a son lien ; vide sinon (le paragraphe disparaît). */
@@ -1058,6 +1095,20 @@ function ep_suivi_rapport(): array
     return suRapportVue($v);
 }
 
+/**
+ * La phrase du rapport quand le bureau n'en a pas écrit : la seule, pour l'écran, le courriel, le PDF (et son aperçu) et la
+ * page du franchisé. Le cockpit n'envoie plus la phrase restée telle qu'à l'ouverture (10/12/2026) : elle se recalcule ici.
+ * `$plans` (suRapportPlans) et `$ck` (suChecklistBilan) relus s'ils ne sont pas donnés.
+ */
+function suRapportPhraseDefaut(array $v, ?array $plans = null, ?array $ck = null): string
+{
+    $plans ??= suRapportPlans($v, suJson($v['rapport'] ?? null));
+    $ck ??= suChecklistBilan($v);
+    $n = count(array_filter($plans, static fn ($p) => $p['inclus']));
+    return suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), 'fr') . ' : ' . $ck['ok'] . ' / ' . $ck['total'] . ' points conformes'
+        . ($n ? ', ' . $n . ' point' . ($n > 1 ? 's' : '') . ' à travailler.' : '.');
+}
+
 function suRapportVue(array $v): array
 {
     $shop = (string) $v['shop_id']; $r = suJson($v['rapport'] ?? null);
@@ -1065,11 +1116,7 @@ function suRapportVue(array $v): array
     $regles = suRegles(); $tel = suTel($shop, suMagasinRegle($shop, $regles));
     $contenu = suRapportContenu($v); $ck = suChecklistBilan($v);
     $plans = suRapportPlans($v, $r);
-    if ($contenu['phrase'] === '') {
-        $n = count(array_filter($plans, static fn ($p) => $p['inclus']));
-        $contenu['phrase'] = suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), 'fr') . ' : ' . $ck['ok'] . ' / ' . $ck['total'] . ' points conformes'
-            . ($n ? ', ' . $n . ' point' . ($n > 1 ? 's' : '') . ' à travailler.' : '.');
-    }
+    if ($contenu['phrase'] === '') { $contenu['phrase'] = suRapportPhraseDefaut($v, $plans, $ck); }
     $copies = [];
     foreach (array_unique(array_filter(array_merge($roles['copie'], [$roles['responsable']]))) as $id) {
         if ($id === $roles['envoie']) { continue; }
@@ -1088,6 +1135,12 @@ function suRapportVue(array $v): array
         'outils' => suOutilsVue($v, 'fr'),
         'qualite' => function_exists('suQualiteVue') ? suQualiteVue($v, 'fr') : null,
         'causesDiag' => viCausesDiag(), 'roles' => $roles,
+        // Le rapport automatique (lot 3, visites_audio.php) : la transcription (null sans accord), le brouillon de l'IA (la
+        // clé du rapport), ce qui bloque l'envoi (null : libre) et « pas de brouillon : à rédiger à la main ».
+        'transcription' => function_exists('vaTranscriptionVue') ? vaTranscriptionVue($v) : null,
+        'brouillon' => is_array($r['brouillon'] ?? null) && $r['brouillon'] !== [] ? $r['brouillon'] : null,
+        'envoiBloque' => function_exists('vaEnvoiBloque') ? vaEnvoiBloque($v, time()) : null,
+        'sansBrouillon' => function_exists('vaSansBrouillon') && vaSansBrouillon($v, time()),
         'envoi' => ['a' => $ad['email'], 'source' => $ad['source'], 'langue' => $l, 'langueNom' => SU_LANGUES[$l], 'copies' => $copies,
             'envoyeLe' => $v['rapport_envoye_le'] ?? null, 'envoyePar' => $v['rapport_envoye_par'] ?? null, 'luLe' => $v['rapport_lu_le'] ?? null,
             'smtp' => class_exists('Smtp') && Smtp::configured(), 'dernier' => $r['envoi'] ?? null,
@@ -1114,47 +1167,119 @@ function suVarsRapport(array $v, array $contenu, array $plans, string $l): array
 
 /**
  * PUT /suivi/rapport/{id} — le bureau adapte : { phrase, positif, sentiment, execution, clients, causes, diagnostic,
- * reco, plans: [{id, inclus, titre, detail, priorite, echeance, assigne}], photos: {id: bool}, qui }.
+ * reco, plans: [{id, inclus, titre, detail, priorite, echeance, assigne}], photos: {id: bool}, valides: [champ],
+ * repris: [champ], qui }.
+ *
+ * Le brouillon de l'IA (lot 3, clé `brouillon` du rapport) : `valides` valide les champs nommés tels qu'ils sont, `repris`
+ * met la proposition (à côté) dans le champ et le valide ; un champ proposé corrigé est validé (Ruling L), un champ proposé
+ * vidé garde sa proposition et reste à valider (vider n'est pas corriger, revue finale) — chaque fois
+ * `par` = qui, `le` = maintenant. La visite est relue dans une transaction (verrouillée sous MySQL) et la clé `brouillon`
+ * est celle du serveur : le corps ne l'écrit ni ne l'efface jamais (Ruling M), un brouillon écrit par l'IA pendant que le
+ * bureau avait la page ouverte n'est pas perdu.
  */
 function wr_suivi_rapport(string $id): array
 {
     ensureSuivi();
     $v = viVisiteParId($id);
     if ($v === null) { http_response_code(404); return ['error' => 'visite inconnue']; }
-    if ($v['statut'] !== 'terminee') { http_response_code(409); return ['error' => 'la visite n’est pas terminée']; }
-    $b = body(); $now = date('Y-m-d H:i:s');
-    $r = suJson($v['rapport'] ?? null);
-    if (array_key_exists('phrase', $b)) { $r['phrase'] = mb_substr(trim((string) $b['phrase']), 0, 600); }
-    if (isset($b['photos']) && is_array($b['photos'])) { foreach ($b['photos'] as $pid => $x) { $r['photos'][(string) (int) $pid] = (bool) $x; } }
-    if (isset($b['plans']) && is_array($b['plans'])) {
-        foreach ($b['plans'] as $x) {
-            if (!is_array($x) || empty($x['id'])) { continue; }
-            $p = Db::row('SELECT * FROM con_visite_action WHERE id = ? AND visite_id = ?', [(int) $x['id'], (int) $v['id']]);
-            if ($p === null || $p['statut'] !== 'propose') { continue; }
-            $r['plans'][(string) $p['id']] = !isset($x['inclus']) || (bool) $x['inclus'];
-            $set = []; $args = [];
-            if (isset($x['titre']) && trim((string) $x['titre']) !== '') { $set[] = 'titre = ?'; $args[] = mb_substr(trim((string) $x['titre']), 0, 190); }
-            if (array_key_exists('detail', $x)) { $set[] = 'detail = ?'; $args[] = mb_substr((string) $x['detail'], 0, 2000) ?: null; }
-            if (in_array($x['priorite'] ?? '', VI_PRIORITES, true)) { $set[] = 'priorite = ?'; $args[] = $x['priorite']; }
-            if (in_array($x['assigne'] ?? '', VI_ASSIGNES, true)) { $set[] = 'assigne = ?'; $args[] = $x['assigne']; }
-            if (array_key_exists('echeance', $x)) { $set[] = 'echeance = ?'; $args[] = viDate($x['echeance'] ?? null); }
-            if ($set) { $set[] = 'maj_le = ?'; $args[] = $now; $args[] = (int) $p['id']; Db::exec('UPDATE con_visite_action SET ' . implode(', ', $set) . ' WHERE id = ?', $args); }
+    $vid = (int) $v['id'];
+    $b = body(); $now = date('Y-m-d H:i:s'); $qui = viQui($b + ['qui' => 'Bureau']);
+    $pdo = Db::pdo();
+    $pdo->beginTransaction();
+    try {
+        $v = Db::row('SELECT * FROM con_visite WHERE id = ?' . suPourMaj(), [$vid]);
+        if ($v === null) { $pdo->rollBack(); http_response_code(404); return ['error' => 'visite inconnue']; }
+        if ($v['statut'] !== 'terminee') { $pdo->rollBack(); http_response_code(409); return ['error' => 'la visite n’est pas terminée']; }
+        $r = suJson($v['rapport'] ?? null);
+        if (array_key_exists('phrase', $b)) { $r['phrase'] = mb_substr(trim((string) $b['phrase']), 0, 600); }
+        if (isset($b['photos']) && is_array($b['photos'])) { foreach ($b['photos'] as $pid => $x) { $r['photos'][(string) (int) $pid] = (bool) $x; } }
+        if (isset($b['plans']) && is_array($b['plans'])) {
+            foreach ($b['plans'] as $x) {
+                if (!is_array($x) || empty($x['id'])) { continue; }
+                $p = Db::row('SELECT * FROM con_visite_action WHERE id = ? AND visite_id = ?', [(int) $x['id'], $vid]);
+                if ($p === null || $p['statut'] !== 'propose') { continue; }
+                $r['plans'][(string) $p['id']] = !isset($x['inclus']) || (bool) $x['inclus'];
+                $set = []; $args = [];
+                if (isset($x['titre']) && trim((string) $x['titre']) !== '') { $set[] = 'titre = ?'; $args[] = mb_substr(trim((string) $x['titre']), 0, 190); }
+                if (array_key_exists('detail', $x)) { $set[] = 'detail = ?'; $args[] = mb_substr((string) $x['detail'], 0, 2000) ?: null; }
+                if (in_array($x['priorite'] ?? '', VI_PRIORITES, true)) { $set[] = 'priorite = ?'; $args[] = $x['priorite']; }
+                if (in_array($x['assigne'] ?? '', VI_ASSIGNES, true)) { $set[] = 'assigne = ?'; $args[] = $x['assigne']; }
+                if (array_key_exists('echeance', $x)) { $set[] = 'echeance = ?'; $args[] = viDate($x['echeance'] ?? null); }
+                if ($set) { $set[] = 'maj_le = ?'; $args[] = $now; $args[] = (int) $p['id']; Db::exec('UPDATE con_visite_action SET ' . implode(', ', $set) . ' WHERE id = ?', $args); }
+            }
         }
+        // Les colonnes écrites : colonne => valeur (la reprise d'une proposition passe après le corps).
+        $cols = [];
+        if (array_key_exists('positif', $b)) { $cols['positif'] = mb_substr((string) $b['positif'], 0, 2000); }
+        if (array_key_exists('sentiment', $b)) { $s = (int) $b['sentiment']; $cols['sentiment'] = $s >= 1 && $s <= 5 ? $s : null; }
+        if (array_key_exists('execution', $b)) { $cols['execution'] = in_array($b['execution'], VI_EXECUTION, true) && $b['execution'] !== '' ? $b['execution'] : null; }
+        if (array_key_exists('clients', $b)) { $cols['clients'] = in_array($b['clients'], VI_CLIENTS, true) && $b['clients'] !== '' ? $b['clients'] : null; }
+        if (array_key_exists('causes', $b)) { $c = is_array($b['causes']) ? array_values(array_intersect(array_map('strval', $b['causes']), array_keys(viCausesDiag()))) : []; $cols['causes'] = $c ? json_encode($c) : null; }
+        if (array_key_exists('diagnostic', $b)) { $cols['diagnostic'] = mb_substr((string) $b['diagnostic'], 0, 4000) ?: null; }
+        if (array_key_exists('reco', $b)) { $cols['reco'] = mb_substr((string) $b['reco'], 0, 4000) ?: null; }
+        // Le brouillon de l'IA : celui du serveur, relu ici ; le corps n'y touche que par `valides` et `repris`.
+        $brouillon = is_array($r['brouillon'] ?? null) ? $r['brouillon'] : null;
+        unset($r['brouillon']);
+        $ecrits = array_values(array_intersect(['phrase', 'positif', 'sentiment', 'execution', 'clients', 'causes', 'diagnostic', 'reco'], array_keys($b)));
+        if ($brouillon !== null && function_exists('vaRelu')) {
+            $repris = vaChampsListe($b['repris'] ?? null);
+            foreach ($repris as $c) {
+                if (!is_array($brouillon[$c] ?? null) || !array_key_exists('valeur', $brouillon[$c])) { continue; }
+                $val = $brouillon[$c]['valeur'];
+                if ($c === 'phrase') { $r['phrase'] = (string) $val; }
+                else { $cols[$c] = $c === 'causes' ? (is_array($val) && $val !== [] ? json_encode(array_values($val)) : null) : $val; }
+                $ecrits[] = $c;
+            }
+            $apres = suRapportContenu(array_merge($v, $cols, ['rapport' => json_encode($r, JSON_UNESCAPED_UNICODE)]));
+            // Un champ proposé vidé garde sa proposition, toujours à valider (revue finale : vider n'est pas corriger).
+            $vides = function_exists('vaProposesVides') ? vaProposesVides($brouillon, $apres, $ecrits) : [];
+            foreach ($vides as $c => $val) {
+                if ($c === 'phrase') { $r['phrase'] = (string) $val; } else { $cols[$c] = vaColonne($c, $val); }
+            }
+            if ($vides !== []) { $apres = suRapportContenu(array_merge($v, $cols, ['rapport' => json_encode($r, JSON_UNESCAPED_UNICODE)])); }
+            $brouillon = vaRelu($brouillon, $apres, $ecrits, array_merge(vaChampsListe($b['valides'] ?? null), $repris), $qui, $now);
+        }
+        if ($brouillon !== null) { $r['brouillon'] = $brouillon; }
+        $r['adapte_le'] = $now; $r['adapte_par'] = $qui;
+        $cols['rapport'] = json_encode($r, JSON_UNESCAPED_UNICODE);
+        if (($v['rapport_statut'] ?? null) === null) { $cols['rapport_statut'] = 'brouillon'; }
+        $cols['maj_le'] = $now;
+        Db::exec('UPDATE con_visite SET ' . implode(', ', array_map(static fn (string $k): string => $k . ' = ?', array_keys($cols))) . ' WHERE id = ?', [...array_values($cols), $vid]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        throw $e;
     }
-    $set = []; $args = [];
-    if (array_key_exists('positif', $b)) { $set[] = 'positif = ?'; $args[] = mb_substr((string) $b['positif'], 0, 2000); }
-    if (array_key_exists('sentiment', $b)) { $s = (int) $b['sentiment']; $set[] = 'sentiment = ?'; $args[] = $s >= 1 && $s <= 5 ? $s : null; }
-    if (array_key_exists('execution', $b)) { $set[] = 'execution = ?'; $args[] = in_array($b['execution'], VI_EXECUTION, true) && $b['execution'] !== '' ? $b['execution'] : null; }
-    if (array_key_exists('clients', $b)) { $set[] = 'clients = ?'; $args[] = in_array($b['clients'], VI_CLIENTS, true) && $b['clients'] !== '' ? $b['clients'] : null; }
-    if (array_key_exists('causes', $b)) { $c = is_array($b['causes']) ? array_values(array_intersect(array_map('strval', $b['causes']), array_keys(viCausesDiag()))) : []; $set[] = 'causes = ?'; $args[] = $c ? json_encode($c) : null; }
-    if (array_key_exists('diagnostic', $b)) { $set[] = 'diagnostic = ?'; $args[] = mb_substr((string) $b['diagnostic'], 0, 4000) ?: null; }
-    if (array_key_exists('reco', $b)) { $set[] = 'reco = ?'; $args[] = mb_substr((string) $b['reco'], 0, 4000) ?: null; }
-    $r['adapte_le'] = $now; $r['adapte_par'] = viQui($b + ['qui' => 'Bureau']);
-    $set[] = 'rapport = ?'; $args[] = json_encode($r, JSON_UNESCAPED_UNICODE);
-    if (($v['rapport_statut'] ?? null) === null) { $set[] = 'rapport_statut = ?'; $args[] = 'brouillon'; }
-    $set[] = 'maj_le = ?'; $args[] = $now; $args[] = (int) $v['id'];
-    Db::exec('UPDATE con_visite SET ' . implode(', ', $set) . ' WHERE id = ?', $args);
-    return ['ok' => true] + suRapportVue(Db::row('SELECT * FROM con_visite WHERE id = ?', [(int) $v['id']]));
+    return ['ok' => true] + suRapportVue(Db::row('SELECT * FROM con_visite WHERE id = ?', [$vid]));
+}
+
+/** La relecture d'une visite à écrire, dans une transaction : verrouillée sous MySQL (FOR UPDATE), telle quelle sous SQLite. */
+function suPourMaj(): string
+{
+    return Db::pdo()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
+}
+
+/**
+ * Pose des clés du rapport d'une visite (`$cles` : clé => valeur) sans toucher aux autres : la visite relue dans une
+ * transaction (verrouillée sous MySQL), pour qu'un brouillon de l'IA écrit entre-temps ne soit pas effacé par une copie
+ * du rapport lue avant lui.
+ */
+function suRapportPoser(int $id, array $cles): void
+{
+    $pdo = Db::pdo();
+    $pdo->beginTransaction();
+    try {
+        $v = Db::row('SELECT rapport FROM con_visite WHERE id = ?' . suPourMaj(), [$id]);
+        if ($v !== null) {
+            $r = suJson($v['rapport'] ?? null);
+            foreach ($cles as $k => $x) { $r[$k] = $x; }
+            Db::exec('UPDATE con_visite SET rapport = ? WHERE id = ?', [json_encode($r, JSON_UNESCAPED_UNICODE), $id]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        throw $e;
+    }
 }
 
 /** POST /suivi/rapport/{id}/envoyer — les points cochés s'ouvrent chez le franchisé, les autres restent internes, le rapport part. */
@@ -1168,28 +1293,45 @@ function wr_suivi_rapport_envoyer(string $id): array
     return suRapportEnvoyer($v, viQui($b + ['qui' => 'Bureau']), !empty($b['renvoyer']));
 }
 
+/**
+ * L'envoi du rapport (le bouton, et l'horloge quand le délai est dépassé et la règle « tel quel »). Le garde-fou du rapport
+ * automatique (lot 3, vaEnvoiBloque) : tant qu'un champ proposé par l'IA n'est pas validé, ou que la transcription est en
+ * cours, 409 {error: raison} et rien ne part. La décision et le passage à `envoye` se font dans une transaction, sur la
+ * visite relue (verrouillée sous MySQL) : un brouillon écrit au même moment est soit vu ici (et bloque), soit écrit
+ * après, à côté (vaBrouillonAppliquer ne touche pas un rapport envoyé).
+ */
 function suRapportEnvoyer(array $v, string $qui, bool $renvoyer = false): array
 {
-    $shop = (string) $v['shop_id']; $court = suCourt($shop); $now = date('Y-m-d H:i:s');
-    $deja = ($v['rapport_statut'] ?? null) === 'envoye';
-    if ($deja && !$renvoyer) { http_response_code(409); return ['error' => 'rapport déjà envoyé le ' . $v['rapport_envoye_le']]; }
-    $r = suJson($v['rapport'] ?? null);
+    $shop = (string) $v['shop_id']; $court = suCourt($shop); $now = date('Y-m-d H:i:s'); $vid = (int) $v['id'];
     $ouverts = 0; $internes = 0;
-    if (!$deja) {
-        foreach (Db::rows('SELECT * FROM con_visite_action WHERE visite_id = ? AND statut = \'propose\'', [(int) $v['id']]) as $p) {
-            $inclus = (bool) ($r['plans'][(string) $p['id']] ?? true);
-            $vers = $inclus ? 'ouvert' : 'interne';
-            Db::exec('UPDATE con_visite_action SET statut = ?, cree_le = ?, maj_le = ? WHERE id = ?', [$vers, $inclus ? $now : $p['cree_le'], $now, (int) $p['id']]);
-            Db::exec('INSERT INTO con_visite_action_evt (plan_id, quand, qui, de_statut, vers_statut, commentaire) VALUES (?,?,?,?,?,?)',
-                [(int) $p['id'], $now, $qui, 'propose', $vers, $inclus ? 'envoyé au franchisé avec le rapport' : 'gardé en interne']);
-            $inclus ? $ouverts++ : $internes++;
+    $pdo = Db::pdo();
+    $pdo->beginTransaction();
+    try {
+        $v = Db::row('SELECT * FROM con_visite WHERE id = ?' . suPourMaj(), [$vid]) ?? $v;
+        $deja = ($v['rapport_statut'] ?? null) === 'envoye';
+        if ($deja && !$renvoyer) { $pdo->rollBack(); http_response_code(409); return ['error' => 'rapport déjà envoyé le ' . $v['rapport_envoye_le']]; }
+        if (!$deja && function_exists('vaEnvoiBloque') && ($raison = vaEnvoiBloque($v, time())) !== null) { $pdo->rollBack(); http_response_code(409); return ['error' => $raison]; }
+        $r = suJson($v['rapport'] ?? null);
+        if (!$deja) {
+            foreach (Db::rows('SELECT * FROM con_visite_action WHERE visite_id = ? AND statut = \'propose\'', [$vid]) as $p) {
+                $inclus = (bool) ($r['plans'][(string) $p['id']] ?? true);
+                $vers = $inclus ? 'ouvert' : 'interne';
+                Db::exec('UPDATE con_visite_action SET statut = ?, cree_le = ?, maj_le = ? WHERE id = ?', [$vers, $inclus ? $now : $p['cree_le'], $now, (int) $p['id']]);
+                Db::exec('INSERT INTO con_visite_action_evt (plan_id, quand, qui, de_statut, vers_statut, commentaire) VALUES (?,?,?,?,?,?)',
+                    [(int) $p['id'], $now, $qui, 'propose', $vers, $inclus ? 'envoyé au franchisé avec le rapport' : 'gardé en interne']);
+                $inclus ? $ouverts++ : $internes++;
+            }
+            Db::exec('UPDATE con_visite SET rapport_statut = \'envoye\', rapport_envoye_le = ?, rapport_envoye_par = ?, maj_le = ? WHERE id = ?', [$now, mb_substr($qui, 0, 120), $now, $vid]);
         }
-        Db::exec('UPDATE con_visite SET rapport_statut = \'envoye\', rapport_envoye_le = ?, rapport_envoye_par = ?, maj_le = ? WHERE id = ?', [$now, mb_substr($qui, 0, 120), $now, (int) $v['id']]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        throw $e;
     }
     $v = Db::row('SELECT * FROM con_visite WHERE id = ?', [(int) $v['id']]);
     // Le PDF, dans la langue du franchisé ; le courriel, avec les copies.
     $l = suLangue($shop); $plans = suRapportPlans($v, $r); $contenu = suRapportContenu($v);
-    if ($contenu['phrase'] === '') { $contenu['phrase'] = suRapportVue($v)['contenu']['phrase']; }
+    if ($contenu['phrase'] === '') { $contenu['phrase'] = suRapportPhraseDefaut($v, $plans); }
     $pdf = function_exists('rapPdfRendu') ? rapPdfRendu(suRapportHtml($v, $l), ['rapport' => suL('titre', $l), 'magasin' => viMagasins()[$shop]['nom'] ?? $court, 'genere' => date('d/m/Y à H:i'), 'envoye' => date('d/m/Y')]) : null;
     $pieces = $pdf !== null ? [['nom' => 'rapport-visite-' . preg_replace('/[^\w-]/', '', $court) . '-' . $v['prevu_le'] . '.pdf', 'type' => 'application/pdf', 'contenu' => $pdf]] : [];
     $roles = suRoles($v);
@@ -1197,11 +1339,12 @@ function suRapportEnvoyer(array $v, string $qui, bool $renvoyer = false): array
     // La phrase sur la pièce jointe ne part que si le PDF a bien été rendu.
     $envoi = suEnvoyerFranchise($shop, 'rapport', ['piece' => $pdf !== null ? suL('piece_pdf', $l) : ''] + suVarsRapport($v, $contenu, $plans, $l), $pieces, $cc);
     $envoi['pdf'] = $pdf !== null; $envoi['le'] = $now;
-    $r['envoi'] = $envoi;
     // La validation : le SMS au franchisé et sa copie (Sam), une fois — « Renvoyer le courriel » ne renvoie que le courriel.
     $sms = null;
-    if (!$deja) { $sms = suSmsRapport($v, $ouverts) + ['le' => $now]; $r['sms'] = $sms; }
-    Db::exec('UPDATE con_visite SET rapport = ? WHERE id = ?', [json_encode($r, JSON_UNESCAPED_UNICODE), (int) $v['id']]);
+    if (!$deja) { $sms = suSmsRapport($v, $ouverts) + ['le' => $now]; }
+    // Posés sans réécrire le reste du rapport (le brouillon et ses validations restent tels qu'en base).
+    suRapportPoser($vid, ['envoi' => $envoi] + ($sms !== null ? ['sms' => $sms] : []));
+    $v = Db::row('SELECT * FROM con_visite WHERE id = ?', [$vid]);
     viNotifier($shop, 'Rapport de visite — ' . $court, 'Visite du ' . date('d/m', strtotime((string) $v['prevu_le'])) . ($ouverts ? ' · ' . $ouverts . ' point(s) à travailler' : ''), 'suivi/?shop=' . rawurlencode($shop) . '&jeton=' . suJeton($shop), 'rapport-' . $v['id']);
     journalAdd($qui, 'Visite', null, 'Rapport de visite ' . ($deja ? 'renvoyé' : 'envoyé') . ' : ' . $court . ' (visite du ' . $v['prevu_le'] . ')'
         . ($deja ? '' : ' · ' . $ouverts . ' point(s) ouvert(s), ' . $internes . ' gardé(s) en interne')
@@ -1422,7 +1565,7 @@ function suRapportHtml(array $v, string $l): string
     $c = suRapportContenu($v); $ck = suChecklistBilan($v);
     $plans = array_values(array_filter(suRapportPlans($v, $r), static fn ($p) => $p['inclus'] && $p['statut'] !== 'interne'));
     $photos = array_values(array_filter(suRapportPhotos($v, $r), static fn ($p) => $p['inclus']));
-    if ($c['phrase'] === '') { $c['phrase'] = $ck['ok'] . ' / ' . $ck['total'] . ' ' . suL('conformes', $l) . '.'; }
+    if ($c['phrase'] === '') { $c['phrase'] = suRapportPhraseDefaut($v, suRapportPlans($v, $r), $ck); }
     $racine = realpath(__DIR__ . '/../../public') ?: (__DIR__ . '/../../public');
     $h = '<div style="font-family:Gotham,Helvetica,Arial,sans-serif;color:#1c1a17;font-size:12.5px;line-height:1.55">'
         . '<div style="font-family:Gotham,Helvetica,Arial,sans-serif;font-size:22px;color:#8D1D2C;margin:0 0 2px">' . $e(suL('titre', $l)) . ' — ' . $e(suCourt($shop)) . '</div>'
@@ -1951,7 +2094,7 @@ function ep_suivi_franchise(): array
                     'couleur' => $nivC[(int) ($x['niveau'] ?? 3)] ?? '#B0792A', 'grav' => suL('rp_' . (int) ($x['niveau'] ?? 3), $l), 'n' => (int) ($x['niveau'] ?? 3)], array_values((array) ($p['reperes'] ?? [])))],
                 array_values(array_filter(suRapportPhotos($v, $r), static fn ($p) => $p['inclus'])));
             $raps[] = ['id' => (int) $v['id'], 'le' => $v['prevu_le'], 'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => $v['consultant_nom'],
-                'checklist' => ['ok' => $ck['ok'], 'total' => $ck['total']], 'ancien' => $ancien, 'phrase' => $ancien ? '' : ($c['phrase'] ?: suRapportVue($v)['contenu']['phrase']),
+                'checklist' => ['ok' => $ck['ok'], 'total' => $ck['total']], 'ancien' => $ancien, 'phrase' => $ancien ? '' : ($c['phrase'] ?: suRapportPhraseDefaut($v, null, $ck)),
                 'positif' => $ancien ? '' : $c['positif'], 'reco' => $c['reco'], 'causes' => $ancien ? [] : array_map(static fn ($k) => suL('c_' . $k, $l), $c['causes']),
                 'diagnostic' => $ancien ? '' : $c['diagnostic'], 'points' => array_map(static fn ($p) => ['titre' => $p['titre'], 'priorite' => $p['priorite'], 'echeance' => $p['echeance']], $plans),
                 'photos' => $photos, 'evaluation' => $ancien ? null : suEvalVue($v, $l), 'outils' => $ancien ? null : suOutilsVue($v, $l), 'qualite' => $ancien || !function_exists('suQualiteVue') ? null : suQualiteVue($v, $l), 'envoyeLe' => $v['rapport_envoye_le'] ?? null, 'luLe' => $v['rapport_lu_le'] ?? null];
@@ -2343,16 +2486,28 @@ function suHorloge(array &$fait): void
     foreach (Db::rows('SELECT * FROM con_visite WHERE statut = \'terminee\' AND rapport_statut = \'brouillon\' AND termine_a IS NOT NULL') as $v) {
         $limite = strtotime((string) $v['termine_a']) + (int) $d['rapportHeures'] * 3600;
         if ($now < $limite) { continue; }
-        if ($d['rapportTard'] === 'tel_quel') { suRapportEnvoyer($v, 'horloge (délai dépassé, envoyé tel quel)'); $fait['rapportsAuto']++; continue; }
+        // Le rapport automatique (lot 3) : un brouillon non relu (un champ proposé par l'IA pas validé) ou une transcription
+        // en cours n'est jamais envoyé tel quel ; il reçoit les rappels, qui le disent.
+        $bloque = function_exists('vaEnvoiBloque') ? vaEnvoiBloque($v, $now) : null;
+        if ($d['rapportTard'] === 'tel_quel' && $bloque === null) {
+            if (!empty(suRapportEnvoyer($v, 'horloge (délai dépassé, envoyé tel quel)')['ok'])) { $fait['rapportsAuto']++; continue; }
+            // Bloqué entre la lecture et l'envoi (un brouillon arrivé) : pas une erreur de l'horloge, le rappel suit.
+            http_response_code(200);
+            $v = Db::row('SELECT * FROM con_visite WHERE id = ?', [(int) $v['id']]) ?? $v;
+            $bloque = function_exists('vaEnvoiBloque') ? vaEnvoiBloque($v, $now) : null;
+            if (($v['rapport_statut'] ?? null) !== 'brouillon') { continue; }
+        }
         $r = suJson($v['rapport'] ?? null); $roles = suRoles($v); $court = suCourt((string) $v['shop_id']);
+        $nonRelu = $bloque !== null ? ' — brouillon non relu (' . $bloque . ')' : '';
         if (empty($r['rappel1'])) {
-            viNotifier('c:' . $roles['adapte'], 'Rapport en retard — ' . $court, 'Le délai de ' . $d['rapportHeures'] . ' h est dépassé : le franchisé attend son rapport.', '#/franchises', 'rapport-' . $v['id']);
-            $r['rappel1'] = date('Y-m-d H:i');
+            viNotifier('c:' . $roles['adapte'], 'Rapport en retard — ' . $court, 'Le délai de ' . $d['rapportHeures'] . ' h est dépassé : le franchisé attend son rapport' . $nonRelu . '.', '#/franchises', 'rapport-' . $v['id']);
+            $cle = 'rappel1';
         } elseif (empty($r['rappel2']) && $now > $limite + 24 * 3600) {
-            viNotifier($roles['responsable'] !== '' && $roles['responsable'] !== $roles['adapte'] ? 'c:' . $roles['responsable'] : 'admin', 'Rapport en retard de 24 h — ' . $court, 'Visite du ' . date('d/m', strtotime((string) $v['prevu_le'])) . ' par ' . $v['consultant_nom'], '#/franchises', 'rapport2-' . $v['id']);
-            $r['rappel2'] = date('Y-m-d H:i');
+            viNotifier($roles['responsable'] !== '' && $roles['responsable'] !== $roles['adapte'] ? 'c:' . $roles['responsable'] : 'admin', 'Rapport en retard de 24 h — ' . $court, 'Visite du ' . date('d/m', strtotime((string) $v['prevu_le'])) . ' par ' . $v['consultant_nom'] . $nonRelu, '#/franchises', 'rapport2-' . $v['id']);
+            $cle = 'rappel2';
         } else { continue; }
-        Db::exec('UPDATE con_visite SET rapport = ? WHERE id = ?', [json_encode($r, JSON_UNESCAPED_UNICODE), (int) $v['id']]);
+        // Posé sans réécrire le reste du rapport (un brouillon de l'IA écrit pendant le passage reste).
+        suRapportPoser((int) $v['id'], [$cle => date('Y-m-d H:i')]);
         $fait['rapportsRappel']++;
     }
     if ((int) $d['relanceLuJours'] > 0) {
