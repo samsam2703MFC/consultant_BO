@@ -7,6 +7,7 @@
 # messages d'erreur sont normalisés (nombres → N) et masqués (e-mails, jetons, adresses, mots de passe).
 #
 # Lancé par .github/workflows/sonde-audit-cron-bases.yml : ssh root@serveur 'bash -s' < ce fichier.
+# 11/12/2026 : passage de contrôle après la correction des droits de App/Log et du verrou de la prévision.
 
 set -u
 export LC_ALL=C
