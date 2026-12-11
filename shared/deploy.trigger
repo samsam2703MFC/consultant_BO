@@ -684,3 +684,4 @@
 2026-12-11T05:03:26Z Visites, lot 3 (rapport automatique) : mise en ligne — accord, enregistrement sur la tablette et en visio, dépôt d'un fichier, transcription ElevenLabs, brouillon de l'IA, étape 5 côte à côte, envoi gardé (Sam, « Ouvrir PR et déployer », 11/12/2026)
 2026-12-11T05:07:02Z Fiches produits du webshop : saumon & épinards, soupe courgette, bol de soupe, soupe du jour ; trois recettes créées pour la centrale (ingrédients naturels), textes prêts (Sam, 11/12/2026)
 2026-12-11T05:15:30Z Brief des posts du community manager (but, produits, avec ou sans prix, promotion, combien et quand, style ; Mes modèles), fusionné avec les six mises en page d'en ligne : quatre de plus (La sélection, La promotion, Le mot du boulanger, Le rendez-vous), photos de la Médiathèque de TF Buddy d'abord (Sam, « fusionne avec ce qui est en place », 11/12/2026)
+2026-12-11T05:28:25Z ERP : journal des erreurs SQL et verrou de la prévision rendus à www-data
