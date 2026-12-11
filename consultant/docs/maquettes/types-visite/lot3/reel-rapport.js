@@ -199,7 +199,11 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   verifier('« Valider » sur les causes emporte la recommandation corrigée, rien d’autre', cles(PUTS[n]) === 'qui,reco,valides' && PUTS[n].reco === 'Deux plaques de croissants à 15 h 30.' && JSON.stringify(PUTS[n].valides) === '["causes"]', JSON.stringify(PUTS[n]));
   verifier('… la recommandation corrigée est validée par le serveur : « 1 champ proposé à valider »', /1 champ proposé à valider/.test(await actTxt()) && await champ('Recommandation', `return /· validé/.test(f.querySelector('label').textContent);`), await actTxt());
   verifier('… l’envoi toujours grisé', await envoyerOff() === true);
+  // Le piège du champ vidé puis « Valider » (Sam, 11/12/2026) : vidé et validé, le champ reste vide.
+  await champ('Vu sur place', `const t = f.querySelector('textarea'); t.value = ''; t.dispatchEvent(new Event('input', { bubbles: true }));`);
   n = PUTS.length; await clicDans('Vu sur place', '^Valider$'); await attendrePut(n + 1);
+  verifier('« Vu sur place » vidé puis « Valider » : le PUT porte le champ vide et valides', Object.values(PUTS[n]).includes('') && /valides/.test(cles(PUTS[n])), JSON.stringify(PUTS[n]));
+  verifier('… le champ reste vide à l’écran, « · validé » (le texte de l’IA ne revient pas)', await champ('Vu sur place', `return f.querySelector('textarea').value === '' && /· validé/.test(f.querySelector('label').textContent);`));
   verifier('tout est validé : l’envoi redevient actif, plus de raison ni de relance', await envoyerOff() === false && !/proposés? à valider/.test(await actTxt()) && (await texte('.sva-rap .sva-l3-lab .pr')).length === 0
     && !(await texte('.sva-l3-att')).some(t => /Ne part pas seul/.test(t)), await actTxt());
   verifier('aucun envoi tenté pendant la relecture', ENVOIS.length === 0, JSON.stringify(ENVOIS));

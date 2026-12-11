@@ -951,6 +951,24 @@ putRapport($tv2, ['phrase' => '', 'qui' => 'Claire Bureau']);
 verifie('… la phrase vidée garde la proposition, toujours proposée', (rapportDe($tv2)['phrase'] ?? null) === 'Phrase proposée.' && (rapportDe($tv2)['brouillon']['phrase']['statut'] ?? null) === 'propose', json_encode(rapportDe($tv2)));
 putRapport($tv2, ['phrase' => 'Phrase du bureau.', 'qui' => 'Claire Bureau']);
 verifie('… corrigée par un texte : validée (Ruling L)', (rapportDe($tv2)['phrase'] ?? null) === 'Phrase du bureau.' && (rapportDe($tv2)['brouillon']['phrase']['statut'] ?? null) === 'valide');
+// Le piège du champ vidé puis « Valider » (Sam, 11/12/2026) : vider ET valider, c'est vouloir le champ vide.
+$tv3 = visiteAuBrouillon(['reco' => ['valeur' => 'Reco proposée.', 'passages' => [2]], 'positif' => ['valeur' => 'Positif proposé.', 'passages' => [0]],
+    'phrase' => ['valeur' => 'Phrase proposée.', 'passages' => [0]], 'causes' => ['valeur' => ['production'], 'passages' => [1]]]);
+$r = putRapport($tv3, ['reco' => '', 'valides' => ['reco'], 'qui' => 'Claire Bureau']);
+$rb = rapportDe($tv3)['brouillon'] ?? [];
+verifie('reco vidée puis « Valider » : le champ reste vide, validé au nom du bureau', in_array(brute($tv3)['reco'], [null, ''], true)
+    && ($rb['reco']['statut'] ?? null) === 'valide' && ($rb['reco']['par'] ?? null) === 'Claire Bureau', json_encode([brute($tv3)['reco'], $rb['reco'] ?? null]));
+verifie('… les autres champs proposés ne bougent pas, l’envoi attend encore 3 champs', brute($tv3)['positif'] === 'Positif proposé.' && ($rb['positif']['statut'] ?? null) === 'propose'
+    && ($r['envoiBloque'] ?? null) === '3 champs proposés à valider', json_encode([$rb['positif'] ?? null, $r['envoiBloque'] ?? null]));
+putRapport($tv3, ['phrase' => '', 'causes' => [], 'valides' => ['phrase', 'causes'], 'qui' => 'Claire Bureau']);
+$rb = rapportDe($tv3)['brouillon'] ?? [];
+verifie('… la phrase et les causes vidées puis validées : vides, validées', (rapportDe($tv3)['phrase'] ?? '') === '' && brute($tv3)['causes'] === null
+    && ($rb['phrase']['statut'] ?? null) === 'valide' && ($rb['causes']['statut'] ?? null) === 'valide', json_encode([rapportDe($tv3)['phrase'] ?? null, brute($tv3)['causes'], $rb['phrase'] ?? null, $rb['causes'] ?? null]));
+putRapport($tv3, ['positif' => '', 'qui' => 'Claire Bureau']);
+verifie('… vidé sans « Valider » (Enregistrer) : la proposition revient, toujours proposée', brute($tv3)['positif'] === 'Positif proposé.' && ((rapportDe($tv3)['brouillon']['positif']['statut'] ?? null) === 'propose'));
+$r = putRapport($tv3, ['valides' => ['positif'], 'qui' => 'Claire Bureau']);
+verifie('… « Valider » sans rien changer : le texte proposé validé, l’envoi libre', brute($tv3)['positif'] === 'Positif proposé.' && (rapportDe($tv3)['brouillon']['positif']['statut'] ?? null) === 'valide'
+    && ($r['envoiBloque'] ?? null) === null, json_encode($r['envoiBloque'] ?? null));
 
 echo "Revue finale 2 : le fichier déposé arrive en morceaux de 5 Mo\n";
 $m1 = visiteEnregistree('Marie Conseil', false);

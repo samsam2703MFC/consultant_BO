@@ -1231,13 +1231,16 @@ function wr_suivi_rapport(string $id): array
                 $ecrits[] = $c;
             }
             $apres = suRapportContenu(array_merge($v, $cols, ['rapport' => json_encode($r, JSON_UNESCAPED_UNICODE)]));
-            // Un champ proposé vidé garde sa proposition, toujours à valider (revue finale : vider n'est pas corriger).
-            $vides = function_exists('vaProposesVides') ? vaProposesVides($brouillon, $apres, $ecrits) : [];
+            // Un champ proposé vidé garde sa proposition, toujours à valider (revue finale : vider n'est pas corriger),
+            // sauf vidé ET validé dans le même envoi : la personne veut le champ vide (Sam, 11/12/2026, « Valider » après
+            // avoir vidé ne valide plus le texte de l'IA en son nom).
+            $valides = vaChampsListe($b['valides'] ?? null);
+            $vides = function_exists('vaProposesVides') ? vaProposesVides($brouillon, $apres, array_values(array_diff($ecrits, $valides))) : [];
             foreach ($vides as $c => $val) {
                 if ($c === 'phrase') { $r['phrase'] = (string) $val; } else { $cols[$c] = vaColonne($c, $val); }
             }
             if ($vides !== []) { $apres = suRapportContenu(array_merge($v, $cols, ['rapport' => json_encode($r, JSON_UNESCAPED_UNICODE)])); }
-            $brouillon = vaRelu($brouillon, $apres, $ecrits, array_merge(vaChampsListe($b['valides'] ?? null), $repris), $qui, $now);
+            $brouillon = vaRelu($brouillon, $apres, $ecrits, array_merge($valides, $repris), $qui, $now);
         }
         if ($brouillon !== null) { $r['brouillon'] = $brouillon; }
         $r['adapte_le'] = $now; $r['adapte_par'] = $qui;

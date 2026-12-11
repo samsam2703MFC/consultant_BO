@@ -1056,7 +1056,7 @@ function vaValeurComparee(string $champ, mixed $x): mixed
  * rapport après son écriture (suRapportContenu) : chaque champ de `$valides` (validé tel quel, ou une proposition reprise)
  * passe `valide` ; un champ encore `propose` que la personne a écrit (`$ecrits`) et qui ne porte plus la valeur proposée
  * aussi — corriger un champ proposé le valide (Ruling L). Renvoyer la valeur proposée telle quelle (le formulaire entier)
- * ne valide rien, le vider non plus (revue finale : vaProposesVides remet la proposition dans le champ). Les autres entrées ne bougent pas ; une entrée déjà validée garde qui l'a validée.
+ * ne valide rien, le vider non plus (revue finale : vaProposesVides remet la proposition dans le champ), sauf vidé et validé dans le même envoi du bureau (wr_suivi_rapport) : il reste vide. Les autres entrées ne bougent pas ; une entrée déjà validée garde qui l'a validée.
  *
  * La comparaison se fait avec la valeur proposée, pas avec la valeur d'avant l'écriture : un brouillon écrit par l'IA
  * entre la lecture et l'écriture d'une route sans transaction (la tablette) n'est jamais validé par un champ que la
