@@ -71,7 +71,7 @@ const SOC_VA_MISES = [
     // Les quatre de la maquette posts-modeles (11/12/2026, Sam : « fusionne avec ce qui est en place, comme maquette
     // supplémentaire ») : ajoutées aux six d'en ligne ; « En vitrine » et « Plein cadre » y étaient déjà.
     'selection' => ['nom' => 'La sélection', 'detail' => 'Trois produits d’une même gamme, côte à côte.', 'fond' => 'creme'],
-    'promotion' => ['nom' => 'La promotion', 'detail' => 'La remise ou l’offre en très grand.', 'fond' => 'ruby'],
+    'promotion' => ['nom' => 'La promotion', 'detail' => 'La promotion ou le menu de TF Buddy en très grand.', 'fond' => 'ruby'],
     'mot' => ['nom' => 'Le mot du boulanger', 'detail' => 'Une phrase en grand, le produit en petit.', 'fond' => 'abricot'],
     'rdv' => ['nom' => 'Le rendez-vous', 'detail' => 'Un jour, des heures, une raison de venir.', 'fond' => 'noir'],
 ];
@@ -829,7 +829,9 @@ function socVaSvgMise(array $d, ?array $logo, array $p, string $mise): string
         $o[] = '<rect x="80" y="936" width="920" height="246" rx="14" fill="' . $p['bandeau'] . '"/>';
         $o[] = '<rect x="96" y="952" width="888" height="214" rx="8" fill="none" stroke="' . $p['bandeauTexte'] . '" stroke-opacity=".45" stroke-width="2"/>';
         $grand = (string) ($d['grand'] ?? '');
-        $larg = $grand !== '' ? 520 : 820;
+        // Le nom s'arrête avant le prix (11/12/2026 : « 3,20 € » en grand recouvrait la fin d'un nom long) : sa largeur est
+        // ce que le prix laisse, entre le bord gauche (130) et le prix aligné à 950, avec 48 d'air.
+        $larg = $grand !== '' ? (int) max(240, min(560, 950 - socVaLargeur('display', socVaTaille('display', $grand, 132, 70, 330) ?? 70.0, $grand) - 48 - 130)) : 820;
         $y = socVaTitreA($o, (string) ($d['titre'] ?? ''), 130, 990, $larg, 84, 50, $p['bandeauTexte']);
         $sous = (string) (($d['avant'] ?? '') !== '' ? '' : ($d['detail'] ?? ''));
         if ($sous !== '' && $grand !== '') { $o[] = socVaTexteA('Gotham Light', socVaTaille('sans', $sous, 26, 18, $larg) ?? 18, $p['bandeauTexte'], 132, min(1140.0, $y + 34), $sous); }
@@ -924,6 +926,17 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
         $d['pastille'] = socVaPrix($promo) . ' €';
         if ($prix !== null) { $d['sous'] = sprintf($x['promo'], socVaPrix($prix)); $d['avant'] = socVaPrix($prix) . ' €'; $d['detail'] = $d['sous']; }
         $d['grand'] = $d['pastille'];
+    } elseif (is_array($n['menu'] ?? null) && trim((string) ($n['menu']['nom'] ?? '')) !== '') {
+        // Un menu de TF Buddy (11/12/2026, maquette posts-promos-tfb) : le produit déclenche une formule (« Menu Lunch ·
+        // & Boisson ») ; son nom en accroche, son prix en pastille et en grand (sans prix : son nom), ce qu'il comprend dessous.
+        $menu = $n['menu'];
+        $d['accroche'] = mb_substr(trim((string) $menu['nom']), 0, 40);
+        $court = $sansPrix ? '' : trim((string) ($menu['court'] ?? ''));
+        $d['pastille'] = mb_substr($court, 0, 14);
+        $d['grand'] = $court !== '' ? $d['pastille'] : mb_substr(trim((string) $menu['nom']), 0, 20);
+        $d['sous'] = mb_substr(trim((string) ($menu['detail'] ?? '')), 0, 60);
+        $d['detail'] = $d['sous'];
+        $d['promoGrand'] = $d['grand'];
     } elseif (($court = trim((string) ($n['promotion']['court'] ?? ''))) !== '') {
         // Une promotion du réseau sur un modèle sans remise (11/12/2026, posts prêts) : sa forme courte (« 2+1 », « -20 % »)
         // en pastille et en grand, le prix de la pièce dessous ; ses dates au bandeau quand le modèle n'en a pas.
@@ -931,6 +944,7 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
         if ($prix !== null) { $d['sous'] = sprintf($x['piece'], socVaPrix($prix)); }
         $d['grand'] = $d['pastille'];
         $d['detail'] = $d['sous'];
+        $d['promoGrand'] = $d['pastille'];
         if ($d['bandeau'] === '' && !empty($n['promotion']['du']) && !empty($n['promotion']['au'])) {
             $d['bandeau'] = socVaPeriode((string) $n['promotion']['du'], (string) $n['promotion']['au'], $L);
         }

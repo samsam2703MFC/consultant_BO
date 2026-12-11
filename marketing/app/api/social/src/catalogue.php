@@ -517,8 +517,18 @@ function socNavOffres(array $q): array
                 $base = $prods[$pid]['prix'] ?? null;
                 $mode = strtoupper((string) ($f['price_mode'] ?? ''));
                 $total = $mode === 'BASE_PLUS' && $base !== null ? $base + $mod : ($mode === 'FIXED' ? $mod : null);
-                $formules[] = ['nom' => trim((string) ($f['name'] ?? '')), 'menu' => trim((string) ($f['menu_name'] ?? '')),
-                    'libelle' => trim((string) ($f['menu_name'] ?? '')) . ' · ' . trim((string) ($f['name'] ?? '')) . ($mode === 'BASE_PLUS' ? ' : +' . socEur($mod) : ''),
+                // Le total que TF Buddy calcule lui-même (prix de la boutique + supplément), s'il le donne.
+                if (is_numeric($f['base_total'] ?? null) && (float) $f['base_total'] > 0) { $total = (float) $f['base_total']; }
+                // Ce que comprend la formule, en clair : les étapes de choix (« Une boisson ? », « & Dessert ? »).
+                $etapes = array_values(array_filter(array_map(static fn ($sl) => trim((string) preg_replace(['/\?+\s*$/u', '/^[&+]\s*/u'], '', trim((string) ($sl['label'] ?? '')))), (array) ($f['slots'] ?? [])), static fn ($t) => $t !== ''));
+                $etapes = array_map(static fn ($t) => mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1), $etapes);
+                $formules[] = ['id' => (int) ($f['id'] ?? 0), 'menuId' => (int) ($f['menu_id'] ?? 0),
+                    'nom' => trim((string) ($f['name'] ?? '')), 'menu' => trim((string) ($f['menu_name'] ?? '')),
+                    'detail' => implode(' · ', $etapes),
+                    'libelleSansPrix' => trim(trim((string) ($f['menu_name'] ?? '')) . ' · ' . trim((string) ($f['name'] ?? '')), ' ·'),
+                    // Le prix du menu entier quand on le connaît (11/12/2026 : « 7,80 € » plutôt que « +2,00 € », que le client
+                    // ne sait pas lire seul), sinon le supplément.
+                    'libelle' => trim((string) ($f['menu_name'] ?? '')) . ' · ' . trim((string) ($f['name'] ?? '')) . ($total !== null ? ' : ' . socEur($total) : ($mode === 'BASE_PLUS' ? ' : +' . socEur($mod) : '')),
                     'prix' => $total !== null ? round($total, 2) : null,
                     'court' => $total !== null ? socEur($total) : ($mode === 'BASE_PLUS' ? '+' . socEur($mod) : ''),
                     'choix' => array_values(array_map(static fn ($sl) => trim((string) ($sl['label'] ?? '')), (array) ($f['slots'] ?? [])))];

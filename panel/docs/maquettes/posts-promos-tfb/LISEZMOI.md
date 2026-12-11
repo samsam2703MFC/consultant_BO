@@ -60,3 +60,33 @@ des exemples. Le serveur du Marketing, lui, les lit (`socPromotions`).
 2. Les menus : un post de plus par produit déclencheur, allumé par défaut comme la promotion (2) ?
 3. Le brief et le tiroir sans remise tapée (3, 4) ?
 4. L'étiquette corrigée dans le même lot (5) ?
+
+## Code (11/12/2026, Sam : « Coder et mettre en ligne », les quatre points tels que dessinés)
+
+- **Marketing** (`marketing/app/api/social/src/`) : `sfAbPrets` ne tire que les modèles sans promotion propre, et ajoute
+  un post « avec le menu » par produit déclencheur (`menus`, clé `…|m{id}`) ; `sfAbMenus` (par `socNavOffres`) et
+  `sfAbRelireMenu` relisent le menu ; `sfCmNormaliser` retire une remise ou une offre qui n'est pas de TF Buddy et ramène
+  le modèle sans promotion ; le brief prend `promo: non|reseau|promotion|menu` et `promoId`, relu dans TF Buddy (422
+  sinon) ; « La promo de la semaine » devient « Les promos du réseau » (`reseau`) ; `socVaDonnees` dessine le menu ;
+  L'étiquette arrête le nom avant le prix ; `sfPostCreer` programme le menu comme l'offre du post (sa formule, par son id).
+- **Cockpit** (`panel/src/assistant_posts.php`) : `menu` dans `AGP_CHAMPS` et `AGP_VUS`, `agpMenu`, les `menus` des
+  produits, `menusLus` ; le brief relaie `promoId` / `promoNom` (remise / offre d'avant → `reseau`).
+- **Dashboard** (`panel/public/dashboard/dashboard.js`, blocs `IPV` et `IAB`) : « 1 menu TF Buddy » sous le produit,
+  l'interrupteur « Un post avec la promotion ou le menu de TF Buddy », « Promo ▾ » avec « Menus TF Buddy », le tiroir sans
+  remise tapée (« Promotion ou menu de TF Buddy »), la question de la promotion du brief, « Les promos du réseau » éteint
+  quand TF Buddy n'a rien.
+- Pas vérifié : les jours d'un menu (`product-menu-availability` n'est pas publique) ; son prix est relu à chaque aperçu
+  et à la programmation. « Créer un post » des Réseaux sociaux garde sa remise tapée (le franchisé la crée lui-même).
+
+Tests : `php marketing/app/api/social/bin/tests.php` (recette du Social), `php panel/bin/tests_assistant_posts.php`,
+`php panel/bin/tests_assistant_briefs.php`. Gestes au banc, sur le vrai dashboard (routes jouées à la forme du relais,
+rien ne part) : `node panel/docs/maquettes/posts-promos-tfb/capturer-code.cjs <banc> <rendus>` (en-tête du script),
+captures :
+
+| Capture | Ce qu'elle montre |
+|---|---|
+| `code-1-etape-des-produits.png` | « 1 menu TF Buddy » sous le sandwich, l'interrupteur et le compte (8 posts, dont 2 en promotion ou en menu) |
+| `code-2-posts-prets.png` | Aucune « Promotion en % » tirée ; le post au menu (« 7,80 € ▾ », la ligne du menu) ; « Sans promo » éteint |
+| `code-3-promo-menus.png` | « Promo ▾ » d'un post du sandwich : « Aucune promotion », puis « Menus TF Buddy » |
+| `code-4-tiroir.png` | Le tiroir : « Promotion ou menu de TF Buddy », plus de remise tapée |
+| `code-5-brief-promotion.png` | Le brief : Non, les promotions de TF Buddy (celle d'après les posts grisée), le menu, « Celles de TF Buddy » |

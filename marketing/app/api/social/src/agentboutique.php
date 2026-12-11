@@ -315,7 +315,10 @@ function sfAbProgrammer(string $shop, array $b): array
             $corps = array_filter(['template' => $n['modele'], 'product' => $n['produit'], 'discount' => $n['remise'], 'offer' => $n['promotion'] ? null : $n['offre'], 'promoPrice' => $n['prixPromo'],
                 'from' => $n['du'], 'to' => $n['au'], 'free' => $n['phrase'],
                 // La promotion du réseau, relue encore par sfPostCreer (sfOffres) ; sans prix, son texte aussi.
-                'offre' => $n['promotion'] ? ['genre' => 'promotion', 'id' => (int) $n['promotion']['id']] : null, 'sansPrix' => $n['sansPrix'] ?: null], static fn ($x) => $x !== null)
+                // Le menu de TF Buddy (11/12/2026), relu de même par son numéro.
+                'offre' => $n['promotion'] ? ['genre' => 'promotion', 'id' => (int) $n['promotion']['id']]
+                    : (!empty($n['menu']['id']) ? ['genre' => 'formule', 'id' => (int) $n['menu']['id'], 'nom' => (string) $n['menu']['formule']] : null),
+                'sansPrix' => $n['sansPrix'] ?: null], static fn ($x) => $x !== null)
                 + ['fb' => $fb, 'ig' => $ig, 'date' => $n['jour'], 'time' => $n['heure']];
             if ($dark) {
                 $pub = is_array($v['pub'] ?? null) ? $v['pub'] : [];
@@ -393,12 +396,20 @@ function sfAbProduits(string $shop): array
         return array_map(static fn ($x) => ['id' => (int) $x['id'], 'type' => (string) $x['type'], 'nom' => (string) $x['nom'], 'court' => (string) ($x['court'] ?: $x['nom']),
             'libelle' => (string) $x['libelle'], 'du' => $x['du'] ?: null, 'au' => $x['au'] ?: null, 'portee' => (string) $x['portee']], $l);
     };
+    // Les menus de TF Buddy que chaque produit déclenche (11/12/2026) : n°, nom, prix, ce qu'il comprend ; relus à chaque aperçu.
+    $menusLus = true;
+    $menus = static function (string $id) use ($shop, &$menusLus): array {
+        $l = sfAbMenus($shop, $id);
+        if ($l === null) { $menusLus = false; return []; }
+        return array_map(static fn ($x) => ['id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'court' => (string) $x['court'], 'detail' => (string) $x['detail']], $l);
+    };
     return [
         'sources' => array_map(static fn ($x) => ['id' => (string) $x['id'], 'type' => $x['type'] === 'gamme' ? 'gamme' : 'campagne', 'titre' => (string) $x['titre'],
             'du' => $x['du'] ?? null, 'au' => $x['au'] ?? null, 'detail' => mb_substr((string) ($x['description'] ?? ''), 0, 200),
             'produits' => array_map(static fn ($p) => ['id' => (string) $p['id'], 'nom' => (string) $p['nom'], 'nomNl' => (string) $p['nomNl'], 'prix' => (string) $p['prix'],
-                'photo' => $https($p['photo'] ?? null), 'promotions' => $promos((string) $p['id'])], $x['produits'])], $sources),
-        'lus' => array_merge($lus, [['nom' => 'Promotions du réseau', 'lu' => $promosLues] + ($promosLues ? [] : ['detail' => 'illisibles pour l’instant'])]),
+                'photo' => $https($p['photo'] ?? null), 'promotions' => $promos((string) $p['id']), 'menus' => $menus((string) $p['id'])], $x['produits'])], $sources),
+        'lus' => array_merge($lus, [['nom' => 'Promotions du réseau', 'lu' => $promosLues] + ($promosLues ? [] : ['detail' => 'illisibles pour l’instant']),
+            ['nom' => 'Menus TF Buddy', 'lu' => $menusLus] + ($menusLus ? [] : ['detail' => 'illisibles pour l’instant'])]),
         'fonds' => array_map(static fn ($k, $f) => ['id' => $k, 'nom' => $f['nom'], 'couleur' => $f['fond']], array_keys(SOC_VA_FONDS), SOC_VA_FONDS),
         // Les mises en page (10/12/2026, « Coder les six » ; quatre de plus le 11/12) ; « La gamme » n'est offerte que si le
         // réseau ouvre son modèle.
@@ -462,13 +473,49 @@ function sfAbModelePromo(): ?array
 }
 
 /**
+ * Les menus de TF Buddy dont le produit est un déclencheur (11/12/2026, maquette posts-promos-tfb, Sam : « tu peux rajouter
+ * les menus si un des déclencheurs est dans le produit sélectionné ») : les formules que le webshop de la boutique ouvre
+ * pour ce produit (socNavOffres). Null : illisibles.
+ */
+function sfAbMenus(string $shop, string $produit): ?array
+{
+    $prod = null;
+    foreach (sfCatalogue($shop) as $p) { if ((string) $p['id'] === $produit) { $prod = $p; break; } }
+    if ($prod === null || empty($prod['apiId'])) { return []; }
+    try { $o = socNavOffres(['shop' => $shop, 'produit' => (int) $prod['apiId']]); }
+    catch (Throwable $e) { error_log('agentboutique : menus — ' . $e->getMessage()); return null; }
+    if (str_contains((string) ($o['erreur'] ?? ''), 'formules')) { return null; }
+    $out = [];
+    foreach ((array) ($o['formules'] ?? []) as $f) {
+        if ((int) ($f['id'] ?? 0) <= 0 || trim((string) ($f['nom'] ?? '')) === '') { continue; }
+        $nom = trim(trim((string) ($f['menu'] ?? '')) . ' · ' . trim((string) $f['nom']), ' ·');
+        $out[] = ['id' => (int) $f['id'], 'nom' => $nom, 'menu' => (string) ($f['menu'] ?? ''), 'formule' => (string) $f['nom'],
+            'court' => (string) ($f['court'] ?? ''), 'prix' => $f['prix'] ?? null, 'libelle' => (string) ($f['libelle'] ?? $nom),
+            'libelleSansPrix' => (string) ($f['libelleSansPrix'] ?? $nom), 'detail' => (string) ($f['detail'] ?? '')];
+    }
+    return $out;
+}
+
+/** Le modèle d'un post sans promotion propre (« Produit du jour ») : le premier modèle à produit sans remise, offre ni prix. */
+function sfAbModeleSans(): ?array
+{
+    $ms = array_values(array_filter(sfCmModeles(), static fn ($m) => ($m['product'] ?? 'aucun') === 'choix' && empty($m['gamme'])
+        && (string) ($m['promo']['kind'] ?? 'aucune') === 'aucune'));
+    usort($ms, static fn ($a, $b) => (int) ($a['order'] ?? 99) <=> (int) ($b['order'] ?? 99));
+    return $ms[0] ?? null;
+}
+
+/**
  * Une proposition de l'écran, prête pour la relecture (sfCmNormaliser) : sa promotion relue (`_api`), le modèle changé
  * s'il a sa propre remise, et sans prix. Rend [l'entrée, l'erreur de la promotion ou null].
  */
 function sfAbRelire(string $shop, array $p, string $jour): array
 {
     $e = sfCmVersTroop(['jour' => $jour] + $p);
-    $id = is_numeric($p['promotion'] ?? null) ? (int) $p['promotion'] : (is_array($p['promotion'] ?? null) && is_numeric($p['promotion']['id'] ?? null) ? (int) $p['promotion']['id'] : 0);
+    $num = static fn ($v): int => is_numeric($v) ? (int) $v : (is_array($v) && is_numeric($v['id'] ?? null) ? (int) $v['id'] : 0);
+    $id = $num($p['promotion'] ?? null);
+    $menu = $id > 0 ? 0 : $num($p['menu'] ?? null);
+    if ($menu > 0) { return sfAbRelireMenu($shop, $e, (string) ($p['produit'] ?? ''), $menu); }
     if ($id <= 0) { return [$e, null]; }
     $produit = (string) ($p['produit'] ?? '');
     $liste = $produit !== '' ? sfAbPromos($shop, $produit) : [];
@@ -484,6 +531,28 @@ function sfAbRelire(string $shop, array $p, string $jour): array
         unset($e['remise'], $e['prix_promo'], $e['offre'], $e['du'], $e['au']);
     }
     $e['_api'] = $api;
+    return [$e, null];
+}
+
+/**
+ * Un menu de TF Buddy sur une proposition : relu dans les menus que le produit déclenche (`_menu`), au modèle sans promotion
+ * propre (un menu vient en plus du produit, au texte et sur le visuel).
+ */
+function sfAbRelireMenu(string $shop, array $e, string $produit, int $menu): array
+{
+    $liste = $produit !== '' ? sfAbMenus($shop, $produit) : [];
+    if ($liste === null) { return [$e, 'Les menus de TF Buddy ne se lisent pas pour l’instant : réessayez.']; }
+    $m = null;
+    foreach ($liste as $x) { if ((int) $x['id'] === $menu) { $m = $x; break; } }
+    if ($m === null) { return [$e, 'Ce menu n’est plus ouvert pour ce produit dans votre boutique : choisissez-en un autre.']; }
+    $tpl = sfAbModeles()[(string) ($e['modele'] ?? '')] ?? null;
+    if ($tpl === null || (string) ($tpl['promo']['kind'] ?? 'aucune') !== 'aucune' || ($tpl['product'] ?? 'aucun') !== 'choix' || !empty($tpl['gamme'])) {
+        $sans = sfAbModeleSans();
+        if ($sans === null) { return [$e, 'Le réseau n’ouvre aucun modèle de post sur un produit sans promotion.']; }
+        $e['modele'] = (string) $sans['id'];
+    }
+    unset($e['remise'], $e['prix_promo'], $e['offre']);
+    $e['_menu'] = $m;
     return [$e, null];
 }
 
@@ -518,7 +587,7 @@ function sfAbCle(array $n): string
 {
     $prod = is_array($n['produits'] ?? null) && $n['produits'] ? implode('+', $n['produits']) : (string) ($n['produit'] ?? '');
     return $n['modele'] . '|' . $prod . '|' . ($n['fond'] ?? 'creme') . '|' . ($n['mise'] ?? 'vitrine')
-        . (!empty($n['promotion']['id']) ? '|p' . (int) $n['promotion']['id'] : '');
+        . (!empty($n['promotion']['id']) ? '|p' . (int) $n['promotion']['id'] : '') . (!empty($n['menu']['id']) ? '|m' . (int) $n['menu']['id'] : '');
 }
 
 /**
@@ -549,7 +618,11 @@ function sfAbPrets(string $shop, array $b): array
     $mises = array_values(array_filter($voulues, static fn ($m) => $m !== 'gamme' && !($sansPrix && $m === 'prix')));
     if (!$mises && !in_array('gamme', $voulues, true)) { $mises = ['vitrine']; }
     $gamme = in_array('gamme', $voulues, true) ? sfAbModeleGamme() : null;
-    $modeles = array_values(array_filter(sfCmModeles(), static fn ($m) => ($m['product'] ?? 'aucun') === 'choix'));
+    // Jamais de promotion inventée (11/12/2026, Sam : « ne pas inventer de promotions », « seulement celles dispo dans
+    // TFB ») : les variations ne tirent que les modèles sans remise, offre ni prix promotionnel propres ; ceux-là ne
+    // servent qu'à porter une promotion de TF Buddy (plus bas).
+    $modeles = array_values(array_filter(sfCmModeles(), static fn ($m) => ($m['product'] ?? 'aucun') === 'choix' && empty($m['gamme'])
+        && (string) ($m['promo']['kind'] ?? 'aucune') === 'aucune'));
     usort($modeles, static fn ($a, $b) => (int) ($a['order'] ?? 99) <=> (int) ($b['order'] ?? 99));
     if (!$modeles && $gamme === null) { throw new HttpError(409, 'Le réseau n’ouvre aucun modèle de post sur un produit.'); }
     $tpls = sfAbModeles();
@@ -619,7 +692,23 @@ function sfAbPrets(string $shop, array $b): array
             }
         }
     }
-    return ['prets' => $out, 'reste' => $reste, 'jourApercu' => $jour, 'promotionsLues' => $promosLues];
+    // Un post avec le menu de TF Buddy (11/12/2026), pour chaque produit coché qui en déclenche un : le premier menu, au
+    // modèle sans promotion propre ; le fond et la mise en page d'après ceux du post « avec la promotion ».
+    $menusLus = true;
+    $msans = !empty($b['menus'] ?? $b['promos'] ?? false) && $M > 0 ? sfAbModeleSans() : null;
+    if ($msans !== null) {
+        foreach ($ids as $i => $id) {
+            $liste = sfAbMenus($shop, $id);
+            if ($liste === null) { $menusLus = false; break; }
+            if (!$liste) { continue; }
+            $x = $liste[0];
+            $f = $fonds[($i + $nv + 1) % $F]; $m = $mises[($i + $nv + 1) % $M];
+            if (isset($exclure[$msans['id'] . '|' . $id . '|' . $f . '|' . $m . '|m' . (int) $x['id']])) { continue; }
+            $n = sfAbPrete($shop, ['modele' => (string) $msans['id'], 'produit' => $id, 'fond' => $f, 'mise' => $m, 'sansPrix' => $sansPrix, 'menu' => (int) $x['id']], $jour, $tpls);
+            if ($n !== null) { $out[] = ['jour' => null, 'cle' => sfAbCle($n), 'source' => $permis[$id]] + $n; }
+        }
+    }
+    return ['prets' => $out, 'reste' => $reste, 'jourApercu' => $jour, 'promotionsLues' => $promosLues, 'menusLus' => $menusLus];
 }
 
 /**
