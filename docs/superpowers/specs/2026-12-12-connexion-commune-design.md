@@ -107,8 +107,8 @@ l'application Marketing.
   retiré ni désactivé. Journal (`journalAdd`) de chaque changement.
 - **CRM** : l'écran de connexion propose « Se connecter avec mon téléphone » (vers la page commune, `retour` = le CRM) ;
   `POST /erp/ticket` ; `crm_current_user()` reconnaît `erp_s` (portail `recrutement` exigé) et le relie à un compte
-  `crm_users` par `erp_compte_id`, sinon par le MÊME téléphone (prouvé par le SMS) — jamais par l'e-mail (un compte
-  pourrait en prendre un autre) ; sinon créé, rôle consultant (le rôle administrateur du CRM ne change pas). Les étapes,
+  `crm_users` par `erp_compte_id`, sinon par l'e-mail que la matrice porte (écrit par un administrateur, jamais par la
+  personne) quand ce compte n'est pas encore relié (`crm_users` n'a pas de téléphone) ; sinon créé, rôle consultant (le rôle administrateur du CRM ne change pas). Les étapes,
   l'audit, les rappels gardent leurs ids. `telephone_seule` = 1 : l'e-mail + mot de passe est refusé.
 - **SMS** : `POST /v1/integration/recrutement/sms-connexion` du CRM (jeton de service `X-Service-Token`, avant
   l'authentification) envoie le texte reçu au numéro reçu par SMSAPI — un SMS de connexion seulement (texte qui commence
