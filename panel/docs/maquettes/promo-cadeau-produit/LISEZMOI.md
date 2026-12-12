@@ -23,8 +23,13 @@ La promotion se dit aussi sur les produits qu'il faut acheter, mais toujours ave
 2. « Tout ce qui est lié » › Promotions : son nom, ce qu'il faut acheter et le cadeau, en gris la fin, la boutique et
    « le cadeau est la Baguette Tradition » ;
 3. « En posts » : le post de plus avec la promotion, et elle dans « Promo ▾ » ;
-4. le post : la photo du cannelloni, la baguette en petit dans un rond, la pastille « +1 stokbrood gratis » (jamais
-   « 1 offert » seul), le bandeau « Bij 2 cannelloni · tot … », le texte qui nomme le cadeau. Halle : en néerlandais.
+4. le post : la photo du cannelloni et celle de la baguette, **détourées** (le détourage du Marketing, `socVaDetourer` :
+   plus de carré gris), la pastille « +1 stokbrood gratis » (jamais « 1 offert » seul), le bandeau « Bij 2 cannelloni ·
+   tot … », le texte qui nomme le cadeau. Halle : en néerlandais ;
+5. **sous chaque post avec la promotion, deux interrupteurs** (Sam, 12/12/2026 : « un choix en dessous du post, soigner
+   le détourage, avec ou sans pastille en options ») : « Le cadeau en photo » et « Pastille », allumés par défaut. Sans
+   pastille, le cadeau se dit sous le nom (« +1 stokbrood gratis bij 2 cannelloni ») ; il reste toujours dit quelque
+   part. Les quatre rendus sont en bas de `apres.png`.
 
 Côté baguette, rien ne change (elle garde sa promotion comme aujourd'hui).
 
@@ -33,9 +38,12 @@ Côté baguette, rien ne change (elle garde sa promotion comme aujourd'hui).
 - `sfPromotionsDe` : garder la promotion sur un produit déclencheur quand le cadeau est un autre produit ;
 - `socPromotionNorm` : un `court` / `courtNl` et un libellé du côté de l'acheteur (« +1 baguette offerte »,
   « +1 stokbrood gratis ») quand le produit n'est pas le cadeau ;
-- le dessin du post : la photo du cadeau en petit (si elle existe ; sinon la pastille seule).
+- le dessin du post : la photo du cadeau détourée à côté du produit (sans photo du cadeau, l'interrupteur n'est pas
+  proposé), la pastille facultative, le cadeau sous le nom sans pastille ; deux champs de plus dans une proposition
+  (`cadeau`, `pastille`), relus par le Marketing ;
+- l'écran du dashboard : les deux interrupteurs sous le post (`ipv*` de `dashboard.js`), comme « Prix ».
 
-## Questions
+## Décidé
 
-1. La pastille du produit acheté : « +1 baguette offerte » (proposé) ou « 2 achetés = 1 baguette » ?
-2. La photo du cadeau en petit sur le post : oui, ou la pastille seule ?
+- Photo du cadeau et pastille : deux options sous le post, le détourage soigné (Sam, 12/12/2026).
+- La pastille : « +1 baguette offerte » / « +1 stokbrood gratis » (proposé, pas contredit).
