@@ -92,23 +92,6 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   le bandeau ses dates, le texte son libellé et sa mention ; à la programmation, l'offre est celle de `sfOffres`.
   `…/produits` donne les `promotions` de chaque produit ; `…/prets` prend `sansPrix` et `promos` (un post de plus par
   produit qui en a une, clé `…|p{id}`, `jourApercu` du post).
-  **Le brief et les dix mises en page** (11/12/2026, maquettes consultant_BO `panel/docs/maquettes/assistant-cm-brief`
-  et `posts-modeles`) : `POST …/propositions` reçoit un `brief` (but, produits, prix, promotion, combien et quand,
-  mises en page) et rend le `calcul` du nombre de posts (rythme × semaines, borné par le quota) ; La sélection, La
-  promotion, Le mot du boulanger et Le rendez-vous s'ajoutent à `SOC_VA_MISES` (dix), chacune avec son fond conseillé.
-  Les photos des posts viennent d'abord de la médiathèque de TF Buddy (`src/mediateka.php`).
-  **Le texte des posts en promotion** (11/12/2026, maquette consultant_BO `panel/docs/maquettes/posts-texte-promo`) : une
-  promotion du réseau déjà commencée dit « jusqu'au … » (« tot … ») au texte et au bandeau ; sans dates chez TF Buddy,
-  aucune période n'est écrite ; le libellé finit par un point et la mention ne répète pas les dates que le modèle dit
-  déjà ; une promotion dont le cadeau est un autre produit n'est proposée que sur le produit offert (posts prêts et
-  « Créer un post ») ; une boutique dont la première langue est le néerlandais (Halle) a texte et pastille en
-  néerlandais, publiés en néerlandais seul.
-  **Rien d'inventé : promotions et menus de TF Buddy** (11/12/2026, maquette consultant_BO
-  `panel/docs/maquettes/posts-promos-tfb`) : les posts prêts ne tirent plus « Promotion en % » ni « Offre spéciale » ;
-  ces modèles ne portent plus qu'une promotion de TF Buddy. Une remise ou une offre proposée par Troop ou par un ancien
-  onglet, absente de TF Buddy, est retirée par le serveur. Les menus dont le produit est un déclencheur sont donnés avec
-  le produit (`menus`) ; un post peut porter un menu (son seul numéro, relu et programmé comme l'offre du post), et
-  `…/prets` prépare un post de plus avec le menu. « Créer un post » de l'espace boutique garde sa remise tapée.
   **Le visuel des posts de l'agent, au dessin de Trooper** (`src/visuel_affiche.php`, 10/12/2026, Sam : « Coder A en
   4:5 », maquette consultant_BO `panel/docs/maquettes/posts-visuels-trooper`) : 1080 × 1350, la famille des modèles
   produit-4x5 et annonce-4x5 de Troop, dessinée par des règles (gratuit, le même rendu pour les mêmes données) — cadre
