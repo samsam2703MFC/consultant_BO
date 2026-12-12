@@ -300,6 +300,8 @@ function oaPlanifier(string $shop, array $c, array $reg, array $offres, int $now
 {
     $r = ['envois' => 0, 'relances' => 0, 'appels' => 0, 'annules' => 0];
     $tous = oaPas($shop);
+    // Les offres qui attendent l'accord du siège (12/12/2026, src/offres_plafond.php) : leur envoi n'est pas préparé.
+    $bloquees = function_exists('oplBloquees') ? oplBloquees((int) $shop, $offres) : [];
     foreach ($offres as $o) {
         $id = (int) ($o['id'] ?? 0);
         if ($id <= 0) { continue; }
@@ -316,7 +318,7 @@ function oaPlanifier(string $shop, array $c, array $reg, array $offres, int $now
         $cree = oaT((string) ($o['cree'] ?? ''));
         $d = oaT($reg['depuis']);
         $nouvelle = $cree !== null && $d !== null && $cree >= $d;
-        if ($nouvelle && !array_filter($pas, static fn ($p) => $p['etape'] === 'envoi') && !isset($pas[$id . ':arret']) && !oaPassee($o, $now)) {
+        if ($nouvelle && !isset($bloquees[$id]) && !array_filter($pas, static fn ($p) => $p['etape'] === 'envoi') && !isset($pas[$id . ':arret']) && !oaPassee($o, $now)) {
             $mailOk = $mail !== null && oaPdfOk($o);
             if ($mailOk) { [$ob, $tx] = oaTexte('envoi', 'email', $o, $c, true); oaAjouter($shop, $id, $id . ':envoi:email', 'envoi', 'email', 'a_valider', $mail, $ob, $tx, null, null, $now); $r['envois']++; }
             if ($tel !== null && ($mailOk || $mail === null)) { [$ob, $tx] = oaTexte('envoi', 'sms', $o, $c, $mailOk); oaAjouter($shop, $id, $id . ':envoi:sms', 'envoi', 'sms', 'a_valider', $tel, $ob, $tx, null, null, $now); $r['envois']++; }
@@ -843,6 +845,13 @@ function oaEcrire(string $shop, array $c, array $b, ?int $now = null): array
     $offre = (int) $L[0]['offre_id'];
     foreach ($L as $p) { if ((int) $p['offre_id'] !== $offre) { return bmErreur(422, 'Une offre à la fois.'); } }
     if ($a === 'envoyer') {
+        // Rien ne part d'une offre qui attend l'accord du siège (12/12/2026, src/offres_plafond.php) : l'offre relue dans
+        // TF Buddy. Illisible, l'envoi n'est pas retenu (l'e-mail joint le PDF de TF Buddy, il échouera de lui-même).
+        if (function_exists('oplGarde') && function_exists('ocMienne')) {
+            [$o] = ocMienne((int) $shop, $offre);
+            if ($o === null) { error_log('[offres plafond] offre n° ' . $offre . ' du magasin ' . $shop . ' illisible : envoi sans contrôle du plafond'); }
+            elseif (($g = oplGarde((int) $shop, $o)) !== null) { return bmErreur($g[0], $g[1]); }
+        }
         $res = []; $textes = is_array($b['textes'] ?? null) ? $b['textes'] : [];
         foreach ($L as $p) {
             if (!in_array($p['etat'], ['a_valider', 'echec', 'prevu'], true) || $p['etape'] === 'appeler') { return bmErreur(409, 'Déjà parti, ou plus à envoyer.'); }

@@ -19,6 +19,10 @@ declare(strict_types=1);
  * Ce que dit le service des offres de TF Buddy (OfferService, envoyé le 15/11/2026) : la conversion pose `status` = 1 et
  * exige `pick_up_datetime` ; le PDF exige des produits et un client ; une modification ne remplace les produits que s'il
  * y en a ; ses erreurs rendent 401 même quand ce n'est pas une affaire de droits (FAILED_UPDATE_OFFER…).
+ *
+ * Le plafond de remise du réseau (12/12/2026, src/offres_plafond.php) : la liste porte `plafond` et l'état de l'accord de
+ * chaque offre (`accord`) ; une création ou une modification qui dépasse demande l'accord du siège ; le PDF d'une offre qui
+ * attend répond 409 avec la raison.
  */
 
 const OC_LISTE_TTL = 120;   // la liste gardée deux minutes (le rail en lit le compte) ; une écriture l'oublie
@@ -170,7 +174,10 @@ function ep_offres_client(): array
     }
     $n = ['cours' => 0, 'conv' => 0, 'arch' => 0];
     foreach ($l as $o) { $n[$o['etat']] = ($n[$o['etat']] ?? 0) + 1; }
-    return ['shop' => (string) $shop, 'offres' => $l, 'n' => $n + ['tout' => count($l)], 'lu' => date('H:i', $lu)];
+    $r = ['shop' => (string) $shop, 'offres' => $l, 'n' => $n + ['tout' => count($l)], 'lu' => date('H:i', $lu)];
+    // Le plafond de remise et l'état de l'accord de chaque offre (12/12/2026, src/offres_plafond.php), hors de la liste
+    // gardée : un accord change sans que l'offre change.
+    return function_exists('oplEnrichir') ? oplEnrichir($shop, $r) : $r;
 }
 
 /** L'offre n° $id, relue à l'ERP, si elle est de ce magasin : [offre normalisée | null, code HTTP, erreur]. */
@@ -209,6 +216,8 @@ function ep_offres_client_pdf(): void
     $lang = in_array($_GET['lang'] ?? 'fr', ['fr', 'nl', 'en', 'it', 'pl'], true) ? (string) ($_GET['lang'] ?? 'fr') : 'fr';
     [$o, $code, $err] = ocMienne($shop, $id);
     if ($o === null) { $json($code, (string) $err); }
+    // Le PDF est retenu tant que l'offre attend l'accord du siège (12/12/2026, src/offres_plafond.php).
+    if (function_exists('oplGarde') && ($g = oplGarde($shop, $o)) !== null) { $json($g[0], $g[1]); }
     $r = ErpApi::brut('/offers/' . $id . '/document?lang=' . $lang);
     if ($r['code'] !== 200 || !str_starts_with($r['corps'], '%PDF')) {
         $json($r['code'] === 404 ? 404 : 502, $r['code'] === 404 ? 'TF Buddy ne rend pas le PDF : il faut un client et au moins un produit sur l’offre.' : ocErreur($r, 'le PDF de l’offre'));
@@ -306,10 +315,13 @@ function wr_offres_client(): array
     if ($shop <= 0) { http_response_code(400); return ['error' => 'shop manquant']; }
     if (($e = ocDispo()) !== null) { return $e; }
     $action = (string) ($b['action'] ?? '');
-    $fin = static function (int $shop, int $id): array {
+    // Après l'écriture, l'offre relue : l'accord du siège demandé si la remise dépasse le plafond, ou la demande retirée
+    // (12/12/2026, src/offres_plafond.php : oplApresEcriture), et son état dans la réponse.
+    $fin = static function (int $shop, int $id) use ($action): array {
         ocOublierListe($shop);
         [$o] = $id > 0 ? ocMienne($shop, $id) : [null];
-        return ['ok' => true, 'id' => $id, 'offre' => $o];
+        $r = ['ok' => true, 'id' => $id, 'offre' => $o];
+        return $o !== null && function_exists('oplApresEcriture') ? $r + oplApresEcriture($shop, $o, $action) : $r;
     };
     if ($action === 'creer') {
         [$corps, $err] = ocCorps($shop, is_array($b['offre'] ?? null) ? $b['offre'] : [], true);
@@ -345,6 +357,10 @@ function wr_offres_client(): array
             $w = ErpApi::ecrire('DELETE', '/offers/' . $id);
             if ($w['erreur'] !== null) { http_response_code(502); return ['error' => ocErreur($w, 'la suppression de l’offre')]; }
             ocOublierListe($shop);
+            // Une demande d'accord qui attendait n'a plus d'objet (src/offres_plafond.php) ; une panne n'empêche pas la suppression.
+            if (function_exists('oplRetirerAttente')) {
+                try { oplRetirerAttente($shop, $id); } catch (Throwable $e) { oplJournal('suppression de l’offre n° ' . $id . ' du magasin ' . $shop, $e); }
+            }
             return ['ok' => true, 'id' => $id, 'supprimee' => true];
         case 'convertir':
             if ($o['etat'] === 'conv') { http_response_code(409); return ['error' => 'l’offre est déjà convertie en commande']; }

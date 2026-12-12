@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-12T15:42:57Z",
+ "genere": "2026-12-12T16:04:05Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -1668,6 +1668,48 @@
    ]
   },
   {
+   "chemin": "/dashboard/bureaux-demandes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "clients.js:821"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/bureaux-demandes…",
+     "handler": "bxdRoute",
+     "source": "panel/src/bureaux_demandes.php:221",
+     "resume": "Les routes /dashboard/bureaux-demandes… ; null hors d'elles."
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/bureaux-demandes/meta",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "clients.js:874"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/bureaux-demandes…",
+     "handler": "bxdRoute",
+     "source": "panel/src/bureaux_demandes.php:221",
+     "resume": "Les routes /dashboard/bureaux-demandes… ; null hors d'elles."
+    }
+   ]
+  },
+  {
    "chemin": "/dashboard/bureaux-dev",
    "methodes": [
     "GET"
@@ -1694,7 +1736,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1988"
+    "clients.js:2079"
    ],
    "magasin": true,
    "routes": [
@@ -1737,8 +1779,8 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1387",
-    "clients.js:904"
+    "clients.js:1477",
+    "clients.js:994"
    ],
    "magasin": true,
    "routes": [
@@ -1759,7 +1801,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:2010"
+    "clients.js:2103"
    ],
    "magasin": true,
    "routes": [
@@ -1780,7 +1822,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:2005"
+    "clients.js:2098"
    ],
    "magasin": true,
    "routes": [
@@ -1801,7 +1843,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1991"
+    "clients.js:2082"
    ],
    "magasin": true,
    "routes": [
@@ -1822,7 +1864,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1387"
+    "clients.js:1477"
    ],
    "magasin": true,
    "routes": [
@@ -1864,7 +1906,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:2001"
+    "clients.js:2094"
    ],
    "magasin": true,
    "routes": [
@@ -2017,7 +2059,7 @@
    ],
    "fichiers": [
     "clients.js:164",
-    "clients.js:1647"
+    "clients.js:1737"
    ],
    "magasin": true,
    "routes": [
@@ -2038,10 +2080,10 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1175",
-    "clients.js:1206",
+    "clients.js:1265",
+    "clients.js:1296",
     "clients.js:137",
-    "clients.js:1382",
+    "clients.js:1472",
     "clients.js:160",
     "clients.js:180",
     "clients.js:720",
@@ -2069,7 +2111,7 @@
     "POST"
    ],
    "fichiers": [
-    "clients.js:1826"
+    "clients.js:1916"
    ],
    "magasin": true,
    "routes": [
@@ -2090,9 +2132,9 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1754",
-    "clients.js:1790",
-    "clients.js:1791"
+    "clients.js:1844",
+    "clients.js:1880",
+    "clients.js:1881"
    ],
    "magasin": true,
    "routes": [
@@ -2220,7 +2262,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1576"
+    "clients.js:1666"
    ],
    "magasin": true,
    "routes": [
@@ -2241,7 +2283,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1483"
+    "clients.js:1573"
    ],
    "magasin": true,
    "routes": [
@@ -2262,7 +2304,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1492",
+    "clients.js:1582",
     "livraison.js:333"
    ],
    "magasin": true,
@@ -2284,7 +2326,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1421"
+    "clients.js:1511"
    ],
    "magasin": true,
    "routes": [
@@ -2305,8 +2347,8 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1802",
-    "clients.js:1813",
+    "clients.js:1892",
+    "clients.js:1903",
     "factures.js:981",
     "livraison.js:635"
    ],
@@ -3938,7 +3980,7 @@
      ],
      "chemin": "/exploitation/offres-client",
      "handler": "ep_offres_client",
-     "source": "panel/src/offres_client.php:152",
+     "source": "panel/src/offres_client.php:156",
      "resume": "les offres du magasin, les plus récentes d'abord, et leurs comptes."
     },
     {
@@ -3947,7 +3989,7 @@
      ],
      "chemin": "/exploitation/offres-client",
      "handler": "wr_offres_client",
-     "source": "panel/src/offres_client.php:302",
+     "source": "panel/src/offres_client.php:311",
      "resume": "shop, action: creer | modifier | archiver | reactiver | supprimer | convertir, id?, offre?, …}"
     }
    ]
@@ -3968,7 +4010,7 @@
      ],
      "chemin": "/exploitation/offres-client/employes",
      "handler": "ep_offres_client_employes",
-     "source": "panel/src/offres_client.php:190",
+     "source": "panel/src/offres_client.php:197",
      "resume": "l'équipe du magasin (id, prénom et initiale), pour la conversion."
     }
    ]
@@ -3989,7 +4031,7 @@
      ],
      "chemin": "/exploitation/offres-client/pdf",
      "handler": "ep_offres_client_pdf",
-     "source": "panel/src/offres_client.php:202",
+     "source": "panel/src/offres_client.php:209",
      "resume": "le PDF de TF Buddy, tel quel (sort, puis exit)."
     }
    ]
@@ -4852,7 +4894,7 @@
     "GET"
    ],
    "fichiers": [
-    "clients.js:1225",
+    "clients.js:1315",
     "dashboard.js:11428"
    ],
    "magasin": false,

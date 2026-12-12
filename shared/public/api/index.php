@@ -190,6 +190,7 @@ require __DIR__ . '/../../../shared/src/checklists_codes.php';   // la nomenclat
 require __DIR__ . '/../../../panel/src/revue_soir.php';         // la revue du soir : réglage et sondes (08/11/2026)
 require __DIR__ . '/../../../panel/src/catalogues_magasin.php'; // Mon catalogue du dashboard magasin, relayé au Marketing (14/11/2026)
 require __DIR__ . '/../../../panel/src/offres_client.php';     // Vendre › Offres : les offres de prix aux clients, par l'API de TF Buddy (15/11/2026)
+require __DIR__ . '/../../../panel/src/offres_plafond.php';    // Vendre › Offres : le plafond de remise du réseau et l'accord du siège (12/12/2026, table panel_offre_accord)
 require __DIR__ . '/../../../panel/src/dashboard_marketing.php'; // Marketing › Mon marketing : le hub du marketing d'un magasin (15/11/2026)
 require __DIR__ . '/../../../panel/src/dashboard_version.php';  // La version du dashboard : l'empreinte de son code, pour proposer de recharger (05/12/2026)
 require __DIR__ . '/../../../panel/src/qr_magasin.php';        // Marketing › QR codes : le webshop, Maps et l'avis Google du magasin (03/12/2026)
@@ -588,6 +589,8 @@ function route(string $method, string $path): mixed
     if (($c = bdvRoute($method, $path)) !== null) { return $c; }
     // Vos demandes de bureaux (12/12/2026) : leads Meta et questionnaire du magasin, lecture seule (panel/src/bureaux_demandes.php).
     if (($c = bxdRoute($method, $path)) !== null) { return $c; }
+    // Le plafond de remise des offres (12/12/2026) : l'accord du siège, demandé par le magasin (panel/src/offres_plafond.php).
+    if (($c = oplRoute($method, $path)) !== null) { return $c; }
     // Les bureaux pour Trooper (12/12/2026) : liste légère, détail, relier un lead « à attribuer », sans rien créer (shared/src/trooper_bureaux.php).
     if (($c = tbxRoute($method, $path)) !== null) { return $c; }
     // Les SMS des formulaires bureaux (28/11/2026) : le réglage du magasin et du siège, l'essai (panel/src/sms_formulaires.php).
