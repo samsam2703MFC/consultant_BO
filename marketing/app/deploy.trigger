@@ -32,3 +32,4 @@
 2026-12-12T13:50:02Z Social : produits sans photo marqués (sansPhoto, médiathèque de TF Buddy lue pour ceux sans photo ni dessin, gardée 6 h / 5 min), écartés des posts prêts et du brief (Sam, 12/12/2026)
 2026-12-12T14:09:23Z Social : promotions (bundles compris) et menus des produits du webshop dans la liste des posts prêts ; menus gardés 6 h par boutique (Sam, 12/12/2026)
 2026-12-12T14:22:53Z Social : posts prêts — un post par promotion, bundle et menu de TF Buddy du produit, quatre au plus par produit, au calendrier des posts (Sam, 12/12/2026)
+2026-12-12T14:46:21Z Social : les promotions de TF Buddy lues sur toutes leurs pages (la 2e page de « X acheté → Y » manquait : Cannelloni de Halle), fiches gardées 1 h (Sam, 12/12/2026)

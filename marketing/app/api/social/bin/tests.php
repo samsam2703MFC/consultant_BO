@@ -322,8 +322,14 @@ Tfb::$transport = static function (string $m, string $url, array $h, ?string $bo
             19 => ['id' => 19, 'name' => 'Terminée', 'promotion_type' => 'BUY_X_GET_Y', 'status' => 'ACTIVE', 'valid_to' => '2020-01-01 00:00:00', 'shop_scope_type' => 'ALL_SHOPS',
                 'trigger' => ['quantity' => 1, 'product_ids' => [11]], 'reward' => ['quantity' => 1, 'product_ids' => [11], 'type' => 'FREE']],
         ];
-        if (!empty($mm[2])) { return isset($det[(int) $mm[2]]) ? [200, json_encode(['data' => $det[(int) $mm[2]]])] : [404, '{}']; }
-        $liste = match ($mm[1]) { 'bundles' => [15], 'buy-x-get-y' => [17, 18, 19, 15], default => [] };
+        // La page 2 de « X acheté → Y » (12/12/2026, les Cannelloni de Halle : une promotion au-delà de la première page).
+        $det[20] = ['id' => 20, 'name' => 'Cannelloni 2+1', 'promotion_type' => 'BUY_X_GET_Y', 'status' => 'ACTIVE', 'shop_scope_type' => 'SELECTED_SHOPS', 'shop_ids' => [4],
+            'trigger' => ['quantity' => 2, 'product_ids' => [2110006], 'products' => [['name' => 'Cannelloni - ricotta & épinards']]],
+            'reward' => ['quantity' => 1, 'product_ids' => [2110006], 'products' => [['name' => 'Cannelloni - ricotta & épinards']], 'type' => 'FREE']];
+        if (!empty($mm[2])) { $GLOBALS['tfbPromoFiches'] = ($GLOBALS['tfbPromoFiches'] ?? 0) + 1; return isset($det[(int) $mm[2]]) ? [200, json_encode(['data' => $det[(int) $mm[2]]])] : [404, '{}']; }
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $qp);
+        $page = (int) ($qp['page'] ?? 1);
+        $liste = match ($mm[1]) { 'bundles' => [15], 'buy-x-get-y' => $page === 1 ? [17, 18, 19, 15] : ($page === 2 ? [20] : []), default => [] };
         return [200, json_encode(['items' => array_map(static fn ($i) => array_intersect_key($det[$i], array_flip(['id', 'name', 'promotion_type', 'status'])), $liste), 'pagination' => ['page' => 1]])];
     }
     if ($p === '/api/v1/shops') { return [200, json_encode(['data' => [['id' => 4, 'name' => 'Halle', 'active' => true], ['id' => 5, 'name' => 'Wavre', 'active' => true]]])]; }
@@ -2084,6 +2090,12 @@ $o = socNavOffres(['shop' => '4', 'produit' => '11']);
 check('produit : promotion liée par sa catégorie, avec libellé et portée (ici : pas à Halle)', count($o['promotions']) === 1 && $o['promotions'][0]['id'] === 17 && $o['promotions'][0]['ici'] === false
     && $o['promotions'][0]['libelle'] === '2 Cookies achetés → −1,40 € sur 1 de plus' && $o['promotions'][0]['court'] === '−1,40 €' && $o['promotions'][0]['portee'] === 'Wavre', json_encode($o));
 check('promotions inactives ou terminées : écartées', !in_array(18, array_column($o['promotions'], 'id'), true) && !in_array(19, array_column($o['promotions'], 'id'), true));
+$GLOBALS['tfbPromoFiches'] = 0; socSettingPut('tfb_cache_promos_fiches', null, false);
+$tp20 = array_column(socPromotions(true), null, 'id'); $fiches1 = $GLOBALS['tfbPromoFiches'];
+$tp20b = socPromotions(true); $fiches2 = $GLOBALS['tfbPromoFiches'] - $fiches1;
+check('promotions : toutes les pages de la liste « X acheté → Y » (la 2e porte les Cannelloni 2+1 de Halle) ; une fiche déjà lue ne se relit pas avant 1 h',
+    ($tp20[20]['court'] ?? '') === '2+1' && ($tp20[20]['produits'] ?? []) === [2110006] && ($tp20[20]['shops'] ?? []) === ['4'] && isset($tp20[17], $tp20[15])
+    && $fiches1 >= 3 && $fiches2 === 0 && count($tp20b) === count($tp20), json_encode([array_keys($tp20), $fiches1, $fiches2]));
 $o2 = socNavOffres(['shop' => '4', 'produit' => '12']);
 check('bundle du produit et ses formules (prix de la boutique + supplément)', ($o2['promotions'][0]['libelle'] ?? '') === 'Bundle : 1 × Sandwich jambon = 5,90 €' && $o2['promotions'][0]['ici'] === true
     && count($o2['formules']) === 1 && $o2['formules'][0]['prix'] === 6.4 && str_contains($o2['formules'][0]['libelle'], ': 6,40 €') && $o2['formules'][0]['id'] === 4

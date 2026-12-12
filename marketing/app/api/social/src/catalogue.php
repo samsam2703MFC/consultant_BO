@@ -24,6 +24,8 @@ declare(strict_types=1);
 
 const SOC_NAV_CACHE = 1800;     // catalogue d'une boutique : 30 min
 const SOC_PROMO_CACHE = 900;    // promotions : 15 min
+const SOC_PROMO_FICHES = 3600;  // la fiche d'une promotion, relue après 1 h ou quand la liste dit qu'elle a changé (12/12/2026)
+const SOC_PROMO_PAGES = 30;     // pages d'une liste de promotions lues au plus
 
 /** URL d'une image du webshop (`{url: …}`) ou rien. */
 function socNavImage(mixed $x): ?string
@@ -375,24 +377,66 @@ function socPromotions(bool $forcer = false): array
     if (!Tfb::configured('admin')) { return []; }
     $liste = []; $lus = 0; $derniere = null;
     foreach (['bundles', 'buy-x-get-y', 'quantity', 'scheduled-product-discount'] as $t) {
-        try { foreach (Tfb::liste(Tfb::get('/admin/promotions/' . $t . '?limit=100')) as $x) { if (is_array($x) && !empty($x['id'])) { $liste[(int) $x['id']] = $x; } } $lus++; }
+        try { foreach (socPromoPages($t) as $x) { $liste[(int) $x['id']] = $x; } $lus++; }
         catch (Throwable $e) { $derniere = $e; /* type indisponible */ }
     }
     // Aucune liste lue : TFBuddy ne répond pas (ne pas en conclure qu'il n'y a plus de promotion).
     if ($lus === 0) { throw new TfbError('promotions illisibles' . ($derniere ? ' : ' . $derniere->getMessage() : '')); }
+    // Les fiches déjà lues (12/12/2026) : toutes les pages font des centaines de promotions (65 « Café » chez Halle) ; une
+    // fiche se relit après SOC_PROMO_FICHES (1 h), ou dès que la liste dit qu'elle a changé (`updated_at`).
+    $fiches = socSetting('tfb_cache_promos_fiches');
+    $fiches = is_array($fiches) ? $fiches : [];
+    $gardees = [];
     $out = [];
     foreach ($liste as $id => $x) {
         if (strtoupper((string) ($x['status'] ?? '')) !== 'ACTIVE') { continue; }
-        $type = strtoupper((string) ($x['promotion_type'] ?? ''));
-        $route = match (true) { str_contains($type, 'BUNDLE') => 'bundles', str_contains($type, 'BUY') => 'buy-x-get-y', str_contains($type, 'QUANTITY') => 'quantity', default => 'scheduled-product-discount' };
-        try { $d = Tfb::get('/admin/promotions/' . $route . '/' . $id); $d = is_array($d['data'] ?? null) ? $d['data'] : $d; }
-        catch (Throwable $e) { continue; }
-        if (!is_array($d)) { continue; }
+        $fin = substr((string) ($x['valid_to'] ?? ''), 0, 10);
+        if ($fin !== '' && $fin < date('Y-m-d')) { continue; }  // terminée, dit déjà par la liste
+        $maj = (string) ($x['updated_at'] ?? '');
+        $g = $fiches[$id] ?? null;
+        if (is_array($g) && is_array($g['d'] ?? null) && (string) ($g['u'] ?? '') === $maj && (int) ($g['le'] ?? 0) > time() - SOC_PROMO_FICHES) { $d = $g['d']; }
+        else {
+            $type = strtoupper((string) ($x['promotion_type'] ?? ''));
+            $route = match (true) { str_contains($type, 'BUNDLE') => 'bundles', str_contains($type, 'BUY') => 'buy-x-get-y', str_contains($type, 'QUANTITY') => 'quantity', default => 'scheduled-product-discount' };
+            try { $d = Tfb::get('/admin/promotions/' . $route . '/' . $id); $d = is_array($d['data'] ?? null) ? $d['data'] : $d; }
+            catch (Throwable $e) { continue; }
+            if (!is_array($d)) { continue; }
+            $g = ['u' => $maj, 'le' => time(), 'd' => $d];
+        }
+        $gardees[$id] = $g;
         $n = socPromotionNorm($d + $x);
         if ($n !== null) { $out[] = $n; }
     }
+    socSettingPut('tfb_cache_promos_fiches', $gardees, false);
     socSettingPut('tfb_cache_promos', ['le' => time(), 'items' => $out], false);
     return $out;
+}
+
+/**
+ * Toutes les pages d'une liste de promotions de TF Buddy (12/12/2026, Sam : « je devrais avoir une promotion buy x get y
+ * liée à ce produit » — les Cannelloni de Halle). La liste « X acheté → Y » est paginée (`page`, `limit`, 25 par défaut) :
+ * seule la première page était lue, et les doublons (65 « Café » chez Halle) poussaient les autres plus loin. On suit les
+ * pages jusqu'à la dernière annoncée, sinon tant qu'une page apporte des numéros nouveaux (SOC_PROMO_PAGES au plus) ; une
+ * page suivante illisible garde ce qui est lu. La première illisible : l'erreur remonte (type indisponible).
+ */
+function socPromoPages(string $type): array
+{
+    $base = '/admin/promotions/' . $type . '?limit=100';
+    $c = Tfb::get($base);
+    $vus = [];
+    $prendre = static function ($corps) use (&$vus): int {
+        $n = 0;
+        foreach (Tfb::liste($corps) as $x) { if (is_array($x) && (int) ($x['id'] ?? 0) > 0 && !isset($vus[(int) $x['id']])) { $vus[(int) $x['id']] = $x; $n++; } }
+        return $n;
+    };
+    $prendre($c);
+    $der = is_array($c) ? (int) ($c['last_page'] ?? $c['meta']['last_page'] ?? $c['pagination']['last_page'] ?? $c['pagination']['total_pages'] ?? $c['meta']['total_pages'] ?? 0) : 0;
+    for ($p = 2; $p <= SOC_PROMO_PAGES && $vus !== []; $p++) {
+        if ($der > 0 && $p > $der) { break; }
+        try { if ($prendre(Tfb::get($base . '&page=' . $p)) === 0) { break; } }
+        catch (Throwable $e) { error_log('promotions ' . $type . ' page ' . $p . ' — ' . $e->getMessage()); break; }
+    }
+    return array_values($vus);
 }
 
 /**

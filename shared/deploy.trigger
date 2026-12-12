@@ -709,3 +709,4 @@
 2026-12-12T14:22:53Z Dashboard magasin : un post par promotion, par bundle et par menu de TF Buddy du produit (quatre au plus, les plus proches d'abord), comptés et nommés sous l'interrupteur (Sam, 12/12/2026)
 2026-12-12T13:57:54Z Trooper : jeton Bureaux et routes /trooper/bureaux du cockpit (liste légère sans coordonnées, détail d'un lead ou d'une demande, relier un lead « à attribuer » à un magasin ; rien n'est créé ; Sam, 12/12/2026)
 2026-12-12T14:15:44Z Portails du siège et connexion commune : sélecteur des six portails (Formation en portail à part, Commercial), connexion des consultants par téléphone et SMS, matrice des accès /connexion/comptes/, pages et routes du siège fermées dès qu'un administrateur existe (Sam, 12/12/2026)
+2026-12-12T14:46:21Z Dashboard magasin : toutes les promotions de TF Buddy dans les posts du community manager, pas seulement la première page de la liste (Sam, 12/12/2026)
