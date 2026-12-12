@@ -1,0 +1,378 @@
+{
+  "aConfirmer": [
+    "Photos du 12/12/2026, prises sur l'écran en ligne, en lecture seule, sans PIN ni identifiant : la tablette (Manuel › Manuel opératoire, l'article « Les photos de contrôle » ouvert, la demande du PIN), le catalogue (Médiathèque, la demande du compte de l'ERP) et le lecteur des vidéos du dashboard de Halle (?shop=4, page Semaine, la page du magasin floutée derrière la fenêtre). Aucune réponse du Formateur n'est photographiée : il faut une connexion pour lui parler.",
+    "Le Formateur est-il ouvert en ligne ? Son budget du jour est réglé au back office de Trooper (Budget › « Le Formateur des manuels » ; par défaut 0,50 € par personne, 0,50 € par tablette, 5 € pour le réseau). À 0, la bulle répond « Le Formateur n'est pas encore ouvert sur la tablette : demande-le au siège. » Pas vérifiable sans PIN : l'article ne cite aucun montant.",
+    "Qui peut lui parler dans le catalogue et le dashboard : un compte de l'ERP qui a la fonction « formation_lire » dans Trooper. Sans elle : « La Formation ne t'est pas ouverte dans Troop : demande-le au siège. » Quels profils (franchisé, manager, consultant) l'ont aujourd'hui : à confirmer.",
+    "Le PIN : « Le responsable du magasin le connaît » (texte de la bulle). Une fois donné, la tablette garde son jeton d'appareil ; combien de temps, et ce que ce jeton ouvre d'autre sur la tablette : à confirmer.",
+    "Dans le lecteur du dashboard, la page est donnée au Formateur en français (le dashboard n'a pas de NL) : il répond en français, ou dans la langue de celui qui écrit (son prompt).",
+    "Un document existant est touché : « Le dashboard : les vidéos d'instruction » (art-dash-videos, 0.0.67) dit « Toute la vidéothèque ↗ » en haut du lecteur ; l'écran en ligne dit « Voir dans la médiathèque ↗ » (et « Médiathèque » dans le catalogue). Il ne parle pas non plus du Formateur dans le lecteur.",
+    "Classement : sous-catégorie D6.3 (Formation), comme art-dash-videos ; formations FO-35 (Manuel Opératoire — lecture intégrale) et FO-36 (Outils Franchise Buddy & écosystème IT), comme art-fo-35 et art-fo-36 ; phases opérationnel et formation ; postes P1 à P9, P11 et P12 (P10, candidat franchisé, sans magasin ni tablette : écarté). Compétences : aucune du référentiel v25 ne décrit l'usage du Manuel ou d'un assistant de formation (C-RH.Onboarding vise l'accueil d'un nouveau collaborateur par le responsable) : liste laissée vide. Poste « vente », accès « tous » (bouton Manuel opératoire de la tablette). Durée (« 10 min ») estimée.",
+    "NL : traduction de travail, à relire. Les libellés d'écran sont cités en français dans le NL ; la tablette a les siens en néerlandais (« Pincode van de winkel (6 cijfers) », « De tablet openen », « Een vraag over deze stap? »)."
+  ],
+  "id": "art-formateur",
+  "code": "0.0.86",
+  "type": "Article",
+  "dossier": "04",
+  "version": "1.0",
+  "statut": "a_valider",
+  "langue_origine": "FR",
+  "poste": "vente",
+  "moment": null,
+  "acces": "tous",
+  "duree": "10 min de lecture, avec la tablette ouverte sur l'onglet Manuel",
+  "titre": {
+    "fr": "Le Formateur de Trooper : poser une question sur ce qu'on lit ou regarde",
+    "nl": "De Formateur van Trooper: een vraag stellen over wat je leest of bekijkt"
+  },
+  "objectif": {
+    "fr": "Trouver le Formateur sur la tablette du magasin, dans le catalogue des manuels et dans le lecteur des vidéos du dashboard ; ouvrir la tablette une fois avec le PIN du magasin ; lui demander d'expliquer, de résumer, d'interroger ou de trouver la bonne vidéo ; savoir ce qu'il ne fait pas.",
+    "nl": "De Formateur vinden op de tablet van de winkel, in de catalogus van de handboeken en in de speler van de video's van het dashboard; de tablet één keer openen met de pincode van de winkel; hem vragen uit te leggen, samen te vatten, vragen te stellen of de juiste video te vinden; weten wat hij niet doet."
+  },
+  "pour": {
+    "fr": "Toute l'équipe du magasin sur la tablette (P1 à P9) ; le franchisé, le manager et l'adjoint (P7, P8, P9, P11, P12) aussi dans le catalogue des manuels et dans le lecteur des vidéos du dashboard. À lire après « Le dashboard : les vidéos d'instruction » (0.0.67).",
+    "nl": "Het hele team van de winkel op de tablet (P1 tot P9); de franchisenemer, de manager en de adjunct (P7, P8, P9, P11, P12) ook in de catalogus van de handboeken en in de speler van de video's van het dashboard. Te lezen na « Het dashboard: de instructievideo's » (0.0.67)."
+  },
+  "classement": {
+    "souscat": "D6.3",
+    "phases": [
+      "operationnel",
+      "formation"
+    ],
+    "postes": [
+      "P1",
+      "P2",
+      "P3",
+      "P4",
+      "P5",
+      "P6",
+      "P7",
+      "P8",
+      "P9",
+      "P11",
+      "P12"
+    ],
+    "competences": [],
+    "formations": [
+      "FO-35",
+      "FO-36"
+    ],
+    "checklists": []
+  },
+  "sections": [
+    {
+      "titre": {
+        "fr": "Le Formateur, à quoi il sert",
+        "nl": "De Formateur, waarvoor hij dient"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Un assistant à côté des manuels",
+            "nl": "Een assistent naast de handboeken"
+          },
+          "texte": {
+            "fr": "Le Formateur est un des postes de Trooper, l'assistant du réseau.\nIl aide celui qui lit ou regarde à apprendre son métier.\nIl trouve la bonne vidéo ou le bon article, explique un geste, résume, pose des questions pour vérifier, dit par où commencer.\nIl sait ce qui est ouvert : l'article et sa partie, ou la vidéo.\nIl écrit ; il ne parle pas à voix haute.",
+            "nl": "De Formateur is een van de posten van Trooper, de assistent van het netwerk.\nHij helpt wie leest of kijkt zijn vak te leren.\nHij vindt de juiste video of het juiste artikel, legt een handeling uit, vat samen, stelt vragen om te controleren, zegt waar te beginnen.\nHij weet wat open is: het artikel en zijn deel, of de video.\nHij schrijft; hij spreekt niet hardop."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Trois endroits",
+            "nl": "Drie plaatsen"
+          },
+          "texte": {
+            "fr": "La tablette du magasin : onglet « Manuel », bouton « Manuel opératoire », en français ou en néerlandais.\nLe catalogue des manuels : la « Médiathèque » et le « Manuel opératoire ».\nLe dashboard du magasin, au bureau : le lecteur des vidéos d'instruction, à droite de la vidéo.\nAilleurs (Ouverture, Journée de travail, Fermeture, boutons « Franchisé » et « Consultant ») : pas de Formateur.",
+            "nl": "De tablet van de winkel: tabblad « Manuel », knop « Manuel opératoire », in het Frans of in het Nederlands.\nDe catalogus van de handboeken: de « Médiathèque » en het « Manuel opératoire ».\nHet dashboard van de winkel, op kantoor: de speler van de instructievideo's, rechts van de video.\nElders (Ouverture, Journée de travail, Fermeture, knoppen « Franchisé » en « Consultant »): geen Formateur."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Ce qu'il ne fait pas",
+            "nl": "Wat hij niet doet"
+          },
+          "texte": {
+            "fr": "Il ne répond qu'avec les manuels et les vidéos du réseau, et cite leur lien.\nQuand le Manuel ne dit rien, il le dit, et dit à qui demander (le consultant, le siège).\nNi les chiffres du magasin, ni les commandes, ni les plannings : c'est Trooper, dans sa page à lui.\nUn cas réel d'hygiène (un produit douteux, une température) : il ne tranche pas ; il renvoie à la procédure et au contrôle qualité.\nSur la tablette, il ne demande ni le nom ni rien de personnel.",
+            "nl": "Hij antwoordt alleen met de handboeken en de video's van het netwerk, en geeft hun link.\nAls het handboek niets zegt, zegt hij het, en zegt hij aan wie te vragen (de consultant, de hoofdzetel).\nNoch de cijfers van de winkel, noch de bestellingen, noch de planningen: dat is Trooper, op zijn eigen pagina.\nEen echt hygiënegeval (een twijfelachtig product, een temperatuur): hij beslist niet; hij verwijst naar de procedure en de kwaliteitscontrole.\nOp de tablet vraagt hij noch de naam noch iets persoonlijks."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Sur la tablette du magasin",
+        "nl": "Op de tablet van de winkel"
+      },
+      "etapes": [
+        {
+          "numero": "4",
+          "titre": {
+            "fr": "Sous la liste du Manuel opératoire",
+            "nl": "Onder de lijst van het Manuel opératoire"
+          },
+          "texte": {
+            "fr": "Onglet « Manuel », puis le bouton « Manuel opératoire » (« le métier, pour tous »).\nEn bas à droite, sous la liste : le Formateur, et sa bulle « Bonjour ! Comment puis-je t'aider ? ».\nLe ✕ de la bulle la ferme pour la visite ; le Formateur reste.\nUn toucher sur lui ouvre la conversation : « Par où commencer ? », « Trouver un article », « Une vidéo ».",
+            "nl": "Tabblad « Manuel », dan de knop « Manuel opératoire » (« le métier, pour tous »).\nRechtsonder, onder de lijst: de Formateur, met zijn ballon « Bonjour ! Comment puis-je t'aider ? ».\nHet ✕ van de ballon sluit hem voor dit bezoek; de Formateur blijft.\nEen aanraking op hem opent het gesprek: « Par où commencer ? », « Trouver un article », « Une vidéo »."
+          },
+          "critique": false,
+          "photo": "art-formateur-tablette-liste.jpg",
+          "video": null
+        },
+        {
+          "numero": "5",
+          "titre": {
+            "fr": "Un article ouvert",
+            "nl": "Een open artikel"
+          },
+          "texte": {
+            "fr": "Dans un article du Manuel opératoire : le Formateur au-dessus des gros boutons « Précédente » et « Lu · suivante ».\nSa bulle : « Une question sur cette étape ? ».\nOuvert, il sait l'article et la partie : « Tu lis « … », partie 1 sur 12 ».\nTrois demandes toutes prêtes : « Explique-moi cette étape », « Pose-moi 3 questions », « La vidéo du geste ».\nLa carte de l'étape se replie à gauche, la conversation prend la droite ; tablette en portrait : la conversation en bas.\nLes boutons de l'étape restent actifs : la conversation suit à l'étape suivante.",
+            "nl": "In een artikel van het Manuel opératoire: de Formateur boven de grote knoppen « Précédente » en « Lu · suivante ».\nZijn ballon: « Une question sur cette étape ? ».\nOpen kent hij het artikel en het deel: « Tu lis « … », partie 1 sur 12 ».\nDrie kant-en-klare vragen: « Explique-moi cette étape », « Pose-moi 3 questions », « La vidéo du geste ».\nDe kaart van de stap schuift naar links, het gesprek neemt de rechterkant; tablet rechtop: het gesprek onderaan.\nDe knoppen van de stap blijven actief: het gesprek volgt naar de volgende stap."
+          },
+          "critique": false,
+          "photo": "art-formateur-tablette-article.jpg",
+          "video": null
+        },
+        {
+          "numero": "6",
+          "titre": {
+            "fr": "Le PIN du magasin, une seule fois",
+            "nl": "De pincode van de winkel, één keer"
+          },
+          "texte": {
+            "fr": "Sur la tablette, c'est la tablette qui parle au Formateur, pas une personne.\nLa première fois, la bulle demande : « Pour te répondre, cette tablette doit être ouverte avec le PIN du magasin, une seule fois. Le responsable du magasin le connaît. »\nLe geste : le responsable tape le PIN (« PIN du magasin (6 chiffres) »), puis « Ouvrir la tablette ».\nMoins de 6 chiffres : « Le PIN du magasin a 6 chiffres. »\nEnsuite la tablette garde son ouverture : le PIN n'est plus demandé.\nSans PIN, le Manuel se lit comme avant : seul le Formateur attend.",
+            "nl": "Op de tablet is het de tablet die met de Formateur praat, niet een persoon.\nDe eerste keer vraagt de ballon: « Pour te répondre, cette tablette doit être ouverte avec le PIN du magasin, une seule fois. Le responsable du magasin le connaît. »\nHet gebaar: de verantwoordelijke tikt de pincode (« PIN du magasin (6 chiffres) »), dan « Ouvrir la tablette ».\nMinder dan 6 cijfers: « Le PIN du magasin a 6 chiffres. »\nDaarna blijft de tablet geopend: de pincode wordt niet meer gevraagd.\nZonder pincode leest het handboek zoals voorheen: alleen de Formateur wacht."
+          },
+          "critique": true,
+          "photo": "art-formateur-tablette-pin.jpg",
+          "video": null
+        },
+        {
+          "numero": "7",
+          "titre": {
+            "fr": "Parler avec lui",
+            "nl": "Met hem praten"
+          },
+          "texte": {
+            "fr": "Une demande toute prête, ou écrire dans « Écris au Formateur… », puis Entrée.\nLe micro : la dictée de la tablette, quand elle en a une ; la phrase dite part seule.\nSa réponse : 1 à 3 phrases, le détail en points dessous, puis 2 ou 3 suites en boutons.\nUn lien vers un article l'ouvre sur la tablette ; un lien vers une vidéo ouvre le catalogue des manuels, dans un nouvel onglet.\n↺ : une nouvelle conversation. ✕ ou Échap : il se referme.\nIl répond dans la langue de la tablette (FR ou NL).",
+            "nl": "Een kant-en-klare vraag, of schrijven in « Écris au Formateur… », dan Enter.\nDe microfoon: het dicteren van de tablet, als die het heeft; de uitgesproken zin vertrekt vanzelf.\nZijn antwoord: 1 tot 3 zinnen, de details in punten eronder, dan 2 of 3 vervolgen als knoppen.\nEen link naar een artikel opent het op de tablet; een link naar een video opent de catalogus van de handboeken, in een nieuw tabblad.\n↺: een nieuw gesprek. ✕ of Escape: hij sluit.\nHij antwoordt in de taal van de tablet (FR of NL)."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "8",
+          "titre": {
+            "fr": "Oublié après 10 minutes",
+            "nl": "Vergeten na 10 minuten"
+          },
+          "texte": {
+            "fr": "La tablette est partagée.\n10 minutes sans toucher l'écran : la conversation est oubliée et le Formateur se referme.\nLa question suivante ouvre une conversation neuve.\nRien de ce qui a été dit n'est gardé sur la tablette.",
+            "nl": "De tablet wordt gedeeld.\n10 minuten zonder het scherm aan te raken: het gesprek wordt vergeten en de Formateur sluit.\nDe volgende vraag opent een nieuw gesprek.\nNiets van wat gezegd werd, wordt op de tablet bewaard."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Dans le catalogue des manuels",
+        "nl": "In de catalogus van de handboeken"
+      },
+      "etapes": [
+        {
+          "numero": "9",
+          "titre": {
+            "fr": "La Médiathèque et le Manuel opératoire",
+            "nl": "De Médiathèque en het Manuel opératoire"
+          },
+          "texte": {
+            "fr": "Le catalogue des manuels s'ouvre depuis le dashboard : Formations et suivi › « Manuels à feuilleter ».\nLe Formateur se tient en bas à droite de la « Médiathèque » et du « Manuel opératoire ».\nMédiathèque : « Faire les horaires », « Par où commencer ? », « Demander une vidéo » ; il trouve la bonne vidéo.\nUn article ouvert : « Résume-le en 3 points », « Pose-moi 3 questions », « La vidéo du geste ».\nLes touches tapées dans le Formateur ne tournent pas les pages.",
+            "nl": "De catalogus van de handboeken opent vanuit het dashboard: Formations et suivi › « Manuels à feuilleter ».\nDe Formateur staat rechtsonder in de « Médiathèque » en het « Manuel opératoire ».\nMédiathèque: « Faire les horaires », « Par où commencer ? », « Demander une vidéo »; hij vindt de juiste video.\nEen open artikel: « Résume-le en 3 points », « Pose-moi 3 questions », « La vidéo du geste ».\nDe toetsen getikt in de Formateur slaan de pagina's niet om."
+          },
+          "critique": false,
+          "photo": "art-formateur-mediatheque.jpg",
+          "video": null
+        },
+        {
+          "numero": "10",
+          "titre": {
+            "fr": "Se connecter avec son compte de l'ERP",
+            "nl": "Inloggen met zijn ERP-account"
+          },
+          "texte": {
+            "fr": "Le catalogue ne sait pas qui le lit : le Formateur demande qui parle.\nSa bulle : « Pour te répondre, je dois savoir qui tu es : connecte-toi avec ton compte de l'ERP. »\nLe geste : « Téléphone (04…) », « Mot de passe », puis « Me connecter ».\nLa même connexion vaut dans le lecteur des vidéos du dashboard.",
+            "nl": "De catalogus weet niet wie hem leest: de Formateur vraagt wie er praat.\nZijn ballon: « Pour te répondre, je dois savoir qui tu es : connecte-toi avec ton compte de l'ERP. »\nHet gebaar: « Téléphone (04…) », « Mot de passe », dan « Me connecter ».\nDezelfde aanmelding geldt in de speler van de video's van het dashboard."
+          },
+          "critique": false,
+          "photo": "art-formateur-mediatheque-connexion.jpg",
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Dans le lecteur des vidéos du dashboard",
+        "nl": "In de speler van de video's van het dashboard"
+      },
+      "etapes": [
+        {
+          "numero": "11",
+          "titre": {
+            "fr": "Une colonne à droite de la vidéo",
+            "nl": "Een kolom rechts van de video"
+          },
+          "texte": {
+            "fr": "Le lecteur s'ouvre par le carré des vidéos du rail ou par l'icône vidéo à côté du titre d'une page (au bureau ; rien au téléphone).\nÀ droite de la vidéo : le Formateur, et sa bulle « Une question sur cette vidéo ? ».\nUn clic : la conversation s'élargit ; la vidéo rapetisse, entière, et continue.\nIl sait quelle vidéo est ouverte : « Tu regardes « … » ».\nTrois demandes : « Résume la vidéo », « Pose-moi 3 questions », « L'article du Manuel ».\nÉcran étroit (moins de 1000 px) : le Formateur passe sous la vidéo.",
+            "nl": "De speler opent via het vierkantje van de video's in de rail of via het video-icoon naast de titel van een pagina (op kantoor; niets op de telefoon).\nRechts van de video: de Formateur, met zijn ballon « Une question sur cette vidéo ? ».\nEen klik: het gesprek wordt breder; de video wordt kleiner, blijft heel en speelt verder.\nHij weet welke video open is: « Tu regardes « … » ».\nDrie vragen: « Résume la vidéo », « Pose-moi 3 questions », « L'article du Manuel ».\nSmal scherm (minder dan 1000 px): de Formateur komt onder de video."
+          },
+          "critique": false,
+          "photo": "art-formateur-lecteur.jpg",
+          "video": null
+        },
+        {
+          "numero": "12",
+          "titre": {
+            "fr": "Ses liens",
+            "nl": "Zijn links"
+          },
+          "texte": {
+            "fr": "Une vidéo qu'il cite s'ouvre dans le même lecteur ; la conversation reste.\nUn article qu'il cite s'ouvre dans le catalogue des manuels, dans un nouvel onglet.\nLe geste : ouvrir d'abord la vidéo de la page dont on a besoin, puis lui poser la question.",
+            "nl": "Een video die hij noemt, opent in dezelfde speler; het gesprek blijft.\nEen artikel dat hij noemt, opent in de catalogus van de handboeken, in een nieuw tabblad.\nHet gebaar: eerst de video van de nodige pagina openen, dan hem de vraag stellen."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    }
+  ],
+  "points_critiques": [
+    {
+      "fr": "Sur la tablette, le PIN du magasin est demandé une seule fois, par le responsable ; la lecture du Manuel reste ouverte sans PIN.",
+      "nl": "Op de tablet wordt de pincode van de winkel één keer gevraagd, door de verantwoordelijke; het handboek lezen blijft open zonder pincode."
+    },
+    {
+      "fr": "10 minutes sans toucher l'écran : la conversation de la tablette est oubliée.",
+      "nl": "10 minuten zonder het scherm aan te raken: het gesprek op de tablet wordt vergeten."
+    },
+    {
+      "fr": "Le Formateur ne répond qu'avec les manuels et les vidéos du réseau : ni chiffres du magasin, ni commandes, ni plannings.",
+      "nl": "De Formateur antwoordt alleen met de handboeken en de video's van het netwerk: geen cijfers van de winkel, geen bestellingen, geen planningen."
+    },
+    {
+      "fr": "Un cas réel d'hygiène ne se règle pas avec lui : la procédure et le contrôle qualité décident.",
+      "nl": "Een echt hygiënegeval wordt niet met hem geregeld: de procedure en de kwaliteitscontrole beslissen."
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "fr": "Sur la tablette, où se trouve le Formateur ?",
+        "nl": "Waar staat de Formateur op de tablet?"
+      },
+      "choix": {
+        "fr": [
+          "Dans l'onglet Ouverture",
+          "Dans Manuel › Manuel opératoire",
+          "Dans Manuel › Franchisé"
+        ],
+        "nl": [
+          "In het tabblad Ouverture",
+          "In Manuel › Manuel opératoire",
+          "In Manuel › Franchisé"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "La bulle du Formateur demande le PIN du magasin. Que se passe-t-il ensuite ?",
+        "nl": "De ballon van de Formateur vraagt de pincode van de winkel. Wat gebeurt er daarna?"
+      },
+      "choix": {
+        "fr": [
+          "Le PIN est redemandé à chaque question",
+          "Chaque équipier tape son propre PIN",
+          "Le responsable le tape une fois ; la tablette reste ouverte au Formateur"
+        ],
+        "nl": [
+          "De pincode wordt bij elke vraag opnieuw gevraagd",
+          "Elke medewerker tikt zijn eigen pincode",
+          "De verantwoordelijke tikt hem één keer; de tablet blijft open voor de Formateur"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Personne ne touche la tablette pendant 10 minutes. Et la conversation ?",
+        "nl": "Niemand raakt de tablet 10 minuten aan. En het gesprek?"
+      },
+      "choix": {
+        "fr": [
+          "Elle est oubliée",
+          "Elle est envoyée au responsable",
+          "Elle reste ouverte jusqu'au soir"
+        ],
+        "nl": [
+          "Het wordt vergeten",
+          "Het wordt naar de verantwoordelijke gestuurd",
+          "Het blijft open tot 's avonds"
+        ]
+      },
+      "bonne": 0
+    },
+    {
+      "question": {
+        "fr": "Que demander au Formateur ?",
+        "nl": "Wat vraag je aan de Formateur?"
+      },
+      "choix": {
+        "fr": [
+          "Le chiffre d'affaires d'hier",
+          "Le planning de la semaine",
+          "D'expliquer l'étape qu'on lit"
+        ],
+        "nl": [
+          "De omzet van gisteren",
+          "De planning van de week",
+          "De stap uitleggen die je leest"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Dans le lecteur des vidéos du dashboard, que demande la bulle au premier clic, sans connexion ?",
+        "nl": "In de speler van de video's van het dashboard, wat vraagt de ballon bij de eerste klik, zonder aanmelding?"
+      },
+      "choix": {
+        "fr": [
+          "Le PIN du magasin",
+          "Le téléphone et le mot de passe de l'ERP",
+          "Rien : il répond tout de suite"
+        ],
+        "nl": [
+          "De pincode van de winkel",
+          "De telefoon en het wachtwoord van de ERP",
+          "Niets: hij antwoordt meteen"
+        ]
+      },
+      "bonne": 1
+    }
+  ]
+}
