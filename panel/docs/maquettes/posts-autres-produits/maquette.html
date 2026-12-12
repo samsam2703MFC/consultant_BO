@@ -63,6 +63,14 @@
   .lbl{position:absolute;font-size:12px;color:var(--accent,#8D1D2C);background:#fff;border:1px solid var(--accent,#8D1D2C);border-radius:6px;padding:4px 8px}
   .titre-maq{width:1560px;margin:24px auto 0;font-size:13px;color:var(--muted,#7A7068)}
   .titre-maq b{color:var(--ink,#232220);font-weight:500;font-size:15px;display:block;margin-bottom:2px}
+  .r .choix span.sel{border-color:var(--accent,#8D1D2C);color:var(--accent,#8D1D2C);background:rgba(141,29,44,.05)}
+  .r .choix span small{display:block;color:var(--muted,#7A7068);font-size:11px}
+  .r .choix span.txt{flex-direction:column;align-items:flex-start;gap:0}
+  table.brief{width:100%;border-collapse:collapse;margin-top:16px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;font-size:14px}
+  table.brief td{padding:12px 14px;border-bottom:1px solid var(--color-border-tertiary,#E6E0D8)}
+  table.brief td.k{color:var(--muted,#7A7068);width:180px}
+  table.brief td.attente{color:var(--accent,#8D1D2C)}table.brief td.vide{color:var(--muted,#7A7068)}
+  table.brief a{color:var(--accent,#8D1D2C);font-size:13px}table.brief td:last-child{text-align:right}
 </style>
 </head>
 <body>
@@ -75,6 +83,11 @@
 const v = new URLSearchParams(location.search).get('v') || 'apres1';
 const I = n => `img/${n}.webp`;
 const pr = (img, nom, prix, on, extra) => `<label class="ipv-pr${on ? ' on' : ''}"><input type="checkbox"${on ? ' checked' : ''}><img alt="" src="${I(img)}"><span>${nom}<small>${prix} €${extra ? `<span class="pr-promo">${extra}</span>` : ''}</small></span></label>`;
+const titresBrief = {
+  brief0: ['Avant 5 · Le brief, « Les produits »', 'Aujourd’hui : la gamme en cours, les campagnes du réseau ou « Choisissez pour moi ».'],
+  brief1: ['Après 5 · Le brief, « Les produits », même ouverture', 'La gamme du moment, vos meilleures ventes d’un clic, une catégorie, ou l’écrire ; tout ce qui est au webshop du magasin.'],
+};
+if (v.startsWith('brief')) { briefRendre(); } else {
 const titres = {
   apres1: ['Après 1 · Un autre produit, sans rien taper', 'Sous la gamme et les campagnes : les meilleures ventes du magasin d’un clic, ou une catégorie, ou chercher.'],
   apres2: ['Après 2 · Une catégorie ouverte', 'Un clic sur « Viennoiserie » : ses produits, et « toute la catégorie » pour un post « La gamme ».'],
@@ -175,6 +188,35 @@ const reglages = `<div class="pp-ligne" style="margin-top:18px"><button type="bu
 document.getElementById('rep').innerHTML = `<div class="onglets"><span class="on">Sa réponse</span><span>À faire · 3</span><span>Réseaux sociaux</span></div>
   <h2>Que mettent vos posts en avant ?</h2><p class="lede">${intro}</p>${corps}${reglages}
   <div class="ia-pied-posts"><span>Rien ne part avant « Programmer ».</span><span class="b"><button type="button" class="db-btn prim"${pied[0].startsWith('aucun') ? ' disabled' : ''}>${pied[1]}</button></span></div>`;
+}
+/* Le brief : la question « Les produits » (avant : la gamme et les campagnes ; après : la même ouverture que la liste). */
+function briefRendre() {
+  document.getElementById('titre').innerHTML = `<b>${titresBrief[v][0]}</b>${titresBrief[v][1]}`;
+  const apres = v === 'brief1';
+  const o = (t, s, on) => `<span class="txt${on ? ' sel' : ''}">${t}${s ? `<small>${s}</small>` : ''}</span>`;
+  const op = (img, nom, on) => `<span class="${on ? 'sel' : ''}"><img alt="" src="${I(img)}">${nom}</span>`;
+  const q = apres
+    ? `<div class="r">Quels produits on met en avant ?
+        <p class="m" style="margin:8px 0 4px">La gamme du moment</p>
+        <div class="choix">${o('Noël &amp; Nouvel An', '11 produits · gamme en cours')}${o('Épiphanie', '1 produit · gamme en cours')}</div>
+        <p class="m" style="margin:10px 0 4px">Vos meilleures ventes</p>
+        <div class="choix">${op('croissant', 'Croissant', true)}${op('pain-chocolat', 'Pain au Chocolat')}${op('brownies', 'Brownies', true)}${op('eclair-chocolat', 'Éclair chocolat')}${op('tarte-fromage', 'Tarte au Fromage')}${op('pistolet', 'Pistolet')}</div>
+        <p class="m" style="margin:10px 0 4px">Une catégorie</p>
+        <div class="choix">${['Viennoiserie', 'Boulangerie', 'Pâtisserie', 'Tartes', 'Traiteur', 'Quiches'].map(c => o(c)).join('')}</div>
+        <div class="choix">${o('Choisissez pour moi', 'vos meilleures ventes')}</div>
+        <p class="m" style="margin:10px 0 0">Ou écrivez-le en bas : « les couques », « le pain ».</p>
+        <div class="choix"><span class="txt prim">C’est bon · 2 produits</span></div></div>`
+    : `<div class="r">Quels produits on met en avant ? Je prends dans la gamme en cours et les campagnes du réseau.
+        <div class="choix">${o('Noël &amp; Nouvel An', '11 produits · gamme en cours')}${o('Épiphanie', '1 produit · gamme en cours')}${o('Choisissez pour moi', 'dans tout ce qui est permis', true)}</div></div>`;
+  document.getElementById('agent').innerHTML = `<header><span class="ava">🤖</span><span><b>Community manager</b><small>pas content</small><small>Facebook, Instagram, avis Google</small></span></header>
+    <div class="fil"><span class="chip">Publier les posts de la semaine</span><div class="q">Vendre plus d’un produit</div>${q}</div>
+    <div class="saisie"><span class="c">Écrivez à Community manager…</span><span class="bt">🎤</span><span class="bt prim">→</span></div>`;
+  const L = (k, val, cl) => `<tr><td class="k${cl ? ' ' + cl : ''}">${k}</td><td class="${cl || ''}">${val}</td><td>${cl === 'attente' ? '' : '<a href="#">changer</a>'}</td></tr>`;
+  document.getElementById('rep').innerHTML = `<div class="onglets"><span class="on">Sa réponse</span><span>À faire · 3</span><span>Réseaux sociaux</span></div>
+    <h2>Le brief de vos posts</h2><p class="lede">Je vous pose mes questions à gauche, puis je calcule combien de posts il faut et je les prépare.</p>
+    <table class="brief">${L('Le but', 'Vendre plus d’un produit')}${L('Les produits', apres ? 'Croissant, Brownies' : 'je vous le demande ←', apres ? '' : 'attente')}${L('Le prix', 'à venir', 'vide')}${L('Une promotion', 'à venir', 'vide')}${L('Combien, quand', 'à venir', 'vide')}${L('Le style', 'à venir', 'vide')}</table>
+    <div class="ia-pied-posts"><span>Rien n’est préparé avant la fin du brief.</span><span class="b"><button type="button" class="db-btn">Partir d’un modèle</button></span></div>`;
+}
 </script>
 </body>
 </html>

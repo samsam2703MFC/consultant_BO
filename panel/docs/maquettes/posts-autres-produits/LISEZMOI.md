@@ -15,6 +15,8 @@ Aujourd'hui (`ipvEcranProduits`, `dashboard.js`) : seulement la gamme en cours e
 | Après 2 : **une catégorie ouverte** — ses produits les plus vendus d'abord, et « Toute la viennoiserie » = 1 post « La gamme » avec les 3 plus vendues | `apres-2-une-categorie.png` |
 | Après 3 : **le dire à l'agent** — « des posts sur les croissants et les couques, sans prix » : l'agent coche à droite (bloc « Demandés dans le chat »), éteint le prix ; même suite, « Créer les posts » | `apres-3-par-le-chat.png` |
 | Après 4 : **l'agent demande quand ce n'est pas clair** — « le pain » : les trois pains les plus vendus en boutons, ou « Tous les pains » | `apres-4-l-agent-demande.png` |
+| Avant 5 : **le brief, « Les produits »** — la gamme en cours, les campagnes du réseau, « Choisissez pour moi » (dessiné d'après `iabQuestion`) | `avant-5-brief-produits.png` |
+| Après 5 : **le brief, même ouverture** — la gamme du moment, les meilleures ventes d'un clic, une catégorie, « Choisissez pour moi » (les meilleures ventes), ou l'écrire en bas | `apres-5-brief-produits.png` |
 
 Données réelles de Halle (4) lues par l'API de TF Buddy le 12/12/2026, en lecture seule :
 `/shops/4/products/available?include=webshop` (produits au webshop, catégories, photo du webshop) et
@@ -40,7 +42,16 @@ prix, variations, posts prêts, calendrier, « Programmer ».
   champ de plus à la FIN d'`amSchema` (`produits` : les noms compris), que le serveur rapproche des produits du webshop du
   magasin ; rien d'autre n'entre (pas de produit inventé). Plusieurs possibles : l'agent demande.
 
-## Questions
+## Réponses de Sam (12/12/2026)
+
+- **Quels produits** : ceux du webshop du magasin.
+- **Le réseau** : « si c'est en webshop, c'est dans la gamme » — un produit au webshop du magasin se met en avant comme
+  un produit de la gamme en cours, sans validation de plus (les règles de « Créer un post » restent : quota, heures,
+  validation du réseau quand elle s'applique).
+- **Le brief** : oui, même ouverture (après 5).
+- Reste : la liste et le chat ensemble, ou l'un seulement ?
+
+## Questions (posées le 12/12/2026)
 
 1. **Les deux** (liste et chat, recommandé), ou seulement l'un ?
 2. **Quels produits** : tout ce qui est au webshop du magasin (recommandé), ou tout ce qui est en caisse ?
