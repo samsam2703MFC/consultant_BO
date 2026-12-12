@@ -56,6 +56,24 @@ function sf_dossier_recevoir(array $c): array
     $candId = (int) ($c['candId'] ?? 0);
     $nom = trim((string) ($c['nom'] ?? ''));
     if ($candId <= 0 || $nom === '') { return ['code' => 422, 'error' => 'candidat']; }
+    // Un seul passage à la fois pour un même nom : la vérification d'homonyme, l'insertion et le countdown se suivent sous verrou.
+    $pdo = db();
+    $verrou = 'sf_nom:' . substr(sha1(mb_strtolower($nom)), 0, 32);
+    $st = $pdo->prepare('SELECT GET_LOCK(?, ?)');
+    $st->execute([$verrou, sf_verrou_delai()]);
+    if ((int) $st->fetchColumn() !== 1) { return ['code' => 503, 'error' => 'occupe']; }
+    try { return sf_dossier_recevoir_verrouille($c, $candId, $nom); }
+    finally { $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$verrou]); }
+}
+
+/** L'attente du verrou de nom, en secondes (réglable seulement par les tests). */
+function sf_verrou_delai(): int
+{
+    return defined('SF_TESTS') && isset($GLOBALS['SF_VERROU_DELAI']) ? (int) $GLOBALS['SF_VERROU_DELAI'] : 10;
+}
+
+function sf_dossier_recevoir_verrouille(array $c, int $candId, string $nom): array
+{
     $pdo = db();
     $lang = in_array($c['lang'] ?? '', ['fr', 'nl', 'en'], true) ? (string) $c['lang'] : 'fr';
     $oppId = (int) ($c['oppId'] ?? 0) ?: null;
@@ -64,8 +82,7 @@ function sf_dossier_recevoir(array $c): array
     $d = sf_dossier_par_cand($candId);
     $cree = false;
     if ($d === null) {
-        $autre = sf_dossier($nom);
-        if ($autre !== null) { return ['code' => 409, 'error' => 'homonyme']; }   // tout se range par le NOM : jamais deux dossiers du même nom
+        if (sf_dossier($nom) !== null) { return ['code' => 409, 'error' => 'homonyme']; }   // tout se range par le NOM : jamais deux dossiers du même nom
         try {
             $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, opp_id, ville, consultant, signe_le, etape_idx, statut) VALUES (?,?,?,?,?,?,?,?,?,0,\'ouvert\')')
                 ->execute([$candId, mb_substr($nom, 0, 160), mb_substr(trim((string) ($c['email'] ?? '')), 0, 190) ?: null,
@@ -81,16 +98,30 @@ function sf_dossier_recevoir(array $c): array
     }
     $nomDossier = (string) $d['nom'];
     $cd = sf_countdown_de($nomDossier);
+    if ($cree && $cd !== null) {
+        // Un countdown de ce nom existe sans dossier : jamais adopté, un humain tranche.
+        $pdo->prepare('DELETE FROM for_sf_dossiers WHERE id = ?')->execute([(int) $d['id']]);
+        audit_log('dossier_refuse_countdown_existant', 'dossier', $nomDossier, ['cand' => $candId, 'countdown' => (int) $cd['id']]);
+        return ['code' => 409, 'error' => 'countdown_existant', 'countdownId' => (int) $cd['id']];
+    }
     if ($cd === null) {
-        $r = cdn_projet_creer($nomDossier, 'Recrutement (CRM)', ['oppId' => $oppId ?? ($d['opp_id'] !== null ? (int) $d['opp_id'] : null), 'ouverture' => $ouverture,
-            'lang' => $lang, 'consultant' => $consultant]);
+        try {
+            $r = cdn_projet_creer($nomDossier, 'Recrutement (CRM)', ['oppId' => $oppId ?? ($d['opp_id'] !== null ? (int) $d['opp_id'] : null), 'ouverture' => $ouverture,
+                'lang' => $lang, 'consultant' => $consultant]);
+        } catch (\PDOException $e) {
+            if ((string) $e->getCode() !== '23000') { throw $e; }
+            $r = [];   // un rejeu simultané a créé le countdown : relu ci-dessous
+        }
         if (isset($r['error'])) {
             if ($cree) { $pdo->prepare('DELETE FROM for_sf_dossiers WHERE id = ?')->execute([(int) $d['id']]); }
             return ['code' => (int) ($r['code'] ?? 422), 'error' => (string) $r['error']];
         }
         $cd = sf_countdown_de($nomDossier);
     }
-    if ($cd === null) { return ['code' => 500, 'error' => 'countdown']; }
+    if ($cd === null) {
+        if ($cree) { $pdo->prepare('DELETE FROM for_sf_dossiers WHERE id = ?')->execute([(int) $d['id']]); }
+        return ['code' => 500, 'error' => 'countdown'];
+    }
     audit_log($cree ? 'dossier_recu' : 'dossier_rejoue', 'dossier', $nomDossier, ['cand' => $candId]);
     return ['id' => (int) $d['id'], 'cree' => $cree, 'pin' => (string) $cd['pin'], 'lien' => cdn_lien_direct((string) $cd['pin']), 'countdownId' => (int) $cd['id']];
 }
@@ -142,6 +173,11 @@ function sf_dossier_maj(int $candId, array $c): array
         $pris = $pdo->prepare('SELECT COUNT(*) FROM for_sf_dossiers WHERE nom = ? AND id <> ?');
         $pris->execute([$nouveau, (int) $d['id']]);
         if ((int) $pris->fetchColumn() > 0) { return ['code' => 409, 'error' => 'homonyme']; }
+        foreach (['for_cdn_projets', 'for_fmt_suivis', 'for_exam_ouverture', 'for_gd_equipe'] as $t) {
+            $pris = $pdo->prepare("SELECT COUNT(*) FROM $t WHERE prospect = ?");
+            $pris->execute([$nouveau]);
+            if ((int) $pris->fetchColumn() > 0) { return ['code' => 409, 'error' => 'homonyme']; }
+        }
     }
     $pdo->beginTransaction();
     try {

@@ -64,7 +64,6 @@ function accesMode(): string { return $GLOBALS['ACCES_MODE'] ?? 'console'; }
 function accesIdentite(): ?array { return $GLOBALS['ACCES_ID'] ?? null; }
 function foRefus(int $code, string $msg): array { http_response_code($code); return ['error' => $msg]; }
 function erpJetonServiceOk(): bool { return !empty($GLOBALS['JETON_OK']); }
-function erpRouteIntegration(string $m, string $p): bool { return false; }   // remplacée plus bas par la vraie (shared/src/erp_cles.php)
 
 require __DIR__ . '/../../shared/src/doc.php';
 require __DIR__ . '/../../shared/src/push.php';
@@ -542,6 +541,15 @@ $ecl = $sec('erp_cles.php');
 $v('routes : erpRouteIntegration cite les chemins d\'intégration', str_contains($ecl, '/formation/suivi-franchise/integration/') && str_contains($ecl, "'PUT', 'DELETE'"));
 $tro = $sec('trooper_service.php');
 $v('routes : Trooper — tout /formation/suivi-franchise fermé', substr_count($tro, 'formation/suivi-franchise') >= 2);
+// La vraie erpRouteIntegration (shared/src/erp_cles.php), chargée dans un processus à part (ses dépendances sont ici des doublures).
+$px = '/formation/suivi-franchise/integration';
+$cas = [['POST', "$px/dossiers", 1], ['GET', "$px/dossiers/42", 1], ['PUT', "$px/dossiers/42", 1], ['DELETE', "$px/dossiers/42", 1], ['GET', "$px/emplacement/5", 1],
+    ['GET', "$px/guide/42", 1], ['GET', "$px/formateurs/42", 1], ['GET', '/formation/suivi-franchise/countdown', 0], ['POST', '/formation/suivi-franchise/countdown', 0],
+    ['GET', "$px/dossiers/42/x", 0], ['PUT', "$px/dossiers", 0], ['POST', "$px/dossiers/42", 0], ['DELETE', "$px/guide/42", 0], ['GET', "$px/dossiers/abc", 0]];
+$code = 'require ' . var_export(__DIR__ . '/../../shared/src/erp_cles.php', true) . '; foreach (json_decode($argv[1], true) as [$m, $p, $a]) echo (erpRouteIntegration($m, $p) ? 1 : 0) === $a ? "." : "X$m $p
+";';
+exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' ' . escapeshellarg(json_encode($cas)) . ' 2>&1', $eo);
+$v('routes : vraie erpRouteIntegration — chaque chemin d\'intégration admis, session et suffixes refusés', implode('', $eo) === str_repeat('.', count($cas)), implode(' | ', $eo));
 $I = '/formation/suivi-franchise/integration/dossiers';
 $GLOBALS['JETON_OK'] = false; http_response_code(200);
 $r = sfRouteIntegration('POST', $I);
@@ -564,6 +572,26 @@ $r2 = sfRouteIntegration('POST', $I);
 $v('routes : rejeu (même candId) ⇒ même dossier, cree false, même PIN, un seul countdown',
     ($r2['cree'] ?? null) === false && $r2['id'] === $r1['id'] && $r2['pin'] === $r1['pin'] && $r2['countdownId'] === $r1['countdownId']
     && (int) Db::row("SELECT COUNT(*) n FROM for_sf_dossiers WHERE cand_id = 42")['n'] === 1 && (int) Db::row("SELECT COUNT(*) n FROM for_cdn_projets WHERE prospect = 'Karim Benali'")['n'] === 1);
+// Un countdown orphelin du même nom : jamais adopté
+Db::exec("INSERT INTO for_cdn_projets (prospect, nom) VALUES ('Orphelin Nom', 'x')");
+$idOrph = (int) Db::pdo()->lastInsertId();
+$GLOBALS['CORPS'] = ['candId' => 77, 'nom' => 'Orphelin Nom']; http_response_code(200);
+$ro = sfRouteIntegration('POST', $I);
+$v('routes : countdown orphelin du même nom ⇒ 409 countdown_existant, aucun dossier', http_response_code() === 409 && ($ro['error'] ?? '') === 'countdown_existant'
+    && ($ro['countdownId'] ?? 0) === $idOrph && Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 77') === null && (int) Db::row("SELECT COUNT(*) n FROM for_cdn_projets WHERE prospect = 'Orphelin Nom'")['n'] === 1);
+Db::exec('DELETE FROM for_cdn_projets WHERE id = ?', [$idOrph]);
+// Le verrou du nom tenu par une autre connexion : l'appel échoue proprement, rien n'est inséré
+$autre = new PDO((string) getenv('SF_TEST_DSN'), (string) getenv('SF_TEST_USER'), (string) getenv('SF_TEST_PASS'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$nomV = 'Verrou Test';
+$autre->prepare('SELECT GET_LOCK(?, 1)')->execute(['sf_nom:' . substr(sha1(mb_strtolower($nomV)), 0, 32)]);
+$GLOBALS['SF_VERROU_DELAI'] = 1; $GLOBALS['CORPS'] = ['candId' => 78, 'nom' => $nomV]; http_response_code(200);
+$rv = sfRouteIntegration('POST', $I);
+$v('routes : nom verrouillé par une autre connexion ⇒ 503 occupé, aucune insertion', http_response_code() === 503 && ($rv['error'] ?? '') === 'occupe' && Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 78') === null);
+$autre->prepare('SELECT RELEASE_LOCK(?)')->execute(['sf_nom:' . substr(sha1(mb_strtolower($nomV)), 0, 32)]);
+http_response_code(200);
+$rv = sfRouteIntegration('POST', $I);
+$v('routes : verrou relâché ⇒ le dossier se crée (et le verrou est rendu)', ($rv['cree'] ?? null) === true);
+sfRouteIntegration('DELETE', $I . '/78'); unset($GLOBALS['SF_VERROU_DELAI']);
 $GLOBALS['CORPS'] = ['candId' => 43, 'nom' => 'Karim Benali']; http_response_code(200);
 $rh = sfRouteIntegration('POST', $I);
 $v('routes : homonyme d\'un autre candidat ⇒ 409, rien créé', http_response_code() === 409 && ($rh['error'] ?? '') === 'homonyme' && Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 43') === null);
@@ -610,6 +638,11 @@ $v('routes : PUT : le PIN et le lien suivent', sfRouteIntegration('GET', $I . '/
 $GLOBALS['CORPS'] = ['nom' => 'Claire Test']; http_response_code(200);
 sfRouteIntegration('PUT', $I . '/42');
 $v('routes : PUT vers un nom déjà pris ⇒ 409, rien changé', http_response_code() === 409 && Db::row('SELECT nom FROM for_sf_dossiers WHERE cand_id = 42')['nom'] === 'Karim Benali-Diallo');
+Db::exec("INSERT INTO for_gd_equipe (prospect, nom, cree_le) VALUES ('Nom Occupé', 'E', NOW())");
+$GLOBALS['CORPS'] = ['nom' => 'Nom Occupé']; http_response_code(200);
+sfRouteIntegration('PUT', $I . '/42');
+$v('routes : PUT vers un nom déjà rangé ailleurs (for_gd_equipe) ⇒ 409', http_response_code() === 409 && Db::row('SELECT nom FROM for_sf_dossiers WHERE cand_id = 42')['nom'] === 'Karim Benali-Diallo');
+Db::exec("DELETE FROM for_gd_equipe WHERE prospect = 'Nom Occupé'");
 $GLOBALS['CORPS'] = ['lang' => 'de']; http_response_code(200);
 sfRouteIntegration('PUT', $I . '/42');
 $v('routes : PUT langue invalide ⇒ 422', http_response_code() === 422);

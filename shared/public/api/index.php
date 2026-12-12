@@ -517,7 +517,7 @@ function routeGardee(string $method, string $path): mixed
     $n = $method === 'GET' ? min(900, max(0, (int) ($_GET['_cache'] ?? 0))) : 0;
     // La boîte mail ne passe JAMAIS par ce cache commun : sa réponse est celle d'une session (le mot de passe de la boîte).
     if ($n <= 0 || !function_exists('rcServi') || in_array($path, ['/exploitation/jour', '/exploitation/periode'], true)
-        || str_starts_with($path, '/dashboard/boite')) { return route($method, $path); }
+        || str_starts_with($path, '/dashboard/boite') || str_starts_with($path, '/formation/suivi-franchise/')) { return route($method, $path); }
     $q = $_GET; unset($q['_cache'], $q['fond'], $q['rafraichir']); ksort($q);
     $cle = 'rcG:' . md5($path . '?' . http_build_query($q));
     rcFondDemande();
