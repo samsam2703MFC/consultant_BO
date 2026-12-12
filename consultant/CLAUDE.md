@@ -189,7 +189,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   d'envoyer) tant qu'un champ proposé n'est pas validé ou que la transcription est en cours, débloqué 24 h après la dernière
   tranche sans brouillon ou après 2 échecs journalisés ; un champ déjà rempli par le consultant n'est jamais écrasé ; corriger un
   champ proposé le valide, le vider non (il garde la proposition, revue finale), sauf vidé puis « Valider » : il reste vide, validé par la personne (11/12/2026) ; un fichier déposé en pleine visite n'est
-  transcrit qu'à sa fin (ou 12 h après le dépôt) ; les segments de la tablette portent une part tirée au sort (`s1k2x9`) ; la note du panel laisse de côté les champs proposés ; hors tablette (`visites/`), le constat n'est
+  transcrit qu'à sa fin (ou 12 h après le dépôt) ; les segments de la tablette portent une part tirée au sort (`s1k2x9`) ; deux tablettes sur la même visite : la fin de chacune s'ajoute à celle de l'autre, et un segment reçu sans sa fin fait attendre la transcription (12/12/2026) ; la note du panel laisse de côté les champs proposés ; hors tablette (`visites/`), le constat n'est
   facultatif que lorsque le serveur a des tranches. Écrans : tablette `public/assets/js/visites-enreg.js` (`Enregistreur` : carte
   d'accord, bande d'enregistrement, tranches gardées dans IndexedDB, ligne sur les autres écrans), visio au bureau (partage de
   l'onglet + micro, fichier déposé, `{enregistrement}` dans l'ordre du jour), étape 5 (transcription à côté du rapport,
