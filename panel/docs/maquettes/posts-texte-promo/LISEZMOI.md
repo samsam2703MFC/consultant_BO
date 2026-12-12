@@ -102,3 +102,12 @@ brute de quatre promotions lue dans TF Buddy (4 GET), montrent deux règles que 
 - Rendu par le vrai code (`code/rendre-quarts.php`, #2 sur « Frangipane & Poire », Corbais et Halle) : `code/quarts/`,
   planche `quarts-apres.jpg` — la pastille « 4/4 + 1/4 » tient dans les quatre mises en page, sans collision.
 - Tests : `api/social/bin/tests.php`, 1108 ok deux fois.
+
+### Vérifié en ligne (12/12/2026, après la PR 680)
+
+Sonde en lecture seule (la base dans une transaction annulée, TF Buddy : 467 GET, rien d'autre), quatre boutiques :
+232 posts en promotion relus, 0 anomalie. 153 posts de quarts offerts (#2 tartes, #40 quiches), tous en « 4/4 + 1/4 »
+avec « 1 tarte entière achetée = 1 quart offert » / « 1 hele taart gekocht = 1 kwart gratis », et « 1 hele quiche
+gekocht = 1 kwart gratis (Quiches) » ; plus aucun « 1+1 ». Produits exclus : le Cougnou Nature (#24, #39), les pains
+fermier et pavé (#34), le mini tortillon (#118) n'ont la promotion dans aucune boutique. Visuels de Halle :
+`quarts-en-ligne.jpg`. La sonde est retirée de la branche.
