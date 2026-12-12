@@ -46,7 +46,15 @@ function sf_reglages_etapes(): array
     foreach (db()->query('SELECT id, etape_id, nom, lang, LENGTH(data) AS taille FROM for_sf_etape_fichiers ORDER BY id')->fetchAll(\PDO::FETCH_ASSOC) as $f) {
         $par[(int) $f['etape_id']][] = sf_fichier_out($f);
     }
-    return ['etapes' => array_map(fn (array $e): array => $e + ['fichiers' => $par[$e['id']] ?? []], sf_etapes()), 'types' => SF_JALON_TYPES];
+    $etapes = sf_etapes();
+    $out = [];
+    foreach ($etapes as $i => $e) {
+        // La référence du délai par l'ID (l'index change quand l'écran réordonne) : -1 = la signature, null = l'étape précédente.
+        $dd = $e['delaiDepuis'];
+        $ddId = $dd === -1 ? -1 : ($dd !== null && $dd >= 0 && $dd < $i ? $etapes[$dd]['id'] : null);
+        $out[] = $e + ['delaiDepuisId' => $ddId, 'fichiers' => $par[$e['id']] ?? []];
+    }
+    return ['etapes' => $out, 'types' => SF_JALON_TYPES];
 }
 
 /* ---- le remap -------------------------------------------------------------------------------------------------------- */
@@ -128,9 +136,12 @@ function sf_entier($v): ?int
 
 /**
  * Une étape du corps, nettoyée et contrôlée : [propre, null] ou [null, refus]. `$ancienne` = la ligne de la base (étape
- * existante) : une clé absente du corps garde sa valeur ; `delaiDepuis` absent garde la sienne, remappée (`$map`).
+ * existante) : une clé absente du corps garde sa valeur. Le délai se compte depuis `delaiDepuisId` (l'id d'une étape placée
+ * AVANT elle dans la liste envoyée, -1 = la signature, null = l'étape précédente), résolu en index de la nouvelle liste ;
+ * `delaiDepuis` (un index) est ignoré ; clé `delaiDepuisId` absente = la valeur gardée, remappée (`$map`). `$ids` = l'id de
+ * chaque étape de la liste envoyée (null = nouvelle).
  */
-function sf_etape_lue(array $e, int $i, ?array $ancienne, array $map): array
+function sf_etape_lue(array $e, int $i, ?array $ancienne, array $map, array $ids): array
 {
     $non = static fn (string $champ, array $plus = []): array => [null, sf_refus(422, $champ, ['index' => $i] + $plus)];
     $a = $ancienne ?? [];
@@ -142,8 +153,9 @@ function sf_etape_lue(array $e, int $i, ?array $ancienne, array $map): array
         if ($couleur !== '' && preg_match('/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', $couleur) !== 1) { return $non('couleur'); }
     } else { $couleur = (string) ($a['couleur_phase'] ?? ''); }
 
+    // `jalons` absent ou null : les cases gardées.
     if (!is_array($e['jalons'] ?? []) || !array_is_list($e['jalons'] ?? [])) { return $non('jalons'); }
-    $brut = array_key_exists('jalons', $e) ? (array) $e['jalons'] : sf_jalons_propres($a['jalons'] ?? null);
+    $brut = isset($e['jalons']) ? (array) $e['jalons'] : sf_jalons_propres($a['jalons'] ?? null);
     if (count($brut) > SF_JALONS_MAX) { return $non('jalons'); }
     $types = array_column(SF_JALON_TYPES, 'type');
     $prises = [];
@@ -175,12 +187,14 @@ function sf_etape_lue(array $e, int $i, ?array $ancienne, array $map): array
         $unite = $e['delaiUnite'];
     } else { $unite = ($a['delai_unite'] ?? '') === 'mois' ? 'mois' : 'jours'; }
 
-    // delaiDepuis du corps : un index de la NOUVELLE liste (antérieur à l'étape), -1 = la signature, null = l'étape précédente.
-    if (array_key_exists('delaiDepuis', $e)) {
-        if ($e['delaiDepuis'] === null) { $depuis = null; }
+    if (array_key_exists('delaiDepuisId', $e)) {
+        if ($e['delaiDepuisId'] === null) { $depuis = null; }
         else {
-            $depuis = sf_entier($e['delaiDepuis']);
-            if ($depuis === null || $depuis < -1 || $depuis >= $i) { return $non('delaiDepuis'); }
+            $ref = sf_entier($e['delaiDepuisId']);
+            $pos = $ref !== null && $ref > 0 ? array_search($ref, $ids, true) : false;
+            if ($ref === -1) { $depuis = -1; }
+            elseif ($pos === false || $pos >= $i) { return $non('delai_depuis'); }   // absente de la liste, ou placée après l'étape
+            else { $depuis = (int) $pos; }
         }
     } else {
         $old = isset($a['delai_depuis']) && $a['delai_depuis'] !== null ? (int) $a['delai_depuis'] : null;
@@ -227,7 +241,7 @@ function sf_etapes_ecrire(array $b): array
         $anciennes = $pdo->query('SELECT * FROM for_sf_etapes WHERE actif = 1 ORDER BY position, id FOR UPDATE')->fetchAll(\PDO::FETCH_ASSOC);
         $ancIdx = [];
         foreach ($anciennes as $i => $r) { $ancIdx[(int) $r['id']] = $i; }
-        // Le remap d'abord (il ne dépend que des ids) : delaiDepuis gardé se lit à travers lui.
+        // Le remap d'abord (il ne dépend que des ids) : un délai gardé se lit à travers lui.
         $ids = [];
         foreach ($liste as $i => $e) {
             if (!is_array($e)) { $pdo->rollBack(); return sf_refus(422, 'etapes', ['index' => $i]); }
@@ -240,7 +254,7 @@ function sf_etapes_ecrire(array $b): array
         foreach ($ids as $i => $id) { if ($id !== null) { $map[$ancIdx[$id]] = $i; } }
         $propres = [];
         foreach ($liste as $i => $e) {
-            [$p, $refus] = sf_etape_lue($e, $i, $ids[$i] !== null ? $anciennes[$ancIdx[$ids[$i]]] : null, $map);
+            [$p, $refus] = sf_etape_lue($e, $i, $ids[$i] !== null ? $anciennes[$ancIdx[$ids[$i]]] : null, $map, $ids);
             if ($refus !== null) { $pdo->rollBack(); return $refus; }
             $propres[$i] = $p;
         }
@@ -311,10 +325,10 @@ function sf_etape_fichier_deposer(int $etapeId): array
     return ['fichier' => ['id' => $id, 'nom' => $nom, 'lang' => $lang, 'taille' => strlen($data)]];
 }
 
-/** Une annexe (avec son contenu), ou null. */
-function sf_etape_fichier(int $fid): ?array
+/** Une annexe, ou null : sans son contenu (`taille` seulement), sauf `$contenu` (la servir). */
+function sf_etape_fichier(int $fid, bool $contenu = false): ?array
 {
-    $st = db()->prepare('SELECT * FROM for_sf_etape_fichiers WHERE id = ?');
+    $st = db()->prepare('SELECT id, etape_id, nom, mime, lang, LENGTH(data) AS taille' . ($contenu ? ', data' : '') . ' FROM for_sf_etape_fichiers WHERE id = ?');
     $st->execute([$fid]);
     return $st->fetch(\PDO::FETCH_ASSOC) ?: null;
 }
@@ -394,13 +408,14 @@ function sf_reglages_route(string $method, string $reste, array $user): ?array
         $fid = (int) $m[1];
         $f = sf_etape_fichier($fid);
         if ($f === null) { return in_array($method, ['GET', 'PUT', 'DELETE'], true) ? sf_refus(404, 'introuvable') : null; }
-        if ($method === 'GET') { sf_etape_fichier_servir($f); }
+        if ($method === 'GET') { sf_etape_fichier_servir(sf_etape_fichier($fid, true) ?? $f); }
         if ($method === 'PUT') {
             $b = \body();
             $lang = array_key_exists('lang', $b) ? sf_fichier_lang($b['lang']) : null;
             if ($lang === null) { return sf_refus(422, 'lang'); }
             db()->prepare('UPDATE for_sf_etape_fichiers SET lang = ? WHERE id = ?')->execute([$lang === '' ? null : $lang, $fid]);
-            return ['fichier' => ['id' => $fid, 'nom' => (string) $f['nom'], 'lang' => $lang, 'taille' => strlen((string) $f['data'])]];
+            audit_log('sf_etape_fichier_langue', 'etape', (string) $f['etape_id'], ['fichier' => $f['nom'], 'lang' => $lang, 'par' => sf_par()]);
+            return ['fichier' => ['id' => $fid, 'nom' => (string) $f['nom'], 'lang' => $lang, 'taille' => (int) $f['taille']]];
         }
         if ($method === 'DELETE') {
             db()->prepare('DELETE FROM for_sf_etape_fichiers WHERE id = ?')->execute([$fid]);

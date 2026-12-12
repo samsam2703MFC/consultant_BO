@@ -1392,8 +1392,26 @@ $v('GET /etapes : étapes + annexes (taille) + types du CRM', count($g['etapes']
 // remap : supprimer l'étape 0 de [A, B, C, D] ; Karim (étape 2) garde ses dates rebasées ; Nele (étape 0, supprimée) passe à B (nouvel index 0)
 Db::exec('UPDATE for_sf_etapes SET delai_min = 3, delai_unite = \'jours\', delai_depuis = 1 WHERE id = ?', [$ids[3]]);
 Db::exec('UPDATE for_sf_etapes SET mail_objet = ? WHERE id = ?', ['Journée test', $ids[2]]);
+// la référence d'un délai passe par l'id : les objets du GET renvoyés après un glisser-déposer ne la déplacent pas
+$parId = static function (): array { $o = []; foreach (sfRoute('GET', '/formation/suivi-franchise/etapes')['etapes'] as $e) { $o[$e['id']] = $e; } return $o; };
+$g = $parId();
+$v('GET /etapes : delaiDepuisId = l’id de l’étape de départ', $g[$ids[3]]['delaiDepuisId'] === $ids[1] && $g[$ids[3]]['delaiDepuis'] === 1 && $g[$ids[1]]['delaiDepuisId'] === null);
+$put([$g[$ids[1]], $g[$ids[2]], $g[$ids[0]], $g[$ids[3]]]);
+$v('délai par l’id : [A,B,C,D] → [B,C,A,D] avec les objets du GET ⇒ D compte toujours depuis B (index 0)', http_response_code() === 200
+    && (int) Db::row('SELECT delai_depuis FROM for_sf_etapes WHERE id = ?', [$ids[3]])['delai_depuis'] === 0 && $parId()[$ids[3]]['delaiDepuisId'] === $ids[1]);
+$g = $parId();
+$avantDd = Db::rows('SELECT id, position, delai_depuis FROM for_sf_etapes ORDER BY id');
+$r = $put([$g[$ids[0]], $g[$ids[2]], $g[$ids[3]], $g[$ids[1]]]);
+$v('délai par l’id : B placé après D ⇒ 422 delai_depuis, rien écrit', http_response_code() === 422 && ($r['error'] ?? '') === 'delai_depuis' && ($r['index'] ?? null) === 2
+    && Db::rows('SELECT id, position, delai_depuis FROM for_sf_etapes ORDER BY id') === $avantDd, json_encode($r));
+$r = $put([$g[$ids[1]], $g[$ids[2]], $g[$ids[0]], ['delaiDepuisId' => 999999] + $g[$ids[3]]]);
+$v('délai par l’id : id absent de la liste ⇒ 422', http_response_code() === 422 && ($r['error'] ?? '') === 'delai_depuis');
+$put([$g[$ids[0]], $g[$ids[1]], $g[$ids[2]], $g[$ids[3]]]);
+$v('délai par l’id : ordre rétabli, D depuis B (index 1)', array_map('intval', array_column(SuiviFranchise\sf_etapes(), 'id')) === $ids
+    && (int) Db::row('SELECT delai_depuis FROM for_sf_etapes WHERE id = ?', [$ids[3]])['delai_depuis'] === 1);
 Db::exec("UPDATE for_sf_dossiers SET etape_idx = 2, etape_dates = '{\"0\":\"2027-01-05 09:00:00\",\"1\":\"2027-02-05 09:00:00\"}', jalons_etat = '{\"1\":{\"a\":{\"at\":\"2027-02-01\"}}}' WHERE id = $idKarim");
 Db::exec("UPDATE for_sf_dossiers SET etape_idx = 0, etape_dates = '{}' WHERE id = $idNl");
+Db::exec("UPDATE for_sf_dossiers SET etape_idx = 0, etape_dates = NULL, jalons_etat = NULL WHERE nom = 'Arrêté Test'");
 SuiviFranchise\sf_fil('Karim Benali', 'note', 'N1', 'sur A', '', null, 'Test', 'note', [], '', 0);
 SuiviFranchise\sf_fil('Karim Benali', 'note', 'N2', 'sur B', '', null, 'Test', 'note', [], '', 1);
 SuiviFranchise\sf_fil('Karim Benali', 'note', 'N3', 'sans étape', '', null, 'Test', 'note', [], '', null);
@@ -1418,7 +1436,7 @@ $refus = [
     'nom vide' => [[['nom' => '', 'jalons' => [], 'owners' => []]], 'nom'],
     '21 cases' => [[['nom' => 'X', 'jalons' => array_fill(0, 21, ['label' => 'L', 'type' => 'case', 'requis' => false]), 'owners' => []]], 'jalons'],
     'type inconnu' => [[['nom' => 'X', 'jalons' => [['label' => 'L', 'type' => 'fax', 'requis' => false]], 'owners' => []]], 'jalon'],
-    'delaiDepuis ≥ son index' => [[$cur[0], ['delaiDepuis' => 1] + $cur[1]], 'delaiDepuis'],
+    'délai depuis une étape placée après' => [[['delaiDepuisId' => $cur[1]['id']] + $cur[0], $cur[1]], 'delai_depuis'],
     'delaiUnite inconnue' => [[['delaiMin' => 2, 'delaiUnite' => 'semaines'] + $cur[0]], 'delaiUnite'],
     'id inconnu' => [[['id' => 999999] + $cur[0]], 'id'],
     'id en double' => [[$cur[0], $cur[0]], 'id'],
@@ -1436,7 +1454,7 @@ $v('réglages : le refus nomme l’étape', ($put([$cur[0], ['nom' => '  '] + $c
 // déplacer + insérer : [C, B, Nouvelle, D] depuis [B, C, D] ; une case sans clé reçoit « j » + 6 caractères, une clé donnée reste
 $cur = SuiviFranchise\sf_etapes();
 $r = $put([$corpsDe($cur[1]), ['jalons' => [['k' => 'f', 'label' => 'Attestation', 'type' => 'remis', 'requis' => true], ['label' => 'Nouvelle case', 'type' => 'mail', 'requis' => false]]] + $corpsDe($cur[0]),
-    ['nom' => 'Stage', 'couleur' => '#8D1D2C', 'jalons' => [], 'owners' => ['Nadia K.'], 'delaiMin' => 5, 'delaiUnite' => 'mois', 'delaiDepuis' => -1, 'mailObjet' => 'Objet', 'mailCorps' => 'Corps', 'smsCorps' => 'SMS'],
+    ['nom' => 'Stage', 'couleur' => '#8D1D2C', 'jalons' => [], 'owners' => ['Nadia K.'], 'delaiMin' => 5, 'delaiUnite' => 'mois', 'delaiDepuisId' => -1, 'mailObjet' => 'Objet', 'mailCorps' => 'Corps', 'smsCorps' => 'SMS'],
     $corpsDe($cur[2])]);
 $et = SuiviFranchise\sf_etapes();
 $k = Db::row('SELECT etape_idx, etape_dates FROM for_sf_dossiers WHERE id = ?', [$idKarim]);
@@ -1445,6 +1463,8 @@ $v('réordonner : ordre, nouvelle étape et ses champs', array_column($et, 'nom'
 $v('réordonner : Karim (C) passe à 0, la date de B à 1', (int) $k['etape_idx'] === 0 && json_decode($k['etape_dates'], true) === ['1' => '2027-02-05 09:00:00'], json_encode($k));
 $jk = array_column($et[1]['jalons'], 'k');
 $v('réordonner : clé gardée, clé neuve j + 6', $jk[0] === 'f' && preg_match('/^j[a-z0-9]{6}$/', (string) $jk[1]) === 1);
+$put(array_map(fn ($e) => ['jalons' => null] + $corpsDe($e), $et));
+$v('jalons null = cases gardées', array_column(SuiviFranchise\sf_etapes()[1]['jalons'], 'k') === $jk);
 $v('réordonner : delai_depuis de D (B : 0 ⇒ 1) suit, clé absente = gardée', $et[3]['delaiDepuis'] === 1 && $et[3]['delaiMin'] === 3);
 $v('réordonner : textes non envoyés = gardés', $et[0]['nom'] === 'Journée Test & Examen' && Db::row('SELECT mail_objet FROM for_sf_etapes WHERE id = ?', [$ids[2]])['mail_objet'] === 'Journée test');
 // supprimer la dernière étape avec un dossier dessus ⇒ la dernière qui reste
@@ -1482,14 +1502,18 @@ $r4 = sfRoute('POST', "$E/999999/fichiers"); $c4 = http_response_code(); $_FILES
 $v('annexe : signature inconnue, > 8 Mo, langue inconnue ⇒ 422 ; étape inconnue ⇒ 404 ; rien écrit', $c === 422 && ($r['error'] ?? '') === 'type' && $c2 === 422 && ($r2['error'] ?? '') === 'taille'
     && $c3 === 422 && ($r3['error'] ?? '') === 'lang' && $c4 === 404 && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === $n0, json_encode([$c, $c2, $c3, $c4]));
 @unlink($tmp);
-$GLOBALS['CORPS'] = ['lang' => 'en']; http_response_code(200); $r = sfRoute('PUT', "$E/fichiers/$fid");
-$v('annexe : langue changée', http_response_code() === 200 && ($r['fichier']['lang'] ?? '') === 'en' && Db::row('SELECT lang FROM for_sf_etape_fichiers WHERE id = ?', [$fid])['lang'] === 'en');
+$GLOBALS['CORPS'] = ['lang' => 'en']; http_response_code(200); $GLOBALS['JOURNAL'] = []; $r = sfRoute('PUT', "$E/fichiers/$fid");
+$v('annexe : langue changée, tracée avec qui', http_response_code() === 200 && $r['fichier'] === ['id' => $fid, 'nom' => 'Plan NL.pdf', 'lang' => 'en', 'taille' => 13]
+    && Db::row('SELECT lang FROM for_sf_etape_fichiers WHERE id = ?', [$fid])['lang'] === 'en'
+    && str_contains((string) (end($GLOBALS['JOURNAL'])[3] ?? ''), 'sf_etape_fichier_langue') && str_contains((string) (end($GLOBALS['JOURNAL'])[3] ?? ''), SuiviFranchise\sf_par()));
 $GLOBALS['CORPS'] = ['lang' => 'xx']; sfRoute('PUT', "$E/fichiers/$fid");
 $v('annexe : langue inconnue ⇒ 422', http_response_code() === 422 && Db::row('SELECT lang FROM for_sf_etape_fichiers WHERE id = ?', [$fid])['lang'] === 'en'); http_response_code(200);
 $GLOBALS['CORPS'] = ['lang' => '']; sfRoute('PUT', "$E/fichiers/$fid");
 $v('annexe : « toutes langues » = NULL', Db::row('SELECT lang FROM for_sf_etape_fichiers WHERE id = ?', [$fid])['lang'] === null);
-$f = SuiviFranchise\sf_etape_fichier($fid);
+$f = SuiviFranchise\sf_etape_fichier($fid, true);
 $v('annexe : lue pour être servie (type, nom, contenu)', ($f['mime'] ?? '') === 'application/pdf' && ($f['nom'] ?? '') === 'Plan NL.pdf' && ($f['data'] ?? '') === '%PDF-1.4 plan');
+$f = SuiviFranchise\sf_etape_fichier($fid);
+$v('annexe : lue sans son contenu hors du service', !array_key_exists('data', $f ?? ['data' => 1]) && (int) $f['taille'] === 13);
 http_response_code(200); $r = sfRoute('GET', "$E/fichiers/999999");
 $v('annexe : lire une annexe inconnue ⇒ 404', http_response_code() === 404 && SuiviFranchise\sf_etape_fichier(999999) === null); http_response_code(200);
 $r = sfRoute('DELETE', "$E/fichiers/$fid");
