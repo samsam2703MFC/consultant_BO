@@ -48,6 +48,10 @@ foreach ($brutes as $id => $x) {
     if ($n === null) { echo "      → ÉCARTÉE : socPromotionNorm ne la lit pas (type « $type »)\n"; continue; }
     echo '      lue : court « ' . $n['court'] . ' » · libellé « ' . $n['libelle'] . ' » · produits ' . json_encode($n['produits']) . ' · catégories ' . json_encode($n['categories'])
         . ' · exclus ' . json_encode($n['exclus'] ?? []) . ' · cadeau ' . json_encode($n['cadeau']) . "\n";
+    // Les créneaux (12/12/2026, Sam : « pour la promo, on n'a pas l'information de créneau ? par exemple tous les jeudis ») :
+    // `schedule` = [{day_of_week 1-7, time_from, time_to}] dans le contrat ; ce que la fiche porte vraiment.
+    echo '      créneaux : schedule ' . json_encode($d['schedule'] ?? null) . ' · activation ' . json_encode($d['activation_mode'] ?? null)
+        . ' · canaux ' . json_encode($d['sales_channel_scope'] ?? null) . ' · clés de la fiche ' . implode(',', array_keys($d)) . "\n";
     $raisons = [];
     if (strtoupper((string) ($x['status'] ?? '')) !== 'ACTIVE') { $raisons[] = 'statut pas ACTIVE'; }
     $fin = substr((string) ($x['valid_to'] ?? ''), 0, 10); if ($fin !== '' && $fin < date('Y-m-d')) { $raisons[] = 'terminée'; }
@@ -58,11 +62,26 @@ foreach ($brutes as $id => $x) {
         $garde = $prod ? sfPromotionsDe($shop, $prod, [$n]) : [];
         echo '      sur ' . $pid . ' (' . $pn . ') : ' . ($garde ? 'GARDÉE' : 'écartée') . "\n";
     }
-    if ($n['cadeau'] !== null) { $raisons[] = 'le cadeau est un autre produit : la promotion ne se dit que sur lui'; }
     if (empty($n['tous']) && !in_array($shop, $n['shops'], true)) { $raisons[] = "pas dans la boutique $shop"; }
     if ($raisons) { echo '      raisons possibles : ' . implode(' ; ', $raisons) . "\n"; }
 }
 if (!$trouvees) { echo "  aucune promotion de TF Buddy ne vise ces produits, leur catégorie, ni ne les nomme\n"; }
+
+echo "\n== Les créneaux de toutes les promotions (liste, puis fiche si la liste ne les porte pas) ==\n";
+$avec = 0; $lues = 0;
+foreach ($brutes as $id => $x) {
+    $sc = $x['schedule'] ?? null;
+    if ($sc === null && $lues < 120) {
+        $type = strtoupper((string) ($x['promotion_type'] ?? ''));
+        $route = match (true) { str_contains($type, 'BUNDLE') => 'bundles', str_contains($type, 'BUY') => 'buy-x-get-y', str_contains($type, 'QUANTITY') => 'quantity', default => 'scheduled-product-discount' };
+        try { $d = Tfb::get('/admin/promotions/' . $route . '/' . $id); $d = is_array($d['data'] ?? null) ? $d['data'] : $d; $sc = $d['schedule'] ?? null; $lues++; } catch (Throwable $e) { }
+    }
+    if (is_array($sc) && $sc) {
+        $avec++;
+        echo '  #' . $id . ' [' . $x['_liste'] . '] « ' . ($x['name'] ?? '') . ' » · ' . ($x['status'] ?? '?') . ' · ' . json_encode($sc) . "\n";
+    }
+}
+echo "  $avec promotion(s) sur " . count($brutes) . " ont des créneaux\n";
 
 echo "\n== Ce que l'écran reçoit (sfAbPromos) ==\n";
 foreach ($ids as $pid => $pn) {
