@@ -6544,6 +6544,27 @@
   `chat_vers_fil_2026_11_bilan` dans le diagnostic des données). Contrôle de santé : `espace-candidat/api/public/form`
   sans jeton → 400 `bad_token`.
 
+## Traductions par DeepL (12 déc. 2026)
+
+- Client : « retrouver la clé API DeepL [de l'ERP] et l'utiliser pour traduire ce qu'il faut dans le CRM ». La clé de l'ERP
+  (`n_app_secret` « deepl_api_key », 29 oct. 2026) ne se déchiffre plus avec le `PRODUCTION_JWT_SECRET` actuel du serveur
+  (la clé Anthropic d'à côté non plus) : chiffrée par une autre installation, elle est perdue pour l'ERP comme pour le CRM.
+  Sonde en lecture seule : workflow « DeepL — sonde de la clé » (`deepl-sonde.yml`, `tools/deepl-sonde.php` : `erp_cles`,
+  puis le `.env` de l'ERP, puis son réglage chiffré ; plan Free / Pro et caractères du mois, JAMAIS la clé).
+- **La clé se saisit dans le CRM** : Paramètres → Connexions → Intelligence artificielle → « Clé API DeepL » (`deeplApiKey`
+  de `PUT /settings` → `erp_cles.deepl_api_key`, secret, `CLES_NOMS` « Traduction (DeepL) » ; jamais renvoyée :
+  `deeplConfigured`) ; sous le champ, « DeepL Free · N caractères ce mois-ci sur 500 000 » (`GET /deepl/etat`,
+  `tr_deepl_etat`) ou la raison d'un refus (403 clé refusée, 456 quota épuisé). `DEEPL_API_KEY` (environnement) en repli.
+- **DeepL = premier moteur, l'IA Anthropic ensuite** (`traduction.php`, trois copies) : `tr_ai` et `tr_ai_lot` passent
+  d'abord par `tr_deepl_lot` (`/v2/translate`, FR → NL avec `formality: prefer_more` / EN-GB, 50 segments par appel,
+  paramètre `context` = le contexte de l'appelant) ; ce que DeepL ne rend pas va à l'IA (`tr_ai_lot_anthropic`). Même
+  cache `crm_translations`, même origine « ia » (à relire). Texte découpé par ligne (sauts de ligne et blancs gardés) ;
+  variables, liens et e-mails protégés en balises `<x i="n"/>` (`tag_handling` xml, `tr_deepl_proteger` /
+  `tr_deepl_restaurer`), un texte qui porte du HTML part en html avec `<span translate="no">` ; une traduction qui perd un
+  invariant est refusée (`tr_invariants`). Clé Free (« :fx ») → api-free.deepl.com ; `DEEPL_BASE` pour les essais. DeepL
+  n'a pas de variante belge du néerlandais : la relecture « néerlandais de Belgique » reste à faire (« 🌐 Traductions »).
+  Les routes `/translate` et `/translate/lot` disent `aiConfigured` dès que DeepL OU Anthropic est posé.
+
 ## Déploiement
 
 - Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`,

@@ -141,6 +141,162 @@ function tr_ai_erreur($resp): string
     return ' — ' . mb_substr(trim(($e['type'] ?? '') . ': ' . ($e['message'] ?? ''), ' :'), 0, 240);
 }
 
+/* ------------------------------------------------------------------------
+ * DeepL : premier moteur quand sa clé est posée (erp_cles « deepl_api_key »,
+ * Paramètres → Connexions → Intelligence artificielle), l'IA Anthropic ensuite.
+ * Même cache, même origine « ia » (à relire), même contrôle des invariants.
+ * ------------------------------------------------------------------------ */
+
+function tr_deepl_key(PDO $pdo): ?string
+{
+    $k = tr_setting($pdo, 'deepl_api_key') ?: (getenv('DEEPL_API_KEY') ?: '');
+    $k = trim((string) $k);
+    return $k !== '' ? $k : null;
+}
+
+/** Adresse de l'API : une clé Free finit par « :fx ». DEEPL_BASE pour les essais. */
+function tr_deepl_base(string $key): string
+{
+    $b = getenv('DEEPL_BASE');
+    if ($b) return rtrim($b, '/');
+    return str_ends_with($key, ':fx') ? 'https://api-free.deepl.com' : 'https://api.deepl.com';
+}
+
+/** Un appel à DeepL : [code HTTP, réponse décodée]. */
+function tr_deepl_appel(string $key, string $chemin, ?array $corps = null): array
+{
+    if (!function_exists('curl_init')) return [0, null];
+    $ch = curl_init(tr_deepl_base($key) . $chemin);
+    $o = [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 60,
+        CURLOPT_HTTPHEADER     => ['Authorization: DeepL-Auth-Key ' . $key, 'Content-Type: application/json', 'User-Agent: atelierby-crm/1.0'],
+    ];
+    if ($corps !== null) { $o[CURLOPT_POST] = true; $o[CURLOPT_POSTFIELDS] = json_encode($corps, JSON_UNESCAPED_UNICODE); }
+    curl_setopt_array($ch, $o);
+    $r = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return [$code, is_string($r) ? json_decode($r, true) : null];
+}
+
+/** Plan et compteur du mois (jamais la clé) : null sans clé. */
+function tr_deepl_etat(PDO $pdo): ?array
+{
+    $key = tr_deepl_key($pdo);
+    if (!$key) return null;
+    [$code, $u] = tr_deepl_appel($key, '/v2/usage');
+    return [
+        'plan'    => str_ends_with($key, ':fx') ? 'free' : 'pro',
+        'ok'      => $code === 200,
+        'code'    => $code,
+        'utilise' => (int) ($u['character_count'] ?? 0),
+        'limite'  => (int) ($u['character_limit'] ?? 0),
+    ];
+}
+
+/**
+ * Prépare un texte pour DeepL : variables, liens et e-mails deviennent des balises
+ * <x i="n"/> que DeepL laisse en place (tag_handling xml). Un texte qui porte déjà du
+ * HTML part en html, ses invariants dans <span translate="no">.
+ * @return array{0:string,1:array,2:string} texte, invariants, mode (xml|html)
+ */
+function tr_deepl_proteger(string $t): array
+{
+    $inv = [];
+    $html = (bool) preg_match('/<\/?[a-z][a-z0-9]*\b[^>]*>/i', $t);
+    $re = '/\{\{?\s*[A-Za-z0-9_]+\s*\}?\}|https?:\/\/[^\s<>"\']+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/u';
+    if ($html) {
+        $out = preg_replace_callback($re, function ($m) use (&$inv) { $inv[] = $m[0]; return '<span translate="no">' . $m[0] . '</span>'; }, $t);
+        return [(string) $out, $inv, 'html'];
+    }
+    $parts = preg_split($re, $t, -1, PREG_SPLIT_OFFSET_CAPTURE) ?: [[$t, 0]];
+    preg_match_all($re, $t, $m);
+    $out = '';
+    foreach ($parts as $i => [$txt]) {
+        $out .= htmlspecialchars($txt, ENT_NOQUOTES | ENT_XML1, 'UTF-8');
+        if (isset($m[0][$i])) { $out .= '<x i="' . count($inv) . '"/>'; $inv[] = $m[0][$i]; }
+    }
+    return [$out, $inv, 'xml'];
+}
+
+function tr_deepl_restaurer(string $t, array $inv, string $mode): ?string
+{
+    if ($mode === 'html') return preg_replace('/<span translate="no">(.*?)<\/span>/us', '$1', $t);
+    $ok = true;
+    $t = preg_replace_callback('/<x\s+i="(\d+)"\s*\/>/', function ($m) use ($inv, &$ok) {
+        if (!isset($inv[(int) $m[1]])) { $ok = false; return ''; }
+        return $inv[(int) $m[1]];
+    }, $t);
+    if (!$ok || $t === null || preg_match('/<\/?x\b/', $t)) return null;
+    return html_entity_decode($t, ENT_QUOTES | ENT_XML1, 'UTF-8');
+}
+
+/**
+ * Traduction DeepL d'une liste de textes, dans l'ordre (null = non traduit). Chaque
+ * texte est découpé en lignes (les sauts de ligne gardés tels quels), 50 segments par
+ * appel. $contexte = phrase qui situe les textes (paramètre `context` de DeepL, non
+ * facturé). Une traduction qui perd une variable, un lien ou un e-mail est refusée.
+ */
+function tr_deepl_lot(PDO $pdo, array $frs, string $lang, string $contexte = ''): array
+{
+    $frs = array_values(array_map('strval', $frs));
+    $res = array_fill(0, count($frs), null);
+    $key = tr_deepl_key($pdo);
+    if (!$frs || !$key || !in_array($lang, ['nl', 'en'], true)) return $res;
+    $cible = $lang === 'nl' ? 'NL' : 'EN-GB';
+    // segments : [i du texte, n° de ligne, texte protégé, invariants, mode]
+    $segs = []; $lignes = [];
+    foreach ($frs as $i => $fr) {
+        $html = (bool) preg_match('/<\/?[a-z][a-z0-9]*\b[^>]*>/i', $fr);
+        $ls = $html ? [$fr] : preg_split('/\n/', str_replace("\r\n", "\n", $fr));
+        $lignes[$i] = $ls;
+        foreach ($ls as $n => $l) {
+            if (trim($l) === '') continue;
+            // Blancs du début et de la fin gardés hors traduction.
+            preg_match('/^\s*/u', $l, $a); preg_match('/\s*$/u', $l, $z);
+            $coeur = trim($l);
+            [$p, $inv, $mode] = tr_deepl_proteger($coeur);
+            $segs[] = ['i' => $i, 'n' => $n, 'p' => $p, 'inv' => $inv, 'mode' => $mode, 'a' => $a[0] ?? '', 'z' => $z[0] ?? ''];
+        }
+    }
+    $trad = [];
+    foreach (['xml', 'html'] as $mode) {
+        $liste = array_values(array_filter(array_keys($segs), fn($k) => $segs[$k]['mode'] === $mode));
+        foreach (array_chunk($liste, 50) as $lot) {
+            $corps = ['text' => array_map(fn($k) => $segs[$k]['p'], $lot), 'source_lang' => 'FR', 'target_lang' => $cible,
+                'tag_handling' => $mode, 'preserve_formatting' => true];
+            if ($mode === 'xml') $corps['ignore_tags'] = ['x'];
+            if ($lang === 'nl') $corps['formality'] = 'prefer_more';
+            if ($contexte !== '') $corps['context'] = $contexte;
+            [$code, $r] = tr_deepl_appel($key, '/v2/translate', $corps);
+            if ($code !== 200 || !isset($r['translations']) || count($r['translations']) !== count($lot)) {
+                error_log("tr_deepl $lang: HTTP $code" . (is_array($r) && isset($r['message']) ? ' — ' . mb_substr((string) $r['message'], 0, 200) : ''));
+                continue;
+            }
+            foreach ($lot as $j => $k) {
+                $t = tr_deepl_restaurer((string) ($r['translations'][$j]['text'] ?? ''), $segs[$k]['inv'], $mode);
+                if ($t !== null && trim($t) !== '') $trad[$k] = $segs[$k]['a'] . trim($t) . $segs[$k]['z'];
+            }
+        }
+    }
+    $parSeg = [];
+    foreach ($segs as $k => $s) $parSeg[$s['i']][$s['n']] = $k;
+    foreach ($frs as $i => $fr) {
+        if (trim($fr) === '') continue;
+        $ls = $lignes[$i]; $ok = true;
+        foreach (($parSeg[$i] ?? []) as $n => $k) {
+            if (!isset($trad[$k])) { $ok = false; break; }
+            $ls[$n] = $trad[$k];
+        }
+        if (!$ok) continue;
+        $out = implode("\n", $ls);
+        if (tr_invariants($out) !== tr_invariants($fr)) { error_log("tr_deepl $lang: variables ou liens perdus"); continue; }
+        $res[$i] = $out;
+    }
+    return $res;
+}
+
 /**
  * Traduction IA brute. null = pas d'IA configurée, ou réponse inutilisable.
  * $genre = 'sms' : le texte part en SMS, facturé par tranche de 160
@@ -148,6 +304,12 @@ function tr_ai_erreur($resp): string
  */
 function tr_ai(PDO $pdo, string $fr, string $lang, string $genre = ''): ?string
 {
+    if (tr_deepl_key($pdo)) {
+        $d = tr_deepl_lot($pdo, [$fr], $lang, $genre === 'sms'
+            ? "SMS court d'un réseau belge de franchise en boulangerie à un candidat franchisé."
+            : "Message d'un réseau belge de franchise en boulangerie-pâtisserie (L'Atelier By) à un candidat franchisé.")[0];
+        if ($d !== null) return $d;
+    }
     $key = tr_ai_key($pdo);
     if (!$key || !function_exists('curl_init')) return null;
     $cible = $lang === 'nl'
@@ -205,6 +367,24 @@ function tr_ai(PDO $pdo, string $fr, string $lang, string $genre = ''): ?string
  * @return array<int, ?string> même ordre que $frs ; null = non traduit.
  */
 function tr_ai_lot(PDO $pdo, array $frs, string $lang, string $contexte = ''): array
+{
+    $frs = array_values(array_map('strval', $frs));
+    $out = array_fill(0, count($frs), null);
+    if ($frs && tr_deepl_key($pdo)) {
+        // DeepL d'abord ; ce qu'il n'a pas rendu passe à l'IA, dans le même ordre.
+        $out = tr_deepl_lot($pdo, $frs, $lang, $contexte);
+        foreach ($out as $i => $t) if ($t !== null) tr_store($pdo, $frs[$i], $lang, $t, 'ia');
+        $reste = array_keys(array_filter($out, fn($t) => $t === null));
+        if (!$reste) return $out;
+        $ia = tr_ai_lot_anthropic($pdo, array_map(fn($i) => $frs[$i], $reste), $lang, $contexte);
+        foreach ($reste as $j => $i) $out[$i] = $ia[$j];
+        return $out;
+    }
+    return tr_ai_lot_anthropic($pdo, $frs, $lang, $contexte);
+}
+
+/** Le lot par l'IA Anthropic (le moteur d'avant DeepL). */
+function tr_ai_lot_anthropic(PDO $pdo, array $frs, string $lang, string $contexte = ''): array
 {
     $frs = array_values(array_map('strval', $frs));
     $out = array_fill(0, count($frs), null);

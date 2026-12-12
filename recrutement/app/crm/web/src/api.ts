@@ -1321,7 +1321,7 @@ export type LandingTeamGroup = { label: string; labelNl?: string; members: Landi
 
 /* Campagne publicitaire (paramètres CRM) : montant dépensé, prestataire, emplacements ciblés. */
 export type AiSettings = {
-  aiConfigured: boolean; aiModel: string; notePolishPrompt?: string
+  aiConfigured: boolean; deeplConfigured?: boolean; aiModel: string; notePolishPrompt?: string
   /** Surcharges des modèles par priorité (les valeurs effectives : GET /priorities). */
   priorityTiers?: Record<string, PriorityTierEdit>
   gcalConfigured?: boolean; gcalCalendarId?: string | null; gcalCalendarId2?: string | null; gcalServiceEmail?: string; mapsApiKey?: string
@@ -1417,8 +1417,16 @@ export async function getSettings(): Promise<AiSettings> {
     return await r.json()
   } catch { return DEFAULT_SETTINGS }
 }
+/** DeepL : plan et caractères du mois (jamais la clé) ; null = illisible. */
+export type EtatDeepl = { plan?: 'free' | 'pro'; ok: boolean; code: number; utilise?: number; limite?: number; absente?: boolean }
+export async function lireEtatDeepl(): Promise<EtatDeepl | null> {
+  try {
+    const r = await apiFetch('/deepl/etat')
+    return r.ok ? await r.json() : null
+  } catch { return null }
+}
 export async function saveSettings(data: {
-  anthropicApiKey?: string; aiModel?: string; notePolishPrompt?: string
+  anthropicApiKey?: string; deeplApiKey?: string; aiModel?: string; notePolishPrompt?: string
   priorityTiers?: Record<string, PriorityTierEdit>
   leadMailEnabled?: boolean; leadMailTo?: string
   leadAckSubject?: string; leadAckBody?: string

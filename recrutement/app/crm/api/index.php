@@ -3868,6 +3868,7 @@ function settings_public(): array
 {
     return [
         'aiConfigured'   => ai_key() !== null,
+        'deeplConfigured' => tr_deepl_key(db()) !== null,
         'aiModel'        => ai_model(),
         'notePolishPrompt' => note_polish_prompt(),
         'gcalConfigured' => gcal_configured(),
@@ -16006,6 +16007,10 @@ try {
      * sinon traduite par l'IA et mise en cache. `ok` = tout est réellement
      * traduit — sinon l'aperçu le dit au lieu d'envoyer du français en
      * silence. */
+    /* DeepL : plan et caractères du mois (jamais la clé). */
+    if ($method === 'GET' && $path === '/deepl/etat') {
+        out(tr_deepl_etat(db()) ?? ['ok' => false, 'code' => 0, 'absente' => true]);
+    }
     if ($method === 'POST' && $path === '/translate') {
         $b = body();
         $lang = tr_lang($b['lang'] ?? 'fr');
@@ -16020,7 +16025,7 @@ try {
             if ($lang !== 'fr' && trim($t) !== '' && !tr_available(db(), $t, $lang)) $manquants++;
             $out[] = $tr;
         }
-        out(['textes' => $out, 'ok' => $manquants === 0, 'manquants' => $manquants, 'ia' => $ia, 'aiConfigured' => (bool) ai_key()]);
+        out(['textes' => $out, 'ok' => $manquants === 0, 'manquants' => $manquants, 'ia' => $ia, 'aiConfigured' => (bool) (ai_key() || tr_deepl_key(db()))]);
     }
     /* Traduction PAR LOT de libellés courts (dossier d'implantation) : un
        seul appel IA pour ce qui manque au cache, au lieu d'un par libellé.
@@ -16289,7 +16294,7 @@ try {
         ksort($out);
         $manquants = 0;
         foreach ($textes as $i => $t) if ($lang !== 'fr' && trim($t) !== '' && !tr_available(db(), $t, $lang)) $manquants++;
-        out(['textes' => array_values($out), 'ok' => $manquants === 0, 'manquants' => $manquants, 'ia' => $ia, 'aiConfigured' => (bool) ai_key()]);
+        out(['textes' => array_values($out), 'ok' => $manquants === 0, 'manquants' => $manquants, 'ia' => $ia, 'aiConfigured' => (bool) (ai_key() || tr_deepl_key(db()))]);
     }
     if ($method === 'POST' && $path === '/translations/lire') {
         $b = body();
@@ -17252,6 +17257,10 @@ try {
         $ignores = [];
         if (isset($b['anthropicApiKey']) && trim((string) $b['anthropicApiKey']) !== '') {
             setting_put('anthropic_api_key', trim((string) $b['anthropicApiKey']));
+        }
+        // Clé DeepL (traductions NL / EN) : rangée dans erp_cles, jamais renvoyée.
+        if (isset($b['deeplApiKey']) && trim((string) $b['deeplApiKey']) !== '') {
+            setting_put('deepl_api_key', trim((string) $b['deeplApiKey']));
         }
         // Prompt du bouton « Corriger » des annotations : vide = retour au défaut.
         // Modèles par priorité : libellé, action, délai, document joint, e-mail.

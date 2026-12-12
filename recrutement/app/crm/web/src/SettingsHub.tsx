@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ancreDe } from './route'
-import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel, lireScoutingReglages, majScoutingReglages, type ScoutingReglages, lireMetaAds, reglerMetaAds, lireCles, type MetaAdsEtat, type CleIntegration } from './api'
+import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel, lireScoutingReglages, majScoutingReglages, type ScoutingReglages, lireMetaAds, reglerMetaAds, lireCles, lireEtatDeepl, type EtatDeepl, type MetaAdsEtat, type CleIntegration } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { coutSms } from './EcrireGroupe'
 import { TraductionsModele } from './Traductions'
@@ -1793,6 +1793,9 @@ function MailLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved:
 /* ---------------- Intelligence artificielle ---------------- */
 function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
   const [key, setKey] = useState('')
+  const [deepl, setDeepl] = useState('')
+  const [etatDeepl, setEtatDeepl] = useState<EtatDeepl | null>(null)
+  useEffect(() => { if (settings.deeplConfigured) lireEtatDeepl().then(setEtatDeepl) }, [settings.deeplConfigured])
   const [model, setModel] = useState(settings.aiModel || 'claude-opus-5')
   const [polish, setPolish] = useState(settings.notePolishPrompt ?? '')
   const [saving, setSaving] = useState(false)
@@ -1801,9 +1804,10 @@ function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiS
     setSaving(true); setMsg(null)
     const data: Parameters<typeof saveSettings>[0] = { aiModel: model.trim(), notePolishPrompt: polish.trim() }
     if (key.trim()) data.anthropicApiKey = key.trim()
+    if (deepl.trim()) data.deeplApiKey = deepl.trim()
     const r = await saveSettings(data)
     setSaving(false)
-    if (r) { setKey(''); onSaved(r); setMsg({ ok: true, text: 'Intelligence artificielle enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
+    if (r) { setKey(''); setDeepl(''); onSaved(r); if (r.deeplConfigured) lireEtatDeepl().then(setEtatDeepl); setMsg({ ok: true, text: 'Intelligence artificielle enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
   }
   return (
     <Section icon="🤖" title="Intelligence artificielle" status={<Dot on={!!settings.aiConfigured} />}
@@ -1812,7 +1816,15 @@ function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiS
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
           <div><label style={label}>Clé API Anthropic {settings.aiConfigured ? '(laisser vide pour conserver)' : ''}</label><input style={input} type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="new-password" /></div>
           <div><label style={label}>Modèle</label><input style={input} value={model} onChange={(e) => setModel(e.target.value)} placeholder="claude-opus-5" /></div>
+          <div><label style={label} title="Traductions néerlandaises et anglaises (e-mails, SMS, questionnaires, documents) : DeepL d'abord, l'IA Anthropic ensuite.">Clé API DeepL {settings.deeplConfigured ? '(laisser vide pour conserver)' : ''}</label><input style={input} type="password" value={deepl} onChange={(e) => setDeepl(e.target.value)} placeholder="…:fx" autoComplete="new-password" /></div>
         </div>
+        {settings.deeplConfigured && (
+          <div style={{ fontSize: 12.5, color: etatDeepl && !etatDeepl.ok ? '#b3261e' : '#5c5852' }}>
+            {!etatDeepl ? 'DeepL : lecture du compte…'
+              : !etatDeepl.ok ? `⚠ DeepL refuse la clé (HTTP ${etatDeepl.code}${etatDeepl.code === 456 ? ' : quota du mois épuisé' : etatDeepl.code === 403 ? ' : clé refusée' : ''}).`
+              : `DeepL ${etatDeepl.plan === 'free' ? 'Free' : 'Pro'} · ${(etatDeepl.utilise ?? 0).toLocaleString('fr-BE')} caractères ce mois-ci${etatDeepl.limite ? ` sur ${etatDeepl.limite.toLocaleString('fr-BE')}` : ''}`}
+          </div>
+        )}
         <div>
           <label style={label}>Prompt du bouton « ✨ Corriger » des annotations <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(vide = prompt par défaut)</span></label>
           <textarea style={{ ...input, minHeight: 96, resize: 'vertical', lineHeight: 1.5 }} value={polish} onChange={(e) => setPolish(e.target.value)}

@@ -36,7 +36,7 @@ const CLES_NOMS = [
     'meta_ads_avant_2026_11' => 'Publicités Meta',
     // Messagerie, SMS, IA, Google, DocuSign, TF Buddy, Cockpit
     'smtp_pass' => 'E-mail (SMTP)', 'imap_pass' => 'E-mail (IMAP)', 'smsapi_token' => 'SMS (SMSAPI)',
-    'anthropic_api_key' => 'IA (Anthropic)', 'scouting_google_key' => 'Google Places',
+    'anthropic_api_key' => 'IA (Anthropic)', 'deepl_api_key' => 'Traduction (DeepL)', 'scouting_google_key' => 'Google Places',
     'google_service_account_json' => 'Google Agenda', 'docusign_integration_key' => 'DocuSign', 'docusign_private_key' => 'DocuSign',
     'tfbuddy_password' => 'TF Buddy',
     // le jeton de service entre portails (en-tête X-Service-Token des routes /integration/…)
