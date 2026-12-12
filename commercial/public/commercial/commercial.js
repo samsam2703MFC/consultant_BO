@@ -938,7 +938,7 @@
     entete('Bureaux · webshop', 'Accords de remise', '');
     const charge = () => api('GET', '/accords').then(d => {
       compteAccords = d.attente.length; rail('accords');
-      const attente = d.attente.map(a => `<tr data-acc="${a.id}"><td>${esc(a.magasin)}</td><td>${esc(a.offre_nom)}<span class="sub">${esc(a.client_nom)}</span></td>
+      const attente = d.attente.map(a => `<tr data-acc="${a.id}" data-accpct="${esc(a.pct)}"><td>${esc(a.magasin)}</td><td>${esc(a.offre_nom)}<span class="sub">${esc(a.client_nom)}</span></td>
           <td class="num">${fE2(a.total)}</td><td class="num">${fPc(a.pct)}</td><td class="ink2">${fDh(a.demande_le)}</td>
           <td><input class="acc-motif" data-accmotif="${a.id}" maxlength="500" placeholder="Motif (obligatoire pour refuser)" aria-label="Motif du refus"></td>
           <td class="num acc-gestes">${btn('Accorder', 'accorder', 'btn--sm', a.id)} ${btn('Refuser', 'refuser', 'btn--sm btn--ghost', a.id).replace('<button', '<button disabled')}</td></tr>`).join('');
@@ -949,7 +949,8 @@
         <div class="card" style="margin-bottom:16px"><h2>Plafond de remise du réseau</h2>
           <p class="small muted" style="margin:6px 0 10px">Au-delà, l’offre d’un magasin attend votre accord avant de partir chez le client.</p>
           <div class="acc-plafond"><label><span class="field-label">Plafond (0 à 100)</span><input type="number" name="plafond" min="0" max="100" step="any" value="${esc(d.plafond)}" inputmode="decimal"> <span class="ink2">%</span></label>
-            ${btn('Enregistrer', 'plafond', 'btn--primary')}<span class="acc-msg erreur" role="alert"></span></div></div>
+            ${btn('Enregistrer', 'plafond', 'btn--primary')}<span class="acc-msg erreur" role="alert"></span></div>
+          <p class="small muted acc-plafond-note">Baisser le plafond bloque aussi les offres en cours au-dessus\u00A0: leurs relances attendent votre accord.</p></div>
         <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px"><div style="padding:16px 18px 6px"><h2>À décider <span class="aside">${d.attente.length ? d.attente.length + ' en attente, la plus ancienne d’abord' : ''}</span></h2>
           ${d.attente.length ? '<p class="small muted" style="margin:4px 0 0">Un refus demande un motif. Le magasin lira ce motif tel quel, dans « Avant d’envoyer ».</p>' : ''}</div>
           ${d.attente.length ? `<table id="acc-attente"><thead><tr><th>Magasin</th><th>Offre</th><th class="num">Total</th><th class="num">Remise demandée</th><th>Demandée le</th><th>Motif</th><th></th></tr></thead><tbody>${attente}</tbody></table>`
@@ -967,8 +968,10 @@
       const id = el.dataset.v, m = page.querySelector(`[data-accmotif="${id}"]`), motif = m ? m.value.trim() : '';
       if (decision === 'refuse' && !motif) return;
       const ligne = page.querySelector(`[data-acc="${id}"]`), gestes = ligne ? [...ligne.querySelectorAll('button')] : [el];
+      // La remise que le siège a sous les yeux part avec la décision : si le magasin l'a changée depuis, le serveur répond 409.
+      const pct = ligne ? Number(ligne.dataset.accpct) : NaN;
       gestes.forEach(b => { b.disabled = true; });
-      api('POST', '/accords/' + id, decision === 'refuse' ? { decision, motif } : { decision })
+      api('POST', '/accords/' + id, decision === 'refuse' ? { decision, motif, pct } : { decision, pct })
         .then(() => { toast(decision === 'refuse' ? 'Refus enregistré\u00A0: le magasin lira le motif.' : 'Accord enregistré.'); return charge().then(() => alertes()); },
           e => {
             toast(e.message, true);
@@ -986,7 +989,8 @@
         if (!plafondValide(champ.value)) { msg.textContent = MSG_PLAFOND; return; }
         el.disabled = true;
         api('PUT', '/accords/plafond', { plafond: Number(String(champ.value).replace(',', '.')) })
-          .then(r => { toast('Plafond enregistré\u00A0: ' + fPc(r.plafond)); msg.textContent = ''; champ.value = r.plafond; })
+          // Le plafond change ce qui est à décider (une demande qu'il couvre n'y est plus) : la liste et la pastille sont relues.
+          .then(r => { toast('Plafond enregistré\u00A0: ' + fPc(r.plafond)); msg.textContent = ''; champ.value = r.plafond; return charge().then(() => alertes()); })
           .catch(e => { msg.textContent = e.message; }).then(() => { el.disabled = false; });
       },
     };

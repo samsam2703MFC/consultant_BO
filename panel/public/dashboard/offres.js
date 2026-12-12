@@ -386,9 +386,13 @@
     if (prochain) { b(prochain, 'prize', `${esc(prochain.nom)} : événement le ${dCourt(prochain.jour)}, à convertir en commande`, 'Le prochain événement d’une offre en cours : ouvrir l’offre'); }
     L.filter(o => o.etat === 'cours' && (!o.client || !(o.lignes || []).length))
       .forEach(o => b(o, 'prize', !o.client ? 'pas de client : pas de PDF' : 'pas de produit : pas de PDF', 'Ouvrir l’offre : « Modifier »'));
-    // L'accord du siège (12/12/2026) : une offre qui l'attend, qu'il a refusé, ou qui ne le couvre plus ne part pas.
+    // L'accord du siège (12/12/2026) : une offre qui l'attend, qu'il a refusé, ou au-dessus du plafond sans accord qui la
+    // couvre ne part pas. « Ne couvre plus » seulement s'il a accordé moins ; jamais demandé (une offre faite au-dessus du
+    // plafond dans TF Buddy) : à demander.
+    const aCorriger = a => a.etat === 'attente' ? 'attend l’accord du siège' : a.etat === 'refuse' ? 'accord du siège refusé' + NB + ': baissez la remise ou demandez de nouveau'
+      : a.accord && a.accord.etat === 'accorde' ? 'l’accord du siège ne couvre plus la remise' + NB + ': à redemander' : 'remise au-dessus du plafond' + NB + ': accord du siège à demander';
     L.filter(o => o.etat === 'cours' && o.accord && (o.accord.etat === 'attente' || o.accord.etat === 'refuse' || (o.accord.etat === 'a_demander' && o.accord.bloquee)))
-      .forEach(o => b(o, o.accord.etat === 'attente' ? 'prize' : 'stop', o.accord.etat === 'attente' ? 'attend l’accord du siège' : o.accord.etat === 'refuse' ? 'accord du siège refusé : baissez la remise ou demandez de nouveau' : 'l’accord du siège ne couvre plus la remise : à redemander', 'Ouvrir l’offre : « Demander l’accord du siège » ou « Modifier »'));
+      .forEach(o => b(o, o.accord.etat === 'attente' ? 'prize' : 'stop', aCorriger(o.accord), 'Ouvrir l’offre' + NB + ': « Demander l’accord du siège » ou « Modifier »'));
     const l2 = A.length ? `<div class="of-res-l2" role="region" aria-label="À corriger"><span class="of-res-t">À corriger</span><span class="of-res-l">${A.join('')}</span></div>`
       : `<div class="of-res-l2"><p class="of-res-ok">${nb('cours') ? 'Rien à corriger : aucune offre en cours n’attend un geste.' : 'Rien à corriger : aucune offre en cours.'}</p></div>`;
     return `<section class="of-res" aria-label="Résumé des offres"><div class="of-res-l1">
@@ -451,7 +455,7 @@
   }
   /** Les coûts et la marge de l'offre, face à l'objectif du réseau (st.seuils.food, 40 %). */
   function avMarge(M) {
-    if (!st.produits) { return avLigne('prize', 'mu', 'Coûts', st.prodErr && st.prodErr !== '…' ? 'ne se lisent pas : ' + esc(st.prodErr) : 'lecture du catalogue…'); }
+    if (!st.produits) { return avLigne('prize', 'mu', 'Coûts', st.prodErr && st.prodErr !== '…' ? 'ne se lisent pas' + NB + ': ' + esc(st.prodErr) : 'lecture du catalogue…'); }
     if (!M || !M.n) { return ''; }
     const food = st.seuils.food, r = [];
     r.push(M.nOk === M.n ? avLigne('green', 'ok', 'Chaque produit a son coût', `la marge se calcule sur les ${M.n} ligne${M.n > 1 ? 's' : ''}`)
@@ -472,11 +476,11 @@
     const rem = sur.length
       ? avLigne('prize', 'att', 'Remise de ' + pctT(sur[0].p) + ' sur ' + esc(sur[0].l.nom || 'une ligne') + (sur.length > 1 ? ' et ' + (sur.length - 1) + ' autre' + (sur.length > 2 ? 's' : '') : ''),
         'au-dessus du plafond de ' + pctT(st.plafond) + ' du réseau' + NB + ': la demande d’accord part avec « ' + bouton + ' »')
-      : f.lignes.length ? avLigne('green', 'ok', 'Remises dans le plafond', (max > 0 ? 'la plus forte : ' + pctT(max) + ' · ' : '') + 'plafond de ' + pctT(st.plafond) + ' du réseau') : '';
+      : f.lignes.length ? avLigne('green', 'ok', 'Remises dans le plafond', (max > 0 ? 'la plus forte' + NB + ': ' + pctT(max) + ' · ' : '') + 'plafond de ' + pctT(st.plafond) + ' du réseau') : '';
     const M = f.lignes.some(l => l.idProduit) ? margeOffre(ms.filter((m, i) => f.lignes[i].idProduit)) : null;
     const c = avClient(f.client);
     return avCadre(avLigne(c.sig, c.ton, c.l, esc(c.d)) + avMarge(M) + rem,
-      sur.length ? '<p class="of-av-note">L’offre se crée dans TF Buddy ; elle part au client une fois l’accord du siège reçu.</p>' : '');
+      sur.length ? '<p class="of-av-note">L’offre se crée dans TF Buddy' + NB + '; elle part au client une fois l’accord du siège reçu.</p>' : '');
   }
   /** La fiche d'une offre en cours : l'état de l'accord du siège, ou la demande à faire. */
   function avantFiche(o) {
@@ -486,7 +490,7 @@
     let rem = '';
     if (a) {
       const d = a.accord || {};
-      if (a.etat === 'dans_plafond') { rem = avLigne('green', 'ok', 'Remises dans le plafond', 'la plus forte : ' + pctT(a.pct) + ' · plafond de ' + pctT(st.plafond) + ' du réseau'); }
+      if (a.etat === 'dans_plafond') { rem = avLigne('green', 'ok', 'Remises dans le plafond', 'la plus forte' + NB + ': ' + pctT(a.pct) + ' · plafond de ' + pctT(st.plafond) + ' du réseau'); }
       else if (a.etat === 'attente') { rem = avLigne('prize', 'att', 'Accord du siège demandé le ' + dCourt(d.demande) + (hCourt(d.demande) ? ' à ' + hCourt(d.demande) : '') + ', en attente', chiffres, { cls: 'of-av-acc' }); }
       else if (a.etat === 'accorde') { rem = avLigne('green', 'ok', 'Accord du siège accordé pour ' + pctT(d.pct != null ? d.pct : a.pct), chiffres, { cls: 'of-av-acc' }); }
       else if (a.etat === 'refuse') { rem = avLigne('stop', 'ko', 'Accord du siège refusé', esc(d.motif ? d.motif + ' (' + chiffres + ')' : chiffres), { cls: 'of-av-acc', bouton: dem }); }

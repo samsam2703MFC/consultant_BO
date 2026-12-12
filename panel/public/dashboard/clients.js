@@ -872,11 +872,24 @@
       B.devSel = null; B.bxdSel = { id, lecture: true };
       rendre();
       lire('/dashboard/bureaux-demandes/meta/' + id).then(d => { if (B.bxdSel && B.bxdSel.id === id) { B.bxdSel = { id, d: d.lead }; } })
-        .catch(e => { if (B.bxdSel && B.bxdSel.id === id) { B.bxdSel = { id, err: e.code === 404 ? 'Cette demande est introuvable : elle n’est plus à ce magasin.' : e.message }; } }).finally(rendre);
+        .catch(e => { if (B.bxdSel && B.bxdSel.id === id) { B.bxdSel = { id, err: e.code === 404 ? 'Cette demande est introuvable\u00A0: elle n’est plus à ce magasin.' : e.message }; } }).finally(rendre);
       return;
     }
     B.bxdSel = null; B.devSel = id; rendre();
     if (B.d && B.d.ok) { lireOptions().then(rendre); }
+  }
+  /** « Ouvrir » d'une demande du questionnaire que la liste des bureaux en développement ne donne pas (pas encore lue, en
+   *  échec, ou plus dedans) : le tiroir le dit en une ligne discrète, au lieu de ne rien ouvrir. */
+  function tiroirDemandeAbsente() {
+    const B = st.b;
+    const note = !B.dev && !B.devErr ? attente('Lecture du questionnaire…') : `<div class="pcl-aide">${B.dev ? 'Cette demande n’est plus dans le questionnaire.' : 'Le questionnaire ne se lit pas pour le moment.'}</div>`;
+    return `<div class="pcl-tir-voile" data-act="dev-fermer-fond"></div>
+      <aside class="pcl-tir${entree()}" role="dialog" aria-modal="true" aria-label="Demande du questionnaire">
+        <div class="pcl-tir-tete"><div><div class="pcl-tir-nom">Demande du questionnaire</div></div>
+          <button type="button" class="btn btn--sm btn--icon" data-act="dev-fermer" aria-label="Fermer">${SVG(ICO.x)}</button></div>
+        <div class="pcl-tir-corps">${note}</div>
+        <div class="pcl-tir-pied"><span class="pcl-sp"></span><button type="button" class="btn btn--ghost btn--sm" data-act="dev-fermer">Fermer</button></div>
+      </aside>`;
   }
   /** Le tiroir d'un lead Meta : l'entreprise, la personne à rappeler, ses réponses, le lien vers l'ERP. */
   function tiroirLead() {
@@ -997,7 +1010,7 @@
   /** Le tiroir d'une demande : ce qu'elle a créé dans TF Buddy, et la validation (le bureau créé, la personne reliée). */
   function tiroirDemande() {
     const B = st.b, D = B.dev, x = D && D.demandes.find(y => y.id === B.devSel);
-    if (!x) { return ''; }
+    if (!x) { return tiroirDemandeAbsente(); }
     const d = x.d || {};
     const o = B.options || {}, R = [['', 'Aucune tournée pour l’instant'], ...(o.routes || []).map(r => [r.id, r.name + (r.start_time ? ' (' + String(r.start_time).slice(0, 5) + ')' : '')])];
     const sec = (titre, corps) => `<section class="pcl-tir-sec"><h4>${titre}</h4>${corps}</section>`;

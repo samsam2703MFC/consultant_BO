@@ -124,13 +124,16 @@ textarea.of-in { resize: vertical; line-height: 1.45; }
 .doc-a4 .doc__foot { position: absolute; left: 54px; right: 54px; bottom: 34px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 8.5px; color: var(--muted); line-height: 1.6; display: flex; justify-content: space-between; gap: 24px; }
 .doc-a4 .doc__manque { color: var(--muted); font-style: italic; }
 .of-lignes { table-layout: fixed; }
-.of-lignes th:nth-child(2), .of-lignes td:nth-child(2) { width: 78px; }
-.of-lignes th:nth-child(3), .of-lignes td:nth-child(3) { width: 86px; }
+/* La colonne Remise élargie pour son champ et son unité (12/12/2026) : la place vient de la quantité et du prix (« 1 000 »,
+ * « 1 234,56 » y tiennent encore, leurs champs moins rembourrés), pas du nom du produit, qui se lit en entier. */
+.of-lignes th:nth-child(2), .of-lignes td:nth-child(2) { width: 70px; }
+.of-lignes th:nth-child(3), .of-lignes td:nth-child(3) { width: 80px; }
 .of-lignes th:nth-child(4), .of-lignes td:nth-child(4) { width: 112px; }
 .of-lignes th:nth-child(5), .of-lignes td:nth-child(5) { width: 84px; }
 .of-lignes th:nth-child(6), .of-lignes td:nth-child(6) { width: 96px; }
 .of-lignes th:nth-child(7), .of-lignes td:nth-child(7) { width: 34px; }
-.of-lignes .of-in--n { width: 100%; }
+.of-lignes .of-in--n { width: 100%; padding-left: 6px; padding-right: 6px; }
+.of-lignes [data-ofc="nom"] { padding-left: 8px; padding-right: 8px; }
 
 /* La marge de l'offre (15/11/2026) : prix HT, coût matière, marge brute ; couleurs de « Recette & marge ». */
 .of-marge-p { padding: 12px 16px 0; }
