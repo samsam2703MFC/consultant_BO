@@ -5057,6 +5057,43 @@ check('Médiathèque muette, ou une gamme (pas un produit) : rien — le post pr
 Tfb::$transport = $mtkAvant; socMtkOublier();
 check('Médiathèque : en lecture seulement (jamais /admin/media-library depuis un post)', !str_contains((string) file_get_contents(__DIR__ . '/../src/mediateka.php'), "Tfb::get('/admin")
     && !preg_match('#(post|put|patch|delete)[^\n]*media-library#i', (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents(__DIR__ . '/../src/mediateka.php'))));
+// Un produit sans photo (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-sans-photo, « Aussi liste et brief ») :
+// ni photo du webshop, ni illustration qui le dessine (la bulle de repli ne compte pas), ni image de la Médiathèque.
+echo "  un produit sans photo : ni webshop, ni illustration, ni Médiathèque\n";
+$spAppels = []; $spPanne = false;
+$GLOBALS['SOC_MTK_LISTE'] = static function (int $id) use (&$spAppels, &$spPanne): array {
+    $spAppels[] = $id;
+    if ($spPanne) { throw new RuntimeException('muette'); }
+    return ['data' => ['items' => match ($id) {
+        31 => [['id' => 501, 'product_id' => 31, 'mime_type' => 'image/jpeg', 'shop_id' => null]],
+        32 => [['id' => 502, 'product_id' => 32, 'mime_type' => 'image/jpeg', 'shop_id' => 5]],          // celle d'une autre boutique
+        33 => [['id' => 503, 'product_id' => 33, 'mime_type' => 'image/jpeg', 'valid_until' => '2020-01-01']], // plus valable
+        default => [],
+    }]];
+};
+socMtkOublier(); socSettingPut('tfb_cache_mtkphoto_77', null, false);
+$spSrc = [['id' => 'w-x', 'type' => 'webshop', 'produits' => [
+    ['id' => 'p30', 'apiId' => 30, 'photo' => 'https://r2.example/p30.webp', 'img' => SF_AB_ILLUS_VIDE],
+    ['id' => 'p31', 'apiId' => 31, 'photo' => null, 'img' => SF_AB_ILLUS_VIDE],
+    ['id' => 'p32', 'apiId' => 32, 'photo' => null, 'img' => SF_AB_ILLUS_VIDE],
+    ['id' => 'p33', 'apiId' => 33, 'photo' => null, 'img' => SF_AB_ILLUS_VIDE],
+    ['id' => 'p34', 'apiId' => 34, 'photo' => null, 'img' => 'img/illus/products/cookies.png'],
+    ['id' => 'p35', 'apiId' => 35, 'photo' => null, 'img' => SF_AB_ILLUS_VIDE],
+    ['id' => 'p36', 'apiId' => null, 'photo' => null, 'img' => SF_AB_ILLUS_VIDE]]]];
+$sp = sfAbSansPhoto('77', $spSrc);
+check('sans photo : la photo du webshop, l’illustration qui dessine le produit, l’image de la Médiathèque comptent ; pas la bulle, ni l’image d’une autre boutique, ni une périmée ; sans n° de TF Buddy : pas lu, pas retiré',
+    array_keys($sp) === ['p32', 'p33', 'p35'] && $spAppels === [31, 32, 33, 35], json_encode([$sp, $spAppels]));
+$spAppels = []; socMtkOublier();
+$sp2 = sfAbSansPhoto('77', $spSrc);
+check('sans photo : gardé par boutique (pas de seconde lecture tout de suite)', array_keys($sp2) === ['p32', 'p33', 'p35'] && $spAppels === [], json_encode([$sp2, $spAppels]));
+$spG = socSetting('tfb_cache_mtkphoto_77');
+$spG['p'][35]['le'] = time() - SF_AB_PHOTO_NON - 1; $spG['p'][31]['le'] = time() - SF_AB_PHOTO_NON - 1;
+socSettingPut('tfb_cache_mtkphoto_77', $spG, false); socMtkOublier();
+sfAbSansPhoto('77', $spSrc);
+check('sans photo : relu après 5 min (une photo ajoutée se voit vite) ; une photo trouvée, gardée 6 h', $spAppels === [35], json_encode($spAppels));
+socSettingPut('tfb_cache_mtkphoto_77', null, false); socMtkOublier(); $spPanne = true; $spAppels = [];
+check('sans photo : la Médiathèque muette ne retire rien (pas lu n’est pas « aucune »)', sfAbSansPhoto('77', $spSrc) === [] && socMtkLue(31) === null && socMtkListe(31) === [], json_encode($spAppels));
+$GLOBALS['SOC_MTK_LISTE'] = null; socMtkOublier(); socSettingPut('tfb_cache_mtkphoto_77', null, false);
 $vaUrls = [];
 $vaFacadePng = $vaPng(static function ($im, $w, $h) { imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255)); imagerectangle($im, 30, 30, 170, 120, imagecolorallocate($im, 141, 29, 44)); });
 SocVaLanding::$transport = static function (string $url) use (&$vaUrls, $vaFacadePng): array {

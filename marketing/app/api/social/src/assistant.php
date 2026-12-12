@@ -626,6 +626,9 @@ function sfCmBrief(string $shop, mixed $b): ?array
         $permis = sfAbPermis($srcs);
         if (!$permis) { throw new HttpError(422, 'Ni la gamme en cours, ni une campagne du réseau, ni le webshop n’a de produit dans votre boutique : rien à mettre en avant pour l’instant.'); }
         foreach ($ids as $id) { if (!isset($permis[$id])) { throw new HttpError(422, 'Un produit du brief n’est ni dans la gamme en cours, ni dans une campagne du réseau, ni au webshop de la boutique.'); } }
+        // Un produit sans photo (12/12/2026) : pas dans le brief (le post aurait un vide au milieu).
+        $sans = sfAbSansPhoto($shop, $srcs);
+        foreach ($ids as $id) { if (isset($sans[$id])) { throw new HttpError(422, 'Un produit du brief n’a pas de photo, ni dans la médiathèque ni sur le webshop : ajoutez-en une dans la médiathèque de TF Buddy, ou retirez-le du brief.'); } }
         // Aucun nommé (« Choisissez pour moi ») : la gamme et les campagnes, puis les meilleures ventes du webshop
         // (12/12/2026), pas tout le webshop.
         $produits = $ids;
@@ -634,7 +637,7 @@ function sfCmBrief(string $shop, mixed $b): ?array
                 if ($x['type'] === 'webshop') { continue; }
                 foreach ($x['produits'] as $pr) { $produits[] = (string) $pr['id']; }
             }
-            $produits = array_slice(array_values(array_unique(array_merge($produits, sfAbMeilleures($srcs)))), 0, SF_CM_BRIEF_PRODUITS_MAX);
+            $produits = array_slice(array_values(array_filter(array_unique(array_merge($produits, sfAbMeilleures($srcs))), static fn ($id) => !isset($sans[$id]))), 0, SF_CM_BRIEF_PRODUITS_MAX);
         }
     }
     // La promotion ou le menu nommé : relu dans TF Buddy pour les produits du brief (son nom vient de là, jamais de l'écran).

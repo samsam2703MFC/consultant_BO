@@ -3304,6 +3304,7 @@ body.ia-ouvert{overflow:hidden}
 .ipv-pr.on{border-color:var(--accent);background:var(--accent-soft)}
 .ipv-pr input{accent-color:var(--accent)}.ipv-pr img{width:54px;height:54px;object-fit:contain}
 .ipv-pr span{display:flex;flex-direction:column}.ipv-pr small{color:var(--muted);font-size:12px}
+.ipv-pr.sans{cursor:default;color:var(--muted)}.ipv-pr.sans input{opacity:.5}
 .ipv-vide{margin:16px 0 0;color:var(--muted)}.ipv-nl{margin:12px 0 0;font-size:12px;color:var(--prize-ink)}
 .ipv-var{display:flex;align-items:center;gap:10px;margin-top:18px;flex-wrap:wrap}
 .ipv-seg{display:flex;flex-wrap:wrap;gap:6px}
