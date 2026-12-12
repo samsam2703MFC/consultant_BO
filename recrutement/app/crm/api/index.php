@@ -13695,6 +13695,17 @@ try {
         require_once __DIR__ . '/lib/examens.php';
         out(str_ends_with($path, 'sources-examen') ? exm_sources_contrat() : exm_stats());
     }
+    // Suivi franchisé (12 déc. 2026, lib/suivi_franchise.php) : ce que le cockpit lit et écrit sur les fiches. Jeton de service.
+    if (preg_match('#^/v1/integration/recrutement/(equipe|dossier-documents|messages|fil|dossier-statut)$#', $path, $mi)
+        && (($method === 'GET' && in_array($mi[1], ['equipe', 'dossier-documents', 'messages'], true)) || ($method === 'POST' && in_array($mi[1], ['fil', 'dossier-statut'], true)))) {
+        if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
+        require_once __DIR__ . '/lib/suivi_franchise.php';
+        $corps = $method === 'POST' ? (json_decode(file_get_contents('php://input') ?: 'null', true) ?: []) : [];
+        out(match ($mi[1]) {
+            'equipe' => sf_equipe(), 'dossier-documents' => sf_dossier_documents($_GET), 'messages' => sf_messages($_GET),
+            'fil' => sf_fil($corps), default => sf_dossier_statut($corps),
+        });
+    }
     if ($method === 'GET' && preg_match('#^/v1/integration/recrutement/scouting-(reseau|magasins)$#', $path, $mi)) {
         if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
         require_once __DIR__ . '/lib/scouting/socle.php';

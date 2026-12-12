@@ -1749,6 +1749,12 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   générés ; un maillon relié à une autre étape s'affiche « à l'étape « … » » (il se
   génère depuis la fiche) ; frise : « si prêt », « si associé »… (`siCond`).
 
+## Suivi franchisé : routes d'intégration (12/12/2026)
+
+- Le Suivi franchisé du cockpit lit et écrit les fiches par `/v1/integration/recrutement/…` (`lib/suivi_franchise.php`, jeton de service `erp_jeton_service`, 401 sans lui, avant l'authentification) : `GET equipe` (comptes actifs, `crmUrl`, `leadMailTo`, représentant du franchiseur et formateurs du réseau des Conditions du contrat) · `GET dossier-documents?cand=<id>` ou `?cands=<id,id…>` (200 au plus ; `legal_suivi`, validation des étapes DIP / Signature, remise, pack de signature) · `GET messages?cand=&depuis=` (e-mails et SMS entrants, statut SMS) · `POST fil` (une ligne sortante étiquetée « Suivi franchisé ») · `POST dossier-statut` (`arrete` sans e-mail, `ouvert`, `abouti`, note au fil, `state_rev` + 1 sous verrou).
+- Le téléphone de l'équipe est rendu vide : `crm_users` n'en porte pas. Contrôle en lecture seule : `app/crm/api/tools/diag-integration-sf.php`.
+- Corrigé : `cdn_projet_creer` écrasait ses options `$o` par une requête quand le candidat avait un emplacement (fatal à la lecture de `nom`).
+
 ## Écrans (après la simplification d'octobre 2026)
 
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) : deux
