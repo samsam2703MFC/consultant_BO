@@ -6753,6 +6753,8 @@
    * renvoyé. Le Marketing relit tout ; l'écran n'envoie que les champs d'une proposition. */
   const IPV = { ouvert: false, shop: null, ecran: 'produits', etat: '', err: '', d: null, coches: [], nv: 2, mises: null, prets: [], reste: 0, exclure: [], cal: null, pub: null,
     pose: {}, choix: null, tiroir: null, avant: null, msg: '', envoi: false, res: null, fait: '', redessin: {},
+    // La phrase d'une sélection (12/12/2026) : sa liste ouverte, ses produits ouverts, ce qui est tapé et pas encore relu.
+    phMenu: null, phProds: null, phBrouillon: {},
     // Avec ou sans prix, et la promotion du réseau (11/12/2026, maquette docs/maquettes/posts-prix-promos, « Coder avec tes
     // choix ») : le prix est montré par défaut ; un post de plus par produit qui a une promotion ; le menu « Promo ▾ » ouvert.
     sansPrix: false, promos: true, menu: null,
@@ -6765,7 +6767,7 @@
     // `illEnCours`), l'illustration choisie (`illus`, une clé).
     ill: {}, illus: {}, illFile: [], illEnCours: 0 };
   const IPV_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'menu', 'illus', 'sansCadeau', 'sansPastille'];
+  const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'menu', 'illus', 'sansCadeau', 'sansPastille', 'phraseSelection'];
   /** Ce qui part d'un post : ses champs (IPV_CHAMPS) ; la promotion par son seul n°, « sans prix » seulement s'il est vrai.
    * Un post prêt montré à un autre jour que le premier ouvert (sa promotion commence plus tard) garde ce jour d'aperçu. */
   function ipvEnvoi(p) {
@@ -7048,6 +7050,51 @@
     const sw = (on, attr, txt, tit) => `<button type="button" class="pp-prix${on ? ' is-on' : ''}" role="switch" aria-checked="${on}" ${attr}="${esc(ou)}" title="${esc(tit)}"${busy ? ' disabled' : ''}>${txt}<span class="t"></span></button>`;
     return `<div class="ipv-fonds ipv-cadeau"><small>${agTxt('Cadeau : ' + (c.nom || 'offert'))}</small>${c.photo ? sw(!p.sansCadeau, 'data-ipvcadeau', 'Le cadeau en photo', p.sansCadeau ? 'Le produit seul sur le visuel' : 'Le cadeau détouré à côté du produit') : ''}${sw(!p.sansPastille, 'data-ipvpastille', 'Pastille', p.sansPastille ? 'Sans pastille : le cadeau est dit sous le nom' : 'La pastille nomme le cadeau')}</div>`;
   };
+  /**
+   * La phrase d'une sélection (12/12/2026, maquette docs/maquettes/posts-phrase-produits, Sam : « un template mise en avant de
+   * plusieurs produits avec une phrase qu'on peut choisir (garder la typo) », « Coder avec les recos ») : sous un post « La
+   * sélection », la case de la phrase, remplie de celle du réseau ; « Phrases du réseau ▾ » en choisit une autre, le franchisé
+   * l'adapte (45 caractères : deux lignes du titre). Elle part quand on quitte la case ou sur Entrée, le post est redessiné et
+   * le Marketing relit tout (sfCmPhrase : ni chiffre, ni €, ni %, ni lien). Une phrase changée : le post passera « À valider »
+   * par le réseau. Puis les produits : celui du post et jusqu'à trois autres. Un Marketing d'avant (pas de phrases) : rien.
+   */
+  const ipvPhraseRang = (p, ou) => {
+    const phs = (IPV.d && IPV.d.phrases) || [];
+    if (p.mise !== 'selection' || !phs.length) { return ''; }
+    const busy = IPV.redessin[ou] || IPV.fait, max = (IPV.d && IPV.d.phraseMax) || 45, amax = (IPV.d && IPV.d.autresMax) || 2;
+    const brouillon = IPV.phBrouillon[ou], t = brouillon != null ? brouillon : (p.phraseSelection || ''), cle = x => String(x || '').replace(/'/g, '’').replace(/\s+/g, ' ').trim().toLowerCase();
+    let g = null;
+    const menu = IPV.phMenu === ou ? `<div class="ipv-ph-menu" role="listbox" aria-label="Phrases du réseau">${phs.map((x, i) => {
+      const titre = x.groupe && x.groupe !== g ? `<span class="g">${agTxt(x.groupe)}</span>` : ''; g = x.groupe;
+      const on = cle(x.texte) === cle(t);
+      return `${titre}<button type="button" class="o${on ? ' on' : ''}" role="option" aria-selected="${on}" data-ipvphchoix="${i}" data-ou="${esc(ou)}"><b>${agTxt(x.texte)}</b>${x.fr ? `<small>${agTxt(x.fr)}</small>` : ''}</button>`;
+    }).join('')}</div>` : '';
+    const ids = [p.produit].concat(p.autres || []).filter(Boolean), P = ipvProduits(), nom = id => (P[id] || {}).nom || id;
+    const prods = IPV.phProds === ou ? `<div class="ipv-ph-choix">${ipvPhCandidats(p).map(id => {
+      const pris = ids.includes(id), lui = id === p.produit, ferme = busy || lui || (pris && ids.length <= 2) || (!pris && ids.length >= amax + 1);
+      return `<button type="button" class="${pris ? 'on' : ''}" aria-pressed="${pris}" data-ipvphprod="${esc(id)}" data-ou="${esc(ou)}"${ferme ? ' disabled' : ''}${lui ? ' title="Le produit du post"' : ''}>${agTxt(nom(id))}</button>`;
+    }).join('')}</div>` : '';
+    return `<div class="ipv-ph"><div class="h"><small>La phrase</small><button type="button" class="ipv-ph-b" aria-expanded="${IPV.phMenu === ou}" data-ipvphmenu="${esc(ou)}"${busy ? ' disabled' : ''}>Phrases du réseau ▾</button></div>${menu}
+      <textarea rows="2" maxlength="${max}" data-ipvphrase="${esc(ou)}" aria-label="La phrase du visuel"${busy ? ' disabled' : ''}>${esc(t)}</textarea>
+      <div class="n"><span class="${p.phraseLibre ? 'libre' : ''}">${p.phraseLibre ? 'Votre phrase : le post passera « À valider » par le réseau' : 'Vous pouvez l’adapter'}</span><span data-ipvphn="${esc(ou)}">${[...t].length} / ${max}</span></div>
+      <div class="h p"><small>${agTxt('Les produits · ' + ids.length + ' sur ' + (amax + 1))}</small><button type="button" class="ipv-ph-b lien" aria-expanded="${IPV.phProds === ou}" data-ipvphprods="${esc(ou)}"${busy ? ' disabled' : ''}>${IPV.phProds === ou ? 'fermer' : 'changer'}</button></div>${prods || `<p class="noms">${agTxt(ids.map(nom).join(', '))}</p>`}</div>`;
+  };
+  /** Les produits qu'une sélection peut prendre : les cochés, puis ceux de la même source que le produit du post ; avec une photo, douze au plus. */
+  function ipvPhCandidats(p) {
+    const P = ipvProduits(), src = (P[p.produit] || {}).src, l = [p.produit].concat(p.autres || [], IPV.coches, src ? src.produits.map(x => x.id) : []);
+    return l.filter((id, k) => id && l.indexOf(id) === k && P[id] && !P[id].sansPhoto).slice(0, 12);
+  }
+  /** La phrase tapée part (quitter la case, Entrée) : le post est redessiné ; refusée, ce qui a été tapé reste dans la case. */
+  function ipvPhraseEnvoyer(ou, v) {
+    const P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou);
+    v = String(v || '').replace(/\s+/g, ' ').trim();
+    if (!P || v === (P.phraseSelection || '')) { delete IPV.phBrouillon[ou]; return; }
+    IPV.phBrouillon[ou] = v;
+    ipvRedessiner(ou, { phraseSelection: v || null }).then(() => {
+      const N = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou);
+      if (!N || !(N.erreurs || []).length) { delete IPV.phBrouillon[ou]; ipvRendre(); }
+    });
+  }
   /** Combien de posts prêts : les produits cochés × les variations, et un post « La gamme » si deux produits cochés sont d'une même source. */
   function ipvCompte() {
     const d = IPV.d || {}, n = IPV.coches.length, mises = IPV.mises || [];
@@ -7245,7 +7292,7 @@
   }
   function ipvCarte(p) {
     const ou = p.cle, canaux = iapCanaux(p.canaux), posees = ipvPoses().filter(j => IPV.pose[j].depuis === p.cle);
-    return `<article class="ia-post${IPV.redessin[ou] ? ' refait' : ''}${IPV.menu === ou ? ' menu' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}${ipvMiseRang(p, ou)}${ipvFonds(p, ou, true)}${ipvCadeauRang(p, ou)}${IPV.menu === ou ? ipvPromoMenu(p, ou) : ''}<div>
+    return `<article class="ia-post${IPV.redessin[ou] ? ' refait' : ''}${IPV.menu === ou ? ' menu' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}${ipvMiseRang(p, ou)}${ipvFonds(p, ou, true)}${ipvPhraseRang(p, ou)}${ipvCadeauRang(p, ou)}${IPV.menu === ou ? ipvPromoMenu(p, ou) : ''}<div>
       <b>${posees.length ? agTxt('au calendrier : ' + posees.map(j => iapQuand(j)).join(', ')) : '<span class="m">pas encore au calendrier</span>'}</b>
       <span class="m">${agTxt('Modèle « ' + (p.modeleNom || p.modele) + ' »' + (p.sansPrix ? ' · sans prix' : '') + (canaux ? ' · ' + canaux : ''))}</span><p class="t">${esc(p.texte || p.titre || '')}</p>${(p.erreurs || []).map(e => `<p class="ko">${esc(e)}</p>`).join('')}
       ${p.source ? `<p class="m i">${agTxt(p.source.replace(/^./, c => c.toUpperCase()) + (p.mise === 'gamme' ? ' · ' + ipvNomsGamme(p) : ''))}${p.promotion ? `<br><span class="pp-pro">${agTxt('Promotion du réseau « ' + (p.promotion.nom || p.promotion.court) + ' » · ' + ipvPromoQuand(p.promotion))}</span>` : p.menu ? `<br><span class="pp-pro">${agTxt('Menu TF Buddy « ' + p.menu.nom + ' »' + (p.menu.court && !p.sansPrix ? ' · ' + p.menu.court : ''))}</span>` : ''}</p>` : ''}<span class="l"><button type="button" data-ipvretirer="${esc(ou)}"${posees.length ? ' disabled title="Retirez-le d’abord du calendrier"' : ''}>Retirer</button></span></div></article>`;
@@ -7320,7 +7367,7 @@
         <div class="sec"><h4>Produit · gamme en cours et campagnes du réseau</h4><select data-ipvchamp="produit"${busy ? ' disabled' : ''}>${prodOpts}</select>${pr ? '' : '<p class="regle ko">Ce produit n’est plus dans la gamme en cours ni dans une campagne.</p>'}</div>`}
         ${reseauH}
         <div class="sec"><h4>Texte</h4><p class="ipv-texte">${esc(P.texte || '')}</p><p class="regle">Le texte du modèle de la marque, rempli par le serveur. Le lien du webshop est ajouté.</p></div>
-        <div class="sec"><h4>Visuel</h4><p class="ipv-v">La photo du webshop, détourée ; sans photo, l’illustration du catalogue</p>${ipvMiseRang(P, j)}${ipvFonds(P, j)}${ipvCadeauRang(P, j)}</div>
+        <div class="sec"><h4>Visuel</h4><p class="ipv-v">La photo du webshop, détourée ; sans photo, l’illustration du catalogue</p>${ipvMiseRang(P, j)}${ipvFonds(P, j)}${ipvPhraseRang(P, j)}${ipvCadeauRang(P, j)}</div>
         <div class="sec"><h4>Quand et où</h4><div class="ligne"><span class="champ">${esc(iapQuand(j))}</span><input type="time" step="900" min="${esc(hMin)}" max="${esc(hMax)}" value="${esc(P.heure || '')}" data-ipvchamp="heure"${busy ? ' disabled' : ''}>
           <label><input type="checkbox" data-ipvcanal="fb"${P.fb ? ' checked' : ''}${can.fb && !dark ? '' : ' disabled'}> Facebook</label><label><input type="checkbox" data-ipvcanal="ig"${P.ig && !dark ? ' checked' : ''}${can.ig && !dark ? '' : ' disabled'}> Instagram</label></div>
           <p class="regle">${agTxt(`Entre ${hMin} et ${hMax} · ${r.quotaSemaine || 0} posts par semaine · ${r.delaiMinHeures || 0} h d’avance au moins.`)}</p></div>
@@ -7379,6 +7426,22 @@
     on('[data-ipvprix]', 'click', e => { const ou = e.dataset.ipvprix, P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou); if (P) { ipvRedessiner(ou, { sansPrix: !P.sansPrix }); } });
     on('[data-ipvprixtous]', 'click', () => { IPV.sansPrix = !IPV.sansPrix; ipvRendre(); });
     on('[data-ipvcadeau]', 'click', e => { const ou = e.dataset.ipvcadeau, P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou); if (P) { ipvRedessiner(ou, { sansCadeau: !P.sansCadeau }); } });
+    // La phrase d'une sélection : le compte à la frappe (sans redessiner), l'envoi en quittant la case ou sur Entrée.
+    b.querySelectorAll('textarea[data-ipvphrase]').forEach(e => {
+      const ou = e.dataset.ipvphrase, n = b.querySelector(`[data-ipvphn="${CSS.escape(ou)}"]`);
+      e.addEventListener('input', () => { IPV.phBrouillon[ou] = e.value; if (n) { n.textContent = [...e.value].length + ' / ' + e.maxLength; } });
+      e.addEventListener('keydown', k => { if (k.key === 'Enter' && !k.shiftKey) { k.preventDefault(); e.blur(); } });
+      e.addEventListener('blur', () => { if (e.isConnected) { ipvPhraseEnvoyer(ou, e.value); } });
+    });
+    on('[data-ipvphmenu]', 'click', e => { IPV.phMenu = IPV.phMenu === e.dataset.ipvphmenu ? null : e.dataset.ipvphmenu; ipvRendre(); });
+    on('[data-ipvphchoix]', 'click', e => { const x = ((IPV.d && IPV.d.phrases) || [])[+e.dataset.ipvphchoix]; IPV.phMenu = null; if (x) { ipvPhraseEnvoyer(e.dataset.ou, x.texte); } else { ipvRendre(); } });
+    on('[data-ipvphprods]', 'click', e => { IPV.phProds = IPV.phProds === e.dataset.ipvphprods ? null : e.dataset.ipvphprods; ipvRendre(); });
+    on('[data-ipvphprod]', 'click', e => {
+      const ou = e.dataset.ou, P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou), id = e.dataset.ipvphprod;
+      if (!P || id === P.produit) { return; }
+      const a = P.autres || [];
+      ipvRedessiner(ou, { autres: a.includes(id) ? a.filter(x => x !== id) : a.concat([id]) });
+    });
     on('[data-ipvpastille]', 'click', e => { const ou = e.dataset.ipvpastille, P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou); if (P) { ipvRedessiner(ou, { sansPastille: !P.sansPastille }); } });
     on('[data-ipvpromos]', 'click', () => { IPV.promos = !IPV.promos; ipvRendre(); });
     on('[data-ipvpromomenu]', 'click', e => { IPV.menu = IPV.menu === e.dataset.ipvpromomenu ? null : e.dataset.ipvpromomenu; IPV.menuFocus = !!IPV.menu; ipvRendre(); });
@@ -7395,6 +7458,8 @@
     if (!ipvLier.doc) {
       ipvLier.doc = true;
       document.addEventListener('click', e => { if (IPV.menu && !e.target.closest('.pp-menu, [data-ipvpromomenu]')) { IPV.menu = null; ipvRendre(); } });
+      document.addEventListener('click', e => { if (IPV.phMenu && !e.target.closest('.ipv-ph-menu, [data-ipvphmenu]')) { IPV.phMenu = null; ipvRendre(); } });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && IPV.phMenu) { const ou = IPV.phMenu; IPV.phMenu = null; ipvRendre(); const bt = document.querySelector(`[data-ipvphmenu="${CSS.escape(ou)}"]`); if (bt) { bt.focus(); } } });
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && IPV.menu) { const ou = IPV.menu; IPV.menu = null; ipvRendre(); const bt = document.querySelector(`[data-ipvpromomenu="${CSS.escape(ou)}"]`); if (bt) { bt.focus(); } } });
     }
     on('[data-ipvcanal]', 'change', e => { const P = IPV.pose[IPV.tiroir]; if (P) { P[e.dataset.ipvcanal] = e.checked; ipvRendre(); } });
