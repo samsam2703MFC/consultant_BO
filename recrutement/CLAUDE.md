@@ -5961,7 +5961,13 @@
   SMS » (`POST /countdown/projets/{id}/acces`, le même envoi que l'écran
   Countdown).
   L'étape affichée d'office = la première à faire (une étape dépassée compte
-  comme faite). Rien ne se génère ici : chaque document passe par LA fenêtre
+  comme faite).
+  · **Signé = l'étape « Signature » validée OU le contrat signé (DocuSign) déposé** (client, 12 déc. 2026 : « le
+  contrat est signé, je n'arrive pas à créer le countdown et dans la foulée automatiquement créer l'application ») :
+  `estSigne` de l'assistant (et la colonne « Signé » de Candidats franchisés) lit aussi la pièce `contrat-docusign`
+  (date = celle du dépôt). Déposer le contrat signé à l'étape 5 crée dans la foulée le countdown et son PIN
+  (l'application), daté si l'ouverture est saisie, puis affiche l'étape 6 ; le bouton s'appelle « Créer le countdown
+  et l'application ». La validation de l'étape reste sur la fiche (« Étape … encore à valider sur la fiche »). Rien ne se génère ici : chaque document passe par LA fenêtre
   Générer (`demanderGeneration`, App).
   · **Zone sensible** en bas de la frise (au téléphone : en bas de l'étape,
   `.crm-af-zs-*`), administrateur seulement (props `onRecommencer` /

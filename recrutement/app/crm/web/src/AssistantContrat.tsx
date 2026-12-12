@@ -156,8 +156,12 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const fin = remise ? finDelaiDip(remise) : null
   const auj = new Date(); auj.setHours(0, 0, 0, 0)
   const delaiPasse = !!fin && fin.getTime() <= auj.getTime()
-  const estSigne = !!c && aSigne(c, sigIdx >= 0 ? sigIdx : null)
-  const signeLe = estSigne && c && sigIdx >= 0 ? deIso(dateEtape(c, sigIdx)) : null
+  // Signé = l'étape « Signature » validée sur la fiche, OU le contrat signé (DocuSign) déposé à l'étape 5 (client,
+  // 12 déc. 2026 : « le contrat est signé, je n'arrive pas à créer le countdown » — le dépôt ne comptait pas).
+  const etapeSignee = !!c && aSigne(c, sigIdx >= 0 ? sigIdx : null)
+  const ctrDepose = (c && suivi?.pieces?.[c.name]?.['contrat-docusign']) || null
+  const estSigne = etapeSignee || !!ctrDepose
+  const signeLe = etapeSignee && c && sigIdx >= 0 ? deIso(dateEtape(c, sigIdx)) : ctrDepose ? deIso(ctrDepose.le) : null
   const aContrat = !!docs.contrat || estSigne
   // Prêt de la marque et contrat d'associé : retenus pour le candidat.
   const pret = (vals.pacte_pret ?? '').trim().toLowerCase() === 'oui'
@@ -201,7 +205,19 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     setDepot({ cle })
     const r = await deposerPieceLegale(c.name, cle, f)
     setDepot(r.ok ? null : { cle, msg: r.erreur })
-    if (r.ok) { onFlash?.(true, `« ${r.nom} » déposé dans les documents de ${c.name}.`); onMaj?.() }
+    if (!r.ok) return
+    onFlash?.(true, `« ${r.nom} » déposé dans les documents de ${c.name}.`)
+    // Contrat signé déposé : le countdown et l'application (PIN) se créent dans la foulée, comme à la validation de
+    // l'étape « Signature » sur la fiche (idempotent : un dossier qui en a déjà un le garde).
+    if (cle === 'contrat-docusign' && !cdn) {
+      const k = await creerCountdown(c.name)
+      if (k.d?.id && ouverture) await majCountdown(k.d.id, { ouverture })
+      if (k.d) onFlash?.(true, k.d.deja ? 'Ce dossier avait déjà son countdown.' : 'Contrat signé : countdown et application créés (PIN). Posez la date d’ouverture et envoyez l’accès.')
+      else onFlash?.(false, `Countdown non créé : ${k.erreur}`)
+      setCdnTick((n) => n + 1)
+      if (k.d) setEtape(5)
+    }
+    onMaj?.()
   }
   const pdfDip = async () => {
     if (!c || !dossierDip) return
@@ -413,7 +429,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     if (r.d?.id && ouverture) await majCountdown(r.d.id, { ouverture })
     setBusyCdn('')
     if (!r.d) { flash(false, `Countdown non créé : ${r.erreur}`); return }
-    flash(true, r.d.deja ? 'Ce dossier avait déjà son countdown.' : `Countdown créé depuis le modèle${ouverture ? ' et daté' : ''}.`)
+    flash(true, r.d.deja ? 'Ce dossier avait déjà son countdown.' : `Countdown et application créés depuis le modèle${ouverture ? ', datés' : ''} : envoyez l’accès (PIN).`)
     relireCdn()
   }
   const dater = async () => {
@@ -977,10 +993,12 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                 {depotCarte({ cle: "contrat-docusign", titre: "Contrat signé (DocuSign)", accept: "application/pdf,.pdf", aide: "Le contrat signé téléchargé de DocuSign : renommé « candidat n° du DIP - Contrat - DocuSign.pdf » (le PDF du contrat à charger dans DocuSign : étape 4, « ⬇ PDF »)" })}
                 <div style={carte}>
                   <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Contrat signé</div>
-                  {estSigne
+                  {etapeSignee
                     ? <div style={{ fontSize: 13, fontWeight: 400, color: VERT }}>✓ {sigIdx >= 0 ? `« ${stages[sigIdx].name} » validée` : 'Parcours abouti'}{signeLe ? ` le ${court(signeLe)}` : ''}</div>
-                    : <div style={{ fontSize: 13, color: MUT }}>{sigIdx >= 0 ? `Étape « ${stages[sigIdx].name} » à valider` : 'Aucune étape « Signature » dans le parcours'}</div>}
-                  {!estSigne && <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Une fois le contrat signé, validez l’étape sur la fiche : le countdown d’ouverture se crée">Valider sur la fiche ↗</button>}
+                    : ctrDepose
+                      ? <div style={{ fontSize: 13, color: VERT }}>✓ Contrat signé déposé le {court(deIso(ctrDepose.le))}{sigIdx >= 0 ? <span style={{ display: 'block', color: MUT, marginTop: 2 }}>Étape « {stages[sigIdx].name} » encore à valider sur la fiche</span> : null}</div>
+                      : <div style={{ fontSize: 13, color: MUT }}>{sigIdx >= 0 ? `Étape « ${stages[sigIdx].name} » à valider` : 'Aucune étape « Signature » dans le parcours'}</div>}
+                  {!etapeSignee && <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Une fois le contrat signé, validez l’étape sur la fiche : le countdown d’ouverture se crée">Valider sur la fiche ↗</button>}
                 </div>
               </div>
               <div style={{ ...carte, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -1010,7 +1028,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                       <input type="date" value={ouverture} onChange={(e) => setOuverture(e.target.value)} style={input} />
                     </label>
                     <button type="button" onClick={() => void creer()} disabled={!estSigne || !!busyCdn} style={btn(true, estSigne && !busyCdn)}
-                      title={estSigne ? 'Depuis le modèle (Suivi Candidat Franchisé → Countdown → Modèle par défaut)' : 'Le contrat n’est pas encore signé'}>{busyCdn === 'creer' ? '…' : 'Créer le countdown'}</button>
+                      title={estSigne ? 'Depuis le modèle (Suivi Candidat Franchisé → Countdown → Modèle par défaut) : le code PIN de l’application est créé avec lui' : 'Le contrat n’est pas encore signé : déposez le contrat signé (DocuSign) à l’étape 5, ou validez l’étape sur la fiche'}>{busyCdn === 'creer' ? '…' : 'Créer le countdown et l’application'}</button>
                   </div>
                 )}
                 {cdn && (<>
