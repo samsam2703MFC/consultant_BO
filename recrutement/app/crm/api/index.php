@@ -9144,6 +9144,7 @@ function ensure_crm_marketing_schema(): void
     crm_dossier_trad_2026_10();
     crm_modeles_trad_2026_10();
     crm_trad_be_2026_11();
+    crm_trad_nl_be_2026_12();
     msgs_canal_sms();
     sms_suivi_colonnes(db());
 
@@ -11473,6 +11474,34 @@ const MODELES_TRAD_2026_10 = [
  * countdown) — seulement là où la traduction vaut encore l'ancien texte fourni : une traduction relue ou corrigée par
  * l'équipe n'est jamais touchée. Drapeau trad_be_2026_11, bilan trad_be_2026_11_bilan.
  */
+/**
+ * Néerlandais de Belgique (client, 12 déc. 2026) : les traductions de lib/trad_nl_be_2026_12.php. Une traduction absente
+ * est posée ; une traduction existante n'est remplacée que si elle vaut encore l'ancien NL (ni relue, ni changée depuis).
+ * Drapeau = empreinte de la liste : une liste complétée pose ses nouvelles lignes. Bilan sans nom.
+ */
+function crm_trad_nl_be_2026_12(): void
+{
+    try {
+        require_once __DIR__ . '/lib/trad_nl_be_2026_12.php';
+        $sig = sha1(json_encode(TRAD_NL_BE_2026_12, JSON_UNESCAPED_UNICODE));
+        if (setting('trad_nl_be_2026_12') === $sig) return;
+        $pdo = db();
+        tr_ensure($pdo);
+        $poses = 0; $remplaces = 0; $gardes = 0;
+        $up = $pdo->prepare("UPDATE crm_translations SET txt = ?, origin = 'ia' WHERE src_hash = ? AND lang = 'nl' AND origin <> 'manuel' AND txt = ?");
+        foreach (TRAD_NL_BE_2026_12 as [$fr, $vieux, $neuf]) {
+            $r = tr_lookup($pdo, $fr, 'nl');
+            if (!$r) { tr_store($pdo, $fr, 'nl', $neuf, 'ia'); $poses++; continue; }
+            if ((string) $r['txt'] === $neuf) continue;
+            if ($vieux === null) { $gardes++; continue; }
+            $up->execute([$neuf, tr_hash($fr), $vieux]);
+            if ($up->rowCount() > 0) $remplaces++; else $gardes++;
+        }
+        setting_put('trad_nl_be_2026_12', $sig);
+        setting_put('trad_nl_be_2026_12_bilan', json_encode(['le' => date('c'), 'textes' => count(TRAD_NL_BE_2026_12), 'poses' => $poses, 'remplaces' => $remplaces, 'gardes' => $gardes]));
+    } catch (Throwable $e) { error_log('crm_trad_nl_be_2026_12: ' . $e->getMessage()); }
+}
+
 function crm_trad_be_2026_11(): void
 {
     try {

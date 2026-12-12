@@ -6564,6 +6564,18 @@
   invariant est refusée (`tr_invariants`). Clé Free (« :fx ») → api-free.deepl.com ; `DEEPL_BASE` pour les essais. DeepL
   n'a pas de variante belge du néerlandais : la relecture « néerlandais de Belgique » reste à faire (« 🌐 Traductions »).
   Les routes `/translate` et `/translate/lot` disent `aiConfigured` dès que DeepL OU Anthropic est posé.
+- **Néerlandais de Belgique, relecture complète des textes de modèle** (client, 12 déc. 2026 : « fais les traductions en
+  néerlandais de Belgique, complet ») : inventaire de production (workflow « Néerlandais — inventaire »,
+  `nl-inventaire.yml`, `tools/nl-inventaire.php`, lecture seule : étapes, questionnaires actifs, newsletters, modèle du
+  countdown, référentiel des guides, réglages — 324 textes, 304 traduits par l'IA jamais relus, 20 sans NL) ; relu et
+  complété dans `lib/trad_nl_be_2026_12.php` (`TRAD_NL_BE_2026_12` : [français exact, ancien NL ou null, NL de Belgique] —
+  20 posés, 28 corrigés : « Beste {prenom}, » au lieu de « Hallo », GDPR (AVG), commercieel afgevaardigde, kerstbroden
+  (cougnous), kader voor de handelshuur, kleinhandelsvergunning, intredende plaatsbeschrijving, FAVV, RSZ, sociaal
+  secretariaat…). `crm_trad_nl_be_2026_12()` (avec les reprises de `ensure_crm_marketing_schema`, drapeau = empreinte de
+  la liste, bilan `trad_nl_be_2026_12_bilan`) : pose ce qui manque, ne remplace un NL que s'il vaut encore l'ancien
+  (jamais une traduction « manuel »), origine « ia ». Restent en français dans la base (à corriger en FR) : « Prise de
+  contact pour la d'une journée d'immersion » (étape 4), « les annotiona dans le bails » (étape 8), « Signature du
+  contract » (étape 9).
 
 ## Déploiement
 
