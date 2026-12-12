@@ -711,3 +711,4 @@
 2026-12-12T14:15:44Z Portails du siège et connexion commune : sélecteur des six portails (Formation en portail à part, Commercial), connexion des consultants par téléphone et SMS, matrice des accès /connexion/comptes/, pages et routes du siège fermées dès qu'un administrateur existe (Sam, 12/12/2026)
 2026-12-12T14:46:21Z Dashboard magasin : toutes les promotions de TF Buddy dans les posts du community manager, pas seulement la première page de la liste (Sam, 12/12/2026)
 2026-12-12T14:42:56Z Connexion commune : l'adresse publiée du cockpit (pil_api_url) n'est plus réécrite par les pages Formation et Commercial (leur alias de l'API) — le lien du SMS et le portail Pilotage menaient à une page 404 (Sam, 12/12/2026)
+2026-12-12T15:17:17Z Dashboard magasin : « Tout ce qui est lié › » sous un produit des posts (promotions, menus, gamme et campagnes, illustrations) ; un clic sur une illustration la prend pour ses posts (Sam, 12/12/2026)

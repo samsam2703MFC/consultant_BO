@@ -28,3 +28,24 @@ qu'il faut réunir. Rien n'est gardé.
    liste reste courte ?
 
 `MODE=avant|apres node panel/docs/maquettes/posts-tout-du-produit/capturer.cjs <banc> <rendus>`
+
+## Code (12/12/2026)
+
+Sam : « 1 oui 2 non 3 clic ». Donc un clic sur une illustration la prend pour les posts de ce produit, une campagne est
+seulement dite (pas de post), et le bloc s'ouvre d'un clic sur « Tout ce qui est lié › ».
+
+- **L'écran** (`ipvPr`, `ipvLie`, `ipvIllusChoisir` de `dashboard.js`, `.ipv-lie` de `dashboard.css`) : le lien est dans la
+  carte et ne coche rien. Le bloc s'ouvre dessous (un à la fois), « Refermer ‹ » le referme. Les promotions, les menus, la
+  gamme et les campagnes viennent de ce qui est déjà lu. Les illustrations sont lues au clic. Un clic en prend une (cadre
+  bordeaux, « celle des posts ») : elle part avec « Créer les posts », et les posts déjà prêts ou posés de ce produit sont
+  redessinés avec elle.
+- **Le relais** (`src/assistant_posts.php`) : la route `GET /assistant/magasin/posts/illustrations?shop=&produit=` (seules des
+  clés connues et des images https ou `data:` reviennent). Le champ `illus` d'une proposition et la table `illus` de `prets`
+  portent une clé, jamais une adresse.
+- **Le Marketing** (`agentboutique.php`, `mediateka.php`) : la route `GET /integration/franchise/illustrations`. Elle rend la
+  photo du webshop, six images au plus de la médiathèque de TF Buddy que la boutique peut prendre, et le dessin du
+  catalogue. Le choix est relu au dessin (`sfAbIllusPhoto`) : une image d'une autre boutique ou périmée n'est jamais
+  dessinée, c'est alors le choix d'office.
+- **Captures** : `code-1-lie.png` (le bloc ouvert, le choix d'office) et `code-2-choisie.png` (une autre illustration
+  prise). Gestes : `MODE=code node panel/docs/maquettes/posts-tout-du-produit/capturer.cjs <banc> <rendus>`.
+- **Pas encore vu en ligne** : les vraies images de la médiathèque de Halle.

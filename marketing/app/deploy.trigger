@@ -35,3 +35,4 @@
 2026-12-12T14:46:21Z Social : les promotions de TF Buddy lues sur toutes leurs pages (la 2e page de « X acheté → Y » manquait : Cannelloni de Halle), fiches gardées 1 h (Sam, 12/12/2026)
 2026-12-12T14:29:15Z Social : noms des produits de TF Buddy nettoyés dans les posts (tabulations, espaces insécables et répétés → un espace), aussi pour un catalogue déjà gardé ; deux tests de la recette ne dépendent plus du jour ni de l'heure (Sam, 12/12/2026)
 2026-12-12T14:50:43Z Social : les promotions lues dans l'API de TF Buddy à chaque fois (plus de cache), toutes les pages de chaque liste, fiches lues 8 à la fois (Sam, 12/12/2026)
+2026-12-12T15:17:17Z Social : GET /integration/franchise/illustrations et le choix illus relu au dessin des posts ; promotions lues dans l'API TF Buddy à chaque fois, toutes les pages (Sam, 12/12/2026)

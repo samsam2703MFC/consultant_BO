@@ -8,7 +8,8 @@
  *
  *   php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> &
  *   php panel/docs/maquettes/posts-chaque-promo/banc/rendre.php marketing/app/api/social <rendus>
- *   MODE=avant|apres node panel/docs/maquettes/posts-tout-du-produit/capturer.cjs <banc> <rendus>
+ *   MODE=avant|apres|code node panel/docs/maquettes/posts-tout-du-produit/capturer.cjs <banc> <rendus>
+ *   code : le code en ligne (12/12/2026, « 1 oui 2 non 3 clic ») — « Tout ce qui est lié › », le choix d'une illustration, ce qui part.
  */
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -84,7 +85,7 @@ function prete(c) {
   const base = `${p.nom}${sansPrix ? '' : ' : ' + p.prix + ' €'} chez L’Atelier By Halle.`;
   const q = { jour: n.jour || null, heure: n.heure || '11:00', modele: m.id, modeleNom: m.nom, produit: p.id, remise: null, offre, prixPromo: null,
     du: promotion ? promotion.du : null, au: promotion ? promotion.au : null, fond, mise, titre: m.nom, canaux: { fb: true, ig: true }, erreurs,
-    sansPrix: sansPrix || undefined, promotion, menu, image,
+    sansPrix: sansPrix || undefined, promotion, menu, image, illus: n.illus || null,
     texte: base + (promotion ? ' ' + promotion.libelle + '. Offre du réseau, dans la limite des stocks.' : menu ? ' ' + (sansPrix ? M4.libelleSansPrix : M4.libelle) + '.' : ' En vitrine, ouvert de 7 h à 18 h.') };
   q.cle = `${m.id}|${p.id}|${fond}|${mise}${promotion ? '|p' + promotion.id : ''}${menu ? '|m' + menu.id : ''}`; return q;
 }
@@ -94,7 +95,7 @@ const verifie = (nom, cond, detail) => { if (cond) { console.log('  ok ', nom); 
 
 async function contexte(b) {
   const { ctx } = await nouveauContexte(b, { viewport: { width: 1440, height: 900 }, dsf: 2 });
-  const vus = { prets: [], apercu: [], programmer: [], propositions: [], questions: [] };
+  const vus = { prets: [], apercu: [], programmer: [], propositions: [], questions: [], illus: [] };
   await ctx.route('**/trooper/metiers/*.svg', r => { const f = path.join(METIERS, path.basename(new URL(r.request().url()).pathname));
     return fs.existsSync(f) ? r.fulfill({ status: 200, contentType: 'image/svg+xml', body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: '' }); });
   await ctx.route('**/maquette-rendus/*', r => { const nom = path.basename(new URL(r.request().url()).pathname);
@@ -133,6 +134,13 @@ async function contexte(b) {
     });
     return r.fulfill({ status: 200, json: { prets: out, reste, jourApercu: jour(2), promotionsLues: true, menusLus: true } });
   });
+  // Les illustrations d'un produit (sfAbIllustrations du Marketing, puis agpIllustrations du relais).
+  await ctx.route('**/api/cockpit/assistant/magasin/posts/illustrations?*', r => { vus.illus.push(r.request().url());
+    return r.fulfill({ status: 200, json: { produit: 'p1', auto: 'mtk:11', mediathequeLue: true, illustrations: [
+      { cle: 'webshop', genre: 'webshop', nom: 'photo du webshop', url: '/maquette-rendus/photo-p1.png', detoure: false },
+      { cle: 'mtk:11', genre: 'mediatheque', nom: 'médiathèque, la vôtre', url: '/maquette-illus/buche-choco.png', detoure: false },
+      { cle: 'mtk:12', genre: 'mediatheque', nom: 'médiathèque du réseau', url: '/maquette-illus/buche-fdb.png', detoure: true },
+      { cle: 'dessin', genre: 'dessin', nom: 'dessin du catalogue', url: '/maquette-illus/cake.png', detoure: true }] } }); });
   await ctx.route('**/api/cockpit/assistant/magasin/posts/apercu', r => { const c = r.request().postDataJSON(); vus.apercu.push(c); return r.fulfill({ status: 200, json: { proposition: prete(c.proposition) } }); });
   await ctx.route('**/api/cockpit/assistant/magasin/posts/programmer', r => {
     const c = r.request().postDataJSON(); vus.programmer.push(c);
@@ -190,6 +198,44 @@ const LIE = `<div class="ipv-lie" style="flex-basis:100%;border:1px solid var(--
   await p.waitForTimeout(300);
   const ligne = await texte(p, 'label.ipv-pr:has([data-ipvpr="p1"]) .pr-promo');
   verifie('avant : une seule ligne sous la bûche (la première promotion, le reste compté)', /2\+1 du réseau/.test(ligne) && /et 3 autres/.test(ligne) && /1 menu/.test(ligne), ligne);
+  if (MODE === 'code') {
+    const vus = p.vus;
+    const lien = p.locator('.ipv [data-ipvlie="p1"]').first();
+    verifie('code : « Tout ce qui est lié › » dans la carte de la bûche', (await tout(lien)) === 'Tout ce qui est lié ›');
+    await lien.click();
+    await p.waitForSelector('.ipv-lie .ipv-il', { timeout: 15000 });
+    const bloc = await tout(p.locator('.ipv-lie').first());
+    verifie('code : le clic ne décoche pas la bûche, le bloc s’ouvre dessous, les illustrations lues pour elle', await p.locator('.ipv [data-ipvpr="p1"]').first().isChecked()
+      && await p.locator('.ipv-lie').count() === 1 && /produit=p1/.test(vus.illus[0] || ''), vus.illus);
+    verifie('code : promotions (celle d’après les posts en gris), menus, gamme et campagne, illustrations, ce que cela donne en posts',
+      /Promotions\s*2\+1/.test(bloc) && /Bûche \+ 2 cafés/.test(bloc) && /commence le .*après vos posts/.test(bloc) && /Menu Dessert/.test(bloc)
+      && /Gamme en cours « Fêtes de fin d’année »/.test(bloc) && /Campagne du réseau « Saint-Nicolas »/.test(bloc) && await p.locator('.ipv-lie .ipv-il').count() === 4
+      && /En posts : 2 variations, \d posts? en promotion ou en menu/.test(bloc), bloc);
+    verifie('code : le gris dit la promotion d’après les posts', await p.locator('.ipv-lie dd .m', { hasText: 'après vos posts' }).count() === 1);
+    verifie('code : sans choix, celle d’office (la médiathèque de la boutique) est celle des posts', await p.locator('.ipv-il.on').getAttribute('data-cle') === 'mtk:11'
+      && /celle des posts/.test(await tout(p.locator('.ipv-il.on'))));
+    await voir(p, '.ipv-src', 120); await photo(p, 'code-1-lie');
+    await p.locator('.ipv-il[data-cle="mtk:12"]').click();
+    verifie('code : un clic prend l’illustration (cadre et « celle des posts »)', await p.locator('.ipv-il.on').getAttribute('data-cle') === 'mtk:12' && await p.locator('.ipv-il.on').count() === 1);
+    await voir(p, '.ipv-src', 120); await photo(p, 'code-2-choisie');
+    await p.locator('[data-ipvcreer]').click();
+    await p.waitForSelector('.ipv-posts .ia-post', { timeout: 15000 });
+    const dem = vus.prets[vus.prets.length - 1] || {};
+    verifie('code : « Créer les posts » envoie le choix du produit, et lui seul', JSON.stringify(dem.illus) === '{"p1":"mtk:12"}', dem);
+    await p.locator('[data-ipvecran="produits"]').first().click();
+    await p.waitForSelector('.ipv-lie .ipv-il', { timeout: 15000 });
+    const avant = vus.apercu.length;
+    await p.locator('.ipv-il[data-cle="dessin"]').click();
+    await p.waitForTimeout(600);
+    const red = vus.apercu.slice(avant);
+    verifie('code : changer d’illustration redessine les posts prêts de la bûche avec elle', red.length >= 2 && red.every(x => x.proposition.produit === 'p1' && x.proposition.illus === 'dessin'), red.map(x => x.proposition));
+    await p.locator('.ipv [data-ipvlie="p1"]').first().click();
+    verifie('code : « Refermer ‹ » referme le bloc', await p.locator('.ipv-lie').count() === 0);
+    verifie('code : aucune erreur de page', p.err.length === 0, p.err);
+    await b.close();
+    console.log(KO.length ? `\n${KO.length} KO` : '\ntout est vert');
+    process.exit(KO.length ? 1 : 0);
+  }
   if (MODE === 'apres') {
     await p.evaluate(h => { const l = document.querySelector('.ipv label.ipv-pr:has([data-ipvpr="p1"])'); if (l) { l.insertAdjacentHTML('afterend', h); } }, LIE);
     verifie('après : le bloc « Lié à » est posé sous la bûche', await p.locator('.ipv-lie').count() === 1);

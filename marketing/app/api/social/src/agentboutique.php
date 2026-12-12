@@ -51,10 +51,10 @@ const SF_AB_APERCU = 540;   // la largeur de l'aperçu rendu au cockpit (le post
 
 function sfAbRoute(string $method, string $path): ?array
 {
-    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts|affiches|produits|prets|apercus|pub-options)$#', $path, $m)) { return null; }
+    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts|affiches|produits|prets|apercus|pub-options|illustrations)$#', $path, $m)) { return null; }
     socInstall();
     sfJetonServiceExige();
-    $lecture = in_array($m[1], ['calendrier', 'produits', 'pub-options'], true);
+    $lecture = in_array($m[1], ['calendrier', 'produits', 'pub-options', 'illustrations'], true);
     if ($method !== ($lecture ? 'GET' : 'POST')) { throw new HttpError(405, 'méthode : ' . ($lecture ? 'GET' : 'POST')); }
     $b = $lecture ? [] : body();
     $shop = sfAbBoutique($lecture ? ($_GET['shop'] ?? '') : ($b['shop'] ?? ''));
@@ -67,6 +67,7 @@ function sfAbRoute(string $method, string $path): ?array
         'prets' => sfAbPrets($shop, $b),
         'apercus' => sfAbApercuPost($shop, $b),
         'pub-options' => sfAbPub($shop),
+        'illustrations' => sfAbIllustrations($shop, (string) ($_GET['produit'] ?? '')),
     }];
 }
 
@@ -193,7 +194,9 @@ function sfAbVisuel(string $shop, array $tpl, array $n, ?string $titreGamme = nu
     $mise = socVaMise($n['mise'] ?? null);
     // La photo : celle de la Médiathèque de TF Buddy d'abord (10/12/2026, « surtout les fichiers de la médiathèque »,
     // src/mediateka.php), sinon celle du webshop.
-    $photo = $prod !== null ? (socMtkPhoto($prod, $shop, $mise) ?? sfAbPhoto($prod)) : null;
+    // L'illustration choisie dans « Tout ce qui est lié › » (12/12/2026, maquette posts-tout-du-produit), relue ici ; sinon
+    // (ou si elle ne vaut plus) le choix d'office.
+    $photo = $prod !== null ? (sfAbIllusPhoto($shop, $prod, $n['illus'] ?? null) ?? socMtkPhoto($prod, $shop, $mise) ?? sfAbPhoto($prod)) : null;
     // La sélection (11/12/2026) dessine aussi deux autres produits de sa gamme, relus dans le catalogue.
     $autres = [];
     if ($mise === 'selection' && $prod !== null) {
@@ -209,7 +212,7 @@ function sfAbVisuel(string $shop, array $tpl, array $n, ?string $titreGamme = nu
  * d'un modèle est rangé en chemin du module (`uploads/…`, `img/…`), qu'un autre serveur ne sait pas ouvrir : il est lu
  * ici et rendu en `data:` lui aussi ; une adresse https passe telle quelle.
  */
-function sfAbApercu(string $visuel): string
+function sfAbApercu(string $visuel, int $largeur = SF_AB_APERCU): string
 {
     if ($visuel !== '' && !str_starts_with($visuel, 'data:') && !preg_match('#^https?://#', $visuel)
         && preg_match('/\.(jpe?g|png|webp)$/i', $visuel, $x) && ($b64 = socImageBytes($visuel)) !== null) {
@@ -219,10 +222,17 @@ function sfAbApercu(string $visuel): string
     $gd = @imagecreatefromstring((string) base64_decode(substr($visuel, strlen($m[0])), true));
     if ($gd === false) { return $visuel; }
     $w = imagesx($gd); $h = imagesy($gd);
-    if ($w <= SF_AB_APERCU) { imagedestroy($gd); return $visuel; }
-    $petit = imagescale($gd, SF_AB_APERCU, (int) round($h * SF_AB_APERCU / $w), IMG_BICUBIC);
+    if ($w <= $largeur) { imagedestroy($gd); return $visuel; }
+    $png = $m[1] === 'png' && $largeur !== SF_AB_APERCU;   // une vignette d'illustration garde sa transparence
+    if ($png) { imagealphablending($gd, false); imagesavealpha($gd, true); }
+    $petit = imagescale($gd, $largeur, (int) round($h * $largeur / $w), IMG_BICUBIC);
     imagedestroy($gd);
     if ($petit === false) { return $visuel; }
+    if ($png) {
+        imagealphablending($petit, false); imagesavealpha($petit, true);
+        ob_start(); imagepng($petit, null, 9); $b = (string) ob_get_clean(); imagedestroy($petit);
+        return $b !== '' ? 'data:image/png;base64,' . base64_encode($b) : $visuel;
+    }
     ob_start(); imagejpeg($petit, null, 82); $jpg = (string) ob_get_clean();
     imagedestroy($petit);
     return $jpg !== '' ? 'data:image/jpeg;base64,' . base64_encode($jpg) : $visuel;
@@ -294,6 +304,7 @@ function sfAbProgrammer(string $shop, array $b): array
     foreach ($jours as $j) {
         $n = $relues[$j] ?? null;
         $v = $voulus[$j];
+        if ($n !== null) { $n['illus'] = empty($n['produits']) ? sfAbIllusCle($v['illus'] ?? null) : null; }
         // Post ou dark post (10/12/2026) : un dark post est une publicité seule, sur Facebook, avec le budget de Troop.
         $dark = ($v['type'] ?? 'post') === 'dark';
         $ligne = ['jour' => $j, 'ok' => false, 'deja' => false, 'id' => null, 'statut' => null, 'heure' => $n['heure'] ?? null, 'titre' => $n['titre'] ?? null, 'dark' => $dark, 'erreur' => null];
@@ -746,6 +757,7 @@ function sfAbPrete(string $shop, array $p, string $jour, array $tpls, array $sou
     $n = sfCmNormaliser($shop, [$e], [$jour], null, true)[0] ?? null;
     if ($n === null) { return null; }
     if ($errPromo !== null) { $n['erreurs'][] = $errPromo; }
+    $n['illus'] = empty($n['produits']) ? sfAbIllusCle($p['illus'] ?? null) : null;
     $tpl = $tpls[$n['modele']];
     $n['canaux'] = sfAbCanaux($tpl);
     $n['image'] = null;
@@ -803,6 +815,9 @@ function sfAbPrets(string $shop, array $b): array
     }
     if (!$ids && !$ensembles) { throw new HttpError(422, 'Aucun de ces produits n’a de photo, ni dans la médiathèque ni sur le webshop : ajoutez-en une dans la médiathèque de TF Buddy.'); }
     $nv = max(1, min(SF_AB_VARIATIONS_MAX, (int) ($b['variations'] ?? 2)));
+    // L'illustration choisie pour chaque produit (12/12/2026) : une clé par produit, relue au dessin.
+    $illus = [];
+    foreach ((array) ($b['illus'] ?? []) as $id => $c) { if (in_array((string) $id, $ids, true) && ($c = sfAbIllusCle($c)) !== null) { $illus[(string) $id] = $c; } }
     $exclure = array_flip(array_map('strval', array_filter((array) ($b['exclure'] ?? []), 'is_string')));
     // Les mises en page cochées (liste fermée) ; rien de reconnu : toutes.
     $voulues = array_values(array_intersect(array_keys(SOC_VA_MISES), array_map('strval', array_filter((array) ($b['mises'] ?? []), 'is_string'))));
@@ -836,7 +851,7 @@ function sfAbPrets(string $shop, array $b): array
                 $cle = $modeles[$t]['id'] . '|' . $id . '|' . $fonds[$f] . '|' . $mises[$m];
                 if (isset($exclure[$cle])) { continue; }
                 if ($pris >= $nv || count($out) >= SF_AB_PRETS_MAX) { $reste++; continue; }
-                $n = sfAbPrete($shop, ['modele' => (string) $modeles[$t]['id'], 'produit' => $id, 'fond' => $fonds[$f], 'mise' => $mises[$m], 'sansPrix' => $sansPrix], $jour, $tpls);
+                $n = sfAbPrete($shop, ['modele' => (string) $modeles[$t]['id'], 'produit' => $id, 'fond' => $fonds[$f], 'mise' => $mises[$m], 'sansPrix' => $sansPrix, 'illus' => $illus[$id] ?? null], $jour, $tpls);
                 // Une mise en page que ce modèle ne permet pas (la promotion sans remise ni offre, la sélection sans autre
                 // produit de la gamme, le prix sans prix) : la variation est écartée, pas redessinée en Vitrine.
                 if ($n === null || ($n['mise'] ?? '') !== $mises[$m]) { continue; }
@@ -902,7 +917,7 @@ function sfAbPrets(string $shop, array $b): array
                     $f = $fonds[($i + $nv + $k) % $F]; $m = $mises[($i + $nv + $k) % $M];
                     $k++;
                     if (isset($exclure[$mpromo['id'] . '|' . $id . '|' . $f . '|' . $m . '|p' . (int) $x['id']])) { continue; }
-                    $n = sfAbPrete($shop, ['modele' => (string) $mpromo['id'], 'produit' => $id, 'fond' => $f, 'mise' => $m, 'sansPrix' => $sansPrix, 'promotion' => (int) $x['id']], $j, $tpls);
+                    $n = sfAbPrete($shop, ['modele' => (string) $mpromo['id'], 'produit' => $id, 'fond' => $f, 'mise' => $m, 'sansPrix' => $sansPrix, 'promotion' => (int) $x['id'], 'illus' => $illus[$id] ?? null], $j, $tpls);
                     if ($n !== null) { $out[] = ['jour' => null, 'cle' => sfAbCle($n), 'source' => $permis[$id], 'jourApercu' => $j] + $n; }
                 }
             }
@@ -914,13 +929,112 @@ function sfAbPrets(string $shop, array $b): array
                     $f = $fonds[($i + $nv + $k) % $F]; $m = $mises[($i + $nv + $k) % $M];
                     $k++;
                     if (isset($exclure[$msans['id'] . '|' . $id . '|' . $f . '|' . $m . '|m' . (int) $x['id']])) { continue; }
-                    $n = sfAbPrete($shop, ['modele' => (string) $msans['id'], 'produit' => $id, 'fond' => $f, 'mise' => $m, 'sansPrix' => $sansPrix, 'menu' => (int) $x['id']], $jour, $tpls);
+                    $n = sfAbPrete($shop, ['modele' => (string) $msans['id'], 'produit' => $id, 'fond' => $f, 'mise' => $m, 'sansPrix' => $sansPrix, 'menu' => (int) $x['id'], 'illus' => $illus[$id] ?? null], $jour, $tpls);
                     if ($n !== null) { $out[] = ['jour' => null, 'cle' => sfAbCle($n), 'source' => $permis[$id]] + $n; }
                 }
             }
         }
     }
     return ['prets' => $out, 'reste' => $reste, 'jourApercu' => $jour, 'promotionsLues' => $promosLues, 'menusLus' => $menusLus];
+}
+
+/* --- Tout ce qui est lié au produit : ses illustrations (12/12/2026) -------------------------------------------------
+ *
+ * Sam : « il doit montrer tout ce qui est lié au produit (menu, promotion, campagne, illustration) » ; maquette
+ * posts-tout-du-produit, « 1 oui 2 non 3 clic » : un clic sur une illustration la prend pour les posts de ce produit ; une
+ * campagne est dite, pas postée ; le bloc s'ouvre d'un clic. Les promotions, les menus, la gamme et les campagnes sont déjà
+ * dans `produits` ; seules les illustrations se lisent ici, au clic : la photo du webshop, les images de la Médiathèque de
+ * TF Buddy que la boutique peut prendre, le dessin du catalogue. Le choix voyage avec le post (`illus`) et se relit au
+ * dessin (`sfAbIllusPhoto`) : rien du navigateur n'entre dans un visuel, rien n'est gardé.
+ */
+const SF_AB_ILLUS_MAX = 6;        // images de la Médiathèque montrées pour un produit
+const SF_AB_ILLUS_VIGNETTE = 160; // la largeur du dessin du catalogue rendu à l'écran
+
+/** Une clé d'illustration : `webshop`, `dessin` ou `mtk:<n° du média>` ; autre chose : null (le choix d'office). */
+function sfAbIllusCle(mixed $v): ?string
+{
+    return is_string($v) && preg_match('/^(webshop|dessin|mtk:[1-9]\d{0,11})$/', $v) ? $v : null;
+}
+
+/** Le produit du catalogue de la boutique, s'il est permis aux posts (gamme, campagne ou webshop) ; sinon 404 / 422. */
+function sfAbProduitPermis(string $shop, string $produit): array
+{
+    $prod = null;
+    foreach (sfCatalogue($shop) as $p) { if ((string) $p['id'] === $produit) { $prod = $p; break; } }
+    if ($prod === null) { throw new HttpError(404, 'Ce produit n’est pas au catalogue de la boutique.'); }
+    if (!isset(sfAbPermis(sfAbSources($shop)[0])[$produit])) { throw new HttpError(422, 'Ce produit n’est ni dans la gamme en cours, ni dans une campagne du réseau, ni au webshop de la boutique.'); }
+    return $prod;
+}
+
+/** Le dessin du catalogue d'un produit (pas la bulle de repli), ou ''. */
+function sfAbDessin(array $prod): string
+{
+    $img = (string) ($prod['img'] ?? '');
+    return $img !== '' && $img !== SF_AB_ILLUS_VIDE ? $img : '';
+}
+
+/**
+ * GET illustrations?shop=&produit= : {produit, illustrations: [{cle, genre, nom, url, detoure}], auto, mediathequeLue}.
+ * `auto` : celle que les posts prennent sans choix (pour « En vitrine »). Les liens de la Médiathèque sont signés 15 min :
+ * l'écran les montre, il ne les garde pas.
+ */
+function sfAbIllustrations(string $shop, string $produit): array
+{
+    if (!preg_match('/^[\w-]{1,40}$/', $produit)) { throw new HttpError(422, 'produit manquant.'); }
+    $prod = sfAbProduitPermis($shop, $produit);
+    $out = [];
+    $photo = (string) ($prod['photo'] ?? '');
+    if (str_starts_with($photo, 'https://')) { $out[] = ['cle' => 'webshop', 'genre' => 'webshop', 'nom' => 'photo du webshop', 'url' => $photo, 'detoure' => false]; }
+    $api = (int) ($prod['apiId'] ?? 0); $lue = true; $auto = null;
+    if ($api > 0) {
+        $items = socMtkLue($api);
+        if ($items === null) { $lue = false; }
+        else {
+            $boutique = ctype_digit($shop) ? (int) $shop : null;
+            $c = socMtkChoisir($items, $api, $boutique, 'vitrine');
+            $auto = $c !== null ? 'mtk:' . $c['id'] : null;
+            $l = socMtkValables($items, $api, $boutique);
+            // la boutique d'abord, puis les plus récentes ; le choix d'office toujours dans la liste
+            usort($l, static fn ($a, $b) => [is_numeric($b['shop_id'] ?? null) ? 1 : 0, (string) ($b['created_at'] ?? ''), (int) $b['id']]
+                <=> [is_numeric($a['shop_id'] ?? null) ? 1 : 0, (string) ($a['created_at'] ?? ''), (int) $a['id']]);
+            if ($c !== null) { usort($l, static fn ($a, $b) => ((int) $b['id'] === $c['id']) <=> ((int) $a['id'] === $c['id'])); }
+            foreach (array_slice($l, 0, SF_AB_ILLUS_MAX) as $it) {
+                try { $url = socMtkLien((int) $it['id']); } catch (Throwable $e) { continue; }   // pas de lien : pas montrée
+                $out[] = ['cle' => 'mtk:' . (int) $it['id'], 'genre' => 'mediatheque', 'nom' => is_numeric($it['shop_id'] ?? null) ? 'médiathèque, la vôtre' : 'médiathèque du réseau',
+                    'url' => $url, 'detoure' => (int) ($it['cutout'] ?? 0) === 1];
+            }
+        }
+    }
+    $dessin = sfAbDessin($prod);
+    if ($dessin !== '') {
+        $url = sfAbApercu($dessin, SF_AB_ILLUS_VIGNETTE);
+        if (str_starts_with($url, 'data:image/')) { $out[] = ['cle' => 'dessin', 'genre' => 'dessin', 'nom' => 'dessin du catalogue', 'url' => $url, 'detoure' => true]; }
+    }
+    $cles = array_column($out, 'cle');
+    $auto ??= in_array('webshop', $cles, true) && $photo !== '' ? 'webshop' : ($dessin !== '' ? 'dessin' : null);
+    return ['produit' => $produit, 'illustrations' => $out, 'auto' => $auto !== null && in_array($auto, $cles, true) ? $auto : null, 'mediathequeLue' => $lue];
+}
+
+/**
+ * La photo d'un post selon l'illustration choisie, relue : la photo du webshop, une image de la Médiathèque que la boutique
+ * peut prendre pour ce produit, le dessin du catalogue. Null (pas de choix, ou il ne vaut plus) : le choix d'office.
+ */
+function sfAbIllusPhoto(string $shop, array $prod, mixed $cle): ?array
+{
+    $cle = sfAbIllusCle($cle);
+    if ($cle === null) { return null; }
+    try {
+        if ($cle === 'webshop') { $src = (string) ($prod['photo'] ?? ''); return $src !== '' ? ['cut' => false, 'img' => socVisImage($src)] : null; }
+        if ($cle === 'dessin') { $src = sfAbDessin($prod); return $src !== '' ? ['cut' => true, 'img' => socVisImage($src)] : null; }
+        $id = (int) substr($cle, 4); $api = (int) ($prod['apiId'] ?? 0);
+        if ($api <= 0) { return null; }
+        foreach (socMtkValables(socMtkListe($api), $api, ctype_digit($shop) ? (int) $shop : null) as $it) {
+            if ((int) $it['id'] === $id) { return ['cut' => false, 'detoure' => (int) ($it['cutout'] ?? 0) === 1, 'mtk' => $id, 'img' => socMtkImage($id)]; }
+        }
+    } catch (Throwable $e) {
+        error_log('agentboutique : illustration ' . $cle . ' — ' . $e->getMessage());
+    }
+    return null;
 }
 
 /**

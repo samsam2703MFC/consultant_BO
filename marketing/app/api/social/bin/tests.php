@@ -3964,6 +3964,56 @@ check('posts prêts : « La promotion » avec les promotions de TF Buddy : le se
     json_encode(array_column($ppP2['prets'] ?? [], 'cle')));
 [$code, $ppg] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p1'], 'variations' => 1, 'mises' => ['gamme']]);
 check('posts prêts : « La gamme » seule et un seul produit coché : aucun post (il en faut deux d’une même gamme ou campagne)', $code === 200 && ($ppg['prets'] ?? null) === [], json_encode($ppg));
+// Tout ce qui est lié au produit (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-tout-du-produit, « 1 oui 2 non
+// 3 clic ») : ses illustrations lues au clic ; un clic en prend une pour les posts de ce produit, relue au dessin.
+echo "  tout ce qui est lié au produit : les illustrations, le choix relu au dessin\n";
+check('illustrations : une clé est webshop, dessin ou mtk:<n°> ; le reste ne passe pas',
+    sfAbIllusCle('webshop') === 'webshop' && sfAbIllusCle('dessin') === 'dessin' && sfAbIllusCle('mtk:42') === 'mtk:42'
+    && sfAbIllusCle('mtk:0') === null && sfAbIllusCle('mtk:x') === null && sfAbIllusCle('https://ailleurs/x.png') === null && sfAbIllusCle(['webshop']) === null && sfAbIllusCle(null) === null);
+$ilProd = array_values(array_filter(sfCatalogue('4'), static fn ($p) => $p['id'] === 'p1'))[0] ?? [];
+$ilGd = imagecreatetruecolor(60, 80); imagefill($ilGd, 0, 0, imagecolorallocate($ilGd, 90, 40, 20)); ob_start(); imagepng($ilGd); $ilPng = (string) ob_get_clean(); imagedestroy($ilGd);
+$ilAppels = []; $ilAvant = Tfb::$transport;
+$GLOBALS['SOC_MTK_LISTE'] = static fn (int $id): array => ['data' => ['items' => [
+    ['id' => 71, 'product_id' => $id, 'mime_type' => 'image/png', 'shop_id' => null, 'cutout' => 1, 'usages' => ['social'], 'created_at' => '2026-12-01'],
+    ['id' => 72, 'product_id' => $id, 'mime_type' => 'image/png', 'shop_id' => 4, 'cutout' => 0, 'created_at' => '2026-11-01'],
+    ['id' => 73, 'product_id' => $id, 'mime_type' => 'image/png', 'shop_id' => 5, 'cutout' => 1],                 // celle d'une autre boutique
+    ['id' => 74, 'product_id' => $id, 'mime_type' => 'image/png', 'valid_until' => '2020-01-01']]]];              // plus valable
+Tfb::$transport = static function (string $m, string $url, array $h, ?string $body) use (&$ilAppels, $ilAvant, $ilPng): array {
+    $p = (string) parse_url($url, PHP_URL_PATH);
+    if (preg_match('#/media-library/(\d+)/preview$#', $p, $mm)) { $ilAppels[] = 'lien ' . $mm[1]; return [200, json_encode(['data' => ['url' => 'https://mtk.r2.dev/il' . $mm[1] . '.png']])]; }
+    if (str_contains($url, 'mtk.r2.dev')) { $ilAppels[] = 'octets ' . basename($p); return [200, $ilPng]; }
+    return $ilAvant($m, $url, $h, $body);
+};
+socMtkOublier();
+[$code, $il] = $fr('GET', '/integration/franchise/illustrations', [], ['shop' => '4', 'produit' => 'p1']);
+$ilCles = array_column($il['illustrations'] ?? [], 'cle');
+check('illustrations : la Médiathèque de la boutique d’abord, puis celle du réseau ; jamais celle d’une autre boutique ni une périmée ; le choix d’office est dit ; liens https, aucun octet lu',
+    $code === 200 && ($il['produit'] ?? '') === 'p1' && array_values(array_filter($ilCles, static fn ($c) => str_starts_with($c, 'mtk:'))) === ['mtk:72', 'mtk:71']
+    && ($il['auto'] ?? '') === 'mtk:72' && ($il['mediathequeLue'] ?? null) === true
+    && !array_filter($il['illustrations'], static fn ($x) => !preg_match('#^(https://|data:image/png;base64,)#', (string) $x['url']))
+    && !array_filter($ilAppels, static fn ($a) => str_starts_with($a, 'octets')),
+    json_encode([$code, array_map(static fn ($x) => array_diff_key($x, ['url' => 1]), $il['illustrations'] ?? []), $il['auto'] ?? null, $ilAppels, $il['error'] ?? null], JSON_UNESCAPED_UNICODE));
+$ilWeb = in_array('webshop', $ilCles, true) === str_starts_with((string) ($ilProd['photo'] ?? ''), 'https://');
+$ilDes = in_array('dessin', $ilCles, true) === (($ilProd['img'] ?? '') !== '' && ($ilProd['img'] ?? '') !== SF_AB_ILLUS_VIDE);
+check('illustrations : la photo du webshop si elle est en https, le dessin du catalogue s’il dessine le produit (pas la bulle), en vignette PNG', $ilWeb && $ilDes
+    && !array_filter($il['illustrations'] ?? [], static fn ($x) => $x['cle'] === 'dessin' && !str_starts_with((string) $x['url'], 'data:image/png')), json_encode([$ilCles, $ilProd['photo'] ?? null, $ilProd['img'] ?? null]));
+[$c1] = $fr('GET', '/integration/franchise/illustrations', [], ['shop' => '4', 'produit' => 'p999']);
+[$c2] = $fr('GET', '/integration/franchise/illustrations', [], ['shop' => '4', 'produit' => '../x']);
+[$c3] = $fr('POST', '/integration/franchise/illustrations', ['shop' => '4', 'produit' => 'p1']);
+check('illustrations : un produit hors du catalogue 404, un nom illisible 422, en lecture seulement (GET)', $c1 === 404 && $c2 === 422 && $c3 === 405, json_encode([$c1, $c2, $c3]));
+$ilAppels = []; socMtkOublier();
+[$code, $ilP] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p1'], 'variations' => 1, 'mises' => ['vitrine'], 'illus' => ['p1' => 'mtk:71', 'p999' => 'mtk:72']]);
+check('illustrations : le choix part avec les posts prêts du produit et se dessine (l’image 71 lue, pas celle d’office)', $code === 200 && count($ilP['prets'] ?? []) === 1
+    && ($ilP['prets'][0]['illus'] ?? null) === 'mtk:71' && in_array('octets il71.png', $ilAppels, true) && !in_array('octets il72.png', $ilAppels, true),
+    json_encode([$code, $ilAppels, $ilP['error'] ?? null]));
+$ilAppels = []; socMtkOublier();
+[$code, $ilA] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_intersect_key($ilP['prets'][0] ?? [], array_flip(['modele', 'produit', 'fond', 'mise'])) + ['illus' => 'mtk:73']]);
+check('illustrations : une image d’une autre boutique n’est jamais dessinée — le choix d’office la remplace, sans erreur', $code === 200 && ($ilA['proposition']['illus'] ?? null) === 'mtk:73'
+    && !in_array('octets il73.png', $ilAppels, true) && in_array('octets il72.png', $ilAppels, true) && ($ilA['proposition']['erreurs'] ?? null) === [], json_encode([$code, $ilAppels, $ilA['error'] ?? null]));
+$ilAppels = []; socMtkOublier();
+[$code, $ilA2] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_intersect_key($ilP['prets'][0] ?? [], array_flip(['modele', 'produit', 'fond', 'mise'])) + ['illus' => 'https://ailleurs/x.png']]);
+check('illustrations : une adresse venue de l’écran n’est pas une clé — ignorée', $code === 200 && array_key_exists('illus', $ilA2['proposition'] ?? []) && $ilA2['proposition']['illus'] === null && !array_filter($ilAppels, static fn ($a) => str_contains($a, 'ailleurs')), json_encode([$code, $ilAppels]));
+Tfb::$transport = $ilAvant; $GLOBALS['SOC_MTK_LISTE'] = null; socMtkOublier();
 $vaTpls = array_column(sfModeles(true), null, 'id');
 $vaHalle = ['id' => '4', 'name' => 'Halle', 'address' => 'Basiliekstraat 12, 1500 Halle', 'phone' => '', 'hours' => 'de 7 h à 18 h', 'hoursNl' => 'van 7 u tot 18 u'];
 $vaPh = ['img' => socVisImage('img/illus/products/cookies.png'), 'cut' => true];

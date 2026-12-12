@@ -16,6 +16,8 @@ declare(strict_types=1);
  *   GET  /assistant/magasin/posts/produits?shop=        la gamme en cours et les campagnes du réseau, leurs produits, les fonds
  *   POST /assistant/magasin/posts/prets                 {shop, produits, variations, mises, exclure, sansPrix, promos} → des posts prêts, sans jour
  *   POST /assistant/magasin/posts/apercu                {shop, proposition} → le post relu et redessiné (fond, jour, tiroir)
+ *   GET  /assistant/magasin/posts/illustrations?shop=&produit=  les illustrations d'un produit (webshop, médiathèque de TF
+ *                                                       Buddy, dessin du catalogue), lues au clic sur « Tout ce qui est lié › »
  *   GET  /assistant/magasin/posts/pub?shop=             les budgets d'un dark post (ceux de Troop), lus
  *
  * Le brief (10/12/2026, Sam : « ça doit être un vrai community manager qui demande ce que le franchisé veut, quel est le
@@ -45,10 +47,12 @@ const AGP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'pr
     // Le n° d'une promotion du réseau (11/12/2026, maquette posts-prix-promos) : le Marketing la relit chez TF Buddy.
     'promotion',
     // Le n° d'un menu de TF Buddy que le produit déclenche (11/12/2026, maquette posts-promos-tfb) : relu de même.
-    'menu'];
+    'menu',
+    // L'illustration choisie pour le produit (12/12/2026, maquette posts-tout-du-produit) : une clé, jamais une adresse.
+    'illus'];
 /** Ce que le navigateur reçoit d'une proposition. */
 const AGP_VUS = ['jour', 'heure', 'modele', 'modeleNom', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'idee', 'titre', 'texte', 'erreurs', 'canaux', 'image',
-    'fond', 'cle', 'source', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'jourApercu', 'menu'];
+    'fond', 'cle', 'source', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'jourApercu', 'menu', 'illus'];
 /** Les fonds du visuel (le Marketing, SOC_VA_FONDS) ; un autre mot ne part pas. */
 const AGP_FONDS = ['creme', 'ruby', 'abricot', 'noir'];
 /**
@@ -123,6 +127,7 @@ function agpProposition(mixed $p, bool $avecIdee = false, bool $sansJour = false
         if ($k === 'fb' || $k === 'ig') { if (is_bool($v)) { $o[$k] = $v; } continue; }
         if ($k === 'sansPrix') { if ($v === true) { $o[$k] = true; } continue; }
         if ($k === 'promotion' || $k === 'menu') { if (is_int($v) && $v > 0) { $o[$k] = $v; } continue; }
+        if ($k === 'illus') { if (agpIllus($v) !== null) { $o[$k] = $v; } continue; }
         if ($k === 'fond') { if (in_array($v, AGP_FONDS, true)) { $o[$k] = $v; } continue; }
         if ($k === 'type') { if ($v === 'dark' || $v === 'post') { $o[$k] = $v; } continue; }
         if ($k === 'mise') { $v = agpMise($v); if ($v !== null) { $o[$k] = $v; } continue; }
@@ -156,7 +161,38 @@ function agpVue(array $p): array
     if (array_key_exists('promotion', $o)) { $o['promotion'] = agpPromo($o['promotion']); }
     if (array_key_exists('menu', $o)) { $o['menu'] = agpMenu($o['menu']); }
     if (array_key_exists('sansPrix', $o)) { $o['sansPrix'] = $o['sansPrix'] === true; }
+    if (array_key_exists('illus', $o)) { $o['illus'] = agpIllus($o['illus']); }
     return $o;
+}
+
+/** Une clé d'illustration (le Marketing, sfAbIllusCle) : `webshop`, `dessin` ou `mtk:<n°>` ; autre chose : null. */
+function agpIllus(mixed $v): ?string
+{
+    return is_string($v) && preg_match('/^(webshop|dessin|mtk:[1-9]\d{0,11})$/', $v) ? $v : null;
+}
+
+/**
+ * Les illustrations d'un produit, lues au Marketing au clic sur « Tout ce qui est lié › » (12/12/2026) : [statut, corps]
+ * {produit, illustrations [{cle, genre, nom, url, detoure}], auto, mediathequeLue}. Seules des adresses https (les liens
+ * signés de TF Buddy, 15 min ; la photo du webshop) ou une image PNG/JPEG en data: passent ; rien n'est gardé.
+ */
+function agpIllustrations(int $sid, string $produit, ?callable $http = null): array
+{
+    if (!preg_match('/^[\w-]{1,40}$/', $produit)) { return [422, ['error' => 'produit manquant']]; }
+    [$code, $j, $parti] = agpAppel('GET', '/integration/franchise/illustrations?' . http_build_query(['shop' => $sid, 'produit' => $produit]), null, 30, $http);
+    if ($code !== 200 || !is_array($j['illustrations'] ?? null)) { return agpRefus($code === 200 ? 500 : $code, $j, $parti, false); }
+    $out = [];
+    foreach (array_slice($j['illustrations'], 0, 10) as $x) {
+        if (!is_array($x) || ($cle = agpIllus($x['cle'] ?? null)) === null) { continue; }
+        $url = is_string($x['url'] ?? null) ? $x['url'] : '';
+        if (!preg_match('#^(https://[^\s"\'<>]+|data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$#', $url)) { continue; }
+        $out[] = ['cle' => $cle, 'genre' => in_array($x['genre'] ?? '', ['webshop', 'mediatheque', 'dessin'], true) ? $x['genre'] : 'mediatheque',
+            'nom' => agpTexte($x['nom'] ?? null, 60) ?? '', 'url' => $url, 'detoure' => ($x['detoure'] ?? false) === true];
+    }
+    $cles = array_column($out, 'cle');
+    $auto = agpIllus($j['auto'] ?? null);
+    return [200, ['produit' => $produit, 'illustrations' => $out, 'auto' => $auto !== null && in_array($auto, $cles, true) ? $auto : null,
+        'mediathequeLue' => ($j['mediathequeLue'] ?? true) !== false]];
 }
 
 /** Une mise en page connue, ou null ; « arche » (un onglet pas rechargé, un modèle gardé) est L'étiquette. */
@@ -602,11 +638,21 @@ function agpPrets(int $sid, array $b, ?callable $http = null): array
         // Sans prix pour tout le lot ; un post de plus avec la promotion du réseau du produit qui en a une (11/12/2026).
         + (($b['sansPrix'] ?? null) === true ? ['sansPrix' => true] : []) + (($b['promos'] ?? null) === true ? ['promos' => true] : [])
         // Un post de plus avec le menu de TF Buddy que le produit déclenche (11/12/2026) ; sans le mot : comme les promotions.
-        + (is_bool($b['menus'] ?? null) ? ['menus' => $b['menus']] : []);
+        + (is_bool($b['menus'] ?? null) ? ['menus' => $b['menus']] : [])
+        // L'illustration choisie de chaque produit coché (12/12/2026) : une clé par produit, rien d'autre.
+        + (($il = agpIllusDe($b['illus'] ?? null, $ids)) !== [] ? ['illus' => $il] : []);
     [$code, $j, $parti] = agpAppel('POST', '/integration/franchise/prets', $corps, 120, $http);
     if ($code !== 200 || !is_array($j['prets'] ?? null)) { return agpRefus($code === 200 ? 500 : $code, $j, $parti, false); }
     return [200, ['prets' => array_map('agpVue', array_values(array_filter($j['prets'], 'is_array'))), 'reste' => max(0, (int) ($j['reste'] ?? 0)),
         'promotionsLues' => ($j['promotionsLues'] ?? true) !== false, 'menusLus' => ($j['menusLus'] ?? true) !== false, 'jourApercu' => agpJour($j['jourApercu'] ?? null) ?: null]];
+}
+
+/** Les illustrations choisies du navigateur : {produit coché: clé}, le reste écarté. */
+function agpIllusDe(mixed $m, array $ids): array
+{
+    $o = [];
+    foreach (is_array($m) ? $m : [] as $id => $c) { if (in_array((string) $id, $ids, true) && ($c = agpIllus($c)) !== null) { $o[(string) $id] = $c; } }
+    return $o;
 }
 
 /** Un post relu et redessiné : [statut, corps]. */
@@ -641,6 +687,16 @@ function ep_assistant_posts_produits(): array
     $sid = agpMagasin($_GET['shop'] ?? null);
     if ($sid <= 0) { http_response_code(422); return ['error' => 'magasin manquant']; }
     [$code, $corps] = agpProduits($sid);
+    http_response_code($code);
+    return $corps;
+}
+
+/** GET /assistant/magasin/posts/illustrations?shop=&produit= → {produit, illustrations, auto, mediathequeLue}. */
+function ep_assistant_posts_illustrations(): array
+{
+    $sid = agpMagasin($_GET['shop'] ?? null);
+    if ($sid <= 0) { http_response_code(422); return ['error' => 'magasin manquant']; }
+    [$code, $corps] = agpIllustrations($sid, (string) ($_GET['produit'] ?? ''));
     http_response_code($code);
     return $corps;
 }
