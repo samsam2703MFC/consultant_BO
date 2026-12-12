@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import FrDateInput from './FrDateInput'
-import { choixDocValeur, estPageGarde, listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, telechargerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { choixDocValeur, estPageGarde, listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, ecrireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, telechargerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, provinceDans, type TableCp } from './cpBelgique'
 import { chargerTfbuddy, formationSansNl, useBudget, useReferentiel, useTfbuddy } from './tfbuddy'
 import { libellesAnnexe8 } from './amenagement'
@@ -11,7 +11,7 @@ import { appliquerReseauDip, lireReseauDip, MARQUE_RESEAU_DIP, RESEAU_DIP_CLE } 
 import { chargerPhotosPresentation, couvertureHtml, MARQUE_COUV, MARQUE_PRESENTATION, photoCouverture, presentationHtml, type PhotoCouv, type PhotoPres } from './presentation'
 import { KINDS } from './Emplacements'
 import { autoValue, applyLayout, conditionsDe, corpsModele, defautDe, effectiveVars, expandDocCharts, langDocDe, libellesBudget, nomModele, nombreFr, poserTraductionsAmenagement, poserTraductionsBudget, rendreDoc, sanitizeDocHtml, type DocVar, type LangDoc } from './docmerge'
-import { lireTraductions } from './langue'
+import { lireTraductions, traduireLot } from './langue'
 import { TraductionsModele } from './Traductions'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { GROUPES } from './ConditionsContrat'
@@ -685,7 +685,34 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const refSansNl = langDoc === 'nl'
     ? [...new Set([...(tfb !== undefined && docs.some((d) => /data-(tfbuddy|formation)/.test(corpsModele(d, 'nl').body)) ? formationSansNl() : []), ...(aGuide ? guideHtml?.manquants ?? [] : []), ...(aBudget && bud ? budSansNl : [])])]
     : []
-  const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim()) : []
+  // Une valeur qui ne s'écrit pas (choix d'un bloc <section data-si> : « oui » / « non ») ou qui n'a pas de mot
+  // (« 7,5 », « 5% ») est la même dans les deux langues : pas d'alerte.
+  const neutre = (k: string, val: string) => !/\p{L}/u.test(val)
+    || (k in choix && !docs.some((d) => new RegExp('\\{\\{\\s*' + k + '\\s*\\}\\}').test((d.body ?? '') + (d.bodyNl ?? ''))))
+  const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim() && !neutre(v.key, values[v.key] ?? '')) : []
+  /** Traduire ces valeurs et ranger la version NL dans les Conditions du contrat, à la portée d'où vient la valeur
+   *  (le lieu pour une condition adaptée, sinon le réseau). Elle se relit et se corrige ensuite là-bas. */
+  const [tradCond, setTradCond] = useState<'' | 'encours' | string>('')
+  const traduireConditions = async () => {
+    const l = enFrancais.map((v) => ({ k: v.key, fr: values[v.key] ?? '', lieu: propose(v).src === 'lieu (FR)' }))
+    setTradCond('encours')
+    const t = await traduireLot(l.map((x) => x.fr), 'nl', undefined, 'documents')
+    const parPortee: Record<string, Record<string, string>> = {}
+    let n = 0
+    l.forEach((x, i) => {
+      const nl = (t.textes[i] ?? '').trim()
+      if (!nl || nl === x.fr.trim()) return
+      const portee = x.lieu && oppId ? `opp:${oppId}` : 'reseau'
+      ;(parPortee[portee] ??= {})[x.k + '.nl'] = nl
+      n++
+    })
+    let res: DocTermes | null = null, echec = false
+    for (const [portee, vals] of Object.entries(parPortee)) { const r = await ecrireDocTermes(portee, vals); if (r) res = r; else echec = true }
+    if (res) setTermes(res)
+    setTradCond(echec ? 'Enregistrement impossible dans les Conditions du contrat.'
+      : n === 0 ? 'Traduction impossible pour l’instant (DeepL ou l’IA non joignable).'
+      : `${n} valeur${n > 1 ? 's' : ''} traduite${n > 1 ? 's' : ''} et rangée${n > 1 ? 's' : ''} dans les Conditions du contrat (version NL) — à relire là-bas.${n < l.length ? ` ${l.length - n} non traduite${l.length - n > 1 ? 's' : ''}.` : ''}`)
+  }
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'
   const requise = (v: DocVar) => (PERSONNE_2.includes(v.key) ? deux : v.required)
   const manque = vars.filter((v) => requise(v) && !(values[v.key] ?? '').trim())
@@ -1209,7 +1236,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
             })()}
           </div>
         </div>
-        {langDoc === 'nl' && (sansNl.length > 0 || enFrancais.length > 0 || refSansNl.length > 0) && (
+        {langDoc === 'nl' && (sansNl.length > 0 || enFrancais.length > 0 || refSansNl.length > 0 || (!!tradCond && tradCond !== 'encours')) && (
           <div style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5, color: AMBRE, background: '#FBF3E6', border: '1px solid rgba(138,98,21,.25)', borderRadius: 8, padding: '8px 12px' }}>
             {sansNl.length > 0 && <div>⚠ Sans version néerlandaise, en français : {sansNl.map((d) => nomCourt(d, modele)).join(' · ')} (Paramètres → Documents → le modèle → NL).</div>}
             {enFrancais.length > 0 && (
@@ -1217,8 +1244,10 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                 <span key={v.key}>{i > 0 && ' · '}{onConditions
                   ? <button type="button" onClick={() => versConditions(v.key)} style={{ border: 'none', background: 'none', padding: 0, color: AMBRE, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>{v.label || v.key}</button>
                   : (v.label || v.key)}</span>
-              ))} — sa version NL se saisit dans les Conditions du contrat.</div>
+              ))} — sa version NL se saisit dans les Conditions du contrat.{' '}
+                <button type="button" disabled={tradCond === 'encours'} onClick={() => { void traduireConditions() }} title="Traduit ces valeurs (DeepL, sinon l’IA) et range la version néerlandaise dans les Conditions du contrat : celles du lieu pour une condition adaptée, sinon celles du réseau. À relire ensuite." style={{ border: 'none', background: 'none', padding: 0, color: AMBRE, textDecoration: 'underline', cursor: tradCond === 'encours' ? 'wait' : 'pointer', font: 'inherit' }}>{tradCond === 'encours' ? 'Traduction…' : `✨ Traduire ${enFrancais.length > 1 ? `les ${enFrancais.length}` : 'la valeur'}`}</button></div>
             )}
+            {tradCond && tradCond !== 'encours' && <div style={{ marginTop: 4, color: '#1C1A17' }}>{tradCond}</div>}
             {refSansNl.length > 0 && (
               <div style={{ marginTop: sansNl.length || enFrancais.length ? 6 : 0 }}>
                 <div>⚠ {refSansNl.length} texte{refSansNl.length > 1 ? 's' : ''} du référentiel (formations, countdown, fidélité, budget) sans néerlandais : en français dans le document.{' '}

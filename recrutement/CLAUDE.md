@@ -4875,6 +4875,11 @@
   · **Conditions du contrat** : bascule FR | NL ; la valeur NL d'une condition vit sous la
   clé `<clé>.nl` (`crm_doc_termes`, réseau ET lieu) ; à la génération NL : lieu NL > lieu
   FR (dit) > réseau NL > réseau FR (dit) > défaut NL > défaut FR (dit).
+  · **« ✨ Traduire les N »** (client, 12 déc. 2026 : « traduis » — le bandeau « ⚠ Écrit en français dans le document
+  NL » de Générer) : traduit ces valeurs (`traduireLot`, contexte `documents` : DeepL, sinon l'IA) et range la version
+  NL dans les Conditions du contrat (`<clé>.nl`) — celles du LIEU pour une condition adaptée (« lieu · FR »), sinon
+  celles du réseau ; à relire là-bas. Ne sont plus signalées : une valeur sans mot (« 7,5 », « 5% ») et le choix
+  d'un bloc conditionnel jamais écrit dans le texte (`marque_depart` « oui / non »).
   · Génération à l'étape (`genStageDoc`, `autoGenStageDocs`) et Documents → Générer : la
   même règle (langue de la fiche). Paramètres → Documents : onglet FR | NL de l'éditeur
   (« Partir du texte français », ⚠ variables différentes), « Nom en néerlandais », défaut
