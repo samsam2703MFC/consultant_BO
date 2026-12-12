@@ -39,3 +39,4 @@
 2026-12-12T15:09:27Z Social : une promotion qui offre un quart se dit « 4/4 + 1/4 » (pastille, libellé FR et NL) ; un produit exclu par TF Buddy n'a plus la promotion (posts prêts, Créer un post, catalogue, Trooper) (Sam, 12/12/2026)
 2026-12-12T16:50:35Z Social : une promotion qui offre un autre produit se dit sur ce qu'on achète (« +1 baguette offerte »), la photo du cadeau détourée à côté du produit et la pastille en options (Sam, 12/12/2026)
 2026-12-12T17:08:51Z Marketing : le ticket du cockpit (?erp_ticket=) est échangé à l'ouverture, plus de téléphone ni de mot de passe redemandés à un consultant déjà connecté (Sam, 12/12/2026)
+2026-12-12T18:34:52Z Social : les créneaux des promotions de TF Buddy (jours et heures) respectés et écrits au bandeau, l'année d'une date lointaine, le plan du mois (POST /integration/franchise/mois) et le visuel d'événement (Sam, 12/12/2026)
