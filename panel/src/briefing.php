@@ -521,14 +521,16 @@ function brfPartieVendeuses(int $shop, array $sem, array $rel): array
     $marge = brfMargeDe($s);
     $margeAvant = $rel['avant'] !== [] ? brfMargeDe($sA) : null;
     $articles = $s['t'] > 0 ? round($s['l'] / $s['t'], 2) : null;
-    $emp = function_exists('venteEmployes') ? venteEmployes() : [];
+    // Les vendeuses que le Cockpit ne nomme pas encore sont relues au panel (venteEmployesConnus, la règle des
+    // pointages) : sans cela, une embauche récente paraissait « Vendeuse 141 » (en ligne, 12/12/2026).
+    $ids = array_values(array_filter(array_map('intval', array_keys($s['par']))));
+    $emp = function_exists('venteEmployesConnus') ? venteEmployesConnus($ids) : (function_exists('venteEmployes') ? venteEmployes() : []);
     // « Bienvenue ! » seulement si la semaine d'avant a été lue en entier : un jour muet ne fait pas une nouvelle.
     $complet = $rel['avant'] !== [] && $rel['manqueAvant'] === 0;
     $prenoms = [];
     foreach (array_keys($s['par']) as $id) {
         if ((int) $id === 0) { continue; }   // une caisse sans vendeuse : comptée pour le magasin, pas une ligne
-        $nom = trim((string) ($emp[$id]['nom'] ?? ''));
-        $prenoms[$id] = ['prenom' => $nom === '' ? 'Vendeuse ' . $id : (string) preg_split('/\s+/u', $nom)[0],
+        $prenoms[$id] = ['prenom' => brfPrenomDe((string) ($emp[$id]['nom'] ?? ''), (int) $id),
             'nouvelle' => $complet && empty($sA['par'][$id])];
     }
     $jours = array_map(static fn (array $j): array => array_diff_key($j, [0 => true]), $rel['jours']);
@@ -598,12 +600,23 @@ function brfPartiePlace(int $shop, array $sem): array
 }
 
 /** Le mot de la semaine, depuis les parties déjà calculées (une partie indisponible ne compte pas) ; « on vise » = l'objectif de CA en € de la semaine qui commence. */
+/** Le prénom affiché d'une vendeuse : le premier mot de son nom ; « Vendeuse » quand le Cockpit ne la nomme pas
+ *  (jamais son identifiant interne : « Employé 141 » est le nom de repli du Cockpit). */
+const BRF_SANS_NOM = 'Vendeuse';
+function brfPrenomDe(string $nom, int $id): string
+{
+    $nom = trim($nom);
+    if ($nom === '' || $nom === 'Employé ' . $id) { return BRF_SANS_NOM; }
+    return (string) preg_split('/\s+/u', $nom)[0];
+}
+
 function brfPartieMot(array $p): array
 {
     $dispo = static fn (string $k) => empty($p[$k]['indispo']) ? $p[$k] : [];
     $top = null;
     foreach ($dispo('vendeuses')['lignes'] ?? [] as $l) {
-        if ($l['mot'] === 'Top de la semaine') { $top = ['prenom' => $l['prenom'], 'articles' => $l['articles'], 'marge' => $l['marge']]; }
+        // Une Top que personne ne nomme (« Vendeuse ») ne se cite pas dans le mot : elle reste dans le tableau.
+        if ($l['mot'] === 'Top de la semaine' && $l['prenom'] !== BRF_SANS_NOM) { $top = ['prenom' => $l['prenom'], 'articles' => $l['articles'], 'marge' => $l['marge']]; }
     }
     return brfMot(['trafic' => $dispo('trafic')['reponse'] ?? null, 'clients' => $dispo('clients')['reponse'] ?? null,
         'objectifPct' => $dispo('chiffres')['objectifPct'] ?? null, 'top' => $top,
