@@ -8,6 +8,7 @@ declare(strict_types=1);
  *   php bin/tests_briefing.php
  *
  * Section 1 : la marge par vendeuse dans le relevé quotidien des tickets (pvMargeLignes, shared/src/panel_ventes.php).
+ * L'assemblage, les défis et la route (sources remplacées) : php panel/bin/tests_briefing_assemblage.php.
  */
 
 final class Db
