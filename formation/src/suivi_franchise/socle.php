@@ -297,21 +297,23 @@ function sf_dossier(string $nom): ?array
 
 /**
  * Une trace au fil du dossier (for_sf_fil) ET au fil de la fiche du CRM (`POST fil`, étiquette « Suivi franchisé ») :
- * le CRM écrivait dans sa messagerie. Rien si le dossier est inconnu ; un CRM muet ne bloque rien.
+ * le CRM écrivait dans sa messagerie. Rien si le dossier est inconnu ; un CRM muet ne bloque rien. `$etape` = l'étape du
+ * parcours que la ligne concerne (etape_idx : la règle des cases « mail » et « résumé », etapes.php).
  */
-function sf_fil(string $prospect, string $canal, string $objet, string $texte, string $a = '', ?string $statut = null, string $par = '', string $sens = 'sortant', array $tags = [], string $smsId = ''): void
+function sf_fil(string $prospect, string $canal, string $objet, string $texte, string $a = '', ?string $statut = null, string $par = '', string $sens = 'sortant', array $tags = [], string $smsId = '', ?int $etape = null): void
 {
     $d = sf_dossier($prospect);
     if ($d === null) { return; }
+    $tags = array_values(array_filter(array_map(fn ($t) => trim((string) $t), $tags), fn ($t) => $t !== ''));
     try {
-        db()->prepare('INSERT INTO for_sf_fil (dossier_id, sens, canal, objet, texte, a, statut, par) VALUES (?,?,?,?,?,?,?,?)')
-            ->execute([(int) $d['id'], $sens, $canal, mb_substr($objet, 0, 255), $texte, $a !== '' ? mb_substr($a, 0, 190) : null, $statut, $par !== '' ? mb_substr($par, 0, 160) : null]);
+        db()->prepare('INSERT INTO for_sf_fil (dossier_id, sens, canal, objet, texte, a, statut, par, etape_idx, tags) VALUES (?,?,?,?,?,?,?,?,?,?)')
+            ->execute([(int) $d['id'], $sens, $canal, mb_substr($objet, 0, 255), $texte, $a !== '' ? mb_substr($a, 0, 190) : null, $statut, $par !== '' ? mb_substr($par, 0, 160) : null,
+                $etape, $tags !== [] ? mb_substr(implode(',', $tags), 0, 255) : null]);
     } catch (\Throwable $e) { error_log('suivi franchisé : fil — ' . $e->getMessage()); }
     // Contrat POST fil : `statut` = l'issue réelle (envoye | echec | brouillon ; une note : envoye), `smsId` = l'id SMSAPI
     // d'un SMS parti (le CRM y rattache ses accusés de réception).
     $st = in_array($statut, ['envoye', 'echec', 'brouillon'], true) ? $statut : 'envoye';
-    $corps = ['cand' => (int) $d['cand_id'], 'canal' => $canal, 'objet' => $objet, 'texte' => $texte, 'a' => $a, 'par' => $par, 'statut' => $st,
-        'tags' => array_values(array_filter(array_map(fn ($t) => trim((string) $t), $tags), fn ($t) => $t !== ''))];
+    $corps = ['cand' => (int) $d['cand_id'], 'canal' => $canal, 'objet' => $objet, 'texte' => $texte, 'a' => $a, 'par' => $par, 'statut' => $st, 'tags' => $tags];
     if ($canal === 'sms' && trim($smsId) !== '') { $corps['smsId'] = mb_substr(trim($smsId), 0, 40); }
     try { sf_crm('POST', 'fil', $corps); }
     catch (\Throwable $e) { error_log('suivi franchisé : fil du CRM — ' . $e->getMessage()); }

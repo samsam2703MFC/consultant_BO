@@ -898,6 +898,132 @@ $v('guides : un refus du CRM n\'est pas un CRM muet (chaque dossier demandé)', 
 proc_terminate($srv); proc_close($srv); @unlink("$dossierSrv/r.php"); @unlink("$dossierSrv/appels"); @rmdir($dossierSrv);
 $GLOBALS['CLES']['rec_api_url'] = ''; SuiviFranchise\gd_documents_crm(-1);
 
+// --- Task 1 — lecture des dossiers (cases, délais, règles d'étape, frise) -------------------------------------------------
+require_once __DIR__ . '/../src/suivi_franchise/etapes.php';
+foreach (['for_sf_fil', 'for_sf_dossiers', 'for_sf_etapes', 'for_cdn_points', 'for_cdn_projets'] as $t) { Db::exec("DELETE FROM $t"); }
+$GLOBALS['ACCES_MODE'] = 'console'; $GLOBALS['ACCES_ID'] = ['role' => 'siege', 'nom' => 'Pierre']; $GLOBALS['CONSOLE'] = ['role' => 'siege', 'nom' => 'Pierre'];
+// Les 4 étapes du banc (Task 6)
+foreach ([['Montage financier', '[{"k":"a","label":"Offre de crédit","type":"remis","requis":true},{"k":"b","label":"Statuts","type":"remis","requis":true}]', null],
+    ['Formation', null, null], ['Journée Test & Examen', null, 7], ['Ouverture', null, null]] as $p => [$n, $j, $dl]) {
+    Db::exec('INSERT INTO for_sf_etapes (position, nom, jalons, delai_min, delai_unite, owner_noms) VALUES (?,?,?,?,?,?)', [$p, $n, $j, $dl, $dl ? 'jours' : null, $p === 0 ? '["Pierre B."]' : null]);
+}
+$derniere = 3;
+$auj1 = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d');
+Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, email, lang, ville, consultant, signe_le, statut, etape_idx) VALUES (501, 'Karim Benali', 'karim@x.be', 'fr', 'Dour', 'Pierre', ?, 'ouvert', 0)",
+    [date('Y-m-d', strtotime('-10 days'))]);
+$idKarim = (int) Db::pdo()->lastInsertId();
+Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, statut, motif, signe_le) VALUES (502, 'Arrêté Test', 'arrete', 'Financement refusé', ?)", [date('Y-m-d', strtotime('-40 days'))]);
+$cdK = SuiviFranchise\cdn_projet_creer('Karim Benali', 'Test', ['ouverture' => date('Y-m-d', strtotime('+60 days'))]);
+$ptK = Db::row('SELECT id, titre FROM for_cdn_points WHERE projet_id = ? AND type <> \'J\' ORDER BY id LIMIT 1', [(int) $cdK['id']]);
+Db::exec("UPDATE for_cdn_points SET date = ?, date_manuelle = 1, statut = 'todo' WHERE id = ?", [date('Y-m-d', strtotime('-2 days')), (int) $ptK['id']]);
+
+// sf_etapes
+$et = SuiviFranchise\sf_etapes();
+$v('étapes : 4, triées, jalons et délai lus', count($et) === 4 && $et[0]['nom'] === 'Montage financier' && count($et[0]['jalons']) === 2 && $et[0]['jalons'][0]['requis'] === true
+    && $et[2]['delaiMin'] === 7 && $et[2]['delaiUnite'] === 'jours' && $et[1]['delaiMin'] === null && $et[0]['owners'] === ['Pierre B.'], json_encode($et[0]));
+// sf_delai : mois = même jour du mois suivant, ramené au dernier jour
+$d = ['signe_le' => '2027-01-31', 'etape_dates' => '{}'];
+$v('délai : 1 mois depuis la signature du 31/01 ⇒ 28/02', SuiviFranchise\sf_delai(['delaiMin' => 1, 'delaiUnite' => 'mois', 'delaiDepuis' => -1], $d, 0)['des'] === '2027-02-28');
+$v('délai : NULL à l’étape 0 ⇒ depuis la signature', SuiviFranchise\sf_delai(['delaiMin' => 10, 'delaiUnite' => 'jours', 'delaiDepuis' => null], $d, 0)['des'] === '2027-02-10');
+$d2 = ['signe_le' => '2027-01-31', 'etape_dates' => '{"0":"2027-03-01 10:00:00"}'];
+$v('délai : NULL à l’étape 1 ⇒ depuis l’étape 0', SuiviFranchise\sf_delai(['delaiMin' => 3, 'delaiUnite' => 'jours', 'delaiDepuis' => null], $d2, 1)['des'] === '2027-03-04');
+$v('délai : départ inconnu ⇒ des vide', SuiviFranchise\sf_delai(['delaiMin' => 3, 'delaiUnite' => 'jours', 'delaiDepuis' => 0], ['signe_le' => null, 'etape_dates' => '{}'], 1)['des'] === '');
+$v('délai : 2024 bissextile, 31/01 + 1 mois ⇒ 29/02 ; sans délai ⇒ null', SuiviFranchise\sf_delai(['delaiMin' => 1, 'delaiUnite' => 'mois', 'delaiDepuis' => -1], ['signe_le' => '2024-01-31', 'etape_dates' => '{}'], 2)['des'] === '2024-02-29'
+    && SuiviFranchise\sf_delai(['delaiMin' => null, 'delaiUnite' => 'jours', 'delaiDepuis' => null], $d, 0) === null);
+$v('date d’étape : -1 = signature, absente = vide', SuiviFranchise\sf_date_etape($d2, -1) === '2027-01-31' && SuiviFranchise\sf_date_etape($d2, 0) === '2027-03-01 10:00:00' && SuiviFranchise\sf_date_etape($d2, 3) === '');
+// sf_cases : requise non cochée ⇒ blocage nommé ; cochée à la main ⇒ faite
+$dc = ['statut' => 'ouvert', 'jalons_etat' => '{"0":{"b":{"at":"2027-01-02","par":"Pierre B. · Recrutement"}}}', 'signe_le' => '2027-01-01', 'etape_dates' => '{}'];
+$cs = SuiviFranchise\sf_cases(['jalons' => [['k' => 'a', 'label' => 'Offre de crédit', 'type' => 'remis', 'requis' => true], ['k' => 'b', 'label' => 'Statuts', 'type' => 'remis', 'requis' => true]]] + $dc, 0, []);
+$v('cases : b cochée à la main', $cs[1]['fait'] === true && $cs[1]['par'] === 'Pierre B. · Recrutement');
+$v('cases : a pas cochée, pas auto', $cs[0]['fait'] === false && $cs[0]['auto'] === false && $cs[0]['k'] === 'a');
+$v('blocage : la case manquante nommée', SuiviFranchise\sf_blocage($dc, 0, $cs, null) === 'À cocher : « Offre de crédit ».');
+$v('blocage : dossier arrêté ⇒ rien', SuiviFranchise\sf_blocage(['statut' => 'arrete'] + $dc, 0, $cs, null) === '');
+// case mail auto : l'e-mail parti à la validation de l'étape précédente (etape_idx = i)
+$cm = SuiviFranchise\sf_cases(['jalons' => [['k' => 'm', 'label' => 'E-mail', 'type' => 'mail', 'requis' => true]]] + $dc, 1, [['sens' => 'sortant', 'canal' => 'email', 'statut' => 'envoye', 'etape_idx' => 1, 'cree_le' => '2027-02-01 09:00:00', 'tags' => '']]);
+$v('case mail : auto et faite', $cm[0]['auto'] === true && $cm[0]['fait'] === true);
+$cm = SuiviFranchise\sf_cases(['jalons' => [['k' => 'm', 'label' => 'E-mail', 'type' => 'mail', 'requis' => true]]] + $dc, 1, [['sens' => 'sortant', 'canal' => 'email', 'statut' => 'echec', 'etape_idx' => 1, 'cree_le' => '2027-02-01 09:00:00', 'tags' => ''],
+    ['sens' => 'sortant', 'canal' => 'email', 'statut' => 'envoye', 'etape_idx' => 2, 'cree_le' => '2027-02-01 09:00:00', 'tags' => '']]);
+$v('case mail : un échec ou l’e-mail d’une autre étape ne coche pas', $cm[0]['fait'] === false);
+$cm = SuiviFranchise\sf_cases(['jalons' => [['k' => 'm', 'label' => 'E-mail', 'type' => 'mail', 'requis' => true]]] + $dc, 0, [['sens' => 'sortant', 'canal' => 'email', 'statut' => 'envoye', 'etape_idx' => null, 'cree_le' => '2027-01-05 09:00:00', 'tags' => '']]);
+$cm2 = SuiviFranchise\sf_cases(['jalons' => [['k' => 'm', 'label' => 'E-mail', 'type' => 'mail', 'requis' => true]]] + $dc, 0, [['sens' => 'sortant', 'canal' => 'email', 'statut' => 'envoye', 'etape_idx' => null, 'cree_le' => '2026-12-20 09:00:00', 'tags' => '']]);
+$v('case mail, étape 0 : un e-mail parti depuis la signature (pas avant)', $cm[0]['fait'] === true && $cm[0]['at'] === '2027-01-05 09:00:00' && $cm2[0]['fait'] === false);
+$cr = SuiviFranchise\sf_cases(['jalons' => [['k' => 'r', 'label' => 'Stage', 'type' => 'resume', 'requis' => false]]] + $dc, 2, [['sens' => 'note', 'canal' => 'note', 'statut' => 'envoye', 'etape_idx' => 2, 'cree_le' => '2027-02-01 09:00:00', 'tags' => 'Résumé,resume:r', 'texte' => 'Stage — Très bien', 'par' => 'Nadia K.']]);
+$v('case résumé : la note de l’étape avec resume:<k>', $cr[0]['fait'] === true && $cr[0]['auto'] === false && $cr[0]['mot'] === 'Très bien' && $cr[0]['par'] === 'Nadia K.');
+// sf_quoi_guides
+$et = [['nom' => 'Montage financier'], ['nom' => 'Formation'], ['nom' => 'Journée Test & Examen'], ['nom' => 'Ouverture']];
+$v('quoi : formation / examen / ouverture / rien', SuiviFranchise\sf_quoi_guides($et[1], 1, $et) === 'formation' && SuiviFranchise\sf_quoi_guides($et[2], 2, $et) === 'examen'
+    && SuiviFranchise\sf_quoi_guides($et[3], 3, $et) === 'ouverture' && SuiviFranchise\sf_quoi_guides($et[0], 0, $et) === null);
+$et2 = [['nom' => 'Information'], ['nom' => 'Formation'], ['nom' => 'Formation continue'], ['nom' => 'Soft Ouverture'], ['nom' => 'JOURNEE TEST']];
+$v('quoi : « Information » n’est pas « formation », seule la 1re formation, « Ouverture » en tête seulement, accents ignorés', SuiviFranchise\sf_quoi_guides($et2[0], 0, $et2) === null
+    && SuiviFranchise\sf_quoi_guides($et2[2], 2, $et2) === null && SuiviFranchise\sf_quoi_guides($et2[3], 3, $et2) === null && SuiviFranchise\sf_quoi_guides($et2[4], 4, $et2) === 'examen');
+// sf_raison_guides : mot pour mot
+$etat = ['regles' => ['examen' => true, 'theorique' => true, 'formation' => true, 'ouverture' => true, 'equipe' => true], 'examen' => ['valideLe' => '', 'reussi' => false],
+    'theorique' => ['ouvert' => false, 'reussi' => false, 'aRefaire' => [], 'banque' => true], 'formation' => ['requis' => 9, 'valides' => 7, 'manque' => [3, 8]],
+    'attestation' => ['complet' => false, 'manque' => []], 'equipe' => ['n' => 0, 'valides' => 0]];
+$v('raison formation', SuiviFranchise\sf_raison_guides($etat, 'formation') === 'Blocs de formation d’avant l’ouverture : 7/9 validés (blocs 3, 8 à valider et signer par le formateur).');
+$v('raison équipe vide', SuiviFranchise\sf_raison_guides(['regles' => ['ouverture' => false, 'equipe' => true]] + $etat, 'ouverture') === 'Aucun collaborateur dans l’équipe (Équipes des magasins).');
+$v('raison examen : bloc 10, puis théorique pas ouvert', SuiviFranchise\sf_raison_guides($etat, 'examen') === 'Le bloc 10 (mise en route · examen) n’est pas encore validé et signé par le formateur.'
+    && SuiviFranchise\sf_raison_guides(['examen' => ['valideLe' => '2027-01-01', 'reussi' => true]] + $etat, 'examen') === 'Examen théorique pas encore ouvert (Examens théoriques › « Ouvrir l’examen »).');
+$v('raison : attestation, plans de l’équipe, rien', SuiviFranchise\sf_raison_guides(['attestation' => ['complet' => false, 'manque' => ['bloc 3']]] + $etat, 'ouverture') === 'Attestation de fin de formation pas encore délivrée : bloc 3.'
+    && SuiviFranchise\sf_raison_guides(['attestation' => ['complet' => true, 'manque' => []], 'equipe' => ['n' => 2, 'valides' => 1]] + $etat, 'ouverture') === 'Plans de formation de l’équipe : 1/2 validés.'
+    && SuiviFranchise\sf_raison_guides(['formation' => ['requis' => 9, 'valides' => 9, 'manque' => []]] + $etat, 'formation') === null);
+// blocage : délai
+$v('blocage : délai à venir et départ inconnu', SuiviFranchise\sf_blocage(['statut' => 'ouvert'], 2, [], ['n' => 7, 'unite' => 'jours', 'ref' => 1, 'depuis' => $auj1, 'des' => date('Y-m-d', strtotime($auj1 . ' +7 days'))])
+        === 'Délai : validation possible à partir du ' . date('d/m/Y', strtotime($auj1 . ' +7 days')) . '.'
+    && SuiviFranchise\sf_blocage(['statut' => 'ouvert'], 2, [], ['n' => 7, 'unite' => 'jours', 'ref' => 1, 'depuis' => '', 'des' => '']) === 'Délai (7 jours) : date de départ inconnue — saisissez-la dans « À cocher ».'
+    && SuiviFranchise\sf_blocage(['statut' => 'ouvert'], 2, [], ['n' => 7, 'unite' => 'jours', 'ref' => 1, 'depuis' => '2020-01-01', 'des' => '2020-01-08']) === '');
+// sf_fil : l'étape et les étiquettes gardées
+SuiviFranchise\sf_fil('Karim Benali', 'note', 'Note', 'Texte', '', null, 'Test', 'note', ['Résumé', 'resume:x'], '', 2);
+$fr = Db::row('SELECT etape_idx, tags FROM for_sf_fil ORDER BY id DESC LIMIT 1');
+$v('fil : etape_idx et tags joints par virgules', (int) $fr['etape_idx'] === 2 && $fr['tags'] === 'Résumé,resume:x');
+Db::exec('DELETE FROM for_sf_fil');
+// GET /config : permise éteinte, actif false
+SuiviFranchise\setting_put('actif', '0'); http_response_code(200);
+$r = sfRoute('GET', '/formation/suivi-franchise/config');
+$v('config : éteint ⇒ 200 et actif false', http_response_code() === 200 && $r['actif'] === false && array_key_exists('crmUrl', $r));
+$v('config : migration, qui, cockpit, portail', ($r['migration'] ?? null) === true && ($r['qui']['nom'] ?? '') === 'Pierre' && array_key_exists('cockpit', $r) && str_ends_with((string) ($r['portailFormation'] ?? ''), '/formation/'));
+$r = sfRoute('GET', '/formation/suivi-franchise/dossiers');
+$v('dossiers : éteint ⇒ 409 inactif', http_response_code() === 409 && ($r['error'] ?? '') === 'inactif');
+unset($GLOBALS['CONSOLE']); http_response_code(200);
+$r = sfRoute('GET', '/formation/suivi-franchise/config');
+$v('config : sans identité ⇒ 401 identite', http_response_code() === 401 && ($r['error'] ?? '') === 'identite');
+$GLOBALS['CONSOLE'] = ['role' => 'siege', 'nom' => 'Pierre']; http_response_code(200);
+// GET /dossiers et /dossiers/{id} sur deux dossiers semés (un ouvert, un arrêté)
+SuiviFranchise\setting_put('actif', '1');
+$liste = sfRoute('GET', '/formation/suivi-franchise/dossiers?filtre=encours');
+$v('dossiers : l’arrêté n’y est pas', count($liste['dossiers']) === 1 && $liste['dossiers'][0]['nom'] === 'Karim Benali');
+$lk = $liste['dossiers'][0];
+$v('dossiers : la ligne (étape, countdown, prochaine = la raison du blocage)', $lk['id'] === $idKarim && $lk['etape'] === ['i' => 0, 'n' => 4, 'nom' => 'Montage financier', 'couleur' => '']
+    && ($lk['countdown']['retard'] ?? 0) >= 1 && $lk['jours'] === 60 && $lk['prochaine'] === 'À cocher : « Offre de crédit », « Statuts ».' && $lk['statut'] === 'ouvert'
+    && in_array($lk['examen'], ['—', 'a_ouvrir', 'ouvert', 'reussi'], true) && isset($lk['formation']['requis'], $lk['app']['appareils']), json_encode($lk));
+$v('dossiers : kpi et compteurs', ($liste['kpi']['arrives30'] ?? null) === 1 && ($liste['kpi']['retard'] ?? 0) >= 1 && ($liste['kpi']['prochaine']['nom'] ?? '') === 'Karim Benali'
+    && ($liste['kpi']['examensAOuvrir'] ?? null) === 0 && ($liste['compteurs']['dossiers'] ?? null) === 1 && ($liste['compteurs']['taches'] ?? 0) >= 1 && isset($liste['compteurs']['renouvellements']), json_encode($liste['kpi']));
+$v('dossiers : « ouverts » vide, « tous » sans l’arrêté', count(sfRoute('GET', '/formation/suivi-franchise/dossiers?filtre=ouverts')['dossiers']) === 0
+    && count(sfRoute('GET', '/formation/suivi-franchise/dossiers?filtre=tous')['dossiers']) === 1);
+$vue = sfRoute('GET', '/formation/suivi-franchise/dossiers/' . $idKarim);
+$v('dossier : étape courante et frise', $vue['courante']['i'] === 0 && in_array('ajd', array_column($vue['frise'], 'type'), true));
+$fz = $vue['frise'];
+$v('dossier : la frise commence à la signature, finit à l’ouverture, le point en retard dedans, triée', $fz[0]['type'] === 'signature' && end($fz)['type'] === 'ouverture'
+    && in_array($ptK['titre'], array_column(array_filter($fz, fn ($x) => $x['etat'] === 'retard'), 'titre'), true) && count(array_filter($fz, fn ($x) => $x['type'] === 'etape')) === 4,
+    json_encode(array_map(fn ($x) => [$x['date'], $x['type'], $x['titre'], $x['etat']], $fz)));
+$dts = array_values(array_filter(array_map(fn ($x) => $x['etat'] === 'retard' ? '' : $x['date'], $fz)));
+$trie = $dts; sort($trie);
+$v('dossier : dates de la frise dans l’ordre (les retards d’avant la signature viennent juste après elle)', $dts === $trie, json_encode($dts));
+$v('dossier : identité, étapes, cases, qui, guides, fil', $vue['dossier']['nom'] === 'Karim Benali' && $vue['dossier']['signeLe'] !== '' && count($vue['etapes']) === 4 && $vue['etapes'][0]['qui'] === 'Pierre B.'
+    && count($vue['courante']['cases']) === 2 && $vue['courante']['blocage'] === 'À cocher : « Offre de crédit », « Statuts ».' && isset($vue['guides']['regles']) && $vue['fil'] === []
+    && ($vue['countdown']['id'] ?? 0) === (int) $cdK['id']);
+sfRoute('GET', '/formation/suivi-franchise/dossiers/999999');
+$v('dossier : inconnu ⇒ 404', http_response_code() === 404);
+http_response_code(200);
+// règle d'étape à l'étape Formation : la raison du formateur (gd_etat)
+Db::exec('UPDATE for_sf_dossiers SET etape_idx = 1, etape_dates = ? WHERE id = ?', ['{"0":"' . $auj1 . ' 09:00:00"}', $idKarim]);
+$vue = sfRoute('GET', '/formation/suivi-franchise/dossiers/' . $idKarim);
+$v('dossier à l’étape Formation : la règle d’étape dit les blocs', $vue['courante']['i'] === 1 && str_starts_with($vue['courante']['blocage'], 'Blocs de formation d’avant l’ouverture : ')
+    && $vue['frise'][array_search('Montage financier', array_column($vue['frise'], 'titre'), true)]['etat'] === 'ok', $vue['courante']['blocage']);
+SuiviFranchise\setting_put('actif', '0');
+foreach (['for_sf_fil', 'for_sf_dossiers', 'for_sf_etapes', 'for_cdn_points', 'for_cdn_projets'] as $t) { Db::exec("DELETE FROM $t"); }
+unset($GLOBALS['CONSOLE']); $GLOBALS['ACCES_ID'] = null; http_response_code(200);
+
 $nettoP();
 $GLOBALS['CORPS'] = null;
 

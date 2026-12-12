@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Suivi franchisé — les routes du cockpit (préfixe /formation/suivi-franchise/). Fichier NON namespacé : seuls les
  * noms préfixés `sf` y vivent. Le code porté (espace de noms SuiviFranchise) n'est chargé qu'à la première route servie.
  *
- *   sfRoute              la session du cockpit (siège) : countdown, formation, examens, guides, équipe, qui, reprise
+ *   sfRoute              la session du cockpit (siège) : config, dossiers, countdown, formation, examens, guides, équipe, qui, reprise
  *   sfRoutePublique      les deux applications (franchisé, formateur) : sans session, seulement quand sf.actif = 1
  *   sfRouteIntegration   le jeton de service (CRM) : passage de relais et lectures
  */
@@ -19,7 +19,7 @@ function sfCharger(): void
     if ($fait) { return; }
     $fait = true;
     $d = __DIR__;
-    foreach (['schema', 'socle', 'crm', 'qui', 'reprise', 'countdown', 'formation', 'examens', 'guides', 'dossiers'] as $f) { require_once "$d/$f.php"; }
+    foreach (['schema', 'socle', 'crm', 'qui', 'reprise', 'countdown', 'formation', 'examens', 'guides', 'dossiers', 'etapes'] as $f) { require_once "$d/$f.php"; }
 }
 
 /** Le code HTTP que le code porté glisse dans sa réponse (`_code` ; `code` pour les fonctions du passage de relais), posé puis retiré. */
@@ -35,10 +35,17 @@ function sfReste(string $path): ?string
     return str_starts_with($path, SF_PREFIXE . '/') ? substr($path, strlen(SF_PREFIXE)) : null;
 }
 
-/** Les routes de session qui répondent avant la bascule (sf.actif ≠ 1) : l'équipe, qui agit, la reprise. */
+/** Le chemin sans sa requête (« /dossiers?filtre=tous » → « /dossiers »). */
+function sfChemin(string $reste): string
+{
+    return explode('?', $reste, 2)[0];
+}
+
+/** Les routes de session qui répondent avant la bascule (sf.actif ≠ 1) : la configuration de la page, l'équipe, qui agit, la reprise. */
 function sfRoutePermiseEteinte(string $method, string $reste): bool
 {
-    return ($method === 'GET' && ($reste === '/equipe' || $reste === '/qui')) || ($method === 'POST' && $reste === '/reprise');
+    $c = sfChemin($reste);
+    return ($method === 'GET' && in_array($c, ['/config', '/equipe', '/qui'], true)) || ($method === 'POST' && $c === '/reprise');
 }
 
 /** 503 {error: migration} : la migration 008 (tables crm_ → for_) n'est pas encore passée. */
@@ -60,6 +67,7 @@ function sfRoute(string $method, string $path): ?array
     if (!sfRoutePermiseEteinte($method, $reste) && SuiviFranchise\setting('actif') !== '1') { http_response_code(409); return ['error' => 'inactif']; }
     if ($method === 'GET' && $reste === '/equipe') { return ['equipe' => SuiviFranchise\sf_equipe()]; }
     if ($method === 'GET' && $reste === '/qui') { return SuiviFranchise\sf_qui(); }
+    if ($method === 'GET' && sfChemin($reste) === '/config') { return SuiviFranchise\sf_dossiers_route($method, $reste, []); }   // avant la migration : ne lit aucune table for_*
     if (!SuiviFranchise\sf_migration_faite()) { return sfMigrationEnAttente(); }
     try {
         SuiviFranchise\sf_schemas();
@@ -69,7 +77,9 @@ function sfRoute(string $method, string $path): ?array
             return SuiviFranchise\sf_reprise((body()['ecrire'] ?? false) === true);
         }
         $r = null;
-        if ($reste === '/countdown' || str_starts_with($reste, '/countdown/')) { $r = SuiviFranchise\countdown_route($method, $reste, $user); }
+        $chemin = sfChemin($reste);
+        if ($chemin === '/dossiers' || str_starts_with($chemin, '/dossiers/')) { $r = SuiviFranchise\sf_dossiers_route($method, $reste, $user); }
+        elseif ($reste === '/countdown' || str_starts_with($reste, '/countdown/')) { $r = SuiviFranchise\countdown_route($method, $reste, $user); }
         elseif (str_starts_with($reste, '/formation/')) { $r = SuiviFranchise\formation_route($method, $reste, $user); }
         elseif ($reste === '/examens' || str_starts_with($reste, '/examens/')) { $r = SuiviFranchise\examens_route($method, $reste, $user); }
         elseif ($reste === '/guides' || str_starts_with($reste, '/guides/')) { $r = SuiviFranchise\guides_route($method, $reste, $user); }

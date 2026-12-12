@@ -52,6 +52,8 @@ function ensureSuiviFranchise(bool $refaire = false): void
         par VARCHAR(160) NULL,
         cree_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         ext_id VARCHAR(190) NULL,
+        etape_idx INT NULL,        /* étape du parcours que la ligne concerne (e-mail : étape annoncée ; résumé : étape de sa case) */
+        tags VARCHAR(255) NULL,    /* étiquettes jointes par des virgules (resume:<k> = le résumé de la case k) */
         KEY k_dossier (dossier_id, cree_le),
         UNIQUE KEY u_ext (ext_id)
     )' . $moteur);

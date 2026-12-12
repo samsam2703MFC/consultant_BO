@@ -295,7 +295,23 @@ function gd_etat(string $prospect): array
         }
         $ex['reussi'] = $ok;
     }
-    // Les blocs d'avant l'ouverture (un point de phase « pre ») : validés et signés, leurs points bloquants « pre » réussis.
+    $fo = gd_formation_pre($vals);
+    $et = fmt_etat_formation($prospect, $vals);
+    $eq = gd_equipe($prospect);
+    $nv = count(array_filter($eq, fn ($x) => $x['valideLe'] !== ''));
+    require_once __DIR__ . '/examens.php';
+    $th = exm_etat($prospect);
+    return ['regles' => gd_regles(), 'examen' => $ex, 'theorique' => ['ouvert' => $th['ouvert'], 'reussi' => $th['reussi'], 'reussiLe' => $th['reussiLe'], 'aRefaire' => $th['aRefaire'],
+        'essaisFaits' => $th['essaisFaits'], 'essais' => $th['essais'], 'banque' => $th['banque']], 'formation' => $fo, 'attestation' => ['complet' => $et['complet'], 'manque' => $et['manque']],
+        'equipe' => ['n' => count($eq), 'valides' => $nv]];
+}
+
+/**
+ * Les blocs d'avant l'ouverture (un point de phase « pre ») : validés et signés, leurs points bloquants « pre » réussis.
+ * `$vals` = fmt_validations(<dossier>). Rend {requis, valides, manque: [n° de bloc]}.
+ */
+function gd_formation_pre(array $vals): array
+{
     $fo = ['requis' => 0, 'valides' => 0, 'manque' => []];
     foreach (fmt_blocs() as $b) {
         $pre = array_values(array_filter($b['items'], fn ($it) => ($it['phase'] ?? 'pre') === 'pre'));
@@ -309,14 +325,7 @@ function gd_etat(string $prospect): array
         }
         if ($ok) $fo['valides']++; else $fo['manque'][] = (int) $b['n'];
     }
-    $et = fmt_etat_formation($prospect, $vals);
-    $eq = gd_equipe($prospect);
-    $nv = count(array_filter($eq, fn ($x) => $x['valideLe'] !== ''));
-    require_once __DIR__ . '/examens.php';
-    $th = exm_etat($prospect);
-    return ['regles' => gd_regles(), 'examen' => $ex, 'theorique' => ['ouvert' => $th['ouvert'], 'reussi' => $th['reussi'], 'reussiLe' => $th['reussiLe'], 'aRefaire' => $th['aRefaire'],
-        'essaisFaits' => $th['essaisFaits'], 'essais' => $th['essais'], 'banque' => $th['banque']], 'formation' => $fo, 'attestation' => ['complet' => $et['complet'], 'manque' => $et['manque']],
-        'equipe' => ['n' => count($eq), 'valides' => $nv]];
+    return $fo;
 }
 
 function gd_regles(): array
