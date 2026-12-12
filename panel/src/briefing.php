@@ -720,6 +720,7 @@ function brfPartieDefis(int $shop, array $sem, array $p): array
         $out[] = ['cle' => $q['cle'], 'titre' => $q['titre'], 'indicateur' => $q['indicateur'],
             'texte' => $s === null ? '' : (string) $s['texte'],
             'cible' => $s !== null && $s['cible'] !== null ? (float) $s['cible'] : ($q['cible'] ?? null),
+            'cibleSaisie' => $s !== null && $s['cible'] !== null ? (float) $s['cible'] : null,   // celle du magasin seule (la cible ci-dessus retombe sur celle du réseau)
             'valeur' => $val,
             'avant' => $a === null ? null : ['texte' => (string) $a['texte'], 'valeur' => $val,
                 'cible' => $a['cible'] !== null ? (float) $a['cible'] : ($q['cible'] ?? null)]];

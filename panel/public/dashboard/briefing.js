@@ -272,7 +272,7 @@
       <textarea id="${esc(id)}-t" name="texte" rows="4" maxlength="300">${esc(e.texte)}</textarea>
       <div class="brf-ed-n"><span data-brfn="1">${e.texte.length}</span> / 300</div>
       <label for="${esc(id)}-c">Cible (facultative, vide = celle du réseau)</label>
-      <input id="${esc(id)}-c" name="cible" type="number" inputmode="decimal" min="0" step="any" value="${esc(e.cible)}">
+      <input id="${esc(id)}-c" name="cible" type="number" inputmode="decimal" min="0" max="99999999" step="any" value="${esc(e.cible)}"${e.cibleReseau != null ? ` placeholder="${esc(e.cibleReseau)}"` : ''}>
       ${e.err ? `<div class="brf-ed-err" role="alert">${esc(e.err)}</div>` : ''}
       <div class="brf-ed-act"><button type="submit" class="btn btn--sm btn--primary"${e.occupe ? ' disabled' : ''}>${e.occupe ? 'Enregistrement…' : 'Enregistrer'}</button>
       <button type="button" class="btn btn--sm" data-brfannuler="1"${e.occupe ? ' disabled' : ''}>Annuler</button></div></form>`;
@@ -293,7 +293,7 @@
   function ouvrir(cle) {
     const q = ((st.data && st.data.defis) || []).find(x => x.cle === cle);
     if (!q) { return; }
-    st.edit = { cle, texte: q.texte || '', cible: q.texte && q.cible != null ? String(q.cible) : '', err: '', occupe: false };
+    st.edit = { cle, texte: q.texte || '', cible: q.cibleSaisie != null ? String(q.cibleSaisie) : '', cibleReseau: q.cible != null && q.cibleSaisie == null ? q.cible : null, err: '', occupe: false };
     rendre();
     const t = st.el.querySelector('[data-brfform] textarea');
     if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
@@ -303,7 +303,7 @@
     const e = st.edit, d = st.data;
     if (!e || e.occupe || !d) { return; }
     const c = String(e.cible).trim().replace(',', '.');
-    if (c !== '' && !(Number(c) >= 0)) { e.err = 'La cible doit être un nombre.'; rendre(); return; }
+    if (c !== '' && !(Number.isFinite(Number(c)) && Number(c) >= 0 && Number(c) <= 99999999)) { e.err = 'La cible doit être un nombre de 0 à 99 999 999.'; rendre(); return; }
     e.occupe = true; e.err = ''; rendre();
     const corps = { shop: st.shop, semaine: d.semaine.suivante.du, reponses: { [e.cle]: { texte: e.texte, cible: c === '' ? null : Number(c) } } };
     fetch(st.api + '/dashboard/briefing/defis', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(corps) })

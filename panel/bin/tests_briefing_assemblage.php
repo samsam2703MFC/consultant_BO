@@ -47,7 +47,7 @@ final class Db
     }
 }
 /** Les réglages : rien n'est gardé, un second appel relit les sources. */
-function setting(string $k, mixed $d = null): mixed { return $d; }
+function setting(string $k, mixed $d = null): mixed { return $GLOBALS['brf_test']['settings'][$k] ?? $d; }
 
 // --- Les sources, remplacées -------------------------------------------------------------------------------------
 function vsPeriodes(string $vue, string $date, int $n): array
@@ -245,6 +245,14 @@ $b = brfAssembler(4, '2026-12-03', '2026-12-09');
 verifie('défis : la réponse de la semaine qui commence', $b['defis'][0]['texte'] === 'Une dégustation de pain aux noix le samedi matin.' && $b['defis'][0]['cible'] === 1180.0);
 verifie('défis : ce qu’a donné la semaine briefée', ($b['defis'][0]['avant']['texte'] ?? null) === 'Flyers au marché.' && $b['defis'][0]['avant']['valeur'] === 1130);
 verifie('défis : sans réponse, texte vide', $b['defis'][2]['texte'] === '' && $b['defis'][2]['avant'] === null);
+$GLOBALS['brf_test']['settings']['brfQuestions'] = [['cle' => 'trafic', 'titre' => 'Le trafic', 'indicateur' => 'clients', 'cible' => 1100],
+    ['cle' => 'clients', 'titre' => 'Les clients', 'indicateur' => 'google', 'cible' => 4.5]];
+$GLOBALS['brf_test']['reponses'] = [['semaine' => '2026-12-07', 'question' => 'trafic', 'texte' => 'Texte seul', 'cible' => null],
+    ['semaine' => '2026-12-07', 'question' => 'clients', 'texte' => '', 'cible' => '4.80']];
+$b2 = brfAssembler(4, '2026-12-03', '2026-12-09');
+verifie('défis : cibleSaisie null quand seule la cible du réseau existe (la barre garde la cible du réseau)', $b2['defis'][0]['cibleSaisie'] === null && $b2['defis'][0]['cible'] === 1100.0);
+verifie('défis : cibleSaisie = la valeur enregistrée, même sans texte', $b2['defis'][1]['cibleSaisie'] === 4.8 && $b2['defis'][1]['cible'] === 4.8);
+$GLOBALS['brf_test']['settings'] = [];
 verifie('questions par défaut', array_column(brfQuestions(), 'cle') === ['trafic', 'clients', 'vendeuses']);
 verifie('défis : clé inconnue refusée', brfDefisEcrire(4, '2026-12-07', ['inconnue' => ['texte' => 'x']], 'Sam', '2026-12-09')['ok'] === false);
 verifie('défis : pas un lundi refusé', brfDefisEcrire(4, '2026-12-08', ['trafic' => ['texte' => 'x']], 'Sam', '2026-12-09')['ok'] === false);
