@@ -78,7 +78,9 @@ foreach ($brutes as $id => $x) {
     }
     if (is_array($sc) && $sc) {
         $avec++;
-        echo '  #' . $id . ' [' . $x['_liste'] . '] « ' . ($x['name'] ?? '') . ' » · ' . ($x['status'] ?? '?') . ' · ' . json_encode($sc) . "\n";
+        $jj = ['', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
+        $cr = implode(', ', array_map(static fn ($w) => ($jj[(int) ($w['day_of_week'] ?? 0)] ?? '?') . ' ' . substr((string) ($w['time_from'] ?? ''), 0, 5) . '-' . substr((string) ($w['time_to'] ?? ''), 0, 5), $sc));
+        echo '  #' . $id . ' ' . ($x['status'] ?? '?') . ' « ' . mb_substr((string) ($x['name'] ?? ''), 0, 40) . ' » ' . $cr . "\n";
     }
 }
 echo "  $avec promotion(s) sur " . count($brutes) . " ont des créneaux\n";
