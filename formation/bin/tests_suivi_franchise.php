@@ -1,0 +1,159 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/**
+ * Tests du suivi franchisé (formation/src/suivi_franchise) : socle de l'espace de noms et schéma des nouvelles tables.
+ *
+ *   SF_TEST_DSN='mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=sf_test' SF_TEST_USER=sf SF_TEST_PASS=sf php formation/bin/tests_suivi_franchise.php
+ *
+ * Sans SF_TEST_DSN, rien n'est testé (une base MySQL de test est exigée). Chaque section remet à zéro ce qu'elle crée.
+ */
+
+if ((string) getenv('SF_TEST_DSN') === '') { echo "  (ignoré : SF_TEST_DSN absent)\n"; exit(0); }
+
+// --- doublures du cockpit ----------------------------------------------------------------------------------------
+final class Db
+{
+    public static ?PDO $p = null;
+    public static function pdo(): PDO
+    {
+        if (self::$p === null) {
+            self::$p = new PDO((string) getenv('SF_TEST_DSN'), (string) getenv('SF_TEST_USER'), (string) getenv('SF_TEST_PASS'),
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+        }
+        return self::$p;
+    }
+    public static function config(): array { return []; }
+    public static function exec(string $q, array $p = []): int { $s = self::pdo()->prepare($q); $s->execute($p); return $s->rowCount(); }
+    public static function rows(string $q, array $p = []): array { $s = self::pdo()->prepare($q); $s->execute($p); return $s->fetchAll(); }
+    public static function row(string $q, array $p = []): ?array { $r = self::rows($q, $p); return $r[0] ?? null; }
+}
+$GLOBALS['REGL'] = []; $GLOBALS['CLES'] = []; $GLOBALS['JOURNAL'] = [];
+function setting(string $k, mixed $d = null): mixed { return $GLOBALS['REGL'][$k] ?? $d; }
+function settingEcrire(string $k, mixed $v): void { $GLOBALS['REGL'][$k] = $v; }
+function journalAdd(string $a, string $k, ?string $p, string $m, ?string $ts = null): void { $GLOBALS['JOURNAL'][] = [$a, $k, $p, $m]; }
+function body(): array { return ['x' => 1]; }
+function erpCle(string $n): string { return $GLOBALS['CLES'][$n] ?? ''; }
+function erpCleEcrire(string $n, string $v, bool $secret, string $integ, string $portail = 'commun'): void { $GLOBALS['CLES'][$n] = $v; $GLOBALS['PORTAIL'][$n] = $portail; }
+function erpClesLire(array $noms, string $portail = 'commun'): ?array { return []; }
+final class Smtp
+{
+    public static ?string $lastError = null; public static array $envoyes = []; public static bool $ok = true;
+    public static function configured(): bool { return true; }
+    public static function envoyer(string $a, string $s, string $h, array $pieces = [], string $exp = '', array $copies = []): bool
+    { self::$envoyes[] = compact('a', 's', 'h', 'pieces', 'copies'); self::$lastError = self::$ok ? null : 'refusé'; return self::$ok; }
+}
+function smsPartir(string $b, string $t): array { $GLOBALS['SMS'][] = [$b, $t]; return $GLOBALS['SMS_REP']; }
+function rapPdfRendu(string $html, array $meta = []): ?string { $GLOBALS['PDF_HTML'] = $html; return $GLOBALS['PDF_REP']; }
+final class Anthropic
+{
+    public static function configured(): bool { return true; }
+    public static function json(string $s, string $t, array $schema, int $max = 4000, ?string $m = null, int $d = 90): array
+    { $GLOBALS['IA_IN'] = json_decode($t, true); return ['json' => $GLOBALS['IA_REP'], 'erreur' => null, 'modele' => 'x', 'usage' => null]; }
+}
+
+require __DIR__ . '/../../shared/src/doc.php';
+require __DIR__ . '/../../shared/src/push.php';
+require __DIR__ . '/../src/suivi_franchise/socle.php';
+
+use function SuiviFranchise\setting as sfSetting;
+use function SuiviFranchise\body as sfBody;
+use function SuiviFranchise\{setting_put, audit_log, smtp_send, mail_html_for, sms_api_send, push_vapid, docpdf_rendre,
+    tr_lookup, tr_store, tr_text, tr_hash, tr_ai_lot, db, webpush_send};
+
+$ok = 0; $ko = 0;
+$v = function (string $n, bool $c, string $d = '') use (&$ok, &$ko): void {
+    if ($c) { $ok++; echo "  ok  $n\n"; } else { $ko++; echo "  KO  $n" . ($d !== '' ? " — $d" : '') . "\n"; }
+};
+$tables = ['for_sf_dossiers', 'for_sf_fil', 'for_sf_etapes', 'for_fmt_designations', 'for_sf_traductions'];
+$remise = function () use ($tables): void { foreach ($tables as $t) { Db::exec("DROP TABLE IF EXISTS $t"); } };
+$vider = function () use ($tables): void { foreach ($tables as $t) { Db::exec("TRUNCATE TABLE $t"); } };
+
+// --- schéma -------------------------------------------------------------------------------------------------------
+$remise();
+ensureSuiviFranchise(); ensureSuiviFranchise();
+$presentes = array_column(Db::rows("SELECT table_name n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'for\\_%'"), 'n');
+foreach ($tables as $t) { $v("table $t créée", in_array($t, $presentes, true)); }
+$cols = array_column(Db::rows("SELECT column_name c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'for_sf_dossiers'"), 'c');
+$v('dossiers : colonnes', array_diff(['id','cand_id','nom','email','telephone','lang','opp_id','ville','consultant','signe_le','etape_idx','etape_dates','jalons_etat','statut','motif','cree_le','maj_le'], $cols) === []);
+Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom) VALUES (5, 'A')");
+try { Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom) VALUES (5, 'B')"); $v('dossiers : cand_id unique', false); }
+catch (PDOException $e) { $v('dossiers : cand_id unique', true); }
+Db::exec("INSERT INTO for_fmt_designations (dossier_id, bloc, nom) VALUES (1, 2, 'X')");
+try { Db::exec("INSERT INTO for_fmt_designations (dossier_id, bloc, nom) VALUES (1, 2, 'Y')"); $v('designations : clé (dossier, bloc)', false); }
+catch (PDOException $e) { $v('designations : clé (dossier, bloc)', true); }
+
+// --- réglages, journal, db, body ---------------------------------------------------------------------------------
+$v('db() = Db::pdo()', db() === Db::pdo());
+$v('body()', sfBody() === ['x' => 1]);
+setting_put('x', 'y');
+$v('setting_put écrit sous sf.', ($GLOBALS['REGL']['sf.x'] ?? null) === 'y' && sfSetting('x') === 'y');
+$v('setting absent = null', sfSetting('nope') === null);
+audit_log('countdown_cree', 'countdown', 'Marie', ['projet' => 3]);
+$j = end($GLOBALS['JOURNAL']);
+$v('audit_log → journal du cockpit', $j[0] === 'suivi-franchise' && $j[2] === 'Marie' && str_contains($j[3], 'countdown_cree') && str_contains($j[3], '"projet":3'));
+
+// --- e-mail ------------------------------------------------------------------------------------------------------
+$h = mail_html_for("Bonjour\n\nVoici https://x.be/a");
+$v('mail_html_for : habillé et lien', str_contains($h, '<html') && str_contains($h, 'href="https://x.be/a"'));
+$err = 'avant';
+$r = smtp_send('a@b.be', 'Objet', 'Texte', $err, [['filename' => 'p.pdf', 'mime' => 'application/pdf', 'data' => 'PDF']], null, ['c@d.be', 'a@b.be', 'nul']);
+$e = end(Smtp::$envoyes);
+$v('smtp_send : envoi, pièces et copies converties', $r === true && $err === null && $e['pieces'] === [['nom' => 'p.pdf', 'type' => 'application/pdf', 'contenu' => 'PDF']] && $e['copies'] === ['c@d.be']);
+Smtp::$ok = false;
+$r = smtp_send('a@b.be', 'O', 'T', $err);
+$v('smtp_send : échec → $err', $r === false && $err === 'refusé');
+Smtp::$ok = true;
+$r = smtp_send('pas-un-mail', 'O', 'T', $err);
+$v('smtp_send : destinataire invalide', $r === false && $err === 'destinataire invalide');
+
+// --- SMS ---------------------------------------------------------------------------------------------------------
+$GLOBALS['SMS_REP'] = ['ok' => true, 'a' => '+32470', 'erreur' => null, 'via' => 'smsapi', 'id' => 'M1'];
+$r = sms_api_send('0470', 'Salut');
+$v('sms_api_send : forme du CRM', $r['ok'] === true && $r['sid'] === 'M1' && $r['error'] === '');
+$GLOBALS['SMS_REP'] = ['ok' => false, 'a' => null, 'erreur' => 'aucun fournisseur SMS réglé (x)', 'via' => null];
+$v('sms_api_send : non configuré', sms_api_send('0470', 'Salut') === ['ok' => false, 'error' => 'not_configured']);
+$v('sms_api_send : whatsapp refusé', sms_api_send('0470', 'S', true) === ['ok' => false, 'error' => 'whatsapp_indisponible']);
+
+// --- push --------------------------------------------------------------------------------------------------------
+$GLOBALS['CLES'] = [];
+$k = push_vapid();
+$v('push_vapid : créé, rangé dans frm', $k !== null && str_contains($k['pem'], 'PRIVATE KEY') && $k['pub'] !== '' && ($GLOBALS['PORTAIL']['sf_vapid_public'] ?? '') === 'frm');
+$v('push_vapid : le même ensuite', push_vapid() === $k);
+$GLOBALS['CLES'] = ['sf_vapid_private' => 'PEMREPRIS', 'sf_vapid_public' => 'PUBREPRIS'];
+$v('push_vapid : une paire présente n\'est jamais écrasée', push_vapid() === ['pem' => 'PEMREPRIS', 'pub' => 'PUBREPRIS']);
+$v('webpush_send : endpoint illisible = 0', webpush_send('pas une adresse') === 0);
+
+// --- PDF ---------------------------------------------------------------------------------------------------------
+$GLOBALS['PDF_REP'] = '%PDF-1.4 x';
+$pdf = docpdf_rendre(['<p>un</p>', '<p>deux</p>'], $err);
+$v('docpdf_rendre : plusieurs documents, saut de page', $pdf === '%PDF-1.4 x' && $err === null && substr_count($GLOBALS['PDF_HTML'], 'page-break-before:always') === 1);
+$GLOBALS['PDF_REP'] = null;
+$v('docpdf_rendre : moteur absent', docpdf_rendre('<p>x</p>', $err) === null && $err !== null);
+
+// --- traductions -------------------------------------------------------------------------------------------------
+$vider();
+$pdo = db();
+tr_store($pdo, 'Bonjour', 'nl', 'Goeiedag');
+$v('tr_lookup : trouvée', (tr_lookup($pdo, 'Bonjour', 'nl')['txt'] ?? null) === 'Goeiedag');
+$v('tr_lookup : autre langue = null', tr_lookup($pdo, 'Bonjour', 'en') === null);
+$v('tr_hash : empreinte du français', tr_hash("a\r\nb") === sha1("a\nb") && Db::row('SELECT h FROM for_sf_traductions')['h'] === tr_hash('Bonjour'));
+tr_store($pdo, 'Bonjour', 'nl', 'Relue', 'manuel', 'Pierre');
+$l = tr_lookup($pdo, 'Bonjour', 'nl');
+$v('tr_store : remplace, origine manuel', $l['txt'] === 'Relue' && $l['origin'] === 'manuel' && $l['updated_by'] === 'Pierre');
+$v('tr_text : cache sans IA, français inchangé', tr_text($pdo, 'Bonjour', 'nl', false) === 'Relue' && tr_text($pdo, 'Bonjour', 'fr') === 'Bonjour' && tr_text($pdo, 'Autre', 'nl', false) === 'Autre');
+$GLOBALS['IA_REP'] = ['traductions' => ['Hallo {prenom}', 'Gedaan']];
+$o = tr_ai_lot($pdo, ['Bonjour {prenom}', 'Fini'], 'nl', 'test');
+$v('tr_ai_lot : un lot, gardé en cache', $o === ['Hallo {prenom}', 'Gedaan'] && tr_lookup($pdo, 'Fini', 'nl')['txt'] === 'Gedaan');
+$GLOBALS['IA_REP'] = ['traductions' => ['Hallo', 'Gedaan']];
+$o = tr_ai_lot($pdo, ['Bonjour {prenom}', 'Sans'], 'nl');
+$v('tr_ai_lot : variable perdue = refusée', $o[0] === null && $o[1] === 'Gedaan');
+$GLOBALS['IA_REP'] = ['traductions' => ['un']];
+$v('tr_ai_lot : liste décalée = rien', tr_ai_lot($pdo, ['a', 'b'], 'nl') === [null, null]);
+$GLOBALS['IA_REP'] = ['traductions' => ['Vertaald']];
+$v('tr_text : par l\'IA puis gardé', tr_text($pdo, 'Nouveau', 'nl') === 'Vertaald' && tr_lookup($pdo, 'Nouveau', 'nl') !== null);
+$remise();
+
+echo "\n$ok ok, $ko KO\n";
+exit($ko === 0 ? 0 : 1);

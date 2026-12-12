@@ -1,0 +1,288 @@
+<?php
+declare(strict_types=1);
+
+namespace SuiviFranchise;
+
+/**
+ * Suivi franchisé — le socle de l'espace de noms.
+ *
+ * Le code du CRM (countdown, formation, examens, guides) est recopié tel quel dans cet espace de noms. Il appelle des
+ * fonctions du CRM (db(), setting(), smtp_send()…) : elles sont redéfinies ICI, avec les mêmes signatures et les mêmes
+ * formes de retour que dans le CRM, sur les services du cockpit (Db, Smtp, smsPartir, pushJeton, rapPdfRendu, erp_cles).
+ * Rien d'autre ne les définit : un appel non qualifié dans l'espace de noms atteint d'abord ces fonctions.
+ */
+
+require_once __DIR__ . '/schema.php';
+
+/** La connexion unique du cockpit. */
+function db(): \PDO
+{
+    return \Db::pdo();
+}
+
+/** Le corps JSON de la requête. */
+function body(): array
+{
+    return \body();
+}
+
+/* ---- réglages : toujours sous le préfixe « sf. » de ceo_app_setting ----------------------------------------------- */
+
+/** Un réglage du suivi (texte), ou null. Le CRM rend null pour une valeur absente ou vide. */
+function setting(string $key): ?string
+{
+    $v = \setting('sf.' . $key, null);
+    if ($v === null || $v === '' || $v === false) { return null; }
+    return is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_UNICODE);
+}
+
+function setting_put(string $key, string $value): void
+{
+    \settingEcrire('sf.' . $key, $value);
+}
+
+/** Une trace au journal du cockpit (le CRM écrit dans son journal d'audit). */
+function audit_log(string $action, string $entityType = '', string $entityRef = '', $detail = null, ?array $actor = null): void
+{
+    try {
+        $det = is_array($detail) ? json_encode($detail, JSON_UNESCAPED_UNICODE) : ($detail !== null ? (string) $detail : '');
+        \journalAdd('suivi-franchise', $action, $entityRef !== '' ? $entityRef : null,
+            trim($action . ($entityType !== '' ? ' · ' . $entityType : '') . ($det !== '' ? ' · ' . $det : '')));
+    } catch (\Throwable $e) { /* le journal ne bloque jamais */ }
+}
+
+/* ---- e-mail ------------------------------------------------------------------------------------------------------ */
+
+function smtp_configured(): bool
+{
+    return \Smtp::configured();
+}
+
+/**
+ * Un texte brut en HTML : paragraphes et sauts de ligne, liens cliquables.
+ */
+function sf_texte_en_html(string $texte): string
+{
+    $h = htmlspecialchars($texte, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $h = (string) preg_replace('#(https?://[^\s<]+)#', '<a href="$1">$1</a>', $h);
+    $paras = preg_split("/\n{2,}/", trim(str_replace("\r\n", "\n", $h))) ?: [];
+    return implode('', array_map(static fn ($p) => '<p style="margin:0 0 12px">' . nl2br($p, false) . '</p>', $paras));
+}
+
+/** La version HTML habillée d'un corps texte (mise en page e-mail du cockpit, § 13.6). */
+function mail_html_for(string $bodyText, string $lang = 'fr'): ?string
+{
+    return \docMail(['sujet' => '', 'corps' => sf_texte_en_html($bodyText), 'pied' => \docMailPied('')]);
+}
+
+/**
+ * Envoie un e-mail. Pièces jointes au format du CRM : ['filename', 'mime', 'data'] ; `$err` reçoit la raison d'un échec,
+ * `$reply` la réponse du serveur.
+ */
+function smtp_send(string $to, string $subject, string $bodyText, ?string &$err, array $attachments = [], ?string $htmlBody = null, array $cc = [], ?string &$reply = null): bool
+{
+    $err = null;
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) { $err = 'destinataire invalide'; return false; }
+    $cc = array_values(array_unique(array_filter(array_map('trim', $cc),
+        static fn ($c) => filter_var($c, FILTER_VALIDATE_EMAIL) && strcasecmp($c, $to) !== 0)));
+    $pieces = [];
+    foreach ($attachments as $a) {
+        $pieces[] = ['nom' => (string) ($a['filename'] ?? 'piece-jointe'), 'type' => (string) ($a['mime'] ?? 'application/octet-stream'),
+            'contenu' => (string) ($a['data'] ?? '')];
+    }
+    $html = $htmlBody !== null && $htmlBody !== '' ? $htmlBody : mail_html_for($bodyText);
+    $ok = \Smtp::envoyer($to, $subject, (string) $html, $pieces, '', $cc);
+    if (!$ok) { $err = \Smtp::$lastError ?: 'envoi impossible'; }
+    $reply = $ok ? 'ok' : null;
+    return $ok;
+}
+
+/* ---- SMS --------------------------------------------------------------------------------------------------------- */
+
+/** @return array{ok: bool, error?: string, sid?: string, suivi?: bool} les clés de sms_api_envoyer du CRM */
+function sms_api_send(string $to, string $text, bool $whatsapp = false, bool $suivi = false): array
+{
+    if ($whatsapp) { return ['ok' => false, 'error' => 'whatsapp_indisponible']; }
+    if (trim($text) === '') { return ['ok' => false, 'error' => 'empty_text']; }
+    $r = \smsPartir($to, $text);
+    if (empty($r['ok'])) {
+        $e = (string) ($r['erreur'] ?? 'échec');
+        return ['ok' => false, 'error' => str_starts_with($e, 'aucun fournisseur') ? 'not_configured' : ($e !== '' ? $e : 'échec')];
+    }
+    return ['ok' => true, 'sid' => (string) ($r['id'] ?? ''), 'error' => '', 'suivi' => false];
+}
+
+/* ---- Web Push ---------------------------------------------------------------------------------------------------- */
+
+/**
+ * Le couple VAPID du suivi franchisé : ['pem' => clé privée, 'pub' => clé publique base64url]. Il vit dans erp_cles
+ * (portail frm) ; créé à la première demande s'il n'existe pas — jamais écrasé s'il existe.
+ */
+function push_vapid(): ?array
+{
+    $pem = \erpCle('sf_vapid_private');
+    $pub = \erpCle('sf_vapid_public');
+    if ($pem !== '' && $pub !== '') { return ['pem' => $pem, 'pub' => $pub]; }
+    if (!function_exists('openssl_pkey_new')) { return null; }
+    $res = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    if (!$res) { return null; }
+    $pem = '';
+    openssl_pkey_export($res, $pem);
+    $d = openssl_pkey_get_details($res);
+    if (!isset($d['ec']['x'], $d['ec']['y'])) { return null; }
+    $pub = \pushB64("\x04" . str_pad($d['ec']['x'], 32, "\x00", STR_PAD_LEFT) . str_pad($d['ec']['y'], 32, "\x00", STR_PAD_LEFT));
+    \erpCleEcrire('sf_vapid_private', $pem, true, 'Suivi franchisé', 'frm');
+    \erpCleEcrire('sf_vapid_public', $pub, false, 'Suivi franchisé', 'frm');
+    return ['pem' => $pem, 'pub' => $pub];
+}
+
+/** Une notification SANS contenu (le service worker lit ensuite /app/notif) ; rend le code HTTP, 0 si rien n'est parti. */
+function webpush_send(string $endpoint): int
+{
+    $v = push_vapid();
+    if ($v === null) { return 0; }
+    $u = parse_url($endpoint);
+    if (!isset($u['scheme'], $u['host'])) { return 0; }
+    $jeton = \pushJeton($u['scheme'] . '://' . $u['host'], ['pem' => $v['pem'], 'publique' => $v['pub']]);
+    if ($jeton === null) { return 0; }
+    $ch = curl_init($endpoint);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_TIMEOUT => 20,
+        CURLOPT_HTTPHEADER => ['Authorization: vapid t=' . $jeton . ', k=' . $v['pub'], 'TTL: 2419200', 'Urgency: normal', 'Content-Length: 0']]);
+    curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return $code;
+}
+
+/** Une notification chiffrée (RFC 8291) à un abonnement ['endpoint', 'p256dh', 'auth'] ; rend [code HTTP, message]. */
+function webpush_send_charge(array $ab, array $charge): array
+{
+    $v = push_vapid();
+    return \pushEnvoyerAvec($ab, $charge, $v === null ? null : ['pem' => $v['pem'], 'publique' => $v['pub']]);
+}
+
+/* ---- PDF --------------------------------------------------------------------------------------------------------- */
+
+/**
+ * Le PDF d'un HTML (ou d'une liste de documents, chacun sur de nouvelles pages) ; null + `$err` si le moteur manque.
+ * Le moteur est celui du cockpit (rapPdfRendu : wkhtmltopdf, sinon Chromium).
+ */
+function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteur = null, array $num = []): ?string
+{
+    $err = null;
+    if (!function_exists('rapPdfRendu')) { $err = 'moteur PDF indisponible'; return null; }
+    $docs = is_array($html) ? array_values($html) : [$html];
+    $un = count($docs) > 1
+        ? implode('', array_map(static fn ($d, $i) => '<div' . ($i > 0 ? ' style="page-break-before:always"' : '') . '>' . $d . '</div>', $docs, array_keys($docs)))
+        : (string) ($docs[0] ?? '');
+    $pdf = \rapPdfRendu($un, []);
+    if ($pdf === null || $pdf === '') { $err = 'Aucun moteur PDF sur le serveur (wkhtmltopdf ou Chromium).'; return null; }
+    $moteur = 'cockpit';
+    return $pdf;
+}
+
+/* ---- traductions : for_sf_traductions, clé = l'empreinte du français (la règle du CRM) --------------------------- */
+
+function tr_lang($v): string
+{
+    $v = strtolower(substr(trim((string) $v), 0, 2));
+    return in_array($v, ['nl', 'en'], true) ? $v : 'fr';
+}
+
+/** Empreinte d'un texte source (fins de ligne normalisées). */
+function tr_hash(string $fr): string
+{
+    return sha1(str_replace("\r\n", "\n", $fr));
+}
+
+function tr_ensure(\PDO $pdo): void
+{
+    ensureSuiviFranchise();
+}
+
+/** La traduction connue d'un texte : ['txt' => …, 'origin' => 'ia'|'manuel', 'updated_by', 'updated_at'] ou null. */
+function tr_lookup(\PDO $pdo, string $fr, string $lang): ?array
+{
+    tr_ensure($pdo);
+    try {
+        $st = $pdo->prepare('SELECT txt, origine AS origin, par AS updated_by, maj_le AS updated_at FROM for_sf_traductions WHERE h = ? AND lang = ?');
+        $st->execute([tr_hash($fr), tr_lang($lang)]);
+        $r = $st->fetch(\PDO::FETCH_ASSOC);
+        return $r ?: null;
+    } catch (\Throwable $e) { return null; }
+}
+
+/** Enregistre une traduction ('manuel' = relue par l'équipe). */
+function tr_store(\PDO $pdo, string $fr, string $lang, string $txt, string $origin = 'ia', ?string $by = null): void
+{
+    tr_ensure($pdo);
+    $lang = tr_lang($lang);
+    if ($lang === 'fr') { return; }
+    try {
+        $pdo->prepare('INSERT INTO for_sf_traductions (h, lang, src, txt, origine, par) VALUES (?,?,?,?,?,?)
+                       ON DUPLICATE KEY UPDATE txt = VALUES(txt), origine = VALUES(origine), par = VALUES(par), src = VALUES(src)')
+            ->execute([tr_hash($fr), $lang, $fr, $txt, $origin === 'manuel' ? 'manuel' : 'ia', $by]);
+    } catch (\Throwable $e) { error_log('tr_store: ' . $e->getMessage()); }
+}
+
+/** Ce qui ne doit pas changer d'une langue à l'autre : variables {x}, liens, adresses e-mail. */
+function tr_invariants(string $s): array
+{
+    preg_match_all('/\{[^{}\s]+\}|https?:\/\/[^\s<>"]+|[\w.+-]+@[\w-]+\.[\w.-]+/u', $s, $m);
+    $l = $m[0];
+    sort($l);
+    return $l;
+}
+
+/**
+ * Un lot de libellés par l'IA (un appel), dans l'ordre ; null = non traduit. Au plus 40 par appel : le reste
+ * reste en français jusqu'au passage suivant. Chaque traduction obtenue est gardée.
+ *
+ * @return array<int, ?string>
+ */
+function tr_ai_lot(\PDO $pdo, array $frs, string $lang, string $contexte = ''): array
+{
+    $frs = array_values(array_map('strval', $frs));
+    $out = array_fill(0, count($frs), null);
+    $lang = tr_lang($lang);
+    if ($frs === [] || $lang === 'fr' || !\Anthropic::configured()) { return $out; }
+    $lot = array_slice($frs, 0, 40, true);
+    $cible = $lang === 'nl' ? 'le néerlandais de Belgique (Flandre)' : "l'anglais (britannique)";
+    $system = "Tu traduis des libellés courts du français vers $cible." . ($contexte !== '' ? " Contexte : $contexte" : '')
+        . " Un libellé traduit par libellé, dans le même ordre. Garde à l'identique les variables entre accolades, les liens, les adresses e-mail, les noms propres, les chiffres et les unités.";
+    $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['traductions'],
+        'properties' => ['traductions' => ['type' => 'array', 'items' => ['type' => 'string']]]];
+    $r = \Anthropic::json($system, json_encode(array_values($lot), JSON_UNESCAPED_UNICODE), $schema, 8000);
+    $liste = $r['json']['traductions'] ?? null;
+    // Une liste qui n'a pas la bonne longueur est décalée : pas une ligne n'est sûre.
+    if (!is_array($liste) || count($liste) !== count($lot)) { return $out; }
+    foreach (array_values($liste) as $j => $t) {
+        $i = array_keys($lot)[$j];
+        if (!is_string($t) || trim($t) === '' || tr_invariants($t) !== tr_invariants($frs[$i])) { continue; }
+        $out[$i] = trim($t);
+        tr_store($pdo, $frs[$i], $lang, $out[$i], 'ia');
+    }
+    return $out;
+}
+
+/**
+ * Le texte dans la langue demandée ; français, texte vide ou traduction impossible : le français. `$ia` = false :
+ * le cache seulement.
+ */
+function tr_text(\PDO $pdo, string $fr, $lang, bool $ia = true, string $genre = ''): string
+{
+    $lang = tr_lang($lang);
+    if ($lang === 'fr' || trim($fr) === '') { return $fr; }
+    $r = tr_lookup($pdo, $fr, $lang);
+    if ($r) { return (string) $r['txt']; }
+    if (!$ia) { return $fr; }
+    $out = tr_ai_lot($pdo, [$fr], $lang, $genre === 'sms' ? 'un SMS, aussi bref que le français' : '')[0] ?? null;
+    return $out ?? $fr;
+}
+
+/** La traduction est-elle réellement disponible (pas de repli français) ? */
+function tr_available(\PDO $pdo, string $fr, $lang): bool
+{
+    $lang = tr_lang($lang);
+    return $lang === 'fr' || trim($fr) === '' || tr_lookup($pdo, $fr, $lang) !== null;
+}
