@@ -50,6 +50,9 @@ commits absents de la branche par défaut (l'avance rapide est refusée), les ra
 défaut par une PR, puis avancer.
 
 ## Règles
+- **La connexion commune des consultants** (12/12/2026) : `src/connexion.php` (routes `/acces/telephone|code|lien|aller|comptes|reglages`)
+  et `src/erp_connexion.php` (copie IDENTIQUE dans le CRM) ; tables `erp_comptes`… ; page `/connexion/`, matrice
+  `/connexion/comptes/`. Voir `docs/PORTAILS.md` (« La connexion commune »).
 - Aucune URL, clé, scope ou identifiant écrit en dur dans le code : `erp_cles`, environnement ou `config.php`.
 - Ne jamais journaliser une clé privée, un jeton, une assertion JWT ou un NISS en clair.
 - **Le jeton de Trooper** (04/12/2026) : Trooper (dépôt WSB, `trooper/`) appelle l'API du cockpit en HTTPS avec l'en-tête
