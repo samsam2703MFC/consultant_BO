@@ -35,8 +35,8 @@ Le portail Commercial (`commercial/`, `sm_`, servi à `/commercial/`) s'y est aj
   inchangées : `/var/www/crm`, `/var/www/espace-candidat`, `/var/www/franchise-landing`, `/var/www/pwa_rec_own`) ; ses
   autres workflows sont les `recrutement-*.yml`. Lire `recrutement/CLAUDE.md` avant d'y travailler.
   `recrutement/app/crm/api/lib/erp_connexion.php` reste la COPIE IDENTIQUE de `shared/src/erp_connexion.php`
-  (`php shared/bin/tests_connexion.php`, `recrutement/tools/check-traduction.sh`). Écart connu : le CRM lit encore
-  `erp_cles` par plusieurs fichiers (pas seulement `lib/cles.php`) ; `tests_cles_acces.php` ne le fouille pas encore.
+  (`php shared/bin/tests_connexion.php`, `recrutement/tools/check-traduction.sh`). Ses clés : `erp_cles` par son accesseur
+  `lib/cles.php` seul (copie identique par API ; ses outils de diagnostic aussi), vérifié par `tests_cles_acces.php`.
 - **Tables** : une table, un domaine, `{préfixe}_{entité}` en snake_case. Ce qui sert à plusieurs domaines va dans
   `shared/` (code) et garde son nom (tables). Renommer une table : une migration `shared/db/migrations/NNN_*.php`
   (`up` / `down`, un `RENAME TABLE`, jamais de `DROP`), le registre `shared/src/reorg_tables.php`, et

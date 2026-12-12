@@ -21,9 +21,10 @@ try {
 
 $reglage = [];
 try {
+    require_once "$api/lib/cles.php";   // l'accesseur des clés : jamais de requête directe sur la table
     $e = [];
-    foreach ($pdo->query("SELECT cle, valeur FROM erp_cles WHERE cle IN ('tfbuddy_base', 'tfbuddy_phone', 'tfbuddy_password')") as $r) $e[(string) $r['cle']] = (string) $r['valeur'];
-    echo '  erp_cles (lu par le CRM depuis le 7 nov. 2026) : ' . ($e ? implode(', ', array_map(fn ($k) => $k . (trim($e[$k]) !== '' ? ' présent' : ' vide'), array_keys($e))) : 'aucune ligne tfbuddy_*') . "
+    foreach (['tfbuddy_base', 'tfbuddy_phone', 'tfbuddy_password'] as $k) $e[$k] = (string) cles_lire($pdo, $k);
+    echo '  erp_cles (lu par le CRM depuis le 7 nov. 2026) : ' . implode(', ', array_map(fn ($k) => $k . (trim($e[$k]) !== '' ? ' présent' : ' absent ou vide'), array_keys($e))) . "
 ";
     if (!empty($e['tfbuddy_phone'])) $reglage = ['base' => $e['tfbuddy_base'] ?? '', 'phone' => $e['tfbuddy_phone'], 'password' => $e['tfbuddy_password'] ?? ''];
 } catch (Throwable $e2) { echo '  erp_cles illisible : ' . $e2->getMessage() . "

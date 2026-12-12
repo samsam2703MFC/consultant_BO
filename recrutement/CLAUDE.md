@@ -1284,7 +1284,9 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   `frm`), `integration`, `maj_le`, `maj_par`. Le Marketing y range SES secrets chiffrés (`mar.{module}.{nom}`,
   portail `mar`, sa migration 046) ; le Cockpit y lit les clés communes et publie les siennes.
 - **`lib/cles.php`** — COPIE IDENTIQUE dans `app/crm/api/lib/`, `app/api/`, `app/franchise/api/`
-  (`tools/check-traduction.sh`). `CLES_NOMS` = les secrets (Meta `meta_app_secret`, `meta_page_token`,
+  (`tools/check-traduction.sh`). C'est le SEUL code du CRM qui écrit une requête sur `erp_cles` (12/12/2026 : les
+  outils `deepl-sonde.php`, `diag-schema.php` — par `cles_resume`, sans valeur — et `diag-tfbuddy.php` passent par lui ;
+  `php shared/bin/tests_cles_acces.php` le vérifie pour tout le dépôt, `recrutement/` compris). `CLES_NOMS` = les secrets (Meta `meta_app_secret`, `meta_page_token`,
   `meta_verify_token`, **`meta_system_token`** ; Publicités Meta ; `smtp_pass`, `imap_pass`, `smsapi_token`,
   `anthropic_api_key`, `scouting_google_key`, Google Agenda, DocuSign, **`tfbuddy_password`**, le jeton de
   service entre portails **`erp_jeton_service`**, les secrets internes `cron_token`, `nl_cle`, `cdn_cle`,

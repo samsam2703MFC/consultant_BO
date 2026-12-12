@@ -309,10 +309,11 @@ function wr_visites_audio_fin(string $id): array
         if (!vaSegmentValide((string) $seg) || !$ok || (int) $n < 0 || (int) $n > 100000) { http_response_code(422); return ['error' => 'segment illisible : ' . mb_substr((string) $seg, 0, 20)]; }
         $attendus[(string) $seg] = (int) $n;
     }
-    // Le fichier déposé (`f1`, son nombre de morceaux) reste attendu : la tablette ne parle que de ses segments.
+    // Une tablette ne parle que de ses segments : ceux qu'elle envoie prennent son compte, les autres restent attendus —
+    // le fichier déposé (`f1`) et les segments d'une autre tablette sur la même visite (Sam, 12/12/2026 : la fin de la
+    // seconde faisait oublier ceux de la première).
     $avant = json_decode((string) (vaTranscription((int) $v['id'])['segments_attendus'] ?? ''), true);
-    $garde = array_filter(is_array($avant) ? $avant : [], static fn ($k): bool => preg_match(VA_SEGMENT_FICHIER, (string) $k) === 1, ARRAY_FILTER_USE_KEY);
-    vaMaj((int) $v['id'], ['segments_attendus' => json_encode($garde + $attendus)]);
+    vaMaj((int) $v['id'], ['segments_attendus' => json_encode(array_merge(is_array($avant) ? $avant : [], $attendus))]);
     return ['ok' => true, 'segments' => $attendus];
 }
 
@@ -491,7 +492,8 @@ function vaSegmentsParLocuteur(array $mots, float $decalage): array
 /**
  * Une visite est prête à transcrire quand : un fichier a été déposé (`a_transcrire`), la visite n'étant plus en cours (en
  * cours : 12 h après le dépôt, comme ci-dessous) ; ou elle est terminée et chaque
- * segment attendu (`/audio/fin`) a ses tranches ; ou la fin n'est jamais arrivée : dernière tranche de plus de 2 h pour
+ * segment attendu (`/audio/fin`) a ses tranches et chaque segment reçu a sa fin (deux tablettes : celle qui enregistre encore
+ * fait attendre) ; ou la fin n'est jamais arrivée : dernière tranche de plus de 2 h pour
  * une visite qui ne tourne plus (terminée, annulée…), de plus de 12 h pour une visite encore `en_cours` (une pause
  * d'enregistrement ne coupe pas la visite, une visite que personne ne clôt est transcrite quand même).
  * `$t` : la ligne de transcription, avec `visite_statut` (le statut de la visite) ; `$fichiers` : vaFichiers.
@@ -518,6 +520,9 @@ function vaPrete(array $t, array $fichiers, int $maintenant): bool
     $recues = [];
     foreach ($fichiers as $f) { if (preg_match(VA_FICHIER_NOM, $f, $m) === 1) { $recues[$m[1]] = ($recues[$m[1]] ?? 0) + 1; } }
     foreach ($attendus as $seg => $n) { if (($recues[(string) $seg] ?? 0) < (int) $n) { return false; } }
+    // Un segment reçu sans sa fin : une autre tablette enregistre encore (ou n'a pas encore envoyé sa fin) — on l'attend,
+    // jusqu'aux 2 h sans tranche ci-dessus (Sam, 12/12/2026).
+    foreach (array_keys($recues) as $seg) { if (!array_key_exists((string) $seg, $attendus)) { return false; } }
     return true;
 }
 
