@@ -78,5 +78,22 @@ verifie('mot : sans objectif de la semaine qui commence, pas de phrase', !str_co
 verifie('euros', brfEuros(8900) === "8\u{00A0}900 €");
 verifie('pourcent', brfPct(2.0) === '2,0 %');
 
+echo "\nL'écran du briefing (panel/public/dashboard/briefing.js, briefing.css)\n";
+$js = (string) @file_get_contents(__DIR__ . '/../public/dashboard/briefing.js');
+$css = (string) @file_get_contents(__DIR__ . '/../public/dashboard/briefing.css');
+$dash = (string) @file_get_contents(__DIR__ . '/../public/dashboard/dashboard.js');
+$idx = (string) @file_get_contents(__DIR__ . '/../public/dashboard/index.html');
+verifie('écran : module', str_contains($js, 'window.DashBriefing'));
+verifie('écran : vue câblée', str_contains($dash, "'briefing'") && str_contains($dash, 'DashBriefing.racine'));
+verifie('écran : chargé avant dashboard.js', str_contains($idx, 'briefing.css') && ($p = strpos($idx, 'briefing.js')) !== false && $p < (int) strpos($idx, 'src="dashboard.js"'));
+verifie('écran : A4', str_contains($css, '@page') && (str_contains($css, 'size: A4') || str_contains($css, 'size:A4')));
+verifie('écran : pas d’emoji ni ★', preg_match('/[\x{1F300}-\x{1FAFF}\x{2605}\x{2192}]/u', $js . $css) === 0);
+verifie('écran : pas de dégradé ni d’ombre', !preg_match('/gradient|box-shadow/', $css));
+verifie('écran : pas de 500/600', !preg_match('/font-weight:\s*(500|600)/', $css));
+verifie('écran : jamais « ☐ » en texte', !str_contains($js . $css, "\u{2610}"));
+verifie('écran : un champ par défi pour la suite (data-defi)', str_contains($js, 'data-defi'));
+verifie('écran : partie indisponible dite', str_contains($js, 'Indisponible') && str_contains($js, 'indispo'));
+verifie('écran : marge inconnue = « marge à venir »', str_contains($js, 'marge à venir'));
+
 echo "\n$ok ok, $ko ko\n";
 exit($ko === 0 ? 0 : 1);
