@@ -9,9 +9,9 @@
  * cookie sf_qui posé par la première, chemin /). Échoue (code ≠ 0) à la première erreur JavaScript de la page, à une
  * requête d'API ≥ 400 non attendue, à un fichier de la page (feuille, noyau, écran, police…) en erreur ou servi en HTML
  * (un .css, .js ou .png absent auquel une page répond), à un écran resté sur « Chargement… » plus de 5 s, à un écran
- * de ECRANS encore « Écran à venir. » ou remplacé par l'écran par défaut de sa page (vue absente de la page), à un lien
- * d'un écran (rail compris, replis dépliés) vers un écran d'une des deux pages qui n'y mène pas (chaque cible est
- * ouverte à son tour), à une vue de l'autre page qui n'y mène pas, et à une sortie de la page avec des changements non
+ * de ECRANS dont le fichier n'est pas chargé sur sa page ou remplacé par l'écran par défaut de sa page (vue absente
+ * de la page), à un lien d'un écran (rail compris, replis dépliés) vers un écran d'une des deux pages qui n'y mène pas
+ * (chaque cible est ouverte à son tour), à une vue de l'autre page qui n'y mène pas, et à une sortie de la page avec des changements non
  * enregistrés sans question du navigateur (beforeunload). Cas à part : sans identité (ni ?de= ni cookie) ⇒ l'écran
  * « Ouvrez <la page> depuis le CRM », avec le lien « CRM — recrutement ↗ » (l'adresse que le banc pose), sur les deux
  * pages ; sf.actif = '0' ⇒ l'écran « pas encore en service ». Le serveur PHP est arrêté quoi qu'il arrive. Les PNG vont
@@ -28,7 +28,8 @@
 const ECRANS = [
   { page: '/suivi-franchise/', hashes: ['#dossiers?filtre=tous', '#agenda', '#dossier?id={Camille Banc}', '#dossier?id={Camille Banc}&valider=1',
     '#dossier?id={Hugo Essai}', '#dossier?id={Léa Exemple}', '#taches', '#taches?id={cd:Camille Banc}', '#taches?modele=1',
-    '#application?id={Camille Banc}', '#equipes'] },
+    '#application?id={Camille Banc}', '#equipes', '#reglages?onglet=etapes', '#reglages?onglet=etapes&etape=1',
+    '#reglages?onglet=regles'] },
   { page: '/formation-candidats/', hashes: ['#formation', '#formateurs', '#examens', '#examens?voir={Camille Banc}', '#renouvellements'] },
 ];
 const PAGES = ECRANS.map(e => e.page);
@@ -129,9 +130,10 @@ function verifierRail(rail, chemin, fautes) {
   }
 }
 
-/** L'écran affiché est bien `vue` (sans vue : celui que la page choisit), jamais « Écran à venir. » (sauf `aVenir`). */
-async function ecranAffiche(page, quoi, vue, fautes, aVenir) {
-  if (!aVenir && await page.getByText('Écran à venir.').count()) fautes.push(`${quoi} : « Écran à venir. »`);
+/** L'écran affiché est bien `vue` (sans vue : celui que la page choisit), et son fichier est chargé (jamais l'écran
+ *  « absent de cette page » du noyau). */
+async function ecranAffiche(page, quoi, vue, fautes) {
+  if (await page.locator('#page [data-manque]').count()) fautes.push(`${quoi} : l’écran n’est pas chargé sur cette page`);
   const affichee = await page.evaluate(() => document.body.dataset.vue || '');
   if (!affichee) fautes.push(`${quoi} : aucun écran affiché`);
   else if (vue && affichee !== vue) fautes.push(`${quoi} : l’écran « ${affichee} » s’affiche au lieu de « ${vue} » (écran absent de cette page)`);
@@ -214,14 +216,13 @@ async function main() {
     }
 
     // 3. Chaque lien relevé mène à l'écran qu'il nomme (sans vue : l'écran par défaut de la page), jamais à l'écran par
-    // défaut à la place d'un autre ; un lien vers l'AUTRE page, jamais à « Écran à venir. » (sur la même page, un écran
-    // pas encore écrit — les Réglages avant la Task 12 — reste permis).
+    // défaut à la place d'un autre, jamais à un écran dont le fichier n'est pas chargé.
     for (const [k, c] of cibles) {
       await page.goto(c.url, { waitUntil: 'networkidle' });
       const x = new URL(c.url);
       await pageServie(page, x.pathname);
       await charge(page, `lien ${k} (depuis ${c.depuis})`);
-      await ecranAffiche(page, `lien ${k} (depuis ${c.depuis})`, vueDe(x.hash), fautes, !c.autre);
+      await ecranAffiche(page, `lien ${k} (depuis ${c.depuis})`, vueDe(x.hash), fautes);
       verifier(`lien ${k}`);
     }
     console.log(`  ok  ${cibles.size} liens vers un écran des deux pages`);
@@ -290,6 +291,11 @@ async function main() {
     if (autres.length) fautes.push('éteint : la page appelle d’autres routes que /qui et /config : ' + autres.join(', '));
     verifier('éteint');
     await p3.screenshot({ path: path.join(SORTIE, 'etat-pas-en-service.png') });
+    // La Formation des candidats (le cookie de la première page) : l'écran dit SON nom, pas « Le Suivi franchisé ».
+    await p3.goto(`${BASE}/formation-candidats/`, { waitUntil: 'networkidle' });
+    await charge(p3, 'éteint (/formation-candidats/)');
+    if (!(await p3.getByText('La Formation des candidats n’est pas encore en service.').count())) fautes.push('éteint : /formation-candidats/ ne dit pas « La Formation des candidats n’est pas encore en service. »');
+    verifier('éteint (/formation-candidats/)');
     console.log('  ok  pas encore en service');
     await ctx3.close();
   } finally {

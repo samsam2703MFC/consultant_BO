@@ -10,12 +10,12 @@ declare(strict_types=1);
  *     php formation/tools/suivi_franchise/banc.php [--vider] [--actif=0|1] [--adresse=http://127.0.0.1:8080]
  *
  *   (sans option)   les migrations (008 comprise), l'installation du cockpit, les tables du suivi ; puis ce que le banc
- *                   avait semé est retiré et semé à nouveau : 4 étapes d'après la signature (e-mail et SMS), 3 dossiers
- *                   (un arrêté), leurs countdowns, un fil, deux formateurs, le bloc 1 de Camille validé (Candidats en
- *                   formation) ; ses blocs 6 et 11 validés il y a un an (Renouvellements : dépassés, dans les 30 jours,
- *                   plus tard), son examen théorique ouvert et raté deux fois sur un thème du banc (« BANC », deux
- *                   questions validées : Examens théoriques), deux collaborateurs dans son équipe (Équipes des
- *                   magasins) ; sf.actif = '1'.
+ *                   avait semé est retiré et semé à nouveau : 4 étapes d'après la signature (e-mail et SMS ; une
+ *                   annexe en français au montage financier), 3 dossiers (un arrêté), leurs countdowns, un fil, deux
+ *                   formateurs, le bloc 1 de Camille validé (Candidats en formation) ; ses blocs 6 et 11 validés il
+ *                   y a un an (Renouvellements : dépassés, dans les 30 jours, plus tard), son examen théorique ouvert
+ *                   et raté deux fois sur un thème du banc (« BANC », deux questions validées : Examens théoriques),
+ *                   deux collaborateurs dans son équipe (Équipes des magasins) ; sf.actif = '1'.
  *   --vider         retire tout ce que le banc a semé (et remet sf.actif, l'adresse du CRM et le jeton de service
  *                   comme avant lui).
  *   --actif=0|1     pose seulement sf.actif (l'écran « pas encore en service » des captures).
@@ -175,12 +175,12 @@ if ((string) (setting('sf.crm_public_url') ?? '') === '') {
 $etape = $pdo->prepare('INSERT INTO for_sf_etapes (position, nom, couleur_phase, jalons, delai_min, delai_unite, delai_depuis, owner_noms, mail_objet, mail_corps, sms_corps, actif)
     VALUES (?, ?, NULL, ?, ?, ?, NULL, ?, ?, ?, ?, 1)');
 $etapes = [
-    ['Montage financier', [['k' => 'banc_offre', 'label' => 'Offre de crédit remise', 'type' => 'remis', 'requis' => true],
-        ['k' => 'banc_statuts', 'label' => 'Statuts de la société remis', 'type' => 'remis', 'requis' => true]], null, null],
+    ['Montage financier', [['k' => 'bancoffre', 'label' => 'Offre de crédit remise', 'type' => 'remis', 'requis' => true],
+        ['k' => 'bancstatuts', 'label' => 'Statuts de la société remis', 'type' => 'remis', 'requis' => true]], null, null],
     ['Formation', [], null, null],
-    ['Journée Test & Examen', [['k' => 'banc_present', 'label' => 'Présent à la journée test', 'type' => 'presence', 'requis' => false],
-        ['k' => 'banc_solde', 'label' => 'Solde du droit d’entrée versé', 'type' => 'montant', 'requis' => false],
-        ['k' => 'banc_retour', 'label' => 'Retour du formateur', 'type' => 'resume', 'requis' => false]], 7, 'jours'],
+    ['Journée Test & Examen', [['k' => 'bancpresent', 'label' => 'Présent à la journée test', 'type' => 'presence', 'requis' => false],
+        ['k' => 'bancsolde', 'label' => 'Solde du droit d’entrée versé', 'type' => 'montant', 'requis' => false],
+        ['k' => 'bancretour', 'label' => 'Retour du formateur', 'type' => 'resume', 'requis' => false]], 7, 'jours'],
     ['Ouverture', [], null, null],
 ];
 foreach ($etapes as $i => [$nom, $jalons, $delai, $unite]) {
@@ -188,6 +188,9 @@ foreach ($etapes as $i => [$nom, $jalons, $delai, $unite]) {
         "Votre parcours : $nom", "Bonjour {prenom},\n\nVotre dossier passe à l’étape « $nom ».\n\nPierre", "Bonjour {prenom}, votre dossier passe à l'étape $nom. Pierre"]);
     $neuf['etapes'][] = (int) $pdo->lastInsertId();
 }
+// Une annexe du montage financier, réservée au français (Réglages : la colonne de langue, « ⚠ pas de version NL »).
+$pdo->prepare('INSERT INTO for_sf_etape_fichiers (etape_id, nom, mime, lang, data) VALUES (?, ?, ?, ?, ?)')
+    ->execute([$neuf['etapes'][0], 'Liste des pièces du dossier bancaire.pdf', 'application/pdf', 'fr', "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"]);
 
 // Trois dossiers : un au montage financier (ses deux cases cochées : l'étape se valide — l'aperçu des captures), un à la
 // journée test (délai de 7 jours qui court : l'étape est bloquée), un arrêté (à l'étape Formation).
@@ -195,7 +198,7 @@ $dossier = $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, tele
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 $dossiers = [
     [990001, 'Camille Banc', 'camille.banc@exemple.test', '+32 470 00 00 01', 'fr', 'Hannut', $jour(-58), 0, [],
-        ['0' => ['banc_offre' => ['at' => $maintenant, 'par' => $par], 'banc_statuts' => ['at' => $maintenant, 'par' => $par]]], 'ouvert', null, 61],
+        ['0' => ['bancoffre' => ['at' => $maintenant, 'par' => $par], 'bancstatuts' => ['at' => $maintenant, 'par' => $par]]], 'ouvert', null, 61],
     [990002, 'Hugo Essai', 'hugo.essai@exemple.test', '+32 470 00 00 02', 'nl', 'Wavre', $jour(-120), 2, ['0' => $jour(-60), '1' => $jour(-3)],
         [], 'ouvert', null, 19],
     [990003, 'Léa Exemple', 'lea.exemple@exemple.test', '+32 470 00 00 03', 'fr', 'Dour', $jour(-90), 1, ['0' => $jour(-40)],

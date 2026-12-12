@@ -499,7 +499,7 @@ span.sf-cs-x { cursor: default; }
 .sf-aa-et.is-fait { color: var(--green); }
 .sf-aa-rond { flex: 0 0 26px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 50%;
   background: #fff; font-size: 12px; }
-.sf-aa-et.is-on .sf-aa-rond { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.sf-aa-et.is-on .sf-aa-rond { background: var(--accent); border-color: var(--accent); color: #fff; }
 .sf-aa-et.is-fait .sf-aa-rond { background: rgba(63, 122, 82, .12); border-color: transparent; }
 .sf-aa-et-x small { display: block; font-size: 11px; color: var(--muted); }
 .sf-aa-corps { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 520px; }
@@ -666,3 +666,69 @@ a.sf-ex-att { text-decoration: none; }
 .sf-eq-ajout { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--table-head); }
 .sf-eq-in { flex: 1 1 auto; min-width: 0; max-width: 360px; height: 32px; padding: 0 10px; font-size: 12.5px; }
 .sf-eq-sel { width: 190px; height: 32px; padding: 0 8px; font-size: 12.5px; }
+
+/* --- Réglages (ecr-reglages.js) : les étapes d'après la signature, les règles d'étape ----------------------------------- */
+.sf-rg { padding: 0; overflow: hidden; }
+.sf-rg .sf-tete > .sf-c, .sf-rg .sf-tete > .sf-c--reste { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-rg-e { border-top: 1px solid var(--row-line); }
+.sf-rg-e:first-child { border-top: 0; }
+.sf-rg-e.is-ouverte > .sf-rg-l { background: rgba(141, 29, 44, .08); }   /* l'étape dépliée : fond teinté, sans bord */
+.sf-rg-e.is-tire { opacity: .5; }
+.sf-rg-e.is-cible > .sf-rg-l { background: var(--table-head); }
+.sf-rg-l { border-top: 0; }
+.sf-rg-l .sf-c { font-size: 12px; color: var(--muted-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-rg-poi { flex: 0 0 14px; width: 14px; color: var(--faint); cursor: grab; user-select: none; text-align: center; font-size: 12px; }
+.sf-rg-poi:hover { color: var(--muted-2); }
+.sf-rg-poi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.sf-rg-n { width: 36px; }
+.sf-rg-n .sf-etape { justify-content: center; padding: 2px 0; }
+.sf-rg-nom { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-rg-tronque { display: block; overflow: hidden; text-overflow: ellipsis; }
+.sf-rg-ko { color: var(--danger); }
+.sf-rg-act { flex: 0 0 64px; width: 64px; display: flex; justify-content: flex-end; gap: 4px; }
+.sf-rg-pied { padding: 10px 14px; border-top: 1px solid var(--row-line); }
+.sf-rg-ed { padding: 16px 14px 18px 62px; border-top: 1px solid var(--row-line); }
+.sf-rg-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; }
+.sf-rg-g--haut { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }   /* « À cocher » : la place des libellés */
+.sf-rg-h { display: flex; align-items: center; gap: 8px; margin: 14px 0 10px; font-size: 10.5px; font-weight: 400; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.sf-rg-g > div > .sf-rg-h:first-child, .sf-rg-ed > .sf-rg-g:first-child .sf-rg-h:first-child { margin-top: 0; }
+.sf-rg-h i { margin-left: auto; font-style: normal; font-size: 11px; letter-spacing: 0; text-transform: none; color: var(--faint); }
+.sf-rg-coul { display: flex; align-items: center; gap: 10px; }
+.sf-rg-coul input[type="color"] { width: 44px; height: 32px; padding: 2px; border-radius: 8px; cursor: pointer; }
+.sf-rg-apercu { width: auto; max-width: 220px; }
+.sf-rg-quis { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-rg-qui { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--muted-2); font: 400 12.5px 'Gotham', system-ui, sans-serif; cursor: pointer; }
+.sf-rg-qui:hover { border-color: var(--muted-2); }
+.sf-rg-qui.is-on { border-color: transparent; background: rgba(141, 29, 44, .08); color: var(--accent); }
+.sf-rg-qui:focus-visible, .sf-rg-var:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sf-rg-delai { display: grid; grid-template-columns: 90px 110px minmax(0, 1fr); gap: 10px; }
+.sf-rg-delai .sf-d-champ { margin-bottom: 0; }
+.sf-rg-err { margin: 6px 0 10px; font-size: 12px; }
+.sf-rg-j { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.sf-rg-ord { flex: 0 0 60px; display: flex; gap: 2px; }
+.sf-rg-jl { flex: 1 1 auto; min-width: 0; padding: 6px 9px; font-size: 12.5px; }
+.sf-rg-jt { flex: 0 0 190px; width: 190px; padding: 6px 9px; font-size: 12.5px; }
+.sf-rg-jr { flex: 0 0 84px; font-size: 12.5px; color: var(--muted-2); }
+.sf-rg-plus { margin-top: 8px; }
+.sf-rg-rien { margin: 0 0 6px; }
+.sf-rg-cpt { margin-left: 8px; font-style: normal; color: var(--faint); }
+.sf-rg-vars { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-rg-var { padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--table-head); color: var(--muted-2); font: 400 12px 'Gotham', system-ui, sans-serif; cursor: pointer; }
+.sf-rg-var:hover { border-color: var(--muted-2); color: var(--ink); }
+.sf-rg-manque { margin: 0 0 8px; }
+.sf-rg-pj { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid var(--row-line); font-size: 12.5px; }
+.sf-rg-pj-n { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
+.sf-rg-pj-n span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-rg-pj-n:hover span { text-decoration: underline; }
+.sf-rg-pj-n:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sf-rg-pj select { width: 100%; padding: 5px 8px; font-size: 12.5px; }
+.sf-rg-regles-l { display: flex; flex-direction: column; gap: 8px; }
+.sf-rg-regle { align-items: flex-start; }
+.sf-rg-regle .switch__track { margin-top: 2px; }
+.sf-rg-regle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sf-rg-regle-x { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sf-rg-regle-m { display: inline-flex; align-items: center; }
+@media (max-width: 1099px) {
+  .sf-rg-g { grid-template-columns: minmax(0, 1fr); }
+  .sf-rg-ed { padding-left: 14px; }
+}

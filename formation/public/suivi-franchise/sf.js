@@ -33,7 +33,7 @@
  * SF.api(méthode, chemin, corps) : corps JSON, ou FormData (un fichier déposé, multipart). SF.dire(erreur, autres) : un code
  * de refus du serveur dit en clair (SF.REFUS, puis les phrases `autres` de l'écran), sinon son message.
  * Partagés par les écrans : SF.e164 / SF.mobile (un numéro, un SMS peut-il y arriver), SF.coutSms (caractères, SMS),
- * SF.copier(texte, message), SF.trait(nom) (un tracé au trait : alerte, mail, telecharger, imprimer, nouveau),
+ * SF.copier(texte, message), SF.trait(nom) (un tracé au trait : alerte, mail, telecharger, imprimer, nouveau, voir),
  * SF.teinte(couleur) (la teinte du badge d'une étape). SF.ICI = l'adresse du dossier de ce fichier (les fichiers partagés :
  * img/logo.png…), la même sur les deux pages.
  */
@@ -122,6 +122,7 @@
     telecharger: '<path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/>',
     imprimer: '<path d="M4.5 6V2.5h7V6"/><rect x="2" y="6" width="12" height="5.5" rx="1.2"/><path d="M4.5 9.5h7v4h-7z"/>',
     nouveau: '<path d="M12.5 6A4.5 4.5 0 0 0 4 5.2M3.5 10A4.5 4.5 0 0 0 12 10.8"/><path d="M4 2.5v2.8h2.8M12 13.5v-2.8H9.2"/>',
+    voir: '<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
   };
   /** Un tracé (classe .sf-ico : 14 px, aligné sur le texte). */
   const trait = n => `<svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRAITS[n]}</svg>`;
@@ -133,10 +134,12 @@
   /* --- l'API --------------------------------------------------------------------------------------------------- */
   const PAGE_AU_LIEU = 'Le serveur a renvoyé une page au lieu des données (session expirée ou mauvaise adresse) : rechargez la page.';
   // Les trois états de la page : une route qui les rend, une fois la page démarrée, remplace l'écran par l'état.
+  // « la Formation des candidats » → « La Formation des candidats » (la désignation de la page, en tête de phrase).
+  const DESIGNE = PAGE.designation.charAt(0).toUpperCase() + PAGE.designation.slice(1);
   const ETATS = {
     identite: 'Ouvrez ' + PAGE.designation + ' depuis le CRM.',
-    inactif: 'Le Suivi franchisé n’est pas encore en service.',
-    migration: 'Le Suivi franchisé attend la migration des tables (008).',
+    inactif: DESIGNE + ' n’est pas encore en service.',
+    migration: DESIGNE + ' attend la migration des tables (008).',
   };
   function erreur(message, status, code) { const e = new Error(message); e.status = status; e.code = code; return e; }
 
@@ -336,7 +339,9 @@
     const erreurSiActuel = e => { if (g === GEN) erreurEcran(e); };
     const [kicker, titre] = ECRANS[VUE];
     const fn = VUES[VUE];
-    if (!fn) { entete(kicker, titre, ''); $('page').innerHTML = '<div class="vide">Écran à venir.</div>'; return; }
+    // Une vue de cette page dont le fichier n'est pas chargé (index.html incomplet) : dit, jamais un écran vide (les captures
+    // relèvent data-manque).
+    if (!fn) { entete(kicker, titre, ''); $('page').innerHTML = '<div class="card"><p class="error" data-manque="1">Cet écran n’est pas chargé sur cette page : rechargez la page.</p></div>'; return; }
     entete(kicker, titre, '');
     $('page').innerHTML = '<div class="vide">Chargement…</div>';
     try { const r = fn(new URLSearchParams(qs || '')); if (r && typeof r.catch === 'function') r.catch(erreurSiActuel); } catch (e) { erreurSiActuel(e); }
