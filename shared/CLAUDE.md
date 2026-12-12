@@ -63,6 +63,10 @@ défaut par une PR, puis avancer.
   (`accesRefus`) : ni cookie ni session ; faux ou vide, 401 ; route fermée à Trooper, 403. Les gestionnaires qui
   vérifient eux-mêmes le siège (examens, médiathèque, formation continue) l'acceptent sur ses routes, et ses écritures y
   sont signées « Trooper ».
+  **Le jeton Bureaux** (12/12/2026) : un second jeton, `trooper_jeton_bureaux` (même en-tête, tiré par
+  `php shared/bin/trooper_jeton.php --bureaux`, affiché une fois, jamais journalisé, refusé s'il égale `trooper_jeton_service`).
+  Il n'ouvre que `GET /stores`, `GET /trooper/bureaux`, `GET /trooper/bureaux/meta|questionnaire/{id}` et
+  `PUT /trooper/bureaux/meta/{id}` (`trooperBureauxPermise`) ; le jeton de Trooper lit `GET /trooper/bureaux*`, jamais le `PUT`.
   **Jamais un lien « capacité » par son jeton** (R31) — un lien qui authentifie une personne ou permet d'écrire, sans
   autre identité : la route dont c'est l'objet est fermée (`TROOPER_LIENS` : `GET /suivi/lien`, `POST /dashboard/social/ouvrir`, un POST depuis le 05/12/2026) ;
   le champ d'une route de données est retiré de ce qu'il lit (`TROOPER_CHAMPS_RETIRES`, `trooperExpurger`, appliqué par le
@@ -73,6 +77,21 @@ défaut par une PR, puis avancer.
   Le tirer : `php shared/bin/trooper_jeton.php` sur le serveur (affiché une fois, jamais journalisé) ; un jeton déjà rangé
   ne se remplace qu'avec `--remplacer` (cela coupe Trooper du cockpit, du Marketing et du Social jusqu'à ce que le nouveau
   soit dans sa configuration). Test : `php shared/bin/tests_trooper_service.php`.
+  **Les routes Bureaux** (12/12/2026, `src/trooper_bureaux.php`, préfixe `tbx`) : `GET /trooper/bureaux?jours=N` (1 à 90,
+  60 par défaut) rend `{lu, jours, leads, demandes}`, deux listes JSON même vides, toutes boutiques : les leads Meta
+  (`mar_md_lead`) et les demandes du questionnaire (`panel_bureau_dev`, dont MySQL n'extrait que société, bureau et code
+  postal : jamais `donnees` entier ni son logo), **sans** nom de contact, e-mail, téléphone, adresse ni lien « capacité » ;
+  `retard` y est l'échéance (« AAAA-MM-JJ HH:MM:SS ») où le lead est en retard. Le détail (`…/meta/{id}`,
+  `…/questionnaire/{id}`, 404 `introuvable`) porte les coordonnées. **Rien ne se crée** : ni questionnaire (jamais
+  `GET /dashboard/bureaux-dev`, qui en ouvre un), ni lead, ni demande, ni appel à TF Buddy (seul `mdTables()` range, une
+  fois sur une base neuve, le jeton d'horloge `mdJeton`). `PUT /trooper/bureaux/meta/{id}` relie un lead **seulement s'il
+  est `a_attribuer`** : corps exactement `{"shopId"}` (sinon 422 `corps`), magasin de `/stores` (sinon 422 `magasin
+  inconnu`), puis le lead est pris d'un seul coup (`UPDATE … WHERE etat = 'a_attribuer'`), `wr_md_lead_put` fait le reste
+  (journal) et le lead **part toujours à l'ERP du magasin**, comme par le bouton « Attribuer » du cockpit (`envoyer: true`) :
+  par `wr_md_lead_put` si `erp.envoiActif` est allumé, sinon par `mdEnvoyer($id, true)`, une seule fois ; `envoyer` reste
+  refusé dans le corps, le serveur décide. 200 `{ok, envoi}`, même si une exception suit la prise (le lien est fait ;
+  `envoi.ok` faux, l'exception au journal). Plus à attribuer (même pris entre-temps), 409 `{error: deja_relie, magasin}`
+  sans rien changer. Test : `php shared/bin/tests_trooper_bureaux.php`.
 - On écrit en français : code commenté, messages de commit, interface. Les commits sont atomiques.
 - Une page autonome appelle son API à côté d'elle, en chemin relatif, et l'alias Apache la sert à la racine.
 - Un module qui ne sert qu'un domaine va dans ce domaine, pas ici.
