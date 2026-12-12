@@ -1091,6 +1091,24 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     (`agpMois`, `agpBriefMois` ; `apercu: false` sans dessin, `true` avec les visuels), plan posé par règles au Marketing
     (`agentmois.php` : quatre semaines depuis lundi prochain, un post de promotion seulement un jour où elle vaut). Un lot
     programmé a 12 posts au plus (`AGP_MOIS_MAX`). Gestes au banc : `node docs/maquettes/cm-promos-creneaux-mois/capturer-code.cjs <banc> <rendus>`.
+  - **La sélection : plusieurs produits et une phrase** (12/12/2026, Sam : « un template mise en avant de plusieurs produits
+    avec une phrase qu'on peut choisir (garder la typo) », puis « Coder avec les recos » ; maquette
+    `docs/maquettes/posts-phrase-produits`). Sous un post « La sélection », dans la carte et dans le tiroir (`ipvPhraseRang`) :
+    - « Phrases du réseau ▾ ». Ce sont les phrases du Marketing (`sfCmPhrases`, le réglage `cm_phrases`), dans la langue de
+      la boutique, avec la française dessous à Halle.
+    - Une case de 45 caractères que le franchisé adapte. Elle part quand on quitte la case ou sur Entrée, et le Marketing
+      relit tout (`sfCmPhrase`) : ni chiffre, ni €, ni %, ni lien ; une phrase refusée reste dans la case.
+    - « Les produits · n sur 4 » et « changer » : trois autres produits au plus (`SF_CM_AUTRES_MAX`, `autresMax` des
+      produits).
+
+    La phrase est dessinée à la typo du titre, sous son accroche. Sa place est toujours celle de deux lignes : les photos ne
+    bougent pas (Sam : « faire toujours en sorte que les photos aient la même taille que s'il y avait deux lignes »). Elle
+    ouvre aussi le texte du post.
+
+    **Une phrase du réseau part comme avant ; une phrase changée fait passer le post « À valider »** (`phraseLibre`, dit en
+    or foncé sous la case). C'est le second texte du franchisé sur un visuel, après la phrase d'un événement du plan du
+    mois. Seule `phraseSelection` passe le relais (`AGP_CHAMPS`, `agpPhrase`). Un Marketing d'avant n'a pas de phrases :
+    pas de case. Gestes au banc : `node docs/maquettes/posts-phrase-produits/capturer-code.cjs <rendus>`, captures `code-*.png`.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.

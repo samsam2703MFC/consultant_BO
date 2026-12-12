@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Plusieurs produits et une phrase à choisir</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<style>
+  /* Maquette seulement : un post prêt de « Sa réponse » du community manager, chez Halle. */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .scene{width:1180px;margin:24px auto;display:grid;grid-template-columns:330px 360px 1fr;gap:22px;align-items:start}
+  .col h3{font-weight:400;font-size:15px;margin:0 0 10px}
+  .col h3 small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .avant img{width:100%;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:10px;display:block}
+  .post{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:10px;padding:12px}
+  .post > img{width:100%;display:block;border-radius:6px}
+  .r{margin-top:10px}
+  .r > small{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+  .mises{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+  .mises i{width:24px;height:30px;border:1px solid #D9D2C8;border-radius:4px;background:#fff;position:relative}
+  .mises i::before{content:"";position:absolute;left:5px;right:5px;top:6px;height:3px;background:#C9BFB3;border-radius:1px}
+  .mises i::after{content:"";position:absolute;left:5px;right:5px;top:13px;height:10px;background:#E4DCD1;border-radius:2px}
+  .mises i.on{border-color:var(--accent);outline:1px solid var(--accent)}
+  .mises i.on::before{background:var(--accent)}
+  .mises .prix{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px}
+  .sw{width:30px;height:17px;border-radius:9px;background:#CFC8BF;position:relative;flex:none;display:inline-block}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff}
+  .sw.on{background:#9C7A2E} .sw.on::after{left:15px}
+  .fonds{display:flex;gap:6px}
+  .fonds i{width:28px;height:28px;border-radius:5px;border:1px solid #D9D2C8}
+  .fonds i.on{outline:2px solid var(--accent);outline-offset:1px}
+  .neuf{outline:2px solid rgba(232,180,40,.75);outline-offset:4px;border-radius:6px}
+  .phrase .ligne{display:flex;gap:6px}
+  .menu{border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:6px 9px;font-size:12.5px;background:#fff;white-space:nowrap}
+  textarea{width:100%;box-sizing:border-box;font-family:inherit;font-size:13.5px;border:1px solid #CFC8BF;border-radius:6px;padding:7px 9px;resize:none;height:52px;color:var(--ink)}
+  .cpt{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:3px}
+  .prods{display:flex;flex-wrap:wrap;gap:5px}
+  .prods span{border:1px solid #D9D2C8;border-radius:6px;padding:4px 8px;font-size:12px}
+  .prods a{font-size:12px;color:var(--ink);text-decoration:underline;align-self:center;margin-left:2px}
+  .tx{margin-top:12px;font-size:12.5px;line-height:1.45;white-space:pre-line;border-top:1px solid var(--color-border-tertiary,#E6E0D8);padding-top:10px}
+  .lg{margin-top:4px;font-size:11.5px;color:var(--muted)}
+  .liste{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:10px;padding:6px 0;box-shadow:0 0 0 1px rgba(0,0,0,.02)}
+  .liste .g{padding:8px 14px 4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .liste .o{padding:7px 14px;display:block}
+  .liste .o b{font-weight:500;display:block}
+  .liste .o small{color:var(--muted);font-size:11.5px}
+  .liste .o.on{background:var(--accent-soft,rgba(141,29,44,.06))}
+  .liste .o.on b{color:var(--accent)}
+  .note{margin-top:14px;font-size:12.5px;line-height:1.5;color:var(--muted)}
+  .note b{color:var(--ink);font-weight:500}
+  .rendus{width:1180px;margin:0 auto 24px;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:16px 20px;box-sizing:border-box}
+  .rendus h3{font-weight:400;font-size:15px;margin:0 0 12px}
+  .rendus .g{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .rendus img{width:100%;border-radius:6px;display:block}
+  .rendus p{margin:8px 0 0;font-size:12.5px}
+  .rendus p small{display:block;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="col avant">
+    <h3>Aujourd’hui<small>Un produit par post ; le titre est le nom du produit, personne ne le change.</small></h3>
+    <img src="avant-capture-sam.png" alt="">
+  </div>
+
+  <div class="col">
+    <h3>Proposé<small>« La sélection » : 2 à 4 produits, et la phrase en grand, à la typo du titre.</small></h3>
+    <div class="post">
+      <img src="img/rendus/1-trois-creme.jpg" alt="">
+      <div class="r"><small>Mise en page</small>
+        <div class="mises"><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i>
+          <span class="prix">Prix <span class="sw"></span></span></div></div>
+      <div class="r"><small>Fond</small>
+        <div class="fonds"><i class="on" style="background:#F5EFE4"></i><i style="background:#8D1D2C"></i><i style="background:#F2C9A0"></i><i style="background:#232220"></i></div></div>
+      <div class="r phrase neuf"><small>La phrase</small>
+        <div class="ligne"><span class="menu">Phrases du réseau ▾</span></div>
+        <textarea style="margin-top:6px">Warm en huisgemaakt</textarea>
+        <div class="cpt"><span>Vous pouvez l’adapter</span><span>19 / 45</span></div></div>
+      <div class="r neuf"><small>Les produits · 3 sur 4</small>
+        <div class="prods"><span>Cannelloni ricotta &amp; spinazie</span><span>Soep van de dag</span><span>Focaccia</span><a>changer</a></div></div>
+      <div class="tx">Warm en huisgemaakt bij L’Atelier By Halle: cannelloni ricotta &amp; spinazie, soep van de dag en focaccia.
+Open van 7 u tot 18 u.</div>
+      <div class="lg">Modèle « La sélection » · Facebook et Instagram</div>
+    </div>
+  </div>
+
+  <div class="col">
+    <h3>« Phrases du réseau ▾ » ouvert<small>Écrites par le réseau au Marketing, en français et en néerlandais ; une boutique flamande voit le néerlandais.</small></h3>
+    <div class="liste">
+      <div class="g">Toute l’année</div>
+      <span class="o on"><b>Warm en huisgemaakt</b><small>Chaud et fait maison</small></span>
+      <span class="o"><b>Een goed ontbijt begint hier</b><small>Un bon petit-déjeuner commence ici</small></span>
+      <span class="o"><b>Ons weekendduo</b><small>Notre duo du week-end</small></span>
+      <span class="o"><b>Vers uit onze oven</b><small>Tout frais de notre four</small></span>
+      <div class="g">Décembre</div>
+      <span class="o"><b>Bestel nu uw bûche voor de feestdagen</b><small>Commandez votre bûche pour les fêtes</small></span>
+      <span class="o"><b>Kerst bij L’Atelier</b><small>Noël chez L’Atelier</small></span>
+    </div>
+    <p class="note"><b>La case de texte</b> part remplie avec la phrase choisie ; le franchisé l’adapte ou la réécrit
+      (45 caractères au plus : deux lignes du titre). Une phrase des « Phrases du réseau » part comme aujourd’hui ;
+      <b>une phrase changée passe « À valider » par le réseau</b>, comme la phrase d’un événement du plan du mois.</p>
+    <p class="note">Ni prix, ni remise, ni date tapés : le prix reste celui de TF Buddy (interrupteur Prix), une promotion
+      reste celle de TF Buddy.</p>
+  </div>
+</div>
+
+<div class="rendus">
+  <h3>Le visuel, dessiné par le moteur du Marketing (Halle, en néerlandais) — la phrase et 2, 3 ou 4 produits</h3>
+  <div class="g">
+    <div><img src="img/rendus/1-trois-creme.jpg" alt=""><p>Crème · 3 produits, sans prix<small>« Warm en huisgemaakt »</small></p></div>
+    <div><img src="img/rendus/2-deux-lignes-abricot.jpg" alt=""><p>Abricot · 3 produits, avec prix<small>Une phrase longue passe sur deux lignes</small></p></div>
+    <div><img src="img/rendus/3-quatre-ruby.jpg" alt=""><p>Ruby · 4 produits<small>« Een goed ontbijt begint hier »</small></p></div>
+    <div><img src="img/rendus/4-deux-noir.jpg" alt=""><p>Noir · 2 produits<small>« Ons weekendduo »</small></p></div>
+  </div>
+</div>
+</body>
+</html>
