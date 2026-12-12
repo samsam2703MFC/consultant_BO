@@ -21,3 +21,24 @@ echo 'Adresse du cockpit pour le lien du SMS (pil_api_url) : ' . (preg_match('#^
 $rec = erpCle('rec_api_url');
 echo 'Adresse du CRM (rec_api_url) : ' . ($rec !== '' ? $rec : 'ABSENTE') . "\n";
 echo 'Jeton de service : ' . (erpCle('erp_jeton_service') !== '' ? 'présent' : 'ABSENT — aucun SMS ne partira') . "\n";
+
+// Les derniers SMS de connexion demandés (12/12/2026 : « je n'ai pas reçu le SMS ») : code créé, essais, utilisé ou non.
+echo "\nDerniers codes de connexion :\n";
+foreach ($pdo->query('SELECT c.cree_le, c.essais, c.utilise_le, c.expire, a.nom FROM erp_connexion_codes c LEFT JOIN erp_comptes a ON a.id = c.compte_id ORDER BY c.id DESC LIMIT 8')->fetchAll() as $c) {
+    echo sprintf("  %s · %s · essais %d · %s\n", $c['cree_le'] ?: '?', $c['nom'] ?: '(compte inconnu)', (int) $c['essais'],
+        $c['utilise_le'] ? 'utilisé le ' . $c['utilise_le'] : (time() > (int) $c['expire'] ? 'expiré' : 'en cours'));
+}
+$n = $pdo->query('SELECT COUNT(*) FROM erp_connexion_essais WHERE quand > ' . (time() - 86400))->fetchColumn();
+echo "Demandes comptées ces 24 h : $n\n";
+// Ce que le serveur a écrit au journal sur la connexion et les SMS (chiffres longs masqués).
+echo "\nJournal (connexion, SMS) :\n";
+$vus = 0;
+foreach (array_merge(glob('/var/log/apache2/*error*.log') ?: [], glob('/var/log/php*.log') ?: []) as $f) {
+    $lignes = @file($f, FILE_IGNORE_NEW_LINES) ?: [];
+    foreach (array_slice($lignes, -20000) as $l) {
+        if (!preg_match('/connexion :|sms-connexion|SMSAPI|smsapi|sms_api/i', $l)) { continue; }
+        echo '  ' . basename($f) . ' : ' . substr((string) preg_replace('/\d{6,}/', '••••', $l), 0, 300) . "\n";
+        $vus++;
+    }
+}
+if (!$vus) { echo "  (rien)\n"; }
