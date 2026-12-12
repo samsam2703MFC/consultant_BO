@@ -697,3 +697,4 @@
 2026-12-11T12:25:30Z Fiches Noël : la Bûche Cheesecake individuelle dit « à la passion et aux fruits des bois » (Sam, « rajouter Passion avec Fruits de Bois », 11/12/2026)
 2026-12-11T13:14:21Z Produits : la création envoie toutes les colonnes du produit (nutriscore, allergène vide, marge…), refusée sans elles en HTTP 500 FAILED_INSERT_PRODUCT (Croutons au Thym, Sam, 11/12/2026)
 2026-12-11T14:07:26Z Produits : Croutons au Thym, allergène gluten posé (champ allergene et fiches FR / NL) ; la création met à jour les textes d'un produit existant (Sam, « Poser le gluten », 11/12/2026)
+2026-12-12T03:58:36Z Manuels du 12/12 : rapport automatique des visites, brief, promotions et menus TF Buddy des posts (documentation seulement)
