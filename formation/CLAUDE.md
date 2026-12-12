@@ -8,6 +8,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
 - **Code** : `src/` (`formation.php`, `sop.php`, `referentiel*.php`, `tablettes.php`…), l'écran `formation/public/formation/`
   servi à `/formation/` (son API à `/formation/api/cockpit/…`), les contenus `formation/data/formation/`, les outils
   `formation/tools/formation/` (à lancer depuis `formation/`).
+- **Un portail à part** (12/12/2026, Sam : « sors le module Formation en portail à part, on le laisse dans le repo ») : le
+  rail commence par le sélecteur des portails (Marketing · Recrutement · Formation · Pilotage · Agents IA, siège seulement),
+  `portails.js` / `portails.css` de ce dossier = COPIES IDENTIQUES de `shared/public/assets/` (`php shared/bin/tests_portails.php`).
+  La page de connexion dit « Portail Formation » quand on vient d'ici. Détail : `docs/PORTAILS.md`.
 - **Lu par les autres domaines** : `GET /formation/ref`, `/formation/v25`, `/formation/referentiel`,
   `/formation/procedure` (jeton de service pour les autres portails).
 - **Le catalogue lu par un magasin** (05/12/2026 ; le dashboard y mène : Formations et suivi › Manuels à feuilleter) : quand

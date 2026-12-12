@@ -285,7 +285,9 @@
     }).join('');
     return '<nav class="sidebar" aria-label="Navigation principale">' +
       '<div class="sidebar__head"><img src="img/logo.png" alt="L\'Atelier By" class="sidebar__logo" /><div class="sidebar__kicker">' + (PORTAIL ? 'Portail de formation' : 'Module Formation') + '</div></div>' +
-      '<div class="sidebar__back"><a href="' + COCKPIT + '">' + icone('M19 12H5M12 19l-7-7 7-7') + 'Retour au cockpit</a></div>' +
+      // Le sélecteur des portails (12/12/2026, portails.js) à la place de « Retour au cockpit » ; sans lui, le retour reste.
+      (window.Portails ? window.Portails.html('formation') :
+        '<div class="sidebar__back"><a href="' + COCKPIT + '">' + icone('M19 12H5M12 19l-7-7 7-7') + 'Retour au cockpit</a></div>') +
       '<div class="sidebar__groups">' + groupes + '</div></nav>';
   }
 

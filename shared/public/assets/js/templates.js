@@ -130,6 +130,8 @@ export function render(c, x){
       <img class="sidebar__logo" src="${c.brandLogo}" alt="${esc(c.brandNom) || 'L’Atelier By'}">
       ${c.brandSub ? `<div class="sidebar__kicker">${esc(c.brandSub)}</div>` : ''}
     </div>
+    ${/* Le sélecteur des portails (12/12/2026, assets/js/portails.js) : Marketing · Recrutement · Formation · Pilotage · Agents IA. */ ''}
+    ${window.Portails ? window.Portails.html('pilotage') : ''}
     ${c.erpUrl ? `<div class="sidebar__back"><a href="${esc(c.erpUrl)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO.retour}"/></svg>Retour à l’ERP</a></div>` : ''}
     <!-- Recherche globale. Elle cherche dans les DONNÉES, pas seulement dans le
          nom des écrans : savoir quel écran porte « Citron Meringué » ou

@@ -100,6 +100,42 @@ function accesCockpit(): ?string
     return $ok ? rtrim($u, '/') . '/' : null;
 }
 
+/**
+ * Les portails (12/12/2026, Sam : « Marketing · Recrutement · Formation · Pilotage », une liste déroulante en tête de
+ * chaque rail ; puis « un portail spécifique pour les Agents AI » = Troop, /trooper/) : clé, nom, rôle et adresse, dans
+ * cet ordre. Une adresse illisible (ni http(s) ni « /… », ou porteuse
+ * d'un guillemet ou d'un chevron) vaut null : le portail est montré grisé, jamais un lien douteux.
+ * $rec et $mar sont les adresses des API (`rec_api_url`, `mar_api_url`) : le « /api » final est retiré. $tro : la page de
+ * Troop (`tro_url` d'erp_cles), vide = /trooper/ de ce serveur (la règle du groupe Assistant IA du cockpit).
+ */
+function accesPortailsDe(?string $cockpit, string $rec, string $mar, string $tro = ''): array
+{
+    $propre = function (?string $u, string $suffixe = ''): ?string {
+        $u = trim((string) $u);
+        if ($suffixe !== '') { $u = preg_replace('#' . preg_quote($suffixe, '#') . '/?$#', '', rtrim($u, '/')) ?? ''; }
+        $u = rtrim($u, '/');
+        if ($u === '' || preg_match('#[\s"\'<>]#', $u)) { return null; }
+        if (!preg_match('#^https?://[^/]+#i', $u) && !preg_match('#^/(?!/)#', $u)) { return null; }
+        return $u . '/';
+    };
+    return [
+        ['cle' => 'marketing',   'nom' => 'Marketing',   'role' => 'Campagnes, réseaux sociaux, catalogues', 'url' => $propre($mar, '/api')],
+        ['cle' => 'recrutement', 'nom' => 'Recrutement', 'role' => 'Candidats, développement, contrats',      'url' => $propre($rec, '/api')],
+        ['cle' => 'formation',   'nom' => 'Formation',   'role' => 'Formations, manuel du réseau, examens',    'url' => '/formation/'],
+        ['cle' => 'pilotage',    'nom' => 'Pilotage',    'role' => 'Le cockpit du réseau',                     'url' => $propre($cockpit)],
+        ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Troop et les agents des magasins',         'url' => $propre($tro) ?? '/trooper/'],
+    ];
+}
+
+/** Les portails de ce serveur : le cockpit (accesCockpit), les API du Recrutement et du Marketing, la page de Troop (erp_cles). */
+function accesPortails(): array
+{
+    $cle = function (string $nom): string { try { return function_exists('erpCle') ? erpCle($nom) : ''; } catch (Throwable $e) { return ''; } };
+    $mar = $cle('mar_api_url');
+    if ($mar === '') { $mar = (string) (Db::config()['marketingApi'] ?? ''); }
+    return accesPortailsDe(accesCockpit(), $cle('rec_api_url'), $mar, $cle('tro_url'));
+}
+
 /** L'adresse interne de l'API de la console (serveur à serveur), celle de la page RH. */
 function accesConsoleInterne(): ?string
 {
@@ -443,11 +479,13 @@ function accesRoute(string $method, string $path): ?array
             'console' => accesConsoleDispo() ? accesConsolePublique() : null];
     }
     if ($method === 'GET' && $path === '/acces/moi') {
-        if ($ouvert) { return ['mode' => 'ouvert', 'connecte' => true, 'role' => 'siege', 'nom' => 'Banc', 'shops' => null, 'source' => 'ouvert', 'cockpit' => accesCockpit()]; }
+        // `portails` (12/12/2026) : les portails (Marketing, Recrutement, Formation, Pilotage, Agents IA), pour le siège seulement (un magasin n'en a pas à choisir).
+        if ($ouvert) { return ['mode' => 'ouvert', 'connecte' => true, 'role' => 'siege', 'nom' => 'Banc', 'shops' => null, 'source' => 'ouvert', 'cockpit' => accesCockpit(), 'portails' => accesPortails()]; }
         $id = accesIdentite();
         if ($id === null) { return ['mode' => 'console', 'connecte' => false, 'cockpit' => accesCockpit()]; }
         return ['mode' => 'console', 'connecte' => true] + array_intersect_key($id, array_flip(['role', 'source', 'nom', 'shops', 'bo', 'csrf']))
-            + ['console' => $id['source'] === 'console' ? accesConsolePublique() : null, 'cockpit' => accesCockpit()];
+            + ['console' => $id['source'] === 'console' ? accesConsolePublique() : null, 'cockpit' => accesCockpit()]
+            + (($id['role'] ?? '') === 'siege' ? ['portails' => accesPortails()] : []);
     }
     $b = $method === 'POST' ? body() : [];
     if ($method === 'POST' && $path === '/acces/siege') {

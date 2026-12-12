@@ -55,8 +55,15 @@
       });
   }
 
+  /** Le portail d'où l'on vient (12/12/2026) : « Portail Formation » quand ?retour= vise /formation/, sinon rien. */
+  function portailDuRetour() {
+    try { var u = new URL(q.get('retour') || '', location.href); if (u.origin === location.origin && /^\/formation\//.test(u.pathname)) { return 'Portail Formation'; } } catch (e) { /* adresse illisible */ }
+    return '';
+  }
   function carte(titre, contenu) {
+    var portail = portailDuRetour();
     return '<div class="hr-login"><div class="hr-login__card"><img src="../hr/img/logo.png" alt="L’Atelier By" />'
+      + (portail ? '<div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent,#8D1D2C);margin-top:9px">' + esc(portail) + '</div>' : '')
       + '<h1>' + titre + '</h1>' + contenu + '</div></div>';
   }
   function champ(libelle, nom, type, attrs) {

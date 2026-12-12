@@ -1,5 +1,30 @@
 # Les quatre domaines — registre de la réorganisation
 
+## Les portails vus du siège (12/12/2026, Sam)
+
+Sam : « on a donc Marketing · Recrutement · Formation · Pilotage », puis « rajoute un portail spécifique pour les Agents
+AI ». Ce sont les portails entre lesquels le SIÈGE passe, par une liste déroulante en tête de chaque rail (« Portail ▾ ») :
+
+| Portail | Où | Adresse (rendue par `/acces/moi` → `portails`, siège seulement) |
+|---|---|---|
+| Marketing | `marketing/app/` (ce dépôt) | `mar_api_url` d'`erp_cles` sans `/api` (sinon `marketingApi` de la configuration) |
+| Recrutement | dépôt `atelier-espace-candidat` (le CRM) | `rec_api_url` d'`erp_cles` sans `/api` |
+| Formation | `formation/` (ce dépôt) | `/formation/` |
+| Pilotage | le cockpit (`consultant/`, `panel/`, `shared/`…) | `cockpitUrl` de la configuration |
+| Agents IA | `trooper/` (Troop, ses agents) | `tro_url` d'`erp_cles`, sinon `/trooper/` |
+
+- **Formation est un portail à part dans ce dépôt** : son code (`formation/`), ses tables (`for_`), sa page `/formation/` et
+  son rail ; il garde le routeur de l'API du cockpit (`/formation/api/cockpit/…`), sa connexion (siège seulement) et sa mise
+  en ligne. Le « Retour au cockpit » de son rail et l'entrée « Formation ↗ » du groupe Applications du cockpit sont
+  remplacés par le sélecteur.
+- **Le sélecteur** : `shared/public/assets/js/portails.js` + `css/portails.css`, copiés tels quels dans
+  `formation/public/formation/` (Formation sert ses fichiers depuis son dossier) — `php shared/bin/tests_portails.php`
+  vérifie les adresses (`accesPortailsDe`, `shared/src/acces.php`) et que les copies sont identiques. Le CRM a son
+  équivalent React (`Portails.tsx`), au même dessin. Pas encore posé : l'application Marketing (`marketing/app/`) et Troop.
+- Le Recrutement n'est pas un DOMAINE de ce dépôt (il vit dans le sien) mais c'est un des portails du siège.
+- Conception : `docs/superpowers/specs/2026-12-12-selecteur-portails-design.md`.
+
+
 ## Décision du 19/11/2026 (elle remplace celle du 06/11, gardée plus bas pour l'historique)
 
 Quatre domaines, un dossier et un préfixe de tables chacun, dans le dépôt `consultant_BO` :
