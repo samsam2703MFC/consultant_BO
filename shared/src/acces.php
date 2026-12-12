@@ -498,7 +498,9 @@ function accesRoute(string $method, string $path): ?array
         $mags = [];
         foreach (accesMagasins() as $id => $nom) { $mags[] = ['id' => (string) $id, 'nom' => $nom, 'code' => !empty(accesCodes()[$id]['hash'])]; }
         return ['mode' => accesMode(), 'motDePasse' => authIsSetup(), 'magasins' => $mags,
-            'console' => accesConsoleDispo() ? accesConsolePublique() : null];
+            'console' => accesConsoleDispo() ? accesConsolePublique() : null,
+            // La connexion commune (12/12/2026) : l'ancien mot de passe du siège est-il encore proposé ?
+            'telephoneSeule' => function_exists('connexionTelephoneSeule') && connexionTelephoneSeule()];
     }
     if ($method === 'GET' && $path === '/acces/moi') {
         // `portails` (12/12/2026) : les portails (Marketing, Recrutement, Formation, Pilotage, Agents IA), pour le siège seulement (un magasin n'en a pas à choisir).

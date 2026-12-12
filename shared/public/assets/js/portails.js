@@ -18,14 +18,20 @@
   'use strict';
   if (window.Portails) { return; }
 
-  var NOMS = { marketing: 'Marketing', recrutement: 'Recrutement', formation: 'Formation', pilotage: 'Pilotage', agents: 'Agents IA' };
-  var SIGLES = { marketing: 'M', recrutement: 'R', formation: 'F', pilotage: 'P', agents: 'IA' };
+  var NOMS = { marketing: 'Marketing', recrutement: 'Recrutement', formation: 'Formation', pilotage: 'Pilotage', agents: 'Agents IA', commercial: 'Commercial' };
+  var SIGLES = { marketing: 'M', recrutement: 'R', formation: 'F', pilotage: 'P', agents: 'IA', commercial: 'C' };
   // pos : où poser le menu (sous le bouton, en position fixe : le rail défile et couperait un menu plus large que lui).
   var S = { liste: null, ouvert: null, pos: null };
   var moi = document.currentScript;
   var api = new URL((moi && moi.getAttribute('data-api')) || 'api/cockpit', location.href).href.replace(/\/$/, '');
 
   function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  // Un portail sur un autre hôte (le CRM) : par « aller » du cockpit, qui passe la session par un ticket d'une minute
+  // (connexion commune, 12/12/2026) ; sur ce serveur, l'adresse telle quelle.
+  function lien(p) {
+    try { var u = new URL(p.url, location.href); if (u.host !== location.host) { return api + '/acces/aller?vers=' + encodeURIComponent(p.cle); } } catch (e) { /* adresse illisible : telle quelle */ }
+    return p.url;
+  }
   function sigle(cle, actif) { return '<span class="portails__sigle' + (actif ? ' is-active' : '') + '" aria-hidden="true">' + esc(SIGLES[cle] || '·') + '</span>'; }
 
   function interieur(courant) {
@@ -45,7 +51,7 @@
         + '<span class="portails__role">' + esc(p.url ? p.role : 'Adresse inconnue') + '</span></span>'
         + (actif ? '<svg class="portails__coche" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>' : '');
       if (!p.url) { return '<span class="portails__item is-off" role="menuitem" aria-disabled="true">' + corps + '</span>'; }
-      return '<a class="portails__item' + (actif ? ' is-active' : '') + '" role="menuitem" href="' + esc(p.url) + '"'
+      return '<a class="portails__item' + (actif ? ' is-active' : '') + '" role="menuitem" href="' + esc(lien(p)) + '"'
         + (actif ? ' aria-current="page"' : '') + '>' + corps + '</a>';
     }).join('');
     return h + '</div>';
