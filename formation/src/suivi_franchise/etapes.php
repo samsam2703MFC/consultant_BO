@@ -6,7 +6,8 @@ namespace SuiviFranchise;
 /**
  * Suivi franchisé — lire les dossiers : les étapes après la signature (for_sf_etapes), la règle des cases, des délais et
  * des règles d'étape (au CRM : `casesPour`, `delaiEtape`, `bloqueFeuille`, `raisonGuides` — dans le navigateur), la frise
- * d'un dossier et la liste des dossiers. Routes : GET /config, GET /dossiers?filtre=, GET /dossiers/{id}.
+ * d'un dossier et la liste des dossiers. Routes : GET /config, GET /dossiers?filtre=, GET /dossiers/{id} ; les gestes
+ * PUT /dossiers/{id}/cases|dates, POST /dossiers/{id}/precedente|arreter|rouvrir|valider.
  *
  * Un dossier (for_sf_dossiers) garde `etape_dates` {i: date de validation} et `jalons_etat` {i: {k: {at, par, mot?, valeur?}}}
  * (cases cochées à la main) ; `signe_le` = la signature du contrat (référence -1 d'un délai).
@@ -607,6 +608,247 @@ function sf_geste_statut(int $id, string $statut, array $b): array
     }, $statut === 'ouvert');
 }
 
+/* ---- valider l'étape : l'e-mail et le SMS de l'étape suivante --------------------------------------------------------- */
+
+/**
+ * Numéro → E.164 (« 0470 12 34 56 » → « +32470123456 ») ; '' s'il ne peut pas être lu. La règle `sms_e164` du CRM.
+ */
+function sf_e164(string $raw, string $defaultCc = '32'): string
+{
+    $t = preg_replace('/[^\d+]/', '', trim($raw)) ?? '';
+    if ($t === '') { return ''; }
+    if (str_starts_with($t, '+')) { return strlen($t) >= 9 ? $t : ''; }
+    if (str_starts_with($t, '00')) { $t = substr($t, 2); return strlen($t) >= 8 ? '+' . $t : ''; }
+    if (str_starts_with($t, '0')) { $t = substr($t, 1); }
+    if (strlen($t) < 8) { return ''; }
+    return '+' . $defaultCc . $t;
+}
+
+/**
+ * Un SMS peut-il arriver à ce numéro ? Belgique, France, Pays-Bas, Luxembourg : seuls les mobiles ; ailleurs, on tente.
+ * La règle `sms_mobile` du CRM.
+ */
+function sf_mobile(string $e164): bool
+{
+    if (str_starts_with($e164, '+32')) { return (bool) preg_match('/^\+324\d{8}$/', $e164); }
+    if (str_starts_with($e164, '+33')) { return (bool) preg_match('/^\+33[67]\d{8}$/', $e164); }
+    if (str_starts_with($e164, '+31')) { return (bool) preg_match('/^\+316\d{8}$/', $e164); }
+    if (str_starts_with($e164, '+352')) { return (bool) preg_match('/^\+3526\d{8}$/', $e164); }
+    return $e164 !== '';
+}
+
+/** Une date en toutes lettres dans la langue (« 1er mars 2027 », « 1 maart 2027 », « 1 March 2027 ») ; '' si illisible. */
+function sf_date_longue(string $d, string $lang): string
+{
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $d, $m) !== 1) { return ''; }
+    $mois = [
+        'fr' => ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+        'nl' => ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'],
+        'en' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    ][tr_lang($lang)];
+    $j = (int) $m[3];
+    return ($j === 1 && tr_lang($lang) === 'fr' ? '1er' : (string) $j) . ' ' . $mois[(int) $m[2] - 1] . ' ' . $m[1];
+}
+
+/**
+ * Les variables des envois d'étape pour un dossier (ligne de for_sf_dossiers) : prenom, nom, email, zone et ville, etape
+ * (le nom de `$etape`, traduit), date (aujourd'hui), ouverture (du countdown, '' sans), lien_app et pin (l'application du
+ * countdown, '' sans), moi (le prénom de qui valide). `$vue['countdown']` = le countdown du dossier (sf_countdowns_par_nom).
+ * `$ia` = false : les traductions connues seulement.
+ */
+function sf_vars(array $dossier, array $etape, array $vue, bool $ia = true): array
+{
+    $lang = tr_lang($dossier['lang'] ?? 'fr');
+    $nom = trim((string) ($dossier['nom'] ?? ''));
+    $ville = trim((string) ($dossier['ville'] ?? ''));
+    $cd = is_array($vue['countdown'] ?? null) ? $vue['countdown'] : null;
+    $pin = '';
+    if ($cd !== null && (int) ($cd['id'] ?? 0) > 0) {
+        $st = db()->prepare('SELECT pin FROM for_cdn_projets WHERE id = ?');
+        $st->execute([(int) $cd['id']]);
+        $pin = (string) ($st->fetchColumn() ?: '');
+    }
+    $etapeNom = (string) ($etape['nom'] ?? '');
+    return [
+        'prenom' => (string) (preg_split('/\s+/u', $nom)[0] ?? ''), 'nom' => $nom, 'email' => trim((string) ($dossier['email'] ?? '')),
+        'zone' => $ville, 'ville' => $ville,
+        'etape' => $etapeNom !== '' ? tr_text(db(), $etapeNom, $lang, $ia) : '',
+        'date' => sf_date_longue(sf_auj(), $lang),
+        'ouverture' => sf_date_longue((string) ($cd['ouverture'] ?? ''), $lang),
+        'lien_app' => preg_match('/^\d{6}$/', $pin) === 1 ? cdn_lien_direct($pin) : '',
+        'pin' => $pin,
+        'moi' => (string) (preg_split('/\s+/u', trim(sf_qui()['nom']))[0] ?? ''),
+    ];
+}
+
+/** Les variables d'un gabarit placées ; une variable vide ou inconnue reste écrite telle quelle et rejoint `$manques`. */
+function sf_placer(string $gabarit, array $vars, array &$manques): string
+{
+    return (string) preg_replace_callback('/\{([a-z_]+)\}/', function (array $m) use ($vars, &$manques): string {
+        $val = (string) ($vars[$m[1]] ?? '');
+        if ($val === '') { $manques[$m[1]] = true; return $m[0]; }
+        return $val;
+    }, $gabarit);
+}
+
+/** Les fichiers de l'étape pour une langue : « toutes langues » + ceux de la langue, sinon les français (`repli`). */
+function sf_etape_pieces(int $etapeId, string $lang): array
+{
+    $st = db()->prepare('SELECT id, nom, lang FROM for_sf_etape_fichiers WHERE etape_id = ? ORDER BY id');
+    $st->execute([$etapeId]);
+    $rows = $st->fetchAll(\PDO::FETCH_ASSOC);
+    $de = static fn (string $l): array => array_values(array_filter($rows, fn ($r) => (string) ($r['lang'] ?? '') === $l));
+    $propres = $de($lang);
+    $repli = $propres === [] && $lang !== 'fr';
+    $choisis = array_merge($de(''), $repli ? $de('fr') : $propres);
+    usort($choisis, fn ($a, $b) => (int) $a['id'] <=> (int) $b['id']);
+    return array_map(fn ($r) => ['id' => (int) $r['id'], 'nom' => (string) $r['nom'], 'lang' => (string) ($r['lang'] ?? ''),
+        'repli' => $repli && (string) ($r['lang'] ?? '') === 'fr'], $choisis);
+}
+
+/**
+ * Ce qui part quand le dossier ARRIVE à l'étape `$vers` : {mail, sms}. Le gabarit est traduit AVANT d'y placer les
+ * variables ; `traduit` = le dossier est en français, ou chaque gabarit (et le nom de l'étape s'il est cité) a sa version
+ * dans la langue du dossier — sinon le texte rendu est le français et il ne part pas tel quel. `mail` null sans objet ou
+ * sans corps à l'étape ou sans e-mail au dossier ; `sms` null sans texte ou sans téléphone.
+ */
+function sf_composer(array $dossier, int $vers, bool $ia = true): array
+{
+    $etapes = sf_etapes();
+    $e = $etapes[$vers] ?? null;
+    if ($e === null) { return ['mail' => null, 'sms' => null]; }
+    $pdo = db();
+    $lang = tr_lang($dossier['lang'] ?? 'fr');
+    $vars = sf_vars($dossier, $e, ['countdown' => sf_countdowns_par_nom()[(string) ($dossier['nom'] ?? '')] ?? null], $ia);
+    // Les traductions sont demandées d'abord (tr_text les garde), puis leur présence est relue.
+    $traduit = static function (array $gabarits) use ($pdo, $lang, $e): bool {
+        if ($lang === 'fr') { return true; }
+        foreach ($gabarits as $g) {
+            if (!tr_available($pdo, $g, $lang)) { return false; }
+            if (str_contains($g, '{etape}') && !tr_available($pdo, (string) $e['nom'], $lang)) { return false; }
+        }
+        return true;
+    };
+    $mail = null;
+    $email = trim((string) ($dossier['email'] ?? ''));
+    $objFr = trim($e['mailObjet']);
+    $corpsFr = trim($e['mailCorps']);
+    if ($objFr !== '' && $corpsFr !== '' && $email !== '') {
+        $obj = tr_text($pdo, $objFr, $lang, $ia);
+        $corps = tr_text($pdo, $corpsFr, $lang, $ia);
+        $manques = [];
+        $objet = sf_placer($obj, $vars, $manques);
+        $texte = sf_placer($corps, $vars, $manques);
+        $mail = ['a' => $email, 'objet' => $objet, 'texte' => $texte, 'html' => mail_html_for($texte, $lang), 'lang' => $lang,
+            'traduit' => $traduit([$objFr, $corpsFr]), 'manques' => array_keys($manques), 'pieces' => sf_etape_pieces((int) $e['id'], $lang)];
+    }
+    $sms = null;
+    $tel = trim((string) ($dossier['telephone'] ?? ''));
+    $smsFr = trim($e['smsCorps']);
+    if ($smsFr !== '' && $tel !== '') {
+        $manques = [];
+        $e164 = sf_e164($tel);
+        $sms = ['a' => $e164 !== '' ? $e164 : $tel, 'texte' => sf_placer(tr_text($pdo, $smsFr, $lang, $ia, 'sms'), $vars, $manques), 'lang' => $lang,
+            'traduit' => $traduit([$smsFr]), 'mobile' => sf_mobile($e164)];
+    }
+    return ['mail' => $mail, 'sms' => $sms];
+}
+
+/**
+ * POST /dossiers/{id}/valider : `etape` = l'étape que l'écran croit courante (une autre ⇒ 409 `etape`, rien d'écrit ni
+ * d'envoyé), refus 422 `bloque` + `raison` si l'étape ne se valide pas encore. `apercu` : ce qui partirait ; sinon, sous
+ * verrou, la date de validation, l'étape suivante (ou « abouti » à la dernière), puis — après la validation — l'e-mail et
+ * le SMS de l'étape suivante, chacun seulement s'il est demandé et possible (SMS : un mobile) ; un e-mail non traduit ne part
+ * que retouché (objet ET texte fournis), un SMS non traduit que retouché (`smsTexte`). Rend la vue + `envois` {mail, sms :
+ * envoye · echec · non · non_traduit} + `crm` (le CRM a suivi l'« abouti » ; vrai hors de la dernière étape : rien à lui dire).
+ */
+function sf_geste_valider(int $id, array $b): array
+{
+    ensureSuiviFranchise();
+    $attendue = isset($b['etape']) && is_numeric($b['etape']) ? (int) $b['etape'] : -1;
+    $etapes = sf_etapes();
+    // La règle, relue sous le verrou : la bonne étape, puis ce qui la bloque.
+    $controle = static function (array $d) use ($attendue, $etapes): ?array {
+        if ($attendue !== (int) $d['etape_idx'] || !isset($etapes[$attendue])) { return sf_refus(409, 'etape'); }
+        $e = $etapes[$attendue];
+        $fil = sf_fil_lignes([(int) $d['id']])[(int) $d['id']] ?? [];
+        $raison = sf_blocage($d, $attendue, sf_cases(['jalons' => $e['jalons']] + $d, $attendue, $fil), sf_delai($e, $d, $attendue));
+        return $raison !== '' ? sf_refus(422, 'bloque', ['raison' => $raison]) : null;
+    };
+    $st = db()->prepare('SELECT * FROM for_sf_dossiers WHERE id = ?');
+    $st->execute([$id]);
+    $d0 = $st->fetch(\PDO::FETCH_ASSOC);
+    if (!$d0) { return sf_refus(404, 'introuvable'); }
+    if ($d0['statut'] !== 'ouvert') { return sf_refus(409, (string) $d0['statut']); }
+    $suivante = $etapes[$attendue + 1] ?? null;
+    if (!empty($b['apercu'])) {
+        $refus = $controle($d0);
+        if ($refus !== null) { return $refus; }
+        return ['suivante' => $suivante !== null ? ['i' => $attendue + 1, 'nom' => $suivante['nom']] : null, 'envoi' => sf_composer($d0, $attendue + 1)];
+    }
+    // Avant le verrou (une traduction peut prendre du temps) : une autre étape est refusée sans rien composer.
+    if ($attendue !== (int) $d0['etape_idx']) { return sf_refus(409, 'etape'); }
+    $veutMail = !empty($b['mail']);
+    $veutSms = !empty($b['sms']);
+    $envoi = $suivante !== null && ($veutMail || $veutSms) ? sf_composer($d0, $attendue + 1) : ['mail' => null, 'sms' => null];
+    $par = sf_par();
+    return sf_geste($id, function (array $d) use ($controle, $attendue, $suivante, $envoi, $veutMail, $veutSms, $b, $par): ?array {
+        $refus = $controle($d);
+        if ($refus !== null) { return $refus; }
+        $dates = sf_json_objet($d['etape_dates']);
+        $dates[(string) $attendue] = (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s');
+        $nom = (string) $d['nom'];
+        if ($suivante === null) {
+            db()->prepare("UPDATE for_sf_dossiers SET statut = 'abouti', motif = NULL, etape_dates = ? WHERE id = ?")->execute([json_encode($dates), (int) $d['id']]);
+            sf_fil_local($nom, 'note', 'Parcours abouti', 'Dernière étape validée par ' . $par . '.', '', 'envoye', $par, 'note', ['Parcours abouti'], $attendue);
+            return ['apres' => function () use ($d, $par): array {
+                try { $r = sf_crm('POST', 'dossier-statut', ['cand' => (int) $d['cand_id'], 'statut' => 'abouti', 'par' => $par]); } catch (\Throwable $e) { $r = null; }
+                return ['envois' => ['mail' => 'non', 'sms' => 'non'], 'crm' => $r !== null && !isset($r['_http'])];
+            }];
+        }
+        db()->prepare('UPDATE for_sf_dossiers SET etape_idx = ?, etape_dates = ? WHERE id = ?')->execute([$attendue + 1, json_encode($dates), (int) $d['id']]);
+        return ['apres' => function () use ($nom, $attendue, $suivante, $envoi, $veutMail, $veutSms, $b, $par): array {
+            $vers = $attendue + 1;
+            $tags = [(string) $suivante['nom']];
+            $texteFourni = static fn (string $k): string => isset($b[$k]) && is_string($b[$k]) ? trim($b[$k]) : '';
+            $envois = ['mail' => 'non', 'sms' => 'non'];
+            $m = $envoi['mail'];
+            if ($veutMail && $m !== null) {
+                $objet = $texteFourni('objet'); $texte = $texteFourni('texte');
+                if (!$m['traduit'] && ($objet === '' || $texte === '')) { $envois['mail'] = 'non_traduit'; }
+                else {
+                    $objet = $objet !== '' ? $objet : $m['objet'];
+                    $texte = $texte !== '' ? $texte : $m['texte'];
+                    $pieces = [];
+                    $ids = array_column($m['pieces'], 'id');
+                    if ($ids !== []) {
+                        $st = db()->prepare('SELECT nom, mime, data FROM for_sf_etape_fichiers WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
+                        $st->execute($ids);
+                        foreach ($st->fetchAll(\PDO::FETCH_ASSOC) as $f) { $pieces[] = ['filename' => (string) $f['nom'], 'mime' => (string) $f['mime'], 'data' => (string) $f['data']]; }
+                    }
+                    $err = null;
+                    $ok = smtp_send((string) $m['a'], $objet, $texte, $err, $pieces, mail_html_for($texte, (string) $m['lang']));
+                    $envois['mail'] = $ok ? 'envoye' : 'echec';
+                    sf_fil($nom, 'email', $objet, $texte . ($ok ? '' : "\n\n[Non parti : " . (string) $err . ']'), (string) $m['a'], $envois['mail'], $par, 'sortant', $tags, '', $vers);
+                }
+            }
+            $s = $envoi['sms'];
+            if ($veutSms && $s !== null && $s['mobile']) {
+                $texte = $texteFourni('smsTexte');
+                if (!$s['traduit'] && $texte === '') { $envois['sms'] = 'non_traduit'; }
+                else {
+                    $texte = $texte !== '' ? $texte : $s['texte'];
+                    $r = sms_api_send((string) $s['a'], $texte, false, true);
+                    $envois['sms'] = !empty($r['ok']) ? 'envoye' : 'echec';
+                    sf_fil($nom, 'sms', 'SMS', $texte . (!empty($r['ok']) ? '' : "\n\n[Non parti : " . (string) ($r['error'] ?? '') . ']'), (string) $s['a'], $envois['sms'], $par, 'sortant', $tags,
+                        (string) ($r['sid'] ?? ''), $vers);
+                }
+            }
+            return ['envois' => $envois, 'crm' => true];
+        }];
+    });
+}
+
 /** Les routes des dossiers (le chemin peut porter sa requête : « /dossiers?filtre=encours »). */
 function sf_dossiers_route(string $method, string $reste, array $user): ?array
 {
@@ -615,10 +857,10 @@ function sf_dossiers_route(string $method, string $reste, array $user): ?array
     if ($method === 'GET' && $chemin === '/config') { return sf_config(); }
     if ($method === 'GET' && $chemin === '/dossiers') { return sf_dossiers_liste((string) ($q['filtre'] ?? $_GET['filtre'] ?? 'encours')); }
     if ($method === 'GET' && preg_match('#^/dossiers/(\d+)$#', $chemin, $m) === 1) { return sf_dossier_vue((int) $m[1]) ?? ['_code' => 404, 'error' => 'introuvable']; }
-    if (preg_match('#^/dossiers/(\d+)/(cases|dates|precedente|arreter|rouvrir)$#', $chemin, $m) === 1) {
+    if (preg_match('#^/dossiers/(\d+)/(cases|dates|precedente|arreter|rouvrir|valider)$#', $chemin, $m) === 1) {
         $id = (int) $m[1];
         $b = \body();
-        $gestes = ['cases' => 'PUT', 'dates' => 'PUT', 'precedente' => 'POST', 'arreter' => 'POST', 'rouvrir' => 'POST'];
+        $gestes = ['cases' => 'PUT', 'dates' => 'PUT', 'precedente' => 'POST', 'arreter' => 'POST', 'rouvrir' => 'POST', 'valider' => 'POST'];
         if ($gestes[$m[2]] !== $method) { return null; }
         return match ($m[2]) {
             'cases' => sf_geste_case($id, $b),
@@ -626,6 +868,7 @@ function sf_dossiers_route(string $method, string $reste, array $user): ?array
             'precedente' => sf_geste_precedente($id, $b),
             'arreter' => sf_geste_statut($id, 'arrete', $b),
             'rouvrir' => sf_geste_statut($id, 'ouvert', $b),
+            'valider' => sf_geste_valider($id, $b),
         };
     }
     return null;

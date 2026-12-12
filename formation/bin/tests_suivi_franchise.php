@@ -55,7 +55,7 @@ function smsPartir(string $b, string $t): array { $GLOBALS['SMS'][] = [$b, $t]; 
 function rapPdfRendu(string $html, array $meta = []): ?string { $GLOBALS['PDF_HTML'] = $html; return $GLOBALS['PDF_REP']; }
 final class Anthropic
 {
-    public static function configured(): bool { return true; }
+    public static function configured(): bool { return $GLOBALS['IA_CONF'] ?? true; }
     public static function json(string $s, string $t, array $schema, int $max = 4000, ?string $m = null, int $d = 90): array
     { $GLOBALS['IA_IN'] = json_decode($t, true); return ['json' => $GLOBALS['IA_REP'], 'erreur' => null, 'modele' => 'x', 'usage' => null]; }
 }
@@ -79,7 +79,7 @@ $ok = 0; $ko = 0;
 $v = function (string $n, bool $c, string $d = '') use (&$ok, &$ko): void {
     if ($c) { $ok++; echo "  ok  $n\n"; } else { $ko++; echo "  KO  $n" . ($d !== '' ? " — $d" : '') . "\n"; }
 };
-$tables = ['for_sf_dossiers', 'for_sf_fil', 'for_sf_etapes', 'for_fmt_designations', 'for_sf_traductions'];
+$tables = ['for_sf_dossiers', 'for_sf_fil', 'for_sf_etapes', 'for_fmt_designations', 'for_sf_traductions', 'for_sf_etape_fichiers'];
 $remise = function () use ($tables): void { foreach ($tables as $t) { Db::exec("DROP TABLE IF EXISTS $t"); } };
 $vider = function () use ($tables): void { foreach ($tables as $t) { Db::exec("TRUNCATE TABLE $t"); } };
 
@@ -1127,6 +1127,145 @@ $GLOBALS['CORPS'] = []; $r = sfRoute('POST', "$u/rouvrir");
 $v('rouvrir, CRM qui refuse (homonyme) : crm false', $r['dossier']['statut'] === 'ouvert' && $r['crm'] === false);
 $GLOBALS['CORPS'] = ['etape' => 0, 'k' => 'a', 'fait' => true]; sfRoute('PUT', '/formation/suivi-franchise/dossiers/999999/cases');
 $v('geste sur un dossier inconnu ⇒ 404', http_response_code() === 404); http_response_code(200);
+
+// --- Task 3 — « Valider l'étape » : aperçu, e-mail et SMS de l'étape suivante, dernière étape ---------------------------------
+// L'IA n'est jamais appelée ici (aucune clé Anthropic) : un gabarit sans traduction en base reste non traduit.
+$GLOBALS['IA_CONF'] = false; $GLOBALS['IA_IN'] = null;
+$GLOBALS['CRM_APPELS'] = []; $GLOBALS['SF_CRM_FAUX'] = static function (string $m, string $r, ?array $c) { $GLOBALS['CRM_APPELS'][] = [$m, $r, $c]; return ['ok' => true]; };
+$GLOBALS['SMS_REP'] = ['ok' => true, 'a' => '+32470123456', 'erreur' => null, 'via' => 'smsapi', 'id' => 'S77'];
+$GLOBALS['SMS'] = []; Smtp::$ok = true;
+$GLOBALS['REGL']['sf.crm_public_url'] = 'https://crm.test';
+$GLOBALS['REGL']['sf.guides_regles'] = json_encode(['examen' => false, 'theorique' => false, 'formation' => false, 'ouverture' => false, 'equipe' => false]);
+$base = count(Smtp::$envoyes) + count($GLOBALS['SMS']);
+$envois = static fn () => count(Smtp::$envoyes) + count($GLOBALS['SMS']) - $base;
+$etId = static fn (int $p): int => (int) Db::row('SELECT id FROM for_sf_etapes WHERE position = ?', [$p])['id'];
+// étape 1 (Formation) : une case requise (Ruling 2), son e-mail et son SMS ; étape 2 : un e-mail et un SMS en français seulement
+Db::exec('UPDATE for_sf_etapes SET jalons = ?, mail_objet = ?, mail_corps = ?, sms_corps = ? WHERE position = 1', ['[{"k":"f","label":"Attestation remise","type":"remis","requis":true}]',
+    'Votre étape « {etape} »', "Bonjour {prenom},\n\nVotre dossier passe à l’étape « {etape} ».\nVotre application : {lien_app}\n\n{moi}", 'Bonjour {prenom}, votre dossier passe à l’étape {etape}. {moi}']);
+Db::exec('UPDATE for_sf_etapes SET mail_objet = ?, mail_corps = ?, sms_corps = ? WHERE position = 2', ['Journée test', "Bonjour {prenom},\n\nRendez-vous le {ouverture}.", 'Journée test, {prenom}.']);
+Db::exec('INSERT INTO for_sf_etape_fichiers (etape_id, nom, mime, lang, data) VALUES (?,?,?,NULL,?), (?,?,?,?,?)',
+    [$etId(1), 'Guide.pdf', 'application/pdf', '%PDF-guide', $etId(1), 'Plan-fr.pdf', 'application/pdf', 'fr', '%PDF-plan']);
+$coches = '{"0":{"a":{"at":"2027-01-02 09:00:00","par":"X"},"b":{"at":"2027-01-02 09:00:00","par":"X"}}}';
+Db::exec('DELETE FROM for_sf_fil WHERE dossier_id = ?', [$idKarim]);
+Db::exec('UPDATE for_sf_dossiers SET statut = \'ouvert\', motif = NULL, etape_idx = 0, etape_dates = NULL, jalons_etat = ?, telephone = ? WHERE id = ?', [$coches, '0470 12 34 56', $idKarim]);
+Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, ville, statut, etape_idx, jalons_etat, signe_le) VALUES (503, 'Nele Peeters', 'nele@x.be', '0470 99 88 77', 'nl', 'Gent', 'ouvert', 0, ?, ?)",
+    [$coches, date('Y-m-d', strtotime($auj1 . ' -5 days'))]);
+$idNl = (int) Db::pdo()->lastInsertId();
+$pinK = (string) Db::row('SELECT pin FROM for_cdn_projets WHERE id = ?', [(int) $cdK['id']])['pin'];
+// numéros : la règle sms_e164 / sms_mobile du CRM
+$v('e164 et mobile : 0470… belge mobile, 02… fixe, +33 6 mobile, vide', SuiviFranchise\sf_e164('0470 12 34 56') === '+32470123456' && SuiviFranchise\sf_mobile('+32470123456')
+    && SuiviFranchise\sf_e164('02 123 45 67') === '+3221234567' && !SuiviFranchise\sf_mobile('+3221234567') && SuiviFranchise\sf_mobile(SuiviFranchise\sf_e164('+33 6 12 34 56 78'))
+    && SuiviFranchise\sf_e164('12') === '' && !SuiviFranchise\sf_mobile(''));
+// sf_vars
+$rowK = Db::row('SELECT * FROM for_sf_dossiers WHERE id = ?', [$idKarim]);
+$vk = SuiviFranchise\sf_vars($rowK, SuiviFranchise\sf_etapes()[1], ['countdown' => SuiviFranchise\sf_countdowns_par_nom()['Karim Benali'] ?? null], false);
+$v('vars : prénom, ville, étape, moi, application, PIN, ouverture et date en lettres', $vk['prenom'] === 'Karim' && $vk['nom'] === 'Karim Benali' && $vk['ville'] === 'Dour' && $vk['zone'] === 'Dour'
+    && $vk['etape'] === 'Formation' && $vk['moi'] === 'Pierre' && $vk['pin'] === $pinK && $vk['lien_app'] === 'https://crm.test/app/#pin=' . $pinK && $vk['email'] === 'karim@x.be'
+    && preg_match('/^\d{1,2}(er)? \p{L}+ \d{4}$/u', $vk['ouverture']) === 1 && preg_match('/^\d{1,2}(er)? \p{L}+ \d{4}$/u', $vk['date']) === 1, json_encode($vk));
+$v('vars : date en néerlandais et en anglais', SuiviFranchise\sf_date_longue('2027-03-01', 'nl') === '1 maart 2027' && SuiviFranchise\sf_date_longue('2027-03-01', 'en') === '1 March 2027'
+    && SuiviFranchise\sf_date_longue('2027-03-01', 'fr') === '1er mars 2027');
+// sf_composer : français, pièces, manques
+$ck = SuiviFranchise\sf_composer($rowK, 1, false);
+$v('composer : e-mail placé, traduit (fr), pièces toutes langues + fr, sans manque', $ck['mail']['objet'] === 'Votre étape « Formation »' && str_starts_with($ck['mail']['texte'], 'Bonjour Karim,')
+    && str_contains($ck['mail']['texte'], '#pin=' . $pinK) && $ck['mail']['traduit'] === true && $ck['mail']['manques'] === [] && $ck['mail']['a'] === 'karim@x.be' && $ck['mail']['lang'] === 'fr'
+    && str_contains((string) $ck['mail']['html'], '<html') && array_column($ck['mail']['pieces'], 'nom') === ['Guide.pdf', 'Plan-fr.pdf'] && array_column($ck['mail']['pieces'], 'repli') === [false, false], json_encode($ck['mail']));
+$v('composer : SMS placé, mobile', $ck['sms']['texte'] === 'Bonjour Karim, votre dossier passe à l’étape Formation. Pierre' && $ck['sms']['a'] === '+32470123456' && $ck['sms']['mobile'] === true && $ck['sms']['traduit'] === true);
+$c2 = SuiviFranchise\sf_composer(['nom' => 'Sans Countdown'] + $rowK, 2, false);
+$v('composer : une variable vide (pas de countdown) reste écrite et nommée dans manques', $c2['mail']['manques'] === ['ouverture'] && str_contains($c2['mail']['texte'], '{ouverture}')
+    && str_starts_with($c2['mail']['texte'], 'Bonjour Sans,'), json_encode($c2['mail']));
+$c3 = SuiviFranchise\sf_composer(['telephone' => '02 123 45 67', 'email' => ''] + $rowK, 1, false);
+$v('composer : sans e-mail ⇒ mail null ; fixe ⇒ mobile false', $c3['mail'] === null && $c3['sms']['mobile'] === false);
+$v('composer : étape sans gabarit ou hors des étapes ⇒ rien', SuiviFranchise\sf_composer($rowK, 3, false) === ['mail' => null, 'sms' => null] && SuiviFranchise\sf_composer($rowK, 9, false) === ['mail' => null, 'sms' => null]);
+$rowNl = Db::row('SELECT * FROM for_sf_dossiers WHERE id = ?', [$idNl]);
+$cn = SuiviFranchise\sf_composer($rowNl, 1, false);
+$v('composer NL sans traduction : non traduit, pièce fr en repli', $cn['mail']['traduit'] === false && $cn['sms']['traduit'] === false && $cn['mail']['lang'] === 'nl'
+    && array_column($cn['mail']['pieces'], 'repli') === [false, true], json_encode($cn['mail']['pieces']));
+$tradNl = ['Votre étape « {etape} »' => 'Uw stap „{etape}”', "Bonjour {prenom},\n\nVotre dossier passe à l’étape « {etape} ».\nVotre application : {lien_app}\n\n{moi}" => "Beste {prenom},\n\nUw dossier gaat naar de stap „{etape}”.\nUw app: {lien_app}\n\n{moi}",
+    'Bonjour {prenom}, votre dossier passe à l’étape {etape}. {moi}' => 'Beste {prenom}, uw dossier gaat naar de stap {etape}. {moi}'];
+foreach ($tradNl as $fr => $nl) { SuiviFranchise\tr_store(Db::pdo(), $fr, 'nl', $nl, 'manuel'); }
+$cn = SuiviFranchise\sf_composer($rowNl, 1, false);
+$v('composer NL : gabarits traduits mais nom d’étape cité sans traduction ⇒ non traduit', $cn['mail']['traduit'] === false && $cn['sms']['traduit'] === false);
+SuiviFranchise\tr_store(Db::pdo(), 'Formation', 'nl', 'Opleiding', 'manuel');
+$cn = SuiviFranchise\sf_composer($rowNl, 1, false);
+$v('composer NL traduit : le néerlandais, variables placées après', $cn['mail']['traduit'] === true && $cn['mail']['objet'] === 'Uw stap „Opleiding”' && str_starts_with($cn['mail']['texte'], 'Beste Nele,')
+    && $cn['sms']['texte'] === 'Beste Nele, uw dossier gaat naar de stap Opleiding. Pierre' && $cn['sms']['traduit'] === true, json_encode($cn));
+foreach (array_merge(array_keys($tradNl), ['Formation']) as $fr) { Db::exec('DELETE FROM for_sf_traductions WHERE h = ?', [SuiviFranchise\tr_hash($fr)]); }
+$v('composer : l’IA n’a jamais été appelée', $GLOBALS['IA_IN'] === null);
+// la route : aperçu
+http_response_code(200);
+$u = '/formation/suivi-franchise/dossiers/' . $idKarim;
+$GLOBALS['CORPS'] = ['etape' => 0, 'apercu' => true]; $r = sfRoute('POST', "$u/valider");
+$v('aperçu : e-mail de l’étape suivante, prénom placé, rien écrit', str_starts_with($r['envoi']['mail']['texte'], 'Bonjour Karim,') && $r['suivante']['i'] === 1
+    && (int) SuiviFranchise\db()->query("SELECT etape_idx FROM for_sf_dossiers WHERE id = $idKarim")->fetchColumn() === 0 && $envois() === 0, json_encode($r));
+$v('aperçu : suivante nommée, SMS composé, aucun fil', $r['suivante']['nom'] === 'Formation' && $r['envoi']['sms']['mobile'] === true
+    && (int) Db::row('SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ?', [$idKarim])['n'] === 0);
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => true]; $r = sfRoute('POST', "$u/valider");
+$v('aperçu : une autre étape ⇒ 409 etape', http_response_code() === 409 && ($r['error'] ?? '') === 'etape'); http_response_code(200);
+// valider
+$GLOBALS['CRM_APPELS'] = [];
+$GLOBALS['CORPS'] = ['etape' => 0, 'apercu' => false, 'mail' => true, 'sms' => true]; $r = sfRoute('POST', "$u/valider");
+$v('valider : avance, e-mail et SMS partis, au fil', $r['dossier']['etapeIdx'] === 1 && $r['envois']['mail'] === 'envoye' && $r['envois']['sms'] === 'envoye' && $envois() === 2
+    && (int) SuiviFranchise\db()->query("SELECT COUNT(*) FROM for_sf_fil WHERE dossier_id = $idKarim AND etape_idx = 1")->fetchColumn() === 2, json_encode($r['envois'] ?? $r));
+$mk = end(Smtp::$envoyes);
+$v('valider : l’e-mail porte les deux pièces, l’objet composé', $mk['a'] === 'karim@x.be' && $mk['s'] === 'Votre étape « Formation »' && array_column($mk['pieces'], 'nom') === ['Guide.pdf', 'Plan-fr.pdf']
+    && $mk['pieces'][0]['contenu'] === '%PDF-guide' && end($GLOBALS['SMS'])[0] === '+32470123456');
+$fl = Db::rows('SELECT canal, statut, tags, a, sens FROM for_sf_fil WHERE dossier_id = ? ORDER BY id', [$idKarim]);
+$v('valider : fil = e-mail puis SMS, envoyés, étiquette de l’étape', array_column($fl, 'canal') === ['email', 'sms'] && array_column($fl, 'statut') === ['envoye', 'envoye']
+    && array_column($fl, 'tags') === ['Formation', 'Formation'] && array_column($fl, 'sens') === ['sortant', 'sortant'], json_encode($fl));
+$crmSms = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[1] === 'fil' && $x[2]['canal'] === 'sms'))[0][2] ?? [];
+$v('valider : le SMS au CRM avec son id SMSAPI', ($crmSms['smsId'] ?? '') === 'S77' && ($crmSms['statut'] ?? '') === 'envoye');
+$v('valider : date de validation de l’étape 0 posée (aujourd’hui)', substr((string) (SuiviFranchise\sf_json_objet(Db::row('SELECT etape_dates FROM for_sf_dossiers WHERE id = ?', [$idKarim])['etape_dates'])['0'] ?? ''), 0, 10) === $auj1
+    && ($r['crm'] ?? null) === true);
+$GLOBALS['CORPS'] = ['etape' => 0, 'apercu' => false, 'mail' => true]; $r = sfRoute('POST', "$u/valider");
+$v('valider deux fois : 409 etape, rien envoyé de plus', http_response_code() === 409 && ($r['error'] ?? '') === 'etape' && $envois() === 2
+    && (int) Db::row('SELECT etape_idx FROM for_sf_dossiers WHERE id = ?', [$idKarim])['etape_idx'] === 1); http_response_code(200);
+// NL sans traduction : aperçu le dit, l'e-mail ne part pas, l'étape avance
+$un = '/formation/suivi-franchise/dossiers/' . $idNl;
+$GLOBALS['CORPS'] = ['etape' => 0, 'apercu' => true]; $r = sfRoute('POST', "$un/valider");
+$v('NL : non traduit', $r['envoi']['mail']['traduit'] === false && $r['envoi']['sms']['traduit'] === false);
+$GLOBALS['CORPS'] = ['etape' => 0, 'apercu' => false, 'mail' => true, 'sms' => true]; $r = sfRoute('POST', "$un/valider");
+$v('NL : étape avancée, e-mail et SMS non partis', $r['dossier']['etapeIdx'] === 1 && $r['envois']['mail'] === 'non_traduit' && $r['envois']['sms'] === 'non_traduit' && $envois() === 2
+    && (int) Db::row("SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ? AND canal <> 'note'", [$idNl])['n'] === 0);
+$v('NL : l’IA n’a jamais été appelée', $GLOBALS['IA_IN'] === null);
+// bloqué : case requise manquante
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => false]; $r = sfRoute('POST', "$u/valider");
+$v('bloqué : 422 avec la raison', http_response_code() === 422 && ($r['error'] ?? '') === 'bloque' && str_starts_with($r['raison'], 'À cocher') && $envois() === 2
+    && (int) Db::row('SELECT etape_idx FROM for_sf_dossiers WHERE id = ?', [$idKarim])['etape_idx'] === 1, json_encode($r)); http_response_code(200);
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => true]; sfRoute('POST', "$u/valider");
+$v('bloqué : l’aperçu aussi ⇒ 422', http_response_code() === 422); http_response_code(200);
+// NL, étape 1 cochée : un texte retouché part même sans traduction (et un échec du serveur d'e-mail est dit) ; le SMS sans texte retouché ne part pas
+$GLOBALS['CORPS'] = ['etape' => 1, 'k' => 'f', 'fait' => true]; sfRoute('PUT', "$un/cases");
+Smtp::$ok = false;
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => false, 'mail' => true, 'sms' => true, 'objet' => 'Testdag', 'texte' => "Beste Nele,\n\nTot binnenkort."]; $r = sfRoute('POST', "$un/valider");
+$mn = end(Smtp::$envoyes);
+$fn = Db::row("SELECT objet, texte, statut, etape_idx FROM for_sf_fil WHERE dossier_id = ? AND canal = 'email'", [$idNl]);
+$v('retouché : il part tel quel, échec du serveur dit (envois et fil)', $r['dossier']['etapeIdx'] === 2 && $r['envois']['mail'] === 'echec' && $r['envois']['sms'] === 'non_traduit'
+    && $mn['a'] === 'nele@x.be' && $mn['s'] === 'Testdag' && $fn['statut'] === 'echec' && $fn['texte'] === "Beste Nele,\n\nTot binnenkort.\n\n[Non parti : refusé]" && (int) $fn['etape_idx'] === 2 && $envois() === 3, json_encode([$r['envois'] ?? $r, $fn]));
+Smtp::$ok = true;
+// dernière étape : abouti + CRM
+SuiviFranchise\db()->exec("UPDATE for_sf_dossiers SET etape_idx = $derniere, jalons_etat = '{}' WHERE id = $idKarim");
+$GLOBALS['CORPS'] = ['etape' => $derniere, 'apercu' => true]; $r = sfRoute('POST', "$u/valider");
+$v('dernière : aperçu sans suivante ni envoi', $r['suivante'] === null && $r['envoi'] === ['mail' => null, 'sms' => null]);
+$GLOBALS['CRM_APPELS'] = [];
+$GLOBALS['CORPS'] = ['etape' => $derniere, 'apercu' => false, 'mail' => true, 'sms' => true]; $r = sfRoute('POST', "$u/valider");
+$appels = $GLOBALS['CRM_APPELS'];
+$v('dernière : abouti et CRM prévenu', $r['dossier']['statut'] === 'abouti' && end($appels)[2]['statut'] === 'abouti', json_encode($appels));
+$v('dernière : appel dossier-statut, rien envoyé, note « Parcours abouti », date posée', end($appels)[1] === 'dossier-statut' && end($appels)[2] === ['cand' => 501, 'statut' => 'abouti', 'par' => $par]
+    && $r['crm'] === true && $r['envois'] === ['mail' => 'non', 'sms' => 'non'] && $envois() === 3 && $r['dossier']['etapeIdx'] === $derniere
+    && (int) Db::row("SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ? AND objet = 'Parcours abouti' AND sens = 'note'", [$idKarim])['n'] === 1
+    && isset(SuiviFranchise\sf_json_objet(Db::row('SELECT etape_dates FROM for_sf_dossiers WHERE id = ?', [$idKarim])['etape_dates'])[(string) $derniere]));
+$GLOBALS['CORPS'] = ['etape' => $derniere, 'apercu' => false]; $r = sfRoute('POST', "$u/valider");
+$v('abouti : valider refusé 409 abouti', http_response_code() === 409 && ($r['error'] ?? '') === 'abouti'); http_response_code(200);
+$GLOBALS['SF_CRM_FAUX'] = static fn () => null;
+SuiviFranchise\db()->exec("UPDATE for_sf_dossiers SET statut = 'ouvert' WHERE id = $idKarim");
+$GLOBALS['CORPS'] = ['etape' => $derniere, 'apercu' => false]; $r = sfRoute('POST', "$u/valider");
+$v('dernière, CRM muet : abouti ici, crm false', $r['dossier']['statut'] === 'abouti' && $r['crm'] === false);
+$GLOBALS['CORPS'] = ['etape' => 0, 'apercu' => false]; sfRoute('POST', '/formation/suivi-franchise/dossiers/999999/valider');
+$v('valider : dossier inconnu ⇒ 404', http_response_code() === 404); http_response_code(200);
+Db::exec('DELETE FROM for_sf_etape_fichiers');
+Db::exec('UPDATE for_sf_etapes SET mail_objet = NULL, mail_corps = NULL, sms_corps = NULL');
+unset($GLOBALS['IA_CONF'], $GLOBALS['REGL']['sf.guides_regles'], $GLOBALS['REGL']['sf.crm_public_url']);
+
 $GLOBALS['CORPS'] = null;
 Db::exec('UPDATE for_sf_etapes SET jalons = NULL WHERE position = 1');
 unset($GLOBALS['SF_CRM_FAUX']);

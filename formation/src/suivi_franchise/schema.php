@@ -10,7 +10,7 @@ declare(strict_types=1);
  * leur création et le CRM insère par elles sans connaître la nouvelle colonne.
  */
 
-/** Crée les cinq tables ; sans effet les fois suivantes (`$refaire` : les tests, après avoir retiré les tables). */
+/** Crée les six tables ; sans effet les fois suivantes (`$refaire` : les tests, après avoir retiré les tables). */
 function ensureSuiviFranchise(bool $refaire = false): void
 {
     static $fait = false;
@@ -92,5 +92,16 @@ function ensureSuiviFranchise(bool $refaire = false): void
         par VARCHAR(160) NULL,
         maj_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (h, lang)
+    )' . $moteur);
+    // Les fichiers joints à l'e-mail d'une étape (lang NULL = toutes les langues ; sinon fr · nl · en).
+    Db::exec('CREATE TABLE IF NOT EXISTS for_sf_etape_fichiers (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        etape_id INT NOT NULL,
+        nom VARCHAR(200) NOT NULL,
+        mime VARCHAR(100) NOT NULL,
+        lang CHAR(2) NULL,
+        data LONGBLOB NOT NULL,
+        cree_le DATETIME DEFAULT CURRENT_TIMESTAMP,
+        KEY k_etape (etape_id)
     )' . $moteur);
 }
