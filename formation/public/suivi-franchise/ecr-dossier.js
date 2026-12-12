@@ -31,38 +31,11 @@
   const qui = p => String(p || '').split(' · ')[0];
   const pluriel = (n, un, plus) => n + ' ' + (n > 1 ? plus : un);
   const LANGUES = { fr: 'française', nl: 'néerlandaise', en: 'anglaise' };
-  /** Numéro → E.164 (la règle sf_e164 / sms_e164). */
-  function e164(raw) {
-    let t = String(raw || '').trim().replace(/[^\d+]/g, '');
-    if (!t) return '';
-    if (t.startsWith('+')) return t.length >= 9 ? t : '';
-    if (t.startsWith('00')) { t = t.slice(2); return t.length >= 8 ? '+' + t : ''; }
-    if (t.startsWith('0')) t = t.slice(1);
-    return t.length < 8 ? '' : '+32' + t;
-  }
-  /** Un SMS peut-il arriver ? Belgique, France, Pays-Bas, Luxembourg : les mobiles seulement (la règle sf_mobile). */
-  function mobile(n) {
-    if (n.startsWith('+32')) return /^\+324\d{8}$/.test(n);
-    if (n.startsWith('+33')) return /^\+33[67]\d{8}$/.test(n);
-    if (n.startsWith('+31')) return /^\+316\d{8}$/.test(n);
-    if (n.startsWith('+352')) return /^\+3526\d{8}$/.test(n);
-    return n !== '';
-  }
-  // Le coût d'un SMS (coutSms du CRM) : 160 caractères en GSM-7, un seul caractère hors de lui ⇒ 70 (UCS-2).
-  const GSM7 = new Set([...'@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà']);
-  const GSM7_EXT = new Set([...'^{}\\[~]|€']);
-  function coutSms(texte) {
-    const car = [...texte];
-    const unicode = car.some(c => !GSM7.has(c) && !GSM7_EXT.has(c));
-    const limite = unicode ? 70 : 160;
-    const suite = unicode ? 67 : 153;
-    const n = unicode ? car.length : car.reduce((t, c) => t + (GSM7_EXT.has(c) ? 2 : 1), 0);
-    return { n, unicode, limite, parts: n === 0 ? 0 : n <= limite ? 1 : Math.ceil(n / suite) };
-  }
+  const { e164, mobile, coutSms } = SF;
   const compteSms = t => { const c = coutSms(t); return `${c.n} / ${c.limite} caractères · ${pluriel(c.parts, 'SMS', 'SMS')}${c.unicode ? ' · accents hors GSM-7' : ''}`; };
-  // Deux tracés au trait (§8.4 du design system), dans la couleur du texte : l'alerte et l'enveloppe.
-  const ICO_ALERTE = '<svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5 14 13H2z"/><path d="M8 6.5v3M8 11.3v.2"/></svg>';
-  const ICO_MAIL = '<svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4.5 5.5-4.5"/></svg>';
+  // Deux tracés au trait (SF.trait), dans la couleur du texte : l'alerte et l'enveloppe.
+  const ICO_ALERTE = SF.trait('alerte');
+  const ICO_MAIL = SF.trait('mail');
   const apiId = () => '/dossiers/' + S.id;
   const ouvert = () => S.v.dossier.statut === 'ouvert';
   /** Relance l'écran (relit tout). */
@@ -676,16 +649,7 @@
   /* --- l'application, les formateurs ------------------------------------------------------------------------------- */
   function copier() {
     const url = S.cd && S.cd.lienDirect;
-    if (!url) return;
-    const repli = () => {
-      const t = document.createElement('textarea');
-      t.value = url; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
-      document.body.appendChild(t); t.select();
-      let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-      t.remove();
-      SF.toast(ok ? 'Lien copié.' : 'Copie impossible : ' + url, !ok);
-    };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(() => SF.toast('Lien copié.'), repli); else repli();
+    if (url) SF.copier(url, 'Lien copié.');
   }
   function acces() {
     const p = S.cd;

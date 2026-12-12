@@ -858,17 +858,7 @@
   }
 
   /* --- l'accès de l'application : l'adresse et le PIN, l'envoi, les appareils ------------------------------------------ */
-  function copier(t, msg) {
-    const repli = () => {
-      const z = document.createElement('textarea');
-      z.value = t; z.setAttribute('readonly', ''); z.style.position = 'fixed'; z.style.opacity = '0';
-      document.body.appendChild(z); z.select();
-      let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-      z.remove();
-      SF.toast(ok ? msg : 'Copie impossible : ' + t, !ok);
-    };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(() => SF.toast(msg), repli); else repli();
-  }
+  const copier = SF.copier;
   function acces() {
     const A = { mail: true, sms: true, email: '' };   // ce qui est coché ou saisi (gardé d'un rendu à l'autre)
     let f = null;

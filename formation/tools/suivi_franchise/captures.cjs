@@ -21,7 +21,8 @@
 // Hugo : bloquée (délai, règle d'examen) ; Léa : arrêtée, à l'étape Formation. « {cd:Nom} » = l'id du countdown du
 // dossier de ce nom (ligne « Countdowns : » de banc.php).
 const ECRANS = ['#dossiers?filtre=tous', '#agenda', '#dossier?id={Camille Banc}', '#dossier?id={Camille Banc}&valider=1',
-  '#dossier?id={Hugo Essai}', '#dossier?id={Léa Exemple}', '#taches', '#taches?id={cd:Camille Banc}', '#taches?modele=1'];
+  '#dossier?id={Hugo Essai}', '#dossier?id={Léa Exemple}', '#taches', '#taches?id={cd:Camille Banc}', '#taches?modele=1',
+  '#formation', '#formateurs', '#application?id={Camille Banc}'];
 module.exports = { ECRANS };
 
 const path = require('path');

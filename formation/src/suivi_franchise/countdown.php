@@ -705,7 +705,8 @@ function cdn_projet_out(int $id, bool $app = false): ?array
     $points = array_map(fn ($p) => cdn_point_out($p, $ouv), $rows);
     $out = [
         'projet' => ['id' => (int) $pr['id'], 'prospect' => (string) $pr['prospect'], 'oppId' => $pr['opp_id'] === null ? null : (int) $pr['opp_id'],
-            'nom' => (string) $pr['nom'], 'ouverture' => $ouv, 'consultant' => (string) ($pr['consultant'] ?? ''), 'archive' => (bool) (int) $pr['archive']],
+            'nom' => (string) $pr['nom'], 'ouverture' => $ouv, 'consultant' => (string) ($pr['consultant'] ?? ''), 'archive' => (bool) (int) $pr['archive'],
+            'lang' => (string) ($pr['lang'] ?? ''), 'contactEmail' => (string) ($pr['contact_email'] ?? ''), 'contactTel' => (string) ($pr['contact_tel'] ?? '')],
         'points' => $points, 'pieces' => (object) cdn_pieces_de($rows), 'lignes' => CDN_LIGNES,
     ];
     if (!$app) {
@@ -1123,6 +1124,13 @@ function countdown_route(string $method, string $path, array $user): ?array
         if ($method === 'GET') { $o = cdn_projet_out($id); if (!$o) { http_response_code(404); return ['error' => 'introuvable']; } return $o; }
         if ($method === 'PUT') {
             $b = body(); $sets = []; $vals = [];
+            // « Régler l'application » : la langue de l'app (vide = celle du dossier) et le contact affiché dans ses Paramètres
+            // (vide = celui du compte du consultant). Un e-mail illisible : rien n'est écrit.
+            $cEmail = array_key_exists('contactEmail', $b) ? trim((string) $b['contactEmail']) : null;
+            if ($cEmail !== null && $cEmail !== '' && !filter_var($cEmail, FILTER_VALIDATE_EMAIL)) { http_response_code(422); return ['error' => 'email']; }
+            if (array_key_exists('lang', $b)) { $sets[] = 'lang = ?'; $vals[] = in_array($b['lang'], ['fr', 'nl', 'en'], true) ? (string) $b['lang'] : null; }
+            if ($cEmail !== null) { $sets[] = 'contact_email = ?'; $vals[] = $cEmail !== '' ? mb_substr($cEmail, 0, 190) : null; }
+            if (array_key_exists('contactTel', $b)) { $t = mb_substr(trim((string) $b['contactTel']), 0, 40); $sets[] = 'contact_tel = ?'; $vals[] = $t !== '' ? $t : null; }
             if (array_key_exists('ouverture', $b)) { $sets[] = 'ouverture = ?'; $vals[] = cdn_date_ok($b['ouverture']); }
             if (array_key_exists('nom', $b) && trim((string) $b['nom']) !== '') { $sets[] = 'nom = ?'; $vals[] = mb_substr(trim((string) $b['nom']), 0, 190); }
             if (array_key_exists('consultant', $b)) { $sets[] = 'consultant = ?'; $vals[] = mb_substr(trim((string) $b['consultant']), 0, 160); }

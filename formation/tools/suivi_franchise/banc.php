@@ -11,7 +11,8 @@ declare(strict_types=1);
  *
  *   (sans option)   les migrations (008 comprise), l'installation du cockpit, les tables du suivi ; puis ce que le banc
  *                   avait semé est retiré et semé à nouveau : 4 étapes d'après la signature (e-mail et SMS), 3 dossiers
- *                   (un arrêté), leurs countdowns, un fil, deux formateurs ; sf.actif = '1'.
+ *                   (un arrêté), leurs countdowns, un fil, deux formateurs, le bloc 1 de Camille validé (Candidats en
+ *                   formation) ; sf.actif = '1'.
  *   --vider         retire tout ce que le banc a semé (et remet sf.actif, l'adresse du CRM et le jeton de service
  *                   comme avant lui).
  *   --actif=0|1     pose seulement sf.actif (l'écran « pas encore en service » des captures).
@@ -241,6 +242,14 @@ foreach ($neuf['dossiers'] as $did) {
         $designer->execute($n <= 6 ? [$did, $n, 'Anne Formatrice', 'anne.formatrice@exemple.test'] : [$did, $n, 'Marc Formateur', 'marc.formateur@exemple.test']);
     }
 }
+
+// Un bloc validé et signé (Camille, bloc 1, par Anne) : « ✓ date · acquis/total » dans Candidats en formation.
+$bloc1 = (require $racine . '/formation/src/suivi_franchise/formation_blocs.php')[0];
+$items = [];
+foreach ($bloc1['items'] as $it) { $items[$it['id']] = ['reussi' => true, 'com' => '']; }
+$pdo->prepare('INSERT INTO for_fmt_validations (prospect, bloc, formateur, items, du, au, heures, lieu, commentaire, sig_formateur, sig_candidat, valide_le)
+    VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    ->execute(['Camille Banc', 'Anne Formatrice', json_encode($items, JSON_UNESCAPED_UNICODE), $jour(-12), $jour(-11), '6', 'Corbais', '', '', '', $jour(-11) . ' 16:00:00']);
 
 settingEcrire('sf.banc', $neuf);
 settingEcrire('sf.actif', '1');

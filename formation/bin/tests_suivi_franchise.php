@@ -479,6 +479,23 @@ $c2 = SuiviFranchise\countdown_route('POST', '/countdown/projets', ['name' => 'T
 $v('porté : rejoué = le même countdown', ($c2['deja'] ?? false) === true && (int) $c2['id'] === (int) $c1['id'] && (int) Db::row('SELECT COUNT(*) n FROM for_cdn_projets')['n'] === 1);
 $o = SuiviFranchise\cdn_projet_out((int) $c1['id']);
 $v('porté : l\'envoi de l\'accès lit le dossier (NL, e-mail)', $o['envoi']['lang'] === 'nl' && $o['envoi']['email'] === 'c@x.be' && $o['envoi']['tel'] === '0470');
+// « Régler l'application » (Task 10, mode MODIFIER) : la langue de l'app et le contact affiché se lisent et se changent.
+$v('régler l\'app : langue et contact rendus (vides : ceux du dossier)', ($o['projet']['lang'] ?? 'x') === '' && ($o['projet']['contactEmail'] ?? 'x') === '' && ($o['projet']['contactTel'] ?? 'x') === '',
+    json_encode($o['projet']));
+$GLOBALS['CORPS'] = ['lang' => 'fr', 'contactEmail' => 'pierre@x.be', 'contactTel' => '+32 470 00 00 00'];
+$rg = SuiviFranchise\countdown_route('PUT', '/countdown/projets/' . $c1['id'], ['name' => 'Test']);
+$v('régler l\'app : PUT pose langue et contact', ($rg['projet']['lang'] ?? '') === 'fr' && ($rg['projet']['contactEmail'] ?? '') === 'pierre@x.be'
+    && ($rg['projet']['contactTel'] ?? '') === '+32 470 00 00 00' && ($rg['envoi']['lang'] ?? '') === 'fr', json_encode($rg['projet'] ?? $rg));
+$GLOBALS['CORPS'] = ['contactEmail' => 'pas-une-adresse', 'nom' => 'Autre nom'];
+$rk = SuiviFranchise\countdown_route('PUT', '/countdown/projets/' . $c1['id'], ['name' => 'Test']);
+$pr2 = Db::row('SELECT nom, contact_email FROM for_cdn_projets WHERE id = ?', [(int) $c1['id']]);
+$v('régler l\'app : e-mail illisible refusé (422), rien n\'est écrit', ($rk['error'] ?? '') === 'email' && http_response_code() === 422
+    && $pr2['nom'] === "L'Atelier By Dour" && $pr2['contact_email'] === 'pierre@x.be', json_encode([$rk, $pr2]));
+http_response_code(200);
+$GLOBALS['CORPS'] = ['lang' => '', 'contactEmail' => '', 'contactTel' => ''];
+$rv = SuiviFranchise\countdown_route('PUT', '/countdown/projets/' . $c1['id'], ['name' => 'Test']);
+$v('régler l\'app : vides = retour à la langue et au contact du dossier', ($rv['projet']['lang'] ?? 'x') === '' && ($rv['projet']['contactEmail'] ?? 'x') === ''
+    && ($rv['envoi']['lang'] ?? '') === 'nl' && Db::row('SELECT lang FROM for_cdn_projets WHERE id = ?', [(int) $c1['id']])['lang'] === null, json_encode($rv['projet'] ?? $rv));
 $v('porté : cdn_passe éteint (sf.actif absent)', SuiviFranchise\cdn_passe(true) === ['actif' => false] && (int) Db::row('SELECT COUNT(*) n FROM for_cdn_notifs')['n'] === 0);
 $v('porté : gd_passe éteint', SuiviFranchise\gd_passe() === ['actif' => false]);
 setting_put('actif', '1');

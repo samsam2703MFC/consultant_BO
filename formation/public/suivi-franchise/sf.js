@@ -20,6 +20,8 @@
  * Changer d'écran ferme les fenêtres ouvertes.
  * SF.api(méthode, chemin, corps) : corps JSON, ou FormData (un fichier déposé, multipart). SF.dire(erreur, autres) : un code
  * de refus du serveur dit en clair (SF.REFUS, puis les phrases `autres` de l'écran), sinon son message.
+ * Partagés par les écrans : SF.e164 / SF.mobile (un numéro, un SMS peut-il y arriver), SF.coutSms (caractères, SMS),
+ * SF.copier(texte, message), SF.trait(nom) (un tracé au trait : alerte, mail, telecharger, imprimer, nouveau).
  */
 (function () {
   'use strict';
@@ -42,6 +44,58 @@
   };
   /** « J-12 » avant la date, « J » le jour même, « J+3 » après. */
   const fJ = d => { const n = jours(d); return n === null ? '—' : n > 0 ? 'J-' + n : n === 0 ? 'J' : 'J+' + (-n); };
+
+  /* --- téléphones, SMS, copie, tracés -------------------------------------------------------------------------- */
+  /** Numéro → E.164 (la règle sf_e164 / sms_e164) ; '' s'il est illisible. */
+  function e164(raw) {
+    let t = String(raw || '').trim().replace(/[^\d+]/g, '');
+    if (!t) return '';
+    if (t.startsWith('+')) return t.length >= 9 ? t : '';
+    if (t.startsWith('00')) { t = t.slice(2); return t.length >= 8 ? '+' + t : ''; }
+    if (t.startsWith('0')) t = t.slice(1);
+    return t.length < 8 ? '' : '+32' + t;
+  }
+  /** Un SMS peut-il arriver (numéro E.164) ? Belgique, France, Pays-Bas, Luxembourg : les mobiles seulement (la règle sf_mobile). */
+  function mobile(n) {
+    if (n.startsWith('+32')) return /^\+324\d{8}$/.test(n);
+    if (n.startsWith('+33')) return /^\+33[67]\d{8}$/.test(n);
+    if (n.startsWith('+31')) return /^\+316\d{8}$/.test(n);
+    if (n.startsWith('+352')) return /^\+3526\d{8}$/.test(n);
+    return n !== '';
+  }
+  // Le coût d'un SMS (coutSms du CRM) : 160 caractères en GSM-7, un seul caractère hors de lui ⇒ 70 (UCS-2).
+  const GSM7 = new Set([...'@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà']);
+  const GSM7_EXT = new Set([...'^{}\\[~]|€']);
+  function coutSms(texte) {
+    const car = [...String(texte || '')];
+    const unicode = car.some(c => !GSM7.has(c) && !GSM7_EXT.has(c));
+    const limite = unicode ? 70 : 160;
+    const suite = unicode ? 67 : 153;
+    const n = unicode ? car.length : car.reduce((t, c) => t + (GSM7_EXT.has(c) ? 2 : 1), 0);
+    return { n, unicode, limite, parts: n === 0 ? 0 : n <= limite ? 1 : Math.ceil(n / suite) };
+  }
+  /** Copie un texte (presse-papiers ; à défaut, une zone de texte sélectionnée) et le dit. */
+  function copier(t, msg) {
+    const repli = () => {
+      const z = document.createElement('textarea');
+      z.value = t; z.setAttribute('readonly', ''); z.style.position = 'fixed'; z.style.opacity = '0';
+      document.body.appendChild(z); z.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      z.remove();
+      toast(ok ? msg : 'Copie impossible : ' + t, !ok);
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(() => toast(msg), repli); else repli();
+  }
+  // Les tracés au trait (§8.4 du design system), dans la couleur du texte : jamais d'emoji en couleur.
+  const TRAITS = {
+    alerte: '<path d="M8 2.5 14 13H2z"/><path d="M8 6.5v3M8 11.3v.2"/>',
+    mail: '<rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="m2.5 4.5 5.5 4.5 5.5-4.5"/>',
+    telecharger: '<path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/>',
+    imprimer: '<path d="M4.5 6V2.5h7V6"/><rect x="2" y="6" width="12" height="5.5" rx="1.2"/><path d="M4.5 9.5h7v4h-7z"/>',
+    nouveau: '<path d="M12.5 6A4.5 4.5 0 0 0 4 5.2M3.5 10A4.5 4.5 0 0 0 12 10.8"/><path d="M4 2.5v2.8h2.8M12 13.5v-2.8H9.2"/>',
+  };
+  /** Un tracé (classe .sf-ico : 14 px, aligné sur le texte). */
+  const trait = n => `<svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRAITS[n]}</svg>`;
 
   /* --- l'API --------------------------------------------------------------------------------------------------- */
   const PAGE_AU_LIEU = 'Le serveur a renvoyé une page au lieu des données (session expirée ou mauvaise adresse) : rechargez la page.';
@@ -349,6 +403,7 @@
 
   const SF = window.SF = {
     API, api, url, esc, fD, fDc, jours, fJ, toast, modale, confirmer, entete, vue, aller, compteurs, gen, encore, dire, REFUS,
+    e164, mobile, coutSms, copier, trait,
     ACT: {}, CFG: null,
   };
   // Les écrans (ecr-*.js) se chargent après ce fichier ; la page démarre quand tout est là et que la garde l'a montrée.
