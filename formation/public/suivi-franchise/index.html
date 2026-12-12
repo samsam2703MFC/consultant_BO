@@ -22,6 +22,26 @@
       <div class="app__body"><div id="page"><div class="vide">Chargement…</div></div></div>
     </div>
   </div>
+  <!-- La page (12/12/2026) : son rail, ses écrans, ses liens, ses compteurs (sf.js, window.SF_PAGE). La formation des
+       candidats (Candidats en formation, Formateurs, Examens théoriques, Renouvellements) est une page à part,
+       ../formation-candidats/, qui partage ce noyau et ces écrans ; « Régler l’application » reste ici (l'application
+       du franchisé et son countdown). -->
+  <script>
+    window.SF_PAGE = {
+      cle: 'suivi-franchise', kicker: 'Suivi franchisé', titre: 'Suivi franchisé', defaut: 'dossiers',
+      groupes: [
+        { titre: 'Ouvertures', ecrans: ['dossiers', 'taches', 'agenda'] },
+        { titre: 'Après l’ouverture', ecrans: ['equipes'] },
+        { titre: '', ecrans: ['reglages'] },
+      ],
+      liens: [
+        { libelle: 'Formation des candidats', href: '../formation-candidats/', ico: 'toque' },
+        { libelle: 'CRM — recrutement ↗', cfg: 'crmUrl', externe: true, ico: 'mallette', absent: 'L’adresse du CRM n’est pas encore connue du cockpit.' },
+        { libelle: 'Portail Formation ↗', cfg: 'portailFormation', externe: true, ico: 'livre', absent: 'L’adresse du portail Formation est inconnue.' },
+      ],
+      compteurs: ['dossiers', 'taches'],
+    };
+  </script>
   <!-- Le noyau (window.SF), puis les écrans, un fichier par groupe, chacun s'enregistre par SF.vue : ecr-dossiers.js,
        ecr-dossier.js, ecr-countdown.js, ecr-formation.js, ecr-guides.js, ecr-reglages.js — dans cet ordre. La page
        démarre une fois tout chargé (DOMContentLoaded) et la garde passée. -->

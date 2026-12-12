@@ -1,4 +1,5 @@
-/* Le Suivi franchisé (12/12/2026) — les écrans du groupe Formation et « Régler l'application » :
+/* Le Suivi franchisé (12/12/2026) — les écrans du groupe Formation et « Régler l'application » (#formation et #formateurs
+ * vivent sur la page Formation des candidats, /formation-candidats/ ; #application, au Suivi franchisé : SF.lien) :
  *   #formation           Candidats en formation = l'écran « Application mobile » du CRM (VueAppMobile.tsx) réécrit sans
  *                        changer ce qu'il fait : par candidat, le lien et le QR de son rétro-planning (son countdown : PIN,
  *                        ouverture), l'avancement « n/11 », « Rapport PDF », « Attestation » (grisée, ce qui manque en
@@ -87,7 +88,7 @@
     }, e => { st.d = null; st.erreur = 'Le suivi de formation n’a pas pu être lu : ' + dire(e); });
   }
   const lienDossier = (st, nom, cls) => (st.ids && st.ids[nom]
-    ? `<a class="${cls || 'sf-nom'} sf-cd-lien" href="#dossier?id=${+st.ids[nom]}" title="Ouvrir le dossier">${esc(nom)}</a>` : `<span class="${cls || 'sf-nom'}">${esc(nom)}</span>`);
+    ? `<a class="${cls || 'sf-nom'} sf-cd-lien" href="${SF.lien('dossier', { id: +st.ids[nom] })}" title="Ouvrir le dossier">${esc(nom)}</a>` : `<span class="${cls || 'sf-nom'}">${esc(nom)}</span>`);
 
   // Les saisies en cours ne sont jamais reconstruites : la liste attend qu'on quitte le champ (ATTENTE).
   const SAISIE = 'input:not([type=checkbox]):not([type=file]):not([type=button]), textarea';
@@ -150,7 +151,7 @@
   }
   function detail(c, i) {
     const id = F.ids && F.ids[c.nom];
-    const regler = id && c.retro ? `<a class="linklike sf-cd-lien" href="#application?id=${+id}">Régler l’application ›</a>` : '';
+    const regler = id && c.retro ? `<a class="linklike sf-cd-lien" href="${SF.lien('application', { id: +id })}">Régler l’application ›</a>` : '';
     const tete = (w, l) => `<span class="sf-c" style="width:${w}px">${l}</span>`;
     return '<div class="sf-fo-det">'
       + `<div class="sf-fo-sa"><span class="sf-c--reste sf-mut" title="Avancement de sa formation et rapport PDF">Son application de formation</span>`
@@ -899,7 +900,7 @@
     const lien = A.p.lienDirect || '';
     const w = window.open('', '_blank', 'width=820,height=1000');
     if (!w) { SF.toast('La fenêtre d’impression a été bloquée par le navigateur.', true); return; }
-    const logo = new URL('img/logo.png', location.href).href;
+    const logo = new URL('img/logo.png', SF.ICI).href;
     const nl = A.lang === 'nl';
     const T = nl ? { t: 'Uw openingsapp', s: 'Retroplanning, agenda en opleiding', scan: 'Scan deze QR-code met uw telefoon', pin: 'Pincode', adr: 'Of open', aj: 'Kies daarna « Zet op beginscherm » om de herinneringen te ontvangen.' }
       : { t: 'Votre application d’ouverture', s: 'Rétro-planning, agenda et formation', scan: 'Scannez ce code QR avec votre téléphone', pin: 'Code PIN', adr: 'Ou ouvrez', aj: 'Choisissez ensuite « Ajouter à l’écran d’accueil » pour recevoir les rappels.' };
@@ -1025,7 +1026,7 @@ img.q{width:80mm;height:80mm;image-rendering:pixelated}.k{color:#7a736a;font-siz
       if (!SF.encore(g)) return;
       const d = v.dossier;
       const cd = v.countdown;
-      const sous = `<div class="sf-aa-sous sf-petit sf-mut"><a class="sf-cd-lien" href="#dossier?id=${id}">‹ ${esc(d.nom)}</a>${cd && cd.nom ? ' · ' + esc(cd.nom) : d.ville ? ' · L’Atelier By ' + esc(d.ville) : ''}</div>`;
+      const sous = `<div class="sf-aa-sous sf-petit sf-mut"><a class="sf-cd-lien" href="${SF.lien('dossier', { id })}">‹ ${esc(d.nom)}</a>${cd && cd.nom ? ' · ' + esc(cd.nom) : d.ville ? ' · L’Atelier By ' + esc(d.ville) : ''}</div>`;
       if (!cd) {
         SF.ACT = {};
         $('page').innerHTML = sous + '<div class="card"><span class="sf-cd-bd sf-cd-bd--or sf-aa-acreer" title="Le countdown se crée au passage de relais du CRM">Countdown à créer</span></div>';

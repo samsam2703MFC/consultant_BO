@@ -4,10 +4,21 @@
  * (ds.css, sf.css). Son API est à côté d'elle : api/cockpit/formation/suivi-franchise/… (formation/src/suivi_franchise/).
  * Aucune adresse écrite ici : le CRM, le cockpit et le portail Formation sont lus dans GET /config.
  *
+ * Deux pages partagent ce noyau et les fichiers d'écran (12/12/2026) : le Suivi franchisé (/suivi-franchise/) et la
+ * Formation des candidats (/formation-candidats/, qui les charge en ../suivi-franchise/…). Chaque page déclare AVANT ce
+ * fichier window.SF_PAGE = {cle (le dossier de la page), kicker (le rail), titre (le document), defaut (la vue d'arrivée),
+ * groupes: [{titre, ecrans: [vue…]}] (un groupe sans titre = le pied du rail), liens: [{libelle, href | cfg (une adresse
+ * de GET /config), externe, ico, absent}] (au pied du rail), compteurs: [vue…]} ; le noyau en tire son rail, son titre,
+ * ses compteurs et ses écrans : les vues de ses groupes et celles qui s'y rattachent (ECRANS : dossier et application
+ * relèvent de « dossiers »). Une vue enregistrée par un fichier mais absente de la page n'est pas atteignable (vue
+ * inconnue ⇒ l'écran par défaut de la page). SF.lien(vue, params) = l'adresse d'un écran, sur cette page (#vue?…) ou sur
+ * l'autre (../<page>/#vue?…) : ECRANS dit où vit chaque vue ; un écran n'écrit jamais ce chemin à la main. Même API, même
+ * identité (cookie sf_qui, chemin /), mêmes écrans d'état. L'écran affiché est noté sur <body data-vue> (les captures).
+ *
  * Démarrage : le jeton ?de= signé par le CRM est relayé à GET /qui (l'API pose alors le cookie sf_qui), puis retiré de
  * l'adresse ; sans identité vérifiée ⇒ « Ouvrez le Suivi franchisé depuis le CRM. » ; puis GET /config : migration 008
  * absente ⇒ « … attend la migration des tables (008). » ; sf.actif ≠ '1' ⇒ « … n'est pas encore en service. » (aucune
- * autre route appelée) ; sinon le rail et l'écran de l'adresse (#vue?cle=val, défaut #dossiers).
+ * autre route appelée) ; sinon le rail et l'écran de l'adresse (#vue?cle=val, défaut : SF_PAGE.defaut).
  *
  * Chaque fichier d'écran (ecr-*.js, chargé après celui-ci) s'enregistre : SF.vue('dossiers', params => { … }) ;
  * SF.vue(nom, fn, {large: true}) = une surface de travail (.app__body--wide : sans le plafond de lecture de 1180 px).
@@ -22,12 +33,18 @@
  * de refus du serveur dit en clair (SF.REFUS, puis les phrases `autres` de l'écran), sinon son message.
  * Partagés par les écrans : SF.e164 / SF.mobile (un numéro, un SMS peut-il y arriver), SF.coutSms (caractères, SMS),
  * SF.copier(texte, message), SF.trait(nom) (un tracé au trait : alerte, mail, telecharger, imprimer, nouveau),
- * SF.teinte(couleur) (la teinte du badge d'une étape).
+ * SF.teinte(couleur) (la teinte du badge d'une étape). SF.ICI = l'adresse du dossier de ce fichier (les fichiers partagés :
+ * img/logo.png…), la même sur les deux pages.
  */
 (function () {
   'use strict';
   const API = 'api/cockpit/formation/suivi-franchise';
   const $ = id => document.getElementById(id);
+  // Le dossier des fichiers partagés (ce noyau, img/, fonts/…) : ../suivi-franchise/ vu de la Formation des candidats.
+  const ICI = new URL('.', (document.currentScript && document.currentScript.src) || location.href).href;
+  // La page (SF_PAGE, déclarée par index.html avant ce fichier).
+  const PAGE = Object.assign({ cle: '', kicker: 'Suivi franchisé', titre: 'Suivi franchisé', defaut: 'dossiers', groupes: [], liens: [], compteurs: [] },
+    window.SF_PAGE || {});
 
   /* --- utilitaires --------------------------------------------------------------------------------------------- */
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -233,26 +250,38 @@
     $('kicker').textContent = kicker || '';
     $('titre').textContent = titre || '';
     $('actions').innerHTML = actionsHtml || '';
-    document.title = (titre || 'Suivi franchisé') + (titre && titre !== 'Suivi franchisé' ? ' — Suivi franchisé' : ' — L’Atelier By');
+    document.title = (titre || PAGE.titre) + (titre && titre !== PAGE.titre ? ' — ' + PAGE.titre : ' — L’Atelier By');
   }
 
-  // Les écrans connus : [kicker, titre, entrée du rail]. Une vue inconnue ⇒ dossiers.
+  // Les écrans connus : [kicker, titre (aussi le libellé du rail), entrée du rail, page où il vit]. Les écrans de CETTE
+  // page : ceux dont l'entrée du rail est dans ses groupes (SF_PAGE) ; une vue inconnue ou d'ailleurs ⇒ SF_PAGE.defaut.
+  const SUIVI = 'suivi-franchise', FORMATION = 'formation-candidats';
   const ECRANS = {
-    dossiers: ['Ouvertures', 'Dossiers en ouverture', 'dossiers'],
-    dossier: ['Dossiers en ouverture', 'Le dossier', 'dossiers'],
-    taches: ['Ouvertures', 'Countdown et tâches', 'taches'],
-    agenda: ['Ouvertures', 'Agenda des ouvertures', 'agenda'],
-    formation: ['Formation', 'Candidats en formation', 'formation'],
-    formateurs: ['Formation', 'Formateurs', 'formateurs'],
-    application: ['Dossiers en ouverture', 'Régler l’application', 'dossiers'],
-    examens: ['Formation', 'Examens théoriques', 'examens'],
-    renouvellements: ['Formation', 'Renouvellements', 'renouvellements'],
-    equipes: ['Après l’ouverture', 'Équipes des magasins', 'equipes'],
-    reglages: ['Suivi franchisé', 'Réglages', 'reglages'],
+    dossiers: ['Ouvertures', 'Dossiers en ouverture', 'dossiers', SUIVI],
+    dossier: ['Dossiers en ouverture', 'Le dossier', 'dossiers', SUIVI],
+    taches: ['Ouvertures', 'Countdown et tâches', 'taches', SUIVI],
+    agenda: ['Ouvertures', 'Agenda des ouvertures', 'agenda', SUIVI],
+    formation: ['Formation', 'Candidats en formation', 'formation', FORMATION],
+    formateurs: ['Formation', 'Formateurs', 'formateurs', FORMATION],
+    application: ['Dossiers en ouverture', 'Régler l’application', 'dossiers', SUIVI],
+    examens: ['Formation', 'Examens théoriques', 'examens', FORMATION],
+    renouvellements: ['Formation', 'Renouvellements', 'renouvellements', FORMATION],
+    equipes: ['Après l’ouverture', 'Équipes des magasins', 'equipes', SUIVI],
+    reglages: ['Suivi franchisé', 'Réglages', 'reglages', SUIVI],
   };
+  const RAIL_VUES = PAGE.groupes.reduce((t, g) => t.concat(g.ecrans || []), []).filter(v => ECRANS[v]);
+  const ICI_VUES = new Set(Object.keys(ECRANS).filter(v => RAIL_VUES.includes(ECRANS[v][2])));
+  const DEFAUT = ICI_VUES.has(PAGE.defaut) ? PAGE.defaut : RAIL_VUES[0] || 'dossiers';
+  /** L'adresse d'un écran : « #vue?cle=val » sur cette page, « ../<page>/#vue?cle=val » sur l'autre. `params` : un objet
+   *  ({id: 3}) ou une chaîne déjà faite (« id=3 »). */
+  function lien(v, params) {
+    const q = params == null ? '' : typeof params === 'string' ? params : new URLSearchParams(params).toString();
+    const h = '#' + v + (q ? '?' + q : '');
+    return ICI_VUES.has(v) || !ECRANS[v] ? h : '../' + ECRANS[v][3] + '/' + h;
+  }
   const VUES = {};
   let PRET = false;       // la page a démarré (identité, migration, service) : le routage est ouvert
-  let VUE = 'dossiers';
+  let VUE = DEFAUT;
   let GEN = 0;          // la génération de l'écran affiché (route, état)
   const LARGES = {};    // les vues « surface de travail »
   let QUI = null;
@@ -290,7 +319,8 @@
     RETENIR = null;
     HASH = location.hash;
     const [v0, qs] = location.hash.replace(/^#\/?/, '').split('?');
-    VUE = ECRANS[v0] ? v0 : 'dossiers';
+    VUE = ICI_VUES.has(v0) ? v0 : DEFAUT;
+    document.body.dataset.vue = VUE;
     while (PILE.length) PILE[PILE.length - 1].fermer();   // une fenêtre ne survit pas à son écran (ni à ses gestionnaires)
     rail();
     SF.ACT = {};
@@ -322,11 +352,11 @@
     livre: '<path d="M3 3h4a1.5 1.5 0 0 1 1 .4A1.5 1.5 0 0 1 9 3h4v9.5H9a1 1 0 0 0-1 1 1 1 0 0 0-1-1H3z"/><path d="M8 3.4v10"/>',
   };
   const ico = n => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
-  const RAIL = [
-    ['Ouvertures', [['dossiers', 'dossier', 'Dossiers en ouverture'], ['taches', 'horloge', 'Countdown et tâches'], ['agenda', 'agenda', 'Agenda des ouvertures']]],
-    ['Formation', [['formation', 'toque', 'Candidats en formation'], ['formateurs', 'personne', 'Formateurs'], ['examens', 'examen', 'Examens théoriques'], ['renouvellements', 'boucle', 'Renouvellements']]],
-    ['Après l’ouverture', [['equipes', 'equipe', 'Équipes des magasins']]],
-  ];
+  // Le tracé de chaque entrée du rail (son libellé : le titre de l'écran, ECRANS).
+  const ICO_VUE = {
+    dossiers: 'dossier', taches: 'horloge', agenda: 'agenda', formation: 'toque', formateurs: 'personne', examens: 'examen',
+    renouvellements: 'boucle', equipes: 'equipe', reglages: 'reglages',
+  };
   // Le compteur de l'entrée (nombre bordeaux, sans pastille) et ce qu'il compte.
   const COMPTE = {
     dossiers: 'dossiers ouverts', taches: 'points du countdown en retard', examens: 'examens théoriques à ouvrir',
@@ -334,28 +364,32 @@
   };
 
   function teteRail(cockpit) {
-    return `<div class="sidebar__head"><img class="sidebar__logo" src="img/logo.png" alt="L’Atelier By"><div class="sidebar__kicker">Suivi franchisé</div></div>`
+    return `<div class="sidebar__head"><img class="sidebar__logo" src="${esc(ICI + 'img/logo.png')}" alt="L’Atelier By"><div class="sidebar__kicker">${esc(PAGE.kicker)}</div></div>`
       + (cockpit ? `<div class="sidebar__back"><a href="${esc(cockpit)}"><span>${ico('retour')}Retour au cockpit</span></a></div>` : '');
   }
   function rail() {
     const cfg = SF.CFG || {};
     const actif = ECRANS[VUE][2];
-    const item = ([k, i, l]) => {
-      const n = +COMPTEURS[k] || 0;
-      return `<a class="sidebar__item${actif === k ? ' is-active' : ''}" href="#${k}"${actif === k ? ' aria-current="page"' : ''}>${ico(i)}<span>${esc(l)}</span>`
+    const item = k => {
+      const n = PAGE.compteurs.includes(k) ? +COMPTEURS[k] || 0 : 0;
+      return `<a class="sidebar__item${actif === k ? ' is-active' : ''}" href="#${k}"${actif === k ? ' aria-current="page"' : ''}>${ico(ICO_VUE[k] || 'dossier')}<span>${esc(ECRANS[k][1])}</span>`
         + (n > 0 && COMPTE[k] ? `<span class="count" title="${n} ${esc(COMPTE[k])}">${n}</span>` : '') + '</a>';
     };
-    const ext = (href, i, l, absent) => href
-      ? `<a class="sidebar__item" href="${esc(href)}" target="_blank" rel="noopener">${ico(i)}<span>${esc(l)}</span></a>`
-      : `<span class="sidebar__item is-off" title="${esc(absent)}">${ico(i)}<span>${esc(l)}</span></span>`;
+    // Un lien du pied : une autre page (même onglet) ou une adresse de GET /config (nouvel onglet ; absente : grisé, la raison au survol).
+    const lienRail = l => {
+      const href = l.href || (l.cfg ? cfg[l.cfg] : '');
+      return href
+        ? `<a class="sidebar__item" href="${esc(href)}"${l.externe ? ' target="_blank" rel="noopener"' : ''}>${ico(ICO[l.ico] ? l.ico : 'dossier')}<span>${esc(l.libelle)}</span></a>`
+        : `<span class="sidebar__item is-off" title="${esc(l.absent || '')}">${ico(ICO[l.ico] ? l.ico : 'dossier')}<span>${esc(l.libelle)}</span></span>`;
+    };
+    const vues = g => (g.ecrans || []).filter(v => ECRANS[v]);
     const q = QUI || cfg.qui || {};
     const qui = [q.nom, q.fonction].filter(Boolean).join(' · ');
     $('rail').innerHTML = teteRail(cfg.cockpit)
-      + `<nav class="sidebar__groups" aria-label="Suivi franchisé">${RAIL.map(([g, items]) =>
-        `<div class="sidebar__group"><div class="sidebar__group-label">${esc(g)}</div>${items.map(item).join('')}</div>`).join('')}`
-      + `<div class="sidebar__group sf-rail-pied">${item(['reglages', 'reglages', 'Réglages'])}`
-      + ext(cfg.crmUrl, 'mallette', 'CRM — recrutement ↗', 'L’adresse du CRM n’est pas encore connue du cockpit.')
-      + ext(cfg.portailFormation, 'livre', 'Portail Formation ↗', 'L’adresse du portail Formation est inconnue.') + '</div></nav>'
+      + `<nav class="sidebar__groups" aria-label="${esc(PAGE.titre)}">${PAGE.groupes.filter(g => g.titre).map(g =>
+        `<div class="sidebar__group"><div class="sidebar__group-label">${esc(g.titre)}</div>${vues(g).map(item).join('')}</div>`).join('')}`
+      + `<div class="sidebar__group sf-rail-pied">${PAGE.groupes.filter(g => !g.titre).map(g => vues(g).map(item).join('')).join('')}`
+      + (PAGE.liens || []).map(lienRail).join('') + '</div></nav>'
       + (qui ? `<div class="sidebar__account"><span class="sidebar__account-who">${esc(qui)}</span></div>` : '');
   }
   /** Les compteurs du rail ({dossiers, taches, examens, renouvellements}, rendus par GET /dossiers). */
@@ -370,11 +404,12 @@
     GEN++;
     const corps = document.querySelector('.app__body');
     if (corps) corps.classList.remove('app__body--wide');
+    delete document.body.dataset.vue;
     SF.ACT = {};
     while (PILE.length) PILE[PILE.length - 1].fermer();
     const cockpit = (SF.CFG && SF.CFG.cockpit) || (window.ACCES && window.ACCES.cockpit) || '';
     $('rail').innerHTML = teteRail(cockpit);
-    entete('', 'Suivi franchisé', '');
+    entete('', PAGE.titre, '');
     const t = texte || ETATS[code] || '';
     $('page').innerHTML = `<div class="card sf-etat" data-etat="${esc(code)}"><p>${esc(t)}</p>${lien || ''}</div>`;
   }
@@ -408,7 +443,7 @@
         if (!cfg.actif) return etat('inactif');
         PRET = true;
         route();
-        api('GET', '/dossiers?filtre=encours').then(r => compteurs(r.compteurs), () => {});
+        if (PAGE.compteurs.length) api('GET', '/dossiers?filtre=encours').then(r => compteurs(r.compteurs), () => {});
       })
       .catch(e => {
         nettoyer();
@@ -436,7 +471,7 @@
   window.addEventListener('hashchange', route);
 
   const SF = window.SF = {
-    API, api, url, esc, fD, fDc, jours, fJ, teinte, toast, modale, confirmer, entete, vue, aller, compteurs, gen, encore, dire, REFUS,
+    API, ICI, PAGE, lien, api, url, esc, fD, fDc, jours, fJ, teinte, toast, modale, confirmer, entete, vue, aller, compteurs, gen, encore, dire, REFUS,
     e164, mobile, coutSms, copier, trait, smsPret, SMS_NON, retenir,
     ACT: {}, CFG: null,
   };

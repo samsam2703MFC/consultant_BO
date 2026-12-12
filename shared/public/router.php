@@ -3,8 +3,9 @@
  * Routeur pour le serveur de développement PHP :
  *   php -S 0.0.0.0:8080 -t public public/router.php
  *
- * /api/cockpit/*, /formation/api/cockpit/*, /commercial/api/cockpit/*, /suivi-franchise/api/cockpit/*  → API REST
- * /commercial/assets/*, /suivi-franchise/assets/*  → le dossier assets/ du site (la garde des portails), seulement un
+ * /api/cockpit/*, /formation/api/cockpit/*, /commercial/api/cockpit/*, /suivi-franchise/api/cockpit/*,
+ * /formation-candidats/api/cockpit/*  → API REST
+ * /commercial/assets/*, /suivi-franchise/assets/*, /formation-candidats/assets/*  → le dossier assets/ du site (la garde des portails), seulement un
  *                   fichier qui y est vraiment (un chemin avec « .. » refusé) ; sinon 404
  * /api/v1/erp/dimona/* et /hr/api/v1/erp/dimona/* → API du module RH (public/api/hr)
  * fichiers réels  → servis tels quels
@@ -15,9 +16,10 @@
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
 // Le module Formation appelle l'API à côté de lui (formation/api/cockpit), comme sur le serveur.
-// Le portail Commercial aussi (commercial/api/cockpit, 19/11/2026), et le Suivi franchisé (suivi-franchise/api/cockpit, 12/12/2026).
+// Le portail Commercial aussi (commercial/api/cockpit, 19/11/2026), le Suivi franchisé (suivi-franchise/api/cockpit, 12/12/2026)
+// et la Formation des candidats (formation-candidats/api/cockpit, 12/12/2026).
 if (str_starts_with($uri, '/api/cockpit') || str_starts_with($uri, '/formation/api/cockpit') || str_starts_with($uri, '/commercial/api/cockpit')
-    || str_starts_with($uri, '/suivi-franchise/api/cockpit')) {
+    || str_starts_with($uri, '/suivi-franchise/api/cockpit') || str_starts_with($uri, '/formation-candidats/api/cockpit')) {
     require __DIR__ . '/api/index.php';
     return true;
 }
@@ -30,10 +32,11 @@ if (str_contains($uri, '/api/v1/erp/dimona')) {
 // (php shared/bin/assembler_public.php public). Sans lui, le dossier de ce routeur.
 $site = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? '') ?: __DIR__, '/');
 // Les fichiers communs du cockpit sous /commercial/assets/ (la Prospection du portail Commercial, 19/11/2026) et
-// /suivi-franchise/assets/ (la garde du Suivi franchisé, 12/12/2026), comme les alias Apache de shared/bin/deploy.sh.
+// /suivi-franchise/assets/ et /formation-candidats/assets/ (la garde de ces pages, 12/12/2026), comme les alias Apache de
+// shared/bin/deploy.sh.
 // Seulement un fichier SOUS assets/ : un chemin qui contient « .. » (ou un octet nul) est refusé — pas de realpath : le site
 // assemblé est fait de liens vers les dossiers des domaines, le vrai chemin d'un fichier d'assets/ est ailleurs.
-foreach (['/commercial', '/suivi-franchise'] as $portail) {
+foreach (['/commercial', '/suivi-franchise', '/formation-candidats'] as $portail) {
     if (!str_starts_with($uri, $portail . '/assets/')) { continue; }
     $rel = substr($uri, strlen($portail));
     $fichier = $site . $rel;

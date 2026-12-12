@@ -129,7 +129,7 @@
     const sel = S.mode === 'projet' ? S.id : null;
     const entree = x => {
       const pct = Math.round(100 * x.faits / Math.max(1, x.total));
-      return `<a class="sf-cd-pj${x.id === sel ? ' is-sel' : ''}${x.archive ? ' is-arch' : ''}" href="#taches?id=${+x.id}"${x.id === sel ? ' aria-current="page"' : ''}>`
+      return `<a class="sf-cd-pj${x.id === sel ? ' is-sel' : ''}${x.archive ? ' is-arch' : ''}" href="${SF.lien('taches', { id: +x.id })}"${x.id === sel ? ' aria-current="page"' : ''}>`
         + `<span class="sf-cd-pj-x"><span class="sf-nom">${esc(x.nom)}</span><small class="sf-mut">${esc(x.prospect)} · ${+x.faits} / ${+x.total}</small></span>${badgeJ(x)}`
         + `<span class="sf-cd-barre" title="${+x.faits} points faits sur ${+x.total}"><i style="width:${pct}%"></i></span></a>`;
     };
@@ -137,13 +137,13 @@
     const avec = new Set(l.map(x => x.prospect));
     const sans = Object.values(S.dossiers || {}).filter(d => d.statut !== 'arrete' && !d.countdown && !avec.has(d.nom));
     return `<div class="sf-cd-lh"><span>Countdowns</span><span class="sf-petit sf-mut">${actifs} en cours${arch ? ` · ${pluriel(arch, 'archivé', 'archivés')}` : ''}</span></div>`
-      + `<a class="sf-cd-pj sf-cd-pj--seul${S.mode === 'taches' ? ' is-sel' : ''}" href="#taches"${S.mode === 'taches' ? ' aria-current="page"' : ''}>`
+      + `<a class="sf-cd-pj sf-cd-pj--seul${S.mode === 'taches' ? ' is-sel' : ''}" href="${SF.lien('taches')}"${S.mode === 'taches' ? ' aria-current="page"' : ''}>`
       + `<span class="sf-cd-pj-x"><span class="sf-nom">Tâches à faire</span><small class="sf-mut">${nT} à faire${nR ? ` · <span class="sf-cd-ko">${nR} en retard</span>` : ''}</small></span></a>`
       + (l.length ? l.map(entree).join('') : '<div class="vide sf-cd-vide">Aucun countdown.</div>')
       + (sans.length ? `<div class="sf-cd-sep">Sans countdown · ${sans.length}</div>` + sans.map(d =>
         `<div class="sf-cd-sans"><span class="sf-nom">${esc(d.nom)}</span><button type="button" class="btn btn--sm" data-a="creer" data-nom="${esc(d.nom)}">＋ Créer</button></div>`).join('') : '')
       + '<div class="sf-cd-sep">Modèle</div>'
-      + `<a class="sf-cd-pj sf-cd-pj--seul${S.mode === 'modele' ? ' is-sel' : ''}" href="#taches?modele=1" title="Les points de départ de chaque nouveau countdown">`
+      + `<a class="sf-cd-pj sf-cd-pj--seul${S.mode === 'modele' ? ' is-sel' : ''}" href="${SF.lien('taches', { modele: 1 })}" title="Les points de départ de chaque nouveau countdown">`
       + `<span class="sf-cd-pj-x"><span class="sf-nom">Modèle par défaut</span><small class="sf-mut">${pluriel(S.nbModele, 'point', 'points')}</small></span></a>`;
   }
   function majListe() { const el = $('sf-cd-liste'); if (el) el.innerHTML = liste(); }
@@ -188,7 +188,7 @@
     const pct = p.total ? Math.round(100 * p.faits / p.total) : 0;
     const j = p.ouverture ? ecart(auj, p.ouverture) : null;
     const d = dossierDe(p.prospect);
-    const nom = d ? `<a class="sf-nom sf-cd-lien" href="#dossier?id=${+d.id}" title="Ouvrir le dossier">${esc(p.prospect)}</a>` : `<span class="sf-nom">${esc(p.prospect)}</span>`;
+    const nom = d ? `<a class="sf-nom sf-cd-lien" href="${SF.lien('dossier', { id: +d.id })}" title="Ouvrir le dossier">${esc(p.prospect)}</a>` : `<span class="sf-nom">${esc(p.prospect)}</span>`;
     const st = (txt, ton, w, titre) => `<span class="sf-c" style="width:${w}px"><span class="sf-cd-bd sf-cd-bd--${ton}"${titre ? ` title="${esc(titre)}"` : ''}>${esc(txt)}</span></span>`;
     const app = !p.accesEnvoye ? st('PIN pas envoyé', 'or', 128, 'L’adresse et le code PIN n’ont pas encore été envoyés')
       : st(p.appareils ? 'App · ' + pluriel(p.appareils, 'appareil', 'appareils') : 'PIN envoyé', 'neutre', 128, 'Accès envoyé le ' + SF.fD(p.accesEnvoye));
@@ -208,9 +208,9 @@
       + `<span class="sf-c sf-cd-av2" style="width:170px" title="${+p.faits} points faits sur ${+p.total}"><span class="sf-petit">${+p.faits} / ${+p.total} faits · ${pct} %</span><span class="sf-cd-barre"><i style="width:${pct}%"></i></span></span>`
       + st(p.retard + ' en retard', p.retard ? 'ko' : 'neutre', 92) + st(p.adater + ' à dater', p.adater ? 'or' : 'neutre', 80) + app
       + '</div>'
-      + `<div class="sf-cd-taches"><div class="sf-cd-h">Tâches à faire<a class="linklike sf-cd-ouvrir" href="#taches?id=${+p.id}">Countdown ›</a></div>`
+      + `<div class="sf-cd-taches"><div class="sf-cd-h">Tâches à faire<a class="linklike sf-cd-ouvrir" href="${SF.lien('taches', { id: +p.id })}">Countdown ›</a></div>`
       + (lignes || `<div class="sf-petit sf-mut sf-cd-rien">${p.ouverture ? 'Rien dans les 14 prochains jours.' : 'Les tâches se datent dès que l’ouverture est posée.'}</div>`)
-      + (taches.length > TACHES_VUES ? `<a class="linklike sf-cd-plus" href="#taches?id=${+p.id}">+ ${taches.length - TACHES_VUES} ${taches.length - TACHES_VUES > 1 ? 'autres' : 'autre'} dans le countdown ›</a>` : '')
+      + (taches.length > TACHES_VUES ? `<a class="linklike sf-cd-plus" href="${SF.lien('taches', { id: +p.id })}">+ ${taches.length - TACHES_VUES} ${taches.length - TACHES_VUES > 1 ? 'autres' : 'autre'} dans le countdown ›</a>` : '')
       + '</div></section>';
   }
   function cocher(b) {
@@ -370,7 +370,7 @@
   }
 
   function vueProjet() {
-    if (!S.p) return `<div class="sf-cd-sous sf-petit"><a class="linklike sf-cd-retour" href="#taches">‹ Tous les countdowns</a></div><div class="card"><p class="error">${esc(S.pErr || 'Countdown illisible.')}</p></div>`;
+    if (!S.p) return `<div class="sf-cd-sous sf-petit"><a class="linklike sf-cd-retour" href="${SF.lien('taches')}">‹ Tous les countdowns</a></div><div class="card"><p class="error">${esc(S.pErr || 'Countdown illisible.')}</p></div>`;
     const p = S.p;
     const pr = p.projet;
     const ouv = pr.ouverture;
@@ -378,10 +378,10 @@
     const prochain = prochainPoint();
     const d = dossierDe(pr.prospect);
     const acces = p.acces || [];
-    const sous = [d ? `<a class="sf-cd-lien" href="#dossier?id=${+d.id}">${esc(pr.prospect)} ›</a>` : esc(pr.prospect)];
+    const sous = [d ? `<a class="sf-cd-lien" href="${SF.lien('dossier', { id: +d.id })}">${esc(pr.prospect)} ›</a>` : esc(pr.prospect)];
     if (pr.consultant) sous.push('suivi par ' + esc(pr.consultant));
     if (acces.length) sous.push('app sur ' + esc(pluriel(acces.length, 'appareil', 'appareils')) + (p.push ? ' · rappels activés' : ''));
-    return `<div class="sf-cd-sous sf-petit sf-mut"><a class="linklike sf-cd-retour" href="#taches">‹ Tous les countdowns</a>${sous.join(' · ')}<button type="button" class="linklike" data-a="renommer">✎ Renommer</button></div>`
+    return `<div class="sf-cd-sous sf-petit sf-mut"><a class="linklike sf-cd-retour" href="${SF.lien('taches')}">‹ Tous les countdowns</a>${sous.join(' · ')}<button type="button" class="linklike" data-a="renommer">✎ Renommer</button></div>`
       + '<section class="card sf-cd-res">'
       + `<div class="sf-cd-r"><div class="sf-cd-rl">Ouverture</div><div class="sf-cd-rv"><input type="date" class="sf-cd-ouv${ouv ? '' : ' is-vide'}" value="${esc(ouv || '')}" data-dt="ouverture" data-f="ouv" aria-label="Date d’ouverture">`
       + `${ouvJ()}</div></div>${resume(c, prochain)}</section>`
@@ -440,7 +440,7 @@
   }
   function vueModele() {
     if (!S.modele) return `<div class="card"><p class="error">${esc(S.pErr || 'Modèle illisible.')}</p></div>`;
-    return `<div class="sf-cd-sous sf-petit sf-mut"><a class="linklike sf-cd-retour" href="#taches">‹ Tous les countdowns</a><span title="Les countdowns déjà créés ne changent pas : le modèle sert aux prochains contrats signés">${pluriel(S.modele.points.length, 'point', 'points')} · dates en jours avant l’ouverture</span></div>`
+    return `<div class="sf-cd-sous sf-petit sf-mut"><a class="linklike sf-cd-retour" href="${SF.lien('taches')}">‹ Tous les countdowns</a><span title="Les countdowns déjà créés ne changent pas : le modèle sert aux prochains contrats signés">${pluriel(S.modele.points.length, 'point', 'points')} · dates en jours avant l’ouverture</span></div>`
       + `<section class="card sf-cd-tab"><div class="sf-cd-defile sf-cd-defile--m">${entetesColonnes()}<div id="sf-cd-corps">${corps()}</div></div></section>`;
   }
 

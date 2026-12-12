@@ -48,7 +48,7 @@
       : !cd ? '<span class="sf-mut">—</span>'
         : app.accesEnvoye ? `<span class="sf-mut" title="Accès envoyé le ${esc(SF.fD(app.accesEnvoye))}">aucun appareil</span>`
           : '<span class="sf-or">PIN pas envoyé</span>';
-    return `<a class="sf-ligne is-lien" href="#dossier?id=${+d.id}">`
+    return `<a class="sf-ligne is-lien" href="${SF.lien('dossier', { id: +d.id })}">`
       + cel('nom', `<span class="sf-nom">${esc(d.nom)}</span><small class="sf-mut">${esc(d.ville || '—')}</small>`, 'sf-c--deux')
       + cel('signe', esc(SF.fDc(d.signeLe)))
       + cel('ouv', ouv) + cel('etape', etape) + cel('cd', countdown) + cel('fo', formation) + cel('ex', examen) + cel('app', application, 'sf-petit sf-app')
@@ -126,9 +126,9 @@
       const parJour = {};
       const ajouter = (date, html, titre) => { const k = String(date).slice(0, 10); (parJour[k] = parJour[k] || []).push([html, titre]); };
       (r.ouvertures || []).forEach(o => ajouter(o.date,
-        `<a class="sf-ag-ouv" href="#dossier?id=${+o.dossierId}">Ouverture · ${esc(o.ville || o.nom)}</a>`, `Ouverture · ${o.nom}`));
+        `<a class="sf-ag-ouv" href="${SF.lien('dossier', { id: +o.dossierId })}">Ouverture · ${esc(o.ville || o.nom)}</a>`, `Ouverture · ${o.nom}`));
       (r.points || []).forEach(p => ajouter(p.date,
-        `<a class="sf-ag-pt${p.retard ? ' is-retard' : ''}${p.statut === 'done' ? ' is-fait' : ''}" href="#dossier?id=${+p.dossierId}" title="${esc(p.nom + ' · ' + p.titre + (p.retard ? ' · en retard' : p.statut === 'done' ? ' · fait' : ''))}">${esc((p.ville || p.nom) + ' · ' + p.titre)}</a>`,
+        `<a class="sf-ag-pt${p.retard ? ' is-retard' : ''}${p.statut === 'done' ? ' is-fait' : ''}" href="${SF.lien('dossier', { id: +p.dossierId })}" title="${esc(p.nom + ' · ' + p.titre + (p.retard ? ' · en retard' : p.statut === 'done' ? ' · fait' : ''))}">${esc((p.ville || p.nom) + ' · ' + p.titre)}</a>`,
         `${p.nom} · ${p.titre}`));
       const premier = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;   // lundi = 0
       const nb = new Date(Date.UTC(a, m, 0)).getUTCDate();

@@ -273,14 +273,14 @@
       + `<div>${envoye}</div>`
       + `<div class="sf-app-l"><button type="button" class="linklike" data-a="copier"${p.lienDirect ? '' : ' disabled'}>Copier le lien</button>`
       + '<button type="button" class="linklike" data-a="acces">Renvoyer l’accès</button></div></div></div>'
-      + `<a class="linklike sf-d-lien" href="#application?id=${+S.id}">Régler l’application ›</a>`;
+      + `<a class="linklike sf-d-lien" href="${SF.lien('application', { id: +S.id })}">Régler l’application ›</a>`;
   }
   const RESP = { franchise: 'Franchisé', atelier: 'L’Atelier By', ensemble: 'Ensemble' };
   const respDe = p => (RESP[p.resp] || '') + (p.respNom && p.resp !== 'franchise' ? ' · ' + p.respNom : '');
   function carteCountdown() {
     const cd = S.v.countdown;
     const h = i => `<div class="sf-h3">Countdown${i ? `<i>${esc(i)}</i>` : ''}</div>`;
-    if (!cd) return h('') + '<div class="vide">Pas encore de countdown.</div><a class="linklike sf-d-lien" href="#taches">Countdown et tâches ›</a>';
+    if (!cd) return h('') + `<div class="vide">Pas encore de countdown.</div><a class="linklike sf-d-lien" href="${SF.lien('taches')}">Countdown et tâches ›</a>`;
     const p = S.cd;
     if (!p) return h('') + (S.cdErr ? `<p class="error">${esc(S.cdErr)}</p>` : '<div class="vide">Chargement…</div>');
     const pts = (p.points || []).filter(x => x.statut !== 'done' && x.statut !== 'na' && x.type !== 'J').map(x => {
@@ -299,7 +299,7 @@
     }).join('');
     return h([retard ? retard + ' en retard' : '', semaine ? semaine + ' cette semaine' : ''].filter(Boolean).join(' · '))
       + (lignes || '<div class="vide">Aucun point à venir.</div>')
-      + `<a class="linklike sf-d-lien" href="#taches?id=${+cd.id}">Ouvrir le countdown ›</a>`;
+      + `<a class="linklike sf-d-lien" href="${SF.lien('taches', { id: +cd.id })}">Ouvrir le countdown ›</a>`;
   }
   function carteFormateurs() {
     const h = '<div class="sf-h3">Formateurs de ce dossier</div>';

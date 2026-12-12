@@ -57,7 +57,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   rail, routage `#vue?cle=val`, états) puis un fichier par groupe d'écrans (`ecr-*.js`, `SF.vue(…)`). Banc local :
   `formation/tools/suivi_franchise/banc.php` (sème une base de développement désignée par `COCKPIT_DB_*`, imprime
   l'adresse signée) ; captures : `node formation/tools/suivi_franchise/captures.cjs` (Playwright, chaque écran de
-  `ECRANS`, PNG dans `docs/maquettes/suivi-franchise/captures/`). Tests serveur : `formation/bin/tests_suivi_franchise.php`
-  (base MySQL `SF_TEST_DSN`) et `php formation/bin/sf_port_verifier.php`.
+  `ECRANS`, page par page, PNG dans `docs/maquettes/suivi-franchise/captures/`). Tests serveur :
+  `formation/bin/tests_suivi_franchise.php` (base MySQL `SF_TEST_DSN`) et `php formation/bin/sf_port_verifier.php`.
+- **Formation des candidats** (12/12/2026, décision du propriétaire : à part du Suivi franchisé, et pas le Portail de
+  formation `/formation/` — « pour ne pas le mélanger avec la formation ») : la page `public/formation-candidats/` servie à
+  `/formation-candidats/` (alias Apache à côté de celui de `/suivi-franchise/`, même API à côté d'elle, même identité :
+  cookie `sf_qui`, chemin `/`). Elle n'a que son `index.html` : feuilles, logo, noyau et écrans sont ceux du Suivi
+  franchisé, chargés en `../suivi-franchise/…`. Rail : Candidats en formation · Formateurs · Examens théoriques ·
+  Renouvellements ; « Régler l'application » et Équipes des magasins restent au Suivi franchisé. Chaque page déclare
+  `window.SF_PAGE` (son rail, ses écrans, ses liens, ses compteurs) avant `sf.js` ; un écran pointe vers un autre par
+  `SF.lien(vue, params)` (`#vue?…` sur la même page, `../<page>/#vue?…` sur l'autre : le noyau sait où vit chaque vue,
+  `ECRANS` de `sf.js`), jamais un chemin écrit à la main.
 - **Tests** : `php formation/bin/tests_formation.php`, `php formation/bin/tests_manuel_chiffres.php`, `php formation/bin/tests_mediatheque.php`,
   `php formation/bin/tests_manuels_magasin.php`, `php formation/bin/tests_equipe_ia.php` (il lance le vrai code de Troop sur une base neuve).

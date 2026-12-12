@@ -1,4 +1,5 @@
-/* Le Suivi franchisé (12/12/2026) — les écrans « Examens théoriques », « Renouvellements » et « Équipes des magasins » :
+/* Le Suivi franchisé (12/12/2026) — les écrans « Examens théoriques », « Renouvellements » (page Formation des candidats,
+ * /formation-candidats/) et « Équipes des magasins » (Suivi franchisé) :
  * les onglets « Par dossier » et « Examen et renouvellements » de l'écran Guides du CRM (VueGuides.tsx) réécrits sans
  * changer ce qu'ils font, répartis en trois écrans. Le pack de signature reste au CRM ; les règles d'étape sont dans
  * les Réglages (Task 12).
@@ -56,7 +57,7 @@
   /** Les compteurs du rail, relus après un geste (examens à ouvrir, renouvellements dans les 30 jours). */
   const relireCompteurs = () => SF.api('GET', '/dossiers?filtre=encours').then(r => SF.compteurs(r.compteurs), () => {});
   const lienDossier = (st, nom) => (st.lignes && st.lignes[nom]
-    ? `<a class="sf-nom sf-cd-lien" href="#dossier?id=${+st.lignes[nom].id}" title="Ouvrir le dossier">${esc(nom)}</a>` : `<span class="sf-nom">${esc(nom)}</span>`);
+    ? `<a class="sf-nom sf-cd-lien" href="${SF.lien('dossier', { id: +st.lignes[nom].id })}" title="Ouvrir le dossier">${esc(nom)}</a>` : `<span class="sf-nom">${esc(nom)}</span>`);
 
   /** L'écran : la lecture, puis `rendre` (ou l'erreur et « Réessayer »). `etat` = l'état neuf de l'écran. */
   function ecran(titre, kicker, etat, poser, rendre) {
