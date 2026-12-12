@@ -6376,6 +6376,14 @@
   Les questions restent en BROUILLON : à relire et valider dans le portail de formation. Le fichier de départ du
   Cockpit (`formation/data/formation/examens/questions.json`, lu seulement par une base vide) n'a pas la NL.
   Contrôle des supports de formation : workflow « Formation — langues » (`tools/diag-formation-langues.php`).
+- **Les 189 questions VALIDÉES** (client, 12 déc. 2026 : « valide les 189 questions dans le portail de formation ») :
+  workflow « Examens — valider » (`examens-valider.yml`, `tools/examens-valider.php`, mode dans
+  `tools/examens-valider.mode`) — la MÊME règle que « Valider » du portail (`wr_ex_statut` : contrôle `exManque`, statut
+  `validee`, empreinte de la source : article du contrat rendu par `exm_sources_contrat`, contenu FR du standard ; fidélité,
+  guide et autre sans empreinte, comme le portail tant que la route du programme de fidélité manque). Fait le 12/12/2026 :
+  189 validées (10 bloquantes), 136 sources suivies par la relecture mensuelle (68 contrat, 68 standards) ; 5 renvoient
+  à des check-lists absentes du Manuel (CHK-WKL-004 / 005 : Q-HYG-011, Q-OUV-009, Q-OUV-014, Q-OUV-016, Q-PER-011) et ne
+  sont pas suivies. `valide_par` = « Siège — validation groupée (12/12/2026) ».
 
 ## Français et néerlandais bien séparés dans les documents (26 nov. 2026)
 
