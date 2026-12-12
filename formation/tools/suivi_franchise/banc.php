@@ -20,9 +20,17 @@ declare(strict_types=1);
  *   --vider         retire tout ce que le banc a semé (et remet sf.actif, l'adresse du CRM, le jeton de service et les
  *                   règles d'étape comme avant lui).
  *   --actif=0|1     pose seulement sf.actif (l'écran « pas encore en service » des captures).
+ *   --infos         ne change rien : imprime les lignes ci-dessous pour la base déjà semée (la recette des applications,
+ *                   captures_apps.cjs, la lit sans semer à nouveau : le banc éteint par --actif=0 le reste).
+ *   --essais        retire seulement les essais de PIN faits depuis cette machine (127.0.0.1, ::1 : le serveur de
+ *                   développement) — la limite de 5 erreurs en 15 minutes ne bloque pas une recette relancée.
  *
- * Imprime « Dossiers : {nom: id} » (les captures ouvrent #dossier?id=…), « Countdowns : {nom: id} » (#taches?id=…), puis en dernière ligne l'adresse signée
+ * Imprime « Dossiers : {nom: id} » (les captures ouvrent #dossier?id=…), « Countdowns : {nom: id} » (#taches?id=…),
+ * « PIN : <PIN du dossier Hugo Essai> », « App : <adresse>/suivi-franchise/app/#pin=<PIN> » (l'application du franchisé),
+ * « Formateur : <adresse>/suivi-franchise/formation/#f=<jeton> » (Anne Formatrice, blocs 1 à 6), « Candidat :
+ * <adresse>/suivi-franchise/formation/#c=<jeton> » (Hugo Essai), puis en dernière ligne l'adresse signée
  * `<adresse>/suivi-franchise/?de=<jeton>` (Pierre B. · Recrutement & développement, 10 minutes : le jeton que sf_qui_verifie lit).
+ * Le countdown de Hugo porte une annexe PDF (au point « Plans de l’aménagement validés ») : l'onglet Documents de l'app.
  *
  * Garde-fous : la base est celle de COCKPIT_DB_NAME (obligatoire), sur cette machine ; le banc refuse si la configuration
  * du cockpit en désigne une autre (shared/config/config.php), et si la base porte des étapes ou des dossiers du suivi
@@ -84,12 +92,53 @@ $poser = static function (string $cle, string $valeur): void {
     settingEcrire($cle, $valeur);
 };
 
-if ($actifSeul !== null) {
+/** Les essais de PIN faits depuis cette machine (le serveur de développement : REMOTE_ADDR 127.0.0.1 ou ::1) : retirés. */
+$retirerEssais = static function (): int {
+    try {
+        $st = Db::pdo()->prepare('DELETE FROM for_cdn_pin_essais WHERE ip_hash IN (?, ?)');
+        $st->execute([hash('sha256', 'cdn-ip:127.0.0.1'), hash('sha256', 'cdn-ip:::1')]);
+        return $st->rowCount();
+    } catch (Throwable $e) { return 0; }   // table pas encore créée
+};
+
+/** Les lignes que lisent les captures (voir l'en-tête), pour la base semée décrite par la note `sf.banc`. */
+$imprimer = static function (array $n) use ($dire, $adresse): void {
+    $pdo = Db::pdo();
+    $dire('Dossiers : ' . json_encode(array_combine($n['noms'] ?? [], $n['dossiers'] ?? []), JSON_UNESCAPED_UNICODE));
+    $cd = [];
+    $ids = array_map('intval', $n['countdowns'] ?? []);
+    if ($ids) {
+        foreach ($pdo->query('SELECT id, prospect, pin FROM for_cdn_projets WHERE id IN (' . implode(',', $ids) . ') ORDER BY id') as $r) {
+            $cd[(string) $r['prospect']] = ['id' => (int) $r['id'], 'pin' => (string) $r['pin']];
+        }
+    }
+    $dire('Countdowns : ' . json_encode((object) array_map(static fn ($x) => $x['id'], $cd), JSON_UNESCAPED_UNICODE));
+    $pin = $cd['Hugo Essai']['pin'] ?? '';
+    $dire('PIN : ' . $pin);
+    $dire('App : ' . $adresse . '/suivi-franchise/app/#pin=' . $pin);
+    $f = Db::row('SELECT token FROM for_fmt_formateurs WHERE nom = ?', ['Anne Formatrice']);
+    $dire('Formateur : ' . $adresse . '/suivi-franchise/formation/#f=' . ($f['token'] ?? ''));
+    $c = Db::row('SELECT token FROM for_fmt_suivis WHERE prospect = ?', ['Hugo Essai']);
+    $dire('Candidat : ' . $adresse . '/suivi-franchise/formation/#c=' . ($c['token'] ?? ''));
+};
+
+if ($actifSeul !== null || in_array('--infos', $args, true) || in_array('--essais', $args, true)) {
     // Seulement sur une base que le banc a semée.
     try { $seme = Db::row('SELECT 1 AS x FROM ceo_app_setting WHERE `key` = ?', ['sf.banc']) !== null; } catch (Throwable $e) { $seme = false; }
-    if (!$seme) { $arret("la base $nomBase n'a pas été semée par le banc : sf.actif n'est pas touché."); }
-    $poser('sf.actif', $actifSeul);
-    $dire("sf.actif = '$actifSeul' sur la base $nomBase.");
+    if (!$seme) { $arret("la base $nomBase n'a pas été semée par le banc (lancez banc.php sans option) : rien n'est touché."); }
+    if (in_array('--essais', $args, true)) { $dire('Essais de PIN de cette machine retirés : ' . $retirerEssais() . '.'); }
+    if ($actifSeul !== null) {
+        $poser('sf.actif', $actifSeul);
+        $dire("sf.actif = '$actifSeul' sur la base $nomBase.");
+    }
+    if (in_array('--infos', $args, true)) {
+        $note = setting('sf.banc');
+        if (!is_array($note)) { $arret('la note sf.banc est illisible.'); }
+        require $racine . '/formation/src/suivi_franchise/routes.php';
+        sfCharger();
+        $imprimer($note);
+        $dire($adresse . '/suivi-franchise/?de=' . rawurlencode(SuiviFranchise\sf_jeton_faire('Pierre B.', 'Recrutement & développement', time() + 600)));
+    }
     exit(0);
 }
 
@@ -133,6 +182,7 @@ $retirer = static function (array $n) use ($pdo, $nomBase): int {
     $dans('for_fmt_formateurs', 'id', $n['formateurs'] ?? []);
     $dans('for_exam_question', 'code', $n['examQuestions'] ?? []);
     $dans('for_exam_theme', 'code', $n['examThemes'] ?? []);
+    $dans('for_cdn_pieces', 'id', $n['pieces'] ?? []);   // rattachées à un point (cible_id), pas au countdown
     return $tot;
 };
 
@@ -141,6 +191,7 @@ if ($note !== null) {
     $dire("Retiré ce que le banc avait semé : $n lignes.");
 }
 if ($vider) {
+    $retirerEssais();   // les essais de PIN des recettes (serveur de développement)
     if ($note !== null) {
         $poser('sf.actif', (string) ($note['actifAvant'] ?? ''));
         if (!empty($note['crmUrl'])) { $poser('sf.crm_public_url', ''); }
@@ -159,7 +210,7 @@ foreach (['for_sf_etapes' => 'des étapes', 'for_sf_dossiers' => 'des dossiers']
 }
 
 // --- semer ------------------------------------------------------------------------------------------------------------
-$neuf = ['etapes' => [], 'dossiers' => [], 'countdowns' => [], 'formateurs' => [], 'noms' => [], 'examThemes' => [], 'examQuestions' => [],
+$neuf = ['etapes' => [], 'dossiers' => [], 'countdowns' => [], 'formateurs' => [], 'noms' => [], 'examThemes' => [], 'examQuestions' => [], 'pieces' => [],
     'actifAvant' => $note['actifAvant'] ?? (string) (setting('sf.actif') ?? ''), 'crmUrl' => $note['crmUrl'] ?? false, 'jeton' => $note['jeton'] ?? false,
     // Les règles d'étape d'avant le banc (valeur brute, null = absentes) : gardées d'un semis à l'autre, remises par --vider.
     'reglesAvant' => $note !== null && array_key_exists('reglesAvant', $note) ? $note['reglesAvant'] : $reglesLues()];
@@ -221,7 +272,6 @@ $dossiers = [
         [], 'arrete', 'Projet abandonné par le candidat', null],
 ];
 $projet = $pdo->prepare('INSERT INTO for_cdn_projets (prospect, nom, ouverture, consultant, created_by, pin, pin_le) VALUES (?, ?, ?, ?, ?, ?, ?)');
-$cdNoms = [];   // {nom du dossier: id de son countdown} (les captures ouvrent #taches?id=…)
 $point = $pdo->prepare('INSERT INTO for_cdn_points (projet_id, position, n, ligne, titre, type, date, j_avant, resp, statut, fait_le, fait_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 foreach ($dossiers as [$cand, $nom, $email, $tel, $lang, $ville, $signe, $idx, $dates, $jalons, $statut, $motif, $ouvreDans]) {
     $dossier->execute([$cand, $nom, $email, $tel, $lang, $ville, 'Pierre B.', $signe, $idx, json_encode((object) $dates), json_encode((object) $jalons, JSON_UNESCAPED_UNICODE),
@@ -233,7 +283,6 @@ foreach ($dossiers as [$cand, $nom, $email, $tel, $lang, $ville, $signe, $idx, $
     $projet->execute([$nom, "L’Atelier By $ville", $jour($ouvreDans), 'Pierre B.', 'banc', $pin, $maintenant]);
     $pid = (int) $pdo->lastInsertId();
     $neuf['countdowns'][] = $pid;
-    $cdNoms[$nom] = $pid;
     // Faits, en retard, à dater, à venir — et le jalon d'ouverture. j_avant = jours depuis l'ouverture, négatif avant elle
     // (cdn_dater : date = ouverture + j_avant) : poser l'ouverture ou « ↺ » redonne la date semée.
     $points = [
@@ -249,6 +298,14 @@ foreach ($dossiers as [$cand, $nom, $email, $tel, $lang, $ville, $signe, $idx, $
     foreach ($points as $k => [$ligne, $titre, $type, $dans, $resp, $st]) {
         $point->execute([$pid, $k + 1, $k + 1, $ligne, $titre, $type, $dans === null ? null : $jour($dans), $dans === null ? null : $dans - $ouvreDans, $resp, $st,
             $st === 'done' ? $jour($dans) . ' 10:00:00' : null, $st === 'done' ? $par : null]);
+        // Une annexe PDF au point des plans de Hugo (l'onglet Documents de l'app, « une annexe s'ouvre » de captures_apps.cjs).
+        if ($nom === 'Hugo Essai' && $k === 2) {
+            $pdf = "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
+                . "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
+            $pdo->prepare("INSERT INTO for_cdn_pieces (cible, cible_id, nom, mime, taille, data, created_by) VALUES ('point', ?, ?, 'application/pdf', ?, ?, 'banc')")
+                ->execute([(int) $pdo->lastInsertId(), 'Plan de l’aménagement (banc).pdf', strlen($pdf), $pdf]);
+            $neuf['pieces'][] = (int) $pdo->lastInsertId();
+        }
     }
 }
 
@@ -272,6 +329,9 @@ foreach ($neuf['dossiers'] as $did) {
         $designer->execute($n <= 6 ? [$did, $n, 'Anne Formatrice', 'anne.formatrice@exemple.test'] : [$did, $n, 'Marc Formateur', 'marc.formateur@exemple.test']);
     }
 }
+
+// Le lien de l'application de formation de Hugo (#c=, captures_apps.cjs) : son jeton de candidat suivi.
+$pdo->prepare('INSERT INTO for_fmt_suivis (prospect, token, ajoute, cree_le) VALUES (?, ?, 0, ?)')->execute(['Hugo Essai', bin2hex(random_bytes(16)), $maintenant]);
 
 // Un bloc validé et signé (Camille, bloc 1, par Anne) : « ✓ date · acquis/total » dans Candidats en formation.
 $bloc1 = (require $racine . '/formation/src/suivi_franchise/formation_blocs.php')[0];
@@ -326,7 +386,8 @@ settingEcrire('sf.actif', '1');
 $pdo->commit();
 $dire('Semé : ' . count($neuf['etapes']) . ' étapes, ' . count($neuf['dossiers']) . ' dossiers (un arrêté), ' . count($neuf['countdowns'])
     . ' countdowns, 3 lignes de fil, ' . count($neuf['formateurs']) . " formateurs (désignés sur les blocs), un examen théorique, une équipe ; sf.actif = '1' (base $nomBase).");
-// Les ids des dossiers semés, par nom (les captures ouvrent #dossier?id=…) ; l'adresse signée reste la DERNIÈRE ligne.
-$dire('Dossiers : ' . json_encode(array_combine($neuf['noms'], $neuf['dossiers']), JSON_UNESCAPED_UNICODE));
-$dire('Countdowns : ' . json_encode((object) $cdNoms, JSON_UNESCAPED_UNICODE));
+$retirerEssais();
+// Les ids des dossiers semés, par nom (les captures ouvrent #dossier?id=…), le PIN de Hugo, les liens des deux
+// applications ; l'adresse signée reste la DERNIÈRE ligne.
+$imprimer($neuf);
 $dire($adresse . '/suivi-franchise/?de=' . rawurlencode(SuiviFranchise\sf_jeton_faire('Pierre B.', 'Recrutement & développement', time() + 600)));
