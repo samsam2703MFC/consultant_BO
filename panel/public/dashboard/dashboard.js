@@ -6755,9 +6755,10 @@
     // gamme ») : le bloc ouvert, la catégorie ouverte (et toute montrée), la recherche, les catégories entières (« La gamme »
     // avec leurs trois plus vendus), et les produits demandés dans le chat (`chat` : {ids, sansPrix, attente}).
     autre: true, cat: null, catTout: false, q: '', qFocus: null, gammes: [], chat: null,
-    // Tout ce qui est lié au produit (12/12/2026, maquette docs/maquettes/posts-tout-du-produit, « 1 oui 2 non 3 clic ») : le
-    // produit ouvert (`lie`), ses illustrations lues au clic (`ill` : {etat, d, err}), l'illustration choisie (`illus`, une clé).
-    lie: null, ill: {}, illus: {} };
+    // Tout ce qui est lié au produit (12/12/2026, maquettes docs/maquettes/posts-tout-du-produit puis lie-toujours-ouvert : toujours
+    // ouvert sous chaque produit) : ses illustrations (`ill` : {etat, d, err}, lues à l'affichage, trois à la fois : `illFile`,
+    // `illEnCours`), l'illustration choisie (`illus`, une clé).
+    ill: {}, illus: {}, illFile: [], illEnCours: 0 };
   const IPV_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'menu', 'illus', 'sansCadeau', 'sansPastille'];
   /** Ce qui part d'un post : ses champs (IPV_CHAMPS) ; la promotion par son seul n°, « sans prix » seulement s'il est vrai.
@@ -6798,8 +6799,11 @@
   const ipvMises = () => (IPV.d && IPV.d.mises) || [];
   /** Les produits d'un post « La gamme », par leur nom. */
   const ipvNomsGamme = p => (p.produits || []).map(id => (ipvProduits()[id] || {}).nom || id).join(', ');
-  const ipvLong = j => { const d = iapD(j); return IPV_JOURS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; };
-  const ipvCourt = j => { const d = iapD(j); return d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; };
+  // Une date d'une autre année que l'année en cours porte son année (12/12/2026, maquette docs/maquettes/lie-toujours-ouvert :
+  // « au 5 décembre » se lisait comme dans une semaine pour une promotion qui finit en 2028).
+  const ipvAn = d => d.getUTCFullYear() !== new Date().getFullYear() ? ' ' + d.getUTCFullYear() : '';
+  const ipvLong = j => { const d = iapD(j); return IPV_JOURS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()] + ipvAn(d); };
+  const ipvCourt = j => { const d = iapD(j); return d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()] + ipvAn(d); };
   const ipvEuros = v => (Math.abs(v - Math.round(v)) < 0.005 ? String(Math.round(v)) : v.toFixed(2).replace('.', ',')) + ' €';
   const ipvProduits = () => { const o = {}; ((IPV.d && IPV.d.sources) || []).forEach(s => s.produits.forEach(p => { if (!o[p.id]) { o[p.id] = Object.assign({ src: s }, p); } })); return o; };
   const ipvModele = id => ((IPV.cal && IPV.cal.modeles) || []).find(m => m.id === id) || null;
@@ -7055,7 +7059,7 @@
     return { n, parProduit, gamme, promo, avecPromo, total: parProduit + gamme + promo };
   }
   function ipvEcranProduits() {
-    IPV.lieVu = false;
+    IPV.lieVus = new Set();
     if (IPV.etat === 'ko') { return `<h2>Que mettent vos posts en avant ?</h2><p class="ko">${esc(IPV.err)}</p><div class="ia-pied-posts"><span></span><span class="b"><button type="button" class="db-btn" data-ipvrelire="1">Relire</button></span></div>`; }
     if (IPV.etat !== 'pret' || !IPV.d) { return `<h2>Que mettent vos posts en avant ?</h2><p class="m">Je lis la gamme en cours et les campagnes du réseau…</p>`; }
     const d = IPV.d, nonLus = (d.lus || []).filter(l => !l.lu).map(l => `${l.nom} : ${l.detail || 'pas lues'}`);
@@ -7098,11 +7102,12 @@
     const promoL = x ? `<span class="pr-promo">${agTxt(`${x.cadeau && x.cadeau.phrase ? x.cadeau.phrase : (x.court || x.nom) + ' du réseau'}, ${ipvPromoQuand(x)}${pp.length > 1 ? ` · et ${pp.length - 1} autre${iapS(pp.length - 1)}` : ''}${mm.length ? ` · ${mm.length} menu${iapS(mm.length)}` : ''}`)}</span>`
       : mm.length ? `<span class="pr-promo">${agTxt(`${mm.length} menu${iapS(mm.length)} TF Buddy`)}</span>` : '';
     // Sans photo, ni dans la médiathèque ni sur le webshop (12/12/2026, maquette posts-sans-photo) : en gris, pas cochable.
-    if (p.sansPhoto) { return `<label class="ipv-pr sans" title="Ajoutez une photo dans la médiathèque de TF Buddy"><input type="checkbox" disabled><span>${agTxt(p.nom)}<small>pas de photo</small></span></label>`; }
-    // « Tout ce qui est lié › » (12/12/2026) : un bouton dans la carte (il ne coche rien), le bloc dessous, une fois par écran.
-    const ouvert = IPV.lie === p.id && !IPV.lieVu;
-    if (ouvert) { IPV.lieVu = true; }
-    return `<label class="ipv-pr${on ? ' on' : ''}"><input type="checkbox" data-ipvpr="${esc(p.id)}"${on ? ' checked' : ''}>${p.photo ? `<img alt="" src="${esc(p.photo)}">` : ''}<span>${agTxt(p.nom)}<small>${p.prix ? agTxt(p.prix + ' €') : ''}${promoL}</small><button type="button" class="pr-lie" data-ipvlie="${esc(p.id)}" aria-expanded="${ouvert}">${ouvert ? 'Refermer ‹' : 'Tout ce qui est lié ›'}</button></span></label>${ouvert ? ipvLie(p) : ''}`;
+    if (p.sansPhoto) { return `<div class="ipv-prl sans"><label class="ipv-pr sans" title="Ajoutez une photo dans la médiathèque de TF Buddy"><input type="checkbox" disabled><span>${agTxt(p.nom)}<small>pas de photo</small></span></label></div>`; }
+    // Tout ce qui est lié, toujours ouvert sous la carte, dans le même cadre (12/12/2026, maquette lie-toujours-ouvert, Sam :
+    // « always open it ») ; un produit montré deux fois (le chat et sa gamme) ne l'a que la première fois.
+    const lie = !IPV.lieVus || !IPV.lieVus.has(p.id);
+    if (IPV.lieVus) { IPV.lieVus.add(p.id); }
+    return `<div class="ipv-prl${on ? ' on' : ''}"><label class="ipv-pr${on ? ' on' : ''}"><input type="checkbox" data-ipvpr="${esc(p.id)}"${on ? ' checked' : ''}>${p.photo ? `<img alt="" src="${esc(p.photo)}">` : ''}<span>${agTxt(p.nom)}<small>${p.prix ? agTxt(p.prix + ' €') : ''}${promoL}</small></span></label>${lie ? ipvLie(p) : ''}</div>`;
   }
   /* --- Tout ce qui est lié au produit (12/12/2026, Sam : « il doit montrer tout ce qui est lié au produit (menu, promotion,
    * campagne, illustration) » ; maquette docs/maquettes/posts-tout-du-produit, « 1 oui 2 non 3 clic ») : sous la carte, d'un
@@ -7115,12 +7120,32 @@
     IPV.coches.forEach(id => { if (IPV.illus[id]) { o[id] = IPV.illus[id]; } });
     return Object.keys(o).length ? { illus: o } : {};
   }
-  function ipvLireIllus(id) {
+  /** Les illustrations d'un produit montré : mises en file (rien n'est lu pendant le dessin), trois lectures à la fois. */
+  function ipvIllusFile(id) {
+    if (IPV.ill[id] || IPV.illFile.includes(id)) { return; }
+    IPV.illFile.push(id);
+    setTimeout(ipvIllusSuite, 0);
+  }
+  function ipvIllusSuite() {
+    while (IPV.illEnCours < 3 && IPV.illFile.length) {
+      const id = IPV.illFile.shift();
+      if (IPV.ill[id]) { continue; }
+      ipvLireIllus(id, true);
+    }
+  }
+  let ipvIllusRendu = 0;
+  function ipvLireIllus(id, file) {
     const shop = IPV.shop;
-    IPV.ill[id] = { etat: 'lecture' }; ipvRendre();
+    IPV.ill[id] = { etat: 'lecture' }; IPV.illEnCours++;
+    if (!file) { ipvRendre(); }
     lire('/assistant/magasin/posts/illustrations?shop=' + encodeURIComponent(shop) + '&produit=' + encodeURIComponent(id))
       .then(d => { if (IPV.shop === shop) { IPV.ill[id] = { etat: 'pret', d }; } }, e => { if (IPV.shop === shop) { IPV.ill[id] = { etat: 'ko', err: e.message }; } })
-      .then(ipvRendre);
+      .then(() => {
+        IPV.illEnCours = Math.max(0, IPV.illEnCours - 1);
+        // Un seul redessin pour les lectures qui finissent ensemble.
+        clearTimeout(ipvIllusRendu); ipvIllusRendu = setTimeout(ipvRendre, 120);
+        ipvIllusSuite();
+      });
   }
   /** Une illustration choisie : gardée pour le produit, et les posts déjà prêts ou posés de ce produit redessinés avec elle. */
   function ipvIllusChoisir(id, cle) {
@@ -7146,6 +7171,7 @@
     // Où il est : la gamme en cours, les campagnes du réseau, sa catégorie du webshop (chaque source qui le porte).
     const ou = ((IPV.d && IPV.d.sources) || []).filter(s => s.produits.some(q => q.id === p.id)).map(s => s.type === 'gamme' ? `Gamme en cours « ${s.titre} »${s.au ? `, jusqu’au ${ipvLong(s.au)}` : ''}`
       : s.type === 'webshop' ? `Au webshop : « ${s.titre} »` : `Campagne du réseau « ${s.titre} »${s.du && s.au ? `, du ${ipvLong(s.du)} au ${ipvLong(s.au)}` : s.au ? `, jusqu’au ${ipvLong(s.au)}` : ''}`);
+    if (!IPV.ill[p.id]) { ipvIllusFile(p.id); }
     const I = IPV.ill[p.id] || { etat: 'lecture' };
     let illus;
     if (I.etat === 'ko') { illus = `<span class="ko">${esc(I.err || 'Les illustrations ne se lisent pas pour l’instant.')}</span> <button type="button" class="iab-lien" data-ipvillrelire="${esc(p.id)}">Relire</button>`; }
@@ -7160,7 +7186,7 @@
     }
     const nP = IPV.promos ? ipvPostsPromo(p.id) : [];
     const posts = `${IPV.nv} variation${iapS(IPV.nv)}${nP.length ? `, ${nP.length} post${iapS(nP.length)} en promotion ou en menu (${nP.join(', ')})` : ''}${IPV.coches.includes(p.id) ? '' : ' · s’il est coché'}`;
-    return `<div class="ipv-lie" role="region" aria-label="${esc('Lié à « ' + p.nom + ' »')}"><h5>${agTxt(`Lié à « ${p.nom} » dans TF Buddy`)}</h5><dl>
+    return `<div class="ipv-lie" role="region" aria-label="${esc('Lié à « ' + p.nom + ' » dans TF Buddy')}"><dl>
       <dt>Promotions</dt><dd>${promos}</dd><dt>Menus</dt><dd>${menus}</dd>
       <dt>Gamme et campagnes</dt><dd>${ou.length ? agTxt(ou.join(' · ')) : '<span class="m">—</span>'}</dd>
       <dt>Illustrations</dt><dd>${illus}</dd></dl>
@@ -7312,14 +7338,6 @@
     on('[data-ipvrelcal]', 'click', () => { IPV.msg = ''; ipvLireCalendrier(); });
     on('[data-ipvpr]', 'change', e => { const id = e.dataset.ipvpr; IPV.coches = e.checked ? IPV.coches.concat([id]).filter((x, i, a) => a.indexOf(x) === i) : IPV.coches.filter(x => x !== id); ipvRendre(); });
     on('[data-ipvnv]', 'click', e => { IPV.nv = +e.dataset.ipvnv; ipvRendre(); });
-    // Tout ce qui est lié au produit (12/12/2026) : le bouton est dans la carte, il ne coche rien.
-    b.querySelectorAll('[data-ipvlie]').forEach(e => e.addEventListener('click', ev => {
-      ev.preventDefault(); ev.stopPropagation();
-      const id = e.dataset.ipvlie;
-      IPV.lie = IPV.lie === id ? null : id;
-      if (IPV.lie && (!IPV.ill[id] || IPV.ill[id].etat === 'ko')) { ipvLireIllus(id); } else { ipvRendre(); }
-      const bt = document.querySelector(`[data-ipvlie="${CSS.escape(id)}"]`); if (bt) { bt.focus({ preventScroll: true }); }
-    }));
     on('[data-ipvillrelire]', 'click', e => ipvLireIllus(e.dataset.ipvillrelire));
     on('[data-ipvillus]', 'click', e => ipvIllusChoisir(e.dataset.ipvillus, e.dataset.cle));
     // Un autre produit (12/12/2026) : ouvrir le bloc, une catégorie, tout voir, chercher, toute une catégorie.
