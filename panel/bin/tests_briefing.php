@@ -67,6 +67,17 @@ verifie('vendeuse top', $v[0]['prenom'] === 'Julie' && $v[0]['mot'] === 'Top de 
 verifie('vendeuse marge inconnue', $v[1]['marge'] === null && $v[1]['mot'] !== 'Proposer les produits ci-dessous');
 verifie('vendeuse marge inconnue : mot', $v[1]['mot'] === 'Encore 0,12 article !');
 verifie('vendeuse sous 20 tickets absente', count($v) === 2);
+verifie('ton : Top de la semaine en ok', $v[0]['ton'] === 'ok');
+verifie('ton : un écart à combler en or', $v[1]['ton'] === 'or');
+$t = brfVendeuses([[1 => ['t' => 30, 'l' => 48, 'vCH' => 100.0, 'cC' => 20.0], 2 => ['t' => 30, 'l' => 36, 'vCH' => 100.0, 'cC' => 30.0],
+    3 => ['t' => 30, 'l' => 33, 'vCH' => 100.0, 'cC' => 40.0], 4 => ['t' => 30, 'l' => 30, 'vCH' => 100.0, 'cC' => 20.0]]],
+    [1 => ['prenom' => 'A'], 2 => ['prenom' => 'B'], 3 => ['prenom' => 'C', 'nouvelle' => true], 4 => ['prenom' => 'D']], 1.50, 75.0);
+$tons = array_combine(array_column($t, 'mot'), array_column($t, 'ton'));
+verifie('ton : Objectif atteint en ok, Bienvenue neutre, Belle marge et Proposer en or',
+    ($tons['Objectif atteint'] ?? null) === 'ok' && ($tons['Bienvenue !'] ?? null) === 'neutre'
+    && ($tons['Belle marge, encore 0,50 article !'] ?? null) === 'or' && ($tons['Proposer les produits ci-dessous'] ?? null) === 'or', json_encode($t));
+$t = brfVendeuses([[1 => ['t' => 30, 'l' => 36, 'vCH' => 100.0, 'cC' => 20.0]]], [1 => ['prenom' => 'A']], null, 70.0);
+verifie('ton : « Belle marge ! » sans objectif en or', $t[0]['mot'] === 'Belle marge !' && $t[0]['ton'] === 'or');
 verifie('top marge 2 par famille', count(brfTopMarge([['groupe' => 'Boulangerie · Pains', 'produits' => [
     ['nom' => 'A', 'vH' => 10.0, 'mH' => 8.1], ['nom' => 'B', 'vH' => 10.0, 'mH' => 7.9], ['nom' => 'C', 'vH' => 10.0, 'mH' => 7.0]]]])['Boulangerie']) === 2);
 verifie('mot sans objectif', !str_contains(brfMot(['trafic' => 'oui', 'clients' => 'oui', 'vendeuses' => 'presque',
@@ -75,6 +86,8 @@ verifie('mot : on vise l’objectif de CA de la semaine qui commence', str_conta
     'objectifPct' => null, 'top' => null, 'objectifSuivant' => 8900.0])['detail'], "Cette semaine, on vise 8\u{00A0}900 €."));
 verifie('mot : sans objectif de la semaine qui commence, pas de phrase', !str_contains(brfMot(['trafic' => null, 'clients' => null,
     'objectifPct' => null, 'top' => null, 'objectifSuivant' => null])['detail'], 'on vise'));
+verifie('mot : la marge de la top vendeuse sans décimale', str_contains(brfMot(['trafic' => null, 'clients' => null, 'objectifPct' => null,
+    'top' => ['prenom' => 'Julie', 'articles' => 1.6, 'marge' => 76.0], 'objectifSuivant' => null])['detail'], "1,60 article par ticket et 76 % de marge."));
 verifie('euros', brfEuros(8900) === "8\u{00A0}900 €");
 verifie('pourcent', brfPct(2.0) === '2,0 %');
 

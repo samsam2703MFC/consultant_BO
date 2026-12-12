@@ -91,7 +91,7 @@ function brfEcartArticles(float $v): string
     return number_format($v, 2, ',', '') . ($v < 2 ? ' article' : ' articles');
 }
 
-/** Les vendeuses de la semaine : somme des jours, 20 tickets au moins, triées par articles par ticket. */
+/** Les vendeuses de la semaine : somme des jours, 20 tickets au moins, triées par articles par ticket ; le ton du mot (ok · or · neutre) est celui que l'écran affiche. */
 function brfVendeuses(array $jours, array $prenoms, ?float $objectif, ?float $margeMagasin): array
 {
     $somme = [];
@@ -135,19 +135,19 @@ function brfVendeuses(array $jours, array $prenoms, ?float $objectif, ?float $ma
     foreach ($lignes as $i => &$l) {
         $belle = $l['marge'] !== null && ($margeMagasin === null || $l['marge'] >= $margeMagasin);
         if ($i === $top) {
-            [$l['mot'], $l['ton']] = ['Top de la semaine', 'or'];
+            [$l['mot'], $l['ton']] = ['Top de la semaine', 'ok'];
         } elseif ($objectif !== null && $l['articles'] >= $objectif) {
             [$l['mot'], $l['ton']] = ['Objectif atteint', 'ok'];
         } elseif (!empty($prenoms[$l['id']]['nouvelle'])) {
             $l['mot'] = 'Bienvenue !';
         } elseif ($objectif === null) {
-            $l['mot'] = $belle ? 'Belle marge !' : '';
+            [$l['mot'], $l['ton']] = $belle ? ['Belle marge !', 'or'] : ['', 'neutre'];
         } elseif ($belle) {
-            $l['mot'] = 'Belle marge, encore ' . brfEcartArticles($objectif - $l['articles']) . ' !';
+            [$l['mot'], $l['ton']] = ['Belle marge, encore ' . brfEcartArticles($objectif - $l['articles']) . ' !', 'or'];
         } elseif ($l['marge'] !== null) {
-            $l['mot'] = 'Proposer les produits ci-dessous';
+            [$l['mot'], $l['ton']] = ['Proposer les produits ci-dessous', 'or'];
         } else {
-            $l['mot'] = 'Encore ' . brfEcartArticles($objectif - $l['articles']) . ' !';
+            [$l['mot'], $l['ton']] = ['Encore ' . brfEcartArticles($objectif - $l['articles']) . ' !', 'or'];
         }
     }
     unset($l);
@@ -204,7 +204,7 @@ function brfMot(array $faits): array
     if (!empty($faits['top'])) {
         $t = $faits['top'];
         $morceaux[] = 'Top vendeuse de la semaine : ' . $t['prenom'] . ', ' . brfEcartArticles((float) $t['articles'])
-            . ' par ticket' . (($t['marge'] ?? null) !== null ? ' et ' . brfPct((float) $t['marge']) . ' de marge' : '') . '.';
+            . ' par ticket' . (($t['marge'] ?? null) !== null ? ' et ' . brfPct((float) $t['marge'], 0) . ' de marge' : '') . '.';
     }
     if (($faits['objectifSuivant'] ?? null) !== null) {
         $morceaux[] = 'Cette semaine, on vise ' . brfEuros((float) $faits['objectifSuivant']) . '.';

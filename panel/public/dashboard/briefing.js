@@ -206,12 +206,12 @@
       ${avis(c.meilleur, false)}${avis(c.plusBas, true)}</div>`;
   }
 
-  /** La couleur du mot d'une vendeuse (la maquette) : réussi en vert, l'écart à combler en or, la bienvenue en gris. */
+  /** La couleur du mot d'une vendeuse, celle que dit le serveur (`ton`) : ok en vert, or pour l'écart à combler, neutre en gris. */
   function tonVendeuse(l) {
     if (!l.mot) { return null; }
-    if (l.ton === 'ok' || l.ton === 'or') { return ['ok', 'var(--green)']; }
-    if (/^Bienvenue/.test(l.mot)) { return ['m', 'var(--faint)']; }
-    return ['or', 'var(--prize)'];
+    if (l.ton === 'ok') { return ['ok', 'var(--green)']; }
+    if (l.ton === 'or') { return ['or', 'var(--prize)']; }
+    return ['m', 'var(--faint)'];
   }
 
   function vendeuses(d) {
@@ -226,7 +226,7 @@
         const art = l.articles != null ? `${nf(l.articles, 2)}<span class="mini"><i style="width:${Math.min(100, l.articles / maxA * 100).toFixed(0)}%;background:var(--chart-real)"></i>${obj ? `<b style="left:${Math.min(98, obj / maxA * 100).toFixed(0)}%"></b>` : ''}</span>` : '—';
         const mg = l.marge != null ? `${pct(Math.round(l.marge), 0)}<span class="mini"><i style="width:${Math.max(0, Math.min(100, l.marge)).toFixed(0)}%;background:var(--green)"></i>${mag != null ? `<b style="left:${Math.max(0, Math.min(98, mag)).toFixed(0)}%"></b>` : ''}</span>` : '<span class="m">marge à venir</span>';
         const t = tonVendeuse(l);
-        return `<tr><td>${esc(l.prenom)}</td><td class="num">${art}</td><td class="num">${mg}</td><td class="mot${t ? ' ' + t[0] : ''}">${t ? `<span class="dot" style="background:${t[1]}"></span>${esc(l.mot)}` : ''}</td></tr>`;
+        return `<tr${l.mot === 'Top de la semaine' ? ' data-top="1"' : ''}><td>${esc(l.prenom)}</td><td class="num">${art}</td><td class="num">${mg}</td><td class="mot${t ? ' ' + t[0] : ''}">${t ? `<span class="dot" style="background:${t[1]}"></span>${esc(l.mot)}` : ''}</td></tr>`;
       }).join('');
       corps = L.length ? `<table><colgroup><col style="width:18%"><col style="width:24%"><col style="width:24%"><col style="width:34%"></colgroup><thead><tr><th>Vendeuse</th><th class="num">Articles par ticket${obj != null ? `<span class="bas">objectif ${nf(obj, 2)}</span>` : ''}</th><th class="num">Marge de ses ventes${mag != null ? `<span class="bas">magasin ${pct(Math.round(mag), 0)}</span>` : ''}</th><th>Cette semaine</th></tr></thead><tbody>${lignes}</tbody></table><div class="m brf-pied-note brf-autres" hidden></div>`
         : '<div class="m">Aucune vendeuse avec 20 tickets ou plus cette semaine.</div>';
@@ -349,10 +349,11 @@
     F.classList.add('brf-serre1');
     if (!deborde()) { return; }
     F.classList.add('brf-serre2');
-    let n = rangs.length;
-    while (deborde() && n > VENDEUSES_MIN) {
-      rangs[--n].hidden = true;
-      const reste = rangs.length - n;
+    // les dernières d'abord ; jamais la Top de la semaine
+    const cachables = rangs.filter(t => !t.hasAttribute('data-top'));
+    let montrees = rangs.length, reste = 0;
+    while (deborde() && montrees > VENDEUSES_MIN && cachables.length) {
+      cachables.pop().hidden = true; montrees--; reste++;
       if (autres) { autres.hidden = false; autres.textContent = 'et ' + reste + ' autre' + (reste > 1 ? 's' : '') + ' vendeuse' + (reste > 1 ? 's' : '') + ' cette semaine'; }
     }
   }
