@@ -171,6 +171,9 @@ function pvLignesJour(int $sid, string $jour, int &$cout, bool $force = false): 
         if ($id > 0) { $tickets[$id] = (int) ($t['id_employee'] ?? 0); }
     }
     $emp = [];
+    // La marge par vendeuse (briefing du lundi) : HT et coûts de recette lus une fois pour tout le jour.
+    $htMarge = function_exists('phHtProduit') ? phHtProduit($sid) : static fn ($id, float $v): float => $v / 1.06;
+    $coutsMarge = function_exists('coutsPanelMagasin') ? coutsPanelMagasin($sid) : [];
     // Les catégories (Queen of Tartes, Queen of Quiches, 06/10/2026) : les produits de chaque famille, par identifiant.
     // Les promos du panel (14/10/2026) : leurs produits, par identifiant ; leurs dates jouent au compte du mois.
     $idsDe = [];
@@ -189,13 +192,15 @@ function pvLignesJour(int $sid, string $jour, int &$cout, bool $force = false): 
             // partiel paierait des primes fausses.
             if (!is_array($t)) { return null; }
             $e = (int) ($t['id_employee'] ?? $tickets[$id]);
-            if (!isset($emp[$e])) { $emp[$e] = ['l' => 0, 't' => 0, 'c' => 0, 'cc' => [], 'tq' => 0.0, 'q' => []]; }
+            if (!isset($emp[$e])) { $emp[$e] = ['l' => 0, 't' => 0, 'c' => 0, 'cc' => [], 'tq' => 0.0, 'q' => [], 'vH' => 0.0, 'vCH' => 0.0, 'cC' => 0.0]; }
             $emp[$e]['t']++;
             // La règle maison : le nombre de LIGNES du ticket, pas la somme
             // des quantités — la même mesure que la table locale.
             $lignes = (array) ($t['products'] ?? []);
             $n = count($lignes);
             $emp[$e]['l'] += $n;
+            $m = pvMargeLignes($lignes, $sid, $htMarge, $coutsMarge);
+            foreach (['vH', 'vCH', 'cC'] as $kM) { $emp[$e][$kM] += $m[$kM]; }
             // La VENTE CROISÉE (primes de l'app worker, 06/10/2026) : un ticket à deux lignes ou plus.
             if ($n >= 2) {
                 $emp[$e]['c']++;
@@ -214,6 +219,7 @@ function pvLignesJour(int $sid, string $jour, int &$cout, bool $force = false): 
     }
     foreach ($emp as $e => $x) {
         $emp[$e]['tq'] = round($x['tq'], 2);
+        foreach (['vH', 'vCH', 'cC'] as $kM) { $emp[$e][$kM] = round($x[$kM], 2); }
         foreach ($x['q'] as $cleF => $v) { $emp[$e]['q'][$cleF] = round($v, 2); }
     }
     $cout += count($tickets);
@@ -223,14 +229,32 @@ function pvLignesJour(int $sid, string $jour, int &$cout, bool $force = false): 
     return $emp;
 }
 
-/** La version de la moisson : 1 = lignes et ventes croisées, 2 = + les pièces du concours, 3 = les pièces par famille (Queen of Tartes, Queen of Quiches). */
-const PV_LIGNES_VERSION = 3;
+/** La version de la moisson : 1 = lignes et ventes croisées, 2 = + les pièces du concours, 3 = les pièces par famille (Queen of Tartes, Queen of Quiches), 4 = + CA HT et coût de recette par vendeuse (marge du briefing du lundi). */
+const PV_LIGNES_VERSION = 4;
 
 /** La version d'un jour moissonné : celle gravée, sinon 1 s'il porte les ventes croisées, sinon 0. */
 function pvLignesVersion(array $entree): int
 {
     if (isset($entree['v'])) { return (int) $entree['v']; }
     return pvLignesAvecC((array) ($entree['e'] ?? [])) ? 1 : 0;
+}
+
+/**
+ * Le CA hors TVA et le coût de recette des lignes d'un ticket : « vH » = CA HT de toutes les lignes, « vCH » = CA HT
+ * des seules lignes dont le produit a un coût, « cC » = coût de ces lignes (coût unitaire × quantité). Une ligne sans
+ * coût compte dans « vH » mais pas dans la marge : on ne l'invente jamais.
+ */
+function pvMargeLignes(array $lignes, int $sid, callable $ht, array $couts): array
+{
+    $vH = 0.0; $vCH = 0.0; $cC = 0.0;
+    foreach ($lignes as $l) {
+        $pid = (int) ($l['id_product'] ?? 0);
+        $h = (float) $ht($pid, (float) ($l['total_gross_value_after_discount'] ?? 0));
+        $vH += $h;
+        $cu = $couts[$pid] ?? null;
+        if ($cu !== null && (float) $cu > 0) { $vCH += $h; $cC += (float) $cu * (float) ($l['quantity'] ?? 1); }
+    }
+    return ['vH' => $vH, 'cC' => $cC, 'vCH' => $vCH];
 }
 
 /**
