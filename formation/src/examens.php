@@ -432,7 +432,12 @@ function ep_ex_liste(): array
         $dern = Db::row('SELECT * FROM for_exam_releve ORDER BY id DESC LIMIT 1');
     }
     $qs = array_map('exQuestionOut', Db::rows('SELECT * FROM for_exam_question ORDER BY theme, code'));
-    $stats = function_exists('erpLireRecrutement') ? erpLireRecrutement('examens-stats', 8) : null;
+    // Les passages des candidats sont ici (for_exam_passage, Suivi franchisé) : lus sur place, plus par le Recrutement.
+    $stats = null;
+    try {
+        if (!function_exists('SuiviFranchise\\exm_stats')) { require_once __DIR__ . '/suivi_franchise/examens.php'; }
+        $stats = function_exists('SuiviFranchise\\exm_stats') ? json_decode((string) json_encode(\SuiviFranchise\exm_stats()), true) : null;
+    } catch (Throwable $e) { error_log('examens : statistiques des candidats illisibles — ' . $e->getMessage()); }
     $parQ = is_array($stats['questions'] ?? null) ? $stats['questions'] : [];
     foreach ($qs as &$q) { $s = $parQ[$q['code']] ?? null; $q['posee'] = is_array($s) ? (int) ($s['posee'] ?? 0) : null; $q['reussie'] = is_array($s) ? (int) ($s['reussie'] ?? 0) : null; }
     unset($q);

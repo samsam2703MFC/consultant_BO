@@ -33,7 +33,7 @@ $GLOBALS['REGL'] = []; $GLOBALS['CLES'] = []; $GLOBALS['JOURNAL'] = [];
 function setting(string $k, mixed $d = null): mixed { return $GLOBALS['REGL'][$k] ?? $d; }
 function settingEcrire(string $k, mixed $v): void { $GLOBALS['REGL'][$k] = $v; }
 function journalAdd(string $a, string $k, ?string $p, string $m, ?string $ts = null): void { $GLOBALS['JOURNAL'][] = [$a, $k, $p, $m]; }
-function body(): array { return ['x' => 1]; }
+function body(): array { return $GLOBALS['CORPS'] ?? ['x' => 1]; }
 function erpCle(string $n): string { return $GLOBALS['CLES'][$n] ?? ''; }
 function erpCleEcrire(string $n, string $v, bool $secret, string $integ, string $portail = 'commun'): void { $GLOBALS['CLES'][$n] = $v; $GLOBALS['PORTAIL'][$n] = $portail; }
 function erpClesLire(array $noms, string $portail = 'commun'): ?array
@@ -368,6 +368,130 @@ $GLOBALS['CLES']['rec_api_url'] = 'http://evil.be/api';
 $v('qui : sf_crm refuse un rec_api_url non https', SuiviFranchise\sf_crm('GET', 'equipe') === null);
 $GLOBALS['CLES']['rec_api_url'] = '';
 $GLOBALS['CLES']['erp_jeton_service'] = '';
+
+// --- porté : countdown, formation, examens, guides (Task 5) --------------------------------------------------------
+// La banque du portail : la fonction du module (pas d'HTTP), doublée ici.
+function ensureExamens(): void {}
+function ep_ex_banque(): array
+{
+    $q = static fn (string $c, string $th, bool $bloq = false) => ['code' => $c, 'theme' => $th, 'type' => 'qcm', 'version' => 1,
+        'enonce' => ['fr' => "Question $c", 'nl' => ''], 'choix' => [['fr' => 'Oui', 'bon' => true], ['fr' => 'Non']],
+        'explication' => ['fr' => 'Parce que.', 'nl' => ''], 'source' => ['type' => 'contrat', 'ref' => '8.2', 'lib' => 'Art. 8.2'], 'bloquante' => $bloq];
+    return ['themes' => [['code' => 'MAR', 'nom' => ['fr' => 'La marque', 'nl' => 'Het merk'], 'tirees' => 2, 'seuil' => 80, 'ordre' => 1]],
+        'questions' => [$q('Q-MAR-1', 'MAR', true), $q('Q-MAR-2', 'MAR')], 'lu' => date('c')];
+}
+require_once __DIR__ . '/../src/suivi_franchise/countdown.php';
+require_once __DIR__ . '/../src/suivi_franchise/formation.php';
+require_once __DIR__ . '/../src/suivi_franchise/examens.php';
+require_once __DIR__ . '/../src/suivi_franchise/guides.php';
+$sfT = REORG_TABLES['SF'];
+$crmP = ['crm_stages', 'crm_candidates', 'crm_users', 'crm_cd_opportunities', 'crm_doc_valeurs', 'crm_settings', 'crm_translations'];
+$refT = ['for_ref_po_section', 'for_ref_po_point', 'for_ref_bloc', 'for_ref_item'];
+$nettoP = function () use ($sfT, $crmP, $refT, $tables): void {
+    foreach (array_merge($crmP, array_values($sfT), $refT, $tables) as $t) { Db::exec("DROP TABLE IF EXISTS `$t`"); }
+};
+$nettoP();
+$GLOBALS['REGL'] = ['rfGuidesReprise_2026_11' => 'test']; $GLOBALS['CLES'] = ['erp_jeton_service' => 'jeton-test']; $GLOBALS['CLES_REC'] = [];
+$GLOBALS['REGL']['sf.crm_public_url'] = 'https://crm.test';
+$GLOBALS['CLES']['pil_api_url'] = 'https://cockpit.test/consulant_bo/api/cockpit';
+$GLOBALS['CRM_APPELS'] = [];
+$GLOBALS['SF_CRM_FAUX'] = static function (string $m, string $r, ?array $c) {
+    $GLOBALS['CRM_APPELS'][] = [$m, $r, $c];
+    if ($r === 'equipe') { return ['crmUrl' => 'https://crm.test', 'equipe' => [['nom' => 'Loïc', 'email' => 'loic@x.be']]]; }
+    if (str_starts_with($r, 'dossier-documents')) { return ['contratSigneLe' => '2026-12-01', 'pieces' => ['contrat-docusign' => ['le' => '2026-12-01', 'id' => 9]],
+        'documents' => [['code' => 'guide-pre-ouverture', 'nom' => 'Guide', 'le' => '2026-12-02', 'id' => 4]]]; }
+    return ['ok' => true];
+};
+ensureSuiviFranchise(true);
+SuiviFranchise\cdn_schema(); SuiviFranchise\fmt_schema(); SuiviFranchise\exm_schema(); SuiviFranchise\gd_schema();
+// Le CRM d'avant la bascule, le temps de la reprise ; supprimé ensuite (le code porté ne lit plus aucune table du CRM).
+Db::exec("CREATE TABLE crm_stages (id INT AUTO_INCREMENT PRIMARY KEY, position INT, name VARCHAR(160), email_subject VARCHAR(200) DEFAULT '', email_body TEXT, sms_body TEXT, owner_ids VARCHAR(255), jalons TEXT, delai_min SMALLINT NULL, delai_unite VARCHAR(6) DEFAULT 'jours', delai_depuis SMALLINT NULL)");
+Db::exec("CREATE TABLE crm_candidates (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(160), email VARCHAR(190), phone VARCHAR(60) DEFAULT '', stage_idx INT DEFAULT 0, closed TINYINT DEFAULT 0, closure_reason VARCHAR(120) NULL, opp_id INT NULL, lang CHAR(2) DEFAULT 'fr', stage_changed_at DATETIME NULL, stage_dates TEXT, jalons_etat MEDIUMTEXT)");
+Db::exec("CREATE TABLE crm_users (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(120), email VARCHAR(190))");
+Db::exec("CREATE TABLE crm_cd_opportunities (id INT AUTO_INCREMENT PRIMARY KEY, city VARCHAR(80))");
+Db::exec("CREATE TABLE crm_doc_valeurs (id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(160), var_key VARCHAR(60), valeur TEXT)");
+Db::exec("CREATE TABLE crm_settings (skey VARCHAR(64) PRIMARY KEY, svalue TEXT)");
+Db::exec("CREATE TABLE crm_translations (id INT AUTO_INCREMENT PRIMARY KEY, src_hash CHAR(40), lang CHAR(2), src MEDIUMTEXT, txt MEDIUMTEXT, origin VARCHAR(10) DEFAULT 'ia', updated_by VARCHAR(160) NULL)");
+foreach (['Signature du contrat', 'Montage financier', 'Formation', 'Journée Test & Examen', 'Ouverture'] as $i => $n) {
+    Db::exec('INSERT INTO crm_stages (position, name, owner_ids) VALUES (?,?,?)', [$i, $n, '[]']);
+}
+Db::exec("INSERT INTO crm_cd_opportunities (id, city) VALUES (5, 'Dour')");
+Db::exec("INSERT INTO crm_candidates (name, email, phone, stage_idx, opp_id, lang, stage_dates) VALUES ('Claire Test', 'c@x.be', '0470', 2, 5, 'nl', '{\"0\":\"2026-11-20\"}')");
+Db::exec("INSERT INTO crm_doc_valeurs (prospect, var_key, valeur) VALUES ('Claire Test', 'formateur_7', 'Anne P.')");
+Db::exec("INSERT INTO for_fmt_formateurs (nom, email, token, cree_le) VALUES ('Anne P.', 'anne@x.be', '" . str_repeat('a', 32) . "', NOW())");
+$rp = SuiviFranchise\sf_reprise(true);
+$v('porté : reprise faite (Claire, formateur du bloc 7)', $rp['dossiers'] === 1 && $rp['formateurs'] === 1 && $rp['erreurs'] === []);
+foreach ($crmP as $t) { Db::exec("DROP TABLE `$t`"); }
+$GLOBALS['CORPS'] = ['prospect' => 'Claire Test', 'ouverture' => '2027-02-11'];
+$c1 = SuiviFranchise\countdown_route('POST', '/countdown/projets', ['name' => 'Test']);
+$nPts = (int) Db::row('SELECT COUNT(*) n FROM for_cdn_points')['n'];
+$v('porté : countdown créé, PIN de 6 chiffres, points datés depuis le modèle', !empty($c1['id']) && preg_match('/^\d{6}$/', (string) ($c1['pin'] ?? '')) === 1 && $nPts > 0
+    && (int) Db::row("SELECT COUNT(*) n FROM for_cdn_points WHERE date IS NOT NULL")['n'] > 0, json_encode($c1));
+$v('porté : lien direct à l\'adresse du CRM', ($c1['lien'] ?? '') === 'https://crm.test/app/#pin=' . ($c1['pin'] ?? ''));
+$pr = Db::row('SELECT * FROM for_cdn_projets WHERE id = ?', [(int) $c1['id']]);
+$v('porté : ville et emplacement lus dans le dossier', (int) $pr['opp_id'] === 5 && $pr['nom'] === "L'Atelier By Dour");
+$c2 = SuiviFranchise\countdown_route('POST', '/countdown/projets', ['name' => 'Test']);
+$v('porté : rejoué = le même countdown', ($c2['deja'] ?? false) === true && (int) $c2['id'] === (int) $c1['id'] && (int) Db::row('SELECT COUNT(*) n FROM for_cdn_projets')['n'] === 1);
+$o = SuiviFranchise\cdn_projet_out((int) $c1['id']);
+$v('porté : l\'envoi de l\'accès lit le dossier (NL, e-mail)', $o['envoi']['lang'] === 'nl' && $o['envoi']['email'] === 'c@x.be' && $o['envoi']['tel'] === '0470');
+$v('porté : cdn_passe éteint (sf.actif absent)', SuiviFranchise\cdn_passe(true) === ['actif' => false] && (int) Db::row('SELECT COUNT(*) n FROM for_cdn_notifs')['n'] === 0);
+$v('porté : gd_passe éteint', SuiviFranchise\gd_passe() === ['actif' => false]);
+setting_put('actif', '1');
+$n0 = count(Smtp::$envoyes);
+$ps = SuiviFranchise\cdn_passe(true);
+$v('porté : cdn_passe actif', !array_key_exists('actif', $ps) && ($ps['passe'] ?? false) === true && (int) Db::row('SELECT COUNT(*) n FROM for_cdn_notifs')['n'] > 0);
+$mail = Smtp::$envoyes[$n0] ?? null;
+$v('porté : e-mail « en retard » vers la page du cockpit', $mail !== null && str_contains($mail['h'], 'https://cockpit.test/consulant_bo/suivi-franchise/#/countdown/' . $c1['id']));
+unset($GLOBALS['REGL']['sf.actif']);
+$GLOBALS['CORPS'] = ['mail' => true, 'sms' => false];
+$GLOBALS['CRM_APPELS'] = [];
+$ac = SuiviFranchise\countdown_route('POST', '/countdown/projets/' . $c1['id'] . '/acces', ['name' => 'Test']);
+$fil = Db::rows('SELECT * FROM for_sf_fil');
+$post = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($a) => $a[0] === 'POST' && $a[1] === 'fil'));
+$v('porté : accès envoyé, trace au fil du dossier et au CRM', ($ac['mail'] ?? '') === 'ok' && count($fil) === 1 && $fil[0]['canal'] === 'email' && $fil[0]['statut'] === 'envoye'
+    && count($post) === 1 && (int) $post[0][2]['cand'] > 0 && $post[0][2]['canal'] === 'email');
+$GLOBALS['CORPS'] = [];
+$fs = SuiviFranchise\formation_route('GET', '/formation/suivi', ['name' => 'Test']);
+$cl = array_values(array_filter($fs['candidats'] ?? [], fn ($c) => $c['nom'] === 'Claire Test'))[0] ?? null;
+$b7 = $cl ? (array_values(array_filter($cl['blocs'], fn ($b) => $b['n'] === 7))[0] ?? []) : [];
+$v('porté : formation, Claire et son formateur du bloc 7', $cl !== null && ($b7['formateur'] ?? '') === 'Anne P.' && ($b7['email'] ?? '') === 'anne@x.be'
+    && str_starts_with((string) ($b7['lien'] ?? ''), 'https://crm.test/formation/#f='), json_encode($b7));
+$v('porté : rétro-planning du dossier dans le suivi', (int) ($cl['retro']['id'] ?? 0) === (int) $c1['id']);
+$GLOBALS['CORPS'] = ['prospect' => 'Claire Test', 'bloc' => 3, 'nom' => 'Paul R.', 'email' => 'paul@x.be'];
+SuiviFranchise\formation_route('PUT', '/formation/formateur', ['name' => 'Test']);
+$dg = Db::row('SELECT nom, email FROM for_fmt_designations WHERE bloc = 3');
+$v('porté : désigner un formateur écrit for_fmt_designations', ($dg['nom'] ?? '') === 'Paul R.' && ($dg['email'] ?? '') === 'paul@x.be');
+$GLOBALS['CORPS'] = ['prospect' => 'Claire Test'];
+SuiviFranchise\examens_route('POST', '/examens/ouvrir', ['name' => 'Test']);
+$GLOBALS['CORPS'] = []; $_GET['prospect'] = 'Claire Test';
+$ex = SuiviFranchise\examens_route('GET', '/examens/dossier', ['name' => 'Test']);
+unset($_GET['prospect']);
+$v('porté : examen ouvert, 2 essais, banque lue localement', ($ex['etat']['ouvert'] ?? false) === true && ($ex['etat']['essais'] ?? 0) === 2 && ($ex['etat']['banque'] ?? false) === true);
+$a = ['nom' => 'Claire Test', 'projet' => (int) $c1['id'], 'acces' => 1, 'prenom' => 'Claire', 'tok' => 'x'];
+$GLOBALS['CORPS'] = ['mode' => 'final'];
+$pa = SuiviFranchise\exm_app_route('POST', '/app/examen/commencer', $a, 'fr');
+$GLOBALS['CORPS'] = ['id' => $pa['id'] ?? 0, 'reponses' => array_fill(0, count($pa['questions'] ?? []), [])];
+$GLOBALS['CRM_APPELS'] = [];
+$fin = SuiviFranchise\exm_app_route('POST', '/app/examen/terminer', $a, 'fr');
+$note = Db::row("SELECT * FROM for_sf_fil WHERE canal = 'note' ORDER BY id DESC LIMIT 1");
+$v('porté : essai final noté au fil (cockpit et CRM)', isset($fin['resultat']) && $note !== null && str_contains((string) $note['objet'], 'Examen théorique')
+    && count(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[1] === 'fil')) === 1);
+$st = SuiviFranchise\exm_stats();
+$v('porté : exm_stats lit les passages du cockpit', ($st['dossiers'] ?? 0) === 1 && isset($st['questions']->{'Q-MAR-1'}));
+$gd = SuiviFranchise\guides_route('GET', '/guides', ['name' => 'Test']);
+$dc = array_values(array_filter($gd['dossiers'] ?? [], fn ($d) => $d['nom'] === 'Claire Test'))[0] ?? null;
+$v('porté : guides, dossier lu avec ses documents du CRM', $dc !== null && $dc['contrat']['signe'] === '2026-12-01' && isset(((array) $dc['guides'])['guide-pre-ouverture'])
+    && ($dc['countdown']['id'] ?? 0) === (int) $c1['id'], json_encode($dc));
+$GLOBALS['PDF_REP'] = '%PDF-1.4 x';
+SuiviFranchise\docpdf_rendre(['<!doctype html><html><head><style>.a{color:red}</style></head><body><p>un</p></body></html>',
+    '<!doctype html><html><head><style>.b{color:blue}</style></head><body><p>deux</p></body></html>'], $err);
+$h = $GLOBALS['PDF_HTML'];
+$v('porté : docpdf_rendre, deux documents complets en un seul', substr_count(strtolower($h), '<body') === 1 && str_contains($h, '.a{color:red}') && str_contains($h, '.b{color:blue}')
+    && str_contains($h, '<p>un</p>') && str_contains($h, '<p>deux</p>') && substr_count($h, 'page-break-before:always') === 1);
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/sf_port_verifier.php') . ' 2>&1', $vo, $vrc);
+$v('porté : sf_port_verifier sort 0', $vrc === 0, implode(' / ', $vo));
+$nettoP();
+$GLOBALS['CORPS'] = null;
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);

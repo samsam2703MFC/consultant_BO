@@ -6,11 +6,11 @@ declare(strict_types=1);
  * (countdown, formation, examens, guides) sont créées par le code porté lui-même (Task 2), sous leur nouveau nom.
  */
 
-/** Crée les cinq tables ; sans effet les fois suivantes. */
-function ensureSuiviFranchise(): void
+/** Crée les cinq tables ; sans effet les fois suivantes (`$refaire` : les tests, après avoir retiré les tables). */
+function ensureSuiviFranchise(bool $refaire = false): void
 {
     static $fait = false;
-    if ($fait) { return; }
+    if ($fait && !$refaire) { return; }
     $fait = true;
     $moteur = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
     // Un dossier = un candidat devenu franchisé (cand_id = la fiche du CRM, jamais deux dossiers pour elle).

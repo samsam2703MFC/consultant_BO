@@ -13,6 +13,7 @@ namespace SuiviFranchise;
  */
 
 require_once __DIR__ . '/schema.php';
+require_once __DIR__ . '/crm.php';
 
 /** La connexion unique du cockpit. */
 function db(): \PDO
@@ -165,20 +166,124 @@ function webpush_send_charge(array $ab, array $charge): array
 
 /**
  * Le PDF d'un HTML (ou d'une liste de documents, chacun sur de nouvelles pages) ; null + `$err` si le moteur manque.
- * Le moteur est celui du cockpit (rapPdfRendu : wkhtmltopdf, sinon Chromium).
+ * Le moteur est celui du cockpit (rapPdfRendu : wkhtmltopdf, sinon Chromium). Des documents COMPLETS (<html>…<body>)
+ * deviennent un seul document : leurs styles dans l'en-tête, leurs corps l'un après l'autre (attestation + rapport).
  */
 function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteur = null, array $num = []): ?string
 {
     $err = null;
     if (!function_exists('rapPdfRendu')) { $err = 'moteur PDF indisponible'; return null; }
     $docs = is_array($html) ? array_values($html) : [$html];
-    $un = count($docs) > 1
-        ? implode('', array_map(static fn ($d, $i) => '<div' . ($i > 0 ? ' style="page-break-before:always"' : '') . '>' . $d . '</div>', $docs, array_keys($docs)))
-        : (string) ($docs[0] ?? '');
+    if (count($docs) > 1) {
+        $complets = (bool) array_filter($docs, static fn ($d) => stripos((string) $d, '<body') !== false);
+        $styles = ''; $lang = '';
+        $corps = [];
+        foreach ($docs as $d) {
+            $d = (string) $d;
+            if ($complets) {
+                if ($lang === '' && preg_match('#<html\b[^>]*\blang="([a-z]{2})"#i', $d, $l)) { $lang = $l[1]; }
+                if (preg_match_all('#<style\b[^>]*>.*?</style>#si', $d, $m)) { $styles .= implode('', $m[0]); }
+                $d = preg_match('#<body\b[^>]*>(.*)</body>#si', $d, $b) ? $b[1] : (string) preg_replace('#<style\b[^>]*>.*?</style>#si', '', $d);
+            }
+            $corps[] = $d;
+        }
+        $un = implode('', array_map(static fn ($d, $i) => '<div' . ($i > 0 ? ' style="page-break-before:always"' : '') . '>' . $d . '</div>', $corps, array_keys($corps)));
+        if ($complets) { $un = '<!doctype html><html' . ($lang !== '' ? ' lang="' . $lang . '"' : '') . '><head><meta charset="utf-8">' . $styles . '</head><body>' . $un . '</body></html>'; }
+    } else {
+        $un = (string) ($docs[0] ?? '');
+    }
     $pdf = \rapPdfRendu($un, []);
     if ($pdf === null || $pdf === '') { $err = 'Aucun moteur PDF sur le serveur (wkhtmltopdf ou Chromium).'; return null; }
     $moteur = 'cockpit';
     return $pdf;
+}
+
+/** Les images relatives des PDF de formation (logo) intégrées en data: : le document est rendu depuis un fichier temporaire. */
+function docpdf_integrer(string $html): string
+{
+    $logo = dirname(__DIR__, 3) . '/shared/public/assets/img/logo.png';
+    if (!str_contains($html, 'src="img/logo.png"') || !is_file($logo)) { return $html; }
+    return str_replace('src="img/logo.png"', 'src="data:image/png;base64,' . base64_encode((string) file_get_contents($logo)) . '"', $html);
+}
+
+/* ---- réponse JSON immédiate (le out() du CRM) ------------------------------------------------------------------- */
+
+/** Répond en JSON et s'arrête (le code porté l'appelle pour un refus au milieu d'une route). */
+function out($d, int $c = 200): void
+{
+    $j = json_encode($d, JSON_UNESCAPED_UNICODE);
+    if ($j === false) {
+        error_log('suivi franchisé : réponse JSON réparée (' . json_last_error_msg() . ')');
+        $j = json_encode($d, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        if ($j === false) { $c = 500; $j = '{"error":"encodage"}'; }
+    }
+    if (!headers_sent()) { header('Content-Type: application/json; charset=utf-8'); }
+    http_response_code($c); echo $j; exit;
+}
+
+/* ---- le dossier, son fil, l'adresse du cockpit, le référentiel du portail -------------------------------------- */
+
+/** Le dossier d'un franchisé par son NOM (la clé `prospect` du code porté), ou null. */
+function sf_dossier(string $nom): ?array
+{
+    ensureSuiviFranchise();
+    $st = db()->prepare('SELECT * FROM for_sf_dossiers WHERE nom = ? ORDER BY id DESC LIMIT 1');
+    $st->execute([$nom]);
+    $r = $st->fetch(\PDO::FETCH_ASSOC);
+    return $r ?: null;
+}
+
+/**
+ * Une trace au fil du dossier (for_sf_fil) ET au fil de la fiche du CRM (`POST fil`, étiquette « Suivi franchisé ») :
+ * le CRM écrivait dans sa messagerie. Rien si le dossier est inconnu ; un CRM muet ne bloque rien.
+ */
+function sf_fil(string $prospect, string $canal, string $objet, string $texte, string $a = '', ?string $statut = null, string $par = '', string $sens = 'sortant'): void
+{
+    $d = sf_dossier($prospect);
+    if ($d === null) { return; }
+    try {
+        db()->prepare('INSERT INTO for_sf_fil (dossier_id, sens, canal, objet, texte, a, statut, par) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([(int) $d['id'], $sens, $canal, mb_substr($objet, 0, 255), $texte, $a !== '' ? mb_substr($a, 0, 190) : null, $statut, $par !== '' ? mb_substr($par, 0, 160) : null]);
+    } catch (\Throwable $e) { error_log('suivi franchisé : fil — ' . $e->getMessage()); }
+    try { sf_crm('POST', 'fil', ['cand' => (int) $d['cand_id'], 'canal' => $canal, 'objet' => $objet, 'texte' => $texte, 'a' => $a, 'par' => $par]); }
+    catch (\Throwable $e) { error_log('suivi franchisé : fil du CRM — ' . $e->getMessage()); }
+}
+
+/** Une adresse de l'interface du cockpit (« https://<nom>/consulant_bo/<chemin> »), d'après pil_api_url ; relative sinon. */
+function sf_cockpit_url(string $chemin): string
+{
+    $base = (string) preg_replace('#/api/cockpit/?$#', '', rtrim(\erpCle('pil_api_url'), '/'));
+    return $base . '/' . ltrim($chemin, '/');
+}
+
+/**
+ * Le référentiel des deux guides, lu sur place (le module Formation est dans ce portail : formation/src/referentiel_guides.php)
+ * au lieu de GET /formation/ref : preouverture, blocs, poles — la forme que lisait le CRM (mo_ref_guides).
+ */
+function mo_ref_guides(): array
+{
+    static $g = null;
+    if ($g !== null) { return $g; }
+    $r = null; $err = '';
+    try {
+        if (!function_exists('rgRef')) { require_once dirname(__DIR__) . '/referentiel_guides.php'; }
+        \ensureRefGuides();
+        $r = \rgRef(false);
+    } catch (\Throwable $e) { $err = $e->getMessage(); error_log('suivi franchisé : référentiel des guides illisible — ' . $err); }
+    $ok = is_array($r);
+    return $g = [
+        'preouverture' => $ok ? ($r['preouverture'] ?? null) : null,
+        'blocs' => $ok ? ($r['blocs'] ?? null) : null,
+        'poles' => $ok ? ($r['poles'] ?? null) : null,
+        'lu' => date('c'), 'perime' => !$ok, 'erreur' => $err, 'cockpitFormation' => sf_cockpit_url('formation/'),
+    ];
+}
+
+/** D'où vient un guide, pour l'écran : `cockpit` (le référentiel du portail) ou `local` (repli : rien de lisible). */
+function mo_ref_guides_source(string $partie): array
+{
+    $g = mo_ref_guides();
+    return ['source' => $g[$partie] !== null ? 'cockpit' : 'local', 'lu' => $g['lu'], 'perime' => $g['perime'], 'erreur' => $g['erreur'], 'cockpitFormation' => $g['cockpitFormation']];
 }
 
 /* ---- traductions : for_sf_traductions, clé = l'empreinte du français (la règle du CRM) --------------------------- */
