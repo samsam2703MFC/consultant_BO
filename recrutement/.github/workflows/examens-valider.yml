@@ -1,0 +1,35 @@
+name: Examens — valider
+
+# Validation des 189 questions de la première banque des examens théoriques (portail de formation, table
+# for_exam_question). Le mode est lu dans tools/examens-valider.mode (simulation | valider). Voir tools/examens-valider.php.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/gallant-galileo-18nd49]
+    paths: [tools/examens-valider.php, tools/examens-valider.mode, .github/workflows/examens-valider.yml]
+
+jobs:
+  examens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Questions d'examen, validation"
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          MODE=$(tr -dc 'a-z' < tools/examens-valider.mode)
+          CODES=$(python3 -c "import json;print(json.dumps([q['code'] for q in json.load(open('tools/fixtures/examens-nl-2026-12.json'))]))" | base64 -w0)
+          { printf '<?php $CODES = json_decode(base64_decode("%s"), true); $MODE = "%s"; ?>' "$CODES" "$MODE"; cat tools/examens-valider.php; } \
+            | ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin"
