@@ -59,6 +59,20 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   l'adresse signée) ; captures : `node formation/tools/suivi_franchise/captures.cjs` (Playwright, chaque écran de
   `ECRANS`, page par page, PNG dans `docs/maquettes/suivi-franchise/captures/`). Tests serveur :
   `formation/bin/tests_suivi_franchise.php` (base MySQL `SF_TEST_DSN`) et `php formation/bin/sf_port_verifier.php`.
+  · **Les deux applications** (plan 3, 12/12/2026) : celle du franchisé (rétro-agenda, compétences, examen ; PIN) et celle
+  des formateurs (jeton `#f=` / candidat `#c=`), recopiées TELLES QUELLES du CRM dans le projet Vite
+  `apps/suivi-franchise/` (sources, `package-lock.json`). Le construit est COMMITÉ dans `public/suivi-franchise/app/`,
+  `public/suivi-franchise/formation/` et `public/suivi-franchise/apps-assets/` (pas de Node au déploiement) :
+  `apps/suivi-franchise/construire.sh` reconstruit, `verifier.sh` refuse un construit qui ne correspond pas aux sources.
+  Elles appellent `../api/app/…` et `../api/formation-app/…`, donc `/suivi-franchise/api/app/…` et
+  `/suivi-franchise/api/formation-app/…` : le contrôleur de l'API (`shared/public/api/index.php`) les ramène à
+  `/formation/suivi-franchise/app|formation-app/…`, les routes publiques du suivi (`sfRoutePublique`), et RIEN d'autre (une
+  autre route par ces adresses = 404) ; rien ne répond tant que `sf.actif` ≠ '1'. Apache : `AliasMatch` avant
+  `Alias /suivi-franchise/`, et `index.html` / `sw.js` des deux applications jamais en cache (`deploy.sh`). Le cookie du
+  PIN (`cdn_app`) prend le chemin de l'adresse appelée (`/suivi-franchise/api/app/`). Deux adresses : le cockpit en
+  direct (`/suivi-franchise/app/`, `/suivi-franchise/formation/`), et — au plan 4, quand `sf.actif` et le relais du CRM
+  (`sf_apps_cockpit`) s'allument ensemble — les adresses du CRM (`/crm/app/`, `/crm/formation/`, `/crm/api/app/*`,
+  `/crm/api/formation-app/*`), transmises au cockpit par ce relais.
 - **Formation des candidats** (12/12/2026, décision du propriétaire : à part du Suivi franchisé, et pas le Portail de
   formation `/formation/` — « pour ne pas le mélanger avec la formation ») : la page `public/formation-candidats/` servie à
   `/formation-candidats/` (alias Apache à côté de celui de `/suivi-franchise/`, même API à côté d'elle, même identité :

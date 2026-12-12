@@ -400,8 +400,22 @@ Alias /commercial/ ${TARGET_DIR}/public/commercial/
 RedirectMatch 301 ^/suivi-franchise\$ /suivi-franchise/
 RedirectMatch 301 ^${ALIAS_PATH}/suivi-franchise(/.*)?\$ /suivi-franchise\$1
 AliasMatch ^/suivi-franchise/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
+# Les deux applications du Suivi franchisé (plan 3, 12/12/2026 : /suivi-franchise/app/ du franchisé,
+# /suivi-franchise/formation/ des formateurs, construites et commitées sous formation/public/suivi-franchise/) appellent
+# ../api/app/… et ../api/formation-app/… : le même contrôleur, qui les ramène aux routes publiques du suivi (rien ne
+# répond tant que sf.actif ≠ 1). Avant « Alias /suivi-franchise/ ».
+AliasMatch ^/suivi-franchise/api/(app|formation-app)(/.*)?\$ ${TARGET_DIR}/public/api/index.php
 Alias /suivi-franchise/assets/ ${TARGET_DIR}/public/assets/
 Alias /suivi-franchise/ ${TARGET_DIR}/public/suivi-franchise/
+# La coquille des deux applications (index.html) et leur service worker ne se gardent JAMAIS en cache : ils citent les
+# fichiers construits (apps-assets/, au nom changé à chaque construction) — périmés, un téléphone garderait l'ancien code.
+<IfModule mod_headers.c>
+<LocationMatch "^/suivi-franchise/(app|formation)/(index\.html|sw\.js)?\$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+</LocationMatch>
+</IfModule>
 # La Formation des candidats à la racine, à côté du Suivi franchisé (12/12/2026, décision du propriétaire : à part du
 # Portail de formation /formation/) : la page (public/formation-candidats, du domaine Formation), qui charge le noyau et
 # les écrans du Suivi franchisé (../suivi-franchise/), et la même API à côté d'elle ; la garde par

@@ -4,7 +4,7 @@
  *   php -S 0.0.0.0:8080 -t public public/router.php
  *
  * /api/cockpit/*, /formation/api/cockpit/*, /commercial/api/cockpit/*, /suivi-franchise/api/cockpit/*,
- * /formation-candidats/api/cockpit/*  → API REST
+ * /formation-candidats/api/cockpit/*, /suivi-franchise/api/app/*, /suivi-franchise/api/formation-app/*  → API REST
  * /commercial/assets/*, /suivi-franchise/assets/*, /formation-candidats/assets/*  → le dossier assets/ du site (la garde
  *                   des portails), seulement un fichier qui y est vraiment (un chemin avec « .. » refusé) ; sinon 404
  * /api/v1/erp/dimona/* et /hr/api/v1/erp/dimona/* → API du module RH (public/api/hr)
@@ -17,9 +17,12 @@ $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
 // Le module Formation appelle l'API à côté de lui (formation/api/cockpit), comme sur le serveur.
 // Le portail Commercial aussi (commercial/api/cockpit, 19/11/2026), le Suivi franchisé (suivi-franchise/api/cockpit, 12/12/2026)
-// et la Formation des candidats (formation-candidats/api/cockpit, 12/12/2026).
+// et la Formation des candidats (formation-candidats/api/cockpit, 12/12/2026). Les deux applications du Suivi franchisé
+// (franchisé, formateurs : formation/public/suivi-franchise/app/ et formation/) appellent ../api/app/… et
+// ../api/formation-app/… : le même contrôleur (shared/public/api/index.php les ramène à /formation/suivi-franchise/…).
 if (str_starts_with($uri, '/api/cockpit') || str_starts_with($uri, '/formation/api/cockpit') || str_starts_with($uri, '/commercial/api/cockpit')
-    || str_starts_with($uri, '/suivi-franchise/api/cockpit') || str_starts_with($uri, '/formation-candidats/api/cockpit')) {
+    || str_starts_with($uri, '/suivi-franchise/api/cockpit') || str_starts_with($uri, '/formation-candidats/api/cockpit')
+    || preg_match('#^/suivi-franchise/api/(app|formation-app)(/|$)#', $uri)) {
     require __DIR__ . '/api/index.php';
     return true;
 }

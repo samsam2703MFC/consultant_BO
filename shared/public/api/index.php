@@ -245,6 +245,10 @@ header('Cache-Control: no-store');
 $method = $_SERVER['REQUEST_METHOD'];
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '/';
 $path = preg_replace('#^.*?/api/cockpit#', '', $uri) ?: '/';
+// Les deux applications du Suivi franchisé (12/12/2026, formation/public/suivi-franchise/app/ et formation/) appellent
+// ../api/app/… et ../api/formation-app/… : ces adresses sont les routes publiques du suivi (sfRoutePublique), et rien d'autre.
+$sfApp = (bool) preg_match('#^/suivi-franchise/api/(app|formation-app)(/.*)?$#', $uri, $mSfApp);
+if ($sfApp) { $path = '/formation/suivi-franchise/' . $mSfApp[1] . ($mSfApp[2] ?? ''); }
 $path = rtrim($path, '/') ?: '/';
 // Les API du portail Marketing sont rangées sous /marketing ; les anciennes adresses
 // (mails déjà envoyés, cron, écrans en cache) y sont ramenées ici (src/marketing_tables.php).
@@ -426,8 +430,10 @@ try {
     }
 
     // Le suivi franchisé (12/12/2026) : les deux applications (franchisé par PIN, formateur par jeton), sans session ; rien de
-    // branché tant que sf.actif ≠ 1 (formation/src/suivi_franchise/routes.php).
-    if (str_starts_with($path, '/formation/suivi-franchise/') && ($pub = sfRoutePublique($method, $path)) !== null) {
+    // branché tant que sf.actif ≠ 1 (formation/src/suivi_franchise/routes.php). Par l'adresse des applications
+    // (/suivi-franchise/api/app|formation-app/…), une route qui n'y répond pas est un 404 : aucune autre route du cockpit.
+    if (str_starts_with($path, '/formation/suivi-franchise/') && (($pub = sfRoutePublique($method, $path)) !== null || $sfApp)) {
+        if ($pub === null) { http_response_code(404); $pub = ['error' => 'Route inconnue']; }
         tempsServeur($tCharge, $tInstall);
         echo json_encode($pub, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
