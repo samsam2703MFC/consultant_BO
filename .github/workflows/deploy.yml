@@ -250,7 +250,14 @@ jobs:
           MODE="$(sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
             "php -r '\$c = require \"/var/www/consulant_bo/config/config.php\"; echo (string) (\$c[\"acces\"] ?? \"console\");'" 2>/dev/null || true)"
           ferme=$(curl -s -o /dev/null -w '%{http_code}' "${APP_BASE}/api/cockpit/meta")
-          if [ "$MODE" = "ouvert" ]; then
+          # La connexion commune (12/12/2026, shared/src/connexion.php) : dès qu'un administrateur existe, les routes du
+          # siège sont fermées même en accès « ouvert » — sans session, 401. L'état est lu par l'outil en lecture seule.
+          SIEGE="$(sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "cd /var/www/consulant_bo && php" < shared/tools/connexion_etat.php 2>/dev/null | grep -c 'Fermeture du siège : active' || true)"
+          if [ "$MODE" = "ouvert" ] && [ "${SIEGE:-0}" -gt 0 ]; then
+            if [ "$ferme" != "401" ]; then echo "::error::/api/cockpit/meta sans session répond HTTP $ferme (401 attendu : siège fermé, un administrateur existe)"; fail=1
+            else echo "OK  siège fermé sans session (401, connexion commune)"; fi
+          elif [ "$MODE" = "ouvert" ]; then
             if [ "$ferme" != "200" ]; then echo "::error::/api/cockpit/meta sans session répond HTTP $ferme (200 attendu : accès ouvert)"; fail=1
             else echo "OK  l'API est ouverte (réglage acces = ouvert)"; fi
           elif [ "$ferme" != "401" ]; then echo "::error::/api/cockpit/meta sans session répond HTTP $ferme (401 attendu : l'API doit être fermée)"; fail=1
