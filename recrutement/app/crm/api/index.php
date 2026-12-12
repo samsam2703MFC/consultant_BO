@@ -181,6 +181,20 @@ function crm_compte_de_erp(array $c): ?array
     return $u ?: null;
 }
 
+/**
+ * Où envoyer un « M'envoyer un test » : l'e-mail du compte. Un compte créé par la connexion commune sans e-mail
+ * utilisable porte une adresse de remplissage (`tel…@connexion.atelierby.invalid`, domaine réservé qui ne reçoit
+ * rien) : le serveur SMTP la refusait (« RCPT TO refusé », 12/12/2026). Elle cède alors la place à l'adresse
+ * d'envoi du CRM (la boîte de l'équipe). '' = aucune adresse joignable.
+ */
+function crm_adresse_de_test(?array $u): string
+{
+    $e = strtolower(trim((string) ($u['email'] ?? '')));
+    if (filter_var($e, FILTER_VALIDATE_EMAIL) && !preg_match('/\.invalid$/', $e)) return $e;
+    $f = strtolower(trim((string) setting('smtp_from')));
+    return filter_var($f, FILTER_VALIDATE_EMAIL) ? $f : '';
+}
+
 /** Append a row to the access journal. Best-effort — never breaks the request. */
 function crm_log(?int $userId, string $email, string $event): void
 {
@@ -8131,14 +8145,14 @@ function smtp_send(string $to, string $subject, string $bodyText, ?string &$err,
 
     [$code, $rep] = $send("MAIL FROM:<{$from}>");
     if ($code !== 250) return $fail("MAIL FROM refusé ({$code}) — " . smtp_reply_short($rep));
-    [$code] = $send("RCPT TO:<{$to}>");
-    if ($code !== 250 && $code !== 251) return $fail("RCPT TO refusé ({$code})");
+    [$code, $rep] = $send("RCPT TO:<{$to}>");
+    if ($code !== 250 && $code !== 251) return $fail("RCPT TO refusé ({$code}) pour {$to} — " . smtp_reply_short($rep));
     // Copie cachée : destinataire supplémentaire, sans en-tête. Un refus ne
     // fait pas échouer l'envoi — l'archive compte moins que le message.
     foreach (mail_bcc_list($to, $cc) as $b) $send("RCPT TO:<{$b}>");
     foreach ($cc as $c) {
-        [$code] = $send("RCPT TO:<{$c}>");
-        if ($code !== 250 && $code !== 251) return $fail("RCPT Cc refusé ({$code}) : {$c}");
+        [$code, $rep] = $send("RCPT TO:<{$c}>");
+        if ($code !== 250 && $code !== 251) return $fail("RCPT Cc refusé ({$code}) : {$c} — " . smtp_reply_short($rep));
     }
     [$code] = $send('DATA');
     if ($code !== 354) return $fail("DATA refusé ({$code})");
@@ -17004,8 +17018,8 @@ try {
         if ($method === 'POST' && $act === 'test') {
             if (!smtp_configured()) out(['error' => 'no_smtp', 'message' => "Connectez l'e-mail (Paramètres → Intégrations) avant d'envoyer."], 400);
             $u = crm_current_user();
-            $to = strtolower(trim((string) ($u['email'] ?? '')));
-            if (!filter_var($to, FILTER_VALIDATE_EMAIL)) out(['error' => 'email', 'message' => 'Votre compte n’a pas d’adresse e-mail.'], 422);
+            $to = crm_adresse_de_test($u);
+            if ($to === '') out(['error' => 'email', 'message' => 'Votre compte n’a pas d’adresse e-mail (Paramètres → Consultants).'], 422);
             $b = body();
             $x = ['id' => (int) $ed['id'], 'objet' => array_key_exists('objet', $b) ? (string) $b['objet'] : (string) $ed['objet'],
                   'blocs' => array_key_exists('blocs', $b) ? $b['blocs'] : $ed['blocs'], 'contexte' => $ed['contexte']];
