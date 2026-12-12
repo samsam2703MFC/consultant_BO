@@ -3,7 +3,8 @@ name: Connexion commune — administrateur
 # La connexion commune des consultants (12/12/2026, docs/PORTAILS.md « La connexion commune ») : depuis le serveur du cockpit,
 #   etat       lecture seule — les comptes de la matrice (numéros masqués), la fermeture, les adresses nécessaires aux SMS ;
 #   CREER      le premier administrateur (shared/bin/connexion_admin.php : seulement si aucun n'existe), tous les portails ;
-#   debloquer  secours : rétablit les anciennes connexions (mot de passe du siège, e-mail du CRM).
+#   debloquer  secours : rétablit les anciennes connexions (mot de passe du siège, e-mail du CRM) ;
+#   numero     le compte de l'ancien numéro (champ « ancien ») prend le nouveau (champ « mobile ») — shared/tools/connexion_numero.php.
 # À LA MAIN seulement (Actions › ce workflow › Run workflow). Le numéro est masqué dans le journal.
 
 on:
@@ -14,13 +15,17 @@ on:
         required: true
         default: "etat"
         type: choice
-        options: [etat, CREER, debloquer]
+        options: [etat, CREER, debloquer, numero]
       mobile:
         description: "Mobile de l'administrateur (CREER seulement), ex. +48 728 …"
         required: false
         default: ""
       nom:
         description: "Prénom et nom (CREER seulement)"
+        required: false
+        default: ""
+      ancien:
+        description: "Ancien mobile du compte (numero seulement)"
         required: false
         default: ""
 
@@ -57,8 +62,10 @@ jobs:
           ACTION: ${{ github.event.inputs.action }}
           MOBILE: ${{ github.event.inputs.mobile }}
           NOM: ${{ github.event.inputs.nom }}
+          ANCIEN: ${{ github.event.inputs.ancien }}
         run: |
           if [ -n "${MOBILE}" ]; then echo "::add-mask::${MOBILE}"; fi
+          if [ -n "${ANCIEN}" ]; then echo "::add-mask::${ANCIEN}"; fi
           ssh_() { sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" "$@"; }
           if [ "${ACTION}" = "CREER" ]; then
             # Le numéro : chiffres, espaces, « + » seulement. Le nom part encodé en base64 (aucun caractère ne peut sortir des
@@ -67,6 +74,9 @@ jobs:
             [ -n "${NOM}" ] && [ "${#NOM}" -le 80 ] || { echo "::error title=Nom::nom vide ou trop long"; exit 2; }
             NOM64="$(printf '%s' "${NOM}" | base64 -w0)"
             ssh_ "cd '${TARGET_DIR}' && php shared/bin/connexion_admin.php '${MOBILE}' \"\$(printf %s '${NOM64}' | base64 -d)\""
+          elif [ "${ACTION}" = "numero" ]; then
+            for n in "${ANCIEN}" "${MOBILE}"; do printf '%s' "$n" | grep -Eq '^\+?[0-9 ]{8,20}$' || { echo "::error title=Mobile::numéro refusé"; exit 2; }; done
+            ssh_ "cd '${TARGET_DIR}' && php -- '${ANCIEN}' '${MOBILE}'" < shared/tools/connexion_numero.php
           elif [ "${ACTION}" = "debloquer" ]; then
             ssh_ "cd '${TARGET_DIR}' && php shared/bin/connexion_admin.php --debloquer"
           fi
