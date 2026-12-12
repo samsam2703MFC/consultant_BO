@@ -1734,6 +1734,20 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   rédiger » (28 : Marketing › Cartes de visite, nouveau ; 27 enrichi des mises en ligne du community manager du 10/12) ;
   trois mises à jour signalées, quatre sujets écartés (`ETAT.json`).
 
+### Passe du 12/12/2026 (publication automatique, décision de Sam du 24/11/2026)
+
+- 0.0.85 « Le dashboard : Vendre › Analyse (le Jour, Tous les produits, le food cost, l’export PDF) » — publiée, v1.0
+  (thème 25 ; bouton Franchisé ; D7.1, FO-05 et FO-41 ; 13 parties, 7 photos, 5 questions).
+- 0.0.86 « Le Formateur de Trooper : poser une question sur ce qu’on lit ou regarde » — publiée, v1.0 (thème 26 ;
+  bouton Manuel opératoire ; D6.3, FO-35 et FO-36, sans compétence ; 12 parties, 6 photos, 5 questions ; sans PIN ni
+  identifiant : aucune réponse du Formateur en photo).
+- 0.0.87 « Le dashboard : Réseaux sociaux et le community manager (posts prêts, brief, affiches) » — publiée, v1.0
+  (thème 27 ; bouton Franchisé ; D3.2, FO-43 ; 14 parties, 7 photos, 4 questions ; l’espace Réseaux sociaux, les posts
+  prêts, le calendrier et l’affiche s’ouvrent par un POST : décrits d’après le code, pas en photo).
+- Captures : `data/formation/nouveautes/captures_analyse.js`, `captures_formateur.js`, `captures_reseaux.js` (lecture
+  seule). Thème 28 (Cartes de visite) toujours « à rédiger » ; deux mises à jour signalées (0.0.32 rapport automatique
+  des visites, 0.0.67 le Formateur dans le lecteur), trois sujets écartés (`ETAT.json`).
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,

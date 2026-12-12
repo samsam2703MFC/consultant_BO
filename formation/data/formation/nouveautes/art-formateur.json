@@ -10,7 +10,7 @@
     "NL : traduction de travail, à relire. Les libellés d'écran sont cités en français dans le NL ; la tablette a les siens en néerlandais (« Pincode van de winkel (6 cijfers) », « De tablet openen », « Een vraag over deze stap? »)."
   ],
   "id": "art-formateur",
-  "code": "",
+  "code": "0.0.86",
   "type": "Article",
   "dossier": "04",
   "version": "1.0",

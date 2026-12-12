@@ -514,10 +514,15 @@
       "sources": [
         "4e20a3692 Dashboard magasin, Vendre › Analyse : le Jour, Tous les produits, l'export PDF (mise en ligne 2026-12-04T06:17:22Z)"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-05",
       "fichier": "data/formation/nouveautes/art-dash-analyse.json",
-      "redigeLe": "2026-12-12"
+      "redigeLe": "2026-12-12",
+      "publieLe": "2026-12-12",
+      "encodeLe": "2026-12-12",
+      "code": "0.0.85",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 26,
@@ -531,10 +536,15 @@
         "2026-12-04T18:31:51Z",
         "2026-12-04T19:07:58Z"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-05",
       "fichier": "data/formation/nouveautes/art-formateur.json",
-      "redigeLe": "2026-12-12"
+      "redigeLe": "2026-12-12",
+      "publieLe": "2026-12-12",
+      "encodeLe": "2026-12-12",
+      "code": "0.0.86",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 27,
@@ -555,11 +565,16 @@
         "9682e706 Mise en ligne : texte des posts en promotion (Marketing) et carte des posts prêts (2026-12-11T07:47:59Z)",
         "5165ab4b Posts prêts et brief : plus de promotion inventée, les menus de TF Buddy (2026-12-11T07:48:33Z)"
       ],
-      "etat": "redige",
+      "etat": "publie",
       "proposeLe": "2026-12-05",
       "note": "à rédiger avec les mises en ligne du 10/12 (affiches A4/A3/A1, « En faire un post », posts prêts et leurs six mises en page, posts retirés hors module)",
       "fichier": "data/formation/nouveautes/art-dash-reseaux.json",
-      "redigeLe": "2026-12-12"
+      "redigeLe": "2026-12-12",
+      "publieLe": "2026-12-12",
+      "encodeLe": "2026-12-12",
+      "code": "0.0.87",
+      "version": "1.0",
+      "statut": "publiee"
     },
     {
       "n": 28,
