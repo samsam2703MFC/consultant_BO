@@ -3,7 +3,9 @@
  * Routeur pour le serveur de développement PHP :
  *   php -S 0.0.0.0:8080 -t public public/router.php
  *
- * /api/cockpit/*  → API REST
+ * /api/cockpit/*, /formation/api/cockpit/*, /commercial/api/cockpit/*, /suivi-franchise/api/cockpit/*  → API REST
+ * /commercial/assets/*, /suivi-franchise/assets/*  → le dossier assets/ du site (la garde des portails), seulement un
+ *                   fichier qui y est vraiment (un chemin avec « .. » refusé) ; sinon 404
  * /api/v1/erp/dimona/* et /hr/api/v1/erp/dimona/* → API du module RH (public/api/hr)
  * fichiers réels  → servis tels quels
  * dossier avec son index.html (tablette/, planogramme/…) → cet index.html
@@ -29,13 +31,22 @@ if (str_contains($uri, '/api/v1/erp/dimona')) {
 $site = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? '') ?: __DIR__, '/');
 // Les fichiers communs du cockpit sous /commercial/assets/ (la Prospection du portail Commercial, 19/11/2026) et
 // /suivi-franchise/assets/ (la garde du Suivi franchisé, 12/12/2026), comme les alias Apache de shared/bin/deploy.sh.
+// Seulement un fichier SOUS assets/ : un chemin qui contient « .. » (ou un octet nul) est refusé — pas de realpath : le site
+// assemblé est fait de liens vers les dossiers des domaines, le vrai chemin d'un fichier d'assets/ est ailleurs.
 foreach (['/commercial', '/suivi-franchise'] as $portail) {
-    if (str_starts_with($uri, $portail . '/assets/') && is_file($site . substr($uri, strlen($portail)))) {
-        $types = ['css' => 'text/css', 'js' => 'text/javascript', 'png' => 'image/png', 'svg' => 'image/svg+xml', 'otf' => 'font/otf', 'ttf' => 'font/ttf', 'woff2' => 'font/woff2'];
-        header('Content-Type: ' . ($types[strtolower(pathinfo($uri, PATHINFO_EXTENSION))] ?? 'application/octet-stream'));
-        readfile($site . substr($uri, strlen($portail)));
+    if (!str_starts_with($uri, $portail . '/assets/')) { continue; }
+    $rel = substr($uri, strlen($portail));
+    $fichier = $site . $rel;
+    if (str_contains(rawurldecode($uri), '..') || str_contains($rel, "\0") || !is_file($fichier)) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Fichier absent';
         return true;
     }
+    $types = ['css' => 'text/css', 'js' => 'text/javascript', 'png' => 'image/png', 'svg' => 'image/svg+xml', 'otf' => 'font/otf', 'ttf' => 'font/ttf', 'woff2' => 'font/woff2'];
+    header('Content-Type: ' . ($types[strtolower(pathinfo($fichier, PATHINFO_EXTENSION))] ?? 'application/octet-stream'));
+    readfile($fichier);
+    return true;
 }
 if ($uri !== '/' && is_file($site . $uri)) {
     // Le serveur intégré ne connaît pas le type du manifeste d'une PWA.

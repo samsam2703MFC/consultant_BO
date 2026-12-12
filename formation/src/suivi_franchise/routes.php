@@ -61,13 +61,15 @@ function sfRoute(string $method, string $path): ?array
     if ($reste === null) { return null; }
     if (accesMode() !== 'ouvert' && (accesIdentite()['role'] ?? '') !== 'siege') { return foRefus(403, 'Réservé au siège.'); }
     sfCharger();
+    // La configuration de la page : avant l'identité (l'écran « Ouvrez le Suivi franchisé depuis le CRM » y lit l'adresse du
+    // CRM) ; `qui` = null quand personne n'est vérifié. Elle ne lit aucune table for_* (servie aussi avant la migration).
+    if ($method === 'GET' && sfChemin($reste) === '/config') { return SuiviFranchise\sf_config(); }
     // Une identité VÉRIFIÉE, quel que soit le mode d'accès (le mode « ouvert » laisse passer tout le monde jusqu'ici) :
     // lien ?de= ou cookie sf_qui signés par le CRM, console du siège, mot de passe du cockpit réellement en service.
     if (SuiviFranchise\sf_qui_verifie() === null) { http_response_code(401); return ['error' => 'identite']; }
     if (!sfRoutePermiseEteinte($method, $reste) && SuiviFranchise\setting('actif') !== '1') { http_response_code(409); return ['error' => 'inactif']; }
     if ($method === 'GET' && $reste === '/equipe') { return ['equipe' => SuiviFranchise\sf_equipe()]; }
     if ($method === 'GET' && $reste === '/qui') { return SuiviFranchise\sf_qui(); }
-    if ($method === 'GET' && sfChemin($reste) === '/config') { return SuiviFranchise\sf_dossiers_route($method, $reste, []); }   // avant la migration : ne lit aucune table for_*
     if (!SuiviFranchise\sf_migration_faite()) { return sfMigrationEnAttente(); }
     try {
         SuiviFranchise\sf_schemas();

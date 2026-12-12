@@ -12,6 +12,9 @@
  * Chaque fichier d'écran (ecr-*.js, chargé après celui-ci) s'enregistre : SF.vue('dossiers', params => { … }).
  * Un écran pose son en-tête (SF.entete), remplit #page, puis ses gestionnaires dans SF.ACT (boutons data-a="nom",
  * listes data-c="nom" ; remis à zéro à chaque écran). data-a="aller" data-v="dossier?id=3" change d'écran.
+ * Règle de la délégation : data-a / data-c marchent dans la page ET dans le contenu d'une fenêtre SF.modale (mêmes
+ * gestionnaires SF.ACT) ; les boutons d'actions de la fenêtre (sa barre .modal__actions) ne passent que par leur `a`.
+ * Changer d'écran ferme les fenêtres ouvertes.
  */
 (function () {
   'use strict';
@@ -96,10 +99,11 @@
     if (o.corps instanceof Node) corps.appendChild(o.corps); else corps.innerHTML = o.corps || '';
     const f = { el: m, fermer };
     function fermer() {
-      if (!m.isConnected) return;
-      m.remove();
+      // Hors de la pile d'abord : une fenêtre déjà retirée du document n'y reste jamais (etat() vide la pile en boucle).
       const i = PILE.indexOf(f);
       if (i >= 0) PILE.splice(i, 1);
+      if (!m.isConnected) return;
+      m.remove();
       if (o.surFermer) o.surFermer();
     }
     m.addEventListener('click', e => {
@@ -178,6 +182,7 @@
     if (!PRET) return;
     const [v0, qs] = location.hash.replace(/^#\/?/, '').split('?');
     VUE = ECRANS[v0] ? v0 : 'dossiers';
+    while (PILE.length) PILE[PILE.length - 1].fermer();   // une fenêtre ne survit pas à son écran (ni à ses gestionnaires)
     rail();
     SF.ACT = {};
     const corps = document.querySelector('.app__body');
@@ -301,16 +306,18 @@
   }
 
   /* --- les gestes : délégation ------------------------------------------------------------------------------------ */
+  // Les boutons d'actions d'une fenêtre (.modal__actions, data-i) ne passent que par SF.modale ; tout le reste — la page
+  // ET le contenu d'une fenêtre — par SF.ACT.
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-a]');
-    if (!el || el.closest('.modal')) return;
+    if (!el || el.closest('.modal__actions')) return;
     if (el.dataset.a === 'aller') { e.preventDefault(); aller(el.dataset.v); return; }
     const f = SF.ACT[el.dataset.a];
     if (f) { if (el.tagName === 'BUTTON') e.preventDefault(); f(el, e); }
   });
   document.addEventListener('change', e => {
     const el = e.target.closest('[data-c]');
-    if (el && !el.closest('.modal') && SF.ACT[el.dataset.c]) SF.ACT[el.dataset.c](el, e);
+    if (el && !el.closest('.modal__actions') && SF.ACT[el.dataset.c]) SF.ACT[el.dataset.c](el, e);
   });
   window.addEventListener('hashchange', route);
 

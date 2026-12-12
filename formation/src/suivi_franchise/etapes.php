@@ -465,10 +465,10 @@ function sf_portail_formation(): string
     return ($https ? 'https' : 'http') . '://' . $hote . '/formation/';
 }
 
-/** GET /config : ce que la page lit avant tout (servie même éteinte ; ne lit aucune table for_*). */
+/** GET /config : ce que la page lit avant tout (servie même éteinte et sans identité, `qui` null alors ; ne lit aucune table for_*). */
 function sf_config(): array
 {
-    return ['actif' => setting('actif') === '1', 'migration' => sf_migration_faite(), 'qui' => sf_qui(), 'crmUrl' => sf_crm_url(),
+    return ['actif' => setting('actif') === '1', 'migration' => sf_migration_faite(), 'qui' => sf_qui_verifie(), 'crmUrl' => sf_crm_url(),
         'cockpit' => \Db::config()['cockpitUrl'] ?? null, 'portailFormation' => sf_portail_formation()];
 }
 

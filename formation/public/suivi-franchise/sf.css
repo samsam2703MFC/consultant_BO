@@ -5,7 +5,7 @@
 /* --- le rail ----------------------------------------------------------------------------------------------------- */
 .sidebar svg { flex: 0 0 auto; width: 16px; height: 16px; }
 .sidebar__back a span { display: inline-flex; align-items: center; gap: 9px; }
-.sidebar__item .count { margin-left: auto; font-size: 11px; color: var(--accent); }   /* un nombre, sans pastille */
+.sidebar__item .count { margin-left: auto; font-size: 11px; font-weight: 400; color: var(--accent); }   /* un nombre, sans pastille ; 400 même sur l'entrée active */
 .sidebar__item.is-off { color: var(--faint); cursor: default; }
 .sidebar__item.is-off:hover { background: none; }
 .sf-rail-pied { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }

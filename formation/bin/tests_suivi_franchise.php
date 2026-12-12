@@ -986,7 +986,18 @@ $r = sfRoute('GET', '/formation/suivi-franchise/dossiers');
 $v('dossiers : éteint ⇒ 409 inactif', http_response_code() === 409 && ($r['error'] ?? '') === 'inactif');
 unset($GLOBALS['CONSOLE']); http_response_code(200);
 $r = sfRoute('GET', '/formation/suivi-franchise/config');
-$v('config : sans identité ⇒ 401 identite', http_response_code() === 401 && ($r['error'] ?? '') === 'identite');
+$v('config : sans identité ⇒ 200, qui null (l’écran d’identité y lit l’adresse du CRM)', http_response_code() === 200 && is_array($r) && array_key_exists('qui', $r)
+    && $r['qui'] === null && array_key_exists('crmUrl', $r) && !isset($r['error']), json_encode($r));
+http_response_code(200);
+$r = sfRoute('GET', '/formation/suivi-franchise/dossiers');
+$v('dossiers : sans identité ⇒ 401 identite', http_response_code() === 401 && ($r['error'] ?? '') === 'identite');
+http_response_code(200);
+$r = sfRoute('GET', '/formation/suivi-franchise/qui');
+$v('qui : sans identité ⇒ 401 identite', http_response_code() === 401 && ($r['error'] ?? '') === 'identite');
+$idAvant = $GLOBALS['ACCES_ID'] ?? null; $GLOBALS['ACCES_ID'] = ['role' => 'franchise']; http_response_code(200);
+$r = sfRoute('GET', '/formation/suivi-franchise/config');
+$v('config : un franchisé (console) ⇒ 403, la garde du siège passe avant', http_response_code() === 403 && !array_key_exists('crmUrl', (array) $r));
+$GLOBALS['ACCES_ID'] = $idAvant;
 $GLOBALS['CONSOLE'] = ['role' => 'siege', 'nom' => 'Pierre']; http_response_code(200);
 // GET /dossiers et /dossiers/{id} sur deux dossiers semés (un ouvert, un arrêté)
 SuiviFranchise\setting_put('actif', '1');

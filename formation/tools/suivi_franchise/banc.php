@@ -46,17 +46,9 @@ if (!in_array($hote, ['localhost', '127.0.0.1', '::1'], true)) { $arret("la base
 if ($actifSeul !== null && !in_array($actifSeul, ['0', '1'], true)) { $arret('--actif vaut 0 ou 1.'); }
 
 require $racine . '/shared/src/Db.php';
-require $racine . '/shared/src/erp_cles.php';   // erpCle, erpCleEcrire, settingEcrire
-require $racine . '/shared/src/writes.php';     // journalAdd, body
-if (!function_exists('setting')) {
-    // La lecture d'un réglage du cockpit (shared/src/endpoints.php, sans ses dépendances).
-    function setting(string $key, mixed $default = null): mixed
-    {
-        $r = Db::row('SELECT value FROM ceo_app_setting WHERE `key` = ?', [$key]);
-        $v = $r === null ? null : json_decode((string) $r['value'], true);
-        return $v ?? $default;
-    }
-}
+require $racine . '/shared/src/erp_cles.php';    // erpCle, erpCleEcrire, settingEcrire
+require $racine . '/shared/src/writes.php';      // journalAdd, body
+require $racine . '/shared/src/endpoints.php';   // setting() du cockpit (lu aussi par le code du suivi)
 try { $vraie = (string) Db::row('SELECT DATABASE() AS b')['b']; }
 catch (Throwable $e) { $arret('base injoignable : ' . $e->getMessage()); }
 if ($vraie !== $nomBase) { $arret("la configuration du cockpit désigne la base « $vraie », pas « $nomBase » (shared/config/config.php ?) : rien n'est touché."); }

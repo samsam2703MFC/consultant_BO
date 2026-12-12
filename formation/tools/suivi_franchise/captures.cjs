@@ -7,7 +7,8 @@
  * signée et chaque écran de ECRANS à 1440 × 1000. Échoue (code ≠ 0) à la première erreur JavaScript de la page, à une
  * requête d'API ≥ 400 non attendue, à un écran resté sur « Chargement… » plus de 5 s, ou à un écran de ECRANS encore
  * « Écran à venir. ». Cas à part : sans identité (ni ?de= ni cookie) ⇒ l'écran « Ouvrez le Suivi franchisé depuis le
- * CRM » ; sf.actif = '0' ⇒ l'écran « pas encore en service ». Les PNG vont dans
+ * CRM », avec le lien « CRM — recrutement ↗ » (l'adresse que le banc pose) ; sf.actif = '0' ⇒ l'écran « pas encore en
+ * service ». Le serveur PHP est arrêté quoi qu'il arrive. Les PNG vont dans
  * formation/docs/maquettes/suivi-franchise/captures/.
  *
  * La base : COCKPIT_DB_HOST / NAME / USER / PASSWORD (sinon la base locale du banc : localhost, sf_banc, sf / sf).
@@ -52,6 +53,7 @@ async function surveiller(page, attendus, fautes) {
   page.on('pageerror', e => fautes.push('erreur JavaScript : ' + e.message));
   page.on('response', r => {
     const u = r.url();
+    if (r.status() >= 400 && u.startsWith(BASE) && !u.includes('/api/cockpit/')) { fautes.push(`fichier ${r.status()} : ${new URL(u).pathname}`); return; }   // la garde, une feuille, une police…
     if (!u.includes('/api/cockpit/') || r.status() < 400) return;
     const chemin = new URL(u).pathname.replace(/^.*\/api\/cockpit/, '');
     if (!attendus.some(a => a.status === r.status() && chemin.startsWith(a.chemin))) fautes.push(`API ${r.status()} non attendue : ${chemin}`);
@@ -79,10 +81,11 @@ async function main() {
   const serveur = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', 'public', 'public/router.php'], { cwd: RACINE, env: ENV, stdio: ['ignore', 'ignore', 'pipe'] });
   let journal = '';
   serveur.stderr.on('data', d => { journal += d; });
-  const navigateur = await chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://'] });
+  let navigateur = null;
   const fautes = [];
   const verifier = quoi => { if (fautes.length) throw new Error(`${quoi} : ${fautes.join(' | ')}`); };
   try {
+    navigateur = await chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://'] });
     await attendreServeur(10000);
     const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
@@ -115,11 +118,14 @@ async function main() {
     // 3. Sans identité : ni ?de= ni cookie (le serveur de développement est en accès « ouvert », sans mot de passe).
     const ctx2 = await navigateur.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
     const p2 = await ctx2.newPage();
-    await surveiller(p2, [{ status: 401, chemin: '/formation/suivi-franchise/' }], fautes);
+    await surveiller(p2, [{ status: 401, chemin: '/formation/suivi-franchise/qui' }], fautes);
     await p2.goto(`${BASE}/suivi-franchise/#dossiers`, { waitUntil: 'networkidle' });
     await charge(p2, 'sans identité');
     if (!(await p2.getByText('Ouvrez le Suivi franchisé depuis le CRM.').count())) fautes.push('sans identité : l’écran d’identité n’est pas affiché');
     if (await p2.locator('#rail .sidebar__item').count()) fautes.push('sans identité : le rail des écrans est affiché');
+    // Le banc a posé une adresse du CRM : GET /config (servie sans identité) la donne, l'écran porte le lien.
+    await p2.waitForSelector('.sf-etat a[href="https://crm.banc.invalid/"]', { timeout: 3000 })
+      .catch(() => fautes.push('sans identité : pas de lien « CRM — recrutement ↗ » vers l’adresse du CRM du banc'));
     verifier('sans identité');
     await p2.screenshot({ path: path.join(SORTIE, 'etat-sans-identite.png') });
     console.log('  ok  sans identité');
@@ -143,8 +149,8 @@ async function main() {
     await ctx3.close();
   } finally {
     try { banc('--actif=1'); } catch (e) { /* le banc a pu ne pas être semé */ }
-    await navigateur.close();
-    serveur.kill();
+    try { if (navigateur) await navigateur.close(); } catch (e) { /* déjà fermé */ }
+    serveur.kill();   // quoi qu'il arrive
   }
   if (/PHP (Fatal|Parse) error/.test(journal)) throw new Error('le serveur PHP a écrit une erreur :\n' + journal.split('\n').filter(l => /PHP/.test(l)).slice(0, 5).join('\n'));
   console.log('Captures : ' + path.relative(RACINE, SORTIE));
