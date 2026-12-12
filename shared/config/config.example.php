@@ -41,6 +41,8 @@ return [
     // Dashboard › Mon catalogue (src/franchise/catalogues_magasin.php) : l'adresse de l'API du portail Marketing, quand la clé
     // commune « mar_api_url » d'erp_cles n'est pas posée (elle prime). Ex. : https://<hôte>/marketing/api
     'marketingApi' => null,
+    // La page du Marketing ouverte par le sélecteur des portails (vue du navigateur), ex. http://185.180.206.46/marketing/.
+    'marketingPage' => null,
 
     // L'accès à l'API (src/acces.php) : 'console' exige une session de la console franchisé (en ligne, posé par
     // bin/deploy.sh) ; 'ouvert' la laisse ouverte (banc, poste de développement).

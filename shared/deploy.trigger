@@ -715,3 +715,4 @@
 2026-12-12T14:35:05Z Recrutement : le CRM (dépôt atelier-espace-candidat) entre dans le dépôt sous recrutement/, avec son historique ; sa mise en ligne part d'ici (recrutement-deploy.yml, dès que recrutement/** change), le cockpit ne l'emporte pas, Troop le lit dans recrutement/ (Sam, 12/12/2026)
 2026-12-12T15:04:39Z Recette de la mise en ligne : siège fermé (401 sans session) attendu dès qu'un administrateur de la connexion commune existe (Sam, 12/12/2026)
 2026-12-12T15:17:46Z Portails : sélecteur sur Commercial et le back office de Troop, garde de la Formation réparée, Agents IA = back office de Troop, indicatif BE +32 / PL +48 à la connexion et dans la matrice (Sam, 12/12/2026)
+2026-12-12T15:54:33Z Portails : le Marketing s'ouvre à sa page publique (http://185.180.206.46/marketing/), jamais à l'adresse interne 127.0.0.1 (Sam, 12/12/2026)

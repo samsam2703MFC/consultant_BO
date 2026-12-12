@@ -38,6 +38,13 @@ $l = accesPortailsDe('https://h.be/consulant_bo', 'https://h.be/crm', 'https://h
 verifier('sans /api, guillemet refusé', $urls($l), ['marketing' => null, 'recrutement' => 'https://h.be/crm/',
     'formation' => '/formation/', 'pilotage' => 'https://h.be/consulant_bo/', 'agents' => '/trooper/admin/', 'commercial' => '/commercial/']);
 
+// Une adresse interne (127.0.0.1, localhost : l'API du Marketing appelée de serveur à serveur) n'est jamais donnée au
+// navigateur (12/12/2026 : le portail Marketing menait à http://127.0.0.1/marketing/).
+$l = accesPortailsDe('/consulant_bo/', '', 'http://127.0.0.1/marketing/api');
+verifier('adresse interne refusée', $urls($l)['marketing'], null);
+verifier('localhost refusé', $urls(accesPortailsDe('/c/', 'http://localhost/crm/api', ''))['recrutement'], null);
+verifier('la page publique du Marketing', $urls(accesPortailsDe('/c/', '', 'http://185.180.206.46/marketing/api'))['marketing'], 'http://185.180.206.46/marketing/');
+
 $racine = dirname(__DIR__, 2);
 // Les copies (12/12/2026) : la Formation et le back office de Troop servent leurs fichiers depuis leur dossier ; la garde
 // de la Formation aussi (« ../assets/js/garde.js » ne mène nulle part sous /formation/ : la page restait ouverte).

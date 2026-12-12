@@ -116,6 +116,8 @@ function accesPortailsDe(?string $cockpit, string $rec, string $mar, string $tro
         $u = rtrim($u, '/');
         if ($u === '' || preg_match('#[\s"\'<>]#', $u)) { return null; }
         if (!preg_match('#^https?://[^/]+#i', $u) && !preg_match('#^/(?!/)#', $u)) { return null; }
+        // Une adresse interne (l'API appelée de serveur à serveur) n'est jamais donnée au navigateur (12/12/2026).
+        if (preg_match('#^https?://(127\.\d+\.\d+\.\d+|localhost|\[::1\])(:\d+)?(/|$)#i', $u)) { return null; }
         return $u . '/';
     };
     return [
@@ -134,7 +136,10 @@ function accesPortailsDe(?string $cockpit, string $rec, string $mar, string $tro
 function accesPortails(): array
 {
     $cle = function (string $nom): string { try { return function_exists('erpCle') ? erpCle($nom) : ''; } catch (Throwable $e) { return ''; } };
-    $mar = $cle('mar_api_url');
+    // La page du Marketing vue du navigateur (config.php `marketingPage`, 12/12/2026) passe avant les adresses de son API :
+    // `marketingApi` est celle du serveur (127.0.0.1), jamais une page à ouvrir.
+    $page = trim((string) (Db::config()['marketingPage'] ?? ''));
+    $mar = $page !== '' ? rtrim($page, '/') . '/api' : $cle('mar_api_url');
     if ($mar === '') { $mar = (string) (Db::config()['marketingApi'] ?? ''); }
     return accesPortailsDe(accesCockpit(), $cle('rec_api_url'), $mar, $cle('tro_url'));
 }
