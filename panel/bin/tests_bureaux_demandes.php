@@ -33,7 +33,7 @@ final class Db
     public static function row(string $q, array $p = []): ?array
     {
         if (str_contains($q, 'FROM mar_md_form')) { return $GLOBALS['form']; }
-        if (str_contains($q, 'FROM mar_md_lead')) { return $GLOBALS['row']; }
+        if (str_contains($q, 'FROM mar_md_lead')) { if ($GLOBALS['row'] === 'exception') { throw new PDOException('base perdue'); } return $GLOBALS['row']; }
         return null;
     }
     public static function exec(string $q, array $p = []): int
@@ -107,6 +107,8 @@ ok('groupe : questionnaire rejoint traité il y a 10 jours = en ligne, il y a 40
 $en26h = $lead(['envoye_le' => date('Y-m-d H:i:s', $now - 26 * 3600), 'recu_le' => date('Y-m-d H:i:s', $now - 27 * 3600)]);
 ok('sous : échéance passée, 26 h', bxdSous($en26h, $now) === ['texte' => "pas vue depuis 26{$NB}h", 'retard' => true]);
 ok('sous : reçue il y a 30 min', bxdSous($lead(), $now) === ['texte' => "reçue il y a 30{$NB}min", 'retard' => false]);
+$r3 = $lead(['recu_le' => date('Y-m-d H:i:s', $now - 3 * 3600), 'envoye_le' => date('Y-m-d H:i:s', $now - 3600)]);
+ok('sous : reçue il y a, depuis la réception et non l\'envoi', bxdSous($r3, $now) === ['texte' => "reçue il y a 3{$NB}h", 'retard' => false]);
 ok('sous : vue aujourd\'hui à 10 h 05', bxdSous($lead(['vu_le' => '2026-12-12 10:05:00', 'statut_erp' => 'vu', 'envoye_le' => '2026-12-12 09:30:00']), $now)
     === ['texte' => "vue à 10{$NB}h 05", 'retard' => false]);
 ok('sous : vue un autre jour', bxdSous($lead(['vu_le' => '2026-12-11 16:00:00', 'statut_erp' => 'vu', 'envoye_le' => '2026-12-11 15:00:00']), $now)['texte'] === 'vue le 11/12');
@@ -181,6 +183,10 @@ $GLOBALS['row'] = $ligne(['id' => 9, 'shop_id' => '2', 'contact' => 'Dr Wauters'
 $r = bxdRoute('GET', '/dashboard/bureaux-demandes/meta/9');
 ok('détail : un lead du magasin, ses coordonnées, ses réponses, son lien', http_response_code() === 200 && ($r['lead']['contact'] ?? '') === 'Dr Wauters' && ($r['lead']['email'] ?? '') === 'c@x.be'
     && ($r['lead']['reponses'][0]['reponse'] ?? '') === '12' && array_key_exists('lien', $r['lead']) && !array_key_exists('reponses', $r));
+$GLOBALS['panne'] = true; $GLOBALS['row'] = 'exception';
+$r = bxdRoute('GET', '/dashboard/bureaux-demandes/meta/9');
+ok('détail : MétaDonnée illisible, 503 sans coordonnées', http_response_code() === 503 && ($r['error'] ?? '') === 'Les demandes ne se lisent pas pour le moment.' && !str_contains(json_encode($r), 'Wauters'));
+http_response_code(200); $GLOBALS['panne'] = false;
 unset($_GET['shop']);
 bxdRoute('GET', '/dashboard/bureaux-demandes/meta/9');
 ok('détail : sans shop, 400', http_response_code() === 400);

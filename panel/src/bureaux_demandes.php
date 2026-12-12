@@ -107,7 +107,8 @@ function bxdSous(array $d, int $now): array
             $texte = date('Y-m-d', $vu) === date('Y-m-d', $now) ? 'vue à ' . date('G', $vu) . "\u{A0}h " . date('i', $vu) : 'vue le ' . date('d/m', $vu);
             return ['texte' => $texte, 'retard' => false];
         }
-        return ['texte' => 'reçue il y a ' . $duree, 'retard' => false];
+        $recu = bxdInstant($d['recu'] ?? null) ?? $depuis;
+        return ['texte' => 'reçue il y a ' . bxdDuree($recu === null ? 0 : $now - $recu), 'retard' => false];
     }
     if ($etape === 1) {
         return ['texte' => match ((string) ($d['statut'] ?? '')) { 'a_valider' => 'à valider', 'reprise' => 'à reprendre', default => '' }, 'retard' => false];
@@ -200,11 +201,18 @@ function bxdLeadDetail(int $id): array
 {
     $shop = bdvShop();
     if ($shop === '') { http_response_code(400); return ['error' => 'shop manquant']; }
-    mdTables();
-    $l = Db::row('SELECT id, shop_id FROM mar_md_lead WHERE id = ?', [$id]);
-    // Un lead d'un autre magasin ou sans magasin répond comme un lead qui n'existe pas.
-    if ($l === null || (string) ($l['shop_id'] ?? '') !== $shop) { http_response_code(404); return ['error' => 'introuvable']; }
-    $r = tbxLeadDetail($id);
+    // MétaDonnée peut ne pas se lire : une réponse claire, sans rien de la panne.
+    try {
+        mdTables();
+        $l = Db::row('SELECT id, shop_id FROM mar_md_lead WHERE id = ?', [$id]);
+        // Un lead d'un autre magasin ou sans magasin répond comme un lead qui n'existe pas.
+        if ($l === null || (string) ($l['shop_id'] ?? '') !== $shop) { http_response_code(404); return ['error' => 'introuvable']; }
+        $r = tbxLeadDetail($id);
+    } catch (Throwable $e) {
+        error_log('[bureaux demandes] lead ' . $id . ' illisible : ' . $e->getMessage());
+        http_response_code(503);
+        return ['error' => 'Les demandes ne se lisent pas pour le moment.'];
+    }
     if (!isset($r['lead'])) { return $r; }
     return ['lead' => $r['lead'] + ['reponses' => $r['reponses']]];
 }
