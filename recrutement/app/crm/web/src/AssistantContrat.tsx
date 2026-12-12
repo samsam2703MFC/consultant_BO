@@ -30,7 +30,7 @@ import {
 import { CHAINE_DEFAUT, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, siCond } from './chaine'
 import { aSigne, clamp, dateEtape, formuleDe, lieuDuNomDoc, phaseDe, type Candidate, type Phase, type Stage } from './data'
 import type { FicheProps } from './FicheCandidat'
-import { PanneauEtape } from './PanneauEtape'
+import { PanneauEtape, useEchapAssistant } from './PanneauEtape'
 import { PanneauBail, PanneauExamen, PanneauFormation } from './PanneauxFranchise'
 import { defsConditions, GROUPES } from './ConditionsContrat'
 import { ChampEtatCivil, lireNationalite, lireSituation } from './etatCivil'
@@ -289,12 +289,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   }, [vue, nom])
 
   // Échap ferme l'assistant (la fenêtre Générer, au-dessus, garde le sien).
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !couvert) { e.preventDefault(); const t = e.target as HTMLElement | null; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.blur(); return } onClose() } }
-    // En capture : lu AVANT que la fenêtre du dessus ne se ferme (aperçu d'e-mail, Écrire, fiche montrée par-dessus).
-    window.addEventListener('keydown', k, true)
-    return () => window.removeEventListener('keydown', k, true)
-  }, [onClose, couvert])
+  useEchapAssistant(couvert, onClose)
 
   const dip = templates.find((t) => t.code === 'dip' && t.active !== false)
   const nbAnnexes = dip ? annexesDe(dip, templates).length : 0

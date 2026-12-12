@@ -946,7 +946,13 @@ export default function App() {
       if (compose !== null) { setCompose(null); return }
       if (groupe) { setGroupe(null); return }
       // Un assistant tient le dossier : Échap ferme la fiche montrée par-dessus, sinon c'est l'assistant qui la gère.
-      if (assistantEsc.current.nom) { if (assistantEsc.current.fiche) setFicheSurAssistant(false); return }
+      if (assistantEsc.current.nom) {
+        if (!assistantEsc.current.fiche) return
+        // Échap dans un champ de la fiche montrée par-dessus quitte le champ, pas la fiche (la saisie resterait perdue).
+        const t = e.target as HTMLElement | null
+        if (t && t.closest?.('input, textarea, select, [contenteditable="true"]')) { t.blur(); return }
+        setFicheSurAssistant(false); return
+      }
       if (s.openCand != null) {
         // Échap dans un champ de la fiche (note, rendez-vous…) quitte le champ,
         // pas la fiche : on perdait la saisie et le dossier d'un seul geste.
@@ -2576,6 +2582,13 @@ export default function App() {
     const idx = s.candidates.findIndex((x) => x.name === nomAssistant)
     if (idx >= 0 && (wizCand == null || s.candidates[wizCand]?.name !== nomAssistant)) { ouvrirParcours(idx); setFicheSurAssistant(false) }
   }, [nomAssistant])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Le dossier refermé par ailleurs (barre de commande, retour du navigateur, effacement) : l'assistant se ferme aussi
+  // — sinon il restait affiché sans aucun geste (« Ouverture du dossier… »).
+  const wizAvant = useRef<number | null>(wizCand)
+  useEffect(() => {
+    if (wizAvant.current != null && wizCand == null && nomAssistant) { assistantDepuisFiche.current = false; setAssistantCand(null); setAssistantDe(null) }
+    wizAvant.current = wizCand
+  }, [wizCand])   // eslint-disable-line react-hooks/exhaustive-deps
   const assistantAvant = useRef<string | null>(null)
   useEffect(() => {
     // L'assistant se ferme : son dossier aussi, sauf s'il venait de la fiche (on y revient).
@@ -2605,7 +2618,7 @@ export default function App() {
     return isValidElement(el) ? (el.props as FicheProps) : null
   }
   /** Une fenêtre est ouverte par-dessus l'assistant : Échap et le clic sur le fond sont pour elle. */
-  const assistantCouvert = !!(stagePreview || compose !== null || rdvForm || resendIdx != null || renvoiForm || s.showClosure || ficheSurAssistant
+  const assistantCouvert = !!(cmdOpen || guideOpen || openStageEmail != null || bascule || stagePreview || compose !== null || rdvForm || resendIdx != null || renvoiForm || s.showClosure || ficheSurAssistant
     || fvOuvert || genDossier || formFill || answersView || retenir || effacer || remiseDip || recommencer || groupe)
   /** Venu de la génération : la condition du contrat à fixer (clé, portée). */
   const [conditionsCible, setConditionsCible] = useState<{ cle: string; portee: string; t: number } | null>(null)
@@ -5119,7 +5132,7 @@ export default function App() {
             const vise = (c: Candidate) => (email ? (c.email || '').trim().toLowerCase() === email : c.name === nom)
             setEffacer(null)
             fermerParcours()
-            setAssistantDe(null)   // ouvert depuis l'assistant franchisé : il n'a plus de candidat
+            setAssistantDe(null); setAssistantCand(null)   // ouvert depuis un assistant : il n'a plus de candidat
             set((st) => ({ candidates: st.candidates.filter((c) => !vise(c)), openCand: null }))
             setReminders((rs) => rs.filter((r) => r.candidate !== nom))
             showFlash(true, `${nom} a été effacé du CRM.`)
@@ -5135,7 +5148,7 @@ export default function App() {
             const nom = recommencer
             setRecommencer(null)
             fermerParcours()
-            setAssistantDe(null)   // ouvert depuis l'assistant franchisé : le dossier n'est plus au DIP
+            setAssistantDe(null); setAssistantCand(null)   // ouvert depuis un assistant : le dossier n'est plus au DIP
             setContratsRev((v) => v + 1)
             void listReminders().then(setReminders)
             void getState().then((d) => {

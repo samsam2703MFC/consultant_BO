@@ -5991,8 +5991,11 @@
   documents (`BlocModeles`), appel (`PanneauAppel`, sorti de la fiche), retenir, arrêter, rouvrir, étape précédente :
   ceux de la fiche, mêmes blocages (`bloque`). La fiche n'est pas dessinée sous un assistant ; « Ouvrir la fiche ↗ »
   la montre par-dessus (`ficheSurAssistant`, son ✕ ramène à l'assistant). Fermer un assistant ouvert depuis la fiche
-  y ramène (`assistantDepuisFiche`). Échap : les assistants écoutent en CAPTURE et ignorent la touche quand une fenêtre
-  est par-dessus (`assistantCouvert`), sinon ils ferment et font `preventDefault` (App n'y touche plus).
+  y ramène (`assistantDepuisFiche`). Échap : `useEchapAssistant` (`PanneauEtape.tsx`) lit `assistantCouvert` en
+  CAPTURE (fenêtres d'App : aperçu, Écrire, rendez-vous, fiche par-dessus, barre de commande…) et décide en BULLE, après
+  les fenêtres internes (dictée, lecture d'un document) qui marquent la touche ; il ferme puis fait `preventDefault`
+  (App n'y touche plus). Un dossier refermé ailleurs (navigation, effacement) ferme l'assistant ; le passage à
+  l'assistant franchisé attend que l'étape ait vraiment avancé.
 - **Panneau d'étape commun** `PanneauEtape.tsx` (« Parcours · étape n sur N », qui, appel, e-mail et SMS, questionnaires,
   cases, documents, pied). Étape consultée = `onVue` de la fiche (ses cases, questionnaires, e-mail).
 - **Assistant candidat** `AssistantCandidat.tsx` (z-index 230) : étapes avant la première « DIP » (`indexDip`) ; sans

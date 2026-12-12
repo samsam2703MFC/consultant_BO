@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { Candidate, Phase, Stage } from './data'
 import { clamp, dateEtape, phaseDe } from './data'
 import type { FicheProps } from './FicheCandidat'
-import { PanneauEtape, btnEtape } from './PanneauEtape'
+import { PanneauEtape, btnEtape, useEchapAssistant } from './PanneauEtape'
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
@@ -54,18 +54,12 @@ export default function AssistantCandidat({ candidates, stages, phases = [], nom
   const liste = useMemo(() => candidates.filter((x) => (!x.closed && (di < 0 || clamp(x.stageIdx, N) < di)) || x.name === nom)
     .sort((p, q) => p.name.localeCompare(q.name)), [candidates, di, N, nom])
 
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || couvert) return
-      const t = e.target as HTMLElement | null
-      e.preventDefault()
-      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.blur(); return }
-      onClose()
-    }
-    // En capture : lu AVANT que la fenêtre du dessus ne se ferme (sinon, l'état relu entre deux écouteurs la disait déjà fermée).
-    window.addEventListener('keydown', k, true)
-    return () => window.removeEventListener('keydown', k, true)
-  }, [couvert, onClose])
+  useEchapAssistant(couvert, onClose)
+  // « Valider l'étape et ouvrir l'assistant candidat franchisé » : la main passe quand l'étape a VRAIMENT avancé
+  // (la validation peut être annulée — rendez-vous manquant —, et l'état n'est relu qu'au rendu suivant).
+  const attendSuivant = useRef(false)
+  useEffect(() => { if (attendSuivant.current && di >= 0 && ici >= di) { attendSuivant.current = false; onSuivant(nom) } }, [ici])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { attendSuivant.current = false }, [nom])
 
   const frise = useRef<HTMLOListElement>(null)
   useEffect(() => { frise.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest' }) }, [vue, nom])
@@ -159,7 +153,7 @@ export default function AssistantCandidat({ candidates, stages, phases = [], nom
             {c && a && vue <= fin && (
               <PanneauEtape c={c} stages={stages} i={vue} a={a}
                 dedie={/immersion/.test(sansAccent(stages[vue]?.name ?? '')) && a.immersion ? <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '12px 14px' }}>{a.immersion}</div> : undefined}
-                finale={di > 0 && vue === fin && ici === fin ? { libelle: `✓ Valider l’étape et ouvrir l’assistant candidat franchisé →`, apres: () => onSuivant(nom) } : undefined} />
+                finale={di > 0 && vue === fin && ici === fin ? { libelle: `✓ Valider l’étape et ouvrir l’assistant candidat franchisé →`, apres: () => { attendSuivant.current = true } } : undefined} />
             )}
           </div>
         </div>

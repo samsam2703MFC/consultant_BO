@@ -228,16 +228,6 @@ export function FicheCandidat({
   // Réponse SMS : ouverte d'office quand une réponse attend, à chaque fiche.
   const [smsOuvert, setSmsOuvert] = useState(false)
   useEffect(() => { setSmsOuvert(smsEnAttente && !!composeurSms) }, [c.name])   // eslint-disable-line react-hooks/exhaustive-deps
-  const [issue, setIssue] = useState<'repondu' | 'attente' | 'sans_reponse' | null>(null)
-  const [resumeOuvert, setResumeOuvert] = useState(false)
-  const [quandSuite, setQuandSuite] = useState('')
-  /** Une date à J+n, au format attendu par <input type="datetime-local">. */
-  const dansNJours = (n: number) => {
-    if (n <= 0) return ''
-    const d = new Date(); d.setDate(d.getDate() + n); d.setHours(9, 0, 0, 0)
-    const p = (x: number) => String(x).padStart(2, '0')
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-  }
   const [rappelOuvert, setRappelOuvert] = useState(false)
   const [rappelQuand, setRappelQuand] = useState('')
   const [rappelMotif, setRappelMotif] = useState('')

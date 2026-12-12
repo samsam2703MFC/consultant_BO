@@ -7,7 +7,7 @@
  * questionnaire, SMS), avec les mêmes blocages ; « Renvoyer », « Écrire », le rendez-vous, les questionnaires,
  * les cases et les documents sont ceux de la fiche.
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Candidate, Stage } from './data'
 import { clamp } from './data'
 import { BlocModeles, CarteACocher, PanneauAppel, type FicheProps } from './FicheCandidat'
@@ -26,6 +26,31 @@ export const btnEtape = (plein = false, actif = true): React.CSSProperties => ({
   border: plein ? 'none' : `1px solid ${LIGNE}`, background: plein ? (actif ? ACCENT : '#B8B2A8') : '#fff', color: plein ? '#fff' : SEC,
   borderRadius: 8, padding: '7px 12px', fontSize: 12.5, fontWeight: 400, cursor: actif ? 'pointer' : 'default', fontFamily: FONT, whiteSpace: 'nowrap',
 })
+
+/**
+ * Échap ferme l'assistant — seulement quand rien n'est ouvert par-dessus. `couvert` (les fenêtres tenues par App :
+ * aperçu d'e-mail, Écrire, rendez-vous, fiche montrée par-dessus…) est lu en CAPTURE, avant qu'App ne referme la
+ * fenêtre du dessus ; la décision se prend en BULLE, après les fenêtres internes (dictée de l'appel, lecture d'un
+ * document…) qui écoutent en capture et marquent la touche (`preventDefault`) ou l'arrêtent.
+ */
+export function useEchapAssistant(couvert: boolean, onClose: () => void) {
+  const couvertRef = useRef(couvert); couvertRef.current = couvert
+  const fermer = useRef(onClose); fermer.current = onClose
+  useEffect(() => {
+    let couvertAvant = false
+    const cap = (e: KeyboardEvent) => { if (e.key === 'Escape') couvertAvant = couvertRef.current }
+    const bul = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || couvertAvant || e.defaultPrevented) return
+      e.preventDefault()
+      const t = e.target as HTMLElement | null
+      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.blur(); return }
+      fermer.current()
+    }
+    window.addEventListener('keydown', cap, true)
+    window.addEventListener('keydown', bul)
+    return () => { window.removeEventListener('keydown', cap, true); window.removeEventListener('keydown', bul) }
+  }, [])
+}
 
 /** Les gestes d'une étape, tels que la fiche les propose. `contact` : appel, écrire, renvoyer (étapes de contact). */
 export function PanneauEtape({ c, stages, i, a, dedie, contact = true, finale }: {
