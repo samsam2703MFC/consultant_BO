@@ -454,7 +454,8 @@ function socPromoMuette(array $x): bool
 
 /**
  * Une promotion de l'API → {id, type, nom, libelle, court, libelleNl, courtNl, cadeau, du, au, tous, shops, produits,
- * categories}. `cadeau` : {produits, categories} du produit offert quand ce n'est pas celui qu'on achète, sinon null.
+ * categories}. `cadeau` : {produits, categories, quantite, achat, genre, valeur, noms, part} du produit offert quand ce n'est
+ * pas celui qu'on achète, sinon null.
  */
 /**
  * La part d'une pièce que vise un côté d'une promotion (12/12/2026, « 4/4 + 1/4 Gratuit - Quiches ») : 4 pour un quart
@@ -481,6 +482,28 @@ function socPromoPiece(string $noms): array
         str_starts_with($n, 'quiche') => ['quiche', 'quiche', 'quiches', true],
         default => ['pièce', 'stuk', 'stukken', true],
     };
+}
+
+/**
+ * Le nom court d'un produit pour une pastille (12/12/2026, maquette consultant_BO panel/docs/maquettes/promo-cadeau-produit :
+ * « +1 baguette offerte », « +1 stokbrood gratis ») : sans poids ni chiffres ni ce qui suit un tiret ; en français le nom
+ * vient d'abord (« Baguette Tradition »), en néerlandais il vient en dernier (« Traditioneel Stokbrood »). En minuscules.
+ */
+function socPromoNomCourt(string $nom, string $L): string
+{
+    $n = (string) preg_replace(['/\s+[-–]\s.*$/u', '/\b\d+([.,]\d+)?\s*(g|kg|cl|l|ml|cm|p|pc|pcs|pers)\b\.?/iu', '/[\d.,()]+/u', '/\s+/u'], ['', '', ' ', ' '], $nom);
+    $mots = array_values(array_filter(explode(' ', trim($n)), static fn ($m) => mb_strlen($m) > 1 || ctype_alpha($m)));
+    if (!$mots) { return mb_strtolower(trim($nom)); }
+    return mb_strtolower($L === 'nl' ? $mots[count($mots) - 1] : $mots[0]);
+}
+
+/** Un nom français au féminin, d'après sa fin (une baguette, une tarte ; un pain, un cake, un fromage, un café). */
+function socPromoFeminin(string $mot): bool
+{
+    $m = mb_strtolower(trim($mot));
+    if ($m === '' || in_array($m, ['cake', 'beurre', 'verre', 'gâteau', 'pâté', 'café', 'thé', 'sandwich', 'muffin', 'cougnou', 'pistolet', 'éclair', 'chou', 'craquelin', 'cramique'], true)) { return false; }
+    if (str_ends_with($m, 'age') || str_ends_with($m, 'isme') || str_ends_with($m, 'é')) { return false; }
+    return str_ends_with($m, 'e') || str_ends_with($m, 'ion');
 }
 
 function socPromotionNorm(array $d): ?array
@@ -517,7 +540,13 @@ function socPromotionNorm(array $d): ?array
         };
         $courtNl = strtoupper((string) ($r['type'] ?? '')) === 'FREE' && !$memes ? $rq . ' gratis' : null;
         // Le cadeau est un autre produit (« 20 cougnous achetés = 1 sapin offert ») : la promotion ne se dit que sur lui.
-        if (!$memes) { $cadeau = ['produits' => $ids((array) ($r['product_ids'] ?? [])), 'categories' => $ids((array) ($r['category_ids'] ?? []))]; }
+        // Ce qu'il faut acheter et ce qui est offert (12/12/2026, maquette consultant_BO panel/docs/maquettes/promo-cadeau-produit) :
+        // la promotion se dit aussi sur les produits achetés, le cadeau toujours nommé (sfPromotionsDe, sfPromoCoteAchat).
+        if (!$memes) {
+            $cadeau = ['produits' => $ids((array) ($r['product_ids'] ?? [])), 'categories' => $ids((array) ($r['category_ids'] ?? [])),
+                'quantite' => $rq, 'achat' => $tq, 'genre' => strtoupper((string) ($r['type'] ?? '')), 'valeur' => is_numeric($v) ? (float) $v : null,
+                'noms' => $noms($r), 'part' => socPromoPart($r)];
+        }
         $achete = static fn (string $L): string => $tq . ' ' . $noms($t) . ($L === 'nl' ? ' gekocht' : ' acheté' . ($tq > 1 ? 's' : ''));
         $libelleNl = match (strtoupper((string) ($r['type'] ?? ''))) {
             'FREE' => $memes ? $tq . ' + ' . $rq . ' gratis (' . $noms($t) . ')' : $achete('nl') . ' = ' . $rq . $cible . ' gratis',

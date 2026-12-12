@@ -725,12 +725,17 @@ function sfPromotionsDe(string $shop, array $prod, array $toutes): array
     foreach ($toutes as $x) {
         if (!in_array($pid, $x['produits'], true) && !($cid && in_array($cid, $x['categories'], true))) { continue; }
         if (in_array($pid, (array) ($x['exclus'] ?? []), true)) { continue; }  // TF Buddy l'exclut (12/12/2026 : le Cougnou Nature du 4+1)
-        // Le cadeau est un autre produit (11/12/2026) : « 1 offert » n'est vrai que sur lui ; sur ce qu'on achète, rien.
-        $cad = is_array($x['cadeau'] ?? null) ? $x['cadeau'] : null;
-        if ($cad !== null && !in_array($pid, (array) ($cad['produits'] ?? []), true) && !($cid && in_array($cid, (array) ($cad['categories'] ?? []), true))) { continue; }
         if (empty($x['tous']) && !in_array($shop, array_map('strval', (array) $x['shops']), true)) { continue; }  // pas dans cette boutique
+        // Le cadeau est un autre produit (12/12/2026, maquette consultant_BO panel/docs/maquettes/promo-cadeau-produit, Sam :
+        // « Coder et mettre en ligne » ; elle ne se disait que sur le cadeau depuis le 11/12) : sur ce qu'on achète, la
+        // promotion se dit aussi, le cadeau toujours nommé (« +1 baguette offerte », jamais « 1 offert » seul).
+        $cad = is_array($x['cadeau'] ?? null) ? $x['cadeau'] : null;
+        $achat = $cad !== null && !in_array($pid, (array) ($cad['produits'] ?? []), true) && !($cid && in_array($cid, (array) ($cad['categories'] ?? []), true));
+        if ($achat) { $x = sfPromoCoteAchat($shop, $x, $cad); }
         $autres = count(array_diff(array_map('strval', (array) $x['shops']), [$shop]));
         $out[] = ['id' => (int) $x['id'], 'type' => $x['type'], 'nom' => $x['nom'], 'libelle' => $x['libelle'], 'court' => $x['court'],
+            // Sur un produit acheté : le cadeau (ses produits chez TF Buddy, son nom, sa phrase sous le titre du visuel).
+            'cadeau' => $achat ? $x['_cadeau'] : null,
             'du' => $x['du'], 'au' => $x['au'], 'tous' => !empty($x['tous']),
             'portee' => !empty($x['tous']) ? 'Toutes les boutiques' : 'Votre boutique' . ($autres ? ' et ' . $autres . ' autre' . ($autres > 1 ? 's' : '') : ''),
             'mention' => sfMention($x, $nom, 'fr'), 'mentionNl' => sfMention($x, $nom, 'nl'),
@@ -739,6 +744,53 @@ function sfPromotionsDe(string $shop, array $prod, array $toutes): array
             'mentionLieu' => sfMention(['du' => null, 'au' => null] + $x, $nom, 'fr'), 'mentionLieuNl' => sfMention(['du' => null, 'au' => null] + $x, $nom, 'nl')];
     }
     return $out;
+}
+
+/**
+ * Une promotion dont le cadeau est un autre produit, dite sur un produit qu'on achète (12/12/2026, maquette
+ * promo-cadeau-produit) : sa forme courte nomme le cadeau (« +1 baguette offerte », « +1 stokbrood gratis » ; « baguette à
+ * 1,00 € » ; « −50 % sur baguette »), son libellé aussi, en néerlandais avec les noms néerlandais du catalogue de la
+ * boutique. `_cadeau` : {produits (n° TF Buddy), nom, nomNl, phrase, phraseNl} — la phrase dit la condition sous le titre
+ * du visuel quand il n'a pas de pastille (« +1 baguette offerte pour 2 achetés »).
+ */
+function sfPromoCoteAchat(string $shop, array $x, array $cad): array
+{
+    static $cats = [];
+    $cats[$shop] ??= (static function () use ($shop): array { $m = []; foreach (sfCatalogueBrut($shop) as $p) { if (!empty($p['apiId'])) { $m[(int) $p['apiId']] = $p; } } return $m; })();
+    $cat = $cats[$shop];
+    $ids = array_values(array_map('intval', (array) ($cad['produits'] ?? [])));
+    $p1 = isset($ids[0]) ? ($cat[$ids[0]] ?? null) : null;
+    $nomFr = $p1 !== null ? (string) $p1['name'] : trim(explode(',', (string) ($cad['noms'] ?? ''))[0]);
+    $nomNl = $p1 !== null ? (string) (($p1['nameNl'] ?? '') ?: $p1['name']) : $nomFr;
+    $q = max(1, (int) ($cad['quantite'] ?? 1)); $tq = max(1, (int) ($cad['achat'] ?? 1));
+    $cFr = socPromoNomCourt($nomFr, 'fr'); $cNl = socPromoNomCourt($nomNl, 'nl');
+    $fem = socPromoFeminin($cFr);
+    $pl = $q > 1 ? 's' : '';
+    $v = $cad['valeur'] ?? null;
+    $part = (int) ($cad['part'] ?? 0);
+    [$court, $courtNl] = match ((string) ($cad['genre'] ?? '')) {
+        'FREE' => $part > 0
+            ? ['+' . $q . '/' . $part . ' de ' . $cFr . ' offert', '+' . $q . '/' . $part . ' ' . $cNl . ' gratis']
+            : ['+' . $q . ' ' . $cFr . $pl . ' offert' . ($fem ? 'e' : '') . $pl, '+' . $q . ' ' . $cNl . ' gratis'],
+        'FIXED_PRICE' => [$cFr . ' à ' . socEur($v), $cNl . ' aan ' . socEur($v)],
+        'FIXED_AMOUNT_DISCOUNT' => ['−' . socEur($v) . ' sur ' . $cFr, '−' . socEur($v) . ' op ' . $cNl],
+        'PERCENTAGE_DISCOUNT', 'PERCENT' => ['−' . rtrim(rtrim((string) $v, '0'), '.') . ' % sur ' . $cFr, '−' . rtrim(rtrim((string) $v, '0'), '.') . ' % op ' . $cNl],
+        default => [(string) $x['court'], (string) ($x['courtNl'] ?? $x['court'])],
+    };
+    $x['court'] = $court; $x['courtNl'] = $courtNl;
+    // Le libellé : l'accord du cadeau (« 1 Baguette Tradition 500 g. offerte ») ; en néerlandais, les noms de la boutique.
+    if ((string) ($cad['genre'] ?? '') === 'FREE' && $part === 0) {
+        if ($fem) { $x['libelle'] = (string) preg_replace('/ offert(s?)$/u', ' offerte$1', (string) $x['libelle']); }
+        $declencheurs = array_values(array_diff(array_map('intval', (array) ($x['produits'] ?? [])), $ids));
+        $nomsNl = array_values(array_filter(array_map(static fn ($id) => isset($cat[$id]) ? (string) (($cat[$id]['nameNl'] ?? '') ?: $cat[$id]['name']) : '', $declencheurs)));
+        if ($nomsNl && count($nomsNl) === count($declencheurs)) {
+            $x['libelleNl'] = $tq . ' ' . implode(', ', $nomsNl) . ' gekocht = ' . $q . ' ' . $nomNl . ' gratis';
+        }
+    }
+    $x['_cadeau'] = ['produits' => $ids, 'nom' => $nomFr, 'nomNl' => $nomNl,
+        'phrase' => $court . ' pour ' . $tq . ' acheté' . ($tq > 1 ? 's' : ''), 'phraseNl' => $courtNl . ' bij aankoop van ' . $tq,
+        'condition' => 'pour ' . $tq . ' acheté' . ($tq > 1 ? 's' : ''), 'conditionNl' => 'bij aankoop van ' . $tq];
+    return $x;
 }
 
 /** La mention d'une promotion pour le post de la boutique : ses dates (si l'API en a) et où elle vaut. */

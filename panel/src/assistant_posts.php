@@ -44,6 +44,8 @@ declare(strict_types=1);
 
 /** Ce qu'une proposition porte, du navigateur au Marketing. */
 const AGP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'fond', 'fb', 'ig', 'type', 'mise', 'produits', 'autres', 'sansPrix',
+    // Le cadeau d'une promotion (12/12/2026, maquette promo-cadeau-produit) : sans sa photo, sans la pastille — deux choix.
+    'sansCadeau', 'sansPastille',
     // Le n° d'une promotion du réseau (11/12/2026, maquette posts-prix-promos) : le Marketing la relit chez TF Buddy.
     'promotion',
     // Le n° d'un menu de TF Buddy que le produit déclenche (11/12/2026, maquette posts-promos-tfb) : relu de même.
@@ -52,7 +54,7 @@ const AGP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'pr
     'illus'];
 /** Ce que le navigateur reçoit d'une proposition. */
 const AGP_VUS = ['jour', 'heure', 'modele', 'modeleNom', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'idee', 'titre', 'texte', 'erreurs', 'canaux', 'image',
-    'fond', 'cle', 'source', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'jourApercu', 'menu', 'illus'];
+    'fond', 'cle', 'source', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'jourApercu', 'menu', 'illus', 'sansCadeau', 'sansPastille'];
 /** Les fonds du visuel (le Marketing, SOC_VA_FONDS) ; un autre mot ne part pas. */
 const AGP_FONDS = ['creme', 'ruby', 'abricot', 'noir'];
 /**
@@ -125,7 +127,7 @@ function agpProposition(mixed $p, bool $avecIdee = false, bool $sansJour = false
     foreach (AGP_CHAMPS as $k) {
         $v = $p[$k] ?? null;
         if ($k === 'fb' || $k === 'ig') { if (is_bool($v)) { $o[$k] = $v; } continue; }
-        if ($k === 'sansPrix') { if ($v === true) { $o[$k] = true; } continue; }
+        if ($k === 'sansPrix' || $k === 'sansCadeau' || $k === 'sansPastille') { if ($v === true) { $o[$k] = true; } continue; }
         if ($k === 'promotion' || $k === 'menu') { if (is_int($v) && $v > 0) { $o[$k] = $v; } continue; }
         if ($k === 'illus') { if (agpIllus($v) !== null) { $o[$k] = $v; } continue; }
         if ($k === 'fond') { if (in_array($v, AGP_FONDS, true)) { $o[$k] = $v; } continue; }
@@ -160,7 +162,7 @@ function agpVue(array $p): array
     if (array_key_exists('autres', $o)) { $o['autres'] = array_values(array_filter((array) $o['autres'], static fn ($x) => is_string($x) && preg_match('/^[\w-]{1,40}$/', $x) === 1)); }
     if (array_key_exists('promotion', $o)) { $o['promotion'] = agpPromo($o['promotion']); }
     if (array_key_exists('menu', $o)) { $o['menu'] = agpMenu($o['menu']); }
-    if (array_key_exists('sansPrix', $o)) { $o['sansPrix'] = $o['sansPrix'] === true; }
+    foreach (['sansPrix', 'sansCadeau', 'sansPastille'] as $k) { if (array_key_exists($k, $o)) { $o[$k] = $o[$k] === true; } }
     if (array_key_exists('illus', $o)) { $o['illus'] = agpIllus($o['illus']); }
     return $o;
 }
@@ -207,7 +209,11 @@ function agpPromo(mixed $x): ?array
 {
     if (!is_array($x) || !is_int($x['id'] ?? null) || $x['id'] <= 0) { return null; }
     return ['id' => $x['id'], 'type' => agpTexte($x['type'] ?? null, 30), 'nom' => agpTexte($x['nom'] ?? null, 120) ?? '', 'court' => agpTexte($x['court'] ?? null, 30) ?? '',
-        'libelle' => agpTexte($x['libelle'] ?? null), 'du' => agpJour($x['du'] ?? null) ?: null, 'au' => agpJour($x['au'] ?? null) ?: null, 'portee' => agpTexte($x['portee'] ?? null, 80)];
+        'libelle' => agpTexte($x['libelle'] ?? null), 'du' => agpJour($x['du'] ?? null) ?: null, 'au' => agpJour($x['au'] ?? null) ?: null, 'portee' => agpTexte($x['portee'] ?? null, 80),
+        // Une promotion qui offre un autre produit, sur un produit acheté (12/12/2026, maquette promo-cadeau-produit) : le
+        // cadeau par son nom, sa phrase (« +1 baguette offerte pour 2 achetés ») et s'il a une photo (« Le cadeau en photo »).
+        'cadeau' => is_array($x['cadeau'] ?? null) ? ['nom' => agpTexte($x['cadeau']['nom'] ?? null, 120) ?? '', 'phrase' => agpTexte($x['cadeau']['phrase'] ?? null, 120) ?? '',
+            'photo' => ($x['cadeau']['photo'] ?? false) === true] : null];
 }
 
 /** Un menu de TF Buddy tel que l'écran le montre (n°, nom, prix du menu, ce qu'il comprend), ou null. */

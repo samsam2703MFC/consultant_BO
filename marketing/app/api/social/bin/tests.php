@@ -3524,8 +3524,25 @@ check('promotion dont le cadeau est un autre produit : le cadeau retenu, « 1 gr
     && (socPromotionNorm(['id' => 7, 'promotion_type' => 'QUANTITY', 'name' => 'Café', 'quantity_promotion' => ['mechanism_type' => 'BUY_X_GET_Y', 'bundle_quantity' => 3, 'free_quantity' => 1]])['courtNl'] ?? '') === '3 voor 2',
     json_encode([$pnCad, $pnMeme], JSON_UNESCAPED_UNICODE));
 $pdCad = ['tous' => true, 'shops' => []] + $pnCad;
-check('promotion dont le cadeau est un autre produit : proposée sur le produit offert seulement, pas sur ce qu’on achète',
-    sfPromotionsDe('4', ['apiId' => 10, 'categoryId' => 0], [$pdCad]) === [] && count(sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])) === 1
+// Le cadeau est un autre produit (12/12/2026, maquette consultant_BO panel/docs/maquettes/promo-cadeau-produit) : la
+// promotion se dit aussi sur ce qu'on achète, le cadeau nommé (« +1 sapin offert »), jamais « 1 offert » seul.
+$pdAchat = sfPromotionsDe('4', ['apiId' => 10, 'categoryId' => 0], [$pdCad])[0] ?? [];
+$pdOffert = sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])[0] ?? [];
+check('promotion dont le cadeau est un autre produit : dite aussi sur ce qu’on achète, le cadeau nommé ; sur le cadeau, comme avant',
+    ($pdAchat['court'] ?? '') === '+1 sapin offert' && ($pdAchat['courtNl'] ?? '') === '+1 sapin gratis' && ($pdAchat['cadeau']['produits'] ?? null) === [11]
+    && ($pdAchat['cadeau']['phrase'] ?? '') === '+1 sapin offert pour 20 achetés' && ($pdAchat['cadeau']['conditionNl'] ?? '') === 'bij aankoop van 20'
+    && ($pdOffert['court'] ?? '') === '1 offert' && array_key_exists('cadeau', $pdOffert) && $pdOffert['cadeau'] === null
+    && socPromoNomCourt('Baguette Tradition 500 g.', 'fr') === 'baguette' && socPromoNomCourt('Traditioneel Stokbrood 500 g.', 'nl') === 'stokbrood'
+    && socPromoFeminin('baguette') && !socPromoFeminin('sapin') && !socPromoFeminin('cake'),
+    json_encode([$pdAchat, $pdOffert], JSON_UNESCAPED_UNICODE));
+$pnBag = socPromotionNorm(['id' => 119, 'promotion_type' => 'BUY_X_GET_Y', 'name' => 'Cannellonis & Baguette', 'trigger' => ['quantity' => 2, 'product_ids' => [20, 21], 'products' => [['name' => 'Cannelloni A'], ['name' => 'Cannelloni B']]],
+    'reward' => ['type' => 'FREE', 'quantity' => 1, 'product_ids' => [22], 'products' => [['name' => 'Baguette Tradition 500 g.']]]]);
+$pdBag = sfPromotionsDe('4', ['apiId' => 20, 'categoryId' => 0], [['tous' => true, 'shops' => []] + $pnBag])[0] ?? [];
+check('le cadeau au féminin : « +1 baguette offerte », et le libellé accordé',
+    ($pdBag['court'] ?? '') === '+1 baguette offerte' && str_ends_with((string) ($pdBag['libelle'] ?? ''), '1 Baguette Tradition 500 g. offerte'),
+    json_encode($pdBag, JSON_UNESCAPED_UNICODE));
+check('promotion dont le cadeau est un autre produit : sur le cadeau aussi (sa mention), le même produit comme avant',
+    count(sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])) === 1
     && count(sfPromotionsDe('4', ['apiId' => 10, 'categoryId' => 0], [['tous' => true, 'shops' => []] + $pnMeme])) === 1
     && (sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])[0]['mentionLieu'] ?? '') === 'Offre valable dans toutes les boutiques.');
 // Quarts offerts et produits exclus (12/12/2026, Sam : « Corriger les deux ») : la règle de TF Buddy telle que la sonde l'a lue
@@ -4285,6 +4302,15 @@ $mnSvg = socVaSvg($mnD + ['produit' => $vaPh['img'], 'produitDetoure' => true, '
 check('le visuel du menu : son nom en accroche, son prix en pastille et en très grand, ce qu’il comprend dessous ; sans prix, son nom en très grand',
     $mnD['accroche'] === 'Sandwich + boisson · Avec boisson' && $mnD['pastille'] === '6,40 €' && $mnD['promoGrand'] === '6,40 €' && $mnD['sous'] === 'Boisson · Dessert'
     && $mnD0['pastille'] === '' && $mnD0['promoGrand'] !== '' && !str_contains($mnD0['promoGrand'], '€') && str_contains($mnSvg, '6,40 €'), json_encode([$mnD['accroche'], $mnD['pastille'], $mnD0['promoGrand']], JSON_UNESCAPED_UNICODE));
+// Le cadeau d'une promotion, avec ou sans pastille (12/12/2026, panel/docs/maquettes/promo-cadeau-produit).
+$cdN = ['promotion' => ['id' => 119, 'court' => '+1 baguette offerte', 'courtNl' => '+1 stokbrood gratis', 'cadeau' => ['nom' => 'Baguette', 'phrase' => '+1 baguette offerte pour 2 achetés',
+    'phraseNl' => '+1 stokbrood gratis bij aankoop van 2', 'condition' => 'pour 2 achetés', 'conditionNl' => 'bij aankoop van 2']]];
+$cdD = socVaDonnees($vaHalle, $vaTpls['fp-produit'], ['name' => 'Cannelloni', 'price' => '10,40'], $cdN, 'nl');
+$cdD0 = socVaDonnees($vaHalle, $vaTpls['fp-produit'], ['name' => 'Cannelloni', 'price' => '10,40'], ['sansPastille' => true] + $cdN, 'nl');
+$cdSvg = socVaSvg($cdD + ['produit' => $vaPh['img'], 'produitDetoure' => true, 'produitTrait' => true, 'cadeau' => ['img' => $vaPh['img'], 'detoure' => true, 'trait' => true]], socVaLogo('creme'), 'creme', 'vitrine');
+check('promotion qui offre un autre produit : la pastille nomme le cadeau, la condition sous le titre ; sans pastille, le cadeau sous le titre ; la photo du cadeau à côté, inclinée',
+    $cdD['pastille'] === '+1 stokbrood gratis' && str_starts_with($cdD['sous'], 'Bij aankoop van 2') && $cdD0['pastille'] === '' && $cdD0['sous'] === '+1 stokbrood gratis bij aankoop van 2'
+    && str_contains($cdSvg, 'rotate(-16') && !str_contains(socVaSvg($cdD + ['produit' => $vaPh['img'], 'produitDetoure' => true], socVaLogo('creme'), 'creme', 'vitrine'), 'rotate(-16'), json_encode([$cdD['pastille'], $cdD['sous'], $cdD0['sous']], JSON_UNESCAPED_UNICODE));
 // L'étiquette : un nom long s'arrête avant le prix en grand (11/12/2026).
 $mnEt = socVaSvg(socVaDonnees($vaHalle, $vaTpls['fp-produit'], ['name' => 'Galette frangipane pur beurre des rois', 'price' => '24,50'], [], 'fr') + ['produit' => $vaPh['img'], 'produitDetoure' => true, 'produitTrait' => true], socVaLogo('creme'), 'creme', 'etiquette');
 check('L’étiquette : le nom passe sur plusieurs lignes à gauche du prix, sans le recouvrir', str_contains($mnEt, '24,50 €') && substr_count($mnEt, 'GALETTE') === 1

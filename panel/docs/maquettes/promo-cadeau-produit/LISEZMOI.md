@@ -47,3 +47,28 @@ Côté baguette, rien ne change (elle garde sa promotion comme aujourd'hui).
 
 - Photo du cadeau et pastille : deux options sous le post, le détourage soigné (Sam, 12/12/2026).
 - La pastille : « +1 baguette offerte » / « +1 stokbrood gratis » (proposé, pas contredit).
+
+## Code (12/12/2026, Sam : « Coder et mettre en ligne »)
+
+- **Marketing** (`marketing/app/api/social/src/`) :
+  - `franchise.php` : `sfPromotionsDe` garde la promotion sur ce qu'on achète ; `sfPromoCoteAchat` écrit son `court`
+    (« +1 baguette offerte », « +1 stokbrood gratis » ; « −2 € sur … », « … à 3 € » selon le type de récompense), le
+    libellé accordé au féminin et, en néerlandais, avec les noms néerlandais du catalogue ; `cadeau` : les produits, le
+    nom, la phrase (« +1 baguette offerte pour 2 achetés ») et la condition. Sur le cadeau lui-même, `cadeau` est `null` :
+    comme avant.
+  - `catalogue.php` : le cadeau d'une promotion « X acheté → Y » garde son type de récompense, sa valeur, ses noms ;
+    `socPromoNomCourt`, `socPromoFeminin` (« baguette » → offerte).
+  - `assistant.php` : `sansCadeau`, `sansPastille` dans une proposition, seulement pour une promotion qui a un cadeau.
+  - `visuel_affiche.php` : `socVaAvecCadeau` (le produit sur les trois quarts, le cadeau détouré en bas à droite, incliné
+    de 16°) dans les dix mises en page qui ont un produit ; la pastille nomme le cadeau, la condition sous le titre ;
+    sans pastille, la phrase du cadeau sous le titre (Plein cadre : dans la ligne du bas).
+  - `agentboutique.php` : la photo du cadeau (médiathèque de TF Buddy, sinon webshop) ; sans photo, pas d'interrupteur
+    (`photo: false`) ; la clé du post porte `|sc`, `|sp`.
+- **Cockpit** : `panel/src/assistant_posts.php` laisse passer `sansCadeau`, `sansPastille` (vrais seulement) et le cadeau
+  de la promotion (nom, phrase, photo) ; `dashboard.js` : `ipvCadeauRang`, la rangée « Cadeau : … · Le cadeau en photo ·
+  Pastille » sous chaque post (et dans le tiroir), un clic redessine ; la carte du produit et « Tout ce qui est lié »
+  disent la phrase et le cadeau.
+- **Tests** : la recette du Social (`php marketing/app/api/social/bin/tests.php`, 1119 ok) et
+  `php panel/bin/tests_assistant_posts.php` (99 ok).
+- **Rendus du vrai dessin** : `code-rendus.jpg` — en haut, Vitrine avec cadeau et pastille, cadeau sans pastille,
+  pastille sans cadeau, ni l'un ni l'autre ; en bas, Plein cadre (avec, sans pastille), L'étiquette, La promotion.

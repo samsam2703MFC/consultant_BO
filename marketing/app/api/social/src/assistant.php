@@ -306,7 +306,11 @@ function sfCmVersTroop(array $p): array
         'mise' => is_string($p['mise'] ?? $p['style'] ?? null) ? (string) ($p['mise'] ?? $p['style']) : null,
         'produits' => is_array($p['produits'] ?? null) ? array_values(array_map('strval', array_filter($p['produits'], 'is_scalar'))) : null,
         'autres' => is_array($p['autres'] ?? null) && $p['autres'] ? array_slice(array_values(array_map('strval', array_filter($p['autres'], 'is_scalar'))), 0, 2) : null,
-        'sans_prix' => !empty($p['sansPrix'] ?? $p['sans_prix'] ?? false) ? true : null],
+        'sans_prix' => !empty($p['sansPrix'] ?? $p['sans_prix'] ?? false) ? true : null,
+        // Un post avec une promotion qui offre un autre produit (12/12/2026, maquette promo-cadeau-produit) : sans la photo
+        // du cadeau, sans la pastille — deux choix sous le post, allumés par défaut.
+        'sans_cadeau' => !empty($p['sansCadeau'] ?? $p['sans_cadeau'] ?? false) ? true : null,
+        'sans_pastille' => !empty($p['sansPastille'] ?? $p['sans_pastille'] ?? false) ? true : null],
         static fn ($v) => $v !== null && $v !== '');
 }
 
@@ -418,7 +422,10 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             // SOC_VA_MISES, relue plus bas (sfCmStyle) ; « gamme » est celle du modèle « La gamme », et de lui seul.
             'mise' => 'vitrine', 'produits' => null, 'autres' => [], 'sansPrix' => $sansPrix, 'promotion' => null,
             // Le menu de TF Buddy que le produit déclenche (11/12/2026, maquette posts-promos-tfb) : relu par l'appelant.
-            'menu' => null];
+            'menu' => null,
+            // Le cadeau d'une promotion (12/12/2026, maquette promo-cadeau-produit) : sa photo et la pastille, deux choix ;
+            // ils ne valent que pour un post dont la promotion offre un autre produit (sinon faux, plus bas).
+            'sansCadeau' => !empty($p['sans_cadeau'] ?? $p['sansCadeau'] ?? false), 'sansPastille' => !empty($p['sans_pastille'] ?? $p['sansPastille'] ?? false)];
         if (!empty($tpl['gamme'])) {
             // « La gamme » : deux ou trois produits du catalogue (le cockpit les a pris dans une même gamme ou campagne,
             // l'appelant le relit : sfAbGammeSource).
@@ -466,7 +473,9 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             $court = (string) ($api['court'] ?? '') !== '' ? (string) $api['court'] : (string) ($api['nom'] ?? '');
             $n['promotion'] = ['id' => (int) ($api['id'] ?? 0), 'nom' => (string) ($api['nom'] ?? ''), 'court' => $court,
                 'courtNl' => (string) ($api['courtNl'] ?? '') !== '' ? (string) $api['courtNl'] : $court,
-                'libelle' => (string) ($api['libelle'] ?? ''), 'du' => $api['du'] ?? null, 'au' => $api['au'] ?? null];
+                'libelle' => (string) ($api['libelle'] ?? ''), 'du' => $api['du'] ?? null, 'au' => $api['au'] ?? null,
+                // Sur un produit acheté, le cadeau (sfPromoCoteAchat) : son nom, sa phrase, ses produits pour sa photo.
+                'cadeau' => is_array($api['cadeau'] ?? null) ? $api['cadeau'] : null];
             if ($prod === null) { $err[] = 'Une promotion du réseau porte sur un produit : prenez un modèle avec un produit.'; }
             if (in_array($kind, ['remise', 'prix'], true)) { $err[] = 'Ce modèle a sa propre remise : prenez un modèle sans remise pour une promotion du réseau.'; }
             if (!empty($api['au']) && (string) $api['au'] < $jour) { $err[] = 'La promotion « ' . $n['promotion']['nom'] . ' » se termine le ' . sfDate((string) $api['au']) . ', avant ce post.'; }
@@ -519,6 +528,7 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             $n['autres'] = $n['mise'] === 'selection' ? $autres : [];
         }
         $n['fond'] = is_string($p['fond'] ?? null) && isset(SOC_VA_FONDS[$p['fond']]) ? (string) $p['fond'] : socVaMiseFond($n['mise']);
+        if (empty($n['promotion']['cadeau'])) { $n['sansCadeau'] = false; $n['sansPastille'] = false; }
         // Le texte et le titre, tels qu'ils seront publiés (en français) ; sans prix, le prix du modèle retiré.
         $vars = ['produit' => $prod['name'] ?? '', 'prix' => $sansPrix ? '' : ($prod['price'] ?? ''), 'remise' => $n['remise'] ?? '', 'offre' => $n['offre'] ?? '',
             'prix_promo' => $n['prixPromo'] !== null ? number_format((float) $n['prixPromo'], 2, ',', '') : '', 'du' => $n['du'] ? sfDate($n['du']) : '', 'au' => $n['au'] ? sfDate($n['au']) : '',
