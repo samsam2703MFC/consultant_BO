@@ -266,48 +266,10 @@ export function FicheCandidat({
     else setErreurPolir(r.error?.startsWith('ai_not_configured') ? 'IA non configurée — renseignez la clé dans les Paramètres.' : 'Correction indisponible pour le moment — réessayez.')
   }
 
-  // Une seule façon de consigner un appel : l'issue, puis la suite. Les
-  // anciens boutons « Répondu / Sans réponse » du fil n'en posaient aucune.
+  // Une seule façon de consigner un appel : l'issue, puis la suite (PanneauAppel, partagé avec les assistants).
   const panneauAppel = onRappelTraite && traiteOuvert ? (
-                    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <div style={{ fontSize: '11.5px', color: '#5C5852' }}>Que s'est-il passé ?</div>
-                      {([
-                        ['repondu', '📞 A répondu', 0],
-                        ['attente', "⏳ En attente de sa réponse", 7],
-                        ['sans_reponse', '📵 Pas de réponse', 2],
-                      ] as const).map(([k, lbl, j]) => (
-                        <button key={k} onClick={() => { setIssue(k); setQuandSuite(dansNJours(j)) }}
-                          style={{ textAlign: 'left', border: '1px solid ' + (issue === k ? ACCENT : 'rgba(34,34,34,.16)'), background: issue === k ? '#F9EEF0' : '#fff', color: issue === k ? ACCENT : '#5C5852', borderRadius: 8, padding: '8px 11px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>{lbl}</button>
-                      ))}
-                      {resumeAppel && (
-                        <button onClick={() => setResumeOuvert(true)} title="Dictez ce qui s’est dit : l’IA propose la note, les cases, le rappel et les champs de la fiche — rien n’est écrit avant « Enregistrer »"
-                          style={{ textAlign: 'left', border: '1px solid rgba(34,34,34,.16)', background: '#fff', color: '#1C1A17', borderRadius: 8, padding: '8px 11px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>🎙 Dicter le résumé de l’appel</button>
-                      )}
-                      {resumeOuvert && resumeAppel && (
-                        <ResumeAppel nom={c.name} issue={issue}
-                          cases={cases.filter((x) => !x.fait && (x.type === 'case' || x.type === 'remis')).map((x) => ({ k: x.k, label: x.label }))}
-                          onProposer={resumeAppel.proposer}
-                          onEnregistrer={async (ch) => { const ok = await resumeAppel.enregistrer(ch); if (ok) { setTraiteOuvert(false); setIssue(null); setQuandSuite('') } return ok }}
-                          onFermer={() => setResumeOuvert(false)} />
-                      )}
-                      {issue && (
-                        <>
-                          <div style={{ fontSize: '11.5px', color: '#5C5852', marginTop: 2 }}>
-                            {issue === 'repondu' ? 'Prochain rappel (facultatif)' : 'On le relance quand ?'}
-                          </div>
-                          <input type="datetime-local" value={quandSuite} onChange={(e) => setQuandSuite(e.target.value)}
-                            style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 9px' }} />
-                        </>
-                      )}
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <button onClick={() => { setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
-                          style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
-                        <button disabled={!issue || busy}
-                          onClick={() => { onRappelTraite(issue!, quandSuite || null); setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
-                          style={{ flex: 1, border: 'none', background: issue ? '#1A6629' : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 400, cursor: issue && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Enregistrer</button>
-                      </div>
-                    </div>
-                  ) : null
+    <PanneauAppel nom={c.name} cases={cases} busy={busy} onRappelTraite={onRappelTraite} resumeAppel={resumeAppel} onFermer={() => setTraiteOuvert(false)} />
+  ) : null
   const lb: React.CSSProperties = { fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, margin: '0 0 8px' }
   const ic: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, height: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', fontWeight: 400, color: '#1C1A17', cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }
   const chip: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '7px 13px', fontSize: '12px', fontWeight: 400, color: '#1C1A17', cursor: 'pointer', fontFamily: FONT }
@@ -893,13 +855,75 @@ function AvatarPhoto({ initiales, nom, url, deposer, retirer }: {
 }
 
 /**
+ * « Que s'est-il passé ? » — consigner un appel : l'issue, la relance, ou dicter le résumé (IA).
+ * Le même bloc sur la fiche et dans les assistants du parcours (un seul geste, deux endroits).
+ */
+export function PanneauAppel({ nom, cases, busy, onRappelTraite, resumeAppel, onFermer }: {
+  nom: string; cases: CaseEtape[]; busy?: boolean
+  onRappelTraite: (issue: 'repondu' | 'attente' | 'sans_reponse', quand: string | null) => void
+  resumeAppel?: { proposer: (texte: string, issue: IssueAppel) => Promise<{ p?: PropositionAppel; erreur?: string }>; enregistrer: (c: ChoixAppel) => Promise<boolean> }
+  onFermer: () => void
+}) {
+  const [issue, setIssue] = useState<'repondu' | 'attente' | 'sans_reponse' | null>(null)
+  const [resumeOuvert, setResumeOuvert] = useState(false)
+  const [quandSuite, setQuandSuite] = useState('')
+  const dansNJours = (n: number) => {
+    if (n <= 0) return ''
+    const d = new Date(); d.setDate(d.getDate() + n); d.setHours(9, 0, 0, 0)
+    const p = (x: number) => String(x).padStart(2, '0')
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+  }
+  const c = { name: nom }
+  return (
+                    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ fontSize: '11.5px', color: '#5C5852' }}>Que s'est-il passé ?</div>
+                      {([
+                        ['repondu', '📞 A répondu', 0],
+                        ['attente', "⏳ En attente de sa réponse", 7],
+                        ['sans_reponse', '📵 Pas de réponse', 2],
+                      ] as const).map(([k, lbl, j]) => (
+                        <button key={k} onClick={() => { setIssue(k); setQuandSuite(dansNJours(j)) }}
+                          style={{ textAlign: 'left', border: '1px solid ' + (issue === k ? ACCENT : 'rgba(34,34,34,.16)'), background: issue === k ? '#F9EEF0' : '#fff', color: issue === k ? ACCENT : '#5C5852', borderRadius: 8, padding: '8px 11px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>{lbl}</button>
+                      ))}
+                      {resumeAppel && (
+                        <button onClick={() => setResumeOuvert(true)} title="Dictez ce qui s’est dit : l’IA propose la note, les cases, le rappel et les champs de la fiche — rien n’est écrit avant « Enregistrer »"
+                          style={{ textAlign: 'left', border: '1px solid rgba(34,34,34,.16)', background: '#fff', color: '#1C1A17', borderRadius: 8, padding: '8px 11px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>🎙 Dicter le résumé de l’appel</button>
+                      )}
+                      {resumeOuvert && resumeAppel && (
+                        <ResumeAppel nom={c.name} issue={issue}
+                          cases={cases.filter((x) => !x.fait && (x.type === 'case' || x.type === 'remis')).map((x) => ({ k: x.k, label: x.label }))}
+                          onProposer={resumeAppel.proposer}
+                          onEnregistrer={async (ch) => { const ok = await resumeAppel.enregistrer(ch); if (ok) { onFermer(); setIssue(null); setQuandSuite('') } return ok }}
+                          onFermer={() => setResumeOuvert(false)} />
+                      )}
+                      {issue && (
+                        <>
+                          <div style={{ fontSize: '11.5px', color: '#5C5852', marginTop: 2 }}>
+                            {issue === 'repondu' ? 'Prochain rappel (facultatif)' : 'On le relance quand ?'}
+                          </div>
+                          <input type="datetime-local" value={quandSuite} onChange={(e) => setQuandSuite(e.target.value)}
+                            style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 9px' }} />
+                        </>
+                      )}
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button onClick={() => { onFermer(); setIssue(null); setQuandSuite('') }}
+                          style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
+                        <button disabled={!issue || busy}
+                          onClick={() => { onRappelTraite(issue!, quandSuite || null); onFermer(); setIssue(null); setQuandSuite('') }}
+                          style={{ flex: 1, border: 'none', background: issue ? '#1A6629' : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 400, cursor: issue && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Enregistrer</button>
+                      </div>
+                    </div>
+  )
+}
+
+/**
  * « À cocher » — la feuille du parcours du client (oct. 2026) : pour l'étape
  * consultée, ce qu'il faut avoir fait. Ce que le CRM sait déjà se coche tout
  * seul (« auto ») ; le reste se coche ici, et garde sa date et son auteur.
  * Une case « requise » grise « Valider l'étape » tant qu'elle ne l'est pas ;
  * le délai minimum aussi, jusqu'à sa date.
  */
-function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, onEcrire, onFranchises }: {
+export function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, onEcrire, onFranchises }: {
   onFranchises?: () => void
   cases: CaseEtape[]; onCase?: (k: string, a: ActionCase) => void; delai: DelaiEtape | null
   no: number; nom: string; busy?: boolean
@@ -1044,7 +1068,7 @@ function Ligne({ icone, texte }: { icone: string; texte: string }) {
  * Le réglage du modèle (variables, mise en page, aperçu A4) reste dans
  * Paramètres → Documents — on le règle une fois, on l'utilise cent fois.
  */
-function BlocModeles({ modeles, onGenerer, busy }: { modeles: ModeleDoc[]; onGenerer?: (id: number, signer: boolean) => void; busy?: boolean }) {
+export function BlocModeles({ modeles, onGenerer, busy }: { modeles: ModeleDoc[]; onGenerer?: (id: number, signer: boolean) => void; busy?: boolean }) {
   if (!modeles.length || !onGenerer) return null
   return (
     <div style={{ marginTop: 18, borderTop: '1px solid ' + BD, paddingTop: 14 }}>
