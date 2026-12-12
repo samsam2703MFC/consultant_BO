@@ -23,8 +23,6 @@ declare(strict_types=1);
  */
 
 const SOC_NAV_CACHE = 1800;     // catalogue d'une boutique : 30 min
-const SOC_PROMO_CACHE = 900;    // promotions : 15 min
-const SOC_PROMO_FICHES = 3600;  // la fiche d'une promotion, relue après 1 h ou quand la liste dit qu'elle a changé (12/12/2026)
 const SOC_PROMO_PAGES = 30;     // pages d'une liste de promotions lues au plus
 
 /** URL d'une image du webshop (`{url: …}`) ou rien. */
@@ -369,11 +367,17 @@ function socEur(mixed $v): string
 /**
  * Les promotions actives de l'API (bundles, X acheté → Y, quantité, remises programmées),
  * avec les produits et catégories qu'elles visent et un libellé lisible. Lecture admin.
+ *
+ * Lues dans TF Buddy À CHAQUE FOIS, et là seulement (12/12/2026, Sam : « il faut à chaque fois et uniquement aller
+ * chercher dans l'API TF Buddy promotion ») : ni cache gardé entre deux demandes, ni fiche gardée ; toutes les pages de
+ * chaque liste, puis la fiche de chaque promotion active, lues 8 à la fois. Dans une même demande (les posts prêts d'un
+ * lot, les posts d'un passage de la file), la lecture faite sert aux suivantes ; `$forcer` relit. Les essais
+ * (bin/tests.php) posent leurs promotions dans `$GLOBALS['socPromosFixe']` : jamais en ligne.
  */
 function socPromotions(bool $forcer = false): array
 {
-    $cache = socSetting('tfb_cache_promos');
-    if (!$forcer && is_array($cache) && ($cache['le'] ?? 0) > time() - SOC_PROMO_CACHE && is_array($cache['items'] ?? null)) { return $cache['items']; }
+    if (is_array($GLOBALS['socPromosFixe'] ?? null)) { return array_values((array) ($GLOBALS['socPromosFixe']['items'] ?? [])); }
+    if (!$forcer && is_array($GLOBALS['socPromosMemo'] ?? null)) { return $GLOBALS['socPromosMemo']; }
     if (!Tfb::configured('admin')) { return []; }
     $liste = []; $lus = 0; $derniere = null;
     foreach (['bundles', 'buy-x-get-y', 'quantity', 'scheduled-product-discount'] as $t) {
@@ -382,34 +386,25 @@ function socPromotions(bool $forcer = false): array
     }
     // Aucune liste lue : TFBuddy ne répond pas (ne pas en conclure qu'il n'y a plus de promotion).
     if ($lus === 0) { throw new TfbError('promotions illisibles' . ($derniere ? ' : ' . $derniere->getMessage() : '')); }
-    // Les fiches déjà lues (12/12/2026) : toutes les pages font des centaines de promotions (65 « Café » chez Halle) ; une
-    // fiche se relit après SOC_PROMO_FICHES (1 h), ou dès que la liste dit qu'elle a changé (`updated_at`).
-    $fiches = socSetting('tfb_cache_promos_fiches');
-    $fiches = is_array($fiches) ? $fiches : [];
-    $gardees = [];
-    $out = [];
+    $chemins = [];
     foreach ($liste as $id => $x) {
         if (strtoupper((string) ($x['status'] ?? '')) !== 'ACTIVE') { continue; }
         $fin = substr((string) ($x['valid_to'] ?? ''), 0, 10);
         if ($fin !== '' && $fin < date('Y-m-d')) { continue; }  // terminée, dit déjà par la liste
-        $maj = (string) ($x['updated_at'] ?? '');
-        $g = $fiches[$id] ?? null;
-        if (is_array($g) && is_array($g['d'] ?? null) && (string) ($g['u'] ?? '') === $maj && (int) ($g['le'] ?? 0) > time() - SOC_PROMO_FICHES) { $d = $g['d']; }
-        else {
-            $type = strtoupper((string) ($x['promotion_type'] ?? ''));
-            $route = match (true) { str_contains($type, 'BUNDLE') => 'bundles', str_contains($type, 'BUY') => 'buy-x-get-y', str_contains($type, 'QUANTITY') => 'quantity', default => 'scheduled-product-discount' };
-            try { $d = Tfb::get('/admin/promotions/' . $route . '/' . $id); $d = is_array($d['data'] ?? null) ? $d['data'] : $d; }
-            catch (Throwable $e) { continue; }
-            if (!is_array($d)) { continue; }
-            $g = ['u' => $maj, 'le' => time(), 'd' => $d];
-        }
-        $gardees[$id] = $g;
-        $n = socPromotionNorm($d + $x);
+        $type = strtoupper((string) ($x['promotion_type'] ?? ''));
+        $route = match (true) { str_contains($type, 'BUNDLE') => 'bundles', str_contains($type, 'BUY') => 'buy-x-get-y', str_contains($type, 'QUANTITY') => 'quantity', default => 'scheduled-product-discount' };
+        $chemins[$id] = '/admin/promotions/' . $route . '/' . $id;
+    }
+    $fiches = Tfb::getPlusieurs(array_values($chemins));
+    $out = [];
+    foreach ($chemins as $id => $c) {
+        $d = $fiches[$c] ?? null;
+        $d = is_array($d['data'] ?? null) ? $d['data'] : $d;
+        if (!is_array($d)) { continue; }
+        $n = socPromotionNorm($d + $liste[$id]);
         if ($n !== null) { $out[] = $n; }
     }
-    socSettingPut('tfb_cache_promos_fiches', $gardees, false);
-    socSettingPut('tfb_cache_promos', ['le' => time(), 'items' => $out], false);
-    return $out;
+    return $GLOBALS['socPromosMemo'] = $out;
 }
 
 /**

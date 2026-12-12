@@ -101,6 +101,37 @@ final class Tfb
         throw new TfbError('GET ' . $path . ' → 401', 401);
     }
 
+    /**
+     * Plusieurs GET authentifiés, $parallele à la fois (12/12/2026 : les fiches des promotions, lues à chaque fois) :
+     * [chemin => JSON décodé, ou null si illisible]. Un 401 renouvelle le jeton et relit ce chemin seul (get).
+     */
+    public static function getPlusieurs(array $chemins, string $realm = 'admin', int $parallele = 8): array
+    {
+        $out = [];
+        if (self::$transport || !function_exists('curl_multi_init')) {
+            foreach ($chemins as $c) { try { $out[$c] = self::get($c, $realm); } catch (Throwable $e) { $out[$c] = null; } }
+            return $out;
+        }
+        $h = ['Accept: application/json', 'Authorization: Bearer ' . self::jeton($realm)];
+        foreach (array_chunk(array_values($chemins), max(1, $parallele)) as $lot) {
+            $mh = curl_multi_init(); $chs = [];
+            foreach ($lot as $c) {
+                $ch = curl_init(self::base() . '/' . ltrim($c, '/'));
+                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_HTTPHEADER => $h]);
+                curl_multi_add_handle($mh, $ch); $chs[$c] = $ch;
+            }
+            do { $st = curl_multi_exec($mh, $actifs); if ($actifs) { curl_multi_select($mh, 1.0); } } while ($actifs && $st === CURLM_OK);
+            foreach ($chs as $c => $ch) {
+                $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); $b = (string) curl_multi_getcontent($ch);
+                curl_multi_remove_handle($mh, $ch); curl_close($ch);
+                if ($code === 401) { try { $out[$c] = self::get($c, $realm); } catch (Throwable $e) { $out[$c] = null; } continue; }
+                $out[$c] = $code >= 200 && $code < 300 ? json_decode($b, true) : null;
+            }
+            curl_multi_close($mh);
+        }
+        return $out;
+    }
+
     /** Une liste, qu'elle arrive nue ou dans {data: […]} / {items: […]}. */
     public static function liste(mixed $j): array
     {

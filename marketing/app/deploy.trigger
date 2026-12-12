@@ -33,4 +33,4 @@
 2026-12-12T14:09:23Z Social : promotions (bundles compris) et menus des produits du webshop dans la liste des posts prêts ; menus gardés 6 h par boutique (Sam, 12/12/2026)
 2026-12-12T14:22:53Z Social : posts prêts — un post par promotion, bundle et menu de TF Buddy du produit, quatre au plus par produit, au calendrier des posts (Sam, 12/12/2026)
 2026-12-12T14:46:21Z Social : les promotions de TF Buddy lues sur toutes leurs pages (la 2e page de « X acheté → Y » manquait : Cannelloni de Halle), fiches gardées 1 h (Sam, 12/12/2026)
-2026-12-12T14:29:15Z Social : noms des produits de TF Buddy nettoyés dans les posts (tabulations, espaces insécables et répétés → un espace), aussi pour un catalogue déjà gardé ; deux tests de la recette ne dépendent plus du jour ni de l'heure (Sam, 12/12/2026)
+2026-12-12T14:50:43Z Social : les promotions lues dans l'API de TF Buddy à chaque fois (plus de cache), toutes les pages de chaque liste, fiches lues 8 à la fois (Sam, 12/12/2026)
