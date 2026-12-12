@@ -19,7 +19,7 @@ function sfCharger(): void
     if ($fait) { return; }
     $fait = true;
     $d = __DIR__;
-    foreach (['schema', 'socle', 'crm', 'qui', 'reprise', 'countdown', 'formation', 'examens', 'guides', 'dossiers', 'etapes'] as $f) { require_once "$d/$f.php"; }
+    foreach (['schema', 'socle', 'crm', 'qui', 'reprise', 'countdown', 'formation', 'examens', 'guides', 'dossiers', 'etapes', 'fil'] as $f) { require_once "$d/$f.php"; }
 }
 
 /** Le code HTTP que le code porté glisse dans sa réponse (`_code` ; `code` pour les fonctions du passage de relais), posé puis retiré. */

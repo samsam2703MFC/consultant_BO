@@ -379,8 +379,7 @@ function sf_dossier_vue(int $id): ?array
         'countdown' => $cd,
         'guides' => $guides,
         'frise' => sf_frise($d, $etapes, $cd),
-        'fil' => [],
-    ];
+    ] + sf_fil_lire($d);
 }
 
 /* ---- la liste des dossiers ----------------------------------------------------------------------------------------- */
@@ -866,6 +865,11 @@ function sf_dossiers_route(string $method, string $reste, array $user): ?array
     if ($method === 'GET' && $chemin === '/config') { return sf_config(); }
     if ($method === 'GET' && $chemin === '/dossiers') { return sf_dossiers_liste((string) ($q['filtre'] ?? $_GET['filtre'] ?? 'encours')); }
     if ($method === 'GET' && preg_match('#^/dossiers/(\d+)$#', $chemin, $m) === 1) { return sf_dossier_vue((int) $m[1]) ?? ['_code' => 404, 'error' => 'introuvable']; }
+    if (preg_match('#^/dossiers/(\d+)/fil$#', $chemin, $m) === 1) {
+        if ($method === 'GET') { return sf_fil_vue((int) $m[1]); }
+        if ($method === 'POST') { return sf_fil_ecrire((int) $m[1], \body()); }
+        return null;
+    }
     if (preg_match('#^/dossiers/(\d+)/(cases|dates|precedente|arreter|rouvrir|valider)$#', $chemin, $m) === 1) {
         $id = (int) $m[1];
         $b = \body();

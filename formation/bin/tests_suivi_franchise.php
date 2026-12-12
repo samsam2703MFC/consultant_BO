@@ -1096,7 +1096,7 @@ $GLOBALS['CRM_APPELS'] = [];
 $GLOBALS['CORPS'] = ['motif' => '']; sfRoute('POST', "$u/arreter");
 $v('arrêter : motif requis ⇒ 422, CRM non appelé', http_response_code() === 422 && $GLOBALS['CRM_APPELS'] === []); http_response_code(200);
 $GLOBALS['CORPS'] = ['motif' => 'Financement refusé', 'note' => 'Banque']; $r = sfRoute('POST', "$u/arreter");
-$ap = $GLOBALS['CRM_APPELS'];
+$ap = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => !str_starts_with($x[1], 'messages')));   // la vue relit le fil (GET messages) : hors du compte
 $v('arrêter : statut, motif, CRM (un seul appel dossier-statut)', $r['dossier']['statut'] === 'arrete' && $r['dossier']['motif'] === 'Financement refusé' && $r['crm'] === true && count($ap) === 1
     && $ap[0][1] === 'dossier-statut' && $ap[0][2] === ['cand' => 501, 'statut' => 'arrete', 'par' => $par, 'motif' => 'Financement refusé', 'note' => 'Banque'], json_encode($ap));
 $v('arrêter : note « Arrêt parcours » au fil', (int) Db::row("SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ? AND objet = 'Arrêt parcours'", [$idKarim])['n'] === 1);
@@ -1106,7 +1106,7 @@ foreach ([['PUT', 'cases', ['etape' => 0, 'k' => 'a', 'fait' => true]], ['PUT', 
 }
 http_response_code(200);
 $GLOBALS['CORPS'] = []; $r = sfRoute('POST', "$u/rouvrir");
-$v('rouvrir : ouvert, motif vidé, CRM ouvert', $r['dossier']['statut'] === 'ouvert' && $r['dossier']['motif'] === '' && $r['crm'] === true && end($GLOBALS['CRM_APPELS'])[2] === ['cand' => 501, 'statut' => 'ouvert', 'par' => $par]);
+$v('rouvrir : ouvert, motif vidé, CRM ouvert', $r['dossier']['statut'] === 'ouvert' && $r['dossier']['motif'] === '' && $r['crm'] === true && ($ap2 = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => !str_starts_with($x[1], 'messages')))) && end($ap2)[2] === ['cand' => 501, 'statut' => 'ouvert', 'par' => $par]);
 $v('rouvrir : note « Parcours rouvert »', (int) Db::row("SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ? AND objet = 'Parcours rouvert'", [$idKarim])['n'] === 1);
 sfRoute('POST', "$u/rouvrir");
 $v('rouvrir : dossier ouvert ⇒ 409', http_response_code() === 409); http_response_code(200);
@@ -1280,7 +1280,7 @@ $GLOBALS['CORPS'] = ['etape' => $derniere, 'apercu' => true]; $r = sfRoute('POST
 $v('dernière : aperçu sans suivante ni envoi', $r['suivante'] === null && $r['envoi'] === ['mail' => null, 'sms' => null]);
 $GLOBALS['CRM_APPELS'] = [];
 $GLOBALS['CORPS'] = ['etape' => $derniere, 'apercu' => false, 'mail' => true, 'sms' => true]; $r = sfRoute('POST', "$u/valider");
-$appels = $GLOBALS['CRM_APPELS'];
+$appels = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => !str_starts_with($x[1], 'messages')));
 $v('dernière : abouti et CRM prévenu', $r['dossier']['statut'] === 'abouti' && end($appels)[2]['statut'] === 'abouti', json_encode($appels));
 $v('dernière : appel dossier-statut, rien envoyé, note « Parcours abouti », date posée', end($appels)[1] === 'dossier-statut' && end($appels)[2] === ['cand' => 501, 'statut' => 'abouti', 'par' => $par]
     && $r['crm'] === true && $r['envois'] === ['mail' => 'non', 'sms' => 'non'] && $envois() === 5 && $r['dossier']['etapeIdx'] === $derniere
@@ -1297,6 +1297,66 @@ $v('valider : dossier inconnu ⇒ 404', http_response_code() === 404); http_resp
 Db::exec('DELETE FROM for_sf_etape_fichiers');
 Db::exec('UPDATE for_sf_etapes SET mail_objet = NULL, mail_corps = NULL, sms_corps = NULL');
 unset($GLOBALS['IA_CONF'], $GLOBALS['REGL']['sf.guides_regles'], $GLOBALS['REGL']['sf.crm_public_url']);
+
+// --- Task 4 — le fil des échanges ---------------------------------------------------------------------------------------------
+$mien = static fn (array $r): array => array_values(array_filter($r['fil'], fn ($l) => $l['source'] === 'cockpit'))[0];   // la ligne la plus récente du cockpit (celle du CRM est datée 2099)
+Db::exec('DELETE FROM for_sf_fil WHERE dossier_id = ?', [$idKarim]);
+Db::exec("UPDATE for_sf_dossiers SET email = 'karim@x.be', telephone = '0470 12 34 56', lang = 'nl', signe_le = '2027-01-15' WHERE id = ?", [$idKarim]);
+$GLOBALS['SMS'] = []; $GLOBALS['SMS_REP'] = ['ok' => true, 'a' => '+32470123456', 'erreur' => null, 'via' => 'smsapi', 'id' => 'S88']; $GLOBALS['CRM_APPELS'] = [];
+$GLOBALS['SF_CRM_FAUX'] = static function (string $m, string $res, ?array $c) {
+    $GLOBALS['CRM_APPELS'][] = [$m, $res, $c];
+    return str_starts_with($res, 'messages')
+        ? ['messages' => [['id' => 9, 'canal' => 'email', 'de' => 'karim@x.be', 'a' => 'equipe@x.be', 'objet' => 'Re: votre étape', 'texte' => 'Merci', 'le' => '2099-02-02 10:00:00', 'smsStatut' => '', 'smsStatutLe' => '']]]
+        : ['ok' => true];
+};
+$GLOBALS['CORPS'] = ['canal' => 'note', 'texte' => 'Appel avec la banque']; $r = sfRoute('POST', "$u/fil");
+$msg = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[0] === 'GET'))[0] ?? [];
+$v('fil : note du cockpit + réponse du CRM, du plus récent', $r['envoi'] === 'note' && $r['fil'][0]['source'] === 'crm' && $r['fil'][0]['sens'] === 'entrant' && $r['fil'][1]['texte'] === 'Appel avec la banque'
+    && $r['fil'][1]['par'] === $par && $r['crmErreur'] === null, json_encode($r['fil']));
+$v('fil : GET messages = cand + depuis (date de signature), sans sauf', ($msg[1] ?? '') === 'messages?cand=501&depuis=2027-01-15');
+$post = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[0] === 'POST' && $x[1] === 'fil'))[0][2] ?? [];
+$v('fil : la note est tracée au CRM', ($post['canal'] ?? '') === 'note' && ($post['cand'] ?? 0) === 501 && ($post['tags'] ?? []) === ['Note']);
+$GLOBALS['CORPS'] = ['canal' => 'note', 'texte' => '   ']; sfRoute('POST', "$u/fil");
+$v('fil : texte vide ⇒ 422', http_response_code() === 422); http_response_code(200);
+$GLOBALS['CORPS'] = ['canal' => 'fax', 'texte' => 'x']; sfRoute('POST', "$u/fil");
+$v('fil : canal inconnu ⇒ 422', http_response_code() === 422); http_response_code(200);
+sfRoute('POST', '/formation/suivi-franchise/dossiers/999999/fil');
+$v('fil : dossier inconnu ⇒ 404', http_response_code() === 404); http_response_code(200);
+// e-mail libre : tel quel (aucune traduction, même en NL), statut réel
+$n0 = count(Smtp::$envoyes);
+$GLOBALS['CORPS'] = ['canal' => 'email', 'objet' => 'Bonjour', 'texte' => 'Un message libre en français']; $r = sfRoute('POST', "$u/fil");
+$e = Smtp::$envoyes[$n0] ?? [];
+$v('fil : e-mail libre parti tel quel', $r['envoi'] === 'envoye' && ($e['a'] ?? '') === 'karim@x.be' && str_contains((string) ($e['h'] ?? ''), 'message libre en français') && ($e['s'] ?? '') === 'Bonjour'
+    && $mien($r)['canal'] === 'email' && $mien($r)['statut'] === 'envoye', json_encode($e));
+Smtp::$ok = false; $GLOBALS['CORPS'] = ['canal' => 'email', 'objet' => 'Raté', 'texte' => 'Corps']; $r = sfRoute('POST', "$u/fil"); Smtp::$ok = true;
+$v('fil : échec du serveur d\'e-mail dit, gardé au fil', $r['envoi'] === 'echec' && $mien($r)['statut'] === 'echec' && str_contains($mien($r)['texte'], 'Non parti'));
+Db::exec("UPDATE for_sf_dossiers SET email = '' WHERE id = ?", [$idKarim]);
+$GLOBALS['CORPS'] = ['canal' => 'email', 'texte' => 'x']; sfRoute('POST', "$u/fil");
+$v('fil : e-mail sans adresse ⇒ 422', http_response_code() === 422); http_response_code(200);
+Db::exec("UPDATE for_sf_dossiers SET email = 'karim@x.be' WHERE id = ?", [$idKarim]);
+// SMS : mobile requis, smsId transmis au CRM
+$GLOBALS['CRM_APPELS'] = [];
+$GLOBALS['CORPS'] = ['canal' => 'sms', 'texte' => 'Bonjour']; $r = sfRoute('POST', "$u/fil");
+$post = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[0] === 'POST' && $x[1] === 'fil'))[0][2] ?? [];
+$v('fil : SMS parti vers le mobile, smsId au CRM', $r['envoi'] === 'envoye' && count($GLOBALS['SMS']) === 1 && ($post['smsId'] ?? '') === 'S88' && ($post['canal'] ?? '') === 'sms', json_encode($post));
+$nSms = count($GLOBALS['SMS']);
+Db::exec("UPDATE for_sf_dossiers SET telephone = '071 12 34 56' WHERE id = ?", [$idKarim]);
+$GLOBALS['CORPS'] = ['canal' => 'sms', 'texte' => 'Bonjour']; sfRoute('POST', "$u/fil");
+$v('fil : SMS vers un fixe refusé, rien parti', http_response_code() === 422 && count($GLOBALS['SMS']) === $nSms); http_response_code(200);
+Db::exec("UPDATE for_sf_dossiers SET telephone = '0470 12 34 56' WHERE id = ?", [$idKarim]);
+$GLOBALS['SMS_REP'] = ['ok' => false, 'a' => null, 'erreur' => 'refusé', 'via' => 'smsapi'];
+$GLOBALS['CORPS'] = ['canal' => 'sms', 'texte' => 'Bonjour']; $r = sfRoute('POST', "$u/fil");
+$v('fil : SMS refusé par le fournisseur ⇒ echec gardé', $r['envoi'] === 'echec' && $mien($r)['statut'] === 'echec');
+// CRM muet / refus : le fil du cockpit + l'erreur dite
+$GLOBALS['SF_CRM_FAUX'] = static fn () => null; $r = sfRoute('GET', "$u/fil");
+$v('fil : CRM muet ⇒ fil du cockpit + erreur dite', $r['crmErreur'] !== null && count($r['fil']) >= 3 && !in_array('crm', array_column($r['fil'], 'source'), true));
+$GLOBALS['SF_CRM_FAUX'] = static fn () => ['error' => 'jeton', '_http' => 403]; $r = sfRoute('GET', "$u/fil");
+$v('fil : refus 4xx du CRM ⇒ erreur dite', str_contains((string) $r['crmErreur'], '403') && count($r['fil']) >= 3);
+// la vue du dossier porte le fil
+$GLOBALS['SF_CRM_FAUX'] = static fn () => ['messages' => []]; $vue = sfRoute('GET', $u);
+$v('vue du dossier : fil et crmErreur', count($vue['fil']) >= 3 && array_key_exists('crmErreur', $vue) && $vue['crmErreur'] === null);
+Db::exec('DELETE FROM for_sf_fil WHERE dossier_id = ?', [$idKarim]);
+$GLOBALS['SMS'] = []; $GLOBALS['SMS_REP'] = ['ok' => true, 'a' => '+32470', 'erreur' => null, 'via' => 'smsapi', 'id' => 'M1'];
 
 $GLOBALS['CORPS'] = null;
 Db::exec('UPDATE for_sf_etapes SET jalons = NULL WHERE position = 1');
