@@ -1,0 +1,217 @@
+<?php
+declare(strict_types=1);
+
+namespace SuiviFranchise;
+
+/**
+ * Suivi franchisé — le passage de relais et les lectures du CRM : un dossier = un candidat devenu franchisé
+ * (for_sf_dossiers, clé cand_id = la fiche du CRM). Les tables du countdown, de la formation, des examens et des guides
+ * sont rangées par le NOM du dossier (colonne `prospect`) : renommer un dossier les renomme toutes, en une transaction.
+ */
+
+/** Les colonnes rangées par le nom du dossier : [table, colonne]. */
+const SF_TABLES_PAR_NOM = [
+    ['for_cdn_projets', 'prospect'], ['for_fmt_suivis', 'prospect'], ['for_fmt_validations', 'prospect'], ['for_fmt_photos', 'prospect'],
+    ['for_exam_ouverture', 'prospect'], ['for_exam_passage', 'prospect'],
+    ['for_gd_equipe', 'prospect'], ['for_gd_recyclages', 'prospect'], ['for_gd_rappels', 'prospect'],
+];
+
+/** Crée (une fois) toutes les tables du domaine : les nouvelles et celles que créent les modules portés. */
+function sf_schemas(): void
+{
+    ensureSuiviFranchise();
+    cdn_schema(); fmt_schema(); exm_schema(); gd_schema();
+}
+
+function sf_dossier_par_cand(int $candId): ?array
+{
+    $st = db()->prepare('SELECT * FROM for_sf_dossiers WHERE cand_id = ?');
+    $st->execute([$candId]);
+    return $st->fetch(\PDO::FETCH_ASSOC) ?: null;
+}
+
+/** Le countdown du dossier (par son nom) : id, pin, ouverture ; null s'il n'y en a pas. */
+function sf_countdown_de(string $nom): ?array
+{
+    $st = db()->prepare('SELECT id, pin, ouverture FROM for_cdn_projets WHERE prospect = ?');
+    $st->execute([$nom]);
+    return $st->fetch(\PDO::FETCH_ASSOC) ?: null;
+}
+
+function sf_date_ok($v): ?string
+{
+    $s = trim((string) $v);
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/', $s) === 1 ? $s : null;
+}
+
+/**
+ * Le passage de relais : le CRM envoie un candidat qui vient de signer. Rend {id, cree, pin, lien, countdownId}, ou
+ * {code, error} (409 inactif tant que sf.actif ≠ '1', 409 homonyme, 422). Rejouée avec le même candId : le même dossier,
+ * `cree` = false, le même PIN — ni second dossier ni second countdown.
+ */
+function sf_dossier_recevoir(array $c): array
+{
+    if (setting('actif') !== '1') { return ['code' => 409, 'error' => 'inactif']; }
+    sf_schemas();
+    $candId = (int) ($c['candId'] ?? 0);
+    $nom = trim((string) ($c['nom'] ?? ''));
+    if ($candId <= 0 || $nom === '') { return ['code' => 422, 'error' => 'candidat']; }
+    $pdo = db();
+    $lang = in_array($c['lang'] ?? '', ['fr', 'nl', 'en'], true) ? (string) $c['lang'] : 'fr';
+    $oppId = (int) ($c['oppId'] ?? 0) ?: null;
+    $ouverture = sf_date_ok($c['ouverture'] ?? null);
+    $consultant = mb_substr(trim((string) ($c['consultant'] ?? '')), 0, 160);
+    $d = sf_dossier_par_cand($candId);
+    $cree = false;
+    if ($d === null) {
+        $autre = sf_dossier($nom);
+        if ($autre !== null) { return ['code' => 409, 'error' => 'homonyme']; }   // tout se range par le NOM : jamais deux dossiers du même nom
+        try {
+            $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, opp_id, ville, consultant, signe_le, etape_idx, statut) VALUES (?,?,?,?,?,?,?,?,?,0,\'ouvert\')')
+                ->execute([$candId, mb_substr($nom, 0, 160), mb_substr(trim((string) ($c['email'] ?? '')), 0, 190) ?: null,
+                    mb_substr(trim((string) ($c['telephone'] ?? '')), 0, 60) ?: null, $lang, $oppId, mb_substr(trim((string) ($c['ville'] ?? '')), 0, 120) ?: null,
+                    $consultant ?: null, sf_date_ok($c['signeLe'] ?? null) ?? cdn_auj()]);
+            $cree = true;
+        } catch (\PDOException $e) {
+            if ((string) $e->getCode() !== '23000') { throw $e; }
+            $d = sf_dossier_par_cand($candId);   // un rejeu simultané a gagné la course
+            if ($d === null) { return ['code' => 409, 'error' => 'homonyme']; }
+        }
+        if ($cree) { $d = sf_dossier_par_cand($candId); }
+    }
+    $nomDossier = (string) $d['nom'];
+    $cd = sf_countdown_de($nomDossier);
+    if ($cd === null) {
+        $r = cdn_projet_creer($nomDossier, 'Recrutement (CRM)', ['oppId' => $oppId ?? ($d['opp_id'] !== null ? (int) $d['opp_id'] : null), 'ouverture' => $ouverture,
+            'lang' => $lang, 'consultant' => $consultant]);
+        if (isset($r['error'])) {
+            if ($cree) { $pdo->prepare('DELETE FROM for_sf_dossiers WHERE id = ?')->execute([(int) $d['id']]); }
+            return ['code' => (int) ($r['code'] ?? 422), 'error' => (string) $r['error']];
+        }
+        $cd = sf_countdown_de($nomDossier);
+    }
+    if ($cd === null) { return ['code' => 500, 'error' => 'countdown']; }
+    audit_log($cree ? 'dossier_recu' : 'dossier_rejoue', 'dossier', $nomDossier, ['cand' => $candId]);
+    return ['id' => (int) $d['id'], 'cree' => $cree, 'pin' => (string) $cd['pin'], 'lien' => cdn_lien_direct((string) $cd['pin']), 'countdownId' => (int) $cd['id']];
+}
+
+/** {etape (n°, depuis 1), etapeNom, etapeIdx, total, ouverture, joursRestants, statut, lien}, ou null. */
+function sf_dossier_lire(int $candId): ?array
+{
+    sf_schemas();
+    $d = sf_dossier_par_cand($candId);
+    if ($d === null) { return null; }
+    $noms = array_map('strval', db()->query('SELECT nom FROM for_sf_etapes WHERE actif = 1 ORDER BY position, id')->fetchAll(\PDO::FETCH_COLUMN));
+    $idx = (int) $d['etape_idx'];
+    $cd = sf_countdown_de((string) $d['nom']);
+    $ouv = $cd['ouverture'] ?? null;
+    $jours = null;
+    if ($ouv) {
+        $jours = (int) (new \DateTimeImmutable(cdn_auj()))->diff(new \DateTimeImmutable((string) $ouv))->format('%r%a');
+    }
+    return ['etape' => $idx + 1, 'etapeNom' => $noms[$idx] ?? '', 'etapeIdx' => $idx, 'total' => count($noms), 'ouverture' => $ouv ?: null,
+        'joursRestants' => $jours, 'statut' => (string) $d['statut'], 'lien' => $cd ? cdn_lien_direct((string) $cd['pin']) : ''];
+}
+
+/** Met à jour l'identité ; un nouveau nom renomme, en une transaction, tout ce qui est rangé par le nom. */
+function sf_dossier_maj(int $candId, array $c): array
+{
+    sf_schemas();
+    $d = sf_dossier_par_cand($candId);
+    if ($d === null) { return ['code' => 404, 'error' => 'introuvable']; }
+    $set = []; $val = [];
+    $ancien = (string) $d['nom']; $nouveau = $ancien;
+    if (array_key_exists('nom', $c)) {
+        $nouveau = mb_substr(trim((string) $c['nom']), 0, 160);
+        if ($nouveau === '') { return ['code' => 422, 'error' => 'nom']; }
+        $set[] = 'nom = ?'; $val[] = $nouveau;
+    }
+    if (array_key_exists('email', $c)) {
+        $e = trim((string) $c['email']);
+        if ($e !== '' && !filter_var($e, FILTER_VALIDATE_EMAIL)) { return ['code' => 422, 'error' => 'email']; }
+        $set[] = 'email = ?'; $val[] = $e !== '' ? mb_substr($e, 0, 190) : null;
+    }
+    if (array_key_exists('telephone', $c)) { $set[] = 'telephone = ?'; $val[] = mb_substr(trim((string) $c['telephone']), 0, 60) ?: null; }
+    if (array_key_exists('lang', $c)) {
+        if (!in_array($c['lang'], ['fr', 'nl', 'en'], true)) { return ['code' => 422, 'error' => 'lang']; }
+        $set[] = 'lang = ?'; $val[] = (string) $c['lang'];
+    }
+    if ($set === []) { return ['ok' => true, 'id' => (int) $d['id']]; }
+    $pdo = db();
+    if ($nouveau !== $ancien) {
+        $pris = $pdo->prepare('SELECT COUNT(*) FROM for_sf_dossiers WHERE nom = ? AND id <> ?');
+        $pris->execute([$nouveau, (int) $d['id']]);
+        if ((int) $pris->fetchColumn() > 0) { return ['code' => 409, 'error' => 'homonyme']; }
+    }
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('UPDATE for_sf_dossiers SET ' . implode(', ', $set) . ' WHERE id = ?')->execute([...$val, (int) $d['id']]);
+        if ($nouveau !== $ancien) {
+            foreach (SF_TABLES_PAR_NOM as [$t, $col]) { $pdo->prepare("UPDATE $t SET $col = ? WHERE $col = ?")->execute([$nouveau, $ancien]); }
+        }
+        $pdo->commit();
+    } catch (\Throwable $e) {
+        $pdo->rollBack();
+        if ($e instanceof \PDOException && (string) $e->getCode() === '23000') { return ['code' => 409, 'error' => 'homonyme']; }
+        throw $e;
+    }
+    if ($nouveau !== $ancien) { audit_log('dossier_renomme', 'dossier', $nouveau, ['ancien' => $ancien]); }
+    return ['ok' => true, 'id' => (int) $d['id']];
+}
+
+/** Efface le dossier et tout ce qui s'y rattache, en une transaction. */
+function sf_dossier_supprimer(int $candId): array
+{
+    sf_schemas();
+    $d = sf_dossier_par_cand($candId);
+    if ($d === null) { return ['code' => 404, 'error' => 'introuvable']; }
+    $pdo = db();
+    $nom = (string) $d['nom']; $id = (int) $d['id'];
+    $pdo->beginTransaction();
+    try {
+        $cd = sf_countdown_de($nom);
+        if ($cd !== null) { cdn_projet_supprimer((int) $cd['id']); }
+        foreach (SF_TABLES_PAR_NOM as [$t, $col]) { $pdo->prepare("DELETE FROM $t WHERE $col = ?")->execute([$nom]); }
+        $pdo->prepare('DELETE FROM for_fmt_designations WHERE dossier_id = ?')->execute([$id]);
+        $pdo->prepare('DELETE FROM for_sf_fil WHERE dossier_id = ?')->execute([$id]);
+        $pdo->prepare('DELETE FROM for_sf_dossiers WHERE id = ?')->execute([$id]);
+        $pdo->commit();
+    } catch (\Throwable $e) { $pdo->rollBack(); throw $e; }
+    audit_log('dossier_efface', 'dossier', $nom, ['cand' => $candId]);
+    return ['ok' => true];
+}
+
+/** Réseau : l'ouverture et le countdown de l'emplacement (le plus récent dossier non archivé). */
+function sf_emplacement_lire(int $oppId): array
+{
+    sf_schemas();
+    $st = db()->prepare('SELECT id, ouverture FROM for_cdn_projets WHERE opp_id = ? AND archive = 0 ORDER BY id DESC LIMIT 1');
+    $st->execute([$oppId]);
+    $r = $st->fetch(\PDO::FETCH_ASSOC);
+    return ['ouverture' => $r ? ($r['ouverture'] ?: null) : null, 'countdownId' => $r ? (int) $r['id'] : null];
+}
+
+/** Guide pré-ouverture du CRM : les points du countdown du dossier (sans les « pas nécessaire »), le lien et le PIN. */
+function sf_guide_lire(int $candId): ?array
+{
+    sf_schemas();
+    $d = sf_dossier_par_cand($candId);
+    $cd = $d ? sf_countdown_de((string) $d['nom']) : null;
+    $o = $cd ? cdn_projet_out((int) $cd['id']) : null;
+    if ($o === null) { return null; }
+    return ['points' => array_values(array_filter($o['points'], static fn ($p) => ($p['statut'] ?? '') !== 'na')),
+        'lien' => (string) $o['lienDirect'], 'pin' => (string) $o['pin'], 'ouverture' => $o['projet']['ouverture']];
+}
+
+/** Guide des formations du CRM : le formateur désigné de chaque bloc du dossier. */
+function sf_formateurs_lire(int $candId): ?array
+{
+    sf_schemas();
+    $d = sf_dossier_par_cand($candId);
+    if ($d === null) { return null; }
+    $st = db()->prepare('SELECT bloc, nom FROM for_fmt_designations WHERE dossier_id = ? ORDER BY bloc');
+    $st->execute([(int) $d['id']]);
+    $b = [];
+    foreach ($st->fetchAll(\PDO::FETCH_ASSOC) as $r) { $b[(string) (int) $r['bloc']] = (string) $r['nom']; }
+    return ['blocs' => (object) $b];
+}

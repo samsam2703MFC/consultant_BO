@@ -28,7 +28,7 @@ declare(strict_types=1);
  */
 
 /** Les routes fermées à Trooper (la même que TR_COCKPIT_INTERDITS de Troop). */
-const TROOPER_INTERDITS = '~^/(coffre|auth|acces|admin)(/|$)|/(cron|sync|tick|webhook|test|tester|generer|envoyer|envoi|importer|import|purger|relance|publier)(/|$)~';
+const TROOPER_INTERDITS = '~^/(coffre|auth|acces|admin|formation/suivi-franchise)(/|$)|/(cron|sync|tick|webhook|test|tester|generer|envoyer|envoi|importer|import|purger|relance|publier)(/|$)~';
 
 /**
  * Les routes dont l'objet est un lien « capacité » (R31, 04/12/2026) : un lien qui authentifie une personne, ou permet
@@ -36,7 +36,7 @@ const TROOPER_INTERDITS = '~^/(coffre|auth|acces|admin)(/|$)|/(cron|sync|tick|we
  * lecture comme en écriture : GET /suivi/lien (le lien de la page du franchisé, qui envoie ses corrections et marque ses
  * rapports lus), POST /dashboard/social/ouvrir (un POST depuis le 05/12/2026 ; une session de l'espace boutique du Social, ouverte au Marketing).
  */
-const TROOPER_LIENS = '~^/(suivi/lien|dashboard/social/ouvrir)(/|$)~';
+const TROOPER_LIENS = '~^/(suivi/lien|dashboard/social/ouvrir|formation/suivi-franchise)(/|$)~';
 
 /**
  * Les champs de lien « capacité » retirés des routes de données que Trooper lit (R31) : [chemin => clés], `*` pour chaque

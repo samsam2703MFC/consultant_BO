@@ -91,6 +91,17 @@ function erpJetonServiceOk(): bool
  */
 function erpRouteIntegration(string $method, string $path): bool
 {
+    // Le passage de relais du CRM vers le suivi franchisé (12/12/2026, formation/src/suivi_franchise/routes.php) : un dossier se
+    // reçoit (POST), se lit, se corrige (PUT) et s'efface (DELETE) ; l'emplacement, le guide et les formateurs se lisent.
+    if (str_starts_with($path, '/formation/suivi-franchise/integration/')) {
+        $r = substr($path, strlen('/formation/suivi-franchise/integration'));
+        return match ($method) {
+            'POST' => $r === '/dossiers',
+            'GET' => preg_match('#^/(dossiers|emplacement|guide|formateurs)/\d+$#', $r) === 1,
+            'PUT', 'DELETE' => preg_match('#^/dossiers/\d+$#', $r) === 1,
+            default => false,
+        };
+    }
     if ($method === 'POST') { return $path === '/integration/social/publications-retirees'; }
     if ($method !== 'GET') { return false; }
     return in_array($path, ['/stores', '/stores/perf', '/exploitation/pro', '/marketing/avis', '/formation/ref',

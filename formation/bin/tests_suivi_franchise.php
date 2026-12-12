@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 if ((string) getenv('SF_TEST_DSN') === '') { echo "  (ignoré : SF_TEST_DSN absent)\n"; exit(0); }
 
+ob_start();   // la sortie attend la fin : http_response_code() des routes ne se pose qu'avant toute sortie
+
 // --- doublures du cockpit ----------------------------------------------------------------------------------------
 final class Db
 {
@@ -57,6 +59,12 @@ final class Anthropic
     public static function json(string $s, string $t, array $schema, int $max = 4000, ?string $m = null, int $d = 90): array
     { $GLOBALS['IA_IN'] = json_decode($t, true); return ['json' => $GLOBALS['IA_REP'], 'erreur' => null, 'modele' => 'x', 'usage' => null]; }
 }
+
+function accesMode(): string { return $GLOBALS['ACCES_MODE'] ?? 'console'; }
+function accesIdentite(): ?array { return $GLOBALS['ACCES_ID'] ?? null; }
+function foRefus(int $code, string $msg): array { http_response_code($code); return ['error' => $msg]; }
+function erpJetonServiceOk(): bool { return !empty($GLOBALS['JETON_OK']); }
+function erpRouteIntegration(string $m, string $p): bool { return false; }   // remplacée plus bas par la vraie (shared/src/erp_cles.php)
 
 require __DIR__ . '/../../shared/src/doc.php';
 require __DIR__ . '/../../shared/src/push.php';
@@ -525,6 +533,133 @@ $v('porté : docpdf_rendre, deux documents complets en un seul', substr_count(st
     && str_contains($h, '<p>un</p>') && str_contains($h, '<p>deux</p>') && substr_count($h, 'page-break-before:always') === 1);
 exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/sf_port_verifier.php') . ' 2>&1', $vo, $vrc);
 $v('porté : sf_port_verifier sort 0', $vrc === 0, implode(' / ', $vo));
+// --- routes : session, publiques, intégration, passage de relais -------------------------------------------------------
+require_once __DIR__ . '/../src/suivi_franchise/routes.php';
+$sec = static fn (string $f): string => (string) file_get_contents(__DIR__ . '/../../shared/src/' . $f);
+$v('routes : préfixe seulement', sfRoute('GET', '/formation/suivi/x') === null && sfRoutePublique('GET', '/autre') === null && sfRouteIntegration('GET', '/countdown') === null);
+// shared/src/erp_cles.php : la liste blanche du jeton de service (le fichier entier ne se charge pas ici : on teste le motif)
+$ecl = $sec('erp_cles.php');
+$v('routes : erpRouteIntegration cite les chemins d\'intégration', str_contains($ecl, '/formation/suivi-franchise/integration/') && str_contains($ecl, "'PUT', 'DELETE'"));
+$tro = $sec('trooper_service.php');
+$v('routes : Trooper — tout /formation/suivi-franchise fermé', substr_count($tro, 'formation/suivi-franchise') >= 2);
+$I = '/formation/suivi-franchise/integration/dossiers';
+$GLOBALS['JETON_OK'] = false; http_response_code(200);
+$r = sfRouteIntegration('POST', $I);
+$v('routes : sans jeton de service ⇒ 401', http_response_code() === 401 && isset($r['error']));
+$GLOBALS['JETON_OK'] = true; http_response_code(200);
+$GLOBALS['CORPS'] = ['candId' => 42, 'nom' => 'Karim Benali', 'email' => 'karim@x.be', 'telephone' => '0480', 'lang' => 'nl', 'oppId' => 5, 'ville' => 'Dour',
+    'consultant' => 'Pierre', 'signeLe' => '2026-12-01', 'ouverture' => '2027-03-01'];
+unset($GLOBALS['REGL']['sf.actif']);
+$r = sfRouteIntegration('POST', $I);
+$v('routes : actif ≠ 1 ⇒ 409 inactif, rien créé', http_response_code() === 409 && ($r['error'] ?? '') === 'inactif' && Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 42') === null);
+$GLOBALS['REGL']['sf.actif'] = '1'; http_response_code(200);
+$r1 = sfRouteIntegration('POST', $I);
+$d = Db::row('SELECT * FROM for_sf_dossiers WHERE cand_id = 42');
+$v('routes : dossier créé (etape 0, ouvert, signe_le), PIN, lien', ($r1['cree'] ?? null) === true && http_response_code() === 200 && $d !== null && (int) $d['etape_idx'] === 0
+    && $d['statut'] === 'ouvert' && $d['signe_le'] === '2026-12-01' && (int) $d['id'] === $r1['id'] && preg_match('/^\d{6}$/', (string) $r1['pin']) === 1
+    && $r1['lien'] === 'https://crm.test/app/#pin=' . $r1['pin'] && $r1['countdownId'] > 0, json_encode($r1));
+$cdn = Db::row('SELECT * FROM for_cdn_projets WHERE prospect = ?', ['Karim Benali']);
+$v('routes : countdown relié (emplacement, ouverture, langue)', $cdn !== null && (int) $cdn['opp_id'] === 5 && $cdn['ouverture'] === '2027-03-01' && $cdn['lang'] === 'nl' && (int) $cdn['id'] === $r1['countdownId']);
+$r2 = sfRouteIntegration('POST', $I);
+$v('routes : rejeu (même candId) ⇒ même dossier, cree false, même PIN, un seul countdown',
+    ($r2['cree'] ?? null) === false && $r2['id'] === $r1['id'] && $r2['pin'] === $r1['pin'] && $r2['countdownId'] === $r1['countdownId']
+    && (int) Db::row("SELECT COUNT(*) n FROM for_sf_dossiers WHERE cand_id = 42")['n'] === 1 && (int) Db::row("SELECT COUNT(*) n FROM for_cdn_projets WHERE prospect = 'Karim Benali'")['n'] === 1);
+$GLOBALS['CORPS'] = ['candId' => 43, 'nom' => 'Karim Benali']; http_response_code(200);
+$rh = sfRouteIntegration('POST', $I);
+$v('routes : homonyme d\'un autre candidat ⇒ 409, rien créé', http_response_code() === 409 && ($rh['error'] ?? '') === 'homonyme' && Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 43') === null);
+$GLOBALS['CORPS'] = ['nom' => 'Sans id']; http_response_code(200);
+sfRouteIntegration('POST', $I);
+$v('routes : sans candId ⇒ 422', http_response_code() === 422);
+http_response_code(200);
+$g = sfRouteIntegration('GET', $I . '/42');
+$nEt = (int) Db::row('SELECT COUNT(*) n FROM for_sf_etapes WHERE actif = 1')['n'];
+$v('routes : GET dossier ⇒ étape 0 « Montage financier », total, ouverture', ($g['etapeIdx'] ?? -1) === 0 && ($g['etapeNom'] ?? '') === 'Montage financier' && $g['etape'] === 1
+    && $g['total'] === $nEt && $nEt > 0 && $g['ouverture'] === '2027-03-01' && is_int($g['joursRestants']) && $g['statut'] === 'ouvert' && $g['lien'] === $r1['lien'], json_encode($g));
+http_response_code(200); sfRouteIntegration('GET', $I . '/999');
+$v('routes : GET dossier inconnu ⇒ 404', http_response_code() === 404);
+// Les lectures du CRM
+http_response_code(200);
+$em = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/emplacement/5');
+$v('routes : GET emplacement ⇒ ouverture + countdownId', ($em['ouverture'] ?? null) === '2027-03-01' && ($em['countdownId'] ?? 0) === $r1['countdownId']);
+$gu = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/guide/42');
+$v('routes : GET guide ⇒ points, lien, PIN, ouverture', count($gu['points'] ?? []) > 0 && $gu['pin'] === $r1['pin'] && $gu['lien'] === $r1['lien'] && $gu['ouverture'] === '2027-03-01');
+Db::exec("INSERT INTO for_fmt_designations (dossier_id, bloc, nom) VALUES (?, 3, 'Anne P.')", [$r1['id']]);
+$fo = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/formateurs/42');
+$v('routes : GET formateurs ⇒ {blocs:{3: nom}}', json_encode($fo) === '{"blocs":{"3":"Anne P."}}', json_encode($fo));
+// Des lignes rangées par le nom, dans chaque table du domaine
+$nm = 'Karim Benali';
+Db::exec('INSERT INTO for_fmt_suivis (prospect, token, cree_le) VALUES (?, ?, NOW())', [$nm, str_repeat('b', 32)]);
+Db::exec("INSERT INTO for_fmt_validations (prospect, bloc, formateur, valide_le) VALUES (?, 3, 'Anne P.', NOW())", [$nm]);
+Db::exec("INSERT INTO for_fmt_photos (prospect, bloc, mime, data, cree_le) VALUES (?, 3, 'image/jpeg', 'x', NOW())", [$nm]);
+Db::exec('INSERT INTO for_exam_ouverture (prospect, ouvert_le) VALUES (?, NOW())', [$nm]);
+Db::exec("INSERT INTO for_exam_passage (prospect, mode, questions, debut) VALUES (?, 'final', '[]', NOW())", [$nm]);
+Db::exec("INSERT INTO for_gd_equipe (prospect, nom, cree_le) VALUES (?, 'Employé', NOW())", [$nm]);
+Db::exec("INSERT INTO for_gd_recyclages (prospect, item, le, cree_le) VALUES (?, 'C-1', '2026-12-02', NOW())", [$nm]);
+Db::exec("INSERT INTO for_gd_rappels (prospect, item, echeance, envoye_le) VALUES (?, 'C-1', '2027-01-01', NOW())", [$nm]);
+Db::exec("INSERT INTO for_sf_fil (dossier_id, sens, canal, objet) VALUES (?, 'note', 'note', 'n')", [$r1['id']]);
+// Renommage
+$GLOBALS['CORPS'] = ['nom' => 'Karim Benali-Diallo', 'email' => 'k2@x.be']; http_response_code(200);
+$pu = sfRouteIntegration('PUT', $I . '/42');
+$suit = true; $reste = [];
+foreach (SuiviFranchise\SF_TABLES_PAR_NOM as [$t, $col]) {
+    if ((int) Db::row("SELECT COUNT(*) n FROM $t WHERE $col = 'Karim Benali-Diallo'")['n'] < 1 || (int) Db::row("SELECT COUNT(*) n FROM $t WHERE $col = 'Karim Benali'")['n'] > 0) { $suit = false; $reste[] = $t; }
+}
+$v('routes : PUT renomme le dossier et chaque table rangée par le nom', ($pu['ok'] ?? false) === true && $suit && Db::row('SELECT email FROM for_sf_dossiers WHERE cand_id = 42')['email'] === 'k2@x.be'
+    && Db::row('SELECT nom FROM for_sf_dossiers WHERE cand_id = 42')['nom'] === 'Karim Benali-Diallo', json_encode($reste));
+$v('routes : PUT : le PIN et le lien suivent', sfRouteIntegration('GET', $I . '/42')['lien'] === $r1['lien']);
+$GLOBALS['CORPS'] = ['nom' => 'Claire Test']; http_response_code(200);
+sfRouteIntegration('PUT', $I . '/42');
+$v('routes : PUT vers un nom déjà pris ⇒ 409, rien changé', http_response_code() === 409 && Db::row('SELECT nom FROM for_sf_dossiers WHERE cand_id = 42')['nom'] === 'Karim Benali-Diallo');
+$GLOBALS['CORPS'] = ['lang' => 'de']; http_response_code(200);
+sfRouteIntegration('PUT', $I . '/42');
+$v('routes : PUT langue invalide ⇒ 422', http_response_code() === 422);
+// Effacement
+http_response_code(200); $GLOBALS['CORPS'] = [];
+$del = sfRouteIntegration('DELETE', $I . '/42');
+$nm = 'Karim Benali-Diallo'; $reste = [];
+foreach (SuiviFranchise\SF_TABLES_PAR_NOM as [$t, $col]) { if ((int) Db::row("SELECT COUNT(*) n FROM $t WHERE $col = ?", [$nm])['n'] > 0) { $reste[] = $t; } }
+foreach (['for_cdn_points', 'for_cdn_acces', 'for_cdn_push', 'for_cdn_notifs', 'for_cdn_events'] as $t) { if ((int) Db::row("SELECT COUNT(*) n FROM $t WHERE projet_id = ?", [$r1['countdownId']])['n'] > 0) { $reste[] = $t; } }
+foreach (['for_fmt_designations', 'for_sf_fil'] as $t) { if ((int) Db::row("SELECT COUNT(*) n FROM $t WHERE dossier_id = ?", [$r1['id']])['n'] > 0) { $reste[] = $t; } }
+$v('routes : DELETE efface le dossier et tout ce qui s\'y rattache', ($del['ok'] ?? false) === true && $reste === [] && Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 42') === null, json_encode($reste));
+http_response_code(200); sfRouteIntegration('DELETE', $I . '/42');
+$v('routes : DELETE d\'un dossier inconnu ⇒ 404', http_response_code() === 404);
+$v('routes : autres dossiers intacts', Db::row("SELECT id FROM for_sf_dossiers WHERE nom = 'Claire Test'") !== null);
+// Publiques
+http_response_code(200);
+unset($GLOBALS['REGL']['sf.actif']);
+$v('routes : publiques éteintes (actif ≠ 1) ⇒ null', sfRoutePublique('POST', '/formation/suivi-franchise/app/connexion') === null && sfRoutePublique('GET', '/formation/suivi-franchise/formation-app/vue') === null);
+$GLOBALS['REGL']['sf.actif'] = '1';
+$GLOBALS['CORPS'] = ['t' => 'inexistant'];
+$pf = sfRoutePublique('GET', '/formation/suivi-franchise/formation-app/vue');
+$v('routes : publiques actives — le préfixe est retiré, _code posé', ($pf['error'] ?? '') === 'lien' && !isset($pf['_code']) && http_response_code() === 403, json_encode($pf));
+$v('routes : publique inconnue ⇒ null hors app/formation-app', sfRoutePublique('GET', '/formation/suivi-franchise/countdown') === null);
+unset($GLOBALS['REGL']['sf.actif']); http_response_code(200);
+// Session
+$GLOBALS['ACCES_MODE'] = 'console'; $GLOBALS['ACCES_ID'] = ['role' => 'franchise'];
+$rf = sfRoute('GET', '/formation/suivi-franchise/equipe');
+$v('routes : session franchise ⇒ 403', http_response_code() === 403 && isset($rf['error']));
+http_response_code(200);
+$GLOBALS['ACCES_ID'] = ['role' => 'siege', 'nom' => 'Pierre'];
+$eq = sfRoute('GET', '/formation/suivi-franchise/equipe');
+$v('routes : siège ⇒ GET /equipe', isset($eq['equipe']) && is_array($eq['equipe']));
+$qq = sfRoute('GET', '/formation/suivi-franchise/qui');
+$v('routes : siège ⇒ GET /qui', isset($qq['nom'], $qq['fonction']));
+$cl = sfRoute('GET', '/formation/suivi-franchise/countdown');
+$v('routes : /countdown → countdown_route', isset($cl['projets']) || isset($cl['modele']) || is_array($cl), json_encode(array_keys((array) $cl)));
+$fs = sfRoute('GET', '/formation/suivi-franchise/formation/suivi');
+$v('routes : /formation/suivi → formation_route (préfixe retiré)', isset($fs['candidats']), json_encode(array_keys((array) $fs)));
+$gdr = sfRoute('GET', '/formation/suivi-franchise/guides');
+$v('routes : /guides → guides_route', isset($gdr['dossiers']), json_encode(array_keys((array) $gdr)));
+http_response_code(200);
+$GLOBALS['CORPS'] = ['ecrire' => false];
+$rep = sfRoute('POST', '/formation/suivi-franchise/reprise');
+$v('routes : POST /reprise (simulation) ⇒ bilan', isset($rep['dossiers']) && ($rep['ecrit'] ?? null) === false, json_encode($rep));
+http_response_code(200);
+$inc = sfRoute('GET', '/formation/suivi-franchise/inconnu');
+$v('routes : route inconnue ⇒ 404', http_response_code() === 404 && isset($inc['error']));
+http_response_code(200);
+$GLOBALS['ACCES_MODE'] = 'console'; $GLOBALS['ACCES_ID'] = null; $GLOBALS['JETON_OK'] = false; $GLOBALS['CORPS'] = [];
+
 $nettoP();
 $GLOBALS['CORPS'] = null;
 

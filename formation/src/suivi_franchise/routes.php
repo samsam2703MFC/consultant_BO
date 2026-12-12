@@ -1,0 +1,92 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Suivi franchisé — les routes du cockpit (préfixe /formation/suivi-franchise/). Fichier NON namespacé : seuls les
+ * noms préfixés `sf` y vivent. Le code porté (espace de noms SuiviFranchise) n'est chargé qu'à la première route servie.
+ *
+ *   sfRoute              la session du cockpit (siège) : countdown, formation, examens, guides, équipe, qui, reprise
+ *   sfRoutePublique      les deux applications (franchisé, formateur) : sans session, seulement quand sf.actif = 1
+ *   sfRouteIntegration   le jeton de service (CRM) : passage de relais et lectures
+ */
+
+const SF_PREFIXE = '/formation/suivi-franchise';
+
+/** Charge le code porté (une fois). */
+function sfCharger(): void
+{
+    static $fait = false;
+    if ($fait) { return; }
+    $fait = true;
+    $d = __DIR__;
+    foreach (['schema', 'socle', 'crm', 'qui', 'reprise', 'countdown', 'formation', 'examens', 'guides', 'dossiers'] as $f) { require_once "$d/$f.php"; }
+}
+
+/** Le code HTTP que le code porté glisse dans sa réponse (`_code` ; `code` pour les fonctions du passage de relais), posé puis retiré. */
+function sfSortie(?array $r, string $cle = '_code'): ?array
+{
+    if ($r !== null && isset($r[$cle]) && is_int($r[$cle]) && $r[$cle] >= 100) { http_response_code($r[$cle]); unset($r[$cle]); }
+    return $r;
+}
+
+/** Le chemin sans le préfixe (« /countdown… »), ou null si la route n'est pas du suivi franchisé. */
+function sfReste(string $path): ?string
+{
+    return str_starts_with($path, SF_PREFIXE . '/') ? substr($path, strlen(SF_PREFIXE)) : null;
+}
+
+function sfRoute(string $method, string $path): ?array
+{
+    $reste = sfReste($path);
+    if ($reste === null) { return null; }
+    if (accesMode() !== 'ouvert' && (accesIdentite()['role'] ?? '') !== 'siege') { return foRefus(403, 'Réservé au siège.'); }
+    sfCharger();
+    SuiviFranchise\sf_schemas();
+    $user = ['name' => SuiviFranchise\sf_par()];
+    if ($method === 'GET' && $reste === '/equipe') { return ['equipe' => SuiviFranchise\sf_equipe()]; }
+    if ($method === 'GET' && $reste === '/qui') { return SuiviFranchise\sf_qui(); }
+    if ($method === 'POST' && $reste === '/reprise') {
+        if ((accesIdentite()['role'] ?? '') !== 'siege' && accesMode() !== 'ouvert') { return foRefus(403, 'Réservé au siège.'); }
+        return SuiviFranchise\sf_reprise((body()['ecrire'] ?? false) === true);
+    }
+    $r = null;
+    if ($reste === '/countdown' || str_starts_with($reste, '/countdown/')) { $r = SuiviFranchise\countdown_route($method, $reste, $user); }
+    elseif (str_starts_with($reste, '/formation/')) { $r = SuiviFranchise\formation_route($method, $reste, $user); }
+    elseif ($reste === '/examens' || str_starts_with($reste, '/examens/')) { $r = SuiviFranchise\examens_route($method, $reste, $user); }
+    elseif ($reste === '/guides' || str_starts_with($reste, '/guides/')) { $r = SuiviFranchise\guides_route($method, $reste, $user); }
+    return sfSortie($r) ?? foRefus(404, 'Route inconnue');
+}
+
+function sfRoutePublique(string $method, string $path): ?array
+{
+    $reste = sfReste($path);
+    if ($reste === null) { return null; }
+    $app = str_starts_with($reste, '/app/');
+    $form = str_starts_with($reste, '/formation-app/');
+    if (!$app && !$form) { return null; }
+    if ((string) setting('sf.actif', '') !== '1') { return null; }   // éteint : rien n'est branché publiquement
+    sfCharger();
+    SuiviFranchise\sf_schemas();
+    $r = $app ? SuiviFranchise\app_route($method, $reste) : SuiviFranchise\formation_app_route($method, $reste);
+    return sfSortie($r) ?? foRefus(404, 'Route inconnue');
+}
+
+function sfRouteIntegration(string $method, string $path): ?array
+{
+    $reste = sfReste($path);
+    if ($reste === null || !str_starts_with($reste, '/integration/')) { return null; }
+    if (!erpJetonServiceOk()) { http_response_code(401); return ['error' => 'jeton de service']; }
+    sfCharger();
+    $b = static fn (): array => body();
+    if ($reste === '/integration/dossiers' && $method === 'POST') { return sfSortie(SuiviFranchise\sf_dossier_recevoir($b()), 'code'); }
+    if (preg_match('#^/integration/dossiers/(\d+)$#', $reste, $m)) {
+        $cand = (int) $m[1];
+        if ($method === 'GET') { return SuiviFranchise\sf_dossier_lire($cand) ?? foRefus(404, 'Dossier inconnu'); }
+        if ($method === 'PUT') { return sfSortie(SuiviFranchise\sf_dossier_maj($cand, $b()), 'code'); }
+        if ($method === 'DELETE') { return sfSortie(SuiviFranchise\sf_dossier_supprimer($cand), 'code'); }
+    }
+    if ($method === 'GET' && preg_match('#^/integration/emplacement/(\d+)$#', $reste, $m)) { return SuiviFranchise\sf_emplacement_lire((int) $m[1]); }
+    if ($method === 'GET' && preg_match('#^/integration/guide/(\d+)$#', $reste, $m)) { return SuiviFranchise\sf_guide_lire((int) $m[1]) ?? foRefus(404, 'Dossier inconnu'); }
+    if ($method === 'GET' && preg_match('#^/integration/formateurs/(\d+)$#', $reste, $m)) { return SuiviFranchise\sf_formateurs_lire((int) $m[1]) ?? foRefus(404, 'Dossier inconnu'); }
+    return foRefus(404, 'Route inconnue');
+}

@@ -174,6 +174,7 @@ require __DIR__ . '/../../../formation/src/formation_postes.php';
 // La formation continue (22/11/2026) : un type de formation, ses dossiers par boutique, la validation du consultant.
 require __DIR__ . '/../../../formation/src/formation_continue.php';
 require __DIR__ . '/../../../formation/src/examens.php';   // les examens théoriques des candidats franchisés (26/11/2026)
+require __DIR__ . '/../../../formation/src/suivi_franchise/routes.php';   // le suivi franchisé : routes du cockpit, publiques et d'intégration (12/12/2026) ; le code porté se charge à la première route
 require __DIR__ . '/../../../formation/src/mediatheque.php';   // la médiathèque : les vidéos filmées (26/11/2026)
 require __DIR__ . '/../../../formation/src/equipe_ia.php';   // le manuel « L'équipe IA » : les agents, lus chez Troop (05/12/2026)
 // La recherche de la formation (22/11/2026) : l'index de tout le catalogue pour la méga-barre de « Formations et suivi ».
@@ -424,6 +425,14 @@ try {
         exit;
     }
 
+    // Le suivi franchisé (12/12/2026) : les deux applications (franchisé par PIN, formateur par jeton), sans session ; rien de
+    // branché tant que sf.actif ≠ 1 (formation/src/suivi_franchise/routes.php).
+    if (str_starts_with($path, '/formation/suivi-franchise/') && ($pub = sfRoutePublique($method, $path)) !== null) {
+        tempsServeur($tCharge, $tInstall);
+        echo json_encode($pub, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     // La tablette du poste (Formation › Standards, SOP) : ouverte sans session cockpit — chaque écriture porte
     // le PIN d'un employé, vérifié au panel, ou un jeton signé (src/sop.php). Depuis le lot 5 (06/11/2026), le PIN
     // du MAGASIN ouvre d'abord l'appareil (src/tablettes.php : état, ouvrir, fermer) ; les autres routes l'exigent.
@@ -522,6 +531,10 @@ function routeGardee(string $method, string $path): mixed
 
 function route(string $method, string $path): mixed
 {
+    // Le suivi franchisé (12/12/2026) : AVANT les branches /formation/… ci-dessous, qui ne doivent pas l'avaler.
+    if (str_starts_with($path, '/formation/suivi-franchise/')) {
+        return sfRouteIntegration($method, $path) ?? sfRoute($method, $path) ?? foRefus(404, 'Route inconnue');
+    }
     // L'essai de la fiche du ticket (siège) : les tickets d'un jour et leurs liens signés (marketing/src/ticket_client.php).
     if (($c = tclRoute($method, $path)) !== null) { return $c; }
     // Franchisés Master (03/12/2026) : zones, cheptels, redevances, actions fantômes, réglages (consultant/src/masters.php).
