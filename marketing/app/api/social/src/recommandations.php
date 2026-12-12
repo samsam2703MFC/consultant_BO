@@ -299,7 +299,7 @@ function socIdees(): array
             $reste = $x['au'] !== null ? (int) round((strtotime($x['au']) - strtotime($auj)) / 86400) : null;
             $shops = $x['tous'] ? [] : array_values(array_intersect($x['shops'], array_keys($noms)));
             $offre = ['genre' => 'promotion', 'id' => $x['id'], 'type' => $x['type'], 'nom' => $x['nom'], 'libelle' => $x['libelle'], 'court' => (string) ($x['court'] ?? ''), 'du' => $x['du'], 'au' => $x['au'],
-                'tous' => $x['tous'], 'shops' => $x['shops'], 'portee' => $x['tous'] ? 'Toutes les boutiques' : $portee($shops)];
+                'creneaux' => (array) ($x['creneaux'] ?? []), 'tous' => $x['tous'], 'shops' => $x['shops'], 'portee' => $x['tous'] ? 'Toutes les boutiques' : $portee($shops)];
             $idees[] = ['id' => 'promo-' . $x['id'], 'genre' => 'promo', 'urgence' => $reste !== null ? max(0, 30 - $reste) : 5,
                 'titre' => 'Promotion « ' . $x['nom'] . ' » : aucun post',
                 'detail' => trim(($x['libelle'] ?: $x['nom']) . ' · ' . ($x['du'] && $x['du'] > $auj ? 'à partir du ' . socDateFr($x['du']) : 'en cours')

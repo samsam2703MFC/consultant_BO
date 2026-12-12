@@ -3366,6 +3366,27 @@ body.ia-ouvert{overflow:hidden}
 .iab-o.iapr{flex-direction:row;align-items:center;gap:6px}.iab-o.iapr img{width:26px;height:26px;object-fit:contain}
 .iab-sec{display:block;margin:6px 0 0;font-size:12px}
 .ia-posts-n.iab-rappel{color:var(--muted)}
+/* Les promotions en cours et les posts du mois (12/12/2026, maquette cm-promos-creneaux-mois) : le tableau des promotions
+   (le jour d'une promotion qui ne vaut pas tous les jours en bordeaux), les champs de l'événement, et la structure du mois
+   (quatre semaines ; chaque post par un point de 8 px de son genre, sans badge ni bande de couleur). */
+.iab-pt{width:100%;border-collapse:collapse;margin-top:12px}
+.iab-pt th,.iab-pt td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--color-border-tertiary);font-size:13px;vertical-align:top}
+.iab-pt th{font-weight:400;color:var(--muted);font-size:12px}.iab-pt td b{font-weight:500}.iab-pt td.q{color:var(--accent)}
+.iabm-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.iabm-f input{border:1px solid var(--color-border-tertiary);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px;background:var(--color-surface);color:var(--ink)}
+.iabm-f input:focus{outline:none;border-color:var(--accent)}
+.iabm-h{display:flex;gap:8px;flex-wrap:wrap}.iabm-h .iabm-f:first-child{flex:1 1 140px}
+.iabm-n .iab-o{min-width:34px;align-items:center}
+.iabm-g{margin-right:12px;white-space:nowrap}
+.iabm-g::before,.iabm-cal .p::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--muted)}
+.g-evenement::before{background:var(--accent)!important}.g-rdv::before{background:var(--prize)!important}.g-promotion::before{background:var(--green)!important}
+.iabm-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:14px}
+.iabm-cal .jn{font-size:11px;color:var(--muted);text-align:center}
+.iabm-cal .c{min-height:64px;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:4px 6px;font-size:11.5px;display:flex;flex-direction:column;gap:3px;background:var(--color-surface)}
+.iabm-cal .c i{font-style:normal;color:var(--muted)}
+.iabm-cal .c.f{background:var(--color-background-secondary)}
+.iabm-cal .p{line-height:1.3;color:var(--ink)}
+.iabm-notes{margin:12px 0 0;padding-left:18px;font-size:12.5px;color:var(--muted)}.iabm-notes li{margin:0 0 3px}
 .ipv-fonds{display:flex;align-items:center;gap:6px;padding:8px 12px 0}
 .ipv-fonds small{font-size:11.5px;color:var(--muted);margin-right:4px}
 .ipv-fonds button{border:1px solid var(--color-border-tertiary);border-radius:6px;padding:2px;background:var(--color-surface);cursor:pointer;line-height:0}
