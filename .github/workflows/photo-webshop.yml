@@ -1,0 +1,73 @@
+name: Produits — photo du webshop et médiathèque
+
+# Lance sur le serveur le script DÉPLOYÉ consultant/bin/photo_webshop.php (12/12/2026, demande de Sam : « Canneloni ricotta
+# epinard, à mettre online webshop et sur la médiathèque », « rajoute aussi les info 1 et 2 si pas visible ») : textes FR / NL
+# s'ils sont vides, photo du webshop (POST /products/{id}/webshop-image), webshop_active = 1, et la photo versée dans la
+# médiathèque de TF Buddy, tout relu, avec le compte admin du cockpit. Le plan est consultant/docs/produits/photos/{plan}.json ;
+# le rapport reste sur le serveur, dans le dossier privé (/var/lib/consulant_bo/prive/produits/).
+#
+# À LA MAIN seulement (Actions › ce workflow › Run workflow). « essai » ne fait que lire. « ECRIRE » écrit ce qui manque ;
+# relancer ne refait que ce qui manque (une photo déjà là est gardée, un média du produit déjà versé n'est pas renvoyé).
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "essai (rien n'est écrit) ou ECRIRE"
+        required: true
+        default: "essai"
+        type: choice
+        options: [essai, ECRIRE]
+      plan:
+        description: "Le plan, sans .json (consultant/docs/produits/photos/)"
+        required: true
+        default: "cannelloni-ricotta-epinards"
+
+concurrency:
+  group: photo-webshop
+  cancel-in-progress: false
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+  TARGET_DIR: "/var/www/consulant_bo"
+
+jobs:
+  produit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      # Sortie 1 (un refus, une relecture différente) : le détail est dans la sortie ;
+      # sortie 2 : rien n'a pu être lu (compte, plan, photo).
+      - name: Essai ou écriture, depuis le serveur du cockpit
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          ACTION: ${{ github.event.inputs.action }}
+          PLAN: ${{ github.event.inputs.plan }}
+        run: |
+          if [ "${ACTION}" = "ECRIRE" ]; then MODE="--appliquer"; NOM="ecriture"; else MODE=""; NOM="essai"; fi
+          # Le nom du plan entre dans la commande : des minuscules, des chiffres et des tirets, rien d'autre.
+          if ! printf '%s' "${PLAN}" | grep -Eq '^[a-z0-9][a-z0-9-]{0,60}$'; then
+            echo "::error title=Plan::nom de plan refusé (minuscules, chiffres et tirets seulement)"; exit 2
+          fi
+          echo "mode : ${NOM} — plan : ${PLAN}"
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "mkdir -p /var/lib/consulant_bo/prive/produits && chmod 700 /var/lib/consulant_bo/prive/produits && \
+             cd '${TARGET_DIR}' && timeout 600 php consultant/bin/photo_webshop.php ${MODE} \
+               --plan=consultant/docs/produits/photos/${PLAN}.json \
+               --rapport=/var/lib/consulant_bo/prive/produits/${PLAN}_${NOM}_\$(date +%Y%m%d_%H%M).json; \
+             rc=\$?; echo \"sortie du script : \$rc\"; [ \$rc -eq 0 ]"
