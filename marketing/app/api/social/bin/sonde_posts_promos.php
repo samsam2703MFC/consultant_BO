@@ -23,7 +23,7 @@ $dir = rtrim(getenv('SOC_DIR') ?: '/var/www/social', '/');
 if (!is_file($dir . '/src/api.php')) { echo "ÉCHEC : $dir/src/api.php absent\n"; exit(2); }
 require $dir . '/src/api.php';
 
-$opts = getopt('', ['boutique:', 'images:']);
+$opts = getopt('', ['boutique:', 'images:', 'brut:']);
 $seule = isset($opts['boutique']) ? preg_replace('/\D/', '', (string) $opts['boutique']) : '';
 $maxImg = max(0, min(100, (int) ($opts['images'] ?? 40)));
 
@@ -104,6 +104,22 @@ $vignette = static function (string $nom, ?string $data) use (&$IMG, $maxImg): v
 $auj = date('Y-m-d');
 $o("== Texte des posts en promotion, en ligne — $auj (" . SOCIAL_VERSION . ')');
 foreach (['sfPeriodeTexte', 'sfAjouterPromo', 'sfLangue', 'sfPoint', 'socNomTfb', 'socNomsTfb'] as $f) { if (!function_exists($f)) { $o("ÉCHEC : $f absente : le code en ligne n'est pas celui des PR 656 et 676"); exit(4); } }
+
+// --brut=2,40 : la règle de ces promotions telle que TF Buddy la rend (GET), puis ce que le module en fait, et rien d'autre.
+if (!empty($opts['brut'])) {
+    foreach (array_filter(array_map('intval', explode(',', (string) $opts['brut']))) as $id) {
+        foreach (['buy-x-get-y', 'quantity', 'bundles', 'scheduled-product-discount'] as $route) {
+            try { $d = Tfb::get('/admin/promotions/' . $route . '/' . $id); } catch (Throwable $e) { continue; }
+            $d = is_array($d['data'] ?? null) ? $d['data'] : $d;
+            if (!is_array($d) || (int) ($d['id'] ?? 0) !== $id) { continue; }
+            $o("== #$id ($route) — clés : " . implode(', ', array_keys($d)));
+            $o(json_encode(array_intersect_key($d, array_flip(['name', 'promotion_type', 'status', 'trigger', 'reward', 'quantity_promotion', 'conditions', 'rules', 'items', 'start_date', 'end_date', 'shops'])), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            $o('   le module : ' . json_encode(socPromotionNorm($d), JSON_UNESCAPED_UNICODE));
+            break;
+        }
+    }
+    exit(0);
+}
 
 // 1. Les promotions, telles que le module les lit (forcé : pas la lecture gardée d'avant la mise en ligne).
 try { $toutes = socPromotions(true); }
