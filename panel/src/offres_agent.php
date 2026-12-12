@@ -69,6 +69,8 @@ const OA_LOT = 8;                  // réponses lues par l'IA par passage
 const OA_PAR_PASSAGE = 12;         // envois seuls par magasin et par passage
 const OA_RETARD_MAX = 3;           // jours : un envoi seul en retard de plus de 3 jours ne part plus
 const OA_SMS_MAX = 306;            // deux SMS au plus
+/** Les pas qui portent l'offre (son PDF, son prix) : ils attendent l'accord du siège quand la remise dépasse le plafond. */
+const OA_ETAPES_OFFRE = ['envoi', 'relance1', 'relance2'];
 const OA_DEMANDES = ['accepte', 'modification', 'question', 'refus', 'autre'];
 const OA_GARDES = ['prix' => 'parle de prix', 'remise' => 'demande une remise', 'produit' => 'veut changer un produit ou une quantité',
     'reclamation' => 'réclamation', 'allergenes' => 'allergènes ou santé', 'incertain' => 'l’IA n’est pas sûre'];
@@ -402,11 +404,21 @@ function oaEnvoyerDus(string $shop, array $c, array $reg, array $offres, int $no
     if (!oaFenetre($now)) { return ['hors fenêtre' => date('H:i', $now)]; }
     $parId = [];
     foreach ($offres as $o) { $parId[(int) ($o['id'] ?? 0)] = $o; }
+    // Les offres qui attendent l'accord du siège (12/12/2026, src/offres_plafond.php) : leurs relances attendent aussi.
+    $bloquees = function_exists('oplBloquees') ? oplBloquees((int) $shop, $offres) : [];
     foreach (Db::rows('SELECT * FROM panel_offre_suivi WHERE shop_id = ? AND etat = ? AND prevu_le <= ? ORDER BY prevu_le, id LIMIT ' . OA_PAR_PASSAGE, [$shop, 'prevu', oaSql($now)]) as $p) {
         $id = (int) $p['offre_id']; $o = $parId[$id] ?? null;
         $pourquoi = $reg['mode'] < 2 ? 'mode « ' . OA_MODES[$reg['mode']] . ' »' : ($o === null ? 'offre introuvable dans TF Buddy' : (($o['etat'] ?? '') !== 'cours' ? 'offre plus en cours'
-            : (oaProche($o, $now) ? 'événement dans 2 jours ou moins' : ((int) oaT($p['prevu_le']) < $now - OA_RETARD_MAX * 86400 ? 'trop tard' : null))));
+            : (oaProche($o, $now) ? 'événement dans 2 jours ou moins' : null)));
         if ($pourquoi === null && Db::row('SELECT id FROM panel_offre_suivi WHERE shop_id = ? AND offre_id = ? AND etape = ? LIMIT 1', [$shop, $id, 'reponse']) !== null) { $pourquoi = 'le client a répondu'; }
+        // Bloquée : la relance reste prévue, sans être annulée ; son heure suit le passage (elle ne devient pas « trop tard »
+        // pendant l'attente, et laisse passer avant elle les autres envois dus), elle part au premier passage après l'accord.
+        if ($pourquoi === null && isset($bloquees[$id]) && in_array($p['etape'], OA_ETAPES_OFFRE, true)) {
+            Db::exec('UPDATE panel_offre_suivi SET prevu_le = ?, maj_le = ? WHERE id = ? AND etat = ?', [oaSql($now), oaSql($now), (int) $p['id'], 'prevu']);
+            $r[$p['cle']] = 'attend l’accord du siège';
+            continue;
+        }
+        if ($pourquoi === null && (int) oaT($p['prevu_le']) < $now - OA_RETARD_MAX * 86400) { $pourquoi = 'trop tard'; }
         if ($pourquoi !== null) {
             if ($reg['mode'] < 2) { Db::exec('UPDATE panel_offre_suivi SET etat = ?, maj_le = ? WHERE id = ? AND etat = ?', ['a_valider', oaSql($now), (int) $p['id'], 'prevu']); }
             else { Db::exec('UPDATE panel_offre_suivi SET etat = ?, raison = ?, maj_le = ? WHERE id = ? AND etat = ?', ['annule', $pourquoi, oaSql($now), (int) $p['id'], 'prevu']); }
@@ -845,9 +857,10 @@ function oaEcrire(string $shop, array $c, array $b, ?int $now = null): array
     $offre = (int) $L[0]['offre_id'];
     foreach ($L as $p) { if ((int) $p['offre_id'] !== $offre) { return bmErreur(422, 'Une offre à la fois.'); } }
     if ($a === 'envoyer') {
-        // Rien ne part d'une offre qui attend l'accord du siège (12/12/2026, src/offres_plafond.php) : l'offre relue dans
-        // TF Buddy. Illisible, l'envoi n'est pas retenu (l'e-mail joint le PDF de TF Buddy, il échouera de lui-même).
-        if (function_exists('oplGarde') && function_exists('ocMienne')) {
+        // L'envoi et les relances d'une offre qui attend l'accord du siège ne partent pas (12/12/2026, src/offres_plafond.php) :
+        // l'offre relue dans TF Buddy. La réponse préparée au client et l'appel restent libres. Illisible, l'envoi n'est pas
+        // retenu (l'e-mail joint le PDF de TF Buddy, il échouera de lui-même).
+        if (function_exists('oplGarde') && function_exists('ocMienne') && array_filter($L, static fn ($p) => in_array($p['etape'], OA_ETAPES_OFFRE, true))) {
             [$o] = ocMienne((int) $shop, $offre);
             if ($o === null) { error_log('[offres plafond] offre n° ' . $offre . ' du magasin ' . $shop . ' illisible : envoi sans contrôle du plafond'); }
             elseif (($g = oplGarde((int) $shop, $o)) !== null) { return bmErreur($g[0], $g[1]); }

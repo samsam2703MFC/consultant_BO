@@ -67,6 +67,11 @@ final class Db
             $ids = array_slice($p, 2);
             return array_values(array_filter($GLOBALS['suivi'], static fn ($r) => $r['shop_id'] === $p[0] && $r['etat'] === $p[1] && in_array((int) $r['id'], $ids, true)));
         }
+        if (str_starts_with($q, 'SELECT * FROM panel_offre_suivi WHERE shop_id = ? AND etat = ? AND prevu_le <= ? ORDER BY prevu_le, id')) {
+            $l = array_values(array_filter($GLOBALS['suivi'], static fn ($r) => $r['shop_id'] === $p[0] && $r['etat'] === $p[1] && (string) $r['prevu_le'] <= $p[2]));
+            usort($l, static fn ($a, $b) => [$a['prevu_le'], (int) $a['id']] <=> [$b['prevu_le'], (int) $b['id']]);
+            return $l;
+        }
         if (str_starts_with($q, 'SELECT * FROM panel_offre_suivi WHERE shop_id = ?')) {
             return array_values(array_filter($GLOBALS['suivi'], static fn ($r) => $r['shop_id'] === $p[0] && (!isset($p[1]) || (int) $r['offre_id'] === (int) $p[1])));
         }
@@ -135,6 +140,22 @@ final class Db
             return 1;
         }
         $GLOBALS['ecritures'][] = [$q, $p];
+        // Les changements d'un pas que les envois relisent : passé à « envoi », envoyé ou en échec, l'heure prévue.
+        if (str_starts_with($q, 'UPDATE panel_offre_suivi SET etat = ?, maj_le = ? WHERE id = ? AND shop_id = ? AND etat IN')) {
+            $s = &$GLOBALS['suivi'][(int) $p[2]];
+            if ($s === null || !in_array($s['etat'], array_slice($p, 4), true)) { return 0; }
+            $s['etat'] = $p[0];
+            return 1;
+        }
+        if (str_starts_with($q, 'UPDATE panel_offre_suivi SET etat = ?, objet = ?, texte = ?, raison = ?, fait_le = ?, maj_le = ? WHERE id = ?')) {
+            $GLOBALS['suivi'][(int) $p[6]]['etat'] = $p[0];
+            return 1;
+        }
+        if ($q === 'UPDATE panel_offre_suivi SET prevu_le = ?, maj_le = ? WHERE id = ? AND etat = ?') {
+            if (($GLOBALS['suivi'][(int) $p[2]]['etat'] ?? '') !== $p[3]) { return 0; }
+            $GLOBALS['suivi'][(int) $p[2]]['prevu_le'] = $p[0];
+            return 1;
+        }
         return str_starts_with($q, 'UPDATE panel_offre_suivi') ? 1 : 0;
     }
 }
@@ -428,6 +449,38 @@ $GLOBALS['suivi'][11] = ['cle' => '602:relance1', 'offre_id' => '602', 'id' => '
 http_response_code(200);
 $r = oaEcrire('98', $c, ['action' => 'envoyer', 'ids' => [11]], $now);
 ok('« envoyer » sur une offre dans le plafond : le SMS part', count(MdSms::$envoyes) === 1 && http_response_code() === 200, json_encode($r));
+// La réponse préparée au client reste libre, même quand l'offre attend.
+$GLOBALS['suivi'][12] = ['id' => '12', 'cle' => '601:reponse:1', 'etape' => 'reponse', 'texte' => 'Bonjour, oui, le lundi convient.'] + $GLOBALS['suivi'][10];
+MdSms::$envoyes = [];
+http_response_code(200);
+$r = oaEcrire('98', $c, ['action' => 'envoyer', 'ids' => [12]], $now);
+ok('« envoyer » la réponse au client d’une offre qui attend : elle part', count(MdSms::$envoyes) === 1 && http_response_code() === 200 && $GLOBALS['suivi'][12]['etat'] === 'envoye', json_encode($r));
+http_response_code(200);
+$r = oaEcrire('98', $c, ['action' => 'envoyer', 'ids' => [10]], $now);
+ok('la relance de cette offre, elle, attend toujours : 409', http_response_code() === 409 && count(MdSms::$envoyes) === 1);
+http_response_code(200);
+
+// « Relance seul » : la relance due d'une offre qui attend reste prévue, celle d'une offre dans le plafond part.
+$GLOBALS['suivi'] = []; MdSms::$envoyes = [];
+$reg2 = ['mode' => 2] + $reg;
+$prevu = date('Y-m-d H:i:s', $now - 3600);
+$pasRelance = static fn (int $id, int $offre): array => ['id' => (string) $id, 'shop_id' => '98', 'offre_id' => (string) $offre, 'cle' => $offre . ':relance1', 'etape' => 'relance1', 'canal' => 'sms',
+    'etat' => 'prevu', 'a' => '+32470123456', 'objet' => 'SMS', 'texte' => 'Avez-vous pu consulter notre offre n° ' . $offre . ' ?', 'info' => null, 'raison' => null, 'prevu_le' => $prevu,
+    'fait_le' => null, 'cree_le' => $prevu, 'maj_le' => $prevu];
+$GLOBALS['suivi'][20] = $pasRelance(20, 601);
+$GLOBALS['suivi'][21] = $pasRelance(21, 602);
+$r = oaEnvoyerDus('98', $c, $reg2, $offres, $now);
+ok('relance seule due d’une offre qui attend : rien ne part, le pas reste prévu (pas annulé)', count(MdSms::$envoyes) === 1 && str_contains(MdSms::$envoyes[0][1], '602')
+    && $GLOBALS['suivi'][20]['etat'] === 'prevu' && ($r['601:relance1'] ?? '') === 'attend l’accord du siège', json_encode($r));
+ok('la relance due d’une offre dans le plafond part', $GLOBALS['suivi'][21]['etat'] === 'envoye' && ($r['602:relance1'] ?? '') === 'envoyé');
+ok('pendant l’attente, son heure suit le passage : elle ne devient pas « trop tard »', $GLOBALS['suivi'][20]['prevu_le'] === date('Y-m-d H:i:s', $now));
+$GLOBALS['suivi'][20]['prevu_le'] = date('Y-m-d H:i:s', $now - 5 * 86400);
+oaEnvoyerDus('98', $c, $reg2, $offres, $now);
+ok('bloquée depuis 5 jours : toujours prévue, pas annulée « trop tard »', $GLOBALS['suivi'][20]['etat'] === 'prevu' && count(MdSms::$envoyes) === 1);
+$GLOBALS['accords'][1]['etat'] = 'accorde';
+$r = oaEnvoyerDus('98', $c, $reg2, $offres, $now + 600);
+ok('accordée : la relance part au passage suivant', count(MdSms::$envoyes) === 2 && str_contains(MdSms::$envoyes[1][1], '601') && $GLOBALS['suivi'][20]['etat'] === 'envoye', json_encode($r));
+$GLOBALS['accords'][1]['etat'] = 'attente';
 
 /* --- le siège ------------------------------------------------------------------------------------------------------ */
 

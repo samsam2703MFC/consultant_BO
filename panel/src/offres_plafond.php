@@ -7,7 +7,9 @@ declare(strict_types=1);
  *
  * Un plafond pour tout le réseau (réglage `offres_plafond_remise`, en pour cent, 15 par défaut, de 0 à 100). Une offre EN
  * COURS dont la plus forte remise d'une ligne dépasse le plafond ne part pas au client sans l'accord du siège : Troop ne
- * prépare pas son envoi (oaPlanifier), « Envoyer » répond 409 (oaEcrire), son PDF répond 409 avec la raison. L'accord
+ * prépare pas son envoi (oaPlanifier), ses relances prévues attendent sans être annulées (oaEnvoyerDus), « Envoyer »
+ * répond 409 sur l'envoi et les relances (oaEcrire ; la réponse préparée au client et l'appel restent libres), son PDF
+ * répond 409 avec la raison. L'accord
  * est « accordé » pour un pourcentage : il couvre l'offre tant que sa remise n'est pas plus forte. Une offre convertie
  * ou archivée n'attend jamais.
  *

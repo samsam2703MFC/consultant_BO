@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-12T16:04:05Z",
+ "genere": "2026-12-12T16:07:07Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
