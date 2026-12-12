@@ -265,6 +265,18 @@ verifie('le chat : une catégorie mal orthographiée (« vienoiserie ») : l’a
     && $T3['pizza']['statut'] === 'introuvable' && $T3['pin']['statut'] === 'introuvable' && empty($T3['le pain']['proche']), json_encode($T3, JSON_UNESCAPED_UNICODE));
 verifie('deux mots proches : lettres doublées, une faute, deux dès 7 lettres ; un mot court doit être le même',
     agpProche('canneloni', 'cannelloni') && agpProche('eclaire', 'eclair') && agpProche('bagette', 'baguette') && !agpProche('pin', 'pain') && !agpProche('tarte', 'carte ') && !agpProche('pizza', 'pain'));
+$rw4 = $rw3; $rw4['sources'][3]['produits'][] = ['id' => 'p14', 'nom' => 'Damier - 100 g.', 'rang' => null, 'sansPhoto' => true];
+$rw4['sources'][1]['produits'][2]['sansPhoto'] = true;   // la couque à la crème
+$cp4 = agpComprendre($rw4, ['damier', 'les couques', 'croissant']);
+$T4 = array_column($cp4['termes'], null, 'terme');
+verifie('sans photo (12/12/2026) : le damier n’est ni coché ni proposé, le terme le dit ; des deux couques, seule celle qui a une photo est cochée, l’autre est nommée',
+    $T4['damier']['statut'] === 'sansPhoto' && array_column($T4['damier']['produits'], 'nom') === ['Damier - 100 g.'] && $T4['les couques']['statut'] === 'trouve'
+    && array_column($T4['les couques']['produits'], 'id') === ['p3'] && ($T4['les couques']['sansPhoto'] ?? []) === ['Couque à la Crème']
+    && $cp4['ids'] === ['p3', 'p2'] && !in_array('p14', $cp4['ids'], true) && !in_array('p4', $cp4['ids'], true), json_encode($cp4, JSON_UNESCAPED_UNICODE));
+$REPONSE = static fn () => [200, ['sources' => [['id' => 'w-1', 'type' => 'webshop', 'titre' => 'Biscuiterie', 'produits' => [['id' => 'p14', 'nom' => 'Damier', 'sansPhoto' => true], ['id' => 'p15', 'nom' => 'Spéculoos', 'sansPhoto' => 'oui']]]],
+    'meilleures' => [], 'lus' => [], 'fonds' => [], 'variationsMax' => 3, 'pretsMax' => 12], '', true];
+[$code, $rw5] = route('ep_assistant_posts_produits', [], ['shop' => '4']);
+verifie('le relais passe `sansPhoto` (vrai seulement si le Marketing dit true)', $code === 200 && $rw5['sources'][0]['produits'][0]['sansPhoto'] === true && $rw5['sources'][0]['produits'][1]['sansPhoto'] === false, json_encode($rw5, JSON_UNESCAPED_UNICODE));
 verifie('les mots d’un nom : sans accents, au singulier, sans les petits mots', agpMots('Les Couques à la Crème') === ['couque', 'creme'] && agpMots('des pains') === ['pain']);
 $REPONSE = static fn () => [200, ['proposition' => ['jour' => $d(2), 'modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir', 'cle' => 'fp-remise|p1|noir', 'image' => $img, 'erreurs' => []]], '', true];
 [$code, $r] = route('wr_assistant_posts_apercu', ['shop' => '4', 'proposition' => ['modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir', 'jour' => $d(2),

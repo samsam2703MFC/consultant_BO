@@ -430,6 +430,8 @@ function agpProduits(int $sid, ?callable $http = null): array
             if (!is_array($p) || agpTexte($p['id'] ?? null, 40) === null) { continue; }
             $photo = is_string($p['photo'] ?? null) && preg_match('#^https://[^\s"\'<>]+$#', $p['photo']) ? $p['photo'] : null;
             $ps[] = ['id' => agpTexte($p['id'], 40), 'nom' => agpTexte($p['nom'] ?? null) ?? '', 'nomNl' => agpTexte($p['nomNl'] ?? null), 'prix' => agpTexte($p['prix'] ?? null, 20), 'photo' => $photo,
+                // Sans photo, ni dans la médiathèque ni sur le webshop (12/12/2026) : montré en gris, pas cochable ; un Marketing d'avant : jamais.
+                'sansPhoto' => ($p['sansPhoto'] ?? null) === true,
                 // Sa place dans les ventes de la boutique (un produit du webshop, 12/12/2026) ; null : pas vendu, ou pas dit.
                 'rang' => is_int($p['rang'] ?? null) && $p['rang'] > 0 ? $p['rang'] : null,
                 // Ses promotions du réseau (11/12/2026) ; un Marketing d'avant : aucune.
@@ -499,7 +501,8 @@ function agpProche(string $m, string $w): bool
  * peuvent être cochés. Par nom : le produit au même nom, sinon ceux dont le nom contient tous ses mots — trois au plus :
  * cochés ; plus : `choix` (les trois plus vendus, et la catégorie du webshop qui en porte le plus : « Tous les … ») ; une
  * catégorie du webshop au même nom : `choix` aussi ; rien de tout cela : les produits (ou la catégorie) dont le nom est proche
- * à l'orthographe (`agpProche`), marqués `proche` ; rien : `introuvable`.
+ * à l'orthographe (`agpProche`), marqués `proche` ; rien : `introuvable`. Un produit sans photo (`sansPhoto` du Marketing,
+ * 12/12/2026) n'est ni coché ni proposé : son nom passe dans `sansPhoto` du terme, ou le terme est `sansPhoto` s'ils le sont tous.
  */
 function agpComprendre(array $d, array $noms): array
 {
@@ -507,7 +510,7 @@ function agpComprendre(array $d, array $noms): array
     foreach ((array) ($d['sources'] ?? []) as $x) {
         if (($x['type'] ?? '') === 'webshop') { $web[] = $x; }
         foreach ((array) ($x['produits'] ?? []) as $p) {
-            if (!isset($ps[$p['id']])) { $ps[$p['id']] = ['id' => $p['id'], 'nom' => (string) $p['nom'], 'photo' => $p['photo'] ?? null, 'rang' => $p['rang'] ?? null, 'mots' => agpMots((string) $p['nom'] . ' ' . (string) ($p['nomNl'] ?? ''))]; }
+            if (!isset($ps[$p['id']])) { $ps[$p['id']] = ['id' => $p['id'], 'nom' => (string) $p['nom'], 'photo' => $p['photo'] ?? null, 'rang' => $p['rang'] ?? null, 'sansPhoto' => !empty($p['sansPhoto']), 'mots' => agpMots((string) $p['nom'] . ' ' . (string) ($p['nomNl'] ?? ''))]; }
             elseif ($ps[$p['id']]['rang'] === null && ($p['rang'] ?? null) !== null) { $ps[$p['id']]['rang'] = $p['rang']; }
         }
     }
@@ -559,12 +562,24 @@ function agpComprendre(array $d, array $noms): array
         $catV = $cat !== null ? ['id' => (string) $cat['id'], 'titre' => (string) $cat['titre'], 'nombre' => (int) ($cat['nombre'] ?? count($cat['produits']))] : null;
         if ($trouves === [] && $cat !== null) { $trouves = $parVente(array_map(static fn ($p) => $ps[$p['id']], array_values(array_filter($cat['produits'], static fn ($p) => isset($ps[$p['id']]))))); }
         if ($trouves === []) { $termes[] = ['terme' => $nom, 'statut' => 'introuvable', 'produits' => [], 'categorie' => null]; continue; }
+        // Sans photo, ni dans la médiathèque ni sur le webshop (12/12/2026, maquette posts-sans-photo) : ni coché ni proposé,
+        // l'agent le dit ; tous sans photo : `sansPhoto`.
+        $sansP = array_values(array_filter($trouves, static fn ($p) => $p['sansPhoto']));
+        if ($sansP !== []) {
+            $avecP = array_values(array_filter($trouves, static fn ($p) => !$p['sansPhoto']));
+            if ($avecP === []) {
+                $termes[] = ['terme' => $nom, 'statut' => 'sansPhoto', 'produits' => array_map($vue, array_slice($sansP, 0, 3)), 'categorie' => null] + ($proche ? ['proche' => true] : []);
+                continue;
+            }
+            $dits = count($trouves) <= 3 ? array_map(static fn ($p) => $p['nom'], $sansP) : [];
+            $trouves = $avecP;
+        } else { $dits = []; }
         if (count($trouves) <= 3 && ($exact || $cat === null)) {
-            $termes[] = ['terme' => $nom, 'statut' => 'trouve', 'produits' => array_map($vue, $trouves), 'categorie' => null] + ($proche ? ['proche' => true] : []);
+            $termes[] = ['terme' => $nom, 'statut' => 'trouve', 'produits' => array_map($vue, $trouves), 'categorie' => null] + ($proche ? ['proche' => true] : []) + ($dits ? ['sansPhoto' => $dits] : []);
             foreach ($trouves as $p) { $ids[$p['id']] = true; }
             continue;
         }
-        $termes[] = ['terme' => $nom, 'statut' => 'choix', 'produits' => array_map($vue, array_slice($trouves, 0, 3)), 'categorie' => $catV, 'nombre' => count($trouves)] + ($proche ? ['proche' => true] : []);
+        $termes[] = ['terme' => $nom, 'statut' => 'choix', 'produits' => array_map($vue, array_slice($trouves, 0, 3)), 'categorie' => $catV, 'nombre' => count($trouves)] + ($proche ? ['proche' => true] : []) + ($dits ? ['sansPhoto' => $dits] : []);
     }
     return ['termes' => $termes, 'ids' => array_keys($ids)];
 }
