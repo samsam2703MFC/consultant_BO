@@ -1046,10 +1046,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     manager seulement) ; le serveur rapproche les noms des produits du magasin (`amProduitsDemandes`, `agpComprendre` :
     même nom, sinon tous les mots, les plus vendus d'abord ; rien d'inventé) et rend `produits` : trouvés (cochés à droite,
     « Demandés dans le chat »), à choisir (plus de trois : les trois plus vendus et « Toute la catégorie », sauf si deux
-    catégories sont à égalité) ou introuvables ; une réponse qui ne coche rien garde ce que le chat avait coché. **Le
+    catégories sont à égalité) ou introuvables ; une réponse qui ne coche rien garde ce que le chat avait coché. **Un nom mal orthographié** (12/12/2026, Sam : « canneloni » n'était pas trouvé) : rien au même nom ni avec tous les mots, le serveur prend les produits (ou la catégorie) au nom proche (`agpProche` : lettres doublées ignorées, une faute, deux dès 7 lettres ; un mot de moins de 4 lettres doit être le même), marqués `proche`, et le fil le dit (« « canneloni » : j’ai compris « Cannelloni ricotta », coché à droite », un clic le retire) ; « Chercher un produit… » suit la même règle (`ipvProche`). **Le
     brief** : « Les produits » a la même ouverture (la gamme du moment, vos meilleures ventes, une catégorie — ses 12 plus
     vendus —, « Choisissez pour moi » : la gamme et les meilleures ventes ; ou l'écrire en bas : le chat l'ajoute au brief).
-    Gestes au banc : `node docs/maquettes/posts-autres-produits/capturer-code.cjs <banc>`, captures `code-1..5-*.png`.
+    Gestes au banc : `node docs/maquettes/posts-autres-produits/capturer-code.cjs <banc>`, captures `code-1..6-*.png`.
   - **Le brief des posts** (10/12/2026, Sam : « ça doit être un vrai community manager qui demande via l'assistant ce que
     le franchisé veut, quel est le but », « on devrait aussi pouvoir avoir quelques templates » ; maquettes
     `docs/maquettes/assistant-cm-brief` et `posts-modeles`, « Code avec les recos », « Six modèles en 4:5 ») : le bloc

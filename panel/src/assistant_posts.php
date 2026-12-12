@@ -477,11 +477,29 @@ function agpMots(string $t): array
 }
 
 /**
+ * Deux mots proches à l'orthographe (12/12/2026, Sam : « canneloni », mal orthographié, n'était pas trouvé) : les lettres
+ * doublées ne comptent pas (« canneloni » = « cannelloni »), puis une faute de frappe sur un mot de 4 à 6 lettres, deux
+ * au-delà ; un mot plus court doit être le même. Le mot demandé peut aussi être le début du mot du produit, à une faute près.
+ */
+function agpProche(string $m, string $w): bool
+{
+    if ($m === $w) { return true; }
+    $a = (string) preg_replace('/(.)\1+/', '$1', $m); $b = (string) preg_replace('/(.)\1+/', '$1', $w);
+    if ($a === $b) { return true; }
+    $n = strlen($a);
+    if ($n < 4) { return false; }
+    $max = $n >= 7 ? 2 : 1;
+    if (levenshtein($a, $b) <= $max) { return true; }
+    return strlen($b) > $n && levenshtein($a, substr($b, 0, $n)) <= ($n >= 7 ? 1 : 0) && $n >= 5;
+}
+
+/**
  * Les noms que l'agent a compris, rapprochés des produits du magasin (12/12/2026, maquette posts-autres-produits, après 3
  * et 4) : rien n'est inventé, seuls les produits de la gamme, des campagnes et du webshop (`$d` : la réponse d'agpProduits)
  * peuvent être cochés. Par nom : le produit au même nom, sinon ceux dont le nom contient tous ses mots — trois au plus :
  * cochés ; plus : `choix` (les trois plus vendus, et la catégorie du webshop qui en porte le plus : « Tous les … ») ; une
- * catégorie du webshop au même nom : `choix` aussi ; rien : `introuvable`.
+ * catégorie du webshop au même nom : `choix` aussi ; rien de tout cela : les produits (ou la catégorie) dont le nom est proche
+ * à l'orthographe (`agpProche`), marqués `proche` ; rien : `introuvable`.
  */
 function agpComprendre(array $d, array $noms): array
 {
@@ -503,6 +521,14 @@ function agpComprendre(array $d, array $noms): array
         }
         return true;
     };
+    $presque = static function (array $mots, array $dans): bool {
+        foreach ($mots as $m) {
+            $ok = false;
+            foreach ($dans as $w) { if (agpProche($m, $w)) { $ok = true; break; } }
+            if (!$ok) { return false; }
+        }
+        return true;
+    };
     $termes = []; $ids = [];
     foreach ($noms as $nom) {
         $mots = agpMots($nom);
@@ -512,6 +538,16 @@ function agpComprendre(array $d, array $noms): array
         $cat = null;
         foreach ($web as $x) { if (implode(' ', agpMots((string) $x['titre'])) === $cle) { $cat = $x; break; } }
         $trouves = $exact ?: $parVente(array_values(array_filter($ps, static fn ($p) => $contient($mots, $p['mots']))));
+        // Rien au même nom ni avec tous les mots : un nom proche à l'orthographe (« canneloni » → Cannelloni), dit comme tel.
+        $proche = false;
+        if ($trouves === [] && $cat === null) {
+            $trouves = $parVente(array_values(array_filter($ps, static fn ($p) => $presque($mots, $p['mots']))));
+            // comme pour le bon nom : le produit qui n'a que ces mots passe avant ceux qui en ont d'autres (« croisant » → Croissant)
+            $seul = array_values(array_filter($trouves, static fn ($p) => count(agpMots($p['nom'])) === count($mots)));
+            if ($seul !== []) { $trouves = $seul; }
+            if ($trouves === []) { foreach ($web as $x) { if ($presque($mots, agpMots((string) $x['titre'])) && count($mots) === count(agpMots((string) $x['titre']))) { $cat = $x; break; } } }
+            $proche = $trouves !== [] || $cat !== null;
+        }
         if ($cat === null && count($trouves) > 3) {
             // la catégorie du webshop qui porte le plus de ces produits : « Tous les … » ; à égalité, le nom est ambigu
             // (« pain » : deux pains de la Boulangerie, deux pains au chocolat de la Viennoiserie) : pas de catégorie
@@ -524,11 +560,11 @@ function agpComprendre(array $d, array $noms): array
         if ($trouves === [] && $cat !== null) { $trouves = $parVente(array_map(static fn ($p) => $ps[$p['id']], array_values(array_filter($cat['produits'], static fn ($p) => isset($ps[$p['id']]))))); }
         if ($trouves === []) { $termes[] = ['terme' => $nom, 'statut' => 'introuvable', 'produits' => [], 'categorie' => null]; continue; }
         if (count($trouves) <= 3 && ($exact || $cat === null)) {
-            $termes[] = ['terme' => $nom, 'statut' => 'trouve', 'produits' => array_map($vue, $trouves), 'categorie' => null];
+            $termes[] = ['terme' => $nom, 'statut' => 'trouve', 'produits' => array_map($vue, $trouves), 'categorie' => null] + ($proche ? ['proche' => true] : []);
             foreach ($trouves as $p) { $ids[$p['id']] = true; }
             continue;
         }
-        $termes[] = ['terme' => $nom, 'statut' => 'choix', 'produits' => array_map($vue, array_slice($trouves, 0, 3)), 'categorie' => $catV, 'nombre' => count($trouves)];
+        $termes[] = ['terme' => $nom, 'statut' => 'choix', 'produits' => array_map($vue, array_slice($trouves, 0, 3)), 'categorie' => $catV, 'nombre' => count($trouves)] + ($proche ? ['proche' => true] : []);
     }
     return ['termes' => $termes, 'ids' => array_keys($ids)];
 }
