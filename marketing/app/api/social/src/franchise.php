@@ -367,7 +367,7 @@ function sfCatalogueBrut(string $shop): array
     $cle = 'tfb_cache_catalogue_' . preg_replace('/\W/', '', $shop);
     $c = socSetting($cle);
     // v3 : les articles disent s'ils sont vendus sur le webshop (lien produit du webshop) ; v4 : avec leur photo du webshop.
-    if (is_array($c) && ($c['v'] ?? 1) === 4 && ($c['le'] ?? 0) > time() - 21600 && !empty($c['items'])) { return $c['items']; }
+    if (is_array($c) && ($c['v'] ?? 1) === 4 && ($c['le'] ?? 0) > time() - 21600 && !empty($c['items'])) { return socNomsTfb($c['items']); }
     try {
         $fr = Tfb::liste(Tfb::get('/shops/' . rawurlencode($shop) . '/products/available'));
         $nl = [];
@@ -382,12 +382,12 @@ function sfCatalogueBrut(string $shop): array
             $cat = (string) ($p['category_name'] ?? '');
             if (empty($p['is_active']) || preg_match('/^B\.?2\.?B/i', $cat)) { continue; }
             $prix = is_numeric($p['portion_price'] ?? null) ? (float) $p['portion_price'] : (is_numeric($p['suggested_sale_price'] ?? null) ? (float) $p['suggested_sale_price'] : null);
-            $items[] = ['id' => 'p' . $p['id'], 'apiId' => (int) $p['id'], 'webshop' => !empty($p['webshop_active']), 'categoryId' => (int) ($p['id_category'] ?? 0), 'name' => (string) $p['name'], 'nameNl' => ($nl[(string) $p['id']] ?? '') ?: (string) $p['name'],
+            $items[] = ['id' => 'p' . $p['id'], 'apiId' => (int) $p['id'], 'webshop' => !empty($p['webshop_active']), 'categoryId' => (int) ($p['id_category'] ?? 0), 'name' => socNomTfb((string) $p['name']), 'nameNl' => socNomTfb(($nl[(string) $p['id']] ?? '') ?: (string) $p['name']),
                 'price' => $prix !== null && $prix > 0 ? number_format($prix, 2, ',', '') : '', 'img' => socIllus($cat, (string) $p['name']), 'photo' => $photos[(int) $p['id']] ?? null, 'gamme' => $cat];
         }
         if ($items) { socSettingPut($cle, ['v' => 4, 'le' => time(), 'items' => $items], false); return $items; }
     } catch (Throwable $e) { /* repli */ }
-    if (is_array($c['items'] ?? null) && $c['items']) { return $c['items']; }
+    if (is_array($c['items'] ?? null) && $c['items']) { return socNomsTfb($c['items']); }
     return array_values(array_map(static fn ($p) => array_intersect_key($p, array_flip(['id', 'name', 'nameNl', 'price', 'img', 'gamme'])),
         array_filter(socCatalogue(), static fn ($p) => ($p['kind'] ?? 'produit') === 'produit')));
 }
