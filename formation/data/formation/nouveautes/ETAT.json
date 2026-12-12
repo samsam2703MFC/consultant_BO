@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "dc4fce8ff971550ec1d5915cd413eb6b0335bfb5",
-  "dernierCommitLuLe": "2026-12-11T05:17:16+01:00",
-  "passeLe": "2026-12-11",
+  "dernierCommitLu": "60aebb68f1bcf8e2ce4214fbccc1d3b4d0915d37",
+  "dernierCommitLuLe": "2026-12-12T05:12:23+01:00",
+  "passeLe": "2026-12-12",
   "prochainNumero": 29,
   "themes": [
     {
@@ -546,7 +546,11 @@
         "3a73e06f Mise en ligne : « En faire un post » (2026-12-10T17:24:53Z)",
         "de7453e5 Mise en ligne : les posts prêts du community manager (2026-12-10T20:01:21Z)",
         "9a5428fd Mise en ligne : les six mises en page des posts prêts (2026-12-10T20:49:44Z)",
-        "7bba55a4 Social : posts publiés hors module retirés, fil du franchisé et e-mail de Trooper (2026-12-10T07:31:25Z)"
+        "7bba55a4 Social : posts publiés hors module retirés, fil du franchisé et e-mail de Trooper (2026-12-10T07:31:25Z)",
+        "43f3141f Mise en ligne : le brief des posts et quatre mises en page de plus (2026-12-11T05:15:30Z)",
+        "0fb74777 Mise en ligne : posts prêts avec ou sans prix, promotions du réseau, L'étiquette (2026-12-11T05:53:44Z)",
+        "9682e706 Mise en ligne : texte des posts en promotion (Marketing) et carte des posts prêts (2026-12-11T07:47:59Z)",
+        "5165ab4b Posts prêts et brief : plus de promotion inventée, les menus de TF Buddy (2026-12-11T07:48:33Z)"
       ],
       "etat": "a_rediger",
       "proposeLe": "2026-12-05",
@@ -1433,6 +1437,37 @@
       ],
       "raison": "documentation des routines ; apparence seule",
       "le": "2026-12-11"
+    },
+    {
+      "sujet": "Fiches produits du webshop (saumon & épinards, soupes, Bol de soupe), Bûche Cheesecake de Noël ; création du produit Croutons au Thym dans TF Buddy (outil creer_produit.php) et son gluten",
+      "sources": [
+        "2026-12-11T05:07:02Z",
+        "2026-12-11T08:03:42Z",
+        "2026-12-11T12:40:11Z",
+        "2026-12-11T12:25:30Z",
+        "2026-12-11T13:14:21Z",
+        "2026-12-11T14:07:26Z"
+      ],
+      "raison": "contenu des fiches produits et outil du siège, pas un écran, un outil ni une règle nouveaux pour le magasin",
+      "le": "2026-12-12"
+    },
+    {
+      "sujet": "ERP : journal des erreurs SQL et verrou de la prévision rendus à www-data",
+      "sources": [
+        "2026-12-11T05:28:25Z"
+      ],
+      "raison": "changement interne",
+      "le": "2026-12-12"
+    },
+    {
+      "sujet": "Manuel opératoire thèmes 22 à 24 ; Manuels du 12/12 ; SOP du dashboard magasin (état au 12/12)",
+      "sources": [
+        "2026-12-11T04:39:08Z",
+        "2026-12-12T03:58:36Z",
+        "2026-12-12T04:12:07Z"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-12"
     }
   ],
   "misesAJourSignalees": [
@@ -2118,6 +2153,24 @@
         "2026-12-10T05:12Z"
       ],
       "le": "2026-12-11"
+    },
+    {
+      "code": "0.0.32",
+      "titre": "La visite du consultant en magasin",
+      "change": "Visites, lot 3 (rapport automatique) : l’accord d’enregistrement du franchisé avant le démarrage, l’enregistrement sur la tablette (tranches d’une minute, Pause, Arrêter) et en visio au bureau (« Enregistrer l’appel », « Déposer un fichier audio », 1 Go au plus), la transcription ElevenLabs (audio effacé dès la transcription ou après 7 jours), le brouillon du rapport par l’IA, l’étape 5 au bureau (transcription à côté, chaque champ proposé validé ou repris, envoi grisé tant qu’il en reste) (10–11/12) — touche aussi 0.0.50 « Le contrôle du consultant : ce qui vous attend » (l’accord demandé au franchisé)",
+      "sources": [
+        "2026-12-10T20:55:23Z",
+        "2026-12-10T21:59:05Z",
+        "2026-12-10T22:28:03Z",
+        "2026-12-10T22:47:43Z",
+        "2026-12-10T23:19:08Z",
+        "2026-12-11T05:03:26Z",
+        "2026-12-11T06:28:52Z",
+        "2026-12-11T06:44:08Z",
+        "2026-12-11T07:20:10Z",
+        "2026-12-11T07:27:15Z"
+      ],
+      "le": "2026-12-12"
     }
   ],
   "regles": [
