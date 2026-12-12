@@ -6802,6 +6802,17 @@
   const ipvPromos = id => ((ipvProduits()[id] || {}).promotions) || [];
   /** Les menus de TF Buddy que le produit déclenche (11/12/2026, maquette posts-promos-tfb ; lus par le Marketing). */
   const ipvMenus = id => ((ipvProduits()[id] || {}).menus) || [];
+  /** Les posts « avec la promotion ou le menu » d'un produit (12/12/2026, maquette posts-chaque-promo) : chaque promotion qui
+   * vaut au calendrier des posts, la plus proche d'abord, puis chaque menu ; quatre au plus (le Marketing fait de même).
+   * Rend leurs noms : la forme courte (« 2+1 »), le nom d'un bundle (sa forme courte n'est qu'un prix). */
+  const IPV_PROMOS_MAX = 4;
+  function ipvPostsPromo(id) {
+    const auj = new Date().toISOString().slice(0, 10), J = ((IPV.cal && IPV.cal.calendrier && IPV.cal.calendrier.jours) || []).map(j => j && j.jour).filter(Boolean).sort();
+    // la fin du calendrier des posts ; pas encore lu (l'étape des produits) : ses 21 jours, comme le Marketing
+    const fin = J.length ? J[J.length - 1] : new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10), deb = x => (x.du && x.du > auj ? x.du : auj);
+    const p = ipvPromos(id).filter(x => !(x.au && x.au < auj) && !(x.du && x.du > fin)).sort((a, b) => (deb(a) < deb(b) ? -1 : deb(a) > deb(b) ? 1 : 0));
+    return p.map(x => (x.court && !/€/.test(x.court) ? x.court : x.nom || x.court || 'promotion')).concat(ipvMenus(id).map(m => m.nom || 'menu')).slice(0, IPV_PROMOS_MAX);
+  }
   /** Les catégories du webshop de la boutique (12/12/2026), les plus vendues d'abord ; la gamme et les campagnes à part. */
   const ipvWeb = () => ((IPV.d && IPV.d.sources) || []).filter(x => x.type === 'webshop');
   const ipvFixes = () => ((IPV.d && IPV.d.sources) || []).filter(x => x.type !== 'webshop');
@@ -7018,9 +7029,9 @@
     const gamme = (mises.includes('gamme') && (d.sources || []).some(s => s.produits.filter(p => IPV.coches.includes(p.id)).length >= 2) ? 1 : 0)
       // toute une catégorie du webshop : un post « La gamme » chacune (12/12/2026)
       + IPV.gammes.filter(id => ipvWeb().some(x => x.id === id && x.produits.length >= 2)).length;
-    // Un post de plus par produit coché qui a une promotion du réseau (11/12/2026), un de plus s'il déclenche un menu.
-    const avecPromo = IPV.coches.filter(id => ipvPromos(id).length || ipvMenus(id).length);
-    const promo = IPV.promos && parMise ? IPV.coches.filter(id => ipvPromos(id).length).length + IPV.coches.filter(id => ipvMenus(id).length).length : 0;
+    // Un post de plus par promotion du réseau et par menu de chaque produit coché (12/12/2026), quatre au plus par produit.
+    const avecPromo = IPV.coches.filter(id => ipvPostsPromo(id).length);
+    const promo = IPV.promos && parMise ? avecPromo.reduce((t, id) => t + ipvPostsPromo(id).length, 0) : 0;
     return { n, parProduit, gamme, promo, avecPromo, total: parProduit + gamme + promo };
   }
   function ipvEcranProduits() {
@@ -7042,8 +7053,8 @@
       : [parProduit ? `${n} produit${iapS(n)} : ${parProduit} post${iapS(parProduit)}` : '', gamme ? `${gamme} post${iapS(gamme)} « La gamme »` : '', promo ? `${promo} post${iapS(promo)} en promotion ou en menu` : '']
         .filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' et $1') + ` : ${total} post${iapS(total)} prêt${iapS(total)}`;
     // Avec ou sans prix, pour tout le lot ; et un post avec la promotion du réseau (11/12/2026, maquette posts-prix-promos).
-    const noms = avecPromo.map(id => (ipvProduits()[id] || {}).nom || id);
-    const nPm = avecPromo.reduce((t, id) => t + (ipvPromos(id).length ? 1 : 0) + (ipvMenus(id).length ? 1 : 0), 0);
+    const noms = avecPromo.map(id => `${(ipvProduits()[id] || {}).nom || id} (${ipvPostsPromo(id).join(', ')})`);
+    const nPm = avecPromo.reduce((t, id) => t + ipvPostsPromo(id).length, 0);
     const lignes = `<div class="pp-ligne"><button type="button" class="pp-prix${IPV.sansPrix ? '' : ' is-on'}" role="switch" aria-checked="${!IPV.sansPrix}" data-ipvprixtous="1">Prix sur les visuels<span class="t"></span></button><span class="m">${agTxt(IPV.sansPrix ? '· ni sur les visuels ni dans les textes ; chaque post peut le remettre' : '· chaque post peut l’éteindre ensuite')}</span></div>
       <div class="pp-ligne"><button type="button" class="pp-prix${IPV.promos ? ' is-on' : ''}" role="switch" aria-checked="${IPV.promos}" data-ipvpromos="1">Un post avec la promotion ou le menu de TF Buddy, quand le produit en a un<span class="t"></span></button><span class="m">${agTxt(!noms.length ? '· aucun produit coché n’a ni promotion ni menu en ce moment' : !IPV.promos ? '· éteint' : `· ${nPm} post${iapS(nPm)} de plus : ${noms.join(', ')}`)}</span></div>`;
     const vide = !d.sources.length ? `<p class="ipv-vide">Ni la gamme en cours, ni une campagne du réseau, ni votre webshop n’a de produit en ce moment : rien à mettre en avant ici. « Créer un post » des Réseaux sociaux reste ouvert.</p>`

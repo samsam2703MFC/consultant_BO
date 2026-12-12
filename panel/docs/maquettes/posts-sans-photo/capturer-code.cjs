@@ -44,6 +44,10 @@ const VIENN = [P('w1', 'Croissant', '1,30', 'croissant', 1), P('w2', 'Pain au ch
 const BOUL = [P('w3', 'Baguette', '1,80', 'baguette', 3), P('w4', 'Pain demi-gris', '3,40', 'demi-gris', 4), P('w8', 'Pistolet', '0,60', 'pistolet', 8), P('w12', 'Pain Baulus', '3,90', 'baulus', 12), P('w17', 'Pain gris aux graines', '3,90', 'demi-gris', 15)];
 const PATIS = [P('w6', 'Éclair au chocolat', '3,20', 'eclair-chocolat', 6), P('w10', 'Tarte au fromage', '3,50', 'tarte-fromage', 10), P('w14', 'Brownie', '2,80', 'brownies', 14),
   P('w15', 'Galette des rois', '16,90', 'galette', null), P('w16', 'Cougnou', '6,90', 'cougnou', null)];
+// Un produit du webshop a ses promotions (bundles compris) et ses menus de TF Buddy comme un produit de la gamme
+// (12/12/2026, Sam : « pas été récupérer tous les bundles ou promotions liés au produit »).
+VIENN[0].promotions = [{ id: 951, type: 'BUNDLE', nom: 'Bundle croissants', court: '3 pour 3,50 €', libelle: 'Bundle : 3 croissants = 3,50 €', du: jour(0), au: jour(20), portee: 'Toutes les boutiques' }];
+VIENN[0].menus = [{ id: 4, nom: 'Petit-déjeuner · Avec café', court: '3,90 €', detail: 'Café' }];
 const SP = (id, nom, prix, rang) => Object.assign(P(id, nom, prix, '', rang), { photo: null, sansPhoto: true });
 const BISC = [SP('w18', 'Damier - 100 g.', '3,90', 3), P('w20', 'Spéculoos', '3,50', 'brownies', 16), SP('w19', 'Amandes & Cannelles - 100 g', '3,90', 17)];
 const PRODUITS = { sources: [
@@ -160,6 +164,7 @@ const poser = async (p, q) => { const champ = p.locator('#db-ia-page form[data-i
   const c2 = await coches(p);
   verifie('le croissant coché à droite, pas le Damier', c2.includes('w1') && !c2.includes('w18'), c2);
   verifie('aucun bouton pour le Damier dans le fil', await p.locator('[data-iaprpick="w18"]').count() === 0);
+  verifie('le croissant du webshop dit son bundle et son menu, comme un produit de la gamme', /Croissant ?1,30 €3 pour 3,50 € du réseau, .* · 1 menu/.test(await texte(p, '.ipv-chat')), await texte(p, '.ipv-chat'));
   await photo(p, 'code-2-chat');
 
   /* 2b. Un seul produit demandé, sans photo : la phrase, rien de coché. */

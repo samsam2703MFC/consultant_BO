@@ -30,3 +30,5 @@
 2026-12-12T12:34:18Z Social : sources webshop du magasin (groupes de catégorie, ventes 28 jours, meilleures ventes) et « La gamme » d'une catégorie entière pour les posts prêts et le brief (Sam, 12/12/2026)
 2026-12-12T12:46:22Z Médiathèque : versement dans TF Buddy comme l'envoi accepté du cockpit (fichier seul, profil réduit, multipart par cURL), puis le classement par id, repris champ par champ s'il est refusé (Sam, 12/12/2026)
 2026-12-12T13:50:02Z Social : produits sans photo marqués (sansPhoto, médiathèque de TF Buddy lue pour ceux sans photo ni dessin, gardée 6 h / 5 min), écartés des posts prêts et du brief (Sam, 12/12/2026)
+2026-12-12T14:09:23Z Social : promotions (bundles compris) et menus des produits du webshop dans la liste des posts prêts ; menus gardés 6 h par boutique (Sam, 12/12/2026)
+2026-12-12T14:22:53Z Social : posts prêts — un post par promotion, bundle et menu de TF Buddy du produit, quatre au plus par produit, au calendrier des posts (Sam, 12/12/2026)
